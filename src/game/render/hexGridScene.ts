@@ -39,9 +39,18 @@ const TILE_WIDTH_PX = 70
 
 export type CameraMode = 'pan' | 'rotate'
 
+/** 每秒报一次的调试读数 */
+export interface SceneStats {
+  readonly fps: number
+  readonly triangles: number
+  readonly drawCalls: number
+}
+
 export interface HexGridSceneOptions {
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
   onZoomChange?: (zoom: number) => void
+  /** 每秒一次：fps 与绘制量 */
+  onStatsChange?: (stats: SceneStats) => void
 }
 
 export interface HexGridScene {
@@ -64,6 +73,9 @@ export async function createHexGridScene(
   // 后端异步就绪后才能挂画布
   await renderer.init()
   container.appendChild(renderer.domElement)
+
+  // 绘制量由我们自己按帧清（WebGPURenderer 默认每帧自动清，会把渲染结果抹掉）
+  renderer.info.autoReset = false
 
   const scene = new Scene()
   const rig = new CameraRig(gridBounds(GRID_COLS, GRID_ROWS), TILE_WIDTH_PX / TILE_WIDTH)
@@ -105,6 +117,8 @@ export async function createHexGridScene(
   const borderLines = addLines(segments.border, borderMaterial)
 
   const render = (): void => {
+    // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
+    renderer.info.reset()
     renderer.render(scene, rig.camera)
   }
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
@@ -168,6 +182,33 @@ export async function createHexGridScene(
   const observer = new ResizeObserver(resize)
   observer.observe(container)
 
+  // —— 调试统计：rAF 数帧，每秒报一次 ——
+  const STATS_INTERVAL_MS = 1000
+  let statsRaf = 0
+  let statsFrames = 0
+  let statsStart = performance.now()
+  const tickStats = (now: number): void => {
+    statsRaf = requestAnimationFrame(tickStats)
+    statsFrames += 1
+    const elapsed = now - statsStart
+    if (elapsed < STATS_INTERVAL_MS) return
+    // 切后台回来这一窗没有意义，丢掉重开
+    if (elapsed > STATS_INTERVAL_MS * 3) {
+      statsStart = now
+      statsFrames = 0
+      return
+    }
+    const info = renderer.info.render
+    options.onStatsChange?.({
+      fps: (statsFrames * 1000) / elapsed,
+      triangles: info.triangles,
+      drawCalls: info.drawCalls,
+    })
+    statsStart = now
+    statsFrames = 0
+  }
+  statsRaf = requestAnimationFrame(tickStats)
+
   return {
     setMode(next: CameraMode): void {
       mode = next
@@ -178,6 +219,7 @@ export async function createHexGridScene(
       notifyZoom()
     },
     dispose(): void {
+      cancelAnimationFrame(statsRaf)
       observer.disconnect()
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)

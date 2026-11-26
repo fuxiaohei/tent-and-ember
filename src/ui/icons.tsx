@@ -61,3 +61,33 @@ export function IconReset(props: IconProps) {
     </IconBase>
   )
 }
+
+/** FPS：仪表盘指针 */
+export function IconFps(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M4 18a8 8 0 1 1 16 0" />
+      <line x1="12" y1="18" x2="16.5" y2="10.5" />
+      <circle cx="12" cy="18" r="1.2" />
+    </IconBase>
+  )
+}
+
+/** 三角形数：一个三角形 */
+export function IconTriangles(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 4.5 20.5 19.5h-17z" />
+    </IconBase>
+  )
+}
+
+/** drawcall：两张叠放的卡片 */
+export function IconDrawcall(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </IconBase>
+  )
+}

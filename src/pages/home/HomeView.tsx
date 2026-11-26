@@ -7,7 +7,9 @@ import {
   createHexGridScene,
   type CameraMode,
   type HexGridScene,
+  type SceneStats,
 } from '@src/game/render/hexGridScene'
+import { DebugBar } from '@src/pages/home/DebugBar'
 import { ViewToolbar } from '@src/pages/home/ViewToolbar'
 
 export function HomeView() {
@@ -15,12 +17,13 @@ export function HomeView() {
   const [failure, setFailure] = createSignal<string | null>(null)
   const [mode, setMode] = createSignal<CameraMode>('pan')
   const [zoom, setZoom] = createSignal(1)
+  const [stats, setStats] = createSignal<SceneStats | null>(null)
   let scene: HexGridScene | null = null
 
   onMount(() => {
     // 场景异步就绪：卸载时可能还没回来
     let disposed = false
-    createHexGridScene(container, { onZoomChange: setZoom })
+    createHexGridScene(container, { onZoomChange: setZoom, onStatsChange: setStats })
       .then((created) => {
         if (disposed) {
           created.dispose()
@@ -57,6 +60,7 @@ export function HomeView() {
           onPickMode={pickMode}
           onReset={() => scene?.resetView()}
         />
+        <DebugBar stats={stats()} />
       </Show>
       <Show when={failure()}>
         <p class="home_message">{failure()}</p>

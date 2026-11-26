@@ -122,6 +122,38 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 右上角调试栏：FPS / 三角形 / drawcall */
+.home_debug {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  color: #71717a;
+  user-select: none;
+}
+
+.home_stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home_stat-value {
+  color: #3f3f46;
+  font-size: 15px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

@@ -22,6 +22,7 @@ src/
 ├── styles/app.css              底色、字体、画布与工具栏
 ├── pages/home/HomeView.tsx     首页：挂载 / 销毁场景
 ├── pages/home/ViewToolbar.tsx  左下角视角工具栏
+├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
 ├── ui/icons.tsx                图标
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
