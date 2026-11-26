@@ -53,6 +53,8 @@ src/
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         ├── terrainPalette.ts   地形 → 顶点色
+        ├── lakeMaterial.ts     湖面材质：波光 + 深浅翻色
+        ├── lakeShimmer.ts      湖面波光 / 浅水翻色的逐格参数
         ├── treeModel.ts        树几何（树干 + 层叠树冠 + 影子）
         ├── treeMaterial.ts     树冠风摆材质
         ├── rockModel.ts        石头几何（巨石 + 碎石 + 影子）
@@ -63,7 +65,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / cameraRig / ecs / world
 ```
 
 ## 约定
@@ -99,6 +101,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
+- 湖面：`render/lakeShimmer.ts` 的波光相位 / 频率与翻色区间；材质在 `render/lakeMaterial.ts`，时间跟树摆同一个时钟（倍速 / 暂停一起走）。
 - 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT`；改展示哪几件先动这里。
 - 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
 - 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
@@ -120,6 +123,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `specimens`：四张地面样张的 id / 地形 / 树石数量、每次生成一致；
 - `seed`：数字 / 文字 / 空 query 的种子解析与默认值；
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
+- `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；

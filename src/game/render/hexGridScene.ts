@@ -30,8 +30,11 @@ import {
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { CameraRig } from '@src/game/render/cameraRig'
+import { createLakeMaterial } from '@src/game/render/lakeMaterial'
+import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import {
   ROCK_SHADOW_COLOR,
   ROCK_SHADOW_OPACITY,
@@ -169,18 +172,52 @@ export async function createHexGridScene(
   const isInside = insideLookup(grid)
   const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, isInside)
   const cells = grid.cells
+  /** 水格单独一张 mesh：湖面要挂波光与翻色属性，地面那层不掺和 */
+  const isWater = (cell: TileCoord): boolean => isWaterTerrain(tiles.get(cell)?.terrain)
+  const waterCells = cells.filter(isWater)
+  const landCells = cells.filter((cell) => !isWater(cell))
+
+  /** 场景动画时钟：树摆与湖面波光共用，`advance()` 一次推进两处 */
+  const sceneTime = uniform(0)
+
   /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
-  const colors: number[] = []
-  for (const cell of cells) {
-    const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
-    const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed)
-    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+  const fillColors = (fillCells: readonly TileCoord[]): number[] => {
+    const colors: number[] = []
+    for (const cell of fillCells) {
+      const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
+      const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed)
+      for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+    }
+    return colors
   }
+
   const fillGeometry = new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(buildFillPositions(cells), 3))
-    .setAttribute('color', new Float32BufferAttribute(colors, 3))
+    .setAttribute('position', new Float32BufferAttribute(buildFillPositions(landCells), 3))
+    .setAttribute('color', new Float32BufferAttribute(fillColors(landCells), 3))
   const fillMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   scene.add(new Mesh(fillGeometry, fillMaterial))
+
+  // 湖面：一张几何带波光 / 翻色参数；没有水格就不建
+  let lakeGeometry: BufferGeometry | null = null
+  let lakeMaterial: Material | null = null
+  if (waterCells.length > 0) {
+    const geometry = new BufferGeometry()
+      .setAttribute('position', new Float32BufferAttribute(buildFillPositions(waterCells), 3))
+      .setAttribute('color', new Float32BufferAttribute(fillColors(waterCells), 3))
+    const shimmer = buildLakeShimmerAttributes(waterCells, grid.seed)
+    geometry.setAttribute('shimmerPhase', new Float32BufferAttribute(shimmer.phase, 1))
+    geometry.setAttribute('shimmerRate', new Float32BufferAttribute(shimmer.rate, 1))
+    const flip = buildLakeFlipAttributes(
+      waterCells,
+      grid.seed,
+      (cell) => tiles.get(cell)?.terrain === 'lake',
+    )
+    geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
+    geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
+    lakeGeometry = geometry
+    lakeMaterial = createLakeMaterial(sceneTime, grid.seed)
+    scene.add(new Mesh(geometry, lakeMaterial))
+  }
 
   /** 一组线段（每条边 4 个数：x1, z1, x2, z2）→ 挂在场景里的线段 */
   const addLines = (lines: readonly number[], material: LineBasicMaterial): LineSegments => {
@@ -234,8 +271,7 @@ export async function createHexGridScene(
     return material
   }
 
-  const treeTime = uniform(0)
-  const treeMaterial = propMaterialOf(createTreeMaterial(treeTime, createSceneTint()))
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, createSceneTint()))
   const treeShadowMaterial = propMaterialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -459,9 +495,9 @@ export async function createHexGridScene(
       render()
     },
     advance(scaledSeconds: number): void {
-      // 没有树就没有风摆，不必每帧重画；暂停时传 0，树冻住
-      if (props.trees.length === 0 || !(scaledSeconds > 0)) return
-      treeTime.value += scaledSeconds
+      // 没有树也没有水就没有动画，不必每帧重画；暂停时传 0，树摆与波光一起冻住
+      if ((props.trees.length === 0 && waterCells.length === 0) || !(scaledSeconds > 0)) return
+      sceneTime.value += scaledSeconds
       render()
     },
     resetView(): void {
@@ -482,10 +518,12 @@ export async function createHexGridScene(
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
       for (const geometry of propGeometries) geometry.dispose()
       fillGeometry.dispose()
+      lakeGeometry?.dispose()
       selectedRing.geometry.dispose()
       innerMaterial.dispose()
       boundaryMaterial.dispose()
       fillMaterial.dispose()
+      lakeMaterial?.dispose()
       selectedMaterial.dispose()
       for (const material of propMaterials) material.dispose()
       void renderer.dispose()
