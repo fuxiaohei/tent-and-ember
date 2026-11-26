@@ -80,6 +80,53 @@ export function inFrame(frame: TileFrame, col: number, row: number): boolean {
   return col >= 0 && col < frame.cols && row >= 0 && row < frame.rows
 }
 
+/** 一格的六个邻居（可能越界） */
+export function neighbors(col: number, row: number): readonly TileCoord[] {
+  return Array.from({ length: 6 }, (_, edge) => neighborCoord(col, row, edge))
+}
+
+/** 帧内局部键：`row * cols + col` */
+export function localKey(frame: TileFrame, col: number, row: number): number {
+  return row * frame.cols + col
+}
+
+export function decodeLocalKey(frame: TileFrame, key: number): TileCoord {
+  return { col: key % frame.cols, row: Math.floor(key / frame.cols) }
+}
+
+/**
+ * 只保留键集合里的最大六连通块。
+ * 地图形状靠它保证是一整块，而不是碎渣。
+ */
+export function largestComponent(cells: ReadonlySet<number>, frame: TileFrame): Set<number> {
+  const best = new Set<number>()
+  const seen = new Set<number>()
+  for (const start of cells) {
+    if (seen.has(start)) continue
+    const group = new Set<number>([start])
+    const queue = [start]
+    seen.add(start)
+    while (queue.length > 0) {
+      const key = queue.pop()!
+      const { col, row } = decodeLocalKey(frame, key)
+      for (const n of neighbors(col, row)) {
+        // 越界邻居的局部键会折回帧内的另一行，必须先排除
+        if (!inFrame(frame, n.col, n.row)) continue
+        const nKey = localKey(frame, n.col, n.row)
+        if (!cells.has(nKey) || seen.has(nKey)) continue
+        seen.add(nKey)
+        group.add(nKey)
+        queue.push(nKey)
+      }
+    }
+    if (group.size > best.size) {
+      best.clear()
+      for (const key of group) best.add(key)
+    }
+  }
+  return best
+}
+
 /** 网格整体的世界包围盒 */
 export interface GridBounds {
   /** 网格中心（世界坐标） */

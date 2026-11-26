@@ -1,0 +1,69 @@
+/**
+ * 游戏世界：一台 `Runtime` + 宿主输入 + 只读快照。
+ *
+ * 页面只跟三样打交道：`input` 往字段里填、`tick()` 每帧跑一次、`view()` 读快照。
+ * 世界不认识 three / DOM / Solid。
+ */
+import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
+import type { Result } from '@src/ecs'
+import type { TileFrame } from '@src/game/core/hex/coords'
+import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
+import { Grid, HostInput, Time, type HostInputState } from '@src/game/world/schema'
+import { gameSchedule } from '@src/game/world/systems'
+
+/** 世界快照：HUD / 场景只读这一份 */
+export interface WorldView {
+  /** 游戏总秒数 */
+  readonly seconds: number
+  /** 地图形状 */
+  readonly grid: MapShape
+}
+
+export interface GameWorldOptions {
+  /** 地图帧：形状在这个尺寸里生成 */
+  readonly frame: TileFrame
+  /** 地图种子，缺省固定值 */
+  readonly seed?: number
+  /** 开局游戏秒数，缺省 0 */
+  readonly startSeconds?: number
+}
+
+export interface GameWorld {
+  /** 宿主输入：页面只往字段里填，不直接写世界 */
+  readonly input: HostInputState
+  /** 跑一帧 */
+  tick(): Result<FrameSummary, FrameFailure>
+  /** 只读快照：世界没动时返回同一个对象 */
+  view(): WorldView
+}
+
+export function createGameWorld(options: GameWorldOptions): GameWorld {
+  const input: HostInputState = { realSeconds: 0 }
+  const grid = shapeMap(options.frame, options.seed)
+  const runtime = Runtime.make({
+    resources: [
+      [Grid, grid],
+      [Time, { seconds: options.startSeconds ?? 0 }],
+    ],
+    services: [[HostInput, input]],
+  })
+  /** 资源在 `Runtime.make` 里都注册过；缺了就是接线错了 */
+  const required = <T>(descriptor: Resource<T, string>): T => {
+    const value = runtime.getResource(descriptor)
+    if (value === undefined) throw new Error(`[game] ${descriptor.id} 资源没注册`)
+    return value
+  }
+  let cached: WorldView | null = null
+
+  return {
+    input,
+    tick: () => runtime.tick(gameSchedule),
+    view: () => {
+      const seconds = required(Time).seconds
+      const grid = required(Grid)
+      if (cached !== null && cached.seconds === seconds && cached.grid === grid) return cached
+      cached = { seconds, grid }
+      return cached
+    },
+  }
+}

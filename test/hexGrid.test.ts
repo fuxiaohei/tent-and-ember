@@ -44,36 +44,47 @@ function segmentsOf(lines: readonly number[]): Array<[HexPoint, HexPoint]> {
 }
 
 describe('网格几何', () => {
-  it('网格线不重不漏：内部线 + 外框正好覆盖每一格的六条边，外框只在帧边界上', () => {
-    const expected = new Set<string>()
-    const boundary = new Set<string>()
+  it('地块网格线：内部线两侧都在块内、轮廓线一侧在块外，且每条边只出现一次', () => {
+    // 不规则测试块：一块主体 + 一条向外的短臂
+    const isInside = (col: number, row: number): boolean =>
+      (col >= 3 && col <= 8 && row >= 2 && row <= 6) || (col >= 9 && col <= 10 && row >= 4 && row <= 5)
 
-    for (const cell of gridCells(GRID_COLS, GRID_ROWS)) {
-      const center = tileCenter(cell.col, cell.row)
-      for (let edge = 0; edge < 6; edge++) {
-        const [from, to] = edgeEndpoints(edge)
-        const key = edgeKey(
-          { x: center.x + from.x, z: center.z + from.z },
-          { x: center.x + to.x, z: center.z + to.z },
-        )
-        expected.add(key)
-        const neighbor = neighborCoord(cell.col, cell.row, edge)
-        if (!inFrame(GRID_FRAME, neighbor.col, neighbor.row)) boundary.add(key)
+    const segments = buildEdgeSegments(GRID_COLS, GRID_ROWS, isInside)
+    const innerEdges = segmentsOf(segments.inner).map(([a, b]) => edgeKey(a, b))
+    const boundaryEdges = segmentsOf(segments.boundary).map(([a, b]) => edgeKey(a, b))
+    const inner = new Set(innerEdges)
+    const boundary = new Set(boundaryEdges)
+
+    // 一组内不重复，两组之间不重叠
+    expect(inner.size).toBe(innerEdges.length)
+    expect(boundary.size).toBe(boundaryEdges.length)
+    for (const key of boundaryEdges) expect(inner.has(key)).toBe(false)
+
+    // 从块内格子枚举应有的两类边
+    const expectedInner = new Set<string>()
+    const expectedBoundary = new Set<string>()
+    for (let row = 0; row < GRID_ROWS; row++) {
+      for (let col = 0; col < GRID_COLS; col++) {
+        if (!isInside(col, row)) continue
+        const center = tileCenter(col, row)
+        for (let edge = 0; edge < 6; edge++) {
+          const [from, to] = edgeEndpoints(edge)
+          const key = edgeKey(
+            { x: center.x + from.x, z: center.z + from.z },
+            { x: center.x + to.x, z: center.z + to.z },
+          )
+          const neighbor = neighborCoord(col, row, edge)
+          const neighborInside =
+            inFrame(GRID_FRAME, neighbor.col, neighbor.row) && isInside(neighbor.col, neighbor.row)
+          ;(neighborInside ? expectedInner : expectedBoundary).add(key)
+        }
       }
     }
 
-    const segments = buildEdgeSegments(GRID_COLS, GRID_ROWS)
-    const inner = new Set(segmentsOf(segments.inner).map(([a, b]) => edgeKey(a, b)))
-    const border = new Set(segmentsOf(segments.border).map(([a, b]) => edgeKey(a, b)))
-
-    // 每一格都有六条边；内部线与外框之间不能互相重复
-    for (const key of border) expect(inner.has(key)).toBe(false)
-    expect(inner.size + border.size).toBe(expected.size)
-    // 全部覆盖
-    for (const key of expected) expect(inner.has(key) || border.has(key)).toBe(true)
-    // 分组正确：外框 = 朝向帧外的边，内部线 = 其余
-    expect(border).toEqual(boundary)
-    expect(inner.size).toBe(expected.size - boundary.size)
+    expect(inner).toEqual(expectedInner)
+    expect(boundary).toEqual(expectedBoundary)
+    // 块外格子不产出任何线
+    expect(inner.size + boundary.size).toBe(expectedInner.size + expectedBoundary.size)
   })
 
   it('填充面片铺满每一格：面积合计等于格子数 × 正六边形面积，且全部贴地', () => {

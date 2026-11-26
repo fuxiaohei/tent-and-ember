@@ -30,30 +30,37 @@ export function gridCells(cols: number, rows: number): TileCoord[] {
 
 /** 网格线分组：每条边 4 个数（x1, z1, x2, z2） */
 export interface EdgeSegments {
-  /** 格与格之间的网格线 */
+  /** 地块内部的网格线 */
   readonly inner: number[]
-  /** 网格外框：只在帧边界上画，边界收得住 */
-  readonly border: number[]
+  /** 地块轮廓：一侧在内、一侧在外的边（含朝向帧外的边） */
+  readonly boundary: number[]
 }
 
 /**
- * 网格线：内部边只画一次（E / SE / SW 三个方向），越界边归外框。
+ * 网格线：只输出地块格子的边。
+ *
+ * 内部边只画一次（E / SE / SW 三个方向），另一侧由邻居补；
+ * 邻居不在块内（块外或帧外）的边归轮廓，整条画。
  */
-export function buildEdgeSegments(cols: number, rows: number): EdgeSegments {
+export function buildEdgeSegments(
+  cols: number,
+  rows: number,
+  isInside: (col: number, row: number) => boolean,
+): EdgeSegments {
   const inner: number[] = []
-  const border: number[] = []
+  const boundary: number[] = []
   const frame: TileFrame = { cols, rows }
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
+      if (!isInside(col, row)) continue
       const center = tileCenter(col, row)
       for (let edge = 0; edge < 6; edge++) {
         const neighbor = neighborCoord(col, row, edge)
-        const outside = !inFrame(frame, neighbor.col, neighbor.row)
-        // 内部边只画一次；越界的边是外框
-        if (!outside && edge >= 3) continue
+        const neighborInside = inFrame(frame, neighbor.col, neighbor.row) && isInside(neighbor.col, neighbor.row)
+        if (neighborInside && edge >= 3) continue
         const [from, to] = edgeEndpoints(edge)
-        ;(outside ? border : inner).push(
+        ;(neighborInside ? inner : boundary).push(
           center.x + from.x,
           center.z + from.z,
           center.x + to.x,
@@ -63,7 +70,7 @@ export function buildEdgeSegments(cols: number, rows: number): EdgeSegments {
     }
   }
 
-  return { inner, border }
+  return { inner, boundary }
 }
 
 /** 一格面片的顶点数：6 个三角形 × 3 个顶点 */

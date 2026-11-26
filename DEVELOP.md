@@ -20,33 +20,51 @@ src/
 ├── main.tsx                    入口
 ├── App.tsx                     页面外壳
 ├── styles/app.css              底色、字体、画布与工具栏
-├── pages/home/HomeView.tsx     首页：挂载 / 销毁场景
+├── ecs/                        通用 ECS 核心库（零游戏耦合）
+├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
 ├── pages/home/ViewToolbar.tsx  左下角视角工具栏
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
 ├── ui/icons.tsx                图标
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
     ├── core/hex/grid.ts        32 × 40 网格与几何数据
+    ├── core/hex/mapShape.ts    地图形状：噪声轮廓 + 连通收口（60%–70% 面积）
+    ├── core/random.ts          确定性哈希 / 值噪声
+    ├── world/
+    │   ├── schema.ts           资源 / 服务描述符
+    │   ├── systems.ts          advanceTime 与调度顺序
+    │   └── gameWorld.ts        createGameWorld：输入 / tick / 快照
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         └── hexGridScene.ts     three 场景（WebGPU）
 
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / cameraRig
+test/                          coords / grid / mapShape / cameraRig / ecs / world
 ```
 
 ## 约定
 
+- 游戏状态都在 `src/ecs/` 的 `World` 里：页面只往 `input` 填意图、每帧调 `tick()`、从 `view()` 读快照；
+  场景和 UI 不直接读写 `World`。
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
-- 场景不跑 rAF，只在尺寸变化与视角交互后重绘。
+- 页面 rAF 只推进世界；场景不跑 rAF，只在尺寸变化与视角交互后重绘。
 - 桌面优先，`body { min-width: 800px }`。
+
+## ECS 核心库
+
+- 描述符：`Component` / `Tag` / `Resource` / `event` / `Service`，id 统一 `Game/` 前缀。
+- 系统：`System(id, spec, run)`，`spec` 决定 body 能看见什么；写资源 / 发事件 / 出命令都要先声明。
+- 命令：`commandPermissions(...)` + `commands.spawn / addTag / ...`，`applyDeferred()` 或帧末落库。
+- 运行时：`Runtime.make({ resources, services })`，`runtime.tick(schedule(...))`。
+- 宿主读事件：`runtime.events(descriptor)`，只读；宿主写世界只经过 `HostInput` 服务。
 
 ## 常见改动
 
-- 网格尺寸：`GRID_COLS` / `GRID_ROWS`（`core/hex/grid.ts`）。
+- 网格尺寸：`GRID_FRAME`（`core/hex/grid.ts`）—— 开局生成地图形状放进世界的 `Grid` 资源，场景从快照读。
+- 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
 - 配色：页面底色改 `--page-bg`，格子与线色改 `hexGridScene.ts` 顶部常量。
@@ -54,7 +72,14 @@ test/                          coords / grid / cameraRig
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境）：相邻两格共用同一条边、网格线不重不漏、相机刻度与范围。
+`test/` 只测纯逻辑（node 环境）：
+
+- `hexCoords` / `hexGrid`：相邻两格共用同一条边、地块内部线 / 轮廓线不重不漏；
+- `mapShape`：同 seed 同集合、面积 60%–70%、单连通、包围盒包住所有格子；
+- `cameraRig`：相机刻度与范围；
+- `ecs`：核心库的实体 / 查询 / 命令 / 回滚 / 事件 / 时钟；
+- `world`：时间推进、宿主输入清零、快照复用。
+
 端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。
 
 ## 视觉验收

@@ -1,5 +1,5 @@
 /**
- * 首页的六边形网格场景：32 × 40 平铺网格，35° 正交视角，WebGPU 渲染。
+ * 首页的六边形网格场景：按世界给的地图形状铺格子，35° 正交视角，WebGPU 渲染。
  * 画布透明，页面底色由 `styles/app.css` 给。
  */
 import {
@@ -13,22 +13,17 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
-import { HEX_SIZE, gridBounds } from '@src/game/core/hex/coords'
-import {
-  GRID_COLS,
-  GRID_ROWS,
-  buildEdgeSegments,
-  buildFillPositions,
-  gridCells,
-} from '@src/game/core/hex/grid'
+import { HEX_SIZE } from '@src/game/core/hex/coords'
+import { buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
+import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import { CameraRig } from '@src/game/render/cameraRig'
 
 /** 格子填充色 */
 const TILE_FILL = '#fafafa'
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
-/** 网格外框（zinc-300） */
-const GRID_BORDER = '#d4d4d8'
+/** 地块轮廓（zinc-400） */
+const MAP_BOUNDARY = '#a1a1aa'
 /** 抬高一点，避免与面片 z-fighting */
 const LINE_Y = 0.01
 
@@ -47,6 +42,8 @@ export interface SceneStats {
 }
 
 export interface HexGridSceneOptions {
+  /** 地图形状：由世界快照给 */
+  readonly grid: MapShape
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
   onZoomChange?: (zoom: number) => void
   /** 每秒一次：fps 与绘制量 */
@@ -56,7 +53,7 @@ export interface HexGridSceneOptions {
 export interface HexGridScene {
   /** 切拖拽模式：平移或旋转 */
   setMode(mode: CameraMode): void
-  /** 回到默认视角：网格中心、45° 方位、35° 俯角、1× */
+  /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
 }
@@ -64,7 +61,7 @@ export interface HexGridScene {
 /** 在容器里建网格场景 */
 export async function createHexGridScene(
   container: HTMLElement,
-  options: HexGridSceneOptions = {},
+  options: HexGridSceneOptions,
 ): Promise<HexGridScene> {
   const renderer = new WebGPURenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -78,10 +75,11 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const rig = new CameraRig(gridBounds(GRID_COLS, GRID_ROWS), TILE_WIDTH_PX / TILE_WIDTH)
+  const { grid } = options
+  const rig = new CameraRig(shapeBounds(grid), TILE_WIDTH_PX / TILE_WIDTH)
 
-  const segments = buildEdgeSegments(GRID_COLS, GRID_ROWS)
-  const cells = gridCells(GRID_COLS, GRID_ROWS)
+  const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, insideLookup(grid))
+  const cells = grid.cells
   const fillGeometry = new BufferGeometry().setAttribute(
     'position',
     new Float32BufferAttribute(buildFillPositions(cells), 3),
@@ -112,9 +110,9 @@ export async function createHexGridScene(
   }
   // 单独留引用：`object.material` 是 `Material | Material[]`，不好 dispose
   const innerMaterial = new LineBasicMaterial({ color: GRID_LINE })
-  const borderMaterial = new LineBasicMaterial({ color: GRID_BORDER })
+  const boundaryMaterial = new LineBasicMaterial({ color: MAP_BOUNDARY })
   const innerLines = addLines(segments.inner, innerMaterial)
-  const borderLines = addLines(segments.border, borderMaterial)
+  const boundaryLines = addLines(segments.boundary, boundaryMaterial)
 
   const render = (): void => {
     // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
@@ -227,10 +225,10 @@ export async function createHexGridScene(
       canvas.removeEventListener('pointercancel', endDrag)
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
-      for (const object of [innerLines, borderLines]) object.geometry.dispose()
+      for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
       fillGeometry.dispose()
       innerMaterial.dispose()
-      borderMaterial.dispose()
+      boundaryMaterial.dispose()
       fillMaterial.dispose()
       void renderer.dispose()
     },
