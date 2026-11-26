@@ -5,6 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
+import type { CampBlock } from '@src/game/core/construction'
 import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -87,6 +88,28 @@ export const en = {
     } satisfies Record<Weather, string>,
   },
 
+  /** 左下角工具栏的建造按钮 */
+  build: {
+    label: 'Build',
+    start: 'Build camp',
+    /** 放置模式上方那条提示的前半句 */
+    hint: 'Click a tile to place',
+    /** 提示的后半句：按 Esc 退出 */
+    cancel: 'Esc to cancel',
+    /** 建造选择框里的占位：这一版还没有别的建筑 */
+    comingSoon: 'Coming soon',
+    /** 工地头顶进度环的读屏名 */
+    building: 'Building',
+    /** 不能落营地的原因：键要覆盖所有 CampBlock，漏一个类型检查就报错 */
+    blocked: {
+      outside: 'Off the island',
+      water: 'Water in the way',
+      trees: 'Trees in the way',
+      stones: 'Stones in the way',
+      occupied: 'Already occupied',
+    } satisfies Record<CampBlock, string>,
+  },
+
   /** 左上角时间栏：时钟 + 倍率 */
   timeline: {
     /** 整段的读屏名 */
@@ -125,6 +148,8 @@ export const en = {
     } satisfies Record<Terrain, string>,
     /** 冬天冻住的湖面：地形值下面补一行淡蓝提示 */
     frozen: 'Frozen',
+    /** 这一格上的建筑（现在只有营地） */
+    building: 'Building',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

@@ -1,9 +1,10 @@
 /**
  * 世界的系统与顺序。
  */
-import { System, schedule, service, writeResource } from '@src/ecs'
+import { System, readResource, schedule, service, writeResource } from '@src/ecs'
+import { campBuildBlock } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
-import { HostInput, Time } from '@src/game/world/schema'
+import { HostInput, Sites, Tiles, Time } from '@src/game/world/schema'
 
 /**
  * 时间往前推一帧：现实 1 秒 = 游戏 10 分钟 × 倍率。
@@ -30,4 +31,33 @@ export const advanceTime = System(
   },
 )
 
-export const gameSchedule = schedule(advanceTime)
+/**
+ * 落一座营地：读完 `place` 就地清空；不能造就当没点。
+ *
+ * 规则在 `core/construction.ts`：陆地、无树石、还没营地。阶段与进度不存，
+ * 读模型按动工时刻现算。
+ */
+export const placeCamp = System(
+  'Game/PlaceCamp',
+  {
+    resources: {
+      tiles: readResource(Tiles),
+      sites: writeResource(Sites),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const coord = services.input.place
+    if (coord === undefined) return
+    services.input.place = undefined
+    const sites = resources.sites.get()
+    if (campBuildBlock(resources.tiles.get().get(coord), sites.length > 0) !== null) return
+    resources.sites.set([
+      ...sites,
+      { building: 'base-camp', coord, startedAt: resources.time.get().seconds },
+    ])
+  },
+)
+
+export const gameSchedule = schedule(advanceTime, placeCamp)

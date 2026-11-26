@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { CAMP_STAGE_SECONDS, campBuildBlock } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -67,6 +68,36 @@ describe('游戏世界', () => {
     world.input.realSeconds = -1
     world.tick()
     expect(world.view().seconds).toBe(0)
+  })
+
+  it('落营地：只有第一次生效，阶段随游戏时间从地基走到建成', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const open = world
+      .view()
+      .grid.cells.filter((cell) => campBuildBlock(world.view().tiles.get(cell), false) === null)
+    const first = open[0]!
+    const second = open[1]!
+
+    world.input.place = { col: -1, row: -1 }
+    world.tick()
+    expect(world.view().sites).toHaveLength(0)
+
+    world.input.place = first
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+    expect(world.view().sites[0]).toMatchObject({
+      coord: first,
+      building: 'base-camp',
+      stage: 'foundation',
+    })
+
+    world.input.place = second
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+
+    world.input.realSeconds = (CAMP_STAGE_SECONDS * 2) / (10 * 60)
+    world.tick()
+    expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
   it('世界没动时 view() 交回同一个对象，推进后换新的；形状与格子表原样带出', () => {

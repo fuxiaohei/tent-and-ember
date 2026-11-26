@@ -7,6 +7,12 @@
 import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
 import {
+  progressAt,
+  stageAt,
+  type BuildSite,
+  type SiteStage,
+} from '@src/game/core/construction'
+import {
   DEFAULT_SPEED,
   clockAt,
   type GameClock,
@@ -18,8 +24,23 @@ import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import { buildTerrain } from '@src/game/core/hex/terrain'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
-import { Grid, HostInput, Props, Tiles, Time, type HostInputState } from '@src/game/world/schema'
+import {
+  Grid,
+  HostInput,
+  Props,
+  Sites,
+  Tiles,
+  Time,
+  type HostInputState,
+} from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
+
+/** 场景要画的一座建筑：在哪一格、画到哪一步 */
+export interface SiteView extends BuildSite {
+  readonly stage: SiteStage
+  /** 建造进度 0~1（两段合起来算） */
+  readonly progress: number
+}
 
 /** 世界快照：HUD / 场景只读这一份 */
 export interface WorldView {
@@ -35,6 +56,8 @@ export interface WorldView {
   readonly tiles: TileMap
   /** 树与石头的位置 */
   readonly props: MapProps
+  /** 已经落下的建筑（这一版最多一座营地） */
+  readonly sites: readonly SiteView[]
 }
 
 export interface GameWorldOptions {
@@ -68,6 +91,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Tiles, tiles],
       [Props, props],
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
+      [Sites, [] as readonly BuildSite[]],
     ],
     services: [[HostInput, input]],
   })
@@ -78,6 +102,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     return value
   }
   let cached: WorldView | null = null
+  let cachedSites: readonly BuildSite[] | null = null
 
   return {
     input,
@@ -87,15 +112,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const grid = required(Grid)
       const tiles = required(Tiles)
       const props = required(Props)
+      const sites = required(Sites)
       if (
         cached !== null &&
         cached.seconds === time.seconds &&
         cached.speed === time.speed &&
         cached.grid === grid &&
         cached.tiles === tiles &&
-        cached.props === props
+        cached.props === props &&
+        cachedSites === sites
       )
         return cached
+      cachedSites = sites
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -103,6 +131,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         grid,
         tiles,
         props,
+        sites: sites.map((site) => ({
+          ...site,
+          stage: stageAt(site, time.seconds),
+          progress: progressAt(site, time.seconds),
+        })),
       }
       return cached
     },

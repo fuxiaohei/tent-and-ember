@@ -29,6 +29,8 @@ src/
 ├── pages/assets/main.tsx       素材页入口
 ├── pages/home/HomeView.tsx     首页：订阅驱动层 + 工具栏 / 信息卡
 ├── pages/home/HomeToolbar.tsx 左下角工具栏：视角 + 时间控制
+├── pages/home/BuildDock.tsx   底部居中建造区：营地卡 → Build 按钮
+├── pages/home/BuildProgress.tsx 工地头顶的进度环
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall + 天气）
 ├── pages/home/WeatherSelect.tsx 调试栏里的天气下拉
 ├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
@@ -50,6 +52,7 @@ src/
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
     ├── core/dayPhase.ts        一天四段：清晨 / 白天 / 黄昏 / 夜晚
+    ├── core/construction.ts    营地建造规则：落位 / 阶段 / 朝向
     ├── core/season.ts          四季的顺序 / 默认季节
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
     ├── core/weather.ts         天气档位（sunny / cloudy / rain / snow）与云影覆盖倍率
@@ -61,6 +64,9 @@ src/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         ├── terrainPalette.ts   地形 → 顶点色
         ├── dayTint.ts          昼夜四套色调与夜色清屏色
+        ├── foundationStyle.ts  地基的布局数值
+        ├── foundationModel.ts  地基几何：夯土 / 基槽 / 放线桩 / 定位石
+        ├── campSiteModel.ts    建造中的营地：骨架 + 半幅帆布 + 半圈木栏
         ├── cloudLayout.ts      云影摆位 / 方向 / 速度（纯数学）
         ├── cloudShadows.ts     云影：不规则软边影子在地块上飘
         ├── precipitation.ts   降水：雨丝与雪花，同一套结构换参数
@@ -86,7 +92,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / dayPhase / season / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / dayPhase / construction / season / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
 ```
 
 ## 约定
@@ -125,6 +131,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 驱动层：`runtime/driver.ts` 的命令 / 事件 / 帧步进；新玩法操作先加这里，HomeView 只接事件。
 - 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
 - 昼夜：一天分清晨 / 白天 / 黄昏 / 夜晚（`core/dayPhase.ts`：05:00–06:00 / 06:00–17:00 / 17:00–18:00 / 18:00–05:00）；四套色调在 `render/dayTint.ts`，乘在地面 / 树 / 湖 / 石头与网格线上，夜里清屏色不透明、白天透明露出页底；场景入口是 `hexGridScene` 的 `setTime`，驱动层每帧把游戏总秒数交给场景。
+- 建造：这一版只有营地一座 —— 规则在 `core/construction.ts`（陆地、无树石、还没营地；地基 / 骨架各 1 小时，1× 下各 6 秒），世界入口是 `input.place` + `Game/PlaceCamp`，读模型把阶段算进 `view().sites`；场景 `setSites` 按阶段换几何、`setBuildMode` 画跟鼠标的虚影（绿 / 红）；点不能落的格子时驱动层发 `build-blocked`（带坐标与 `CampBlock` 原因），页面用 `anchorOf` 把气泡钉在格子正上方、1.8 秒自收，镜头移动时跟着重算；施工中 `BuildProgress` 在工地头顶挂一圈进度环（进度来自 `view().sites[].progress`，锤子 CSS 抡动），建成即收起；底部居中的 `BuildDock` 是入口：营地建成前是一张建造卡（放置模式上方挂一条提示），建成后收成一个 Build 按钮，点开是建造选择框（这一版只有 Coming soon）；营地在夜里点亮火堆。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体；空地另有秋 / 冬两套淡色（`FLAT_*`）。
@@ -158,6 +165,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `seed`：数字 / 文字 / 空 query 的种子解析与默认值；
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
 - `dayPhase`：四段的整点边界、清晨 / 黄昏进度、跨天回绕；
+- `construction`：营地可落 / 不可落、两段建造时长、朝向稳定；
 - `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
 - `precipitation`：单帧下落超过落区高度时，雨丝仍回到地面以上；

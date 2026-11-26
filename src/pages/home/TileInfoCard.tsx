@@ -5,6 +5,7 @@
  */
 import { Show } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import { strings } from '@src/strings'
@@ -15,6 +16,8 @@ interface TileInfoProps {
   readonly element?: GroundElement
   /** 冬天冻住的湖面：地形下面多一行提醒 */
   readonly frozen?: boolean
+  /** 这一格上的建筑 */
+  readonly building?: BuildingId
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -38,6 +41,14 @@ export function TileInfoCard(props: TileInfoProps) {
           </Show>
         </span>
       </div>
+      <Show when={props.building}>
+        {(building) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.building}</span>
+            <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
+          </div>
+        )}
+      </Show>
       <Show when={props.element}>
         {(element) => (
           <div class="home_tile-row">

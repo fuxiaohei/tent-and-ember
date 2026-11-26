@@ -12,10 +12,13 @@
  */
 import {
   AdditiveBlending,
+  type BufferGeometry,
   CanvasTexture,
   Color,
   DoubleSide,
+  type Group,
   type Material,
+  Mesh,
   MeshBasicMaterial,
   SpriteMaterial,
 } from 'three/webgpu'
@@ -114,4 +117,40 @@ export function createBuildingMaterials(
       side: DoubleSide,
     }),
   }
+}
+
+/** 一份建筑几何里能挂的件（后四样只有带火的建筑才有） */
+export interface BuildingParts {
+  readonly body: BufferGeometry
+  readonly shadow: BufferGeometry
+  readonly doorGlow?: BufferGeometry
+  /** 火苗：几何在原点，靠 `flameAt` 挪到火种上 */
+  readonly flame?: BufferGeometry
+  readonly flameAt?: { readonly x: number; readonly y: number; readonly z: number }
+  /** 地面光池：几何已经是世界坐标，不用挪 */
+  readonly glow?: BufferGeometry
+}
+
+export interface BuildingMountOptions {
+  /** 建好的几何登记到哪（换阶段 / 拆工地时统一释放） */
+  readonly track?: <T extends BufferGeometry>(geometry: T) => T
+}
+
+/** 把一份建筑几何挂进 group：本体、阴影、门洞暖光、火苗、光池 */
+export function mountBuildingParts(
+  group: Group,
+  parts: BuildingParts,
+  materials: BuildingMaterials,
+  options: BuildingMountOptions = {},
+): void {
+  const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
+  group.add(new Mesh(track(parts.body), materials.body))
+  group.add(new Mesh(track(parts.shadow), materials.shadow))
+  if (parts.doorGlow) group.add(new Mesh(track(parts.doorGlow), materials.doorGlow))
+  if (parts.flame && parts.flameAt) {
+    const flame = new Mesh(track(parts.flame), materials.flame)
+    flame.position.set(parts.flameAt.x, parts.flameAt.y, parts.flameAt.z)
+    group.add(flame)
+  }
+  if (parts.glow) group.add(new Mesh(track(parts.glow), materials.pool))
 }

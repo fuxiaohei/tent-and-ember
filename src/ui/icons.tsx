@@ -297,3 +297,36 @@ export function IconCheck(props: IconProps) {
     </IconBase>
   )
 }
+/** 建造：一把锤子 */
+export function IconHammer(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="6.2" y="3.6" width="11.6" height="5.2" rx="1.4" />
+      <path d="M12 8.8v11.6" />
+    </IconBase>
+  )
+}
+
+/** 不能建造：红圆感叹号 */
+export function IconAlert(props: IconProps) {
+  const size = (): number => props.size ?? 16
+  return (
+    <svg viewBox="0 0 24 24" width={size()} height={size()} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.6" fill="#c1554a" />
+      <path d="M12 6.6v6.6" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" />
+      <circle cx="12" cy="17.1" r="1.3" fill="#ffffff" />
+    </svg>
+  )
+}
+
+/** 帐篷：营地 */
+export function IconTent(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 3.5 3.5 20h17z" />
+      <path d="M12 10 8.5 20" />
+      <path d="M12 10l3.5 10" />
+      <path d="M9.5 20h5" />
+    </IconBase>
+  )
+}

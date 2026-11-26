@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CAMP_STAGE_SECONDS,
+  campBuildBlock,
+  facingAt,
+  progressAt,
+  stageAt,
+  type BuildSite,
+} from '@src/game/core/construction'
+
+const site = (startedAt: number): BuildSite => ({
+  building: 'base-camp',
+  coord: { col: 1, row: 2 },
+  startedAt,
+})
+
+describe('营地建造规则', () => {
+  it('陆地空地能落；水面、树林、石滩、图外与已有营地各有原因', () => {
+    const flat = { inside: true, terrain: 'flat' } as const
+    expect(campBuildBlock(flat, false)).toBeNull()
+    expect(campBuildBlock({ inside: true, terrain: 'lake' }, false)).toBe('water')
+    expect(campBuildBlock({ inside: true, terrain: 'deeplake' }, false)).toBe('water')
+    expect(campBuildBlock({ inside: true, terrain: 'forest', element: 'dense-forest' }, false)).toBe(
+      'trees',
+    )
+    expect(campBuildBlock({ inside: true, terrain: 'grass', element: 'sparse-forest' }, false)).toBe(
+      'trees',
+    )
+    expect(campBuildBlock({ inside: true, terrain: 'rocky', element: 'many-stones' }, false)).toBe(
+      'stones',
+    )
+    expect(campBuildBlock({ inside: true, terrain: 'gravel', element: 'few-stones' }, false)).toBe(
+      'stones',
+    )
+    expect(campBuildBlock({ inside: false, terrain: 'flat' }, false)).toBe('outside')
+    expect(campBuildBlock(undefined, false)).toBe('outside')
+    expect(campBuildBlock(flat, true)).toBe('occupied')
+  })
+
+  it('阶段按动工时刻派生：地基一小时 → 骨架一小时 → 建成', () => {
+    const started = site(100)
+    expect(stageAt(started, 100)).toBe('foundation')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS - 1)).toBe('foundation')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS)).toBe('building')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2 - 1)).toBe('building')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2)).toBe('finished')
+  })
+
+  it('进度按两段合起来算：一小时一半，建成钉在 1，时钟回跳归零', () => {
+    const started = site(100)
+    expect(progressAt(started, 100)).toBe(0)
+    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS)).toBeCloseTo(0.5)
+    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS * 2)).toBe(1)
+    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS * 5)).toBe(1)
+    expect(progressAt(started, 50)).toBe(0)
+  })
+
+  it('朝向只由格子与建筑决定：同一格永远同一档，落在六档内', () => {
+    const first = facingAt({ col: 3, row: 4 }, 'base-camp')
+    expect(facingAt({ col: 3, row: 4 }, 'base-camp')).toBe(first)
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThan(6)
+  })
+})

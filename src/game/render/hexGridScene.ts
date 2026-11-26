@@ -9,6 +9,7 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
+  Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -18,6 +19,7 @@ import {
   Plane,
   Raycaster,
   Scene,
+  Sprite,
   Vector2,
   Vector3,
   WebGPURenderer,
@@ -29,12 +31,15 @@ import {
   frameRect,
   tileAtFramePoint,
   tileCenter,
+  tileKey,
   type HexPoint,
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
+import { facingAt, facingYaw, type SiteStage } from '@src/game/core/construction'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -45,6 +50,19 @@ import {
   type SeasonKind,
 } from '@src/game/core/season'
 import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
+import {
+  FIRE_FLAME_TINT,
+  FIRE_GLOW,
+  FIRE_HALO_SIZE,
+  campFlicker,
+  createBuildingMaterials,
+  createFireHaloMaterial,
+  mountBuildingParts,
+} from '@src/game/render/buildingMount'
+import { buildFoundationGeometry } from '@src/game/render/foundationModel'
+import { buildCampGeometry } from '@src/game/render/campModel'
+import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
+import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
@@ -94,6 +112,14 @@ const TREE_SHADOW_BASE = new Color(TREE_SHADOW_COLOR)
 const ROCK_SHADOW_BASE = new Color(ROCK_SHADOW_COLOR)
 /** 选中格描边（slate-400） */
 const SELECTED_COLOR = '#94a3b8'
+/** 提示气泡的锚点高度：格心正上方，高过营地旗杆 */
+const BUBBLE_ANCHOR_Y = 1.25
+/** 建造虚影：能落绿、不能落红；白天的原色也压一点透明 */
+const GHOST_OK_COLOR = '#8fc46a'
+const GHOST_BLOCKED_COLOR = '#d97a6c'
+const GHOST_OPACITY = 0.62
+/** 白天火苗的本色（夜里换成更亮的暖白） */
+const DAY_FLAME = new Color('#ffffff')
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
 const SELECTED_BAND_PX = 3
 /** 描边压在网格线之上 */
@@ -109,6 +135,18 @@ const PIXELS_PER_UNIT = TILE_WIDTH_PX / TILE_WIDTH
 const DRAG_THRESHOLD_PX = 4
 
 export type CameraMode = 'pan' | 'rotate'
+
+/** 放置模式：场景只拿判定给虚影上色，规则一行都不在这儿 */
+export interface BuildMode {
+  readonly canPlace: (coord: TileCoord) => boolean
+}
+
+/** 场景要画的一座建筑：在哪一格、画到哪一步（阶段由世界读模型算好） */
+export interface SiteOnIsland {
+  readonly coord: TileCoord
+  readonly building: BuildingId
+  readonly stage: SiteStage
+}
 
 /** 每秒报一次的调试读数 */
 export interface SceneStats {
@@ -128,6 +166,8 @@ export interface HexGridSceneOptions {
   onTileClick?: (coord: TileCoord | null) => void
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
   onZoomChange?: (zoom: number) => void
+  /** 放置模式下点下一格：交给驱动层判能不能落 */
+  onPlace?: (coord: TileCoord) => void
   /** 每秒一次：fps 与绘制量 */
   onStatsChange?: (stats: SceneStats) => void
 }
@@ -141,6 +181,12 @@ export interface HexGridScene {
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
   setTime(totalGameSeconds: number): void
+  /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
+  setSites(sites: readonly SiteOnIsland[]): void
+  /** 进出放置模式：虚影跟着悬停格画 */
+  setBuildMode(mode: BuildMode | null): void
+  /** 某一格在页面上的屏幕位置（提示气泡用） */
+  anchorOf(coord: TileCoord): { readonly x: number; readonly y: number }
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
   setWeather(weather: Weather): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
@@ -405,6 +451,201 @@ export async function createHexGridScene(
     scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
   }
 
+  // —— 营地：地基 / 骨架 / 建成三态；同一时刻最多一座 ——
+  const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
+  const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
+  const fireHaloMaterial = createFireHaloMaterial()
+
+  interface SiteMount {
+    readonly group: Group
+    readonly geometries: BufferGeometry[]
+    readonly flames: Mesh[]
+    readonly halos: { readonly sprite: Sprite; readonly size: number }[]
+    readonly building: BuildingId
+    readonly stage: SiteStage
+  }
+  const siteViews = new Map<string, SiteMount>()
+
+  const dropSite = (key: string): void => {
+    const view = siteViews.get(key)
+    if (view === undefined) return
+    scene.remove(view.group)
+    for (const geometry of view.geometries) geometry.dispose()
+    siteViews.delete(key)
+  }
+
+  /** 挂一座工地：三态各挂各的几何，朝向由格子 + 建筑现算 */
+  const mountSite = (site: SiteOnIsland): void => {
+    const group = new Group()
+    const center = tileCenter(site.coord.col, site.coord.row)
+    group.position.set(center.x, 0, center.z)
+    group.rotation.y = facingYaw(facingAt(site.coord, site.building))
+    const geometries: BufferGeometry[] = []
+    const flames: Mesh[] = []
+    const halos: { sprite: Sprite; size: number }[] = []
+    const track = <T extends BufferGeometry>(geometry: T): T => {
+      geometries.push(geometry)
+      return geometry
+    }
+    if (site.stage === 'finished') {
+      const camp = buildCampGeometry()
+      mountBuildingParts(
+        group,
+        { body: camp.body, shadow: camp.shadow, doorGlow: camp.doorGlow, glow: camp.glow },
+        buildingMaterials,
+        { track },
+      )
+      const flame = new Mesh(track(camp.flame), buildingMaterials.flame)
+      flame.position.set(camp.fire.x, camp.fire.baseY, camp.fire.z)
+      group.add(flame)
+      flames.push(flame)
+      const halo = new Sprite(fireHaloMaterial)
+      halo.position.set(camp.fire.x, camp.fire.baseY + 0.16, camp.fire.z)
+      halo.scale.setScalar(FIRE_HALO_SIZE)
+      group.add(halo)
+      halos.push({ sprite: halo, size: FIRE_HALO_SIZE })
+      const flag = new Mesh(track(camp.flag), campFlagMaterial)
+      flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
+      flag.rotation.y = camp.flagYaw
+      group.add(flag)
+    } else if (site.stage === 'building') {
+      mountBuildingParts(group, buildCampSiteGeometry(), buildingMaterials, { track })
+    } else {
+      mountBuildingParts(group, buildFoundationGeometry(), buildingMaterials, { track })
+    }
+    scene.add(group)
+    siteViews.set(tileKey(site.coord), {
+      group,
+      geometries,
+      flames,
+      halos,
+      building: site.building,
+      stage: site.stage,
+    })
+  }
+
+  let nightness = 0
+
+  /** 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳；没有火焰就全收掉 */
+  const animateCamps = (): void => {
+    const seconds = Number(sceneTime.value)
+    const flicker = campFlicker(seconds)
+    let lit = false
+    for (const view of siteViews.values()) {
+      if (view.flames.length === 0) continue
+      lit = true
+      for (const flame of view.flames) {
+        flame.scale.set(
+          1 + (flicker - 0.5) * 0.14,
+          1 + flicker * 0.24,
+          1 + (flicker - 0.5) * 0.14,
+        )
+        flame.rotation.y = seconds * 0.7
+      }
+      for (const halo of view.halos) {
+        halo.sprite.scale.setScalar(
+          halo.size * (1 + nightness * 0.15) * (0.94 + flicker * 0.12),
+        )
+      }
+    }
+    if (lit) {
+      buildingMaterials.doorGlow.opacity = nightness * (0.52 + flicker * 0.1)
+      buildingMaterials.pool.opacity =
+        FIRE_GLOW.day.pool +
+        (FIRE_GLOW.night.pool - FIRE_GLOW.day.pool) * nightness +
+        flicker * (0.3 - 0.1 * nightness)
+      fireHaloMaterial.opacity =
+        FIRE_GLOW.day.halo +
+        (FIRE_GLOW.night.halo - FIRE_GLOW.day.halo) * nightness +
+        flicker * (0.16 + 0.14 * nightness)
+    } else {
+      buildingMaterials.doorGlow.opacity = 0
+      buildingMaterials.pool.opacity = 0
+      fireHaloMaterial.opacity = 0
+    }
+  }
+
+  /** 工地同步：按格 diff，阶段一变就重挂这一格；别的格不动 */
+  const applySites = (sites: readonly SiteOnIsland[]): void => {
+    let changed = false
+    const live = new Set<string>()
+    for (const site of sites) {
+      const key = tileKey(site.coord)
+      live.add(key)
+      const current = siteViews.get(key)
+      if (
+        current !== undefined &&
+        current.stage === site.stage &&
+        current.building === site.building
+      ) {
+        continue
+      }
+      if (current !== undefined) dropSite(key)
+      mountSite(site)
+      changed = true
+    }
+    for (const key of [...siteViews.keys()]) {
+      if (live.has(key)) continue
+      dropSite(key)
+      changed = true
+    }
+    if (changed) {
+      animateCamps()
+      render()
+    }
+  }
+
+  // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
+  const ghostMaterial = new MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: GHOST_OPACITY,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const ghost = new Mesh(new BufferGeometry(), ghostMaterial)
+  ghost.visible = false
+  ghost.renderOrder = 2
+  scene.add(ghost)
+  let buildMode: BuildMode | null = null
+  let ghostReady = false
+  let hovered: TileCoord | null = null
+
+  /** 虚影几何只在第一次进放置模式时建；其余件（阴影 / 旗 / 火）用不上，当场放掉 */
+  const mountGhost = (): void => {
+    if (ghostReady) return
+    ghostReady = true
+    ghost.geometry.dispose()
+    const camp = buildCampGeometry()
+    ghost.geometry = camp.body
+    for (const part of [camp.shadow, camp.flag, camp.flame, camp.glow, camp.doorGlow]) {
+      part.dispose()
+    }
+  }
+
+  const placeGhost = (coord: TileCoord | null): void => {
+    if (buildMode === null || coord === null) {
+      ghost.visible = false
+      return
+    }
+    ghostMaterial.color.set(buildMode.canPlace(coord) ? GHOST_OK_COLOR : GHOST_BLOCKED_COLOR)
+    const center = tileCenter(coord.col, coord.row)
+    ghost.position.set(center.x, 0, center.z)
+    ghost.rotation.y = facingYaw(facingAt(coord, 'base-camp'))
+    ghost.visible = true
+  }
+
+  const applyBuildMode = (mode: BuildMode | null): void => {
+    buildMode = mode
+    if (mode === null) {
+      ghost.visible = false
+    } else {
+      mountGhost()
+      placeGhost(hovered)
+    }
+    render()
+  }
+
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
   let dayDirty = false
@@ -420,7 +661,10 @@ export async function createHexGridScene(
     boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
-    renderer.setClearColor(NIGHT_SKY, nightnessAt(moment.phase, moment.progress))
+    nightness = nightnessAt(moment.phase, moment.progress)
+    buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
+    renderer.setClearColor(NIGHT_SKY, nightness)
+    animateCamps()
     dayDirty = true
   }
 
@@ -574,6 +818,13 @@ export async function createHexGridScene(
   }
 
   const onPointerMove = (event: PointerEvent): void => {
+    // 放置模式：不按键也跟着鼠标画虚影
+    if (buildMode !== null && drag === null) {
+      hovered = tileAtPointer(event.clientX, event.clientY)
+      placeGhost(hovered)
+      render()
+      return
+    }
     if (drag === null) return
     const dx = event.clientX - drag.x
     const dy = event.clientY - drag.y
@@ -600,6 +851,11 @@ export async function createHexGridScene(
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
     if (moved) return
+    if (buildMode !== null) {
+      const coord = tileAtPointer(startX, startY)
+      if (coord !== null) options.onPlace?.(coord)
+      return
+    }
     options.onTileClick?.(tileAtPointer(startX, startY))
   }
 
@@ -607,6 +863,14 @@ export async function createHexGridScene(
     if (drag === null) return
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+  }
+
+  /** 指针离开画布：虚影跟着收起来，别停在最后一格上 */
+  const onPointerLeave = (): void => {
+    if (buildMode === null) return
+    hovered = null
+    ghost.visible = false
+    render()
   }
 
   const onWheel = (event: WheelEvent): void => {
@@ -621,6 +885,7 @@ export async function createHexGridScene(
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
   canvas.addEventListener('pointercancel', onPointerCancel)
+  canvas.addEventListener('pointerleave', onPointerLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
 
   resize()
@@ -663,12 +928,27 @@ export async function createHexGridScene(
       placeSelected(coord)
       render()
     },
+    anchorOf(coord: TileCoord): { x: number; y: number } {
+      const center = tileCenter(coord.col, coord.row)
+      const rect = canvas.getBoundingClientRect()
+      const projected = new Vector3(center.x, BUBBLE_ANCHOR_Y, center.z).project(rig.camera)
+      return {
+        x: rect.left + ((projected.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - projected.y) / 2) * rect.height,
+      }
+    },
     setSeason(next: SeasonKind): void {
       if (next === season && !fading) return
       startSeasonFade(next)
     },
     setTime(totalGameSeconds: number): void {
       applyTime(totalGameSeconds)
+    },
+    setSites(sites: readonly SiteOnIsland[]): void {
+      applySites(sites)
+    },
+    setBuildMode(mode: BuildMode | null): void {
+      applyBuildMode(mode)
     },
     setWeather(next: Weather): void {
       const shadowsVisible = next !== 'sunny'
@@ -689,7 +969,9 @@ export async function createHexGridScene(
       const rainActive = rain.advance(scaledSeconds, realSeconds)
       const snowActive = snow.advance(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
-      if (propsActive) sceneTime.value += scaledSeconds
+      const campsActive = siteViews.size > 0 && scaledSeconds > 0
+      if (propsActive || campsActive) sceneTime.value += scaledSeconds
+      if (siteViews.size > 0) animateCamps()
       // 换季按现实秒淡：暂停时也要走完
       let seasonActive = false
       if (fading) {
@@ -698,7 +980,15 @@ export async function createHexGridScene(
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
-      if (propsActive || cloudActive || rainActive || snowActive || seasonActive || dayDirty) {
+      if (
+        propsActive ||
+        campsActive ||
+        cloudActive ||
+        rainActive ||
+        snowActive ||
+        seasonActive ||
+        dayDirty
+      ) {
         render()
       }
       dayDirty = false
@@ -716,8 +1006,20 @@ export async function createHexGridScene(
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerCancel)
+      canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
+      for (const key of [...siteViews.keys()]) dropSite(key)
+      ghost.geometry.dispose()
+      ghostMaterial.dispose()
+      buildingMaterials.body.dispose()
+      buildingMaterials.shadow.dispose()
+      buildingMaterials.doorGlow.dispose()
+      buildingMaterials.flame.dispose()
+      buildingMaterials.pool.dispose()
+      campFlagMaterial.dispose()
+      fireHaloMaterial.map?.dispose()
+      fireHaloMaterial.dispose()
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
       for (const geometry of propGeometries) geometry.dispose()
       fillGeometry.dispose()

@@ -10,7 +10,10 @@
  * 不 import Solid / 文案：UI 壳订阅事件、发命令；场景建不起来时只发 `scene-failed`，
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
+import { campBuildBlock, type CampBlock } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
+import { sameCoord } from '@src/game/core/hex/coords'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
@@ -33,6 +36,8 @@ export interface TileSelection {
   readonly coord: TileCoord
   readonly terrain: Terrain
   readonly element?: GroundElement
+  /** 这一格上的建筑（现在只有营地） */
+  readonly building?: BuildingId
 }
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */
@@ -45,6 +50,10 @@ export type GameEvent =
   | { readonly type: 'stats-changed'; readonly stats: SceneStats }
   /** 场景建不起来（显卡 / 权限）；文案归壳 */
   | { readonly type: 'scene-failed'; readonly message: string }
+  /** 营地落位成功：壳退出放置模式 */
+  | { readonly type: 'camp-placed' }
+  /** 这一格落不下去：壳在格子上方弹一句原因 */
+  | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: CampBlock }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -87,6 +96,10 @@ export interface GameDriver {
   setWeather(weather: Weather): void
   /** 季节：地面与森林按当季换色 */
   setSeason(season: SeasonKind): void
+  /** 进出放置模式：场景里跟着鼠标画营地的虚影 */
+  setPlacing(active: boolean): void
+  /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
+  anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样 */
@@ -116,6 +129,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
   let selected: TileCoord | null = null
+  /** 是否在放置营地；场景建好之前点过也记着 */
+  let placing = false
 
   /**
    * 当前倍率：优先读还没被消费的输入，其次读世界的倍率。
@@ -135,12 +150,15 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const tileOf = (coord: TileCoord | null): TileSelection | null => {
     if (coord === null) return null
-    const info = world.view().tiles.get(coord)
+    const view = world.view()
+    const info = view.tiles.get(coord)
     if (info === undefined || !info.inside) return null
+    const site = view.sites.find((next) => sameCoord(next.coord, coord))
     return {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
+      ...(site === undefined ? {} : { building: site.building }),
     }
   }
 
@@ -170,6 +188,30 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setSeason(next)
   }
 
+  /** 放置模式的判定只读当前快照：陆地、没有树石、还没有营地 */
+  const campBlockAt = (coord: TileCoord): CampBlock | null => {
+    const view = world.view()
+    return campBuildBlock(view.tiles.get(coord), view.sites.length > 0)
+  }
+
+  const setPlacing = (active: boolean): void => {
+    placing = active
+    scene?.setBuildMode(active ? { canPlace: (coord) => campBlockAt(coord) === null } : null)
+  }
+
+  /** 点下工地：先按同一份规则判一次，能造才写输入；不能造就把原因弹回给壳 */
+  const placeCamp = (coord: TileCoord): boolean => {
+    const reason = campBlockAt(coord)
+    if (reason !== null) {
+      emit({ type: 'build-blocked', coord, reason })
+      return false
+    }
+    world.input.place = coord
+    setPlacing(false)
+    emit({ type: 'camp-placed' })
+    return true
+  }
+
   const step = (realSeconds: number): void => {
     if (disposed) return
     world.input.realSeconds = realSeconds
@@ -182,8 +224,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const changed = next !== lastView
     if (changed) lastView = next
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
-    // 昼夜色调看游戏总秒数，同一时刻不重算
+    // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
+    scene?.setSites(next.sites)
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
@@ -216,6 +259,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       tiles: initial.tiles,
       props: initial.props,
       onTileClick: select,
+      onPlace: placeCamp,
       onZoomChange: (zoom) => emit({ type: 'zoom-changed', zoom }),
       onStatsChange: (stats) => emit({ type: 'stats-changed', stats }),
     })
@@ -231,6 +275,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setWeather(weather)
         created.setSeason(season)
         created.setTime(initial.seconds)
+        created.setSites(initial.sites)
+        created.setBuildMode(
+          placing ? { canPlace: (coord) => campBlockAt(coord) === null } : null,
+        )
         created.setSelected(selected)
       })
       .catch((error: unknown) => {
@@ -262,6 +310,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setCameraMode,
     setWeather,
     setSeason,
+    setPlacing,
+    anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,
   }

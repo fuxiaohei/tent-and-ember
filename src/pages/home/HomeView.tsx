@@ -11,6 +11,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -27,10 +28,33 @@ import {
   type TileSelection,
 } from '@src/runtime/driver'
 import { strings } from '@src/strings'
+import { BuildDock } from '@src/pages/home/BuildDock'
+import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
+import { IconAlert } from '@src/ui/icons'
+
+/** 不能建造的提示停留多久：点一下也能提前收 */
+const BUBBLE_MS = 1800
+
+/** 一条不能建造的提示：文字 + 跟着哪一格 */
+interface BuildBubble {
+  readonly id: number
+  readonly text: string
+  readonly coord: TileCoord
+  readonly x: number
+  readonly y: number
+}
+
+/** 正在施工的工地：进度环跟着这一格走 */
+interface BuildingProgress {
+  readonly coord: TileCoord
+  readonly progress: number
+  readonly x: number
+  readonly y: number
+}
 
 export function HomeView() {
   let container!: HTMLDivElement
@@ -48,6 +72,16 @@ export function HomeView() {
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
+  /** 是否在放置营地 */
+  const [placing, setPlacing] = createSignal(false)
+  /** 已经有一座营地（含在建）：建造按钮置灰 */
+  const [campBuilt, setCampBuilt] = createSignal(false)
+  /** 不能建造的提示气泡；同一时间只留一条 */
+  const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
+  /** 正在施工的工地（建成后收起） */
+  const [building, setBuilding] = createSignal<BuildingProgress | null>(null)
+  let bubbleId = 0
+  let bubbleTimer = 0
   let driver: GameDriver | null = null
 
   const handleEvent = (event: GameEvent): void => {
@@ -64,6 +98,26 @@ export function HomeView() {
       case 'scene-failed':
         setFailure(strings.render.unsupported)
         break
+      case 'camp-placed':
+        setPlacing(false)
+        setCampBuilt(true)
+        break
+      case 'build-blocked': {
+        const at = driver?.anchorOf(event.coord)
+        const id = ++bubbleId
+        window.clearTimeout(bubbleTimer)
+        setBubble({
+          id,
+          text: strings.build.blocked[event.reason],
+          coord: event.coord,
+          x: at?.x ?? 0,
+          y: at?.y ?? 0,
+        })
+        bubbleTimer = window.setTimeout(() => {
+          if (bubble()?.id === id) setBubble(null)
+        }, BUBBLE_MS)
+        break
+      }
     }
   }
 
@@ -74,6 +128,29 @@ export function HomeView() {
       setClock(view.clock)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
+    if ((view.sites.length > 0) !== campBuilt()) setCampBuilt(view.sites.length > 0)
+    // 工地进度环：还差最后一步就收起；每帧重投影，镜头移动时跟着格子
+    const active = view.sites.find((site) => site.stage !== 'finished')
+    if (active === undefined) {
+      if (building() !== null) setBuilding(null)
+    } else {
+      const at = driver?.anchorOf(active.coord)
+      const shown = building()
+      setBuilding({
+        coord: active.coord,
+        progress: active.progress,
+        x: at?.x ?? shown?.x ?? 0,
+        y: at?.y ?? shown?.y ?? 0,
+      })
+    }
+    // 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空
+    const open = bubble()
+    if (open !== null && driver !== null) {
+      const at = driver.anchorOf(open.coord)
+      if (at !== undefined && (at.x !== open.x || at.y !== open.y)) {
+        setBubble({ ...open, x: at.x, y: at.y })
+      }
+    }
   }
 
   onMount(() => {
@@ -91,7 +168,15 @@ export function HomeView() {
     setClock(initial.clock)
     setSpeed(initial.speed)
     created.mount(container)
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || !placing()) return
+      setPlacing(false)
+      driver?.setPlacing(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
     onCleanup(() => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.clearTimeout(bubbleTimer)
       created.dispose()
       driver = null
     })
@@ -129,6 +214,14 @@ export function HomeView() {
     setSpeed(driver.speed())
   }
 
+  /** 建造按钮：进 / 出放置模式；营地已经有一座就不再进 */
+  const toggleBuild = (): void => {
+    if (campBuilt()) return
+    const next = !placing()
+    setPlacing(next)
+    driver?.setPlacing(next)
+  }
+
   return (
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
@@ -142,6 +235,11 @@ export function HomeView() {
           onReset={() => driver?.resetView()}
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}
+        />
+        <BuildDock
+          campBuilt={campBuilt()}
+          placing={placing()}
+          onToggle={toggleBuild}
         />
         <DebugBar
           stats={stats()}
@@ -157,7 +255,28 @@ export function HomeView() {
               terrain={info().terrain}
               element={info().element}
               frozen={frozen()}
+              building={info().building}
             />
+          )}
+        </Show>
+        <Show when={building()}>
+          {(site) => (
+            <BuildProgress progress={site().progress} x={site().x} y={site().y} />
+          )}
+        </Show>
+        <Show when={bubble()}>
+          {(shown) => (
+            <button
+              type="button"
+              class="home_bubble"
+              style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
+              role="status"
+              aria-live="polite"
+              onClick={() => setBubble(null)}
+            >
+              <IconAlert size={15} />
+              <span>{shown().text}</span>
+            </button>
           )}
         </Show>
       </Show>
