@@ -71,36 +71,48 @@ export function AssetsView() {
     let last = performance.now()
 
     // 四个格子各建一个渲染器（独立卡片，放大时其余三格直接藏起来）
-    void Promise.all(
+    void Promise.allSettled(
       PANEL_AZIMUTHS.map((azimuth, index) =>
         createAssetPanel(panels[index]!, {
           azimuth,
           onTrianglesChange: index === 0 ? setTriangles : undefined,
         }),
       ),
-    )
-      .then((created) => {
-        // 渲染器初始化完成前就离开了页面：直接回收
-        if (disposed) {
-          for (const handle of created) handle.dispose()
-          return
-        }
-        created.forEach((handle, index) => {
-          handles[index] = handle
-          handle.setSpecimen(current())
-        })
-        const tick = (now: number): void => {
-          raf = requestAnimationFrame(tick)
-          const elapsed = Math.min(now - last, MAX_FRAME_MS) / 1000
-          last = now
-          // 单图模式只推进露出来的那一格
-          const visible = zoomed() ? 1 : handles.length
-          for (let index = 0; index < visible; index++) handles[index]?.advance(elapsed)
-        }
-        raf = requestAnimationFrame(tick)
+    ).then((results) => {
+      const created = results.flatMap((result) =>
+        result.status === 'fulfilled' ? [result.value] : [],
+      )
+      // 渲染器初始化完成前就离开了页面：直接回收
+      if (disposed) {
+        for (const handle of created) handle.dispose()
+        return
+      }
+      const rejected = results.filter(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      )
+      if (rejected.length > 0) {
+        console.error('failed to create asset panels', rejected.map((result) => result.reason))
+        for (const handle of created) handle.dispose()
+        setFailed(true)
+        return
+      }
+      created.forEach((handle, index) => {
+        handles[index] = handle
+        handle.setSpecimen(current())
       })
+      const tick = (now: number): void => {
+        raf = requestAnimationFrame(tick)
+        const elapsed = Math.min(now - last, MAX_FRAME_MS) / 1000
+        last = now
+        // 单图模式只推进露出来的那一格
+        const visible = zoomed() ? 1 : handles.length
+        for (let index = 0; index < visible; index++) handles[index]?.advance(elapsed)
+      }
+      raf = requestAnimationFrame(tick)
+    })
       .catch((error: unknown) => {
-        console.error('failed to create asset panels', error)
+        if (disposed) return
+        console.error('failed to set up asset panels', error)
         setFailed(true)
       })
 
@@ -139,7 +151,11 @@ export function AssetsView() {
           class="assets_stat"
           role="img"
           title={strings.assets.triangles}
-          aria-label={strings.assets.trianglesValue(triangles() ?? 0)}
+          aria-label={
+            triangles() === null
+              ? strings.assets.triangles
+              : strings.assets.trianglesValue(triangles()!)
+          }
         >
           <IconTriangles size={16} />
           <span class="assets_stat-value">

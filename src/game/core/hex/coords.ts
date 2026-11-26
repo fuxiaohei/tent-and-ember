@@ -142,7 +142,9 @@ export function hexDistance(a: TileCoord, b: TileCoord): number {
 /** 帧内局部键：`row * cols + col` */
 export function localKey(frame: TileFrame, col: number, row: number): number {
   return row * frame.cols + col
-}export function decodeLocalKey(frame: TileFrame, key: number): TileCoord {
+}
+
+export function decodeLocalKey(frame: TileFrame, key: number): TileCoord {
   return { col: key % frame.cols, row: Math.floor(key / frame.cols) }
 }
 

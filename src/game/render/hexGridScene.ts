@@ -35,6 +35,7 @@ import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
 import { CameraRig } from '@src/game/render/cameraRig'
+import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
@@ -49,7 +50,7 @@ import {
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
-import { createSceneTint, createTreeMaterial } from '@src/game/render/treeMaterial'
+import { createTreeMaterial } from '@src/game/render/treeMaterial'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
@@ -64,10 +65,6 @@ import {
 const GRID_LINE = '#e4e4e7'
 /** 地块轮廓（zinc-400） */
 const MAP_BOUNDARY = '#a1a1aa'
-/** 抬高一点，避免与面片 z-fighting */
-const LINE_Y = 0.01
-/** 树影 / 石影：压在面片之上、网格线之下 */
-const SHADOW_Y = 0.006
 /** 选中格描边（slate-400） */
 const SELECTED_COLOR = '#94a3b8'
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
@@ -113,7 +110,7 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
-  /** 切天气：多云时云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
+  /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
   setWeather(weather: Weather): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
@@ -233,10 +230,10 @@ export async function createHexGridScene(
     for (let index = 0; index < lines.length; index += 4) {
       positions.push(
         lines[index]!,
-        LINE_Y,
+        LINE_LAYER_Y,
         lines[index + 1]!,
         lines[index + 2]!,
-        LINE_Y,
+        LINE_LAYER_Y,
         lines[index + 3]!,
       )
     }
@@ -279,7 +276,7 @@ export async function createHexGridScene(
     return material
   }
 
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, createSceneTint()))
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime))
   const treeShadowMaterial = propMaterialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -307,7 +304,7 @@ export async function createHexGridScene(
         tree.tone,
         tree.bendX,
         tree.bendZ,
-        { variant: tree.variant },
+        tree.variant,
       )
       pushTreeSway(sway, positions, firstVertex, {
         scale: tree.scale,
@@ -315,7 +312,7 @@ export async function createHexGridScene(
         amp: tree.swayAmp,
         rate: tree.swayRate,
       })
-      pushTreeShadow(shadows, tree.x, tree.z, SHADOW_Y, tree.scale)
+      pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
     }
     const treeGeometry = withTreeProtocol(propGeometryOf(positions), treeColors, sway)
     scene.add(new Mesh(treeGeometry, treeMaterial))
@@ -328,7 +325,7 @@ export async function createHexGridScene(
     const shadows: number[] = []
     for (const rock of props.rocks) {
       pushRock(positions, rockColors, rock)
-      pushRockShadow(shadows, rock.x, rock.z, SHADOW_Y, rock.scale)
+      pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
     }
     const rockGeometry = propGeometryOf(positions)
     rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))

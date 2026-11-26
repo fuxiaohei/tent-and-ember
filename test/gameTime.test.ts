@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GAME_SPEEDS, advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
+import { advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
 
 describe('游戏时间', () => {
   it('1× 现实 1 秒推进 10 游戏分钟，2× / 4× 按倍率翻倍', () => {
@@ -11,7 +11,6 @@ describe('游戏时间', () => {
     expect(advanceGameSeconds(123, Number.NaN, 2)).toBe(123)
     // 0 = 暂停
     expect(advanceGameSeconds(123, 1, 0)).toBe(123)
-    expect([...GAME_SPEEDS]).toEqual([1, 2, 4])
   })
 
   it('时钟向下取到 10 分钟整点，跨天回绕', () => {

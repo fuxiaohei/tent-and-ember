@@ -421,8 +421,7 @@ describe('Commands / Schedule', () => {
       'Test/BadSpawn',
       { commands: commandPermissions(spawns(Position)) },
       ({ commands }) => {
-        // 用 any 绕过类型检查，模拟 JS / 动态代码；
-        // 正常 TS 代码在编译期就会报错（见 test/support/ecs-types.ts）
+        // 用 any 绕过类型检查，模拟 JS / 动态代码
         const forged = commands as unknown as {
           spawn(...entries: readonly (readonly [unknown, unknown])[]): number
         }

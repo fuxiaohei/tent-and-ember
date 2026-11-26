@@ -74,7 +74,11 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
         buttons[next]?.focus()
       }
       const onPointerDown = (event: PointerEvent): void => {
-        if (root !== undefined && !root.contains(event.target as Node)) setOpen(false)
+        if (root === undefined || root.contains(event.target as Node)) return
+        // 焦点还在选项上时才还给按钮；点页面别处不要抢焦点
+        const focusInList = list?.contains(document.activeElement) ?? false
+        setOpen(false)
+        if (focusInList) toggle?.focus()
       }
       window.addEventListener('keydown', onKeyDown, true)
       window.addEventListener('pointerdown', onPointerDown, true)

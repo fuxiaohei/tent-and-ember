@@ -1,6 +1,5 @@
 /* —— 素材页 ——
-   桌面端按视口定高（页面本身不滚）：左侧栏固定宽、右侧四宫格吃满剩余高度。
-   窄屏改为上下堆叠、页面可滚。 */
+   桌面端按视口定高（页面本身不滚）：左侧栏固定宽、右侧四宫格吃满剩余高度。 */
 .assets {
   display: flex;
   flex-direction: column;
@@ -204,7 +203,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: #ffffff;
+  background: #f7f7f4;
   border: 1px solid #ebebeb;
   border-radius: 14px;
 }
@@ -247,33 +246,4 @@
   font-size: 15px;
   line-height: 1.6;
   text-align: center;
-}
-
-/* 窄屏：侧栏改成上方一整块，四宫格给个固定比例，页面整体可滚 */
-@media (max-width: 900px) {
-  .assets {
-    height: auto;
-    min-height: 100%;
-    overflow: visible;
-  }
-
-  .assets_body {
-    flex: none;
-    grid-template-columns: 1fr;
-  }
-
-  .assets_sidebar {
-    overflow: visible;
-  }
-
-  .assets_item {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .assets_gallery {
-    aspect-ratio: 1 / 1;
-  }
 }

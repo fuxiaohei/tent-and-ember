@@ -9,7 +9,6 @@
  */
 import {
   BufferGeometry,
-  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -27,7 +26,9 @@ import { uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import type { GroundSpecimen } from '@src/game/core/hex/specimens'
+import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
+import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
 import {
   ROCK_SHADOW_COLOR,
   ROCK_SHADOW_OPACITY,
@@ -36,10 +37,11 @@ import {
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
-import { createSceneTint, createTreeMaterial } from '@src/game/render/treeMaterial'
+import { createTreeMaterial } from '@src/game/render/treeMaterial'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
+  TREE_TOP_Y,
   createTreeSway,
   pushTree,
   pushTreeShadow,
@@ -52,17 +54,11 @@ export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
 
 /** 任意方位角下，一格在屏幕上的最大半宽 = 外接圆半径（转起来也不会被裁） */
 const CONTENT_HALF_WIDTH = HEX_SIZE + 0.15
-/** 树冠顶端（树最高 1.24 × 缩放 1.08 ≈ 1.34）：取景的上边缘按它算 */
-const TREE_TOP = 1.34
-/** 树心离格心最远 0.56：长在后排的树在屏幕上会再往上抬一点 */
-const TREE_SPREAD = 0.56
+/** 树冠顶端：树模型高度 × 最大缩放；素材页取景的上边缘按它算 */
+const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 /** 上下留白：树顶之上、格子前沿之下各留一点，别贴着格子边 */
 const VERTICAL_MARGIN = 0.2
-/** 贴地阴影 / 网格线的 y 顺序：阴影压在面片之上、线之下 */
-const SHADOW_Y = 0.006
-const LINE_Y = 0.01
-/** 卡片底色与单格描边 */
-const PANEL_BG = '#f7f7f4'
+/** 单格描边 */
 const OUTLINE_COLOR = '#c5c0b6'
 
 export interface AssetPanelOptions {
@@ -137,15 +133,16 @@ export async function createAssetPanel(
   container: HTMLElement,
   options: AssetPanelOptions,
 ): Promise<AssetPanelHandle> {
-  const renderer = new WebGPURenderer({ antialias: true })
+  const renderer = new WebGPURenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  // 卡片底色由 CSS 给，画布透明清屏
+  renderer.setClearColor(0x000000, 0)
   // 绘制量由我们自己按帧清，渲染后立刻读
   renderer.info.autoReset = false
   await renderer.init()
   container.appendChild(renderer.domElement)
 
   const scene = new Scene()
-  scene.background = new Color(PANEL_BG)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
 
   const materials: Material[] = []
@@ -155,7 +152,7 @@ export async function createAssetPanel(
   }
 
   const time = uniform(0)
-  const treeMaterial = materialOf(createTreeMaterial(time, createSceneTint()))
+  const treeMaterial = materialOf(createTreeMaterial(time))
   const treeShadowMaterial = materialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -206,7 +203,7 @@ export async function createAssetPanel(
     group.add(new Mesh(fill, fillMaterial))
 
     // 描边：与地图的岛内网格线同色
-    group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_Y)), outlineMaterial))
+    group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
 
     if (specimen.trees.length > 0) {
       const positions: number[] = []
@@ -225,7 +222,7 @@ export async function createAssetPanel(
           tree.tone,
           tree.bendX,
           tree.bendZ,
-          { variant: tree.variant },
+          tree.variant,
         )
         pushTreeSway(sway, positions, firstVertex, {
           scale: tree.scale,
@@ -233,7 +230,7 @@ export async function createAssetPanel(
           amp: tree.swayAmp,
           rate: tree.swayRate,
         })
-        pushTreeShadow(shadows, tree.x, tree.z, SHADOW_Y, tree.scale)
+        pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
       }
       const treeGeometry = withTreeProtocol(geometryOf(positions), treeColors, sway)
       group.add(new Mesh(treeGeometry, treeMaterial))
@@ -246,7 +243,7 @@ export async function createAssetPanel(
       const shadows: number[] = []
       for (const rock of specimen.rocks) {
         pushRock(positions, rockColors, rock)
-        pushRockShadow(shadows, rock.x, rock.z, SHADOW_Y, rock.scale)
+        pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
       }
       const rockGeometry = geometryOf(positions)
       rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))

@@ -28,8 +28,8 @@ export const TREE_COLORS: TreeColors = {
 
 /** 树干根部的高度（模型坐标）：树长在地里，这一截不参与风摆 */
 const TREE_BASE_Y = 0.03
-/** 树冠顶尖的高度（模型坐标）：风摆的柔度按它归一 */
-const TREE_TOP_Y = 1.24
+/** 树冠顶尖的高度（模型坐标）：风摆的柔度按它归一，素材页取景也用它 */
+export const TREE_TOP_Y = 1.24
 
 /** 假光照的定向光（与 little-hometown 同一束，已归一化） */
 const MODEL_LIGHT = new Vector3(-0.45, 0.85, -0.3).normalize()
@@ -124,7 +124,6 @@ function pushBough(
   serration: number,
   yJitter: number,
   phase: number,
-  snow: Color | null = null,
 ): void {
   const step = (Math.PI * 2) / sides
   const waistY = yBottom + (yTop - yBottom) * 0.34
@@ -149,27 +148,6 @@ function pushBough(
     tri(positions, colors, r0, w0, w1, color, shadeBias * 0.92)
     tri(positions, colors, r0, w1, r1, color, shadeBias * 0.92)
     tri(positions, colors, apex, w1, w0, color, shadeBias * 1.08)
-  }
-
-  // 雪盖：从裙边往里收一点、略高于裙边起坡到尖顶 ——
-  // 冠边还露一道树色、收腰处也留着树色，雪是压在枝上的一层，不是把树刷白
-  if (snow !== null) {
-    const capRadius = radius * 0.8
-    const capY = yBottom + (waistY - yBottom) * 0.45
-    const capApex = place(0, yTop + 0.012, 0)
-    for (let i = 0; i < sides; i++) {
-      const a0 = phase + i * step
-      const a1 = phase + (i + 1) * step
-      tri(
-        positions,
-        colors,
-        capApex,
-        place(Math.cos(a1) * capRadius, capY, Math.sin(a1) * capRadius),
-        place(Math.cos(a0) * capRadius, capY, Math.sin(a0) * capRadius),
-        snow,
-        1.02,
-      )
-    }
   }
 }
 
@@ -206,16 +184,6 @@ const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
   ],
 ]
 
-/** 一棵树的样子：剪影、四季配色、有没有雪 */
-export interface TreeOptions {
-  /** 剪影：0 老松（四层、底盘宽）→ 1 幼松（三层、瘦高） */
-  readonly variant?: number
-  /** 四季配色；不传就是春季那套 */
-  readonly tint?: TreeColors
-  /** 冬雪的颜色：给了才在树冠上层盖一层雪 */
-  readonly snow?: Color
-}
-
 /**
  * 一棵树：树干下粗上细、根部略外撇，枝叶一层层往上收小（`TREE_SHAPES[variant]`）。
  *
@@ -232,11 +200,8 @@ export function pushTree(
   tone: number,
   bendX: number,
   bendZ: number,
-  options: TreeOptions = {},
+  variant = 0,
 ): void {
-  const variant = options.variant ?? 0
-  const tint = options.tint ?? TREE_COLORS
-  const snow = options.snow ?? null
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
   const place = (x: number, y: number, z: number): Vec3 => {
@@ -252,14 +217,12 @@ export function pushTree(
   const base = Math.max(0, Math.min(TREE_TIER_COUNT - 4, Math.round(tone)))
   // 层间比原模型拉得更开（0.10 → 0.46）：几层枝叶在素材页尺寸上才分得出来
   const tierColor = (tier: number): Color =>
-    tint.tiers[base + tier]!.clone().lerp(tint.tip, 0.1 + tier * 0.12)
+    TREE_COLORS.tiers[base + tier]!.clone().lerp(TREE_COLORS.tip, 0.1 + tier * 0.12)
 
   // 树干一整根锥（不再分两段）：分段接口的顶面在地面以上会露成一块平躺的褐色
-  pushTapered(positions, colors, place, 0.085, 0.038, 0, 0.3, 6, tint.trunk, 0.9)
+  pushTapered(positions, colors, place, 0.085, 0.038, 0, 0.3, 6, TREE_COLORS.trunk, 0.9)
   const shape = TREE_SHAPES[variant] ?? TREE_SHAPES[0]!
   shape.forEach((bough, index) => {
-    // 最下面那一层不挂雪：雪积在冠上，也省下三成的雪三角形
-    const boughSnow = snow !== null && index > 0 ? snow : null
     // 每层错开一点相位：缺口不对齐，剪影才不是一圈同心锯齿
     pushBough(
       positions,
@@ -274,7 +237,6 @@ export function pushTree(
       bough.serration,
       bough.jitter,
       yaw + index * 0.4,
-      boughSnow,
     )
   })
 }
@@ -292,7 +254,7 @@ export function createTreeSway(): TreeSway {
 }
 
 /**
- * 给一份几何挂上树材质的协议：两套顶点色（`color` / `colorNext`）与风摆四件套。
+ * 给一份几何挂上树材质的协议：顶点色 + 风摆四件套。
  *
  * 地图的树与素材页的树都走这一处 —— 属性名改一次就全改，
  * 不会出现「几何挂了 swayFlex、材质却读 swayFlexX」这种瞎查半天的事。
@@ -302,10 +264,7 @@ export function withTreeProtocol(
   colors: ArrayLike<number>,
   sway: TreeSway,
 ): BufferGeometry {
-  const color = new Float32BufferAttribute(colors, 3)
-  geometry.setAttribute('color', color)
-  // 不换季的时候两套色相同，混出来就是原色
-  geometry.setAttribute('colorNext', color)
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
   geometry.setAttribute('swayFlex', new Float32BufferAttribute(sway.flex, 1))
   geometry.setAttribute('swayPhase', new Float32BufferAttribute(sway.phase, 1))
   geometry.setAttribute('swayAmp', new Float32BufferAttribute(sway.amp, 1))
@@ -337,15 +296,15 @@ export function pushTreeSway(
   }
 }
 
-/** 树影颜色与透明度（little-hometown 的值）：三层圆盘叠出软边；地图与素材页共用 */
+/** 树影颜色与透明度（little-hometown 的值）：地图与素材页共用 */
 export const TREE_SHADOW_COLOR = '#3d5a45'
 export const TREE_SHADOW_OPACITY = 0.15
 
 /**
- * 树底软阴影：三层同色圆盘叠出边缘渐隐的效果（压在格子面片之上、网格线之下）。
+ * 树底软阴影：一层同色圆盘（压在格子面片之上、网格线之下）。
  * 阴影只有位置，颜色/透明度由材质给。
  *
- * 半径按「树冠外圈 0.36」收：最外一层只比冠幅大一圈（0.46），再大就成一滩水渍；
+ * 半径按「树冠外圈 0.36」收：比冠幅大一圈（0.46），再大就成一滩水渍；
  * 偏置朝背光侧（光从 -x -z 来），但收得比半径小 —— 影心不该飘到树外面。
  */
 export function pushTreeShadow(
@@ -357,15 +316,14 @@ export function pushTreeShadow(
 ): void {
   // 素材页只留一层圆盘：三角形预算压在原模型的 60%–70%
   const segments = 12
-  for (const radius of [0.46].map((r) => r * scale)) {
-    for (let index = 0; index < segments; index++) {
-      const a0 = (index / segments) * Math.PI * 2
-      const a1 = ((index + 1) / segments) * Math.PI * 2
-      const cx = ox + 0.06 * scale
-      const cz = oz + 0.045 * scale
-      positions.push(cx, y, cz)
-      positions.push(cx + Math.cos(a1) * radius, y, cz + Math.sin(a1) * radius)
-      positions.push(cx + Math.cos(a0) * radius, y, cz + Math.sin(a0) * radius)
-    }
+  const radius = 0.46 * scale
+  const cx = ox + 0.06 * scale
+  const cz = oz + 0.045 * scale
+  for (let index = 0; index < segments; index++) {
+    const a0 = (index / segments) * Math.PI * 2
+    const a1 = ((index + 1) / segments) * Math.PI * 2
+    positions.push(cx, y, cz)
+    positions.push(cx + Math.cos(a1) * radius, y, cz + Math.sin(a1) * radius)
+    positions.push(cx + Math.cos(a0) * radius, y, cz + Math.sin(a0) * radius)
   }
 }

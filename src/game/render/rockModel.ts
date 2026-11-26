@@ -165,7 +165,7 @@ function pushBoulder(
   const sz = shape.scale * (0.72 + rng() * 0.24)
   const cos = Math.cos(shape.yaw)
   const sin = Math.sin(shape.yaw)
-  // 十二面体的角大幅扰动定轮廓，棱中点小幅扰动凿出小面
+  // 二十面体的角大幅扰动定轮廓，棱中点小幅扰动凿出小面
   const jitter = ROCK_MESH.vertices.map((_, index) =>
     index < ROCK_MESH.cornerCount ? 0.8 + rng() * 0.4 : 0.88 + rng() * 0.14,
   )
@@ -204,7 +204,7 @@ function pushBoulder(
   }
 }
 
-/** 一块石头 + 脚边 2~3 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
+/** 一块石头 + 脚边 1 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
 export function pushRock(positions: number[], colors: number[], rock: RockPlacement): void {
   // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
   const color = ROCK_COLORS[rock.colorIndex]!

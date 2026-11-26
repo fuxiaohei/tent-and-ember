@@ -19,7 +19,7 @@ const RADIUS_SPREAD = 2
 /** 网格抖动：比例越小越整齐，越大越像自然分布 */
 const X_JITTER = 0.6
 const Z_JITTER = 0.6
-/** 漂移速度区间：每游戏秒多少世界单位 */
+/** 漂移速度区间：每缩放秒（`advance` 的 `scaledSeconds`，1× 下等于现实秒）多少世界单位 */
 const SPEED_MIN = 2.0
 const SPEED_SPREAD = 2.8
 /** 盐值：位置 / 方向 / 形状各自一条流，改一个不动另一个 */

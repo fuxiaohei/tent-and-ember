@@ -58,7 +58,7 @@ const TREE_COUNT: Readonly<Record<TreeCover, readonly [number, number]>> = {
  * 0.56 时最外一棵的冠只探出格边一点（密林连成片靠的就是这点入户），
  * 再大就会看到一棵树明显站在格子外面。
  */
-const SPREAD = 0.56
+export const TREE_SPREAD = 0.56
 /**
  * 同一格里两棵树心至少隔开这么远。
  * 树冠半径 0.29~0.39，0.44 时两顶冠还叠着一点（密林该叠），只是不再长进对方里。
@@ -72,6 +72,8 @@ const PLACE_TRIES = 8
 /** 缩放区间，与 little-hometown 一致 */
 const SCALE_MIN = 0.8
 const SCALE_SPREAD = 0.28
+/** 树的最大缩放：素材页取景按它算树顶，别在别处再抄一个 1.08 */
+export const TREE_SCALE_MAX = SCALE_MIN + SCALE_SPREAD
 /**
  * 树冠色阶（0 深 → 1 浅）：密林用深的那 4 档、疏林浅一档。
  * 渲染层有 5 档色阶，tone 决定从哪一档开始往上取 4 层。
@@ -256,7 +258,7 @@ export function buildTrees(
       /** 一个候选位：角度任意、半径按 sqrt 铺开（圆面上均匀，不都挤在格心），并量出离已有树的最近距离 */
       const candidate = (): { x: number; z: number; gap: number } => {
         const angle = rng() * Math.PI * 2
-        const distance = Math.sqrt(rng()) * SPREAD
+        const distance = Math.sqrt(rng()) * TREE_SPREAD
         const x = center.x + Math.cos(angle) * distance
         const z = center.z + Math.sin(angle) * distance
         let gap = Infinity

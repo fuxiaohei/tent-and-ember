@@ -204,7 +204,8 @@ export function createPrecipitation(options: {
           flake.x += windX * slant * flake.speed * scaledSeconds
           flake.z += windZ * slant * flake.speed * scaledSeconds
           if (flake.y < 0) {
-            flake.y += FALL_HEIGHT
+            // 单帧下落可能超过整个落区高度，按落区取模才不会留在地面以下
+            flake.y = ((flake.y % FALL_HEIGHT) + FALL_HEIGHT) % FALL_HEIGHT
             const at = spawn()
             flake.x = at.x
             flake.z = at.z

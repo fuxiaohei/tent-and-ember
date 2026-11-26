@@ -67,13 +67,14 @@ src/
         ├── treeMaterial.ts     树冠风摆材质
         ├── rockModel.ts        石头几何（巨石 + 碎石 + 影子）
         ├── shadow.ts           贴地软阴影材质
+        ├── layers.ts           贴地阴影 / 网格线的共用层高
         ├── assetScene.ts       素材页的单个展示格
         └── hexGridScene.ts     three 场景（WebGPU）
 
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / driver / cloudLayout / mapMask / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
 ```
 
 ## 约定
@@ -101,6 +102,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 命令：`commandPermissions(...)` + `commands.spawn / addTag / ...`，`applyDeferred()` 或帧末落库。
 - 运行时：`Runtime.make({ resources, services })`，`runtime.tick(schedule(...))`。
 - 宿主读事件：`runtime.events(descriptor)`，只读；宿主写世界只经过 `HostInput` 服务。
+- 当前游戏世界只用到资源 / 服务与 `advanceTime` 一个系统；实体 / 查询 / 命令 / 事件等能力先留在 `ecs/`，等建筑 / 居民版本接入世界时再启用。
 
 ## 常见改动
 
@@ -121,7 +123,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
 - 配色：页面底色改 `--page-bg`，网格线 / 轮廓色改 `hexGridScene.ts` 顶部常量。
 - 天气档位：`core/weather.ts` 的 `WEATHERS` 与 `WEATHER_FADE_SECONDS`；标签在 `strings/en.ts` 的 `weather.name`，图标在 `pages/home/WeatherSelect.tsx`。
-- 云影：`render/cloudLayout.ts` 的排布 / 半径 / 速度（2.0–2.8 世界单位 / 游戏秒）/ 方向；形状与透明度在 `render/cloudShadows.ts`，贴地绘制、遮罩边缘羽化；多云 / 雨天淡入、晴天淡出（1.6 秒，按现实秒），每次从晴天完整切回来重掷一套。雨天与雪天覆盖比多云多两成，倍率由 `core/weather.ts` 的 `cloudCoverageOf` 给。
+- 云影：`render/cloudLayout.ts` 的排布 / 半径 / 速度（2.0–4.8 世界单位 / 缩放秒，1× 下等于现实秒）/ 方向；形状与透明度在 `render/cloudShadows.ts`，贴地绘制、遮罩边缘羽化；非晴天淡入、晴天淡出（1.6 秒，按现实秒），每次从晴天完整切回来重掷一套。雨天与雪天覆盖比多云多两成，倍率由 `core/weather.ts` 的 `cloudCoverageOf` 给。
 - 降水：`render/precipitation.ts` 的 `KINDS` 表按种类给参数（每格片数 / 落速 / 大小 / 斜度 / 颜色 / 摇摆）；雨是斜落的短线，雪是慢落带横向摇摆的小点。只在地块格子上撒点，淡入淡出与云影同一时长。
 - 界面文案：`src/strings/en.ts`；新增文案先登记再在组件里引用。
 - 字体：`app.css` 的 `@font-face` 与 `--font-ui`。
@@ -139,6 +141,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
 - `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
+- `precipitation`：单帧下落超过落区高度时，雨丝仍回到地面以上；
 - `cloudLayout`：同 seed 摆位稳定、影子越界绕回、雨天覆盖比多云多两成、雪天云量与雨天一样；
 - `mapMask`：遮罩分辨率与边缘羽化；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
