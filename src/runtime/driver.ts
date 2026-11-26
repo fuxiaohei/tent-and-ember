@@ -181,7 +181,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = world.view()
     const changed = next !== lastView
     if (changed) lastView = next
-    // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒
+    // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
+    // 昼夜色调看游戏总秒数，同一时刻不重算
+    scene?.setTime(next.seconds)
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
@@ -228,6 +230,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setMode(cameraMode)
         created.setWeather(weather)
         created.setSeason(season)
+        created.setTime(initial.seconds)
         created.setSelected(selected)
       })
       .catch((error: unknown) => {

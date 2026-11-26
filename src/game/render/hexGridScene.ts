@@ -6,6 +6,7 @@
  */
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   LineBasicMaterial,
@@ -36,6 +37,7 @@ import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/map
 import type { MapProps } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import { dayPhaseAt } from '@src/game/core/dayPhase'
 import {
   DEFAULT_SEASON,
   SEASON_FADE_SECONDS,
@@ -63,7 +65,12 @@ import {
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf, lakePairSum } from '@src/game/render/terrainPalette'
-import { createSeasonBlend, createTreeMaterial } from '@src/game/render/treeMaterial'
+import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
+import {
+  createSceneTint,
+  createSeasonBlend,
+  createTreeMaterial,
+} from '@src/game/render/treeMaterial'
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import {
   TREE_SHADOW_COLOR,
@@ -80,6 +87,11 @@ import {
 const GRID_LINE = '#e4e4e7'
 /** 地块轮廓（zinc-400） */
 const MAP_BOUNDARY = '#a1a1aa'
+/** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
+const GRID_LINE_COLOR = new Color(GRID_LINE)
+const MAP_BOUNDARY_COLOR = new Color(MAP_BOUNDARY)
+const TREE_SHADOW_BASE = new Color(TREE_SHADOW_COLOR)
+const ROCK_SHADOW_BASE = new Color(ROCK_SHADOW_COLOR)
 /** 选中格描边（slate-400） */
 const SELECTED_COLOR = '#94a3b8'
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
@@ -127,6 +139,8 @@ export interface HexGridScene {
   setSelected(coord: TileCoord | null): void
   /** 切季节：地面与树冠按当季重算顶点色 */
   setSeason(season: SeasonKind): void
+  /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
+  setTime(totalGameSeconds: number): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
   setWeather(weather: Weather): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
@@ -203,6 +217,8 @@ export async function createHexGridScene(
   const sceneTime = uniform(0)
   /** 换季过渡的进度：0 = 换之前，1 = 换之后；按现实秒推 */
   const seasonBlend = createSeasonBlend()
+  /** 昼夜色调：乘在地面 / 树 / 湖 / 石头的顶点色上 */
+  const sceneTint = createSceneTint()
   /** 这一次要去的季节；过渡中再点会先落定再走新的一段 */
   let season: SeasonKind = DEFAULT_SEASON
   let fading = false
@@ -237,7 +253,7 @@ export async function createHexGridScene(
     attribute('color', 'vec3'),
     attribute('colorNext', 'vec3'),
     seasonBlend,
-  )
+  ).mul(sceneTint)
   scene.add(new Mesh(fillGeometry, fillMaterial))
 
   // 湖面：一张几何带波光 / 翻色参数；没有水格就不建
@@ -269,6 +285,7 @@ export async function createHexGridScene(
       lakePairFrom,
       lakePairTo,
       lakeFrozen,
+      sceneTint,
     )
     scene.add(new Mesh(geometry, lakeMaterial))
   }
@@ -325,7 +342,7 @@ export async function createHexGridScene(
     return material
   }
 
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, undefined, seasonBlend))
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend))
   const treeShadowMaterial = propMaterialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -386,6 +403,25 @@ export async function createHexGridScene(
     rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
     scene.add(new Mesh(rockGeometry, rockMaterial))
     scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
+  }
+
+  /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
+  let shownSeconds = Number.NaN
+  let dayDirty = false
+
+  /** 把当前时刻的色调落到材质与清屏色上：白天清屏透明，夜里不透明 */
+  const applyTime = (totalGameSeconds: number): void => {
+    if (totalGameSeconds === shownSeconds) return
+    shownSeconds = totalGameSeconds
+    const moment = dayPhaseAt(totalGameSeconds)
+    dayTintAt(moment.phase, moment.progress, sceneTint.value)
+    rockMaterial.color.copy(sceneTint.value)
+    innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
+    boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
+    treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
+    rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
+    renderer.setClearColor(NIGHT_SKY, nightnessAt(moment.phase, moment.progress))
+    dayDirty = true
   }
 
   // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
@@ -631,6 +667,9 @@ export async function createHexGridScene(
       if (next === season && !fading) return
       startSeasonFade(next)
     },
+    setTime(totalGameSeconds: number): void {
+      applyTime(totalGameSeconds)
+    },
     setWeather(next: Weather): void {
       const shadowsVisible = next !== 'sunny'
       // 只在从晴天完整切出去时重掷；快速来回切时沿用同一套云，淡入淡出反向走
@@ -659,7 +698,10 @@ export async function createHexGridScene(
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
-      if (propsActive || cloudActive || rainActive || snowActive || seasonActive) render()
+      if (propsActive || cloudActive || rainActive || snowActive || seasonActive || dayDirty) {
+        render()
+      }
+      dayDirty = false
     },
     resetView(): void {
       rig.reset()

@@ -24,7 +24,7 @@ import {
 import type { SeasonKind } from '@src/game/core/season'
 import { LAKE_FLIP_END, LAKE_FLIP_START } from '@src/game/render/lakeShimmer'
 import { lakePairSum } from '@src/game/render/terrainPalette'
-import type { SceneClock, SeasonBlend } from '@src/game/render/treeMaterial'
+import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
 
 /** 两档浅水色之和：换季时从季初那一对淡到季末那一对 */
 export type LakePairSum = ReturnType<typeof uniform<'vec3'>>
@@ -40,7 +40,7 @@ export type LakeFrozen = ReturnType<typeof uniform<'float'>>
  * 湖面材质。两档浅水色相加（`lakePairSum`）：一格底色的「另一档」正好是
  * `pairSum − 底色`，顶点色用同一份线性 RGB，翻色只换到另一档，不会整体偏色；
  * 冬天冰面另有一对冰色，换季时 `color` / `colorNext` 与这一对一起按 `blend` 淡；
- * `frozen` 到 1 时波光与翻色都停（冰面不再闪）。
+ * `frozen` 到 1 时波光与翻色都停（冰面不再闪）；`tint` 是昼夜色调。
  */
 export function createLakeMaterial(
   time: SceneClock,
@@ -49,6 +49,7 @@ export function createLakeMaterial(
   pairFrom: LakePairSum,
   pairTo: LakePairSum,
   frozen: LakeFrozen,
+  tint: SceneTint,
 ): MeshBasicNodeMaterial {
   // 不设 vertexColors：三元组会把 colorNode 里的 color 再乘一次，整片湖会发黑。
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
@@ -105,6 +106,7 @@ export function createLakeMaterial(
     return mix(base, swapped, flipped)
       .add(vec3(0.55, 0.9, 1).mul(glintSpot))
       .add(vec3(0.96, 0.99, 1).mul(snow))
+      .mul(tint)
   })()
   return material
 }

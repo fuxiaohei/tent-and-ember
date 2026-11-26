@@ -49,6 +49,7 @@ src/
     ├── core/hex/specimens.ts   素材页样张：四张地面（生成器跑出来）+ 基础营地
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
+    ├── core/dayPhase.ts        一天四段：清晨 / 白天 / 黄昏 / 夜晚
     ├── core/season.ts          四季的顺序 / 默认季节
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
     ├── core/weather.ts         天气档位（sunny / cloudy / rain / snow）与云影覆盖倍率
@@ -59,6 +60,7 @@ src/
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         ├── terrainPalette.ts   地形 → 顶点色
+        ├── dayTint.ts          昼夜四套色调与夜色清屏色
         ├── cloudLayout.ts      云影摆位 / 方向 / 速度（纯数学）
         ├── cloudShadows.ts     云影：不规则软边影子在地块上飘
         ├── precipitation.ts   降水：雨丝与雪花，同一套结构换参数
@@ -84,7 +86,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / season / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / dayPhase / season / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
 ```
 
 ## 约定
@@ -122,6 +124,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 地图种子：首页 `?seed=123` 用数字，`?seed=cove` 走 FNV-1a；缺省固定值（`core/seed.ts`）。
 - 驱动层：`runtime/driver.ts` 的命令 / 事件 / 帧步进；新玩法操作先加这里，HomeView 只接事件。
 - 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
+- 昼夜：一天分清晨 / 白天 / 黄昏 / 夜晚（`core/dayPhase.ts`：05:00–06:00 / 06:00–17:00 / 17:00–18:00 / 18:00–05:00）；四套色调在 `render/dayTint.ts`，乘在地面 / 树 / 湖 / 石头与网格线上，夜里清屏色不透明、白天透明露出页底；场景入口是 `hexGridScene` 的 `setTime`，驱动层每帧把游戏总秒数交给场景。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体；空地另有秋 / 冬两套淡色（`FLAT_*`）。
@@ -154,6 +157,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `specimens`：四张地面样张的 id / 地形 / 树石数量、每次生成一致；
 - `seed`：数字 / 文字 / 空 query 的种子解析与默认值；
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
+- `dayPhase`：四段的整点边界、清晨 / 黄昏进度、跨天回绕；
 - `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
 - `precipitation`：单帧下落超过落区高度时，雨丝仍回到地面以上；
