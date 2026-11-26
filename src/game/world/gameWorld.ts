@@ -8,8 +8,9 @@ import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@s
 import type { Result } from '@src/ecs'
 import type { TileFrame } from '@src/game/core/hex/coords'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
-import { buildTerrain, type TerrainMap } from '@src/game/core/hex/terrain'
-import { Grid, HostInput, Terrain, Time, type HostInputState } from '@src/game/world/schema'
+import { buildTerrain } from '@src/game/core/hex/terrain'
+import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
+import { Grid, HostInput, Tiles, Time, type HostInputState } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -18,8 +19,8 @@ export interface WorldView {
   readonly seconds: number
   /** 地图形状 */
   readonly grid: MapShape
-  /** 每格地形 */
-  readonly terrain: TerrainMap
+  /** 坐标 → 格子信息 */
+  readonly tiles: TileMap
 }
 
 export interface GameWorldOptions {
@@ -43,11 +44,11 @@ export interface GameWorld {
 export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
   const grid = shapeMap(options.frame, options.seed)
-  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed)
+  const tiles = buildTileMap(grid.frame, buildTerrain(grid.frame, grid.inside, grid.seed))
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
-      [Terrain, terrain],
+      [Tiles, tiles],
       [Time, { seconds: options.startSeconds ?? 0 }],
     ],
     services: [[HostInput, input]],
@@ -66,15 +67,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     view: () => {
       const seconds = required(Time).seconds
       const grid = required(Grid)
-      const terrain = required(Terrain)
+      const tiles = required(Tiles)
       if (
         cached !== null &&
         cached.seconds === seconds &&
         cached.grid === grid &&
-        cached.terrain === terrain
+        cached.tiles === tiles
       )
         return cached
-      cached = { seconds, grid, terrain }
+      cached = { seconds, grid, tiles }
       return cached
     },
   }

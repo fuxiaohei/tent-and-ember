@@ -27,7 +27,7 @@ import {
 } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
-import type { TerrainMap } from '@src/game/core/hex/terrain'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { colorOf } from '@src/game/render/terrainPalette'
 
@@ -65,8 +65,8 @@ export interface SceneStats {
 export interface HexGridSceneOptions {
   /** 地图形状：由世界快照给 */
   readonly grid: MapShape
-  /** 每格地形：由世界快照给 */
-  readonly terrain: TerrainMap
+  /** 坐标 → 格子信息：地形色与拾取都读它 */
+  readonly tiles: TileMap
   /** 点击地块时回调；`null` 表示点到空白 */
   onTileClick?: (coord: TileCoord | null) => void
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
@@ -129,7 +129,7 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const { grid, terrain } = options
+  const { grid, tiles } = options
   const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
   /** 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗 */
@@ -146,7 +146,7 @@ export async function createHexGridScene(
   /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
   const colors: number[] = []
   for (const cell of cells) {
-    const terrainHere = terrain.terrainAt(cell.col, cell.row) ?? 'flat'
+    const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
     const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed)
     for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
   }
@@ -253,7 +253,7 @@ export async function createHexGridScene(
     const hit = raycaster.ray.intersectPlane(groundPlane, groundHit)
     if (hit === null) return null
     const coord = tileAtFramePoint(grid.frame, hit.x, hit.z)
-    return coord !== null && isInside(coord.col, coord.row) ? coord : null
+    return coord !== null && tiles.get(coord)?.inside === true ? coord : null
   }
 
   const onPointerDown = (event: PointerEvent): void => {

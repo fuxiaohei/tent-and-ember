@@ -5,7 +5,7 @@
 import { Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import type { TerrainMap } from '@src/game/core/hex/terrain'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import {
   createHexGridScene,
   type CameraMode,
@@ -15,7 +15,7 @@ import {
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
 import { DebugBar } from '@src/pages/home/DebugBar'
-import { TileInfo } from '@src/pages/home/TileInfo'
+import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { nextSelectedTile } from '@src/pages/home/tileSelection'
 import { ViewToolbar } from '@src/pages/home/ViewToolbar'
 
@@ -29,16 +29,16 @@ export function HomeView() {
   const [zoom, setZoom] = createSignal(1)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [selected, setSelected] = createSignal<TileCoord | null>(null)
-  const [terrainMap, setTerrainMap] = createSignal<TerrainMap | null>(null)
+  const [tileMap, setTileMap] = createSignal<TileMap | null>(null)
   let scene: HexGridScene | null = null
 
-  /** 选中的地块 → 面板读数；地形还没就绪时先不显示 */
+  /** 选中的地块 → 面板读数；地图还没就绪时先不显示 */
   const tileInfo = createMemo(() => {
     const at = selected()
-    const map = terrainMap()
+    const map = tileMap()
     if (at === null || map === null) return null
-    const terrain = map.terrainAt(at.col, at.row)
-    return terrain === undefined ? null : { coord: at, terrain }
+    const info = map.get(at)
+    return info === undefined || !info.inside ? null : { coord: at, terrain: info.terrain }
   })
 
   /** 点同一格收起，点别的格换过去；点空白保持原样 */
@@ -72,10 +72,10 @@ export function HomeView() {
     // 场景异步就绪：卸载时可能还没回来
     let disposed = false
     const view = world.view()
-    setTerrainMap(view.terrain)
+    setTileMap(view.tiles)
     createHexGridScene(container, {
       grid: view.grid,
-      terrain: view.terrain,
+      tiles: view.tiles,
       onTileClick: pickTile,
       onZoomChange: setZoom,
       onStatsChange: setStats,
@@ -120,7 +120,7 @@ export function HomeView() {
         />
         <DebugBar stats={stats()} />
         <Show when={tileInfo()}>
-          {(info) => <TileInfo coord={info().coord} terrain={info().terrain} />}
+          {(info) => <TileInfoCard coord={info().coord} terrain={info().terrain} />}
         </Show>
       </Show>
       <Show when={failure()}>

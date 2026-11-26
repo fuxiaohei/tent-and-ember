@@ -12,7 +12,7 @@ interface TileInfoProps {
   readonly terrain: Terrain
 }
 
-export function TileInfo(props: TileInfoProps) {
+export function TileInfoCard(props: TileInfoProps) {
   return (
     <div class="home_tile" role="status">
       <div class="home_tile-title">

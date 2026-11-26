@@ -27,7 +27,7 @@ src/
 ├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
 ├── pages/home/ViewToolbar.tsx  左下角视角工具栏
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
-├── pages/home/TileInfo.tsx     右下角地块信息：坐标 / 地形
+├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
 ├── pages/home/tileSelection.ts 点击地块的选中规则
 ├── ui/icons.tsx                图标
 └── game/
@@ -35,6 +35,7 @@ src/
     ├── core/hex/grid.ts        32 × 40 网格与几何数据
     ├── core/hex/mapShape.ts    地图形状：噪声轮廓 + 连通收口（60%–70% 面积）
     ├── core/hex/terrain.ts     每格地形：林片 / 石滩 / 内湖 / 光晕
+    ├── core/hex/tiles.ts       坐标 → 格子信息（地形，以后加建筑 / 资源）
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
@@ -54,6 +55,7 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 
 - 游戏状态都在 `src/ecs/` 的 `World` 里：页面只往 `input` 填意图、每帧调 `tick()`、从 `view()` 读快照；
   场景和 UI 不直接读写 `World`。
+- 地图形状放 `Grid` 资源，坐标 → 格子信息放 `Tiles` 资源；场景与 UI 一律按坐标查 `TileMap.get()`。
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
@@ -76,6 +78,7 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 - 网格尺寸：`GRID_FRAME`（`core/hex/grid.ts`）—— 开局生成地图形状放进世界的 `Grid` 资源，场景从快照读。
 - 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
+- 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
@@ -90,6 +93,7 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 - `hexCoords` / `hexGrid`：相邻两格共用同一条边、地块内部线 / 轮廓线不重不漏、世界坐标反查格子；
 - `mapShape`：同 seed 同集合、面积 60%–70%、单连通、包围盒包住所有格子；
 - `terrain`：同 seed 同地形、绿阶 / 石滩 / 内湖的结构与连通、白色空地占比；
+- `tiles`：地块内地形读取、地块外 `inside=false`、帧外查不到、帧内全覆盖；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；

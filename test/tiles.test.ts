@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { localKey } from '@src/game/core/hex/coords'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { shapeMap } from '@src/game/core/hex/mapShape'
+import { buildTerrain } from '@src/game/core/hex/terrain'
+import { buildTileMap } from '@src/game/core/hex/tiles'
+
+function mapOf(seed: number) {
+  const shape = shapeMap(GRID_FRAME, seed)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed)
+  return { shape, terrain, tiles: buildTileMap(shape.frame, terrain) }
+}
+
+describe('格子数据表', () => {
+  it('地块内读到地形，地块外是 inside=false 的空地，帧外查不到', () => {
+    const { shape, terrain, tiles } = mapOf(7)
+
+    for (const cell of shape.cells) {
+      const info = tiles.get(cell)
+      expect(info?.inside).toBe(true)
+      expect(info?.terrain).toBe(terrain.terrainAt(cell.col, cell.row))
+    }
+
+    let outside: { col: number; row: number } | null = null
+    for (let row = 0; row < GRID_FRAME.rows && outside === null; row++) {
+      for (let col = 0; col < GRID_FRAME.cols; col++) {
+        if (!shape.inside.has(localKey(GRID_FRAME, col, row))) {
+          outside = { col, row }
+          break
+        }
+      }
+    }
+    expect(outside).not.toBeNull()
+    expect(tiles.get(outside!)).toEqual({ inside: false, terrain: 'flat' })
+
+    for (const [col, row] of [
+      [-1, 0],
+      [0, -1],
+      [GRID_FRAME.cols, 0],
+      [0, GRID_FRAME.rows],
+    ] as const) {
+      expect(tiles.get({ col, row })).toBeUndefined()
+    }
+  })
+
+  it('帧内每个坐标都能查到一格，地块内数量与形状一致', () => {
+    const { shape, tiles } = mapOf(11)
+
+    let inside = 0
+    for (let row = 0; row < GRID_FRAME.rows; row++) {
+      for (let col = 0; col < GRID_FRAME.cols; col++) {
+        const info = tiles.get({ col, row })
+        expect(info).toBeDefined()
+        if (info!.inside) inside++
+      }
+    }
+    expect(inside).toBe(shape.inside.size)
+  })
+})
