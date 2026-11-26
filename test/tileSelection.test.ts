@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextSelectedTile } from '@src/pages/home/tileSelection'
+import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
 
 describe('地块选中', () => {
   it('点同一格收起，点别的格换过去，点空白保持原样', () => {

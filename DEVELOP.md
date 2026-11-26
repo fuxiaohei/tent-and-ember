@@ -27,12 +27,12 @@ src/
 ├── pages/assets/AssetsView.tsx 素材页：侧栏 + 四宫格
 ├── pages/assets/assets.css     素材页样式
 ├── pages/assets/main.tsx       素材页入口
-├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
+├── pages/home/HomeView.tsx     首页：订阅驱动层 + 工具栏 / 信息卡
 ├── pages/home/HomeToolbar.tsx 左下角工具栏：视角 + 时间控制
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
 ├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
 ├── pages/home/TimeBar.tsx      左上角时间栏：游戏时钟
-├── pages/home/tileSelection.ts 点击地块的选中规则
+├── runtime/driver.ts           驱动层：世界 + 场景 + 循环 + 命令 / 事件
 ├── ui/icons.tsx                图标
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
@@ -40,6 +40,7 @@ src/
     ├── core/hex/mapShape.ts    地图形状：噪声轮廓 + 连通收口（60%–70% 面积）
     ├── core/hex/terrain.ts     每格地形：林片 / 石滩 / 内湖 / 光晕
     ├── core/hex/tiles.ts       坐标 → 格子信息（地形，以后加建筑 / 资源）
+    ├── core/hex/tileSelection.ts 点击地块的选中规则
     ├── core/hex/trees.ts       树分布：密林 / 疏林、每格摆 2~5 棵
     ├── core/hex/rocks.ts       石头分布：岩床 2~4 块 / 砾石边 1~2 块
     ├── core/hex/specimens.ts   素材页的四张地面样张（由真实生成器跑出来）
@@ -65,13 +66,15 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / driver / cameraRig / ecs / world
 ```
 
 ## 约定
 
-- 游戏状态都在 `src/ecs/` 的 `World` 里：页面只往 `input` 填意图、每帧调 `tick()`、从 `view()` 读快照；
+- 游戏状态都在 `src/ecs/` 的 `World` 里：驱动层往 `input` 填意图、每帧调 `tick()`、从 `view()` 读快照；
   场景和 UI 不直接读写 `World`。
+- `runtime/driver.ts` 是 UI 与世界之间的唯一接口：`view()` 读快照、具名命令改状态、`onEvent` 收事件、
+  `onFrame` 收每帧快照；世界循环与场景生命周期也在 driver。新行为先加进 driver，不往 HomeView 堆。
 - 地图形状放 `Grid` 资源，坐标 → 格子信息放 `Tiles` 资源；场景与 UI 一律按坐标查 `TileMap.get()`。
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
@@ -81,7 +84,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 点击地块在右下角看坐标与地形，选中格有一圈 slate-400 描边（3px）：点同一格收起，点别的格换过去，点空白保持原样。
-- 页面 rAF 只推进世界；场景不跑 rAF，只在尺寸变化与视角交互后重绘。
+- 驱动层的 rAF 推进世界并驱动场景动画；场景不自己开循环，只在尺寸变化与视角交互后重绘。
 - 桌面优先，`body { min-width: 800px }`。
 
 ## ECS 核心库
@@ -97,6 +100,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 网格尺寸：`GRID_FRAME`（`core/hex/grid.ts`）—— 开局生成地图形状放进世界的 `Grid` 资源，场景从快照读。
 - 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
 - 地图种子：首页 `?seed=123` 用数字，`?seed=cove` 走 FNV-1a；缺省固定值（`core/seed.ts`）。
+- 驱动层：`runtime/driver.ts` 的命令 / 事件 / 帧步进；新玩法操作先加这里，HomeView 只接事件。
 - 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
@@ -123,6 +127,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `specimens`：四张地面样张的 id / 地形 / 树石数量、每次生成一致；
 - `seed`：数字 / 文字 / 空 query 的种子解析与默认值；
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
+- `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
