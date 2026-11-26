@@ -1,24 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { localKey } from '@src/game/core/hex/coords'
+import { localKey, tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrain'
 import { buildTileMap } from '@src/game/core/hex/tiles'
+import { buildCovers } from '@src/game/core/hex/trees'
 
 function mapOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
   const terrain = buildTerrain(shape.frame, shape.inside, shape.seed)
-  return { shape, terrain, tiles: buildTileMap(shape.frame, terrain) }
+  const covers = buildCovers(terrain, shape.seed)
+  return { shape, terrain, covers, tiles: buildTileMap(shape.frame, terrain, covers) }
 }
 
 describe('格子数据表', () => {
-  it('地块内读到地形，地块外是 inside=false 的空地，帧外查不到', () => {
-    const { shape, terrain, tiles } = mapOf(7)
+  it('地块内读到地形与地面元素，地块外是 inside=false 的空地，帧外查不到', () => {
+    const { shape, terrain, covers, tiles } = mapOf(7)
 
     for (const cell of shape.cells) {
       const info = tiles.get(cell)
       expect(info?.inside).toBe(true)
       expect(info?.terrain).toBe(terrain.terrainAt(cell.col, cell.row))
+
+      const cover = covers.get(tileKey(cell))
+      if (info?.terrain === 'rocky') expect(info.element).toBe('many-stones')
+      else if (info?.terrain === 'gravel') expect(info.element).toBe('few-stones')
+      else if (cover === 'dense') expect(info?.element).toBe('dense-forest')
+      else if (cover === 'sparse') expect(info?.element).toBe('sparse-forest')
+      else expect(info?.element).toBeUndefined()
     }
 
     let outside: { col: number; row: number } | null = null

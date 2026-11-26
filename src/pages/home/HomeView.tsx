@@ -38,7 +38,9 @@ export function HomeView() {
     const map = tileMap()
     if (at === null || map === null) return null
     const info = map.get(at)
-    return info === undefined || !info.inside ? null : { coord: at, terrain: info.terrain }
+    return info === undefined || !info.inside
+      ? null
+      : { coord: at, terrain: info.terrain, element: info.element }
   })
 
   /** 点同一格收起，点别的格换过去；点空白保持原样 */
@@ -53,19 +55,21 @@ export function HomeView() {
   onMount(() => {
     const world = createGameWorld({ frame: GRID_FRAME })
 
-    // 世界每帧推进一次；场景自己不开循环，只在尺寸 / 视角变化后重绘
+    // 世界与树摆共用页面这一个 rAF；场景自己不开循环
     let raf = 0
     let lastFrame = performance.now()
     let tickFailureReported = false
     const advance = (now: number): void => {
       raf = requestAnimationFrame(advance)
-      world.input.realSeconds = Math.min(now - lastFrame, MAX_FRAME_MS) / 1000
+      const elapsed = Math.min(now - lastFrame, MAX_FRAME_MS) / 1000
       lastFrame = now
+      world.input.realSeconds = elapsed
       const result = world.tick()
       if (!result.ok && !tickFailureReported) {
         tickFailureReported = true
         console.error('game world tick failed', result.error)
       }
+      scene?.advance(elapsed)
     }
     raf = requestAnimationFrame(advance)
 
@@ -76,6 +80,7 @@ export function HomeView() {
     createHexGridScene(container, {
       grid: view.grid,
       tiles: view.tiles,
+      props: view.props,
       onTileClick: pickTile,
       onZoomChange: setZoom,
       onStatsChange: setStats,

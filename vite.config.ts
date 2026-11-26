@@ -14,6 +14,10 @@ export default defineConfig({
     // three/webgpu 单块 ~800kB，放宽警告
     chunkSizeWarningLimit: 900,
     rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        assets: fileURLToPath(new URL('./assets.html', import.meta.url)),
+      },
       output: {
         // 两个大依赖各自单独一块
         codeSplitting: {

@@ -11,7 +11,7 @@ npm run build
 npm run preview
 ```
 
-验收三条：`typecheck` / `test` / `build`。
+验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`。
 
 ## 目录
 
@@ -24,6 +24,9 @@ src/
 ├── strings/
 │   ├── index.ts                语种选择点：目前导出 en
 │   └── en.ts                   全部界面文案（含 tooltip / aria-label）
+├── pages/assets/AssetsView.tsx 素材页：侧栏 + 四宫格
+├── pages/assets/assets.css     素材页样式
+├── pages/assets/main.tsx       素材页入口
 ├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
 ├── pages/home/ViewToolbar.tsx  左下角视角工具栏
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
@@ -36,6 +39,9 @@ src/
     ├── core/hex/mapShape.ts    地图形状：噪声轮廓 + 连通收口（60%–70% 面积）
     ├── core/hex/terrain.ts     每格地形：林片 / 石滩 / 内湖 / 光晕
     ├── core/hex/tiles.ts       坐标 → 格子信息（地形，以后加建筑 / 资源）
+    ├── core/hex/trees.ts       树分布：密林 / 疏林、每格摆 2~5 棵
+    ├── core/hex/rocks.ts       石头分布：岩床 2~4 块 / 砾石边 1~2 块
+    ├── core/hex/specimens.ts   素材页的四张地面样张（由真实生成器跑出来）
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
@@ -44,11 +50,17 @@ src/
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         ├── terrainPalette.ts   地形 → 顶点色
+        ├── treeModel.ts        树几何（树干 + 层叠树冠 + 影子）
+        ├── treeMaterial.ts     树冠风摆材质
+        ├── rockModel.ts        石头几何（巨石 + 碎石 + 影子）
+        ├── shadow.ts           贴地软阴影材质
+        ├── assetScene.ts       素材页的单个展示格
         └── hexGridScene.ts     three 场景（WebGPU）
 
+assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / specimens / cameraRig / ecs / world
 ```
 
 ## 约定
@@ -58,6 +70,8 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 - 地图形状放 `Grid` 资源，坐标 → 格子信息放 `Tiles` 资源；场景与 UI 一律按坐标查 `TileMap.get()`。
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
+- 树与石头由 `core/hex/trees.ts` / `rocks.ts` 生成，地图与素材页共用同一份位置数据；模型在 `render/treeModel.ts` / `rockModel.ts`。
+- 素材页是独立入口 `assets.html`，只展示四种地面样张；建筑 / 船 / 居民不进这张页面。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -80,6 +94,10 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
+- 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT`；改展示哪几件先动这里。
+- 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
+- 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
+- 素材页样式：`pages/assets/assets.css`；入口 `assets.html` 已登记在 `vite.config.ts` 的 build input。
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
 - 配色：页面底色改 `--page-bg`，网格线 / 轮廓色改 `hexGridScene.ts` 顶部常量。
@@ -94,6 +112,7 @@ test/                          coords / grid / mapShape / terrain / cameraRig / 
 - `mapShape`：同 seed 同集合、面积 60%–70%、单连通、包围盒包住所有格子；
 - `terrain`：同 seed 同地形、绿阶 / 石滩 / 内湖的结构与连通、白色空地占比；
 - `tiles`：地块内地形读取、地块外 `inside=false`、帧外查不到、帧内全覆盖；
+- `specimens`：四张地面样张的 id / 地形 / 树石数量、每次生成一致；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；

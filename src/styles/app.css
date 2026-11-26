@@ -147,6 +147,16 @@ button {
   gap: 6px;
 }
 
+.home_stat-link {
+  color: #71717a;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.home_stat-link:hover {
+  color: #3f3f46;
+}
+
 .home_stat-value {
   color: #3f3f46;
   font-size: 15px;

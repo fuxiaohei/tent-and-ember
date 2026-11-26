@@ -1,11 +1,20 @@
 /**
  * 格子数据层：坐标 → 这一格的信息。
  *
- * 一格里能挂的东西会越加越多（地形、建筑、资源……），所以都收在这里：
+ * 一格里能挂的东西会越加越多（地形、元素、建筑、资源……），所以都收在这里：
  * 生成期建一次，之后一律按坐标查；内部用帧内局部键做稠密数组，查询是 O(1)。
  */
-import { inFrame, localKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import { inFrame, localKey, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
+import type { TreeCover } from '@src/game/core/hex/trees'
+
+/**
+ * 地面元素：地面上立着的东西。
+ *
+ *   dense-forest / sparse-forest  密林 / 疏林
+ *   many-stones / few-stones      岩床 / 砾石边
+ */
+export type GroundElement = 'dense-forest' | 'sparse-forest' | 'many-stones' | 'few-stones'
 
 /** 一格的静态数据 */
 export interface TileInfo {
@@ -13,6 +22,8 @@ export interface TileInfo {
   readonly inside: boolean
   /** 地表地形 */
   readonly terrain: Terrain
+  /** 地面元素：空地 / 白地 / 湖面没有 */
+  readonly element?: GroundElement
 }
 
 export interface TileMap {
@@ -20,20 +31,44 @@ export interface TileMap {
   get(coord: TileCoord): TileInfo | undefined
 }
 
+/** 岩床 / 砾石边各自对应一档石头 */
+function stoneElementOf(terrain: Terrain): GroundElement | undefined {
+  if (terrain === 'rocky') return 'many-stones'
+  if (terrain === 'gravel') return 'few-stones'
+  return undefined
+}
+
+/** 树木覆盖 → 地面元素；不长树的格子没有元素 */
+function forestElementOf(cover: TreeCover | undefined): GroundElement | undefined {
+  if (cover === 'dense') return 'dense-forest'
+  if (cover === 'sparse') return 'sparse-forest'
+  return undefined
+}
+
 /**
  * 建一张帧内的格子数据表。
  *
- * 地块内的格子从地形表取地形；地块外的格子是 `inside: false` 的空地，
+ * 地块内的格子从地形表取地形与地面元素；地块外的格子是 `inside: false` 的空地，
  * 这样按坐标查总能拿到一个对象，不用先判在不在块内。
  */
-export function buildTileMap(frame: TileFrame, terrain: TerrainMap): TileMap {
+export function buildTileMap(
+  frame: TileFrame,
+  terrain: TerrainMap,
+  covers: ReadonlyMap<string, TreeCover>,
+): TileMap {
   const tiles: TileInfo[] = Array.from({ length: frame.cols * frame.rows }, () => ({
     inside: false,
     terrain: 'flat',
   }))
 
   for (const tile of terrain.tiles) {
-    tiles[localKey(frame, tile.col, tile.row)] = { inside: true, terrain: tile.terrain }
+    const key = localKey(frame, tile.col, tile.row)
+    const element = stoneElementOf(tile.terrain) ?? forestElementOf(covers.get(tileKey(tile)))
+    tiles[key] = {
+      inside: true,
+      terrain: tile.terrain,
+      ...(element === undefined ? {} : { element }),
+    }
   }
 
   return {

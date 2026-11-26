@@ -10,6 +10,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  type Material,
   Plane,
   Raycaster,
   Scene,
@@ -17,6 +18,7 @@ import {
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
+import { uniform } from 'three/tsl'
 import {
   HEX_CORNERS,
   HEX_SIZE,
@@ -27,9 +29,27 @@ import {
 } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
+import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { CameraRig } from '@src/game/render/cameraRig'
+import {
+  ROCK_SHADOW_COLOR,
+  ROCK_SHADOW_OPACITY,
+  pushRock,
+  pushRockShadow,
+} from '@src/game/render/rockModel'
+import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
+import { createSceneTint, createTreeMaterial } from '@src/game/render/treeMaterial'
+import {
+  TREE_SHADOW_COLOR,
+  TREE_SHADOW_OPACITY,
+  createTreeSway,
+  pushTree,
+  pushTreeShadow,
+  pushTreeSway,
+  withTreeProtocol,
+} from '@src/game/render/treeModel'
 
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
@@ -37,6 +57,8 @@ const GRID_LINE = '#e4e4e7'
 const MAP_BOUNDARY = '#a1a1aa'
 /** 抬高一点，避免与面片 z-fighting */
 const LINE_Y = 0.01
+/** 树影 / 石影：压在面片之上、网格线之下 */
+const SHADOW_Y = 0.006
 /** 选中格描边（slate-400） */
 const SELECTED_COLOR = '#94a3b8'
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
@@ -67,6 +89,8 @@ export interface HexGridSceneOptions {
   readonly grid: MapShape
   /** 坐标 → 格子信息：地形色与拾取都读它 */
   readonly tiles: TileMap
+  /** 树与石头的位置：由世界快照给 */
+  readonly props: MapProps
   /** 点击地块时回调；`null` 表示点到空白 */
   onTileClick?: (coord: TileCoord | null) => void
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
@@ -80,6 +104,8 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
+  /** 推进树摆；有树时每帧由页面喂一次 */
+  advance(realSeconds: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
@@ -129,7 +155,7 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const { grid, tiles } = options
+  const { grid, tiles, props } = options
   const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
   /** 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗 */
@@ -191,6 +217,80 @@ export async function createHexGridScene(
   )
   selectedRing.visible = false
   scene.add(selectedRing)
+
+  // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
+  const propGeometries: BufferGeometry[] = []
+  const propMaterials: Material[] = []
+  const propGeometryOf = (positions: number[]): BufferGeometry => {
+    const geometry = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(positions, 3),
+    )
+    propGeometries.push(geometry)
+    return geometry
+  }
+  const propMaterialOf = <T extends Material>(material: T): T => {
+    propMaterials.push(material)
+    return material
+  }
+
+  const treeTime = uniform(0)
+  const treeMaterial = propMaterialOf(createTreeMaterial(treeTime, createSceneTint()))
+  const treeShadowMaterial = propMaterialOf(
+    createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
+  )
+  const rockMaterial = propMaterialOf(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+  )
+  const rockShadowMaterial = propMaterialOf(
+    createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
+  )
+
+  if (props.trees.length > 0) {
+    const positions: number[] = []
+    const treeColors: number[] = []
+    const shadows: number[] = []
+    const sway = createTreeSway()
+    for (const tree of props.trees) {
+      const firstVertex = positions.length / 3
+      pushTree(
+        positions,
+        treeColors,
+        tree.x,
+        tree.z,
+        tree.scale,
+        tree.yaw,
+        tree.tone,
+        tree.bendX,
+        tree.bendZ,
+        { variant: tree.variant },
+      )
+      pushTreeSway(sway, positions, firstVertex, {
+        scale: tree.scale,
+        phase: tree.swayPhase,
+        amp: tree.swayAmp,
+        rate: tree.swayRate,
+      })
+      pushTreeShadow(shadows, tree.x, tree.z, SHADOW_Y, tree.scale)
+    }
+    const treeGeometry = withTreeProtocol(propGeometryOf(positions), treeColors, sway)
+    scene.add(new Mesh(treeGeometry, treeMaterial))
+    scene.add(new Mesh(propGeometryOf(shadows), treeShadowMaterial))
+  }
+
+  if (props.rocks.length > 0) {
+    const positions: number[] = []
+    const rockColors: number[] = []
+    const shadows: number[] = []
+    for (const rock of props.rocks) {
+      pushRock(positions, rockColors, rock)
+      pushRockShadow(shadows, rock.x, rock.z, SHADOW_Y, rock.scale)
+    }
+    const rockGeometry = propGeometryOf(positions)
+    rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
+    scene.add(new Mesh(rockGeometry, rockMaterial))
+    scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
+  }
 
   const render = (): void => {
     // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
@@ -358,6 +458,12 @@ export async function createHexGridScene(
       placeSelected(coord)
       render()
     },
+    advance(realSeconds: number): void {
+      // 没有树就没有风摆，不必每帧重画
+      if (props.trees.length === 0 || !(realSeconds > 0)) return
+      treeTime.value += realSeconds
+      render()
+    },
     resetView(): void {
       rig.reset()
       rebuildSelectedRing()
@@ -374,12 +480,14 @@ export async function createHexGridScene(
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
+      for (const geometry of propGeometries) geometry.dispose()
       fillGeometry.dispose()
       selectedRing.geometry.dispose()
       innerMaterial.dispose()
       boundaryMaterial.dispose()
       fillMaterial.dispose()
       selectedMaterial.dispose()
+      for (const material of propMaterials) material.dispose()
       void renderer.dispose()
     },
   }

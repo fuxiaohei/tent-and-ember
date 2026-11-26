@@ -1,7 +1,7 @@
 /**
  * 地形配色：地形 → 顶点色的唯一一处映射。
  *
- * 颜色取自 cozy-isles 的春季地面色板：绿阶由浅到深，石头是暖灰，湖是小蓝。
+ * 绿阶与湖取自 cozy-isles 的春季地面色板；石头改成更中性的冷灰，和暖绿地面分开。
  * 顶点色按线性工作空间提交（sRGB 十六进制先走 `Color` 转一次），
  * 直接塞 sRGB 值会被当成线性值，再编码输出就整片发白。
  *
@@ -14,10 +14,10 @@ import { hash2 } from '@src/game/core/random'
 export const TERRAIN_COLORS: Record<Terrain, string> = {
   flat: '#f8fdf2',
   meadow: '#dfeac0',
-  gravel: '#e7dcc2',
+  gravel: '#d0d4d6',
   grass: '#cbdf9b',
   forest: '#b2cc78',
-  rocky: '#c8bda4',
+  rocky: '#b7bdc0',
   lake: '#c4eff9',
   deeplake: '#68bddb',
 }

@@ -91,3 +91,57 @@ export function IconDrawcall(props: IconProps) {
     </IconBase>
   )
 }
+
+/** 返回：左向箭头 */
+export function IconArrowLeft(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <line x1="20" y1="12" x2="4" y2="12" />
+      <polyline points="10 6 4 12 10 18" />
+    </IconBase>
+  )
+}
+
+/** 展开 / 收起：向下箭头 */
+export function IconChevron(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="6 9 12 15 18 9" />
+    </IconBase>
+  )
+}
+
+/** 放大：四角向外 */
+export function IconExpand(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="9 4 4 4 4 9" />
+      <polyline points="15 4 20 4 20 9" />
+      <polyline points="20 15 20 20 15 20" />
+      <polyline points="4 15 4 20 9 20" />
+    </IconBase>
+  )
+}
+
+/** 还原：四角向内 */
+export function IconShrink(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="4 9 9 9 9 4" />
+      <polyline points="20 9 15 9 15 4" />
+      <polyline points="15 20 15 15 20 15" />
+      <polyline points="9 20 9 15 4 15" />
+    </IconBase>
+  )
+}
+
+/** 素材页入口：三层叠放 */
+export function IconLayers(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 3 21 8l-9 5-9-5z" />
+      <polyline points="3 13 12 18 21 13" />
+      <polyline points="3 17.5 12 22.5 21 17.5" />
+    </IconBase>
+  )
+}

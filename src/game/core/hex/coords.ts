@@ -27,6 +27,11 @@ export function sameCoord(a: TileCoord | null, b: TileCoord | null): boolean {
   return a === b || (a !== null && b !== null && a.col === b.col && a.row === b.row)
 }
 
+/** 坐标键：`${col},${row}`；覆盖表 / 放置表按它存 */
+export function tileKey(coord: TileCoord): string {
+  return `${coord.col},${coord.row}`
+}
+
 /**
  * 六边形的 6 个角（30° + 60°i）；角 4 朝 -z，所以尖朝上。
  */

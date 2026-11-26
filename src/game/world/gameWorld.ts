@@ -8,9 +8,11 @@ import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@s
 import type { Result } from '@src/ecs'
 import type { TileFrame } from '@src/game/core/hex/coords'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
+import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import { buildTerrain } from '@src/game/core/hex/terrain'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
-import { Grid, HostInput, Tiles, Time, type HostInputState } from '@src/game/world/schema'
+import { buildCovers } from '@src/game/core/hex/trees'
+import { Grid, HostInput, Props, Tiles, Time, type HostInputState } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -21,6 +23,8 @@ export interface WorldView {
   readonly grid: MapShape
   /** 坐标 → 格子信息 */
   readonly tiles: TileMap
+  /** 树与石头的位置 */
+  readonly props: MapProps
 }
 
 export interface GameWorldOptions {
@@ -44,11 +48,15 @@ export interface GameWorld {
 export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
   const grid = shapeMap(options.frame, options.seed)
-  const tiles = buildTileMap(grid.frame, buildTerrain(grid.frame, grid.inside, grid.seed))
+  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed)
+  const covers = buildCovers(terrain, grid.seed)
+  const tiles = buildTileMap(grid.frame, terrain, covers)
+  const props = buildMapProps(terrain, grid.seed, covers)
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
       [Tiles, tiles],
+      [Props, props],
       [Time, { seconds: options.startSeconds ?? 0 }],
     ],
     services: [[HostInput, input]],
@@ -68,14 +76,16 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const seconds = required(Time).seconds
       const grid = required(Grid)
       const tiles = required(Tiles)
+      const props = required(Props)
       if (
         cached !== null &&
         cached.seconds === seconds &&
         cached.grid === grid &&
-        cached.tiles === tiles
+        cached.tiles === tiles &&
+        cached.props === props
       )
         return cached
-      cached = { seconds, grid, tiles }
+      cached = { seconds, grid, tiles, props }
       return cached
     },
   }

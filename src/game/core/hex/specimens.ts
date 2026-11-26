@@ -1,0 +1,150 @@
+/**
+ * 地面元素样张：素材页要摆的四种「一格」样本 —— 两种树林、两种石头。
+ *
+ * 样张不是手摆的：把真实生成器（`buildCovers` / `buildTrees` / `buildRocks`）跑在
+ * 一张 5 × 5、全填同一种地形的小图上，只取中心那一格 —— 素材页看到的就是游戏里
+ * 会长出来的样子：树的数量区间、树冠深 / 浅、石头堆法全部一致。
+ *
+ * 树按片生长（草地 / 草甸要邻居才起头），单格图长不出疏林，所以样张必须有一圈邻居；
+ * 疏林 / 密林用哪一个种子由 `findCoverSeed` 找出来，同一份代码跑出来永远是同一张样张。
+ *
+ * 只产出数据，不依赖 three / DOM。
+ */
+import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { buildRocks, type RockPlacement } from '@src/game/core/hex/rocks'
+import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
+import type { GroundElement } from '@src/game/core/hex/tiles'
+import {
+  buildCovers,
+  buildTrees,
+  type TreeCover,
+  type TreePlacement,
+} from '@src/game/core/hex/trees'
+
+/** 样张小图的边长：中心格要有一圈同地形邻居，草地 / 草甸的疏林才长得起来 */
+const SAMPLE_SIZE = 5
+const SAMPLE_CENTER = Math.floor(SAMPLE_SIZE / 2)
+/** 中心格在覆盖表里的键（与 `trees.ts` 同一套 `${col},${row}`） */
+const CENTER_KEY = `${SAMPLE_CENTER},${SAMPLE_CENTER}`
+/** 找种子时的上限；真到这一步说明生成规则被改坏了，别无限试 */
+const SEED_LIMIT = 512
+/** 石头样本取区间上沿（岩床 4 块 / 砾石边 2 块）：素材页要让人一眼看清「多石」有多多 */
+const ROCK_SHOWCASE_COUNT: Readonly<Partial<Record<Terrain, number>>> = { rocky: 4, gravel: 2 }
+
+/** 素材页的地面样张 id：四种真·地面元素 */
+export type GroundSpecimenId = GroundElement
+
+/** 一张地面元素样张：落在它自己的地形上，树的坐标以格心为原点 */
+export interface GroundSpecimen {
+  readonly kind: 'ground'
+  readonly id: GroundSpecimenId
+  readonly terrain: Terrain
+  /** 这一格的树（已经平移到格心）；石头样本为空 */
+  readonly trees: readonly TreePlacement[]
+  /** 这一格的石头（已经平移到格心）；树林样本为空 */
+  readonly rocks: readonly RockPlacement[]
+}
+
+/** 素材页能展示的任何一件：目前只有地面元素 */
+export type AssetSpecimen = GroundSpecimen
+/** 素材的身份：侧栏按钮、页头说明都按它认 */
+export type AssetId = AssetSpecimen['id']
+
+export type AssetGroupId = 'resources'
+
+export interface AssetGroup {
+  readonly id: AssetGroupId
+  readonly specimens: readonly AssetSpecimen[]
+}
+
+/** 样张表：顺序就是素材页侧栏从上到下的顺序 */
+const SHEET: readonly {
+  readonly element: GroundSpecimenId
+  readonly terrain: Terrain
+  readonly cover?: TreeCover
+}[] = [
+  { element: 'dense-forest', terrain: 'forest', cover: 'dense' },
+  { element: 'sparse-forest', terrain: 'grass', cover: 'sparse' },
+  { element: 'many-stones', terrain: 'rocky' },
+  { element: 'few-stones', terrain: 'gravel' },
+]
+
+/** 一张 5 × 5、全填同一种地形的小地图：给生成器一个能长片的真邻居 */
+function sampleTerrain(terrain: Terrain): TerrainMap {
+  const tiles: TerrainTile[] = []
+  for (let row = 0; row < SAMPLE_SIZE; row++) {
+    for (let col = 0; col < SAMPLE_SIZE; col++) tiles.push({ col, row, terrain })
+  }
+  return {
+    tiles,
+    terrainAt: (col, row) =>
+      col >= 0 && col < SAMPLE_SIZE && row >= 0 && row < SAMPLE_SIZE ? terrain : undefined,
+  }
+}
+
+/** 试种子直到中心格抽中想要的覆盖类型 */
+function findCoverSeed(
+  terrain: TerrainMap,
+  cover: TreeCover,
+): { seed: number; covers: Map<string, TreeCover> } {
+  for (let seed = 1; seed <= SEED_LIMIT; seed++) {
+    const covers = buildCovers(terrain, seed)
+    if (covers.get(CENTER_KEY) === cover) return { seed, covers }
+  }
+  throw new Error(`specimen: no seed puts ${cover} at the sample center`)
+}
+
+/** 试种子直到中心格的石头数正好是区间上沿（石头不看邻居，只看这一格的随机流） */
+function findRockSeed(terrain: TerrainMap, count: number): number {
+  for (let seed = 1; seed <= SEED_LIMIT; seed++) {
+    const rocks = buildRocks(terrain, seed)
+    const own = rocks.filter(
+      (rock) => rock.col === SAMPLE_CENTER && rock.row === SAMPLE_CENTER,
+    ).length
+    if (own === count) return seed
+  }
+  throw new Error(`specimen: no seed puts ${count} rocks at the sample center`)
+}
+
+/** 只留中心格的那几件，并把坐标平移到格心（0, 0）—— 样张一格一个位置 */
+function centerItems<T extends TileCoord & { readonly x: number; readonly z: number }>(
+  items: readonly T[],
+): T[] {
+  const center = tileCenter(SAMPLE_CENTER, SAMPLE_CENTER)
+  return items
+    .filter((item) => item.col === SAMPLE_CENTER && item.row === SAMPLE_CENTER)
+    .map((item) => ({ ...item, x: item.x - center.x, z: item.z - center.z }))
+}
+
+/**
+ * 素材分组：左侧栏按类摆放；目前只有「资源」一组，里面是四张地面样张。
+ */
+export function buildAssetGroups(): AssetGroup[] {
+  return [{ id: 'resources', specimens: buildGroundSpecimens() }]
+}
+
+/** 生成四张地面样张（每次调用都自重算，结果确定） */
+export function buildGroundSpecimens(): GroundSpecimen[] {
+  return SHEET.map((entry) => {
+    const terrain = sampleTerrain(entry.terrain)
+    if (entry.cover !== undefined) {
+      const { seed, covers } = findCoverSeed(terrain, entry.cover)
+      return {
+        kind: 'ground',
+        id: entry.element,
+        terrain: entry.terrain,
+        trees: centerItems(buildTrees(terrain, seed, covers)),
+        rocks: [],
+      }
+    }
+    const count = ROCK_SHOWCASE_COUNT[entry.terrain]
+    if (count === undefined) throw new Error(`specimen: ${entry.terrain} has no rock range`)
+    return {
+      kind: 'ground',
+      id: entry.element,
+      terrain: entry.terrain,
+      trees: [],
+      rocks: centerItems(buildRocks(terrain, findRockSeed(terrain, count))),
+    }
+  })
+}

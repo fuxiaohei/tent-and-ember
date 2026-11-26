@@ -36,6 +36,7 @@ describe('游戏世界', () => {
     expect(next).not.toBe(first)
     expect(next.grid).toBe(first.grid)
     expect(next.tiles).toBe(first.tiles)
+    expect(next.props).toBe(first.props)
     expect(next.grid.frame).toEqual(GRID_FRAME)
     expect(next.tiles.get(next.grid.cells[0]!)?.inside).toBe(true)
     expect(world.view()).toBe(next)

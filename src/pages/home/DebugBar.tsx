@@ -3,7 +3,7 @@
  */
 import type { SceneStats } from '@src/game/render/hexGridScene'
 import { strings } from '@src/strings'
-import { IconDrawcall, IconFps, IconTriangles } from '@src/ui/icons'
+import { IconDrawcall, IconFps, IconLayers, IconTriangles } from '@src/ui/icons'
 
 interface DebugBarProps {
   readonly stats: SceneStats | null
@@ -11,7 +11,7 @@ interface DebugBarProps {
 
 export function DebugBar(props: DebugBarProps) {
   const fps = (): string => strings.debug.fpsValue(props.stats?.fps)
-  const triangles = (): string => strings.debug.countValue(props.stats?.triangles)
+  const triangles = (): string => strings.debug.triangleValue(props.stats?.triangles)
   const drawCalls = (): string => strings.debug.countValue(props.stats?.drawCalls)
 
   return (
@@ -36,6 +36,17 @@ export function DebugBar(props: DebugBarProps) {
         <IconDrawcall size={16} />
         <span class="home_stat-value">{drawCalls()}</span>
       </span>
+      {/* 素材页入口：调试栏的最后一项，新标签页打开 */}
+      <a
+        class="home_stat home_stat-link"
+        href="/assets.html"
+        target="_blank"
+        rel="noreferrer"
+        title={strings.assets.open}
+        aria-label={strings.assets.open}
+      >
+        <IconLayers size={16} />
+      </a>
     </div>
   )
 }

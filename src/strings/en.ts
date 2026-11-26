@@ -6,6 +6,14 @@
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
 import type { Terrain } from '@src/game/core/hex/terrain'
+import type { GroundElement } from '@src/game/core/hex/tiles'
+
+/** 三角形读数的进位单位，从小到大排列 */
+const TRIANGLE_UNITS = [
+  { size: 1e3, suffix: 'K' },
+  { size: 1e6, suffix: 'M' },
+  { size: 1e9, suffix: 'B' },
+]
 
 export const en = {
   /** 左下角视角工具栏 */
@@ -31,6 +39,21 @@ export const en = {
     drawcall: 'Draw calls',
     /** FPS 读数，如 "60"；统计未就绪时是 "--" */
     fpsValue: (value?: number) => (value === undefined ? '--' : `${Math.round(value)}`),
+    /** 三角形读数：K / M / B 保留一位小数，如 "98.1K"；未就绪 "--" */
+    triangleValue: (value?: number) => {
+      if (value === undefined) return '--'
+      if (value < TRIANGLE_UNITS[0]!.size) return `${Math.round(value)}`
+      const scaled = (size: number): number => Number((value / size).toFixed(1))
+      // 读得出的最大单位
+      let index = TRIANGLE_UNITS.length - 1
+      while (TRIANGLE_UNITS[index]!.size > value) index--
+      // 999_999 舍入后会读成 "1000.0K"，进位到更大单位
+      if (index + 1 < TRIANGLE_UNITS.length && scaled(TRIANGLE_UNITS[index]!.size) >= 1000) {
+        index++
+      }
+      const unit = TRIANGLE_UNITS[index]!
+      return `${scaled(unit.size).toFixed(1)}${unit.suffix}`
+    },
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
     countValue: (value?: number) => (value === undefined ? '--' : value.toLocaleString('en-US')),
   },
@@ -53,6 +76,42 @@ export const en = {
       lake: 'Lake',
       deeplake: 'Deep lake',
     } satisfies Record<Terrain, string>,
+    /** 地面元素：密林 / 疏林 / 多石 / 少石 */
+    element: 'Element',
+    elementName: {
+      'dense-forest': 'Dense forest',
+      'sparse-forest': 'Sparse forest',
+      'many-stones': 'Many stones',
+      'few-stones': 'Few stones',
+    } satisfies Record<GroundElement, string>,
+  },
+
+  /** 素材页：地面元素样张 */
+  assets: {
+    /** 调试栏入口的 tooltip：点开的是另一个页面 */
+    open: 'Assets — opens in a new tab',
+    /** 整页的读屏名 */
+    label: 'Assets page',
+    title: 'Assets',
+    /** 返回首页的链接文字 */
+    back: 'Tiny Town',
+    /** 侧栏的读屏名 */
+    gallery: 'Asset list',
+    /** 侧栏里唯一一组：四种地面元素 */
+    group: 'Ground assets',
+    /** 样张副行：几棵树 / 几块石头 */
+    trees: (count: number) => `${count} trees`,
+    stones: (count: number) => `${count} stones`,
+    /** 页头说明：名字 — 地形 · 数量 */
+    note: (name: string, terrain: string, count: string) => `${name} — ${terrain} · ${count}`,
+    /** 三角形用量 */
+    triangles: 'Triangles',
+    trianglesValue: (count: number) => `Triangles: ${count.toLocaleString('en-US')}`,
+    /** 侧栏底部的一句说明 */
+    views: 'Four angles: 45°, 135°, 225°, 315°',
+    /** 放大 / 还原 */
+    zoom: 'Expand',
+    restore: 'Restore',
   },
 
   /** 渲染器起不来时的兜底提示 */
