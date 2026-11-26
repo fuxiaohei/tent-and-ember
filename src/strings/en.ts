@@ -8,6 +8,7 @@
 import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 
 /** 三角形读数的进位单位，从小到大排列 */
@@ -58,6 +59,19 @@ export const en = {
     },
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
     countValue: (value?: number) => (value === undefined ? '--' : value.toLocaleString('en-US')),
+  },
+
+  /** 季节下拉：素材页与首页调试栏共用 */
+  season: {
+    /** 整条的读屏名 */
+    label: 'Season',
+    /** 四季名：键要覆盖所有 SeasonKind，漏一个类型检查就报错 */
+    name: {
+      spring: 'Spring',
+      summer: 'Summer',
+      autumn: 'Autumn',
+      winter: 'Winter',
+    } satisfies Record<SeasonKind, string>,
   },
 
   /** 右上角调试栏里的天气下拉 */

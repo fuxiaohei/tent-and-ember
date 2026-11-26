@@ -36,6 +36,7 @@ src/
 ├── runtime/driver.ts           驱动层：世界 + 场景 + 循环 + 命令 / 事件
 ├── ui/icons.tsx                图标
 ├── ui/Dropdown.tsx             自绘下拉：按钮 + 选项列表
+├── ui/seasonOptions.ts        季节下拉选项：素材页与调试栏共用
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
     ├── core/hex/grid.ts        32 × 40 网格与几何数据
@@ -48,6 +49,7 @@ src/
     ├── core/hex/specimens.ts   素材页样张：四张地面（生成器跑出来）+ 基础营地
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
+    ├── core/season.ts          四季的顺序 / 默认季节
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
     ├── core/weather.ts         天气档位（sunny / cloudy / rain / snow）与云影覆盖倍率
     ├── world/
@@ -64,7 +66,8 @@ src/
         ├── lakeMaterial.ts     湖面材质：波光 + 深浅翻色
         ├── lakeShimmer.ts      湖面波光 / 浅水翻色的逐格参数
         ├── treeModel.ts        树几何（树干 + 层叠树冠 + 影子）
-        ├── treeMaterial.ts     树冠风摆材质
+        ├── treeMaterial.ts     树冠风摆 + 换季混色材质
+        ├── treeSeasons.ts      四季树色
         ├── rockModel.ts        石头几何（巨石 + 碎石 + 影子）
         ├── shadow.ts           贴地软阴影材质
         ├── layers.ts           贴地阴影 / 网格线的共用层高
@@ -94,7 +97,8 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
 - 树与石头由 `core/hex/trees.ts` / `rocks.ts` 生成，地图与素材页共用同一份位置数据；模型在 `render/treeModel.ts` / `rockModel.ts`。
-- 素材页是独立入口 `assets.html`，展示四种地面样张与基础营地；船 / 居民不进这张页面。左侧栏按分组手风琴折叠（一次展开一组），默认收起；`?asset=` 指定的那件所在组自动展开。
+- 素材页是独立入口 `assets.html`，展示四种地面样张与基础营地；船 / 居民不进这张页面。左侧栏按分组手风琴折叠（一次展开一组），默认收起；`?asset=` 指定的那件所在组自动展开。季节下拉在页头右侧，换了季节后地面与森林样本的树冠一起重建。
+- 季节是表现层：首页调试栏与素材页页头各有一个季节下拉（选项共用 `ui/seasonOptions.ts`），地面色与树冠色按当季重算；季节不进世界状态，和天气一样由驱动层转给场景。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -120,11 +124,12 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
-- 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
+- 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体；空地另有秋 / 冬两套淡色（`FLAT_*`）。
 - 湖面：`render/lakeShimmer.ts` 的波光相位 / 频率与翻色区间；材质在 `render/lakeMaterial.ts`，时间跟树摆同一个时钟（倍速 / 暂停一起走）。
 - 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT` / `buildBuildingSpecimens`；改展示哪几件先动这里。
 - 营地素材：布局在 `render/campStyle.ts`（帐篷 / 围栏 / 火堆 / 旗杆的位置与尺寸），造型在 `render/campModel.ts`；火光材质与火焰节奏在 `render/buildingMount.ts`。
 - 素材页昼夜：`render/assetScene.ts` 的 `setNight`；天色、顶点色冷调、描边与清屏色在同文件顶部常量，火光强度在 `render/buildingMount.ts` 的 `FIRE_GLOW`。
+- 季节：树色在 `render/treeSeasons.ts`，地面季节变换在 `render/terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`（石滩只跟两成，湖在冬天冻成冰色）；换季按 `core/season.ts` 的 `SEASON_FADE_SECONDS` 淡过去，顶点色存 `color` / `colorNext` 两份、材质按 `seasonBlend` 混，过渡中再换会先停在当前画面；素材页走 `render/assetScene.ts` 的 `setSeason`，首页走 `render/hexGridScene.ts` 的 `setSeason`（含湖面翻色的一对水色）；调试栏入口在 `pages/home/DebugBar.tsx`。
 - 营地三角形预算：整座营地约 2.7k（素材页右上角读数），帐篷布条的颜色在 `render/tentModel.ts` 的 `CLOTH_STRIPS`，条数由 `campStyle.ts` 的 `TENT.sides` 决定。
 - 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
 - 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
@@ -154,7 +159,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `precipitation`：单帧下落超过落区高度时，雨丝仍回到地面以上；
 - `cloudLayout`：同 seed 摆位稳定、影子越界绕回、雨天覆盖比多云多两成、雪天云量与雨天一样；
 - `mapMask`：遮罩分辨率与边缘羽化；
-- `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
+- `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序、秋转暖冬转冷且石头几乎不动、冬天湖冻成冰色；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；
 - `ecs`：核心库的实体 / 查询 / 命令 / 回滚 / 事件 / 时钟；

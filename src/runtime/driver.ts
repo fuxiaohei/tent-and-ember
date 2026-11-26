@@ -11,6 +11,7 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
+import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
@@ -84,6 +85,8 @@ export interface GameDriver {
   setCameraMode(mode: CameraMode): void
   /** 天气：多云铺云影，雨天再下雨 */
   setWeather(weather: Weather): void
+  /** 季节：地面与森林按当季换色 */
+  setSeason(season: SeasonKind): void
   /** 回到默认视角 */
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样 */
@@ -111,6 +114,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
   let cameraMode: CameraMode = 'pan'
   let weather: Weather = DEFAULT_WEATHER
+  let season: SeasonKind = DEFAULT_SEASON
   let selected: TileCoord | null = null
 
   /**
@@ -159,6 +163,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   const setWeather = (next: Weather): void => {
     weather = next
     scene?.setWeather(next)
+  }
+
+  const setSeason = (next: SeasonKind): void => {
+    season = next
+    scene?.setSeason(next)
   }
 
   const step = (realSeconds: number): void => {
@@ -218,6 +227,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         // 建场景期间可能已经点过工具栏：按当前状态补一次
         created.setMode(cameraMode)
         created.setWeather(weather)
+        created.setSeason(season)
         created.setSelected(selected)
       })
       .catch((error: unknown) => {
@@ -248,6 +258,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     togglePause,
     setCameraMode,
     setWeather,
+    setSeason,
     resetView: () => scene?.resetView(),
     select,
   }

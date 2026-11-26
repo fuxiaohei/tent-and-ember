@@ -8,7 +8,7 @@
  * 地图与素材页共用这一份，时间 uniform 与色调用各自场景喂（暂停时一起冻住）。
  */
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
-import { attribute, float, positionLocal, sin, uniform, vec3 } from 'three/tsl'
+import { attribute, float, mix, positionLocal, sin, uniform, vec3 } from 'three/tsl'
 
 /** 场景动画时钟：树摆与湖面波光共用同一个 uniform，暂停时一起停 */
 export type SceneClock = ReturnType<typeof uniform<'float'>>
@@ -20,18 +20,30 @@ export function createSceneTint(): SceneTint {
   return uniform(new Color(1, 1, 1))
 }
 
+/** 换季过渡：0 = 换之前的顶点色，1 = 换之后的；由场景按现实秒推 */
+export type SeasonBlend = ReturnType<typeof uniform<'float'>>
+
+export function createSeasonBlend(): SeasonBlend {
+  return uniform(0)
+}
+
 /**
  * 树的材质。
  *
  * 顶点色由 `colorNode` 自己读：不设 `vertexColors`，否则三元组会把颜色再乘一次，
- * 整片林子发黑。
+ * 整片林子发黑。换季时 `color` / `colorNext` 两份按 `blend` 混，不用重建几何。
  */
 export function createTreeMaterial(
   time: SceneClock,
   tint: SceneTint = createSceneTint(),
+  blend: SeasonBlend = createSeasonBlend(),
 ): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
-  material.colorNode = attribute('color', 'vec3').mul(tint)
+  material.colorNode = mix(
+    attribute('color', 'vec3'),
+    attribute('colorNext', 'vec3'),
+    blend,
+  ).mul(tint)
   const flex = attribute('swayFlex', 'float')
   const phase = attribute('swayPhase', 'float')
   const amp = attribute('swayAmp', 'float')

@@ -1,14 +1,19 @@
 /**
- * 右上角调试栏：FPS / triangles / draw calls + 天气下拉，图标 + 数值，每秒刷一次。
+ * 右上角调试栏：FPS / triangles / draw calls + 季节 / 天气下拉，图标 + 数值，每秒刷一次。
  */
+import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import type { SceneStats } from '@src/game/render/hexGridScene'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { strings } from '@src/strings'
+import { Dropdown } from '@src/ui/Dropdown'
 import { IconDrawcall, IconFps, IconLayers, IconTriangles } from '@src/ui/icons'
+import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 
 interface DebugBarProps {
   readonly stats: SceneStats | null
+  readonly season: SeasonKind
+  readonly onPickSeason: (season: SeasonKind) => void
   readonly weather: Weather
   readonly onPickWeather: (weather: Weather) => void
 }
@@ -40,8 +45,17 @@ export function DebugBar(props: DebugBarProps) {
         <IconDrawcall size={16} />
         <span class="home_stat-value">{drawCalls()}</span>
       </span>
+      {/* 季节：春夏秋冬，地面与森林跟着换色 */}
+      <div class="home_pick">
+        <Dropdown
+          options={SEASON_OPTIONS}
+          value={props.season}
+          label={strings.season.label}
+          onChange={props.onPickSeason}
+        />
+      </div>
       {/* 天气：晴天 / 多云 / 雨 / 雪；下拉自绘，不用系统 select */}
-      <div class="home_weather">
+      <div class="home_pick">
         <WeatherSelect value={props.weather} onChange={props.onPickWeather} />
       </div>
       {/* 素材页入口：调试栏的最后一项，新标签页打开 */}

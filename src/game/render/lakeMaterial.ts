@@ -7,7 +7,7 @@
  *
  * 时间 uniform 与树摆共用（`SceneClock`）：倍速一起加快，暂停时一起冻住。
  */
-import { Color, DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu'
+import { DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu'
 import {
   Fn,
   attribute,
@@ -21,32 +21,37 @@ import {
   uniform,
   vec3,
 } from 'three/tsl'
+import type { SeasonKind } from '@src/game/core/season'
 import { LAKE_FLIP_END, LAKE_FLIP_START } from '@src/game/render/lakeShimmer'
-import { LAKE_DEEPEN, TERRAIN_COLORS } from '@src/game/render/terrainPalette'
-import type { SceneClock } from '@src/game/render/treeMaterial'
+import { lakePairSum } from '@src/game/render/terrainPalette'
+import type { SceneClock, SeasonBlend } from '@src/game/render/treeMaterial'
 
-/**
- * 两档浅水色相加：一格底色的「另一档」正好是 `pairSum − 底色`。
- * 顶点色用同一份线性 RGB，翻色只换到另一档，不会整体偏色。
- */
-function lakePairSum(): Vector3 {
-  const shallow = new Color(TERRAIN_COLORS.lake)
-  const deepen = new Color(LAKE_DEEPEN)
-  return new Vector3(
-    shallow.r + deepen.r,
-    shallow.g + deepen.g,
-    shallow.b + deepen.b,
-  )
+/** 两档浅水色之和：换季时从季初那一对淡到季末那一对 */
+export type LakePairSum = ReturnType<typeof uniform<'vec3'>>
+
+export function createLakePairSum(season: SeasonKind = 'spring'): LakePairSum {
+  return uniform(new Vector3(...lakePairSum(season)))
 }
 
-export function createLakeMaterial(time: SceneClock, seed: number): MeshBasicNodeMaterial {
+/**
+ * 湖面材质。两档浅水色相加（`lakePairSum`）：一格底色的「另一档」正好是
+ * `pairSum − 底色`，顶点色用同一份线性 RGB，翻色只换到另一档，不会整体偏色；
+ * 冬天冰面另有一对冰色，换季时 `color` / `colorNext` 与这一对一起按 `blend` 淡。
+ */
+export function createLakeMaterial(
+  time: SceneClock,
+  seed: number,
+  blend: SeasonBlend,
+  pairFrom: LakePairSum,
+  pairTo: LakePairSum,
+): MeshBasicNodeMaterial {
   // 不设 vertexColors：三元组会把 colorNode 里的 color 再乘一次，整片湖会发黑。
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
   const phase = attribute('shimmerPhase', 'float')
   const rate = attribute('shimmerRate', 'float')
   const flipPhase = attribute('flipPhase', 'float')
   const flipRate = attribute('flipRate', 'float')
-  const pairSum = uniform(lakePairSum())
+  const pairSum = mix(pairFrom, pairTo, blend)
 
   material.colorNode = Fn(() => {
     // 高光在世界里缓慢漂移：两层噪声的尺度、速度、方向都不同，亮斑才会变形而不是整体平移
@@ -70,7 +75,7 @@ export function createLakeMaterial(time: SceneClock, seed: number): MeshBasicNod
     // 深水的频率是 0（构建属性时就写成 0），`step` 这一项把它们的翻色整个关掉。
     const flipWave = sin(time.mul(flipRate).add(flipPhase)).mul(0.5).add(0.5)
     const flipped = smoothstep(LAKE_FLIP_START, LAKE_FLIP_END, flipWave).mul(step(0.001, flipRate))
-    const base = attribute('color', 'vec3')
+    const base = mix(attribute('color', 'vec3'), attribute('colorNext', 'vec3'), blend)
     const swapped = pairSum.sub(base)
 
     return mix(base, swapped, flipped).add(vec3(0.55, 0.9, 1).mul(glintSpot))

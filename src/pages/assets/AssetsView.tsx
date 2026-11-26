@@ -3,7 +3,7 @@
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
  *
- * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、昼夜、四宫格还是单图、每帧喂时间。
+ * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、季节、昼夜、四宫格还是单图、每帧喂时间。
  * 选中的素材跟地址栏同步（`?asset=dense-forest`），刷新 / 分享都能回到同一张样张，
  * 地址栏点了名的那一件所在的分组会自动展开。
  */
@@ -15,8 +15,11 @@ import {
   type AssetSpecimen,
   type GroundSpecimen,
 } from '@src/game/core/hex/specimens'
+import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
+import { Dropdown } from '@src/ui/Dropdown'
+import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
   IconChevron,
@@ -53,6 +56,8 @@ export function AssetsView() {
       ]),
     ) as Record<AssetGroupId, boolean>,
   )
+  /** 季节：树冠与地面按当季重建，默认春季 */
+  const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
   const [night, setNight] = createSignal(false)
   /** 第一格是否铺满整块四宫格 */
@@ -132,6 +137,7 @@ export function AssetsView() {
       created.forEach((handle, index) => {
         handles[index] = handle
         handle.setSpecimen(current())
+        handle.setSeason(season())
       })
       const tick = (now: number): void => {
         raf = requestAnimationFrame(tick)
@@ -171,6 +177,12 @@ export function AssetsView() {
     for (const handle of handles) handle?.setSpecimen(specimen)
   })
 
+  // 季节：四个格子一起换（地面与树色重建）
+  createEffect(() => {
+    const value = season()
+    for (const handle of handles) handle?.setSeason(value)
+  })
+
   // 昼夜：四个格子一起切（底色、色偏与火光一起换）
   createEffect(() => {
     const isNight = night()
@@ -191,6 +203,12 @@ export function AssetsView() {
         <h1 class="assets_title">{strings.assets.title}</h1>
         <p class="assets_note">{noteOf()}</p>
         <div class="assets_tools">
+          <Dropdown
+            options={SEASON_OPTIONS}
+            value={season()}
+            label={strings.season.label}
+            onChange={setSeason}
+          />
           <button
             type="button"
             class="assets_theme"

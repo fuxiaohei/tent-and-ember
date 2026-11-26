@@ -6,7 +6,8 @@
  *
  * 一个格子一个渲染器：格子各自是独立卡片，放大某格时其余三格直接 `display: none`。
  * 画地面元素（树林 / 石滩）与建筑（基础营地）；船、居民不在这张页面。
- * 页面可以切白天 / 夜晚：底色、顶点色冷调与火光强度一起换。
+ * 页面可以切白天 / 夜晚：底色、顶点色冷调与火光强度一起换；可以换季节：
+ * 地面与树色按当季重建几何（颜色烘在顶点色里），昼夜色偏仍叠在最上面。
  */
 import {
   BufferGeometry,
@@ -18,6 +19,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   type Material,
   OrthographicCamera,
   Scene,
@@ -25,11 +27,16 @@ import {
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import type { AssetSpecimen } from '@src/game/core/hex/specimens'
 import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
+import {
+  DEFAULT_SEASON,
+  SEASON_FADE_SECONDS,
+  type SeasonKind,
+} from '@src/game/core/season'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
 import {
   FIRE_FLAME_TINT,
@@ -50,11 +57,17 @@ import {
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
-import { createSceneTint, createTreeMaterial } from '@src/game/render/treeMaterial'
+import {
+  createSceneTint,
+  createSeasonBlend,
+  createTreeMaterial,
+} from '@src/game/render/treeMaterial'
+import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
   TREE_TOP_Y,
+  collectTreeColors,
   createTreeSway,
   pushTree,
   pushTreeShadow,
@@ -92,6 +105,8 @@ export interface AssetPanelHandle {
   setSpecimen(specimen: AssetSpecimen): void
   /** 切白天 / 夜晚（底色、色偏与火光强度一起换） */
   setNight(isNight: boolean): void
+  /** 换季节（地面与树色重建） */
+  setSeason(season: SeasonKind): void
   /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
@@ -174,7 +189,8 @@ export async function createAssetPanel(
 
   const time = uniform(0)
   const sceneTint = createSceneTint()
-  const treeMaterial = materialOf(createTreeMaterial(time, sceneTint))
+  const seasonBlend = createSeasonBlend()
+  const treeMaterial = materialOf(createTreeMaterial(time, sceneTint, seasonBlend))
   const treeShadowMaterial = materialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -183,7 +199,13 @@ export async function createAssetPanel(
     createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
   )
   const outlineMaterial = materialOf(new LineBasicMaterial({ color: OUTLINE_COLOR }))
-  const fillMaterial = materialOf(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))
+  // 地面顶点色也要吃昼夜色偏：`colorNode` 里乘 `sceneTint`，不再给材质设 color
+  const fillMaterial = materialOf(new MeshBasicNodeMaterial({ side: DoubleSide }))
+  fillMaterial.colorNode = mix(
+    attribute('color', 'vec3'),
+    attribute('colorNext', 'vec3'),
+    seasonBlend,
+  ).mul(sceneTint)
   // 建筑：本体 / 阴影 / 门洞暖光 / 火苗 / 光池，与旗面、光晕同一个时钟
   const buildingMaterials = createBuildingMaterials(time, sceneTint)
   for (const material of [
@@ -205,6 +227,16 @@ export async function createAssetPanel(
   let animates = false
   /** 白天 / 夜晚；夜里火光更亮，环境整体压暗 */
   let night = false
+  /** 当前季节：地面与树色烘进顶点色，换季按 `seasonBlend` 淡过去 */
+  let season: SeasonKind = DEFAULT_SEASON
+  let fading = false
+  /** 当前样张：换季要按它重算颜色 */
+  let currentSpecimen: AssetSpecimen | null = null
+  /** 换色用的两份顶点色：淡完把「后」落成「前」 */
+  let fillColorAttribute: Float32BufferAttribute | null = null
+  let fillColorNextAttribute: Float32BufferAttribute | null = null
+  let treeColorAttribute: Float32BufferAttribute | null = null
+  let treeColorNextAttribute: Float32BufferAttribute | null = null
   /** 营地的活光源：火焰、光晕与地面光池一起跳 */
   let campView: {
     readonly flame: Mesh
@@ -227,8 +259,20 @@ export async function createAssetPanel(
     return geometry
   }
 
+  /** 一格地面的顶点色：整格同色，18 个顶点写满 */
+  const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind): number[] => {
+    const colors: number[] = []
+    const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, target)
+    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+    return colors
+  }
+
   const clearContent = (): void => {
     campView = null
+    fillColorAttribute = null
+    fillColorNextAttribute = null
+    treeColorAttribute = null
+    treeColorNextAttribute = null
     if (content === null) return
     scene.remove(content)
     for (const geometry of geometries) geometry.dispose()
@@ -244,12 +288,12 @@ export async function createAssetPanel(
     animates = specimen.kind === 'ground' && specimen.trees.length > 0
 
     // 地面：一格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
-    const cell = { col: 0, row: 0 }
-    const fill = geometryOf(buildFillPositions([cell]))
-    const [r, g, b] = colorOf(specimen.terrain, cell.col, cell.row, 0)
-    const colors: number[] = []
-    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
-    fill.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    const fill = geometryOf(buildFillPositions([{ col: 0, row: 0 }]))
+    const fillColors = fillColorsOf(specimen, season)
+    fillColorAttribute = new Float32BufferAttribute(fillColors, 3)
+    fillColorNextAttribute = new Float32BufferAttribute(fillColors, 3)
+    fill.setAttribute('color', fillColorAttribute)
+    fill.setAttribute('colorNext', fillColorNextAttribute)
     group.add(new Mesh(fill, fillMaterial))
 
     // 描边：与地图的岛内网格线同色
@@ -300,6 +344,7 @@ export async function createAssetPanel(
           tree.bendX,
           tree.bendZ,
           tree.variant,
+          TREE_SEASON_COLORS[season],
         )
         pushTreeSway(sway, positions, firstVertex, {
           scale: tree.scale,
@@ -310,6 +355,8 @@ export async function createAssetPanel(
         pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
       }
       const treeGeometry = withTreeProtocol(geometryOf(positions), treeColors, sway)
+      treeColorAttribute = treeGeometry.getAttribute('color') as Float32BufferAttribute
+      treeColorNextAttribute = treeGeometry.getAttribute('colorNext') as Float32BufferAttribute
       group.add(new Mesh(treeGeometry, treeMaterial))
       group.add(new Mesh(geometryOf(shadows), treeShadowMaterial))
     }
@@ -354,7 +401,6 @@ export async function createAssetPanel(
     night = isNight
     renderer.setClearColor(isNight ? NIGHT_SKY : 0x000000, isNight ? 1 : 0)
     sceneTint.value.copy(isNight ? NIGHT_TINT : DAY_TINT)
-    fillMaterial.color.copy(isNight ? NIGHT_TINT : DAY_TINT)
     rockMaterial.color.copy(isNight ? NIGHT_TINT : DAY_TINT)
     outlineMaterial.color.set(isNight ? NIGHT_OUTLINE : OUTLINE_COLOR)
     buildingMaterials.flame.color.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
@@ -374,6 +420,52 @@ export async function createAssetPanel(
     options.onTrianglesChange?.(triangles)
   }
 
+  /** 换样张走这里：几何整组重建，材质与时钟不动 */
+  const rebuild = (specimen: AssetSpecimen): void => {
+    clearContent()
+    buildContent(specimen)
+    animateCamp()
+    render()
+  }
+
+  /** 把当前显示的颜色落成新起点：过渡走完或中途换季都走这里 */
+  const settleSeasonFade = (): void => {
+    if (!fading) return
+    const t = seasonBlend.value
+    for (const [now, next] of [
+      [fillColorAttribute, fillColorNextAttribute],
+      [treeColorAttribute, treeColorNextAttribute],
+    ] as const) {
+      if (now === null || next === null) continue
+      for (let index = 0; index < now.array.length; index++) {
+        now.array[index] += (next.array[index]! - now.array[index]!) * t
+      }
+      now.needsUpdate = true
+    }
+    fading = false
+    seasonBlend.value = 0
+  }
+
+  /** 换季：只重算「换之后」的顶点色，颜色按 `seasonBlend` 淡过去 */
+  const startSeasonFade = (next: SeasonKind): void => {
+    settleSeasonFade()
+    if (currentSpecimen === null) return
+    season = next
+    fading = true
+    seasonBlend.value = 0
+    if (fillColorNextAttribute !== null) {
+      fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next))
+      fillColorNextAttribute.needsUpdate = true
+    }
+    if (treeColorNextAttribute !== null && currentSpecimen.kind === 'ground') {
+      treeColorNextAttribute.array.set(
+        collectTreeColors(currentSpecimen.trees, TREE_SEASON_COLORS[next]),
+      )
+      treeColorNextAttribute.needsUpdate = true
+    }
+    render()
+  }
+
   const resize = (): void => {
     const width = container.clientWidth
     const height = container.clientHeight
@@ -390,18 +482,29 @@ export async function createAssetPanel(
 
   return {
     setSpecimen(specimen: AssetSpecimen): void {
-      clearContent()
-      buildContent(specimen)
-      animateCamp()
-      render()
+      currentSpecimen = specimen
+      fading = false
+      seasonBlend.value = 0
+      rebuild(specimen)
     },
     setNight(isNight: boolean): void {
       if (isNight === night) return
       applyNight(isNight)
     },
+    setSeason(next: SeasonKind): void {
+      if (next === season && !fading) return
+      startSeasonFade(next)
+    },
     advance(realSeconds: number): void {
-      if (!animates || !(realSeconds > 0)) return
-      time.value += realSeconds
+      if (!(realSeconds > 0)) return
+      let seasonActive = false
+      if (fading) {
+        seasonBlend.value = Math.min(1, seasonBlend.value + realSeconds / SEASON_FADE_SECONDS)
+        seasonActive = true
+        if (seasonBlend.value >= 1) settleSeasonFade()
+      }
+      if (!animates && !seasonActive) return
+      if (animates) time.value += realSeconds
       animateCamp()
       render()
     },

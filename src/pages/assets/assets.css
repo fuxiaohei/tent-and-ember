@@ -51,17 +51,42 @@
   letter-spacing: 0.01em;
 }
 
-/* 右侧工具：昼夜切换与三角形数装进同一个白框，中间一道竖线 */
+/* 右侧工具：季节下拉、昼夜切换与三角形数装进同一个白框，中间一道竖线 */
 .assets_tools {
   display: inline-flex;
   align-self: center;
   align-items: stretch;
   height: 30px;
   margin-left: auto;
-  overflow: hidden;
   border: 1px solid #ebebeb;
   border-radius: 9px;
   background: #ffffff;
+}
+
+/* 季节下拉：按钮贴着白框左端，展开的选项落到框下面 */
+.assets_tools .dropdown {
+  height: 100%;
+}
+
+.assets_tools .dropdown-toggle {
+  height: 100%;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: 8px 0 0 8px;
+  color: #8a8a8a;
+}
+
+.assets_tools .dropdown-toggle:hover,
+.assets_tools .dropdown-toggle[aria-expanded='true'] {
+  border: 0;
+  background: #f7f7f5;
+  color: #333333;
+}
+
+.assets_tools .dropdown-list {
+  top: calc(100% + 10px);
+  border-color: #e7e7e2;
+  box-shadow: 0 10px 24px rgba(24, 24, 27, 0.08);
 }
 
 .assets_theme {

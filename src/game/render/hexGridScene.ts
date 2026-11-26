@@ -1,6 +1,8 @@
 /**
  * 首页的六边形网格场景：按世界给的地图形状铺格子，35° 正交视角，WebGPU 渲染。
  * 画布透明，页面底色由 `styles/app.css` 给。
+ *
+ * 换季按当季重算地面与树冠的顶点色（湖面冬天冻成冰）；位置与风摆不动。
  */
 import {
   BufferGeometry,
@@ -10,6 +12,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   type Material,
   Plane,
   Raycaster,
@@ -18,7 +21,7 @@ import {
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { attribute, mix, uniform } from 'three/tsl'
 import {
   HEX_CORNERS,
   HEX_SIZE,
@@ -33,6 +36,11 @@ import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/map
 import type { MapProps } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import {
+  DEFAULT_SEASON,
+  SEASON_FADE_SECONDS,
+  type SeasonKind,
+} from '@src/game/core/season'
 import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
@@ -40,7 +48,7 @@ import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
 import { createPrecipitation } from '@src/game/render/precipitation'
-import { createLakeMaterial } from '@src/game/render/lakeMaterial'
+import { createLakeMaterial, createLakePairSum } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import {
   ROCK_SHADOW_COLOR,
@@ -49,11 +57,13 @@ import {
   pushRockShadow,
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
-import { colorOf } from '@src/game/render/terrainPalette'
-import { createTreeMaterial } from '@src/game/render/treeMaterial'
+import { colorOf, lakePairSum } from '@src/game/render/terrainPalette'
+import { createSeasonBlend, createTreeMaterial } from '@src/game/render/treeMaterial'
+import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
+  collectTreeColors,
   createTreeSway,
   pushTree,
   pushTreeShadow,
@@ -110,6 +120,8 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
+  /** 切季节：地面与树冠按当季重算顶点色 */
+  setSeason(season: SeasonKind): void
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
   setWeather(weather: Weather): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
@@ -184,22 +196,39 @@ export async function createHexGridScene(
 
   /** 场景动画时钟：树摆与湖面波光共用，`advance()` 一次推进两处 */
   const sceneTime = uniform(0)
+  /** 换季过渡的进度：0 = 换之前，1 = 换之后；按现实秒推 */
+  const seasonBlend = createSeasonBlend()
+  /** 这一次要去的季节；过渡中再点会先落定再走新的一段 */
+  let season: SeasonKind = DEFAULT_SEASON
+  let fading = false
+  const lakePairFrom = createLakePairSum(DEFAULT_SEASON)
+  const lakePairTo = createLakePairSum(DEFAULT_SEASON)
 
   /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
-  const fillColors = (fillCells: readonly TileCoord[]): number[] => {
+  const fillColors = (fillCells: readonly TileCoord[], target: SeasonKind): number[] => {
     const colors: number[] = []
     for (const cell of fillCells) {
       const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
-      const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed)
+      const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed, target)
       for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
     }
     return colors
   }
 
-  const fillGeometry = new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(buildFillPositions(landCells), 3))
-    .setAttribute('color', new Float32BufferAttribute(fillColors(landCells), 3))
-  const fillMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+  const fillGeometry = new BufferGeometry().setAttribute(
+    'position',
+    new Float32BufferAttribute(buildFillPositions(landCells), 3),
+  )
+  const fillColorAttribute = new Float32BufferAttribute(fillColors(landCells, DEFAULT_SEASON), 3)
+  const fillColorNext = new Float32BufferAttribute(fillColors(landCells, DEFAULT_SEASON), 3)
+  fillGeometry.setAttribute('color', fillColorAttribute)
+  fillGeometry.setAttribute('colorNext', fillColorNext)
+  const fillMaterial = new MeshBasicNodeMaterial({ side: DoubleSide })
+  fillMaterial.colorNode = mix(
+    attribute('color', 'vec3'),
+    attribute('colorNext', 'vec3'),
+    seasonBlend,
+  )
   scene.add(new Mesh(fillGeometry, fillMaterial))
 
   // 湖面：一张几何带波光 / 翻色参数；没有水格就不建
@@ -208,7 +237,11 @@ export async function createHexGridScene(
   if (waterCells.length > 0) {
     const geometry = new BufferGeometry()
       .setAttribute('position', new Float32BufferAttribute(buildFillPositions(waterCells), 3))
-      .setAttribute('color', new Float32BufferAttribute(fillColors(waterCells), 3))
+      .setAttribute('color', new Float32BufferAttribute(fillColors(waterCells, DEFAULT_SEASON), 3))
+      .setAttribute(
+        'colorNext',
+        new Float32BufferAttribute(fillColors(waterCells, DEFAULT_SEASON), 3),
+      )
     const shimmer = buildLakeShimmerAttributes(waterCells, grid.seed)
     geometry.setAttribute('shimmerPhase', new Float32BufferAttribute(shimmer.phase, 1))
     geometry.setAttribute('shimmerRate', new Float32BufferAttribute(shimmer.rate, 1))
@@ -220,7 +253,7 @@ export async function createHexGridScene(
     geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
     geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
     lakeGeometry = geometry
-    lakeMaterial = createLakeMaterial(sceneTime, grid.seed)
+    lakeMaterial = createLakeMaterial(sceneTime, grid.seed, seasonBlend, lakePairFrom, lakePairTo)
     scene.add(new Mesh(geometry, lakeMaterial))
   }
 
@@ -276,7 +309,7 @@ export async function createHexGridScene(
     return material
   }
 
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime))
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, undefined, seasonBlend))
   const treeShadowMaterial = propMaterialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -287,6 +320,9 @@ export async function createHexGridScene(
     createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
   )
 
+  /** 树冠顶点色（换季前后两份）：位置与风摆不动 */
+  let treeColorAttribute: Float32BufferAttribute | null = null
+  let treeColorNextAttribute: Float32BufferAttribute | null = null
   if (props.trees.length > 0) {
     const positions: number[] = []
     const treeColors: number[] = []
@@ -305,6 +341,7 @@ export async function createHexGridScene(
         tree.bendX,
         tree.bendZ,
         tree.variant,
+        TREE_SEASON_COLORS[season],
       )
       pushTreeSway(sway, positions, firstVertex, {
         scale: tree.scale,
@@ -315,6 +352,8 @@ export async function createHexGridScene(
       pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
     }
     const treeGeometry = withTreeProtocol(propGeometryOf(positions), treeColors, sway)
+    treeColorAttribute = treeGeometry.getAttribute('color') as Float32BufferAttribute
+    treeColorNextAttribute = treeGeometry.getAttribute('colorNext') as Float32BufferAttribute
     scene.add(new Mesh(treeGeometry, treeMaterial))
     scene.add(new Mesh(propGeometryOf(shadows), treeShadowMaterial))
   }
@@ -360,6 +399,55 @@ export async function createHexGridScene(
     renderer.render(scene, rig.camera)
   }
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
+
+  /** 把当前显示的颜色落成新起点：过渡走完（t=1）或中途换季（t<1）都走这里 */
+  const settleSeasonFade = (): void => {
+    if (!fading) return
+    const t = seasonBlend.value
+    /** 逐顶点混到 `now` 里；t=1 就是整份换过去，t<1 是停在当前画面上 */
+    const settleColors = (
+      now: Float32BufferAttribute | null,
+      next: Float32BufferAttribute | null,
+    ): void => {
+      if (now === null || next === null) return
+      for (let index = 0; index < now.array.length; index++) {
+        now.array[index] += (next.array[index]! - now.array[index]!) * t
+      }
+      now.needsUpdate = true
+    }
+    settleColors(fillColorAttribute, fillColorNext)
+    settleColors(treeColorAttribute, treeColorNextAttribute)
+    if (lakeGeometry !== null) {
+      settleColors(
+        lakeGeometry.getAttribute('color') as Float32BufferAttribute,
+        lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute,
+      )
+    }
+    lakePairFrom.value.lerpVectors(lakePairFrom.value, lakePairTo.value, t)
+    fading = false
+    seasonBlend.value = 0
+  }
+
+  /** 换季：只把「换之后」的顶点色重算出来，颜色按 `seasonBlend` 淡过去 */
+  const startSeasonFade = (next: SeasonKind): void => {
+    settleSeasonFade()
+    season = next
+    fading = true
+    seasonBlend.value = 0
+    fillColorNext.array.set(fillColors(landCells, next))
+    fillColorNext.needsUpdate = true
+    if (treeColorNextAttribute !== null) {
+      treeColorNextAttribute.array.set(collectTreeColors(props.trees, TREE_SEASON_COLORS[next]))
+      treeColorNextAttribute.needsUpdate = true
+    }
+    if (lakeGeometry !== null) {
+      const lakeColorNext = lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
+      lakeColorNext.array.set(fillColors(waterCells, next))
+      lakeColorNext.needsUpdate = true
+    }
+    lakePairTo.value.set(...lakePairSum(next))
+    render()
+  }
 
   /** 缩放变了：重铺描边宽度，屏幕上保持同样粗细 */
   const rebuildSelectedRing = (): void => {
@@ -520,6 +608,10 @@ export async function createHexGridScene(
       placeSelected(coord)
       render()
     },
+    setSeason(next: SeasonKind): void {
+      if (next === season && !fading) return
+      startSeasonFade(next)
+    },
     setWeather(next: Weather): void {
       const shadowsVisible = next !== 'sunny'
       // 只在从晴天完整切出去时重掷；快速来回切时沿用同一套云，淡入淡出反向走
@@ -540,7 +632,14 @@ export async function createHexGridScene(
       const snowActive = snow.advance(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       if (propsActive) sceneTime.value += scaledSeconds
-      if (propsActive || cloudActive || rainActive || snowActive) render()
+      // 换季按现实秒淡：暂停时也要走完
+      let seasonActive = false
+      if (fading) {
+        seasonBlend.value = Math.min(1, seasonBlend.value + realSeconds / SEASON_FADE_SECONDS)
+        seasonActive = true
+        if (seasonBlend.value >= 1) settleSeasonFade()
+      }
+      if (propsActive || cloudActive || rainActive || snowActive || seasonActive) render()
     },
     resetView(): void {
       rig.reset()

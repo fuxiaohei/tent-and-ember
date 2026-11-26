@@ -6,17 +6,22 @@
  * 直接塞 sRGB 值会被当成线性值，再编码输出就整片发白。
  *
  * `flat` 与 `lake` 各有两种面孔，按格哈希五五开；同 seed 永远同一张斑图。
+ * 空地在秋 / 冬各换一套淡色，湖在冬天换成同样两档的冰色。
+ *
+ * 季节是同一套色的色相变换：秋转暖黄、冬转冷青，明暗顺序不动
+ * （草甸仍最浅、林地仍最深）；水在冬天整格换成冰面，不跟着调色相。
  */
-import { Color } from 'three/webgpu'
+import { Color, SRGBColorSpace } from 'three/webgpu'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { hash2 } from '@src/game/core/random'
+import type { SeasonKind } from '@src/game/core/season'
 
 export const TERRAIN_COLORS: Record<Terrain, string> = {
   flat: '#f8fdf2',
-  meadow: '#dfeac0',
+  meadow: '#e5eecb',
   gravel: '#d0d4d6',
-  grass: '#cbdf9b',
-  forest: '#b2cc78',
+  grass: '#d1e3a7',
+  forest: '#b8d083',
   rocky: '#b7bdc0',
   lake: '#c4eff9',
   deeplake: '#68bddb',
@@ -24,8 +29,19 @@ export const TERRAIN_COLORS: Record<Terrain, string> = {
 
 /** flat 的第二种配色：稍深的浅草色，和底色 50/50 混着铺 */
 export const FLAT_EARTH = '#f3fae8'
+/** 秋天的两种空地色：带一点暖意的近白，底 / 土两层斑块都留着 */
+export const FLAT_AUTUMN = '#fdfbf2'
+export const FLAT_EARTH_AUTUMN = '#fbf7e8'
+/** 冬天的两种空地色：极淡的冷白，和冬天发冷的地面接上 */
+export const FLAT_WINTER = '#f6fbfc'
+export const FLAT_EARTH_WINTER = '#eef6f8'
 /** 浅水的第二种配色：比底色稍深一档，水面不至于一块死平 */
 export const LAKE_DEEPEN = '#a5e1f5'
+
+/** 冬天的冰面：两档浅水各有冰色，深水一档更蓝 —— 冻上了仍看得见深浅 */
+export const LAKE_FROZEN = '#d8edf5'
+export const LAKE_FROZEN_DEEPEN = '#c3e1ef'
+export const DEEPLAKE_FROZEN = '#a9d3e8'
 
 /** 土黄判定的盐值：换它等于重洗一遍土黄斑块 */
 const FLAT_EARTH_SALT = 0x68e31da4
@@ -59,10 +75,90 @@ export function colorOf(
   col: number,
   row: number,
   seed: number,
+  season: SeasonKind = 'spring',
 ): readonly [number, number, number] {
   if (terrain === 'flat') {
-    return rgbOf(isFlatEarth(col, row, seed) ? FLAT_EARTH : TERRAIN_COLORS.flat)
+    const earth = isFlatEarth(col, row, seed)
+    if (season === 'autumn') return rgbOf(earth ? FLAT_EARTH_AUTUMN : FLAT_AUTUMN)
+    if (season === 'winter') return rgbOf(earth ? FLAT_EARTH_WINTER : FLAT_WINTER)
+    return rgbOf(earth ? FLAT_EARTH : TERRAIN_COLORS.flat)
   }
-  if (terrain === 'lake' && isLakeDeepen(col, row, seed)) return rgbOf(LAKE_DEEPEN)
-  return rgbOf(TERRAIN_COLORS[terrain])
+  // 水：深浅两档的花样照旧，冬天整格换成冰色
+  if (terrain === 'lake') {
+    const deepen = isLakeDeepen(col, row, seed)
+    if (season === 'winter') return rgbOf(deepen ? LAKE_FROZEN_DEEPEN : LAKE_FROZEN)
+    return rgbOf(deepen ? LAKE_DEEPEN : TERRAIN_COLORS.lake)
+  }
+  if (terrain === 'deeplake') {
+    return rgbOf(season === 'winter' ? DEEPLAKE_FROZEN : TERRAIN_COLORS.deeplake)
+  }
+  const color = seasonalTerrainColor(terrain, season)
+  return [color.r, color.g, color.b]
+}
+
+/**
+ * 两档浅水色的和：湖面材质靠它把一格换到「另一档」。
+ * 冻上时换成冰面那一对，翻色才不会翻回水色。
+ */
+export function lakePairSum(season: SeasonKind = 'spring'): readonly [number, number, number] {
+  const shallow = new Color(season === 'winter' ? LAKE_FROZEN : TERRAIN_COLORS.lake)
+  const deepen = new Color(season === 'winter' ? LAKE_FROZEN_DEEPEN : LAKE_DEEPEN)
+  return [shallow.r + deepen.r, shallow.g + deepen.g, shallow.b + deepen.b]
+}
+
+/** 一季对地面色的变换：只动色相 / 饱和度，明度按 `lift` 往亮里抬 */
+interface SeasonGroundShift {
+  /** 目标色相（度）；null = 不换色相（春夏就是原色） */
+  readonly hue: number | null
+  /** 饱和度系数 */
+  readonly saturation: number
+  /** 明度往 0.97 抬多少（0 = 不动） */
+  readonly lift: number
+}
+
+/**
+ * 四季的地面变换：秋是暖黄（色相 40°、饱和度降一点），
+ * 冬是冷青（色相 150°、饱和度压到四成、明度抬六成）。
+ */
+const SEASON_GROUND_SHIFT: Record<SeasonKind, SeasonGroundShift> = {
+  spring: { hue: null, saturation: 1, lift: 0 },
+  summer: { hue: null, saturation: 1, lift: 0 },
+  autumn: { hue: 40, saturation: 0.85, lift: 0 },
+  winter: { hue: 150, saturation: 0.45, lift: 0.6 },
+}
+
+/**
+ * 石头只跟两成变化：岩床 / 砾石边本来是暖灰，跟着换色相会变成「绿石头」，
+ * 季节到了石头还是石头。
+ */
+const SEASON_GROUND_WEIGHT: Partial<Record<Terrain, number>> = {
+  rocky: 0.2,
+  gravel: 0.2,
+}
+
+/** 换季后地形色的缓存：同一季同一地形只有一个值，一季只算几次（只读，别改返回的对象） */
+const seasonColors = new Map<string, Color>()
+const hsl = { h: 0, s: 0, l: 0 }
+
+function seasonalTerrainColor(terrain: Terrain, season: SeasonKind): Color {
+  const key = `${season}:${terrain}`
+  const cached = seasonColors.get(key)
+  if (cached !== undefined) return cached
+
+  const color = new Color(TERRAIN_COLORS[terrain])
+  const shift = SEASON_GROUND_SHIFT[season]
+  if (shift.hue !== null) {
+    // HSL 用 sRGB 空间算：明度要和眼睛看到的一致
+    color.getHSL(hsl, SRGBColorSpace)
+    color.setHSL(
+      shift.hue / 360,
+      hsl.s * shift.saturation,
+      hsl.l + (0.97 - hsl.l) * shift.lift,
+      SRGBColorSpace,
+    )
+    const weight = SEASON_GROUND_WEIGHT[terrain] ?? 1
+    if (weight < 1) color.lerp(new Color(TERRAIN_COLORS[terrain]), 1 - weight)
+  }
+  seasonColors.set(key, color)
+  return color
 }

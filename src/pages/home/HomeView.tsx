@@ -11,6 +11,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { resolveSeed } from '@src/game/core/seed'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { CameraMode, SceneStats } from '@src/game/render/hexGridScene'
@@ -34,6 +35,7 @@ export function HomeView() {
   const [zoom, setZoom] = createSignal(1)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [tile, setTile] = createSignal<TileSelection | null>(null)
+  const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
@@ -99,6 +101,12 @@ export function HomeView() {
     setSpeed(driver?.speed() ?? next)
   }
 
+  /** 切季节：场景按它重算地面与树冠的颜色 */
+  const pickSeason = (next: SeasonKind): void => {
+    setSeason(next)
+    driver?.setSeason(next)
+  }
+
   /** 切天气：场景按它铺云或收起 */
   const pickWeather = (next: Weather): void => {
     setWeather(next)
@@ -128,6 +136,8 @@ export function HomeView() {
         />
         <DebugBar
           stats={stats()}
+          season={season()}
+          onPickSeason={pickSeason}
           weather={weather()}
           onPickWeather={pickWeather}
         />

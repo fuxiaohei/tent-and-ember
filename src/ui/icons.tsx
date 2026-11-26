@@ -205,6 +205,27 @@ export function IconLayers(props: IconProps) {
   )
 }
 
+/** 春天：一株新芽 */
+export function IconSprout(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 21v-8" />
+      <path d="M12 13C12 9.7 9.3 7 6 7c0 3.3 2.7 6 6 6z" />
+      <path d="M12 11c0-3.3 2.7-6 6-6 0 3.3-2.7 6-6 6z" />
+    </IconBase>
+  )
+}
+
+/** 秋天：一片叶子 */
+export function IconLeaf(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M20 4C20 13.4 13.4 20 4 20 4 10.6 10.6 4 20 4z" />
+      <path d="M4 20 15 9" />
+    </IconBase>
+  )
+}
+
 /** 晴天：太阳 */
 export function IconSun(props: IconProps) {
   return (

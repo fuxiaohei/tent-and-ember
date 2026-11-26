@@ -8,6 +8,7 @@
  * 所有树往同一组数组里推，最后合成一个 geometry —— 整片林子一个 draw call。
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three/webgpu'
+import type { TreePlacement } from '@src/game/core/hex/trees'
 
 /** 树冠色阶数量：密林偏深、疏林偏浅 */
 export const TREE_TIER_COUNT = 5
@@ -188,7 +189,8 @@ const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
  * 一棵树：树干下粗上细、根部略外撇，枝叶一层层往上收小（`TREE_SHAPES[variant]`）。
  *
  * `tone` 决定树冠色阶（0 密林深、1 疏林浅）：各层取 5 档色阶里连续的几档，整体滑一格；
- * `bendX / bendZ` 让树干带一点朝风弯的弧度，整片林子不至于像复制粘贴。
+ * `bendX / bendZ` 让树干带一点朝风弯的弧度，整片林子不至于像复制粘贴；
+ * `palette` 缺省是春季色，素材页换季时传当季的 `TREE_SEASON_COLORS`。
  */
 export function pushTree(
   positions: number[],
@@ -201,6 +203,7 @@ export function pushTree(
   bendX: number,
   bendZ: number,
   variant = 0,
+  palette: TreeColors = TREE_COLORS,
 ): void {
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
@@ -217,10 +220,10 @@ export function pushTree(
   const base = Math.max(0, Math.min(TREE_TIER_COUNT - 4, Math.round(tone)))
   // 层间比原模型拉得更开（0.10 → 0.46）：几层枝叶在素材页尺寸上才分得出来
   const tierColor = (tier: number): Color =>
-    TREE_COLORS.tiers[base + tier]!.clone().lerp(TREE_COLORS.tip, 0.1 + tier * 0.12)
+    palette.tiers[base + tier]!.clone().lerp(palette.tip, 0.1 + tier * 0.12)
 
   // 树干一整根锥（不再分两段）：分段接口的顶面在地面以上会露成一块平躺的褐色
-  pushTapered(positions, colors, place, 0.085, 0.038, 0, 0.3, 6, TREE_COLORS.trunk, 0.9)
+  pushTapered(positions, colors, place, 0.085, 0.038, 0, 0.3, 6, palette.trunk, 0.9)
   const shape = TREE_SHAPES[variant] ?? TREE_SHAPES[0]!
   shape.forEach((bough, index) => {
     // 每层错开一点相位：缺口不对齐，剪影才不是一圈同心锯齿
@@ -241,6 +244,33 @@ export function pushTree(
   })
 }
 
+/**
+ * 一片树的顶点色：换季重算用。位置由 `pushTree` 一并写出来，这里写到临时数组里丢掉。
+ */
+export function collectTreeColors(
+  trees: readonly TreePlacement[],
+  palette: TreeColors = TREE_COLORS,
+): number[] {
+  const positions: number[] = []
+  const colors: number[] = []
+  for (const tree of trees) {
+    pushTree(
+      positions,
+      colors,
+      tree.x,
+      tree.z,
+      tree.scale,
+      tree.yaw,
+      tree.tone,
+      tree.bendX,
+      tree.bendZ,
+      tree.variant,
+      palette,
+    )
+  }
+  return colors
+}
+
 /** 风摆四件套：逐顶点写一份，材质里按顶点算位移 */
 export interface TreeSway {
   readonly flex: number[]
@@ -254,17 +284,20 @@ export function createTreeSway(): TreeSway {
 }
 
 /**
- * 给一份几何挂上树材质的协议：顶点色 + 风摆四件套。
+ * 给一份几何挂上树材质的协议：顶点色（换季前后两份）+ 风摆四件套。
  *
  * 地图的树与素材页的树都走这一处 —— 属性名改一次就全改，
  * 不会出现「几何挂了 swayFlex、材质却读 swayFlexX」这种瞎查半天的事。
+ * `nextColors` 缺省与 `colors` 相同：不换季时两份一致，`blend` 怎么走都一样。
  */
 export function withTreeProtocol(
   geometry: BufferGeometry,
   colors: ArrayLike<number>,
   sway: TreeSway,
+  nextColors: ArrayLike<number> = colors,
 ): BufferGeometry {
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geometry.setAttribute('colorNext', new Float32BufferAttribute(nextColors, 3))
   geometry.setAttribute('swayFlex', new Float32BufferAttribute(sway.flex, 1))
   geometry.setAttribute('swayPhase', new Float32BufferAttribute(sway.phase, 1))
   geometry.setAttribute('swayAmp', new Float32BufferAttribute(sway.amp, 1))
