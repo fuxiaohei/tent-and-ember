@@ -11,14 +11,14 @@ import type { DayPhase } from '@src/game/core/dayPhase'
 /** 白天原色 */
 const DAY_TINT = new Color('#ffffff')
 /** 夜晚冷蓝：整体压暗，绿色偏青 */
-const NIGHT_TINT = new Color('#6d7ba6')
+const NIGHT_TINT = new Color('#7b85a4')
 /** 清晨暖粉：05:00–06:00 的中段 */
 const DAWN_TINT = new Color('#ffe2d3')
 /** 黄昏暖橙：17:00–18:00 的中段 */
 const DUSK_TINT = new Color('#ffd0b6')
 
 /** 夜色：白天不透明度为 0，看不到 */
-export const NIGHT_SKY = new Color('#1c2333')
+export const NIGHT_SKY = new Color('#232b3d')
 
 /** 0→1 的平滑过渡，两端斜率为 0，换段时颜色不会折一下 */
 const smoothstep = (t: number): number => t * t * (3 - 2 * t)
