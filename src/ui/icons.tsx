@@ -92,6 +92,65 @@ export function IconDrawcall(props: IconProps) {
   )
 }
 
+/** 时钟：圆盘 + 时针 / 分针 */
+export function IconClock(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7v5l3 2" />
+    </IconBase>
+  )
+}
+
+/** 暂停：两条竖杠 */
+export function IconPause(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="7" y="5" width="3" height="14" rx="1.2" fill="currentColor" stroke="none" />
+      <rect x="14" y="5" width="3" height="14" rx="1.2" fill="currentColor" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 继续：播放三角 */
+export function IconPlay(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M8 5.5 18 12 8 18.5z" fill="currentColor" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 1×：一个速度三角 */
+export function IconSpeed1(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M9 5.5 19 12 9 18.5z" fill="currentColor" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 2×：两个速度三角 */
+export function IconSpeed2(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M4 6.5 11 12 4 17.5z" fill="currentColor" stroke="none" />
+      <path d="M12 6.5 19 12 12 17.5z" fill="currentColor" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 4×：三个速度三角 */
+export function IconSpeed4(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M2 7 7.5 12 2 17z" fill="currentColor" stroke="none" />
+      <path d="M8.5 7 14 12 8.5 17z" fill="currentColor" stroke="none" />
+      <path d="M15 7 20.5 12 15 17z" fill="currentColor" stroke="none" />
+    </IconBase>
+  )
+}
+
 /** 返回：左向箭头 */
 export function IconArrowLeft(props: IconProps) {
   return (

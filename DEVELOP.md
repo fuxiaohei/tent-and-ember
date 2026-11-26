@@ -28,9 +28,10 @@ src/
 ├── pages/assets/assets.css     素材页样式
 ├── pages/assets/main.tsx       素材页入口
 ├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
-├── pages/home/ViewToolbar.tsx  左下角视角工具栏
+├── pages/home/HomeToolbar.tsx 左下角工具栏：视角 + 时间控制
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
 ├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
+├── pages/home/TimeBar.tsx      左上角时间栏：游戏时钟
 ├── pages/home/tileSelection.ts 点击地块的选中规则
 ├── ui/icons.tsx                图标
 └── game/
@@ -43,6 +44,8 @@ src/
     ├── core/hex/rocks.ts       石头分布：岩床 2~4 块 / 砾石边 1~2 块
     ├── core/hex/specimens.ts   素材页的四张地面样张（由真实生成器跑出来）
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
+    ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
+    ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
     │   ├── systems.ts          advanceTime 与调度顺序
@@ -60,7 +63,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / specimens / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / cameraRig / ecs / world
 ```
 
 ## 约定
@@ -91,6 +94,8 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 
 - 网格尺寸：`GRID_FRAME`（`core/hex/grid.ts`）—— 开局生成地图形状放进世界的 `Grid` 资源，场景从快照读。
 - 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
+- 地图种子：首页 `?seed=123` 用数字，`?seed=cove` 走 FNV-1a；缺省固定值（`core/seed.ts`）。
+- 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
@@ -113,6 +118,8 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `terrain`：同 seed 同地形、绿阶 / 石滩 / 内湖的结构与连通、白色空地占比；
 - `tiles`：地块内地形读取、地块外 `inside=false`、帧外查不到、帧内全覆盖；
 - `specimens`：四张地面样张的 id / 地形 / 树石数量、每次生成一致；
+- `seed`：数字 / 文字 / 空 query 的种子解析与默认值；
+- `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；

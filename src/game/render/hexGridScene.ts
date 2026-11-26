@@ -104,8 +104,8 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
-  /** 推进树摆；有树时每帧由页面喂一次 */
-  advance(realSeconds: number): void
+  /** 推进树摆；传入按游戏倍率缩放后的秒数，0 = 暂停 */
+  advance(scaledSeconds: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
@@ -458,10 +458,10 @@ export async function createHexGridScene(
       placeSelected(coord)
       render()
     },
-    advance(realSeconds: number): void {
-      // 没有树就没有风摆，不必每帧重画
-      if (props.trees.length === 0 || !(realSeconds > 0)) return
-      treeTime.value += realSeconds
+    advance(scaledSeconds: number): void {
+      // 没有树就没有风摆，不必每帧重画；暂停时传 0，树冻住
+      if (props.trees.length === 0 || !(scaledSeconds > 0)) return
+      treeTime.value += scaledSeconds
       render()
     },
     resetView(): void {

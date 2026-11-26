@@ -6,6 +6,12 @@
  */
 import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
+import {
+  DEFAULT_SPEED,
+  clockAt,
+  type GameClock,
+  type GameSpeed,
+} from '@src/game/core/gameTime'
 import type { TileFrame } from '@src/game/core/hex/coords'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
@@ -19,6 +25,10 @@ import { gameSchedule } from '@src/game/world/systems'
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
+  /** 当前倍率 */
+  readonly speed: GameSpeed
+  /** 当天的时钟读数 */
+  readonly clock: GameClock
   /** 地图形状 */
   readonly grid: MapShape
   /** 坐标 → 格子信息 */
@@ -57,7 +67,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Grid, grid],
       [Tiles, tiles],
       [Props, props],
-      [Time, { seconds: options.startSeconds ?? 0 }],
+      [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
     ],
     services: [[HostInput, input]],
   })
@@ -73,19 +83,27 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     input,
     tick: () => runtime.tick(gameSchedule),
     view: () => {
-      const seconds = required(Time).seconds
+      const time = required(Time)
       const grid = required(Grid)
       const tiles = required(Tiles)
       const props = required(Props)
       if (
         cached !== null &&
-        cached.seconds === seconds &&
+        cached.seconds === time.seconds &&
+        cached.speed === time.speed &&
         cached.grid === grid &&
         cached.tiles === tiles &&
         cached.props === props
       )
         return cached
-      cached = { seconds, grid, tiles, props }
+      cached = {
+        seconds: time.seconds,
+        speed: time.speed,
+        clock: clockAt(time.seconds),
+        grid,
+        tiles,
+        props,
+      }
       return cached
     },
   }

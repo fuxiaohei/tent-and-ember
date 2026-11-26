@@ -4,6 +4,7 @@
  * 命名统一 `Game/` 前缀 —— ECS 库按 id 全局唯一，前缀就是命名空间。
  */
 import { Resource, Service } from '@src/ecs'
+import type { GameSpeed } from '@src/game/core/gameTime'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -17,9 +18,10 @@ export const Tiles = Resource<TileMap>()('Game/Tiles')
 /** 树与石头的位置：场景按它铺几何 */
 export const Props = Resource<MapProps>()('Game/Props')
 
-/** 世界唯一的时间轴：游戏总秒数 */
+/** 世界唯一的时间轴：游戏总秒数 + 倍率 */
 export interface WorldTime {
   readonly seconds: number
+  readonly speed: GameSpeed
 }
 
 export const Time = Resource<WorldTime>()('Game/Time')
@@ -28,6 +30,8 @@ export const Time = Resource<WorldTime>()('Game/Time')
 export interface HostInputState {
   /** 这一帧现实过了多少秒 */
   realSeconds: number
+  /** 这一帧要切换的倍率；消费后清空 */
+  speed?: GameSpeed
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

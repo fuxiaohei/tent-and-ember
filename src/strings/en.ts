@@ -58,6 +58,24 @@ export const en = {
     countValue: (value?: number) => (value === undefined ? '--' : value.toLocaleString('en-US')),
   },
 
+  /** 左上角时间栏：时钟 + 倍率 */
+  timeline: {
+    /** 整段的读屏名 */
+    label: 'Time controls',
+    /** 时钟 tooltip：把时间尺度写进去（1× 下 1 秒 = 10 分钟） */
+    clock: 'Game time — 1 s = 10 min',
+    /** 时钟的读屏名，如 "Game time 11:10" */
+    clockAria: (value: string) => `Game time ${value}`,
+    /** 时钟读数，如 "11:10"；时与分都补零到两位 */
+    clockValue: (hours: number, minutes: number) =>
+      `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    /** 暂停 / 继续 */
+    pause: 'Pause',
+    resume: 'Resume',
+    /** 倍率按钮的读屏名 / tooltip，如 "Speed 2×" */
+    speed: (value: number) => `Speed ${value}×`,
+  },
+
   /** 右下角地块信息卡：坐标 + 地形 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

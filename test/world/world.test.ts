@@ -3,15 +3,59 @@ import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 describe('游戏世界', () => {
-  it('时间按现实秒推进，realSeconds 读完清零：漏清会让同一段推进两次', () => {
+  it('时间按现实秒推进：1× 每秒 10 游戏分钟，realSeconds 读完清零', () => {
     const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 10 })
 
     world.input.realSeconds = 0.5
     world.tick()
-    expect(world.view().seconds).toBeCloseTo(10.5)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
 
     world.tick()
-    expect(world.view().seconds).toBeCloseTo(10.5)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
+  })
+
+  it('倍率来自宿主输入，应用后清空；2× / 4× 按倍率推进', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+
+    world.input.speed = 2
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.view().speed).toBe(2)
+    expect(world.view().seconds).toBeCloseTo(2 * 10 * 60)
+    expect(world.input.speed).toBeUndefined()
+
+    world.input.speed = 4
+    world.tick()
+    expect(world.view().speed).toBe(4)
+    expect(world.view().seconds).toBeCloseTo(2 * 10 * 60)
+  })
+
+  it('暂停（倍率 0）不推进时间，恢复倍率后继续走', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 60 })
+
+    world.input.speed = 0
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.view().speed).toBe(0)
+    expect(world.view().seconds).toBe(60)
+
+    world.input.speed = 2
+    world.input.realSeconds = 0.5
+    world.tick()
+    expect(world.view().speed).toBe(2)
+    expect(world.view().seconds).toBeCloseTo(60 + 0.5 * 10 * 60 * 2)
+  })
+
+  it('时钟按 10 分钟整点展示，从 08:00 开局', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600 })
+
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.view().clock).toEqual({ hours: 8, minutes: 10 })
+
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.view().clock).toEqual({ hours: 8, minutes: 20 })
   })
 
   it('非法或非正的现实时长不推进时间', () => {
