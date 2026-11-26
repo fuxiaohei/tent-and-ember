@@ -1,0 +1,49 @@
+:root {
+  /* 页面底色：画布透明，网格就浮在这块底色上 —— 全站只有这一处定义 */
+  --page-bg: #eaeaea;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  /* 桌面端最低宽度 800px：更窄的窗口横向滚动，不做手机端适配 */
+  min-width: 800px;
+  background: var(--page-bg);
+  color: #333333;
+  font-family: ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  overflow: auto;
+}
+
+.home {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.home canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 场景没起来时的兜底文案，盖在空白页面上 */
+.home_message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #8a8a8a;
+  font-size: 15px;
+}
