@@ -232,14 +232,29 @@ export function IconCloud(props: IconProps) {
   )
 }
 
+/** 雨与雪图标共用的云 */
+const CLOUD_PATH = 'M7.5 15a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 6.6 4.2 4.2 0 0 1 16.5 15z'
+
 /** 雨：云下面几条斜线 */
 export function IconRain(props: IconProps) {
   return (
     <IconBase size={props.size}>
-      <path d="M7.5 15a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 6.6 4.2 4.2 0 0 1 16.5 15z" />
+      <path d={CLOUD_PATH} />
       <line x1="8" y1="18" x2="6.9" y2="21" />
       <line x1="12" y1="18" x2="10.9" y2="21" />
       <line x1="16" y1="18" x2="14.9" y2="21" />
+    </IconBase>
+  )
+}
+
+/** 雪：云下面一片六角雪花 */
+export function IconSnow(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d={CLOUD_PATH} />
+      <line x1="12" y1="17" x2="12" y2="22" />
+      <line x1="9.9" y1="17.8" x2="14.1" y2="21.2" />
+      <line x1="14.1" y1="17.8" x2="9.9" y2="21.2" />
     </IconBase>
   )
 }

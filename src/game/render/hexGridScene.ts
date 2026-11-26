@@ -38,7 +38,7 @@ import { CameraRig } from '@src/game/render/cameraRig'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
-import { createRain } from '@src/game/render/rain'
+import { createPrecipitation } from '@src/game/render/precipitation'
 import { createLakeMaterial } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import {
@@ -351,9 +351,11 @@ export async function createHexGridScene(
   }
   let weather: Weather = 'sunny'
 
-  // 雨丝只铺在地块格子上，图外的留白里不下雨
-  const rain = createRain({ cells, seed: grid.seed })
+  // 降水只铺在地块格子上，图外的留白里不下雨 / 不下雪
+  const rain = createPrecipitation({ cells, seed: grid.seed, kind: 'rain' })
+  const snow = createPrecipitation({ cells, seed: grid.seed, kind: 'snow' })
   scene.add(rain.group)
+  scene.add(snow.group)
 
   const render = (): void => {
     // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
@@ -531,15 +533,17 @@ export async function createHexGridScene(
       cloudShadows?.setVisible(shadowsVisible)
       cloudShadows?.setCoverage(cloudCoverageOf(next))
       rain.setVisible(next === 'rain')
+      snow.setVisible(next === 'snow')
       render()
     },
     advance(scaledSeconds: number, realSeconds: number): void {
-      // 云影与雨丝的淡入淡出按现实秒走：暂停时也把过渡走完；云的位置与雨丝下落仍跟倍率
+      // 云影与降水的淡入淡出按现实秒走：暂停时也把过渡走完；云的位置与降水下落仍跟倍率
       const cloudActive = cloudShadows?.advance(scaledSeconds, realSeconds) ?? false
       const rainActive = rain.advance(scaledSeconds, realSeconds)
+      const snowActive = snow.advance(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       if (propsActive) sceneTime.value += scaledSeconds
-      if (propsActive || cloudActive || rainActive) render()
+      if (propsActive || cloudActive || rainActive || snowActive) render()
     },
     resetView(): void {
       rig.reset()
@@ -569,6 +573,7 @@ export async function createHexGridScene(
       for (const material of propMaterials) material.dispose()
       cloudShadows?.dispose()
       rain.dispose()
+      snow.dispose()
       mask.texture.dispose()
       void renderer.dispose()
     },

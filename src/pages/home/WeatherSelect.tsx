@@ -5,13 +5,14 @@ import type { Component } from 'solid-js'
 import { WEATHERS, type Weather } from '@src/game/core/weather'
 import { strings } from '@src/strings'
 import { Dropdown, type DropdownOption } from '@src/ui/Dropdown'
-import { IconCloud, IconRain, IconSun, type IconProps } from '@src/ui/icons'
+import { IconCloud, IconRain, IconSnow, IconSun, type IconProps } from '@src/ui/icons'
 
 /** 每种天气一个图标：加档位时这里也要补 */
 const WEATHER_ICONS = {
   sunny: IconSun,
   cloudy: IconCloud,
   rain: IconRain,
+  snow: IconSnow,
 } satisfies Record<Weather, Component<IconProps>>
 
 const OPTIONS: readonly DropdownOption<Weather>[] = WEATHERS.map((value) => ({

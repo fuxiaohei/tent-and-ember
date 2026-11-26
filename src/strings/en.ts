@@ -68,6 +68,7 @@ export const en = {
       sunny: 'Sunny',
       cloudy: 'Cloudy',
       rain: 'Rain',
+      snow: 'Snow',
     } satisfies Record<Weather, string>,
   },
 
