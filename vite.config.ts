@@ -11,11 +11,11 @@ export default defineConfig({
     ],
   },
   build: {
-    // three 本身就有 500kB 上下：它是独立一块，别再报警告
-    chunkSizeWarningLimit: 700,
+    // three/webgpu 单块 ~800kB，放宽警告
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        // 两个大依赖各自单独一块：换业务代码时它们的缓存不会失效
+        // 两个大依赖各自单独一块
         codeSplitting: {
           groups: [
             { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },

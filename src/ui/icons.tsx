@@ -1,0 +1,63 @@
+/**
+ * 图标原子：24×24 线性图标，描边走 `currentColor`。
+ *
+ * 颜色不写死在这里 —— 由外层按钮的 `color` 给，图标本身不带上色。
+ */
+import type { JSX } from 'solid-js'
+
+export interface IconProps {
+  readonly size?: number
+}
+
+function IconBase(props: IconProps & { children: JSX.Element }) {
+  const size = (): number => props.size ?? 18
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size()}
+      height={size()}
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      {props.children}
+    </svg>
+  )
+}
+
+/** 平移：四向箭头 */
+export function IconPan(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="5 9 2 12 5 15" />
+      <polyline points="9 5 12 2 15 5" />
+      <polyline points="15 19 12 22 9 19" />
+      <polyline points="19 9 22 12 19 15" />
+      <line x1="2" y1="12" x2="22" y2="12" />
+      <line x1="12" y1="2" x2="12" y2="22" />
+    </IconBase>
+  )
+}
+
+/** 旋转：顺时针的环形箭头 */
+export function IconRotate(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="23 4 23 10 17 10" />
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+    </IconBase>
+  )
+}
+
+/** 复原：回到默认视角 */
+export function IconReset(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
+    </IconBase>
+  )
+}

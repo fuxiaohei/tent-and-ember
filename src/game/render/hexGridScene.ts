@@ -1,8 +1,6 @@
 /**
- * 首页的六边形网格场景：一块 32 × 40 的平铺网格，35° 正交视角。
- *
- * 画布是**透明**的 —— 页面底色（#EAEAEA）由 `styles/app.css` 给一次，
- * 这里只画网格本体，页面与场景不会各存一份底色。
+ * 首页的六边形网格场景：32 × 40 平铺网格，35° 正交视角，WebGPU 渲染。
+ * 画布透明，页面底色由 `styles/app.css` 给。
  */
 import {
   BufferGeometry,
@@ -13,9 +11,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   Scene,
-  WebGLRenderer,
-} from 'three'
-import { gridBounds } from '@src/game/core/hex/coords'
+  WebGPURenderer,
+} from 'three/webgpu'
+import { HEX_SIZE, gridBounds } from '@src/game/core/hex/coords'
 import {
   GRID_COLS,
   GRID_ROWS,
@@ -27,27 +25,48 @@ import { CameraRig } from '@src/game/render/cameraRig'
 
 /** 格子填充色 */
 const TILE_FILL = '#fafafa'
-/** 格与格之间的网格线：淡 zinc（zinc-200） */
+/** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
-/** 网格外框：比内部线重一档（zinc-300），边界收得住 */
+/** 网格外框（zinc-300） */
 const GRID_BORDER = '#d4d4d8'
-/** 线稍微浮起一点，避免与面片 z-fighting */
+/** 抬高一点，避免与面片 z-fighting */
 const LINE_Y = 0.01
 
+/** 六边形的对边宽度（世界单位） */
+const TILE_WIDTH = Math.sqrt(3) * HEX_SIZE
+/** 1× 时一格的对边宽度折合多少 CSS 像素 */
+const TILE_WIDTH_PX = 70
+
+export type CameraMode = 'pan' | 'rotate'
+
+export interface HexGridSceneOptions {
+  /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
+  onZoomChange?: (zoom: number) => void
+}
+
 export interface HexGridScene {
+  /** 切拖拽模式：平移或旋转 */
+  setMode(mode: CameraMode): void
+  /** 回到默认视角：网格中心、45° 方位、35° 俯角、1× */
+  resetView(): void
   dispose(): void
 }
 
-/** 在容器里建一整块网格场景；容器尺寸变化时重新取景 */
-export function createHexGridScene(container: HTMLElement): HexGridScene {
-  const renderer = new WebGLRenderer({ antialias: true, alpha: true })
+/** 在容器里建网格场景 */
+export async function createHexGridScene(
+  container: HTMLElement,
+  options: HexGridSceneOptions = {},
+): Promise<HexGridScene> {
+  const renderer = new WebGPURenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-  // 清屏透明：露出 CSS 的页面底色
+  // 清屏透明：露出页面底色
   renderer.setClearColor(0x000000, 0)
+  // 后端异步就绪后才能挂画布
+  await renderer.init()
   container.appendChild(renderer.domElement)
 
   const scene = new Scene()
-  const rig = new CameraRig(gridBounds(GRID_COLS, GRID_ROWS))
+  const rig = new CameraRig(gridBounds(GRID_COLS, GRID_ROWS), TILE_WIDTH_PX / TILE_WIDTH)
 
   const segments = buildEdgeSegments(GRID_COLS, GRID_ROWS)
   const cells = gridCells(GRID_COLS, GRID_ROWS)
@@ -79,8 +98,7 @@ export function createHexGridScene(container: HTMLElement): HexGridScene {
     scene.add(object)
     return object
   }
-  // 材质单独留一份引用：three 的 `object.material` 类型是 `Material | Material[]`，
-  // 直接拿它 dispose 过不了类型检查
+  // 单独留引用：`object.material` 是 `Material | Material[]`，不好 dispose
   const innerMaterial = new LineBasicMaterial({ color: GRID_LINE })
   const borderMaterial = new LineBasicMaterial({ color: GRID_BORDER })
   const innerLines = addLines(segments.inner, innerMaterial)
@@ -89,13 +107,14 @@ export function createHexGridScene(container: HTMLElement): HexGridScene {
   const render = (): void => {
     renderer.render(scene, rig.camera)
   }
+  const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
 
   const resize = (): void => {
     const width = container.clientWidth
     const height = container.clientHeight
-    // 容器还没布局出尺寸时先不画，等 ResizeObserver 拿到真实尺寸
+    // 尺寸还没出来就先不画
     if (width === 0 || height === 0) return
-    // 窗口拖到另一块屏（DPI 变了）时同步一次：不跟的话 Retina 上网格线会细一半
+    // DPI 跨屏变化时同步像素比
     const pixelRatio = Math.min(window.devicePixelRatio, 2)
     if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio)
     renderer.setSize(width, height, false)
@@ -103,20 +122,75 @@ export function createHexGridScene(container: HTMLElement): HexGridScene {
     render()
   }
 
+  // —— 交互：拖拽平移 / 旋转，滚轮缩放 ——
+  const canvas = renderer.domElement
+  let mode: CameraMode = 'pan'
+  let drag: { x: number; y: number } | null = null
+
+  const onPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0) return
+    drag = { x: event.clientX, y: event.clientY }
+    canvas.setPointerCapture(event.pointerId)
+  }
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (drag === null) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    drag.x = event.clientX
+    drag.y = event.clientY
+    if (mode === 'rotate') rig.rotate(dx, dy)
+    else rig.pan(dx, dy)
+    render()
+  }
+
+  const endDrag = (event: PointerEvent): void => {
+    if (drag === null) return
+    drag = null
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+  }
+
+  const onWheel = (event: WheelEvent): void => {
+    event.preventDefault()
+    rig.zoomByWheel(event.deltaY)
+    render()
+    notifyZoom()
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  canvas.addEventListener('pointerup', endDrag)
+  canvas.addEventListener('pointercancel', endDrag)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
+
   resize()
+  notifyZoom()
   const observer = new ResizeObserver(resize)
   observer.observe(container)
 
   return {
+    setMode(next: CameraMode): void {
+      mode = next
+    },
+    resetView(): void {
+      rig.reset()
+      render()
+      notifyZoom()
+    },
     dispose(): void {
       observer.disconnect()
-      renderer.domElement.remove()
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', endDrag)
+      canvas.removeEventListener('pointercancel', endDrag)
+      canvas.removeEventListener('wheel', onWheel)
+      canvas.remove()
       for (const object of [innerLines, borderLines]) object.geometry.dispose()
       fillGeometry.dispose()
       innerMaterial.dispose()
       borderMaterial.dispose()
       fillMaterial.dispose()
-      renderer.dispose()
+      void renderer.dispose()
     },
   }
 }

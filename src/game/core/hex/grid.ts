@@ -1,7 +1,5 @@
 /**
- * 网格常量与整块网格的几何构建。
- *
- * 只产出坐标数组，不依赖 three / DOM —— 渲染层拿去建几何体，测试直接验数字。
+ * 网格常量与几何构建：只产出坐标数组，不依赖 three / DOM。
  */
 
 import {
@@ -39,10 +37,7 @@ export interface EdgeSegments {
 }
 
 /**
- * 整块网格的边线段，按「内部线 / 外框」分组。
- *
- * 内部边只画一次 —— 只输出 E / SE / SW 三个方向，另一侧由邻居格补上就重复了；
- * 朝向帧外的边属于外框，整条都画。
+ * 网格线：内部边只画一次（E / SE / SW 三个方向），越界边归外框。
  */
 export function buildEdgeSegments(cols: number, rows: number): EdgeSegments {
   const inner: number[] = []
@@ -75,9 +70,7 @@ export function buildEdgeSegments(cols: number, rows: number): EdgeSegments {
 export const HEX_FILL_VERTICES = 18
 
 /**
- * 六边形面片的位置数组（紧凑 → three 的 xyz 三元组）。
- *
- * 每格用中心点做扇形拆成 6 个三角形 —— 32 × 40 = 1280 格，量很小，不值得上索引几何体。
+ * 六边形面片的位置数组：每格用中心做扇形拆 6 个三角形。
  */
 export function buildFillPositions(cells: readonly TileCoord[], y = 0): number[] {
   const positions: number[] = []

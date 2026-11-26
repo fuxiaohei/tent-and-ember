@@ -18,9 +18,8 @@ import {
 } from '@src/game/core/hex/grid'
 
 /**
- * 端点 → 归一化的键。
- * 先抹到微米级（1e-16 的误差不能把同一条边拆成两条），再把 -0 归成 0 ——
- * 相邻两格各自算出来的端点可能一个是 0、一个是 -1e-16，`toFixed` 会给出两种写法。
+ * 端点 → 键：抹掉 1e-6 以下的噪声，并把 -0 归成 0
+ * （相邻两格各自算同一条边会出现 -0.000000 与 0.000000 两种写法）。
  */
 function pointKey(point: HexPoint): string {
   const round = (value: number): string => (Math.abs(value) < 1e-6 ? 0 : value).toFixed(6)

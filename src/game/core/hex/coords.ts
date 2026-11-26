@@ -1,8 +1,6 @@
 /**
- * 六边形坐标（尖朝上，odd-r 偏移坐标）。
- *
- * 这一层只做纯数学：格子坐标 ↔ 世界坐标、邻居、边、包围盒。
- * 不依赖 three / DOM —— 渲染在 `src/game/render/`，测试在 `test/`。
+ * 六边形坐标（尖朝上，odd-r 偏移）。
+ * 只做纯数学，不依赖 three / DOM。
  */
 
 /** 六边形外接圆半径（世界单位） */
@@ -25,8 +23,7 @@ export interface TileFrame {
 }
 
 /**
- * 六边形 6 个角（角度 30° + 60°i，半径 HEX_SIZE）。
- * 角 4（270°）指向 -z，在屏幕上朝上 —— 所以是尖朝上（pointy-top）。
+ * 六边形的 6 个角（30° + 60°i）；角 4 朝 -z，所以尖朝上。
  */
 export const HEX_CORNERS: readonly HexPoint[] = Array.from({ length: 6 }, (_, i) => {
   const angle = Math.PI / 6 + (Math.PI / 3) * i
@@ -62,18 +59,15 @@ export function edgeEndpoints(edgeIndex: number): readonly [HexPoint, HexPoint] 
 }
 
 /**
- * 某条边另一侧的格子坐标（可能越界）。
- * 相邻两格共用同一条边：本格的第 i 条边就是邻居的第 i+3 条边。
+ * 某条边另一侧的格子（可能越界）。
+ * 本格第 i 条边就是邻居的第 i+3 条边。
  */
 export function neighborCoord(col: number, row: number, edgeIndex: number): TileCoord {
   const [dc, dr] = (row % 2 === 0 ? NEIGHBOR_EVEN : NEIGHBOR_ODD)[edgeIndex]!
   return { col: col + dc, row: row + dr }
 }
 
-/**
- * 世界坐标：奇数行右移半个格宽。
- * 这里不做居中偏移 —— 网格以原点为左上角铺开，取景由相机负责。
- */
+/** 世界坐标：奇数行右移半个格宽（不做居中，取景归相机） */
 export function tileCenter(col: number, row: number): HexPoint {
   return {
     x: HEX_SIZE * Math.sqrt(3) * (col + 0.5 * (row & 1)),
@@ -98,10 +92,7 @@ export interface GridBounds {
 
 /**
  * 网格的世界包围盒。
- *
- * odd-r 偏移：奇数行整体右移半个格宽，所以整块比「cols 个格宽」多出半格
- * （半格 = √3/2 ≈ 0.866）。左右边界是楼梯边（一半行齐平、一半行缩进半格）。
- * 深度再多出一格：尖朝上的六边形上下各伸出一个半径。
+ * odd-r 让左右边界呈楼梯状，整块比 cols 个格宽多出半格。
  */
 export function gridBounds(cols: number, rows: number, hexSize: number = HEX_SIZE): GridBounds {
   return {

@@ -1,6 +1,17 @@
+/* 圆润字体 Baloo 2（latin 子集，本地自托管；中文回落系统字体，许可见 public/fonts/OFL.txt） */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/baloo2-latin.woff2') format('woff2');
+}
+
 :root {
   /* 页面底色：画布透明，网格就浮在这块底色上 —— 全站只有这一处定义 */
   --page-bg: #eaeaea;
+  /* 默认字体：圆润 Baloo 2 + 中文回落 */
+  --font-ui: 'Baloo 2', ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   color-scheme: light;
 }
 
@@ -21,8 +32,12 @@ body {
   min-width: 800px;
   background: var(--page-bg);
   color: #333333;
-  font-family: ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-ui);
   overflow: auto;
+}
+
+button {
+  font-family: inherit;
 }
 
 .home {
@@ -35,6 +50,76 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+  cursor: grab;
+  /* 拖拽视角时不要触发页面滚动 / 手势缩放 */
+  touch-action: none;
+}
+
+.home canvas:active {
+  cursor: grabbing;
+}
+
+/* 左下角视角工具栏：平移 / 旋转 / 复原 + 缩放读数 */
+.home_toolbar {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.home_tool {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #71717a;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.home_tool:hover {
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.home_tool:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+.home_tool-active,
+.home_tool-active:hover {
+  background: #f4f4f5;
+  border-color: #a1a1aa;
+  color: #333333;
+}
+
+/* 缩放读数：和图标按钮同高的一格，左侧一条竖线与按钮分开 */
+.home_zoom {
+  min-width: 52px;
+  padding: 0 10px 0 12px;
+  border-left: 1px solid #e4e4e7;
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 场景没起来时的兜底文案，盖在空白页面上 */
