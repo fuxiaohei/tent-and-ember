@@ -1,13 +1,16 @@
 /**
- * 素材页：左侧栏列出四张地面样张，右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
+ * 素材页：左侧栏按 Resources / Buildings 分组折叠（手风琴，一次展开一组），
+ * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
  *
- * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、四宫格还是单图、每帧喂时间。
- * 选中的素材跟地址栏同步（`?asset=dense-forest`），刷新 / 分享都能回到同一张样张。
+ * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、昼夜、四宫格还是单图、每帧喂时间。
+ * 选中的素材跟地址栏同步（`?asset=dense-forest`），刷新 / 分享都能回到同一张样张，
+ * 地址栏点了名的那一件所在的分组会自动展开。
  */
 import { For, Show, createEffect, createSignal, onMount } from 'solid-js'
 import {
   buildAssetGroups,
+  type AssetGroupId,
   type AssetId,
   type AssetSpecimen,
   type GroundSpecimen,
@@ -16,8 +19,11 @@ import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/ga
 import { strings } from '@src/strings'
 import {
   IconArrowLeft,
+  IconChevron,
   IconExpand,
+  IconMoon,
   IconShrink,
+  IconSun,
   IconTriangles,
 } from '@src/ui/icons'
 
@@ -34,6 +40,21 @@ export function AssetsView() {
     return specimens.some((specimen) => specimen.id === raw) ? (raw as AssetId) : null
   })()
   const [selected, setSelected] = createSignal<AssetId>(requested ?? specimens[0]!.id)
+  /**
+   * 各分组的展开状态：默认全部收起（点分类名才展开）——
+   * 以后分类多了，侧栏也不会一屏全是条目；当前在看哪一件由页头那行说明交代。
+   * 例外：地址栏点了名的那一件，把它所在的分组展开，不然侧栏里看不见它。
+   */
+  const [open, setOpen] = createSignal<Record<AssetGroupId, boolean>>(
+    Object.fromEntries(
+      groups.map((group) => [
+        group.id,
+        requested !== null && group.specimens.some((specimen) => specimen.id === requested),
+      ]),
+    ) as Record<AssetGroupId, boolean>,
+  )
+  /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
+  const [night, setNight] = createSignal(false)
   /** 第一格是否铺满整块四宫格 */
   const [zoomed, setZoomed] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
@@ -45,7 +66,10 @@ export function AssetsView() {
 
   const current = (): AssetSpecimen => specimens.find((specimen) => specimen.id === selected())!
 
-  const nameOf = (specimen: AssetSpecimen): string => strings.tile.elementName[specimen.id]
+  const nameOf = (specimen: AssetSpecimen): string =>
+    specimen.kind === 'building'
+      ? strings.assets.buildings[specimen.id]
+      : strings.tile.elementName[specimen.id]
 
   /** 地面样张的数量：树林数树，石滩数石头 */
   const countOf = (specimen: GroundSpecimen): string =>
@@ -53,16 +77,25 @@ export function AssetsView() {
       ? strings.assets.trees(specimen.trees.length)
       : strings.assets.stones(specimen.rocks.length)
 
+  /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑只标脚下地形 */
   const metaOf = (specimen: AssetSpecimen): string =>
-    `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`
+    specimen.kind === 'ground'
+      ? `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`
+      : strings.tile.terrainName[specimen.terrain]
 
   const noteOf = (): string => {
     const specimen = current()
-    return strings.assets.note(
-      nameOf(specimen),
-      strings.tile.terrainName[specimen.terrain],
-      countOf(specimen),
-    )
+    return strings.assets.note(nameOf(specimen), metaOf(specimen))
+  }
+
+  /** 手风琴式折叠：展开一组就自动收起其余组 */
+  const toggleGroup = (id: AssetGroupId): void => {
+    setOpen((state) => {
+      const expanded = !state[id]
+      const next = {} as Record<AssetGroupId, boolean>
+      for (const group of groups) next[group.id] = group.id === id && expanded
+      return next
+    })
   }
 
   onMount(() => {
@@ -138,58 +171,97 @@ export function AssetsView() {
     for (const handle of handles) handle?.setSpecimen(specimen)
   })
 
+  // 昼夜：四个格子一起切（底色、色偏与火光一起换）
+  createEffect(() => {
+    const isNight = night()
+    for (const handle of handles) handle?.setNight(isNight)
+  })
+
   return (
     <main class="assets" aria-label={strings.assets.label}>
       <header class="assets_header">
-        <a class="assets_back" href="/">
+        <a
+          class="assets_back"
+          href="/"
+          aria-label={strings.assets.back}
+          title={strings.assets.back}
+        >
           <IconArrowLeft size={16} />
-          <span>{strings.assets.back}</span>
         </a>
         <h1 class="assets_title">{strings.assets.title}</h1>
-        {/* 素材用量：原始整数，不做 K/M/B 进位 */}
-        <span
-          class="assets_stat"
-          role="img"
-          title={strings.assets.triangles}
-          aria-label={
-            triangles() === null
-              ? strings.assets.triangles
-              : strings.assets.trianglesValue(triangles()!)
-          }
-        >
-          <IconTriangles size={16} />
-          <span class="assets_stat-value">
-            {triangles() === null ? '--' : triangles()!.toLocaleString('en-US')}
+        <p class="assets_note">{noteOf()}</p>
+        <div class="assets_tools">
+          <button
+            type="button"
+            class="assets_theme"
+            title={night() ? strings.assets.toDay : strings.assets.toNight}
+            aria-label={night() ? strings.assets.toDay : strings.assets.toNight}
+            aria-pressed={night()}
+            onClick={() => setNight((value) => !value)}
+          >
+            {night() ? <IconSun size={16} /> : <IconMoon size={16} />}
+          </button>
+          {/* 素材用量：原始整数，不做 K/M/B 进位 */}
+          <span
+            class="assets_stat"
+            role="img"
+            title={strings.assets.triangles}
+            aria-label={
+              triangles() === null
+                ? strings.assets.triangles
+                : strings.assets.trianglesValue(triangles()!)
+            }
+          >
+            <IconTriangles size={16} />
+            <span class="assets_stat-value">
+              {triangles() === null ? '--' : triangles()!.toLocaleString('en-US')}
+            </span>
           </span>
-        </span>
-        <div class="assets_subheader">
-          <p class="assets_note">{noteOf()}</p>
         </div>
       </header>
 
       <div class="assets_body">
         <nav class="assets_sidebar" aria-label={strings.assets.gallery}>
-          <section class="assets_group">
-            <h2 class="assets_group-title-wrap">
-              <span class="assets_group-title">{strings.assets.group}</span>
-            </h2>
-            <div class="assets_group-items">
-              <For each={specimens}>
-                {(specimen) => (
+          <For each={groups}>
+            {(group) => (
+              <section class="assets_group">
+                <h2 class="assets_group-title-wrap">
                   <button
                     type="button"
-                    class="assets_item"
-                    classList={{ 'assets_item-active': specimen.id === selected() }}
-                    aria-pressed={specimen.id === selected() ? 'true' : 'false'}
-                    onClick={() => setSelected(specimen.id)}
+                    class="assets_group-title"
+                    classList={{ 'assets_group-title-closed': !open()[group.id] }}
+                    aria-expanded={open()[group.id]}
+                    aria-label={strings.assets.group(
+                      strings.assets.groups[group.id],
+                      group.specimens.length,
+                    )}
+                    onClick={() => toggleGroup(group.id)}
                   >
-                    <span class="assets_item-name">{nameOf(specimen)}</span>
-                    <span class="assets_item-meta">{metaOf(specimen)}</span>
+                    <IconChevron size={14} />
+                    <span>{strings.assets.groups[group.id]}</span>
                   </button>
-                )}
-              </For>
-            </div>
-          </section>
+                </h2>
+                <Show when={open()[group.id]}>
+                  <div class="assets_group-items">
+                    <For each={group.specimens}>
+                      {(specimen) => (
+                        <button
+                          type="button"
+                          class="assets_item"
+                          classList={{ 'assets_item-active': specimen.id === selected() }}
+                          aria-pressed={specimen.id === selected() ? 'true' : 'false'}
+                          onClick={() => setSelected(specimen.id)}
+                        >
+                          <span class="assets_item-name">{nameOf(specimen)}</span>
+                          <span class="assets_item-meta">{metaOf(specimen)}</span>
+                        </button>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </section>
+            )}
+          </For>
           <p class="assets_hint">{strings.assets.views}</p>
         </nav>
 

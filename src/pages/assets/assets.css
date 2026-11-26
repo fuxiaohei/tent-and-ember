@@ -9,7 +9,7 @@
   overflow: hidden;
 }
 
-/* 头部：返回链接 + 标题同一行，当前样张的说明单独占一行 */
+/* 头部：返回 icon + 标题 + 当前样张的说明同一行，用量贴右 */
 .assets_header {
   display: flex;
   flex: none;
@@ -22,17 +22,25 @@
 }
 
 .assets_back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #ebebeb;
+  border-radius: 9px;
+  background: #ffffff;
   color: #8a8a8a;
-  font-size: 15px;
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.assets_back:hover {
+.assets_back:hover,
+.assets_back:focus-visible {
   color: #333333;
+  border-color: #dcdcdc;
 }
 
 .assets_title {
@@ -43,13 +51,46 @@
   letter-spacing: 0.01em;
 }
 
-/* 素材用量：贴着那一行右侧，数字压深一档 */
-.assets_stat {
+/* 右侧工具：昼夜切换与三角形数装进同一个白框，中间一道竖线 */
+.assets_tools {
   display: inline-flex;
   align-self: center;
+  align-items: stretch;
+  height: 30px;
+  margin-left: auto;
+  overflow: hidden;
+  border: 1px solid #ebebeb;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.assets_theme {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8a8a8a;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.assets_theme:hover,
+.assets_theme:focus-visible {
+  color: #333333;
+  background: #f7f7f5;
+}
+
+/* 素材用量：白框右半格，左侧一条分隔线 */
+.assets_stat {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
+  padding: 0 12px;
+  border-left: 1px solid #ebebeb;
   color: #8a8a8a;
   font-size: 15px;
   line-height: 1.2;
@@ -60,17 +101,9 @@
   color: #555555;
 }
 
-/* 页头第二行：当前样张的说明 */
-.assets_subheader {
-  display: flex;
-  flex: 1 0 100%;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
+/* 当前样张的说明：跟在标题后面，不另起一行 */
 .assets_note {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   margin: 0;
   color: #8a8a8a;
@@ -104,7 +137,7 @@
   border-radius: 14px;
 }
 
-/* 分类：标题一行，展开时下面列条目 */
+/* 分类：标题一行（可点开 / 收起），展开时下面列条目 */
 .assets_group {
   display: flex;
   flex-direction: column;
@@ -118,12 +151,39 @@
 }
 
 .assets_group-title {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
   padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: #8a8a8a;
+  font-family: inherit;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.assets_group-title:hover {
+  background: #f7f7f5;
+  color: #333333;
+}
+
+/* 收起时箭头转 -90°（朝右），展开时朝下 */
+.assets_group-title svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.assets_group-title-closed svg {
+  transform: rotate(-90deg);
 }
 
 .assets_group-items {

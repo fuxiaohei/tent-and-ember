@@ -45,7 +45,7 @@ src/
     ├── core/hex/tileSelection.ts 点击地块的选中规则
     ├── core/hex/trees.ts       树分布：密林 / 疏林、每格摆 2~5 棵
     ├── core/hex/rocks.ts       石头分布：岩床 2~4 块 / 砾石边 1~2 块
-    ├── core/hex/specimens.ts   素材页的四张地面样张（由真实生成器跑出来）
+    ├── core/hex/specimens.ts   素材页样张：四张地面（生成器跑出来）+ 基础营地
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
@@ -68,6 +68,13 @@ src/
         ├── rockModel.ts        石头几何（巨石 + 碎石 + 影子）
         ├── shadow.ts           贴地软阴影材质
         ├── layers.ts           贴地阴影 / 网格线的共用层高
+        ├── buildingStyle.ts    建筑共用工艺：配色 / 假光照 / 几何零件
+        ├── buildingMount.ts    建筑材质 / 火堆光晕 / 火焰节奏
+        ├── tentModel.ts        帐篷几何（七档帆布 + 门帘风摆）
+        ├── campStyle.ts        基础营地的布局
+        ├── campModel.ts        基础营地几何（帐篷 / 木栏 / 火堆 / 旗）
+        ├── swayMaterial.ts     旗面与门帘的风摆材质
+        ├── flagMaterial.ts     旗面风摆（旗子那一档风）
         ├── assetScene.ts       素材页的单个展示格
         └── hexGridScene.ts     three 场景（WebGPU）
 
@@ -87,7 +94,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
 - 树与石头由 `core/hex/trees.ts` / `rocks.ts` 生成，地图与素材页共用同一份位置数据；模型在 `render/treeModel.ts` / `rockModel.ts`。
-- 素材页是独立入口 `assets.html`，只展示四种地面样张；建筑 / 船 / 居民不进这张页面。
+- 素材页是独立入口 `assets.html`，展示四种地面样张与基础营地；船 / 居民不进这张页面。左侧栏按分组手风琴折叠（一次展开一组），默认收起；`?asset=` 指定的那件所在组自动展开。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -115,7 +122,10 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 格子信息：`core/hex/tiles.ts` 的 `TileInfo`；加建筑 / 资源字段只改这里，查询仍走 `TileMap.get()`。
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
 - 湖面：`render/lakeShimmer.ts` 的波光相位 / 频率与翻色区间；材质在 `render/lakeMaterial.ts`，时间跟树摆同一个时钟（倍速 / 暂停一起走）。
-- 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT`；改展示哪几件先动这里。
+- 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT` / `buildBuildingSpecimens`；改展示哪几件先动这里。
+- 营地素材：布局在 `render/campStyle.ts`（帐篷 / 围栏 / 火堆 / 旗杆的位置与尺寸），造型在 `render/campModel.ts`；火光材质与火焰节奏在 `render/buildingMount.ts`。
+- 素材页昼夜：`render/assetScene.ts` 的 `setNight`；天色、顶点色冷调、描边与清屏色在同文件顶部常量，火光强度在 `render/buildingMount.ts` 的 `FIRE_GLOW`。
+- 营地三角形预算：整座营地约 2.7k（素材页右上角读数），帐篷布条的颜色在 `render/tentModel.ts` 的 `CLOTH_STRIPS`，条数由 `campStyle.ts` 的 `TENT.sides` 决定。
 - 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
 - 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
 - 素材页样式：`pages/assets/assets.css`；入口 `assets.html` 已登记在 `vite.config.ts` 的 build input。

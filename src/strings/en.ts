@@ -5,6 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
+import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Weather } from '@src/game/core/weather'
@@ -125,17 +126,26 @@ export const en = {
     /** 整页的读屏名 */
     label: 'Assets page',
     title: 'Assets',
-    /** 返回首页的链接文字 */
-    back: 'Tiny Town',
+    /** 返回首页的读屏名 / tooltip（页头只留图标） */
+    back: 'Back to Tiny Town',
     /** 侧栏的读屏名 */
     gallery: 'Asset list',
-    /** 侧栏里唯一一组：四种地面元素 */
-    group: 'Ground assets',
+    /** 分组头的读屏名，如 "Resources (4)" */
+    group: (name: string, count: number) => `${name} (${count})`,
+    /** 侧栏分组名：键要覆盖所有 AssetGroupId，漏一个类型检查就报错 */
+    groups: {
+      resources: 'Resources',
+      buildings: 'Buildings',
+    } satisfies Record<AssetGroupId, string>,
+    /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
+    buildings: {
+      'base-camp': 'Base camp',
+    } satisfies Record<BuildingId, string>,
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,
-    /** 页头说明：名字 — 地形 · 数量 */
-    note: (name: string, terrain: string, count: string) => `${name} — ${terrain} · ${count}`,
+    /** 页头说明：名字 — 地形（地面样张还带数量） */
+    note: (name: string, meta: string) => `${name} — ${meta}`,
     /** 三角形用量 */
     triangles: 'Triangles',
     trianglesValue: (count: number) => `Triangles: ${count.toLocaleString('en-US')}`,
@@ -144,6 +154,9 @@ export const en = {
     /** 放大 / 还原 */
     zoom: 'Expand',
     restore: 'Restore',
+    /** 昼夜切换：现在是白天时，按钮提示切到夜晚 */
+    toNight: 'Switch to night',
+    toDay: 'Switch to day',
   },
 
   /** 渲染器起不来时的兜底提示 */

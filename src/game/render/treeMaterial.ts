@@ -5,13 +5,20 @@
  * 树根 0 不动，树冠 1 摆最大。X / Z 两个方向用不同频率（Z 慢一点、相位差 1.7），
  * 摇起来才不会像钟摆。
  *
- * 地图与素材页共用这一份，时间 uniform 由各自场景喂（暂停时一起冻住）。
+ * 地图与素材页共用这一份，时间 uniform 与色调用各自场景喂（暂停时一起冻住）。
  */
-import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
+import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
 import { attribute, float, positionLocal, sin, uniform, vec3 } from 'three/tsl'
 
 /** 场景动画时钟：树摆与湖面波光共用同一个 uniform，暂停时一起停 */
 export type SceneClock = ReturnType<typeof uniform<'float'>>
+
+/** 场景色调：白天的白、夜里的冷蓝，乘在顶点色上（素材页的昼夜切换用） */
+export type SceneTint = ReturnType<typeof uniform<'color'>>
+
+export function createSceneTint(): SceneTint {
+  return uniform(new Color(1, 1, 1))
+}
 
 /**
  * 树的材质。
@@ -19,9 +26,12 @@ export type SceneClock = ReturnType<typeof uniform<'float'>>
  * 顶点色由 `colorNode` 自己读：不设 `vertexColors`，否则三元组会把颜色再乘一次，
  * 整片林子发黑。
  */
-export function createTreeMaterial(time: SceneClock): MeshBasicNodeMaterial {
+export function createTreeMaterial(
+  time: SceneClock,
+  tint: SceneTint = createSceneTint(),
+): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
-  material.colorNode = attribute('color', 'vec3')
+  material.colorNode = attribute('color', 'vec3').mul(tint)
   const flex = attribute('swayFlex', 'float')
   const phase = attribute('swayPhase', 'float')
   const amp = attribute('swayAmp', 'float')

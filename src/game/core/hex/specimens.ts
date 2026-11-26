@@ -8,6 +8,9 @@
  * 树按片生长（草地 / 草甸要邻居才起头），单格图长不出疏林，所以样张必须有一圈邻居；
  * 疏林 / 密林用哪一个种子由 `findCoverSeed` 找出来，同一份代码跑出来永远是同一张样张。
  *
+ * 建筑样张不是生成的：它们是手作模型，这里只登记叫什么、落在哪种地形上，
+ * 造型在 `render/campModel.ts`。
+ *
  * 只产出数据，不依赖 three / DOM。
  */
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
@@ -45,12 +48,22 @@ export interface GroundSpecimen {
   readonly rocks: readonly RockPlacement[]
 }
 
-/** 素材页能展示的任何一件：目前只有地面元素 */
-export type AssetSpecimen = GroundSpecimen
+/** 建筑：每加一座新建筑就往这个联合类型里加 */
+export type BuildingId = 'base-camp'
+
+/** 一张建筑样张：手作模型，只登记名字与脚下地形 */
+export interface BuildingSpecimen {
+  readonly kind: 'building'
+  readonly id: BuildingId
+  readonly terrain: Terrain
+}
+
+/** 素材页能展示的任何一件：地面元素与建筑 */
+export type AssetSpecimen = GroundSpecimen | BuildingSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
-export type AssetGroupId = 'resources'
+export type AssetGroupId = 'resources' | 'buildings'
 
 export interface AssetGroup {
   readonly id: AssetGroupId
@@ -117,10 +130,19 @@ function centerItems<T extends TileCoord & { readonly x: number; readonly z: num
 }
 
 /**
- * 素材分组：左侧栏按类摆放；目前只有「资源」一组，里面是四张地面样张。
+ * 素材分组：左侧栏按类摆放 —— 资源（生成出来的地面元素）与建筑（手作模型）。
+ * 分组只描述「谁归哪一类」，文案留在 `strings`，两边用同一个 id 对齐。
  */
 export function buildAssetGroups(): AssetGroup[] {
-  return [{ id: 'resources', specimens: buildGroundSpecimens() }]
+  return [
+    { id: 'resources', specimens: buildGroundSpecimens() },
+    { id: 'buildings', specimens: buildBuildingSpecimens() },
+  ]
+}
+
+/** 建筑样张：基础营地。造型在 `render/campModel.ts`，这里只登记地形 */
+export function buildBuildingSpecimens(): BuildingSpecimen[] {
+  return [{ kind: 'building', id: 'base-camp', terrain: 'grass' }]
 }
 
 /** 生成四张地面样张（每次调用都自重算，结果确定） */

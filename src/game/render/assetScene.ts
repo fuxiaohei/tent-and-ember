@@ -5,10 +5,12 @@
  * 45° / 135° / 225° / 315°，同屏看到同一件素材的四个面。
  *
  * 一个格子一个渲染器：格子各自是独立卡片，放大某格时其余三格直接 `display: none`。
- * 目前只画地面元素（树林 / 石滩），建筑、船、居民等不在这张页面。
+ * 画地面元素（树林 / 石滩）与建筑（基础营地）；船、居民不在这张页面。
+ * 页面可以切白天 / 夜晚：底色、顶点色冷调与火光强度一起换。
  */
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -19,15 +21,26 @@ import {
   type Material,
   OrthographicCamera,
   Scene,
+  Sprite,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
-import type { GroundSpecimen } from '@src/game/core/hex/specimens'
+import type { AssetSpecimen } from '@src/game/core/hex/specimens'
 import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
+import {
+  FIRE_FLAME_TINT,
+  FIRE_GLOW,
+  FIRE_HALO_SIZE,
+  campFlicker,
+  createBuildingMaterials,
+  createFireHaloMaterial,
+} from '@src/game/render/buildingMount'
+import { buildCampGeometry } from '@src/game/render/campModel'
+import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
 import {
   ROCK_SHADOW_COLOR,
@@ -37,7 +50,7 @@ import {
 } from '@src/game/render/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
-import { createTreeMaterial } from '@src/game/render/treeMaterial'
+import { createSceneTint, createTreeMaterial } from '@src/game/render/treeMaterial'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
@@ -60,6 +73,12 @@ const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 const VERTICAL_MARGIN = 0.2
 /** 单格描边 */
 const OUTLINE_COLOR = '#c5c0b6'
+/** 夜空：底色、顶点色冷调与描边；白天用纯白与透明清屏 */
+const NIGHT_SKY = 0x1b2433
+const NIGHT_TINT = new Color('#aeb4c5')
+const NIGHT_OUTLINE = '#46506a'
+const DAY_TINT = new Color('#ffffff')
+const DAY_FLAME = new Color('#ffffff')
 
 export interface AssetPanelOptions {
   /** 这个格子的方位角（度） */
@@ -69,9 +88,11 @@ export interface AssetPanelOptions {
 }
 
 export interface AssetPanelHandle {
-  /** 换一件地面样张（重建这一格的几何，材质与时钟不动） */
-  setSpecimen(specimen: GroundSpecimen): void
-  /** 推进树摆，单位是现实秒；每帧由页面喂进来 */
+  /** 换一件样张（重建这一格的几何，材质与时钟不动） */
+  setSpecimen(specimen: AssetSpecimen): void
+  /** 切白天 / 夜晚（底色、色偏与火光强度一起换） */
+  setNight(isNight: boolean): void
+  /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
   dispose(): void
@@ -152,7 +173,8 @@ export async function createAssetPanel(
   }
 
   const time = uniform(0)
-  const treeMaterial = materialOf(createTreeMaterial(time))
+  const sceneTint = createSceneTint()
+  const treeMaterial = materialOf(createTreeMaterial(time, sceneTint))
   const treeShadowMaterial = materialOf(
     createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
   )
@@ -162,12 +184,33 @@ export async function createAssetPanel(
   )
   const outlineMaterial = materialOf(new LineBasicMaterial({ color: OUTLINE_COLOR }))
   const fillMaterial = materialOf(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))
+  // 建筑：本体 / 阴影 / 门洞暖光 / 火苗 / 光池，与旗面、光晕同一个时钟
+  const buildingMaterials = createBuildingMaterials(time, sceneTint)
+  for (const material of [
+    buildingMaterials.body,
+    buildingMaterials.shadow,
+    buildingMaterials.doorGlow,
+    buildingMaterials.flame,
+    buildingMaterials.pool,
+  ]) {
+    materialOf(material)
+  }
+  const flagMaterial = materialOf(createFlagMaterial(time, sceneTint))
+  const campHaloMaterial = materialOf(createFireHaloMaterial())
 
   /** 当前这一格的几何：换样张时整组丢掉 */
   let content: Group | null = null
   let geometries: BufferGeometry[] = []
-  /** 树林每帧要推树摆；纯石滩不用 */
+  /** 树林要推树摆、营地要推火焰；纯石滩不用 */
   let animates = false
+  /** 白天 / 夜晚；夜里火光更亮，环境整体压暗 */
+  let night = false
+  /** 营地的活光源：火焰、光晕与地面光池一起跳 */
+  let campView: {
+    readonly flame: Mesh
+    readonly halo: Sprite
+    readonly glowMaterial: MeshBasicMaterial
+  } | null = null
 
   const geometryOf = (positions: number[]): BufferGeometry => {
     const geometry = new BufferGeometry().setAttribute(
@@ -178,7 +221,14 @@ export async function createAssetPanel(
     return geometry
   }
 
+  /** 营地模型建好的几何也登记进来，换样张时一起释放 */
+  const adopt = <T extends BufferGeometry>(geometry: T): T => {
+    geometries.push(geometry)
+    return geometry
+  }
+
   const clearContent = (): void => {
+    campView = null
     if (content === null) return
     scene.remove(content)
     for (const geometry of geometries) geometry.dispose()
@@ -187,11 +237,11 @@ export async function createAssetPanel(
     animates = false
   }
 
-  const buildContent = (specimen: GroundSpecimen): void => {
+  const buildContent = (specimen: AssetSpecimen): void => {
     const group = new Group()
     content = group
     scene.add(group)
-    animates = specimen.trees.length > 0
+    animates = specimen.kind === 'ground' && specimen.trees.length > 0
 
     // 地面：一格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
     const cell = { col: 0, row: 0 }
@@ -204,6 +254,33 @@ export async function createAssetPanel(
 
     // 描边：与地图的岛内网格线同色
     group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
+
+    if (specimen.kind === 'building') {
+      const camp = buildCampGeometry()
+      const { fire } = camp
+      group.add(new Mesh(adopt(camp.body), buildingMaterials.body))
+      group.add(new Mesh(adopt(camp.shadow), buildingMaterials.shadow))
+      group.add(new Mesh(adopt(camp.doorGlow), buildingMaterials.doorGlow))
+
+      // 旗面：几何以旗杆为原点，摆到杆位上再按营地的朝向转一下
+      const flag = new Mesh(adopt(camp.flag), flagMaterial)
+      flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
+      flag.rotation.y = camp.flagYaw
+      group.add(flag)
+
+      // 火焰：坐标以火苗根部为原点，每帧缩放 / 转动；光池与光晕跟着明灭
+      const flame = new Mesh(adopt(camp.flame), buildingMaterials.flame)
+      flame.position.set(fire.x, fire.baseY, fire.z)
+      group.add(flame)
+      group.add(new Mesh(adopt(camp.glow), buildingMaterials.pool))
+      const halo = new Sprite(campHaloMaterial)
+      halo.position.set(fire.x, fire.baseY + 0.16, fire.z)
+      group.add(halo)
+
+      campView = { flame, halo, glowMaterial: buildingMaterials.pool }
+      animates = true
+      return
+    }
 
     if (specimen.trees.length > 0) {
       const positions: number[] = []
@@ -252,6 +329,40 @@ export async function createAssetPanel(
     }
   }
 
+  /** 营火的明灭：火焰缩放 / 转动、光晕与地面光池一起跳 */
+  const animateCamp = (): void => {
+    if (campView === null) return
+    const seconds = Number(time.value)
+    const flicker = campFlicker(seconds)
+    campView.flame.scale.set(
+      1 + (flicker - 0.5) * 0.14,
+      1 + flicker * 0.24,
+      1 + (flicker - 0.5) * 0.14,
+    )
+    campView.flame.rotation.y = seconds * 0.7
+    const glow = night ? FIRE_GLOW.night : FIRE_GLOW.day
+    campView.halo.scale.setScalar(
+      FIRE_HALO_SIZE * (night ? 1.15 : 1) * (0.94 + flicker * 0.12),
+    )
+    campHaloMaterial.opacity = glow.halo + flicker * (night ? 0.3 : 0.16)
+    buildingMaterials.doorGlow.opacity = night ? 0.52 + flicker * 0.1 : 0
+    campView.glowMaterial.opacity = glow.pool + flicker * (night ? 0.2 : 0.3)
+  }
+
+  /** 切昼夜：底色、描边与所有顶点色的冷调一起换，火光反而更亮 */
+  const applyNight = (isNight: boolean): void => {
+    night = isNight
+    renderer.setClearColor(isNight ? NIGHT_SKY : 0x000000, isNight ? 1 : 0)
+    sceneTint.value.copy(isNight ? NIGHT_TINT : DAY_TINT)
+    fillMaterial.color.copy(isNight ? NIGHT_TINT : DAY_TINT)
+    rockMaterial.color.copy(isNight ? NIGHT_TINT : DAY_TINT)
+    outlineMaterial.color.set(isNight ? NIGHT_OUTLINE : OUTLINE_COLOR)
+    buildingMaterials.flame.color.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
+    buildingMaterials.doorGlow.opacity = isNight ? 0.52 : 0
+    animateCamp()
+    render()
+  }
+
   /** 上一帧报给外面的三角形数：树摆每帧都渲染，数值不变就不再回调 */
   let reportedTriangles = -1
   const render = (): void => {
@@ -278,19 +389,26 @@ export async function createAssetPanel(
   observer.observe(container)
 
   return {
-    setSpecimen(specimen: GroundSpecimen): void {
+    setSpecimen(specimen: AssetSpecimen): void {
       clearContent()
       buildContent(specimen)
+      animateCamp()
       render()
+    },
+    setNight(isNight: boolean): void {
+      if (isNight === night) return
+      applyNight(isNight)
     },
     advance(realSeconds: number): void {
       if (!animates || !(realSeconds > 0)) return
       time.value += realSeconds
+      animateCamp()
       render()
     },
     dispose(): void {
       observer.disconnect()
       clearContent()
+      campHaloMaterial.map?.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       for (const material of materials) material.dispose()

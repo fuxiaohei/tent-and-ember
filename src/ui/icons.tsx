@@ -222,6 +222,15 @@ export function IconSun(props: IconProps) {
   )
 }
 
+/** 夜晚：月亮 */
+export function IconMoon(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </IconBase>
+  )
+}
+
 /** 多云：两团云 */
 export function IconCloud(props: IconProps) {
   return (
