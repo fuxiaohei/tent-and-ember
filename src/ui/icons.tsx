@@ -204,3 +204,39 @@ export function IconLayers(props: IconProps) {
     </IconBase>
   )
 }
+
+/** 晴天：太阳 */
+export function IconSun(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="12" r="4" />
+      <line x1="12" y1="2" x2="12" y2="4.5" />
+      <line x1="12" y1="19.5" x2="12" y2="22" />
+      <line x1="2" y1="12" x2="4.5" y2="12" />
+      <line x1="19.5" y1="12" x2="22" y2="12" />
+      <line x1="5" y1="5" x2="6.8" y2="6.8" />
+      <line x1="17.2" y1="17.2" x2="19" y2="19" />
+      <line x1="19" y1="5" x2="17.2" y2="6.8" />
+      <line x1="6.8" y1="17.2" x2="5" y2="19" />
+    </IconBase>
+  )
+}
+
+/** 多云：两团云 */
+export function IconCloud(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M7.5 18a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 9.6 4.2 4.2 0 0 1 16.5 18z" />
+      <path d="M13 5.2a5 5 0 0 1 4.3 2.2" />
+    </IconBase>
+  )
+}
+
+/** 选中：对勾 */
+export function IconCheck(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="5 13 9.5 17.5 19 7" />
+    </IconBase>
+  )
+}

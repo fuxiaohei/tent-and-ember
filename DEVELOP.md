@@ -29,11 +29,13 @@ src/
 ├── pages/assets/main.tsx       素材页入口
 ├── pages/home/HomeView.tsx     首页：订阅驱动层 + 工具栏 / 信息卡
 ├── pages/home/HomeToolbar.tsx 左下角工具栏：视角 + 时间控制
-├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
+├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall + 天气）
+├── pages/home/WeatherSelect.tsx 调试栏里的天气下拉
 ├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
 ├── pages/home/TimeBar.tsx      左上角时间栏：游戏时钟
 ├── runtime/driver.ts           驱动层：世界 + 场景 + 循环 + 命令 / 事件
 ├── ui/icons.tsx                图标
+├── ui/Dropdown.tsx             自绘下拉：按钮 + 选项列表
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
     ├── core/hex/grid.ts        32 × 40 网格与几何数据
@@ -47,6 +49,7 @@ src/
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
+    ├── core/weather.ts         天气档位（目前只有 sunny）
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
     │   ├── systems.ts          advanceTime 与调度顺序
@@ -54,6 +57,9 @@ src/
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
         ├── terrainPalette.ts   地形 → 顶点色
+        ├── cloudLayout.ts      云影摆位 / 方向 / 速度（纯数学）
+        ├── cloudShadows.ts     云影：不规则软边影子在地块上飘
+        ├── mapMask.ts          地块遮罩纹理：云影只落在格子上
         ├── lakeMaterial.ts     湖面材质：波光 + 深浅翻色
         ├── lakeShimmer.ts      湖面波光 / 浅水翻色的逐格参数
         ├── treeModel.ts        树几何（树干 + 层叠树冠 + 影子）
@@ -66,7 +72,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / driver / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / specimens / seed / gameTime / lakeShimmer / driver / cloudLayout / mapMask / cameraRig / ecs / world
 ```
 
 ## 约定
@@ -113,6 +119,8 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
 - 配色：页面底色改 `--page-bg`，网格线 / 轮廓色改 `hexGridScene.ts` 顶部常量。
+- 天气档位：`core/weather.ts` 的 `WEATHERS`；标签在 `strings/en.ts` 的 `weather.name`，图标在 `pages/home/WeatherSelect.tsx`。
+- 云影：`render/cloudLayout.ts` 的排布 / 半径 / 速度（2.0–2.8 世界单位 / 游戏秒）/ 方向；形状与透明度在 `render/cloudShadows.ts`，贴地绘制、遮罩边缘羽化；多云淡入、晴天淡出（1.6 秒，按现实秒），每次从晴天完整切回来重掷一套。
 - 界面文案：`src/strings/en.ts`；新增文案先登记再在组件里引用。
 - 字体：`app.css` 的 `@font-face` 与 `--font-ui`。
 
@@ -129,6 +137,8 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
 - `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
+- `cloudLayout`：同 seed 摆位稳定、影子越界绕回；
+- `mapMask`：遮罩分辨率与边缘羽化；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；

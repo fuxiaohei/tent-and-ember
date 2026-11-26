@@ -11,6 +11,7 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
+import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
@@ -81,6 +82,8 @@ export interface GameDriver {
   togglePause(): void
   /** 镜头拖拽行为：平移 / 旋转 */
   setCameraMode(mode: CameraMode): void
+  /** 天气：多云铺云与云影 */
+  setWeather(weather: Weather): void
   /** 回到默认视角 */
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样 */
@@ -107,6 +110,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
   let cameraMode: CameraMode = 'pan'
+  let weather: Weather = DEFAULT_WEATHER
   let selected: TileCoord | null = null
 
   /**
@@ -152,6 +156,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setMode(mode)
   }
 
+  const setWeather = (next: Weather): void => {
+    weather = next
+    scene?.setWeather(next)
+  }
+
   const step = (realSeconds: number): void => {
     if (disposed) return
     world.input.realSeconds = realSeconds
@@ -163,8 +172,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = world.view()
     const changed = next !== lastView
     if (changed) lastView = next
-    // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停
-    scene?.advance(realSeconds * next.speed)
+    // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒
+    scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
 
@@ -208,6 +217,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         scene = created
         // 建场景期间可能已经点过工具栏：按当前状态补一次
         created.setMode(cameraMode)
+        created.setWeather(weather)
         created.setSelected(selected)
       })
       .catch((error: unknown) => {
@@ -237,6 +247,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setSpeed,
     togglePause,
     setCameraMode,
+    setWeather,
     resetView: () => scene?.resetView(),
     select,
   }

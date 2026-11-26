@@ -179,6 +179,30 @@ export function largestComponent(cells: ReadonlySet<number>, frame: TileFrame): 
   return best
 }
 
+/**
+ * 帧的世界矩形：所有格子的六边形外形都落在这个范围里。
+ * 遮罩纹理与云带按它对齐。
+ */
+export interface FrameRect {
+  readonly minX: number
+  readonly maxX: number
+  readonly minZ: number
+  readonly maxZ: number
+}
+
+export function frameRect(frame: TileFrame): FrameRect {
+  const halfWidth = (HEX_SIZE * Math.sqrt(3)) / 2
+  // 奇数行整体右移半格，最右一列只在有奇数行时才到得了
+  const maxCenterX =
+    Math.sqrt(3) * HEX_SIZE * (frame.cols - 1 + (frame.rows > 1 ? 0.5 : 0))
+  return {
+    minX: -halfWidth,
+    maxX: maxCenterX + halfWidth,
+    minZ: -HEX_SIZE,
+    maxZ: 1.5 * HEX_SIZE * (frame.rows - 1) + HEX_SIZE,
+  }
+}
+
 /** 网格整体的世界包围盒 */
 export interface GridBounds {
   /** 网格中心（世界坐标） */

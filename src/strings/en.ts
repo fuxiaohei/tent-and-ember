@@ -7,6 +7,7 @@
  */
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { Weather } from '@src/game/core/weather'
 
 /** 三角形读数的进位单位，从小到大排列 */
 const TRIANGLE_UNITS = [
@@ -56,6 +57,17 @@ export const en = {
     },
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
     countValue: (value?: number) => (value === undefined ? '--' : value.toLocaleString('en-US')),
+  },
+
+  /** 右上角调试栏里的天气下拉 */
+  weather: {
+    /** 整条的读屏名 */
+    label: 'Weather',
+    /** 天气读值：键要覆盖所有 Weather 取值，漏一个类型检查就报错 */
+    name: {
+      sunny: 'Sunny',
+      cloudy: 'Cloudy',
+    } satisfies Record<Weather, string>,
   },
 
   /** 左上角时间栏：时钟 + 倍率 */

@@ -12,6 +12,7 @@ import {
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { resolveSeed } from '@src/game/core/seed'
+import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { CameraMode, SceneStats } from '@src/game/render/hexGridScene'
 import type { WorldView } from '@src/game/world/gameWorld'
 import {
@@ -33,6 +34,7 @@ export function HomeView() {
   const [zoom, setZoom] = createSignal(1)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [tile, setTile] = createSignal<TileSelection | null>(null)
+  const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
   let driver: GameDriver | null = null
@@ -97,6 +99,12 @@ export function HomeView() {
     setSpeed(driver?.speed() ?? next)
   }
 
+  /** 切天气：场景按它铺云或收起 */
+  const pickWeather = (next: Weather): void => {
+    setWeather(next)
+    driver?.setWeather(next)
+  }
+
   /** 暂停 ↔ 继续：继续时回到暂停前的倍率 */
   const togglePause = (): void => {
     if (driver === null) return
@@ -118,7 +126,11 @@ export function HomeView() {
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}
         />
-        <DebugBar stats={stats()} />
+        <DebugBar
+          stats={stats()}
+          weather={weather()}
+          onPickWeather={pickWeather}
+        />
         <Show when={tile()}>
           {(info) => (
             <TileInfoCard
