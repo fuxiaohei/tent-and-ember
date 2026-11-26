@@ -33,11 +33,12 @@ import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/map
 import type { MapProps } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import type { Weather } from '@src/game/core/weather'
+import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
+import { createRain } from '@src/game/render/rain'
 import { createLakeMaterial } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import {
@@ -335,7 +336,7 @@ export async function createHexGridScene(
     scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
   }
 
-  // —— 云影：地块遮罩建一次；每次切到多云重掷一套影子（位置、形状、方向、速度） ——
+  // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
   const mask = buildMapMask(grid.frame, tiles)
   const rect = frameRect(grid.frame)
   let cloudShadows: CloudShadows | null = null
@@ -348,7 +349,11 @@ export async function createHexGridScene(
     cloudShadows = createCloudShadows({ field, mask })
     scene.add(cloudShadows.group)
   }
-  let cloudy = false
+  let weather: Weather = 'sunny'
+
+  // 雨丝只铺在地块格子上，图外的留白里不下雨
+  const rain = createRain({ cells, seed: grid.seed })
+  scene.add(rain.group)
 
   const render = (): void => {
     // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
@@ -517,21 +522,24 @@ export async function createHexGridScene(
       render()
     },
     setWeather(next: Weather): void {
-      const nextCloudy = next === 'cloudy'
-      // 只在完全收起后重掷；快速来回切时沿用同一套云，淡入淡出反向走
-      if (nextCloudy && !cloudy && (cloudShadows === null || !cloudShadows.isVisible())) {
+      const shadowsVisible = next !== 'sunny'
+      // 只在从晴天完整切出去时重掷；快速来回切时沿用同一套云，淡入淡出反向走
+      if (shadowsVisible && weather === 'sunny' && (cloudShadows === null || !cloudShadows.isVisible())) {
         rebuildShadows()
       }
-      cloudy = nextCloudy
-      cloudShadows?.setVisible(nextCloudy)
+      weather = next
+      cloudShadows?.setVisible(shadowsVisible)
+      cloudShadows?.setCoverage(cloudCoverageOf(next))
+      rain.setVisible(next === 'rain')
       render()
     },
     advance(scaledSeconds: number, realSeconds: number): void {
-      // 云影淡入淡出按现实秒走：暂停时也把过渡走完；云的位置仍跟倍率
+      // 云影与雨丝的淡入淡出按现实秒走：暂停时也把过渡走完；云的位置与雨丝下落仍跟倍率
       const cloudActive = cloudShadows?.advance(scaledSeconds, realSeconds) ?? false
+      const rainActive = rain.advance(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       if (propsActive) sceneTime.value += scaledSeconds
-      if (propsActive || cloudActive) render()
+      if (propsActive || cloudActive || rainActive) render()
     },
     resetView(): void {
       rig.reset()
@@ -560,6 +568,7 @@ export async function createHexGridScene(
       selectedMaterial.dispose()
       for (const material of propMaterials) material.dispose()
       cloudShadows?.dispose()
+      rain.dispose()
       mask.texture.dispose()
       void renderer.dispose()
     },

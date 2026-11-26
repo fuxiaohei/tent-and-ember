@@ -49,7 +49,7 @@ src/
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
     ├── core/seed.ts            `?seed=` 解析：数字 / FNV-1a 文字种子
-    ├── core/weather.ts         天气档位（目前只有 sunny）
+    ├── core/weather.ts         天气档位（sunny / cloudy / rain）与云影覆盖倍率
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
     │   ├── systems.ts          advanceTime 与调度顺序
@@ -59,6 +59,7 @@ src/
         ├── terrainPalette.ts   地形 → 顶点色
         ├── cloudLayout.ts      云影摆位 / 方向 / 速度（纯数学）
         ├── cloudShadows.ts     云影：不规则软边影子在地块上飘
+        ├── rain.ts             雨丝：地块上的短线，跟游戏时间下落
         ├── mapMask.ts          地块遮罩纹理：云影只落在格子上
         ├── lakeMaterial.ts     湖面材质：波光 + 深浅翻色
         ├── lakeShimmer.ts      湖面波光 / 浅水翻色的逐格参数
@@ -119,8 +120,9 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
 - 配色：页面底色改 `--page-bg`，网格线 / 轮廓色改 `hexGridScene.ts` 顶部常量。
-- 天气档位：`core/weather.ts` 的 `WEATHERS`；标签在 `strings/en.ts` 的 `weather.name`，图标在 `pages/home/WeatherSelect.tsx`。
-- 云影：`render/cloudLayout.ts` 的排布 / 半径 / 速度（2.0–2.8 世界单位 / 游戏秒）/ 方向；形状与透明度在 `render/cloudShadows.ts`，贴地绘制、遮罩边缘羽化；多云淡入、晴天淡出（1.6 秒，按现实秒），每次从晴天完整切回来重掷一套。
+- 天气档位：`core/weather.ts` 的 `WEATHERS` 与 `WEATHER_FADE_SECONDS`；标签在 `strings/en.ts` 的 `weather.name`，图标在 `pages/home/WeatherSelect.tsx`。
+- 云影：`render/cloudLayout.ts` 的排布 / 半径 / 速度（2.0–2.8 世界单位 / 游戏秒）/ 方向；形状与透明度在 `render/cloudShadows.ts`，贴地绘制、遮罩边缘羽化；多云 / 雨天淡入、晴天淡出（1.6 秒，按现实秒），每次从晴天完整切回来重掷一套。雨天覆盖比多云多两成，倍率由 `core/weather.ts` 的 `cloudCoverageOf` 给。
+- 雨丝：`render/rain.ts` 的每格滴数 / 落速 / 长度 / 斜度；只在地块格子上撒点，淡入淡出与云影同一时长。
 - 界面文案：`src/strings/en.ts`；新增文案先登记再在组件里引用。
 - 字体：`app.css` 的 `@font-face` 与 `--font-ui`。
 
@@ -137,7 +139,7 @@ test/                          coords / grid / mapShape / terrain / tiles / spec
 - `gameTime`：倍率推进、暂停、10 分钟取整、跨天回绕；
 - `driver`：不挂场景的同步步进、倍率 / 暂停恢复、选格切换；
 - `lakeShimmer`：波光属性对齐、深水不翻色、同一时刻翻色比例；
-- `cloudLayout`：同 seed 摆位稳定、影子越界绕回；
+- `cloudLayout`：同 seed 摆位稳定、影子越界绕回、雨天覆盖比多云多两成；
 - `mapMask`：遮罩分辨率与边缘羽化；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；

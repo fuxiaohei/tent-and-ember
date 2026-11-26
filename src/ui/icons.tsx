@@ -232,6 +232,18 @@ export function IconCloud(props: IconProps) {
   )
 }
 
+/** 雨：云下面几条斜线 */
+export function IconRain(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M7.5 15a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 6.6 4.2 4.2 0 0 1 16.5 15z" />
+      <line x1="8" y1="18" x2="6.9" y2="21" />
+      <line x1="12" y1="18" x2="10.9" y2="21" />
+      <line x1="16" y1="18" x2="14.9" y2="21" />
+    </IconBase>
+  )
+}
+
 /** 选中：对勾 */
 export function IconCheck(props: IconProps) {
   return (

@@ -82,7 +82,7 @@ export interface GameDriver {
   togglePause(): void
   /** 镜头拖拽行为：平移 / 旋转 */
   setCameraMode(mode: CameraMode): void
-  /** 天气：多云铺云与云影 */
+  /** 天气：多云铺云影，雨天再下雨 */
   setWeather(weather: Weather): void
   /** 回到默认视角 */
   resetView(): void

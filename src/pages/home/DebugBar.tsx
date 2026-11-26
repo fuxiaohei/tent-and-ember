@@ -40,7 +40,7 @@ export function DebugBar(props: DebugBarProps) {
         <IconDrawcall size={16} />
         <span class="home_stat-value">{drawCalls()}</span>
       </span>
-      {/* 天气：目前只有晴天；下拉自绘，不用系统 select */}
+      {/* 天气：晴天 / 多云 / 雨；下拉自绘，不用系统 select */}
       <div class="home_weather">
         <WeatherSelect value={props.weather} onChange={props.onPickWeather} />
       </div>

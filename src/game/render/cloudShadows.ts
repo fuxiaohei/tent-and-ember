@@ -1,5 +1,5 @@
 /**
- * 多云天气的云影：一片片不规则的软边影子铺在地块上，朝一个随机方向匀速飘。
+ * 多云 / 雨天的云影：一片片不规则的软边影子铺在地块上，朝一个随机方向匀速飘。
  * 切到多云时淡入、切回晴天时淡出，过渡按现实秒走，跟游戏倍率 / 暂停无关。
  *
  * 影子在本地坐标里烘成「中心亮、边上透」的几圈顶点，形状由 `cloudLayout` 给的种子决定；
@@ -14,6 +14,7 @@ import {
   MeshBasicNodeMaterial,
 } from 'three/webgpu'
 import { attribute, positionWorld, texture, uniform, vec2 } from 'three/tsl'
+import { WEATHER_FADE_SECONDS } from '@src/game/core/weather'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import {
   shadowPositionAt,
@@ -29,8 +30,6 @@ const SHADOW_OPACITY = 0.2
 const SHADOW_Y = 0.03
 /** 压在其他透明物体之后画，云影连树影一起压暗 */
 const SHADOW_RENDER_ORDER = 10
-/** 切天气的淡入 / 淡出时长（现实秒） */
-const FADE_SECONDS = 1.6
 
 /** 轮廓的分段数：够圆又不至于顶点太多 */
 const SEGMENTS = 36
@@ -100,11 +99,13 @@ function blobGeometry(blob: ShadowBlob): BufferGeometry {
 
 export interface CloudShadows {
   readonly group: Group
-  /** 多云才显示；晴天先淡出，到 0 后整组藏起来 */
+  /** 多云 / 雨天显示；晴天先淡出，到 0 后整组藏起来 */
   setVisible(visible: boolean): void
   /** 当前是否还在画面里（含淡出中的那几帧） */
   isVisible(): boolean
-  /** 推进云影：`scaledSeconds` 跟倍率，`realSeconds` 只给淡入淡出；返回是否需要重绘 */
+  /** 覆盖面积倍率：1 = 多云，雨天更大；影子整体放大，边长按开方走 */
+  setCoverage(coverage: number): void
+  /** 推进云影：`scaledSeconds` 跟倍率，`realSeconds` 只给淡入淡出与覆盖过渡；返回是否需要重绘 */
   advance(scaledSeconds: number, realSeconds: number): boolean
   dispose(): void
 }
@@ -147,9 +148,20 @@ export function createCloudShadows(options: {
   /** 淡入淡出进度 0~1；材质里再做 smoothstep */
   let progress = 0
   let targetVisible = false
+  /** 覆盖面积倍率：在 1.6 秒里从 `coverageFrom` 补到 `coverageTo` */
+  let coverage = 1
+  let coverageFrom = 1
+  let coverageTo = 1
+  let coverageProgress = 1
 
   const applyFade = (): void => {
     fade.value = progress * progress * (3 - 2 * progress)
+  }
+
+  /** 面积倍率开方后才是每片影子的边长缩放 */
+  const applyCoverage = (): void => {
+    const scale = Math.sqrt(coverage)
+    for (const shadow of shadows) shadow.mesh.scale.set(scale, 1, scale)
   }
 
   return {
@@ -160,6 +172,12 @@ export function createCloudShadows(options: {
       if (visible) group.visible = true
     },
     isVisible: () => group.visible,
+    setCoverage(next: number): void {
+      if (next === coverageTo) return
+      coverageFrom = coverage
+      coverageTo = next
+      coverageProgress = 0
+    },
     advance(scaledSeconds: number, realSeconds: number): boolean {
       let changed = false
       if (group.visible && scaledSeconds > 0) {
@@ -172,10 +190,17 @@ export function createCloudShadows(options: {
       }
       if (Number.isFinite(realSeconds) && realSeconds > 0) {
         const direction = targetVisible ? 1 : -1
-        const next = Math.min(1, Math.max(0, progress + (direction * realSeconds) / FADE_SECONDS))
+        const next = Math.min(1, Math.max(0, progress + (direction * realSeconds) / WEATHER_FADE_SECONDS))
         if (next !== progress) {
           progress = next
           applyFade()
+          changed = true
+        }
+        if (coverageProgress < 1) {
+          coverageProgress = Math.min(1, coverageProgress + realSeconds / WEATHER_FADE_SECONDS)
+          const t = coverageProgress * coverageProgress * (3 - 2 * coverageProgress)
+          coverage = coverageFrom + (coverageTo - coverageFrom) * t
+          applyCoverage()
           changed = true
         }
       }
