@@ -14,7 +14,7 @@
 import { Color, SRGBColorSpace } from 'three/webgpu'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { hash2 } from '@src/game/core/random'
-import type { SeasonKind } from '@src/game/core/season'
+import { isFrozenSeason, type SeasonKind } from '@src/game/core/season'
 
 export const TERRAIN_COLORS: Record<Terrain, string> = {
   flat: '#f8fdf2',
@@ -86,11 +86,11 @@ export function colorOf(
   // 水：深浅两档的花样照旧，冬天整格换成冰色
   if (terrain === 'lake') {
     const deepen = isLakeDeepen(col, row, seed)
-    if (season === 'winter') return rgbOf(deepen ? LAKE_FROZEN_DEEPEN : LAKE_FROZEN)
+    if (isFrozenSeason(season)) return rgbOf(deepen ? LAKE_FROZEN_DEEPEN : LAKE_FROZEN)
     return rgbOf(deepen ? LAKE_DEEPEN : TERRAIN_COLORS.lake)
   }
   if (terrain === 'deeplake') {
-    return rgbOf(season === 'winter' ? DEEPLAKE_FROZEN : TERRAIN_COLORS.deeplake)
+    return rgbOf(isFrozenSeason(season) ? DEEPLAKE_FROZEN : TERRAIN_COLORS.deeplake)
   }
   const color = seasonalTerrainColor(terrain, season)
   return [color.r, color.g, color.b]
@@ -101,8 +101,9 @@ export function colorOf(
  * 冻上时换成冰面那一对，翻色才不会翻回水色。
  */
 export function lakePairSum(season: SeasonKind = 'spring'): readonly [number, number, number] {
-  const shallow = new Color(season === 'winter' ? LAKE_FROZEN : TERRAIN_COLORS.lake)
-  const deepen = new Color(season === 'winter' ? LAKE_FROZEN_DEEPEN : LAKE_DEEPEN)
+  const frozen = isFrozenSeason(season)
+  const shallow = new Color(frozen ? LAKE_FROZEN : TERRAIN_COLORS.lake)
+  const deepen = new Color(frozen ? LAKE_FROZEN_DEEPEN : LAKE_DEEPEN)
   return [shallow.r + deepen.r, shallow.g + deepen.g, shallow.b + deepen.b]
 }
 

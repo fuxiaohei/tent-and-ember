@@ -39,6 +39,7 @@ import type { TileMap } from '@src/game/core/hex/tiles'
 import {
   DEFAULT_SEASON,
   SEASON_FADE_SECONDS,
+  isFrozenSeason,
   type SeasonKind,
 } from '@src/game/core/season'
 import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
@@ -48,7 +49,11 @@ import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
 import { createPrecipitation } from '@src/game/render/precipitation'
-import { createLakeMaterial, createLakePairSum } from '@src/game/render/lakeMaterial'
+import {
+  createLakeMaterial,
+  createLakePairSum,
+  type LakeFrozen,
+} from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import {
   ROCK_SHADOW_COLOR,
@@ -203,6 +208,10 @@ export async function createHexGridScene(
   let fading = false
   const lakePairFrom = createLakePairSum(DEFAULT_SEASON)
   const lakePairTo = createLakePairSum(DEFAULT_SEASON)
+  /** 冰封程度：0 = 水、1 = 冰，跟季节一起淡 */
+  const lakeFrozen: LakeFrozen = uniform(0)
+  let lakeFrozenFrom = 0
+  let lakeFrozenTo = 0
 
   /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
   const fillColors = (fillCells: readonly TileCoord[], target: SeasonKind): number[] => {
@@ -253,7 +262,14 @@ export async function createHexGridScene(
     geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
     geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
     lakeGeometry = geometry
-    lakeMaterial = createLakeMaterial(sceneTime, grid.seed, seasonBlend, lakePairFrom, lakePairTo)
+    lakeMaterial = createLakeMaterial(
+      sceneTime,
+      grid.seed,
+      seasonBlend,
+      lakePairFrom,
+      lakePairTo,
+      lakeFrozen,
+    )
     scene.add(new Mesh(geometry, lakeMaterial))
   }
 
@@ -424,6 +440,7 @@ export async function createHexGridScene(
       )
     }
     lakePairFrom.value.lerpVectors(lakePairFrom.value, lakePairTo.value, t)
+    lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * t
     fading = false
     seasonBlend.value = 0
   }
@@ -446,6 +463,8 @@ export async function createHexGridScene(
       lakeColorNext.needsUpdate = true
     }
     lakePairTo.value.set(...lakePairSum(next))
+    lakeFrozenFrom = lakeFrozen.value
+    lakeFrozenTo = isFrozenSeason(next) ? 1 : 0
     render()
   }
 
@@ -636,6 +655,7 @@ export async function createHexGridScene(
       let seasonActive = false
       if (fading) {
         seasonBlend.value = Math.min(1, seasonBlend.value + realSeconds / SEASON_FADE_SECONDS)
+        lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * seasonBlend.value
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }

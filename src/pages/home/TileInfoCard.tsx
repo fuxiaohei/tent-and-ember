@@ -1,5 +1,5 @@
 /**
- * 右下角地块信息卡：坐标 + 地形 / 地面元素。
+ * 右下角地块信息卡：坐标 + 地形 / 地面元素；冻住的水面在地形值下面补一行 Frozen。
  *
  * 只读卡片：点击它不会落到下面的地图上，选中状态保持不变。
  */
@@ -13,6 +13,8 @@ interface TileInfoProps {
   readonly coord: TileCoord
   readonly terrain: Terrain
   readonly element?: GroundElement
+  /** 冬天冻住的湖面：地形下面多一行提醒 */
+  readonly frozen?: boolean
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -28,7 +30,13 @@ export function TileInfoCard(props: TileInfoProps) {
       </div>
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.tile.terrain}</span>
-        <span class="home_tile-value">{strings.tile.terrainName[props.terrain]}</span>
+        {/* 冻住的水面：地形值下面多一行，仍属于这一块 */}
+        <span class="home_tile-values">
+          <span class="home_tile-value">{strings.tile.terrainName[props.terrain]}</span>
+          <Show when={props.frozen}>
+            <span class="home_tile-frozen">{strings.tile.frozen}</span>
+          </Show>
+        </span>
       </div>
       <Show when={props.element}>
         {(element) => (

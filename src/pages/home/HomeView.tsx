@@ -11,7 +11,11 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
+import {
+  DEFAULT_SEASON,
+  isFrozenTile,
+  type SeasonKind,
+} from '@src/game/core/season'
 import { resolveSeed } from '@src/game/core/seed'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { CameraMode, SceneStats } from '@src/game/render/hexGridScene'
@@ -35,6 +39,11 @@ export function HomeView() {
   const [zoom, setZoom] = createSignal(1)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [tile, setTile] = createSignal<TileSelection | null>(null)
+  /** 选中的是冻住的湖面：换季时这一行跟着出现 / 消失 */
+  const frozen = (): boolean => {
+    const selected = tile()
+    return selected !== null && isFrozenTile(selected.terrain, season())
+  }
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
@@ -147,6 +156,7 @@ export function HomeView() {
               coord={info().coord}
               terrain={info().terrain}
               element={info().element}
+              frozen={frozen()}
             />
           )}
         </Show>

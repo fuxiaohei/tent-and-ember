@@ -363,6 +363,19 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 地形值这一列：冻住的水面在 Lake 下面多一行淡蓝提示 */
+.home_tile-values {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.home_tile-frozen {
+  color: #8ab4cc;
+  line-height: 1.2;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

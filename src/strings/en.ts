@@ -123,6 +123,8 @@ export const en = {
       lake: 'Lake',
       deeplake: 'Deep lake',
     } satisfies Record<Terrain, string>,
+    /** 冬天冻住的湖面：地形值下面补一行淡蓝提示 */
+    frozen: 'Frozen',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

@@ -84,7 +84,7 @@ src/
 assets.html                     素材页入口
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
+test/                          coords / grid / mapShape / terrain / tiles / props / specimens / seed / gameTime / season / lakeShimmer / driver / cloudLayout / precipitation / mapMask / cameraRig / terrainPalette / tileSelection / strings / ecs / world
 ```
 
 ## 约定
@@ -129,7 +129,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT` / `buildBuildingSpecimens`；改展示哪几件先动这里。
 - 营地素材：布局在 `render/campStyle.ts`（帐篷 / 围栏 / 火堆 / 旗杆的位置与尺寸），造型在 `render/campModel.ts`；火光材质与火焰节奏在 `render/buildingMount.ts`。
 - 素材页昼夜：`render/assetScene.ts` 的 `setNight`；天色、顶点色冷调、描边与清屏色在同文件顶部常量，火光强度在 `render/buildingMount.ts` 的 `FIRE_GLOW`。
-- 季节：树色在 `render/treeSeasons.ts`，地面季节变换在 `render/terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`（石滩只跟两成，湖在冬天冻成冰色）；换季按 `core/season.ts` 的 `SEASON_FADE_SECONDS` 淡过去，顶点色存 `color` / `colorNext` 两份、材质按 `seasonBlend` 混，过渡中再换会先停在当前画面；素材页走 `render/assetScene.ts` 的 `setSeason`，首页走 `render/hexGridScene.ts` 的 `setSeason`（含湖面翻色的一对水色）；调试栏入口在 `pages/home/DebugBar.tsx`。
+- 季节：树色在 `render/treeSeasons.ts`，地面季节变换在 `render/terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`（石滩只跟两成，湖在冬天冻成冰色、冰面停波光与翻色并带一层静止雪斑）；换季按 `core/season.ts` 的 `SEASON_FADE_SECONDS` 淡过去，顶点色存 `color` / `colorNext` 两份、材质按 `seasonBlend` 混，过渡中再换会先停在当前画面；素材页走 `render/assetScene.ts` 的 `setSeason`，首页走 `render/hexGridScene.ts` 的 `setSeason`（含湖面翻色的一对水色）；调试栏入口在 `pages/home/DebugBar.tsx`。
 - 营地三角形预算：整座营地约 2.7k（素材页右上角读数），帐篷布条的颜色在 `render/tentModel.ts` 的 `CLOTH_STRIPS`，条数由 `campStyle.ts` 的 `TENT.sides` 决定。
 - 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
 - 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
@@ -160,6 +160,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - `cloudLayout`：同 seed 摆位稳定、影子越界绕回、雨天覆盖比多云多两成、雪天云量与雨天一样；
 - `mapMask`：遮罩分辨率与边缘羽化；
 - `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序、秋转暖冬转冷且石头几乎不动、冬天湖冻成冰色；
+- `season`：只有冬天冻水（湖 / 深水冻住、陆地不冻）；
 - `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；
 - `ecs`：核心库的实体 / 查询 / 命令 / 回滚 / 事件 / 时钟；

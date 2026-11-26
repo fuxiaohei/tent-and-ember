@@ -33,10 +33,14 @@ export function createLakePairSum(season: SeasonKind = 'spring'): LakePairSum {
   return uniform(new Vector3(...lakePairSum(season)))
 }
 
+/** 冰封程度：0 = 水（有波光与翻色）、1 = 冰（整片定住）；换季时淡过去 */
+export type LakeFrozen = ReturnType<typeof uniform<'float'>>
+
 /**
  * 湖面材质。两档浅水色相加（`lakePairSum`）：一格底色的「另一档」正好是
  * `pairSum − 底色`，顶点色用同一份线性 RGB，翻色只换到另一档，不会整体偏色；
- * 冬天冰面另有一对冰色，换季时 `color` / `colorNext` 与这一对一起按 `blend` 淡。
+ * 冬天冰面另有一对冰色，换季时 `color` / `colorNext` 与这一对一起按 `blend` 淡；
+ * `frozen` 到 1 时波光与翻色都停（冰面不再闪）。
  */
 export function createLakeMaterial(
   time: SceneClock,
@@ -44,6 +48,7 @@ export function createLakeMaterial(
   blend: SeasonBlend,
   pairFrom: LakePairSum,
   pairTo: LakePairSum,
+  frozen: LakeFrozen,
 ): MeshBasicNodeMaterial {
   // 不设 vertexColors：三元组会把 colorNode 里的 color 再乘一次，整片湖会发黑。
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
@@ -52,6 +57,8 @@ export function createLakeMaterial(
   const flipPhase = attribute('flipPhase', 'float')
   const flipRate = attribute('flipRate', 'float')
   const pairSum = mix(pairFrom, pairTo, blend)
+  /** 水面程度：冰封时归零，波光与翻色一起停 */
+  const waterness = float(1).sub(frozen)
 
   material.colorNode = Fn(() => {
     // 高光在世界里缓慢漂移：两层噪声的尺度、速度、方向都不同，亮斑才会变形而不是整体平移
@@ -70,15 +77,34 @@ export function createLakeMaterial(
       .mul(sparkle.pow(1.6))
       .mul(0.52)
       .mul(smoothstep(0.15, 0.8, pulse))
+      .mul(waterness)
 
     // 深浅翻色：很慢的脉冲，波峰那一小段才整格换到另一档。
     // 深水的频率是 0（构建属性时就写成 0），`step` 这一项把它们的翻色整个关掉。
     const flipWave = sin(time.mul(flipRate).add(flipPhase)).mul(0.5).add(0.5)
-    const flipped = smoothstep(LAKE_FLIP_START, LAKE_FLIP_END, flipWave).mul(step(0.001, flipRate))
+    const flipped = smoothstep(LAKE_FLIP_START, LAKE_FLIP_END, flipWave)
+      .mul(step(0.001, flipRate))
+      .mul(waterness)
+
+    // 冰面薄雪：静止的雪斑 + 细雪点，冻上才显出来（不跟时间走）
+    const frost = smoothstep(
+      0.56,
+      0.78,
+      mx_noise_float(positionWorld.mul(3.4)).mul(0.5).add(0.5),
+    )
+    const speck = smoothstep(
+      0.74,
+      0.9,
+      mx_noise_float(positionWorld.mul(12.5)).mul(0.5).add(0.5),
+    )
+    const snow = frost.mul(0.08).add(speck.mul(0.12)).mul(frozen)
+
     const base = mix(attribute('color', 'vec3'), attribute('colorNext', 'vec3'), blend)
     const swapped = pairSum.sub(base)
 
-    return mix(base, swapped, flipped).add(vec3(0.55, 0.9, 1).mul(glintSpot))
+    return mix(base, swapped, flipped)
+      .add(vec3(0.55, 0.9, 1).mul(glintSpot))
+      .add(vec3(0.96, 0.99, 1).mul(snow))
   })()
   return material
 }
