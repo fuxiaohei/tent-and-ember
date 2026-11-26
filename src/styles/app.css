@@ -154,6 +154,61 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 右下角地块信息卡：坐标 + 地形；只读卡片，点击它不会落到地图上 */
+.home_tile {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  min-width: 220px;
+  padding: 9px 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.home_tile-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: #333333;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_tile-coord {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home_tile-sep {
+  font-size: 19px;
+}
+
+.home_tile-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
+.home_tile-key {
+  color: #8a8a8a;
+}
+
+.home_tile-value {
+  color: #333333;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

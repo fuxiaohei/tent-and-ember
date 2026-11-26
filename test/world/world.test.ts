@@ -25,7 +25,7 @@ describe('游戏世界', () => {
     expect(world.view().seconds).toBe(0)
   })
 
-  it('世界没动时 view() 交回同一个对象，推进后换新的；地图形状原样带出', () => {
+  it('世界没动时 view() 交回同一个对象，推进后换新的；形状与地形原样带出', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const first = world.view()
     expect(world.view()).toBe(first)
@@ -35,7 +35,9 @@ describe('游戏世界', () => {
     const next = world.view()
     expect(next).not.toBe(first)
     expect(next.grid).toBe(first.grid)
+    expect(next.terrain).toBe(first.terrain)
     expect(next.grid.frame).toEqual(GRID_FRAME)
+    expect(next.terrain.tiles.length).toBe(next.grid.cells.length)
     expect(world.view()).toBe(next)
   })
 })

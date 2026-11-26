@@ -5,9 +5,13 @@
  */
 import { Resource, Service } from '@src/ecs'
 import type { MapShape } from '@src/game/core/hex/mapShape'
+import type { TerrainMap } from '@src/game/core/hex/terrain'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
 export const Grid = Resource<MapShape>()('Game/Grid')
+
+/** 每格地形：与地图同一 seed 生成一次 */
+export const Terrain = Resource<TerrainMap>()('Game/Terrain')
 
 /** 世界唯一的时间轴：游戏总秒数 */
 export interface WorldTime {

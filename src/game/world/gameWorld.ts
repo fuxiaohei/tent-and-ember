@@ -8,7 +8,8 @@ import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@s
 import type { Result } from '@src/ecs'
 import type { TileFrame } from '@src/game/core/hex/coords'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
-import { Grid, HostInput, Time, type HostInputState } from '@src/game/world/schema'
+import { buildTerrain, type TerrainMap } from '@src/game/core/hex/terrain'
+import { Grid, HostInput, Terrain, Time, type HostInputState } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -17,6 +18,8 @@ export interface WorldView {
   readonly seconds: number
   /** 地图形状 */
   readonly grid: MapShape
+  /** 每格地形 */
+  readonly terrain: TerrainMap
 }
 
 export interface GameWorldOptions {
@@ -40,9 +43,11 @@ export interface GameWorld {
 export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
   const grid = shapeMap(options.frame, options.seed)
+  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed)
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
+      [Terrain, terrain],
       [Time, { seconds: options.startSeconds ?? 0 }],
     ],
     services: [[HostInput, input]],
@@ -61,8 +66,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     view: () => {
       const seconds = required(Time).seconds
       const grid = required(Grid)
-      if (cached !== null && cached.seconds === seconds && cached.grid === grid) return cached
-      cached = { seconds, grid }
+      const terrain = required(Terrain)
+      if (
+        cached !== null &&
+        cached.seconds === seconds &&
+        cached.grid === grid &&
+        cached.terrain === terrain
+      )
+        return cached
+      cached = { seconds, grid, terrain }
       return cached
     },
   }

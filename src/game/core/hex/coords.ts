@@ -22,6 +22,11 @@ export interface TileFrame {
   readonly rows: number
 }
 
+/** 两个坐标是不是同一格（允许 null） */
+export function sameCoord(a: TileCoord | null, b: TileCoord | null): boolean {
+  return a === b || (a !== null && b !== null && a.col === b.col && a.row === b.row)
+}
+
 /**
  * 六边形的 6 个角（30° + 60°i）；角 4 朝 -z，所以尖朝上。
  */
@@ -75,6 +80,38 @@ export function tileCenter(col: number, row: number): HexPoint {
   }
 }
 
+/**
+ * 世界坐标 → 格子坐标（`tileCenter` 的逆运算）。
+ *
+ * 先换成轴向坐标（q, r），再按 cube 取整：三条轴各自取整之后，
+ * 把偏差最大的那一维用另外两维补回来，保证 q + y + r 仍然守恒。
+ * 只按 z 取整行是不够的 —— 格心正上 / 正下的那块会判到相邻行。
+ */
+export function tileAt(x: number, z: number): TileCoord {
+  const r = z / (1.5 * HEX_SIZE)
+  const q = x / (Math.sqrt(3) * HEX_SIZE) - r / 2
+  const y = -q - r
+  let roundedQ = Math.round(q)
+  let roundedY = Math.round(y)
+  let roundedR = Math.round(r)
+  const dq = Math.abs(roundedQ - q)
+  const dy = Math.abs(roundedY - y)
+  const dr = Math.abs(roundedR - r)
+  if (dq > dy && dq > dr) roundedQ = -roundedY - roundedR
+  else if (dy > dr) roundedY = -roundedQ - roundedR
+  else roundedR = -roundedQ - roundedY
+  // 轴向 → odd-r 偏移：奇数行整体右移半格；负零归成零，坐标比较不出现 -0
+  const row = roundedR === 0 ? 0 : roundedR
+  const col = roundedQ + (row - (row & 1)) / 2
+  return { col: col === 0 ? 0 : col, row }
+}
+
+/** 世界坐标 → 帧内格子坐标；落在帧外返回 null */
+export function tileAtFramePoint(frame: TileFrame, x: number, z: number): TileCoord | null {
+  const coord = tileAt(x, z)
+  return inFrame(frame, coord.col, coord.row) ? coord : null
+}
+
 /** 帧内判定 */
 export function inFrame(frame: TileFrame, col: number, row: number): boolean {
   return col >= 0 && col < frame.cols && row >= 0 && row < frame.rows
@@ -85,12 +122,22 @@ export function neighbors(col: number, row: number): readonly TileCoord[] {
   return Array.from({ length: 6 }, (_, edge) => neighborCoord(col, row, edge))
 }
 
+/**
+ * 两格之间的六边形距离（odd-r 偏移 → 轴向坐标再算 cube 距离）。
+ * 只做纯数学，不检查帧内外。
+ */
+export function hexDistance(a: TileCoord, b: TileCoord): number {
+  const aq = a.col - (a.row - (a.row & 1)) / 2
+  const bq = b.col - (b.row - (b.row & 1)) / 2
+  const ar = a.row
+  const br = b.row
+  return (Math.abs(aq - bq) + Math.abs(ar - br) + Math.abs(aq + ar - bq - br)) / 2
+}
+
 /** 帧内局部键：`row * cols + col` */
 export function localKey(frame: TileFrame, col: number, row: number): number {
   return row * frame.cols + col
-}
-
-export function decodeLocalKey(frame: TileFrame, key: number): TileCoord {
+}export function decodeLocalKey(frame: TileFrame, key: number): TileCoord {
   return { col: key % frame.cols, row: Math.floor(key / frame.cols) }
 }
 

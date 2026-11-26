@@ -10,27 +10,48 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  Plane,
+  Raycaster,
   Scene,
+  Vector2,
+  Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
-import { HEX_SIZE } from '@src/game/core/hex/coords'
-import { buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
+import {
+  HEX_CORNERS,
+  HEX_SIZE,
+  tileAtFramePoint,
+  tileCenter,
+  type HexPoint,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
+import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
+import type { TerrainMap } from '@src/game/core/hex/terrain'
 import { CameraRig } from '@src/game/render/cameraRig'
+import { colorOf } from '@src/game/render/terrainPalette'
 
-/** 格子填充色 */
-const TILE_FILL = '#fafafa'
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
 /** 地块轮廓（zinc-400） */
 const MAP_BOUNDARY = '#a1a1aa'
 /** 抬高一点，避免与面片 z-fighting */
 const LINE_Y = 0.01
+/** 选中格描边（slate-400） */
+const SELECTED_COLOR = '#94a3b8'
+/** 描边宽度按屏幕像素定，缩放时粗细不变 */
+const SELECTED_BAND_PX = 3
+/** 描边压在网格线之上 */
+const SELECTED_Y = 0.022
 
 /** 六边形的对边宽度（世界单位） */
 const TILE_WIDTH = Math.sqrt(3) * HEX_SIZE
 /** 1× 时一格的对边宽度折合多少 CSS 像素 */
 const TILE_WIDTH_PX = 70
+/** 1× 时一个世界单位占多少 CSS 像素 */
+const PIXELS_PER_UNIT = TILE_WIDTH_PX / TILE_WIDTH
+/** 指针移动不超过这个像素数仍算点击 */
+const DRAG_THRESHOLD_PX = 4
 
 export type CameraMode = 'pan' | 'rotate'
 
@@ -44,6 +65,10 @@ export interface SceneStats {
 export interface HexGridSceneOptions {
   /** 地图形状：由世界快照给 */
   readonly grid: MapShape
+  /** 每格地形：由世界快照给 */
+  readonly terrain: TerrainMap
+  /** 点击地块时回调；`null` 表示点到空白 */
+  onTileClick?: (coord: TileCoord | null) => void
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
   onZoomChange?: (zoom: number) => void
   /** 每秒一次：fps 与绘制量 */
@@ -53,9 +78,38 @@ export interface HexGridSceneOptions {
 export interface HexGridScene {
   /** 切拖拽模式：平移或旋转 */
   setMode(mode: CameraMode): void
+  /** 选中格描边；`null` 收起 */
+  setSelected(coord: TileCoord | null): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
+}
+
+/**
+ * 单格描边：沿六边形边铺一圈等宽的面。
+ *
+ * `LineBasicMaterial` 的线宽在 WebGPU 里固定 1px，想加粗只能自己铺面：
+ * 内外两条等距六边形之间拆成 6 个四边形（每格 12 个三角形）。
+ * `band` 是压在边上的总宽度 —— 六边形半径差与垂直宽度的比值是 cos30°。
+ */
+function hexRingPositions(band: number, y: number): number[] {
+  const halfBand = band / 2 / Math.cos(Math.PI / 6)
+  const radiusOf = (scale: number): HexPoint[] =>
+    HEX_CORNERS.map((corner) => ({ x: corner.x * scale, z: corner.z * scale }))
+  const outer = radiusOf((HEX_SIZE + halfBand) / HEX_SIZE)
+  const inner = radiusOf((HEX_SIZE - halfBand) / HEX_SIZE)
+
+  const positions: number[] = []
+  for (let corner = 0; corner < 6; corner++) {
+    const next = (corner + 1) % 6
+    const a = outer[corner]!
+    const b = outer[next]!
+    const c = inner[next]!
+    const d = inner[corner]!
+    positions.push(a.x, y, a.z, b.x, y, b.z, c.x, y, c.z)
+    positions.push(a.x, y, a.z, c.x, y, c.z, d.x, y, d.z)
+  }
+  return positions
 }
 
 /** 在容器里建网格场景 */
@@ -75,16 +129,31 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const { grid } = options
-  const rig = new CameraRig(shapeBounds(grid), TILE_WIDTH_PX / TILE_WIDTH)
+  const { grid, terrain } = options
+  const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
-  const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, insideLookup(grid))
+  /** 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗 */
+  const bandWorld = (bandPx: number): number => bandPx / (PIXELS_PER_UNIT * rig.view.zoom)
+  const ringGeometry = (bandPx: number, y: number): BufferGeometry =>
+    new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(hexRingPositions(bandWorld(bandPx), y), 3),
+    )
+
+  const isInside = insideLookup(grid)
+  const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, isInside)
   const cells = grid.cells
-  const fillGeometry = new BufferGeometry().setAttribute(
-    'position',
-    new Float32BufferAttribute(buildFillPositions(cells), 3),
-  )
-  const fillMaterial = new MeshBasicMaterial({ color: TILE_FILL, side: DoubleSide })
+  /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
+  const colors: number[] = []
+  for (const cell of cells) {
+    const terrainHere = terrain.terrainAt(cell.col, cell.row) ?? 'flat'
+    const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed)
+    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+  }
+  const fillGeometry = new BufferGeometry()
+    .setAttribute('position', new Float32BufferAttribute(buildFillPositions(cells), 3))
+    .setAttribute('color', new Float32BufferAttribute(colors, 3))
+  const fillMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
   scene.add(new Mesh(fillGeometry, fillMaterial))
 
   /** 一组线段（每条边 4 个数：x1, z1, x2, z2）→ 挂在场景里的线段 */
@@ -114,12 +183,39 @@ export async function createHexGridScene(
   const innerLines = addLines(segments.inner, innerMaterial)
   const boundaryLines = addLines(segments.boundary, boundaryMaterial)
 
+  // 选中格：只描边不铺底色；几何体在原点建一份，换格只挪 position
+  const selectedMaterial = new MeshBasicMaterial({ color: SELECTED_COLOR, side: DoubleSide })
+  const selectedRing = new Mesh(
+    ringGeometry(SELECTED_BAND_PX, SELECTED_Y),
+    selectedMaterial,
+  )
+  selectedRing.visible = false
+  scene.add(selectedRing)
+
   const render = (): void => {
     // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
     renderer.info.reset()
     renderer.render(scene, rig.camera)
   }
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
+
+  /** 缩放变了：重铺描边宽度，屏幕上保持同样粗细 */
+  const rebuildSelectedRing = (): void => {
+    const geometry = ringGeometry(SELECTED_BAND_PX, SELECTED_Y)
+    selectedRing.geometry.dispose()
+    selectedRing.geometry = geometry
+  }
+
+  /** 选中格描边挪到这一格；`null` 收起 */
+  const placeSelected = (coord: TileCoord | null): void => {
+    if (coord === null) {
+      selectedRing.visible = false
+      return
+    }
+    const center = tileCenter(coord.col, coord.row)
+    selectedRing.position.set(center.x, 0, center.z)
+    selectedRing.visible = true
+  }
 
   const resize = (): void => {
     const width = container.clientWidth
@@ -134,14 +230,41 @@ export async function createHexGridScene(
     render()
   }
 
-  // —— 交互：拖拽平移 / 旋转，滚轮缩放 ——
+  // —— 交互：拖拽平移 / 旋转，滚轮缩放；点击选中地块 ——
   const canvas = renderer.domElement
   let mode: CameraMode = 'pan'
-  let drag: { x: number; y: number } | null = null
+  let drag: { x: number; y: number; startX: number; startY: number; moved: boolean } | null = null
+
+  const raycaster = new Raycaster()
+  const pointerNdc = new Vector2()
+  const groundPlane = new Plane(new Vector3(0, 1, 0), 0)
+  const groundHit = new Vector3()
+
+  /** 指针 → 地块坐标；背景与地块外返回 null */
+  const tileAtPointer = (clientX: number, clientY: number): TileCoord | null => {
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    )
+    raycaster.setFromCamera(pointerNdc, rig.camera)
+    // 地面是平的（y = 0）：射线打到地平面，再换算成格子
+    const hit = raycaster.ray.intersectPlane(groundPlane, groundHit)
+    if (hit === null) return null
+    const coord = tileAtFramePoint(grid.frame, hit.x, hit.z)
+    return coord !== null && isInside(coord.col, coord.row) ? coord : null
+  }
 
   const onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return
-    drag = { x: event.clientX, y: event.clientY }
+    drag = {
+      x: event.clientX,
+      y: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    }
     canvas.setPointerCapture(event.pointerId)
   }
 
@@ -149,6 +272,16 @@ export async function createHexGridScene(
     if (drag === null) return
     const dx = event.clientX - drag.x
     const dy = event.clientY - drag.y
+    // 小幅抖动不算拖拽：相机不动，这次抬手仍按点击处理
+    if (!drag.moved) {
+      if (
+        Math.abs(event.clientX - drag.startX) <= DRAG_THRESHOLD_PX &&
+        Math.abs(event.clientY - drag.startY) <= DRAG_THRESHOLD_PX
+      ) {
+        return
+      }
+      drag.moved = true
+    }
     drag.x = event.clientX
     drag.y = event.clientY
     if (mode === 'rotate') rig.rotate(dx, dy)
@@ -156,7 +289,16 @@ export async function createHexGridScene(
     render()
   }
 
-  const endDrag = (event: PointerEvent): void => {
+  const onPointerUp = (event: PointerEvent): void => {
+    if (drag === null) return
+    const { moved, startX, startY } = drag
+    drag = null
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+    if (moved) return
+    options.onTileClick?.(tileAtPointer(startX, startY))
+  }
+
+  const onPointerCancel = (event: PointerEvent): void => {
     if (drag === null) return
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
@@ -165,14 +307,15 @@ export async function createHexGridScene(
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault()
     rig.zoomByWheel(event.deltaY)
+    rebuildSelectedRing()
     render()
     notifyZoom()
   }
 
   canvas.addEventListener('pointerdown', onPointerDown)
   canvas.addEventListener('pointermove', onPointerMove)
-  canvas.addEventListener('pointerup', endDrag)
-  canvas.addEventListener('pointercancel', endDrag)
+  canvas.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('pointercancel', onPointerCancel)
   canvas.addEventListener('wheel', onWheel, { passive: false })
 
   resize()
@@ -211,8 +354,13 @@ export async function createHexGridScene(
     setMode(next: CameraMode): void {
       mode = next
     },
+    setSelected(coord: TileCoord | null): void {
+      placeSelected(coord)
+      render()
+    },
     resetView(): void {
       rig.reset()
+      rebuildSelectedRing()
       render()
       notifyZoom()
     },
@@ -221,15 +369,17 @@ export async function createHexGridScene(
       observer.disconnect()
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
-      canvas.removeEventListener('pointerup', endDrag)
-      canvas.removeEventListener('pointercancel', endDrag)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerCancel)
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
       fillGeometry.dispose()
+      selectedRing.geometry.dispose()
       innerMaterial.dispose()
       boundaryMaterial.dispose()
       fillMaterial.dispose()
+      selectedMaterial.dispose()
       void renderer.dispose()
     },
   }

@@ -21,26 +21,33 @@ src/
 ├── App.tsx                     页面外壳
 ├── styles/app.css              底色、字体、画布与工具栏
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
+├── strings/
+│   ├── index.ts                语种选择点：目前导出 en
+│   └── en.ts                   全部界面文案（含 tooltip / aria-label）
 ├── pages/home/HomeView.tsx     首页：世界循环 + 挂载 / 销毁场景
 ├── pages/home/ViewToolbar.tsx  左下角视角工具栏
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall）
+├── pages/home/TileInfo.tsx     右下角地块信息：坐标 / 地形
+├── pages/home/tileSelection.ts 点击地块的选中规则
 ├── ui/icons.tsx                图标
 └── game/
     ├── core/hex/coords.ts      六边形坐标（odd-r）
     ├── core/hex/grid.ts        32 × 40 网格与几何数据
     ├── core/hex/mapShape.ts    地图形状：噪声轮廓 + 连通收口（60%–70% 面积）
-    ├── core/random.ts          确定性哈希 / 值噪声
+    ├── core/hex/terrain.ts     每格地形：林片 / 石滩 / 内湖 / 光晕
+    ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
     ├── world/
     │   ├── schema.ts           资源 / 服务描述符
     │   ├── systems.ts          advanceTime 与调度顺序
     │   └── gameWorld.ts        createGameWorld：输入 / tick / 快照
     └── render/
         ├── cameraRig.ts        正交相机：平移 / 旋转 / 缩放 / 复原
+        ├── terrainPalette.ts   地形 → 顶点色
         └── hexGridScene.ts     three 场景（WebGPU）
 
 public/favicon.svg
 public/fonts/                  Baloo 2（OFL）
-test/                          coords / grid / mapShape / cameraRig / ecs / world
+test/                          coords / grid / mapShape / terrain / cameraRig / ecs / world
 ```
 
 ## 约定
@@ -48,8 +55,11 @@ test/                          coords / grid / mapShape / cameraRig / ecs / worl
 - 游戏状态都在 `src/ecs/` 的 `World` 里：页面只往 `input` 填意图、每帧调 `tick()`、从 `view()` 读快照；
   场景和 UI 不直接读写 `World`。
 - `core/hex/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
+- 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
+- 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
+- 点击地块在右下角看坐标与地形，选中格有一圈 slate-400 描边（3px）：点同一格收起，点别的格换过去，点空白保持原样。
 - 页面 rAF 只推进世界；场景不跑 rAF，只在尺寸变化与视角交互后重绘。
 - 桌面优先，`body { min-width: 800px }`。
 
@@ -65,17 +75,23 @@ test/                          coords / grid / mapShape / cameraRig / ecs / worl
 
 - 网格尺寸：`GRID_FRAME`（`core/hex/grid.ts`）—— 开局生成地图形状放进世界的 `Grid` 资源，场景从快照读。
 - 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
+- 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。
+- 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体。
 - 1× 刻度：`TILE_WIDTH_PX`（`hexGridScene.ts`）。
 - 视角与缩放范围：`cameraRig.ts` 顶部常量。
-- 配色：页面底色改 `--page-bg`，格子与线色改 `hexGridScene.ts` 顶部常量。
+- 配色：页面底色改 `--page-bg`，网格线 / 轮廓色改 `hexGridScene.ts` 顶部常量。
+- 界面文案：`src/strings/en.ts`；新增文案先登记再在组件里引用。
 - 字体：`app.css` 的 `@font-face` 与 `--font-ui`。
 
 ## 测试
 
 `test/` 只测纯逻辑（node 环境）：
 
-- `hexCoords` / `hexGrid`：相邻两格共用同一条边、地块内部线 / 轮廓线不重不漏；
+- `hexCoords` / `hexGrid`：相邻两格共用同一条边、地块内部线 / 轮廓线不重不漏、世界坐标反查格子；
 - `mapShape`：同 seed 同集合、面积 60%–70%、单连通、包围盒包住所有格子；
+- `terrain`：同 seed 同地形、绿阶 / 石滩 / 内湖的结构与连通、白色空地占比；
+- `terrainPalette`：flat / lake 两档按格五五开、同 seed 稳定、明暗顺序；
+- `tileSelection`：点同格收起、点别的格换过去、点空白保持；
 - `cameraRig`：相机刻度与范围；
 - `ecs`：核心库的实体 / 查询 / 命令 / 回滚 / 事件 / 时钟；
 - `world`：时间推进、宿主输入清零、快照复用。

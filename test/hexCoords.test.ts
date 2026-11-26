@@ -4,10 +4,12 @@ import {
   edgeEndpoints,
   gridBounds,
   neighborCoord,
+  tileAt,
+  tileAtFramePoint,
   tileCenter,
   type HexPoint,
 } from '@src/game/core/hex/coords'
-import { GRID_COLS, GRID_ROWS, gridCells } from '@src/game/core/hex/grid'
+import { GRID_COLS, GRID_FRAME, GRID_ROWS, gridCells } from '@src/game/core/hex/grid'
 
 /** 两条边是不是同一条（方向可以相反） */
 function sameEdge(a: readonly HexPoint[], b: readonly HexPoint[]): boolean {
@@ -58,6 +60,33 @@ describe('六边形坐标', () => {
     expect(tileCenter(1, 0).x - tileCenter(0, 0).x).toBeCloseTo(tileWidth)
     expect(tileCenter(0, 1).x - tileCenter(0, 0).x).toBeCloseTo(tileWidth / 2)
     expect(tileCenter(0, 1).z - tileCenter(0, 0).z).toBeCloseTo(1.5 * HEX_SIZE)
+  })
+
+  it('世界坐标 → 格子：格心回到自己，格内偏移不串格，帧外返回 null', () => {
+    const samples = [
+      { col: 0, row: 0 },
+      { col: 5, row: 3 },
+      { col: 7, row: 8 },
+      { col: 31, row: 39 },
+    ]
+    for (const cell of samples) {
+      const center = tileCenter(cell.col, cell.row)
+      expect(tileAt(center.x, center.z)).toEqual(cell)
+      // 格心附近挪一点仍命中同一格（六边形内切半径约 0.866）
+      for (const [dx, dz] of [
+        [0.3, 0],
+        [0, 0.3],
+        [-0.3, 0],
+        [0, -0.3],
+      ] as const) {
+        expect(tileAt(center.x + dx, center.z + dz)).toEqual(cell)
+      }
+    }
+
+    const inside = tileCenter(10, 10)
+    expect(tileAtFramePoint(GRID_FRAME, inside.x, inside.z)).toEqual({ col: 10, row: 10 })
+    expect(tileAtFramePoint(GRID_FRAME, -100, -100)).toBeNull()
+    expect(tileAtFramePoint(GRID_FRAME, 1000, 1000)).toBeNull()
   })
 
   it('包围盒把整块网格包住并贴着边：所有格心在盒内，最外圈离盒边不超过一个半径', () => {

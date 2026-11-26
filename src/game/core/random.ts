@@ -32,3 +32,35 @@ export function valueNoise(x: number, y: number, seed: number): number {
     hash2(x0, y0 + 1, seed) + (hash2(x0 + 1, y0 + 1, seed) - hash2(x0, y0 + 1, seed)) * sx
   return a + (b - a) * sy
 }
+
+/** mulberry32 PRNG：种子 → [0, 1) 序列，用于洗牌等可回放随机 */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** seed 与若干值逐级搅成新种子；同输入必得同输出 */
+export function mixSeed(seed: number, ...values: number[]): number {
+  let h = seed >>> 0
+  for (const value of values) {
+    h = Math.imul(h ^ (value + 0x9e3779b9), 2246822519)
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+  }
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+/** Fisher-Yates 洗牌；返回新数组，不改入参 */
+export function shuffle<T>(values: readonly T[], rng: () => number): T[] {
+  const result = [...values]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[result[i], result[j]] = [result[j]!, result[i]!]
+  }
+  return result
+}
