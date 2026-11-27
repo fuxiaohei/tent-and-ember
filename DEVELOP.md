@@ -32,13 +32,13 @@ src/
     ├── core/                   random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
-    │   ├── 词汇表              types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）
-    │   ├── 公共零件            kit/（light 假光照 / palette / primitives / shadow / fence / geometry）与 layers
-    │   ├── 建筑                foundationModel / foundationStyle / tentModel / flagModel / campStyle /
-    │   │                       campModel / campSiteModel / totemModel / lumberCampStyle /
-    │   │                       lumberCampModel / lumberCampSiteModel / lumberWood / sawmillModel
-    │   ├── 场景物              treeModel / rockModel
-    │   └── 登记表              buildings
+    │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
+    │   ├── kit/                公共零件：light 假光照 / palette / primitives / shadow / fence / geometry
+    │   ├── parts/              组件件：tentModel / totemModel / flagModel / sawmillModel / lumberWood
+    │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
+    │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
+    │   │                       lumberCampModel / lumberCampSiteModel
+    │   └── nature/             场景物：treeModel / rockModel
     └── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene / assetScene / cameraRig
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
@@ -70,11 +70,11 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 时间 / 日历 / 昼夜：`core/gameTime.ts`（1s = 10min、倍率、5 天一季）、`core/dayPhase.ts`、`render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings.ts`，世界入口 `input.place`。
-- 树 / 石头：`models/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
-- 营地素材：布局 `models/campStyle.ts`，造型 `models/campModel.ts` / `models/totemModel.ts`，火光 `render/buildingMount.ts`。
-- 伐木场素材：布局 `models/lumberCampStyle.ts`，造型 `models/lumberCampModel.ts` / `models/lumberWood.ts` / `models/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
-- 帐篷：`models/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
+- 建造：规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`。
+- 树 / 石头：`models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
+- 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
+- 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
+- 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。

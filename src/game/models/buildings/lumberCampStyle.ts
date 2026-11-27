@@ -11,7 +11,7 @@
  * `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts` 里照参考图拼。
  */
 import type { FenceShape } from '@src/game/models/kit/fence'
-import type { TentShape } from '@src/game/models/tentModel'
+import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 第一格的视线轴：局部 +z 朝着镜头（右前方），局部 +x 朝屏幕右 */

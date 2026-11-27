@@ -6,10 +6,10 @@
  */
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
-import { buildCampGeometry } from '@src/game/models/campModel'
-import { buildCampSiteGeometry } from '@src/game/models/campSiteModel'
-import { buildLumberCampGeometry } from '@src/game/models/lumberCampModel'
-import { buildLumberCampSiteGeometry } from '@src/game/models/lumberCampSiteModel'
+import { buildCampGeometry } from '@src/game/models/buildings/campModel'
+import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
+import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
+import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
 
 export interface BuildingModels {
   /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */

@@ -23,10 +23,10 @@ import {
   STUMPS,
   TENT,
   TREES,
-} from '@src/game/models/lumberCampStyle'
-import { pushLogStack, pushStump } from '@src/game/models/lumberWood'
-import { pushSawmill, sawmillShadowSpots } from '@src/game/models/sawmillModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/tentModel'
+} from '@src/game/models/buildings/lumberCampStyle'
+import { pushLogStack, pushStump } from '@src/game/models/parts/lumberWood'
+import { pushSawmill, sawmillShadowSpots } from '@src/game/models/parts/sawmillModel'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 
 /** 地上的零头：原木垛、树桩、石头 */
 export function pushLumberGoods(

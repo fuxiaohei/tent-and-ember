@@ -10,10 +10,10 @@
 import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/models/lumberCampStyle'
-import { pushLumberGoods, pushLumberShadow } from '@src/game/models/lumberCampModel'
-import { pushSawmillRough } from '@src/game/models/sawmillModel'
-import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/tentModel'
+import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/models/buildings/lumberCampStyle'
+import { pushLumberGoods, pushLumberShadow } from '@src/game/models/buildings/lumberCampModel'
+import { pushSawmillRough } from '@src/game/models/parts/sawmillModel'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
 
 /** 建一座建造中的伐木场：本体与阴影，位置都以格心为原点 */
 export function buildLumberCampSiteGeometry(): BuildingParts {

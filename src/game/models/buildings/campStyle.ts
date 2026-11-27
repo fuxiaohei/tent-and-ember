@@ -13,7 +13,7 @@
  * 共用的图元在 `kit/`，图腾柱在 `totemModel.ts`。
  */
 import type { FenceShape } from '@src/game/models/kit/fence'
-import type { TentShape } from '@src/game/models/tentModel'
+import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 帐篷：居中偏后，门朝 +z；十二面锥，细节都花在它身上（画法见 `tentModel.ts`） */

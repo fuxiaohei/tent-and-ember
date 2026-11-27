@@ -60,8 +60,8 @@ import {
   mountBuildingParts,
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
-import { BUILDINGS } from '@src/game/models/buildings'
-import { buildFoundationGeometry } from '@src/game/models/foundationModel'
+import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
@@ -80,7 +80,7 @@ import {
   ROCK_SHADOW_OPACITY,
   pushRock,
   pushRockShadow,
-} from '@src/game/models/rockModel'
+} from '@src/game/models/nature/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf, lakePairSum } from '@src/game/render/terrainPalette'
 import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
@@ -96,7 +96,7 @@ import {
   buildTreeBatch,
   collectTreeColors,
   type TreeBatch,
-} from '@src/game/models/treeModel'
+} from '@src/game/models/nature/treeModel'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 内部网格线（zinc-200） */

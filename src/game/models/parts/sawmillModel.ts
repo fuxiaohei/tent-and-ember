@@ -9,7 +9,7 @@
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushLog, pushSlab } from '@src/game/models/kit/primitives'
 import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
-import { pushPlankStack } from '@src/game/models/lumberWood'
+import { pushPlankStack } from '@src/game/models/parts/lumberWood'
 
 const C = PALETTE
 

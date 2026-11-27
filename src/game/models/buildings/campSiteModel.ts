@@ -20,11 +20,11 @@ import type { BuildingParts } from '@src/game/models/types'
 import { PALETTE } from '@src/game/models/kit/palette'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/campStyle'
-import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/campModel'
-import { pushFlagpoleSite } from '@src/game/models/flagModel'
-import { pushTotemRough } from '@src/game/models/totemModel'
-import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/tentModel'
+import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/buildings/campModel'
+import { pushFlagpoleSite } from '@src/game/models/parts/flagModel'
+import { pushTotemRough } from '@src/game/models/parts/totemModel'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
 
 const C = PALETTE
 

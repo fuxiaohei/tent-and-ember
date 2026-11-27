@@ -36,7 +36,7 @@ import {
   wobble,
   type Vec3,
 } from '@src/game/models/kit/geometry'
-import { FOUNDATION } from '@src/game/models/foundationStyle'
+import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 
 const C = PALETTE
 
