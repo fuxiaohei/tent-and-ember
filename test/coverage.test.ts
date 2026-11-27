@@ -3,11 +3,13 @@ import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { coverageCells } from '@src/game/core/hex/coverage'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
-/** 只按格位置判内外的地图 */
+/** 只按格位置判内外的地图；没有地面元素，去掉元素是空操作 */
 function tilesWhere(inside: (coord: TileCoord) => boolean): TileMap {
-  return {
+  const map: TileMap = {
     get: (coord) => ({ inside: inside(coord), terrain: 'flat' }),
+    withoutElement: () => map,
   }
+  return map
 }
 
 const open = tilesWhere(() => true)

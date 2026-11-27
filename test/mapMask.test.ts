@@ -6,12 +6,13 @@ import { buildMapMask } from '@src/game/render/mapMask'
 const FRAME: TileFrame = { cols: 3, rows: 3 }
 const RECT = frameRect(FRAME)
 
-/** 只有中心 (1,1) 一格在地块内 */
+/** 只有中心 (1,1) 一格在地块内；没有地面元素，去掉元素是空操作 */
 const TILES: TileMap = {
   get: (coord) =>
     inFrame(FRAME, coord.col, coord.row)
       ? { inside: coord.col === 1 && coord.row === 1, terrain: 'flat' }
       : undefined,
+  withoutElement: () => TILES,
 }
 
 describe('地块遮罩', () => {

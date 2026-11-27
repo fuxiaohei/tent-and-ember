@@ -14,12 +14,21 @@ function tilesBlockedAt(
   size = 20,
 ): TileMap {
   const keys = new Set(blocked.map(tileKey))
-  return {
+  const map: TileMap = {
     get: (coord) => {
       if (Math.abs(coord.col) >= size || Math.abs(coord.row) >= size) return undefined
       return keys.has(tileKey(coord)) ? tile : FLAT
     },
+    withoutElement: (coord) =>
+      keys.has(tileKey(coord))
+        ? tilesBlockedAt(
+            blocked.filter((cell) => cell.col !== coord.col || cell.row !== coord.row),
+            tile,
+            size,
+          )
+        : map,
   }
+  return map
 }
 
 describe('可达性', () => {

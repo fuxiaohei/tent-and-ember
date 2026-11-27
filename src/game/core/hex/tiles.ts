@@ -3,6 +3,10 @@
  *
  * 一格里能挂的东西会越加越多（地形、元素、建筑、资源……），所以都收在这里：
  * 生成期建一次，之后一律按坐标查；内部用帧内局部键做稠密数组，查询是 O(1)。
+ *
+ * 地面元素是会变的（树砍了、石头采了，这一格就空出来），所以改元素不是就地写，
+ * 而是 `withoutElement` 交回一张新表 —— 世界快照按表的引用判断变没变，
+ * 可达性与建造规则读表的时候自然是新的一份。
  */
 import { inFrame, localKey, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
@@ -39,6 +43,11 @@ export function isStoneElement(element: GroundElement | undefined): boolean {
 export interface TileMap {
   /** 按坐标取这一格的数据；帧外返回 undefined */
   get(coord: TileCoord): TileInfo | undefined
+  /**
+   * 去掉这一格的地面元素（树 / 石头），交回一张新表：这一格从此按空地算。
+   * 本来就没元素的格原样交回同一个对象。
+   */
+  withoutElement(coord: TileCoord): TileMap
 }
 
 /** 岩床 / 砾石边各自对应一档石头 */
@@ -81,10 +90,23 @@ export function buildTileMap(
     }
   }
 
+  return tileMapOf(frame, tiles)
+}
+
+/** 按一份帧内数组包出查询表：新表与旧表共用没改动的格子 */
+function tileMapOf(frame: TileFrame, cells: readonly TileInfo[]): TileMap {
+  const get = (coord: TileCoord): TileInfo | undefined => {
+    if (!inFrame(frame, coord.col, coord.row)) return undefined
+    return cells[localKey(frame, coord.col, coord.row)]
+  }
   return {
-    get(coord: TileCoord): TileInfo | undefined {
-      if (!inFrame(frame, coord.col, coord.row)) return undefined
-      return tiles[localKey(frame, coord.col, coord.row)]
+    get,
+    withoutElement(coord: TileCoord): TileMap {
+      const tile = get(coord)
+      if (tile === undefined || tile.element === undefined) return this
+      const next = cells.slice()
+      next[localKey(frame, coord.col, coord.row)] = { inside: tile.inside, terrain: tile.terrain }
+      return tileMapOf(frame, next)
     },
   }
 }

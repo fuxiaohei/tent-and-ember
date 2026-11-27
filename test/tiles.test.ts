@@ -52,6 +52,24 @@ describe('格子数据表', () => {
     }
   })
 
+  it('去掉地面元素换一张新表：这一格变空地，地形与别处不动，原表不变', () => {
+    const { shape, tiles } = mapOf(7)
+    const forest = shape.cells.find((cell) => tiles.get(cell)?.element === 'dense-forest')!
+    const before = tiles.get(forest)!
+    const other = shape.cells.find(
+      (cell) => tileKey(cell) !== tileKey(forest) && tiles.get(cell)?.element === undefined,
+    )!
+
+    const cleared = tiles.withoutElement(forest)
+    expect(cleared).not.toBe(tiles)
+    expect(cleared.get(forest)).toEqual({ inside: before.inside, terrain: before.terrain })
+    expect(cleared.get(other)).toBe(tiles.get(other))
+    // 原表还是原来那一格
+    expect(tiles.get(forest)).toBe(before)
+    // 本来就没元素的格不用换表
+    expect(cleared.withoutElement(other)).toBe(cleared)
+  })
+
   it('帧内每个坐标都能查到一格，地块内数量与形状一致', () => {
     const { shape, tiles } = mapOf(11)
 
