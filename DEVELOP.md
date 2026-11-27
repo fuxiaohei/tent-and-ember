@@ -33,7 +33,7 @@ src/
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
     │   ├── kit/                公共零件：light 假光照 / palette / primitives / shadow / fence / geometry
-    │   ├── parts/              组件件：tentModel / totemModel / flagModel / sawmillModel / lumberWood
+    │   ├── parts/              组件件：tentModel / totemModel / flagModel / sawmillModel / lumberWood / fire
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel
@@ -77,6 +77,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）。
+- 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。

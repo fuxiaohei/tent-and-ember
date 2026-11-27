@@ -192,6 +192,7 @@ export const en = {
       warehouse: 'Warehouse',
       quarry: 'Quarry',
       fishery: 'Fishery',
+      residence: 'Residence',
     } satisfies Record<BuildingId, string>,
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
