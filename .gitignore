@@ -2,5 +2,6 @@ node_modules/
 dist/
 .npm-cache/
 temp/
+browser-screenshots/
 *.local
 .DS_Store

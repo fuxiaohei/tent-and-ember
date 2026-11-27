@@ -2,7 +2,7 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Show, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, Show, createSignal, onCleanup, onMount } from 'solid-js'
 import { START_GAME_SECONDS } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import {
@@ -14,7 +14,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import type { TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -84,8 +84,8 @@ export function HomeView() {
   const [campBuilt, setCampBuilt] = createSignal(false)
   /** 不能建造的提示气泡；同一时间只留一条 */
   const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
-  /** 正在施工的工地（建成后收起） */
-  const [building, setBuilding] = createSignal<BuildingProgress | null>(null)
+  /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
+  const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -143,20 +143,22 @@ export function HomeView() {
     if (view.speed !== speed()) setSpeed(view.speed)
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
-    // 工地进度环：还差最后一步就收起；每帧重投影，镜头移动时跟着格子
-    const active = view.sites.find((site) => site.stage !== 'finished')
-    if (active === undefined) {
-      if (building() !== null) setBuilding(null)
-    } else {
-      const at = driver?.anchorOf(active.coord)
-      const shown = building()
-      setBuilding({
-        coord: active.coord,
-        progress: active.progress,
-        x: at?.x ?? shown?.x ?? 0,
-        y: at?.y ?? shown?.y ?? 0,
-      })
-    }
+    // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
+    const rings = buildings()
+    setBuildings(
+      view.sites
+        .filter((site) => site.stage !== 'finished')
+        .map((site) => {
+          const at = driver?.anchorOf(site.coord)
+          const was = rings.find((next) => sameCoord(next.coord, site.coord))
+          return {
+            coord: site.coord,
+            progress: site.progress,
+            x: at?.x ?? was?.x ?? 0,
+            y: at?.y ?? was?.y ?? 0,
+          }
+        }),
+    )
     // 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空
     const open = bubble()
     if (open !== null && driver !== null) {
@@ -286,11 +288,11 @@ export function HomeView() {
             />
           )}
         </Show>
-        <Show when={building()}>
+        <Index each={buildings()}>
           {(site) => (
             <BuildProgress progress={site().progress} x={site().x} y={site().y} />
           )}
-        </Show>
+        </Index>
         <Show when={bubble()}>
           {(shown) => (
             <button
