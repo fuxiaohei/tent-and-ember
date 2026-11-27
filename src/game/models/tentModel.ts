@@ -17,23 +17,23 @@
  * 又各自认得出是谁家的。
  */
 import { Color } from 'three/webgpu'
+import { quadSide, tri } from '@src/game/models/kit/light'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
-  BASE_Y,
-  PALETTE,
-  TAU,
-  cross,
-  normalize,
   pushBeam,
   pushCone,
   pushDisc,
   pushPebble,
   pushPlaneDisc,
-  quadSide,
-  tri,
+} from '@src/game/models/kit/primitives'
+import {
+  TAU,
+  cross,
+  normalize,
   wobble,
   type SwayRange,
   type Vec3,
-} from '@src/game/models/buildingStyle'
+} from '@src/game/models/kit/geometry'
 
 const C = PALETTE
 

@@ -21,27 +21,24 @@
  */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
 import type { FinishedBuilding } from '@src/game/models/types'
+import { quadSide, tri } from '@src/game/models/kit/light'
+import { BASE_Y, GLOW_TINT, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
-  BASE_Y,
-  GLOW_TINT,
-  GLOW_Y,
-  PALETTE,
-  PATCH_Y,
-  TAU,
-  polarPoint,
-  pushFence,
-  pushSoftShadow,
-  pushStoneFoot,
-  buildingGeometryOf,
   pushBeam,
   pushCone,
   pushDisc,
   pushPebble,
-  quadSide,
-  tri,
+  pushStoneFoot,
+} from '@src/game/models/kit/primitives'
+import { pushFence } from '@src/game/models/kit/fence'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import {
+  TAU,
+  buildingGeometryOf,
+  polarPoint,
   wobble,
   type Vec3,
-} from '@src/game/models/buildingStyle'
+} from '@src/game/models/kit/geometry'
 import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/models/campStyle'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/flagModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/tentModel'

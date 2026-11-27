@@ -9,8 +9,11 @@
  * 对外只有 `buildTreeBatch`：一批树进去，一份能直接挂树材质的几何 + 一份阴影位置出来 ——
  * 整片林子合成一个 geometry，一个 draw call。
  */
-import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three/webgpu'
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
+import { makeShading } from '@src/game/models/kit/light'
+import { pushShadowDisc } from '@src/game/models/kit/shadow'
+import type { Vec3 } from '@src/game/models/kit/geometry'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 树冠色阶数量：密林偏深、疏林偏浅 */
@@ -35,44 +38,8 @@ const TREE_BASE_Y = 0.03
 /** 树冠顶尖的高度（模型坐标）：风摆的柔度按它归一，素材页取景也用它 */
 export const TREE_TOP_Y = 1.24
 
-/** 假光照的定向光（与 little-hometown 同一束，已归一化） */
-const MODEL_LIGHT = new Vector3(-0.45, 0.85, -0.3).normalize()
 /** 环境光下限 / 直射强度：松针的明暗跨度靠这两项定 */
-const AMBIENT = 0.62
-const DIFFUSE = 0.48
-
-type Vec3 = readonly [number, number, number]
-
-/** 一个三角形：按法线算明暗，三个顶点写同一个颜色 */
-function tri(
-  positions: number[],
-  colors: number[],
-  a: Vec3,
-  b: Vec3,
-  c: Vec3,
-  base: Color,
-  bias = 1,
-): void {
-  const e1x = b[0] - a[0]
-  const e1y = b[1] - a[1]
-  const e1z = b[2] - a[2]
-  const e2x = c[0] - a[0]
-  const e2y = c[1] - a[1]
-  const e2z = c[2] - a[2]
-  let nx = e1y * e2z - e1z * e2y
-  let ny = e1z * e2x - e1x * e2z
-  let nz = e1x * e2y - e1y * e2x
-  const length = Math.hypot(nx, ny, nz) || 1
-  const light = Math.max(
-    0,
-    (nx / length) * MODEL_LIGHT.x + (ny / length) * MODEL_LIGHT.y + (nz / length) * MODEL_LIGHT.z,
-  )
-  const shade = (AMBIENT + DIFFUSE * light) * bias
-  positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
-  for (let vertex = 0; vertex < 3; vertex++) {
-    colors.push(base.r * shade, base.g * shade, base.b * shade)
-  }
-}
+const { tri } = makeShading(0.62, 0.48)
 
 /** 圆台：radiusTop = 0 时收成圆锥（树干用） */
 function pushTapered(
@@ -460,15 +427,5 @@ function pushTreeShadow(
   scale: number,
 ): void {
   // 素材页只留一层圆盘：三角形预算压在原模型的 60%–70%
-  const segments = 12
-  const radius = 0.46 * scale
-  const cx = ox + 0.06 * scale
-  const cz = oz + 0.045 * scale
-  for (let index = 0; index < segments; index++) {
-    const a0 = (index / segments) * Math.PI * 2
-    const a1 = ((index + 1) / segments) * Math.PI * 2
-    positions.push(cx, y, cz)
-    positions.push(cx + Math.cos(a1) * radius, y, cz + Math.sin(a1) * radius)
-    positions.push(cx + Math.cos(a0) * radius, y, cz + Math.sin(a0) * radius)
-  }
+  pushShadowDisc(positions, ox + 0.06 * scale, oz + 0.045 * scale, y, 0.46 * scale, 12)
 }

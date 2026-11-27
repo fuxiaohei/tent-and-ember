@@ -10,15 +10,9 @@
  * 与营地其余构件同一套做法：明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光；
  * 只往调用方给的数组里推，不建几何、不含材质。
  */
-import {
-  BASE_Y,
-  PALETTE,
-  localFrame,
-  pushBeam,
-  pushPlaneDisc,
-  pushStoneFoot,
-  type Vec3,
-} from '@src/game/models/buildingStyle'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushBeam, pushPlaneDisc, pushStoneFoot } from '@src/game/models/kit/primitives'
+import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
 

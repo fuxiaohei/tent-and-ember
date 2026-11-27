@@ -10,9 +10,9 @@
  * 木栏半径 0.78 落在六边形内切圆 0.866 以内，都在一格地（`HEX_SIZE = 1`）里。
  *
  * 数值只写一份；共用构件的画法（围石圈、旗杆底座、营地阴影）在 `campModel.ts` 里，
- * 共用的工艺在 `buildingStyle.ts`，图腾柱在 `totemModel.ts`。
+ * 共用的图元在 `kit/`，图腾柱在 `totemModel.ts`。
  */
-import type { FenceShape } from '@src/game/models/buildingStyle'
+import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 

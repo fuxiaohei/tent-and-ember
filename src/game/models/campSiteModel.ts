@@ -17,7 +17,9 @@
  * 夜里这座工地就是全暗的）。
  */
 import type { BuildingParts } from '@src/game/models/types'
-import { PALETTE, buildingGeometryOf, pushFenceSite } from '@src/game/models/buildingStyle'
+import { PALETTE } from '@src/game/models/kit/palette'
+import { pushFenceSite } from '@src/game/models/kit/fence'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/campStyle'
 import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/campModel'
 import { pushFlagpoleSite } from '@src/game/models/flagModel'

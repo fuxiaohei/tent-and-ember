@@ -23,7 +23,7 @@ import {
   Sprite,
   SpriteMaterial,
 } from 'three/webgpu'
-import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/models/buildingStyle'
+import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/models/kit/palette'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { CANVAS_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'

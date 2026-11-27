@@ -33,7 +33,7 @@ src/
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇表              types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）
-    │   ├── 零件与层高          buildingStyle / layers
+    │   ├── 公共零件            kit/（light 假光照 / palette / primitives / shadow / fence / geometry）与 layers
     │   ├── 建筑                foundationModel / foundationStyle / tentModel / flagModel / campStyle /
     │   │                       campModel / campSiteModel / totemModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / lumberWood / sawmillModel

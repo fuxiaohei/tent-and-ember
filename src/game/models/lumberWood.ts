@@ -1,35 +1,20 @@
 /**
- * 伐木场的木头与自然小件：原木、原木堆、板堆、树桩、石头。
+ * 伐木场的木头与自然小件：原木堆、板堆、树桩。
  *
  * 只往调用方给的数组里推顶点，不建几何、不含材质；明暗按三角形法线烘进顶点色。
- * 图元（圆柱、方板、圆锥、圆盘）取自 `buildingStyle.ts`，这里只管怎么把它们拼成伐木场要的样子。
+ * 图元（圆柱、方板、圆锥、圆盘）取自 `kit/primitives.ts`，这里只管怎么把它们拼成伐木场要的样子。
  */
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
-  BASE_Y,
-  PALETTE,
-  localFrame,
   pushBeam,
   pushCone,
-  pushPebble,
+  pushLog,
   pushPlaneDisc,
   pushSlab,
-  wobble,
-  type Vec3,
-} from '@src/game/models/buildingStyle'
+} from '@src/game/models/kit/primitives'
+import { localFrame, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
-
-/** 一根原木：树皮色杆 + 两端截面（年轮色） */
-export function pushLog(
-  positions: number[],
-  colors: number[],
-  from: Vec3,
-  to: Vec3,
-  radius: number,
-  bark = C.bark,
-): void {
-  pushBeam(positions, colors, from, to, radius, bark, 7, C.endGrain)
-}
 
 /** 原木堆的落位：中心、朝向（`yaw` 后局部 z 是原木的长向）、每排根数、长度与半径 */
 export interface LogStackSpot {
@@ -55,7 +40,7 @@ export function pushLogStack(positions: number[], colors: number[], spot: LogSta
       const lx = (index - (count - 1) / 2) * pitch
       const [fx, fz] = place(lx, -spot.length / 2)
       const [tx, tz] = place(lx, spot.length / 2)
-      pushLog(positions, colors, [fx, y, fz], [tx, y, tz], spot.radius, (index + row) % 2 === 0 ? C.bark : C.wood)
+      pushLog(positions, colors, [fx, y, fz], [tx, y, tz], spot.radius, 7, (index + row) % 2 === 0 ? C.bark : C.wood, false)
     }
   })
 }
@@ -105,9 +90,4 @@ export function pushStump(
   const top: Vec3 = [x, BASE_Y + height + 0.001, z]
   pushPlaneDisc(positions, colors, top, [0, 1, 0], radius * 0.85, 6, C.endGrain)
   pushPlaneDisc(positions, colors, top, [0, 1, 0], radius * 0.36, 5, C.woodDark)
-}
-
-/** 石头：一块矮胖的鹅卵石 */
-export function pushRock(positions: number[], colors: number[], x: number, z: number, radius: number): void {
-  pushPebble(positions, colors, x, z, radius, radius * 0.8, C.stone, BASE_Y * 0.6)
 }

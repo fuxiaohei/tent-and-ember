@@ -9,12 +9,19 @@ import { describe, expect, it } from 'vitest'
 
 const MODELS_DIR = fileURLToPath(new URL('../src/game/models/', import.meta.url))
 
+/** models/ 与 kit/ 里的全部 .ts（递归） */
+const modelFiles = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) return modelFiles(join(dir, entry.name))
+    return entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []
+  })
+
 describe('模型层', () => {
   it('文件都在、且没有任何一个 import render（依赖只许 render → models）', () => {
-    const files = readdirSync(MODELS_DIR).filter((file) => file.endsWith('.ts'))
+    const files = modelFiles(MODELS_DIR)
     expect(files.length).toBeGreaterThan(0)
     const offenders = files.filter((file) =>
-      readFileSync(join(MODELS_DIR, file), 'utf8').includes("from '@src/game/render"),
+      readFileSync(file, 'utf8').includes("from '@src/game/render"),
     )
     expect(offenders).toEqual([])
   })

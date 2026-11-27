@@ -2,19 +2,14 @@
  * 锯木场的干活区：一架锯木架扛着待锯的原木，一片框锯斜搭在锯口上，旁边码着锯好的板堆。
  *
  * 整片在 `shape.yaw` 的局部坐标里画：局部 +x 是原木的长向（左端探出一截，
- * 年轮端面朝着镜头），局部 +z 朝向镜头一侧。只用 `buildingStyle.ts` 的图元
+ * 年轮端面朝着镜头），局部 +z 朝向镜头一侧。只用 `kit/primitives.ts` 的图元
  * （圆柱、方板）与 `lumberWood.ts` 的木头件。
  * 建造中的那一态（`pushSawmillRough`）：锯木架只立了一组、原木还躺在地上，板堆只码了底排。
  */
-import {
-  BASE_Y,
-  PALETTE,
-  localFrame,
-  pushBeam,
-  pushSlab,
-  type Vec3,
-} from '@src/game/models/buildingStyle'
-import { pushLog, pushPlankStack } from '@src/game/models/lumberWood'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushBeam, pushLog, pushSlab } from '@src/game/models/kit/primitives'
+import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
+import { pushPlankStack } from '@src/game/models/lumberWood'
 
 const C = PALETTE
 
@@ -67,7 +62,7 @@ function pushSawbuck(positions: number[], colors: number[], shape: SawmillShape,
 /** 原木：横在 X 架的 V 上（建造态还躺在地上） */
 function pushBuckLog(positions: number[], colors: number[], shape: SawmillShape, y: number, lz: number): void {
   const at = frameAt(shape)
-  pushLog(positions, colors, at(LOG.from, y, lz), at(LOG.to, y, lz), LOG.radius)
+  pushLog(positions, colors, at(LOG.from, y, lz), at(LOG.to, y, lz), LOG.radius, 7, C.bark, false)
 }
 
 /** 框锯：两根立杆加一根横梁的方框斜搭着，锯片顺同一个斜度插进原木的锯口里 */

@@ -1,0 +1,46 @@
+/**
+ * 建筑配色：帆布奶白 + 暖棕木 + 麻绳，赤陶色只作一处点缀。
+ * 点缀色（赤陶）别到处撒 —— 一座建筑一处才显得是特意挑过的。
+ */
+import { Color } from 'three/webgpu'
+
+export const PALETTE = {
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#dcc79c'),
+  canvasDeep: new Color('#c1a678'),
+  band: new Color('#c07a5c'),
+  trim: new Color('#f7eeda'),
+  door: new Color('#5b4636'),
+  wood: new Color('#a97c50'),
+  woodLight: new Color('#c79a68'),
+  woodDark: new Color('#7b5533'),
+  bark: new Color('#8b6440'),
+  endGrain: new Color('#d9b98a'),
+  stone: new Color('#a9a396'),
+  stoneDark: new Color('#867f74'),
+  /** 劈开的石肉：刚断开的新鲜切面，比石皮浅两档 —— 「劈开 / 没劈开」就靠它分 */
+  stoneCut: new Color('#d3c8ad'),
+  dirt: new Color('#c8b58d'),
+  ash: new Color('#7d7466'),
+  flame: new Color('#ff7a33'),
+  flameLight: new Color('#ffd06b'),
+  flag: new Color('#b8563c'),
+  flagLight: new Color('#cc6d50'),
+  rope: new Color('#8a7350'),
+  /** 桶里那点水：比湖面深两档，木桶边上才读得出是水 */
+  water: new Color('#7aa8b4'),
+} as const
+
+/** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土） */
+export const BUILDING_SHADOW_COLOR = '#4a4234'
+export const BUILDING_SHADOW_OPACITY = 0.16
+
+/** 所有立件的落地高度：压在格子面片之上一点，避开 z-fighting */
+export const BASE_Y = 0.02
+/** 泥地 / 灰烬这类贴地件的层高（低于阴影 0.006、网格线 0.01） */
+export const PATCH_Y = 0.004
+
+/** 火光洒在地上那一片光池的颜色 */
+export const GLOW_TINT = new Color('#ffa150')
+/** 光池压在网格线之上，才像照亮了地面 */
+export const GLOW_Y = 0.012

@@ -8,18 +8,15 @@
  * 位置与体量都由调用方给的 `FlagpoleShape` 决定，画法只有一份。
  */
 import { Float32BufferAttribute } from 'three/webgpu'
+import { quadSide } from '@src/game/models/kit/light'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushBeam, pushCone, pushStoneFoot } from '@src/game/models/kit/primitives'
 import {
-  BASE_Y,
-  PALETTE,
   TAU,
   buildingGeometryOf,
-  pushBeam,
-  pushCone,
-  pushStoneFoot,
-  quadSide,
   wobble,
   type Vec3,
-} from '@src/game/models/buildingStyle'
+} from '@src/game/models/kit/geometry'
 import type { FlagGeometry } from '@src/game/models/types'
 
 const C = PALETTE

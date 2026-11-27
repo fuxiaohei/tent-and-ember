@@ -8,7 +8,8 @@
  * 只产出两份几何 —— 本体与阴影（没有火、没有门洞暖光，夜里这座工地就是全暗的）。
  */
 import type { BuildingParts } from '@src/game/models/types'
-import { buildingGeometryOf, pushFenceSite } from '@src/game/models/buildingStyle'
+import { pushFenceSite } from '@src/game/models/kit/fence'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/models/lumberCampStyle'
 import { pushLumberGoods, pushLumberShadow } from '@src/game/models/lumberCampModel'
 import { pushSawmillRough } from '@src/game/models/sawmillModel'

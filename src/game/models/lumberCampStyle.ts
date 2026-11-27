@@ -6,11 +6,11 @@
  * 每件都按一格地（`HEX_SIZE = 1`）量；三个主件（帐 / 锯木场 / 垛）摆成对称三角、都贴外圈，
  * 互相至少空出 0.19；尺寸层级是帐 > 松 > 锯木架 > 木料，树与小件只填三角外的空位。
  *
- * 帐篷复用 `tentModel.ts`、木栏复用 `buildingStyle.ts` 的围栏；
+ * 帐篷复用 `tentModel.ts`、木栏复用 `kit/fence.ts` 的围栏；
  * 树是 `TreeItem`（`treeModel.ts` 画，会风摆、会跟着换季变色），其余几何在
  * `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts` 里照参考图拼。
  */
-import type { FenceShape } from '@src/game/models/buildingStyle'
+import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 

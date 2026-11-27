@@ -2,19 +2,18 @@
  * 伐木场（建成态）：后方一顶帐篷、左前一片锯木场（锯木架 + 原木 + 框锯 + 板堆）、右前一垛原木，
  * 树桩与石头贴边放，场心留白，木栏绕过左后与右侧，树贴着栏长。
  *
- * 帐篷复用 `tentModel.ts`、木栏复用 `buildingStyle.ts` 的围栏；
+ * 帐篷复用 `tentModel.ts`、木栏复用 `kit/fence.ts` 的围栏；
  * 树不在建筑几何里（走 `treeModel.ts`，会摆、会换季），其余在 `lumberWood.ts` /
  * `sawmillModel.ts` 里照参考图拼。明暗按三角形法线烘进顶点色，不依赖灯光。
  * 拆成三份几何 —— 本体、阴影、门洞暖光。
  *
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
-import {
-  GLOW_Y,
-  buildingGeometryOf,
-  pushFence,
-  pushSoftShadow,
-} from '@src/game/models/buildingStyle'
+import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushPebble } from '@src/game/models/kit/primitives'
+import { pushFence } from '@src/game/models/kit/fence'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import {
   FENCE,
@@ -25,7 +24,7 @@ import {
   TENT,
   TREES,
 } from '@src/game/models/lumberCampStyle'
-import { pushLogStack, pushRock, pushStump } from '@src/game/models/lumberWood'
+import { pushLogStack, pushStump } from '@src/game/models/lumberWood'
 import { pushSawmill, sawmillShadowSpots } from '@src/game/models/sawmillModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/tentModel'
 
@@ -44,7 +43,9 @@ export function pushLumberGoods(
     radius: LOG_STACK.radius,
   })
   for (const stump of STUMPS) pushStump(positions, colors, stump.x, stump.z, stump.radius, stump.height)
-  for (const rock of ROCKS) pushRock(positions, colors, rock.x, rock.z, rock.radius)
+  for (const rock of ROCKS) {
+    pushPebble(positions, colors, rock.x, rock.z, rock.radius, rock.radius * 0.8, PALETTE.stone, BASE_Y * 0.6)
+  }
 }
 
 /** 场子的软阴影：帐篷、锯棚、原木垛各一块（树影由树那套自己画） */

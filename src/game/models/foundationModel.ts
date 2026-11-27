@@ -17,26 +17,25 @@
  * 只产出两份几何 —— 本体与阴影。
  */
 import { BufferGeometry, Color } from 'three/webgpu'
+import { quadSide, tri } from '@src/game/models/kit/light'
+import { BASE_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
-  BASE_Y,
-  PALETTE,
-  PATCH_Y,
+  pushBeam,
+  pushCone,
+  pushLog,
+  pushPebble,
+  pushPlaneDisc,
+  pushRingBand,
+} from '@src/game/models/kit/primitives'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import {
   TAU,
   buildingGeometryOf,
   localFrame,
   polarPoint,
-  pushBeam,
-  pushCone,
-  pushLog,
-  pushPlaneDisc,
-  pushPebble,
-  pushRingBand,
-  pushSoftShadow,
-  quadSide,
-  tri,
   wobble,
   type Vec3,
-} from '@src/game/models/buildingStyle'
+} from '@src/game/models/kit/geometry'
 import { FOUNDATION } from '@src/game/models/foundationStyle'
 
 const C = PALETTE
