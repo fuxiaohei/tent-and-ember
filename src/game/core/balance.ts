@@ -30,8 +30,8 @@ export const START_GAME_SECONDS = 8 * 3600
 
 // —— 建造 ——
 
-/** 地基 / 骨架各一段：1 游戏小时（1× 下 6 现实秒） */
-export const BUILD_STAGE_GAME_SECONDS = 3600
+/** 地基 / 骨架各一段：10 游戏分钟（1× 下 1 现实秒） */
+export const BUILD_STAGE_GAME_SECONDS = 10 * 60
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2

@@ -97,8 +97,23 @@ export const en = {
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */
     cancel: 'Esc to cancel',
-    /** 建造选择框里的占位：这一版还没有别的建筑 */
-    comingSoon: 'Coming soon',
+    /** 建造选择框：两个分页，每个分页里几座建筑 */
+    menu: {
+      /** 分页条的读屏名 */
+      label: 'Build menu',
+      tab: {
+        gathering: 'Gathering',
+        home: 'Home',
+      } satisfies Record<'gathering' | 'home', string>,
+      /** 每座的简介：键要覆盖菜单里的五座（营地已建成，不在菜单里） */
+      blurb: {
+        'lumber-camp': 'Timber and logs',
+        quarry: 'Cut stone and gravel',
+        fishery: 'Fish and nets',
+        warehouse: 'Crates and barrels',
+        residence: 'More tents to live in',
+      } satisfies Record<Exclude<BuildingId, 'base-camp'>, string>,
+    },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
     /** 不能落营地的原因：键要覆盖所有 CampBlock，漏一个类型检查就报错 */
