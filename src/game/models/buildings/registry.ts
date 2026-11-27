@@ -9,7 +9,11 @@ import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import { buildCampGeometry } from '@src/game/models/buildings/campModel'
 import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
+import { buildFisheryGeometry } from '@src/game/models/buildings/fisheryModel'
+import { buildFisherySiteGeometry } from '@src/game/models/buildings/fisherySiteModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
+import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
+import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
 import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseModel'
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 
@@ -32,5 +36,13 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   warehouse: {
     finished: buildWarehouseGeometry,
     construction: buildWarehouseSiteGeometry,
+  },
+  quarry: {
+    finished: buildQuarryGeometry,
+    construction: buildQuarrySiteGeometry,
+  },
+  fishery: {
+    finished: buildFisheryGeometry,
+    construction: buildFisherySiteGeometry,
   },
 }

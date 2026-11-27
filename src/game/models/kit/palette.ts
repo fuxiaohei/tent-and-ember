@@ -29,6 +29,10 @@ export const PALETTE = {
   rope: new Color('#8a7350'),
   /** 桶里那点水：比湖面深两档，木桶边上才读得出是水 */
   water: new Color('#7aa8b4'),
+  /** 鱼：暖木头堆里唯一的冷色，压在台面上才一眼认得出是渔获 */
+  fish: new Color('#5f93ab'),
+  /** 鱼背 / 鱼尾：比鱼身深两档 */
+  fishDark: new Color('#3f6d85'),
 } as const
 
 /** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土） */
