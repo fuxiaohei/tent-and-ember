@@ -5,10 +5,12 @@
  *
  * 树 = 外撇的细树干 + 四层下垂的锯齿枝叶（暗裙边 + 亮尖顶）；
  * 明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光，也不需要法线属性。
- * 所有树往同一组数组里推，最后合成一个 geometry —— 整片林子一个 draw call。
+ *
+ * 对外只有 `buildTreeBatch`：一批树进去，一份能直接挂树材质的几何 + 一份阴影位置出来 ——
+ * 整片林子合成一个 geometry，一个 draw call。
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three/webgpu'
-import type { TreePlacement } from '@src/game/core/hex/trees'
+import { SHADOW_LAYER_Y } from '@src/game/render/layers'
 
 /** 树冠色阶数量：密林偏深、疏林偏浅 */
 export const TREE_TIER_COUNT = 5
@@ -192,7 +194,7 @@ const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
  * `bendX / bendZ` 让树干带一点朝风弯的弧度，整片林子不至于像复制粘贴；
  * `palette` 缺省是春季色，素材页换季时传当季的 `TREE_SEASON_COLORS`。
  */
-export function pushTree(
+function pushTree(
   positions: number[],
   colors: number[],
   ox: number,
@@ -245,10 +247,95 @@ export function pushTree(
 }
 
 /**
+ * 一棵树要摆起来的那几个数：地图生成的 `TreePlacement` 与建筑旁手摆的树都满足它。
+ * 位置以「所占那格的中心」为原点。
+ */
+export interface TreeItem {
+  readonly x: number
+  readonly z: number
+  readonly scale: number
+  readonly yaw: number
+  readonly tone: number
+  readonly variant: number
+  readonly bendX: number
+  readonly bendZ: number
+  readonly swayPhase: number
+  readonly swayAmp: number
+  readonly swayRate: number
+}
+
+/** 一批树的几何：本体一份（带树材质要的属性）+ 贴地阴影的位置数组 */
+export interface TreeBatch {
+  readonly geometry: BufferGeometry
+  readonly shadowPositions: number[]
+  /** 画了哪几棵树：换季重算「后」那一份色时按它算 */
+  readonly items: readonly TreeItem[]
+  /** 换季淡入淡出的两份顶点色：`colors` 是当前显示的，`colorsNext` 是「换之后」 */
+  readonly colors: Float32BufferAttribute
+  readonly colorsNext: Float32BufferAttribute
+}
+
+/**
+ * 一批树 → 一份能直接挂上树材质的几何。
+ *
+ * 地图的林子、素材页的样张、营地边的幼树都走这一处：画一棵与画五十棵是同一道循环，
+ * 风摆的柔度按顶点高度现算，材质要的属性名也只在这一处写。
+ * 两份顶点色建出来时同色；换季由场景把 `colorsNext` 重算成「后」那一份。
+ */
+export function buildTreeBatch(trees: readonly TreeItem[], palette: TreeColors): TreeBatch {
+  const positions: number[] = []
+  const colors: number[] = []
+  const shadowPositions: number[] = []
+  const sway = createTreeSway()
+  for (const tree of trees) {
+    const firstVertex = positions.length / 3
+    pushTree(
+      positions,
+      colors,
+      tree.x,
+      tree.z,
+      tree.scale,
+      tree.yaw,
+      tree.tone,
+      tree.bendX,
+      tree.bendZ,
+      tree.variant,
+      palette,
+    )
+    pushTreeSway(sway, positions, firstVertex, {
+      scale: tree.scale,
+      phase: tree.swayPhase,
+      amp: tree.swayAmp,
+      rate: tree.swayRate,
+    })
+    pushTreeShadow(shadowPositions, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
+  }
+  const geometry = new BufferGeometry().setAttribute(
+    'position',
+    new Float32BufferAttribute(positions, 3),
+  )
+  const colorsAttribute = new Float32BufferAttribute(colors, 3)
+  const colorsNextAttribute = new Float32BufferAttribute(colors, 3)
+  geometry.setAttribute('color', colorsAttribute)
+  geometry.setAttribute('colorNext', colorsNextAttribute)
+  geometry.setAttribute('swayFlex', new Float32BufferAttribute(sway.flex, 1))
+  geometry.setAttribute('swayPhase', new Float32BufferAttribute(sway.phase, 1))
+  geometry.setAttribute('swayAmp', new Float32BufferAttribute(sway.amp, 1))
+  geometry.setAttribute('swayRate', new Float32BufferAttribute(sway.rate, 1))
+  return {
+    geometry,
+    shadowPositions,
+    items: trees,
+    colors: colorsAttribute,
+    colorsNext: colorsNextAttribute,
+  }
+}
+
+/**
  * 一片树的顶点色：换季重算用。位置由 `pushTree` 一并写出来，这里写到临时数组里丢掉。
  */
 export function collectTreeColors(
-  trees: readonly TreePlacement[],
+  trees: readonly TreeItem[],
   palette: TreeColors = TREE_COLORS,
 ): number[] {
   const positions: number[] = []
@@ -272,37 +359,15 @@ export function collectTreeColors(
 }
 
 /** 风摆四件套：逐顶点写一份，材质里按顶点算位移 */
-export interface TreeSway {
+interface TreeSway {
   readonly flex: number[]
   readonly phase: number[]
   readonly amp: number[]
   readonly rate: number[]
 }
 
-export function createTreeSway(): TreeSway {
+function createTreeSway(): TreeSway {
   return { flex: [], phase: [], amp: [], rate: [] }
-}
-
-/**
- * 给一份几何挂上树材质的协议：顶点色（换季前后两份）+ 风摆四件套。
- *
- * 地图的树与素材页的树都走这一处 —— 属性名改一次就全改，
- * 不会出现「几何挂了 swayFlex、材质却读 swayFlexX」这种瞎查半天的事。
- * `nextColors` 缺省与 `colors` 相同：不换季时两份一致，`blend` 怎么走都一样。
- */
-export function withTreeProtocol(
-  geometry: BufferGeometry,
-  colors: ArrayLike<number>,
-  sway: TreeSway,
-  nextColors: ArrayLike<number> = colors,
-): BufferGeometry {
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  geometry.setAttribute('colorNext', new Float32BufferAttribute(nextColors, 3))
-  geometry.setAttribute('swayFlex', new Float32BufferAttribute(sway.flex, 1))
-  geometry.setAttribute('swayPhase', new Float32BufferAttribute(sway.phase, 1))
-  geometry.setAttribute('swayAmp', new Float32BufferAttribute(sway.amp, 1))
-  geometry.setAttribute('swayRate', new Float32BufferAttribute(sway.rate, 1))
-  return geometry
 }
 
 /**
@@ -313,7 +378,7 @@ export function withTreeProtocol(
  * 方向摇，越靠上摆幅越大；相位 / 幅度 / 频率整棵树共用一份。
  * 对齐 little-hometown 的 `appendSway`，高度上下限用本模型的 `TREE_BASE_Y` / `TREE_TOP_Y`。
  */
-export function pushTreeSway(
+function pushTreeSway(
   sway: TreeSway,
   positions: readonly number[],
   from: number,
@@ -340,7 +405,7 @@ export const TREE_SHADOW_OPACITY = 0.15
  * 半径按「树冠外圈 0.36」收：比冠幅大一圈（0.46），再大就成一滩水渍；
  * 偏置朝背光侧（光从 -x -z 来），但收得比半径小 —— 影心不该飘到树外面。
  */
-export function pushTreeShadow(
+function pushTreeShadow(
   positions: number[],
   ox: number,
   oz: number,

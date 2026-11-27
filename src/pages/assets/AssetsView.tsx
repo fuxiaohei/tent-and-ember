@@ -156,6 +156,8 @@ export function AssetsView() {
         handle.setSpecimen(current())
         handle.setSeason(season())
         handle.setStage(stage())
+        // 昼夜也得补一次：那几个 createEffect 在渲染器建好之前就都跑过了
+        handle.setNight(night())
       })
       const tick = (now: number): void => {
         raf = requestAnimationFrame(tick)

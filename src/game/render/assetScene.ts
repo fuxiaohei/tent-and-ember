@@ -71,13 +71,12 @@ import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
   TREE_TOP_Y,
+  buildTreeBatch,
   collectTreeColors,
-  createTreeSway,
-  pushTree,
-  pushTreeShadow,
-  pushTreeSway,
-  withTreeProtocol,
+  type TreeBatch,
+  type TreeItem,
 } from '@src/game/render/treeModel'
+import { SAPLINGS } from '@src/game/render/campStyle'
 
 /** 四宫格的方位角（度）：相邻两格差 90°，同屏就是四个面 */
 export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
@@ -243,8 +242,8 @@ export async function createAssetPanel(
   /** 换色用的两份顶点色：淡完把「后」落成「前」 */
   let fillColorAttribute: Float32BufferAttribute | null = null
   let fillColorNextAttribute: Float32BufferAttribute | null = null
-  let treeColorAttribute: Float32BufferAttribute | null = null
-  let treeColorNextAttribute: Float32BufferAttribute | null = null
+  /** 这一格画的那批树（样张的林子或营地边的幼树）：换季要按它重算「后」那一份色 */
+  let treeBatch: TreeBatch | null = null
   /** 营地的活光源：火焰、光晕与地面光池一起跳 */
   let campView: {
     readonly flame: Mesh
@@ -279,8 +278,7 @@ export async function createAssetPanel(
     campView = null
     fillColorAttribute = null
     fillColorNextAttribute = null
-    treeColorAttribute = null
-    treeColorNextAttribute = null
+    treeBatch = null
     if (content === null) return
     scene.remove(content)
     for (const geometry of geometries) geometry.dispose()
@@ -289,11 +287,19 @@ export async function createAssetPanel(
     animates = false
   }
 
+  /** 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
+  const drawTrees = (group: Group, trees: readonly TreeItem[]): void => {
+    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season])
+    group.add(new Mesh(adopt(batch.geometry), treeMaterial))
+    group.add(new Mesh(geometryOf(batch.shadowPositions), treeShadowMaterial))
+    treeBatch = batch
+    animates = true
+  }
+
   const buildContent = (specimen: AssetSpecimen): void => {
     const group = new Group()
     content = group
     scene.add(group)
-    animates = specimen.kind === 'ground' && specimen.trees.length > 0
 
     // 地面：一格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
     const fill = geometryOf(buildFillPositions([{ col: 0, row: 0 }]))
@@ -337,43 +343,12 @@ export async function createAssetPanel(
 
       campView = { flame, halo, glowMaterial: buildingMaterials.pool }
       animates = true
+      // 营地边的三棵幼树：不在营地几何里，它们是树，跟着季节变色
+      drawTrees(group, SAPLINGS)
       return
     }
 
-    if (specimen.trees.length > 0) {
-      const positions: number[] = []
-      const treeColors: number[] = []
-      const shadows: number[] = []
-      const sway = createTreeSway()
-      for (const tree of specimen.trees) {
-        const firstVertex = positions.length / 3
-        pushTree(
-          positions,
-          treeColors,
-          tree.x,
-          tree.z,
-          tree.scale,
-          tree.yaw,
-          tree.tone,
-          tree.bendX,
-          tree.bendZ,
-          tree.variant,
-          TREE_SEASON_COLORS[season],
-        )
-        pushTreeSway(sway, positions, firstVertex, {
-          scale: tree.scale,
-          phase: tree.swayPhase,
-          amp: tree.swayAmp,
-          rate: tree.swayRate,
-        })
-        pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
-      }
-      const treeGeometry = withTreeProtocol(geometryOf(positions), treeColors, sway)
-      treeColorAttribute = treeGeometry.getAttribute('color') as Float32BufferAttribute
-      treeColorNextAttribute = treeGeometry.getAttribute('colorNext') as Float32BufferAttribute
-      group.add(new Mesh(treeGeometry, treeMaterial))
-      group.add(new Mesh(geometryOf(shadows), treeShadowMaterial))
-    }
+    if (specimen.trees.length > 0) drawTrees(group, specimen.trees)
 
     if (specimen.rocks.length > 0) {
       const positions: number[] = []
@@ -448,7 +423,7 @@ export async function createAssetPanel(
     const t = seasonBlend.value
     for (const [now, next] of [
       [fillColorAttribute, fillColorNextAttribute],
-      [treeColorAttribute, treeColorNextAttribute],
+      [treeBatch?.colors ?? null, treeBatch?.colorsNext ?? null],
     ] as const) {
       if (now === null || next === null) continue
       for (let index = 0; index < now.array.length; index++) {
@@ -471,11 +446,11 @@ export async function createAssetPanel(
       fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next))
       fillColorNextAttribute.needsUpdate = true
     }
-    if (treeColorNextAttribute !== null && currentSpecimen.kind === 'ground') {
-      treeColorNextAttribute.array.set(
-        collectTreeColors(currentSpecimen.trees, TREE_SEASON_COLORS[next]),
+    if (treeBatch !== null) {
+      treeBatch.colorsNext.array.set(
+        collectTreeColors(treeBatch.items, TREE_SEASON_COLORS[next]),
       )
-      treeColorNextAttribute.needsUpdate = true
+      treeBatch.colorsNext.needsUpdate = true
     }
     render()
   }

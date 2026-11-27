@@ -1,12 +1,15 @@
 /**
- * 基础营地：彩绘锥形帐篷、一圈矮木栏、火堆（火焰 + 地面光池）与一杆会飘的旗。
+ * 基础营地：彩绘锥形帐篷、两段矮木栏、火堆（火焰 + 地面光池）、一杆会飘的旗与一根图腾柱。
  *
- * 比例按一格地（`HEX_SIZE = 1`）算：木栏圈半径 0.72，落在六边形内切圆 0.866 以内；
- * 帐篷在左后、火堆在右前、旗杆在左前，四个方位角看过去都分得开。
+ * 比例按一格地（`HEX_SIZE = 1`）算：两段木栏贴着格边（半径 0.78），
+ * 帐篷居中偏后、图腾柱在正右、火堆在正前、旗杆在左前，
+ * 四个方位角看过去每件都分得开。
  *
- * 三角形都花在四件主体上 —— 帐篷（十二面锥 + 三道彩绘腰带 + 一圈垂下的裙边 +
- * 六根支杆 + 挂饰）、木栏（十四根带帽的桩 + 双横杆）、火堆（八块围石 + 六根柴）、
- * 旗（八段旗面 + 杆顶尖帽）。不再额外摆箱子、麻袋、柴垛之类的小道具。
+ * 三角形都花在五件主体上 —— 帐篷（十二面锥 + 三道彩绘腰带 + 一圈垂下的裙边 +
+ * 六根支杆 + 挂饰）、木栏（两段共八根带帽的桩 + 双横杆）、火堆（八块围石 + 六根柴）、
+ * 旗（八段旗面 + 杆顶尖帽）、图腾柱（短桩 + 一副带角的兽骨 + 一圈压脚石）。
+ * 栏内那三棵幼树不在这里：它们是树，画法与地图的林子同一套，由场景自己挂
+ * （数据在 `campStyle.ts` 的 `SAPLINGS`）。
  *
  * 与树 / 石头同一套做法：明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光。
  * 整座营地拆成六份几何 —— 本体、阴影、旗面、火焰、地面光池、门洞暖光：
@@ -27,6 +30,7 @@ import {
   polarPoint,
   pushFence,
   pushSoftShadow,
+  pushStoneFoot,
   buildingGeometryOf,
   pushBeam,
   pushCone,
@@ -37,8 +41,9 @@ import {
   wobble,
   type Vec3,
 } from '@src/game/render/buildingStyle'
-import { FIRE, FENCE, FLAGPOLE, TENT } from '@src/game/render/campStyle'
+import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/render/campStyle'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/render/tentModel'
+import { pushTotem } from '@src/game/render/totemModel'
 
 const C = PALETTE
 
@@ -78,27 +83,15 @@ export function pushFlagpoleBase(positions: number[], colors: number[]): void {
     6,
     C.woodLight,
   )
-  for (let index = 0; index < 4; index++) {
-    const angle = (index / 4) * TAU + 0.6
-    const [x, , z] = polarPoint(FLAGPOLE.x, FLAGPOLE.z, 0.075, angle, 0)
-    pushPebble(
-      positions,
-      colors,
-      x,
-      z,
-      0.045,
-      0.04,
-      index % 2 === 0 ? C.stone : C.stoneDark,
-      PATCH_Y + 0.002,
-    )
-  }
+  pushStoneFoot(positions, colors, FLAGPOLE.x, FLAGPOLE.z, 0.075, 0.045, 4, 0.6)
 }
 
-/** 营地脚下的一片软阴影：帐篷、旗杆各一块圆盘（两种状态共用） */
+/** 营地脚下的一片软阴影：帐篷、旗杆、图腾柱各一块圆盘（两种状态共用） */
 export function pushCampShadow(positions: number[]): void {
   pushSoftShadow(positions, [
     { x: TENT.x, z: TENT.z, radius: 1 },
     { x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 },
+    { x: TOTEM.x, z: TOTEM.z, radius: 0.34 },
   ])
 }
 
@@ -352,6 +345,8 @@ export function buildCampGeometry(): CampGeometry {
   pushFence(bodyPositions, bodyColors, FENCE)
   pushFireplace(bodyPositions, bodyColors, FIRE)
   pushFlagpole(bodyPositions, bodyColors)
+  // 图腾柱排在帐篷之后：风摆的顶点区间是按「帐篷那一段」记的，别插到它前面
+  pushTotem(bodyPositions, bodyColors, TOTEM)
 
   const flag = buildCampFlagGeometry()
 

@@ -66,7 +66,7 @@ src/
         ├── dayTint.ts          昼夜四套色调与夜色清屏色
         ├── foundationStyle.ts  地基的布局数值
         ├── foundationModel.ts  地基几何：夯土 / 基槽 / 放线桩 / 定位石
-        ├── campSiteModel.ts    建造中的营地：骨架 + 半幅帆布 + 半圈木栏
+        ├── campSiteModel.ts    建造中的营地：骨架 + 半幅帆布 + 半段木栏 + 没挂骨头的图腾柱
         ├── cloudLayout.ts      云影摆位 / 方向 / 速度（纯数学）
         ├── cloudShadows.ts     云影：不规则软边影子在地块上飘
         ├── precipitation.ts   降水：雨丝与雪花，同一套结构换参数
@@ -82,8 +82,9 @@ src/
         ├── buildingStyle.ts    建筑共用工艺：配色 / 假光照 / 几何零件
         ├── buildingMount.ts    建筑材质 / 火堆光晕 / 火焰节奏
         ├── tentModel.ts        帐篷几何（七档帆布 + 门帘风摆）
-        ├── campStyle.ts        基础营地的布局
-        ├── campModel.ts        基础营地几何（帐篷 / 木栏 / 火堆 / 旗）
+        ├── campStyle.ts        基础营地的布局（含栏内幼树的摆位）
+        ├── campModel.ts        基础营地几何（帐篷 / 木栏 / 火堆 / 旗 / 图腾柱）
+        ├── totemModel.ts       图腾柱几何（短桩 + 带角兽骨 + 压脚石）
         ├── swayMaterial.ts     旗面与门帘的风摆材质
         ├── flagMaterial.ts     旗面风摆（旗子那一档风）
         ├── assetScene.ts       素材页的单个展示格
@@ -139,10 +140,11 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 地形颜色：`render/terrainPalette.ts` 的 `TERRAIN_COLORS` 与两档按格变体；空地另有秋 / 冬两套淡色（`FLAT_*`）。
 - 湖面：`render/lakeShimmer.ts` 的波光相位 / 频率与翻色区间；材质在 `render/lakeMaterial.ts`，时间跟树摆同一个时钟（倍速 / 暂停一起走）。
 - 素材样张：`core/hex/specimens.ts` 的 `SHEET` / `ROCK_SHOWCASE_COUNT` / `buildBuildingSpecimens`；改展示哪几件先动这里。
-- 营地素材：布局在 `render/campStyle.ts`（帐篷 / 围栏 / 火堆 / 旗杆的位置与尺寸），造型在 `render/campModel.ts`；火光材质与火焰节奏在 `render/buildingMount.ts`。
+- 营地素材：布局在 `render/campStyle.ts`（帐篷 / 两段木栏 / 火堆 / 旗杆 / 图腾柱的位置与尺寸，`SAPLINGS` 是栏内三棵幼树的摆位），造型在 `render/campModel.ts` 与 `render/totemModel.ts`；火光材质与火焰节奏在 `render/buildingMount.ts`。
+- 幼树不是营地几何的一部分：两个场景都拿 `SAPLINGS` 走 `render/treeModel.ts` 的 `buildTreeBatch`，与地图的林子同一份画法，因此会摆、会跟着换季变色（素材页在建成态画，首页挂在工地那一组里）。
 - 素材页昼夜：`render/assetScene.ts` 的 `setNight`；天色、顶点色冷调、描边与清屏色在同文件顶部常量，火光强度在 `render/buildingMount.ts` 的 `FIRE_GLOW`。
 - 季节：树色在 `render/treeSeasons.ts`，地面季节变换在 `render/terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`（石滩只跟两成，湖在冬天冻成冰色、冰面停波光与翻色并带一层静止雪斑）；换季按 `core/season.ts` 的 `SEASON_FADE_SECONDS` 淡过去，顶点色存 `color` / `colorNext` 两份、材质按 `seasonBlend` 混，过渡中再换会先停在当前画面；素材页走 `render/assetScene.ts` 的 `setSeason`，首页走 `render/hexGridScene.ts` 的 `setSeason`（含湖面翻色的一对水色）；调试栏入口在 `pages/home/DebugBar.tsx`。
-- 营地三角形预算：整座营地约 2.7k（素材页右上角读数），帐篷布条的颜色在 `render/tentModel.ts` 的 `CLOTH_STRIPS`，条数由 `campStyle.ts` 的 `TENT.sides` 决定。
+- 营地三角形预算：整座营地约 3.0k（素材页右上角读数，含栏内三棵树），帐篷布条的颜色在 `render/tentModel.ts` 的 `CLOTH_STRIPS`，条数由 `campStyle.ts` 的 `TENT.sides` 决定。
 - 树 / 石头外观：`render/treeModel.ts` / `render/rockModel.ts` 顶部常量与几何函数。
 - 素材三角形预算：树冠两侧数 / 影子层数、碎石数量已按原模型的 60%–70% 收过；再调先看素材页右上角读数。
 - 素材页样式：`pages/assets/assets.css`；入口 `assets.html` 已登记在 `vite.config.ts` 的 build input。

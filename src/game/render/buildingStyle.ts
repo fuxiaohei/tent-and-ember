@@ -424,37 +424,91 @@ export function pushPebble(
 }
 
 /**
- * 一圈木围栏：一列削圆的矮桩 + 两道横杆，留一段不拉杆当门口。
- *
- * 营地用它圈地界 —— 桩子一样歪、圆头一样大、横杆一样两道。
+ * 立件脚下压的一圈石头：杆子落地的那处收尾 —— 石皮与石肉交替，像特意搬过来的。
+ * 旗杆与图腾柱共用，只差环半径与块头。
  */
-export interface FenceShape {
-  readonly radius: number
-  /** 一圈多少根桩 */
-  readonly posts: number
-  readonly height: number
-  /** 留门口的那一根（它跟下一根之间不拉横杆） */
-  readonly gate: number
+export function pushStoneFoot(
+  positions: number[],
+  colors: number[],
+  cx: number,
+  cz: number,
+  ring: number,
+  size: number,
+  count: number,
+  angleOffset: number,
+): void {
+  for (let index = 0; index < count; index++) {
+    const angle = (index / count) * TAU + angleOffset
+    const [x, , z] = polarPoint(cx, cz, ring, angle, 0)
+    pushPebble(
+      positions,
+      colors,
+      x,
+      z,
+      size,
+      size * 0.9,
+      index % 2 === 0 ? PALETTE.stone : PALETTE.stoneDark,
+      PATCH_Y + 0.002,
+    )
+  }
 }
 
-/** 围栏上的一根桩：位置、高度、是不是门口那两根 */
+/**
+ * 木围栏：两段短栏，不围成一圈。
+ *
+ * 营地只把左右两侧拦起来（正面与背面留空）—— 栏不是城墙，是「这儿有人住了」；
+ * 贴近格边摆，圈里剩下的地还大半是空的，家当才摆得开。
+ * 每段两头那两根桩高一点，标出栏到哪儿为止。
+ */
+export interface FenceSection {
+  /** 这一段的起与止（度，0 = +x、90 = +z）；`to` 可以比 `from` 小 */
+  readonly from: number
+  readonly to: number
+  readonly posts: number
+}
+
+export interface FenceShape {
+  readonly radius: number
+  readonly height: number
+  readonly sections: readonly FenceSection[]
+}
+
+/** 围栏上的一根桩：位置与高度（每段头尾那两根高一点，标出栏到哪儿为止） */
 interface FencePost {
   readonly x: number
   readonly z: number
   readonly height: number
-  readonly gate: boolean
 }
 
-/** 第几根桩长在哪儿：门口那两根高一点，标出出入口 */
-function fencePostAt(shape: FenceShape, index: number): FencePost {
-  const angle = (index / shape.posts) * TAU
-  const gate = index === shape.gate || index === (shape.gate + 1) % shape.posts
-  return {
-    x: Math.cos(angle) * shape.radius,
-    z: Math.sin(angle) * shape.radius,
-    height: shape.height + (wobble(index, 3) - 0.5) * 0.024 + (gate ? 0.05 : 0),
-    gate,
+/** 桩位按段摊平成一个列表：建造态就照这个顺序一根根插下去 */
+function fencePosts(shape: FenceShape): FencePost[] {
+  const posts: FencePost[] = []
+  for (const section of shape.sections) {
+    const from = (section.from * Math.PI) / 180
+    const span = ((section.to - section.from) * Math.PI) / 180
+    for (let step = 0; step < section.posts; step++) {
+      const t = section.posts === 1 ? 0 : step / (section.posts - 1)
+      const angle = from + span * t
+      const end = step === 0 || step === section.posts - 1
+      posts.push({
+        x: Math.cos(angle) * shape.radius,
+        z: Math.sin(angle) * shape.radius,
+        height: shape.height + (wobble(posts.length, 3) - 0.5) * 0.024 + (end ? 0.05 : 0),
+      })
+    }
   }
+  return posts
+}
+
+/** 段内相邻两根桩之间才拉杆：两段交界那道空着（那就是开口） */
+function fenceRailPairs(shape: FenceShape): readonly (readonly [number, number])[] {
+  const pairs: (readonly [number, number])[] = []
+  let start = 0
+  for (const section of shape.sections) {
+    for (let step = 0; step < section.posts - 1; step++) pairs.push([start + step, start + step + 1])
+    start += section.posts
+  }
+  return pairs
 }
 
 /** 一根削过的矮桩：不是工厂出来的直杆，是一根削圆了头、歪歪插进土里的桩 */
@@ -515,19 +569,13 @@ function pushFenceRail(
   )
 }
 
-export function pushFence(
-  positions: number[],
-  colors: number[],
-  shape: FenceShape,
-): void {
-  for (let index = 0; index < shape.posts; index++) {
-    pushFencePost(positions, colors, fencePostAt(shape, index), index)
-  }
-  for (let index = 0; index < shape.posts; index++) {
-    if (index === shape.gate) continue
-    const from = fencePostAt(shape, index)
-    const to = fencePostAt(shape, (index + 1) % shape.posts)
-    for (const rail of FENCE_RAILS) pushFenceRail(positions, colors, from, to, rail.y, rail.color)
+export function pushFence(positions: number[], colors: number[], shape: FenceShape): void {
+  const posts = fencePosts(shape)
+  posts.forEach((post, index) => pushFencePost(positions, colors, post, index))
+  for (const [from, to] of fenceRailPairs(shape)) {
+    for (const rail of FENCE_RAILS) {
+      pushFenceRail(positions, colors, posts[from]!, posts[to]!, rail.y, rail.color)
+    }
   }
 }
 
@@ -538,21 +586,26 @@ export function pushFenceSite(
   shape: FenceShape,
   built: number,
 ): void {
-  // 已经插好的桩：连续的一段（门口两根高桩也在里头，标着出入口）
+  // 已经插好的桩：按段顺序连续一段（头尾那两根高桩也在里头）
+  const posts = fencePosts(shape)
   for (let index = 0; index < built; index++) {
-    pushFencePost(positions, colors, fencePostAt(shape, index), index)
+    pushFencePost(positions, colors, posts[index]!, index)
   }
 
-  // 横杆只上了一部分：按插好的桩数走，最多上到上面那道五段、下面那道三段
-  const span = Math.max(0, built - 1)
+  // 横杆只上了一部分：只连插好的桩，最多上到上面那道五段、下面那道三段
+  const pairs = fenceRailPairs(shape)
   for (const rail of FENCE_RAILS) {
-    for (let index = 0; index < Math.min(span, rail.siteMax); index++) {
-      pushFenceRail(positions, colors, fencePostAt(shape, index), fencePostAt(shape, index + 1), rail.y, rail.color)
+    let done = 0
+    for (const [from, to] of pairs) {
+      if (done >= rail.siteMax) break
+      if (to >= built) continue
+      pushFenceRail(positions, colors, posts[from]!, posts[to]!, rail.y, rail.color)
+      done++
     }
   }
 
   // 还没上架的两根横杆：平放在插好的最后一根桩边，脚下一块石头压着
-  const last = fencePostAt(shape, built - 1)
+  const last = posts[built - 1]!
   for (let index = 0; index < 2; index++) {
     const offset = (index - 0.5) * 0.05
     pushBeam(

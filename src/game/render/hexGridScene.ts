@@ -16,6 +16,7 @@ import {
   MeshBasicMaterial,
   MeshBasicNodeMaterial,
   type Material,
+  Object3D,
   Plane,
   Raycaster,
   Scene,
@@ -61,6 +62,7 @@ import {
 } from '@src/game/render/buildingMount'
 import { buildFoundationGeometry } from '@src/game/render/foundationModel'
 import { buildCampGeometry } from '@src/game/render/campModel'
+import { SAPLINGS } from '@src/game/render/campStyle'
 import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { CameraRig } from '@src/game/render/cameraRig'
@@ -93,12 +95,10 @@ import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
+  buildTreeBatch,
   collectTreeColors,
-  createTreeSway,
-  pushTree,
-  pushTreeShadow,
-  pushTreeSway,
-  withTreeProtocol,
+  type TreeBatch,
+  type TreeItem,
 } from '@src/game/render/treeModel'
 
 /** 内部网格线（zinc-200） */
@@ -375,14 +375,15 @@ export async function createHexGridScene(
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
   const propGeometries: BufferGeometry[] = []
   const propMaterials: Material[] = []
-  const propGeometryOf = (positions: number[]): BufferGeometry => {
-    const geometry = new BufferGeometry().setAttribute(
-      'position',
-      new Float32BufferAttribute(positions, 3),
-    )
+  /** 建好的几何登记进来：整个场景释放时一起丢 */
+  const adoptPropGeometry = <T extends BufferGeometry>(geometry: T): T => {
     propGeometries.push(geometry)
     return geometry
   }
+  const propGeometryOf = (positions: number[]): BufferGeometry =>
+    adoptPropGeometry(
+      new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)),
+    )
   const propMaterialOf = <T extends Material>(material: T): T => {
     propMaterials.push(material)
     return material
@@ -399,43 +400,32 @@ export async function createHexGridScene(
     createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
   )
 
-  /** 树冠顶点色（换季前后两份）：位置与风摆不动 */
-  let treeColorAttribute: Float32BufferAttribute | null = null
-  let treeColorNextAttribute: Float32BufferAttribute | null = null
-  if (props.trees.length > 0) {
-    const positions: number[] = []
-    const treeColors: number[] = []
-    const shadows: number[] = []
-    const sway = createTreeSway()
-    for (const tree of props.trees) {
-      const firstVertex = positions.length / 3
-      pushTree(
-        positions,
-        treeColors,
-        tree.x,
-        tree.z,
-        tree.scale,
-        tree.yaw,
-        tree.tone,
-        tree.bendX,
-        tree.bendZ,
-        tree.variant,
-        TREE_SEASON_COLORS[season],
-      )
-      pushTreeSway(sway, positions, firstVertex, {
-        scale: tree.scale,
-        phase: tree.swayPhase,
-        amp: tree.swayAmp,
-        rate: tree.swayRate,
-      })
-      pushTreeShadow(shadows, tree.x, tree.z, SHADOW_LAYER_Y, tree.scale)
-    }
-    const treeGeometry = withTreeProtocol(propGeometryOf(positions), treeColors, sway)
-    treeColorAttribute = treeGeometry.getAttribute('color') as Float32BufferAttribute
-    treeColorNextAttribute = treeGeometry.getAttribute('colorNext') as Float32BufferAttribute
-    scene.add(new Mesh(treeGeometry, treeMaterial))
-    scene.add(new Mesh(propGeometryOf(shadows), treeShadowMaterial))
+  /**
+   * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
+   * 树色烘在顶点色里，换季只重算「后」那一份，淡过去交给 `seasonBlend`。
+   */
+  const treeBatches: TreeBatch[] = []
+  /** 建好的几何报到哪儿：整片林子报到场景级，营地边的树报到那座工地（拆工地一起释放） */
+  type Adopt = <T extends BufferGeometry>(geometry: T) => T
+
+  /** 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
+  const drawTrees = (
+    trees: readonly TreeItem[],
+    parent: Object3D,
+    adopt: Adopt,
+  ): TreeBatch => {
+    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season])
+    const shadows = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(batch.shadowPositions, 3),
+    )
+    parent.add(new Mesh(adopt(batch.geometry), treeMaterial))
+    parent.add(new Mesh(adopt(shadows), treeShadowMaterial))
+    treeBatches.push(batch)
+    return batch
   }
+
+  if (props.trees.length > 0) drawTrees(props.trees, scene, adoptPropGeometry)
 
   if (props.rocks.length > 0) {
     const positions: number[] = []
@@ -463,6 +453,8 @@ export async function createHexGridScene(
     readonly halos: { readonly sprite: Sprite; readonly size: number }[]
     readonly building: BuildingId
     readonly stage: SiteStage
+    /** 营地边那几棵幼树：拆工地时要从换季名单里摘掉 */
+    trees: TreeBatch | null
   }
   const siteViews = new Map<string, SiteMount>()
 
@@ -471,6 +463,10 @@ export async function createHexGridScene(
     if (view === undefined) return
     scene.remove(view.group)
     for (const geometry of view.geometries) geometry.dispose()
+    if (view.trees !== null) {
+      const at = treeBatches.indexOf(view.trees)
+      if (at >= 0) treeBatches.splice(at, 1)
+    }
     siteViews.delete(key)
   }
 
@@ -483,6 +479,7 @@ export async function createHexGridScene(
     const geometries: BufferGeometry[] = []
     const flames: Mesh[] = []
     const halos: { sprite: Sprite; size: number }[] = []
+    let treeEntry: TreeBatch | null = null
     const track = <T extends BufferGeometry>(geometry: T): T => {
       geometries.push(geometry)
       return geometry
@@ -508,6 +505,8 @@ export async function createHexGridScene(
       flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
       flag.rotation.y = camp.flagYaw
       group.add(flag)
+      // 营地边的幼树不在营地几何里：它们是树，跟着季节变色、跟着风摆
+      treeEntry = drawTrees(SAPLINGS, group, track)
     } else if (site.stage === 'construction') {
       mountBuildingParts(group, buildCampSiteGeometry(), buildingMaterials, { track })
     } else {
@@ -521,6 +520,7 @@ export async function createHexGridScene(
       halos,
       building: site.building,
       stage: site.stage,
+      trees: treeEntry,
     })
   }
 
@@ -712,7 +712,9 @@ export async function createHexGridScene(
       now.needsUpdate = true
     }
     settleColors(fillColorAttribute, fillColorNext)
-    settleColors(treeColorAttribute, treeColorNextAttribute)
+    for (const batch of treeBatches) {
+      settleColors(batch.colors, batch.colorsNext)
+    }
     if (lakeGeometry !== null) {
       settleColors(
         lakeGeometry.getAttribute('color') as Float32BufferAttribute,
@@ -733,9 +735,9 @@ export async function createHexGridScene(
     seasonBlend.value = 0
     fillColorNext.array.set(fillColors(landCells, next))
     fillColorNext.needsUpdate = true
-    if (treeColorNextAttribute !== null) {
-      treeColorNextAttribute.array.set(collectTreeColors(props.trees, TREE_SEASON_COLORS[next]))
-      treeColorNextAttribute.needsUpdate = true
+    for (const batch of treeBatches) {
+      batch.colorsNext.array.set(collectTreeColors(batch.items, TREE_SEASON_COLORS[next]))
+      batch.colorsNext.needsUpdate = true
     }
     if (lakeGeometry !== null) {
       const lakeColorNext = lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
