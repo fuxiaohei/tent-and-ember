@@ -72,7 +72,7 @@ function pushCrowbar(positions: number[], colors: number[]): void {
 }
 
 /** 待劈的岩块：一整块石头、顶上两道新裂面、三枚楔子，旁边靠着一把锤子 */
-export function pushBoulder(positions: number[], colors: number[]): void {
+function pushBoulder(positions: number[], colors: number[]): void {
   pushPebble(positions, colors, BOULDER.x, BOULDER.z, BOULDER.radius, BOULDER.height, C.stone, BASE_Y + 0.002)
 
   // 新裂面：朝镜头的两面凿平了，石肉比石皮浅两档

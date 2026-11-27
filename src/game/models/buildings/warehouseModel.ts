@@ -12,9 +12,9 @@
  */
 import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
+  pushBarrel,
   pushBeam,
   pushCone,
-  pushDisc,
   pushPebble,
   pushRingBand,
   pushSlab,
@@ -40,7 +40,7 @@ import {
 const C = PALETTE
 
 /** 一只货箱：六面箱体 + 四面各两道压条，箱盖朝上 */
-export function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void {
+function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void {
   const height = spot.size * 0.82
   const centerY = BASE_Y + 0.003 + spot.y + height / 2
   const center: readonly [number, number, number] = [spot.x, centerY, spot.z]
@@ -75,46 +75,8 @@ export function pushCrate(positions: number[], colors: number[], spot: CrateSpot
   }
 }
 
-/** 一只木桶：立着是圆柱桶身 + 两道箍 + 桶盖；躺倒时横过来，端面朝着路上 */
-export function pushBarrel(positions: number[], colors: number[], spot: BarrelSpot): void {
-  if (spot.lying) {
-    const y = BASE_Y + spot.radius + 0.003
-    const half = spot.height / 2
-    pushBeam(
-      positions,
-      colors,
-      [spot.x - half, y, spot.z],
-      [spot.x + half, y, spot.z],
-      spot.radius,
-      C.wood,
-      10,
-      C.endGrain,
-    )
-    for (const level of [-0.3, 0.3]) {
-      const cx = spot.x + half * level * 2
-      pushBeam(positions, colors, [cx - 0.011, y, spot.z], [cx + 0.011, y, spot.z], spot.radius * 1.06, C.woodDark, 10)
-    }
-    return
-  }
-  const y0 = BASE_Y + 0.003
-  const top = y0 + spot.height
-  pushBeam(positions, colors, [spot.x, y0, spot.z], [spot.x, top, spot.z], spot.radius, C.wood, 10, C.endGrain)
-  for (const level of [0.22, 0.74]) {
-    pushBeam(
-      positions,
-      colors,
-      [spot.x, y0 + spot.height * level, spot.z],
-      [spot.x, y0 + spot.height * (level + 0.08), spot.z],
-      spot.radius * 1.05,
-      C.woodDark,
-      10,
-    )
-  }
-  pushDisc(positions, colors, spot.x, spot.z, spot.radius * 0.9, 10, top + 0.002, C.woodLight, 1.05)
-}
-
 /** 货箱底下垫的木托：两根底条 + 三块面板，货不直接压在土上 */
-export function pushPallet(positions: number[], colors: number[], x: number, z: number, width: number, depth: number): void {
+function pushPallet(positions: number[], colors: number[], x: number, z: number, width: number, depth: number): void {
   const y = BASE_Y + 0.012
   for (const side of [-1, 1]) {
     pushBeam(
@@ -133,7 +95,7 @@ export function pushPallet(positions: number[], colors: number[], x: number, z: 
 }
 
 /** 一只麻袋：底下鼓、腰上一道绳、顶上收口，口上再扎一截 */
-export function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
+function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
   const y = BASE_Y + 0.003
   pushPebble(positions, colors, spot.x, spot.z, spot.radius, spot.height, C.canvasDeep, y)
   pushRingBand(
@@ -171,7 +133,7 @@ export function pushWarehouseGoods(
   },
 ): void {
   for (const crate of goods.crates) pushCrate(positions, colors, crate)
-  for (const barrel of goods.barrels) pushBarrel(positions, colors, barrel)
+  for (const barrel of goods.barrels) pushBarrel(positions, colors, { ...barrel, top: 'lid' })
   for (const sack of goods.sacks) pushSack(positions, colors, sack)
 }
 

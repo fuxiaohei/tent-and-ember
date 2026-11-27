@@ -11,6 +11,7 @@
  */
 import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
+  pushBarrel,
   pushBeam,
   pushCone,
   pushDisc,
@@ -20,9 +21,9 @@ import {
 } from '@src/game/models/kit/primitives'
 import { tri, quadSide } from '@src/game/models/kit/light'
 import { pushFence } from '@src/game/models/kit/fence'
-import { pushShadowDisc } from '@src/game/models/kit/shadow'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { HEX_CORNERS } from '@src/game/core/hex/coords'
-import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import {
@@ -208,17 +209,12 @@ export function pushDeck(positions: number[], colors: number[]): void {
 }
 
 /** 晾网架：两根立柱、一根横梁，网挂在梁下，脚上缀着两个浮子 */
-export function pushNetRack(
+function pushNetRack(
   positions: number[],
   colors: number[],
   spot: typeof NET,
 ): void {
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  const at = (lx: number, lz: number): [number, number] => [
-    spot.x + lx * cos - lz * sin,
-    spot.z + lx * sin + lz * cos,
-  ]
+  const at = localFrame(spot.x, spot.z, spot.yaw)
   const half = spot.width / 2
   const top = BASE_Y + spot.height
 
@@ -253,7 +249,7 @@ export function pushNetRack(
  * 身子是六棱的：从上面看是个细长的椭圆，不再是一个菱形片。
  * 默认平摊在台面上；`vertical` 时头朝下、尾巴挂在绳上。
  */
-export function pushFish(
+function pushFish(
   positions: number[],
   colors: number[],
   spot: {
@@ -327,17 +323,12 @@ export function pushFish(
 }
 
 /** 晒鱼架：两根矮柱、一根绳，三条鱼倒挂在绳上晾着 */
-export function pushDryRack(
+function pushDryRack(
   positions: number[],
   colors: number[],
   spot: typeof DRY,
 ): void {
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  const at = (lx: number, lz: number): [number, number] => [
-    spot.x + lx * cos - lz * sin,
-    spot.z + lx * sin + lz * cos,
-  ]
+  const at = localFrame(spot.x, spot.z, spot.yaw)
   const half = spot.width / 2
   const top = BASE_Y + spot.height
   for (const side of [-1, 1]) {
@@ -376,12 +367,7 @@ export function pushFishBox(
 ): void {
   const size = 0.17
   const height = 0.085
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  const at = (lx: number, lz: number): [number, number] => [
-    spot.x + lx * cos - lz * sin,
-    spot.z + lx * sin + lz * cos,
-  ]
+  const at = localFrame(spot.x, spot.z, spot.yaw)
   const half = size / 2
   // 底板与四壁
   const [bx, bz] = at(0, 0)
@@ -408,7 +394,7 @@ export function pushFishBox(
 }
 
 /** 渔获：几条鱼摊在台面上，身子是一个扁圆、尾巴翘起来 */
-export function pushCatch(
+function pushCatch(
   positions: number[],
   colors: number[],
   spots: typeof CATCH,
@@ -427,26 +413,13 @@ export function pushCatch(
 }
 
 /** 鱼桶：木桶里插着两条鱼，桶腰两道箍 */
-export function pushFishBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
-  const y0 = BASE_Y + 0.003
-  const top = y0 + spot.height
-  pushBeam(positions, colors, [spot.x, y0, spot.z], [spot.x, top, spot.z], spot.radius, C.wood, 10, C.endGrain)
-  for (const level of [0.24, 0.72]) {
-    pushBeam(
-      positions,
-      colors,
-      [spot.x, y0 + spot.height * level, spot.z],
-      [spot.x, y0 + spot.height * (level + 0.08), spot.z],
-      spot.radius * 1.05,
-      C.woodDark,
-      10,
-    )
-  }
+function pushFishBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
+  pushBarrel(positions, colors, { ...spot, top: 'none' })
   // 桶口的鱼：横在桶沿上，尾巴搭在外头
   pushFish(positions, colors, {
     x: spot.x,
     z: spot.z,
-    y: top + 0.012,
+    y: BASE_Y + 0.003 + BARREL.height + 0.012,
     yaw: 0.6,
     length: 0.12,
     width: 0.05,
@@ -455,7 +428,7 @@ export function pushFishBarrel(positions: number[], colors: number[], spot: type
 }
 
 /** 系缆桩：一根矮桩、顶上削圆，绳绕两圈在桩腰 */
-export function pushBollards(
+function pushBollards(
   positions: number[],
   colors: number[],
   spots: typeof BOLLARDS,
@@ -475,11 +448,7 @@ export function pushFisheryShadow(positions: number[], scope: { net?: boolean; b
   const spots = [{ x: TENT.x, z: TENT.z, radius: 0.8 }]
   if (scope.net !== false) spots.push({ x: NET.x, z: NET.z, radius: 0.3 })
   if (scope.boxes !== false) spots.push({ x: -0.4, z: 0.22, radius: 0.3 })
-  for (const spot of spots) {
-    for (const scale of [1, 0.62]) {
-      pushShadowDisc(positions, spot.x, spot.z, DECK_TOP + 0.002, 0.46 * spot.radius * scale)
-    }
-  }
+  pushSoftShadow(positions, spots, DECK_TOP + 0.002)
 }
 
 /** 把一段顶点的 y 整体抬高：台面及其上的家当都按 BASE_Y 画，最后一起抬到墩子上 */

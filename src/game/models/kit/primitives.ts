@@ -4,7 +4,7 @@
  */
 import type { Color } from 'three/webgpu'
 import { quadSide, tri } from '@src/game/models/kit/light'
-import { PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { BASE_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
   TAU,
   cross,
@@ -359,4 +359,51 @@ export function pushSlab(
   quad(place(hx, -hy, -hz), place(hx, -hy, hz), place(hx, hy, hz), place(hx, hy, -hz), dir(1, 0, 0), 0.9)
   quad(place(-hx, hy, -hz), place(hx, hy, -hz), place(hx, hy, hz), place(-hx, hy, hz), dir(0, 1, 0), 1.06)
   quad(place(-hx, -hy, -hz), place(hx, -hy, -hz), place(hx, -hy, hz), place(-hx, -hy, hz), dir(0, -1, 0), 0.8)
+}
+
+/**
+ * 一只木桶：立着是圆柱桶身 + 两道箍，`top` 决定桶口是木盖 / 水面 / 空着；
+ * `lying` 时横过来、端面朝着路上。仓库的货桶、渔场的鱼桶、住家的水桶都走这一份。
+ */
+export interface BarrelSpot {
+  readonly x: number
+  readonly z: number
+  readonly radius: number
+  readonly height: number
+  readonly lying?: boolean
+  readonly top?: 'lid' | 'water' | 'none'
+}
+
+export function pushBarrel(positions: number[], colors: number[], barrel: BarrelSpot): void {
+  const { x, z, radius, height } = barrel
+  if (barrel.lying) {
+    const y = BASE_Y + radius + 0.003
+    const half = height / 2
+    pushBeam(positions, colors, [x - half, y, z], [x + half, y, z], radius, PALETTE.wood, 10, PALETTE.endGrain)
+    for (const level of [-0.3, 0.3]) {
+      const cx = x + half * level * 2
+      pushBeam(positions, colors, [cx - 0.011, y, z], [cx + 0.011, y, z], radius * 1.06, PALETTE.woodDark, 10)
+    }
+    return
+  }
+  const y0 = BASE_Y + 0.003
+  const top = y0 + height
+  pushBeam(positions, colors, [x, y0, z], [x, top, z], radius, PALETTE.wood, 10, PALETTE.endGrain)
+  for (const level of [0.24, 0.72]) {
+    pushBeam(
+      positions,
+      colors,
+      [x, y0 + height * level, z],
+      [x, y0 + height * (level + 0.08), z],
+      radius * 1.05,
+      PALETTE.woodDark,
+      10,
+    )
+  }
+  if (barrel.top === 'lid') {
+    pushDisc(positions, colors, x, z, radius * 0.9, 10, top + 0.002, PALETTE.woodLight, 1.05)
+  }
+  if (barrel.top === 'water') {
+    pushDisc(positions, colors, x, z, radius * 0.82, 10, top + 0.002, PALETTE.water, 1.05)
+  }
 }

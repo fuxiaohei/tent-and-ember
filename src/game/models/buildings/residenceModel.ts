@@ -9,11 +9,11 @@
  * 拆成三份几何 —— 本体、阴影、门洞暖光（两顶帐篷的门都算）。全部只产出 `BufferGeometry`。
  */
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
+import { pushBarrel, pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { TAU, polarPoint, wobble } from '@src/game/models/kit/geometry'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
@@ -34,7 +34,7 @@ const C = PALETTE
 const CLOTH_TONES = [C.canvas, C.trim, C.band] as const
 
 /** 晾衣绳：两根 T 形柱、一根微微下垂的绳，三块布挂在绳上 */
-export function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
+function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
   const from: Vec3 = [line.from.x, BASE_Y, line.from.z]
   const to: Vec3 = [line.to.x, BASE_Y, line.to.z]
   const dx = to[0] - from[0]
@@ -81,37 +81,13 @@ export function pushClothesline(positions: number[], colors: number[], line: typ
 }
 
 /** 水桶：木桶里盛着水，桶腰两道箍、桶口一圈水面 */
-export function pushWaterBarrel(
-  positions: number[],
-  colors: number[],
-  spot: typeof BARREL,
-): void {
-  const y0 = BASE_Y + 0.003
-  const top = y0 + spot.height
-  pushBeam(positions, colors, [spot.x, y0, spot.z], [spot.x, top, spot.z], spot.radius, C.wood, 10, C.endGrain)
-  for (const level of [0.24, 0.72]) {
-    pushBeam(
-      positions,
-      colors,
-      [spot.x, y0 + spot.height * level, spot.z],
-      [spot.x, y0 + spot.height * (level + 0.08), spot.z],
-      spot.radius * 1.05,
-      C.woodDark,
-      10,
-    )
-  }
-  // 桶口那点水：比木头深两档的蓝，一眼看出是盛水的
-  pushDisc(positions, colors, spot.x, spot.z, spot.radius * 0.82, 10, top + 0.002, C.water, 1.05)
+function pushWaterBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
+  pushBarrel(positions, colors, { ...spot, top: 'water' })
 }
 
 /** 长凳：一张矮凳，座板下两条腿，背后一道横档 */
-export function pushBench(positions: number[], colors: number[], spot: typeof BENCH): void {
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  const at = (lx: number, lz: number): [number, number] => [
-    spot.x + lx * cos - lz * sin,
-    spot.z + lx * sin + lz * cos,
-  ]
+function pushBench(positions: number[], colors: number[], spot: typeof BENCH): void {
+  const at = localFrame(spot.x, spot.z, spot.yaw)
   const half = spot.width / 2
   pushSlab(positions, colors, [spot.x, BASE_Y + 0.075, spot.z], [spot.width, 0.02, 0.1], spot.yaw, C.wood)
   for (const side of [-1, 1]) {
@@ -119,8 +95,9 @@ export function pushBench(positions: number[], colors: number[], spot: typeof BE
     pushBeam(positions, colors, [x, BASE_Y, z], [x, BASE_Y + 0.075, z], 0.012, C.wood, 5, C.endGrain)
   }
   // 背后的横档：凳子有靠背，读得出是给人坐的
-  const [bx, bz] = at(0, 0.045)
-  pushBeam(positions, colors, [bx - half * 0.8 * cos, BASE_Y + 0.16, bz - half * 0.8 * sin], [bx + half * 0.8 * cos, BASE_Y + 0.16, bz + half * 0.8 * sin], 0.009, C.woodLight, 5)
+  const [leftX, leftZ] = at(-half * 0.8, 0.045)
+  const [rightX, rightZ] = at(half * 0.8, 0.045)
+  pushBeam(positions, colors, [leftX, BASE_Y + 0.16, leftZ], [rightX, BASE_Y + 0.16, rightZ], 0.009, C.woodLight, 5)
   for (const side of [-1, 1]) {
     const [x, z] = at(side * (half - 0.02), 0.045)
     pushBeam(positions, colors, [x, BASE_Y + 0.075, z], [x, BASE_Y + 0.16, z], 0.009, C.woodLight, 5)
@@ -128,7 +105,7 @@ export function pushBench(positions: number[], colors: number[], spot: typeof BE
 }
 
 /** 火塘：一圈泥地、八块围石、三根搭成小堆的柴 —— 住家的灶，不点也认得出 */
-export function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH): void {
+function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH): void {
   pushDisc(positions, colors, spot.x, spot.z, spot.radius + 0.06, 12, PATCH_Y, C.dirt, 1, 2)
   for (let index = 0; index < 4; index++) {
     const angle = (index / 4) * TAU + 0.2

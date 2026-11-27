@@ -16,12 +16,18 @@ const modelFiles = (dir: string): string[] =>
     return entry.name.endsWith('.ts') ? [join(dir, entry.name)] : []
   })
 
+/** 一个文件里所有 import 的模块路径：多行 import、动态 import 都能认出来 */
+function importedModules(source: string): string[] {
+  const pattern = /(?:import|from)\s*\(?\s*['"]([^'"]+)['"]/g
+  return Array.from(source.matchAll(pattern), (match) => match[1]!)
+}
+
 describe('模型层', () => {
   it('文件都在、且没有任何一个 import render（依赖只许 render → models）', () => {
     const files = modelFiles(MODELS_DIR)
     expect(files.length).toBeGreaterThan(0)
     const offenders = files.filter((file) =>
-      readFileSync(file, 'utf8').includes("from '@src/game/render"),
+      importedModules(readFileSync(file, 'utf8')).some((path) => path.includes('render')),
     )
     expect(offenders).toEqual([])
   })

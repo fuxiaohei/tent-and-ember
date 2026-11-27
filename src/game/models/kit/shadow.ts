@@ -30,10 +30,11 @@ export function pushShadowDisc(
 export function pushSoftShadow(
   positions: number[],
   discs: readonly { readonly x: number; readonly z: number; readonly radius: number }[],
+  y = SHADOW_LAYER_Y,
 ): void {
   for (const disc of discs) {
     for (const scale of [1, 0.62]) {
-      pushShadowDisc(positions, disc.x, disc.z, SHADOW_LAYER_Y, 0.46 * disc.radius * scale)
+      pushShadowDisc(positions, disc.x, disc.z, y, 0.46 * disc.radius * scale)
     }
   }
 }
