@@ -1,19 +1,28 @@
 /**
- * 左上角时间栏：游戏时钟。
+ * 左上角时间栏：游戏时钟 + 日历（季节 / 天数 / 年）。
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
-import type { GameClock } from '@src/game/core/gameTime'
+import { DAYS_PER_SEASON, type GameCalendar, type GameClock } from '@src/game/core/gameTime'
 import { strings } from '@src/strings'
 import { IconClock } from '@src/ui/icons'
 
 interface TimeBarProps {
   readonly clock: GameClock
+  readonly calendar: GameCalendar
 }
 
 export function TimeBar(props: TimeBarProps) {
   const clockText = (): string =>
     strings.timeline.clockValue(props.clock.hours, props.clock.minutes)
+
+  const dateText = (): string =>
+    strings.timeline.calendarValue(
+      strings.season.name[props.calendar.season],
+      props.calendar.day,
+      DAYS_PER_SEASON,
+      props.calendar.year,
+    )
 
   return (
     <div class="home_time" role="group" aria-label={strings.timeline.label}>
@@ -24,6 +33,14 @@ export function TimeBar(props: TimeBarProps) {
       >
         <IconClock size={16} />
         <span class="home_time-value">{clockText()}</span>
+      </span>
+      <span class="home_time-sep" aria-hidden="true" />
+      <span
+        class="home_time-date"
+        title={strings.timeline.calendar}
+        aria-label={strings.timeline.calendarAria(dateText())}
+      >
+        {dateText()}
       </span>
     </div>
   )

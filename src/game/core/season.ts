@@ -10,7 +10,7 @@ export const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'] as const
 
 export type SeasonKind = (typeof SEASON_ORDER)[number]
 
-/** 开局季节：与天气一样由调试栏切换，不进世界状态 */
+/** 开局季节：季节跟着日历换（5 天一季），调试栏下拉可临时预览别的季节 */
 export const DEFAULT_SEASON: SeasonKind = 'spring'
 
 /** 换季过渡按现实秒走（和天气淡入淡出一样）：暂停时也把过渡走完 */

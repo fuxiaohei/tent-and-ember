@@ -6,7 +6,9 @@ import { Show, createSignal, onCleanup, onMount } from 'solid-js'
 import {
   DEFAULT_SPEED,
   DEFAULT_START_SECONDS,
+  calendarAt,
   clockAt,
+  type GameCalendar,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
@@ -71,6 +73,9 @@ export function HomeView() {
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
+  const [calendar, setCalendar] = createSignal<GameCalendar>(calendarAt(DEFAULT_START_SECONDS))
+  /** 上一帧日历报的季节：变了就是换季，画面跟着淡过去 */
+  let calendarSeason: SeasonKind = DEFAULT_SEASON
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
   /** 是否在放置营地 */
   const [placing, setPlacing] = createSignal(false)
@@ -121,11 +126,18 @@ export function HomeView() {
     }
   }
 
-  /** 时钟文本 / 高亮倍率变了才刷信号，避免每帧重绘 */
+  /** 时钟文本 / 日历 / 高亮倍率变了才刷信号，避免每帧重绘 */
   const handleFrame = (view: WorldView): void => {
     const shown = clock()
     if (view.clock.hours !== shown.hours || view.clock.minutes !== shown.minutes) {
       setClock(view.clock)
+    }
+    const cal = calendarAt(view.seconds)
+    const shownDate = calendar()
+    if (cal.day !== shownDate.day || cal.year !== shownDate.year) setCalendar(cal)
+    if (cal.season !== calendarSeason) {
+      calendarSeason = cal.season
+      pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
     if ((view.sites.length > 0) !== campBuilt()) setCampBuilt(view.sites.length > 0)
@@ -195,11 +207,14 @@ export function HomeView() {
     setSpeed(driver?.speed() ?? next)
   }
 
-  /** 切季节：场景按它重算地面与树冠的颜色 */
+  /** 切季节：场景按它重算地面与树冠的颜色；换季点日历也会自动切过来 */
   const pickSeason = (next: SeasonKind): void => {
     setSeason(next)
     driver?.setSeason(next)
   }
+
+  /** 展示的日历：日 / 年跟时间走，季节跟画面走（调试栏下拉可临时切） */
+  const date = (): GameCalendar => ({ ...calendar(), season: season() })
 
   /** 切天气：场景按它铺云或收起 */
   const pickWeather = (next: Weather): void => {
@@ -226,7 +241,7 @@ export function HomeView() {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
-        <TimeBar clock={clock()} />
+        <TimeBar clock={clock()} calendar={date()} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}

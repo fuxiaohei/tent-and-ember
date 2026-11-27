@@ -121,6 +121,13 @@ export const en = {
     /** 时钟读数，如 "11:10"；时与分都补零到两位 */
     clockValue: (hours: number, minutes: number) =>
       `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    /** 日历 tooltip */
+    calendar: 'Calendar',
+    /** 日历的读屏名，如 "Calendar Spring D1/5 · Y1" */
+    calendarAria: (value: string) => `Calendar ${value}`,
+    /** 日历读数，如 "Spring D1/5 · Y1" */
+    calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
+      `${season} D${day}/${daysPerSeason} · Y${year}`,
     /** 暂停 / 继续 */
     pause: 'Pause',
     resume: 'Resume',

@@ -34,7 +34,7 @@ src/
 ├── pages/home/DebugBar.tsx     右上角调试栏（FPS / 三角形 / drawcall + 天气）
 ├── pages/home/WeatherSelect.tsx 调试栏里的天气下拉
 ├── pages/home/TileInfoCard.tsx 右下角地块信息：坐标 / 地形
-├── pages/home/TimeBar.tsx      左上角时间栏：游戏时钟
+├── pages/home/TimeBar.tsx      左上角时间栏：游戏时钟 + 日历
 ├── runtime/driver.ts           驱动层：世界 + 场景 + 循环 + 命令 / 事件
 ├── ui/icons.tsx                图标
 ├── ui/Dropdown.tsx             自绘下拉：按钮 + 选项列表
@@ -50,7 +50,7 @@ src/
     ├── core/hex/rocks.ts       石头分布：岩床 2~4 块 / 砾石边 1~2 块
     ├── core/hex/specimens.ts   素材页样张：四张地面（生成器跑出来）+ 基础营地
     ├── core/random.ts          确定性哈希 / 值噪声 / 可回放洗牌
-    ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整
+    ├── core/gameTime.ts        游戏时间：1s = 10min / 倍率 / 时钟取整 / 日历（5 天一季）
     ├── core/dayPhase.ts        一天四段：清晨 / 白天 / 黄昏 / 夜晚
     ├── core/construction.ts    营地建造规则：落位 / 阶段 / 朝向
     ├── core/season.ts          四季的顺序 / 默认季节
@@ -109,7 +109,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 素材页是独立入口 `assets.html`，展示四种地面样张与基础营地；船 / 居民不进这张页面。左侧栏按分组手风琴折叠（一次展开一组），默认收起；`?asset=` 指定的那件所在组自动展开。季节下拉在页头右侧，换了季节后地面与森林样本的树冠一起重建。
 - 素材页的建筑样张能切建造阶段（地基 / 建造中 / 建成）：页头右侧三个图标按钮，只在选中建筑样张时出现；场景走 `render/assetScene.ts` 的 `setStage`，三态几何分别是 `render/foundationModel.ts` / `render/campSiteModel.ts` / `render/campModel.ts`，阶段顺序取自 `core/construction.ts` 的 `SITE_STAGES`。
 - 素材页的页面状态全写在地址栏里：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步；读写在 `pages/assets/assetQuery.ts`（认不出的值落回缺省），换样张 / 换季 / 切昼夜 / 切阶段都即时反映到 query，刷新与分享能回到同一屏。
-- 季节是表现层：首页调试栏与素材页页头各有一个季节下拉（选项共用 `ui/seasonOptions.ts`），地面色与树冠色按当季重算；季节不进世界状态，和天气一样由驱动层转给场景。
+- 季节是表现层：首页调试栏与素材页页头各有一个季节下拉（选项共用 `ui/seasonOptions.ts`），地面色与树冠色按当季重算；季节不进世界状态，和天气一样由驱动层转给场景；每 5 个游戏日换一季（`core/gameTime.ts` 的 `calendarAt`），换季点首页自动走换季路径，调试栏下拉是临时预览。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -132,7 +132,7 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 地图形状：`DEFAULT_MAP_SEED` 与 `AREA_FRACTION`（`core/hex/mapShape.ts`）；同 seed 永远同一张图。
 - 地图种子：首页 `?seed=123` 用数字，`?seed=cove` 走 FNV-1a；缺省固定值（`core/seed.ts`）。
 - 驱动层：`runtime/driver.ts` 的命令 / 事件 / 帧步进；新玩法操作先加这里，HomeView 只接事件。
-- 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。
+- 时间轴：1× 现实 1 秒 = 游戏 10 分钟，倍率 1× / 2× / 4×，可暂停；时钟按 10 分钟整点显示，08:00 开局（`core/gameTime.ts`）；暂停与倍率按钮在左下工具栏，树摆也跟倍率走（暂停冻住）。左上角时钟旁是日历（`calendarAt`）：5 天一季、四季一年，读数如 `Spring D1/5 · Y1`，季节标签跟画面（调试栏下拉可临时切）。
 - 昼夜：一天分清晨 / 白天 / 黄昏 / 夜晚（`core/dayPhase.ts`：05:00–06:00 / 06:00–17:00 / 17:00–18:00 / 18:00–05:00）；四套色调在 `render/dayTint.ts`，乘在地面 / 树 / 湖 / 石头与网格线上，夜里清屏色不透明、白天透明露出页底；场景入口是 `hexGridScene` 的 `setTime`，驱动层每帧把游戏总秒数交给场景。
 - 建造：这一版只有营地一座 —— 规则在 `core/construction.ts`（陆地、无树石、还没营地；地基 / 骨架各 1 小时，1× 下各 6 秒），世界入口是 `input.place` + `Game/PlaceCamp`，读模型把阶段算进 `view().sites`；场景 `setSites` 按阶段换几何、`setBuildMode` 画跟鼠标的虚影（绿 / 红）；点不能落的格子时驱动层发 `build-blocked`（带坐标与 `CampBlock` 原因），页面用 `anchorOf` 把气泡钉在格子正上方、1.8 秒自收，镜头移动时跟着重算；施工中 `BuildProgress` 在工地头顶挂一圈进度环（进度来自 `view().sites[].progress`，锤子 CSS 抡动），建成即收起；底部居中的 `BuildDock` 是入口：营地建成前是一张建造卡（放置模式上方挂一条提示），建成后收成一个 Build 按钮，点开是建造选择框（这一版只有 Coming soon）；营地在夜里点亮火堆。
 - 地形分布：`core/hex/terrain.ts` 顶部调参区（林片 / 石滩 / 内湖 / 光晕的密度与半径）。

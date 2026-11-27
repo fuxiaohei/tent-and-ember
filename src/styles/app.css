@@ -91,6 +91,23 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 时钟与日历之间的竖线 */
+.home_time-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 12px;
+  background: #e4e4e7;
+}
+
+.home_time-date {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .home_toolbar-group {
   display: flex;
   align-items: center;
