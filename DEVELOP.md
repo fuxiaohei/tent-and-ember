@@ -28,7 +28,8 @@ src/
 └── game/
     ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads /
     │                           tileSelection / props / trees / rocks / specimens /
-    │                           terrain（地形词汇 + 总装）/ terrainForest / terrainStone / terrainLake
+    │                           terrain（地形词汇）/ terrainBuild（总装）/
+    │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）

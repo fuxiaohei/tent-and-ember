@@ -10,7 +10,7 @@ import {
   Sprite,
   type Scene,
 } from 'three/webgpu'
-import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { tileCenter, tileKey } from '@src/game/core/hex/coords'
 import {
   facingAt,
   facingYaw,
@@ -43,8 +43,6 @@ export interface SiteLayerDeps {
   readonly sceneTint: SceneTint
   readonly drawTrees: PropLayer['drawTrees']
   readonly treeBatches: TreeBatch[]
-  /** 工地变了：院子列表交给外面重铺土路、范围与画面 */
-  readonly onChanged: (yards: readonly TileCoord[]) => void
 }
 
 export interface SiteMount {
@@ -61,15 +59,17 @@ export interface SiteMount {
 }
 
 export interface SiteLayer {
-  applySites(sites: readonly SiteOnIsland[]): void
-  applyNight(nightness: number): void
+  /** 工地同步：按格 diff，阶段一变就重挂这一格；返回这一趟有没有变 */
+  applySites(sites: readonly SiteOnIsland[]): boolean
+  /** 夜色：火苗色跟着夜深换暖白 */
+  setNightness(nightness: number): void
   animateCamps(): void
   readonly siteViews: Map<string, SiteMount>
   dispose(): void
 }
 
 export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
-  const { scene, sceneTime, sceneTint, drawTrees, treeBatches, onChanged } = deps
+  const { scene, sceneTime, sceneTint, drawTrees, treeBatches } = deps
 
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
@@ -194,7 +194,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
 
   return {
     /** 工地同步：按格 diff，阶段一变就重挂这一格；别的格不动 */
-    applySites(sites: readonly SiteOnIsland[]): void {
+    applySites(sites: readonly SiteOnIsland[]): boolean {
       let changed = false
       const live = new Set<string>()
       for (const site of sites) {
@@ -217,15 +217,11 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         dropSite(key)
         changed = true
       }
-      if (changed) {
-        animateCamps()
-        onChanged(sites.map((site) => site.coord))
-      }
+      return changed
     },
-    applyNight(next: number): void {
+    setNightness(next: number): void {
       nightness = next
       buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
-      animateCamps()
     },
     animateCamps,
     siteViews,

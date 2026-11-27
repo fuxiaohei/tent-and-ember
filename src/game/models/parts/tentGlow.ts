@@ -6,8 +6,7 @@ import { quadSide } from '@src/game/models/kit/light'
 import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
 import { TAU, cross, normalize, type Vec3 } from '@src/game/models/kit/geometry'
-import { C, tentDoorAngle, tentRadius, type TentShape } from './tentRecipe'
-import type { TentSway } from './tentModel'
+import { C, tentDoorAngle, tentRadius, type TentShape, type TentSway } from './tentRecipe'
 
 /** 门洞暖光的颜色：一盏搁在地上的灯透出来的暖黄 */
 export const DOOR_GLOW_TINT = new Color('#ffb066')

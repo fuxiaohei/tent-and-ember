@@ -3,7 +3,7 @@ import { tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { buildMapProps } from '@src/game/core/hex/props'
-import { buildTerrain } from '@src/game/core/hex/terrain'
+import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildCovers } from '@src/game/core/hex/trees'
 
 function propsOf(seed: number) {

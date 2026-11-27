@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { localKey, tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
-import { buildTerrain } from '@src/game/core/hex/terrain'
+import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
 

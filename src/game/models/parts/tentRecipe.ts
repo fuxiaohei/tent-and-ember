@@ -1,5 +1,5 @@
 /**
- * 帐篷的配方与剖面：帆布配色、形状与档位、七档做工表，以及锥面取点。
+ * 帐篷的配方与剖面：帆布配色、形状与档位、七档做工表，以及锥面取点与吃风区间。
  */
 import { Color } from 'three/webgpu'
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
@@ -297,4 +297,21 @@ export function tentPoint(shape: TentShape, angle: number, t: number, out: numbe
     BASE_Y + t * shape.height,
     shape.z + Math.sin(angle) * radius,
   ]
+}
+
+/**
+ * 吃风的两段顶点（索引区间）：
+ * - `canvas` 帆布面（含裙边）—— 整顶帐篷布在风里轻摇，柔度 0.5；
+ * - `roll` 门帘卷 —— 横挂着、只两端系着绳，柔度 1，摆得最开。
+ * 骨架杆、地钉、徽记都钉死。交给调用方去填 `flagFlex`
+ * —— 只有整份几何的组局者才知道顶点总数。
+ */
+export interface TentSway {
+  /** 帆布面的两段：锥面 + 裙边之前的那一截，以及缝在上面的徽记 / 短竖纹 / 补丁 */
+  readonly canvas: readonly { readonly start: number; readonly end: number }[]
+  readonly roll: { readonly start: number; readonly end: number }
+  /** 门洞的半宽（弧度）：门洞暖光按它贴上去，档位各不一样 */
+  readonly doorHalf: number
+  /** 这一档有没有窗（有窗的那两顶，夜里窗里也透光） */
+  readonly window?: 'square' | 'round'
 }

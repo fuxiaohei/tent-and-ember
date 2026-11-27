@@ -324,7 +324,7 @@ export async function createHexGridScene(
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const {
     applySites,
-    applyNight,
+    setNightness,
     animateCamps,
     siteViews,
     dispose: disposeSites,
@@ -334,12 +334,6 @@ export async function createHexGridScene(
     sceneTint,
     drawTrees,
     treeBatches,
-    onChanged: (yards: readonly TileCoord[]): void => {
-      roadYards = yards
-      rebuildRoads()
-      refreshCoverage()
-      render()
-    },
   })
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
@@ -377,8 +371,9 @@ export async function createHexGridScene(
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
     const nightness = nightnessAt(moment.phase, moment.progress)
-    applyNight(nightness)
+    setNightness(nightness)
     renderer.setClearColor(NIGHT_SKY, nightness)
+    animateCamps()
     dayDirty = true
   }
 
@@ -639,7 +634,13 @@ export async function createHexGridScene(
       applyTime(totalGameSeconds)
     },
     setSites(sites: readonly SiteOnIsland[]): void {
-      applySites(sites)
+      if (applySites(sites)) {
+        roadYards = sites.map((site) => site.coord)
+        rebuildRoads()
+        animateCamps()
+        refreshCoverage()
+        render()
+      }
     },
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)

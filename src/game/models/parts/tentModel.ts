@@ -28,6 +28,7 @@ import {
   tentRadius,
   tentVertex,
   type TentShape,
+  type TentSway,
   type TentVariant,
 } from './tentRecipe'
 import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt } from './tentCanvas'
@@ -35,7 +36,7 @@ import { pushEmblem, pushPatch, pushTrim, pushValance } from './tentDecor'
 import { pushWorkWindow } from './tentGlow'
 
 export { tentDoorAngle, tentRadius, tentVertex } from './tentRecipe'
-export type { TentShape, TentVariant } from './tentRecipe'
+export type { TentShape, TentSway, TentVariant } from './tentRecipe'
 export { pushCanvasRoll, pushTentCanvas, pushTentFrame } from './tentFrame'
 export { DOOR_GLOW_TINT, pushTentGlow, pushWindowGlow } from './tentGlow'
 export type { DoorGlowPlacement } from './tentGlow'
@@ -44,23 +45,6 @@ export type { DoorGlowPlacement } from './tentGlow'
  * 帐篷本体：帆布锥 + 一圈垂下的裙边 + 烟口领 + 门口的帘 + 六根支杆（带拉绳与地钉）。
  * 门朝 +z。
  */
-/**
- * 吃风的两段顶点（索引区间）：
- * - `canvas` 帆布面（含裙边）—— 整顶帐篷布在风里轻摇，柔度 0.5；
- * - `roll` 门帘卷 —— 横挂着、只两端系着绳，柔度 1，摆得最开。
- * 骨架杆、地钉、徽记都钉死。交给调用方去填 `flagFlex`
- * —— 只有整份几何的组局者才知道顶点总数。
- */
-export interface TentSway {
-  /** 帆布面的两段：锥面 + 裙边之前的那一截，以及缝在上面的徽记 / 短竖纹 / 补丁 */
-  readonly canvas: readonly { readonly start: number; readonly end: number }[]
-  readonly roll: { readonly start: number; readonly end: number }
-  /** 门洞的半宽（弧度）：门洞暖光按它贴上去，档位各不一样 */
-  readonly doorHalf: number
-  /** 这一档有没有窗（有窗的那两顶，夜里窗里也透光） */
-  readonly window?: 'square' | 'round'
-}
-
 /**
  * 帆布面的柔度：底部压在地上、顶部被中心杆撑着，两头都钉死，**中段**才鼓得起来。
  * 归一化高度过一个正弦鼓包 —— 布面在风里一起一伏，不会整体平移着从腰带里穿出去。

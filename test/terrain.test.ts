@@ -10,12 +10,12 @@ import {
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import {
-  buildTerrain,
   isWaterTerrain,
   TERRAIN_ORDER,
   type Terrain,
   type TerrainMap,
 } from '@src/game/core/hex/terrain'
+import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 
 /** 默认地图：先按 seed 生成地块，再交给地形分布 */
 function terrainOf(seed: number) {
