@@ -1,6 +1,6 @@
 /**
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
- * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `runtime/driver`。
+ * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
 import { Show, createSignal, onCleanup, onMount } from 'solid-js'
 import {
@@ -28,7 +28,7 @@ import {
   type GameDriver,
   type GameEvent,
   type TileSelection,
-} from '@src/runtime/driver'
+} from '@src/game/driver'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'

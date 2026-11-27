@@ -22,7 +22,6 @@ src/
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
 ├── strings/                    界面文案（en.ts 一处写全）
 ├── ui/                         图标 / 自绘下拉 / 季节选项
-├── runtime/driver.ts           驱动层：世界 + 场景 + 循环 + 命令 / 事件
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / DebugBar /
 │                               BuildDock / BuildProgress / TileInfoCard / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
@@ -39,11 +38,12 @@ src/
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel
     │   └── nature/             场景物：treeModel / rockModel
-    └── render/                 材质、场景与表现参数
+    ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene / assetScene / cameraRig
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
         └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /
                                 precipitation / mapMask / lakeShimmer
+    └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
 
 assets.html                     素材页入口
 public/                         favicon 与字体（Baloo 2，OFL）
@@ -52,7 +52,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 ## 约定
 
-- 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`runtime/driver.ts` 是唯一接口，新玩法先加这里。
+- 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。

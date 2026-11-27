@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { createGameDriver, type GameEvent } from '@src/runtime/driver'
+import { createGameDriver, type GameEvent } from '@src/game/driver'
 
 function makeDriver(startSeconds = 0) {
   const events: GameEvent[] = []
