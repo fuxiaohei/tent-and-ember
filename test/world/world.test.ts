@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_STAGE_GAME_SECONDS } from '@src/game/core/balance'
-import { campBuildBlock } from '@src/game/core/construction'
+import {
+  BUILD_STAGE_GAME_SECONDS,
+  GAME_SECONDS_PER_REAL_SECOND,
+} from '@src/game/core/balance'
+import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -75,15 +78,17 @@ describe('游戏世界', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const open = world
       .view()
-      .grid.cells.filter((cell) => campBuildBlock(world.view().tiles.get(cell), false) === null)
+      .grid.cells.filter(
+        (cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null,
+      )
     const first = open[0]!
     const second = open[1]!
 
-    world.input.place = { col: -1, row: -1 }
+    world.input.place = { building: 'base-camp', coord: { col: -1, row: -1 } }
     world.tick()
     expect(world.view().sites).toHaveLength(0)
 
-    world.input.place = first
+    world.input.place = { building: 'base-camp', coord: first }
     world.tick()
     expect(world.view().sites).toHaveLength(1)
     expect(world.view().sites[0]).toMatchObject({
@@ -92,11 +97,50 @@ describe('游戏世界', () => {
       stage: 'foundation',
     })
 
-    world.input.place = second
+    world.input.place = { building: 'base-camp', coord: second }
     world.tick()
     expect(world.view().sites).toHaveLength(1)
 
-    world.input.realSeconds = (BUILD_STAGE_GAME_SECONDS * 2) / (10 * 60)
+    world.input.realSeconds =
+      totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[0]?.stage).toBe('finished')
+  })
+
+  it('伐木场只能落在林子边上，一段 30 分钟，落成后和营地并存', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const tiles = world.view().tiles
+    const spots = world
+      .view()
+      .grid.cells.filter(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )
+    expect(spots.length).toBeGreaterThan(0)
+    const spot = spots[0]!
+    const away = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('lumber-camp', cell, tiles, []) === 'no-trees')
+    expect(away).toBeDefined()
+
+    world.input.place = { building: 'lumber-camp', coord: away! }
+    world.tick()
+    expect(world.view().sites).toHaveLength(0)
+
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+    expect(world.view().sites[0]).toMatchObject({ building: 'lumber-camp', stage: 'foundation' })
+
+    world.input.realSeconds =
+      BUILD_STAGE_GAME_SECONDS['lumber-camp'] / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[0]?.stage).toBe('construction')
+
+    world.input.place = { building: 'base-camp', coord: spot }
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+
+    world.input.realSeconds =
+      BUILD_STAGE_GAME_SECONDS['lumber-camp'] / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
     expect(world.view().sites[0]?.stage).toBe('finished')
   })

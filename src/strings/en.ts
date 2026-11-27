@@ -5,7 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
-import type { CampBlock, SiteStage } from '@src/game/core/construction'
+import type { BuildBlock, SiteStage } from '@src/game/core/construction'
 import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -116,14 +116,15 @@ export const en = {
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
-    /** 不能落营地的原因：键要覆盖所有 CampBlock，漏一个类型检查就报错 */
+    /** 不能落地的原因：键要覆盖所有 BuildBlock，漏一个类型检查就报错 */
     blocked: {
       outside: 'Off the island',
       water: 'Water in the way',
       trees: 'Trees in the way',
       stones: 'Stones in the way',
       occupied: 'Already occupied',
-    } satisfies Record<CampBlock, string>,
+      'no-trees': 'Needs trees next door',
+    } satisfies Record<BuildBlock, string>,
   },
 
   /** 左上角时间栏：时钟 + 倍率 */

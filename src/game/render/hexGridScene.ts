@@ -37,10 +37,16 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
-import { PLACEABLE_BUILDING, facingAt, facingYaw, type SiteStage } from '@src/game/core/construction'
+import {
+  coverageRadiusOf,
+  facingAt,
+  facingYaw,
+  type PlaceableBuilding,
+  type SiteStage,
+} from '@src/game/core/construction'
+import { coverageCells } from '@src/game/core/hex/coverage'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
-import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -63,6 +69,7 @@ import {
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
+import { buildCoverageOutline } from '@src/game/render/coverageOutline'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
@@ -116,6 +123,14 @@ const BUBBLE_ANCHOR_Y = 1.25
 const GHOST_OK_COLOR = '#8fc46a'
 const GHOST_BLOCKED_COLOR = '#d97a6c'
 const GHOST_OPACITY = 0.62
+/** 服务范围虚线的颜色：放置与选中同一套 */
+const COVERAGE_COLOR = '#7d8c76'
+/** 范围虚线：条宽 / 段长 / 间隔按屏幕像素定，缩放时屏幕上的粗细不变 */
+const COVERAGE_BAND_PX = 2
+const COVERAGE_DASH_PX = 6
+const COVERAGE_GAP_PX = 5
+/** 虚线压在网格线之上、选中描边之下 */
+const COVERAGE_Y = 0.02
 /** 白天火苗的本色（夜里换成更亮的暖白） */
 const DAY_FLAME = new Color('#ffffff')
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
@@ -134,15 +149,17 @@ const DRAG_THRESHOLD_PX = 4
 
 export type CameraMode = 'pan' | 'rotate'
 
-/** 放置模式：场景只拿判定给虚影上色，规则一行都不在这儿 */
+/** 放置模式：场景只拿判定给虚影上色、按 id 取几何与范围，规则一行都不在这儿 */
 export interface BuildMode {
+  /** 正在落哪一座：虚影取它的几何与朝向，覆盖范围按它的半径 */
+  readonly building: PlaceableBuilding
   readonly canPlace: (coord: TileCoord) => boolean
 }
 
 /** 场景要画的一座建筑：在哪一格、画到哪一步（阶段由世界读模型算好） */
 export interface SiteOnIsland {
   readonly coord: TileCoord
-  readonly building: BuildingId
+  readonly building: PlaceableBuilding
   readonly stage: SiteStage
 }
 
@@ -369,6 +386,8 @@ export async function createHexGridScene(
   )
   selectedRing.visible = false
   scene.add(selectedRing)
+  /** 选中格：覆盖范围跟着它走 */
+  let selectedCoord: TileCoord | null = null
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
   const propGeometries: BufferGeometry[] = []
@@ -439,7 +458,7 @@ export async function createHexGridScene(
     scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
   }
 
-  // —— 营地：地基 / 骨架 / 建成三态；同一时刻最多一座 ——
+  // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
   const fireHaloMaterial = createFireHaloMaterial()
@@ -449,7 +468,7 @@ export async function createHexGridScene(
     readonly geometries: BufferGeometry[]
     readonly flames: Mesh[]
     readonly halos: { readonly sprite: Sprite; readonly size: number }[]
-    readonly building: BuildingId
+    readonly building: PlaceableBuilding
     readonly stage: SiteStage
     /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
     trees: TreeBatch | null
@@ -593,6 +612,7 @@ export async function createHexGridScene(
     }
     if (changed) {
       animateCamps()
+      refreshCoverage()
       render()
     }
   }
@@ -605,50 +625,108 @@ export async function createHexGridScene(
     depthWrite: false,
     side: DoubleSide,
   })
-  const ghost = new Mesh(new BufferGeometry(), ghostMaterial)
+  const emptyGhost = new BufferGeometry()
+  const ghost = new Mesh(emptyGhost, ghostMaterial)
   ghost.visible = false
   ghost.renderOrder = 2
   scene.add(ghost)
-  let buildMode: BuildMode | null = null
-  let ghostReady = false
+  /** 当前放置状态；`null` = 不在放置 */
+  let placement: BuildMode | null = null
+  /** 悬停格：放置模式下虚影与范围跟着它 */
   let hovered: TileCoord | null = null
+  /** 虚影几何：每座一份，第一次放它时建，其余件用不上当场放掉 */
+  const ghostBodies = new Map<PlaceableBuilding, BufferGeometry>()
 
-  /**
-   * 虚影几何只在第一次进放置模式时建；其余件用不上，当场放掉。
-   *
-   * 能放的只有基础营地（`placeCamp` 那一条命令），所以这里钉住这一座。
-   */
-  const mountGhost = (): void => {
-    if (ghostReady) return
-    ghostReady = true
-    ghost.geometry.dispose()
-    const parts = BUILDINGS[PLACEABLE_BUILDING].finished().parts
-    ghost.geometry = parts.body
+  const ghostBodyOf = (building: PlaceableBuilding): BufferGeometry => {
+    const cached = ghostBodies.get(building)
+    if (cached !== undefined) return cached
+    const parts = BUILDINGS[building].finished().parts
     for (const part of [parts.shadow, parts.doorGlow, parts.flame, parts.glow]) {
       part?.dispose()
     }
+    ghostBodies.set(building, parts.body)
+    return parts.body
   }
 
   const placeGhost = (coord: TileCoord | null): void => {
-    if (buildMode === null || coord === null) {
+    if (placement === null || coord === null) {
       ghost.visible = false
       return
     }
-    ghostMaterial.color.set(buildMode.canPlace(coord) ? GHOST_OK_COLOR : GHOST_BLOCKED_COLOR)
+    ghost.geometry = ghostBodyOf(placement.building)
+    ghostMaterial.color.set(placement.canPlace(coord) ? GHOST_OK_COLOR : GHOST_BLOCKED_COLOR)
     const center = tileCenter(coord.col, coord.row)
     ghost.position.set(center.x, 0, center.z)
-    ghost.rotation.y = facingYaw(facingAt(coord, PLACEABLE_BUILDING))
+    ghost.rotation.y = facingYaw(facingAt(coord, placement.building))
     ghost.visible = true
   }
 
-  const applyBuildMode = (mode: BuildMode | null): void => {
-    buildMode = mode
-    if (mode === null) {
-      ghost.visible = false
-    } else {
-      mountGhost()
-      placeGhost(hovered)
+  // —— 服务范围的虚线：选中带范围的建筑，或正在放置它时显示 ——
+  const coverageMaterial = new MeshBasicMaterial({
+    color: COVERAGE_COLOR,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    side: DoubleSide,
+  })
+  const coverage = new Mesh(new BufferGeometry(), coverageMaterial)
+  coverage.visible = false
+  coverage.renderOrder = 2
+  scene.add(coverage)
+
+  /** 这一刻该画哪一圈范围；虚影与选中各自一格，虚影优先 */
+  const coverageSource = (): { center: TileCoord; radius: number } | null => {
+    if (placement !== null) {
+      if (hovered === null) return null
+      const radius = coverageRadiusOf(placement.building)
+      return radius === null ? null : { center: hovered, radius }
     }
+    if (selectedCoord === null) return null
+    const site = siteViews.get(tileKey(selectedCoord))
+    if (site === undefined || site.stage !== 'finished') return null
+    const radius = coverageRadiusOf(site.building)
+    return radius === null ? null : { center: selectedCoord, radius }
+  }
+
+  /** 上一圈范围的身份：格心 + 半径 + 缩放不变就不重铺 */
+  let shownCoverage = ''
+
+  /** 重铺虚线几何：范围或缩放一变，世界单位就变了 */
+  function refreshCoverage(): void {
+    const source = coverageSource()
+    if (source === null) {
+      shownCoverage = ''
+      coverage.visible = false
+      return
+    }
+    const key = `${tileKey(source.center)}|${source.radius}|${rig.view.zoom}`
+    coverage.visible = true
+    if (key === shownCoverage) return
+    shownCoverage = key
+    const cells = coverageCells(source.center, source.radius, tiles)
+    coverage.geometry.dispose()
+    coverage.geometry = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        buildCoverageOutline(
+          cells,
+          bandWorld(COVERAGE_BAND_PX),
+          bandWorld(COVERAGE_DASH_PX),
+          bandWorld(COVERAGE_GAP_PX),
+          COVERAGE_Y,
+        ),
+        3,
+      ),
+    )
+  }
+
+  /** 进 / 出放置模式：虚影与范围一起跟着换 */
+  const applyBuildMode = (next: BuildMode | null): void => {
+    placement = next
+    // 退出时清掉悬停格：下次进来等鼠标落到地图上再画，别停在旧位置
+    if (next === null) hovered = null
+    placeGhost(hovered)
+    refreshCoverage()
     render()
   }
 
@@ -765,6 +843,7 @@ export async function createHexGridScene(
 
   /** 选中格描边挪到这一格；`null` 收起 */
   const placeSelected = (coord: TileCoord | null): void => {
+    selectedCoord = coord
     if (coord === null) {
       selectedRing.visible = false
       return
@@ -826,10 +905,11 @@ export async function createHexGridScene(
   }
 
   const onPointerMove = (event: PointerEvent): void => {
-    // 放置模式：不按键也跟着鼠标画虚影
-    if (buildMode !== null && drag === null) {
+    // 放置模式：不按键也跟着鼠标画虚影与覆盖范围
+    if (placement !== null && drag === null) {
       hovered = tileAtPointer(event.clientX, event.clientY)
       placeGhost(hovered)
+      refreshCoverage()
       render()
       return
     }
@@ -859,7 +939,7 @@ export async function createHexGridScene(
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
     if (moved) return
-    if (buildMode !== null) {
+    if (placement !== null) {
       const coord = tileAtPointer(startX, startY)
       if (coord !== null) options.onPlace?.(coord)
       return
@@ -875,9 +955,10 @@ export async function createHexGridScene(
 
   /** 指针离开画布：虚影跟着收起来，别停在最后一格上 */
   const onPointerLeave = (): void => {
-    if (buildMode === null) return
+    if (placement === null) return
     hovered = null
     ghost.visible = false
+    refreshCoverage()
     render()
   }
 
@@ -885,6 +966,7 @@ export async function createHexGridScene(
     event.preventDefault()
     rig.zoomByWheel(event.deltaY)
     rebuildSelectedRing()
+    refreshCoverage()
     render()
     notifyZoom()
   }
@@ -934,6 +1016,7 @@ export async function createHexGridScene(
     },
     setSelected(coord: TileCoord | null): void {
       placeSelected(coord)
+      refreshCoverage()
       render()
     },
     anchorOf(coord: TileCoord): { x: number; y: number } {
@@ -1004,6 +1087,7 @@ export async function createHexGridScene(
     resetView(): void {
       rig.reset()
       rebuildSelectedRing()
+      refreshCoverage()
       render()
       notifyZoom()
     },
@@ -1018,8 +1102,11 @@ export async function createHexGridScene(
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       for (const key of [...siteViews.keys()]) dropSite(key)
-      ghost.geometry.dispose()
+      emptyGhost.dispose()
+      for (const body of ghostBodies.values()) body.dispose()
       ghostMaterial.dispose()
+      coverage.geometry.dispose()
+      coverageMaterial.dispose()
       buildingMaterials.body.dispose()
       buildingMaterials.shadow.dispose()
       buildingMaterials.doorGlow.dispose()

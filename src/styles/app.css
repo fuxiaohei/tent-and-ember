@@ -566,14 +566,28 @@ button {
   padding: 16px 16px 18px;
   border: 1px solid transparent;
   border-radius: 12px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
 }
 
-.home_build-item:hover {
+.home_build-item:not(:disabled):hover {
   border-color: #d4d4d8;
   background: #ffffff;
+}
+
+/* 还没开放建造的几座：点不动，也不跟着亮 */
+.home_build-item:disabled {
+  cursor: default;
+}
+
+.home_build-item[aria-pressed='true'],
+.home_build-item[aria-pressed='true']:hover {
+  border-color: #a1a1aa;
+  background: #f4f4f5;
 }
 
 .home_build-divider {

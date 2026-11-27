@@ -4,6 +4,7 @@
  */
 import { Show, createSignal, onCleanup, onMount } from 'solid-js'
 import { START_GAME_SECONDS } from '@src/game/core/balance'
+import type { PlaceableBuilding } from '@src/game/core/construction'
 import {
   DEFAULT_SPEED,
   calendarAt,
@@ -77,9 +78,9 @@ export function HomeView() {
   /** 上一帧日历报的季节：变了就是换季，画面跟着淡过去 */
   let calendarSeason: SeasonKind = DEFAULT_SEASON
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
-  /** 是否在放置营地 */
-  const [placing, setPlacing] = createSignal(false)
-  /** 已经有一座营地（含在建）：建造按钮置灰 */
+  /** 正在放置哪一座；`null` = 不在放置模式 */
+  const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
+  /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
   const [campBuilt, setCampBuilt] = createSignal(false)
   /** 不能建造的提示气泡；同一时间只留一条 */
   const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
@@ -103,9 +104,9 @@ export function HomeView() {
       case 'scene-failed':
         setFailure(strings.render.unsupported)
         break
-      case 'camp-placed':
-        setPlacing(false)
-        setCampBuilt(true)
+      case 'building-placed':
+        setPlacing(null)
+        if (event.building === 'base-camp') setCampBuilt(true)
         break
       case 'build-blocked': {
         const at = driver?.anchorOf(event.coord)
@@ -140,7 +141,8 @@ export function HomeView() {
       pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
-    if ((view.sites.length > 0) !== campBuilt()) setCampBuilt(view.sites.length > 0)
+    const hasCamp = view.sites.some((site) => site.building === 'base-camp')
+    if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
     // 工地进度环：还差最后一步就收起；每帧重投影，镜头移动时跟着格子
     const active = view.sites.find((site) => site.stage !== 'finished')
     if (active === undefined) {
@@ -181,9 +183,8 @@ export function HomeView() {
     setSpeed(initial.speed)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || !placing()) return
-      setPlacing(false)
-      driver?.setPlacing(false)
+      if (event.key !== 'Escape' || placing() === null) return
+      cancelPlacing()
     }
     window.addEventListener('keydown', onKeyDown)
     onCleanup(() => {
@@ -229,12 +230,22 @@ export function HomeView() {
     setSpeed(driver.speed())
   }
 
-  /** 建造按钮：进 / 出放置模式；营地已经有一座就不再进 */
+  /** 进放置模式：地图上跟着鼠标画这一座的虚影与服务范围 */
+  const startPlacing = (building: PlaceableBuilding): void => {
+    setPlacing(building)
+    driver?.setPlacing(building)
+  }
+
+  const cancelPlacing = (): void => {
+    setPlacing(null)
+    driver?.setPlacing(null)
+  }
+
+  /** 建造卡：进 / 出营地的放置模式 */
   const toggleBuild = (): void => {
     if (campBuilt()) return
-    const next = !placing()
-    setPlacing(next)
-    driver?.setPlacing(next)
+    if (placing() === 'base-camp') cancelPlacing()
+    else startPlacing('base-camp')
   }
 
   return (
@@ -255,6 +266,7 @@ export function HomeView() {
           campBuilt={campBuilt()}
           placing={placing()}
           onToggle={toggleBuild}
+          onPick={startPlacing}
         />
         <DebugBar
           stats={stats()}

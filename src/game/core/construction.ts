@@ -1,23 +1,31 @@
 /**
- * 建造规则：哪一格能落营地、落下去之后画到哪一步、朝向是哪一档。
+ * 建造规则：哪一格能落哪一座、落下去之后画到哪一步、朝向是哪一档、服务范围铺到哪儿。
  *
- * 世界只存「哪一格、什么时候动工」；阶段由当前游戏时间现算，所以暂停自然冻住、
+ * 世界只存「哪一格、哪一座、什么时候动工」；阶段由当前游戏时间现算，所以暂停自然冻住、
  * 倍率自然快进，不需要逐帧推进的系统。
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { BUILD_STAGE_GAME_SECONDS, BUILD_TOTAL_GAME_SECONDS } from '@src/game/core/balance'
-import type { TileCoord } from '@src/game/core/hex/coords'
+import {
+  BUILD_COVERAGE_TILES,
+  BUILD_STAGE_COUNT,
+  BUILD_STAGE_GAME_SECONDS,
+} from '@src/game/core/balance'
+import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
-import type { TileInfo } from '@src/game/core/hex/tiles'
+import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
-/**
- * 这一版「放置」只造这一座：`placeCamp` 那一条命令、画面上的虚影都读它。
- * 往 BuildDock 加第二座时改这里，别在两边各写一遍 id。
- */
-export const PLACEABLE_BUILDING: BuildingId = 'base-camp'
+/** 这一版能落地的两座：营地与伐木场 */
+export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp'] as const
+
+export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
+
+/** 这座建筑能不能落：建造菜单按它决定点不点得动 */
+export function isPlaceable(building: BuildingId): building is PlaceableBuilding {
+  return (PLACEABLE_BUILDINGS as readonly BuildingId[]).includes(building)
+}
 
 /** 工地上的三态：地基 → 立骨架 → 建成 */
 export type SiteStage = 'foundation' | 'construction' | 'finished'
@@ -33,35 +41,82 @@ export const FACING_YAW = Math.PI / 3
 
 /** 一座建筑：记格子、哪一座、动工时刻；阶段全部派生 */
 export interface BuildSite {
-  readonly building: BuildingId
+  readonly building: PlaceableBuilding
   readonly coord: TileCoord
   /** 动工时的游戏总秒数 */
   readonly startedAt: number
 }
 
-/** 不能落营地的原因（顺序即提示优先级：先看地，再看地上有什么，最后看占没占） */
-export type CampBlock = 'outside' | 'water' | 'trees' | 'stones' | 'occupied'
+/** 一次落地请求：壳点地图时填给世界 */
+export interface PlaceRequest {
+  readonly building: PlaceableBuilding
+  readonly coord: TileCoord
+}
 
 /**
- * 这一格为什么不能落营地；能落返回 `null`。
- *
- * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面、地图外、
- * 已经有营地（这一版只允许一座）都不能。
+ * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，最后看够不够格）。
+ * `no-trees` = 伐木场离林子太远。
  */
-export function campBuildBlock(tile: TileInfo | undefined, occupied: boolean): CampBlock | null {
+export type BuildBlock =
+  | 'outside'
+  | 'water'
+  | 'trees'
+  | 'stones'
+  | 'occupied'
+  | 'no-trees'
+
+/**
+ * 这一格为什么落不下这一座；能落返回 `null`。
+ *
+ * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖；
+ * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林。
+ */
+export function buildBlock(
+  building: PlaceableBuilding,
+  coord: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+): BuildBlock | null {
+  const tile = tiles.get(coord)
   if (tile === undefined || !tile.inside) return 'outside'
   if (isWaterTerrain(tile.terrain)) return 'water'
-  if (tile.element === 'dense-forest' || tile.element === 'sparse-forest') return 'trees'
-  if (tile.element === 'many-stones' || tile.element === 'few-stones') return 'stones'
-  if (occupied) return 'occupied'
+  if (isForestElement(tile.element)) return 'trees'
+  if (isStoneElement(tile.element)) return 'stones'
+  if (sites.some((site) => sameCoord(site.coord, coord))) return 'occupied'
+  if (building === 'base-camp' && sites.some((site) => site.building === 'base-camp')) {
+    return 'occupied'
+  }
+  if (building === 'lumber-camp' && !treesAround(coord, tiles)) return 'no-trees'
   return null
+}
+
+/** 六邻里有没有林子：伐木场得挨着树 */
+function treesAround(coord: TileCoord, tiles: TileMap): boolean {
+  return neighbors(coord.col, coord.row).some((next) =>
+    isForestElement(tiles.get(next)?.element),
+  )
+}
+
+/** 这一座造一段要多少游戏秒 */
+export function stageGameSecondsOf(building: PlaceableBuilding): number {
+  return BUILD_STAGE_GAME_SECONDS[building]
+}
+
+/** 这一座从动工到建成要多少游戏秒：两段 */
+export function totalGameSecondsOf(building: PlaceableBuilding): number {
+  return stageGameSecondsOf(building) * BUILD_STAGE_COUNT
+}
+
+/** 这一座的服务半径（格）；没有覆盖范围的建筑返回 `null` */
+export function coverageRadiusOf(building: PlaceableBuilding): number | null {
+  return BUILD_COVERAGE_TILES[building] ?? null
 }
 
 /** 这一刻这一座画到哪一步了 */
 export function stageAt(site: BuildSite, now: number): SiteStage {
   const elapsed = now - site.startedAt
-  if (elapsed < BUILD_STAGE_GAME_SECONDS) return 'foundation'
-  if (elapsed < BUILD_TOTAL_GAME_SECONDS) return 'construction'
+  if (elapsed < stageGameSecondsOf(site.building)) return 'foundation'
+  if (elapsed < totalGameSecondsOf(site.building)) return 'construction'
   return 'finished'
 }
 
@@ -69,7 +124,7 @@ export function stageAt(site: BuildSite, now: number): SiteStage {
 export function progressAt(site: BuildSite, now: number): number {
   const elapsed = now - site.startedAt
   if (!(elapsed > 0)) return 0
-  return Math.min(elapsed / BUILD_TOTAL_GAME_SECONDS, 1)
+  return Math.min(elapsed / totalGameSecondsOf(site.building), 1)
 }
 
 /**

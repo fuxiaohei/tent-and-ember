@@ -1,68 +1,111 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_STAGE_GAME_SECONDS, BUILD_TOTAL_GAME_SECONDS } from '@src/game/core/balance'
+import { BUILD_STAGE_GAME_SECONDS } from '@src/game/core/balance'
 import {
   SITE_STAGES,
-  campBuildBlock,
+  buildBlock,
   facingAt,
   progressAt,
   stageAt,
+  totalGameSecondsOf,
   type BuildSite,
+  type PlaceableBuilding,
 } from '@src/game/core/construction'
+import { tileKey } from '@src/game/core/hex/coords'
+import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
-const site = (startedAt: number): BuildSite => ({
-  building: 'base-camp',
-  coord: { col: 1, row: 2 },
-  startedAt,
-})
+const FLAT: TileInfo = { inside: true, terrain: 'flat' }
+const FOREST: TileInfo = { inside: true, terrain: 'forest', element: 'dense-forest' }
 
-describe('营地建造规则', () => {
-  it('陆地空地能落；水面、树林、石滩、图外与已有营地各有原因', () => {
-    const flat = { inside: true, terrain: 'flat' } as const
-    expect(campBuildBlock(flat, false)).toBeNull()
-    expect(campBuildBlock({ inside: true, terrain: 'lake' }, false)).toBe('water')
-    expect(campBuildBlock({ inside: true, terrain: 'deeplake' }, false)).toBe('water')
-    expect(campBuildBlock({ inside: true, terrain: 'forest', element: 'dense-forest' }, false)).toBe(
-      'trees',
-    )
-    expect(campBuildBlock({ inside: true, terrain: 'grass', element: 'sparse-forest' }, false)).toBe(
-      'trees',
-    )
-    expect(campBuildBlock({ inside: true, terrain: 'rocky', element: 'many-stones' }, false)).toBe(
-      'stones',
-    )
-    expect(campBuildBlock({ inside: true, terrain: 'gravel', element: 'few-stones' }, false)).toBe(
-      'stones',
-    )
-    expect(campBuildBlock({ inside: false, terrain: 'flat' }, false)).toBe('outside')
-    expect(campBuildBlock(undefined, false)).toBe('outside')
-    expect(campBuildBlock(flat, true)).toBe('occupied')
+/** 只登记几格的地图；没登记的格子当作图外 */
+function tilesOf(cells: Record<string, TileInfo>): TileMap {
+  return { get: (coord) => cells[tileKey(coord)] }
+}
+
+const site = (
+  building: PlaceableBuilding,
+  startedAt: number,
+  coord = { col: 1, row: 2 },
+): BuildSite => ({ building, coord, startedAt })
+
+describe('建造规则', () => {
+  it('空地上能落；水面、树林、石滩、图外与已占的格子各有原因', () => {
+    const tiles = tilesOf({
+      '1,1': FLAT,
+      '2,1': { inside: true, terrain: 'lake' },
+      '3,1': { inside: true, terrain: 'forest', element: 'dense-forest' },
+      '4,1': { inside: true, terrain: 'rocky', element: 'many-stones' },
+    })
+    expect(buildBlock('base-camp', { col: 1, row: 1 }, tiles, [])).toBeNull()
+    expect(buildBlock('base-camp', { col: 2, row: 1 }, tiles, [])).toBe('water')
+    expect(buildBlock('base-camp', { col: 3, row: 1 }, tiles, [])).toBe('trees')
+    expect(buildBlock('base-camp', { col: 4, row: 1 }, tiles, [])).toBe('stones')
+    expect(buildBlock('base-camp', { col: 9, row: 9 }, tiles, [])).toBe('outside')
+    expect(
+      buildBlock('base-camp', { col: 1, row: 1 }, tiles, [
+        site('lumber-camp', 0, { col: 1, row: 1 }),
+      ]),
+    ).toBe('occupied')
   })
 
-  it('阶段按动工时刻派生：地基一小时 → 骨架一小时 → 建成', () => {
-    const started = site(100)
-    expect(stageAt(started, 100)).toBe('foundation')
-    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS - 1)).toBe('foundation')
-    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS)).toBe('construction')
-    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2 - 1)).toBe('construction')
-    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2)).toBe('finished')
+  it('营地只许一座，伐木场可以并排摆', () => {
+    const tiles = tilesOf({
+      '1,1': FLAT,
+      '1,3': FLAT,
+      '1,5': FLAT,
+      '2,1': FOREST,
+      '2,3': FOREST,
+      '2,5': FOREST,
+    })
+    const camp = site('base-camp', 0, { col: 1, row: 1 })
+    expect(buildBlock('base-camp', { col: 1, row: 3 }, tiles, [camp])).toBe('occupied')
+    expect(buildBlock('lumber-camp', { col: 1, row: 3 }, tiles, [camp])).toBeNull()
+
+    const lumber = site('lumber-camp', 0, { col: 1, row: 3 })
+    const built = [camp, lumber]
+    expect(buildBlock('lumber-camp', { col: 1, row: 5 }, tiles, built)).toBeNull()
+    expect(buildBlock('lumber-camp', { col: 1, row: 3 }, tiles, built)).toBe('occupied')
+  })
+
+  it('伐木场六邻里得有一格林子，离得太远落不下去', () => {
+    const far = tilesOf({ '1,1': FLAT })
+    expect(buildBlock('lumber-camp', { col: 1, row: 1 }, far, [])).toBe('no-trees')
+    // 隔一格有树不算边上
+    const near = tilesOf({ '1,1': FLAT, '3,1': FOREST })
+    expect(buildBlock('lumber-camp', { col: 1, row: 1 }, near, [])).toBe('no-trees')
+    const beside = tilesOf({ '1,1': FLAT, '2,1': FOREST })
+    expect(buildBlock('lumber-camp', { col: 1, row: 1 }, beside, [])).toBeNull()
+  })
+})
+
+describe('建造时长与阶段', () => {
+  it('营地一段 10 分钟、伐木场一段 30 分钟，各自走到建成', () => {
+    const camp = site('base-camp', 100)
+    const lumber = site('lumber-camp', 100)
+    expect(stageAt(camp, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'])).toBe('construction')
+    expect(stageAt(lumber, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'])).toBe('foundation')
+    expect(stageAt(lumber, 100 + BUILD_STAGE_GAME_SECONDS['lumber-camp'])).toBe('construction')
+    expect(stageAt(lumber, 100 + totalGameSecondsOf('lumber-camp'))).toBe('finished')
+    expect(stageAt(camp, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'] - 1)).toBe('foundation')
   })
 
   it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {
-    const started = site(100)
+    const started = site('base-camp', 100)
+    const total = totalGameSecondsOf('base-camp')
     const seen = [
       stageAt(started, started.startedAt),
-      stageAt(started, started.startedAt + BUILD_STAGE_GAME_SECONDS),
-      stageAt(started, started.startedAt + BUILD_TOTAL_GAME_SECONDS),
+      stageAt(started, started.startedAt + total / 2),
+      stageAt(started, started.startedAt + total),
     ]
     expect(seen).toEqual([...SITE_STAGES])
   })
 
-  it('进度按两段合起来算：一小时一半，建成钉在 1，时钟回跳归零', () => {
-    const started = site(100)
+  it('进度按两段合起来算：一半一档，建成钉在 1，时钟回跳归零', () => {
+    const started = site('lumber-camp', 100)
+    const total = totalGameSecondsOf('lumber-camp')
     expect(progressAt(started, 100)).toBe(0)
-    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS)).toBeCloseTo(0.5)
-    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2)).toBe(1)
-    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 5)).toBe(1)
+    expect(progressAt(started, 100 + total / 2)).toBeCloseTo(0.5)
+    expect(progressAt(started, 100 + total)).toBe(1)
+    expect(progressAt(started, 100 + total * 5)).toBe(1)
     expect(progressAt(started, 50)).toBe(0)
   })
 

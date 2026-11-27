@@ -26,7 +26,7 @@ src/
 │                               BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
-    ├── core/hex/               coords / grid / mapShape / terrain / tiles /
+    ├── core/hex/               coords / grid / mapShape / terrain / tiles / coverage /
     │                           tileSelection / props / trees / rocks / specimens
     ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
@@ -41,6 +41,7 @@ src/
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene / assetScene / cameraRig
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
+        ├── 覆盖范围             coverageOutline（范围边缘的虚线几何）
         └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /
                                 precipitation / mapMask / lakeShimmer
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
@@ -54,7 +55,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 - 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
-- 数值只住 `core/balance.ts`：时间流速与日历、建造时长、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。
+- 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
@@ -71,7 +72,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：时长在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS`），规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`。
+- 建造：时长与服务半径在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf`），范围内有哪些格在 `core/hex/coverage.ts`，三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有。
 - 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。

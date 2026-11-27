@@ -1,16 +1,17 @@
 /**
- * 数值表：**调平衡会改的数字**都住这里 —— 时间流速与日历 / 建造时长 / 地块规模与种子 /
- * 每格树石数量 / 林地、石滩、内湖的构成比例。
+ * 数值表：**调平衡会改的数字**都住这里 —— 时间流速与日历 / 建造时长与服务半径 /
+ * 地块规模与种子 / 每格树石数量 / 林地、石滩、内湖的构成比例。
  *
  * 边界：只收「改一个数，节奏或画面比例就变」的量。算法内部阈值（半径 / 噪声 / 盐值 /
  * 评分 / 重试）、表现时长（淡入淡出）、配色与几何留在各自模块。
  *
  * 两条规矩：
  * - 单位写进名字：游戏秒 `*GameSeconds`，现实秒 `*Seconds` —— 两套时钟别混；
- * - 派生值就地算（`BUILD_TOTAL_GAME_SECONDS`），不手写第二遍。
+ * - 派生值就地算（`BUILD_STAGE_GAME_SECONDS[building] * BUILD_STAGE_COUNT`），不手写第二遍。
  *
  * 只产出数据，不依赖 three / DOM。
  */
+import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 
@@ -30,14 +31,19 @@ export const START_GAME_SECONDS = 8 * 3600
 
 // —— 建造 ——
 
-/** 地基 / 骨架各一段：10 游戏分钟（1× 下 1 现实秒） */
-export const BUILD_STAGE_GAME_SECONDS = 10 * 60
+/** 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，伐木场 30 分钟（1× 下 1 秒 = 10 分钟） */
+export const BUILD_STAGE_GAME_SECONDS: Readonly<Record<PlaceableBuilding, number>> = {
+  'base-camp': 10 * 60,
+  'lumber-camp': 30 * 60,
+}
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
 
-/** 从动工到建成：两段（派生，别手写 7200） */
-export const BUILD_TOTAL_GAME_SECONDS = BUILD_STAGE_GAME_SECONDS * BUILD_STAGE_COUNT
+/** 每座建筑的服务半径（六边格数）；没登记的建筑没有覆盖范围 */
+export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
+  'lumber-camp': 4,
+}
 
 // —— 地块 ——
 

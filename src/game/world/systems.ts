@@ -2,7 +2,7 @@
  * 世界的系统与顺序。
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
-import { PLACEABLE_BUILDING, campBuildBlock } from '@src/game/core/construction'
+import { buildBlock } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { HostInput, Sites, Tiles, Time } from '@src/game/world/schema'
 
@@ -32,13 +32,13 @@ export const advanceTime = System(
 )
 
 /**
- * 落一座营地：读完 `place` 就地清空；不能造就当没点。
+ * 落一座建筑：读完 `place` 就地清空；不能造就当没点。
  *
- * 规则在 `core/construction.ts`：陆地、无树石、还没营地。阶段与进度不存，
- * 读模型按动工时刻现算。
+ * 规则在 `core/construction.ts`（`buildBlock`）：地、树石、占地，伐木场还要求挨着林子。
+ * 阶段与进度不存，读模型按动工时刻现算。
  */
-export const placeCamp = System(
-  'Game/PlaceCamp',
+export const placeBuilding = System(
+  'Game/PlaceBuilding',
   {
     resources: {
       tiles: readResource(Tiles),
@@ -48,16 +48,18 @@ export const placeCamp = System(
     services: { input: service(HostInput) },
   },
   ({ resources, services }) => {
-    const coord = services.input.place
-    if (coord === undefined) return
+    const request = services.input.place
+    if (request === undefined) return
     services.input.place = undefined
     const sites = resources.sites.get()
-    if (campBuildBlock(resources.tiles.get().get(coord), sites.length > 0) !== null) return
+    if (buildBlock(request.building, request.coord, resources.tiles.get(), sites) !== null) {
+      return
+    }
     resources.sites.set([
       ...sites,
-      { building: PLACEABLE_BUILDING, coord, startedAt: resources.time.get().seconds },
+      { building: request.building, coord: request.coord, startedAt: resources.time.get().seconds },
     ])
   },
 )
 
-export const gameSchedule = schedule(advanceTime, placeCamp)
+export const gameSchedule = schedule(advanceTime, placeBuilding)

@@ -2,9 +2,10 @@
  * 底部居中的建造区：营地建成前是一张 Base camp 的建造卡；
  * 建成后收成一个 Build 按钮，点开是建造选择框 —— 分页在框底，一页几张小画。
  *
- * 放置模式的提示挂在卡片上方：点地图落位，Esc 退出。
+ * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  */
 import { For, Show, createSignal, type Component } from 'solid-js'
+import { isPlaceable, type PlaceableBuilding } from '@src/game/core/construction'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { strings } from '@src/strings'
 import { IconHammer, type IconProps } from '@src/ui/icons'
@@ -19,8 +20,12 @@ import {
 
 interface BuildDockProps {
   readonly campBuilt: boolean
-  readonly placing: boolean
+  /** 正在落哪一座；`null` = 不在放置模式 */
+  readonly placing: PlaceableBuilding | null
+  /** 建造卡：进 / 出放置营地 */
   readonly onToggle: () => void
+  /** 建造菜单里点了一座 */
+  readonly onPick: (building: PlaceableBuilding) => void
 }
 
 /** 建造菜单的两个分页 */
@@ -49,9 +54,13 @@ const TABS: readonly MenuTab[] = ['gathering', 'home']
 export function BuildDock(props: BuildDockProps) {
   const [menuOpen, setMenuOpen] = createSignal(false)
   const [tab, setTab] = createSignal<MenuTab>('gathering')
+  const pick = (building: PlaceableBuilding): void => {
+    setMenuOpen(false)
+    props.onPick(building)
+  }
   return (
     <div class="home_build" role="group" aria-label={strings.build.label}>
-      <Show when={props.placing}>
+      <Show when={props.placing !== null}>
         <span class="home_build-hint">
           {strings.build.hint} · {strings.build.cancel}
         </span>
@@ -76,7 +85,15 @@ export function BuildDock(props: BuildDockProps) {
                           <Show when={index() > 0}>
                             <span class="home_build-divider" aria-hidden="true" />
                           </Show>
-                          <div class="home_build-item">
+                          <button
+                            type="button"
+                            class="home_build-item"
+                            disabled={!isPlaceable(id)}
+                            aria-pressed={props.placing === id}
+                            onClick={() => {
+                              if (isPlaceable(id)) pick(id)
+                            }}
+                          >
                             <span class="home_build-icon">
                               <Mark size={48} />
                             </span>
@@ -84,7 +101,7 @@ export function BuildDock(props: BuildDockProps) {
                             <span class="home_build-item-blurb">
                               {strings.build.menu.blurb[id]}
                             </span>
-                          </div>
+                          </button>
                         </>
                       )
                     }}
@@ -124,9 +141,9 @@ export function BuildDock(props: BuildDockProps) {
         <button
           type="button"
           class="home_build-card"
-          classList={{ 'home_build-card-active': props.placing }}
-          aria-pressed={props.placing}
-          title={props.placing ? strings.build.cancel : strings.build.start}
+          classList={{ 'home_build-card-active': props.placing === 'base-camp' }}
+          aria-pressed={props.placing === 'base-camp'}
+          title={props.placing === 'base-camp' ? strings.build.cancel : strings.build.start}
           onClick={props.onToggle}
         >
           <span class="home_build-icon">

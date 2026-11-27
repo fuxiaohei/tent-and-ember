@@ -26,6 +26,16 @@ export interface TileInfo {
   readonly element?: GroundElement
 }
 
+/** 树林元素：密林 / 疏林，格子上立着树 */
+export function isForestElement(element: GroundElement | undefined): boolean {
+  return element === 'dense-forest' || element === 'sparse-forest'
+}
+
+/** 石滩元素：岩床 / 砾石边，格子上摆着石头 */
+export function isStoneElement(element: GroundElement | undefined): boolean {
+  return element === 'many-stones' || element === 'few-stones'
+}
+
 export interface TileMap {
   /** 按坐标取这一格的数据；帧外返回 undefined */
   get(coord: TileCoord): TileInfo | undefined
