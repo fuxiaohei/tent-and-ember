@@ -1,11 +1,12 @@
 /* —— 素材页 ——
-   桌面端按视口定高（页面本身不滚）：左侧栏固定宽、右侧四宫格吃满剩余高度。 */
+   桌面端按视口定高（页面本身不滚）：左侧栏固定宽、右侧四宫格吃满剩余高度。
+   宽屏上整页跟着放宽：容器宽度随视口走，四宫格与侧栏一起长。 */
 .assets {
   display: flex;
   flex-direction: column;
   gap: 16px;
   height: 100%;
-  padding: 24px;
+  padding: clamp(24px, 1.6vw, 40px);
   overflow: hidden;
 }
 
@@ -17,7 +18,7 @@
   align-items: baseline;
   gap: 4px 16px;
   width: 100%;
-  max-width: 1180px;
+  max-width: clamp(1180px, 84vw, 1760px);
   margin: 0 auto;
 }
 
@@ -174,9 +175,17 @@
   grid-template-columns: 244px minmax(0, 1fr);
   gap: 20px;
   width: 100%;
-  max-width: 1180px;
+  max-width: clamp(1180px, 84vw, 1760px);
   min-height: 0;
   margin: 0 auto;
+}
+
+/* 大屏：侧栏与间距一起放大一档，四宫格才不显得挤在中间 */
+@media (min-width: 1600px) {
+  .assets_body {
+    grid-template-columns: 284px minmax(0, 1fr);
+    gap: 24px;
+  }
 }
 
 /* 侧栏：按分类摆，选中项压深加描边 */
