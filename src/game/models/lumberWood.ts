@@ -15,7 +15,7 @@ import {
   pushSlab,
   wobble,
   type Vec3,
-} from '@src/game/render/buildingStyle'
+} from '@src/game/models/buildingStyle'
 
 const C = PALETTE
 

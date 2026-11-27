@@ -6,7 +6,7 @@
  */
 import { Color } from 'three/webgpu'
 import type { SeasonKind } from '@src/game/core/season'
-import type { TreeColors } from '@src/game/render/treeModel'
+import type { TreeColors } from '@src/game/models/treeModel'
 
 export const TREE_SEASON_COLORS: Record<SeasonKind, TreeColors> = {
   spring: {

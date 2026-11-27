@@ -16,13 +16,13 @@
  * 只产出两份几何 —— 本体与阴影（没有火焰、没有光池、没有门洞暖光，
  * 夜里这座工地就是全暗的）。
  */
-import type { BuildingParts } from '@src/game/render/buildingMount'
-import { PALETTE, buildingGeometryOf, pushFenceSite } from '@src/game/render/buildingStyle'
-import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/render/campStyle'
-import { pushCampShadow, pushFireplaceUnlit } from '@src/game/render/campModel'
-import { pushFlagpoleSite } from '@src/game/render/flagModel'
-import { pushTotemRough } from '@src/game/render/totemModel'
-import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/render/tentModel'
+import type { BuildingParts } from '@src/game/models/types'
+import { PALETTE, buildingGeometryOf, pushFenceSite } from '@src/game/models/buildingStyle'
+import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/campStyle'
+import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/campModel'
+import { pushFlagpoleSite } from '@src/game/models/flagModel'
+import { pushTotemRough } from '@src/game/models/totemModel'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/tentModel'
 
 const C = PALETTE
 

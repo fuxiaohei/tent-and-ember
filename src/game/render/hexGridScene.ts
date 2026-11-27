@@ -60,11 +60,11 @@ import {
   mountBuildingParts,
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
-import { BUILDINGS } from '@src/game/render/buildings'
-import { buildFoundationGeometry } from '@src/game/render/foundationModel'
+import { BUILDINGS } from '@src/game/models/buildings'
+import { buildFoundationGeometry } from '@src/game/models/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { CameraRig } from '@src/game/render/cameraRig'
-import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
+import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
 import { buildMapMask } from '@src/game/render/mapMask'
@@ -80,7 +80,7 @@ import {
   ROCK_SHADOW_OPACITY,
   pushRock,
   pushRockShadow,
-} from '@src/game/render/rockModel'
+} from '@src/game/models/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf, lakePairSum } from '@src/game/render/terrainPalette'
 import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
@@ -96,8 +96,8 @@ import {
   buildTreeBatch,
   collectTreeColors,
   type TreeBatch,
-  type TreeItem,
-} from '@src/game/render/treeModel'
+} from '@src/game/models/treeModel'
+import type { TreeItem } from '@src/game/models/types'
 
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'

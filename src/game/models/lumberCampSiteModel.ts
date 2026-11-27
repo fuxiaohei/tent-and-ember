@@ -7,12 +7,12 @@
  *
  * 只产出两份几何 —— 本体与阴影（没有火、没有门洞暖光，夜里这座工地就是全暗的）。
  */
-import type { BuildingParts } from '@src/game/render/buildingMount'
-import { buildingGeometryOf, pushFenceSite } from '@src/game/render/buildingStyle'
-import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/render/lumberCampStyle'
-import { pushLumberGoods, pushLumberShadow } from '@src/game/render/lumberCampModel'
-import { pushSawmillRough } from '@src/game/render/sawmillModel'
-import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/render/tentModel'
+import type { BuildingParts } from '@src/game/models/types'
+import { buildingGeometryOf, pushFenceSite } from '@src/game/models/buildingStyle'
+import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/models/lumberCampStyle'
+import { pushLumberGoods, pushLumberShadow } from '@src/game/models/lumberCampModel'
+import { pushSawmillRough } from '@src/game/models/sawmillModel'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/tentModel'
 
 /** 建一座建造中的伐木场：本体与阴影，位置都以格心为原点 */
 export function buildLumberCampSiteGeometry(): BuildingParts {

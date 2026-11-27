@@ -12,9 +12,9 @@
  * 数值只写一份；共用构件的画法（围石圈、旗杆底座、营地阴影）在 `campModel.ts` 里，
  * 共用的工艺在 `buildingStyle.ts`，图腾柱在 `totemModel.ts`。
  */
-import type { FenceShape } from '@src/game/render/buildingStyle'
-import type { TentShape } from '@src/game/render/tentModel'
-import type { TreeItem } from '@src/game/render/treeModel'
+import type { FenceShape } from '@src/game/models/buildingStyle'
+import type { TentShape } from '@src/game/models/tentModel'
+import type { TreeItem } from '@src/game/models/types'
 
 /** 帐篷：居中偏后，门朝 +z；十二面锥，细节都花在它身上（画法见 `tentModel.ts`） */
 export const TENT: TentShape = {

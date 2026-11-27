@@ -13,8 +13,8 @@ import {
   pushBeam,
   pushSlab,
   type Vec3,
-} from '@src/game/render/buildingStyle'
-import { pushLog, pushPlankStack } from '@src/game/render/lumberWood'
+} from '@src/game/models/buildingStyle'
+import { pushLog, pushPlankStack } from '@src/game/models/lumberWood'
 
 const C = PALETTE
 

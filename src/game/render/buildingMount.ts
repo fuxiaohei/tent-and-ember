@@ -23,11 +23,10 @@ import {
   Sprite,
   SpriteMaterial,
 } from 'three/webgpu'
-import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/render/buildingStyle'
-import type { FlagGeometry } from '@src/game/render/flagModel'
+import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/models/buildingStyle'
+import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { CANVAS_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'
-import type { TreeItem } from '@src/game/render/treeModel'
 import { createSceneTint, type SceneClock, type SceneTint } from '@src/game/render/treeMaterial'
 
 /** 光池 / 光晕的强度：白天只是暖光一撇，夜里才是主角 */
@@ -122,18 +121,6 @@ export function createBuildingMaterials(
   }
 }
 
-/** 一份建筑几何里能挂的件（后四样只有带火的建筑才有） */
-export interface BuildingParts {
-  readonly body: BufferGeometry
-  readonly shadow: BufferGeometry
-  readonly doorGlow?: BufferGeometry
-  /** 火苗：几何在原点，靠 `flameAt` 挪到火种上 */
-  readonly flame?: BufferGeometry
-  readonly flameAt?: { readonly x: number; readonly y: number; readonly z: number }
-  /** 地面光池：几何已经是世界坐标，不用挪 */
-  readonly glow?: BufferGeometry
-}
-
 export interface BuildingMountOptions {
   /** 建好的几何登记到哪（换阶段 / 拆工地时统一释放） */
   readonly track?: <T extends BufferGeometry>(geometry: T) => T
@@ -158,17 +145,6 @@ export function mountBuildingParts(
   }
   if (parts.glow) group.add(new Mesh(track(parts.glow), materials.pool))
   return flame
-}
-
-/**
- * 建成的一座建筑：能挂的件 + 几面旗 + 栏内哪几棵树。
- *
- * 树不在建筑几何里：它们是树，走 `treeModel.ts` 那一套，所以会风摆、会跟着换季变色。
- */
-export interface FinishedBuilding {
-  readonly parts: BuildingParts
-  readonly flags: readonly FlagGeometry[]
-  readonly trees: readonly TreeItem[]
 }
 
 /** 挂上去之后每帧要动的件 */

@@ -20,7 +20,7 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
-import type { FinishedBuilding } from '@src/game/render/buildingMount'
+import type { FinishedBuilding } from '@src/game/models/types'
 import {
   BASE_Y,
   GLOW_TINT,
@@ -41,11 +41,11 @@ import {
   tri,
   wobble,
   type Vec3,
-} from '@src/game/render/buildingStyle'
-import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/render/campStyle'
-import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/render/flagModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/render/tentModel'
-import { pushTotem } from '@src/game/render/totemModel'
+} from '@src/game/models/buildingStyle'
+import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/models/campStyle'
+import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/flagModel'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/tentModel'
+import { pushTotem } from '@src/game/models/totemModel'
 
 const C = PALETTE
 

@@ -33,7 +33,7 @@ import {
   wobble,
   type SwayRange,
   type Vec3,
-} from '@src/game/render/buildingStyle'
+} from '@src/game/models/buildingStyle'
 
 const C = PALETTE
 

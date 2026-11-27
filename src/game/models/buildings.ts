@@ -5,11 +5,11 @@
  * 场景按 `BuildingId` 查这一张表，不再各自认得某一座建筑 —— 加第三座就是这里多一行。
  */
 import type { BuildingId } from '@src/game/core/hex/specimens'
-import type { BuildingParts, FinishedBuilding } from '@src/game/render/buildingMount'
-import { buildCampGeometry } from '@src/game/render/campModel'
-import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
-import { buildLumberCampGeometry } from '@src/game/render/lumberCampModel'
-import { buildLumberCampSiteGeometry } from '@src/game/render/lumberCampSiteModel'
+import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
+import { buildCampGeometry } from '@src/game/models/campModel'
+import { buildCampSiteGeometry } from '@src/game/models/campSiteModel'
+import { buildLumberCampGeometry } from '@src/game/models/lumberCampModel'
+import { buildLumberCampSiteGeometry } from '@src/game/models/lumberCampSiteModel'
 
 export interface BuildingModels {
   /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */

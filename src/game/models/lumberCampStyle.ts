@@ -10,9 +10,9 @@
  * 树是 `TreeItem`（`treeModel.ts` 画，会风摆、会跟着换季变色），其余几何在
  * `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts` 里照参考图拼。
  */
-import type { FenceShape } from '@src/game/render/buildingStyle'
-import type { TentShape } from '@src/game/render/tentModel'
-import type { TreeItem } from '@src/game/render/treeModel'
+import type { FenceShape } from '@src/game/models/buildingStyle'
+import type { TentShape } from '@src/game/models/tentModel'
+import type { TreeItem } from '@src/game/models/types'
 
 /** 第一格的视线轴：局部 +z 朝着镜头（右前方），局部 +x 朝屏幕右 */
 const FACING = -Math.PI / 4

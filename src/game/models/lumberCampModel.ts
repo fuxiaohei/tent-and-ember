@@ -14,8 +14,8 @@ import {
   buildingGeometryOf,
   pushFence,
   pushSoftShadow,
-} from '@src/game/render/buildingStyle'
-import type { FinishedBuilding } from '@src/game/render/buildingMount'
+} from '@src/game/models/buildingStyle'
+import type { FinishedBuilding } from '@src/game/models/types'
 import {
   FENCE,
   LOG_STACK,
@@ -24,10 +24,10 @@ import {
   STUMPS,
   TENT,
   TREES,
-} from '@src/game/render/lumberCampStyle'
-import { pushLogStack, pushRock, pushStump } from '@src/game/render/lumberWood'
-import { pushSawmill, sawmillShadowSpots } from '@src/game/render/sawmillModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/render/tentModel'
+} from '@src/game/models/lumberCampStyle'
+import { pushLogStack, pushRock, pushStump } from '@src/game/models/lumberWood'
+import { pushSawmill, sawmillShadowSpots } from '@src/game/models/sawmillModel'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/tentModel'
 
 /** 地上的零头：原木垛、树桩、石头 */
 export function pushLumberGoods(

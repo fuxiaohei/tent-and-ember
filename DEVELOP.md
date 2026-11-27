@@ -31,16 +31,19 @@ src/
     │                           tileSelection / props / trees / rocks / specimens
     ├── core/                   random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
-    └── render/
-        ├── 场景与地面          hexGridScene / terrainPalette / dayTint / mapMask / layers / shadow
-        ├── 树石水              treeModel / treeMaterial / treeSeasons / rockModel / lakeMaterial / lakeShimmer
-        ├── 天气                cloudLayout / cloudShadows / precipitation
-        ├── 建筑共用            buildingStyle / buildingMount / buildings / foundationStyle /
-        │                       foundationModel / tentModel / flagModel / flagMaterial / swayMaterial
-        ├── 各家素材            campStyle / campModel / campSiteModel / totemModel /
-        │                       lumberCampStyle / lumberCampModel / lumberCampSiteModel / lumberWood / sawmillModel
-        ├── 相机                cameraRig
-        └── assetScene.ts       素材页的单个展示格
+    ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
+    │   ├── 词汇表              types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）
+    │   ├── 零件与层高          buildingStyle / layers
+    │   ├── 建筑                foundationModel / foundationStyle / tentModel / flagModel / campStyle /
+    │   │                       campModel / campSiteModel / totemModel / lumberCampStyle /
+    │   │                       lumberCampModel / lumberCampSiteModel / lumberWood / sawmillModel
+    │   ├── 场景物              treeModel / rockModel
+    │   └── 登记表              buildings
+    └── render/                 材质、场景与表现参数
+        ├── 场景与相机          hexGridScene / assetScene / cameraRig
+        ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
+        └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /
+                                precipitation / mapMask / lakeShimmer
 
 assets.html                     素材页入口
 public/                         favicon 与字体（Baloo 2，OFL）
@@ -51,7 +54,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 - 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`runtime/driver.ts` 是唯一接口，新玩法先加这里。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
-- 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型与颜色在 `render/`；地图与素材页共用同一份数据。
+- 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -67,18 +70,18 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 时间 / 日历 / 昼夜：`core/gameTime.ts`（1s = 10min、倍率、5 天一季）、`core/dayPhase.ts`、`render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `render/buildings.ts`，世界入口 `input.place`。
-- 树 / 石头：`render/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
-- 营地素材：布局 `render/campStyle.ts`，造型 `campModel.ts` / `totemModel.ts`，火光 `buildingMount.ts`。
-- 伐木场素材：布局 `render/lumberCampStyle.ts`，造型 `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
-- 帐篷：`render/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
+- 建造：规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings.ts`，世界入口 `input.place`。
+- 树 / 石头：`models/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
+- 营地素材：布局 `models/campStyle.ts`，造型 `models/campModel.ts` / `models/totemModel.ts`，火光 `render/buildingMount.ts`。
+- 伐木场素材：布局 `models/lumberCampStyle.ts`，造型 `models/lumberCampModel.ts` / `models/lumberWood.ts` / `models/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
+- 帐篷：`models/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按模块一个文件。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。
+`test/` 只测纯逻辑（node 环境），按模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。
 
 ## 视觉验收
 

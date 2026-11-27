@@ -15,9 +15,10 @@
 
 ## 代码
 
-1. `core/` 写纯函数，不碰 three / DOM；three 只在 `render/`。
-2. 一个值不存两处，不为「以后可能要用」提前抽象。
-3. 目录变了同步改 `DEVELOP.md`。
+1. `core/` 写纯函数，不碰 three / DOM；`models/` 只产几何数据；材质 / 场景 / 渲染器只在 `render/`。
+2. 依赖单向：`render/` → `models/`，models 不引 render（`test/modelsLayer.test.ts` 守）。
+3. 一个值不存两处，不为「以后可能要用」提前抽象。
+4. 目录变了同步改 `DEVELOP.md`。
 
 ## 文档与注释
 

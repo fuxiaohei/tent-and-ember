@@ -1,0 +1,53 @@
+/**
+ * 模型层的词汇表：一份几何交出去时要带上、场景与材质都要认得的类型。
+ * 只收跨文件的组合类型；单件自己的类型跟单件走（如 `TreeBatch` 在 `treeModel.ts`）。
+ */
+import type { BufferGeometry } from 'three/webgpu'
+
+/**
+ * 一棵树要摆起来的那几个数：地图生成的 `TreePlacement` 与建筑旁手摆的树都满足它。
+ * 位置以「所占那格的中心」为原点。
+ */
+export interface TreeItem {
+  readonly x: number
+  readonly z: number
+  readonly scale: number
+  readonly yaw: number
+  readonly tone: number
+  readonly variant: number
+  readonly bendX: number
+  readonly bendZ: number
+  readonly swayPhase: number
+  readonly swayAmp: number
+  readonly swayRate: number
+}
+
+/** 一面旗：几何以旗杆为原点，场景按 `anchor` / `yaw` 摆出去 */
+export interface FlagGeometry {
+  readonly geometry: BufferGeometry
+  readonly yaw: number
+  readonly anchor: { readonly x: number; readonly z: number }
+}
+
+/** 一份建筑几何里能挂的件（后四样只有带火的建筑才有） */
+export interface BuildingParts {
+  readonly body: BufferGeometry
+  readonly shadow: BufferGeometry
+  readonly doorGlow?: BufferGeometry
+  /** 火苗：几何在原点，靠 `flameAt` 挪到火种上 */
+  readonly flame?: BufferGeometry
+  readonly flameAt?: { readonly x: number; readonly y: number; readonly z: number }
+  /** 地面光池：几何已经是世界坐标，不用挪 */
+  readonly glow?: BufferGeometry
+}
+
+/**
+ * 建成的一座建筑：能挂的件 + 几面旗 + 栏内哪几棵树。
+ *
+ * 树不在建筑几何里：它们是树，走 `treeModel.ts` 那一套，所以会风摆、会跟着换季变色。
+ */
+export interface FinishedBuilding {
+  readonly parts: BuildingParts
+  readonly flags: readonly FlagGeometry[]
+  readonly trees: readonly TreeItem[]
+}

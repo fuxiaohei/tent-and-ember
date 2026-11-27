@@ -10,7 +10,8 @@
  * 整片林子合成一个 geometry，一个 draw call。
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three/webgpu'
-import { SHADOW_LAYER_Y } from '@src/game/render/layers'
+import { SHADOW_LAYER_Y } from '@src/game/models/layers'
+import type { TreeItem } from '@src/game/models/types'
 
 /** 树冠色阶数量：密林偏深、疏林偏浅 */
 export const TREE_TIER_COUNT = 5
@@ -308,24 +309,6 @@ function pushTree(
       yaw + index * 0.4,
     )
   })
-}
-
-/**
- * 一棵树要摆起来的那几个数：地图生成的 `TreePlacement` 与建筑旁手摆的树都满足它。
- * 位置以「所占那格的中心」为原点。
- */
-export interface TreeItem {
-  readonly x: number
-  readonly z: number
-  readonly scale: number
-  readonly yaw: number
-  readonly tone: number
-  readonly variant: number
-  readonly bendX: number
-  readonly bendZ: number
-  readonly swayPhase: number
-  readonly swayAmp: number
-  readonly swayRate: number
 }
 
 /** 一批树的几何：本体一份（带树材质要的属性）+ 贴地阴影的位置数组 */

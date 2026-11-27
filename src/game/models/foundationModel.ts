@@ -36,8 +36,8 @@ import {
   tri,
   wobble,
   type Vec3,
-} from '@src/game/render/buildingStyle'
-import { FOUNDATION } from '@src/game/render/foundationStyle'
+} from '@src/game/models/buildingStyle'
+import { FOUNDATION } from '@src/game/models/foundationStyle'
 
 const C = PALETTE
 

@@ -49,16 +49,16 @@ import {
   mountFinishedBuilding,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
-import { BUILDINGS } from '@src/game/render/buildings'
-import { buildFoundationGeometry } from '@src/game/render/foundationModel'
+import { BUILDINGS } from '@src/game/models/buildings'
+import { buildFoundationGeometry } from '@src/game/models/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
-import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
+import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
 import {
   ROCK_SHADOW_COLOR,
   ROCK_SHADOW_OPACITY,
   pushRock,
   pushRockShadow,
-} from '@src/game/render/rockModel'
+} from '@src/game/models/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf } from '@src/game/render/terrainPalette'
 import {
@@ -74,9 +74,9 @@ import {
   buildTreeBatch,
   collectTreeColors,
   type TreeBatch,
-  type TreeItem,
-} from '@src/game/render/treeModel'
-import { SAPLINGS } from '@src/game/render/campStyle'
+} from '@src/game/models/treeModel'
+import type { TreeItem } from '@src/game/models/types'
+import { SAPLINGS } from '@src/game/models/campStyle'
 
 /** 四宫格的方位角（度）：相邻两格差 90°，同屏就是四个面 */
 export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const

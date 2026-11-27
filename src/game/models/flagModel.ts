@@ -7,7 +7,7 @@
  *
  * 位置与体量都由调用方给的 `FlagpoleShape` 决定，画法只有一份。
  */
-import { Float32BufferAttribute, type BufferGeometry } from 'three/webgpu'
+import { Float32BufferAttribute } from 'three/webgpu'
 import {
   BASE_Y,
   PALETTE,
@@ -19,7 +19,8 @@ import {
   quadSide,
   wobble,
   type Vec3,
-} from '@src/game/render/buildingStyle'
+} from '@src/game/models/buildingStyle'
+import type { FlagGeometry } from '@src/game/models/types'
 
 const C = PALETTE
 
@@ -166,13 +167,6 @@ function pushFlag(positions: number[], colors: number[], pole: FlagpoleShape, fl
     }
     flex.push(t0, t1, t1, t0, t1, t0)
   }
-}
-
-/** 一面旗：几何以旗杆为原点，场景按 `anchor` / `yaw` 摆出去 */
-export interface FlagGeometry {
-  readonly geometry: BufferGeometry
-  readonly yaw: number
-  readonly anchor: { readonly x: number; readonly z: number }
 }
 
 /** 建一面旗：八段旗面 + `flagFlex` 属性，交给旗面材质逐段摆动 */

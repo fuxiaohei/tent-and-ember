@@ -8,7 +8,7 @@
  * 这里只放真正共用的部分。
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Vector3 } from 'three/webgpu'
-import { SHADOW_LAYER_Y } from '@src/game/render/layers'
+import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 
 export type Vec3 = readonly [number, number, number]
 
