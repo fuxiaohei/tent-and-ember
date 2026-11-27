@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_START_SECONDS,
-  DAY_SECONDS,
-  advanceGameSeconds,
-  calendarAt,
-  clockAt,
-} from '@src/game/core/gameTime'
+import { DAY_GAME_SECONDS, START_GAME_SECONDS } from '@src/game/core/balance'
+import { advanceGameSeconds, calendarAt, clockAt } from '@src/game/core/gameTime'
 
 describe('游戏时间', () => {
   it('1× 现实 1 秒推进 10 游戏分钟，2× / 4× 按倍率翻倍', () => {
@@ -30,13 +25,13 @@ describe('游戏时间', () => {
   })
 
   it('日历 5 天一季、四季一年：开局春季 D1 / Y1，非法值也按开局', () => {
-    expect(calendarAt(DEFAULT_START_SECONDS)).toEqual({ season: 'spring', day: 1, year: 1 })
+    expect(calendarAt(START_GAME_SECONDS)).toEqual({ season: 'spring', day: 1, year: 1 })
     // 第 5 天最后一秒还是春季 D5，跨过去才进夏季 D1
-    expect(calendarAt(5 * DAY_SECONDS - 1)).toEqual({ season: 'spring', day: 5, year: 1 })
-    expect(calendarAt(5 * DAY_SECONDS)).toEqual({ season: 'summer', day: 1, year: 1 })
+    expect(calendarAt(5 * DAY_GAME_SECONDS - 1)).toEqual({ season: 'spring', day: 5, year: 1 })
+    expect(calendarAt(5 * DAY_GAME_SECONDS)).toEqual({ season: 'summer', day: 1, year: 1 })
     // 冬季最后一秒 → 第二年春季 D1
-    expect(calendarAt(20 * DAY_SECONDS - 1)).toEqual({ season: 'winter', day: 5, year: 1 })
-    expect(calendarAt(20 * DAY_SECONDS)).toEqual({ season: 'spring', day: 1, year: 2 })
+    expect(calendarAt(20 * DAY_GAME_SECONDS - 1)).toEqual({ season: 'winter', day: 5, year: 1 })
+    expect(calendarAt(20 * DAY_GAME_SECONDS)).toEqual({ season: 'spring', day: 1, year: 2 })
     expect(calendarAt(Number.NaN)).toEqual({ season: 'spring', day: 1, year: 1 })
     expect(calendarAt(-1)).toEqual({ season: 'spring', day: 1, year: 1 })
   })

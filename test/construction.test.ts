@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { BUILD_STAGE_GAME_SECONDS, BUILD_TOTAL_GAME_SECONDS } from '@src/game/core/balance'
 import {
-  CAMP_BUILD_SECONDS,
-  CAMP_STAGE_SECONDS,
   SITE_STAGES,
   campBuildBlock,
   facingAt,
@@ -42,18 +41,18 @@ describe('营地建造规则', () => {
   it('阶段按动工时刻派生：地基一小时 → 骨架一小时 → 建成', () => {
     const started = site(100)
     expect(stageAt(started, 100)).toBe('foundation')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS - 1)).toBe('foundation')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS)).toBe('construction')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2 - 1)).toBe('construction')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2)).toBe('finished')
+    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS - 1)).toBe('foundation')
+    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS)).toBe('construction')
+    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2 - 1)).toBe('construction')
+    expect(stageAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2)).toBe('finished')
   })
 
   it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {
     const started = site(100)
     const seen = [
       stageAt(started, started.startedAt),
-      stageAt(started, started.startedAt + CAMP_STAGE_SECONDS),
-      stageAt(started, started.startedAt + CAMP_BUILD_SECONDS),
+      stageAt(started, started.startedAt + BUILD_STAGE_GAME_SECONDS),
+      stageAt(started, started.startedAt + BUILD_TOTAL_GAME_SECONDS),
     ]
     expect(seen).toEqual([...SITE_STAGES])
   })
@@ -61,9 +60,9 @@ describe('营地建造规则', () => {
   it('进度按两段合起来算：一小时一半，建成钉在 1，时钟回跳归零', () => {
     const started = site(100)
     expect(progressAt(started, 100)).toBe(0)
-    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS)).toBeCloseTo(0.5)
-    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS * 2)).toBe(1)
-    expect(progressAt(started, 100 + CAMP_STAGE_SECONDS * 5)).toBe(1)
+    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS)).toBeCloseTo(0.5)
+    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 2)).toBe(1)
+    expect(progressAt(started, 100 + BUILD_STAGE_GAME_SECONDS * 5)).toBe(1)
     expect(progressAt(started, 50)).toBe(0)
   })
 

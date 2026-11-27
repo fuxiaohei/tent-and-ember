@@ -6,16 +6,12 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
+import { BUILD_STAGE_GAME_SECONDS, BUILD_TOTAL_GAME_SECONDS } from '@src/game/core/balance'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileInfo } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
-
-/** 地基 / 骨架各画多久：1× 下各 6 秒，换阶段看得清 */
-export const CAMP_STAGE_SECONDS = 3600
-/** 从动工到建成：两段 */
-export const CAMP_BUILD_SECONDS = CAMP_STAGE_SECONDS * 2
 
 /**
  * 这一版「放置」只造这一座：`placeCamp` 那一条命令、画面上的虚影都读它。
@@ -64,8 +60,8 @@ export function campBuildBlock(tile: TileInfo | undefined, occupied: boolean): C
 /** 这一刻这一座画到哪一步了 */
 export function stageAt(site: BuildSite, now: number): SiteStage {
   const elapsed = now - site.startedAt
-  if (elapsed < CAMP_STAGE_SECONDS) return 'foundation'
-  if (elapsed < CAMP_BUILD_SECONDS) return 'construction'
+  if (elapsed < BUILD_STAGE_GAME_SECONDS) return 'foundation'
+  if (elapsed < BUILD_TOTAL_GAME_SECONDS) return 'construction'
   return 'finished'
 }
 
@@ -73,7 +69,7 @@ export function stageAt(site: BuildSite, now: number): SiteStage {
 export function progressAt(site: BuildSite, now: number): number {
   const elapsed = now - site.startedAt
   if (!(elapsed > 0)) return 0
-  return Math.min(elapsed / CAMP_BUILD_SECONDS, 1)
+  return Math.min(elapsed / BUILD_TOTAL_GAME_SECONDS, 1)
 }
 
 /**

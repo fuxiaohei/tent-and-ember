@@ -1,7 +1,7 @@
 /**
  * 树木分布：地形 → 这一格种不种树、种的是密林还是疏林。
  *
- *   forest  整片都长树：90% 密林（3~5 棵深色）、10% 疏林（2~3 棵浅色）
+ *   forest  整片都长树：90% 密林（深色）、10% 疏林（浅色）—— 每格几棵见 `core/balance.ts`
  *   grass   70% 有疏林，30% 空地
  *   meadow  20% 有疏林，80% 空地
  *   rocky   岩床，不种
@@ -18,6 +18,7 @@
  *
  * 只产出数据，不依赖 three / DOM；同一个 seed 永远同一片林子。
  */
+import { TREES_PER_TILE } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { neighbors, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
@@ -46,12 +47,6 @@ const FOREST_SPARSE = 0.1
  * 草甸沿光晕环断成一条条短串。
  */
 const GROW_CHANCE = 0.85
-
-/** 一格摆几棵树：[下限, 上限] 闭区间 */
-const TREE_COUNT: Readonly<Record<TreeCover, readonly [number, number]>> = {
-  dense: [3, 5],
-  sparse: [2, 3],
-}
 
 /**
  * 树心离格心的最大距离。六边形内切圆半径 0.87、树冠半径约 0.3~0.39，
@@ -249,7 +244,7 @@ export function buildTrees(
     const cover = covers.get(tileKey(tile))
     if (cover === undefined) continue
 
-    const [countMin, countMax] = TREE_COUNT[cover]
+    const [countMin, countMax] = TREES_PER_TILE[cover]
     const count = countMin + Math.floor(rng() * (countMax - countMin + 1))
     const center = tileCenter(tile.col, tile.row)
 

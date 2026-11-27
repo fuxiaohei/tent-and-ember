@@ -3,9 +3,9 @@
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
 import { Show, createSignal, onCleanup, onMount } from 'solid-js'
+import { START_GAME_SECONDS } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
-  DEFAULT_START_SECONDS,
   calendarAt,
   clockAt,
   type GameCalendar,
@@ -72,8 +72,8 @@ export function HomeView() {
   }
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
-  const [clock, setClock] = createSignal<GameClock>(clockAt(DEFAULT_START_SECONDS))
-  const [calendar, setCalendar] = createSignal<GameCalendar>(calendarAt(DEFAULT_START_SECONDS))
+  const [clock, setClock] = createSignal<GameClock>(clockAt(START_GAME_SECONDS))
+  const [calendar, setCalendar] = createSignal<GameCalendar>(calendarAt(START_GAME_SECONDS))
   /** 上一帧日历报的季节：变了就是换季，画面跟着淡过去 */
   let calendarSeason: SeasonKind = DEFAULT_SEASON
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
@@ -171,7 +171,7 @@ export function HomeView() {
     const created = createGameDriver({
       frame: GRID_FRAME,
       seed,
-      startSeconds: DEFAULT_START_SECONDS,
+      startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,
       onFrame: handleFrame,
     })

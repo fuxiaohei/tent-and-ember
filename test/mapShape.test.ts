@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { largestComponent, localKey, tileCenter } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { DEFAULT_MAP_SEED } from '@src/game/core/balance'
 import {
-  DEFAULT_MAP_SEED,
   shapeBounds,
   shapeMap,
   tileCountForSeed,

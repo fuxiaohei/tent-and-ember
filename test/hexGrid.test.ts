@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
 import {
   HEX_SIZE,
   edgeEndpoints,
@@ -8,9 +9,7 @@ import {
   type HexPoint,
 } from '@src/game/core/hex/coords'
 import {
-  GRID_COLS,
   GRID_FRAME,
-  GRID_ROWS,
   HEX_FILL_VERTICES,
   buildEdgeSegments,
   buildFillPositions,

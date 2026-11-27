@@ -5,7 +5,7 @@
  * 日出 06:00、日落 18:00，清晨是日出前那一小时，黄昏是日落后那一小时。
  * 结果只跟游戏总秒数有关，跨天自动回绕。
  */
-import { DAY_SECONDS } from '@src/game/core/gameTime'
+import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night'
 
@@ -27,7 +27,7 @@ export interface DayMoment {
 /** 游戏总秒数 → 当前时段与时段内进度；非法值按 0 点处理 */
 export function dayPhaseAt(totalGameSeconds: number): DayMoment {
   const seconds = Number.isFinite(totalGameSeconds) ? totalGameSeconds : 0
-  const ofDay = ((seconds % DAY_SECONDS) + DAY_SECONDS) % DAY_SECONDS
+  const ofDay = ((seconds % DAY_GAME_SECONDS) + DAY_GAME_SECONDS) % DAY_GAME_SECONDS
   if (ofDay < DAWN_START_SECONDS) return { phase: 'night', progress: 0 }
   if (ofDay < DAY_START_SECONDS) {
     return {

@@ -9,7 +9,8 @@ import {
   tileCenter,
   type HexPoint,
 } from '@src/game/core/hex/coords'
-import { GRID_COLS, GRID_FRAME, GRID_ROWS, gridCells } from '@src/game/core/hex/grid'
+import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
+import { GRID_FRAME, gridCells } from '@src/game/core/hex/grid'
 
 /** 两条边是不是同一条（方向可以相反） */
 function sameEdge(a: readonly HexPoint[], b: readonly HexPoint[]): boolean {

@@ -1,0 +1,80 @@
+/**
+ * 数值表：**调平衡会改的数字**都住这里 —— 时间流速与日历 / 建造时长 / 地块规模与种子 /
+ * 每格树石数量 / 林地、石滩、内湖的构成比例。
+ *
+ * 边界：只收「改一个数，节奏或画面比例就变」的量。算法内部阈值（半径 / 噪声 / 盐值 /
+ * 评分 / 重试）、表现时长（淡入淡出）、配色与几何留在各自模块。
+ *
+ * 两条规矩：
+ * - 单位写进名字：游戏秒 `*GameSeconds`，现实秒 `*Seconds` —— 两套时钟别混；
+ * - 派生值就地算（`BUILD_TOTAL_GAME_SECONDS`），不手写第二遍。
+ *
+ * 只产出数据，不依赖 three / DOM。
+ */
+import type { Terrain } from '@src/game/core/hex/terrain'
+import type { TreeCover } from '@src/game/core/hex/trees'
+
+// —— 时间：1× 下现实 1 秒 = 游戏 10 分钟 ——
+
+/** 1× 下现实 1 秒推进多少游戏秒 */
+export const GAME_SECONDS_PER_REAL_SECOND = 10 * 60
+
+/** 一天的秒数：时钟读数按它回绕 */
+export const DAY_GAME_SECONDS = 24 * 3600
+
+/** 一季几天：日历按它换季 */
+export const DAYS_PER_SEASON = 5
+
+/** 开局时刻：08:00，进场就是白天 */
+export const START_GAME_SECONDS = 8 * 3600
+
+// —— 建造 ——
+
+/** 地基 / 骨架各一段：1 游戏小时（1× 下 6 现实秒） */
+export const BUILD_STAGE_GAME_SECONDS = 3600
+
+/** 施工段数：地基、骨架（建成是第三态，不算一段） */
+export const BUILD_STAGE_COUNT = 2
+
+/** 从动工到建成：两段（派生，别手写 7200） */
+export const BUILD_TOTAL_GAME_SECONDS = BUILD_STAGE_GAME_SECONDS * BUILD_STAGE_COUNT
+
+// —— 地块 ——
+
+/** 网格尺寸：32 列 × 40 行 */
+export const GRID_COLS = 32
+export const GRID_ROWS = 40
+
+/** 缺省地图种子：打开永远是同一张图，`?seed=` 可覆盖 */
+export const DEFAULT_MAP_SEED = 20261113
+
+// —— 密度 ——
+
+/** 一格摆几棵树：[下限, 上限] 闭区间 */
+export const TREES_PER_TILE: Readonly<Record<TreeCover, readonly [number, number]>> = {
+  dense: [3, 5],
+  sparse: [2, 3],
+}
+
+/** 一格摆几块石头：[下限, 上限] 闭区间；没登记的地形不摆 */
+export const ROCKS_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
+  rocky: [2, 4],
+  gravel: [1, 2],
+}
+
+// —— 林地 / 石滩 / 内湖的构成 ——
+
+/** 平均多少个陆地格长一片林子；片数取下限 / 上限 */
+export const LAND_PER_PATCH = 90
+export const FOREST_PATCH_MIN = 5
+export const FOREST_PATCH_MAX = 16
+
+/** 石滩总格数区间：陆地约 590 格时占 4.2%~5.9%，3 片均分成每片 8~12 格 */
+export const STONE_TILES = [25, 35] as const
+
+/** 内湖总格数区间：陆地约 590 格时占 3.4%~6.8%，按每片 14 格分片 */
+export const LAKE_TILES = [20, 40] as const
+
+/** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */
+export const FLAT_SHARE_MIN = 0.25
+export const FLAT_SHARE_MAX = 0.32

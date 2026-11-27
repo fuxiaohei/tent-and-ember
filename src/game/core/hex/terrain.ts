@@ -20,6 +20,15 @@
  */
 
 import {
+  FLAT_SHARE_MAX,
+  FLAT_SHARE_MIN,
+  FOREST_PATCH_MAX,
+  FOREST_PATCH_MIN,
+  LAKE_TILES,
+  LAND_PER_PATCH,
+  STONE_TILES,
+} from '@src/game/core/balance'
+import {
   decodeLocalKey,
   hexDistance,
   inFrame,
@@ -64,14 +73,8 @@ export function isWaterTerrain(terrain: Terrain | undefined): boolean {
   return terrain === 'lake' || terrain === 'deeplake'
 }
 
-// —— 地形调参区：改分布先动这里，全部沿用 little-hometown 的值 ——
-
-/** 平均多少个陆地格选一个林片中心 */
-const LAND_PER_PATCH = 90
-
-/** 林片数下限 / 上限 */
-const PATCH_MIN = 5
-const PATCH_MAX = 16
+// —— 地形调参区：改分布先动这里，全部沿用 little-hometown 的值。
+//     密度与构成数量（每片林、石滩 / 湖的总格数、白地占比）在 `core/balance.ts` ——
 
 /** 林片中心之间至少隔几格；凑不满时依次放宽 */
 const CENTER_DISTANCE_STEPS = [7, 6, 5] as const
@@ -92,15 +95,8 @@ const SPARSE_NOISE = 1.45
 
 /** 光晕评分阈值：低于它算 meadow。2.8 最多自然铺到林地外第 3 圈 */
 const HALO_MEADOW = 2.8
-/** 地块留白上限：白色空地超过这个比例，就按光晕评分从近到远补成 meadow */
-const FLAT_SHARE_MAX = 0.32
-/** 地块留白下限：石滩会吃掉白地，白地不足这个比例时把最外缘的 meadow 还回 flat */
-const FLAT_SHARE_MIN = 0.25
-
 // —— 石滩调参区：算法沿用 little-hometown 的 rocks.ts，只改参数 ——
 
-/** 石片总格数区间（陆地 ~590 格时约 4.2%~5.9%，3 片均分成每片 8~12 格） */
-const STONE_TILES: readonly [number, number] = [25, 35]
 /** 石片片数：固定 3 处，不随 seed 变 */
 const STONE_PATCH_COUNT = 3
 /** 每片格数下限：片心占 1 格岩床，剩下至少 2 格才排得出砾石边 */
@@ -110,8 +106,6 @@ const STONE_CENTER_DISTANCE_STEPS = [7, 6, 5, 4] as const
 
 // —— 内湖调参区：算法沿用 little-hometown 的 carveLakesInLand，只改参数 ——
 
-/** 湖总格数区间（陆地 ~590 格时约 3.4%~6.8%） */
-const LAKE_TILES: readonly [number, number] = [20, 40]
 /** 单片最小格数：也是片数的容量上限（总量 / 单片下限） */
 const LAKE_PATCH_MIN = 8
 /** 每片的目标格数：按它算片数（20~35 格两片、36~40 格三片） */
@@ -180,8 +174,8 @@ function placeCenters(
   seed: number,
 ): TileCoord[] {
   const target = Math.max(
-    PATCH_MIN,
-    Math.min(PATCH_MAX, Math.round(tiles.length / LAND_PER_PATCH)),
+    FOREST_PATCH_MIN,
+    Math.min(FOREST_PATCH_MAX, Math.round(tiles.length / LAND_PER_PATCH)),
   )
   const interior = tiles.filter((tile) => landNeighborCount(frame, land, tile) >= 4)
   const pool = interior.length >= target ? interior : tiles

@@ -3,7 +3,8 @@
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
-import { DAYS_PER_SEASON, type GameCalendar, type GameClock } from '@src/game/core/gameTime'
+import { DAYS_PER_SEASON } from '@src/game/core/balance'
+import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
 import { strings } from '@src/strings'
 import { IconClock } from '@src/ui/icons'
 

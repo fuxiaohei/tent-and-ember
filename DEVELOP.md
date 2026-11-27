@@ -28,7 +28,7 @@ src/
 └── game/
     ├── core/hex/               coords / grid / mapShape / terrain / tiles /
     │                           tileSelection / props / trees / rocks / specimens
-    ├── core/                   random / gameTime / dayPhase / construction / season / seed / weather
+    ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -54,6 +54,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 - 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
+- 数值只住 `core/balance.ts`：时间流速与日历、建造时长、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
@@ -65,13 +66,13 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 ## 常见改动
 
-- 网格 / 地图：`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的 `DEFAULT_MAP_SEED` 与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。
-- 地形分布：`core/hex/terrain.ts` 顶部调参区；地形颜色 `render/terrainPalette.ts`。
-- 时间 / 日历 / 昼夜：`core/gameTime.ts`（1s = 10min、倍率、5 天一季）、`core/dayPhase.ts`、`render/dayTint.ts`。
+- 网格 / 地图：尺寸与种子在 `core/balance.ts`（`GRID_COLS` / `GRID_ROWS` / `DEFAULT_MAP_SEED`），`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的形状调参区与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。
+- 地形分布：石滩 / 湖的总格数、白地占比、每片林的大小在 `core/balance.ts`，半径与噪声等在 `core/hex/terrain.ts` 顶部调参区；地形颜色 `render/terrainPalette.ts`。
+- 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`。
-- 树 / 石头：`models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
+- 建造：时长在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS`），规则与阶段 `core/construction.ts`（`SITE_STAGES`），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`。
+- 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
 - 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。

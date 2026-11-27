@@ -1,25 +1,20 @@
 /**
  * 石堆分布：地形 → 这一格摆几块石头、摆在哪。
  *
- *   rocky   岩床片心，2~4 块（1 块居中 / 2 块左右错开 / 3~4 块围成小堆）
- *   gravel  砾石边，1~2 块
+ *   rocky   岩床片心，一小堆（1 块居中 / 2 块左右错开 / 3~4 块围成小堆）
+ *   gravel  砾石边，一两块散着放 —— 每格几块见 `core/balance.ts`
  *   其余    不摆
  *
  * 比例与摆法沿用 little-hometown `core/terrain/rocks.ts` 的 `many` / `few`。
  * 只产出数据，不依赖 three / DOM；每格一条独立随机流，同一 seed 永远同一堆石头。
  */
+import { ROCKS_PER_TILE } from '@src/game/core/balance'
 import { hash2, mixSeed, mulberry32 } from '@src/game/core/random'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
 
 /** 石头色阶数量（0 深 → 3 浅），与渲染层 `ROCK_COLORS` 的长度一一对应 */
 export const ROCK_TIER_COUNT = 4
-
-/** 每格摆几块：[下限, 上限] 闭区间 */
-const ROCK_COUNT: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
-  rocky: [2, 4],
-  gravel: [1, 2],
-}
 
 /** 一块石头的缩放区间（hex 外接圆半径是 1，别让石头顶出格子） */
 const SCALE_MIN = 0.38
@@ -56,7 +51,7 @@ export function buildRocks(terrain: TerrainMap, seed: number): RockPlacement[] {
   const rocks: RockPlacement[] = []
 
   for (const tile of terrain.tiles) {
-    const range = ROCK_COUNT[tile.terrain]
+    const range = ROCKS_PER_TILE[tile.terrain]
     if (range === undefined) continue
 
     const rng = mulberry32(mixSeed(seed, ROCK_SALT, tile.col, tile.row))

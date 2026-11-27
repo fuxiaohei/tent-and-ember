@@ -10,6 +10,7 @@
  *
  * 同一个 seed 永远同一个集合 —— 纯函数，无 Math.random。
  */
+import { DEFAULT_MAP_SEED } from '@src/game/core/balance'
 import {
   HEX_SIZE,
   decodeLocalKey,
@@ -23,9 +24,6 @@ import {
   type TileFrame,
 } from '@src/game/core/hex/coords'
 import { hashUnit, valueNoise } from '@src/game/core/random'
-
-/** 缺省种子：打开永远是同一张地图 */
-export const DEFAULT_MAP_SEED = 20261113
 
 // —— 形状调参区：改轮廓先动这里 ——
 

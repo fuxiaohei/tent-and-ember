@@ -2,19 +2,14 @@
  * 游戏时间：现实 1 秒 = 游戏 10 分钟（1×）；这里只做换算与读数。
  *
  * 时钟按 10 游戏分钟整点展示 —— 1× 下正好每秒跳一格。
+ * 流速 / 一天多长 / 一季几天 / 开局钟点的数值在 `core/balance.ts`。
  */
+import {
+  DAY_GAME_SECONDS,
+  DAYS_PER_SEASON,
+  GAME_SECONDS_PER_REAL_SECOND,
+} from '@src/game/core/balance'
 import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
-
-export const GAME_SECONDS_PER_REAL_SECOND = 10 * 60
-
-/** 一天的秒数：时钟读数按这个回绕 */
-export const DAY_SECONDS = 24 * 3600
-
-/** 开局时刻：08:00，进场就是白天 */
-export const DEFAULT_START_SECONDS = 8 * 3600
-
-/** 一季几天：日历按这个换季 */
-export const DAYS_PER_SEASON = 5
 
 /** 时钟展示步长：10 分钟 */
 const CLOCK_STEP_SECONDS = 10 * 60
@@ -55,7 +50,7 @@ export function advanceGameSeconds(
 /** 游戏总秒数 → 日历读数：5 天一季、四季一年；非法值按开局读（春季 D1 / Y1） */
 export function calendarAt(totalGameSeconds: number): GameCalendar {
   const seconds = Number.isFinite(totalGameSeconds) && totalGameSeconds > 0 ? totalGameSeconds : 0
-  const dayIndex = Math.floor(seconds / DAY_SECONDS)
+  const dayIndex = Math.floor(seconds / DAY_GAME_SECONDS)
   const seasonIndex = Math.floor(dayIndex / DAYS_PER_SEASON) % SEASON_ORDER.length
   return {
     season: SEASON_ORDER[seasonIndex]!,
@@ -67,7 +62,7 @@ export function calendarAt(totalGameSeconds: number): GameCalendar {
 /** 游戏总秒数 → 当天的时钟读数（向下取到 10 分钟），跨天自动回绕 */
 export function clockAt(totalGameSeconds: number): GameClock {
   const seconds = Number.isFinite(totalGameSeconds) ? totalGameSeconds : 0
-  const secondsOfDay = ((seconds % DAY_SECONDS) + DAY_SECONDS) % DAY_SECONDS
+  const secondsOfDay = ((seconds % DAY_GAME_SECONDS) + DAY_GAME_SECONDS) % DAY_GAME_SECONDS
   const clockSeconds = Math.floor(secondsOfDay / CLOCK_STEP_SECONDS) * CLOCK_STEP_SECONDS
   return {
     hours: Math.floor(clockSeconds / 3600),

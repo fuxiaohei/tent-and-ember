@@ -2,6 +2,7 @@
  * 网格常量与几何构建：只产出坐标数组，不依赖 three / DOM。
  */
 
+import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
 import {
   HEX_CORNERS,
   edgeEndpoints,
@@ -11,10 +12,6 @@ import {
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
-
-/** 网格尺寸：32 列 × 40 行 */
-export const GRID_COLS = 32
-export const GRID_ROWS = 40
 
 /** 网格帧（生成期与测试共用的局部坐标空间） */
 export const GRID_FRAME: TileFrame = { cols: GRID_COLS, rows: GRID_ROWS }

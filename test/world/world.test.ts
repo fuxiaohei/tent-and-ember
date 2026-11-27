@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CAMP_STAGE_SECONDS, campBuildBlock } from '@src/game/core/construction'
+import { BUILD_STAGE_GAME_SECONDS } from '@src/game/core/balance'
+import { campBuildBlock } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -95,7 +96,7 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().sites).toHaveLength(1)
 
-    world.input.realSeconds = (CAMP_STAGE_SECONDS * 2) / (10 * 60)
+    world.input.realSeconds = (BUILD_STAGE_GAME_SECONDS * 2) / (10 * 60)
     world.tick()
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
