@@ -23,8 +23,15 @@ import {
 } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
-/** 这一版能落地的四座：营地、伐木场、采石场、渔场 */
-export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp', 'quarry', 'fishery'] as const
+/** 这一版能落地的六座：营地、伐木场、采石场、渔场、仓库、居住营地 */
+export const PLACEABLE_BUILDINGS = [
+  'base-camp',
+  'lumber-camp',
+  'quarry',
+  'fishery',
+  'warehouse',
+  'residence',
+] as const
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
@@ -84,6 +91,7 @@ export type BuildBlock =
  * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖，营地还只许一座；
  * 伐木场六邻里得有一格是树林、采石场得有一格是石头；营地建成之后，新的一座还得从营地
  * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
+ * 仓库与居住营地跟营地一样只看地，没有邻接要求。
  */
 export function buildBlock(
   building: PlaceableBuilding,

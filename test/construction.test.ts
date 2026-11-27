@@ -160,17 +160,50 @@ describe('建造规则', () => {
     expect(buildBlock('fishery', lake, tiles, [camp])).toBe('unreachable')
     expect(buildBlock('fishery', lake, tiles.withoutElement(forestShore), [camp])).toBeNull()
   })
+
+  it('仓库与居住营地落在空地就行：树、石、水、图外与占格各有原因，能并排摆多座', () => {
+    const tiles = tilesOf({
+      '1,1': FLAT,
+      '2,1': LAKE,
+      '3,1': FOREST,
+      '4,1': { inside: true, terrain: 'rocky', element: 'many-stones' },
+      '1,3': FLAT,
+      '1,5': FLAT,
+    })
+    const taken = [site('warehouse', 0, { col: 1, row: 1 })]
+    for (const building of ['warehouse', 'residence'] as const) {
+      expect([
+        buildBlock(building, { col: 1, row: 1 }, tiles, []),
+        buildBlock(building, { col: 2, row: 1 }, tiles, []),
+        buildBlock(building, { col: 3, row: 1 }, tiles, []),
+        buildBlock(building, { col: 4, row: 1 }, tiles, []),
+        buildBlock(building, { col: 9, row: 9 }, tiles, []),
+        buildBlock(building, { col: 1, row: 1 }, tiles, taken),
+        // 边上没有树没有石头也照落；不同座可以并排摆
+        buildBlock(building, { col: 1, row: 5 }, tiles, [
+          ...taken,
+          site('residence', 0, { col: 1, row: 3 }),
+        ]),
+      ]).toEqual([null, 'water', 'trees', 'stones', 'outside', 'occupied', null])
+    }
+  })
 })
 
 describe('建造时长与阶段', () => {
-  it('营地一段 10 分钟，伐木场、采石场与渔场各 30 分钟：两段后建成', () => {
+  it('营地一段 10 分钟，其余各 30 分钟：两段后建成', () => {
     const camp = site('base-camp', 100)
     const campStage = BUILD_STAGE_GAME_SECONDS['base-camp']
     expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
     expect(stageAt(camp, 100 + campStage)).toBe('construction')
     expect(stageAt(camp, 100 + totalGameSecondsOf('base-camp'))).toBe('finished')
 
-    for (const building of ['lumber-camp', 'quarry', 'fishery'] as const) {
+    for (const building of [
+      'lumber-camp',
+      'quarry',
+      'fishery',
+      'warehouse',
+      'residence',
+    ] as const) {
       const slow = site(building, 100)
       expect(stageAt(slow, 100 + campStage)).toBe('foundation')
       expect(stageAt(slow, 100 + BUILD_STAGE_GAME_SECONDS[building])).toBe('construction')

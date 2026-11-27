@@ -32,7 +32,7 @@ export const START_GAME_SECONDS = 8 * 3600
 // —— 建造 ——
 
 /**
- * 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，伐木场、采石场与渔场各 30 分钟
+ * 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，其余各 30 分钟
  * （1× 下 1 秒 = 10 分钟）
  */
 export const BUILD_STAGE_GAME_SECONDS: Readonly<Record<PlaceableBuilding, number>> = {
@@ -40,6 +40,8 @@ export const BUILD_STAGE_GAME_SECONDS: Readonly<Record<PlaceableBuilding, number
   'lumber-camp': 30 * 60,
   quarry: 30 * 60,
   fishery: 30 * 60,
+  warehouse: 30 * 60,
+  residence: 30 * 60,
 }
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
