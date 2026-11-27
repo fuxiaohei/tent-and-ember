@@ -1,0 +1,141 @@
+/**
+ * 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call。
+ */
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  type Material,
+  type Object3D,
+  type Scene,
+} from 'three/webgpu'
+import { SHADOW_LAYER_Y } from '@src/game/models/layers'
+import type { MapProps } from '@src/game/core/hex/props'
+import type { SeasonKind } from '@src/game/core/season'
+import {
+  ROCK_SHADOW_COLOR,
+  ROCK_SHADOW_OPACITY,
+  pushRock,
+  pushRockShadow,
+} from '@src/game/models/nature/rockModel'
+import { createShadowMaterial } from '@src/game/render/shadow'
+import {
+  createTreeMaterial,
+  type SceneClock,
+  type SceneTint,
+  type SeasonBlend,
+} from '@src/game/render/treeMaterial'
+import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
+import {
+  TREE_SHADOW_COLOR,
+  TREE_SHADOW_OPACITY,
+  buildTreeBatch,
+  type TreeBatch,
+} from '@src/game/models/nature/treeModel'
+import type { TreeItem } from '@src/game/models/types'
+
+/** 建好的几何报到哪儿：整片林子报到场景级，营地边的树报到那座工地（拆工地一起释放） */
+export type Adopt = <T extends BufferGeometry>(geometry: T) => T
+
+export interface PropLayerDeps {
+  readonly scene: Scene
+  readonly props: MapProps
+  readonly sceneTime: SceneClock
+  readonly sceneTint: SceneTint
+  readonly seasonBlend: SeasonBlend
+  /** 当前季节：每次画树都按它取树色 */
+  readonly season: () => SeasonKind
+}
+
+export interface PropLayer {
+  drawTrees(trees: readonly TreeItem[], parent: Object3D, adopt: Adopt): TreeBatch
+  readonly treeBatches: TreeBatch[]
+  readonly treeShadowMaterial: MeshBasicMaterial
+  readonly rockMaterial: MeshBasicMaterial
+  readonly rockShadowMaterial: MeshBasicMaterial
+  dispose(): void
+}
+
+export function createPropLayer(deps: PropLayerDeps): PropLayer {
+  const { scene, props, sceneTime, sceneTint, seasonBlend, season } = deps
+
+  const propGeometries: BufferGeometry[] = []
+  const propMaterials: Material[] = []
+  /** 建好的几何登记进来：整个场景释放时一起丢 */
+  const adoptPropGeometry = <T extends BufferGeometry>(geometry: T): T => {
+    propGeometries.push(geometry)
+    return geometry
+  }
+  const propGeometryOf = (positions: number[]): BufferGeometry =>
+    adoptPropGeometry(
+      new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)),
+    )
+  const propMaterialOf = <T extends Material>(material: T): T => {
+    propMaterials.push(material)
+    return material
+  }
+
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend))
+  const treeShadowMaterial = propMaterialOf(
+    createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
+  )
+  const rockMaterial = propMaterialOf(
+    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+  )
+  const rockShadowMaterial = propMaterialOf(
+    createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
+  )
+
+  /**
+   * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
+   * 树色烘在顶点色里，换季只重算「后」那一份，淡过去交给 `seasonBlend`。
+   */
+  const treeBatches: TreeBatch[] = []
+
+  /** 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
+  const drawTrees = (
+    trees: readonly TreeItem[],
+    parent: Object3D,
+    adopt: Adopt,
+  ): TreeBatch => {
+    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season()])
+    const shadows = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(batch.shadowPositions, 3),
+    )
+    parent.add(new Mesh(adopt(batch.geometry), treeMaterial))
+    parent.add(new Mesh(adopt(shadows), treeShadowMaterial))
+    treeBatches.push(batch)
+    return batch
+  }
+
+  if (props.trees.length > 0) drawTrees(props.trees, scene, adoptPropGeometry)
+
+  if (props.rocks.length > 0) {
+    const positions: number[] = []
+    const rockColors: number[] = []
+    const shadows: number[] = []
+    for (const rock of props.rocks) {
+      pushRock(positions, rockColors, rock)
+      pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
+    }
+    const rockGeometry = propGeometryOf(positions)
+    rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
+    scene.add(new Mesh(rockGeometry, rockMaterial))
+    scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
+  }
+
+  return {
+    drawTrees,
+    treeBatches,
+    treeShadowMaterial,
+    rockMaterial,
+    rockShadowMaterial,
+    dispose(): void {
+      for (const geometry of propGeometries) geometry.dispose()
+      for (const material of propMaterials) material.dispose()
+    },
+  }
+}

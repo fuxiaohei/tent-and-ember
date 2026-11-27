@@ -9,42 +9,28 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
-  Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  MeshBasicNodeMaterial,
-  type Material,
-  Object3D,
   Plane,
   Raycaster,
   Scene,
-  Sprite,
   Vector2,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
-import { attribute, mix, uniform } from 'three/tsl'
+import { uniform } from 'three/tsl'
 import {
   HEX_CORNERS,
   HEX_SIZE,
-  frameRect,
   tileAtFramePoint,
   tileCenter,
-  tileKey,
   type HexPoint,
   type TileCoord,
 } from '@src/game/core/hex/coords'
-import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
-import {
-  coverageRadiusOf,
-  facingAt,
-  facingYaw,
-  type PlaceableBuilding,
-  type SiteStage,
-} from '@src/game/core/construction'
-import { coverageCells } from '@src/game/core/hex/coverage'
+import { buildEdgeSegments } from '@src/game/core/hex/grid'
+import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construction'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
@@ -56,57 +42,22 @@ import {
   isFrozenSeason,
   type SeasonKind,
 } from '@src/game/core/season'
-import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
-import {
-  FIRE_FLAME_TINT,
-  FIRE_GLOW,
-  campFlicker,
-  createBuildingMaterials,
-  createFireHaloMaterial,
-  mountBuildingParts,
-  mountFinishedBuilding,
-} from '@src/game/render/buildingMount'
-import { BUILDINGS } from '@src/game/models/buildings/registry'
-import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
-import { createFlagMaterial } from '@src/game/render/flagMaterial'
-import { buildCoverageOutline } from '@src/game/render/coverageOutline'
-import { buildRoadBatch } from '@src/game/models/nature/roadModel'
+import type { Weather } from '@src/game/core/weather'
 import type { RoadLink } from '@src/game/core/hex/roads'
+import { buildRoadBatch } from '@src/game/models/nature/roadModel'
 import { CameraRig } from '@src/game/render/cameraRig'
-import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
-import { layoutCloudShadows } from '@src/game/render/cloudLayout'
-import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
-import { buildMapMask } from '@src/game/render/mapMask'
-import { createPrecipitation } from '@src/game/render/precipitation'
-import {
-  createLakeMaterial,
-  createLakePairSum,
-  type LakeFrozen,
-} from '@src/game/render/lakeMaterial'
-import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
-import {
-  ROCK_SHADOW_COLOR,
-  ROCK_SHADOW_OPACITY,
-  pushRock,
-  pushRockShadow,
-} from '@src/game/models/nature/rockModel'
-import { createShadowMaterial } from '@src/game/render/shadow'
-import { colorOf, lakePairSum } from '@src/game/render/terrainPalette'
+import { LINE_LAYER_Y } from '@src/game/models/layers'
+import { ROCK_SHADOW_COLOR } from '@src/game/models/nature/rockModel'
+import { lakePairSum } from '@src/game/render/terrainPalette'
 import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
-import {
-  createSceneTint,
-  createSeasonBlend,
-  createTreeMaterial,
-} from '@src/game/render/treeMaterial'
+import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMaterial'
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
-import {
-  TREE_SHADOW_COLOR,
-  TREE_SHADOW_OPACITY,
-  buildTreeBatch,
-  collectTreeColors,
-  type TreeBatch,
-} from '@src/game/models/nature/treeModel'
-import type { TreeItem } from '@src/game/models/types'
+import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
+import { createGroundLayer } from '@src/game/render/sceneGround'
+import { createPropLayer } from '@src/game/render/sceneProps'
+import { createSiteLayer } from '@src/game/render/sceneSites'
+import { createPlacementLayer } from '@src/game/render/scenePlacement'
+import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
 /** 内部网格线（zinc-200） */
 const GRID_LINE = '#e4e4e7'
@@ -121,20 +72,6 @@ const ROCK_SHADOW_BASE = new Color(ROCK_SHADOW_COLOR)
 const SELECTED_COLOR = '#94a3b8'
 /** 提示气泡的锚点高度：格心正上方，高过营地旗杆 */
 const BUBBLE_ANCHOR_Y = 1.25
-/** 建造虚影：能落绿、不能落红；白天的原色也压一点透明 */
-const GHOST_OK_COLOR = '#8fc46a'
-const GHOST_BLOCKED_COLOR = '#d97a6c'
-const GHOST_OPACITY = 0.62
-/** 服务范围虚线的颜色：放置与选中同一套 */
-const COVERAGE_COLOR = '#7d8c76'
-/** 范围虚线：条宽 / 段长 / 间隔按屏幕像素定，缩放时屏幕上的粗细不变 */
-const COVERAGE_BAND_PX = 2
-const COVERAGE_DASH_PX = 6
-const COVERAGE_GAP_PX = 5
-/** 虚线压在网格线之上、选中描边之下 */
-const COVERAGE_Y = 0.02
-/** 白天火苗的本色（夜里换成更亮的暖白） */
-const DAY_FLAME = new Color('#ffffff')
 /** 描边宽度按屏幕像素定，缩放时粗细不变 */
 const SELECTED_BAND_PX = 3
 /** 描边压在网格线之上 */
@@ -270,6 +207,12 @@ export async function createHexGridScene(
       new Float32BufferAttribute(hexRingPositions(bandWorld(bandPx), y), 3),
     )
 
+  const render = (): void => {
+    // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
+    renderer.info.reset()
+    renderer.render(scene, rig.camera)
+  }
+
   const isInside = insideLookup(grid)
   const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, isInside)
   const cells = grid.cells
@@ -287,73 +230,19 @@ export async function createHexGridScene(
   /** 这一次要去的季节；过渡中再点会先落定再走新的一段 */
   let season: SeasonKind = DEFAULT_SEASON
   let fading = false
-  const lakePairFrom = createLakePairSum(DEFAULT_SEASON)
-  const lakePairTo = createLakePairSum(DEFAULT_SEASON)
-  /** 冰封程度：0 = 水、1 = 冰，跟季节一起淡 */
-  const lakeFrozen: LakeFrozen = uniform(0)
   let lakeFrozenFrom = 0
   let lakeFrozenTo = 0
 
-  /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
-  const fillColors = (fillCells: readonly TileCoord[], target: SeasonKind): number[] => {
-    const colors: number[] = []
-    for (const cell of fillCells) {
-      const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
-      const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed, target)
-      for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
-    }
-    return colors
-  }
-
-  const fillGeometry = new BufferGeometry().setAttribute(
-    'position',
-    new Float32BufferAttribute(buildFillPositions(landCells), 3),
-  )
-  const fillColorAttribute = new Float32BufferAttribute(fillColors(landCells, DEFAULT_SEASON), 3)
-  const fillColorNext = new Float32BufferAttribute(fillColors(landCells, DEFAULT_SEASON), 3)
-  fillGeometry.setAttribute('color', fillColorAttribute)
-  fillGeometry.setAttribute('colorNext', fillColorNext)
-  const fillMaterial = new MeshBasicNodeMaterial({ side: DoubleSide })
-  fillMaterial.colorNode = mix(
-    attribute('color', 'vec3'),
-    attribute('colorNext', 'vec3'),
-    seasonBlend,
-  ).mul(sceneTint)
-  scene.add(new Mesh(fillGeometry, fillMaterial))
-
-  // 湖面：一张几何带波光 / 翻色参数；没有水格就不建
-  let lakeGeometry: BufferGeometry | null = null
-  let lakeMaterial: Material | null = null
-  if (waterCells.length > 0) {
-    const geometry = new BufferGeometry()
-      .setAttribute('position', new Float32BufferAttribute(buildFillPositions(waterCells), 3))
-      .setAttribute('color', new Float32BufferAttribute(fillColors(waterCells, DEFAULT_SEASON), 3))
-      .setAttribute(
-        'colorNext',
-        new Float32BufferAttribute(fillColors(waterCells, DEFAULT_SEASON), 3),
-      )
-    const shimmer = buildLakeShimmerAttributes(waterCells, grid.seed)
-    geometry.setAttribute('shimmerPhase', new Float32BufferAttribute(shimmer.phase, 1))
-    geometry.setAttribute('shimmerRate', new Float32BufferAttribute(shimmer.rate, 1))
-    const flip = buildLakeFlipAttributes(
-      waterCells,
-      grid.seed,
-      (cell) => tiles.get(cell)?.terrain === 'lake',
-    )
-    geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
-    geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
-    lakeGeometry = geometry
-    lakeMaterial = createLakeMaterial(
-      sceneTime,
-      grid.seed,
-      seasonBlend,
-      lakePairFrom,
-      lakePairTo,
-      lakeFrozen,
-      sceneTint,
-    )
-    scene.add(new Mesh(geometry, lakeMaterial))
-  }
+  const {
+    fillColors,
+    fillColorAttribute,
+    fillColorNext,
+    lakeGeometry,
+    lakePairFrom,
+    lakePairTo,
+    lakeFrozen,
+    dispose: disposeGround,
+  } = createGroundLayer({ scene, grid, tiles, landCells, waterCells, seasonBlend, sceneTint, sceneTime })
 
   /** 一组线段（每条边 4 个数：x1, z1, x2, z2）→ 挂在场景里的线段 */
   const addLines = (lines: readonly number[], material: LineBasicMaterial): LineSegments => {
@@ -394,73 +283,21 @@ export async function createHexGridScene(
   let selectedCoord: TileCoord | null = null
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
-  const propGeometries: BufferGeometry[] = []
-  const propMaterials: Material[] = []
-  /** 建好的几何登记进来：整个场景释放时一起丢 */
-  const adoptPropGeometry = <T extends BufferGeometry>(geometry: T): T => {
-    propGeometries.push(geometry)
-    return geometry
-  }
-  const propGeometryOf = (positions: number[]): BufferGeometry =>
-    adoptPropGeometry(
-      new BufferGeometry().setAttribute('position', new Float32BufferAttribute(positions, 3)),
-    )
-  const propMaterialOf = <T extends Material>(material: T): T => {
-    propMaterials.push(material)
-    return material
-  }
-
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend))
-  const treeShadowMaterial = propMaterialOf(
-    createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
-  )
-  const rockMaterial = propMaterialOf(
-    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-  )
-  const rockShadowMaterial = propMaterialOf(
-    createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
-  )
-
-  /**
-   * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
-   * 树色烘在顶点色里，换季只重算「后」那一份，淡过去交给 `seasonBlend`。
-   */
-  const treeBatches: TreeBatch[] = []
-  /** 建好的几何报到哪儿：整片林子报到场景级，营地边的树报到那座工地（拆工地一起释放） */
-  type Adopt = <T extends BufferGeometry>(geometry: T) => T
-
-  /** 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
-  const drawTrees = (
-    trees: readonly TreeItem[],
-    parent: Object3D,
-    adopt: Adopt,
-  ): TreeBatch => {
-    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season])
-    const shadows = new BufferGeometry().setAttribute(
-      'position',
-      new Float32BufferAttribute(batch.shadowPositions, 3),
-    )
-    parent.add(new Mesh(adopt(batch.geometry), treeMaterial))
-    parent.add(new Mesh(adopt(shadows), treeShadowMaterial))
-    treeBatches.push(batch)
-    return batch
-  }
-
-  if (props.trees.length > 0) drawTrees(props.trees, scene, adoptPropGeometry)
-
-  if (props.rocks.length > 0) {
-    const positions: number[] = []
-    const rockColors: number[] = []
-    const shadows: number[] = []
-    for (const rock of props.rocks) {
-      pushRock(positions, rockColors, rock)
-      pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
-    }
-    const rockGeometry = propGeometryOf(positions)
-    rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
-    scene.add(new Mesh(rockGeometry, rockMaterial))
-    scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
-  }
+  const {
+    drawTrees,
+    treeBatches,
+    treeShadowMaterial,
+    rockMaterial,
+    rockShadowMaterial,
+    dispose: disposeProps,
+  } = createPropLayer({
+    scene,
+    props,
+    sceneTime,
+    sceneTint,
+    seasonBlend,
+    season: () => season,
+  })
 
   // —— 土路：路格相邻就撒一串泥痕；路格或院子换了才重铺 ——
   const roadMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
@@ -485,283 +322,43 @@ export async function createHexGridScene(
   }
 
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
-  const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
-  const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
-  const fireHaloMaterial = createFireHaloMaterial()
-
-  interface SiteMount {
-    readonly group: Group
-    readonly geometries: BufferGeometry[]
-    readonly flames: Mesh[]
-    readonly halos: { readonly sprite: Sprite; readonly size: number }[]
-    readonly building: PlaceableBuilding
-    readonly stage: SiteStage
-    /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
-    trees: TreeBatch | null
-    /** 这一座有没有门洞暖光：没火但有帐的建筑也该在夜里透出灯 */
-    door: boolean
-  }
-  const siteViews = new Map<string, SiteMount>()
-
-  const dropSite = (key: string): void => {
-    const view = siteViews.get(key)
-    if (view === undefined) return
-    scene.remove(view.group)
-    for (const geometry of view.geometries) geometry.dispose()
-    if (view.trees !== null) {
-      const at = treeBatches.indexOf(view.trees)
-      if (at >= 0) treeBatches.splice(at, 1)
-    }
-    siteViews.delete(key)
-  }
-
-  /** 挂一座工地：三态各挂各的几何，朝向由格子 + 建筑现算 */
-  const mountSite = (site: SiteOnIsland): void => {
-    const group = new Group()
-    const center = tileCenter(site.coord.col, site.coord.row)
-    group.position.set(center.x, 0, center.z)
-    group.rotation.y = facingYaw(facingAt(site.coord, site.building))
-    const geometries: BufferGeometry[] = []
-    const flames: Mesh[] = []
-    const halos: { sprite: Sprite; size: number }[] = []
-    let treeEntry: TreeBatch | null = null
-    let door = false
-    const track = <T extends BufferGeometry>(geometry: T): T => {
-      geometries.push(geometry)
-      return geometry
-    }
-    if (site.stage === 'finished') {
-      const finished = BUILDINGS[site.building].finished()
-      const mounted = mountFinishedBuilding(
-        group,
-        finished,
-        buildingMaterials,
-        campFlagMaterial,
-        fireHaloMaterial,
-        { track },
-      )
-      flames.push(...mounted.flames)
-      halos.push(...mounted.halos)
-      door = finished.parts.doorGlow !== undefined
-      // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
-      treeEntry = drawTrees(finished.trees, group, track)
-    } else if (site.stage === 'construction') {
-      mountBuildingParts(group, BUILDINGS[site.building].construction(), buildingMaterials, {
-        track,
-      })
-    } else {
-      mountBuildingParts(
-        group,
-        BUILDINGS[site.building].foundation?.() ?? buildFoundationGeometry(),
-        buildingMaterials,
-        { track },
-      )
-    }
-    scene.add(group)
-    siteViews.set(tileKey(site.coord), {
-      group,
-      geometries,
-      flames,
-      halos,
-      building: site.building,
-      stage: site.stage,
-      trees: treeEntry,
-      door,
-    })
-  }
-
-  let nightness = 0
-
-  /**
-   * 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳。
-   *
-   * 材质是全场共用的一份，所以按「有没有」收：没火的场子不该把门洞灯也一起关掉 ——
-   * 伐木场有帐没火，夜里帐门口那盏灯照样亮。
-   */
-  const animateCamps = (): void => {
-    const seconds = Number(sceneTime.value)
-    const flicker = campFlicker(seconds)
-    let anyFire = false
-    let anyDoor = false
-    for (const view of siteViews.values()) {
-      if (view.door) anyDoor = true
-      if (view.flames.length === 0) continue
-      anyFire = true
-      for (const flame of view.flames) {
-        flame.scale.set(
-          1 + (flicker - 0.5) * 0.14,
-          1 + flicker * 0.24,
-          1 + (flicker - 0.5) * 0.14,
-        )
-        flame.rotation.y = seconds * 0.7
-      }
-      for (const halo of view.halos) {
-        halo.sprite.scale.setScalar(
-          halo.size * (1 + nightness * 0.15) * (0.94 + flicker * 0.12),
-        )
-      }
-    }
-    buildingMaterials.doorGlow.opacity = anyDoor ? nightness * (0.52 + flicker * 0.1) : 0
-    if (anyFire) {
-      buildingMaterials.pool.opacity =
-        FIRE_GLOW.day.pool +
-        (FIRE_GLOW.night.pool - FIRE_GLOW.day.pool) * nightness +
-        flicker * (0.3 - 0.1 * nightness)
-      fireHaloMaterial.opacity =
-        FIRE_GLOW.day.halo +
-        (FIRE_GLOW.night.halo - FIRE_GLOW.day.halo) * nightness +
-        flicker * (0.16 + 0.14 * nightness)
-    } else {
-      buildingMaterials.pool.opacity = 0
-      fireHaloMaterial.opacity = 0
-    }
-  }
-
-  /** 工地同步：按格 diff，阶段一变就重挂这一格；别的格不动 */
-  const applySites = (sites: readonly SiteOnIsland[]): void => {
-    let changed = false
-    const live = new Set<string>()
-    for (const site of sites) {
-      const key = tileKey(site.coord)
-      live.add(key)
-      const current = siteViews.get(key)
-      if (
-        current !== undefined &&
-        current.stage === site.stage &&
-        current.building === site.building
-      ) {
-        continue
-      }
-      if (current !== undefined) dropSite(key)
-      mountSite(site)
-      changed = true
-    }
-    for (const key of [...siteViews.keys()]) {
-      if (live.has(key)) continue
-      dropSite(key)
-      changed = true
-    }
-    if (changed) {
-      roadYards = sites.map((site) => site.coord)
+  const {
+    applySites,
+    applyNight,
+    animateCamps,
+    siteViews,
+    dispose: disposeSites,
+  } = createSiteLayer({
+    scene,
+    sceneTime,
+    sceneTint,
+    drawTrees,
+    treeBatches,
+    onChanged: (yards: readonly TileCoord[]): void => {
+      roadYards = yards
       rebuildRoads()
-      animateCamps()
       refreshCoverage()
       render()
-    }
-  }
+    },
+  })
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
-  const ghostMaterial = new MeshBasicMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: GHOST_OPACITY,
-    depthWrite: false,
-    side: DoubleSide,
+  const {
+    applyBuildMode,
+    refreshCoverage,
+    setHover,
+    clearHover,
+    isPlacing,
+    dispose: disposePlacement,
+  } = createPlacementLayer({
+    scene,
+    bandWorld,
+    tiles,
+    render,
+    getSelected: () => selectedCoord,
+    getZoom: () => rig.view.zoom,
+    siteViews,
   })
-  const emptyGhost = new BufferGeometry()
-  const ghost = new Mesh(emptyGhost, ghostMaterial)
-  ghost.visible = false
-  ghost.renderOrder = 2
-  scene.add(ghost)
-  /** 当前放置状态；`null` = 不在放置 */
-  let placement: BuildMode | null = null
-  /** 悬停格：放置模式下虚影与范围跟着它 */
-  let hovered: TileCoord | null = null
-  /** 虚影几何：每座一份，第一次放它时建，其余件用不上当场放掉 */
-  const ghostBodies = new Map<PlaceableBuilding, BufferGeometry>()
-
-  const ghostBodyOf = (building: PlaceableBuilding): BufferGeometry => {
-    const cached = ghostBodies.get(building)
-    if (cached !== undefined) return cached
-    const parts = BUILDINGS[building].finished().parts
-    for (const part of [parts.shadow, parts.doorGlow, parts.flame, parts.glow]) {
-      part?.dispose()
-    }
-    ghostBodies.set(building, parts.body)
-    return parts.body
-  }
-
-  const placeGhost = (coord: TileCoord | null): void => {
-    if (placement === null || coord === null) {
-      ghost.visible = false
-      return
-    }
-    ghost.geometry = ghostBodyOf(placement.building)
-    ghostMaterial.color.set(placement.canPlace(coord) ? GHOST_OK_COLOR : GHOST_BLOCKED_COLOR)
-    const center = tileCenter(coord.col, coord.row)
-    ghost.position.set(center.x, 0, center.z)
-    ghost.rotation.y = facingYaw(facingAt(coord, placement.building))
-    ghost.visible = true
-  }
-
-  // —— 服务范围的虚线：选中带范围的建筑，或正在放置它时显示 ——
-  const coverageMaterial = new MeshBasicMaterial({
-    color: COVERAGE_COLOR,
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-    side: DoubleSide,
-  })
-  const coverage = new Mesh(new BufferGeometry(), coverageMaterial)
-  coverage.visible = false
-  coverage.renderOrder = 2
-  scene.add(coverage)
-
-  /** 这一刻该画哪一圈范围；虚影与选中各自一格，虚影优先 */
-  const coverageSource = (): { center: TileCoord; radius: number } | null => {
-    if (placement !== null) {
-      if (hovered === null) return null
-      const radius = coverageRadiusOf(placement.building)
-      return radius === null ? null : { center: hovered, radius }
-    }
-    if (selectedCoord === null) return null
-    const site = siteViews.get(tileKey(selectedCoord))
-    if (site === undefined || site.stage !== 'finished') return null
-    const radius = coverageRadiusOf(site.building)
-    return radius === null ? null : { center: selectedCoord, radius }
-  }
-
-  /** 上一圈范围的身份：格心 + 半径 + 缩放不变就不重铺 */
-  let shownCoverage = ''
-
-  /** 重铺虚线几何：范围或缩放一变，世界单位就变了 */
-  function refreshCoverage(): void {
-    const source = coverageSource()
-    if (source === null) {
-      shownCoverage = ''
-      coverage.visible = false
-      return
-    }
-    const key = `${tileKey(source.center)}|${source.radius}|${rig.view.zoom}`
-    coverage.visible = true
-    if (key === shownCoverage) return
-    shownCoverage = key
-    const cells = coverageCells(source.center, source.radius, tiles)
-    coverage.geometry.dispose()
-    coverage.geometry = new BufferGeometry().setAttribute(
-      'position',
-      new Float32BufferAttribute(
-        buildCoverageOutline(
-          cells,
-          bandWorld(COVERAGE_BAND_PX),
-          bandWorld(COVERAGE_DASH_PX),
-          bandWorld(COVERAGE_GAP_PX),
-          COVERAGE_Y,
-        ),
-        3,
-      ),
-    )
-  }
-
-  /** 进 / 出放置模式：虚影与范围一起跟着换 */
-  const applyBuildMode = (next: BuildMode | null): void => {
-    placement = next
-    // 退出时清掉悬停格：下次进来等鼠标落到地图上再画，别停在旧位置
-    if (next === null) hovered = null
-    placeGhost(hovered)
-    refreshCoverage()
-    render()
-  }
 
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
@@ -779,39 +376,19 @@ export async function createHexGridScene(
     boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
-    nightness = nightnessAt(moment.phase, moment.progress)
-    buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
+    const nightness = nightnessAt(moment.phase, moment.progress)
+    applyNight(nightness)
     renderer.setClearColor(NIGHT_SKY, nightness)
-    animateCamps()
     dayDirty = true
   }
 
   // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
-  const mask = buildMapMask(grid.frame, tiles)
-  const rect = frameRect(grid.frame)
-  let cloudShadows: CloudShadows | null = null
-  const rebuildShadows = (): void => {
-    if (cloudShadows !== null) {
-      scene.remove(cloudShadows.group)
-      cloudShadows.dispose()
-    }
-    const field = layoutCloudShadows(rect, Math.floor(Math.random() * 0x7fffffff))
-    cloudShadows = createCloudShadows({ field, mask })
-    scene.add(cloudShadows.group)
-  }
-  let weather: Weather = 'sunny'
+  const {
+    setWeather: setWeatherState,
+    advance: advanceWeather,
+    dispose: disposeWeather,
+  } = createWeatherLayer({ scene, frame: grid.frame, tiles, cells, seed: grid.seed })
 
-  // 降水只铺在地块格子上，图外的留白里不下雨 / 不下雪
-  const rain = createPrecipitation({ cells, seed: grid.seed, kind: 'rain' })
-  const snow = createPrecipitation({ cells, seed: grid.seed, kind: 'snow' })
-  scene.add(rain.group)
-  scene.add(snow.group)
-
-  const render = (): void => {
-    // 绘制量按帧统计：先清再画，调试栏每秒读一次（渲染是异步的，读的时候已经结算）
-    renderer.info.reset()
-    renderer.render(scene, rig.camera)
-  }
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
 
   /** 把当前显示的颜色落成新起点：过渡走完（t=1）或中途换季（t<1）都走这里 */
@@ -940,11 +517,8 @@ export async function createHexGridScene(
 
   const onPointerMove = (event: PointerEvent): void => {
     // 放置模式：不按键也跟着鼠标画虚影与覆盖范围
-    if (placement !== null && drag === null) {
-      hovered = tileAtPointer(event.clientX, event.clientY)
-      placeGhost(hovered)
-      refreshCoverage()
-      render()
+    if (isPlacing() && drag === null) {
+      setHover(tileAtPointer(event.clientX, event.clientY))
       return
     }
     if (drag === null) return
@@ -973,7 +547,7 @@ export async function createHexGridScene(
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
     if (moved) return
-    if (placement !== null) {
+    if (isPlacing()) {
       const coord = tileAtPointer(startX, startY)
       if (coord !== null) options.onPlace?.(coord)
       return
@@ -987,13 +561,8 @@ export async function createHexGridScene(
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
   }
 
-  /** 指针离开画布：虚影跟着收起来，别停在最后一格上 */
   const onPointerLeave = (): void => {
-    if (placement === null) return
-    hovered = null
-    ghost.visible = false
-    refreshCoverage()
-    render()
+    clearHover()
   }
 
   const onWheel = (event: WheelEvent): void => {
@@ -1079,23 +648,11 @@ export async function createHexGridScene(
       applyBuildMode(mode)
     },
     setWeather(next: Weather): void {
-      const shadowsVisible = next !== 'sunny'
-      // 只在从晴天完整切出去时重掷；快速来回切时沿用同一套云，淡入淡出反向走
-      if (shadowsVisible && weather === 'sunny' && (cloudShadows === null || !cloudShadows.isVisible())) {
-        rebuildShadows()
-      }
-      weather = next
-      cloudShadows?.setVisible(shadowsVisible)
-      cloudShadows?.setCoverage(cloudCoverageOf(next))
-      rain.setVisible(next === 'rain')
-      snow.setVisible(next === 'snow')
+      setWeatherState(next)
       render()
     },
     advance(scaledSeconds: number, realSeconds: number): void {
-      // 云影与降水的淡入淡出按现实秒走：暂停时也把过渡走完；云的位置与降水下落仍跟倍率
-      const cloudActive = cloudShadows?.advance(scaledSeconds, realSeconds) ?? false
-      const rainActive = rain.advance(scaledSeconds, realSeconds)
-      const snowActive = snow.advance(scaledSeconds, realSeconds)
+      const { cloudActive, rainActive, snowActive } = advanceWeather(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       if (propsActive || campsActive) sceneTime.value += scaledSeconds
@@ -1138,37 +695,18 @@ export async function createHexGridScene(
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
-      for (const key of [...siteViews.keys()]) dropSite(key)
+      disposeSites()
       roadMesh.geometry.dispose()
       roadMaterial.dispose()
-      emptyGhost.dispose()
-      for (const body of ghostBodies.values()) body.dispose()
-      ghostMaterial.dispose()
-      coverage.geometry.dispose()
-      coverageMaterial.dispose()
-      buildingMaterials.body.dispose()
-      buildingMaterials.shadow.dispose()
-      buildingMaterials.doorGlow.dispose()
-      buildingMaterials.flame.dispose()
-      buildingMaterials.pool.dispose()
-      campFlagMaterial.dispose()
-      fireHaloMaterial.map?.dispose()
-      fireHaloMaterial.dispose()
+      disposePlacement()
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
-      for (const geometry of propGeometries) geometry.dispose()
-      fillGeometry.dispose()
-      lakeGeometry?.dispose()
       selectedRing.geometry.dispose()
       innerMaterial.dispose()
       boundaryMaterial.dispose()
-      fillMaterial.dispose()
-      lakeMaterial?.dispose()
       selectedMaterial.dispose()
-      for (const material of propMaterials) material.dispose()
-      cloudShadows?.dispose()
-      rain.dispose()
-      snow.dispose()
-      mask.texture.dispose()
+      disposeGround()
+      disposeProps()
+      disposeWeather()
       void renderer.dispose()
     },
   }

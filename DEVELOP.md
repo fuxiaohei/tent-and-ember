@@ -26,21 +26,26 @@ src/
 │                               BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
-    ├── core/hex/               coords / grid / mapShape / terrain / tiles / coverage / reach / roads /
-    │                           tileSelection / props / trees / rocks / specimens
+    ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads /
+    │                           tileSelection / props / trees / rocks / specimens /
+    │                           terrain（地形词汇 + 总装）/ terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
     │   ├── kit/                公共零件：light 假光照 / palette / primitives / shadow / fence / geometry
-    │   ├── parts/              组件件：tentModel / totemModel / flagModel / sawmillModel / lumberWood / fire
+    │   ├── parts/              组件件：tentModel（装配 + 风摆）/ tentRecipe / tentCanvas /
+    │   │                       tentFrame / tentDecor / tentGlow（帐篷六件套）/
+    │   │                       totemModel / flagModel / sawmillModel / lumberWood / fire
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
     │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
-        ├── 场景与相机          hexGridScene / assetScene / cameraRig
+        ├── 场景与相机          hexGridScene（编排）/ assetScene / cameraRig
+        ├── 场景分层            sceneGround（地面与湖面）/ sceneProps（树与石头）/ sceneSites（工地）/
+        │                       scenePlacement（放置虚影与范围）/ sceneWeather（云影与降水）
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
         ├── 覆盖范围             coverageOutline（范围边缘的虚线几何）
         └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /

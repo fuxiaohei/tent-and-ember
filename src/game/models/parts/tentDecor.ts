@@ -1,0 +1,256 @@
+/**
+ * 帐篷的纹饰：腰带下的短竖纹 / 剪齿 / 麻绳箍、花边、补丁与徽记。
+ */
+import { tri, quadSide } from '@src/game/models/kit/light'
+import { BASE_Y } from '@src/game/models/kit/palette'
+import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
+import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
+import { C, tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
+
+/**
+ * 干活帐篷的纹饰：四档各一样，都挂在腰带下沿 ——
+ * 短竖纹（最素）、剪出来的齿（指向下，不像住人那顶有浅色描边）、麻绳箍（绕一圈绳）。
+ *
+ * 位置由 `TENT_RECIPES` 的 `trimTops` 给，所以换一顶帐篷只要在表里添一行。
+ */
+export function pushTrim(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  trim: 'strokes' | 'teeth' | 'rope',
+  tops: readonly number[],
+): void {
+  for (const top of tops) {
+    if (trim === 'strokes') pushTrimStrokes(positions, colors, shape, top)
+    else if (trim === 'teeth') pushTrimTeeth(positions, colors, shape, top)
+    else pushTrimRope(positions, colors, shape, top)
+  }
+}
+
+/**
+ * 住人两档的花边：一排浅色小三角从腰带下沿往上立起来 ——
+ * 一面两道、位置错开，远看是一条连续的缎带而不是几枚大三角。
+ * 它是绣在布上的，所以跟着帆布一起吃风（调用点落在帆布的吃风区间里）。
+ */
+export function pushValance(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  t0: number,
+  t1: number,
+): void {
+  const sides = shape.sides
+  const out = 0.005
+  for (let index = 0; index < sides; index++) {
+    const angle = ((index + 0.5) / sides) * TAU
+    const hint: Vec3 = [Math.cos(angle), 0.35, Math.sin(angle)]
+    const v0 = tentVertex(shape, t0, index)
+    const v1 = tentVertex(shape, t0, index + 1)
+    const u0 = tentVertex(shape, t1, index)
+    const u1 = tentVertex(shape, t1, index + 1)
+    const lerp = (p: Vec3, q: Vec3, t: number): Vec3 => [
+      p[0] + (q[0] - p[0]) * t + Math.cos(angle) * out,
+      p[1] + (q[1] - p[1]) * t,
+      p[2] + (q[2] - p[2]) * t + Math.sin(angle) * out,
+    ]
+    for (const [from, to] of [
+      [0.1, 0.5],
+      [0.5, 0.9],
+    ] as const) {
+      tri(
+        positions,
+        colors,
+        lerp(v0, v1, from),
+        lerp(v0, v1, to),
+        lerp(u0, u1, (from + to) / 2),
+        C.trim,
+        1,
+        hint,
+      )
+    }
+  }
+}
+
+/** work1 的短竖纹：腰带下缘挂一圈短短的竖道子，隔一面一道 */
+function pushTrimStrokes(positions: number[], colors: number[], shape: TentShape, top: number): void {
+  const sides = shape.sides
+  const drop = 0.055
+  for (let index = 0; index < sides; index++) {
+    const angle = (index / sides) * TAU
+    const next = ((index + 1) / sides) * TAU
+    // 只挂一半的面：隔一面一道，稀一点才像粗做的活儿
+    if (index % 2 === 1) continue
+    // 每一面里的一道竖纹，宽度只占面宽的一半
+    const halfSpan = (next - angle) * 0.22
+    quadSide(
+      positions,
+      colors,
+      tentPoint(shape, angle + halfSpan * 0.2, top - drop, 0.006),
+      tentPoint(shape, angle + halfSpan * 1.8, top - drop, 0.006),
+      tentPoint(shape, angle + halfSpan * 1.8, top - 0.004, 0.006),
+      tentPoint(shape, angle + halfSpan * 0.2, top - 0.004, 0.006),
+      C.canvasDeep,
+      1,
+      [Math.cos(angle), 0.2, Math.sin(angle)],
+    )
+  }
+}
+
+/**
+ * work2 的剪齿：腰带下沿剪成一排齿，**尖朝下**。
+ * 跟住人那顶的三角齿是一对反着的形 —— 那顶的齿朝上、有浅色描边（绣上去的花边），
+ * 这顶的齿是顺着腰带剪出来的边，所以用深一档的帆布色、不做描边。
+ */
+function pushTrimTeeth(positions: number[], colors: number[], shape: TentShape, top: number): void {
+  const sides = shape.sides
+  const drop = 0.05
+  for (let index = 0; index < sides; index++) {
+    const angle = (index / sides) * TAU
+    const next = ((index + 1) / sides) * TAU
+    const hint: Vec3 = [Math.cos(angle), 0.2, Math.sin(angle)]
+    tri(
+      positions,
+      colors,
+      tentPoint(shape, angle + (next - angle) * 0.18, top, 0.006),
+      tentPoint(shape, next - (next - angle) * 0.18, top, 0.006),
+      tentPoint(shape, angle + (next - angle) * 0.5, top - drop, 0.006),
+      C.canvasDeep,
+      1,
+      hint,
+    )
+  }
+}
+
+/**
+ * work3 的麻绳箍：一道麻绳绕帐篷一圈，压在帆布上 —— 束住的是布，也是这顶帐篷的做工。
+ * 按面数分段的短绳首尾相接，跟围栏的横杆是同一根绳子。
+ */
+function pushTrimRope(positions: number[], colors: number[], shape: TentShape, top: number): void {
+  const sides = shape.sides
+  for (let index = 0; index < sides; index++) {
+    const angle = (index / sides) * TAU
+    const next = ((index + 1) / sides) * TAU
+    pushBeam(
+      positions,
+      colors,
+      tentPoint(shape, angle, top, 0.006),
+      tentPoint(shape, next, top, 0.006),
+      0.0085,
+      C.rope,
+      6,
+    )
+  }
+}
+
+/**
+ * 一块缝补的补丁：干活时被火星烫出的口子，拿一小块帆布补上了，四角缝着针脚。
+ *
+ * 这是干活帐篷才有的东西 —— 住人的帐篷有人打理，不会带补丁；
+ * 它也不用花哨，一块深一档的帆布 + 几针，就够读出「这顶帐篷经常进火星」。
+ */
+export function pushPatch(positions: number[], colors: number[], shape: TentShape): void {
+  // 补在门左侧那一面上：右边那一面留给窗（干活帐篷里两顶有窗），别放在背上
+  const centerAngle = 2.3 + (shape.yaw ?? 0)
+  const spread = 0.3
+  const t0 = 0.22
+  const t1 = 0.38
+  const lift = 0.012
+  const at = (a: number, t: number): Vec3 => {
+    const radius = tentRadius(shape, t) + lift
+    return [
+      shape.x + Math.cos(a) * radius,
+      BASE_Y + t * shape.height,
+      shape.z + Math.sin(a) * radius,
+    ]
+  }
+  const a0 = centerAngle - spread
+  const a1 = centerAngle + spread
+  const hint: Vec3 = [Math.cos(centerAngle), 0.2, Math.sin(centerAngle)]
+  // 补丁是一块方帆布，中间撑起一点鼓感，不是一块平板
+  const bl = at(a0, t0)
+  const br = at(a1, t0)
+  const tr = at(a1, t1)
+  const tl = at(a0, t1)
+  const mid = at(centerAngle, (t0 + t1) / 2)
+  const puffed: Vec3 = [
+    mid[0] + Math.cos(centerAngle) * 0.006,
+    mid[1] + 0.002,
+    mid[2] + Math.sin(centerAngle) * 0.006,
+  ]
+  tri(positions, colors, bl, br, puffed, C.canvasDeep, 1, hint)
+  tri(positions, colors, br, tr, puffed, C.canvasDeep, 1, hint)
+  tri(positions, colors, tr, tl, puffed, C.canvasDeep, 1, hint)
+  tri(positions, colors, tl, bl, puffed, C.canvasDeep, 1, hint)
+
+  // 缝边：补丁四周一圈浅色窄边，比补丁低一点浮着 —— 读作「这块布是缝上去的」。
+  // 细针脚在这个尺寸下会碎成一两点像素，一圈缝边才看得出来。
+  const atEdge = (angle: number, height: number): Vec3 => {
+    const radius = tentRadius(shape, height) + lift * 0.6
+    return [
+      shape.x + Math.cos(angle) * radius,
+      BASE_Y + height * shape.height,
+      shape.z + Math.sin(angle) * radius,
+    ]
+  }
+  const pad = 0.035
+  // 左右两条竖缝边
+  for (const [from, to] of [
+    [a0 - pad, a0],
+    [a1, a1 + pad],
+  ] as const) {
+    quadSide(
+      positions,
+      colors,
+      atEdge(from, t0 - 0.012),
+      atEdge(to, t0 - 0.012),
+      atEdge(to, t1 + 0.012),
+      atEdge(from, t1 + 0.012),
+      C.trim,
+      1,
+      hint,
+    )
+  }
+  // 上下两条横缝边：贴在地面看是一条线，往外挑一点才看得见宽度
+  for (const [height, liftUp] of [
+    [t0 - 0.02, 0.008],
+    [t1 + 0.012, 0.008],
+  ] as const) {
+    const radius = tentRadius(shape, height) + lift * 0.6
+    const y = BASE_Y + height * shape.height
+    quadSide(
+      positions,
+      colors,
+      [shape.x + Math.cos(a0) * radius, y, shape.z + Math.sin(a0) * radius],
+      [shape.x + Math.cos(a1) * radius, y, shape.z + Math.sin(a1) * radius],
+      [shape.x + Math.cos(a1) * (radius + 0.001), y + liftUp, shape.z + Math.sin(a1) * (radius + 0.001)],
+      [shape.x + Math.cos(a0) * (radius + 0.001), y + liftUp, shape.z + Math.sin(a0) * (radius + 0.001)],
+      C.trim,
+      1,
+      hint,
+    )
+  }
+}
+
+/** 帐篷上挂的徽记：赤陶圆牌 + 浅色牌心，门旁那一面朝外 */
+export function pushEmblem(positions: number[], colors: number[], shape: TentShape): void {
+  const angle = 0.6 + (shape.yaw ?? 0)
+  const t = 0.44
+  const radius = tentRadius(shape, t)
+  const center: Vec3 = [
+    shape.x + Math.cos(angle) * (radius + 0.008),
+    BASE_Y + t * shape.height,
+    shape.z + Math.sin(angle) * (radius + 0.008),
+  ]
+  const normal: Vec3 = [
+    Math.cos(angle) * shape.height,
+    shape.radius,
+    Math.sin(angle) * shape.height,
+  ]
+  pushPlaneDisc(positions, colors, center, normal, 0.072, 10, C.band)
+  const inner: Vec3 = [
+    center[0] + normal[0] * 0.004,
+    center[1] + normal[1] * 0.004,
+    center[2] + normal[2] * 0.004,
+  ]
+  pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, C.trim)
+}
