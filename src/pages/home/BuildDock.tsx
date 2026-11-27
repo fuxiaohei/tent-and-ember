@@ -6,7 +6,8 @@
  */
 import { Show, createSignal } from 'solid-js'
 import { strings } from '@src/strings'
-import { IconHammer, IconTent } from '@src/ui/icons'
+import { IconHammer } from '@src/ui/icons'
+import { BaseCampMark } from './BaseCampMark'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
@@ -52,7 +53,7 @@ export function BuildDock(props: BuildDockProps) {
           title={props.placing ? strings.build.cancel : strings.build.start}
           onClick={props.onToggle}
         >
-          <IconTent size={44} />
+          <BaseCampMark />
           <span class="home_build-name">{strings.assets.buildings['base-camp']}</span>
           <span class="home_build-meta">{strings.build.start}</span>
         </button>

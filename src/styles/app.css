@@ -452,8 +452,8 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  width: 124px;
-  padding: 14px 8px 10px;
+  width: 176px;
+  padding: 14px 14px 12px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
@@ -468,7 +468,8 @@ button {
 }
 
 .home_build-card:hover {
-  background: #f4f4f5;
+  border-color: #a1a1aa;
+  background: #fafafa;
 }
 
 .home_build-card-active,
@@ -486,7 +487,8 @@ button {
 .home_build-meta {
   color: #71717a;
   font-size: 15px;
-  line-height: 1.2;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 /* 放置模式的提示：一条轻胶囊，浮在卡片上方 */

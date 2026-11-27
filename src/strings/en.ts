@@ -91,7 +91,8 @@ export const en = {
   /** 左下角工具栏的建造按钮 */
   build: {
     label: 'Build',
-    start: 'Build camp',
+    /** 建造卡第二行：一句邀请，同时是按钮的 tooltip */
+    start: 'Pick a spot to start your town',
     /** 放置模式上方那条提示的前半句 */
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */

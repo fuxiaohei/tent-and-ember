@@ -23,7 +23,7 @@ src/
 ├── strings/                    界面文案（en.ts 一处写全）
 ├── ui/                         图标 / 自绘下拉 / 季节选项
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / DebugBar /
-│                               BuildDock / BuildProgress / TileInfoCard / WeatherSelect
+│                               BuildDock（含 BaseCampMark）/ BuildProgress / TileInfoCard / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
     ├── core/hex/               coords / grid / mapShape / terrain / tiles /
