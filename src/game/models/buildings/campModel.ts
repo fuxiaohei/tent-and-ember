@@ -27,6 +27,7 @@ import {
   pushBeam,
   pushCone,
   pushDisc,
+  pushLog,
   pushPebble,
   pushStoneFoot,
 } from '@src/game/models/kit/primitives'
@@ -137,6 +138,33 @@ export function pushFireplaceUnlit(positions: number[], colors: number[], fire: 
 }
 
 /**
+ * 火堆边备的一小垛柴：三根劈好的短柴码在火堆左前，底下垫两块压石的边角。
+ * 柴与火同色系、不带年轮芯 —— 是等着烧的，不是要卖的木料。
+ */
+export function pushFirewood(positions: number[], colors: number[]): void {
+  const y = BASE_Y + 0.024
+  const logs: readonly (readonly [number, number, number, number])[] = [
+    [-0.3, 0.58, -0.12, 0],
+    [-0.29, 0.62, -0.11, 0],
+    [-0.285, 0.6, -0.115, 0.036],
+  ]
+  logs.forEach(([fx, fz, tx, lift], index) => {
+    pushLog(
+      positions,
+      colors,
+      [fx, y + lift, fz],
+      [tx, y + lift, fz],
+      0.022,
+      7,
+      index % 2 === 0 ? C.bark : C.wood,
+      false,
+    )
+  })
+  pushPebble(positions, colors, -0.34, 0.66, 0.032, 0.026, C.stone, PATCH_Y + 0.002)
+  pushPebble(positions, colors, -0.07, 0.67, 0.026, 0.022, C.stoneDark, PATCH_Y + 0.002)
+}
+
+/**
  * 火焰：三簇锥体（外焰 + 内焰 + 两簇偏心的火舌），下窄中鼓上尖。
  * 颜色直接写满、不烘明暗 —— 火是自发光，锥体背面也不会翻出一圈暗红边。
  * 坐标以火苗根部为原点 —— 展示格把它摆在火堆位置上，缩放跳动都从根部起。
@@ -237,6 +265,7 @@ export function buildCampGeometry(): FinishedBuilding {
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
   pushFence(bodyPositions, bodyColors, FENCE)
   pushFireplace(bodyPositions, bodyColors, FIRE)
+  pushFirewood(bodyPositions, bodyColors)
   pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
   pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
   // 图腾柱排在帐篷之后：风摆的顶点区间是按「帐篷那一段」记的，别插到它前面

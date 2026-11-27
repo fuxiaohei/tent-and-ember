@@ -189,6 +189,7 @@ export const en = {
     buildings: {
       'base-camp': 'Base camp',
       'lumber-camp': 'Lumber camp',
+      warehouse: 'Warehouse',
     } satisfies Record<BuildingId, string>,
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,

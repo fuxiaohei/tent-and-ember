@@ -28,7 +28,7 @@ const LOG = { from: -0.24, to: 0.02, y: 0.176, radius: 0.03 } as const
 /** 框锯：斜搭在原木上 —— 两根立杆加一根横梁的方框，锯片从框底伸进原木的锯口里 */
 const SAW = { x: -0.17, half: 0.05, radius: 0.007, railFrom: [0.23, 0.048], railTo: [0.34, 0.125] } as const
 /** 板堆：锯好的板码在原木右端，板长沿 z 放 */
-const PLANKS = { x: 0.09, z: 0, layers: 3, length: 0.15, width: 0.1 } as const
+const PLANKS = { x: 0.09, z: 0, layers: 8, length: 0.15, width: 0.1 } as const
 
 /** 局部坐标 → 世界坐标（y 不变换） */
 function frameAt(shape: SawmillShape): (lx: number, ly: number, lz: number) => Vec3 {

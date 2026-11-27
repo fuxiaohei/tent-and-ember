@@ -9,7 +9,7 @@
  * 疏林 / 密林用哪一个种子由 `findCoverSeed` 找出来，同一份代码跑出来永远是同一张样张。
  *
  * 建筑样张不是生成的：它们是手作模型，这里只登记叫什么、落在哪种地形上，
- * 造型在 `render/campModel.ts`。
+ * 造型在 `game/models/buildings/`。
  *
  * 只产出数据，不依赖 three / DOM。
  */
@@ -49,7 +49,7 @@ export interface GroundSpecimen {
 }
 
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
-export type BuildingId = 'base-camp' | 'lumber-camp'
+export type BuildingId = 'base-camp' | 'lumber-camp' | 'warehouse'
 
 /** 一张建筑样张：手作模型，只登记名字与脚下地形 */
 export interface BuildingSpecimen {
@@ -148,6 +148,7 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
   return [
     { kind: 'building', id: 'base-camp', terrain: 'grass' },
     { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
+    { kind: 'building', id: 'warehouse', terrain: 'meadow' },
   ]
 }
 

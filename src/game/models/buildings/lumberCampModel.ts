@@ -10,7 +10,7 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushPebble } from '@src/game/models/kit/primitives'
+import { pushBeam, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
@@ -27,6 +27,69 @@ import {
 import { pushLogStack, pushStump } from '@src/game/models/parts/lumberWood'
 import { pushSawmill, sawmillShadowSpots } from '@src/game/models/parts/sawmillModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+
+/** 树桩上插着的斧头：一截木柄、一块楔形斧头，斧刃朝着要劈的那面 */
+function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
+  pushBeam(
+    positions,
+    colors,
+    [x - 0.02, top - 0.01, z + 0.02],
+    [x + 0.11, top + 0.11, z - 0.06],
+    0.008,
+    PALETTE.wood,
+    5,
+    PALETTE.endGrain,
+  )
+  pushSlab(
+    positions,
+    colors,
+    [x + 0.12, top + 0.11, z - 0.07],
+    [0.05, 0.036, 0.012],
+    0.55,
+    PALETTE.stoneDark,
+    0.3,
+  )
+}
+
+/** 斧头桩边劈好的一小垛柴：三根底、两根中、一根顶 —— 都是短柴，不带年轮芯 */
+function pushSplitWood(positions: number[], colors: number[]): void {
+  const y = BASE_Y + 0.022
+  const rows: readonly { readonly z: number; readonly lift: number; readonly count: number }[] = [
+    { z: 0.42, lift: 0, count: 3 },
+    { z: 0.445, lift: 0.036, count: 2 },
+    { z: 0.47, lift: 0.072, count: 1 },
+  ]
+  for (const row of rows) {
+    const spread = row.count > 1 ? 0.05 : 0
+    for (let index = 0; index < row.count; index++) {
+      const z = row.z + (index - (row.count - 1) / 2) * spread
+      pushLog(
+        positions,
+        colors,
+        [0.21, y + row.lift, z],
+        [0.39, y + row.lift, z],
+        0.02,
+        7,
+        index % 2 === 0 ? PALETTE.bark : PALETTE.wood,
+        false,
+      )
+    }
+  }
+}
+
+/** 刚锯下来的一截原木：端面朝着镜头，年轮还新 */
+function pushCutLog(positions: number[], colors: number[]): void {
+  pushLog(
+    positions,
+    colors,
+    [-0.02, BASE_Y + 0.03, 0.64],
+    [0.06, BASE_Y + 0.03, 0.58],
+    0.028,
+    7,
+    PALETTE.bark,
+    true,
+  )
+}
 
 /** 地上的零头：原木垛、树桩、石头 */
 export function pushLumberGoods(
@@ -65,6 +128,12 @@ export function buildLumberCampGeometry(): FinishedBuilding {
   pushFence(bodyPositions, bodyColors, FENCE)
   pushSawmill(bodyPositions, bodyColors, SAWMILL)
   pushLumberGoods(bodyPositions, bodyColors, LOG_STACK.rows)
+
+  // 干活的零碎只在建成态：斧头插在桩上、劈好的柴码在桩边、刚锯下的一截原木还搁在地上
+  const axeStump = STUMPS[1]!
+  pushAxe(bodyPositions, bodyColors, axeStump.x, axeStump.z, BASE_Y + axeStump.height)
+  pushSplitWood(bodyPositions, bodyColors)
+  pushCutLog(bodyPositions, bodyColors)
 
   const doorGlowPositions: number[] = []
   const doorGlowColors: number[] = []

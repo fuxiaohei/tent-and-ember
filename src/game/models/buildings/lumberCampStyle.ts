@@ -45,12 +45,13 @@ export const FENCE = {
 export const SAWMILL = { x: -0.2, z: 0.5, yaw: -1.35 } as const
 
 /** 原木垛：右前贴边（三角的右下角），原木锯短、年轮端面朝着镜头 */
-export const LOG_STACK = { x: 0.5, z: -0.2, yaw: FACING, rows: [4, 3], length: 0.34, radius: 0.04 } as const
+export const LOG_STACK = { x: 0.46, z: -0.2, yaw: FACING, rows: [5, 4, 3, 2], length: 0.34, radius: 0.04 } as const
 
 /** 两个树桩：棚子与帐篷之间的左前、垛与灌木之间的右前 */
 export const STUMPS: readonly { readonly x: number; readonly z: number; readonly radius: number; readonly height: number }[] = [
   { x: -0.45, z: 0.5, radius: 0.06, height: 0.085 },
   { x: 0.5, z: 0.42, radius: 0.052, height: 0.075 },
+  { x: 0.52, z: 0.54, radius: 0.045, height: 0.062 },
 ]
 
 /** 石头：帐篷右脚边一小堆 */
@@ -58,6 +59,9 @@ export const ROCKS: readonly { readonly x: number; readonly z: number; readonly 
   { x: 0.12, z: -0.4, radius: 0.042 },
   { x: 0.2, z: -0.3, radius: 0.03 },
   { x: 0.04, z: -0.48, radius: 0.035 },
+  { x: 0.34, z: -0.52, radius: 0.038 },
+  { x: 0.62, z: 0.06, radius: 0.03 },
+  { x: 0.28, z: -0.56, radius: 0.028 },
 ]
 
 /**

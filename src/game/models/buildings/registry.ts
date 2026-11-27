@@ -2,7 +2,7 @@
  * 建筑表：每座建筑的建成态与建造态从哪儿取，栏内的树是哪几棵。
  *
  * 两座建筑共用同一份地基（`foundationModel.ts`），所以这里只有后两态。
- * 场景按 `BuildingId` 查这一张表，不再各自认得某一座建筑 —— 加第三座就是这里多一行。
+ * 场景按 `BuildingId` 查这一张表，不再各自认得某一座建筑 —— 加一座就是这里多一行。
  */
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
@@ -10,6 +10,8 @@ import { buildCampGeometry } from '@src/game/models/buildings/campModel'
 import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
+import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseModel'
+import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 
 export interface BuildingModels {
   /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */
@@ -26,5 +28,9 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   'lumber-camp': {
     finished: buildLumberCampGeometry,
     construction: buildLumberCampSiteGeometry,
+  },
+  warehouse: {
+    finished: buildWarehouseGeometry,
+    construction: buildWarehouseSiteGeometry,
   },
 }
