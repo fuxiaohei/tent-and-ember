@@ -49,7 +49,7 @@ export interface GroundSpecimen {
 }
 
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
-export type BuildingId = 'base-camp'
+export type BuildingId = 'base-camp' | 'lumber-camp'
 
 /** 一张建筑样张：手作模型，只登记名字与脚下地形 */
 export interface BuildingSpecimen {
@@ -140,9 +140,15 @@ export function buildAssetGroups(): AssetGroup[] {
   ]
 }
 
-/** 建筑样张：基础营地。造型在 `render/campModel.ts`，这里只登记地形 */
+/**
+ * 建筑样张：造型在各座的 `render/*Model.ts` 里，这里只登记叫什么、落在哪种地形上。
+ * 顺序就是素材页侧栏「Buildings」里从上到下的顺序。
+ */
 export function buildBuildingSpecimens(): BuildingSpecimen[] {
-  return [{ kind: 'building', id: 'base-camp', terrain: 'grass' }]
+  return [
+    { kind: 'building', id: 'base-camp', terrain: 'grass' },
+    { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
+  ]
 }
 
 /** 生成四张地面样张（每次调用都自重算，结果确定） */

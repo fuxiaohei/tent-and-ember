@@ -37,7 +37,7 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { HEX_FILL_VERTICES, buildEdgeSegments, buildFillPositions } from '@src/game/core/hex/grid'
-import { facingAt, facingYaw, type SiteStage } from '@src/game/core/construction'
+import { PLACEABLE_BUILDING, facingAt, facingYaw, type SiteStage } from '@src/game/core/construction'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { BuildingId } from '@src/game/core/hex/specimens'
@@ -54,16 +54,14 @@ import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
 import {
   FIRE_FLAME_TINT,
   FIRE_GLOW,
-  FIRE_HALO_SIZE,
   campFlicker,
   createBuildingMaterials,
   createFireHaloMaterial,
   mountBuildingParts,
+  mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
+import { BUILDINGS } from '@src/game/render/buildings'
 import { buildFoundationGeometry } from '@src/game/render/foundationModel'
-import { buildCampGeometry } from '@src/game/render/campModel'
-import { SAPLINGS } from '@src/game/render/campStyle'
-import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
@@ -453,8 +451,10 @@ export async function createHexGridScene(
     readonly halos: { readonly sprite: Sprite; readonly size: number }[]
     readonly building: BuildingId
     readonly stage: SiteStage
-    /** 营地边那几棵幼树：拆工地时要从换季名单里摘掉 */
+    /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
     trees: TreeBatch | null
+    /** 这一座有没有门洞暖光：没火但有帐的建筑也该在夜里透出灯 */
+    door: boolean
   }
   const siteViews = new Map<string, SiteMount>()
 
@@ -480,35 +480,30 @@ export async function createHexGridScene(
     const flames: Mesh[] = []
     const halos: { sprite: Sprite; size: number }[] = []
     let treeEntry: TreeBatch | null = null
+    let door = false
     const track = <T extends BufferGeometry>(geometry: T): T => {
       geometries.push(geometry)
       return geometry
     }
     if (site.stage === 'finished') {
-      const camp = buildCampGeometry()
-      mountBuildingParts(
+      const finished = BUILDINGS[site.building].finished()
+      const mounted = mountFinishedBuilding(
         group,
-        { body: camp.body, shadow: camp.shadow, doorGlow: camp.doorGlow, glow: camp.glow },
+        finished,
         buildingMaterials,
+        campFlagMaterial,
+        fireHaloMaterial,
         { track },
       )
-      const flame = new Mesh(track(camp.flame), buildingMaterials.flame)
-      flame.position.set(camp.fire.x, camp.fire.baseY, camp.fire.z)
-      group.add(flame)
-      flames.push(flame)
-      const halo = new Sprite(fireHaloMaterial)
-      halo.position.set(camp.fire.x, camp.fire.baseY + 0.16, camp.fire.z)
-      halo.scale.setScalar(FIRE_HALO_SIZE)
-      group.add(halo)
-      halos.push({ sprite: halo, size: FIRE_HALO_SIZE })
-      const flag = new Mesh(track(camp.flag), campFlagMaterial)
-      flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
-      flag.rotation.y = camp.flagYaw
-      group.add(flag)
-      // 营地边的幼树不在营地几何里：它们是树，跟着季节变色、跟着风摆
-      treeEntry = drawTrees(SAPLINGS, group, track)
+      flames.push(...mounted.flames)
+      halos.push(...mounted.halos)
+      door = finished.parts.doorGlow !== undefined
+      // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
+      treeEntry = drawTrees(finished.trees, group, track)
     } else if (site.stage === 'construction') {
-      mountBuildingParts(group, buildCampSiteGeometry(), buildingMaterials, { track })
+      mountBuildingParts(group, BUILDINGS[site.building].construction(), buildingMaterials, {
+        track,
+      })
     } else {
       mountBuildingParts(group, buildFoundationGeometry(), buildingMaterials, { track })
     }
@@ -521,19 +516,27 @@ export async function createHexGridScene(
       building: site.building,
       stage: site.stage,
       trees: treeEntry,
+      door,
     })
   }
 
   let nightness = 0
 
-  /** 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳；没有火焰就全收掉 */
+  /**
+   * 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳。
+   *
+   * 材质是全场共用的一份，所以按「有没有」收：没火的场子不该把门洞灯也一起关掉 ——
+   * 伐木场有帐没火，夜里帐门口那盏灯照样亮。
+   */
   const animateCamps = (): void => {
     const seconds = Number(sceneTime.value)
     const flicker = campFlicker(seconds)
-    let lit = false
+    let anyFire = false
+    let anyDoor = false
     for (const view of siteViews.values()) {
+      if (view.door) anyDoor = true
       if (view.flames.length === 0) continue
-      lit = true
+      anyFire = true
       for (const flame of view.flames) {
         flame.scale.set(
           1 + (flicker - 0.5) * 0.14,
@@ -548,8 +551,8 @@ export async function createHexGridScene(
         )
       }
     }
-    if (lit) {
-      buildingMaterials.doorGlow.opacity = nightness * (0.52 + flicker * 0.1)
+    buildingMaterials.doorGlow.opacity = anyDoor ? nightness * (0.52 + flicker * 0.1) : 0
+    if (anyFire) {
       buildingMaterials.pool.opacity =
         FIRE_GLOW.day.pool +
         (FIRE_GLOW.night.pool - FIRE_GLOW.day.pool) * nightness +
@@ -559,7 +562,6 @@ export async function createHexGridScene(
         (FIRE_GLOW.night.halo - FIRE_GLOW.day.halo) * nightness +
         flicker * (0.16 + 0.14 * nightness)
     } else {
-      buildingMaterials.doorGlow.opacity = 0
       buildingMaterials.pool.opacity = 0
       fireHaloMaterial.opacity = 0
     }
@@ -611,15 +613,19 @@ export async function createHexGridScene(
   let ghostReady = false
   let hovered: TileCoord | null = null
 
-  /** 虚影几何只在第一次进放置模式时建；其余件（阴影 / 旗 / 火）用不上，当场放掉 */
+  /**
+   * 虚影几何只在第一次进放置模式时建；其余件用不上，当场放掉。
+   *
+   * 能放的只有基础营地（`placeCamp` 那一条命令），所以这里钉住这一座。
+   */
   const mountGhost = (): void => {
     if (ghostReady) return
     ghostReady = true
     ghost.geometry.dispose()
-    const camp = buildCampGeometry()
-    ghost.geometry = camp.body
-    for (const part of [camp.shadow, camp.flag, camp.flame, camp.glow, camp.doorGlow]) {
-      part.dispose()
+    const parts = BUILDINGS[PLACEABLE_BUILDING].finished().parts
+    ghost.geometry = parts.body
+    for (const part of [parts.shadow, parts.doorGlow, parts.flame, parts.glow]) {
+      part?.dispose()
     }
   }
 
@@ -631,7 +637,7 @@ export async function createHexGridScene(
     ghostMaterial.color.set(buildMode.canPlace(coord) ? GHOST_OK_COLOR : GHOST_BLOCKED_COLOR)
     const center = tileCenter(coord.col, coord.row)
     ghost.position.set(center.x, 0, center.z)
-    ghost.rotation.y = facingYaw(facingAt(coord, 'base-camp'))
+    ghost.rotation.y = facingYaw(facingAt(coord, PLACEABLE_BUILDING))
     ghost.visible = true
   }
 

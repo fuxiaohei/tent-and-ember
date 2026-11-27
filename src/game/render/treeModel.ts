@@ -170,8 +170,9 @@ interface BoughShape {
 }
 
 /**
- * 两种剪影：老松四层、底盘宽；幼松三层、瘦高（顶也低一截）。
+ * 两种松树剪影：老松四层、底盘宽；幼松三层、瘦高（顶也低一截）。
  * 同一片林子里混着长，才不会像同一棵树复制四遍 —— 差别只是数据，画法一套。
+ * 阔叶的圆冠树是第三种（`variant 2`），走 `pushRoundCanopy` 那一支。
  */
 const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
   [
@@ -186,6 +187,63 @@ const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
     { radius: 0.15, yBottom: 0.7, yTop: 1.12, sides: 5, serration: 0.14, jitter: 0.024, tier: 3, bias: 1.08 },
   ],
 ]
+
+/** 圆冠树的冠：两三团圆球叠在短干上，球的错位让剪影不规则 */
+const ROUND_CANOPY: readonly {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly radius: number
+  readonly height: number
+  readonly tier: number
+  readonly bias: number
+}[] = [
+  { x: 0, y: 0.42, z: 0, radius: 0.34, height: 0.52, tier: 1, bias: 0.98 },
+  { x: 0.18, y: 0.56, z: 0.1, radius: 0.23, height: 0.36, tier: 2, bias: 1.03 },
+  { x: -0.17, y: 0.52, z: -0.1, radius: 0.21, height: 0.32, tier: 0, bias: 0.94 },
+]
+
+/** 一团圆球：三段圆台拼的（下面收、赤道最宽、顶上收成尖） */
+function pushBlob(
+  positions: number[],
+  colors: number[],
+  place: (x: number, y: number, z: number) => Vec3,
+  cx: number,
+  cy: number,
+  cz: number,
+  radius: number,
+  height: number,
+  color: Color,
+  bias: number,
+): void {
+  const at = (x: number, y: number, z: number): Vec3 => place(cx + x, cy + y, cz + z)
+  pushTapered(positions, colors, at, radius * 0.62, radius, 0, height * 0.38, 8, color, bias * 0.92)
+  pushTapered(positions, colors, at, radius, radius * 0.86, height * 0.38, height * 0.74, 8, color, bias)
+  pushTapered(positions, colors, at, radius * 0.86, 0, height * 0.74, height, 8, color, bias * 1.08)
+}
+
+/** 圆冠：`ROUND_CANOPY` 的球逐团画出，色阶与松树同一套 */
+function pushRoundCanopy(
+  positions: number[],
+  colors: number[],
+  place: (x: number, y: number, z: number) => Vec3,
+  tierColor: (tier: number) => Color,
+): void {
+  for (const blob of ROUND_CANOPY) {
+    pushBlob(
+      positions,
+      colors,
+      place,
+      blob.x,
+      blob.y,
+      blob.z,
+      blob.radius,
+      blob.height,
+      tierColor(blob.tier),
+      blob.bias,
+    )
+  }
+}
 
 /**
  * 一棵树：树干下粗上细、根部略外撇，枝叶一层层往上收小（`TREE_SHAPES[variant]`）。
@@ -224,6 +282,12 @@ function pushTree(
   const tierColor = (tier: number): Color =>
     palette.tiers[base + tier]!.clone().lerp(palette.tip, 0.1 + tier * 0.12)
 
+  // 圆冠树：高干 + 两三团圆球，不走松树的层叠枝叶
+  if (variant === 2) {
+    pushTapered(positions, colors, place, 0.075, 0.04, 0, 0.46, 6, palette.trunk, 0.9)
+    pushRoundCanopy(positions, colors, place, tierColor)
+    return
+  }
   // 树干一整根锥（不再分两段）：分段接口的顶面在地面以上会露成一块平躺的褐色
   pushTapered(positions, colors, place, 0.085, 0.038, 0, 0.3, 6, palette.trunk, 0.9)
   const shape = TREE_SHAPES[variant] ?? TREE_SHAPES[0]!

@@ -2,11 +2,11 @@
  * 帐篷件：营地用的那处帆布主体。
  *
  * 七档帐篷画在同一处 —— 同一套做法：多面锥、帆布竖缝、双层垂裙、削细的支杆与拉绳、
- * 烟口领、同样的帆布配色。住人三档、干活四档，各差一点：
+ * 烟口领、同一份调色板。住人三档、干活四档，各差一点：
  *
  * | | 精致 `living` | 家常 `home` | 小帐 `mini` | `work1` | `work2` | `work3` | `work4` |
  * | --- | --- | --- | --- | --- | --- | --- | --- |
- * | 腰带 | 三道赤陶腰 | 两道赤陶腰 | 一道赤陶腰 | 一道宽腰带 | 两道**细**腰带 | 移到裙边 + 顶上一道收口 | **宽腰带提到肩下** + 裙边一道细腰 |
+ * | 腰带 | 三道赤陶腰 | 两道赤陶腰 | 一道赤陶腰 | 一道**麻绳色**宽腰带 | 两道**细**腰带 | 移到裙边 + 顶上一道收口 | **宽腰带提到肩下** + 裙边一道细腰 |
  * | 纹饰 | 两道花边 | 一道花边 | 一道花边 | 腰下一圈短竖纹 | 腰带下沿剪一排齿（朝下） | **两道**麻绳箍 | 高腰带下一圈短竖纹 |
  * | 门 | 窄门洞 + 两根门框杆 | 窄门洞 + 两根细门框杆 | 宽门洞，光口 | 宽门洞，光口 | 窄门洞 + 一根门轴杆 | 最宽门洞 + 两根短门框 | 窄门洞 + 一根门轴杆 |
  * | 窗 | 无（门旁一枚赤陶圆牌） | 无 | 无 | **无** | **方窗**：浅色窗布 + 深木格 | **圆窗**：木圈 + 深色洞 + 麻绳十字 | **无** |
@@ -59,6 +59,25 @@ const CLOTH_STRIPS: readonly Color[] = [
   C.canvas,
 ]
 
+/**
+ * 工作帐篷的拼布：只在帆布本色（奶白 / 米白 / 浅沙）之间轮换，没有彩条 ——
+ * 工作帐篷不讲穿戴，颜色越少越像它。
+ */
+const WORK_STRIPS: readonly Color[] = [
+  C.canvas,
+  C.canvasShade,
+  C.trim,
+  C.canvas,
+  C.canvasShade,
+  C.trim,
+  C.canvas,
+  C.canvasShade,
+  C.trim,
+  C.canvas,
+  C.canvasShade,
+  C.trim,
+]
+
 /** 一座帐篷的形状：位置、比例、圈数与支杆数 */
 export interface TentShape {
   readonly x: number
@@ -70,6 +89,13 @@ export interface TentShape {
   readonly sides: number
   /** 斜支杆的根数 */
   readonly poles: number
+  /** 整顶绕 y 轴转多少：门、窗、补丁、徽记跟着转；缺省 0 = 门朝 +z */
+  readonly yaw?: number
+}
+
+/** 门朝哪儿（弧度）：支杆拉绳也让开这一面 */
+export function tentDoorAngle(shape: TentShape): number {
+  return Math.PI / 2 + (shape.yaw ?? 0)
 }
 
 /** 帐篷的档位：住人三档（精致 / 家常 / 小帐），干活四档 */
@@ -100,6 +126,8 @@ interface TentRecipe {
   readonly emblem?: boolean
   /** 帆布上缝着的补丁（火星烫的洞）：干活的四顶都有 */
   readonly patch?: boolean
+  /** 拼布的配色（缺省 = 彩拼布）：工作帐篷只用帆布本色 */
+  readonly cloth?: readonly Color[]
 }
 
 /**
@@ -176,13 +204,14 @@ const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     doorHalf: 0.21,
     doorPost: { radius: 0.005, top: 0.4 },
   },
-  /** work1：一道宽腰带、腰下一圈短竖纹、光门洞 —— 最素的那顶 */
+  /** work1：一道麻绳色宽腰带、腰下一圈短竖纹、光门洞、拼布只用本色 —— 最素的那顶 */
   work1: {
+    cloth: WORK_STRIPS,
     rings: [
       { t: 0, color: C.canvasShade },
       { t: 0.09, color: C.canvas },
       { t: 0.4, color: C.canvas },
-      { t: 0.43, color: C.band },
+      { t: 0.43, color: C.rope },
       { t: 0.46, color: C.canvas },
       { t: 0.6, color: C.canvas },
       { t: 0.612, color: C.canvasShade },
@@ -489,7 +518,7 @@ export function pushTentFrame(positions: number[], colors: number[], shape: Tent
 
     // 只给背面的支杆拉绳：正面的绳会横在门口前面
     const pegAngle = angle + 0.3
-    if (Math.sin(pegAngle) > 0.2) continue
+    if (Math.cos(pegAngle - tentDoorAngle(shape)) > 0.2) continue
     const peg: Vec3 = [
       shape.x + Math.cos(pegAngle) * shape.radius * 1.26,
       BASE_Y,
@@ -706,6 +735,7 @@ export function pushTent(
 ): TentSway {
   const recipe = TENT_RECIPES[variant]
   const rings = recipe.rings
+  const cloth = recipe.cloth ?? CLOTH_STRIPS
   const sides = shape.sides
   const canvasStart = positions.length / 3
 
@@ -720,7 +750,7 @@ export function pushTent(
       const u0 = tentVertex(shape, next.t, index)
       const u1 = tentVertex(shape, next.t, index + 1)
       // 每一面是一条布：颜色按条轮换，明暗再差一点点，读得出帆布的棱
-      const strip = ring.color === C.canvas ? CLOTH_STRIPS[index % CLOTH_STRIPS.length]! : ring.color
+      const strip = ring.color === C.canvas ? cloth[index % cloth.length]! : ring.color
       quadSide(positions, colors, v0, v1, u1, u0, strip, index % 2 === 0 ? 1 : 0.985, hint)
     }
   }
@@ -771,7 +801,7 @@ export function pushTent(
   )
 
   // 门口：深色的洞 + 顶上卷起来的帘
-  const doorAngle = Math.PI / 2
+  const doorAngle = tentDoorAngle(shape)
   const surface = (offset: number, t: number, out: number): Vec3 => {
     const angle = doorAngle + offset
     // 门整片浮在帆布外侧一点：帆布每个环之间是直线，门是平的四边形，
@@ -873,7 +903,7 @@ export function pushTent(
 
     // 只给背面的支杆拉绳：正面的绳会横在门和挂饰前面，看成一道栏杆
     const pegAngle = angle + 0.3
-    if (Math.sin(pegAngle) > 0.2) continue
+    if (Math.cos(pegAngle - tentDoorAngle(shape)) > 0.2) continue
     const peg: Vec3 = [
       shape.x + Math.cos(pegAngle) * shape.radius * 1.26,
       BASE_Y,
@@ -1074,7 +1104,7 @@ export function pushTentGlow(
   const doorHalf = tent.doorHalf
   const lift = placement.lift ?? 0
   const floorY = placement.floorY ?? BASE_Y - 0.008
-  const doorAngle = Math.PI / 2
+  const doorAngle = tentDoorAngle(shape)
   const push = (point: Vec3, level: number): void => {
     positions.push(point[0], point[1], point[2])
     colors.push(DOOR_GLOW_TINT.r * level, DOOR_GLOW_TINT.g * level, DOOR_GLOW_TINT.b * level)
@@ -1244,7 +1274,7 @@ function windowFrame(
   readonly outward: Vec3
   readonly at: (sx: number, sy: number, out: number) => Vec3
 } {
-  const angle = 0.62
+  const angle = 0.62 + (shape.yaw ?? 0)
   const t = 0.25
   const radius = tentRadius(shape, t)
   const center: Vec3 = [
@@ -1346,7 +1376,7 @@ function pushWorkWindow(
  */
 function pushPatch(positions: number[], colors: number[], shape: TentShape): void {
   // 补在门左侧那一面上：右边那一面留给窗（干活帐篷里两顶有窗），别放在背上
-  const centerAngle = 2.3
+  const centerAngle = 2.3 + (shape.yaw ?? 0)
   const spread = 0.3
   const t0 = 0.22
   const t1 = 0.38
@@ -1429,7 +1459,7 @@ function pushPatch(positions: number[], colors: number[], shape: TentShape): voi
 
 /** 帐篷上挂的徽记：赤陶圆牌 + 浅色牌心，门旁那一面朝外 */
 function pushEmblem(positions: number[], colors: number[], shape: TentShape): void {
-  const angle = 0.6
+  const angle = 0.6 + (shape.yaw ?? 0)
   const t = 0.44
   const radius = tentRadius(shape, t)
   const center: Vec3 = [

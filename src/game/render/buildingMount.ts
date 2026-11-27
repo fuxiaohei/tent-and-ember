@@ -20,11 +20,14 @@ import {
   type Material,
   Mesh,
   MeshBasicMaterial,
+  Sprite,
   SpriteMaterial,
 } from 'three/webgpu'
 import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/render/buildingStyle'
+import type { FlagGeometry } from '@src/game/render/flagModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { CANVAS_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'
+import type { TreeItem } from '@src/game/render/treeModel'
 import { createSceneTint, type SceneClock, type SceneTint } from '@src/game/render/treeMaterial'
 
 /** 光池 / 光晕的强度：白天只是暖光一撇，夜里才是主角 */
@@ -136,21 +139,73 @@ export interface BuildingMountOptions {
   readonly track?: <T extends BufferGeometry>(geometry: T) => T
 }
 
-/** 把一份建筑几何挂进 group：本体、阴影、门洞暖光、火苗、光池 */
+/** 把一份建筑几何挂进 group：本体、阴影、门洞暖光、火苗、光池；交出要每帧动的火苗 */
 export function mountBuildingParts(
   group: Group,
   parts: BuildingParts,
   materials: BuildingMaterials,
   options: BuildingMountOptions = {},
-): void {
+): Mesh | null {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
   group.add(new Mesh(track(parts.body), materials.body))
   group.add(new Mesh(track(parts.shadow), materials.shadow))
   if (parts.doorGlow) group.add(new Mesh(track(parts.doorGlow), materials.doorGlow))
+  let flame: Mesh | null = null
   if (parts.flame && parts.flameAt) {
-    const flame = new Mesh(track(parts.flame), materials.flame)
+    flame = new Mesh(track(parts.flame), materials.flame)
     flame.position.set(parts.flameAt.x, parts.flameAt.y, parts.flameAt.z)
     group.add(flame)
   }
   if (parts.glow) group.add(new Mesh(track(parts.glow), materials.pool))
+  return flame
+}
+
+/**
+ * 建成的一座建筑：能挂的件 + 几面旗 + 栏内哪几棵树。
+ *
+ * 树不在建筑几何里：它们是树，走 `treeModel.ts` 那一套，所以会风摆、会跟着换季变色。
+ */
+export interface FinishedBuilding {
+  readonly parts: BuildingParts
+  readonly flags: readonly FlagGeometry[]
+  readonly trees: readonly TreeItem[]
+}
+
+/** 挂上去之后每帧要动的件 */
+export interface MountedBuilding {
+  readonly flames: Mesh[]
+  readonly halos: { readonly sprite: Sprite; readonly size: number }[]
+}
+
+/** 火苗根部往上多少挂那团光晕 */
+const HALO_LIFT = 0.16
+
+/** 把一座建成的建筑挂进 group：本体 / 阴影 / 暖光 / 火 / 光池 / 旗，并交出要每帧动的件 */
+export function mountFinishedBuilding(
+  group: Group,
+  building: FinishedBuilding,
+  materials: BuildingMaterials,
+  flagMaterial: Material,
+  haloMaterial: SpriteMaterial,
+  options: BuildingMountOptions = {},
+): MountedBuilding {
+  const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
+  const flame = mountBuildingParts(group, building.parts, materials, { track })
+  const flames: Mesh[] = flame === null ? [] : [flame]
+  const halos: { sprite: Sprite; size: number }[] = []
+  if (flame !== null && building.parts.flameAt !== undefined) {
+    const at = building.parts.flameAt
+    const halo = new Sprite(haloMaterial)
+    halo.position.set(at.x, at.y + HALO_LIFT, at.z)
+    halo.scale.setScalar(FIRE_HALO_SIZE)
+    group.add(halo)
+    halos.push({ sprite: halo, size: FIRE_HALO_SIZE })
+  }
+  for (const flag of building.flags) {
+    const mesh = new Mesh(track(flag.geometry), flagMaterial)
+    mesh.position.set(flag.anchor.x, 0, flag.anchor.z)
+    mesh.rotation.y = flag.yaw
+    group.add(mesh)
+  }
+  return { flames, halos }
 }

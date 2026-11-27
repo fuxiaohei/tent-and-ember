@@ -188,6 +188,7 @@ export const en = {
     /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
     buildings: {
       'base-camp': 'Base camp',
+      'lumber-camp': 'Lumber camp',
     } satisfies Record<BuildingId, string>,
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,

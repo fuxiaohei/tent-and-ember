@@ -17,6 +17,12 @@ export const CAMP_STAGE_SECONDS = 3600
 /** 从动工到建成：两段 */
 export const CAMP_BUILD_SECONDS = CAMP_STAGE_SECONDS * 2
 
+/**
+ * 这一版「放置」只造这一座：`placeCamp` 那一条命令、画面上的虚影都读它。
+ * 往 BuildDock 加第二座时改这里，别在两边各写一遍 id。
+ */
+export const PLACEABLE_BUILDING: BuildingId = 'base-camp'
+
 /** 工地上的三态：地基 → 立骨架 → 建成 */
 export type SiteStage = 'foundation' | 'construction' | 'finished'
 

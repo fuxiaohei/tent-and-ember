@@ -454,6 +454,59 @@ export function pushStoneFoot(
 }
 
 /**
+ * 一块方板：长沿局部 x、厚沿局部 y、宽沿局部 z；先绕局部 x 抬 `pitch`，再绕 y 转 `yaw`。
+ *
+ * 铺板的台面、屋顶的木板、水车的桨叶、堆起来的方木都走这一份 ——
+ * 它们本来就不是圆柱，拿 `pushBeam` 顶上去只会看成一根横放的木头。
+ * `pitch` 是抬头 / 低头：屋顶起脊靠它，桨叶绕轴转一圈也靠它。
+ * 材质是双面的，所以不纠结绕序；明暗只靠每面给的法线（朝天的亮一档、朝地的压一档）。
+ */
+export function pushSlab(
+  positions: number[],
+  colors: number[],
+  center: Vec3,
+  size: readonly [number, number, number],
+  yaw: number,
+  base: Color,
+  pitch = 0,
+): void {
+  const [hx, hy, hz] = [size[0] / 2, size[1] / 2, size[2] / 2]
+  const cp = Math.cos(pitch)
+  const sp = Math.sin(pitch)
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  /** 局部点 → 世界：抬头（绕局部 x）→ 转向（绕 y）→ 挪到中心 */
+  const place = (lx: number, ly: number, lz: number): Vec3 => {
+    const py = ly * cp - lz * sp
+    const pz = ly * sp + lz * cp
+    return [center[0] + lx * cos - pz * sin, center[1] + py, center[2] + lx * sin + pz * cos]
+  }
+  /** 局部方向 → 世界：只转不移 */
+  const dir = (lx: number, ly: number, lz: number): Vec3 => {
+    const py = ly * cp - lz * sp
+    const pz = ly * sp + lz * cp
+    return [lx * cos - pz * sin, py, lx * sin + pz * cos]
+  }
+  const quad = (
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    d: Vec3,
+    normal: Vec3,
+    bias: number,
+  ): void => {
+    quadSide(positions, colors, a, b, c, d, base, bias, normal)
+  }
+  // 六个面：±z 与 ±x 是棱面，±y 是两块大面（板子的正面与底面）
+  quad(place(-hx, -hy, hz), place(hx, -hy, hz), place(hx, hy, hz), place(-hx, hy, hz), dir(0, 0, 1), 0.94)
+  quad(place(-hx, -hy, -hz), place(hx, -hy, -hz), place(hx, hy, -hz), place(-hx, hy, -hz), dir(0, 0, -1), 0.94)
+  quad(place(-hx, -hy, -hz), place(-hx, -hy, hz), place(-hx, hy, hz), place(-hx, hy, -hz), dir(-1, 0, 0), 0.9)
+  quad(place(hx, -hy, -hz), place(hx, -hy, hz), place(hx, hy, hz), place(hx, hy, -hz), dir(1, 0, 0), 0.9)
+  quad(place(-hx, hy, -hz), place(hx, hy, -hz), place(hx, hy, hz), place(-hx, hy, hz), dir(0, 1, 0), 1.06)
+  quad(place(-hx, -hy, -hz), place(hx, -hy, -hz), place(hx, -hy, hz), place(-hx, -hy, hz), dir(0, -1, 0), 0.8)
+}
+
+/**
  * 木围栏：两段短栏，不围成一圈。
  *
  * 营地只把左右两侧拦起来（正面与背面留空）—— 栏不是城墙，是「这儿有人住了」；

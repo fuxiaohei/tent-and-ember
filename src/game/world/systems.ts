@@ -2,7 +2,7 @@
  * 世界的系统与顺序。
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
-import { campBuildBlock } from '@src/game/core/construction'
+import { PLACEABLE_BUILDING, campBuildBlock } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { HostInput, Sites, Tiles, Time } from '@src/game/world/schema'
 
@@ -55,7 +55,7 @@ export const placeCamp = System(
     if (campBuildBlock(resources.tiles.get().get(coord), sites.length > 0) !== null) return
     resources.sites.set([
       ...sites,
-      { building: 'base-camp', coord, startedAt: resources.time.get().seconds },
+      { building: PLACEABLE_BUILDING, coord, startedAt: resources.time.get().seconds },
     ])
   },
 )

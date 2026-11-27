@@ -20,6 +20,7 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
+import type { FinishedBuilding } from '@src/game/render/buildingMount'
 import {
   BASE_Y,
   GLOW_TINT,
@@ -41,7 +42,8 @@ import {
   wobble,
   type Vec3,
 } from '@src/game/render/buildingStyle'
-import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/render/campStyle'
+import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/render/campStyle'
+import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/render/flagModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/render/tentModel'
 import { pushTotem } from '@src/game/render/totemModel'
 
@@ -69,21 +71,6 @@ export function pushFireRing(positions: number[], colors: number[], fire: CampFi
       PATCH_Y + 0.002,
     )
   }
-}
-
-/** 旗杆：杆身 + 杆脚压四块石头（两种状态共用，杆顶各做各的） */
-export function pushFlagpoleBase(positions: number[], colors: number[]): void {
-  pushBeam(
-    positions,
-    colors,
-    [FLAGPOLE.x, BASE_Y * 0.6, FLAGPOLE.z],
-    [FLAGPOLE.x, BASE_Y + FLAGPOLE.height, FLAGPOLE.z],
-    0.024,
-    C.woodDark,
-    6,
-    C.woodLight,
-  )
-  pushStoneFoot(positions, colors, FLAGPOLE.x, FLAGPOLE.z, 0.075, 0.045, 4, 0.6)
 }
 
 /** 营地脚下的一片软阴影：帐篷、旗杆、图腾柱各一块圆盘（两种状态共用） */
@@ -149,56 +136,6 @@ export function pushFireplaceUnlit(positions: number[], colors: number[], fire: 
       6,
       C.endGrain,
     )
-  }
-}
-
-/** 旗杆：杆身、杆顶一枚尖帽、杆脚压四块石头 */
-function pushFlagpole(positions: number[], colors: number[]): void {
-  pushFlagpoleBase(positions, colors)
-  // 杆顶一枚赤陶色小尖帽：跟帐篷腰带同色，是整座营地的点缀色
-  pushCone(
-    positions,
-    colors,
-    FLAGPOLE.x,
-    FLAGPOLE.z,
-    0.038,
-    BASE_Y + FLAGPOLE.height - 0.01,
-    0.075,
-    6,
-    C.band,
-  )
-}
-
-/**
- * 三角旗面：在旗杆局部坐标里（x 从 0 向 +x 伸、y 向上），分八段、逐段渐窄下垂，
- * 两段交替深浅。`flagFlex` 记录每段沿旗长的柔韧度（0 根部 → 1 旗尖），
- * 交给旗面材质逐段摆动；段数多了，飘起来才是一条软带子而不是几块硬纸片。
- */
-function pushFlag(positions: number[], colors: number[], flex: number[]): void {
-  const segments = 8
-  const top = FLAGPOLE.height - 0.04
-  const bottom = FLAGPOLE.height - 0.38
-  const tipY = FLAGPOLE.height - 0.17
-  for (let index = 0; index < segments; index++) {
-    const t0 = index / segments
-    const t1 = (index + 1) / segments
-    const xa = FLAGPOLE.length * t0
-    const xb = FLAGPOLE.length * t1
-    const topA = top + (tipY - top) * t0
-    const topB = top + (tipY - top) * t1
-    const bottomA = bottom + (tipY - bottom) * t0
-    const bottomB = bottom + (tipY - bottom) * t1
-    const color = index % 2 === 0 ? C.flag : C.flagLight
-    const topLeft: Vec3 = [xa, topA, 0]
-    const topRight: Vec3 = [xb, topB, 0]
-    const bottomRight: Vec3 = [xb, bottomB, 0]
-    const bottomLeft: Vec3 = [xa, bottomA, 0]
-    // 每段两个三角（不带索引）：旗面是双面材质，颜色直接写，不靠受光法线
-    for (const corner of [topLeft, topRight, bottomRight, topLeft, bottomRight, bottomLeft]) {
-      positions.push(corner[0], corner[1], corner[2])
-      colors.push(color.r, color.g, color.b)
-    }
-    flex.push(t0, t1, t1, t0, t1, t0)
   }
 }
 
@@ -296,59 +233,19 @@ export interface CampFireSpot {
   readonly baseY: number
 }
 
-/** 旗的几何：旗面自身在旗杆局部坐标里，场景按 `flagAnchor` / `flagYaw` 摆出去 */
-export interface CampFlagGeometry {
-  readonly flag: BufferGeometry
-  readonly yaw: number
-  readonly anchor: { readonly x: number; readonly z: number }
-}
-
-/** 建一面营地的旗：升级营地与基础营地共用同一面旗，不重画 */
-export function buildCampFlagGeometry(): CampFlagGeometry {
-  const flagPositions: number[] = []
-  const flagColors: number[] = []
-  const flagFlex: number[] = []
-  pushFlag(flagPositions, flagColors, flagFlex)
-  const flag = buildingGeometryOf(flagPositions, flagColors, 'camp-flag')
-  flag.setAttribute('flagFlex', new Float32BufferAttribute(flagFlex, 1))
-  return {
-    flag,
-    yaw: FLAGPOLE.yaw,
-    anchor: { x: FLAGPOLE.x, z: FLAGPOLE.z },
-  }
-}
-
-export interface CampGeometry {
-  /** 帐篷 + 木栏 + 火堆 + 旗杆：一份静态几何 */
-  readonly body: BufferGeometry
-  /** 贴地阴影（只有位置，颜色由材质给） */
-  readonly shadow: BufferGeometry
-  /** 旗面：带 `flagFlex` 属性，材质逐段摆动；坐标以旗杆为原点 */
-  readonly flag: BufferGeometry
-  /** 火焰：坐标以火苗根部为原点，展示格自己缩放跳动 */
-  readonly flame: BufferGeometry
-  /** 门洞里的暖光：加色混合，白天关掉、夜里点亮 */
-  readonly doorGlow: BufferGeometry
-  /** 地面光池：加色混合的亮斑 */
-  readonly glow: BufferGeometry
-  readonly fire: CampFireSpot
-  /** 旗面网格的朝向（绕 y 轴）与位置 */
-  readonly flagYaw: number
-  readonly flagAnchor: { readonly x: number; readonly z: number }
-}
-
-/** 建一座基础营地：五份几何，位置都以格心为原点 */
-export function buildCampGeometry(): CampGeometry {
+/** 建一座基础营地：位置都以格心为原点 */
+export function buildCampGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
   pushFence(bodyPositions, bodyColors, FENCE)
   pushFireplace(bodyPositions, bodyColors, FIRE)
-  pushFlagpole(bodyPositions, bodyColors)
+  pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
+  pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
   // 图腾柱排在帐篷之后：风摆的顶点区间是按「帐篷那一段」记的，别插到它前面
   pushTotem(bodyPositions, bodyColors, TOTEM)
 
-  const flag = buildCampFlagGeometry()
+  const flag = buildFlagGeometry(FLAGPOLE)
 
   const flamePositions: number[] = []
   const flameColors: number[] = []
@@ -366,16 +263,17 @@ export function buildCampGeometry(): CampGeometry {
   pushCampShadow(shadowPositions)
 
   return {
-    body: buildingGeometryOf(bodyPositions, bodyColors, 'camp-body', [
-      ...tentSwayRanges(tentSway, TENT),
-    ]),
-    shadow: buildingGeometryOf(shadowPositions, [], 'camp-shadow'),
-    flag: flag.flag,
-    flame: buildingGeometryOf(flamePositions, flameColors, 'camp-flame'),
-    doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'camp-door-glow'),
-    glow: buildingGeometryOf(glowPositions, glowColors, 'camp-glow'),
-    fire: { x: FIRE.x, z: FIRE.z, baseY: FIRE.baseY },
-    flagYaw: flag.yaw,
-    flagAnchor: flag.anchor,
+    parts: {
+      body: buildingGeometryOf(bodyPositions, bodyColors, 'camp-body', [
+        ...tentSwayRanges(tentSway, TENT),
+      ]),
+      shadow: buildingGeometryOf(shadowPositions, [], 'camp-shadow'),
+      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'camp-door-glow'),
+      flame: buildingGeometryOf(flamePositions, flameColors, 'camp-flame'),
+      flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
+      glow: buildingGeometryOf(glowPositions, glowColors, 'camp-glow'),
+    },
+    flags: [flag],
+    trees: SAPLINGS,
   }
 }

@@ -1,0 +1,30 @@
+/**
+ * 建筑表：每座建筑的建成态与建造态从哪儿取，栏内的树是哪几棵。
+ *
+ * 两座建筑共用同一份地基（`foundationModel.ts`），所以这里只有后两态。
+ * 场景按 `BuildingId` 查这一张表，不再各自认得某一座建筑 —— 加第三座就是这里多一行。
+ */
+import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { BuildingParts, FinishedBuilding } from '@src/game/render/buildingMount'
+import { buildCampGeometry } from '@src/game/render/campModel'
+import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
+import { buildLumberCampGeometry } from '@src/game/render/lumberCampModel'
+import { buildLumberCampSiteGeometry } from '@src/game/render/lumberCampSiteModel'
+
+export interface BuildingModels {
+  /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */
+  readonly finished: () => FinishedBuilding
+  /** 建造中：只有本体与阴影（夜里这座工地就是全暗的） */
+  readonly construction: () => BuildingParts
+}
+
+export const BUILDINGS: Record<BuildingId, BuildingModels> = {
+  'base-camp': {
+    finished: buildCampGeometry,
+    construction: buildCampSiteGeometry,
+  },
+  'lumber-camp': {
+    finished: buildLumberCampGeometry,
+    construction: buildLumberCampSiteGeometry,
+  },
+}

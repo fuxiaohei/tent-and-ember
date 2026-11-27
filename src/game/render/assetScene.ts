@@ -42,14 +42,14 @@ import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
 import {
   FIRE_FLAME_TINT,
   FIRE_GLOW,
-  FIRE_HALO_SIZE,
   campFlicker,
   createBuildingMaterials,
   createFireHaloMaterial,
   mountBuildingParts,
+  mountFinishedBuilding,
+  type MountedBuilding,
 } from '@src/game/render/buildingMount'
-import { buildCampGeometry } from '@src/game/render/campModel'
-import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
+import { BUILDINGS } from '@src/game/render/buildings'
 import { buildFoundationGeometry } from '@src/game/render/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
@@ -244,12 +244,10 @@ export async function createAssetPanel(
   let fillColorNextAttribute: Float32BufferAttribute | null = null
   /** 这一格画的那批树（样张的林子或营地边的幼树）：换季要按它重算「后」那一份色 */
   let treeBatch: TreeBatch | null = null
-  /** 营地的活光源：火焰、光晕与地面光池一起跳 */
-  let campView: {
-    readonly flame: Mesh
-    readonly halo: Sprite
-    readonly glowMaterial: MeshBasicMaterial
-  } | null = null
+  /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
+  let camp: MountedBuilding | null = null
+  /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
+  let lit = false
 
   const geometryOf = (positions: number[]): BufferGeometry => {
     const geometry = new BufferGeometry().setAttribute(
@@ -275,7 +273,8 @@ export async function createAssetPanel(
   }
 
   const clearContent = (): void => {
-    campView = null
+    camp = null
+    lit = false
     fillColorAttribute = null
     fillColorNextAttribute = null
     treeBatch = null
@@ -314,37 +313,26 @@ export async function createAssetPanel(
     group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
 
     if (specimen.kind === 'building') {
+      const models = BUILDINGS[specimen.id]
       // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光
       if (stage !== 'finished') {
-        const site = stage === 'construction' ? buildCampSiteGeometry() : buildFoundationGeometry()
+        const site = stage === 'construction' ? models.construction() : buildFoundationGeometry()
         mountBuildingParts(group, site, buildingMaterials, { track: adopt })
         return
       }
-      const camp = buildCampGeometry()
-      const { fire } = camp
-      group.add(new Mesh(adopt(camp.body), buildingMaterials.body))
-      group.add(new Mesh(adopt(camp.shadow), buildingMaterials.shadow))
-      group.add(new Mesh(adopt(camp.doorGlow), buildingMaterials.doorGlow))
-
-      // 旗面：几何以旗杆为原点，摆到杆位上再按营地的朝向转一下
-      const flag = new Mesh(adopt(camp.flag), flagMaterial)
-      flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
-      flag.rotation.y = camp.flagYaw
-      group.add(flag)
-
-      // 火焰：坐标以火苗根部为原点，每帧缩放 / 转动；光池与光晕跟着明灭
-      const flame = new Mesh(adopt(camp.flame), buildingMaterials.flame)
-      flame.position.set(fire.x, fire.baseY, fire.z)
-      group.add(flame)
-      group.add(new Mesh(adopt(camp.glow), buildingMaterials.pool))
-      const halo = new Sprite(campHaloMaterial)
-      halo.position.set(fire.x, fire.baseY + 0.16, fire.z)
-      group.add(halo)
-
-      campView = { flame, halo, glowMaterial: buildingMaterials.pool }
+      const finished = models.finished()
+      camp = mountFinishedBuilding(
+        group,
+        finished,
+        buildingMaterials,
+        flagMaterial,
+        campHaloMaterial,
+        { track: adopt },
+      )
+      lit = finished.parts.glow !== undefined
       animates = true
-      // 营地边的三棵幼树：不在营地几何里，它们是树，跟着季节变色
-      drawTrees(group, SAPLINGS)
+      // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色
+      drawTrees(group, finished.trees)
       return
     }
 
@@ -365,24 +353,30 @@ export async function createAssetPanel(
     }
   }
 
-  /** 营火的明灭：火焰缩放 / 转动、光晕与地面光池一起跳 */
+  /** 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳；没火就把这些都收掉 */
   const animateCamp = (): void => {
-    if (campView === null) return
+    campHaloMaterial.opacity = 0
+    buildingMaterials.pool.opacity = 0
+    if (camp === null) return
     const seconds = Number(time.value)
     const flicker = campFlicker(seconds)
-    campView.flame.scale.set(
-      1 + (flicker - 0.5) * 0.14,
-      1 + flicker * 0.24,
-      1 + (flicker - 0.5) * 0.14,
-    )
-    campView.flame.rotation.y = seconds * 0.7
+    for (const flame of camp.flames) {
+      flame.scale.set(
+        1 + (flicker - 0.5) * 0.14,
+        1 + flicker * 0.24,
+        1 + (flicker - 0.5) * 0.14,
+      )
+      flame.rotation.y = seconds * 0.7
+    }
     const glow = night ? FIRE_GLOW.night : FIRE_GLOW.day
-    campView.halo.scale.setScalar(
-      FIRE_HALO_SIZE * (night ? 1.15 : 1) * (0.94 + flicker * 0.12),
-    )
-    campHaloMaterial.opacity = glow.halo + flicker * (night ? 0.3 : 0.16)
+    for (const halo of camp.halos) {
+      halo.sprite.scale.setScalar(halo.size * (night ? 1.15 : 1) * (0.94 + flicker * 0.12))
+    }
+    if (camp.halos.length > 0) {
+      campHaloMaterial.opacity = glow.halo + flicker * (night ? 0.3 : 0.16)
+    }
     buildingMaterials.doorGlow.opacity = night ? 0.52 + flicker * 0.1 : 0
-    campView.glowMaterial.opacity = glow.pool + flicker * (night ? 0.2 : 0.3)
+    if (lit) buildingMaterials.pool.opacity = glow.pool + flicker * (night ? 0.2 : 0.3)
   }
 
   /** 切昼夜：底色、描边与所有顶点色的冷调一起换，火光反而更亮 */
