@@ -145,6 +145,33 @@ describe('游戏世界', () => {
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
+  it('采石场和伐木场一样要挨着料，一段 30 分钟', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('quarry', cell, tiles, []) === null)!
+    const away = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('quarry', cell, tiles, []) === 'no-stones')
+    expect(away).toBeDefined()
+
+    world.input.place = { building: 'quarry', coord: away! }
+    world.tick()
+    expect(world.view().sites).toHaveLength(0)
+
+    world.input.place = { building: 'quarry', coord: spot }
+    world.tick()
+    expect(world.view().sites[0]).toMatchObject({ building: 'quarry', stage: 'foundation' })
+
+    world.input.realSeconds = BUILD_STAGE_GAME_SECONDS['quarry'] / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[0]?.stage).toBe('construction')
+    world.input.realSeconds = BUILD_STAGE_GAME_SECONDS['quarry'] / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[0]?.stage).toBe('finished')
+  })
+
   it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles

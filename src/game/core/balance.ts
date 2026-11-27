@@ -31,18 +31,23 @@ export const START_GAME_SECONDS = 8 * 3600
 
 // —— 建造 ——
 
-/** 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，伐木场 30 分钟（1× 下 1 秒 = 10 分钟） */
+/**
+ * 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，伐木场与采石场各 30 分钟
+ * （1× 下 1 秒 = 10 分钟）
+ */
 export const BUILD_STAGE_GAME_SECONDS: Readonly<Record<PlaceableBuilding, number>> = {
   'base-camp': 10 * 60,
   'lumber-camp': 30 * 60,
+  quarry: 30 * 60,
 }
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
 
-/** 每座建筑的服务半径（六边格数）；没登记的建筑没有覆盖范围 */
+/** 每座建筑的服务半径（六边格数）：伐木场与采石场都是 4 格；没登记的建筑没有覆盖范围 */
 export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
   'lumber-camp': 4,
+  quarry: 4,
 }
 
 // —— 地块 ——

@@ -104,6 +104,18 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 5, row: 5 }, chopped, [camp])).toBeNull()
   })
 
+  it('采石场六邻里得有一格石头，离得太远落不下去', () => {
+    const rocky = { inside: true, terrain: 'rocky', element: 'many-stones' } as const
+    expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-stones')
+    expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBeNull()
+    // 隔一格有石头不算边上
+    expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({ '3,1': rocky }), [])).toBe(
+      'no-stones',
+    )
+    // 有石头的那一格自己不能盖
+    expect(buildBlock('quarry', { col: 2, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBe('stones')
+  })
+
   it('伐木场六邻里得有一格林子，离得太远落不下去', () => {
     const far = tilesOf({ '1,1': FLAT })
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, far, [])).toBe('no-trees')
@@ -116,14 +128,19 @@ describe('建造规则', () => {
 })
 
 describe('建造时长与阶段', () => {
-  it('营地一段 10 分钟、伐木场一段 30 分钟，各自走到建成', () => {
+  it('营地一段 10 分钟，伐木场与采石场各 30 分钟：两段后建成', () => {
     const camp = site('base-camp', 100)
-    const lumber = site('lumber-camp', 100)
-    expect(stageAt(camp, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'])).toBe('construction')
-    expect(stageAt(lumber, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'])).toBe('foundation')
-    expect(stageAt(lumber, 100 + BUILD_STAGE_GAME_SECONDS['lumber-camp'])).toBe('construction')
-    expect(stageAt(lumber, 100 + totalGameSecondsOf('lumber-camp'))).toBe('finished')
-    expect(stageAt(camp, 100 + BUILD_STAGE_GAME_SECONDS['base-camp'] - 1)).toBe('foundation')
+    const campStage = BUILD_STAGE_GAME_SECONDS['base-camp']
+    expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
+    expect(stageAt(camp, 100 + campStage)).toBe('construction')
+    expect(stageAt(camp, 100 + totalGameSecondsOf('base-camp'))).toBe('finished')
+
+    for (const building of ['lumber-camp', 'quarry'] as const) {
+      const slow = site(building, 100)
+      expect(stageAt(slow, 100 + campStage)).toBe('foundation')
+      expect(stageAt(slow, 100 + BUILD_STAGE_GAME_SECONDS[building])).toBe('construction')
+      expect(stageAt(slow, 100 + totalGameSecondsOf(building))).toBe('finished')
+    }
   })
 
   it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {

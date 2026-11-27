@@ -15,11 +15,16 @@ import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { hasPath } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
-import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
+import {
+  isForestElement,
+  isStoneElement,
+  type GroundElement,
+  type TileMap,
+} from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
-/** 这一版能落地的两座：营地与伐木场 */
-export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp'] as const
+/** 这一版能落地的三座：营地、伐木场、采石场 */
+export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp', 'quarry'] as const
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
@@ -56,7 +61,8 @@ export interface PlaceRequest {
 
 /**
  * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，再看够不够格，
- * 最后看走不走得到）。`no-trees` = 伐木场离林子太远，`unreachable` = 从营地走不过去。
+ * 最后看走不走得到）。`no-trees` / `no-stones` = 伐木场 / 采石场离料太远，
+ * `unreachable` = 从营地走不过去。
  */
 export type BuildBlock =
   | 'outside'
@@ -65,14 +71,16 @@ export type BuildBlock =
   | 'stones'
   | 'occupied'
   | 'no-trees'
+  | 'no-stones'
   | 'unreachable'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
  * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖；
- * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林；
- * 营地建成之后，新的一座还得从营地走得到 —— 被水 / 林子 / 石滩围死的角落盖不了。
+ * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林、
+ * 采石场得有一格是石头；营地建成之后，新的一座还得从营地走得到 ——
+ * 被水 / 林子 / 石滩围死的角落盖不了。
  */
 export function buildBlock(
   building: PlaceableBuilding,
@@ -89,7 +97,10 @@ export function buildBlock(
   if (building === 'base-camp' && sites.some((site) => site.building === 'base-camp')) {
     return 'occupied'
   }
-  if (building === 'lumber-camp' && !treesAround(coord, tiles)) return 'no-trees'
+  if (building === 'lumber-camp' && !elementAround(coord, tiles, isForestElement)) {
+    return 'no-trees'
+  }
+  if (building === 'quarry' && !elementAround(coord, tiles, isStoneElement)) return 'no-stones'
   if (!reachableFromCamp(coord, tiles, sites)) return 'unreachable'
   return null
 }
@@ -104,11 +115,13 @@ function reachableFromCamp(
   return camp === undefined || hasPath(camp.coord, coord, tiles)
 }
 
-/** 六邻里有没有林子：伐木场得挨着树 */
-function treesAround(coord: TileCoord, tiles: TileMap): boolean {
-  return neighbors(coord.col, coord.row).some((next) =>
-    isForestElement(tiles.get(next)?.element),
-  )
+/** 六邻里有没有这一种元素：伐木场要挨着树，采石场要挨着石头 */
+function elementAround(
+  coord: TileCoord,
+  tiles: TileMap,
+  matches: (element: GroundElement | undefined) => boolean,
+): boolean {
+  return neighbors(coord.col, coord.row).some((next) => matches(tiles.get(next)?.element))
 }
 
 /** 这一座造一段要多少游戏秒 */

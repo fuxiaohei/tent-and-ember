@@ -124,6 +124,7 @@ export const en = {
       stones: 'Stones in the way',
       occupied: 'Already occupied',
       'no-trees': 'Needs trees next door',
+      'no-stones': 'Needs stones next door',
       unreachable: 'No path from the camp',
     } satisfies Record<BuildBlock, string>,
   },
