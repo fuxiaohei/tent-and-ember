@@ -109,6 +109,37 @@
   background: #f7f7f5;
 }
 
+/* 建造阶段：白框里三个小图标，当前阶段压深 */
+.assets_stage {
+  display: inline-flex;
+  align-items: stretch;
+  border-left: 1px solid #ebebeb;
+}
+
+.assets_stage-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b0b0ad;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.assets_stage-button:hover,
+.assets_stage-button:focus-visible {
+  color: #8a8a8a;
+  background: #f7f7f5;
+}
+
+.assets_stage-button-on {
+  color: #333333;
+}
+
 /* 素材用量：白框右半格，左侧一条分隔线 */
 .assets_stat {
   display: inline-flex;

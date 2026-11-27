@@ -106,6 +106,8 @@ test/                          coords / grid / mapShape / terrain / tiles / prop
 - 地形分布在 `core/hex/terrain.ts` 生成，颜色只在 `render/terrainPalette.ts` 映射；同一 seed 决定形状与地形。
 - 树与石头由 `core/hex/trees.ts` / `rocks.ts` 生成，地图与素材页共用同一份位置数据；模型在 `render/treeModel.ts` / `rockModel.ts`。
 - 素材页是独立入口 `assets.html`，展示四种地面样张与基础营地；船 / 居民不进这张页面。左侧栏按分组手风琴折叠（一次展开一组），默认收起；`?asset=` 指定的那件所在组自动展开。季节下拉在页头右侧，换了季节后地面与森林样本的树冠一起重建。
+- 素材页的建筑样张能切建造阶段（地基 / 建造中 / 建成）：页头右侧三个图标按钮，只在选中建筑样张时出现；场景走 `render/assetScene.ts` 的 `setStage`，三态几何分别是 `render/foundationModel.ts` / `render/campSiteModel.ts` / `render/campModel.ts`，阶段顺序取自 `core/construction.ts` 的 `SITE_STAGES`。
+- 素材页的页面状态全写在地址栏里：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步；读写在 `pages/assets/assetQuery.ts`（认不出的值落回缺省），换样张 / 换季 / 切昼夜 / 切阶段都即时反映到 query，刷新与分享能回到同一屏。
 - 季节是表现层：首页调试栏与素材页页头各有一个季节下拉（选项共用 `ui/seasonOptions.ts`），地面色与树冠色按当季重算；季节不进世界状态，和天气一样由驱动层转给场景。
 - 界面文案只住 `src/strings/en.ts`，组件一律 `import { strings } from '@src/strings'`，不写字面量。
 - 相机固定 35° 俯角、45° 方位角；1× 时一格对边宽度 70px；缩放 0.5×–3×。

@@ -319,6 +319,19 @@ export function IconAlert(props: IconProps) {
   )
 }
 
+/** 地基：一根高桩、一根矮桩，中间拉着一条放线 */
+export function IconStake(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <line x1="3" y1="19.5" x2="21" y2="19.5" />
+      <line x1="7.5" y1="19.5" x2="7.5" y2="6" />
+      <line x1="6" y1="6" x2="9" y2="6" />
+      <path d="M7.5 7.5 Q12 11 16.5 12.5" />
+      <line x1="16.5" y1="12.5" x2="16.5" y2="19.5" />
+    </IconBase>
+  )
+}
+
 /** 帐篷：营地 */
 export function IconTent(props: IconProps) {
   return (

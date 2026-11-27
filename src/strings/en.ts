@@ -5,7 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
-import type { CampBlock } from '@src/game/core/construction'
+import type { CampBlock, SiteStage } from '@src/game/core/construction'
 import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -195,6 +195,17 @@ export const en = {
     /** 放大 / 还原 */
     zoom: 'Expand',
     restore: 'Restore',
+    /** 建造阶段切换：只对建筑样张出现 */
+    stage: {
+      /** 整组的读屏名 */
+      label: 'Build stage',
+      /** 三态的名字 */
+      name: {
+        foundation: 'Foundation',
+        construction: 'Under construction',
+        finished: 'Finished',
+      } satisfies Record<SiteStage, string>,
+    },
     /** 昼夜切换：现在是白天时，按钮提示切到夜晚 */
     toNight: 'Switch to night',
     toDay: 'Switch to day',

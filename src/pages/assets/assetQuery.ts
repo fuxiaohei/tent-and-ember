@@ -1,0 +1,54 @@
+/**
+ * 素材页的地址栏状态：看得见的开关全写在 query 里 ——
+ * 刷新、分享、收藏都回到同一屏。
+ *
+ * 参数：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步。
+ * 认不出的值当作没给，落回缺省。
+ */
+import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
+import { DEFAULT_SEASON, SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
+
+/** 昼夜在 query 里的写法 */
+export type TimeOfDay = 'day' | 'night'
+
+export interface AssetView {
+  /** 哪一件素材：id 认不认得出由调用方判（样张表在页面里） */
+  readonly asset: string | null
+  readonly season: SeasonKind
+  readonly time: TimeOfDay
+  readonly stage: SiteStage
+}
+
+/** 地址栏什么都没给时的缺省状态 */
+export const DEFAULT_ASSET_VIEW: AssetView = {
+  asset: null,
+  season: DEFAULT_SEASON,
+  time: 'day',
+  stage: 'finished',
+}
+
+/** 读地址栏：认不出的值落回缺省 */
+export function parseAssetView(search: string): AssetView {
+  const params = new URLSearchParams(search)
+  const asset = params.get('asset')
+  const season = params.get('season')
+  const time = params.get('time')
+  const stage = params.get('stage')
+  return {
+    // 空串跟没给一样
+    asset: asset !== null && asset !== '' ? asset : null,
+    season: SEASON_ORDER.find((value) => value === season) ?? DEFAULT_ASSET_VIEW.season,
+    time: time === 'night' ? 'night' : 'day',
+    stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
+  }
+}
+
+/** 写地址栏：参数顺序固定，复制出来一眼能读 */
+export function buildAssetSearch(view: AssetView): string {
+  const params = new URLSearchParams()
+  if (view.asset !== null) params.set('asset', view.asset)
+  params.set('season', view.season)
+  params.set('time', view.time)
+  params.set('stage', view.stage)
+  return params.toString()
+}

@@ -29,6 +29,7 @@ import {
 } from 'three/webgpu'
 import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
+import type { SiteStage } from '@src/game/core/construction'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import type { AssetSpecimen } from '@src/game/core/hex/specimens'
 import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
@@ -45,8 +46,11 @@ import {
   campFlicker,
   createBuildingMaterials,
   createFireHaloMaterial,
+  mountBuildingParts,
 } from '@src/game/render/buildingMount'
 import { buildCampGeometry } from '@src/game/render/campModel'
+import { buildCampSiteGeometry } from '@src/game/render/campSiteModel'
+import { buildFoundationGeometry } from '@src/game/render/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/render/layers'
 import {
@@ -107,6 +111,8 @@ export interface AssetPanelHandle {
   setNight(isNight: boolean): void
   /** 换季节（地面与树色重建） */
   setSeason(season: SeasonKind): void
+  /** 换建造阶段（只对建筑样张有意义：地基 / 建造中 / 建成） */
+  setStage(stage: SiteStage): void
   /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
@@ -229,6 +235,8 @@ export async function createAssetPanel(
   let night = false
   /** 当前季节：地面与树色烘进顶点色，换季按 `seasonBlend` 淡过去 */
   let season: SeasonKind = DEFAULT_SEASON
+  /** 当前建造阶段：只对建筑样张有意义 */
+  let stage: SiteStage = 'finished'
   let fading = false
   /** 当前样张：换季要按它重算颜色 */
   let currentSpecimen: AssetSpecimen | null = null
@@ -300,6 +308,12 @@ export async function createAssetPanel(
     group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
 
     if (specimen.kind === 'building') {
+      // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光
+      if (stage !== 'finished') {
+        const site = stage === 'construction' ? buildCampSiteGeometry() : buildFoundationGeometry()
+        mountBuildingParts(group, site, buildingMaterials, { track: adopt })
+        return
+      }
       const camp = buildCampGeometry()
       const { fire } = camp
       group.add(new Mesh(adopt(camp.body), buildingMaterials.body))
@@ -494,6 +508,15 @@ export async function createAssetPanel(
     setSeason(next: SeasonKind): void {
       if (next === season && !fading) return
       startSeasonFade(next)
+    },
+    setStage(next: SiteStage): void {
+      if (next === stage) return
+      stage = next
+      if (currentSpecimen === null || currentSpecimen.kind !== 'building') return
+      // 重建的几何已经按当前季节上色：淡到一半就换阶段会跳色，停在这里
+      fading = false
+      seasonBlend.value = 0
+      rebuild(currentSpecimen)
     },
     advance(realSeconds: number): void {
       if (!(realSeconds > 0)) return

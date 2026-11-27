@@ -381,7 +381,8 @@ export function buildFoundationGeometry(): FoundationGeometry {
   ])
 
   return {
-    body: buildingGeometryOf(bodyPositions, bodyColors, 'foundation-body'),
+    // 地基不吹风：柔度全 0，但属性留着，好跟建成态共用同一份风摆材质
+    body: buildingGeometryOf(bodyPositions, bodyColors, 'foundation-body', []),
     shadow: buildingGeometryOf(shadowPositions, [], 'foundation-shadow'),
   }
 }

@@ -18,7 +18,10 @@ export const CAMP_STAGE_SECONDS = 3600
 export const CAMP_BUILD_SECONDS = CAMP_STAGE_SECONDS * 2
 
 /** 工地上的三态：地基 → 立骨架 → 建成 */
-export type SiteStage = 'foundation' | 'building' | 'finished'
+export type SiteStage = 'foundation' | 'construction' | 'finished'
+
+/** 建造过程的先后顺序：地基 → 骨架 → 建成 */
+export const SITE_STAGES: readonly SiteStage[] = ['foundation', 'construction', 'finished']
 
 /** 建筑朝向：六边形绕心转 60° 仍是同一块地，所以只有六档 */
 export type BuildFacing = 0 | 1 | 2 | 3 | 4 | 5
@@ -56,7 +59,7 @@ export function campBuildBlock(tile: TileInfo | undefined, occupied: boolean): C
 export function stageAt(site: BuildSite, now: number): SiteStage {
   const elapsed = now - site.startedAt
   if (elapsed < CAMP_STAGE_SECONDS) return 'foundation'
-  if (elapsed < CAMP_BUILD_SECONDS) return 'building'
+  if (elapsed < CAMP_BUILD_SECONDS) return 'construction'
   return 'finished'
 }
 

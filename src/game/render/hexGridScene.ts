@@ -508,7 +508,7 @@ export async function createHexGridScene(
       flag.position.set(camp.flagAnchor.x, 0, camp.flagAnchor.z)
       flag.rotation.y = camp.flagYaw
       group.add(flag)
-    } else if (site.stage === 'building') {
+    } else if (site.stage === 'construction') {
       mountBuildingParts(group, buildCampSiteGeometry(), buildingMaterials, { track })
     } else {
       mountBuildingParts(group, buildFoundationGeometry(), buildingMaterials, { track })

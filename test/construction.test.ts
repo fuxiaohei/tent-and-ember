@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CAMP_BUILD_SECONDS,
   CAMP_STAGE_SECONDS,
+  SITE_STAGES,
   campBuildBlock,
   facingAt,
   progressAt,
@@ -41,9 +43,19 @@ describe('营地建造规则', () => {
     const started = site(100)
     expect(stageAt(started, 100)).toBe('foundation')
     expect(stageAt(started, 100 + CAMP_STAGE_SECONDS - 1)).toBe('foundation')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS)).toBe('building')
-    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2 - 1)).toBe('building')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS)).toBe('construction')
+    expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2 - 1)).toBe('construction')
     expect(stageAt(started, 100 + CAMP_STAGE_SECONDS * 2)).toBe('finished')
+  })
+
+  it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {
+    const started = site(100)
+    const seen = [
+      stageAt(started, started.startedAt),
+      stageAt(started, started.startedAt + CAMP_STAGE_SECONDS),
+      stageAt(started, started.startedAt + CAMP_BUILD_SECONDS),
+    ]
+    expect(seen).toEqual([...SITE_STAGES])
   })
 
   it('进度按两段合起来算：一小时一半，建成钉在 1，时钟回跳归零', () => {

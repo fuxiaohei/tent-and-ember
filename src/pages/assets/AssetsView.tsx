@@ -3,11 +3,11 @@
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
  *
- * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、季节、昼夜、四宫格还是单图、每帧喂时间。
- * 选中的素材跟地址栏同步（`?asset=dense-forest`），刷新 / 分享都能回到同一张样张，
- * 地址栏点了名的那一件所在的分组会自动展开。
+ * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、季节、昼夜、建造阶段、四宫格还是单图、每帧喂时间。
+ * 页面状态全写在地址栏里（`asset` / `season` / `time` / `stage`，见 `assetQuery.ts`），
+ * 刷新 / 分享都能回到同一屏；地址栏点了名的那一件所在的分组会自动展开。
  */
-import { For, Show, createEffect, createSignal, onMount } from 'solid-js'
+import { For, Show, createEffect, createSignal, onMount, type Component } from 'solid-js'
 import {
   buildAssetGroups,
   type AssetGroupId,
@@ -15,19 +15,25 @@ import {
   type AssetSpecimen,
   type GroundSpecimen,
 } from '@src/game/core/hex/specimens'
-import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
+import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
+import { type SeasonKind } from '@src/game/core/season'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
+import { buildAssetSearch, parseAssetView } from '@src/pages/assets/assetQuery'
 import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
   IconChevron,
   IconExpand,
+  IconHammer,
   IconMoon,
   IconShrink,
+  IconStake,
   IconSun,
+  IconTent,
   IconTriangles,
+  type IconProps,
 } from '@src/ui/icons'
 
 /** 单帧最多推进的现实毫秒数：切后台回来别让树摆跳一大段 */
@@ -37,9 +43,11 @@ export function AssetsView() {
   // 样张是纯数据、确定性的：组件建出来就有一份
   const groups = buildAssetGroups()
   const specimens = groups.flatMap((group) => group.specimens)
+  /** 地址栏里的页面状态：认得出的用，认不出的落回缺省 */
+  const initial = parseAssetView(window.location.search)
   /** 地址栏里指定的那一件：认得出就用它，认不出当作没给 */
   const requested = ((): AssetId | null => {
-    const raw = new URLSearchParams(window.location.search).get('asset')
+    const raw = initial.asset
     return specimens.some((specimen) => specimen.id === raw) ? (raw as AssetId) : null
   })()
   const [selected, setSelected] = createSignal<AssetId>(requested ?? specimens[0]!.id)
@@ -56,15 +64,24 @@ export function AssetsView() {
       ]),
     ) as Record<AssetGroupId, boolean>,
   )
-  /** 季节：树冠与地面按当季重建，默认春季 */
-  const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
+  /** 季节：树冠与地面按当季重建 */
+  const [season, setSeason] = createSignal<SeasonKind>(initial.season)
   /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
-  const [night, setNight] = createSignal(false)
+  const [night, setNight] = createSignal(initial.time === 'night')
+  /** 建造阶段：地基 / 建造中 / 建成；只对建筑样张有意义 */
+  const [stage, setStage] = createSignal<SiteStage>(initial.stage)
   /** 第一格是否铺满整块四宫格 */
   const [zoomed, setZoomed] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
   /** 当前样张在一格里画了多少三角形（四格一样，只取第一格报的数） */
   const [triangles, setTriangles] = createSignal<number | null>(null)
+
+  /** 每个建造阶段一个图标 */
+  const STAGE_ICONS: Record<SiteStage, Component<IconProps>> = {
+    foundation: IconStake,
+    construction: IconHammer,
+    finished: IconTent,
+  }
 
   const panels: (HTMLDivElement | undefined)[] = []
   const handles: (AssetPanelHandle | null)[] = []
@@ -138,6 +155,7 @@ export function AssetsView() {
         handles[index] = handle
         handle.setSpecimen(current())
         handle.setSeason(season())
+        handle.setStage(stage())
       })
       const tick = (now: number): void => {
         raf = requestAnimationFrame(tick)
@@ -162,12 +180,17 @@ export function AssetsView() {
     }
   })
 
-  // 换素材就写回地址栏：用 replaceState，点十次也只留一条历史记录
+  // 页面状态写回地址栏：用 replaceState，点十次也只留一条历史记录
   createEffect(() => {
-    const id = selected()
+    const search = buildAssetSearch({
+      asset: selected(),
+      season: season(),
+      time: night() ? 'night' : 'day',
+      stage: stage(),
+    })
+    if (window.location.search.slice(1) === search) return
     const url = new URL(window.location.href)
-    if (url.searchParams.get('asset') === id) return
-    url.searchParams.set('asset', id)
+    url.search = search
     window.history.replaceState(null, '', url)
   })
 
@@ -187,6 +210,12 @@ export function AssetsView() {
   createEffect(() => {
     const isNight = night()
     for (const handle of handles) handle?.setNight(isNight)
+  })
+
+  // 建造阶段：四个格子一起换（只有建筑样张吃这个）
+  createEffect(() => {
+    const value = stage()
+    for (const handle of handles) handle?.setStage(value)
   })
 
   return (
@@ -219,6 +248,29 @@ export function AssetsView() {
           >
             {night() ? <IconSun size={16} /> : <IconMoon size={16} />}
           </button>
+          {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现 */}
+          <Show when={current().kind === 'building'}>
+            <div class="assets_stage" role="group" aria-label={strings.assets.stage.label}>
+              <For each={SITE_STAGES}>
+                {(value) => {
+                  const Icon = STAGE_ICONS[value]
+                  return (
+                    <button
+                      type="button"
+                      class="assets_stage-button"
+                      classList={{ 'assets_stage-button-on': stage() === value }}
+                      title={strings.assets.stage.name[value]}
+                      aria-label={strings.assets.stage.name[value]}
+                      aria-pressed={stage() === value ? 'true' : 'false'}
+                      onClick={() => setStage(value)}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  )
+                }}
+              </For>
+            </div>
+          </Show>
           {/* 素材用量：原始整数，不做 K/M/B 进位 */}
           <span
             class="assets_stat"
