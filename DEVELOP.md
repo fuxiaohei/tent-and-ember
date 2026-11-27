@@ -26,7 +26,7 @@ src/
 │                               BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
-    ├── core/hex/               coords / grid / mapShape / terrain / tiles / coverage / reach /
+    ├── core/hex/               coords / grid / mapShape / terrain / tiles / coverage / reach / roads /
     │                           tileSelection / props / trees / rocks / specimens
     ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
     ├── world/                  schema / systems / gameWorld
@@ -37,7 +37,7 @@ src/
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel
-    │   └── nature/             场景物：treeModel / rockModel
+    │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene / assetScene / cameraRig
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
@@ -72,7 +72,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：时长与服务半径在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf`），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
+- 建造：时长与服务半径在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf`），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
 - 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。

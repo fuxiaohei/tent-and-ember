@@ -21,6 +21,7 @@ import {
 import type { TileFrame } from '@src/game/core/hex/coords'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
+import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrain'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
@@ -28,6 +29,7 @@ import {
   Grid,
   HostInput,
   Props,
+  Roads,
   Sites,
   Tiles,
   Time,
@@ -56,8 +58,10 @@ export interface WorldView {
   readonly tiles: TileMap
   /** 树与石头的位置 */
   readonly props: MapProps
-  /** 已经落下的建筑（这一版最多一座营地） */
+  /** 已经落下的建筑 */
   readonly sites: readonly SiteView[]
+  /** 已经铺出来的土路 */
+  readonly roads: readonly RoadLink[]
 }
 
 export interface GameWorldOptions {
@@ -92,6 +96,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Props, props],
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
+      [Roads, [] as readonly RoadLink[]],
     ],
     services: [[HostInput, input]],
   })
@@ -103,6 +108,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   }
   let cached: WorldView | null = null
   let cachedSites: readonly BuildSite[] | null = null
+  let cachedRoads: readonly RoadLink[] | null = null
 
   return {
     input,
@@ -113,6 +119,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const tiles = required(Tiles)
       const props = required(Props)
       const sites = required(Sites)
+      const roads = required(Roads)
       if (
         cached !== null &&
         cached.seconds === time.seconds &&
@@ -120,10 +127,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cached.grid === grid &&
         cached.tiles === tiles &&
         cached.props === props &&
-        cachedSites === sites
+        cachedSites === sites &&
+        cachedRoads === roads
       )
         return cached
       cachedSites = sites
+      cachedRoads = roads
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -136,6 +145,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           stage: stageAt(site, time.seconds),
           progress: progressAt(site, time.seconds),
         })),
+        roads,
       }
       return cached
     },

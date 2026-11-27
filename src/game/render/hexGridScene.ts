@@ -70,6 +70,8 @@ import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { buildCoverageOutline } from '@src/game/render/coverageOutline'
+import { buildRoadBatch } from '@src/game/models/nature/roadModel'
+import type { RoadLink } from '@src/game/core/hex/roads'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
@@ -198,6 +200,8 @@ export interface HexGridScene {
   setTime(totalGameSeconds: number): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
+  /** 同步土路：路段换了数组才重铺泥痕 */
+  setRoads(roads: readonly RoadLink[]): void
   /** 进出放置模式：虚影跟着悬停格画 */
   setBuildMode(mode: BuildMode | null): void
   /** 某一格在页面上的屏幕位置（提示气泡用） */
@@ -458,6 +462,28 @@ export async function createHexGridScene(
     scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
   }
 
+  // —— 土路：路格相邻就撒一串泥痕；路格或院子换了才重铺 ——
+  const roadMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+  const roadMesh = new Mesh(new BufferGeometry(), roadMaterial)
+  roadMesh.visible = false
+  scene.add(roadMesh)
+  let shownRoads: readonly RoadLink[] | null = null
+  /** 有建筑的格：路修到院子边上就停，不铺进院子里 */
+  let roadYards: readonly TileCoord[] = []
+
+  const rebuildRoads = (): void => {
+    roadMesh.geometry.dispose()
+    roadMesh.geometry = buildRoadBatch(shownRoads ?? [], roadYards, grid.seed)
+    roadMesh.visible = (shownRoads?.length ?? 0) > 0
+  }
+
+  const applyRoads = (roads: readonly RoadLink[]): void => {
+    if (roads === shownRoads) return
+    shownRoads = roads
+    rebuildRoads()
+    render()
+  }
+
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
@@ -611,6 +637,8 @@ export async function createHexGridScene(
       changed = true
     }
     if (changed) {
+      roadYards = sites.map((site) => site.coord)
+      rebuildRoads()
       animateCamps()
       refreshCoverage()
       render()
@@ -741,6 +769,7 @@ export async function createHexGridScene(
     const moment = dayPhaseAt(totalGameSeconds)
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
+    roadMaterial.color.copy(sceneTint.value)
     innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
     boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
@@ -1038,6 +1067,9 @@ export async function createHexGridScene(
     setSites(sites: readonly SiteOnIsland[]): void {
       applySites(sites)
     },
+    setRoads(roads: readonly RoadLink[]): void {
+      applyRoads(roads)
+    },
     setBuildMode(mode: BuildMode | null): void {
       applyBuildMode(mode)
     },
@@ -1102,6 +1134,8 @@ export async function createHexGridScene(
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       for (const key of [...siteViews.keys()]) dropSite(key)
+      roadMesh.geometry.dispose()
+      roadMaterial.dispose()
       emptyGhost.dispose()
       for (const body of ghostBodies.values()) body.dispose()
       ghostMaterial.dispose()

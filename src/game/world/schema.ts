@@ -8,6 +8,7 @@ import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
@@ -21,6 +22,9 @@ export const Props = Resource<MapProps>()('Game/Props')
 
 /** 已经落下的建筑：每落一座 append 一条 */
 export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')
+
+/** 建筑之间踩出来的土路：按段记，只增不改 */
+export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 
 /** 世界唯一的时间轴：游戏总秒数 + 倍率 */
 export interface WorldTime {

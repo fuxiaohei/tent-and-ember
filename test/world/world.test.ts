@@ -4,7 +4,9 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
+import { neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { isWalkable } from '@src/game/core/hex/reach'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 describe('游戏世界', () => {
@@ -193,6 +195,50 @@ describe('游戏世界', () => {
     world.input.place = { building: 'lumber-camp', coord: pocket! }
     world.tick()
     expect(world.view().sites).toHaveLength(1)
+  })
+
+  it('第二座建筑落地时从营地铺一条土路过来，第一座不铺', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const tiles = world.view().tiles
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, tiles, []) === null)!
+
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    expect(world.view().roads).toEqual([])
+
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+
+    const roads = world.view().roads
+    expect(roads[0]?.from).toEqual(spot)
+    expect(roads[roads.length - 1]?.to).toEqual(camp)
+    for (const road of roads) {
+      expect(neighbors(road.from.col, road.from.row)).toContainEqual(road.to)
+      expect(isWalkable(tiles.get(road.from))).toBe(true)
+      expect(isWalkable(tiles.get(road.to))).toBe(true)
+    }
+
+    // 第三座接在最近的已有土路上：老路段一段不丢，新路段从尾巴上追加
+    const next = world
+      .view()
+      .grid.cells.find(
+        (cell) =>
+          buildBlock('quarry', cell, tiles, world.view().sites) === null &&
+          !roads.some((road) => sameCoord(road.from, cell) || sameCoord(road.to, cell)),
+      )!
+    world.input.place = { building: 'quarry', coord: next }
+    world.tick()
+    const grown = world.view().roads
+    expect(grown.length).toBeGreaterThan(roads.length)
+    expect(grown.slice(0, roads.length)).toEqual(roads)
+    expect(grown[roads.length]?.from).toEqual(next)
   })
 
   it('世界没动时 view() 交回同一个对象，推进后换新的；形状与格子表原样带出', () => {

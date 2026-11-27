@@ -1,0 +1,128 @@
+/**
+ * 路：建筑之间踩出来的土路。
+ *
+ * 数据是一段段的路（相邻两格之间的一段）。新建筑落地时，从它这一格往外接最近的一格路
+ * 或最近的建筑，哪个近接哪个 —— 一样近时先接建筑；不绕开建筑，从它旁边过去就行。
+ * 之后只把新铺这条链上的路段记下来，路网旁边挨着的格子不会因此凭空多出一段路。
+ *
+ * 路线沿最短空地铺：绕开水面、树林、石滩，走法与可达性检查同一套（`isWalkable`）。
+ *
+ * 只产出数据，不依赖 three / DOM。
+ */
+import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { isWalkable } from '@src/game/core/hex/reach'
+import type { TileMap } from '@src/game/core/hex/tiles'
+
+/** 一段土路：相邻两格之间 */
+export interface RoadLink {
+  readonly from: TileCoord
+  readonly to: TileCoord
+}
+
+/** 村里的路网：已有的路段与已有建筑的格子 */
+export interface RoadNetwork {
+  readonly roads: readonly RoadLink[]
+  readonly sites: readonly TileCoord[]
+}
+
+/** 路段键：两端按坐标排序，正着反着算同一段 */
+export function linkKey(link: RoadLink): string {
+  const from = tileKey(link.from)
+  const to = tileKey(link.to)
+  return from < to ? `${from}|${to}` : `${to}|${from}`
+}
+
+/** 路段经过的格子（去重）：接路时按它找最近的一格 */
+export function roadTilesOf(roads: readonly RoadLink[]): TileCoord[] {
+  const tiles = new Map<string, TileCoord>()
+  for (const link of roads) {
+    tiles.set(tileKey(link.from), link.from)
+    tiles.set(tileKey(link.to), link.to)
+  }
+  return [...tiles.values()]
+}
+
+/**
+ * 从 `origin` 铺到路网上：交回整条路线，两端都含。
+ * 一格路都没有、附近也没有建筑（第一座建筑），或者被地形围住走不过去，交回空。
+ */
+export function roadTo(
+  origin: TileCoord,
+  network: RoadNetwork,
+  tiles: TileMap,
+): readonly TileCoord[] {
+  const originKey = tileKey(origin)
+  const roadTiles = roadTilesOf(network.roads)
+  // 起点已经在路上（盖在土路上的建筑）：不用再铺
+  if (roadTiles.some((coord) => tileKey(coord) === originKey)) return []
+  // 各自找最近的一格；一样近时先接建筑
+  const toSites = network.sites.length > 0 ? nearestPath(origin, network.sites, tiles) : []
+  const toRoads = roadTiles.length > 0 ? nearestPath(origin, roadTiles, tiles) : []
+  if (toSites.length > 0 && (toRoads.length === 0 || toSites.length <= toRoads.length)) {
+    return toSites
+  }
+  return toRoads
+}
+
+/** 从 `origin` 走到最近的一格 `targets` 上；走不到交回空 */
+function nearestPath(
+  origin: TileCoord,
+  targets: readonly TileCoord[],
+  tiles: TileMap,
+): readonly TileCoord[] {
+  const targetKeys = new Set(targets.map(tileKey))
+  if (targetKeys.has(tileKey(origin))) return []
+  /** 每格是从哪一格走过来的；起点没有来路 */
+  const parents = new Map<string, TileCoord | null>([[tileKey(origin), null]])
+  const queue: TileCoord[] = [origin]
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head]!
+    for (const next of neighbors(current.col, current.row)) {
+      const key = tileKey(next)
+      if (parents.has(key)) continue
+      if (targetKeys.has(key)) {
+        parents.set(key, current)
+        return pathTo(parents, next)
+      }
+      if (!isWalkable(tiles.get(next))) continue
+      parents.set(key, current)
+      queue.push(next)
+    }
+  }
+  return []
+}
+
+/** 从找到的那一格沿来路退回起点，再翻成正序 */
+function pathTo(
+  parents: ReadonlyMap<string, TileCoord | null>,
+  last: TileCoord,
+): readonly TileCoord[] {
+  const path: TileCoord[] = [last]
+  let current = parents.get(tileKey(last)) ?? null
+  while (current !== null) {
+    path.push(current)
+    current = parents.get(tileKey(current)) ?? null
+  }
+  return path.reverse()
+}
+
+/**
+ * 把新路线并成路段：路线上相邻的两格各是一段，已有的路段不重复记。
+ * 一段都没多出来就原样交回同一份数组 —— 世界快照按引用判断变没变。
+ */
+export function withLinks(
+  roads: readonly RoadLink[],
+  path: readonly TileCoord[],
+): readonly RoadLink[] {
+  if (path.length < 2) return roads
+  const known = new Set(roads.map(linkKey))
+  const added: RoadLink[] = []
+  for (let index = 1; index < path.length; index++) {
+    const link = { from: path[index - 1]!, to: path[index]! }
+    const key = linkKey(link)
+    if (known.has(key)) continue
+    known.add(key)
+    added.push(link)
+  }
+  return added.length === 0 ? roads : [...roads, ...added]
+}

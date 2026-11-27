@@ -241,6 +241,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
     scene?.setSites(next.sites)
+    scene?.setRoads(next.roads)
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
@@ -290,6 +291,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setSeason(season)
         created.setTime(initial.seconds)
         created.setSites(initial.sites)
+        created.setRoads(initial.roads)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))
         created.setSelected(selected)
       })
