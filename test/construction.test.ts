@@ -16,9 +16,14 @@ import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
 const FOREST: TileInfo = { inside: true, terrain: 'forest', element: 'dense-forest' }
 
-/** 只登记几格的地图；没登记的格子当作图外 */
-function tilesOf(cells: Record<string, TileInfo>): TileMap {
-  return { get: (coord) => cells[tileKey(coord)] }
+/** 一张方方正正的空地小图，`cells` 里登记的格子覆盖默认值；图外当作不存在 */
+function tilesOf(cells: Record<string, TileInfo>, size = 8): TileMap {
+  return {
+    get: (coord) => {
+      if (Math.abs(coord.col) >= size || Math.abs(coord.row) >= size) return undefined
+      return cells[tileKey(coord)] ?? FLAT
+    },
+  }
 }
 
 const site = (
@@ -64,6 +69,29 @@ describe('建造规则', () => {
     const built = [camp, lumber]
     expect(buildBlock('lumber-camp', { col: 1, row: 5 }, tiles, built)).toBeNull()
     expect(buildBlock('lumber-camp', { col: 1, row: 3 }, tiles, built)).toBe('occupied')
+  })
+
+  it('被一圈林子围死的角落落不下去：营地走不到就是 unreachable', () => {
+    // 六邻全是林子，(5,5) 自己还是空地
+    const west = { col: 4, row: 5 }
+    const ring = [
+      { col: 6, row: 5 },
+      { col: 6, row: 6 },
+      { col: 5, row: 6 },
+      west,
+      { col: 5, row: 4 },
+      { col: 6, row: 4 },
+    ]
+    const forest = (cells: readonly { col: number; row: number }[]) =>
+      tilesOf(Object.fromEntries(cells.map((cell) => [tileKey(cell), FOREST])))
+    const camp = site('base-camp', 0, { col: 0, row: 0 })
+
+    expect(buildBlock('lumber-camp', { col: 5, row: 5 }, forest(ring), [camp])).toBe('unreachable')
+    // 营地还没盖的时候没有路可走，这一条不拦
+    expect(buildBlock('lumber-camp', { col: 5, row: 5 }, forest(ring), [])).toBeNull()
+    // 西边让出一格，路就通了
+    const gap = ring.filter((cell) => cell !== west)
+    expect(buildBlock('lumber-camp', { col: 5, row: 5 }, forest(gap), [camp])).toBeNull()
   })
 
   it('伐木场六邻里得有一格林子，离得太远落不下去', () => {

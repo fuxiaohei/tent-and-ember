@@ -145,6 +145,29 @@ describe('游戏世界', () => {
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
+  it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const tiles = world.view().tiles
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, tiles, []) === null)!
+
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+
+    const pocket = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === 'unreachable',
+      )
+    expect(pocket).toBeDefined()
+
+    world.input.place = { building: 'lumber-camp', coord: pocket! }
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+  })
+
   it('世界没动时 view() 交回同一个对象，推进后换新的；形状与格子表原样带出', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const first = world.view()

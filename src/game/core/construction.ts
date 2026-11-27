@@ -12,6 +12,7 @@ import {
   BUILD_STAGE_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { hasPath } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
@@ -54,8 +55,8 @@ export interface PlaceRequest {
 }
 
 /**
- * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，最后看够不够格）。
- * `no-trees` = 伐木场离林子太远。
+ * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，再看够不够格，
+ * 最后看走不走得到）。`no-trees` = 伐木场离林子太远，`unreachable` = 从营地走不过去。
  */
 export type BuildBlock =
   | 'outside'
@@ -64,12 +65,14 @@ export type BuildBlock =
   | 'stones'
   | 'occupied'
   | 'no-trees'
+  | 'unreachable'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
  * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖；
- * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林。
+ * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林；
+ * 营地建成之后，新的一座还得从营地走得到 —— 被水 / 林子 / 石滩围死的角落盖不了。
  */
 export function buildBlock(
   building: PlaceableBuilding,
@@ -87,7 +90,18 @@ export function buildBlock(
     return 'occupied'
   }
   if (building === 'lumber-camp' && !treesAround(coord, tiles)) return 'no-trees'
+  if (!reachableFromCamp(coord, tiles, sites)) return 'unreachable'
   return null
+}
+
+/** 营地落成之后才有路可走：营地还没盖，这一条不拦 */
+function reachableFromCamp(
+  coord: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+): boolean {
+  const camp = sites.find((site) => site.building === 'base-camp')
+  return camp === undefined || hasPath(camp.coord, coord, tiles)
 }
 
 /** 六邻里有没有林子：伐木场得挨着树 */
