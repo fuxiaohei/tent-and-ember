@@ -40,8 +40,8 @@ import {
 
 const C = PALETTE
 const R = DECK.radius
-/** 台面抬离水面多高：底下要站得下八根墩子 */
-const DECK_LIFT = 0.2
+/** 台面抬离水面多高：底下要站得下八根墩子；地基 / 建造中 / 建成态共用 */
+export const DECK_LIFT = 0.2
 const DECK_TOP = BASE_Y + DECK_LIFT
 
 /** 台面的六个角（按格子的六边形方向，尖角朝 ±z） */

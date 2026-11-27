@@ -23,8 +23,8 @@ import {
 } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
-/** 这一版能落地的三座：营地、伐木场、采石场 */
-export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp', 'quarry'] as const
+/** 这一版能落地的四座：营地、伐木场、采石场、渔场 */
+export const PLACEABLE_BUILDINGS = ['base-camp', 'lumber-camp', 'quarry', 'fishery'] as const
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
@@ -61,7 +61,8 @@ export interface PlaceRequest {
 
 /**
  * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，再看够不够格，
- * 最后看走不走得到）。`no-trees` / `no-stones` = 伐木场 / 采石场离料太远，
+ * 最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
+ * `no-trees` / `no-stones` / `no-shore` = 伐木场 / 采石场离料太远、渔场四周没有岸，
  * `unreachable` = 从营地走不过去。
  */
 export type BuildBlock =
@@ -72,15 +73,17 @@ export type BuildBlock =
   | 'occupied'
   | 'no-trees'
   | 'no-stones'
+  | 'not-lake'
+  | 'no-shore'
   | 'unreachable'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
- * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖；
- * 已经有建筑的一格不能再盖，营地还只许有一座；伐木场六邻里得有一格是树林、
- * 采石场得有一格是石头；营地建成之后，新的一座还得从营地走得到 ——
- * 被水 / 林子 / 石滩围死的角落盖不了。
+ * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖，
+ * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖，营地还只许一座；
+ * 伐木场六邻里得有一格是树林、采石场得有一格是石头；营地建成之后，新的一座还得从营地
+ * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
  */
 export function buildBlock(
   building: PlaceableBuilding,
@@ -90,7 +93,11 @@ export function buildBlock(
 ): BuildBlock | null {
   const tile = tiles.get(coord)
   if (tile === undefined || !tile.inside) return 'outside'
-  if (isWaterTerrain(tile.terrain)) return 'water'
+  if (isWaterTerrain(tile.terrain)) {
+    if (building !== 'fishery') return 'water'
+  } else if (building === 'fishery') {
+    return 'not-lake'
+  }
   if (isForestElement(tile.element)) return 'trees'
   if (isStoneElement(tile.element)) return 'stones'
   if (sites.some((site) => sameCoord(site.coord, coord))) return 'occupied'
@@ -101,18 +108,30 @@ export function buildBlock(
     return 'no-trees'
   }
   if (building === 'quarry' && !elementAround(coord, tiles, isStoneElement)) return 'no-stones'
-  if (!reachableFromCamp(coord, tiles, sites)) return 'unreachable'
+  if (building === 'fishery' && shoreTiles(coord, tiles).length === 0) return 'no-shore'
+  if (!reachableFromCamp(building, coord, tiles, sites)) return 'unreachable'
   return null
 }
 
-/** 营地落成之后才有路可走：营地还没盖，这一条不拦 */
+/** 营地落成之后才有路可走：营地还没盖，这一条不拦。水上的渔场看岸边通不通 */
 function reachableFromCamp(
+  building: PlaceableBuilding,
   coord: TileCoord,
   tiles: TileMap,
   sites: readonly BuildSite[],
 ): boolean {
   const camp = sites.find((site) => site.building === 'base-camp')
-  return camp === undefined || hasPath(camp.coord, coord, tiles)
+  if (camp === undefined) return true
+  if (building !== 'fishery') return hasPath(camp.coord, coord, tiles)
+  return shoreTiles(coord, tiles).some((shore) => hasPath(camp.coord, shore, tiles))
+}
+
+/** 岸边：水格六邻里的陆地格；岸上走不走得到由可达性另判 */
+function shoreTiles(coord: TileCoord, tiles: TileMap): TileCoord[] {
+  return neighbors(coord.col, coord.row).filter((next) => {
+    const tile = tiles.get(next)
+    return tile !== undefined && tile.inside && !isWaterTerrain(tile.terrain)
+  })
 }
 
 /** 六邻里有没有这一种元素：伐木场要挨着树，采石场要挨着石头 */

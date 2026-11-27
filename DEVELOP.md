@@ -36,7 +36,8 @@ src/
     │   ├── parts/              组件件：tentModel / totemModel / flagModel / sawmillModel / lumberWood / fire
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
-    │   │                       lumberCampModel / lumberCampSiteModel
+    │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
+    │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene / assetScene / cameraRig
@@ -72,13 +73,13 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：时长与服务半径在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf`），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
+- 建造：时长与服务半径在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf`），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。渔场是唯一落水上的：`buildBlock` 里单独判湖面与六邻里的岸，可达性看岸格；接路仍从渔场这一格出发，第一段跨上岸，泥痕按院子边裁在岸格这一侧、不下水。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
 - 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
 - 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
-- 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）。
+- 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。

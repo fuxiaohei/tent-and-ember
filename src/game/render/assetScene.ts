@@ -316,7 +316,10 @@ export async function createAssetPanel(
       const models = BUILDINGS[specimen.id]
       // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光
       if (stage !== 'finished') {
-        const site = stage === 'construction' ? models.construction() : buildFoundationGeometry()
+        const site =
+          stage === 'construction'
+            ? models.construction()
+            : models.foundation?.() ?? buildFoundationGeometry()
         mountBuildingParts(group, site, buildingMaterials, { track: adopt })
         return
       }

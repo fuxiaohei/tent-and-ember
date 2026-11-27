@@ -550,7 +550,12 @@ export async function createHexGridScene(
         track,
       })
     } else {
-      mountBuildingParts(group, buildFoundationGeometry(), buildingMaterials, { track })
+      mountBuildingParts(
+        group,
+        BUILDINGS[site.building].foundation?.() ?? buildFoundationGeometry(),
+        buildingMaterials,
+        { track },
+      )
     }
     scene.add(group)
     siteViews.set(tileKey(site.coord), {

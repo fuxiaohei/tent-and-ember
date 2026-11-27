@@ -109,6 +109,16 @@ describe('土路路线', () => {
     expectTrail(path, tiles)
   })
 
+  it('水上的建筑从岸上接路：起点是水格，第一段跨上岸', () => {
+    const lakeSpot = { col: 0, row: 0 }
+    const tiles = lakeMap([lakeSpot])
+    const path = roadTo(lakeSpot, { roads: [], sites: [{ col: 3, row: 0 }] }, tiles)
+
+    expect(path[0]).toEqual(lakeSpot)
+    expect(tiles.get(path[1]!)).toMatchObject({ terrain: 'flat' })
+    expectTrail(path.slice(1), tiles)
+  })
+
   it('围死就走不过去：交回空，不当成直线硬连', () => {
     const target = { col: 4, row: 0 }
     const roads = chain([target, { col: 5, row: 0 }])

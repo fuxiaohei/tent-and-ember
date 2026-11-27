@@ -174,6 +174,56 @@ describe('游戏世界', () => {
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
+  it('渔场落在湖边：路段从岸上接进来，不铺进水里', () => {
+    const world = createGameWorld({ frame: GRID_FRAME })
+    const tiles = world.view().tiles
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+
+    const lake = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'fishery', coord: lake }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().sites[1]).toMatchObject({
+      building: 'fishery',
+      coord: lake,
+      stage: 'foundation',
+    })
+
+    // 接进渔场的那一段：一头是水上的渔场，另一头是挨着的岸格
+    const roads = world.view().roads
+    const shoreLinks = roads.filter(
+      (road) => sameCoord(road.from, lake) || sameCoord(road.to, lake),
+    )
+    expect(shoreLinks).toHaveLength(1)
+    const shore = sameCoord(shoreLinks[0]!.from, lake) ? shoreLinks[0]!.to : shoreLinks[0]!.from
+    expect(neighbors(lake.col, lake.row)).toContainEqual(shore)
+    expect(isWalkable(tiles.get(shore))).toBe(true)
+    // 除了渔场自己这一格，路段两端都是空地：路不上水
+    for (const road of roads) {
+      for (const end of [road.from, road.to]) {
+        if (sameCoord(end, lake)) continue
+        expect(isWalkable(tiles.get(end))).toBe(true)
+      }
+    }
+
+    world.input.realSeconds =
+      BUILD_STAGE_GAME_SECONDS['fishery'] / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[1]?.stage).toBe('construction')
+    world.input.realSeconds =
+      BUILD_STAGE_GAME_SECONDS['fishery'] / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[1]?.stage).toBe('finished')
+  })
+
   it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles

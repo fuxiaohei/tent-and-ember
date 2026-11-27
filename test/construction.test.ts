@@ -10,11 +10,12 @@ import {
   type BuildSite,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
-import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
 const FOREST: TileInfo = { inside: true, terrain: 'forest', element: 'dense-forest' }
+const LAKE: TileInfo = { inside: true, terrain: 'lake' }
 
 /** 一张方方正正的空地小图，`cells` 里登记的格子覆盖默认值；图外当作不存在 */
 function tilesOf(cells: Record<string, TileInfo>, size = 8): TileMap {
@@ -125,17 +126,51 @@ describe('建造规则', () => {
     const beside = tilesOf({ '1,1': FLAT, '2,1': FOREST })
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, beside, [])).toBeNull()
   })
+
+  it('渔场只落在靠岸的湖面：陆地、湖心与占了的格子各有原因', () => {
+    const shore = tilesOf({ '1,1': FLAT, '2,1': LAKE })
+    expect(buildBlock('fishery', { col: 1, row: 1 }, shore, [])).toBe('not-lake')
+    expect(buildBlock('fishery', { col: 2, row: 1 }, shore, [])).toBeNull()
+
+    // 六邻全是水：离岸太远
+    const middle = { col: 0, row: 0 }
+    const pond = tilesOf(
+      Object.fromEntries(
+        [middle, ...neighbors(middle.col, middle.row)].map((cell) => [tileKey(cell), LAKE]),
+      ),
+    )
+    expect(buildBlock('fishery', middle, pond, [])).toBe('no-shore')
+
+    const taken = site('fishery', 0, { col: 2, row: 1 })
+    expect(buildBlock('fishery', { col: 2, row: 1 }, shore, [taken])).toBe('occupied')
+  })
+
+  it('渔场看岸边通不通：岸格走不到就落不下，那一格砍成空地就通', () => {
+    const lake = { col: 4, row: 4 }
+    const ring = neighbors(lake.col, lake.row)
+    const forestShore = ring[0]!
+    // 六邻只有一格陆地，其余都是水：渔场唯一的岸就是这片林子
+    const cells: Record<string, TileInfo> = { [tileKey(lake)]: LAKE }
+    ring.forEach((cell, index) => {
+      cells[tileKey(cell)] = index === 0 ? FOREST : LAKE
+    })
+    const camp = site('base-camp', 0, { col: 0, row: 0 })
+    const tiles = tilesOf(cells)
+
+    expect(buildBlock('fishery', lake, tiles, [camp])).toBe('unreachable')
+    expect(buildBlock('fishery', lake, tiles.withoutElement(forestShore), [camp])).toBeNull()
+  })
 })
 
 describe('建造时长与阶段', () => {
-  it('营地一段 10 分钟，伐木场与采石场各 30 分钟：两段后建成', () => {
+  it('营地一段 10 分钟，伐木场、采石场与渔场各 30 分钟：两段后建成', () => {
     const camp = site('base-camp', 100)
     const campStage = BUILD_STAGE_GAME_SECONDS['base-camp']
     expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
     expect(stageAt(camp, 100 + campStage)).toBe('construction')
     expect(stageAt(camp, 100 + totalGameSecondsOf('base-camp'))).toBe('finished')
 
-    for (const building of ['lumber-camp', 'quarry'] as const) {
+    for (const building of ['lumber-camp', 'quarry', 'fishery'] as const) {
       const slow = site(building, 100)
       expect(stageAt(slow, 100 + campStage)).toBe('foundation')
       expect(stageAt(slow, 100 + BUILD_STAGE_GAME_SECONDS[building])).toBe('construction')
