@@ -326,6 +326,7 @@ export async function createHexGridScene(
     applySites,
     setNightness,
     animateCamps,
+    advanceEffects: advanceSiteEffects,
     siteViews,
     dispose: disposeSites,
   } = createSiteLayer({
@@ -342,6 +343,7 @@ export async function createHexGridScene(
     refreshCoverage,
     setHover,
     clearHover,
+    advanceEffects: advancePlacementEffects,
     isPlacing,
     dispose: disposePlacement,
   } = createPlacementLayer({
@@ -658,6 +660,10 @@ export async function createHexGridScene(
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       if (propsActive || campsActive) sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps()
+      // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
+      const siteEffectsActive = advanceSiteEffects(realSeconds)
+      const placementEffectsActive = advancePlacementEffects(realSeconds)
+      const effectsActive = siteEffectsActive || placementEffectsActive
       // 换季按现实秒淡：暂停时也要走完
       let seasonActive = false
       if (fading) {
@@ -673,6 +679,7 @@ export async function createHexGridScene(
         rainActive ||
         snowActive ||
         seasonActive ||
+        effectsActive ||
         dayDirty
       ) {
         render()

@@ -8,6 +8,7 @@ import {
   Group,
   Mesh,
   Sprite,
+  Vector3,
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, tileKey } from '@src/game/core/hex/coords'
@@ -17,6 +18,8 @@ import {
   type PlaceableBuilding,
   type SiteStage,
 } from '@src/game/core/construction'
+import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
+import { createEffectsLayer } from '@src/game/render/confetti'
 import {
   FIRE_FLAME_TINT,
   FIRE_GLOW,
@@ -36,6 +39,14 @@ import type { TreeBatch } from '@src/game/models/nature/treeModel'
 
 /** 白天火苗的本色（夜里换成更亮的暖白） */
 const DAY_FLAME = new Color('#ffffff')
+/** 建造中抖动：摆幅（弧度）/ y 弹跳 / 两个频率错开一点；相位按格子 + 建筑定值 */
+const SHAKE_ROT = 0.018
+const SHAKE_LIFT = 0.02
+const SHAKE_WOBBLE = 3.1
+const SHAKE_BOUNCE = 4.7
+/** 彩花喷在建筑顶、尘土贴地 */
+const BURST_TOP_Y = 1.2
+const BURST_DUST_Y = 0.18
 
 export interface SiteLayerDeps {
   readonly scene: Scene
@@ -56,6 +67,8 @@ export interface SiteMount {
   trees: TreeBatch | null
   /** 这一座有没有门洞暖光：没火但有帐的建筑也该在夜里透出灯 */
   door: boolean
+  /** 建造中抖动的相位：按「格子 + 建筑」定值（facingAt 同款哈希），不同建筑不同步 */
+  readonly shakePhase: number
 }
 
 export interface SiteLayer {
@@ -64,6 +77,8 @@ export interface SiteLayer {
   /** 夜色：火苗色跟着夜深换暖白 */
   setNightness(nightness: number): void
   animateCamps(): void
+  /** 推进瞬时效果（彩花 / 尘土 / 弹跳，现实秒）：返回还有没有在播 */
+  advanceEffects(realSeconds: number): boolean
   readonly siteViews: Map<string, SiteMount>
   dispose(): void
 }
@@ -75,6 +90,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
   const fireHaloMaterial = createFireHaloMaterial()
+  /** 瞬时效果：彩花 / 尘土 / 完工弹跳 */
+  const effects = createEffectsLayer(scene)
 
   const siteViews = new Map<string, SiteMount>()
 
@@ -91,7 +108,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   }
 
   /** 挂一座工地：三态各挂各的几何，朝向由格子 + 建筑现算 */
-  const mountSite = (site: SiteOnIsland): void => {
+  const mountSite = (site: SiteOnIsland): SiteMount => {
     const group = new Group()
     const center = tileCenter(site.coord.col, site.coord.row)
     group.position.set(center.x, 0, center.z)
@@ -133,7 +150,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       )
     }
     scene.add(group)
-    siteViews.set(tileKey(site.coord), {
+    const view: SiteMount = {
       group,
       geometries,
       flames,
@@ -142,8 +159,15 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       stage: site.stage,
       trees: treeEntry,
       door,
-    })
+      shakePhase:
+        hashUnit(mixSeed(site.coord.col, site.coord.row), fnv1a(site.building)) * Math.PI * 2,
+    }
+    siteViews.set(tileKey(site.coord), view)
+    return view
   }
+
+  /** 进页面时的头一趟 `applySites`：把已有的工地挂上就算，不触发瞬时效果 */
+  let primed = false
 
   let nightness = 0
 
@@ -159,6 +183,14 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     let anyFire = false
     let anyDoor = false
     for (const view of siteViews.values()) {
+      // 建造中一抖一抖（foundation / construction 阶段）：阶段一换就重挂，不用收尾
+      const shaking = view.stage !== 'finished'
+      view.group.rotation.z = shaking
+        ? Math.sin(seconds * SHAKE_WOBBLE + view.shakePhase) * SHAKE_ROT
+        : 0
+      view.group.position.y = shaking
+        ? Math.abs(Math.sin(seconds * SHAKE_BOUNCE + view.shakePhase)) * SHAKE_LIFT
+        : 0
       if (view.door) anyDoor = true
       if (view.flames.length === 0) continue
       anyFire = true
@@ -208,15 +240,27 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         ) {
           continue
         }
+        // 瞬时效果：进页面不喷；动工扬尘，建成喷彩花 + 弹一下
+        const finished =
+          current !== undefined && current.stage !== 'finished' && site.stage === 'finished'
+        const placed = primed && current === undefined
         if (current !== undefined) dropSite(key)
-        mountSite(site)
+        const view = mountSite(site)
         changed = true
+        const at = view.group.position
+        if (finished) {
+          effects.burst(new Vector3(at.x, BURST_TOP_Y, at.z), 'confetti')
+          effects.pop(view.group)
+        } else if (placed) {
+          effects.burst(new Vector3(at.x, BURST_DUST_Y, at.z), 'dust')
+        }
       }
       for (const key of [...siteViews.keys()]) {
         if (live.has(key)) continue
         dropSite(key)
         changed = true
       }
+      primed = true
       return changed
     },
     setNightness(next: number): void {
@@ -224,8 +268,12 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
     },
     animateCamps,
+    advanceEffects(realSeconds: number): boolean {
+      return effects.advance(realSeconds)
+    },
     siteViews,
     dispose(): void {
+      effects.dispose()
       for (const key of [...siteViews.keys()]) dropSite(key)
       buildingMaterials.body.dispose()
       buildingMaterials.shadow.dispose()

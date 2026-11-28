@@ -35,6 +35,10 @@ const COVERAGE_DASH_PX = 6
 const COVERAGE_GAP_PX = 5
 /** 虚线压在网格线之上、选中描边之下 */
 const COVERAGE_Y = 0.02
+/** 虚影抖动：悬停到不能落的格子时短促抖一小下，幅度按时间衰减 */
+const SHAKE_SECONDS = 0.2
+const SHAKE_AMP = 0.06
+const SHAKE_FREQ = 70
 
 export interface PlacementLayerDeps {
   readonly scene: Scene
@@ -54,6 +58,8 @@ export interface PlacementLayer {
   applyBuildMode(next: BuildMode | null): void
   setHover(coord: TileCoord | null): void
   clearHover(): void
+  /** 虚影抖动（现实秒）：返回还有没有在抖，收尾那帧也算（要重画回正） */
+  advanceEffects(realSeconds: number): boolean
   refreshCoverage(): void
   isPlacing(): boolean
   dispose(): void
@@ -79,6 +85,9 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
   let placement: BuildMode | null = null
   /** 悬停格：放置模式下虚影与范围跟着它 */
   let hovered: TileCoord | null = null
+  /** 抖动：`shakeKey` 记住抖的是哪一格，停在原格不重复；`shakeT` 负数 = 没在抖 */
+  let shakeKey: string | null = null
+  let shakeT = -1
   /** 虚影几何：每座一份，第一次放它时建，其余件用不上当场放掉 */
   const ghostBodies = new Map<PlaceableBuilding, BufferGeometry>()
 
@@ -169,6 +178,8 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
   /** 进 / 出放置模式：虚影与范围一起跟着换 */
   const applyBuildMode = (next: BuildMode | null): void => {
     placement = next
+    shakeKey = null
+    shakeT = -1
     // 退出时清掉悬停格：下次进来等鼠标落到地图上再画，别停在旧位置
     if (next === null) hovered = null
     placeGhost(hovered)
@@ -180,6 +191,11 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
     applyBuildMode,
     setHover(coord: TileCoord | null): void {
       hovered = coord
+      // 悬停到不能落的格子抖一小下：换格才抖，停在原格不重复
+      const key =
+        placement !== null && coord !== null && !placement.canPlace(coord) ? tileKey(coord) : null
+      if (key !== null && key !== shakeKey) shakeT = 0
+      shakeKey = key
       placeGhost(hovered)
       refreshCoverage()
       render()
@@ -193,6 +209,18 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
       render()
     },
     refreshCoverage,
+    advanceEffects(realSeconds: number): boolean {
+      if (shakeT < 0) return false
+      shakeT += realSeconds
+      placeGhost(hovered)
+      if (shakeT >= SHAKE_SECONDS) {
+        shakeT = -1
+        return true
+      }
+      ghost.position.x +=
+        Math.sin(shakeT * SHAKE_FREQ) * SHAKE_AMP * (1 - shakeT / SHAKE_SECONDS)
+      return true
+    },
     isPlacing(): boolean {
       return placement !== null
     },
