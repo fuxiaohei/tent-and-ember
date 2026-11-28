@@ -2,9 +2,10 @@
  * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵关节树，
  * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走。
  *
- * 六个动作（待机 / 走路 / 伐木 / 采石 / 钓鱼 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
+ * 七个动作（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
  * 同一秒数 → 同一姿态，四宫格共用一份节奏。手上的家伙（`models/villager/villagerTool.ts`）
- * 挂在右手小臂上，跟着手臂一起抬落。
+ * 挂在右手小臂上，跟着手臂一起抬落；推车（`models/villager/villagerCart.ts`）挂在脚下，
+ * 把手落在两手之间。
  */
 import {
   DoubleSide,
@@ -17,6 +18,7 @@ import {
 } from 'three/webgpu'
 import { attribute } from 'three/tsl'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
+import type { VillagerCart } from '@src/game/models/villager/villagerCart'
 import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
@@ -38,6 +40,8 @@ export interface VillagerMountOptions {
   readonly action?: VillagerAction
   /** 手上的家伙（以右手小臂为原点），没有就空着手 */
   readonly tool?: BufferGeometry | null
+  /** 推车（以村民脚下为原点，+z 是面朝方向）；推车动作才给 */
+  readonly cart?: VillagerCart | null
 }
 
 export interface MountedVillager {
@@ -80,6 +84,10 @@ export function mountVillager(
     joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
   }
   root.add(new Mesh(track(figure.shadow), shadow))
+  if (options.cart) {
+    root.add(new Mesh(track(options.cart.body), body))
+    root.add(new Mesh(track(options.cart.shadow), shadow))
+  }
 
   const joint = (name: string): Object3D => joints.get(name)!
   const hips = joint('hips')
@@ -161,6 +169,26 @@ export function mountVillager(
         chest.rotation.x = 0.08
         chest.rotation.y = stride * 0.05
         head.rotation.y = stride * 0.06
+        return
+      }
+
+      if (action === 'cart') {
+        // 双手搭在把手上推着走：身子前倾、步子放缓，头抬起来看路
+        const stride = Math.sin(seconds * 3.6)
+        armL.rotation.x = -1.16
+        armR.rotation.x = -1.16
+        armL.rotation.z = 0.28
+        armR.rotation.z = -0.28
+        foreArmL.rotation.x = -0.3
+        foreArmR.rotation.x = -0.3
+        chest.rotation.x = 0.2 + stride * 0.012
+        head.rotation.x = -0.14
+        head.rotation.y = stride * 0.06
+        legL.rotation.x = -stride * 0.42
+        legR.rotation.x = stride * 0.42
+        shinL.rotation.x = Math.max(0, stride) * 0.6
+        shinR.rotation.x = Math.max(0, -stride) * 0.6
+        hips.position.y = hipsY + Math.abs(Math.cos(seconds * 3.6)) * 0.008
         return
       }
 

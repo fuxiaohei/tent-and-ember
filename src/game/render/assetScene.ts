@@ -33,6 +33,7 @@ import type { SiteStage } from '@src/game/core/construction'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import type { AssetSpecimen } from '@src/game/core/hex/specimens'
 import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
+import { buildVillagerCart } from '@src/game/models/villager/villagerCart'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
 import {
@@ -124,6 +125,21 @@ export interface AssetPanelHandle {
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
   dispose(): void
+}
+
+/**
+ * 村民在这一格里站哪：一群人分两排（后排错半格，不挡前排的肩，朝向微摆像在听人说话）；
+ * 单人（推车）站中间偏后，把前半格让给车头 —— 车比人还占地方。
+ */
+function villagerSpot(crew: number, index: number): { x: number; z: number; yaw: number } {
+  if (crew === 1) return { x: 0, z: -0.16, yaw: 0.12 }
+  const yaws = [0.12, -0.16, 0.06, -0.08, 0.18, -0.05]
+  const row = index < 3 ? 0 : 1
+  return {
+    x: ((index % 3) - 1) * 0.36 + (row === 0 ? 0.05 : -0.05),
+    z: row === 0 ? 0.22 : -0.21,
+    yaw: yaws[index] ?? 0,
+  }
 }
 
 /** 一格的外框：六边形六条边，闭合成圈 */
@@ -352,13 +368,16 @@ export async function createAssetPanel(
     }
 
     if (specimen.kind === 'villager') {
-      // 两排站开：后排错半格，不挡前排的肩；朝向微摆，像在听人说话
-      const yaws = [0.12, -0.16, 0.06, -0.08, 0.18, -0.05]
-      // 手上的家伙六个共用一份（同一动作同一件），换样张时随其它几何一起释放
-      const tool = buildVillagerTool(specimen.action)
+      // 手上的家伙一群人共用一份（同一动作同一件），换样张时随其它几何一起释放
+      const cart = specimen.action === 'cart' ? buildVillagerCart() : null
+      if (cart !== null) {
+        adopt(cart.body)
+        adopt(cart.shadow)
+      }
+      const tool = cart === null ? buildVillagerTool(specimen.action) : null
       const sharedTool = tool === null ? null : adopt(tool)
       villagers = specimen.seeds.map((seed, index) => {
-        const row = index < 3 ? 0 : 1
+        const spot = villagerSpot(specimen.seeds.length, index)
         return mountVillager(
           group,
           buildVillagerGeometry(villagerRecipe(seed)),
@@ -366,11 +385,12 @@ export async function createAssetPanel(
           buildingMaterials.shadow,
           {
             track: adopt,
-            x: ((index % 3) - 1) * 0.36 + (row === 0 ? 0.05 : -0.05),
-            z: row === 0 ? 0.22 : -0.21,
-            yaw: yaws[index] ?? 0,
+            x: spot.x,
+            z: spot.z,
+            yaw: spot.yaw,
             action: specimen.action,
             tool: sharedTool,
+            cart,
           },
         )
       })

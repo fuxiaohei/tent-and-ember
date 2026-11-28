@@ -292,13 +292,14 @@ export const en = {
     villagers: {
       villagers: 'Villager crowd',
       'villagers-walk': 'Walking',
+      'villagers-cart': 'Hauling a cart',
       'villagers-chop': 'Chopping wood',
       'villagers-quarry': 'Quarrying',
       'villagers-fish': 'Fishing',
       'villagers-build': 'Building',
     } satisfies Record<VillagerId, string>,
     /** 村民样张副行：一格里站了几个人 */
-    villagerCrowd: (count: number) => `${count} villagers`,
+    villagerCrowd: (count: number) => (count === 1 ? '1 villager' : `${count} villagers`),
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,

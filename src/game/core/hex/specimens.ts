@@ -59,10 +59,11 @@ export interface BuildingSpecimen {
   readonly terrain: Terrain
 }
 
-/** 村民：一格样张站一小群；除待机外每个动作各一张（走路 / 伐木 / 采石 / 钓鱼 / 建造） */
+/** 村民：一格样张站一小群；走路的动作各一张；推车只站一个人，推车上路本来就只是一个人 */
 export type VillagerId =
   | 'villagers'
   | 'villagers-walk'
+  | 'villagers-cart'
   | 'villagers-chop'
   | 'villagers-quarry'
   | 'villagers-fish'
@@ -188,6 +189,8 @@ export function buildVillagerSpecimens(): VillagerSpecimen[] {
   return [
     { kind: 'villager', id: 'villagers', terrain: 'grass', action: 'idle', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-walk', terrain: 'grass', action: 'walk', seeds: VILLAGER_SEEDS },
+    // 推车只摆一个人：车占掉半格，多几个人就挤成一团
+    { kind: 'villager', id: 'villagers-cart', terrain: 'grass', action: 'cart', seeds: [21] },
     { kind: 'villager', id: 'villagers-chop', terrain: 'meadow', action: 'chop', seeds: VILLAGER_SEEDS },
     {
       kind: 'villager',

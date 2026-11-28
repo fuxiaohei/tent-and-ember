@@ -22,8 +22,8 @@ export type VillagerCoat = 'shirt' | 'patched' | 'apron'
 export type VillagerPack = 'none' | 'basket' | 'pouch'
 /** 脚：草鞋面的便鞋 / 光脚 */
 export type VillagerFoot = 'shoe' | 'bare'
-/** 动作：站着待机、走路，以及干活的三样（伐木 / 采石 / 钓鱼 / 建造） */
-export type VillagerAction = 'idle' | 'walk' | 'chop' | 'quarry' | 'fish' | 'build'
+/** 动作：站着待机、走路、推车送货，以及干活的三样（伐木 / 采石 / 钓鱼 / 建造） */
+export type VillagerAction = 'idle' | 'walk' | 'cart' | 'chop' | 'quarry' | 'fish' | 'build'
 
 export const VILLAGER_BUILDS: readonly VillagerBuild[] = ['slim', 'regular', 'stout']
 export const VILLAGER_HAIRS: readonly VillagerHair[] = ['short', 'bun', 'tail']
@@ -31,7 +31,15 @@ export const VILLAGER_HATS: readonly VillagerHat[] = ['bare', 'straw', 'cap']
 export const VILLAGER_COATS: readonly VillagerCoat[] = ['shirt', 'patched', 'apron']
 export const VILLAGER_PACKS: readonly VillagerPack[] = ['none', 'basket', 'pouch']
 export const VILLAGER_FEET: readonly VillagerFoot[] = ['shoe', 'bare']
-export const VILLAGER_ACTIONS: readonly VillagerAction[] = ['idle', 'walk', 'chop', 'quarry', 'fish', 'build']
+export const VILLAGER_ACTIONS: readonly VillagerAction[] = [
+  'idle',
+  'walk',
+  'cart',
+  'chop',
+  'quarry',
+  'fish',
+  'build',
+]
 
 /** 色板：配方存下标。粗布色都洗淡一档，别太浓 —— 浓色是衣裳新，淡色才是家常穿旧的 */
 export const SKIN_TONES = [
