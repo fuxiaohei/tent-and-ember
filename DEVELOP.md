@@ -100,7 +100,9 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
-- 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 / 动作名 `villagerStyle.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 建造七个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。
+- 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 / 动作名 `villagerStyle.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
+- 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。
+挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 建造七个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。

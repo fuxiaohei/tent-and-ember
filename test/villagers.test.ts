@@ -10,11 +10,15 @@ import {
 } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 import {
+  HARVEST_STAND_GAP,
+  HARVEST_STAND_RADIUS,
   VILLAGER_NAMES,
   VILLAGER_SPOT_SLOTS,
   campDoor,
   campRingWalk,
   campSpots,
+  harvestSpot,
+  harvestVillager,
   idleVillagers,
   slotOffset,
   villagersAt,
@@ -191,4 +195,72 @@ describe('居民', () => {
     const tentZ = -tent.x * Math.sin(yaw) + tent.z * Math.cos(yaw)
     expect(dx * tentX + dz * tentZ).toBeLessThan(0)
   })
+
+  it('建成的伐木场只派一个工人：这座场在岗的人里 id 最小的那个', () => {
+    const crew = villagersAt(CAMP, 4242)
+    const camp: TileCoord = { col: 2, row: 1 }
+    const other: TileCoord = { col: 5, row: 5 }
+    const assigned = crew.map((villager, index) => ({
+      ...villager,
+      workplace: index < 2 ? camp : index === 2 ? other : null,
+    }))
+
+    expect(harvestVillager(assigned, camp)?.id).toBe(0)
+    expect(harvestVillager(assigned, other)?.id).toBe(2)
+    expect(harvestVillager(assigned, { col: 9, row: 9 })).toBeNull()
+    expect(harvestVillager([], camp)).toBeNull()
+  })
+
+  it('砍树站位在来路那一侧、离格心 0.44、面朝格心', () => {
+    const coord: TileCoord = { col: 3, row: 2 }
+    const center = tileCenter(coord.col, coord.row)
+    const from = { x: center.x + 0.9, z: center.z - 0.4 }
+    const spot = harvestSpot(coord, from)
+
+    expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeCloseTo(HARVEST_STAND_RADIUS)
+    // 站在来路那一侧：与 from 相对格心的方向同向
+    const inward =
+      (spot.x - center.x) * (from.x - center.x) + (spot.z - center.z) * (from.z - center.z)
+    expect(inward).toBeGreaterThan(0)
+    // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
+    const facing =
+      Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
+    expect(facing).toBeCloseTo(HARVEST_STAND_RADIUS)
+
+    // 正好站在格心（走位不会发生）：仍交出格内一点和确定朝向
+    const fallback = harvestSpot(coord, center)
+    expect(Math.hypot(fallback.x - center.x, fallback.z - center.z)).toBeCloseTo(
+      HARVEST_STAND_RADIUS,
+    )
+    expect(Number.isFinite(fallback.yaw)).toBe(true)
+  })
+
+  it('砍树的人对着树：站在树朝镜头那一侧、离树干一臂，朝向树干', () => {
+    const coord: TileCoord = { col: 3, row: 2 }
+    const center = tileCenter(coord.col, coord.row)
+    const near = { x: center.x + 0.42, z: center.z - 0.3 }
+    const far = { x: center.x - 0.7, z: center.z + 0.2 }
+    const from = { x: center.x + 6, z: center.z + 6 }
+    // 镜头在 (sin, cos) 方向：人站到树与镜头之间，树就不会挡住人
+    const viewYaw = Math.PI / 4
+    const spot = harvestSpot(coord, from, [far, near], viewYaw)
+
+    // 挑最靠镜头的那棵：站位就在它旁边一臂远
+    const gap = Math.hypot(spot.x - near.x, spot.z - near.z)
+    expect(gap).toBeCloseTo(HARVEST_STAND_GAP)
+    // 站在树朝镜头那一侧（再偏一点，不正对镜头）
+    const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
+    const towardCamera = (spot.x - near.x) * camera.x + (spot.z - near.z) * camera.z
+    expect(towardCamera).toBeGreaterThan(HARVEST_STAND_GAP * 0.5)
+    expect(towardCamera).toBeLessThan(HARVEST_STAND_GAP)
+    // 朝向树干：朝前的方向是 (sin yaw, cos yaw)
+    const facing =
+      Math.sin(spot.yaw) * (near.x - spot.x) + Math.cos(spot.yaw) * (near.z - spot.z)
+    expect(facing).toBeCloseTo(gap)
+    // 树贴在格边时不追到隔壁格去：站位仍在格内
+    const rim = { x: center.x + 0.8, z: center.z }
+    const clamped = harvestSpot(coord, from, [rim], viewYaw)
+    expect(Math.hypot(clamped.x - center.x, clamped.z - center.z)).toBeLessThanOrEqual(0.72 + 1e-9)
+  })
+
 })

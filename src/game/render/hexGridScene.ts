@@ -357,9 +357,12 @@ export async function createHexGridScene(
   const {
     setVillagers: applyVillagers,
     setRoads: applyVillagerRoads,
+    setProps: applyVillagerProps,
+    setViewYaw: applyVillagerViewYaw,
     advance: advanceVillagers,
     dispose: disposeVillagers,
   } = createVillagerLayer({ scene, sceneTint, tiles })
+  applyVillagerViewYaw(rig.view.azimuth)
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -557,8 +560,10 @@ export async function createHexGridScene(
     }
     drag.x = event.clientX
     drag.y = event.clientY
-    if (mode === 'rotate') rig.rotate(dx, dy)
-    else rig.pan(dx, dy)
+    if (mode === 'rotate') {
+      rig.rotate(dx, dy)
+      applyVillagerViewYaw(rig.view.azimuth)
+    } else rig.pan(dx, dy)
     render()
   }
 
@@ -669,6 +674,8 @@ export async function createHexGridScene(
       }
     },
     setProps(props: MapProps): void {
+      // 居民层也要树表：砍树的人对着目标格里那棵树站
+      applyVillagerProps(props)
       if (props === currentProps) return
       currentProps = props
       setTrees(props.trees)
@@ -730,6 +737,7 @@ export async function createHexGridScene(
     },
     resetView(): void {
       rig.reset()
+      applyVillagerViewYaw(rig.view.azimuth)
       rebuildSelectedRing()
       refreshCoverage()
       render()

@@ -218,3 +218,113 @@ export function slotOffset(
     yaw: hashUnit(seed, SLOT_YAW_SALT) * Math.PI * 2,
   }
 }
+
+/**
+ * 建成的伐木场派谁出门砍树：这座场在岗的人里 id 最小的那个。
+ * 另一人留在屋里 —— 一座场只动一个人，多座场各派各的。
+ */
+export function harvestVillager(
+  villagers: readonly Villager[],
+  camp: TileCoord,
+): Villager | null {
+  let picked: Villager | null = null
+  for (const villager of villagers) {
+    if (villager.workplace === null || !sameCoord(villager.workplace, camp)) continue
+    if (picked === null || villager.id < picked.id) picked = villager
+  }
+  return picked
+}
+
+/** 砍树站位离目标格格心多远（目标格没有树时的兜底） */
+export const HARVEST_STAND_RADIUS = 0.44
+
+/** 砍树站位离树干多远：树冠最下一层半径 0.36，站到冠外才不被枝叶挡住 */
+export const HARVEST_STAND_GAP = 0.5
+
+/** 站位相对「树 → 镜头」方向再偏多少弧度：偏一点才不是正背影 */
+const HARVEST_STAND_TURN = Math.PI / 6
+
+/** 站位最多离格心多远：向外收着，别站到隔壁格去（格内切圆 0.866） */
+const HARVEST_STAND_EDGE = 0.72
+
+/** 树在地面上的一个点（`MapProps.trees` 里挑出来的那几棵） */
+export interface TreeSpot {
+  readonly x: number
+  readonly z: number
+}
+
+/**
+ * 目标格里的树挑一棵来砍：离镜头最近的那棵（同距按树表顺序，结果确定）。
+ * 挑最前面那棵，人站到它前头，别的树都在身后，谁也挡不住。
+ */
+function chopTree(
+  coord: TileCoord,
+  trees: readonly TreeSpot[],
+  viewYaw: number,
+): TreeSpot | null {
+  const center = tileCenter(coord.col, coord.row)
+  const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
+  let picked: TreeSpot | null = null
+  let best = -Infinity
+  for (const tree of trees) {
+    const front = (tree.x - center.x) * camera.x + (tree.z - center.z) * camera.z
+    if (front > best) {
+      picked = tree
+      best = front
+    }
+  }
+  return picked
+}
+
+/**
+ * 砍树站哪、朝哪：对着格子里那棵树 —— 站在**朝镜头**那一侧、离树干一臂，面朝树干。
+ *
+ * 树在人身后：从镜头看过去人不会被树冠挡住，斧子抡起来的动作也看得清。
+ * 再往边上偏一点（`HARVEST_STAND_TURN`），免得只是个背影。
+ * `viewYaw` 是相机方位角（镜头在格心 → `(sin, cos)` 方向）；两侧各算一次，
+ * 选离格心近的那边（格子边上的树也能站得住），再收到格内。
+ * 目标格没有树（还没长出来 / 已经被采掉）就退回来路那一侧的格边，朝格心。
+ */
+export function harvestSpot(
+  coord: TileCoord,
+  from: { readonly x: number; readonly z: number },
+  trees: readonly TreeSpot[] = [],
+  viewYaw = 0,
+): { readonly x: number; readonly z: number; readonly yaw: number } {
+  const center = tileCenter(coord.col, coord.row)
+  const tree = chopTree(coord, trees, viewYaw)
+  if (tree !== null) {
+    const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
+    const cos = Math.cos(HARVEST_STAND_TURN)
+    const sin = Math.sin(HARVEST_STAND_TURN)
+    const sides = [
+      { x: camera.x * cos - camera.z * sin, z: camera.x * sin + camera.z * cos },
+      { x: camera.x * cos + camera.z * sin, z: -camera.x * sin + camera.z * cos },
+    ]
+    let best = { x: tree.x, z: tree.z }
+    let bestDistance = Infinity
+    for (const side of sides) {
+      const dx = tree.x + side.x * HARVEST_STAND_GAP - center.x
+      const dz = tree.z + side.z * HARVEST_STAND_GAP - center.z
+      const distance = Math.hypot(dx, dz)
+      const scale = distance > HARVEST_STAND_EDGE ? HARVEST_STAND_EDGE / distance : 1
+      const x = center.x + dx * scale
+      const z = center.z + dz * scale
+      const spotDistance = Math.hypot(x - center.x, z - center.z)
+      if (spotDistance < bestDistance) {
+        best = { x, z }
+        bestDistance = spotDistance
+      }
+    }
+    return { x: best.x, z: best.z, yaw: Math.atan2(tree.x - best.x, tree.z - best.z) }
+  }
+
+  const dx = from.x - center.x
+  const dz = from.z - center.z
+  const length = Math.hypot(dx, dz)
+  const ux = length > 0 ? dx / length : 0
+  const uz = length > 0 ? dz / length : 1
+  const x = center.x + ux * HARVEST_STAND_RADIUS
+  const z = center.z + uz * HARVEST_STAND_RADIUS
+  return { x, z, yaw: Math.atan2(center.x - x, center.z - z) }
+}
