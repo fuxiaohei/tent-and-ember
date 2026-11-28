@@ -48,7 +48,7 @@ export function tileWoodOf(props: MapProps, coord: TileCoord): number {
 export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
   const trees = props.trees.filter((tree) => !sameCoord(tree, coord))
   if (trees.length === props.trees.length) return props
-  return { trees, rocks: props.rocks }
+  return { ...props, trees }
 }
 
 /** 这一格的资源合计：树出木头、石头出石头、水面格有鱼，没有就是 0 */

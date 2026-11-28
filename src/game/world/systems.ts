@@ -9,7 +9,7 @@ import {
 import { buildBlock, coverageRadiusOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { recoverFish } from '@src/game/core/hex/fish'
-import { hexDistance, sameCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
 import { gatherWood, type LumberHarvest } from '@src/game/core/hex/harvest'
 import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
 import { shortestWalk } from '@src/game/core/hex/reach'
@@ -213,10 +213,10 @@ export const assignJobs = System(
 )
 
 /**
- * 采伐：建成的伐木场从最近的林地格开始采。
+ * 采伐：建成的伐木场从最近的林地格开始采，一格只归一座场子。
  *
  * 速率、选格与采完换格都在 `core/hex/harvest.ts`；这里只负责把每座场子的状态接上，
- * 变了才写格子表与树（树没了场景会重画整片林子）。
+ * 变了才写格子表、树与采集状态（树没了场景会重画整片林子）。
  */
 export const harvestWood = System(
   'Game/HarvestWood',
@@ -245,6 +245,8 @@ export const harvestWood = System(
     let tiles = originalTiles
     let props = originalProps
     const next: LumberHarvest[] = []
+    /** 这一帧已经归前面几座场子的目标格：一格只归一座场子采 */
+    const claimed = new Set<string>()
     for (const site of finished) {
       const prev = states.find((state) => sameCoord(state.camp, site.coord)) ?? {
         camp: site.coord,
@@ -260,11 +262,17 @@ export const harvestWood = System(
         props,
         now,
         coverageRadiusOf(site.building) ?? 0,
+        claimed,
       )
       next.push(step.harvest)
+      if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
       tiles = step.tiles
       props = step.props
     }
+    // 一份都没变就什么都不写：暂停时快照照旧交回同一个对象
+    const sameStates =
+      next.length === states.length && next.every((state, index) => state === states[index])
+    if (sameStates && tiles === originalTiles && props === originalProps) return
     resources.harvests.set(next)
     if (tiles !== originalTiles) resources.tiles.set(tiles)
     if (props !== originalProps) resources.props.set(props)

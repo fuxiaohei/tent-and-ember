@@ -19,7 +19,9 @@ import type { TileMap } from '@src/game/core/hex/tiles'
 import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import {
   campDoor,
+  campRingWalk,
   slotOffset,
+  VILLAGER_DOOR_RADIUS,
   VILLAGER_SPOT_SLOTS,
   VILLAGER_WORK_SLOTS,
   walkTargets,
@@ -49,6 +51,8 @@ const LANE = 0.12
 const WORK_LANE = 0.16
 /** 门口并排的间距：四个人从门里出来时各占一条线 */
 const DOOR_GAP = 0.15
+/** 背面开口：目标方向与门朝向的余弦小于它才从背面出来（开口半宽约 55°） */
+const BACK_EXIT_COS = -0.5
 /** 各自相位的盐：同一批人不同步 */
 const WALK_SALT = 7717
 const LANE_SALT = 8819
@@ -150,9 +154,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let spots: readonly TileCoord[] = []
   let sites: readonly WorkSite[] = []
   let roads: readonly RoadLink[] = []
-  /** 门口：基准点与它的横向（四个人从这里并排出门） */
-  let door = { x: 0, z: 0 }
-  let doorSide = { x: 1, z: 0 }
+  /** 营地格心与门朝向：门口点按人要去的那一边现取，出门 / 回家都直线不穿帐篷 */
+  let campCenter = { x: 0, z: 0 }
+  let doorDir = { x: 0, z: 1 }
   /** 这一刻人该不该在外面：世界给的作息窗口 */
   let out = true
   /** 自己的一根时间轴：跟游戏倍率，暂停不走 */
@@ -163,10 +167,25 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const siteOf = (coord: TileCoord | null): WorkSite | undefined =>
     coord === null ? undefined : sites.find((site) => sameCoord(site.coord, coord))
 
-  /** 这个人在门口的落点：按站位序号并排，再叠一点自己的车道 */
-  const doorPoint = (walker: Walker): { readonly x: number; readonly z: number } => {
+  /**
+   * 出门 / 回家的落点：目标在背面开口里就从背面出来，其余走正门。
+   * 站位序号沿这一侧的边并排，再叠一点自己的车道。
+   */
+  const doorPoint = (
+    walker: Walker,
+    toward: { readonly x: number; readonly z: number },
+  ): { readonly x: number; readonly z: number } => {
+    const dx = toward.x - campCenter.x
+    const dz = toward.z - campCenter.z
+    const length = Math.hypot(dx, dz)
+    const back = length > 0 && (doorDir.x * dx + doorDir.z * dz) / length < BACK_EXIT_COS
+    const ux = back ? -doorDir.x : doorDir.x
+    const uz = back ? -doorDir.z : doorDir.z
     const side = (walker.slot - (VILLAGER_SPOT_SLOTS - 1) / 2) * DOOR_GAP + walker.lane * 0.5
-    return { x: door.x + doorSide.x * side, z: door.z + doorSide.z * side }
+    return {
+      x: campCenter.x + ux * VILLAGER_DOOR_RADIUS - uz * side,
+      z: campCenter.z + uz * VILLAGER_DOOR_RADIUS + ux * side,
+    }
   }
 
   /** 从当前位置走到一点；`toSpot` 为 null = 回门口 */
@@ -198,20 +217,21 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     beginWalk(walker, spotPoint(target, walker.slot, walker.seed), target)
   }
 
-  /** 出门：在门口露面，走向自己的空位 */
+  /** 出门：在朝空位那一侧的门口露面，走过去 */
   const beginOut = (walker: Walker): void => {
     const spot = spots[walker.id % spots.length]!
-    const start = doorPoint(walker)
+    const target = spotPoint(spot, walker.slot, walker.seed)
+    const start = doorPoint(walker, target)
     walker.x = start.x
     walker.z = start.z
     walker.group.position.set(walker.x, 0, walker.z)
     walker.group.rotation.y = walker.yaw
-    beginWalk(walker, spotPoint(spot, walker.slot, walker.seed), spot)
+    beginWalk(walker, target, spot)
   }
 
-  /** 回家：走回门口，到了就藏起来 */
+  /** 回家：走回同一侧的门口，到了就藏起来 */
   const beginHome = (walker: Walker): void => {
-    beginWalk(walker, doorPoint(walker), null)
+    beginWalk(walker, doorPoint(walker, { x: walker.x, z: walker.z }), null)
   }
 
   const settle = (walker: Walker, spot: TileCoord): void => {
@@ -274,25 +294,35 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     }
   }
 
-  /** 更新门口：营地格 + 门的方向，横向单位向量跟着算 */
-  const placeDoor = (camp: TileCoord): void => {
-    const point = campDoor(camp)
-    const center = tileCenter(camp.col, camp.row)
+  /** 更新门口：营地那一格的格心与门朝向（单位向量） */
+  const placeDoor = (campTile: TileCoord): void => {
+    const center = tileCenter(campTile.col, campTile.row)
+    const point = campDoor(campTile)
     const length = Math.hypot(point.x - center.x, point.z - center.z) || 1
-    door = point
-    doorSide = { x: (point.z - center.z) / length, z: -(point.x - center.x) / length }
+    campCenter = center
+    doorDir = { x: (point.x - center.x) / length, z: (point.z - center.z) / length }
   }
 
   /**
-   * 上班路线：脚下这一格 → 营地 → 沿路到工地。
-   * 路网是铺路时铺的，跟地上看得见的泥痕重合；断了才退回空地最短路。
+   * 上班路线：脚下这一格 → 绕营地外圈 → 沿路到工地。
+   * 营地那一格自己不走 —— 相邻两格的直线不穿帐篷，从营地里起步也从朝下一格的那一侧出来。
    */
-  const workRoute = (start: TileCoord, camp: TileCoord, target: TileCoord): readonly TileCoord[] => {
+  const workRoute = (
+    start: TileCoord,
+    campTile: TileCoord,
+    target: TileCoord,
+  ): readonly TileCoord[] => {
     if (sameCoord(start, target)) return [start]
-    const road = roadPath(camp, target, roads)
-    const base = road.length > 0 ? road : shortestWalk(camp, [target], tiles)
+    const road = roadPath(campTile, target, roads)
+    const base = road.length > 0 ? road : shortestWalk(campTile, [target], tiles)
     if (base.length === 0) return [start, target]
-    return sameCoord(start, base[0]!) ? base : [start, ...base]
+    // 已经在营地里：跳过格心，直接朝路上那一格走
+    if (sameCoord(start, campTile)) return [start, ...base.slice(1)]
+    const first = base[1]
+    if (first === undefined) return [start, ...base]
+    // 营地的邻格之间只走外圈，不从营地中间穿过去
+    const ring = campRingWalk(campTile, start, first, tiles)
+    return ring.length > 0 ? [...ring, ...base.slice(2)] : [start, ...base]
   }
 
   /** 到站：站到自己那一侧工位，敲不敲由 `working` 决定 */
@@ -344,10 +374,20 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return true
   }
 
-  const beginRoute = (walker: Walker, camp: TileCoord, target: TileCoord): void => {
+  const beginRoute = (walker: Walker, campTile: TileCoord, target: TileCoord): void => {
     const start = tileAt(walker.x, walker.z)
-    walker.route = workRoute(start, camp, target)
+    walker.route = workRoute(start, campTile, target)
     walker.routeIndex = 1
+    // 从营地里起步（夜里派工）：站到朝下一格那一侧的门口，人还没露面
+    if (sameCoord(start, campTile)) {
+      const next = walker.route[1]
+      if (next !== undefined) {
+        const at = doorPoint(walker, centerOf(next))
+        walker.x = at.x
+        walker.z = at.z
+        walker.group.position.set(at.x, 0, at.z)
+      }
+    }
     beginRouteLeg(walker)
   }
 
@@ -397,8 +437,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       walkers.set(villager.id, walker)
     } else if (walker === undefined) {
       walker = spawn(villager, true)
-      // 夜里派工也从营地门口出来（施工班不受作息约束）
-      const start = doorPoint(walker)
+      // 夜里派工也从营地出来（施工班不受作息约束），站在朝工地那一侧的门口
+      const start = doorPoint(walker, centerOf(coord))
       walker.x = start.x
       walker.z = start.z
       walker.group.position.set(walker.x, 0, walker.z)

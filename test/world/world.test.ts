@@ -261,6 +261,10 @@ describe('游戏世界', () => {
     const targetWood = tileWoodOf(finished.props, target)
     expect(harvest.remaining).toBe(targetWood)
 
+    // 有建成的伐木场、时间没动：快照还是同一份（暂停不刷世界）
+    world.tick()
+    expect(world.view()).toBe(finished)
+
     // 白天的下一个游戏小时正好 1 点，树还在
     jumpTo(finished.seconds + 3600)
     const after = world.view()

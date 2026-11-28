@@ -120,6 +120,52 @@ export function walkTargets(
 }
 
 /**
+ * 绕着营地那一格走：从 `from` 沿营地的六格邻位走到 `to`，先走近的一边、那边不通再绕远的一边。
+ * 两端不在营地邻位上、或者两边都有格子走不过去，交回空 —— 调用方退回直接走。
+ */
+export function campRingWalk(
+  camp: TileCoord,
+  from: TileCoord,
+  to: TileCoord,
+  tiles: TileMap,
+): readonly TileCoord[] {
+  if (sameCoord(from, to)) return [from]
+  const ring = neighbors(camp.col, camp.row)
+  const fromIndex = ring.findIndex((coord) => sameCoord(coord, from))
+  const toIndex = ring.findIndex((coord) => sameCoord(coord, to))
+  if (fromIndex < 0 || toIndex < 0) return []
+  const forward = (toIndex - fromIndex + ring.length) % ring.length
+  const backward = ring.length - forward
+  const directions =
+    forward <= backward
+      ? [
+          { steps: forward, step: 1 },
+          { steps: backward, step: -1 },
+        ]
+      : [
+          { steps: backward, step: -1 },
+          { steps: forward, step: 1 },
+        ]
+  for (const direction of directions) {
+    const path: TileCoord[] = [from]
+    let blocked = false
+    for (let index = 1; index <= direction.steps; index++) {
+      const at =
+        ring[
+          (((fromIndex + direction.step * index) % ring.length) + ring.length) % ring.length
+        ]!
+      if (!isWalkable(tiles.get(at))) {
+        blocked = true
+        break
+      }
+      path.push(at)
+    }
+    if (!blocked) return path
+  }
+  return []
+}
+
+/**
  * 还空着的人，按 id 升序：分队系统按岗位缺口取前几个。
  * `count` 不是上限之外的补贴，取不到就少派几个。
  */

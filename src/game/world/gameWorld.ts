@@ -166,7 +166,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
   let cachedHarvests: readonly LumberHarvest[] | null = null
-  /** 空位按「人名单 + 建筑」算一次：两者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
+  let cachedSpotTiles: TileMap | null = null
+  /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly TileCoord[] = NO_SPOTS
 
   return {
@@ -198,9 +199,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         return cached
       cachedRoads = roads
       cachedHarvests = harvests
-      const spotsStale = villagers !== cachedVillagers || sites !== cachedSites
+      const spotsStale =
+        villagers !== cachedVillagers || sites !== cachedSites || tiles !== cachedSpotTiles
       cachedSites = sites
       cachedVillagers = villagers
+      cachedSpotTiles = tiles
       if (spotsStale) {
         const home = villagers[0]?.home
         cachedSpots = home === undefined ? NO_SPOTS : campSpots(home, tiles, sites)

@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
 import { facingAt, facingYaw, type BuildSite } from '@src/game/core/construction'
-import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  neighbors,
+  sameCoord,
+  tileCenter,
+  tileKey,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 import {
   VILLAGER_NAMES,
   VILLAGER_SPOT_SLOTS,
   campDoor,
+  campRingWalk,
   campSpots,
   idleVillagers,
   slotOffset,
@@ -140,6 +147,33 @@ describe('居民', () => {
         Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
       expect(facing).toBeCloseTo(Math.hypot(center.x - spot.x, center.z - spot.z))
     }
+  })
+
+  it('绕营地外圈走：只走营地邻格，几步都相邻，不经过营地那一格', () => {
+    const from: TileCoord = { col: -1, row: 0 }
+    const to: TileCoord = { col: 1, row: 0 }
+    const flat = tilesBlockedAt([])
+    const path = campRingWalk(CAMP, from, to, flat)
+    expect(path[0]).toEqual(from)
+    expect(path.at(-1)).toEqual(to)
+    expect(path.some((coord) => sameCoord(coord, CAMP))).toBe(false)
+    for (let index = 1; index < path.length; index++) {
+      expect(neighbors(path[index - 1]!.col, path[index - 1]!.row)).toContainEqual(path[index])
+    }
+
+    // 同格交回一格；两端有一个不在营地邻位上就交回空
+    expect(campRingWalk(CAMP, from, from, flat)).toEqual([from])
+    expect(campRingWalk(CAMP, { col: 3, row: 3 }, to, flat)).toEqual([])
+
+    // 近的那一边被水挡住就绕远的一边；两边都挡住才交回空
+    const next = path[1]!
+    const oneSide = campRingWalk(CAMP, from, to, tilesBlockedAt([next], LAKE, FLAT))
+    expect(oneSide.at(-1)).toEqual(to)
+    expect(oneSide.some((coord) => sameCoord(coord, next))).toBe(false)
+    const ringBlocked = neighbors(CAMP.col, CAMP.row).filter(
+      (coord) => !sameCoord(coord, from) && !sameCoord(coord, to),
+    )
+    expect(campRingWalk(CAMP, from, to, tilesBlockedAt(ringBlocked, LAKE, FLAT))).toEqual([])
   })
 
   it('门口离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {

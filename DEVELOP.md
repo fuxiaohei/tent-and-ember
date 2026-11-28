@@ -26,11 +26,12 @@ src/
 │                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
-    ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads /
+    ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads / harvest /
     │                           tileSelection / props / trees / rocks / fish / specimens /
     │                           terrain（地形词汇）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
-    ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / mapName / resources / weather
+    ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / mapName /
+    │                           resources / villagers / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -81,15 +82,15 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 网格 / 地图：尺寸与种子在 `core/balance.ts`（`GRID_COLS` / `GRID_ROWS` / `DEFAULT_MAP_SEED`），`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的形状调参区与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。地图名字按种子抽取在 `core/mapName.ts`（词表固定 50 个，换名字就是词表改一行）。
 - 地形分布：石滩 / 湖的总格数、白地占比、每片林的大小在 `core/balance.ts`，半径与噪声等在 `core/hex/terrain.ts` 顶部调参区；地形颜色 `render/terrainPalette.ts`。
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
-- 资源：四项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 趋势 / 数值格式与 `?resource=` 覆盖在 `core/resources.ts`（趋势按 1 游戏小时前 → 现在的差值，现在恒持平；数值文本最多 4 字符加一个小数点，`1200` 显示 `1.20K`），栏在 `pages/home/ResourceBar.tsx`。
+- 资源：四项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 趋势 / 数值格式与 `?resource=` 覆盖在 `core/resources.ts`（趋势按 1 游戏小时前 → 现在的差值；数值文本最多 4 字符加一个小数点，`1200` 显示 `1.20K`），栏在 `pages/home/ResourceBar.tsx`（只读默认表 / query，还没接世界里的采集，趋势恒持平）。
 - 人口：默认值在 `core/balance.ts`（`DEFAULT_POPULATION`，人口 / 已上工 / 岗位三个整数），栏在 `pages/home/PopulationBar.tsx`。
-- 伐木场采集：范围、选格、速率与采完换格在 `core/hex/harvest.ts`（`nextHarvestTile` / `gatherWood`，白天 1 小时 1 点、夜里 2 小时 1 点，容量 `LUMBER_CAPACITY = 400`），世界资源 `Harvests` 每座建成的伐木场一条，系统 `Game/HarvestWood` 在 `assignJobs` 之后跑；采到的木头只在场里，不进资源栏。地块卡的 `Inventory` / `Gathering`、`+4` 与满仓气泡在 `driver.ts` / `HomeView.tsx` / `TileInfoCard.tsx`，树消失走 `render/sceneProps.ts` 的 `setTrees`。
-- 居民：营地建成时由 `Game/GrowPopulation` 按「地图种子 + 营地格」长出 `BASE_CAMP_POPULATION` 个人（名字 / 外貌种子 / 住址的生成在 `core/villagers.ts`）；空位是营地周围走得过、没盖东西的邻格（`campSpots`）。作息 08:00~18:00（`villagersOutAt`，快照里的 `villagersOut`），出门 / 回家都走营地门口那一点（`campDoor`，叠建筑朝向）。`Game/AssignJobs` 给有岗位的工地补闲人（`idleVillagers` 按 id 取），每人按路网算 `arriveAt`（上班赶路 2×，`VILLAGER_WORK_WALK_MULTIPLIER`）；满员才写 `startedAt`，先到的人先藏进工地等（快照里的 `working`）。施工班不受作息约束，建成进屋后不再出来。走位与姿态在 `render/sceneVillagers.ts`，不写世界。
+- 伐木场采集：范围、选格、速率与采完换格在 `core/hex/harvest.ts`（`nextHarvestTile` / `gatherWood`，白天 1 小时 1 点、夜里 2 小时 1 点，容量 `LUMBER_CAPACITY = 400`；`claimed` 传这一帧别座场子占着的格子，一格只归一座场子采），世界资源 `Harvests` 每座建成的伐木场一条，系统 `Game/HarvestWood` 在 `assignJobs` 之后跑，一份都没变就不写资源；采到的木头只在场里，不进资源栏。地块卡的 `Inventory` / `Gathering`、`+4` 与满仓气泡在 `driver.ts` / `HomeView.tsx` / `TileInfoCard.tsx`，树消失走 `render/sceneProps.ts` 的 `setTrees`。
+- 居民：营地建成时由 `Game/GrowPopulation` 按「地图种子 + 营地格」长出 `BASE_CAMP_POPULATION` 个人（名字 / 外貌种子 / 住址的生成在 `core/villagers.ts`）；空位是营地周围走得过、没盖东西的邻格（`campSpots`，人名单 / 建筑 / 格子表任一变了重算）。作息 08:00~18:00（`villagersOutAt`，快照里的 `villagersOut`）；出门 / 回家的落点在营地边上：目标落进背面开口就从背面出来，其余走正门（`campDoor` 给门朝向），直线不穿帐篷。`Game/AssignJobs` 给有岗位的工地补闲人（`idleVillagers` 按 id 取），每人按路网算 `arriveAt`（上班赶路 2×，`VILLAGER_WORK_WALK_MULTIPLIER`）；满员才写 `startedAt`，先到的人先藏进工地等（快照里的 `working`）。施工班不受作息约束，建成进屋后不再出来。上班路线从脚下那一格沿营地外圈（`campRingWalk`）绕到路网的第一格，不穿营地那一格。走位与姿态在 `render/sceneVillagers.ts`，不写世界。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
 - 建造：时长、服务半径与岗位在 `core/balance.ts`（`BUILD_STAGE_GAME_SECONDS` / `BUILD_COVERAGE_TILES` / `BUILD_JOBS`，按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf` / `jobSlotsOf`，`BuildSite.startedAt` 为 `null` = 还在等人），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`（`shortestWalk` 在 `core/hex/reach.ts` 里共用）；工人上班走 `roadPath`（路网 BFS），每格 `VILLAGER_TILE_GAME_SECONDS` 换算到岗时间；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。渔场是唯一落水上的：`buildBlock` 里单独判湖面与六邻里的岸，可达性看岸格；接路仍从渔场这一格出发，第一段跨上岸，泥痕按院子边裁在岸格这一侧、不下水。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的时长表加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
-- 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；每棵 / 每块的资源量也在那里（`WOOD_PER_TREE` / `STONE_PER_ROCK`），单体挂在 `TreePlacement.wood` / `RockPlacement.stone`，格子合计 `tileResourcesOf` 在 `core/hex/props.ts`、信息卡显示；砍掉一格用 `withoutTrees(props, coord)` 换一份树表、`tiles.withoutElement(coord)` 去掉元素，场景在 `setProps` 里重画整片林子；
-- 鱼：上限与恢复在 `core/hex/fish.ts`（cap 按 seed + 坐标定值，lake 100–200 / deeplake 翻两倍），`FISH_PER_TILE` / `FISH_RECOVER_GAME_SECONDS` 在 `core/balance.ts`；恢复走 `Game/FishRecovery` 系统（每 2 游戏小时 +1 到 cap，变了才写），信息卡显示 `当前/上限`。造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
+- 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；每棵 / 每块的资源量也在那里（`WOOD_PER_TREE` / `STONE_PER_ROCK`），单体挂在 `TreePlacement.wood` / `RockPlacement.stone`，格子合计 `tileResourcesOf` 在 `core/hex/props.ts`、信息卡显示；砍掉一格用 `withoutTrees(props, coord)` 换一份树表、`tiles.withoutElement(coord)` 去掉元素，场景在 `setProps` 里重画整片林子。造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
+- 鱼：上限与恢复在 `core/hex/fish.ts`（cap 按 seed + 坐标定值，lake 100–200 / deeplake 翻两倍），`FISH_PER_TILE` / `FISH_RECOVER_GAME_SECONDS` 在 `core/balance.ts`；恢复走 `Game/FishRecovery` 系统（每 2 游戏小时 +1 到 cap，变了才写），信息卡显示 `当前/上限`。
 - 建造动画：建造中抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（粒子池 `render/confetti.ts`，暂停也播完）；触发都在 `applySites` 的 diff 里（动工 / 建成），进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。

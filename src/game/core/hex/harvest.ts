@@ -13,7 +13,7 @@ import {
   VILLAGER_DAY_START_HOUR,
 } from '@src/game/core/balance'
 import { coverageCells } from '@src/game/core/hex/coverage'
-import { hexDistance, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { clockAt } from '@src/game/core/gameTime'
 import { tileWoodOf, withoutTrees, type MapProps } from '@src/game/core/hex/props'
 import { isForestElement, type TileMap } from '@src/game/core/hex/tiles'
@@ -69,17 +69,22 @@ export function gatherPointsBetween(from: number, to: number): number {
   return points
 }
 
+/** 没有别座场子占格时的空集合 */
+const NO_CLAIMS: ReadonlySet<string> = new Set()
+
 /**
  * 范围里最近的一格林地：距离相同按 row、再按 col 排。
- * 采完的格子在格子表里已经没有树林元素，自然进不了候选。
+ * 采完的格子在格子表里已经没有树林元素，自然进不了候选；
+ * 别座伐木场这一帧占着的格子（`claimed`）也不进候选 —— 一格只归一座场子采。
  */
 export function nextHarvestTile(
   camp: TileCoord,
   tiles: TileMap,
   radius: number,
+  claimed: ReadonlySet<string> = NO_CLAIMS,
 ): TileCoord | null {
-  const cells = coverageCells(camp, radius, tiles).filter((cell) =>
-    isForestElement(tiles.get(cell)?.element),
+  const cells = coverageCells(camp, radius, tiles).filter(
+    (cell) => isForestElement(tiles.get(cell)?.element) && !claimed.has(tileKey(cell)),
   )
   if (cells.length === 0) return null
   cells.sort((a, b) => {
@@ -94,8 +99,9 @@ export function nextHarvestTile(
 /**
  * 结算一帧：目标没了就重挑，按当时钟点加木头，采满一格就抹树换下一格。
  *
+ * `claimed` 是这一帧已经归别座场子的格子：自己的目标被占了也当没了，丢掉进度重挑。
  * `taken` / `stored` 保留小数，界面按整数显示；满仓时目标与 `taken` 原样留着，
- * 等以后有搬运再接着采。
+ * 等以后有搬运再接着采。这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
  */
 export function gatherWood(
   harvest: LumberHarvest,
@@ -103,6 +109,7 @@ export function gatherWood(
   props: MapProps,
   now: number,
   radius: number,
+  claimed: ReadonlySet<string> = NO_CLAIMS,
 ): HarvestStep {
   let nextTiles = tiles
   let nextProps = props
@@ -111,10 +118,14 @@ export function gatherWood(
   let taken = harvest.taken
   let stored = harvest.stored
 
-  // 目标被另一座伐木场先采掉了：丢掉进度重挑
-  if (target !== null && !isForestElement(nextTiles.get(target)?.element)) target = null
+  // 目标被另一座伐木场先采掉 / 占着了：丢掉进度重挑
+  if (
+    target !== null &&
+    (claimed.has(tileKey(target)) || !isForestElement(nextTiles.get(target)?.element))
+  )
+    target = null
   if (target === null) {
-    target = nextHarvestTile(harvest.camp, nextTiles, radius)
+    target = nextHarvestTile(harvest.camp, nextTiles, radius, claimed)
     targetWood = target === null ? 0 : tileWoodOf(nextProps, target)
     taken = 0
   }
@@ -133,13 +144,21 @@ export function gatherWood(
     nextTiles = nextTiles.withoutElement(target)
     nextProps = withoutTrees(nextProps, target)
     // 立刻挑下一格：这一帧交回去的树与元素已经是采完之后的样子
-    target = nextHarvestTile(harvest.camp, nextTiles, radius)
+    target = nextHarvestTile(harvest.camp, nextTiles, radius, claimed)
     targetWood = target === null ? 0 : tileWoodOf(nextProps, target)
     taken = 0
   }
 
+  const unchanged =
+    now === harvest.lastAt &&
+    target === harvest.target &&
+    targetWood === harvest.targetWood &&
+    taken === harvest.taken &&
+    stored === harvest.stored
   return {
-    harvest: { ...harvest, target, targetWood, taken, stored, lastAt: now },
+    harvest: unchanged
+      ? harvest
+      : { ...harvest, target, targetWood, taken, stored, lastAt: now },
     tiles: nextTiles,
     props: nextProps,
   }

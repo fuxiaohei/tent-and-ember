@@ -126,6 +126,11 @@ export function HomeView() {
   let lastVillagers: readonly Villager[] | null = null
   /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
   const woodShown = new Map<string, number>()
+  /** 用户点掉的满仓提示：这一座不再重挂（满仓不会自己变回去） */
+  const fullDismissed = new Set<string>()
+
+  /** 一座场子 / 一格的身份键：气泡、档位、点掉的提示都按它记 */
+  const keyOf = (coord: TileCoord): string => `${coord.col},${coord.row}`
 
   /** 在某一格正上方弹一条提示；`sticky` 的不自己收（满仓那条） */
   const showBubble = (
@@ -143,6 +148,13 @@ export function HomeView() {
     bubbleTimer = window.setTimeout(() => {
       if (bubble()?.id === id) setBubble(null)
     }, BUBBLE_MS)
+  }
+
+  /** 点掉气泡：满仓那条记下来，这一座不再重挂 */
+  const dismissBubble = (): void => {
+    const shown = bubble()
+    if (shown !== null && shown.kind === 'full') fullDismissed.add(keyOf(shown.coord))
+    setBubble(null)
   }
 
   const handleEvent = (event: GameEvent): void => {
@@ -214,43 +226,51 @@ export function HomeView() {
     shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
-    // 采伐气泡：每跨 4 点弹一条 +4；满仓换成常驻那条，别的东西顶掉它也会再挂回来
-    let fullShown = bubble()?.kind === 'full'
+    // 采伐气泡：每跨 4 点弹一条 +4；满仓那条只是提醒，让位给刚落下的别的提示
     for (const site of view.sites) {
       const harvest = site.harvest
       if (harvest === undefined) continue
-      const key = `${site.coord.col},${site.coord.row}`
+      const key = keyOf(site.coord)
       const level = Math.floor(harvest.stored / LUMBER_BUBBLE_POINTS)
       const shownLevel = woodShown.get(key)
       woodShown.set(key, level)
       if (harvest.full) {
-        if (!fullShown) {
+        if (bubble() === null && !fullDismissed.has(key)) {
           showBubble('full', strings.harvest.full, strings.harvest.fullAria, site.coord, true)
-          fullShown = true
         }
         continue
       }
-      if (!fullShown && shownLevel !== undefined && level > shownLevel) {
+      if (bubble() === null && shownLevel !== undefined && level > shownLevel) {
         const amount = (level - shownLevel) * LUMBER_BUBBLE_POINTS
         showBubble('wood', `+${amount}`, strings.harvest.gatheredAria(amount), site.coord)
       }
     }
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
     const rings = buildings()
-    setBuildings(
-      view.sites
-        .filter((site) => site.stage !== 'finished')
-        .map((site) => {
-          const at = driver?.anchorOf(site.coord)
-          const was = rings.find((next) => sameCoord(next.coord, site.coord))
-          return {
-            coord: site.coord,
-            progress: site.progress,
-            x: at?.x ?? was?.x ?? 0,
-            y: at?.y ?? was?.y ?? 0,
-          }
-        }),
-    )
+    const nextRings = view.sites
+      .filter((site) => site.stage !== 'finished')
+      .map((site, index) => {
+        const at = driver?.anchorOf(site.coord)
+        const was = rings[index]
+        return {
+          coord: site.coord,
+          progress: site.progress,
+          x: at?.x ?? was?.x ?? 0,
+          y: at?.y ?? was?.y ?? 0,
+        }
+      })
+    const ringsSame =
+      nextRings.length === rings.length &&
+      nextRings.every((ring, index) => {
+        const was = rings[index]!
+        return (
+          sameCoord(was.coord, ring.coord) &&
+          was.progress === ring.progress &&
+          was.x === ring.x &&
+          was.y === ring.y
+        )
+      })
+    if (!ringsSame) setBuildings(nextRings)
     // 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空
     const open = bubble()
     if (open !== null && driver !== null) {
@@ -404,7 +424,7 @@ export function HomeView() {
               role="status"
               aria-live="polite"
               aria-label={shown().aria}
-              onClick={() => setBubble(null)}
+              onClick={() => dismissBubble()}
             >
               <Show
                 when={shown().kind === 'blocked' || shown().kind === 'full'}

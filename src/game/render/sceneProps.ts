@@ -113,7 +113,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     return batch
   }
 
-  /** 世界的整片林子单独记一组：采完一格要整批重画，换季列表也要能摘掉旧批次 */
+  /** 世界的整片林子单独记一组：采完一格要整批重画，旧几何在这里就放掉，不累积到场景释放 */
   const worldTreeMeshes: Mesh[] = []
   let worldTreeBatch: TreeBatch | null = null
   const clearWorldTrees = (): void => {
@@ -136,8 +136,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(batch.shadowPositions, 3),
     )
-    const body = new Mesh(adoptPropGeometry(batch.geometry), treeMaterial)
-    const shadow = new Mesh(adoptPropGeometry(shadows), treeShadowMaterial)
+    const body = new Mesh(batch.geometry, treeMaterial)
+    const shadow = new Mesh(shadows, treeShadowMaterial)
     scene.add(body)
     scene.add(shadow)
     worldTreeMeshes.push(body, shadow)
@@ -169,6 +169,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     rockMaterial,
     rockShadowMaterial,
     dispose(): void {
+      clearWorldTrees()
       for (const geometry of propGeometries) geometry.dispose()
       for (const material of propMaterials) material.dispose()
     },

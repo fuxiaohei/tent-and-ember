@@ -162,4 +162,50 @@ describe('伐木场采集', () => {
     expect(step.harvest.targetWood).toBe(8)
     expect(step.harvest.taken).toBe(0)
   })
+
+  it('一格只归一座场子：别座占着的格子不进候选，换格也不会采两遍', () => {
+    const tiles = forestMap([AT, NEXT])
+    const props = propsOf([
+      { coord: AT, wood: 10 },
+      { coord: NEXT, wood: 8 },
+    ])
+    expect(nextHarvestTile({ col: 0, row: 0 }, tiles, 4, new Set([tileKey(AT)]))).toEqual(NEXT)
+
+    const claimed = new Set<string>()
+    const first = gatherWood(harvestOf({ lastAt: 8 * 3600 }), tiles, props, 9 * 3600, 4, claimed)
+    expect(first.harvest.target).toEqual(AT)
+    claimed.add(tileKey(AT))
+    // 第二座场子在这一帧挑不到 AT，去下一格
+    const second = gatherWood(
+      harvestOf({ lastAt: 8 * 3600 }),
+      first.tiles,
+      first.props,
+      9 * 3600,
+      4,
+      claimed,
+    )
+    expect(second.harvest.target).toEqual(NEXT)
+    // 目标被别座占住：当它没了，丢掉进度重挑
+    const stale = gatherWood(
+      harvestOf({ target: AT, targetWood: 1, taken: 0.5, lastAt: 9 * 3600 }),
+      second.tiles,
+      second.props,
+      10 * 3600,
+      4,
+      claimed,
+    )
+    expect(stale.harvest.target).toEqual(NEXT)
+    expect(stale.harvest.taken).toBeCloseTo(1)
+    expect(stale.tiles.get(AT)?.element).toBe('dense-forest')
+  })
+
+  it('同一时刻重复结算：状态原样交回同一份，暂停时不刷快照', () => {
+    const tiles = forestMap([AT])
+    const props = propsOf([{ coord: AT, wood: 10 }])
+    const first = gatherWood(harvestOf({ lastAt: 8 * 3600 }), tiles, props, 9 * 3600, 4)
+    const again = gatherWood(first.harvest, first.tiles, first.props, 9 * 3600, 4)
+    expect(again.harvest).toBe(first.harvest)
+    expect(again.tiles).toBe(first.tiles)
+    expect(again.props).toBe(first.props)
+  })
 })
