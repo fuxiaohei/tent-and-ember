@@ -117,6 +117,8 @@ interface Walker {
   /** 上班路线（含起点）与当前走向第几个点 */
   route: readonly TileCoord[]
   routeIndex: number
+  /** 手里那把锤子：派工挂上、调回闲人摘掉 */
+  tool: BufferGeometry | null
 }
 
 export interface VillagerLayerDeps {
@@ -248,7 +250,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     for (const geometry of walker.geometries) geometry.dispose()
   }
 
-  const spawn = (villager: Villager, withTool: boolean): Walker => {
+  const spawn = (villager: Villager): Walker => {
     const group = new Group()
     group.position.set(0, 0, 0)
     group.visible = false
@@ -258,14 +260,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       geometries.push(geometry)
       return geometry
     }
-    const tool = withTool ? track(buildVillagerTool('build')!) : null
     const yaw = slotOffset(villager.id, villager.seed).yaw
     const mounted = mountVillager(
       group,
       buildVillagerGeometry(villagerRecipe(villager.seed)),
       bodyMaterial,
       shadowMaterial,
-      { track, yaw, tool },
+      { track, yaw },
     )
     return {
       id: villager.id,
@@ -291,7 +292,28 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       workSlot: 0,
       route: [],
       routeIndex: 1,
+      tool: null,
     }
+  }
+
+  /** 派工：挂一把锤子；几何只有这一把，摘下来时才释放 */
+  const attachTool = (walker: Walker): void => {
+    if (walker.tool !== null) return
+    const geometry = buildVillagerTool('build')
+    if (geometry === null) return
+    walker.tool = geometry
+    walker.geometries.push(geometry)
+    walker.mounted.setTool(geometry)
+  }
+
+  /** 调回闲人：把锤子从手上摘掉并释放 */
+  const detachTool = (walker: Walker): void => {
+    if (walker.tool === null) return
+    walker.mounted.setTool(null)
+    const index = walker.geometries.indexOf(walker.tool)
+    if (index >= 0) walker.geometries.splice(index, 1)
+    walker.tool.dispose()
+    walker.tool = null
   }
 
   /** 更新门口：营地那一格的格心与门朝向（单位向量） */
@@ -414,29 +436,18 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return index < 0 ? 0 : index % VILLAGER_WORK_SLOTS
   }
 
-  /** 工人的同步：刚派工的换一份带锤子的挂载，然后按工地状态走 / 等 / 敲 / 进屋 */
-  const syncWorker = (
-    villager: Villager,
-    villagers: readonly Villager[],
-    camp: TileCoord | undefined,
-  ): void => {
+  /** 工人的同步：先挂上锤子，然后按工地状态走 / 等 / 敲 / 进屋 */
+  const syncWorker = (villager: Villager, villagers: readonly Villager[]): void => {
     const coord = villager.workplace
     if (coord === null) return
     let walker = walkers.get(villager.id)
 
     if (walker !== undefined && walker.workplace === null) {
-      // 刚从闲人转成工人：重挂这一份几何（带上锤子），位置沿用当前
-      const x = walker.x
-      const z = walker.z
-      drop(walker)
-      walkers.delete(villager.id)
-      walker = spawn(villager, true)
-      walker.x = x
-      walker.z = z
-      walker.group.position.set(x, 0, z)
-      walkers.set(villager.id, walker)
+      // 刚从闲人转成工人：只补一把锤子，人不用重挂
+      attachTool(walker)
     } else if (walker === undefined) {
-      walker = spawn(villager, true)
+      walker = spawn(villager)
+      attachTool(walker)
       // 夜里派工也从营地出来（施工班不受作息约束），站在朝工地那一侧的门口
       const start = doorPoint(walker, centerOf(coord))
       walker.x = start.x
@@ -457,7 +468,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return
     }
     if (walker.mode === 'hidden' || walker.mode === 'idle' || walker.mode === 'walk') {
-      beginRoute(walker, camp ?? coord, coord)
+      // 绕营地外圈要从**这个人自己的**住址起步：多座营地时各绕各的
+      beginRoute(walker, villager.home, coord)
     }
   }
 
@@ -480,21 +492,20 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
       for (const villager of villagers) {
         if (villager.workplace !== null) {
-          syncWorker(villager, villagers, camp)
+          syncWorker(villager, villagers)
           continue
         }
 
         let walker = walkers.get(villager.id)
-        if (walker !== undefined && walker.workplace !== null) {
-          // 这一版不会调岗；真退回来就重挂成闲人
-          const x = walker.x
-          const z = walker.z
-          drop(walker)
-          walkers.delete(villager.id)
-          walker = spawn(villager, false)
-          walker.x = x
-          walker.z = z
-          walkers.set(villager.id, walker)
+        const demoted = walker !== undefined && walker.workplace !== null
+        if (walker !== undefined && demoted) {
+          // 真退回来：摘锤子、清路线，白天接着出门闲逛，夜里回屋
+          detachTool(walker)
+          walker.workplace = null
+          walker.route = []
+          walker.mode = 'hidden'
+          walker.at = null
+          walker.group.visible = false
         }
 
         // 没空位就不挂人：数据还在，只是不出来
@@ -506,8 +517,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           continue
         }
 
+        if (demoted && walker !== undefined) {
+          if (out) beginOut(walker)
+          continue
+        }
+
         if (walker === undefined) {
-          const created = spawn(villager, false)
+          const created = spawn(villager)
           walkers.set(villager.id, created)
           if (out) beginOut(created)
           continue

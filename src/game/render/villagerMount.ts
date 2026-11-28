@@ -45,6 +45,8 @@ export interface MountedVillager {
   pose(seconds: number): void
   /** 换动作：摆姿表下一帧就换，不留上一套的残留 */
   setAction(action: VillagerAction): void
+  /** 换手里的家伙；几何归调用方管（摘下来的由调用方释放），null = 空手 */
+  setTool(tool: BufferGeometry | null): void
 }
 
 export function mountVillager(
@@ -77,10 +79,6 @@ export function mountVillager(
   for (const part of figure.parts) {
     joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
   }
-  // 工具几何归调用方管（一群村民共用一份），这里不再登记一次
-  if (options.tool !== null && options.tool !== undefined) {
-    joints.get('foreArmR')?.add(new Mesh(options.tool, body))
-  }
   root.add(new Mesh(track(figure.shadow), shadow))
 
   const joint = (name: string): Object3D => joints.get(name)!
@@ -98,6 +96,14 @@ export function mountVillager(
   const swing = [hips, chest, head, armL, armR, foreArmL, foreArmR, legL, legR, shinL, shinR]
   const hipsY = bindY.get('hips')!
   let action = options.action ?? 'idle'
+  // 工具几何归调用方管（换下时由它释放），这里只摘不扔
+  let toolMesh: Mesh | null = null
+  const setTool = (tool: BufferGeometry | null): void => {
+    if (toolMesh !== null) toolMesh.removeFromParent()
+    toolMesh = tool === null ? null : new Mesh(tool, body)
+    if (toolMesh !== null) foreArmR.add(toolMesh)
+  }
+  setTool(options.tool ?? null)
 
   /** 0 → 1 的来回节拍：举起再落下，一个周期一次 */
   const beat = (seconds: number, speed: number): number =>
@@ -107,6 +113,7 @@ export function mountVillager(
     setAction(next: VillagerAction): void {
       action = next
     },
+    setTool,
     pose(seconds: number): void {
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)
