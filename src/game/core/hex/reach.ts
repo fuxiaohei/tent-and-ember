@@ -25,21 +25,59 @@ export function isWalkable(tile: TileInfo | undefined): boolean {
   return true
 }
 
-/** 从 `from` 走到 `to` 有没有路；两端点按空地算 */
+/**
+ * 从 `from` 走到 `to` 有没有路：终点按空地算。
+ * 终点是水面 / 林子 / 石滩时直接算走不到（渔场只从岸上看可达性）。
+ */
 export function hasPath(from: TileCoord, to: TileCoord, tiles: TileMap): boolean {
   if (sameCoord(from, to)) return true
-  const seen = new Set<string>([tileKey(from)])
-  const stack: TileCoord[] = [from]
-  while (stack.length > 0) {
-    const current = stack.pop()!
+  if (!isWalkable(tiles.get(to))) return false
+  return shortestWalk(from, [to], tiles).length > 0
+}
+
+/**
+ * 从 `origin` 走到 `targets` 里最近的一格：多目标 BFS，交回整条路线（含起点）。
+ * 起点就在目标里交回 `[origin]`；一格都走不到交回空。
+ *
+ * 目标格本身不要求是空地（铺路要把路接到水上的渔场 / 建筑格上），但中途只走空地。
+ */
+export function shortestWalk(
+  origin: TileCoord,
+  targets: readonly TileCoord[],
+  tiles: TileMap,
+): readonly TileCoord[] {
+  const targetKeys = new Set(targets.map(tileKey))
+  if (targetKeys.has(tileKey(origin))) return [origin]
+  /** 每格是从哪一格走过来的；起点没有来路 */
+  const parents = new Map<string, TileCoord | null>([[tileKey(origin), null]])
+  const queue: TileCoord[] = [origin]
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head]!
     for (const next of neighbors(current.col, current.row)) {
       const key = tileKey(next)
-      if (seen.has(key)) continue
+      if (parents.has(key)) continue
+      if (targetKeys.has(key)) {
+        parents.set(key, current)
+        return tracePath(parents, next)
+      }
       if (!isWalkable(tiles.get(next))) continue
-      if (sameCoord(next, to)) return true
-      seen.add(key)
-      stack.push(next)
+      parents.set(key, current)
+      queue.push(next)
     }
   }
-  return false
+  return []
+}
+
+/** 从 BFS 的来路表退回到起点，再翻成正序 */
+export function tracePath(
+  parents: ReadonlyMap<string, TileCoord | null>,
+  last: TileCoord,
+): readonly TileCoord[] {
+  const path: TileCoord[] = [last]
+  let current = parents.get(tileKey(last)) ?? null
+  while (current !== null) {
+    path.push(current)
+    current = parents.get(tileKey(current)) ?? null
+  }
+  return path.reverse()
 }

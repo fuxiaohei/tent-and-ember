@@ -8,10 +8,12 @@ import {
   VILLAGER_SPOT_SLOTS,
   campDoor,
   campSpots,
+  idleVillagers,
   slotOffset,
   villagersAt,
   villagersOutAt,
   walkTargets,
+  workerSpot,
 } from '@src/game/core/villagers'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -38,7 +40,7 @@ function tilesBlockedAt(
 const CAMP: TileCoord = { col: 0, row: 0 }
 
 function siteAt(coord: TileCoord): BuildSite {
-  return { building: 'warehouse', coord, startedAt: 0 }
+  return { building: 'warehouse', coord, startedAt: 0, workers: [] }
 }
 
 describe('居民', () => {
@@ -110,6 +112,34 @@ describe('居民', () => {
     expect(villagersOutAt(18)).toBe(false)
     expect(villagersOutAt(0)).toBe(false)
     expect(villagersOutAt(23)).toBe(false)
+  })
+
+  it('闲人按 id 升序补岗：已有工作地的不进候选，缺口小于人数时只取前几个', () => {
+    const crew = villagersAt(CAMP, 4242)
+    const busy = crew.map((villager, index) =>
+      index === 0 ? { ...villager, workplace: { col: 2, row: 2 } } : villager,
+    )
+    expect(idleVillagers(busy, 2).map((villager) => villager.id)).toEqual([1, 2])
+    expect(idleVillagers(busy, 1).map((villager) => villager.id)).toEqual([1])
+    expect(idleVillagers(busy, 99)).toHaveLength(3)
+    expect(idleVillagers([], 2)).toEqual([])
+  })
+
+  it('两个工位按工地朝向转、都在本格内且不重叠', () => {
+    const coord: TileCoord = { col: 4, row: 3 }
+    const center = tileCenter(coord.col, coord.row)
+    const first = workerSpot(0, coord, 'lumber-camp')
+    const second = workerSpot(1, coord, 'lumber-camp')
+    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThan(0.4)
+    for (const spot of [first, second]) {
+      // 站在格子里（格半径 1），但不在格心
+      expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeLessThan(1)
+      expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeGreaterThan(0.3)
+      // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
+      const facing =
+        Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
+      expect(facing).toBeCloseTo(Math.hypot(center.x - spot.x, center.z - spot.z))
+    }
   })
 
   it('门口离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {

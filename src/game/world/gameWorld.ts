@@ -7,6 +7,7 @@
 import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
 import {
+  jobSlotsOf,
   progressAt,
   stageAt,
   type BuildSite,
@@ -51,6 +52,8 @@ export interface SiteView extends BuildSite {
   readonly stage: SiteStage
   /** 建造进度 0~1（两段合起来算） */
   readonly progress: number
+  /** 已经在动工：岗位满员且到岗时刻已到。场景据此让人出来干活 */
+  readonly working: boolean
 }
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -177,18 +180,23 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         tiles,
         props,
         fish,
-        sites: sites.map((site) => ({
-          ...site,
-          stage: stageAt(site, time.seconds),
-          progress: progressAt(site, time.seconds),
-        })),
+        sites: sites.map((site) => {
+          const stage = stageAt(site, time.seconds)
+          return {
+            ...site,
+            stage,
+            progress: progressAt(site, time.seconds),
+            working:
+              site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
+          }
+        }),
         roads,
         villagers,
         villageSpots: cachedSpots,
         population: {
           people: villagers.length,
           working: villagers.filter((villager) => villager.workplace !== null).length,
-          jobs: 0,
+          jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },
         villagersOut: villagersOutAt(clock.hours),
       }

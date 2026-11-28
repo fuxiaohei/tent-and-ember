@@ -9,6 +9,7 @@
 import { BASE_CAMP_POPULATION, VILLAGER_DAY_END_HOUR, VILLAGER_DAY_START_HOUR } from '@src/game/core/balance'
 import { facingAt, facingYaw } from '@src/game/core/construction'
 import { neighbors, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWalkable } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { mixSeed, mulberry32, hashUnit, shuffle } from '@src/game/core/random'
@@ -116,6 +117,45 @@ export function walkTargets(
 ): readonly TileCoord[] {
   const around = neighbors(at.col, at.row)
   return spots.filter((coord) => around.some((next) => sameCoord(next, coord)))
+}
+
+/**
+ * 还空着的人，按 id 升序：分队系统按岗位缺口取前几个。
+ * `count` 不是上限之外的补贴，取不到就少派几个。
+ */
+export function idleVillagers(
+  villagers: readonly Villager[],
+  count: number,
+): readonly Villager[] {
+  if (count <= 0) return []
+  return villagers
+    .filter((villager) => villager.workplace === null)
+    .sort((a, b) => a.id - b.id)
+    .slice(0, count)
+}
+
+/** 工地上的干活位置数 */
+export const VILLAGER_WORK_SLOTS = 2
+
+/** 工位：格子前半边一左一右，离格心多远 */
+const WORK_SLOT_SIDE = 0.26
+const WORK_SLOT_FRONT = 0.38
+
+/**
+ * 工地的第 `slot` 个干活位置：按工地朝向转到同一侧，人朝着格心。
+ * 两个位置都在本格内、互不重叠。
+ */
+export function workerSpot(
+  slot: number,
+  coord: TileCoord,
+  building: BuildingId,
+): { readonly x: number; readonly z: number; readonly yaw: number } {
+  const center = tileCenter(coord.col, coord.row)
+  const yaw = facingYaw(facingAt(coord, building))
+  const side = slot === 0 ? -WORK_SLOT_SIDE : WORK_SLOT_SIDE
+  const x = center.x + side * Math.cos(yaw) + WORK_SLOT_FRONT * Math.sin(yaw)
+  const z = center.z - side * Math.sin(yaw) + WORK_SLOT_FRONT * Math.cos(yaw)
+  return { x, z, yaw: Math.atan2(center.x - x, center.z - z) }
 }
 
 /** 一格里的第几个位置（0~3）：站一圈，再按种子微转、半径微抖、朝向随机 */

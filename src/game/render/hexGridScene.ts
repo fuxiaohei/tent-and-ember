@@ -102,6 +102,8 @@ export interface SiteOnIsland {
   readonly coord: TileCoord
   readonly building: PlaceableBuilding
   readonly stage: SiteStage
+  /** 已在动工：岗位满员且到岗时刻已到 */
+  readonly working: boolean
 }
 
 /** 每秒报一次的调试读数 */
@@ -139,8 +141,13 @@ export interface HexGridScene {
   setTime(totalGameSeconds: number): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
-  /** 同步居民与他们的空位、作息：人名单换了就增删，空位换了就重新挑站，到点出门 / 回家 */
-  setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[], out: boolean): void
+  /** 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，分工的去工地 */
+  setVillagers(
+    villagers: readonly Villager[],
+    spots: readonly TileCoord[],
+    out: boolean,
+    sites: readonly SiteOnIsland[],
+  ): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
   /** 进出放置模式：虚影跟着悬停格画 */
@@ -344,9 +351,10 @@ export async function createHexGridScene(
   // —— 营地周围的居民：闲逛的走位与姿态在这一层，不写世界 ——
   const {
     setVillagers: applyVillagers,
+    setRoads: applyVillagerRoads,
     advance: advanceVillagers,
     dispose: disposeVillagers,
-  } = createVillagerLayer({ scene, sceneTint })
+  } = createVillagerLayer({ scene, sceneTint, tiles })
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -655,11 +663,17 @@ export async function createHexGridScene(
         render()
       }
     },
-    setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[], out: boolean): void {
-      applyVillagers(villagers, spots, out)
+    setVillagers(
+      villagers: readonly Villager[],
+      spots: readonly TileCoord[],
+      out: boolean,
+      sites: readonly SiteOnIsland[],
+    ): void {
+      applyVillagers(villagers, spots, out, sites)
     },
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)
+      applyVillagerRoads(roads)
     },
     setBuildMode(mode: BuildMode | null): void {
       applyBuildMode(mode)

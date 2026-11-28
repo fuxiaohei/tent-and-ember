@@ -52,6 +52,8 @@ interface TileInfoProps {
   readonly resources: TileResources
   /** 住这一格的人：只有营地有，按名字列表画头像 */
   readonly residents: readonly Villager[]
+  /** 这一格工地的岗位：没有岗位要求的建筑不带 */
+  readonly job?: { readonly required: number; readonly assigned: number }
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -80,6 +82,18 @@ export function TileInfoCard(props: TileInfoProps) {
           <div class="home_tile-row">
             <span class="home_tile-key">{strings.tile.building}</span>
             <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
+          </div>
+        )}
+      </Show>
+      <Show when={props.job}>
+        {(job) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.workers}</span>
+            <span class="home_tile-value">
+              {job().assigned === 0
+                ? strings.tile.noWorkers
+                : strings.tile.workersValue(job().assigned, job().required)}
+            </span>
           </div>
         )}
       </Show>

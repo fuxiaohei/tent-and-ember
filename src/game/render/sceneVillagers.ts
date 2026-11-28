@@ -1,33 +1,52 @@
 /**
- * 营地周围的居民：挂人、出门 / 闲逛 / 回家、每帧姿态。
+ * 营地周围的居民：挂人、出门 / 闲逛 / 回家；分工之后沿路去工地、干活、进屋。
  *
- * 走位全在这一层算，不写世界 —— 人口 / 住址 / 工作地那些数据在 `Game/Villagers`，
- * 这里只管「谁现在站在哪个空位、往哪走、朝哪边」。空位一个都没有就不挂人，
- * 人口数据不受影响；作息窗口（08:00~18:00）由世界快照给。
+ * 走位全在这一层算，不写世界 —— 人口 / 住址 / 工作地那些数据在 `Game/Villagers`。
+ * 分工与到岗时刻由世界按路网算好，这里用同一条路线走，所以倍率下两边不会对不上。
+ * 工地状态（`working` / `stage`）由世界快照给：人到了、岗满了才出来敲。
  */
 import { Group, type BufferGeometry, type Scene } from 'three/webgpu'
-import { sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  GAME_SECONDS_PER_REAL_SECOND,
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
+import type { PlaceableBuilding, SiteStage } from '@src/game/core/construction'
+import { sameCoord, tileAt, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { roadPath, type RoadLink } from '@src/game/core/hex/roads'
+import { shortestWalk } from '@src/game/core/hex/reach'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import {
   campDoor,
   slotOffset,
   VILLAGER_SPOT_SLOTS,
+  VILLAGER_WORK_SLOTS,
   walkTargets,
+  workerSpot,
   type Villager,
 } from '@src/game/core/villagers'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
+import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
 import { createBuildingShadowMaterial } from '@src/game/render/buildingMount'
 import { createVillagerBodyMaterial, mountVillager } from '@src/game/render/villagerMount'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
-/** 走路速度（世界单位 / 游戏秒）：相邻两格约 1.73，一跳一秒半左右 */
+/** 走路速度（世界单位 / 场景秒）：闲逛时相邻两格一跳一秒半左右 */
 const WALK_SPEED = 1.2
-/** 到站歇多久（游戏秒） */
+/** 上工路线每走一格用多少场景秒：跟世界的到岗时间同一个来源，赶路比闲逛快 */
+const EDGE_SECONDS =
+  VILLAGER_TILE_GAME_SECONDS / GAME_SECONDS_PER_REAL_SECOND / VILLAGER_WORK_WALK_MULTIPLIER
+/** 建成后走进建筑的最后一小步 */
+const ENTER_SECONDS = 0.45
+/** 到站歇多久（场景秒） */
 const IDLE_MIN = 3
 const IDLE_MAX = 8
 /** 走路时往一侧让开的幅度：同一条边上来回的人不叠在一起 */
 const LANE = 0.12
+/** 上工路线上的横向车道：两个工人一左一右，半路上不叠在一条线上 */
+const WORK_LANE = 0.16
 /** 门口并排的间距：四个人从门里出来时各占一条线 */
 const DOOR_GAP = 0.15
 /** 各自相位的盐：同一批人不同步 */
@@ -35,10 +54,25 @@ const WALK_SALT = 7717
 const LANE_SALT = 8819
 const PHASE_SALT = 9901
 
+/** 居民层要读的工地状态：世界快照里的 `sites` 直接传进来 */
+export interface WorkSite {
+  readonly coord: TileCoord
+  readonly building: PlaceableBuilding
+  readonly stage: SiteStage
+  readonly working: boolean
+}
+
 export interface VillagerLayer {
-  /** 同步人名单、空位与作息：多的人挂上、少的人拆掉，到点出门 / 回家 */
-  setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[], out: boolean): void
-  /** 推进走位与姿态（游戏秒）；返回这一帧有没有动 */
+  /** 同步人名单、空位、作息与工地：多的人挂上、少的人拆掉，到点出门 / 回家，分工的去工地 */
+  setVillagers(
+    villagers: readonly Villager[],
+    spots: readonly TileCoord[],
+    out: boolean,
+    sites: readonly WorkSite[],
+  ): void
+  /** 最新路网：分工时按它算上班路线 */
+  setRoads(roads: readonly RoadLink[]): void
+  /** 推进走位与姿态（场景秒）；返回这一帧有没有动 */
   advance(seconds: number): boolean
   dispose(): void
 }
@@ -56,8 +90,8 @@ interface Walker {
   readonly geometries: BufferGeometry[]
   readonly mounted: ReturnType<typeof mountVillager>
   readonly rng: () => number
-  /** hidden = 在屋里；idle = 站在空位上；walk = 走向自己的空位或门口 */
-  mode: 'hidden' | 'idle' | 'walk'
+  /** hidden = 在屋里 / gone = 建完进屋；idle = 站在空位上；walk = 闲逛；toWork / atWork / enter = 上工 */
+  mode: 'hidden' | 'idle' | 'walk' | 'toWork' | 'atWork' | 'enter' | 'gone'
   /** 站着的格子：在屋里时为 null */
   at: TileCoord | null
   /** 走到空位后站在哪儿；回门口时为 null */
@@ -65,18 +99,27 @@ interface Walker {
   /** 这一段路的两头（世界坐标）与进度、时长 */
   from: { readonly x: number; readonly z: number }
   to: { readonly x: number; readonly z: number }
-  /** 待机剩余 / 走路已走（游戏秒） */
+  /** 待机剩余 / 走路已走 / 进建筑已走（场景秒） */
   timer: number
   duration: number
   yaw: number
   /** 这一帧人在哪儿：回门口、改道时从这里接着走 */
   x: number
   z: number
+  /** 工作地：null = 闲人 */
+  workplace: TileCoord | null
+  /** 工地上的第几个工位 */
+  workSlot: number
+  /** 上班路线（含起点）与当前走向第几个点 */
+  route: readonly TileCoord[]
+  routeIndex: number
 }
 
 export interface VillagerLayerDeps {
   readonly scene: Scene
   readonly sceneTint: SceneTint
+  /** 路网断了时的兜底：空地最短路 */
+  readonly tiles: TileMap
 }
 
 /** 一格里的站位 → 世界坐标 */
@@ -90,8 +133,14 @@ function spotPoint(
   return { x: center.x + offset.x, z: center.z + offset.z }
 }
 
+/** 格心 */
+function centerOf(coord: TileCoord): { readonly x: number; readonly z: number } {
+  const center = tileCenter(coord.col, coord.row)
+  return { x: center.x, z: center.z }
+}
+
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
-  const { scene, sceneTint } = deps
+  const { scene, sceneTint, tiles } = deps
   const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createBuildingShadowMaterial()
   const root = new Group()
@@ -99,6 +148,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
   const walkers = new Map<number, Walker>()
   let spots: readonly TileCoord[] = []
+  let sites: readonly WorkSite[] = []
+  let roads: readonly RoadLink[] = []
   /** 门口：基准点与它的横向（四个人从这里并排出门） */
   let door = { x: 0, z: 0 }
   let doorSide = { x: 1, z: 0 }
@@ -108,6 +159,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let clock = 0
 
   const idleFor = (walker: Walker): number => IDLE_MIN + walker.rng() * (IDLE_MAX - IDLE_MIN)
+
+  const siteOf = (coord: TileCoord | null): WorkSite | undefined =>
+    coord === null ? undefined : sites.find((site) => sameCoord(site.coord, coord))
 
   /** 这个人在门口的落点：按站位序号并排，再叠一点自己的车道 */
   const doorPoint = (walker: Walker): { readonly x: number; readonly z: number } => {
@@ -174,25 +228,24 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     for (const geometry of walker.geometries) geometry.dispose()
   }
 
-  const spawn = (villager: Villager): Walker => {
+  const spawn = (villager: Villager, withTool: boolean): Walker => {
     const group = new Group()
     group.position.set(0, 0, 0)
     group.visible = false
     root.add(group)
     const geometries: BufferGeometry[] = []
+    const track = <T extends BufferGeometry>(geometry: T): T => {
+      geometries.push(geometry)
+      return geometry
+    }
+    const tool = withTool ? track(buildVillagerTool('build')!) : null
     const yaw = slotOffset(villager.id, villager.seed).yaw
     const mounted = mountVillager(
       group,
       buildVillagerGeometry(villagerRecipe(villager.seed)),
       bodyMaterial,
       shadowMaterial,
-      {
-        track: <T extends BufferGeometry>(geometry: T): T => {
-          geometries.push(geometry)
-          return geometry
-        },
-        yaw,
-      },
+      { track, yaw, tool },
     )
     return {
       id: villager.id,
@@ -214,6 +267,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       yaw,
       x: 0,
       z: 0,
+      workplace: villager.workplace,
+      workSlot: 0,
+      route: [],
+      routeIndex: 1,
     }
   }
 
@@ -226,21 +283,153 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     doorSide = { x: (point.z - center.z) / length, z: -(point.x - center.x) / length }
   }
 
+  /**
+   * 上班路线：脚下这一格 → 营地 → 沿路到工地。
+   * 路网是铺路时铺的，跟地上看得见的泥痕重合；断了才退回空地最短路。
+   */
+  const workRoute = (start: TileCoord, camp: TileCoord, target: TileCoord): readonly TileCoord[] => {
+    if (sameCoord(start, target)) return [start]
+    const road = roadPath(camp, target, roads)
+    const base = road.length > 0 ? road : shortestWalk(camp, [target], tiles)
+    if (base.length === 0) return [start, target]
+    return sameCoord(start, base[0]!) ? base : [start, ...base]
+  }
+
+  /** 到站：站到自己那一侧工位，敲不敲由 `working` 决定 */
+  const arriveAtWork = (walker: Walker): void => {
+    const site = siteOf(walker.workplace)
+    if (site === undefined) {
+      walker.mode = 'hidden'
+      walker.group.visible = false
+      return
+    }
+    const spot = workerSpot(walker.workSlot, site.coord, site.building)
+    walker.mode = 'atWork'
+    walker.route = []
+    walker.at = null
+    walker.x = spot.x
+    walker.z = spot.z
+    walker.yaw = spot.yaw
+    walker.group.position.set(walker.x, 0, walker.z)
+    walker.group.rotation.y = walker.yaw
+    walker.mounted.setAction('build')
+  }
+
+  /** 工人走在路线的哪一侧：一左一右，两个工位各占一条车道 */
+  const workLaneOf = (walker: Walker): number => (walker.workSlot === 0 ? -WORK_LANE : WORK_LANE)
+
+  /** 走上路线上的下一格；最后一段直接奔自己的工位 */
+  const beginRouteLeg = (walker: Walker): boolean => {
+    const next = walker.route[walker.routeIndex]
+    if (next === undefined) {
+      arriveAtWork(walker)
+      return false
+    }
+    const site = siteOf(walker.workplace)
+    const last = walker.routeIndex === walker.route.length - 1
+    walker.mode = 'toWork'
+    walker.at = null
+    walker.toSpot = null
+    walker.timer = 0
+    walker.duration = EDGE_SECONDS
+    walker.from = { x: walker.x, z: walker.z }
+    if (last && site !== undefined) {
+      const spot = workerSpot(walker.workSlot, site.coord, site.building)
+      walker.to = { x: spot.x, z: spot.z }
+    } else {
+      walker.to = centerOf(next)
+    }
+    walker.group.visible = true
+    walker.mounted.setAction('walk')
+    return true
+  }
+
+  const beginRoute = (walker: Walker, camp: TileCoord, target: TileCoord): void => {
+    const start = tileAt(walker.x, walker.z)
+    walker.route = workRoute(start, camp, target)
+    walker.routeIndex = 1
+    beginRouteLeg(walker)
+  }
+
+  /** 建完：走一步进建筑，到了就藏起来 */
+  const beginEnter = (walker: Walker): void => {
+    const site = siteOf(walker.workplace)
+    if (site === undefined) {
+      walker.mode = 'gone'
+      walker.group.visible = false
+      return
+    }
+    walker.mode = 'enter'
+    walker.from = { x: walker.x, z: walker.z }
+    walker.to = centerOf(site.coord)
+    walker.timer = 0
+    walker.duration = ENTER_SECONDS
+    walker.group.visible = true
+    walker.mounted.setAction('walk')
+  }
+
+  /** 这个人在这一座工地上排第几：按上岗的 id 顺序分工位 */
+  const workSlotOf = (crew: readonly Villager[], villager: Villager): number => {
+    const index = crew.findIndex((member) => member.id === villager.id)
+    return index < 0 ? 0 : index % VILLAGER_WORK_SLOTS
+  }
+
+  /** 工人的同步：刚派工的换一份带锤子的挂载，然后按工地状态走 / 等 / 敲 / 进屋 */
+  const syncWorker = (
+    villager: Villager,
+    villagers: readonly Villager[],
+    camp: TileCoord | undefined,
+  ): void => {
+    const coord = villager.workplace
+    if (coord === null) return
+    let walker = walkers.get(villager.id)
+
+    if (walker !== undefined && walker.workplace === null) {
+      // 刚从闲人转成工人：重挂这一份几何（带上锤子），位置沿用当前
+      const x = walker.x
+      const z = walker.z
+      drop(walker)
+      walkers.delete(villager.id)
+      walker = spawn(villager, true)
+      walker.x = x
+      walker.z = z
+      walker.group.position.set(x, 0, z)
+      walkers.set(villager.id, walker)
+    } else if (walker === undefined) {
+      walker = spawn(villager, true)
+      // 夜里派工也从营地门口出来（施工班不受作息约束）
+      const start = doorPoint(walker)
+      walker.x = start.x
+      walker.z = start.z
+      walker.group.position.set(walker.x, 0, walker.z)
+      walkers.set(villager.id, walker)
+    }
+
+    walker.workplace = coord
+    const crew = villagers.filter(
+      (member) => member.workplace !== null && sameCoord(member.workplace, coord),
+    )
+    walker.workSlot = workSlotOf(crew, villager)
+
+    const site = siteOf(coord)
+    if (site !== undefined && site.stage === 'finished') {
+      if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
+      return
+    }
+    if (walker.mode === 'hidden' || walker.mode === 'idle' || walker.mode === 'walk') {
+      beginRoute(walker, camp ?? coord, coord)
+    }
+  }
+
   return {
-    setVillagers(villagers, nextSpots, nextOut): void {
+    setVillagers(villagers, nextSpots, nextOut, nextSites): void {
       const spotsChanged = nextSpots !== spots
       const outChanged = nextOut !== out
       spots = nextSpots
       out = nextOut
+      sites = nextSites
       const camp = villagers[0]?.home
       if (camp !== undefined) placeDoor(camp)
-
-      // 没空位就不挂人：数据还在，只是不出来
-      if (spots.length === 0) {
-        for (const walker of walkers.values()) drop(walker)
-        walkers.clear()
-        return
-      }
 
       const wanted = new Set(villagers.map((villager) => villager.id))
       for (const [id, walker] of walkers) {
@@ -248,10 +437,37 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         drop(walker)
         walkers.delete(id)
       }
+
       for (const villager of villagers) {
-        const walker = walkers.get(villager.id)
+        if (villager.workplace !== null) {
+          syncWorker(villager, villagers, camp)
+          continue
+        }
+
+        let walker = walkers.get(villager.id)
+        if (walker !== undefined && walker.workplace !== null) {
+          // 这一版不会调岗；真退回来就重挂成闲人
+          const x = walker.x
+          const z = walker.z
+          drop(walker)
+          walkers.delete(villager.id)
+          walker = spawn(villager, false)
+          walker.x = x
+          walker.z = z
+          walkers.set(villager.id, walker)
+        }
+
+        // 没空位就不挂人：数据还在，只是不出来
+        if (spots.length === 0) {
+          if (walker !== undefined) {
+            drop(walker)
+            walkers.delete(villager.id)
+          }
+          continue
+        }
+
         if (walker === undefined) {
-          const created = spawn(villager)
+          const created = spawn(villager, false)
           walkers.set(villager.id, created)
           if (out) beginOut(created)
           continue
@@ -275,11 +491,37 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       }
     },
 
+    setRoads(next: readonly RoadLink[]): void {
+      roads = next
+    },
+
     advance(seconds: number): boolean {
       if (seconds <= 0 || walkers.size === 0) return false
       clock += seconds
       let visible = false
       for (const walker of walkers.values()) {
+        if (walker.mode === 'gone') continue
+
+        // 工人：到站之后由工地状态决定露面 / 开敲 / 进屋
+        if (walker.mode === 'atWork') {
+          const site = siteOf(walker.workplace)
+          if (site !== undefined && site.stage === 'finished') {
+            beginEnter(walker)
+          } else if (site?.working !== true) {
+            walker.group.visible = false
+            continue
+          } else {
+            visible = true
+            // 早到的人上一帧被藏起来了，动工这一刻要重新露出来
+            walker.group.visible = true
+            walker.group.position.set(walker.x, 0, walker.z)
+            walker.group.rotation.y = walker.yaw
+            walker.mounted.setAction('build')
+            walker.mounted.pose(clock + walker.phase)
+            continue
+          }
+        }
+
         if (walker.mode === 'hidden') continue
         visible = true
         let yaw = walker.yaw
@@ -303,6 +545,32 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             }
             settle(walker, walker.toSpot)
           }
+        } else if (walker.mode === 'toWork') {
+          walker.timer += seconds
+          const t = Math.min(1, walker.timer / walker.duration)
+          const dx = walker.to.x - walker.from.x
+          const dz = walker.to.z - walker.from.z
+          const length = Math.hypot(dx, dz) || 1
+          // 各走各的车道；最后一段收到工位上，进站不突跳
+          const last = walker.routeIndex === walker.route.length - 1
+          const side = workLaneOf(walker) * (last ? 1 - t : 1)
+          walker.x = walker.from.x + dx * t + (-dz / length) * side
+          walker.z = walker.from.z + dz * t + (dx / length) * side
+          yaw = Math.atan2(dx, dz)
+          if (t >= 1) {
+            walker.routeIndex += 1
+            if (!beginRouteLeg(walker)) continue
+          }
+        } else if (walker.mode === 'enter') {
+          walker.timer += seconds
+          const t = Math.min(1, walker.timer / walker.duration)
+          walker.x = walker.from.x + (walker.to.x - walker.from.x) * t
+          walker.z = walker.from.z + (walker.to.z - walker.from.z) * t
+          if (t >= 1) {
+            walker.mode = 'gone'
+            walker.group.visible = false
+            continue
+          }
         } else if (walker.at !== null) {
           const point = spotPoint(walker.at, walker.slot, walker.seed)
           walker.x = point.x
@@ -312,7 +580,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         }
         walker.group.position.set(walker.x, 0, walker.z)
         walker.group.rotation.y = yaw
-        walker.mounted.pose(clock + walker.phase)
+        // 赶路时脚步也快一倍，不然脚底打滑
+        const poseClock = walker.mode === 'toWork' ? clock * VILLAGER_WORK_WALK_MULTIPLIER : clock
+        walker.mounted.pose(poseClock + walker.phase)
       }
       return visible
     },

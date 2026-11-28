@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { hasPath, isWalkable } from '@src/game/core/hex/reach'
+import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { hasPath, isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -55,6 +55,30 @@ describe('可达性', () => {
         tilesBlockedAt(wall, { inside: true, terrain: 'rocky', element: 'many-stones' }),
       ),
     ).toBe(false)
+  })
+
+  it('最短路线含起点与终点、每一步都相邻；走不到交回空，同格交回一格', () => {
+    const tiles = tilesBlockedAt([])
+    const path = shortestWalk({ col: 0, row: 0 }, [{ col: 3, row: 0 }], tiles)
+    expect(path).toHaveLength(4)
+    expect(path[0]).toEqual({ col: 0, row: 0 })
+    expect(path.at(-1)).toEqual({ col: 3, row: 0 })
+    for (let index = 1; index < path.length; index++) {
+      expect(neighbors(path[index - 1]!.col, path[index - 1]!.row)).toContainEqual(path[index])
+    }
+
+    expect(shortestWalk({ col: 1, row: 1 }, [{ col: 1, row: 1 }], tiles)).toEqual([
+      { col: 1, row: 1 },
+    ])
+
+    const wall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
+    expect(shortestWalk({ col: 0, row: 0 }, [{ col: 6, row: 0 }], tilesBlockedAt(wall))).toEqual([])
+    // 缺口不在直线上：路线绕到第 2 行再回来，比直线长
+    const gap = wall.filter((cell) => cell.row !== 2)
+    const through = shortestWalk({ col: 0, row: 0 }, [{ col: 6, row: 0 }], tilesBlockedAt(gap))
+    expect(through.at(-1)).toEqual({ col: 6, row: 0 })
+    expect(through.length).toBeGreaterThan(7)
+    expect(through.some((cell) => cell.row === 2)).toBe(true)
   })
 
   it('只有地块内的空地算走得过去', () => {

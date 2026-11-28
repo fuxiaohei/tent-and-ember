@@ -9,8 +9,8 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { isWalkable } from '@src/game/core/hex/reach'
+import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { shortestWalk, tracePath } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
 /** 一段土路：相邻两格之间 */
@@ -64,46 +64,50 @@ export function roadTo(
   return toRoads
 }
 
-/** 从 `origin` 走到最近的一格 `targets` 上；走不到交回空 */
+/** 从 `origin` 走到最近的一格 `targets` 上；走不到、或者起点就在目标里交回空 */
 function nearestPath(
   origin: TileCoord,
   targets: readonly TileCoord[],
   tiles: TileMap,
 ): readonly TileCoord[] {
-  const targetKeys = new Set(targets.map(tileKey))
-  if (targetKeys.has(tileKey(origin))) return []
-  /** 每格是从哪一格走过来的；起点没有来路 */
-  const parents = new Map<string, TileCoord | null>([[tileKey(origin), null]])
-  const queue: TileCoord[] = [origin]
+  const path = shortestWalk(origin, targets, tiles)
+  return path.length <= 1 ? [] : path
+}
+
+/**
+ * 在路网上从 `from` 走到 `to`：路段就是邻接边。
+ * 两端同格交回一格；不连通交回空。
+ */
+export function roadPath(
+  from: TileCoord,
+  to: TileCoord,
+  roads: readonly RoadLink[],
+): readonly TileCoord[] {
+  if (sameCoord(from, to)) return [from]
+  const adjacency = new Map<string, TileCoord[]>()
+  const link = (a: TileCoord, b: TileCoord): void => {
+    const list = adjacency.get(tileKey(a))
+    if (list === undefined) adjacency.set(tileKey(a), [b])
+    else list.push(b)
+  }
+  for (const road of roads) {
+    link(road.from, road.to)
+    link(road.to, road.from)
+  }
+  if (!adjacency.has(tileKey(from)) || !adjacency.has(tileKey(to))) return []
+  const parents = new Map<string, TileCoord | null>([[tileKey(from), null]])
+  const queue: TileCoord[] = [from]
   for (let head = 0; head < queue.length; head++) {
     const current = queue[head]!
-    for (const next of neighbors(current.col, current.row)) {
+    for (const next of adjacency.get(tileKey(current)) ?? []) {
       const key = tileKey(next)
       if (parents.has(key)) continue
-      if (targetKeys.has(key)) {
-        parents.set(key, current)
-        return pathTo(parents, next)
-      }
-      if (!isWalkable(tiles.get(next))) continue
       parents.set(key, current)
+      if (sameCoord(next, to)) return tracePath(parents, next)
       queue.push(next)
     }
   }
   return []
-}
-
-/** 从找到的那一格沿来路退回起点，再翻成正序 */
-function pathTo(
-  parents: ReadonlyMap<string, TileCoord | null>,
-  last: TileCoord,
-): readonly TileCoord[] {
-  const path: TileCoord[] = [last]
-  let current = parents.get(tileKey(last)) ?? null
-  while (current !== null) {
-    path.push(current)
-    current = parents.get(tileKey(current)) ?? null
-  }
-  return path.reverse()
 }
 
 /**

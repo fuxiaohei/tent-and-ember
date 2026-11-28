@@ -112,7 +112,7 @@ describe('游戏世界', () => {
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
-  it('伐木场只能落在林子边上，一段 30 分钟，落成后和营地并存', () => {
+  it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles
     const spots = world
@@ -133,21 +133,145 @@ describe('游戏世界', () => {
 
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
-    expect(world.view().sites[0]).toMatchObject({ building: 'lumber-camp', stage: 'foundation' })
+    expect(world.view().sites[0]).toMatchObject({
+      building: 'lumber-camp',
+      stage: 'foundation',
+      startedAt: null,
+      workers: [],
+    })
 
-    world.input.realSeconds =
-      BUILD_STAGE_GAME_SECONDS['lumber-camp'] / GAME_SECONDS_PER_REAL_SECOND
+    // 没有居民可派：推一整天也还在原地等人
+    world.input.realSeconds = totalGameSecondsOf('lumber-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
-    expect(world.view().sites[0]?.stage).toBe('construction')
+    expect(world.view().sites[0]?.stage).toBe('foundation')
+    // 岗位照算
+    expect(world.view().population.jobs).toBe(2)
 
     world.input.place = { building: 'base-camp', coord: spot }
     world.tick()
     expect(world.view().sites).toHaveLength(1)
+  })
 
-    world.input.realSeconds =
-      BUILD_STAGE_GAME_SECONDS['lumber-camp'] / GAME_SECONDS_PER_REAL_SECOND
+  it('伐木场派两个闲人：到岗前停在地基，满员才动工，建成后两人成为工人', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
-    expect(world.view().sites[0]?.stage).toBe('finished')
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().villagers).toHaveLength(4)
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+
+    const placed = world.view()
+    const site = placed.sites.find((candidate) => candidate.building === 'lumber-camp')!
+    expect(site.workers.map((worker) => worker.id)).toEqual([0, 1])
+    expect(site.workers.map((worker) => worker.arriveAt)).toEqual([
+      site.startedAt,
+      site.startedAt,
+    ])
+    expect(site.startedAt).toBeGreaterThan(placed.seconds)
+    expect(site.stage).toBe('foundation')
+    expect(site.working).toBe(false)
+    expect(placed.population).toEqual({ people: 4, working: 2, jobs: 2 })
+    for (const id of [0, 1]) {
+      expect(placed.villagers.find((villager) => villager.id === id)?.workplace).toEqual(spot)
+    }
+
+    /** 推到指定游戏秒；目标必须比现在晚 */
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+
+    // 到岗前一格：还是地基，进度 0
+    jumpTo(site.startedAt! - 1)
+    expect(world.view().sites[1]).toMatchObject({ stage: 'foundation', progress: 0 })
+    expect(world.view().sites[1]?.working).toBe(false)
+
+    jumpTo(site.startedAt!)
+    expect(world.view().sites[1]?.working).toBe(true)
+    expect(world.view().sites[1]?.stage).toBe('foundation')
+
+    jumpTo(site.startedAt! + BUILD_STAGE_GAME_SECONDS['lumber-camp'])
+    expect(world.view().sites[1]?.stage).toBe('construction')
+
+    jumpTo(site.startedAt! + totalGameSecondsOf('lumber-camp'))
+    const done = world.view()
+    expect(done.sites[1]?.stage).toBe('finished')
+    expect(done.sites[1]?.working).toBe(false)
+    // 人还在岗位上（这一版没有下班），只是不再出来
+    expect(done.population).toEqual({ people: 4, working: 2, jobs: 2 })
+  })
+
+  it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+    expect(world.view().sites[1]).toMatchObject({ workers: [], startedAt: null })
+    expect(world.view().population).toEqual({ people: 0, working: 0, jobs: 2 })
+
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    const view = world.view()
+    expect(view.villagers).toHaveLength(4)
+    expect(view.sites[1]?.workers).toHaveLength(2)
+    expect(view.population).toEqual({ people: 4, working: 2, jobs: 2 })
+  })
+
+  it('闲人不够就不开工：第三座伐木场一个工人也派不到，岗位照算', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    for (let index = 0; index < 3; index++) {
+      const tiles = world.view().tiles
+      const spot = world
+        .view()
+        .grid.cells.find(
+          (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+        )!
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+    }
+
+    const view = world.view()
+    const lumber = view.sites.filter((site) => site.building === 'lumber-camp')
+    expect(lumber).toHaveLength(3)
+    expect(lumber.map((site) => site.workers.length)).toEqual([2, 2, 0])
+    expect(lumber[2]?.startedAt).toBeNull()
+    expect(view.population).toEqual({ people: 4, working: 4, jobs: 6 })
+
+    world.input.realSeconds = (24 * 3600) / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().sites[3]?.stage).toBe('foundation')
   })
 
   it('采石场和伐木场一样要挨着料，一段 30 分钟', () => {

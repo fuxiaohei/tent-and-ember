@@ -55,6 +55,11 @@ export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, nu
   fishery: 1,
 }
 
+/** 每座建筑要几个工人才能动工：没登记的建筑不需要人，落位即自建 */
+export const BUILD_JOBS: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
+  'lumber-camp': 2,
+}
+
 // —— 地块 ——
 
 /** 网格尺寸：32 列 × 40 行 */
@@ -131,3 +136,12 @@ export const BASE_CAMP_POPULATION = 4
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
 export const VILLAGER_DAY_START_HOUR = 8
 export const VILLAGER_DAY_END_HOUR = 18
+
+/**
+ * 村民走一格要多少游戏秒：15 游戏分钟（1× 下 1.5 现实秒）。
+ * 世界的到岗时间与场景的走路时长都从这一个数换算。
+ */
+export const VILLAGER_TILE_GAME_SECONDS = 15 * 60
+
+/** 去工地上班赶路比闲逛快多少倍：到岗时间与走路的动作节奏都用它 */
+export const VILLAGER_WORK_WALK_MULTIPLIER = 2

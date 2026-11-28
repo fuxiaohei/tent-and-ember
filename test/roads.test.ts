@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import {
   linkKey,
+  roadPath,
   roadTilesOf,
   roadTo,
   withLinks,
@@ -123,6 +124,40 @@ describe('土路路线', () => {
     const target = { col: 4, row: 0 }
     const roads = chain([target, { col: 5, row: 0 }])
     expect(roadTo({ col: 0, row: 0 }, { roads, sites: [] }, lakeMap(wall([])))).toEqual([])
+  })
+})
+
+describe('路上走人', () => {
+  it('沿路网走：只走已有路段，不抄空地的近道', () => {
+    // 路绕了个弯：从 (0,0) 到 (2,1) 直着走只要两格，但路是 (0,0)-(1,0)-(2,0)-(2,1)
+    const roads = chain([
+      { col: 0, row: 0 },
+      { col: 1, row: 0 },
+      { col: 2, row: 0 },
+      { col: 2, row: 1 },
+    ])
+    expect(roadPath({ col: 0, row: 0 }, { col: 2, row: 1 }, roads)).toEqual([
+      { col: 0, row: 0 },
+      { col: 1, row: 0 },
+      { col: 2, row: 0 },
+      { col: 2, row: 1 },
+    ])
+    expect(roadPath({ col: 2, row: 1 }, { col: 0, row: 0 }, roads)[0]).toEqual({ col: 2, row: 1 })
+  })
+
+  it('同格交回一格；路网不连通或不认识这两格就交回空', () => {
+    const roads = chain([
+      { col: 0, row: 0 },
+      { col: 1, row: 0 },
+    ])
+    const far = chain([
+      { col: 6, row: 6 },
+      { col: 7, row: 6 },
+    ])
+    expect(roadPath({ col: 0, row: 0 }, { col: 0, row: 0 }, roads)).toEqual([{ col: 0, row: 0 }])
+    expect(roadPath({ col: 0, row: 0 }, { col: 7, row: 6 }, [...roads, ...far])).toEqual([])
+    expect(roadPath({ col: 0, row: 0 }, { col: 1, row: 1 }, roads)).toEqual([])
+    expect(roadPath({ col: 0, row: 0 }, { col: 1, row: 0 }, [])).toEqual([])
   })
 })
 

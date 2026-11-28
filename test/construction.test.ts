@@ -4,6 +4,7 @@ import {
   SITE_STAGES,
   buildBlock,
   facingAt,
+  jobSlotsOf,
   progressAt,
   stageAt,
   totalGameSecondsOf,
@@ -39,9 +40,9 @@ function tilesOf(cells: Record<string, TileInfo>, size = 8): TileMap {
 
 const site = (
   building: PlaceableBuilding,
-  startedAt: number,
+  startedAt: number | null,
   coord = { col: 1, row: 2 },
-): BuildSite => ({ building, coord, startedAt })
+): BuildSite => ({ building, coord, startedAt, workers: [] })
 
 describe('建造规则', () => {
   it('空地上能落；水面、树林、石滩、图外与已占的格子各有原因', () => {
@@ -214,12 +215,28 @@ describe('建造时长与阶段', () => {
   it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {
     const started = site('base-camp', 100)
     const total = totalGameSecondsOf('base-camp')
-    const seen = [
-      stageAt(started, started.startedAt),
-      stageAt(started, started.startedAt + total / 2),
-      stageAt(started, started.startedAt + total),
-    ]
+    const at = started.startedAt!
+    const seen = [stageAt(started, at), stageAt(started, at + total / 2), stageAt(started, at + total)]
     expect(seen).toEqual([...SITE_STAGES])
+  })
+
+  it('有岗位的工地在人来齐之前不动工：startedAt 为 null 时永远停在地基', () => {
+    const waiting: BuildSite = {
+      building: 'lumber-camp',
+      coord: { col: 1, row: 2 },
+      startedAt: null,
+      workers: [],
+    }
+    expect(stageAt(waiting, 0)).toBe('foundation')
+    expect(stageAt(waiting, 10 * 24 * 3600)).toBe('foundation')
+    expect(progressAt(waiting, 10 * 24 * 3600)).toBe(0)
+  })
+
+  it('岗位表：只有伐木场要两个工人', () => {
+    expect(jobSlotsOf('lumber-camp')).toBe(2)
+    for (const building of ['base-camp', 'quarry', 'fishery', 'warehouse', 'residence'] as const) {
+      expect(jobSlotsOf(building)).toBe(0)
+    }
   })
 
   it('进度按两段合起来算：一半一档，建成钉在 1，时钟回跳归零', () => {

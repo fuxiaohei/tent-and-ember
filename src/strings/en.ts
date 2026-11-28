@@ -222,8 +222,14 @@ export const en = {
     } satisfies Record<Terrain, string>,
     /** 冬天冻住的湖面：地形值下面补一行淡蓝提示 */
     frozen: 'Frozen',
-    /** 这一格上的建筑（现在只有营地） */
+    /** 这一格上的建筑 */
     building: 'Building',
+    /** 有岗位的工地：几个岗位 / 到了几个 */
+    workers: 'Workers',
+    /** 一个人都没派过来 */
+    noWorkers: 'No workers',
+    /** 到岗人数，如 "1/2" */
+    workersValue: (assigned: number, total: number) => `${assigned}/${total}`,
     /** 营地这一格住的人：头像 + 名字 */
     residents: 'Residents',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */

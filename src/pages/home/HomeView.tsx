@@ -354,6 +354,7 @@ export function HomeView() {
               building={info().building}
               resources={info().resources}
               residents={residents()}
+              job={info().job}
             />
           )}
         </Show>

@@ -12,6 +12,7 @@
  */
 import {
   buildBlock,
+  jobSlotsOf,
   type BuildBlock,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
@@ -44,6 +45,8 @@ export interface TileSelection {
   readonly element?: GroundElement
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 这一格工地的岗位：没有岗位要求的建筑不带 */
+  readonly job?: { readonly required: number; readonly assigned: number }
   /** 这一格的资源合计 */
   readonly resources: TileResources
 }
@@ -137,6 +140,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
   let selected: TileCoord | null = null
+  /** 选中格上一次报给 UI 的到岗人数：派工之后要主动重发一次 */
+  let shownWorkers: number | null = null
   /** 正在落哪一座；场景建好之前点过也记着 */
   let placing: PlaceableBuilding | null = null
 
@@ -162,11 +167,15 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const info = view.tiles.get(coord)
     if (info === undefined || !info.inside) return null
     const site = view.sites.find((next) => sameCoord(next.coord, coord))
+    const required = site === undefined ? 0 : jobSlotsOf(site.building)
     return {
       coord,
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
       ...(site === undefined ? {} : { building: site.building }),
+      ...(required === 0 || site === undefined
+        ? {}
+        : { job: { required, assigned: site.workers.length } }),
       resources: tileResourcesOf(view.props, view.fish, coord),
     }
   }
@@ -178,6 +187,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 非场景来源的调用可能点到图外：当作没点，别把面板切到空
     if (next !== null && tile === null) return
     selected = next
+    shownWorkers = tile?.job?.assigned ?? null
     scene?.setSelected(next)
     emit({ type: 'tile-selected', tile })
   }
@@ -241,12 +251,26 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = world.view()
     const changed = next !== lastView
     if (changed) lastView = next
+    // 派工会改选中格的人数：不重新点也要把卡片刷到 1/2、2/2
+    if (selected !== null) {
+      const site = next.sites.find((candidate) => sameCoord(candidate.coord, selected))
+      const jobbed = site !== undefined && jobSlotsOf(site.building) > 0
+      const assigned = jobbed ? site.workers.length : null
+      if (assigned !== shownWorkers) {
+        const tile = tileOf(selected)
+        if (tile !== null) {
+          shownWorkers = assigned
+          emit({ type: 'tile-selected', tile })
+        }
+      }
+    }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
     // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
     scene?.setSites(next.sites)
-    scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut)
+    // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
+    scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
@@ -296,8 +320,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setSeason(season)
         created.setTime(initial.seconds)
         created.setSites(initial.sites)
-        created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut)
         created.setRoads(initial.roads)
+        created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))
         created.setSelected(selected)
       })

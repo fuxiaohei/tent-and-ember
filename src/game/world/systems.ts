@@ -2,12 +2,17 @@
  * 世界的系统与顺序。
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
-import { buildBlock, stageAt } from '@src/game/core/construction'
+import {
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
+import { buildBlock, jobSlotsOf, stageAt } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { recoverFish } from '@src/game/core/hex/fish'
-import { roadTo, withLinks } from '@src/game/core/hex/roads'
-import { sameCoord } from '@src/game/core/hex/coords'
-import { villagersAt, type Villager } from '@src/game/core/villagers'
+import { hexDistance, sameCoord } from '@src/game/core/hex/coords'
+import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
+import { shortestWalk } from '@src/game/core/hex/reach'
+import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
 import { Fish, Grid, HostInput, Roads, Sites, Tiles, Time, Villagers } from '@src/game/world/schema'
 
 /**
@@ -64,7 +69,13 @@ export const placeBuilding = System(
     }
     resources.sites.set([
       ...sites,
-      { building: request.building, coord: request.coord, startedAt: resources.time.get().seconds },
+      {
+        building: request.building,
+        coord: request.coord,
+        // 有岗位的建筑等人到齐才动工，其它建筑落位即开工
+        startedAt: jobSlotsOf(request.building) > 0 ? null : resources.time.get().seconds,
+        workers: [],
+      },
     ])
     // 新建筑自己还没记账：先按已有的路网找最近的一格接上
     const roads = resources.roads.get()
@@ -116,4 +127,83 @@ export const growPopulation = System(
   },
 )
 
-export const gameSchedule = schedule(advanceTime, fishRecovery, placeBuilding, growPopulation)
+/**
+ * 派工：有岗位的工地按空缺从闲人里补人。
+ *
+ * 到岗时间按路网算：营地 → 沿路 → 工地，每格 `VILLAGER_TILE_GAME_SECONDS`，
+ * 上班赶路按 `VILLAGER_WORK_WALK_MULTIPLIER` 加速。
+ * 满员那一刻才写 `startedAt`（这一批人里最晚到岗的时刻），所以没满员的工地一直停在地基。
+ */
+export const assignJobs = System(
+  'Game/AssignJobs',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      villagers: writeResource(Villagers),
+      roads: readResource(Roads),
+      tiles: readResource(Tiles),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const villagers = resources.villagers.get()
+    const sites = resources.sites.get()
+    if (villagers.length === 0 || sites.length === 0) return
+    const home = villagers[0]?.home
+    if (home === undefined) return
+    const roads = resources.roads.get()
+    const tiles = resources.tiles.get()
+    const now = resources.time.get().seconds
+
+    const taken = new Set<number>()
+    const assigned: { readonly id: number; readonly site: number; readonly arriveAt: number }[] = []
+    for (let index = 0; index < sites.length; index++) {
+      const site = sites[index]!
+      const slots = jobSlotsOf(site.building)
+      if (slots === 0 || site.workers.length >= slots) continue
+      const picked = idleVillagers(
+        villagers.filter((villager) => !taken.has(villager.id)),
+        slots - site.workers.length,
+      )
+      if (picked.length === 0) continue
+      // 工人都是营地邻格上的闲人；路网从营地走到工地，再给「空位 → 营地」那一段算一格
+      const route = roadPath(home, site.coord, roads)
+      const walk = route.length > 0 ? route : shortestWalk(home, [site.coord], tiles)
+      const edges = walk.length > 1 ? walk.length - 1 : hexDistance(home, site.coord)
+      const arriveAt =
+        now + ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+      for (const villager of picked) {
+        taken.add(villager.id)
+        assigned.push({ id: villager.id, site: index, arriveAt })
+      }
+    }
+    if (assigned.length === 0) return
+
+    const workplace = new Map(assigned.map((entry) => [entry.id, sites[entry.site]!.coord]))
+    const nextVillagers = villagers.map((villager) => {
+      const coord = workplace.get(villager.id)
+      return coord === undefined ? villager : { ...villager, workplace: coord }
+    })
+    const nextSites = sites.map((site, index) => {
+      const crew = assigned.filter((entry) => entry.site === index)
+      if (crew.length === 0) return site
+      const workers = [...site.workers, ...crew.map(({ id, arriveAt }) => ({ id, arriveAt }))]
+      const full = workers.length >= jobSlotsOf(site.building)
+      return {
+        ...site,
+        workers,
+        startedAt: full ? Math.max(...workers.map((worker) => worker.arriveAt)) : site.startedAt,
+      }
+    })
+    resources.villagers.set(nextVillagers)
+    resources.sites.set(nextSites)
+  },
+)
+
+export const gameSchedule = schedule(
+  advanceTime,
+  fishRecovery,
+  placeBuilding,
+  growPopulation,
+  assignJobs,
+)

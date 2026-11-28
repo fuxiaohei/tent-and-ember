@@ -8,6 +8,7 @@
  */
 import {
   BUILD_COVERAGE_TILES,
+  BUILD_JOBS,
   BUILD_STAGE_COUNT,
   BUILD_STAGE_GAME_SECONDS,
 } from '@src/game/core/balance'
@@ -52,12 +53,21 @@ export type BuildFacing = 0 | 1 | 2 | 3 | 4 | 5
 /** 一档朝向转多少：60° */
 export const FACING_YAW = Math.PI / 3
 
-/** 一座建筑：记格子、哪一座、动工时刻；阶段全部派生 */
+/** 工地上的一个工人：记到岗时刻，满员时用它定下动工时间 */
+export interface BuildWorker {
+  readonly id: number
+  /** 到岗时刻（游戏秒），按路网从营地走到工地算出来 */
+  readonly arriveAt: number
+}
+
+/** 一座建筑：记格子、哪一座、动工时刻、上了岗的人；阶段全部派生 */
 export interface BuildSite {
   readonly building: PlaceableBuilding
   readonly coord: TileCoord
-  /** 动工时的游戏总秒数 */
-  readonly startedAt: number
+  /** 动工时的游戏总秒数；有岗位的建筑在岗满员前是 `null` */
+  readonly startedAt: number | null
+  /** 上岗的村民：没有岗位要求的建筑是空数组 */
+  readonly workers: readonly BuildWorker[]
 }
 
 /** 一次落地请求：壳点地图时填给世界 */
@@ -151,6 +161,11 @@ function elementAround(
   return neighbors(coord.col, coord.row).some((next) => matches(tiles.get(next)?.element))
 }
 
+/** 这一座要几个工人才能动工；没登记的建筑不需要人 */
+export function jobSlotsOf(building: PlaceableBuilding): number {
+  return BUILD_JOBS[building] ?? 0
+}
+
 /** 这一座造一段要多少游戏秒 */
 export function stageGameSecondsOf(building: PlaceableBuilding): number {
   return BUILD_STAGE_GAME_SECONDS[building]
@@ -168,14 +183,16 @@ export function coverageRadiusOf(building: PlaceableBuilding): number | null {
 
 /** 这一刻这一座画到哪一步了 */
 export function stageAt(site: BuildSite, now: number): SiteStage {
+  if (site.startedAt === null) return 'foundation'
   const elapsed = now - site.startedAt
   if (elapsed < stageGameSecondsOf(site.building)) return 'foundation'
   if (elapsed < totalGameSecondsOf(site.building)) return 'construction'
   return 'finished'
 }
 
-/** 这一刻建到几成：0~1，时钟回跳按 0 算，建成后钉在 1 */
+/** 这一刻建到几成：0~1，时钟回跳按 0 算，建成后钉在 1；还没动工是 0 */
 export function progressAt(site: BuildSite, now: number): number {
+  if (site.startedAt === null) return 0
   const elapsed = now - site.startedAt
   if (!(elapsed > 0)) return 0
   return Math.min(elapsed / totalGameSecondsOf(site.building), 1)
