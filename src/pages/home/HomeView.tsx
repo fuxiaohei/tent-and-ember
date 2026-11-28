@@ -18,6 +18,7 @@ import {
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
+import { jobSlotsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mapNameOf } from '@src/game/core/mapName'
@@ -50,14 +51,18 @@ import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
 import { IconAlert, IconPeople, IconWood } from '@src/ui/icons'
 
+/** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
+const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'full', 'stalled'])
+
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
 
 /** 格子正上方的一条提示：落不下时的原因，「人口 +4」「木头 +4」或满仓 */
 interface TileBubble {
   readonly id: number
-  /** blocked = 不能建的原因；people = 人口；wood = 采到木头；full = 伐木场满仓 */
-  readonly kind: 'blocked' | 'people' | 'wood' | 'full'
+  /** blocked = 不能建的原因；people = 人口；wood = 采到木头；full = 伐木场满仓；
+   *  stalled = 工地没有工人 */
+  readonly kind: 'blocked' | 'people' | 'wood' | 'full' | 'stalled'
   /** 气泡里显示的文字；people 那一条是「+4」 */
   readonly text: string
   readonly coord: TileCoord
@@ -147,6 +152,9 @@ export function HomeView() {
     coord: TileCoord,
     sticky = false,
   ): void => {
+    // 异常优先：还挂着的异常提示不让普通提示盖掉
+    const open = bubble()
+    if (!ERROR_BUBBLES.has(kind) && open !== null && ERROR_BUBBLES.has(open.kind)) return
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
@@ -245,6 +253,31 @@ export function HomeView() {
     shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
+    // 没有工人的工地：地基上方常驻一条红色提示，盖掉建造进度环
+    const stalled = view.sites.find(
+      (site) =>
+        site.stage !== 'finished' &&
+        jobSlotsOf(site.building) > 0 &&
+        site.workers.length === 0,
+    )
+    const shownBubble = bubble()
+    if (stalled !== undefined) {
+      if (
+        shownBubble === null ||
+        shownBubble.kind !== 'stalled' ||
+        !sameCoord(shownBubble.coord, stalled.coord)
+      ) {
+        showBubble(
+          'stalled',
+          strings.build.stalled,
+          strings.build.stalledAria,
+          stalled.coord,
+          true,
+        )
+      }
+    } else if (shownBubble !== null && shownBubble.kind === 'stalled') {
+      setBubble(null)
+    }
     // 采伐气泡：每跨 4 点弹一条 +4；满仓那条只是提醒，让位给刚落下的别的提示
     for (const site of view.sites) {
       const harvest = site.harvest
@@ -274,6 +307,8 @@ export function HomeView() {
     const rings = buildings()
     const nextRings = view.sites
       .filter((site) => site.stage !== 'finished')
+      // 没有工人的工地不画进度环：位置让给那条红色提示
+      .filter((site) => !(jobSlotsOf(site.building) > 0 && site.workers.length === 0))
       .map((site, index) => {
         const at = driver?.anchorOf(site.coord)
         const was = rings[index]
@@ -457,7 +492,11 @@ export function HomeView() {
               onClick={() => dismissBubble()}
             >
               <Show
-                when={shown().kind === 'blocked' || shown().kind === 'full'}
+                when={
+                  shown().kind === 'blocked' ||
+                  shown().kind === 'full' ||
+                  shown().kind === 'stalled'
+                }
                 fallback={
                   shown().kind === 'wood' ? <IconWood size={15} /> : <IconPeople size={15} />
                 }

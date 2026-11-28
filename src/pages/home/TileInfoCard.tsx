@@ -126,7 +126,11 @@ export function TileInfoCard(props: TileInfoProps) {
         {(job) => (
           <div class="home_tile-row">
             <span class="home_tile-key">{strings.tile.workers}</span>
-            <span class="home_tile-value">
+            {/* 一个工人都没派到：这一行按异常信息染深红 */}
+            <span
+              class="home_tile-value"
+              classList={{ 'home_tile-warning': job().assigned === 0 }}
+            >
               {job().assigned === 0
                 ? strings.tile.noWorkers
                 : strings.tile.workersValue(job().assigned, job().required)}

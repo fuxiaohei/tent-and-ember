@@ -474,6 +474,12 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 异常读数（工地没有工人）：深红，和普通数值分开 */
+.home_tile-warning {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 /* 采集中的木头：数值后面一个下降符号，与资源栏同一套图标 */
 .home_tile-trend {
   display: inline-flex;
