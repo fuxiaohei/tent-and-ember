@@ -504,6 +504,36 @@ button {
   gap: 5px;
 }
 
+/* 居民这一块：标题一行，下面头像 + 名字两列排 */
+.home_tile-block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
+.home_tile-people {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 14px;
+}
+
+.home_tile-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.home_tile-person-name {
+  overflow: hidden;
+  color: #333333;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

@@ -3,7 +3,8 @@
  *
  * 只读卡片：点击它不会落到下面的地图上，选中状态保持不变。
  */
-import { Show, type JSX } from 'solid-js'
+import { For, Show, type JSX } from 'solid-js'
+import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
@@ -12,6 +13,7 @@ import type { GroundElement } from '@src/game/core/hex/tiles'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { IconFish, IconStone, IconWood } from '@src/ui/icons'
+import { VillagerAvatar } from './VillagerAvatar'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
 function ResourceItem(props: {
@@ -48,6 +50,8 @@ interface TileInfoProps {
   readonly building?: BuildingId
   /** 这一格的资源合计 */
   readonly resources: TileResources
+  /** 住这一格的人：只有营地有，按名字列表画头像 */
+  readonly residents: readonly Villager[]
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -78,6 +82,21 @@ export function TileInfoCard(props: TileInfoProps) {
             <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
           </div>
         )}
+      </Show>
+      <Show when={props.residents.length > 0}>
+        <div class="home_tile-block">
+          <span class="home_tile-key">{strings.tile.residents}</span>
+          <div class="home_tile-people">
+            <For each={props.residents}>
+              {(villager) => (
+                <span class="home_tile-person" title={villager.name}>
+                  <VillagerAvatar seed={villager.seed} />
+                  <span class="home_tile-person-name">{villager.name}</span>
+                </span>
+              )}
+            </For>
+          </div>
+        </div>
       </Show>
       <Show when={props.element}>
         {(element) => (

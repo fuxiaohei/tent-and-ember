@@ -224,6 +224,8 @@ export const en = {
     frozen: 'Frozen',
     /** 这一格上的建筑（现在只有营地） */
     building: 'Building',
+    /** 营地这一格住的人：头像 + 名字 */
+    residents: 'Residents',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

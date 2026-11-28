@@ -2,7 +2,7 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Index, Show, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import {
   DEFAULT_POPULATION,
   START_GAME_SECONDS,
@@ -27,6 +27,7 @@ import {
   type SeasonKind,
 } from '@src/game/core/season'
 import { resolveSeed } from '@src/game/core/seed'
+import type { Villager } from '@src/game/core/villagers'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { CameraMode, SceneStats } from '@src/game/render/hexGridScene'
 import type { WorldView } from '@src/game/world/gameWorld'
@@ -79,6 +80,13 @@ export function HomeView() {
   const [zoom, setZoom] = createSignal(1)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [tile, setTile] = createSignal<TileSelection | null>(null)
+  /** 世界里的居民：营地长人时换一份，卡片按住房格过滤 */
+  const [villagers, setVillagers] = createSignal<readonly Villager[]>([])
+  const residents = createMemo(() => {
+    const coord = tile()?.coord
+    if (coord === undefined) return []
+    return villagers().filter((villager) => sameCoord(villager.home, coord))
+  })
   /** 选中的是冻住的湖面：换季时这一行跟着出现 / 消失 */
   const frozen = (): boolean => {
     const selected = tile()
@@ -113,6 +121,8 @@ export function HomeView() {
   let driver: GameDriver | null = null
   /** 上一帧的人口：涨了就在营地上方弹一条 */
   let shownPeople = 0
+  /** 上一份居民名单：引用变了才刷信号 */
+  let lastVillagers: readonly Villager[] | null = null
 
   /** 在某一格正上方弹一条提示，到点自己收 */
   const showBubble = (
@@ -161,6 +171,10 @@ export function HomeView() {
 
   /** 时钟文本 / 日历 / 高亮倍率变了才刷信号，避免每帧重绘 */
   const handleFrame = (view: WorldView): void => {
+    if (view.villagers !== lastVillagers) {
+      lastVillagers = view.villagers
+      setVillagers(view.villagers)
+    }
     const shown = clock()
     if (view.clock.hours !== shown.hours || view.clock.minutes !== shown.minutes) {
       setClock(view.clock)
@@ -339,6 +353,7 @@ export function HomeView() {
               frozen={frozen()}
               building={info().building}
               resources={info().resources}
+              residents={residents()}
             />
           )}
         </Show>
