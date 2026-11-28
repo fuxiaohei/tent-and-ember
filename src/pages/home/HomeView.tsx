@@ -37,6 +37,7 @@ import {
   type GameEvent,
   type TileSelection,
 } from '@src/game/driver'
+import { LUMBER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
@@ -46,16 +47,16 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
-import { IconAlert, IconPeople } from '@src/ui/icons'
+import { IconAlert, IconPeople, IconWood } from '@src/ui/icons'
 
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
 
-/** 格子正上方的一条提示：落不下时的原因，或「人口 +4」 */
+/** 格子正上方的一条提示：落不下时的原因，「人口 +4」「木头 +4」或满仓 */
 interface TileBubble {
   readonly id: number
-  /** blocked = 不能建的原因；people = 营地长出了多少人 */
-  readonly kind: 'blocked' | 'people'
+  /** blocked = 不能建的原因；people = 人口；wood = 采到木头；full = 伐木场满仓 */
+  readonly kind: 'blocked' | 'people' | 'wood' | 'full'
   /** 气泡里显示的文字；people 那一条是「+4」 */
   readonly text: string
   readonly coord: TileCoord
@@ -123,18 +124,22 @@ export function HomeView() {
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
   let lastVillagers: readonly Villager[] | null = null
+  /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
+  const woodShown = new Map<string, number>()
 
-  /** 在某一格正上方弹一条提示，到点自己收 */
+  /** 在某一格正上方弹一条提示；`sticky` 的不自己收（满仓那条） */
   const showBubble = (
     kind: TileBubble['kind'],
     text: string,
     aria: string,
     coord: TileCoord,
+    sticky = false,
   ): void => {
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
     setBubble({ id, kind, text, aria, coord, x: at?.x ?? 0, y: at?.y ?? 0 })
+    if (sticky) return
     bubbleTimer = window.setTimeout(() => {
       if (bubble()?.id === id) setBubble(null)
     }, BUBBLE_MS)
@@ -209,6 +214,27 @@ export function HomeView() {
     shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
+    // 采伐气泡：每跨 4 点弹一条 +4；满仓换成常驻那条，别的东西顶掉它也会再挂回来
+    let fullShown = bubble()?.kind === 'full'
+    for (const site of view.sites) {
+      const harvest = site.harvest
+      if (harvest === undefined) continue
+      const key = `${site.coord.col},${site.coord.row}`
+      const level = Math.floor(harvest.stored / LUMBER_BUBBLE_POINTS)
+      const shownLevel = woodShown.get(key)
+      woodShown.set(key, level)
+      if (harvest.full) {
+        if (!fullShown) {
+          showBubble('full', strings.harvest.full, strings.harvest.fullAria, site.coord, true)
+          fullShown = true
+        }
+        continue
+      }
+      if (!fullShown && shownLevel !== undefined && level > shownLevel) {
+        const amount = (level - shownLevel) * LUMBER_BUBBLE_POINTS
+        showBubble('wood', `+${amount}`, strings.harvest.gatheredAria(amount), site.coord)
+      }
+    }
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
     const rings = buildings()
     setBuildings(
@@ -355,6 +381,8 @@ export function HomeView() {
               resources={info().resources}
               residents={residents()}
               job={info().job}
+              gathering={info().gathering}
+              inventory={info().inventory}
             />
           )}
         </Show>
@@ -368,14 +396,22 @@ export function HomeView() {
             <button
               type="button"
               class="home_bubble"
-              classList={{ 'home_bubble-people': shown().kind === 'people' }}
+              classList={{
+                'home_bubble-people': shown().kind === 'people',
+                'home_bubble-wood': shown().kind === 'wood' || shown().kind === 'full',
+              }}
               style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
               role="status"
               aria-live="polite"
               aria-label={shown().aria}
               onClick={() => setBubble(null)}
             >
-              <Show when={shown().kind === 'blocked'} fallback={<IconPeople size={15} />}>
+              <Show
+                when={shown().kind === 'blocked' || shown().kind === 'full'}
+                fallback={
+                  shown().kind === 'wood' ? <IconWood size={15} /> : <IconPeople size={15} />
+                }
+              >
                 <IconAlert size={15} />
               </Show>
               <span>{shown().text}</span>

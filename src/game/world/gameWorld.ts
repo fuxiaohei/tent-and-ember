@@ -13,15 +13,16 @@ import {
   type BuildSite,
   type SiteStage,
 } from '@src/game/core/construction'
-import type { PopulationCount } from '@src/game/core/balance'
+import { LUMBER_CAPACITY, type PopulationCount } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
   clockAt,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
+import { sameCoord, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
+import { isHarvestFull, type LumberHarvest } from '@src/game/core/hex/harvest'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
@@ -32,6 +33,7 @@ import { campSpots, villagersOutAt, type Villager } from '@src/game/core/village
 import {
   Fish,
   Grid,
+  Harvests,
   HostInput,
   Props,
   Roads,
@@ -47,6 +49,18 @@ import { gameSchedule } from '@src/game/world/systems'
 const NO_VILLAGERS: readonly Villager[] = []
 const NO_SPOTS: readonly TileCoord[] = []
 
+/** 一座伐木场的采集读值：目标格、还剩多少、场里存了多少 */
+export interface HarvestView {
+  readonly camp: TileCoord
+  readonly target: TileCoord | null
+  /** 目标格还剩多少点（向下取整） */
+  readonly remaining: number
+  /** 场里存了多少点，带小数 */
+  readonly stored: number
+  readonly capacity: number
+  readonly full: boolean
+}
+
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
 export interface SiteView extends BuildSite {
   readonly stage: SiteStage
@@ -54,6 +68,8 @@ export interface SiteView extends BuildSite {
   readonly progress: number
   /** 已经在动工：岗位满员且到岗时刻已到。场景据此让人出来干活 */
   readonly working: boolean
+  /** 建成的伐木场带采集读值；别的建筑没有 */
+  readonly harvest?: HarvestView
 }
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -104,6 +120,19 @@ export interface GameWorld {
   view(): WorldView
 }
 
+/** 采集状态 → 读模型：剩多少、满没满 */
+function harvestViewOf(harvest: LumberHarvest): HarvestView {
+  return {
+    camp: harvest.camp,
+    target: harvest.target,
+    remaining:
+      harvest.target === null ? 0 : Math.max(0, Math.floor(harvest.targetWood - harvest.taken)),
+    stored: harvest.stored,
+    capacity: LUMBER_CAPACITY,
+    full: isHarvestFull(harvest),
+  }
+}
+
 export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
   const grid = shapeMap(options.frame, options.seed)
@@ -121,6 +150,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
+      [Harvests, [] as readonly LumberHarvest[]],
       [Villagers, NO_VILLAGERS],
     ],
     services: [[HostInput, input]],
@@ -135,6 +165,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedSites: readonly BuildSite[] | null = null
   let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
+  let cachedHarvests: readonly LumberHarvest[] | null = null
   /** 空位按「人名单 + 建筑」算一次：两者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly TileCoord[] = NO_SPOTS
 
@@ -150,6 +181,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const sites = required(Sites)
       const roads = required(Roads)
       const villagers = required(Villagers)
+      const harvests = required(Harvests)
       if (
         cached !== null &&
         cached.seconds === time.seconds &&
@@ -160,10 +192,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cached.fish === fish &&
         cachedSites === sites &&
         cachedRoads === roads &&
-        cachedVillagers === villagers
+        cachedVillagers === villagers &&
+        cachedHarvests === harvests
       )
         return cached
       cachedRoads = roads
+      cachedHarvests = harvests
       const spotsStale = villagers !== cachedVillagers || sites !== cachedSites
       cachedSites = sites
       cachedVillagers = villagers
@@ -182,12 +216,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         fish,
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
+          const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
           return {
             ...site,
             stage,
             progress: progressAt(site, time.seconds),
             working:
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
+            ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest) }),
           }
         }),
         roads,

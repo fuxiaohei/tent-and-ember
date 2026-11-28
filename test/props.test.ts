@@ -3,7 +3,7 @@ import { STONE_PER_ROCK, WOOD_PER_TREE } from '@src/game/core/balance'
 import { tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
-import { buildMapProps, tileResourcesOf } from '@src/game/core/hex/props'
+import { buildMapProps, tileResourcesOf, tileWoodOf, withoutTrees } from '@src/game/core/hex/props'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildCovers } from '@src/game/core/hex/trees'
 
@@ -96,5 +96,27 @@ describe('地图上的树与石头', () => {
       [13, 6, 22.767784512667802, 9.05900673515661, 0.43174474832601845, 6.248034501750305, 1336452519],
       [13, 6, 22.267766555952615, 9.068677219378603, 0.4659522545011714, 1.0217228741045201, 1797501395],
     ])
+  })
+
+  it('砍掉一格：只去掉这一格的树、石头不动；没树时交回同一个对象', () => {
+    const { props } = propsOf(7)
+    const tree = props.trees[0]!
+    const wood = tileWoodOf(props, tree)
+    expect(wood).toBeGreaterThan(0)
+
+    const count = props.trees.filter(
+      (item) => item.col === tree.col && item.row === tree.row,
+    ).length
+    const next = withoutTrees(props, tree)
+    expect(next).not.toBe(props)
+    expect(next.trees).toHaveLength(props.trees.length - count)
+    expect(next.trees.some((item) => item.col === tree.col && item.row === tree.row)).toBe(false)
+    expect(next.rocks).toBe(props.rocks)
+    expect(tileWoodOf(next, tree)).toBe(0)
+    // 别的格的木头一点没少
+    const other = props.trees.find((item) => item.col !== tree.col || item.row !== tree.row)!
+    expect(tileWoodOf(next, other)).toBe(tileWoodOf(props, other))
+
+    expect(withoutTrees(props, { col: -1, row: -1 })).toBe(props)
   })
 })

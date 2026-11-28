@@ -474,6 +474,27 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 采集中的木头：数值后面一个下降符号，与资源栏同一套图标 */
+.home_tile-trend {
+  display: inline-flex;
+  color: #a1a1aa;
+}
+
+/* Status: Gathering 呼吸一下，提醒这格正在采 */
+.home_tile-gathering {
+  animation: home-tile-gathering 1.4s ease-in-out infinite;
+}
+
+@keyframes home-tile-gathering {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* 地形值这一列：冻住的水面在 Lake 下面多一行淡蓝提示 */
 .home_tile-values {
   display: inline-flex;
@@ -572,8 +593,9 @@ button {
   outline-offset: 2px;
 }
 
-/* 「人口 +4」那条：图标 + 数字，数字与人口栏同字重 */
-.home_bubble-people {
+/* 「人口 +4」「木头 +4」：图标 + 数字，数字与资源栏同字重 */
+.home_bubble-people,
+.home_bubble-wood {
   gap: 5px;
   padding: 6px 11px;
   font-weight: 600;

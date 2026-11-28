@@ -6,14 +6,26 @@ import {
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
-import { buildBlock, jobSlotsOf, stageAt } from '@src/game/core/construction'
+import { buildBlock, coverageRadiusOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { recoverFish } from '@src/game/core/hex/fish'
 import { hexDistance, sameCoord } from '@src/game/core/hex/coords'
+import { gatherWood, type LumberHarvest } from '@src/game/core/hex/harvest'
 import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
-import { Fish, Grid, HostInput, Roads, Sites, Tiles, Time, Villagers } from '@src/game/world/schema'
+import {
+  Fish,
+  Grid,
+  Harvests,
+  HostInput,
+  Props,
+  Roads,
+  Sites,
+  Tiles,
+  Time,
+  Villagers,
+} from '@src/game/world/schema'
 
 /**
  * 时间往前推一帧：现实 1 秒 = 游戏 10 分钟 × 倍率。
@@ -200,10 +212,70 @@ export const assignJobs = System(
   },
 )
 
+/**
+ * 采伐：建成的伐木场从最近的林地格开始采。
+ *
+ * 速率、选格与采完换格都在 `core/hex/harvest.ts`；这里只负责把每座场子的状态接上，
+ * 变了才写格子表与树（树没了场景会重画整片林子）。
+ */
+export const harvestWood = System(
+  'Game/HarvestWood',
+  {
+    resources: {
+      sites: readResource(Sites),
+      harvests: writeResource(Harvests),
+      tiles: writeResource(Tiles),
+      props: writeResource(Props),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const sites = resources.sites.get()
+    const states = resources.harvests.get()
+    const now = resources.time.get().seconds
+    const finished = sites.filter(
+      (site) => site.building === 'lumber-camp' && stageAt(site, now) === 'finished',
+    )
+    if (finished.length === 0) {
+      if (states.length > 0) resources.harvests.set([])
+      return
+    }
+    const originalTiles = resources.tiles.get()
+    const originalProps = resources.props.get()
+    let tiles = originalTiles
+    let props = originalProps
+    const next: LumberHarvest[] = []
+    for (const site of finished) {
+      const prev = states.find((state) => sameCoord(state.camp, site.coord)) ?? {
+        camp: site.coord,
+        target: null,
+        targetWood: 0,
+        taken: 0,
+        stored: 0,
+        lastAt: now,
+      }
+      const step = gatherWood(
+        prev,
+        tiles,
+        props,
+        now,
+        coverageRadiusOf(site.building) ?? 0,
+      )
+      next.push(step.harvest)
+      tiles = step.tiles
+      props = step.props
+    }
+    resources.harvests.set(next)
+    if (tiles !== originalTiles) resources.tiles.set(tiles)
+    if (props !== originalProps) resources.props.set(props)
+  },
+)
+
 export const gameSchedule = schedule(
   advanceTime,
   fishRecovery,
   placeBuilding,
   growPopulation,
   assignJobs,
+  harvestWood,
 )

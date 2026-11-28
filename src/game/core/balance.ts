@@ -145,3 +145,17 @@ export const VILLAGER_TILE_GAME_SECONDS = 15 * 60
 
 /** 去工地上班赶路比闲逛快多少倍：到岗时间与走路的动作节奏都用它 */
 export const VILLAGER_WORK_WALK_MULTIPLIER = 2
+
+// —— 伐木场采集 ——
+
+/** 伐木场自存上限：采到这么多就停，等以后做搬运 */
+export const LUMBER_CAPACITY = 400
+
+/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
+
+/** 夜里采 1 点木头要多少游戏秒：2 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+
+/** 每采到这么多点木头弹一次「木头 +4」 */
+export const LUMBER_BUBBLE_POINTS = 4

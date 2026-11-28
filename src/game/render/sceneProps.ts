@@ -51,6 +51,8 @@ export interface PropLayerDeps {
 
 export interface PropLayer {
   drawTrees(trees: readonly TreeItem[], parent: Object3D, adopt: Adopt): TreeBatch
+  /** 世界的整片林子换一份：先放掉旧的，再按新列表重画 */
+  setTrees(trees: readonly TreeItem[]): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicMaterial
   readonly rockMaterial: MeshBasicMaterial
@@ -111,7 +113,39 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     return batch
   }
 
-  if (props.trees.length > 0) drawTrees(props.trees, scene, adoptPropGeometry)
+  /** 世界的整片林子单独记一组：采完一格要整批重画，换季列表也要能摘掉旧批次 */
+  const worldTreeMeshes: Mesh[] = []
+  let worldTreeBatch: TreeBatch | null = null
+  const clearWorldTrees = (): void => {
+    for (const mesh of worldTreeMeshes) {
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    worldTreeMeshes.length = 0
+    if (worldTreeBatch !== null) {
+      const at = treeBatches.indexOf(worldTreeBatch)
+      if (at >= 0) treeBatches.splice(at, 1)
+      worldTreeBatch = null
+    }
+  }
+  const setTrees = (trees: readonly TreeItem[]): void => {
+    clearWorldTrees()
+    if (trees.length === 0) return
+    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season()])
+    const shadows = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(batch.shadowPositions, 3),
+    )
+    const body = new Mesh(adoptPropGeometry(batch.geometry), treeMaterial)
+    const shadow = new Mesh(adoptPropGeometry(shadows), treeShadowMaterial)
+    scene.add(body)
+    scene.add(shadow)
+    worldTreeMeshes.push(body, shadow)
+    treeBatches.push(batch)
+    worldTreeBatch = batch
+  }
+
+  setTrees(props.trees)
 
   if (props.rocks.length > 0) {
     const positions: number[] = []
@@ -129,6 +163,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   return {
     drawTrees,
+    setTrees,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,

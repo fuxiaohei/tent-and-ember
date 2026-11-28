@@ -12,7 +12,7 @@ import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconFish, IconStone, IconWood } from '@src/ui/icons'
+import { IconFish, IconStone, IconTrendDown, IconWood } from '@src/ui/icons'
 import { VillagerAvatar } from './VillagerAvatar'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
@@ -21,6 +21,8 @@ function ResourceItem(props: {
   readonly value: number
   /** 上限：有就显示 `当前/上限`（鱼） */
   readonly cap?: number
+  /** 采集中：数值后面带一个下降符号 */
+  readonly falling?: boolean
   readonly icon: JSX.Element
 }) {
   // 访问器：换格子时 props 会变，常量不会跟着重算
@@ -36,6 +38,11 @@ function ResourceItem(props: {
     >
       {props.icon}
       <span class="home_tile-value">{text()}</span>
+      <Show when={props.falling}>
+        <span class="home_tile-trend">
+          <IconTrendDown size={14} />
+        </span>
+      </Show>
     </span>
   )
 }
@@ -54,6 +61,10 @@ interface TileInfoProps {
   readonly residents: readonly Villager[]
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
+  /** 这一格是伐木场正在采的目标格 */
+  readonly gathering?: boolean
+  /** 这一格是伐木场：自己的库存 / 上限 */
+  readonly inventory?: { readonly stored: number; readonly capacity: number; readonly full: boolean }
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -97,6 +108,22 @@ export function TileInfoCard(props: TileInfoProps) {
           </div>
         )}
       </Show>
+      <Show when={props.inventory}>
+        {(inventory) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.inventory}</span>
+            <span class="home_tile-value">
+              {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
+            </span>
+          </div>
+        )}
+      </Show>
+      <Show when={props.gathering}>
+        <div class="home_tile-row">
+          <span class="home_tile-key">{strings.tile.status}</span>
+          <span class="home_tile-value home_tile-gathering">{strings.tile.gathering}</span>
+        </div>
+      </Show>
       <Show when={props.residents.length > 0}>
         <div class="home_tile-block">
           <span class="home_tile-key">{strings.tile.residents}</span>
@@ -129,6 +156,7 @@ export function TileInfoCard(props: TileInfoProps) {
               <ResourceItem
                 name={strings.resources.name.wood}
                 value={props.resources.wood}
+                falling={props.gathering}
                 icon={<IconWood size={16} />}
               />
             </Show>

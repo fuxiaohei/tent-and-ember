@@ -139,6 +139,8 @@ export interface HexGridScene {
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
   setTime(totalGameSeconds: number): void
+  /** 同步树与石头：树被砍掉后引用会变，重画整片林子 */
+  setProps(props: MapProps): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
   /** 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，分工的去工地 */
@@ -207,7 +209,9 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const { grid, tiles, props } = options
+  const { grid, tiles } = options
+  /** 树会随采伐变少：每次拿到新的一份就重画整片林子 */
+  let currentProps = options.props
   const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
   /** 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗 */
@@ -296,6 +300,7 @@ export async function createHexGridScene(
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
   const {
     drawTrees,
+    setTrees,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,
@@ -303,7 +308,7 @@ export async function createHexGridScene(
     dispose: disposeProps,
   } = createPropLayer({
     scene,
-    props,
+    props: currentProps,
     sceneTime,
     sceneTint,
     seasonBlend,
@@ -663,6 +668,12 @@ export async function createHexGridScene(
         render()
       }
     },
+    setProps(props: MapProps): void {
+      if (props === currentProps) return
+      currentProps = props
+      setTrees(props.trees)
+      render()
+    },
     setVillagers(
       villagers: readonly Villager[],
       spots: readonly TileCoord[],
@@ -684,7 +695,8 @@ export async function createHexGridScene(
     },
     advance(scaledSeconds: number, realSeconds: number): void {
       const { cloudActive, rainActive, snowActive } = advanceWeather(scaledSeconds, realSeconds)
-      const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
+      const propsActive =
+        (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       const villagersActive = advanceVillagers(scaledSeconds)
       if (propsActive || campsActive) sceneTime.value += scaledSeconds

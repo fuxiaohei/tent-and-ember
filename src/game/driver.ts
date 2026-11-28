@@ -47,6 +47,10 @@ export interface TileSelection {
   readonly building?: BuildingId
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
+  /** 这一格是某座伐木场正在采的目标格 */
+  readonly gathering?: boolean
+  /** 这一格是伐木场：自己的库存 / 上限 */
+  readonly inventory?: { readonly stored: number; readonly capacity: number; readonly full: boolean }
   /** 这一格的资源合计 */
   readonly resources: TileResources
 }
@@ -117,6 +121,51 @@ export interface GameDriver {
   select(coord: TileCoord | null): void
 }
 
+/**
+ * 一格的选择数据：驱动层与测试共用。
+ *
+ * 采集中（伐木场的目标格）把已经采走的部分从木头里扣掉，并带上 `gathering`；
+ * `props` 里采完的格子树已经没了，木头自然是 0。
+ */
+export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | null {
+  const info = view.tiles.get(coord)
+  if (info === undefined || !info.inside) return null
+  const site = view.sites.find((next) => sameCoord(next.coord, coord))
+  const required = site === undefined ? 0 : jobSlotsOf(site.building)
+  // 采集目标挂在伐木场那条工地上，选中的是目标格，不是伐木场本身
+  const harvest = view.sites.find(
+    (next) =>
+      next.harvest?.target !== null &&
+      next.harvest?.target !== undefined &&
+      sameCoord(next.harvest.target, coord),
+  )?.harvest
+  const gathering = harvest !== undefined
+  const resources = tileResourcesOf(view.props, view.fish, coord)
+  return {
+    coord,
+    terrain: info.terrain,
+    ...(info.element === undefined ? {} : { element: info.element }),
+    ...(site === undefined ? {} : { building: site.building }),
+    ...(required === 0 || site === undefined
+      ? {}
+      : { job: { required, assigned: site.workers.length } }),
+    ...(gathering ? { gathering: true } : {}),
+    ...(site?.harvest === undefined
+      ? {}
+      : {
+          inventory: {
+            stored: Math.floor(site.harvest.stored),
+            capacity: site.harvest.capacity,
+            full: site.harvest.full,
+          },
+        }),
+    // 采到的那部分已经从树上扣走：卡片显示目标格还剩多少
+    resources: gathering
+      ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
+      : resources,
+  }
+}
+
 export function createGameDriver(options: GameDriverOptions): GameDriver {
   const world = createGameWorld({
     frame: options.frame,
@@ -140,8 +189,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
   let selected: TileCoord | null = null
-  /** 选中格上一次报给 UI 的到岗人数：派工之后要主动重发一次 */
-  let shownWorkers: number | null = null
+  /** 选中格上一次报给 UI 的样子：人数 / 木头 / 采集状态变了就主动重发一次 */
+  let shownSignature: string | null = null
   /** 正在落哪一座；场景建好之前点过也记着 */
   let placing: PlaceableBuilding | null = null
 
@@ -161,24 +210,25 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     else setSpeed(0)
   }
 
-  const tileOf = (coord: TileCoord | null): TileSelection | null => {
-    if (coord === null) return null
-    const view = world.view()
-    const info = view.tiles.get(coord)
-    if (info === undefined || !info.inside) return null
-    const site = view.sites.find((next) => sameCoord(next.coord, coord))
-    const required = site === undefined ? 0 : jobSlotsOf(site.building)
-    return {
-      coord,
-      terrain: info.terrain,
-      ...(info.element === undefined ? {} : { element: info.element }),
-      ...(site === undefined ? {} : { building: site.building }),
-      ...(required === 0 || site === undefined
-        ? {}
-        : { job: { required, assigned: site.workers.length } }),
-      resources: tileResourcesOf(view.props, view.fish, coord),
-    }
-  }
+  const tileOf = (coord: TileCoord | null): TileSelection | null =>
+    coord === null ? null : selectionOf(world.view(), coord)
+
+  /** 选中格的变化指纹：人数 / 木头 / 采集标记 / 元素变了才重发卡片 */
+  const signatureOf = (tile: TileSelection | null): string | null =>
+    tile === null
+      ? null
+      : [
+          tile.coord.col,
+          tile.coord.row,
+          tile.element ?? '',
+          tile.building ?? '',
+          tile.resources.wood,
+          tile.resources.stone,
+          tile.resources.fish.current,
+          tile.gathering === true ? 1 : 0,
+          tile.inventory?.stored ?? -1,
+          tile.job?.assigned ?? -1,
+        ].join('|')
 
   const select = (coord: TileCoord | null): void => {
     const next = nextSelectedTile(selected, coord)
@@ -187,7 +237,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 非场景来源的调用可能点到图外：当作没点，别把面板切到空
     if (next !== null && tile === null) return
     selected = next
-    shownWorkers = tile?.job?.assigned ?? null
+    shownSignature = signatureOf(tile)
     scene?.setSelected(next)
     emit({ type: 'tile-selected', tile })
   }
@@ -251,22 +301,19 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = world.view()
     const changed = next !== lastView
     if (changed) lastView = next
-    // 派工会改选中格的人数：不重新点也要把卡片刷到 1/2、2/2
+    // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
-      const site = next.sites.find((candidate) => sameCoord(candidate.coord, selected))
-      const jobbed = site !== undefined && jobSlotsOf(site.building) > 0
-      const assigned = jobbed ? site.workers.length : null
-      if (assigned !== shownWorkers) {
-        const tile = tileOf(selected)
-        if (tile !== null) {
-          shownWorkers = assigned
-          emit({ type: 'tile-selected', tile })
-        }
+      const tile = tileOf(selected)
+      const signature = signatureOf(tile)
+      if (tile !== null && signature !== shownSignature) {
+        shownSignature = signature
+        emit({ type: 'tile-selected', tile })
       }
     }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
     // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
+    scene?.setProps(next.props)
     scene?.setSites(next.sites)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
@@ -319,6 +366,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setWeather(weather)
         created.setSeason(season)
         created.setTime(initial.seconds)
+        created.setProps(initial.props)
         created.setSites(initial.sites)
         created.setRoads(initial.roads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)

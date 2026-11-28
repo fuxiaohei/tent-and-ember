@@ -3,12 +3,14 @@ import {
   BUILD_STAGE_GAME_SECONDS,
   DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
+  LUMBER_CAPACITY,
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -212,6 +214,73 @@ describe('游戏世界', () => {
     expect(done.sites[1]?.working).toBe(false)
     // 人还在岗位上（这一版没有下班），只是不再出来
     expect(done.population).toEqual({ people: 4, working: 2, jobs: 2 })
+  })
+
+  it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满 400 停', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+
+    /** 推到指定游戏秒；目标必须比现在晚 */
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const lumberOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'lumber-camp')!
+
+    const placed = lumberOf(world.view())
+    jumpTo(placed.startedAt! + totalGameSecondsOf('lumber-camp'))
+
+    const finished = world.view()
+    const harvest = lumberOf(finished).harvest!
+    expect(lumberOf(finished).stage).toBe('finished')
+    expect(harvest.stored).toBe(0)
+    expect(harvest.full).toBe(false)
+    const target = harvest.target!
+    expect(target).not.toBeNull()
+    const targetWood = tileWoodOf(finished.props, target)
+    expect(harvest.remaining).toBe(targetWood)
+
+    // 白天的下一个游戏小时正好 1 点，树还在
+    jumpTo(finished.seconds + 3600)
+    const after = world.view()
+    expect(lumberOf(after).harvest?.stored).toBeCloseTo(1)
+    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
+    expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
+
+    // 一直推：第一格先被采完，最后在 400 停住
+    for (let day = 0; day < 40 && !lumberOf(world.view()).harvest!.full; day++) {
+      jumpTo(world.view().seconds + DAY_GAME_SECONDS)
+    }
+    const capped = world.view()
+    expect(lumberOf(capped).harvest?.full).toBe(true)
+    expect(lumberOf(capped).harvest?.stored).toBeCloseTo(LUMBER_CAPACITY)
+    expect(capped.props.trees.some((tree) => sameCoord(tree, target))).toBe(false)
+    expect(capped.tiles.get(target)?.element).toBeUndefined()
+
+    // 满仓之后再推一天也不涨
+    jumpTo(capped.seconds + DAY_GAME_SECONDS)
+    expect(lumberOf(world.view()).harvest?.stored).toBeCloseTo(LUMBER_CAPACITY)
   })
 
   it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {

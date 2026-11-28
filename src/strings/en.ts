@@ -230,6 +230,14 @@ export const en = {
     noWorkers: 'No workers',
     /** 到岗人数，如 "1/2" */
     workersValue: (assigned: number, total: number) => `${assigned}/${total}`,
+    /** 伐木场这一格的库存：已存 / 上限 */
+    inventory: 'Inventory',
+    /** 库存读值，如 "12/400" */
+    inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
+    /** 采集中的格子：状态行 */
+    status: 'Status',
+    /** 正在被伐木场采 */
+    gathering: 'Gathering',
     /** 营地这一格住的人：头像 + 名字 */
     residents: 'Residents',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
@@ -240,6 +248,16 @@ export const en = {
       'many-stones': 'Many stones',
       'few-stones': 'Few stones',
     } satisfies Record<GroundElement, string>,
+  },
+
+  /** 伐木场采集：地块卡与头顶气泡 */
+  harvest: {
+    /** 场里存满之后的常驻气泡 */
+    full: 'Inventory full',
+    /** 满仓气泡的读屏名 */
+    fullAria: 'Lumber camp inventory full',
+    /** 「木头 +4」的读屏名，图标与数字拼不成句子 */
+    gatheredAria: (amount: number) => `Wood +${amount}`,
   },
 
   /** 素材页：地面元素样张 */

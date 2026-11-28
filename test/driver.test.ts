@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { createGameDriver, type GameEvent } from '@src/game/driver'
+import type { MapProps } from '@src/game/core/hex/props'
+import type { TileMap } from '@src/game/core/hex/tiles'
+import { createGameDriver, selectionOf, type GameEvent } from '@src/game/driver'
+import type { WorldView } from '@src/game/world/gameWorld'
 
 function makeDriver(startSeconds = 0) {
   const events: GameEvent[] = []
@@ -57,5 +61,57 @@ describe('游戏驱动层', () => {
 
     driver.select(second)
     expect(events.at(-1)).toEqual({ type: 'tile-selected', tile: null })
+  })
+
+  it('选中的是采集目标格：木头扣掉已采部分，并带上 gathering', () => {
+    const at: TileCoord = { col: 1, row: 0 }
+    const camp: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: (coord) => {
+        if (!sameCoord(coord, at) && !sameCoord(coord, camp)) return undefined
+        return sameCoord(coord, at)
+          ? { inside: true, terrain: 'forest', element: 'dense-forest' }
+          : { inside: true, terrain: 'flat' }
+      },
+      withoutElement: () => tiles,
+    }
+    const props: MapProps = {
+      trees: [{ ...at, wood: 30 }] as unknown as MapProps['trees'],
+      rocks: [],
+    }
+    const site = {
+      building: 'lumber-camp',
+      coord: camp,
+      startedAt: 0,
+      workers: [],
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      harvest: {
+        camp,
+        target: at,
+        remaining: 12,
+        stored: 8.7,
+        capacity: 400,
+        full: false,
+      },
+    }
+    const view = { tiles, props, fish: new Map(), sites: [site] } as unknown as WorldView
+
+    const selection = selectionOf(view, at)!
+    expect(selection.gathering).toBe(true)
+    expect(selection.resources.wood).toBe(12)
+    // 伐木场自己那一格不是目标格，但卡片要带库存 / 上限
+    expect(selectionOf(view, camp)?.gathering).toBeUndefined()
+    expect(selectionOf(view, camp)?.inventory).toEqual({
+      stored: 8,
+      capacity: 400,
+      full: false,
+    })
+
+    const idle = { ...view, sites: [] } as unknown as WorldView
+    const plain = selectionOf(idle, at)!
+    expect(plain.gathering).toBeUndefined()
+    expect(plain.resources.wood).toBe(30)
   })
 })

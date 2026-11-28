@@ -37,6 +37,20 @@ export interface TileResources {
   readonly fish: { readonly current: number; readonly cap: number }
 }
 
+/** 这一格的木头总量：所有树的 `wood` 相加 */
+export function tileWoodOf(props: MapProps, coord: TileCoord): number {
+  let wood = 0
+  for (const tree of props.trees) if (sameCoord(tree, coord)) wood += tree.wood
+  return wood
+}
+
+/** 去掉某一格的树：交回新的一份，石头与别的格照旧；本来就没树时交回同一个对象 */
+export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
+  const trees = props.trees.filter((tree) => !sameCoord(tree, coord))
+  if (trees.length === props.trees.length) return props
+  return { trees, rocks: props.rocks }
+}
+
 /** 这一格的资源合计：树出木头、石头出石头、水面格有鱼，没有就是 0 */
 export function tileResourcesOf(
   props: MapProps,
