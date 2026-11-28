@@ -100,8 +100,8 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* 时钟与日历之间的竖线 */
-.home_time-sep {
+/* 段之间的竖线 */
+.home_sep {
   width: 1px;
   height: 24px;
   margin: 0 12px;
@@ -115,6 +115,48 @@ button {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 时间栏下面的资源栏：图标 + 数值 + 趋势，与时间栏同高、间距同顶边距 */
+.home_res {
+  position: absolute;
+  top: 72px;
+  left: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.home_res-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home_res-icon {
+  display: inline-flex;
+}
+
+.home_res-value {
+  min-width: 5ch;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.home_res-trend {
+  display: inline-flex;
+  color: #a1a1aa;
 }
 
 .home_toolbar-group {

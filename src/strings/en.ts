@@ -160,6 +160,27 @@ export const en = {
     speed: (value: number) => `Speed ${value}×`,
   },
 
+  /** 时间栏下面的资源栏：木头 / 石头 / 食物 / 鱼 */
+  resources: {
+    /** 整段的读屏名 */
+    label: 'Resources',
+    /** 四项名字 */
+    name: {
+      wood: 'Wood',
+      stone: 'Stone',
+      food: 'Food',
+      fish: 'Fish',
+    },
+    /** 趋势词 */
+    trend: {
+      up: 'rising',
+      down: 'falling',
+      flat: 'steady',
+    },
+    /** 每段的读屏名，如 "Wood 1.20K, steady" */
+    itemAria: (name: string, value: string, trend: string) => `${name} ${value}, ${trend}`,
+  },
+
   /** 右下角地块信息卡：坐标 + 地形 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

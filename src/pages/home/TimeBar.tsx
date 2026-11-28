@@ -36,7 +36,7 @@ export function TimeBar(props: TimeBarProps) {
       >
         {props.name}
       </span>
-      <span class="home_time-sep" aria-hidden="true" />
+      <span class="home_sep" aria-hidden="true" />
       <span
         class="home_time-clock"
         title={strings.timeline.clock}
@@ -45,7 +45,7 @@ export function TimeBar(props: TimeBarProps) {
         <IconClock size={16} />
         <span class="home_time-value">{clockText()}</span>
       </span>
-      <span class="home_time-sep" aria-hidden="true" />
+      <span class="home_sep" aria-hidden="true" />
       <span
         class="home_time-date"
         title={strings.timeline.calendar}

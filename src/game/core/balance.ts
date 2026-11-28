@@ -14,6 +14,7 @@
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
+import type { ResourceStock } from '@src/game/core/resources'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 10 分钟 ——
 
@@ -93,3 +94,8 @@ export const LAKE_TILES = [20, 40] as const
 /** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */
 export const FLAT_SHARE_MIN = 0.25
 export const FLAT_SHARE_MAX = 0.32
+
+// —— 资源 ——
+
+/** 开局存量：木头 / 石头 / 食物 / 鱼 */
+export const DEFAULT_RESOURCES: ResourceStock = { wood: 20, stone: 0, food: 100, fish: 0 }

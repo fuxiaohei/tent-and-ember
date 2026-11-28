@@ -1,7 +1,8 @@
 /**
- * 图标原子：24×24 线性图标，描边走 `currentColor`。
+ * 图标原子：24×24 线性图标。
  *
- * 颜色不写死在这里 —— 由外层按钮的 `color` 给，图标本身不带上色。
+ * 工具 / 状态图标描边走 `currentColor`，颜色不写死在这里 —— 由外层按钮的 `color` 给；
+ * 资源图标（木头 / 石头 / 苹果 / 鱼）自带浅填充 + 深一档描边。
  */
 import type { JSX } from 'solid-js'
 
@@ -340,6 +341,85 @@ export function IconTent(props: IconProps) {
       <path d="M12 10 8.5 20" />
       <path d="M12 10l3.5 10" />
       <path d="M9.5 20h5" />
+    </IconBase>
+  )
+}
+
+/** 木头：两根叠着的圆木 */
+export function IconWood(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="3.5" y="12.5" width="17" height="7" rx="3.5" fill="#c99a63" stroke="#8c6239" stroke-width="1.5" />
+      <ellipse cx="7" cy="16" rx="2.2" ry="3.5" fill="#e2bd8b" stroke="#8c6239" stroke-width="1.5" />
+      <rect x="5.5" y="5" width="15" height="7" rx="3.5" fill="#d8ab72" stroke="#8c6239" stroke-width="1.5" />
+      <ellipse cx="9" cy="8.5" rx="2.2" ry="3.5" fill="#e8cd9e" stroke="#8c6239" stroke-width="1.5" />
+    </IconBase>
+  )
+}
+
+/** 石头：一块带切面的石头 */
+export function IconStone(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M3.5 16.5 6.5 8.5 12.5 5 19 8 20.5 16.5z" fill="#c4c8cc" stroke="#7d858c" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M6.5 8.5 11 12.5 20.5 16.5" stroke="#7d858c" stroke-width="1.5" stroke-linejoin="round" />
+    </IconBase>
+  )
+}
+
+/** 食物：苹果 */
+export function IconApple(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M12 8.2c-1.2-1.1-2.9-1.6-4.6-1.3C5 7.3 3.6 9.9 4 13c.4 3.3 2.3 6.6 4.3 7.5 1.3.6 2.2-.3 3.7-.3s2.4.9 3.7.3c2-.9 3.9-4.2 4.3-7.5.4-3.1-1-5.7-3.4-6.1-1.7-.3-3.4.2-4.6 1.3z"
+        fill="#e2635a"
+        stroke="#b03f34"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M12 8.2V5" stroke="#8c6239" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M12 5.6c1.4-1.9 3.2-2 3.9-1 .7 1-.8 2.5-2.4 2.5-.8 0-1.5-.6-1.5-1.5z" fill="#94b068" stroke="#5f7a42" stroke-width="1.2" stroke-linejoin="round" />
+    </IconBase>
+  )
+}
+
+/** 鱼 */
+export function IconFish(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M3 12c2.8-4 6.6-5.2 9.8-4.3 2.3.7 4 2.2 5.4 4.3-1.4 2.1-3.1 3.6-5.4 4.3-3.2.9-7-.3-9.8-4.3z" fill="#8fc0dc" stroke="#3d6d8c" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M18.2 12 22 8.6v6.8z" fill="#8fc0dc" stroke="#3d6d8c" stroke-width="1.5" stroke-linejoin="round" />
+      <circle cx="7.5" cy="10.8" r="1" fill="#2c4a5e" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 趋势升 */
+export function IconTrendUp(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 19V6" />
+      <polyline points="6.5 11.5 12 6 17.5 11.5" />
+    </IconBase>
+  )
+}
+
+/** 趋势平 */
+export function IconTrendFlat(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M5 12h14" />
+    </IconBase>
+  )
+}
+
+/** 趋势降 */
+export function IconTrendDown(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 5v13" />
+      <polyline points="6.5 12.5 12 18 17.5 12.5" />
     </IconBase>
   )
 }

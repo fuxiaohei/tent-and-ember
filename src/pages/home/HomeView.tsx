@@ -16,6 +16,7 @@ import {
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mapNameOf } from '@src/game/core/mapName'
+import { resourceStockOf } from '@src/game/core/resources'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -36,6 +37,7 @@ import { BuildDock } from '@src/pages/home/BuildDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
+import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
 import { IconAlert } from '@src/ui/icons'
@@ -87,10 +89,13 @@ export function HomeView() {
   const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
+  const query = new URLSearchParams(window.location.search)
   // `?seed=123` / `?seed=cove` 覆盖默认种子；刷新就换一张图
-  const seed = resolveSeed(new URLSearchParams(window.location.search).get('seed'))
+  const seed = resolveSeed(query.get('seed'))
   /** 时间栏开头的地图名字：只由 seed 派生 */
   const mapName = mapNameOf(seed)
+  /** 资源存量：`?resource=1000` 把四项都设成 1000 */
+  const stock = resourceStockOf(query.get('resource'))
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -258,6 +263,8 @@ export function HomeView() {
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
         <TimeBar name={mapName} clock={clock()} calendar={date()} />
+        {/* 1 小时前还是同一份存量：资源还没开始变，趋势全持平 */}
+        <ResourceBar stock={stock} past={stock} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}
