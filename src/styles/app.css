@@ -525,6 +525,48 @@ button {
   gap: 5px;
 }
 
+/* 营地仓储：合计一行（summary），展开是按资源种类排的两列明细 */
+.home_tile-storage > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.home_tile-storage > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 展开箭头：收着朝右、展开朝下 */
+.home_tile-storage > summary .home_tile-key::after {
+  display: inline-block;
+  margin-left: 6px;
+  color: #b4b4bb;
+  content: '▸';
+  transition: transform 0.15s ease;
+}
+
+.home_tile-storage[open] > summary .home_tile-key::after {
+  transform: rotate(90deg);
+}
+
+.home_tile-stock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 14px;
+  margin-top: 7px;
+}
+
+.home_tile-stock-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.home_tile-stock-icon {
+  display: inline-flex;
+  color: #8a8a8a;
+}
+
 /* 居民这一块：标题一行，下面头像 + 名字两列排 */
 .home_tile-block {
   display: flex;

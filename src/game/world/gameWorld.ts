@@ -13,7 +13,12 @@ import {
   type BuildSite,
   type SiteStage,
 } from '@src/game/core/construction'
-import { LUMBER_CAPACITY, type PopulationCount } from '@src/game/core/balance'
+import {
+  DEFAULT_RESOURCES,
+  LUMBER_CAPACITY,
+  STORAGE_CAPACITY,
+  type PopulationCount,
+} from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
   clockAt,
@@ -21,6 +26,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { sameCoord, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { isHarvestFull, type LumberHarvest } from '@src/game/core/hex/harvest'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
@@ -29,8 +35,10 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
+import type { ResourceStock } from '@src/game/core/resources'
 import { campSpots, villagersOutAt, type Villager } from '@src/game/core/villagers'
 import {
+  Carts,
   Fish,
   Grid,
   Harvests,
@@ -38,6 +46,7 @@ import {
   Props,
   Roads,
   Sites,
+  Storage,
   Tiles,
   Time,
   Villagers,
@@ -61,6 +70,15 @@ export interface HarvestView {
   readonly full: boolean
 }
 
+/** 推车走到哪儿：世界算好进度，场景只管按它插值 */
+export interface CartView {
+  readonly load: number
+  /** 当前这一段走了多少，0~1 */
+  readonly phase: number
+  /** true = 卸完货往回走 */
+  readonly returning: boolean
+}
+
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
 export interface SiteView extends BuildSite {
   readonly stage: SiteStage
@@ -70,6 +88,8 @@ export interface SiteView extends BuildSite {
   readonly working: boolean
   /** 建成的伐木场带采集读值；别的建筑没有 */
   readonly harvest?: HarvestView
+  /** 有车在路上的伐木场带这一项；场景按它摆推车的人 */
+  readonly cart?: CartView
 }
 
 /** 世界快照：HUD / 场景只读这一份 */
@@ -100,6 +120,12 @@ export interface WorldView {
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
   readonly villagersOut: boolean
+  /** 镇上仓储的现量 */
+  readonly storage: ResourceStock
+  /** 1 游戏小时前的仓储：资源栏趋势用 */
+  readonly storagePast: ResourceStock
+  /** 仓储上限（四种合计） */
+  readonly storageCapacity: number
 }
 
 export interface GameWorldOptions {
@@ -109,6 +135,8 @@ export interface GameWorldOptions {
   readonly seed?: number
   /** 开局游戏秒数，缺省 0 */
   readonly startSeconds?: number
+  /** 开局仓储，缺省 `DEFAULT_RESOURCES`（`?resource=` 从这里进来） */
+  readonly resources?: ResourceStock
 }
 
 export interface GameWorld {
@@ -151,6 +179,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
       [Harvests, [] as readonly LumberHarvest[]],
+      [
+        Storage,
+        {
+          stock: options.resources ?? DEFAULT_RESOURCES,
+          past: options.resources ?? DEFAULT_RESOURCES,
+          sampledAt: options.startSeconds ?? 0,
+        },
+      ],
+      [Carts, [] as readonly CartTrip[]],
       [Villagers, NO_VILLAGERS],
     ],
     services: [[HostInput, input]],
@@ -166,6 +203,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
   let cachedHarvests: readonly LumberHarvest[] | null = null
+  let cachedStore: { readonly stock: ResourceStock; readonly past: ResourceStock } | null = null
+  let cachedCarts: readonly CartTrip[] | null = null
   let cachedSpotTiles: TileMap | null = null
   /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly TileCoord[] = NO_SPOTS
@@ -183,6 +222,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const roads = required(Roads)
       const villagers = required(Villagers)
       const harvests = required(Harvests)
+      const store = required(Storage)
+      const carts = required(Carts)
       if (
         cached !== null &&
         cached.seconds === time.seconds &&
@@ -194,11 +235,16 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedSites === sites &&
         cachedRoads === roads &&
         cachedVillagers === villagers &&
-        cachedHarvests === harvests
+        cachedHarvests === harvests &&
+        cachedStore?.stock === store.stock &&
+        cachedStore?.past === store.past &&
+        cachedCarts === carts
       )
         return cached
       cachedRoads = roads
       cachedHarvests = harvests
+      cachedStore = store
+      cachedCarts = carts
       const spotsStale =
         villagers !== cachedVillagers || sites !== cachedSites || tiles !== cachedSpotTiles
       cachedSites = sites
@@ -220,6 +266,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
+          const trip = carts.find((state) => sameCoord(state.camp, site.coord))
+          const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
           return {
             ...site,
             stage,
@@ -227,6 +275,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             working:
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest) }),
+            ...(trip === undefined || progress === null
+              ? {}
+              : { cart: { load: trip.load, ...progress } }),
           }
         }),
         roads,
@@ -238,6 +289,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },
         villagersOut: villagersOutAt(clock.hours),
+        storage: store.stock,
+        storagePast: store.past,
+        storageCapacity: STORAGE_CAPACITY,
       }
       return cached
     },

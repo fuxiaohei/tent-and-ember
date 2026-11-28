@@ -10,9 +10,15 @@ import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
-import { formatResource } from '@src/game/core/resources'
+import { RESOURCE_KINDS, formatResource, type ResourceStock } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconFish, IconStone, IconTrendDown, IconWood } from '@src/ui/icons'
+import {
+  IconApple,
+  IconFish,
+  IconStone,
+  IconTrendDown,
+  IconWood,
+} from '@src/ui/icons'
 import { VillagerAvatar } from './VillagerAvatar'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
@@ -65,6 +71,26 @@ interface TileInfoProps {
   readonly gathering?: boolean
   /** 这一格是伐木场：自己的库存 / 上限 */
   readonly inventory?: { readonly stored: number; readonly capacity: number; readonly full: boolean }
+  /** 这一格是基础营地：镇上仓储的合计 / 上限与分类明细 */
+  readonly storage?: {
+    readonly total: number
+    readonly capacity: number
+    readonly stock: ResourceStock
+  }
+}
+
+/** 一种资源的图标：地块卡与资源栏用同一套 */
+function kindIcon(kind: (typeof RESOURCE_KINDS)[number], size: number): JSX.Element {
+  switch (kind) {
+    case 'wood':
+      return <IconWood size={size} />
+    case 'stone':
+      return <IconStone size={size} />
+    case 'food':
+      return <IconApple size={size} />
+    case 'fish':
+      return <IconFish size={size} />
+  }
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -116,6 +142,38 @@ export function TileInfoCard(props: TileInfoProps) {
               {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
             </span>
           </div>
+        )}
+      </Show>
+      {/* 营地仓储：合计一行，展开看每种资源各多少 */}
+      <Show when={props.storage}>
+        {(storage) => (
+          <details class="home_tile-storage">
+            <summary
+              class="home_tile-row home_tile-storage-row"
+              aria-label={strings.tile.storageValue(storage().total, storage().capacity)}
+            >
+              <span class="home_tile-key">{strings.tile.storage}</span>
+              <span class="home_tile-value">
+                {strings.tile.storageValue(storage().total, storage().capacity)}
+              </span>
+            </summary>
+            <div class="home_tile-stock">
+              <For each={RESOURCE_KINDS}>
+                {(kind) => (
+                  <span
+                    class="home_tile-stock-item"
+                    aria-label={strings.tile.storageAria(
+                      strings.resources.name[kind],
+                      formatResource(storage().stock[kind]),
+                    )}
+                  >
+                    <span class="home_tile-stock-icon">{kindIcon(kind, 14)}</span>
+                    <span class="home_tile-value">{formatResource(storage().stock[kind])}</span>
+                  </span>
+                )}
+              </For>
+            </div>
+          </details>
         )}
       </Show>
       <Show when={props.gathering}>

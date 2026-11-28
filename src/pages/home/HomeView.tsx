@@ -5,6 +5,7 @@
 import { Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import {
   DEFAULT_POPULATION,
+  DEFAULT_RESOURCES,
   START_GAME_SECONDS,
   type PopulationCount,
 } from '@src/game/core/balance'
@@ -20,7 +21,7 @@ import {
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mapNameOf } from '@src/game/core/mapName'
-import { resourceStockOf } from '@src/game/core/resources'
+import { resourceStockOf, type ResourceStock } from '@src/game/core/resources'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -115,8 +116,10 @@ export function HomeView() {
   const seed = resolveSeed(query.get('seed'))
   /** 时间栏开头的地图名字：只由 seed 派生 */
   const mapName = mapNameOf(seed)
-  /** 资源存量：`?resource=1000` 把四项都设成 1000 */
-  const stock = resourceStockOf(query.get('resource'))
+  /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
+  const initialStock = resourceStockOf(query.get('resource'))
+  const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
+  const [past, setPast] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -124,6 +127,10 @@ export function HomeView() {
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
   let lastVillagers: readonly Villager[] | null = null
+  /** 上一帧报给资源栏的仓储：变了才刷信号 */
+  let lastStock: ResourceStock | null = null
+  /** 上一帧的木头存量：涨了就是送车到了，在营地上方弹一条 */
+  let shownWood = 0
   /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
   const woodShown = new Map<string, number>()
   /** 用户点掉的满仓提示：这一座不再重挂（满仓不会自己变回去） */
@@ -204,6 +211,18 @@ export function HomeView() {
       pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
+    // 资源栏：仓储换了引用才刷；木头涨了说明有车到了营地
+    if (view.storage !== lastStock) {
+      lastStock = view.storage
+      setStock(view.storage)
+      setPast(view.storagePast)
+      const grown = Math.round(view.storage.wood) - Math.round(shownWood)
+      const camp = view.sites.find((site) => site.building === 'base-camp')
+      if (grown > 0 && camp !== undefined && shownWood > 0) {
+        showBubble('wood', `+${grown}`, strings.cart.deliveredAria(grown), camp.coord)
+      }
+      shownWood = view.storage.wood
+    }
     const pop = view.population
     const shownPop = population()
     if (
@@ -238,6 +257,12 @@ export function HomeView() {
         if (bubble() === null && !fullDismissed.has(key)) {
           showBubble('full', strings.harvest.full, strings.harvest.fullAria, site.coord, true)
         }
+        continue
+      }
+      // 不再满仓：把还挂着的那条常驻提示收掉，免得一直停在场上
+      const open = bubble()
+      if (open !== null && open.kind === 'full' && sameCoord(open.coord, site.coord)) {
+        setBubble(null)
         continue
       }
       if (bubble() === null && shownLevel !== undefined && level > shownLevel) {
@@ -288,11 +313,16 @@ export function HomeView() {
       startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,
       onFrame: handleFrame,
+      resources: initialStock,
     })
     driver = created
     const initial = created.view()
     setClock(initial.clock)
     setSpeed(initial.speed)
+    lastStock = initial.storage
+    shownWood = initial.storage.wood
+    setStock(initial.storage)
+    setPast(initial.storagePast)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || placing() === null) return
@@ -365,8 +395,7 @@ export function HomeView() {
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
         <TimeBar name={mapName} clock={clock()} calendar={date()} />
-        {/* 1 小时前还是同一份存量：资源还没开始变，趋势全持平 */}
-        <ResourceBar stock={stock} past={stock} />
+        <ResourceBar stock={stock()} past={past()} />
         <PopulationBar count={population()} />
         <HomeToolbar
           mode={mode()}
@@ -403,6 +432,7 @@ export function HomeView() {
               job={info().job}
               gathering={info().gathering}
               inventory={info().inventory}
+              storage={info().storage}
             />
           )}
         </Show>

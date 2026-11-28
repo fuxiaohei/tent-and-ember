@@ -159,3 +159,11 @@ export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
 /** 每采到这么多点木头弹一次「木头 +4」 */
 export const LUMBER_BUBBLE_POINTS = 4
+
+// —— 伐木场上交 ——
+
+/** 一车装多少点：伐木场存够这么多就派车送去营地 */
+export const LUMBER_CART_LOAD = 20
+
+/** 镇上仓储的上限：四种资源合计 */
+export const STORAGE_CAPACITY = 2000

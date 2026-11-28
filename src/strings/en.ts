@@ -234,6 +234,12 @@ export const en = {
     inventory: 'Inventory',
     /** 库存读值，如 "12/400" */
     inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
+    /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
+    storage: 'Inventory',
+    /** 仓储读值，如 "120/2000" */
+    storageValue: (total: number, capacity: number) => `${total}/${capacity}`,
+    /** 仓储明细的读屏名 */
+    storageAria: (name: string, value: string) => `${name}: ${value}`,
     /** 采集中的格子：状态行 */
     status: 'Status',
     /** 正在被伐木场采 */
@@ -248,6 +254,12 @@ export const en = {
       'many-stones': 'Many stones',
       'few-stones': 'Few stones',
     } satisfies Record<GroundElement, string>,
+  },
+
+  /** 伐木场上交：到营地那一刻的气泡 */
+  cart: {
+    /** 送到的读屏名，图标与数字拼不成句子 */
+    deliveredAria: (amount: number) => `Wood delivered: ${amount}`,
   },
 
   /** 伐木场采集：地块卡与头顶气泡 */

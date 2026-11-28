@@ -43,6 +43,35 @@ function parseResource(raw: string | null | undefined): number | null {
   return Number.isSafeInteger(value) ? value : null
 }
 
+/** 仓储合计：四种资源相加（镇上仓储的容量按合计算） */
+export function storageTotal(stock: ResourceStock): number {
+  return RESOURCE_KINDS.reduce((total, kind) => total + stock[kind], 0)
+}
+
+/** 放一份资源进仓储的结果：放进去多少，剩下多少被容量夹掉 */
+export interface StoreResult {
+  readonly stock: ResourceStock
+  /** 真正放进去的量：`amount` 减去被容量夹掉的部分 */
+  readonly accepted: number
+}
+
+/**
+ * 往仓储里放一份资源：合计容不下就只放剩下的那点，`accepted` 交回真正放进去的量。
+ * 一点都放不进去时交回同一份 `stock`（世界按引用判断要不要写回）。
+ */
+export function storeResource(
+  stock: ResourceStock,
+  kind: ResourceKind,
+  amount: number,
+  capacity: number,
+): StoreResult {
+  if (!(amount > 0)) return { stock, accepted: 0 }
+  const free = Math.max(0, capacity - storageTotal(stock))
+  const accepted = Math.min(amount, free)
+  if (!(accepted > 0)) return { stock, accepted: 0 }
+  return { stock: { ...stock, [kind]: stock[kind] + accepted }, accepted }
+}
+
 /** 千进档：K / M / G / T / P，P 收尾 —— 安全整数范围内不会溢出 */
 const FORMAT_UNITS = ['K', 'M', 'G', 'T', 'P'] as const
 

@@ -1,0 +1,74 @@
+/**
+ * 伐木场上交：一车 20 点木头，白天由伐木场送到基础营地。
+ *
+ * 一趟车在世界上只有三个时刻（出发 / 到营地 / 回到场里），走位由渲染层按同一份时刻插值，
+ * 所以暂停、倍率、切后台回来都不会和画面对不上。全是纯函数。
+ */
+import {
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
+import type { TileCoord } from '@src/game/core/hex/coords'
+
+/** 在途的一车：从哪座场出发、装了多少、三个时刻 */
+export interface CartTrip {
+  readonly camp: TileCoord
+  readonly load: number
+  readonly departAt: number
+  readonly arriveAt: number
+  /** 卸完货走回场里的时刻 */
+  readonly backAt: number
+  /** 已经结算过：同一车不会加两次 */
+  readonly delivered: boolean
+}
+
+/** 仓储趋势的采样间隔：每过一个游戏小时把现量抄进 `past` */
+export const STORAGE_TREND_GAME_SECONDS = 60 * 60
+
+/** 走一格要多少游戏秒：与工人到岗同一套刻度（赶路按倍数加快） */
+export function cartTravelSeconds(edges: number): number {
+  const steps = Math.max(1, edges)
+  return (steps * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+}
+
+/** 发车：记下三个时刻，`now` 是发车那一刻的游戏秒 */
+export function startCartTrip(
+  camp: TileCoord,
+  load: number,
+  now: number,
+  edges: number,
+): CartTrip {
+  const travel = cartTravelSeconds(edges)
+  const arriveAt = now + travel
+  return {
+    camp,
+    load,
+    departAt: now,
+    arriveAt,
+    backAt: arriveAt + travel,
+    delivered: false,
+  }
+}
+
+/**
+ * 这一趟走到哪一步：
+ * 去程返回 `returning: false` 与 0~1 的进度；回程返回 `returning: true`。
+ * 还没出发或者已经回到场里交出 `null`。
+ */
+export function cartProgressAt(
+  trip: CartTrip,
+  now: number,
+): { readonly phase: number; readonly returning: boolean } | null {
+  if (now < trip.departAt) return null
+  if (now < trip.arriveAt) {
+    const span = trip.arriveAt - trip.departAt
+    const phase = span > 0 ? (now - trip.departAt) / span : 1
+    return { phase: Math.min(1, Math.max(0, phase)), returning: false }
+  }
+  if (now < trip.backAt) {
+    const span = trip.backAt - trip.arriveAt
+    const phase = span > 0 ? (now - trip.arriveAt) / span : 1
+    return { phase: Math.min(1, Math.max(0, phase)), returning: true }
+  }
+  return null
+}

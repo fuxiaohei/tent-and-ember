@@ -23,6 +23,7 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { roadPath, type RoadLink } from '@src/game/core/hex/roads'
+import { buildVillagerCart, type VillagerCart } from '@src/game/models/villager/villagerCart'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -83,6 +84,12 @@ export interface WorkSite {
     readonly target: TileCoord | null
     readonly full: boolean
   }
+  /** 有车在路上：第二个工人推车往返营地，进度由世界算 */
+  readonly cart?: {
+    readonly load: number
+    readonly phase: number
+    readonly returning: boolean
+  }
 }
 
 export interface VillagerLayer {
@@ -129,6 +136,7 @@ interface Walker {
     | 'gone'
     | 'toChop'
     | 'chop'
+    | 'cart'
   /** 站着的格子：在屋里时为 null */
   at: TileCoord | null
   /** 走到空位后站在哪儿；回门口时为 null */
@@ -154,6 +162,8 @@ interface Walker {
   tool: BufferGeometry | null
   /** 这一趟去砍哪一格（null = 正在走回去收工） */
   harvest: TileCoord | null
+  /** 推车的几何：发车时挂上、回到场里摘掉 */
+  cart: VillagerCart | null
   /** 正在往回走：收工路上不再重算路线，免得每帧把一段路重置 */
   returning: boolean
 }
@@ -302,13 +312,16 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return geometry
     }
     const yaw = slotOffset(villager.id, villager.seed).yaw
+    // 朝向只挂在 group 上：`mountVillager` 的 yaw 是给素材页那种不带 group 旋转的用法留的，
+    // 这里再传一次会与逐帧写的 group.rotation 叠成两倍
     const mounted = mountVillager(
       group,
       buildVillagerGeometry(villagerRecipe(villager.seed)),
       bodyMaterial,
       shadowMaterial,
-      { track, yaw },
+      { track },
     )
+    group.rotation.y = yaw
     return {
       id: villager.id,
       seed: villager.seed,
@@ -336,6 +349,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       tool: null,
       harvest: null,
       returning: false,
+      cart: null,
     }
   }
 
@@ -354,6 +368,38 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.tool = geometry
     walker.geometries.push(geometry)
     walker.mounted.setTool(geometry)
+  }
+
+  /** 给推车的人挂上车；几何只有一份，摘下来时才释放 */
+  const attachCart = (walker: Walker): void => {
+    if (walker.cart !== null) return
+    const cart = buildVillagerCart()
+    walker.cart = cart
+    walker.geometries.push(cart.body, cart.shadow)
+    walker.mounted.setCart(cart)
+    walker.mounted.setAction('cart')
+  }
+
+  /** 发车：撂下锤子挂上车，位置由 `advance` 按世界给的进度摆 */
+  const beginCart = (walker: Walker): void => {
+    swapTool(walker, null)
+    attachCart(walker)
+    walker.mode = 'cart'
+    walker.at = null
+    walker.route = []
+    walker.group.visible = true
+  }
+
+  /** 车回到场里：把车摘掉并释放 */
+  const detachCart = (walker: Walker): void => {
+    if (walker.cart === null) return
+    walker.mounted.setCart(null)
+    for (const geometry of [walker.cart.body, walker.cart.shadow]) {
+      const index = walker.geometries.indexOf(geometry)
+      if (index >= 0) walker.geometries.splice(index, 1)
+      geometry.dispose()
+    }
+    walker.cart = null
   }
 
   /** 更新门口：营地那一格的格心与门朝向（单位向量） */
@@ -484,6 +530,65 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const x = center.x + (dx / length) * SITE_EXIT_RADIUS
     const z = center.z + (dz / length) * SITE_EXIT_RADIUS
     return { x, z, yaw: Math.atan2(dx, dz) }
+  }
+
+  /** 推车路线：场子边缘 → 沿路 → 营地边缘，折线按格心连；路网 / 坐标变了才重算 */
+  const cartPaths = new Map<string, readonly { readonly x: number; readonly z: number }[]>()
+
+  const pathOf = (
+    camp: TileCoord,
+    base: TileCoord,
+  ): readonly { readonly x: number; readonly z: number }[] => {
+    const key = `${camp.col},${camp.row}|${base.col},${base.row}`
+    const cached = cartPaths.get(key)
+    if (cached !== undefined) return cached
+    const route = roadPath(camp, base, roads)
+    const walk = route.length > 0 ? route : shortestWalk(camp, [base], tiles)
+    const line = walk.length > 0 ? walk : [camp, base]
+    const start = leaveSitePoint(camp, centerOf(base))
+    const end = leaveSitePoint(base, centerOf(camp))
+    const middle = line.slice(1, -1).map((coord) => centerOf(coord))
+    const points = [{ x: start.x, z: start.z }, ...middle, { x: end.x, z: end.z }]
+    cartPaths.set(key, points)
+    return points
+  }
+
+  /** 折线上 `t` 处的位置与朝向（0 = 场子，1 = 营地） */
+  const pathPointAt = (
+    points: readonly { readonly x: number; readonly z: number }[],
+    t: number,
+  ): { readonly x: number; readonly z: number; readonly yaw: number } => {
+    if (points.length < 2) {
+      const only = points[0] ?? { x: 0, z: 0 }
+      return { x: only.x, z: only.z, yaw: 0 }
+    }
+    const lengths: number[] = []
+    let total = 0
+    for (let index = 1; index < points.length; index++) {
+      const length = Math.hypot(
+        points[index]!.x - points[index - 1]!.x,
+        points[index]!.z - points[index - 1]!.z,
+      )
+      lengths.push(length)
+      total += length
+    }
+    let remaining = Math.min(1, Math.max(0, t)) * total
+    for (let index = 0; index < lengths.length; index++) {
+      const length = lengths[index]!
+      if (remaining <= length || index === lengths.length - 1) {
+        const a = points[index]!
+        const b = points[index + 1]!
+        const ratio = length > 0 ? Math.min(1, remaining / length) : 0
+        return {
+          x: a.x + (b.x - a.x) * ratio,
+          z: a.z + (b.z - a.z) * ratio,
+          yaw: Math.atan2(b.x - a.x, b.z - a.z),
+        }
+      }
+      remaining -= length
+    }
+    const last = points[points.length - 1]!
+    return { x: last.x, z: last.z, yaw: 0 }
   }
 
   /** 目标格里的树：用来挑一棵来砍，站位与朝向都对着它 */
@@ -631,7 +736,20 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       const harvest = site.harvest
       const target = harvest?.target ?? null
       const working = out && target !== null && harvest?.full !== true
-      const picked = harvestVillager(villagers, coord)?.id === villager.id
+      const harvester = harvestVillager(villagers, coord)
+      const picked = harvester?.id === villager.id
+      // 两个工人里不砍树的那一个推车；只有一个人手时没人送
+      const carrier = harvester !== null && !picked && crew.length >= 2
+      if (site.cart !== undefined && carrier) {
+        if (walker.mode !== 'cart') beginCart(walker)
+        return
+      }
+      if (walker.mode === 'cart') {
+        // 车回到场里了：撂下车，走一步进屋
+        detachCart(walker)
+        beginEnter(walker)
+        return
+      }
       if (picked && working && target !== null) {
         // 这一格砍完 / 换到下一格：从脚下重新算路，不回家
         const already = walker.mode === 'toChop' || walker.mode === 'chop'
@@ -728,6 +846,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
     setRoads(next: readonly RoadLink[]): void {
       roads = next
+      cartPaths.clear()
     },
 
     setProps(next: MapProps): void {
@@ -763,6 +882,35 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             walker.mounted.pose(clock + walker.phase)
             continue
           }
+        }
+
+        // 推车的人：位置与朝向全按世界给的进度摆，场景不自己计时
+        if (walker.mode === 'cart') {
+          const site = siteOf(walker.workplace)
+          const base = sites.find(
+            (candidate) =>
+              candidate.building === 'base-camp' && candidate.stage === 'finished',
+          )
+          const cart = site?.cart
+          if (site === undefined || base === undefined || cart === undefined) {
+            detachCart(walker)
+            walker.mode = 'hidden'
+            walker.group.visible = false
+            continue
+          }
+          const point = pathPointAt(
+            pathOf(site.coord, base.coord),
+            cart.returning ? 1 - cart.phase : cart.phase,
+          )
+          walker.x = point.x
+          walker.z = point.z
+          walker.yaw = cart.returning ? point.yaw + Math.PI : point.yaw
+          walker.group.position.set(walker.x, 0, walker.z)
+          walker.group.rotation.y = walker.yaw
+          walker.group.visible = true
+          visible = true
+          walker.mounted.pose(clock + walker.phase)
+          continue
         }
 
         if (walker.mode === 'chop') {

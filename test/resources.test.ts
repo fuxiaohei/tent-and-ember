@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RESOURCES } from '@src/game/core/balance'
-import { formatResource, resourceStockOf, trendOf } from '@src/game/core/resources'
+import {
+  formatResource,
+  resourceStockOf,
+  storageTotal,
+  storeResource,
+  trendOf,
+} from '@src/game/core/resources'
 
 describe('资源', () => {
   it('不传参数得到默认存量：木 20 / 石 0 / 食 100 / 鱼 0', () => {
@@ -16,6 +22,32 @@ describe('资源', () => {
     for (const raw of ['', '-5', '1.5', 'abc', ' 1000', '99999999999999999999']) {
       expect(resourceStockOf(raw)).toEqual(DEFAULT_RESOURCES)
     }
+  })
+
+  it('仓储合计按四种相加；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
+    const stock = { wood: 100, stone: 0, food: 100, fish: 0 }
+    expect(storageTotal(stock)).toBe(200)
+
+    const normal = storeResource(stock, 'wood', 20, 2000)
+    expect(normal.stock.wood).toBe(120)
+    expect(normal.accepted).toBe(20)
+    // 别的种类不动
+    expect(normal.stock.stone).toBe(0)
+    expect(normal.stock.food).toBe(100)
+
+    // 只剩 5 格：只放 5，交回 5
+    const tight = storeResource(stock, 'wood', 20, 205)
+    expect(tight.stock.wood).toBe(105)
+    expect(tight.accepted).toBe(5)
+
+    // 一点都放不进去：同一份对象，不用写回世界
+    const full = storeResource(stock, 'wood', 20, 200)
+    expect(full.stock).toBe(stock)
+    expect(full.accepted).toBe(0)
+
+    // 非正数不当增加
+    expect(storeResource(stock, 'wood', 0, 2000).stock).toBe(stock)
+    expect(storeResource(stock, 'wood', -5, 2000).accepted).toBe(0)
   })
 
   it('趋势按 1 小时内的变化判方向，差值 0 是平', () => {

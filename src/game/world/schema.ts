@@ -9,9 +9,11 @@ import type { GameSpeed } from '@src/game/core/gameTime'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { LumberHarvest } from '@src/game/core/hex/harvest'
+import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import type { ResourceStock } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
@@ -34,6 +36,18 @@ export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 
 /** 每座建成的伐木场一条采集状态 */
 export const Harvests = Resource<readonly LumberHarvest[]>()('Game/Harvests')
+
+/** 镇上仓储：现量 + 1 游戏小时前那一份（资源栏趋势）+ 上次采样时刻 */
+export interface StoreState {
+  readonly stock: ResourceStock
+  readonly past: ResourceStock
+  readonly sampledAt: number
+}
+
+export const Storage = Resource<StoreState>()('Game/Storage')
+
+/** 在途的运货推车：每座伐木场同时最多一趟 */
+export const Carts = Resource<readonly CartTrip[]>()('Game/Carts')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')

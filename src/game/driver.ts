@@ -24,6 +24,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
+import { storageTotal, type ResourceStock } from '@src/game/core/resources'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
@@ -51,6 +52,12 @@ export interface TileSelection {
   readonly gathering?: boolean
   /** 这一格是伐木场：自己的库存 / 上限 */
   readonly inventory?: { readonly stored: number; readonly capacity: number; readonly full: boolean }
+  /** 这一格是基础营地：镇上仓储的合计 / 上限与分类明细 */
+  readonly storage?: {
+    readonly total: number
+    readonly capacity: number
+    readonly stock: ResourceStock
+  }
   /** 这一格的资源合计 */
   readonly resources: TileResources
 }
@@ -76,6 +83,8 @@ export interface GameDriverOptions {
   readonly seed?: number
   /** 开局游戏秒数，缺省 0 */
   readonly startSeconds?: number
+  /** 开局仓储，缺省是默认资源表（`?resource=` 从这里进来） */
+  readonly resources?: ResourceStock
   /** 事件流：游戏 + 场景输入 */
   readonly onEvent?: (event: GameEvent) => void
   /**
@@ -159,6 +168,15 @@ export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | 
             full: site.harvest.full,
           },
         }),
+    ...(site?.building !== 'base-camp'
+      ? {}
+      : {
+          storage: {
+            total: storageTotal(view.storage),
+            capacity: view.storageCapacity,
+            stock: view.storage,
+          },
+        }),
     // 采到的那部分已经从树上扣走：卡片显示目标格还剩多少
     resources: gathering
       ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
@@ -171,6 +189,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     frame: options.frame,
     seed: options.seed,
     startSeconds: options.startSeconds,
+    resources: options.resources,
   })
   const emit = (event: GameEvent): void => {
     options.onEvent?.(event)
@@ -227,6 +246,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.resources.fish.current,
           tile.gathering === true ? 1 : 0,
           tile.inventory?.stored ?? -1,
+          tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
         ].join('|')
 

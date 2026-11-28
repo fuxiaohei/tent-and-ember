@@ -3,18 +3,32 @@
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
+  LUMBER_CART_LOAD,
+  STORAGE_CAPACITY,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { buildBlock, coverageRadiusOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
-import { advanceGameSeconds } from '@src/game/core/gameTime'
+import { advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
+import {
+  STORAGE_TREND_GAME_SECONDS,
+  startCartTrip,
+  type CartTrip,
+} from '@src/game/core/hex/delivery'
 import { recoverFish } from '@src/game/core/hex/fish'
 import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
 import { gatherWood, type LumberHarvest } from '@src/game/core/hex/harvest'
 import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
 import { shortestWalk } from '@src/game/core/hex/reach'
-import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
+import { storageTotal, storeResource } from '@src/game/core/resources'
 import {
+  idleVillagers,
+  villagersAt,
+  villagersOutAt,
+  type Villager,
+} from '@src/game/core/villagers'
+import {
+  Carts,
   Fish,
   Grid,
   Harvests,
@@ -22,6 +36,7 @@ import {
   Props,
   Roads,
   Sites,
+  Storage,
   Tiles,
   Time,
   Villagers,
@@ -279,6 +294,98 @@ export const harvestWood = System(
   },
 )
 
+/**
+ * 上交：伐木场攒够一车就派车去基础营地，到了把木头加进镇上仓储。
+ *
+ * 三个时刻（出发 / 到营地 / 回到场里）都记在游戏秒上，画面按同一份时刻插值。
+ * 发车时先扣场里的存量（记作在途），营地塞不下的部分在结算那一 tick 退回场里。
+ */
+export const deliverWood = System(
+  'Game/DeliverWood',
+  {
+    resources: {
+      sites: readResource(Sites),
+      harvests: writeResource(Harvests),
+      carts: writeResource(Carts),
+      storage: writeResource(Storage),
+      roads: readResource(Roads),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const store = resources.storage.get()
+    const harvests = resources.harvests.get()
+    const carts = resources.carts.get()
+    const base = sites.find(
+      (site) => site.building === 'base-camp' && stageAt(site, now) === 'finished',
+    )
+
+    let stock = store.stock
+    let past = store.past
+    let sampledAt = store.sampledAt
+    // 趋势：每过一个游戏小时抄一份现量给「1 小时前 → 现在」用
+    if (now - sampledAt >= STORAGE_TREND_GAME_SECONDS) {
+      past = stock
+      sampledAt = now
+    }
+
+    let nextHarvests = harvests
+    let nextCarts: CartTrip[] = []
+    let cartsChanged = false
+    for (const trip of carts) {
+      let settled = trip
+      if (!trip.delivered && now >= trip.arriveAt) {
+        const result = storeResource(stock, 'wood', trip.load, STORAGE_CAPACITY)
+        stock = result.stock
+        const leftover = trip.load - result.accepted
+        if (leftover > 0) {
+          // 营地塞不下：剩下的原样退回这座场里，不丢
+          nextHarvests = nextHarvests.map((harvest) =>
+            sameCoord(harvest.camp, trip.camp)
+              ? { ...harvest, stored: harvest.stored + leftover }
+              : harvest,
+          )
+        }
+        settled = { ...trip, delivered: true }
+        cartsChanged = true
+      }
+      if (now < settled.backAt) nextCarts.push(settled)
+      else cartsChanged = true
+    }
+
+    const out = villagersOutAt(clockAt(now).hours)
+    if (base !== undefined && out) {
+      const roads = resources.roads.get()
+      for (const harvest of nextHarvests) {
+        if (harvest.stored < LUMBER_CART_LOAD) continue
+        if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
+        if (storageTotal(stock) + LUMBER_CART_LOAD > STORAGE_CAPACITY) continue
+        const route = roadPath(harvest.camp, base.coord, roads)
+        const edges =
+          route.length > 1 ? route.length - 1 : hexDistance(harvest.camp, base.coord)
+        nextCarts = [
+          ...nextCarts,
+          startCartTrip(harvest.camp, LUMBER_CART_LOAD, now, edges),
+        ]
+        nextHarvests = nextHarvests.map((state) =>
+          sameCoord(state.camp, harvest.camp)
+            ? { ...state, stored: state.stored - LUMBER_CART_LOAD }
+            : state,
+        )
+        cartsChanged = true
+      }
+    }
+
+    if (cartsChanged) resources.carts.set(nextCarts)
+    if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
+    if (stock !== store.stock || past !== store.past || sampledAt !== store.sampledAt) {
+      resources.storage.set({ stock, past, sampledAt })
+    }
+  },
+)
+
 export const gameSchedule = schedule(
   advanceTime,
   fishRecovery,
@@ -286,4 +393,5 @@ export const gameSchedule = schedule(
   growPopulation,
   assignJobs,
   harvestWood,
+  deliverWood,
 )

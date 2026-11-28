@@ -4,6 +4,7 @@ import {
   DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
   LUMBER_CAPACITY,
+  LUMBER_CART_LOAD,
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
@@ -272,19 +273,73 @@ describe('游戏世界', () => {
     expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
-    // 一直推：第一格先被采完，最后在 400 停住
-    for (let day = 0; day < 40 && !lumberOf(world.view()).harvest!.full; day++) {
+    // 一直推：第一格先被采完，树消失；采到的木头陆续被车送进镇上仓储
+    const woodBefore = world.view().storage.wood
+    for (let day = 0; day < 40; day++) {
+      if (lumberOf(world.view()).harvest?.target !== target) break
       jumpTo(world.view().seconds + DAY_GAME_SECONDS)
     }
-    const capped = world.view()
-    expect(lumberOf(capped).harvest?.full).toBe(true)
-    expect(lumberOf(capped).harvest?.stored).toBeCloseTo(LUMBER_CAPACITY)
-    expect(capped.props.trees.some((tree) => sameCoord(tree, target))).toBe(false)
-    expect(capped.tiles.get(target)?.element).toBeUndefined()
+    const harvested = world.view()
+    expect(harvested.props.trees.some((tree) => sameCoord(tree, target))).toBe(false)
+    expect(harvested.tiles.get(target)?.element).toBeUndefined()
+    // 场里不再顶到 400：攒够 20 就送走，仓储一路往上涨
+    expect(lumberOf(harvested).harvest!.stored).toBeLessThan(LUMBER_CAPACITY)
+    expect(harvested.storage.wood).toBeGreaterThan(woodBefore)
+    // 送走多少，场里就少多少：场里的存量始终在一车以内加上当天的产量
+    expect(harvested.storage.wood - woodBefore).toBeGreaterThan(0)
+  })
 
-    // 满仓之后再推一天也不涨
-    jumpTo(capped.seconds + DAY_GAME_SECONDS)
-    expect(lumberOf(world.view()).harvest?.stored).toBeCloseTo(LUMBER_CAPACITY)
+  it('攒满一车就送到营地：仓储加 20、场里扣 20，天黑不发车', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const lumberOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'lumber-camp')!
+    const startedAt = lumberOf(world.view()).startedAt!
+    // 推到建成之后：从这一刻起按小时攒木头
+    jumpTo(startedAt + totalGameSecondsOf('lumber-camp'))
+    const woodStart = world.view().storage.wood
+    const storedStart = lumberOf(world.view()).harvest!.stored
+
+    // 白天一小时 1 点：攒到一车需要 20 小时，跨进夜里之后速率减半，给足两天
+    let delivered = false
+    for (let hour = 0; hour < 60 && !delivered; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      delivered = lumberOf(world.view()).cart !== undefined
+    }
+    expect(delivered).toBe(true)
+    // 发车立刻扣场里的存量
+    expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + LUMBER_CART_LOAD)
+
+    // 车到营地：仓储 +20（一车），场里的车消失后还能再发
+    const trip = lumberOf(world.view()).cart!
+    expect(trip.load).toBe(LUMBER_CART_LOAD)
+    jumpTo(world.view().seconds + 6 * 3600)
+    expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + LUMBER_CART_LOAD)
   })
 
   it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {

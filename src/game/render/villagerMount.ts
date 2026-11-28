@@ -51,6 +51,8 @@ export interface MountedVillager {
   setAction(action: VillagerAction): void
   /** 换手里的家伙；几何归调用方管（摘下来的由调用方释放），null = 空手 */
   setTool(tool: BufferGeometry | null): void
+  /** 推车挂不挂；几何同样归调用方管 */
+  setCart(cart: VillagerCart | null): void
 }
 
 export function mountVillager(
@@ -84,10 +86,16 @@ export function mountVillager(
     joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
   }
   root.add(new Mesh(track(figure.shadow), shadow))
-  if (options.cart) {
-    root.add(new Mesh(track(options.cart.body), body))
-    root.add(new Mesh(track(options.cart.shadow), shadow))
+  // 推车：几何归调用方管，`setCart(null)` 只是摘下来，不释放
+  let cartMeshes: Mesh[] = []
+  const setCart = (cart: VillagerCart | null): void => {
+    for (const mesh of cartMeshes) mesh.removeFromParent()
+    cartMeshes = []
+    if (cart === null) return
+    cartMeshes = [new Mesh(cart.body, body), new Mesh(cart.shadow, shadow)]
+    root.add(...cartMeshes)
   }
+  setCart(options.cart ?? null)
 
   const joint = (name: string): Object3D => joints.get(name)!
   const hips = joint('hips')
@@ -122,6 +130,7 @@ export function mountVillager(
       action = next
     },
     setTool,
+    setCart,
     pose(seconds: number): void {
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)
