@@ -76,6 +76,15 @@ button {
   user-select: none;
 }
 
+/* 开头的地图名字 */
+.home_time-name {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .home_time-clock {
   display: inline-flex;
   align-items: center;
@@ -85,7 +94,7 @@ button {
 
 .home_time-value {
   color: #3f3f46;
-  font-size: 19px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;

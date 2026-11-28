@@ -1,5 +1,5 @@
 /**
- * 左上角时间栏：游戏时钟 + 日历（季节 / 天数 / 年）。
+ * 左上角时间栏：地图名字 + 游戏时钟 + 日历（季节 / 天数 / 年）。
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
@@ -9,6 +9,8 @@ import { strings } from '@src/strings'
 import { IconClock } from '@src/ui/icons'
 
 interface TimeBarProps {
+  /** 时间栏开头的地图名字 */
+  readonly name: string
   readonly clock: GameClock
   readonly calendar: GameCalendar
 }
@@ -27,6 +29,14 @@ export function TimeBar(props: TimeBarProps) {
 
   return (
     <div class="home_time" role="group" aria-label={strings.timeline.label}>
+      <span
+        class="home_time-name"
+        title={strings.timeline.mapName}
+        aria-label={strings.timeline.mapNameAria(props.name)}
+      >
+        {props.name}
+      </span>
+      <span class="home_time-sep" aria-hidden="true" />
       <span
         class="home_time-clock"
         title={strings.timeline.clock}

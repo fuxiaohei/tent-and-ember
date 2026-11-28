@@ -15,6 +15,7 @@ import {
 } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { mapNameOf } from '@src/game/core/mapName'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -86,6 +87,10 @@ export function HomeView() {
   const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
+  // `?seed=123` / `?seed=cove` 覆盖默认种子；刷新就换一张图
+  const seed = resolveSeed(new URLSearchParams(window.location.search).get('seed'))
+  /** 时间栏开头的地图名字：只由 seed 派生 */
+  const mapName = mapNameOf(seed)
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -170,8 +175,6 @@ export function HomeView() {
   }
 
   onMount(() => {
-    // `?seed=123` / `?seed=cove` 覆盖默认种子；刷新就换一张图
-    const seed = resolveSeed(new URLSearchParams(window.location.search).get('seed'))
     const created = createGameDriver({
       frame: GRID_FRAME,
       seed,
@@ -254,7 +257,7 @@ export function HomeView() {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
-        <TimeBar clock={clock()} calendar={date()} />
+        <TimeBar name={mapName} clock={clock()} calendar={date()} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}

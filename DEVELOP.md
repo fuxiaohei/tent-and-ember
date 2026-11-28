@@ -30,7 +30,7 @@ src/
     │                           tileSelection / props / trees / rocks / specimens /
     │                           terrain（地形词汇）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
-    ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / weather
+    ├── core/                   balance / random / gameTime / dayPhase / construction / season / seed / mapName / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -74,7 +74,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 ## 常见改动
 
-- 网格 / 地图：尺寸与种子在 `core/balance.ts`（`GRID_COLS` / `GRID_ROWS` / `DEFAULT_MAP_SEED`），`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的形状调参区与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。
+- 网格 / 地图：尺寸与种子在 `core/balance.ts`（`GRID_COLS` / `GRID_ROWS` / `DEFAULT_MAP_SEED`），`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的形状调参区与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。地图名字按种子抽取在 `core/mapName.ts`（词表固定 50 个，换名字就是词表改一行）。
 - 地形分布：石滩 / 湖的总格数、白地占比、每片林的大小在 `core/balance.ts`，半径与噪声等在 `core/hex/terrain.ts` 顶部调参区；地形颜色 `render/terrainPalette.ts`。
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。

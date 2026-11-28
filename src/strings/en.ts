@@ -131,10 +131,14 @@ export const en = {
     } satisfies Record<BuildBlock, string>,
   },
 
-  /** 左上角时间栏：时钟 + 倍率 */
+  /** 左上角时间栏：地图名字 + 时钟 + 日历 + 倍率 */
   timeline: {
     /** 整段的读屏名 */
     label: 'Time controls',
+    /** 地图名字 tooltip */
+    mapName: 'Map name',
+    /** 地图名字的读屏名，如 "Map name Willowbrook" */
+    mapNameAria: (value: string) => `Map name ${value}`,
     /** 时钟 tooltip：把时间尺度写进去（1× 下 1 秒 = 10 分钟） */
     clock: 'Game time — 1 s = 10 min',
     /** 时钟的读屏名，如 "Game time 11:10" */
