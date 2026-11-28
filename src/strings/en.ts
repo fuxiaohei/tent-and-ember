@@ -6,7 +6,7 @@
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
 import type { BuildBlock, SiteStage } from '@src/game/core/construction'
-import type { AssetGroupId, BuildingId } from '@src/game/core/hex/specimens'
+import type { AssetGroupId, BuildingId, VillagerId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { SeasonKind } from '@src/game/core/season'
@@ -234,6 +234,7 @@ export const en = {
     groups: {
       resources: 'Resources',
       buildings: 'Buildings',
+      villagers: 'Villagers',
     } satisfies Record<AssetGroupId, string>,
     /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
     buildings: {
@@ -244,6 +245,17 @@ export const en = {
       fishery: 'Fishery',
       residence: 'Residence',
     } satisfies Record<BuildingId, string>,
+    /** 村民读值：键要覆盖所有 VillagerId，漏一个类型检查就报错 */
+    villagers: {
+      villagers: 'Villager crowd',
+      'villagers-walk': 'Walking',
+      'villagers-chop': 'Chopping wood',
+      'villagers-quarry': 'Quarrying',
+      'villagers-fish': 'Fishing',
+      'villagers-build': 'Building',
+    } satisfies Record<VillagerId, string>,
+    /** 村民样张副行：一格里站了几个人 */
+    villagerCrowd: (count: number) => `${count} villagers`,
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,

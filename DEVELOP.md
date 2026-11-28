@@ -42,12 +42,15 @@ src/
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
     │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel
+    │   ├── villager/           村民：villagerRecipe（种子抽衣着）/ villagerStyle（词表 / 骨架 / 动作名）/
+    │   │                       villagerModel（按骨头分组的几何）/ villagerTool（手上的家伙）
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene（编排）/ assetScene / cameraRig
         ├── 场景分层            sceneGround（地面与湖面）/ sceneProps（树与石头）/ sceneSites（工地）/
         │                       scenePlacement（放置虚影与范围）/ sceneWeather（云影与降水）
-        ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount
+        ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount /
+        │                       villagerMount（关节树 + 待机动作）
         ├── 覆盖范围             coverageOutline（范围边缘的虚线几何）
         └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /
                                 precipitation / mapMask / lakeShimmer
@@ -69,7 +72,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
-- 素材页（`assets.html`）只收地面样张与建筑；可见状态全写在 query（`asset` / `season` / `time` / `stage`），读写在 `pages/assets/assetQuery.ts`。
+- 素材页（`assets.html`）只收地面样张、建筑与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage`），读写在 `pages/assets/assetQuery.ts`。
 - `ecs/` 的实体 / 查询 / 命令 / 事件等能力目前只用了资源 / 服务，其余等建筑 / 居民接入世界时再启用。
 
 ## 常见改动
@@ -91,13 +94,14 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
+- 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 / 动作名 `villagerStyle.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 伐木 / 采石 / 钓鱼 / 建造六个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。
+`test/` 只测纯逻辑（node 环境），按模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
 

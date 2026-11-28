@@ -1,5 +1,5 @@
 /**
- * 素材页：左侧栏按 Resources / Buildings 分组折叠（手风琴，一次展开一组），
+ * 素材页：左侧栏按 Resources / Buildings / Villagers 分组折叠（手风琴，一次展开一组），
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
  *
@@ -88,10 +88,11 @@ export function AssetsView() {
 
   const current = (): AssetSpecimen => specimens.find((specimen) => specimen.id === selected())!
 
-  const nameOf = (specimen: AssetSpecimen): string =>
-    specimen.kind === 'building'
-      ? strings.assets.buildings[specimen.id]
-      : strings.tile.elementName[specimen.id]
+  const nameOf = (specimen: AssetSpecimen): string => {
+    if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
+    if (specimen.kind === 'villager') return strings.assets.villagers[specimen.id]
+    return strings.tile.elementName[specimen.id]
+  }
 
   /** 地面样张的数量：树林数树，石滩数石头 */
   const countOf = (specimen: GroundSpecimen): string =>
@@ -99,11 +100,13 @@ export function AssetsView() {
       ? strings.assets.trees(specimen.trees.length)
       : strings.assets.stones(specimen.rocks.length)
 
-  /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑只标脚下地形 */
-  const metaOf = (specimen: AssetSpecimen): string =>
-    specimen.kind === 'ground'
+  /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑标脚下地形，村民标人数 */
+  const metaOf = (specimen: AssetSpecimen): string => {
+    if (specimen.kind === 'villager') return strings.assets.villagerCrowd(specimen.seeds.length)
+    return specimen.kind === 'ground'
       ? `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`
       : strings.tile.terrainName[specimen.terrain]
+  }
 
   const noteOf = (): string => {
     const specimen = current()

@@ -1,0 +1,225 @@
+/**
+ * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵关节树，
+ * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走。
+ *
+ * 六个动作（待机 / 走路 / 伐木 / 采石 / 钓鱼 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
+ * 同一秒数 → 同一姿态，四宫格共用一份节奏。手上的家伙（`models/villager/villagerTool.ts`）
+ * 挂在右手小臂上，跟着手臂一起抬落。
+ */
+import {
+  DoubleSide,
+  Mesh,
+  MeshBasicNodeMaterial,
+  Object3D,
+  type BufferGeometry,
+  type Group,
+  type Material,
+} from 'three/webgpu'
+import { attribute } from 'three/tsl'
+import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
+import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
+import type { SceneTint } from '@src/game/render/treeMaterial'
+
+/** 村民本体材质：顶点色 × 场景色调（昼夜压暗跟着场景走），不吃风 */
+export function createVillagerBodyMaterial(tint: SceneTint): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({ side: DoubleSide })
+  material.colorNode = attribute('color', 'vec3').mul(tint)
+  return material
+}
+
+export interface VillagerMountOptions {
+  /** 建好的几何登记到哪（换样张时统一释放） */
+  readonly track?: <T extends BufferGeometry>(geometry: T) => T
+  /** 站位与朝向（一格里站多个人时各自给） */
+  readonly x?: number
+  readonly z?: number
+  readonly yaw?: number
+  /** 做哪个动作；缺省站着待机 */
+  readonly action?: VillagerAction
+  /** 手上的家伙（以右手小臂为原点），没有就空着手 */
+  readonly tool?: BufferGeometry | null
+}
+
+export interface MountedVillager {
+  /** 每帧喂现实秒：把当前动作的姿态写到关节上 */
+  pose(seconds: number): void
+}
+
+export function mountVillager(
+  group: Group,
+  figure: VillagerFigure,
+  body: Material,
+  shadow: Material,
+  options: VillagerMountOptions = {},
+): MountedVillager {
+  const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
+
+  // 根节点：站位与朝向；关节树挂在它下面，整人一起挪
+  const root = new Object3D()
+  root.position.set(options.x ?? 0, 0, options.z ?? 0)
+  root.rotation.y = options.yaw ?? 0
+  group.add(root)
+
+  // 关节树：父骨先建，位置 = 绑定姿态的关节位置
+  const joints = new Map<string, Object3D>()
+  const bindY = new Map<string, number>()
+  for (const bone of figure.bones) {
+    const joint = new Object3D()
+    joint.name = bone.name
+    joint.position.set(bone.pivot[0], bone.pivot[1], bone.pivot[2])
+    joints.set(bone.name, joint)
+    bindY.set(bone.name, bone.pivot[1])
+    const parent = bone.parent === null ? null : joints.get(bone.parent)
+    ;(parent ?? root).add(joint)
+  }
+  for (const part of figure.parts) {
+    joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
+  }
+  // 工具几何归调用方管（一群村民共用一份），这里不再登记一次
+  if (options.tool !== null && options.tool !== undefined) {
+    joints.get('foreArmR')?.add(new Mesh(options.tool, body))
+  }
+  root.add(new Mesh(track(figure.shadow), shadow))
+
+  const joint = (name: string): Object3D => joints.get(name)!
+  const hips = joint('hips')
+  const chest = joint('chest')
+  const head = joint('head')
+  const armL = joint('armL')
+  const armR = joint('armR')
+  const foreArmL = joint('foreArmL')
+  const foreArmR = joint('foreArmR')
+  const legL = joint('legL')
+  const legR = joint('legR')
+  const shinL = joint('shinL')
+  const shinR = joint('shinR')
+  const swing = [hips, chest, head, armL, armR, foreArmL, foreArmR, legL, legR, shinL, shinR]
+  const hipsY = bindY.get('hips')!
+  const action = options.action ?? 'idle'
+
+  /** 0 → 1 的来回节拍：举起再落下，一个周期一次 */
+  const beat = (seconds: number, speed: number): number =>
+    0.5 - 0.5 * Math.cos(seconds * speed)
+
+  return {
+    pose(seconds: number): void {
+      // 先归零再摆：换动作、换相位都不会留着上一帧的残留
+      for (const bone of swing) bone.rotation.set(0, 0, 0)
+      hips.position.y = hipsY
+
+      if (action === 'idle') {
+        // 重心左右换脚 + 呼吸起伏
+        hips.rotation.z = Math.sin(seconds * 0.9) * 0.025
+        hips.position.y = hipsY + Math.sin(seconds * 1.8) * 0.004
+        // 胸口呼吸、肩随重心微转
+        chest.rotation.x = Math.sin(seconds * 1.8) * 0.022
+        chest.rotation.y = Math.sin(seconds * 0.6) * 0.05
+        // 东张西望
+        head.rotation.y = Math.sin(seconds * 0.42 + 1.1) * 0.3
+        head.rotation.x = Math.sin(seconds * 0.55) * 0.07
+        // 双臂交替轻摆，肘微屈
+        armL.rotation.x = Math.sin(seconds * 1.1 + 0.5) * 0.12
+        armR.rotation.x = Math.sin(seconds * 1.1 + 0.5 + Math.PI) * 0.12
+        armL.rotation.z = 0.07 + Math.sin(seconds * 1.1) * 0.03
+        armR.rotation.z = -0.07 - Math.sin(seconds * 1.1) * 0.03
+        foreArmL.rotation.x = -0.12 + Math.sin(seconds * 1.1 + 1) * 0.06
+        foreArmR.rotation.x = -0.12 + Math.sin(seconds * 1.1 + 1 + Math.PI) * 0.06
+        // 站姿：双腿交替承重
+        legL.rotation.x = Math.sin(seconds * 0.9) * 0.02
+        legR.rotation.x = -Math.sin(seconds * 0.9) * 0.02
+        return
+      }
+
+      if (action === 'walk') {
+        // 摆到前面的大腿往前送，后摆的那条腿把膝盖折起来
+        const stride = Math.sin(seconds * 5.4)
+        legL.rotation.x = -stride * 0.52
+        legR.rotation.x = stride * 0.52
+        shinL.rotation.x = Math.max(0, stride) * 0.75
+        shinR.rotation.x = Math.max(0, -stride) * 0.75
+        // 手臂反着摆，肘始终留着一点弯
+        armL.rotation.x = stride * 0.42
+        armR.rotation.x = -stride * 0.42
+        armL.rotation.z = 0.06
+        armR.rotation.z = -0.06
+        foreArmL.rotation.x = -0.28 - Math.max(0, -stride) * 0.2
+        foreArmR.rotation.x = -0.28 - Math.max(0, stride) * 0.2
+        // 一步一起一伏，上身微微前倾
+        hips.position.y = hipsY + Math.abs(Math.cos(seconds * 5.4)) * 0.012
+        chest.rotation.x = 0.08
+        chest.rotation.y = stride * 0.05
+        head.rotation.y = stride * 0.06
+        return
+      }
+
+      if (action === 'chop') {
+        // 斧头从脑后抡到木桩上：举起慢、落下快，靠 beat 的余弦曲线
+        const strike = beat(seconds, 2.4)
+        armR.rotation.x = -2.35 + strike * 2.7
+        armR.rotation.z = -0.12
+        foreArmR.rotation.x = -0.32 - strike * 0.18
+        // 左手扶着木头
+        armL.rotation.x = -0.55 + strike * 0.15
+        armL.rotation.z = 0.18
+        foreArmL.rotation.x = -0.85
+        chest.rotation.x = 0.1 + strike * 0.26
+        chest.rotation.y = 0.08
+        head.rotation.x = 0.18 + strike * 0.12
+        hips.position.y = hipsY - strike * 0.012
+        legL.rotation.x = -0.14
+        legR.rotation.x = 0.14
+        return
+      }
+
+      if (action === 'quarry') {
+        // 双手抡镐：举得更高、砸得更沉，上身跟着带一点扭腰
+        const strike = beat(seconds, 2)
+        armR.rotation.x = -2.6 + strike * 2.95
+        armR.rotation.z = -0.26
+        foreArmR.rotation.x = -0.4 - strike * 0.15
+        armL.rotation.x = -2.45 + strike * 2.75
+        armL.rotation.z = 0.26
+        foreArmL.rotation.x = -0.4 - strike * 0.15
+        chest.rotation.x = 0.08 + strike * 0.3
+        chest.rotation.y = -0.1 + strike * 0.06
+        head.rotation.x = 0.24 + strike * 0.14
+        hips.position.y = hipsY - strike * 0.016
+        legL.rotation.x = -0.2
+        legR.rotation.x = 0.2
+        return
+      }
+
+      if (action === 'fish') {
+        // 竿子往前伸着，人跟着水面轻轻起伏；左手搭在竿上
+        const breathe = Math.sin(seconds * 0.9)
+        armR.rotation.x = -1.18 + breathe * 0.05
+        armR.rotation.z = -0.16
+        foreArmR.rotation.x = -0.3
+        armL.rotation.x = -1.02 + breathe * 0.04
+        armL.rotation.z = 0.22
+        foreArmL.rotation.x = -0.55
+        chest.rotation.x = 0.05 + breathe * 0.015
+        chest.rotation.y = 0.04
+        head.rotation.x = 0.22
+        head.rotation.y = breathe * 0.12
+        legL.rotation.x = -0.07
+        legR.rotation.x = 0.07
+        return
+      }
+
+      // build：锤子一下一下敲，左手按着要钉的东西
+      const strike = beat(seconds, 3.4)
+      armR.rotation.x = -1.3 + strike * 0.95
+      armR.rotation.z = -0.2
+      foreArmR.rotation.x = -0.5 + strike * 0.25
+      armL.rotation.x = -0.72
+      armL.rotation.z = 0.24
+      foreArmL.rotation.x = -0.72
+      chest.rotation.x = 0.12 + strike * 0.06
+      head.rotation.x = 0.2 + strike * 0.06
+      hips.position.y = hipsY - strike * 0.006
+      legL.rotation.x = -0.1
+      legR.rotation.x = 0.1
+    },
+  }
+}

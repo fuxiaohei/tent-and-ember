@@ -5,7 +5,7 @@
  * 45° / 135° / 225° / 315°，同屏看到同一件素材的四个面。
  *
  * 一个格子一个渲染器：格子各自是独立卡片，放大某格时其余三格直接 `display: none`。
- * 画地面元素（树林 / 石滩）与建筑（基础营地）；船、居民不在这张页面。
+ * 画地面元素（树林 / 石滩）、建筑（基础营地）与村民（骨架待机）；船不在这张页面。
  * 页面可以切白天 / 夜晚：底色、顶点色冷调与火光强度一起换；可以换季节：
  * 地面与树色按当季重建几何（颜色烘在顶点色里），昼夜色偏仍叠在最上面。
  */
@@ -32,6 +32,14 @@ import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import type { AssetSpecimen } from '@src/game/core/hex/specimens'
+import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
+import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
+import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
+import {
+  createVillagerBodyMaterial,
+  mountVillager,
+  type MountedVillager,
+} from '@src/game/render/villagerMount'
 import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
 import {
   DEFAULT_SEASON,
@@ -224,6 +232,7 @@ export async function createAssetPanel(
   }
   const flagMaterial = materialOf(createFlagMaterial(time, sceneTint))
   const campHaloMaterial = materialOf(createFireHaloMaterial())
+  const villagerBodyMaterial = materialOf(createVillagerBodyMaterial(sceneTint))
 
   /** 当前这一格的几何：换样张时整组丢掉 */
   let content: Group | null = null
@@ -246,6 +255,8 @@ export async function createAssetPanel(
   let treeBatch: TreeBatch | null = null
   /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
   let camp: MountedBuilding | null = null
+  /** 村民：一格里每个人各一副骨架，每帧把待机姿态写上去（相位错开，不齐步走） */
+  let villagers: MountedVillager[] = []
   /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
   let lit = false
 
@@ -274,6 +285,7 @@ export async function createAssetPanel(
 
   const clearContent = (): void => {
     camp = null
+    villagers = []
     lit = false
     fillColorAttribute = null
     fillColorNextAttribute = null
@@ -339,6 +351,33 @@ export async function createAssetPanel(
       return
     }
 
+    if (specimen.kind === 'villager') {
+      // 两排站开：后排错半格，不挡前排的肩；朝向微摆，像在听人说话
+      const yaws = [0.12, -0.16, 0.06, -0.08, 0.18, -0.05]
+      // 手上的家伙六个共用一份（同一动作同一件），换样张时随其它几何一起释放
+      const tool = buildVillagerTool(specimen.action)
+      const sharedTool = tool === null ? null : adopt(tool)
+      villagers = specimen.seeds.map((seed, index) => {
+        const row = index < 3 ? 0 : 1
+        return mountVillager(
+          group,
+          buildVillagerGeometry(villagerRecipe(seed)),
+          villagerBodyMaterial,
+          buildingMaterials.shadow,
+          {
+            track: adopt,
+            x: ((index % 3) - 1) * 0.36 + (row === 0 ? 0.05 : -0.05),
+            z: row === 0 ? 0.22 : -0.21,
+            yaw: yaws[index] ?? 0,
+            action: specimen.action,
+            tool: sharedTool,
+          },
+        )
+      })
+      animates = true
+      return
+    }
+
     if (specimen.trees.length > 0) drawTrees(group, specimen.trees)
 
     if (specimen.rocks.length > 0) {
@@ -356,12 +395,13 @@ export async function createAssetPanel(
     }
   }
 
-  /** 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳；没火就把这些都收掉 */
-  const animateCamp = (): void => {
+  /** 每帧的动件：火焰 / 光晕明灭、村民待机；没火就把火光件收掉 */
+  const animateContent = (): void => {
     campHaloMaterial.opacity = 0
     buildingMaterials.pool.opacity = 0
-    if (camp === null) return
     const seconds = Number(time.value)
+    villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
+    if (camp === null) return
     const flicker = campFlicker(seconds)
     for (const flame of camp.flames) {
       flame.scale.set(
@@ -391,7 +431,7 @@ export async function createAssetPanel(
     outlineMaterial.color.set(isNight ? NIGHT_OUTLINE : OUTLINE_COLOR)
     buildingMaterials.flame.color.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
     buildingMaterials.doorGlow.opacity = isNight ? 0.52 : 0
-    animateCamp()
+    animateContent()
     render()
   }
 
@@ -410,7 +450,7 @@ export async function createAssetPanel(
   const rebuild = (specimen: AssetSpecimen): void => {
     clearContent()
     buildContent(specimen)
-    animateCamp()
+    animateContent()
     render()
   }
 
@@ -500,7 +540,7 @@ export async function createAssetPanel(
       }
       if (!animates && !seasonActive) return
       if (animates) time.value += realSeconds
-      animateCamp()
+      animateContent()
       render()
     },
     dispose(): void {

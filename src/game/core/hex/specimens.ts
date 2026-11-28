@@ -17,6 +17,7 @@ import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { buildRocks, type RockPlacement } from '@src/game/core/hex/rocks'
 import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
 import {
   buildCovers,
   buildTrees,
@@ -58,12 +59,32 @@ export interface BuildingSpecimen {
   readonly terrain: Terrain
 }
 
-/** 素材页能展示的任何一件：地面元素与建筑 */
-export type AssetSpecimen = GroundSpecimen | BuildingSpecimen
+/** 村民：一格样张站一小群；除待机外每个动作各一张（走路 / 伐木 / 采石 / 钓鱼 / 建造） */
+export type VillagerId =
+  | 'villagers'
+  | 'villagers-walk'
+  | 'villagers-chop'
+  | 'villagers-quarry'
+  | 'villagers-fish'
+  | 'villagers-build'
+
+/** 一张村民样张：一格里站一小群人，每人按自己的种子抽一套行头，一起做同一个动作 */
+export interface VillagerSpecimen {
+  readonly kind: 'villager'
+  readonly id: VillagerId
+  readonly terrain: Terrain
+  /** 这群人一起做哪个动作（姿态表在 `render/villagerMount.ts`） */
+  readonly action: VillagerAction
+  /** 每个人的行头种子：同一种子永远同一套 */
+  readonly seeds: readonly number[]
+}
+
+/** 素材页能展示的任何一件：地面元素、建筑与村民 */
+export type AssetSpecimen = GroundSpecimen | BuildingSpecimen | VillagerSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
-export type AssetGroupId = 'resources' | 'buildings'
+export type AssetGroupId = 'resources' | 'buildings' | 'villagers'
 
 export interface AssetGroup {
   readonly id: AssetGroupId
@@ -137,6 +158,7 @@ export function buildAssetGroups(): AssetGroup[] {
   return [
     { id: 'resources', specimens: buildGroundSpecimens() },
     { id: 'buildings', specimens: buildBuildingSpecimens() },
+    { id: 'villagers', specimens: buildVillagerSpecimens() },
   ]
 }
 
@@ -152,6 +174,30 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
     { kind: 'building', id: 'quarry', terrain: 'gravel' },
     { kind: 'building', id: 'fishery', terrain: 'lake' },
     { kind: 'building', id: 'residence', terrain: 'grass' },
+  ]
+}
+
+/** 一群村民的六个种子：行头互不重样，动作样张沿用同一批人 */
+const VILLAGER_SEEDS = [1, 30, 79, 49, 4, 12] as const
+
+/**
+ * 村民样张：一格里站六个人，每人的行头由自己的种子随机抽（体型 / 发型 / 衣裤 / 帽子 / 随身物件）。
+ * 待机之后每个动作一张，地形跟着活儿走：伐木在草甸、采石在砾石边、钓鱼在湖面、建造在草地。
+ */
+export function buildVillagerSpecimens(): VillagerSpecimen[] {
+  return [
+    { kind: 'villager', id: 'villagers', terrain: 'grass', action: 'idle', seeds: VILLAGER_SEEDS },
+    { kind: 'villager', id: 'villagers-walk', terrain: 'grass', action: 'walk', seeds: VILLAGER_SEEDS },
+    { kind: 'villager', id: 'villagers-chop', terrain: 'meadow', action: 'chop', seeds: VILLAGER_SEEDS },
+    {
+      kind: 'villager',
+      id: 'villagers-quarry',
+      terrain: 'gravel',
+      action: 'quarry',
+      seeds: VILLAGER_SEEDS,
+    },
+    { kind: 'villager', id: 'villagers-fish', terrain: 'gravel', action: 'fish', seeds: VILLAGER_SEEDS },
+    { kind: 'villager', id: 'villagers-build', terrain: 'grass', action: 'build', seeds: VILLAGER_SEEDS },
   ]
 }
 
