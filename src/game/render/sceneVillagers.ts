@@ -15,8 +15,8 @@ import { createBuildingShadowMaterial } from '@src/game/render/buildingMount'
 import { createVillagerBodyMaterial, mountVillager } from '@src/game/render/villagerMount'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
-/** 走路速度（世界单位 / 游戏秒）：相邻两格约 1.73，一跳三秒左右 */
-const WALK_SPEED = 0.6
+/** 走路速度（世界单位 / 游戏秒）：相邻两格约 1.73，一跳一秒半左右 */
+const WALK_SPEED = 1.2
 /** 到站歇多久（游戏秒） */
 const IDLE_MIN = 3
 const IDLE_MAX = 8

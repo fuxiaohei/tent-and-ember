@@ -45,18 +45,23 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
-import { IconAlert } from '@src/ui/icons'
+import { IconAlert, IconPeople } from '@src/ui/icons'
 
-/** 不能建造的提示停留多久：点一下也能提前收 */
+/** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
 
-/** 一条不能建造的提示：文字 + 跟着哪一格 */
-interface BuildBubble {
+/** 格子正上方的一条提示：落不下时的原因，或「人口 +4」 */
+interface TileBubble {
   readonly id: number
+  /** blocked = 不能建的原因；people = 营地长出了多少人 */
+  readonly kind: 'blocked' | 'people'
+  /** 气泡里显示的文字；people 那一条是「+4」 */
   readonly text: string
   readonly coord: TileCoord
   readonly x: number
   readonly y: number
+  /** 读屏名：图标加数字在屏幕阅读器里读不成句子 */
+  readonly aria: string
 }
 
 /** 正在施工的工地：进度环跟着这一格走 */
@@ -92,8 +97,8 @@ export function HomeView() {
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
   /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
   const [campBuilt, setCampBuilt] = createSignal(false)
-  /** 不能建造的提示气泡；同一时间只留一条 */
-  const [bubble, setBubble] = createSignal<BuildBubble | null>(null)
+  /** 不能建造 / 人口增长的提示气泡；同一时间只留一条 */
+  const [bubble, setBubble] = createSignal<TileBubble | null>(null)
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   const query = new URLSearchParams(window.location.search)
@@ -106,6 +111,24 @@ export function HomeView() {
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
+  /** 上一帧的人口：涨了就在营地上方弹一条 */
+  let shownPeople = 0
+
+  /** 在某一格正上方弹一条提示，到点自己收 */
+  const showBubble = (
+    kind: TileBubble['kind'],
+    text: string,
+    aria: string,
+    coord: TileCoord,
+  ): void => {
+    const at = driver?.anchorOf(coord)
+    const id = ++bubbleId
+    window.clearTimeout(bubbleTimer)
+    setBubble({ id, kind, text, aria, coord, x: at?.x ?? 0, y: at?.y ?? 0 })
+    bubbleTimer = window.setTimeout(() => {
+      if (bubble()?.id === id) setBubble(null)
+    }, BUBBLE_MS)
+  }
 
   const handleEvent = (event: GameEvent): void => {
     switch (event.type) {
@@ -125,22 +148,14 @@ export function HomeView() {
         setPlacing(null)
         if (event.building === 'base-camp') setCampBuilt(true)
         break
-      case 'build-blocked': {
-        const at = driver?.anchorOf(event.coord)
-        const id = ++bubbleId
-        window.clearTimeout(bubbleTimer)
-        setBubble({
-          id,
-          text: strings.build.blocked[event.reason],
-          coord: event.coord,
-          x: at?.x ?? 0,
-          y: at?.y ?? 0,
-        })
-        bubbleTimer = window.setTimeout(() => {
-          if (bubble()?.id === id) setBubble(null)
-        }, BUBBLE_MS)
+      case 'build-blocked':
+        showBubble(
+          'blocked',
+          strings.build.blocked[event.reason],
+          strings.build.blocked[event.reason],
+          event.coord,
+        )
         break
-      }
     }
   }
 
@@ -167,6 +182,17 @@ export function HomeView() {
     ) {
       setPopulation(pop)
     }
+    // 营地刚建成：人口跳上去的那一帧，在营地上方弹一条「人口 +4」
+    const camp = view.villagers[0]?.home
+    if (camp !== undefined && pop.people > shownPeople) {
+      showBubble(
+        'people',
+        `+${pop.people - shownPeople}`,
+        strings.population.peopleAria(String(pop.people)),
+        camp,
+      )
+    }
+    shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
@@ -326,12 +352,16 @@ export function HomeView() {
             <button
               type="button"
               class="home_bubble"
+              classList={{ 'home_bubble-people': shown().kind === 'people' }}
               style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
               role="status"
               aria-live="polite"
+              aria-label={shown().aria}
               onClick={() => setBubble(null)}
             >
-              <IconAlert size={15} />
+              <Show when={shown().kind === 'blocked'} fallback={<IconPeople size={15} />}>
+                <IconAlert size={15} />
+              </Show>
               <span>{shown().text}</span>
             </button>
           )}

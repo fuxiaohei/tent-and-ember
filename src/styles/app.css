@@ -542,6 +542,14 @@ button {
   outline-offset: 2px;
 }
 
+/* 「人口 +4」那条：图标 + 数字，数字与人口栏同字重 */
+.home_bubble-people {
+  gap: 5px;
+  padding: 6px 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 底部居中的建造区：营地建成前是一张建造卡，建成后收成一条建造工具栏。
    与左下工具栏同一条底线；工具栏本身也做成和左侧一样高（44px）。 */
 .home_build {
