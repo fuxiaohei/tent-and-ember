@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILD_STAGE_GAME_SECONDS,
+  DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
+  START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { neighbors, sameCoord } from '@src/game/core/hex/coords'
+import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { createGameWorld } from '@src/game/world/gameWorld'
@@ -333,5 +336,36 @@ describe('游戏世界', () => {
     world.input.realSeconds = 30
     world.tick()
     expect(world.view().villagers).toHaveLength(4)
+  })
+
+  it('村民守着作息：白天在外面，18:00 之后回屋，第二天 08:00 又出来', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 91, startSeconds: START_GAME_SECONDS })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    // 营地 20 分钟建完，正好在 08:20 出门
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().villagersOut).toBe(true)
+
+    /** 推到当天的某个整点；过了就顺延到第二天 */
+    const jumpToHour = (hour: number): void => {
+      const now = world.view().seconds
+      let target = Math.floor(now / DAY_GAME_SECONDS) * DAY_GAME_SECONDS + hour * 3600
+      if (target <= now) target += DAY_GAME_SECONDS
+      world.input.realSeconds = (target - now) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+
+    jumpToHour(18)
+    expect(world.view().villagersOut).toBe(false)
+    // 人只是回屋了，人口没少
+    expect(world.view().villagers).toHaveLength(4)
+    expect(world.view().population.people).toBe(4)
+
+    jumpToHour(8)
+    expect(world.view().villagersOut).toBe(true)
   })
 })

@@ -127,3 +127,7 @@ export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs
 
 /** 一座营地建成分到多少人口：建造卡与出生人数读同一个值 */
 export const BASE_CAMP_POPULATION = 4
+
+/** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
+export const VILLAGER_DAY_START_HOUR = 8
+export const VILLAGER_DAY_END_HOUR = 18

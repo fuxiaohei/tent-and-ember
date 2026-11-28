@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
-import type { BuildSite } from '@src/game/core/construction'
-import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { facingAt, facingYaw, type BuildSite } from '@src/game/core/construction'
+import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 import {
   VILLAGER_NAMES,
   VILLAGER_SPOT_SLOTS,
+  campDoor,
   campSpots,
   slotOffset,
   villagersAt,
+  villagersOutAt,
   walkTargets,
 } from '@src/game/core/villagers'
 
@@ -99,5 +101,30 @@ describe('居民', () => {
       expect(radius).toBeGreaterThan(0.3)
       expect(radius).toBeLessThan(0.5)
     }
+  })
+
+  it('作息窗口：08:00 出来，17:50 还在外面，18:00 整进屋', () => {
+    expect(villagersOutAt(7.9)).toBe(false)
+    expect(villagersOutAt(8)).toBe(true)
+    expect(villagersOutAt(17.9)).toBe(true)
+    expect(villagersOutAt(18)).toBe(false)
+    expect(villagersOutAt(0)).toBe(false)
+    expect(villagersOutAt(23)).toBe(false)
+  })
+
+  it('门口离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {
+    const camp: TileCoord = { col: 3, row: 2 }
+    const center = tileCenter(camp.col, camp.row)
+    const door = campDoor(camp)
+    const dx = door.x - center.x
+    const dz = door.z - center.z
+    expect(Math.hypot(dx, dz)).toBeCloseTo(0.7)
+
+    // 帐篷在模型空间里偏后（-z）；门必须落在它的反侧
+    const yaw = facingYaw(facingAt(camp, 'base-camp'))
+    const tent = { x: -0.04, z: -0.26 }
+    const tentX = tent.x * Math.cos(yaw) + tent.z * Math.sin(yaw)
+    const tentZ = -tent.x * Math.sin(yaw) + tent.z * Math.cos(yaw)
+    expect(dx * tentX + dz * tentZ).toBeLessThan(0)
   })
 })

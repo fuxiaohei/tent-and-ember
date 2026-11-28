@@ -27,7 +27,7 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
-import { campSpots, type Villager } from '@src/game/core/villagers'
+import { campSpots, villagersOutAt, type Villager } from '@src/game/core/villagers'
 import {
   Fish,
   Grid,
@@ -79,6 +79,8 @@ export interface WorldView {
   readonly villageSpots: readonly TileCoord[]
   /** 人口栏读的三个数 */
   readonly population: PopulationCount
+  /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
+  readonly villagersOut: boolean
 }
 
 export interface GameWorldOptions {
@@ -166,10 +168,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         const home = villagers[0]?.home
         cachedSpots = home === undefined ? NO_SPOTS : campSpots(home, tiles, sites)
       }
+      const clock = clockAt(time.seconds)
       cached = {
         seconds: time.seconds,
         speed: time.speed,
-        clock: clockAt(time.seconds),
+        clock,
         grid,
         tiles,
         props,
@@ -187,6 +190,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           working: villagers.filter((villager) => villager.workplace !== null).length,
           jobs: 0,
         },
+        villagersOut: villagersOutAt(clock.hours),
       }
       return cached
     },

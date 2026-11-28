@@ -6,8 +6,9 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
-import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { BASE_CAMP_POPULATION, VILLAGER_DAY_END_HOUR, VILLAGER_DAY_START_HOUR } from '@src/game/core/balance'
+import { facingAt, facingYaw } from '@src/game/core/construction'
+import { neighbors, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { mixSeed, mulberry32, hashUnit, shuffle } from '@src/game/core/random'
@@ -50,6 +51,29 @@ export function villagersAt(camp: TileCoord, mapSeed: number): readonly Villager
     home: camp,
     workplace: null,
   }))
+}
+
+/**
+ * 这一刻人该不该在外面：`hours` 用时钟读数（10 分钟整点）。
+ * 18:00 整就算在屋里，17:50 还在外面。
+ */
+export function villagersOutAt(hours: number): boolean {
+  return hours >= VILLAGER_DAY_START_HOUR && hours < VILLAGER_DAY_END_HOUR
+}
+
+/** 门口离格心多远：帐篷前沿在 0.1 前后、栅栏 0.78 且正前方开口，取中间靠外一点 */
+export const VILLAGER_DOOR_RADIUS = 0.7
+
+/**
+ * 营地门口：门朝 +z，叠上建筑本体的朝向。人从这里出门 / 回家，不穿帐篷壁。
+ */
+export function campDoor(camp: TileCoord): { readonly x: number; readonly z: number } {
+  const center = tileCenter(camp.col, camp.row)
+  const yaw = facingYaw(facingAt(camp, 'base-camp'))
+  return {
+    x: center.x + Math.sin(yaw) * VILLAGER_DOOR_RADIUS,
+    z: center.z + Math.cos(yaw) * VILLAGER_DOOR_RADIUS,
+  }
 }
 
 /**

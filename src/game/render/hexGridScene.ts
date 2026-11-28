@@ -139,8 +139,8 @@ export interface HexGridScene {
   setTime(totalGameSeconds: number): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
-  /** 同步居民与他们的空位：人名单换了就增删，空位换了就重新挑站 */
-  setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[]): void
+  /** 同步居民与他们的空位、作息：人名单换了就增删，空位换了就重新挑站，到点出门 / 回家 */
+  setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[], out: boolean): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
   /** 进出放置模式：虚影跟着悬停格画 */
@@ -655,8 +655,8 @@ export async function createHexGridScene(
         render()
       }
     },
-    setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[]): void {
-      applyVillagers(villagers, spots)
+    setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[], out: boolean): void {
+      applyVillagers(villagers, spots, out)
     },
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)
