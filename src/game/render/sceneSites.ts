@@ -30,6 +30,7 @@ import {
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import type { SiteOnIsland } from '@src/game/render/hexGridScene'
@@ -44,6 +45,25 @@ const SHAKE_ROT = 0.018
 const SHAKE_LIFT = 0.02
 const SHAKE_WOBBLE = 3.1
 const SHAKE_BOUNCE = 4.7
+/**
+ * 倾角补偿的半径：地基最外圈的贴地件（放线桩）到这里，`倾角 × 半径` 就是它被转下去的量。
+ * 地基的夯土面只离地 5mm，不补这一段，倾到最大时会沉到地面以下被草地盖掉。
+ */
+const SHAKE_FOOTPRINT = FOUNDATION.stakeRing
+
+/**
+ * 这一刻工地的扬动：绕 z 轴倾多少、整体轴多少。
+ * 倾角把一侧转下去多少，就用轴的抬升补回来 —— 最外圈贴地件始终压在原来的高度上。
+ */
+export function shakePose(
+  seconds: number,
+  phase: number,
+): { readonly tilt: number; readonly lift: number } {
+  const tilt = Math.sin(seconds * SHAKE_WOBBLE + phase) * SHAKE_ROT
+  const bounce = Math.abs(Math.sin(seconds * SHAKE_BOUNCE + phase)) * SHAKE_LIFT
+  return { tilt, lift: bounce + Math.abs(tilt) * SHAKE_FOOTPRINT }
+}
+
 /** 彩花喷在建筑顶、尘土贴地 */
 const BURST_TOP_Y = 1.2
 const BURST_DUST_Y = 0.18
@@ -185,12 +205,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     for (const view of siteViews.values()) {
       // 建造中一抖一抖（foundation / construction 阶段）：阶段一换就重挂，不用收尾
       const shaking = view.stage !== 'finished'
-      view.group.rotation.z = shaking
-        ? Math.sin(seconds * SHAKE_WOBBLE + view.shakePhase) * SHAKE_ROT
-        : 0
-      view.group.position.y = shaking
-        ? Math.abs(Math.sin(seconds * SHAKE_BOUNCE + view.shakePhase)) * SHAKE_LIFT
-        : 0
+      const pose = shaking ? shakePose(seconds, view.shakePhase) : null
+      view.group.rotation.z = pose?.tilt ?? 0
+      view.group.position.y = pose?.lift ?? 0
       if (view.door) anyDoor = true
       if (view.flames.length === 0) continue
       anyFire = true
