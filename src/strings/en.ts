@@ -181,6 +181,21 @@ export const en = {
     itemAria: (name: string, value: string, trend: string) => `${name} ${value}, ${trend}`,
   },
 
+  /** 调试栏上方的人口栏：人口 / 工作 */
+  population: {
+    /** 整条的读屏名 */
+    label: 'Population',
+    /** 两段名字 */
+    name: {
+      people: 'Population',
+      jobs: 'Jobs',
+    },
+    /** 人口段的读屏名，如 "Population 0" */
+    peopleAria: (value: string) => `Population ${value}`,
+    /** 工作段的读屏名，如 "Jobs 0 of 0" */
+    jobsAria: (working: string, jobs: string) => `Jobs ${working} of ${jobs}`,
+  },
+
   /** 右下角地块信息卡：坐标 + 地形 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

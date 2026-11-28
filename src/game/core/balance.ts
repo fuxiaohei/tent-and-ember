@@ -114,3 +114,13 @@ export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
 export const DEFAULT_RESOURCES: ResourceStock = { wood: 20, stone: 0, food: 100, fish: 0 }
+
+/** 人口栏的三个数：人口 / 已上工 / 岗位 */
+export interface PopulationCount {
+  readonly people: number
+  readonly working: number
+  readonly jobs: number
+}
+
+/** 人口栏默认值 */
+export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }

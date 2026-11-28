@@ -3,7 +3,7 @@
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
 import { Index, Show, createSignal, onCleanup, onMount } from 'solid-js'
-import { START_GAME_SECONDS } from '@src/game/core/balance'
+import { DEFAULT_POPULATION, START_GAME_SECONDS } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import {
   DEFAULT_SPEED,
@@ -37,6 +37,7 @@ import { BuildDock } from '@src/pages/home/BuildDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
+import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
@@ -265,6 +266,7 @@ export function HomeView() {
         <TimeBar name={mapName} clock={clock()} calendar={date()} />
         {/* 1 小时前还是同一份存量：资源还没开始变，趋势全持平 */}
         <ResourceBar stock={stock} past={stock} />
+        <PopulationBar count={DEFAULT_POPULATION} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}

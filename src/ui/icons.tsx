@@ -395,6 +395,26 @@ export function IconFish(props: IconProps) {
   )
 }
 
+/** 人口：一个人（彩色，身份图标） */
+export function IconPeople(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="7.5" r="3.5" fill="#f2d0b5" stroke="#b5875f" stroke-width="1.5" />
+      <path d="M4.5 20.5c0-4.1 3.4-6.5 7.5-6.5s7.5 2.4 7.5 6.5z" fill="#9db8d2" stroke="#5a7a99" stroke-width="1.5" stroke-linejoin="round" />
+    </IconBase>
+  )
+}
+
+/** 工作：锤子（彩色，与线性的 IconHammer 区分开） */
+export function IconWork(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="6.2" y="3.6" width="11.6" height="5.2" rx="1.4" fill="#c4c8cc" stroke="#7d858c" stroke-width="1.5" />
+      <rect x="10.6" y="8.8" width="2.8" height="11.6" rx="1.2" fill="#c99a63" stroke="#8c6239" stroke-width="1.5" />
+    </IconBase>
+  )
+}
+
 /** 趋势升 */
 export function IconTrendUp(props: IconProps) {
   return (
