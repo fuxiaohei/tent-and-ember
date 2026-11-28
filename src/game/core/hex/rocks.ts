@@ -8,8 +8,8 @@
  * 比例与摆法沿用 little-hometown `core/terrain/rocks.ts` 的 `many` / `few`。
  * 只产出数据，不依赖 three / DOM；每格一条独立随机流，同一 seed 永远同一堆石头。
  */
-import { ROCKS_PER_TILE } from '@src/game/core/balance'
-import { hash2, mixSeed, mulberry32 } from '@src/game/core/random'
+import { ROCKS_PER_TILE, STONE_PER_ROCK } from '@src/game/core/balance'
+import { hash2, hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
 
@@ -27,6 +27,8 @@ const RING = { single: 0.02, pair: 0.3, cluster: 0.44 } as const
 const ROCK_SALT = 0x9e3779b9
 /** 色档的盐值：同一格里几块石头的深浅要错开 */
 const ROCK_TIER_SALT = 0x7f4a7c15
+/** 每块石头的石头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
+const STONE_SALT = 0x2b6e4f19
 
 /** 一块石头：世界坐标 + 表现参数 */
 export interface RockPlacement extends TileCoord {
@@ -39,6 +41,14 @@ export interface RockPlacement extends TileCoord {
   readonly colorIndex: number
   /** 几何种子：轮廓扰动、平顶、脚边碎石都从它长出来 */
   readonly variant: number
+  /** 这块石头的石头量（`STONE_PER_ROCK` 闭区间） */
+  readonly stone: number
+}
+
+/** 一块石头的石头量：只看 seed 与格子 / 序号，[下限, 上限] 闭区间 */
+function stoneOf(seed: number, tile: TileCoord, index: number): number {
+  const [min, max] = STONE_PER_ROCK
+  return min + Math.floor(hashUnit(mixSeed(seed, tile.col, tile.row, index), STONE_SALT) * (max - min + 1))
 }
 
 /**
@@ -75,6 +85,7 @@ export function buildRocks(terrain: TerrainMap, seed: number): RockPlacement[] {
         yaw: rng() * Math.PI * 2,
         colorIndex: Math.max(0, Math.min(ROCK_TIER_COUNT - 1, tier + shift)),
         variant: Math.floor(rng() * 0x7fffffff),
+        stone: stoneOf(seed, tile, index),
       })
     }
   }

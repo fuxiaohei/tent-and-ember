@@ -3,12 +3,31 @@
  *
  * 只读卡片：点击它不会落到下面的地图上，选中状态保持不变。
  */
-import { Show } from 'solid-js'
+import { Show, type JSX } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
+import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
+import { IconStone, IconWood } from '@src/ui/icons'
+
+/** 一项资源：图标 + 数值，名字进 tooltip 与读屏名 */
+function ResourceItem(props: { readonly name: string; readonly value: number; readonly icon: JSX.Element }) {
+  // 访问器：换格子时 props.value 会变，常量不会跟着重算
+  const text = (): string => formatResource(props.value)
+  return (
+    <span
+      class="home_tile-res-item"
+      title={strings.tile.resourceItem(props.name, text())}
+      aria-label={strings.tile.resourceItem(props.name, text())}
+    >
+      {props.icon}
+      <span class="home_tile-value">{text()}</span>
+    </span>
+  )
+}
 
 interface TileInfoProps {
   readonly coord: TileCoord
@@ -18,6 +37,8 @@ interface TileInfoProps {
   readonly frozen?: boolean
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 这一格的资源合计 */
+  readonly resources: TileResources
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -56,6 +77,28 @@ export function TileInfoCard(props: TileInfoProps) {
             <span class="home_tile-value">{strings.tile.elementName[element()]}</span>
           </div>
         )}
+      </Show>
+      {/* 有资源才摆这一行：为 0 的项不进来 */}
+      <Show when={props.resources.wood > 0 || props.resources.stone > 0}>
+        <div class="home_tile-row home_tile-row-res">
+          <span class="home_tile-key">{strings.tile.resources}</span>
+          <span class="home_tile-res">
+            <Show when={props.resources.wood > 0}>
+              <ResourceItem
+                name={strings.resources.name.wood}
+                value={props.resources.wood}
+                icon={<IconWood size={16} />}
+              />
+            </Show>
+            <Show when={props.resources.stone > 0}>
+              <ResourceItem
+                name={strings.resources.name.stone}
+                value={props.resources.stone}
+                icon={<IconStone size={16} />}
+              />
+            </Show>
+          </span>
+        </div>
       </Show>
     </div>
   )

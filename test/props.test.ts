@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { STONE_PER_ROCK, WOOD_PER_TREE } from '@src/game/core/balance'
 import { tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
-import { buildMapProps } from '@src/game/core/hex/props'
+import { buildMapProps, tileResourcesOf } from '@src/game/core/hex/props'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildCovers } from '@src/game/core/hex/trees'
 
@@ -39,5 +40,48 @@ describe('地图上的树与石头', () => {
 
     expect(props.trees.length).toBeGreaterThan(0)
     expect(props.rocks.length).toBeGreaterThan(0)
+  })
+
+  it('每棵树 / 每块石头的资源量落在 balance 的闭区间里', () => {
+    const { props } = propsOf(7)
+    expect(props.trees.every((tree) => tree.wood >= WOOD_PER_TREE[0] && tree.wood <= WOOD_PER_TREE[1])).toBe(true)
+    expect(props.rocks.every((rock) => rock.stone >= STONE_PER_ROCK[0] && rock.stone <= STONE_PER_ROCK[1])).toBe(true)
+  })
+
+  it('格子资源合计 = 该格单体量之和，空格是 0', () => {
+    const { terrain, props } = propsOf(7)
+    const wood = props.trees
+      .filter((tree) => tree.col === 19 && tree.row === 1)
+      .reduce((sum, tree) => sum + tree.wood, 0)
+    expect(wood).toBeGreaterThan(0)
+    expect(tileResourcesOf(props, { col: 19, row: 1 })).toEqual({ wood, stone: 0 })
+
+    const stone = props.rocks
+      .filter((rock) => rock.col === 13 && rock.row === 6)
+      .reduce((sum, rock) => sum + rock.stone, 0)
+    expect(stone).toBeGreaterThan(0)
+    expect(tileResourcesOf(props, { col: 13, row: 6 })).toEqual({ wood: 0, stone })
+
+    const busy = new Set([...props.trees, ...props.rocks].map(tileKey))
+    const emptyTiles = terrain.tiles.filter((tile) => !busy.has(tileKey(tile)))
+    expect(emptyTiles.length).toBeGreaterThan(0)
+    expect(tileResourcesOf(props, emptyTiles[0])).toEqual({ wood: 0, stone: 0 })
+  })
+
+  it('资源量不动摆位：固定 seed 的树位 / 石位与加资源量前一致', () => {
+    const { props } = propsOf(7)
+    expect(
+      props.trees.slice(0, 3).map((tree) => [tree.col, tree.row, tree.x, tree.z, tree.scale, tree.yaw, tree.variant]),
+    ).toEqual([
+      [19, 1, 33.677507852491516, 1.5144472879913484, 0.9714651585556567, 0.6494006730018065, 0],
+      [19, 1, 33.49535880915696, 1.0231693381140938, 0.8663470197562129, 1.541327436668766, 0],
+      [19, 1, 34.27897833710632, 1.4057556734718, 1.0566306185815484, 6.1454290630219335, 1],
+    ])
+    expect(
+      props.rocks.slice(0, 2).map((rock) => [rock.col, rock.row, rock.x, rock.z, rock.scale, rock.yaw, rock.variant]),
+    ).toEqual([
+      [13, 6, 22.767784512667802, 9.05900673515661, 0.43174474832601845, 6.248034501750305, 1336452519],
+      [13, 6, 22.267766555952615, 9.068677219378603, 0.4659522545011714, 1.0217228741045201, 1797501395],
+    ])
   })
 })

@@ -187,6 +187,10 @@ export const en = {
     label: 'HEX',
     /** 两个坐标数值之间的分隔 */
     separator: ',',
+    /** 资源行的键名 */
+    resources: 'Resources',
+    /** 一项资源的 tooltip / 读屏名，如 "Wood 210" */
+    resourceItem: (name: string, value: string) => `${name} ${value}`,
     terrain: 'Terrain',
     /** 地形读值：键要覆盖所有 Terrain 取值，漏一个类型检查就报错 */
     terrainName: {

@@ -18,8 +18,8 @@
  *
  * 只产出数据，不依赖 three / DOM；同一个 seed 永远同一片林子。
  */
-import { TREES_PER_TILE } from '@src/game/core/balance'
-import { mixSeed, mulberry32 } from '@src/game/core/random'
+import { TREES_PER_TILE, WOOD_PER_TREE } from '@src/game/core/balance'
+import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import { neighbors, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
 
@@ -100,6 +100,8 @@ const SWAY_SALT = 0x5eed1234
  * 加树种不会挪动已有的树位，两版截图还能一格一格对上。
  */
 const VARIANT_SALT = 0x9e3779b1
+/** 每棵树的木头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
+const WOOD_SALT = 0x51a7c3d2
 const YOUNG_SHARE = 0.35
 
 /** 一棵树：世界坐标 + 表现参数 */
@@ -121,6 +123,14 @@ export interface TreePlacement extends TileCoord {
   readonly swayAmp: number
   /** 摆动角频率（rad/s） */
   readonly swayRate: number
+  /** 这棵树的木头量（`WOOD_PER_TREE` 闭区间） */
+  readonly wood: number
+}
+
+/** 一棵树的木头量：只看 seed 与格子 / 序号，[下限, 上限] 闭区间 */
+function woodOf(seed: number, tile: TileCoord, index: number): number {
+  const [min, max] = WOOD_PER_TREE
+  return min + Math.floor(hashUnit(mixSeed(seed, tile.col, tile.row, index), WOOD_SALT) * (max - min + 1))
 }
 
 /**
@@ -281,6 +291,7 @@ export function buildTrees(
         swayPhase: swayRng() * Math.PI * 2,
         swayAmp: SWAY_AMP + swayRng() * SWAY_AMP_SPREAD,
         swayRate: SWAY_RATE + swayRng() * SWAY_RATE_SPREAD,
+        wood: woodOf(seed, tile, index),
       })
     }
   }

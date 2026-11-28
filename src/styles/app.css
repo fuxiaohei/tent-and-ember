@@ -445,6 +445,23 @@ button {
   line-height: 1.2;
 }
 
+/* 资源量这一行：图标 + 数值，为 0 的项不进来 */
+.home_tile-row-res {
+  align-items: center;
+}
+
+.home_tile-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home_tile-res-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

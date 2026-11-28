@@ -97,5 +97,11 @@ export const FLAT_SHARE_MAX = 0.32
 
 // —— 资源 ——
 
+/** 每棵树出多少木头：[下限, 上限] 闭区间 */
+export const WOOD_PER_TREE: readonly [number, number] = [60, 80]
+
+/** 每块石头出多少石头：[下限, 上限] 闭区间 */
+export const STONE_PER_ROCK: readonly [number, number] = [200, 240]
+
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
 export const DEFAULT_RESOURCES: ResourceStock = { wood: 20, stone: 0, food: 100, fish: 0 }

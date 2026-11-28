@@ -5,6 +5,7 @@
  */
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { buildRocks } from '@src/game/core/hex/rocks'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import type { TerrainMap } from '@src/game/core/hex/terrain'
 import { buildCovers, buildTrees, type TreeCover, type TreePlacement } from '@src/game/core/hex/trees'
 
@@ -25,4 +26,19 @@ export function buildMapProps(
     trees: buildTrees(terrain, seed, covers),
     rocks: buildRocks(terrain, seed),
   }
+}
+
+/** 一格的资源合计 */
+export interface TileResources {
+  readonly wood: number
+  readonly stone: number
+}
+
+/** 这一格的资源合计：树出木头、石头出石头，没有就是 0 */
+export function tileResourcesOf(props: MapProps, coord: TileCoord): TileResources {
+  let wood = 0
+  let stone = 0
+  for (const tree of props.trees) if (sameCoord(tree, coord)) wood += tree.wood
+  for (const rock of props.rocks) if (sameCoord(rock, coord)) stone += rock.stone
+  return { wood, stone }
 }

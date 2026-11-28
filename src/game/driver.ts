@@ -23,6 +23,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
+import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
   createHexGridScene,
@@ -43,6 +44,8 @@ export interface TileSelection {
   readonly element?: GroundElement
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 这一格的资源合计 */
+  readonly resources: TileResources
 }
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */
@@ -164,6 +167,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
       ...(site === undefined ? {} : { building: site.building }),
+      resources: tileResourcesOf(view.props, coord),
     }
   }
 

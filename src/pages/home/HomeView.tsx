@@ -295,6 +295,7 @@ export function HomeView() {
               element={info().element}
               frozen={frozen()}
               building={info().building}
+              resources={info().resources}
             />
           )}
         </Show>
