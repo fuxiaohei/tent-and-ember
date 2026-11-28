@@ -43,6 +43,8 @@ export interface VillagerMountOptions {
 export interface MountedVillager {
   /** 每帧喂现实秒：把当前动作的姿态写到关节上 */
   pose(seconds: number): void
+  /** 换动作：摆姿表下一帧就换，不留上一套的残留 */
+  setAction(action: VillagerAction): void
 }
 
 export function mountVillager(
@@ -95,13 +97,16 @@ export function mountVillager(
   const shinR = joint('shinR')
   const swing = [hips, chest, head, armL, armR, foreArmL, foreArmR, legL, legR, shinL, shinR]
   const hipsY = bindY.get('hips')!
-  const action = options.action ?? 'idle'
+  let action = options.action ?? 'idle'
 
   /** 0 → 1 的来回节拍：举起再落下，一个周期一次 */
   const beat = (seconds: number, speed: number): number =>
     0.5 - 0.5 * Math.cos(seconds * speed)
 
   return {
+    setAction(next: VillagerAction): void {
+      action = next
+    },
     pose(seconds: number): void {
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)

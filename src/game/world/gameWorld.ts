@@ -12,13 +12,14 @@ import {
   type BuildSite,
   type SiteStage,
 } from '@src/game/core/construction'
+import type { PopulationCount } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
   clockAt,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import type { TileFrame } from '@src/game/core/hex/coords'
+import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
@@ -26,6 +27,7 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
+import { campSpots, type Villager } from '@src/game/core/villagers'
 import {
   Fish,
   Grid,
@@ -35,9 +37,14 @@ import {
   Sites,
   Tiles,
   Time,
+  Villagers,
   type HostInputState,
 } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
+
+/** 空名单 / 空位表：交回同一份，场景层按引用比较 */
+const NO_VILLAGERS: readonly Villager[] = []
+const NO_SPOTS: readonly TileCoord[] = []
 
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
 export interface SiteView extends BuildSite {
@@ -66,6 +73,12 @@ export interface WorldView {
   readonly sites: readonly SiteView[]
   /** 已经铺出来的土路 */
   readonly roads: readonly RoadLink[]
+  /** 居民：营地建成后一次长齐，工作地以后由岗位系统改 */
+  readonly villagers: readonly Villager[]
+  /** 居民能站的空位：营地周围走得过、没盖东西的格子；没人时为空 */
+  readonly villageSpots: readonly TileCoord[]
+  /** 人口栏读的三个数 */
+  readonly population: PopulationCount
 }
 
 export interface GameWorldOptions {
@@ -103,6 +116,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
+      [Villagers, NO_VILLAGERS],
     ],
     services: [[HostInput, input]],
   })
@@ -115,6 +129,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cached: WorldView | null = null
   let cachedSites: readonly BuildSite[] | null = null
   let cachedRoads: readonly RoadLink[] | null = null
+  let cachedVillagers: readonly Villager[] | null = null
+  /** 空位按「人名单 + 建筑」算一次：两者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
+  let cachedSpots: readonly TileCoord[] = NO_SPOTS
 
   return {
     input,
@@ -127,6 +144,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const fish = required(Fish)
       const sites = required(Sites)
       const roads = required(Roads)
+      const villagers = required(Villagers)
       if (
         cached !== null &&
         cached.seconds === time.seconds &&
@@ -136,11 +154,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cached.props === props &&
         cached.fish === fish &&
         cachedSites === sites &&
-        cachedRoads === roads
+        cachedRoads === roads &&
+        cachedVillagers === villagers
       )
         return cached
-      cachedSites = sites
       cachedRoads = roads
+      const spotsStale = villagers !== cachedVillagers || sites !== cachedSites
+      cachedSites = sites
+      cachedVillagers = villagers
+      if (spotsStale) {
+        const home = villagers[0]?.home
+        cachedSpots = home === undefined ? NO_SPOTS : campSpots(home, tiles, sites)
+      }
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -155,6 +180,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           progress: progressAt(site, time.seconds),
         })),
         roads,
+        villagers,
+        villageSpots: cachedSpots,
+        population: {
+          people: villagers.length,
+          working: villagers.filter((villager) => villager.workplace !== null).length,
+          jobs: 0,
+        },
       }
       return cached
     },

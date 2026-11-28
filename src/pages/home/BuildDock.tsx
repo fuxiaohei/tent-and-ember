@@ -5,10 +5,11 @@
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  */
 import { For, Show, createSignal, type Component } from 'solid-js'
+import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
 import { isPlaceable, type PlaceableBuilding } from '@src/game/core/construction'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { strings } from '@src/strings'
-import { IconHammer, type IconProps } from '@src/ui/icons'
+import { IconHammer, IconPeople, type IconProps } from '@src/ui/icons'
 import {
   BaseCampMark,
   FisheryMark,
@@ -151,6 +152,14 @@ export function BuildDock(props: BuildDockProps) {
           </span>
           <span class="home_build-name">{strings.assets.buildings['base-camp']}</span>
           <span class="home_build-meta">{strings.build.start}</span>
+          <span
+            class="home_build-people"
+            title={strings.build.peopleAria(BASE_CAMP_POPULATION)}
+            aria-label={strings.build.peopleAria(BASE_CAMP_POPULATION)}
+          >
+            <IconPeople size={16} />
+            <span>{BASE_CAMP_POPULATION}</span>
+          </span>
         </button>
       </Show>
     </div>

@@ -602,6 +602,18 @@ button {
   text-wrap: balance;
 }
 
+/* 建造卡最下面一行：住进来几个人 */
+.home_build-people {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #71717a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 /* 放置模式的提示：一条轻胶囊，浮在卡片上方 */
 .home_build-hint {
   padding: 4px 10px;

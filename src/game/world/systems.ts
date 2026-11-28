@@ -2,11 +2,13 @@
  * 世界的系统与顺序。
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
-import { buildBlock } from '@src/game/core/construction'
+import { buildBlock, stageAt } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { recoverFish } from '@src/game/core/hex/fish'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
-import { Fish, HostInput, Roads, Sites, Tiles, Time } from '@src/game/world/schema'
+import { sameCoord } from '@src/game/core/hex/coords'
+import { villagersAt, type Villager } from '@src/game/core/villagers'
+import { Fish, Grid, HostInput, Roads, Sites, Tiles, Time, Villagers } from '@src/game/world/schema'
 
 /**
  * 时间往前推一帧：现实 1 秒 = 游戏 10 分钟 × 倍率。
@@ -87,4 +89,31 @@ export const fishRecovery = System(
   },
 )
 
-export const gameSchedule = schedule(advanceTime, fishRecovery, placeBuilding)
+/**
+ * 人口：营地一建成，就按「地图种子 + 营地格」长出这一批人。
+ * 判重看住址（营地格），所以同一座营地只长一次；工作地以后由岗位系统改。
+ */
+export const growPopulation = System(
+  'Game/GrowPopulation',
+  {
+    resources: {
+      sites: readResource(Sites),
+      time: readResource(Time),
+      grid: readResource(Grid),
+      villagers: writeResource(Villagers),
+    },
+  },
+  ({ resources }) => {
+    const villagers = resources.villagers.get()
+    const now = resources.time.get().seconds
+    const grown: Villager[] = []
+    for (const site of resources.sites.get()) {
+      if (site.building !== 'base-camp' || stageAt(site, now) !== 'finished') continue
+      if (villagers.some((villager) => sameCoord(villager.home, site.coord))) continue
+      grown.push(...villagersAt(site.coord, resources.grid.get().seed))
+    }
+    if (grown.length > 0) resources.villagers.set([...villagers, ...grown])
+  },
+)
+
+export const gameSchedule = schedule(advanceTime, fishRecovery, placeBuilding, growPopulation)

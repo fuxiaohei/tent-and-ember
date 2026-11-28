@@ -93,6 +93,8 @@ export const en = {
     label: 'Build',
     /** 建造卡第二行：一句邀请，同时是按钮的 tooltip */
     start: 'Pick a spot to start your town',
+    /** 建造卡第三行：人口图标旁的数字读屏名 */
+    peopleAria: (count: number) => `Housing for ${count}`,
     /** 放置模式上方那条提示的前半句 */
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */

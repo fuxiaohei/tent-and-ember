@@ -124,3 +124,6 @@ export interface PopulationCount {
 
 /** 人口栏默认值 */
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
+
+/** 一座营地建成分到多少人口：建造卡与出生人数读同一个值 */
+export const BASE_CAMP_POPULATION = 4

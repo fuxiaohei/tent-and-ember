@@ -33,6 +33,7 @@ import { buildEdgeSegments } from '@src/game/core/hex/grid'
 import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construction'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { Villager } from '@src/game/core/villagers'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -56,6 +57,7 @@ import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/tr
 import { createGroundLayer } from '@src/game/render/sceneGround'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
+import { createVillagerLayer } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
@@ -137,6 +139,8 @@ export interface HexGridScene {
   setTime(totalGameSeconds: number): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
+  /** 同步居民与他们的空位：人名单换了就增删，空位换了就重新挑站 */
+  setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[]): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
   /** 进出放置模式：虚影跟着悬停格画 */
@@ -336,6 +340,13 @@ export async function createHexGridScene(
     drawTrees,
     treeBatches,
   })
+
+  // —— 营地周围的居民：闲逛的走位与姿态在这一层，不写世界 ——
+  const {
+    setVillagers: applyVillagers,
+    advance: advanceVillagers,
+    dispose: disposeVillagers,
+  } = createVillagerLayer({ scene, sceneTint })
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -644,6 +655,9 @@ export async function createHexGridScene(
         render()
       }
     },
+    setVillagers(villagers: readonly Villager[], spots: readonly TileCoord[]): void {
+      applyVillagers(villagers, spots)
+    },
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)
     },
@@ -658,6 +672,7 @@ export async function createHexGridScene(
       const { cloudActive, rainActive, snowActive } = advanceWeather(scaledSeconds, realSeconds)
       const propsActive = (props.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
+      const villagersActive = advanceVillagers(scaledSeconds)
       if (propsActive || campsActive) sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
@@ -675,6 +690,7 @@ export async function createHexGridScene(
       if (
         propsActive ||
         campsActive ||
+        villagersActive ||
         cloudActive ||
         rainActive ||
         snowActive ||
@@ -704,6 +720,7 @@ export async function createHexGridScene(
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       disposeSites()
+      disposeVillagers()
       roadMesh.geometry.dispose()
       roadMaterial.dispose()
       disposePlacement()

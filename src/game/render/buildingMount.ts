@@ -85,6 +85,11 @@ export interface BuildingMaterials {
   readonly pool: MeshBasicMaterial
 }
 
+/** 建筑与村民共用的柔和投影：同一档颜色 / 透明度 */
+export function createBuildingShadowMaterial(): MeshBasicMaterial {
+  return createShadowMaterial(BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY)
+}
+
 export function createBuildingMaterials(
   time: SceneClock,
   tint: SceneTint = createSceneTint(),
@@ -92,7 +97,7 @@ export function createBuildingMaterials(
   return {
     // 本体也吃风：帐篷门帘卷在风里轻晃，其余顶点柔度 0、纹丝不动
     body: createSwayMaterial(time, CANVAS_WIND, tint),
-    shadow: createShadowMaterial(BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY),
+    shadow: createBuildingShadowMaterial(),
     // 门洞暖光：白天不点，夜里由展示格把透明度调高
     doorGlow: new MeshBasicMaterial({
       vertexColors: true,

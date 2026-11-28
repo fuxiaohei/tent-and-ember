@@ -3,7 +3,11 @@
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
 import { Index, Show, createSignal, onCleanup, onMount } from 'solid-js'
-import { DEFAULT_POPULATION, START_GAME_SECONDS } from '@src/game/core/balance'
+import {
+  DEFAULT_POPULATION,
+  START_GAME_SECONDS,
+  type PopulationCount,
+} from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import {
   DEFAULT_SPEED,
@@ -82,6 +86,8 @@ export function HomeView() {
   /** 上一帧日历报的季节：变了就是换季，画面跟着淡过去 */
   let calendarSeason: SeasonKind = DEFAULT_SEASON
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
+  /** 人口栏：人口 / 已上工 / 岗位，营地建成后涨到 4 */
+  const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
   /** 正在放置哪一座；`null` = 不在放置模式 */
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
   /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
@@ -152,6 +158,15 @@ export function HomeView() {
       pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
+    const pop = view.population
+    const shownPop = population()
+    if (
+      pop.people !== shownPop.people ||
+      pop.working !== shownPop.working ||
+      pop.jobs !== shownPop.jobs
+    ) {
+      setPopulation(pop)
+    }
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
@@ -266,7 +281,7 @@ export function HomeView() {
         <TimeBar name={mapName} clock={clock()} calendar={date()} />
         {/* 1 小时前还是同一份存量：资源还没开始变，趋势全持平 */}
         <ResourceBar stock={stock} past={stock} />
-        <PopulationBar count={DEFAULT_POPULATION} />
+        <PopulationBar count={population()} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}

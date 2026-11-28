@@ -11,6 +11,7 @@ import type { MapProps } from '@src/game/core/hex/props'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import type { Villager } from '@src/game/core/villagers'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
 export const Grid = Resource<MapShape>()('Game/Grid')
@@ -29,6 +30,9 @@ export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')
 
 /** 建筑之间踩出来的土路：按段记，只增不改 */
 export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
+
+/** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
+export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')
 
 /** 世界唯一的时间轴：游戏总秒数 + 倍率 */
 export interface WorldTime {

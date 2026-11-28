@@ -307,4 +307,31 @@ describe('游戏世界', () => {
     expect(next.tiles.get(next.grid.cells[0]!)?.inside).toBe(true)
     expect(world.view()).toBe(next)
   })
+
+  it('营地建成之前一个人也没有；建成那一帧长出 4 个居民，人口栏同步', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    expect(world.view().villagers).toHaveLength(0)
+    expect(world.view().population).toEqual({ people: 0, working: 0, jobs: 0 })
+
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    const view = world.view()
+    expect(view.villagers).toHaveLength(4)
+    for (const villager of view.villagers) expect(villager.home).toEqual(camp)
+    expect(view.population).toEqual({ people: 4, working: 0, jobs: 0 })
+    // 营地周围站得下：空位不是营地自己
+    expect(view.villageSpots.length).toBeGreaterThan(0)
+    expect(view.villageSpots.some((spot) => sameCoord(spot, camp))).toBe(false)
+
+    // 再走一段时间不会重复长人
+    world.input.realSeconds = 30
+    world.tick()
+    expect(world.view().villagers).toHaveLength(4)
+  })
 })
