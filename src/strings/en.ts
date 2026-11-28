@@ -234,8 +234,6 @@ export const en = {
     noWorkers: 'No workers',
     /** 到岗人数，如 "1/2" */
     workersValue: (assigned: number, total: number) => `${assigned}/${total}`,
-    /** 伐木场这一格的库存：已存 / 上限 */
-    inventory: 'Inventory',
     /** 库存读值，如 "12/400" */
     inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
@@ -263,7 +261,7 @@ export const en = {
   /** 伐木场上交：到营地那一刻的气泡 */
   cart: {
     /** 送到的读屏名，图标与数字拼不成句子 */
-    deliveredAria: (amount: number) => `Wood delivered: ${amount}`,
+    deliveredAria: (name: string, amount: number) => `${name} delivered: ${amount}`,
   },
 
   /** 伐木场采集：地块卡与头顶气泡 */
@@ -273,7 +271,7 @@ export const en = {
     /** 满仓气泡的读屏名 */
     fullAria: 'Lumber camp inventory full',
     /** 「木头 +4」的读屏名，图标与数字拼不成句子 */
-    gatheredAria: (amount: number) => `Wood +${amount}`,
+    gatheredAria: (name: string, amount: number) => `${name} +${amount}`,
   },
 
   /** 素材页：地面元素样张 */

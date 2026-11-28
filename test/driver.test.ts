@@ -63,7 +63,7 @@ describe('游戏驱动层', () => {
     expect(events.at(-1)).toEqual({ type: 'tile-selected', tile: null })
   })
 
-  it('选中的是采集目标格：木头扣掉已采部分，并带上 gathering', () => {
+  it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
     const at: TileCoord = { col: 1, row: 0 }
     const camp: TileCoord = { col: 0, row: 0 }
     const tiles: TileMap = {
@@ -89,6 +89,7 @@ describe('游戏驱动层', () => {
       working: false,
       harvest: {
         camp,
+        resource: 'wood',
         target: at,
         remaining: 12,
         stored: 8.7,
@@ -99,11 +100,12 @@ describe('游戏驱动层', () => {
     const view = { tiles, props, fish: new Map(), sites: [site] } as unknown as WorldView
 
     const selection = selectionOf(view, at)!
-    expect(selection.gathering).toBe(true)
+    expect(selection.gathering).toBe('wood')
     expect(selection.resources.wood).toBe(12)
     // 伐木场自己那一格不是目标格，但卡片要带库存 / 上限
     expect(selectionOf(view, camp)?.gathering).toBeUndefined()
     expect(selectionOf(view, camp)?.inventory).toEqual({
+      resource: 'wood',
       stored: 8,
       capacity: 400,
       full: false,
@@ -113,5 +115,33 @@ describe('游戏驱动层', () => {
     const plain = selectionOf(idle, at)!
     expect(plain.gathering).toBeUndefined()
     expect(plain.resources.wood).toBe(30)
+
+    // 采石场的目标格：扣的是石头，不是木头
+    const stony: TileMap = {
+      ...tiles,
+      get: (coord) =>
+        sameCoord(coord, at)
+          ? { inside: true, terrain: 'gravel', element: 'few-stones' }
+          : { inside: true, terrain: 'flat' },
+    }
+    const rocks: MapProps = {
+      trees: [],
+      rocks: [{ ...at, stone: 40 }] as unknown as MapProps['rocks'],
+    }
+    const quarry = {
+      ...site,
+      building: 'quarry',
+      harvest: { ...site.harvest, resource: 'stone', remaining: 25 },
+    }
+    const stoneView = {
+      ...view,
+      tiles: stony,
+      props: rocks,
+      sites: [{ ...quarry, harvest: { ...quarry.harvest, camp } }],
+    } as unknown as WorldView
+    const stonePick = selectionOf(stoneView, at)!
+    expect(stonePick.gathering).toBe('stone')
+    expect(stonePick.resources.stone).toBe(25)
+    expect(stonePick.resources.wood).toBe(0)
   })
 })

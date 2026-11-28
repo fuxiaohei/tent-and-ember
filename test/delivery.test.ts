@@ -20,15 +20,21 @@ describe('伐木场送车', () => {
   })
 
   it('发车记下三个时刻：到营地 = 出发 + 路程，回到场里再 + 路程', () => {
-    const trip = startCartTrip(CAMP, 20, 1000, 2)
+    const trip = startCartTrip(CAMP, 'wood', 20, 1000, 2)
     const travel = cartTravelSeconds(2)
-    expect(trip).toMatchObject({ camp: CAMP, load: 20, departAt: 1000, delivered: false })
+    expect(trip).toMatchObject({
+      camp: CAMP,
+      kind: 'wood',
+      load: 20,
+      departAt: 1000,
+      delivered: false,
+    })
     expect(trip.arriveAt).toBeCloseTo(1000 + travel)
     expect(trip.backAt).toBeCloseTo(1000 + travel * 2)
   })
 
   it('进度：去程 0~1、回程反向，出发前与回到场里都没有位置', () => {
-    const trip = startCartTrip(CAMP, 20, 1000, 2)
+    const trip = startCartTrip(CAMP, 'wood', 20, 1000, 2)
     const travel = cartTravelSeconds(2)
     expect(cartProgressAt(trip, 999)).toBeNull()
     expect(cartProgressAt(trip, 1000)).toEqual({ phase: 0, returning: false })

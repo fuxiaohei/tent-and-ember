@@ -11,11 +11,12 @@ import {
   progressAt,
   stageAt,
   type BuildSite,
+  type PlaceableBuilding,
   type SiteStage,
 } from '@src/game/core/construction'
 import {
   DEFAULT_RESOURCES,
-  LUMBER_CAPACITY,
+  GATHER_CAPACITY,
   STORAGE_CAPACITY,
   type PopulationCount,
 } from '@src/game/core/balance'
@@ -28,14 +29,14 @@ import {
 import { sameCoord, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
-import { isHarvestFull, type LumberHarvest } from '@src/game/core/hex/harvest'
+import { GATHER_SPECS, isHarvestFull, type SiteHarvest } from '@src/game/core/hex/harvest'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
-import type { ResourceStock } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 import { campSpots, villagersOutAt, type Villager } from '@src/game/core/villagers'
 import {
   Carts,
@@ -58,9 +59,11 @@ import { gameSchedule } from '@src/game/world/systems'
 const NO_VILLAGERS: readonly Villager[] = []
 const NO_SPOTS: readonly TileCoord[] = []
 
-/** 一座伐木场的采集读值：目标格、还剩多少、场里存了多少 */
+/** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
   readonly camp: TileCoord
+  /** 采出来的资源：木头 / 石头（界面按它选图标） */
+  readonly resource: ResourceKind
   readonly target: TileCoord | null
   /** 目标格还剩多少点（向下取整） */
   readonly remaining: number
@@ -149,14 +152,17 @@ export interface GameWorld {
 }
 
 /** 采集状态 → 读模型：剩多少、满没满 */
-function harvestViewOf(harvest: LumberHarvest): HarvestView {
+function harvestViewOf(harvest: SiteHarvest, building: PlaceableBuilding): HarvestView {
   return {
     camp: harvest.camp,
+    resource: GATHER_SPECS[building]?.resource ?? 'wood',
     target: harvest.target,
     remaining:
-      harvest.target === null ? 0 : Math.max(0, Math.floor(harvest.targetWood - harvest.taken)),
+      harvest.target === null
+        ? 0
+        : Math.max(0, Math.floor(harvest.targetAmount - harvest.taken)),
     stored: harvest.stored,
-    capacity: LUMBER_CAPACITY,
+    capacity: GATHER_CAPACITY,
     full: isHarvestFull(harvest),
   }
 }
@@ -178,7 +184,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
-      [Harvests, [] as readonly LumberHarvest[]],
+      [Harvests, [] as readonly SiteHarvest[]],
       [
         Storage,
         {
@@ -202,7 +208,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedSites: readonly BuildSite[] | null = null
   let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
-  let cachedHarvests: readonly LumberHarvest[] | null = null
+  let cachedHarvests: readonly SiteHarvest[] | null = null
   let cachedStore: { readonly stock: ResourceStock; readonly past: ResourceStock } | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedSpotTiles: TileMap | null = null
@@ -274,7 +280,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             progress: progressAt(site, time.seconds),
             working:
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
-            ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest) }),
+            ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
             ...(trip === undefined || progress === null
               ? {}
               : { cart: { load: trip.load, ...progress } }),

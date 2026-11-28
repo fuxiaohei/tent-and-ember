@@ -8,7 +8,7 @@ import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
-import type { LumberHarvest } from '@src/game/core/hex/harvest'
+import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
@@ -34,8 +34,8 @@ export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')
 /** 建筑之间踩出来的土路：按段记，只增不改 */
 export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 
-/** 每座建成的伐木场一条采集状态 */
-export const Harvests = Resource<readonly LumberHarvest[]>()('Game/Harvests')
+/** 每座建成的生产建筑一条采集状态（伐木场 / 采石场） */
+export const Harvests = Resource<readonly SiteHarvest[]>()('Game/Harvests')
 
 /** 镇上仓储：现量 + 1 游戏小时前那一份（资源栏趋势）+ 上次采样时刻 */
 export interface StoreState {

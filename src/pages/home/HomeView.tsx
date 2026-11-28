@@ -2,7 +2,7 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
 import {
   DEFAULT_POPULATION,
   DEFAULT_RESOURCES,
@@ -22,7 +22,11 @@ import { jobSlotsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mapNameOf } from '@src/game/core/mapName'
-import { resourceStockOf, type ResourceStock } from '@src/game/core/resources'
+import {
+  resourceStockOf,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import {
   DEFAULT_SEASON,
   isFrozenTile,
@@ -39,7 +43,7 @@ import {
   type GameEvent,
   type TileSelection,
 } from '@src/game/driver'
-import { LUMBER_BUBBLE_POINTS } from '@src/game/core/balance'
+import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
@@ -49,10 +53,15 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
-import { IconAlert, IconPeople, IconWood } from '@src/ui/icons'
+import { IconAlert, IconPeople, IconStone, IconWood } from '@src/ui/icons'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
 const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'full', 'stalled'])
+
+/** 资源图标：气泡里按这一车 / 这一格采的是什么换图标 */
+function resourceIcon(kind: ResourceKind): JSX.Element {
+  return kind === 'stone' ? <IconStone size={15} /> : <IconWood size={15} />
+}
 
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
@@ -60,9 +69,11 @@ const BUBBLE_MS = 1800
 /** 格子正上方的一条提示：落不下时的原因，「人口 +4」「木头 +4」或满仓 */
 interface TileBubble {
   readonly id: number
-  /** blocked = 不能建的原因；people = 人口；wood = 采到木头；full = 伐木场满仓；
-   *  stalled = 工地没有工人 */
-  readonly kind: 'blocked' | 'people' | 'wood' | 'full' | 'stalled'
+  /** blocked = 不能建的原因；people = 人口；gather = 采到 / 送到资源；
+   *  full = 场子满仓；stalled = 工地没有工人 */
+  readonly kind: 'blocked' | 'people' | 'gather' | 'full' | 'stalled'
+  /** `gather` 那一条拉的是什么资源：决定图标 */
+  readonly resource: ResourceKind
   /** 气泡里显示的文字；people 那一条是「+4」 */
   readonly text: string
   readonly coord: TileCoord
@@ -134,8 +145,9 @@ export function HomeView() {
   let lastVillagers: readonly Villager[] | null = null
   /** 上一帧报给资源栏的仓储：变了才刷信号 */
   let lastStock: ResourceStock | null = null
-  /** 上一帧的木头存量：涨了就是送车到了，在营地上方弹一条 */
+  /** 上一帧的木头 / 石头存量：涨了就是送车到了，在营地上方弹一条 */
   let shownWood = 0
+  let shownStone = 0
   /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
   const woodShown = new Map<string, number>()
   /** 用户点掉的满仓提示：这一座不再重挂（满仓不会自己变回去） */
@@ -151,6 +163,7 @@ export function HomeView() {
     aria: string,
     coord: TileCoord,
     sticky = false,
+    resource: ResourceKind = 'wood',
   ): void => {
     // 异常优先：还挂着的异常提示不让普通提示盖掉
     const open = bubble()
@@ -158,7 +171,7 @@ export function HomeView() {
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
-    setBubble({ id, kind, text, aria, coord, x: at?.x ?? 0, y: at?.y ?? 0 })
+    setBubble({ id, kind, resource, text, aria, coord, x: at?.x ?? 0, y: at?.y ?? 0 })
     if (sticky) return
     bubbleTimer = window.setTimeout(() => {
       if (bubble()?.id === id) setBubble(null)
@@ -219,17 +232,28 @@ export function HomeView() {
       pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
-    // 资源栏：仓储换了引用才刷；木头涨了说明有车到了营地
+    // 资源栏：仓储换了引用才刷；哪种资源涨了就是有车到了营地
     if (view.storage !== lastStock) {
       lastStock = view.storage
       setStock(view.storage)
       setPast(view.storagePast)
-      const grown = Math.round(view.storage.wood) - Math.round(shownWood)
+      const grownWood = Math.round(view.storage.wood) - Math.round(shownWood)
+      const grownStone = Math.round(view.storage.stone) - Math.round(shownStone)
       const camp = view.sites.find((site) => site.building === 'base-camp')
-      if (grown > 0 && camp !== undefined && shownWood > 0) {
-        showBubble('wood', `+${grown}`, strings.cart.deliveredAria(grown), camp.coord)
+      if ((grownWood > 0 || grownStone > 0) && camp !== undefined) {
+        const kind: ResourceKind = grownWood >= grownStone ? 'wood' : 'stone'
+        const amount = kind === 'wood' ? grownWood : grownStone
+        showBubble(
+          'gather',
+          `+${amount}`,
+          strings.cart.deliveredAria(strings.resources.name[kind], amount),
+          camp.coord,
+          false,
+          kind,
+        )
       }
       shownWood = view.storage.wood
+      shownStone = view.storage.stone
     }
     const pop = view.population
     const shownPop = population()
@@ -283,7 +307,7 @@ export function HomeView() {
       const harvest = site.harvest
       if (harvest === undefined) continue
       const key = keyOf(site.coord)
-      const level = Math.floor(harvest.stored / LUMBER_BUBBLE_POINTS)
+      const level = Math.floor(harvest.stored / GATHER_BUBBLE_POINTS)
       const shownLevel = woodShown.get(key)
       woodShown.set(key, level)
       if (harvest.full) {
@@ -299,8 +323,15 @@ export function HomeView() {
         continue
       }
       if (bubble() === null && shownLevel !== undefined && level > shownLevel) {
-        const amount = (level - shownLevel) * LUMBER_BUBBLE_POINTS
-        showBubble('wood', `+${amount}`, strings.harvest.gatheredAria(amount), site.coord)
+        const amount = (level - shownLevel) * GATHER_BUBBLE_POINTS
+        showBubble(
+          'gather',
+          `+${amount}`,
+          strings.harvest.gatheredAria(strings.resources.name[harvest.resource], amount),
+          site.coord,
+          false,
+          harvest.resource,
+        )
       }
     }
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
@@ -356,6 +387,7 @@ export function HomeView() {
     setSpeed(initial.speed)
     lastStock = initial.storage
     shownWood = initial.storage.wood
+    shownStone = initial.storage.stone
     setStock(initial.storage)
     setPast(initial.storagePast)
     created.mount(container)
@@ -483,7 +515,7 @@ export function HomeView() {
               class="home_bubble"
               classList={{
                 'home_bubble-people': shown().kind === 'people',
-                'home_bubble-wood': shown().kind === 'wood' || shown().kind === 'full',
+                'home_bubble-wood': shown().kind === 'gather' || shown().kind === 'full',
               }}
               style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
               role="status"
@@ -498,7 +530,11 @@ export function HomeView() {
                   shown().kind === 'stalled'
                 }
                 fallback={
-                  shown().kind === 'wood' ? <IconWood size={15} /> : <IconPeople size={15} />
+                  shown().kind === 'gather' ? (
+                    resourceIcon(shown().resource)
+                  ) : (
+                    <IconPeople size={15} />
+                  )
                 }
               >
                 <IconAlert size={15} />

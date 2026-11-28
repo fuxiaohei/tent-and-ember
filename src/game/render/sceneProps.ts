@@ -34,6 +34,7 @@ import {
   buildTreeBatch,
   type TreeBatch,
 } from '@src/game/models/nature/treeModel'
+import type { RockPlacement } from '@src/game/core/hex/rocks'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 建好的几何报到哪儿：整片林子报到场景级，营地边的树报到那座工地（拆工地一起释放） */
@@ -53,6 +54,8 @@ export interface PropLayer {
   drawTrees(trees: readonly TreeItem[], parent: Object3D, adopt: Adopt): TreeBatch
   /** 世界的整片林子换一份：先放掉旧的，再按新列表重画 */
   setTrees(trees: readonly TreeItem[]): void
+  /** 世界的整片石头换一份：采石场采完一格要重画一次 */
+  setRocks(rocks: readonly RockPlacement[]): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicMaterial
   readonly rockMaterial: MeshBasicMaterial
@@ -147,29 +150,46 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   setTrees(props.trees)
 
-  if (props.rocks.length > 0) {
+  /** 世界的整片石头单独记一组：采完一格整批重画，旧几何在这儿放掉 */
+  const worldRockMeshes: Mesh[] = []
+  const clearWorldRocks = (): void => {
+    for (const mesh of worldRockMeshes) {
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    worldRockMeshes.length = 0
+  }
+  const setRocks = (rocks: readonly RockPlacement[]): void => {
+    clearWorldRocks()
+    if (rocks.length === 0) return
     const positions: number[] = []
     const rockColors: number[] = []
     const shadows: number[] = []
-    for (const rock of props.rocks) {
+    for (const rock of rocks) {
       pushRock(positions, rockColors, rock)
       pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
     }
-    const rockGeometry = propGeometryOf(positions)
-    rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
-    scene.add(new Mesh(rockGeometry, rockMaterial))
-    scene.add(new Mesh(propGeometryOf(shadows), rockShadowMaterial))
+    const body = propGeometryOf(positions)
+    body.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
+    const shadow = propGeometryOf(shadows)
+    scene.add(new Mesh(body, rockMaterial))
+    scene.add(new Mesh(shadow, rockShadowMaterial))
+    worldRockMeshes.push(body as unknown as Mesh, shadow as unknown as Mesh)
   }
+
+  setRocks(props.rocks)
 
   return {
     drawTrees,
     setTrees,
+    setRocks,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,
     rockShadowMaterial,
     dispose(): void {
       clearWorldTrees()
+      clearWorldRocks()
       for (const geometry of propGeometries) geometry.dispose()
       for (const material of propMaterials) material.dispose()
     },

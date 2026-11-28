@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { STONE_PER_ROCK, WOOD_PER_TREE } from '@src/game/core/balance'
-import { tileKey } from '@src/game/core/hex/coords'
+import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
-import { buildMapProps, tileResourcesOf, tileWoodOf, withoutTrees } from '@src/game/core/hex/props'
+import type { RockPlacement } from '@src/game/core/hex/rocks'
+import {
+  buildMapProps,
+  tileResourcesOf,
+  tileStoneOf,
+  tileWoodOf,
+  withoutRocks,
+  withoutTrees,
+  type MapProps,
+} from '@src/game/core/hex/props'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildCovers } from '@src/game/core/hex/trees'
 
@@ -118,5 +127,24 @@ describe('地图上的树与石头', () => {
     expect(tileWoodOf(next, other)).toBe(tileWoodOf(props, other))
 
     expect(withoutTrees(props, { col: -1, row: -1 })).toBe(props)
+  })
+})
+
+describe('石头', () => {
+  it('一格石头量按块相加；去掉一格石头不动别的格与树', () => {
+    const rock = (coord: TileCoord, stone: number) =>
+      ({ ...coord, x: 0, z: 0, stone }) as unknown as RockPlacement
+    const props: MapProps = {
+      trees: [{ col: 1, row: 0, x: 0, z: 0, wood: 60 }] as unknown as MapProps['trees'],
+      rocks: [rock({ col: 0, row: 0 }, 200), rock({ col: 0, row: 0 }, 40), rock({ col: 1, row: 0 }, 240)],
+    }
+    expect(tileStoneOf(props, { col: 0, row: 0 })).toBe(240)
+    expect(tileStoneOf(props, { col: 2, row: 0 })).toBe(0)
+
+    const trimmed = withoutRocks(props, { col: 0, row: 0 })
+    expect(trimmed.rocks.map((entry) => entry.col)).toEqual([1])
+    expect(trimmed.trees).toBe(props.trees)
+    // 本来就没石头：同一份对象，世界不用写回
+    expect(withoutRocks(trimmed, { col: 0, row: 0 })).toBe(trimmed)
   })
 })

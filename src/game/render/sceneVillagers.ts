@@ -125,7 +125,7 @@ interface Walker {
   readonly mounted: ReturnType<typeof mountVillager>
   readonly rng: () => number
   /** hidden = 在屋里 / gone = 建完进屋；idle = 站在空位上；walk = 闲逛；
-   *  toWork / atWork / enter = 上工；toChop / chop = 去采伐格 / 在采伐格边上砍 */
+   *  toWork / atWork / enter = 上工；toGather / gather = 去采集格 / 在采集格边上干活 */
   mode:
     | 'hidden'
     | 'idle'
@@ -134,8 +134,8 @@ interface Walker {
     | 'atWork'
     | 'enter'
     | 'gone'
-    | 'toChop'
-    | 'chop'
+    | 'toGather'
+    | 'gather'
     | 'cart'
   /** 站着的格子：在屋里时为 null */
   at: TileCoord | null
@@ -354,7 +354,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   }
 
   /** 换手里的家伙：旧的摘下来释放，`action` 为空就空着手；几何归这一层管 */
-  const swapTool = (walker: Walker, action: 'build' | 'chop' | null): void => {
+  const swapTool = (walker: Walker, action: 'build' | 'chop' | 'quarry' | null): void => {
     if (walker.tool !== null) {
       walker.mounted.setTool(null)
       const index = walker.geometries.indexOf(walker.tool)
@@ -591,9 +591,18 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return { x: last.x, z: last.z, yaw: 0 }
   }
 
-  /** 目标格里的树：用来挑一棵来砍，站位与朝向都对着它 */
-  const treesOf = (coord: TileCoord): readonly { readonly x: number; readonly z: number }[] =>
-    props.trees.filter((tree) => sameCoord(tree, coord))
+  /** 这一格里的树 / 石头：砍树对着树、采石对着石头 */
+  const targetsOf = (
+    coord: TileCoord,
+    building: PlaceableBuilding,
+  ): readonly { readonly x: number; readonly z: number }[] =>
+    (building === 'quarry' ? props.rocks : props.trees).filter((item) =>
+      sameCoord(item, coord),
+    )
+
+  /** 采集动作与手里的家伙：伐木场是斧子、采石场是镐 */
+  const gatherPoseOf = (building: PlaceableBuilding): 'chop' | 'quarry' =>
+    building === 'quarry' ? 'quarry' : 'chop'
 
   /**
    * 采集目标格本身站不进去（林地格不算空地），路线先走到它旁边能站的一格，
@@ -625,7 +634,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return sameCoord(path[path.length - 1]!, target) ? path : [...path, target]
   }
 
-  /** 走到采集位（或走回场子）就收尾：目标还在就挥斧，不在了就进屋 */
+  /** 走到采集位（或走回场子）就收尾：目标还在就开工，不在了就进屋 */
   const arriveAtHarvestPoint = (walker: Walker): void => {
     walker.route = []
     const target = walker.harvest
@@ -636,15 +645,22 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       swapTool(walker, null)
       return
     }
-    const spot = harvestSpot(target, { x: walker.x, z: walker.z }, treesOf(target), viewYaw)
-    walker.mode = 'chop'
+    const site = siteOf(walker.workplace)
+    const pose = gatherPoseOf(site?.building ?? 'lumber-camp')
+    const spot = harvestSpot(
+      target,
+      { x: walker.x, z: walker.z },
+      targetsOf(target, site?.building ?? 'lumber-camp'),
+      viewYaw,
+    )
+    walker.mode = 'gather'
     walker.at = null
     walker.x = spot.x
     walker.z = spot.z
     walker.yaw = spot.yaw
     walker.group.position.set(walker.x, 0, walker.z)
     walker.group.rotation.y = walker.yaw
-    walker.mounted.setAction('chop')
+    walker.mounted.setAction(pose)
   }
 
   /** 走上采集路线的下一格；最后一段收到采集位（回家则收到场子格心） */
@@ -655,14 +671,21 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return false
     }
     const last = walker.routeIndex === walker.route.length - 1
-    walker.mode = 'toChop'
+    walker.mode = 'toGather'
     walker.at = null
     walker.toSpot = null
     walker.timer = 0
     walker.duration = EDGE_SECONDS
     walker.from = { x: walker.x, z: walker.z }
     if (last && walker.harvest !== null) {
-      const spot = harvestSpot(walker.harvest, walker.from, treesOf(walker.harvest), viewYaw)
+      const site = siteOf(walker.workplace)
+      const building = site?.building ?? 'lumber-camp'
+      const spot = harvestSpot(
+        walker.harvest,
+        walker.from,
+        targetsOf(walker.harvest, building),
+        viewYaw,
+      )
       walker.to = { x: spot.x, z: spot.z }
     } else {
       walker.to = centerOf(next)
@@ -672,7 +695,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return true
   }
 
-  /** 出门去砍这一格：从屋里出来的先站到朝目标那一侧的场子边缘 */
+  /** 出门去采这一格：从屋里出来的先站到朝目标那一侧的场子边缘 */
   const beginHarvest = (walker: Walker, camp: TileCoord, target: TileCoord): void => {
     if (walker.mode === 'hidden' || walker.mode === 'gone' || walker.mode === 'enter') {
       const start = leaveSitePoint(camp, centerOf(target))
@@ -684,7 +707,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     }
     walker.harvest = target
     walker.returning = false
-    swapTool(walker, 'chop')
+    swapTool(walker, gatherPoseOf(siteOf(camp)?.building ?? 'lumber-camp'))
     walker.route = harvestRoute(tileAt(walker.x, walker.z), target)
     walker.routeIndex = 1
     beginHarvestLeg(walker)
@@ -752,12 +775,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       }
       if (picked && working && target !== null) {
         // 这一格砍完 / 换到下一格：从脚下重新算路，不回家
-        const already = walker.mode === 'toChop' || walker.mode === 'chop'
+        const already = walker.mode === 'toGather' || walker.mode === 'gather'
         if (!already || !sameCoord(walker.harvest, target)) beginHarvest(walker, coord, target)
         return
       }
       // 收工（入夜 / 满仓 / 没得砍）：在外面就先沿路走回场子（只改道一次）
-      if (walker.mode === 'toChop' || walker.mode === 'chop') {
+      if (walker.mode === 'toGather' || walker.mode === 'gather') {
         if (!walker.returning) beginHarvestReturn(walker, coord)
         return
       }
@@ -913,7 +936,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           continue
         }
 
-        if (walker.mode === 'chop') {
+        if (walker.mode === 'gather') {
           // 站定了就一直挥斧：换格 / 收工由 `setVillagers` 改道
           visible = true
           walker.group.visible = true
@@ -946,7 +969,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             }
             settle(walker, walker.toSpot)
           }
-        } else if (walker.mode === 'toWork' || walker.mode === 'toChop') {
+        } else if (walker.mode === 'toWork' || walker.mode === 'toGather') {
           walker.timer += seconds
           const t = Math.min(1, walker.timer / walker.duration)
           const dx = walker.to.x - walker.from.x
@@ -961,7 +984,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           if (t >= 1) {
             walker.routeIndex += 1
             const advanced =
-              walker.mode === 'toChop' ? beginHarvestLeg(walker) : beginRouteLeg(walker)
+              walker.mode === 'toGather' ? beginHarvestLeg(walker) : beginRouteLeg(walker)
             if (!advanced) continue
           }
         } else if (walker.mode === 'enter') {
@@ -985,7 +1008,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         walker.group.rotation.y = yaw
         // 赶路时脚步也快一倍，不然脚底打滑
         const poseClock =
-          walker.mode === 'toWork' || walker.mode === 'toChop'
+          walker.mode === 'toWork' || walker.mode === 'toGather'
             ? clock * VILLAGER_WORK_WALK_MULTIPLIER
             : clock
         walker.mounted.pose(poseClock + walker.phase)

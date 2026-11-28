@@ -58,6 +58,7 @@ export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, nu
 /** 每座建筑要几个工人才能动工：没登记的建筑不需要人，落位即自建 */
 export const BUILD_JOBS: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
   'lumber-camp': 2,
+  quarry: 2,
 }
 
 // —— 地块 ——
@@ -148,8 +149,8 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
 // —— 伐木场采集 ——
 
-/** 伐木场自存上限：采到这么多就停，等以后做搬运 */
-export const LUMBER_CAPACITY = 400
+/** 生产建筑自存上限：采到这么多就停，等以后做搬运（伐木场与采石场共用） */
+export const GATHER_CAPACITY = 400
 
 /** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
 export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
@@ -157,13 +158,21 @@ export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
 /** 夜里采 1 点木头要多少游戏秒：2 游戏小时 */
 export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
-/** 每采到这么多点木头弹一次「木头 +4」 */
-export const LUMBER_BUBBLE_POINTS = 4
+/** 每采到这么多点弹一次「+4」 */
+export const GATHER_BUBBLE_POINTS = 4
 
-// —— 伐木场上交 ——
+// —— 采石场采集（速率与伐木场分开，数量级慢一档） ——
 
-/** 一车装多少点：伐木场存够这么多就派车送去营地 */
-export const LUMBER_CART_LOAD = 20
+/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：2 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_DAY = 2 * 60 * 60
+
+/** 夜里采 1 点石头要多少游戏秒：4 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 4 * 60 * 60
+
+// —— 上交 ——
+
+/** 一车装多少点：场子存够这么多就派车送去营地（伐木场与采石场共用） */
+export const CART_LOAD = 20
 
 /** 镇上仓储的上限：四种资源合计 */
 export const STORAGE_CAPACITY = 2000

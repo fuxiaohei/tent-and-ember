@@ -9,10 +9,13 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { ResourceKind } from '@src/game/core/resources'
 
 /** 在途的一车：从哪座场出发、装了多少、三个时刻 */
 export interface CartTrip {
   readonly camp: TileCoord
+  /** 这一车拉的是什么：伐木场是木头、采石场是石头 */
+  readonly kind: ResourceKind
   readonly load: number
   readonly departAt: number
   readonly arriveAt: number
@@ -34,6 +37,7 @@ export function cartTravelSeconds(edges: number): number {
 /** 发车：记下三个时刻，`now` 是发车那一刻的游戏秒 */
 export function startCartTrip(
   camp: TileCoord,
+  kind: ResourceKind,
   load: number,
   now: number,
   edges: number,
@@ -42,6 +46,7 @@ export function startCartTrip(
   const arriveAt = now + travel
   return {
     camp,
+    kind,
     load,
     departAt: now,
     arriveAt,

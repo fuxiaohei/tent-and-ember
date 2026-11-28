@@ -3,7 +3,7 @@
  */
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
-  LUMBER_CART_LOAD,
+  CART_LOAD,
   STORAGE_CAPACITY,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
@@ -17,7 +17,7 @@ import {
 } from '@src/game/core/hex/delivery'
 import { recoverFish } from '@src/game/core/hex/fish'
 import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
-import { gatherWood, type LumberHarvest } from '@src/game/core/hex/harvest'
+import { GATHER_SPECS, gatherResource, type SiteHarvest } from '@src/game/core/hex/harvest'
 import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import { storageTotal, storeResource } from '@src/game/core/resources'
@@ -228,13 +228,13 @@ export const assignJobs = System(
 )
 
 /**
- * 采伐：建成的伐木场从最近的林地格开始采，一格只归一座场子。
+ * 采集：建成的伐木场采林地、采石场采石头，都从范围内最近的一格开始，一格只归一座场子。
  *
- * 速率、选格与采完换格都在 `core/hex/harvest.ts`；这里只负责把每座场子的状态接上，
- * 变了才写格子表、树与采集状态（树没了场景会重画整片林子）。
+ * 速率、选格与采完换格都在 `core/hex/harvest.ts`（按建筑查 `GATHER_SPECS`）；
+ * 这里只负责把每座场子的状态接上，变了才写格子表、树石与采集状态。
  */
-export const harvestWood = System(
-  'Game/HarvestWood',
+export const gatherResources = System(
+  'Game/GatherResources',
   {
     resources: {
       sites: readResource(Sites),
@@ -249,7 +249,7 @@ export const harvestWood = System(
     const states = resources.harvests.get()
     const now = resources.time.get().seconds
     const finished = sites.filter(
-      (site) => site.building === 'lumber-camp' && stageAt(site, now) === 'finished',
+      (site) => GATHER_SPECS[site.building] !== undefined && stageAt(site, now) === 'finished',
     )
     if (finished.length === 0) {
       if (states.length > 0) resources.harvests.set([])
@@ -259,20 +259,23 @@ export const harvestWood = System(
     const originalProps = resources.props.get()
     let tiles = originalTiles
     let props = originalProps
-    const next: LumberHarvest[] = []
+    const next: SiteHarvest[] = []
     /** 这一帧已经归前面几座场子的目标格：一格只归一座场子采 */
     const claimed = new Set<string>()
     for (const site of finished) {
+      const spec = GATHER_SPECS[site.building]
+      if (spec === undefined) continue
       const prev = states.find((state) => sameCoord(state.camp, site.coord)) ?? {
         camp: site.coord,
         target: null,
-        targetWood: 0,
+        targetAmount: 0,
         taken: 0,
         stored: 0,
         lastAt: now,
       }
-      const step = gatherWood(
+      const step = gatherResource(
         prev,
+        spec,
         tiles,
         props,
         now,
@@ -295,13 +298,13 @@ export const harvestWood = System(
 )
 
 /**
- * 上交：伐木场攒够一车就派车去基础营地，到了把木头加进镇上仓储。
+ * 上交：生产建筑攒够一车就派车去基础营地，到了把这一车资源加进镇上仓储。
  *
  * 三个时刻（出发 / 到营地 / 回到场里）都记在游戏秒上，画面按同一份时刻插值。
  * 发车时先扣场里的存量（记作在途），营地塞不下的部分在结算那一 tick 退回场里。
  */
-export const deliverWood = System(
-  'Game/DeliverWood',
+export const deliverResources = System(
+  'Game/DeliverResources',
   {
     resources: {
       sites: readResource(Sites),
@@ -337,7 +340,7 @@ export const deliverWood = System(
     for (const trip of carts) {
       let settled = trip
       if (!trip.delivered && now >= trip.arriveAt) {
-        const result = storeResource(stock, 'wood', trip.load, STORAGE_CAPACITY)
+        const result = storeResource(stock, trip.kind, trip.load, STORAGE_CAPACITY)
         stock = result.stock
         const leftover = trip.load - result.accepted
         if (leftover > 0) {
@@ -359,19 +362,22 @@ export const deliverWood = System(
     if (base !== undefined && out) {
       const roads = resources.roads.get()
       for (const harvest of nextHarvests) {
-        if (harvest.stored < LUMBER_CART_LOAD) continue
+        const site = sites.find((camp) => sameCoord(camp.coord, harvest.camp))
+        const spec = site === undefined ? undefined : GATHER_SPECS[site.building]
+        if (spec === undefined) continue
+        if (harvest.stored < CART_LOAD) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
-        if (storageTotal(stock) + LUMBER_CART_LOAD > STORAGE_CAPACITY) continue
+        if (storageTotal(stock) + CART_LOAD > STORAGE_CAPACITY) continue
         const route = roadPath(harvest.camp, base.coord, roads)
         const edges =
           route.length > 1 ? route.length - 1 : hexDistance(harvest.camp, base.coord)
         nextCarts = [
           ...nextCarts,
-          startCartTrip(harvest.camp, LUMBER_CART_LOAD, now, edges),
+          startCartTrip(harvest.camp, spec.resource, CART_LOAD, now, edges),
         ]
         nextHarvests = nextHarvests.map((state) =>
           sameCoord(state.camp, harvest.camp)
-            ? { ...state, stored: state.stored - LUMBER_CART_LOAD }
+            ? { ...state, stored: state.stored - CART_LOAD }
             : state,
         )
         cartsChanged = true
@@ -392,6 +398,6 @@ export const gameSchedule = schedule(
   placeBuilding,
   growPopulation,
   assignJobs,
-  harvestWood,
-  deliverWood,
+  gatherResources,
+  deliverResources,
 )

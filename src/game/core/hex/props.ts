@@ -44,6 +44,20 @@ export function tileWoodOf(props: MapProps, coord: TileCoord): number {
   return wood
 }
 
+/** 这一格的石头总量：所有石头的 `stone` 相加 */
+export function tileStoneOf(props: MapProps, coord: TileCoord): number {
+  let stone = 0
+  for (const rock of props.rocks) if (sameCoord(rock, coord)) stone += rock.stone
+  return stone
+}
+
+/** 去掉某一格的石头：交回新的一份，树与别的格照旧；本来就没石头时交回同一个对象 */
+export function withoutRocks(props: MapProps, coord: TileCoord): MapProps {
+  const rocks = props.rocks.filter((rock) => !sameCoord(rock, coord))
+  if (rocks.length === props.rocks.length) return props
+  return { ...props, rocks }
+}
+
 /** 去掉某一格的树：交回新的一份，石头与别的格照旧；本来就没树时交回同一个对象 */
 export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
   const trees = props.trees.filter((tree) => !sameCoord(tree, coord))

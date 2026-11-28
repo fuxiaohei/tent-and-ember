@@ -24,7 +24,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
-import { storageTotal, type ResourceStock } from '@src/game/core/resources'
+import { storageTotal, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
@@ -48,10 +48,15 @@ export interface TileSelection {
   readonly building?: BuildingId
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
-  /** 这一格是某座伐木场正在采的目标格 */
-  readonly gathering?: boolean
-  /** 这一格是伐木场：自己的库存 / 上限 */
-  readonly inventory?: { readonly stored: number; readonly capacity: number; readonly full: boolean }
+  /** 这一格是某座生产场正在采的目标格：值是采的资源，界面按它决定给哪一项标趋势符号 */
+  readonly gathering?: ResourceKind
+  /** 这一格是生产建筑：自己采的是什么资源、库存 / 上限 */
+  readonly inventory?: {
+    readonly resource: ResourceKind
+    readonly stored: number
+    readonly capacity: number
+    readonly full: boolean
+  }
   /** 这一格是基础营地：镇上仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -133,8 +138,8 @@ export interface GameDriver {
 /**
  * 一格的选择数据：驱动层与测试共用。
  *
- * 采集中（伐木场的目标格）把已经采走的部分从木头里扣掉，并带上 `gathering`；
- * `props` 里采完的格子树已经没了，木头自然是 0。
+ * 采集中（生产建筑的采集格）把已经采走的部分从那种资源里扣掉，并带上 `gathering`（等于采的是什么）；
+ * `props` 里采完的格子树 / 石头已经没了，资源自然是 0。
  */
 export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | null {
   const info = view.tiles.get(coord)
@@ -148,7 +153,6 @@ export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | 
       next.harvest?.target !== undefined &&
       sameCoord(next.harvest.target, coord),
   )?.harvest
-  const gathering = harvest !== undefined
   const resources = tileResourcesOf(view.props, view.fish, coord)
   return {
     coord,
@@ -158,11 +162,12 @@ export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | 
     ...(required === 0 || site === undefined
       ? {}
       : { job: { required, assigned: site.workers.length } }),
-    ...(gathering ? { gathering: true } : {}),
+    ...(harvest === undefined ? {} : { gathering: harvest.resource }),
     ...(site?.harvest === undefined
       ? {}
       : {
           inventory: {
+            resource: site.harvest.resource,
             stored: Math.floor(site.harvest.stored),
             capacity: site.harvest.capacity,
             full: site.harvest.full,
@@ -177,10 +182,13 @@ export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | 
             stock: view.storage,
           },
         }),
-    // 采到的那部分已经从树上扣走：卡片显示目标格还剩多少
-    resources: gathering
-      ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
-      : resources,
+    // 采到的那部分已经从树 / 石头上扣走：卡片显示目标格还剩多少
+    resources:
+      harvest === undefined
+        ? resources
+        : harvest.resource === 'wood'
+          ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
+          : { ...resources, stone: Math.max(0, Math.min(resources.stone, harvest.remaining)) },
   }
 }
 
@@ -244,7 +252,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.resources.wood,
           tile.resources.stone,
           tile.resources.fish.current,
-          tile.gathering === true ? 1 : 0,
+          tile.gathering ?? '',
           tile.inventory?.stored ?? -1,
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,

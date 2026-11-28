@@ -3,8 +3,8 @@ import {
   BUILD_STAGE_GAME_SECONDS,
   DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
-  LUMBER_CAPACITY,
-  LUMBER_CART_LOAD,
+  CART_LOAD,
+  GATHER_CAPACITY,
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
@@ -283,7 +283,7 @@ describe('游戏世界', () => {
     expect(harvested.props.trees.some((tree) => sameCoord(tree, target))).toBe(false)
     expect(harvested.tiles.get(target)?.element).toBeUndefined()
     // 场里不再顶到 400：攒够 20 就送走，仓储一路往上涨
-    expect(lumberOf(harvested).harvest!.stored).toBeLessThan(LUMBER_CAPACITY)
+    expect(lumberOf(harvested).harvest!.stored).toBeLessThan(GATHER_CAPACITY)
     expect(harvested.storage.wood).toBeGreaterThan(woodBefore)
     // 送走多少，场里就少多少：场里的存量始终在一车以内加上当天的产量
     expect(harvested.storage.wood - woodBefore).toBeGreaterThan(0)
@@ -333,13 +333,80 @@ describe('游戏世界', () => {
     }
     expect(delivered).toBe(true)
     // 发车立刻扣场里的存量
-    expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + LUMBER_CART_LOAD)
+    expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + CART_LOAD)
 
     // 车到营地：仓储 +20（一车），场里的车消失后还能再发
     const trip = lumberOf(world.view()).cart!
-    expect(trip.load).toBe(LUMBER_CART_LOAD)
+    expect(trip.load).toBe(CART_LOAD)
     jumpTo(world.view().seconds + 6 * 3600)
-    expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + LUMBER_CART_LOAD)
+    expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + CART_LOAD)
+  })
+
+  it('采石场：派两个工人建成，采石头送进仓储的石头一栏', () => {
+    // seed 1：营地建成之后还剩下放得下采石场的格子（77 这张图没有）
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 1,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('quarry', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'quarry', coord: spot }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const quarryOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'quarry')!
+
+    // 和伐木场一样：2 个岗位、到岗才动工
+    expect(quarryOf(world.view()).workers).toHaveLength(2)
+    expect(world.view().population.jobs).toBe(2)
+    const startedAt = quarryOf(world.view()).startedAt!
+    jumpTo(startedAt + totalGameSecondsOf('quarry'))
+    expect(quarryOf(world.view()).stage).toBe('finished')
+
+    const quarry = quarryOf(world.view())
+    const harvest = quarry.harvest!
+    expect(harvest.resource).toBe('stone')
+    const target = harvest.target!
+    expect(target).not.toBeNull()
+    // 目标是石头格：这一格有石头，木头是 0
+    expect(world.view().props.rocks.some((rock) => sameCoord(rock, target))).toBe(true)
+
+    // 白天每 2 游戏小时 1 点
+    const woodBefore = world.view().storage.wood
+    const stoneBefore = world.view().storage.stone
+    jumpTo(world.view().seconds + 4 * 3600)
+    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(2)
+
+    // 一直推：攒满一车就发车，到营地进仓储的石头栏
+    let delivered = false
+    for (let hour = 0; hour < 80 && !delivered; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      delivered = quarryOf(world.view()).cart !== undefined
+    }
+    expect(delivered).toBe(true)
+    expect(quarryOf(world.view()).cart!.load).toBe(CART_LOAD)
+    jumpTo(world.view().seconds + 6 * 3600)
+    expect(world.view().storage.stone).toBeGreaterThanOrEqual(stoneBefore + CART_LOAD)
+    // 木头一栏没被石头顶掉
+    expect(world.view().storage.wood).toBe(woodBefore)
   })
 
   it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {
@@ -402,7 +469,7 @@ describe('游戏世界', () => {
     expect(world.view().sites[3]?.stage).toBe('foundation')
   })
 
-  it('采石场和伐木场一样要挨着料，一段 30 分钟', () => {
+  it('采石场也要挨着石头：没有闲人就停在地基，推一天也不动', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles
     const spot = world
@@ -419,14 +486,17 @@ describe('游戏世界', () => {
 
     world.input.place = { building: 'quarry', coord: spot }
     world.tick()
-    expect(world.view().sites[0]).toMatchObject({ building: 'quarry', stage: 'foundation' })
-
-    world.input.realSeconds = BUILD_STAGE_GAME_SECONDS['quarry'] / GAME_SECONDS_PER_REAL_SECOND
+    // 和伐木场一样要 2 个岗位：没有营地、没有闲人，就一直停在地基
+    expect(world.view().sites[0]).toMatchObject({
+      building: 'quarry',
+      stage: 'foundation',
+      startedAt: null,
+      workers: [],
+    })
+    world.input.realSeconds = (24 * 3600) / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
-    expect(world.view().sites[0]?.stage).toBe('construction')
-    world.input.realSeconds = BUILD_STAGE_GAME_SECONDS['quarry'] / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-    expect(world.view().sites[0]?.stage).toBe('finished')
+    expect(world.view().sites[0]?.stage).toBe('foundation')
+    expect(world.view().sites[0]?.progress).toBe(0)
   })
 
   it('渔场落在湖边：路段从岸上接进来，不铺进水里', () => {
