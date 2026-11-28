@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest'
+import { Scene } from 'three/webgpu'
+import { createVillagerLayer } from '@src/game/render/sceneVillagers'
+import { createSceneTint } from '@src/game/render/treeMaterial'
+import { createGameWorld } from '@src/game/world/gameWorld'
+import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
+import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
+import { isWalkable } from '@src/game/core/hex/reach'
+import { neighbors } from '@src/game/core/hex/coords'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+
+interface WanderRun {
+  /** 每次从屋里露面的时刻（场景秒）：开局一批、天亮再来一批 */
+  readonly exits: readonly number[]
+  /** 每次起步的时刻 */
+  readonly starts: readonly number[]
+  /** 每人每一跳的时长，按村民 id 排 */
+  readonly hops: readonly (readonly number[])[]
+}
+
+/** 跑一局「营地建成后的闲逛」，按帧记录村民的走停时刻 */
+function wanderRun(mapSeed: number, seconds: number): WanderRun {
+  const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: mapSeed })
+  const open = world.view()
+  let camp: { col: number; row: number } | null = null
+  let best = 0
+  for (const cell of open.grid.cells) {
+    if (buildBlock('base-camp', cell, open.tiles, []) !== null) continue
+    const free = neighbors(cell.col, cell.row).filter((c) => isWalkable(open.tiles.get(c))).length
+    if (free > best) {
+      best = free
+      camp = cell
+    }
+  }
+  world.input.place = { building: 'base-camp', coord: camp! }
+  world.tick()
+  world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+  world.tick()
+  const scene = new Scene()
+  const layer = createVillagerLayer({
+    scene,
+    sceneTint: createSceneTint(),
+    tiles: world.view().tiles,
+  })
+  // 村民的分组挂在场景根组下，按挂载顺序对应村民 id
+  const groups = () => (scene.children[0] as any).children as any[]
+  const exits: number[] = []
+  const starts: number[] = []
+  const hops: number[][] = []
+  const seen = new Map<number, boolean>()
+  const moving = new Map<number, boolean>()
+  const last = new Map<number, { x: number; z: number }>()
+  const hopStart = new Map<number, number>()
+  const dt = 1 / 60
+  let t = 0
+  for (let frame = 0; frame < seconds / dt; frame++) {
+    world.input.realSeconds = dt
+    world.tick()
+    const view = world.view()
+    layer.setVillagers(view.villagers, view.villageSpots, view.villagersOut, view.sites)
+    layer.advance(dt * view.speed)
+    t += dt * view.speed
+    for (const [id, group] of groups().entries()) {
+      const wasSeen = seen.get(id) ?? false
+      if (!group.visible) {
+        seen.set(id, false)
+        moving.set(id, false)
+        last.delete(id)
+        continue
+      }
+      if (!wasSeen) {
+        seen.set(id, true)
+        exits.push(t)
+      }
+      const at = { x: group.position.x, z: group.position.z }
+      const from = last.get(id)
+      if (from !== undefined) {
+        const now = Math.hypot(at.x - from.x, at.z - from.z) > 0.005
+        if (now !== (moving.get(id) ?? false)) {
+          if (now) {
+            starts.push(t)
+            hopStart.set(id, t)
+          } else {
+            hops[id] ??= []
+            hops[id]!.push(t - (hopStart.get(id) ?? t))
+          }
+          moving.set(id, now)
+        }
+      }
+      last.set(id, at)
+    }
+  }
+  return { exits, starts, hops }
+}
+
+/** 把一串时刻按「间隔 <3 秒算一批」聚类 */
+function batches(times: readonly number[]): readonly (readonly number[])[] {
+  const groups: number[][] = []
+  for (const time of [...times].sort((a, b) => a - b)) {
+    const last = groups[groups.length - 1]
+    if (last !== undefined && time - last[last.length - 1]! < 3) last.push(time)
+    else groups.push([time])
+  }
+  return groups
+}
+
+describe('sceneVillagers 闲逛节奏', () => {
+  it('出门不齐步涌出：开局与天亮每批四人先后露面', () => {
+    for (const mapSeed of [12345, 999]) {
+      const { exits } = wanderRun(mapSeed, 150)
+      const outings = batches(exits)
+      expect(outings.length).toBeGreaterThanOrEqual(2)
+      for (const outing of outings) {
+        expect(outing).toHaveLength(4)
+        const spread = outing[3]! - outing[0]!
+        expect(spread).toBeGreaterThanOrEqual(0.3)
+        expect(spread).toBeLessThanOrEqual(2.5)
+      }
+    }
+  })
+
+  it('走停节奏按人错开：白天没有三人同拍起步，每跳长短不一', () => {
+    for (const mapSeed of [12345, 999]) {
+      const { starts, hops } = wanderRun(mapSeed, 55)
+      // 没有三人同拍起步（两个挨着没关系）
+      for (let i = 2; i < starts.length; i++) {
+        expect(starts[i]! - starts[i - 2]!).toBeGreaterThan(0.2)
+      }
+      // 每跳长短按人不同：跳的平均时长（不数出门那一跳）两两拉开
+      const means = hops.map((list) => {
+        const ring = list.slice(1)
+        return ring.reduce((sum, value) => sum + value, 0) / ring.length
+      })
+      expect(Math.max(...means) - Math.min(...means)).toBeGreaterThanOrEqual(0.12)
+    }
+  })
+})

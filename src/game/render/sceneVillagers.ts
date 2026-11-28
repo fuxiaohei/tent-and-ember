@@ -48,7 +48,7 @@ import { createBuildingShadowMaterial } from '@src/game/render/buildingMount'
 import { createVillagerBodyMaterial, mountVillager } from '@src/game/render/villagerMount'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
-/** 走路速度（世界单位 / 场景秒）：闲逛时相邻两格一跳一秒半左右 */
+/** 走路速度（世界单位 / 场景秒）：闲逛时相邻两格一跳一秒半上下，按人微差 */
 const WALK_SPEED = 1.2
 /** 上工路线每走一格用多少场景秒：跟世界的到岗时间同一个来源，赶路比闲逛快 */
 const EDGE_SECONDS =
@@ -56,8 +56,13 @@ const EDGE_SECONDS =
 /** 建成后走进建筑的最后一小步 */
 const ENTER_SECONDS = 0.45
 /** 到站歇多久（场景秒） */
-const IDLE_MIN = 3
-const IDLE_MAX = 8
+const IDLE_MIN = 2
+const IDLE_MAX = 10
+/** 出门错峰（场景秒）：同一批人先后出来，不齐步涌出 */
+const EXIT_DELAY_MAX = 2
+/** 走路快慢的个性：同一跳长短不一，不整排同起同停 */
+const PACE_MIN = 0.85
+const PACE_MAX = 1.15
 /** 走路时往一侧让开的幅度：同一条边上来回的人不叠在一起 */
 const LANE = 0.12
 /** 上工路线上的横向车道：两个工人一左一右，半路上不叠在一条线上 */
@@ -72,6 +77,7 @@ const BACK_EXIT_COS = -0.5
 const WALK_SALT = 7717
 const LANE_SALT = 8819
 const PHASE_SALT = 9901
+const PACE_SALT = 4451
 
 /** 居民层要读的工地状态：世界快照里的 `sites` 直接传进来 */
 export interface WorkSite {
@@ -147,6 +153,10 @@ interface Walker {
   /** 待机剩余 / 走路已走 / 进建筑已走（场景秒） */
   timer: number
   duration: number
+  /** 出门倒计时（场景秒）：>0 时在屋里等着，到点从门口出来 */
+  exitDelay: number
+  /** 走路快慢的个性：同一批人每跳长短不一 */
+  pace: number
   yaw: number
   /** 这一帧人在哪儿：回门口、改道时从这里接着走 */
   x: number
@@ -253,7 +263,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.from = { x: walker.x, z: walker.z }
     walker.to = to
     walker.timer = 0
-    walker.duration = Math.max(0.4, Math.hypot(to.x - walker.x, to.z - walker.z) / WALK_SPEED)
+    walker.duration = Math.max(
+      0.4,
+      Math.hypot(to.x - walker.x, to.z - walker.z) / (WALK_SPEED * walker.pace),
+    )
     walker.mounted.setAction('walk')
     walker.group.visible = true
   }
@@ -270,8 +283,18 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     beginWalk(walker, spotPoint(target, walker.slot, walker.seed), target)
   }
 
-  /** 出门：在朝空位那一侧的门口露面，走过去 */
+  /** 该出门了：先在屋里错峰等一小会儿，到点由 `advance` 从门口放出来 */
   const beginOut = (walker: Walker): void => {
+    walker.mode = 'hidden'
+    walker.at = null
+    walker.toSpot = null
+    walker.group.visible = false
+    walker.exitDelay = walker.rng() * EXIT_DELAY_MAX
+  }
+
+  /** 错峰到点：在朝空位那一侧的门口露面，走过去 */
+  const stepOut = (walker: Walker): void => {
+    walker.exitDelay = 0
     const spot = spots[walker.id % spots.length]!
     const target = spotPoint(spot, walker.slot, walker.seed)
     const start = doorPoint(walker, target)
@@ -328,6 +351,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       slot: villager.id % VILLAGER_SPOT_SLOTS,
       lane: (hashUnit(villager.seed, LANE_SALT) - 0.5) * 2 * LANE,
       phase: hashUnit(villager.seed, PHASE_SALT) * Math.PI * 2,
+      pace: PACE_MIN + hashUnit(villager.seed, PACE_SALT) * (PACE_MAX - PACE_MIN),
       group,
       geometries,
       mounted,
@@ -339,6 +363,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       to: { x: 0, z: 0 },
       timer: 0,
       duration: 1,
+      exitDelay: 0,
       yaw,
       x: 0,
       z: 0,
@@ -946,7 +971,17 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           continue
         }
 
-        if (walker.mode === 'hidden') continue
+        // 在屋里等着出门：错峰到点才放出来
+        if (walker.mode === 'hidden') {
+          if (walker.exitDelay > 0) {
+            walker.exitDelay -= seconds
+            if (walker.exitDelay <= 0 && out && spots.length > 0) {
+              stepOut(walker)
+              visible = true
+            }
+          }
+          continue
+        }
         visible = true
         let yaw = walker.yaw
         if (walker.mode === 'walk') {
