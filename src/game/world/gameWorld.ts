@@ -19,6 +19,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import type { TileFrame } from '@src/game/core/hex/coords'
+import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
@@ -26,6 +27,7 @@ import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
 import {
+  Fish,
   Grid,
   HostInput,
   Props,
@@ -58,6 +60,8 @@ export interface WorldView {
   readonly tiles: TileMap
   /** 树与石头的位置 */
   readonly props: MapProps
+  /** 每格鱼的储量：cap / current */
+  readonly fish: ReadonlyMap<string, FishStock>
   /** 已经落下的建筑 */
   readonly sites: readonly SiteView[]
   /** 已经铺出来的土路 */
@@ -89,11 +93,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const covers = buildCovers(terrain, grid.seed)
   const tiles = buildTileMap(grid.frame, terrain, covers)
   const props = buildMapProps(terrain, grid.seed, covers)
+  const fish = buildFish(terrain, grid.seed)
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
       [Tiles, tiles],
       [Props, props],
+      [Fish, fish],
       [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
@@ -118,6 +124,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const grid = required(Grid)
       const tiles = required(Tiles)
       const props = required(Props)
+      const fish = required(Fish)
       const sites = required(Sites)
       const roads = required(Roads)
       if (
@@ -127,6 +134,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cached.grid === grid &&
         cached.tiles === tiles &&
         cached.props === props &&
+        cached.fish === fish &&
         cachedSites === sites &&
         cachedRoads === roads
       )
@@ -140,6 +148,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         grid,
         tiles,
         props,
+        fish,
         sites: sites.map((site) => ({
           ...site,
           stage: stageAt(site, time.seconds),

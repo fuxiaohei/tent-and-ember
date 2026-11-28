@@ -4,8 +4,9 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import { buildBlock } from '@src/game/core/construction'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
+import { recoverFish } from '@src/game/core/hex/fish'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
-import { HostInput, Roads, Sites, Tiles, Time } from '@src/game/world/schema'
+import { Fish, HostInput, Roads, Sites, Tiles, Time } from '@src/game/world/schema'
 
 /**
  * 时间往前推一帧：现实 1 秒 = 游戏 10 分钟 × 倍率。
@@ -70,4 +71,20 @@ export const placeBuilding = System(
   },
 )
 
-export const gameSchedule = schedule(advanceTime, placeBuilding)
+/**
+ * 鱼回补：每 2 游戏小时 +1 到 cap。数学在 `core/hex/fish.ts` 的 `recoverFish`，
+ * 一轮没变化就原样交回、不写资源。
+ */
+export const fishRecovery = System(
+  'Game/FishRecovery',
+  {
+    resources: { fish: writeResource(Fish), time: readResource(Time) },
+  },
+  ({ resources }) => {
+    const stocks = resources.fish.get()
+    const next = recoverFish(stocks, resources.time.get().seconds)
+    if (next !== stocks) resources.fish.set(next)
+  },
+)
+
+export const gameSchedule = schedule(advanceTime, fishRecovery, placeBuilding)

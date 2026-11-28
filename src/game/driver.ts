@@ -167,7 +167,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       terrain: info.terrain,
       ...(info.element === undefined ? {} : { element: info.element }),
       ...(site === undefined ? {} : { building: site.building }),
-      resources: tileResourcesOf(view.props, coord),
+      resources: tileResourcesOf(view.props, view.fish, coord),
     }
   }
 

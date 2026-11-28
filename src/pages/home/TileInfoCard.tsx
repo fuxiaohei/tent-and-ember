@@ -11,12 +11,21 @@ import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconStone, IconWood } from '@src/ui/icons'
+import { IconFish, IconStone, IconWood } from '@src/ui/icons'
 
-/** 一项资源：图标 + 数值，名字进 tooltip 与读屏名 */
-function ResourceItem(props: { readonly name: string; readonly value: number; readonly icon: JSX.Element }) {
-  // 访问器：换格子时 props.value 会变，常量不会跟着重算
-  const text = (): string => formatResource(props.value)
+/** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
+function ResourceItem(props: {
+  readonly name: string
+  readonly value: number
+  /** 上限：有就显示 `当前/上限`（鱼） */
+  readonly cap?: number
+  readonly icon: JSX.Element
+}) {
+  // 访问器：换格子时 props 会变，常量不会跟着重算
+  const text = (): string =>
+    props.cap === undefined
+      ? formatResource(props.value)
+      : `${formatResource(props.value)}/${formatResource(props.cap)}`
   return (
     <span
       class="home_tile-res-item"
@@ -78,8 +87,8 @@ export function TileInfoCard(props: TileInfoProps) {
           </div>
         )}
       </Show>
-      {/* 有资源才摆这一行：为 0 的项不进来 */}
-      <Show when={props.resources.wood > 0 || props.resources.stone > 0}>
+      {/* 有资源才摆这一行：木 / 石为 0 不进来，鱼按 cap > 0（消耗到 0 也在恢复） */}
+      <Show when={props.resources.wood > 0 || props.resources.stone > 0 || props.resources.fish.cap > 0}>
         <div class="home_tile-row home_tile-row-res">
           <span class="home_tile-key">{strings.tile.resources}</span>
           <span class="home_tile-res">
@@ -95,6 +104,14 @@ export function TileInfoCard(props: TileInfoProps) {
                 name={strings.resources.name.stone}
                 value={props.resources.stone}
                 icon={<IconStone size={16} />}
+              />
+            </Show>
+            <Show when={props.resources.fish.cap > 0}>
+              <ResourceItem
+                name={strings.resources.name.fish}
+                value={props.resources.fish.current}
+                cap={props.resources.fish.cap}
+                icon={<IconFish size={16} />}
               />
             </Show>
           </span>

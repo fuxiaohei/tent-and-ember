@@ -8,6 +8,7 @@ import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
@@ -19,6 +20,9 @@ export const Tiles = Resource<TileMap>()('Game/Tiles')
 
 /** 树与石头的位置：场景按它铺几何 */
 export const Props = Resource<MapProps>()('Game/Props')
+
+/** 每格鱼的储量：消耗写低、恢复写高（cap 不动） */
+export const Fish = Resource<ReadonlyMap<string, FishStock>>()('Game/Fish')
 
 /** 已经落下的建筑：每落一座 append 一条 */
 export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')

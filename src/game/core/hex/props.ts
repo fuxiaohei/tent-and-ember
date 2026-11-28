@@ -5,7 +5,8 @@
  */
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { buildRocks } from '@src/game/core/hex/rocks'
-import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import type { FishStock } from '@src/game/core/hex/fish'
 import type { TerrainMap } from '@src/game/core/hex/terrain'
 import { buildCovers, buildTrees, type TreeCover, type TreePlacement } from '@src/game/core/hex/trees'
 
@@ -32,13 +33,24 @@ export function buildMapProps(
 export interface TileResources {
   readonly wood: number
   readonly stone: number
+  /** 鱼的现值 / 上限；没鱼两项都是 0 */
+  readonly fish: { readonly current: number; readonly cap: number }
 }
 
-/** 这一格的资源合计：树出木头、石头出石头，没有就是 0 */
-export function tileResourcesOf(props: MapProps, coord: TileCoord): TileResources {
+/** 这一格的资源合计：树出木头、石头出石头、水面格有鱼，没有就是 0 */
+export function tileResourcesOf(
+  props: MapProps,
+  fish: ReadonlyMap<string, FishStock>,
+  coord: TileCoord,
+): TileResources {
   let wood = 0
   let stone = 0
   for (const tree of props.trees) if (sameCoord(tree, coord)) wood += tree.wood
   for (const rock of props.rocks) if (sameCoord(rock, coord)) stone += rock.stone
-  return { wood, stone }
+  const stock = fish.get(tileKey(coord))
+  return {
+    wood,
+    stone,
+    fish: { current: stock?.current ?? 0, cap: stock?.cap ?? 0 },
+  }
 }

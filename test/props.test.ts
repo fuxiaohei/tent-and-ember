@@ -50,22 +50,35 @@ describe('地图上的树与石头', () => {
 
   it('格子资源合计 = 该格单体量之和，空格是 0', () => {
     const { terrain, props } = propsOf(7)
+    const noFish = new Map()
     const wood = props.trees
       .filter((tree) => tree.col === 19 && tree.row === 1)
       .reduce((sum, tree) => sum + tree.wood, 0)
     expect(wood).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, { col: 19, row: 1 })).toEqual({ wood, stone: 0 })
+    expect(tileResourcesOf(props, noFish, { col: 19, row: 1 })).toEqual({
+      wood,
+      stone: 0,
+      fish: { current: 0, cap: 0 },
+    })
 
     const stone = props.rocks
       .filter((rock) => rock.col === 13 && rock.row === 6)
       .reduce((sum, rock) => sum + rock.stone, 0)
     expect(stone).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, { col: 13, row: 6 })).toEqual({ wood: 0, stone })
+    expect(tileResourcesOf(props, noFish, { col: 13, row: 6 })).toEqual({
+      wood: 0,
+      stone,
+      fish: { current: 0, cap: 0 },
+    })
 
     const busy = new Set([...props.trees, ...props.rocks].map(tileKey))
     const emptyTiles = terrain.tiles.filter((tile) => !busy.has(tileKey(tile)))
     expect(emptyTiles.length).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, emptyTiles[0])).toEqual({ wood: 0, stone: 0 })
+    expect(tileResourcesOf(props, noFish, emptyTiles[0])).toEqual({
+      wood: 0,
+      stone: 0,
+      fish: { current: 0, cap: 0 },
+    })
   })
 
   it('资源量不动摆位：固定 seed 的树位 / 石位与加资源量前一致', () => {

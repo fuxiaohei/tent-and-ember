@@ -103,5 +103,14 @@ export const WOOD_PER_TREE: readonly [number, number] = [60, 80]
 /** 每块石头出多少石头：[下限, 上限] 闭区间 */
 export const STONE_PER_ROCK: readonly [number, number] = [200, 240]
 
+/** 一格鱼的上限：[下限, 上限] 闭区间；deeplake 翻两倍。没登记的地形没鱼 */
+export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
+  lake: [100, 200],
+  deeplake: [200, 400],
+}
+
+/** 鱼每恢复 1 点要多少游戏秒：2 小时 */
+export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
+
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
 export const DEFAULT_RESOURCES: ResourceStock = { wood: 20, stone: 0, food: 100, fish: 0 }
