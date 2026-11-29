@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const MODELS_DIR = fileURLToPath(new URL('../src/game/models/', import.meta.url))
+const MODELS_DIR = fileURLToPath(new URL('../../src/game/models/', import.meta.url))
 
 /** models/ 与 kit/ 里的全部 .ts（递归） */
 const modelFiles = (dir: string): string[] =>

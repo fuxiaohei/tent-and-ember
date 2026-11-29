@@ -61,7 +61,7 @@ src/
 
 assets.html                     素材页入口
 public/                         favicon 与字体（Baloo 2，OFL）
-test/                           按模块一个文件（ecs/ 与 world/ 各一目录），只测纯逻辑
+test/                           按 src 分层（core/ hex/ models/ render/ pages/），ecs/ 与 world/ 各一层，只测纯逻辑
 ```
 
 ## 约定
@@ -115,7 +115,7 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
+`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
 

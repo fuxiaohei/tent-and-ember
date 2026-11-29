@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { FLAT_SHARE_MAX, FLAT_SHARE_MIN, LAKE_TILES, STONE_TILES } from '@src/game/core/balance'
 import {
   hexDistance,
   inFrame,
@@ -84,7 +85,7 @@ function lakeRings(map: TerrainMap): Map<string, number> {
 }
 
 describe('地表地形分布', () => {
-  it('同一 seed 结果全等，且与地块集合的输入顺序无关', () => {
+  it('同一 seed 结果全等、与输入顺序无关；空地块 / 单格地块 / 地块外各有结果', () => {
     const shape = shapeMap(GRID_FRAME, 7)
     const first = buildTerrain(GRID_FRAME, shape.inside, 7)
     const second = buildTerrain(GRID_FRAME, shape.inside, 7)
@@ -92,9 +93,8 @@ describe('地表地形分布', () => {
 
     const reversed = new Set([...shape.inside].reverse())
     expect(buildTerrain(GRID_FRAME, reversed, 7).tiles).toEqual(first.tiles)
-  })
 
-  it('空地块没有地形；单格地块自己就是密林；地块外查不到', () => {
+    // 空地块没有地形；单格地块自己就是密林；地块外查不到
     const empty = buildTerrain(GRID_FRAME, new Set(), 1)
     expect(empty.tiles).toEqual([])
     expect(empty.terrainAt(0, 0)).toBeUndefined()
@@ -116,7 +116,7 @@ describe('地表地形分布', () => {
     }
   })
 
-  it('三种绿与两档石头都长出来，白色空地占 25%~35%', () => {
+  it('三种绿与两档石头都长出来，白色空地落在 balance 区间；绿阶相邻差不超过 2', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { shape, map } = terrainOf(seed)
       const counts = countOf(map)
@@ -127,15 +127,14 @@ describe('地表地形分布', () => {
       expect(missing).toEqual([])
 
       const share = (terrain: Terrain): number => (counts.get(terrain) ?? 0) / shape.inside.size
-      expect(share('flat')).toBeGreaterThanOrEqual(0.25)
-      expect(share('flat')).toBeLessThanOrEqual(0.35)
+      expect(share('flat')).toBeGreaterThanOrEqual(FLAT_SHARE_MIN)
+      expect(share('flat')).toBeLessThanOrEqual(FLAT_SHARE_MAX)
       expect(share('forest')).toBeGreaterThan(0.03)
       expect(share('forest')).toBeLessThan(0.2)
       expect(share('grass')).toBeGreaterThan(0.1)
     }
-  })
 
-  it('绿阶相邻差不超过 2，深绿不会直接贴白色', () => {
+    // 绿阶相邻差不超过 2，深绿不会直接贴白色
     const { map } = terrainOf(13)
     const rank = new Map<Terrain, number>(
       TERRAIN_ORDER.slice(0, 4).map((terrain, index) => [terrain, index]),
@@ -190,8 +189,8 @@ describe('地表地形分布', () => {
       const patches = connectedPieces(stone)
 
       expect(patches.length).toBe(3)
-      expect(stone.length).toBeGreaterThanOrEqual(25)
-      expect(stone.length).toBeLessThanOrEqual(35)
+      expect(stone.length).toBeGreaterThanOrEqual(STONE_TILES[0])
+      expect(stone.length).toBeLessThanOrEqual(STONE_TILES[1])
 
       for (const patch of patches) {
         expect(patch.length).toBeGreaterThanOrEqual(8)
@@ -204,7 +203,7 @@ describe('地表地形分布', () => {
 })
 
 describe('内湖', () => {
-  it('地块内 2~3 片湖、总量 20~40、每片 ≥8、离边缘 ≥2；挖完仍连通', () => {
+  it('地块内 2~3 片湖、总量落在 balance 区间、离边缘 ≥2、挖完仍连通；湖深按离岸环数', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { shape, map } = terrainOf(seed)
       const water = map.tiles.filter((tile) => isWaterTerrain(tile.terrain))
@@ -212,8 +211,8 @@ describe('内湖', () => {
 
       expect(pieces.length).toBeGreaterThanOrEqual(2)
       expect(pieces.length).toBeLessThanOrEqual(3)
-      expect(water.length).toBeGreaterThanOrEqual(20)
-      expect(water.length).toBeLessThanOrEqual(40)
+      expect(water.length).toBeGreaterThanOrEqual(LAKE_TILES[0])
+      expect(water.length).toBeLessThanOrEqual(LAKE_TILES[1])
       for (const piece of pieces) expect(piece.length).toBeGreaterThanOrEqual(8)
 
       // 离地块边缘 ≥2：水格的邻居全都是块内陆地
@@ -230,14 +229,13 @@ describe('内湖', () => {
       for (const tile of water) remaining.delete(localKey(GRID_FRAME, tile.col, tile.row))
       expect(largestComponent(remaining, GRID_FRAME).size).toBe(remaining.size)
     }
-  })
 
-  it('湖深按离岸环数：岸边全浅、环 3 以上全深，中间两环斑驳', () => {
+    // 湖深：岸边全浅、环 3 以上全深，中间两环斑驳
     const rings = new Map<number, { total: number; deep: number }>()
     for (let seed = 1; seed <= 12; seed++) {
-      const { map } = terrainOf(seed)
-      const depth = lakeRings(map)
-      for (const tile of map.tiles) {
+      const { map: depthMap } = terrainOf(seed)
+      const depth = lakeRings(depthMap)
+      for (const tile of depthMap.tiles) {
         if (!isWaterTerrain(tile.terrain)) continue
         const ring = depth.get(`${tile.col},${tile.row}`)!
         const entry = rings.get(ring) ?? { total: 0, deep: 0 }

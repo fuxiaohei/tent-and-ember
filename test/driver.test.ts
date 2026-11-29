@@ -3,8 +3,8 @@ import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import { createGameDriver, selectionOf, type GameEvent } from '@src/game/driver'
-import type { WorldView } from '@src/game/world/gameWorld'
+import { createGameDriver, selectionOf, type GameEvent, type SelectionView } from '@src/game/driver'
+import type { SiteView } from '@src/game/world/gameWorld'
 
 function makeDriver(startSeconds = 0) {
   const events: GameEvent[] = []
@@ -37,7 +37,7 @@ describe('游戏驱动层', () => {
     expect(driver.view().seconds).toBeCloseTo(4 * 10 * 60)
   })
 
-  it('选格点同一格收起、点别的格换过去、点空白保持', () => {
+  it('选中变化时发事件，点空白不发', () => {
     const { driver, events } = makeDriver()
     const cells = driver.view().grid.cells
     const first = cells[0]!
@@ -49,18 +49,15 @@ describe('游戏驱动层', () => {
       tile: { coord: first },
     })
 
-    // 点空白不收起
-    driver.select(null)
-    expect(events).toHaveLength(1)
-
     driver.select(second)
     expect(events.at(-1)).toMatchObject({
       type: 'tile-selected',
       tile: { coord: second },
     })
 
-    driver.select(second)
-    expect(events.at(-1)).toEqual({ type: 'tile-selected', tile: null })
+    // 点空白不改变选中：面板不会因为点背景消失
+    driver.select(null)
+    expect(events).toHaveLength(2)
   })
 
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
@@ -79,7 +76,7 @@ describe('游戏驱动层', () => {
       trees: [{ ...at, wood: 30 }] as unknown as MapProps['trees'],
       rocks: [],
     }
-    const site = {
+    const site: SiteView = {
       building: 'lumber-camp',
       coord: camp,
       startedAt: 0,
@@ -97,7 +94,14 @@ describe('游戏驱动层', () => {
         full: false,
       },
     }
-    const view = { tiles, props, fish: new Map(), sites: [site] } as unknown as WorldView
+    const view: SelectionView = {
+      tiles,
+      props,
+      fish: new Map(),
+      sites: [site],
+      storage: { wood: 0, stone: 0, food: 0, fish: 0 },
+      storageCapacity: 2000,
+    }
 
     const selection = selectionOf(view, at)!
     expect(selection.gathering).toBe('wood')
@@ -111,7 +115,7 @@ describe('游戏驱动层', () => {
       full: false,
     })
 
-    const idle = { ...view, sites: [] } as unknown as WorldView
+    const idle: SelectionView = { ...view, sites: [] }
     const plain = selectionOf(idle, at)!
     expect(plain.gathering).toBeUndefined()
     expect(plain.resources.wood).toBe(30)
@@ -128,17 +132,12 @@ describe('游戏驱动层', () => {
       trees: [],
       rocks: [{ ...at, stone: 40 }] as unknown as MapProps['rocks'],
     }
-    const quarry = {
+    const quarry: SiteView = {
       ...site,
       building: 'quarry',
-      harvest: { ...site.harvest, resource: 'stone', remaining: 25 },
+      harvest: { ...site.harvest!, resource: 'stone', remaining: 25 },
     }
-    const stoneView = {
-      ...view,
-      tiles: stony,
-      props: rocks,
-      sites: [{ ...quarry, harvest: { ...quarry.harvest, camp } }],
-    } as unknown as WorldView
+    const stoneView: SelectionView = { ...view, tiles: stony, props: rocks, sites: [quarry] }
     const stonePick = selectionOf(stoneView, at)!
     expect(stonePick.gathering).toBe('stone')
     expect(stonePick.resources.stone).toBe(25)
@@ -153,18 +152,18 @@ describe('游戏驱动层', () => {
           : { inside: true, terrain: 'flat' },
     }
     const fish = new Map([[`${at.col},${at.row}`, { cap: 120, current: 120, since: 0 }]])
-    const fishery = {
+    const fishery: SiteView = {
       ...site,
       building: 'fishery',
-      harvest: { ...site.harvest, resource: 'fish', remaining: 90 },
+      harvest: { ...site.harvest!, resource: 'fish', remaining: 90 },
     }
-    const fishView = {
+    const fishView: SelectionView = {
       ...view,
       tiles: water,
       props: { trees: [], rocks: [] },
       fish,
-      sites: [{ ...fishery, harvest: { ...fishery.harvest, camp } }],
-    } as unknown as WorldView
+      sites: [fishery],
+    }
     const fishPick = selectionOf(fishView, at)!
     expect(fishPick.gathering).toBe('fish')
     expect(fishPick.resources.fish).toEqual({ current: 90, cap: 120 })

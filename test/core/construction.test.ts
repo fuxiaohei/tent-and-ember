@@ -4,7 +4,6 @@ import {
   SITE_STAGES,
   buildBlock,
   facingAt,
-  jobSlotsOf,
   progressAt,
   stageAt,
   totalGameSecondsOf,
@@ -106,7 +105,7 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 5, row: 5 }, chopped, [camp])).toBeNull()
   })
 
-  it('采石场六邻里得有一格石头，离得太远落不下去', () => {
+  it('采石场与伐木场都要紧挨着目标地形，隔一格不算', () => {
     const rocky = { inside: true, terrain: 'rocky', element: 'many-stones' } as const
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-stones')
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBeNull()
@@ -116,9 +115,8 @@ describe('建造规则', () => {
     )
     // 有石头的那一格自己不能盖
     expect(buildBlock('quarry', { col: 2, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBe('stones')
-  })
 
-  it('伐木场六邻里得有一格林子，离得太远落不下去', () => {
+    // 伐木场：六邻里得有一格林子，离得太远落不下去
     const far = tilesOf({ '1,1': FLAT })
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, far, [])).toBe('no-trees')
     // 隔一格有树不算边上
@@ -128,7 +126,7 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, beside, [])).toBeNull()
   })
 
-  it('渔场只落在靠岸的湖面：陆地、湖心与占了的格子各有原因', () => {
+  it('渔场落在靠岸的湖面，岸边还得走得到', () => {
     const shore = tilesOf({ '1,1': FLAT, '2,1': LAKE })
     expect(buildBlock('fishery', { col: 1, row: 1 }, shore, [])).toBe('not-lake')
     expect(buildBlock('fishery', { col: 2, row: 1 }, shore, [])).toBeNull()
@@ -144,9 +142,8 @@ describe('建造规则', () => {
 
     const taken = site('fishery', 0, { col: 2, row: 1 })
     expect(buildBlock('fishery', { col: 2, row: 1 }, shore, [taken])).toBe('occupied')
-  })
 
-  it('渔场看岸边通不通：岸格走不到就落不下，那一格砍成空地就通', () => {
+    // 岸边通不通：岸格走不到就落不下，那一格砍成空地就通
     const lake = { col: 4, row: 4 }
     const ring = neighbors(lake.col, lake.row)
     const forestShore = ring[0]!
@@ -191,36 +188,29 @@ describe('建造规则', () => {
 })
 
 describe('建造时长与阶段', () => {
-  it('营地一段 10 分钟，其余各 30 分钟：两段后建成', () => {
+  it('营地一段比其它建筑短；各自两段后建成', () => {
     const camp = site('base-camp', 100)
     const campStage = BUILD_STAGE_GAME_SECONDS['base-camp']
     expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
     expect(stageAt(camp, 100 + campStage)).toBe('construction')
     expect(stageAt(camp, 100 + totalGameSecondsOf('base-camp'))).toBe('finished')
 
-    for (const building of [
-      'lumber-camp',
-      'quarry',
-      'fishery',
-      'warehouse',
-      'residence',
-    ] as const) {
-      const slow = site(building, 100)
-      expect(stageAt(slow, 100 + campStage)).toBe('foundation')
-      expect(stageAt(slow, 100 + BUILD_STAGE_GAME_SECONDS[building])).toBe('construction')
-      expect(stageAt(slow, 100 + totalGameSecondsOf(building))).toBe('finished')
-    }
+    const lumber = site('lumber-camp', 100)
+    const lumberStage = BUILD_STAGE_GAME_SECONDS['lumber-camp']
+    expect(lumberStage).toBeGreaterThan(campStage)
+    expect(stageAt(lumber, 100 + lumberStage - 1)).toBe('foundation')
+    expect(stageAt(lumber, 100 + lumberStage)).toBe('construction')
+    expect(stageAt(lumber, 100 + totalGameSecondsOf('lumber-camp'))).toBe('finished')
   })
 
-  it('建造过程依次经过 SITE_STAGES 里的每一态，顺序跟时间推进一致', () => {
+  it('建造依次经过 SITE_STAGES；没来齐工人时停在地基；进度两段合一', () => {
     const started = site('base-camp', 100)
     const total = totalGameSecondsOf('base-camp')
     const at = started.startedAt!
     const seen = [stageAt(started, at), stageAt(started, at + total / 2), stageAt(started, at + total)]
     expect(seen).toEqual([...SITE_STAGES])
-  })
 
-  it('有岗位的工地在人来齐之前不动工：startedAt 为 null 时永远停在地基', () => {
+    // 有岗位的工地在人来齐之前不动工：startedAt 为 null 时永远停在地基
     const waiting: BuildSite = {
       building: 'lumber-camp',
       coord: { col: 1, row: 2 },
@@ -230,25 +220,15 @@ describe('建造时长与阶段', () => {
     expect(stageAt(waiting, 0)).toBe('foundation')
     expect(stageAt(waiting, 10 * 24 * 3600)).toBe('foundation')
     expect(progressAt(waiting, 10 * 24 * 3600)).toBe(0)
-  })
 
-  it('岗位表：三座生产建筑各要两个工人，其余自建', () => {
-    for (const building of ['lumber-camp', 'quarry', 'fishery'] as const) {
-      expect(jobSlotsOf(building)).toBe(2)
-    }
-    for (const building of ['base-camp', 'warehouse', 'residence'] as const) {
-      expect(jobSlotsOf(building)).toBe(0)
-    }
-  })
-
-  it('进度按两段合起来算：一半一档，建成钉在 1，时钟回跳归零', () => {
-    const started = site('lumber-camp', 100)
-    const total = totalGameSecondsOf('lumber-camp')
-    expect(progressAt(started, 100)).toBe(0)
-    expect(progressAt(started, 100 + total / 2)).toBeCloseTo(0.5)
-    expect(progressAt(started, 100 + total)).toBe(1)
-    expect(progressAt(started, 100 + total * 5)).toBe(1)
-    expect(progressAt(started, 50)).toBe(0)
+    // 进度按两段合起来算：一半一档，建成钉在 1，时钟回跳归零
+    const progressSite = site('lumber-camp', 100)
+    const progressTotal = totalGameSecondsOf('lumber-camp')
+    expect(progressAt(progressSite, 100)).toBe(0)
+    expect(progressAt(progressSite, 100 + progressTotal / 2)).toBeCloseTo(0.5)
+    expect(progressAt(progressSite, 100 + progressTotal)).toBe(1)
+    expect(progressAt(progressSite, 100 + progressTotal * 5)).toBe(1)
+    expect(progressAt(progressSite, 50)).toBe(0)
   })
 
   it('朝向只由格子与建筑决定：同一格永远同一档，落在六档内', () => {

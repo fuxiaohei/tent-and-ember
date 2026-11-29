@@ -73,7 +73,7 @@ describe('居民', () => {
     expect(villagersAt({ col: 1, row: 0 }, 4242)[0]?.seed).not.toBe(first[0]?.seed)
   })
 
-  it('空位只收走得过、又没盖东西的邻格，顺序固定；营地自己不算', () => {
+  it('空位只收走得过、又没盖东西的邻格；闲逛只去相邻空位', () => {
     const tiles = tilesBlockedAt([{ col: 1, row: 0 }, { col: 0, row: 1 }])
     const spots = campSpots(CAMP, tiles, [siteAt({ col: 0, row: -1 })])
     expect(spots).toEqual([
@@ -86,9 +86,8 @@ describe('居民', () => {
     // 四周全是水：一个空位也没有，场景不挂人
     const shoreline = campSpots(CAMP, tilesBlockedAt([], LAKE, LAKE), [])
     expect(shoreline).toHaveLength(0)
-  })
 
-  it('闲逛只去相邻的空位：隔着一格的两个空位不从中间直穿', () => {
+    // 闲逛只去相邻的空位：隔着一格的两个空位不从中间直穿
     // 营地东西两格彼此不相邻（中间隔着营地），南北两格才是相邻的
     const opposite = [
       { col: 1, row: 0 },
@@ -196,7 +195,7 @@ describe('居民', () => {
     expect(dx * tentX + dz * tentZ).toBeLessThan(0)
   })
 
-  it('建成的伐木场只派一个工人：这座场在岗的人里 id 最小的那个', () => {
+  it('伐木工只留一个在岗；站位在来路一侧、面朝格心', () => {
     const crew = villagersAt(CAMP, 4242)
     const camp: TileCoord = { col: 2, row: 1 }
     const other: TileCoord = { col: 5, row: 5 }
@@ -209,9 +208,8 @@ describe('居民', () => {
     expect(harvestVillager(assigned, other)?.id).toBe(2)
     expect(harvestVillager(assigned, { col: 9, row: 9 })).toBeNull()
     expect(harvestVillager([], camp)).toBeNull()
-  })
 
-  it('砍树站位在来路那一侧、离格心 0.44、面朝格心', () => {
+    // 砍树站位在来路那一侧、离格心一臂、面朝格心
     const coord: TileCoord = { col: 3, row: 2 }
     const center = tileCenter(coord.col, coord.row)
     const from = { x: center.x + 0.9, z: center.z - 0.4 }
@@ -233,34 +231,37 @@ describe('居民', () => {
       HARVEST_STAND_RADIUS,
     )
     expect(Number.isFinite(fallback.yaw)).toBe(true)
-  })
 
-  it('砍树的人对着树：站在树朝镜头那一侧、离树干一臂，朝向树干', () => {
-    const coord: TileCoord = { col: 3, row: 2 }
-    const center = tileCenter(coord.col, coord.row)
-    const near = { x: center.x + 0.42, z: center.z - 0.3 }
-    const far = { x: center.x - 0.7, z: center.z + 0.2 }
-    const from = { x: center.x + 6, z: center.z + 6 }
+    // 砍树的人对着树：站在树朝镜头那一侧、离树干一臂，朝向树干
+    const treeCoord: TileCoord = { col: 3, row: 2 }
+    const treeCenter = tileCenter(treeCoord.col, treeCoord.row)
+    const nearTree = { x: treeCenter.x + 0.42, z: treeCenter.z - 0.3 }
+    const farTree = { x: treeCenter.x - 0.7, z: treeCenter.z + 0.2 }
+    const fromFar = { x: treeCenter.x + 6, z: treeCenter.z + 6 }
     // 镜头在 (sin, cos) 方向：人站到树与镜头之间，树就不会挡住人
     const viewYaw = Math.PI / 4
-    const spot = harvestSpot(coord, from, [far, near], viewYaw)
+    const treeSpot = harvestSpot(treeCoord, fromFar, [farTree, nearTree], viewYaw)
 
     // 挑最靠镜头的那棵：站位就在它旁边一臂远
-    const gap = Math.hypot(spot.x - near.x, spot.z - near.z)
-    expect(gap).toBeCloseTo(HARVEST_STAND_GAP)
+    const treeGap = Math.hypot(treeSpot.x - nearTree.x, treeSpot.z - nearTree.z)
+    expect(treeGap).toBeCloseTo(HARVEST_STAND_GAP)
     // 站在树朝镜头那一侧（再偏一点，不正对镜头）
     const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
-    const towardCamera = (spot.x - near.x) * camera.x + (spot.z - near.z) * camera.z
+    const towardCamera =
+      (treeSpot.x - nearTree.x) * camera.x + (treeSpot.z - nearTree.z) * camera.z
     expect(towardCamera).toBeGreaterThan(HARVEST_STAND_GAP * 0.5)
     expect(towardCamera).toBeLessThan(HARVEST_STAND_GAP)
     // 朝向树干：朝前的方向是 (sin yaw, cos yaw)
-    const facing =
-      Math.sin(spot.yaw) * (near.x - spot.x) + Math.cos(spot.yaw) * (near.z - spot.z)
-    expect(facing).toBeCloseTo(gap)
+    const treeFacing =
+      Math.sin(treeSpot.yaw) * (nearTree.x - treeSpot.x) +
+      Math.cos(treeSpot.yaw) * (nearTree.z - treeSpot.z)
+    expect(treeFacing).toBeCloseTo(treeGap)
     // 树贴在格边时不追到隔壁格去：站位仍在格内
-    const rim = { x: center.x + 0.8, z: center.z }
-    const clamped = harvestSpot(coord, from, [rim], viewYaw)
-    expect(Math.hypot(clamped.x - center.x, clamped.z - center.z)).toBeLessThanOrEqual(0.72 + 1e-9)
+    const rim = { x: treeCenter.x + 0.8, z: treeCenter.z }
+    const clamped = harvestSpot(treeCoord, fromFar, [rim], viewYaw)
+    expect(Math.hypot(clamped.x - treeCenter.x, clamped.z - treeCenter.z)).toBeLessThanOrEqual(
+      0.72 + 1e-9,
+    )
   })
 
 })

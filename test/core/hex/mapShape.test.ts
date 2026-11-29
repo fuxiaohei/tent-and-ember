@@ -13,7 +13,7 @@ const MIN_COUNT = Math.round(AREA * 0.6)
 const MAX_COUNT = Math.round(AREA * 0.7)
 
 describe('地图形状', () => {
-  it('同一 seed 同一块地：两次生成的集合完全一致', () => {
+  it('同一 seed 同一块地；面积落在帧的 60%–70% 且连成一片', () => {
     const first = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
     const second = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
 
@@ -21,9 +21,8 @@ describe('地图形状', () => {
       [...second.inside].sort((a, b) => a - b),
     )
     expect(first.cells).toEqual(second.cells)
-  })
 
-  it('面积落在帧的 60%–70%，且是一整块连通的格子', () => {
+    // 面积落在帧的 60%–70%，且是一整块连通的格子
     for (const seed of [DEFAULT_MAP_SEED, 1, 42, 2026]) {
       const shape = shapeMap(GRID_FRAME, seed)
 
@@ -38,7 +37,7 @@ describe('地图形状', () => {
     }
   })
 
-  it('目标格数始终在 60%–70% 之间，种子不同目标可以不同', () => {
+  it('目标格数始终在 60%–70% 之间；取景包围盒包住所有格子中心', () => {
     const counts = new Set<number>()
     for (let seed = 0; seed < 50; seed++) {
       const count = tileCountForSeed(seed, GRID_FRAME)
@@ -47,9 +46,8 @@ describe('地图形状', () => {
       counts.add(count)
     }
     expect(counts.size).toBeGreaterThan(1)
-  })
 
-  it('取景包围盒包住所有格子中心', () => {
+    // 取景包围盒包住所有格子中心
     const shape = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
     const bounds = shapeBounds(shape)
 

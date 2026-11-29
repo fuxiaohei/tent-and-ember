@@ -74,6 +74,10 @@ const KINDS: Record<PrecipitationKind, KindParams> = {
   },
 }
 
+/** 雨丝最长的一半：线段中心贴地时，最低的顶点最多露出这么深 */
+export const RAIN_STREAK_MAX_HALF_LENGTH =
+  (KINDS.rain.lengthMin + KINDS.rain.lengthSpread) / 2
+
 /** 落区高度：从地面往上几格 */
 const FALL_HEIGHT = 7
 /** 撒点半径：不超过六边形的内切圆 */

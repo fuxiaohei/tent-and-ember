@@ -52,7 +52,7 @@ describe('格子数据表', () => {
     }
   })
 
-  it('去掉地面元素换一张新表：这一格变空地，地形与别处不动，原表不变', () => {
+  it('去掉地面元素换一张新表；帧内每个坐标都查得到', () => {
     const { shape, tiles } = mapOf(7)
     const forest = shape.cells.find((cell) => tiles.get(cell)?.element === 'dense-forest')!
     const before = tiles.get(forest)!
@@ -68,19 +68,18 @@ describe('格子数据表', () => {
     expect(tiles.get(forest)).toBe(before)
     // 本来就没元素的格不用换表
     expect(cleared.withoutElement(other)).toBe(cleared)
-  })
 
-  it('帧内每个坐标都能查到一格，地块内数量与形状一致', () => {
-    const { shape, tiles } = mapOf(11)
+    // 帧内每个坐标都能查到一格，地块内数量与形状一致
+    const { shape: fullShape, tiles: fullTiles } = mapOf(11)
 
     let inside = 0
     for (let row = 0; row < GRID_FRAME.rows; row++) {
       for (let col = 0; col < GRID_FRAME.cols; col++) {
-        const info = tiles.get({ col, row })
+        const info = fullTiles.get({ col, row })
         expect(info).toBeDefined()
         if (info!.inside) inside++
       }
     }
-    expect(inside).toBe(shape.inside.size)
+    expect(inside).toBe(fullShape.inside.size)
   })
 })

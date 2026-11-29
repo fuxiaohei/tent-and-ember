@@ -17,7 +17,7 @@ const AllPositions = query({
 })
 
 describe('World / Query', () => {
-  it('spawn 后能查询到实体与组件，查询按实体索引排序', () => {
+  it('spawn 后能查询到实体与组件；write 单元格可以更新', () => {
     const world = new World()
     const older = world.spawn([Position, { x: 2, y: 0 }], [Health, 5])
     const newer = world.spawn([Position, { x: 1, y: 0 }], [Health, 7])
@@ -27,16 +27,15 @@ describe('World / Query', () => {
     expect(matches[0].data.position.get()).toEqual({ x: 2, y: 0 })
     expect(matches[0].data.health.get()).toBe(5)
     expect(world.query(AllPositions).count()).toBe(2)
-  })
 
-  it('write 单元格可以更新，read 单元格只有 get', () => {
-    const world = new World()
-    world.spawn([Position, { x: 0, y: 0 }], [Health, 1])
+    // write 单元格可以更新
+    const writeWorld = new World()
+    writeWorld.spawn([Position, { x: 0, y: 0 }], [Health, 1])
     const writable = query({ selection: { position: write(Position) } })
-    for (const match of world.query(writable).each()) {
+    for (const match of writeWorld.query(writable).each()) {
       match.data.position.update((position) => ({ x: position.x + 3, y: position.y }))
     }
-    expect([...world.query(AllPositions).each()][0].data.position.get().x).toBe(3)
+    expect([...writeWorld.query(AllPositions).each()][0].data.position.get().x).toBe(3)
   })
 
   it('structureVersion 只在结构变化时 +1，普通值写入只 +version', () => {
@@ -133,7 +132,7 @@ describe('Commands / Schedule', () => {
     expect(runtime.world.entityCount).toBe(1)
   })
 
-  it('系统失败（返回 failure 或抛异常）：本系统写入 / 资源 / 命令 / 事件回滚，前面成功系统的写入保留', () => {
+  it('系统失败：本系统回滚、前面成功系统的写入保留；rollbackFrame 开启时整帧回滚', () => {
     const runtime = Runtime.make({ resources: [[Mana, 10]] })
     const entity = runtime.world.spawn([Position, { x: 0, y: 0 }], [Health, 10])
 
@@ -198,20 +197,19 @@ describe('Commands / Schedule', () => {
     expect(thrown.tick(schedule(Good, Throw)).ok).toBe(false)
     expect(thrown.world.get(target, Position)).toEqual({ x: 8, y: 0 })
     expect(thrown.world.get(target, Health)).toBe(10)
-  })
 
-  it('rollbackFrame 开启时，后续系统失败会回滚前面成功系统的写入', () => {
-    const runtime = Runtime.make({ rollbackFrame: true })
-    const entity = runtime.world.spawn([Position, { x: 0, y: 0 }], [Health, 10])
+    // rollbackFrame 开启时，后续系统失败会回滚前面成功系统的写入
+    const frameRuntime = Runtime.make({ rollbackFrame: true })
+    const frameEntity = frameRuntime.world.spawn([Position, { x: 0, y: 0 }], [Health, 10])
 
-    const Good = System(
+    const FrameGood = System(
       'Test/FrameGood',
       { queries: { targets: query({ selection: { position: write(Position) } }) } },
       ({ queries }) => {
         for (const match of queries.targets.each()) match.data.position.set({ x: 8, y: 0 })
       },
     )
-    const Throw = System(
+    const FrameThrow = System(
       'Test/FrameThrow',
       { queries: { targets: query({ selection: { health: write(Health) } }) } },
       ({ queries }) => {
@@ -220,10 +218,10 @@ describe('Commands / Schedule', () => {
       },
     )
 
-    const result = runtime.tick(schedule(Good, Throw))
-    expect(result.ok).toBe(false)
-    expect(runtime.world.get(entity, Position)).toEqual({ x: 0, y: 0 })
-    expect(runtime.world.get(entity, Health)).toBe(10)
+    const frameResult = frameRuntime.tick(schedule(FrameGood, FrameThrow))
+    expect(frameResult.ok).toBe(false)
+    expect(frameRuntime.world.get(frameEntity, Position)).toEqual({ x: 0, y: 0 })
+    expect(frameRuntime.world.get(frameEntity, Health)).toBe(10)
   })
 
   it('整帧失败：已 emit 的事件顺延到下一个成功的帧，不重复递送', () => {
@@ -259,7 +257,7 @@ describe('Commands / Schedule', () => {
     expect(seen).toEqual([2, 1])
   })
 
-  it('执行 despawn 命令；对已死实体的命令会被跳过并计数', () => {
+  it('执行 despawn 命令；命令落库失败时不留半成品实体', () => {
     const runtime = Runtime.make()
     const doomed = runtime.world.spawn([Position, { x: 0, y: 0 }])
     const ghost = runtime.world.spawn([Position, { x: 1, y: 0 }])
@@ -281,10 +279,9 @@ describe('Commands / Schedule', () => {
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.value.skippedCommands).toBe(1)
     expect(runtime.world.isAlive(doomed)).toBe(false)
-  })
 
-  it('命令落库失败（同一实体重复组件）时返回 commands 失败，且不留下半成品实体', () => {
-    const runtime = Runtime.make()
+    // 命令落库失败（同一实体重复组件）：返回 commands 失败，不留下半成品实体
+    const failRuntime = Runtime.make()
     const Duplicate = System(
       'Test/Duplicate',
       { commands: commandPermissions(spawns(Position)) },
@@ -295,11 +292,11 @@ describe('Commands / Schedule', () => {
       },
     )
 
-    const result = runtime.tick(schedule(Duplicate))
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error.kind).toBe('commands')
-    expect(runtime.world.entityCount).toBe(0)
-    expect([...runtime.world.query(AllPositions).each()]).toHaveLength(0)
+    const failResult = failRuntime.tick(schedule(Duplicate))
+    expect(failResult.ok).toBe(false)
+    if (!failResult.ok) expect(failResult.error.kind).toBe('commands')
+    expect(failRuntime.world.entityCount).toBe(0)
+    expect([...failRuntime.world.query(AllPositions).each()]).toHaveLength(0)
   })
 
   it('调度中途 applyDeferred 失败也算整帧失败：回滚已写、事件顺延', () => {
@@ -456,7 +453,7 @@ describe('Resources / Events / Services', () => {
     expect(ran).toBe(false)
   })
 
-  it('readEvent 默认读上一 tick；thisTick 读本 tick，且 writer 必须在前面', () => {
+  it('readEvent 读上一 tick / 本 tick；宿主读到上一帧，失败帧顺延', () => {
     const runtime = Runtime.make()
     let previous = -1
     let current = -1
@@ -496,12 +493,11 @@ describe('Resources / Events / Services', () => {
     if (!badOrder.ok && badOrder.error.kind === 'requirement') {
       expect(badOrder.error.requirement).toContain('from this tick')
     }
-  })
 
-  it('宿主能读到上一帧发布的事件；失败帧的顺延到下一个成功帧', () => {
+    // 宿主能读到上一帧发布的事件；失败帧的顺延到下一个成功帧
     const Ping = event<{ value: number }>()('Test/HostPing')
     let emitted = 0
-    const runtime = Runtime.make()
+    const hostRuntime = Runtime.make()
     const Emit = System(
       'Test/HostEmit',
       { events: { ping: writeEvent(Ping) } },
@@ -511,22 +507,22 @@ describe('Resources / Events / Services', () => {
       throw new Error('frame boom')
     })
 
-    expect(runtime.events(Ping)).toEqual([])
+    expect(hostRuntime.events(Ping)).toEqual([])
 
-    expect(runtime.tick(schedule(Emit)).ok).toBe(true)
-    expect(runtime.events(Ping)).toEqual([{ value: 1 }])
+    expect(hostRuntime.tick(schedule(Emit)).ok).toBe(true)
+    expect(hostRuntime.events(Ping)).toEqual([{ value: 1 }])
 
     // 这一帧 emit 了、随后整帧失败：宿主读到的还是上一帧的
-    expect(runtime.tick(schedule(Emit, Boom)).ok).toBe(false)
-    expect(runtime.events(Ping)).toEqual([{ value: 1 }])
+    expect(hostRuntime.tick(schedule(Emit, Boom)).ok).toBe(false)
+    expect(hostRuntime.events(Ping)).toEqual([{ value: 1 }])
 
     // 下一个成功的帧把攒下的事件一起发布
-    expect(runtime.tick(schedule()).ok).toBe(true)
-    expect(runtime.events(Ping)).toEqual([{ value: 2 }])
+    expect(hostRuntime.tick(schedule()).ok).toBe(true)
+    expect(hostRuntime.events(Ping)).toEqual([{ value: 2 }])
 
     // 没有新事件的帧发布空
-    expect(runtime.tick(schedule()).ok).toBe(true)
-    expect(runtime.events(Ping)).toEqual([])
+    expect(hostRuntime.tick(schedule()).ok).toBe(true)
+    expect(hostRuntime.events(Ping)).toEqual([])
   })
 })
 

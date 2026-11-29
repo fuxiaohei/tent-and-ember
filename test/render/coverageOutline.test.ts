@@ -10,7 +10,7 @@ const GAP = 0.05
 const DASHES_PER_EDGE = 4
 
 describe('覆盖范围的虚线轮廓', () => {
-  it('单格是六条边；相邻两格合成一圈，内部那条边不画', () => {
+  it('单格六条边、相邻两格合成一圈；虚线贴地', () => {
     const one = buildCoverageOutline([{ col: 2, row: 2 }], BAND, DASH, GAP, 0.02)
     expect(one).toHaveLength(6 * DASHES_PER_EDGE * DASH_FLOATS)
 
@@ -25,9 +25,8 @@ describe('覆盖范围的虚线轮廓', () => {
       0.02,
     )
     expect(two).toHaveLength(10 * DASHES_PER_EDGE * DASH_FLOATS)
-  })
 
-  it('虚线贴地，高度按传入的层高铺', () => {
+    // 虚线贴地，高度按传入的层高铺
     const y = buildCoverageOutline([{ col: 2, row: 2 }], BAND, DASH, GAP, 0.02).filter(
       (_, index) => index % 3 === 1,
     )

@@ -63,6 +63,11 @@ export function lakeFlipAt(col: number, row: number, seed: number): LakePulse {
   }
 }
 
+/** 某一刻的翻色波值 0~1；shader 里用同一个式子，测试靠它查相位铺得均不均 */
+export function lakeFlipWaveAt(pulse: LakePulse, seconds: number): number {
+  return 0.5 + 0.5 * Math.sin(seconds * pulse.rate + pulse.phase)
+}
+
 /**
  * 水格 → 逐顶点的翻色相位 / 频率。
  *

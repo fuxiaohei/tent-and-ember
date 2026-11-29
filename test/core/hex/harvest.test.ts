@@ -118,7 +118,7 @@ describe('伐木场采集', () => {
     expect(gatherPointsBetween(WOOD, 200, 100)).toBe(0)
   })
 
-  it('挑最近的一格林地；同距离按 row、再按 col；范围外与采完的不算', () => {
+  it('挑最近的一格并按游戏小时累加：同距离按 row、再按 col，没变化就交回原来的世界', () => {
     const tiles = forestMap([
       { col: 1, row: 0 },
       { col: -1, row: 0 },
@@ -127,23 +127,21 @@ describe('伐木场采集', () => {
     ])
     // 三格都是距离 1：row 先，再 col
     expect(nextGatherTile({ col: 0, row: 0 }, WOOD, worldOf(tiles), 4)).toEqual({ col: -1, row: 0 })
-    expect(nextGatherTile({ col: 0, row: 0 }, WOOD, worldOf(tiles), 4)).toEqual({ col: -1, row: 0 })
 
     const cleared = tiles.withoutElement({ col: -1, row: 0 })
     expect(nextGatherTile({ col: 0, row: 0 }, WOOD, worldOf(cleared), 4)).toEqual({ col: 1, row: 0 })
     expect(nextGatherTile({ col: 0, row: 0 }, WOOD, worldOf(forestMap([])), 4)).toBeNull()
     // 半径 0 只看自己那一格，自己是平地
     expect(nextGatherTile({ col: 0, row: 0 }, WOOD, worldOf(tiles), 0)).toBeNull()
-  })
 
-  it('按游戏小时累加，余数留到下一轮；没变化时交回原来的世界', () => {
-    const tiles = forestMap([AT])
-    const props = propsOf([{ coord: AT, wood: 10 }])
-    const world = worldOf(tiles, props)
+    // 按游戏小时累加，余数留到下一轮
+    const oneTile = forestMap([AT])
+    const world = worldOf(oneTile, propsOf([{ coord: AT, wood: 10 }]))
     const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, world, 8 * 3600 + 1800, 4)
     expect(first.harvest.target).toEqual(AT)
     expect(first.harvest.targetAmount).toBe(10)
     expect(first.harvest.stored).toBeCloseTo(0.5)
+    // 世界没变：交回同一份
     expect(first.world).toBe(world)
 
     const second = gatherResource(first.harvest, WOOD, first.world, 9 * 3600, 4)
@@ -170,50 +168,43 @@ describe('伐木场采集', () => {
     expect(step.world.props.trees.some((tree) => sameCoord(tree, NEXT))).toBe(true)
   })
 
-  it('满仓后停采：目标与进度留着，lastAt 照常往前推', () => {
+  it('满仓、被别处采掉、被别座占住：目标与进度怎么续', () => {
     const tiles = forestMap([AT])
-    const props = propsOf([{ coord: AT, wood: 10 }])
-    const world = worldOf(tiles, props)
-    const full = harvestOf({
-      target: AT,
-      targetAmount: 10,
-      taken: 1,
-      stored: GATHER_CAPACITY,
-    })
-    const step = gatherResource(full, WOOD, world, 50 * 3600, 4)
-    expect(step.harvest.stored).toBe(GATHER_CAPACITY)
-    expect(step.harvest.taken).toBe(1)
-    expect(step.harvest.target).toEqual(AT)
-    expect(step.harvest.lastAt).toBe(50 * 3600)
-    expect(isHarvestFull(step.harvest)).toBe(true)
+    const world = worldOf(tiles, propsOf([{ coord: AT, wood: 10 }]))
+    // 满仓：停采，目标与进度留着，lastAt 照常往前推
+    const full = harvestOf({ target: AT, targetAmount: 10, taken: 1, stored: GATHER_CAPACITY })
+    const cappedStep = gatherResource(full, WOOD, world, 50 * 3600, 4)
+    expect(cappedStep.harvest.stored).toBe(GATHER_CAPACITY)
+    expect(cappedStep.harvest.taken).toBe(1)
+    expect(cappedStep.harvest.target).toEqual(AT)
+    expect(cappedStep.harvest.lastAt).toBe(50 * 3600)
+    expect(isHarvestFull(cappedStep.harvest)).toBe(true)
 
     // 离满仓只差 0.5 点：这一轮只加到 400，多的不补
     const near = harvestOf({ target: AT, targetAmount: 10, taken: 0, stored: GATHER_CAPACITY - 0.5 })
     const capped = gatherResource(near, WOOD, world, 9 * 3600, 4)
     expect(capped.harvest.stored).toBe(GATHER_CAPACITY)
     expect(capped.harvest.taken).toBeCloseTo(0.5)
-  })
 
-  it('目标被别处先采掉：丢掉旧进度，重挑最近的一格', () => {
-    const world = worldOf(forestMap([NEXT]), propsOf([{ coord: NEXT, wood: 8 }]))
-    const stale = harvestOf({ target: AT, targetAmount: 10, taken: 5 })
-    const step = gatherResource(stale, WOOD, world, 0, 4)
-    expect(step.harvest.target).toEqual(NEXT)
-    expect(step.harvest.targetAmount).toBe(8)
-    expect(step.harvest.taken).toBe(0)
-  })
+    // 目标被别处先采掉：丢掉旧进度，重挑最近的一格
+    const moved = worldOf(forestMap([NEXT]), propsOf([{ coord: NEXT, wood: 8 }]))
+    const stale = gatherResource(harvestOf({ target: AT, targetAmount: 10, taken: 5 }), WOOD, moved, 0, 4)
+    expect(stale.harvest.target).toEqual(NEXT)
+    expect(stale.harvest.targetAmount).toBe(8)
+    expect(stale.harvest.taken).toBe(0)
 
-  it('一格只归一座场子：别座占着的格子不进候选，换格也不会采两遍', () => {
-    const tiles = forestMap([AT, NEXT])
-    const props = propsOf([
-      { coord: AT, wood: 10 },
-      { coord: NEXT, wood: 8 },
-    ])
-    const world = worldOf(tiles, props)
-    expect(nextGatherTile({ col: 0, row: 0 }, WOOD, world, 4, new Set([tileKey(AT)]))).toEqual(NEXT)
+    // 一格只归一座场子：别座占着的格子不进候选，换格也不会采两遍
+    const shared = worldOf(
+      forestMap([AT, NEXT]),
+      propsOf([
+        { coord: AT, wood: 10 },
+        { coord: NEXT, wood: 8 },
+      ]),
+    )
+    expect(nextGatherTile({ col: 0, row: 0 }, WOOD, shared, 4, new Set([tileKey(AT)]))).toEqual(NEXT)
 
     const claimed = new Set<string>()
-    const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, world, 9 * 3600, 4, claimed)
+    const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, shared, 9 * 3600, 4, claimed)
     expect(first.harvest.target).toEqual(AT)
     claimed.add(tileKey(AT))
     // 第二座场子在这一帧挑不到 AT，去下一格
@@ -227,7 +218,7 @@ describe('伐木场采集', () => {
     )
     expect(second.harvest.target).toEqual(NEXT)
     // 目标被别座占住：当它没了，丢掉进度重挑
-    const stale = gatherResource(
+    const stolen = gatherResource(
       harvestOf({ target: AT, targetAmount: 1, taken: 0.5, lastAt: 9 * 3600 }),
       WOOD,
       second.world,
@@ -235,9 +226,9 @@ describe('伐木场采集', () => {
       4,
       claimed,
     )
-    expect(stale.harvest.target).toEqual(NEXT)
-    expect(stale.harvest.taken).toBeCloseTo(1)
-    expect(stale.world.tiles.get(AT)?.element).toBe('dense-forest')
+    expect(stolen.harvest.target).toEqual(NEXT)
+    expect(stolen.harvest.taken).toBeCloseTo(1)
+    expect(stolen.world.tiles.get(AT)?.element).toBe('dense-forest')
   })
 
   it('同一时刻重复结算：状态与世界原样交回同一份，暂停时不刷快照', () => {
@@ -330,7 +321,7 @@ describe('渔场捕捞', () => {
     expect(nextGatherTile({ col: 0, row: 0 }, FISH, worldOf(forestMap([AT])), 1)).toBeNull()
   })
 
-  it('捞空一格：鱼写 0、恢复从这一刻起算，换下一格接着捞', () => {
+  it('捞空一格鱼写 0 并从这一刻起恢复；恢复满以后会被重新选中', () => {
     const tiles = lakeMap([
       { col: 0, row: 0 },
       { col: 1, row: 0 },
@@ -355,19 +346,17 @@ describe('渔场捕捞', () => {
     expect(step.world.fish.get(tileKey({ col: 1, row: 0 }))?.current).toBe(1)
     // 湖本身还在（地形不变）
     expect(step.world.tiles.get({ col: 0, row: 0 })?.terrain).toBe('lake')
-  })
 
-  it('捞空的湖恢复成最多以后会被重新选中', () => {
+    // 恢复成最多以后，重新被选中
     const restocked: TileCoord = { col: 0, row: 0 }
-    const tiles = lakeMap([restocked, { col: 1, row: 0 }])
-    const world = worldOf(
-      tiles,
+    const restockWorld = worldOf(
+      lakeMap([restocked, { col: 1, row: 0 }]),
       EMPTY_PROPS,
       fishOf([
         { coord: restocked, current: 30 },
         { coord: { col: 1, row: 0 }, current: 4 },
       ]),
     )
-    expect(nextGatherTile({ col: 0, row: 0 }, FISH, world, 1)).toEqual(restocked)
+    expect(nextGatherTile({ col: 0, row: 0 }, FISH, restockWorld, 1)).toEqual(restocked)
   })
 })

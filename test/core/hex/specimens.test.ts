@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { ROCKS_PER_TILE, TREES_PER_TILE } from '@src/game/core/balance'
 import { buildGroundSpecimens, type GroundSpecimen } from '@src/game/core/hex/specimens'
 
 const byId = (specimens: readonly GroundSpecimen[], id: GroundSpecimen['id']): GroundSpecimen =>
   specimens.find((specimen) => specimen.id === id)!
 
 describe('地面素材样张', () => {
-  it('四张：两种树林与两种石滩，数量落在展示区间', () => {
+  it('四张样张：树林 / 石滩数量与位置，每次生成一致', () => {
     const specimens = buildGroundSpecimens()
     expect(specimens.map((specimen) => specimen.id)).toEqual([
       'dense-forest',
@@ -16,25 +17,25 @@ describe('地面素材样张', () => {
 
     const dense = byId(specimens, 'dense-forest')
     expect(dense.terrain).toBe('forest')
-    expect(dense.trees.length).toBeGreaterThanOrEqual(3)
-    expect(dense.trees.length).toBeLessThanOrEqual(5)
+    expect(dense.trees.length).toBeGreaterThanOrEqual(TREES_PER_TILE.dense[0])
+    expect(dense.trees.length).toBeLessThanOrEqual(TREES_PER_TILE.dense[1])
     expect(dense.rocks).toEqual([])
 
     const sparse = byId(specimens, 'sparse-forest')
     expect(sparse.terrain).toBe('grass')
-    expect(sparse.trees.length).toBeGreaterThanOrEqual(2)
-    expect(sparse.trees.length).toBeLessThanOrEqual(3)
+    expect(sparse.trees.length).toBeGreaterThanOrEqual(TREES_PER_TILE.sparse[0])
+    expect(sparse.trees.length).toBeLessThanOrEqual(TREES_PER_TILE.sparse[1])
     expect(sparse.rocks).toEqual([])
 
     const many = byId(specimens, 'many-stones')
     expect(many.terrain).toBe('rocky')
     expect(many.trees).toEqual([])
-    expect(many.rocks.length).toBe(4)
+    expect(many.rocks).toHaveLength(ROCKS_PER_TILE.rocky![1])
 
     const few = byId(specimens, 'few-stones')
     expect(few.terrain).toBe('gravel')
     expect(few.trees).toEqual([])
-    expect(few.rocks.length).toBe(2)
+    expect(few.rocks).toHaveLength(ROCKS_PER_TILE.gravel![1])
 
     // 样张的坐标已经平移到格心：所有树 / 石头都在中心附近
     for (const specimen of specimens) {
@@ -42,9 +43,8 @@ describe('地面素材样张', () => {
         expect(Math.hypot(item.x, item.z)).toBeLessThan(1)
       }
     }
-  })
 
-  it('同一份样张每次生成完全一致', () => {
+    // 同一份样张每次生成完全一致
     expect(buildGroundSpecimens()).toEqual(buildGroundSpecimens())
   })
 })

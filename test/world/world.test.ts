@@ -18,50 +18,45 @@ import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 describe('游戏世界', () => {
-  it('时间按现实秒推进：1× 每秒 10 游戏分钟，realSeconds 读完清零', () => {
+  it('时间与倍率跟着宿主输入走，暂停与非法时长都不推进', () => {
     const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 10 })
 
     world.input.realSeconds = 0.5
     world.tick()
     expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
-
+    // realSeconds 读完清零：不再推进
     world.tick()
     expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
-  })
 
-  it('倍率来自宿主输入，应用后清空；2× / 4× 按倍率推进', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
-
+    // 倍率：2× / 4× 按倍率推进，输入应用后清空
     world.input.speed = 2
     world.input.realSeconds = 1
     world.tick()
     expect(world.view().speed).toBe(2)
-    expect(world.view().seconds).toBeCloseTo(2 * 10 * 60)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60 + 2 * 10 * 60)
     expect(world.input.speed).toBeUndefined()
 
     world.input.speed = 4
     world.tick()
     expect(world.view().speed).toBe(4)
-    expect(world.view().seconds).toBeCloseTo(2 * 10 * 60)
-  })
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60 + 2 * 10 * 60)
 
-  it('暂停（倍率 0）不推进时间，恢复倍率后继续走', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 60 })
-
+    // 暂停（倍率 0）不推进时间，恢复倍率后继续走
+    const paused = world.view().seconds
     world.input.speed = 0
     world.input.realSeconds = 1
     world.tick()
     expect(world.view().speed).toBe(0)
-    expect(world.view().seconds).toBe(60)
+    expect(world.view().seconds).toBe(paused)
 
     world.input.speed = 2
     world.input.realSeconds = 0.5
     world.tick()
     expect(world.view().speed).toBe(2)
-    expect(world.view().seconds).toBeCloseTo(60 + 0.5 * 10 * 60 * 2)
+    expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 10 * 60 * 2)
   })
 
-  it('时钟按 10 分钟整点展示，从 08:00 开局', () => {
+  it('时钟按 10 分钟整点展示，从 08:00 开局；非法或非正的现实时长不推进', () => {
     const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600 })
 
     world.input.realSeconds = 1
@@ -71,17 +66,15 @@ describe('游戏世界', () => {
     world.input.realSeconds = 1
     world.tick()
     expect(world.view().clock).toEqual({ hours: 8, minutes: 20 })
-  })
 
-  it('非法或非正的现实时长不推进时间', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
-
-    world.input.realSeconds = Number.NaN
-    world.tick()
-    expect(world.view().seconds).toBe(0)
-    world.input.realSeconds = -1
-    world.tick()
-    expect(world.view().seconds).toBe(0)
+    // 非法或非正的现实时长不推进时间
+    const still = createGameWorld({ frame: GRID_FRAME })
+    still.input.realSeconds = Number.NaN
+    still.tick()
+    expect(still.view().seconds).toBe(0)
+    still.input.realSeconds = -1
+    still.tick()
+    expect(still.view().seconds).toBe(0)
   })
 
   it('落营地：只有第一次生效，阶段随游戏时间从地基走到建成', () => {

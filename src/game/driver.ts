@@ -135,13 +135,19 @@ export interface GameDriver {
   select(coord: TileCoord | null): void
 }
 
+/** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
+export type SelectionView = Pick<
+  WorldView,
+  'tiles' | 'props' | 'fish' | 'sites' | 'storage' | 'storageCapacity'
+>
+
 /**
  * 一格的选择数据：驱动层与测试共用。
  *
  * 采集中（生产建筑的采集格）把已经采走的部分从那种资源里扣掉，并带上 `gathering`（等于采的是什么）；
  * `props` 里采完的格子树 / 石头已经没了，资源自然是 0。
  */
-export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | null {
+export function selectionOf(view: SelectionView, coord: TileCoord): TileSelection | null {
   const info = view.tiles.get(coord)
   if (info === undefined || !info.inside) return null
   const site = view.sites.find((next) => sameCoord(next.coord, coord))

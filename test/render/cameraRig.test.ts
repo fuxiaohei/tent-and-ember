@@ -19,7 +19,7 @@ function createRig(): CameraRig {
 }
 
 describe('正交相机', () => {
-  it('取景按固定像素刻度铺开：视锥高度由视口 ÷ 刻度决定，宽度按比例展开', () => {
+  it('取景按固定像素刻度铺开；缩放夹在 0.5×–3×', () => {
     const rig = createRig()
     const height = rig.camera.top - rig.camera.bottom
     const width = rig.camera.right - rig.camera.left
@@ -30,32 +30,34 @@ describe('正交相机', () => {
     expect(width / height).toBeCloseTo(1600 / 1000)
     rig.zoomByWheel(-260)
     expect(rig.camera.top - rig.camera.bottom).toBeCloseTo(height)
+
+    // 缩放夹在 0.5×–3×：一直滚也不会滚出范围，向上滚是放大
+    const zoomRig = createRig()
+    zoomRig.zoomByWheel(-1000)
+    expect(zoomRig.view.zoom).toBeGreaterThan(1)
+    zoomRig.zoomByWheel(-100000)
+    expect(zoomRig.view.zoom).toBe(MAX_ZOOM)
+    zoomRig.zoomByWheel(100000)
+    expect(zoomRig.view.zoom).toBe(MIN_ZOOM)
   })
 
-  it('缩放夹在 0.5×–3×：一直滚也不会滚出范围，向上滚是放大', () => {
-    const rig = createRig()
-    rig.zoomByWheel(-1000)
-    expect(rig.view.zoom).toBeGreaterThan(1)
-    rig.zoomByWheel(-100000)
-    expect(rig.view.zoom).toBe(MAX_ZOOM)
-    rig.zoomByWheel(100000)
-    expect(rig.view.zoom).toBe(MIN_ZOOM)
-  })
-
-  it('拖拽旋转的俯角夹在 15°–85°：不会翻过头顶，也不会贴到地平线', () => {
+  it('拖拽旋转的俯角夹在 15°–85°；复原回到默认视角', () => {
     const rig = createRig()
     rig.rotate(0, 100000)
     expect(rig.view.elevation).toBeCloseTo((Math.PI / 180) * 85)
     rig.rotate(0, -100000)
     expect(rig.view.elevation).toBeCloseTo((Math.PI / 180) * 15)
-  })
 
-  it('复原：平移 / 旋转 / 缩放之后回到默认视角（45° 方位、35° 俯角、1×）', () => {
-    const rig = createRig()
-    rig.pan(400, -200)
-    rig.rotate(500, 500)
-    rig.zoomByWheel(-400)
-    rig.reset()
-    expect(rig.view).toEqual({ azimuth: DEFAULT_AZIMUTH, elevation: DEFAULT_ELEVATION, zoom: 1 })
+    // 平移 / 旋转 / 缩放之后回到默认视角（45° 方位、35° 俯角、1×）
+    const resetRig = createRig()
+    resetRig.pan(400, -200)
+    resetRig.rotate(500, 500)
+    resetRig.zoomByWheel(-400)
+    resetRig.reset()
+    expect(resetRig.view).toEqual({
+      azimuth: DEFAULT_AZIMUTH,
+      elevation: DEFAULT_ELEVATION,
+      zoom: 1,
+    })
   })
 })

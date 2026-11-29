@@ -116,6 +116,8 @@ export interface VillagerLayer {
   setViewYaw(yaw: number): void
   /** 推进走位与姿态（场景秒）；返回这一帧有没有动 */
   advance(seconds: number): boolean
+  /** 挂着的人（按 id 排）：截图 / 测试读位姿用 */
+  villagerGroups(): readonly Group[]
   dispose(): void
 }
 
@@ -887,6 +889,11 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   }
 
   return {
+    villagerGroups(): readonly Group[] {
+      return [...walkers.values()]
+        .sort((a, b) => a.id - b.id)
+        .map((walker) => walker.group)
+    },
     setVillagers(villagers, nextSpots, nextOut, nextSites): void {
       const spotsChanged = nextSpots !== spots
       const outChanged = nextOut !== out

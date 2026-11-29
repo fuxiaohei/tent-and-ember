@@ -32,12 +32,11 @@ function tilesBlockedAt(
 }
 
 describe('可达性', () => {
-  it('空地上走得到；同一格算走得到', () => {
+  it('空地上走得到、同一格也算；一列林子挡路，留个缺口就通', () => {
     expect(hasPath({ col: 0, row: 0 }, { col: 5, row: 5 }, tilesBlockedAt([]))).toBe(true)
     expect(hasPath({ col: 2, row: 2 }, { col: 2, row: 2 }, tilesBlockedAt([]))).toBe(true)
-  })
 
-  it('一列林子把地图截成两半就走不过去，绕开那一列又能走', () => {
+    // 一列林子把地图截成两半就走不过去，绕开那一列又能走
     const wall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
     expect(hasPath({ col: 0, row: 0 }, { col: 6, row: 0 }, tilesBlockedAt(wall))).toBe(false)
     // 墙上留一个缺口，路就通了
@@ -45,7 +44,7 @@ describe('可达性', () => {
     expect(hasPath({ col: 0, row: 0 }, { col: 6, row: 0 }, tilesBlockedAt(gap))).toBe(true)
   })
 
-  it('水面和石滩一样过不去', () => {
+  it('水面和石滩一样过不去；最短路线含起点与终点，走不到交回空', () => {
     const wall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
     expect(hasPath({ col: 0, row: 0 }, { col: 6, row: 0 }, tilesBlockedAt(wall, LAKE))).toBe(false)
     expect(
@@ -55,9 +54,8 @@ describe('可达性', () => {
         tilesBlockedAt(wall, { inside: true, terrain: 'rocky', element: 'many-stones' }),
       ),
     ).toBe(false)
-  })
 
-  it('最短路线含起点与终点、每一步都相邻；走不到交回空，同格交回一格', () => {
+    // 最短路线：每一步都相邻；走不到交回空，同格交回一格
     const tiles = tilesBlockedAt([])
     const path = shortestWalk({ col: 0, row: 0 }, [{ col: 3, row: 0 }], tiles)
     expect(path).toHaveLength(4)
@@ -71,11 +69,15 @@ describe('可达性', () => {
       { col: 1, row: 1 },
     ])
 
-    const wall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
-    expect(shortestWalk({ col: 0, row: 0 }, [{ col: 6, row: 0 }], tilesBlockedAt(wall))).toEqual([])
+    const shortestWall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
+    expect(shortestWalk({ col: 0, row: 0 }, [{ col: 6, row: 0 }], tilesBlockedAt(shortestWall))).toEqual([])
     // 缺口不在直线上：路线绕到第 2 行再回来，比直线长
-    const gap = wall.filter((cell) => cell.row !== 2)
-    const through = shortestWalk({ col: 0, row: 0 }, [{ col: 6, row: 0 }], tilesBlockedAt(gap))
+    const shortestGap = shortestWall.filter((cell) => cell.row !== 2)
+    const through = shortestWalk(
+      { col: 0, row: 0 },
+      [{ col: 6, row: 0 }],
+      tilesBlockedAt(shortestGap),
+    )
     expect(through.at(-1)).toEqual({ col: 6, row: 0 })
     expect(through.length).toBeGreaterThan(7)
     expect(through.some((cell) => cell.row === 2)).toBe(true)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LineSegments } from 'three/webgpu'
-import { createPrecipitation } from '@src/game/render/precipitation'
+import { createPrecipitation, RAIN_STREAK_MAX_HALF_LENGTH } from '@src/game/render/precipitation'
 
 /** 每片降水的线段最低点；地面是 y = 0 */
 function lowestVertex(rain: ReturnType<typeof createPrecipitation>): number {
@@ -14,7 +14,7 @@ function lowestVertex(rain: ReturnType<typeof createPrecipitation>): number {
 }
 
 describe('降水回绕', () => {
-  it('单帧下落超过落区高度时，雨丝也不会留在地面以下', () => {
+  it('单帧下落超过落区高度时，雨丝最多露出半段，不会越落越深', () => {
     const rain = createPrecipitation({
       cells: [
         { col: 0, row: 0 },
@@ -27,8 +27,8 @@ describe('降水回绕', () => {
     // 4× 下 250ms 卡顿正好推进 1 个缩放秒，雨速最高 18，远超落区高度 7
     for (let frame = 0; frame < 10; frame++) {
       rain.advance(1, 0.25)
-      // 雨丝自身有半个长度在落点下方，留一点余量
-      expect(lowestVertex(rain)).toBeGreaterThanOrEqual(-0.4)
+      // 线段中心落在地面时，最低的顶点仍有半段在下面
+      expect(lowestVertex(rain)).toBeGreaterThanOrEqual(-RAIN_STREAK_MAX_HALF_LENGTH)
     }
     rain.dispose()
   })

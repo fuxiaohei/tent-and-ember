@@ -14,7 +14,7 @@ function fishOf(seed: number) {
 }
 
 describe('鱼', () => {
-  it('cap 落在 balance 的闭区间里、开局 current = cap；陆地格查不到', () => {
+  it('cap 落在 balance 区间、开局满、同 seed 生成一致；陆地格查不到', () => {
     const { terrain, fish } = fishOf(7)
     for (const tile of terrain.tiles) {
       const range = FISH_PER_TILE[tile.terrain]
@@ -28,9 +28,8 @@ describe('鱼', () => {
       expect(stock.cap >= range[0] && stock.cap <= range[1]).toBe(true)
       expect(stock.current).toBe(stock.cap)
     }
-  })
 
-  it('同一个 seed 两次生成的鱼表一致', () => {
+    // 同一个 seed 两次生成的鱼表一致
     expect(fishOf(7).fish).toEqual(fishOf(7).fish)
   })
 

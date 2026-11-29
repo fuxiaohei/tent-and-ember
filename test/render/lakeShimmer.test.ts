@@ -4,6 +4,7 @@ import {
   LAKE_FLIP_START,
   buildLakeFlipAttributes,
   buildLakeShimmerAttributes,
+  lakeFlipWaveAt,
 } from '@src/game/render/lakeShimmer'
 
 const CELLS = [
@@ -13,7 +14,7 @@ const CELLS = [
 ]
 
 describe('湖面波光与翻色参数', () => {
-  it('每格铺满 18 个顶点的相位 / 频率，同格同值且同 seed 稳定', () => {
+  it('波光每格铺满顶点且同 seed 稳定；深水不翻色', () => {
     const shimmer = buildLakeShimmerAttributes(CELLS, 7)
     expect(shimmer.phase).toHaveLength(CELLS.length * HEX_FILL_VERTICES)
     expect(shimmer.rate).toHaveLength(CELLS.length * HEX_FILL_VERTICES)
@@ -30,11 +31,9 @@ describe('湖面波光与翻色参数', () => {
 
     expect(buildLakeShimmerAttributes(CELLS, 7)).toEqual(shimmer)
     expect(buildLakeShimmerAttributes(CELLS, 8)).not.toEqual(shimmer)
-  })
 
-  it('深水不翻色：频率写 0；浅水才有非零频率', () => {
+    // 深水不翻色：频率写 0；浅水才有非零频率
     const flip = buildLakeFlipAttributes(CELLS, 7, (cell) => cell.col !== 3)
-
     expect(flip.rate[0]).toBeGreaterThan(0)
     expect(flip.rate[HEX_FILL_VERTICES]).toBe(0)
     expect(flip.rate[HEX_FILL_VERTICES * 2]).toBeGreaterThan(0)
@@ -54,8 +53,7 @@ describe('湖面波光与翻色参数', () => {
       for (let cell = 0; cell < cells.length; cell++) {
         const phase = flip.phase[cell * HEX_FILL_VERTICES]!
         const rate = flip.rate[cell * HEX_FILL_VERTICES]!
-        const wave = 0.5 + 0.5 * Math.sin(second * rate + phase)
-        if (wave > LAKE_FLIP_START) flipped++
+        if (lakeFlipWaveAt({ phase, rate }, second) > LAKE_FLIP_START) flipped++
       }
       highest = Math.max(highest, flipped / cells.length)
     }

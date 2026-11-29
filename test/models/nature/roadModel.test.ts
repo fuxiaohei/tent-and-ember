@@ -44,7 +44,7 @@ describe('土路几何', () => {
     expect(positionsOf([])).toHaveLength(0)
   })
 
-  it('一段路撒一串泥痕：整段都贴着两格连线，不甩到别的格上', () => {
+  it('一段路撒一串泥痕，整段贴着两格连线；修到院子边就停', () => {
     const from = { col: 0, row: 0 }
     const to = { col: 1, row: 0 }
     const positions = positionsOf([link(from, to)])
@@ -56,22 +56,21 @@ describe('土路几何', () => {
     for (const [x, z] of centers) {
       expect(distanceToTrail(x!, z!, from, to)).toBeLessThan(0.6)
     }
-  })
 
-  it('路修到院子边上就停：泥痕不进有建筑的格', () => {
+    // 路修到院子边上就停：泥痕不进有建筑的格
     const yard = { col: 1, row: 0 }
-    const positions = positionsOf([link({ col: 0, row: 0 }, yard)], [yard])
-    const center = tileCenter(yard.col, yard.row)
+    const yardPositions = positionsOf([link({ col: 0, row: 0 }, yard)], [yard])
+    const yardCenter = tileCenter(yard.col, yard.row)
 
-    expect(positions.length).toBeGreaterThan(0)
-    for (let index = 0; index < positions.length; index += 3) {
+    expect(yardPositions.length).toBeGreaterThan(0)
+    for (let index = 0; index < yardPositions.length; index += 3) {
       expect(
-        Math.hypot(positions[index]! - center.x, positions[index + 2]! - center.z),
+        Math.hypot(yardPositions[index]! - yardCenter.x, yardPositions[index + 2]! - yardCenter.z),
       ).toBeGreaterThan(0.8)
     }
   })
 
-  it('路可以从院子这头穿到那头：两头都铺，院子里那截由建筑挡着', () => {
+  it('院子可以穿过去；三岔口中间只铺一块泥', () => {
     const yard = { col: 1, row: 0 }
     const west = link({ col: 0, row: 0 }, yard)
     const east = link(yard, { col: 1, row: 1 })
@@ -85,16 +84,15 @@ describe('土路几何', () => {
         Math.hypot(both[index]! - center.x, both[index + 2]! - center.z),
       ).toBeGreaterThan(0.8)
     }
-  })
 
-  it('三岔口中间只铺一块泥：几条路都停在它边上，不叠成两层路面', () => {
-    const center = { col: 0, row: 0 }
+    // 三岔口：几条路都停在中间那块边上，不叠成两层路面
+    const fork = { col: 0, row: 0 }
     const roads = [
-      link(center, { col: 1, row: 0 }),
-      link(center, { col: -1, row: 1 }),
-      link(center, { col: -1, row: -1 }),
+      link(fork, { col: 1, row: 0 }),
+      link(fork, { col: -1, row: 1 }),
+      link(fork, { col: -1, row: -1 }),
     ]
-    const middle = tileCenter(center.col, center.row)
+    const middle = tileCenter(fork.col, fork.row)
     const atMiddle = triangleCenters(positionsOf(roads)).filter(
       ([x, z]) => Math.hypot(x! - middle.x, z! - middle.z) < 0.22,
     )
@@ -103,16 +101,15 @@ describe('土路几何', () => {
     expect(atMiddle).toHaveLength(10)
   })
 
-  it('同一组路段重画一次一模一样：偏移来自格子，不靠随机', () => {
+  it('同一组路段重画一次一模一样；重复记同一段也只铺一层', () => {
     const roads = [
       link({ col: 0, row: 0 }, { col: 1, row: 0 }),
       link({ col: 1, row: 0 }, { col: 1, row: 1 }),
     ]
     expect(positionsOf(roads)).toEqual(positionsOf(roads))
-  })
 
-  it('重复记了同一段也只铺一层：不会叠出 z-fighting', () => {
-    const roads = [link({ col: 0, row: 0 }, { col: 1, row: 0 })]
-    expect(positionsOf([...roads, ...roads])).toEqual(positionsOf(roads))
+    // 重复记了同一段也只铺一层：不会叠出 z-fighting
+    const dupRoads = [link({ col: 0, row: 0 }, { col: 1, row: 0 })]
+    expect(positionsOf([...dupRoads, ...dupRoads])).toEqual(positionsOf(dupRoads))
   })
 })

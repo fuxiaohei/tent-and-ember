@@ -34,38 +34,21 @@ describe('多云天气的云影', () => {
     expect(mean).toBeLessThan(0.7)
   })
 
-  it('雨天云影覆盖比多云多两成', () => {
-    const rainScale = Math.sqrt(cloudCoverageOf('rain'))
+  it('雨天与雪天的云影覆盖都比多云多两成', () => {
     const cloudyScale = Math.sqrt(cloudCoverageOf('cloudy'))
-
-    const samples = [20261113, 7, 42, 1].flatMap((seed) =>
-      [0, 20, 40, 60].map((seconds) => {
-        const cloudy = coverage(seed, seconds, cloudyScale)
-        const rain = coverage(seed, seconds, rainScale)
-        return rain / cloudy
-      }),
-    )
-    const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length
-    expect(mean).toBeGreaterThan(1.15)
-    expect(mean).toBeLessThan(1.25)
-  })
-
-  it('雪天的云量跟雨天一样，比多云多两成', () => {
-    expect(cloudCoverageOf('snow')).toBe(cloudCoverageOf('rain'))
-
-    const snowScale = Math.sqrt(cloudCoverageOf('snow'))
-    const cloudyScale = Math.sqrt(cloudCoverageOf('cloudy'))
-
-    const samples = [20261113, 7, 42, 1].flatMap((seed) =>
-      [0, 20, 40, 60].map((seconds) => {
-        const cloudy = coverage(seed, seconds, cloudyScale)
-        const snow = coverage(seed, seconds, snowScale)
-        return snow / cloudy
-      }),
-    )
-    const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length
-    expect(mean).toBeGreaterThan(1.15)
-    expect(mean).toBeLessThan(1.25)
+    for (const weather of ['rain', 'snow'] as const) {
+      const scale = Math.sqrt(cloudCoverageOf(weather))
+      const samples = [20261113, 7, 42, 1].flatMap((seed) =>
+        [0, 20, 40, 60].map((seconds) => {
+          const cloudy = coverage(seed, seconds, cloudyScale)
+          const next = coverage(seed, seconds, scale)
+          return next / cloudy
+        }),
+      )
+      const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length
+      expect(mean).toBeGreaterThan(1.15)
+      expect(mean).toBeLessThan(1.25)
+    }
   })
 
   it('影子飘出边界会从对面绕回', () => {

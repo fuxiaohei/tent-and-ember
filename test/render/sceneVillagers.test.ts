@@ -16,6 +16,8 @@ interface WanderRun {
   readonly starts: readonly number[]
   /** 每人每一跳的时长，按村民 id 排 */
   readonly hops: readonly (readonly number[])[]
+  /** 暂停一秒（advance(0)）后位置的最大偏移 */
+  readonly pausedDrift: number
 }
 
 /** 跑一局「营地建成后的闲逛」，按帧记录村民的走停时刻 */
@@ -42,8 +44,8 @@ function wanderRun(mapSeed: number, seconds: number): WanderRun {
     sceneTint: createSceneTint(),
     tiles: world.view().tiles,
   })
-  // 村民的分组挂在场景根组下，按挂载顺序对应村民 id
-  const groups = () => (scene.children[0] as any).children as any[]
+  // 村民的分组按村民 id 排
+  const groups = () => layer.villagerGroups()
   const exits: number[] = []
   const starts: number[] = []
   const hops: number[][] = []
@@ -90,7 +92,15 @@ function wanderRun(mapSeed: number, seconds: number): WanderRun {
       last.set(id, at)
     }
   }
-  return { exits, starts, hops }
+  const frozen = groups().map((group) => ({ x: group.position.x, z: group.position.z }))
+  for (let frame = 0; frame < 60; frame++) layer.advance(0)
+  const pausedDrift = Math.max(
+    0,
+    ...groups().map((group, index) =>
+      Math.hypot(group.position.x - frozen[index]!.x, group.position.z - frozen[index]!.z),
+    ),
+  )
+  return { exits, starts, hops, pausedDrift }
 }
 
 /** 把一串时刻按「间隔 <3 秒算一批」聚类 */
@@ -133,5 +143,9 @@ describe('sceneVillagers 闲逛节奏', () => {
       })
       expect(Math.max(...means) - Math.min(...means)).toBeGreaterThanOrEqual(0.12)
     }
+  })
+
+  it('暂停时村民冻住：场景秒不走，位姿一帧都不动', () => {
+    expect(wanderRun(12345, 20).pausedDrift).toBe(0)
   })
 })
