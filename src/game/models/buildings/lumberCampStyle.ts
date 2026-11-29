@@ -17,7 +17,7 @@ import type { TreeItem } from '@src/game/models/types'
 /** 第一格的视线轴：局部 +z 朝着镜头（右前方），局部 +x 朝屏幕右 */
 const FACING = -Math.PI / 4
 
-/** 帐篷：后方中位（三角的上角），门朝棚子与木垛之间；`living` 档，全场最大的锚点 */
+/** 帐篷：后方中位（三角的上角），门朝棚子与木垛之间；`work1` 档，全场最大的锚点 */
 export const TENT: TentShape = {
   x: -0.23,
   z: -0.23,

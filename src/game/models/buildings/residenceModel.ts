@@ -63,8 +63,8 @@ function pushClothesline(positions: number[], colors: number[], line: typeof LIN
   pushBeam(positions, colors, [from[0], top, from[2]], mid, 0.005, C.rope, 4)
   pushBeam(positions, colors, mid, [to[0], top, to[2]], 0.005, C.rope, 4)
 
-  // 三块布：顺着绳挂下来，布面垂直于绳
-  const yaw = Math.atan2(dz, dx) + Math.PI / 2
+  // 三块布：顺着绳挂下来，布宽顺着绳的方向 —— 布面与绳同一个立面
+  const yaw = Math.atan2(dz, dx)
   for (const cloth of line.cloths) {
     const sag = Math.sin(Math.PI * cloth.t) * 0.035
     const x = from[0] + dx * cloth.t

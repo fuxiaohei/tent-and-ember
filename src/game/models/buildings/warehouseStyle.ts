@@ -9,7 +9,7 @@ import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 
-/** 帐篷：居中偏后，门朝 +z；`work3` 档 —— 最宽的门洞、两道麻绳箍、圆窗 */
+/** 帐篷：居中偏后，门朝 +z；`work2` 档 —— 两道细腰带、方窗、门上一根门轴杆 */
 export const TENT: TentShape = {
   x: 0,
   z: -0.18,

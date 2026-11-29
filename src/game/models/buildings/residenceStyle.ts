@@ -41,15 +41,18 @@ export const FENCE = {
   ],
 } satisfies FenceShape
 
-/** 晾衣绳：两根 T 形木柱、一根绳，绳上挂着三块布（`tone` 0 奶白 / 1 米白 / 2 赤陶） */
+/**
+ * 晾衣绳：两根 T 形木柱、一根绳，绳上挂着三块布（`tone` 0 奶白 / 1 米白 / 2 赤陶）。
+ * 绳顺着 45° 画面的横向走（屏幕右 = +x, −z），端头不朝镜头 —— 侧着看才铺得开三块布。
+ */
 export const LINE = {
-  from: { x: 0.46, z: 0.14 },
-  to: { x: 0.7, z: 0.34 },
+  from: { x: 0.34, z: 0.36 },
+  to: { x: 0.7, z: 0 },
   height: 0.36,
   cloths: [
-    { t: 0.22, tone: 0 },
+    { t: 0.2, tone: 0 },
     { t: 0.5, tone: 2 },
-    { t: 0.78, tone: 1 },
+    { t: 0.8, tone: 1 },
   ],
 } as const
 
