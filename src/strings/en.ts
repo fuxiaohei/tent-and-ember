@@ -236,11 +236,11 @@ export const en = {
     noWorkers: 'No workers',
     /** 到岗人数，如 "1/2" */
     workersValue: (assigned: number, total: number) => `${assigned}/${total}`,
-    /** 库存读值，如 "12/400" */
+    /** 库存读值，如 "12/100" */
     inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: 'Inventory',
-    /** 仓储读值，如 "120/2000" */
+    /** 仓储读值，如 "120/400" */
     storageValue: (total: number, capacity: number) => `${total}/${capacity}`,
     /** 仓储明细的读屏名 */
     storageAria: (name: string, value: string) => `${name}: ${value}`,

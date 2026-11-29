@@ -390,8 +390,8 @@ describe('游戏世界', () => {
     expect(siteOf('warehouse').stage).toBe('finished')
     const warehouseStore = () =>
       world.view().stores.find((store) => sameCoord(store.coord, warehouseSpot))!
-    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 3000, total: 0 })
-    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(2000)
+    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 600, total: 0 })
+    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(400)
 
     // 攒满一车：目的地是贴着伐木场的仓库，不是远处的营地
     const lumberOf = () =>

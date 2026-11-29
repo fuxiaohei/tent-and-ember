@@ -200,14 +200,14 @@ describe('游戏驱动层', () => {
           coord: camp,
           building: 'base-camp',
           stock: campStock,
-          capacity: 2000,
+          capacity: 400,
           total: 120,
         },
         {
           coord: store,
           building: 'warehouse',
           stock: warehouseStock,
-          capacity: 3000,
+          capacity: 600,
           total: 8,
         },
       ],
@@ -215,12 +215,12 @@ describe('游戏驱动层', () => {
 
     expect(selectionOf(view, camp)?.storage).toEqual({
       total: 120,
-      capacity: 2000,
+      capacity: 400,
       stock: campStock,
     })
     expect(selectionOf(view, store)?.storage).toEqual({
       total: 8,
-      capacity: 3000,
+      capacity: 600,
       stock: warehouseStock,
     })
   })

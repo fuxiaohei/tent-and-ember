@@ -88,7 +88,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
 - 资源：四项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 趋势 / 数值格式与 `?resource=` 覆盖在 `core/resources.ts`（趋势按 1 游戏小时前 → 现在的差值；数值文本最多 4 字符加一个小数点，`1200` 显示 `1.20K`），栏在 `pages/home/ResourceBar.tsx`，读世界快照里所有仓储的合计。
 - 人口：默认值在 `core/balance.ts`（`DEFAULT_POPULATION`，人口 / 已上工 / 岗位三个整数），栏在 `pages/home/PopulationBar.tsx`。
-- 伐木场采集：范围、选格、速率与采完换格在 `core/hex/harvest.ts`（`nextHarvestTile` / `gatherWood`，白天 1 小时 1 点、夜里 2 小时 1 点，容量 `LUMBER_CAPACITY = 400`；`claimed` 传这一帧别座场子占着的格子，一格只归一座场子采），世界资源 `Harvests` 每座建成的伐木场一条，系统 `Game/HarvestWood` 在 `assignJobs` 之后跑，一份都没变就不写资源；采到的木头只在场里，不进资源栏。地块卡的 `Inventory` / `Gathering`、`+4` 与满仓气泡在 `driver.ts` / `HomeView.tsx` / `TileInfoCard.tsx`，树消失走 `render/sceneProps.ts` 的 `setTrees`。
+- 生产建筑采集：范围、选格、速率与采完换格在 `core/hex/harvest.ts`（按建筑查 `GATHER_SPECS`，伐木白天 1 小时 1 点、夜里 2 小时 1 点；场地容量 `GATHER_CAPACITY = 100`；`claimed` 传这一帧别座场子占着的格子，一格只归一座场子采），世界资源 `Harvests` 每座建成的生产建筑一条，系统 `Game/GatherResources` 在 `assignJobs` 之后跑，一份都没变就不写资源；采到的资源先在场里，进资源栏靠推车上交。地块卡的 `Inventory` / `Gathering`、`+4` 与满仓气泡在 `driver.ts` / `HomeView.tsx` / `TileInfoCard.tsx`，树消失走 `render/sceneProps.ts` 的 `setTrees`。
 - 居民：营地建成时由 `Game/GrowPopulation` 按「地图种子 + 营地格」长出 `BASE_CAMP_POPULATION` 个人（名字 / 外貌种子 / 住址的生成在 `core/villagers.ts`）；空位是营地周围走得过、没盖东西的邻格（`campSpots`，人名单 / 建筑 / 格子表任一变了重算）。作息 08:00~18:00（`villagersOutAt`，快照里的 `villagersOut`）；出门 / 回家的落点在营地边上：目标落进背面开口就从背面出来，其余走正门（`campDoor` 给门朝向），直线不穿帐篷。`Game/AssignJobs` 给有岗位的工地补闲人（`idleVillagers` 按 id 取），每人按路网算 `arriveAt`（上班赶路 2×，`VILLAGER_WORK_WALK_MULTIPLIER`）；满员才写 `startedAt`，先到的人先藏进工地等（快照里的 `working`）。施工班不受作息约束，建成进屋后不再出来。上班路线从脚下那一格沿营地外圈（`campRingWalk`）绕到路网的第一格，不穿营地那一格。走位与姿态在 `render/sceneVillagers.ts`，不写世界。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
@@ -98,7 +98,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 建造动画：建造中抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（粒子池 `render/confetti.ts`，暂停也播完）；触发都在 `applySites` 的 diff 里（动工 / 建成），进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
-- 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。仓库要 1 个岗位、自己存 3000 点；工人建成后白天站在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗。
+- 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。仓库要 1 个岗位、自己存 600 点；工人建成后白天站在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。

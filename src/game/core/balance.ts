@@ -47,11 +47,11 @@ export interface BuildSpec {
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
-  'base-camp': { stageGameSeconds: 10 * 60, storage: 2000 },
+  'base-camp': { stageGameSeconds: 10 * 60, storage: 400 },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2 },
-  warehouse: { stageGameSeconds: 30 * 60, jobs: 1, storage: 3000 },
+  warehouse: { stageGameSeconds: 30 * 60, jobs: 1, storage: 600 },
   residence: { stageGameSeconds: 30 * 60 },
 }
 
@@ -147,7 +147,7 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 // —— 伐木场采集 ——
 
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场共用） */
-export const GATHER_CAPACITY = 400
+export const GATHER_CAPACITY = 100
 
 /** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
 export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60

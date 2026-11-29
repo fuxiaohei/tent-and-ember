@@ -68,12 +68,12 @@ describe('生产建筑送车', () => {
     const store = (
       coord: { col: number; row: number },
       total: number,
-      capacity = 3000,
+      capacity = 600,
     ): StoreOption => ({ coord, total, capacity })
 
     // 最近的仓库胜出；营地更远
     expect(
-      pickStoreForCart([store(CAMP, 0, 2000), store(WAREHOUSE, 0), store(FAR, 0)], CART_LOAD, edgesTo)
+      pickStoreForCart([store(CAMP, 0, 400), store(WAREHOUSE, 0), store(FAR, 0)], CART_LOAD, edgesTo)
         ?.coord,
     ).toEqual(WAREHOUSE)
 
@@ -81,8 +81,8 @@ describe('生产建筑送车', () => {
     expect(
       pickStoreForCart(
         [
-          store(CAMP, 0, 2000),
-          store(WAREHOUSE, 3000 - CART_LOAD + 1),
+          store(CAMP, 0, 400),
+          store(WAREHOUSE, 600 - CART_LOAD + 1),
           store(FAR, 0),
         ],
         CART_LOAD,
@@ -100,7 +100,7 @@ describe('生产建筑送车', () => {
     // 都满了：不发车
     expect(
       pickStoreForCart(
-        [store(CAMP, 2000, 2000), store(WAREHOUSE, 3000), store(FAR, 3000)],
+        [store(CAMP, 400, 400), store(WAREHOUSE, 600), store(FAR, 600)],
         CART_LOAD,
         edgesTo,
       ),
