@@ -15,8 +15,11 @@ describe('素材页地址栏', () => {
       season: 'winter',
       time: 'night',
       stage: 'construction',
+      crop: 'ripe',
     })
-    const bad = parseAssetView('?asset=&season=monsoon&time=dawn&stage=ruined')
+    const field = parseAssetView('?asset=berry-field&crop=harvested')
+    expect(field.crop).toBe('harvested')
+    const bad = parseAssetView('?asset=&season=monsoon&time=dawn&stage=ruined&crop=burnt')
     expect(bad).toEqual(DEFAULT_ASSET_VIEW)
   })
 
@@ -26,8 +29,10 @@ describe('素材页地址栏', () => {
 
   it('写回去的参数顺序固定，没素材时不写 asset', () => {
     expect(
-      buildAssetSearch({ asset: 'dense-forest', season: 'autumn', time: 'day', stage: 'finished' }),
-    ).toBe('asset=dense-forest&season=autumn&time=day&stage=finished')
-    expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW })).toBe('season=spring&time=day&stage=finished')
+      buildAssetSearch({ asset: 'dense-forest', season: 'autumn', time: 'day', stage: 'finished', crop: 'ripe' }),
+    ).toBe('asset=dense-forest&season=autumn&time=day&stage=finished&crop=ripe')
+    expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW })).toBe(
+      'season=spring&time=day&stage=finished&crop=ripe',
+    )
   })
 })

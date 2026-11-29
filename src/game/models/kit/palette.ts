@@ -33,7 +33,7 @@ export const PALETTE = {
   fish: new Color('#5f93ab'),
   /** 鱼背 / 鱼尾：比鱼身深两档 */
   fishDark: new Color('#3f6d85'),
-  /** 苗盘里的嫩芽：建筑里唯一的绿，只给种植园 —— 别处用它就不像苗了 */
+  /** 苗盘里的嫩芽：浅浅的黄绿，只给刚出苗的那一茬 */
   sprout: new Color('#9cbd63'),
   /** 嫩芽的根脚 / 小株：比芽尖深一档 */
   sproutDark: new Color('#7c9a4e'),
@@ -41,6 +41,18 @@ export const PALETTE = {
   fruit: new Color('#c25340'),
   /** 果子的阴面：比果面深两档 */
   fruitDark: new Color('#96392b'),
+  /** 莓田的叶：比嫩芽深、比松针黄一点，一眼分得出「苗」与「长成的秧」 */
+  crop: new Color('#6c8f4f'),
+  /** 叶子背面 / 老叶：比叶面深一档 */
+  cropDark: new Color('#52703c'),
+  /** 翻过的土：比 `dirt` 深一档，床边靠它分出来 */
+  soilDark: new Color('#ab9068'),
+  /** 收完开始枯的叶：黄里带一点绿 */
+  wither: new Color('#a5904f'),
+  /** 半枯的叶丛 / 株心：绿退了一半的黄绿，比叶面钝 */
+  cropFading: new Color('#8d9a4d'),
+  /** 枯叶的背面 / 落在地上的老叶：比叶面深一档 */
+  witherDark: new Color('#7f6c3a'),
 } as const
 
 /** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土） */

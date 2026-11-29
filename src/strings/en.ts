@@ -6,7 +6,13 @@
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
-import type { AssetGroupId, BuildingId, VillagerId } from '@src/game/core/hex/specimens'
+import type {
+  AssetGroupId,
+  BuildingId,
+  CropStage,
+  FieldId,
+  VillagerId,
+} from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { SeasonKind } from '@src/game/core/season'
@@ -296,6 +302,7 @@ export const en = {
     groups: {
       resources: 'Resources',
       buildings: 'Buildings',
+      fields: 'Fields',
       villagers: 'Villagers',
     } satisfies Record<AssetGroupId, string>,
     /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
@@ -308,6 +315,10 @@ export const en = {
       plantation: 'Plantation',
       residence: 'Residence',
     } satisfies Record<BuildingId, string>,
+    /** 田地读值：键要覆盖所有 FieldId，漏一个类型检查就报错 */
+    fields: {
+      'berry-field': 'Berry field',
+    } satisfies Record<FieldId, string>,
     /** 村民读值：键要覆盖所有 VillagerId，漏一个类型检查就报错 */
     villagers: {
       villagers: 'Villager crowd',
@@ -343,6 +354,18 @@ export const en = {
         construction: 'Under construction',
         finished: 'Finished',
       } satisfies Record<SiteStage, string>,
+    },
+    /** 田地四茬：只对田地样张出现 */
+    crop: {
+      /** 整组的读屏名 */
+      label: 'Crop stage',
+      /** 四茬的名字 */
+      name: {
+        sown: 'Sown',
+        growing: 'Growing',
+        ripe: 'Ripe',
+        harvested: 'Harvested',
+      } satisfies Record<CropStage, string>,
     },
     /** 昼夜切换：现在是白天时，按钮提示切到夜晚 */
     toNight: 'Switch to night',

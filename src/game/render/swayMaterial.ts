@@ -30,6 +30,11 @@ export interface WindShape {
 export const FLAG_WIND: WindShape = { rate: 3.4, waves: 5.2, sway: 0.07, ripple: 0.018, drift: 0 }
 /** 门帘与帐篷布：幅度都压在「呼吸」一档 —— 帆布是刚性几何，走大了就从腰带里穿出去 */
 export const CANVAS_WIND: WindShape = { rate: 1.6, waves: 2.4, sway: 0.009, ripple: 0.003, drift: 0 }
+/**
+ * 作物：叶片比帆布轻，摆得明显一档；`drift` 让波顺着格子的 x 滚过去，
+ * 一格田里几丛的节奏就错开，不会整片一起点头。
+ */
+export const CROP_WIND: WindShape = { rate: 2.1, waves: 1.8, sway: 0.022, ripple: 0.009, drift: 1.1 }
 
 export function createSwayMaterial(
   time: SceneClock,

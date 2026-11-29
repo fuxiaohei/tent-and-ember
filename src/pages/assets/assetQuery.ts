@@ -2,10 +2,11 @@
  * 素材页的地址栏状态：看得见的开关全写在 query 里 ——
  * 刷新、分享、收藏都回到同一屏。
  *
- * 参数：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步。
- * 认不出的值当作没给，落回缺省。
+ * 参数：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步、
+ * `crop` 田里长到哪一茬。认不出的值当作没给，落回缺省。
  */
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
+import { CROP_STAGES, DEFAULT_CROP_STAGE, type CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
 
 /** 昼夜在 query 里的写法 */
@@ -17,6 +18,7 @@ export interface AssetView {
   readonly season: SeasonKind
   readonly time: TimeOfDay
   readonly stage: SiteStage
+  readonly crop: CropStage
 }
 
 /** 地址栏什么都没给时的缺省状态 */
@@ -25,6 +27,7 @@ export const DEFAULT_ASSET_VIEW: AssetView = {
   season: DEFAULT_SEASON,
   time: 'day',
   stage: 'finished',
+  crop: DEFAULT_CROP_STAGE,
 }
 
 /** 读地址栏：认不出的值落回缺省 */
@@ -34,12 +37,14 @@ export function parseAssetView(search: string): AssetView {
   const season = params.get('season')
   const time = params.get('time')
   const stage = params.get('stage')
+  const crop = params.get('crop')
   return {
     // 空串跟没给一样
     asset: asset !== null && asset !== '' ? asset : null,
     season: SEASON_ORDER.find((value) => value === season) ?? DEFAULT_ASSET_VIEW.season,
     time: time === 'night' ? 'night' : 'day',
     stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
+    crop: CROP_STAGES.find((value) => value === crop) ?? DEFAULT_ASSET_VIEW.crop,
   }
 }
 
@@ -50,5 +55,6 @@ export function buildAssetSearch(view: AssetView): string {
   params.set('season', view.season)
   params.set('time', view.time)
   params.set('stage', view.stage)
+  params.set('crop', view.crop)
   return params.toString()
 }

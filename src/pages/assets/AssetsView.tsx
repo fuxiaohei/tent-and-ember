@@ -9,10 +9,12 @@
  */
 import { For, Show, createEffect, createSignal, onMount, type Component } from 'solid-js'
 import {
+  CROP_STAGES,
   buildAssetGroups,
   type AssetGroupId,
   type AssetId,
   type AssetSpecimen,
+  type CropStage,
   type GroundSpecimen,
 } from '@src/game/core/hex/specimens'
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
@@ -24,11 +26,15 @@ import { buildAssetSearch, parseAssetView } from '@src/pages/assets/assetQuery'
 import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
+  IconBasket,
+  IconBerry,
   IconChevron,
   IconExpand,
   IconHammer,
   IconMoon,
+  IconSeed,
   IconShrink,
+  IconSprout,
   IconStake,
   IconSun,
   IconTent,
@@ -70,6 +76,8 @@ export function AssetsView() {
   const [night, setNight] = createSignal(initial.time === 'night')
   /** 建造阶段：地基 / 建造中 / 建成；只对建筑样张有意义 */
   const [stage, setStage] = createSignal<SiteStage>(initial.stage)
+  /** 这一茬：播种 / 成长 / 结果 / 收获完；只对田地样张有意义 */
+  const [crop, setCrop] = createSignal<CropStage>(initial.crop)
   /** 第一格是否铺满整块四宫格 */
   const [zoomed, setZoomed] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
@@ -83,6 +91,14 @@ export function AssetsView() {
     finished: IconTent,
   }
 
+  /** 田地的四茬各一个图标 */
+  const CROP_ICONS: Record<CropStage, Component<IconProps>> = {
+    sown: IconSeed,
+    growing: IconSprout,
+    ripe: IconBerry,
+    harvested: IconBasket,
+  }
+
   const panels: (HTMLDivElement | undefined)[] = []
   const handles: (AssetPanelHandle | null)[] = []
 
@@ -90,6 +106,7 @@ export function AssetsView() {
 
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
+    if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
     if (specimen.kind === 'villager') return strings.assets.villagers[specimen.id]
     return strings.tile.elementName[specimen.id]
   }
@@ -159,6 +176,7 @@ export function AssetsView() {
         handle.setSpecimen(current())
         handle.setSeason(season())
         handle.setStage(stage())
+        handle.setCropStage(crop())
         // 昼夜也得补一次：那几个 createEffect 在渲染器建好之前就都跑过了
         handle.setNight(night())
       })
@@ -192,6 +210,7 @@ export function AssetsView() {
       season: season(),
       time: night() ? 'night' : 'day',
       stage: stage(),
+      crop: crop(),
     })
     if (window.location.search.slice(1) === search) return
     const url = new URL(window.location.href)
@@ -221,6 +240,12 @@ export function AssetsView() {
   createEffect(() => {
     const value = stage()
     for (const handle of handles) handle?.setStage(value)
+  })
+
+  // 这一茬：四个格子一起换（只有田地样张吃这个）
+  createEffect(() => {
+    const value = crop()
+    for (const handle of handles) handle?.setCropStage(value)
   })
 
   return (
@@ -268,6 +293,29 @@ export function AssetsView() {
                       aria-label={strings.assets.stage.name[value]}
                       aria-pressed={stage() === value ? 'true' : 'false'}
                       onClick={() => setStage(value)}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  )
+                }}
+              </For>
+            </div>
+          </Show>
+          {/* 田地四茬：播种 / 成长 / 结果 / 收获完；只对田地样张出现 */}
+          <Show when={current().kind === 'field'}>
+            <div class="assets_stage" role="group" aria-label={strings.assets.crop.label}>
+              <For each={CROP_STAGES}>
+                {(value) => {
+                  const Icon = CROP_ICONS[value]
+                  return (
+                    <button
+                      type="button"
+                      class="assets_stage-button"
+                      classList={{ 'assets_stage-button-on': crop() === value }}
+                      title={strings.assets.crop.name[value]}
+                      aria-label={strings.assets.crop.name[value]}
+                      aria-pressed={crop() === value ? 'true' : 'false'}
+                      onClick={() => setCrop(value)}
                     >
                       <Icon size={16} />
                     </button>

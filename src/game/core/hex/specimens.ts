@@ -66,6 +66,31 @@ export interface BuildingSpecimen {
   readonly terrain: Terrain
 }
 
+/**
+ * 一茬田的生长阶段：播种 → 成长 → 结果 → 收获完。
+ * 素材页拿它当田地样张的第四档开关（与建筑的 `SiteStage` 各管各的）。
+ */
+export const CROP_STAGES = ['sown', 'growing', 'ripe', 'harvested'] as const
+
+export type CropStage = (typeof CROP_STAGES)[number]
+
+/** 缺省看哪一茬：结果态最能看出种的是什么 */
+export const DEFAULT_CROP_STAGE: CropStage = 'ripe'
+
+/** 田里种的是什么：目前只有莓果 */
+export type CropId = 'berry'
+
+/** 田地：每加一种作物就往这个联合类型里加 */
+export type FieldId = 'berry-field'
+
+/** 一张田地样张：手作模型，登记种什么、脚下是哪种地形 */
+export interface FieldSpecimen {
+  readonly kind: 'field'
+  readonly id: FieldId
+  readonly crop: CropId
+  readonly terrain: Terrain
+}
+
 /** 村民：一格样张站一小群；走路的动作各一张；推车只站一个人，推车上路本来就只是一个人 */
 export type VillagerId =
   | 'villagers'
@@ -87,12 +112,12 @@ export interface VillagerSpecimen {
   readonly seeds: readonly number[]
 }
 
-/** 素材页能展示的任何一件：地面元素、建筑与村民 */
-export type AssetSpecimen = GroundSpecimen | BuildingSpecimen | VillagerSpecimen
+/** 素材页能展示的任何一件：地面元素、建筑、田地与村民 */
+export type AssetSpecimen = GroundSpecimen | BuildingSpecimen | FieldSpecimen | VillagerSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
-export type AssetGroupId = 'resources' | 'buildings' | 'villagers'
+export type AssetGroupId = 'resources' | 'buildings' | 'fields' | 'villagers'
 
 export interface AssetGroup {
   readonly id: AssetGroupId
@@ -166,6 +191,7 @@ export function buildAssetGroups(): AssetGroup[] {
   return [
     { id: 'resources', specimens: buildGroundSpecimens() },
     { id: 'buildings', specimens: buildBuildingSpecimens() },
+    { id: 'fields', specimens: buildFieldSpecimens() },
     { id: 'villagers', specimens: buildVillagerSpecimens() },
   ]
 }
@@ -184,6 +210,14 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
     { kind: 'building', id: 'plantation', terrain: 'meadow' },
     { kind: 'building', id: 'residence', terrain: 'grass' },
   ]
+}
+
+/**
+ * 田地样张：造型在 `models/fields/`，这里只登记种什么、落在哪种地形上。
+ * 顺序就是素材页侧栏「Fields」里从上到下的顺序。
+ */
+export function buildFieldSpecimens(): FieldSpecimen[] {
+  return [{ kind: 'field', id: 'berry-field', crop: 'berry', terrain: 'meadow' }]
 }
 
 /** 一群村民的六个种子：行头互不重样，动作样张沿用同一批人 */

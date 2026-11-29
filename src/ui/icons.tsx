@@ -217,6 +217,44 @@ export function IconSprout(props: IconProps) {
   )
 }
 
+/** 播种：三条种子落进垄里 */
+export function IconSeed(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M2.6 19c3-1.7 6.1-1.7 9.4 0s6.4 1.7 9.4 0" />
+      <circle cx="8" cy="12.4" r="1.5" />
+      <circle cx="12.6" cy="9.8" r="1.5" />
+      <circle cx="16.6" cy="12.8" r="1.5" />
+    </IconBase>
+  )
+}
+
+/** 结果：一枝挂着三颗果 */
+export function IconBerry(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 3.4v5.2" />
+      <path d="M12 8.6c2.6 0 4.4-1.5 5-3.6" />
+      <circle cx="8.7" cy="14.1" r="3.2" />
+      <circle cx="15.3" cy="14.1" r="3.2" />
+      <circle cx="12" cy="19" r="3.1" />
+    </IconBase>
+  )
+}
+
+/** 收获完：一只空藤筐 */
+export function IconBasket(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M4.4 10.6h15.2l-1.7 8.1a1.7 1.7 0 0 1-1.7 1.4H7.8a1.7 1.7 0 0 1-1.7-1.4z" />
+      <path d="M8.6 10.6c0-2.5 1.5-4.4 3.4-4.4s3.4 1.9 3.4 4.4" />
+      <path d="M8.2 14.3v2.6" />
+      <path d="M12 14.3v2.6" />
+      <path d="M15.8 14.3v2.6" />
+    </IconBase>
+  )
+}
+
 /** 秋天：一片叶子 */
 export function IconLeaf(props: IconProps) {
   return (

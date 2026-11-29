@@ -78,7 +78,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
-- 素材页（`assets.html`）只收地面样张、建筑与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage`），读写在 `pages/assets/assetQuery.ts`。
+- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop`），读写在 `pages/assets/assetQuery.ts`。
 - `ecs/` 的实体 / 查询 / 命令 / 事件等能力目前只用了资源 / 服务，其余等建筑 / 居民接入世界时再启用。
 
 ## 常见改动
@@ -103,6 +103,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 种植园素材：布局 `models/buildings/plantationStyle.ts`，造型 `models/buildings/plantationModel.ts` / `plantationSiteModel.ts`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果）；田不在这一格里，目前只有样张、还不能落。
+- 田地素材：布局 `models/fields/berryStyle.ts`，造型 `models/fields/berryModel.ts` 的四茬（播种 / 成长 / 结果 / 收获完），登记表 `models/fields/registry.ts`；素材页的「Fields」分组与 `crop` 开关（地址栏 `crop=`），作物吃的是自己的风 `render/swayMaterial.ts` 的 `CROP_WIND`。苗床与植株同属一格几何，四茬只重建本体与阴影。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 八档，加一档只加一行数据。
 - 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
 - 渔场：`GATHER_SPECS.fishery` 的 `order` 是 `fullest`（挑鱼最多的水格，含自己那一格），

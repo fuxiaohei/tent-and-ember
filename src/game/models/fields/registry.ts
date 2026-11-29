@@ -1,0 +1,14 @@
+/**
+ * 田地表：每种田的生长四茬从哪儿画。
+ *
+ * 场景按 `FieldId` 查这一张表，加一种作物就是这里多一行 + 一份 `*Model.ts`。
+ * 四茬（`CropStage`）只变植株，床、垄与影子共用。
+ */
+import type { FieldId, CropStage } from '@src/game/core/hex/specimens'
+import type { BuildingParts } from '@src/game/models/types'
+import { buildBerryFieldGeometry } from '@src/game/models/fields/berryModel'
+
+/** 一格田：给一茬，出一份几何（本体 + 软阴影） */
+export const FIELDS: Record<FieldId, (stage: CropStage) => BuildingParts> = {
+  'berry-field': buildBerryFieldGeometry,
+}

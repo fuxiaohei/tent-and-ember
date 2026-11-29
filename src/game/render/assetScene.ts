@@ -31,7 +31,13 @@ import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
-import type { AssetSpecimen } from '@src/game/core/hex/specimens'
+import {
+  DEFAULT_CROP_STAGE,
+  type AssetSpecimen,
+  type CropStage,
+} from '@src/game/core/hex/specimens'
+import { FIELDS } from '@src/game/models/fields/registry'
+import { CROP_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'
 import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
 import { buildVillagerCart } from '@src/game/models/villager/villagerCart'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
@@ -121,6 +127,8 @@ export interface AssetPanelHandle {
   setSeason(season: SeasonKind): void
   /** 换建造阶段（只对建筑样张有意义：地基 / 建造中 / 建成） */
   setStage(stage: SiteStage): void
+  /** 换田地这一茬（只对田地样张有意义：播种 / 成长 / 结果 / 收获完） */
+  setCropStage(stage: CropStage): void
   /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
@@ -227,6 +235,8 @@ export async function createAssetPanel(
   const rockShadowMaterial = materialOf(
     createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
   )
+  // 田里的作物用自己的风：叶片轻，摆得比帆布明显
+  const cropMaterial = materialOf(createSwayMaterial(time, CROP_WIND, sceneTint))
   const outlineMaterial = materialOf(new LineBasicMaterial({ color: OUTLINE_COLOR }))
   // 地面顶点色也要吃昼夜色偏：`colorNode` 里乘 `sceneTint`，不再给材质设 color
   const fillMaterial = materialOf(new MeshBasicNodeMaterial({ side: DoubleSide }))
@@ -261,6 +271,8 @@ export async function createAssetPanel(
   let season: SeasonKind = DEFAULT_SEASON
   /** 当前建造阶段：只对建筑样张有意义 */
   let stage: SiteStage = 'finished'
+  /** 当前这一茬：只对田地样张有意义 */
+  let crop: CropStage = DEFAULT_CROP_STAGE
   let fading = false
   /** 当前样张：换季要按它重算颜色 */
   let currentSpecimen: AssetSpecimen | null = null
@@ -339,6 +351,15 @@ export async function createAssetPanel(
 
     // 描边：与地图的岛内网格线同色
     group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
+
+    if (specimen.kind === 'field') {
+      // 一茬田就是一格作物：苗床与植株共用一份几何，只有植株按 `crop` 换
+      const parts = FIELDS[specimen.id](crop)
+      group.add(new Mesh(adopt(parts.body), cropMaterial))
+      group.add(new Mesh(adopt(parts.shadow), buildingMaterials.shadow))
+      animates = true
+      return
+    }
 
     if (specimen.kind === 'building') {
       const models = BUILDINGS[specimen.id]
@@ -546,6 +567,14 @@ export async function createAssetPanel(
       stage = next
       if (currentSpecimen === null || currentSpecimen.kind !== 'building') return
       // 重建的几何已经按当前季节上色：淡到一半就换阶段会跳色，停在这里
+      fading = false
+      seasonBlend.value = 0
+      rebuild(currentSpecimen)
+    },
+    setCropStage(next: CropStage): void {
+      if (next === crop) return
+      crop = next
+      if (currentSpecimen === null || currentSpecimen.kind !== 'field') return
       fading = false
       seasonBlend.value = 0
       rebuild(currentSpecimen)
