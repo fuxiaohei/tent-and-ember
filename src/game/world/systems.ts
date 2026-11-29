@@ -9,6 +9,7 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { buildBlock, coverageRadiusOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
 import {
   STORAGE_TREND_GAME_SECONDS,
@@ -17,7 +18,12 @@ import {
 } from '@src/game/core/hex/delivery'
 import { recoverFish } from '@src/game/core/hex/fish'
 import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
-import { GATHER_SPECS, gatherResource, type SiteHarvest } from '@src/game/core/hex/harvest'
+import {
+  GATHER_SPECS,
+  gatherResource,
+  type GatherWorld,
+  type SiteHarvest,
+} from '@src/game/core/hex/harvest'
 import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import { storageTotal, storeResource } from '@src/game/core/resources'
@@ -104,10 +110,12 @@ export const placeBuilding = System(
         workers: [],
       },
     ])
-    // 新建筑自己还没记账：先按已有的路网找最近的一格接上
+    // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
     const roads = resources.roads.get()
+    const tiles = resources.tiles.get()
+    const access = accessTileOf(request.coord, request.building, tiles)
     const network = { roads, sites: sites.map((site) => site.coord) }
-    resources.roads.set(withLinks(roads, roadTo(request.coord, network, resources.tiles.get())))
+    resources.roads.set(withLinks(roads, roadTo(access, network, tiles)))
   },
 )
 
@@ -228,10 +236,11 @@ export const assignJobs = System(
 )
 
 /**
- * 采集：建成的伐木场采林地、采石场采石头，都从范围内最近的一格开始，一格只归一座场子。
+ * 采集：建成的伐木场采林地、采石场采石头、渔场捞湖里的鱼，一格只归一座场子。
+ * 木石从最近的一格开始，渔场从鱼最多的水格开始（含自己那一格）。
  *
  * 速率、选格与采完换格都在 `core/hex/harvest.ts`（按建筑查 `GATHER_SPECS`）；
- * 这里只负责把每座场子的状态接上，变了才写格子表、树石与采集状态。
+ * 这里只负责把每座场子的状态接上，变了才写格子表、树石、鱼与采集状态。
  */
 export const gatherResources = System(
   'Game/GatherResources',
@@ -241,6 +250,7 @@ export const gatherResources = System(
       harvests: writeResource(Harvests),
       tiles: writeResource(Tiles),
       props: writeResource(Props),
+      fish: writeResource(Fish),
       time: readResource(Time),
     },
   },
@@ -257,8 +267,13 @@ export const gatherResources = System(
     }
     const originalTiles = resources.tiles.get()
     const originalProps = resources.props.get()
-    let tiles = originalTiles
-    let props = originalProps
+    const originalFish = resources.fish.get()
+    const originalWorld: GatherWorld = {
+      tiles: originalTiles,
+      props: originalProps,
+      fish: originalFish,
+    }
+    let world = originalWorld
     const next: SiteHarvest[] = []
     /** 这一帧已经归前面几座场子的目标格：一格只归一座场子采 */
     const claimed = new Set<string>()
@@ -276,24 +291,23 @@ export const gatherResources = System(
       const step = gatherResource(
         prev,
         spec,
-        tiles,
-        props,
+        world,
         now,
         coverageRadiusOf(site.building) ?? 0,
         claimed,
       )
       next.push(step.harvest)
       if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
-      tiles = step.tiles
-      props = step.props
+      world = step.world
     }
     // 一份都没变就什么都不写：暂停时快照照旧交回同一个对象
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])
-    if (sameStates && tiles === originalTiles && props === originalProps) return
+    if (sameStates && world === originalWorld) return
     resources.harvests.set(next)
-    if (tiles !== originalTiles) resources.tiles.set(tiles)
-    if (props !== originalProps) resources.props.set(props)
+    if (world.tiles !== originalTiles) resources.tiles.set(world.tiles)
+    if (world.props !== originalProps) resources.props.set(world.props)
+    if (world.fish !== originalFish) resources.fish.set(world.fish)
   },
 )
 
@@ -312,6 +326,7 @@ export const deliverResources = System(
       carts: writeResource(Carts),
       storage: writeResource(Storage),
       roads: readResource(Roads),
+      tiles: readResource(Tiles),
       time: readResource(Time),
     },
   },
@@ -368,9 +383,12 @@ export const deliverResources = System(
         if (harvest.stored < CART_LOAD) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
         if (storageTotal(stock) + CART_LOAD > STORAGE_CAPACITY) continue
-        const route = roadPath(harvest.camp, base.coord, roads)
-        const edges =
-          route.length > 1 ? route.length - 1 : hexDistance(harvest.camp, base.coord)
+        // 渔场立在水上：运距按岸边那格算
+        const tiles = resources.tiles.get()
+        const from = accessTileOf(harvest.camp, site?.building ?? 'lumber-camp', tiles)
+        const to = accessTileOf(base.coord, 'base-camp', tiles)
+        const route = roadPath(from, to, roads)
+        const edges = route.length > 1 ? route.length - 1 : hexDistance(from, to)
         nextCarts = [
           ...nextCarts,
           startCartTrip(harvest.camp, spec.resource, CART_LOAD, now, edges),

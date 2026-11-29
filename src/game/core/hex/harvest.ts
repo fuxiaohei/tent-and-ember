@@ -1,14 +1,16 @@
 /**
- * 生产建筑的采集：在服务范围里由近到远采目标格，采完一格把树 / 石头与地面元素一起抹掉。
+ * 生产建筑的采集：在服务范围里挑一格目标，按钟点速率往里加产量，采完一格就换下一格。
  *
- * 伐木场与采石场共用一个循环，差别只在 `GATHER_SPECS` 里那份规格：
- * 采什么资源、目标格是哪种元素、这一格有多少点、白夜速率、采完怎么抹掉。
+ * 伐木场 / 采石场 / 渔场共用一个循环，差别只在 `GATHER_SPECS` 里那份规格：
+ * 采什么资源、挑哪一格（近的 / 最多的）、这一格有多少点、白夜速率、采完怎么改世界。
  *
- * 全是纯函数：世界系统每帧把新的「场子状态 / 格子表 / 树与石头」写回去。
- * 时间按游戏时钟分档，跨档时分段累加。
+ * 全是纯函数：世界系统每帧把新的「场子状态 / 格子表 / 树石 / 鱼」一起交进来，
+ * 再把变了的那几份写回去。时间按游戏时钟分档，跨档时分段累加。
  */
 import {
   DAY_GAME_SECONDS,
+  FISHERY_GATHER_GAME_SECONDS_DAY,
+  FISHERY_GATHER_GAME_SECONDS_NIGHT,
   GATHER_CAPACITY,
   LUMBER_GATHER_GAME_SECONDS_DAY,
   LUMBER_GATHER_GAME_SECONDS_NIGHT,
@@ -19,6 +21,7 @@ import {
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import { coverageCells } from '@src/game/core/hex/coverage'
+import { emptiedFish, type FishStock } from '@src/game/core/hex/fish'
 import { hexDistance, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { clockAt } from '@src/game/core/gameTime'
 import {
@@ -28,8 +31,8 @@ import {
   withoutTrees,
   type MapProps,
 } from '@src/game/core/hex/props'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
-import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { ResourceKind } from '@src/game/core/resources'
 
 /** 一座生产建筑的采集状态：目标格、这一格已采多少、场里存了多少 */
@@ -46,56 +49,83 @@ export interface SiteHarvest {
   readonly lastAt: number
 }
 
-/** 一种生产建筑的采集规格：伐木场与采石场只差这几项 */
+/** 采集能碰到的那份世界：格子、树石、鱼。采完一格只改其中一份 */
+export interface GatherWorld {
+  readonly tiles: TileMap
+  readonly props: MapProps
+  readonly fish: ReadonlyMap<string, FishStock>
+}
+
+/** 一种生产建筑的采集规格 */
 export interface GatherSpec {
   /** 采出来的是哪种资源 */
   readonly resource: ResourceKind
   /** 白天 / 夜里各多少游戏秒 1 点 */
   readonly daySeconds: number
   readonly nightSeconds: number
-  /** 目标格元素：树是 forest、石头是 stone */
-  readonly isTarget: (element: GroundElement | undefined) => boolean
+  /** 挑哪一格：`nearest` 由近到远（木 / 石）、`fullest` 剩得最多（鱼） */
+  readonly order: 'nearest' | 'fullest'
+  /** 这一格还能不能采：树石看元素，鱼看存量 > 0 */
+  readonly isTarget: (world: GatherWorld, coord: TileCoord) => boolean
   /** 这一格有多少点 */
-  readonly amountOf: (props: MapProps, coord: TileCoord) => number
-  /** 采完一格：元素消失，这一格的树 / 石头也消失 */
-  readonly withoutTarget: (
-    tiles: TileMap,
-    props: MapProps,
-    coord: TileCoord,
-  ) => { readonly tiles: TileMap; readonly props: MapProps }
+  readonly amountOf: (world: GatherWorld, coord: TileCoord) => number
+  /** 采完一格：树石抹掉元素与活物，鱼把存量写 0、恢复从这一刻起算 */
+  readonly withoutTarget: (world: GatherWorld, coord: TileCoord, now: number) => GatherWorld
 }
 
-/** 按建筑查规格：没登记的（营地、仓库、渔场…）不采集 */
+/** 这一格的鱼：没这一格就是 0 */
+export function fishOf(world: GatherWorld, coord: TileCoord): number {
+  return world.fish.get(tileKey(coord))?.current ?? 0
+}
+
+/** 按建筑查规格：营地、仓库、居住营地不采集 */
 export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec>>> = {
   'lumber-camp': {
     resource: 'wood',
     daySeconds: LUMBER_GATHER_GAME_SECONDS_DAY,
     nightSeconds: LUMBER_GATHER_GAME_SECONDS_NIGHT,
-    isTarget: isForestElement,
-    amountOf: tileWoodOf,
-    withoutTarget: (tiles, props, coord) => ({
-      tiles: tiles.withoutElement(coord),
-      props: withoutTrees(props, coord),
+    order: 'nearest',
+    isTarget: (world, coord) => isForestElement(world.tiles.get(coord)?.element),
+    amountOf: (world, coord) => tileWoodOf(world.props, coord),
+    withoutTarget: (world, coord) => ({
+      ...world,
+      tiles: world.tiles.withoutElement(coord),
+      props: withoutTrees(world.props, coord),
     }),
   },
   quarry: {
     resource: 'stone',
     daySeconds: QUARRY_GATHER_GAME_SECONDS_DAY,
     nightSeconds: QUARRY_GATHER_GAME_SECONDS_NIGHT,
-    isTarget: isStoneElement,
-    amountOf: tileStoneOf,
-    withoutTarget: (tiles, props, coord) => ({
-      tiles: tiles.withoutElement(coord),
-      props: withoutRocks(props, coord),
+    order: 'nearest',
+    isTarget: (world, coord) => isStoneElement(world.tiles.get(coord)?.element),
+    amountOf: (world, coord) => tileStoneOf(world.props, coord),
+    withoutTarget: (world, coord) => ({
+      ...world,
+      tiles: world.tiles.withoutElement(coord),
+      props: withoutRocks(world.props, coord),
+    }),
+  },
+  fishery: {
+    resource: 'fish',
+    daySeconds: FISHERY_GATHER_GAME_SECONDS_DAY,
+    nightSeconds: FISHERY_GATHER_GAME_SECONDS_NIGHT,
+    order: 'fullest',
+    // 湖本身一直都在，捞空的只是鱼少到 0，恢复后又进候选
+    isTarget: (world, coord) =>
+      isWaterTerrain(world.tiles.get(coord)?.terrain) && fishOf(world, coord) > 0,
+    amountOf: fishOf,
+    withoutTarget: (world, coord, now) => ({
+      ...world,
+      fish: emptiedFish(world.fish, coord, now),
     }),
   },
 }
 
-/** 结算一帧的结果：三份状态原样交回没变的那几份 */
+/** 结算一帧的结果：状态与世界哪份没变就原样交回 */
 export interface HarvestStep {
   readonly harvest: SiteHarvest
-  readonly tiles: TileMap
-  readonly props: MapProps
+  readonly world: GatherWorld
 }
 
 /** 这个钟点下每游戏秒采多少点：白天 1 份 / 夜里 1 份 */
@@ -132,62 +162,63 @@ export function gatherPointsBetween(spec: GatherSpec, from: number, to: number):
 const NO_CLAIMS: ReadonlySet<string> = new Set()
 
 /**
- * 范围里最近的一格目标：距离相同按 row、再按 col 排。
- * 采完的格子在格子表里已经没有目标元素，自然进不了候选；
+ * 范围里该采的那一格：`nearest` 由近到远（同距按 row、再按 col），
+ * `fullest` 剩得最多（并列再按距离、row、col）。
+ * 采完的树石格在格子表里已经没有目标元素，捞空的湖鱼是 0，都自然进不了候选；
  * 别座场子这一帧占着的格子（`claimed`）也不进候选 —— 一格只归一座场子采。
  */
 export function nextGatherTile(
   camp: TileCoord,
   spec: GatherSpec,
-  tiles: TileMap,
+  world: GatherWorld,
   radius: number,
   claimed: ReadonlySet<string> = NO_CLAIMS,
 ): TileCoord | null {
-  const cells = coverageCells(camp, radius, tiles).filter(
-    (cell) => spec.isTarget(tiles.get(cell)?.element) && !claimed.has(tileKey(cell)),
+  const cells = coverageCells(camp, radius, world.tiles).filter(
+    (cell) => spec.isTarget(world, cell) && !claimed.has(tileKey(cell)),
   )
   if (cells.length === 0) return null
-  cells.sort((a, b) => {
-    const distance = hexDistance(camp, a) - hexDistance(camp, b)
+  const scored = cells.map((cell) => ({
+    cell,
+    amount: spec.order === 'fullest' ? spec.amountOf(world, cell) : 0,
+  }))
+  scored.sort((a, b) => {
+    if (a.amount !== b.amount) return b.amount - a.amount
+    const distance = hexDistance(camp, a.cell) - hexDistance(camp, b.cell)
     if (distance !== 0) return distance
-    if (a.row !== b.row) return a.row - b.row
-    return a.col - b.col
+    if (a.cell.row !== b.cell.row) return a.cell.row - b.cell.row
+    return a.cell.col - b.cell.col
   })
-  return cells[0]!
+  return scored[0]!.cell
 }
 
 /**
- * 结算一帧：目标没了就重挑，按当时钟点加产量，采满一格就抹掉换下一格。
+ * 结算一帧：目标没了就重挑，按当时钟点加产量，采满一格就改世界并换下一格。
  *
  * `claimed` 是这一帧已经归别座场子的格子：自己的目标被占了也当没了，丢掉进度重挑。
  * `taken` / `stored` 保留小数，界面按整数显示；满仓时目标与 `taken` 原样留着，
- * 等以后有搬运再接着采。这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
+ * 等有搬运时再接着采。这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
  */
 export function gatherResource(
   harvest: SiteHarvest,
   spec: GatherSpec,
-  tiles: TileMap,
-  props: MapProps,
+  world: GatherWorld,
   now: number,
   radius: number,
   claimed: ReadonlySet<string> = NO_CLAIMS,
 ): HarvestStep {
-  let nextTiles = tiles
-  let nextProps = props
+  let current = world
   let target = harvest.target
   let targetAmount = harvest.targetAmount
   let taken = harvest.taken
   let stored = harvest.stored
 
   // 目标被另一座场子先采掉 / 占着了：丢掉进度重挑
-  if (
-    target !== null &&
-    (claimed.has(tileKey(target)) || !spec.isTarget(nextTiles.get(target)?.element))
-  )
+  if (target !== null && (claimed.has(tileKey(target)) || !spec.isTarget(current, target)))
     target = null
   if (target === null) {
-    target = nextGatherTile(harvest.camp, spec, nextTiles, radius, claimed)
-    targetAmount = target === null ? 0 : spec.amountOf(nextProps, target)
+    target = nextGatherTile(harvest.camp, spec, current, radius, claimed)
+    targetAmount = target === null ? 0 : spec.amountOf(current, target)
     taken = 0
   }
 
@@ -202,12 +233,10 @@ export function gatherResource(
   }
 
   if (target !== null && targetAmount > 0 && taken >= targetAmount - 1e-9) {
-    const stripped = spec.withoutTarget(nextTiles, nextProps, target)
-    nextTiles = stripped.tiles
-    nextProps = stripped.props
-    // 立刻挑下一格：这一帧交回的元素与树石已经是采完之后的样子
-    target = nextGatherTile(harvest.camp, spec, nextTiles, radius, claimed)
-    targetAmount = target === null ? 0 : spec.amountOf(nextProps, target)
+    current = spec.withoutTarget(current, target, now)
+    // 立刻挑下一格：这一帧交回的世界已经是采完之后的样子
+    target = nextGatherTile(harvest.camp, spec, current, radius, claimed)
+    targetAmount = target === null ? 0 : spec.amountOf(current, target)
     taken = 0
   }
 
@@ -221,8 +250,7 @@ export function gatherResource(
     harvest: unchanged
       ? harvest
       : { ...harvest, target, targetAmount, taken, stored, lastAt: now },
-    tiles: nextTiles,
-    props: nextProps,
+    world: current,
   }
 }
 

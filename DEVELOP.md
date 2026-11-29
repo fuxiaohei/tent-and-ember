@@ -101,6 +101,10 @@ test/                           按模块一个文件（ecs/ 与 world/ 各一�
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
 - 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 / 动作名 `villagerStyle.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
+- 渔场：`GATHER_SPECS.fishery` 的 `order` 是 `fullest`（挑鱼最多的水格，含自己那一格），
+  `isTarget` 看 `fish` 的存量，采完只是把那一格鱼写 0（`emptiedFish`，恢复从这一刻起算），
+  湖本身不删；渔场落在水格上，人走不过去 —— `accessTileOf` 给出旁边的落脚格，
+  铺路、送货运距、施工站位、推车起点都按它算。
 - 生产建筑采集：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源种类、白夜速率、目标元素、每格产量、采完怎么抹掉），`Game/GatherResources` 对伐木场 / 采石场各跑一遍；采石场用 `tileStoneOf` / `withoutRocks`，砍树 vs 挥镐的动作与家伙在 `sceneVillagers` 里按建筑给；石头要能消失，`sceneProps.setRocks` 与 `setTrees` 同一套重建方式。
 - 伐木场上交：仓储 `Game/Storage`（`StoreState`：现量 + 1 小时前那份 + 采样时刻，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`，三个游戏秒时刻），系统 `Game/DeliverWood` 排在最末；场景按 `SiteView.cart` 的进度沿折线摆推车的人（`buildVillagerCart`）。
 - 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。

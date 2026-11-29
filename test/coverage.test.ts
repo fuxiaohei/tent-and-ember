@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { coverageCells } from '@src/game/core/hex/coverage'
-import type { TileMap } from '@src/game/core/hex/tiles'
+import { accessTileOf, coverageCells } from '@src/game/core/hex/coverage'
+import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 /** 只按格位置判内外的地图；没有地面元素，去掉元素是空操作 */
 function tilesWhere(inside: (coord: TileCoord) => boolean): TileMap {
@@ -29,5 +29,37 @@ describe('服务范围', () => {
     expect(keys).not.toContain('6,5')
     expect(keys).not.toContain('6,6')
     expect(keys.length).toBeLessThan(19)
+  })
+})
+
+describe('落脚格', () => {
+  const LAKE: TileInfo = { inside: true, terrain: 'lake' }
+  const FLAT: TileInfo = { inside: true, terrain: 'flat' }
+
+  /** 中间一格湖，`land` 里列出的邻格是陆地，其余全是水 */
+  function pond(land: readonly TileCoord[]): TileMap {
+    const dry = new Set(land.map(tileKey))
+    return {
+      get: (coord) => (dry.has(tileKey(coord)) ? FLAT : LAKE),
+      withoutElement: () => {
+        throw new Error('落脚格只看地形')
+      },
+    }
+  }
+
+  it('渔场用最近的陆地格：并列时按 row、再按 col', () => {
+    const center: TileCoord = { col: 5, row: 5 }
+    expect(accessTileOf(center, 'fishery', pond([{ col: 6, row: 5 }, { col: 4, row: 5 }]))).toEqual({
+      col: 4,
+      row: 5,
+    })
+    expect(accessTileOf(center, 'fishery', pond([{ col: 6, row: 5 }]))).toEqual({ col: 6, row: 5 })
+    // 四周全是水：退回自己那一格
+    expect(accessTileOf(center, 'fishery', pond([]))).toEqual(center)
+  })
+
+  it('陆上建筑就站自己那一格', () => {
+    const at: TileCoord = { col: 2, row: 3 }
+    expect(accessTileOf(at, 'lumber-camp', pond([{ col: 2, row: 3 }]))).toEqual(at)
   })
 })

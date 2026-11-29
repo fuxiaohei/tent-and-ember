@@ -39,6 +39,20 @@ export function buildFish(terrain: TerrainMap, seed: number): ReadonlyMap<string
   return stocks
 }
 
+/** 捞空一格：现值写 0，恢复从这一刻重新起算；这一格本来就没鱼时交回同一个对象 */
+export function emptiedFish(
+  stocks: ReadonlyMap<string, FishStock>,
+  coord: TileCoord,
+  nowSeconds: number,
+): ReadonlyMap<string, FishStock> {
+  const key = tileKey(coord)
+  const stock = stocks.get(key)
+  if (stock === undefined || stock.current === 0) return stocks
+  const next = new Map(stocks)
+  next.set(key, { cap: stock.cap, current: 0, since: nowSeconds })
+  return next
+}
+
 /**
  * 恢复一轮：每格低于 cap 的补 `floor((now - since) / 2 游戏小时)` 点、since 推进整段数、
  * 到 cap 封顶。一轮没变化就原样交回（引用不变 = 系统不写资源）。

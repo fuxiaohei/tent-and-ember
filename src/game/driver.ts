@@ -182,13 +182,21 @@ export function selectionOf(view: WorldView, coord: TileCoord): TileSelection | 
             stock: view.storage,
           },
         }),
-    // 采到的那部分已经从树 / 石头上扣走：卡片显示目标格还剩多少
+    // 采到的那部分已经从树 / 石头 / 鱼里扣走：卡片显示目标格还剩多少
     resources:
       harvest === undefined
         ? resources
         : harvest.resource === 'wood'
           ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
-          : { ...resources, stone: Math.max(0, Math.min(resources.stone, harvest.remaining)) },
+          : harvest.resource === 'stone'
+            ? { ...resources, stone: Math.max(0, Math.min(resources.stone, harvest.remaining)) }
+            : {
+                ...resources,
+                fish: {
+                  ...resources.fish,
+                  current: Math.max(0, Math.min(resources.fish.current, harvest.remaining)),
+                },
+              },
   }
 }
 

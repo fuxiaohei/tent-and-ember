@@ -6,10 +6,10 @@
  */
 import { For, Show, createSignal, type Component } from 'solid-js'
 import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
-import { isPlaceable, type PlaceableBuilding } from '@src/game/core/construction'
+import { isPlaceable, jobSlotsOf, type PlaceableBuilding } from '@src/game/core/construction'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { strings } from '@src/strings'
-import { IconHammer, IconPeople, type IconProps } from '@src/ui/icons'
+import { IconHammer, IconPeople, IconWork, type IconProps } from '@src/ui/icons'
 import {
   BaseCampMark,
   FisheryMark,
@@ -101,6 +101,18 @@ export function BuildDock(props: BuildDockProps) {
                             <span class="home_build-item-name">{strings.assets.buildings[id]}</span>
                             <span class="home_build-item-blurb">
                               {strings.build.menu.blurb[id]}
+                            </span>
+                            <span class="home_build-workers">
+                              <Show when={jobSlotsOf(id) > 0}>
+                                <span
+                                  class="home_build-people"
+                                  title={strings.build.workersAria(jobSlotsOf(id))}
+                                  aria-label={strings.build.workersAria(jobSlotsOf(id))}
+                                >
+                                  <IconWork size={16} />
+                                  <span>{jobSlotsOf(id)}</span>
+                                </span>
+                              </Show>
                             </span>
                           </button>
                         </>

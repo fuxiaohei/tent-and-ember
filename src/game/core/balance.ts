@@ -59,6 +59,7 @@ export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, nu
 export const BUILD_JOBS: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
   'lumber-camp': 2,
   quarry: 2,
+  fishery: 2,
 }
 
 // —— 地块 ——
@@ -149,7 +150,7 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
 // —— 伐木场采集 ——
 
-/** 生产建筑自存上限：采到这么多就停，等以后做搬运（伐木场与采石场共用） */
+/** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场共用） */
 export const GATHER_CAPACITY = 400
 
 /** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
@@ -169,9 +170,17 @@ export const QUARRY_GATHER_GAME_SECONDS_DAY = 2 * 60 * 60
 /** 夜里采 1 点石头要多少游戏秒：4 游戏小时 */
 export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 4 * 60 * 60
 
+// —— 渔场捕捞（鱼自己会恢复，比木头快一档） ——
+
+/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：1 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_DAY = 60 * 60
+
+/** 夜里捞 1 点鱼要多少游戏秒：2 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+
 // —— 上交 ——
 
-/** 一车装多少点：场子存够这么多就派车送去营地（伐木场与采石场共用） */
+/** 一车装多少点：场子存够这么多就派车送去营地（三座生产建筑共用） */
 export const CART_LOAD = 20
 
 /** 镇上仓储的上限：四种资源合计 */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FISH_PER_TILE, FISH_RECOVER_GAME_SECONDS } from '@src/game/core/balance'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { buildFish, recoverFish } from '@src/game/core/hex/fish'
+import { buildFish, emptiedFish, recoverFish } from '@src/game/core/hex/fish'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { tileResourcesOf } from '@src/game/core/hex/props'
@@ -50,6 +50,22 @@ describe('鱼', () => {
     // 满值一轮没变化：引用不变 = 系统不写资源
     const full = new Map([['a', { cap: 10, current: 10, since: 0 }]])
     expect(recoverFish(full, 99999)).toBe(full)
+  })
+
+  it('捞空一格：只写这一格，现值 0 且恢复从这一刻重新算', () => {
+    const at: TileCoord = { col: 3, row: 4 }
+    const other: TileCoord = { col: 4, row: 4 }
+    const stocks = new Map([
+      [tileKey(at), { cap: 200, current: 60, since: 0 }],
+      [tileKey(other), { cap: 150, current: 150, since: 0 }],
+    ])
+    const emptied = emptiedFish(stocks, at, 50_000)
+    expect(emptied.get(tileKey(at))).toEqual({ cap: 200, current: 0, since: 50_000 })
+    // 别的湖原样（引用同一个对象）
+    expect(emptied.get(tileKey(other))).toBe(stocks.get(tileKey(other)))
+    // 已经空了的 / 没这一格的：原样交回同一份
+    expect(emptiedFish(emptied, at, 90_000)).toBe(emptied)
+    expect(emptiedFish(stocks, { col: 9, row: 9 }, 1)).toBe(stocks)
   })
 
   it('格子合计里的鱼 = 现值 / 上限，没鱼是 0/0', () => {

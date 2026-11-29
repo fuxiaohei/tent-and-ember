@@ -246,6 +246,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 name={strings.resources.name.fish}
                 value={props.resources.fish.current}
                 cap={props.resources.fish.cap}
+                falling={props.gathering === 'fish'}
                 icon={<IconFish size={16} />}
               />
             </Show>

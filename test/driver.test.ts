@@ -143,5 +143,31 @@ describe('游戏驱动层', () => {
     expect(stonePick.gathering).toBe('stone')
     expect(stonePick.resources.stone).toBe(25)
     expect(stonePick.resources.wood).toBe(0)
+
+    // 渔场的目标格：扣的是鱼（现值满、被捞掉的部分单独扣）
+    const water: TileMap = {
+      ...tiles,
+      get: (coord) =>
+        sameCoord(coord, at)
+          ? { inside: true, terrain: 'lake' }
+          : { inside: true, terrain: 'flat' },
+    }
+    const fish = new Map([[`${at.col},${at.row}`, { cap: 120, current: 120, since: 0 }]])
+    const fishery = {
+      ...site,
+      building: 'fishery',
+      harvest: { ...site.harvest, resource: 'fish', remaining: 90 },
+    }
+    const fishView = {
+      ...view,
+      tiles: water,
+      props: { trees: [], rocks: [] },
+      fish,
+      sites: [{ ...fishery, harvest: { ...fishery.harvest, camp } }],
+    } as unknown as WorldView
+    const fishPick = selectionOf(fishView, at)!
+    expect(fishPick.gathering).toBe('fish')
+    expect(fishPick.resources.fish).toEqual({ current: 90, cap: 120 })
+    expect(fishPick.resources.wood).toBe(0)
   })
 })

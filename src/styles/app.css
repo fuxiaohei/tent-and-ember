@@ -710,7 +710,7 @@ button {
   text-wrap: balance;
 }
 
-/* 建造卡最下面一行：住进来几个人 */
+/* 建造卡最下面一行：住进来几个人；菜单里的卡片是这座要几个工人 */
 .home_build-people {
   display: inline-flex;
   align-items: center;
@@ -720,6 +720,14 @@ button {
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* 菜单卡片最下面一行：要几个工人。不用的那几张也占住这条高度，卡片才对得齐 */
+.home_build-workers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 16px;
 }
 
 /* 放置模式的提示：一条轻胶囊，浮在卡片上方 */

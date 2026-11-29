@@ -99,6 +99,8 @@ export const en = {
     stalledAria: 'This building has no workers',
     /** 建造卡第三行：人口图标旁的数字读屏名 */
     peopleAria: (count: number) => `Housing for ${count}`,
+    /** 建造菜单里一座要几个工人：锤子图标旁的数字读屏名 */
+    workersAria: (count: number) => `${count} workers`,
     /** 放置模式上方那条提示的前半句 */
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */

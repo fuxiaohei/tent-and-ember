@@ -53,14 +53,16 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
-import { IconAlert, IconPeople, IconStone, IconWood } from '@src/ui/icons'
+import { IconAlert, IconFish, IconPeople, IconStone, IconWood } from '@src/ui/icons'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
 const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'full', 'stalled'])
 
 /** 资源图标：气泡里按这一车 / 这一格采的是什么换图标 */
 function resourceIcon(kind: ResourceKind): JSX.Element {
-  return kind === 'stone' ? <IconStone size={15} /> : <IconWood size={15} />
+  if (kind === 'stone') return <IconStone size={15} />
+  if (kind === 'fish') return <IconFish size={15} />
+  return <IconWood size={15} />
 }
 
 /** 气泡停留多久：点一下也能提前收 */

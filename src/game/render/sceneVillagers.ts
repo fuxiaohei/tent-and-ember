@@ -22,6 +22,7 @@ import {
   tileCenter,
   type TileCoord,
 } from '@src/game/core/hex/coords'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { roadPath, type RoadLink } from '@src/game/core/hex/roads'
 import { buildVillagerCart, type VillagerCart } from '@src/game/models/villager/villagerCart'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
@@ -31,6 +32,7 @@ import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import {
   campDoor,
   campRingWalk,
+  fishingSpot,
   harvestSpot,
   harvestVillager,
   slotOffset,
@@ -176,6 +178,8 @@ interface Walker {
   cart: VillagerCart | null
   /** 正在往回走：收工路上不再重算路线，免得每帧把一段路重置 */
   returning: boolean
+  /** 站在栈桥上钓鱼（`gather` 里的一种）：每次同步不重摆姿势、不重挂钓竿 */
+  fishing: boolean
 }
 
 export interface VillagerLayerDeps {
@@ -375,11 +379,15 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       harvest: null,
       returning: false,
       cart: null,
+      fishing: false,
     }
   }
 
   /** 换手里的家伙：旧的摘下来释放，`action` 为空就空着手；几何归这一层管 */
-  const swapTool = (walker: Walker, action: 'build' | 'chop' | 'quarry' | null): void => {
+  const swapTool = (
+    walker: Walker,
+    action: 'build' | 'chop' | 'quarry' | 'fish' | null,
+  ): void => {
     if (walker.tool !== null) {
       walker.mounted.setTool(null)
       const index = walker.geometries.indexOf(walker.tool)
@@ -458,6 +466,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return ring.length > 0 ? [...ring, ...base.slice(2)] : [start, ...base]
   }
 
+  /** 这一座的人和车站在哪一格：渔场立在水上，用岸边那一格 */
+  const standTileOf = (coord: TileCoord): TileCoord => {
+    const building = siteOf(coord)?.building
+    return building === undefined ? coord : accessTileOf(coord, building, tiles)
+  }
+
   /** 到站：站到自己那一侧工位，敲不敲由 `working` 决定 */
   const arriveAtWork = (walker: Walker): void => {
     const site = siteOf(walker.workplace)
@@ -466,7 +480,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       walker.group.visible = false
       return
     }
-    const spot = workerSpot(walker.workSlot, site.coord, site.building)
+    const spot = workerSpot(walker.workSlot, standTileOf(site.coord), site.building)
     walker.mode = 'atWork'
     walker.route = []
     walker.at = null
@@ -497,7 +511,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.duration = EDGE_SECONDS
     walker.from = { x: walker.x, z: walker.z }
     if (last && site !== undefined) {
-      const spot = workerSpot(walker.workSlot, site.coord, site.building)
+      const spot = workerSpot(walker.workSlot, standTileOf(site.coord), site.building)
       walker.to = { x: spot.x, z: spot.z }
     } else {
       walker.to = centerOf(next)
@@ -509,7 +523,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
   const beginRoute = (walker: Walker, campTile: TileCoord, target: TileCoord): void => {
     const start = tileAt(walker.x, walker.z)
-    walker.route = workRoute(start, campTile, target)
+    walker.route = workRoute(start, campTile, standTileOf(target))
     walker.routeIndex = 1
     // 从营地里起步（夜里派工）：站到朝下一格那一侧的门口，人还没露面
     if (sameCoord(start, campTile)) {
@@ -539,6 +553,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.duration = ENTER_SECONDS
     walker.group.visible = true
     // 进屋就撂下家伙：建完的锤子、收工的斧子都不带进去
+    walker.fishing = false
     swapTool(walker, null)
     walker.mounted.setAction('walk')
   }
@@ -732,6 +747,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     }
     walker.harvest = target
     walker.returning = false
+    walker.fishing = false
     swapTool(walker, gatherPoseOf(siteOf(camp)?.building ?? 'lumber-camp'))
     walker.route = harvestRoute(tileAt(walker.x, walker.z), target)
     walker.routeIndex = 1
@@ -745,6 +761,41 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.route = harvestRoute(tileAt(walker.x, walker.z), camp)
     walker.routeIndex = 1
     beginHarvestLeg(walker)
+  }
+
+  /** 渔场钓鱼位：站在栈桥面上朝开阔水面，两人左右各一档 */
+  const standFishing = (walker: Walker, coord: TileCoord): void => {
+    if (walker.mode === 'gather' && walker.fishing) return
+    const shore = centerOf(accessTileOf(coord, 'fishery', tiles))
+    const spot = fishingSpot(coord, shore)
+    walker.mode = 'gather'
+    walker.fishing = true
+    walker.harvest = null
+    walker.returning = false
+    walker.route = []
+    walker.routeIndex = 1
+    walker.at = null
+    walker.toSpot = null
+    walker.x = spot.x
+    walker.z = spot.z
+    walker.yaw = spot.yaw
+    walker.group.position.set(walker.x, 0, walker.z)
+    walker.group.rotation.y = walker.yaw
+    walker.group.visible = true
+    swapTool(walker, 'fish')
+    walker.mounted.setAction('fish')
+  }
+
+  /** 渔场收工：栈桥外面没地方走，就在栈桥上"回屋" */
+  const stopFishing = (walker: Walker): void => {
+    if (walker.cart !== null) detachCart(walker)
+    if (walker.mode === 'gone') return
+    swapTool(walker, null)
+    walker.mode = 'gone'
+    walker.fishing = false
+    walker.harvest = null
+    walker.route = []
+    walker.group.visible = false
   }
 
   /** 这个人在这一座工地上排第几：按上岗的 id 顺序分工位 */
@@ -780,6 +831,23 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.workSlot = workSlotOf(crew, villager)
 
     const site = siteOf(coord)
+    // 渔场立在水上：采的湖在水里，人只站在栈桥上钓，不走采集路线
+    if (site !== undefined && site.stage === 'finished' && site.building === 'fishery') {
+      const harvester = harvestVillager(villagers, coord)
+      const picked = harvester?.id === villager.id
+      const carrier = harvester !== null && !picked && crew.length >= 2
+      if (site.cart !== undefined && carrier) {
+        if (walker.mode !== 'cart') beginCart(walker)
+        return
+      }
+      // 只有捞鱼的那个人在栈桥上钓；车夫在屋里等，送完货回来也回屋
+      if (!picked || !out || site.harvest?.full === true) {
+        stopFishing(walker)
+        return
+      }
+      standFishing(walker, coord)
+      return
+    }
     if (site !== undefined && site.stage === 'finished') {
       const harvest = site.harvest
       const target = harvest?.target ?? null
@@ -947,7 +1015,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             continue
           }
           const point = pathPointAt(
-            pathOf(site.coord, base.coord),
+            pathOf(standTileOf(site.coord), base.coord),
             cart.returning ? 1 - cart.phase : cart.phase,
           )
           walker.x = point.x

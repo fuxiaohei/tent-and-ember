@@ -8,11 +8,13 @@ import {
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { neighbors, sameCoord } from '@src/game/core/hex/coords'
+import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable } from '@src/game/core/hex/reach'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 describe('游戏世界', () => {
@@ -507,6 +509,8 @@ describe('游戏世界', () => {
       .grid.cells.find((cell) => buildBlock('base-camp', cell, tiles, []) === null)!
     world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
 
     const lake = world
       .view()
@@ -522,31 +526,92 @@ describe('游戏世界', () => {
       stage: 'foundation',
     })
 
-    // 接进渔场的那一段：一头是水上的渔场，另一头是挨着的岸格
+    // 路接在岸边那一格：水上那一格自己不进路网，人和车都站岸上
     const roads = world.view().roads
-    const shoreLinks = roads.filter(
-      (road) => sameCoord(road.from, lake) || sameCoord(road.to, lake),
-    )
-    expect(shoreLinks).toHaveLength(1)
-    const shore = sameCoord(shoreLinks[0]!.from, lake) ? shoreLinks[0]!.to : shoreLinks[0]!.from
+    const shore = accessTileOf(lake, 'fishery', tiles)
     expect(neighbors(lake.col, lake.row)).toContainEqual(shore)
     expect(isWalkable(tiles.get(shore))).toBe(true)
-    // 除了渔场自己这一格，路段两端都是空地：路不上水
+    expect(
+      roads.some((road) => sameCoord(road.from, shore) || sameCoord(road.to, shore)),
+    ).toBe(true)
+    // 路的两头都是空地：一格都不上水
     for (const road of roads) {
       for (const end of [road.from, road.to]) {
-        if (sameCoord(end, lake)) continue
         expect(isWalkable(tiles.get(end))).toBe(true)
       }
     }
 
+    // 和另两座生产建筑一样：两个岗位，人到齐才动工
+    const fisheryOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'fishery')!
+    expect(fisheryOf(world.view()).workers).toHaveLength(2)
+    const startedAt = fisheryOf(world.view()).startedAt!
     world.input.realSeconds =
-      BUILD_STAGE_GAME_SECONDS['fishery'] / GAME_SECONDS_PER_REAL_SECOND
+      (startedAt + totalGameSecondsOf('fishery') - world.view().seconds) /
+      (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
-    expect(world.view().sites[1]?.stage).toBe('construction')
-    world.input.realSeconds =
-      BUILD_STAGE_GAME_SECONDS['fishery'] / GAME_SECONDS_PER_REAL_SECOND
+    expect(fisheryOf(world.view()).stage).toBe('finished')
+  })
+
+  it('渔场：捞湖里的鱼，攒满一车送进仓储的鱼一栏', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
-    expect(world.view().sites[1]?.stage).toBe('finished')
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lake = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'fishery', coord: lake }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const fisheryOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'fishery')!
+
+    const startedAt = fisheryOf(world.view()).startedAt!
+    jumpTo(startedAt + totalGameSecondsOf('fishery'))
+    expect(fisheryOf(world.view()).stage).toBe('finished')
+
+    const harvest = fisheryOf(world.view()).harvest!
+    expect(harvest.resource).toBe('fish')
+    // 目标是自己够得着的水格（含脚下这一格）
+    expect(harvest.target).not.toBeNull()
+    const target = harvest.target!
+    expect(isWaterTerrain(tiles.get(target)?.terrain)).toBe(true)
+    expect(hexDistance(lake, target)).toBeLessThanOrEqual(1)
+
+    // 白天每 1 游戏小时 1 点
+    jumpTo(world.view().seconds + 4 * 3600)
+    const stored = fisheryOf(world.view()).harvest!.stored
+    expect(stored).toBeGreaterThanOrEqual(3)
+
+    // 一直推：攒满一车就发车，到营地进仓储的鱼栏
+    const fishBefore = world.view().storage.fish
+    const woodBefore = world.view().storage.wood
+    let delivered = false
+    for (let hour = 0; hour < 80 && !delivered; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      delivered = fisheryOf(world.view()).cart !== undefined
+    }
+    expect(delivered).toBe(true)
+    jumpTo(world.view().seconds + 6 * 3600)
+    expect(world.view().storage.fish).toBeGreaterThanOrEqual(fishBefore + CART_LOAD)
+    expect(world.view().storage.wood).toBe(woodBefore)
   })
 
   it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {

@@ -232,10 +232,11 @@ describe('建造时长与阶段', () => {
     expect(progressAt(waiting, 10 * 24 * 3600)).toBe(0)
   })
 
-  it('岗位表：伐木场与采石场各要两个工人，其余自建', () => {
-    expect(jobSlotsOf('lumber-camp')).toBe(2)
-    expect(jobSlotsOf('quarry')).toBe(2)
-    for (const building of ['base-camp', 'fishery', 'warehouse', 'residence'] as const) {
+  it('岗位表：三座生产建筑各要两个工人，其余自建', () => {
+    for (const building of ['lumber-camp', 'quarry', 'fishery'] as const) {
+      expect(jobSlotsOf(building)).toBe(2)
+    }
+    for (const building of ['base-camp', 'warehouse', 'residence'] as const) {
       expect(jobSlotsOf(building)).toBe(0)
     }
   })

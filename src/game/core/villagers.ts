@@ -247,6 +247,9 @@ const HARVEST_STAND_TURN = Math.PI / 6
 /** 站位最多离格心多远：向外收着，别站到隔壁格去（格内切圆 0.866） */
 const HARVEST_STAND_EDGE = 0.72
 
+/** 钓鱼站位朝水面偏多少：帐篷占着格心，站到帐篷外、栈桥面板靠水的一边 */
+export const FISHING_EDGE = 0.5
+
 /** 树在地面上的一个点（`MapProps.trees` 里挑出来的那几棵） */
 export interface TreeSpot {
   readonly x: number
@@ -327,4 +330,25 @@ export function harvestSpot(
   const x = center.x + ux * HARVEST_STAND_RADIUS
   const z = center.z + uz * HARVEST_STAND_RADIUS
   return { x, z, yaw: Math.atan2(center.x - x, center.z - z) }
+}
+
+/**
+ * 渔场上的钓鱼位：格心往背离岸边（`away`）的方向偏一点，站到帐篷外靠水的一侧，
+ * 人面朝开阔水面。`away` 跟格心重合时朝负 z。
+ */
+export function fishingSpot(
+  coord: TileCoord,
+  away: { readonly x: number; readonly z: number },
+): { readonly x: number; readonly z: number; readonly yaw: number } {
+  const center = tileCenter(coord.col, coord.row)
+  const dx = center.x - away.x
+  const dz = center.z - away.z
+  const length = Math.hypot(dx, dz)
+  const ux = length > 0 ? dx / length : 0
+  const uz = length > 0 ? dz / length : -1
+  return {
+    x: center.x + ux * FISHING_EDGE,
+    z: center.z + uz * FISHING_EDGE,
+    yaw: Math.atan2(ux, uz),
+  }
 }
