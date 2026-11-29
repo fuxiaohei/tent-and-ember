@@ -102,7 +102,8 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
-- 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
+- 种植园素材：布局 `models/buildings/plantationStyle.ts`，造型 `models/buildings/plantationModel.ts` / `plantationSiteModel.ts`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果）；田不在这一格里，目前只有样张、还不能落。
+- 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 八档，加一档只加一行数据。
 - 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
 - 渔场：`GATHER_SPECS.fishery` 的 `order` 是 `fullest`（挑鱼最多的水格，含自己那一格），
   `isTarget` 看 `fish` 的存量，采完只是把那一格鱼写 0（`emptiedFish`，恢复从这一刻起算），

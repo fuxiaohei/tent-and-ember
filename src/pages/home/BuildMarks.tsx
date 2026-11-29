@@ -2,13 +2,13 @@
  * 建造卡与建造菜单上的小画：一顶拼布帐篷 + 各自的家伙什。
  *
  * 帐篷是同一份画法（四片帆布：奶白 / 玫瑰 / 奶白 / 灰蓝，赤陶腰带、垂裙、深棕门洞、
- * 小旗），用 `x` / `baseY` / `scale` 缩放挪位，所以五座建筑摆在一起像一家人。
+ * 小旗），用 `x` / `baseY` / `scale` 缩放挪位，所以几座能落的建筑摆在一起像一家人。
  * 配色照 models 的帐篷：`kit/palette.ts` 那几档。viewBox 48×48，画满整个方格。
  *
  * 谁配哪张小画只写在文末的 `BUILDING_MARKS` 一张表里。
  */
 import type { Component, JSX } from 'solid-js'
-import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { IconProps } from '@src/ui/icons'
 
 /** 48×48 的画框，默认按 60px 正方形显示 */
@@ -144,8 +144,8 @@ export function ResidenceMark(props: IconProps) {
   )
 }
 
-/** 建造菜单里登记的五座：营地已经建好，不在这里 */
-export type MenuBuilding = Exclude<BuildingId, 'base-camp'>
+/** 建造菜单里登记的几座：营地已经建好，不在这里；素材页有样张但还不能落的也不在 */
+export type MenuBuilding = Exclude<PlaceableBuilding, 'base-camp'>
 
 /** 每座建筑一张小画：建造卡与建造菜单都从这里取 */
 export const BUILDING_MARKS: Record<MenuBuilding, Component<IconProps>> = {

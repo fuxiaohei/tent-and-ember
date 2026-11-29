@@ -50,7 +50,14 @@ export interface GroundSpecimen {
 }
 
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
-export type BuildingId = 'base-camp' | 'lumber-camp' | 'warehouse' | 'quarry' | 'fishery' | 'residence'
+export type BuildingId =
+  | 'base-camp'
+  | 'lumber-camp'
+  | 'warehouse'
+  | 'quarry'
+  | 'fishery'
+  | 'plantation'
+  | 'residence'
 
 /** 一张建筑样张：手作模型，只登记名字与脚下地形 */
 export interface BuildingSpecimen {
@@ -174,6 +181,7 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
     { kind: 'building', id: 'warehouse', terrain: 'meadow' },
     { kind: 'building', id: 'quarry', terrain: 'gravel' },
     { kind: 'building', id: 'fishery', terrain: 'lake' },
+    { kind: 'building', id: 'plantation', terrain: 'meadow' },
     { kind: 'building', id: 'residence', terrain: 'grass' },
   ]
 }

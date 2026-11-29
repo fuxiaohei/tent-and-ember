@@ -5,7 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
-import type { PlaceBlock, SiteStage } from '@src/game/core/construction'
+import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { AssetGroupId, BuildingId, VillagerId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -122,7 +122,7 @@ export const en = {
         fishery: 'Fish and nets',
         warehouse: 'Crates and barrels',
         residence: 'More tents to live in',
-      } satisfies Record<Exclude<BuildingId, 'base-camp'>, string>,
+      } satisfies Record<Exclude<PlaceableBuilding, 'base-camp'>, string>,
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
@@ -305,6 +305,7 @@ export const en = {
       warehouse: 'Warehouse',
       quarry: 'Quarry',
       fishery: 'Fishery',
+      plantation: 'Plantation',
       residence: 'Residence',
     } satisfies Record<BuildingId, string>,
     /** 村民读值：键要覆盖所有 VillagerId，漏一个类型检查就报错 */

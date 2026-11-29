@@ -1,0 +1,313 @@
+/**
+ * 种植园（建成态）：田当中一顶 `work5` 档苗圃帐篷 —— 两道低腰带、裙边剪齿、圆窗、宽光门洞；
+ * 左前一座两层的育苗架（上下各三盘苗，脚边一摞空盘），右前一口水槽，
+ * 正前一摞藤筐装着刚摘的果、筐边还摊着几颗。
+ *
+ * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.37、高 0.88，家当最高 0.41；
+ * 家当按四宫格视线沿轴摆，门前那条 45° 的路留空。
+ *
+ * 与其它建筑同一套做法：帐篷复用 `tentModel.ts`，木栏复用 `kit/fence.ts` 的围栏，
+ * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
+ * 拆成三份几何 —— 本体、阴影、门洞暖光。全部只产出 `BufferGeometry`，不含材质与场景。
+ */
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import {
+  pushBeam,
+  pushCone,
+  pushDisc,
+  pushPebble,
+  pushRingBand,
+  pushSlab,
+} from '@src/game/models/kit/primitives'
+import { quadSide } from '@src/game/models/kit/light'
+import { TAU, localFrame, wobble, type Vec3 } from '@src/game/models/kit/geometry'
+import { pushFence } from '@src/game/models/kit/fence'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import type { FinishedBuilding } from '@src/game/models/types'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import {
+  BASKETS,
+  BENCH,
+  FENCE,
+  FRUIT_PILE,
+  SPROUTS,
+  TENT,
+  TRAYS,
+  TRAY_STACK,
+  TREES,
+  TROUGH,
+  type BasketSpot,
+  type TraySpot,
+} from '@src/game/models/buildings/plantationStyle'
+
+const C = PALETTE
+
+/** 一只苗盘：木盘 + 一层土，土上冒一排嫩芽（芽尖 / 根脚两色错开，才不像一排绿钉子） */
+function pushTray(positions: number[], colors: number[], cx: number, cz: number, yaw: number, y: number): void {
+  const body = 0.026
+  pushSlab(positions, colors, [cx, y + body / 2, cz], [0.105, body, 0.125], yaw, C.woodDark)
+  pushSlab(positions, colors, [cx, y + body + 0.002, cz], [0.09, 0.004, 0.11], yaw, C.dirt)
+  const frame = localFrame(cx, cz, yaw)
+  const top = y + body + 0.004
+  for (let index = 0; index < SPROUTS.count; index++) {
+    const along = (index - (SPROUTS.count - 1) / 2) * SPROUTS.spacing
+    const jitter = wobble(index, 9)
+    const [sx, sz] = frame(along, (jitter - 0.5) * 0.05)
+    pushCone(
+      positions,
+      colors,
+      sx,
+      sz,
+      SPROUTS.radius * (0.88 + jitter * 0.24),
+      top,
+      SPROUTS.height * (0.82 + jitter * 0.36),
+      4,
+      index % 2 === 0 ? C.sprout : C.sproutDark,
+    )
+  }
+}
+
+/** 育苗架：四条腿、两块层板；`full = false` 是建造中（只有腿与底下一块板） */
+export function pushSeedlingBench(positions: number[], colors: number[], full = true): void {
+  const frame = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
+  const topShelf = full ? BENCH.shelves[1]! : BENCH.shelves[0]!
+  const legHeight = topShelf + 0.03
+
+  for (const [lx, lz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    const [wx, wz] = frame(lx * (BENCH.width / 2 - 0.016), lz * (BENCH.depth / 2 - 0.016))
+    pushBeam(
+      positions,
+      colors,
+      [wx, BASE_Y, wz],
+      [wx, BASE_Y + legHeight, wz],
+      BENCH.legRadius,
+      C.wood,
+      5,
+      C.endGrain,
+    )
+  }
+
+  for (const y of full ? BENCH.shelves : [BENCH.shelves[0]!]) {
+    pushSlab(
+      positions,
+      colors,
+      [BENCH.x, BASE_Y + y, BENCH.z],
+      [BENCH.width, 0.016, BENCH.depth],
+      BENCH.yaw,
+      C.woodLight,
+    )
+  }
+  if (!full) return
+
+  TRAYS.forEach((trays, level) => {
+    const y = BASE_Y + BENCH.shelves[level]! + 0.008
+    for (const tray of trays as readonly TraySpot[]) {
+      const [wx, wz] = frame(tray.along, tray.across)
+      pushTray(positions, colors, wx, wz, BENCH.yaw, y)
+    }
+  })
+
+  // 架脚边一摞空苗盘：每只偏一点，叠齐了就像一整块木头
+  const [stackX, stackZ] = frame(TRAY_STACK.x, TRAY_STACK.z)
+  for (let index = 0; index < TRAY_STACK.count; index++) {
+    const y = BASE_Y + 0.003 + index * TRAY_STACK.thickness
+    pushSlab(
+      positions,
+      colors,
+      [stackX + (index % 2 === 0 ? 0.003 : -0.004), y, stackZ],
+      [0.105, 0.016, 0.125],
+      BENCH.yaw + (index - 2) * 0.03,
+      C.woodDark,
+    )
+  }
+}
+
+/** 水槽：槽帮四块板、槽底一块、两条腿，水离口沿两指 */
+export function pushTrough(positions: number[], colors: number[]): void {
+  const frame = localFrame(TROUGH.x, TROUGH.z, TROUGH.yaw)
+  const { length, width, wall, height } = TROUGH
+  const half = length / 2
+  const halfWidth = width / 2
+  const y0 = BASE_Y + 0.002
+  const [cx, cz] = frame(0, 0)
+
+  pushSlab(positions, colors, [cx, y0 + 0.008, cz], [length, 0.016, width], TROUGH.yaw, C.wood)
+  for (const side of [-1, 1]) {
+    const [wx, wz] = frame(0, side * (halfWidth - wall / 2))
+    pushSlab(positions, colors, [wx, y0 + height / 2, wz], [length, height, wall], TROUGH.yaw, C.wood)
+    // 口沿一道压边：槽帮顶上那条亮线，35° 看下去才分得出口沿与水面
+    const [rx0, rz0] = frame(-half, side * (halfWidth - wall / 2))
+    const [rx1, rz1] = frame(half, side * (halfWidth - wall / 2))
+    pushBeam(positions, colors, [rx0, y0 + height + 0.006, rz0], [rx1, y0 + height + 0.006, rz1], 0.011, C.woodLight, 5)
+  }
+  // 长帮腰上一道横压条：一道平板墙太闷，靠这道暗缝分上下
+  for (const side of [-1, 1]) {
+    const [rx0, rz0] = frame(-half, side * (halfWidth + 0.002))
+    const [rx1, rz1] = frame(half, side * (halfWidth + 0.002))
+    pushBeam(positions, colors, [rx0, y0 + height * 0.52, rz0], [rx1, y0 + height * 0.52, rz1], 0.005, C.woodDark, 5)
+  }
+  for (const side of [-1, 1]) {
+    const [wx, wz] = frame(side * (half - wall / 2), 0)
+    pushSlab(
+      positions,
+      colors,
+      [wx, y0 + height / 2, wz],
+      [wall, height, width - wall * 2],
+      TROUGH.yaw,
+      C.wood,
+    )
+  }
+  // 两条腿：把槽底从地上架起来，下面那条缝让整口槽自己有影子
+  for (const side of [-1, 1]) {
+    const [fx, fz] = frame(side * (half * 0.55), 0)
+    pushBeam(positions, colors, [fx, BASE_Y, fz], [fx, y0 + 0.02, fz], 0.014, C.wood, 5, C.endGrain)
+  }
+
+  const waterY = y0 + height - TROUGH.waterDrop
+  pushSlab(
+    positions,
+    colors,
+    [cx, waterY, cz],
+    [length - wall * 2 - 0.03, 0.004, width - wall * 2 - 0.03],
+    TROUGH.yaw,
+    C.water,
+  )
+}
+
+/** 一只藤筐：下窄上宽的编筐、口沿一圈压边、腰上一道编箍，里面露出几颗红果 */
+function pushBasket(positions: number[], colors: number[], spot: BasketSpot, seed: number): void {
+  const { x, z, radius, height, produce } = spot
+  const y0 = BASE_Y + 0.002
+  const top = y0 + height
+  const bottom = radius * 0.68
+  const sides = 8
+  const ringAt = (r: number, y: number, index: number): Vec3 => {
+    const angle = (index / sides) * TAU
+    return [x + Math.cos(angle) * r, y, z + Math.sin(angle) * r]
+  }
+  for (let index = 0; index < sides; index++) {
+    const angle = ((index + 0.5) / sides) * TAU
+    quadSide(
+      positions,
+      colors,
+      ringAt(bottom, y0, index),
+      ringAt(bottom, y0, index + 1),
+      ringAt(radius, top, index + 1),
+      ringAt(radius, top, index),
+      C.endGrain,
+      1,
+      [Math.cos(angle), 0.25, Math.sin(angle)],
+    )
+  }
+  pushDisc(positions, colors, x, z, bottom, sides, y0, C.woodDark, 0.85, seed)
+  // 口沿压边 + 腰上一道编箍：藤筐的「编」就靠这两圈
+  pushRingBand(positions, colors, x, z, radius * 0.84, radius * 1.03, top + 0.002, sides, C.woodDark)
+  pushRingBand(
+    positions,
+    colors,
+    x,
+    z,
+    (bottom + radius) / 2 - 0.009,
+    (bottom + radius) / 2 + 0.004,
+    y0 + height * 0.4,
+    sides,
+    C.woodDark,
+    0.9,
+  )
+  // 筐里的果：只露头，压得比口沿低一点
+  for (let index = 0; index < produce; index++) {
+    const angle = (index / produce) * TAU + seed
+    const distance = radius * (0.18 + ((index * 3) % 5) * 0.09)
+    pushPebble(
+      positions,
+      colors,
+      x + Math.cos(angle) * distance,
+      z + Math.sin(angle) * distance,
+      0.015 + ((index * 5) % 3) * 0.002,
+      0.018,
+      index % 2 === 0 ? C.fruit : C.fruitDark,
+      top - 0.012,
+    )
+  }
+}
+
+/** 藤筐一摞 */
+export function pushBaskets(positions: number[], colors: number[], spots: readonly BasketSpot[] = BASKETS): void {
+  spots.forEach((spot, index) => pushBasket(positions, colors, spot, index))
+}
+
+/** 筐边摊着的红果：一层在地上、一两颗压在缝里 —— 收下来的先晾在这儿 */
+export function pushFruitPile(positions: number[], colors: number[]): void {
+  for (const fruit of FRUIT_PILE) {
+    const y = BASE_Y + 0.002 + (fruit.level === 1 ? fruit.radius * 1.5 : 0)
+    pushPebble(
+      positions,
+      colors,
+      fruit.x,
+      fruit.z,
+      fruit.radius,
+      fruit.radius * 0.86,
+      fruit.level === 1 ? C.fruit : C.fruitDark,
+      y,
+    )
+  }
+}
+
+/** 育苗架、水槽、藤筐脚下各垫一片踩实的土：木头压青草，靠这圈土才分得开 */
+export function pushPlantationPatches(positions: number[], colors: number[]): void {
+  pushDisc(positions, colors, BENCH.x, BENCH.z, 0.21, 12, PATCH_Y, C.dirt, 1, 3)
+  pushDisc(positions, colors, TROUGH.x, TROUGH.z, 0.16, 10, PATCH_Y, C.dirt, 1, 5)
+  pushDisc(positions, colors, -0.18, 0.61, 0.19, 10, PATCH_Y, C.dirt, 1, 7)
+}
+
+/** 帐篷、育苗架、水槽、藤筐各自的软阴影（树影由树那套自己画） */
+export function pushPlantationShadow(
+  positions: number[],
+  options: { readonly bench?: boolean; readonly trough?: boolean; readonly baskets?: boolean } = {},
+): void {
+  const { bench = true, trough = true, baskets = true } = options
+  pushSoftShadow(positions, [
+    { x: TENT.x, z: TENT.z, radius: 1 },
+    ...(bench ? [{ x: BENCH.x, z: BENCH.z, radius: 0.44 }] : []),
+    ...(trough ? [{ x: TROUGH.x, z: TROUGH.z, radius: 0.34 }] : []),
+    ...(baskets ? [{ x: -0.17, z: 0.63, radius: 0.32 }] : []),
+  ])
+}
+
+/** 建一座种植园（建成态）：位置都以格心为原点 */
+export function buildPlantationGeometry(): FinishedBuilding {
+  const bodyPositions: number[] = []
+  const bodyColors: number[] = []
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work5')
+  pushFence(bodyPositions, bodyColors, FENCE)
+  pushPlantationPatches(bodyPositions, bodyColors)
+  pushSeedlingBench(bodyPositions, bodyColors)
+  pushTrough(bodyPositions, bodyColors)
+  pushBaskets(bodyPositions, bodyColors)
+  pushFruitPile(bodyPositions, bodyColors)
+
+  const glowPositions: number[] = []
+  const glowColors: number[] = []
+  pushTentGlow(glowPositions, glowColors, TENT, tentSway, { floorY: GLOW_Y })
+
+  const shadowPositions: number[] = []
+  pushPlantationShadow(shadowPositions)
+
+  return {
+    parts: {
+      body: buildingGeometryOf(bodyPositions, bodyColors, 'plantation-body', [
+        ...tentSwayRanges(tentSway, TENT),
+      ]),
+      shadow: buildingGeometryOf(shadowPositions, [], 'plantation-shadow'),
+      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'plantation-door-glow'),
+    },
+    flags: [],
+    trees: TREES,
+  }
+}

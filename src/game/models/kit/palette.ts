@@ -33,6 +33,14 @@ export const PALETTE = {
   fish: new Color('#5f93ab'),
   /** 鱼背 / 鱼尾：比鱼身深两档 */
   fishDark: new Color('#3f6d85'),
+  /** 苗盘里的嫩芽：建筑里唯一的绿，只给种植园 —— 别处用它就不像苗了 */
+  sprout: new Color('#9cbd63'),
+  /** 嫩芽的根脚 / 小株：比芽尖深一档 */
+  sproutDark: new Color('#7c9a4e'),
+  /** 藤筐里的果：种植园收的红果，跟赤陶腰带同一个暖调 */
+  fruit: new Color('#c25340'),
+  /** 果子的阴面：比果面深两档 */
+  fruitDark: new Color('#96392b'),
 } as const
 
 /** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土） */

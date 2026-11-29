@@ -1,5 +1,5 @@
 /**
- * 帐篷的配方与剖面：帆布配色、形状与档位、七档做工表，以及锥面取点与吃风区间。
+ * 帐篷的配方与剖面：帆布配色、形状与档位、八档做工表，以及锥面取点与吃风区间。
  */
 import { Color } from 'three/webgpu'
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
@@ -68,11 +68,11 @@ export function tentDoorAngle(shape: TentShape): number {
   return Math.PI / 2 + (shape.yaw ?? 0)
 }
 
-/** 帐篷的档位：住人三档（精致 / 家常 / 小帐），干活四档 */
-export type TentVariant = 'living' | 'home' | 'mini' | 'work1' | 'work2' | 'work3' | 'work4'
+/** 帐篷的档位：住人三档（精致 / 家常 / 小帐），干活五档 */
+export type TentVariant = 'living' | 'home' | 'mini' | 'work1' | 'work2' | 'work3' | 'work4' | 'work5'
 
 /**
- * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 六档各一行数据，画法共用一份。
+ * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 八档各一行数据，画法共用一份。
  * 加一档新帐篷只往 `TENT_RECIPES` 里添一行，`pushTent` 不用改。
  */
 interface TentRecipe {
@@ -80,7 +80,7 @@ interface TentRecipe {
   readonly rings: readonly { readonly t: number; readonly color: Color }[]
   /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1（住人的两档才有，越讲究铺得越多） */
   readonly valance?: readonly { readonly t0: number; readonly t1: number }[]
-  /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活的四档） */
+  /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活的五档） */
   readonly trim?: 'strokes' | 'teeth' | 'rope'
   /** 纹饰挂在哪几道高度上（麻绳箍可以捆两道） */
   readonly trimTops?: readonly number[]
@@ -94,7 +94,7 @@ interface TentRecipe {
   readonly window?: 'square' | 'round'
   /** 门旁一枚赤陶圆牌：只有最精致的那顶有 */
   readonly emblem?: boolean
-  /** 帆布上缝着的补丁（火星烫的洞）：干活的四顶都有 */
+  /** 帆布上缝着的补丁（火星烫的洞）：干活的五顶都有 */
   readonly patch?: boolean
   /** 拼布的配色（缺省 = 彩拼布）：工作帐篷只用帆布本色 */
   readonly cloth?: readonly Color[]
@@ -120,10 +120,10 @@ const LIVING_RINGS: readonly { readonly t: number; readonly color: Color }[] = [
 ]
 
 /**
- * 六档帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
+ * 八档帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
  *
  * 腰带位置是「剖面」（`rings`），花边与纹饰挂在腰带边上，门洞宽窄写在 `doorHalf`。
- * 住人两档带浅色花边（`valance`，绣上去的齿），干活四档是顺着腰带剪的纹饰（`trim`）——
+ * 住人两档带浅色花边（`valance`，绣上去的齿），干活五档是顺着腰带剪的纹饰（`trim`）——
  * 一眼就能分出「这是住的」还是「这是干活的」。精致档再多一枚赤陶圆牌（`emblem`）。
  */
 export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
@@ -246,7 +246,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     doorPost: { radius: 0.005, top: 0.42 },
     patch: true,
   },
-  /** work4：宽腰带提得最高（在肩下）、腰下一圈短竖纹，裙边上一道细腰，门上一根门轴杆 —— 种植园那顶 */
+  /** work4：宽腰带提得最高（在肩下）、腰下一圈短竖纹，裙边上一道细腰，门上一根门轴杆 —— 渔场那顶 */
   work4: {
     rings: [
       { t: 0, color: C.canvasShade },
@@ -266,6 +266,31 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     trimTops: [0.58],
     door: 'hinge',
     doorHalf: 0.17,
+    doorPost: { radius: 0.005, top: 0.42 },
+    patch: true,
+  },
+  /** work5：两道带都压在腰线以下、下带剪一排齿、圆窗、光门洞 —— 种植园那顶 */
+  work5: {
+    rings: [
+      { t: 0, color: C.canvasShade },
+      { t: 0.06, color: C.canvas },
+      { t: 0.15, color: C.canvas },
+      { t: 0.162, color: C.band },
+      { t: 0.212, color: C.band },
+      { t: 0.226, color: C.canvas },
+      { t: 0.4, color: C.canvas },
+      { t: 0.412, color: C.band },
+      { t: 0.428, color: C.canvas },
+      { t: 0.84, color: C.canvas },
+      { t: 0.855, color: C.canvasDeep },
+      { t: 0.875, color: C.canvas },
+      { t: 0.9, color: C.canvasShade },
+    ],
+    trim: 'teeth',
+    trimTops: [0.162],
+    window: 'round',
+    door: 'plain',
+    doorHalf: 0.19,
     doorPost: { radius: 0.005, top: 0.42 },
     patch: true,
   },

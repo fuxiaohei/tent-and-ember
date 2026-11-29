@@ -8,7 +8,7 @@ import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
 import { C, tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
 
 /**
- * 干活帐篷的纹饰：四档各一样，都挂在腰带下沿 ——
+ * 干活帐篷的纹饰：三种各一样，都挂在腰带下沿 ——
  * 短竖纹（最素）、剪出来的齿（指向下，不像住人那顶有浅色描边）、麻绳箍（绕一圈绳）。
  *
  * 位置由 `TENT_RECIPES` 的 `trimTops` 给，所以换一顶帐篷只要在表里添一行。
