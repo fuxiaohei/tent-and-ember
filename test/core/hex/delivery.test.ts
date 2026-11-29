@@ -1,8 +1,8 @@
 import { CART_LOAD } from '@src/game/core/balance'
 import { describe, expect, it } from 'vitest'
 import {
+  VILLAGER_CART_WALK_MULTIPLIER,
   VILLAGER_TILE_GAME_SECONDS,
-  VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import {
   cartProgressAt,
@@ -18,7 +18,7 @@ const FAR = { col: 9, row: 7 }
 
 describe('生产建筑送车', () => {
   it('路程至少一格；发车把目的地与三个时刻记下来，去程回程等长', () => {
-    const perEdge = VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER
+    const perEdge = VILLAGER_TILE_GAME_SECONDS / VILLAGER_CART_WALK_MULTIPLIER
     expect(cartTravelSeconds(3)).toBeCloseTo(perEdge * 3)
     expect(cartTravelSeconds(0)).toBeCloseTo(perEdge)
     expect(cartTravelSeconds(-2)).toBeCloseTo(perEdge)

@@ -11,6 +11,7 @@ import { Group, type BufferGeometry, type Scene } from 'three/webgpu'
 import { clamp01 } from '@src/game/core/math'
 import {
   GAME_SECONDS_PER_REAL_SECOND,
+  VILLAGER_CART_WALK_MULTIPLIER,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
@@ -1145,7 +1146,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           placeWalker(walker)
           walker.group.visible = true
           visible = true
-          walker.mounted.pose(clock + walker.phase)
+          walker.mounted.pose(clock * VILLAGER_CART_WALK_MULTIPLIER + walker.phase)
           continue
         }
 

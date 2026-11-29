@@ -162,6 +162,9 @@ export const VILLAGER_TILE_GAME_SECONDS = 15 * 60
 /** 去工地上班赶路比闲逛快多少倍：到岗时间与走路的动作节奏都用它 */
 export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
+/** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
+export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
+
 // —— 伐木场采集 ——
 
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */

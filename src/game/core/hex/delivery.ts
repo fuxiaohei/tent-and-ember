@@ -5,8 +5,8 @@
  * 所以暂停、倍率、切后台回来都不会和画面对不上。全是纯函数。
  */
 import {
+  VILLAGER_CART_WALK_MULTIPLIER,
   VILLAGER_TILE_GAME_SECONDS,
-  VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { clamp01 } from '@src/game/core/math'
@@ -60,10 +60,10 @@ export function pickStoreForCart(
 /** 仓储趋势的采样间隔：每过一个游戏小时把现量抄进 `past` */
 export const STORAGE_TREND_GAME_SECONDS = 60 * 60
 
-/** 走一格要多少游戏秒：与工人到岗同一套刻度（赶路按倍数加快） */
+/** 走一格要多少游戏秒：推车按闲逛的 1.5 倍速度走 */
 export function cartTravelSeconds(edges: number): number {
   const steps = Math.max(1, edges)
-  return (steps * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+  return (steps * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_CART_WALK_MULTIPLIER
 }
 
 /** 发车：记下三个时刻，`now` 是发车那一刻的游戏秒 */
