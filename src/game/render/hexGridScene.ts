@@ -152,6 +152,8 @@ export interface HexGridScene {
   ): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
+  /** 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表 */
+  setTiles(tiles: TileMap): void
   /** 进出放置模式：虚影跟着悬停格画 */
   setBuildMode(mode: BuildMode | null): void
   /** 某一格在页面上的屏幕位置（提示气泡用） */
@@ -358,6 +360,7 @@ export async function createHexGridScene(
   const {
     setVillagers: applyVillagers,
     setRoads: applyVillagerRoads,
+    setTiles: applyVillagerTiles,
     setProps: applyVillagerProps,
     setViewYaw: applyVillagerViewYaw,
     advance: advanceVillagers,
@@ -694,6 +697,9 @@ export async function createHexGridScene(
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)
       applyVillagerRoads(roads)
+    },
+    setTiles(tiles: TileMap): void {
+      applyVillagerTiles(tiles)
     },
     setBuildMode(mode: BuildMode | null): void {
       applyBuildMode(mode)

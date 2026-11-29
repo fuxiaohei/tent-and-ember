@@ -6,12 +6,7 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import {
-  BUILD_COVERAGE_TILES,
-  BUILD_JOBS,
-  BUILD_STAGE_COUNT,
-  BUILD_STAGE_GAME_SECONDS,
-} from '@src/game/core/balance'
+import { BUILD_SPECS, BUILD_STAGE_COUNT } from '@src/game/core/balance'
 import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { hasPath } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
@@ -163,12 +158,12 @@ function elementAround(
 
 /** 这一座要几个工人才能动工；没登记的建筑不需要人 */
 export function jobSlotsOf(building: PlaceableBuilding): number {
-  return BUILD_JOBS[building] ?? 0
+  return BUILD_SPECS[building].jobs ?? 0
 }
 
 /** 这一座造一段要多少游戏秒 */
 export function stageGameSecondsOf(building: PlaceableBuilding): number {
-  return BUILD_STAGE_GAME_SECONDS[building]
+  return BUILD_SPECS[building].stageGameSeconds
 }
 
 /** 这一座从动工到建成要多少游戏秒：两段 */
@@ -178,7 +173,7 @@ export function totalGameSecondsOf(building: PlaceableBuilding): number {
 
 /** 这一座的服务半径（格）；没有覆盖范围的建筑返回 `null` */
 export function coverageRadiusOf(building: PlaceableBuilding): number | null {
-  return BUILD_COVERAGE_TILES[building] ?? null
+  return BUILD_SPECS[building].coverage ?? null
 }
 
 /** 这一刻这一座画到哪一步了 */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_STAGE_GAME_SECONDS } from '@src/game/core/balance'
+import { BUILD_SPECS } from '@src/game/core/balance'
 import {
   SITE_STAGES,
   buildBlock,
@@ -190,13 +190,13 @@ describe('建造规则', () => {
 describe('建造时长与阶段', () => {
   it('营地一段比其它建筑短；各自两段后建成', () => {
     const camp = site('base-camp', 100)
-    const campStage = BUILD_STAGE_GAME_SECONDS['base-camp']
+    const campStage = BUILD_SPECS['base-camp'].stageGameSeconds
     expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
     expect(stageAt(camp, 100 + campStage)).toBe('construction')
     expect(stageAt(camp, 100 + totalGameSecondsOf('base-camp'))).toBe('finished')
 
     const lumber = site('lumber-camp', 100)
-    const lumberStage = BUILD_STAGE_GAME_SECONDS['lumber-camp']
+    const lumberStage = BUILD_SPECS['lumber-camp'].stageGameSeconds
     expect(lumberStage).toBeGreaterThan(campStage)
     expect(stageAt(lumber, 100 + lumberStage - 1)).toBe('foundation')
     expect(stageAt(lumber, 100 + lumberStage)).toBe('construction')

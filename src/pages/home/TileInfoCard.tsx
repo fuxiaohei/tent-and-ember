@@ -17,13 +17,8 @@ import {
   type ResourceStock,
 } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import {
-  IconApple,
-  IconFish,
-  IconStone,
-  IconTrendDown,
-  IconWood,
-} from '@src/ui/icons'
+import { IconTrendDown } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
 import { VillagerAvatar } from './VillagerAvatar'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
@@ -86,20 +81,6 @@ interface TileInfoProps {
     readonly total: number
     readonly capacity: number
     readonly stock: ResourceStock
-  }
-}
-
-/** 一种资源的图标：地块卡与资源栏用同一套 */
-function kindIcon(kind: (typeof RESOURCE_KINDS)[number], size: number): JSX.Element {
-  switch (kind) {
-    case 'wood':
-      return <IconWood size={size} />
-    case 'stone':
-      return <IconStone size={size} />
-    case 'food':
-      return <IconApple size={size} />
-    case 'fish':
-      return <IconFish size={size} />
   }
 }
 
@@ -182,7 +163,9 @@ export function TileInfoCard(props: TileInfoProps) {
                       formatResource(storage().stock[kind]),
                     )}
                   >
-                    <span class="home_tile-stock-icon">{kindIcon(kind, 14)}</span>
+                    <span class="home_tile-stock-icon">
+                      <ResourceIcon kind={kind} size={14} />
+                    </span>
                     <span class="home_tile-value">{formatResource(storage().stock[kind])}</span>
                   </span>
                 )}
@@ -230,7 +213,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 name={strings.resources.name.wood}
                 value={props.resources.wood}
                 falling={props.gathering === 'wood'}
-                icon={<IconWood size={16} />}
+                icon={<ResourceIcon kind="wood" size={16} />}
               />
             </Show>
             <Show when={props.resources.stone > 0}>
@@ -238,7 +221,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 name={strings.resources.name.stone}
                 value={props.resources.stone}
                 falling={props.gathering === 'stone'}
-                icon={<IconStone size={16} />}
+                icon={<ResourceIcon kind="stone" size={16} />}
               />
             </Show>
             <Show when={props.resources.fish.cap > 0}>
@@ -247,7 +230,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 value={props.resources.fish.current}
                 cap={props.resources.fish.cap}
                 falling={props.gathering === 'fish'}
-                icon={<IconFish size={16} />}
+                icon={<ResourceIcon kind="fish" size={16} />}
               />
             </Show>
           </span>

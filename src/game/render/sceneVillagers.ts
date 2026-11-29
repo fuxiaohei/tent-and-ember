@@ -8,6 +8,7 @@
  * 工地状态（`working` / `stage`）由世界快照给：人到了、岗满了才出来敲。
  */
 import { Group, type BufferGeometry, type Scene } from 'three/webgpu'
+import { clamp01 } from '@src/game/core/math'
 import {
   GAME_SECONDS_PER_REAL_SECOND,
   VILLAGER_TILE_GAME_SECONDS,
@@ -23,9 +24,9 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { accessTileOf } from '@src/game/core/hex/coverage'
-import { roadPath, type RoadLink } from '@src/game/core/hex/roads'
+import { routeBetween, type RoadLink } from '@src/game/core/hex/roads'
 import { buildVillagerCart, type VillagerCart } from '@src/game/models/villager/villagerCart'
-import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
+import { isWalkable } from '@src/game/core/hex/reach'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
@@ -110,6 +111,8 @@ export interface VillagerLayer {
   ): void
   /** 最新路网：分工时按它算上班路线 */
   setRoads(roads: readonly RoadLink[]): void
+  /** 最新格子表：砍树 / 采石会改可走范围，路线兜底按新表算 */
+  setTiles(tiles: TileMap): void
   /** 最新树表：砍树的人要对着目标格里的某棵树站 */
   setProps(props: MapProps): void
   /** 相机方位角：砍树的人站到树朝镜头那一侧，别被树冠挡住 */
@@ -208,8 +211,35 @@ function centerOf(coord: TileCoord): { readonly x: number; readonly z: number } 
   return { x: center.x, z: center.z }
 }
 
+/** 把这个人摆到当前走位（yaw 缺省用他自己的朝向） */
+function placeWalker(walker: Walker, yaw = walker.yaw): void {
+  walker.group.position.set(walker.x, 0, walker.z)
+  walker.group.rotation.y = yaw
+}
+
+/**
+ * 沿 `from → to` 走一小段，`sideOf` 给这一段的横向让位。
+ * 交回走完没有与这一段的朝向；位置写回 walker，朝向由调用方决定何时落到 group 上。
+ */
+function advanceLane(
+  walker: Walker,
+  seconds: number,
+  sideOf: (t: number, last: boolean) => number,
+): { readonly done: boolean; readonly yaw: number } {
+  walker.timer += seconds
+  const t = Math.min(1, walker.timer / walker.duration)
+  const dx = walker.to.x - walker.from.x
+  const dz = walker.to.z - walker.from.z
+  const length = Math.hypot(dx, dz) || 1
+  const side = sideOf(t, walker.routeIndex === walker.route.length - 1)
+  walker.x = walker.from.x + dx * t + (-dz / length) * side
+  walker.z = walker.from.z + dz * t + (dx / length) * side
+  return { done: t >= 1, yaw: Math.atan2(dx, dz) }
+}
+
 export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
-  const { scene, sceneTint, tiles } = deps
+  const { scene, sceneTint } = deps
+  let tiles = deps.tiles
   const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createBuildingShadowMaterial()
   const root = new Group()
@@ -306,8 +336,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const start = doorPoint(walker, target)
     walker.x = start.x
     walker.z = start.z
-    walker.group.position.set(walker.x, 0, walker.z)
-    walker.group.rotation.y = walker.yaw
+    placeWalker(walker)
     beginWalk(walker, target, spot)
   }
 
@@ -456,8 +485,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     target: TileCoord,
   ): readonly TileCoord[] => {
     if (sameCoord(start, target)) return [start]
-    const road = roadPath(campTile, target, roads)
-    const base = road.length > 0 ? road : shortestWalk(campTile, [target], tiles)
+    const base = routeBetween(campTile, target, roads, tiles, false)
     if (base.length === 0) return [start, target]
     // 已经在营地里：跳过格心，直接朝路上那一格走
     if (sameCoord(start, campTile)) return [start, ...base.slice(1)]
@@ -489,8 +517,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.x = spot.x
     walker.z = spot.z
     walker.yaw = spot.yaw
-    walker.group.position.set(walker.x, 0, walker.z)
-    walker.group.rotation.y = walker.yaw
+    placeWalker(walker)
     walker.mounted.setAction('build')
   }
 
@@ -584,9 +611,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const key = `${camp.col},${camp.row}|${base.col},${base.row}`
     const cached = cartPaths.get(key)
     if (cached !== undefined) return cached
-    const route = roadPath(camp, base, roads)
-    const walk = route.length > 0 ? route : shortestWalk(camp, [base], tiles)
-    const line = walk.length > 0 ? walk : [camp, base]
+    const line = routeBetween(camp, base, roads, tiles)
     const start = leaveSitePoint(camp, centerOf(base))
     const end = leaveSitePoint(base, centerOf(camp))
     const middle = line.slice(1, -1).map((coord) => centerOf(coord))
@@ -614,7 +639,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       lengths.push(length)
       total += length
     }
-    let remaining = Math.min(1, Math.max(0, t)) * total
+    let remaining = clamp01(t) * total
     for (let index = 0; index < lengths.length; index++) {
       const length = lengths[index]!
       if (remaining <= length || index === lengths.length - 1) {
@@ -670,9 +695,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const goal = isWalkable(tiles.get(target))
       ? target
       : (approachTile(target, start) ?? target)
-    const road = roadPath(start, goal, roads)
-    const walk = road.length > 0 ? road : shortestWalk(start, [goal], tiles)
-    const path = walk.length > 0 ? walk : [start, goal]
+    const path = routeBetween(start, goal, roads, tiles)
     return sameCoord(path[path.length - 1]!, target) ? path : [...path, target]
   }
 
@@ -700,8 +723,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.x = spot.x
     walker.z = spot.z
     walker.yaw = spot.yaw
-    walker.group.position.set(walker.x, 0, walker.z)
-    walker.group.rotation.y = walker.yaw
+    placeWalker(walker)
     walker.mounted.setAction(pose)
   }
 
@@ -744,8 +766,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       walker.x = start.x
       walker.z = start.z
       walker.yaw = start.yaw
-      walker.group.position.set(walker.x, 0, walker.z)
-      walker.group.rotation.y = walker.yaw
+      placeWalker(walker)
     }
     walker.harvest = target
     walker.returning = false
@@ -781,8 +802,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.x = spot.x
     walker.z = spot.z
     walker.yaw = spot.yaw
-    walker.group.position.set(walker.x, 0, walker.z)
-    walker.group.rotation.y = walker.yaw
+    placeWalker(walker)
     walker.group.visible = true
     swapTool(walker, 'fish')
     walker.mounted.setAction('fish')
@@ -968,7 +988,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     },
 
     setRoads(next: readonly RoadLink[]): void {
+      if (next === roads) return
       roads = next
+      cartPaths.clear()
+    },
+
+    setTiles(next): void {
+      if (next === tiles) return
+      tiles = next
       cartPaths.clear()
     },
 
@@ -999,8 +1026,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             visible = true
             // 早到的人上一帧被藏起来了，动工这一刻要重新露出来
             walker.group.visible = true
-            walker.group.position.set(walker.x, 0, walker.z)
-            walker.group.rotation.y = walker.yaw
+            placeWalker(walker)
             walker.mounted.setAction('build')
             walker.mounted.pose(clock + walker.phase)
             continue
@@ -1028,8 +1054,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           walker.x = point.x
           walker.z = point.z
           walker.yaw = cart.returning ? point.yaw + Math.PI : point.yaw
-          walker.group.position.set(walker.x, 0, walker.z)
-          walker.group.rotation.y = walker.yaw
+          placeWalker(walker)
           walker.group.visible = true
           visible = true
           walker.mounted.pose(clock + walker.phase)
@@ -1040,8 +1065,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           // 站定了就一直挥斧：换格 / 收工由 `setVillagers` 改道
           visible = true
           walker.group.visible = true
-          walker.group.position.set(walker.x, 0, walker.z)
-          walker.group.rotation.y = walker.yaw
+          placeWalker(walker)
           walker.mounted.pose(clock + walker.phase)
           continue
         }
@@ -1060,17 +1084,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         visible = true
         let yaw = walker.yaw
         if (walker.mode === 'walk') {
-          walker.timer += seconds
-          const t = Math.min(1, walker.timer / walker.duration)
-          const dx = walker.to.x - walker.from.x
-          const dz = walker.to.z - walker.from.z
-          const length = Math.hypot(dx, dz) || 1
           // 中段往一侧让开：两头仍落在各自的站位 / 门口上
-          const side = walker.lane * Math.sin(Math.PI * t)
-          walker.x = walker.from.x + dx * t + (-dz / length) * side
-          walker.z = walker.from.z + dz * t + (dx / length) * side
-          yaw = Math.atan2(dx, dz)
-          if (t >= 1) {
+          const step = advanceLane(walker, seconds, (t) => walker.lane * Math.sin(Math.PI * t))
+          yaw = step.yaw
+          if (step.done) {
             if (walker.toSpot === null) {
               // 到家：进屋，不再占场上的位置
               walker.mode = 'hidden'
@@ -1080,18 +1097,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             settle(walker, walker.toSpot)
           }
         } else if (walker.mode === 'toWork' || walker.mode === 'toGather') {
-          walker.timer += seconds
-          const t = Math.min(1, walker.timer / walker.duration)
-          const dx = walker.to.x - walker.from.x
-          const dz = walker.to.z - walker.from.z
-          const length = Math.hypot(dx, dz) || 1
           // 各走各的车道；最后一段收到工位上，进站不突跳
-          const last = walker.routeIndex === walker.route.length - 1
-          const side = workLaneOf(walker) * (last ? 1 - t : 1)
-          walker.x = walker.from.x + dx * t + (-dz / length) * side
-          walker.z = walker.from.z + dz * t + (dx / length) * side
-          yaw = Math.atan2(dx, dz)
-          if (t >= 1) {
+          const step = advanceLane(walker, seconds, (t, last) =>
+            workLaneOf(walker) * (last ? 1 - t : 1),
+          )
+          yaw = step.yaw
+          if (step.done) {
             walker.routeIndex += 1
             const advanced =
               walker.mode === 'toGather' ? beginHarvestLeg(walker) : beginRouteLeg(walker)
@@ -1114,8 +1125,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           walker.timer -= seconds
           if (walker.timer <= 0) beginWander(walker)
         }
-        walker.group.position.set(walker.x, 0, walker.z)
-        walker.group.rotation.y = yaw
+        placeWalker(walker, yaw)
         // 赶路时脚步也快一倍，不然脚底打滑
         const poseClock =
           walker.mode === 'toWork' || walker.mode === 'toGather'

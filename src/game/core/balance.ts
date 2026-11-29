@@ -7,7 +7,7 @@
  *
  * 两条规矩：
  * - 单位写进名字：游戏秒 `*GameSeconds`，现实秒 `*Seconds` —— 两套时钟别混；
- * - 派生值就地算（`BUILD_STAGE_GAME_SECONDS[building] * BUILD_STAGE_COUNT`），不手写第二遍。
+ * - 派生值就地算（`BUILD_SPECS[building].stageGameSeconds * BUILD_STAGE_COUNT`），不手写第二遍。
  *
  * 只产出数据，不依赖 three / DOM。
  */
@@ -33,34 +33,28 @@ export const START_GAME_SECONDS = 8 * 3600
 // —— 建造 ——
 
 /**
- * 每座建筑地基 / 骨架各一段要多少游戏秒：营地 10 分钟，其余各 30 分钟
- * （1× 下 1 秒 = 10 分钟）
+ * 每座建筑的建造参数：地基 / 骨架各一段的时长、服务半径、动工所需工人。
+ * 加一座建筑只改这一行；没写的字段 = 没有服务范围 / 不需要工人。
  */
-export const BUILD_STAGE_GAME_SECONDS: Readonly<Record<PlaceableBuilding, number>> = {
-  'base-camp': 10 * 60,
-  'lumber-camp': 30 * 60,
-  quarry: 30 * 60,
-  fishery: 30 * 60,
-  warehouse: 30 * 60,
-  residence: 30 * 60,
+export interface BuildSpec {
+  readonly stageGameSeconds: number
+  /** 服务半径（六边格数） */
+  readonly coverage?: number
+  /** 动工所需工人数 */
+  readonly jobs?: number
+}
+
+export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
+  'base-camp': { stageGameSeconds: 10 * 60 },
+  'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
+  quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
+  fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2 },
+  warehouse: { stageGameSeconds: 30 * 60 },
+  residence: { stageGameSeconds: 30 * 60 },
 }
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
-
-/** 每座建筑的服务半径（六边格数）：伐木场与采石场 4 格、渔场 1 格；没登记的建筑没有覆盖范围 */
-export const BUILD_COVERAGE_TILES: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
-  'lumber-camp': 4,
-  quarry: 4,
-  fishery: 1,
-}
-
-/** 每座建筑要几个工人才能动工：没登记的建筑不需要人，落位即自建 */
-export const BUILD_JOBS: Readonly<Partial<Record<PlaceableBuilding, number>>> = {
-  'lumber-camp': 2,
-  quarry: 2,
-  fishery: 2,
-}
 
 // —— 地块 ——
 

@@ -6,7 +6,12 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { BASE_CAMP_POPULATION, VILLAGER_DAY_END_HOUR, VILLAGER_DAY_START_HOUR } from '@src/game/core/balance'
+import {
+  BASE_CAMP_POPULATION,
+  BUILD_SPECS,
+  VILLAGER_DAY_END_HOUR,
+  VILLAGER_DAY_START_HOUR,
+} from '@src/game/core/balance'
 import { facingAt, facingYaw } from '@src/game/core/construction'
 import { neighbors, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
@@ -93,7 +98,7 @@ export function campSpots(
 }
 
 /** 一格最多站几个人 = 圈上的位置数；人数上限由 `BASE_CAMP_POPULATION` 决定 */
-export const VILLAGER_SPOT_SLOTS = 4
+export const VILLAGER_SPOT_SLOTS = BASE_CAMP_POPULATION
 
 /** 站位圈的半径（世界单位）：格半径是 1，站开一点不碰肩 */
 export const VILLAGER_SPOT_RADIUS = 0.4
@@ -180,8 +185,10 @@ export function idleVillagers(
     .slice(0, count)
 }
 
-/** 工地上的干活位置数 */
-export const VILLAGER_WORK_SLOTS = 2
+/** 工地上的干活位置数：取所有建筑里最多的岗位数，工位圈不会重叠 */
+export const VILLAGER_WORK_SLOTS = Math.max(
+  ...Object.values(BUILD_SPECS).map((spec) => spec.jobs ?? 0),
+)
 
 /** 工位：格子前半边一左一右，离格心多远 */
 const WORK_SLOT_SIDE = 0.26

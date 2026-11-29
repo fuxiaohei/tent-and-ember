@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BUILD_STAGE_GAME_SECONDS,
+  BUILD_SPECS,
   DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
@@ -201,7 +201,7 @@ describe('游戏世界', () => {
     expect(world.view().sites[1]?.working).toBe(true)
     expect(world.view().sites[1]?.stage).toBe('foundation')
 
-    jumpTo(site.startedAt! + BUILD_STAGE_GAME_SECONDS['lumber-camp'])
+    jumpTo(site.startedAt! + BUILD_SPECS['lumber-camp'].stageGameSeconds)
     expect(world.view().sites[1]?.stage).toBe('construction')
 
     jumpTo(site.startedAt! + totalGameSecondsOf('lumber-camp'))

@@ -7,34 +7,14 @@ import type { JSX } from 'solid-js'
 import type { ResourceKind, ResourceStock, ResourceTrend } from '@src/game/core/resources'
 import { RESOURCE_KINDS, formatResource, trendOf } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import {
-  IconApple,
-  IconFish,
-  IconStone,
-  IconTrendDown,
-  IconTrendFlat,
-  IconTrendUp,
-  IconWood,
-} from '@src/ui/icons'
+import { IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface ResourceBarProps {
   /** 现在的存量 */
   readonly stock: ResourceStock
   /** 1 游戏小时前的存量；资源还没开始变，与 stock 是同一份 */
   readonly past: ResourceStock
-}
-
-function kindIcon(kind: ResourceKind): JSX.Element {
-  switch (kind) {
-    case 'wood':
-      return <IconWood size={20} />
-    case 'stone':
-      return <IconStone size={20} />
-    case 'food':
-      return <IconApple size={20} />
-    case 'fish':
-      return <IconFish size={20} />
-  }
 }
 
 function trendIcon(trend: ResourceTrend): JSX.Element {
@@ -66,7 +46,9 @@ function ResourceCell(props: {
         strings.resources.trend[trend()],
       )}
     >
-      <span class="home_res-icon">{kindIcon(props.kind)}</span>
+      <span class="home_res-icon">
+        <ResourceIcon kind={props.kind} size={20} />
+      </span>
       <span class="home_res-value">{value()}</span>
       <span class="home_res-trend">{trendIcon(trend())}</span>
     </span>

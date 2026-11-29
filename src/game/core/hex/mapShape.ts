@@ -11,13 +11,13 @@
  * 同一个 seed 永远同一个集合 —— 纯函数，无 Math.random。
  */
 import { DEFAULT_MAP_SEED } from '@src/game/core/balance'
+import { landNeighborCount } from '@src/game/core/hex/terrain'
 import {
   HEX_SIZE,
   decodeLocalKey,
   inFrame,
   largestComponent,
   localKey,
-  neighbors,
   tileCenter,
   type GridBounds,
   type TileCoord,
@@ -135,20 +135,6 @@ function shapeScore(metric: CellMetric, col: number, row: number, seed: number):
   return r / radiusScale + EDGE_MARGIN_K * margin * margin + DETAIL_AMP * detail
 }
 
-function insideNeighborCount(
-  inside: ReadonlySet<number>,
-  frame: TileFrame,
-  col: number,
-  row: number,
-): number {
-  let count = 0
-  for (const n of neighbors(col, row)) {
-    if (!inFrame(frame, n.col, n.row)) continue
-    if (inside.has(localKey(frame, n.col, n.row))) count++
-  }
-  return count
-}
-
 /** 形态学清理：去掉单格尖刺、填掉被地块包围的单格空洞 */
 function cleanShape(inside: ReadonlySet<number>, frame: TileFrame): Set<number> {
   let current: Set<number> = new Set(inside)
@@ -158,7 +144,7 @@ function cleanShape(inside: ReadonlySet<number>, frame: TileFrame): Set<number> 
     for (let row = 0; row < frame.rows; row++) {
       for (let col = 0; col < frame.cols; col++) {
         const key = localKey(frame, col, row)
-        const count = insideNeighborCount(current, frame, col, row)
+        const count = landNeighborCount(frame, current, { col, row })
         if (current.has(key)) {
           if (count <= 1) remove.push(key)
         } else if (count >= 5) {
@@ -181,8 +167,8 @@ function trimShape(inside: ReadonlySet<number>, frame: TileFrame, max: number): 
   const byEdge = [...current].sort((a, b) => {
     const { col: aCol, row: aRow } = decodeLocalKey(frame, a)
     const { col: bCol, row: bRow } = decodeLocalKey(frame, b)
-    const aNeighbors = insideNeighborCount(current, frame, aCol, aRow)
-    const bNeighbors = insideNeighborCount(current, frame, bCol, bRow)
+    const aNeighbors = landNeighborCount(frame, current, { col: aCol, row: aRow })
+    const bNeighbors = landNeighborCount(frame, current, { col: bCol, row: bRow })
     return aNeighbors - bNeighbors || b - a
   })
 
@@ -191,7 +177,7 @@ function trimShape(inside: ReadonlySet<number>, frame: TileFrame, max: number): 
     if (!current.has(key)) continue
     const { col, row } = decodeLocalKey(frame, key)
     // 只削凸出的边缘格，避免把窄地峡或尖刺削出新毛刺
-    if (insideNeighborCount(current, frame, col, row) < 3) continue
+    if (landNeighborCount(frame, current, { col, row }) < 3) continue
     current.delete(key)
     if (largestComponent(current, frame).size !== current.size) current.add(key)
   }
@@ -213,7 +199,7 @@ function growShape(
       if (current.size >= min) return
       if (current.has(candidate.key)) continue
       const { col, row } = decodeLocalKey(frame, candidate.key)
-      if (insideNeighborCount(current, frame, col, row) < minNeighbors) continue
+      if (landNeighborCount(frame, current, { col, row }) < minNeighbors) continue
       current.add(candidate.key)
     }
   }

@@ -9,6 +9,7 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import { clamp01 } from '@src/game/core/math'
 import type { ResourceKind } from '@src/game/core/resources'
 
 /** 在途的一车：从哪座场出发、装了多少、三个时刻 */
@@ -68,12 +69,12 @@ export function cartProgressAt(
   if (now < trip.arriveAt) {
     const span = trip.arriveAt - trip.departAt
     const phase = span > 0 ? (now - trip.departAt) / span : 1
-    return { phase: Math.min(1, Math.max(0, phase)), returning: false }
+    return { phase: clamp01(phase), returning: false }
   }
   if (now < trip.backAt) {
     const span = trip.backAt - trip.arriveAt
     const phase = span > 0 ? (now - trip.arriveAt) / span : 1
-    return { phase: Math.min(1, Math.max(0, phase)), returning: true }
+    return { phase: clamp01(phase), returning: true }
   }
   return null
 }

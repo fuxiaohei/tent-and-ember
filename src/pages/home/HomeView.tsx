@@ -2,7 +2,7 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Index, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
+import { Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import {
   DEFAULT_POPULATION,
   DEFAULT_RESOURCES,
@@ -53,17 +53,11 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { TimeBar } from '@src/pages/home/TimeBar'
-import { IconAlert, IconFish, IconPeople, IconStone, IconWood } from '@src/ui/icons'
+import { IconAlert, IconPeople } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
 const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'full', 'stalled'])
-
-/** 资源图标：气泡里按这一车 / 这一格采的是什么换图标 */
-function resourceIcon(kind: ResourceKind): JSX.Element {
-  if (kind === 'stone') return <IconStone size={15} />
-  if (kind === 'fish') return <IconFish size={15} />
-  return <IconWood size={15} />
-}
 
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
@@ -217,7 +211,7 @@ export function HomeView() {
   }
 
   /** 时钟文本 / 日历 / 高亮倍率变了才刷信号，避免每帧重绘 */
-  const handleFrame = (view: WorldView): void => {
+  const syncTime = (view: WorldView): void => {
     if (view.villagers !== lastVillagers) {
       lastVillagers = view.villagers
       setVillagers(view.villagers)
@@ -234,29 +228,35 @@ export function HomeView() {
       pickSeason(cal.season)
     }
     if (view.speed !== speed()) setSpeed(view.speed)
-    // 资源栏：仓储换了引用才刷；哪种资源涨了就是有车到了营地
-    if (view.storage !== lastStock) {
-      lastStock = view.storage
-      setStock(view.storage)
-      setPast(view.storagePast)
-      const grownWood = Math.round(view.storage.wood) - Math.round(shownWood)
-      const grownStone = Math.round(view.storage.stone) - Math.round(shownStone)
-      const camp = view.sites.find((site) => site.building === 'base-camp')
-      if ((grownWood > 0 || grownStone > 0) && camp !== undefined) {
-        const kind: ResourceKind = grownWood >= grownStone ? 'wood' : 'stone'
-        const amount = kind === 'wood' ? grownWood : grownStone
-        showBubble(
-          'gather',
-          `+${amount}`,
-          strings.cart.deliveredAria(strings.resources.name[kind], amount),
-          camp.coord,
-          false,
-          kind,
-        )
-      }
-      shownWood = view.storage.wood
-      shownStone = view.storage.stone
+  }
+
+  /** 仓储换了引用才刷；哪种资源涨了就是有车到了营地 */
+  const syncStorage = (view: WorldView): void => {
+    if (view.storage === lastStock) return
+    lastStock = view.storage
+    setStock(view.storage)
+    setPast(view.storagePast)
+    const grownWood = Math.round(view.storage.wood) - Math.round(shownWood)
+    const grownStone = Math.round(view.storage.stone) - Math.round(shownStone)
+    const camp = view.sites.find((site) => site.building === 'base-camp')
+    if ((grownWood > 0 || grownStone > 0) && camp !== undefined) {
+      const kind: ResourceKind = grownWood >= grownStone ? 'wood' : 'stone'
+      const amount = kind === 'wood' ? grownWood : grownStone
+      showBubble(
+        'gather',
+        `+${amount}`,
+        strings.cart.deliveredAria(strings.resources.name[kind], amount),
+        camp.coord,
+        false,
+        kind,
+      )
     }
+    shownWood = view.storage.wood
+    shownStone = view.storage.stone
+  }
+
+  /** 人口与营地状态；人口跳上去的那一帧弹一条 */
+  const syncPopulation = (view: WorldView): void => {
     const pop = view.population
     const shownPop = population()
     if (
@@ -279,6 +279,10 @@ export function HomeView() {
     shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
+  }
+
+  /** 工地提示、采伐气泡与建造进度环 */
+  const syncSites = (view: WorldView): void => {
     // 没有工人的工地：地基上方常驻一条红色提示，盖掉建造进度环
     const stalled = view.sites.find(
       (site) =>
@@ -364,14 +368,24 @@ export function HomeView() {
         )
       })
     if (!ringsSame) setBuildings(nextRings)
-    // 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空
+  }
+
+  /** 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空 */
+  const syncBubbleAnchor = (): void => {
     const open = bubble()
-    if (open !== null && driver !== null) {
-      const at = driver.anchorOf(open.coord)
-      if (at !== undefined && (at.x !== open.x || at.y !== open.y)) {
-        setBubble({ ...open, x: at.x, y: at.y })
-      }
+    if (open === null || driver === null) return
+    const at = driver.anchorOf(open.coord)
+    if (at !== undefined && (at.x !== open.x || at.y !== open.y)) {
+      setBubble({ ...open, x: at.x, y: at.y })
     }
+  }
+
+  const handleFrame = (view: WorldView): void => {
+    syncTime(view)
+    syncStorage(view)
+    syncPopulation(view)
+    syncSites(view)
+    syncBubbleAnchor()
   }
 
   onMount(() => {
@@ -533,7 +547,7 @@ export function HomeView() {
                 }
                 fallback={
                   shown().kind === 'gather' ? (
-                    resourceIcon(shown().resource)
+                    <ResourceIcon kind={shown().resource} size={15} />
                   ) : (
                     <IconPeople size={15} />
                   )

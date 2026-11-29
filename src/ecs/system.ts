@@ -160,7 +160,7 @@ export type SystemContext<Spec extends SystemSpec> = {
   commands: CommandsContext<CommandsOf<Spec>>
 }
 
-/** 系统可以返回 void，或返回 Result.failure(...) 表达预期内失败 */
+/** 系统可以返回 void，或返回 failure(...) 表达预期内失败 */
 export type SystemOutcome<E = unknown> = void | Result<unknown, E>
 
 export interface SystemDef<Id extends string = string, Spec extends SystemSpec = SystemSpec> {

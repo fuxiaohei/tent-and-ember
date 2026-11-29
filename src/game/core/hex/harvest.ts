@@ -181,11 +181,11 @@ export function nextGatherTile(
   const scored = cells.map((cell) => ({
     cell,
     amount: spec.order === 'fullest' ? spec.amountOf(world, cell) : 0,
+    distance: hexDistance(camp, cell),
   }))
   scored.sort((a, b) => {
     if (a.amount !== b.amount) return b.amount - a.amount
-    const distance = hexDistance(camp, a.cell) - hexDistance(camp, b.cell)
-    if (distance !== 0) return distance
+    if (a.distance !== b.distance) return a.distance - b.distance
     if (a.cell.row !== b.cell.row) return a.cell.row - b.cell.row
     return a.cell.col - b.cell.col
   })

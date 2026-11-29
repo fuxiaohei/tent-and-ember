@@ -9,7 +9,7 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk, tracePath } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
@@ -108,6 +108,33 @@ export function roadPath(
     }
   }
   return []
+}
+
+/**
+ * 从 `from` 走到 `to`：先走已有路网；路网不通退到空地最短路；
+ * 再不行按 `fallback` 决定直连还是交回空（绕营地的那条路要自己兜底）。
+ */
+export function routeBetween(
+  from: TileCoord,
+  to: TileCoord,
+  roads: readonly RoadLink[],
+  tiles: TileMap,
+  fallback = true,
+): readonly TileCoord[] {
+  const route = roadPath(from, to, roads)
+  if (route.length > 0) return route
+  const walk = shortestWalk(from, [to], tiles)
+  if (walk.length > 0) return walk
+  return fallback ? [from, to] : []
+}
+
+/** 一条路线走了几条边；路线为空时按两端六边距兜底 */
+export function routeEdges(
+  route: readonly TileCoord[],
+  from: TileCoord,
+  to: TileCoord,
+): number {
+  return route.length > 1 ? route.length - 1 : hexDistance(from, to)
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   LineBasicMaterial,
   LineSegments,
 } from 'three/webgpu'
+import { clamp01 } from '@src/game/core/math'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { WEATHER_FADE_SECONDS } from '@src/game/core/weather'
@@ -220,7 +221,7 @@ export function createPrecipitation(options: {
       }
       if (Number.isFinite(realSeconds) && realSeconds > 0) {
         const direction = targetVisible ? 1 : -1
-        const next = Math.min(1, Math.max(0, progress + (direction * realSeconds) / WEATHER_FADE_SECONDS))
+        const next = clamp01(progress + (direction * realSeconds) / WEATHER_FADE_SECONDS)
         if (next !== progress) {
           progress = next
           const eased = progress * progress * (3 - 2 * progress)

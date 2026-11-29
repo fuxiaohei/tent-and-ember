@@ -71,14 +71,10 @@ export function tileResourcesOf(
   fish: ReadonlyMap<string, FishStock>,
   coord: TileCoord,
 ): TileResources {
-  let wood = 0
-  let stone = 0
-  for (const tree of props.trees) if (sameCoord(tree, coord)) wood += tree.wood
-  for (const rock of props.rocks) if (sameCoord(rock, coord)) stone += rock.stone
   const stock = fish.get(tileKey(coord))
   return {
-    wood,
-    stone,
+    wood: tileWoodOf(props, coord),
+    stone: tileStoneOf(props, coord),
     fish: { current: stock?.current ?? 0, cap: stock?.cap ?? 0 },
   }
 }

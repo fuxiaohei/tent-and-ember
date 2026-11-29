@@ -17,15 +17,14 @@ import {
   type CartTrip,
 } from '@src/game/core/hex/delivery'
 import { recoverFish } from '@src/game/core/hex/fish'
-import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
+import { sameCoord, tileKey } from '@src/game/core/hex/coords'
 import {
   GATHER_SPECS,
   gatherResource,
   type GatherWorld,
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
-import { roadPath, roadTo, withLinks } from '@src/game/core/hex/roads'
-import { shortestWalk } from '@src/game/core/hex/reach'
+import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/roads'
 import { storageTotal, storeResource } from '@src/game/core/resources'
 import {
   idleVillagers,
@@ -202,9 +201,8 @@ export const assignJobs = System(
       )
       if (picked.length === 0) continue
       // 工人都是营地邻格上的闲人；路网从营地走到工地，再给「空位 → 营地」那一段算一格
-      const route = roadPath(home, site.coord, roads)
-      const walk = route.length > 0 ? route : shortestWalk(home, [site.coord], tiles)
-      const edges = walk.length > 1 ? walk.length - 1 : hexDistance(home, site.coord)
+      const route = routeBetween(home, site.coord, roads, tiles, false)
+      const edges = routeEdges(route, home, site.coord)
       const arriveAt =
         now + ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
       for (const villager of picked) {
@@ -387,8 +385,8 @@ export const deliverResources = System(
         const tiles = resources.tiles.get()
         const from = accessTileOf(harvest.camp, site?.building ?? 'lumber-camp', tiles)
         const to = accessTileOf(base.coord, 'base-camp', tiles)
-        const route = roadPath(from, to, roads)
-        const edges = route.length > 1 ? route.length - 1 : hexDistance(from, to)
+        const route = routeBetween(from, to, roads, tiles, false)
+        const edges = routeEdges(route, from, to)
         nextCarts = [
           ...nextCarts,
           startCartTrip(harvest.camp, spec.resource, CART_LOAD, now, edges),

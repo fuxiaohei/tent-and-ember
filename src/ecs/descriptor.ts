@@ -56,8 +56,6 @@ export type AnyFilter = AnyComponent | AnyTag
 
 /** 组件数据类型 */
 export type ComponentValue<C extends AnyComponent> = C extends Component<infer T, string> ? T : never
-/** 标签允许“有数据 / 无数据”两种写法，保留占位 */
-export type TagValue<T extends AnyTag> = T extends Tag<string> ? true : never
 export type ResourceValue<R extends AnyResource> = R extends Resource<infer T, string> ? T : never
 export type EventValue<E extends AnyEvent> = E extends GameEvent<infer T, string> ? T : never
 export type ServiceValue<S extends AnyService> = S extends Service<infer T, string> ? T : never
@@ -214,12 +212,6 @@ export type QueryData<S extends Record<string, ComponentAccess>> = {
       : never
 }
 
-/** selection 只读值映射，便于外部渲染层直接消费 */
-export type QueryValues<S extends Record<string, ComponentAccess>> = {
-  [K in keyof S]: S[K] extends ComponentAccess
-    ? DeepReadonly<ComponentValue<Extract<S[K], { component: AnyComponent }>['component']>>
-    : never
-}
 
 // —— Commands 权限 ——
 

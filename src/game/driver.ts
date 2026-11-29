@@ -141,6 +141,18 @@ export type SelectionView = Pick<
   'tiles' | 'props' | 'fish' | 'sites' | 'storage' | 'storageCapacity'
 >
 
+/** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
+function depleteResources(
+  resources: TileResources,
+  kind: ResourceKind,
+  remaining: number,
+): TileResources {
+  const left = (value: number): number => Math.max(0, Math.min(value, remaining))
+  if (kind === 'wood') return { ...resources, wood: left(resources.wood) }
+  if (kind === 'stone') return { ...resources, stone: left(resources.stone) }
+  return { ...resources, fish: { ...resources.fish, current: left(resources.fish.current) } }
+}
+
 /**
  * 一格的选择数据：驱动层与测试共用。
  *
@@ -192,17 +204,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     resources:
       harvest === undefined
         ? resources
-        : harvest.resource === 'wood'
-          ? { ...resources, wood: Math.max(0, Math.min(resources.wood, harvest.remaining)) }
-          : harvest.resource === 'stone'
-            ? { ...resources, stone: Math.max(0, Math.min(resources.stone, harvest.remaining)) }
-            : {
-                ...resources,
-                fish: {
-                  ...resources.fish,
-                  current: Math.max(0, Math.min(resources.fish.current, harvest.remaining)),
-                },
-              },
+        : depleteResources(resources, harvest.resource, harvest.remaining),
   }
 }
 
@@ -356,6 +358,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
     scene?.setProps(next.props)
+    scene?.setTiles(next.tiles)
     scene?.setSites(next.sites)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)

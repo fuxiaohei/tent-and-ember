@@ -29,21 +29,28 @@ export function lakeShimmerAt(col: number, row: number, seed: number): LakePulse
   }
 }
 
-/** 水格 → 逐顶点的相位 / 频率属性（与 `buildFillPositions` 的顶点顺序一一对应，每格一份参数） */
-export function buildLakeShimmerAttributes(
+/** 水格 → 逐顶点的相位 / 频率属性（每格一份参数） */
+function buildPulseAttributes(
   cells: readonly TileCoord[],
-  seed: number,
+  pulseAt: (cell: TileCoord) => LakePulse,
 ): { readonly phase: number[]; readonly rate: number[] } {
   const phase: number[] = []
   const rate: number[] = []
   for (const cell of cells) {
-    const shimmer = lakeShimmerAt(cell.col, cell.row, seed)
+    const pulse = pulseAt(cell)
     for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) {
-      phase.push(shimmer.phase)
-      rate.push(shimmer.rate)
+      phase.push(pulse.phase)
+      rate.push(pulse.rate)
     }
   }
   return { phase, rate }
+}
+
+export function buildLakeShimmerAttributes(
+  cells: readonly TileCoord[],
+  seed: number,
+): { readonly phase: number[]; readonly rate: number[] } {
+  return buildPulseAttributes(cells, (cell) => lakeShimmerAt(cell.col, cell.row, seed))
 }
 
 /** 翻色的频率区间（rad/s）：0.03 ~ 0.08 —— 一个周期 80~210 秒 */
@@ -78,15 +85,8 @@ export function buildLakeFlipAttributes(
   seed: number,
   flippable: (cell: TileCoord) => boolean,
 ): { readonly phase: number[]; readonly rate: number[] } {
-  const phase: number[] = []
-  const rate: number[] = []
-  for (const cell of cells) {
+  return buildPulseAttributes(cells, (cell) => {
     const flip = lakeFlipAt(cell.col, cell.row, seed)
-    const rateHere = flippable(cell) ? flip.rate : 0
-    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) {
-      phase.push(flip.phase)
-      rate.push(rateHere)
-    }
-  }
-  return { phase, rate }
+    return { phase: flip.phase, rate: flippable(cell) ? flip.rate : 0 }
+  })
 }
