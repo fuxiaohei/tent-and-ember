@@ -13,7 +13,7 @@ import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TerrainMap } from '@src/game/core/hex/terrain'
 
 /** 鱼上限的盐值：按 seed 与坐标定值，不进别的随机流 */
-const FISH_SALT = 0x3f5a2c91
+export const FISH_SALT = 0x3f5a2c91
 
 /** 一格鱼 */
 export interface FishStock {

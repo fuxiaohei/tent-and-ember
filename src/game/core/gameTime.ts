@@ -12,7 +12,7 @@ import {
 import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
 
 /** 时钟展示步长：10 分钟 */
-const CLOCK_STEP_SECONDS = 10 * 60
+export const CLOCK_STEP_SECONDS = 10 * 60
 
 /** 倍率：0 = 暂停，1× / 2× / 4× */
 export type GameSpeed = 0 | 1 | 2 | 4

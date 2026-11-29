@@ -25,14 +25,14 @@ import { isWaterTerrain, landNeighborCount, type Terrain } from '@src/game/core/
 //     密度与构成数量（每片林、石滩 / 湖的总格数、白地占比）在 `core/balance.ts` ——
 
 /** 林片中心之间至少隔几格；凑不满时依次放宽 */
-const CENTER_DISTANCE_STEPS = [7, 6, 5] as const
+export const CENTER_DISTANCE_STEPS = [7, 6, 5] as const
 
 /** 每片最多连出几条小径 */
-const LINKS_PER_PATCH = 2
+export const LINKS_PER_PATCH = 2
 /** 超过这个距离的林片不再连线，避免横穿整块地的长线 */
-const MAX_LINK_DISTANCE = 10
+export const MAX_LINK_DISTANCE = 10
 /** 小径最长绕行格数，超过就放弃这条边 */
-const MAX_LINK_PATH = 16
+export const MAX_LINK_PATH = 16
 
 /** 密林半径 = 基础 + 噪声幅度，让林缘不规则 */
 export const DENSE_RADIUS = 1.0
@@ -42,15 +42,15 @@ export const SPARSE_RADIUS = 2.15
 export const SPARSE_NOISE = 1.45
 
 /** 光晕评分阈值：低于它算 meadow。2.8 最多自然铺到林地外第 3 圈 */
-const HALO_MEADOW = 2.8
+export const HALO_MEADOW = 2.8
 
 // 各域盐值：换任一个都等于换一张图
-const CENTER_SALT = 0x1f123bb5
+export const CENTER_SALT = 0x1f123bb5
 export const EDGE_SALT = 0x3c6ef372
-const PATH_SALT = 0x6a09e667
-const HALO_BLOB_A_SALT = 0x9e3779b9
-const HALO_BLOB_B_SALT = 0x51ed270b
-const HALO_SPECKLE_SALT = 0x85ebca6b
+export const PATH_SALT = 0x6a09e667
+export const HALO_BLOB_A_SALT = 0x9e3779b9
+export const HALO_BLOB_B_SALT = 0x51ed270b
+export const HALO_SPECKLE_SALT = 0x85ebca6b
 
 /** 在陆地上选林片中心：优先内部格，随机打散后按最小间距贪心挑 */
 export function placeCenters(

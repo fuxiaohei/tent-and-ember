@@ -159,7 +159,7 @@ export function gatherPointsBetween(spec: GatherSpec, from: number, to: number):
 }
 
 /** 没有别座场子占格时的空集合 */
-const NO_CLAIMS: ReadonlySet<string> = new Set()
+export const NO_CLAIMS: ReadonlySet<string> = new Set()
 
 /**
  * 范围里该采的那一格：`nearest` 由近到远（同距按 row、再按 col），

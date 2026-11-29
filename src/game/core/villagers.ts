@@ -43,8 +43,8 @@ export interface Villager {
 }
 
 /** 名字洗牌与外貌种子各用一档盐，换一档不会把名字和长相连在一起 */
-const NAME_SALT = 6151
-const SEED_SALT = 9157
+export const NAME_SALT = 6151
+export const SEED_SALT = 9157
 
 /** 营地建成后这批人：名字、外貌种子、住址都由营地格与地图种子决定 */
 export function villagersAt(camp: TileCoord, mapSeed: number): readonly Villager[] {
@@ -104,13 +104,13 @@ export const VILLAGER_SPOT_SLOTS = BASE_CAMP_POPULATION
 export const VILLAGER_SPOT_RADIUS = 0.4
 
 /** 站位圈的角度（45° 起步，四等分） */
-const SLOT_START_ANGLE = Math.PI / 4
-const SLOT_ANGLE_STEP = Math.PI / 2
+export const SLOT_START_ANGLE = Math.PI / 4
+export const SLOT_ANGLE_STEP = Math.PI / 2
 
 /** 每档抖动的盐 */
-const SLOT_TURN_SALT = 3319
-const SLOT_RADIUS_SALT = 4423
-const SLOT_YAW_SALT = 5527
+export const SLOT_TURN_SALT = 3319
+export const SLOT_RADIUS_SALT = 4423
+export const SLOT_YAW_SALT = 5527
 
 /**
  * 从这一格能走到的空位：只收它的邻格 —— 相邻两格的直线不会穿过营地或其他格子，
@@ -191,8 +191,8 @@ export const VILLAGER_WORK_SLOTS = Math.max(
 )
 
 /** 工位：格子前半边一左一右，离格心多远 */
-const WORK_SLOT_SIDE = 0.26
-const WORK_SLOT_FRONT = 0.38
+export const WORK_SLOT_SIDE = 0.26
+export const WORK_SLOT_FRONT = 0.38
 
 /**
  * 工地的第 `slot` 个干活位置：按工地朝向转到同一侧，人朝着格心。
@@ -249,10 +249,10 @@ export const HARVEST_STAND_RADIUS = 0.44
 export const HARVEST_STAND_GAP = 0.5
 
 /** 站位相对「树 → 镜头」方向再偏多少弧度：偏一点才不是正背影 */
-const HARVEST_STAND_TURN = Math.PI / 6
+export const HARVEST_STAND_TURN = Math.PI / 6
 
 /** 站位最多离格心多远：向外收着，别站到隔壁格去（格内切圆 0.866） */
-const HARVEST_STAND_EDGE = 0.72
+export const HARVEST_STAND_EDGE = 0.72
 
 /** 钓鱼站位朝水面偏多少：帐篷占着格心，站到帐篷外、栈桥面板靠水的一边 */
 export const FISHING_EDGE = 0.5

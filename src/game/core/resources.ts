@@ -73,7 +73,7 @@ export function storeResource(
 }
 
 /** 千进档：K / M / G / T / P，P 收尾 —— 安全整数范围内不会溢出 */
-const FORMAT_UNITS = ['K', 'M', 'G', 'T', 'P'] as const
+export const FORMAT_UNITS = ['K', 'M', 'G', 'T', 'P'] as const
 
 /**
  * 资源数值文本：最多 4 个字符加一个小数点（5 个字符）。

@@ -41,7 +41,7 @@ export const HEX_CORNERS: readonly HexPoint[] = Array.from({ length: 6 }, (_, i)
 })
 
 /** 偶数行的邻居偏移：0=E, 1=SE, 2=SW, 3=W, 4=NW, 5=NE */
-const NEIGHBOR_EVEN: ReadonlyArray<readonly [number, number]> = [
+export const NEIGHBOR_EVEN: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [0, 1],
   [-1, 1],
@@ -51,7 +51,7 @@ const NEIGHBOR_EVEN: ReadonlyArray<readonly [number, number]> = [
 ]
 
 /** 奇数行的邻居偏移（奇数行整体右移半格，所以往右下 / 左下各错一格） */
-const NEIGHBOR_ODD: ReadonlyArray<readonly [number, number]> = [
+export const NEIGHBOR_ODD: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
   [1, 1],
   [0, 1],

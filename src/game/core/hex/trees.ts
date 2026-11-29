@@ -27,7 +27,7 @@ import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
 export type TreeCover = 'dense' | 'sparse'
 
 /** 一种地形上长树的格子比例（森林必长，密 / 疏在 FOREST_SPARSE 里分；石滩与湖里不长树） */
-const COVER_CHANCE: Record<Terrain, number> = {
+export const COVER_CHANCE: Record<Terrain, number> = {
   forest: 1,
   grass: 0.7,
   meadow: 0.2,
@@ -39,14 +39,14 @@ const COVER_CHANCE: Record<Terrain, number> = {
 }
 
 /** 森林里疏林占的比例：剩下的是密林 */
-const FOREST_SPARSE = 0.1
+export const FOREST_SPARSE = 0.1
 
 /**
  * 长片时每一步「接着旁边的格子长」的概率。
  * 越高越连片、越大块；剩下那部分是另起一片。0.85 时草地基本长成一两块，
  * 草甸沿光晕环断成一条条短串。
  */
-const GROW_CHANCE = 0.85
+export const GROW_CHANCE = 0.85
 
 /**
  * 树心离格心的最大距离。六边形内切圆半径 0.87、树冠半径约 0.3~0.39，
@@ -58,51 +58,51 @@ export const TREE_SPREAD = 0.56
  * 同一格里两棵树心至少隔开这么远。
  * 树冠半径 0.29~0.39，0.44 时两顶冠还叠着一点（密林该叠），只是不再长进对方里。
  */
-const MIN_GAP = 0.44
+export const MIN_GAP = 0.44
 /**
  * 每棵树试几个候选位：有到达 MIN_GAP 的就用，全都不行才取最开的那个。
  * 不是网格也不是硬性排斥 —— 只是把「两棵树几乎重叠」这种摆法筛掉。
  */
-const PLACE_TRIES = 8
+export const PLACE_TRIES = 8
 /** 缩放区间，与 little-hometown 一致 */
-const SCALE_MIN = 0.8
-const SCALE_SPREAD = 0.28
+export const SCALE_MIN = 0.8
+export const SCALE_SPREAD = 0.28
 /** 树的最大缩放：素材页取景按它算树顶，别在别处再抄一个 1.08 */
 export const TREE_SCALE_MAX = SCALE_MIN + SCALE_SPREAD
 /**
  * 树冠色阶（0 深 → 1 浅）：密林用深的那 4 档、疏林浅一档。
  * 渲染层有 5 档色阶，tone 决定从哪一档开始往上取 4 层。
  */
-const TONE: Readonly<Record<TreeCover, 0 | 1>> = { dense: 0, sparse: 1 }
+export const TONE: Readonly<Record<TreeCover, 0 | 1>> = { dense: 0, sparse: 1 }
 /** 树干弯曲幅度的一半：[-0.05, 0.05] 一样的弧度 */
-const BEND = 0.05
+export const BEND = 0.05
 
 /**
  * 树冠风摆：区间对齐 little-hometown（幅度 0.025~0.06、频率 1.56~2.44 rad/s、
  * 相位随机），再整体放大 30% —— 摆得更大一档，也快一档。
  */
-const SWAY_AMP = 0.025 * 1.3
-const SWAY_AMP_SPREAD = 0.035 * 1.3
-const SWAY_RATE = 1.56 * 1.3
-const SWAY_RATE_SPREAD = 0.88 * 1.3
+export const SWAY_AMP = 0.025 * 1.3
+export const SWAY_AMP_SPREAD = 0.035 * 1.3
+export const SWAY_RATE = 1.56 * 1.3
+export const SWAY_RATE_SPREAD = 0.88 * 1.3
 
 /** 「哪几格长树」的盐值：改它等于换一片林子，不影响地形 */
-const TREE_SALT = 0x27d4eb2f
+export const TREE_SALT = 0x27d4eb2f
 /** 「树摆在哪」的盐值：和上一条分开，Cover 与摆位各走各的流 */
-const TREE_PLACE_SALT = 0x1b873593
+export const TREE_PLACE_SALT = 0x1b873593
 /**
  * 风摆参数单独一条随机流：加 / 改风摆不会动既有的树位，
  * 两版截图还能一格一格对上（否则新的 rng 调用会把后面所有树重排）。
  */
-const SWAY_SALT = 0x5eed1234
+export const SWAY_SALT = 0x5eed1234
 /**
  * 幼松占比（另一种剪影：三层、瘦高）。同样单开一条随机流 ——
  * 加树种不会挪动已有的树位，两版截图还能一格一格对上。
  */
-const VARIANT_SALT = 0x9e3779b1
+export const VARIANT_SALT = 0x9e3779b1
 /** 每棵树的木头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
-const WOOD_SALT = 0x51a7c3d2
-const YOUNG_SHARE = 0.35
+export const WOOD_SALT = 0x51a7c3d2
+export const YOUNG_SHARE = 0.35
 
 /** 一棵树：世界坐标 + 表现参数 */
 export interface TreePlacement extends TileCoord {

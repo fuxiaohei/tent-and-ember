@@ -1,0 +1,335 @@
+{
+  "note": "世界生成的黄金值：换实现时必须逐项一致（含 PRNG 的位运算语义）",
+  "random": {
+    "hash2": [
+      {
+        "input": [
+          0,
+          0,
+          20261113
+        ],
+        "value": 0.5961607652716339
+      },
+      {
+        "input": [
+          3,
+          7,
+          20261113
+        ],
+        "value": 0.45759639283642173
+      },
+      {
+        "input": [
+          -5,
+          12,
+          1
+        ],
+        "value": 0.04319117194972932
+      },
+      {
+        "input": [
+          1000,
+          2000,
+          7777
+        ],
+        "value": 0.5471567255444825
+      }
+    ],
+    "hashUnit": [
+      {
+        "input": [
+          0,
+          1
+        ],
+        "value": 0.4915040940977633
+      },
+      {
+        "input": [
+          7,
+          20261113
+        ],
+        "value": 0.28484689304605126
+      },
+      {
+        "input": [
+          123456,
+          0
+        ],
+        "value": 0.15226788399741054
+      }
+    ],
+    "valueNoise": [
+      {
+        "input": [
+          0.5,
+          0.5,
+          20261113
+        ],
+        "value": 0.6762693903292529
+      },
+      {
+        "input": [
+          3.25,
+          7.75,
+          1
+        ],
+        "value": 0.6930610542544855
+      }
+    ],
+    "mulberry32": [
+      {
+        "seed": 20261113,
+        "values": [
+          0.7961874215397984,
+          0.2869089210871607,
+          0.6110482160001993,
+          0.9620725377462804,
+          0.16988562932237983
+        ]
+      },
+      {
+        "seed": 1,
+        "values": [
+          0.6270739405881613,
+          0.002735721180215478,
+          0.5274470399599522,
+          0.9810509674716741,
+          0.9683778982143849
+        ]
+      }
+    ],
+    "fnv1a": [
+      {
+        "input": "cove",
+        "value": 3444816370
+      },
+      {
+        "input": "20261113",
+        "value": 3624754893
+      },
+      {
+        "input": "tiny-town",
+        "value": 1911786234
+      }
+    ]
+  },
+  "time": {
+    "clock": [
+      {
+        "seconds": 0,
+        "clock": "0:00"
+      },
+      {
+        "seconds": 1800,
+        "clock": "0:30"
+      },
+      {
+        "seconds": 28800,
+        "clock": "8:00"
+      },
+      {
+        "seconds": 86399,
+        "clock": "23:50"
+      },
+      {
+        "seconds": 90000,
+        "clock": "1:00"
+      }
+    ],
+    "calendar": [
+      {
+        "seconds": 0,
+        "calendar": "spring d1 y1"
+      },
+      {
+        "seconds": 345600,
+        "calendar": "spring d5 y1"
+      },
+      {
+        "seconds": 432000,
+        "calendar": "summer d1 y1"
+      },
+      {
+        "seconds": 1728000,
+        "calendar": "spring d1 y2"
+      },
+      {
+        "seconds": 31536000,
+        "calendar": "summer d1 y19"
+      }
+    ],
+    "advance": [
+      {
+        "input": [
+          100,
+          1,
+          1
+        ],
+        "seconds": 700
+      },
+      {
+        "input": [
+          100,
+          0.5,
+          2
+        ],
+        "seconds": 700
+      },
+      {
+        "input": [
+          100,
+          1,
+          0
+        ],
+        "seconds": 100
+      },
+      {
+        "input": [
+          0,
+          -1,
+          1
+        ],
+        "seconds": 0
+      }
+    ]
+  },
+  "maps": [
+    {
+      "seed": 20261113,
+      "name": "Misty Vale",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 318,
+        "grass": 139,
+        "gravel": 23,
+        "forest": 84,
+        "rocky": 3,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 1223941335,
+      "cover": {
+        "dense": 79,
+        "sparse": 166
+      },
+      "trees": 721,
+      "rocks": 44,
+      "propsHash": 1790755340,
+      "woodTotal": 50427,
+      "stoneTotal": 9623,
+      "fishTotal": 5434,
+      "fishHash": 287030818,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 64
+      }
+    },
+    {
+      "seed": 1,
+      "name": "Pebblewick",
+      "cells": 799,
+      "terrain": {
+        "meadow": 313,
+        "flat": 208,
+        "grass": 142,
+        "forest": 75,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 1411555165,
+      "cover": {
+        "dense": 69,
+        "sparse": 168
+      },
+      "trees": 702,
+      "rocks": 46,
+      "propsHash": 3428316564,
+      "woodTotal": 49360,
+      "stoneTotal": 10174,
+      "fishTotal": 5439,
+      "fishHash": 1328193980,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 63
+      }
+    },
+    {
+      "seed": 7777,
+      "name": "Pinehaven",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 346,
+        "grass": 174,
+        "forest": 90,
+        "gravel": 23,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 646128917,
+      "cover": {
+        "dense": 77,
+        "sparse": 204
+      },
+      "trees": 810,
+      "rocks": 42,
+      "propsHash": 1564746269,
+      "woodTotal": 56957,
+      "stoneTotal": 9231,
+      "fishTotal": 4080,
+      "fishHash": 1936316295,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 79
+      }
+    }
+  ],
+  "villagers": {
+    "camp": [
+      15,
+      20
+    ],
+    "mapSeed": 20261113,
+    "roster": [
+      {
+        "id": 0,
+        "name": "Greta",
+        "seed": 1939210643
+      },
+      {
+        "id": 1,
+        "name": "Jon",
+        "seed": 2940479953
+      },
+      {
+        "id": 2,
+        "name": "Jory",
+        "seed": 2789523515
+      },
+      {
+        "id": 3,
+        "name": "Vera",
+        "seed": 1579450541
+      }
+    ]
+  }
+}

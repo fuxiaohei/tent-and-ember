@@ -10,13 +10,13 @@ import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night'
 
 /** 清晨 05:00 起，06:00 天亮 */
-const DAWN_START_SECONDS = 5 * 3600
+export const DAWN_START_SECONDS = 5 * 3600
 /** 白天 06:00 起 */
-const DAY_START_SECONDS = 6 * 3600
+export const DAY_START_SECONDS = 6 * 3600
 /** 黄昏 17:00 起，18:00 入夜 */
-const DUSK_START_SECONDS = 17 * 3600
+export const DUSK_START_SECONDS = 17 * 3600
 /** 夜晚 18:00 起 */
-const NIGHT_START_SECONDS = 18 * 3600
+export const NIGHT_START_SECONDS = 18 * 3600
 
 export interface DayMoment {
   readonly phase: DayPhase

@@ -9,6 +9,7 @@ npm run typecheck
 npm test
 npm run build
 npm run preview
+npm run params     # 重新导出参数表与世界生成的黄金值
 ```
 
 验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`。
@@ -62,13 +63,15 @@ src/
 assets.html                     素材页入口
 public/                         favicon 与字体（Baloo 2，OFL）
 test/                           按 src 分层（core/ hex/ models/ render/ pages/），ecs/ 与 world/ 各一层，只测纯逻辑
+scripts/                        collect（参数与黄金值的收集）/ export（npm run params 的入口）
+docs/params.json | params.md    自动生成的参数表；黄金值在 test/fixtures/golden.json
 ```
 
 ## 约定
 
 - 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。页面用到的渲染类型（`CameraMode` / `SceneStats` / `WorldView`）也由 `driver` 转出，首页不 import `render/`；场景工厂 `createScene` 可注入。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
-- 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。
+- 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。调参常量写在模块顶部并 `export` —— `npm run params` 靠模块导出生成参数表，私有常量不会进表。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
@@ -115,7 +118,7 @@ test/                           按 src 分层（core/ hex/ models/ render/ page
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`layers.test.ts` 守目录之间的 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render）。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
+`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`layers.test.ts` 守目录之间的 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render）。`params.test.ts` 与 `golden.test.ts` 守导出的参数表与黄金值没有过期：改参数、改生成规则后重跑 `npm run params`，这几份文件要一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
 

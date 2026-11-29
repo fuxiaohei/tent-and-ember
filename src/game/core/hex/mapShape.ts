@@ -28,27 +28,27 @@ import { hashUnit, valueNoise } from '@src/game/core/random'
 // —— 形状调参区：改轮廓先动这里 ——
 
 /** 角向噪声对 R(θ) 的相对影响（±） */
-const LOBE_AMP = 0.65 // 低频大瓣
-const EDGE_AMP = 0.22 // 中频边缘起伏
-const RADIAL_WIGGLE_AMP = 0.06 // 逐格径向起伏
-const DETAIL_AMP = 0.02
+export const LOBE_AMP = 0.65 // 低频大瓣
+export const EDGE_AMP = 0.22 // 中频边缘起伏
+export const RADIAL_WIGGLE_AMP = 0.06 // 逐格径向起伏
+export const DETAIL_AMP = 0.02
 
-const MIN_RADIUS_SCALE = 0.35
-const SUPERELLIPSE_P = 3.5
-const MAX_DIST = 0.99
-const EDGE_MARGIN_START = 0.86
-const EDGE_MARGIN_K = 8
+export const MIN_RADIUS_SCALE = 0.35
+export const SUPERELLIPSE_P = 3.5
+export const MAX_DIST = 0.99
+export const EDGE_MARGIN_START = 0.86
+export const EDGE_MARGIN_K = 8
 
-const CLEANUP_PASSES = 4
+export const CLEANUP_PASSES = 4
 
 /** 地块占帧面积的比例区间 */
-const AREA_FRACTION: readonly [number, number] = [0.6, 0.7]
+export const AREA_FRACTION: readonly [number, number] = [0.6, 0.7]
 
-const FRACTION_SALT = 0x9e3779b9
-const LOBE_SALT = 0x51ed270b
-const EDGE_SALT = 0x85ebca6b
-const WIGGLE_SALT = 0x27d4eb2f
-const DETAIL_SALT = 0xc2b2ae35
+export const FRACTION_SALT = 0x9e3779b9
+export const LOBE_SALT = 0x51ed270b
+export const EDGE_SALT = 0x85ebca6b
+export const WIGGLE_SALT = 0x27d4eb2f
+export const DETAIL_SALT = 0xc2b2ae35
 
 interface NoiseField {
   readonly freq: number
@@ -58,7 +58,7 @@ interface NoiseField {
 }
 
 /** 角向场喂 cos/sin（天然周期），wiggle/detail 喂格子坐标 */
-const NOISE_FIELDS: Record<'lobe' | 'edge' | 'wiggle' | 'detail', NoiseField> = {
+export const NOISE_FIELDS: Record<'lobe' | 'edge' | 'wiggle' | 'detail', NoiseField> = {
   lobe: { freq: 1.7, offsetX: 4.2, offsetY: 9.1, salt: LOBE_SALT },
   edge: { freq: 4.5, offsetX: 7.7, offsetY: 2.9, salt: EDGE_SALT },
   wiggle: { freq: 0.24, offsetX: 2.4, offsetY: 6.8, salt: WIGGLE_SALT },

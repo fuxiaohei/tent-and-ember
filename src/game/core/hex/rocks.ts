@@ -17,18 +17,18 @@ import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
 export const ROCK_TIER_COUNT = 4
 
 /** 一块石头的缩放区间（hex 外接圆半径是 1，别让石头顶出格子） */
-const SCALE_MIN = 0.38
-const SCALE_SPREAD = 0.1
+export const SCALE_MIN = 0.38
+export const SCALE_SPREAD = 0.1
 
 /** 围堆半径：1 块贴格心、2 块左右错开、3~4 块围一圈 */
-const RING = { single: 0.02, pair: 0.3, cluster: 0.44 } as const
+export const RING = { single: 0.02, pair: 0.3, cluster: 0.44 } as const
 
 /** 石头随机源自己的盐值：改它等于重摆一遍石头，不影响地形与树 */
-const ROCK_SALT = 0x9e3779b9
+export const ROCK_SALT = 0x9e3779b9
 /** 色档的盐值：同一格里几块石头的深浅要错开 */
-const ROCK_TIER_SALT = 0x7f4a7c15
+export const ROCK_TIER_SALT = 0x7f4a7c15
 /** 每块石头的石头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
-const STONE_SALT = 0x2b6e4f19
+export const STONE_SALT = 0x2b6e4f19
 
 /** 一块石头：世界坐标 + 表现参数 */
 export interface RockPlacement extends TileCoord {

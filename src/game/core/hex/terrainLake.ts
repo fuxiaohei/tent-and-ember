@@ -18,29 +18,29 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 // —— 内湖调参区：算法沿用 little-hometown 的 carveLakesInLand，只改参数 ——
 
 /** 单片最小格数：也是片数的容量上限（总量 / 单片下限） */
-const LAKE_PATCH_MIN = 8
+export const LAKE_PATCH_MIN = 8
 /** 每片的目标格数：按它算片数（20~35 格两片、36~40 格三片） */
-const LAKE_TILES_PER_PIECE = 14
+export const LAKE_TILES_PER_PIECE = 14
 /** 片数区间：地块上至少两处水，最多三处 */
-const LAKE_PATCH_MIN_COUNT = 2
-const LAKE_PATCH_MAX = 3
+export const LAKE_PATCH_MIN_COUNT = 2
+export const LAKE_PATCH_MAX = 3
 /** 湖心尝试次数：第一片 / 后续片 */
-const LAKE_CENTER_ATTEMPTS = [24, 16] as const
+export const LAKE_CENTER_ATTEMPTS = [24, 16] as const
 /** 湖心之间的最小间距；多片时不互相咬合 */
-const LAKE_CENTER_DISTANCE = 6
+export const LAKE_CENTER_DISTANCE = 6
 /** 深水概率：环 1 / 环 2（环 0 恒浅、环 ≥3 恒深） */
-const LAKE_DEEP_STEP = [0.5, 0.8] as const
+export const LAKE_DEEP_STEP = [0.5, 0.8] as const
 /** 形状闸：每格平均要有这么多「水邻居」才算圆团（圆团 ≈3、一格宽的蛇形 ≈1.7） */
-const LAKE_COMPACT_MIN = 2.5
+export const LAKE_COMPACT_MIN = 2.5
 
-const LAKE_COUNT_SALT = 0x452821e6
-const LAKE_CENTER_SALT = 0xb5470917
-const LAKE_SPLIT_SALT = 0x1f83d9ab
-const LAKE_SECOND_CENTER_SALT = 0x5be0cd19
+export const LAKE_COUNT_SALT = 0x452821e6
+export const LAKE_CENTER_SALT = 0xb5470917
+export const LAKE_SPLIT_SALT = 0x1f83d9ab
+export const LAKE_SECOND_CENTER_SALT = 0x5be0cd19
 
-const LAKE_ANGLE_SALT = 0xc19bf174
-const LAKE_SPECKLE_SALT = 0x9b05688c
-const LAKE_DEEP_SALT = 0x8b0e9e75
+export const LAKE_ANGLE_SALT = 0xc19bf174
+export const LAKE_SPECKLE_SALT = 0x9b05688c
+export const LAKE_DEEP_SALT = 0x8b0e9e75
 
 /**
  * 离「本集合边界」的距离：到最近的非本集合格 / 图外的步数。

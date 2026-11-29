@@ -17,16 +17,16 @@ import { isWaterTerrain, landNeighborCount, type Terrain } from '@src/game/core/
 // —— 石滩调参区：算法沿用 little-hometown 的 rocks.ts，只改参数 ——
 
 /** 石片片数：固定 3 处，不随 seed 变 */
-const STONE_PATCH_COUNT = 3
+export const STONE_PATCH_COUNT = 3
 /** 每片格数下限：片心占 1 格岩床，剩下至少 2 格才排得出砾石边 */
-const STONE_PATCH_MIN = 3
+export const STONE_PATCH_MIN = 3
 /** 片心之间的最小间距；凑不满时依次放宽（空格避免两片粘成一条石头带） */
-const STONE_CENTER_DISTANCE_STEPS = [7, 6, 5, 4] as const
+export const STONE_CENTER_DISTANCE_STEPS = [7, 6, 5, 4] as const
 
-const STONE_COUNT_SALT = 0x510e527f
-const STONE_CENTER_SALT = 0x243f6a88
-const STONE_GROW_SALT = 0xb7e15162
-const STONE_SPECKLE_SALT = 0xdeadbeef
+export const STONE_COUNT_SALT = 0x510e527f
+export const STONE_CENTER_SALT = 0x243f6a88
+export const STONE_GROW_SALT = 0xb7e15162
+export const STONE_SPECKLE_SALT = 0xdeadbeef
 
 /**
  * 从片心长出一片石滩：每一步从 frontier 里挑分数最低的格子。

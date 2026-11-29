@@ -20,7 +20,7 @@ export const MAP_NAME_WORDS = [
 ] as const
 
 /** 种子搅进名字哈希的盐值 */
-const MAP_NAME_SALT = 271
+export const MAP_NAME_SALT = 271
 
 /** 种子 → 地图名字 */
 export function mapNameOf(seed: number): string {
