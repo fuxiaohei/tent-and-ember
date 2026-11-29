@@ -4,20 +4,12 @@
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  */
-import { For, Show, createSignal, type Component } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
 import { isPlaceable, jobSlotsOf, type PlaceableBuilding } from '@src/game/core/construction'
-import type { BuildingId } from '@src/game/core/hex/specimens'
 import { strings } from '@src/strings'
-import { IconHammer, IconPeople, IconWork, type IconProps } from '@src/ui/icons'
-import {
-  BaseCampMark,
-  FisheryMark,
-  LumberMark,
-  QuarryMark,
-  ResidenceMark,
-  WarehouseMark,
-} from './BuildMarks'
+import { IconHammer, IconPeople, IconWork } from '@src/ui/icons'
+import { BUILDING_MARKS, BaseCampMark, type MenuBuilding } from './BuildMarks'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
@@ -31,18 +23,6 @@ interface BuildDockProps {
 
 /** 建造菜单的两个分页 */
 type MenuTab = 'gathering' | 'home'
-
-/** 菜单里登记的五座：营地已经建好，不在这里 */
-type MenuBuilding = Exclude<BuildingId, 'base-camp'>
-
-/** 每座建筑一张小画：和建造卡上的营地同一个画法 */
-const MARKS: Record<MenuBuilding, Component<IconProps>> = {
-  'lumber-camp': LumberMark,
-  quarry: QuarryMark,
-  fishery: FisheryMark,
-  warehouse: WarehouseMark,
-  residence: ResidenceMark,
-}
 
 /** 两页各放哪几座 */
 const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
@@ -80,7 +60,7 @@ export function BuildDock(props: BuildDockProps) {
                 >
                   <For each={MENU[tab()]}>
                     {(id, index) => {
-                      const Mark = MARKS[id]
+                      const Mark = BUILDING_MARKS[id]
                       return (
                         <>
                           <Show when={index() > 0}>

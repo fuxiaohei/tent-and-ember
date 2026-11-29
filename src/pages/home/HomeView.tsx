@@ -35,13 +35,14 @@ import {
 import { resolveSeed } from '@src/game/core/seed'
 import type { Villager } from '@src/game/core/villagers'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
-import type { CameraMode, SceneStats } from '@src/game/render/hexGridScene'
-import type { WorldView } from '@src/game/world/gameWorld'
 import {
   createGameDriver,
+  type CameraMode,
   type GameDriver,
   type GameEvent,
+  type SceneStats,
   type TileSelection,
+  type WorldView,
 } from '@src/game/driver'
 import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { strings } from '@src/strings'

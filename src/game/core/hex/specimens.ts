@@ -17,7 +17,7 @@ import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { buildRocks, type RockPlacement } from '@src/game/core/hex/rocks'
 import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
-import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
+import type { VillagerAction } from '@src/game/core/villagerAction'
 import {
   buildCovers,
   buildTrees,

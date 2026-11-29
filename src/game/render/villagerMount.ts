@@ -19,7 +19,7 @@ import {
 import { attribute } from 'three/tsl'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
 import type { VillagerCart } from '@src/game/models/villager/villagerCart'
-import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
+import type { VillagerAction } from '@src/game/core/villagerAction'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
 /** 村民本体材质：顶点色 × 场景色调（昼夜压暗跟着场景走），不吃风 */

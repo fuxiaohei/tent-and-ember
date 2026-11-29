@@ -3,7 +3,7 @@
  */
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
-import type { SceneStats } from '@src/game/render/hexGridScene'
+import type { SceneStats } from '@src/game/driver'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'

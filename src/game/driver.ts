@@ -32,9 +32,23 @@ import {
   type BuildMode,
   type CameraMode,
   type HexGridScene,
+  type HexGridSceneOptions,
   type SceneStats,
 } from '@src/game/render/hexGridScene'
 import { createGameWorld, type WorldView } from '@src/game/world/gameWorld'
+
+/**
+ * 页面只用 `game/driver` 的类型：镜头模式、绘制统计与世界快照在这里转出，
+ * 首页不 import `render/`，换渲染器时改驱动层一处。
+ */
+export type {
+  BuildMode,
+  CameraMode,
+  HexGridScene,
+  HexGridSceneOptions,
+  SceneStats,
+  WorldView,
+}
 
 /** 单帧最多推进的现实毫秒数：切后台回来别让世界时钟跳一大段 */
 const MAX_FRAME_MS = 250
@@ -97,6 +111,11 @@ export interface GameDriverOptions {
    * 壳可以照它省掉重绘）。
    */
   readonly onFrame?: (view: WorldView, changed: boolean) => void
+  /** 建场景的工厂：缺省是 three 网格场景；测试与别的宿主可以换一实现 */
+  readonly createScene?: (
+    container: HTMLElement,
+    options: HexGridSceneOptions,
+  ) => Promise<HexGridScene>
 }
 
 export interface GameDriver {
@@ -390,7 +409,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     if (disposed || scene !== null || mounting) return
     mounting = true
     const initial = world.view()
-    void createHexGridScene(container, {
+    const createScene = options.createScene ?? createHexGridScene
+    void createScene(container, {
       grid: initial.grid,
       tiles: initial.tiles,
       props: initial.props,

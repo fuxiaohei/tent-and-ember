@@ -22,8 +22,6 @@ export type VillagerCoat = 'shirt' | 'patched' | 'apron'
 export type VillagerPack = 'none' | 'basket' | 'pouch'
 /** 脚：草鞋面的便鞋 / 光脚 */
 export type VillagerFoot = 'shoe' | 'bare'
-/** 动作：站着待机、走路、推车送货，以及干活的三样（伐木 / 采石 / 钓鱼 / 建造） */
-export type VillagerAction = 'idle' | 'walk' | 'cart' | 'chop' | 'quarry' | 'fish' | 'build'
 
 export const VILLAGER_BUILDS: readonly VillagerBuild[] = ['slim', 'regular', 'stout']
 export const VILLAGER_HAIRS: readonly VillagerHair[] = ['short', 'bun', 'tail']

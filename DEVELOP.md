@@ -31,7 +31,7 @@ src/
     │                           terrain（地形词汇）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / math / gameTime / dayPhase / construction / season / seed / mapName /
-    │                           resources / villagers / weather
+    │                           resources / villagers / villagerAction / weather
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -43,9 +43,9 @@ src/
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
     │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel
-    │   ├── villager/           村民：villagerRecipe（种子抽衣着）/ villagerStyle（词表 / 骨架 / 动作名）/
-    │   │                       villagerModel（按骨头分组的几何）/ villagerTool（手上的家伙）/
-    │   │                       villagerCart（送货的推车）
+    │   ├── villager/           村民：villagerRecipe（种子抽衣着）/ villagerStyle（词表 / 色板 / 骨架）/
+    │   │                       villagerSwatch（头像用的颜色与体型）/ villagerModel（按骨头分组的几何）/
+    │   │                       villagerTool（手上的家伙）/ villagerCart（送货的推车）
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene（编排）/ assetScene / cameraRig
@@ -66,7 +66,7 @@ test/                           按 src 分层（core/ hex/ models/ render/ page
 
 ## 约定
 
-- 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。
+- 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。页面用到的渲染类型（`CameraMode` / `SceneStats` / `WorldView`）也由 `driver` 转出，首页不 import `render/`；场景工厂 `createScene` 可注入。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
@@ -89,7 +89,7 @@ test/                           按 src 分层（core/ hex/ models/ render/ page
 - 居民：营地建成时由 `Game/GrowPopulation` 按「地图种子 + 营地格」长出 `BASE_CAMP_POPULATION` 个人（名字 / 外貌种子 / 住址的生成在 `core/villagers.ts`）；空位是营地周围走得过、没盖东西的邻格（`campSpots`，人名单 / 建筑 / 格子表任一变了重算）。作息 08:00~18:00（`villagersOutAt`，快照里的 `villagersOut`）；出门 / 回家的落点在营地边上：目标落进背面开口就从背面出来，其余走正门（`campDoor` 给门朝向），直线不穿帐篷。`Game/AssignJobs` 给有岗位的工地补闲人（`idleVillagers` 按 id 取），每人按路网算 `arriveAt`（上班赶路 2×，`VILLAGER_WORK_WALK_MULTIPLIER`）；满员才写 `startedAt`，先到的人先藏进工地等（快照里的 `working`）。施工班不受作息约束，建成进屋后不再出来。上班路线从脚下那一格沿营地外圈（`campRingWalk`）绕到路网的第一格，不穿营地那一格。走位与姿态在 `render/sceneVillagers.ts`，不写世界。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
 - 湖面：`render/lakeShimmer.ts` 的参数、`lakeMaterial.ts` 的材质。
-- 建造：时长、服务半径与岗位在 `core/balance.ts` 的 `BUILD_SPECS` 一张表（按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf` / `jobSlotsOf`，`BuildSite.startedAt` 为 `null` = 还在等人），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`（`shortestWalk` 在 `core/hex/reach.ts` 里共用）；工人上班走 `roadPath`（路网 BFS），每格 `VILLAGER_TILE_GAME_SECONDS` 换算到岗时间；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。渔场是唯一落水上的：`buildBlock` 里单独判湖面与六邻里的岸，可达性看岸格；接路仍从渔场这一格出发，第一段跨上岸，泥痕按院子边裁在岸格这一侧、不下水。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的 `BUILD_SPECS` 加一行、`BuildDock` 的小画表里已有；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
+- 建造：时长、服务半径与岗位在 `core/balance.ts` 的 `BUILD_SPECS` 一张表（按建筑登记），规则、阶段与范围查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `coverageRadiusOf` / `jobSlotsOf`，`BuildSite.startedAt` 为 `null` = 还在等人），范围内有哪些格在 `core/hex/coverage.ts`，从营地走不走得到在 `core/hex/reach.ts`（水面 / 树林 / 石滩都过不去，读的是当前格子表：采集完用 `tiles.withoutElement(coord)` 换一张表，路与可建范围跟着变），三态几何登记表 `models/buildings/registry.ts`，世界入口 `input.place`（`PlaceRequest`）。建筑落地时顺带铺路：从新建筑沿空地接到最近的一格已有土路或建筑（一样近时先接建筑），`core/hex/roads.ts`（`shortestWalk` 在 `core/hex/reach.ts` 里共用）；工人上班走 `roadPath`（路网 BFS），每格 `VILLAGER_TILE_GAME_SECONDS` 换算到岗时间；路段（`RoadLink`）记进 `Roads` 资源，泥痕几何在 `models/nature/roadModel.ts`（只画记下来的段，泥痕在院子边上停住、从建筑后面过去）。渔场是唯一落水上的：`buildBlock` 里单独判湖面与六邻里的岸，可达性看岸格；接路仍从渔场这一格出发，第一段跨上岸，泥痕按院子边裁在岸格这一侧、不下水。加一座能落的建筑：`PLACEABLE_BUILDINGS` 加 id、`balance.ts` 的 `BUILD_SPECS` 加一行、`BuildMarks.tsx` 的 `BUILDING_MARKS` 加一张小画；要挨着某种地形就再加一条 `elementAround` 判断与一个 `BuildBlock` 原因。
 - 树 / 石头：每格几棵 / 几块在 `core/balance.ts`；每棵 / 每块的资源量也在那里（`WOOD_PER_TREE` / `STONE_PER_ROCK`），单体挂在 `TreePlacement.wood` / `RockPlacement.stone`，格子合计 `tileResourcesOf` 在 `core/hex/props.ts`、信息卡显示；砍掉一格用 `withoutTrees(props, coord)` 换一份树表、`tiles.withoutElement(coord)` 去掉元素，场景在 `setProps` 里重画整片林子。造型 `models/nature/treeModel.ts`（variant 0/1 松树、2 圆冠备用）/ `models/nature/rockModel.ts`；幼树与场边树走 `buildTreeBatch`，会风摆、换季变色。
 - 鱼：上限与恢复在 `core/hex/fish.ts`（cap 按 seed + 坐标定值，lake 100–200 / deeplake 翻两倍），`FISH_PER_TILE` / `FISH_RECOVER_GAME_SECONDS` 在 `core/balance.ts`；恢复走 `Game/FishRecovery` 系统（每 2 游戏小时 +1 到 cap，变了才写），信息卡显示 `当前/上限`。
 - 建造动画：建造中抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（粒子池 `render/confetti.ts`，暂停也播完）；触发都在 `applySites` 的 diff 里（动工 / 建成），进页面不喷；非法虚影抖动在 `scenePlacement`。
@@ -100,7 +100,7 @@ test/                           按 src 分层（core/ hex/ models/ render/ page
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 七档，加一档只加一行数据。
-- 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 / 动作名 `villagerStyle.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
+- 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
 - 渔场：`GATHER_SPECS.fishery` 的 `order` 是 `fullest`（挑鱼最多的水格，含自己那一格），
   `isTarget` 看 `fish` 的存量，采完只是把那一格鱼写 0（`emptiedFish`，恢复从这一刻起算），
   湖本身不删；渔场落在水格上，人走不过去 —— `accessTileOf` 给出旁边的落脚格，
@@ -115,7 +115,7 @@ test/                           按 src 分层（core/ hex/ models/ render/ page
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`modelsLayer.test.ts` 守「models 不引 render」。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
+`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`layers.test.ts` 守目录之间的 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render）。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
 

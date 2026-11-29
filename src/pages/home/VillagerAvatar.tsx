@@ -1,20 +1,11 @@
 /**
  * 村民头像：一格圆角矩形，里面是这身行头的半身像 —— 肤色、发型、帽子、上装。
  *
- * 只读外貌种子，跟场景里那个小人共用一份配方（`villagerRecipe`），所以头像和人对得上。
- * 名字由外层画在头像右边，头像本身对读屏隐藏。
+ * 只读外貌种子，颜色与体型由 `villagerSwatch` 给出（与场景里那个小人同一份配方），
+ * 所以头像和人对得上。名字由外层画在头像右边，头像本身对读屏隐藏。
  */
 import { Show, createMemo, createUniqueId } from 'solid-js'
-import type { Color } from 'three/webgpu'
-import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
-import {
-  BUILD_SHAPES,
-  HAIR_COLORS,
-  HAT_COLORS,
-  SHIRT_COLORS,
-  SKIN_TONES,
-  type VillagerHat,
-} from '@src/game/models/villager/villagerStyle'
+import { villagerSwatch } from '@src/game/models/villager/villagerSwatch'
 
 export interface VillagerAvatarProps {
   /** 外貌种子（`Villager.seed`） */
@@ -23,39 +14,10 @@ export interface VillagerAvatarProps {
   readonly size?: number
 }
 
-/** three 的 Color → CSS 色值；色板按 sRGB 存，取回来与写进去一致 */
-const hexOf = (color: Color): string => `#${color.getHexString()}`
-
-const SKIN = SKIN_TONES.map(hexOf)
-const HAIR = HAIR_COLORS.map(hexOf)
-const SHIRT = SHIRT_COLORS.map(hexOf)
-const HAT: Record<VillagerHat, readonly string[]> = {
-  bare: [],
-  straw: HAT_COLORS.straw.map(hexOf),
-  cap: HAT_COLORS.cap.map(hexOf),
-}
-
-/** 围裙的布色：比上装浅一档，才看得出腰前多系了一块 */
-const APRON = '#ece1c6'
-/** 补丁：洗白的帆布，边上压一道深线 */
-const PATCH = '#dcc9a4'
-
 export function VillagerAvatar(props: VillagerAvatarProps) {
   const clipId = createUniqueId()
   const size = (): number => props.size ?? 28
-  const look = createMemo(() => {
-    const recipe = villagerRecipe(props.seed)
-    return {
-      skin: SKIN[recipe.skin]!,
-      hair: HAIR[recipe.hairColor]!,
-      hairKind: recipe.hair,
-      shirt: SHIRT[recipe.shirt]!,
-      coat: recipe.coat,
-      hat: recipe.hat,
-      hatColor: recipe.hat === 'bare' ? null : HAT[recipe.hat][recipe.hatColor]!,
-      girth: BUILD_SHAPES[recipe.build].girth,
-    }
-  })
+  const look = createMemo(() => villagerSwatch(props.seed))
   return (
     <svg viewBox="0 0 32 32" width={size()} height={size()} aria-hidden="true">
       <defs>
@@ -71,8 +33,8 @@ export function VillagerAvatar(props: VillagerAvatarProps) {
         <g transform={`translate(16 32) scale(${look().girth} 1) translate(-16 -32)`}>
           <path d="M4.6 32c0-5.2 5.2-8.6 11.4-8.6S27.4 26.8 27.4 32Z" fill={look().shirt} />
           <Show when={look().coat === 'apron'}>
-            <path d="M12.2 24.4h7.6l1.5 7.6H10.7z" fill={APRON} />
-            <path d="M12.2 24.4h7.6" stroke={APRON} stroke-width="1.4" />
+            <path d="M12.2 24.4h7.6l1.5 7.6H10.7z" fill={look().trim} />
+            <path d="M12.2 24.4h7.6" stroke={look().trim} stroke-width="1.4" />
           </Show>
           <Show when={look().coat === 'patched'}>
             <rect
@@ -81,7 +43,7 @@ export function VillagerAvatar(props: VillagerAvatarProps) {
               width="4.4"
               height="3.8"
               rx="0.7"
-              fill={PATCH}
+              fill={look().trim}
               stroke="#c4ae86"
               stroke-width="0.45"
             />
@@ -122,8 +84,8 @@ export function VillagerAvatar(props: VillagerAvatarProps) {
         </Show>
         <circle cx="13.2" cy="15.9" r="0.8" fill="#3b3028" />
         <circle cx="18.8" cy="15.9" r="0.8" fill="#3b3028" />
-        <circle cx="11.4" cy="17.9" r="1.05" fill="#d98a6e" opacity="0.38" />
-        <circle cx="20.6" cy="17.9" r="1.05" fill="#d98a6e" opacity="0.38" />
+        <circle cx="11.4" cy="17.9" r="1.05" fill={look().blush} opacity="0.38" />
+        <circle cx="20.6" cy="17.9" r="1.05" fill={look().blush} opacity="0.38" />
         <path
           d="M15 18.4q1 0.9 2 0"
           fill="none"

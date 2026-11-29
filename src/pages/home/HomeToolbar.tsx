@@ -5,7 +5,7 @@
  */
 import { For } from 'solid-js'
 import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
-import type { CameraMode } from '@src/game/render/hexGridScene'
+import type { CameraMode } from '@src/game/driver'
 import { strings } from '@src/strings'
 import {
   IconPause,

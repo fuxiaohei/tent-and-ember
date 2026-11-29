@@ -8,7 +8,7 @@ import type { BufferGeometry } from 'three/webgpu'
 import { PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushSlab } from '@src/game/models/kit/primitives'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import type { VillagerAction } from '@src/game/models/villager/villagerStyle'
+import type { VillagerAction } from '@src/game/core/villagerAction'
 
 export function buildVillagerTool(action: VillagerAction): BufferGeometry | null {
   const positions: number[] = []
