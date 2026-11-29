@@ -11,7 +11,8 @@
 | `DAY_GAME_SECONDS` | `86400` |
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2},"warehouse":{"stageGameSeconds":1800},"residence":{"stageGameSeconds":1800}}` |
+| `VILLAGERS_PER_HOME` | `4` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":400,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":50}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":40}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":600,"cost":{"wood":80,"stone":20}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":60}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `GRID_COLS` | `32` |
 | `GRID_ROWS` | `40` |
@@ -29,14 +30,13 @@
 | `STONE_PER_ROCK` | `[200,240]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":20,"stone":0,"food":100,"fish":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":60,"stone":0,"food":100,"fish":0}` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
-| `BASE_CAMP_POPULATION` | `4` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
 | `VILLAGER_TILE_GAME_SECONDS` | `900` |
 | `VILLAGER_WORK_WALK_MULTIPLIER` | `2` |
-| `GATHER_CAPACITY` | `400` |
+| `GATHER_CAPACITY` | `100` |
 | `LUMBER_GATHER_GAME_SECONDS_DAY` | `3600` |
 | `LUMBER_GATHER_GAME_SECONDS_NIGHT` | `7200` |
 | `GATHER_BUBBLE_POINTS` | `4` |
@@ -45,7 +45,6 @@
 | `FISHERY_GATHER_GAME_SECONDS_DAY` | `3600` |
 | `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
 | `CART_LOAD` | `10` |
-| `STORAGE_CAPACITY` | `2000` |
 
 ## `core/gameTime`
 
@@ -85,6 +84,7 @@
 | 参数 | 值 |
 | --- | --- |
 | `RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
+| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0}` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 
 ## `core/villagers`

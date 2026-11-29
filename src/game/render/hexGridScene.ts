@@ -33,7 +33,7 @@ import { buildEdgeSegments } from '@src/game/core/hex/grid'
 import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construction'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
-import type { Villager } from '@src/game/core/villagers'
+import type { HomeSpots, Villager } from '@src/game/core/villagers'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -146,7 +146,7 @@ export interface HexGridScene {
   /** 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，分工的去工地 */
   setVillagers(
     villagers: readonly Villager[],
-    spots: readonly TileCoord[],
+    spots: readonly HomeSpots[],
     out: boolean,
     sites: readonly SiteOnIsland[],
   ): void
@@ -688,7 +688,7 @@ export async function createHexGridScene(
     },
     setVillagers(
       villagers: readonly Villager[],
-      spots: readonly TileCoord[],
+      spots: readonly HomeSpots[],
       out: boolean,
       sites: readonly SiteOnIsland[],
     ): void {

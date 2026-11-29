@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
+import { VILLAGERS_PER_HOME } from '@src/game/core/balance'
 import { facingAt, facingYaw, type BuildSite } from '@src/game/core/construction'
 import {
   neighbors,
@@ -14,10 +14,10 @@ import {
   HARVEST_STAND_RADIUS,
   VILLAGER_NAMES,
   VILLAGER_SPOT_SLOTS,
-  campDoor,
-  campRingWalk,
-  campSpots,
   harvestSpot,
+  homeDoor,
+  homeRingWalk,
+  homeSpots,
   harvestVillager,
   idleVillagers,
   slotOffset,
@@ -55,27 +55,38 @@ function siteAt(coord: TileCoord): BuildSite {
 }
 
 describe('居民', () => {
-  it('同一张图同一座营地永远长出同一批人：名字不重、长相种子各不相同、住址是营地', () => {
+  it('同一张图同一座住址永远长出同一批人：名字不重、长相种子各不相同、住址是那一格', () => {
     const first = villagersAt(CAMP, 4242)
     const again = villagersAt(CAMP, 4242)
 
     expect(first).toEqual(again)
-    expect(first).toHaveLength(BASE_CAMP_POPULATION)
-    expect(new Set(first.map((villager) => villager.name)).size).toBe(BASE_CAMP_POPULATION)
-    expect(new Set(first.map((villager) => villager.seed)).size).toBe(BASE_CAMP_POPULATION)
+    expect(first).toHaveLength(VILLAGERS_PER_HOME)
+    expect(new Set(first.map((villager) => villager.name)).size).toBe(VILLAGERS_PER_HOME)
+    expect(new Set(first.map((villager) => villager.seed)).size).toBe(VILLAGERS_PER_HOME)
     for (const villager of first) {
       expect(VILLAGER_NAMES).toContain(villager.name)
       expect(villager.home).toEqual(CAMP)
       expect(villager.workplace).toBeNull()
     }
-    // 不一样的种子 / 营地会长出不一样的一批
+    // 不一样的种子 / 住址会长出不一样的一批
     expect(villagersAt(CAMP, 4243)[0]?.seed).not.toBe(first[0]?.seed)
     expect(villagersAt({ col: 1, row: 0 }, 4242)[0]?.seed).not.toBe(first[0]?.seed)
   })
 
-  it('空位只收走得过、又没盖东西的邻格；闲逛只去相邻空位', () => {
+  it('第二座住址接在后面：id 顺延、名字与营地那批不重、住址各自一格', () => {
+    const home: TileCoord = { col: 4, row: -2 }
+    const campCrew = villagersAt(CAMP, 4242)
+    const homeCrew = villagersAt(home, 4242, campCrew.length)
+    expect(homeCrew.map((villager) => villager.id)).toEqual([4, 5, 6, 7])
+    for (const villager of homeCrew) expect(villager.home).toEqual(home)
+    const names = [...campCrew, ...homeCrew].map((villager) => villager.name)
+    expect(new Set(names).size).toBe(names.length)
+    expect(new Set([...campCrew, ...homeCrew].map((villager) => villager.seed)).size).toBe(8)
+  })
+
+  it('每座住址只收自己周围走得过、没盖东西的邻格；闲逛只去相邻空位', () => {
     const tiles = tilesBlockedAt([{ col: 1, row: 0 }, { col: 0, row: 1 }])
-    const spots = campSpots(CAMP, tiles, [siteAt({ col: 0, row: -1 })])
+    const spots = homeSpots(CAMP, tiles, [siteAt({ col: 0, row: -1 })])
     expect(spots).toEqual([
       { col: -1, row: 1 },
       { col: -1, row: 0 },
@@ -84,7 +95,7 @@ describe('居民', () => {
     expect(spots.some((coord) => tileKey(coord) === tileKey(CAMP))).toBe(false)
 
     // 四周全是水：一个空位也没有，场景不挂人
-    const shoreline = campSpots(CAMP, tilesBlockedAt([], LAKE, LAKE), [])
+    const shoreline = homeSpots(CAMP, tilesBlockedAt([], LAKE, LAKE), [])
     expect(shoreline).toHaveLength(0)
 
     // 闲逛只去相邻的空位：隔着一格的两个空位不从中间直穿
@@ -152,11 +163,11 @@ describe('居民', () => {
     }
   })
 
-  it('绕营地外圈走：只走营地邻格，几步都相邻，不经过营地那一格', () => {
+  it('绕住址外圈走：只走住址邻格，几步都相邻，不经过住址那一格', () => {
     const from: TileCoord = { col: -1, row: 0 }
     const to: TileCoord = { col: 1, row: 0 }
     const flat = tilesBlockedAt([])
-    const path = campRingWalk(CAMP, from, to, flat)
+    const path = homeRingWalk(CAMP, from, to, flat)
     expect(path[0]).toEqual(from)
     expect(path.at(-1)).toEqual(to)
     expect(path.some((coord) => sameCoord(coord, CAMP))).toBe(false)
@@ -165,27 +176,33 @@ describe('居民', () => {
     }
 
     // 同格交回一格；两端有一个不在营地邻位上就交回空
-    expect(campRingWalk(CAMP, from, from, flat)).toEqual([from])
-    expect(campRingWalk(CAMP, { col: 3, row: 3 }, to, flat)).toEqual([])
+    expect(homeRingWalk(CAMP, from, from, flat)).toEqual([from])
+    expect(homeRingWalk(CAMP, { col: 3, row: 3 }, to, flat)).toEqual([])
 
     // 近的那一边被水挡住就绕远的一边；两边都挡住才交回空
     const next = path[1]!
-    const oneSide = campRingWalk(CAMP, from, to, tilesBlockedAt([next], LAKE, FLAT))
+    const oneSide = homeRingWalk(CAMP, from, to, tilesBlockedAt([next], LAKE, FLAT))
     expect(oneSide.at(-1)).toEqual(to)
     expect(oneSide.some((coord) => sameCoord(coord, next))).toBe(false)
     const ringBlocked = neighbors(CAMP.col, CAMP.row).filter(
       (coord) => !sameCoord(coord, from) && !sameCoord(coord, to),
     )
-    expect(campRingWalk(CAMP, from, to, tilesBlockedAt(ringBlocked, LAKE, FLAT))).toEqual([])
+    expect(homeRingWalk(CAMP, from, to, tilesBlockedAt(ringBlocked, LAKE, FLAT))).toEqual([])
   })
 
-  it('门口离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {
+  it('营地与居住营地的门口都离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {
     const camp: TileCoord = { col: 3, row: 2 }
     const center = tileCenter(camp.col, camp.row)
-    const door = campDoor(camp)
+    const door = homeDoor(camp, 'base-camp')
     const dx = door.x - center.x
     const dz = door.z - center.z
     expect(Math.hypot(dx, dz)).toBeCloseTo(0.7)
+    expect(
+      Math.hypot(
+        homeDoor(camp, 'residence').x - center.x,
+        homeDoor(camp, 'residence').z - center.z,
+      ),
+    ).toBeCloseTo(0.7)
 
     // 帐篷在模型空间里偏后（-z）；门必须落在它的反侧
     const yaw = facingYaw(facingAt(camp, 'base-camp'))

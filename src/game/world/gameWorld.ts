@@ -26,7 +26,12 @@ import {
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import { sameCoord, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import {
+  sameCoord,
+  tileKey,
+  type TileCoord,
+  type TileFrame,
+} from '@src/game/core/hex/coords'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { GATHER_SPECS, isHarvestFull, type SiteHarvest } from '@src/game/core/hex/harvest'
@@ -42,7 +47,12 @@ import {
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
-import { campSpots, villagersOutAt, type Villager } from '@src/game/core/villagers'
+import {
+  homeSpots,
+  villagersOutAt,
+  type HomeSpots,
+  type Villager,
+} from '@src/game/core/villagers'
 import {
   Carts,
   Fish,
@@ -63,7 +73,7 @@ import { gameSchedule } from '@src/game/world/systems'
 
 /** 空名单 / 空位表：交回同一份，场景层按引用比较 */
 const NO_VILLAGERS: readonly Villager[] = []
-const NO_SPOTS: readonly TileCoord[] = []
+const NO_SPOTS: readonly HomeSpots[] = []
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -134,8 +144,8 @@ export interface WorldView {
   readonly roads: readonly RoadLink[]
   /** 居民：营地建成后一次长齐，工作地以后由岗位系统改 */
   readonly villagers: readonly Villager[]
-  /** 居民能站的空位：营地周围走得过、没盖东西的格子；没人时为空 */
-  readonly villageSpots: readonly TileCoord[]
+  /** 每座住址周围能站的空位；没人时为空 */
+  readonly villageSpots: readonly HomeSpots[]
   /** 人口栏读的三个数 */
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
@@ -231,7 +241,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedSpotTiles: TileMap | null = null
   /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
-  let cachedSpots: readonly TileCoord[] = NO_SPOTS
+  let cachedSpots: readonly HomeSpots[] = NO_SPOTS
   let cachedStoreView: {
     readonly state: StoreState
     readonly camp: TileCoord | null
@@ -320,8 +330,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       cachedVillagers = villagers
       cachedSpotTiles = tiles
       if (spotsStale) {
-        const home = villagers[0]?.home
-        cachedSpots = home === undefined ? NO_SPOTS : campSpots(home, tiles, sites)
+        const groups: HomeSpots[] = []
+        const seen = new Set<string>()
+        for (const villager of villagers) {
+          const key = tileKey(villager.home)
+          if (seen.has(key)) continue
+          seen.add(key)
+          groups.push({ home: villager.home, spots: homeSpots(villager.home, tiles, sites) })
+        }
+        cachedSpots = groups
       }
       const clock = clockAt(time.seconds)
       const campSite = sites.find((site) => site.building === 'base-camp')

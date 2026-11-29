@@ -5,9 +5,9 @@
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  */
 import { For, Show, createSignal } from 'solid-js'
-import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
 import {
   buildCostOf,
+  housingOf,
   isPlaceable,
   jobSlotsOf,
   type PlaceableBuilding,
@@ -89,6 +89,16 @@ export function BuildDock(props: BuildDockProps) {
                               {strings.build.menu.blurb[id]}
                             </span>
                             <span class="home_build-workers">
+                              <Show when={housingOf(id) > 0}>
+                                <span
+                                  class="home_build-people"
+                                  title={strings.build.peopleAria(housingOf(id))}
+                                  aria-label={strings.build.peopleAria(housingOf(id))}
+                                >
+                                  <IconPeople size={16} />
+                                  <span>{housingOf(id)}</span>
+                                </span>
+                              </Show>
                               <Show when={jobSlotsOf(id) > 0}>
                                 <span
                                   class="home_build-people"
@@ -170,11 +180,11 @@ export function BuildDock(props: BuildDockProps) {
           <span class="home_build-meta">{strings.build.start}</span>
           <span
             class="home_build-people"
-            title={strings.build.peopleAria(BASE_CAMP_POPULATION)}
-            aria-label={strings.build.peopleAria(BASE_CAMP_POPULATION)}
+            title={strings.build.peopleAria(housingOf('base-camp'))}
+            aria-label={strings.build.peopleAria(housingOf('base-camp'))}
           >
             <IconPeople size={16} />
-            <span>{BASE_CAMP_POPULATION}</span>
+            <span>{housingOf('base-camp')}</span>
           </span>
         </button>
       </Show>

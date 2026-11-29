@@ -6,7 +6,7 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
 import { isWalkable } from '@src/game/core/hex/reach'
-import { neighbors } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 interface WanderRun {
@@ -113,6 +113,78 @@ function batches(times: readonly number[]): readonly (readonly number[])[] {
   }
   return groups
 }
+
+describe('sceneVillagers 多座住址', () => {
+  it('营地与居住营地各住各的：白天在自家附近，夜里都回屋', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77, startSeconds: 16 * 3600 })
+    const freeAround = (coord: { col: number; row: number }): number => {
+      const view = world.view()
+      return neighbors(coord.col, coord.row).filter(
+        (next) =>
+          isWalkable(view.tiles.get(next)) &&
+          !view.sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    }
+    const open = world.view()
+    const camp = open.grid.cells
+      .filter((cell) => buildBlock('base-camp', cell, open.tiles, []) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const built = world.view()
+    const home = built.grid.cells
+      .filter((cell) => buildBlock('residence', cell, built.tiles, built.sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'residence', coord: home }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('residence') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const view = world.view()
+    expect(view.villagers).toHaveLength(8)
+    const scene = new Scene()
+    const layer = createVillagerLayer({
+      scene,
+      sceneTint: createSceneTint(),
+      tiles: view.tiles,
+    })
+    const step = (seconds: number): void => {
+      const dt = 1 / 60
+      for (let t = 0; t < seconds; t += dt) {
+        world.input.realSeconds = dt
+        world.tick()
+        const next = world.view()
+        layer.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+        layer.advance(dt * next.speed)
+      }
+    }
+    step(4)
+
+    const crew = [...view.villagers].sort((a, b) => a.id - b.id)
+    const groups = layer.villagerGroups()
+    expect(groups).toHaveLength(8)
+    for (const [index, group] of groups.entries()) {
+      expect(group.visible).toBe(true)
+      const home = tileCenter(crew[index]!.home.col, crew[index]!.home.row)
+      expect(
+        Math.hypot(group.position.x - home.x, group.position.z - home.z),
+      ).toBeLessThan(2.5)
+    }
+
+    // 到 19:00：所有人都回自己家，场景里一个也不剩
+    const now = world.view().seconds
+    const target = Math.floor(now / 86400) * 86400 + 19 * 3600
+    world.input.realSeconds =
+      (target - now) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+    world.tick()
+    expect(world.view().villagersOut).toBe(false)
+    step(10)
+    expect(groups.every((group) => !group.visible)).toBe(true)
+  })
+})
 
 describe('sceneVillagers 闲逛节奏', () => {
   it('出门不齐步涌出：开局与天亮每批四人先后露面', () => {

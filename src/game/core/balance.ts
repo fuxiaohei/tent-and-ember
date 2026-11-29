@@ -32,6 +32,9 @@ export const START_GAME_SECONDS = 8 * 3600
 
 // —— 建造 ——
 
+/** 一座住址住几个人：营地与居住营地共用，建造卡与出生人数读同一个值 */
+export const VILLAGERS_PER_HOME = 4
+
 /**
  * 每座建筑的建造参数：地基 / 骨架各一段的时长、服务半径、动工所需工人。
  * 加一座建筑只改这一行；没写的字段 = 没有服务范围 / 不需要工人。
@@ -44,12 +47,14 @@ export interface BuildSpec {
   readonly jobs?: number
   /** 建成后的仓储上限（四种资源合计）；没写的建筑不能收货 */
   readonly storage?: number
+  /** 建成后住几个人；营地与居住营地各 4 个 */
+  readonly housing?: number
   /** 建造时一次性扣掉的资源；没写的建筑免费 */
   readonly cost?: Readonly<Partial<Record<ResourceKind, number>>>
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
-  'base-camp': { stageGameSeconds: 10 * 60, storage: 400 },
+  'base-camp': { stageGameSeconds: 10 * 60, storage: 400, housing: VILLAGERS_PER_HOME },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 50 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 40 } },
@@ -59,7 +64,11 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     storage: 600,
     cost: { wood: 80, stone: 20 },
   },
-  residence: { stageGameSeconds: 30 * 60 },
+  residence: {
+    stageGameSeconds: 30 * 60,
+    housing: VILLAGERS_PER_HOME,
+    cost: { wood: 60 },
+  },
 }
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
@@ -134,9 +143,6 @@ export interface PopulationCount {
 
 /** 人口栏默认值 */
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
-
-/** 一座营地建成分到多少人口：建造卡与出生人数读同一个值 */
-export const BASE_CAMP_POPULATION = 4
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
 export const VILLAGER_DAY_START_HOUR = 8

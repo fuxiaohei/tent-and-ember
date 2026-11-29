@@ -312,22 +312,22 @@
     "roster": [
       {
         "id": 0,
-        "name": "Greta",
+        "name": "Iris",
         "seed": 1939210643
       },
       {
         "id": 1,
-        "name": "Jon",
+        "name": "Rosa",
         "seed": 2940479953
       },
       {
         "id": 2,
-        "name": "Jory",
+        "name": "Cleo",
         "seed": 2789523515
       },
       {
         "id": 3,
-        "name": "Vera",
+        "name": "Greta",
         "seed": 1579450541
       }
     ]

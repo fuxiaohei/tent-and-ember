@@ -850,14 +850,56 @@ describe('游戏世界', () => {
     expect(view.villagers).toHaveLength(4)
     for (const villager of view.villagers) expect(villager.home).toEqual(camp)
     expect(view.population).toEqual({ people: 4, working: 0, jobs: 0 })
-    // 营地周围站得下：空位不是营地自己
-    expect(view.villageSpots.length).toBeGreaterThan(0)
-    expect(view.villageSpots.some((spot) => sameCoord(spot, camp))).toBe(false)
+    // 营地周围站得下：空位圈挂在营地名下、不是营地自己
+    expect(view.villageSpots).toHaveLength(1)
+    expect(view.villageSpots[0]?.home).toEqual(camp)
+    expect(view.villageSpots[0]!.spots.length).toBeGreaterThan(0)
+    expect(view.villageSpots[0]!.spots.some((spot) => sameCoord(spot, camp))).toBe(false)
 
     // 再走一段时间不会重复长人
     world.input.realSeconds = 30
     world.tick()
     expect(world.view().villagers).toHaveLength(4)
+  })
+
+  it('居住营地建成再长出 4 个居民：住址是它自己，人口 +4，门口另有一圈空位', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const home = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('residence', cell, tiles, world.view().sites) === null,
+      )!
+    const woodBefore = world.view().storage.wood
+    world.input.place = { building: 'residence', coord: home }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().storage.wood).toBe(woodBefore - 60)
+
+    world.input.realSeconds = totalGameSecondsOf('residence') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    const view = world.view()
+    expect(view.villagers).toHaveLength(8)
+    expect(view.villagers.filter((villager) => sameCoord(villager.home, home)).map((v) => v.id)).toEqual([
+      4, 5, 6, 7,
+    ])
+    expect(view.population).toEqual({ people: 8, working: 0, jobs: 0 })
+    expect(view.villageSpots).toHaveLength(2)
+    expect(view.villageSpots.some((group) => sameCoord(group.home, home))).toBe(true)
+    expect(new Set(view.villagers.map((villager) => villager.name)).size).toBe(8)
+
+    // 再走一段时间不会重复长人
+    world.input.realSeconds = 30
+    world.tick()
+    expect(world.view().villagers).toHaveLength(8)
   })
 
   it('村民守着作息：白天在外面，18:00 之后回屋，第二天 08:00 又出来', () => {

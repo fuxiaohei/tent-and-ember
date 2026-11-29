@@ -1,13 +1,13 @@
 /**
  * 居民：从哪来、叫什么、住哪、站成一圈时各自站在哪儿。
  *
- * 全部由「地图种子 + 营地格」派生：同一张图同一座营地永远长出同一批人，
- * 名字不重复、外貌种子互不相同。走动与姿态是画面的事，不在这里。
+ * 全部由「地图种子 + 住址格 + 建造顺序」派生：同一局同一座住址长出同一批人，
+ * 名字与 id 不重复、外貌种子互不相同。走动与姿态是画面的事，不在这里。
  *
  * 只产出数据，不依赖 three / DOM。
  */
 import {
-  BASE_CAMP_POPULATION,
+  VILLAGERS_PER_HOME,
   BUILD_SPECS,
   VILLAGER_DAY_END_HOUR,
   VILLAGER_DAY_START_HOUR,
@@ -20,7 +20,7 @@ import type { TileMap } from '@src/game/core/hex/tiles'
 import { mixSeed, mulberry32, hashUnit, shuffle } from '@src/game/core/random'
 import type { BuildSite } from '@src/game/core/construction'
 
-/** 名字表：一局最多 4 个，短、常见、不分性别 */
+/** 名字表：40 个，够十座住址；短、常见、不分性别 */
 export const VILLAGER_NAMES = [
   'Ada', 'Bram', 'Cora', 'Drew', 'Elsie', 'Finn', 'Greta', 'Hugo',
   'Iris', 'Jory', 'Kira', 'Leo', 'Mabel', 'Nell', 'Otto', 'Pia',
@@ -29,16 +29,16 @@ export const VILLAGER_NAMES = [
   'Gil', 'Hana', 'Ines', 'Jon', 'Kit', 'Lena', 'Milo', 'Nora',
 ] as const
 
-/** 一个人的数据：住址是营地，工作地这一步还空着 */
+/** 一个人的数据：住址是营地或居住营地，工作地由岗位系统写 */
 export interface Villager {
   /** 从 0 起的序号，也是站位的圈号：同格的人不会站到同一个点 */
   readonly id: number
   readonly name: string
   /** 外貌种子，喂给 `villagerRecipe` */
   readonly seed: number
-  /** 住址：营地那一格 */
+  /** 住址：营地或居住营地那一格 */
   readonly home: TileCoord
-  /** 工作地：还没实现，恒 null */
+  /** 工作地：闲人是 null，派工后是工地那一格 */
   readonly workplace: TileCoord | null
 }
 
@@ -46,17 +46,33 @@ export interface Villager {
 export const NAME_SALT = 6151
 export const SEED_SALT = 9157
 
-/** 营地建成后这批人：名字、外貌种子、住址都由营地格与地图种子决定 */
-export function villagersAt(camp: TileCoord, mapSeed: number): readonly Villager[] {
-  const rng = mulberry32(mixSeed(mapSeed, camp.col, camp.row, NAME_SALT))
-  const names = shuffle(VILLAGER_NAMES, rng)
-  return Array.from({ length: BASE_CAMP_POPULATION }, (_, id) => ({
-    id,
-    name: names[id]!,
-    seed: mixSeed(mapSeed, camp.col, camp.row, SEED_SALT, id),
-    home: camp,
-    workplace: null,
-  }))
+/**
+ * 一座住址的这批人：名字按全局 id 取洗好的名字表，多座住址之间不会重名；
+ * `startId` 让每座住址的 id 接着上一座排。
+ */
+export function villagersAt(
+  home: TileCoord,
+  mapSeed: number,
+  startId = 0,
+  count = VILLAGERS_PER_HOME,
+): readonly Villager[] {
+  const names = shuffle(VILLAGER_NAMES, mulberry32(mixSeed(mapSeed, NAME_SALT)))
+  return Array.from({ length: count }, (_, index) => {
+    const id = startId + index
+    return {
+      id,
+      name: names[id % names.length]!,
+      seed: mixSeed(mapSeed, home.col, home.row, SEED_SALT, id),
+      home,
+      workplace: null,
+    }
+  })
+}
+
+/** 一座住址周围的空位圈 */
+export interface HomeSpots {
+  readonly home: TileCoord
+  readonly spots: readonly TileCoord[]
 }
 
 /**
@@ -71,11 +87,14 @@ export function villagersOutAt(hours: number): boolean {
 export const VILLAGER_DOOR_RADIUS = 0.7
 
 /**
- * 营地门口：门朝 +z，叠上建筑本体的朝向。人从这里出门 / 回家，不穿帐篷壁。
+ * 住址门口：门朝 +z，叠上建筑本体的朝向。人从这里出门 / 回家，不穿帐篷壁。
  */
-export function campDoor(camp: TileCoord): { readonly x: number; readonly z: number } {
-  const center = tileCenter(camp.col, camp.row)
-  const yaw = facingYaw(facingAt(camp, 'base-camp'))
+export function homeDoor(
+  home: TileCoord,
+  building: BuildingId,
+): { readonly x: number; readonly z: number } {
+  const center = tileCenter(home.col, home.row)
+  const yaw = facingYaw(facingAt(home, building))
   return {
     x: center.x + Math.sin(yaw) * VILLAGER_DOOR_RADIUS,
     z: center.z + Math.cos(yaw) * VILLAGER_DOOR_RADIUS,
@@ -83,22 +102,22 @@ export function campDoor(camp: TileCoord): { readonly x: number; readonly z: num
 }
 
 /**
- * 营地周围的站位格：六邻里走得过、又还没盖东西的格子，按固定邻序排。
- * 营地自己不算 —— 那格上是帐篷。一格都没空时返回空数组，场景就不挂人。
+ * 住址周围的站位格：六邻里走得过、又还没盖东西的格子，按固定邻序排。
+ * 住址自己不算 —— 那格上是帐篷。一格都没空时返回空数组，场景就不挂人。
  */
-export function campSpots(
-  camp: TileCoord,
+export function homeSpots(
+  home: TileCoord,
   tiles: TileMap,
   sites: readonly BuildSite[],
 ): readonly TileCoord[] {
-  return neighbors(camp.col, camp.row).filter(
+  return neighbors(home.col, home.row).filter(
     (coord) =>
       isWalkable(tiles.get(coord)) && !sites.some((site) => sameCoord(site.coord, coord)),
   )
 }
 
-/** 一格最多站几个人 = 圈上的位置数；人数上限由 `BASE_CAMP_POPULATION` 决定 */
-export const VILLAGER_SPOT_SLOTS = BASE_CAMP_POPULATION
+/** 一格最多站几个人 = 圈上的位置数；一座住址住 `VILLAGERS_PER_HOME` 个 */
+export const VILLAGER_SPOT_SLOTS = VILLAGERS_PER_HOME
 
 /** 站位圈的半径（世界单位）：格半径是 1，站开一点不碰肩 */
 export const VILLAGER_SPOT_RADIUS = 0.4
@@ -125,17 +144,17 @@ export function walkTargets(
 }
 
 /**
- * 绕着营地那一格走：从 `from` 沿营地的六格邻位走到 `to`，先走近的一边、那边不通再绕远的一边。
- * 两端不在营地邻位上、或者两边都有格子走不过去，交回空 —— 调用方退回直接走。
+ * 绕着住址那一格走：从 `from` 沿住址的六格邻位走到 `to`，先走近的一边、那边不通再绕远的一边。
+ * 两端不在住址邻位上、或者两边都有格子走不过去，交回空 —— 调用方退回直接走。
  */
-export function campRingWalk(
-  camp: TileCoord,
+export function homeRingWalk(
+  home: TileCoord,
   from: TileCoord,
   to: TileCoord,
   tiles: TileMap,
 ): readonly TileCoord[] {
   if (sameCoord(from, to)) return [from]
-  const ring = neighbors(camp.col, camp.row)
+  const ring = neighbors(home.col, home.row)
   const fromIndex = ring.findIndex((coord) => sameCoord(coord, from))
   const toIndex = ring.findIndex((coord) => sameCoord(coord, to))
   if (fromIndex < 0 || toIndex < 0) return []

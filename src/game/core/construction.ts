@@ -193,6 +193,11 @@ export function jobSlotsOf(building: PlaceableBuilding): number {
   return BUILD_SPECS[building].jobs ?? 0
 }
 
+/** 这一座建成后住几个人；不住人的是 0 */
+export function housingOf(building: PlaceableBuilding): number {
+  return BUILD_SPECS[building].housing ?? 0
+}
+
 /** 这一座造一段要多少游戏秒 */
 export function stageGameSecondsOf(building: PlaceableBuilding): number {
   return BUILD_SPECS[building].stageGameSeconds

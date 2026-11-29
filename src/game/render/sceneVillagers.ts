@@ -21,6 +21,7 @@ import {
   sameCoord,
   tileAt,
   tileCenter,
+  tileKey,
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { accessTileOf } from '@src/game/core/hex/coverage'
@@ -31,9 +32,9 @@ import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import {
-  campDoor,
-  campRingWalk,
   fishingSpot,
+  homeDoor,
+  homeRingWalk,
   harvestSpot,
   harvestVillager,
   slotOffset,
@@ -42,6 +43,7 @@ import {
   VILLAGER_WORK_SLOTS,
   walkTargets,
   workerSpot,
+  type HomeSpots,
   type Villager,
 } from '@src/game/core/villagers'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
@@ -81,6 +83,8 @@ const WALK_SALT = 7717
 const LANE_SALT = 8819
 const PHASE_SALT = 9901
 const PACE_SALT = 4451
+/** 住址没有空位时交回同一份空表 */
+const NO_SPOTS: readonly TileCoord[] = []
 
 /** 居民层要读的工地状态：世界快照里的 `sites` 直接传进来 */
 export interface WorkSite {
@@ -106,7 +110,7 @@ export interface VillagerLayer {
   /** 同步人名单、空位、作息与工地：多的人挂上、少的人拆掉，到点出门 / 回家，分工的去工地 */
   setVillagers(
     villagers: readonly Villager[],
-    spots: readonly TileCoord[],
+    spots: readonly HomeSpots[],
     out: boolean,
     sites: readonly WorkSite[],
   ): void
@@ -128,6 +132,8 @@ export interface VillagerLayer {
 interface Walker {
   readonly id: number
   readonly seed: number
+  /** 住址：营地或居住营地 */
+  readonly home: TileCoord
   /** 圈上的第几个位置：同一格里的四个人各站一处，门口也按它排 */
   readonly slot: number
   /** 走路时往哪边让 */
@@ -249,16 +255,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   scene.add(root)
 
   const walkers = new Map<number, Walker>()
-  let spots: readonly TileCoord[] = []
+  let spots: readonly HomeSpots[] = []
+  let spotMap = new Map<string, readonly TileCoord[]>()
   let sites: readonly WorkSite[] = []
   let roads: readonly RoadLink[] = []
   /** 树表：换样张 / 采完一格时换一份引用，这里只读坐标 */
   let props: MapProps = { trees: [], rocks: [] }
   /** 相机方位角：决定砍树时站在树的哪一侧 */
   let viewYaw = 0
-  /** 营地格心与门朝向：门口点按人要去的那一边现取，出门 / 回家都直线不穿帐篷 */
-  let campCenter = { x: 0, z: 0 }
-  let doorDir = { x: 0, z: 1 }
   /** 这一刻人该不该在外面：世界给的作息窗口 */
   let out = true
   /** 自己的一根时间轴：跟游戏倍率，暂停不走 */
@@ -269,6 +273,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const siteOf = (coord: TileCoord | null): WorkSite | undefined =>
     coord === null ? undefined : sites.find((site) => sameCoord(site.coord, coord))
 
+  const homeSpotsOf = (home: TileCoord): readonly TileCoord[] =>
+    spotMap.get(tileKey(home)) ?? NO_SPOTS
+
   /**
    * 出门 / 回家的落点：目标在背面开口里就从背面出来，其余走正门。
    * 站位序号沿这一侧的边并排，再叠一点自己的车道。
@@ -277,16 +284,23 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker: Walker,
     toward: { readonly x: number; readonly z: number },
   ): { readonly x: number; readonly z: number } => {
-    const dx = toward.x - campCenter.x
-    const dz = toward.z - campCenter.z
+    const center = centerOf(walker.home)
+    const building = siteOf(walker.home)?.building ?? 'base-camp'
+    const door = homeDoor(walker.home, building)
+    const dxDoor = door.x - center.x
+    const dzDoor = door.z - center.z
+    const doorLength = Math.hypot(dxDoor, dzDoor) || 1
+    const dx = toward.x - center.x
+    const dz = toward.z - center.z
     const length = Math.hypot(dx, dz)
-    const back = length > 0 && (doorDir.x * dx + doorDir.z * dz) / length < BACK_EXIT_COS
-    const ux = back ? -doorDir.x : doorDir.x
-    const uz = back ? -doorDir.z : doorDir.z
+    const back =
+      length > 0 && (dxDoor * dx + dzDoor * dz) / (doorLength * length) < BACK_EXIT_COS
+    const ux = (back ? -dxDoor : dxDoor) / doorLength
+    const uz = (back ? -dzDoor : dzDoor) / doorLength
     const side = (walker.slot - (VILLAGER_SPOT_SLOTS - 1) / 2) * DOOR_GAP + walker.lane * 0.5
     return {
-      x: campCenter.x + ux * VILLAGER_DOOR_RADIUS - uz * side,
-      z: campCenter.z + uz * VILLAGER_DOOR_RADIUS + ux * side,
+      x: center.x + ux * VILLAGER_DOOR_RADIUS - uz * side,
+      z: center.z + uz * VILLAGER_DOOR_RADIUS + ux * side,
     }
   }
 
@@ -313,7 +327,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   /** 站在空位上歇够了：去相邻的另一个空位；没有相邻的就再歇一会儿 */
   const beginWander = (walker: Walker): void => {
     if (walker.at === null) return
-    const options = walkTargets(spots, walker.at)
+    const options = walkTargets(homeSpotsOf(walker.home), walker.at)
     if (options.length === 0) {
       walker.timer = idleFor(walker)
       return
@@ -334,7 +348,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   /** 错峰到点：在朝空位那一侧的门口露面，走过去 */
   const stepOut = (walker: Walker): void => {
     walker.exitDelay = 0
-    const spot = spots[walker.id % spots.length]!
+    const spots = homeSpotsOf(walker.home)
+    if (spots.length === 0) return
+    const spot = spots[walker.slot % spots.length]!
     const target = spotPoint(spot, walker.slot, walker.seed)
     const start = doorPoint(walker, target)
     walker.x = start.x
@@ -386,6 +402,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return {
       id: villager.id,
       seed: villager.seed,
+      home: villager.home,
       slot: villager.id % VILLAGER_SPOT_SLOTS,
       lane: (hashUnit(villager.seed, LANE_SALT) - 0.5) * 2 * LANE,
       phase: hashUnit(villager.seed, PHASE_SALT) * Math.PI * 2,
@@ -469,33 +486,24 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.cart = null
   }
 
-  /** 更新门口：营地那一格的格心与门朝向（单位向量） */
-  const placeDoor = (campTile: TileCoord): void => {
-    const center = tileCenter(campTile.col, campTile.row)
-    const point = campDoor(campTile)
-    const length = Math.hypot(point.x - center.x, point.z - center.z) || 1
-    campCenter = center
-    doorDir = { x: (point.x - center.x) / length, z: (point.z - center.z) / length }
-  }
-
   /**
-   * 上班路线：脚下这一格 → 绕营地外圈 → 沿路到工地。
-   * 营地那一格自己不走 —— 相邻两格的直线不穿帐篷，从营地里起步也从朝下一格的那一侧出来。
+   * 上班路线：脚下这一格 → 绕自家外圈 → 沿路到工地。
+   * 住址那一格自己不走 —— 相邻两格的直线不穿帐篷，从家里起步也从朝下一格的那一侧出来。
    */
   const workRoute = (
     start: TileCoord,
-    campTile: TileCoord,
+    home: TileCoord,
     target: TileCoord,
   ): readonly TileCoord[] => {
     if (sameCoord(start, target)) return [start]
-    const base = routeBetween(campTile, target, roads, tiles, false)
+    const base = routeBetween(home, target, roads, tiles, false)
     if (base.length === 0) return [start, target]
-    // 已经在营地里：跳过格心，直接朝路上那一格走
-    if (sameCoord(start, campTile)) return [start, ...base.slice(1)]
+    // 已经在家里：跳过格心，直接朝路上那一格走
+    if (sameCoord(start, home)) return [start, ...base.slice(1)]
     const first = base[1]
     if (first === undefined) return [start, ...base]
-    // 营地的邻格之间只走外圈，不从营地中间穿过去
-    const ring = campRingWalk(campTile, start, first, tiles)
+    // 住址的邻格之间只走外圈，不从家里穿过去
+    const ring = homeRingWalk(home, start, first, tiles)
     return ring.length > 0 ? [...ring, ...base.slice(2)] : [start, ...base]
   }
 
@@ -553,12 +561,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     return true
   }
 
-  const beginRoute = (walker: Walker, campTile: TileCoord, target: TileCoord): void => {
+  const beginRoute = (walker: Walker, home: TileCoord, target: TileCoord): void => {
     const start = tileAt(walker.x, walker.z)
-    walker.route = workRoute(start, campTile, standTileOf(target))
+    walker.route = workRoute(start, home, standTileOf(target))
     walker.routeIndex = 1
-    // 从营地里起步（夜里派工）：站到朝下一格那一侧的门口，人还没露面
-    if (sameCoord(start, campTile)) {
+    // 从家里起步（夜里派工）：站到朝下一格那一侧的门口，人还没露面
+    if (sameCoord(start, home)) {
       const next = walker.route[1]
       if (next !== undefined) {
         const at = doorPoint(walker, centerOf(next))
@@ -858,7 +866,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     if (walker !== undefined && walker.workplace === null) {
       // 刚从闲人转成工人：只补一把锤子，人不用重挂
       swapTool(walker, 'build')
-      // 还没出门就被派工：人还停在 spawn 的 (0,0)，先摆到营地门口再算上班路线
+      // 还没出门就被派工：人还停在 spawn 的 (0,0)，先摆到自家门口再算上班路线
       if (walker.mode === 'hidden') {
         const start = doorPoint(walker, centerOf(coord))
         walker.x = start.x
@@ -868,7 +876,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     } else if (walker === undefined) {
       walker = spawn(villager)
       swapTool(walker, 'build')
-      // 夜里派工也从营地出来（施工班不受作息约束），站在朝工地那一侧的门口
+      // 夜里派工也从家里出来（施工班不受作息约束），站在朝工地那一侧的门口
       const start = doorPoint(walker, centerOf(coord))
       walker.x = start.x
       walker.z = start.z
@@ -942,7 +950,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return
     }
     if (walker.mode === 'hidden' || walker.mode === 'idle' || walker.mode === 'walk') {
-      // 绕营地外圈要从**这个人自己的**住址起步：多座营地时各绕各的
+      // 绕自家外圈要从**这个人自己的**住址起步：多座住址各绕各的
       beginRoute(walker, villager.home, coord)
     }
   }
@@ -956,11 +964,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     setVillagers(villagers, nextSpots, nextOut, nextSites): void {
       const spotsChanged = nextSpots !== spots
       const outChanged = nextOut !== out
+      if (spotsChanged) {
+        spotMap = new Map(nextSpots.map((group) => [tileKey(group.home), group.spots]))
+      }
       spots = nextSpots
       out = nextOut
       sites = nextSites
-      const camp = villagers[0]?.home
-      if (camp !== undefined) placeDoor(camp)
 
       const wanted = new Set(villagers.map((villager) => villager.id))
       for (const [id, walker] of walkers) {
@@ -987,8 +996,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           walker.group.visible = false
         }
 
-        // 没空位就不挂人：数据还在，只是不出来
-        if (spots.length === 0) {
+        // 自家门口没空位就不挂人：数据还在，只是不出来
+        const around = homeSpotsOf(villager.home)
+        if (around.length === 0) {
           if (walker !== undefined) {
             drop(walker)
             walkers.delete(villager.id)
@@ -1009,10 +1019,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         }
         // 空位表变了：站着的 / 要去的那一格没了就退回第一格
         if (spotsChanged && walker.mode === 'idle' && walker.at !== null) {
-          if (!spots.some((coord) => sameCoord(coord, walker.at!))) settle(walker, spots[0]!)
+          if (!around.some((coord) => sameCoord(coord, walker.at!))) settle(walker, around[0]!)
         }
         if (spotsChanged && walker.toSpot !== null && walker.mode === 'walk') {
-          if (!spots.some((coord) => sameCoord(coord, walker.toSpot))) settle(walker, spots[0]!)
+          if (!around.some((coord) => sameCoord(coord, walker.toSpot))) settle(walker, around[0]!)
         }
         if (!(outChanged || spotsChanged)) continue
         // 到点：出门或者回家，路上的人直接改道
@@ -1109,7 +1119,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (walker.mode === 'hidden') {
           if (walker.exitDelay > 0) {
             walker.exitDelay -= seconds
-            if (walker.exitDelay <= 0 && out && spots.length > 0) {
+            if (walker.exitDelay <= 0 && out && homeSpotsOf(walker.home).length > 0) {
               stepOut(walker)
               visible = true
             }
