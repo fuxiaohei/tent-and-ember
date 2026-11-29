@@ -1,3 +1,4 @@
+import { CART_LOAD } from '@src/game/core/balance'
 import { describe, expect, it } from 'vitest'
 import {
   VILLAGER_TILE_GAME_SECONDS,
@@ -20,12 +21,12 @@ describe('伐木场送车', () => {
   })
 
   it('发车记下三个时刻：到营地 = 出发 + 路程，回到场里再 + 路程', () => {
-    const trip = startCartTrip(CAMP, 'wood', 20, 1000, 2)
+    const trip = startCartTrip(CAMP, 'wood', CART_LOAD, 1000, 2)
     const travel = cartTravelSeconds(2)
     expect(trip).toMatchObject({
       camp: CAMP,
       kind: 'wood',
-      load: 20,
+      load: CART_LOAD,
       departAt: 1000,
       delivered: false,
     })
@@ -34,7 +35,7 @@ describe('伐木场送车', () => {
   })
 
   it('进度：去程 0~1、回程反向，出发前与回到场里都没有位置', () => {
-    const trip = startCartTrip(CAMP, 'wood', 20, 1000, 2)
+    const trip = startCartTrip(CAMP, 'wood', CART_LOAD, 1000, 2)
     const travel = cartTravelSeconds(2)
     expect(cartProgressAt(trip, 999)).toBeNull()
     expect(cartProgressAt(trip, 1000)).toEqual({ phase: 0, returning: false })

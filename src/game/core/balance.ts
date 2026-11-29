@@ -181,7 +181,7 @@ export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 // —— 上交 ——
 
 /** 一车装多少点：场子存够这么多就派车送去营地（三座生产建筑共用） */
-export const CART_LOAD = 20
+export const CART_LOAD = 10
 
 /** 镇上仓储的上限：四种资源合计 */
 export const STORAGE_CAPACITY = 2000
