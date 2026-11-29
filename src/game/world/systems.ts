@@ -4,9 +4,11 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
   CART_LOAD,
+  GATHER_CAPACITY,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
+import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
   coverageRadiusOf,
@@ -54,6 +56,7 @@ import {
   Carts,
   Fish,
   Grid,
+  Plantations,
   Harvests,
   HostInput,
   Props,
@@ -106,6 +109,7 @@ export const placeBuilding = System(
       sites: writeResource(Sites),
       roads: writeResource(Roads),
       storage: writeResource(Storage),
+      plantations: readResource(Plantations),
       time: readResource(Time),
     },
     services: { input: service(HostInput) },
@@ -116,12 +120,20 @@ export const placeBuilding = System(
     services.input.place = undefined
     const sites = resources.sites.get()
     const store = resources.storage.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
     const stock = store.warehouses.reduce(
       (total, warehouse) => addStock(total, warehouse.stock),
       store.camp,
     )
     if (
-      placeBlock(request.building, request.coord, resources.tiles.get(), sites, stock) !== null
+      placeBlock(
+        request.building,
+        request.coord,
+        resources.tiles.get(),
+        sites,
+        stock,
+        fields,
+      ) !== null
     ) {
       return
     }
@@ -277,6 +289,55 @@ export const assignJobs = System(
 )
 
 /**
+ * 种植园：建成后把六邻里的空地变成田，轮种、生长、采摘，食物进场地库存。
+ * 冬天由 `advanceFarm` 把成熟 / 在采的田冻成收获完，未熟的停止生长。
+ */
+export const growPlantations = System(
+  'Game/GrowPlantations',
+  {
+    resources: {
+      sites: readResource(Sites),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+      plantations: writeResource(Plantations),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const farms = resources.plantations.get()
+    const tiles = resources.tiles.get()
+    const seed = resources.grid.get().seed
+    const frozen = isFrozenSeason(calendarAt(now).season)
+    let next = farms
+    let changed = false
+    const claimed = new Set<string>()
+    for (const farm of farms) {
+      for (const coord of farm.order) claimed.add(tileKey(coord))
+    }
+    for (const site of sites) {
+      if (site.building !== 'plantation' || stageAt(site, now) !== 'finished') continue
+      const index = next.findIndex((farm) => sameCoord(farm.coord, site.coord))
+      if (index >= 0) {
+        const advanced = advanceFarm(next[index]!, now, seed, frozen)
+        if (advanced !== next[index]) {
+          next = next.map((farm, at) => (at === index ? advanced : farm))
+          changed = true
+        }
+        continue
+      }
+      const slots = farmSlots(site.coord, tiles, sites, claimed)
+      for (const coord of slots) claimed.add(tileKey(coord))
+      const farm = createFarm(site.coord, slots, now, seed, frozen)
+      next = [...next, farm]
+      changed = true
+    }
+    if (changed) resources.plantations.set(next)
+  },
+)
+
+/**
  * 采集：建成的伐木场采林地、采石场采石头、渔场捞湖里的鱼，一格只归一座场子。
  * 木石从最近的一格开始，渔场从鱼最多的水格开始（含自己那一格）。
  *
@@ -396,6 +457,7 @@ export const deliverResources = System(
     resources: {
       sites: readResource(Sites),
       harvests: writeResource(Harvests),
+      plantations: writeResource(Plantations),
       carts: writeResource(Carts),
       storage: writeResource(Storage),
       roads: readResource(Roads),
@@ -408,6 +470,7 @@ export const deliverResources = System(
     const sites = resources.sites.get()
     const store = resources.storage.get()
     const harvests = resources.harvests.get()
+    const farms = resources.plantations.get()
     const carts = resources.carts.get()
     const campSite = sites.find((site) => site.building === 'base-camp')
     let camp = store.camp
@@ -446,6 +509,7 @@ export const deliverResources = System(
     }
 
     let nextHarvests = harvests
+    let nextFarms = farms
     let nextCarts: CartTrip[] = []
     let cartsChanged = false
     for (const trip of carts) {
@@ -458,6 +522,11 @@ export const deliverResources = System(
             sameCoord(harvest.camp, trip.camp)
               ? { ...harvest, stored: harvest.stored + leftover }
               : harvest,
+          )
+          nextFarms = nextFarms.map((farm) =>
+            sameCoord(farm.coord, trip.camp)
+              ? { ...farm, stored: Math.min(GATHER_CAPACITY, farm.stored + leftover) }
+              : farm,
           )
         }
         settled = { ...trip, delivered: true }
@@ -513,8 +582,38 @@ export const deliverResources = System(
       }
     }
 
+    // 种植园也走同一套推车：场地存够一车、白天、非冬天才发
+    const frozen = isFrozenSeason(calendarAt(now).season)
+    if (options.length > 0 && out && !frozen) {
+      const roads = resources.roads.get()
+      const tiles = resources.tiles.get()
+      for (const farm of nextFarms) {
+        if (farm.stored < CART_LOAD) continue
+        if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
+        const from = accessTileOf(farm.coord, 'plantation', tiles)
+        const dest = pickStoreForCart(options, CART_LOAD, (to) => {
+          const route = routeBetween(from, to, roads, tiles, false)
+          return routeEdges(route, from, to)
+        })
+        if (dest === null) continue
+        const route = routeBetween(from, dest.coord, roads, tiles, false)
+        const edges = routeEdges(route, from, dest.coord)
+        nextCarts = [
+          ...nextCarts,
+          startCartTrip(farm.coord, dest.coord, 'food', CART_LOAD, now, edges),
+        ]
+        nextFarms = nextFarms.map((state) =>
+          sameCoord(state.coord, farm.coord)
+            ? { ...state, stored: state.stored - CART_LOAD }
+            : state,
+        )
+        cartsChanged = true
+      }
+    }
+
     if (cartsChanged) resources.carts.set(nextCarts)
     if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
+    if (nextFarms !== farms) resources.plantations.set(nextFarms)
     if (
       camp !== store.camp ||
       warehouses !== store.warehouses ||
@@ -532,6 +631,7 @@ export const gameSchedule = schedule(
   placeBuilding,
   growPopulation,
   assignJobs,
+  growPlantations,
   gatherResources,
   registerWarehouses,
   deliverResources,

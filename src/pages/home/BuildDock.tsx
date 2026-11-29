@@ -32,7 +32,7 @@ type MenuTab = 'gathering' | 'home'
 
 /** 两页各放哪几座 */
 const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
-  gathering: ['lumber-camp', 'quarry', 'fishery'],
+  gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
   home: ['warehouse', 'residence'],
 }
 

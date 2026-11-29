@@ -100,6 +100,7 @@ describe('游戏驱动层', () => {
       fish: new Map(),
       sites: [site],
       stores: [],
+      fields: [],
     }
 
     const selection = selectionOf(view, at)!
@@ -195,6 +196,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       sites: [site('base-camp', camp), site('warehouse', store)],
+      fields: [],
       stores: [
         {
           coord: camp,

@@ -127,6 +127,7 @@ export const en = {
         quarry: 'Cut stone and gravel',
         fishery: 'Fish and nets',
         warehouse: 'Crates and barrels',
+        plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
       } satisfies Record<Exclude<PlaceableBuilding, 'base-camp'>, string>,
     },
@@ -145,6 +146,8 @@ export const en = {
       'no-shore': 'Needs a shoreline',
       unreachable: 'No path from the camp',
       resources: 'Not enough resources',
+      field: 'Berry field in the way',
+      'no-fields': 'No room for berry fields',
     } satisfies Record<PlaceBlock, string>,
   },
 
@@ -239,6 +242,9 @@ export const en = {
     frozen: 'Frozen',
     /** 这一格上的建筑 */
     building: 'Building',
+    /** 莓果田的茬口 */
+    crop: 'Crop',
+    cropValue: (stage: string, remaining: number) => `${stage} · ${remaining} food`,
     /** 有岗位的工地：几个岗位 / 到了几个 */
     workers: 'Workers',
     /** 一个人都没派过来 */

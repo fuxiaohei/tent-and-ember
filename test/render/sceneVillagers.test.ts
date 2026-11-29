@@ -257,6 +257,81 @@ describe('sceneVillagers 渔场冬季', () => {
   })
 })
 
+describe('sceneVillagers 种植园', () => {
+  it('采摘工白天出门，站在田边用摘果动作', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const freeAround = (cell: { col: number; row: number }): number =>
+      neighbors(cell.col, cell.row).filter(
+        (next) =>
+          isWalkable(world.view().tiles.get(next)) &&
+          !world.view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const plantation = world
+      .view()
+      .grid.cells.filter((cell) => buildBlock('plantation', cell, world.view().tiles, world.view().sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'plantation', coord: plantation }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+      world.tick()
+    }
+    const farmOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+    jumpTo(farmOf().startedAt! + totalGameSecondsOf('plantation'))
+
+    let ready = false
+    for (let hour = 0; hour < 72 && !ready; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      ready = farmOf().farm?.target !== null && farmOf().farm?.target !== undefined && world.view().villagersOut
+    }
+    expect(ready).toBe(true)
+
+    const view = world.view()
+    const scene = new Scene()
+    const layer = createVillagerLayer({
+      scene,
+      sceneTint: createSceneTint(),
+      tiles: view.tiles,
+    })
+    layer.setVillagers(view.villagers, view.villageSpots, view.villagersOut, view.sites)
+    const crew = [...view.villagers].sort((a, b) => a.id - b.id)
+    const groups = layer.villagerGroups()
+    const workers = crew.filter(
+      (villager) => villager.workplace !== null && sameCoord(villager.workplace, plantation),
+    )
+    expect(workers).toHaveLength(2)
+    const visible = workers.filter((worker) => {
+      const index = crew.findIndex((villager) => villager.id === worker.id)
+      return groups[index]?.visible === true
+    })
+    expect(visible).toHaveLength(2)
+
+    // 走一小段后，采摘工到田边
+    layer.advance(4)
+    const target = farmOf().farm!.target!
+    const field = tileCenter(target.col, target.row)
+    const nearField = workers.some((worker) => {
+      const index = crew.findIndex((villager) => villager.id === worker.id)
+      const group = groups[index]!
+      return Math.hypot(group.position.x - field.x, group.position.z - field.z) < 1.2
+    })
+    expect(nearField).toBe(true)
+  })
+})
+
 describe('sceneVillagers 闲逛节奏', () => {
   it('出门不齐步涌出：开局与天亮每批四人先后露面', () => {
     for (const mapSeed of [12345, 999]) {

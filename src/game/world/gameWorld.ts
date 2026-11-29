@@ -34,6 +34,11 @@ import {
 } from '@src/game/core/hex/coords'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
+import {
+  farmFieldViews,
+  type FarmFieldView,
+  type PlantationFarm,
+} from '@src/game/core/farm'
 import { GATHER_SPECS, isHarvestFull, type SiteHarvest } from '@src/game/core/hex/harvest'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
@@ -59,6 +64,7 @@ import {
   Grid,
   Harvests,
   HostInput,
+  Plantations,
   Props,
   Roads,
   Sites,
@@ -98,6 +104,16 @@ export interface StoreView {
   readonly total: number
 }
 
+/** 种植园的田里在采哪一块、场里存了多少食物 */
+export interface FarmView {
+  /** 正在采的田；null = 没在采 */
+  readonly target: TileCoord | null
+  readonly harvesting: boolean
+  readonly stored: number
+  readonly capacity: number
+  readonly full: boolean
+}
+
 /** 推车走到哪儿：世界算好进度，场景只管按它插值 */
 export interface CartView {
   readonly load: number
@@ -118,6 +134,8 @@ export interface SiteView extends BuildSite {
   readonly working: boolean
   /** 建成的伐木场带采集读值；别的建筑没有 */
   readonly harvest?: HarvestView
+  /** 建成的种植园带田与库存读值 */
+  readonly farm?: FarmView
   /** 有车在路上的伐木场带这一项；场景按它摆推车的人 */
   readonly cart?: CartView
 }
@@ -140,6 +158,10 @@ export interface WorldView {
   readonly fish: ReadonlyMap<string, FishStock>
   /** 已经落下的建筑 */
   readonly sites: readonly SiteView[]
+  /** 已经种下的莓果田：场景画田、地块卡读茬口 */
+  readonly fields: readonly FarmFieldView[]
+  /** 种植园预留的六格（含还没种的）：建筑不能再落上去 */
+  readonly fieldSlots: readonly TileCoord[]
   /** 已经铺出来的土路 */
   readonly roads: readonly RoadLink[]
   /** 居民：营地建成后一次长齐，工作地以后由岗位系统改 */
@@ -212,6 +234,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
       [Harvests, [] as readonly SiteHarvest[]],
+      [Plantations, [] as readonly PlantationFarm[]],
       [
         Storage,
         {
@@ -239,6 +262,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedHarvests: readonly SiteHarvest[] | null = null
   let cachedStore: StoreState | null = null
   let cachedCarts: readonly CartTrip[] | null = null
+  let cachedPlantations: readonly PlantationFarm[] | null = null
+  let cachedFields: readonly FarmFieldView[] = []
+  let cachedFieldSlots: readonly TileCoord[] = []
   let cachedSpotTiles: TileMap | null = null
   /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly HomeSpots[] = NO_SPOTS
@@ -302,6 +328,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const roads = required(Roads)
       const villagers = required(Villagers)
       const harvests = required(Harvests)
+      const plantations = required(Plantations)
       const store = required(Storage)
       const carts = required(Carts)
       if (
@@ -316,12 +343,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedRoads === roads &&
         cachedVillagers === villagers &&
         cachedHarvests === harvests &&
+        cachedPlantations === plantations &&
         cachedStore === store &&
         cachedCarts === carts
       )
         return cached
       cachedRoads = roads
       cachedHarvests = harvests
+      if (plantations !== cachedPlantations) {
+        cachedPlantations = plantations
+        cachedFields = farmFieldViews(plantations)
+        cachedFieldSlots = plantations.flatMap((farm) => farm.order)
+      }
       cachedStore = store
       cachedCarts = carts
       const spotsStale =
@@ -354,8 +387,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
+          const farm = plantations.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
+          const field = farm?.harvest === null || farm?.harvest === undefined
+            ? null
+            : farm.fields[farm.harvest.field] ?? null
           return {
             ...site,
             stage,
@@ -363,11 +400,24 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             working:
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
+            ...(farm === undefined
+              ? {}
+              : {
+                  farm: {
+                    target: field?.coord ?? null,
+                    harvesting: farm.harvest !== null,
+                    stored: farm.stored,
+                    capacity: GATHER_CAPACITY,
+                    full: farm.stored >= GATHER_CAPACITY,
+                  },
+                }),
             ...(trip === undefined || progress === null
               ? {}
               : { cart: { load: trip.load, dest: trip.dest, ...progress } }),
           }
         }),
+        fields: cachedFields,
+        fieldSlots: cachedFieldSlots,
         roads,
         villagers,
         villageSpots: cachedSpots,

@@ -34,6 +34,7 @@ import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construct
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { HomeSpots, Villager } from '@src/game/core/villagers'
+import type { FarmFieldView } from '@src/game/core/farm'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
@@ -57,6 +58,7 @@ import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/tr
 import { createGroundLayer } from '@src/game/render/sceneGround'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
+import { createFieldLayer } from '@src/game/render/sceneFields'
 import { createVillagerLayer } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
@@ -143,6 +145,8 @@ export interface HexGridScene {
   setProps(props: MapProps): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
+  /** 同步莓果田：按格换茬，四茬各一份几何 */
+  setFields(fields: readonly FarmFieldView[]): void
   /** 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，分工的去工地 */
   setVillagers(
     villagers: readonly Villager[],
@@ -355,6 +359,13 @@ export async function createHexGridScene(
     drawTrees,
     treeBatches,
   })
+
+  // —— 莓果田：一格一床，茬口变了重建 ——
+  const {
+    setFields: applyFields,
+    hasFields: fieldsActiveOf,
+    dispose: disposeFields,
+  } = createFieldLayer({ scene, sceneTime, sceneTint })
 
   // —— 营地周围的居民：闲逛的走位与姿态在这一层，不写世界 ——
   const {
@@ -677,6 +688,9 @@ export async function createHexGridScene(
         render()
       }
     },
+    setFields(fields: readonly FarmFieldView[]): void {
+      if (applyFields(fields)) render()
+    },
     setProps(props: MapProps): void {
       // 居民层也要树表：砍树的人对着目标格里那棵树站
       applyVillagerProps(props)
@@ -714,7 +728,8 @@ export async function createHexGridScene(
         (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       const villagersActive = advanceVillagers(scaledSeconds)
-      if (propsActive || campsActive) sceneTime.value += scaledSeconds
+      const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
+      if (propsActive || campsActive || fieldsActive) sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
       const siteEffectsActive = advanceSiteEffects(realSeconds)
@@ -732,6 +747,7 @@ export async function createHexGridScene(
         propsActive ||
         campsActive ||
         villagersActive ||
+        fieldsActive ||
         cloudActive ||
         rainActive ||
         snowActive ||
@@ -752,6 +768,7 @@ export async function createHexGridScene(
       notifyZoom()
     },
     dispose(): void {
+      disposeFields()
       cancelAnimationFrame(statsRaf)
       observer.disconnect()
       canvas.removeEventListener('pointerdown', onPointerDown)

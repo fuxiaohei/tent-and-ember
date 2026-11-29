@@ -8,7 +8,7 @@
  */
 import { BUILD_SPECS, BUILD_STAGE_COUNT } from '@src/game/core/balance'
 import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
-import { hasPath } from '@src/game/core/hex/reach'
+import { hasPath, isWalkable } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
@@ -32,6 +32,7 @@ export const PLACEABLE_BUILDINGS = [
   'quarry',
   'fishery',
   'warehouse',
+  'plantation',
   'residence',
 ] as const
 
@@ -95,8 +96,11 @@ export type BuildBlock =
   | 'no-shore'
   | 'unreachable'
 
-/** 加上库存：地形 / 占用 / 可达都过了，还可能是钱不够 */
-export type PlaceBlock = BuildBlock | 'resources'
+/**
+ * 加上库存与田：地形 / 占用 / 可达都过了，还可能是钱不够、田格不能建、
+ * 种植园周围没有可种的邻格。
+ */
+export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
@@ -152,10 +156,30 @@ export function placeBlock(
   tiles: TileMap,
   sites: readonly BuildSite[],
   stock: ResourceStock,
+  fields: readonly TileCoord[] = [],
 ): PlaceBlock | null {
   const reason = buildBlock(building, coord, tiles, sites)
   if (reason !== null) return reason
+  if (fields.some((field) => sameCoord(field, coord))) return 'field'
+  if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields)) {
+    return 'no-fields'
+  }
   return canAfford(stock, buildCostOf(building)) ? null : 'resources'
+}
+
+/** 种植园的六邻里有没有能种田的空地 */
+function hasPlantableNeighbor(
+  coord: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+): boolean {
+  return neighbors(coord.col, coord.row).some(
+    (next) =>
+      isWalkable(tiles.get(next)) &&
+      !sites.some((site) => sameCoord(site.coord, next)) &&
+      !fields.some((field) => sameCoord(field, next)),
+  )
 }
 
 /** 营地落成之后才有路可走：营地还没盖，这一条不拦。水上的渔场看岸边通不通 */

@@ -71,6 +71,17 @@ describe('建造规则', () => {
     expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 60 })).toBeNull()
   })
 
+  it('田格不能建；种植园周围没有可种邻格时不落', () => {
+    const stock = { wood: 100, stone: 20, food: 0, fish: 0 }
+    const flat = { col: 1, row: 1 }
+    expect(placeBlock('residence', flat, tilesOf({}), [], stock, [flat])).toBe('field')
+
+    const blocked: Record<string, TileInfo> = {}
+    for (const next of neighbors(flat.col, flat.row)) blocked[tileKey(next)] = FOREST
+    expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock)).toBe('no-fields')
+    expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock, [])).toBe('no-fields')
+  })
+
   it('空地上能落；水面、树林、石滩、图外与已占的格子各有原因', () => {
     const tiles = tilesOf({
       '1,1': FLAT,

@@ -18,7 +18,7 @@ import {
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { sameCoord } from '@src/game/core/hex/coords'
-import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { BuildingId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
@@ -75,6 +75,12 @@ export interface TileSelection {
     readonly stored: number
     readonly capacity: number
     readonly full: boolean
+  }
+  /** 这一格是莓果田：哪一茬、还剩多少 */
+  readonly field?: {
+    readonly stage: CropStage
+    readonly remaining: number
+    readonly harvesting: boolean
   }
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
@@ -162,7 +168,7 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'stores'
+  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -187,6 +193,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const info = view.tiles.get(coord)
   if (info === undefined || !info.inside) return null
   const site = view.sites.find((next) => sameCoord(next.coord, coord))
+  const field = view.fields.find((next) => sameCoord(next.coord, coord))
   const store = view.stores.find((next) => sameCoord(next.coord, coord))
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
   // 采集目标挂在伐木场那条工地上，选中的是目标格，不是伐木场本身
@@ -202,6 +209,15 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     terrain: info.terrain,
     ...(info.element === undefined ? {} : { element: info.element }),
     ...(site === undefined ? {} : { building: site.building }),
+    ...(field === undefined
+      ? {}
+      : {
+          field: {
+            stage: field.stage,
+            remaining: field.remaining,
+            harvesting: field.harvesting,
+          },
+        }),
     ...(required === 0 || site === undefined
       ? {}
       : { job: { required, assigned: site.workers.length } }),
@@ -214,6 +230,16 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             stored: Math.floor(site.harvest.stored),
             capacity: site.harvest.capacity,
             full: site.harvest.full,
+          },
+        }),
+    ...(site?.farm === undefined
+      ? {}
+      : {
+          inventory: {
+            resource: 'food' as const,
+            stored: Math.floor(site.farm.stored),
+            capacity: site.farm.capacity,
+            full: site.farm.full,
           },
         }),
     ...(store === undefined
@@ -329,7 +355,14 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   /** 放置模式的判定只读当前快照：规则全在 `core/construction.ts` */
   const blockAt = (building: PlaceableBuilding, coord: TileCoord): PlaceBlock | null => {
     const view = world.view()
-    return placeBlock(building, coord, view.tiles, view.sites, view.storage)
+    return placeBlock(
+      building,
+      coord,
+      view.tiles,
+      view.sites,
+      view.storage,
+      view.fieldSlots,
+    )
   }
 
   /** 虚影上色只问能不能落；哪一座按当前放置状态 */
@@ -385,6 +418,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setProps(next.props)
     scene?.setTiles(next.tiles)
     scene?.setSites(next.sites)
+    scene?.setFields(next.fields)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
     scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
@@ -439,6 +473,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setTime(initial.seconds)
         created.setProps(initial.props)
         created.setSites(initial.sites)
+        created.setFields(initial.fields)
         created.setRoads(initial.roads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))

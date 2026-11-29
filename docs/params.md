@@ -12,7 +12,7 @@
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":400,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":50}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":40}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":600,"cost":{"wood":80,"stone":20}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":60}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":400,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":50}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":40}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":600,"cost":{"wood":80,"stone":20}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":40,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":60}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `GRID_COLS` | `32` |
 | `GRID_ROWS` | `40` |
@@ -44,6 +44,11 @@
 | `QUARRY_GATHER_GAME_SECONDS_NIGHT` | `14400` |
 | `FISHERY_GATHER_GAME_SECONDS_DAY` | `3600` |
 | `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
+| `BERRY_GROW_GAME_SECONDS` | `64800` |
+| `BERRY_SPROUT_GAME_SECONDS` | `21600` |
+| `BERRY_YIELD_MIN` | `30` |
+| `BERRY_YIELD_MAX` | `60` |
+| `BERRY_HARVEST_PER_HOUR` | `3` |
 | `CART_LOAD` | `10` |
 
 ## `core/gameTime`
@@ -115,7 +120,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","lumber-camp","quarry","fishery","warehouse","residence"]` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","lumber-camp","quarry","fishery","warehouse","plantation","residence"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 
@@ -263,7 +268,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":7200,"nightSeconds":14400,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":3600,"nightSeconds":7200,"order":"fullest"}}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":7200,"nightSeconds":14400,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":3600,"nightSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 
 ## `core/hex/delivery`

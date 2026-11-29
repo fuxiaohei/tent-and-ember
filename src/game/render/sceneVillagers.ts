@@ -97,6 +97,11 @@ export interface WorkSite {
     readonly target: TileCoord | null
     readonly full: boolean
   }
+  /** 建成的种植园：正在采哪一块田、场里有没有活 */
+  readonly farm?: {
+    readonly target: TileCoord | null
+    readonly harvesting: boolean
+  }
   /** 有车在路上：第二个工人推车往返仓储，进度由世界算 */
   readonly cart?: {
     readonly load: number
@@ -437,7 +442,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   /** 换手里的家伙：旧的摘下来释放，`action` 为空就空着手；几何归这一层管 */
   const swapTool = (
     walker: Walker,
-    action: 'build' | 'chop' | 'quarry' | 'fish' | null,
+    action: 'build' | 'chop' | 'quarry' | 'fish' | 'harvest' | null,
   ): void => {
     if (walker.tool !== null) {
       walker.mounted.setTool(null)
@@ -674,13 +679,17 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     coord: TileCoord,
     building: PlaceableBuilding,
   ): readonly { readonly x: number; readonly z: number }[] =>
-    (building === 'quarry' ? props.rocks : props.trees).filter((item) =>
-      sameCoord(item, coord),
-    )
+    building === 'plantation'
+      ? []
+      : (building === 'quarry' ? props.rocks : props.trees).filter((item) =>
+          sameCoord(item, coord),
+        )
 
-  /** 采集动作与手里的家伙：伐木场是斧子、采石场是镐 */
-  const gatherPoseOf = (building: PlaceableBuilding): 'chop' | 'quarry' =>
-    building === 'quarry' ? 'quarry' : 'chop'
+  /** 采集动作与手里的家伙：伐木场是斧子、采石场是镐、种植园是莓篓 */
+  const gatherPoseOf = (
+    building: PlaceableBuilding,
+  ): 'chop' | 'quarry' | 'harvest' =>
+    building === 'plantation' ? 'harvest' : building === 'quarry' ? 'quarry' : 'chop'
 
   /**
    * 采集目标格本身站不进去（林地格不算空地），路线先走到它旁边能站的一格，
@@ -820,9 +829,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   }
 
   /** 仓库工人：站在仓库边上的工位待机，空着手 */
-  const standAtStaffPoint = (walker: Walker, coord: TileCoord): void => {
+  const standAtStaffPoint = (
+    walker: Walker,
+    coord: TileCoord,
+    building: PlaceableBuilding,
+  ): void => {
     if (walker.mode === 'staff') return
-    const spot = workerSpot(walker.workSlot, standTileOf(coord), 'warehouse')
+    const spot = workerSpot(walker.workSlot, standTileOf(coord), building)
     walker.mode = 'staff'
     walker.harvest = null
     walker.returning = false
@@ -915,7 +928,36 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
         return
       }
-      standAtStaffPoint(walker, coord)
+      standAtStaffPoint(walker, coord, 'warehouse')
+      return
+    }
+    if (site !== undefined && site.stage === 'finished' && site.building === 'plantation') {
+      const harvester = harvestVillager(villagers, coord)
+      const picked = harvester?.id === villager.id
+      const carrier = harvester !== null && !picked && crew.length >= 2
+      if (site.cart !== undefined && carrier) {
+        if (walker.mode !== 'cart') beginCart(walker)
+        return
+      }
+      const target = site.farm?.target ?? null
+      const working = out && target !== null && site.farm?.harvesting === true
+      if (picked && working && target !== null) {
+        const already = walker.mode === 'toGather' || walker.mode === 'gather'
+        if (!already || !sameCoord(walker.harvest, target)) {
+          beginHarvest(walker, coord, target)
+        }
+        return
+      }
+      if (walker.mode === 'toGather' || walker.mode === 'gather') {
+        if (!walker.returning) beginHarvestReturn(walker, coord)
+        return
+      }
+      if (!out) {
+        if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
+        return
+      }
+      if (walker.mode === 'cart') detachCart(walker)
+      if (picked || carrier) standAtStaffPoint(walker, coord, 'plantation')
       return
     }
     if (site !== undefined && site.stage === 'finished') {

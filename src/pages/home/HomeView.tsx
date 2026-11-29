@@ -515,6 +515,7 @@ export function HomeView() {
               element={info().element}
               frozen={frozen()}
               building={info().building}
+              field={info().field}
               resources={info().resources}
               residents={residents()}
               job={info().job}

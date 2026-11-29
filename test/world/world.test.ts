@@ -685,6 +685,114 @@ describe('游戏世界', () => {
     expect(world.view().storage.wood).toBe(woodBefore)
   })
 
+  it('种植园：扣费、六邻长出第一块田，冬天枯萎、春天补种', () => {
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const freeAround = (cell: { col: number; row: number }): number =>
+      neighbors(cell.col, cell.row).filter(
+        (next) =>
+          isWalkable(tiles.get(next)) &&
+          !world.view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const plantation = world
+      .view()
+      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'plantation', coord: plantation }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().storage).toMatchObject({ wood: 60, stone: 10 })
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const site = world.view().sites.find((candidate) => candidate.building === 'plantation')!
+    jumpTo(site.startedAt! + totalGameSecondsOf('plantation'))
+    expect(world.view().fields).toHaveLength(1)
+    const first = world.view().fields[0]!
+    expect(first.stage).toBe('sown')
+
+    // 田格不能再落建筑
+    world.input.place = { building: 'residence', coord: first.coord }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+
+    // 入冬：成熟 / 在采的田枯萎，田里归 0
+    jumpTo(3 * season)
+    const withered = world.view().fields.find(
+      (field) => field.coord.col === first.coord.col && field.coord.row === first.coord.row,
+    )!
+    expect(withered.stage).toBe('harvested')
+    expect(withered.remaining).toBe(0)
+
+    // 春天补种下一格
+    jumpTo(4 * season + 3600)
+    world.tick()
+    expect(world.view().fields.length).toBeGreaterThan(1)
+  })
+
+  it('种植园采到 10 食物发车，送到仓储', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const freeAround = (cell: { col: number; row: number }): number =>
+      neighbors(cell.col, cell.row).filter(
+        (next) =>
+          isWalkable(tiles.get(next)) &&
+          !world.view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const plantation = world
+      .view()
+      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'plantation', coord: plantation }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
+
+    // 等到 08:00 后开始采；每跳 1 小时，攒够一车发车
+    let cart = false
+    for (let hour = 0; hour < 48 && !cart; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      cart = siteOf().cart !== undefined
+    }
+    expect(cart).toBe(true)
+    const foodBefore = world.view().storage.food
+    jumpTo(world.view().seconds + 8 * 3600)
+    expect(world.view().storage.food).toBeGreaterThanOrEqual(foodBefore + CART_LOAD)
+  })
+
   it('渔场冬天冻住停工，春天解冻接着捞', () => {
     const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
     const winter = 3 * season

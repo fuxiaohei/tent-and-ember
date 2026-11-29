@@ -722,13 +722,26 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* 菜单卡片最下面一行：要几个工人 + 建造费用；不用的那几张也占住这条高度，卡片才对得齐 */
+/* 菜单卡片最下面一行：要几个工人 + 建造费用；两列自然宽，整组居中 */
 .home_build-workers {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  width: 100%;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 8px 10px;
   min-height: 16px;
+}
+
+.home_build-workers > * {
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* 三个（或奇数个）时最后一项单独占一行、居中，不摊到两列里 */
+.home_build-workers > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
 }
 
 /* 一项建造费用：资源图标 + 数量，和工人数同一档字号 */
@@ -792,7 +805,7 @@ button {
 
 /* 建造选择框：浮在 Build 按钮上方；一页几座横着排，每座一张带框的小画 + 名字 + 简介 */
 .home_build-menu {
-  width: 470px;
+  width: 600px;
   padding: 8px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;

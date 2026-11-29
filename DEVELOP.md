@@ -32,7 +32,7 @@ src/
     │                           terrain（地形词汇）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / math / gameTime / dayPhase / construction / season / seed / mapName /
-    │                           resources / villagers / villagerAction / weather
+    │                           resources / villagers / villagerAction / weather / farm
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -43,7 +43,9 @@ src/
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
-    │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel
+    │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel /
+    │   │                       plantationStyle / plantationModel / plantationSiteModel
+    │   ├── fields/             田地：registry / berryStyle / berryModel（四茬）
     │   ├── villager/           村民：villagerRecipe（种子抽衣着）/ villagerStyle（词表 / 色板 / 骨架）/
     │   │                       villagerSwatch（头像用的颜色与体型）/ villagerModel（按骨头分组的几何）/
     │   │                       villagerTool（手上的家伙）/ villagerCart（送货的推车）
@@ -51,8 +53,8 @@ src/
     ├── render/                 材质、场景与表现参数
         ├── 场景与相机          hexGridScene（编排）/ assetScene / cameraRig
         ├── 场景分层            sceneGround（地面与湖面）/ sceneProps（树与石头）/ sceneSites（工地）/
-        │                       sceneVillagers（营地居民的闲逛）/ scenePlacement（放置虚影与范围）/
-        │                       sceneWeather（云影与降水）
+        │                       sceneFields（莓果田）/ sceneVillagers（居民的闲逛与干活）/
+        │                       scenePlacement（放置虚影与范围）/ sceneWeather（云影与降水）
         ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial / shadow / buildingMount /
         │                       villagerMount（关节树 + 待机动作）
         ├── 覆盖范围             coverageOutline（范围边缘的虚线几何）
@@ -102,7 +104,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
-- 种植园素材：布局 `models/buildings/plantationStyle.ts`，造型 `models/buildings/plantationModel.ts` / `plantationSiteModel.ts`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果）；田不在这一格里，目前只有样张、还不能落。
+- 种植园素材：布局 `models/buildings/plantationStyle.ts`，造型 `models/buildings/plantationModel.ts` / `plantationSiteModel.ts`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果）；田不在这一格里；种植园已能落，田按 `core/farm.ts` 的六格轮种生长。
 - 田地素材：布局 `models/fields/berryStyle.ts`，造型 `models/fields/berryModel.ts` 的四茬（播种 / 成长 / 结果 / 收获完），登记表 `models/fields/registry.ts`；素材页的「Fields」分组与 `crop` 开关（地址栏 `crop=`），作物吃的是自己的风 `render/swayMaterial.ts` 的 `CROP_WIND`。苗床与植株同属一格几何，四茬只重建本体与阴影。
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 八档，加一档只加一行数据。
 - 村民素材：衣着配方 `models/villager/villagerRecipe.ts`（种子 → 一套行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（部件按骨头分组）、手上的家伙 `villagerTool.ts`、推车 `villagerCart.ts`（挂在村民脚下）；
@@ -113,6 +115,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   `isTarget` 不给目标、库存不涨；`gatherPointsBetween` 按换季边界跳过冬天，
   春天自动重新挑目标。鱼群恢复不受影响。
 - 生产建筑采集：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源种类、白夜速率、目标元素、每格产量、采完怎么抹掉），`Game/GatherResources` 对伐木场 / 采石场各跑一遍；采石场用 `tileStoneOf` / `withoutRocks`，砍树 vs 挥镐的动作与家伙在 `sceneVillagers` 里按建筑给；石头要能消失，`sceneProps.setRocks` 与 `setTrees` 同一套重建方式。
+- 种植园：`core/farm.ts` 管六格轮种（`FarmField` / `PlantationFarm`，18h 成熟、30~60 产量、08:00~18:00 3/h），世界资源 `Plantations` 每座一条，`Game/GrowPlantations` 在 `assignJobs` 之后跑；食物先进 `stored`（`GATHER_CAPACITY`），`Game/DeliverResources` 把种植园也接进同一套 `Carts`（`kind = 'food'`），第二个工人推车。冬天 `advanceFarm` 把成熟 / 在采的田冻成 harvested、未熟的停止生长；田格进 `WorldView.fieldSlots`，`placeBlock` 用 `field` / `no-fields` 拦建造。田的几何在 `render/sceneFields.ts`，四茬来自 `models/fields/registry.ts`；地块卡与 `TileSelection.field` 读 `FarmFieldView`。
 - 生产建筑上交：仓储 `Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 合计的 1 小时前那份 + 采样时刻，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到仓储 / 回场三个游戏秒时刻与 `dest`），`Game/RegisterWarehouses` 给刚落下的仓库补一条空库存，`Game/DeliverResources` 排在最末，用 `pickStoreForCart` 在营地与仓库里挑最近的、还装得下一车的一座；场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）。
 - 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。
 挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。

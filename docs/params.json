@@ -46,6 +46,14 @@
             "stone": 20
           }
         },
+        "plantation": {
+          "stageGameSeconds": 1800,
+          "jobs": 2,
+          "cost": {
+            "wood": 40,
+            "stone": 10
+          }
+        },
         "residence": {
           "stageGameSeconds": 1800,
           "housing": 4,
@@ -133,6 +141,11 @@
       "QUARRY_GATHER_GAME_SECONDS_NIGHT": 14400,
       "FISHERY_GATHER_GAME_SECONDS_DAY": 3600,
       "FISHERY_GATHER_GAME_SECONDS_NIGHT": 7200,
+      "BERRY_GROW_GAME_SECONDS": 64800,
+      "BERRY_SPROUT_GAME_SECONDS": 21600,
+      "BERRY_YIELD_MIN": 30,
+      "BERRY_YIELD_MAX": 60,
+      "BERRY_HARVEST_PER_HOUR": 3,
       "CART_LOAD": 10
     },
     "core/gameTime": {
@@ -260,6 +273,7 @@
         "quarry",
         "fishery",
         "warehouse",
+        "plantation",
         "residence"
       ],
       "SITE_STAGES": [
@@ -591,7 +605,8 @@
           "resource": "fish",
           "daySeconds": 3600,
           "nightSeconds": 7200,
-          "order": "fullest"
+          "order": "fullest",
+          "pausesWhenFrozen": true
         }
       },
       "NO_CLAIMS": []

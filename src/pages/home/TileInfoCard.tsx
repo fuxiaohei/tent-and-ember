@@ -10,6 +10,7 @@ import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { CropStage } from '@src/game/core/hex/specimens'
 import {
   RESOURCE_KINDS,
   formatResource,
@@ -61,6 +62,12 @@ interface TileInfoProps {
   readonly frozen?: boolean
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 这一格上的莓果田 */
+  readonly field?: {
+    readonly stage: CropStage
+    readonly remaining: number
+    readonly harvesting: boolean
+  }
   /** 这一格的资源合计 */
   readonly resources: TileResources
   /** 住这一格的人：只有营地有，按名字列表画头像 */
@@ -110,6 +117,19 @@ export function TileInfoCard(props: TileInfoProps) {
           <div class="home_tile-row">
             <span class="home_tile-key">{strings.tile.building}</span>
             <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
+          </div>
+        )}
+      </Show>
+      <Show when={props.field}>
+        {(field) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.crop}</span>
+            <span class="home_tile-value">
+              {strings.tile.cropValue(
+                strings.assets.crop.name[field().stage],
+                field().remaining,
+              )}
+            </span>
           </div>
         )}
       </Show>

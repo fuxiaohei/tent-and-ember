@@ -64,6 +64,11 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     storage: 600,
     cost: { wood: 80, stone: 20 },
   },
+  plantation: {
+    stageGameSeconds: 30 * 60,
+    jobs: 2,
+    cost: { wood: 40, stone: 10 },
+  },
   residence: {
     stageGameSeconds: 30 * 60,
     housing: VILLAGERS_PER_HOME,
@@ -159,7 +164,7 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
 // —— 伐木场采集 ——
 
-/** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场共用） */
+/** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */
 export const GATHER_CAPACITY = 100
 
 /** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
@@ -187,7 +192,22 @@ export const FISHERY_GATHER_GAME_SECONDS_DAY = 60 * 60
 /** 夜里捞 1 点鱼要多少游戏秒：2 游戏小时 */
 export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
+// —— 种植园莓果田 ——
+
+/** 莓果从种下到成熟要多少游戏小时：18 小时 */
+export const BERRY_GROW_GAME_SECONDS = 18 * 60 * 60
+
+/** 播种态到成长态的分界：6 小时 */
+export const BERRY_SPROUT_GAME_SECONDS = 6 * 60 * 60
+
+/** 一块田这一轮的产量下限 / 上限 */
+export const BERRY_YIELD_MIN = 30
+export const BERRY_YIELD_MAX = 60
+
+/** 采摘效率：每个游戏小时 3 点，只在 08:00~18:00 */
+export const BERRY_HARVEST_PER_HOUR = 3
+
 // —— 上交 ——
 
-/** 一车装多少点：场子存够这么多就派车送去仓储（三座生产建筑共用） */
+/** 一车装多少点：场子存够这么多就派车送去仓储（四座生产建筑共用） */
 export const CART_LOAD = 10

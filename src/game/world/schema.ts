@@ -9,6 +9,7 @@ import type { GameSpeed } from '@src/game/core/gameTime'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { PlantationFarm } from '@src/game/core/farm'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
@@ -37,6 +38,9 @@ export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 
 /** 每座建成的生产建筑一条采集状态（伐木场 / 采石场） */
 export const Harvests = Resource<readonly SiteHarvest[]>()('Game/Harvests')
+
+/** 每座建成的种植园一条状态：六格轮种、采摘与场地库存 */
+export const Plantations = Resource<readonly PlantationFarm[]>()('Game/Plantations')
 
 /** 一座仓库的存量 */
 export interface WarehouseStore {

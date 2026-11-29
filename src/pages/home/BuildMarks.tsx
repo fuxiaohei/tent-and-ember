@@ -115,6 +115,25 @@ export function FisheryMark(props: IconProps) {
   )
 }
 
+/** 种植园：帐篷 + 脚边两丛莓果 */
+export function PlantationMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <ellipse cx="16" cy="44.4" rx="13" ry="2.4" fill="#4a4234" opacity="0.07" />
+      <ellipse cx="38" cy="44.6" rx="8" ry="2" fill="#4a4234" opacity="0.07" />
+      <Tent x={16} scale={0.88} />
+      <g>
+        <path d="M31 40c-1-5 1-8 4-8s4 3 3 8z" fill="#6f9b55" />
+        <path d="M31 40h7" stroke="#557b42" stroke-width="1" stroke-linecap="round" />
+        <path d="M38 42c-1-4 1-7 4-7s4 3 3 7z" fill="#7ca95d" />
+        <circle cx="34" cy="35" r="1.2" fill="#c45b4a" />
+        <circle cx="39" cy="37" r="1.1" fill="#c45a47" />
+        <circle cx="42" cy="40" r="1" fill="#d06a50" />
+      </g>
+    </Mark>
+  )
+}
+
 /** 仓库：帐篷 + 木箱与木桶 */
 export function WarehouseMark(props: IconProps) {
   return (
@@ -153,5 +172,6 @@ export const BUILDING_MARKS: Record<MenuBuilding, Component<IconProps>> = {
   quarry: QuarryMark,
   fishery: FisheryMark,
   warehouse: WarehouseMark,
+  plantation: PlantationMark,
   residence: ResidenceMark,
 }
