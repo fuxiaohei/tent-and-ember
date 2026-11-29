@@ -17,7 +17,7 @@ import {
   storageCapacityOf,
 } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
-import { advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
+import { advanceGameSeconds, calendarAt, clockAt } from '@src/game/core/gameTime'
 import {
   pickStoreForCart,
   STORAGE_TREND_GAME_SECONDS,
@@ -34,6 +34,7 @@ import {
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
 import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/roads'
+import { isFrozenSeason } from '@src/game/core/season'
 import {
   addStock,
   EMPTY_RESOURCES,
@@ -312,6 +313,7 @@ export const gatherResources = System(
       tiles: originalTiles,
       props: originalProps,
       fish: originalFish,
+      frozen: isFrozenSeason(calendarAt(now).season),
     }
     let world = originalWorld
     const next: SiteHarvest[] = []

@@ -107,7 +107,9 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 渔场：`GATHER_SPECS.fishery` 的 `order` 是 `fullest`（挑鱼最多的水格，含自己那一格），
   `isTarget` 看 `fish` 的存量，采完只是把那一格鱼写 0（`emptiedFish`，恢复从这一刻起算），
   湖本身不删；渔场落在水格上，人走不过去 —— `accessTileOf` 给出旁边的落脚格，
-  铺路、送货运距、施工站位、推车起点都按它算。
+  铺路、送货运距、施工站位、推车起点都按它算。冬天 `GatherWorld.frozen` 为 true 时
+  `isTarget` 不给目标、库存不涨；`gatherPointsBetween` 按换季边界跳过冬天，
+  春天自动重新挑目标。鱼群恢复不受影响。
 - 生产建筑采集：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源种类、白夜速率、目标元素、每格产量、采完怎么抹掉），`Game/GatherResources` 对伐木场 / 采石场各跑一遍；采石场用 `tileStoneOf` / `withoutRocks`，砍树 vs 挥镐的动作与家伙在 `sceneVillagers` 里按建筑给；石头要能消失，`sceneProps.setRocks` 与 `setTrees` 同一套重建方式。
 - 生产建筑上交：仓储 `Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 合计的 1 小时前那份 + 采样时刻，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到仓储 / 回场三个游戏秒时刻与 `dest`），`Game/RegisterWarehouses` 给刚落下的仓库补一条空库存，`Game/DeliverResources` 排在最末，用 `pickStoreForCart` 在营地与仓库里挑最近的、还装得下一车的一座；场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）。
 - 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。

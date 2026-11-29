@@ -900,8 +900,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (walker.mode !== 'cart') beginCart(walker)
         return
       }
-      // 只有捞鱼的那个人在栈桥上钓；车夫在屋里等，送完货回来也回屋
-      if (!picked || !out || site.harvest?.full === true) {
+      // 只有捞鱼的那个人在栈桥上钓；车夫在屋里等，送完货回来也回屋。
+      // 冬天冻住 / 湖里没鱼时没有目标，也收竿回屋。
+      if (!picked || !out || site.harvest?.full === true || site.harvest?.target == null) {
         stopFishing(walker)
         return
       }

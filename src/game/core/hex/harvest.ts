@@ -9,6 +9,7 @@
  */
 import {
   DAY_GAME_SECONDS,
+  DAYS_PER_SEASON,
   FISHERY_GATHER_GAME_SECONDS_DAY,
   FISHERY_GATHER_GAME_SECONDS_NIGHT,
   GATHER_CAPACITY,
@@ -23,7 +24,7 @@ import type { PlaceableBuilding } from '@src/game/core/construction'
 import { coverageCells } from '@src/game/core/hex/coverage'
 import { emptiedFish, type FishStock } from '@src/game/core/hex/fish'
 import { hexDistance, tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { clockAt } from '@src/game/core/gameTime'
+import { calendarAt, clockAt } from '@src/game/core/gameTime'
 import {
   tileStoneOf,
   tileWoodOf,
@@ -32,6 +33,7 @@ import {
   type MapProps,
 } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
+import { isFrozenSeason } from '@src/game/core/season'
 import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
 import type { ResourceKind } from '@src/game/core/resources'
 
@@ -54,6 +56,8 @@ export interface GatherWorld {
   readonly tiles: TileMap
   readonly props: MapProps
   readonly fish: ReadonlyMap<string, FishStock>
+  /** 湖面冻住了：勾了 `pausesWhenFrozen` 的场子这一帧不采 */
+  readonly frozen: boolean
 }
 
 /** 一种生产建筑的采集规格 */
@@ -65,6 +69,8 @@ export interface GatherSpec {
   readonly nightSeconds: number
   /** 挑哪一格：`nearest` 由近到远（木 / 石）、`fullest` 剩得最多（鱼） */
   readonly order: 'nearest' | 'fullest'
+  /** 冬天湖面冻住时停产：只有渔场写 true */
+  readonly pausesWhenFrozen?: boolean
   /** 这一格还能不能采：树石看元素，鱼看存量 > 0 */
   readonly isTarget: (world: GatherWorld, coord: TileCoord) => boolean
   /** 这一格有多少点 */
@@ -111,9 +117,12 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
     daySeconds: FISHERY_GATHER_GAME_SECONDS_DAY,
     nightSeconds: FISHERY_GATHER_GAME_SECONDS_NIGHT,
     order: 'fullest',
-    // 湖本身一直都在，捞空的只是鱼少到 0，恢复后又进候选
+    pausesWhenFrozen: true,
+    // 湖本身一直都在，捞空的只是鱼少到 0，恢复后又进候选；冻住时挑不到目标
     isTarget: (world, coord) =>
-      isWaterTerrain(world.tiles.get(coord)?.terrain) && fishOf(world, coord) > 0,
+      !world.frozen &&
+      isWaterTerrain(world.tiles.get(coord)?.terrain) &&
+      fishOf(world, coord) > 0,
     amountOf: fishOf,
     withoutTarget: (world, coord, now) => ({
       ...world,
@@ -134,6 +143,12 @@ export function gatherRateAt(spec: GatherSpec, hours: number): number {
   return 1 / (day ? spec.daySeconds : spec.nightSeconds)
 }
 
+/** 下一次换季的绝对游戏秒 */
+function nextSeasonSwitch(seconds: number): number {
+  const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+  return (Math.floor(seconds / season) + 1) * season
+}
+
 /** 下一次换档（08:00 / 18:00）的绝对游戏秒 */
 function nextRateSwitch(seconds: number): number {
   const day = Math.floor(seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
@@ -145,14 +160,19 @@ function nextRateSwitch(seconds: number): number {
   return day + DAY_GAME_SECONDS + dayStart
 }
 
-/** 从 `from` 到 `to` 采到多少点：跨 08:00 / 18:00 时分段按各自速率算 */
+/**
+ * 从 `from` 到 `to` 采到多少点：跨 08:00 / 18:00 时分段按各自速率算；
+ * 会停产的场子跨换季时把冬天那几段跳过。
+ */
 export function gatherPointsBetween(spec: GatherSpec, from: number, to: number): number {
   if (!(to > from)) return 0
   let cursor = from
   let points = 0
   while (cursor < to) {
-    const end = Math.min(to, nextRateSwitch(cursor))
-    points += (end - cursor) * gatherRateAt(spec, clockAt(cursor).hours)
+    const end = Math.min(to, nextRateSwitch(cursor), nextSeasonSwitch(cursor))
+    const frozen =
+      spec.pausesWhenFrozen === true && isFrozenSeason(calendarAt(cursor).season)
+    if (!frozen) points += (end - cursor) * gatherRateAt(spec, clockAt(cursor).hours)
     cursor = end
   }
   return points

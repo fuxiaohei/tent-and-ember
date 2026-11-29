@@ -4,7 +4,11 @@ import { createVillagerLayer } from '@src/game/render/sceneVillagers'
 import { createSceneTint } from '@src/game/render/treeMaterial'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
+import {
+  DAY_GAME_SECONDS,
+  DAYS_PER_SEASON,
+  GAME_SECONDS_PER_REAL_SECOND,
+} from '@src/game/core/balance'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -183,6 +187,73 @@ describe('sceneVillagers 多座住址', () => {
     expect(world.view().villagersOut).toBe(false)
     step(10)
     expect(groups.every((group) => !group.visible)).toBe(true)
+  })
+})
+
+describe('sceneVillagers 渔场冬季', () => {
+  it('湖冻住时渔场工人收竿，春天解冻再上栈桥', () => {
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const winter = 3 * season
+    const spring = 4 * season
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      startSeconds: winter - 4 * 3600,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lake = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'fishery', coord: lake }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+      world.tick()
+    }
+    const fisheryOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'fishery')!
+    jumpTo(fisheryOf(world.view()).startedAt! + totalGameSecondsOf('fishery'))
+    jumpTo(winter + 8 * 3600)
+
+    const frozen = world.view()
+    expect(fisheryOf(frozen).harvest?.target).toBeNull()
+    const scene = new Scene()
+    const layer = createVillagerLayer({
+      scene,
+      sceneTint: createSceneTint(),
+      tiles: frozen.tiles,
+    })
+    layer.setVillagers(frozen.villagers, frozen.villageSpots, frozen.villagersOut, frozen.sites)
+    const crew = [...frozen.villagers].sort((a, b) => a.id - b.id)
+    const groups = layer.villagerGroups()
+    const workers = crew.filter(
+      (villager) =>
+        villager.workplace !== null && sameCoord(villager.workplace, fisheryOf(frozen).coord),
+    )
+    expect(workers).toHaveLength(2)
+    for (const worker of workers) {
+      const index = crew.findIndex((villager) => villager.id === worker.id)
+      expect(groups[index]?.visible).toBe(false)
+    }
+
+    jumpTo(spring + 8 * 3600)
+    const thawed = world.view()
+    expect(fisheryOf(thawed).harvest?.target).not.toBeNull()
+    layer.setVillagers(thawed.villagers, thawed.villageSpots, thawed.villagersOut, thawed.sites)
+    // 捞鱼的人回到栈桥；推车的人仍等下一车
+    const index = crew.findIndex((villager) => villager.id === workers[0]!.id)
+    expect(groups[index]?.visible).toBe(true)
   })
 })
 

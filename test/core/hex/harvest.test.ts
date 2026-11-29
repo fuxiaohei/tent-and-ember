@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GATHER_CAPACITY } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, DAYS_PER_SEASON, GATHER_CAPACITY } from '@src/game/core/balance'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { FishStock } from '@src/game/core/hex/fish'
 import {
@@ -82,7 +82,8 @@ const worldOf = (
   tiles: TileMap,
   props: MapProps = EMPTY_PROPS,
   fish: ReadonlyMap<string, FishStock> = new Map(),
-): GatherWorld => ({ tiles, props, fish })
+  frozen = false,
+): GatherWorld => ({ tiles, props, fish, frozen })
 
 const WOOD = GATHER_SPECS['lumber-camp']!
 const STONE = GATHER_SPECS.quarry!
@@ -319,6 +320,73 @@ describe('渔场捕捞', () => {
     expect(nextGatherTile({ col: 0, row: 0 }, FISH, even, 1)).toEqual({ col: 0, row: 0 })
     // 陆地格不是渔场的料
     expect(nextGatherTile({ col: 0, row: 0 }, FISH, worldOf(forestMap([AT])), 1)).toBeNull()
+  })
+
+  it('冬天冻住停捞：库存不涨、目标清空；春天解冻后重新挑鱼', () => {
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const winter = 3 * season
+    const spring = 4 * season
+    const tiles = lakeMap([
+      { col: 0, row: 0 },
+      { col: 1, row: 0 },
+    ])
+    const fish = fishOf([
+      { coord: { col: 0, row: 0 }, current: 20 },
+      { coord: { col: 1, row: 0 }, current: 10 },
+    ])
+    const frozen = worldOf(tiles, EMPTY_PROPS, fish, true)
+    const winterStep = gatherResource(
+      harvestOf({
+        target: { col: 1, row: 0 },
+        targetAmount: 10,
+        taken: 2,
+        stored: 5,
+        lastAt: winter,
+      }),
+      FISH,
+      frozen,
+      winter + 8 * 3600,
+      1,
+    )
+    expect(winterStep.harvest.stored).toBe(5)
+    expect(winterStep.harvest.target).toBeNull()
+    expect(winterStep.harvest.taken).toBe(0)
+    expect(winterStep.world).toBe(frozen)
+
+    // 冬天整段过去不涨；春天一解冻就重新有目标，接着按小时涨
+    const springWorld = worldOf(tiles, EMPTY_PROPS, fish)
+    const thawed = gatherResource(winterStep.harvest, FISH, springWorld, spring, 1)
+    expect(thawed.harvest.target).not.toBeNull()
+    expect(thawed.harvest.stored).toBe(5)
+    const later = gatherResource(thawed.harvest, FISH, springWorld, spring + 3600, 1)
+    expect(later.harvest.stored).toBeCloseTo(5.5)
+
+    // 冻住只停渔场：伐木场照常出木头
+    const woodWorld = worldOf(
+      forestMap([{ col: 1, row: 0 }]),
+      propsOf([{ coord: { col: 1, row: 0 }, wood: 10 }]),
+      new Map(),
+      true,
+    )
+    const woodStep = gatherResource(
+      harvestOf({ lastAt: winter + 8 * 3600 }),
+      WOOD,
+      woodWorld,
+      winter + 9 * 3600,
+      4,
+    )
+    expect(woodStep.harvest.stored).toBeCloseTo(1)
+  })
+
+  it('跨冬结算只算解冻后的时间：冬天那几段不补成产量', () => {
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const winter = 3 * season
+    const spring = 4 * season
+    expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
+    expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
+    expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)
+    // 伐木场不受影响
+    expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(1)
   })
 
   it('捞空一格鱼写 0 并从这一刻起恢复；恢复满以后会被重新选中', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BUILD_SPECS,
   DAY_GAME_SECONDS,
+  DAYS_PER_SEASON,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
   GATHER_CAPACITY,
@@ -682,6 +683,59 @@ describe('游戏世界', () => {
     jumpTo(world.view().seconds + 6 * 3600)
     expect(world.view().storage.fish).toBeGreaterThanOrEqual(fishBefore + CART_LOAD)
     expect(world.view().storage.wood).toBe(woodBefore)
+  })
+
+  it('渔场冬天冻住停工，春天解冻接着捞', () => {
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const winter = 3 * season
+    const spring = 4 * season
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      startSeconds: winter - 4 * 3600,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lake = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'fishery', coord: lake }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const fisheryOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'fishery')!
+
+    const startedAt = fisheryOf(world.view()).startedAt!
+    jumpTo(startedAt + totalGameSecondsOf('fishery'))
+    expect(fisheryOf(world.view()).stage).toBe('finished')
+
+    // 冬前捞了一点；入冬后目标清空，库存不再涨
+    jumpTo(winter + 8 * 3600)
+    const frozen = fisheryOf(world.view()).harvest!
+    expect(frozen.target).toBeNull()
+    const stored = frozen.stored
+
+    jumpTo(winter + 20 * 3600)
+    expect(fisheryOf(world.view()).harvest!.stored).toBe(stored)
+
+    // 春天回来：重新挑目标，继续涨
+    jumpTo(spring + 8 * 3600)
+    const thawed = fisheryOf(world.view()).harvest!
+    expect(thawed.target).not.toBeNull()
+    expect(thawed.stored).toBeGreaterThan(stored)
   })
 
   it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {
