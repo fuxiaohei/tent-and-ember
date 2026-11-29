@@ -13,6 +13,9 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 /** 一份存量 */
 export type ResourceStock = Readonly<Record<ResourceKind, number>>
 
+/** 空的仓储：新仓库从这里起步 */
+export const EMPTY_RESOURCES: ResourceStock = { wood: 0, stone: 0, food: 0, fish: 0 }
+
 /** 趋势方向 */
 export type ResourceTrend = 'up' | 'down' | 'flat'
 
@@ -46,6 +49,16 @@ function parseResource(raw: string | null | undefined): number | null {
 /** 仓储合计：四种资源相加（镇上仓储的容量按合计算） */
 export function storageTotal(stock: ResourceStock): number {
   return RESOURCE_KINDS.reduce((total, kind) => total + stock[kind], 0)
+}
+
+/** 两份存量逐项相加 */
+export function addStock(a: ResourceStock, b: ResourceStock): ResourceStock {
+  return {
+    wood: a.wood + b.wood,
+    stone: a.stone + b.stone,
+    food: a.food + b.food,
+    fish: a.fish + b.fish,
+  }
 }
 
 /** 放一份资源进仓储的结果：放进去多少，剩下多少被容量夹掉 */

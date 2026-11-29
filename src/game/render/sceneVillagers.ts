@@ -93,9 +93,10 @@ export interface WorkSite {
     readonly target: TileCoord | null
     readonly full: boolean
   }
-  /** 有车在路上：第二个工人推车往返营地，进度由世界算 */
+  /** 有车在路上：第二个工人推车往返仓储，进度由世界算 */
   readonly cart?: {
     readonly load: number
+    readonly dest: TileCoord
     readonly phase: number
     readonly returning: boolean
   }
@@ -138,7 +139,8 @@ interface Walker {
   readonly mounted: ReturnType<typeof mountVillager>
   readonly rng: () => number
   /** hidden = 在屋里 / gone = 建完进屋；idle = 站在空位上；walk = 闲逛；
-   *  toWork / atWork / enter = 上工；toGather / gather = 去采集格 / 在采集格边上干活 */
+   *  toWork / atWork / enter = 上工；toGather / gather = 去采集格 / 在采集格边上干活；
+   *  staff = 站在仓库边上待机 */
   mode:
     | 'hidden'
     | 'idle'
@@ -150,6 +152,7 @@ interface Walker {
     | 'toGather'
     | 'gather'
     | 'cart'
+    | 'staff'
   /** 站着的格子：在屋里时为 null */
   at: TileCoord | null
   /** 走到空位后站在哪儿；回门口时为 null */
@@ -808,6 +811,26 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.mounted.setAction('fish')
   }
 
+  /** 仓库工人：站在仓库边上的工位待机，空着手 */
+  const standAtStaffPoint = (walker: Walker, coord: TileCoord): void => {
+    if (walker.mode === 'staff') return
+    const spot = workerSpot(walker.workSlot, standTileOf(coord), 'warehouse')
+    walker.mode = 'staff'
+    walker.harvest = null
+    walker.returning = false
+    walker.route = []
+    walker.routeIndex = 1
+    walker.at = null
+    walker.toSpot = null
+    walker.x = spot.x
+    walker.z = spot.z
+    walker.yaw = spot.yaw
+    placeWalker(walker)
+    walker.group.visible = true
+    swapTool(walker, null)
+    walker.mounted.setAction('idle')
+  }
+
   /** 渔场收工：栈桥外面没地方走，就在栈桥上"回屋" */
   const stopFishing = (walker: Walker): void => {
     if (walker.cart !== null) detachCart(walker)
@@ -868,6 +891,15 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         return
       }
       standFishing(walker, coord)
+      return
+    }
+    // 仓库没有采集：白天站在边上待机，入夜进屋
+    if (site !== undefined && site.stage === 'finished' && site.building === 'warehouse') {
+      if (!out) {
+        if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
+        return
+      }
+      standAtStaffPoint(walker, coord)
       return
     }
     if (site !== undefined && site.stage === 'finished') {
@@ -1036,19 +1068,15 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         // 推车的人：位置与朝向全按世界给的进度摆，场景不自己计时
         if (walker.mode === 'cart') {
           const site = siteOf(walker.workplace)
-          const base = sites.find(
-            (candidate) =>
-              candidate.building === 'base-camp' && candidate.stage === 'finished',
-          )
           const cart = site?.cart
-          if (site === undefined || base === undefined || cart === undefined) {
+          if (site === undefined || cart === undefined) {
             detachCart(walker)
             walker.mode = 'hidden'
             walker.group.visible = false
             continue
           }
           const point = pathPointAt(
-            pathOf(standTileOf(site.coord), base.coord),
+            pathOf(standTileOf(site.coord), cart.dest),
             cart.returning ? 1 - cart.phase : cart.phase,
           )
           walker.x = point.x
@@ -1061,8 +1089,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           continue
         }
 
-        if (walker.mode === 'gather') {
-          // 站定了就一直挥斧：换格 / 收工由 `setVillagers` 改道
+        if (walker.mode === 'gather' || walker.mode === 'staff') {
+          // 站定了就一直挥斧 / 待机：换格 / 收工由 `setVillagers` 改道
           visible = true
           walker.group.visible = true
           placeWalker(walker)

@@ -76,7 +76,7 @@ interface TileInfoProps {
     readonly capacity: number
     readonly full: boolean
   }
-  /** 这一格是基础营地：镇上仓储的合计 / 上限与分类明细 */
+  /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
     readonly capacity: number
@@ -140,7 +140,7 @@ export function TileInfoCard(props: TileInfoProps) {
           </div>
         )}
       </Show>
-      {/* 营地仓储：合计一行，展开看每种资源各多少 */}
+      {/* 营地 / 仓库的仓储：合计一行，展开看每种资源各多少 */}
       <Show when={props.storage}>
         {(storage) => (
           <details class="home_tile-storage">

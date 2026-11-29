@@ -171,6 +171,11 @@ export function totalGameSecondsOf(building: PlaceableBuilding): number {
   return stageGameSecondsOf(building) * BUILD_STAGE_COUNT
 }
 
+/** 这一座建成后的仓储上限（四种资源合计）；不能收货的返回 `null` */
+export function storageCapacityOf(building: PlaceableBuilding): number | null {
+  return BUILD_SPECS[building].storage ?? null
+}
+
 /** 这一座的服务半径（格）；没有覆盖范围的建筑返回 `null` */
 export function coverageRadiusOf(building: PlaceableBuilding): number | null {
   return BUILD_SPECS[building].coverage ?? null

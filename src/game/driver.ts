@@ -24,7 +24,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
-import { storageTotal, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
@@ -35,7 +35,11 @@ import {
   type HexGridSceneOptions,
   type SceneStats,
 } from '@src/game/render/hexGridScene'
-import { createGameWorld, type WorldView } from '@src/game/world/gameWorld'
+import {
+  createGameWorld,
+  type StoreView,
+  type WorldView,
+} from '@src/game/world/gameWorld'
 
 /**
  * 页面只用 `game/driver` 的类型：镜头模式、绘制统计与世界快照在这里转出，
@@ -47,6 +51,7 @@ export type {
   HexGridScene,
   HexGridSceneOptions,
   SceneStats,
+  StoreView,
   WorldView,
 }
 
@@ -71,7 +76,7 @@ export interface TileSelection {
     readonly capacity: number
     readonly full: boolean
   }
-  /** 这一格是基础营地：镇上仓储的合计 / 上限与分类明细 */
+  /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
     readonly capacity: number
@@ -157,7 +162,7 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'storage' | 'storageCapacity'
+  'tiles' | 'props' | 'fish' | 'sites' | 'stores'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -182,6 +187,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const info = view.tiles.get(coord)
   if (info === undefined || !info.inside) return null
   const site = view.sites.find((next) => sameCoord(next.coord, coord))
+  const store = view.stores.find((next) => sameCoord(next.coord, coord))
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
   // 采集目标挂在伐木场那条工地上，选中的是目标格，不是伐木场本身
   const harvest = view.sites.find(
@@ -210,13 +216,13 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             full: site.harvest.full,
           },
         }),
-    ...(site?.building !== 'base-camp'
+    ...(store === undefined
       ? {}
       : {
           storage: {
-            total: storageTotal(view.storage),
-            capacity: view.storageCapacity,
-            stock: view.storage,
+            total: store.total,
+            capacity: store.capacity,
+            stock: store.stock,
           },
         }),
     // 采到的那部分已经从树 / 石头 / 鱼里扣走：卡片显示目标格还剩多少

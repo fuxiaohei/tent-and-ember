@@ -1,7 +1,7 @@
 /**
- * 伐木场上交：一车 20 点木头，白天由伐木场送到基础营地。
+ * 生产建筑上交：一车资源白天由场子送到最近的仓储（基础营地或仓库）。
  *
- * 一趟车在世界上只有三个时刻（出发 / 到营地 / 回到场里），走位由渲染层按同一份时刻插值，
+ * 一趟车在世界上只有三个时刻（出发 / 到仓储 / 回到场里），走位由渲染层按同一份时刻插值，
  * 所以暂停、倍率、切后台回来都不会和画面对不上。全是纯函数。
  */
 import {
@@ -12,9 +12,11 @@ import type { TileCoord } from '@src/game/core/hex/coords'
 import { clamp01 } from '@src/game/core/math'
 import type { ResourceKind } from '@src/game/core/resources'
 
-/** 在途的一车：从哪座场出发、装了多少、三个时刻 */
+/** 在途的一车：从哪座场出发、送到哪座仓储、装了多少、三个时刻 */
 export interface CartTrip {
   readonly camp: TileCoord
+  /** 这一车送到哪一格：基础营地或仓库 */
+  readonly dest: TileCoord
   /** 这一车拉的是什么：伐木场是木头、采石场是石头 */
   readonly kind: ResourceKind
   readonly load: number
@@ -24,6 +26,35 @@ export interface CartTrip {
   readonly backAt: number
   /** 已经结算过：同一车不会加两次 */
   readonly delivered: boolean
+}
+
+/** 一座能收货的仓储：坐标、合计上限、现量合计 */
+export interface StoreOption {
+  readonly coord: TileCoord
+  readonly capacity: number
+  readonly total: number
+}
+
+/**
+ * 挑这一车去哪座仓储：只要还装得下一车，取路网格数最少的那座；
+ * 一样近保传入顺序（营地在前、仓库按建造先后）。都装不下返回 `null`。
+ */
+export function pickStoreForCart(
+  options: readonly StoreOption[],
+  load: number,
+  edgesTo: (coord: TileCoord) => number,
+): StoreOption | null {
+  let picked: StoreOption | null = null
+  let best = Infinity
+  for (const option of options) {
+    if (option.capacity - option.total < load) continue
+    const edges = edgesTo(option.coord)
+    if (edges < best) {
+      picked = option
+      best = edges
+    }
+  }
+  return picked
 }
 
 /** 仓储趋势的采样间隔：每过一个游戏小时把现量抄进 `past` */
@@ -38,6 +69,7 @@ export function cartTravelSeconds(edges: number): number {
 /** 发车：记下三个时刻，`now` 是发车那一刻的游戏秒 */
 export function startCartTrip(
   camp: TileCoord,
+  dest: TileCoord,
   kind: ResourceKind,
   load: number,
   now: number,
@@ -47,6 +79,7 @@ export function startCartTrip(
   const arriveAt = now + travel
   return {
     camp,
+    dest,
     kind,
     load,
     departAt: now,

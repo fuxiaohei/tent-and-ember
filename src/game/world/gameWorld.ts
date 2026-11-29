@@ -10,6 +10,7 @@ import {
   jobSlotsOf,
   progressAt,
   stageAt,
+  storageCapacityOf,
   type BuildSite,
   type PlaceableBuilding,
   type SiteStage,
@@ -17,7 +18,6 @@ import {
 import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
-  STORAGE_CAPACITY,
   type PopulationCount,
 } from '@src/game/core/balance'
 import {
@@ -36,7 +36,12 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
-import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
+import {
+  addStock,
+  storageTotal,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import { campSpots, villagersOutAt, type Villager } from '@src/game/core/villagers'
 import {
   Carts,
@@ -52,6 +57,7 @@ import {
   Time,
   Villagers,
   type HostInputState,
+  type StoreState,
 } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
 
@@ -73,9 +79,20 @@ export interface HarvestView {
   readonly full: boolean
 }
 
+/** 一座能收货的仓储：营地或仓库 */
+export interface StoreView {
+  readonly coord: TileCoord
+  readonly building: 'base-camp' | 'warehouse'
+  readonly stock: ResourceStock
+  readonly capacity: number
+  readonly total: number
+}
+
 /** 推车走到哪儿：世界算好进度，场景只管按它插值 */
 export interface CartView {
   readonly load: number
+  /** 这一趟送到哪一格 */
+  readonly dest: TileCoord
   /** 当前这一段走了多少，0~1 */
   readonly phase: number
   /** true = 卸完货往回走 */
@@ -123,12 +140,12 @@ export interface WorldView {
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
   readonly villagersOut: boolean
-  /** 镇上仓储的现量 */
+  /** 所有仓储的合计：资源栏用 */
   readonly storage: ResourceStock
-  /** 1 游戏小时前的仓储：资源栏趋势用 */
+  /** 1 游戏小时前的合计：资源栏趋势用 */
   readonly storagePast: ResourceStock
-  /** 仓储上限（四种合计） */
-  readonly storageCapacity: number
+  /** 营地带工地就有一条，仓库落下就有一条 */
+  readonly stores: readonly StoreView[]
 }
 
 export interface GameWorldOptions {
@@ -188,7 +205,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [
         Storage,
         {
-          stock: options.resources ?? DEFAULT_RESOURCES,
+          camp: options.resources ?? DEFAULT_RESOURCES,
+          warehouses: [],
           past: options.resources ?? DEFAULT_RESOURCES,
           sampledAt: options.startSeconds ?? 0,
         },
@@ -209,11 +227,57 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
   let cachedHarvests: readonly SiteHarvest[] | null = null
-  let cachedStore: { readonly stock: ResourceStock; readonly past: ResourceStock } | null = null
+  let cachedStore: StoreState | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedSpotTiles: TileMap | null = null
   /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly TileCoord[] = NO_SPOTS
+  let cachedStoreView: {
+    readonly state: StoreState
+    readonly camp: TileCoord | null
+    readonly storage: ResourceStock
+    readonly stores: readonly StoreView[]
+  } | null = null
+
+  /** 合计与每座仓储：仓储资源没变就交回同一份，资源栏不会每帧重绘 */
+  const storeViewOf = (
+    state: StoreState,
+    camp: TileCoord | null,
+  ): { readonly storage: ResourceStock; readonly stores: readonly StoreView[] } => {
+    const sameCamp =
+      cachedStoreView !== null &&
+      (cachedStoreView.camp === null || camp === null
+        ? cachedStoreView.camp === camp
+        : sameCoord(cachedStoreView.camp, camp))
+    if (cachedStoreView !== null && cachedStoreView.state === state && sameCamp) {
+      return cachedStoreView
+    }
+    const storage = state.warehouses.reduce(
+      (sum, warehouse) => addStock(sum, warehouse.stock),
+      state.camp,
+    )
+    const stores: StoreView[] = []
+    if (camp !== null) {
+      stores.push({
+        coord: camp,
+        building: 'base-camp',
+        stock: state.camp,
+        capacity: storageCapacityOf('base-camp') ?? 0,
+        total: storageTotal(state.camp),
+      })
+    }
+    for (const warehouse of state.warehouses) {
+      stores.push({
+        coord: warehouse.coord,
+        building: 'warehouse',
+        stock: warehouse.stock,
+        capacity: storageCapacityOf('warehouse') ?? 0,
+        total: storageTotal(warehouse.stock),
+      })
+    }
+    cachedStoreView = { state, camp, storage, stores }
+    return cachedStoreView
+  }
 
   return {
     input,
@@ -242,8 +306,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedRoads === roads &&
         cachedVillagers === villagers &&
         cachedHarvests === harvests &&
-        cachedStore?.stock === store.stock &&
-        cachedStore?.past === store.past &&
+        cachedStore === store &&
         cachedCarts === carts
       )
         return cached
@@ -261,6 +324,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedSpots = home === undefined ? NO_SPOTS : campSpots(home, tiles, sites)
       }
       const clock = clockAt(time.seconds)
+      const campSite = sites.find((site) => site.building === 'base-camp')
+      const derivedStore = storeViewOf(store, campSite?.coord ?? null)
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -283,7 +348,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
             ...(trip === undefined || progress === null
               ? {}
-              : { cart: { load: trip.load, ...progress } }),
+              : { cart: { load: trip.load, dest: trip.dest, ...progress } }),
           }
         }),
         roads,
@@ -295,9 +360,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },
         villagersOut: villagersOutAt(clock.hours),
-        storage: store.stock,
+        storage: derivedStore.storage,
         storagePast: store.past,
-        storageCapacity: STORAGE_CAPACITY,
+        stores: derivedStore.stores,
       }
       return cached
     },

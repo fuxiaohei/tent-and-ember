@@ -99,8 +99,7 @@ describe('游戏驱动层', () => {
       props,
       fish: new Map(),
       sites: [site],
-      storage: { wood: 0, stone: 0, food: 0, fish: 0 },
-      storageCapacity: 2000,
+      stores: [],
     }
 
     const selection = selectionOf(view, at)!
@@ -168,5 +167,61 @@ describe('游戏驱动层', () => {
     expect(fishPick.gathering).toBe('fish')
     expect(fishPick.resources.fish).toEqual({ current: 90, cap: 120 })
     expect(fishPick.resources.wood).toBe(0)
+  })
+
+  it('选中营地与仓库：卡片各带这一份仓储的合计与上限', () => {
+    const camp: TileCoord = { col: 0, row: 0 }
+    const store: TileCoord = { col: 1, row: 0 }
+    const tiles: TileMap = {
+      get: (coord) =>
+        sameCoord(coord, camp) || sameCoord(coord, store)
+          ? { inside: true, terrain: 'flat' }
+          : undefined,
+      withoutElement: () => tiles,
+    }
+    const site = (building: SiteView['building'], coord: TileCoord): SiteView => ({
+      building,
+      coord,
+      startedAt: 0,
+      workers: [],
+      stage: 'finished',
+      progress: 1,
+      working: false,
+    })
+    const campStock = { wood: 20, stone: 0, food: 100, fish: 0 }
+    const warehouseStock = { wood: 0, stone: 5, food: 0, fish: 3 }
+    const view: SelectionView = {
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      sites: [site('base-camp', camp), site('warehouse', store)],
+      stores: [
+        {
+          coord: camp,
+          building: 'base-camp',
+          stock: campStock,
+          capacity: 2000,
+          total: 120,
+        },
+        {
+          coord: store,
+          building: 'warehouse',
+          stock: warehouseStock,
+          capacity: 3000,
+          total: 8,
+        },
+      ],
+    }
+
+    expect(selectionOf(view, camp)?.storage).toEqual({
+      total: 120,
+      capacity: 2000,
+      stock: campStock,
+    })
+    expect(selectionOf(view, store)?.storage).toEqual({
+      total: 8,
+      capacity: 3000,
+      stock: warehouseStock,
+    })
   })
 })

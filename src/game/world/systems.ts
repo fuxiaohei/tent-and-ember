@@ -4,20 +4,27 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
   CART_LOAD,
-  STORAGE_CAPACITY,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
-import { buildBlock, coverageRadiusOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
+import {
+  buildBlock,
+  coverageRadiusOf,
+  jobSlotsOf,
+  stageAt,
+  storageCapacityOf,
+} from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { advanceGameSeconds, clockAt } from '@src/game/core/gameTime'
 import {
+  pickStoreForCart,
   STORAGE_TREND_GAME_SECONDS,
   startCartTrip,
   type CartTrip,
+  type StoreOption,
 } from '@src/game/core/hex/delivery'
 import { recoverFish } from '@src/game/core/hex/fish'
-import { sameCoord, tileKey } from '@src/game/core/hex/coords'
+import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import {
   GATHER_SPECS,
   gatherResource,
@@ -25,7 +32,14 @@ import {
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
 import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/roads'
-import { storageTotal, storeResource } from '@src/game/core/resources'
+import {
+  addStock,
+  EMPTY_RESOURCES,
+  storageTotal,
+  storeResource,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import {
   idleVillagers,
   villagersAt,
@@ -310,10 +324,41 @@ export const gatherResources = System(
 )
 
 /**
- * 上交：生产建筑攒够一车就派车去基础营地，到了把这一车资源加进镇上仓储。
+ * 仓库登记：每座落下的仓库在仓储表里留一条空库存，建成后就能收货。
+ */
+export const registerWarehouses = System(
+  'Game/RegisterWarehouses',
+  {
+    resources: {
+      sites: readResource(Sites),
+      storage: writeResource(Storage),
+    },
+  },
+  ({ resources }) => {
+    const store = resources.storage.get()
+    const missing = resources.sites
+      .get()
+      .filter((site) => site.building === 'warehouse')
+      .filter(
+        (site) =>
+          !store.warehouses.some((warehouse) => sameCoord(warehouse.coord, site.coord)),
+      )
+    if (missing.length === 0) return
+    resources.storage.set({
+      ...store,
+      warehouses: [
+        ...store.warehouses,
+        ...missing.map((site) => ({ coord: site.coord, stock: EMPTY_RESOURCES })),
+      ],
+    })
+  },
+)
+
+/**
+ * 上交：生产建筑攒够一车就派车去最近的仓储（基础营地或仓库）。
  *
- * 三个时刻（出发 / 到营地 / 回到场里）都记在游戏秒上，画面按同一份时刻插值。
- * 发车时先扣场里的存量（记作在途），营地塞不下的部分在结算那一 tick 退回场里。
+ * 三个时刻（出发 / 到仓储 / 回到场里）都记在游戏秒上，画面按同一份时刻插值。
+ * 发车时先扣场里的存量（记作在途），仓储塞不下的部分在结算那一 tick 退回场里。
  */
 export const deliverResources = System(
   'Game/DeliverResources',
@@ -334,17 +379,40 @@ export const deliverResources = System(
     const store = resources.storage.get()
     const harvests = resources.harvests.get()
     const carts = resources.carts.get()
-    const base = sites.find(
-      (site) => site.building === 'base-camp' && stageAt(site, now) === 'finished',
-    )
+    const campSite = sites.find((site) => site.building === 'base-camp')
+    let camp = store.camp
+    let warehouses = store.warehouses
 
-    let stock = store.stock
     let past = store.past
     let sampledAt = store.sampledAt
-    // 趋势：每过一个游戏小时抄一份现量给「1 小时前 → 现在」用
+    /** 现在所有仓储的合计 */
+    const aggregate = (): ResourceStock =>
+      warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
+    // 趋势：每过一个游戏小时抄一份合计给「1 小时前 → 现在」用
     if (now - sampledAt >= STORAGE_TREND_GAME_SECONDS) {
-      past = stock
+      past = aggregate()
       sampledAt = now
+    }
+
+    /** 把一车放进目的地；交回塞不下的部分（目的地找不到时原样交回） */
+    const deposit = (dest: TileCoord, kind: ResourceKind, amount: number): number => {
+      if (campSite !== undefined && sameCoord(dest, campSite.coord)) {
+        const result = storeResource(camp, kind, amount, storageCapacityOf('base-camp') ?? 0)
+        camp = result.stock
+        return amount - result.accepted
+      }
+      const index = warehouses.findIndex((warehouse) => sameCoord(warehouse.coord, dest))
+      if (index < 0) return amount
+      const result = storeResource(
+        warehouses[index]!.stock,
+        kind,
+        amount,
+        storageCapacityOf('warehouse') ?? 0,
+      )
+      warehouses = warehouses.map((warehouse, at) =>
+        at === index ? { ...warehouse, stock: result.stock } : warehouse,
+      )
+      return amount - result.accepted
     }
 
     let nextHarvests = harvests
@@ -353,11 +421,9 @@ export const deliverResources = System(
     for (const trip of carts) {
       let settled = trip
       if (!trip.delivered && now >= trip.arriveAt) {
-        const result = storeResource(stock, trip.kind, trip.load, STORAGE_CAPACITY)
-        stock = result.stock
-        const leftover = trip.load - result.accepted
+        const leftover = deposit(trip.dest, trip.kind, trip.load)
         if (leftover > 0) {
-          // 营地塞不下：剩下的原样退回这座场里，不丢
+          // 仓储塞不下：剩下的原样退回这座场里，不丢
           nextHarvests = nextHarvests.map((harvest) =>
             sameCoord(harvest.camp, trip.camp)
               ? { ...harvest, stored: harvest.stored + leftover }
@@ -371,25 +437,42 @@ export const deliverResources = System(
       else cartsChanged = true
     }
 
+    // 收货候选：建成的营地与仓库，营地在前、仓库按建造先后
+    const options: StoreOption[] = []
+    for (const site of sites) {
+      if (stageAt(site, now) !== 'finished') continue
+      const capacity = storageCapacityOf(site.building)
+      if (capacity === null) continue
+      const stock =
+        site.building === 'base-camp'
+          ? camp
+          : warehouses.find((warehouse) => sameCoord(warehouse.coord, site.coord))?.stock
+      if (stock === undefined) continue
+      options.push({ coord: site.coord, capacity, total: storageTotal(stock) })
+    }
+
     const out = villagersOutAt(clockAt(now).hours)
-    if (base !== undefined && out) {
+    if (options.length > 0 && out) {
       const roads = resources.roads.get()
+      const tiles = resources.tiles.get()
       for (const harvest of nextHarvests) {
         const site = sites.find((camp) => sameCoord(camp.coord, harvest.camp))
         const spec = site === undefined ? undefined : GATHER_SPECS[site.building]
         if (spec === undefined) continue
         if (harvest.stored < CART_LOAD) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
-        if (storageTotal(stock) + CART_LOAD > STORAGE_CAPACITY) continue
         // 渔场立在水上：运距按岸边那格算
-        const tiles = resources.tiles.get()
         const from = accessTileOf(harvest.camp, site?.building ?? 'lumber-camp', tiles)
-        const to = accessTileOf(base.coord, 'base-camp', tiles)
-        const route = routeBetween(from, to, roads, tiles, false)
-        const edges = routeEdges(route, from, to)
+        const dest = pickStoreForCart(options, CART_LOAD, (to) => {
+          const route = routeBetween(from, to, roads, tiles, false)
+          return routeEdges(route, from, to)
+        })
+        if (dest === null) continue
+        const route = routeBetween(from, dest.coord, roads, tiles, false)
+        const edges = routeEdges(route, from, dest.coord)
         nextCarts = [
           ...nextCarts,
-          startCartTrip(harvest.camp, spec.resource, CART_LOAD, now, edges),
+          startCartTrip(harvest.camp, dest.coord, spec.resource, CART_LOAD, now, edges),
         ]
         nextHarvests = nextHarvests.map((state) =>
           sameCoord(state.camp, harvest.camp)
@@ -402,8 +485,13 @@ export const deliverResources = System(
 
     if (cartsChanged) resources.carts.set(nextCarts)
     if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
-    if (stock !== store.stock || past !== store.past || sampledAt !== store.sampledAt) {
-      resources.storage.set({ stock, past, sampledAt })
+    if (
+      camp !== store.camp ||
+      warehouses !== store.warehouses ||
+      past !== store.past ||
+      sampledAt !== store.sampledAt
+    ) {
+      resources.storage.set({ camp, warehouses, past, sampledAt })
     }
   },
 )
@@ -415,5 +503,6 @@ export const gameSchedule = schedule(
   growPopulation,
   assignJobs,
   gatherResources,
+  registerWarehouses,
   deliverResources,
 )

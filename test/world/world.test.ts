@@ -284,7 +284,7 @@ describe('游戏世界', () => {
     expect(harvested.storage.wood - woodBefore).toBeGreaterThan(0)
   })
 
-  it('攒满一车就送到营地：仓储加 20、场里扣 20，天黑不发车', () => {
+  it('攒满一车就送到营地：仓储加 10、场里扣 10，天黑不发车', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -320,7 +320,7 @@ describe('游戏世界', () => {
     const woodStart = world.view().storage.wood
     const storedStart = lumberOf(world.view()).harvest!.stored
 
-    // 白天一小时 1 点：攒到一车需要 20 小时，跨进夜里之后速率减半，给足两天
+    // 白天一小时 1 点：攒到一车需要 10 小时，跨进夜里之后速率减半，给足两天
     let delivered = false
     for (let hour = 0; hour < 60 && !delivered; hour++) {
       jumpTo(world.view().seconds + 3600)
@@ -330,11 +330,86 @@ describe('游戏世界', () => {
     // 发车立刻扣场里的存量
     expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + CART_LOAD)
 
-    // 车到营地：仓储 +20（一车），场里的车消失后还能再发
+    // 车到营地：仓储 +10（一车），场里的车消失后还能再发
     const trip = lumberOf(world.view()).cart!
     expect(trip.load).toBe(CART_LOAD)
     jumpTo(world.view().seconds + 6 * 3600)
     expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + CART_LOAD)
+  })
+
+  it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {
+    // seed 7：营地离伐木场很远，贴着伐木场放的仓库一定比营地近
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 7,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lumberSpot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: lumberSpot }
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const siteOf = (building: 'base-camp' | 'lumber-camp' | 'warehouse') =>
+      world.view().sites.find((site) => site.building === building)!
+    jumpTo(siteOf('lumber-camp').startedAt! + totalGameSecondsOf('lumber-camp'))
+    expect(siteOf('lumber-camp').stage).toBe('finished')
+
+    // 贴着伐木场放仓库：只要一个闲人，人没到岗先停在地基
+    const warehouseSpot = world
+      .view()
+      .grid.cells.find(
+        (cell) =>
+          hexDistance(cell, lumberSpot) === 1 &&
+          buildBlock('warehouse', cell, tiles, world.view().sites) === null,
+      )!
+    const jobsBefore = world.view().population.jobs
+    world.input.place = { building: 'warehouse', coord: warehouseSpot }
+    world.tick()
+    expect(world.view().population.jobs).toBe(jobsBefore + 1)
+    expect(siteOf('warehouse')).toMatchObject({ stage: 'foundation' })
+    expect(siteOf('warehouse').workers).toHaveLength(1)
+
+    jumpTo(siteOf('warehouse').startedAt! + totalGameSecondsOf('warehouse'))
+    expect(siteOf('warehouse').stage).toBe('finished')
+    const warehouseStore = () =>
+      world.view().stores.find((store) => sameCoord(store.coord, warehouseSpot))!
+    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 3000, total: 0 })
+    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(2000)
+
+    // 攒满一车：目的地是贴着伐木场的仓库，不是远处的营地
+    const lumberOf = () =>
+      world.view().sites.find((site) => site.building === 'lumber-camp')!
+    let trip = lumberOf().cart
+    for (let hour = 0; hour < 60 && trip === undefined; hour++) {
+      jumpTo(world.view().seconds + 3600)
+      trip = lumberOf().cart
+    }
+    expect(trip?.dest).toEqual(warehouseSpot)
+
+    // 到货：仓库那份 +10，营地的数不动
+    const campStock = world.view().stores.find((store) => sameCoord(store.coord, camp))!.stock
+    jumpTo(world.view().seconds + 6 * 3600)
+    expect(warehouseStore().stock.wood).toBeGreaterThanOrEqual(CART_LOAD)
+    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))!.stock).toEqual(
+      campStock,
+    )
   })
 
   it('采石场：派两个工人建成，采石头送进仓储的石头一栏', () => {

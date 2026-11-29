@@ -6,6 +6,7 @@
 import { Resource, Service } from '@src/ecs'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { GameSpeed } from '@src/game/core/gameTime'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
@@ -37,16 +38,26 @@ export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 /** 每座建成的生产建筑一条采集状态（伐木场 / 采石场） */
 export const Harvests = Resource<readonly SiteHarvest[]>()('Game/Harvests')
 
-/** 镇上仓储：现量 + 1 游戏小时前那一份（资源栏趋势）+ 上次采样时刻 */
-export interface StoreState {
+/** 一座仓库的存量 */
+export interface WarehouseStore {
+  readonly coord: TileCoord
   readonly stock: ResourceStock
+}
+
+/** 镇上仓储：营地一份 + 每座仓库一份 + 合计的 1 游戏小时前那一份 */
+export interface StoreState {
+  /** 基础营地那一份：开局就有 */
+  readonly camp: ResourceStock
+  /** 每座仓库一条，落下即登记 */
+  readonly warehouses: readonly WarehouseStore[]
+  /** 1 游戏小时前的合计（资源栏趋势） */
   readonly past: ResourceStock
   readonly sampledAt: number
 }
 
 export const Storage = Resource<StoreState>()('Game/Storage')
 
-/** 在途的运货推车：每座伐木场同时最多一趟 */
+/** 在途的运货推车：每座生产建筑同时最多一趟 */
 export const Carts = Resource<readonly CartTrip[]>()('Game/Carts')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */

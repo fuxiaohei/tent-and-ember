@@ -23,6 +23,7 @@ import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mapNameOf } from '@src/game/core/mapName'
 import {
+  RESOURCE_KINDS,
   resourceStockOf,
   type ResourceKind,
   type ResourceStock,
@@ -41,6 +42,7 @@ import {
   type GameDriver,
   type GameEvent,
   type SceneStats,
+  type StoreView,
   type TileSelection,
   type WorldView,
 } from '@src/game/driver'
@@ -142,9 +144,8 @@ export function HomeView() {
   let lastVillagers: readonly Villager[] | null = null
   /** 上一帧报给资源栏的仓储：变了才刷信号 */
   let lastStock: ResourceStock | null = null
-  /** 上一帧的木头 / 石头存量：涨了就是送车到了，在营地上方弹一条 */
-  let shownWood = 0
-  let shownStone = 0
+  /** 上一帧每座仓储的存量：哪一格涨了就是在那里卸了货 */
+  let lastStores: readonly StoreView[] = []
   /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
   const woodShown = new Map<string, number>()
   /** 用户点掉的满仓提示：这一座不再重挂（满仓不会自己变回去） */
@@ -231,29 +232,33 @@ export function HomeView() {
     if (view.speed !== speed()) setSpeed(view.speed)
   }
 
-  /** 仓储换了引用才刷；哪种资源涨了就是有车到了营地 */
+  /** 仓储换了引用才刷；哪座仓储涨了，就在它那一格上方弹一条 */
   const syncStorage = (view: WorldView): void => {
     if (view.storage === lastStock) return
     lastStock = view.storage
     setStock(view.storage)
     setPast(view.storagePast)
-    const grownWood = Math.round(view.storage.wood) - Math.round(shownWood)
-    const grownStone = Math.round(view.storage.stone) - Math.round(shownStone)
-    const camp = view.sites.find((site) => site.building === 'base-camp')
-    if ((grownWood > 0 || grownStone > 0) && camp !== undefined) {
-      const kind: ResourceKind = grownWood >= grownStone ? 'wood' : 'stone'
-      const amount = kind === 'wood' ? grownWood : grownStone
+    let grown: { store: StoreView; kind: ResourceKind; amount: number } | null = null
+    for (const store of view.stores) {
+      const before = lastStores.find((entry) => sameCoord(entry.coord, store.coord))
+      if (before === undefined) continue
+      for (const kind of RESOURCE_KINDS) {
+        const amount = Math.round(store.stock[kind]) - Math.round(before.stock[kind])
+        if (amount <= 0) continue
+        if (grown === null || amount > grown.amount) grown = { store, kind, amount }
+      }
+    }
+    if (grown !== null) {
       showBubble(
         'gather',
-        `+${amount}`,
-        strings.cart.deliveredAria(strings.resources.name[kind], amount),
-        camp.coord,
+        `+${grown.amount}`,
+        strings.cart.deliveredAria(strings.resources.name[grown.kind], grown.amount),
+        grown.store.coord,
         false,
-        kind,
+        grown.kind,
       )
     }
-    shownWood = view.storage.wood
-    shownStone = view.storage.stone
+    lastStores = view.stores
   }
 
   /** 人口与营地状态；人口跳上去的那一帧弹一条 */
@@ -403,8 +408,7 @@ export function HomeView() {
     setClock(initial.clock)
     setSpeed(initial.speed)
     lastStock = initial.storage
-    shownWood = initial.storage.wood
-    shownStone = initial.storage.stone
+    lastStores = initial.stores
     setStock(initial.storage)
     setPast(initial.storagePast)
     created.mount(container)

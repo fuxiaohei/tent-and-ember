@@ -42,14 +42,16 @@ export interface BuildSpec {
   readonly coverage?: number
   /** 动工所需工人数 */
   readonly jobs?: number
+  /** 建成后的仓储上限（四种资源合计）；没写的建筑不能收货 */
+  readonly storage?: number
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
-  'base-camp': { stageGameSeconds: 10 * 60 },
+  'base-camp': { stageGameSeconds: 10 * 60, storage: 2000 },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2 },
-  warehouse: { stageGameSeconds: 30 * 60 },
+  warehouse: { stageGameSeconds: 30 * 60, jobs: 1, storage: 3000 },
   residence: { stageGameSeconds: 30 * 60 },
 }
 
@@ -174,8 +176,5 @@ export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
 // —— 上交 ——
 
-/** 一车装多少点：场子存够这么多就派车送去营地（三座生产建筑共用） */
+/** 一车装多少点：场子存够这么多就派车送去仓储（三座生产建筑共用） */
 export const CART_LOAD = 10
-
-/** 镇上仓储的上限：四种资源合计 */
-export const STORAGE_CAPACITY = 2000
