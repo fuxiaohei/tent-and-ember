@@ -858,6 +858,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     if (walker !== undefined && walker.workplace === null) {
       // 刚从闲人转成工人：只补一把锤子，人不用重挂
       swapTool(walker, 'build')
+      // 还没出门就被派工：人还停在 spawn 的 (0,0)，先摆到营地门口再算上班路线
+      if (walker.mode === 'hidden') {
+        const start = doorPoint(walker, centerOf(coord))
+        walker.x = start.x
+        walker.z = start.z
+        walker.group.position.set(walker.x, 0, walker.z)
+      }
     } else if (walker === undefined) {
       walker = spawn(villager)
       swapTool(walker, 'build')
