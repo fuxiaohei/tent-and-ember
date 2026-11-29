@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILD_SPECS,
+  DEFAULT_RESOURCES,
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
   GAME_SECONDS_PER_REAL_SECOND,
@@ -55,6 +56,124 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().speed).toBe(2)
     expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 10 * 60 * 2)
+  })
+
+  it('人口每 6 小时吃一餐：食物和鱼从仓储扣，春天不烧木材', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+
+    // 每小时按 4 人 × 1/6 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
+    jumpTo(9 * 3600)
+    expect(world.view().meal.at).toBe(9 * 3600)
+    expect(world.view().meal.food).toBeCloseTo(4 / 6)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 6)
+
+    jumpTo(12 * 3600)
+    const fed = world.view()
+    expect(fed.meal.at).toBe(12 * 3600)
+    expect(fed.meal.food).toBeCloseTo(4 / 6)
+    expect(fed.storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
+    expect(fed.storage.wood).toBe(DEFAULT_RESOURCES.wood)
+
+    // 同一时刻再 tick 不重复扣
+    world.tick()
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
+
+    // 到 14:00 正好 6 小时，4 人一共吃掉 4 点，速度仍是每人 6 小时 1 点
+    jumpTo(14 * 3600)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4)
+  })
+
+  it('一次跨过多餐只按实际餐数结算，新餐点不补扣', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    world.input.realSeconds =
+      (START_GAME_SECONDS + DAY_GAME_SECONDS - world.view().seconds) /
+      (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    world.tick()
+
+    // 08:00 开局到次日 08:00：12 / 18 / 00 / 06 四餐
+    expect(world.view().meal).toMatchObject({
+      at: DAY_GAME_SECONDS + START_GAME_SECONDS,
+      unfed: 0,
+      cold: 0,
+    })
+    expect(world.view().meal.food).toBeCloseTo(4 / 6)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 16)
+  })
+
+  it('冬天餐点扣木材；春天餐点不扣', () => {
+    const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: winter + START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    world.input.realSeconds =
+      (winter + 12 * 3600 - world.view().seconds) /
+      (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    world.tick()
+    expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
+    expect(world.view().meal.wood).toBeCloseTo(4 / 6)
+    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 8 / 3)
+  })
+
+  it('仓储空时记缺口，不把人饿死也不出现负数', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+      resources: { wood: 0, stone: 0, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    world.input.realSeconds =
+      (12 * 3600 - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    world.tick()
+    expect(world.view().meal).toMatchObject({ food: 0, fish: 0 })
+    expect(world.view().meal.unfed).toBeCloseTo(4 / 6)
+    expect(world.view().storage).toMatchObject({ wood: 0, food: 0, fish: 0 })
   })
 
   it('时钟按 10 分钟整点展示，从 08:00 开局；非法或非正的现实时长不推进', () => {
@@ -268,6 +387,15 @@ describe('游戏世界', () => {
     expect(lumberOf(after).harvest?.stored).toBeCloseTo(1)
     expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
+
+    // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨
+    jumpTo(after.seconds + 3600)
+    const sampled = world.view()
+    jumpTo(sampled.seconds + 600)
+    const trending = world.view()
+    expect(trending.storage.wood).toBe(sampled.storage.wood)
+    expect(trending.resourceTotal.wood).toBeGreaterThan(sampled.resourceTotal.wood)
+    expect(trending.resourcePast.wood).toBeCloseTo(sampled.resourceTotal.wood)
 
     // 一直推：第一格先被采完，树消失；采到的木头陆续被车送进镇上仓储
     const woodBefore = world.view().storage.wood
@@ -681,7 +809,8 @@ describe('游戏世界', () => {
     }
     expect(delivered).toBe(true)
     jumpTo(world.view().seconds + 6 * 3600)
-    expect(world.view().storage.fish).toBeGreaterThanOrEqual(fishBefore + CART_LOAD)
+    // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死
+    expect(world.view().storage.fish).toBeGreaterThan(fishBefore)
     expect(world.view().storage.wood).toBe(woodBefore)
   })
 
@@ -790,7 +919,8 @@ describe('游戏世界', () => {
     expect(cart).toBe(true)
     const foodBefore = world.view().storage.food
     jumpTo(world.view().seconds + 8 * 3600)
-    expect(world.view().storage.food).toBeGreaterThanOrEqual(foodBefore + CART_LOAD)
+    // 这 8 小时里会吃掉一部分，只验证送货让食物栏净增
+    expect(world.view().storage.food).toBeGreaterThan(foodBefore)
   })
 
   it('渔场冬天冻住停工，春天解冻接着捞', () => {

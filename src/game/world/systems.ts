@@ -5,9 +5,12 @@ import { System, readResource, schedule, service, writeResource } from '@src/ecs
 import {
   CART_LOAD,
   GATHER_CAPACITY,
+  VILLAGER_MEAL_GAME_SECONDS,
+  VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
+import { consumeCycle, mealRng } from '@src/game/core/consumption'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
@@ -22,7 +25,7 @@ import { accessTileOf } from '@src/game/core/hex/coverage'
 import { advanceGameSeconds, calendarAt, clockAt } from '@src/game/core/gameTime'
 import {
   pickStoreForCart,
-  STORAGE_TREND_GAME_SECONDS,
+  RESOURCE_TREND_GAME_SECONDS,
   startCartTrip,
   type CartTrip,
   type StoreOption,
@@ -37,12 +40,14 @@ import {
 } from '@src/game/core/hex/harvest'
 import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/roads'
 import { isFrozenSeason } from '@src/game/core/season'
+import { totalHeldResources } from '@src/game/core/trend'
 import {
   addStock,
   EMPTY_RESOURCES,
   spendResources,
   storageTotal,
   storeResource,
+  type ResourceCost,
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
@@ -54,6 +59,7 @@ import {
 } from '@src/game/core/villagers'
 import {
   Carts,
+  Consumption,
   Fish,
   Grid,
   Plantations,
@@ -481,9 +487,12 @@ export const deliverResources = System(
     /** 现在所有仓储的合计 */
     const aggregate = (): ResourceStock =>
       warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
-    // 趋势：每过一个游戏小时抄一份合计给「1 小时前 → 现在」用
-    if (now - sampledAt >= STORAGE_TREND_GAME_SECONDS) {
-      past = aggregate()
+    /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
+    const held = (): ResourceStock =>
+      totalHeldResources(aggregate(), sites, harvests, farms, carts)
+    // 趋势：每过一个游戏小时抄一份持有合计给「1 小时前 → 现在」用
+    if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
+      past = held()
       sampledAt = now
     }
 
@@ -625,6 +634,90 @@ export const deliverResources = System(
   },
 )
 
+/**
+ * 人口消耗：每小时按 1/6 份/人结算一次，排在送货之后，同一 tick 到货的食物先入库。
+ *
+ * 食物 / 鱼按仓储余量加权抽；冬天另扣木材。库存不够就少扣、记缺口，不额外惩罚。
+ */
+export const consumeResources = System(
+  'Game/ConsumeResources',
+  {
+    resources: {
+      time: readResource(Time),
+      grid: readResource(Grid),
+      villagers: readResource(Villagers),
+      storage: writeResource(Storage),
+      consumption: writeResource(Consumption),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const state = resources.consumption.get()
+    const dueEnd =
+      Math.floor(now / VILLAGER_MEAL_SETTLE_GAME_SECONDS) * VILLAGER_MEAL_SETTLE_GAME_SECONDS
+    if (dueEnd <= state.lastMealAt) return
+
+    const store = resources.storage.get()
+    const people = resources.villagers.get().length
+    let aggregate = store.warehouses.reduce(
+      (total, warehouse) => addStock(total, warehouse.stock),
+      store.camp,
+    )
+    let last = state.last
+    let lastAt = state.lastMealAt
+    let eatenFood = 0
+    let eatenFish = 0
+    let eatenWood = 0
+
+    const share = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_MEAL_GAME_SECONDS
+    for (
+      let at = state.lastMealAt + VILLAGER_MEAL_SETTLE_GAME_SECONDS;
+      at <= dueEnd;
+      at += VILLAGER_MEAL_SETTLE_GAME_SECONDS
+    ) {
+      const winter = isFrozenSeason(calendarAt(at).season)
+      const result = consumeCycle(
+        aggregate,
+        people,
+        winter,
+        mealRng(resources.grid.get().seed, Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)),
+        share,
+      )
+      aggregate = result.stock
+      eatenFood += result.tally.food
+      eatenFish += result.tally.fish
+      eatenWood += result.tally.wood
+      last = { at, ...result.tally }
+      lastAt = at
+    }
+
+    const costs: ResourceCost[] = []
+    if (eatenFood > 0) costs.push({ kind: 'food', amount: eatenFood })
+    if (eatenFish > 0) costs.push({ kind: 'fish', amount: eatenFish })
+    if (eatenWood > 0) costs.push({ kind: 'wood', amount: eatenWood })
+    const paid =
+      costs.length === 0
+        ? null
+        : spendResources(
+            [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+            costs,
+          )
+    // 合计是按同一份库存扣出来的，付不起只可能是接线错了；先不推进，下一帧重试
+    if (costs.length > 0 && paid === null) return
+    if (paid !== null) {
+      resources.storage.set({
+        ...store,
+        camp: paid[0]!,
+        warehouses: store.warehouses.map((warehouse, index) => ({
+          ...warehouse,
+          stock: paid[index + 1]!,
+        })),
+      })
+    }
+    resources.consumption.set({ lastMealAt: lastAt, last })
+  },
+)
+
 export const gameSchedule = schedule(
   advanceTime,
   fishRecovery,
@@ -635,4 +728,5 @@ export const gameSchedule = schedule(
   gatherResources,
   registerWarehouses,
   deliverResources,
+  consumeResources,
 )

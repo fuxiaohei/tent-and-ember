@@ -650,6 +650,13 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* 缺粮 / 缺柴：和建造异常同一类，红字提醒 */
+.home_bubble-shortage {
+  border-color: #fecaca;
+  background: rgba(255, 247, 247, 0.96);
+  color: #b91c1c;
+}
+
 /* 底部居中的建造区：营地建成前是一张建造卡，建成后收成一条建造工具栏。
    与左下工具栏同一条底线；工具栏本身也做成和左侧一样高（44px）。 */
 .home_build {

@@ -32,7 +32,7 @@ src/
     │                           terrain（地形词汇）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / math / gameTime / dayPhase / construction / season / seed / mapName /
-    │                           resources / villagers / villagerAction / weather / farm
+    │                           resources / consumption / trend / villagers / villagerAction / weather / farm
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -88,8 +88,9 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 网格 / 地图：尺寸与种子在 `core/balance.ts`（`GRID_COLS` / `GRID_ROWS` / `DEFAULT_MAP_SEED`），`core/hex/grid.ts` 的 `GRID_FRAME`、`mapShape.ts` 的形状调参区与 `AREA_FRACTION`；`?seed=` 解析在 `core/seed.ts`。地图名字按种子抽取在 `core/mapName.ts`（词表固定 50 个，换名字就是词表改一行）。
 - 地形分布：石滩 / 湖的总格数、白地占比、每片林的大小在 `core/balance.ts`，半径与噪声等在 `core/hex/terrain.ts` 顶部调参区；地形颜色 `render/terrainPalette.ts`。
 - 时间 / 日历 / 昼夜：流速与日历数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
-- 资源：四项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 趋势 / 数值格式与 `?resource=` 覆盖在 `core/resources.ts`（趋势按 1 游戏小时前 → 现在的差值；数值文本最多 4 字符加一个小数点，`1200` 显示 `1.20K`），栏在 `pages/home/ResourceBar.tsx`，读世界快照里所有仓储的合计。
+- 资源：四项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 趋势 / 数值格式与 `?resource=` 覆盖在 `core/resources.ts`（趋势按 1 游戏小时前 → 现在的差值，比较 `core/trend.ts` 的持有量：仓储 + 生产建筑场内 + 未卸货车；数值文本在 1K 以下只显示整数（向下取整），1K 以上按千进档，`1200` 显示 `1.20K`），栏在 `pages/home/ResourceBar.tsx`，数字读世界快照里所有仓储的合计。
 - 人口：默认值在 `core/balance.ts`（`DEFAULT_POPULATION`，人口 / 已上工 / 岗位三个整数），栏在 `pages/home/PopulationBar.tsx`。
+- 人口消耗：`core/balance.ts` 的 `VILLAGER_MEAL_GAME_SECONDS` 是每人 1 点的间隔（6 游戏小时），`VILLAGER_MEAL_SETTLE_GAME_SECONDS` 是结算间隔（1 游戏小时，每次按 1/6 份/人扣）；食物 / 鱼的选择与每次计数在 `core/consumption.ts`（按仓储余量加权，随机序列由地图种子 + 结算时刻派生）；世界资源 `Consumption` 记上一次结算的整点与结果，`Game/ConsumeResources` 排在 `Game/DeliverResources` 之后，按小时逐次从营地 / 仓库扣，冬天额外扣木材；`WorldView.meal` 给营地气泡用。
 - 生产建筑采集：范围、选格、速率与采完换格在 `core/hex/harvest.ts`（按建筑查 `GATHER_SPECS`，伐木白天 1 小时 1 点、夜里 2 小时 1 点；场地容量 `GATHER_CAPACITY = 100`；`claimed` 传这一帧别座场子占着的格子，一格只归一座场子采），世界资源 `Harvests` 每座建成的生产建筑一条，系统 `Game/GatherResources` 在 `assignJobs` 之后跑，一份都没变就不写资源；采到的资源先在场里，进资源栏靠推车上交。地块卡的 `Inventory` / `Gathering`、`+4` 与满仓气泡在 `driver.ts` / `HomeView.tsx` / `TileInfoCard.tsx`，树消失走 `render/sceneProps.ts` 的 `setTrees`。
 - 居民：营地与居住营地各住 `VILLAGERS_PER_HOME` 个（`BuildSpec.housing`），建成时由 `Game/GrowPopulation` 按「地图种子 + 住址格」长出，id 顺延、名字全局不重（生成在 `core/villagers.ts`）；空位是每座住址周围走得过、没盖东西的邻格（`homeSpots`，按 `HomeSpots[]` 分组，人名单 / 建筑 / 格子表任一变了重算）。作息 08:00~18:00（`villagersOutAt`，快照里的 `villagersOut`）；出门 / 回家的落点在自己家门口：目标落进背面开口就从背面出来，其余走正门（`homeDoor(home, building)` 给门朝向），直线不穿帐篷。`Game/AssignJobs` 给有岗位的工地补闲人（`idleVillagers` 按 id 取），每人从自己的住址按路网算 `arriveAt`（上班赶路 2×，`VILLAGER_WORK_WALK_MULTIPLIER`）；满员才写 `startedAt`，先到的人先藏进工地等（快照里的 `working`）。施工班不受作息约束，建成进屋后不再出来。上班路线从脚下那一格沿自家外圈（`homeRingWalk`）绕到路网的第一格，不穿住址那一格。走位与姿态在 `render/sceneVillagers.ts`，不写世界。
 - 天气 / 云影 / 降水：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`render/precipitation.ts`。
@@ -116,7 +117,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   春天自动重新挑目标。鱼群恢复不受影响。
 - 生产建筑采集：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源种类、白夜速率、目标元素、每格产量、采完怎么抹掉），`Game/GatherResources` 对伐木场 / 采石场各跑一遍；采石场用 `tileStoneOf` / `withoutRocks`，砍树 vs 挥镐的动作与家伙在 `sceneVillagers` 里按建筑给；石头要能消失，`sceneProps.setRocks` 与 `setTrees` 同一套重建方式。
 - 种植园：`core/farm.ts` 管六格轮种（`FarmField` / `PlantationFarm`，18h 成熟、30~60 产量、08:00~18:00 3/h），世界资源 `Plantations` 每座一条，`Game/GrowPlantations` 在 `assignJobs` 之后跑；食物先进 `stored`（`GATHER_CAPACITY`），`Game/DeliverResources` 把种植园也接进同一套 `Carts`（`kind = 'food'`），第二个工人推车。冬天 `advanceFarm` 把成熟 / 在采的田冻成 harvested、未熟的停止生长；田格进 `WorldView.fieldSlots`，`placeBlock` 用 `field` / `no-fields` 拦建造。田的几何在 `render/sceneFields.ts`，四茬来自 `models/fields/registry.ts`；地块卡与 `TileSelection.field` 读 `FarmFieldView`。
-- 生产建筑上交：仓储 `Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 合计的 1 小时前那份 + 采样时刻，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到仓储 / 回场三个游戏秒时刻与 `dest`），`Game/RegisterWarehouses` 给刚落下的仓库补一条空库存，`Game/DeliverResources` 排在最末，用 `pickStoreForCart` 在营地与仓库里挑最近的、还装得下一车的一座；场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）。
+- 生产建筑上交：仓储 `Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 合计的 1 小时前那份 + 采样时刻，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到仓储 / 回场三个游戏秒时刻与 `dest`），`Game/RegisterWarehouses` 给刚落下的仓库补一条空库存，`Game/DeliverResources` 排在 `Game/ConsumeResources` 之前（到货先入库、再吃饭），用 `pickStoreForCart` 在营地与仓库里挑最近的、还装得下一车的一座；场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）。
 - 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。
 挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。

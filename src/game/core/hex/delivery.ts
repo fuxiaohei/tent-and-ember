@@ -57,8 +57,8 @@ export function pickStoreForCart(
   return picked
 }
 
-/** 仓储趋势的采样间隔：每过一个游戏小时把现量抄进 `past` */
-export const STORAGE_TREND_GAME_SECONDS = 60 * 60
+/** 资源趋势的采样间隔：每过一个游戏小时把持有量合计抄进 `past` */
+export const RESOURCE_TREND_GAME_SECONDS = 60 * 60
 
 /** 走一格要多少游戏秒：推车按闲逛的 1.5 倍速度走 */
 export function cartTravelSeconds(edges: number): number {

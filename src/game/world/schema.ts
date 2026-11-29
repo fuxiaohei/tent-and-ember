@@ -5,6 +5,7 @@
  */
 import { Resource, Service } from '@src/ecs'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
+import type { MealTally } from '@src/game/core/consumption'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
@@ -54,7 +55,7 @@ export interface StoreState {
   readonly camp: ResourceStock
   /** 每座仓库一条，落下即登记 */
   readonly warehouses: readonly WarehouseStore[]
-  /** 1 游戏小时前的合计（资源栏趋势） */
+  /** 1 游戏小时前的持有合计（仓储 + 场内 + 在途，资源栏趋势） */
   readonly past: ResourceStock
   readonly sampledAt: number
 }
@@ -63,6 +64,16 @@ export const Storage = Resource<StoreState>()('Game/Storage')
 
 /** 在途的运货推车：每座生产建筑同时最多一趟 */
 export const Carts = Resource<readonly CartTrip[]>()('Game/Carts')
+
+/** 人口消耗：上一次结算的整点与那一餐的结果 */
+export interface ConsumptionState {
+  /** 上一次已经结算过的 6 小时整点（游戏秒） */
+  readonly lastMealAt: number
+  /** 最近一餐的结果，给界面提示 */
+  readonly last: MealTally & { readonly at: number }
+}
+
+export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')

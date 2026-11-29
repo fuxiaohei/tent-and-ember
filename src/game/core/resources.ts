@@ -126,12 +126,12 @@ export function storeResource(
 export const FORMAT_UNITS = ['K', 'M', 'G', 'T', 'P'] as const
 
 /**
- * 资源数值文本：最多 4 个字符加一个小数点（5 个字符）。
- * `≤ 1000` 原样；`> 1000` 按千进档、小数点前 1–3 位、不足补零（`1200` → `1.20K`）；
- * 四舍五入后整数部分满 1000 就换下一档（`999999` → `1.00M`）。
+ * 资源数值文本：不超过 5 个字符。
+ * `≤ 1000` 只显示整数（向下取整）；`> 1000` 按千进档、小数点前 1–3 位、不足补零
+ * （`1200` → `1.20K`）；四舍五入后整数部分满 1000 就换下一档（`999999` → `1.00M`）。
  */
 export function formatResource(value: number): string {
-  if (value <= 1000) return String(value)
+  if (value <= 1000) return String(Math.floor(value))
   let scaled = value / 1000
   let index = 0
   while (scaled >= 1000 && index < FORMAT_UNITS.length - 1) {

@@ -165,6 +165,12 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 /** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
 export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
 
+/** 每人每 6 游戏小时吃 1 点食物；冬天同一节拍烧 1 点木材 */
+export const VILLAGER_MEAL_GAME_SECONDS = 6 * 3600
+
+/** 人口消耗的结算间隔：每一小时按 1/6 份/人扣，存量下降更连续 */
+export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
+
 // —— 伐木场采集 ——
 
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */

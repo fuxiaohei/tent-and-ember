@@ -84,6 +84,8 @@ describe('资源', () => {
 
   it('数值文本按千进位，且任意合法输入不超过 5 个字符', () => {
     expect(formatResource(20)).toBe('20')
+    expect(formatResource(99.333)).toBe('99')
+    expect(formatResource(0.04)).toBe('0')
     expect(formatResource(1000)).toBe('1000')
     expect(formatResource(1200)).toBe('1.20K')
     expect(formatResource(12000)).toBe('12.0K')
@@ -93,8 +95,8 @@ describe('资源', () => {
 
     // 任意合法输入：不超过 5 个字符、小数点最多一个
     const samples = [
-      0, 1001, 9999, 99950, 999499, 999949, 999999, 999999999, 999999999999,
-      Number.MAX_SAFE_INTEGER,
+      0, 0.04, 99.333, 999.96, 1001, 9999, 99950, 999499, 999949, 999999,
+      999999999, 999999999999, Number.MAX_SAFE_INTEGER,
     ]
     for (const value of samples) {
       const text = formatResource(value)

@@ -1,7 +1,8 @@
 /**
  * 时间栏下面的资源栏：木头 / 石头 / 食物 / 鱼，每段 图标 + 数值 + 趋势符号。
  *
- * 趋势按「1 游戏小时前 → 现在」判方向；资源还没有实际变化，两份传同一个值就是全平。
+ * 趋势按「1 游戏小时前 → 现在」的持有量判方向：仓储 + 场内 + 在途车，
+ * 所以装车 / 到货这类位置变化不会误报，生产一开始就能看到上升。
  */
 import type { JSX } from 'solid-js'
 import type { ResourceKind, ResourceStock, ResourceTrend } from '@src/game/core/resources'
@@ -11,10 +12,12 @@ import { IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface ResourceBarProps {
-  /** 现在的存量 */
+  /** 仓储里现在的存量：数字显示用 */
   readonly stock: ResourceStock
-  /** 1 游戏小时前的存量；资源还没开始变，与 stock 是同一份 */
+  /** 1 游戏小时前的持有合计 */
   readonly past: ResourceStock
+  /** 现在的持有合计：趋势的比较对象 */
+  readonly total: ResourceStock
 }
 
 function trendIcon(trend: ResourceTrend): JSX.Element {
@@ -32,10 +35,11 @@ function ResourceCell(props: {
   readonly kind: ResourceKind
   readonly stock: ResourceStock
   readonly past: ResourceStock
+  readonly total: ResourceStock
 }) {
   const name = strings.resources.name[props.kind]
   const value = (): string => formatResource(props.stock[props.kind])
-  const trend = (): ResourceTrend => trendOf(props.past[props.kind], props.stock[props.kind])
+  const trend = (): ResourceTrend => trendOf(props.past[props.kind], props.total[props.kind])
   return (
     <span
       class="home_res-item"
@@ -61,7 +65,12 @@ export function ResourceBar(props: ResourceBarProps) {
       {RESOURCE_KINDS.map((kind, index) => (
         <>
           {index > 0 ? <span class="home_sep" aria-hidden="true" /> : null}
-          <ResourceCell kind={kind} stock={props.stock} past={props.past} />
+          <ResourceCell
+            kind={kind}
+            stock={props.stock}
+            past={props.past}
+            total={props.total}
+          />
         </>
       ))}
     </div>

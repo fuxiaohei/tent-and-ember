@@ -60,7 +60,12 @@ import { IconAlert, IconPeople } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
-const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'full', 'stalled'])
+const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set([
+  'blocked',
+  'full',
+  'stalled',
+  'shortage',
+])
 
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
@@ -69,8 +74,8 @@ const BUBBLE_MS = 1800
 interface TileBubble {
   readonly id: number
   /** blocked = 不能建的原因；people = 人口；gather = 采到 / 送到资源；
-   *  full = 场子满仓；stalled = 工地没有工人 */
-  readonly kind: 'blocked' | 'people' | 'gather' | 'full' | 'stalled'
+   *  full = 场子满仓；stalled = 工地没有工人；shortage = 缺粮 / 缺柴 */
+  readonly kind: 'blocked' | 'people' | 'gather' | 'full' | 'stalled' | 'shortage'
   /** `gather` 那一条拉的是什么资源：决定图标 */
   readonly resource: ResourceKind
   /** 气泡里显示的文字；people 那一条是「+4」 */
@@ -135,6 +140,7 @@ export function HomeView() {
   const initialStock = resourceStockOf(query.get('resource'))
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   const [past, setPast] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
+  const [resourceTotal, setResourceTotal] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -142,6 +148,11 @@ export function HomeView() {
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
   let lastVillagers: readonly Villager[] | null = null
+  /** 上一帧的趋势快照 / 持有合计：引用变了才刷信号 */
+  let lastPast: ResourceStock | null = null
+  let lastTotal: ResourceStock | null = null
+  /** 上一餐已经提示过；同一餐不重复弹 */
+  let shownMealAt = -1
   /** 上一帧报给资源栏的仓储：变了才刷信号 */
   let lastStock: ResourceStock | null = null
   /** 上一帧每座仓储的存量：哪一格涨了就是在那里卸了货 */
@@ -232,12 +243,19 @@ export function HomeView() {
     if (view.speed !== speed()) setSpeed(view.speed)
   }
 
-  /** 仓储换了引用才刷；哪座仓储涨了，就在它那一格上方弹一条 */
+  /** 仓储数字 / 趋势快照 / 持有合计任一换了引用才刷；仓储涨了就在它上方弹一条 */
   const syncStorage = (view: WorldView): void => {
+    if (view.resourcePast !== lastPast) {
+      lastPast = view.resourcePast
+      setPast(view.resourcePast)
+    }
+    if (view.resourceTotal !== lastTotal) {
+      lastTotal = view.resourceTotal
+      setResourceTotal(view.resourceTotal)
+    }
     if (view.storage === lastStock) return
     lastStock = view.storage
     setStock(view.storage)
-    setPast(view.storagePast)
     let grown: { store: StoreView; kind: ResourceKind; amount: number } | null = null
     for (const store of view.stores) {
       const before = lastStores.find((entry) => sameCoord(entry.coord, store.coord))
@@ -285,6 +303,26 @@ export function HomeView() {
     shownPeople = pop.people
     const hasCamp = view.sites.some((site) => site.building === 'base-camp')
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
+  }
+
+  /** 最近一餐有缺口才弹：缺粮和缺柴合成一条，落在营地那一格 */
+  const syncMeal = (view: WorldView): void => {
+    const meal = view.meal
+    if (meal.at === shownMealAt) return
+    shownMealAt = meal.at
+    if (meal.unfed === 0 && meal.cold === 0) {
+      if (bubble()?.kind === 'shortage') setBubble(null)
+      return
+    }
+    const camp = view.sites.find((site) => site.building === 'base-camp')?.coord
+    if (camp === undefined) return
+    const text =
+      meal.unfed > 0 && meal.cold > 0
+        ? strings.consumption.noFoodOrWood
+        : meal.unfed > 0
+          ? strings.consumption.noFood
+          : strings.consumption.noWood
+    showBubble('shortage', text, text, camp)
   }
 
   /** 工地提示、采伐气泡与建造进度环 */
@@ -390,6 +428,7 @@ export function HomeView() {
     syncTime(view)
     syncStorage(view)
     syncPopulation(view)
+    syncMeal(view)
     syncSites(view)
     syncBubbleAnchor()
   }
@@ -409,8 +448,12 @@ export function HomeView() {
     setSpeed(initial.speed)
     lastStock = initial.storage
     lastStores = initial.stores
+    lastPast = initial.resourcePast
+    lastTotal = initial.resourceTotal
+    shownMealAt = initial.meal.at
     setStock(initial.storage)
-    setPast(initial.storagePast)
+    setPast(initial.resourcePast)
+    setResourceTotal(initial.resourceTotal)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || placing() === null) return
@@ -483,7 +526,7 @@ export function HomeView() {
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
         <TimeBar name={mapName} clock={clock()} calendar={date()} />
-        <ResourceBar stock={stock()} past={past()} />
+        <ResourceBar stock={stock()} past={past()} total={resourceTotal()} />
         <PopulationBar count={population()} />
         <HomeToolbar
           mode={mode()}
@@ -538,6 +581,7 @@ export function HomeView() {
               classList={{
                 'home_bubble-people': shown().kind === 'people',
                 'home_bubble-wood': shown().kind === 'gather' || shown().kind === 'full',
+                'home_bubble-shortage': shown().kind === 'shortage',
               }}
               style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
               role="status"
@@ -549,7 +593,8 @@ export function HomeView() {
                 when={
                   shown().kind === 'blocked' ||
                   shown().kind === 'full' ||
-                  shown().kind === 'stalled'
+                  shown().kind === 'stalled' ||
+                  shown().kind === 'shortage'
                 }
                 fallback={
                   shown().kind === 'gather' ? (

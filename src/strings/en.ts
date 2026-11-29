@@ -216,6 +216,13 @@ export const en = {
     jobsAria: (working: string, jobs: string) => `Jobs ${working} of ${jobs}`,
   },
 
+  /** 人口消耗短缺提示 */
+  consumption: {
+    noFood: 'No food',
+    noWood: 'No wood',
+    noFoodOrWood: 'No food or wood',
+  },
+
   /** 右下角地块信息卡：坐标 + 地形 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

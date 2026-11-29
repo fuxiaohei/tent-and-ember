@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
+  VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   type PopulationCount,
 } from '@src/game/core/balance'
 import {
@@ -32,6 +33,10 @@ import {
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
+import {
+  EMPTY_MEAL_TALLY,
+  type MealTally,
+} from '@src/game/core/consumption'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import {
@@ -46,6 +51,7 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
+import { totalHeldResources } from '@src/game/core/trend'
 import {
   addStock,
   storageTotal,
@@ -60,6 +66,7 @@ import {
 } from '@src/game/core/villagers'
 import {
   Carts,
+  Consumption,
   Fish,
   Grid,
   Harvests,
@@ -72,6 +79,7 @@ import {
   Tiles,
   Time,
   Villagers,
+  type ConsumptionState,
   type HostInputState,
   type StoreState,
 } from '@src/game/world/schema'
@@ -140,6 +148,11 @@ export interface SiteView extends BuildSite {
   readonly cart?: CartView
 }
 
+/** 人口消耗读值：最近一餐的时点与结果 */
+export interface MealView extends MealTally {
+  readonly at: number
+}
+
 /** 世界快照：HUD / 场景只读这一份 */
 export interface WorldView {
   /** 游戏总秒数 */
@@ -172,10 +185,14 @@ export interface WorldView {
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
   readonly villagersOut: boolean
-  /** 所有仓储的合计：资源栏用 */
+  /** 最近一餐吃了多少、缺多少；界面按它提示 */
+  readonly meal: MealView
+  /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
-  /** 1 游戏小时前的合计：资源栏趋势用 */
-  readonly storagePast: ResourceStock
+  /** 仓储 + 场内 + 在途：资源栏趋势的「现在」 */
+  readonly resourceTotal: ResourceStock
+  /** 1 游戏小时前的持有合计：资源栏趋势用 */
+  readonly resourcePast: ResourceStock
   /** 营地带工地就有一条，仓库落下就有一条 */
   readonly stores: readonly StoreView[]
 }
@@ -224,13 +241,17 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const tiles = buildTileMap(grid.frame, terrain, covers)
   const props = buildMapProps(terrain, grid.seed, covers)
   const fish = buildFish(terrain, grid.seed)
+  const startSeconds = options.startSeconds ?? 0
+  const lastMealAt =
+    Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
+    VILLAGER_MEAL_SETTLE_GAME_SECONDS
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
       [Tiles, tiles],
       [Props, props],
       [Fish, fish],
-      [Time, { seconds: options.startSeconds ?? 0, speed: DEFAULT_SPEED }],
+      [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
       [Sites, [] as readonly BuildSite[]],
       [Roads, [] as readonly RoadLink[]],
       [Harvests, [] as readonly SiteHarvest[]],
@@ -241,10 +262,17 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           camp: options.resources ?? DEFAULT_RESOURCES,
           warehouses: [],
           past: options.resources ?? DEFAULT_RESOURCES,
-          sampledAt: options.startSeconds ?? 0,
+          sampledAt: startSeconds,
         },
       ],
       [Carts, [] as readonly CartTrip[]],
+      [
+        Consumption,
+        {
+          lastMealAt,
+          last: { at: lastMealAt, ...EMPTY_MEAL_TALLY },
+        } satisfies ConsumptionState,
+      ],
       [Villagers, NO_VILLAGERS],
     ],
     services: [[HostInput, input]],
@@ -261,6 +289,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedVillagers: readonly Villager[] | null = null
   let cachedHarvests: readonly SiteHarvest[] | null = null
   let cachedStore: StoreState | null = null
+  let cachedConsumption: ConsumptionState | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedPlantations: readonly PlantationFarm[] | null = null
   let cachedFields: readonly FarmFieldView[] = []
@@ -330,6 +359,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const harvests = required(Harvests)
       const plantations = required(Plantations)
       const store = required(Storage)
+      const consumption = required(Consumption)
       const carts = required(Carts)
       if (
         cached !== null &&
@@ -345,6 +375,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedHarvests === harvests &&
         cachedPlantations === plantations &&
         cachedStore === store &&
+        cachedConsumption === consumption &&
         cachedCarts === carts
       )
         return cached
@@ -356,6 +387,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedFieldSlots = plantations.flatMap((farm) => farm.order)
       }
       cachedStore = store
+      cachedConsumption = consumption
       cachedCarts = carts
       const spotsStale =
         villagers !== cachedVillagers || sites !== cachedSites || tiles !== cachedSpotTiles
@@ -376,6 +408,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const clock = clockAt(time.seconds)
       const campSite = sites.find((site) => site.building === 'base-camp')
       const derivedStore = storeViewOf(store, campSite?.coord ?? null)
+      const resourceTotal = totalHeldResources(
+        derivedStore.storage,
+        sites,
+        harvests,
+        plantations,
+        carts,
+      )
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -427,8 +466,10 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },
         villagersOut: villagersOutAt(clock.hours),
+        meal: consumption.last,
         storage: derivedStore.storage,
-        storagePast: store.past,
+        resourceTotal,
+        resourcePast: store.past,
         stores: derivedStore.stores,
       }
       return cached
