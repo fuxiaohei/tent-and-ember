@@ -31,7 +31,7 @@
 1. 一句话：`type: 简短描述`，不写正文。
 2. 未明确指示不 commit / push。
 3. 日常提交落 `dev`；`main` 只在发布时快进。
-4. 发布由我明确说，先问我版本号。
+4. 发布由我明确说，流程见下方「发布流程」。
 
 ## Review
 
@@ -62,3 +62,22 @@
 6. 报告三段：实现了什么 / 发现了什么 / 修复了什么。
 
 这一版到此结束，不开下一版、不 push。
+
+## 发布流程（正式版本）
+
+触发：我说「可以发布正式版本」。发布即授权 commit / tag / push。
+
+1. 先问我版本号 `x.y.z`，tag 用 `v<版本号>`；plan 里的 `0.1.x` 不是发布号。
+2. 看上一个 tag 到 HEAD 的差异（没 tag 就从 `main` 起），写 3~5 条玩家能感知的 release note；有对应 plan 就补在文末。
+3. 改 `package.json` 和 `package-lock.json`（两处）的版本号。
+4. `npm run typecheck`、`npm test`、`npm run build` 三绿。
+5. 提交 `chore: 发布 v<版本号>`，打轻量 tag。
+6. 推送：
+   ```bash
+   git push origin dev
+   git checkout main && git merge --ff-only dev && git push origin main
+   git checkout dev
+   git push origin v<版本号>
+   ```
+   快进失败就停下问我。
+7. 确认 HEAD、`origin/dev`、`origin/main`、tag 是同一个 commit。
