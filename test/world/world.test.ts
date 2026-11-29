@@ -343,6 +343,8 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       seed: 7,
       startSeconds: START_GAME_SECONDS,
+      // 这一条验仓库路线，先把伐木场 + 仓库的钱备好
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -705,8 +707,73 @@ describe('游戏世界', () => {
     expect(world.view().sites).toHaveLength(1)
   })
 
+  it('建造从仓储扣费用：不够就不落、库存不动', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 1,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lumberSpot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: lumberSpot }
+    world.tick()
+    // 默认 60 木，伐木场扣 20
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().storage.wood).toBe(40)
+
+    // 采石场 50 木：不够就不落，资源原样
+    const quarrySpot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('quarry', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'quarry', coord: quarrySpot }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().storage.wood).toBe(40)
+  })
+
+  it('仓库要木 80 + 石 20：两种都够才落地，落地各扣', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 1,
+      startSeconds: START_GAME_SECONDS,
+      resources: { wood: 80, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+
+    const tiles = world.view().tiles
+    const warehouseSpot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('warehouse', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'warehouse', coord: warehouseSpot }
+    world.tick()
+    expect(world.view().sites).toHaveLength(2)
+    expect(world.view().storage).toMatchObject({ wood: 0, stone: 0 })
+  })
+
   it('第二座建筑落地时从营地铺一条土路过来，第一座不铺', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      // 这一条验铺路，给够伐木场 + 采石场的木头
+      resources: { wood: 200, stone: 0, food: 0, fish: 0 },
+    })
     const tiles = world.view().tiles
     const camp = world
       .view()

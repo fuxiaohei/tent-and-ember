@@ -6,9 +6,15 @@
  */
 import { For, Show, createSignal } from 'solid-js'
 import { BASE_CAMP_POPULATION } from '@src/game/core/balance'
-import { isPlaceable, jobSlotsOf, type PlaceableBuilding } from '@src/game/core/construction'
+import {
+  buildCostOf,
+  isPlaceable,
+  jobSlotsOf,
+  type PlaceableBuilding,
+} from '@src/game/core/construction'
 import { strings } from '@src/strings'
 import { IconHammer, IconPeople, IconWork } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
 import { BUILDING_MARKS, BaseCampMark, type MenuBuilding } from './BuildMarks'
 
 interface BuildDockProps {
@@ -93,6 +99,24 @@ export function BuildDock(props: BuildDockProps) {
                                   <span>{jobSlotsOf(id)}</span>
                                 </span>
                               </Show>
+                              <For each={buildCostOf(id)}>
+                                {(cost) => (
+                                  <span
+                                    class="home_build-cost"
+                                    title={strings.build.costAria(
+                                      strings.resources.name[cost.kind],
+                                      cost.amount,
+                                    )}
+                                    aria-label={strings.build.costAria(
+                                      strings.resources.name[cost.kind],
+                                      cost.amount,
+                                    )}
+                                  >
+                                    <ResourceIcon kind={cost.kind} size={16} />
+                                    <span>{cost.amount}</span>
+                                  </span>
+                                )}
+                              </For>
                             </span>
                           </button>
                         </>

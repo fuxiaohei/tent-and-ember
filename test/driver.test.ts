@@ -188,7 +188,7 @@ describe('游戏驱动层', () => {
       progress: 1,
       working: false,
     })
-    const campStock = { wood: 20, stone: 0, food: 100, fish: 0 }
+    const campStock = { wood: 60, stone: 0, food: 100, fish: 0 }
     const warehouseStock = { wood: 0, stone: 5, food: 0, fish: 3 }
     const view: SelectionView = {
       tiles,

@@ -18,6 +18,12 @@ import {
   type TileMap,
 } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
+import {
+  RESOURCE_KINDS,
+  canAfford,
+  type ResourceCost,
+  type ResourceStock,
+} from '@src/game/core/resources'
 
 /** 这一版能落地的六座：营地、伐木场、采石场、渔场、仓库、居住营地 */
 export const PLACEABLE_BUILDINGS = [
@@ -89,6 +95,9 @@ export type BuildBlock =
   | 'no-shore'
   | 'unreachable'
 
+/** 加上库存：地形 / 占用 / 可达都过了，还可能是钱不够 */
+export type PlaceBlock = BuildBlock | 'resources'
+
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
@@ -124,6 +133,29 @@ export function buildBlock(
   if (building === 'fishery' && shoreTiles(coord, tiles).length === 0) return 'no-shore'
   if (!reachableFromCamp(building, coord, tiles, sites)) return 'unreachable'
   return null
+}
+
+/** 这一座的建造费用；免费建筑交回空数组 */
+export function buildCostOf(building: PlaceableBuilding): readonly ResourceCost[] {
+  const cost = BUILD_SPECS[building].cost
+  if (cost === undefined) return []
+  return RESOURCE_KINDS.flatMap((kind) => {
+    const amount = cost[kind]
+    return amount === undefined ? [] : [{ kind, amount }]
+  })
+}
+
+/** 落位判定：先看地形 / 占用 / 可达，再看库存够不够付费用 */
+export function placeBlock(
+  building: PlaceableBuilding,
+  coord: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  stock: ResourceStock,
+): PlaceBlock | null {
+  const reason = buildBlock(building, coord, tiles, sites)
+  if (reason !== null) return reason
+  return canAfford(stock, buildCostOf(building)) ? null : 'resources'
 }
 
 /** 营地落成之后才有路可走：营地还没盖，这一条不拦。水上的渔场看岸边通不通 */

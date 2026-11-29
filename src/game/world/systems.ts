@@ -8,9 +8,10 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import {
-  buildBlock,
+  buildCostOf,
   coverageRadiusOf,
   jobSlotsOf,
+  placeBlock,
   stageAt,
   storageCapacityOf,
 } from '@src/game/core/construction'
@@ -35,6 +36,7 @@ import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/
 import {
   addStock,
   EMPTY_RESOURCES,
+  spendResources,
   storageTotal,
   storeResource,
   type ResourceKind,
@@ -89,8 +91,8 @@ export const advanceTime = System(
 /**
  * 落一座建筑：读完 `place` 就地清空；不能造就当没点。
  *
- * 规则在 `core/construction.ts`（`buildBlock`）：地、树石、占地，伐木场还要求挨着林子。
- * 阶段与进度不存，读模型按动工时刻现算。
+ * 规则在 `core/construction.ts`（`placeBlock`）：地、树石、占地、可达，最后看仓储够不够费用。
+ * 阶段与进度不存，读模型按动工时刻现算。落地时从仓储扣掉这一座的费用。
  *
  * 顺带铺路：从这一格往外接到最近的一格路或建筑上（第一座建筑没得接，不铺）。
  */
@@ -101,6 +103,7 @@ export const placeBuilding = System(
       tiles: readResource(Tiles),
       sites: writeResource(Sites),
       roads: writeResource(Roads),
+      storage: writeResource(Storage),
       time: readResource(Time),
     },
     services: { input: service(HostInput) },
@@ -110,8 +113,31 @@ export const placeBuilding = System(
     if (request === undefined) return
     services.input.place = undefined
     const sites = resources.sites.get()
-    if (buildBlock(request.building, request.coord, resources.tiles.get(), sites) !== null) {
+    const store = resources.storage.get()
+    const stock = store.warehouses.reduce(
+      (total, warehouse) => addStock(total, warehouse.stock),
+      store.camp,
+    )
+    if (
+      placeBlock(request.building, request.coord, resources.tiles.get(), sites, stock) !== null
+    ) {
       return
+    }
+    const cost = buildCostOf(request.building)
+    if (cost.length > 0) {
+      const paid = spendResources(
+        [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+        cost,
+      )
+      if (paid === null) return
+      resources.storage.set({
+        ...store,
+        camp: paid[0]!,
+        warehouses: store.warehouses.map((warehouse, index) => ({
+          ...warehouse,
+          stock: paid[index + 1]!,
+        })),
+      })
     }
     resources.sites.set([
       ...sites,

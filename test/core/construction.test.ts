@@ -4,6 +4,7 @@ import {
   SITE_STAGES,
   buildBlock,
   facingAt,
+  placeBlock,
   progressAt,
   stageAt,
   totalGameSecondsOf,
@@ -44,6 +45,31 @@ const site = (
 ): BuildSite => ({ building, coord, startedAt, workers: [] })
 
 describe('建造规则', () => {
+  it('落位先看地形，再看库存：费用不够是 resources，免费建筑空库存也能落', () => {
+    const tiles = tilesOf({ '2,1': FOREST, '3,1': LAKE })
+    const empty = { wood: 0, stone: 0, food: 0, fish: 0 }
+
+    // 地形原因优先于费用
+    const water = { col: 3, row: 1 }
+    expect(placeBlock('lumber-camp', water, tiles, [], { ...empty, wood: 1000 })).toBe('water')
+
+    // 伐木场 20 木
+    const flat = { col: 1, row: 1 }
+    expect(placeBlock('lumber-camp', flat, tiles, [], { ...empty, wood: 19 })).toBe('resources')
+    expect(placeBlock('lumber-camp', flat, tiles, [], { ...empty, wood: 20 })).toBeNull()
+
+    // 仓库要木 80 + 石 20，缺一种都不行
+    const free = { col: 1, row: 3 }
+    expect(placeBlock('warehouse', free, tiles, [], { ...empty, wood: 80 })).toBe('resources')
+    expect(
+      placeBlock('warehouse', free, tiles, [], { ...empty, wood: 80, stone: 20 }),
+    ).toBeNull()
+
+    // 营地与居住营地免费
+    expect(placeBlock('base-camp', flat, tiles, [], empty)).toBeNull()
+    expect(placeBlock('residence', free, tiles, [], empty)).toBeNull()
+  })
+
   it('空地上能落；水面、树林、石滩、图外与已占的格子各有原因', () => {
     const tiles = tilesOf({
       '1,1': FLAT,

@@ -5,7 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
-import type { BuildBlock, SiteStage } from '@src/game/core/construction'
+import type { PlaceBlock, SiteStage } from '@src/game/core/construction'
 import type { AssetGroupId, BuildingId, VillagerId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -101,6 +101,8 @@ export const en = {
     peopleAria: (count: number) => `Housing for ${count}`,
     /** 建造菜单里一座要几个工人：锤子图标旁的数字读屏名 */
     workersAria: (count: number) => `${count} workers`,
+    /** 建造菜单里一项费用：资源图标旁的数字读屏名，如 "Wood 20" */
+    costAria: (name: string, amount: number) => `${name} ${amount}`,
     /** 放置模式上方那条提示的前半句 */
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */
@@ -124,7 +126,7 @@ export const en = {
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
-    /** 不能落地的原因：键要覆盖所有 BuildBlock，漏一个类型检查就报错 */
+    /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
     blocked: {
       outside: 'Off the island',
       water: 'Water in the way',
@@ -136,7 +138,8 @@ export const en = {
       'not-lake': 'Needs lake water',
       'no-shore': 'Needs a shoreline',
       unreachable: 'No path from the camp',
-    } satisfies Record<BuildBlock, string>,
+      resources: 'Not enough resources',
+    } satisfies Record<PlaceBlock, string>,
   },
 
   /** 左上角时间栏：地图名字 + 时钟 + 日历 + 倍率 */

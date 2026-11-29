@@ -61,6 +61,43 @@ export function addStock(a: ResourceStock, b: ResourceStock): ResourceStock {
   }
 }
 
+/** 一份费用的一项：哪种资源、多少点 */
+export interface ResourceCost {
+  readonly kind: ResourceKind
+  readonly amount: number
+}
+
+/** 这份库存够不够付这份费用 */
+export function canAfford(stock: ResourceStock, cost: readonly ResourceCost[]): boolean {
+  return cost.every((item) => stock[item.kind] >= item.amount)
+}
+
+/**
+ * 从一组仓储里付一份费用：按传入顺序逐份扣，一项资源可以分在多处扣。
+ * 合计不够就交回 `null`，输入的库存不动。
+ */
+export function spendResources(
+  stocks: readonly ResourceStock[],
+  cost: readonly ResourceCost[],
+): readonly ResourceStock[] | null {
+  if (cost.length === 0) return stocks
+  const total = stocks.reduce((sum, stock) => addStock(sum, stock), EMPTY_RESOURCES)
+  if (!canAfford(total, cost)) return null
+
+  const left = cost.map((item) => ({ ...item }))
+  return stocks.map((stock) => {
+    let next: ResourceStock = stock
+    for (const item of left) {
+      if (item.amount <= 0) continue
+      const take = Math.min(item.amount, next[item.kind])
+      if (take <= 0) continue
+      next = { ...next, [item.kind]: next[item.kind] - take }
+      item.amount -= take
+    }
+    return next
+  })
+}
+
 /** 放一份资源进仓储的结果：放进去多少，剩下多少被容量夹掉 */
 export interface StoreResult {
   readonly stock: ResourceStock

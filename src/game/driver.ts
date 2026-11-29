@@ -11,10 +11,10 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import {
-  buildBlock,
   jobSlotsOf,
-  type BuildBlock,
+  placeBlock,
   type PlaceableBuilding,
+  type PlaceBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { sameCoord } from '@src/game/core/hex/coords'
@@ -99,7 +99,7 @@ export type GameEvent =
   /** 建筑落位成功：壳退出放置模式 */
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
-  | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: BuildBlock }
+  | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: PlaceBlock }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -327,9 +327,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   }
 
   /** 放置模式的判定只读当前快照：规则全在 `core/construction.ts` */
-  const blockAt = (building: PlaceableBuilding, coord: TileCoord): BuildBlock | null => {
+  const blockAt = (building: PlaceableBuilding, coord: TileCoord): PlaceBlock | null => {
     const view = world.view()
-    return buildBlock(building, coord, view.tiles, view.sites)
+    return placeBlock(building, coord, view.tiles, view.sites, view.storage)
   }
 
   /** 虚影上色只问能不能落；哪一座按当前放置状态 */

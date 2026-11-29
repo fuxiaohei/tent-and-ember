@@ -14,7 +14,7 @@
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import type { ResourceStock } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 10 分钟 ——
 
@@ -44,14 +44,21 @@ export interface BuildSpec {
   readonly jobs?: number
   /** 建成后的仓储上限（四种资源合计）；没写的建筑不能收货 */
   readonly storage?: number
+  /** 建造时一次性扣掉的资源；没写的建筑免费 */
+  readonly cost?: Readonly<Partial<Record<ResourceKind, number>>>
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'base-camp': { stageGameSeconds: 10 * 60, storage: 400 },
-  'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
-  quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
-  fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2 },
-  warehouse: { stageGameSeconds: 30 * 60, jobs: 1, storage: 600 },
+  'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
+  quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 50 } },
+  fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 40 } },
+  warehouse: {
+    stageGameSeconds: 30 * 60,
+    jobs: 1,
+    storage: 600,
+    cost: { wood: 80, stone: 20 },
+  },
   residence: { stageGameSeconds: 30 * 60 },
 }
 
@@ -116,7 +123,7 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
-export const DEFAULT_RESOURCES: ResourceStock = { wood: 20, stone: 0, food: 100, fish: 0 }
+export const DEFAULT_RESOURCES: ResourceStock = { wood: 60, stone: 0, food: 100, fish: 0 }
 
 /** 人口栏的三个数：人口 / 已上工 / 岗位 */
 export interface PopulationCount {

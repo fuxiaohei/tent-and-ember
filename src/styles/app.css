@@ -722,12 +722,26 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* 菜单卡片最下面一行：要几个工人。不用的那几张也占住这条高度，卡片才对得齐 */
+/* 菜单卡片最下面一行：要几个工人 + 建造费用；不用的那几张也占住这条高度，卡片才对得齐 */
 .home_build-workers {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   min-height: 16px;
+}
+
+/* 一项建造费用：资源图标 + 数量，和工人数同一档字号 */
+.home_build-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #71717a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* 放置模式的提示：一条轻胶囊，浮在卡片上方 */
