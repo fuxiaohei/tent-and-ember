@@ -6,8 +6,15 @@
  */
 import type { BufferGeometry } from 'three/webgpu'
 import { PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushSlab } from '@src/game/models/kit/primitives'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import {
+  pushBeam,
+  pushDisc,
+  pushPebble,
+  pushRingBand,
+  pushSlab,
+} from '@src/game/models/kit/primitives'
+import { quadSide } from '@src/game/models/kit/light'
+import { TAU, buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 
 export function buildVillagerTool(action: VillagerAction): BufferGeometry | null {
@@ -41,6 +48,38 @@ export function buildVillagerTool(action: VillagerAction): BufferGeometry | null
       pushBeam(positions, colors, [0, -0.06, 0.012], [0.012, -0.44, 0.024], 0.006, PALETTE.bark, 5)
       pushBeam(positions, colors, [0, -0.06, 0.012], [0, -0.11, 0.015], 0.01, PALETTE.door, 5)
       pushSlab(positions, colors, [0.012, -0.446, 0.024], [0.018, 0.018, 0.018], 0, PALETTE.flag)
+      break
+    }
+    case 'harvest': {
+      // 莓篓：下窄上宽的八边小篓，口沿一圈压边、柄收到手心，里面露两粒红果
+      const sides = 8
+      const top = -0.1
+      const bottom = -0.172
+      const z = 0.03
+      const ring = (radius: number, y: number, index: number): Vec3 => {
+        const angle = (index / sides) * TAU
+        return [Math.cos(angle) * radius, y, z + Math.sin(angle) * radius]
+      }
+      for (let index = 0; index < sides; index++) {
+        const angle = ((index + 0.5) / sides) * TAU
+        quadSide(
+          positions,
+          colors,
+          ring(0.024, bottom, index),
+          ring(0.024, bottom, index + 1),
+          ring(0.036, top, index + 1),
+          ring(0.036, top, index),
+          PALETTE.endGrain,
+          1,
+          [Math.cos(angle), 0.25, Math.sin(angle)],
+        )
+      }
+      pushDisc(positions, colors, 0, z, 0.024, sides, bottom, PALETTE.woodDark, 0.85, 3)
+      pushRingBand(positions, colors, 0, z, 0.03, 0.038, top + 0.002, sides, PALETTE.woodDark)
+      pushBeam(positions, colors, [-0.036, top, z], [0, -0.078, z], 0.004, PALETTE.rope, 4)
+      pushBeam(positions, colors, [0.036, top, z], [0, -0.078, z], 0.004, PALETTE.rope, 4)
+      pushPebble(positions, colors, -0.013, z + 0.006, 0.013, 0.011, PALETTE.fruit, top + 0.002)
+      pushPebble(positions, colors, 0.012, z - 0.004, 0.012, 0.01, PALETTE.fruitDark, top + 0.002)
       break
     }
     case 'build': {

@@ -115,7 +115,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 生产建筑采集：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源种类、白夜速率、目标元素、每格产量、采完怎么抹掉），`Game/GatherResources` 对伐木场 / 采石场各跑一遍；采石场用 `tileStoneOf` / `withoutRocks`，砍树 vs 挥镐的动作与家伙在 `sceneVillagers` 里按建筑给；石头要能消失，`sceneProps.setRocks` 与 `setTrees` 同一套重建方式。
 - 生产建筑上交：仓储 `Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 合计的 1 小时前那份 + 采样时刻，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、在途车 `Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到仓储 / 回场三个游戏秒时刻与 `dest`），`Game/RegisterWarehouses` 给刚落下的仓库补一条空库存，`Game/DeliverResources` 排在最末，用 `pickStoreForCart` 在营地与仓库里挑最近的、还装得下一车的一座；场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）。
 - 伐木场砍树动画：建成的场子白天只在场的采集格（`SiteView.harvest.target`）边留一个工人（`core/villagers.ts` 的 `harvestVillager` 派人、`harvestSpot` 对着最靠镜头的那棵树站），状态机是 `render/sceneVillagers.ts` 的 `toChop` / `chop`；只做动画，采集速率与库存全在 `core/hex/harvest.ts`。
-挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 建造七个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。
+挂载与动作姿态 `render/villagerMount.ts`（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八个动作，工具挂右手小臂）；素材页样张在 `core/hex/specimens.ts` 的 `buildVillagerSpecimens`，一个动作一张，推车那张只站一个人。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 - 素材样张：`core/hex/specimens.ts`；1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`；视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。

@@ -2,7 +2,7 @@
  * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵关节树，
  * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走。
  *
- * 七个动作（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
+ * 八个动作（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
  * 同一秒数 → 同一姿态，四宫格共用一份节奏。手上的家伙（`models/villager/villagerTool.ts`）
  * 挂在右手小臂上，跟着手臂一起抬落；推车（`models/villager/villagerCart.ts`）挂在脚下，
  * 把手落在两手之间。
@@ -253,6 +253,25 @@ export function mountVillager(
         head.rotation.y = breathe * 0.12
         legL.rotation.x = -0.07
         legR.rotation.x = 0.07
+        return
+      }
+
+      if (action === 'harvest') {
+        // 右手拎着莓篓垂在身前，左手探进叶丛里一摘一放；头跟着看、上身微微前探
+        const pick = beat(seconds, 1.9)
+        armR.rotation.x = -0.3
+        armR.rotation.z = -0.12
+        foreArmR.rotation.x = -0.2
+        armL.rotation.x = -0.72 - pick * 0.32
+        armL.rotation.z = 0.2
+        foreArmL.rotation.x = -0.4 - pick * 0.28
+        chest.rotation.x = 0.17 + pick * 0.05
+        chest.rotation.y = -0.07 + pick * 0.1
+        head.rotation.x = 0.28
+        head.rotation.y = -0.1 + pick * 0.05
+        hips.position.y = hipsY - pick * 0.008
+        legL.rotation.x = -0.09
+        legR.rotation.x = 0.09
         return
       }
 

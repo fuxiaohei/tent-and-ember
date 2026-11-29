@@ -327,6 +327,7 @@ export const en = {
       'villagers-chop': 'Chopping wood',
       'villagers-quarry': 'Quarrying',
       'villagers-fish': 'Fishing',
+      'villagers-harvest': 'Picking berries',
       'villagers-build': 'Building',
     } satisfies Record<VillagerId, string>,
     /** 村民样张副行：一格里站了几个人 */

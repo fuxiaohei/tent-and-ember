@@ -99,6 +99,7 @@ export type VillagerId =
   | 'villagers-chop'
   | 'villagers-quarry'
   | 'villagers-fish'
+  | 'villagers-harvest'
   | 'villagers-build'
 
 /** 一张村民样张：一格里站一小群人，每人按自己的种子抽一套行头，一起做同一个动作 */
@@ -242,6 +243,7 @@ export function buildVillagerSpecimens(): VillagerSpecimen[] {
       seeds: VILLAGER_SEEDS,
     },
     { kind: 'villager', id: 'villagers-fish', terrain: 'gravel', action: 'fish', seeds: VILLAGER_SEEDS },
+    { kind: 'villager', id: 'villagers-harvest', terrain: 'meadow', action: 'harvest', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-build', terrain: 'grass', action: 'build', seeds: VILLAGER_SEEDS },
   ]
 }
