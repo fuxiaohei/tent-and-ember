@@ -890,11 +890,20 @@ describe('游戏世界', () => {
     expect(world.view().fields).toHaveLength(1)
     const first = world.view().fields[0]!
     expect(first.stage).toBe('sown')
+    expect(first.progress).toBe(0)
 
     // 田格不能再落建筑
     world.input.place = { building: 'residence', coord: first.coord }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
+
+    // 成熟：进度到 1
+    jumpTo(world.view().seconds + 24 * 3600)
+    const ripe = world.view().fields.find(
+      (field) => field.coord.col === first.coord.col && field.coord.row === first.coord.row,
+    )!
+    expect(ripe.stage).toBe('ripe')
+    expect(ripe.progress).toBe(1)
 
     // 入冬：成熟 / 在采的田枯萎，田里归 0
     jumpTo(3 * season)

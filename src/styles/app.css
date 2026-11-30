@@ -519,6 +519,22 @@ button {
   align-items: center;
 }
 
+/* 田的生长进度：Crop 行下面一根细条，成熟后不画 */
+.home_tile-cropbar {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: #e8e8e8;
+  overflow: hidden;
+}
+
+.home_tile-cropfill {
+  height: 100%;
+  border-radius: 3px;
+  background: #7fae50;
+  transition: width 0.2s linear;
+}
+
 .home_tile-res {
   display: inline-flex;
   align-items: center;

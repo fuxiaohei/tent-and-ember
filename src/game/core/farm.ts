@@ -69,6 +69,8 @@ export interface FarmFieldView {
   readonly home: TileCoord
   readonly crop: 'berry'
   readonly stage: CropStage
+  /** 长到熟的进度 0~1 */
+  readonly progress: number
   readonly yield: number
   readonly collected: number
   readonly remaining: number
@@ -97,6 +99,11 @@ export function fieldStageOf(field: FarmField): CropStage | null {
 export function fieldRemainingOf(field: FarmField): number {
   if (field.plantedAt === null || field.harvestedAt !== null) return 0
   return Math.max(0, field.yield - field.collected)
+}
+
+/** 田长到熟的进度 0~1：从种下算起，熟了封顶 */
+export function fieldProgressOf(field: FarmField): number {
+  return Math.min(1, field.grownSeconds / BERRY_GROW_GAME_SECONDS)
 }
 
 /** 一座种植园能种的邻格：走得过、没树石、没建筑、没别家田 */
@@ -428,6 +435,7 @@ export function farmFieldViews(
         home: farm.coord,
         crop: 'berry',
         stage,
+        progress: fieldProgressOf(field),
         yield: field.yield,
         collected: Math.floor(field.collected),
         remaining: Math.ceil(fieldRemainingOf(field)),

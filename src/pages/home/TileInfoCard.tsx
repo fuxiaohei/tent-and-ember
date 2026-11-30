@@ -65,6 +65,7 @@ interface TileInfoProps {
   /** 这一格上的莓果田 */
   readonly field?: {
     readonly stage: CropStage
+    readonly progress: number
     readonly remaining: number
     readonly harvesting: boolean
   }
@@ -122,15 +123,25 @@ export function TileInfoCard(props: TileInfoProps) {
       </Show>
       <Show when={props.field}>
         {(field) => (
-          <div class="home_tile-row">
-            <span class="home_tile-key">{strings.tile.crop}</span>
-            <span class="home_tile-value">
-              {strings.tile.cropValue(
-                strings.assets.crop.name[field().stage],
-                field().remaining,
-              )}
-            </span>
-          </div>
+          <>
+            <div class="home_tile-row">
+              <span class="home_tile-key">{strings.tile.crop}</span>
+              <span class="home_tile-value">
+                {strings.tile.cropValue(
+                  strings.assets.crop.name[field().stage],
+                  field().remaining,
+                )}
+              </span>
+            </div>
+            <Show when={field().stage === 'sown' || field().stage === 'growing'}>
+              <div class="home_tile-cropbar" aria-hidden="true">
+                <div
+                  class="home_tile-cropfill"
+                  style={{ width: `${Math.round(field().progress * 100)}%` }}
+                />
+              </div>
+            </Show>
+          </>
         )}
       </Show>
       <Show when={props.job}>

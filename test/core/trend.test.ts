@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { BERRY_GROW_GAME_SECONDS } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
-import type { PlantationFarm } from '@src/game/core/farm'
+import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
@@ -32,10 +33,10 @@ const cart = (kind: CartTrip['kind'], load: number, delivered: boolean): CartTri
   backAt: 2,
   delivered,
 })
-const farm = (stored: number): PlantationFarm => ({
+const farm = (stored: number, fields: readonly FarmField[] = []): PlantationFarm => ({
   coord: at(5, 5),
   order: [],
-  fields: [],
+  fields,
   nextIndex: 0,
   plantSeq: 0,
   stored,
@@ -67,6 +68,34 @@ describe('资源趋势持有量', () => {
     )
 
     expect(total).toEqual({ wood: 22, stone: 5, food: 13, fish: 13 })
+  })
+
+  it('成熟田里没采的产量算进持有量；采进库存、采完都不重复算', () => {
+    const storage: ResourceStock = { wood: 0, stone: 0, food: 0, fish: 0 }
+    const field = (over: Partial<FarmField>): FarmField => ({
+      coord: at(6, 6),
+      home: at(5, 5),
+      plantedAt: 0,
+      yield: 60,
+      grownSeconds: BERRY_GROW_GAME_SECONDS,
+      ripenedAt: null,
+      harvestedAt: null,
+      collected: 0,
+      ...over,
+    })
+    // 还在长的不计入
+    const growing = totalHeldResources(storage, [], [], [farm(0, [field({ grownSeconds: 100 })])], [])
+    expect(growing.food).toBe(0)
+    // 熟了的剩余整份计入；采进种植园库存后改记库存，合计不动
+    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], []).food).toBe(60)
+    expect(
+      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], []).food,
+    ).toBe(60)
+    // 采完的田不再算，产量都在库存里
+    expect(
+      totalHeldResources(storage, [], [], [farm(60, [field({ collected: 60, harvestedAt: 3600 })])], [])
+        .food,
+    ).toBe(60)
   })
 
   it('没有生产设施时与仓储合计一致', () => {

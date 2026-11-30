@@ -78,9 +78,10 @@ export interface TileSelection {
     readonly capacity: number
     readonly full: boolean
   }
-  /** 这一格是莓果田：哪一茬、还剩多少 */
+  /** 这一格是莓果田：哪一茬、长到熟的进度、还剩多少 */
   readonly field?: {
     readonly stage: CropStage
+    readonly progress: number
     readonly remaining: number
     readonly harvesting: boolean
   }
@@ -228,6 +229,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : {
           field: {
             stage: field.stage,
+            progress: field.progress,
             remaining: field.remaining,
             harvesting: field.harvesting,
           },

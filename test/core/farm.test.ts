@@ -13,6 +13,7 @@ import {
   farmFieldViews,
   farmWorkSecondsBetween,
   fieldRemainingOf,
+  fieldProgressOf,
   fieldStageOf,
   type PlantationFarm,
 } from '@src/game/core/farm'
@@ -39,6 +40,20 @@ describe('种植园莓果田', () => {
     const next = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
     expect(next.fields.filter((field) => fieldStageOf(field) === 'ripe')).toHaveLength(1)
     expect(next.fields.filter((field) => field.plantedAt !== null)).toHaveLength(2)
+  })
+
+  it('生长进度从种下长到熟，熟了封顶 1', () => {
+    let farm = freshFarm()
+    const coord = farm.fields.find((field) => field.plantedAt !== null)!.coord
+    const progressOf = (state: PlantationFarm) =>
+      fieldProgressOf(
+        state.fields.find((field) => field.coord.col === coord.col && field.coord.row === coord.row)!,
+      )
+    expect(progressOf(farm)).toBe(0)
+    farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS / 2, SEED, false)
+    expect(progressOf(farm)).toBeCloseTo(0.5)
+    farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
+    expect(progressOf(farm)).toBe(1)
   })
 
   it('08:00~18:00 才采，4 食物 / 小时先进场地库存', () => {
