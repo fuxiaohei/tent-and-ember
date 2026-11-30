@@ -6,7 +6,7 @@ import {
   serializeSave,
   type GameSave,
 } from '@src/game/core/save'
-import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import { EMPTY_RESOURCES, FLAT_TRENDS } from '@src/game/core/resources'
 
 function fixtureSave(): GameSave {
   return {
@@ -21,7 +21,7 @@ function fixtureSave(): GameSave {
     roads: [],
     harvests: [],
     plantations: [],
-    storage: { camp: EMPTY_RESOURCES, warehouses: [], past: EMPTY_RESOURCES, sampledAt: 0 },
+    storage: { camp: EMPTY_RESOURCES, warehouses: [], past: EMPTY_RESOURCES, sampledAt: 0, trends: FLAT_TRENDS },
     carts: [],
     consumption: { lastMealAt: 0, last: { at: 0, food: 0, fish: 0, wood: 0, unfed: 0, cold: 0 } },
     villagers: [],

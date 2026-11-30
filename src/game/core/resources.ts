@@ -19,14 +19,41 @@ export const EMPTY_RESOURCES: ResourceStock = { wood: 0, stone: 0, food: 0, fish
 /** 趋势方向 */
 export type ResourceTrend = 'up' | 'down' | 'flat'
 
+/** 一项资源的趋势状态:显示的方向 + 正在等第二个采样确认的反向 */
+export interface TrendState {
+  readonly shown: ResourceTrend
+  readonly pending: ResourceTrend | null
+}
+
+/** 全部资源的趋势状态表 */
+export type TrendStates = Readonly<Record<ResourceKind, TrendState>>
+
+/** 平:开局与死区里都是它 */
+export const FLAT_TREND: TrendState = { shown: 'flat', pending: null }
+
+/** 全部资源的平趋势 */
+export const FLAT_TRENDS: TrendStates = {
+  wood: FLAT_TREND,
+  stone: FLAT_TREND,
+  food: FLAT_TREND,
+  fish: FLAT_TREND,
+}
+
+/** 趋势死区:差值绝对值不到半点就当平,产量的零头不算方向 */
+export const TREND_DEADBAND = 0.5
+
 /**
- * 趋势：按「1 游戏小时前 → 现在」的差值判方向，差值 0 是平。
- * 资源还没有实际变化，两份传同一个值就是全平。
+ * 趋势:按「1 游戏小时前 → 现在」的持有量差值判方向。
+ * 差值进死区就归平;方向要连续两个采样同向才翻,一次反向先按兵不动。
  */
-export function trendOf(before: number, after: number): ResourceTrend {
-  if (after > before) return 'up'
-  if (after < before) return 'down'
-  return 'flat'
+export function trendStep(state: TrendState, before: number, after: number): TrendState {
+  const delta = after - before
+  if (Math.abs(delta) < TREND_DEADBAND) return FLAT_TREND
+  const candidate: ResourceTrend = delta > 0 ? 'up' : 'down'
+  if (candidate === state.shown || state.pending === candidate) {
+    return { shown: candidate, pending: null }
+  }
+  return { shown: state.shown, pending: candidate }
 }
 
 /**

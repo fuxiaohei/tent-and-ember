@@ -24,8 +24,10 @@ import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import {
   RESOURCE_KINDS,
   resourceStockOf,
+  FLAT_TRENDS,
   type ResourceKind,
   type ResourceStock,
+  type TrendStates,
 } from '@src/game/core/resources'
 import {
   DEFAULT_SEASON,
@@ -159,8 +161,7 @@ export function HomeView(props: HomeViewProps) {
   let flashTimer = 0
   let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
-  const [past, setPast] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
-  const [resourceTotal, setResourceTotal] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
+  const [trends, setTrends] = createSignal<TrendStates>(FLAT_TRENDS)
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
@@ -168,9 +169,8 @@ export function HomeView(props: HomeViewProps) {
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
   let lastVillagers: readonly Villager[] | null = null
-  /** 上一帧的趋势快照 / 持有合计：引用变了才刷信号 */
-  let lastPast: ResourceStock | null = null
-  let lastTotal: ResourceStock | null = null
+  /** 上一帧的趋势状态：引用变了才刷信号 */
+  let lastTrends: TrendStates | null = null
   /** 上一餐已经提示过；同一餐不重复弹 */
   let shownMealAt = -1
   /** 上一帧报给资源栏的仓储：变了才刷信号 */
@@ -271,15 +271,11 @@ export function HomeView(props: HomeViewProps) {
     if (view.speed !== speed()) setSpeed(view.speed)
   }
 
-  /** 仓储数字 / 趋势快照 / 持有合计任一换了引用才刷；仓储涨了就在它上方弹一条 */
+  /** 仓储数字 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
   const syncStorage = (view: WorldView): void => {
-    if (view.resourcePast !== lastPast) {
-      lastPast = view.resourcePast
-      setPast(view.resourcePast)
-    }
-    if (view.resourceTotal !== lastTotal) {
-      lastTotal = view.resourceTotal
-      setResourceTotal(view.resourceTotal)
+    if (view.resourceTrends !== lastTrends) {
+      lastTrends = view.resourceTrends
+      setTrends(view.resourceTrends)
     }
     if (view.storage === lastStock) return
     lastStock = view.storage
@@ -479,12 +475,10 @@ export function HomeView(props: HomeViewProps) {
     setSpeed(initial.speed)
     lastStock = initial.storage
     lastStores = initial.stores
-    lastPast = initial.resourcePast
-    lastTotal = initial.resourceTotal
+    lastTrends = initial.resourceTrends
     shownMealAt = initial.meal.at
     setStock(initial.storage)
-    setPast(initial.resourcePast)
-    setResourceTotal(initial.resourceTotal)
+    setTrends(initial.resourceTrends)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
@@ -600,7 +594,7 @@ export function HomeView(props: HomeViewProps) {
           onSave={handleSave}
           onLoad={() => setLoadOpen(true)}
         />
-        <ResourceBar stock={stock()} past={past()} total={resourceTotal()} />
+        <ResourceBar stock={stock()} trends={trends()} />
         <PopulationBar count={population()} />
         <HomeToolbar
           mode={mode()}

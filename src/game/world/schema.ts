@@ -16,7 +16,7 @@ import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import type { ResourceStock } from '@src/game/core/resources'
+import type { ResourceStock, TrendStates } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
@@ -55,9 +55,11 @@ export interface StoreState {
   readonly camp: ResourceStock
   /** 每座仓库一条，落下即登记 */
   readonly warehouses: readonly WarehouseStore[]
-  /** 1 游戏小时前的持有合计（仓储 + 场内 + 在途，资源栏趋势） */
+  /** 1 游戏小时前的持有合计(仓储 + 场内 + 在途,资源栏趋势) */
   readonly past: ResourceStock
   readonly sampledAt: number
+  /** 每种资源的趋势状态:整点采样结算,方向要连续两个采样才翻 */
+  readonly trends: TrendStates
 }
 
 export const Storage = Resource<StoreState>()('Game/Storage')

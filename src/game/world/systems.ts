@@ -44,9 +44,11 @@ import { totalHeldResources } from '@src/game/core/trend'
 import {
   addStock,
   EMPTY_RESOURCES,
+  RESOURCE_KINDS,
   spendResources,
   storageTotal,
   storeResource,
+  trendStep,
   type ResourceCost,
   type ResourceKind,
   type ResourceStock,
@@ -484,16 +486,23 @@ export const deliverResources = System(
 
     let past = store.past
     let sampledAt = store.sampledAt
+    let trends = store.trends
     /** 现在所有仓储的合计 */
     const aggregate = (): ResourceStock =>
       warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
     /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
     const held = (): ResourceStock =>
       totalHeldResources(aggregate(), sites, harvests, farms, carts)
-    // 趋势：每过一个游戏小时抄一份持有合计给「1 小时前 → 现在」用
+    // 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
     if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
-      past = held()
-      sampledAt = now
+      const current = held()
+      const stepped = { ...trends }
+      for (const kind of RESOURCE_KINDS) {
+        stepped[kind] = trendStep(trends[kind], past[kind], current[kind])
+      }
+      trends = stepped
+      past = current
+      sampledAt = Math.floor(now / RESOURCE_TREND_GAME_SECONDS) * RESOURCE_TREND_GAME_SECONDS
     }
 
     /** 把一车放进目的地；交回塞不下的部分（目的地找不到时原样交回） */
@@ -627,9 +636,10 @@ export const deliverResources = System(
       camp !== store.camp ||
       warehouses !== store.warehouses ||
       past !== store.past ||
-      sampledAt !== store.sampledAt
+      sampledAt !== store.sampledAt ||
+      trends !== store.trends
     ) {
-      resources.storage.set({ camp, warehouses, past, sampledAt })
+      resources.storage.set({ camp, warehouses, past, sampledAt, trends })
     }
   },
 )

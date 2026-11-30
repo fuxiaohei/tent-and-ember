@@ -7,7 +7,8 @@ import {
   spendResources,
   storageTotal,
   storeResource,
-  trendOf,
+  FLAT_TREND,
+  trendStep,
   type ResourceCost,
 } from '@src/game/core/resources'
 
@@ -75,11 +76,25 @@ describe('资源', () => {
     expect(storeResource(stock, 'wood', -5, 2000).accepted).toBe(0)
   })
 
-  it('趋势按 1 小时内的变化判方向，差值 0 是平', () => {
-    expect(trendOf(20, 25)).toBe('up')
-    expect(trendOf(20, 15)).toBe('down')
-    expect(trendOf(20, 20)).toBe('flat')
-    expect(trendOf(0, 0)).toBe('flat')
+  it('趋势：差值进死区归平，不把产量零头当方向', () => {
+    expect(trendStep(FLAT_TREND, 20, 20.4)).toEqual(FLAT_TREND)
+    expect(trendStep({ shown: 'up', pending: null }, 20, 19.7)).toEqual(FLAT_TREND)
+    // 死区把记着的反向也清了
+    expect(trendStep({ shown: 'up', pending: 'down' }, 20, 20)).toEqual(FLAT_TREND)
+  })
+
+  it('趋势：方向要连续两个采样同向才翻，一次反向按兵不动', () => {
+    // 平 → 涨：第一拍记着不动，第二拍才翻
+    const first = trendStep(FLAT_TREND, 20, 22)
+    expect(first).toEqual({ shown: 'flat', pending: 'up' })
+    expect(trendStep(first, 22, 24)).toEqual({ shown: 'up', pending: null })
+    // 涨 → 跌：同样先维持一拍再翻
+    const turn = trendStep({ shown: 'up', pending: null }, 24, 23)
+    expect(turn).toEqual({ shown: 'up', pending: 'down' })
+    expect(trendStep(turn, 23, 22)).toEqual({ shown: 'down', pending: null })
+    // 反向只来一拍就回原向：记着的反向作废，再来反向重新数两拍
+    const wobble = trendStep({ shown: 'up', pending: 'down' }, 22, 23)
+    expect(trendStep(wobble, 23, 22)).toEqual({ shown: 'up', pending: 'down' })
   })
 
   it('数值文本按千进位，且任意合法输入不超过 5 个字符', () => {

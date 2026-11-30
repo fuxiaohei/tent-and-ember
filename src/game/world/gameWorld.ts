@@ -57,9 +57,11 @@ import { buildCovers } from '@src/game/core/hex/trees'
 import { totalHeldResources } from '@src/game/core/trend'
 import {
   addStock,
+  FLAT_TRENDS,
   storageTotal,
   type ResourceKind,
   type ResourceStock,
+  type TrendStates,
 } from '@src/game/core/resources'
 import {
   homeSpots,
@@ -196,6 +198,8 @@ export interface WorldView {
   readonly resourceTotal: ResourceStock
   /** 1 游戏小时前的持有合计：资源栏趋势用 */
   readonly resourcePast: ResourceStock
+  /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
+  readonly resourceTrends: TrendStates
   /** 营地带工地就有一条，仓库落下就有一条 */
   readonly stores: readonly StoreView[]
 }
@@ -275,12 +279,16 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Plantations, saved?.plantations ?? []],
       [
         Storage,
-        saved?.storage ?? {
-          camp: options.resources ?? DEFAULT_RESOURCES,
-          warehouses: [],
-          past: options.resources ?? DEFAULT_RESOURCES,
-          sampledAt: startSeconds,
-        },
+        saved === undefined
+          ? {
+              camp: options.resources ?? DEFAULT_RESOURCES,
+              warehouses: [],
+              past: options.resources ?? DEFAULT_RESOURCES,
+              sampledAt: startSeconds,
+              trends: FLAT_TRENDS,
+            }
+          : // 趋势快照是后加的：旧档没有这份，补一份平的
+            { ...saved.storage, trends: saved.storage.trends ?? FLAT_TRENDS },
       ],
       [Carts, saved?.carts ?? []],
       [
@@ -521,6 +529,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         storage: derivedStore.storage,
         resourceTotal,
         resourcePast: store.past,
+        resourceTrends: store.trends,
         stores: derivedStore.stores,
       }
       return cached

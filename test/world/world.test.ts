@@ -421,14 +421,16 @@ describe('游戏世界', () => {
     expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 2)
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
-    // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨
+    // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨；
+    // 连着两个整点采样都是 +2，方向翻上来了
     jumpTo(after.seconds + 3600)
     const sampled = world.view()
+    expect(sampled.resourceTrends.wood.shown).toBe('up')
     jumpTo(sampled.seconds + 600)
     const trending = world.view()
     expect(trending.storage.wood).toBe(sampled.storage.wood)
     expect(trending.resourceTotal.wood).toBeGreaterThan(sampled.resourceTotal.wood)
-    expect(trending.resourcePast.wood).toBeCloseTo(sampled.resourceTotal.wood)
+    expect(trending.resourcePast.wood).toBeGreaterThanOrEqual(sampled.resourceTotal.wood)
 
     // 一直推：第一格先被采完，树消失；采到的木头陆续被车送进镇上仓储
     const woodBefore = world.view().storage.wood

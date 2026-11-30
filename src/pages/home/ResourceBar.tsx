@@ -3,10 +3,11 @@
  *
  * 趋势按「1 游戏小时前 → 现在」的持有量判方向：仓储 + 场内 + 在途车，
  * 所以装车 / 到货这类位置变化不会误报，生产一开始就能看到上升。
+ * 方向由世界在整点采样结算：进死区算平，连续两个采样同向才翻。
  */
 import type { JSX } from 'solid-js'
-import type { ResourceKind, ResourceStock, ResourceTrend } from '@src/game/core/resources'
-import { RESOURCE_KINDS, formatResource, trendOf } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock, ResourceTrend, TrendStates } from '@src/game/core/resources'
+import { RESOURCE_KINDS, formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
@@ -14,10 +15,8 @@ import { ResourceIcon } from '@src/ui/resourceIcon'
 interface ResourceBarProps {
   /** 仓储里现在的存量：数字显示用 */
   readonly stock: ResourceStock
-  /** 1 游戏小时前的持有合计 */
-  readonly past: ResourceStock
-  /** 现在的持有合计：趋势的比较对象 */
-  readonly total: ResourceStock
+  /** 每种资源的趋势方向：整点采样结算好传进来 */
+  readonly trends: TrendStates
 }
 
 function trendIcon(trend: ResourceTrend): JSX.Element {
@@ -34,12 +33,11 @@ function trendIcon(trend: ResourceTrend): JSX.Element {
 function ResourceCell(props: {
   readonly kind: ResourceKind
   readonly stock: ResourceStock
-  readonly past: ResourceStock
-  readonly total: ResourceStock
+  readonly trends: TrendStates
 }) {
   const name = strings.resources.name[props.kind]
   const value = (): string => formatResource(props.stock[props.kind])
-  const trend = (): ResourceTrend => trendOf(props.past[props.kind], props.total[props.kind])
+  const trend = (): ResourceTrend => props.trends[props.kind].shown
   return (
     <span
       class="home_res-item"
@@ -68,8 +66,7 @@ export function ResourceBar(props: ResourceBarProps) {
           <ResourceCell
             kind={kind}
             stock={props.stock}
-            past={props.past}
-            total={props.total}
+            trends={props.trends}
           />
         </>
       ))}
