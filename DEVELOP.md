@@ -25,7 +25,7 @@ src/
 ├── ui/                         图标 / 资源图标 / 自绘下拉 / 季节选项
 ├── pages/start/                启动页：StartView（外壳 + loading）/ StartLogo / NewGamePanel / MiniMap / startState
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / ResourceBar / PopulationBar /
-│                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect
+│                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect / LoadModal
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
     ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads / harvest /
@@ -33,7 +33,7 @@ src/
     │                           terrain（地形词汇）/ terrainColors（基础色）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / math / gameTime / dayPhase / construction / season / seed / mapName /
-    │                           resources / consumption / trend / villagers / villagerAction / weather / farm
+    │                           resources / consumption / trend / villagers / villagerAction / weather / farm / save（存档格式）
     ├── world/                  schema / systems / gameWorld
     ├── models/                 几何与摆位（只产数据，不碰材质 / 场景）
     │   ├── 词汇与层高          types（TreeItem / FlagGeometry / BuildingParts / FinishedBuilding）与 layers
@@ -62,6 +62,7 @@ src/
         └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout / cloudShadows /
                                 precipitation / mapMask / lakeShimmer
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
+        saveStore.ts            存档槽：localStorage 两个槽（手动 / 自动）的读写
 
 assets.html                     素材页入口
 public/                         favicon、字体（Baloo 2，OFL）与启动页背景图

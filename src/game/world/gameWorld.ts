@@ -28,11 +28,14 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import {
+  decodeLocalKey,
+  localKey,
   sameCoord,
   tileKey,
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
+import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
   type MealTally,
@@ -206,6 +209,10 @@ export interface GameWorldOptions {
   readonly startSeconds?: number
   /** 开局仓储，缺省 `DEFAULT_RESOURCES`（`?resource=` 从这里进来） */
   readonly resources?: ResourceStock
+  /** 地图名字，进存档用 */
+  readonly name?: string
+  /** 存档开局：给了就按它恢复，种子 / 时间 / 状态都以存档为准 */
+  readonly save?: GameSave
 }
 
 export interface GameWorld {
@@ -215,6 +222,8 @@ export interface GameWorld {
   tick(): Result<FrameSummary, FrameFailure>
   /** 只读快照：世界没动时返回同一个对象 */
   view(): WorldView
+  /** 持久化快照：静态地形不进存档，照种子重建 */
+  save(): GameSave
 }
 
 /** 采集状态 → 读模型：剩多少、满没满 */
@@ -235,13 +244,21 @@ function harvestViewOf(harvest: SiteHarvest, building: PlaceableBuilding): Harve
 
 export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
-  const grid = shapeMap(options.frame, options.seed)
+  const saved = options.save
+  const name = saved?.name ?? options.name ?? ''
+  const grid = shapeMap(options.frame, saved?.seed ?? options.seed)
   const terrain = buildTerrain(grid.frame, grid.inside, grid.seed)
   const covers = buildCovers(terrain, grid.seed)
-  const tiles = buildTileMap(grid.frame, terrain, covers)
-  const props = buildMapProps(terrain, grid.seed, covers)
-  const fish = buildFish(terrain, grid.seed)
-  const startSeconds = options.startSeconds ?? 0
+  /** 种子生成的格子底表：存档的 `cleared` 与它对差 */
+  const baseTiles = buildTileMap(grid.frame, terrain, covers)
+  let tiles = baseTiles
+  for (const key of saved?.cleared ?? []) {
+    tiles = tiles.withoutElement(decodeLocalKey(grid.frame, key))
+  }
+  const props = saved?.props ?? buildMapProps(terrain, grid.seed, covers)
+  const fish: ReadonlyMap<string, FishStock> =
+    saved === undefined ? buildFish(terrain, grid.seed) : new Map(saved.fish)
+  const startSeconds = saved?.seconds ?? options.startSeconds ?? 0
   const lastMealAt =
     Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
     VILLAGER_MEAL_SETTLE_GAME_SECONDS
@@ -252,28 +269,28 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Props, props],
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
-      [Sites, [] as readonly BuildSite[]],
-      [Roads, [] as readonly RoadLink[]],
-      [Harvests, [] as readonly SiteHarvest[]],
-      [Plantations, [] as readonly PlantationFarm[]],
+      [Sites, saved?.sites ?? []],
+      [Roads, saved?.roads ?? []],
+      [Harvests, saved?.harvests ?? []],
+      [Plantations, saved?.plantations ?? []],
       [
         Storage,
-        {
+        saved?.storage ?? {
           camp: options.resources ?? DEFAULT_RESOURCES,
           warehouses: [],
           past: options.resources ?? DEFAULT_RESOURCES,
           sampledAt: startSeconds,
         },
       ],
-      [Carts, [] as readonly CartTrip[]],
+      [Carts, saved?.carts ?? []],
       [
         Consumption,
-        {
+        saved?.consumption ?? {
           lastMealAt,
           last: { at: lastMealAt, ...EMPTY_MEAL_TALLY },
         } satisfies ConsumptionState,
       ],
-      [Villagers, NO_VILLAGERS],
+      [Villagers, saved?.villagers ?? NO_VILLAGERS],
     ],
     services: [[HostInput, input]],
   })
@@ -344,9 +361,43 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     return cachedStoreView
   }
 
+  /** 采掉元素的格：和种子底表对差，帧内局部键 */
+  const clearedKeys = (): number[] => {
+    const current = required(Tiles)
+    const cleared: number[] = []
+    for (const cell of grid.cells) {
+      const base = baseTiles.get(cell)
+      const now = current.get(cell)
+      if (base?.element !== undefined && now?.element === undefined) {
+        cleared.push(localKey(grid.frame, cell.col, cell.row))
+      }
+    }
+    return cleared
+  }
+
+  /** 持久化快照：静态地形不存，照种子重建 */
+  const saveGame = (): GameSave => ({
+    version: SAVE_VERSION,
+    seed: grid.seed,
+    name,
+    seconds: required(Time).seconds,
+    props: required(Props),
+    cleared: clearedKeys(),
+    fish: [...required(Fish).entries()],
+    sites: required(Sites),
+    roads: required(Roads),
+    harvests: required(Harvests),
+    plantations: required(Plantations),
+    storage: required(Storage),
+    carts: required(Carts),
+    consumption: required(Consumption),
+    villagers: required(Villagers),
+  })
+
   return {
     input,
     tick: () => runtime.tick(gameSchedule),
+    save: saveGame,
     view: () => {
       const time = required(Time)
       const grid = required(Grid)

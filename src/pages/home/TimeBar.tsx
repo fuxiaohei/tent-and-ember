@@ -6,13 +6,19 @@
 import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
 import { strings } from '@src/strings'
-import { IconClock } from '@src/ui/icons'
+import { IconAlert, IconCheck, IconClock, IconLoad, IconSave } from '@src/ui/icons'
+
+/** Save 按钮的反馈态:闪一下对勾 / 警告色 */
+export type SaveFlash = 'idle' | 'saved' | 'failed'
 
 interface TimeBarProps {
   /** 时间栏开头的地图名字 */
   readonly name: string
   readonly clock: GameClock
   readonly calendar: GameCalendar
+  readonly saveFlash: SaveFlash
+  readonly onSave: () => void
+  readonly onLoad: () => void
 }
 
 export function TimeBar(props: TimeBarProps) {
@@ -53,6 +59,35 @@ export function TimeBar(props: TimeBarProps) {
       >
         {dateText()}
       </span>
+      <span class="home_sep" aria-hidden="true" />
+      <button
+        type="button"
+        class="home_time-btn"
+        classList={{
+          'home_time-btn-ok': props.saveFlash === 'saved',
+          'home_time-btn-bad': props.saveFlash === 'failed',
+        }}
+        title={strings.save.save}
+        aria-label={strings.save.save}
+        onClick={() => props.onSave()}
+      >
+        {props.saveFlash === 'saved' ? (
+          <IconCheck size={16} />
+        ) : props.saveFlash === 'failed' ? (
+          <IconAlert size={16} />
+        ) : (
+          <IconSave size={16} />
+        )}
+      </button>
+      <button
+        type="button"
+        class="home_time-btn"
+        title={strings.save.load}
+        aria-label={strings.save.load}
+        onClick={() => props.onLoad()}
+      >
+        <IconLoad size={16} />
+      </button>
     </div>
   )
 }

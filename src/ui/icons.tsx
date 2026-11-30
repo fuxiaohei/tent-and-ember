@@ -496,3 +496,23 @@ export function IconGithub(props: IconProps) {
     </svg>
   )
 }
+
+/** 保存:软盘 */
+export function IconSave(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+      <polyline points="17 21 17 13 7 13 7 21" />
+      <polyline points="7 3 7 8 15 8" />
+    </IconBase>
+  )
+}
+
+/** 载入:文件夹 */
+export function IconLoad(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+    </IconBase>
+  )
+}

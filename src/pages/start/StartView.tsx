@@ -9,6 +9,8 @@ import { parseSeed } from '@src/game/core/seed'
 import { HomeView } from '@src/pages/home/HomeView'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
 import { StartLogo } from '@src/pages/start/StartLogo'
+import { parseLoadSlot } from '@src/game/core/save'
+import { readSave } from '@src/game/saveStore'
 import {
   hasName,
   randomSeed,
@@ -26,11 +28,17 @@ const LOADING_FILL_MS = 180
 
 export function StartView() {
   const query = new URLSearchParams(window.location.search)
-  // `?seed=123` / `?seed=cove` 直达游戏(dev / 分享链接);不带才见启动页
+  // `?seed=123` / `?seed=cove` 直达游戏(dev / 分享链接);`?load=` 有对应存档也算直达
   const direct = parseSeed(query.get('seed'))
-  /** 这一局的开局参数:点开始时定下;`?seed=` 直达时一开始就有 */
+  const loadSlot = parseLoadSlot(query.get('load'))
+  const loadSave = loadSlot === null ? null : readSave(loadSlot)
+  /** 这一局的开局参数:点开始时定下;直达时一开始就有,存档优先于种子 */
   const [game, setGame] = createSignal<{ readonly seed: number; readonly name: string } | null>(
-    direct === null ? null : { seed: direct, name: mapNameOf(direct) },
+    loadSave !== null
+      ? { seed: loadSave.seed, name: loadSave.name }
+      : direct === null
+        ? null
+        : { seed: direct, name: mapNameOf(direct) },
   )
   const [state, setState] = createSignal<NewGameState>({ seed: 0, name: '' })
   const [panelOpen, setPanelOpen] = createSignal(false)

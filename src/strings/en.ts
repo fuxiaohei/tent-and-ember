@@ -434,6 +434,24 @@ export const en = {
     githubAria: 'Tiny Town on GitHub',
   },
 
+  /** 存档 */
+  save: {
+    save: 'Save',
+    load: 'Load',
+    /** 载入 modal */
+    modalTitle: 'Load game',
+    slotManual: 'Manual save',
+    slotAuto: 'Auto save',
+    empty: 'Empty',
+    loadAction: 'Load',
+    /** 确认行 */
+    confirmHint: 'Loading replaces your current progress.',
+    confirm: 'Confirm',
+    cancel: 'Cancel',
+    /** 自动存档的顶部提示 */
+    autoSaved: 'Auto-saved',
+  },
+
   /** 渲染器起不来时的兜底提示 */
   render: {
     unsupported: 'WebGPU is not supported in this browser — cannot render the scene',

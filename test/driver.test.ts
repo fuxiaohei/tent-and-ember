@@ -60,6 +60,44 @@ describe('游戏驱动层', () => {
     expect(events).toHaveLength(2)
   })
 
+  it('游戏日翻页发一条 day-started：同一天与暂停不发，一次 tick 跨多天也只发一条', () => {
+    const { driver, events } = makeDriver()
+    const days = (): number => events.filter((event) => event.type === 'day-started').length
+
+    // 两步共 20 游戏小时：还在第一天
+    driver.step(60)
+    driver.step(60)
+    expect(days()).toBe(0)
+
+    // 跨过一次 0 点
+    driver.step(24)
+    expect(days()).toBe(1)
+
+    // 一次 tick 跨多天也只发一条
+    driver.step(360)
+    expect(days()).toBe(2)
+
+    // 暂停不推进、不发
+    driver.setSpeed(0)
+    driver.step(400)
+    expect(days()).toBe(2)
+  })
+
+  it('loadGame 整局换到存档时刻，倍率保留，之后照常推进', () => {
+    const source = makeDriver(5000)
+    source.driver.setSpeed(2)
+    const save = source.driver.saveGame()
+
+    const target = makeDriver(0)
+    target.driver.setSpeed(2)
+    target.driver.loadGame(save)
+    expect(target.driver.view().seconds).toBe(5000)
+    expect(target.driver.speed()).toBe(2)
+
+    target.driver.step(1)
+    expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 10 * 60)
+  })
+
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
     const at: TileCoord = { col: 1, row: 0 }
     const camp: TileCoord = { col: 0, row: 0 }

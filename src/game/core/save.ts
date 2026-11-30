@@ -1,0 +1,105 @@
+/**
+ * 存档格式:一局游戏的纯数据快照,JSON 存取。
+ * 只做格式与校验,不碰 DOM;读写 localStorage 在 `game/saveStore`。
+ */
+import type { BuildSite } from '@src/game/core/construction'
+import type { CartTrip } from '@src/game/core/hex/delivery'
+import type { FishStock } from '@src/game/core/hex/fish'
+import type { MapProps } from '@src/game/core/hex/props'
+import type { RoadLink } from '@src/game/core/hex/roads'
+import type { SiteHarvest } from '@src/game/core/hex/harvest'
+import type { PlantationFarm } from '@src/game/core/farm'
+import type { Villager } from '@src/game/core/villagers'
+import type { ConsumptionState, StoreState } from '@src/game/world/schema'
+
+export interface GameSave {
+  /** 存档格式版本,不认得就当没有存档 */
+  readonly version: number
+  /** 地图种子:静态地形(网格 / 地块 / 树石基底)照它重建 */
+  readonly seed: number
+  /** 地图名字:载入后时间栏显示它 */
+  readonly name: string
+  /** 游戏总秒数:时间 / 季节 / 日历全由它推 */
+  readonly seconds: number
+  /** 树与石头的余量(被采过的痕迹) */
+  readonly props: MapProps
+  /** 元素已被采掉的格(帧内局部键):树砍了 / 石采了 */
+  readonly cleared: readonly number[]
+  /** 每格鱼的储量 */
+  readonly fish: readonly (readonly [string, FishStock])[]
+  /** 已落下的建筑与工地 */
+  readonly sites: readonly BuildSite[]
+  /** 土路 */
+  readonly roads: readonly RoadLink[]
+  /** 采集状态 */
+  readonly harvests: readonly SiteHarvest[]
+  /** 种植园状态(六格轮种 / 采摘 / 场内库存) */
+  readonly plantations: readonly PlantationFarm[]
+  /** 仓储:营地 + 各仓库 + 趋势快照 */
+  readonly storage: StoreState
+  /** 在途推车 */
+  readonly carts: readonly CartTrip[]
+  /** 消耗结算进度 */
+  readonly consumption: ConsumptionState
+  /** 居民 */
+  readonly villagers: readonly Villager[]
+}
+
+export const SAVE_VERSION = 1
+
+/** `?load=` 的值 → 槽名;不认识返回 null */
+export function parseLoadSlot(raw: string | null | undefined): 'manual' | 'auto' | null {
+  return raw === 'manual' || raw === 'auto' ? raw : null
+}
+
+/** 存档 → JSON 文本 */
+export function serializeSave(save: GameSave): string {
+  return JSON.stringify(save)
+}
+
+/** JSON 文本 → 存档;版本不符 / 结构不对返回 null */
+export function parseSave(raw: string): GameSave | null {
+  try {
+    const data: unknown = JSON.parse(raw)
+    return isGameSave(data) ? data : null
+  } catch {
+    return null
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function isArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
+/** 粗校验:关键字段在且类型对;不逐字段修复 */
+function isGameSave(data: unknown): data is GameSave {
+  if (!isRecord(data)) return false
+  if (data.version !== SAVE_VERSION) return false
+  if (typeof data.seed !== 'number' || typeof data.name !== 'string') return false
+  if (typeof data.seconds !== 'number') return false
+  if (!isRecord(data.props) || !isArray(data.props.trees) || !isArray(data.props.rocks)) return false
+  if (!isArray(data.cleared) || !data.cleared.every((key) => typeof key === 'number')) return false
+  if (
+    !isArray(data.fish) ||
+    !data.fish.every((entry) => isArray(entry) && typeof entry[0] === 'string' && isRecord(entry[1]))
+  ) {
+    return false
+  }
+  for (const key of ['sites', 'roads', 'harvests', 'plantations', 'carts', 'villagers']) {
+    if (!isArray(data[key])) return false
+  }
+  if (
+    !isRecord(data.storage) ||
+    !isRecord(data.storage.camp) ||
+    !isArray(data.storage.warehouses) ||
+    !isRecord(data.storage.past) ||
+    typeof data.storage.sampledAt !== 'number'
+  ) {
+    return false
+  }
+  return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
+}

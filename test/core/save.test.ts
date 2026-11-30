@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import {
+  SAVE_VERSION,
+  parseLoadSlot,
+  parseSave,
+  serializeSave,
+  type GameSave,
+} from '@src/game/core/save'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
+
+function fixtureSave(): GameSave {
+  return {
+    version: SAVE_VERSION,
+    seed: 20261113,
+    name: 'Test Hollow',
+    seconds: 3600,
+    props: { trees: [], rocks: [] },
+    cleared: [7, 42],
+    fish: [['3,4', { cap: 100, current: 80, since: 0 }]],
+    sites: [],
+    roads: [],
+    harvests: [],
+    plantations: [],
+    storage: { camp: EMPTY_RESOURCES, warehouses: [], past: EMPTY_RESOURCES, sampledAt: 0 },
+    carts: [],
+    consumption: { lastMealAt: 0, last: { at: 0, food: 0, fish: 0, wood: 0, unfed: 0, cold: 0 } },
+    villagers: [],
+  }
+}
+
+describe('存档格式', () => {
+  it('?load= 只认 manual / auto,别的值与空值当没传', () => {
+    expect(parseLoadSlot('manual')).toBe('manual')
+    expect(parseLoadSlot('auto')).toBe('auto')
+    expect(parseLoadSlot('MANUAL')).toBeNull()
+    expect(parseLoadSlot('x')).toBeNull()
+    expect(parseLoadSlot('')).toBeNull()
+    expect(parseLoadSlot(null)).toBeNull()
+  })
+
+  it('存档走一圈 JSON 原样回来', () => {
+    const save = fixtureSave()
+    expect(parseSave(serializeSave(save))).toEqual(save)
+  })
+
+  it('版本不符、截断、缺关键字段都当空槽', () => {
+    const save = fixtureSave()
+    const raw = serializeSave(save)
+    // 坏档是故意的：补丁走宽松类型，模拟磁盘上真坏的数据
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    expect(parseSave(broken({ version: 999 }))).toBeNull()
+    expect(parseSave(raw.slice(0, 40))).toBeNull()
+    expect(parseSave('{}')).toBeNull()
+    expect(parseSave(broken({ storage: undefined }))).toBeNull()
+    expect(parseSave(broken({ name: 7 }))).toBeNull()
+  })
+})

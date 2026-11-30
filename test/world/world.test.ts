@@ -10,7 +10,7 @@ import {
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
+import { hexDistance, localKey, neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -20,6 +20,39 @@ import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 describe('游戏世界', () => {
+  it('存档恢复：时间 / 仓储 / 建筑 / 采掉的格照存档来，再存不丢', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 11, name: 'Test Hollow', startSeconds: 3000 })
+    const view = world.view()
+    const spot = view.grid.cells.find((cell) => {
+      const tile = view.tiles.get(cell)
+      return tile?.terrain === 'flat' && tile.element === undefined
+    })!
+    world.input.place = { building: 'base-camp', coord: spot }
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+
+    const tree = world.view().props.trees[0]!
+    const treeKey = localKey(GRID_FRAME, tree.col, tree.row)
+    const base = world.save()
+    const saved = {
+      ...base,
+      seconds: 200_000,
+      storage: { ...base.storage, camp: { wood: 5, stone: 1, food: 2, fish: 3 } },
+      cleared: [treeKey],
+    }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const view2 = restored.view()
+    expect(view2.seconds).toBe(200_000)
+    expect(view2.storage).toEqual({ wood: 5, stone: 1, food: 2, fish: 3 })
+    expect(view2.sites.map((site) => site.building)).toEqual(['base-camp'])
+    expect(sameCoord(view2.sites[0]!.coord, spot)).toBe(true)
+    expect(view2.props.trees).toHaveLength(base.props.trees.length)
+    // 采掉的格不再有元素；再存这份痕迹不丢
+    expect(view2.tiles.get(tree)?.element).toBeUndefined()
+    expect(restored.save().cleared).toContain(treeKey)
+    expect(restored.save().seconds).toBe(200_000)
+  })
+
   it('时间与倍率跟着宿主输入走，暂停与非法时长都不推进', () => {
     const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 10 })
 

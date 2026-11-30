@@ -17,6 +17,8 @@ import {
   type PlaceBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
+import { DAY_GAME_SECONDS } from '@src/game/core/balance'
+import type { GameSave } from '@src/game/core/save'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
@@ -104,6 +106,8 @@ export type GameEvent =
   | { readonly type: 'scene-failed'; readonly message: string }
   /** 场景建好就绪；loading 壳用它判揭幕 */
   | { readonly type: 'scene-ready' }
+  /** 游戏日翻页（跨过 0 点）：壳写自动存档，一次 tick 跨多天也只发一条 */
+  | { readonly type: 'day-started' }
   /** 建筑落位成功：壳退出放置模式 */
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
@@ -117,6 +121,10 @@ export interface GameDriverOptions {
   readonly startSeconds?: number
   /** 开局仓储，缺省是默认资源表（`?resource=` 从这里进来） */
   readonly resources?: ResourceStock
+  /** 地图名字，进存档用 */
+  readonly name?: string
+  /** 存档开局：种子 / 时间 / 状态都以它为准 */
+  readonly save?: GameSave
   /** 事件流：游戏 + 场景输入 */
   readonly onEvent?: (event: GameEvent) => void
   /**
@@ -145,6 +153,10 @@ export interface GameDriver {
   mount(container: HTMLElement): void
   /** 全拆：停循环、释放场景 */
   dispose(): void
+  /** 存档快照 */
+  saveGame(): GameSave
+  /** 载入存档：整局换掉，场景照常逐帧刷新；镜头与倍率不动 */
+  loadGame(save: GameSave): void
 
   // —— 命令：只填宿主输入 / 改驱动状态，结果等下一帧 `view()` 回来 ——
   /** 直接设倍率（0 = 暂停）；非 0 会记成下次继续的倍率 */
@@ -262,11 +274,13 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
 }
 
 export function createGameDriver(options: GameDriverOptions): GameDriver {
-  const world = createGameWorld({
+  let world = createGameWorld({
     frame: options.frame,
     seed: options.seed,
     startSeconds: options.startSeconds,
     resources: options.resources,
+    name: options.name,
+    save: options.save,
   })
   const emit = (event: GameEvent): void => {
     options.onEvent?.(event)
@@ -278,6 +292,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let raf = 0
   let lastFrame = 0
   let lastView = world.view()
+  /** 上一次见到的游戏日序号：翻页就发 `day-started` */
+  let lastDayIndex = Math.floor(lastView.seconds / DAY_GAME_SECONDS)
   let reportedFailure = false
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
@@ -405,6 +421,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = world.view()
     const changed = next !== lastView
     if (changed) lastView = next
+    const dayIndex = Math.floor(next.seconds / DAY_GAME_SECONDS)
+    if (dayIndex !== lastDayIndex) {
+      lastDayIndex = dayIndex
+      emit({ type: 'day-started' })
+    }
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
       const tile = tileOf(selected)
@@ -500,12 +521,27 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene = null
   }
 
+  const saveGame = (): GameSave => world.save()
+
+  const loadGame = (save: GameSave): void => {
+    if (disposed) return
+    const speed = speedNow()
+    world = createGameWorld({ frame: options.frame, save })
+    world.input.speed = speed
+    setPlacing(null)
+    lastView = world.view()
+    shownSignature = null
+    lastDayIndex = Math.floor(save.seconds / DAY_GAME_SECONDS)
+  }
+
   return {
     view: () => world.view(),
     speed: speedNow,
     step,
     mount,
     dispose,
+    saveGame,
+    loadGame,
     setSpeed,
     togglePause,
     setCameraMode,

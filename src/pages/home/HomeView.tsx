@@ -33,6 +33,8 @@ import {
   type SeasonKind,
 } from '@src/game/core/season'
 import type { Villager } from '@src/game/core/villagers'
+import { parseLoadSlot } from '@src/game/core/save'
+import { readSave, writeSave } from '@src/game/saveStore'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
@@ -53,7 +55,8 @@ import { HomeToolbar } from '@src/pages/home/HomeToolbar'
 import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
-import { TimeBar } from '@src/pages/home/TimeBar'
+import { LoadModal } from '@src/pages/home/LoadModal'
+import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 import { IconAlert, IconPeople } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
@@ -142,6 +145,18 @@ export function HomeView(props: HomeViewProps) {
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
+  /** `?load=manual|auto`：有对应存档就用它开局，优先级高于种子与名字 */
+  const entrySlot = parseLoadSlot(query.get('load'))
+  const entrySave = entrySlot === null ? null : readSave(entrySlot)
+  /** 时间栏的地图名字：存档开局用存档的名字 */
+  const [mapName, setMapName] = createSignal(entrySave?.name ?? props.name)
+  /** Save 按钮的反馈：闪一下对勾 / 警告色 */
+  const [saveFlash, setSaveFlash] = createSignal<SaveFlash>('idle')
+  /** 自动存档的顶部提示 */
+  const [toast, setToast] = createSignal(false)
+  const [loadOpen, setLoadOpen] = createSignal(false)
+  let flashTimer = 0
+  let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   const [past, setPast] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   const [resourceTotal, setResourceTotal] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
@@ -215,6 +230,10 @@ export function HomeView(props: HomeViewProps) {
         break
       case 'scene-ready':
         props.onSettled?.(true)
+        break
+      case 'day-started':
+        // 自动存档：只写自动槽，写完顶部弹一条提示
+        if (driver !== null && writeSave('auto', driver.saveGame())) showToast()
         break
       case 'building-placed':
         setPlacing(null)
@@ -445,6 +464,8 @@ export function HomeView(props: HomeViewProps) {
     const created = createGameDriver({
       frame: GRID_FRAME,
       seed: props.seed,
+      name: mapName(),
+      save: entrySave ?? undefined,
       startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,
       onFrame: handleFrame,
@@ -465,13 +486,16 @@ export function HomeView(props: HomeViewProps) {
     setResourceTotal(initial.resourceTotal)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || placing() === null) return
+      // modal 开着时 Esc 归 modal：这里不抢着取消放置
+      if (event.key !== 'Escape' || placing() === null || loadOpen()) return
       cancelPlacing()
     }
     window.addEventListener('keydown', onKeyDown)
     onCleanup(() => {
       window.removeEventListener('keydown', onKeyDown)
       window.clearTimeout(bubbleTimer)
+      window.clearTimeout(flashTimer)
+      window.clearTimeout(toastTimer)
       created.dispose()
       driver = null
     })
@@ -538,11 +562,43 @@ export function HomeView(props: HomeViewProps) {
     else startPlacing('base-camp')
   }
 
+  /** 手动存档：直接覆盖手动槽；写失败闪警告色 */
+  const handleSave = (): void => {
+    if (driver === null) return
+    const ok = writeSave('manual', driver.saveGame())
+    setSaveFlash(ok ? 'saved' : 'failed')
+    window.clearTimeout(flashTimer)
+    flashTimer = window.setTimeout(() => setSaveFlash('idle'), 1200)
+  }
+
+  /** 自动存档提示：顶部居中，2 秒自收 */
+  const showToast = (): void => {
+    setToast(true)
+    window.clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => setToast(false), 2000)
+  }
+
+  /** 载入：整局换掉，名字跟着存档走 */
+  const handleLoad = (slot: 'manual' | 'auto'): void => {
+    const save = readSave(slot)
+    if (save === null || driver === null) return
+    driver.loadGame(save)
+    setMapName(save.name)
+    setLoadOpen(false)
+  }
+
   return (
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
-        <TimeBar name={props.name} clock={clock()} calendar={date()} />
+        <TimeBar
+          name={mapName()}
+          clock={clock()}
+          calendar={date()}
+          saveFlash={saveFlash()}
+          onSave={handleSave}
+          onLoad={() => setLoadOpen(true)}
+        />
         <ResourceBar stock={stock()} past={past()} total={resourceTotal()} />
         <PopulationBar count={population()} />
         <HomeToolbar
@@ -630,6 +686,19 @@ export function HomeView(props: HomeViewProps) {
       </Show>
       <Show when={failure()}>
         <p class="home_message">{failure()}</p>
+      </Show>
+      <Show when={loadOpen()}>
+        <LoadModal
+          manual={readSave('manual')}
+          auto={readSave('auto')}
+          onLoad={handleLoad}
+          onClose={() => setLoadOpen(false)}
+        />
+      </Show>
+      <Show when={toast()}>
+        <div class="home_toast" role="status">
+          {strings.save.autoSaved}
+        </div>
       </Show>
     </div>
   )

@@ -25,3 +25,4 @@ npm run dev
 ```
 
 开发说明见 [DEVELOP.md](./DEVELOP.md)。
+游戏里能存能读:时间栏尾部 Save 一键覆盖手动槽,每天 0 点自动存档并弹一条提示;Load 菜单(手动 / 自动两槽)确认后回到存档时刻。带 `?load=manual` 或 `?load=auto` 打开就直接接着对应存档玩,`load` 优先于 `seed`。
