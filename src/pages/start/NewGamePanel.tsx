@@ -36,7 +36,9 @@ export function NewGamePanel(props: NewGamePanelProps) {
           {strings.start.refresh}
         </button>
       </div>
-      <MiniMap seed={props.state.seed} />
+      <div class="start_mapcard">
+        <MiniMap seed={props.state.seed} />
+      </div>
       <label class="start_name-label" for="start-map-name">
         {strings.start.mapName}
       </label>

@@ -388,8 +388,10 @@ export const en = {
 
   /** 启动页 */
   start: {
-    /** 左栏的游戏标题 */
-    title: 'Tiny Town',
+    /** logo 的读屏名 */
+    logoAria: 'Tiny Town',
+    /** logo 下面的一句标语 */
+    tagline: 'A cozy little town builder',
     newGame: 'New Game',
     loadGame: 'Load Game',
     /** Load Game 卡片上的灰标签 */
@@ -405,7 +407,31 @@ export const en = {
     nameError: 'Please enter a name',
     start: 'Start',
     loading: 'Loading',
+    /** loading 页的随机游戏提示 */
+    tips: [
+      'Fisheries rest in winter — the lake freezes over.',
+      'Build a warehouse to store more resources.',
+      'The base camp stores resources; a warehouse stores more.',
+      'Carts haul goods to the nearest storage.',
+      'Villagers eat regularly; winter also burns wood for warmth.',
+      'A building site needs idle villagers to get going.',
+      'Villagers head out in the morning and return home in the evening.',
+      'Build a residence to house more villagers.',
+      'Berry fields ripen in stages — ripe berries go to storage as food.',
+      'Place production buildings near trees, rocks or water.',
+      'Winter freezes the lake; fish recover under the ice.',
+      'Buildings cost wood and stone — the card shows the price.',
+      'Click a tile to inspect its terrain and resources.',
+      'Trend arrows show whether stock is rising or falling.',
+      'Quarries dig stone near the rocks around them.',
+      'Lumberjacks follow the harvest — one tile at a time.',
+    ] as const,
     minimapAria: 'Map preview',
+    /** 左栏底部的版权与仓库链接 */
+    copyright: '© 2026 Tiny Town',
+    github: 'fuxiaohei/tiny-town',
+    githubUrl: 'https://github.com/fuxiaohei/tiny-town',
+    githubAria: 'Tiny Town on GitHub',
   },
 
   /** 渲染器起不来时的兜底提示 */

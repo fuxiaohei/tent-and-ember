@@ -23,7 +23,7 @@ src/
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
 ├── strings/                    界面文案（en.ts 一处写全）
 ├── ui/                         图标 / 资源图标 / 自绘下拉 / 季节选项
-├── pages/start/                启动页：StartView（外壳 + loading）/ NewGamePanel / MiniMap / startState
+├── pages/start/                启动页：StartView（外壳 + loading）/ StartLogo / NewGamePanel / MiniMap / startState
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / ResourceBar / PopulationBar /
 │                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
@@ -64,7 +64,7 @@ src/
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
 
 assets.html                     素材页入口
-public/                         favicon 与字体（Baloo 2，OFL）
+public/                         favicon、字体（Baloo 2，OFL）与启动页背景图
 test/                           按 src 分层（core/ hex/ models/ render/ pages/），ecs/ 与 world/ 各一层，只测纯逻辑
 scripts/                        collect（参数与黄金值的收集）/ export（npm run params 的入口）
 docs/params.json | params.md    自动生成的参数表；黄金值在 test/fixtures/golden.json

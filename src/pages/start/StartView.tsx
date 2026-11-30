@@ -8,6 +8,7 @@ import { mapNameOf } from '@src/game/core/mapName'
 import { parseSeed } from '@src/game/core/seed'
 import { HomeView } from '@src/pages/home/HomeView'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
+import { StartLogo } from '@src/pages/start/StartLogo'
 import {
   hasName,
   randomSeed,
@@ -16,6 +17,7 @@ import {
   type NewGameState,
 } from '@src/pages/start/startState'
 import { strings } from '@src/strings'
+import { IconGithub } from '@src/ui/icons'
 
 /** loading 至少走这么久(毫秒):加载快也凑满它 */
 const LOADING_MIN_MS = 1000
@@ -34,6 +36,8 @@ export function StartView() {
   const [panelOpen, setPanelOpen] = createSignal(false)
   const [nameError, setNameError] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
+  /** loading 页的随机提示:每次开始抽一条 */
+  const [tip, setTip] = createSignal('')
   /** 进度条:0 → 0.9 用满最小 1 秒,两件都齐才补到 1 */
   const [progress, setProgress] = createSignal(0)
   let minElapsed = false
@@ -85,6 +89,8 @@ export function StartView() {
     setGame({ seed: current.seed, name: current.name.trim() })
     setLoading(true)
     setProgress(0)
+    const tips = strings.start.tips
+    setTip(tips[Math.floor(Math.random() * tips.length)] ?? '')
     minElapsed = false
     settled = false
     finishing = false
@@ -122,10 +128,13 @@ export function StartView() {
       <Show when={game() === null}>
         <div class="start">
           <aside class="start_side">
-            <h1 class="start_title">{strings.start.title}</h1>
+            <h1 class="start_logo-title">
+              <StartLogo />
+            </h1>
+            <p class="start_tagline">{strings.start.tagline}</p>
             <button
               type="button"
-              class="start_card"
+              class="start_card start_card-primary"
               classList={{ 'start_card-active': panelOpen() }}
               onClick={openNewGame}
             >
@@ -135,6 +144,19 @@ export function StartView() {
               <span>{strings.start.loadGame}</span>
               <span class="start_card-tag">{strings.start.comingSoon}</span>
             </button>
+            <div class="start_foot">
+              <span>{strings.start.copyright}</span>
+              <a
+                class="start_foot-link"
+                href={strings.start.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={strings.start.githubAria}
+              >
+                <IconGithub size={16} />
+                <span>{strings.start.github}</span>
+              </a>
+            </div>
           </aside>
           <main class="start_main">
             <Show when={panelOpen()}>
@@ -154,6 +176,7 @@ export function StartView() {
       </Show>
       <Show when={loading()}>
         <div class="start_loading" role="status">
+          <StartLogo />
           <div class="start_loading-track">
             <div
               class="start_loading-fill"
@@ -164,6 +187,7 @@ export function StartView() {
             />
           </div>
           <p class="start_loading-text">{strings.start.loading}</p>
+          <p class="start_loading-tip">{tip()}</p>
         </div>
       </Show>
     </div>
