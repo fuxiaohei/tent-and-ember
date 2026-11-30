@@ -5,7 +5,7 @@
  */
 import { Show, createSignal } from 'solid-js'
 import type { GameSave } from '@src/game/core/save'
-import { downloadSave, pickLocalSave } from '@src/pages/start/saveFile'
+import { downloadSave, pickLocalSave } from '@src/game/saveFile'
 import { strings } from '@src/strings'
 import { SaveSlotRow } from '@src/ui/SaveSlotRow'
 

@@ -4,6 +4,7 @@
  */
 import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
 import type { GameSave } from '@src/game/core/save'
+import { downloadSave } from '@src/game/saveFile'
 import { strings } from '@src/strings'
 import { SaveSlotRow } from '@src/ui/SaveSlotRow'
 
@@ -63,9 +64,20 @@ export function LoadModal(props: LoadModalProps) {
             </div>
           }
         >
-          <button type="button" class="save_slot-btn" onClick={() => setConfirming(slot)}>
-            {strings.save.loadAction}
-          </button>
+          <div class="save_slot-actions">
+            <button
+              type="button"
+              class="save_slot-btn"
+              onClick={() => {
+                if (save !== null) downloadSave(save, slot)
+              }}
+            >
+              {strings.save.export}
+            </button>
+            <button type="button" class="save_slot-btn" onClick={() => setConfirming(slot)}>
+              {strings.save.loadAction}
+            </button>
+          </div>
         </Show>
       </Show>
     </SaveSlotRow>

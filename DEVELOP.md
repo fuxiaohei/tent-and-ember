@@ -23,7 +23,7 @@ src/
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
 ├── strings/                    界面文案（en.ts 一处写全）
 ├── ui/                         图标 / 资源图标 / 自绘下拉 / 季节选项 / SaveSlotRow（存档槽行）
-├── pages/start/                启动页：StartView（外壳 + loading）/ StartLogo / NewGamePanel / LoadGamePanel / MiniMap / startState / saveFile（存档下载与本地载入）
+├── pages/start/                启动页：StartView（外壳 + loading）/ StartLogo / NewGamePanel / LoadGamePanel / MiniMap / startState
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / ResourceBar / PopulationBar /
 │                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect / LoadModal
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
@@ -63,6 +63,7 @@ src/
                                 precipitation / mapMask / lakeShimmer
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
         saveStore.ts            存档槽：localStorage 两个槽（手动 / 自动）的读写
+        saveFile.ts             存档文件：JSON 导出下载与本地载入
 
 assets.html                     素材页入口
 public/                         favicon、字体（Baloo 2，OFL）与启动页背景图
