@@ -1577,3 +1577,27 @@ button {
   line-height: 1.3;
   text-align: center;
 }
+
+/* 生产建筑的暂停 / 恢复按钮：卡片底部整宽 */
+.home_tile-pause {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #f4f4f5;
+  color: #333333;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.home_tile-pause:hover {
+  background: #e9e9eb;
+}
+
+.home_tile-pause:active {
+  background: #dedee1;
+}

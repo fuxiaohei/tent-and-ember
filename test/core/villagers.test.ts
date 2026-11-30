@@ -51,7 +51,7 @@ function tilesBlockedAt(
 const CAMP: TileCoord = { col: 0, row: 0 }
 
 function siteAt(coord: TileCoord): BuildSite {
-  return { building: 'warehouse', coord, startedAt: 0, workers: [] }
+  return { building: 'warehouse', coord, startedAt: 0, workers: [], paused: false }
 }
 
 describe('居民', () => {

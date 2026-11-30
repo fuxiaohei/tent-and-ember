@@ -285,12 +285,17 @@ export function createFarm(
   }
 }
 
-/** 这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田 */
+/**
+ * 这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田。
+ * `paused` = 整座暂停：生长照旧，不采、不补种；`staffed` = 场里有工人，没工人也不采。
+ */
 export function advanceFarm(
   farm: PlantationFarm,
   now: number,
   seed: number,
   frozen: boolean,
+  paused = false,
+  staffed = true,
 ): PlantationFarm {
   if (farm.fields.length === 0) {
     return farm.lastAt === now ? farm : { ...farm, lastAt: now }
@@ -346,7 +351,7 @@ export function advanceFarm(
   if (!pendingPlant && fields.every((field) => field.plantedAt === null || field.harvestedAt !== null)) {
     pendingPlant = true
   }
-  if (pendingPlant) {
+  if (!paused && pendingPlant) {
     const index = nextPlantable(fields, nextIndex)
     if (index !== null) {
       fields = fields.map((field, at) =>
@@ -359,7 +364,7 @@ export function advanceFarm(
   }
 
   let stored = farm.stored
-  let harvest = farm.harvest
+  let harvest = paused || !staffed ? null : farm.harvest
   if (harvest !== null) {
     const field = fields[harvest.field]
     if (
@@ -397,7 +402,7 @@ export function advanceFarm(
     }
   }
 
-  if (harvest === null && workTime(now) && stored < GATHER_CAPACITY) {
+  if (!paused && staffed && harvest === null && workTime(now) && stored < GATHER_CAPACITY) {
     let picked: number | null = null
     for (let index = 0; index < fields.length; index++) {
       const field = fields[index]!

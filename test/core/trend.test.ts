@@ -14,6 +14,7 @@ const site = (building: BuildSite['building'], coord: TileCoord): BuildSite => (
   coord,
   startedAt: 0,
   workers: [],
+  paused: false,
 })
 const harvest = (camp: TileCoord, stored: number): SiteHarvest => ({
   camp,

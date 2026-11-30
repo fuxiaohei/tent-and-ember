@@ -98,6 +98,62 @@ describe('游戏驱动层', () => {
     expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 10 * 60)
   })
 
+  it('暂停开关只给建成的生产建筑：暂停时不带 Workers 与 Gathering', () => {
+    const camp: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'flat' }),
+      withoutElement: () => tiles,
+    }
+    const base = {
+      coord: camp,
+      startedAt: 0,
+      workers: [],
+      stage: 'finished' as const,
+      progress: 1,
+      working: false,
+    }
+    const pausedSite: SiteView = {
+      ...base,
+      building: 'lumber-camp',
+      paused: true,
+      harvest: {
+        camp,
+        resource: 'wood',
+        target: camp,
+        remaining: 12,
+        stored: 4,
+        capacity: 100,
+        full: false,
+      },
+    }
+    const view: SelectionView = {
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      sites: [pausedSite],
+      stores: [],
+      fields: [],
+    }
+    const selection = selectionOf(view, camp)!
+    expect(selection.pause).toEqual({ paused: true })
+    // 暂停时不显示 0 工人的 Workers 行，也不标 Gathering
+    expect(selection.job).toBeUndefined()
+    expect(selection.gathering).toBeUndefined()
+
+    // 仓库没有暂停开关
+    const warehouse: SiteView = { ...base, building: 'warehouse', paused: false }
+    expect(selectionOf({ ...view, sites: [warehouse] }, camp)?.pause).toBeUndefined()
+
+    // 没建成的伐木场也没有
+    const foundation: SiteView = {
+      ...base,
+      building: 'lumber-camp',
+      stage: 'foundation',
+      paused: false,
+    }
+    expect(selectionOf({ ...view, sites: [foundation] }, camp)?.pause).toBeUndefined()
+  })
+
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
     const at: TileCoord = { col: 1, row: 0 }
     const camp: TileCoord = { col: 0, row: 0 }
@@ -118,7 +174,8 @@ describe('游戏驱动层', () => {
       building: 'lumber-camp',
       coord: camp,
       startedAt: 0,
-      workers: [],
+      workers: [{ id: 0, arriveAt: 0 }],
+      paused: false,
       stage: 'finished',
       progress: 1,
       working: false,
@@ -223,6 +280,7 @@ describe('游戏驱动层', () => {
       coord,
       startedAt: 0,
       workers: [],
+      paused: false,
       stage: 'finished',
       progress: 1,
       working: false,

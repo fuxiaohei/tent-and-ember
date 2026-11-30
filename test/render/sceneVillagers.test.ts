@@ -367,3 +367,79 @@ describe('sceneVillagers 闲逛节奏', () => {
     expect(wanderRun(12345, 20).pausedDrift).toBe(0)
   })
 })
+
+describe('sceneVillagers 暂停回住址', () => {
+  it('暂停后工人沿路走回自家，白天在家门口附近闲逛', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77, startSeconds: 8 * 3600 })
+    const view = (): ReturnType<typeof world.view> => world.view()
+    const freeAround = (coord: { col: number; row: number }): number =>
+      neighbors(coord.col, coord.row).filter(
+        (next) =>
+          isWalkable(view().tiles.get(next)) &&
+          !view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const camp = view()
+      .grid.cells.filter((cell) => buildBlock('base-camp', cell, view().tiles, []) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    // 伐木场挑离营地最近的一格：回家的路短，测试跑得快
+    const lumber = view()
+      .grid.cells.filter(
+        (cell) => buildBlock('lumber-camp', cell, view().tiles, view().sites) === null,
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(a.col - camp.col) + Math.abs(a.row - camp.row) -
+          (Math.abs(b.col - camp.col) + Math.abs(b.row - camp.row)),
+      )[0]!
+    world.input.place = { building: 'lumber-camp', coord: lumber }
+    world.tick()
+    const siteOf = (): ReturnType<typeof world.view>['sites'][number] =>
+      view().sites.find((site) => site.building === 'lumber-camp')!
+    world.input.realSeconds =
+      (siteOf().startedAt! + totalGameSecondsOf('lumber-camp') - view().seconds) /
+      (GAME_SECONDS_PER_REAL_SECOND * view().speed)
+    world.tick()
+
+    const scene = new Scene()
+    const layer = createVillagerLayer({
+      scene,
+      sceneTint: createSceneTint(),
+      tiles: view().tiles,
+    })
+    const dt = 1 / 60
+    const step = (seconds: number): void => {
+      for (let t = 0; t < seconds; t += dt) {
+        const next = view()
+        layer.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+        layer.advance(dt * next.speed)
+      }
+    }
+    // 先让工人走到岗上
+    step(3)
+    const crew = [...view().villagers].sort((a, b) => a.id - b.id)
+    const workerIds = siteOf().workers.map((worker) => worker.id)
+    expect(workerIds).toHaveLength(2)
+
+    world.input.sitePause = { coord: lumber, paused: true }
+    world.tick()
+    expect(siteOf().workers).toHaveLength(0)
+
+    // 暂停后只推进画面：工人沿路往自家走
+    step(40)
+
+    const groups = layer.villagerGroups()
+    for (const id of workerIds) {
+      const index = crew.findIndex((villager) => villager.id === id)
+      const group = groups[index]!
+      expect(group.visible).toBe(true)
+      const home = tileCenter(camp.col, camp.row)
+      const distance = Math.hypot(group.position.x - home.x, group.position.z - home.z)
+      expect(distance).toBeLessThan(2.5)
+    }
+  })
+})

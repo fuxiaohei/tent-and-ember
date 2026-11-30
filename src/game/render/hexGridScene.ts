@@ -106,6 +106,8 @@ export interface SiteOnIsland {
   readonly stage: SiteStage
   /** 已在动工：岗位满员且到岗时刻已到 */
   readonly working: boolean
+  /** 生产建筑暂停 */
+  readonly paused: boolean
 }
 
 /** 每秒报一次的调试读数 */

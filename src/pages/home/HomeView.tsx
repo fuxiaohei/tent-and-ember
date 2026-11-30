@@ -380,7 +380,16 @@ export function HomeView(props: HomeViewProps) {
     for (const site of view.sites) {
       const harvest = site.harvest
       if (harvest === undefined) continue
+      // 暂停 / 没工人的场不再冒采集气泡；把记录也跟上，恢复后从当前档位接着算
       const key = keyOf(site.coord)
+      if (site.paused || site.workers.length === 0) {
+        woodShown.set(key, Math.floor(harvest.stored / GATHER_BUBBLE_POINTS))
+        const open = bubble()
+        if (open !== null && open.kind === 'full' && sameCoord(open.coord, site.coord)) {
+          setBubble(null)
+        }
+        continue
+      }
       const level = Math.floor(harvest.stored / GATHER_BUBBLE_POINTS)
       const shownLevel = woodShown.get(key)
       woodShown.set(key, level)
@@ -633,6 +642,13 @@ export function HomeView(props: HomeViewProps) {
               gathering={info().gathering}
               inventory={info().inventory}
               storage={info().storage}
+              pause={info().pause}
+              onTogglePause={() => {
+                const current = info()
+                if (current.pause !== undefined) {
+                  driver?.setSitePaused(current.coord, !current.pause.paused)
+                }
+              }}
             />
           )}
         </Show>

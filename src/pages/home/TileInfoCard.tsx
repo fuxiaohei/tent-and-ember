@@ -1,7 +1,7 @@
 /**
  * 右下角地块信息卡：坐标 + 地形 / 地面元素；冻住的水面在地形值下面补一行 Frozen。
  *
- * 只读卡片：点击它不会落到下面的地图上，选中状态保持不变。
+ * 生产建筑多一行暂停按钮；按钮只发命令，不改变当前选中的格子，点击卡片也不会落到地图上。
  */
 import { For, Show, type JSX } from 'solid-js'
 import type { Villager } from '@src/game/core/villagers'
@@ -86,6 +86,10 @@ interface TileInfoProps {
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
   }
+  /** 建成的生产建筑才有：现在是否暂停 */
+  readonly pause?: { readonly paused: boolean }
+  /** 点暂停 / 恢复按钮 */
+  readonly onTogglePause?: () => void
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -99,6 +103,11 @@ export function TileInfoCard(props: TileInfoProps) {
   const fieldRemaining = (): number => props.field?.remaining ?? 0
   /** 这一格田正在被采：Status 行亮 Gathering，资源项带下降符号 */
   const fieldHarvesting = (): boolean => props.field?.harvesting === true
+  /** 建成的生产建筑被暂停 */
+  const paused = (): boolean => props.pause?.paused === true
+  /** 按钮读屏名里的建筑名 */
+  const buildingName = (): string =>
+    props.building === undefined ? '' : strings.assets.buildings[props.building]
   return (
     <div class="home_tile" role="status">
       <div class="home_tile-title">
@@ -228,10 +237,12 @@ export function TileInfoCard(props: TileInfoProps) {
           )
         }}
       </Show>
-      <Show when={props.gathering !== undefined || fieldHarvesting()}>
+      <Show when={paused() || props.gathering !== undefined || fieldHarvesting()}>
         <div class="home_tile-row">
           <span class="home_tile-key">{strings.tile.status}</span>
-          <span class="home_tile-value home_tile-gathering">{strings.tile.gathering}</span>
+          <span class="home_tile-value" classList={{ 'home_tile-gathering': !paused() }}>
+            {paused() ? strings.tile.paused : strings.tile.gathering}
+          </span>
         </div>
       </Show>
       <Show when={props.residents.length > 0}>
@@ -305,6 +316,21 @@ export function TileInfoCard(props: TileInfoProps) {
             </Show>
           </span>
         </div>
+      </Show>
+      <Show when={props.pause}>
+        {(pause) => (
+          <button
+            type="button"
+            class="home_tile-pause"
+            onClick={() => props.onTogglePause?.()}
+            aria-label={strings.tile.pauseAria(
+              buildingName(),
+              pause().paused ? strings.tile.resume : strings.tile.pause,
+            )}
+          >
+            {pause().paused ? strings.tile.resume : strings.tile.pause}
+          </button>
+        )}
       </Show>
     </div>
   )

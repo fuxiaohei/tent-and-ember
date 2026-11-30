@@ -38,6 +38,19 @@ export const PLACEABLE_BUILDINGS = [
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
+/** 能暂停的生产建筑：伐木场 / 采石场 / 渔场 / 种植园 */
+export const PAUSABLE_BUILDINGS = [
+  'lumber-camp',
+  'quarry',
+  'fishery',
+  'plantation',
+] as const
+
+/** 这类生产建筑有没有暂停开关（阶段由调用方判） */
+export function isPausable(building: PlaceableBuilding): boolean {
+  return (PAUSABLE_BUILDINGS as readonly PlaceableBuilding[]).includes(building)
+}
+
 /** 这座建筑能不能落：建造菜单按它决定点不点得动 */
 export function isPlaceable(building: BuildingId): building is PlaceableBuilding {
   return (PLACEABLE_BUILDINGS as readonly BuildingId[]).includes(building)
@@ -70,6 +83,8 @@ export interface BuildSite {
   readonly startedAt: number | null
   /** 上岗的村民：没有岗位要求的建筑是空数组 */
   readonly workers: readonly BuildWorker[]
+  /** 生产建筑暂停：不再采集 / 发车，工人退回闲人 */
+  readonly paused: boolean
 }
 
 /** 一次落地请求：壳点地图时填给世界 */

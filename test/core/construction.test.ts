@@ -42,7 +42,7 @@ const site = (
   building: PlaceableBuilding,
   startedAt: number | null,
   coord = { col: 1, row: 2 },
-): BuildSite => ({ building, coord, startedAt, workers: [] })
+): BuildSite => ({ building, coord, startedAt, workers: [], paused: false })
 
 describe('建造规则', () => {
   it('落位先看地形，再看库存：费用不够是 resources，营地免费、居住营地要 60 木', () => {
@@ -254,6 +254,7 @@ describe('建造时长与阶段', () => {
       coord: { col: 1, row: 2 },
       startedAt: null,
       workers: [],
+      paused: false,
     }
     expect(stageAt(waiting, 0)).toBe('foundation')
     expect(stageAt(waiting, 10 * 24 * 3600)).toBe('foundation')

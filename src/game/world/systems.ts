@@ -17,6 +17,7 @@ import {
   buildCostOf,
   coverageRadiusOf,
   housingOf,
+  isPausable,
   jobSlotsOf,
   placeBlock,
   stageAt,
@@ -170,6 +171,7 @@ export const placeBuilding = System(
         // 有岗位的建筑等人到齐才动工，其它建筑落位即开工
         startedAt: jobSlotsOf(request.building) > 0 ? null : resources.time.get().seconds,
         workers: [],
+        paused: false,
       },
     ])
     // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
@@ -178,6 +180,36 @@ export const placeBuilding = System(
     const access = accessTileOf(request.coord, request.building, tiles)
     const network = { roads, sites: sites.map((site) => site.coord) }
     resources.roads.set(withLinks(roads, roadTo(access, network, tiles)))
+  },
+)
+
+/**
+ * 暂停 / 恢复一座建成的生产建筑：只翻开关，工人由 `assignJobs` 统一清 / 补。
+ * 在途车没回来之前 `assignJobs` 先不动人。
+ */
+export const setSitePause = System(
+  'Game/SetSitePause',
+  {
+    resources: { sites: writeResource(Sites), time: readResource(Time) },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const request = services.input.sitePause
+    services.input.sitePause = undefined
+    if (request === undefined) return
+    const sites = resources.sites.get()
+    const index = sites.findIndex((site) => sameCoord(site.coord, request.coord))
+    if (index < 0) return
+    const site = sites[index]!
+    if (!isPausable(site.building) || stageAt(site, resources.time.get().seconds) !== 'finished') {
+      return
+    }
+    if (site.paused === request.paused) return
+    resources.sites.set(
+      sites.map((current, at) =>
+        at === index ? { ...current, paused: request.paused } : current,
+      ),
+    )
   },
 )
 
@@ -228,11 +260,12 @@ export const growPopulation = System(
 )
 
 /**
- * 派工：有岗位的工地按空缺从闲人里补人。
+ * 派工：先让暂停的场放人，再给有岗位的工地按空缺补人。
  *
+ * 暂停的场在在途车回来之前先留着工人；车一没就清空 `workers`，村民回到闲人。
  * 到岗时间按路网算：营地 → 沿路 → 工地，每格 `VILLAGER_TILE_GAME_SECONDS`，
  * 上班赶路按 `VILLAGER_WORK_WALK_MULTIPLIER` 加速。
- * 满员那一刻才写 `startedAt`（这一批人里最晚到岗的时刻），所以没满员的工地一直停在地基。
+ * `startedAt` 只在还没有时写，已建成的场补人不回退阶段。
  */
 export const assignJobs = System(
   'Game/AssignJobs',
@@ -240,6 +273,8 @@ export const assignJobs = System(
     resources: {
       sites: writeResource(Sites),
       villagers: writeResource(Villagers),
+      harvests: writeResource(Harvests),
+      carts: readResource(Carts),
       roads: readResource(Roads),
       tiles: readResource(Tiles),
       time: readResource(Time),
@@ -251,16 +286,33 @@ export const assignJobs = System(
     if (villagers.length === 0 || sites.length === 0) return
     const roads = resources.roads.get()
     const tiles = resources.tiles.get()
+    const carts = resources.carts.get()
     const now = resources.time.get().seconds
+
+    // 暂停的场：在途车都回来了就把工人退回闲人
+    const released = new Set<number>()
+    let nextSites = sites.map((site) => {
+      if (!site.paused || site.workers.length === 0) return site
+      if (carts.some((trip) => sameCoord(trip.camp, site.coord))) return site
+      for (const worker of site.workers) released.add(worker.id)
+      return { ...site, workers: [] }
+    })
+    let nextVillagers = villagers
+    if (released.size > 0) {
+      nextVillagers = villagers.map((villager) =>
+        released.has(villager.id) ? { ...villager, workplace: null } : villager,
+      )
+    }
 
     const taken = new Set<number>()
     const assigned: { readonly id: number; readonly site: number; readonly arriveAt: number }[] = []
-    for (let index = 0; index < sites.length; index++) {
-      const site = sites[index]!
+    for (let index = 0; index < nextSites.length; index++) {
+      const site = nextSites[index]!
+      if (site.paused) continue
       const slots = jobSlotsOf(site.building)
       if (slots === 0 || site.workers.length >= slots) continue
       const picked = idleVillagers(
-        villagers.filter((villager) => !taken.has(villager.id)),
+        nextVillagers.filter((villager) => !taken.has(villager.id)),
         slots - site.workers.length,
       )
       if (picked.length === 0) continue
@@ -274,14 +326,22 @@ export const assignJobs = System(
         assigned.push({ id: villager.id, site: index, arriveAt })
       }
     }
-    if (assigned.length === 0) return
+    if (assigned.length === 0) {
+      if (released.size > 0) {
+        resources.villagers.set(nextVillagers)
+        resources.sites.set(nextSites)
+      }
+      return
+    }
 
-    const workplace = new Map(assigned.map((entry) => [entry.id, sites[entry.site]!.coord]))
-    const nextVillagers = villagers.map((villager) => {
+    const workplace = new Map(assigned.map((entry) => [entry.id, nextSites[entry.site]!.coord]))
+    nextVillagers = nextVillagers.map((villager) => {
       const coord = workplace.get(villager.id)
       return coord === undefined ? villager : { ...villager, workplace: coord }
     })
-    const nextSites = sites.map((site, index) => {
+    /** 这一帧补到人的场：采集状态从这一刻重新算，没人的那段时间不算产量 */
+    const staffed = new Set(assigned.map((entry) => entry.site))
+    nextSites = nextSites.map((site, index) => {
       const crew = assigned.filter((entry) => entry.site === index)
       if (crew.length === 0) return site
       const workers = [...site.workers, ...crew.map(({ id, arriveAt }) => ({ id, arriveAt }))]
@@ -289,11 +349,26 @@ export const assignJobs = System(
       return {
         ...site,
         workers,
-        startedAt: full ? Math.max(...workers.map((worker) => worker.arriveAt)) : site.startedAt,
+        startedAt: site.startedAt ?? (full ? Math.max(...workers.map((worker) => worker.arriveAt)) : null),
       }
     })
+
+    const harvests = resources.harvests.get()
+    let nextHarvests = harvests
+    if (staffed.size > 0) {
+      let changed = false
+      const bumped = harvests.map((state) => {
+        const index = nextSites.findIndex((site) => sameCoord(site.coord, state.camp))
+        if (index < 0 || !staffed.has(index)) return state
+        changed = true
+        return { ...state, lastAt: now }
+      })
+      if (changed) nextHarvests = bumped
+    }
+
     resources.villagers.set(nextVillagers)
     resources.sites.set(nextSites)
+    if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
   },
 )
 
@@ -329,7 +404,14 @@ export const growPlantations = System(
       if (site.building !== 'plantation' || stageAt(site, now) !== 'finished') continue
       const index = next.findIndex((farm) => sameCoord(farm.coord, site.coord))
       if (index >= 0) {
-        const advanced = advanceFarm(next[index]!, now, seed, frozen)
+        const advanced = advanceFarm(
+          next[index]!,
+          now,
+          seed,
+          frozen,
+          site.paused,
+          site.workers.length > 0,
+        )
         if (advanced !== next[index]) {
           next = next.map((farm, at) => (at === index ? advanced : farm))
           changed = true
@@ -392,6 +474,12 @@ export const gatherResources = System(
     for (const site of finished) {
       const spec = GATHER_SPECS[site.building]
       if (spec === undefined) continue
+      // 暂停 / 没工人：保留采集状态不推进，lastAt 由补人时对齐
+      if (site.paused || site.workers.length === 0) {
+        const state = states.find((entry) => sameCoord(entry.camp, site.coord))
+        if (state !== undefined) next.push(state)
+        continue
+      }
       const prev = states.find((state) => sameCoord(state.camp, site.coord)) ?? {
         camp: site.coord,
         target: null,
@@ -575,12 +663,15 @@ export const deliverResources = System(
       const tiles = resources.tiles.get()
       for (const harvest of nextHarvests) {
         const site = sites.find((camp) => sameCoord(camp.coord, harvest.camp))
-        const spec = site === undefined ? undefined : GATHER_SPECS[site.building]
+        if (site === undefined) continue
+        const spec = GATHER_SPECS[site.building]
         if (spec === undefined) continue
+        // 暂停 / 没工人：不再发新车；已经在路上的照常送完
+        if (site.paused || site.workers.length === 0) continue
         if (harvest.stored < CART_LOAD) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
         // 渔场立在水上：运距按岸边那格算
-        const from = accessTileOf(harvest.camp, site?.building ?? 'lumber-camp', tiles)
+        const from = accessTileOf(harvest.camp, site.building, tiles)
         const dest = pickStoreForCart(options, CART_LOAD, (to) => {
           const route = routeBetween(from, to, roads, tiles, false)
           return routeEdges(route, from, to)
@@ -607,6 +698,8 @@ export const deliverResources = System(
       const roads = resources.roads.get()
       const tiles = resources.tiles.get()
       for (const farm of nextFarms) {
+        const site = sites.find((entry) => sameCoord(entry.coord, farm.coord))
+        if (site === undefined || site.paused || site.workers.length === 0) continue
         if (farm.stored < CART_LOAD) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
         const from = accessTileOf(farm.coord, 'plantation', tiles)
@@ -737,6 +830,7 @@ export const gameSchedule = schedule(
   advanceTime,
   fishRecovery,
   placeBuilding,
+  setSitePause,
   growPopulation,
   assignJobs,
   growPlantations,

@@ -88,6 +88,12 @@ export interface WorldTime {
 
 export const Time = Resource<WorldTime>()('Game/Time')
 
+/** 暂停 / 恢复一座生产建筑 */
+export interface SitePauseRequest {
+  readonly coord: TileCoord
+  readonly paused: boolean
+}
+
 /** 宿主输入：页面每帧往字段里填，系统消费后清空 */
 export interface HostInputState {
   /** 这一帧现实过了多少秒 */
@@ -96,6 +102,8 @@ export interface HostInputState {
   speed?: GameSpeed
   /** 这一帧要落的建筑；消费后清空 */
   place?: PlaceRequest
+  /** 这一帧要暂停 / 恢复的生产建筑；消费后清空 */
+  sitePause?: SitePauseRequest
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

@@ -272,7 +272,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Props, props],
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
-      [Sites, saved?.sites ?? []],
+      [
+        Sites,
+        // 暂停是后加的字段：旧档没有它，按未暂停读
+        saved === undefined
+          ? []
+          : saved.sites.map((site) => ({ ...site, paused: site.paused ?? false })),
+      ],
       [Roads, saved?.roads ?? []],
       [Harvests, saved?.harvests ?? []],
       [Plantations, saved?.plantations ?? []],

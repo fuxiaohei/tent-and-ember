@@ -276,6 +276,14 @@ export const en = {
     status: 'Status',
     /** 正在被伐木场采 */
     gathering: 'Gathering',
+    /** 生产建筑暂停 */
+    paused: 'Paused',
+    /** 暂停按钮 */
+    pause: 'Pause',
+    /** 恢复按钮 */
+    resume: 'Resume',
+    /** 暂停 / 恢复按钮的读屏名，如 "Pause Lumber camp" */
+    pauseAria: (building: string, action: string) => `${action} ${building}`,
     /** 营地这一格住的人：头像 + 名字 */
     residents: 'Residents',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */

@@ -11,6 +11,7 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import {
+  isPausable,
   jobSlotsOf,
   placeBlock,
   type PlaceableBuilding,
@@ -88,6 +89,8 @@ export interface TileSelection {
     readonly remaining: number
     readonly harvesting: boolean
   }
+  /** 建成的生产建筑才有：现在是否暂停 */
+  readonly pause?: { readonly paused: boolean }
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -175,6 +178,8 @@ export interface GameDriver {
   setSeason(season: SeasonKind): void
   /** 进出放置模式：场景里跟着鼠标画这一座的虚影与覆盖范围 */
   setPlacing(building: PlaceableBuilding | null): void
+  /** 暂停 / 恢复一座建成的生产建筑；结果等下一帧 `view()` 回来 */
+  setSitePaused(coord: TileCoord, paused: boolean): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -215,12 +220,20 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const store = view.stores.find((next) => sameCoord(next.coord, coord))
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
   // 采集目标挂在伐木场那条工地上，选中的是目标格，不是伐木场本身
-  const harvest = view.sites.find(
+  const gatheringSite = view.sites.find(
     (next) =>
       next.harvest?.target !== null &&
       next.harvest?.target !== undefined &&
       sameCoord(next.harvest.target, coord),
-  )?.harvest
+  )
+  const harvest = gatheringSite?.harvest
+  // 暂停 / 没工人的场不算在采，目标格不标 Gathering
+  const gathering =
+    gatheringSite === undefined ||
+    gatheringSite.paused ||
+    gatheringSite.workers.length === 0
+      ? undefined
+      : harvest?.resource
   const resources = tileResourcesOf(view.props, view.fish, coord)
   return {
     coord,
@@ -238,10 +251,13 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             harvesting: field.harvesting,
           },
         }),
-    ...(required === 0 || site === undefined
+    ...(required === 0 || site === undefined || site.paused
       ? {}
       : { job: { required, assigned: site.workers.length } }),
-    ...(harvest === undefined ? {} : { gathering: harvest.resource }),
+    ...(gathering === undefined ? {} : { gathering }),
+    ...(site === undefined || site.stage !== 'finished' || !isPausable(site.building)
+      ? {}
+      : { pause: { paused: site.paused } }),
     ...(site?.harvest === undefined
       ? {}
       : {
@@ -352,6 +368,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.inventory?.stored ?? -1,
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
+          tile.pause?.paused ?? '',
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {
@@ -399,6 +416,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     building,
     canPlace: (coord) => blockAt(building, coord) === null,
   })
+
+  const setSitePaused = (coord: TileCoord, paused: boolean): void => {
+    world.input.sitePause = { coord, paused }
+  }
 
   const setPlacing = (building: PlaceableBuilding | null): void => {
     placing = building
@@ -559,6 +580,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setWeather,
     setSeason,
     setPlacing,
+    setSitePaused,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

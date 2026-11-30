@@ -93,6 +93,8 @@ export interface WorkSite {
   readonly building: PlaceableBuilding
   readonly stage: SiteStage
   readonly working: boolean
+  /** 生产建筑暂停：采集动作停下，推车的照旧把这一趟走完 */
+  readonly paused: boolean
   /** 建成的伐木场带采集读值：砍树动画跟这一格走，满仓就收工 */
   readonly harvest?: {
     readonly target: TileCoord | null
@@ -151,12 +153,13 @@ interface Walker {
   readonly mounted: ReturnType<typeof mountVillager>
   readonly rng: () => number
   /** hidden = 在屋里 / gone = 建完进屋；idle = 站在空位上；walk = 闲逛；
-   *  toWork / atWork / enter = 上工；toGather / gather = 去采集格 / 在采集格边上干活；
-   *  staff = 站在仓库边上待机 */
+   *  backHome = 收工沿路回家；toWork / atWork / enter = 上工；
+   *  toGather / gather = 去采集格 / 在采集格边上干活；staff = 站在仓库边上待机 */
   mode:
     | 'hidden'
     | 'idle'
     | 'walk'
+    | 'backHome'
     | 'toWork'
     | 'atWork'
     | 'enter'
@@ -368,6 +371,48 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   /** 回家：走回同一侧的门口，到了就藏起来 */
   const beginHome = (walker: Walker): void => {
     beginWalk(walker, doorPoint(walker, { x: walker.x, z: walker.z }), null)
+  }
+
+  /** 收工回家走的路：沿路网从 `start` 回住址；路网断了就直连 */
+  const homeRoute = (start: TileCoord, home: TileCoord): readonly TileCoord[] => {
+    if (sameCoord(start, home)) return [home]
+    const route = routeBetween(start, home, roads, tiles, false)
+    return route.length > 0 ? route : [start, home]
+  }
+
+  /** 收工走回住址的下一格；走完了就进屋、白天再出来 */
+  const beginGoHomeLeg = (walker: Walker): boolean => {
+    const next = walker.route[walker.routeIndex]
+    if (next === undefined) {
+      walker.route = []
+      walker.mode = 'hidden'
+      walker.group.visible = false
+      beginOut(walker)
+      return false
+    }
+    walker.mode = 'backHome'
+    walker.timer = 0
+    walker.duration = EDGE_SECONDS
+    walker.from = { x: walker.x, z: walker.z }
+    walker.to = centerOf(next)
+    walker.group.visible = true
+    walker.mounted.setAction('walk')
+    return true
+  }
+
+  /** 被调回闲人：沿路从当前格走回自己的住址；渔场的桥面先收到岸边 */
+  const beginGoHome = (walker: Walker, startTile: TileCoord): void => {
+    walker.route = homeRoute(startTile, walker.home)
+    walker.routeIndex = 1
+    walker.at = null
+    walker.toSpot = null
+    if (walker.route.length < 2) {
+      walker.mode = 'hidden'
+      walker.group.visible = false
+      beginOut(walker)
+      return
+    }
+    beginGoHomeLeg(walker)
   }
 
   const settle = (walker: Walker, spot: TileCoord): void => {
@@ -916,7 +961,13 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       }
       // 只有捞鱼的那个人在栈桥上钓；车夫在屋里等，送完货回来也回屋。
       // 冬天冻住 / 湖里没鱼时没有目标，也收竿回屋。
-      if (!picked || !out || site.harvest?.full === true || site.harvest?.target == null) {
+      if (
+        !picked ||
+        !out ||
+        site.paused ||
+        site.harvest?.full === true ||
+        site.harvest?.target == null
+      ) {
         stopFishing(walker)
         return
       }
@@ -941,7 +992,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         return
       }
       const target = site.farm?.target ?? null
-      const working = out && target !== null && site.farm?.harvesting === true
+      const working = !site.paused && out && target !== null && site.farm?.harvesting === true
       if (picked && working && target !== null) {
         const already = walker.mode === 'toGather' || walker.mode === 'gather'
         if (!already || !sameCoord(walker.harvest, target)) {
@@ -964,7 +1015,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     if (site !== undefined && site.stage === 'finished') {
       const harvest = site.harvest
       const target = harvest?.target ?? null
-      const working = out && target !== null && harvest?.full !== true
+      const working = !site.paused && out && target !== null && harvest?.full !== true
       const harvester = harvestVillager(villagers, coord)
       const picked = harvester?.id === villager.id
       // 两个工人里不砍树的那一个推车；只有一个人手时没人送
@@ -1030,12 +1081,27 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
 
         let walker = walkers.get(villager.id)
         const demoted = walker !== undefined && walker.workplace !== null
+        // 被调回闲人：摘工具，白天沿路走回自家，夜里直接回屋
+        let goHomeFrom: TileCoord | null = null
         if (walker !== undefined && demoted) {
-          // 真退回来：摘锤子、清路线，白天接着出门闲逛，夜里回屋
+          const previous = walker.workplace
           swapTool(walker, null)
+          if (walker.cart !== null) detachCart(walker)
           walker.workplace = null
+          walker.harvest = null
+          walker.returning = false
+          walker.fishing = false
+          const at = tileAt(walker.x, walker.z)
+          // 渔场站在水上：从岸边接入格起步
+          goHomeFrom =
+            previous !== null && !isWalkable(tiles.get(at)) ? standTileOf(previous) : at
+          if (goHomeFrom !== null && !sameCoord(goHomeFrom, at)) {
+            const point = centerOf(goHomeFrom)
+            walker.x = point.x
+            walker.z = point.z
+            placeWalker(walker)
+          }
           walker.route = []
-          walker.mode = 'hidden'
           walker.at = null
           walker.group.visible = false
         }
@@ -1051,7 +1117,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         }
 
         if (demoted && walker !== undefined) {
-          if (out) beginOut(walker)
+          if (out && goHomeFrom !== null) beginGoHome(walker, goHomeFrom)
+          else {
+            walker.mode = 'hidden'
+            walker.group.visible = false
+            if (out) beginOut(walker)
+          }
           continue
         }
 
@@ -1184,6 +1255,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
               continue
             }
             settle(walker, walker.toSpot)
+          }
+        } else if (walker.mode === 'backHome') {
+          // 收工回家：车道同闲逛，走完一节接下一节
+          const step = advanceLane(walker, seconds, (t) => walker.lane * Math.sin(Math.PI * t))
+          yaw = step.yaw
+          if (step.done) {
+            walker.routeIndex += 1
+            if (!beginGoHomeLeg(walker)) continue
           }
         } else if (walker.mode === 'toWork' || walker.mode === 'toGather') {
           // 各走各的车道；最后一段收到工位上，进站不突跳
