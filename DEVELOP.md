@@ -18,18 +18,19 @@ npm run params     # 重新导出参数表与世界生成的黄金值
 
 ```
 src/
-├── main.tsx                    入口
+├── main.tsx                    入口：渲染启动页外壳（StartView）
 ├── styles/app.css              底色、字体、画布与工具栏
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
 ├── strings/                    界面文案（en.ts 一处写全）
 ├── ui/                         图标 / 资源图标 / 自绘下拉 / 季节选项
+├── pages/start/                启动页：StartView（外壳 + loading）/ NewGamePanel / MiniMap / startState
 ├── pages/home/                 首页：HomeView / HomeToolbar / TimeBar / ResourceBar / PopulationBar /
 │                               DebugBar / BuildDock（含 BuildMarks 小画）/ BuildProgress / TileInfoCard / VillagerAvatar / WeatherSelect
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
     ├── core/hex/               coords / grid / mapShape / tiles / coverage / reach / roads / harvest /
     │                           tileSelection / props / trees / rocks / fish / specimens /
-    │                           terrain（地形词汇）/ terrainBuild（总装）/
+    │                           terrain（地形词汇）/ terrainColors（基础色）/ terrainBuild（总装）/
     │                           terrainForest / terrainStone / terrainLake
     ├── core/                   balance / random / math / gameTime / dayPhase / construction / season / seed / mapName /
     │                           resources / consumption / trend / villagers / villagerAction / weather / farm

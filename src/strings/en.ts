@@ -386,6 +386,28 @@ export const en = {
     toDay: 'Switch to day',
   },
 
+  /** 启动页 */
+  start: {
+    /** 左栏的游戏标题 */
+    title: 'Tiny Town',
+    newGame: 'New Game',
+    loadGame: 'Load Game',
+    /** Load Game 卡片上的灰标签 */
+    comingSoon: 'Coming soon',
+    /** 右栏未选 New Game 时的引导句 */
+    guide: 'Start a new game to pick your map.',
+    seed: 'Seed',
+    /** 换种子按钮：只换地图，名字不动 */
+    refresh: 'New map',
+    refreshHint: 'Reroll the map (keeps the name)',
+    mapName: 'Map name',
+    /** 名字为空、点开始时的红字提示 */
+    nameError: 'Please enter a name',
+    start: 'Start',
+    loading: 'Loading',
+    minimapAria: 'Map preview',
+  },
+
   /** 渲染器起不来时的兜底提示 */
   render: {
     unsupported: 'WebGPU is not supported in this browser — cannot render the scene',

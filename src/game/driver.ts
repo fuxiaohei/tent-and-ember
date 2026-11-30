@@ -102,6 +102,8 @@ export type GameEvent =
   | { readonly type: 'stats-changed'; readonly stats: SceneStats }
   /** 场景建不起来（显卡 / 权限）；文案归壳 */
   | { readonly type: 'scene-failed'; readonly message: string }
+  /** 场景建好就绪；loading 壳用它判揭幕 */
+  | { readonly type: 'scene-ready' }
   /** 建筑落位成功：壳退出放置模式 */
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
@@ -478,6 +480,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))
         created.setSelected(selected)
+        emit({ type: 'scene-ready' })
       })
       .catch((error: unknown) => {
         mounting = false

@@ -2,7 +2,7 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Index, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
+import { Index, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
 import {
   DEFAULT_POPULATION,
   DEFAULT_RESOURCES,
@@ -21,7 +21,6 @@ import {
 import { jobSlotsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
-import { mapNameOf } from '@src/game/core/mapName'
 import {
   RESOURCE_KINDS,
   resourceStockOf,
@@ -33,7 +32,6 @@ import {
   isFrozenTile,
   type SeasonKind,
 } from '@src/game/core/season'
-import { resolveSeed } from '@src/game/core/seed'
 import type { Villager } from '@src/game/core/villagers'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import {
@@ -95,7 +93,17 @@ interface BuildingProgress {
   readonly y: number
 }
 
-export function HomeView() {
+/** 开局参数：启动页把选好的种子与名字送进来 */
+export interface HomeViewProps {
+  readonly seed: number
+  readonly name: string
+  /** 场景建好（true）/ 建失败（false）：loading 壳的揭幕信号 */
+  readonly onSettled?: (ok: boolean) => void
+  /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
+  readonly paused?: boolean
+}
+
+export function HomeView(props: HomeViewProps) {
   let container!: HTMLDivElement
   const [failure, setFailure] = createSignal<string | null>(null)
   const [mode, setMode] = createSignal<CameraMode>('pan')
@@ -132,10 +140,6 @@ export function HomeView() {
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   const query = new URLSearchParams(window.location.search)
-  // `?seed=123` / `?seed=cove` 覆盖默认种子；刷新就换一张图
-  const seed = resolveSeed(query.get('seed'))
-  /** 时间栏开头的地图名字：只由 seed 派生 */
-  const mapName = mapNameOf(seed)
   /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
@@ -207,6 +211,10 @@ export function HomeView() {
         break
       case 'scene-failed':
         setFailure(strings.render.unsupported)
+        props.onSettled?.(false)
+        break
+      case 'scene-ready':
+        props.onSettled?.(true)
         break
       case 'building-placed':
         setPlacing(null)
@@ -436,13 +444,14 @@ export function HomeView() {
   onMount(() => {
     const created = createGameDriver({
       frame: GRID_FRAME,
-      seed,
+      seed: props.seed,
       startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,
       onFrame: handleFrame,
       resources: initialStock,
     })
     driver = created
+    if (props.paused === true) created.setSpeed(0)
     const initial = created.view()
     setClock(initial.clock)
     setSpeed(initial.speed)
@@ -466,6 +475,14 @@ export function HomeView() {
       created.dispose()
       driver = null
     })
+  })
+
+  /** loading 揭幕后放开世界时钟；此前按住不走 */
+  createEffect(() => {
+    const paused = props.paused
+    if (paused === undefined || driver === null) return
+    driver.setSpeed(paused ? 0 : DEFAULT_SPEED)
+    setSpeed(driver.speed())
   })
 
   /** 切拖拽模式：驱动层拿它决定左键拖拽是平移还是旋转 */
@@ -525,7 +542,7 @@ export function HomeView() {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
-        <TimeBar name={mapName} clock={clock()} calendar={date()} />
+        <TimeBar name={props.name} clock={clock()} calendar={date()} />
         <ResourceBar stock={stock()} past={past()} total={resourceTotal()} />
         <PopulationBar count={population()} />
         <HomeToolbar

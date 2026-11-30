@@ -1,5 +1,5 @@
 /**
- * 地形配色：地形 → 顶点色的唯一一处映射。
+ * 地形配色：基础色（`core/hex/terrainColors`）之外的斑驳档与季节变换。
  *
  * 绿阶与湖取自 cozy-isles 的春季地面色板；石头改成更中性的冷灰，和暖绿地面分开。
  * 顶点色按线性工作空间提交（sRGB 十六进制先走 `Color` 转一次），
@@ -13,19 +13,11 @@
  */
 import { Color, SRGBColorSpace } from 'three/webgpu'
 import type { Terrain } from '@src/game/core/hex/terrain'
+import { TERRAIN_COLORS } from '@src/game/core/hex/terrainColors'
 import { hash2 } from '@src/game/core/random'
 import { isFrozenSeason, type SeasonKind } from '@src/game/core/season'
 
-export const TERRAIN_COLORS: Record<Terrain, string> = {
-  flat: '#f8fdf2',
-  meadow: '#e5eecb',
-  gravel: '#d0d4d6',
-  grass: '#d1e3a7',
-  forest: '#b8d083',
-  rocky: '#b7bdc0',
-  lake: '#c4eff9',
-  deeplake: '#68bddb',
-}
+export { TERRAIN_COLORS } from '@src/game/core/hex/terrainColors'
 
 /** flat 的第二种配色：稍深的浅草色，和底色 50/50 混着铺 */
 export const FLAT_EARTH = '#f3fae8'
