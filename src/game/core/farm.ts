@@ -19,7 +19,7 @@ import { calendarAt, clockAt } from '@src/game/core/gameTime'
 import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import type { CropStage } from '@src/game/core/hex/specimens'
+import type { CropId, CropStage } from '@src/game/core/hex/specimens'
 import { hashUnit, mixSeed } from '@src/game/core/random'
 import { isFrozenSeason } from '@src/game/core/season'
 
@@ -63,11 +63,14 @@ export interface PlantationFarm {
   readonly lastAt: number
 }
 
+/** 种植园种的作物：现在只有莓果；加作物从这里改，田的视图与地块卡都读它 */
+export const PLANTATION_CROP: CropId = 'berry'
+
 /** 喂给场景 / 地块卡：只包含已经种下的田 */
 export interface FarmFieldView {
   readonly coord: TileCoord
   readonly home: TileCoord
-  readonly crop: 'berry'
+  readonly crop: CropId
   readonly stage: CropStage
   /** 长到熟的进度 0~1 */
   readonly progress: number
@@ -433,7 +436,7 @@ export function farmFieldViews(
       views.push({
         coord: field.coord,
         home: farm.coord,
-        crop: 'berry',
+        crop: PLANTATION_CROP,
         stage,
         progress: fieldProgressOf(field),
         yield: field.yield,

@@ -6,11 +6,10 @@
 import { For, Show, type JSX } from 'solid-js'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
-import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
-import type { CropStage } from '@src/game/core/hex/specimens'
 import {
   RESOURCE_KINDS,
   formatResource,
@@ -62,8 +61,9 @@ interface TileInfoProps {
   readonly frozen?: boolean
   /** 这一格上的建筑 */
   readonly building?: BuildingId
-  /** 这一格上的莓果田 */
+  /** 这一格上的作物田 */
   readonly field?: {
+    readonly crop: CropId
     readonly stage: CropStage
     readonly progress: number
     readonly remaining: number
@@ -83,6 +83,8 @@ interface TileInfoProps {
     readonly stored: number
     readonly capacity: number
     readonly full: boolean
+    /** 种植园才有：这一片种什么 */
+    readonly crop?: CropId
   }
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
@@ -93,6 +95,10 @@ interface TileInfoProps {
 }
 
 export function TileInfoCard(props: TileInfoProps) {
+  /** 田里还剩多少能采：熟了之后随采摘往下走 */
+  const fieldRemaining = (): number => props.field?.remaining ?? 0
+  /** 这一格田正在被采：Status 行亮 Gathering，资源项带下降符号 */
+  const fieldHarvesting = (): boolean => props.field?.harvesting === true
   return (
     <div class="home_tile" role="status">
       <div class="home_tile-title">
@@ -128,8 +134,8 @@ export function TileInfoCard(props: TileInfoProps) {
               <span class="home_tile-key">{strings.tile.crop}</span>
               <span class="home_tile-value">
                 {strings.tile.cropValue(
+                  strings.tile.cropType[field().crop],
                   strings.assets.crop.name[field().stage],
-                  field().remaining,
                 )}
               </span>
             </div>
@@ -162,13 +168,24 @@ export function TileInfoCard(props: TileInfoProps) {
       </Show>
       <Show when={props.inventory}>
         {(inventory) => (
-          <div class="home_tile-row">
-            {/* 行名就是采出来的资源：Wood / Stone，两块地一眼分得开 */}
-            <span class="home_tile-key">{strings.resources.name[inventory().resource]}</span>
-            <span class="home_tile-value">
-              {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
-            </span>
-          </div>
+          <>
+            {/* 种植园：先说种的是什么，再看场里存了多少食物 */}
+            <Show when={inventory().crop}>
+              {(crop) => (
+                <div class="home_tile-row">
+                  <span class="home_tile-key">{strings.tile.crop}</span>
+                  <span class="home_tile-value">{strings.tile.cropType[crop()]}</span>
+                </div>
+              )}
+            </Show>
+            <div class="home_tile-row">
+              {/* 行名就是采出来的资源：Wood / Stone，两块地一眼分得开 */}
+              <span class="home_tile-key">{strings.resources.name[inventory().resource]}</span>
+              <span class="home_tile-value">
+                {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
+              </span>
+            </div>
+          </>
         )}
       </Show>
       {/* 营地 / 仓库的仓储：合计一行，展开看每种资源各多少 */}
@@ -211,7 +228,7 @@ export function TileInfoCard(props: TileInfoProps) {
           )
         }}
       </Show>
-      <Show when={props.gathering}>
+      <Show when={props.gathering !== undefined || fieldHarvesting()}>
         <div class="home_tile-row">
           <span class="home_tile-key">{strings.tile.status}</span>
           <span class="home_tile-value home_tile-gathering">{strings.tile.gathering}</span>
@@ -240,11 +257,27 @@ export function TileInfoCard(props: TileInfoProps) {
           </div>
         )}
       </Show>
-      {/* 有资源才摆这一行：木 / 石为 0 不进来，鱼按 cap > 0（消耗到 0 也在恢复） */}
-      <Show when={props.resources.wood > 0 || props.resources.stone > 0 || props.resources.fish.cap > 0}>
+      {/* 有资源才摆这一行：木 / 石为 0 不进来，鱼按 cap > 0（消耗到 0 也在恢复），
+          田里的食物按剩余量算（成熟前就是这一茬的产量） */}
+      <Show
+        when={
+          props.resources.wood > 0 ||
+          props.resources.stone > 0 ||
+          props.resources.fish.cap > 0 ||
+          fieldRemaining() > 0
+        }
+      >
         <div class="home_tile-row home_tile-row-res">
           <span class="home_tile-key">{strings.tile.resources}</span>
           <span class="home_tile-res">
+            <Show when={fieldRemaining() > 0}>
+              <ResourceItem
+                name={strings.resources.name.food}
+                value={fieldRemaining()}
+                falling={fieldHarvesting()}
+                icon={<ResourceIcon kind="food" size={16} />}
+              />
+            </Show>
             <Show when={props.resources.wood > 0}>
               <ResourceItem
                 name={strings.resources.name.wood}

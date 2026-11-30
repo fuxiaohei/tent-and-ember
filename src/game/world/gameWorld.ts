@@ -40,10 +40,12 @@ import {
   EMPTY_MEAL_TALLY,
   type MealTally,
 } from '@src/game/core/consumption'
+import type { CropId } from '@src/game/core/hex/specimens'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import {
   farmFieldViews,
+  PLANTATION_CROP,
   type FarmFieldView,
   type PlantationFarm,
 } from '@src/game/core/farm'
@@ -118,6 +120,8 @@ export interface StoreView {
 
 /** 种植园的田里在采哪一块、场里存了多少食物 */
 export interface FarmView {
+  /** 这一片种的是什么作物 */
+  readonly crop: CropId
   /** 正在采的田；null = 没在采 */
   readonly target: TileCoord | null
   readonly harvesting: boolean
@@ -490,6 +494,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               ? {}
               : {
                   farm: {
+                    crop: PLANTATION_CROP,
                     target: field?.coord ?? null,
                     harvesting: farm.harvest !== null,
                     stored: farm.stored,

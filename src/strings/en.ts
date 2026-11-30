@@ -9,6 +9,7 @@ import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/co
 import type {
   AssetGroupId,
   BuildingId,
+  CropId,
   CropStage,
   FieldId,
   VillagerId,
@@ -249,9 +250,14 @@ export const en = {
     frozen: 'Frozen',
     /** 这一格上的建筑 */
     building: 'Building',
-    /** 莓果田的茬口 */
+    /** 种的是什么作物 / 田的茬口 */
     crop: 'Crop',
-    cropValue: (stage: string, remaining: number) => `${stage} · ${remaining} food`,
+    /** 作物类型：键要覆盖所有 CropId，漏一个类型检查就报错 */
+    cropType: {
+      berry: 'Berry',
+    } satisfies Record<CropId, string>,
+    /** 田的作物与茬口，如 "Berry · Sown" */
+    cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
     /** 有岗位的工地：几个岗位 / 到了几个 */
     workers: 'Workers',
     /** 一个人都没派过来 */

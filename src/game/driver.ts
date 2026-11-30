@@ -20,7 +20,7 @@ import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import { sameCoord } from '@src/game/core/hex/coords'
-import type { BuildingId, CropStage } from '@src/game/core/hex/specimens'
+import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
@@ -77,9 +77,12 @@ export interface TileSelection {
     readonly stored: number
     readonly capacity: number
     readonly full: boolean
+    /** 种植园才有：这一片种什么 */
+    readonly crop?: CropId
   }
-  /** 这一格是莓果田：哪一茬、长到熟的进度、还剩多少 */
+  /** 这一格是莓果田：作物、哪一茬、长到熟的进度、还剩多少 */
   readonly field?: {
+    readonly crop: CropId
     readonly stage: CropStage
     readonly progress: number
     readonly remaining: number
@@ -228,6 +231,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       ? {}
       : {
           field: {
+            crop: field.crop,
             stage: field.stage,
             progress: field.progress,
             remaining: field.remaining,
@@ -253,6 +257,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : {
           inventory: {
             resource: 'food' as const,
+            crop: site.farm.crop,
             stored: Math.floor(site.farm.stored),
             capacity: site.farm.capacity,
             full: site.farm.full,
@@ -340,6 +345,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.resources.stone,
           tile.resources.fish.current,
           tile.gathering ?? '',
+          // 田：茬口 / 进度百分比 / 剩余量 / 是否在采，任一变了卡片都要重发
+          tile.field === undefined
+            ? ''
+            : `${tile.field.stage}:${Math.round(tile.field.progress * 100)}:${tile.field.remaining}:${tile.field.harvesting ? 1 : 0}`,
           tile.inventory?.stored ?? -1,
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
