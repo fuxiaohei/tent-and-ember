@@ -17,7 +17,7 @@ import {
   type ResourceStock,
 } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconTrendDown } from '@src/ui/icons'
+import { IconAlert, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { VillagerAvatar } from './VillagerAvatar'
 
@@ -190,7 +190,15 @@ export function TileInfoCard(props: TileInfoProps) {
             <div class="home_tile-row">
               {/* 行名就是采出来的资源：Wood / Stone，两块地一眼分得开 */}
               <span class="home_tile-key">{strings.resources.name[inventory().resource]}</span>
-              <span class="home_tile-value">
+              <span
+                class="home_tile-value"
+                classList={{ 'home_tile-value-full': inventory().full }}
+              >
+                <Show when={inventory().full}>
+                  <span class="home_tile-full" role="img" aria-label={strings.harvest.fullAria}>
+                    <IconAlert size={14} />
+                  </span>
+                </Show>
                 {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
               </span>
             </div>
@@ -213,7 +221,17 @@ export function TileInfoCard(props: TileInfoProps) {
                 aria-label={text()}
               >
                 <span class="home_tile-key">{strings.tile.storage}</span>
-                <span class="home_tile-value">{text()}</span>
+                <span
+                  class="home_tile-value"
+                  classList={{ 'home_tile-value-full': storage().total >= storage().capacity }}
+                >
+                  <Show when={storage().total >= storage().capacity}>
+                    <span class="home_tile-full" role="img" aria-label={strings.harvest.fullAria}>
+                      <IconAlert size={14} />
+                    </span>
+                  </Show>
+                  {text()}
+                </span>
               </summary>
             <div class="home_tile-stock">
               <For each={RESOURCE_KINDS}>

@@ -65,7 +65,6 @@ import { ResourceIcon } from '@src/ui/resourceIcon'
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
 const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set([
   'blocked',
-  'full',
   'stalled',
   'shortage',
 ])
@@ -73,12 +72,12 @@ const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set([
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
 
-/** 格子正上方的一条提示：落不下时的原因，「人口 +4」「木头 +4」或满仓 */
+/** 格子正上方的一条提示：落不下时的原因，「人口 +4」或「木头 +4」 */
 interface TileBubble {
   readonly id: number
   /** blocked = 不能建的原因；people = 人口；gather = 采到 / 送到资源；
-   *  full = 场子满仓；stalled = 工地没有工人；shortage = 缺粮 / 缺柴 */
-  readonly kind: 'blocked' | 'people' | 'gather' | 'full' | 'stalled' | 'shortage'
+   *  stalled = 工地没有工人；shortage = 缺粮 / 缺柴 */
+  readonly kind: 'blocked' | 'people' | 'gather' | 'stalled' | 'shortage'
   /** `gather` 那一条拉的是什么资源：决定图标 */
   readonly resource: ResourceKind
   /** 气泡里显示的文字；people 那一条是「+4」 */
@@ -88,6 +87,13 @@ interface TileBubble {
   readonly y: number
   /** 读屏名：图标加数字在屏幕阅读器里读不成句子 */
   readonly aria: string
+}
+
+/** 满仓的场子：每座一条小图标，位置跟着格子重投影 */
+interface FullMarker {
+  readonly coord: TileCoord
+  readonly x: number
+  readonly y: number
 }
 
 /** 正在施工的工地：进度环跟着这一格走 */
@@ -146,6 +152,8 @@ export function HomeView(props: HomeViewProps) {
   const [bubble, setBubble] = createSignal<TileBubble | null>(null)
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
+  /** 满仓的场子：每座一枚图标 */
+  const [fullMarkers, setFullMarkers] = createSignal<readonly FullMarker[]>([])
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
@@ -179,13 +187,11 @@ export function HomeView(props: HomeViewProps) {
   let lastStores: readonly StoreView[] = []
   /** 每座伐木场上一次报到 UI 的「每 4 点」档位 */
   const woodShown = new Map<string, number>()
-  /** 用户点掉的满仓提示：这一座不再重挂（满仓不会自己变回去） */
-  const fullDismissed = new Set<string>()
 
-  /** 一座场子 / 一格的身份键：气泡、档位、点掉的提示都按它记 */
+  /** 一座场子 / 一格的身份键：气泡、档位、满仓图标都按它记 */
   const keyOf = (coord: TileCoord): string => `${coord.col},${coord.row}`
 
-  /** 在某一格正上方弹一条提示；`sticky` 的不自己收（满仓那条） */
+  /** 在某一格正上方弹一条提示；`sticky` 的不自己收（工地没有工人那条） */
   const showBubble = (
     kind: TileBubble['kind'],
     text: string,
@@ -207,10 +213,8 @@ export function HomeView(props: HomeViewProps) {
     }, BUBBLE_MS)
   }
 
-  /** 点掉气泡：满仓那条记下来，这一座不再重挂 */
+  /** 点掉气泡 */
   const dismissBubble = (): void => {
-    const shown = bubble()
-    if (shown !== null && shown.kind === 'full') fullDismissed.add(keyOf(shown.coord))
     setBubble(null)
   }
 
@@ -376,7 +380,7 @@ export function HomeView(props: HomeViewProps) {
     } else if (shownBubble !== null && shownBubble.kind === 'stalled') {
       setBubble(null)
     }
-    // 采伐气泡：每跨 4 点弹一条 +4；满仓那条只是提醒，让位给刚落下的别的提示
+    // 采伐气泡：每跨 4 点弹一条 +4
     for (const site of view.sites) {
       const harvest = site.harvest
       if (harvest === undefined) continue
@@ -384,27 +388,11 @@ export function HomeView(props: HomeViewProps) {
       const key = keyOf(site.coord)
       if (site.paused || site.workers.length === 0) {
         woodShown.set(key, Math.floor(harvest.stored / GATHER_BUBBLE_POINTS))
-        const open = bubble()
-        if (open !== null && open.kind === 'full' && sameCoord(open.coord, site.coord)) {
-          setBubble(null)
-        }
         continue
       }
       const level = Math.floor(harvest.stored / GATHER_BUBBLE_POINTS)
       const shownLevel = woodShown.get(key)
       woodShown.set(key, level)
-      if (harvest.full) {
-        if (bubble() === null && !fullDismissed.has(key)) {
-          showBubble('full', strings.harvest.full, strings.harvest.fullAria, site.coord, true)
-        }
-        continue
-      }
-      // 不再满仓：把还挂着的那条常驻提示收掉，免得一直停在场上
-      const open = bubble()
-      if (open !== null && open.kind === 'full' && sameCoord(open.coord, site.coord)) {
-        setBubble(null)
-        continue
-      }
       if (bubble() === null && shownLevel !== undefined && level > shownLevel) {
         const amount = (level - shownLevel) * GATHER_BUBBLE_POINTS
         showBubble(
@@ -417,6 +405,23 @@ export function HomeView(props: HomeViewProps) {
         )
       }
     }
+    // 满仓图标：每座满仓的场各一枚，位置跟进度环一样逐帧重投影
+    const wasFull = fullMarkers()
+    const wasByKey = new Map(wasFull.map((marker) => [keyOf(marker.coord), marker]))
+    const nextFull = view.sites
+      .filter((site) => site.harvest?.full === true || site.farm?.full === true)
+      .map((site) => {
+        const at = driver?.anchorOf(site.coord)
+        const was = wasByKey.get(keyOf(site.coord))
+        return { coord: site.coord, x: at?.x ?? was?.x ?? 0, y: at?.y ?? was?.y ?? 0 }
+      })
+    const fullSame =
+      nextFull.length === wasFull.length &&
+      nextFull.every((marker, index) => {
+        const was = wasFull[index]!
+        return sameCoord(was.coord, marker.coord) && was.x === marker.x && was.y === marker.y
+      })
+    if (!fullSame) setFullMarkers(nextFull)
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
     const rings = buildings()
     const nextRings = view.sites
@@ -657,6 +662,18 @@ export function HomeView(props: HomeViewProps) {
             <BuildProgress progress={site().progress} x={site().x} y={site().y} />
           )}
         </Index>
+        <Index each={fullMarkers()}>
+          {(marker) => (
+            <span
+              class="home_full"
+              style={{ left: `${marker().x}px`, top: `${marker().y}px` }}
+              role="img"
+              aria-label={strings.harvest.fullAria}
+            >
+              <IconAlert size={15} />
+            </span>
+          )}
+        </Index>
         <Show when={bubble()}>
           {(shown) => (
             <button
@@ -664,7 +681,7 @@ export function HomeView(props: HomeViewProps) {
               class="home_bubble"
               classList={{
                 'home_bubble-people': shown().kind === 'people',
-                'home_bubble-wood': shown().kind === 'gather' || shown().kind === 'full',
+                'home_bubble-wood': shown().kind === 'gather',
                 'home_bubble-shortage': shown().kind === 'shortage',
               }}
               style={{ left: `${shown().x}px`, top: `${shown().y}px` }}
@@ -676,7 +693,6 @@ export function HomeView(props: HomeViewProps) {
               <Show
                 when={
                   shown().kind === 'blocked' ||
-                  shown().kind === 'full' ||
                   shown().kind === 'stalled' ||
                   shown().kind === 'shortage'
                 }

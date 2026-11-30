@@ -1601,3 +1601,33 @@ button {
 .home_tile-pause:active {
   background: #dedee1;
 }
+
+/* 满仓的场子：每座头顶一枚小图标，不挡地图点击 */
+.home_full {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #fecaca;
+  border-radius: 999px;
+  background: rgba(255, 247, 247, 0.96);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+  color: #b91c1c;
+  transform: translate(-50%, -100%) translateY(-6px);
+  pointer-events: none;
+}
+
+/* 满仓的读值：数值前面一枚红色图标，和地图上的满仓标记同一套 */
+.home_tile-value-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.home_tile-full {
+  display: inline-flex;
+  color: #b91c1c;
+}

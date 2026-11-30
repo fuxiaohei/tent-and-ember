@@ -304,10 +304,8 @@ export const en = {
 
   /** 伐木场采集：地块卡与头顶气泡 */
   harvest: {
-    /** 场里存满之后的常驻气泡 */
-    full: 'Inventory full',
-    /** 满仓气泡的读屏名 */
-    fullAria: 'Lumber camp inventory full',
+    /** 满仓图标的读屏名 */
+    fullAria: 'Inventory full',
     /** 「木头 +4」的读屏名，图标与数字拼不成句子 */
     gatheredAria: (name: string, amount: number) => `${name} +${amount}`,
   },
