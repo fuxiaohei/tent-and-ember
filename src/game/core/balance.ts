@@ -176,30 +176,30 @@ export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */
 export const GATHER_CAPACITY = 100
 
-/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
+/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：半小时（1 游戏小时 2 点） */
+export const LUMBER_GATHER_GAME_SECONDS_DAY = 30 * 60
 
-/** 夜里采 1 点木头要多少游戏秒：2 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+/** 夜里采 1 点木头要多少游戏秒：1 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 60 * 60
 
 /** 每采到这么多点弹一次「+4」 */
 export const GATHER_BUBBLE_POINTS = 4
 
-// —— 采石场采集（速率与伐木场分开，数量级慢一档） ——
+// —— 采石场采集（速率是伐木场的一半） ——
 
-/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：2 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_DAY = 2 * 60 * 60
+/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：1 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_DAY = 60 * 60
 
-/** 夜里采 1 点石头要多少游戏秒：4 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 4 * 60 * 60
+/** 夜里采 1 点石头要多少游戏秒：2 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
-// —— 渔场捕捞（鱼自己会恢复，比木头快一档） ——
+// —— 渔场捕捞（鱼自己会恢复，速率与伐木场相同） ——
 
-/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：1 游戏小时 */
-export const FISHERY_GATHER_GAME_SECONDS_DAY = 60 * 60
+/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：半小时（1 游戏小时 2 点） */
+export const FISHERY_GATHER_GAME_SECONDS_DAY = 30 * 60
 
-/** 夜里捞 1 点鱼要多少游戏秒：2 游戏小时 */
-export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+/** 夜里捞 1 点鱼要多少游戏秒：1 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 60 * 60
 
 // —— 种植园莓果田 ——
 
@@ -210,11 +210,11 @@ export const BERRY_GROW_GAME_SECONDS = 18 * 60 * 60
 export const BERRY_SPROUT_GAME_SECONDS = 6 * 60 * 60
 
 /** 一块田这一轮的产量下限 / 上限 */
-export const BERRY_YIELD_MIN = 30
-export const BERRY_YIELD_MAX = 60
+export const BERRY_YIELD_MIN = 60
+export const BERRY_YIELD_MAX = 80
 
-/** 采摘效率：每个游戏小时 3 点，只在 08:00~18:00 */
-export const BERRY_HARVEST_PER_HOUR = 3
+/** 采摘效率：每个游戏小时 4 点，只在 08:00~18:00 */
+export const BERRY_HARVEST_PER_HOUR = 4
 
 // —— 上交 ——
 

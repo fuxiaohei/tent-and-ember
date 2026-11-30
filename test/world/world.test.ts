@@ -365,7 +365,7 @@ describe('游戏世界', () => {
     expect(done.population).toEqual({ people: 4, working: 2, jobs: 2 })
   })
 
-  it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满 400 停', () => {
+  it('建成的伐木场开始采伐：最近的林地格、白天一小时 2 点，满 400 停', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -414,11 +414,11 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view()).toBe(finished)
 
-    // 白天的下一个游戏小时正好 1 点，树还在
+    // 白天的下一个游戏小时正好 2 点，树还在
     jumpTo(finished.seconds + 3600)
     const after = world.view()
-    expect(lumberOf(after).harvest?.stored).toBeCloseTo(1)
-    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
+    expect(lumberOf(after).harvest?.stored).toBeCloseTo(2)
+    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 2)
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
     // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨
@@ -482,7 +482,7 @@ describe('游戏世界', () => {
     const woodStart = world.view().storage.wood
     const storedStart = lumberOf(world.view()).harvest!.stored
 
-    // 白天一小时 1 点：攒到一车需要 10 小时，跨进夜里之后速率减半，给足两天
+    // 白天一小时 2 点：攒一车 10 点只要 5 个白天小时，夜里减速，给足两天
     let delivered = false
     for (let hour = 0; hour < 60 && !delivered; hour++) {
       jumpTo(world.view().seconds + 3600)
@@ -623,11 +623,11 @@ describe('游戏世界', () => {
     // 目标是石头格：这一格有石头，木头是 0
     expect(world.view().props.rocks.some((rock) => sameCoord(rock, target))).toBe(true)
 
-    // 白天每 2 游戏小时 1 点
+    // 白天每游戏小时 1 点
     const woodBefore = world.view().storage.wood
     const stoneBefore = world.view().storage.stone
     jumpTo(world.view().seconds + 4 * 3600)
-    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(2)
+    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(4)
 
     // 一直推：攒满一车就发车，到营地进仓储的石头栏
     let delivered = false
