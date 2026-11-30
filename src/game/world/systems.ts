@@ -8,6 +8,7 @@ import {
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WINTER_MEAL_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { consumeCycle, mealRng } from '@src/game/core/consumption'
@@ -645,9 +646,10 @@ export const deliverResources = System(
 )
 
 /**
- * 人口消耗：每小时按 1/6 份/人结算一次，排在送货之后，同一 tick 到货的食物先入库。
+ * 人口消耗：每小时结算一次，排在送货之后，同一 tick 到货的食物先入库。
  *
- * 食物 / 鱼按仓储余量加权抽；冬天另扣木材。库存不够就少扣、记缺口，不额外惩罚。
+ * 食物 / 鱼按仓储余量加权抽：平时每人 1/6 份、冬天 1/4 份；冬天另按每人 1/6 份扣木材。
+ * 库存不够就少扣、记缺口，不额外惩罚。
  */
 export const consumeResources = System(
   'Game/ConsumeResources',
@@ -679,7 +681,9 @@ export const consumeResources = System(
     let eatenFish = 0
     let eatenWood = 0
 
+    /** 平时的口粮份数；冬天吃得快，柴火仍按平时那一份 */
     const share = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_MEAL_GAME_SECONDS
+    const winterShare = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_WINTER_MEAL_GAME_SECONDS
     for (
       let at = state.lastMealAt + VILLAGER_MEAL_SETTLE_GAME_SECONDS;
       at <= dueEnd;
@@ -691,6 +695,7 @@ export const consumeResources = System(
         people,
         winter,
         mealRng(resources.grid.get().seed, Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)),
+        winter ? winterShare : share,
         share,
       )
       aggregate = result.stock

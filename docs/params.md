@@ -38,20 +38,21 @@
 | `VILLAGER_WORK_WALK_MULTIPLIER` | `2` |
 | `VILLAGER_CART_WALK_MULTIPLIER` | `1.5` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `21600` |
+| `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `14400` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `GATHER_CAPACITY` | `100` |
-| `LUMBER_GATHER_GAME_SECONDS_DAY` | `3600` |
-| `LUMBER_GATHER_GAME_SECONDS_NIGHT` | `7200` |
+| `LUMBER_GATHER_GAME_SECONDS_DAY` | `1800` |
+| `LUMBER_GATHER_GAME_SECONDS_NIGHT` | `3600` |
 | `GATHER_BUBBLE_POINTS` | `4` |
-| `QUARRY_GATHER_GAME_SECONDS_DAY` | `7200` |
-| `QUARRY_GATHER_GAME_SECONDS_NIGHT` | `14400` |
-| `FISHERY_GATHER_GAME_SECONDS_DAY` | `3600` |
-| `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
+| `QUARRY_GATHER_GAME_SECONDS_DAY` | `3600` |
+| `QUARRY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
+| `FISHERY_GATHER_GAME_SECONDS_DAY` | `1800` |
+| `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `3600` |
 | `BERRY_GROW_GAME_SECONDS` | `64800` |
 | `BERRY_SPROUT_GAME_SECONDS` | `21600` |
-| `BERRY_YIELD_MIN` | `30` |
+| `BERRY_YIELD_MIN` | `50` |
 | `BERRY_YIELD_MAX` | `60` |
-| `BERRY_HARVEST_PER_HOUR` | `3` |
+| `BERRY_HARVEST_PER_HOUR` | `8` |
 | `CART_LOAD` | `10` |
 
 ## `core/gameTime`
@@ -93,6 +94,9 @@
 | --- | --- |
 | `RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
 | `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0}` |
+| `FLAT_TREND` | `{"shown":"flat","pending":null}` |
+| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null}}` |
+| `TREND_DEADBAND` | `0.5` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 
 ## `core/villagers`
@@ -271,7 +275,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":7200,"nightSeconds":14400,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":3600,"nightSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":1800,"nightSeconds":3600,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":1800,"nightSeconds":3600,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 
 ## `core/hex/delivery`

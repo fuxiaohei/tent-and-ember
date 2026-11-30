@@ -165,10 +165,13 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 /** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
 export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
 
-/** 每人每 6 游戏小时吃 1 点食物；冬天同一节拍烧 1 点木材 */
+/** 每人吃 1 点食物要多少游戏小时：平时 6 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 6 * 3600
 
-/** 人口消耗的结算间隔：每一小时按 1/6 份/人扣，存量下降更连续 */
+/** 冬天每人吃 1 点食物的间隔：4 小时；冬天烧柴仍是每人 6 小时 1 点 */
+export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 4 * 3600
+
+/** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 
 // —— 伐木场采集 ——
@@ -209,12 +212,12 @@ export const BERRY_GROW_GAME_SECONDS = 18 * 60 * 60
 /** 播种态到成长态的分界：6 小时 */
 export const BERRY_SPROUT_GAME_SECONDS = 6 * 60 * 60
 
-/** 一块田这一轮的产量下限 / 上限 */
-export const BERRY_YIELD_MIN = 60
-export const BERRY_YIELD_MAX = 80
+/** 一块田这一轮的产量下限 / 上限；18 小时熟一块，一天约 1.33 块 */
+export const BERRY_YIELD_MIN = 50
+export const BERRY_YIELD_MAX = 60
 
-/** 采摘效率：每个游戏小时 4 点，只在 08:00~18:00 */
-export const BERRY_HARVEST_PER_HOUR = 4
+/** 采摘效率：每个游戏小时 8 点，只在 08:00~18:00（一天最多 80 点） */
+export const BERRY_HARVEST_PER_HOUR = 8
 
 // —— 上交 ——
 

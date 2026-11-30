@@ -162,7 +162,7 @@ describe('游戏世界', () => {
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 16)
   })
 
-  it('冬天餐点扣木材；春天餐点不扣', () => {
+  it('冬天餐点扣木材、食物按 4 小时 1 点吃；春天餐点不扣', () => {
     const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
       frame: GRID_FRAME,
@@ -184,6 +184,9 @@ describe('游戏世界', () => {
     expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
     expect(world.view().meal.wood).toBeCloseTo(4 / 6)
     expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 8 / 3)
+    // 冬天每 4 小时 1 点：4 人 × 1/4 = 每小时 1 点，09~12 共 4 点
+    expect(world.view().meal.food).toBeCloseTo(1)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4)
   })
 
   it('仓储空时记缺口，不把人饿死也不出现负数', () => {

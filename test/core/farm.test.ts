@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BERRY_GROW_GAME_SECONDS,
+  BERRY_HARVEST_PER_HOUR,
   BERRY_YIELD_MAX,
   BERRY_YIELD_MIN,
   DAYS_PER_SEASON,
@@ -30,7 +31,7 @@ function freshFarm(now = 0, frozen = false): PlantationFarm {
 }
 
 describe('种植园莓果田', () => {
-  it('开局先种一格；18h 成熟时种下一格，产量在 60~80', () => {
+  it('开局先种一格；18h 成熟时种下一格，产量在 50~60', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)
     expect(planted).toHaveLength(1)
@@ -56,7 +57,7 @@ describe('种植园莓果田', () => {
     expect(progressOf(farm)).toBe(1)
   })
 
-  it('08:00~18:00 才采，4 食物 / 小时先进场地库存', () => {
+  it('08:00~18:00 才采，每小时采一份先进场地库存', () => {
     let farm = freshFarm()
     farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
     // 18:00 不采，等到第二天 08:00
@@ -64,7 +65,7 @@ describe('种植园莓果田', () => {
     expect(farm.harvest).not.toBeNull()
     const before = farm.stored
     farm = advanceFarm(farm, 33 * 3600, SEED, false)
-    expect(farm.stored).toBeCloseTo(before + 4)
+    expect(farm.stored).toBeCloseTo(before + BERRY_HARVEST_PER_HOUR)
     expect(farm.fields[farm.harvest?.field ?? 0]!.collected).toBeGreaterThan(0)
   })
 

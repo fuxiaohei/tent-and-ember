@@ -62,6 +62,12 @@ describe('人口消耗', () => {
     expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 6)
   })
 
+  it('冬天食物按 1/4 份扣，柴火仍按 1/6 份', () => {
+    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 4, 1 / 6)
+    expect(winter.tally.food).toBeCloseTo(1)
+    expect(winter.tally.wood).toBeCloseTo(4 / 6)
+  })
+
   it('不改入参；没有居民时什么都不扣', () => {
     const before = stock({ food: 3, fish: 2, wood: 1 })
     const result = consumeCycle(before, 0, true, fixedRng(0.5))

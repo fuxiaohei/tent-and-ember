@@ -54,7 +54,8 @@ export function mealRng(mapSeed: number, mealIndex: number): () => number {
 
 /**
  * 跑一顿饭：按人头依次抽食物 / 鱼，冬天顺带扣木材。
- * `share` 是这一餐每个人吃 / 烧的份数：整餐为 1，按小时结算时为 1/6。
+ * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/6 或冬天 1/4）；
+ * `fuelShare` 是冬天每人烧几份，默认同 `share`。
  * 每抽完一个人就扣一份，后面的人按新的余量算权重。
  */
 export function consumeCycle(
@@ -63,6 +64,7 @@ export function consumeCycle(
   winter: boolean,
   rng: () => number,
   share = 1,
+  fuelShare = share,
 ): MealResult {
   let next = stock
   let food = 0
@@ -72,6 +74,7 @@ export function consumeCycle(
   let cold = 0
   const count = Math.max(0, Math.floor(people))
   const portion = Math.max(0, share)
+  const fuelPortion = Math.max(0, fuelShare)
 
   for (let index = 0; index < count; index++) {
     let needed = portion
@@ -98,7 +101,7 @@ export function consumeCycle(
     if (needed > 0) unfed += needed
 
     if (winter) {
-      let fuel = portion
+      let fuel = fuelPortion
       if (next.wood > 0) {
         const burned = Math.min(fuel, next.wood)
         next = { ...next, wood: next.wood - burned }
