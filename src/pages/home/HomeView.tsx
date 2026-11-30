@@ -33,7 +33,7 @@ import {
   type SeasonKind,
 } from '@src/game/core/season'
 import type { Villager } from '@src/game/core/villagers'
-import { parseLoadSlot } from '@src/game/core/save'
+import type { GameSave } from '@src/game/core/save'
 import { readSave, writeSave } from '@src/game/saveStore'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import {
@@ -96,10 +96,12 @@ interface BuildingProgress {
   readonly y: number
 }
 
-/** 开局参数：启动页把选好的种子与名字送进来 */
+/** 开局参数:启动页把选好的种子与名字送进来 */
 export interface HomeViewProps {
   readonly seed: number
   readonly name: string
+  /** 存档开局:`?load=` 或启动页载入带来的档,种子与名字以它为准 */
+  readonly save?: GameSave
   /** 场景建好（true）/ 建失败（false）：loading 壳的揭幕信号 */
   readonly onSettled?: (ok: boolean) => void
   /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
@@ -145,9 +147,8 @@ export function HomeView(props: HomeViewProps) {
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
-  /** `?load=manual|auto`：有对应存档就用它开局，优先级高于种子与名字 */
-  const entrySlot = parseLoadSlot(query.get('load'))
-  const entrySave = entrySlot === null ? null : readSave(entrySlot)
+  /** 存档开局:名字以存档为准 */
+  const entrySave = props.save ?? null
   /** 时间栏的地图名字：存档开局用存档的名字 */
   const [mapName, setMapName] = createSignal(entrySave?.name ?? props.name)
   /** Save 按钮的反馈：闪一下对勾 / 警告色 */

@@ -1115,27 +1115,6 @@ button {
     0 0 0 3px rgba(74, 112, 67, 0.3);
 }
 
-/* Load Game：灰态，不响应 */
-.start_card-soon,
-.start_card-soon:hover {
-  border-color: #d4d4d8;
-  background: rgba(255, 255, 255, 0.5);
-  color: #a1a1aa;
-  cursor: default;
-  box-shadow: none;
-}
-
-.start_card-tag {
-  padding: 2px 10px;
-  border: 1px solid #e4e4e7;
-  border-radius: 999px;
-  color: #a1a1aa;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
 .start_main {
   display: flex;
   flex: 1;
@@ -1414,6 +1393,83 @@ button {
   font-size: 15px;
 }
 
+/* —— 存档槽行:游戏内 modal 与启动页载入面板同用 —— */
+
+.save_slot-title {
+  margin: 0;
+  color: #3f3f46;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.save_slot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+}
+
+.save_slot-row-empty {
+  opacity: 0.55;
+}
+
+.save_slot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.save_slot-label {
+  color: #71717a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.save_slot-name {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.save_slot-date,
+.save_slot-empty {
+  color: #a1a1aa;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.save_slot-btn {
+  padding: 6px 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #3f3f46;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.save_slot-btn:hover {
+  border-color: #a1a1aa;
+}
+
+.save_slot-btn:disabled {
+  border-color: #e4e4e7;
+  color: #a1a1aa;
+  cursor: default;
+}
+
 /* 载入 modal */
 .home_modal {
   position: fixed;
@@ -1441,81 +1497,6 @@ button {
   border: 1px solid #d4d4d8;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.95);
-}
-
-.home_modal-title {
-  margin: 0;
-  color: #3f3f46;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.home_modal-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #e4e4e7;
-  border-radius: 12px;
-}
-
-.home_modal-row-empty {
-  opacity: 0.55;
-}
-
-.home_modal-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.home_modal-slot {
-  color: #71717a;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.home_modal-name {
-  color: #3f3f46;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.home_modal-date,
-.home_modal-empty {
-  color: #a1a1aa;
-  font-size: 15px;
-  line-height: 1.3;
-}
-
-.home_modal-btn {
-  padding: 6px 14px;
-  border: 1px solid #d4d4d8;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #3f3f46;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.home_modal-btn:hover {
-  border-color: #a1a1aa;
-}
-
-.home_modal-btn:disabled {
-  border-color: #e4e4e7;
-  color: #a1a1aa;
-  cursor: default;
 }
 
 /* 确认载入:红字提示占一行,按钮靠右 */

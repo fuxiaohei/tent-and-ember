@@ -3,10 +3,9 @@
  * 槽内容在打开时由壳读好传进来;这里只管展示与确认流。
  */
 import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
-import { calendarAt, clockAt } from '@src/game/core/gameTime'
-import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import { strings } from '@src/strings'
+import { SaveSlotRow } from '@src/ui/SaveSlotRow'
 
 export interface LoadModalProps {
   readonly manual: GameSave | null
@@ -32,76 +31,51 @@ export function LoadModal(props: LoadModalProps) {
   })
   onCleanup(() => window.removeEventListener('keydown', onKeyDown))
 
-  const dateTextOf = (save: GameSave): string => {
-    const calendar = calendarAt(save.seconds)
-    const clock = clockAt(save.seconds)
-    return `${strings.timeline.calendarValue(
-      strings.season.name[calendar.season],
-      calendar.day,
-      DAYS_PER_SEASON,
-      calendar.year,
-    )} · ${strings.timeline.clockValue(clock.hours, clock.minutes)}`
-  }
-
-  const row = (slot: 'manual' | 'auto', save: GameSave | null): JSX.Element => {
-    const title = slot === 'manual' ? strings.save.slotManual : strings.save.slotAuto
-    return (
-      <div class="home_modal-row" classList={{ 'home_modal-row-empty': save === null }}>
-        <div class="home_modal-info">
-          <span class="home_modal-slot">{title}</span>
-          <Show when={save !== null} fallback={<span class="home_modal-empty">{strings.save.empty}</span>}>
-            <span class="home_modal-name">{save?.name}</span>
-            <span class="home_modal-date">{save === null ? '' : dateTextOf(save)}</span>
-          </Show>
-        </div>
+  const row = (slot: 'manual' | 'auto', save: GameSave | null): JSX.Element => (
+    <SaveSlotRow slot={slot} save={save}>
+      <Show
+        when={save !== null}
+        fallback={
+          <button type="button" class="save_slot-btn" disabled>
+            {strings.save.loadAction}
+          </button>
+        }
+      >
         <Show
-          when={save !== null}
+          when={confirming() !== slot}
           fallback={
-            <button type="button" class="home_modal-btn" disabled>
-              {strings.save.loadAction}
-            </button>
+            <div class="home_modal-confirm">
+              <span class="home_modal-hint">{strings.save.confirmHint}</span>
+              <button
+                type="button"
+                class="save_slot-btn home_modal-btn-go"
+                onClick={() => props.onLoad(slot)}
+              >
+                {strings.save.confirm}
+              </button>
+              <button
+                type="button"
+                class="save_slot-btn"
+                onClick={() => setConfirming(null)}
+              >
+                {strings.save.cancel}
+              </button>
+            </div>
           }
         >
-          <Show
-            when={confirming() !== slot}
-            fallback={
-              <div class="home_modal-confirm">
-                <span class="home_modal-hint">{strings.save.confirmHint}</span>
-                <button
-                  type="button"
-                  class="home_modal-btn home_modal-btn-go"
-                  onClick={() => props.onLoad(slot)}
-                >
-                  {strings.save.confirm}
-                </button>
-                <button
-                  type="button"
-                  class="home_modal-btn"
-                  onClick={() => setConfirming(null)}
-                >
-                  {strings.save.cancel}
-                </button>
-              </div>
-            }
-          >
-            <button
-              type="button"
-              class="home_modal-btn"
-              onClick={() => setConfirming(slot)}
-            >
-              {strings.save.loadAction}
-            </button>
-          </Show>
+          <button type="button" class="save_slot-btn" onClick={() => setConfirming(slot)}>
+            {strings.save.loadAction}
+          </button>
         </Show>
-      </div>
-    )
-  }
+      </Show>
+    </SaveSlotRow>
+  )
 
   return (
     <div class="home_modal" role="dialog" aria-modal="true" aria-label={strings.save.modalTitle}>
       <div class="home_modal-backdrop" onClick={() => props.onClose()} />
       <div class="home_modal-card" ref={card} tabIndex={-1}>
-        <h2 class="home_modal-title">{strings.save.modalTitle}</h2>
+        <h2 class="save_slot-title">{strings.save.modalTitle}</h2>
         {row('manual', props.manual)}
         {row('auto', props.auto)}
       </div>

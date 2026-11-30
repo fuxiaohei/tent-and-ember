@@ -7,9 +7,10 @@ import { Show, createSignal, onCleanup } from 'solid-js'
 import { mapNameOf } from '@src/game/core/mapName'
 import { parseSeed } from '@src/game/core/seed'
 import { HomeView } from '@src/pages/home/HomeView'
+import { LoadGamePanel } from '@src/pages/start/LoadGamePanel'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
 import { StartLogo } from '@src/pages/start/StartLogo'
-import { parseLoadSlot } from '@src/game/core/save'
+import { parseLoadSlot, type GameSave } from '@src/game/core/save'
 import { readSave } from '@src/game/saveStore'
 import {
   hasName,
@@ -33,15 +34,20 @@ export function StartView() {
   const loadSlot = parseLoadSlot(query.get('load'))
   const loadSave = loadSlot === null ? null : readSave(loadSlot)
   /** 这一局的开局参数:点开始时定下;直达时一开始就有,存档优先于种子 */
-  const [game, setGame] = createSignal<{ readonly seed: number; readonly name: string } | null>(
+  const [game, setGame] = createSignal<{
+    readonly seed: number
+    readonly name: string
+    readonly save?: GameSave
+  } | null>(
     loadSave !== null
-      ? { seed: loadSave.seed, name: loadSave.name }
+      ? { seed: loadSave.seed, name: loadSave.name, save: loadSave }
       : direct === null
         ? null
         : { seed: direct, name: mapNameOf(direct) },
   )
   const [state, setState] = createSignal<NewGameState>({ seed: 0, name: '' })
-  const [panelOpen, setPanelOpen] = createSignal(false)
+  /** 右栏开着的面板:null = 引导句 */
+  const [panel, setPanel] = createSignal<'new' | 'load' | null>(null)
   const [nameError, setNameError] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
   /** loading 页的随机提示:每次开始抽一条 */
@@ -68,33 +74,24 @@ export function StartView() {
     maybeFinish()
   }
 
-  /** 点 New Game:展开配置区并掷一次种子,名字从种子派生 */
+  /** 种子只在第一次打开配置区时掷;切面板回来时已填的名字 / 种子都还在 */
+  let pickedOnce = false
+
+  /** 点 New Game:展开配置区,首次进入才掷种子,名字从种子派生 */
   const openNewGame = (): void => {
-    if (panelOpen()) return
-    const seed = randomSeed()
-    setState({ seed, name: mapNameOf(seed) })
-    setNameError(false)
-    setPanelOpen(true)
-  }
-
-  /** 换一张地图:只换种子与 minimap,名字一字不动 */
-  const handleRefresh = (): void => {
-    setState((current) => refreshSeed(current, randomSeed()))
-  }
-
-  const handleRename = (name: string): void => {
-    setState((current) => rename(current, name))
-    setNameError(false)
-  }
-
-  /** 开始:名字必填,trim 后为空只弹提示 */
-  const handleStart = (): void => {
-    const current = state()
-    if (!hasName(current)) {
-      setNameError(true)
-      return
+    if (panel() === 'new') return
+    if (!pickedOnce) {
+      pickedOnce = true
+      const seed = randomSeed()
+      setState({ seed, name: mapNameOf(seed) })
+      setNameError(false)
     }
-    setGame({ seed: current.seed, name: current.name.trim() })
+    setPanel('new')
+  }
+
+  /** 进入 loading 并定局:New Game 的 Start 与载入存档走同一条 */
+  const beginGame = (seed: number, name: string, save?: GameSave): void => {
+    setGame({ seed, name, save })
     setLoading(true)
     setProgress(0)
     const tips = strings.start.tips
@@ -114,6 +111,33 @@ export function StartView() {
     })
   }
 
+  /** 换一张地图:只换种子与 minimap,名字一字不动 */
+  const handleRefresh = (): void => {
+    setState((current) => refreshSeed(current, randomSeed()))
+  }
+
+  const handleRename = (name: string): void => {
+    setState((current) => rename(current, name))
+    setNameError(false)
+  }
+
+  /** 开始:名字必填,trim 后为空只弹提示 */
+  const handleStart = (): void => {
+    const current = state()
+    if (!hasName(current)) {
+      setNameError(true)
+      return
+    }
+    beginGame(current.seed, current.name.trim())
+  }
+
+  /** 载入存档:点 Load 直接开局,不确认 */
+  const handleLoadSlot = (slot: 'manual' | 'auto'): void => {
+    const save = readSave(slot)
+    if (save === null) return
+    beginGame(save.seed, save.name, save)
+  }
+
   onCleanup(() => {
     window.clearTimeout(minTimer)
     window.clearTimeout(fillTimer)
@@ -128,6 +152,7 @@ export function StartView() {
           <HomeView
             seed={started.seed}
             name={started.name}
+            save={started.save}
             paused={loading()}
             onSettled={handleSettled}
           />
@@ -143,14 +168,18 @@ export function StartView() {
             <button
               type="button"
               class="start_card start_card-primary"
-              classList={{ 'start_card-active': panelOpen() }}
+              classList={{ 'start_card-active': panel() === 'new' }}
               onClick={openNewGame}
             >
               <span>{strings.start.newGame}</span>
             </button>
-            <button type="button" class="start_card start_card-soon" disabled>
+            <button
+              type="button"
+              class="start_card"
+              classList={{ 'start_card-active': panel() === 'load' }}
+              onClick={() => setPanel('load')}
+            >
               <span>{strings.start.loadGame}</span>
-              <span class="start_card-tag">{strings.start.comingSoon}</span>
             </button>
             <div class="start_foot">
               <span>{strings.start.copyright}</span>
@@ -167,7 +196,7 @@ export function StartView() {
             </div>
           </aside>
           <main class="start_main">
-            <Show when={panelOpen()}>
+            <Show when={panel() === 'new'}>
               <NewGamePanel
                 state={state()}
                 nameError={nameError()}
@@ -176,7 +205,14 @@ export function StartView() {
                 onStart={handleStart}
               />
             </Show>
-            <Show when={!panelOpen()}>
+            <Show when={panel() === 'load'}>
+              <LoadGamePanel
+                manual={readSave('manual')}
+                auto={readSave('auto')}
+                onLoad={handleLoadSlot}
+              />
+            </Show>
+            <Show when={panel() === null}>
               <p class="start_guide">{strings.start.guide}</p>
             </Show>
           </main>

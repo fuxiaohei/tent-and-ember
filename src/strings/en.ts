@@ -394,8 +394,6 @@ export const en = {
     tagline: 'A cozy little town builder',
     newGame: 'New Game',
     loadGame: 'Load Game',
-    /** Load Game 卡片上的灰标签 */
-    comingSoon: 'Coming soon',
     /** 右栏未选 New Game 时的引导句 */
     guide: 'Start a new game to pick your map.',
     seed: 'Seed',
