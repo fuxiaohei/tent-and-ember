@@ -442,6 +442,11 @@ export const en = {
     slotAuto: 'Auto save',
     empty: 'Empty',
     loadAction: 'Load',
+    /** 槽行动作与本地文件 */
+    export: 'Export',
+    loadLocal: 'Load local',
+    /** 本地文件不是有效存档 */
+    badFile: 'Not a valid save file',
     /** 确认行 */
     confirmHint: 'Loading replaces your current progress.',
     confirm: 'Confirm',

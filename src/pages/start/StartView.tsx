@@ -138,6 +138,11 @@ export function StartView() {
     beginGame(save.seed, save.name, save)
   }
 
+  /** 本地 JSON 存档:不经槽,直接开局 */
+  const handleLoadSave = (save: GameSave): void => {
+    beginGame(save.seed, save.name, save)
+  }
+
   onCleanup(() => {
     window.clearTimeout(minTimer)
     window.clearTimeout(fillTimer)
@@ -210,6 +215,7 @@ export function StartView() {
                 manual={readSave('manual')}
                 auto={readSave('auto')}
                 onLoad={handleLoadSlot}
+                onLoadSave={handleLoadSave}
               />
             </Show>
             <Show when={panel() === null}>
