@@ -162,17 +162,22 @@ export function TileInfoCard(props: TileInfoProps) {
       </Show>
       {/* 营地 / 仓库的仓储：合计一行，展开看每种资源各多少 */}
       <Show when={props.storage}>
-        {(storage) => (
-          <details class="home_tile-storage">
-            <summary
-              class="home_tile-row home_tile-storage-row"
-              aria-label={strings.tile.storageValue(storage().total, storage().capacity)}
-            >
-              <span class="home_tile-key">{strings.tile.storage}</span>
-              <span class="home_tile-value">
-                {strings.tile.storageValue(storage().total, storage().capacity)}
-              </span>
-            </summary>
+        {(storage) => {
+          // 数字走 formatResource:≤1000 只给整数,和资源条一致
+          const text = (): string =>
+            strings.tile.storageValue(
+              formatResource(storage().total),
+              formatResource(storage().capacity),
+            )
+          return (
+            <details class="home_tile-storage">
+              <summary
+                class="home_tile-row home_tile-storage-row"
+                aria-label={text()}
+              >
+                <span class="home_tile-key">{strings.tile.storage}</span>
+                <span class="home_tile-value">{text()}</span>
+              </summary>
             <div class="home_tile-stock">
               <For each={RESOURCE_KINDS}>
                 {(kind) => (
@@ -190,9 +195,10 @@ export function TileInfoCard(props: TileInfoProps) {
                   </span>
                 )}
               </For>
-            </div>
-          </details>
-        )}
+              </div>
+            </details>
+          )
+        }}
       </Show>
       <Show when={props.gathering}>
         <div class="home_tile-row">
