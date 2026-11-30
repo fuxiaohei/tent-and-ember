@@ -160,7 +160,7 @@ export function HomeView(props: HomeViewProps) {
   const [loadOpen, setLoadOpen] = createSignal(false)
   let flashTimer = 0
   let toastTimer = 0
-  const [held, setHeld] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
+  const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   const [trends, setTrends] = createSignal<TrendStates>(FLAT_TRENDS)
   let bubbleId = 0
   let bubbleTimer = 0
@@ -173,9 +173,7 @@ export function HomeView(props: HomeViewProps) {
   let lastTrends: TrendStates | null = null
   /** 上一餐已经提示过；同一餐不重复弹 */
   let shownMealAt = -1
-  /** 上一帧报给资源栏的持有合计：引用变了才刷信号 */
-  let lastHeld: ResourceStock | null = null
-  /** 上一帧的仓储合计：变了才扫一遍卸货气泡 */
+  /** 上一帧报给资源栏的仓储合计：变了才刷信号 */
   let lastStock: ResourceStock | null = null
   /** 上一帧每座仓储的存量：哪一格涨了就是在那里卸了货 */
   let lastStores: readonly StoreView[] = []
@@ -273,18 +271,15 @@ export function HomeView(props: HomeViewProps) {
     if (view.speed !== speed()) setSpeed(view.speed)
   }
 
-  /** 持有数字 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
+  /** 仓储合计 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
   const syncStorage = (view: WorldView): void => {
     if (view.resourceTrends !== lastTrends) {
       lastTrends = view.resourceTrends
       setTrends(view.resourceTrends)
     }
-    if (view.resourceTotal !== lastHeld) {
-      lastHeld = view.resourceTotal
-      setHeld(view.resourceTotal)
-    }
     if (view.storage === lastStock) return
     lastStock = view.storage
+    setStock(view.storage)
     let grown: { store: StoreView; kind: ResourceKind; amount: number } | null = null
     for (const store of view.stores) {
       const before = lastStores.find((entry) => sameCoord(entry.coord, store.coord))
@@ -481,9 +476,8 @@ export function HomeView(props: HomeViewProps) {
     lastStock = initial.storage
     lastStores = initial.stores
     lastTrends = initial.resourceTrends
-    lastHeld = initial.resourceTotal
     shownMealAt = initial.meal.at
-    setHeld(initial.resourceTotal)
+    setStock(initial.storage)
     setTrends(initial.resourceTrends)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -600,7 +594,7 @@ export function HomeView(props: HomeViewProps) {
           onSave={handleSave}
           onLoad={() => setLoadOpen(true)}
         />
-        <ResourceBar held={held()} trends={trends()} />
+        <ResourceBar stock={stock()} trends={trends()} />
         <PopulationBar count={population()} />
         <HomeToolbar
           mode={mode()}

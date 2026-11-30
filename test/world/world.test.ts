@@ -423,14 +423,15 @@ describe('游戏世界', () => {
 
     // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨；
     // 连着两个整点采样都是 +2，方向翻上来了
+    const storedOf = (view: ReturnType<typeof world.view>): number =>
+      lumberOf(view).harvest!.stored
     jumpTo(after.seconds + 3600)
     const sampled = world.view()
     expect(sampled.resourceTrends.wood.shown).toBe('up')
     jumpTo(sampled.seconds + 600)
     const trending = world.view()
     expect(trending.storage.wood).toBe(sampled.storage.wood)
-    expect(trending.resourceTotal.wood).toBeGreaterThan(sampled.resourceTotal.wood)
-    expect(trending.resourcePast.wood).toBeGreaterThanOrEqual(sampled.resourceTotal.wood)
+    expect(storedOf(trending)).toBeGreaterThan(storedOf(sampled))
 
     // 一直推：第一格先被采完，树消失；采到的木头陆续被车送进镇上仓储
     const woodBefore = world.view().storage.wood
@@ -485,19 +486,24 @@ describe('游戏世界', () => {
     const storedStart = lumberOf(world.view()).harvest!.stored
 
     // 白天一小时 2 点：攒一车 10 点只要 5 个白天小时，夜里减速，给足两天
-    let delivered = false
-    for (let hour = 0; hour < 60 && !delivered; hour++) {
-      jumpTo(world.view().seconds + 3600)
-      delivered = lumberOf(world.view()).cart !== undefined
+    let outbound = false
+    for (let step = 0; step < 2 * 24 * 6 && !outbound; step++) {
+      jumpTo(world.view().seconds + 600)
+      const trip = lumberOf(world.view()).cart
+      outbound = trip !== undefined && !trip.returning
     }
-    expect(delivered).toBe(true)
-    // 发车立刻扣场里的存量
+    expect(outbound).toBe(true)
+    // 发车就把场里的存量扣成在途；车没到仓储前，资源栏数字一动不动
     expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + CART_LOAD)
+    expect(world.view().storage.wood).toBe(woodStart)
 
-    // 车到营地：仓储 +10（一车），场里的车消失后还能再发
-    const trip = lumberOf(world.view()).cart!
-    expect(trip.load).toBe(CART_LOAD)
-    jumpTo(world.view().seconds + 6 * 3600)
+    // 车到营地那一拍：仓储 +10（一车）
+    let arrived = false
+    for (let step = 0; step < 60 && !arrived; step++) {
+      jumpTo(world.view().seconds + 60)
+      arrived = world.view().storage.wood > woodStart
+    }
+    expect(arrived).toBe(true)
     expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + CART_LOAD)
   })
 

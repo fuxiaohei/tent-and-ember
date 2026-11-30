@@ -54,7 +54,6 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
-import { totalHeldResources } from '@src/game/core/trend'
 import {
   addStock,
   FLAT_TRENDS,
@@ -194,10 +193,6 @@ export interface WorldView {
   readonly meal: MealView
   /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
-  /** 仓储 + 场内 + 在途：资源栏趋势的「现在」 */
-  readonly resourceTotal: ResourceStock
-  /** 1 游戏小时前的持有合计：资源栏趋势用 */
-  readonly resourcePast: ResourceStock
   /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
   readonly resourceTrends: TrendStates
   /** 营地带工地就有一条，仓库落下就有一条 */
@@ -467,13 +462,6 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const clock = clockAt(time.seconds)
       const campSite = sites.find((site) => site.building === 'base-camp')
       const derivedStore = storeViewOf(store, campSite?.coord ?? null)
-      const resourceTotal = totalHeldResources(
-        derivedStore.storage,
-        sites,
-        harvests,
-        plantations,
-        carts,
-      )
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -527,8 +515,6 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
         storage: derivedStore.storage,
-        resourceTotal,
-        resourcePast: store.past,
         resourceTrends: store.trends,
         stores: derivedStore.stores,
       }
