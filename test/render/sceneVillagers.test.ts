@@ -10,6 +10,8 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
 } from '@src/game/core/balance'
 import { isWalkable } from '@src/game/core/hex/reach'
+import { accessTileOf } from '@src/game/core/hex/coverage'
+import { workerSpot } from '@src/game/core/villagers'
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 
@@ -440,6 +442,56 @@ describe('sceneVillagers 暂停回住址', () => {
       const home = tileCenter(camp.col, camp.row)
       const distance = Math.hypot(group.position.x - home.x, group.position.z - home.z)
       expect(distance).toBeLessThan(2.5)
+    }
+  })
+})
+
+describe('sceneVillagers 载入', () => {
+  it('载入后工人直接站到工位，不从家重走通勤', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: 1 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lumber = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: lumber }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+      world.tick()
+    }
+    const site = (): ReturnType<typeof world.view>['sites'][number] =>
+      world.view().sites.find((entry) => entry.building === 'lumber-camp')!
+    jumpTo(site().startedAt! + totalGameSecondsOf('lumber-camp'))
+
+    // 载入：画面层全新建，世界里的人早已到岗
+    const loaded = world.view()
+    const scene = new Scene()
+    const layer = createVillagerLayer({ scene, sceneTint: createSceneTint(), tiles: loaded.tiles })
+    layer.setVillagers(loaded.villagers, loaded.villageSpots, loaded.villagersOut, loaded.sites)
+
+    const stand = accessTileOf(lumber, 'lumber-camp', loaded.tiles)
+    const spots = [workerSpot(0, stand, 'lumber-camp'), workerSpot(1, stand, 'lumber-camp')]
+    const crew = [...loaded.villagers].sort((a, b) => a.id - b.id)
+    const groups = layer.villagerGroups()
+    const workers = crew.filter((villager) => villager.workplace !== null)
+    expect(workers).toHaveLength(2)
+    for (const worker of workers) {
+      const group = groups[crew.findIndex((villager) => villager.id === worker.id)]!
+      const atWork = spots.some(
+        (point) => Math.hypot(group.position.x - point.x, group.position.z - point.z) < 0.01,
+      )
+      expect(atWork).toBe(true)
     }
   })
 })

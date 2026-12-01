@@ -5,6 +5,7 @@
  *
  * 走位全在这一层算，不写世界 —— 人口 / 住址 / 工作地那些数据在 `Game/Villagers`。
  * 分工与到岗时刻由世界按路网算好，这里用同一条路线走，所以倍率下两边不会对不上。
+ * 载入存档时已在岗的人直接站到工位，不从家重走通勤。
  * 工地状态（`working` / `stage`）由世界快照给：人到了、岗满了才出来敲。
  */
 import { Group, type BufferGeometry, type Scene } from 'three/webgpu'
@@ -921,6 +922,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const coord = villager.workplace
     if (coord === null) return
     let walker = walkers.get(villager.id)
+    /** 载入后第一次见到的工人：人早已到岗，摆到工位就地干活 */
+    let arrived = false
 
     if (walker !== undefined && walker.workplace === null) {
       // 刚从闲人转成工人：只补一把锤子，人不用重挂
@@ -935,11 +938,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     } else if (walker === undefined) {
       walker = spawn(villager)
       swapTool(walker, 'build')
-      // 夜里派工也从家里出来（施工班不受作息约束），站在朝工地那一侧的门口
-      const start = doorPoint(walker, centerOf(coord))
-      walker.x = start.x
-      walker.z = start.z
-      walker.group.position.set(walker.x, 0, walker.z)
+      arrived = true
       walkers.set(villager.id, walker)
     }
 
@@ -948,6 +947,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       (member) => member.workplace !== null && sameCoord(member.workplace, coord),
     )
     walker.workSlot = workSlotOf(crew, villager)
+    if (arrived) arriveAtWork(walker)
 
     const site = siteOf(coord)
     // 渔场立在水上：采的湖在水里，人只站在栈桥上钓，不走采集路线
