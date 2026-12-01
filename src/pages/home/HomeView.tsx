@@ -77,6 +77,9 @@ const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set([
 /** 气泡停留多久：点一下也能提前收 */
 const BUBBLE_MS = 1800
 
+/** 顶部 toast 一条停留多久 */
+const TOAST_MS = 2000
+
 /** 格子正上方的一条提示：落不下时的原因，「人口 +4」或「木头 +4」 */
 interface TileBubble {
   readonly id: number
@@ -172,8 +175,9 @@ export function HomeView(props: HomeViewProps) {
   const [mapName, setMapName] = createSignal(entrySave?.name ?? props.name)
   /** Save 按钮的反馈：闪一下对勾 / 警告色 */
   const [saveFlash, setSaveFlash] = createSignal<SaveFlash>('idle')
-  /** 自动存档的顶部提示 */
-  const [toast, setToast] = createSignal(false)
+  /** 顶部 toast：一条 2 秒自收，同刻多条依次弹 */
+  const [toastText, setToastText] = createSignal<string | null>(null)
+  const toastQueue: string[] = []
   const [loadOpen, setLoadOpen] = createSignal(false)
   let flashTimer = 0
   let toastTimer = 0
@@ -247,7 +251,10 @@ export function HomeView(props: HomeViewProps) {
         break
       case 'day-started':
         // 自动存档：只写自动槽，写完顶部弹一条提示
-        if (driver !== null && writeSave('auto', driver.saveGame())) showToast()
+        if (driver !== null && writeSave('auto', driver.saveGame())) showToast(strings.save.autoSaved)
+        break
+      case 'experience-changed':
+        showToast(strings.experience.toast[event.reason](event.delta))
         break
       case 'building-placed':
         setPlacing(null)
@@ -612,17 +619,25 @@ export function HomeView(props: HomeViewProps) {
     flashTimer = window.setTimeout(() => setSaveFlash('idle'), 1200)
   }
 
-  /** 自动存档提示：顶部居中，2 秒自收 */
-  const showToast = (): void => {
-    setToast(true)
+  /** 队首那条上屏，2 秒后轮下一条；队列空了就收 */
+  const pumpToast = (): void => {
+    const next = toastQueue.shift() ?? null
+    setToastText(next)
     window.clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(() => setToast(false), 2000)
+    if (next !== null) toastTimer = window.setTimeout(pumpToast, TOAST_MS)
   }
 
-  /** 载入：整局换掉，名字跟着存档走 */
+  /** 顶部居中弹一条 toast */
+  const showToast = (text: string): void => {
+    toastQueue.push(text)
+    if (toastText() === null) pumpToast()
+  }
+
+  /** 载入：整局换掉，名字跟着存档走；没弹完的 toast 是旧世界的，清掉 */
   const handleLoad = (slot: 'manual' | 'auto'): void => {
     const save = readSave(slot)
     if (save === null || driver === null) return
+    toastQueue.length = 0
     driver.loadGame(save)
     setMapName(save.name)
     setLoadOpen(false)
@@ -754,9 +769,9 @@ export function HomeView(props: HomeViewProps) {
           onClose={() => setLoadOpen(false)}
         />
       </Show>
-      <Show when={toast()}>
+      <Show when={toastText() !== null}>
         <div class="home_toast" role="status">
-          {strings.save.autoSaved}
+          {toastText()}
         </div>
       </Show>
     </div>

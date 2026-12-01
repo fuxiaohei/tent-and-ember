@@ -6,6 +6,7 @@
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
+import type { ExperienceReason } from '@src/game/core/experience'
 import type {
   AssetGroupId,
   BuildingId,
@@ -25,6 +26,9 @@ const TRIANGLE_UNITS = [
   { size: 1e6, suffix: 'M' },
   { size: 1e9, suffix: 'B' },
 ]
+
+/** 经验变动量的写法：正数带 +，负数自带 − */
+const signedDelta = (delta: number): string => (delta > 0 ? `+${delta}` : `${delta}`)
 
 export const en = {
   /** 左下角视角工具栏 */
@@ -227,6 +231,13 @@ export const en = {
     /** 读屏名，如 "Experience 20 of 40, max 100" */
     aria: (value: string, cap: string, max: string) =>
       `Experience ${value} of ${cap}, max ${max}`,
+    /** 变动 toast：四类各一句，带实际生效的变动量 */
+    toast: {
+      camp: (delta: number) => `Experience ${signedDelta(delta)} — base camp placed`,
+      daily: (delta: number) => `Experience ${signedDelta(delta)} — peaceful day`,
+      starve: (delta: number) => `Experience ${signedDelta(delta)} — starvation`,
+      upkeep: (delta: number) => `Experience ${signedDelta(delta)} — unpaid upkeep`,
+    } satisfies Record<ExperienceReason, (delta: number) => string>,
   },
 
   /** 人口消耗短缺提示 */

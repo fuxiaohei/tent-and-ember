@@ -15,7 +15,7 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
-import { addExperience, settleExperienceHour } from '@src/game/core/experience'
+import { addExperience, noticeExperience, settleExperienceHour } from '@src/game/core/experience'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
@@ -178,9 +178,15 @@ export const placeBuilding = System(
         paused: false,
       },
     ])
-    // 放下营地送经验
+    // 放下营地送经验：变动排进队列，toast 按它报消息
     if (request.building === 'base-camp') {
-      resources.experience.set(addExperience(resources.experience.get(), EXPERIENCE_CAMP_GAIN))
+      const experience = resources.experience.get()
+      const state = addExperience(experience.state, EXPERIENCE_CAMP_GAIN)
+      resources.experience.set(
+        noticeExperience(experience, state, [
+          { reason: 'camp', delta: state.value - experience.state.value },
+        ]),
+      )
     }
     // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
     const roads = resources.roads.get()

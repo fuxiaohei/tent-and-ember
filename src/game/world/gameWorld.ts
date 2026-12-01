@@ -45,7 +45,7 @@ import {
 import {
   experienceViewOf,
   initialExperience,
-  type ExperienceState,
+  type ExperienceRuntime,
   type ExperienceView,
 } from '@src/game/core/experience'
 import type { CropId } from '@src/game/core/hex/specimens'
@@ -317,8 +317,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         } satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
-      // 经验是后加的：旧档没有它，按初始态读，不往回补数
-      [Experience, saved?.experience ?? initialExperience(startSeconds)],
+      // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
+      [Experience, { state: saved?.experience ?? initialExperience(startSeconds), notices: [] }],
     ],
     services: [[HostInput, input]],
   })
@@ -335,7 +335,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedHarvests: readonly SiteHarvest[] | null = null
   let cachedStore: StoreState | null = null
   let cachedConsumption: ConsumptionState | null = null
-  let cachedExperience: ExperienceState | null = null
+  let cachedExperience: ExperienceRuntime | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedPlantations: readonly PlantationFarm[] | null = null
   let cachedFields: readonly FarmFieldView[] = []
@@ -420,7 +420,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),
-    experience: required(Experience),
+    experience: required(Experience).state,
     villagers: required(Villagers),
   })
 
@@ -546,7 +546,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         },
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
-        experience: experienceViewOf(experience),
+        experience: experienceViewOf(experience.state, experience.notices),
         storage: derivedStore.storage,
         resourceTrends: store.trends,
         stores: derivedStore.stores,

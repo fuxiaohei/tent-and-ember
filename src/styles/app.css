@@ -1433,7 +1433,7 @@ button {
   color: #b91c1c;
 }
 
-/* 自动存档提示:顶部居中,2 秒自收 */
+/* 顶部 toast（自动存档 / 经验变动）:顶部居中,一条 2 秒自收 */
 .home_toast {
   position: fixed;
   top: 16px;

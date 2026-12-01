@@ -1,8 +1,9 @@
 /**
- * 经验：涨跌规则与读数。
+ * 经验：涨跌规则、读数与变动通知。
  *
  * 只做涨跌，不做消费 / 解锁：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
  * 每小时跟着消耗的节拍结算一次（`settleExperienceHour`），凌晨 4 点发日奖励。
+ * 每一次实际生效的涨跌都排进变动队列（`notices`），顶部 toast 按它报消息；队列瞬时，不入档。
  *
  * 只产出数据，不依赖 three / DOM。
  */
@@ -24,11 +25,32 @@ export function experienceCapOf(): number {
   return EXPERIENCE_MAX
 }
 
-/** 经验条读数：当前值 / 当前上限 / 总最大值 */
+/** 经验条读数：当前值 / 当前上限 / 总最大值 + 还没被事件流取走的变动 */
 export interface ExperienceView {
   readonly value: number
   readonly cap: number
   readonly max: number
+  readonly notices: readonly ExperienceNotice[]
+}
+
+/** 变动的原因：四类各一句 toast 文案 */
+export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep'
+
+/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌） */
+export interface ExperienceChange {
+  readonly reason: ExperienceReason
+  readonly delta: number
+}
+
+/** 入了队的经验变动：`id` 自增，事件流按它认新旧 */
+export interface ExperienceNotice extends ExperienceChange {
+  readonly id: number
+}
+
+/** 经验的运行时：状态随存档走，变动队列瞬时（只留最近几条） */
+export interface ExperienceRuntime {
+  readonly state: ExperienceState
+  readonly notices: readonly ExperienceNotice[]
 }
 
 /** 经验状态：随存档走 */
@@ -58,8 +80,11 @@ function settleGateAt(at: number): number {
 }
 
 /** 状态 → 条的读数 */
-export function experienceViewOf(state: ExperienceState): ExperienceView {
-  return { value: state.value, cap: experienceCapOf(), max: EXPERIENCE_MAX }
+export function experienceViewOf(
+  state: ExperienceState,
+  notices: readonly ExperienceNotice[] = [],
+): ExperienceView {
+  return { value: state.value, cap: experienceCapOf(), max: EXPERIENCE_MAX, notices }
 }
 
 /**
@@ -75,39 +100,75 @@ export function addExperience(
   return value === state.value ? state : { ...state, value }
 }
 
+/** 队列只留最近几条：够事件流认新旧就行 */
+const NOTICE_KEEP = 8
+
+/**
+ * 换上新状态、把变动排进队列：`id` 接着队尾自增（事件流按它认新旧），
+ * `delta` 为 0 的（顶格 / 触底没真变）不进队。
+ */
+export function noticeExperience(
+  runtime: ExperienceRuntime,
+  state: ExperienceState,
+  changes: readonly ExperienceChange[],
+): ExperienceRuntime {
+  let notices = runtime.notices
+  for (const change of changes) {
+    if (change.delta === 0) continue
+    notices = [...notices, { ...change, id: (notices[notices.length - 1]?.id ?? 0) + 1 }]
+  }
+  if (notices.length > NOTICE_KEEP) notices = notices.slice(-NOTICE_KEEP)
+  return state === runtime.state && notices === runtime.notices
+    ? runtime
+    : { state, notices }
+}
+
 /**
  * 一小时的经验结算：先按事件记事 / 累计 / 扣分，再在 04:00 结算点发日奖励
  * （这一小时出的事也算这个日里的，先记事再发奖；同一个结算点只发一次）。
- * `at` 是这一小时结束时刻的游戏秒。
+ * `at` 是这一小时结束时刻的游戏秒。这一小时的实际涨跌按发生顺序排进变动队列。
  */
 export function settleExperienceHour(
-  state: ExperienceState,
+  runtime: ExperienceRuntime,
   events: { readonly starved: boolean; readonly upkeepShort: boolean },
   at: number,
   cap = experienceCapOf(),
-): ExperienceState {
-  let next = state
-  const incident = next.incident || events.starved || events.upkeepShort
-  if (incident !== next.incident) next = { ...next, incident }
+): ExperienceRuntime {
+  let state = runtime.state
+  const changes: ExperienceChange[] = []
+  /** 换新状态；值真变了就记一条变动（扣到 0 / 涨到顶都算没真变） */
+  const commit = (next: ExperienceState, reason: ExperienceReason): void => {
+    if (next.value !== state.value) changes.push({ reason, delta: next.value - state.value })
+    state = next
+  }
+  const incident = state.incident || events.starved || events.upkeepShort
+  if (incident !== state.incident) state = { ...state, incident }
   if (events.starved) {
-    const starveHours = next.starveHours + 1
-    next =
-      starveHours >= EXPERIENCE_STARVE_HOURS
-        ? addExperience({ ...next, starveHours: 0 }, -1, cap)
-        : { ...next, starveHours }
+    const starveHours = state.starveHours + 1
+    if (starveHours >= EXPERIENCE_STARVE_HOURS) {
+      commit(addExperience({ ...state, starveHours: 0 }, -1, cap), 'starve')
+    } else {
+      state = { ...state, starveHours }
+    }
   }
   if (events.upkeepShort) {
-    const upkeepHours = next.upkeepHours + 1
-    next =
-      upkeepHours >= EXPERIENCE_UPKEEP_HOURS
-        ? addExperience({ ...next, upkeepHours: 0 }, -1, cap)
-        : { ...next, upkeepHours }
+    const upkeepHours = state.upkeepHours + 1
+    if (upkeepHours >= EXPERIENCE_UPKEEP_HOURS) {
+      commit(addExperience({ ...state, upkeepHours: 0 }, -1, cap), 'upkeep')
+    } else {
+      state = { ...state, upkeepHours }
+    }
   }
   const gate = settleGateAt(at)
-  if (gate <= next.settledAt) return next
-  return addExperience(
-    { ...next, settledAt: gate, incident: false },
-    next.incident ? 0 : EXPERIENCE_DAILY_GAIN,
-    cap,
-  )
+  if (gate > state.settledAt) {
+    commit(
+      addExperience(
+        { ...state, settledAt: gate, incident: false },
+        state.incident ? 0 : EXPERIENCE_DAILY_GAIN,
+        cap,
+      ),
+      'daily',
+    )
+  }
+  return noticeExperience(runtime, state, changes)
 }

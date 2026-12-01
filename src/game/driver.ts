@@ -27,6 +27,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
+import type { ExperienceReason } from '@src/game/core/experience'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -119,6 +120,8 @@ export type GameEvent =
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
   | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: PlaceBlock }
+  /** 经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast */
+  | { readonly type: 'experience-changed'; readonly reason: ExperienceReason; readonly delta: number }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -317,6 +320,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let lastView = world.view()
   /** 上一次见到的游戏日序号：翻页就发 `day-started` */
   let lastDayIndex = Math.floor(lastView.seconds / DAY_GAME_SECONDS)
+  /** 上一次发过的经验变动 id：队列里只发没见过的 */
+  let lastNoticeId = 0
   let reportedFailure = false
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
@@ -458,6 +463,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       lastDayIndex = dayIndex
       emit({ type: 'day-started' })
     }
+    // 经验变动：队列里没见过的各发一条事件，toast 按它报消息
+    for (const notice of next.experience.notices) {
+      if (notice.id <= lastNoticeId) continue
+      lastNoticeId = notice.id
+      emit({ type: 'experience-changed', reason: notice.reason, delta: notice.delta })
+    }
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
       const tile = tileOf(selected)
@@ -564,6 +575,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     lastView = world.view()
     shownSignature = null
     lastDayIndex = Math.floor(save.seconds / DAY_GAME_SECONDS)
+    // 新世界的变动队列从头排号，已发过的要清掉
+    lastNoticeId = 0
   }
 
   return {

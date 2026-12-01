@@ -1716,9 +1716,12 @@ describe('经验接线', () => {
     world.tick()
   }
 
-  it('放下营地 +20；断粮挂机 6 游戏小时，经验往下走 1', () => {
+  it('放下营地 +20 并交出一条 camp 变动；断粮挂机 6 游戏小时，经验往下走 1', () => {
     const world = openTown(100, 0, 0)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
+    expect(world.view().experience.notices).toEqual([
+      expect.objectContaining({ reason: 'camp', delta: EXPERIENCE_CAMP_GAIN }),
+    ])
     jump(world, 6)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
   })
