@@ -263,6 +263,28 @@ describe('游戏世界', () => {
     expect(before.stone - after.stone).toBeCloseTo(3)
   })
 
+  it('建筑要隔一格之后，营地选在最开阔的一格，每张图都还有伐木场可落', () => {
+    for (const seed of [1, 2, 3, 12]) {
+      const world = createGameWorld({ frame: GRID_FRAME, seed, startSeconds: START_GAME_SECONDS })
+      const open = world.view()
+      const freeAround = (cell: { col: number; row: number }): number =>
+        neighbors(cell.col, cell.row).filter((next) => isWalkable(open.tiles.get(next))).length
+      const camp = open.grid.cells
+        .filter((cell) => buildBlock('base-camp', cell, open.tiles, []) === null)
+        .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+      world.input.place = { building: 'base-camp', coord: camp }
+      world.tick()
+      world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+      world.tick()
+
+      const view = world.view()
+      const lumber = view.grid.cells.filter(
+        (cell) => buildBlock('lumber-camp', cell, view.tiles, view.sites) === null,
+      ).length
+      expect({ seed, lumberable: lumber > 0 }).toEqual({ seed, lumberable: true })
+    }
+  })
+
   it('维护费把库存扣到 0 为止：石头归 0 后不再往下扣，木柴照常', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,

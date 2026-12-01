@@ -7,13 +7,13 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import {
+  DAY_GAME_SECONDS,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
   EXPERIENCE_SETTLE_HOUR,
   EXPERIENCE_STARVE_HOURS,
   EXPERIENCE_UPKEEP_HOURS,
 } from '@src/game/core/balance'
-import { clockAt } from '@src/game/core/gameTime'
 
 /**
  * 当前上限：现在没有科技限制，恒等于总最大值。
@@ -35,7 +35,7 @@ export interface ExperienceView {
 export interface ExperienceState {
   /** 当前值 */
   readonly value: number
-  /** 上一次凌晨 4 点发奖的游戏秒 */
+  /** 上一次 04:00 结算点；同一个结算点只发一次奖 */
   readonly settledAt: number
   /** 这个日里出过事（断粮 / 维护欠费）：出过就不发当天的 +3 */
   readonly incident: boolean
@@ -45,9 +45,16 @@ export interface ExperienceState {
   readonly upkeepHours: number
 }
 
-/** 初始状态：值 0、无事、两个计数 0 */
+/** 初始状态：值 0、无事、两个计数 0；`settledAt` 记开局那一刻（还没发过奖） */
 export function initialExperience(settledAt: number): ExperienceState {
   return { value: 0, settledAt, incident: false, starveHours: 0, upkeepHours: 0 }
+}
+
+/** `at` 这一刻之前、最近的 04:00 结算点 */
+function settleGateAt(at: number): number {
+  const day = Math.floor(at / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+  const gate = day + EXPERIENCE_SETTLE_HOUR * 3600
+  return at >= gate ? gate : gate - DAY_GAME_SECONDS
 }
 
 /** 状态 → 条的读数 */
@@ -69,8 +76,8 @@ export function addExperience(
 }
 
 /**
- * 一小时的经验结算：先按事件记事 / 累计 / 扣分，再在凌晨 4 点那一个小时发日奖励
- * （这一小时出的事也算这个日里的，先记事再发奖）。
+ * 一小时的经验结算：先按事件记事 / 累计 / 扣分，再在 04:00 结算点发日奖励
+ * （这一小时出的事也算这个日里的，先记事再发奖；同一个结算点只发一次）。
  * `at` 是这一小时结束时刻的游戏秒。
  */
 export function settleExperienceHour(
@@ -96,6 +103,11 @@ export function settleExperienceHour(
         ? addExperience({ ...next, upkeepHours: 0 }, -1, cap)
         : { ...next, upkeepHours }
   }
-  if (clockAt(at).hours !== EXPERIENCE_SETTLE_HOUR) return next
-  return addExperience({ ...next, settledAt: at, incident: false }, next.incident ? 0 : EXPERIENCE_DAILY_GAIN, cap)
+  const gate = settleGateAt(at)
+  if (gate <= next.settledAt) return next
+  return addExperience(
+    { ...next, settledAt: gate, incident: false },
+    next.incident ? 0 : EXPERIENCE_DAILY_GAIN,
+    cap,
+  )
 }

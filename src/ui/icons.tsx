@@ -453,7 +453,6 @@ export function IconWork(props: IconProps) {
   )
 }
 
-/** 趋势升 */
 /** 经验：五角星（彩色，与人口 / 工作同一挂） */
 export function IconExperience(props: IconProps) {
   return (

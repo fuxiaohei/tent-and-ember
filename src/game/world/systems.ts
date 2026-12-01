@@ -637,7 +637,7 @@ export const deliverResources = System(
       if (!trip.delivered && now >= trip.arriveAt) {
         const leftover = deposit(trip.dest, trip.kind, trip.load)
         if (leftover > 0) {
-          // 仓储塞不下：剩下的原样退回这座场里，不丢
+          // 仓储塞不下：剩下的原样退回这座场里，不丢；可以超过自存上限，等下一车拉走
           nextHarvests = nextHarvests.map((harvest) =>
             sameCoord(harvest.camp, trip.camp)
               ? { ...harvest, stored: harvest.stored + leftover }
@@ -842,8 +842,7 @@ export const consumeResources = System(
       upkeepStone += payStone
 
       // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
-      const mealDue = people * (winter ? winterShare : share)
-      const starved = mealDue - (result.tally.food + result.tally.fish) > 1e-6
+      const starved = result.tally.unfed > 1e-6
       const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
       experience = settleExperienceHour(experience, { starved, upkeepShort }, at)
 

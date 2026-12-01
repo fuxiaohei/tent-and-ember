@@ -20,7 +20,7 @@ export function PopulationBar(props: PopulationBarProps) {
   const pct = (value: number): string => `${(value / props.experience.max) * 100}%`
 
   return (
-    <div class="home_pop" role="group" aria-label={strings.population.label}>
+    <div class="home_pop" role="group" aria-label={strings.population.group}>
       <span
         class="home_pop-item"
         title={strings.experience.hint(

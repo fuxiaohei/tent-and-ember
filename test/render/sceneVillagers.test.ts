@@ -494,4 +494,39 @@ describe('sceneVillagers 载入', () => {
       expect(atWork).toBe(true)
     }
   })
+
+  it('层同步过一帧之后才出现的人（出生当帧就派工）仍从家门口出门，不瞬移到工地', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: 1 })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const lumber = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: lumber }
+    world.tick()
+
+    // 工地刚落，层已同步过一帧；这个人还没出现过
+    const view = world.view()
+    const scene = new Scene()
+    const layer = createVillagerLayer({ scene, sceneTint: createSceneTint(), tiles })
+    layer.setVillagers([], view.villageSpots, view.villagersOut, view.sites)
+
+    // 同帧出生并派到工地的人：第一次同步时就已经带 workplace
+    const extra = { ...view.villagers[0]!, id: 999, workplace: lumber }
+    layer.setVillagers([...view.villagers, extra], view.villageSpots, view.villagersOut, view.sites)
+
+    const groups = layer.villagerGroups()
+    const group = groups[groups.length - 1]!
+    const home = tileCenter(camp.col, camp.row)
+    expect(Math.hypot(group.position.x - home.x, group.position.z - home.z)).toBeLessThan(1.2)
+  })
 })

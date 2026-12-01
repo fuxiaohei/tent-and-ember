@@ -275,6 +275,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let viewYaw = 0
   /** 这一刻人该不该在外面：世界给的作息窗口 */
   let out = true
+  /** 这一层刚建好、还没同步过：此时见到的工人都是载入存档时已在岗的人 */
+  let firstSync = true
   /** 自己的一根时间轴：跟游戏倍率，暂停不走 */
   let clock = 0
 
@@ -922,7 +924,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const coord = villager.workplace
     if (coord === null) return
     let walker = walkers.get(villager.id)
-    /** 载入后第一次见到的工人：人早已到岗，摆到工位就地干活 */
+    /** 载入后的第一帧：人早已到岗，摆到工位就地干活 */
     let arrived = false
 
     if (walker !== undefined && walker.workplace === null) {
@@ -938,7 +940,15 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     } else if (walker === undefined) {
       walker = spawn(villager)
       swapTool(walker, 'build')
-      arrived = true
+      if (firstSync) {
+        arrived = true
+      } else {
+        // 运行中才出现的人（出生当帧就派了工）：仍从自家门口出门
+        const start = doorPoint(walker, centerOf(coord))
+        walker.x = start.x
+        walker.z = start.z
+        walker.group.position.set(walker.x, 0, walker.z)
+      }
       walkers.set(villager.id, walker)
     }
 
@@ -1149,6 +1159,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           beginHome(walker)
         }
       }
+      firstSync = false
     },
 
     setRoads(next: readonly RoadLink[]): void {

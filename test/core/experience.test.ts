@@ -22,17 +22,22 @@ const SHORT_UPKEEP = { starved: false, upkeepShort: true }
 /** 某天某点的游戏秒：0 点起的第几天 + 几点 */
 const hourAt = (hour: number, day = 0): number => day * DAY_GAME_SECONDS + hour * 3600
 
-const seeded = (value: number): ExperienceState => ({ ...initialExperience(0), value })
+/** 开局时刻（08:00）：还没过任何结算点 */
+const START = hourAt(8)
+
+const seeded = (value: number): ExperienceState => ({ ...initialExperience(START), value })
 
 describe('经验规则', () => {
-  it('平安日到凌晨 4 点发 +3；出过事的那天不发，标记在结算后清零', () => {
-    let clean = settleExperienceHour(initialExperience(0), CLEAN, hourAt(10))
+  it('平安日到凌晨 4 点发 +3，同一个结算点不重发；出过事的那天不发，标记在结算后清零', () => {
+    let clean = settleExperienceHour(initialExperience(START), CLEAN, hourAt(10))
     clean = settleExperienceHour(clean, CLEAN, hourAt(4, 1))
     expect(clean.value).toBe(EXPERIENCE_DAILY_GAIN)
     expect(clean.incident).toBe(false)
     expect(clean.settledAt).toBe(hourAt(4, 1))
+    // 同一结算点再结一次不再加
+    expect(settleExperienceHour(clean, CLEAN, hourAt(5, 1)).value).toBe(EXPERIENCE_DAILY_GAIN)
 
-    let bad = settleExperienceHour(initialExperience(0), STARVED, hourAt(10))
+    let bad = settleExperienceHour(initialExperience(START), STARVED, hourAt(10))
     expect(bad.incident).toBe(true)
     bad = settleExperienceHour(bad, CLEAN, hourAt(4, 1))
     expect(bad.value).toBe(0)
@@ -40,7 +45,7 @@ describe('经验规则', () => {
   })
 
   it('凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发', () => {
-    const state = settleExperienceHour(initialExperience(0), STARVED, hourAt(4, 1))
+    const state = settleExperienceHour(initialExperience(START), STARVED, hourAt(4, 1))
     expect(state.value).toBe(0)
     expect(state.incident).toBe(false)
   })
@@ -48,7 +53,7 @@ describe('经验规则', () => {
   it('断粮每满 6 小时扣 1 并清零；夹着没事的小时不清计数，值 0 再扣停在 0', () => {
     let state = seeded(10)
     for (let hour = 1; hour <= EXPERIENCE_STARVE_HOURS; hour++) {
-      state = settleExperienceHour(state, STARVED, hourAt(hour))
+      state = settleExperienceHour(state, STARVED, hourAt(4 + hour))
     }
     expect(state).toMatchObject({ value: 9, starveHours: 0 })
 
@@ -59,7 +64,7 @@ describe('经验规则', () => {
     }
     expect(state).toMatchObject({ value: 9, starveHours: 0 })
 
-    state = initialExperience(0)
+    state = initialExperience(START)
     for (let hour = 0; hour < EXPERIENCE_STARVE_HOURS * 2; hour++) {
       state = settleExperienceHour(state, STARVED, hourAt(1))
     }
@@ -92,7 +97,7 @@ describe('经验规则', () => {
   })
 
   it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
-    let state = initialExperience(hourAt(8))
+    let state = initialExperience(START)
     state = settleExperienceHour(state, CLEAN, hourAt(23))
     state = settleExperienceHour(state, CLEAN, hourAt(4, 1))
     expect(state.value).toBe(EXPERIENCE_DAILY_GAIN)
