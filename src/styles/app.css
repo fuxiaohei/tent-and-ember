@@ -304,18 +304,18 @@ button {
   min-width: 5ch;
 }
 
-/* 经验段的读数 "100 / 100"，比工作段再宽一档 */
+/* 经验段的读数：不给定宽，紧贴条与间隔线；位数变多时整条微微左伸 */
 .home_pop-value-xp {
-  min-width: 9ch;
+  text-align: left;
 }
 
-/* 经验条：满宽 = 总最大值，填充 = 当前值，刻度 = 当前上限，刻度右侧压暗 */
+/* 经验条：满宽 = 总最大值，填充 = 当前值，刻度 = 当前上限，刻度右侧压暗；金色跟星标一套 */
 .home_xp-track {
   position: relative;
   width: 64px;
   height: 8px;
   border-radius: 4px;
-  background: #e4e4e7;
+  background: #e9e5da;
 }
 
 .home_xp-fill {
@@ -324,7 +324,7 @@ button {
   bottom: 0;
   left: 0;
   border-radius: 4px;
-  background: #52525b;
+  background: #efb64e;
 }
 
 .home_xp-dim {
@@ -332,7 +332,7 @@ button {
   top: 0;
   bottom: 0;
   right: 0;
-  background: rgba(63, 63, 70, 0.14);
+  background: rgba(140, 98, 57, 0.16);
 }
 
 .home_xp-cap {
@@ -341,7 +341,7 @@ button {
   bottom: -1px;
   width: 2px;
   margin-left: -1px;
-  background: #3f3f46;
+  background: #b9863f;
 }
 
 .home_stat-link {

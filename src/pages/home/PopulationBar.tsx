@@ -5,7 +5,7 @@
 import type { PopulationCount } from '@src/game/core/balance'
 import type { ExperienceView } from '@src/game/core/experience'
 import { strings } from '@src/strings'
-import { IconPeople, IconWork } from '@src/ui/icons'
+import { IconExperience, IconPeople, IconWork } from '@src/ui/icons'
 
 interface PopulationBarProps {
   readonly count: PopulationCount
@@ -34,6 +34,9 @@ export function PopulationBar(props: PopulationBarProps) {
           String(props.experience.max),
         )}
       >
+        <span class="home_pop-icon">
+          <IconExperience size={20} />
+        </span>
         <span class="home_xp-track" aria-hidden="true">
           <span class="home_xp-fill" style={{ width: pct(props.experience.value) }} />
           <span class="home_xp-dim" style={{ left: pct(props.experience.cap) }} />

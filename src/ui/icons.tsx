@@ -454,6 +454,21 @@ export function IconWork(props: IconProps) {
 }
 
 /** 趋势升 */
+/** 经验：五角星（彩色，与人口 / 工作同一挂） */
+export function IconExperience(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polygon
+        points="12 2.9 14.47 8.8 20.85 9.33 15.99 13.5 17.47 19.72 12 16.4 6.53 19.72 8.01 13.5 3.15 9.33 9.53 8.8"
+        fill="#f6c453"
+        stroke="#b9863f"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+    </IconBase>
+  )
+}
+
 export function IconTrendUp(props: IconProps) {
   return (
     <IconBase size={props.size}>
