@@ -141,6 +141,7 @@ export const en = {
       trees: 'Trees in the way',
       stones: 'Stones in the way',
       occupied: 'Already occupied',
+      adjacent: 'Too close to another building',
       'no-trees': 'Needs trees next door',
       'no-stones': 'Needs stones next door',
       'not-lake': 'Needs lake water',

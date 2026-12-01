@@ -11,7 +11,7 @@ import {
   type BuildSite,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
-import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -69,6 +69,28 @@ describe('建造规则', () => {
     expect(placeBlock('base-camp', flat, tiles, [], empty)).toBeNull()
     expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 39 })).toBe('resources')
     expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 40 })).toBeNull()
+  })
+
+  it('建筑之间要隔一格：六邻贴着建筑不落，隔一格就行；田不算建筑', () => {
+    const tiles = tilesOf({})
+    const stock = { wood: 100, stone: 0, food: 0, fish: 0 }
+    const camp = site('base-camp', 0, { col: 1, row: 1 })
+
+    // 贴着建筑的六格都不落，营地也算
+    for (const next of neighbors(1, 1)) {
+      expect(placeBlock('residence', next, tiles, [camp], stock)).toBe('adjacent')
+    }
+    // 隔一格就能落
+    expect(placeBlock('residence', { col: 3, row: 1 }, tiles, [camp], stock)).toBeNull()
+
+    // 田不算建筑：挨着田能落；踩在田上仍拦「田格不能建」
+    const farm = site('plantation', 0, { col: 1, row: 1 })
+    const field = neighbors(1, 1)[0]!
+    const besideField = neighbors(field.col, field.row).find(
+      (next) => hexDistance(next, farm.coord) > 1,
+    )!
+    expect(placeBlock('residence', besideField, tiles, [farm], stock, [field])).toBeNull()
+    expect(placeBlock('residence', field, tiles, [farm], stock, [field])).toBe('field')
   })
 
   it('田格不能建；种植园周围没有可种邻格时不落', () => {

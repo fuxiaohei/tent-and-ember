@@ -7,7 +7,7 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import { BUILD_SPECS, BUILD_STAGE_COUNT } from '@src/game/core/balance'
-import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { hasPath, isWalkable } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
@@ -96,7 +96,7 @@ export interface PlaceRequest {
 /**
  * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，再看够不够格，
  * 最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
- * `no-trees` / `no-stones` / `no-shore` = 伐木场 / 采石场离料太远、渔场四周没有岸，
+ * `adjacent` = 六邻里贴着别的建筑，`no-trees` / `no-stones` / `no-shore` = 伐木场 / 采石场离料太远、渔场四周没有岸，
  * `unreachable` = 从营地走不过去。
  */
 export type BuildBlock =
@@ -105,6 +105,7 @@ export type BuildBlock =
   | 'trees'
   | 'stones'
   | 'occupied'
+  | 'adjacent'
   | 'no-trees'
   | 'no-stones'
   | 'not-lake'
@@ -121,7 +122,8 @@ export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields'
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
  * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖，
- * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖，营地还只许一座；
+ * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖，营地还只许一座，
+ * 贴着别的建筑也不能盖（建筑之间要隔一格，田不算建筑）；
  * 伐木场六邻里得有一格是树林、采石场得有一格是石头；营地建成之后，新的一座还得从营地
  * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
  * 仓库与居住营地跟营地一样只看地，没有邻接要求。
@@ -145,6 +147,8 @@ export function buildBlock(
   if (building === 'base-camp' && sites.some((site) => site.building === 'base-camp')) {
     return 'occupied'
   }
+  // 建筑之间要隔一格；田不算建筑，挨着田能落
+  if (sites.some((site) => hexDistance(coord, site.coord) === 1)) return 'adjacent'
   if (building === 'lumber-camp' && !elementAround(coord, tiles, isForestElement)) {
     return 'no-trees'
   }
@@ -164,7 +168,7 @@ export function buildCostOf(building: PlaceableBuilding): readonly ResourceCost[
   })
 }
 
-/** 落位判定：先看地形 / 占用 / 可达，再看库存够不够付费用 */
+/** 落位判定：田格不能建先拦，再看地形 / 占用 / 相邻 / 可达，最后看库存够不够付费用 */
 export function placeBlock(
   building: PlaceableBuilding,
   coord: TileCoord,
@@ -173,9 +177,10 @@ export function placeBlock(
   stock: ResourceStock,
   fields: readonly TileCoord[] = [],
 ): PlaceBlock | null {
+  // 田格不能建先拦：田都长在种植园六邻里，放后面会被 `adjacent` 盖掉
+  if (fields.some((field) => sameCoord(field, coord))) return 'field'
   const reason = buildBlock(building, coord, tiles, sites)
   if (reason !== null) return reason
-  if (fields.some((field) => sameCoord(field, coord))) return 'field'
   if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields)) {
     return 'no-fields'
   }

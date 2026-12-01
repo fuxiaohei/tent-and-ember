@@ -217,9 +217,10 @@ describe('游戏世界', () => {
   })
 
   it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的（含营地）', () => {
+    // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
     const world = createGameWorld({
       frame: GRID_FRAME,
-      seed: 77,
+      seed: 1,
       resources: { wood: 600, stone: 200, food: 1000, fish: 0 },
     })
     const camp = world
@@ -583,7 +584,7 @@ describe('游戏世界', () => {
   })
 
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {
-    // seed 7：营地离伐木场很远，贴着伐木场放的仓库一定比营地近
+    // seed 7：营地离伐木场很远，挑离伐木场最近的可落点放仓库，它一定比营地近
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 7,
@@ -618,14 +619,13 @@ describe('游戏世界', () => {
     jumpTo(siteOf('lumber-camp').startedAt! + totalGameSecondsOf('lumber-camp'))
     expect(siteOf('lumber-camp').stage).toBe('finished')
 
-    // 贴着伐木场放仓库：只要一个闲人，人没到岗先停在地基
+    // 建筑要隔一格：放不了贴邻，挑离伐木场最近的一格；只要一个闲人，人没到岗先停在地基
     const warehouseSpot = world
       .view()
-      .grid.cells.find(
-        (cell) =>
-          hexDistance(cell, lumberSpot) === 1 &&
-          buildBlock('warehouse', cell, tiles, world.view().sites) === null,
-      )!
+      .grid.cells.filter(
+        (cell) => buildBlock('warehouse', cell, tiles, world.view().sites) === null,
+      )
+      .sort((a, b) => hexDistance(a, lumberSpot) - hexDistance(b, lumberSpot))[0]!
     const jobsBefore = world.view().population.jobs
     world.input.place = { building: 'warehouse', coord: warehouseSpot }
     world.tick()
@@ -640,7 +640,7 @@ describe('游戏世界', () => {
     expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 600, total: 0 })
     expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(400)
 
-    // 攒满一车：目的地是贴着伐木场的仓库，不是远处的营地
+    // 攒满一车：目的地是离伐木场最近的仓库，不是远处的营地
     const lumberOf = () =>
       world.view().sites.find((site) => site.building === 'lumber-camp')!
     let trip = lumberOf().cart
@@ -755,10 +755,10 @@ describe('游戏世界', () => {
   })
 
   it('闲人不够就不开工：第三座伐木场一个工人也派不到，岗位照算', () => {
-    // 这一条验派工，备足 3 座伐木场的木头
+    // seed 1：这张图有三个互不贴邻的伐木位（77 那张只有两个），木头备足
     const world = createGameWorld({
       frame: GRID_FRAME,
-      seed: 77,
+      seed: 1,
       resources: { wood: 100, stone: 0, food: 100, fish: 0 },
     })
     const camp = world
