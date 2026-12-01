@@ -33,6 +33,8 @@ import {
   RESOURCE_TREND_GAME_SECONDS,
   startCartTrip,
   cartDepartThreshold,
+  cartQueueOrder,
+  storeOptionsWithInFlight,
   type CartTrip,
   type StoreOption,
 } from '@src/game/core/hex/delivery'
@@ -673,6 +675,13 @@ export const deliverResources = System(
     if (options.length > 0 && out) {
       const roads = resources.roads.get()
       const tiles = resources.tiles.get()
+      // 发车候选：两族混在一起按随机序先到先得；空位把在途车的货预留掉，
+      // 发车那一刻就扣、到货只是转成实账，多座场不会盯上同一格空位
+      const candidates: {
+        readonly camp: TileCoord
+        readonly kind: ResourceKind
+        readonly from: TileCoord
+      }[] = []
       for (const harvest of nextHarvests) {
         const site = sites.find((camp) => sameCoord(camp.coord, harvest.camp))
         if (site === undefined) continue
@@ -681,64 +690,58 @@ export const deliverResources = System(
         // 暂停 / 没工人：不再发新车；已经在路上的照常送完
         if (site.paused || site.workers.length === 0) continue
         // 发车门槛在 CART_LOAD..CART_LOAD+2 里随机挑；存量攒过头就直接发
-        const sendAt = harvest.sendAt ?? CART_LOAD
-        if (harvest.stored < sendAt) continue
+        if (harvest.stored < (harvest.sendAt ?? CART_LOAD)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
         // 渔场立在水上：运距按岸边那格算
-        const from = accessTileOf(harvest.camp, site.building, tiles)
-        const dest = pickStoreForCart(options, CART_LOAD, (to) => {
-          const route = routeBetween(from, to, roads, tiles, false)
-          return routeEdges(route, from, to)
+        candidates.push({
+          camp: harvest.camp,
+          kind: spec.resource,
+          from: accessTileOf(harvest.camp, site.building, tiles),
         })
-        if (dest === null) continue
-        const route = routeBetween(from, dest.coord, roads, tiles, false)
-        const edges = routeEdges(route, from, dest.coord)
-        nextCarts = [
-          ...nextCarts,
-          startCartTrip(harvest.camp, dest.coord, spec.resource, CART_LOAD, now, edges),
-        ]
-        nextHarvests = nextHarvests.map((state) =>
-          sameCoord(state.camp, harvest.camp)
-            ? {
-                ...state,
-                stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, harvest.camp),
-              }
-            : state,
-        )
-        cartsChanged = true
       }
-    }
-
-    // 种植园也走同一套推车：场地存够一车、白天、非冬天才发
-    const frozen = isFrozenSeason(calendarAt(now).season)
-    if (options.length > 0 && out && !frozen) {
-      const roads = resources.roads.get()
-      const tiles = resources.tiles.get()
       for (const farm of nextFarms) {
         const site = sites.find((entry) => sameCoord(entry.coord, farm.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
-        const sendAt = farm.sendAt ?? CART_LOAD
-        if (farm.stored < sendAt) continue
+        if (farm.stored < (farm.sendAt ?? CART_LOAD)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
-        const from = accessTileOf(farm.coord, 'plantation', tiles)
-        const dest = pickStoreForCart(options, CART_LOAD, (to) => {
-          const route = routeBetween(from, to, roads, tiles, false)
-          return routeEdges(route, from, to)
+        candidates.push({
+          camp: farm.coord,
+          kind: 'food',
+          from: accessTileOf(farm.coord, 'plantation', tiles),
         })
+      }
+      for (const candidate of cartQueueOrder(mapSeed, now, candidates)) {
+        const dest = pickStoreForCart(
+          storeOptionsWithInFlight(options, nextCarts),
+          CART_LOAD,
+          (to) => {
+            const route = routeBetween(candidate.from, to, roads, tiles, false)
+            return routeEdges(route, candidate.from, to)
+          },
+        )
         if (dest === null) continue
-        const route = routeBetween(from, dest.coord, roads, tiles, false)
-        const edges = routeEdges(route, from, dest.coord)
+        const route = routeBetween(candidate.from, dest.coord, roads, tiles, false)
+        const edges = routeEdges(route, candidate.from, dest.coord)
         nextCarts = [
           ...nextCarts,
-          startCartTrip(farm.coord, dest.coord, 'food', CART_LOAD, now, edges),
+          startCartTrip(candidate.camp, dest.coord, candidate.kind, CART_LOAD, now, edges),
         ]
-        nextFarms = nextFarms.map((state) =>
-          sameCoord(state.coord, farm.coord)
+        // 场里扣一车、重抽下一车门槛（两族同构，按坐标各归各）
+        nextHarvests = nextHarvests.map((state) =>
+          sameCoord(state.camp, candidate.camp)
             ? {
                 ...state,
                 stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, farm.coord),
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+              }
+            : state,
+        )
+        nextFarms = nextFarms.map((state) =>
+          sameCoord(state.coord, candidate.camp)
+            ? {
+                ...state,
+                stored: state.stored - CART_LOAD,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
               }
             : state,
         )

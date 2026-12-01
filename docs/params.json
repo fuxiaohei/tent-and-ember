@@ -654,7 +654,8 @@
     },
     "core/hex/delivery": {
       "RESOURCE_TREND_GAME_SECONDS": 3600,
-      "CART_DEPART_SEED_SALT": 5291
+      "CART_DEPART_SEED_SALT": 5291,
+      "CART_QUEUE_SEED_SALT": 7331
     }
   }
 }

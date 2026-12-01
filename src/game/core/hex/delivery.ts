@@ -11,7 +11,7 @@ import {
   VILLAGER_TILE_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
-import type { TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { clamp01 } from '@src/game/core/math'
 import type { ResourceKind } from '@src/game/core/resources'
 
@@ -72,6 +72,9 @@ export function cartTravelSeconds(edges: number): number {
 /** 发车门槛随机的盐：换一档不会和别的随机域撞在一起 */
 export const CART_DEPART_SEED_SALT = 5291
 
+/** 发车顺序随机的盐：换一档不会和别的随机域撞在一起 */
+export const CART_QUEUE_SEED_SALT = 7331
+
 /**
  * 下一次发车的门槛：CART_LOAD..CART_LOAD+2 里随机挑一个，一车仍装 CART_LOAD。
  * 同一局、同一场、同一时刻永远同值，方便回放与测试。
@@ -79,6 +82,40 @@ export const CART_DEPART_SEED_SALT = 5291
 export function cartDepartThreshold(mapSeed: number, at: number, camp: TileCoord): number {
   const random = mulberry32(mixSeed(mapSeed, at, camp.col, camp.row, CART_DEPART_SEED_SALT))
   return CART_LOAD + Math.floor(random() * (CART_DEPART_JITTER + 1))
+}
+
+/**
+ * 发车候选的随机序：同一局同一刻永远同序，方便回放与测试。
+ * 空位只够一车时由这个序决定谁先发。
+ */
+export function cartQueueOrder<T>(mapSeed: number, at: number, items: readonly T[]): T[] {
+  const random = mulberry32(mixSeed(mapSeed, at, CART_QUEUE_SEED_SALT))
+  const queue = [...items]
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    const picked = queue[i]!
+    queue[i] = queue[j]!
+    queue[j] = picked
+  }
+  return queue
+}
+
+/**
+ * 把在途车的货算进仓储占用：发车那一刻就扣空位，到货只是转成实账。
+ * 只算还没到货的车（已送达的货已经在仓储账上）。
+ */
+export function storeOptionsWithInFlight(
+  options: readonly StoreOption[],
+  carts: readonly CartTrip[],
+): StoreOption[] {
+  return options.map((option) => ({
+    ...option,
+    total:
+      option.total +
+      carts
+        .filter((trip) => !trip.delivered && sameCoord(trip.dest, option.coord))
+        .reduce((sum, trip) => sum + trip.load, 0),
+  }))
 }
 
 /** 发车：记下三个时刻，`now` 是发车那一刻的游戏秒 */

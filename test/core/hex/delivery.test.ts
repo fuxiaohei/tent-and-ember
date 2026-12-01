@@ -7,9 +7,11 @@ import {
 import {
   cartDepartThreshold,
   cartProgressAt,
+  cartQueueOrder,
   cartTravelSeconds,
   pickStoreForCart,
   startCartTrip,
+  storeOptionsWithInFlight,
   type StoreOption,
 } from '@src/game/core/hex/delivery'
 
@@ -71,6 +73,26 @@ describe('生产建筑送车', () => {
       rolls.add(cartDepartThreshold(20261113, at, { col: CAMP.col + i, row: CAMP.row }))
     }
     expect(rolls.size).toBeGreaterThan(1)
+  })
+
+  it('空位把在途车的货预留掉：同格空位只让一座场发车，已送达 / 送别处的不占', () => {
+    const options: StoreOption[] = [{ coord: WAREHOUSE, capacity: 100, total: 90 }]
+    const bound = startCartTrip(CAMP, WAREHOUSE, 'wood', CART_LOAD, 1000, 2)
+    // 一辆在途车占住刚空出的 10：别的场挑不到这座仓
+    expect(pickStoreForCart(storeOptionsWithInFlight(options, [bound]), CART_LOAD, () => 1)).toBeNull()
+    // 已到货（回程中）的货已在仓储账上不再占；送别处的不占这座仓
+    const done = { ...bound, delivered: true }
+    const elsewhere = startCartTrip(CAMP, FAR, 'wood', CART_LOAD, 1000, 2)
+    expect(
+      pickStoreForCart(storeOptionsWithInFlight(options, [done, elsewhere]), CART_LOAD, () => 1),
+    ).not.toBeNull()
+  })
+
+  it('发车随机序：同一局同一刻永远同序，且是原表的一个排列', () => {
+    const items = [1, 2, 3, 4, 5, 6, 7, 8]
+    const first = cartQueueOrder(20261113, 3600, items)
+    expect(cartQueueOrder(20261113, 3600, items)).toEqual(first)
+    expect([...first].sort((a, b) => a - b)).toEqual(items)
   })
 
   it('挑仓储：最近的且还装得下一车；一样近按传入顺序，全满不发车', () => {

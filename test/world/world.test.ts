@@ -651,6 +651,69 @@ describe('游戏世界', () => {
     expect(next).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
   })
 
+  it('仓储只空出一车的位：两座场只随机发一辆，剩下的货攒在场里', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    // 连放两座伐木场（开局 40 木正好付两座 20）；间隔规则会自动隔开
+    for (let i = 0; i < 2; i++) {
+      const spot = world
+        .view()
+        .grid.cells.find(
+          (cell) =>
+            buildBlock('lumber-camp', cell, world.view().tiles, world.view().sites) === null,
+        )!
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+    }
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const lumberOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.filter((site) => site.building === 'lumber-camp')
+    const ends = lumberOf(world.view()).map(
+      (site) => site.startedAt! + totalGameSecondsOf('lumber-camp'),
+    )
+    jumpTo(Math.max(ends[0]!, ends[1]!))
+
+    // 停在白天 10:30：发车窗口开着，也不跨整点搅吃饭结算
+    const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+    let at = dayStart + 10 * 3600 + 1800
+    if (at <= world.view().seconds) at += DAY_GAME_SECONDS
+    jumpTo(at)
+
+    // 摆好事故现场：两座场都攒了 15 点（都够门槛），仓储只空出一车的位
+    const base = world.save()
+    const capacity = BUILD_SPECS['base-camp'].storage!
+    const saved: GameSave = {
+      ...base,
+      harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15 })),
+      storage: {
+        ...base.storage,
+        camp: { wood: capacity - CART_LOAD, stone: 0, food: 0, fish: 0 },
+      },
+      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+    }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    restored.tick()
+
+    // 只随机发一辆：一辆车在途、一座场扣了 10，另一座原地攒着等下一批空位
+    const after = restored.view()
+    expect({
+      carts: after.sites.filter((site) => site.cart !== undefined).length,
+      shipped: lumberOf(after).filter((site) => site.harvest!.stored < 10).length,
+    }).toEqual({ carts: 1, shipped: 1 })
+  })
+
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {
     // seed 7：营地离伐木场很远，挑离伐木场最近的可落点放仓库，它一定比营地近
     const world = createGameWorld({
@@ -1120,6 +1183,59 @@ describe('游戏世界', () => {
     jumpTo(world.view().seconds + 8 * 3600)
     // 这 8 小时里会吃掉一部分，只验证送货让食物栏净增
     expect(world.view().storage.food).toBeGreaterThan(foodBefore)
+  })
+
+  it('种植园冬天照样把存货发车：冬天只停产，不拦送货', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const freeAround = (cell: { col: number; row: number }): number =>
+      neighbors(cell.col, cell.row).filter(
+        (next) =>
+          isWalkable(tiles.get(next)) &&
+          !world.view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const plantation = world
+      .view()
+      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'plantation', coord: plantation }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
+
+    // 入冬后的白天 10:30：田停产了，场里存的 15 点照旧够门槛
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const at = 3 * season + 10 * 3600 + 1800
+    jumpTo(at)
+    const base = world.save()
+    const saved: GameSave = {
+      ...base,
+      plantations: base.plantations.map((farm) => ({ ...farm, stored: 15 })),
+      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+    }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    restored.tick()
+    expect(restored.view().sites.find((site) => site.building === 'plantation')!.cart?.load).toBe(
+      CART_LOAD,
+    )
   })
 
   it('车到时仓储塞不下：剩下的退回场里，一个点都不丢', () => {
