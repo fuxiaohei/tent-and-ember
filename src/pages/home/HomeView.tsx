@@ -10,6 +10,7 @@ import {
   type PopulationCount,
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
+import { isCampBuilding } from '@src/game/core/construction'
 import {
   experienceViewOf,
   initialExperience,
@@ -352,7 +353,7 @@ export function HomeView(props: HomeViewProps) {
       )
     }
     shownPeople = pop.people
-    const hasCamp = view.sites.some((site) => site.building === 'base-camp')
+    const hasCamp = view.sites.some((site) => isCampBuilding(site.building))
     if (hasCamp !== campBuilt()) setCampBuilt(hasCamp)
   }
 
@@ -365,7 +366,7 @@ export function HomeView(props: HomeViewProps) {
       if (bubble()?.kind === 'shortage') setBubble(null)
       return
     }
-    const camp = view.sites.find((site) => site.building === 'base-camp')?.coord
+    const camp = view.sites.find((site) => isCampBuilding(site.building))?.coord
     if (camp === undefined) return
     const text =
       meal.unfed > 0 && meal.cold > 0
@@ -701,6 +702,8 @@ export function HomeView(props: HomeViewProps) {
                   driver?.setSitePaused(current.coord, !current.pause.paused)
                 }
               }}
+              upgrade={info().upgrade}
+              onUpgrade={() => driver?.upgradeCamp()}
             />
           )}
         </Show>

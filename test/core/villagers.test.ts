@@ -210,6 +210,16 @@ describe('居民', () => {
     const tentX = tent.x * Math.cos(yaw) + tent.z * Math.sin(yaw)
     const tentZ = -tent.x * Math.sin(yaw) + tent.z * Math.cos(yaw)
     expect(dx * tentX + dz * tentZ).toBeLessThan(0)
+
+    // 大营是双格建筑：模型按主 → 附方位摆，门跟着转，永远在隔壁格的侧面
+    const annex: TileCoord = { col: 4, row: 2 }
+    const annexDoor = homeDoor(camp, 'grand-camp', annex)
+    const annexCenter = tileCenter(annex.col, annex.row)
+    expect(
+      (annexDoor.x - center.x) * (annexCenter.x - center.x) +
+        (annexDoor.z - center.z) * (annexCenter.z - center.z),
+    ).toBeCloseTo(0)
+    expect(Math.hypot(annexDoor.x - center.x, annexDoor.z - center.z)).toBeCloseTo(0.7)
   })
 
   it('伐木工只留一个在岗；站位在来路一侧、面朝格心', () => {

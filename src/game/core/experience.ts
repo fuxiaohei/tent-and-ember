@@ -9,6 +9,7 @@
  */
 import {
   DAY_GAME_SECONDS,
+  EXPERIENCE_AGE2_MAX,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
   EXPERIENCE_SETTLE_HOUR,
@@ -17,19 +18,19 @@ import {
 } from '@src/game/core/balance'
 
 /**
- * 当前上限：现在没有科技限制，恒等于总最大值。
- * 这是上限的唯一来源：将来科技解锁出现后在这里返回更小的值（如 40），
- * 规则与 UI 都跟着走，不用再动经验其它部分。
+ * 当前纪元的经验上限：AGE I 是总最大值，AGE II 因科技限制只到 20。
+ * 这是上限的唯一来源：规则与 UI 都跟着走，不用再动经验其它部分。
  */
-export function experienceCapOf(): number {
-  return EXPERIENCE_MAX
+export function experienceCapOf(age: number): number {
+  return age >= 2 ? EXPERIENCE_AGE2_MAX : EXPERIENCE_MAX
 }
 
-/** 经验条读数：当前值 / 当前上限 / 总最大值 + 还没被事件流取走的变动 */
+/** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 + 还没被事件流取走的变动 */
 export interface ExperienceView {
   readonly value: number
   readonly cap: number
   readonly max: number
+  readonly age: number
   readonly notices: readonly ExperienceNotice[]
 }
 
@@ -57,6 +58,8 @@ export interface ExperienceRuntime {
 export interface ExperienceState {
   /** 当前值 */
   readonly value: number
+  /** 当前纪元（1 起）：升级换代，上限跟着 `experienceCapOf` 走 */
+  readonly age: number
   /** 上一次 04:00 结算点；同一个结算点只发一次奖 */
   readonly settledAt: number
   /** 这个日里出过事（断粮 / 维护欠费）：出过就不发当天的 +3 */
@@ -67,9 +70,9 @@ export interface ExperienceState {
   readonly upkeepHours: number
 }
 
-/** 初始状态：值 0、无事、两个计数 0；`settledAt` 记开局那一刻（还没发过奖） */
+/** 初始状态：AGE I、值 0、无事、两个计数 0；`settledAt` 记开局那一刻（还没发过奖） */
 export function initialExperience(settledAt: number): ExperienceState {
-  return { value: 0, settledAt, incident: false, starveHours: 0, upkeepHours: 0 }
+  return { value: 0, age: 1, settledAt, incident: false, starveHours: 0, upkeepHours: 0 }
 }
 
 /** `at` 这一刻之前、最近的 04:00 结算点 */
@@ -84,17 +87,28 @@ export function experienceViewOf(
   state: ExperienceState,
   notices: readonly ExperienceNotice[] = [],
 ): ExperienceView {
-  return { value: state.value, cap: experienceCapOf(), max: EXPERIENCE_MAX, notices }
+  return {
+    value: state.value,
+    cap: experienceCapOf(state.age),
+    max: EXPERIENCE_MAX,
+    age: state.age,
+    notices,
+  }
+}
+
+/** 升级换代：经验清零、age 换 2。清零不是四类变动，不排 notice */
+export function upgradeExperience(state: ExperienceState): ExperienceState {
+  return state.value === 0 && state.age === 2 ? state : { ...state, value: 0, age: 2 }
 }
 
 /**
  * 加经验（扣就传负数）：托底 0、封顶在当前上限，涨不过去就丢掉、不攒。
- * `cap` 缺省按 `experienceCapOf()`；显式传是给「上限小于总最大值」的场景留的口子。
+ * `cap` 缺省按当前纪元的上限；显式传是给测试留的口子。
  */
 export function addExperience(
   state: ExperienceState,
   delta: number,
-  cap = experienceCapOf(),
+  cap = experienceCapOf(state.age),
 ): ExperienceState {
   const value = Math.min(Math.max(state.value + delta, 0), cap)
   return value === state.value ? state : { ...state, value }
@@ -132,7 +146,7 @@ export function settleExperienceHour(
   runtime: ExperienceRuntime,
   events: { readonly starved: boolean; readonly upkeepShort: boolean },
   at: number,
-  cap = experienceCapOf(),
+  cap = experienceCapOf(runtime.state.age),
 ): ExperienceRuntime {
   let state = runtime.state
   const changes: ExperienceChange[] = []

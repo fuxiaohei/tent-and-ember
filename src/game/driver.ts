@@ -92,6 +92,8 @@ export interface TileSelection {
   }
   /** 建成的生产建筑才有：现在是否暂停 */
   readonly pause?: { readonly paused: boolean }
+  /** 这一格是 basecamp：升级按钮（条件没齐置灰） */
+  readonly upgrade?: { readonly ready: boolean }
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -183,6 +185,8 @@ export interface GameDriver {
   setPlacing(building: PlaceableBuilding | null): void
   /** 暂停 / 恢复一座建成的生产建筑；结果等下一帧 `view()` 回来 */
   setSitePaused(coord: TileCoord, paused: boolean): void
+  /** 把营地升级成 grand camp：条件判定在世界里再做一遍，不满足不动 */
+  upgradeCamp(): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -194,7 +198,7 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields'
+  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgradeReady'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -218,7 +222,11 @@ function depleteResources(
 export function selectionOf(view: SelectionView, coord: TileCoord): TileSelection | null {
   const info = view.tiles.get(coord)
   if (info === undefined || !info.inside) return null
-  const site = view.sites.find((next) => sameCoord(next.coord, coord))
+  const site = view.sites.find(
+    (next) =>
+      sameCoord(next.coord, coord) ||
+      (next.annex !== undefined && sameCoord(next.annex, coord)),
+  )
   const field = view.fields.find((next) => sameCoord(next.coord, coord))
   const store = view.stores.find((next) => sameCoord(next.coord, coord))
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
@@ -261,6 +269,9 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     ...(site === undefined || site.stage !== 'finished' || !isPausable(site.building)
       ? {}
       : { pause: { paused: site.paused } }),
+    ...(site?.building === 'base-camp' && sameCoord(site.coord, coord)
+      ? { upgrade: { ready: view.campUpgradeReady } }
+      : {}),
     ...(site?.harvest === undefined
       ? {}
       : {
@@ -374,6 +385,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
           tile.pause?.paused ?? '',
+          tile.upgrade?.ready ?? '',
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {
@@ -424,6 +436,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const setSitePaused = (coord: TileCoord, paused: boolean): void => {
     world.input.sitePause = { coord, paused }
+  }
+
+  const upgradeCamp = (): void => {
+    world.input.upgradeCamp = true
   }
 
   const setPlacing = (building: PlaceableBuilding | null): void => {
@@ -594,6 +610,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setSeason,
     setPlacing,
     setSitePaused,
+    upgradeCamp,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

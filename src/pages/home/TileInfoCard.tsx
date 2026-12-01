@@ -4,6 +4,7 @@
  * 生产建筑多一行暂停按钮；按钮只发命令，不改变当前选中的格子，点击卡片也不会落到地图上。
  */
 import { For, Show, type JSX } from 'solid-js'
+import { CAMP_UPGRADE_COST, EXPERIENCE_MAX } from '@src/game/core/balance'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
@@ -90,6 +91,10 @@ interface TileInfoProps {
   readonly pause?: { readonly paused: boolean }
   /** 点暂停 / 恢复按钮 */
   readonly onTogglePause?: () => void
+  /** 这一格是 basecamp：升级按钮（条件没齐置灰） */
+  readonly upgrade?: { readonly ready: boolean }
+  /** 点升级按钮 */
+  readonly onUpgrade?: () => void
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -101,6 +106,13 @@ interface TileInfoProps {
 export function TileInfoCard(props: TileInfoProps) {
   /** 田里还剩多少能采：熟了之后随采摘往下走 */
   const fieldRemaining = (): number => props.field?.remaining ?? 0
+  /** 升级按钮的条件一行：数字从数值表取，不手写第二遍 */
+  const upgradeHint = strings.build.upgradeHint(
+    EXPERIENCE_MAX,
+    CAMP_UPGRADE_COST.wood ?? 0,
+    CAMP_UPGRADE_COST.stone ?? 0,
+    CAMP_UPGRADE_COST.food ?? 0,
+  )
   /** 这一格田正在被采：Status 行亮 Gathering，资源项带下降符号 */
   const fieldHarvesting = (): boolean => props.field?.harvesting === true
   /** 建成的生产建筑被暂停 */
@@ -347,6 +359,20 @@ export function TileInfoCard(props: TileInfoProps) {
             )}
           >
             {pause().paused ? strings.tile.resume : strings.tile.pause}
+          </button>
+        )}
+      </Show>
+      <Show when={props.upgrade}>
+        {(upgrade) => (
+          <button
+            type="button"
+            class="home_tile-upgrade"
+            disabled={!upgrade().ready}
+            onClick={() => props.onUpgrade?.()}
+            title={upgradeHint}
+            aria-label={`${strings.build.upgrade} — ${upgradeHint}`}
+          >
+            {strings.build.upgrade}
           </button>
         )}
       </Show>

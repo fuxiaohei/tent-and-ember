@@ -134,10 +134,14 @@ export const en = {
         warehouse: 'Crates and barrels',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
-      } satisfies Record<Exclude<PlaceableBuilding, 'base-camp'>, string>,
+      } satisfies Record<Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'>, string>,
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
+    /** 营地升级按钮与它的条件一行（数字从数值表传进来） */
+    upgrade: 'Upgrade',
+    upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
+      `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food}`,
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
     blocked: {
       outside: 'Off the island',
@@ -154,6 +158,7 @@ export const en = {
       resources: 'Not enough resources',
       field: 'Berry field in the way',
       'no-fields': 'No room for berry fields',
+      'upgrade-only': 'Camp upgrade only',
     } satisfies Record<PlaceBlock, string>,
   },
 
@@ -226,6 +231,8 @@ export const en = {
   experience: {
     /** 名字 / tooltip */
     label: 'Experience',
+    /** AGE II 的条旁标签 */
+    age2: 'AGE II',
     /** tooltip 读数，如 "20 / 40 · max 100" */
     hint: (value: string, cap: string, max: string) => `${value} / ${cap} · max ${max}`,
     /** 读屏名，如 "Experience 20 of 40, max 100" */

@@ -11,8 +11,9 @@ import {
   Vector3,
   type Scene,
 } from 'three/webgpu'
-import { tileCenter, tileKey } from '@src/game/core/hex/coords'
+import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import {
+  annexYawAt,
   facingAt,
   facingYaw,
   type PlaceableBuilding,
@@ -132,7 +133,10 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const group = new Group()
     const center = tileCenter(site.coord.col, site.coord.row)
     group.position.set(center.x, 0, center.z)
-    group.rotation.y = facingYaw(facingAt(site.coord, site.building))
+    group.rotation.y =
+      site.annex === undefined
+        ? facingYaw(facingAt(site.coord, site.building))
+        : annexYawAt(site.coord, site.annex)
     const geometries: BufferGeometry[] = []
     const flames: Mesh[] = []
     const halos: { sprite: Sprite; size: number }[] = []

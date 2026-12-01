@@ -108,6 +108,8 @@ export interface HostInputState {
   place?: PlaceRequest
   /** 这一帧要暂停 / 恢复的生产建筑；消费后清空 */
   sitePause?: SitePauseRequest
+  /** 这一帧要把营地升级成 grand camp；消费后清空 */
+  upgradeCamp?: boolean
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

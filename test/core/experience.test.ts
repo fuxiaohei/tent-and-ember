@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DAY_GAME_SECONDS,
+  EXPERIENCE_AGE2_MAX,
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
@@ -9,9 +10,11 @@ import {
 } from '@src/game/core/balance'
 import {
   addExperience,
+  experienceCapOf,
   experienceViewOf,
   initialExperience,
   settleExperienceHour,
+  upgradeExperience,
   type ExperienceState,
 } from '@src/game/core/experience'
 
@@ -104,6 +107,16 @@ describe('经验规则', () => {
     expect(day.value).toBe(EXPERIENCE_MAX)
   })
 
+  it('上限跟着纪元走：AGE I 到 100，AGE II 因科技限制只到 20；升级归零换 age 2', () => {
+    expect(experienceCapOf(1)).toBe(EXPERIENCE_MAX)
+    expect(experienceCapOf(2)).toBe(EXPERIENCE_AGE2_MAX)
+    const upgraded = upgradeExperience({ ...seeded(EXPERIENCE_MAX), age: 1 })
+    expect(upgraded.value).toBe(0)
+    expect(upgraded.age).toBe(2)
+    // AGE II 封在 20
+    expect(addExperience({ ...seeded(0), age: 2 }, 30).value).toBe(EXPERIENCE_AGE2_MAX)
+  })
+
   it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
     let state = initialExperience(START)
     state = run(state, CLEAN, hourAt(23))
@@ -113,6 +126,7 @@ describe('经验规则', () => {
       value: EXPERIENCE_DAILY_GAIN,
       cap: EXPERIENCE_MAX,
       max: EXPERIENCE_MAX,
+      age: 1,
       notices: [],
     })
   })

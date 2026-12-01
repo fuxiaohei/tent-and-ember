@@ -131,6 +131,7 @@ describe('游戏驱动层', () => {
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
+      campUpgradeReady: false,
       sites: [pausedSite],
       stores: [],
       fields: [],
@@ -195,6 +196,7 @@ describe('游戏驱动层', () => {
       tiles,
       props,
       fish: new Map(),
+      campUpgradeReady: false,
       sites: [site],
       stores: [],
       fields: [],
@@ -294,6 +296,7 @@ describe('游戏驱动层', () => {
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
+      campUpgradeReady: false,
       sites: [site('base-camp', camp), site('warehouse', store)],
       fields: [],
       stores: [

@@ -4,8 +4,11 @@ import {
   DEFAULT_RESOURCES,
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
+  CAMP_UPGRADE_POP,
+  EXPERIENCE_AGE2_MAX,
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
+  EXPERIENCE_MAX,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
   CART_DEPART_JITTER,
@@ -13,8 +16,14 @@ import {
   START_GAME_SECONDS,
   type WorkHours,
 } from '@src/game/core/balance'
-import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { hexDistance, localKey, neighbors, sameCoord } from '@src/game/core/hex/coords'
+import {
+  buildBlock,
+  housingOf,
+  storageCapacityOf,
+  totalGameSecondsOf,
+} from '@src/game/core/construction'
+import type { ExperienceState } from '@src/game/core/experience'
+import { hexDistance, localKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -1752,5 +1761,157 @@ describe('经验接线', () => {
     })
     expect(restored.view().experience.value).toBe(0)
     expect(restored.save().experience?.value).toBe(0)
+  })
+})
+
+/** 建好营地的存档：升级测试拿它各自喂资源 / 经验。营地周围六格全是空地 */
+function campSave(startSeconds = 3000): { save: GameSave; spot: TileCoord } {
+  const world = createGameWorld({
+    frame: GRID_FRAME,
+    seed: 11,
+    name: 'Test Hollow',
+    startSeconds,
+  })
+  const view = world.view()
+  const spot = view.grid.cells.find((cell) => {
+    const tile = view.tiles.get(cell)
+    return (
+      tile?.terrain === 'flat' &&
+      tile.element === undefined &&
+      neighbors(cell.col, cell.row).every((next) => {
+        const around = view.tiles.get(next)
+        return (
+          around !== undefined &&
+          around.inside &&
+          around.terrain === 'flat' &&
+          around.element === undefined
+        )
+      })
+    )
+  })!
+  world.input.place = { building: 'base-camp', coord: spot }
+  world.tick()
+  // 升级要求营地已建成：把两段工期走完，顺带长出自己的 4 个村民
+  world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+  world.tick()
+  return { save: world.save(), spot }
+}
+
+/** 把一份营地存档喂到「经验到顶 + 付得起」 */
+function fedSave(save: GameSave): GameSave {
+  return {
+    ...save,
+    experience: { ...save.experience!, value: EXPERIENCE_MAX },
+    storage: { ...save.storage, camp: { wood: 100, stone: 20, food: 200, fish: 0 } },
+  }
+}
+
+describe('营地升级', () => {
+  it('全兑现：扣资源、经验归零进 AGE II、+4 人，工地变 grand camp 带附属格；建完是建成态', () => {
+    const { save, spot } = campSave()
+    const restored = createGameWorld({ frame: GRID_FRAME, save: fedSave(save) })
+    const before = restored.view()
+    expect(before.campUpgradeReady).toBe(true)
+    restored.input.upgradeCamp = true
+    restored.tick()
+    const after = restored.view()
+    const site = after.sites[0]!
+    expect(site.building).toBe('grand-camp')
+    expect(site.stage).not.toBe('finished')
+    expect(
+      neighbors(spot.col, spot.row).some(
+        (next) => site.annex !== undefined && sameCoord(next, site.annex),
+      ),
+    ).toBe(true)
+    expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
+    expect(after.storage).toEqual({ wood: 0, stone: 0, food: 0, fish: 0 })
+    expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
+    expect(after.campUpgradeReady).toBe(false)
+    // 建造期间功能不变化：住房 / 仓储跟 basecamp 同一份规格
+    expect(housingOf(site.building)).toBe(housingOf('base-camp'))
+    expect(storageCapacityOf(site.building)).toBe(storageCapacityOf('base-camp'))
+    // 建完就是 grand camp
+    restored.input.realSeconds = 10
+    restored.tick()
+    expect(restored.view().sites[0]!.stage).toBe('finished')
+  })
+
+  it('条件不满足不生效：经验没满、资源差一档、边上没空位都拦得住', () => {
+    const { save, spot } = campSave()
+    const rich = fedSave(save)
+    // 经验没满
+    const noXp = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...rich, experience: save.experience },
+    })
+    noXp.input.upgradeCamp = true
+    noXp.tick()
+    expect(noXp.view().sites[0]!.building).toBe('base-camp')
+    // 资源差一档（木 99）
+    const noWood = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...rich,
+        storage: { ...rich.storage, camp: { wood: 99, stone: 20, food: 200, fish: 0 } },
+      },
+    })
+    noWood.input.upgradeCamp = true
+    noWood.tick()
+    expect(noWood.view().sites[0]!.building).toBe('base-camp')
+    // 边上没空位：六个邻居全占
+    const locked = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...rich,
+        sites: [
+          ...rich.sites,
+          ...neighbors(spot.col, spot.row).map((coord) => ({
+            building: 'residence' as const,
+            coord,
+            startedAt: 0,
+            workers: [],
+            paused: false,
+          })),
+        ],
+      },
+    })
+    locked.input.upgradeCamp = true
+    locked.tick()
+    expect(locked.view().sites[0]!.building).toBe('base-camp')
+    expect(locked.view().campUpgradeReady).toBe(false)
+  })
+
+  it('升级后附属格不能再落建筑，也不能再放第二座营地', () => {
+    const { save, spot } = campSave()
+    const restored = createGameWorld({ frame: GRID_FRAME, save: fedSave(save) })
+    restored.input.upgradeCamp = true
+    restored.tick()
+    const after = restored.view()
+    const annex = after.sites[0]!.annex!
+    expect(buildBlock('residence', annex, after.tiles, after.sites)).toBe('occupied')
+    const freeNeighbor = neighbors(spot.col, spot.row).find((next) => !sameCoord(next, annex))!
+    expect(buildBlock('base-camp', freeNeighbor, after.tiles, after.sites)).toBe('occupied')
+  })
+
+  it('旧档兼容：经验没有 age 读回 AGE I、上限照旧，工地没有 annex 照常', () => {
+    const { save } = campSave()
+    const restored = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        experience: {
+          value: 7,
+          settledAt: 0,
+          incident: false,
+          starveHours: 0,
+          upkeepHours: 0,
+        } as ExperienceState,
+      },
+    })
+    const view = restored.view()
+    expect(view.experience).toMatchObject({ value: 7, age: 1, cap: EXPERIENCE_MAX })
+    expect(view.sites[0]!.annex).toBeUndefined()
+    // 存回去也还是 AGE I
+    expect(restored.save().experience?.age).toBe(1)
   })
 })

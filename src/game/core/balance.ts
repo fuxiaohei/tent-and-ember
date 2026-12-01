@@ -64,8 +64,16 @@ export interface BuildSpec {
   readonly workHours?: WorkHours
 }
 
+/** 营地规格：basecamp 与 grand camp 共用（升级不改数值），grand camp 只换工期 */
+export const CAMP_BUILD_SPEC: BuildSpec = {
+  stageGameSeconds: 10 * 60,
+  storage: 600,
+  housing: VILLAGERS_PER_HOME,
+}
+
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
-  'base-camp': { stageGameSeconds: 10 * 60, storage: 600, housing: VILLAGERS_PER_HOME },
+  'base-camp': CAMP_BUILD_SPEC,
+  'grand-camp': { ...CAMP_BUILD_SPEC, stageGameSeconds: 30 * 60 },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
@@ -89,6 +97,16 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
+
+/** 营地升级成 grand camp 的费用：升级条件与扣款都读这一份 */
+export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {
+  wood: 100,
+  stone: 20,
+  food: 200,
+}
+
+/** 营地升级给的闲人人口 */
+export const CAMP_UPGRADE_POP = 4
 
 // —— 地块 ——
 
@@ -203,6 +221,9 @@ export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 
 /** 经验的总最大值：条的满宽 */
 export const EXPERIENCE_MAX = 100
+
+/** AGE II 的经验上限：科技限制，条的压暗区从这里开始 */
+export const EXPERIENCE_AGE2_MAX = 20
 
 /** 经验的每日结算时刻：凌晨 4 点（游戏小时） */
 export const EXPERIENCE_SETTLE_HOUR = 4

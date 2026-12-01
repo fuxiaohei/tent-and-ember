@@ -12,7 +12,7 @@ import {
   VILLAGER_DAY_END_HOUR,
   VILLAGER_DAY_START_HOUR,
 } from '@src/game/core/balance'
-import { facingAt, facingYaw } from '@src/game/core/construction'
+import { annexYawAt, facingAt, facingYaw, siteCovers } from '@src/game/core/construction'
 import { neighbors, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWalkable } from '@src/game/core/hex/reach'
@@ -88,13 +88,15 @@ export const VILLAGER_DOOR_RADIUS = 0.7
 
 /**
  * 住址门口：门朝 +z，叠上建筑本体的朝向。人从这里出门 / 回家，不穿帐篷壁。
+ * 双格建筑（大营）的模型按主 → 附方位摆，门口跟着同一方位。
  */
 export function homeDoor(
   home: TileCoord,
   building: BuildingId,
+  annex?: TileCoord,
 ): { readonly x: number; readonly z: number } {
   const center = tileCenter(home.col, home.row)
-  const yaw = facingYaw(facingAt(home, building))
+  const yaw = annex === undefined ? facingYaw(facingAt(home, building)) : annexYawAt(home, annex)
   return {
     x: center.x + Math.sin(yaw) * VILLAGER_DOOR_RADIUS,
     z: center.z + Math.cos(yaw) * VILLAGER_DOOR_RADIUS,
@@ -111,8 +113,7 @@ export function homeSpots(
   sites: readonly BuildSite[],
 ): readonly TileCoord[] {
   return neighbors(home.col, home.row).filter(
-    (coord) =>
-      isWalkable(tiles.get(coord)) && !sites.some((site) => sameCoord(site.coord, coord)),
+    (coord) => isWalkable(tiles.get(coord)) && !siteCovers(sites, coord),
   )
 }
 

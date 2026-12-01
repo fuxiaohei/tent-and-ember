@@ -6,8 +6,19 @@
  *
  * 只产出数据，不依赖 three / DOM。
  */
-import { BUILD_SPECS, BUILD_STAGE_COUNT } from '@src/game/core/balance'
-import { hexDistance, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  BUILD_SPECS,
+  BUILD_STAGE_COUNT,
+  CAMP_UPGRADE_COST,
+} from '@src/game/core/balance'
+import { experienceCapOf } from '@src/game/core/experience'
+import {
+  hexDistance,
+  neighbors,
+  sameCoord,
+  tileCenter,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
 import { hasPath, isWalkable } from '@src/game/core/hex/reach'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
@@ -22,12 +33,14 @@ import {
   RESOURCE_KINDS,
   canAfford,
   type ResourceCost,
+  type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
 
-/** 这一版能落地的六座：营地、伐木场、采石场、渔场、仓库、居住营地 */
+/** 能落上格子的建筑：grand camp 只从营地升级来，建造菜单不列它 */
 export const PLACEABLE_BUILDINGS = [
   'base-camp',
+  'grand-camp',
   'lumber-camp',
   'quarry',
   'fishery',
@@ -56,6 +69,13 @@ export function isPlaceable(building: BuildingId): building is PlaceableBuilding
   return (PLACEABLE_BUILDINGS as readonly BuildingId[]).includes(building)
 }
 
+/** 营地类：basecamp 与 grand camp 同待遇，按 kind 分流的判定都用它 */
+export function isCampBuilding(
+  building: PlaceableBuilding,
+): building is 'base-camp' | 'grand-camp' {
+  return building === 'base-camp' || building === 'grand-camp'
+}
+
 /** 工地上的三态：地基 → 立骨架 → 建成 */
 export type SiteStage = 'foundation' | 'construction' | 'finished'
 
@@ -79,6 +99,8 @@ export interface BuildWorker {
 export interface BuildSite {
   readonly building: PlaceableBuilding
   readonly coord: TileCoord
+  /** 双格建筑的附属格：只有 grand camp 有，主格仍是 `coord` */
+  readonly annex?: TileCoord
   /** 动工时的游戏总秒数；有岗位的建筑在岗满员前是 `null` */
   readonly startedAt: number | null
   /** 上岗的村民：没有岗位要求的建筑是空数组 */
@@ -116,14 +138,14 @@ export type BuildBlock =
  * 加上库存与田：地形 / 占用 / 可达都过了，还可能是钱不够、田格不能建、
  * 种植园周围没有可种的邻格。
  */
-export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields'
+export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields' | 'upgrade-only'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
  * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖，
- * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖，营地还只许一座，
- * 贴着别的建筑也不能盖（建筑之间要隔一格，田不算建筑）；
+ * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖（含附属格），
+ * 营地还只许一座，贴着别的建筑也不能盖（建筑之间要隔一格，田不算建筑）；
  * 伐木场六邻里得有一格是树林、采石场得有一格是石头；营地建成之后，新的一座还得从营地
  * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
  * 仓库与居住营地跟营地一样只看地，没有邻接要求。
@@ -143,12 +165,22 @@ export function buildBlock(
   }
   if (isForestElement(tile.element)) return 'trees'
   if (isStoneElement(tile.element)) return 'stones'
-  if (sites.some((site) => sameCoord(site.coord, coord))) return 'occupied'
-  if (building === 'base-camp' && sites.some((site) => site.building === 'base-camp')) {
+  if (siteCovers(sites, coord)) {
     return 'occupied'
   }
-  // 建筑之间要隔一格；田不算建筑，挨着田能落
-  if (sites.some((site) => hexDistance(coord, site.coord) === 1)) return 'adjacent'
+  if (isCampBuilding(building) && sites.some((site) => isCampBuilding(site.building))) {
+    return 'occupied'
+  }
+  // 建筑之间要隔一格；双格建筑的主格与附属格都算；田不算建筑，挨着田能落
+  if (
+    sites.some(
+      (site) =>
+        hexDistance(coord, site.coord) === 1 ||
+        (site.annex !== undefined && hexDistance(coord, site.annex) === 1),
+    )
+  ) {
+    return 'adjacent'
+  }
   if (building === 'lumber-camp' && !elementAround(coord, tiles, isForestElement)) {
     return 'no-trees'
   }
@@ -177,6 +209,8 @@ export function placeBlock(
   stock: ResourceStock,
   fields: readonly TileCoord[] = [],
 ): PlaceBlock | null {
+  // grand camp 只能从营地升级来，不走落位入口
+  if (building === 'grand-camp') return 'upgrade-only'
   // 田格不能建先拦：田都长在种植园六邻里，放后面会被 `adjacent` 盖掉
   if (fields.some((field) => sameCoord(field, coord))) return 'field'
   const reason = buildBlock(building, coord, tiles, sites)
@@ -197,7 +231,7 @@ function hasPlantableNeighbor(
   return neighbors(coord.col, coord.row).some(
     (next) =>
       isWalkable(tiles.get(next)) &&
-      !sites.some((site) => sameCoord(site.coord, next)) &&
+      !siteCovers(sites, next) &&
       !fields.some((field) => sameCoord(field, next)),
   )
 }
@@ -209,7 +243,7 @@ function reachableFromCamp(
   tiles: TileMap,
   sites: readonly BuildSite[],
 ): boolean {
-  const camp = sites.find((site) => site.building === 'base-camp')
+  const camp = sites.find((site) => isCampBuilding(site.building))
   if (camp === undefined) return true
   if (building !== 'fishery') return hasPath(camp.coord, coord, tiles)
   return shoreTiles(coord, tiles).some((shore) => hasPath(camp.coord, shore, tiles))
@@ -260,6 +294,76 @@ export function storageCapacityOf(building: PlaceableBuilding): number | null {
 /** 这一座的服务半径（格）；没有覆盖范围的建筑返回 `null` */
 export function coverageRadiusOf(building: PlaceableBuilding): number | null {
   return BUILD_SPECS[building].coverage ?? null
+}
+
+/**
+ * 这一格被哪座建筑占着：主格或附属格。落位、种田、站人凡是要找空地的都问它。
+ */
+export function siteCovers(
+  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  coord: TileCoord,
+): boolean {
+  return sites.some(
+    (site) =>
+      sameCoord(site.coord, coord) ||
+      (site.annex !== undefined && sameCoord(site.annex, coord)),
+  )
+}
+
+/** 营地升级卡在哪一项：基地没建完 / 经验没到顶 / 资源不够 / 没有空位做附属格；`null` = 可以升级 */
+export type UpgradeBlock = 'not-finished' | 'experience' | 'no-annex' | ResourceKind | null
+
+/** 营地升级的费用清单（顺序即检查顺序） */
+export function campUpgradeCost(): readonly ResourceCost[] {
+  return RESOURCE_KINDS.flatMap((kind) => {
+    const amount = CAMP_UPGRADE_COST[kind]
+    return amount === undefined ? [] : [{ kind, amount }]
+  })
+}
+
+/**
+ * 营地升级的附属格候选：六个邻居里非水面、无树、无石、没有建筑工地、没有田的格子
+ * （跟普通落位同规则，只免「建筑隔一格」）。
+ */
+export function campAnnexCandidates(
+  camp: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+): readonly TileCoord[] {
+  return neighbors(camp.col, camp.row).filter((next) => {
+    const tile = tiles.get(next)
+    if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) return false
+    if (isForestElement(tile.element) || isStoneElement(tile.element)) return false
+    if (fields.some((field) => sameCoord(field, next))) return false
+    return !siteCovers(sites, next)
+  })
+}
+
+/** 营地升级的条件：营地已建成、经验到 AGE I 的上限、费用付得起、边上有一个空位做附属格 */
+export function campUpgradeBlock(
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+  stock: ResourceStock,
+  experience: number,
+  now: number,
+): UpgradeBlock {
+  const camp = sites.find((site) => site.building === 'base-camp')
+  if (camp === undefined) return 'no-annex'
+  if (stageAt(camp, now) !== 'finished') return 'not-finished'
+  if (experience < experienceCapOf(1)) return 'experience'
+  for (const cost of campUpgradeCost()) {
+    if (stock[cost.kind] < cost.amount) return cost.kind
+  }
+  return campAnnexCandidates(camp.coord, tiles, sites, fields).length > 0 ? null : 'no-annex'
+}
+
+/** 主格 → 附属格的方位角：双格建筑把模型的 +X 对准隔壁格心 */
+export function annexYawAt(main: TileCoord, annex: TileCoord): number {
+  const from = tileCenter(main.col, main.row)
+  const to = tileCenter(annex.col, annex.row)
+  return Math.atan2(-(to.z - from.z), to.x - from.x)
 }
 
 /** 这一刻这一座画到哪一步了 */

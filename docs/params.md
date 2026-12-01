@@ -12,8 +12,11 @@
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
+| `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
+| `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
+| `CAMP_UPGRADE_POP` | `4` |
 | `GRID_COLS` | `32` |
 | `GRID_ROWS` | `40` |
 | `DEFAULT_MAP_SEED` | `20261113` |
@@ -43,6 +46,7 @@
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `EXPERIENCE_MAX` | `100` |
+| `EXPERIENCE_AGE2_MAX` | `20` |
 | `EXPERIENCE_SETTLE_HOUR` | `4` |
 | `EXPERIENCE_DAILY_GAIN` | `3` |
 | `EXPERIENCE_CAMP_GAIN` | `20` |
@@ -136,7 +140,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","lumber-camp","quarry","fishery","warehouse","plantation","residence"]` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","quarry","fishery","warehouse","plantation","residence"]` |
 | `PAUSABLE_BUILDINGS` | `["lumber-camp","quarry","fishery","plantation"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |

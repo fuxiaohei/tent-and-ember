@@ -4,6 +4,7 @@
  */
 import type { PopulationCount } from '@src/game/core/balance'
 import type { ExperienceView } from '@src/game/core/experience'
+import { Show } from 'solid-js'
 import { strings } from '@src/strings'
 import { IconExperience, IconPeople, IconWork } from '@src/ui/icons'
 
@@ -37,6 +38,9 @@ export function PopulationBar(props: PopulationBarProps) {
         <span class="home_pop-icon">
           <IconExperience size={20} />
         </span>
+        <Show when={props.experience.age >= 2}>
+          <span class="home_pop-age">{strings.experience.age2}</span>
+        </Show>
         <span class="home_xp-track" aria-hidden="true">
           <span class="home_xp-fill" style={{ width: pct(props.experience.value) }} />
           <span class="home_xp-dim" style={{ left: pct(props.experience.cap) }} />

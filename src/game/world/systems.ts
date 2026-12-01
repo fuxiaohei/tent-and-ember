@@ -4,6 +4,7 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
   CART_LOAD,
+  CAMP_UPGRADE_POP,
   DAY_GAME_SECONDS,
   EXPERIENCE_CAMP_GAIN,
   VILLAGER_FUEL_GAME_SECONDS,
@@ -15,7 +16,19 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
-import { addExperience, noticeExperience, settleExperienceHour } from '@src/game/core/experience'
+import { mixSeed, mulberry32 } from '@src/game/core/random'
+import {
+  addExperience,
+  noticeExperience,
+  settleExperienceHour,
+  upgradeExperience,
+} from '@src/game/core/experience'
+import {
+  campAnnexCandidates,
+  campUpgradeBlock,
+  campUpgradeCost,
+  isCampBuilding,
+} from '@src/game/core/construction'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
@@ -224,6 +237,78 @@ export const setSitePause = System(
         at === index ? { ...current, paused: request.paused } : current,
       ),
     )
+  },
+)
+
+/** 选附属格的随机盐：和吃饭 / 发车分开，换一档不会撞域 */
+const CAMP_UPGRADE_SEED_SALT = 6199
+
+/**
+ * 营地升级成 grand camp：条件齐了才动 —— 随机挑一个附属格、扣费用、
+ * 经验清零进 AGE II、+4 闲人；主格工地换 grand camp、记下附属格、立即动工。
+ * 建造期间数值照旧（grand camp 与 basecamp 同一份规格）。
+ */
+export const upgradeCamp = System(
+  'Game/UpgradeCamp',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      storage: writeResource(Storage),
+      experience: writeResource(Experience),
+      villagers: writeResource(Villagers),
+      plantations: readResource(Plantations),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    if (services.input.upgradeCamp !== true) return
+    services.input.upgradeCamp = undefined
+    const sites = resources.sites.get()
+    const campIndex = sites.findIndex((site) => site.building === 'base-camp')
+    if (campIndex < 0) return
+    const camp = sites[campIndex]!
+    const tiles = resources.tiles.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
+    const store = resources.storage.get()
+    const stock = store.warehouses.reduce(
+      (total, warehouse) => addStock(total, warehouse.stock),
+      store.camp,
+    )
+    const experience = resources.experience.get()
+    const now = resources.time.get().seconds
+    if (campUpgradeBlock(tiles, sites, fields, stock, experience.state.value, now) !== null) return
+    const candidates = campAnnexCandidates(camp.coord, tiles, sites, fields)
+    const roll = mulberry32(
+      mixSeed(resources.grid.get().seed, Math.floor(now), CAMP_UPGRADE_SEED_SALT),
+    )()
+    const pick = candidates[Math.floor(roll * candidates.length)]!
+    const paid = spendResources(
+      [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+      campUpgradeCost(),
+    )
+    if (paid === null) return
+    resources.storage.set({
+      ...store,
+      camp: paid[0]!,
+      warehouses: store.warehouses.map((warehouse, index) => ({
+        ...warehouse,
+        stock: paid[index + 1]!,
+      })),
+    })
+    resources.experience.set({ ...experience, state: upgradeExperience(experience.state) })
+    resources.sites.set(
+      sites.map((site, at) =>
+        at === campIndex ? { ...site, building: 'grand-camp', annex: pick, startedAt: now } : site,
+      ),
+    )
+    const villagers = resources.villagers.get()
+    resources.villagers.set([
+      ...villagers,
+      ...villagersAt(camp.coord, resources.grid.get().seed, villagers.length, CAMP_UPGRADE_POP),
+    ])
   },
 )
 
@@ -584,7 +669,7 @@ export const deliverResources = System(
     const harvests = resources.harvests.get()
     const farms = resources.plantations.get()
     const carts = resources.carts.get()
-    const campSite = sites.find((site) => site.building === 'base-camp')
+    const campSite = sites.find((site) => isCampBuilding(site.building))
     let camp = store.camp
     let warehouses = store.warehouses
 
@@ -612,7 +697,7 @@ export const deliverResources = System(
     /** 把一车放进目的地；交回塞不下的部分（目的地找不到时原样交回） */
     const deposit = (dest: TileCoord, kind: ResourceKind, amount: number): number => {
       if (campSite !== undefined && sameCoord(dest, campSite.coord)) {
-        const result = storeResource(camp, kind, amount, storageCapacityOf('base-camp') ?? 0)
+        const result = storeResource(camp, kind, amount, storageCapacityOf(campSite.building) ?? 0)
         camp = result.stock
         return amount - result.accepted
       }
@@ -664,8 +749,7 @@ export const deliverResources = System(
       if (stageAt(site, now) !== 'finished') continue
       const capacity = storageCapacityOf(site.building)
       if (capacity === null) continue
-      const stock =
-        site.building === 'base-camp'
+      const stock = isCampBuilding(site.building)
           ? camp
           : warehouses.find((warehouse) => sameCoord(warehouse.coord, site.coord))?.stock
       if (stock === undefined) continue
@@ -890,6 +974,7 @@ export const gameSchedule = schedule(
   fishRecovery,
   placeBuilding,
   setSitePause,
+  upgradeCamp,
   growPopulation,
   assignJobs,
   growPlantations,

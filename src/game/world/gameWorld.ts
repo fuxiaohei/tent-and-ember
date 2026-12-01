@@ -7,6 +7,8 @@
 import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
 import {
+  campUpgradeBlock,
+  isCampBuilding,
   jobSlotsOf,
   progressAt,
   stageAt,
@@ -121,7 +123,7 @@ export interface HarvestView {
 /** 一座能收货的仓储：营地或仓库 */
 export interface StoreView {
   readonly coord: TileCoord
-  readonly building: 'base-camp' | 'warehouse'
+  readonly building: 'base-camp' | 'grand-camp' | 'warehouse'
   readonly stock: ResourceStock
   readonly capacity: number
   readonly total: number
@@ -206,8 +208,10 @@ export interface WorldView {
   readonly villagersOut: boolean
   /** 最近一餐吃了多少、缺多少；界面按它提示 */
   readonly meal: MealView
-  /** 经验条读数：当前值 / 当前上限 / 总最大值 */
+  /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
+  /** 营地升级成 grand camp 的条件齐没齐（经验到顶 + 付得起 + 有附属格空位） */
+  readonly campUpgradeReady: boolean
   /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
   /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
@@ -318,7 +322,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
       // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
-      [Experience, { state: saved?.experience ?? initialExperience(startSeconds), notices: [] }],
+      [Experience, {
+        state:
+          saved?.experience === undefined
+            ? initialExperience(startSeconds)
+            : { ...saved.experience, age: saved.experience.age ?? 1 },
+        notices: [],
+      }],
     ],
     services: [[HostInput, input]],
   })
@@ -354,6 +364,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const storeViewOf = (
     state: StoreState,
     camp: TileCoord | null,
+    campBuilding: 'base-camp' | 'grand-camp',
   ): { readonly storage: ResourceStock; readonly stores: readonly StoreView[] } => {
     const sameCamp =
       cachedStoreView !== null &&
@@ -371,9 +382,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     if (camp !== null) {
       stores.push({
         coord: camp,
-        building: 'base-camp',
+        building: campBuilding,
         stock: state.camp,
-        capacity: storageCapacityOf('base-camp') ?? 0,
+        capacity: storageCapacityOf(campBuilding) ?? 0,
         total: storageTotal(state.camp),
       })
     }
@@ -490,8 +501,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedSpots = groups
       }
       const clock = clockAt(time.seconds)
-      const campSite = sites.find((site) => site.building === 'base-camp')
-      const derivedStore = storeViewOf(store, campSite?.coord ?? null)
+      const campSite = sites.find((site) => isCampBuilding(site.building))
+      const derivedStore = storeViewOf(
+        store,
+        campSite?.coord ?? null,
+        campSite !== undefined && isCampBuilding(campSite.building) ? campSite.building : 'base-camp',
+      )
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -547,6 +562,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
         experience: experienceViewOf(experience.state, experience.notices),
+        campUpgradeReady:
+          campUpgradeBlock(
+            tiles,
+            sites,
+            cachedFieldSlots,
+            derivedStore.storage,
+            experience.state.value,
+            time.seconds,
+          ) === null,
         storage: derivedStore.storage,
         resourceTrends: store.trends,
         stores: derivedStore.stores,

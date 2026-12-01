@@ -3,6 +3,8 @@ import { BUILD_SPECS } from '@src/game/core/balance'
 import {
   SITE_STAGES,
   buildBlock,
+  campAnnexCandidates,
+  campUpgradeBlock,
   facingAt,
   placeBlock,
   progressAt,
@@ -297,5 +299,68 @@ describe('建造时长与阶段', () => {
     expect(facingAt({ col: 3, row: 4 }, 'base-camp')).toBe(first)
     expect(first).toBeGreaterThanOrEqual(0)
     expect(first).toBeLessThan(6)
+  })
+})
+
+describe('营地升级条件', () => {
+  const STONE: TileInfo = { inside: true, terrain: 'flat', element: 'many-stones' }
+  const FULL = { wood: 100, stone: 20, food: 200, fish: 0 }
+  const home = { col: 1, row: 1 }
+  const camp = site('base-camp', 0, home)
+  /** 营地已建成（工期 2 × 10 分钟） */
+  const BUILT = 60 * 60
+
+  it('营地要先建完：地基 / 骨架时拦住，建成后才看其余条件', () => {
+    const tiles = tilesOf({})
+    expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, 0)).toBe('not-finished')
+    expect(campUpgradeBlock(tiles, [site('base-camp', null, home)], [], FULL, 100, 9999)).toBe(
+      'not-finished',
+    )
+    expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, BUILT)).toBeNull()
+  })
+
+  it('四项各差一点就拦，恰好等于条件放行', () => {
+    const tiles = tilesOf({})
+    expect(campUpgradeBlock(tiles, [camp], [], FULL, 99, BUILT)).toBe('experience')
+    expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, BUILT)).toBeNull()
+    expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, wood: 99 }, 100, BUILT)).toBe('wood')
+    expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, stone: 19 }, 100, BUILT)).toBe('stone')
+    expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, food: 199 }, 100, BUILT)).toBe('food')
+  })
+
+  it('附属格候选只认空地：水 / 树 / 石 / 建筑工地（含别人的附属格）/ 田都不算，全占就拦', () => {
+    const [a, b, c, d, e, f] = neighbors(home.col, home.row)
+    const tiles = tilesOf({
+      [tileKey(a!)]: LAKE,
+      [tileKey(b!)]: FOREST,
+      [tileKey(c!)]: STONE,
+    })
+    const sites: BuildSite[] = [
+      camp,
+      site('residence', 0, d!),
+      { ...site('grand-camp', 0, { col: 5, row: 5 }), annex: e! },
+    ]
+    expect(campAnnexCandidates(home, tiles, sites, [f!])).toEqual([])
+    expect(campUpgradeBlock(tiles, sites, [f!], FULL, 100, BUILT)).toBe('no-annex')
+    // 只有水格被堵：候选就是其余五个，按邻居顺序
+    expect(campAnnexCandidates(home, tilesOf({ [tileKey(a!)]: LAKE }), [], [])).toEqual([
+      b!,
+      c!,
+      d!,
+      e!,
+      f!,
+    ])
+  })
+
+  it('大营的附属格也算建筑：贴着附属格要隔一格，grand camp 不能直接落位', () => {
+    const tiles = tilesOf({})
+    const annex = neighbors(home.col, home.row)[0]!
+    const grand: BuildSite = { ...site('grand-camp', 0, home), annex }
+    const besideAnnex = neighbors(annex.col, annex.row).find(
+      (next) => hexDistance(next, home) > 1,
+    )!
+    expect(buildBlock('residence', besideAnnex, tiles, [grand])).toBe('adjacent')
+    // 没营地也不能凭空落一座大营
+    expect(placeBlock('grand-camp', { col: 2, row: 2 }, tiles, [], FULL)).toBe('upgrade-only')
   })
 })

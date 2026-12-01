@@ -1618,8 +1618,9 @@ button {
   text-align: center;
 }
 
-/* 生产建筑的暂停 / 恢复按钮：卡片底部整宽 */
-.home_tile-pause {
+/* 生产建筑的暂停 / 恢复按钮与营地升级按钮：卡片底部整宽 */
+.home_tile-pause,
+.home_tile-upgrade {
   display: block;
   width: 100%;
   margin-top: 10px;
@@ -1634,12 +1635,28 @@ button {
   cursor: pointer;
 }
 
-.home_tile-pause:hover {
+.home_tile-pause:hover,
+.home_tile-upgrade:hover:not(:disabled) {
   background: #e9e9eb;
 }
 
-.home_tile-pause:active {
+.home_tile-pause:active,
+.home_tile-upgrade:active:not(:disabled) {
   background: #dedee1;
+}
+
+/* 升级条件没齐：置灰不可点 */
+.home_tile-upgrade:disabled {
+  color: #a1a1aa;
+  cursor: default;
+}
+
+/* AGE II 的条旁标签：紧贴星标与条 */
+.home_pop-age {
+  color: #71717a;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 /* 满仓的场子：每座头顶一枚小图标，不挡地图点击 */

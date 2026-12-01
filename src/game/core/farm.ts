@@ -17,6 +17,7 @@ import {
 import { calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
+import { siteCovers } from '@src/game/core/construction'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { CropId, CropStage } from '@src/game/core/hex/specimens'
 import { hashUnit, mixSeed } from '@src/game/core/random'
@@ -118,7 +119,7 @@ export function farmSlots(
   return neighbors(home.col, home.row).filter(
     (coord) =>
       isWalkable(tiles.get(coord)) &&
-      !sites.some((site) => sameCoord(site.coord, coord)) &&
+      !siteCovers(sites, coord) &&
       !claimed.has(tileKey(coord)),
   )
 }
