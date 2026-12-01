@@ -345,6 +345,7 @@ export const en = {
     /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
     buildings: {
       'base-camp': 'Base camp',
+      'grand-camp': 'Grand camp',
       'lumber-camp': 'Lumber camp',
       warehouse: 'Warehouse',
       quarry: 'Quarry',

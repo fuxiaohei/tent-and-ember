@@ -1,5 +1,5 @@
 /**
- * 素材页的单个展示格：一格样张 + 一个固定方位角，四个格子拼成四宫格。
+ * 素材页的单个展示格：一件样张 + 一个固定方位角，四个格子拼成四宫格。
  *
  * 取景与地图同一套相机（35° 俯角、正交），方位角由调用方给 —— 四宫格用
  * 45° / 135° / 225° / 315°，同屏看到同一件素材的四个面。
@@ -28,7 +28,7 @@ import {
   WebGPURenderer,
 } from 'three/webgpu'
 import { attribute, mix, uniform } from 'three/tsl'
-import { HEX_CORNERS, HEX_SIZE } from '@src/game/core/hex/coords'
+import { HEX_CORNERS, HEX_SIZE, tileCenter, type HexPoint, type TileCoord } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import {
@@ -96,8 +96,10 @@ import { SAPLINGS } from '@src/game/models/buildings/campStyle'
 /** 四宫格的方位角（度）：相邻两格差 90°，同屏就是四个面 */
 export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
 
-/** 任意方位角下，一格在屏幕上的最大半宽 = 外接圆半径（转起来也不会被裁） */
-const CONTENT_HALF_WIDTH = HEX_SIZE + 0.15
+/** 取景留白：外接圆之外再多看一点，转到哪个方位角都不裁 */
+const CONTENT_MARGIN = 0.15
+/** 缺省的样张占地：一格，格心在原点 */
+const ONE_TILE: readonly TileCoord[] = [{ col: 0, row: 0 }]
 /** 树冠顶端：树模型高度 × 最大缩放；素材页取景的上边缘按它算 */
 const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 /** 上下留白：树顶之上、格子前沿之下各留一点，别贴着格子边 */
@@ -151,14 +153,21 @@ function villagerSpot(crew: number, index: number): { x: number; z: number; yaw:
 }
 
 /** 一格的外框：六边形六条边，闭合成圈 */
-function hexOutlinePositions(y: number): number[] {
+function hexOutlinePositions(center: HexPoint, y: number): number[] {
   const positions: number[] = []
   for (let corner = 0; corner < 6; corner++) {
     const a = HEX_CORNERS[corner]!
     const b = HEX_CORNERS[(corner + 1) % 6]!
-    positions.push(a.x, y, a.z, b.x, y, b.z)
+    positions.push(center.x + a.x, y, center.z + a.z, center.x + b.x, y, center.z + b.z)
   }
   return positions
+}
+
+/** 取景范围：内容围着 (`x`, `z`) 转，`halfWidth` 之内都装得下 */
+interface ContentExtent {
+  readonly x: number
+  readonly z: number
+  readonly halfWidth: number
 }
 
 /**
@@ -167,14 +176,20 @@ function hexOutlinePositions(y: number): number[] {
  * 地面在一格里前后各占 1 个单位，35° 俯角下投影压扁到 sin(e) 倍，
  * 内容重心不在格心上（树往上长），把相机目标点沿「相机上方」挪半个差值。
  */
-function frame(camera: OrthographicCamera, width: number, height: number, azimuth: number): void {
+function frame(
+  camera: OrthographicCamera,
+  width: number,
+  height: number,
+  azimuth: number,
+  extent: ContentExtent,
+): void {
   const above =
     TREE_TOP * Math.cos(DEFAULT_ELEVATION) +
     TREE_SPREAD * Math.sin(DEFAULT_ELEVATION) +
     VERTICAL_MARGIN
   const below = HEX_SIZE * Math.sin(DEFAULT_ELEVATION) + VERTICAL_MARGIN
   const pixelsPerUnit = Math.min(
-    width / (CONTENT_HALF_WIDTH * 2),
+    width / (extent.halfWidth * 2),
     height / (above + below),
   )
   const halfWidth = width / pixelsPerUnit / 2
@@ -196,7 +211,7 @@ function frame(camera: OrthographicCamera, width: number, height: number, azimut
     Math.cos(DEFAULT_ELEVATION),
     -Math.sin(DEFAULT_ELEVATION) * Math.cos(radians),
   )
-  const target = cameraUp.multiplyScalar((above - below) / 2)
+  const target = new Vector3(extent.x, 0, extent.z).addScaledVector(cameraUp, (above - below) / 2)
   camera.position.copy(target).addScaledVector(direction, 40)
   camera.lookAt(target)
 }
@@ -288,6 +303,9 @@ export async function createAssetPanel(
   /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
   let lit = false
 
+  /** 当前样张铺几格的取景范围：双格建筑围着两格的中心转 */
+  let extent: ContentExtent = { x: 0, z: 0, halfWidth: HEX_SIZE + CONTENT_MARGIN }
+
   const geometryOf = (positions: number[]): BufferGeometry => {
     const geometry = new BufferGeometry().setAttribute(
       'position',
@@ -303,11 +321,11 @@ export async function createAssetPanel(
     return geometry
   }
 
-  /** 一格地面的顶点色：整格同色，18 个顶点写满 */
-  const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind): number[] => {
+  /** 一格地面的顶点色：整格同色，每格 18 个顶点写满 */
+  const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind, vertices: number): number[] => {
     const colors: number[] = []
     const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, target)
-    for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+    for (let vertex = 0; vertex < vertices; vertex++) colors.push(r, g, b)
     return colors
   }
 
@@ -340,17 +358,30 @@ export async function createAssetPanel(
     content = group
     scene.add(group)
 
-    // 地面：一格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
-    const fill = geometryOf(buildFillPositions([{ col: 0, row: 0 }]))
-    const fillColors = fillColorsOf(specimen, season)
+    // 这件样张铺几格地：双格建筑的几何跨到隔壁格，地面、描边与取景都跟着铺开
+    const tiles: readonly TileCoord[] =
+      specimen.kind === 'building' ? (BUILDINGS[specimen.id].tiles ?? ONE_TILE) : ONE_TILE
+    const centers = tiles.map((tile) => tileCenter(tile.col, tile.row))
+    const centerX = centers.reduce((sum, center) => sum + center.x, 0) / centers.length
+    const centerZ = centers.reduce((sum, center) => sum + center.z, 0) / centers.length
+    const spread = Math.max(...centers.map((center) => Math.hypot(center.x - centerX, center.z - centerZ)))
+    extent = { x: centerX, z: centerZ, halfWidth: HEX_SIZE + CONTENT_MARGIN + spread }
+
+    // 地面：每格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
+    const fill = geometryOf(buildFillPositions(tiles))
+    const fillColors = fillColorsOf(specimen, season, HEX_FILL_VERTICES * tiles.length)
     fillColorAttribute = new Float32BufferAttribute(fillColors, 3)
     fillColorNextAttribute = new Float32BufferAttribute(fillColors, 3)
     fill.setAttribute('color', fillColorAttribute)
     fill.setAttribute('colorNext', fillColorNextAttribute)
     group.add(new Mesh(fill, fillMaterial))
 
-    // 描边：与地图的岛内网格线同色
-    group.add(new LineSegments(geometryOf(hexOutlinePositions(LINE_LAYER_Y)), outlineMaterial))
+    // 描边：与地图的岛内网格线同色，一格一圈
+    for (const center of centers) {
+      group.add(
+        new LineSegments(geometryOf(hexOutlinePositions(center, LINE_LAYER_Y)), outlineMaterial),
+      )
+    }
 
     if (specimen.kind === 'field') {
       // 一茬田就是一格作物：苗床与植株共用一份几何，只有植株按 `crop` 换
@@ -364,12 +395,23 @@ export async function createAssetPanel(
     if (specimen.kind === 'building') {
       const models = BUILDINGS[specimen.id]
       // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光
+      if (stage === 'construction') {
+        mountBuildingParts(group, models.construction(), buildingMaterials, { track: adopt })
+        return
+      }
       if (stage !== 'finished') {
-        const site =
-          stage === 'construction'
-            ? models.construction()
-            : models.foundation?.() ?? buildFoundationGeometry()
-        mountBuildingParts(group, site, buildingMaterials, { track: adopt })
+        // 地基一格一块：共用的夯土台（或这座建筑自己的地基），铺几格就摆几块
+        for (const center of centers) {
+          const at = new Group()
+          at.position.set(center.x, 0, center.z)
+          mountBuildingParts(
+            at,
+            models.foundation?.() ?? buildFoundationGeometry(),
+            buildingMaterials,
+            { track: adopt },
+          )
+          group.add(at)
+        }
         return
       }
       const finished = models.finished()
@@ -487,12 +529,12 @@ export async function createAssetPanel(
     options.onTrianglesChange?.(triangles)
   }
 
-  /** 换样张走这里：几何整组重建，材质与时钟不动 */
+  /** 换样张走这里：几何整组重建，材质与时钟不动；占地变了要按新范围重取景 */
   const rebuild = (specimen: AssetSpecimen): void => {
     clearContent()
     buildContent(specimen)
     animateContent()
-    render()
+    resize()
   }
 
   /** 把当前显示的颜色落成新起点：过渡走完或中途换季都走这里 */
@@ -521,7 +563,7 @@ export async function createAssetPanel(
     fading = true
     seasonBlend.value = 0
     if (fillColorNextAttribute !== null) {
-      fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next))
+      fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next, fillColorNextAttribute.count))
       fillColorNextAttribute.needsUpdate = true
     }
     if (treeBatch !== null) {
@@ -539,7 +581,7 @@ export async function createAssetPanel(
     // 被放大挤走的格子（display: none）没有尺寸：留着上一帧画面，等它回来再重画
     if (width === 0 || height === 0) return
     renderer.setSize(width, height, false)
-    frame(camera, width, height, options.azimuth)
+    frame(camera, width, height, options.azimuth, extent)
     render()
   }
   resize()

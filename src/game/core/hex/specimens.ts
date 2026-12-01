@@ -52,6 +52,7 @@ export interface GroundSpecimen {
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
 export type BuildingId =
   | 'base-camp'
+  | 'grand-camp'
   | 'lumber-camp'
   | 'warehouse'
   | 'quarry'
@@ -204,6 +205,7 @@ export function buildAssetGroups(): AssetGroup[] {
 export function buildBuildingSpecimens(): BuildingSpecimen[] {
   return [
     { kind: 'building', id: 'base-camp', terrain: 'grass' },
+    { kind: 'building', id: 'grand-camp', terrain: 'grass' },
     { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
     { kind: 'building', id: 'warehouse', terrain: 'meadow' },
     { kind: 'building', id: 'quarry', terrain: 'gravel' },

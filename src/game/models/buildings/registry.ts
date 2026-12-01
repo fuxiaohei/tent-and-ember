@@ -5,12 +5,15 @@
  * 场景按 `BuildingId` 查这一张表，不再各自认得某一座建筑 —— 加一座就是这里多一行。
  */
 import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import { buildCampGeometry } from '@src/game/models/buildings/campModel'
 import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
 import { buildFisheryGeometry } from '@src/game/models/buildings/fisheryModel'
 import { buildFisheryFoundationGeometry } from '@src/game/models/buildings/fisheryFoundationModel'
 import { buildFisherySiteGeometry } from '@src/game/models/buildings/fisherySiteModel'
+import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
+import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
@@ -23,6 +26,8 @@ import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseMode
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 
 export interface BuildingModels {
+  /** 院落铺几格地：缺省一格；双格建筑的几何跨到隔壁格（坐标就是格心） */
+  readonly tiles?: readonly TileCoord[]
   /** 地基：没登记的用共用的夯土台 */
   readonly foundation?: () => BuildingParts
   /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */
@@ -35,6 +40,11 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   'base-camp': {
     finished: buildCampGeometry,
     construction: buildCampSiteGeometry,
+  },
+  'grand-camp': {
+    tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
+    finished: buildGrandCampGeometry,
+    construction: buildGrandCampSiteGeometry,
   },
   'lumber-camp': {
     finished: buildLumberCampGeometry,

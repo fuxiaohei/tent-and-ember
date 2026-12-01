@@ -139,29 +139,29 @@ export function pushFireplaceUnlit(positions: number[], colors: number[], fire: 
 
 /**
  * 火堆边备的一小垛柴：三根劈好的短柴码在火堆左前，底下垫两块压石的边角。
- * 柴与火同色系、不带年轮芯 —— 是等着烧的，不是要卖的木料。
+ * 柴与火同色系、不带年轮芯 —— 是等着烧的，不是要卖的木料。位置跟着火堆走。
  */
-export function pushFirewood(positions: number[], colors: number[]): void {
+export function pushFirewood(positions: number[], colors: number[], fire: CampFireSpot): void {
   const y = BASE_Y + 0.024
   const logs: readonly (readonly [number, number, number, number])[] = [
-    [-0.3, 0.58, -0.12, 0],
-    [-0.29, 0.62, -0.11, 0],
-    [-0.285, 0.6, -0.115, 0.036],
+    [-0.38, 0.08, -0.2, 0],
+    [-0.37, 0.12, -0.19, 0],
+    [-0.365, 0.1, -0.195, 0.036],
   ]
   logs.forEach(([fx, fz, tx, lift], index) => {
     pushLog(
       positions,
       colors,
-      [fx, y + lift, fz],
-      [tx, y + lift, fz],
+      [fire.x + fx, y + lift, fire.z + fz],
+      [fire.x + tx, y + lift, fire.z + fz],
       0.022,
       7,
       index % 2 === 0 ? C.bark : C.wood,
       false,
     )
   })
-  pushPebble(positions, colors, -0.34, 0.66, 0.032, 0.026, C.stone, PATCH_Y + 0.002)
-  pushPebble(positions, colors, -0.07, 0.67, 0.026, 0.022, C.stoneDark, PATCH_Y + 0.002)
+  pushPebble(positions, colors, fire.x - 0.42, fire.z + 0.16, 0.032, 0.026, C.stone, PATCH_Y + 0.002)
+  pushPebble(positions, colors, fire.x - 0.15, fire.z + 0.17, 0.026, 0.022, C.stoneDark, PATCH_Y + 0.002)
 }
 
 /** 火堆位置：火焰与光晕从这儿长出来 */
@@ -179,7 +179,7 @@ export function buildCampGeometry(): FinishedBuilding {
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
   pushFence(bodyPositions, bodyColors, FENCE)
   pushFireplace(bodyPositions, bodyColors, FIRE)
-  pushFirewood(bodyPositions, bodyColors)
+  pushFirewood(bodyPositions, bodyColors, FIRE)
   pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
   pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
   // 图腾柱排在帐篷之后：风摆的顶点区间是按「帐篷那一段」记的，别插到它前面

@@ -61,6 +61,32 @@ function fenceRailPairs(shape: FenceShape): readonly (readonly [number, number])
   return pairs
 }
 
+/** 折线栏的落位：转折点、每段几根桩；双格院落的栏在角上接成一条线 */
+export interface FenceLineShape {
+  readonly points: readonly { readonly x: number; readonly z: number }[]
+  /** 每段的桩数（含两头的转折桩） */
+  readonly posts: number
+  readonly height: number
+}
+
+/** 还没上架的两根横杆：平放在插好的最后一根桩边，脚下一块石头压着 */
+function pushLeaningRails(positions: number[], colors: number[], last: FencePost): void {
+  for (let index = 0; index < 2; index++) {
+    const offset = (index - 0.5) * 0.05
+    pushBeam(
+      positions,
+      colors,
+      [last.x + 0.17 + offset, BASE_Y * 0.7, last.z + 0.05 + offset],
+      [last.x + 0.03 + offset, BASE_Y + 0.07, last.z - 0.03 + offset],
+      0.011,
+      index % 2 === 0 ? PALETTE.wood : PALETTE.woodLight,
+      8,
+      PALETTE.endGrain,
+    )
+  }
+  pushPebble(positions, colors, last.x + 0.21, last.z + 0.08, 0.045, 0.04, PALETTE.stone, PATCH_Y + 0.002)
+}
+
 /** 一根削过的矮桩：不是工厂出来的直杆，是一根削圆了头、歪歪插进土里的桩 */
 function pushFencePost(
   positions: number[],
@@ -119,6 +145,54 @@ function pushFenceRail(
   )
 }
 
+/**
+ * 沿折线拉的一条栏：桩插在转折点与每段中间，转折桩两段共用、高一点（标出转折）。
+ * `built` 是插到第几根桩（缺省全插）—— 建造态只插前半条，剩下的横杆靠在桩边。
+ */
+export function pushFenceLine(
+  positions: number[],
+  colors: number[],
+  line: FenceLineShape,
+  built = Number.POSITIVE_INFINITY,
+): void {
+  const posts: FencePost[] = []
+  const segments: (readonly [number, number])[] = []
+  const postAt = (point: { readonly x: number; readonly z: number }, end: boolean): FencePost => ({
+    x: point.x,
+    z: point.z,
+    height: line.height + (wobble(posts.length, 3) - 0.5) * 0.024 + (end ? 0.05 : 0),
+  })
+  for (let segment = 0; segment < line.points.length - 1; segment++) {
+    const from = line.points[segment]!
+    const to = line.points[segment + 1]!
+    const start = posts.length
+    if (segment === 0) posts.push(postAt(from, true))
+    for (let step = 1; step < line.posts - 1; step++) {
+      const t = step / (line.posts - 1)
+      posts.push(postAt({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t }, false))
+    }
+    posts.push(postAt(to, true))
+    segments.push([start, posts.length - 1])
+  }
+
+  const upTo = Math.min(built, posts.length)
+  for (let index = 0; index < upTo; index++) pushFencePost(positions, colors, posts[index]!, index)
+  // 横杆：段内相邻两根桩之间才拉；施工态每道横杆先上到 `siteMax` 段为止
+  const partial = upTo < posts.length
+  for (const rail of FENCE_RAILS) {
+    let done = 0
+    for (const [start, end] of segments) {
+      for (let index = start; index < end; index++) {
+        if (index + 1 >= upTo) break
+        if (partial && done >= rail.siteMax) break
+        pushFenceRail(positions, colors, posts[index]!, posts[index + 1]!, rail.y, rail.color)
+        done++
+      }
+    }
+  }
+  if (partial) pushLeaningRails(positions, colors, posts[upTo - 1]!)
+}
+
 export function pushFence(positions: number[], colors: number[], shape: FenceShape): void {
   const posts = fencePosts(shape)
   posts.forEach((post, index) => pushFencePost(positions, colors, post, index))
@@ -155,19 +229,5 @@ export function pushFenceSite(
   }
 
   // 还没上架的两根横杆：平放在插好的最后一根桩边，脚下一块石头压着
-  const last = posts[built - 1]!
-  for (let index = 0; index < 2; index++) {
-    const offset = (index - 0.5) * 0.05
-    pushBeam(
-      positions,
-      colors,
-      [last.x + 0.17 + offset, BASE_Y * 0.7, last.z + 0.05 + offset],
-      [last.x + 0.03 + offset, BASE_Y + 0.07, last.z - 0.03 + offset],
-      0.011,
-      index % 2 === 0 ? PALETTE.wood : PALETTE.woodLight,
-      8,
-      PALETTE.endGrain,
-    )
-  }
-  pushPebble(positions, colors, last.x + 0.21, last.z + 0.08, 0.045, 0.04, PALETTE.stone, PATCH_Y + 0.002)
+  pushLeaningRails(positions, colors, posts[built - 1]!)
 }

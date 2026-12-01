@@ -42,7 +42,8 @@ src/
     │   │                       tentFrame / tentDecor / tentGlow（帐篷六件套）/
     │   │                       totemModel / flagModel / sawmillModel / lumberWood / fire
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
-    │   │                       campStyle / campModel / campSiteModel / lumberCampStyle /
+    │   │                       campStyle / campModel / campSiteModel / grandCampStyle /
+    │   │                       grandCampModel / grandCampSiteModel / lumberCampStyle /
     │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
     │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel /
     │   │                       plantationStyle / plantationModel / plantationSiteModel
