@@ -56,23 +56,23 @@ export interface BuildSpec {
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'base-camp': { stageGameSeconds: 10 * 60, storage: 400, housing: VILLAGERS_PER_HOME },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
-  quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 50 } },
-  fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 40 } },
+  quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
+  fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
   warehouse: {
     stageGameSeconds: 30 * 60,
     jobs: 1,
     storage: 600,
-    cost: { wood: 80, stone: 20 },
+    cost: { wood: 50, stone: 10 },
   },
   plantation: {
     stageGameSeconds: 30 * 60,
     jobs: 2,
-    cost: { wood: 40, stone: 10 },
+    cost: { wood: 30, stone: 10 },
   },
   residence: {
     stageGameSeconds: 30 * 60,
     housing: VILLAGERS_PER_HOME,
-    cost: { wood: 60 },
+    cost: { wood: 40 },
   },
 }
 
@@ -137,7 +137,7 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
-export const DEFAULT_RESOURCES: ResourceStock = { wood: 60, stone: 0, food: 100, fish: 0 }
+export const DEFAULT_RESOURCES: ResourceStock = { wood: 40, stone: 0, food: 100, fish: 0 }
 
 /** 人口栏的三个数：人口 / 已上工 / 岗位 */
 export interface PopulationCount {
@@ -165,11 +165,14 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 /** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
 export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
 
-/** 每人吃 1 点食物要多少游戏小时：平时 6 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
-export const VILLAGER_MEAL_GAME_SECONDS = 6 * 3600
+/** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
+export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 
-/** 冬天每人吃 1 点食物的间隔：4 小时；冬天烧柴仍是每人 6 小时 1 点 */
-export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 4 * 3600
+/** 冬天每人吃 1 点食物的间隔：8 小时 */
+export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 8 * 3600
+
+/** 冬天每人烧 1 点木柴的间隔：6 小时，与吃饭分开，吃饭变慢它不变 */
+export const VILLAGER_FUEL_GAME_SECONDS = 6 * 3600
 
 /** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
@@ -179,30 +182,30 @@ export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */
 export const GATHER_CAPACITY = 100
 
-/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：半小时（1 游戏小时 2 点） */
-export const LUMBER_GATHER_GAME_SECONDS_DAY = 30 * 60
+/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
 
-/** 夜里采 1 点木头要多少游戏秒：1 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 60 * 60
+/** 夜里采 1 点木头要多少游戏秒：2 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
 /** 每采到这么多点弹一次「+4」 */
 export const GATHER_BUBBLE_POINTS = 4
 
 // —— 采石场采集（速率是伐木场的一半） ——
 
-/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：1 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_DAY = 60 * 60
+/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：2 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_DAY = 2 * 60 * 60
 
-/** 夜里采 1 点石头要多少游戏秒：2 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+/** 夜里采 1 点石头要多少游戏秒：4 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 4 * 60 * 60
 
 // —— 渔场捕捞（鱼自己会恢复，速率与伐木场相同） ——
 
-/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：半小时（1 游戏小时 2 点） */
-export const FISHERY_GATHER_GAME_SECONDS_DAY = 30 * 60
+/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：1 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_DAY = 60 * 60
 
-/** 夜里捞 1 点鱼要多少游戏秒：1 游戏小时 */
-export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 60 * 60
+/** 夜里捞 1 点鱼要多少游戏秒：2 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
 
 // —— 种植园莓果田 ——
 
@@ -213,11 +216,11 @@ export const BERRY_GROW_GAME_SECONDS = 18 * 60 * 60
 export const BERRY_SPROUT_GAME_SECONDS = 6 * 60 * 60
 
 /** 一块田这一轮的产量下限 / 上限；18 小时熟一块，一天约 1.33 块 */
-export const BERRY_YIELD_MIN = 50
+export const BERRY_YIELD_MIN = 30
 export const BERRY_YIELD_MAX = 60
 
-/** 采摘效率：每个游戏小时 8 点，只在 08:00~18:00（一天最多 80 点） */
-export const BERRY_HARVEST_PER_HOUR = 8
+/** 采摘效率：每个游戏小时 4 点，只在 08:00~18:00（一天最多 40 点） */
+export const BERRY_HARVEST_PER_HOUR = 4
 
 // —— 上交 ——
 

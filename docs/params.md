@@ -12,7 +12,7 @@
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":400,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":50}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":40}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":600,"cost":{"wood":80,"stone":20}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":40,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":60}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":400,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":600,"cost":{"wood":50,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `GRID_COLS` | `32` |
 | `GRID_ROWS` | `40` |
@@ -30,29 +30,30 @@
 | `STONE_PER_ROCK` | `[200,240]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":60,"stone":0,"food":100,"fish":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":40,"stone":0,"food":100,"fish":0}` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
 | `VILLAGER_TILE_GAME_SECONDS` | `900` |
 | `VILLAGER_WORK_WALK_MULTIPLIER` | `2` |
 | `VILLAGER_CART_WALK_MULTIPLIER` | `1.5` |
-| `VILLAGER_MEAL_GAME_SECONDS` | `21600` |
-| `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `14400` |
+| `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
+| `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `28800` |
+| `VILLAGER_FUEL_GAME_SECONDS` | `21600` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `GATHER_CAPACITY` | `100` |
-| `LUMBER_GATHER_GAME_SECONDS_DAY` | `1800` |
-| `LUMBER_GATHER_GAME_SECONDS_NIGHT` | `3600` |
+| `LUMBER_GATHER_GAME_SECONDS_DAY` | `3600` |
+| `LUMBER_GATHER_GAME_SECONDS_NIGHT` | `7200` |
 | `GATHER_BUBBLE_POINTS` | `4` |
-| `QUARRY_GATHER_GAME_SECONDS_DAY` | `3600` |
-| `QUARRY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
-| `FISHERY_GATHER_GAME_SECONDS_DAY` | `1800` |
-| `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `3600` |
+| `QUARRY_GATHER_GAME_SECONDS_DAY` | `7200` |
+| `QUARRY_GATHER_GAME_SECONDS_NIGHT` | `14400` |
+| `FISHERY_GATHER_GAME_SECONDS_DAY` | `3600` |
+| `FISHERY_GATHER_GAME_SECONDS_NIGHT` | `7200` |
 | `BERRY_GROW_GAME_SECONDS` | `64800` |
 | `BERRY_SPROUT_GAME_SECONDS` | `21600` |
-| `BERRY_YIELD_MIN` | `50` |
+| `BERRY_YIELD_MIN` | `30` |
 | `BERRY_YIELD_MAX` | `60` |
-| `BERRY_HARVEST_PER_HOUR` | `8` |
+| `BERRY_HARVEST_PER_HOUR` | `4` |
 | `CART_LOAD` | `10` |
 
 ## `core/gameTime`
@@ -128,6 +129,7 @@
 | 参数 | 值 |
 | --- | --- |
 | `PLACEABLE_BUILDINGS` | `["base-camp","lumber-camp","quarry","fishery","warehouse","plantation","residence"]` |
+| `PAUSABLE_BUILDINGS` | `["lumber-camp","quarry","fishery","plantation"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 
@@ -275,7 +277,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":1800,"nightSeconds":3600,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":1800,"nightSeconds":3600,"order":"fullest","pausesWhenFrozen":true}}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","daySeconds":3600,"nightSeconds":7200,"order":"nearest"},"quarry":{"resource":"stone","daySeconds":7200,"nightSeconds":14400,"order":"nearest"},"fishery":{"resource":"fish","daySeconds":3600,"nightSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 
 ## `core/hex/delivery`

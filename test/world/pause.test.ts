@@ -134,9 +134,9 @@ describe('生产建筑暂停', () => {
     expect(lumber()).toMatchObject({ paused: true })
     expect(lumber().workers).toHaveLength(2)
 
-    // 车到达再回到场里：货进仓储
+    // 车到达再回到场里：货进仓储，路上 6 小时的维护费往回扣一点
     jumpTo(view().seconds + 6 * 3600)
-    expect(view().storage.wood).toBeGreaterThanOrEqual(woodBefore + 10)
+    expect(view().storage.wood).toBeGreaterThanOrEqual(woodBefore + 10 - 1)
     // 下一 tick 才清人
     world.tick()
     expect(lumber()).toMatchObject({ paused: true, workers: [] })

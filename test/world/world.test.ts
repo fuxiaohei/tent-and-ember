@@ -93,7 +93,7 @@ describe('游戏世界', () => {
     expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 10 * 60 * 2)
   })
 
-  it('人口每 6 小时吃一餐：食物和鱼从仓储扣，春天不烧木材', () => {
+  it('人口每 12 小时吃一餐：食物和鱼从仓储扣，春天只有维护费扣木头', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -113,26 +113,27 @@ describe('游戏世界', () => {
       world.tick()
     }
 
-    // 每小时按 4 人 × 1/6 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
+    // 每小时按 4 人 × 1/12 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
     jumpTo(9 * 3600)
     expect(world.view().meal.at).toBe(9 * 3600)
-    expect(world.view().meal.food).toBeCloseTo(4 / 6)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 6)
+    expect(world.view().meal.food).toBeCloseTo(4 / 12)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 12)
 
     jumpTo(12 * 3600)
     const fed = world.view()
     expect(fed.meal.at).toBe(12 * 3600)
-    expect(fed.meal.food).toBeCloseTo(4 / 6)
-    expect(fed.storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
-    expect(fed.storage.wood).toBe(DEFAULT_RESOURCES.wood)
+    expect(fed.meal.food).toBeCloseTo(4 / 12)
+    expect(fed.storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 3)
+    // 春天不烧柴：木头只走维护费，营地 1 座 × 1/24 每小时
+    expect(fed.storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 4 / 24)
 
     // 同一时刻再 tick 不重复扣
     world.tick()
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 3)
 
-    // 到 14:00 正好 6 小时，4 人一共吃掉 4 点，速度仍是每人 6 小时 1 点
+    // 到 14:00 共结算 6 次，4 人一共吃掉 2 点，速度仍是每人 12 小时 1 点
     jumpTo(14 * 3600)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
   })
 
   it('一次跨过多餐只按实际餐数结算，新餐点不补扣', () => {
@@ -154,17 +155,17 @@ describe('游戏世界', () => {
       (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
 
-    // 08:00 开局到次日 08:00：12 / 18 / 00 / 06 四餐
+    // 08:00 开局一次推到次日 08:00：24 个整点各结算一次，4 人 × 1/12 份共吃掉 8 点
     expect(world.view().meal).toMatchObject({
       at: DAY_GAME_SECONDS + START_GAME_SECONDS,
       unfed: 0,
       cold: 0,
     })
-    expect(world.view().meal.food).toBeCloseTo(4 / 6)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 16)
+    expect(world.view().meal.food).toBeCloseTo(4 / 12)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
   })
 
-  it('冬天餐点扣木材、食物按 4 小时 1 点吃；春天餐点不扣', () => {
+  it('冬天餐点扣木材、食物按 8 小时 1 点吃', () => {
     const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
       frame: GRID_FRAME,
@@ -185,10 +186,11 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
     expect(world.view().meal.wood).toBeCloseTo(4 / 6)
-    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 8 / 3)
-    // 冬天每 4 小时 1 点：4 人 × 1/4 = 每小时 1 点，09~12 共 4 点
-    expect(world.view().meal.food).toBeCloseTo(1)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4)
+    // 柴火 8/3 + 维护费 4×1/24
+    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 8 / 3 - 4 / 24)
+    // 冬天每 8 小时 1 点：4 人 × 1/8 = 每小时 0.5 点，09~12 共 2 点
+    expect(world.view().meal.food).toBeCloseTo(1 / 2)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
   })
 
   it('仓储空时记缺口，不把人饿死也不出现负数', () => {
@@ -210,8 +212,75 @@ describe('游戏世界', () => {
       (12 * 3600 - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
     expect(world.view().meal).toMatchObject({ food: 0, fish: 0 })
-    expect(world.view().meal.unfed).toBeCloseTo(4 / 6)
-    expect(world.view().storage).toMatchObject({ wood: 0, food: 0, fish: 0 })
+    expect(world.view().meal.unfed).toBeCloseTo(4 / 12)
+    expect(world.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
+  })
+
+  it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的（含营地）', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 600, stone: 200, food: 1000, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    // 五座仓库：4 个工人各盖一座，第五座没工人，永远停在地基
+    for (let at = 0; at < 5; at++) {
+      const spot = world
+        .view()
+        .grid.cells.find(
+          (cell) => buildBlock('warehouse', cell, world.view().tiles, world.view().sites) === null,
+        )!
+      world.input.place = { building: 'warehouse', coord: spot }
+      world.tick()
+    }
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const builds = world
+      .view()
+      .sites.filter((site) => site.building === 'warehouse' && site.startedAt !== null)
+    jumpTo(Math.max(...builds.map((site) => site.startedAt! + totalGameSecondsOf('warehouse'))))
+    // 建成的是营地 + 4 座仓库 = 5 座，维护费按 5 座收，第五座工地不算
+    expect(world.view().sites.filter((site) => site.stage !== 'finished')).toHaveLength(1)
+
+    const before = world.view().storage
+    jumpTo(world.view().seconds + DAY_GAME_SECONDS)
+    const after = world.view().storage
+    expect(before.wood - after.wood).toBeCloseTo(5)
+    expect(before.stone - after.stone).toBeCloseTo(3)
+  })
+
+  it('维护费把库存扣到 0 为止：石头归 0 后不再往下扣，木柴照常', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+      resources: { wood: 10, stone: 1, food: 500, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const before = world.view().storage
+    world.input.realSeconds = (2 * DAY_GAME_SECONDS) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    world.tick()
+    const after = world.view().storage
+    // 只有营地 1 座：每天 1 点木柴 + 1 点石头；石头 1 点扣完就停，不出现负数
+    expect(before.wood - after.wood).toBeCloseTo(2)
+    expect(after.stone).toBeCloseTo(0)
   })
 
   it('时钟按 10 分钟整点展示，从 08:00 开局；非法或非正的现实时长不推进', () => {
@@ -370,7 +439,7 @@ describe('游戏世界', () => {
     expect(done.population).toEqual({ people: 4, working: 2, jobs: 2 })
   })
 
-  it('建成的伐木场开始采伐：最近的林地格、白天一小时 2 点，满 400 停', () => {
+  it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满仓停', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -419,15 +488,15 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view()).toBe(finished)
 
-    // 白天的下一个游戏小时正好 2 点，树还在
+    // 白天的下一个游戏小时正好 1 点，树还在
     jumpTo(finished.seconds + 3600)
     const after = world.view()
-    expect(lumberOf(after).harvest?.stored).toBeCloseTo(2)
-    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 2)
+    expect(lumberOf(after).harvest?.stored).toBeCloseTo(1)
+    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
     // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨；
-    // 连着两个整点采样都是 +2，方向翻上来了
+    // 连着两个整点采样都是 +1，方向翻上来了
     const storedOf = (view: ReturnType<typeof world.view>): number =>
       lumberOf(view).harvest!.stored
     jumpTo(after.seconds + 3600)
@@ -490,7 +559,7 @@ describe('游戏世界', () => {
     const woodStart = world.view().storage.wood
     const storedStart = lumberOf(world.view()).harvest!.stored
 
-    // 白天一小时 2 点：攒一车 10 点只要 5 个白天小时，夜里减速，给足两天
+    // 白天一小时 1 点：攒一车 10 点要一整个白天，夜里也攒，给足两天
     let outbound = false
     for (let step = 0; step < 2 * 24 * 6 && !outbound; step++) {
       jumpTo(world.view().seconds + 600)
@@ -498,18 +567,19 @@ describe('游戏世界', () => {
       outbound = trip !== undefined && !trip.returning
     }
     expect(outbound).toBe(true)
-    // 发车就把场里的存量扣成在途；车没到仓储前，资源栏数字一动不动
+    // 发车就把场里的存量扣成在途；车没到仓储前木头不进账（维护费还在扣，只会降）
     expect(lumberOf(world.view()).harvest!.stored).toBeLessThan(storedStart + CART_LOAD)
-    expect(world.view().storage.wood).toBe(woodStart)
+    expect(world.view().storage.wood).toBeLessThanOrEqual(woodStart)
+    const woodAtDispatch = world.view().storage.wood
 
-    // 车到营地那一拍：仓储 +10（一车）
+    // 车到营地那一拍：仓储 +10（一车），路上维护费扣掉一点
     let arrived = false
     for (let step = 0; step < 60 && !arrived; step++) {
       jumpTo(world.view().seconds + 60)
       arrived = world.view().storage.wood > woodStart
     }
     expect(arrived).toBe(true)
-    expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodStart + CART_LOAD)
+    expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodAtDispatch + CART_LOAD - 1)
   })
 
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {
@@ -518,8 +588,8 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       seed: 7,
       startSeconds: START_GAME_SECONDS,
-      // 这一条验仓库路线，先把伐木场 + 仓库的钱备好
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      // 这一条验仓库路线，先把伐木场 + 仓库的钱备好，多备木石付维护费
+      resources: { wood: 110, stone: 30, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -580,13 +650,13 @@ describe('游戏世界', () => {
     }
     expect(trip?.dest).toEqual(warehouseSpot)
 
-    // 到货：仓库那份 +10，营地的数不动
+    // 到货：仓库那份 +10，营地的数不进账（维护费只会往下扣）
     const campStock = world.view().stores.find((store) => sameCoord(store.coord, camp))!.stock
     jumpTo(world.view().seconds + 6 * 3600)
     expect(warehouseStore().stock.wood).toBeGreaterThanOrEqual(CART_LOAD)
-    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))!.stock).toEqual(
-      campStock,
-    )
+    expect(
+      world.view().stores.find((store) => sameCoord(store.coord, camp))!.stock.wood,
+    ).toBeLessThanOrEqual(campStock.wood)
   })
 
   it('采石场：派两个工人建成，采石头送进仓储的石头一栏', () => {
@@ -636,11 +706,11 @@ describe('游戏世界', () => {
     // 目标是石头格：这一格有石头，木头是 0
     expect(world.view().props.rocks.some((rock) => sameCoord(rock, target))).toBe(true)
 
-    // 白天每游戏小时 1 点
+    // 白天每 2 游戏小时 1 点
     const woodBefore = world.view().storage.wood
     const stoneBefore = world.view().storage.stone
     jumpTo(world.view().seconds + 4 * 3600)
-    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(4)
+    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(2)
 
     // 一直推：攒满一车就发车，到营地进仓储的石头栏
     let delivered = false
@@ -651,9 +721,10 @@ describe('游戏世界', () => {
     expect(delivered).toBe(true)
     expect(quarryOf(world.view()).cart!.load).toBe(CART_LOAD)
     jumpTo(world.view().seconds + 6 * 3600)
-    expect(world.view().storage.stone).toBeGreaterThanOrEqual(stoneBefore + CART_LOAD)
-    // 木头一栏没被石头顶掉
-    expect(world.view().storage.wood).toBe(woodBefore)
+    // 一车到货；到货后维护费会往回扣一点
+    expect(world.view().storage.stone).toBeGreaterThanOrEqual(stoneBefore + CART_LOAD - 1)
+    // 木头一栏没被石头顶掉：只有维护费在扣，不会涨
+    expect(world.view().storage.wood).toBeLessThanOrEqual(woodBefore)
   })
 
   it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {
@@ -684,7 +755,12 @@ describe('游戏世界', () => {
   })
 
   it('闲人不够就不开工：第三座伐木场一个工人也派不到，岗位照算', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    // 这一条验派工，备足 3 座伐木场的木头
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 0, food: 100, fish: 0 },
+    })
     const camp = world
       .view()
       .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
@@ -855,9 +931,9 @@ describe('游戏世界', () => {
     }
     expect(delivered).toBe(true)
     jumpTo(world.view().seconds + 6 * 3600)
-    // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死
+    // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死；木头只有维护费在扣
     expect(world.view().storage.fish).toBeGreaterThan(fishBefore)
-    expect(world.view().storage.wood).toBe(woodBefore)
+    expect(world.view().storage.wood).toBeLessThanOrEqual(woodBefore)
   })
 
   it('种植园：扣费、六邻长出第一块田，冬天枯萎、春天补种', () => {
@@ -889,7 +965,7 @@ describe('游戏世界', () => {
     world.input.place = { building: 'plantation', coord: plantation }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage).toMatchObject({ wood: 60, stone: 10 })
+    expect(world.view().storage).toMatchObject({ wood: 70, stone: 10 })
 
     const jumpTo = (target: number): void => {
       world.input.realSeconds =
@@ -1148,11 +1224,11 @@ describe('游戏世界', () => {
       )!
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
     world.tick()
-    // 默认 60 木，伐木场扣 20
+    // 默认 40 木，伐木场扣 20
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(40)
+    expect(world.view().storage.wood).toBe(20)
 
-    // 采石场 50 木：不够就不落，资源原样
+    // 采石场 40 木：不够就不落，资源原样
     const quarrySpot = world
       .view()
       .grid.cells.find(
@@ -1161,15 +1237,15 @@ describe('游戏世界', () => {
     world.input.place = { building: 'quarry', coord: quarrySpot }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(40)
+    expect(world.view().storage.wood).toBe(20)
   })
 
-  it('仓库要木 80 + 石 20：两种都够才落地，落地各扣', () => {
+  it('仓库要木 50 + 石 10：两种都够才落地，落地各扣', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
-      resources: { wood: 80, stone: 20, food: 0, fish: 0 },
+      resources: { wood: 50, stone: 10, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1303,7 +1379,7 @@ describe('游戏世界', () => {
     world.input.place = { building: 'residence', coord: home }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(woodBefore - 60)
+    expect(world.view().storage.wood).toBe(woodBefore - 40)
 
     world.input.realSeconds = totalGameSecondsOf('residence') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()

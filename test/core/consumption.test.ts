@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { consumeCycle, mealRng, pickMealKind } from '@src/game/core/consumption'
+import { consumeCycle, mealRng, pickMealKind, upkeepCostOf } from '@src/game/core/consumption'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 
 const stock = (overrides: Partial<typeof EMPTY_RESOURCES> = {}): typeof EMPTY_RESOURCES => ({
@@ -45,27 +45,38 @@ describe('人口消耗', () => {
     expect([first(), first(), first()]).toEqual([second(), second(), second()])
   })
 
-  it('按小时只扣每人 1/6 份，连续下降但 6 小时总量不变', () => {
-    const hourly = consumeCycle(stock({ food: 10 }), 4, false, fixedRng(0), 1 / 6)
-    expect(hourly.tally.food).toBeCloseTo(4 / 6)
+  it('按小时只扣每人 1/12 份，连续下降但 12 小时总量不变', () => {
+    const hourly = consumeCycle(stock({ food: 10 }), 4, false, fixedRng(0), 1 / 12)
+    expect(hourly.tally.food).toBeCloseTo(4 / 12)
     expect(hourly.tally.unfed).toBe(0)
-    expect(hourly.stock.food).toBeCloseTo(10 - 4 / 6)
+    expect(hourly.stock.food).toBeCloseTo(10 - 4 / 12)
 
+    // 不传 fuelShare 时柴火跟口粮同一份
     const winterHourly = consumeCycle(
       stock({ food: 10, wood: 10 }),
       4,
       true,
       fixedRng(0),
-      1 / 6,
+      1 / 12,
     )
-    expect(winterHourly.tally.wood).toBeCloseTo(4 / 6)
-    expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 6)
+    expect(winterHourly.tally.wood).toBeCloseTo(4 / 12)
+    expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 12)
   })
 
-  it('冬天食物按 1/4 份扣，柴火仍按 1/6 份', () => {
-    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 4, 1 / 6)
-    expect(winter.tally.food).toBeCloseTo(1)
+  it('冬天食物按 1/8 份扣，柴火仍按 1/6 份', () => {
+    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 8, 1 / 6)
+    expect(winter.tally.food).toBeCloseTo(1 / 2)
     expect(winter.tally.wood).toBeCloseTo(4 / 6)
+  })
+
+  it('维护费：木头每座 1 点，石头每两座向上取整 1 点', () => {
+    expect([0, 1, 2, 3, 5].map(upkeepCostOf)).toEqual([
+      { wood: 0, stone: 0 },
+      { wood: 1, stone: 1 },
+      { wood: 2, stone: 1 },
+      { wood: 3, stone: 2 },
+      { wood: 5, stone: 3 },
+    ])
   })
 
   it('不改入参；没有居民时什么都不扣', () => {

@@ -1,5 +1,5 @@
 /**
- * 人口消耗：每 6 游戏小时按人头吃食物 / 鱼，冬天再烧木材。
+ * 消耗：人口按人头吃食物 / 鱼、冬天烧柴；建筑日常维护按天吃木石。
  *
  * 只产数据，不碰仓储；世界按这里算出的数量统一从营地与仓库扣。
  */
@@ -54,8 +54,8 @@ export function mealRng(mapSeed: number, mealIndex: number): () => number {
 
 /**
  * 跑一顿饭：按人头依次抽食物 / 鱼，冬天顺带扣木材。
- * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/6 或冬天 1/4）；
- * `fuelShare` 是冬天每人烧几份，默认同 `share`。
+ * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/12 或冬天 1/8）；
+ * `fuelShare` 是冬天每人烧几份（每人 6 小时 1 点是 1/6），不传默认同 `share`。
  * 每抽完一个人就扣一份，后面的人按新的余量算权重。
  */
 export function consumeCycle(
@@ -113,4 +113,13 @@ export function consumeCycle(
   }
 
   return { stock: next, tally: { food, fish, wood, unfed, cold } }
+}
+
+/**
+ * n 座建成建筑一天的维护费：木头 `n` 点、石头 `n/2` 向上取整（不算 0.5）。
+ * 只数已经建成的（含营地），工地不算。
+ */
+export function upkeepCostOf(buildings: number): Pick<ResourceStock, 'wood' | 'stone'> {
+  const count = Math.max(0, Math.floor(buildings))
+  return { wood: count, stone: Math.ceil(count / 2) }
 }

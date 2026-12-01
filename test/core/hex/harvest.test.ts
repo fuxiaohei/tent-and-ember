@@ -105,16 +105,16 @@ const AT: TileCoord = { col: 1, row: 0 }
 const NEXT: TileCoord = { col: 2, row: 0 }
 
 describe('伐木场采集', () => {
-  it('速率按游戏钟点分档：08:00~18:00 每小时 2 点，其余每小时 1 点', () => {
-    expect(gatherRateAt(WOOD, 7.9)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 1800)
-    expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 1800)
-    expect(gatherRateAt(WOOD, 18)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(WOOD, 0)).toBeCloseTo(1 / 3600)
-    // 一整天：白天 10×2 + 夜里 14×1 = 34 点
-    expect(gatherPointsBetween(WOOD, 0, 24 * 3600)).toBeCloseTo(34)
-    // 跨 18:00：17:00 → 19:00 是 2 点 + 1 点
-    expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(3)
+  it('速率按游戏钟点分档：08:00~18:00 每小时 1 点，其余每 2 小时 1 点', () => {
+    expect(gatherRateAt(WOOD, 7.9)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(WOOD, 18)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(WOOD, 0)).toBeCloseTo(1 / 7200)
+    // 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
+    expect(gatherPointsBetween(WOOD, 0, 24 * 3600)).toBeCloseTo(17)
+    // 跨 18:00：17:00 → 19:00 是 1 点 + 0.5 点
+    expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(1.5)
     expect(gatherPointsBetween(WOOD, 100, 100)).toBe(0)
     expect(gatherPointsBetween(WOOD, 200, 100)).toBe(0)
   })
@@ -141,16 +141,16 @@ describe('伐木场采集', () => {
     const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, world, 8 * 3600 + 900, 4)
     expect(first.harvest.target).toEqual(AT)
     expect(first.harvest.targetAmount).toBe(10)
-    expect(first.harvest.stored).toBeCloseTo(0.5)
+    expect(first.harvest.stored).toBeCloseTo(0.25)
     // 世界没变：交回同一份
     expect(first.world).toBe(world)
 
     const second = gatherResource(first.harvest, WOOD, first.world, 9 * 3600, 4)
-    expect(second.harvest.stored).toBeCloseTo(2)
-    expect(second.harvest.taken).toBeCloseTo(2)
-    // 夜里两小时 = 2 点
+    expect(second.harvest.stored).toBeCloseTo(1)
+    expect(second.harvest.taken).toBeCloseTo(1)
+    // 夜里两小时 = 1 点
     const night = gatherResource(harvestOf({ lastAt: 18 * 3600 }), WOOD, world, 20 * 3600, 4)
-    expect(night.harvest.stored).toBeCloseTo(2)
+    expect(night.harvest.stored).toBeCloseTo(1)
   })
 
   it('采满一格：格子掉元素、树消失，立刻挑下一格并从 0 开始', () => {
@@ -228,7 +228,7 @@ describe('伐木场采集', () => {
       claimed,
     )
     expect(stolen.harvest.target).toEqual(NEXT)
-    expect(stolen.harvest.taken).toBeCloseTo(2)
+    expect(stolen.harvest.taken).toBeCloseTo(1)
     expect(stolen.world.tiles.get(AT)?.element).toBe('dense-forest')
   })
 
@@ -242,13 +242,13 @@ describe('伐木场采集', () => {
 })
 
 describe('采石场采集', () => {
-  it('速率是伐木场的一半：白天每小时 1 点，夜里每 2 小时 1 点', () => {
-    expect(gatherRateAt(STONE, 7.9)).toBeCloseTo(1 / 7200)
-    expect(gatherRateAt(STONE, 8)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(STONE, 17.9)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(STONE, 18)).toBeCloseTo(1 / 7200)
-    expect(gatherPointsBetween(STONE, 8 * 3600, 10 * 3600)).toBeCloseTo(2)
-    expect(gatherPointsBetween(STONE, 18 * 3600, 22 * 3600)).toBeCloseTo(2)
+  it('速率是伐木场的一半：白天每 2 小时 1 点，夜里每 4 小时 1 点', () => {
+    expect(gatherRateAt(STONE, 7.9)).toBeCloseTo(1 / 14400)
+    expect(gatherRateAt(STONE, 8)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(STONE, 17.9)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(STONE, 18)).toBeCloseTo(1 / 14400)
+    expect(gatherPointsBetween(STONE, 8 * 3600, 10 * 3600)).toBeCloseTo(1)
+    expect(gatherPointsBetween(STONE, 18 * 3600, 22 * 3600)).toBeCloseTo(1)
   })
 
   it('只挑石头格，一格石头量是这一格所有石头相加；采完石头与元素一起消失', () => {
@@ -280,14 +280,14 @@ describe('采石场采集', () => {
 })
 
 describe('渔场捕捞', () => {
-  it('速率与伐木场相同：白天每小时 2 点，夜里每小时 1 点', () => {
-    expect(gatherRateAt(FISH, 7.9)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(FISH, 8)).toBeCloseTo(1 / 1800)
-    expect(gatherRateAt(FISH, 17.9)).toBeCloseTo(1 / 1800)
-    expect(gatherRateAt(FISH, 18)).toBeCloseTo(1 / 3600)
-    expect(gatherPointsBetween(FISH, 8 * 3600, 12 * 3600)).toBeCloseTo(8)
-    // 一整天：白天 10×2 + 夜里 14×1 = 34 点
-    expect(gatherPointsBetween(FISH, 0, 24 * 3600)).toBeCloseTo(34)
+  it('速率与伐木场相同：白天每小时 1 点，夜里每 2 小时 1 点', () => {
+    expect(gatherRateAt(FISH, 7.9)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(FISH, 8)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(FISH, 17.9)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(FISH, 18)).toBeCloseTo(1 / 7200)
+    expect(gatherPointsBetween(FISH, 8 * 3600, 12 * 3600)).toBeCloseTo(4)
+    // 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
+    expect(gatherPointsBetween(FISH, 0, 24 * 3600)).toBeCloseTo(17)
   })
 
   it('只挑水格、含渔场自己那一格；按鱼多到少挑，并列按距离', () => {
@@ -353,12 +353,12 @@ describe('渔场捕捞', () => {
     expect(winterStep.harvest.taken).toBe(0)
     expect(winterStep.world).toBe(frozen)
 
-    // 冬天整段过去不涨；春天一解冻就重新有目标，接着按小时涨
+    // 冬天整段过去不涨；春天一解冻就重新有目标，夜里两小时涨 1 点
     const springWorld = worldOf(tiles, EMPTY_PROPS, fish)
     const thawed = gatherResource(winterStep.harvest, FISH, springWorld, spring, 1)
     expect(thawed.harvest.target).not.toBeNull()
     expect(thawed.harvest.stored).toBe(5)
-    const later = gatherResource(thawed.harvest, FISH, springWorld, spring + 3600, 1)
+    const later = gatherResource(thawed.harvest, FISH, springWorld, spring + 2 * 3600, 1)
     expect(later.harvest.stored).toBeCloseTo(6)
 
     // 冻住只停渔场：伐木场照常出木头
@@ -375,7 +375,7 @@ describe('渔场捕捞', () => {
       winter + 9 * 3600,
       4,
     )
-    expect(woodStep.harvest.stored).toBeCloseTo(2)
+    expect(woodStep.harvest.stored).toBeCloseTo(1)
   })
 
   it('跨冬结算只算解冻后的时间：冬天那几段不补成产量', () => {
@@ -383,10 +383,10 @@ describe('渔场捕捞', () => {
     const winter = 3 * season
     const spring = 4 * season
     expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
-    expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(1)
-    expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(1)
+    expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
+    expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)
     // 伐木场不受影响
-    expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(2)
+    expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(1)
   })
 
   it('捞空一格鱼写 0 并从这一刻起恢复；恢复满以后会被重新选中', () => {

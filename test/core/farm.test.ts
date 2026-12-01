@@ -31,7 +31,7 @@ function freshFarm(now = 0, frozen = false): PlantationFarm {
 }
 
 describe('种植园莓果田', () => {
-  it('开局先种一格；18h 成熟时种下一格，产量在 50~60', () => {
+  it('开局先种一格；18h 成熟时种下一格，产量在 30~60', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)
     expect(planted).toHaveLength(1)

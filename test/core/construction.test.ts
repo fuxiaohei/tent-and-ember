@@ -45,7 +45,7 @@ const site = (
 ): BuildSite => ({ building, coord, startedAt, workers: [], paused: false })
 
 describe('建造规则', () => {
-  it('落位先看地形，再看库存：费用不够是 resources，营地免费、居住营地要 60 木', () => {
+  it('落位先看地形，再看库存：费用不够是 resources，营地免费、居住营地要 40 木', () => {
     const tiles = tilesOf({ '2,1': FOREST, '3,1': LAKE })
     const empty = { wood: 0, stone: 0, food: 0, fish: 0 }
 
@@ -58,17 +58,17 @@ describe('建造规则', () => {
     expect(placeBlock('lumber-camp', flat, tiles, [], { ...empty, wood: 19 })).toBe('resources')
     expect(placeBlock('lumber-camp', flat, tiles, [], { ...empty, wood: 20 })).toBeNull()
 
-    // 仓库要木 80 + 石 20，缺一种都不行
+    // 仓库要木 50 + 石 10，缺一种都不行
     const free = { col: 1, row: 3 }
-    expect(placeBlock('warehouse', free, tiles, [], { ...empty, wood: 80 })).toBe('resources')
+    expect(placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50 })).toBe('resources')
     expect(
-      placeBlock('warehouse', free, tiles, [], { ...empty, wood: 80, stone: 20 }),
+      placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50, stone: 10 }),
     ).toBeNull()
 
-    // 营地免费；居住营地 60 木
+    // 营地免费；居住营地 40 木
     expect(placeBlock('base-camp', flat, tiles, [], empty)).toBeNull()
-    expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 59 })).toBe('resources')
-    expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 60 })).toBeNull()
+    expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 39 })).toBe('resources')
+    expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 40 })).toBeNull()
   })
 
   it('田格不能建；种植园周围没有可种邻格时不落', () => {

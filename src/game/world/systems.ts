@@ -4,13 +4,15 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
   CART_LOAD,
+  DAY_GAME_SECONDS,
+  VILLAGER_FUEL_GAME_SECONDS,
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WINTER_MEAL_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
-import { consumeCycle, mealRng } from '@src/game/core/consumption'
+import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
@@ -740,7 +742,8 @@ export const deliverResources = System(
 /**
  * 人口消耗：每小时结算一次，排在送货之后，同一 tick 到货的食物先入库。
  *
- * 食物 / 鱼按仓储余量加权抽：平时每人 1/6 份、冬天 1/4 份；冬天另按每人 1/6 份扣木材。
+ * 食物 / 鱼按仓储余量加权抽：平时每人 1/12 份、冬天 1/8 份；冬天另按每人 1/6 份扣木材。
+ * 建筑日常维护每座每天 1 点木柴、每两座向上取整 1 点石头，同节拍按小时摊扣，扣到 0 为止。
  * 库存不够就少扣、记缺口，不额外惩罚。
  */
 export const consumeResources = System(
@@ -749,6 +752,7 @@ export const consumeResources = System(
     resources: {
       time: readResource(Time),
       grid: readResource(Grid),
+      sites: readResource(Sites),
       villagers: readResource(Villagers),
       storage: writeResource(Storage),
       consumption: writeResource(Consumption),
@@ -763,6 +767,7 @@ export const consumeResources = System(
 
     const store = resources.storage.get()
     const people = resources.villagers.get().length
+    const sites = resources.sites.get()
     let aggregate = store.warehouses.reduce(
       (total, warehouse) => addStock(total, warehouse.stock),
       store.camp,
@@ -772,10 +777,14 @@ export const consumeResources = System(
     let eatenFood = 0
     let eatenFish = 0
     let eatenWood = 0
+    let upkeepWood = 0
+    let upkeepStone = 0
 
-    /** 平时的口粮份数；冬天吃得快，柴火仍按平时那一份 */
+    /** 平时的口粮份数；冬天吃得快，柴火按自己那一份（`VILLAGER_FUEL_GAME_SECONDS`） */
     const share = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_MEAL_GAME_SECONDS
     const winterShare = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_WINTER_MEAL_GAME_SECONDS
+    const fuelShare = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_FUEL_GAME_SECONDS
+    const upkeepShare = VILLAGER_MEAL_SETTLE_GAME_SECONDS / DAY_GAME_SECONDS
     for (
       let at = state.lastMealAt + VILLAGER_MEAL_SETTLE_GAME_SECONDS;
       at <= dueEnd;
@@ -788,12 +797,23 @@ export const consumeResources = System(
         winter,
         mealRng(resources.grid.get().seed, Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)),
         winter ? winterShare : share,
-        share,
+        fuelShare,
       )
       aggregate = result.stock
       eatenFood += result.tally.food
       eatenFish += result.tally.fish
       eatenWood += result.tally.wood
+
+      // 建筑日常维护：每天的量摊到每小时，只数已经建成的
+      const upkeep = upkeepCostOf(
+        sites.filter((site) => stageAt(site, at) === 'finished').length,
+      )
+      const payWood = Math.min(upkeep.wood * upkeepShare, aggregate.wood)
+      const payStone = Math.min(upkeep.stone * upkeepShare, aggregate.stone)
+      aggregate = { ...aggregate, wood: aggregate.wood - payWood, stone: aggregate.stone - payStone }
+      upkeepWood += payWood
+      upkeepStone += payStone
+
       last = { at, ...result.tally }
       lastAt = at
     }
@@ -801,7 +821,10 @@ export const consumeResources = System(
     const costs: ResourceCost[] = []
     if (eatenFood > 0) costs.push({ kind: 'food', amount: eatenFood })
     if (eatenFish > 0) costs.push({ kind: 'fish', amount: eatenFish })
-    if (eatenWood > 0) costs.push({ kind: 'wood', amount: eatenWood })
+    if (eatenWood + upkeepWood > 0) {
+      costs.push({ kind: 'wood', amount: eatenWood + upkeepWood })
+    }
+    if (upkeepStone > 0) costs.push({ kind: 'stone', amount: upkeepStone })
     const paid =
       costs.length === 0
         ? null
