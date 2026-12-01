@@ -111,6 +111,7 @@ describe('游戏驱动层', () => {
       stage: 'finished' as const,
       progress: 1,
       working: false,
+      workNow: true,
     }
     const pausedSite: SiteView = {
       ...base,
@@ -179,6 +180,7 @@ describe('游戏驱动层', () => {
       stage: 'finished',
       progress: 1,
       working: false,
+      workNow: true,
       harvest: {
         camp,
         resource: 'wood',
@@ -284,6 +286,7 @@ describe('游戏驱动层', () => {
       stage: 'finished',
       progress: 1,
       working: false,
+      workNow: true,
     })
     const campStock = { wood: 60, stone: 0, food: 100, fish: 0 }
     const warehouseStock = { wood: 0, stone: 5, food: 0, fish: 3 }

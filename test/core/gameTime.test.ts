@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS, START_GAME_SECONDS } from '@src/game/core/balance'
-import { advanceGameSeconds, calendarAt, clockAt } from '@src/game/core/gameTime'
+import { advanceGameSeconds, calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 
 describe('游戏时间', () => {
   it('1× 现实 1 秒推进 10 游戏分钟，2× / 4× 按倍率翻倍', () => {
@@ -34,5 +34,35 @@ describe('游戏时间', () => {
     expect(calendarAt(20 * DAY_GAME_SECONDS)).toEqual({ season: 'spring', day: 1, year: 2 })
     expect(calendarAt(Number.NaN)).toEqual({ season: 'spring', day: 1, year: 1 })
     expect(calendarAt(-1)).toEqual({ season: 'spring', day: 1, year: 1 })
+  })
+  it('工作时段：08~18 与跨零点 20~4 的上班判定、时段内秒数都按每天两段算', () => {
+    const day = { start: 8, end: 18 }
+    expect([7.9, 8, 17.9, 18, 0].map((hours) => isWorkHour(hours, day))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(workSecondsBetween(0, DAY_GAME_SECONDS, day)).toBe(10 * 3600)
+    expect(workSecondsBetween(8 * 3600, 18 * 3600, day)).toBe(10 * 3600)
+
+    // 夜班：20:00~次日 04:00，跨零点照样算
+    const night = { start: 20, end: 4 }
+    expect([19.9, 20, 3.9, 4, 12].map((hours) => isWorkHour(hours, night))).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(workSecondsBetween(0, DAY_GAME_SECONDS, night)).toBe(8 * 3600)
+    // 19:00 → 次日 05:00 里只有 20~24 与 0~4 两段
+    expect(workSecondsBetween(19 * 3600, 29 * 3600, night)).toBe(8 * 3600)
+    // 起止相同 = 不工作；非法区间交回 0
+    expect(isWorkHour(12, { start: 9, end: 9 })).toBe(false)
+    expect(workSecondsBetween(0, DAY_GAME_SECONDS, { start: 9, end: 9 })).toBe(0)
+    expect(workSecondsBetween(10, 10, day)).toBe(0)
+    expect(workSecondsBetween(20, 10, day)).toBe(0)
   })
 })

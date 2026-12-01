@@ -11,6 +11,7 @@ import {
   CART_DEPART_JITTER,
   GATHER_CAPACITY,
   START_GAME_SECONDS,
+  type WorkHours,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { hexDistance, localKey, neighbors, sameCoord } from '@src/game/core/hex/coords'
@@ -734,6 +735,59 @@ describe('游戏世界', () => {
       carts: after.sites.filter((site) => site.cart !== undefined).length,
       shipped: lumberOf(after).filter((site) => site.harvest!.stored < 10).length,
     }).toEqual({ carts: 1, shipped: 1 })
+  })
+
+  it('发车跟着各自建筑的工作时段：伐木场改成 20~04 后，夜里照样发车', () => {
+    // 临时改这一座的配置，跑完删掉；其余建筑仍是默认 8~18
+    const spec = BUILD_SPECS['lumber-camp'] as { workHours?: WorkHours }
+    spec.workHours = { start: 20, end: 4 }
+    try {
+      const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
+      const camp = world
+        .view()
+        .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+      world.input.place = { building: 'base-camp', coord: camp }
+      world.tick()
+      world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+      world.tick()
+
+      const tiles = world.view().tiles
+      const spot = world
+        .view()
+        .grid.cells.find(
+          (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+        )!
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+      const jumpTo = (target: number): void => {
+        world.input.realSeconds =
+          (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+        world.tick()
+      }
+      const siteOf = () => world.view().sites.find((site) => site.building === 'lumber-camp')!
+      jumpTo(siteOf().startedAt! + totalGameSecondsOf('lumber-camp'))
+
+      // 夜里 22:00：全村作息已收工，但这座场还在工作时段
+      const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+      const at = dayStart + 22 * 3600
+      jumpTo(at)
+      expect(world.view().villagersOut).toBe(false)
+
+      const base = world.save()
+      const saved: GameSave = {
+        ...base,
+        harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
+        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      }
+      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+      restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      restored.tick()
+      expect(restored.view().sites.find((site) => site.building === 'lumber-camp')!.cart?.load).toBe(
+        CART_LOAD,
+      )
+    } finally {
+      delete spec.workHours
+    }
   })
 
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {

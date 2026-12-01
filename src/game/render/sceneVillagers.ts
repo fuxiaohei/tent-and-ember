@@ -96,6 +96,8 @@ export interface WorkSite {
   readonly working: boolean
   /** 生产建筑暂停：采集动作停下，推车的照旧把这一趟走完 */
   readonly paused: boolean
+  /** 现在在不在这一座的工作时段里：工人出没按它，不跟全村作息 */
+  readonly workNow: boolean
   /** 建成的伐木场带采集读值：砍树动画跟这一格走，满仓就收工 */
   readonly harvest?: {
     readonly target: TileCoord | null
@@ -973,7 +975,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       // 冬天冻住 / 湖里没鱼时没有目标，也收竿回屋。
       if (
         !picked ||
-        !out ||
+        !site.workNow ||
         site.paused ||
         site.harvest?.full === true ||
         site.harvest?.target == null
@@ -984,9 +986,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       standFishing(walker, coord)
       return
     }
-    // 仓库没有采集：白天站在边上待机，入夜进屋
+    // 仓库没有采集：工作时段站在边上待机，收工进屋
     if (site !== undefined && site.stage === 'finished' && site.building === 'warehouse') {
-      if (!out) {
+      if (!site.workNow) {
         if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
         return
       }
@@ -1002,7 +1004,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         return
       }
       const target = site.farm?.target ?? null
-      const working = !site.paused && out && target !== null && site.farm?.harvesting === true
+      const working = !site.paused && site.workNow && target !== null && site.farm?.harvesting === true
       if (picked && working && target !== null) {
         const already = walker.mode === 'toGather' || walker.mode === 'gather'
         if (!already || !sameCoord(walker.harvest, target)) {
@@ -1014,7 +1016,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (!walker.returning) beginHarvestReturn(walker, coord)
         return
       }
-      if (!out) {
+      if (!site.workNow) {
         if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
         return
       }
@@ -1025,7 +1027,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     if (site !== undefined && site.stage === 'finished') {
       const harvest = site.harvest
       const target = harvest?.target ?? null
-      const working = !site.paused && out && target !== null && harvest?.full !== true
+      const working = !site.paused && site.workNow && target !== null && harvest?.full !== true
       const harvester = harvestVillager(villagers, coord)
       const picked = harvester?.id === villager.id
       // 两个工人里不砍树的那一个推车；只有一个人手时没人送

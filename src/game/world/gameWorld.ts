@@ -19,11 +19,13 @@ import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
+  workHoursOf,
   type PopulationCount,
 } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
   clockAt,
+  isWorkHour,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
@@ -155,6 +157,8 @@ export interface SiteView extends BuildSite {
   readonly progress: number
   /** 已经在动工：岗位满员且到岗时刻已到。场景据此让人出来干活 */
   readonly working: boolean
+  /** 现在在不在这一座的工作时段里：工人出没 / 采集动作按它，不跟全村作息 */
+  readonly workNow: boolean
   /** 建成的伐木场带采集读值；别的建筑没有 */
   readonly harvest?: HarvestView
   /** 建成的种植园带田与库存读值 */
@@ -511,6 +515,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             progress: progressAt(site, time.seconds),
             working:
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
+            workNow: isWorkHour(clock.hours, workHoursOf(site.building)),
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
             ...(farm === undefined
               ? {}

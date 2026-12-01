@@ -131,6 +131,10 @@
       },
       "VILLAGER_DAY_START_HOUR": 8,
       "VILLAGER_DAY_END_HOUR": 18,
+      "DEFAULT_WORK_HOURS": {
+        "start": 8,
+        "end": 18
+      },
       "VILLAGER_TILE_GAME_SECONDS": 900,
       "VILLAGER_WORK_WALK_MULTIPLIER": 2,
       "VILLAGER_CART_WALK_MULTIPLIER": 1.5,
@@ -145,13 +149,13 @@
       "EXPERIENCE_STARVE_HOURS": 6,
       "EXPERIENCE_UPKEEP_HOURS": 12,
       "GATHER_CAPACITY": 100,
-      "LUMBER_GATHER_GAME_SECONDS_DAY": 3600,
-      "LUMBER_GATHER_GAME_SECONDS_NIGHT": 7200,
+      "LUMBER_GATHER_GAME_SECONDS_WORK": 3600,
+      "LUMBER_GATHER_GAME_SECONDS_IDLE": 7200,
       "GATHER_BUBBLE_POINTS": 4,
-      "QUARRY_GATHER_GAME_SECONDS_DAY": 7200,
-      "QUARRY_GATHER_GAME_SECONDS_NIGHT": 14400,
-      "FISHERY_GATHER_GAME_SECONDS_DAY": 3600,
-      "FISHERY_GATHER_GAME_SECONDS_NIGHT": 7200,
+      "QUARRY_GATHER_GAME_SECONDS_WORK": 7200,
+      "QUARRY_GATHER_GAME_SECONDS_IDLE": 14400,
+      "FISHERY_GATHER_GAME_SECONDS_WORK": 3600,
+      "FISHERY_GATHER_GAME_SECONDS_IDLE": 7200,
       "BERRY_GROW_GAME_SECONDS": 64800,
       "BERRY_SPROUT_GAME_SECONDS": 21600,
       "BERRY_YIELD_MIN": 30,
@@ -632,20 +636,32 @@
       "GATHER_SPECS": {
         "lumber-camp": {
           "resource": "wood",
-          "daySeconds": 3600,
-          "nightSeconds": 7200,
+          "workHours": {
+            "start": 8,
+            "end": 18
+          },
+          "workSeconds": 3600,
+          "idleSeconds": 7200,
           "order": "nearest"
         },
         "quarry": {
           "resource": "stone",
-          "daySeconds": 7200,
-          "nightSeconds": 14400,
+          "workHours": {
+            "start": 8,
+            "end": 18
+          },
+          "workSeconds": 7200,
+          "idleSeconds": 14400,
           "order": "nearest"
         },
         "fishery": {
           "resource": "fish",
-          "daySeconds": 3600,
-          "nightSeconds": 7200,
+          "workHours": {
+            "start": 8,
+            "end": 18
+          },
+          "workSeconds": 3600,
+          "idleSeconds": 7200,
           "order": "fullest",
           "pausesWhenFrozen": true
         }

@@ -105,7 +105,7 @@ const AT: TileCoord = { col: 1, row: 0 }
 const NEXT: TileCoord = { col: 2, row: 0 }
 
 describe('伐木场采集', () => {
-  it('速率按游戏钟点分档：08:00~18:00 每小时 1 点，其余每 2 小时 1 点', () => {
+  it('速率按工作时段分档：默认 08:00~18:00 每小时 1 点，其余每 2 小时 1 点', () => {
     expect(gatherRateAt(WOOD, 7.9)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 3600)
     expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 3600)
@@ -117,6 +117,17 @@ describe('伐木场采集', () => {
     expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(1.5)
     expect(gatherPointsBetween(WOOD, 100, 100)).toBe(0)
     expect(gatherPointsBetween(WOOD, 200, 100)).toBe(0)
+  })
+
+  it('把工作时段换成夜班 20~04：同一座场在夜里按工作速度、白天按空闲速度', () => {
+    const night = { ...WOOD, workHours: { start: 20, end: 4 } }
+    expect(gatherRateAt(night, 22)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(night, 3)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(night, 12)).toBeCloseTo(1 / 7200)
+    // 一天 8 小时工作 + 16 小时空闲 = 8 + 8 点
+    expect(gatherPointsBetween(night, 0, 24 * 3600)).toBeCloseTo(16)
+    // 19:00 → 次日 05:00：工作 20~24 + 0~4 共 8 点，前后各 1 小时空闲共 1 点
+    expect(gatherPointsBetween(night, 19 * 3600, 29 * 3600)).toBeCloseTo(9)
   })
 
   it('挑最近的一格并按游戏小时累加：同距离按 row、再按 col，没变化就交回原来的世界', () => {

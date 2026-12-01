@@ -108,6 +108,8 @@ export interface SiteOnIsland {
   readonly working: boolean
   /** 生产建筑暂停 */
   readonly paused: boolean
+  /** 现在在不在这一座的工作时段里：工人出没按它 */
+  readonly workNow: boolean
 }
 
 /** 每秒报一次的调试读数 */

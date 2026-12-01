@@ -12,10 +12,9 @@ import {
   BERRY_YIELD_MIN,
   DAYS_PER_SEASON,
   GATHER_CAPACITY,
-  VILLAGER_DAY_END_HOUR,
-  VILLAGER_DAY_START_HOUR,
+  workHoursOf,
 } from '@src/game/core/balance'
-import { calendarAt, clockAt } from '@src/game/core/gameTime'
+import { calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -88,8 +87,6 @@ const FIELD_FIRST_SALT = 4639
 
 const DAY_SECONDS = 24 * 3600
 const SEASON_SECONDS = DAYS_PER_SEASON * DAY_SECONDS
-const WORK_START = VILLAGER_DAY_START_HOUR * 3600
-const WORK_END = VILLAGER_DAY_END_HOUR * 3600
 
 /** 这一格田现在处在哪一茬；没种过交回 null */
 export function fieldStageOf(field: FarmField): CropStage | null {
@@ -190,14 +187,6 @@ function nextSeasonSwitch(seconds: number): number {
   return (Math.floor(seconds / SEASON_SECONDS) + 1) * SEASON_SECONDS
 }
 
-function nextWorkSwitch(seconds: number): number {
-  const day = Math.floor(seconds / DAY_SECONDS) * DAY_SECONDS
-  const ofDay = seconds - day
-  if (ofDay < WORK_START) return day + WORK_START
-  if (ofDay < WORK_END) return day + WORK_END
-  return day + DAY_SECONDS + WORK_START
-}
-
 /** `from → to` 里不在冬天的秒数：冬天不生长 */
 export function activeFarmSecondsBetween(from: number, to: number): number {
   if (!(to > from)) return 0
@@ -211,25 +200,23 @@ export function activeFarmSecondsBetween(from: number, to: number): number {
   return seconds
 }
 
-/** `from → to` 里既不在冬天、又在 08:00~18:00 的秒数 */
+/** `from → to` 里既不在冬天、又在种植园工作时段内的秒数 */
 export function farmWorkSecondsBetween(from: number, to: number): number {
   if (!(to > from)) return 0
+  const workHours = workHoursOf('plantation')
   let cursor = from
   let seconds = 0
   while (cursor < to) {
-    const end = Math.min(to, nextWorkSwitch(cursor), nextSeasonSwitch(cursor))
-    if (!winterAt(cursor) && clockAt(cursor).hours >= VILLAGER_DAY_START_HOUR && clockAt(cursor).hours < VILLAGER_DAY_END_HOUR) {
-      seconds += end - cursor
-    }
+    const end = Math.min(to, nextSeasonSwitch(cursor))
+    if (!winterAt(cursor)) seconds += workSecondsBetween(cursor, end, workHours)
     cursor = end
   }
   return seconds
 }
 
-/** 工作时段内：08:00 整到 18:00 整 */
+/** 种植园的工作时段内 */
 function workTime(seconds: number): boolean {
-  const hours = clockAt(seconds).hours
-  return hours >= VILLAGER_DAY_START_HOUR && hours < VILLAGER_DAY_END_HOUR
+  return isWorkHour(clockAt(seconds).hours, workHoursOf('plantation'))
 }
 
 /** 新建一座种植园：不是冬天就先随机种一格；冬天先空着，等春天 */

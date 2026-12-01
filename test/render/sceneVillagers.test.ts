@@ -530,3 +530,61 @@ describe('sceneVillagers 载入', () => {
     expect(Math.hypot(group.position.x - home.x, group.position.z - home.z)).toBeLessThan(1.2)
   })
 })
+
+describe('sceneVillagers 工作时段', () => {
+  it('工人进出看自己那座场的 workNow，不看全村作息', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      startSeconds: 8 * 3600,
+      seed: 1,
+      resources: { wood: 100, stone: 20, food: 100, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const warehouseSpot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('warehouse', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'warehouse', coord: warehouseSpot }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+      world.tick()
+    }
+    const warehouseOf = () => world.view().sites.find((site) => site.building === 'warehouse')!
+    jumpTo(warehouseOf().startedAt! + totalGameSecondsOf('warehouse'))
+
+    const view = world.view()
+    expect(view.villagersOut).toBe(true)
+    const layer = createVillagerLayer({
+      scene: new Scene(),
+      sceneTint: createSceneTint(),
+      tiles,
+    })
+    const crew = [...view.villagers].sort((a, b) => a.id - b.id)
+    const worker = crew.find(
+      (villager) => villager.workplace !== null && sameCoord(villager.workplace, warehouseSpot),
+    )!
+    const groupOf = () => layer.villagerGroups()[crew.findIndex((villager) => villager.id === worker.id)]!
+    const sitesWith = (workNow: boolean) =>
+      view.sites.map((site) => (site.building === 'warehouse' ? { ...site, workNow } : site))
+
+    // 白天、但这座场不在工作时段：收工进屋
+    layer.setVillagers(view.villagers, view.villageSpots, true, sitesWith(false))
+    layer.advance(5)
+    expect(groupOf().visible).toBe(false)
+
+    // 夜里、但这座场还在工作时段：照样在外面待机
+    layer.setVillagers(view.villagers, view.villageSpots, false, sitesWith(true))
+    expect(groupOf().visible).toBe(true)
+  })
+})

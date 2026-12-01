@@ -2,7 +2,7 @@
  * 生产建筑的采集：在服务范围里挑一格目标，按钟点速率往里加产量，采完一格就换下一格。
  *
  * 伐木场 / 采石场 / 渔场共用一个循环，差别只在 `GATHER_SPECS` 里那份规格：
- * 采什么资源、挑哪一格（近的 / 最多的）、这一格有多少点、白夜速率、采完怎么改世界。
+ * 采什么资源、挑哪一格（近的 / 最多的）、这一格有多少点、工作 / 空闲速率、采完怎么改世界。
  *
  * 全是纯函数：世界系统每帧把新的「场子状态 / 格子表 / 树石 / 鱼」一起交进来，
  * 再把变了的那几份写回去。时间按游戏时钟分档，跨档时分段累加。
@@ -10,21 +10,21 @@
 import {
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
-  FISHERY_GATHER_GAME_SECONDS_DAY,
-  FISHERY_GATHER_GAME_SECONDS_NIGHT,
+  FISHERY_GATHER_GAME_SECONDS_IDLE,
+  FISHERY_GATHER_GAME_SECONDS_WORK,
   GATHER_CAPACITY,
-  LUMBER_GATHER_GAME_SECONDS_DAY,
-  LUMBER_GATHER_GAME_SECONDS_NIGHT,
-  QUARRY_GATHER_GAME_SECONDS_DAY,
-  QUARRY_GATHER_GAME_SECONDS_NIGHT,
-  VILLAGER_DAY_END_HOUR,
-  VILLAGER_DAY_START_HOUR,
+  LUMBER_GATHER_GAME_SECONDS_IDLE,
+  LUMBER_GATHER_GAME_SECONDS_WORK,
+  QUARRY_GATHER_GAME_SECONDS_IDLE,
+  QUARRY_GATHER_GAME_SECONDS_WORK,
+  workHoursOf,
+  type WorkHours,
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import { coverageCells } from '@src/game/core/hex/coverage'
 import { emptiedFish, type FishStock } from '@src/game/core/hex/fish'
 import { hexDistance, tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { calendarAt, clockAt } from '@src/game/core/gameTime'
+import { calendarAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 import {
   tileStoneOf,
   tileWoodOf,
@@ -66,9 +66,11 @@ export interface GatherWorld {
 export interface GatherSpec {
   /** 采出来的是哪种资源 */
   readonly resource: ResourceKind
-  /** 白天 / 夜里各多少游戏秒 1 点 */
-  readonly daySeconds: number
-  readonly nightSeconds: number
+  /** 工作时段：这一段按 `workSeconds` 速度采，其余按 `idleSeconds` */
+  readonly workHours: WorkHours
+  /** 工作时段 / 非工作时段各多少游戏秒 1 点 */
+  readonly workSeconds: number
+  readonly idleSeconds: number
   /** 挑哪一格：`nearest` 由近到远（木 / 石）、`fullest` 剩得最多（鱼） */
   readonly order: 'nearest' | 'fullest'
   /** 冬天湖面冻住时停产：只有渔场写 true */
@@ -90,8 +92,9 @@ export function fishOf(world: GatherWorld, coord: TileCoord): number {
 export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec>>> = {
   'lumber-camp': {
     resource: 'wood',
-    daySeconds: LUMBER_GATHER_GAME_SECONDS_DAY,
-    nightSeconds: LUMBER_GATHER_GAME_SECONDS_NIGHT,
+    workHours: workHoursOf('lumber-camp'),
+    workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
     order: 'nearest',
     isTarget: (world, coord) => isForestElement(world.tiles.get(coord)?.element),
     amountOf: (world, coord) => tileWoodOf(world.props, coord),
@@ -103,8 +106,9 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
   },
   quarry: {
     resource: 'stone',
-    daySeconds: QUARRY_GATHER_GAME_SECONDS_DAY,
-    nightSeconds: QUARRY_GATHER_GAME_SECONDS_NIGHT,
+    workHours: workHoursOf('quarry'),
+    workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE,
     order: 'nearest',
     isTarget: (world, coord) => isStoneElement(world.tiles.get(coord)?.element),
     amountOf: (world, coord) => tileStoneOf(world.props, coord),
@@ -116,8 +120,9 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
   },
   fishery: {
     resource: 'fish',
-    daySeconds: FISHERY_GATHER_GAME_SECONDS_DAY,
-    nightSeconds: FISHERY_GATHER_GAME_SECONDS_NIGHT,
+    workHours: workHoursOf('fishery'),
+    workSeconds: FISHERY_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: FISHERY_GATHER_GAME_SECONDS_IDLE,
     order: 'fullest',
     pausesWhenFrozen: true,
     // 湖本身一直都在，捞空的只是鱼少到 0，恢复后又进候选；冻住时挑不到目标
@@ -139,10 +144,9 @@ export interface HarvestStep {
   readonly world: GatherWorld
 }
 
-/** 这个钟点下每游戏秒采多少点：白天 1 份 / 夜里 1 份 */
+/** 这个钟点下每游戏秒采多少点：工作时段按工作速度、其余按空闲速度 */
 export function gatherRateAt(spec: GatherSpec, hours: number): number {
-  const day = hours >= VILLAGER_DAY_START_HOUR && hours < VILLAGER_DAY_END_HOUR
-  return 1 / (day ? spec.daySeconds : spec.nightSeconds)
+  return 1 / (isWorkHour(hours, spec.workHours) ? spec.workSeconds : spec.idleSeconds)
 }
 
 /** 下一次换季的绝对游戏秒 */
@@ -151,19 +155,8 @@ function nextSeasonSwitch(seconds: number): number {
   return (Math.floor(seconds / season) + 1) * season
 }
 
-/** 下一次换档（08:00 / 18:00）的绝对游戏秒 */
-function nextRateSwitch(seconds: number): number {
-  const day = Math.floor(seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
-  const ofDay = seconds - day
-  const dayStart = VILLAGER_DAY_START_HOUR * 3600
-  const dayEnd = VILLAGER_DAY_END_HOUR * 3600
-  if (ofDay < dayStart) return day + dayStart
-  if (ofDay < dayEnd) return day + dayEnd
-  return day + DAY_GAME_SECONDS + dayStart
-}
-
 /**
- * 从 `from` 到 `to` 采到多少点：跨 08:00 / 18:00 时分段按各自速率算；
+ * 从 `from` 到 `to` 采到多少点：工作 / 非工作时段按各自速率累加；
  * 会停产的场子跨换季时把冬天那几段跳过。
  */
 export function gatherPointsBetween(spec: GatherSpec, from: number, to: number): number {
@@ -171,10 +164,13 @@ export function gatherPointsBetween(spec: GatherSpec, from: number, to: number):
   let cursor = from
   let points = 0
   while (cursor < to) {
-    const end = Math.min(to, nextRateSwitch(cursor), nextSeasonSwitch(cursor))
+    const end = Math.min(to, nextSeasonSwitch(cursor))
     const frozen =
       spec.pausesWhenFrozen === true && isFrozenSeason(calendarAt(cursor).season)
-    if (!frozen) points += (end - cursor) * gatherRateAt(spec, clockAt(cursor).hours)
+    if (!frozen) {
+      const work = workSecondsBetween(cursor, end, spec.workHours)
+      points += work / spec.workSeconds + (end - cursor - work) / spec.idleSeconds
+    }
     cursor = end
   }
   return points

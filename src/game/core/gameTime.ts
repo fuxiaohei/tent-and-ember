@@ -8,6 +8,7 @@ import {
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
   GAME_SECONDS_PER_REAL_SECOND,
+  type WorkHours,
 } from '@src/game/core/balance'
 import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
 
@@ -68,4 +69,34 @@ export function clockAt(totalGameSeconds: number): GameClock {
     hours: Math.floor(clockSeconds / 3600),
     minutes: (clockSeconds % 3600) / 60,
   }
+}
+
+/** `hours` 这一整点在不在工作时段里（区间左闭右开；`start > end` 跨零点） */
+export function isWorkHour(hours: number, workHours: WorkHours): boolean {
+  const { start, end } = workHours
+  if (start === end) return false
+  return start < end ? hours >= start && hours < end : hours >= start || hours < end
+}
+
+/** `from → to` 里落在工作时段内的游戏秒数：跨零点、跨天都按每天那几段累加 */
+export function workSecondsBetween(from: number, to: number, workHours: WorkHours): number {
+  if (!(to > from)) return 0
+  const { start, end } = workHours
+  if (start === end) return 0
+  const spans: readonly (readonly [number, number])[] =
+    start < end
+      ? [[start * 3600, end * 3600]]
+      : [[start * 3600, DAY_GAME_SECONDS], [0, end * 3600]]
+  let seconds = 0
+  const firstDay = Math.floor(from / DAY_GAME_SECONDS)
+  const lastDay = Math.floor(to / DAY_GAME_SECONDS)
+  for (let day = firstDay; day <= lastDay; day++) {
+    const base = day * DAY_GAME_SECONDS
+    for (const [spanStart, spanEnd] of spans) {
+      const begin = Math.max(from, base + spanStart)
+      const finish = Math.min(to, base + spanEnd)
+      if (finish > begin) seconds += finish - begin
+    }
+  }
+  return seconds
 }

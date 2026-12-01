@@ -12,6 +12,7 @@ import {
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WINTER_MEAL_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
+  workHoursOf,
 } from '@src/game/core/balance'
 import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
 import { addExperience, settleExperienceHour } from '@src/game/core/experience'
@@ -27,7 +28,7 @@ import {
   storageCapacityOf,
 } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
-import { advanceGameSeconds, calendarAt, clockAt } from '@src/game/core/gameTime'
+import { advanceGameSeconds, calendarAt, clockAt, isWorkHour } from '@src/game/core/gameTime'
 import {
   pickStoreForCart,
   RESOURCE_TREND_GAME_SECONDS,
@@ -61,12 +62,7 @@ import {
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
-import {
-  idleVillagers,
-  villagersAt,
-  villagersOutAt,
-  type Villager,
-} from '@src/game/core/villagers'
+import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
 import {
   Carts,
   Consumption,
@@ -671,8 +667,8 @@ export const deliverResources = System(
     }
 
     const mapSeed = resources.grid.get().seed
-    const out = villagersOutAt(clockAt(now).hours)
-    if (options.length > 0 && out) {
+    const hours = clockAt(now).hours
+    if (options.length > 0) {
       const roads = resources.roads.get()
       const tiles = resources.tiles.get()
       // 发车候选：两族混在一起按随机序先到先得；空位把在途车的货预留掉，
@@ -687,8 +683,9 @@ export const deliverResources = System(
         if (site === undefined) continue
         const spec = GATHER_SPECS[site.building]
         if (spec === undefined) continue
-        // 暂停 / 没工人：不再发新车；已经在路上的照常送完
+        // 暂停 / 没工人 / 不在工作时段：不再发新车；已经在路上的照常送完
         if (site.paused || site.workers.length === 0) continue
+        if (!isWorkHour(hours, workHoursOf(site.building))) continue
         // 发车门槛在 CART_LOAD..CART_LOAD+2 里随机挑；存量攒过头就直接发
         if (harvest.stored < (harvest.sendAt ?? CART_LOAD)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
@@ -702,6 +699,7 @@ export const deliverResources = System(
       for (const farm of nextFarms) {
         const site = sites.find((entry) => sameCoord(entry.coord, farm.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
+        if (!isWorkHour(hours, workHoursOf(site.building))) continue
         if (farm.stored < (farm.sendAt ?? CART_LOAD)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
         candidates.push({

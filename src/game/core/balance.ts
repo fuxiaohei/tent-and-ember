@@ -36,6 +36,15 @@ export const START_GAME_SECONDS = 8 * 3600
 export const VILLAGERS_PER_HOME = 4
 
 /**
+ * 工作时段：游戏小时，左闭右开。`start > end` 表示跨零点（如 20~4），
+ * `start === end` 表示不工作。
+ */
+export interface WorkHours {
+  readonly start: number
+  readonly end: number
+}
+
+/**
  * 每座建筑的建造参数：地基 / 骨架各一段的时长、服务半径、动工所需工人。
  * 加一座建筑只改这一行；没写的字段 = 没有服务范围 / 不需要工人。
  */
@@ -51,6 +60,8 @@ export interface BuildSpec {
   readonly housing?: number
   /** 建造时一次性扣掉的资源；没写的建筑免费 */
   readonly cost?: Readonly<Partial<Record<ResourceKind, number>>>
+  /** 建成后的工作时段；没写 = `DEFAULT_WORK_HOURS` */
+  readonly workHours?: WorkHours
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
@@ -153,6 +164,17 @@ export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs
 export const VILLAGER_DAY_START_HOUR = 8
 export const VILLAGER_DAY_END_HOUR = 18
 
+/** 默认工作时段：没单独配 `BuildSpec.workHours` 的建筑跟全村作息走 */
+export const DEFAULT_WORK_HOURS: WorkHours = {
+  start: VILLAGER_DAY_START_HOUR,
+  end: VILLAGER_DAY_END_HOUR,
+}
+
+/** 这座建筑的工作时段：没单独配就用默认 */
+export function workHoursOf(building: PlaceableBuilding): WorkHours {
+  return BUILD_SPECS[building].workHours ?? DEFAULT_WORK_HOURS
+}
+
 /**
  * 村民走一格要多少游戏秒：15 游戏分钟（1× 下 1.5 现实秒）。
  * 世界的到岗时间与场景的走路时长都从这一个数换算。
@@ -202,30 +224,30 @@ export const EXPERIENCE_UPKEEP_HOURS = 12
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */
 export const GATHER_CAPACITY = 100
 
-/** 白天（08:00~18:00）采 1 点木头要多少游戏秒：1 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_DAY = 60 * 60
+/** 工作时段里采 1 点木头要多少游戏秒：1 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_WORK = 60 * 60
 
-/** 夜里采 1 点木头要多少游戏秒：2 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+/** 非工作时段里采 1 点木头要多少游戏秒：2 游戏小时 */
+export const LUMBER_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
 
 /** 每采到这么多点弹一次「+4」 */
 export const GATHER_BUBBLE_POINTS = 4
 
 // —— 采石场采集（速率是伐木场的一半） ——
 
-/** 白天（08:00~18:00）采 1 点石头要多少游戏秒：2 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_DAY = 2 * 60 * 60
+/** 工作时段里采 1 点石头要多少游戏秒：2 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_WORK = 2 * 60 * 60
 
-/** 夜里采 1 点石头要多少游戏秒：4 游戏小时 */
-export const QUARRY_GATHER_GAME_SECONDS_NIGHT = 4 * 60 * 60
+/** 非工作时段里采 1 点石头要多少游戏秒：4 游戏小时 */
+export const QUARRY_GATHER_GAME_SECONDS_IDLE = 4 * 60 * 60
 
 // —— 渔场捕捞（鱼自己会恢复，速率与伐木场相同） ——
 
-/** 白天（08:00~18:00）捞 1 点鱼要多少游戏秒：1 游戏小时 */
-export const FISHERY_GATHER_GAME_SECONDS_DAY = 60 * 60
+/** 工作时段里捞 1 点鱼要多少游戏秒：1 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_WORK = 60 * 60
 
-/** 夜里捞 1 点鱼要多少游戏秒：2 游戏小时 */
-export const FISHERY_GATHER_GAME_SECONDS_NIGHT = 2 * 60 * 60
+/** 非工作时段里捞 1 点鱼要多少游戏秒：2 游戏小时 */
+export const FISHERY_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
 
 // —— 种植园莓果田 ——
 
