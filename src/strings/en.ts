@@ -175,9 +175,9 @@ export const en = {
     /** 日历读数，如 "Spring D1/5 · Y1" */
     calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
       `${season} D${day}/${daysPerSeason} · Y${year}`,
-    /** 暂停 / 继续 */
-    pause: 'Pause',
-    resume: 'Resume',
+    /** 暂停 / 继续（空格也能切） */
+    pause: 'Pause (Space)',
+    resume: 'Resume (Space)',
     /** 倍率按钮的读屏名 / tooltip，如 "Speed 2×" */
     speed: (value: number) => `Speed ${value}×`,
   },

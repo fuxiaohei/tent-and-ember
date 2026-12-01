@@ -496,8 +496,22 @@ export function HomeView(props: HomeViewProps) {
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
-      if (event.key !== 'Escape' || placing() === null || loadOpen()) return
-      cancelPlacing()
+      if (event.key === 'Escape' && placing() !== null && !loadOpen()) {
+        cancelPlacing()
+        return
+      }
+      // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
+      if (event.key !== ' ' || event.repeat || loadOpen()) return
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, button, [contenteditable]') !== null
+      ) {
+        return
+      }
+      event.preventDefault()
+      togglePause()
     }
     window.addEventListener('keydown', onKeyDown)
     onCleanup(() => {
