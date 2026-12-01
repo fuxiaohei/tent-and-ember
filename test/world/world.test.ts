@@ -8,6 +8,7 @@ import {
   EXPERIENCE_DAILY_GAIN,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
+  CART_DEPART_JITTER,
   GATHER_CAPACITY,
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
@@ -583,6 +584,71 @@ describe('游戏世界', () => {
     }
     expect(arrived).toBe(true)
     expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodAtDispatch + CART_LOAD - 1)
+  })
+
+  it('发车门槛随机：没到门槛不发车，攒过头立刻发一车 10 点并重抽门槛', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const spot = world
+      .view()
+      .grid.cells.find(
+        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
+      )!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const startedAt = world
+      .view()
+      .sites.find((site) => site.building === 'lumber-camp')!.startedAt!
+    jumpTo(startedAt + totalGameSecondsOf('lumber-camp'))
+
+    // 停在白天 10:30：发车窗口开着，也不跨整点搅吃饭结算
+    const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+    let at = dayStart + 10 * 3600 + 1800
+    if (at <= world.view().seconds) at += DAY_GAME_SECONDS
+    jumpTo(at)
+
+    const base = world.save()
+    const saved = (stored: number): GameSave => ({
+      ...base,
+      harvests: base.harvests.map((harvest) => ({ ...harvest, stored, sendAt: 12 })),
+      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+    })
+    const lumberOf = (view: ReturnType<typeof world.view>) =>
+      view.sites.find((site) => site.building === 'lumber-camp')!
+
+    // 门槛 12、存量 10：再走一小段也不发（白天每小时 1 点，攒不到 12）
+    const waiting = createGameWorld({ frame: GRID_FRAME, save: saved(10) })
+    waiting.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    waiting.tick()
+    expect(lumberOf(waiting.view()).cart).toBeUndefined()
+    expect(lumberOf(waiting.view()).harvest!.stored).toBeLessThan(12)
+
+    // 存量 15（攒过头）：立刻发一车 10 点、场里留 5，并重抽下一车门槛
+    const backlog = createGameWorld({ frame: GRID_FRAME, save: saved(15) })
+    backlog.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    backlog.tick()
+    expect(lumberOf(backlog.view()).cart?.load).toBe(CART_LOAD)
+    expect(lumberOf(backlog.view()).harvest!.stored).toBeCloseTo(5, 0)
+    const next = backlog.save().harvests.find((harvest) => sameCoord(harvest.camp, spot))!.sendAt!
+    expect(next).toBeGreaterThanOrEqual(CART_LOAD)
+    expect(next).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
   })
 
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {

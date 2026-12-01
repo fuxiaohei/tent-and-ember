@@ -1,10 +1,11 @@
-import { CART_LOAD } from '@src/game/core/balance'
+import { CART_DEPART_JITTER, CART_LOAD } from '@src/game/core/balance'
 import { describe, expect, it } from 'vitest'
 import {
   VILLAGER_CART_WALK_MULTIPLIER,
   VILLAGER_TILE_GAME_SECONDS,
 } from '@src/game/core/balance'
 import {
+  cartDepartThreshold,
   cartProgressAt,
   cartTravelSeconds,
   pickStoreForCart,
@@ -55,6 +56,21 @@ describe('生产建筑送车', () => {
     )
     expect(cartProgressAt(progressTrip, progressTrip.backAt - 1)?.returning).toBe(true)
     expect(cartProgressAt(progressTrip, progressTrip.backAt + 1)).toBeNull()
+  })
+
+  it('发车门槛在 CART_LOAD..+2 里随机挑：同一局同一场同一时刻同值，不同场各抽各的', () => {
+    const at = 3600
+    const first = cartDepartThreshold(20261113, at, CAMP)
+    expect(first).toBeGreaterThanOrEqual(CART_LOAD)
+    expect(first).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
+    expect(cartDepartThreshold(20261113, at, CAMP)).toBe(first)
+    // 不同场 / 不同时刻各自抽，不会全场锁成同一个门槛
+    const rolls = new Set<number>()
+    for (let i = 0; i < 50; i++) {
+      rolls.add(cartDepartThreshold(20261113, at + i, CAMP))
+      rolls.add(cartDepartThreshold(20261113, at, { col: CAMP.col + i, row: CAMP.row }))
+    }
+    expect(rolls.size).toBeGreaterThan(1)
   })
 
   it('挑仓储：最近的且还装得下一车；一样近按传入顺序，全满不发车', () => {

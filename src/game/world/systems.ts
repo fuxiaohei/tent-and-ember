@@ -32,6 +32,7 @@ import {
   pickStoreForCart,
   RESOURCE_TREND_GAME_SECONDS,
   startCartTrip,
+  cartDepartThreshold,
   type CartTrip,
   type StoreOption,
 } from '@src/game/core/hex/delivery'
@@ -568,6 +569,7 @@ export const deliverResources = System(
       storage: writeResource(Storage),
       roads: readResource(Roads),
       tiles: readResource(Tiles),
+      grid: readResource(Grid),
       time: readResource(Time),
     },
   },
@@ -666,6 +668,7 @@ export const deliverResources = System(
       options.push({ coord: site.coord, capacity, total: storageTotal(stock) })
     }
 
+    const mapSeed = resources.grid.get().seed
     const out = villagersOutAt(clockAt(now).hours)
     if (options.length > 0 && out) {
       const roads = resources.roads.get()
@@ -677,7 +680,9 @@ export const deliverResources = System(
         if (spec === undefined) continue
         // 暂停 / 没工人：不再发新车；已经在路上的照常送完
         if (site.paused || site.workers.length === 0) continue
-        if (harvest.stored < CART_LOAD) continue
+        // 发车门槛在 CART_LOAD..CART_LOAD+2 里随机挑；存量攒过头就直接发
+        const sendAt = harvest.sendAt ?? CART_LOAD
+        if (harvest.stored < sendAt) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
         // 渔场立在水上：运距按岸边那格算
         const from = accessTileOf(harvest.camp, site.building, tiles)
@@ -694,7 +699,11 @@ export const deliverResources = System(
         ]
         nextHarvests = nextHarvests.map((state) =>
           sameCoord(state.camp, harvest.camp)
-            ? { ...state, stored: state.stored - CART_LOAD }
+            ? {
+                ...state,
+                stored: state.stored - CART_LOAD,
+                sendAt: cartDepartThreshold(mapSeed, now, harvest.camp),
+              }
             : state,
         )
         cartsChanged = true
@@ -709,7 +718,8 @@ export const deliverResources = System(
       for (const farm of nextFarms) {
         const site = sites.find((entry) => sameCoord(entry.coord, farm.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
-        if (farm.stored < CART_LOAD) continue
+        const sendAt = farm.sendAt ?? CART_LOAD
+        if (farm.stored < sendAt) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
         const from = accessTileOf(farm.coord, 'plantation', tiles)
         const dest = pickStoreForCart(options, CART_LOAD, (to) => {
@@ -725,7 +735,11 @@ export const deliverResources = System(
         ]
         nextFarms = nextFarms.map((state) =>
           sameCoord(state.coord, farm.coord)
-            ? { ...state, stored: state.stored - CART_LOAD }
+            ? {
+                ...state,
+                stored: state.stored - CART_LOAD,
+                sendAt: cartDepartThreshold(mapSeed, now, farm.coord),
+              }
             : state,
         )
         cartsChanged = true

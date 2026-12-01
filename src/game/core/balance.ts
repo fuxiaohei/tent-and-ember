@@ -246,3 +246,6 @@ export const BERRY_HARVEST_PER_HOUR = 4
 
 /** 一车装多少点：场子存够这么多就派车送去仓储（四座生产建筑共用） */
 export const CART_LOAD = 10
+
+/** 发车门槛的抖动：门槛在 CART_LOAD..CART_LOAD+2 里随机挑，一车仍装 CART_LOAD */
+export const CART_DEPART_JITTER = 2

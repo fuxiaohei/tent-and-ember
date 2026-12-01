@@ -56,6 +56,8 @@ export interface PlantationFarm {
   readonly plantSeq: number
   /** 种植园库存（食物） */
   readonly stored: number
+  /** 下一次发车的门槛（CART_LOAD..CART_LOAD+2 里挑）；旧档没有这个字段，按 CART_LOAD 读 */
+  readonly sendAt?: number
   /** 到了种下一格的时刻，但可能还没找到可种的格子 */
   readonly pendingPlant: boolean
   readonly harvest: FarmHarvest | null

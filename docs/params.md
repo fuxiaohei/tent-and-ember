@@ -61,6 +61,7 @@
 | `BERRY_YIELD_MAX` | `60` |
 | `BERRY_HARVEST_PER_HOUR` | `4` |
 | `CART_LOAD` | `10` |
+| `CART_DEPART_JITTER` | `2` |
 
 ## `core/gameTime`
 
@@ -291,3 +292,4 @@
 | 参数 | 值 |
 | --- | --- |
 | `RESOURCE_TREND_GAME_SECONDS` | `3600` |
+| `CART_DEPART_SEED_SALT` | `5291` |
