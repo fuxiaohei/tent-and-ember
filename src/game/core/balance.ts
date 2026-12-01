@@ -54,14 +54,14 @@ export interface BuildSpec {
 }
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
-  'base-camp': { stageGameSeconds: 10 * 60, storage: 400, housing: VILLAGERS_PER_HOME },
+  'base-camp': { stageGameSeconds: 10 * 60, storage: 600, housing: VILLAGERS_PER_HOME },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
   warehouse: {
     stageGameSeconds: 30 * 60,
     jobs: 1,
-    storage: 600,
+    storage: 1000,
     cost: { wood: 50, stone: 10 },
   },
   plantation: {
@@ -137,7 +137,7 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
 /** 开局存量：木头 / 石头 / 食物 / 鱼 */
-export const DEFAULT_RESOURCES: ResourceStock = { wood: 40, stone: 0, food: 100, fish: 0 }
+export const DEFAULT_RESOURCES: ResourceStock = { wood: 50, stone: 0, food: 100, fish: 0 }
 
 /** 人口栏的三个数：人口 / 已上工 / 岗位 */
 export interface PopulationCount {

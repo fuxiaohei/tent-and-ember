@@ -106,7 +106,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 建造动画：建造中抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（粒子池 `render/confetti.ts`，暂停也播完）；触发都在 `applySites` 的 diff 里（动工 / 建成），进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
-- 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。仓库要 1 个岗位、自己存 600 点；工人建成后白天站在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗。
+- 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。仓库要 1 个岗位、自己存 1000 点；工人建成后白天站在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。

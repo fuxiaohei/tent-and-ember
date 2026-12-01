@@ -10,7 +10,7 @@
       "BUILD_SPECS": {
         "base-camp": {
           "stageGameSeconds": 600,
-          "storage": 400,
+          "storage": 600,
           "housing": 4
         },
         "lumber-camp": {
@@ -40,7 +40,7 @@
         "warehouse": {
           "stageGameSeconds": 1800,
           "jobs": 1,
-          "storage": 600,
+          "storage": 1000,
           "cost": {
             "wood": 50,
             "stone": 10
@@ -119,7 +119,7 @@
       },
       "FISH_RECOVER_GAME_SECONDS": 7200,
       "DEFAULT_RESOURCES": {
-        "wood": 40,
+        "wood": 50,
         "stone": 0,
         "food": 100,
         "fish": 0

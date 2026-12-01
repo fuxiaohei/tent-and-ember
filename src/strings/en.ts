@@ -280,7 +280,7 @@ export const en = {
     inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: 'Inventory',
-    /** 仓储读值，如 "120/400" */
+    /** 仓储读值，如 "120/600" */
     storageValue: (total: string, capacity: string) => `${total}/${capacity}`,
     /** 仓储明细的读屏名 */
     storageAria: (name: string, value: string) => `${name}: ${value}`,

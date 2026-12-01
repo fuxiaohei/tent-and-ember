@@ -683,7 +683,7 @@ describe('游戏世界', () => {
     world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
 
-    // 连放两座伐木场（开局 40 木正好付两座 20）；间隔规则会自动隔开
+    // 连放两座伐木场（开局 50 木正好付两座 20）；间隔规则会自动隔开
     for (let i = 0; i < 2; i++) {
       const spot = world
         .view()
@@ -790,8 +790,8 @@ describe('游戏世界', () => {
     expect(siteOf('warehouse').stage).toBe('finished')
     const warehouseStore = () =>
       world.view().stores.find((store) => sameCoord(store.coord, warehouseSpot))!
-    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 600, total: 0 })
-    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(400)
+    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 1000, total: 0 })
+    expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(600)
 
     // 攒满一车：目的地是离伐木场最近的仓库，不是远处的营地
     const lumberOf = () =>
@@ -1430,9 +1430,9 @@ describe('游戏世界', () => {
       )!
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
     world.tick()
-    // 默认 40 木，伐木场扣 20
+    // 默认 50 木，伐木场扣 20
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(20)
+    expect(world.view().storage.wood).toBe(30)
 
     // 采石场 40 木：不够就不落，资源原样
     const quarrySpot = world
@@ -1443,7 +1443,7 @@ describe('游戏世界', () => {
     world.input.place = { building: 'quarry', coord: quarrySpot }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(20)
+    expect(world.view().storage.wood).toBe(30)
   })
 
   it('仓库要木 50 + 石 10：两种都够才落地，落地各扣', () => {
