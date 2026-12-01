@@ -8,12 +8,13 @@
  * 树按片生长（草地 / 草甸要邻居才起头），单格图长不出疏林，所以样张必须有一圈邻居；
  * 疏林 / 密林用哪一个种子由 `findCoverSeed` 找出来，同一份代码跑出来永远是同一张样张。
  *
- * 建筑样张不是生成的：它们是手作模型，这里只登记叫什么、落在哪种地形上，
+ * 建筑样张不是生成的：它们是手作模型，这里只登记叫什么、落在哪种地形上、展示哪几档工地阶段。
  * 造型在 `game/models/buildings/`。
  *
  * 只产出数据，不依赖 three / DOM。
  */
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import type { SiteStage } from '@src/game/core/construction'
 import { buildRocks, type RockPlacement } from '@src/game/core/hex/rocks'
 import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
@@ -60,11 +61,13 @@ export type BuildingId =
   | 'plantation'
   | 'residence'
 
-/** 一张建筑样张：手作模型，只登记名字与脚下地形 */
+/** 一张建筑样张：手作模型，只登记名字、脚下地形与展示哪几档 */
 export interface BuildingSpecimen {
   readonly kind: 'building'
   readonly id: BuildingId
   readonly terrain: Terrain
+  /** 展示哪几档工地阶段：没给就是三档全出（大营两格一体起，没有地基那档） */
+  readonly stages?: readonly SiteStage[]
 }
 
 /**
@@ -205,7 +208,7 @@ export function buildAssetGroups(): AssetGroup[] {
 export function buildBuildingSpecimens(): BuildingSpecimen[] {
   return [
     { kind: 'building', id: 'base-camp', terrain: 'grass' },
-    { kind: 'building', id: 'grand-camp', terrain: 'grass' },
+    { kind: 'building', id: 'grand-camp', terrain: 'grass', stages: ['construction', 'finished'] },
     { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
     { kind: 'building', id: 'warehouse', terrain: 'meadow' },
     { kind: 'building', id: 'quarry', terrain: 'gravel' },

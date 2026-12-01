@@ -91,6 +91,12 @@ export function AssetsView() {
     finished: IconTent,
   }
 
+  /** 当前样张展示哪几档工地阶段：没登记的建筑三档全出 */
+  const stageList = (): readonly SiteStage[] => {
+    const specimen = current()
+    return specimen.kind === 'building' ? (specimen.stages ?? SITE_STAGES) : SITE_STAGES
+  }
+
   /** 田地的四茬各一个图标 */
   const CROP_ICONS: Record<CropStage, Component<IconProps>> = {
     sown: IconSeed,
@@ -224,6 +230,12 @@ export function AssetsView() {
     for (const handle of handles) handle?.setSpecimen(specimen)
   })
 
+  // 手里的阶段这一件不支持（比如大营没有地基）：落回这一件的第一档
+  createEffect(() => {
+    const list = stageList()
+    if (!list.includes(stage())) setStage(list[0]!)
+  })
+
   // 季节：四个格子一起换（地面与树色重建）
   createEffect(() => {
     const value = season()
@@ -281,7 +293,7 @@ export function AssetsView() {
           {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现 */}
           <Show when={current().kind === 'building'}>
             <div class="assets_stage" role="group" aria-label={strings.assets.stage.label}>
-              <For each={SITE_STAGES}>
+              <For each={stageList()}>
                 {(value) => {
                   const Icon = STAGE_ICONS[value]
                   return (
