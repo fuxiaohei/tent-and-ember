@@ -167,7 +167,7 @@ describe('游戏世界', () => {
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
   })
 
-  it('冬天餐点扣木材、食物按 8 小时 1 点吃', () => {
+  it('冬天餐点扣木材、食物与柴火都按 8 小时 1 点', () => {
     const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
       frame: GRID_FRAME,
@@ -187,9 +187,9 @@ describe('游戏世界', () => {
       (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
     expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
-    expect(world.view().meal.wood).toBeCloseTo(4 / 6)
-    // 柴火 8/3 + 维护费 4×1/24
-    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 8 / 3 - 4 / 24)
+    expect(world.view().meal.wood).toBeCloseTo(4 / 8)
+    // 柴火 4 人 × 4 小时 × 1/8 + 维护费 4×1/24
+    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 2 - 4 / 24)
     // 冬天每 8 小时 1 点：4 人 × 1/8 = 每小时 0.5 点，09~12 共 2 点
     expect(world.view().meal.food).toBeCloseTo(1 / 2)
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)

@@ -171,8 +171,8 @@ export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 /** 冬天每人吃 1 点食物的间隔：8 小时 */
 export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 8 * 3600
 
-/** 冬天每人烧 1 点木柴的间隔：6 小时，与吃饭分开，吃饭变慢它不变 */
-export const VILLAGER_FUEL_GAME_SECONDS = 6 * 3600
+/** 冬天每人烧 1 点木柴的间隔：8 小时，与吃饭分开算，各自调 */
+export const VILLAGER_FUEL_GAME_SECONDS = 8 * 3600
 
 /** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60

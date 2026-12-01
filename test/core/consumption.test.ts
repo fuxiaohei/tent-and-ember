@@ -63,10 +63,10 @@ describe('人口消耗', () => {
     expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 12)
   })
 
-  it('冬天食物按 1/8 份扣，柴火仍按 1/6 份', () => {
-    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 8, 1 / 6)
-    expect(winter.tally.food).toBeCloseTo(1 / 2)
-    expect(winter.tally.wood).toBeCloseTo(4 / 6)
+  it('柴火按自己那一份扣，与口粮份额无关', () => {
+    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 12, 1 / 8)
+    expect(winter.tally.food).toBeCloseTo(4 / 12)
+    expect(winter.tally.wood).toBeCloseTo(4 / 8)
   })
 
   it('维护费：木头每座 1 点，石头每两座向上取整 1 点', () => {
