@@ -16,6 +16,8 @@ import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable } from '@src/game/core/hex/reach'
+import { storageTotal } from '@src/game/core/resources'
+import type { GameSave } from '@src/game/core/save'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -974,6 +976,80 @@ describe('游戏世界', () => {
     jumpTo(world.view().seconds + 8 * 3600)
     // 这 8 小时里会吃掉一部分，只验证送货让食物栏净增
     expect(world.view().storage.food).toBeGreaterThan(foodBefore)
+  })
+
+  it('车到时仓储塞不下：剩下的退回场里，一个点都不丢', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+
+    const tiles = world.view().tiles
+    const freeAround = (cell: { col: number; row: number }): number =>
+      neighbors(cell.col, cell.row).filter(
+        (next) =>
+          isWalkable(tiles.get(next)) &&
+          !world.view().sites.some((site) => sameCoord(site.coord, next)),
+      ).length
+    const plantation = world
+      .view()
+      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+    world.input.place = { building: 'plantation', coord: plantation }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
+
+    // 停在半点：量合计的这一小段不跨整点，吃饭结算不来搅局
+    let at = Math.floor(world.view().seconds / 3600) * 3600 + 1800
+    if (at <= world.view().seconds) at += 3600
+    jumpTo(at)
+
+    // 摆好事故现场：场里存满 100、一车食物在途、营地只剩 5 点空位
+    const base = world.save()
+    const capacity = BUILD_SPECS['base-camp'].storage!
+    const room = 5
+    const saved: GameSave = {
+      ...base,
+      plantations: base.plantations.map((farm) => ({ ...farm, stored: GATHER_CAPACITY })),
+      carts: [
+        {
+          camp: base.plantations[0]!.coord,
+          dest: camp,
+          kind: 'food',
+          load: CART_LOAD,
+          departAt: at,
+          arriveAt: at + 60,
+          backAt: at + 120,
+          delivered: false,
+        },
+      ],
+      storage: { ...base.storage, camp: { wood: capacity - room, stone: 0, food: 0, fish: 0 } },
+      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+    }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    restored.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    restored.tick()
+    // 仓储进到满、退不下的半车回场存：合计和事故前一个点不差
+    const after = restored.view()
+    const farm = after.sites.find((site) => site.building === 'plantation')!.farm!
+    expect({ stores: storageTotal(after.storage), farm: farm.stored }).toEqual({
+      stores: capacity,
+      farm: GATHER_CAPACITY + CART_LOAD - room,
+    })
   })
 
   it('渔场冬天冻住停工，春天解冻接着捞', () => {

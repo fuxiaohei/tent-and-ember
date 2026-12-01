@@ -4,7 +4,6 @@
 import { System, readResource, schedule, service, writeResource } from '@src/ecs'
 import {
   CART_LOAD,
-  GATHER_CAPACITY,
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   VILLAGER_TILE_GAME_SECONDS,
@@ -632,7 +631,7 @@ export const deliverResources = System(
           )
           nextFarms = nextFarms.map((farm) =>
             sameCoord(farm.coord, trip.camp)
-              ? { ...farm, stored: Math.min(GATHER_CAPACITY, farm.stored + leftover) }
+              ? { ...farm, stored: farm.stored + leftover }
               : farm,
           )
         }
