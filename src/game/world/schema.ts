@@ -6,6 +6,7 @@
 import { Resource, Service } from '@src/ecs'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { MealTally } from '@src/game/core/consumption'
+import type { ExperienceState } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
@@ -76,6 +77,9 @@ export interface ConsumptionState {
 }
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
+
+/** 经验：涨跌状态，每日凌晨 4 点与断粮 / 欠费的小时扣都写它 */
+export const Experience = Resource<ExperienceState>()('Game/Experience')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')

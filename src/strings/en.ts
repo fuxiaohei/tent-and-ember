@@ -218,6 +218,17 @@ export const en = {
     jobsAria: (working: string, jobs: string) => `Jobs ${working} of ${jobs}`,
   },
 
+  /** 人口栏最左的经验段 */
+  experience: {
+    /** 名字 / tooltip */
+    label: 'Experience',
+    /** tooltip 读数，如 "20 / 40 · max 100" */
+    hint: (value: string, cap: string, max: string) => `${value} / ${cap} · max ${max}`,
+    /** 读屏名，如 "Experience 20 of 40, max 100" */
+    aria: (value: string, cap: string, max: string) =>
+      `Experience ${value} of ${cap}, max ${max}`,
+  },
+
   /** 人口消耗短缺提示 */
   consumption: {
     noFood: 'No food',

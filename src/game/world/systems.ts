@@ -5,6 +5,7 @@ import { System, readResource, schedule, service, writeResource } from '@src/ecs
 import {
   CART_LOAD,
   DAY_GAME_SECONDS,
+  EXPERIENCE_CAMP_GAIN,
   VILLAGER_FUEL_GAME_SECONDS,
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
@@ -13,6 +14,7 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
+import { addExperience, settleExperienceHour } from '@src/game/core/experience'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import {
   buildCostOf,
@@ -65,6 +67,7 @@ import {
 import {
   Carts,
   Consumption,
+  Experience,
   Fish,
   Grid,
   Plantations,
@@ -121,6 +124,7 @@ export const placeBuilding = System(
       roads: writeResource(Roads),
       storage: writeResource(Storage),
       plantations: readResource(Plantations),
+      experience: writeResource(Experience),
       time: readResource(Time),
     },
     services: { input: service(HostInput) },
@@ -175,6 +179,10 @@ export const placeBuilding = System(
         paused: false,
       },
     ])
+    // 放下营地送经验
+    if (request.building === 'base-camp') {
+      resources.experience.set(addExperience(resources.experience.get(), EXPERIENCE_CAMP_GAIN))
+    }
     // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
     const roads = resources.roads.get()
     const tiles = resources.tiles.get()
@@ -744,7 +752,7 @@ export const deliverResources = System(
  *
  * 食物 / 鱼按仓储余量加权抽：平时每人 1/12 份、冬天 1/8 份；冬天另按每人 1/6 份扣木材。
  * 建筑日常维护每座每天 1 点木柴、每两座向上取整 1 点石头，同节拍按小时摊扣，扣到 0 为止。
- * 库存不够就少扣、记缺口，不额外惩罚。
+ * 库存不够就少扣、记缺口；经验按缺口记事（`core/experience.ts`），同一个小时节拍顺带结算。
  */
 export const consumeResources = System(
   'Game/ConsumeResources',
@@ -756,6 +764,7 @@ export const consumeResources = System(
       villagers: readResource(Villagers),
       storage: writeResource(Storage),
       consumption: writeResource(Consumption),
+      experience: writeResource(Experience),
     },
   },
   ({ resources }) => {
@@ -774,6 +783,7 @@ export const consumeResources = System(
     )
     let last = state.last
     let lastAt = state.lastMealAt
+    let experience = resources.experience.get()
     let eatenFood = 0
     let eatenFish = 0
     let eatenWood = 0
@@ -814,6 +824,12 @@ export const consumeResources = System(
       upkeepWood += payWood
       upkeepStone += payStone
 
+      // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
+      const mealDue = people * (winter ? winterShare : share)
+      const starved = mealDue - (result.tally.food + result.tally.fish) > 1e-6
+      const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
+      experience = settleExperienceHour(experience, { starved, upkeepShort }, at)
+
       last = { at, ...result.tally }
       lastAt = at
     }
@@ -844,6 +860,7 @@ export const consumeResources = System(
         })),
       })
     }
+    if (experience !== resources.experience.get()) resources.experience.set(experience)
     resources.consumption.set({ lastMealAt: lastAt, last })
   },
 )

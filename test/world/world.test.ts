@@ -4,6 +4,8 @@ import {
   DEFAULT_RESOURCES,
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
+  EXPERIENCE_CAMP_GAIN,
+  EXPERIENCE_DAILY_GAIN,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
   GATHER_CAPACITY,
@@ -1428,5 +1430,66 @@ describe('游戏世界', () => {
 
     jumpToHour(8)
     expect(world.view().villagersOut).toBe(true)
+  })
+})
+
+describe('经验接线', () => {
+  /** 建好营地再说话：没村民没楼就没有断粮 / 欠费的事实 */
+  const openTown = (wood: number, stone: number, food: number): ReturnType<typeof createGameWorld> => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 1,
+      startSeconds: START_GAME_SECONDS,
+      resources: { wood, stone, food, fish: 0 },
+    })
+    const camp = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
+    world.input.place = { building: 'base-camp', coord: camp }
+    world.tick()
+    world.input.realSeconds =
+      totalGameSecondsOf('base-camp') / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+    world.tick()
+    return world
+  }
+
+  const jump = (world: ReturnType<typeof createGameWorld>, hours: number): void => {
+    world.input.realSeconds = (hours * 3600) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+    world.tick()
+  }
+
+  it('放下营地 +20；断粮挂机 6 游戏小时，经验往下走 1', () => {
+    const world = openTown(100, 0, 0)
+    expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
+    jump(world, 6)
+    expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
+  })
+
+  it('平安日过凌晨 4 点 +3', () => {
+    const world = openTown(100, 0, 1000)
+    jump(world, 20)
+    expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN + EXPERIENCE_DAILY_GAIN)
+  })
+
+  it('维护欠费：木柴清光但石头还在不欠费，两样都清光满 12 小时扣 1', () => {
+    const broke = openTown(0, 100, 1000)
+    jump(broke, 12)
+    expect(broke.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
+
+    const poor = openTown(0, 0, 1000)
+    jump(poor, 12)
+    expect(poor.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
+  })
+
+  it('旧档没有经验字段：从 0 读起，存回去带上字段', () => {
+    const world = openTown(100, 0, 1000)
+    const saved = world.save()
+    expect(saved.experience?.value).toBe(EXPERIENCE_CAMP_GAIN)
+    const restored = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...saved, experience: undefined },
+    })
+    expect(restored.view().experience.value).toBe(0)
+    expect(restored.save().experience?.value).toBe(0)
   })
 })

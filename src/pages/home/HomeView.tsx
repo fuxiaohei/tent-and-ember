@@ -11,6 +11,11 @@ import {
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import {
+  experienceViewOf,
+  initialExperience,
+  type ExperienceView,
+} from '@src/game/core/experience'
+import {
   DEFAULT_SPEED,
   calendarAt,
   clockAt,
@@ -144,6 +149,10 @@ export function HomeView(props: HomeViewProps) {
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
   /** 人口栏：人口 / 已上工 / 岗位，营地建成后涨到 4 */
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
+  /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
+  const [experience, setExperience] = createSignal<ExperienceView>(
+    experienceViewOf(initialExperience(0)),
+  )
   /** 正在放置哪一座；`null` = 不在放置模式 */
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
   /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
@@ -307,6 +316,13 @@ export function HomeView(props: HomeViewProps) {
     lastStores = view.stores
   }
 
+  /** 经验段：值 / 上限变了才重画 */
+  const syncExperience = (view: WorldView): void => {
+    const next = view.experience
+    const shown = experience()
+    if (next.value !== shown.value || next.cap !== shown.cap) setExperience(next)
+  }
+
   /** 人口与营地状态；人口跳上去的那一帧弹一条 */
   const syncPopulation = (view: WorldView): void => {
     const pop = view.population
@@ -466,6 +482,7 @@ export function HomeView(props: HomeViewProps) {
     syncTime(view)
     syncStorage(view)
     syncPopulation(view)
+    syncExperience(view)
     syncMeal(view)
     syncSites(view)
     syncBubbleAnchor()
@@ -493,6 +510,7 @@ export function HomeView(props: HomeViewProps) {
     shownMealAt = initial.meal.at
     setStock(initial.storage)
     setTrends(initial.resourceTrends)
+    setExperience(initial.experience)
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
@@ -623,7 +641,7 @@ export function HomeView(props: HomeViewProps) {
           onLoad={() => setLoadOpen(true)}
         />
         <ResourceBar stock={stock()} trends={trends()} />
-        <PopulationBar count={population()} />
+        <PopulationBar count={population()} experience={experience()} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}

@@ -304,6 +304,46 @@ button {
   min-width: 5ch;
 }
 
+/* 经验段的读数 "100 / 100"，比工作段再宽一档 */
+.home_pop-value-xp {
+  min-width: 9ch;
+}
+
+/* 经验条：满宽 = 总最大值，填充 = 当前值，刻度 = 当前上限，刻度右侧压暗 */
+.home_xp-track {
+  position: relative;
+  width: 64px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e4e4e7;
+}
+
+.home_xp-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: #52525b;
+}
+
+.home_xp-dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: rgba(63, 63, 70, 0.14);
+}
+
+.home_xp-cap {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  margin-left: -1px;
+  background: #3f3f46;
+}
+
 .home_stat-link {
   color: #71717a;
   text-decoration: none;

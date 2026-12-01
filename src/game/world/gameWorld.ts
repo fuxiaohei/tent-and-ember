@@ -40,6 +40,12 @@ import {
   EMPTY_MEAL_TALLY,
   type MealTally,
 } from '@src/game/core/consumption'
+import {
+  experienceViewOf,
+  initialExperience,
+  type ExperienceState,
+  type ExperienceView,
+} from '@src/game/core/experience'
 import type { CropId } from '@src/game/core/hex/specimens'
 import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
@@ -73,6 +79,7 @@ import {
 import {
   Carts,
   Consumption,
+  Experience,
   Fish,
   Grid,
   Harvests,
@@ -195,6 +202,8 @@ export interface WorldView {
   readonly villagersOut: boolean
   /** 最近一餐吃了多少、缺多少；界面按它提示 */
   readonly meal: MealView
+  /** 经验条读数：当前值 / 当前上限 / 总最大值 */
+  readonly experience: ExperienceView
   /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
   /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
@@ -304,6 +313,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         } satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
+      // 经验是后加的：旧档没有它，按初始态读，不往回补数
+      [Experience, saved?.experience ?? initialExperience(startSeconds)],
     ],
     services: [[HostInput, input]],
   })
@@ -320,6 +331,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedHarvests: readonly SiteHarvest[] | null = null
   let cachedStore: StoreState | null = null
   let cachedConsumption: ConsumptionState | null = null
+  let cachedExperience: ExperienceState | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedPlantations: readonly PlantationFarm[] | null = null
   let cachedFields: readonly FarmFieldView[] = []
@@ -404,6 +416,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),
+    experience: required(Experience),
     villagers: required(Villagers),
   })
 
@@ -424,6 +437,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const plantations = required(Plantations)
       const store = required(Storage)
       const consumption = required(Consumption)
+      const experience = required(Experience)
       const carts = required(Carts)
       if (
         cached !== null &&
@@ -440,6 +454,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedPlantations === plantations &&
         cachedStore === store &&
         cachedConsumption === consumption &&
+        cachedExperience === experience &&
         cachedCarts === carts
       )
         return cached
@@ -452,6 +467,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       }
       cachedStore = store
       cachedConsumption = consumption
+      cachedExperience = experience
       cachedCarts = carts
       const spotsStale =
         villagers !== cachedVillagers || sites !== cachedSites || tiles !== cachedSpotTiles
@@ -525,6 +541,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         },
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
+        experience: experienceViewOf(experience),
         storage: derivedStore.storage,
         resourceTrends: store.trends,
         stores: derivedStore.stores,

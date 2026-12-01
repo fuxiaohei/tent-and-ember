@@ -177,6 +177,26 @@ export const VILLAGER_FUEL_GAME_SECONDS = 6 * 3600
 /** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 
+// —— 经验 ——
+
+/** 经验的总最大值：条的满宽 */
+export const EXPERIENCE_MAX = 100
+
+/** 经验的每日结算时刻：凌晨 4 点（游戏小时） */
+export const EXPERIENCE_SETTLE_HOUR = 4
+
+/** 平安日的奖励 */
+export const EXPERIENCE_DAILY_GAIN = 3
+
+/** 放下营地给的经验 */
+export const EXPERIENCE_CAMP_GAIN = 20
+
+/** 断粮累计满几小时扣 1 点 */
+export const EXPERIENCE_STARVE_HOURS = 6
+
+/** 维护欠费累计满几小时扣 1 点 */
+export const EXPERIENCE_UPKEEP_HOURS = 12
+
 // —— 伐木场采集 ——
 
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */

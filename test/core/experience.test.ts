@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DAY_GAME_SECONDS,
+  EXPERIENCE_CAMP_GAIN,
+  EXPERIENCE_DAILY_GAIN,
+  EXPERIENCE_MAX,
+  EXPERIENCE_STARVE_HOURS,
+  EXPERIENCE_UPKEEP_HOURS,
+} from '@src/game/core/balance'
+import {
+  addExperience,
+  experienceViewOf,
+  initialExperience,
+  settleExperienceHour,
+  type ExperienceState,
+} from '@src/game/core/experience'
+
+const CLEAN = { starved: false, upkeepShort: false }
+const STARVED = { starved: true, upkeepShort: false }
+const SHORT_UPKEEP = { starved: false, upkeepShort: true }
+
+/** 某天某点的游戏秒：0 点起的第几天 + 几点 */
+const hourAt = (hour: number, day = 0): number => day * DAY_GAME_SECONDS + hour * 3600
+
+const seeded = (value: number): ExperienceState => ({ ...initialExperience(0), value })
+
+describe('经验规则', () => {
+  it('平安日到凌晨 4 点发 +3；出过事的那天不发，标记在结算后清零', () => {
+    let clean = settleExperienceHour(initialExperience(0), CLEAN, hourAt(10))
+    clean = settleExperienceHour(clean, CLEAN, hourAt(4, 1))
+    expect(clean.value).toBe(EXPERIENCE_DAILY_GAIN)
+    expect(clean.incident).toBe(false)
+    expect(clean.settledAt).toBe(hourAt(4, 1))
+
+    let bad = settleExperienceHour(initialExperience(0), STARVED, hourAt(10))
+    expect(bad.incident).toBe(true)
+    bad = settleExperienceHour(bad, CLEAN, hourAt(4, 1))
+    expect(bad.value).toBe(0)
+    expect(bad.incident).toBe(false)
+  })
+
+  it('凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发', () => {
+    const state = settleExperienceHour(initialExperience(0), STARVED, hourAt(4, 1))
+    expect(state.value).toBe(0)
+    expect(state.incident).toBe(false)
+  })
+
+  it('断粮每满 6 小时扣 1 并清零；夹着没事的小时不清计数，值 0 再扣停在 0', () => {
+    let state = seeded(10)
+    for (let hour = 1; hour <= EXPERIENCE_STARVE_HOURS; hour++) {
+      state = settleExperienceHour(state, STARVED, hourAt(hour))
+    }
+    expect(state).toMatchObject({ value: 9, starveHours: 0 })
+
+    // 五次断粮夹三次没事，再断一次：计数不清空，满 6 照样扣
+    state = seeded(10)
+    for (const events of [STARVED, STARVED, STARVED, STARVED, STARVED, CLEAN, CLEAN, CLEAN, STARVED]) {
+      state = settleExperienceHour(state, events, hourAt(1))
+    }
+    expect(state).toMatchObject({ value: 9, starveHours: 0 })
+
+    state = initialExperience(0)
+    for (let hour = 0; hour < EXPERIENCE_STARVE_HOURS * 2; hour++) {
+      state = settleExperienceHour(state, STARVED, hourAt(1))
+    }
+    expect(state.value).toBe(0)
+  })
+
+  it('维护欠费每满 12 小时扣 1 并清零；断粮与欠费同时跑各自计数、各自扣', () => {
+    let state = seeded(10)
+    for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
+      state = settleExperienceHour(state, SHORT_UPKEEP, hourAt(1))
+    }
+    expect(state).toMatchObject({ value: 9, upkeepHours: 0, starveHours: 0 })
+
+    // 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
+    state = seeded(10)
+    for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
+      state = settleExperienceHour(state, { starved: true, upkeepShort: true }, hourAt(1))
+    }
+    expect(state).toMatchObject({ value: 7, starveHours: 0, upkeepHours: 0 })
+  })
+
+  it('涨到当前上限就停、不攒：cap 40 时 +20 只到 40，日奖励也封在 40', () => {
+    const capped = addExperience(seeded(30), 20, 40)
+    expect(capped.value).toBe(40)
+    let day = settleExperienceHour({ ...seeded(39), incident: false }, CLEAN, hourAt(4, 1), 40)
+    expect(day.value).toBe(40)
+    // 上限能力现在是满格：默认上限 = 总最大值
+    day = addExperience(seeded(EXPERIENCE_MAX - 1), EXPERIENCE_CAMP_GAIN)
+    expect(day.value).toBe(EXPERIENCE_MAX)
+  })
+
+  it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
+    let state = initialExperience(hourAt(8))
+    state = settleExperienceHour(state, CLEAN, hourAt(23))
+    state = settleExperienceHour(state, CLEAN, hourAt(4, 1))
+    expect(state.value).toBe(EXPERIENCE_DAILY_GAIN)
+    expect(experienceViewOf(state)).toEqual({
+      value: EXPERIENCE_DAILY_GAIN,
+      cap: EXPERIENCE_MAX,
+      max: EXPERIENCE_MAX,
+    })
+  })
+})

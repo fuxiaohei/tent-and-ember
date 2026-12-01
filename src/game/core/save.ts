@@ -4,6 +4,7 @@
  */
 import type { BuildSite } from '@src/game/core/construction'
 import type { CartTrip } from '@src/game/core/hex/delivery'
+import type { ExperienceState } from '@src/game/core/experience'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
@@ -41,6 +42,8 @@ export interface GameSave {
   readonly carts: readonly CartTrip[]
   /** 消耗结算进度 */
   readonly consumption: ConsumptionState
+  /** 经验：旧档没有这个字段，按初始态读 */
+  readonly experience?: ExperienceState
   /** 居民 */
   readonly villagers: readonly Villager[]
 }
@@ -102,4 +105,6 @@ function isGameSave(data: unknown): data is GameSave {
     return false
   }
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
+    ? data.experience === undefined || isRecord(data.experience)
+    : false
 }
