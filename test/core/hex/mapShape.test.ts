@@ -13,7 +13,7 @@ const MIN_COUNT = Math.round(AREA * 0.6)
 const MAX_COUNT = Math.round(AREA * 0.7)
 
 describe('地图形状', () => {
-  it('同一 seed 同一块地；面积落在帧的 60%–70% 且连成一片', () => {
+  it('同一 seed 同一块地、面积 60%–70% 且连成一片；取景包围盒包住所有格子中心', () => {
     const first = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
     const second = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
 
@@ -35,9 +35,8 @@ describe('地图形状', () => {
         expect(shape.inside.has(localKey(GRID_FRAME, cell.col, cell.row))).toBe(true)
       }
     }
-  })
 
-  it('目标格数始终在 60%–70% 之间；取景包围盒包住所有格子中心', () => {
+    // 目标格数也始终在区间里，且不同 seed 不总是同一个数
     const counts = new Set<number>()
     for (let seed = 0; seed < 50; seed++) {
       const count = tileCountForSeed(seed, GRID_FRAME)
@@ -48,10 +47,8 @@ describe('地图形状', () => {
     expect(counts.size).toBeGreaterThan(1)
 
     // 取景包围盒包住所有格子中心
-    const shape = shapeMap(GRID_FRAME, DEFAULT_MAP_SEED)
-    const bounds = shapeBounds(shape)
-
-    for (const cell of shape.cells) {
+    const bounds = shapeBounds(first)
+    for (const cell of first.cells) {
       const center = tileCenter(cell.col, cell.row)
       expect(Math.abs(center.x - bounds.center.x)).toBeLessThanOrEqual(bounds.width / 2)
       expect(Math.abs(center.z - bounds.center.z)).toBeLessThanOrEqual(bounds.depth / 2)

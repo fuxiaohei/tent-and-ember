@@ -80,14 +80,16 @@ function importedModules(source: string): string[] {
 }
 
 describe('分层', () => {
-  it.each(RULES)('$name', (rule) => {
-    const files = sourceFiles(rule.path)
-    expect(files.length).toBeGreaterThan(0)
-    const offenders = files.flatMap((file) =>
-      importedModules(readFileSync(file, 'utf8'))
-        .filter((path) => rule.forbidden.some((bad) => path.includes(bad)))
-        .map((path) => `${relative(SRC, file)} → ${path}`),
-    )
+  it('目录之间的 import 只能朝一个方向走', () => {
+    const offenders = RULES.flatMap((rule) => {
+      const files = sourceFiles(rule.path)
+      expect(files.length).toBeGreaterThan(0)
+      return files.flatMap((file) =>
+        importedModules(readFileSync(file, 'utf8'))
+          .filter((path) => rule.forbidden.some((bad) => path.includes(bad)))
+          .map((path) => `${rule.name}：${relative(SRC, file)} → ${path}`),
+      )
+    })
     expect(offenders).toEqual([])
   })
 })

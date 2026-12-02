@@ -53,12 +53,10 @@ describe('经验规则', () => {
     bad = run(bad, CLEAN, hourAt(4, 1))
     expect(bad.value).toBe(0)
     expect(bad.incident).toBe(false)
-  })
 
-  it('凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发', () => {
-    const state = run(initialExperience(START), STARVED, hourAt(4, 1))
-    expect(state.value).toBe(0)
-    expect(state.incident).toBe(false)
+    // 凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发
+    const atFour = run(initialExperience(START), STARVED, hourAt(4, 1))
+    expect({ value: atFour.value, incident: atFour.incident }).toEqual({ value: 0, incident: false })
   })
 
   it('断粮每满 6 小时扣 1 并清零；夹着没事的小时不清计数，值 0 再扣停在 0', () => {

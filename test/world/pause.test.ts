@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_RESOURCES,
-  GAME_SECONDS_PER_REAL_SECOND,
-  START_GAME_SECONDS,
-} from '@src/game/core/balance'
+import { DEFAULT_RESOURCES, START_GAME_SECONDS } from '@src/game/core/balance'
 import { buildBlock, placeBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { createGameWorld, type WorldView } from '@src/game/world/gameWorld'
+import { advanceTo, openCamp, placeCamp } from './harness'
 
 function makeTown(seed = 77, resources = DEFAULT_RESOURCES) {
   const world = createGameWorld({
@@ -20,27 +16,9 @@ function makeTown(seed = 77, resources = DEFAULT_RESOURCES) {
     resources,
   })
   const view = (): WorldView => world.view()
-  const jumpTo = (target: number): void => {
-    world.input.realSeconds =
-      (target - view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    world.tick()
-  }
+  const jumpTo = (target: number): void => advanceTo(world, target)
   // 营地挑周围空地最多的一格：后面种田的六邻才排得开
-  let camp = view().grid.cells[0]!
-  let best = -1
-  for (const cell of view().grid.cells) {
-    if (buildBlock('base-camp', cell, view().tiles, []) !== null) continue
-    const free = neighbors(cell.col, cell.row).filter((next) =>
-      isWalkable(view().tiles.get(next)),
-    ).length
-    if (free > best) {
-      best = free
-      camp = cell
-    }
-  }
-  world.input.place = { building: 'base-camp', coord: camp }
-  world.tick()
-  jumpTo(START_GAME_SECONDS + totalGameSecondsOf('base-camp'))
+  const camp = placeCamp(world, openCamp(world.view()))
   return { world, view, jumpTo, camp }
 }
 

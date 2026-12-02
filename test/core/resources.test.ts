@@ -88,14 +88,12 @@ describe('资源', () => {
     expect(storeResource(stock, 'wood', -5, 2000).accepted).toBe(0)
   })
 
-  it('趋势：差值进死区归平，不把产量零头当方向', () => {
+  it('趋势：差值进死区归平，不把产量零头当方向；方向要连续两个采样同向才翻', () => {
     expect(trendStep(FLAT_TREND, 20, 20.4)).toEqual(FLAT_TREND)
     expect(trendStep({ shown: 'up', pending: null }, 20, 19.7)).toEqual(FLAT_TREND)
     // 死区把记着的反向也清了
     expect(trendStep({ shown: 'up', pending: 'down' }, 20, 20)).toEqual(FLAT_TREND)
-  })
 
-  it('趋势：方向要连续两个采样同向才翻，一次反向按兵不动', () => {
     // 平 → 涨：第一拍记着不动，第二拍才翻
     const first = trendStep(FLAT_TREND, 20, 22)
     expect(first).toEqual({ shown: 'flat', pending: 'up' })

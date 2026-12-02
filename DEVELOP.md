@@ -145,7 +145,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`layers.test.ts` 守目录之间的 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render）。`params.test.ts` 与 `golden.test.ts` 守导出的参数表与黄金值没有过期：改参数、改生成规则后重跑 `npm run params`，这几份文件要一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
+`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/` 与 `core/hex/`、`models/`、`render/`、`pages/`，`ecs/` 与 `world/` 各一层，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。`layers.test.ts` 守目录之间的 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render）。`params.test.ts` 与 `golden.test.ts` 守导出的参数表与黄金值没有过期：改参数、改生成规则后重跑 `npm run params`，这几份文件要一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会被算成两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件的面错位要留 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
 

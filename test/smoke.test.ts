@@ -10,29 +10,23 @@ const smokeOf = (): MountedSmoke => ({
   strength: 1,
 })
 
-describe('烟的停 / 放', () => {
-  it('停止后烟自己淡出到无，重新播放又冒出来', () => {
+describe('熏鱼坊的烟', () => {
+  it('建造中不冒；建成会冒，停 / 放时淡出与复现', () => {
+    expect(buildSmokehouseSiteGeometry().smoke).toBeUndefined()
+    const finished = buildSmokehouseGeometry().parts.smoke
+    expect((finished?.puffs.length ?? 0) >= 3).toBe(true)
+
     const smoke = smokeOf()
     for (let index = 0; index < 30; index++) stepSmoke(smoke, index * 0.1, 0.1, false)
     expect({
       strength: smoke.strength,
       visible: smoke.puffs.map((puff) => puff.visible),
     }).toEqual({ strength: 0, visible: [false, false] })
+
     for (let index = 0; index < 30; index++) stepSmoke(smoke, index * 0.1, 0.1, true)
     expect({
       strength: smoke.strength,
       visible: smoke.puffs.map((puff) => puff.visible),
     }).toEqual({ strength: 1, visible: [true, true] })
-  })
-})
-
-describe('熏鱼坊的烟', () => {
-  it('烧鱼堆建成才冒烟，建造中不冒', () => {
-    const finished = buildSmokehouseGeometry().parts.smoke
-    const site = buildSmokehouseSiteGeometry().smoke
-    expect({
-      finished: (finished?.puffs.length ?? 0) >= 3,
-      site,
-    }).toEqual({ finished: true, site: undefined })
   })
 })

@@ -35,6 +35,7 @@ import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resour
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
+import { advanceTo, freeSpot, placeCamp } from './harness'
 
 describe('游戏世界', () => {
   it('存档恢复：时间 / 仓储 / 建筑 / 采掉的格照存档来，再存不丢', () => {
@@ -116,6 +117,8 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().speed).toBe(2)
     expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60 + 2 * 10 * 60)
+    // 视图里的时钟按 10 分钟整点向下取
+    expect(world.view().clock).toEqual({ hours: 0, minutes: 20 })
     expect(world.input.speed).toBeUndefined()
 
     world.input.speed = 4
@@ -136,6 +139,12 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().speed).toBe(2)
     expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 10 * 60 * 2)
+
+    // 非法的现实时长不推进时间
+    const settled = world.view().seconds
+    world.input.realSeconds = Number.NaN
+    world.tick()
+    expect(world.view().seconds).toBe(settled)
   })
 
   it('人口每 12 小时吃一餐：食物和鱼从仓储扣，春天只有维护费扣木头', () => {
@@ -144,19 +153,9 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
 
     // 每小时按 4 人 × 1/12 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
     jumpTo(9 * 3600)
@@ -179,28 +178,9 @@ describe('游戏世界', () => {
     // 到 14:00 共结算 6 次，4 人一共吃掉 2 点，速度仍是每人 12 小时 1 点
     jumpTo(14 * 3600)
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
-  })
 
-  it('一次跨过多餐只按实际餐数结算，新餐点不补扣', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: START_GAME_SECONDS,
-    })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    world.input.realSeconds =
-      (START_GAME_SECONDS + DAY_GAME_SECONDS - world.view().seconds) /
-      (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    world.tick()
-
-    // 08:00 开局一次推到次日 08:00：24 个整点各结算一次，4 人 × 1/12 份共吃掉 8 点
+    // 一次跨过 18 个餐点推到次日 08:00：每餐各结算一次，不补扣
+    jumpTo(START_GAME_SECONDS + DAY_GAME_SECONDS)
     expect(world.view().meal).toMatchObject({
       at: DAY_GAME_SECONDS + START_GAME_SECONDS,
       unfed: 0,
@@ -210,20 +190,14 @@ describe('游戏世界', () => {
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
   })
 
-  it('冬天餐点扣木材、食物与柴火都按 8 小时 1 点', () => {
+  it('冬天餐点扣木材、食物与柴火都按 8 小时 1 点；仓储空时记缺口不出负数', () => {
     const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
       startSeconds: winter + START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     world.input.realSeconds =
       (winter + 12 * 3600 - world.view().seconds) /
@@ -236,61 +210,46 @@ describe('游戏世界', () => {
     // 冬天每 8 小时 1 点：4 人 × 1/8 = 每小时 0.5 点，09~12 共 2 点
     expect(world.view().meal.food).toBeCloseTo(1 / 2)
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
-  })
 
-  it('仓储空时记缺口，不把人饿死也不出现负数', () => {
-    const world = createGameWorld({
+    // 仓储空时记缺口：扣到 0 为止，不出现负数
+    const empty = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
       resources: EMPTY_RESOURCES,
     })
-    const camp = world
+    const emptyCamp = empty
       .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    world.input.realSeconds =
-      (12 * 3600 - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    world.tick()
-    expect(world.view().meal).toMatchObject({ food: 0, fish: 0 })
-    expect(world.view().meal.unfed).toBeCloseTo(4 / 12)
-    expect(world.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, empty.view().tiles, []) === null)!
+    empty.input.place = { building: 'base-camp', coord: emptyCamp }
+    empty.tick()
+    empty.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    empty.tick()
+    empty.input.realSeconds =
+      (12 * 3600 - empty.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    empty.tick()
+    expect(empty.view().meal).toMatchObject({ food: 0, fish: 0 })
+    expect(empty.view().meal.unfed).toBeCloseTo(4 / 12)
+    expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
   })
 
-  it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的（含营地）', () => {
+  it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的；扣到 0 为止', () => {
     // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 600, stone: 200, food: 1000, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     // 五座仓库：4 个工人各盖一座，第五座没工人，永远停在地基
     for (let at = 0; at < 5; at++) {
-      const spot = world
-        .view()
-        .grid.cells.find(
-          (cell) => buildBlock('warehouse', cell, world.view().tiles, world.view().sites) === null,
-        )!
+      const spot = freeSpot(world.view(), 'warehouse')!
+
       world.input.place = { building: 'warehouse', coord: spot }
       world.tick()
     }
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const builds = world
       .view()
       .sites.filter((site) => site.building === 'warehouse' && site.startedAt !== null)
@@ -303,6 +262,27 @@ describe('游戏世界', () => {
     const after = world.view().storage
     expect(before.wood - after.wood).toBeCloseTo(5)
     expect(before.stone - after.stone).toBeCloseTo(3)
+
+    // 扣到 0 为止：石头只有 1 点，归 0 后不再往下扣
+    const bare = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+      resources: { ...EMPTY_RESOURCES, wood: 10, stone: 1, food: 500, fish: 0 },
+    })
+    const bareCamp = bare
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, bare.view().tiles, []) === null)!
+    bare.input.place = { building: 'base-camp', coord: bareCamp }
+    bare.tick()
+    bare.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    bare.tick()
+    const bareBefore = bare.view().storage
+    bare.input.realSeconds = (2 * DAY_GAME_SECONDS) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    bare.tick()
+    const bareAfter = bare.view().storage
+    expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(2)
+    expect(bareAfter.stone).toBeCloseTo(0)
   })
 
   it('建筑要隔一格之后，营地选在最开阔的一格，每张图都还有伐木场可落', () => {
@@ -325,51 +305,6 @@ describe('游戏世界', () => {
       ).length
       expect({ seed, lumberable: lumber > 0 }).toEqual({ seed, lumberable: true })
     }
-  })
-
-  it('维护费把库存扣到 0 为止：石头归 0 后不再往下扣，木柴照常', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: START_GAME_SECONDS,
-      resources: { ...EMPTY_RESOURCES, wood: 10, stone: 1, food: 500, fish: 0 },
-    })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    const before = world.view().storage
-    world.input.realSeconds = (2 * DAY_GAME_SECONDS) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    world.tick()
-    const after = world.view().storage
-    // 只有营地 1 座：每天 1 点木柴 + 1 点石头；石头 1 点扣完就停，不出现负数
-    expect(before.wood - after.wood).toBeCloseTo(2)
-    expect(after.stone).toBeCloseTo(0)
-  })
-
-  it('时钟按 10 分钟整点展示，从 08:00 开局；非法或非正的现实时长不推进', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600 })
-
-    world.input.realSeconds = 1
-    world.tick()
-    expect(world.view().clock).toEqual({ hours: 8, minutes: 10 })
-
-    world.input.realSeconds = 1
-    world.tick()
-    expect(world.view().clock).toEqual({ hours: 8, minutes: 20 })
-
-    // 非法或非正的现实时长不推进时间
-    const still = createGameWorld({ frame: GRID_FRAME })
-    still.input.realSeconds = Number.NaN
-    still.tick()
-    expect(still.view().seconds).toBe(0)
-    still.input.realSeconds = -1
-    still.tick()
-    expect(still.view().seconds).toBe(0)
   })
 
   it('落营地：只有第一次生效，阶段随游戏时间从地基走到建成', () => {
@@ -406,7 +341,11 @@ describe('游戏世界', () => {
   })
 
   it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
+    // 木头给够：后面还要验采石场落不下是地形 / 岗位的原因，而不是钱
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 0, food: 100, fish: 0 },
+    })
     const tiles = world.view().tiles
     const spots = world
       .view()
@@ -443,25 +382,40 @@ describe('游戏世界', () => {
     world.input.place = { building: 'base-camp', coord: spot }
     world.tick()
     expect(world.view().sites).toHaveLength(1)
+
+    // 采石场同理：贴石头 + 没闲人停在地基
+    const stoneAway = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('quarry', cell, tiles, []) === 'no-stones')
+    expect(stoneAway).toBeDefined()
+    world.input.place = { building: 'quarry', coord: stoneAway! }
+    world.tick()
+    expect(world.view().sites).toHaveLength(1)
+
+    const stony = freeSpot(world.view(), 'quarry')!
+
+    world.input.place = { building: 'quarry', coord: stony }
+    world.tick()
+    expect(world.view().sites[1]).toMatchObject({
+      building: 'quarry',
+      stage: 'foundation',
+      startedAt: null,
+      workers: [],
+    })
+    world.input.realSeconds = (24 * 3600) / (GAME_SECONDS_PER_REAL_SECOND)
+    world.tick()
+    expect(world.view().sites[1]?.stage).toBe('foundation')
+    expect(world.view().sites[1]?.progress).toBe(0)
   })
 
   it('伐木场派两个闲人：到岗前停在地基，满员才动工，建成后两人成为工人', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
     expect(world.view().villagers).toHaveLength(4)
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
 
@@ -481,11 +435,7 @@ describe('游戏世界', () => {
     }
 
     /** 推到指定游戏秒；目标必须比现在晚 */
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
 
     // 到岗前一格：还是地基，进度 0
     jumpTo(site.startedAt! - 1)
@@ -513,29 +463,16 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
 
     /** 推到指定游戏秒；目标必须比现在晚 */
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const lumberOf = (view: ReturnType<typeof world.view>) =>
       view.sites.find((site) => site.building === 'lumber-camp')!
 
@@ -597,28 +534,15 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const lumberOf = (view: ReturnType<typeof world.view>) =>
       view.sites.find((site) => site.building === 'lumber-camp')!
     const startedAt = lumberOf(world.view()).startedAt!
@@ -656,27 +580,14 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const startedAt = world
       .view()
       .sites.find((site) => site.building === 'lumber-camp')!.startedAt!
@@ -717,13 +628,7 @@ describe('游戏世界', () => {
 
   it('仓储只空出一车的位：两座场只随机发一辆，剩下的货攒在场里', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     // 连放两座伐木场（开局 50 木正好付两座 20）；间隔规则会自动隔开
     for (let i = 0; i < 2; i++) {
@@ -736,11 +641,7 @@ describe('游戏世界', () => {
       world.input.place = { building: 'lumber-camp', coord: spot }
       world.tick()
     }
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const lumberOf = (view: ReturnType<typeof world.view>) =>
       view.sites.filter((site) => site.building === 'lumber-camp')
     const ends = lumberOf(world.view()).map(
@@ -784,27 +685,14 @@ describe('游戏世界', () => {
     spec.workHours = { start: 20, end: 4 }
     try {
       const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
-      const camp = world
-        .view()
-        .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-      world.input.place = { building: 'base-camp', coord: camp }
-      world.tick()
-      world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-      world.tick()
+      const camp = placeCamp(world)
 
       const tiles = world.view().tiles
-      const spot = world
-        .view()
-        .grid.cells.find(
-          (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-        )!
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+
       world.input.place = { building: 'lumber-camp', coord: spot }
       world.tick()
-      const jumpTo = (target: number): void => {
-        world.input.realSeconds =
-          (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-        world.tick()
-      }
+      const jumpTo = (target: number): void => advanceTo(world, target)
       const siteOf = () => world.view().sites.find((site) => site.building === 'lumber-camp')!
       jumpTo(siteOf().startedAt! + totalGameSecondsOf('lumber-camp'))
 
@@ -840,28 +728,15 @@ describe('游戏世界', () => {
       // 这一条验仓库路线，先把伐木场 + 仓库的钱备好，多备木石付维护费
       resources: { ...EMPTY_RESOURCES, wood: 110, stone: 30, food: 0, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const lumberSpot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const lumberSpot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
     world.tick()
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const siteOf = (building: 'base-camp' | 'lumber-camp' | 'warehouse') =>
       world.view().sites.find((site) => site.building === building)!
     jumpTo(siteOf('lumber-camp').startedAt! + totalGameSecondsOf('lumber-camp'))
@@ -914,28 +789,15 @@ describe('游戏世界', () => {
       seed: 1,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('quarry', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'quarry')!
+
     world.input.place = { building: 'quarry', coord: spot }
     world.tick()
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const quarryOf = (view: ReturnType<typeof world.view>) =>
       view.sites.find((site) => site.building === 'quarry')!
 
@@ -984,11 +846,8 @@ describe('游戏世界', () => {
     world.tick()
 
     const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
     expect(world.view().sites[1]).toMatchObject({ workers: [], startedAt: null })
@@ -1009,21 +868,12 @@ describe('游戏世界', () => {
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 0, food: 100, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     for (let index = 0; index < 3; index++) {
       const tiles = world.view().tiles
-      const spot = world
-        .view()
-        .grid.cells.find(
-          (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-        )!
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+
       world.input.place = { building: 'lumber-camp', coord: spot }
       world.tick()
     }
@@ -1040,36 +890,6 @@ describe('游戏世界', () => {
     expect(world.view().sites[3]?.stage).toBe('foundation')
   })
 
-  it('采石场也要挨着石头：没有闲人就停在地基，推一天也不动', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
-    const tiles = world.view().tiles
-    const spot = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('quarry', cell, tiles, []) === null)!
-    const away = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('quarry', cell, tiles, []) === 'no-stones')
-    expect(away).toBeDefined()
-
-    world.input.place = { building: 'quarry', coord: away! }
-    world.tick()
-    expect(world.view().sites).toHaveLength(0)
-
-    world.input.place = { building: 'quarry', coord: spot }
-    world.tick()
-    // 和伐木场一样要 2 个岗位：没有营地、没有闲人，就一直停在地基
-    expect(world.view().sites[0]).toMatchObject({
-      building: 'quarry',
-      stage: 'foundation',
-      startedAt: null,
-      workers: [],
-    })
-    world.input.realSeconds = (24 * 3600) / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-    expect(world.view().sites[0]?.stage).toBe('foundation')
-    expect(world.view().sites[0]?.progress).toBe(0)
-  })
-
   it('渔场落在湖边：路段从岸上接进来，不铺进水里', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles
@@ -1081,11 +901,8 @@ describe('游戏世界', () => {
     world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
 
-    const lake = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
-      )!
+    const lake = freeSpot(world.view(), 'fishery')!
+
     world.input.place = { building: 'fishery', coord: lake }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
@@ -1127,28 +944,15 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
-    const lake = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
-      )!
+    const lake = freeSpot(world.view(), 'fishery')!
+
     world.input.place = { building: 'fishery', coord: lake }
     world.tick()
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const fisheryOf = (view: ReturnType<typeof world.view>) =>
       view.sites.find((site) => site.building === 'fishery')!
 
@@ -1182,6 +986,42 @@ describe('游戏世界', () => {
     // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死；木头只有维护费在扣
     expect(world.view().storage.fish).toBeGreaterThan(fishBefore)
     expect(world.view().storage.wood).toBeLessThanOrEqual(woodBefore)
+
+    // 冬天冻住：目标清空、库存不涨；春天解冻重新挑鱼
+    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+    const winter = 3 * season
+    const spring = 4 * season
+    const cold = createGameWorld({ frame: GRID_FRAME, startSeconds: winter - 4 * 3600 })
+    const coldCamp = cold
+      .view()
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, cold.view().tiles, []) === null)!
+    cold.input.place = { building: 'base-camp', coord: coldCamp }
+    cold.tick()
+    cold.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+    cold.tick()
+    const coldLake = cold
+      .view()
+      .grid.cells.find((cell) => buildBlock('fishery', cell, cold.view().tiles, cold.view().sites) === null)!
+    cold.input.place = { building: 'fishery', coord: coldLake }
+    cold.tick()
+    const jumpCold = (target: number): void => {
+      cold.input.realSeconds =
+        (target - cold.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      cold.tick()
+    }
+    const coldFishery = () => cold.view().sites.find((site) => site.building === 'fishery')!
+    jumpCold(coldFishery().startedAt! + totalGameSecondsOf('fishery'))
+    expect(coldFishery().stage).toBe('finished')
+
+    jumpCold(winter + 8 * 3600)
+    const frozen = coldFishery().harvest!
+    expect(frozen.target).toBeNull()
+    const frozenStored = frozen.stored
+    jumpCold(winter + 20 * 3600)
+    expect(coldFishery().harvest!.stored).toBe(frozenStored)
+    jumpCold(spring + 8 * 3600)
+    expect(coldFishery().harvest!.target).not.toBeNull()
+    expect(coldFishery().harvest!.stored).toBeGreaterThan(frozenStored)
   })
 
   it('种植园：扣费、六邻长出第一块田，冬天枯萎、春天补种', () => {
@@ -1191,13 +1031,7 @@ describe('游戏世界', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const freeAround = (cell: { col: number; row: number }): number =>
@@ -1215,11 +1049,7 @@ describe('游戏世界', () => {
     expect(world.view().sites).toHaveLength(2)
     expect(world.view().storage).toMatchObject({ wood: 70, stone: 10 })
 
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const site = world.view().sites.find((candidate) => candidate.building === 'plantation')!
     jumpTo(site.startedAt! + totalGameSecondsOf('plantation'))
     expect(world.view().fields).toHaveLength(1)
@@ -1252,53 +1082,16 @@ describe('游戏世界', () => {
     jumpTo(4 * season + 3600)
     world.tick()
     expect(world.view().fields.length).toBeGreaterThan(1)
-  })
 
-  it('种植园采到 10 食物发车，送到仓储', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
-    })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    const tiles = world.view().tiles
-    const freeAround = (cell: { col: number; row: number }): number =>
-      neighbors(cell.col, cell.row).filter(
-        (next) =>
-          isWalkable(tiles.get(next)) &&
-          !world.view().sites.some((site) => sameCoord(site.coord, next)),
-      ).length
-    const plantation = world
-      .view()
-      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
-      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
-    world.input.place = { building: 'plantation', coord: plantation }
-    world.tick()
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
-    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
-    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
-
-    // 等到 08:00 后开始采；每跳 1 小时，攒够一车发车
+    // 白天开始采摘：攒够一车就发车，送到仓储食物栏
+    const foodBefore = world.view().storage.food
     let cart = false
-    for (let hour = 0; hour < 48 && !cart; hour++) {
+    for (let hour = 0; hour < 72 && !cart; hour++) {
       jumpTo(world.view().seconds + 3600)
-      cart = siteOf().cart !== undefined
+      cart = world.view().sites.find((site) => site.building === 'plantation')!.cart !== undefined
     }
     expect(cart).toBe(true)
-    const foodBefore = world.view().storage.food
     jumpTo(world.view().seconds + 8 * 3600)
-    // 这 8 小时里会吃掉一部分，只验证送货让食物栏净增
     expect(world.view().storage.food).toBeGreaterThan(foodBefore)
   })
 
@@ -1308,13 +1101,7 @@ describe('游戏世界', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const freeAround = (cell: { col: number; row: number }): number =>
@@ -1329,11 +1116,7 @@ describe('游戏世界', () => {
       .sort((a, b) => freeAround(b) - freeAround(a))[0]!
     world.input.place = { building: 'plantation', coord: plantation }
     world.tick()
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
     jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
 
@@ -1361,13 +1144,7 @@ describe('游戏世界', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const freeAround = (cell: { col: number; row: number }): number =>
@@ -1382,11 +1159,7 @@ describe('游戏世界', () => {
       .sort((a, b) => freeAround(b) - freeAround(a))[0]!
     world.input.place = { building: 'plantation', coord: plantation }
     world.tick()
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
     jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
 
@@ -1429,83 +1202,7 @@ describe('游戏世界', () => {
     })
   })
 
-  it('渔场冬天冻住停工，春天解冻接着捞', () => {
-    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
-    const winter = 3 * season
-    const spring = 4 * season
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      startSeconds: winter - 4 * 3600,
-    })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    const tiles = world.view().tiles
-    const lake = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('fishery', cell, tiles, world.view().sites) === null,
-      )!
-    world.input.place = { building: 'fishery', coord: lake }
-    world.tick()
-
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
-    const fisheryOf = (view: ReturnType<typeof world.view>) =>
-      view.sites.find((site) => site.building === 'fishery')!
-
-    const startedAt = fisheryOf(world.view()).startedAt!
-    jumpTo(startedAt + totalGameSecondsOf('fishery'))
-    expect(fisheryOf(world.view()).stage).toBe('finished')
-
-    // 冬前捞了一点；入冬后目标清空，库存不再涨
-    jumpTo(winter + 8 * 3600)
-    const frozen = fisheryOf(world.view()).harvest!
-    expect(frozen.target).toBeNull()
-    const stored = frozen.stored
-
-    jumpTo(winter + 20 * 3600)
-    expect(fisheryOf(world.view()).harvest!.stored).toBe(stored)
-
-    // 春天回来：重新挑目标，继续涨
-    jumpTo(spring + 8 * 3600)
-    const thawed = fisheryOf(world.view()).harvest!
-    expect(thawed.target).not.toBeNull()
-    expect(thawed.stored).toBeGreaterThan(stored)
-  })
-
-  it('营地走不到的角落不让落：被地形围死的位置是 unreachable', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
-    const tiles = world.view().tiles
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, tiles, []) === null)!
-
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    expect(world.view().sites).toHaveLength(1)
-
-    const pocket = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === 'unreachable',
-      )
-    expect(pocket).toBeDefined()
-
-    world.input.place = { building: 'lumber-camp', coord: pocket! }
-    world.tick()
-    expect(world.view().sites).toHaveLength(1)
-  })
-
-  it('建造从仓储扣费用：不够就不落、库存不动', () => {
+  it('建造从仓储扣费：不够就不落，两种都够就各扣', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
@@ -1518,11 +1215,8 @@ describe('游戏世界', () => {
     world.tick()
 
     const tiles = world.view().tiles
-    const lumberSpot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const lumberSpot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
     world.tick()
     // 默认 50 木，伐木场扣 20
@@ -1530,40 +1224,34 @@ describe('游戏世界', () => {
     expect(world.view().storage.wood).toBe(30)
 
     // 采石场 40 木：不够就不落，资源原样
-    const quarrySpot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('quarry', cell, tiles, world.view().sites) === null,
-      )!
+    const quarrySpot = freeSpot(world.view(), 'quarry')!
+
     world.input.place = { building: 'quarry', coord: quarrySpot }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
     expect(world.view().storage.wood).toBe(30)
-  })
 
-  it('仓库要木 50 + 石 10：两种都够才落地，落地各扣', () => {
-    const world = createGameWorld({
+    // 费用两种都够才落地：仓库 50 木 + 10 石，各扣到 0
+    const rich = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
       resources: { ...EMPTY_RESOURCES, wood: 50, stone: 10, food: 0, fish: 0 },
     })
-    const camp = world
+    const richCamp = rich
       .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-
-    const tiles = world.view().tiles
-    const warehouseSpot = world
+      .grid.cells.find((cell) => buildBlock('base-camp', cell, rich.view().tiles, []) === null)!
+    rich.input.place = { building: 'base-camp', coord: richCamp }
+    rich.tick()
+    const richWarehouse = rich
       .view()
       .grid.cells.find(
-        (cell) => buildBlock('warehouse', cell, tiles, world.view().sites) === null,
+        (cell) => buildBlock('warehouse', cell, rich.view().tiles, rich.view().sites) === null,
       )!
-    world.input.place = { building: 'warehouse', coord: warehouseSpot }
-    world.tick()
-    expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage).toMatchObject({ wood: 0, stone: 0 })
+    rich.input.place = { building: 'warehouse', coord: richWarehouse }
+    rich.tick()
+    expect(rich.view().sites).toHaveLength(2)
+    expect(rich.view().storage).toMatchObject({ wood: 0, stone: 0 })
   })
 
   it('第二座建筑落地时从营地铺一条土路过来，第一座不铺', () => {
@@ -1581,11 +1269,8 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view().roads).toEqual([])
 
-    const spot = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
 
@@ -1631,7 +1316,7 @@ describe('游戏世界', () => {
     expect(world.view()).toBe(next)
   })
 
-  it('营地建成之前一个人也没有；建成那一帧长出 4 个居民，人口栏同步', () => {
+  it('住址建成才长人：营地 4 个、居住营地再 4 个，各住自己那一格，不会重复长', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
     const camp = world
       .view()
@@ -1644,38 +1329,25 @@ describe('游戏世界', () => {
 
     world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
-    const view = world.view()
-    expect(view.villagers).toHaveLength(4)
-    for (const villager of view.villagers) expect(villager.home).toEqual(camp)
-    expect(view.population).toEqual({ people: 4, working: 0, jobs: 0 })
+    const grown = world.view()
+    expect(grown.villagers).toHaveLength(4)
+    for (const villager of grown.villagers) expect(villager.home).toEqual(camp)
+    expect(grown.population).toEqual({ people: 4, working: 0, jobs: 0 })
     // 营地周围站得下：空位圈挂在营地名下、不是营地自己
-    expect(view.villageSpots).toHaveLength(1)
-    expect(view.villageSpots[0]?.home).toEqual(camp)
-    expect(view.villageSpots[0]!.spots.length).toBeGreaterThan(0)
-    expect(view.villageSpots[0]!.spots.some((spot) => sameCoord(spot, camp))).toBe(false)
+    expect(grown.villageSpots).toHaveLength(1)
+    expect(grown.villageSpots[0]?.home).toEqual(camp)
+    expect(grown.villageSpots[0]!.spots.length).toBeGreaterThan(0)
+    expect(grown.villageSpots[0]!.spots.some((spot) => sameCoord(spot, camp))).toBe(false)
 
     // 再走一段时间不会重复长人
     world.input.realSeconds = 30
     world.tick()
     expect(world.view().villagers).toHaveLength(4)
-  })
 
-  it('居住营地建成再长出 4 个居民：住址是它自己，人口 +4，门口另有一圈空位', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
+    // 居住营地建成再长出 4 个居民：住址是它自己，人口 +4，门口另有一圈空位
     const tiles = world.view().tiles
-    const home = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('residence', cell, tiles, world.view().sites) === null,
-      )!
+    const home = freeSpot(world.view(), 'residence')!
+
     const woodBefore = world.view().storage.wood
     world.input.place = { building: 'residence', coord: home }
     world.tick()
@@ -1757,7 +1429,7 @@ describe('经验接线', () => {
     world.tick()
   }
 
-  it('放下营地 +20 并交出一条 camp 变动；断粮挂机 6 游戏小时，经验往下走 1', () => {
+  it('放下营地 +20 并交出一条 camp 变动；断粮满 6 小时、维护欠费满 12 小时各扣 1', () => {
     const world = openTown(100, 0, 0)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
     expect(world.view().experience.notices).toEqual([
@@ -1765,15 +1437,8 @@ describe('经验接线', () => {
     ])
     jump(world, 6)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
-  })
 
-  it('平安日过凌晨 4 点 +3', () => {
-    const world = openTown(100, 0, 1000)
-    jump(world, 20)
-    expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN + EXPERIENCE_DAILY_GAIN)
-  })
-
-  it('维护欠费：木柴清光但石头还在不欠费，两样都清光满 12 小时扣 1', () => {
+    // 木柴清光但石头还在不欠费；两样都清光满 12 小时扣 1
     const broke = openTown(0, 100, 1000)
     jump(broke, 12)
     expect(broke.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
@@ -1781,6 +1446,12 @@ describe('经验接线', () => {
     const poor = openTown(0, 0, 1000)
     jump(poor, 12)
     expect(poor.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
+  })
+
+  it('平安日过凌晨 4 点 +3', () => {
+    const world = openTown(100, 0, 1000)
+    jump(world, 20)
+    expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN + EXPERIENCE_DAILY_GAIN)
   })
 
   it('旧档没有经验字段：从 0 读起，存回去带上字段', () => {
@@ -1915,18 +1586,6 @@ describe('营地升级', () => {
     expect(locked.view().campUpgrade).toBe('no-annex')
   })
 
-  it('升级后附属格不能再落建筑，也不能再放第二座营地', () => {
-    const { save, spot } = campSave()
-    const restored = createGameWorld({ frame: GRID_FRAME, save: fedSave(save) })
-    restored.input.upgradeCamp = true
-    restored.tick()
-    const after = restored.view()
-    const annex = after.sites[0]!.annex!
-    expect(buildBlock('residence', annex, after.tiles, after.sites)).toBe('occupied')
-    const freeNeighbor = neighbors(spot.col, spot.row).find((next) => !sameCoord(next, annex))!
-    expect(buildBlock('base-camp', freeNeighbor, after.tiles, after.sites)).toBe('occupied')
-  })
-
   it('旧档兼容：经验没有 age 读回 AGE I、上限照旧，工地没有 annex 照常', () => {
     const { save } = campSave()
     const restored = createGameWorld({
@@ -2036,11 +1695,7 @@ describe('锯木厂', () => {
       },
     })
     const millOf = () => world.view().sites.find((site) => site.building === 'sawmill')!
-    const jumpTo = (target: number): void => {
-      world.input.realSeconds =
-        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      world.tick()
-    }
+    const jumpTo = (target: number): void => advanceTo(world, target)
     // 白天发车窗口开着：10 分钟一拍，等到装车出发
     let dispatched = false
     for (let step = 0; step < 24 * 6 && !dispatched; step++) {

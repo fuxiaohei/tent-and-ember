@@ -57,7 +57,7 @@ describe('地图上的树与石头', () => {
     expect(props.rocks.every((rock) => rock.stone >= STONE_PER_ROCK[0] && rock.stone <= STONE_PER_ROCK[1])).toBe(true)
   })
 
-  it('格子资源合计 = 该格单体量之和，空格是 0', () => {
+  it('格子资源合计 = 该格单体量之和；石头按块相加，空格是 0', () => {
     const { terrain, props } = propsOf(7)
     const noFish = new Map()
     const wood = props.trees
@@ -110,23 +110,24 @@ describe('地图上的树与石头', () => {
     expect(tileWoodOf(next, other)).toBe(tileWoodOf(props, other))
 
     expect(withoutTrees(props, { col: -1, row: -1 })).toBe(props)
-  })
-})
 
-describe('石头', () => {
-  it('一格石头量按块相加；去掉一格石头不动别的格与树', () => {
+    // 一格石头量按块相加；去掉一格石头不动别的格与树
     const rock = (coord: TileCoord, stone: number) =>
       ({ ...coord, x: 0, z: 0, stone }) as unknown as RockPlacement
-    const props: MapProps = {
+    const stoneProps: MapProps = {
       trees: [{ col: 1, row: 0, x: 0, z: 0, wood: 60 }] as unknown as MapProps['trees'],
-      rocks: [rock({ col: 0, row: 0 }, 200), rock({ col: 0, row: 0 }, 40), rock({ col: 1, row: 0 }, 240)],
+      rocks: [
+        rock({ col: 0, row: 0 }, 200),
+        rock({ col: 0, row: 0 }, 40),
+        rock({ col: 1, row: 0 }, 240),
+      ],
     }
-    expect(tileStoneOf(props, { col: 0, row: 0 })).toBe(240)
-    expect(tileStoneOf(props, { col: 2, row: 0 })).toBe(0)
+    expect(tileStoneOf(stoneProps, { col: 0, row: 0 })).toBe(240)
+    expect(tileStoneOf(stoneProps, { col: 2, row: 0 })).toBe(0)
 
-    const trimmed = withoutRocks(props, { col: 0, row: 0 })
+    const trimmed = withoutRocks(stoneProps, { col: 0, row: 0 })
     expect(trimmed.rocks.map((entry) => entry.col)).toEqual([1])
-    expect(trimmed.trees).toBe(props.trees)
+    expect(trimmed.trees).toBe(stoneProps.trees)
     // 本来就没石头：同一份对象，世界不用写回
     expect(withoutRocks(trimmed, { col: 0, row: 0 })).toBe(trimmed)
   })

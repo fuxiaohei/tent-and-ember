@@ -308,7 +308,7 @@ describe('建造规则', () => {
 })
 
 describe('建造时长与阶段', () => {
-  it('营地一段比其它建筑短；各自两段后建成', () => {
+  it('建造时长与阶段：营地一段比其它建筑短；各自两段后建成；没来齐工人停在地基；进度两段合一', () => {
     const camp = site('base-camp', 100)
     const campStage = BUILD_SPECS['base-camp'].stageGameSeconds
     expect(stageAt(camp, 100 + campStage - 1)).toBe('foundation')
@@ -321,9 +321,7 @@ describe('建造时长与阶段', () => {
     expect(stageAt(lumber, 100 + lumberStage - 1)).toBe('foundation')
     expect(stageAt(lumber, 100 + lumberStage)).toBe('construction')
     expect(stageAt(lumber, 100 + totalGameSecondsOf('lumber-camp'))).toBe('finished')
-  })
 
-  it('建造依次经过 SITE_STAGES；没来齐工人时停在地基；进度两段合一', () => {
     const started = site('base-camp', 100)
     const total = totalGameSecondsOf('base-camp')
     const at = started.startedAt!
@@ -368,19 +366,15 @@ describe('营地升级条件', () => {
   /** 营地已建成（工期 2 × 10 分钟） */
   const BUILT = 60 * 60
 
-  it('营地要先建完：地基 / 骨架时拦住，建成后才看其余条件', () => {
+  it('营地要先建完，再逐项看经验 / 木头 / 石头 / 食物：差一点就拦，恰好放行', () => {
     const tiles = tilesOf({})
     expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, 0)).toBe('not-finished')
     expect(campUpgradeBlock(tiles, [site('base-camp', null, home)], [], FULL, 100, 9999)).toBe(
       'not-finished',
     )
     expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, BUILT)).toBeNull()
-  })
 
-  it('四项各差一点就拦，恰好等于条件放行', () => {
-    const tiles = tilesOf({})
     expect(campUpgradeBlock(tiles, [camp], [], FULL, 99, BUILT)).toBe('experience')
-    expect(campUpgradeBlock(tiles, [camp], [], FULL, 100, BUILT)).toBeNull()
     expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, wood: 99 }, 100, BUILT)).toBe('wood')
     expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, stone: 19 }, 100, BUILT)).toBe('stone')
     expect(campUpgradeBlock(tiles, [camp], [], { ...FULL, food: 199 }, 100, BUILT)).toBe('food')

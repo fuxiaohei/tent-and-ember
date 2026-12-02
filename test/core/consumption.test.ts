@@ -45,7 +45,7 @@ describe('人口消耗', () => {
     expect([first(), first(), first()]).toEqual([second(), second(), second()])
   })
 
-  it('按小时只扣每人 1/12 份，连续下降但 12 小时总量不变', () => {
+  it('按小时只扣每人 1/12 份，柴火按自己的 1/8 份扣，与口粮份额无关', () => {
     const hourly = consumeCycle(stock({ food: 10 }), 4, false, fixedRng(0), 1 / 12)
     expect(hourly.tally.food).toBeCloseTo(4 / 12)
     expect(hourly.tally.unfed).toBe(0)
@@ -61,9 +61,7 @@ describe('人口消耗', () => {
     )
     expect(winterHourly.tally.wood).toBeCloseTo(4 / 12)
     expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 12)
-  })
 
-  it('柴火按自己那一份扣，与口粮份额无关', () => {
     const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 12, 1 / 8)
     expect(winter.tally.food).toBeCloseTo(4 / 12)
     expect(winter.tally.wood).toBeCloseTo(4 / 8)

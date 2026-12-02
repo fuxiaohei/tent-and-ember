@@ -15,6 +15,7 @@ import { accessTileOf } from '@src/game/core/hex/coverage'
 import { workerSpot } from '@src/game/core/villagers'
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { openCamp, placeCamp } from '../world/harness'
 
 interface WanderRun {
   /** 每次从屋里露面的时刻（场景秒）：开局一批、天亮再来一批 */
@@ -30,21 +31,7 @@ interface WanderRun {
 /** 跑一局「营地建成后的闲逛」，按帧记录村民的走停时刻 */
 function wanderRun(mapSeed: number, seconds: number): WanderRun {
   const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: mapSeed })
-  const open = world.view()
-  let camp: { col: number; row: number } | null = null
-  let best = 0
-  for (const cell of open.grid.cells) {
-    if (buildBlock('base-camp', cell, open.tiles, []) !== null) continue
-    const free = neighbors(cell.col, cell.row).filter((c) => isWalkable(open.tiles.get(c))).length
-    if (free > best) {
-      best = free
-      camp = cell
-    }
-  }
-  world.input.place = { building: 'base-camp', coord: camp! }
-  world.tick()
-  world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-  world.tick()
+  const camp = placeCamp(world, openCamp(world.view()))
   const scene = new Scene()
   const layer = createVillagerLayer({
     scene,
@@ -132,14 +119,7 @@ describe('sceneVillagers 多座住址', () => {
           !view.sites.some((site) => sameCoord(site.coord, next)),
       ).length
     }
-    const open = world.view()
-    const camp = open.grid.cells
-      .filter((cell) => buildBlock('base-camp', cell, open.tiles, []) === null)
-      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world, openCamp(world.view()))
 
     const built = world.view()
     const home = built.grid.cells
@@ -202,13 +182,7 @@ describe('sceneVillagers 渔场冬季', () => {
       frame: GRID_FRAME,
       startSeconds: winter - 4 * 3600,
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const lake = world
@@ -267,13 +241,7 @@ describe('sceneVillagers 种植园', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const freeAround = (cell: { col: number; row: number }): number =>
       neighbors(cell.col, cell.row).filter(
@@ -336,7 +304,7 @@ describe('sceneVillagers 种植园', () => {
 })
 
 describe('sceneVillagers 闲逛节奏', () => {
-  it('出门不齐步涌出：开局与天亮每批四人先后露面', () => {
+  it('出门不齐步涌出、走停按人错开：开局与天亮每批四人先后露面，白天没有三人同拍起步', () => {
     for (const mapSeed of [12345, 999]) {
       const { exits } = wanderRun(mapSeed, 150)
       const outings = batches(exits)
@@ -348,9 +316,7 @@ describe('sceneVillagers 闲逛节奏', () => {
         expect(spread).toBeLessThanOrEqual(2.5)
       }
     }
-  })
 
-  it('走停节奏按人错开：白天没有三人同拍起步，每跳长短不一', () => {
     for (const mapSeed of [12345, 999]) {
       const { starts, hops } = wanderRun(mapSeed, 55)
       // 没有三人同拍起步（两个挨着没关系）
@@ -381,13 +347,7 @@ describe('sceneVillagers 暂停回住址', () => {
           isWalkable(view().tiles.get(next)) &&
           !view().sites.some((site) => sameCoord(site.coord, next)),
       ).length
-    const camp = view()
-      .grid.cells.filter((cell) => buildBlock('base-camp', cell, view().tiles, []) === null)
-      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world, openCamp(world.view()))
 
     // 伐木场挑离营地最近的一格：回家的路短，测试跑得快
     const lumber = view()
@@ -450,13 +410,7 @@ describe('sceneVillagers 暂停回住址', () => {
 describe('sceneVillagers 载入', () => {
   it('载入后工人直接站到工位，不从家重走通勤', () => {
     const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: 1 })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const lumber = world
@@ -494,41 +448,26 @@ describe('sceneVillagers 载入', () => {
       )
       expect(atWork).toBe(true)
     }
-  })
 
-  it('层同步过一帧之后才出现的人（出生当帧就派工）仍从家门口出门，不瞬移到工地', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: 1 })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-
-    const tiles = world.view().tiles
-    const lumber = world
-      .view()
-      .grid.cells.find(
-        (cell) => buildBlock('lumber-camp', cell, tiles, world.view().sites) === null,
-      )!
-    world.input.place = { building: 'lumber-camp', coord: lumber }
-    world.tick()
-
-    // 工地刚落，层已同步过一帧；这个人还没出现过
-    const view = world.view()
-    const scene = new Scene()
-    const layer = createVillagerLayer({ scene, sceneTint: createSceneTint(), tiles })
-    layer.setVillagers([], view.villageSpots, view.villagersOut, view.sites)
-
-    // 同帧出生并派到工地的人：第一次同步时就已经带 workplace
-    const extra = { ...view.villagers[0]!, id: 999, workplace: lumber }
-    layer.setVillagers([...view.villagers, extra], view.villageSpots, view.villagersOut, view.sites)
-
-    const groups = layer.villagerGroups()
-    const group = groups[groups.length - 1]!
+    // 层同步过一帧之后才出现的人（出生当帧就派工）仍从家门口出门，不瞬移到工地
+    const fresh = world.view()
+    const scene2 = new Scene()
+    const layer2 = createVillagerLayer({
+      scene: scene2,
+      sceneTint: createSceneTint(),
+      tiles: fresh.tiles,
+    })
+    layer2.setVillagers([], fresh.villageSpots, fresh.villagersOut, fresh.sites)
+    const extra = { ...fresh.villagers[0]!, id: 999, workplace: lumber }
+    layer2.setVillagers(
+      [...fresh.villagers, extra],
+      fresh.villageSpots,
+      fresh.villagersOut,
+      fresh.sites,
+    )
+    const newcomer = layer2.villagerGroups().at(-1)!
     const home = tileCenter(camp.col, camp.row)
-    expect(Math.hypot(group.position.x - home.x, group.position.z - home.z)).toBeLessThan(1.2)
+    expect(Math.hypot(newcomer.position.x - home.x, newcomer.position.z - home.z)).toBeLessThan(1.2)
   })
 })
 
@@ -540,13 +479,7 @@ describe('sceneVillagers 工作时段', () => {
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },
     })
-    const camp = world
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
-    world.input.place = { building: 'base-camp', coord: camp }
-    world.tick()
-    world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
+    const camp = placeCamp(world)
 
     const tiles = world.view().tiles
     const warehouseSpot = world

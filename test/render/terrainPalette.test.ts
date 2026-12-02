@@ -84,7 +84,7 @@ describe('地面换季', () => {
     return { h: h * 360, s }
   }
 
-  it('春夏都是原色，秋草转暖、冬地转淡发白', () => {
+  it('春夏都是原色，秋草转暖、冬地转淡发白；空地两层斑块同步换色', () => {
     const spring = colorOf('grass', 2, 4, 9)
     const autumn = colorOf('grass', 2, 4, 9, 'autumn')
     const winter = colorOf('grass', 2, 4, 9, 'winter')
@@ -93,9 +93,7 @@ describe('地面换季', () => {
     expect(autumn[0]).toBeGreaterThan(autumn[2])
     expect(hslOf(winter).s).toBeLessThan(hslOf(spring).s)
     expect(luminance(winter)).toBeGreaterThan(luminance(spring))
-  })
 
-  it('空地的两层斑块都按季节换一套淡色，秋天偏暖、冬天偏冷', () => {
     /** 一片空地看到的颜色：底 / 土两层斑块各占一半 */
     const shadesOf = (season?: 'summer' | 'autumn' | 'winter'): Set<string> => {
       const shades = new Set<string>()
@@ -112,10 +110,10 @@ describe('地面换季', () => {
     expect(shadesOf('autumn')).toEqual(new Set([FLAT_AUTUMN, FLAT_EARTH_AUTUMN]))
     expect(shadesOf('winter')).toEqual(new Set([FLAT_WINTER, FLAT_EARTH_WINTER]))
 
-    const autumn = colorOf('flat', 2, 4, 9, 'autumn')
-    const winter = colorOf('flat', 2, 4, 9, 'winter')
-    expect(autumn[0]).toBeGreaterThan(autumn[2])
-    expect(winter[2]).toBeGreaterThanOrEqual(winter[0])
+    const autumnFlat = colorOf('flat', 2, 4, 9, 'autumn')
+    const winterFlat = colorOf('flat', 2, 4, 9, 'winter')
+    expect(autumnFlat[0]).toBeGreaterThan(autumnFlat[2])
+    expect(winterFlat[2]).toBeGreaterThanOrEqual(winterFlat[0])
   })
 
   it('秋天湖还是水，冬天整格冻成冰色（深浅两档仍分得开）', () => {

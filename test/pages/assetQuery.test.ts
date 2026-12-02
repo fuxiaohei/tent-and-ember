@@ -6,7 +6,7 @@ import {
 } from '@src/pages/assets/assetQuery'
 
 describe('素材页地址栏', () => {
-  it('认得出的值照读，认不出的落回缺省', () => {
+  it('认得出的值照读，认不出的与空地址栏都落回缺省', () => {
     const view = parseAssetView(
       '?asset=base-camp&season=winter&time=night&stage=construction&smoke=stop',
     )
@@ -22,9 +22,6 @@ describe('素材页地址栏', () => {
     expect(field.crop).toBe('harvested')
     const bad = parseAssetView('?asset=&season=monsoon&time=dawn&stage=ruined&crop=burnt')
     expect(bad).toEqual(DEFAULT_ASSET_VIEW)
-  })
-
-  it('空地址栏就是缺省状态', () => {
     expect(parseAssetView('')).toEqual(DEFAULT_ASSET_VIEW)
   })
 

@@ -31,30 +31,27 @@ function freshFarm(now = 0, frozen = false): PlantationFarm {
 }
 
 describe('种植园莓果田', () => {
-  it('开局先种一格；18h 成熟时种下一格，产量在 30~60', () => {
+  it('开局先种一格、产量 30~60；18h 成熟时种下一格；生长进度从 0 长到 1 封顶', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)
     expect(planted).toHaveLength(1)
     expect(planted[0]!.yield).toBeGreaterThanOrEqual(BERRY_YIELD_MIN)
     expect(planted[0]!.yield).toBeLessThanOrEqual(BERRY_YIELD_MAX)
 
-    const next = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
-    expect(next.fields.filter((field) => fieldStageOf(field) === 'ripe')).toHaveLength(1)
-    expect(next.fields.filter((field) => field.plantedAt !== null)).toHaveLength(2)
-  })
-
-  it('生长进度从种下长到熟，熟了封顶 1', () => {
-    let farm = freshFarm()
-    const coord = farm.fields.find((field) => field.plantedAt !== null)!.coord
+    const coord = planted[0]!.coord
     const progressOf = (state: PlantationFarm) =>
       fieldProgressOf(
         state.fields.find((field) => field.coord.col === coord.col && field.coord.row === coord.row)!,
       )
     expect(progressOf(farm)).toBe(0)
-    farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS / 2, SEED, false)
-    expect(progressOf(farm)).toBeCloseTo(0.5)
-    farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
-    expect(progressOf(farm)).toBe(1)
+
+    const half = advanceFarm(farm, BERRY_GROW_GAME_SECONDS / 2, SEED, false)
+    expect(progressOf(half)).toBeCloseTo(0.5)
+
+    const next = advanceFarm(half, BERRY_GROW_GAME_SECONDS, SEED, false)
+    expect(progressOf(next)).toBe(1)
+    expect(next.fields.filter((field) => fieldStageOf(field) === 'ripe')).toHaveLength(1)
+    expect(next.fields.filter((field) => field.plantedAt !== null)).toHaveLength(2)
   })
 
   it('08:00~18:00 才采，每小时采一份先进场地库存', () => {
@@ -69,7 +66,7 @@ describe('种植园莓果田', () => {
     expect(farm.fields[farm.harvest?.field ?? 0]!.collected).toBeGreaterThan(0)
   })
 
-  it('冬天把成熟 / 在采的田冻成收获完、田里归 0；未熟的停止生长，春天续长', () => {
+  it('冬天：未熟的停止生长，成熟 / 在采的枯萎归 0，库存不倒退；跨冬只算解冻后的时间', () => {
     const growing = advanceFarm(
       freshFarm(WINTER - 10 * 3600),
       WINTER,
@@ -92,23 +89,23 @@ describe('种植园莓果田', () => {
     ).toBeCloseTo(11 * 3600)
     expect(farmWorkSecondsBetween(WINTER, SPRING)).toBe(0)
     expect(activeFarmSecondsBetween(WINTER - 3600, WINTER + 3600)).toBeCloseTo(3600)
-  })
 
-  it('冬天到点时成熟的田直接枯萎，田里产量归 0；库存不倒退', () => {
-    let farm = freshFarm(WINTER - 20 * 3600)
-    // 先模拟已经采进一点库存
-    farm = { ...farm, stored: 7 }
-    farm = advanceFarm(farm, WINTER, SEED, true)
-    const field = farm.fields.find((candidate) => candidate.plantedAt !== null)!
-    expect(field.harvestedAt).toBe(WINTER)
-    expect(field.yield).toBe(0)
-    expect(fieldRemainingOf(field)).toBe(0)
-    expect(farm.stored).toBe(7)
-    expect(farm.harvest).toBeNull()
+    // 到点成熟的直接枯萎：田里产量归 0、库存不倒退
+    let ripe = freshFarm(WINTER - 20 * 3600)
+    ripe = { ...ripe, stored: 7 }
+    ripe = advanceFarm(ripe, WINTER, SEED, true)
+    const withered = ripe.fields.find((candidate) => candidate.plantedAt !== null)!
+    expect(withered.harvestedAt).toBe(WINTER)
+    expect(withered.yield).toBe(0)
+    expect(fieldRemainingOf(withered)).toBe(0)
+    expect(ripe.stored).toBe(7)
+    expect(ripe.harvest).toBeNull()
 
-    const views = farmFieldViews([farm])
-    expect(views.find((view) => view.coord.col === field.coord.col && view.coord.row === field.coord.row)?.stage).toBe(
-      'harvested',
-    )
+    const views = farmFieldViews([ripe])
+    expect(
+      views.find(
+        (view) => view.coord.col === withered.coord.col && view.coord.row === withered.coord.row,
+      )?.stage,
+    ).toBe('harvested')
   })
 })

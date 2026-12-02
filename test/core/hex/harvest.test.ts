@@ -105,7 +105,7 @@ const AT: TileCoord = { col: 1, row: 0 }
 const NEXT: TileCoord = { col: 2, row: 0 }
 
 describe('伐木场采集', () => {
-  it('速率按工作时段分档：默认 08:00~18:00 每小时 1 点，其余每 2 小时 1 点', () => {
+  it('速率按工作时段分档：默认白天 1/h、其余 1/2h；换成夜班 20~04 就反过来', () => {
     expect(gatherRateAt(WOOD, 7.9)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 3600)
     expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 3600)
@@ -117,9 +117,7 @@ describe('伐木场采集', () => {
     expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(1.5)
     expect(gatherPointsBetween(WOOD, 100, 100)).toBe(0)
     expect(gatherPointsBetween(WOOD, 200, 100)).toBe(0)
-  })
 
-  it('把工作时段换成夜班 20~04：同一座场在夜里按工作速度、白天按空闲速度', () => {
     const night = { ...WOOD, workHours: { start: 20, end: 4 } }
     expect(gatherRateAt(night, 22)).toBeCloseTo(1 / 3600)
     expect(gatherRateAt(night, 3)).toBeCloseTo(1 / 3600)
@@ -333,7 +331,7 @@ describe('渔场捕捞', () => {
     expect(nextGatherTile({ col: 0, row: 0 }, FISH, worldOf(forestMap([AT])), 1)).toBeNull()
   })
 
-  it('冬天冻住停捞：库存不涨、目标清空；春天解冻后重新挑鱼', () => {
+  it('冬天冻住停捞：库存不涨、目标清空；跨冬不补产量；春天解冻重新挑鱼', () => {
     const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
     const winter = 3 * season
     const spring = 4 * season
@@ -387,12 +385,8 @@ describe('渔场捕捞', () => {
       4,
     )
     expect(woodStep.harvest.stored).toBeCloseTo(1)
-  })
 
-  it('跨冬结算只算解冻后的时间：冬天那几段不补成产量', () => {
-    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
-    const winter = 3 * season
-    const spring = 4 * season
+    // 跨冬结算只算解冻后的时间：冬天那几段不补成产量
     expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
     expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
     expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)

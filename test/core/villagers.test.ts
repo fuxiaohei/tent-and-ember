@@ -55,7 +55,7 @@ function siteAt(coord: TileCoord): BuildSite {
 }
 
 describe('居民', () => {
-  it('同一张图同一座住址永远长出同一批人：名字不重、长相种子各不相同、住址是那一格', () => {
+  it('同一张图同一座住址永远长出同一批人；第二座接在后面 id 顺延、名字与营地那批不重', () => {
     const first = villagersAt(CAMP, 4242)
     const again = villagersAt(CAMP, 4242)
 
@@ -71,17 +71,15 @@ describe('居民', () => {
     // 不一样的种子 / 住址会长出不一样的一批
     expect(villagersAt(CAMP, 4243)[0]?.seed).not.toBe(first[0]?.seed)
     expect(villagersAt({ col: 1, row: 0 }, 4242)[0]?.seed).not.toBe(first[0]?.seed)
-  })
 
-  it('第二座住址接在后面：id 顺延、名字与营地那批不重、住址各自一格', () => {
+    // 第二座住址接在后面：id 顺延、名字全局不重、住址各自一格
     const home: TileCoord = { col: 4, row: -2 }
-    const campCrew = villagersAt(CAMP, 4242)
-    const homeCrew = villagersAt(home, 4242, campCrew.length)
+    const homeCrew = villagersAt(home, 4242, first.length)
     expect(homeCrew.map((villager) => villager.id)).toEqual([4, 5, 6, 7])
     for (const villager of homeCrew) expect(villager.home).toEqual(home)
-    const names = [...campCrew, ...homeCrew].map((villager) => villager.name)
+    const names = [...first, ...homeCrew].map((villager) => villager.name)
     expect(new Set(names).size).toBe(names.length)
-    expect(new Set([...campCrew, ...homeCrew].map((villager) => villager.seed)).size).toBe(8)
+    expect(new Set([...first, ...homeCrew].map((villager) => villager.seed)).size).toBe(8)
   })
 
   it('每座住址只收自己周围走得过、没盖东西的邻格；闲逛只去相邻空位', () => {

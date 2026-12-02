@@ -9,14 +9,10 @@ import {
 } from '@src/pages/start/startState'
 
 describe('启动页 New Game 状态', () => {
-  it('换种子只动 seed,手改过的名也一字不动', () => {
+  it('换种子只动 seed、手改过的名一字不动；改名截到 16 个字符', () => {
     const state: NewGameState = { seed: 111, name: 'My Town' }
     expect(refreshSeed(state, 222)).toEqual({ seed: 222, name: 'My Town' })
-  })
-
-  it('改名截到 16 个字符', () => {
-    const state: NewGameState = { seed: 1, name: '' }
-    expect(rename(state, 'a'.repeat(30)).name).toBe('a'.repeat(MAP_NAME_MAX))
+    expect(rename({ seed: 1, name: '' }, 'a'.repeat(30)).name).toBe('a'.repeat(MAP_NAME_MAX))
   })
 
   it('名字 trim 后非空才算填了,派生名也算', () => {
