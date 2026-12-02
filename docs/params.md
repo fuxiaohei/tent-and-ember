@@ -33,7 +33,7 @@
 | `STONE_PER_ROCK` | `[200,240]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
@@ -105,10 +105,12 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
-| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0}` |
+| `BASIC_RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
+| `AGE2_RESOURCE_KINDS` | `["plank","smoked-fish","coin"]` |
+| `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin"]` |
+| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
 | `FLAT_TREND` | `{"shown":"flat","pending":null}` |
-| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null}}` |
+| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null},"plank":{"shown":"flat","pending":null},"smoked-fish":{"shown":"flat","pending":null},"coin":{"shown":"flat","pending":null}}` |
 | `TREND_DEADBAND` | `0.5` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 

@@ -138,7 +138,10 @@
         "wood": 50,
         "stone": 0,
         "food": 100,
-        "fish": 0
+        "fish": 0,
+        "plank": 0,
+        "smoked-fish": 0,
+        "coin": 0
       },
       "DEFAULT_POPULATION": {
         "people": 0,
@@ -217,17 +220,34 @@
       "WEATHER_FADE_SECONDS": 1.6
     },
     "core/resources": {
-      "RESOURCE_KINDS": [
+      "BASIC_RESOURCE_KINDS": [
         "wood",
         "stone",
         "food",
         "fish"
       ],
+      "AGE2_RESOURCE_KINDS": [
+        "plank",
+        "smoked-fish",
+        "coin"
+      ],
+      "RESOURCE_KINDS": [
+        "wood",
+        "stone",
+        "food",
+        "fish",
+        "plank",
+        "smoked-fish",
+        "coin"
+      ],
       "EMPTY_RESOURCES": {
         "wood": 0,
         "stone": 0,
         "food": 0,
-        "fish": 0
+        "fish": 0,
+        "plank": 0,
+        "smoked-fish": 0,
+        "coin": 0
       },
       "FLAT_TREND": {
         "shown": "flat",
@@ -247,6 +267,18 @@
           "pending": null
         },
         "fish": {
+          "shown": "flat",
+          "pending": null
+        },
+        "plank": {
+          "shown": "flat",
+          "pending": null
+        },
+        "smoked-fish": {
+          "shown": "flat",
+          "pending": null
+        },
+        "coin": {
           "shown": "flat",
           "pending": null
         }

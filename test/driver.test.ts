@@ -4,6 +4,12 @@ import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { createGameDriver, selectionOf, type GameEvent, type SelectionView } from '@src/game/driver'
+import { experienceViewOf, initialExperience } from '@src/game/core/experience'
+import {
+  BASIC_RESOURCE_KINDS,
+  EMPTY_RESOURCES,
+  RESOURCE_KINDS,
+} from '@src/game/core/resources'
 import type { SiteView } from '@src/game/world/gameWorld'
 
 function makeDriver(startSeconds = 0) {
@@ -132,6 +138,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgradeReady: false,
+      experience: experienceViewOf(initialExperience(0)),
       sites: [pausedSite],
       stores: [],
       fields: [],
@@ -197,6 +204,7 @@ describe('游戏驱动层', () => {
       props,
       fish: new Map(),
       campUpgradeReady: false,
+      experience: experienceViewOf(initialExperience(0)),
       sites: [site],
       stores: [],
       fields: [],
@@ -290,13 +298,14 @@ describe('游戏驱动层', () => {
       working: false,
       workNow: true,
     })
-    const campStock = { wood: 60, stone: 0, food: 100, fish: 0 }
-    const warehouseStock = { wood: 0, stone: 5, food: 0, fish: 3 }
+    const campStock = { ...EMPTY_RESOURCES, wood: 60, food: 100 }
+    const warehouseStock = { ...EMPTY_RESOURCES, stone: 5, fish: 3 }
     const view: SelectionView = {
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgradeReady: false,
+      experience: experienceViewOf(initialExperience(0)),
       sites: [site('base-camp', camp), site('warehouse', store)],
       fields: [],
       stores: [
@@ -321,11 +330,18 @@ describe('游戏驱动层', () => {
       total: 120,
       capacity: 400,
       stock: campStock,
+      kinds: BASIC_RESOURCE_KINDS,
     })
     expect(selectionOf(view, store)?.storage).toEqual({
       total: 8,
       capacity: 600,
       stock: warehouseStock,
+      kinds: BASIC_RESOURCE_KINDS,
     })
+
+    // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列七种
+    expect(
+      selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
+    ).toEqual(RESOURCE_KINDS)
   })
 })

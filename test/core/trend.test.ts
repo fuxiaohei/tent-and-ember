@@ -5,7 +5,7 @@ import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
-import type { ResourceStock } from '@src/game/core/resources'
+import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import { totalHeldResources } from '@src/game/core/trend'
 
 const at = (col: number, row: number): TileCoord => ({ col, row })
@@ -48,7 +48,7 @@ const farm = (stored: number, fields: readonly FarmField[] = []): PlantationFarm
 
 describe('资源趋势持有量', () => {
   it('把仓储、场内库存和未卸货的车加起来；已卸货返程的车不重复算', () => {
-    const storage: ResourceStock = { wood: 5, stone: 1, food: 2, fish: 3 }
+    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
     const sites = [
       site('lumber-camp', at(0, 0)),
       site('quarry', at(1, 0)),
@@ -68,11 +68,11 @@ describe('资源趋势持有量', () => {
       ],
     )
 
-    expect(total).toEqual({ wood: 22, stone: 5, food: 13, fish: 13 })
+    expect(total).toEqual({ ...EMPTY_RESOURCES, wood: 22, stone: 5, food: 13, fish: 13 })
   })
 
   it('成熟田里没采的产量算进持有量；采进库存、采完都不重复算', () => {
-    const storage: ResourceStock = { wood: 0, stone: 0, food: 0, fish: 0 }
+    const storage: ResourceStock = EMPTY_RESOURCES
     const field = (over: Partial<FarmField>): FarmField => ({
       coord: at(6, 6),
       home: at(5, 5),
@@ -100,7 +100,7 @@ describe('资源趋势持有量', () => {
   })
 
   it('没有生产设施时与仓储合计一致', () => {
-    const storage: ResourceStock = { wood: 5, stone: 1, food: 2, fish: 3 }
+    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
     expect(totalHeldResources(storage, [], [], [], [])).toEqual(storage)
   })
 })

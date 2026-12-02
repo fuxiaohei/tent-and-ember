@@ -191,16 +191,19 @@ export const en = {
     speed: (value: number) => `Speed ${value}×`,
   },
 
-  /** 时间栏下面的资源栏：木头 / 石头 / 食物 / 鱼 */
+  /** 时间栏下面的资源栏：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 */
   resources: {
     /** 整段的读屏名 */
     label: 'Resources',
-    /** 四项名字 */
+    /** 七项名字 */
     name: {
       wood: 'Wood',
       stone: 'Stone',
       food: 'Food',
       fish: 'Fish',
+      plank: 'Planks',
+      'smoked-fish': 'Smoked Fish',
+      coin: 'Coins',
     },
     /** 趋势词 */
     trend: {
@@ -365,6 +368,7 @@ export const en = {
       'base-camp': 'Base camp',
       'grand-camp': 'Grand camp',
       'lumber-camp': 'Lumber camp',
+      sawmill: 'Sawmill',
       warehouse: 'Warehouse',
       market: 'Market',
       quarry: 'Quarry',

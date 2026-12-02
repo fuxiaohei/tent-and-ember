@@ -10,6 +10,7 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
 } from '@src/game/core/balance'
 import { isWalkable } from '@src/game/core/hex/reach'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { workerSpot } from '@src/game/core/villagers'
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
@@ -264,7 +265,7 @@ describe('sceneVillagers 种植园', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20 },
     })
     const camp = world
       .view()
@@ -537,7 +538,7 @@ describe('sceneVillagers 工作时段', () => {
       frame: GRID_FRAME,
       startSeconds: 8 * 3600,
       seed: 1,
-      resources: { wood: 100, stone: 20, food: 100, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },
     })
     const camp = world
       .view()

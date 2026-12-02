@@ -168,7 +168,7 @@ export function HomeView(props: HomeViewProps) {
   /** 满仓的场子：每座一枚图标 */
   const [fullMarkers, setFullMarkers] = createSignal<readonly FullMarker[]>([])
   const query = new URLSearchParams(window.location.search)
-  /** 开局仓储：`?resource=1000` 把四项都设成 1000；之后由世界快照喂进来 */
+  /** 开局仓储：`?resource=1000` 把每项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
   /** 存档开局:名字以存档为准 */
   const entrySave = props.save ?? null
@@ -656,7 +656,7 @@ export function HomeView(props: HomeViewProps) {
           onSave={handleSave}
           onLoad={() => setLoadOpen(true)}
         />
-        <ResourceBar stock={stock()} trends={trends()} />
+        <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
         <PopulationBar count={population()} experience={experience()} />
         <HomeToolbar
           mode={mode()}

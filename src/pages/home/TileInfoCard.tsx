@@ -12,7 +12,6 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
-  RESOURCE_KINDS,
   formatResource,
   type ResourceKind,
   type ResourceStock,
@@ -95,11 +94,12 @@ interface TileInfoProps {
   readonly upgrade?: { readonly ready: boolean }
   /** 点升级按钮 */
   readonly onUpgrade?: () => void
-  /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
+  /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细（AGE II 前只列基础四种） */
   readonly storage?: {
     readonly total: number
     readonly capacity: number
     readonly stock: ResourceStock
+    readonly kinds: readonly ResourceKind[]
   }
 }
 
@@ -246,7 +246,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 </span>
               </summary>
             <div class="home_tile-stock">
-              <For each={RESOURCE_KINDS}>
+              <For each={storage().kinds}>
                 {(kind) => (
                   <span
                     class="home_tile-stock-item"

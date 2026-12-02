@@ -14,6 +14,7 @@ import {
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -49,7 +50,7 @@ const site = (
 describe('建造规则', () => {
   it('落位先看地形，再看库存：费用不够是 resources，营地免费、居住营地要 40 木', () => {
     const tiles = tilesOf({ '2,1': FOREST, '3,1': LAKE })
-    const empty = { wood: 0, stone: 0, food: 0, fish: 0 }
+    const empty = EMPTY_RESOURCES
 
     // 地形原因优先于费用
     const water = { col: 3, row: 1 }
@@ -75,7 +76,7 @@ describe('建造规则', () => {
 
   it('建筑之间要隔一格：六邻贴着建筑不落，隔一格就行；田不算建筑', () => {
     const tiles = tilesOf({})
-    const stock = { wood: 100, stone: 0, food: 0, fish: 0 }
+    const stock = { ...EMPTY_RESOURCES, wood: 100 }
     const camp = site('base-camp', 0, { col: 1, row: 1 })
 
     // 贴着建筑的六格都不落，营地也算
@@ -96,7 +97,7 @@ describe('建造规则', () => {
   })
 
   it('田格不能建；种植园周围没有可种邻格时不落', () => {
-    const stock = { wood: 100, stone: 20, food: 0, fish: 0 }
+    const stock = { ...EMPTY_RESOURCES, wood: 100, stone: 20 }
     const flat = { col: 1, row: 1 }
     expect(placeBlock('residence', flat, tilesOf({}), [], stock, [flat])).toBe('field')
 
@@ -304,7 +305,7 @@ describe('建造时长与阶段', () => {
 
 describe('营地升级条件', () => {
   const STONE: TileInfo = { inside: true, terrain: 'flat', element: 'many-stones' }
-  const FULL = { wood: 100, stone: 20, food: 200, fish: 0 }
+  const FULL = { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 200 }
   const home = { col: 1, row: 1 }
   const camp = site('base-camp', 0, home)
   /** 营地已建成（工期 2 × 10 分钟） */

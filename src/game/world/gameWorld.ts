@@ -68,6 +68,7 @@ import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
 import {
   addStock,
+  EMPTY_RESOURCES,
   FLAT_TRENDS,
   storageTotal,
   type ResourceKind,
@@ -309,8 +310,17 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               sampledAt: startSeconds,
               trends: FLAT_TRENDS,
             }
-          : // 趋势快照是后加的：旧档没有这份，补一份平的
-            { ...saved.storage, trends: saved.storage.trends ?? FLAT_TRENDS },
+          : // 趋势快照是后加的：旧档没有这份，补一份平的；存量缺的资源键补 0
+            {
+              ...saved.storage,
+              camp: { ...EMPTY_RESOURCES, ...saved.storage.camp },
+              warehouses: saved.storage.warehouses.map((entry) => ({
+                ...entry,
+                stock: { ...EMPTY_RESOURCES, ...entry.stock },
+              })),
+              past: { ...EMPTY_RESOURCES, ...saved.storage.past },
+              trends: { ...FLAT_TRENDS, ...saved.storage.trends },
+            },
       ],
       [Carts, saved?.carts ?? []],
       [

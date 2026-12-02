@@ -84,6 +84,6 @@ describe('人口消耗', () => {
     const result = consumeCycle(before, 0, true, fixedRng(0.5))
     expect(result.stock).toEqual(before)
     expect(result.tally).toEqual({ food: 0, fish: 0, wood: 0, unfed: 0, cold: 0 })
-    expect(before).toEqual({ food: 3, fish: 2, wood: 1, stone: 0 })
+    expect(before).toEqual({ ...EMPTY_RESOURCES, food: 3, fish: 2, wood: 1 })
   })
 })

@@ -8,6 +8,7 @@ import { buildBlock, placeBlock, totalGameSecondsOf } from '@src/game/core/const
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { createGameWorld, type WorldView } from '@src/game/world/gameWorld'
 
@@ -144,7 +145,7 @@ describe('生产建筑暂停', () => {
   })
 
   it('种植园暂停：田继续长、不采不补种；恢复后补种并继续采', () => {
-    const town = makeTown(77, { wood: 200, stone: 40, food: 100, fish: 0 })
+    const town = makeTown(77, { ...EMPTY_RESOURCES, wood: 200, stone: 40, food: 100 })
     const { world, view, jumpTo } = town
     // 挑一块周围有空地的格子，田格越多越能看出补种
     const spot = view().grid.cells.find(

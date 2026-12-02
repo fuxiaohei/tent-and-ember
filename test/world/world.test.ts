@@ -29,8 +29,8 @@ import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable } from '@src/game/core/hex/reach'
-import { storageTotal } from '@src/game/core/resources'
-import type { GameSave } from '@src/game/core/save'
+import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resources'
+import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
@@ -52,13 +52,13 @@ describe('游戏世界', () => {
     const saved = {
       ...base,
       seconds: 200_000,
-      storage: { ...base.storage, camp: { wood: 5, stone: 1, food: 2, fish: 3 } },
+      storage: { ...base.storage, camp: { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 } },
       cleared: [treeKey],
     }
     const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
     const view2 = restored.view()
     expect(view2.seconds).toBe(200_000)
-    expect(view2.storage).toEqual({ wood: 5, stone: 1, food: 2, fish: 3 })
+    expect(view2.storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
     expect(view2.sites.map((site) => site.building)).toEqual(['base-camp'])
     expect(sameCoord(view2.sites[0]!.coord, spot)).toBe(true)
     expect(view2.props.trees).toHaveLength(base.props.trees.length)
@@ -66,6 +66,36 @@ describe('游戏世界', () => {
     expect(view2.tiles.get(tree)?.element).toBeUndefined()
     expect(restored.save().cleared).toContain(treeKey)
     expect(restored.save().seconds).toBe(200_000)
+  })
+
+  it('旧档的存量与趋势只有老四项：缺的键补 0 / 补平，存一次再读照旧', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 0 })
+    const base = world.save()
+    // 老格式是故意的：JSON 一趟回来就是磁盘上只有四项的旧档
+    const oldSave = parseSave(
+      JSON.stringify({
+        ...base,
+        storage: {
+          ...base.storage,
+          camp: { wood: 5, stone: 1, food: 2, fish: 3 },
+          past: { wood: 5, stone: 1, food: 2, fish: 3 },
+          trends: { wood: FLAT_TREND, stone: FLAT_TREND, food: FLAT_TREND, fish: FLAT_TREND },
+        },
+      }),
+    )!
+    const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
+    const view = restored.view()
+    expect(view.storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
+    expect(view.resourceTrends.plank).toEqual(FLAT_TREND)
+    expect(storageTotal(view.storage)).toBe(11)
+
+    // 存一次再读回：七项都在，数值照旧
+    const again = createGameWorld({
+      frame: GRID_FRAME,
+      save: parseSave(serializeSave(restored.save()))!,
+    })
+    expect(again.view().storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
+    expect(again.view().resourceTrends.coin).toEqual(FLAT_TREND)
   })
 
   it('时间与倍率跟着宿主输入走，暂停与非法时长都不推进', () => {
@@ -211,7 +241,7 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
-      resources: { wood: 0, stone: 0, food: 0, fish: 0 },
+      resources: EMPTY_RESOURCES,
     })
     const camp = world
       .view()
@@ -234,7 +264,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
-      resources: { wood: 600, stone: 200, food: 1000, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 600, stone: 200, food: 1000, fish: 0 },
     })
     const camp = world
       .view()
@@ -300,7 +330,7 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
-      resources: { wood: 10, stone: 1, food: 500, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 10, stone: 1, food: 500, fish: 0 },
     })
     const camp = world
       .view()
@@ -730,7 +760,7 @@ describe('游戏世界', () => {
       harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15 })),
       storage: {
         ...base.storage,
-        camp: { wood: capacity - CART_LOAD, stone: 0, food: 0, fish: 0 },
+        camp: { ...EMPTY_RESOURCES, wood: capacity - CART_LOAD, stone: 0, food: 0, fish: 0 },
       },
       consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
     }
@@ -806,7 +836,7 @@ describe('游戏世界', () => {
       seed: 7,
       startSeconds: START_GAME_SECONDS,
       // 这一条验仓库路线，先把伐木场 + 仓库的钱备好，多备木石付维护费
-      resources: { wood: 110, stone: 30, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 110, stone: 30, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -975,7 +1005,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 1,
-      resources: { wood: 100, stone: 0, food: 100, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 0, food: 100, fish: 0 },
     })
     const camp = world
       .view()
@@ -1157,7 +1187,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1226,7 +1256,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1274,7 +1304,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1327,7 +1357,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
-      resources: { wood: 100, stone: 20, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1382,7 +1412,7 @@ describe('游戏世界', () => {
           delivered: false,
         },
       ],
-      storage: { ...base.storage, camp: { wood: capacity - room, stone: 0, food: 0, fish: 0 } },
+      storage: { ...base.storage, camp: { ...EMPTY_RESOURCES, wood: capacity - room, stone: 0, food: 0, fish: 0 } },
       consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
     }
     const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
@@ -1514,7 +1544,7 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
-      resources: { wood: 50, stone: 10, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 50, stone: 10, food: 0, fish: 0 },
     })
     const camp = world
       .view()
@@ -1538,7 +1568,7 @@ describe('游戏世界', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       // 这一条验铺路，给够伐木场 + 采石场的木头
-      resources: { wood: 200, stone: 0, food: 0, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 0, food: 0, fish: 0 },
     })
     const tiles = world.view().tiles
     const camp = world
@@ -1707,7 +1737,7 @@ describe('经验接线', () => {
       frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
-      resources: { wood, stone, food, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood, stone, food },
     })
     const camp = world
       .view()
@@ -1802,7 +1832,7 @@ function fedSave(save: GameSave): GameSave {
   return {
     ...save,
     experience: { ...save.experience!, value: EXPERIENCE_MAX },
-    storage: { ...save.storage, camp: { wood: 100, stone: 20, food: 200, fish: 0 } },
+    storage: { ...save.storage, camp: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 200, fish: 0 } },
   }
 }
 
@@ -1824,7 +1854,7 @@ describe('营地升级', () => {
       ),
     ).toBe(true)
     expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
-    expect(after.storage).toEqual({ wood: 0, stone: 0, food: 0, fish: 0 })
+    expect(after.storage).toEqual(EMPTY_RESOURCES)
     expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
     expect(after.campUpgradeReady).toBe(false)
     // 建造期间功能不变化：住房 / 仓储跟 basecamp 同一份规格
@@ -1852,7 +1882,7 @@ describe('营地升级', () => {
       frame: GRID_FRAME,
       save: {
         ...rich,
-        storage: { ...rich.storage, camp: { wood: 99, stone: 20, food: 200, fish: 0 } },
+        storage: { ...rich.storage, camp: { ...EMPTY_RESOURCES, wood: 99, stone: 20, food: 200, fish: 0 } },
       },
     })
     noWood.input.upgradeCamp = true

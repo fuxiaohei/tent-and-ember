@@ -2,7 +2,7 @@
  * 图标原子：24×24 线性图标。
  *
  * 工具 / 状态图标描边走 `currentColor`，颜色不写死在这里 —— 由外层按钮的 `color` 给；
- * 资源图标（木头 / 石头 / 苹果 / 鱼）自带浅填充 + 深一档描边。
+ * 资源图标（木头 / 石头 / 苹果 / 鱼 / 木板 / 熏鱼 / 金币）自带浅填充 + 深一档描边。
  */
 import type { JSX } from 'solid-js'
 
@@ -429,6 +429,41 @@ export function IconFish(props: IconProps) {
       <path d="M3 12c2.8-4 6.6-5.2 9.8-4.3 2.3.7 4 2.2 5.4 4.3-1.4 2.1-3.1 3.6-5.4 4.3-3.2.9-7-.3-9.8-4.3z" fill="#8fc0dc" stroke="#3d6d8c" stroke-width="1.5" stroke-linejoin="round" />
       <path d="M18.2 12 22 8.6v6.8z" fill="#8fc0dc" stroke="#3d6d8c" stroke-width="1.5" stroke-linejoin="round" />
       <circle cx="7.5" cy="10.8" r="1" fill="#2c4a5e" stroke="none" />
+    </IconBase>
+  )
+}
+
+/** 木板：两块叠着的木板 */
+export function IconPlank(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="3" y="12.4" width="18" height="6.6" rx="1.6" fill="#d8ab72" stroke="#8c6239" stroke-width="1.5" />
+      <path d="M6 15.7h4M13 15.7h5" stroke="#8c6239" stroke-width="1.2" stroke-linecap="round" />
+      <rect x="3" y="5" width="18" height="6.6" rx="1.6" fill="#e8cd9e" stroke="#8c6239" stroke-width="1.5" />
+      <path d="M8 8.3h5M15.5 8.3h2.5" stroke="#8c6239" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 熏鱼：熏成珀色的鱼，头顶一缕烟 */
+export function IconSmokedFish(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M3 13.8c2.8-4 6.6-5.2 9.8-4.3 2.3.7 4 2.2 5.4 4.3-1.4 2.1-3.1 3.6-5.4 4.3-3.2.9-7-.3-9.8-4.3z" fill="#d99a5b" stroke="#8c5a2b" stroke-width="1.5" stroke-linejoin="round" />
+      <path d="M18.2 13.8 22 10.4v6.8z" fill="#d99a5b" stroke="#8c5a2b" stroke-width="1.5" stroke-linejoin="round" />
+      <circle cx="7.5" cy="12.6" r="1" fill="#5c3a1e" stroke="none" />
+      <path d="M9 7c1.6-1.2 1.6-2.4 0-3.6M13.5 6.5c1.6-1.2 1.6-2.4 0-3.6" stroke="#a1a1aa" stroke-width="1.4" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 金币：外圈 + 内圈 + 一颗小星 */
+export function IconCoin(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="12" r="8.2" fill="#f6c453" stroke="#b9863f" stroke-width="1.5" />
+      <circle cx="12" cy="12" r="4.8" fill="#f9d98c" stroke="#b9863f" stroke-width="1.2" />
+      <path d="M12 9.6l.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z" fill="#b9863f" stroke="none" />
     </IconBase>
   )
 }

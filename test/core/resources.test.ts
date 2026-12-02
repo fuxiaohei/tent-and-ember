@@ -1,24 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RESOURCES } from '@src/game/core/balance'
 import {
+  addStock,
   canAfford,
   formatResource,
   resourceStockOf,
   spendResources,
   storageTotal,
   storeResource,
+  EMPTY_RESOURCES,
   FLAT_TREND,
   trendStep,
   type ResourceCost,
 } from '@src/game/core/resources'
 
 describe('资源', () => {
-  it('不传参数就回落到默认表；resource 参数四项全设，非法值回落', () => {
+  it('不传参数就回落到默认表；resource 参数每项全设，非法值回落', () => {
     expect(resourceStockOf(null)).toEqual(DEFAULT_RESOURCES)
 
-    // resource 参数把四项都设成它，0 是合法值
-    expect(resourceStockOf('1000')).toEqual({ wood: 1000, stone: 1000, food: 1000, fish: 1000 })
-    expect(resourceStockOf('0')).toEqual({ wood: 0, stone: 0, food: 0, fish: 0 })
+    // resource 参数把每项都设成它，0 是合法值
+    expect(resourceStockOf('1000')).toEqual({
+      wood: 1000,
+      stone: 1000,
+      food: 1000,
+      fish: 1000,
+      plank: 1000,
+      'smoked-fish': 1000,
+      coin: 1000,
+    })
+    expect(resourceStockOf('0')).toEqual(EMPTY_RESOURCES)
 
     // 非法参数回落默认表
     for (const raw of ['', '-5', '1.5', 'abc', ' 1000', '99999999999999999999']) {
@@ -31,27 +41,34 @@ describe('资源', () => {
       { kind: 'wood', amount: 80 },
       { kind: 'stone', amount: 20 },
     ]
-    const rich = { wood: 80, stone: 20, food: 0, fish: 0 }
+    const rich = { ...EMPTY_RESOURCES, wood: 80, stone: 20 }
     expect(canAfford(rich, cost)).toBe(true)
     expect(canAfford({ ...rich, stone: 19 }, cost)).toBe(false)
     expect(canAfford({ ...rich, wood: 79 }, cost)).toBe(false)
-    expect(canAfford({ wood: 0, stone: 0, food: 0, fish: 0 }, [])).toBe(true)
+    expect(canAfford(EMPTY_RESOURCES, [])).toBe(true)
 
     // 先扣营地那份，缺的再从仓库补：营地 30 木全扣，仓库再扣 50 木 + 20 石
-    const camp = { wood: 30, stone: 0, food: 0, fish: 0 }
-    const warehouse = { wood: 100, stone: 25, food: 0, fish: 0 }
+    const camp = { ...EMPTY_RESOURCES, wood: 30 }
+    const warehouse = { ...EMPTY_RESOURCES, wood: 100, stone: 25 }
     const paid = spendResources([camp, warehouse], cost)!
-    expect(paid[0]).toEqual({ wood: 0, stone: 0, food: 0, fish: 0 })
-    expect(paid[1]).toEqual({ wood: 50, stone: 5, food: 0, fish: 0 })
+    expect(paid[0]).toEqual(EMPTY_RESOURCES)
+    expect(paid[1]).toEqual({ ...EMPTY_RESOURCES, wood: 50, stone: 5 })
 
     // 合计不够：交回 null，两份库存都不动
     expect(spendResources([camp, { ...warehouse, wood: 49 }], cost)).toBeNull()
-    expect(camp).toEqual({ wood: 30, stone: 0, food: 0, fish: 0 })
-    expect(warehouse).toEqual({ wood: 100, stone: 25, food: 0, fish: 0 })
+    expect(camp).toEqual({ ...EMPTY_RESOURCES, wood: 30 })
+    expect(warehouse).toEqual({ ...EMPTY_RESOURCES, wood: 100, stone: 25 })
   })
 
-  it('仓储合计按四种相加；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
-    const stock = { wood: 100, stone: 0, food: 100, fish: 0 }
+  it('新三种算进仓储合计与相加：有值算进合计，0 不改老数值', () => {
+    const held = { ...EMPTY_RESOURCES, wood: 100, food: 100, plank: 5, 'smoked-fish': 3, coin: 2 }
+    expect(storageTotal(held)).toBe(210)
+    expect(storageTotal({ ...EMPTY_RESOURCES, wood: 100, food: 100 })).toBe(200)
+    expect(addStock(held, { ...EMPTY_RESOURCES, coin: 8 })).toEqual({ ...held, coin: 10 })
+  })
+
+  it('仓储合计按七种相加；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
+    const stock = { ...EMPTY_RESOURCES, wood: 100, food: 100 }
     expect(storageTotal(stock)).toBe(200)
 
     const normal = storeResource(stock, 'wood', 20, 2000)

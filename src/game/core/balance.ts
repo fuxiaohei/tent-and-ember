@@ -165,8 +165,16 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 /** 鱼每恢复 1 点要多少游戏秒：2 小时 */
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
-/** 开局存量：木头 / 石头 / 食物 / 鱼 */
-export const DEFAULT_RESOURCES: ResourceStock = { wood: 50, stone: 0, food: 100, fish: 0 }
+/** 开局存量：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 */
+export const DEFAULT_RESOURCES: ResourceStock = {
+  wood: 50,
+  stone: 0,
+  food: 100,
+  fish: 0,
+  plank: 0,
+  'smoked-fish': 0,
+  coin: 0,
+}
 
 /** 人口栏的三个数：人口 / 已上工 / 岗位 */
 export interface PopulationCount {

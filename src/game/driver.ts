@@ -28,7 +28,12 @@ import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
 import type { ExperienceReason } from '@src/game/core/experience'
-import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
+import {
+  BASIC_RESOURCE_KINDS,
+  RESOURCE_KINDS,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import {
@@ -99,6 +104,8 @@ export interface TileSelection {
     readonly total: number
     readonly capacity: number
     readonly stock: ResourceStock
+    /** 明细列哪些资源：AGE II 前只有基础四种 */
+    readonly kinds: readonly ResourceKind[]
   }
   /** 这一格的资源合计 */
   readonly resources: TileResources
@@ -198,7 +205,7 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgradeReady'
+  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgradeReady' | 'experience'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -300,6 +307,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             total: store.total,
             capacity: store.capacity,
             stock: store.stock,
+            kinds: view.experience.age >= 2 ? RESOURCE_KINDS : BASIC_RESOURCE_KINDS,
           },
         }),
     // 采到的那部分已经从树 / 石头 / 鱼里扣走：卡片显示目标格还剩多少

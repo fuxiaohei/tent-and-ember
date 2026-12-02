@@ -117,21 +117,26 @@ button {
   white-space: nowrap;
 }
 
-/* 时间栏下面的资源栏：图标 + 数值 + 趋势，与时间栏同高、间距同顶边距 */
+/* 时间栏下面的资源栏：两行，每段 图标 + 数值 + 趋势；AGE II 前只有第一行 */
 .home_res {
   position: absolute;
   top: 72px;
   left: 16px;
   z-index: 1;
   display: flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 14px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(6px);
   user-select: none;
+}
+
+.home_res-row {
+  display: flex;
+  align-items: center;
 }
 
 .home_res-item {

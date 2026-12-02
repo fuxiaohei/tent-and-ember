@@ -1,20 +1,33 @@
 /**
- * 资源：木头 / 石头 / 食物 / 鱼 的存量与趋势。
+ * 资源：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 的存量与趋势。
  *
  * 只产出数据，不依赖 three / DOM。
  */
 import { DEFAULT_RESOURCES } from '@src/game/core/balance'
 
+/** AGE I 就有的基础资源，资源栏第一行 */
+export const BASIC_RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
+
+/** AGE II 的资源，资源栏第二行；数值恒 0，生产与消耗后续对接 */
+export const AGE2_RESOURCE_KINDS = ['plank', 'smoked-fish', 'coin'] as const
+
 /** 资源种类，资源栏按这个顺序排 */
-export const RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
+export const RESOURCE_KINDS = [...BASIC_RESOURCE_KINDS, ...AGE2_RESOURCE_KINDS] as const
 
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
 /** 一份存量 */
 export type ResourceStock = Readonly<Record<ResourceKind, number>>
 
+/** 每种资源按同一规则取一份值，拼一张表 */
+function kindsTable<V>(fill: (kind: ResourceKind) => V): Readonly<Record<ResourceKind, V>> {
+  return Object.fromEntries(RESOURCE_KINDS.map((kind) => [kind, fill(kind)] as const)) as Readonly<
+    Record<ResourceKind, V>
+  >
+}
+
 /** 空的仓储：新仓库从这里起步 */
-export const EMPTY_RESOURCES: ResourceStock = { wood: 0, stone: 0, food: 0, fish: 0 }
+export const EMPTY_RESOURCES: ResourceStock = kindsTable(() => 0)
 
 /** 趋势方向 */
 export type ResourceTrend = 'up' | 'down' | 'flat'
@@ -32,12 +45,7 @@ export type TrendStates = Readonly<Record<ResourceKind, TrendState>>
 export const FLAT_TREND: TrendState = { shown: 'flat', pending: null }
 
 /** 全部资源的平趋势 */
-export const FLAT_TRENDS: TrendStates = {
-  wood: FLAT_TREND,
-  stone: FLAT_TREND,
-  food: FLAT_TREND,
-  fish: FLAT_TREND,
-}
+export const FLAT_TRENDS: TrendStates = kindsTable(() => FLAT_TREND)
 
 /** 趋势死区:差值绝对值不到半点就当平,产量的零头不算方向 */
 export const TREND_DEADBAND = 0.5
@@ -57,14 +65,12 @@ export function trendStep(state: TrendState, before: number, after: number): Tre
 }
 
 /**
- * `?resource=` → 一份存量：非负整数把四项都设成它（`0` 算合法），
+ * `?resource=` → 一份存量：非负整数把每项都设成它（`0` 算合法），
  * 空串 / 负数 / 小数 / 其他字符 / 超出安全整数都回落默认表。
  */
 export function resourceStockOf(raw: string | null | undefined): ResourceStock {
   const override = parseResource(raw)
-  return override === null
-    ? DEFAULT_RESOURCES
-    : { wood: override, stone: override, food: override, fish: override }
+  return override === null ? DEFAULT_RESOURCES : kindsTable(() => override)
 }
 
 function parseResource(raw: string | null | undefined): number | null {
@@ -80,12 +86,7 @@ export function storageTotal(stock: ResourceStock): number {
 
 /** 两份存量逐项相加 */
 export function addStock(a: ResourceStock, b: ResourceStock): ResourceStock {
-  return {
-    wood: a.wood + b.wood,
-    stone: a.stone + b.stone,
-    food: a.food + b.food,
-    fish: a.fish + b.fish,
-  }
+  return kindsTable((kind) => a[kind] + b[kind])
 }
 
 /** 一份费用的一项：哪种资源、多少点 */
