@@ -10,6 +10,7 @@ import type { ExperienceReason } from '@src/game/core/experience'
 import type {
   AssetGroupId,
   BuildingId,
+  CaravanId,
   CropId,
   CropStage,
   FieldId,
@@ -396,7 +397,7 @@ export const en = {
     fields: {
       'berry-field': 'Berry field',
     } satisfies Record<FieldId, string>,
-    /** 村民读值：键要覆盖所有 VillagerId，漏一个类型检查就报错 */
+    /** 村民读值：键要覆盖所有 VillagerId 与 CaravanId，漏一个类型检查就报错 */
     villagers: {
       villagers: 'Villager crowd',
       'villagers-walk': 'Walking',
@@ -406,9 +407,13 @@ export const en = {
       'villagers-fish': 'Fishing',
       'villagers-harvest': 'Picking berries',
       'villagers-build': 'Building',
-    } satisfies Record<VillagerId, string>,
+      'villagers-caravan-rest': 'Caravan resting',
+      'villagers-caravan-walk': 'Caravan walking',
+    } satisfies Record<VillagerId | CaravanId, string>,
     /** 村民样张副行：一格里站了几个人 */
     villagerCrowd: (count: number) => (count === 1 ? '1 villager' : `${count} villagers`),
+    /** 商队样张副行：几头驴、几个人 */
+    caravanCrew: '2 donkeys, 2 villagers',
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,

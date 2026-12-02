@@ -15,7 +15,7 @@ export type VillagerBuild = 'slim' | 'regular' | 'stout'
 /** 发型 */
 export type VillagerHair = 'short' | 'bun' | 'tail'
 /** 头上戴的：bare 头发露出来 */
-export type VillagerHat = 'bare' | 'straw' | 'cap'
+export type VillagerHat = 'bare' | 'straw' | 'cap' | 'bandana' | 'wide'
 /** 上装：素布衫 / 打补丁的布衫 / 系围裙 */
 export type VillagerCoat = 'shirt' | 'patched' | 'apron'
 /** 随身物件：空手 / 背篓 / 腰上别个布袋 */
@@ -25,7 +25,7 @@ export type VillagerFoot = 'shoe' | 'bare'
 
 export const VILLAGER_BUILDS: readonly VillagerBuild[] = ['slim', 'regular', 'stout']
 export const VILLAGER_HAIRS: readonly VillagerHair[] = ['short', 'bun', 'tail']
-export const VILLAGER_HATS: readonly VillagerHat[] = ['bare', 'straw', 'cap']
+export const VILLAGER_HATS: readonly VillagerHat[] = ['bare', 'straw', 'cap', 'bandana', 'wide']
 export const VILLAGER_COATS: readonly VillagerCoat[] = ['shirt', 'patched', 'apron']
 export const VILLAGER_PACKS: readonly VillagerPack[] = ['none', 'basket', 'pouch']
 export const VILLAGER_FEET: readonly VillagerFoot[] = ['shoe', 'bare']
@@ -70,6 +70,9 @@ export const HAT_COLORS: Record<VillagerHat, readonly Color[]> = {
   bare: [],
   straw: [new Color('#d9bd90'), new Color('#c9a878')],
   cap: [new Color('#c2725a'), new Color('#7f9aa6'), new Color('#8fa478')],
+  // 红头巾赤陶红系、宽沿帽棕黄系，都按粗布的洗淡口径
+  bandana: [new Color('#c0654e'), new Color('#a45543')],
+  wide: [new Color('#b39062'), new Color('#8c7a5c')],
 }
 
 /** 腮红：四个人一块暖色，脸才不是一块木头 */

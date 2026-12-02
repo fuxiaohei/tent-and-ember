@@ -65,21 +65,40 @@ export function VillagerAvatar(props: VillagerAvatarProps) {
         />
         <Show when={look().hatColor}>
           {(hatColor) => (
-            <Show
-              when={look().hat === 'straw'}
-              fallback={
+            <g>
+              <Show when={look().hat === 'straw'}>
+                <g>
+                  <ellipse cx="16" cy="11.5" rx="10.2" ry="3" fill={hatColor()} />
+                  <path d="M16 2.4 7.9 11.1h16.2z" fill={hatColor()} />
+                  <path d="M16 2.4 13.4 11.1h5.2z" fill="#000000" opacity="0.06" />
+                </g>
+              </Show>
+              <Show when={look().hat === 'wide'}>
+                <g>
+                  <ellipse cx="16" cy="11.8" rx="11" ry="2.8" fill={hatColor()} />
+                  <path d="M10.4 11.8a5.6 5.6 0 0 1 11.2 0z" fill={hatColor()} />
+                </g>
+              </Show>
+              <Show when={look().hat === 'bandana'}>
+                <g>
+                  <path d="M9.3 12.5a6.7 6.7 0 0 1 13.4 0z" fill={hatColor()} />
+                  <circle cx="22.4" cy="6.4" r="1.7" fill={hatColor()} />
+                  <path
+                    d="M23.2 7.6q1.6 1.4 0.8 3.4"
+                    fill="none"
+                    stroke={hatColor()}
+                    stroke-width="1.3"
+                    stroke-linecap="round"
+                  />
+                </g>
+              </Show>
+              <Show when={look().hat === 'cap'}>
                 <g>
                   <path d="M9.3 12.5a6.7 6.7 0 0 1 13.4 0z" fill={hatColor()} />
                   <rect x="8.4" y="12.1" width="15.2" height="2.3" rx="1.15" fill={hatColor()} />
                 </g>
-              }
-            >
-              <g>
-                <ellipse cx="16" cy="11.5" rx="10.2" ry="3" fill={hatColor()} />
-                <path d="M16 2.4 7.9 11.1h16.2z" fill={hatColor()} />
-                <path d="M16 2.4 13.4 11.1h5.2z" fill="#000000" opacity="0.06" />
-              </g>
-            </Show>
+              </Show>
+            </g>
           )}
         </Show>
         <circle cx="13.2" cy="15.9" r="0.8" fill="#3b3028" />

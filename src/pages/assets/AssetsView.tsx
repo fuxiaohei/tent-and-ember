@@ -122,7 +122,9 @@ export function AssetsView() {
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
-    if (specimen.kind === 'villager') return strings.assets.villagers[specimen.id]
+    if (specimen.kind === 'villager' || specimen.kind === 'caravan') {
+      return strings.assets.villagers[specimen.id]
+    }
     return strings.tile.elementName[specimen.id]
   }
 
@@ -134,6 +136,7 @@ export function AssetsView() {
 
   /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑标脚下地形，村民标人数 */
   const metaOf = (specimen: AssetSpecimen): string => {
+    if (specimen.kind === 'caravan') return strings.assets.caravanCrew
     if (specimen.kind === 'villager') return strings.assets.villagerCrowd(specimen.seeds.length)
     return specimen.kind === 'ground'
       ? `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`

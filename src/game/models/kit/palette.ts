@@ -26,6 +26,8 @@ export const PALETTE = {
   flameLight: new Color('#ffd06b'),
   flag: new Color('#b8563c'),
   flagLight: new Color('#cc6d50'),
+  /** 商队的小旗：琥珀黄，与默认旗红不同源 */
+  pennant: new Color('#e0a63c'),
   rope: new Color('#8a7350'),
   /** 桶里那点水：比湖面深两档，木桶边上才读得出是水 */
   water: new Color('#7aa8b4'),

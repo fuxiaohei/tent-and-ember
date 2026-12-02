@@ -42,11 +42,14 @@ import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
 import { buildVillagerCart } from '@src/game/models/villager/villagerCart'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
+import { buildCaravan } from '@src/game/models/villager/caravanModel'
+import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
 import {
   createVillagerBodyMaterial,
   mountVillager,
   type MountedVillager,
 } from '@src/game/render/villagerMount'
+import { mountDonkey, type MountedDonkey } from '@src/game/render/donkeyMount'
 import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
 import {
   DEFAULT_SEASON,
@@ -303,6 +306,8 @@ export async function createAssetPanel(
   let camp: MountedBuilding | null = null
   /** 村民：一格里每个人各一副骨架，每帧把待机姿态写上去（相位错开，不齐步走） */
   let villagers: MountedVillager[] = []
+  /** 商队的驮驴：同样每头一副骨架，步态相位各自错开 */
+  let donkeys: MountedDonkey[] = []
   /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
   let lit = false
   /** 烟在不在冒：只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
@@ -337,6 +342,7 @@ export async function createAssetPanel(
   const clearContent = (): void => {
     camp = null
     villagers = []
+    donkeys = []
     lit = false
     fillColorAttribute = null
     fillColorNextAttribute = null
@@ -466,6 +472,45 @@ export async function createAssetPanel(
       return
     }
 
+    if (specimen.kind === 'caravan') {
+      // 人、驴、牵绳：牵绳是静几何（两端点烤死在绑定姿态），混在身体材质里画
+      const caravan = buildCaravan(specimen.action === 'walk' ? 'walk' : 'idle')
+      villagers = caravan.people.map((person) =>
+        mountVillager(
+          group,
+          buildVillagerGeometry(villagerRecipe(person.seed)),
+          villagerBodyMaterial,
+          buildingMaterials.shadow,
+          {
+            track: adopt,
+            x: person.spot.x,
+            z: person.spot.z,
+            yaw: person.spot.yaw,
+            action: specimen.action,
+          },
+        ),
+      )
+      donkeys = caravan.donkeys.map((donkey) =>
+        mountDonkey(
+          group,
+          buildDonkeyGeometry(donkey.recipe, donkey.pennant),
+          villagerBodyMaterial,
+          buildingMaterials.shadow,
+          {
+            track: adopt,
+            x: donkey.spot.x,
+            z: donkey.spot.z,
+            yaw: donkey.spot.yaw,
+            action: specimen.action,
+            grazing: donkey.grazing,
+          },
+        ),
+      )
+      group.add(new Mesh(adopt(caravan.rope), villagerBodyMaterial))
+      animates = true
+      return
+    }
+
     if (specimen.trees.length > 0) drawTrees(group, specimen.trees)
 
     if (specimen.rocks.length > 0) {
@@ -489,6 +534,7 @@ export async function createAssetPanel(
     buildingMaterials.pool.opacity = 0
     const seconds = Number(time.value)
     villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
+    donkeys.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     if (camp === null) return
     if (camp.smoke !== null) stepSmoke(camp.smoke, seconds, realSeconds, smokePlaying)
     const flicker = campFlicker(seconds)

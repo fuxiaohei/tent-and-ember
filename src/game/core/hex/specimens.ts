@@ -122,8 +122,24 @@ export interface VillagerSpecimen {
   readonly seeds: readonly number[]
 }
 
-/** 素材页能展示的任何一件：地面元素、建筑、田地与村民 */
-export type AssetSpecimen = GroundSpecimen | BuildingSpecimen | FieldSpecimen | VillagerSpecimen
+/** 商队样张：人牵驮驴，休息 / 走动两样张 */
+export type CaravanId = 'villagers-caravan-rest' | 'villagers-caravan-walk'
+
+export interface CaravanSpecimen {
+  readonly kind: 'caravan'
+  readonly id: CaravanId
+  readonly terrain: Terrain
+  /** 这队一起做哪个动作：休息 = idle、走动 = walk（词表与村民共用） */
+  readonly action: VillagerAction
+}
+
+/** 素材页能展示的任何一件：地面元素、建筑、田地、村民与商队 */
+export type AssetSpecimen =
+  | GroundSpecimen
+  | BuildingSpecimen
+  | FieldSpecimen
+  | VillagerSpecimen
+  | CaravanSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
@@ -250,7 +266,7 @@ const VILLAGER_SEEDS = [1, 30, 79, 49, 4, 12] as const
  * 村民样张：一格里站六个人，每人的行头由自己的种子随机抽（体型 / 发型 / 衣裤 / 帽子 / 随身物件）。
  * 待机之后每个动作一张，地形跟着活儿走：伐木在草甸、采石在砾石边、钓鱼在湖面、建造在草地。
  */
-export function buildVillagerSpecimens(): VillagerSpecimen[] {
+export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[] {
   return [
     { kind: 'villager', id: 'villagers', terrain: 'grass', action: 'idle', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-walk', terrain: 'grass', action: 'walk', seeds: VILLAGER_SEEDS },
@@ -267,6 +283,14 @@ export function buildVillagerSpecimens(): VillagerSpecimen[] {
     { kind: 'villager', id: 'villagers-fish', terrain: 'gravel', action: 'fish', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-harvest', terrain: 'meadow', action: 'harvest', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-build', terrain: 'grass', action: 'build', seeds: VILLAGER_SEEDS },
+    // 商队殿后：人牵驮驴，休息 / 走动各一张
+    {
+      kind: 'caravan',
+      id: 'villagers-caravan-rest',
+      terrain: 'grass',
+      action: 'idle',
+    },
+    { kind: 'caravan', id: 'villagers-caravan-walk', terrain: 'grass', action: 'walk' },
   ]
 }
 

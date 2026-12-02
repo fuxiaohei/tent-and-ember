@@ -107,12 +107,26 @@ function pushHair(
   }
 }
 
-/** 帽子：草帽（檐 + 尖顶 + 帽带）、布帽（壳 + 帽舌 + 帽纽） */
+/** 帽子：草帽（檐 + 尖顶）、布帽（壳 + 帽舌 + 帽纽）、头巾（箍 + 结扣 + 飘带）、宽沿帽（宽檐 + 低锥冠） */
 function pushHat(positions: number[], colors: number[], hat: VillagerHat, color: Color): void {
   if (hat === 'straw') {
     // 斗笠：一圈平檐 + 一整顶锥壳，锥壳够高才不像飞碟
     pushRingBand(positions, colors, 0, 0, 0.048, 0.132, 0.137, 8, color)
     pushCone(positions, colors, 0, 0, 0.126, 0.133, 0.098, 8, color)
+    return
+  }
+  if (hat === 'bandana') {
+    // 头巾：包住头顶的一圈布 + 脑后结扣与两截飘带
+    pushSlab(positions, colors, [0, 0.134, -0.004], [0.142, 0.032, 0.128], 0, color)
+    pushSlab(positions, colors, [0, 0.11, -0.074], [0.05, 0.034, 0.026], 0, color)
+    pushSlab(positions, colors, [-0.014, 0.082, -0.09], [0.03, 0.052, 0.01], 0, color)
+    pushSlab(positions, colors, [0.02, 0.076, -0.09], [0.026, 0.044, 0.01], 0, color)
+    return
+  }
+  if (hat === 'wide') {
+    // 宽沿帽：一圈宽檐 + 低锥冠
+    pushRingBand(positions, colors, 0, -0.004, 0.05, 0.185, 0.127, 10, color)
+    pushCone(positions, colors, 0, -0.004, 0.108, 0.133, 0.072, 10, color)
     return
   }
   pushSlab(positions, colors, [0, 0.145, -0.004], [0.136, 0.036, 0.122], 0, color)
