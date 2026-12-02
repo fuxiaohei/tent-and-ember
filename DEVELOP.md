@@ -109,6 +109,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 建造动画：建造中抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（粒子池 `render/confetti.ts`，暂停也播完）；触发都在 `applySites` 的 diff 里（动工 / 建成），进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 营地素材：布局 `models/buildings/campStyle.ts`，造型 `models/buildings/campModel.ts` / `models/parts/totemModel.ts`，火光 `render/buildingMount.ts`。
 - 伐木场素材：布局 `models/buildings/lumberCampStyle.ts`，造型 `models/buildings/lumberCampModel.ts` / `models/parts/lumberWood.ts` / `models/parts/sawmillModel.ts`；帐篷用 `tentModel` 的 `work1` 工作档。
+- 木材厂素材：布局 `models/buildings/sawmillStyle.ts`，造型 `models/buildings/sawmillModel.ts` / `sawmillSiteModel.ts`（精致帐篷 + 锯木台（圆锯片）/ 木牌 / 原木堆 / 板堆），树比别家多（圆冠与松混着）。
 - 仓库素材：布局 `models/buildings/warehouseStyle.ts`，造型 `models/buildings/warehouseModel.ts`（大号干活帐篷 + 货箱 / 木桶 / 麻袋）。仓库要 1 个岗位、自己存 1000 点；工人建成后白天站在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗。
 - 市场素材：布局 `models/buildings/marketStyle.ts`，造型 `models/buildings/marketModel.ts` / `marketSiteModel.ts`（精致帐篷 + 一座小货摊 / 招牌小旗 / 火堆 / 果箱与藤筐）。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
