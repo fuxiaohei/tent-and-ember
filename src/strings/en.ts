@@ -108,6 +108,8 @@ export const en = {
     stalled: 'No workers',
     /** 那条提示的读屏名 */
     stalledAria: 'This building has no workers',
+    /** 暂停的场子：头顶气泡的读屏名 */
+    pausedAria: 'Production paused',
     /** 建造卡第三行：人口图标旁的数字读屏名 */
     peopleAria: (count: number) => `Housing for ${count}`,
     /** 建造菜单里一座要几个工人：锤子图标旁的数字读屏名 */

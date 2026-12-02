@@ -358,6 +358,18 @@ export function IconAlert(props: IconProps) {
   )
 }
 
+/** 暂停标记：灰圆两竖杠，气泡状态标与红圆感叹号同款 */
+export function IconPauseMark(props: IconProps) {
+  const size = (): number => props.size ?? 16
+  return (
+    <svg viewBox="0 0 24 24" width={size()} height={size()} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.6" fill="#71717a" />
+      <rect x="8.6" y="7.4" width="2.6" height="9.2" rx="1.1" fill="#ffffff" />
+      <rect x="12.8" y="7.4" width="2.6" height="9.2" rx="1.1" fill="#ffffff" />
+    </svg>
+  )
+}
+
 /** 地基：一根高桩、一根矮桩，中间拉着一条放线 */
 export function IconStake(props: IconProps) {
   return (

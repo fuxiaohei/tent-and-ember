@@ -65,7 +65,7 @@ import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
-import { IconAlert, IconPeople } from '@src/ui/icons'
+import { IconAlert, IconPauseMark, IconPeople } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
@@ -98,9 +98,11 @@ interface TileBubble {
   readonly aria: string
 }
 
-/** 满仓的场子：每座一条小图标，位置跟着格子重投影 */
-interface FullMarker {
+/** 满仓 / 暂停的场子：每座头顶一枚小图标，位置跟着格子重投影 */
+interface HeadMarker {
   readonly coord: TileCoord
+  /** 决定图标与配色；一座场同时满仓又暂停时暂停优先 */
+  readonly kind: 'full' | 'paused'
   readonly x: number
   readonly y: number
 }
@@ -166,7 +168,7 @@ export function HomeView(props: HomeViewProps) {
   /** 在建的工地：每个各戴一条进度环，建成的从名单里收起 */
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   /** 满仓的场子：每座一枚图标 */
-  const [fullMarkers, setFullMarkers] = createSignal<readonly FullMarker[]>([])
+  const [headMarkers, setHeadMarkers] = createSignal<readonly HeadMarker[]>([])
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把每项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
@@ -429,23 +431,36 @@ export function HomeView(props: HomeViewProps) {
         )
       }
     }
-    // 满仓图标：每座满仓的场各一枚，位置跟进度环一样逐帧重投影
-    const wasFull = fullMarkers()
-    const wasByKey = new Map(wasFull.map((marker) => [keyOf(marker.coord), marker]))
-    const nextFull = view.sites
-      .filter((site) => site.harvest?.full === true || site.farm?.full === true)
+    // 头顶小图标：满仓 / 暂停的场各一枚（暂停优先），位置跟进度环一样逐帧重投影
+    const wasHeads = headMarkers()
+    const wasByKey = new Map(wasHeads.map((marker) => [keyOf(marker.coord), marker]))
+    const nextHeads = view.sites
+      .filter(
+        (site) =>
+          site.paused === true || site.harvest?.full === true || site.farm?.full === true,
+      )
       .map((site) => {
         const at = driver?.anchorOf(site.coord)
         const was = wasByKey.get(keyOf(site.coord))
-        return { coord: site.coord, x: at?.x ?? was?.x ?? 0, y: at?.y ?? was?.y ?? 0 }
+        return {
+          coord: site.coord,
+          kind: site.paused === true ? ('paused' as const) : ('full' as const),
+          x: at?.x ?? was?.x ?? 0,
+          y: at?.y ?? was?.y ?? 0,
+        }
       })
-    const fullSame =
-      nextFull.length === wasFull.length &&
-      nextFull.every((marker, index) => {
-        const was = wasFull[index]!
-        return sameCoord(was.coord, marker.coord) && was.x === marker.x && was.y === marker.y
+    const headsSame =
+      nextHeads.length === wasHeads.length &&
+      nextHeads.every((marker, index) => {
+        const was = wasHeads[index]!
+        return (
+          sameCoord(was.coord, marker.coord) &&
+          was.kind === marker.kind &&
+          was.x === marker.x &&
+          was.y === marker.y
+        )
       })
-    if (!fullSame) setFullMarkers(nextFull)
+    if (!headsSame) setHeadMarkers(nextHeads)
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
     const rings = buildings()
     const nextRings = view.sites
@@ -713,15 +728,19 @@ export function HomeView(props: HomeViewProps) {
             <BuildProgress progress={site().progress} x={site().x} y={site().y} />
           )}
         </Index>
-        <Index each={fullMarkers()}>
+        <Index each={headMarkers()}>
           {(marker) => (
             <span
-              class="home_full"
+              class={marker().kind === 'paused' ? 'home_full home_full-paused' : 'home_full'}
               style={{ left: `${marker().x}px`, top: `${marker().y}px` }}
               role="img"
-              aria-label={strings.harvest.fullAria}
+              aria-label={
+                marker().kind === 'paused' ? strings.build.pausedAria : strings.harvest.fullAria
+              }
             >
-              <IconAlert size={15} />
+              <Show when={marker().kind === 'paused'} fallback={<IconAlert size={15} />}>
+                <IconPauseMark size={15} />
+              </Show>
             </span>
           )}
         </Index>
