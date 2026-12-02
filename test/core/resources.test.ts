@@ -10,6 +10,7 @@ import {
   storeResource,
   EMPTY_RESOURCES,
   FLAT_TREND,
+  RESOURCE_KINDS,
   trendStep,
   type ResourceCost,
 } from '@src/game/core/resources'
@@ -18,16 +19,10 @@ describe('资源', () => {
   it('不传参数就回落到默认表；resource 参数每项全设，非法值回落', () => {
     expect(resourceStockOf(null)).toEqual(DEFAULT_RESOURCES)
 
-    // resource 参数把每项都设成它，0 是合法值
-    expect(resourceStockOf('1000')).toEqual({
-      wood: 1000,
-      stone: 1000,
-      food: 1000,
-      fish: 1000,
-      plank: 1000,
-      'smoked-fish': 1000,
-      coin: 1000,
-    })
+    // resource 参数把每项都设成它（键集就是资源种类，不随种类增减改这里），0 是合法值
+    expect(resourceStockOf('1000')).toEqual(
+      Object.fromEntries(RESOURCE_KINDS.map((kind) => [kind, 1000])),
+    )
     expect(resourceStockOf('0')).toEqual(EMPTY_RESOURCES)
 
     // 非法参数回落默认表
