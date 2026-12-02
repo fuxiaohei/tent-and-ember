@@ -56,6 +56,7 @@ export type BuildingId =
   | 'grand-camp'
   | 'lumber-camp'
   | 'warehouse'
+  | 'market'
   | 'quarry'
   | 'fishery'
   | 'plantation'
@@ -211,6 +212,7 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
     { kind: 'building', id: 'grand-camp', terrain: 'grass', stages: ['construction', 'finished'] },
     { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
     { kind: 'building', id: 'warehouse', terrain: 'meadow' },
+    { kind: 'building', id: 'market', terrain: 'grass' },
     { kind: 'building', id: 'quarry', terrain: 'gravel' },
     { kind: 'building', id: 'fishery', terrain: 'lake' },
     { kind: 'building', id: 'plantation', terrain: 'meadow' },

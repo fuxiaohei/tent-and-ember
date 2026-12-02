@@ -366,6 +366,7 @@ export const en = {
       'grand-camp': 'Grand camp',
       'lumber-camp': 'Lumber camp',
       warehouse: 'Warehouse',
+      market: 'Market',
       quarry: 'Quarry',
       fishery: 'Fishery',
       plantation: 'Plantation',

@@ -16,6 +16,8 @@ import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampMode
 import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
+import { buildMarketGeometry } from '@src/game/models/buildings/marketModel'
+import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteModel'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
 import { buildPlantationGeometry } from '@src/game/models/buildings/plantationModel'
@@ -55,6 +57,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   warehouse: {
     finished: buildWarehouseGeometry,
     construction: buildWarehouseSiteGeometry,
+  },
+  market: {
+    finished: buildMarketGeometry,
+    construction: buildMarketSiteGeometry,
   },
   quarry: {
     finished: buildQuarryGeometry,
