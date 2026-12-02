@@ -118,20 +118,23 @@ export const en = {
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */
     cancel: 'Esc to cancel',
-    /** 建造选择框：两个分页，每个分页里几座建筑 */
+    /** 建造选择框：几个分页，每个分页里几座建筑 */
     menu: {
       /** 分页条的读屏名 */
       label: 'Build menu',
       tab: {
         gathering: 'Gathering',
         home: 'Home',
-      } satisfies Record<'gathering' | 'home', string>,
-      /** 每座的简介：键要覆盖菜单里的五座（营地已建成，不在菜单里） */
+        business: 'Business',
+      } satisfies Record<'gathering' | 'home' | 'business', string>,
+      /** 每座的简介：键要覆盖菜单里的几座（营地已建成，不在菜单里） */
       blurb: {
         'lumber-camp': 'Timber and logs',
+        sawmill: 'Boards and sawdust',
         quarry: 'Cut stone and gravel',
         fishery: 'Fish and nets',
         warehouse: 'Crates and barrels',
+        market: 'Trade and coins',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
       } satisfies Record<Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'>, string>,
@@ -161,6 +164,8 @@ export const en = {
       'no-stones': 'Needs stones next door',
       'not-lake': 'Needs lake water',
       'no-shore': 'Needs a shoreline',
+      'no-lumber-camp': 'Needs a lumber camp next door',
+      'market-only': 'Only one market allowed',
       unreachable: 'No path from the camp',
       resources: 'Not enough resources',
       field: 'Berry field in the way',

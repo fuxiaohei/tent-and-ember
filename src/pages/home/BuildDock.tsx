@@ -19,6 +19,8 @@ import { BUILDING_MARKS, BaseCampMark, type MenuBuilding } from './BuildMarks'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
+  /** AGE II 解锁商业页：`age >= 2` 才有 Business 分页 */
+  readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
   /** 建造卡：进 / 出放置营地 */
@@ -27,16 +29,17 @@ interface BuildDockProps {
   readonly onPick: (building: PlaceableBuilding) => void
 }
 
-/** 建造菜单的两个分页 */
-type MenuTab = 'gathering' | 'home'
+/** 建造菜单的分页 */
+type MenuTab = 'gathering' | 'home' | 'business'
 
-/** 两页各放哪几座 */
+/** 各页放哪几座 */
 const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
   gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
   home: ['warehouse', 'residence'],
+  business: ['sawmill', 'market'],
 }
 
-const TABS: readonly MenuTab[] = ['gathering', 'home']
+const TABS: readonly MenuTab[] = ['gathering', 'home', 'business']
 
 export function BuildDock(props: BuildDockProps) {
   const [menuOpen, setMenuOpen] = createSignal(false)
@@ -135,7 +138,7 @@ export function BuildDock(props: BuildDockProps) {
                   </For>
                 </div>
                 <div class="home_build-tabs" role="tablist" aria-label={strings.build.menu.label}>
-                  <For each={TABS}>
+                  <For each={TABS.filter((id) => id !== 'business' || props.age >= 2)}>
                     {(id) => (
                       <button
                         type="button"

@@ -669,6 +669,7 @@ export function HomeView(props: HomeViewProps) {
         />
         <BuildDock
           campBuilt={campBuilt()}
+          age={experience().age}
           placing={placing()}
           onToggle={toggleBuild}
           onPick={startPlacing}

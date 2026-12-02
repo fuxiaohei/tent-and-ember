@@ -75,6 +75,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'base-camp': CAMP_BUILD_SPEC,
   'grand-camp': { ...CAMP_BUILD_SPEC, stageGameSeconds: 30 * 60 },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
+  sawmill: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 60, stone: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
   warehouse: {
@@ -83,6 +84,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     storage: 1000,
     cost: { wood: 50, stone: 10 },
   },
+  market: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 80, stone: 20 } },
   plantation: {
     stageGameSeconds: 30 * 60,
     jobs: 2,

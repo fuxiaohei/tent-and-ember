@@ -82,6 +82,21 @@ export function LumberMark(props: IconProps) {
   )
 }
 
+/** 锯木厂：帐篷 + 两片木板、一把斜搭的锯 */
+export function SawmillMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <ellipse cx="17" cy="44.4" rx="13.4" ry="2.4" fill="#4a4234" opacity="0.07" />
+      <ellipse cx="38" cy="44.6" rx="8" ry="2" fill="#4a4234" opacity="0.07" />
+      <Tent x={16} scale={0.88} />
+      <rect x="30.4" y="38.2" width="15" height="3.6" rx="1.1" fill="#d9b98a" />
+      <rect x="31.6" y="33.6" width="13.2" height="3.6" rx="1.1" fill="#c79a68" />
+      <path d="M30.6 31.6 42.8 25.6" stroke="#b6bcc4" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M43.6 25.2 46.4 23.8" stroke="#8a6440" stroke-width="3.2" stroke-linecap="round" />
+    </Mark>
+  )
+}
+
 /** 采石场：帐篷 + 一摞石块（每块顶上留一道新切面） */
 export function QuarryMark(props: IconProps) {
   return (
@@ -151,6 +166,25 @@ export function WarehouseMark(props: IconProps) {
   )
 }
 
+/** 市场：帐篷 + 摊台、货箱与两枚金币 */
+export function MarketMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <ellipse cx="17" cy="44.4" rx="13.4" ry="2.4" fill="#4a4234" opacity="0.07" />
+      <ellipse cx="38" cy="44.6" rx="8" ry="2" fill="#4a4234" opacity="0.07" />
+      <Tent x={16} scale={0.88} />
+      <rect x="29.4" y="36.8" width="16.8" height="2.8" rx="1" fill="#c79a68" />
+      <rect x="31.2" y="39.6" width="2.4" height="4.6" fill="#a97c50" />
+      <rect x="42" y="39.6" width="2.4" height="4.6" fill="#a97c50" />
+      <rect x="31.2" y="31.4" width="7.2" height="5.4" rx="0.8" fill="#b98a5c" />
+      <path d="M34.8 31.4v5.4" stroke="#a97c50" stroke-width="1" />
+      <circle cx="42.6" cy="33.4" r="2.9" fill="#e7c14f" />
+      <circle cx="42.6" cy="33.4" r="1.5" fill="#f2dd8e" />
+      <circle cx="46" cy="36.6" r="2.3" fill="#e7c14f" />
+    </Mark>
+  )
+}
+
 /** 居住营地：一大一小两顶帐篷 */
 export function ResidenceMark(props: IconProps) {
   return (
@@ -169,9 +203,11 @@ export type MenuBuilding = Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'
 /** 每座建筑一张小画：建造卡与建造菜单都从这里取 */
 export const BUILDING_MARKS: Record<MenuBuilding, Component<IconProps>> = {
   'lumber-camp': LumberMark,
+  sawmill: SawmillMark,
   quarry: QuarryMark,
   fishery: FisheryMark,
   warehouse: WarehouseMark,
+  market: MarketMark,
   plantation: PlantationMark,
   residence: ResidenceMark,
 }

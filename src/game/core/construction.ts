@@ -42,9 +42,11 @@ export const PLACEABLE_BUILDINGS = [
   'base-camp',
   'grand-camp',
   'lumber-camp',
+  'sawmill',
   'quarry',
   'fishery',
   'warehouse',
+  'market',
   'plantation',
   'residence',
 ] as const
@@ -116,10 +118,11 @@ export interface PlaceRequest {
 }
 
 /**
- * 不能落地的原因（顺序即提示优先级：先看地，再看地上有什么，再看占没占，再看够不够格，
- * 最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
- * `adjacent` = 六邻里贴着别的建筑，`no-trees` / `no-stones` / `no-shore` = 伐木场 / 采石场离料太远、渔场四周没有岸，
- * `unreachable` = 从营地走不过去。
+ * 不能落地的原因（顺序即提示优先级：名额先看，再看地，再看地上有什么，再看占没占，
+ * 再看够不够格，最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
+ * `market-only` = 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，
+ * `no-trees` / `no-stones` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场离料太远、
+ * 渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去。
  */
 export type BuildBlock =
   | 'outside'
@@ -132,6 +135,8 @@ export type BuildBlock =
   | 'no-stones'
   | 'not-lake'
   | 'no-shore'
+  | 'no-lumber-camp'
+  | 'market-only'
   | 'unreachable'
 
 /**
@@ -143,10 +148,11 @@ export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields' | 'upg
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
  *
- * 看的是**看得见的东西**：树林 / 石滩的格子有树有石头，不能盖；水面与地图外不能盖，
- * 只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的一格不能再盖（含附属格），
- * 营地还只许一座，贴着别的建筑也不能盖（建筑之间要隔一格，田不算建筑）；
- * 伐木场六邻里得有一格是树林、采石场得有一格是石头；营地建成之后，新的一座还得从营地
+ * 市场全场只许一座（在建的也算），名额用完整张地图都拦；树林 / 石滩的格子有树有石头，
+ * 不能盖；水面与地图外不能盖，只有渔场反过来落在湖上、六邻里得有一格是岸；已经有建筑的
+ * 一格不能再盖（含附属格），营地还只许一座，贴着别的建筑也不能盖（建筑之间要隔一格，
+ * 锯木场与伐木场这一对要贴着建是例外，田不算建筑）；伐木场六邻里得有一格是树林、采石场
+ * 得有一格是石头、锯木场得有一格是伐木场（含在建）；营地建成之后，新的一座还得从营地
  * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
  * 仓库与居住营地跟营地一样只看地，没有邻接要求。
  */
@@ -156,6 +162,10 @@ export function buildBlock(
   tiles: TileMap,
   sites: readonly BuildSite[],
 ): BuildBlock | null {
+  // 名额用完：整张地图都拦，不用再看这一格
+  if (building === 'market' && sites.some((site) => site.building === 'market')) {
+    return 'market-only'
+  }
   const tile = tiles.get(coord)
   if (tile === undefined || !tile.inside) return 'outside'
   if (isWaterTerrain(tile.terrain)) {
@@ -171,12 +181,14 @@ export function buildBlock(
   if (isCampBuilding(building) && sites.some((site) => isCampBuilding(site.building))) {
     return 'occupied'
   }
-  // 建筑之间要隔一格；双格建筑的主格与附属格都算；田不算建筑，挨着田能落
+  // 建筑之间要隔一格；锯木场与伐木场这一对要贴着建，互相不算「贴太近」；
+  // 双格建筑的主格与附属格都算；田不算建筑，挨着田能落
   if (
     sites.some(
       (site) =>
-        hexDistance(coord, site.coord) === 1 ||
-        (site.annex !== undefined && hexDistance(coord, site.annex) === 1),
+        !isSawmillLumberPair(building, site.building) &&
+        (hexDistance(coord, site.coord) === 1 ||
+          (site.annex !== undefined && hexDistance(coord, site.annex) === 1)),
     )
   ) {
     return 'adjacent'
@@ -186,8 +198,19 @@ export function buildBlock(
   }
   if (building === 'quarry' && !elementAround(coord, tiles, isStoneElement)) return 'no-stones'
   if (building === 'fishery' && shoreTiles(coord, tiles).length === 0) return 'no-shore'
+  if (
+    building === 'sawmill' &&
+    !sites.some((site) => site.building === 'lumber-camp' && hexDistance(coord, site.coord) === 1)
+  ) {
+    return 'no-lumber-camp'
+  }
   if (!reachableFromCamp(building, coord, tiles, sites)) return 'unreachable'
   return null
+}
+
+/** 锯木场必须贴着伐木场：这一对互相不算「贴太近」，双向豁免 */
+function isSawmillLumberPair(a: PlaceableBuilding, b: PlaceableBuilding): boolean {
+  return (a === 'sawmill' && b === 'lumber-camp') || (a === 'lumber-camp' && b === 'sawmill')
 }
 
 /** 这一座的建造费用；免费建筑交回空数组 */

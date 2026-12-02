@@ -13,7 +13,13 @@ import {
   type BuildSite,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
-import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  hexDistance,
+  neighbors,
+  sameCoord,
+  tileKey,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
@@ -105,6 +111,53 @@ describe('建造规则', () => {
     for (const next of neighbors(flat.col, flat.row)) blocked[tileKey(next)] = FOREST
     expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock)).toBe('no-fields')
     expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock, [])).toBe('no-fields')
+  })
+
+  it('锯木场要贴着伐木场（含在建）：与伐木场互贴不拦，贴别的建筑照拦', () => {
+    const tiles = tilesOf({})
+    const lumber = site('lumber-camp', 0, { col: 1, row: 1 })
+    const spot = neighbors(1, 1)[0]!
+    // 隔着一格不贴：拦 no-lumber-camp
+    expect(buildBlock('sawmill', { col: 3, row: 1 }, tiles, [lumber])).toBe('no-lumber-camp')
+    // 贴着伐木场：豁免「贴太近」，费用够就能落（60 木 + 20 石）
+    expect(placeBlock('sawmill', spot, tiles, [lumber], { ...EMPTY_RESOURCES, wood: 60 })).toBe(
+      'resources',
+    )
+    expect(
+      placeBlock('sawmill', spot, tiles, [lumber], { ...EMPTY_RESOURCES, wood: 60, stone: 20 }),
+    ).toBeNull()
+    // 在建的伐木场也算邻格
+    expect(
+      buildBlock('sawmill', spot, tiles, [site('lumber-camp', null, { col: 1, row: 1 })]),
+    ).toBeNull()
+    // 反向豁免：伐木场贴着已有锯木场也能落（自身树林条件仍要满足）
+    const saw = site('sawmill', 0, { col: 1, row: 1 })
+    const treeSpot = neighbors(spot.col, spot.row).find((next) => !sameCoord(next, saw.coord))!
+    expect(buildBlock('lumber-camp', spot, tilesOf({ [tileKey(treeSpot)]: FOREST }), [saw])).toBeNull()
+    // 豁免只给伐木场这一对：贴着别的建筑照拦
+    expect(buildBlock('sawmill', spot, tiles, [site('residence', 0, { col: 1, row: 1 })])).toBe(
+      'adjacent',
+    )
+  })
+
+  it('市场全场只许一座：在建的也占名额，第二座 market-only（名额先于地形）', () => {
+    const tiles = tilesOf({ '3,1': LAKE })
+    const stock = { ...EMPTY_RESOURCES, wood: 80, stone: 20 }
+    const open = { col: 1, row: 1 }
+    // 费用 80 木 + 20 石
+    expect(placeBlock('market', open, tiles, [], { ...EMPTY_RESOURCES, wood: 80 })).toBe('resources')
+    expect(placeBlock('market', open, tiles, [], stock)).toBeNull()
+    // 建成的占名额；在建工地也占名额
+    expect(placeBlock('market', open, tiles, [site('market', 0, { col: 4, row: 4 })], stock)).toBe(
+      'market-only',
+    )
+    expect(
+      placeBlock('market', open, tiles, [site('market', null, { col: 4, row: 4 })], stock),
+    ).toBe('market-only')
+    // 名额先于地形：连水面格都直接报 market-only
+    expect(buildBlock('market', { col: 3, row: 1 }, tiles, [site('market', 0, { col: 4, row: 4 })])).toBe(
+      'market-only',
+    )
   })
 
   it('空地上能落；水面、树林、石滩、图外与已占的格子各有原因', () => {
