@@ -144,7 +144,6 @@ describe('生产建筑暂停', () => {
     const farm = (): WorldView['sites'][number] =>
       view().sites.find((site) => site.building === 'plantation')!
     expect(farm().stage).toBe('finished')
-    const first = view().fields[0]!
     expect(view().fields).toHaveLength(1)
 
     world.input.sitePause = { coord: spot, paused: true }

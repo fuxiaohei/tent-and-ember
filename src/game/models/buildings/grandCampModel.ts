@@ -21,7 +21,7 @@ import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, localFrame, TAU, wobble } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, TAU } from '@src/game/models/kit/geometry'
 import {
   pushCampShadow,
   pushFireRing,

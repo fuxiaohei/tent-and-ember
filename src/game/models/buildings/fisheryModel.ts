@@ -9,7 +9,7 @@
  * 明暗按三角形法线烘进顶点色，不依赖灯光。台子漂在水上，所以没有树（`trees: []`）。
  * 拆成三份几何 —— 本体、阴影、门洞暖光。全部只产出 `BufferGeometry`，不含材质与场景。
  */
-import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
   pushBarrel,
   pushBeam,
@@ -23,7 +23,7 @@ import { tri, quadSide } from '@src/game/models/kit/light'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { HEX_CORNERS } from '@src/game/core/hex/coords'
-import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushFish } from '@src/game/models/parts/fishModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
@@ -204,7 +204,7 @@ export function pushDeck(positions: number[], colors: number[]): void {
 
   // 两道横板压在台面上：台子不是一根根拼的，是几段板钉起来的
   for (const z of [-0.42, 0.34]) {
-    const half = R - Math.abs(z) * 0.0
+    const half = R
     pushBeam(positions, colors, [-half * 0.82, y + 0.002, z], [half * 0.82, y + 0.002, z], 0.008, C.woodDark, 5)
   }
 }

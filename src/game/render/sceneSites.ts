@@ -11,7 +11,7 @@ import {
   Vector3,
   type Scene,
 } from 'three/webgpu'
-import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { tileCenter, tileKey } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {

@@ -126,7 +126,7 @@ export function pushFishRack(
   const half = spot.width / 2
   const top = BASE_Y + spot.height
   for (const side of [-1, 1]) {
-    const [x, y, z] = at(side * half, 0, 0)
+    const [x, , z] = at(side * half, 0, 0)
     pushBeam(positions, colors, [x, BASE_Y, z], [x, top, z], 0.022, C.wood, 6, C.endGrain)
     // 顶上一小块叉口，横梁搁得稳
     pushSlab(positions, colors, [x, top + 0.008, z], [0.05, 0.018, 0.05], spot.yaw, C.woodDark)

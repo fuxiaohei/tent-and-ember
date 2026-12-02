@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "options": { "typeAware": true },
+  "rules": {
+    // Solid 的 ref={el} 由编译器赋值，静态检查看不到
+    "no-unassigned-vars": "off",
+    // Map / Set 边遍历边删时先复制一份，是有意的
+    "unicorn/no-useless-spread": "off",
+    // 工厂返回对象的方法被解构时静态看不到 this 未使用
+    "typescript/unbound-method": "off"
+  },
+  "ignorePatterns": ["dist/**", "temp/**", "browser-screenshots/**", "docs/**"]
+}

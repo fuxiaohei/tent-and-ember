@@ -15,7 +15,7 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
-import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { siteCovers } from '@src/game/core/construction'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -82,7 +82,6 @@ export interface FarmFieldView {
   readonly harvesting: boolean
 }
 
-const FIELD_SEED_SALT = 2411
 const FIELD_YIELD_SALT = 3527
 const FIELD_FIRST_SALT = 4639
 

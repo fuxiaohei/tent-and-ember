@@ -11,7 +11,7 @@
 import { ROCKS_PER_TILE, STONE_PER_ROCK } from '@src/game/core/balance'
 import { hash2, hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
-import type { Terrain, TerrainMap } from '@src/game/core/hex/terrain'
+import type { TerrainMap } from '@src/game/core/hex/terrain'
 
 /** 石头色阶数量（0 深 → 3 浅），与渲染层 `ROCK_COLORS` 的长度一一对应 */
 export const ROCK_TIER_COUNT = 4

@@ -19,17 +19,14 @@
  *
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { BASE_Y, GLOW_TINT, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
   pushBeam,
-  pushCone,
   pushDisc,
   pushLog,
   pushPebble,
-  pushStoneFoot,
 } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
@@ -38,7 +35,6 @@ import {
   buildingGeometryOf,
   polarPoint,
   wobble,
-  type Vec3,
 } from '@src/game/models/kit/geometry'
 import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'

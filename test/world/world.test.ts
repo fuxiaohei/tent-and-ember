@@ -153,7 +153,7 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const jumpTo = (target: number): void => advanceTo(world, target)
 
@@ -197,7 +197,7 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: winter + START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     world.input.realSeconds =
       (winter + 12 * 3600 - world.view().seconds) /
@@ -240,7 +240,7 @@ describe('游戏世界', () => {
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 600, stone: 200, food: 1000, fish: 0 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     // 五座仓库：4 个工人各盖一座，第五座没工人，永远停在地基
     for (let at = 0; at < 5; at++) {
@@ -410,10 +410,9 @@ describe('游戏世界', () => {
 
   it('伐木场派两个闲人：到岗前停在地基，满员才动工，建成后两人成为工人', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
-    const camp = placeCamp(world)
+    placeCamp(world)
     expect(world.view().villagers).toHaveLength(4)
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: spot }
@@ -463,9 +462,8 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: spot }
@@ -534,9 +532,8 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: spot }
@@ -580,9 +577,8 @@ describe('游戏世界', () => {
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: spot }
@@ -628,7 +624,7 @@ describe('游戏世界', () => {
 
   it('仓储只空出一车的位：两座场只随机发一辆，剩下的货攒在场里', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     // 连放两座伐木场（开局 50 木正好付两座 20）；间隔规则会自动隔开
     for (let i = 0; i < 2; i++) {
@@ -685,9 +681,8 @@ describe('游戏世界', () => {
     spec.workHours = { start: 20, end: 4 }
     try {
       const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
-      const camp = placeCamp(world)
+      placeCamp(world)
 
-      const tiles = world.view().tiles
       const spot = freeSpot(world.view(), 'lumber-camp')!
 
       world.input.place = { building: 'lumber-camp', coord: spot }
@@ -789,9 +784,8 @@ describe('游戏世界', () => {
       seed: 1,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'quarry')!
 
     world.input.place = { building: 'quarry', coord: spot }
@@ -845,7 +839,6 @@ describe('游戏世界', () => {
     world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
 
-    const tiles = world.view().tiles
     const spot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: spot }
@@ -868,10 +861,9 @@ describe('游戏世界', () => {
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 0, food: 100, fish: 0 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     for (let index = 0; index < 3; index++) {
-      const tiles = world.view().tiles
       const spot = freeSpot(world.view(), 'lumber-camp')!
 
       world.input.place = { building: 'lumber-camp', coord: spot }
@@ -944,7 +936,7 @@ describe('游戏世界', () => {
       frame: GRID_FRAME,
       startSeconds: START_GAME_SECONDS,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const tiles = world.view().tiles
     const lake = freeSpot(world.view(), 'fishery')!
@@ -1031,7 +1023,7 @@ describe('游戏世界', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const tiles = world.view().tiles
     const freeAround = (cell: { col: number; row: number }): number =>
@@ -1101,7 +1093,7 @@ describe('游戏世界', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const tiles = world.view().tiles
     const freeAround = (cell: { col: number; row: number }): number =>
@@ -1214,7 +1206,6 @@ describe('游戏世界', () => {
     world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
 
-    const tiles = world.view().tiles
     const lumberSpot = freeSpot(world.view(), 'lumber-camp')!
 
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
@@ -1345,7 +1336,6 @@ describe('游戏世界', () => {
     expect(world.view().villagers).toHaveLength(4)
 
     // 居住营地建成再长出 4 个居民：住址是它自己，人口 +4，门口另有一圈空位
-    const tiles = world.view().tiles
     const home = freeSpot(world.view(), 'residence')!
 
     const woodBefore = world.view().storage.wood

@@ -6,6 +6,7 @@
 npm install        # 依赖（缓存在项目内 .npm-cache/）
 npm run dev
 npm run typecheck
+npm run lint
 npm test
 npm run build
 npm run preview
@@ -13,6 +14,7 @@ npm run params     # 重新导出参数表与世界生成的黄金值
 ```
 
 验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`。
+CI（`.github/workflows/ci.yml`）在 push（`main` / `dev`）与 PR 上依次跑 `lint` / `typecheck` / `test` / `build`。
 
 ## 目录
 

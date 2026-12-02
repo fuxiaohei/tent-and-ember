@@ -11,7 +11,6 @@ import type {
   AnyEvent,
   AnyResource,
   AnyService,
-  AnyTag,
   ComponentEntry,
   EventValue,
   Permission,

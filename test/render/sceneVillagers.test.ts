@@ -31,7 +31,7 @@ interface WanderRun {
 /** 跑一局「营地建成后的闲逛」，按帧记录村民的走停时刻 */
 function wanderRun(mapSeed: number, seconds: number): WanderRun {
   const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: mapSeed })
-  const camp = placeCamp(world, openCamp(world.view()))
+  placeCamp(world, openCamp(world.view()))
   const scene = new Scene()
   const layer = createVillagerLayer({
     scene,
@@ -119,7 +119,7 @@ describe('sceneVillagers 多座住址', () => {
           !view.sites.some((site) => sameCoord(site.coord, next)),
       ).length
     }
-    const camp = placeCamp(world, openCamp(world.view()))
+    placeCamp(world, openCamp(world.view()))
 
     const built = world.view()
     const home = built.grid.cells
@@ -182,7 +182,7 @@ describe('sceneVillagers 渔场冬季', () => {
       frame: GRID_FRAME,
       startSeconds: winter - 4 * 3600,
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const tiles = world.view().tiles
     const lake = world
@@ -241,7 +241,7 @@ describe('sceneVillagers 种植园', () => {
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const freeAround = (cell: { col: number; row: number }): number =>
       neighbors(cell.col, cell.row).filter(
@@ -341,12 +341,6 @@ describe('sceneVillagers 暂停回住址', () => {
   it('暂停后工人沿路走回自家，白天在家门口附近闲逛', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 77, startSeconds: 8 * 3600 })
     const view = (): ReturnType<typeof world.view> => world.view()
-    const freeAround = (coord: { col: number; row: number }): number =>
-      neighbors(coord.col, coord.row).filter(
-        (next) =>
-          isWalkable(view().tiles.get(next)) &&
-          !view().sites.some((site) => sameCoord(site.coord, next)),
-      ).length
     const camp = placeCamp(world, openCamp(world.view()))
 
     // 伐木场挑离营地最近的一格：回家的路短，测试跑得快
@@ -479,7 +473,7 @@ describe('sceneVillagers 工作时段', () => {
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },
     })
-    const camp = placeCamp(world)
+    placeCamp(world)
 
     const tiles = world.view().tiles
     const warehouseSpot = world

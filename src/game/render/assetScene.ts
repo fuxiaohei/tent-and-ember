@@ -23,7 +23,6 @@ import {
   type Material,
   OrthographicCamera,
   Scene,
-  Sprite,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
@@ -95,7 +94,6 @@ import {
   type TreeBatch,
 } from '@src/game/models/nature/treeModel'
 import type { TreeItem } from '@src/game/models/types'
-import { SAPLINGS } from '@src/game/models/buildings/campStyle'
 
 /** 四宫格的方位角（度）：相邻两格差 90°，同屏就是四个面 */
 export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
@@ -693,7 +691,7 @@ export async function createAssetPanel(
       observer.disconnect()
       clearContent()
       campHaloMaterial.map?.dispose()
-      renderer.dispose()
+      void renderer.dispose()
       renderer.domElement.remove()
       for (const material of materials) material.dispose()
     },

@@ -17,7 +17,6 @@
  * 夜里这座工地就是全暗的）。
  */
 import type { BuildingParts } from '@src/game/models/types'
-import { PALETTE } from '@src/game/models/kit/palette'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
@@ -25,8 +24,6 @@ import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/buildings/c
 import { pushFlagpoleSite } from '@src/game/models/parts/flagModel'
 import { pushTotemRough } from '@src/game/models/parts/totemModel'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
-
-const C = PALETTE
 
 /** 建一座建造中的营地：本体与阴影两份几何，位置都以格心为原点 */
 export function buildCampSiteGeometry(): BuildingParts {

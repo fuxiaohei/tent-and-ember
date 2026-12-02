@@ -6,7 +6,7 @@
  * 名字让两个结构相同但语义不同的组件也不会互相赋值。
  */
 
-import type { DeepReadonly, ReadCell, WriteCell } from './types'
+import type { ReadCell, WriteCell } from './types'
 
 declare const componentPhantom: unique symbol
 declare const tagPhantom: unique symbol
