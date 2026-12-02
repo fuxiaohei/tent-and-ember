@@ -86,6 +86,8 @@ interface TileInfoProps {
     readonly full: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
+    /** 锯木厂才有：原料仓的木头 */
+    readonly raw?: { readonly stored: number; readonly capacity: number }
   }
   /** 建成的生产建筑才有：现在是否暂停 */
   readonly pause?: { readonly paused: boolean }
@@ -203,7 +205,17 @@ export function TileInfoCard(props: TileInfoProps) {
       <Show when={props.inventory}>
         {(inventory) => (
           <>
-            {/* 种植园：先说种的是什么，再看场里存了多少食物 */}
+            {/* 锯木厂：先看原料仓的木头；种植园：先说种的是什么，再看场里存了多少食物 */}
+            <Show when={inventory().raw}>
+              {(raw) => (
+                <div class="home_tile-row">
+                  <span class="home_tile-key">{strings.resources.name['wood']}</span>
+                  <span class="home_tile-value">
+                    {strings.tile.inventoryValue(raw().stored, raw().capacity)}
+                  </span>
+                </div>
+              )}
+            </Show>
             <Show when={inventory().crop}>
               {(crop) => (
                 <div class="home_tile-row">

@@ -7,6 +7,9 @@ import {
   CAMP_UPGRADE_POP,
   DAY_GAME_SECONDS,
   EXPERIENCE_CAMP_GAIN,
+  GATHER_CAPACITY,
+  SAWMILL_FETCH_AMOUNT,
+  SAWMILL_FETCH_AT,
   VILLAGER_FUEL_GAME_SECONDS,
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
@@ -60,6 +63,7 @@ import {
   type GatherWorld,
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
+import { pickWoodSource, stepTimber } from '@src/game/core/sawmill'
 import { roadTo, routeBetween, routeEdges, withLinks } from '@src/game/core/hex/roads'
 import { isFrozenSeason } from '@src/game/core/season'
 import { totalHeldResources } from '@src/game/core/trend'
@@ -87,11 +91,13 @@ import {
   HostInput,
   Props,
   Roads,
+  Sawmills,
   Sites,
   Storage,
   Tiles,
   Time,
   Villagers,
+  type SawmillWork,
 } from '@src/game/world/schema'
 
 /**
@@ -611,6 +617,88 @@ export const gatherResources = System(
 )
 
 /**
+ * 锯木厂加工与补料：原料够就按昼夜两档速度出木板（每块吃 2 木）；原料低于门槛就从
+ * 「拿得出一车」的最近仓储搬一车进来，搬进来的木头当场从资源栏扣掉。
+ * 暂停 / 没工人停产、不进料，停着的时间照常往前推，不补成产量。
+ */
+export const processTimber = System(
+  'Game/ProcessTimber',
+  {
+    resources: {
+      sites: readResource(Sites),
+      sawmills: writeResource(Sawmills),
+      storage: writeResource(Storage),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const states = resources.sawmills.get()
+    const mills = sites.filter(
+      (site) => site.building === 'sawmill' && stageAt(site, now) === 'finished',
+    )
+    if (mills.length === 0) {
+      if (states.length > 0) resources.sawmills.set([])
+      return
+    }
+    const campSite = sites.find((site) => isCampBuilding(site.building))
+    let store = resources.storage.get()
+    const next: SawmillWork[] = []
+    for (const site of mills) {
+      let work =
+        states.find((state) => sameCoord(state.coord, site.coord)) ??
+        ({ coord: site.coord, raw: 0, stored: 0, progress: 0, lastAt: now } satisfies SawmillWork)
+      // 暂停 / 没工人：停产不补料，时间照常往前推
+      if (site.paused || site.workers.length === 0) {
+        if (work.lastAt !== now) work = { ...work, lastAt: now }
+        next.push(work)
+        continue
+      }
+      // 补料：满仓就是工作停了也不搬，只在开工时补；搬一车进原料仓，资源栏当场扣一车
+      if (work.raw < SAWMILL_FETCH_AT && work.stored < GATHER_CAPACITY) {
+        const stores: { readonly coord: TileCoord; readonly wood: number }[] = [
+          ...(campSite === undefined ? [] : [{ coord: campSite.coord, wood: store.camp.wood }]),
+          ...store.warehouses.map((warehouse) => ({
+            coord: warehouse.coord,
+            wood: warehouse.stock.wood,
+          })),
+        ]
+        const source = pickWoodSource(site.coord, stores)
+        if (source !== null) {
+          const fromCamp = campSite !== undefined && sameCoord(source, campSite.coord)
+          store = {
+            ...store,
+            camp: fromCamp
+              ? { ...store.camp, wood: store.camp.wood - SAWMILL_FETCH_AMOUNT }
+              : store.camp,
+            warehouses: fromCamp
+              ? store.warehouses
+              : store.warehouses.map((warehouse) =>
+                  sameCoord(warehouse.coord, source)
+                    ? {
+                        ...warehouse,
+                        stock: {
+                          ...warehouse.stock,
+                          wood: warehouse.stock.wood - SAWMILL_FETCH_AMOUNT,
+                        },
+                      }
+                    : warehouse,
+                ),
+          }
+          work = { ...work, raw: work.raw + SAWMILL_FETCH_AMOUNT }
+        }
+      }
+      next.push(stepTimber(work, now))
+    }
+    const sameStates =
+      next.length === states.length && next.every((state, index) => state === states[index])
+    if (!sameStates) resources.sawmills.set(next)
+    if (store !== resources.storage.get()) resources.storage.set(store)
+  },
+)
+
+/**
  * 仓库登记：每座落下的仓库在仓储表里留一条空库存，建成后就能收货。
  */
 export const registerWarehouses = System(
@@ -654,6 +742,7 @@ export const deliverResources = System(
       sites: readResource(Sites),
       harvests: writeResource(Harvests),
       plantations: writeResource(Plantations),
+      sawmills: writeResource(Sawmills),
       carts: writeResource(Carts),
       storage: writeResource(Storage),
       roads: readResource(Roads),
@@ -668,6 +757,7 @@ export const deliverResources = System(
     const store = resources.storage.get()
     const harvests = resources.harvests.get()
     const farms = resources.plantations.get()
+    const mills = resources.sawmills.get()
     const carts = resources.carts.get()
     const campSite = sites.find((site) => isCampBuilding(site.building))
     let camp = store.camp
@@ -681,7 +771,7 @@ export const deliverResources = System(
       warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
     /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
     const held = (): ResourceStock =>
-      totalHeldResources(aggregate(), sites, harvests, farms, carts)
+      totalHeldResources(aggregate(), sites, harvests, farms, mills, carts)
     // 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
     if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
       const current = held()
@@ -717,6 +807,7 @@ export const deliverResources = System(
 
     let nextHarvests = harvests
     let nextFarms = farms
+    let nextMills = mills
     let nextCarts: CartTrip[] = []
     let cartsChanged = false
     for (const trip of carts) {
@@ -734,6 +825,11 @@ export const deliverResources = System(
             sameCoord(farm.coord, trip.camp)
               ? { ...farm, stored: farm.stored + leftover }
               : farm,
+          )
+          nextMills = nextMills.map((mill) =>
+            sameCoord(mill.coord, trip.camp)
+              ? { ...mill, stored: mill.stored + leftover }
+              : mill,
           )
         }
         settled = { ...trip, delivered: true }
@@ -798,6 +894,18 @@ export const deliverResources = System(
           from: accessTileOf(farm.coord, 'plantation', tiles),
         })
       }
+      for (const mill of nextMills) {
+        const site = sites.find((entry) => sameCoord(entry.coord, mill.coord))
+        if (site === undefined || site.paused || site.workers.length === 0) continue
+        if (!isWorkHour(hours, workHoursOf(site.building))) continue
+        if (mill.stored < (mill.sendAt ?? CART_LOAD)) continue
+        if (nextCarts.some((trip) => sameCoord(trip.camp, mill.coord))) continue
+        candidates.push({
+          camp: mill.coord,
+          kind: 'plank',
+          from: accessTileOf(mill.coord, 'sawmill', tiles),
+        })
+      }
       for (const candidate of cartQueueOrder(mapSeed, now, candidates)) {
         const dest = pickStoreForCart(
           storeOptionsWithInFlight(options, nextCarts),
@@ -833,6 +941,15 @@ export const deliverResources = System(
               }
             : state,
         )
+        nextMills = nextMills.map((state) =>
+          sameCoord(state.coord, candidate.camp)
+            ? {
+                ...state,
+                stored: state.stored - CART_LOAD,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+              }
+            : state,
+        )
         cartsChanged = true
       }
     }
@@ -840,6 +957,7 @@ export const deliverResources = System(
     if (cartsChanged) resources.carts.set(nextCarts)
     if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
     if (nextFarms !== farms) resources.plantations.set(nextFarms)
+    if (nextMills !== mills) resources.sawmills.set(nextMills)
     if (
       camp !== store.camp ||
       warehouses !== store.warehouses ||
@@ -979,6 +1097,7 @@ export const gameSchedule = schedule(
   assignJobs,
   growPlantations,
   gatherResources,
+  processTimber,
   registerWarehouses,
   deliverResources,
   consumeResources,

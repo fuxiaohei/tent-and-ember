@@ -13,12 +13,14 @@ import {
   CART_LOAD,
   CART_DEPART_JITTER,
   GATHER_CAPACITY,
+  SAWMILL_FETCH_AMOUNT,
   START_GAME_SECONDS,
   type WorkHours,
 } from '@src/game/core/balance'
 import {
   buildBlock,
   housingOf,
+  isCampBuilding,
   storageCapacityOf,
   totalGameSecondsOf,
 } from '@src/game/core/construction'
@@ -1945,5 +1947,130 @@ describe('营地升级', () => {
     expect(view.sites[0]!.annex).toBeUndefined()
     // 存回去也还是 AGE I
     expect(restored.save().experience?.age).toBe(1)
+  })
+})
+
+describe('锯木厂', () => {
+  /** 营地存档上叠一座建成的锯木厂：位置挑离营地最近的普通空地 */
+  function millSave(
+    raw: number,
+    campWood: number,
+    startSeconds = 3000,
+  ): { save: GameSave; coord: TileCoord } {
+    const { save } = campSave(startSeconds)
+    const probe = createGameWorld({ frame: GRID_FRAME, save })
+    const view = probe.view()
+    const camp = view.sites.find((site) => isCampBuilding(site.building))!
+    const coord = view.grid.cells
+      .filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
+      .sort((a, b) => hexDistance(a, camp.coord) - hexDistance(b, camp.coord))[0]!
+    return {
+      coord,
+      save: {
+        ...save,
+        sites: [
+          ...save.sites,
+          {
+            building: 'sawmill',
+            coord,
+            startedAt: 0,
+            workers: [{ id: 1, arriveAt: 0 }],
+            paused: false,
+          },
+        ],
+        sawmills: [{ coord, raw, stored: 0, progress: 0, lastAt: save.seconds }],
+        storage: { ...save.storage, camp: { ...save.storage.camp, wood: campWood } },
+      },
+    }
+  }
+
+  it('原料低于 10 就从仓储搬一车：资源栏当场扣 10；来源拿不出一车就等', () => {
+    const { save } = millSave(5, 50)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 1
+    world.tick()
+    const view = world.view()
+    expect(view.storage.wood).toBe(40)
+    expect(view.sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(15)
+
+    // 营地只剩一车：搬不动，资源栏与原料都不动
+    const { save: poor } = millSave(5, SAWMILL_FETCH_AMOUNT)
+    const waiting = createGameWorld({ frame: GRID_FRAME, save: poor })
+    waiting.input.realSeconds = 1
+    waiting.tick()
+    expect(waiting.view().storage.wood).toBe(SAWMILL_FETCH_AMOUNT)
+    expect(waiting.view().sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(5)
+
+    // 产品满仓 = 工作停了：也不补料
+    const { save: full } = millSave(5, 50)
+    const idle = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...full,
+        sawmills: [{ ...full.sawmills![0]!, stored: GATHER_CAPACITY }],
+      },
+    })
+    idle.input.realSeconds = 1
+    idle.tick()
+    expect(idle.view().storage.wood).toBe(50)
+    expect(idle.view().sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(5)
+  })
+
+  it('白天 3 小时一块板、每块吃 2 木：产品与原料分开记账', () => {
+    const { save } = millSave(10, 50, START_GAME_SECONDS)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
+    world.tick()
+    const mill = world.view().sites.find((site) => site.building === 'sawmill')!.mill!
+    expect({ raw: mill.raw, stored: mill.stored }).toEqual({ raw: 8, stored: 1 })
+  })
+
+  it('产品攒够一车就送进资源栏：发车扣场里、到货进仓储', () => {
+    // 原料与营地木头都给 0：只有这一车在路上，到货量精确可断言
+    const { save, coord } = millSave(0, 0, START_GAME_SECONDS)
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        sawmills: [{ coord, raw: 0, stored: 15, progress: 0, lastAt: save.seconds }],
+      },
+    })
+    const millOf = () => world.view().sites.find((site) => site.building === 'sawmill')!
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+    }
+    // 白天发车窗口开着：10 分钟一拍，等到装车出发
+    let dispatched = false
+    for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+      jumpTo(world.view().seconds + 600)
+      dispatched = millOf().cart !== undefined && !millOf().cart!.returning
+    }
+    expect(dispatched).toBe(true)
+    expect(millOf().mill!.stored).toBe(5)
+    // 到货那一拍：资源栏 +10 木板
+    let arrived = false
+    for (let step = 0; step < 120 && !arrived; step++) {
+      jumpTo(world.view().seconds + 60)
+      arrived = world.view().storage.plank > 0
+    }
+    expect(arrived).toBe(true)
+    expect(world.view().storage.plank).toBe(10)
+  })
+
+  it('旧档没有 sawmills 字段读成空表；有工地就照工地重建一条', () => {
+    const { save } = campSave()
+    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, sawmills: undefined } })
+    empty.input.realSeconds = 1
+    empty.tick()
+    expect(empty.save().sawmills).toEqual([])
+
+    // 有建成的锯木厂但字段没了：从 0 重建一条，当场补一车
+    const { save: mill, coord } = millSave(5, 50)
+    const rebuilt = createGameWorld({ frame: GRID_FRAME, save: { ...mill, sawmills: undefined } })
+    rebuilt.input.realSeconds = 1
+    rebuilt.tick()
+    expect(rebuilt.save().sawmills![0]).toMatchObject({ coord, raw: 10 })
   })
 })

@@ -31,6 +31,14 @@
             "wood": 20
           }
         },
+        "sawmill": {
+          "stageGameSeconds": 1800,
+          "jobs": 3,
+          "cost": {
+            "wood": 60,
+            "stone": 20
+          }
+        },
         "quarry": {
           "stageGameSeconds": 1800,
           "coverage": 4,
@@ -53,6 +61,22 @@
           "storage": 1000,
           "cost": {
             "wood": 50,
+            "stone": 10
+          }
+        },
+        "market": {
+          "stageGameSeconds": 1800,
+          "jobs": 2,
+          "cost": {
+            "wood": 80,
+            "stone": 20
+          }
+        },
+        "smokehouse": {
+          "stageGameSeconds": 1800,
+          "jobs": 2,
+          "cost": {
+            "wood": 60,
             "stone": 10
           }
         },
@@ -181,6 +205,11 @@
       "BERRY_YIELD_MIN": 30,
       "BERRY_YIELD_MAX": 60,
       "BERRY_HARVEST_PER_HOUR": 4,
+      "SAWMILL_PROCESS_GAME_SECONDS_WORK": 10800,
+      "SAWMILL_PROCESS_GAME_SECONDS_IDLE": 21600,
+      "SAWMILL_RAW_CAPACITY": 20,
+      "SAWMILL_FETCH_AT": 10,
+      "SAWMILL_FETCH_AMOUNT": 10,
       "CART_LOAD": 10,
       "CART_DEPART_JITTER": 2
     },
@@ -345,7 +374,7 @@
       "SLOT_TURN_SALT": 3319,
       "SLOT_RADIUS_SALT": 4423,
       "SLOT_YAW_SALT": 5527,
-      "VILLAGER_WORK_SLOTS": 2,
+      "VILLAGER_WORK_SLOTS": 3,
       "WORK_SLOT_SIDE": 0.26,
       "WORK_SLOT_FRONT": 0.38,
       "HARVEST_STAND_RADIUS": 0.44,
@@ -359,9 +388,12 @@
         "base-camp",
         "grand-camp",
         "lumber-camp",
+        "sawmill",
         "quarry",
         "fishery",
         "warehouse",
+        "market",
+        "smokehouse",
         "plantation",
         "residence"
       ],
@@ -369,7 +401,8 @@
         "lumber-camp",
         "quarry",
         "fishery",
-        "plantation"
+        "plantation",
+        "sawmill"
       ],
       "SITE_STAGES": [
         "foundation",

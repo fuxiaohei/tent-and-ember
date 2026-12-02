@@ -19,7 +19,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
-import { DAY_GAME_SECONDS } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, SAWMILL_RAW_CAPACITY } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
@@ -87,6 +87,8 @@ export interface TileSelection {
     readonly full: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
+    /** 锯木厂才有：原料仓的木头 */
+    readonly raw?: { readonly stored: number; readonly capacity: number }
   }
   /** 这一格是莓果田：作物、哪一茬、长到熟的进度、还剩多少 */
   readonly field?: {
@@ -301,6 +303,17 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             full: site.farm.full,
           },
         }),
+    ...(site?.mill === undefined
+      ? {}
+      : {
+          inventory: {
+            resource: 'plank' as const,
+            stored: site.mill.stored,
+            capacity: site.mill.capacity,
+            full: site.mill.full,
+            raw: { stored: site.mill.raw, capacity: SAWMILL_RAW_CAPACITY },
+          },
+        }),
     ...(store === undefined
       ? {}
       : {
@@ -391,6 +404,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
             ? ''
             : `${tile.field.stage}:${Math.round(tile.field.progress * 100)}:${tile.field.remaining}:${tile.field.harvesting ? 1 : 0}`,
           tile.inventory?.stored ?? -1,
+          tile.inventory?.raw?.stored ?? -1,
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
           tile.pause?.paused ?? '',

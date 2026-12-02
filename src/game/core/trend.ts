@@ -9,6 +9,7 @@ import type { BuildSite } from '@src/game/core/construction'
 import { fieldRemainingOf, fieldStageOf, type PlantationFarm } from '@src/game/core/farm'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import { GATHER_SPECS, type SiteHarvest } from '@src/game/core/hex/harvest'
+import type { SawmillWork } from '@src/game/world/schema'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 
@@ -17,12 +18,13 @@ function addKind(stock: ResourceStock, kind: ResourceKind, amount: number): Reso
   return { ...stock, [kind]: stock[kind] + amount }
 }
 
-/** 仓储合计 + 每座生产建筑场里的存量 + 未卸货的车 + 成熟田未采的产量；已卸货返程的车不重复算 */
+/** 仓储合计 + 每座生产建筑场里的存量 + 锯木厂原料与产品 + 未卸货的车 + 成熟田未采的产量；已卸货返程的车不重复算 */
 export function totalHeldResources(
   storage: ResourceStock,
   sites: readonly BuildSite[],
   harvests: readonly SiteHarvest[],
   farms: readonly PlantationFarm[],
+  sawmills: readonly SawmillWork[],
   carts: readonly CartTrip[],
 ): ResourceStock {
   let total = storage
@@ -31,6 +33,10 @@ export function totalHeldResources(
     const site = sites.find((candidate) => sameCoord(candidate.coord, harvest.camp))
     const resource = site === undefined ? undefined : GATHER_SPECS[site.building]?.resource
     if (resource !== undefined) total = addKind(total, resource, harvest.stored)
+  }
+  for (const mill of sawmills) {
+    total = addKind(total, 'wood', mill.raw)
+    total = addKind(total, 'plank', mill.stored)
   }
   for (const farm of farms) {
     total = addKind(total, 'food', farm.stored)

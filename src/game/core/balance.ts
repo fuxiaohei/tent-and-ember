@@ -296,6 +296,23 @@ export const BERRY_YIELD_MAX = 60
 /** 采摘效率：每个游戏小时 4 点，只在 08:00~18:00（一天最多 40 点） */
 export const BERRY_HARVEST_PER_HOUR = 4
 
+// —— 锯木厂加工 ——
+
+/** 工作时段里加工 1 块木板要多少游戏秒：3 游戏小时，每块板吃 2 木头 */
+export const SAWMILL_PROCESS_GAME_SECONDS_WORK = 3 * 60 * 60
+
+/** 非工作时段里加工 1 块木板要多少游戏秒：6 游戏小时 */
+export const SAWMILL_PROCESS_GAME_SECONDS_IDLE = 6 * 60 * 60
+
+/** 原料仓上限（木头）：与产品仓分开记账 */
+export const SAWMILL_RAW_CAPACITY = 20
+
+/** 原料低于这么多就去仓储搬一批 */
+export const SAWMILL_FETCH_AT = 10
+
+/** 一次搬多少木头；来源仓储的余额必须超过它才搬 */
+export const SAWMILL_FETCH_AMOUNT = 10
+
 // —— 上交 ——
 
 /** 一车装多少点：场子存够这么多就派车送去仓储（四座生产建筑共用） */

@@ -44,6 +44,22 @@ export const Harvests = Resource<readonly SiteHarvest[]>()('Game/Harvests')
 /** 每座建成的种植园一条状态：六格轮种、采摘与场地库存 */
 export const Plantations = Resource<readonly PlantationFarm[]>()('Game/Plantations')
 
+/**
+ * 锯木厂一条生产记录：原料仓（木头）与产品仓（木板）分开记账，都不进资源栏。
+ * `progress` 是下一块板攒到哪（0..1），停产时不动；`sendAt` / `lastAt` 语义同 `SiteHarvest`。
+ */
+export interface SawmillWork {
+  readonly coord: TileCoord
+  readonly raw: number
+  readonly stored: number
+  readonly progress: number
+  readonly sendAt?: number
+  readonly lastAt: number
+}
+
+/** 每座建成的锯木厂一条加工状态 */
+export const Sawmills = Resource<readonly SawmillWork[]>()('Game/Sawmills')
+
 /** 一座仓库的存量 */
 export interface WarehouseStore {
   readonly coord: TileCoord

@@ -93,6 +93,7 @@ import {
   Plantations,
   Props,
   Roads,
+  Sawmills,
   Sites,
   Storage,
   Tiles,
@@ -100,6 +101,7 @@ import {
   Villagers,
   type ConsumptionState,
   type HostInputState,
+  type SawmillWork,
   type StoreState,
 } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
@@ -143,6 +145,15 @@ export interface FarmView {
   readonly full: boolean
 }
 
+/** 锯木厂的原料仓与产品仓读值 */
+export interface MillView {
+  /** 原料仓的木头 */
+  readonly raw: number
+  readonly stored: number
+  readonly capacity: number
+  readonly full: boolean
+}
+
 /** 推车走到哪儿：世界算好进度，场景只管按它插值 */
 export interface CartView {
   readonly load: number
@@ -167,6 +178,8 @@ export interface SiteView extends BuildSite {
   readonly harvest?: HarvestView
   /** 建成的种植园带田与库存读值 */
   readonly farm?: FarmView
+  /** 建成的锯木厂带加工读值 */
+  readonly mill?: MillView
   /** 有车在路上的伐木场带这一项；场景按它摆推车的人 */
   readonly cart?: CartView
 }
@@ -301,6 +314,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Roads, saved?.roads ?? []],
       [Harvests, saved?.harvests ?? []],
       [Plantations, saved?.plantations ?? []],
+      [Sawmills, saved?.sawmills ?? []],
       [
         Storage,
         saved === undefined
@@ -359,6 +373,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   let cachedExperience: ExperienceRuntime | null = null
   let cachedCarts: readonly CartTrip[] | null = null
   let cachedPlantations: readonly PlantationFarm[] | null = null
+  let cachedSawmills: readonly SawmillWork[] | null = null
   let cachedFields: readonly FarmFieldView[] = []
   let cachedFieldSlots: readonly TileCoord[] = []
   let cachedSpotTiles: TileMap | null = null
@@ -439,6 +454,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     roads: required(Roads),
     harvests: required(Harvests),
     plantations: required(Plantations),
+    sawmills: required(Sawmills),
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),
@@ -461,6 +477,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const villagers = required(Villagers)
       const harvests = required(Harvests)
       const plantations = required(Plantations)
+      const sawmills = required(Sawmills)
       const store = required(Storage)
       const consumption = required(Consumption)
       const experience = required(Experience)
@@ -478,6 +495,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         cachedVillagers === villagers &&
         cachedHarvests === harvests &&
         cachedPlantations === plantations &&
+        cachedSawmills === sawmills &&
         cachedStore === store &&
         cachedConsumption === consumption &&
         cachedExperience === experience &&
@@ -486,6 +504,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         return cached
       cachedRoads = roads
       cachedHarvests = harvests
+      cachedSawmills = sawmills
       if (plantations !== cachedPlantations) {
         cachedPlantations = plantations
         cachedFields = farmFieldViews(plantations)
@@ -530,6 +549,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
           const farm = plantations.find((state) => sameCoord(state.coord, site.coord))
+          const mill = sawmills.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
           const field = farm?.harvest === null || farm?.harvest === undefined
@@ -543,6 +563,16 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
             workNow: isWorkHour(clock.hours, workHoursOf(site.building)),
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
+            ...(mill === undefined
+              ? {}
+              : {
+                  mill: {
+                    raw: mill.raw,
+                    stored: Math.floor(mill.stored),
+                    capacity: GATHER_CAPACITY,
+                    full: mill.stored >= GATHER_CAPACITY,
+                  },
+                }),
             ...(farm === undefined
               ? {}
               : {

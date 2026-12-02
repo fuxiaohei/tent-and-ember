@@ -83,6 +83,12 @@ export interface GatherSpec {
   readonly withoutTarget: (world: GatherWorld, coord: TileCoord, now: number) => GatherWorld
 }
 
+/** 计时三件套：采集与锯木厂加工共用一份「多少秒一点」的口径 */
+export type ProcessTiming = Pick<
+  GatherSpec,
+  'workHours' | 'workSeconds' | 'idleSeconds' | 'pausesWhenFrozen'
+>
+
 /** 这一格的鱼：没这一格就是 0 */
 export function fishOf(world: GatherWorld, coord: TileCoord): number {
   return world.fish.get(tileKey(coord))?.current ?? 0
@@ -145,7 +151,7 @@ export interface HarvestStep {
 }
 
 /** 这个钟点下每游戏秒采多少点：工作时段按工作速度、其余按空闲速度 */
-export function gatherRateAt(spec: GatherSpec, hours: number): number {
+export function gatherRateAt(spec: ProcessTiming, hours: number): number {
   return 1 / (isWorkHour(hours, spec.workHours) ? spec.workSeconds : spec.idleSeconds)
 }
 
@@ -159,7 +165,7 @@ function nextSeasonSwitch(seconds: number): number {
  * 从 `from` 到 `to` 采到多少点：工作 / 非工作时段按各自速率累加；
  * 会停产的场子跨换季时把冬天那几段跳过。
  */
-export function gatherPointsBetween(spec: GatherSpec, from: number, to: number): number {
+export function gatherPointsBetween(spec: ProcessTiming, from: number, to: number): number {
   if (!(to > from)) return 0
   let cursor = from
   let points = 0

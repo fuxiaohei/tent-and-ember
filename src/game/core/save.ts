@@ -11,7 +11,11 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { PlantationFarm } from '@src/game/core/farm'
 import type { Villager } from '@src/game/core/villagers'
-import type { ConsumptionState, StoreState } from '@src/game/world/schema'
+import type {
+  ConsumptionState,
+  SawmillWork,
+  StoreState,
+} from '@src/game/world/schema'
 
 export interface GameSave {
   /** 存档格式版本,不认得就当没有存档 */
@@ -36,6 +40,8 @@ export interface GameSave {
   readonly harvests: readonly SiteHarvest[]
   /** 种植园状态(六格轮种 / 采摘 / 场内库存) */
   readonly plantations: readonly PlantationFarm[]
+  /** 锯木厂加工状态：旧档没有这个字段，按空表读 */
+  readonly sawmills?: readonly SawmillWork[]
   /** 仓储:营地 + 各仓库 + 趋势快照 */
   readonly storage: StoreState
   /** 在途推车 */

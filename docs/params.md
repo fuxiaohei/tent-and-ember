@@ -13,7 +13,7 @@
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `CAMP_UPGRADE_POP` | `4` |
@@ -65,6 +65,11 @@
 | `BERRY_YIELD_MIN` | `30` |
 | `BERRY_YIELD_MAX` | `60` |
 | `BERRY_HARVEST_PER_HOUR` | `4` |
+| `SAWMILL_PROCESS_GAME_SECONDS_WORK` | `10800` |
+| `SAWMILL_PROCESS_GAME_SECONDS_IDLE` | `21600` |
+| `SAWMILL_RAW_CAPACITY` | `20` |
+| `SAWMILL_FETCH_AT` | `10` |
+| `SAWMILL_FETCH_AMOUNT` | `10` |
 | `CART_LOAD` | `10` |
 | `CART_DEPART_JITTER` | `2` |
 
@@ -129,7 +134,7 @@
 | `SLOT_TURN_SALT` | `3319` |
 | `SLOT_RADIUS_SALT` | `4423` |
 | `SLOT_YAW_SALT` | `5527` |
-| `VILLAGER_WORK_SLOTS` | `2` |
+| `VILLAGER_WORK_SLOTS` | `3` |
 | `WORK_SLOT_SIDE` | `0.26` |
 | `WORK_SLOT_FRONT` | `0.38` |
 | `HARVEST_STAND_RADIUS` | `0.44` |
@@ -142,8 +147,8 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","quarry","fishery","warehouse","plantation","residence"]` |
-| `PAUSABLE_BUILDINGS` | `["lumber-camp","quarry","fishery","plantation"]` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","sawmill","quarry","fishery","warehouse","market","smokehouse","plantation","residence"]` |
+| `PAUSABLE_BUILDINGS` | `["lumber-camp","quarry","fishery","plantation","sawmill"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 
