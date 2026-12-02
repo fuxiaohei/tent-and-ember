@@ -16,6 +16,7 @@ import {
   type BuildSite,
   type PlaceableBuilding,
   type SiteStage,
+  type UpgradeBlock,
 } from '@src/game/core/construction'
 import {
   DEFAULT_RESOURCES,
@@ -211,8 +212,8 @@ export interface WorldView {
   readonly meal: MealView
   /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
-  /** 营地升级成 grand camp 的条件齐没齐（经验到顶 + 付得起 + 有附属格空位） */
-  readonly campUpgradeReady: boolean
+  /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
+  readonly campUpgrade: UpgradeBlock
   /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
   /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
@@ -572,15 +573,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
         experience: experienceViewOf(experience.state, experience.notices),
-        campUpgradeReady:
-          campUpgradeBlock(
-            tiles,
-            sites,
-            cachedFieldSlots,
-            derivedStore.storage,
-            experience.state.value,
-            time.seconds,
-          ) === null,
+        campUpgrade: campUpgradeBlock(
+          tiles,
+          sites,
+          cachedFieldSlots,
+          derivedStore.storage,
+          experience.state.value,
+          time.seconds,
+        ),
         storage: derivedStore.storage,
         resourceTrends: store.trends,
         stores: derivedStore.stores,

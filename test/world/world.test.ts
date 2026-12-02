@@ -1841,7 +1841,7 @@ describe('营地升级', () => {
     const { save, spot } = campSave()
     const restored = createGameWorld({ frame: GRID_FRAME, save: fedSave(save) })
     const before = restored.view()
-    expect(before.campUpgradeReady).toBe(true)
+    expect(before.campUpgrade).toBeNull()
     restored.input.upgradeCamp = true
     restored.tick()
     const after = restored.view()
@@ -1856,7 +1856,7 @@ describe('营地升级', () => {
     expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
     expect(after.storage).toEqual(EMPTY_RESOURCES)
     expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
-    expect(after.campUpgradeReady).toBe(false)
+    expect(after.campUpgrade).not.toBeNull()
     // 建造期间功能不变化：住房 / 仓储跟 basecamp 同一份规格
     expect(housingOf(site.building)).toBe(housingOf('base-camp'))
     expect(storageCapacityOf(site.building)).toBe(storageCapacityOf('base-camp'))
@@ -1866,7 +1866,7 @@ describe('营地升级', () => {
     expect(restored.view().sites[0]!.stage).toBe('finished')
   })
 
-  it('条件不满足不生效：经验没满、资源差一档、边上没空位都拦得住', () => {
+  it('条件不满足不生效并报出缺项：经验没满、资源差一档、边上没空位都拦得住', () => {
     const { save, spot } = campSave()
     const rich = fedSave(save)
     // 经验没满
@@ -1877,6 +1877,7 @@ describe('营地升级', () => {
     noXp.input.upgradeCamp = true
     noXp.tick()
     expect(noXp.view().sites[0]!.building).toBe('base-camp')
+    expect(noXp.view().campUpgrade).toBe('experience')
     // 资源差一档（木 99）
     const noWood = createGameWorld({
       frame: GRID_FRAME,
@@ -1888,6 +1889,7 @@ describe('营地升级', () => {
     noWood.input.upgradeCamp = true
     noWood.tick()
     expect(noWood.view().sites[0]!.building).toBe('base-camp')
+    expect(noWood.view().campUpgrade).toBe('wood')
     // 边上没空位：六个邻居全占
     const locked = createGameWorld({
       frame: GRID_FRAME,
@@ -1908,7 +1910,7 @@ describe('营地升级', () => {
     locked.input.upgradeCamp = true
     locked.tick()
     expect(locked.view().sites[0]!.building).toBe('base-camp')
-    expect(locked.view().campUpgradeReady).toBe(false)
+    expect(locked.view().campUpgrade).toBe('no-annex')
   })
 
   it('升级后附属格不能再落建筑，也不能再放第二座营地', () => {

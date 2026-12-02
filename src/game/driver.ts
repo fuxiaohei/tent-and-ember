@@ -16,6 +16,7 @@ import {
   placeBlock,
   type PlaceableBuilding,
   type PlaceBlock,
+  type UpgradeBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
@@ -97,8 +98,8 @@ export interface TileSelection {
   }
   /** 建成的生产建筑才有：现在是否暂停 */
   readonly pause?: { readonly paused: boolean }
-  /** 这一格是 basecamp：升级按钮（条件没齐置灰） */
-  readonly upgrade?: { readonly ready: boolean }
+  /** 这一格是 basecamp：升级按钮（`block` 是卡住的那一项，`null` = 可以升级） */
+  readonly upgrade?: { readonly block: UpgradeBlock }
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细 */
   readonly storage?: {
     readonly total: number
@@ -205,7 +206,7 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgradeReady' | 'experience'
+  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgrade' | 'experience'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -277,7 +278,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       ? {}
       : { pause: { paused: site.paused } }),
     ...(site?.building === 'base-camp' && sameCoord(site.coord, coord)
-      ? { upgrade: { ready: view.campUpgradeReady } }
+      ? { upgrade: { block: view.campUpgrade } }
       : {}),
     ...(site?.harvest === undefined
       ? {}
@@ -393,7 +394,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
           tile.pause?.paused ?? '',
-          tile.upgrade?.ready ?? '',
+          tile.upgrade?.block ?? '',
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {

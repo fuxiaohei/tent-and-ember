@@ -5,6 +5,7 @@
  */
 import { For, Show, type JSX } from 'solid-js'
 import { CAMP_UPGRADE_COST, EXPERIENCE_MAX } from '@src/game/core/balance'
+import type { UpgradeBlock } from '@src/game/core/construction'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
@@ -90,8 +91,8 @@ interface TileInfoProps {
   readonly pause?: { readonly paused: boolean }
   /** 点暂停 / 恢复按钮 */
   readonly onTogglePause?: () => void
-  /** 这一格是 basecamp：升级按钮（条件没齐置灰） */
-  readonly upgrade?: { readonly ready: boolean }
+  /** 这一格是 basecamp：升级按钮（`block` 是卡住的那一项，`null` = 可以升级） */
+  readonly upgrade?: { readonly block: UpgradeBlock }
   /** 点升级按钮 */
   readonly onUpgrade?: () => void
   /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细（AGE II 前只列基础四种） */
@@ -101,6 +102,18 @@ interface TileInfoProps {
     readonly stock: ResourceStock
     readonly kinds: readonly ResourceKind[]
   }
+}
+
+/** 升级缺项一行：数字从数值表取，不手写第二遍 */
+function upgradeNeedText(block: UpgradeBlock): string {
+  if (block === null) return ''
+  if (block === 'not-finished') return strings.build.upgradeNeed['not-finished']
+  if (block === 'experience') return strings.build.upgradeNeed.experience(EXPERIENCE_MAX)
+  if (block === 'no-annex') return strings.build.upgradeNeed['no-annex']
+  return strings.build.upgradeNeed.resource(
+    CAMP_UPGRADE_COST[block] ?? 0,
+    strings.resources.name[block],
+  )
 }
 
 export function TileInfoCard(props: TileInfoProps) {
@@ -364,16 +377,21 @@ export function TileInfoCard(props: TileInfoProps) {
       </Show>
       <Show when={props.upgrade}>
         {(upgrade) => (
-          <button
-            type="button"
-            class="home_tile-upgrade"
-            disabled={!upgrade().ready}
-            onClick={() => props.onUpgrade?.()}
-            title={upgradeHint}
-            aria-label={`${strings.build.upgrade} — ${upgradeHint}`}
-          >
-            {strings.build.upgrade}
-          </button>
+          <>
+            <button
+              type="button"
+              class="home_tile-upgrade"
+              disabled={upgrade().block !== null}
+              onClick={() => props.onUpgrade?.()}
+              title={upgradeHint}
+              aria-label={`${strings.build.upgrade} — ${upgradeHint}`}
+            >
+              {strings.build.upgrade}
+            </button>
+            <Show when={upgrade().block !== null}>
+              <p class="home_tile-upgrade-need">{upgradeNeedText(upgrade().block)}</p>
+            </Show>
+          </>
         )}
       </Show>
     </div>

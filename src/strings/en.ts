@@ -142,6 +142,13 @@ export const en = {
     upgrade: 'Upgrade',
     upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food}`,
+    /** 升级按钮下方的缺项提示（橙色）：经验 / 费用的数字从数值表传进来 */
+    upgradeNeed: {
+      'not-finished': 'Camp still under construction',
+      experience: (exp: number) => `Requires ${exp} EXP`,
+      'no-annex': 'Needs a free hex beside the camp',
+      resource: (amount: number, name: string) => `Requires ${amount} ${name}`,
+    },
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
     blocked: {
       outside: 'Off the island',
