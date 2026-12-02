@@ -8,7 +8,7 @@ import {
 describe('素材页地址栏', () => {
   it('认得出的值照读，认不出的落回缺省', () => {
     const view = parseAssetView(
-      '?asset=base-camp&season=winter&time=night&stage=construction',
+      '?asset=base-camp&season=winter&time=night&stage=construction&smoke=stop',
     )
     expect(view).toEqual({
       asset: 'base-camp',
@@ -16,6 +16,7 @@ describe('素材页地址栏', () => {
       time: 'night',
       stage: 'construction',
       crop: 'ripe',
+      smoke: 'stop',
     })
     const field = parseAssetView('?asset=berry-field&crop=harvested')
     expect(field.crop).toBe('harvested')
@@ -29,10 +30,10 @@ describe('素材页地址栏', () => {
 
   it('写回去的参数顺序固定，没素材时不写 asset', () => {
     expect(
-      buildAssetSearch({ asset: 'dense-forest', season: 'autumn', time: 'day', stage: 'finished', crop: 'ripe' }),
-    ).toBe('asset=dense-forest&season=autumn&time=day&stage=finished&crop=ripe')
+      buildAssetSearch({ asset: 'dense-forest', season: 'autumn', time: 'day', stage: 'finished', crop: 'ripe', smoke: 'play' }),
+    ).toBe('asset=dense-forest&season=autumn&time=day&stage=finished&crop=ripe&smoke=play')
     expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW })).toBe(
-      'season=spring&time=day&stage=finished&crop=ripe',
+      'season=spring&time=day&stage=finished&crop=ripe&smoke=play',
     )
   })
 })

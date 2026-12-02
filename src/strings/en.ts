@@ -380,6 +380,7 @@ export const en = {
       market: 'Market',
       quarry: 'Quarry',
       fishery: 'Fishery',
+      smokehouse: 'Smokehouse',
       plantation: 'Plantation',
       residence: 'Residence',
     } satisfies Record<BuildingId, string>,
@@ -439,6 +440,9 @@ export const en = {
     /** 昼夜切换：现在是白天时，按钮提示切到夜晚 */
     toNight: 'Switch to night',
     toDay: 'Switch to day',
+    /** 烟的播 / 停切换：只对有烟的建筑样张出现，按钮提示接下来的动作 */
+    smokePlay: 'Play the smoke',
+    smokeStop: 'Stop the smoke',
   },
 
   /** 启动页 */

@@ -12,6 +12,9 @@ import { DEFAULT_SEASON, SEASON_ORDER, type SeasonKind } from '@src/game/core/se
 /** 昼夜在 query 里的写法 */
 export type TimeOfDay = 'day' | 'night'
 
+/** 烟在 query 里的写法 */
+export type SmokeMode = 'play' | 'stop'
+
 export interface AssetView {
   /** 哪一件素材：id 认不认得出由调用方判（样张表在页面里） */
   readonly asset: string | null
@@ -19,6 +22,8 @@ export interface AssetView {
   readonly time: TimeOfDay
   readonly stage: SiteStage
   readonly crop: CropStage
+  /** 烟的播 / 停：只对有烟的样张有意义 */
+  readonly smoke: SmokeMode
 }
 
 /** 地址栏什么都没给时的缺省状态 */
@@ -28,6 +33,7 @@ export const DEFAULT_ASSET_VIEW: AssetView = {
   time: 'day',
   stage: 'finished',
   crop: DEFAULT_CROP_STAGE,
+  smoke: 'play',
 }
 
 /** 读地址栏：认不出的值落回缺省 */
@@ -38,6 +44,7 @@ export function parseAssetView(search: string): AssetView {
   const time = params.get('time')
   const stage = params.get('stage')
   const crop = params.get('crop')
+  const smoke = params.get('smoke')
   return {
     // 空串跟没给一样
     asset: asset !== null && asset !== '' ? asset : null,
@@ -45,6 +52,7 @@ export function parseAssetView(search: string): AssetView {
     time: time === 'night' ? 'night' : 'day',
     stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
     crop: CROP_STAGES.find((value) => value === crop) ?? DEFAULT_ASSET_VIEW.crop,
+    smoke: smoke === 'stop' ? 'stop' : 'play',
   }
 }
 
@@ -56,5 +64,6 @@ export function buildAssetSearch(view: AssetView): string {
   params.set('time', view.time)
   params.set('stage', view.stage)
   params.set('crop', view.crop)
+  params.set('smoke', view.smoke)
   return params.toString()
 }

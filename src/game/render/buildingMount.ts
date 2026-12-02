@@ -85,6 +85,52 @@ export interface BuildingMaterials {
   readonly pool: MeshBasicMaterial
 }
 
+/**
+ * 一串烟的运行态：每帧 `stepSmoke` 推着升腾；停 / 放由 `playing` 管 ——
+ * 暂停的建筑（`SiteOnIsland.paused`）烟就淡出到无，重新开工再从火上冒出来。
+ */
+export interface MountedSmoke {
+  readonly puffs: Mesh[]
+  /** 烟根（火上）：烟团从这里往上升 */
+  readonly at: { readonly x: number; readonly y: number; readonly z: number }
+  /** 0~1 当前浓淡：停止时自己淡出到 0，播放时爬回 1 */
+  strength: number
+}
+
+/** 一串烟的节奏：一轮多少秒、升多高；停 / 放的淡入淡出也在这两档里 */
+const SMOKE_RISE_SECONDS = 5.6
+const SMOKE_RISE_HEIGHT = 1.05
+const SMOKE_FADE = 2
+
+const clamp01 = (value: number): number => Math.min(Math.max(value, 0), 1)
+
+/** 烟的停 / 放与升腾：每帧推进一档；`playing` 为 false 就自己淡出到无 */
+export function stepSmoke(
+  smoke: MountedSmoke,
+  seconds: number,
+  realSeconds: number,
+  playing: boolean,
+): void {
+  smoke.strength = clamp01(smoke.strength + (playing ? 1 : -1) * realSeconds * SMOKE_FADE)
+  const count = smoke.puffs.length
+  for (const [index, puff] of smoke.puffs.entries()) {
+    // 一团一轮：冒头就变大、到顶前散掉；团与团相位错开，接成一条不断的烟
+    const t = (seconds / SMOKE_RISE_SECONDS + index / count) % 1
+    const size = Math.min(t / 0.18, 1) * (1 - t) * smoke.strength
+    puff.visible = size > 0.02
+    if (!puff.visible) continue
+    // 升得越高摆得越开：一条微弯的烟路，不是一根直杆
+    const sway = Math.sin(t * 2.8 + index * 1.7) * 0.12 * t
+    puff.position.set(
+      smoke.at.x + sway,
+      smoke.at.y + t * SMOKE_RISE_HEIGHT,
+      smoke.at.z + sway * 0.6,
+    )
+    puff.scale.setScalar(size)
+    puff.rotation.y = index * 1.3 + seconds * 0.3
+  }
+}
+
 /** 建筑与村民共用的柔和投影：同一档颜色 / 透明度 */
 export function createBuildingShadowMaterial(): MeshBasicMaterial {
   return createShadowMaterial(BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY)
@@ -131,13 +177,19 @@ export interface BuildingMountOptions {
   readonly track?: <T extends BufferGeometry>(geometry: T) => T
 }
 
-/** 把一份建筑几何挂进 group：本体、阴影、门洞暖光、火苗、光池；交出要每帧动的火苗 */
+/** 一份建筑几何挂完顺手交出的动件 */
+export interface MountedParts {
+  readonly flame: Mesh | null
+  readonly smoke: MountedSmoke | null
+}
+
+/** 把一份建筑几何挂进 group：本体、阴影、门洞暖光、火苗、光池、烟；交出要每帧动的件 */
 export function mountBuildingParts(
   group: Group,
   parts: BuildingParts,
   materials: BuildingMaterials,
   options: BuildingMountOptions = {},
-): Mesh | null {
+): MountedParts {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
   group.add(new Mesh(track(parts.body), materials.body))
   group.add(new Mesh(track(parts.shadow), materials.shadow))
@@ -149,13 +201,26 @@ export function mountBuildingParts(
     group.add(flame)
   }
   if (parts.glow) group.add(new Mesh(track(parts.glow), materials.pool))
-  return flame
+  let smoke: MountedSmoke | null = null
+  if (parts.smoke) {
+    const column = parts.smoke
+    const puffs = column.puffs.map((puff) => {
+      const mesh = new Mesh(track(puff), materials.body)
+      mesh.position.set(column.at.x, column.at.y, column.at.z)
+      group.add(mesh)
+      return mesh
+    })
+    smoke = { puffs, at: column.at, strength: 1 }
+  }
+  return { flame, smoke }
 }
 
 /** 挂上去之后每帧要动的件 */
 export interface MountedBuilding {
   readonly flames: Mesh[]
   readonly halos: { readonly sprite: Sprite; readonly size: number }[]
+  /** 烟：没烟的建筑是 null，停 / 放交给 `stepSmoke` */
+  readonly smoke: MountedSmoke | null
 }
 
 /** 火苗根部往上多少挂那团光晕 */
@@ -171,7 +236,7 @@ export function mountFinishedBuilding(
   options: BuildingMountOptions = {},
 ): MountedBuilding {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
-  const flame = mountBuildingParts(group, building.parts, materials, { track })
+  const { flame, smoke } = mountBuildingParts(group, building.parts, materials, { track })
   const flames: Mesh[] = flame === null ? [] : [flame]
   const halos: { sprite: Sprite; size: number }[] = []
   if (flame !== null && building.parts.flameAt !== undefined) {
@@ -188,5 +253,5 @@ export function mountFinishedBuilding(
     mesh.rotation.y = flag.yaw
     group.add(mesh)
   }
-  return { flames, halos }
+  return { flames, halos, smoke }
 }

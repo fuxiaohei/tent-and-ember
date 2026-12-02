@@ -29,6 +29,15 @@ export interface FlagGeometry {
   readonly anchor: { readonly x: number; readonly z: number }
 }
 
+/**
+ * 一串烟：一团一份几何（一团一个 mesh 逐团升腾），`at` 是烟根（火上）。
+ * 停 / 放与升腾节奏在渲染层（`render/buildingMount.ts` 的 `stepSmoke`）。
+ */
+export interface SmokeColumn {
+  readonly puffs: readonly BufferGeometry[]
+  readonly at: { readonly x: number; readonly y: number; readonly z: number }
+}
+
 /** 一份建筑几何里能挂的件（后四样只有带火的建筑才有） */
 export interface BuildingParts {
   readonly body: BufferGeometry
@@ -39,6 +48,8 @@ export interface BuildingParts {
   readonly flameAt?: { readonly x: number; readonly y: number; readonly z: number }
   /** 地面光池：几何已经是世界坐标，不用挪 */
   readonly glow?: BufferGeometry
+  /** 烟：烧鱼堆上那串会冒的烟；没烟的建筑不给 */
+  readonly smoke?: SmokeColumn
 }
 
 /**

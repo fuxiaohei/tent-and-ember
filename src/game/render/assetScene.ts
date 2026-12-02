@@ -62,6 +62,7 @@ import {
   createFireHaloMaterial,
   mountBuildingParts,
   mountFinishedBuilding,
+  stepSmoke,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
@@ -131,6 +132,8 @@ export interface AssetPanelHandle {
   setStage(stage: SiteStage): void
   /** 换田地这一茬（只对田地样张有意义：播种 / 成长 / 结果 / 收获完） */
   setCropStage(stage: CropStage): void
+  /** 烟的播 / 停（只对有烟的样张有意义：如熏鱼坊的烧鱼堆） */
+  setSmokePlaying(playing: boolean): void
   /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
@@ -302,6 +305,8 @@ export async function createAssetPanel(
   let villagers: MountedVillager[] = []
   /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
   let lit = false
+  /** 烟在不在冒：只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
+  let smokePlaying = true
 
   /** 当前样张铺几格的取景范围：双格建筑围着两格的中心转 */
   let extent: ContentExtent = { x: 0, z: 0, halfWidth: HEX_SIZE + CONTENT_MARGIN }
@@ -478,13 +483,14 @@ export async function createAssetPanel(
     }
   }
 
-  /** 每帧的动件：火焰 / 光晕明灭、村民待机；没火就把火光件收掉 */
-  const animateContent = (): void => {
+  /** 每帧的动件：火焰 / 光晕明灭、烟的升腾与停 / 放、村民待机；没火就把火光件收掉 */
+  const animateContent = (realSeconds = 1 / 60): void => {
     campHaloMaterial.opacity = 0
     buildingMaterials.pool.opacity = 0
     const seconds = Number(time.value)
     villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     if (camp === null) return
+    if (camp.smoke !== null) stepSmoke(camp.smoke, seconds, realSeconds, smokePlaying)
     const flicker = campFlicker(seconds)
     for (const flame of camp.flames) {
       flame.scale.set(
@@ -621,6 +627,9 @@ export async function createAssetPanel(
       seasonBlend.value = 0
       rebuild(currentSpecimen)
     },
+    setSmokePlaying(playing: boolean): void {
+      smokePlaying = playing
+    },
     advance(realSeconds: number): void {
       if (!(realSeconds > 0)) return
       let seasonActive = false
@@ -631,7 +640,7 @@ export async function createAssetPanel(
       }
       if (!animates && !seasonActive) return
       if (animates) time.value += realSeconds
-      animateContent()
+      animateContent(realSeconds)
       render()
     },
     dispose(): void {

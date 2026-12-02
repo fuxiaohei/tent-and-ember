@@ -22,7 +22,7 @@ import { type SeasonKind } from '@src/game/core/season'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
-import { buildAssetSearch, parseAssetView } from '@src/pages/assets/assetQuery'
+import { buildAssetSearch, parseAssetView, type SmokeMode } from '@src/pages/assets/assetQuery'
 import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
@@ -32,6 +32,8 @@ import {
   IconExpand,
   IconHammer,
   IconMoon,
+  IconPause,
+  IconPlay,
   IconSeed,
   IconShrink,
   IconSprout,
@@ -78,6 +80,13 @@ export function AssetsView() {
   const [stage, setStage] = createSignal<SiteStage>(initial.stage)
   /** 这一茬：播种 / 成长 / 结果 / 收获完；只对田地样张有意义 */
   const [crop, setCrop] = createSignal<CropStage>(initial.crop)
+  /** 烟的播 / 停；只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
+  const [smoke, setSmoke] = createSignal<SmokeMode>(initial.smoke)
+  /** 当前样张是不是有烟的建筑：烟的播 / 停开关只对它出现 */
+  const smokes = (): boolean => {
+    const specimen = current()
+    return specimen.kind === 'building' && specimen.smoke === true
+  }
   /** 第一格是否铺满整块四宫格 */
   const [zoomed, setZoomed] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
@@ -217,6 +226,7 @@ export function AssetsView() {
       time: night() ? 'night' : 'day',
       stage: stage(),
       crop: crop(),
+      smoke: smoke(),
     })
     if (window.location.search.slice(1) === search) return
     const url = new URL(window.location.href)
@@ -258,6 +268,12 @@ export function AssetsView() {
   createEffect(() => {
     const value = crop()
     for (const handle of handles) handle?.setCropStage(value)
+  })
+
+  // 烟的播 / 停：四个格子一起换（只有有烟的样张吃这个）
+  createEffect(() => {
+    const playing = smoke() === 'play'
+    for (const handle of handles) handle?.setSmokePlaying(playing)
   })
 
   return (
@@ -312,6 +328,19 @@ export function AssetsView() {
                 }}
               </For>
             </div>
+          </Show>
+          {/* 烟的播 / 停：只对有烟的建筑样张出现（如熏鱼坊的烧鱼堆） */}
+          <Show when={smokes()}>
+            <button
+              type="button"
+              class="assets_theme"
+              title={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
+              aria-label={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
+              aria-pressed={smoke() === 'play'}
+              onClick={() => setSmoke((value) => (value === 'play' ? 'stop' : 'play'))}
+            >
+              {smoke() === 'play' ? <IconPause size={16} /> : <IconPlay size={16} />}
+            </button>
           </Show>
           {/* 田地四茬：播种 / 成长 / 结果 / 收获完；只对田地样张出现 */}
           <Show when={current().kind === 'field'}>

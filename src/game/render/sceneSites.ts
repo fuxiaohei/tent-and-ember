@@ -31,6 +31,8 @@ import {
   createFireHaloMaterial,
   mountBuildingParts,
   mountFinishedBuilding,
+  stepSmoke,
+  type MountedSmoke,
 } from '@src/game/render/buildingMount'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
@@ -90,6 +92,10 @@ export interface SiteMount {
   trees: TreeBatch | null
   /** 这一座有没有门洞暖光：没火但有帐的建筑也该在夜里透出灯 */
   door: boolean
+  /** 烟：烧鱼堆那串；停 / 放看 `smokePlaying` */
+  readonly smoke: MountedSmoke | null
+  /** 烟在不在冒：生产暂停就停烟，重新开工再冒 */
+  smokePlaying: boolean
   /** 建造中抖动的相位：按「格子 + 建筑」定值（facingAt 同款哈希），不同建筑不同步 */
   readonly shakePhase: number
 }
@@ -146,6 +152,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     parts.doorGlow?.dispose()
     parts.flame?.dispose()
     parts.glow?.dispose()
+    for (const puff of parts.smoke?.puffs ?? []) puff.dispose()
   }
 
   const siteViews = new Map<string, SiteMount>()
@@ -176,6 +183,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const halos: { sprite: Sprite; size: number }[] = []
     let treeEntry: TreeBatch | null = null
     let door = false
+    let smoke: MountedSmoke | null = null
     const track = <T extends BufferGeometry>(geometry: T): T => {
       geometries.push(geometry)
       return geometry
@@ -191,6 +199,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       )
       flames.push(...mounted.flames)
       halos.push(...mounted.halos)
+      smoke = mounted.smoke
       door = finished.parts.doorGlow !== undefined
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
       treeEntry = drawTrees(finished.trees, group, track)
@@ -209,6 +218,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       stage: site.stage,
       trees: treeEntry,
       door,
+      smoke,
+      smokePlaying: !site.paused,
       shakePhase:
         hashUnit(mixSeed(site.coord.col, site.coord.row), fnv1a(site.building)) * Math.PI * 2,
     }
@@ -221,6 +232,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
 
   let nightness = 0
 
+  /** 上一帧的场景秒：给烟算停 / 放的淡入淡出用 */
+  let smokeClock = Number(sceneTime.value)
+
   /**
    * 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳。
    *
@@ -229,6 +243,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
    */
   const animateCamps = (): void => {
     const seconds = Number(sceneTime.value)
+    const smokeDt = Math.min(Math.max(seconds - smokeClock, 0), 0.25)
+    smokeClock = seconds
     const flicker = campFlicker(seconds)
     let anyFire = false
     let anyDoor = false
@@ -238,6 +254,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       const pose = shaking ? shakePose(seconds, view.shakePhase) : null
       view.group.rotation.z = pose?.tilt ?? 0
       view.group.position.y = pose?.lift ?? 0
+      if (view.smoke !== null) stepSmoke(view.smoke, seconds, smokeDt, view.smokePlaying)
       if (view.door) anyDoor = true
       if (view.flames.length === 0) continue
       anyFire = true
@@ -285,6 +302,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
           current.stage === site.stage &&
           current.building === site.building
         ) {
+          // 没重挂也要跟：生产的停 / 放直接改烟的开关
+          current.smokePlaying = !site.paused
           continue
         }
         // 瞬时效果：进页面不喷；动工扬尘，建成喷彩花 + 弹一下

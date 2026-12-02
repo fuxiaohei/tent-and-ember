@@ -60,6 +60,7 @@ export type BuildingId =
   | 'market'
   | 'quarry'
   | 'fishery'
+  | 'smokehouse'
   | 'plantation'
   | 'residence'
 
@@ -70,6 +71,8 @@ export interface BuildingSpecimen {
   readonly terrain: Terrain
   /** 展示哪几档工地阶段：没给就是三档全出（大营两格一体起，没有地基那档） */
   readonly stages?: readonly SiteStage[]
+  /** 有烟的建筑：素材页给烟的播 / 停开关 */
+  readonly smoke?: true
 }
 
 /**
@@ -216,9 +219,13 @@ const BUILDING_SHEET = {
   market: { terrain: 'grass' },
   quarry: { terrain: 'gravel' },
   fishery: { terrain: 'lake' },
+  smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },
   residence: { terrain: 'grass' },
-} satisfies Record<BuildingId, { terrain: Terrain; stages?: readonly SiteStage[] }>
+} satisfies Record<
+  BuildingId,
+  { terrain: Terrain; stages?: readonly SiteStage[]; smoke?: true }
+>
 
 export function buildBuildingSpecimens(): BuildingSpecimen[] {
   return (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({

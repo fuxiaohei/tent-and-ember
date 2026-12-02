@@ -40,13 +40,20 @@ src/
     │   ├── kit/                公共零件：light 假光照 / palette / primitives / shadow / fence / geometry
     │   ├── parts/              组件件：tentModel（装配 + 风摆）/ tentRecipe / tentCanvas /
     │   │                       tentFrame / tentDecor / tentGlow（帐篷六件套）/
-    │   │                       totemModel / flagModel / sawmillModel / lumberWood / fire
+    │   │                       totemModel / flagModel / sawmillModel / lumberWood / fire /
+    │   │                       fishModel（一条鱼）/ smokeModel（烟团）
     │   ├── buildings/          建筑：registry（BUILDINGS 登记表）/ foundationModel+Style /
     │   │                       campStyle / campModel / campSiteModel / grandCampStyle /
     │   │                       grandCampModel / grandCampSiteModel / lumberCampStyle /
-    │   │                       lumberCampModel / lumberCampSiteModel / fisheryStyle /
-    │   │                       fisheryModel / fisheryFoundationModel / fisherySiteModel /
-    │   │                       plantationStyle / plantationModel / plantationSiteModel
+    │   │                       lumberCampModel / lumberCampSiteModel / warehouseStyle /
+    │   │                       warehouseModel / warehouseSiteModel / marketStyle /
+    │   │                       marketModel / marketSiteModel / sawmillStyle / sawmillModel /
+    │   │                       sawmillSiteModel / quarryStyle / quarryModel / quarrySiteModel /
+    │   │                       fisheryStyle / fisheryModel / fisheryFoundationModel /
+    │   │                       fisherySiteModel / smokehouseStyle / smokehouseModel /
+    │   │                       smokehouseSiteModel / plantationStyle / plantationModel /
+    │   │                       plantationSiteModel / residenceStyle / residenceModel /
+    │   │                       residenceSiteModel
     │   ├── fields/             田地：registry / berryStyle / berryModel（四茬）
     │   ├── villager/           村民：villagerRecipe（种子抽衣着）/ villagerStyle（词表 / 色板 / 骨架）/
     │   │                       villagerSwatch（头像用的颜色与体型）/ villagerModel（按骨头分组的几何）/
@@ -84,7 +91,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
-- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop`），读写在 `pages/assets/assetQuery.ts`。
+- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke`），读写在 `pages/assets/assetQuery.ts`。
 - `ecs/` 的实体 / 查询 / 命令 / 事件等能力目前只用了资源 / 服务，其余等建筑 / 居民接入世界时再启用。
 
 ## 常见改动
@@ -114,6 +121,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 市场素材：布局 `models/buildings/marketStyle.ts`，造型 `models/buildings/marketModel.ts` / `marketSiteModel.ts`（精致帐篷 + 一座小货摊 / 招牌小旗 / 火堆 / 果箱与藤筐）。
 - 采石场素材：布局 `models/buildings/quarryStyle.ts`，造型 `models/buildings/quarryModel.ts`（帐篷 + 石料垛 / 待劈岩块 / 碎石）。
 - 渔场素材：布局 `models/buildings/fisheryStyle.ts`，造型 `models/buildings/fisheryModel.ts`（湖上六边形木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱）；地基是木桩撑起的空木台（`fisheryFoundationModel.ts`），建造中在台面上立骨架（`fisherySiteModel.ts`）。
+- 熏鱼坊素材：布局 `models/buildings/smokehouseStyle.ts`，造型 `models/buildings/smokehouseModel.ts` / `smokehouseSiteModel.ts`（精致帐篷 + 熏炉 / 熏鱼架 / 烧鱼堆 / 鱼箱与陶罐）；烧鱼堆上一串烟（`models/parts/smokeModel.ts` 的烟团，鱼是 `parts/fishModel.ts` 的），停 / 放与升腾在 `render/buildingMount.ts` 的 `stepSmoke` —— 游戏里跟工地的 `paused` 走，素材页有播 / 停开关（地址栏 `smoke=play|stop`）。
 - 居住营地素材：布局 `models/buildings/residenceStyle.ts`，造型 `models/buildings/residenceModel.ts`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）。
 - 种植园素材：布局 `models/buildings/plantationStyle.ts`，造型 `models/buildings/plantationModel.ts` / `plantationSiteModel.ts`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果）；田不在这一格里；种植园已能落，田按 `core/farm.ts` 的六格轮种生长。
 - 田地素材：布局 `models/fields/berryStyle.ts`，造型 `models/fields/berryModel.ts` 的四茬（播种 / 成长 / 结果 / 收获完），登记表 `models/fields/registry.ts`；素材页的「Fields」分组与 `crop` 开关（地址栏 `crop=`），作物吃的是自己的风 `render/swayMaterial.ts` 的 `CROP_WIND`。苗床与植株同属一格几何，四茬只重建本体与阴影。

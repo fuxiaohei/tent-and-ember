@@ -12,6 +12,8 @@ import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
 import { buildFisheryGeometry } from '@src/game/models/buildings/fisheryModel'
 import { buildFisheryFoundationGeometry } from '@src/game/models/buildings/fisheryFoundationModel'
 import { buildFisherySiteGeometry } from '@src/game/models/buildings/fisherySiteModel'
+import { buildSmokehouseGeometry } from '@src/game/models/buildings/smokehouseModel'
+import { buildSmokehouseSiteGeometry } from '@src/game/models/buildings/smokehouseSiteModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
 import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
@@ -76,6 +78,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
     foundation: buildFisheryFoundationGeometry,
     finished: buildFisheryGeometry,
     construction: buildFisherySiteGeometry,
+  },
+  smokehouse: {
+    finished: buildSmokehouseGeometry,
+    construction: buildSmokehouseSiteGeometry,
   },
   residence: {
     finished: buildResidenceGeometry,
