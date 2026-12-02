@@ -36,7 +36,7 @@ type MenuTab = 'gathering' | 'home' | 'business'
 const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
   gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
   home: ['warehouse', 'residence'],
-  business: ['sawmill', 'market'],
+  business: ['sawmill', 'market', 'smokehouse'],
 }
 
 const TABS: readonly MenuTab[] = ['gathering', 'home', 'business']

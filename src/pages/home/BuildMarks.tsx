@@ -185,6 +185,28 @@ export function MarketMark(props: IconProps) {
   )
 }
 
+/** 熏鱼坊：帐篷 + 熏炉、一缕烟与一条鱼 */
+export function SmokehouseMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <ellipse cx="17" cy="44.4" rx="13.4" ry="2.4" fill="#4a4234" opacity="0.07" />
+      <ellipse cx="38" cy="44.6" rx="8" ry="2" fill="#4a4234" opacity="0.07" />
+      <Tent x={16} scale={0.88} />
+      <rect x="33" y="34.8" width="10.6" height="9.2" rx="1.8" fill="#8a6440" />
+      <rect x="31.8" y="32.6" width="13" height="2.8" rx="1.3" fill="#a97c50" />
+      <path
+        d="M38.4 29.8c-2.2-1.7.8-3.2-1.4-5.2"
+        stroke="#cfd6dc"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        fill="none"
+      />
+      <path d="M28.6 39.6c1.8-2.2 4.8-2.2 7 0-2.2 2.2-5.2 2.2-7 0z" fill="#5f93ab" />
+      <path d="M28.4 39.6 25.4 37.8v3.6z" fill="#3f6d85" />
+    </Mark>
+  )
+}
+
 /** 居住营地：一大一小两顶帐篷 */
 export function ResidenceMark(props: IconProps) {
   return (
@@ -208,6 +230,7 @@ export const BUILDING_MARKS: Record<MenuBuilding, Component<IconProps>> = {
   fishery: FisheryMark,
   warehouse: WarehouseMark,
   market: MarketMark,
+  smokehouse: SmokehouseMark,
   plantation: PlantationMark,
   residence: ResidenceMark,
 }

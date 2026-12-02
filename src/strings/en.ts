@@ -135,6 +135,7 @@ export const en = {
         fishery: 'Fish and nets',
         warehouse: 'Crates and barrels',
         market: 'Trade and coins',
+        smokehouse: 'Firewood and smoked fish',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
       } satisfies Record<Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'>, string>,

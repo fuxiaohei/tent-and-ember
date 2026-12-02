@@ -47,6 +47,7 @@ export const PLACEABLE_BUILDINGS = [
   'fishery',
   'warehouse',
   'market',
+  'smokehouse',
   'plantation',
   'residence',
 ] as const

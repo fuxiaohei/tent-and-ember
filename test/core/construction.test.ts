@@ -74,6 +74,10 @@ describe('建造规则', () => {
       placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50, stone: 10 }),
     ).toBeNull()
 
+    // 熏鱼坊 60 木 + 10 石，缺一种都不行
+    expect(placeBlock('smokehouse', free, tiles, [], { ...empty, wood: 60 })).toBe('resources')
+    expect(placeBlock('smokehouse', free, tiles, [], { ...empty, wood: 60, stone: 10 })).toBeNull()
+
     // 营地免费；居住营地 40 木
     expect(placeBlock('base-camp', flat, tiles, [], empty)).toBeNull()
     expect(placeBlock('residence', free, tiles, [], { ...empty, wood: 39 })).toBe('resources')

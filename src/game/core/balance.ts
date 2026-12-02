@@ -85,6 +85,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     cost: { wood: 50, stone: 10 },
   },
   market: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 80, stone: 20 } },
+  smokehouse: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 60, stone: 10 } },
   plantation: {
     stageGameSeconds: 30 * 60,
     jobs: 2,
