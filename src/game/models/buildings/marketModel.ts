@@ -47,15 +47,15 @@ function stallPoint(spot: StallSpot, lx: number, ly: number, lz: number): Vec3 {
 }
 
 /**
- * 一座货摊：四柱 + 四根顶梁（level ≥ 1 再上方台、下层货架与台腿，
- * level 2 再加双坡布棚、棚沿挂的干货与台面 / 货架上的果）。
- * 建造中的摊子按 level 一点点长出来，位置与尺寸和建成态共用一份数据。
+ * 一座货摊：四柱 + 四根顶梁 + 方台与下层货架；`built` 为 true 再加双坡布棚、
+ * 棚沿挂的干货与台面 / 货架上的果。
+ * 建造中的摊子只立到台面（`built` 为 false），位置与尺寸和建成态共用一份数据。
  */
 export function pushStall(
   positions: number[],
   colors: number[],
   spot: StallSpot,
-  level: 0 | 1 | 2,
+  built = true,
 ): void {
   const halfW = STALL.width / 2
   const halfD = STALL.depth / 2
@@ -77,7 +77,6 @@ export function pushStall(
       C.woodLight,
     )
   }
-  if (level === 0) return
   // 顶梁：四根把柱子箍成一个棚架
   const beam = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): void => {
     pushBeam(positions, colors, stallPoint(spot, ax, ay, az), stallPoint(spot, bx, by, bz), 0.01, C.wood, 5, C.woodDark)
@@ -117,7 +116,7 @@ export function pushStall(
       C.woodDark,
     )
   }
-  if (level === 1) return
+  if (!built) return
   // 双坡布棚：两块布在棚脊上合龙，前檐探出摆台；脊梁压在接缝上
   const ridgeY = top + 0.045
   pushSlab(positions, colors, stallPoint(spot, 0, ridgeY - 0.04, 0.08), [STALL.width + 0.06, 0.014, 0.2], spot.yaw, C.canvasDeep, 0.36)
@@ -205,7 +204,7 @@ export function buildMarketGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
-  for (const stall of STALLS) pushStall(bodyPositions, bodyColors, stall, 2)
+  for (const stall of STALLS) pushStall(bodyPositions, bodyColors, stall)
   pushMarketGoods(bodyPositions, bodyColors, { baskets: BASKETS, crates: CRATES })
   pushFireplace(bodyPositions, bodyColors, FIRE)
   pushFlagpoleBase(bodyPositions, bodyColors, SIGNPOLE)

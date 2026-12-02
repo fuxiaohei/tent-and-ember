@@ -36,7 +36,7 @@ export function buildSawmillSiteGeometry(): BuildingParts {
   pushTentFrame(bodyPositions, bodyColors, TENT)
   pushTentCanvas(bodyPositions, bodyColors, TENT)
   pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
-  pushSawTable(bodyPositions, bodyColors, SAW_TABLE, { blade: false, plank: false })
+  pushSawTable(bodyPositions, bodyColors, SAW_TABLE, false)
   pushLogStack(bodyPositions, bodyColors, { ...LOG_STACK, rows: LOG_STACK.rows.slice(0, 1) })
   pushLogSign(bodyPositions, bodyColors, LOG_SIGN, false)
   pushPlankStack(bodyPositions, bodyColors, { ...PLANK_STACK, layers: 2 })

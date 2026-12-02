@@ -39,22 +39,31 @@ import {
 
 const C = PALETTE
 
+/** 局部坐标 → 世界（y 不变换）：锯木台 / 木牌 / 躺地原木共用一份 */
+function frameOf(spot: { readonly x: number; readonly z: number; readonly yaw: number }): (
+  lx: number,
+  ly: number,
+  lz: number,
+) => Vec3 {
+  const place = localFrame(spot.x, spot.z, spot.yaw)
+  return (lx, ly, lz) => {
+    const [x, z] = place(lx, lz)
+    return [x, ly, z]
+  }
+}
+
 /**
  * 锯木台：四腿一方台，圆锯片从台面立起来、轴心一枚深色轮毂，
- * 一块待锯的板斜搭在台上、正好从锯口里过去。
+ * 一块待锯的板斜搭在台上、正好从锯口里过去（后两样是装上去的，`built` 为 false 只立台）。
  * 台面的长向是局部 x，锯片顺着它立（薄片沿局部 z）。
  */
 export function pushSawTable(
   positions: number[],
   colors: number[],
   spot: SawTableSpot,
-  built: { readonly blade: boolean; readonly plank: boolean },
+  built = true,
 ): void {
-  const place = localFrame(spot.x, spot.z, spot.yaw)
-  const at = (lx: number, ly: number, lz: number): Vec3 => {
-    const [x, z] = place(lx, lz)
-    return [x, ly, z]
-  }
+  const at = frameOf(spot)
   // 台面与四条腿
   pushSlab(positions, colors, at(0, 0.24, 0), [0.44, 0.022, 0.24], spot.yaw, C.woodLight)
   for (const lx of [-0.18, 0.18]) {
@@ -64,11 +73,10 @@ export function pushSawTable(
     // 侧横撑：两头各一根，把四条腿箍住
     pushBeam(positions, colors, at(lx, 0.1, -0.09), at(lx, 0.1, 0.09), 0.011, C.woodDark, 5)
   }
-  if (!built.blade) return
+  if (!built) return
   // 圆锯片：立着的薄圆片 + 轮毂，从台面的缝里探出头
   pushBeam(positions, colors, at(-0.03, 0.305, -0.006), at(-0.03, 0.305, 0.006), 0.075, C.stoneDark, 14, C.stone)
   pushBeam(positions, colors, at(-0.03, 0.305, -0.012), at(-0.03, 0.305, 0.012), 0.02, C.door, 8)
-  if (!built.plank) return
   // 待锯的板：斜搭在台面上，一头探出台边、正好压着锯口
   pushSlab(positions, colors, at(0.07, 0.262, 0.03), [0.36, 0.016, 0.09], spot.yaw + 0.08, C.endGrain)
 }
@@ -84,11 +92,7 @@ export function pushLogSign(
   spot: LogSignSpot,
   built = true,
 ): void {
-  const place = localFrame(spot.x, spot.z, spot.yaw)
-  const at = (lx: number, ly: number, lz: number): Vec3 => {
-    const [x, z] = place(lx, lz)
-    return [x, ly, z]
-  }
+  const at = frameOf(spot)
   pushBeam(positions, colors, at(0, BASE_Y * 0.6, 0), at(0, BASE_Y + 0.44, 0), 0.03, C.woodDark, 7, C.woodLight)
   pushStoneFoot(positions, colors, spot.x, spot.z, 0.085, 0.05, 4, 0.6)
   if (!built) return
@@ -98,12 +102,11 @@ export function pushLogSign(
 
 /** 躺在地上的一根原木：梢头朝外，等着上台 */
 function pushLooseLog(positions: number[], colors: number[]): void {
-  const place = localFrame(LOOSE_LOG.x, LOOSE_LOG.z, LOOSE_LOG.yaw)
+  const at = frameOf(LOOSE_LOG)
   const half = LOOSE_LOG.length / 2
-  const [fx, fz] = place(-half, 0)
-  const [tx, tz] = place(half, 0)
-  const y = BASE_Y + LOOSE_LOG.radius
-  pushLog(positions, colors, [fx, y, fz], [tx, y, tz], LOOSE_LOG.radius, 7, C.wood, false)
+  const [fx, fy, fz] = at(-half, BASE_Y + LOOSE_LOG.radius, 0)
+  const [tx, , tz] = at(half, BASE_Y + LOOSE_LOG.radius, 0)
+  pushLog(positions, colors, [fx, fy, fz], [tx, fy, tz], LOOSE_LOG.radius, 7, C.wood, false)
 }
 
 /**
@@ -133,7 +136,7 @@ export function buildSawmillGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
-  pushSawTable(bodyPositions, bodyColors, SAW_TABLE, { blade: true, plank: true })
+  pushSawTable(bodyPositions, bodyColors, SAW_TABLE)
   pushLogStack(bodyPositions, bodyColors, LOG_STACK)
   pushLogSign(bodyPositions, bodyColors, LOG_SIGN)
   pushPlankStack(bodyPositions, bodyColors, PLANK_STACK)

@@ -24,7 +24,7 @@ export function buildMarketSiteGeometry(): BuildingParts {
   pushTentFrame(bodyPositions, bodyColors, TENT)
   pushTentCanvas(bodyPositions, bodyColors, TENT)
   pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
-  pushStall(bodyPositions, bodyColors, STALLS[0]!, 1)
+  pushStall(bodyPositions, bodyColors, STALLS[0]!, false)
   pushFlagpoleSite(bodyPositions, bodyColors, SIGNPOLE)
   pushFireplaceUnlit(bodyPositions, bodyColors, FIRE)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)

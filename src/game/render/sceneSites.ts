@@ -12,6 +12,8 @@ import {
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import type { BuildingId } from '@src/game/core/hex/specimens'
+import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
   annexYawAt,
   facingAt,
@@ -114,6 +116,38 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   /** 瞬时效果：彩花 / 尘土 / 完工弹跳 */
   const effects = createEffectsLayer(scene)
 
+  /**
+   * 同款建筑的几何是常量：按 (id, stage) 建一份、所有实例共享同一份 `BufferGeometry`，
+   * 拆工地只摘挂件不动几何；缓存里的几何在层销毁时统一放。
+   */
+  const sharedFinished = new Map<BuildingId, FinishedBuilding>()
+  const sharedParts = new Map<string, BuildingParts>()
+  const finishedOf = (building: BuildingId): FinishedBuilding => {
+    const hit = sharedFinished.get(building)
+    if (hit !== undefined) return hit
+    const built = BUILDINGS[building].finished()
+    sharedFinished.set(building, built)
+    return built
+  }
+  const partsOf = (building: BuildingId, stage: 'construction' | 'foundation'): BuildingParts => {
+    const key = `${building}:${stage}`
+    const hit = sharedParts.get(key)
+    if (hit !== undefined) return hit
+    const built =
+      stage === 'construction'
+        ? BUILDINGS[building].construction()
+        : (BUILDINGS[building].foundation?.() ?? buildFoundationGeometry())
+    sharedParts.set(key, built)
+    return built
+  }
+  const disposeBuildingParts = (parts: BuildingParts): void => {
+    parts.body.dispose()
+    parts.shadow.dispose()
+    parts.doorGlow?.dispose()
+    parts.flame?.dispose()
+    parts.glow?.dispose()
+  }
+
   const siteViews = new Map<string, SiteMount>()
 
   const dropSite = (key: string): void => {
@@ -128,7 +162,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     siteViews.delete(key)
   }
 
-  /** 挂一座工地：三态各挂各的几何，朝向由格子 + 建筑现算 */
+  /** 挂一座工地：三态几何按 (id, stage) 共享一份，朝向由格子 + 建筑现算 */
   const mountSite = (site: SiteOnIsland): SiteMount => {
     const group = new Group()
     const center = tileCenter(site.coord.col, site.coord.row)
@@ -147,14 +181,13 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       return geometry
     }
     if (site.stage === 'finished') {
-      const finished = BUILDINGS[site.building].finished()
+      const finished = finishedOf(site.building)
       const mounted = mountFinishedBuilding(
         group,
         finished,
         buildingMaterials,
         campFlagMaterial,
         fireHaloMaterial,
-        { track },
       )
       flames.push(...mounted.flames)
       halos.push(...mounted.halos)
@@ -162,16 +195,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
       treeEntry = drawTrees(finished.trees, group, track)
     } else if (site.stage === 'construction') {
-      mountBuildingParts(group, BUILDINGS[site.building].construction(), buildingMaterials, {
-        track,
-      })
+      mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
-      mountBuildingParts(
-        group,
-        BUILDINGS[site.building].foundation?.() ?? buildFoundationGeometry(),
-        buildingMaterials,
-        { track },
-      )
+      mountBuildingParts(group, partsOf(site.building, 'foundation'), buildingMaterials)
     }
     scene.add(group)
     const view: SiteMount = {
@@ -296,6 +322,13 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     dispose(): void {
       effects.dispose()
       for (const key of [...siteViews.keys()]) dropSite(key)
+      for (const building of sharedFinished.values()) {
+        disposeBuildingParts(building.parts)
+        for (const flag of building.flags) flag.geometry.dispose()
+      }
+      sharedFinished.clear()
+      for (const parts of sharedParts.values()) disposeBuildingParts(parts)
+      sharedParts.clear()
       buildingMaterials.body.dispose()
       buildingMaterials.shadow.dispose()
       buildingMaterials.doorGlow.dispose()

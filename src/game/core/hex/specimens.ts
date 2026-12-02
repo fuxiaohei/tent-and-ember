@@ -204,22 +204,28 @@ export function buildAssetGroups(): AssetGroup[] {
 }
 
 /**
- * 建筑样张：造型在各座的 `render/*Model.ts` 里，这里只登记叫什么、落在哪种地形上。
- * 顺序就是素材页侧栏「Buildings」里从上到下的顺序。
+ * 建筑样张表：造型在 `models/buildings/*Model.ts` 里，这里只登记叫什么、落在哪种地形上。
+ * 键覆盖所有 `BuildingId`（漏一个编译就报错），键序就是素材页侧栏「Buildings」从上到下的顺序。
  */
+const BUILDING_SHEET = {
+  'base-camp': { terrain: 'grass' },
+  'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
+  'lumber-camp': { terrain: 'meadow' },
+  sawmill: { terrain: 'meadow' },
+  warehouse: { terrain: 'meadow' },
+  market: { terrain: 'grass' },
+  quarry: { terrain: 'gravel' },
+  fishery: { terrain: 'lake' },
+  plantation: { terrain: 'meadow' },
+  residence: { terrain: 'grass' },
+} satisfies Record<BuildingId, { terrain: Terrain; stages?: readonly SiteStage[] }>
+
 export function buildBuildingSpecimens(): BuildingSpecimen[] {
-  return [
-    { kind: 'building', id: 'base-camp', terrain: 'grass' },
-    { kind: 'building', id: 'grand-camp', terrain: 'grass', stages: ['construction', 'finished'] },
-    { kind: 'building', id: 'lumber-camp', terrain: 'meadow' },
-    { kind: 'building', id: 'sawmill', terrain: 'meadow' },
-    { kind: 'building', id: 'warehouse', terrain: 'meadow' },
-    { kind: 'building', id: 'market', terrain: 'grass' },
-    { kind: 'building', id: 'quarry', terrain: 'gravel' },
-    { kind: 'building', id: 'fishery', terrain: 'lake' },
-    { kind: 'building', id: 'plantation', terrain: 'meadow' },
-    { kind: 'building', id: 'residence', terrain: 'grass' },
-  ]
+  return (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
+    kind: 'building',
+    id,
+    ...BUILDING_SHEET[id],
+  }))
 }
 
 /**
