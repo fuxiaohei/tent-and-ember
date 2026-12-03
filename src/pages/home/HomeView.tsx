@@ -28,7 +28,7 @@ import { jobSlotsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import {
-  RESOURCE_KINDS,
+  STORED_RESOURCE_KINDS,
   resourceStockOf,
   FLAT_TRENDS,
   type ResourceKind,
@@ -314,7 +314,7 @@ export function HomeView(props: HomeViewProps) {
     for (const store of view.stores) {
       const before = lastStores.find((entry) => sameCoord(entry.coord, store.coord))
       if (before === undefined) continue
-      for (const kind of RESOURCE_KINDS) {
+      for (const kind of STORED_RESOURCE_KINDS) {
         const amount = Math.round(store.stock[kind]) - Math.round(before.stock[kind])
         if (amount <= 0) continue
         if (grown === null || amount > grown.amount) grown = { store, kind, amount }
@@ -744,7 +744,10 @@ export function HomeView(props: HomeViewProps) {
               offer={trade().offer}
               stock={stock()}
               open={openDock() === 'trade'}
-              onOpen={(open) => setOpenDock(open ? 'trade' : null)}
+              onOpen={(open) => {
+                if (open) cancelPlacing()
+                setOpenDock(open ? 'trade' : null)
+              }}
               onTrade={(request) => driver?.trade(request)}
             />
           </Show>

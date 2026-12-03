@@ -55,14 +55,15 @@ describe('资源', () => {
     expect(warehouse).toEqual({ ...EMPTY_RESOURCES, wood: 100, stone: 25 })
   })
 
-  it('新三种算进仓储合计与相加：有值算进合计，0 不改老数值', () => {
+  it('新三种算进存量与相加；金币不计入仓储容量', () => {
     const held = { ...EMPTY_RESOURCES, wood: 100, food: 100, plank: 5, 'smoked-fish': 3, coin: 2 }
-    expect(storageTotal(held)).toBe(210)
+    expect(storageTotal(held)).toBe(208)
+    expect(storageTotal({ ...EMPTY_RESOURCES, coin: 100 })).toBe(0)
     expect(storageTotal({ ...EMPTY_RESOURCES, wood: 100, food: 100 })).toBe(200)
     expect(addStock(held, { ...EMPTY_RESOURCES, coin: 8 })).toEqual({ ...held, coin: 10 })
   })
 
-  it('仓储合计按七种相加；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
+  it('仓储合计只算货物；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
     const stock = { ...EMPTY_RESOURCES, wood: 100, food: 100 }
     expect(storageTotal(stock)).toBe(200)
 
@@ -86,6 +87,10 @@ describe('资源', () => {
     // 非正数不当增加
     expect(storeResource(stock, 'wood', 0, 2000).stock).toBe(stock)
     expect(storeResource(stock, 'wood', -5, 2000).accepted).toBe(0)
+
+    // 金币不占容量，也不从仓储货物入口进
+    expect(storeResource({ ...EMPTY_RESOURCES, coin: 500 }, 'wood', 20, 200).accepted).toBe(20)
+    expect(storeResource({ ...EMPTY_RESOURCES, coin: 500 }, 'coin', 10, 200).accepted).toBe(0)
   })
 
   it('趋势：差值进死区归平，不把产量零头当方向；方向要连续两个采样同向才翻', () => {

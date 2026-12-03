@@ -119,6 +119,7 @@
 | `BASIC_RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
 | `AGE2_RESOURCE_KINDS` | `["plank","smoked-fish","coin"]` |
 | `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin"]` |
+| `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish"]` |
 | `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
 | `FLAT_TREND` | `{"shown":"flat","pending":null}` |
 | `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null},"plank":{"shown":"flat","pending":null},"smoked-fish":{"shown":"flat","pending":null},"coin":{"shown":"flat","pending":null}}` |

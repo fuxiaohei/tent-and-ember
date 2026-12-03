@@ -332,6 +332,14 @@
         "smoked-fish",
         "coin"
       ],
+      "STORED_RESOURCE_KINDS": [
+        "wood",
+        "stone",
+        "food",
+        "fish",
+        "plank",
+        "smoked-fish"
+      ],
       "EMPTY_RESOURCES": {
         "wood": 0,
         "stone": 0,

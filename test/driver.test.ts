@@ -8,7 +8,7 @@ import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   BASIC_RESOURCE_KINDS,
   EMPTY_RESOURCES,
-  RESOURCE_KINDS,
+  STORED_RESOURCE_KINDS,
 } from '@src/game/core/resources'
 import type { SiteView } from '@src/game/world/gameWorld'
 
@@ -366,9 +366,9 @@ describe('游戏驱动层', () => {
       kinds: BASIC_RESOURCE_KINDS,
     })
 
-    // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列七种
+    // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列六种仓储货物（金币在资源栏）
     expect(
       selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
-    ).toEqual(RESOURCE_KINDS)
+    ).toEqual(STORED_RESOURCE_KINDS)
   })
 })

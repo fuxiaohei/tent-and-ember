@@ -102,7 +102,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 ### 资源与人口
 
-- 资源与趋势：七项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 格式与 `?resource=` 覆盖在 `core/resources.ts`（`BASIC_RESOURCE_KINDS` AGE I 四项 + `AGE2_RESOURCE_KINDS` 木板 / 熏鱼 / 金币；木板由锯木厂产出，熏鱼与金币恒 0 待对接）；栏在 `pages/home/ResourceBar.tsx`，AGE II 三种只在 `experience.age >= 2` 出现。
+- 资源与趋势：七项默认值在 `core/balance.ts`（`DEFAULT_RESOURCES`），种类 / 格式与 `?resource=` 覆盖在 `core/resources.ts`（`BASIC_RESOURCE_KINDS` AGE I 四项 + `AGE2_RESOURCE_KINDS` 木板 / 熏鱼 / 金币；木板由锯木厂产出，熏鱼待对接，金币由商队交易产出）；仓储容量只算 `STORED_RESOURCE_KINDS`（不含金币），资源栏 / 趋势 / 存档仍按七项；栏在 `pages/home/ResourceBar.tsx`，AGE II 三种只在 `experience.age >= 2` 出现。
   数字是营地 + 仓库的合计；趋势比 1 游戏小时前的持有量（仓储 + 场内 + 锯木厂原料与产品 + 未卸货车 + 成熟田，`core/trend.ts`）；文本 1K 以下取整、以上按千进档（`1200` = `1.20K`）。
 - 人口与消耗：默认值在 `core/balance.ts`（`DEFAULT_POPULATION`：人口 / 已上工 / 岗位），栏在 `PopulationBar.tsx`。
   口粮与柴火的间隔、结算间隔在 `core/balance.ts`（`VILLAGER_MEAL_GAME_SECONDS` 12h / `VILLAGER_WINTER_MEAL_GAME_SECONDS` 8h / `VILLAGER_FUEL_GAME_SECONDS` 8h / 结算 `VILLAGER_MEAL_SETTLE_GAME_SECONDS` 1h），按小时摊份扣，食物 / 鱼按仓储余量加权（`core/consumption.ts`，随机序列由地图种子 + 结算时刻派生）；维护费 `upkeepCostOf`（每座每天 1 木柴、每两座向上取整 1 石，只数建成含营地）同节拍摊 1/24，扣到 0 为止。`Consumption` 记上次结算的整点与结果，`Game/ConsumeResources` 排在送货之后，`WorldView.meal` 给营地气泡。
@@ -128,7 +128,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   冬天 `GatherWorld.frozen` 停捞、`gatherPointsBetween` 跳过冬天，春天自动重挑。采石场用 `tileStoneOf` / `withoutRocks`；树消失走 `render/sceneProps.ts` 的 `setTrees`，石头走 `setRocks`。卡片 `inventory` / `gathering` 与满仓图标在 `driver.ts` / `HomeView.tsx`（`fullMarkers`）/ `TileInfoCard.tsx`。
 - 锯木厂：`core/sawmill.ts` 的 `stepTimber`（工作时段 3 小时 1 块、其余 6 小时，每块吃 2 木；产品封顶 `GATHER_CAPACITY`，原料 `SAWMILL_RAW_CAPACITY = 20` 独立记账；断料 / 满仓不攒 `progress`）与 `pickWoodSource`（原料 < `SAWMILL_FETCH_AT` 时找余额 > `SAWMILL_FETCH_AMOUNT` 的最近仓储搬一车，搬入即扣）。`Sawmills` 每座一条（`progress` / `sendAt` / `lastAt`），`Game/ProcessTimber` 排在采集后、送货前，暂停 / 没工人停产；产品走 `Game/DeliverResources` 的 `plank` 族。卡片原料 / 产品两行（`inventory.raw`）。
 - 种植园：`core/farm.ts` 管六格轮种（`FarmField` / `PlantationFarm`，18h 成熟、30~60 产量、工作时段 4/h），`Plantations` 每座一条，`Game/GrowPlantations` 在 `Game/AssignJobs` 之后；食物先进 `stored`，由 `Game/DeliverResources` 接进同一套 `Carts`（`kind = 'food'`，第二个工人推车）。冬天成熟 / 在采的田冻成 harvested、未熟的停长，场里存货照常发车；田格进 `WorldView.fieldSlots`，`placeBlock` 用 `field` / `no-fields` 拦建造。几何在 `render/sceneFields.ts`，四茬来自 `models/fields/registry.ts`，卡片与 `TileSelection.field` 读 `FarmFieldView`（作物 `CropId` 的 `PLANTATION_CROP`，文案 `strings.tile.cropType`）。
-- 送货与仓储：`Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 1 小时前合计，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量）、`Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到货 / 回场与 `dest`），`Game/RegisterWarehouses` 给新仓库补空库存；`Game/DeliverResources` 排在 `Game/ConsumeResources` 前，`pickStoreForCart` 挑最近且装得下的仓储，只在出发场的工作时段发车。
+- 送货与仓储：`Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 1 小时前合计，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量，只算 `STORED_RESOURCE_KINDS` 的货物）、`Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到货 / 回场与 `dest`），`Game/RegisterWarehouses` 给新仓库补空库存；`Game/DeliverResources` 排在 `Game/ConsumeResources` 前，`pickStoreForCart` 挑最近且装得下的仓储，只在出发场的工作时段发车。
   门槛在 `CART_LOAD..CART_LOAD+2` 随机（`cartDepartThreshold`，发完重抽，`sendAt` 随档），一车 `CART_LOAD`；空位先用 `storeOptionsWithInFlight` 预留，两族按 `cartQueueOrder` 随机序先到先得，塞不下的退回场里（可短暂超 `GATHER_CAPACITY`）。场景按 `SiteView.cart.dest` 的进度沿折线摆推车的人（`buildVillagerCart`）；采集目标格用 `SiteView.harvest.target`。
 
 ### 居民

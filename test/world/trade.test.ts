@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { caravanEndAt, gameSecondsOf } from '@src/game/core/caravan'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'
@@ -94,6 +94,53 @@ describe('商队交易（世界）', () => {
       untouched: true,
       coins: true,
       afterVisit: true,
+    })
+  })
+
+  it('整单一次成交：先扣营地、再扣仓库，金币按两行价合计', () => {
+    const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    campedAt(world)
+    const offer = world.view().trade.offer
+    const fromCamp = offer[0]!
+    const fromWarehouse = offer[1]!
+    const save = world.save()
+    const camp: ResourceStock = { ...EMPTY_RESOURCES, [fromCamp.kind]: fromCamp.lot * 2 }
+    const warehouse: ResourceStock = {
+      ...EMPTY_RESOURCES,
+      [fromWarehouse.kind]: fromWarehouse.lot * 2,
+    }
+    const restored = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp,
+          warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
+        },
+      },
+    })
+    const before = restored.view()
+    const campBefore = before.stores.find((store) => store.building === 'base-camp')!
+    const warehouseBefore = before.stores.find((store) => store.building === 'warehouse')!
+    restored.input.trade = { lots: { [fromCamp.kind]: 1, [fromWarehouse.kind]: 1 } }
+    restored.tick()
+    const after = restored.view()
+    const campAfter = after.stores.find((store) => store.building === 'base-camp')!
+    const warehouseAfter = after.stores.find((store) => store.building === 'warehouse')!
+    expect({
+      campSold: campBefore.stock[fromCamp.kind] - campAfter.stock[fromCamp.kind],
+      warehouseSold:
+        warehouseBefore.stock[fromWarehouse.kind] - warehouseAfter.stock[fromWarehouse.kind],
+      campUntouched: campAfter.stock[fromWarehouse.kind],
+      warehouseUntouched: warehouseAfter.stock[fromCamp.kind],
+      coins: after.storage.coin - before.storage.coin,
+    }).toEqual({
+      campSold: fromCamp.lot,
+      warehouseSold: fromWarehouse.lot,
+      campUntouched: 0,
+      warehouseUntouched: 0,
+      coins: fromCamp.price + fromWarehouse.price,
     })
   })
 

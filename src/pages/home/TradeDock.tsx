@@ -38,9 +38,32 @@ export function TradeDock(props: TradeDockProps) {
     const reason = props.reason
     setHint(null)
     if (reason !== null) {
-      props.onOpen(false)
+      if (props.open) props.onOpen(false)
       setLots({})
     }
+  })
+
+  // 库存 / 清单变了：已选步数不能超过新的整步上限；关掉 dock 时清空选择
+  createEffect(() => {
+    const maxOf = new Map(props.offer.map((row) => [row.kind, row.max]))
+    setLots((prev) => {
+      let changed = false
+      const next: Partial<Record<ResourceKind, number>> = {}
+      for (const [kind, count] of Object.entries(prev) as [ResourceKind, number][]) {
+        const max = maxOf.get(kind)
+        if (max === undefined) {
+          changed = true
+          continue
+        }
+        const clamped = Math.min(count, max)
+        if (clamped !== count) changed = true
+        if (clamped > 0) next[kind] = clamped
+      }
+      return changed ? next : prev
+    })
+  })
+  createEffect(() => {
+    if (!props.open) setLots({})
   })
 
   // 提示挂着时：点别处、Esc 都收起（按钮自己的点击已经停了冒泡，不会立刻收）
@@ -153,7 +176,7 @@ export function TradeDock(props: TradeDockProps) {
         class="home_build-toolbar"
         aria-expanded={props.open}
         aria-label={
-          props.reason === null ? strings.trade.title : strings.trade.aria
+          props.reason === null ? strings.trade.aria : strings.trade.title
         }
         onClick={(event) => {
           if (props.reason !== null) {

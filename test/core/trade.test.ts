@@ -49,9 +49,10 @@ describe('商队卖单', () => {
       tradeOfferOf(pool, 4242, year)
         .map((row) => row.kind)
         .sort()
+    const once = pick(1).join()
     expect({
       count: pick(1).length,
-      stable: pick(1).join() === pick(1).join(),
+      stable: once === pick(1).join(),
       distinct: new Set([1, 2, 3, 4, 5, 6].map((year) => pick(year).join())).size > 1,
     }).toEqual({ count: TRADE_OFFER_COUNT, stable: true, distinct: true })
   })

@@ -33,7 +33,7 @@ import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
 import type { ExperienceReason } from '@src/game/core/experience'
 import {
   BASIC_RESOURCE_KINDS,
-  RESOURCE_KINDS,
+  STORED_RESOURCE_KINDS,
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
@@ -339,7 +339,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             total: store.total,
             capacity: store.capacity,
             stock: store.stock,
-            kinds: view.experience.age >= 2 ? RESOURCE_KINDS : BASIC_RESOURCE_KINDS,
+            kinds: view.experience.age >= 2 ? STORED_RESOURCE_KINDS : BASIC_RESOURCE_KINDS,
           },
         }),
     // 采到的那部分已经从树 / 石头 / 鱼里扣走：卡片显示目标格还剩多少

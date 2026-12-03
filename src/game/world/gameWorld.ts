@@ -21,6 +21,7 @@ import {
 import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
+  TRADE_SPECS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   workHoursOf,
   type PopulationCount,
@@ -43,7 +44,6 @@ import {
 } from '@src/game/core/hex/coords'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
-import { TRADE_SPECS } from '@src/game/core/balance'
 import { tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'

@@ -16,6 +16,19 @@ export const RESOURCE_KINDS = [...BASIC_RESOURCE_KINDS, ...AGE2_RESOURCE_KINDS] 
 
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
+/** 占仓储容量的资源：金币是货币，不算仓储货物 */
+export type StoredResourceKind = Exclude<ResourceKind, 'coin'>
+
+/** 进仓储容量的资源（资源栏 / 趋势 / 存档仍用完整的 `RESOURCE_KINDS`） */
+export const STORED_RESOURCE_KINDS: readonly StoredResourceKind[] = RESOURCE_KINDS.filter(
+  (kind): kind is StoredResourceKind => kind !== 'coin',
+)
+
+/** 这一种资源是否占仓储容量 */
+export function isStoredResourceKind(kind: ResourceKind): kind is StoredResourceKind {
+  return kind !== 'coin'
+}
+
 /** 一份存量 */
 export type ResourceStock = Readonly<Record<ResourceKind, number>>
 
@@ -79,9 +92,9 @@ function parseResource(raw: string | null | undefined): number | null {
   return Number.isSafeInteger(value) ? value : null
 }
 
-/** 仓储合计：四种资源相加（镇上仓储的容量按合计算） */
+/** 仓储货物合计：只算占容量的资源（镇上仓储的容量按合计算，金币不算） */
 export function storageTotal(stock: ResourceStock): number {
-  return RESOURCE_KINDS.reduce((total, kind) => total + stock[kind], 0)
+  return STORED_RESOURCE_KINDS.reduce((total, kind) => total + stock[kind], 0)
 }
 
 /** 两份存量逐项相加 */
@@ -143,6 +156,8 @@ export function storeResource(
   amount: number,
   capacity: number,
 ): StoreResult {
+  // 金币是货币，不走仓储货物入口
+  if (!isStoredResourceKind(kind)) return { stock, accepted: 0 }
   if (!(amount > 0)) return { stock, accepted: 0 }
   const free = Math.max(0, capacity - storageTotal(stock))
   const accepted = Math.min(amount, free)
