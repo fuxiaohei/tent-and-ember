@@ -6,6 +6,7 @@
 import { Resource, Service } from '@src/ecs'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
+import type { TradeRequest } from '@src/game/core/trade'
 import type { MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
@@ -138,6 +139,8 @@ export interface HostInputState {
   sitePause?: SitePauseRequest
   /** 这一帧要把营地升级成 grand camp；消费后清空 */
   upgradeCamp?: boolean
+  /** 这一帧要成交的整单；消费后清空 */
+  trade?: TradeRequest
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

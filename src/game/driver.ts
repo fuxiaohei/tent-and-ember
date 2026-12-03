@@ -21,6 +21,8 @@ import {
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS, SAWMILL_RAW_CAPACITY } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
+import type { TradeRequest } from '@src/game/core/trade'
+export type { TradeOfferView, TradeView } from '@src/game/world/gameWorld'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
@@ -63,6 +65,7 @@ export type {
   HexGridSceneOptions,
   SceneStats,
   StoreView,
+  TradeRequest,
   WorldView,
 }
 
@@ -198,6 +201,8 @@ export interface GameDriver {
   setSitePaused(coord: TileCoord, paused: boolean): void
   /** 把营地升级成 grand camp：条件判定在世界里再做一遍，不满足不动 */
   upgradeCamp(): void
+  /** 成交一整单资源换金币：合法性在世界里再判一遍，不满足当没点 */
+  trade(request: TradeRequest): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -495,6 +500,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeCamp = true
   }
 
+  const trade = (request: TradeRequest): void => {
+    world.input.trade = request
+  }
+
   const setPlacing = (building: PlaceableBuilding | null): void => {
     placing = building
     scene?.setBuildMode(building === null ? null : buildModeOf(building))
@@ -666,6 +675,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setPlacing,
     setSitePaused,
     upgradeCamp,
+    trade,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

@@ -228,6 +228,26 @@ export const CARAVAN_DEPART = { season: 'autumn', day: 4, hour: 16 } as const
 /** 出场当天几点扎营（还走到就走到再扎） */
 export const CARAVAN_CAMP_HOUR = 18
 
+/** 商队一次开几种卖单：池子不够就全开，池子大了就 n 选 6 */
+export const TRADE_OFFER_COUNT = 6
+
+/** 一行卖单的规格：这一步多少单位、一步的估价带 [下限, 上限]（金币） */
+export interface TradeSpec {
+  readonly kind: ResourceKind
+  readonly lot: number
+  readonly band: readonly [number, number]
+}
+
+/** 能卖给商队的资源：价永远比一步的量小（换完仓只会更空） */
+export const TRADE_SPECS: readonly TradeSpec[] = [
+  { kind: 'wood', lot: 20, band: [2, 4] },
+  { kind: 'stone', lot: 20, band: [3, 5] },
+  { kind: 'food', lot: 20, band: [2, 3] },
+  { kind: 'fish', lot: 20, band: [2, 3] },
+  { kind: 'plank', lot: 10, band: [5, 8] },
+  { kind: 'smoked-fish', lot: 10, band: [4, 6] },
+]
+
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 

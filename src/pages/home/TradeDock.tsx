@@ -1,0 +1,176 @@
+/**
+ * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
+ * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
+ * 没有每行独立的买卖钮：选好整单，底部一颗确认。
+ */
+import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import {
+  formatResource,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
+import type { TradeOfferView, TradeRequest } from '@src/game/driver'
+import { strings } from '@src/strings'
+import { IconCoin, IconLock } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
+
+export interface TradeDockProps {
+  /** 锁因：`null` = 解锁 */
+  readonly reason: 'no-market' | 'no-caravan' | null
+  /** 本次来访的可卖清单 */
+  readonly offer: readonly TradeOfferView[]
+  /** 各行的当前库存 */
+  readonly stock: ResourceStock
+  /** dock 开没开：与 Build 菜单互斥，同一时刻只开一个（状态归 `HomeView`） */
+  readonly open: boolean
+  readonly onOpen: (open: boolean) => void
+  readonly onTrade: (request: TradeRequest) => void
+}
+
+export function TradeDock(props: TradeDockProps) {
+  /** 锁着时点了给的提示：缺什么 */
+  const [hint, setHint] = createSignal<'no-market' | 'no-caravan' | null>(null)
+  /** 整单的选择：每种资源几个整步 */
+  const [lots, setLots] = createSignal<Readonly<Partial<Record<ResourceKind, number>>>>({})
+
+  // 商队走了 / 状态变了：收起 dock、清空选择，提示也跟着收
+  createEffect(() => {
+    const reason = props.reason
+    setHint(null)
+    if (reason !== null) {
+      props.onOpen(false)
+      setLots({})
+    }
+  })
+
+  // 提示挂着时：点别处、Esc 都收起（按钮自己的点击已经停了冒泡，不会立刻收）
+  createEffect(() => {
+    if (hint() === null) return
+    const hide = (): void => {
+      setHint(null)
+    }
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') hide()
+    }
+    document.addEventListener('click', hide)
+    document.addEventListener('keydown', escape)
+    onCleanup(() => {
+      document.removeEventListener('click', hide)
+      document.removeEventListener('keydown', escape)
+    })
+  })
+
+  // dock 开着时：Esc 收起
+  createEffect(() => {
+    if (!props.open) return
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') props.onOpen(false)
+    }
+    document.addEventListener('keydown', escape)
+    onCleanup(() => document.removeEventListener('keydown', escape))
+  })
+
+  const countOf = (kind: ResourceKind): number => lots()[kind] ?? 0
+  const setCount = (kind: ResourceKind, count: number): void => {
+    setLots((prev) => ({ ...prev, [kind]: count }))
+  }
+
+  const total = (): number =>
+    props.offer.reduce((sum, row) => sum + countOf(row.kind) * row.price, 0)
+
+  const confirm = (): void => {
+    if (total() === 0) return
+    props.onTrade({ lots: lots() })
+    setLots({})
+  }
+
+  return (
+    <div class="home_build home_trade-block">
+      <div class="home_build-popups">
+        <Show when={hint() !== null}>
+          <span class="home_build-hint">
+            {hint() === 'no-market' ? strings.trade.locked.noMarket : strings.trade.locked.noCaravan}
+          </span>
+        </Show>
+        <Show when={props.open}>
+        <div class="home_trade-menu" role="group" aria-label={strings.trade.title}>
+          <For each={props.offer}>
+            {(row) => (
+              <div class="home_trade-item">
+                <ResourceIcon kind={row.kind} size={16} />
+                <span class="home_trade-name">{strings.resources.name[row.kind]}</span>
+                <span class="home_trade-stock">{formatResource(props.stock[row.kind])}</span>
+                <span class="home_trade-step">
+                  <button
+                    type="button"
+                    aria-label={strings.trade.remove}
+                    disabled={countOf(row.kind) === 0}
+                    onClick={() => setCount(row.kind, countOf(row.kind) - 1)}
+                  >
+                    −
+                  </button>
+                  <span class="home_trade-count">{countOf(row.kind)}</span>
+                  <button
+                    type="button"
+                    aria-label={strings.trade.add}
+                    disabled={countOf(row.kind) >= row.max}
+                    onClick={() => setCount(row.kind, countOf(row.kind) + 1)}
+                  >
+                    +
+                  </button>
+                </span>
+                <span class="home_trade-rate">{strings.trade.rate(row.lot, row.price)}</span>
+                <span class="home_trade-gain">
+                  <Show when={countOf(row.kind) > 0}>
+                    <IconCoin size={16} />
+                    {countOf(row.kind) * row.price}
+                  </Show>
+                </span>
+              </div>
+            )}
+          </For>
+          <div class="home_trade-total">
+            <span class="home_trade-gain">
+              <Show when={total() > 0}>
+                <IconCoin size={16} />
+                {strings.trade.total(total())}
+              </Show>
+            </span>
+            <button
+              type="button"
+              class="home_trade-confirm"
+              disabled={total() === 0}
+              onClick={confirm}
+            >
+              {strings.trade.title}
+            </button>
+          </div>
+        </div>
+        </Show>
+      </div>
+      <button
+        type="button"
+        class="home_build-toolbar"
+        aria-expanded={props.open}
+        aria-label={
+          props.reason === null ? strings.trade.title : strings.trade.aria
+        }
+        onClick={(event) => {
+          if (props.reason !== null) {
+            event.stopPropagation()
+            props.onOpen(false)
+            setHint(props.reason)
+            return
+          }
+          setHint(null)
+          props.onOpen(!props.open)
+        }}
+      >
+        <Show when={props.reason === null} fallback={<IconLock size={16} />}>
+          <IconCoin size={16} />
+        </Show>
+        <span>{strings.trade.title}</span>
+      </button>
+    </div>
+  )
+}

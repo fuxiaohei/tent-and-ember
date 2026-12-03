@@ -27,6 +27,7 @@ import {
 } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
+  calendarAt,
   clockAt,
   isWorkHour,
   type GameClock,
@@ -42,6 +43,8 @@ import {
 } from '@src/game/core/hex/coords'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
+import { TRADE_SPECS } from '@src/game/core/balance'
+import { tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
@@ -179,6 +182,24 @@ export interface CaravanView {
   readonly progress: number
 }
 
+/** 一行卖单的读值：步长、当次价与当前库存能卖几个整步 */
+export interface TradeOfferView {
+  readonly kind: ResourceKind
+  readonly lot: number
+  /** 一步换多少金币 */
+  readonly price: number
+  /** 库存能凑出几个整步（余数不算） */
+  readonly max: number
+}
+
+/** 交易的读值：能不能卖 + 本次来访的可卖清单 */
+export interface TradeView {
+  /** 锁因：`null` = 可成交（商队歇脚 ~ 起身离开，与金币 bubble 同一段） */
+  readonly reason: 'no-market' | 'no-caravan' | null
+  /** 本次来访的清单：dock 打开就有几行 */
+  readonly offer: readonly TradeOfferView[]
+}
+
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
 export interface SiteView extends BuildSite {
   readonly stage: SiteStage
@@ -225,6 +246,8 @@ export interface WorldView {
   readonly caravanPost: TileCoord | null
   /** 当次来访：不在场是 `null`（空窗 / 没市场） */
   readonly caravan: CaravanView | null
+  /** 交易：锁因与本次来访的可卖清单 */
+  readonly trade: TradeView
   /** 已经种下的莓果田：场景画田、地块卡读茬口 */
   readonly fields: readonly FarmFieldView[]
   /** 种植园预留的六格（含还没种的）：建筑不能再落上去 */
@@ -577,6 +600,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         campSite?.coord ?? null,
         campSite !== undefined && isCampBuilding(campSite.building) ? campSite.building : 'base-camp',
       )
+      const visit = caravanState === null ? null : caravanVisitAt(time.seconds, caravanState)
+      const marketSite = sites.find((site) => site.building === 'market')
+      const tradeOffer = tradeOfferOf(
+        TRADE_SPECS,
+        grid.seed,
+        caravanState?.year ?? calendarAt(time.seconds).year,
+      )
+      const tradeLots = tradableLotsOf(tradeOffer, derivedStore.storage)
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -586,12 +617,19 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         props,
         fish,
         caravanPost: post?.coord ?? null,
-        caravan: (() => {
-          const visit = caravanState === null ? null : caravanVisitAt(time.seconds, caravanState)
-          return visit === null || caravanState === null
+        caravan:
+          visit === null || caravanState === null
             ? null
-            : { ...visit, target: caravanState.target, route: caravanState.route }
-        })(),
+            : { ...visit, target: caravanState.target, route: caravanState.route },
+        trade: {
+          reason:
+            marketSite === undefined
+              ? 'no-market'
+              : visit === null || (visit.stage !== 'resting' && visit.stage !== 'camped')
+                ? 'no-caravan'
+                : null,
+          offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
+        },
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))

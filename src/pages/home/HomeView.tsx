@@ -52,11 +52,13 @@ import {
   type SceneStats,
   type StoreView,
   type TileSelection,
+  type TradeView,
   type WorldView,
 } from '@src/game/driver'
 import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
+import { TradeDock } from '@src/pages/home/TradeDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
@@ -169,6 +171,11 @@ export function HomeView(props: HomeViewProps) {
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   /** 满仓的场子：每座一枚图标 */
   const [headMarkers, setHeadMarkers] = createSignal<readonly HeadMarker[]>([])
+  /** 交易：锁因与本次来访的可卖清单（签名变了才换，避免每帧重建行） */
+  const [trade, setTrade] = createSignal<TradeView>({ reason: 'no-caravan', offer: [] })
+  let tradeSignature = ''
+  /** 底部哪一颗钮的弹层开着：建造菜单与 Trade Dock 互斥，同一时刻只开一个 */
+  const [openDock, setOpenDock] = createSignal<'build' | 'trade' | null>(null)
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把每项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
@@ -513,6 +520,18 @@ export function HomeView(props: HomeViewProps) {
     if (!ringsSame) setBuildings(nextRings)
   }
 
+  /** 交易读值：锁因 / 清单 / 价 / 可卖步数一变就换一份 */
+  const syncTrade = (view: WorldView): void => {
+    const next = view.trade
+    const signature = [
+      next.reason ?? 'ok',
+      ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
+    ].join('|')
+    if (signature === tradeSignature) return
+    tradeSignature = signature
+    setTrade(next)
+  }
+
   /** 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空 */
   const syncBubbleAnchor = (): void => {
     const open = bubble()
@@ -530,6 +549,7 @@ export function HomeView(props: HomeViewProps) {
     syncExperience(view)
     syncMeal(view)
     syncSites(view)
+    syncTrade(view)
     syncBubbleAnchor()
   }
 
@@ -704,13 +724,31 @@ export function HomeView(props: HomeViewProps) {
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}
         />
-        <BuildDock
-          campBuilt={campBuilt()}
-          age={experience().age}
-          placing={placing()}
-          onToggle={toggleBuild}
-          onPick={startPlacing}
-        />
+        <div
+          class="home_bottom"
+          classList={{ 'home_bottom-split': experience().age >= 2 }}
+        >
+          <BuildDock
+            campBuilt={campBuilt()}
+            age={experience().age}
+            placing={placing()}
+            menuOpen={openDock() === 'build'}
+            onToggle={toggleBuild}
+            onPick={startPlacing}
+            onMenu={(open) => setOpenDock(open ? 'build' : null)}
+          />
+          {/* AGE II 才出现的一档：锁着点给提示，商队驻扎时解锁 */}
+          <Show when={experience().age >= 2}>
+            <TradeDock
+              reason={trade().reason}
+              offer={trade().offer}
+              stock={stock()}
+              open={openDock() === 'trade'}
+              onOpen={(open) => setOpenDock(open ? 'trade' : null)}
+              onTrade={(request) => driver?.trade(request)}
+            />
+          </Show>
+        </div>
         <DebugBar
           stats={stats()}
           season={season()}

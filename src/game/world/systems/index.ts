@@ -4,6 +4,7 @@
 import { schedule } from '@src/ecs'
 import { advanceTime, placeBuilding, setSitePause, upgradeCamp } from '@src/game/world/systems/build'
 import { updateCaravan } from '@src/game/world/systems/caravan'
+import { tradeResources } from '@src/game/world/systems/trade'
 import { assignJobs, growPopulation } from '@src/game/world/systems/population'
 import {
   fishRecovery,
@@ -21,6 +22,7 @@ export const gameSchedule = schedule(
   placeBuilding,
   setSitePause,
   upgradeCamp,
+  tradeResources,
   growPopulation,
   assignJobs,
   growPlantations,

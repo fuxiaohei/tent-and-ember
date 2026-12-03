@@ -718,19 +718,47 @@ button {
   color: #b91c1c;
 }
 
-/* 底部居中的建造区：营地建成前是一张建造卡，建成后收成一条建造工具栏。
-   与左下工具栏同一条底线；工具栏本身也做成和左侧一样高（44px）。 */
-.home_build {
+/* 底部居中的建造区：Build + Trade 并成一颗药丸（AGE II 前只有 Build 一颗钮）。
+   提示 / 菜单 / dock 都吊在整颗药丸的中线上方（底部居中，不跟各自按钮对齐），
+   不占布局 —— 药丸宽度不被弹层撑开。与左下工具栏同一条底线；按钮 44px 高。 */
+.home_bottom {
   position: absolute;
   left: 50%;
   bottom: 16px;
   z-index: 1;
   display: flex;
+  align-items: flex-end;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.home_build {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.home_build-popups {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  transform: translateX(-50%);
-  pointer-events: none;
+}
+
+/* AGE II：两颗钮并成一颗药丸，中缝共一条线 */
+.home_bottom-split .home_build:first-child > .home_build-toolbar {
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+}
+
+.home_bottom-split .home_trade-block > .home_build-toolbar {
+  margin-left: -1px;
+  border-radius: 0 12px 12px 0;
 }
 
 .home_build-card {
@@ -988,7 +1016,7 @@ button {
 
 /* 窗口窄到会碰到左下工具栏时，建造区退回工具栏上方一档 */
 @media (max-width: 900px) {
-  .home_build {
+  .home_bottom {
     bottom: 72px;
   }
 }
@@ -1695,6 +1723,115 @@ button {
   border-color: #d4d4d8;
   background: rgba(250, 250, 250, 0.96);
   color: #71717a;
+}
+
+/* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */
+.home_trade-menu {
+  width: 380px;
+  padding: 8px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: auto;
+}
+
+.home_trade-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  color: #3f3f46;
+  font-size: 15px;
+}
+
+.home_trade-name {
+  flex: 1;
+}
+
+.home_trade-stock {
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.home_trade-step button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3f3f46;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.home_trade-step button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.home_trade-count {
+  min-width: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-rate {
+  min-width: 52px;
+  color: #71717a;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-gain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 56px;
+  color: #a16207;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 2px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.home_trade-total .home_trade-gain {
+  flex: 1;
+}
+
+.home_trade-confirm {
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: #3f3f46;
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.home_trade-confirm:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* 商队驻扎时市场头顶的常驻标记：同一枚圆泡换金币色，只一枚 icon，不淡出 */

@@ -276,6 +276,19 @@ export const en = {
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */
   trade: {
     aria: 'Caravan ready to trade',
+    /** Trade 按钮与 dock 的标题 */
+    title: 'Trade',
+    /** 锁着时点了给的提示 */
+    locked: {
+      noMarket: 'Build a market first',
+      noCaravan: 'Wait for the caravan',
+    },
+    /** 每步换多少：`20 → 3` */
+    rate: (lot: number, price: number) => `${lot} → ${price}`,
+    /** 步进与合计的读屏名 */
+    add: 'Add a lot',
+    remove: 'Remove a lot',
+    total: (coins: number) => `+${coins} coins`,
   },
 
   /** 右下角地块信息卡：坐标 + 地形 */

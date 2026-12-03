@@ -480,6 +480,16 @@ export function IconCoin(props: IconProps) {
   )
 }
 
+/** 交易锁着：一把挂锁（线性单色，工具栏一套） */
+export function IconLock(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="5.6" y="10.6" width="12.8" height="9.4" rx="2" />
+      <path d="M8.4 10.6V7.9a3.6 3.6 0 0 1 7.2 0v2.7" />
+    </IconBase>
+  )
+}
+
 /** 人口：一个人（彩色，身份图标） */
 export function IconPeople(props: IconProps) {
   return (

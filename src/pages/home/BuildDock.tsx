@@ -23,10 +23,14 @@ interface BuildDockProps {
   readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
+  /** 建造菜单开没开：与 Trade Dock 互斥，同一时刻只开一个（状态归 `HomeView`） */
+  readonly menuOpen: boolean
   /** 建造卡：进 / 出放置营地 */
   readonly onToggle: () => void
   /** 建造菜单里点了一座 */
   readonly onPick: (building: PlaceableBuilding) => void
+  /** 开 / 关建造菜单 */
+  readonly onMenu: (open: boolean) => void
 }
 
 /** 建造菜单的分页 */
@@ -42,24 +46,20 @@ const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
 const TABS: readonly MenuTab[] = ['gathering', 'home', 'business']
 
 export function BuildDock(props: BuildDockProps) {
-  const [menuOpen, setMenuOpen] = createSignal(false)
   const [tab, setTab] = createSignal<MenuTab>('gathering')
   const pick = (building: PlaceableBuilding): void => {
-    setMenuOpen(false)
+    props.onMenu(false)
     props.onPick(building)
   }
   return (
     <div class="home_build" role="group" aria-label={strings.build.label}>
-      <Show when={props.placing !== null}>
-        <span class="home_build-hint">
-          {strings.build.hint} · {strings.build.cancel}
-        </span>
-      </Show>
-      <Show
-        when={!props.campBuilt}
-        fallback={
-          <>
-            <Show when={menuOpen()}>
+      <div class="home_build-popups">
+        <Show when={props.placing !== null}>
+          <span class="home_build-hint">
+            {strings.build.hint} · {strings.build.cancel}
+          </span>
+        </Show>
+        <Show when={props.campBuilt && props.menuOpen}>
               <div class="home_build-menu">
                 <div
                   class="home_build-items"
@@ -156,16 +156,19 @@ export function BuildDock(props: BuildDockProps) {
                 </div>
               </div>
             </Show>
-            <button
-              type="button"
-              class="home_build-toolbar"
-              aria-expanded={menuOpen()}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <IconHammer size={16} />
-              <span>{strings.build.label}</span>
-            </button>
-          </>
+      </div>
+      <Show
+        when={!props.campBuilt}
+        fallback={
+          <button
+            type="button"
+            class="home_build-toolbar"
+            aria-expanded={props.menuOpen}
+            onClick={() => props.onMenu(!props.menuOpen)}
+          >
+            <IconHammer size={16} />
+            <span>{strings.build.label}</span>
+          </button>
         }
       >
         <button
