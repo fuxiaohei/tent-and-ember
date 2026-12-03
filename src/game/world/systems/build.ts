@@ -105,7 +105,7 @@ export const placeBuilding = System(
         sites,
         stock,
         fields,
-        resources.caravanPost.get(),
+        resources.caravanPost.get()?.coord ?? null,
       ) !== null
     ) {
       return
@@ -137,17 +137,18 @@ export const placeBuilding = System(
         paused: false,
       },
     ])
-    // 市场落下的同趟定商队出现点：地图边缘离市场最近的格，挑定写档不再挪
+    // 市场落下的同趟定商队出现点：地图边缘离市场最近的格，挑定写档不再挪；顺手记下落成时刻（判补场）
     if (request.building === 'market') {
       const placed = resources.sites.get()
+      const spot = caravanPostOf(
+        resources.grid.get().cells,
+        resources.tiles.get(),
+        placed,
+        request.coord,
+        fields,
+      )
       resources.caravanPost.set(
-        caravanPostOf(
-          resources.grid.get().cells,
-          resources.tiles.get(),
-          placed,
-          request.coord,
-          fields,
-        ),
+        spot === null ? null : { coord: spot, placedAt: resources.time.get().seconds },
       )
     }
     // 放下营地送经验：变动排进队列，toast 按它报消息
@@ -165,7 +166,14 @@ export const placeBuilding = System(
     const tiles = resources.tiles.get()
     const access = accessTileOf(request.coord, request.building, tiles)
     const network = { roads, sites: sites.map((site) => site.coord) }
-    resources.roads.set(withLinks(roads, roadTo(access, network, tiles)))
+    const laid = withLinks(roads, roadTo(access, network, tiles))
+    // 市场这一趟再从商队出现点铺一条直通市场的路：商队进岛跑的就是这条道
+    const post = resources.caravanPost.get()
+    resources.roads.set(
+      request.building === 'market' && post !== null
+        ? withLinks(laid, roadTo(post.coord, { roads: [], sites: [request.coord] }, tiles))
+        : laid,
+    )
   },
 )
 

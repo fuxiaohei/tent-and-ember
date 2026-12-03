@@ -65,7 +65,7 @@ import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
-import { IconAlert, IconPauseMark, IconPeople } from '@src/ui/icons'
+import { IconAlert, IconCoin, IconPauseMark, IconPeople } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
@@ -98,11 +98,11 @@ interface TileBubble {
   readonly aria: string
 }
 
-/** 满仓 / 暂停的场子：每座头顶一枚小图标，位置跟着格子重投影 */
+/** 满仓 / 暂停的场子与商队可交易：每座头顶一枚小图标，位置跟着格子重投影 */
 interface HeadMarker {
   readonly coord: TileCoord
-  /** 决定图标与配色；一座场同时满仓又暂停时暂停优先 */
-  readonly kind: 'full' | 'paused'
+  /** 决定图标与配色；一座场同时满仓又暂停时暂停优先；trade 是商队驻扎的常驻药丸 */
+  readonly kind: 'full' | 'paused' | 'trade'
   readonly x: number
   readonly y: number
 }
@@ -431,24 +431,46 @@ export function HomeView(props: HomeViewProps) {
         )
       }
     }
-    // 头顶小图标：满仓 / 暂停的场各一枚（暂停优先），位置跟进度环一样逐帧重投影
+    // 头顶小图标：满仓 / 暂停的场各一枚（暂停优先），位置跟进度环一样逐帧重投影；
+    // 商队驻扎在市场边时，市场头顶再加一枚常驻的可交易药丸（去程 / 回程不给）
+    const market = view.sites.find((site) => site.building === 'market')
+    const trading =
+      market !== undefined &&
+      view.caravan !== null &&
+      (view.caravan.stage === 'resting' || view.caravan.stage === 'camped')
     const wasHeads = headMarkers()
     const wasByKey = new Map(wasHeads.map((marker) => [keyOf(marker.coord), marker]))
-    const nextHeads = view.sites
-      .filter(
-        (site) =>
-          site.paused === true || site.harvest?.full === true || site.farm?.full === true,
-      )
-      .map((site) => {
-        const at = driver?.anchorOf(site.coord)
-        const was = wasByKey.get(keyOf(site.coord))
-        return {
-          coord: site.coord,
-          kind: site.paused === true ? ('paused' as const) : ('full' as const),
-          x: at?.x ?? was?.x ?? 0,
-          y: at?.y ?? was?.y ?? 0,
-        }
-      })
+    const nextHeads = [
+      ...view.sites
+        .filter(
+          (site) =>
+            site.paused === true || site.harvest?.full === true || site.farm?.full === true,
+        )
+        .map((site) => {
+          const at = driver?.anchorOf(site.coord)
+          const was = wasByKey.get(keyOf(site.coord))
+          return {
+            coord: site.coord,
+            kind: site.paused === true ? ('paused' as const) : ('full' as const),
+            x: at?.x ?? was?.x ?? 0,
+            y: at?.y ?? was?.y ?? 0,
+          }
+        }),
+      ...(trading && market !== undefined
+        ? (() => {
+            const at = driver?.anchorOf(market.coord)
+            const was = wasByKey.get(keyOf(market.coord))
+            return [
+              {
+                coord: market.coord,
+                kind: 'trade' as const,
+                x: at?.x ?? was?.x ?? 0,
+                y: at?.y ?? was?.y ?? 0,
+              },
+            ]
+          })()
+        : []),
+    ]
     const headsSame =
       nextHeads.length === wasHeads.length &&
       nextHeads.every((marker, index) => {
@@ -731,15 +753,27 @@ export function HomeView(props: HomeViewProps) {
         <Index each={headMarkers()}>
           {(marker) => (
             <span
-              class={marker().kind === 'paused' ? 'home_full home_full-paused' : 'home_full'}
+              class={
+                marker().kind === 'trade'
+                  ? 'home_full home_trade'
+                  : marker().kind === 'paused'
+                    ? 'home_full home_full-paused'
+                    : 'home_full'
+              }
               style={{ left: `${marker().x}px`, top: `${marker().y}px` }}
               role="img"
               aria-label={
-                marker().kind === 'paused' ? strings.build.pausedAria : strings.harvest.fullAria
+                marker().kind === 'trade'
+                  ? strings.trade.aria
+                  : marker().kind === 'paused'
+                    ? strings.build.pausedAria
+                    : strings.harvest.fullAria
               }
             >
-              <Show when={marker().kind === 'paused'} fallback={<IconAlert size={15} />}>
-                <IconPauseMark size={15} />
+              <Show when={marker().kind !== 'trade'} fallback={<IconCoin size={15} />}>
+                <Show when={marker().kind === 'paused'} fallback={<IconAlert size={15} />}>
+                  <IconPauseMark size={15} />
+                </Show>
               </Show>
             </span>
           )}

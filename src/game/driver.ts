@@ -553,6 +553,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setProps(next.props)
     scene?.setTiles(next.tiles)
     scene?.setSites(siteList(next))
+    scene?.setCaravan(next.caravan)
     scene?.setFields(next.fields)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
@@ -608,6 +609,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setTime(initial.seconds)
         created.setProps(initial.props)
         created.setSites(siteList(initial))
+        created.setCaravan(initial.caravan)
         created.setFields(initial.fields)
         created.setRoads(initial.roads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)

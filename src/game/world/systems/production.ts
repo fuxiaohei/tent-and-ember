@@ -99,7 +99,13 @@ export const growPlantations = System(
         }
         continue
       }
-      const slots = farmSlots(site.coord, tiles, sites, claimed, resources.caravanPost.get())
+      const slots = farmSlots(
+        site.coord,
+        tiles,
+        sites,
+        claimed,
+        resources.caravanPost.get()?.coord ?? null,
+      )
       for (const coord of slots) claimed.add(tileKey(coord))
       const farm = createFarm(site.coord, slots, now, seed, frozen)
       next = [...next, farm]

@@ -59,6 +59,7 @@ import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/tr
 import { createGroundLayer } from '@src/game/render/sceneGround'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
+import { createCaravanLayer, type CaravanOnIsland } from '@src/game/render/sceneCaravan'
 import { createFieldLayer } from '@src/game/render/sceneFields'
 import { createVillagerLayer, type WorkSite } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
@@ -152,6 +153,8 @@ export interface HexGridScene {
   setProps(props: MapProps): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
   setSites(sites: readonly SiteOnIsland[]): void
+  /** 同步行商队：不在场传 `null`；位置逐帧跟，阶段一换重挂队形 */
+  setCaravan(view: CaravanOnIsland | null): void
   /** 同步莓果田：按格换茬，四茬各一份几何 */
   setFields(fields: readonly FarmFieldView[]): void
   /** 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，分工的去工地 */
@@ -374,6 +377,16 @@ export async function createHexGridScene(
     dispose: disposeFields,
   } = createFieldLayer({ scene, sceneTime, sceneTint })
 
+  // —— 商队：来访四段的队形与走位（走去程 / 歇脚 / 扎营 / 走回程） ——
+  const {
+    applyCaravan,
+    step: stepCaravan,
+    setNightness: setCaravanNightness,
+    dispose: disposeCaravan,
+  } = createCaravanLayer({ scene, sceneTime, sceneTint })
+  /** 商队在不在场：在场就每帧摆姿态（呼吸 / 步态 / 火光） */
+  let caravanVisible = false
+
   // —— 营地周围的居民：闲逛的走位与姿态在这一层，不写世界 ——
   const {
     setVillagers: applyVillagers,
@@ -423,6 +436,7 @@ export async function createHexGridScene(
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
     const nightness = nightnessAt(moment.phase, moment.progress)
     setNightness(nightness)
+    setCaravanNightness(nightness)
     renderer.setClearColor(NIGHT_SKY, nightness)
     animateCamps()
     dayDirty = true
@@ -695,6 +709,10 @@ export async function createHexGridScene(
         render()
       }
     },
+    setCaravan(view: CaravanOnIsland | null): void {
+      caravanVisible = view !== null
+      if (applyCaravan(view)) render()
+    },
     setFields(fields: readonly FarmFieldView[]): void {
       if (applyFields(fields)) render()
     },
@@ -736,8 +754,10 @@ export async function createHexGridScene(
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       const villagersActive = advanceVillagers(scaledSeconds)
       const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
-      if (propsActive || campsActive || fieldsActive) sceneTime.value += scaledSeconds
+      const caravanActive = caravanVisible && scaledSeconds > 0
+      if (propsActive || campsActive || fieldsActive || caravanActive) sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps()
+      if (caravanVisible) stepCaravan()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
       const siteEffectsActive = advanceSiteEffects(realSeconds)
       const placementEffectsActive = advancePlacementEffects(realSeconds)
@@ -755,6 +775,7 @@ export async function createHexGridScene(
         campsActive ||
         villagersActive ||
         fieldsActive ||
+        caravanActive ||
         cloudActive ||
         rainActive ||
         snowActive ||
@@ -797,6 +818,7 @@ export async function createHexGridScene(
       selectedMaterial.dispose()
       disposeGround()
       disposeProps()
+      disposeCaravan()
       disposeWeather()
       void renderer.dispose()
     },

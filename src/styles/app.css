@@ -1697,6 +1697,13 @@ button {
   color: #71717a;
 }
 
+/* 商队驻扎时市场头顶的常驻标记：同一枚圆泡换金币色，只一枚 icon，不淡出 */
+.home_trade {
+  border-color: #d4d4d8;
+  background: rgba(255, 255, 255, 0.96);
+  color: #a16207;
+}
+
 /* 满仓的读值：数值前面一枚红色图标，和地图上的满仓标记同一套 */
 .home_tile-value-full {
   display: inline-flex;

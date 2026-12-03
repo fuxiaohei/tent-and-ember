@@ -216,6 +216,18 @@ export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 /** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
 export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
 
+/** 商队步行一格的游戏秒数：跟推车一个速度，走格换算与行程进度都用它 */
+export const CARAVAN_TILE_GAME_SECONDS = VILLAGER_TILE_GAME_SECONDS * VILLAGER_CART_WALK_MULTIPLIER
+
+/** 商队出场：春 D2 10:00；春 / 夏落成的市场补场也用这个钟点（落成次日） */
+export const CARAVAN_ARRIVE = { season: 'spring', day: 2, hour: 10 } as const
+
+/** 商队收摊：秋 D4 16:00，沿原路走回出现点 */
+export const CARAVAN_DEPART = { season: 'autumn', day: 4, hour: 16 } as const
+
+/** 出场当天几点扎营（还走到就走到再扎） */
+export const CARAVAN_CAMP_HOUR = 18
+
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 

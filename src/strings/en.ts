@@ -273,6 +273,11 @@ export const en = {
     noFoodOrWood: 'No food or wood',
   },
 
+  /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */
+  trade: {
+    aria: 'Caravan ready to trade',
+  },
+
   /** 右下角地块信息卡：坐标 + 地形 */
   tile: {
     /** 编号前缀：数值单独放大，所以前缀与数值分开 */

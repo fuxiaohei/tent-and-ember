@@ -5,6 +5,7 @@
  */
 import { Resource, Service } from '@src/ecs'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
+import type { CaravanTrip } from '@src/game/core/caravan'
 import type { MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
@@ -35,8 +36,16 @@ export const Fish = Resource<ReadonlyMap<string, FishStock>>()('Game/Fish')
 /** 已经落下的建筑：每落一座 append 一条 */
 export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')
 
-/** 商队出现点：市场落下时挑定的那格旗标；没市场（或没挑到）是 `null` */
-export const CaravanPost = Resource<TileCoord | null>()('Game/CaravanPost')
+/** 商队出现点：市场落下时挑定的旗标格 + 落下的时刻（判补场）；没市场（或没挑到）是 `null` */
+export interface CaravanPostSpot {
+  readonly coord: TileCoord
+  readonly placedAt: number
+}
+
+export const CaravanPost = Resource<CaravanPostSpot | null>()('Game/CaravanPost')
+
+/** 当次来访的行程：出场时刻 / 落脚格 / 路线定死；空窗是 `null` */
+export const Caravan = Resource<CaravanTrip | null>()('Game/Caravan')
 
 /** 建筑之间踩出来的土路：按段记，只增不改 */
 export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')

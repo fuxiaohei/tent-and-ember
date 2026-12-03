@@ -3,7 +3,9 @@
  * 只做格式与校验,不碰 DOM;读写 localStorage 在 `game/saveStore`。
  */
 import type { BuildSite } from '@src/game/core/construction'
+import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { CaravanPostSpot } from '@src/game/world/schema'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { ExperienceState } from '@src/game/core/experience'
 import type { FishStock } from '@src/game/core/hex/fish'
@@ -35,8 +37,10 @@ export interface GameSave {
   readonly fish: readonly (readonly [string, FishStock])[]
   /** 已落下的建筑与工地 */
   readonly sites: readonly BuildSite[]
-  /** 商队出现点那格；旧档没有这个字段。没市场（或没挑到）是 `null` */
-  readonly caravanPost?: TileCoord | null
+  /** 商队出现点：旗标格 + 市场落下的时刻；0.2.7-2 的旧档只有格子，没市场是 `null` */
+  readonly caravanPost?: CaravanPostSpot | TileCoord | null
+  /** 当次来访的行程；空窗是 `null`，旧档没有这个字段 */
+  readonly caravanTrip?: CaravanTrip | null
   /** 土路 */
   readonly roads: readonly RoadLink[]
   /** 采集状态 */
@@ -87,6 +91,20 @@ function isArray(value: unknown): value is readonly unknown[] {
   return Array.isArray(value)
 }
 
+function isTileCoord(value: unknown): value is TileCoord {
+  return isRecord(value) && typeof value.col === 'number' && typeof value.row === 'number'
+}
+
+/** 出现点：老档只存格子，新档带 `coord` + `placedAt` */
+function isCaravanPostValue(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    isTileCoord(value) ||
+    (isRecord(value) && isTileCoord(value.coord) && typeof value.placedAt === 'number')
+  )
+}
+
 /** 粗校验:关键字段在且类型对;不逐字段修复 */
 function isGameSave(data: unknown): data is GameSave {
   if (!isRecord(data)) return false
@@ -115,10 +133,12 @@ function isGameSave(data: unknown): data is GameSave {
   }
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
-        (data.caravanPost === undefined ||
-          data.caravanPost === null ||
-          (isRecord(data.caravanPost) &&
-            typeof data.caravanPost.col === 'number' &&
-            typeof data.caravanPost.row === 'number'))
+        isCaravanPostValue(data.caravanPost) &&
+        (data.caravanTrip === undefined ||
+          data.caravanTrip === null ||
+          (isRecord(data.caravanTrip) &&
+            typeof data.caravanTrip.year === 'number' &&
+            typeof data.caravanTrip.startAt === 'number' &&
+            isArray(data.caravanTrip.route)))
     : false
 }

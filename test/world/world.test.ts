@@ -26,6 +26,7 @@ import {
 } from '@src/game/core/construction'
 import type { ExperienceState } from '@src/game/core/experience'
 import { hexDistance, localKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { roadPath } from '@src/game/core/hex/roads'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -358,20 +359,38 @@ describe('游戏世界', () => {
     world.tick()
     const blocked = world.view().sites.length === sitesAfter
 
-    // 存档带上（过一遍 JSON 校验也认）；把字段抹掉的旧档载入时按同一条规则补回同一个格
+    // 存档带上（过一遍 JSON 校验也认）；0.2.7-2 的旧档只有格子、或干脆没带，载入都能补回同一个格
     const saved = world.save()
     const roundTripped = parseSave(serializeSave(saved))
     const { caravanPost: _dropped, ...oldSave } = saved
     const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
+    const legacy = createGameWorld({ frame: GRID_FRAME, save: { ...oldSave, caravanPost: post } })
+    // 出现点到市场通一条土路；旧档把路段抹了，读档也会补回来
+    const linked = post !== null && roadPath(post, market, world.view().roads).length > 0
+    const stripped = createGameWorld({ frame: GRID_FRAME, save: { ...oldSave, roads: [] } })
+    const backfilledRoad =
+      post !== null && roadPath(post, market, stripped.view().roads).length > 0
     expect({
       picked: post !== null,
       onEdge:
         post !== null &&
         neighbors(post.col, post.row).some((next) => view.tiles.get(next)?.inside !== true),
       blocked,
+      linked,
+      backfilledRoad,
       saved: roundTripped?.caravanPost,
       backfilled: restored.view().caravanPost,
-    }).toEqual({ picked: true, onEdge: true, blocked: true, saved: post, backfilled: post })
+      legacyShape: legacy.view().caravanPost,
+    }).toEqual({
+      picked: true,
+      onEdge: true,
+      blocked: true,
+      linked: true,
+      backfilledRoad: true,
+      saved: expect.objectContaining({ coord: post }),
+      backfilled: post,
+      legacyShape: post,
+    })
   })
 
   it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {

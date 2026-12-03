@@ -41,6 +41,8 @@ import {
   type TileFrame,
 } from '@src/game/core/hex/coords'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
+import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
+import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
@@ -84,6 +86,7 @@ import {
 } from '@src/game/core/villagers'
 import {
   Carts,
+  Caravan,
   CaravanPost,
   Consumption,
   Experience,
@@ -100,6 +103,7 @@ import {
   Tiles,
   Time,
   Villagers,
+  type CaravanPostSpot,
   type ConsumptionState,
   type HostInputState,
   type StoreState,
@@ -165,6 +169,16 @@ export interface CartView {
   readonly returning: boolean
 }
 
+/** 商队行程的读数：场景按 `stage` + `progress` 摆队形，UI 按 `stage` 判气泡 */
+export interface CaravanView {
+  readonly stage: CaravanStage
+  readonly target: TileCoord
+  /** 路线：出现点 → 落脚格（含两端） */
+  readonly route: readonly TileCoord[]
+  /** 沿路线的行程进度 0~1：去程涨、回程落 */
+  readonly progress: number
+}
+
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
 export interface SiteView extends BuildSite {
   readonly stage: SiteStage
@@ -209,6 +223,8 @@ export interface WorldView {
   readonly sites: readonly SiteView[]
   /** 商队出现点那格旗标：市场落下时挑定，没市场是 `null` */
   readonly caravanPost: TileCoord | null
+  /** 当次来访：不在场是 `null`（空窗 / 没市场） */
+  readonly caravan: CaravanView | null
   /** 已经种下的莓果田：场景画田、地块卡读茬口 */
   readonly fields: readonly FarmFieldView[]
   /** 种植园预留的六格（含还没种的）：建筑不能再落上去 */
@@ -304,6 +320,25 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const restoredMarket = restoredSites.find((site) => site.building === 'market')?.coord ?? null
   const restoredPlantations = saved?.plantations ?? []
   const restoredFields = restoredPlantations.flatMap((farm) => farm.order)
+  /** 出现点记录：0.2.7-2 的旧档只有格子，补一个落成时刻；没带就照规则给有市场的档算一个 */
+  const restoredPost = ((): CaravanPostSpot | null => {
+    const savedPost = saved?.caravanPost
+    if (savedPost !== undefined && savedPost !== null && 'coord' in savedPost) return savedPost
+    if (savedPost !== undefined && savedPost !== null) {
+      return { coord: savedPost, placedAt: startSeconds }
+    }
+    if (restoredMarket === null) return null
+    const spot = caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)
+    return spot === null ? null : { coord: spot, placedAt: startSeconds }
+  })()
+  /** 老档的出现点还没通路：补一条直通市场的（已经通了 `roadTo` 交回空，旧路段不动） */
+  const restoredRoads =
+    restoredPost !== null && restoredMarket !== null
+      ? withLinks(
+          saved?.roads ?? [],
+          roadTo(restoredPost.coord, { roads: [], sites: [restoredMarket] }, tiles),
+        )
+      : (saved?.roads ?? [])
   const lastMealAt =
     Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
     VILLAGER_MEAL_SETTLE_GAME_SECONDS
@@ -315,15 +350,10 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
       [Sites, restoredSites],
-      // 商队出现点是后加的：旧档没带就照同一条规则给有市场的档补一个
-      [
-        CaravanPost,
-        saved?.caravanPost ??
-          (restoredMarket === null
-            ? null
-            : caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)),
-      ],
-      [Roads, saved?.roads ?? []],
+      [CaravanPost, restoredPost],
+      // 当次行程是后加的：旧档没带就让 `Game/UpdateCaravan` 按时刻重建
+      [Caravan, saved?.caravanTrip ?? null],
+      [Roads, restoredRoads],
       [Harvests, saved?.harvests ?? []],
       [Plantations, restoredPlantations],
       [Sawmills, saved?.sawmills ?? []],
@@ -467,6 +497,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     consumption: required(Consumption),
     experience: required(Experience).state,
     caravanPost: required(CaravanPost),
+    caravanTrip: required(Caravan),
     villagers: required(Villagers),
   })
 
@@ -491,6 +522,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const experience = required(Experience)
       const carts = required(Carts)
       const post = required(CaravanPost)
+      const caravanState = required(Caravan)
       const inputs = [
         time.seconds,
         time.speed,
@@ -509,6 +541,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         experience,
         carts,
         post,
+        caravanState,
       ]
       if (
         cached !== null &&
@@ -552,7 +585,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         tiles,
         props,
         fish,
-        caravanPost: post,
+        caravanPost: post?.coord ?? null,
+        caravan: (() => {
+          const visit = caravanState === null ? null : caravanVisitAt(time.seconds, caravanState)
+          return visit === null || caravanState === null
+            ? null
+            : { ...visit, target: caravanState.target, route: caravanState.route }
+        })(),
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
