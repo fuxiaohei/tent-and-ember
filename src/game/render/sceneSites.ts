@@ -139,10 +139,10 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const key = `${building}:${stage}`
     const hit = sharedParts.get(key)
     if (hit !== undefined) return hit
-    const built =
-      stage === 'construction'
-        ? BUILDINGS[building].construction()
-        : (BUILDINGS[building].foundation?.() ?? buildFoundationGeometry())
+    const build =
+      stage === 'construction' ? BUILDINGS[building].construction : BUILDINGS[building].foundation
+    // 没登记的那一态退回夯土台：只有建成态的建筑走到这里（商队出现点不进工地）
+    const built = build?.() ?? buildFoundationGeometry()
     sharedParts.set(key, built)
     return built
   }

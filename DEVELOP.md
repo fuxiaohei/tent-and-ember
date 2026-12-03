@@ -130,7 +130,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 - 居民与上班：营地与居住营地各住 `VILLAGERS_PER_HOME` 个（`BuildSpec.housing`），建成时 `Game/GrowPopulation` 按「地图种子 + 住址格」长出，id 顺延、名字全局不重（`core/villagers.ts`）；空位是住址周围走得过、没盖东西的邻格（`homeSpots`，按 `HomeSpots[]` 分组，人名单 / 建筑 / 格子表变了才重算）。闲逛 08:00~18:00（`villagersOutAt`，快照 `villagersOut`），工人出没按各自 `SiteView.workNow`；门口由 `homeDoor(home, building)` 给朝向，背门出、正门进，直线不穿帐篷。
   `Game/AssignJobs` 按 `idleVillagers` 取闲人、从住址走路网算 `arriveAt`（上班 `VILLAGER_WORK_WALK_MULTIPLIER` 2×），满员才写 `startedAt`，先到的藏进工地等（快照 `working`）；施工班不受作息约束。上班首段沿自家外圈（`homeRingWalk`）到路网。走位在 `render/sceneVillagers.ts`。
-- 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
+- 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`（站 / 走 / 趴三套姿态，趴姿是驻扎的驴）；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
 
 ### 素材与表现
 
@@ -140,6 +140,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   - 木材厂：`sawmill*`（精致帐篷 + 锯木台 / 木牌 / 原木堆 / 板堆），树比别家多
   - 仓库：`warehouse*`（大号工作帐篷 + 货箱 / 木桶 / 麻袋）；1 岗位、自己存 1000 点，工人白天在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗
   - 市场：`market*`（小货摊 / 招牌小旗 / 火堆 / 果箱与藤筐）
+  - 商队出现点：`caravanPost*`（旗杆 + 琥珀黄旗 / 小石堆与标石），只有建成态，不进可放置列表
   - 采石场：`quarry*`（石料垛 / 待劈岩块 / 碎石）
   - 渔场：`fishery*`（湖上木台 + 帐篷 / 渔网架 / 晒鱼架 / 鱼箱），地基 `fisheryFoundationModel`
   - 熏鱼坊：`smokehouse*`（熏炉 / 熏鱼架 / 烧鱼堆 / 鱼箱与陶罐），烟在 `parts/smokeModel`（鱼是 `parts/fishModel`）+ `render/buildingMount.stepSmoke`（游戏跟 `paused`，素材页 `smoke=play|stop`）
@@ -147,7 +148,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   - 种植园：`plantation*`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果），田不在这一格
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 八档，加一档只加一行。
 - 田地素材：布局 `models/fields/berryStyle.ts`，造型 `berryModel.ts` 四茬（播种 / 成长 / 结果 / 收获完），登记 `registry.ts`；`crop` 开关在素材页，作物吃 `swayMaterial.ts` 的 `CROP_WIND`；四茬只重建本体与阴影。
-- 村民素材：衣着 `villagerRecipe.ts`（种子 → 行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（按骨头分组）、工具 `villagerTool.ts`、推车 `villagerCart.ts`；商队 `caravanModel.ts`，驮驴 `donkeyModel.ts` + `donkeyLoad.ts`。
+- 村民素材：衣着 `villagerRecipe.ts`（种子 → 行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（按骨头分组）、工具 `villagerTool.ts`、推车 `villagerCart.ts`；商队 `caravanModel.ts`（休息 / 走动 / 驻扎：帐篷 + 火堆 + 趴着的驴），驮驴 `donkeyModel.ts` + `donkeyLoad.ts`。
 - 建造动画：抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（`render/confetti.ts`，暂停也播完）；触发在 `applySites` 的 diff 里，进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 素材样张 / 取景：1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`，视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。

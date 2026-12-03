@@ -1,14 +1,26 @@
 /**
- * 商队一格：2 人 + 3 头驮驴的站位（休息聚拢 / 走动斜纵队）与一根牵绳。
+ * 商队一格：2 人 + 3 头驮驴的站位（休息聚拢 / 走动斜纵队）与一根牵绳；
+ * 驻扎是过夜的那一格 —— 一顶行帐 + 一堆火 + 两头趴着歇的驴。
  *
  * 人与驴各带自己的骨架数据，动作在 render 侧（`villagerMount` / `donkeyMount`）；
  * 牵绳是静几何（两端点按绑定姿态烤死，走动绷直、休息垂落），
  * 驴端落在 `donkeyModel` 的 `halterPoint`（啃草的驴按啃草姿态的落点）。
+ * 驻扎的帐篷与火堆是建成态的件（火焰 / 门洞暖光 / 光池），挂载走 `mountFinishedBuilding`。
  */
 import type { BufferGeometry } from 'three/webgpu'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
-import { PALETTE } from '@src/game/models/kit/palette'
+import { GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam } from '@src/game/models/kit/primitives'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { pushFireplace, type CampFireSpot } from '@src/game/models/buildings/campModel'
+import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import {
+  pushTent,
+  pushTentGlow,
+  tentSwayRanges,
+  type TentShape,
+} from '@src/game/models/parts/tentModel'
+import type { FinishedBuilding } from '@src/game/models/types'
 import {
   donkeyRecipe,
   halterPoint,
@@ -34,6 +46,8 @@ export interface CaravanDonkey {
   readonly grazing: boolean
   /** 货里插小旗的那头（领队） */
   readonly pennant: boolean
+  /** 这一格的驴画多大；不写 = 原大 */
+  readonly scale?: number
 }
 
 export interface CaravanSetup {
@@ -107,11 +121,11 @@ function ropeGeometry(hand: Vec3, halter: Vec3, sag: number): BufferGeometry {
 }
 
 /**
- * 一格商队：休息（idle）聚拢散站、领队驴啃草；走动（walk）斜纵队、牵绳绷直。
+ * 一格商队：休息（rest）聚拢散站、领队驴啃草；走动（walk）斜纵队、牵绳绷直。
  * 人用既有的行头种子，驴的毛色货配由驴种子定，领队带小旗与牵绳。
  */
-export function buildCaravan(action: 'idle' | 'walk'): CaravanSetup {
-  const spots = action === 'walk' ? WALK : REST
+export function buildCaravan(setup: 'rest' | 'walk'): CaravanSetup {
+  const spots = setup === 'walk' ? WALK : REST
   const people: CaravanPerson[] = PEOPLE_SEEDS.map((seed, index) => ({
     seed,
     spot: spots[index === 0 ? 0 : 3]!,
@@ -119,7 +133,7 @@ export function buildCaravan(action: 'idle' | 'walk'): CaravanSetup {
   const donkeys: CaravanDonkey[] = DONKEY_SEEDS.map((seed, index) => ({
     recipe: donkeyRecipe(seed),
     spot: spots[index + 1]!,
-    grazing: action === 'idle' && index === 0,
+    grazing: setup === 'rest' && index === 0,
     pennant: index === 0,
   }))
   const leader = donkeys[0]!
@@ -128,6 +142,83 @@ export function buildCaravan(action: 'idle' | 'walk'): CaravanSetup {
   return {
     people,
     donkeys,
-    rope: ropeGeometry(hand, halter, action === 'walk' ? 0.03 : 0.08),
+    rope: ropeGeometry(hand, halter, setup === 'walk' ? 0.03 : 0.08),
+  }
+}
+
+/** 驻扎的一格：帐篷 + 火堆的建成态件，与趴着歇的两头驴（人进帐睡了，外面只有牲口） */
+export interface CaravanCamp {
+  readonly site: FinishedBuilding
+  /** 趴着歇的两头驴：领队带小旗，没有牵绳 */
+  readonly donkeys: readonly CaravanDonkey[]
+}
+
+/** 行帐：干活档的小帐（带补丁），门朝火堆；比市场主帐小一圈，别压过驴 */
+const CAMP_TENT: TentShape = {
+  x: 0.12,
+  z: -0.44,
+  radius: 0.26,
+  height: 0.58,
+  sides: 10,
+  poles: 5,
+}
+
+/** 火堆：帐篷门前，驴围在两侧 */
+const CAMP_FIRE: CampFireSpot = { x: 0, z: 0.24, baseY: 0.06 }
+
+/** 趴着的两头驴：左右对卧、头朝着当中；比路上的小一号，一格才不挤 */
+const CAMP_DONKEY_SCALE = 0.8
+const CAMP_DONKEYS: readonly CaravanSpot[] = [
+  { x: -0.5, z: 0.28, yaw: 2.3 },
+  { x: 0.5, z: 0.28, yaw: -2.3 },
+]
+
+/** 过夜的驻扎：一顶行帐 + 一堆火 + 两头趴着的驴，位置都以格心为原点 */
+export function buildCaravanCamp(): CaravanCamp {
+  const bodyPositions: number[] = []
+  const bodyColors: number[] = []
+  const tentSway = pushTent(bodyPositions, bodyColors, CAMP_TENT, 'work1')
+  pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
+
+  const flamePositions: number[] = []
+  const flameColors: number[] = []
+  pushFlame(flamePositions, flameColors)
+
+  const glowPositions: number[] = []
+  const glowColors: number[] = []
+  pushGlow(glowPositions, glowColors, CAMP_FIRE.x, CAMP_FIRE.z, 0.6, GLOW_Y)
+
+  const doorGlowPositions: number[] = []
+  const doorGlowColors: number[] = []
+  pushTentGlow(doorGlowPositions, doorGlowColors, CAMP_TENT, tentSway, { floorY: GLOW_Y })
+
+  const shadowPositions: number[] = []
+  pushSoftShadow(shadowPositions, [
+    { x: CAMP_TENT.x, z: CAMP_TENT.z, radius: 1 },
+    { x: CAMP_FIRE.x, z: CAMP_FIRE.z, radius: 0.5 },
+  ])
+
+  return {
+    site: {
+      parts: {
+        body: buildingGeometryOf(bodyPositions, bodyColors, 'caravan-camp-body', [
+          ...tentSwayRanges(tentSway, CAMP_TENT),
+        ]),
+        shadow: buildingGeometryOf(shadowPositions, [], 'caravan-camp-shadow'),
+        doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'caravan-camp-door-glow'),
+        flame: buildingGeometryOf(flamePositions, flameColors, 'caravan-camp-flame'),
+        flameAt: { x: CAMP_FIRE.x, y: CAMP_FIRE.baseY, z: CAMP_FIRE.z },
+        glow: buildingGeometryOf(glowPositions, glowColors, 'caravan-camp-glow'),
+      },
+      flags: [],
+      trees: [],
+    },
+    donkeys: DONKEY_SEEDS.map((seed, index) => ({
+      recipe: donkeyRecipe(seed),
+      spot: CAMP_DONKEYS[index]!,
+      grazing: false,
+      pennant: index === 0,
+      scale: CAMP_DONKEY_SCALE,
+    })),
   }
 }

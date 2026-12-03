@@ -136,7 +136,9 @@ export function AssetsView() {
 
   /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑标脚下地形，村民标人数 */
   const metaOf = (specimen: AssetSpecimen): string => {
-    if (specimen.kind === 'caravan') return strings.assets.caravanCrew
+    if (specimen.kind === 'caravan') {
+      return specimen.setup === 'camp' ? strings.assets.caravanCampCrew : strings.assets.caravanCrew
+    }
     if (specimen.kind === 'villager') return strings.assets.villagerCrowd(specimen.seeds.length)
     return specimen.kind === 'ground'
       ? `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`
@@ -309,8 +311,8 @@ export function AssetsView() {
           >
             {night() ? <IconSun size={16} /> : <IconMoon size={16} />}
           </button>
-          {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现 */}
-          <Show when={current().kind === 'building'}>
+          {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现，只有一档的（商队出现点）不给开关 */}
+          <Show when={current().kind === 'building' && stageList().length > 1}>
             <div class="assets_stage" role="group" aria-label={strings.assets.stage.label}>
               <For each={stageList()}>
                 {(value) => {

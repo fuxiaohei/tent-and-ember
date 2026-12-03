@@ -387,6 +387,7 @@ export const en = {
       sawmill: 'Sawmill',
       warehouse: 'Warehouse',
       market: 'Market',
+      'caravan-post': 'Caravan post',
       quarry: 'Quarry',
       fishery: 'Fishery',
       smokehouse: 'Smokehouse',
@@ -409,11 +410,14 @@ export const en = {
       'villagers-build': 'Building',
       'villagers-caravan-rest': 'Caravan resting',
       'villagers-caravan-walk': 'Caravan walking',
+      'villagers-caravan-camp': 'Caravan camp',
     } satisfies Record<VillagerId | CaravanId, string>,
     /** 村民样张副行：一格里站了几个人 */
     villagerCrowd: (count: number) => (count === 1 ? '1 villager' : `${count} villagers`),
     /** 商队样张副行：几头驴、几个人 */
     caravanCrew: '2 donkeys, 2 villagers',
+    /** 驻扎样张副行：一顶帐、一堆火、几头驴 */
+    caravanCampCrew: '1 tent, 1 campfire, 2 donkeys',
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,

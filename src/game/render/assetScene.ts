@@ -41,7 +41,8 @@ import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
 import { buildVillagerCart } from '@src/game/models/villager/villagerCart'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
-import { buildCaravan } from '@src/game/models/villager/caravanModel'
+import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/caravanModel'
+import type { VillagerAction } from '@src/game/core/villagerAction'
 import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
 import {
   createVillagerBodyMaterial,
@@ -403,8 +404,9 @@ export async function createAssetPanel(
 
     if (specimen.kind === 'building') {
       const models = BUILDINGS[specimen.id]
-      // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光
-      if (stage === 'construction') {
+      // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光；
+      // 没有建造态的建筑（商队出现点）落去画地基那档
+      if (stage === 'construction' && models.construction !== undefined) {
         mountBuildingParts(group, models.construction(), buildingMaterials, { track: adopt })
         return
       }
@@ -471,8 +473,33 @@ export async function createAssetPanel(
     }
 
     if (specimen.kind === 'caravan') {
+      // 驻扎：帐篷 + 火堆（建成态的件，火焰 / 光晕每帧照常动）+ 两头趴着的驴，没有牵绳
+      if (specimen.setup === 'camp') {
+        const site = buildCaravanCamp()
+        camp = mountFinishedBuilding(
+          group,
+          site.site,
+          buildingMaterials,
+          flagMaterial,
+          campHaloMaterial,
+          { track: adopt },
+        )
+        lit = site.site.parts.glow !== undefined
+        donkeys = site.donkeys.map((donkey) =>
+          mountDonkey(
+            group,
+            buildDonkeyGeometry(donkey.recipe, donkey.pennant),
+            villagerBodyMaterial,
+            buildingMaterials.shadow,
+            { track: adopt, x: donkey.spot.x, z: donkey.spot.z, yaw: donkey.spot.yaw, lying: true, scale: donkey.scale },
+          ),
+        )
+        animates = true
+        return
+      }
       // 人、驴、牵绳：牵绳是静几何（两端点烤死在绑定姿态），混在身体材质里画
-      const caravan = buildCaravan(specimen.action === 'walk' ? 'walk' : 'idle')
+      const action: VillagerAction = specimen.setup === 'walk' ? 'walk' : 'idle'
+      const caravan = buildCaravan(specimen.setup)
       villagers = caravan.people.map((person) =>
         mountVillager(
           group,
@@ -484,7 +511,7 @@ export async function createAssetPanel(
             x: person.spot.x,
             z: person.spot.z,
             yaw: person.spot.yaw,
-            action: specimen.action,
+            action,
           },
         ),
       )
@@ -499,8 +526,9 @@ export async function createAssetPanel(
             x: donkey.spot.x,
             z: donkey.spot.z,
             yaw: donkey.spot.yaw,
-            action: specimen.action,
+            action,
             grazing: donkey.grazing,
+            scale: donkey.scale,
           },
         ),
       )

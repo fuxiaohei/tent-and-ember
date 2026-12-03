@@ -2,8 +2,9 @@
  * 驮驴的挂载与动作：骨架数据（`donkeyModel.ts` 的 DONKEY_BONES）→ 一棵关节树，
  * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走（套路同 `villagerMount.ts`）。
  *
- * 两个动作（待机 / 走路）每帧直接写在关节旋转上，不用动画剪辑；
- * 动作词表与村民共用（休息 = idle、走动 = walk），待机再分站姿与啃草（`grazing`）。
+ * 三个姿态（待机 / 走路 / 趴着歇）每帧直接写在关节旋转上，不用动画剪辑；
+ * 走 / 站用村民的词表（休息 = idle、走动 = walk），趴着是驴自己的（驻扎的驴），
+ * 待机再分站姿与啃草（`grazing`）。
  * 啃草的转角与 `donkeyModel` 的 `halterPoint` 同源，牵绳的驴端才对得上。
  */
 import {
@@ -31,6 +32,10 @@ export interface DonkeyMountOptions {
   readonly action?: VillagerAction
   /** 待机时低头啃草（休息的领队） */
   readonly grazing?: boolean
+  /** 趴着歇（驻扎的驴）：身子贴地、四蹄折在身下 */
+  readonly lying?: boolean
+  /** 整头驴画多大（驻扎的驴小一号）；不写 = 原大 */
+  readonly scale?: number
 }
 
 export interface MountedDonkey {
@@ -39,6 +44,9 @@ export interface MountedDonkey {
   /** 换动作：摆姿表下一帧就换，不留上一套的残留 */
   setAction(action: VillagerAction): void
 }
+
+/** 趴着：身子从站着的 0.365 贴到 0.14，四蹄折在身下 */
+const LIE_DROP = 0.225
 
 export function mountDonkey(
   group: Group,
@@ -53,6 +61,7 @@ export function mountDonkey(
   const root = new Object3D()
   root.position.set(options.x ?? 0, 0, options.z ?? 0)
   root.rotation.y = options.yaw ?? 0
+  root.scale.setScalar(options.scale ?? 1)
   group.add(root)
 
   // 关节树：父骨先建，位置 = 绑定姿态的关节位置
@@ -106,6 +115,7 @@ export function mountDonkey(
   const bodyY = bindY.get('body')!
   let action = options.action ?? 'idle'
   const grazing = options.grazing ?? false
+  const lying = options.lying ?? false
 
   return {
     setAction(next: VillagerAction): void {
@@ -136,6 +146,31 @@ export function mountDonkey(
         tail.rotation.z = Math.sin(seconds * 2.1 + 1) * 0.1
         earL.rotation.x = -0.12 + stride * 0.05
         earR.rotation.x = -0.12 + stride * 0.05
+        return
+      }
+
+      if (lying) {
+        // 趴着歇：身子贴地、四蹄折在身下，呼吸慢，耳尾半天才动一下
+        bodyJoint.position.y = bodyY - LIE_DROP + Math.sin(seconds * 1.1) * 0.003
+        bodyJoint.rotation.x = -0.04
+        // 前腿膝盖撑地、蹄子折回腹下；后腿折到腹下、蹄子朝后
+        legFL.rotation.x = -1.35
+        legFR.rotation.x = -1.3
+        shinFL.rotation.x = 2.85
+        shinFR.rotation.x = 2.8
+        legBL.rotation.x = 1.35
+        legBR.rotation.x = 1.4
+        shinBL.rotation.x = -2.85
+        shinBR.rotation.x = -2.9
+        neck.rotation.x = 0.06 + Math.sin(seconds * 0.32) * 0.035
+        head.rotation.x = 0.15 + Math.sin(seconds * 0.4) * 0.04
+        head.rotation.y = Math.sin(seconds * 0.26 + 1.1) * 0.2
+        tail.rotation.x = Math.sin(seconds * 0.5) * 0.12
+        tail.rotation.z = Math.sin(seconds * 0.4 + 2) * 0.1
+        earL.rotation.x = -0.3 + Math.sin(seconds * 0.42) * 0.08
+        earR.rotation.x = -0.3 + Math.sin(seconds * 0.42 + 1.7) * 0.08
+        earL.rotation.z = 0.3
+        earR.rotation.z = -0.3
         return
       }
 

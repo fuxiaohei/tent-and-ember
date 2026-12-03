@@ -20,6 +20,7 @@ import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampMo
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
 import { buildMarketGeometry } from '@src/game/models/buildings/marketModel'
 import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteModel'
+import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPostModel'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
 import { buildSawmillGeometry } from '@src/game/models/buildings/sawmillModel'
@@ -38,8 +39,8 @@ export interface BuildingModels {
   readonly foundation?: () => BuildingParts
   /** 建成：本体 / 阴影 / 暖光 / 火 + 旗 + 栏内的树 */
   readonly finished: () => FinishedBuilding
-  /** 建造中：只有本体与阴影（夜里这座工地就是全暗的） */
-  readonly construction: () => BuildingParts
+  /** 建造中：只有本体与阴影（夜里这座工地就是全暗的）；只有建成态的建筑不登记（如商队出现点） */
+  readonly construction?: () => BuildingParts
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingModels> = {
@@ -65,6 +66,9 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   market: {
     finished: buildMarketGeometry,
     construction: buildMarketSiteGeometry,
+  },
+  'caravan-post': {
+    finished: buildCaravanPostGeometry,
   },
   quarry: {
     finished: buildQuarryGeometry,

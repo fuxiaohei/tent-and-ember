@@ -7,7 +7,7 @@
  *
  * 位置与体量都由调用方给的 `FlagpoleShape` 决定，画法只有一份。
  */
-import { Float32BufferAttribute } from 'three/webgpu'
+import { Float32BufferAttribute, type Color } from 'three/webgpu'
 import { quadSide } from '@src/game/models/kit/light'
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushCone, pushStoneFoot } from '@src/game/models/kit/primitives'
@@ -138,7 +138,14 @@ export function pushFlagpoleSite(
  * 两段交替深浅。段数多了，飘起来才是一条软带子而不是几块硬纸片。
  * 旗面多高按 `length` 定：短杆上挂小旗，长杆上挂大旗，比例不变。
  */
-function pushFlag(positions: number[], colors: number[], pole: FlagpoleShape, flex: number[]): void {
+function pushFlag(
+  positions: number[],
+  colors: number[],
+  pole: FlagpoleShape,
+  flex: number[],
+  deep: Color,
+  light: Color,
+): void {
   const segments = 8
   const top = pole.height - 0.04
   const bottom = top - pole.length * 0.68
@@ -152,7 +159,7 @@ function pushFlag(positions: number[], colors: number[], pole: FlagpoleShape, fl
     const topB = top + (tipY - top) * t1
     const bottomA = bottom + (tipY - bottom) * t0
     const bottomB = bottom + (tipY - bottom) * t1
-    const color = index % 2 === 0 ? C.flag : C.flagLight
+    const color = index % 2 === 0 ? deep : light
     const topLeft: Vec3 = [xa, topA, 0]
     const topRight: Vec3 = [xb, topB, 0]
     const bottomRight: Vec3 = [xb, bottomB, 0]
@@ -166,12 +173,16 @@ function pushFlag(positions: number[], colors: number[], pole: FlagpoleShape, fl
   }
 }
 
-/** 建一面旗：八段旗面 + `flagFlex` 属性，交给旗面材质逐段摆动 */
-export function buildFlagGeometry(pole: FlagpoleShape): FlagGeometry {
+/** 建一面旗：八段旗面 + `flagFlex` 属性，交给旗面材质逐段摆动；旗面两段交替深浅，缺省是旗红 */
+export function buildFlagGeometry(
+  pole: FlagpoleShape,
+  deep: Color = C.flag,
+  light: Color = C.flagLight,
+): FlagGeometry {
   const positions: number[] = []
   const colors: number[] = []
   const flex: number[] = []
-  pushFlag(positions, colors, pole, flex)
+  pushFlag(positions, colors, pole, flex, deep, light)
   const geometry = buildingGeometryOf(positions, colors, 'flag')
   geometry.setAttribute('flagFlex', new Float32BufferAttribute(flex, 1))
   return { geometry, yaw: pole.yaw, anchor: { x: pole.x, z: pole.z } }

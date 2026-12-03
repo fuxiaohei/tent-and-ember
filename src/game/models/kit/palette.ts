@@ -28,6 +28,8 @@ export const PALETTE = {
   flagLight: new Color('#cc6d50'),
   /** 商队的小旗：琥珀黄，与默认旗红不同源 */
   pennant: new Color('#e0a63c'),
+  /** 琥珀黄的浅一档：旗面两段交替用 */
+  pennantLight: new Color('#eec47c'),
   rope: new Color('#8a7350'),
   /** 桶里那点水：比湖面深两档，木桶边上才读得出是水 */
   water: new Color('#7aa8b4'),

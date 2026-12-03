@@ -58,6 +58,7 @@ export type BuildingId =
   | 'sawmill'
   | 'warehouse'
   | 'market'
+  | 'caravan-post'
   | 'quarry'
   | 'fishery'
   | 'smokehouse'
@@ -122,15 +123,18 @@ export interface VillagerSpecimen {
   readonly seeds: readonly number[]
 }
 
-/** 商队样张：人牵驮驴，休息 / 走动两样张 */
-export type CaravanId = 'villagers-caravan-rest' | 'villagers-caravan-walk'
+/** 商队样张：人牵驮驴的休息 / 走动各一张，再加过夜的驻扎一张 */
+export type CaravanId =
+  | 'villagers-caravan-rest'
+  | 'villagers-caravan-walk'
+  | 'villagers-caravan-camp'
 
 export interface CaravanSpecimen {
   readonly kind: 'caravan'
   readonly id: CaravanId
   readonly terrain: Terrain
-  /** 这队一起做哪个动作：休息 = idle、走动 = walk（词表与村民共用） */
-  readonly action: VillagerAction
+  /** 这一格怎么布置：休息 / 走动是人驴在路上，驻扎是帐篷 + 火堆 + 趴着的驴 */
+  readonly setup: 'rest' | 'walk' | 'camp'
 }
 
 /** 素材页能展示的任何一件：地面元素、建筑、田地、村民与商队 */
@@ -233,6 +237,8 @@ const BUILDING_SHEET = {
   sawmill: { terrain: 'meadow' },
   warehouse: { terrain: 'meadow' },
   market: { terrain: 'grass' },
+  // 商队出现点只有建成态：一杆旗立在那儿，没有工地阶段
+  'caravan-post': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },
@@ -283,14 +289,10 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
     { kind: 'villager', id: 'villagers-fish', terrain: 'gravel', action: 'fish', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-harvest', terrain: 'meadow', action: 'harvest', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-build', terrain: 'grass', action: 'build', seeds: VILLAGER_SEEDS },
-    // 商队殿后：人牵驮驴，休息 / 走动各一张
-    {
-      kind: 'caravan',
-      id: 'villagers-caravan-rest',
-      terrain: 'grass',
-      action: 'idle',
-    },
-    { kind: 'caravan', id: 'villagers-caravan-walk', terrain: 'grass', action: 'walk' },
+    // 商队殿后：人牵驮驴，休息 / 走动各一张，驻扎是过夜的那一格
+    { kind: 'caravan', id: 'villagers-caravan-rest', terrain: 'grass', setup: 'rest' },
+    { kind: 'caravan', id: 'villagers-caravan-walk', terrain: 'grass', setup: 'walk' },
+    { kind: 'caravan', id: 'villagers-caravan-camp', terrain: 'grass', setup: 'camp' },
   ]
 }
 
