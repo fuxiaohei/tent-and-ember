@@ -43,7 +43,8 @@ export const updateCaravan = System(
     }
     const post = resources.caravanPost.get()
     if (post === null) return
-    const market = resources.sites.get().find((site) => site.building === 'market')
+    const sites = resources.sites.get()
+    const market = sites.find((site) => site.building === 'market')
     if (market === undefined) return
     const year = calendarAt(now).year
     const startAt = caravanStartAt(year, post.placedAt)
@@ -51,13 +52,18 @@ export const updateCaravan = System(
     // 今年的行程建过就不再动：落脚格与路线定死，砍树采石都不改道
     const current = resources.caravan.get()
     if (current !== null && current.year === year) return
-    // 田可能长到市场六邻里（工地与附属格进不来），落脚格不能落在田上
+    // 田可能长到市场六邻里；二环还可能碰到工地或旗标，都不落脚
+    const taken = [
+      ...resources.plantations.get().flatMap((farm) => farm.order),
+      post.coord,
+    ]
     const target = caravanRestTileOf(
       market.coord,
       resources.tiles.get(),
       resources.grid.get().seed,
       year,
-      resources.plantations.get().flatMap((farm) => farm.order),
+      taken,
+      sites,
     )
     if (target === null) return
     const route = shortestWalk(post.coord, [target], resources.tiles.get())

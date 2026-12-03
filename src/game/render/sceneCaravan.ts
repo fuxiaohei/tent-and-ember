@@ -13,7 +13,7 @@ import {
   type Scene,
 } from 'three/webgpu'
 import type { TileCoord } from '@src/game/core/hex/coords'
-import { caravanSpotOf } from '@src/game/core/caravan'
+import { caravanSpotOf, type CaravanStage } from '@src/game/core/caravan'
 import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
 import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/caravanModel'
 import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
@@ -41,7 +41,7 @@ const DAY_FLAME = new Color('#ffffff')
 
 /** 世界送进来的行程读数：阶段 / 路线 / 进度（与 `WorldView.caravan` 同构） */
 export interface CaravanOnIsland {
-  readonly stage: 'walking' | 'resting' | 'camped' | 'returning'
+  readonly stage: CaravanStage
   readonly route: readonly TileCoord[]
   readonly progress: number
 }

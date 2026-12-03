@@ -21,6 +21,7 @@ import {
 import { pickWoodSource, stepTimber } from '@src/game/core/sawmill'
 import { isFrozenSeason } from '@src/game/core/season'
 import {
+  Caravan,
   CaravanPost,
   Fish,
   Grid,
@@ -64,6 +65,7 @@ export const growPlantations = System(
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
+      caravan: readResource(Caravan),
       caravanPost: readResource(CaravanPost),
       plantations: writeResource(Plantations),
     },
@@ -81,6 +83,9 @@ export const growPlantations = System(
     for (const farm of farms) {
       for (const coord of farm.order) claimed.add(tileKey(coord))
     }
+    // 商队正在用的落脚格不再给新建的种植园占
+    const caravan = resources.caravan.get()
+    if (caravan !== null) claimed.add(tileKey(caravan.target))
     for (const site of sites) {
       if (site.building !== 'plantation' || stageAt(site, now) !== 'finished') continue
       const index = next.findIndex((farm) => sameCoord(farm.coord, site.coord))

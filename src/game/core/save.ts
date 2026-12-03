@@ -139,6 +139,8 @@ function isGameSave(data: unknown): data is GameSave {
           (isRecord(data.caravanTrip) &&
             typeof data.caravanTrip.year === 'number' &&
             typeof data.caravanTrip.startAt === 'number' &&
-            isArray(data.caravanTrip.route)))
+            isTileCoord(data.caravanTrip.target) &&
+            isArray(data.caravanTrip.route) &&
+            data.caravanTrip.route.every(isTileCoord)))
     : false
 }

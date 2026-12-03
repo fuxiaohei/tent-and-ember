@@ -15,6 +15,7 @@ import {
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
 } from '@src/game/core/balance'
+import { siteCovers } from '@src/game/core/construction'
 import { calendarAt } from '@src/game/core/gameTime'
 import {
   neighbors,
@@ -119,7 +120,8 @@ export function caravanVisitAt(
 /**
  * 落脚格：市场六邻里走得过、没被占的一格，按「地图种子 + 年份」抽 —— 同一年永远同一格，
  * 年年可以不同。六邻都站不下就退二环；二环也没有就回 `null`（今年在市场边上没处落脚）。
- * `taken` 是站着东西的格（田）：市场六邻本来不许盖建筑，田却可能长过来。
+ * `taken` 是站着东西的格（田 / 旗标），`sites` 是工地（含附属格）：六邻本来不许盖建筑，
+ * 田却可能长过来，退二环时工地也会进候选。
  */
 export function caravanRestTileOf(
   market: TileCoord,
@@ -127,6 +129,7 @@ export function caravanRestTileOf(
   seed: number,
   year: number,
   taken: readonly TileCoord[] = [],
+  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[] = [],
 ): TileCoord | null {
   /** 距离恰为 distance 的一圈格子（BFS 第 N 层），按行 / 列序排 */
   const ring = (distance: number): TileCoord[] => {
@@ -148,7 +151,10 @@ export function caravanRestTileOf(
   }
   const eligible = (distance: number): TileCoord[] =>
     ring(distance).filter(
-      (coord) => isWalkable(tiles.get(coord)) && !taken.some((field) => sameCoord(field, coord)),
+      (coord) =>
+        isWalkable(tiles.get(coord)) &&
+        !siteCovers(sites, coord) &&
+        !taken.some((field) => sameCoord(field, coord)),
     )
   const near = eligible(1)
   const candidates = near.length > 0 ? near : eligible(2)

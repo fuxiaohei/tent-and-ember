@@ -6,7 +6,9 @@ import {
 } from '@src/game/core/caravan'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { sameCoord } from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import { parseSave, serializeSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'
 
@@ -90,19 +92,31 @@ describe('商队来访（世界）', () => {
     })
   })
 
-  it('读档落在行程中间：落脚格 / 路线不换，阶段跟时刻走', () => {
+  it('读档落在行程中间：存档走一遍 JSON，时刻 / 落脚格 / 路线不换，位置按时刻推', () => {
     const world = town(gameSecondsOf(1, 'spring', 1, 8))
     advanceTo(world, gameSecondsOf(1, 'spring', 2, 10) + 300)
     const trip = tripOf(world)
     const walk = (trip.route.length - 1) * CARAVAN_TILE_GAME_SECONDS
     advanceTo(world, Math.max(trip.startAt + walk, gameSecondsOf(1, 'spring', 2, 18)) + 60)
-    const restored = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    const before = world.view().caravan
+    const saved = parseSave(serializeSave(world.save()))!
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
     const after = tripOf(restored)
+    const afterView = restored.view().caravan
     expect({
-      sameTrip: after.target === trip.target && after.route.length === trip.route.length,
-      stillCamped: restored.view().caravan?.stage === 'camped',
-      // 16:00 起身那刻气泡就该收（阶段离开歇脚 / 扎营两段）
-      bubbleOn: restored.view().caravan?.stage !== 'returning',
-    }).toEqual({ sameTrip: true, stillCamped: true, bubbleOn: true })
+      sameStartAt: after.startAt === trip.startAt,
+      sameTarget: sameCoord(after.target, trip.target),
+      sameRoute: JSON.stringify(after.route) === JSON.stringify(trip.route),
+      sameStage: afterView?.stage === before?.stage,
+      sameProgress: afterView?.progress === before?.progress,
+      camped: afterView?.stage === 'camped',
+    }).toEqual({
+      sameStartAt: true,
+      sameTarget: true,
+      sameRoute: true,
+      sameStage: true,
+      sameProgress: true,
+      camped: true,
+    })
   })
 })

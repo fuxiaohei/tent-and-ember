@@ -172,6 +172,33 @@ describe('商队年度行程', () => {
     expect(Math.max(Math.abs(spot.col), Math.abs(spot.row))).toBe(2)
   })
 
+  it('落脚格：二环的工地 / 附属格与旗标也不落', () => {
+    const flooded = mapOf([
+      [{ col: 0, row: 0 }, FLAT],
+      [{ col: 1, row: 0 }, LAKE],
+      [{ col: -1, row: 0 }, LAKE],
+      [{ col: 0, row: 1 }, LAKE],
+      [{ col: 0, row: -1 }, LAKE],
+      [{ col: 1, row: -1 }, LAKE],
+      [{ col: -1, row: 1 }, LAKE],
+      [{ col: 2, row: 0 }, FLAT],
+      [{ col: -2, row: 0 }, FLAT],
+    ])
+    // 二环两个候选是同座工地的两格：都跳过
+    expect(
+      caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [], [
+        { coord: { col: 2, row: 0 }, annex: { col: -2, row: 0 } },
+      ]),
+    ).toBeNull()
+    // 二环只有两格，都被旗标 / 田占着：没有落脚格
+    expect(
+      caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [
+        { col: 2, row: 0 },
+        { col: -2, row: 0 },
+      ]),
+    ).toBeNull()
+  })
+
   it('位置插值：沿格心连线走，回程反着走', () => {
     const route = [{ col: 0, row: 0 }, { col: 1, row: 0 }, { col: 2, row: 0 }]
     expect({
