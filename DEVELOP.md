@@ -39,7 +39,8 @@ src/
     │                           weather / resources / trend / consumption / experience /
     │                           construction / villagers / villagerAction / farm / sawmill /
     │                           save / seed / mapName
-    ├── world/                  世界状态：schema（资源登记）/ systems（系统与顺序）/
+    ├── world/                  世界状态：schema（资源登记）/ systems/（系统与顺序：
+    │                           build / population / production / logistics / consumption）/
     │                           gameWorld（快照 / 存档）
     ├── models/                 几何与摆位（只产数据）：types / layers / README
     │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry

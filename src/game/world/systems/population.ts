@@ -1,0 +1,166 @@
+/**
+ * 人口与派工：住址建成后长人，再按岗位空缺把人分到工地。
+ */
+import { System, readResource, writeResource } from '@src/ecs'
+import {
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
+import { housingOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
+import { sameCoord } from '@src/game/core/hex/coords'
+import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
+import {
+  Carts,
+  Grid,
+  Harvests,
+  Roads,
+  Sites,
+  Tiles,
+  Time,
+  Villagers,
+} from '@src/game/world/schema'
+
+
+/**
+ * 人口：营地 / 居住营地一建成，就按「地图种子 + 住址格」长出这一批人。
+ * 判重看住址格，所以同一座住址只长一次；工作地以后由岗位系统改。
+ */
+export const growPopulation = System(
+  'Game/GrowPopulation',
+  {
+    resources: {
+      sites: readResource(Sites),
+      time: readResource(Time),
+      grid: readResource(Grid),
+      villagers: writeResource(Villagers),
+    },
+  },
+  ({ resources }) => {
+    const villagers = resources.villagers.get()
+    const now = resources.time.get().seconds
+    const grown: Villager[] = []
+    let nextId = villagers.length
+    for (const site of resources.sites.get()) {
+      const housing = housingOf(site.building)
+      if (housing === 0 || stageAt(site, now) !== 'finished') continue
+      if (villagers.some((villager) => sameCoord(villager.home, site.coord))) continue
+      grown.push(...villagersAt(site.coord, resources.grid.get().seed, nextId, housing))
+      nextId += housing
+    }
+    if (grown.length > 0) resources.villagers.set([...villagers, ...grown])
+  },
+)
+
+/**
+ * 派工：先让暂停的场放人，再给有岗位的工地按空缺补人。
+ *
+ * 暂停的场在在途车回来之前先留着工人；车一没就清空 `workers`，村民回到闲人。
+ * 到岗时间按路网算：营地 → 沿路 → 工地，每格 `VILLAGER_TILE_GAME_SECONDS`，
+ * 上班赶路按 `VILLAGER_WORK_WALK_MULTIPLIER` 加速。
+ * `startedAt` 只在还没有时写，已建成的场补人不回退阶段。
+ */
+export const assignJobs = System(
+  'Game/AssignJobs',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      villagers: writeResource(Villagers),
+      harvests: writeResource(Harvests),
+      carts: readResource(Carts),
+      roads: readResource(Roads),
+      tiles: readResource(Tiles),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const villagers = resources.villagers.get()
+    const sites = resources.sites.get()
+    if (villagers.length === 0 || sites.length === 0) return
+    const roads = resources.roads.get()
+    const tiles = resources.tiles.get()
+    const carts = resources.carts.get()
+    const now = resources.time.get().seconds
+
+    // 暂停的场：在途车都回来了就把工人退回闲人
+    const released = new Set<number>()
+    let nextSites = sites.map((site) => {
+      if (!site.paused || site.workers.length === 0) return site
+      if (carts.some((trip) => sameCoord(trip.camp, site.coord))) return site
+      for (const worker of site.workers) released.add(worker.id)
+      return { ...site, workers: [] }
+    })
+    let nextVillagers = villagers
+    if (released.size > 0) {
+      nextVillagers = villagers.map((villager) =>
+        released.has(villager.id) ? { ...villager, workplace: null } : villager,
+      )
+    }
+
+    const taken = new Set<number>()
+    const assigned: { readonly id: number; readonly site: number; readonly arriveAt: number }[] = []
+    for (let index = 0; index < nextSites.length; index++) {
+      const site = nextSites[index]!
+      if (site.paused) continue
+      const slots = jobSlotsOf(site.building)
+      if (slots === 0 || site.workers.length >= slots) continue
+      const picked = idleVillagers(
+        nextVillagers.filter((villager) => !taken.has(villager.id)),
+        slots - site.workers.length,
+      )
+      if (picked.length === 0) continue
+      for (const villager of picked) {
+        // 每个工人从自己的住址出发；再给「空位 → 住址」那一段算一格
+        const route = routeBetween(villager.home, site.coord, roads, tiles, false)
+        const edges = routeEdges(route, villager.home, site.coord)
+        const arriveAt =
+          now + ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+        taken.add(villager.id)
+        assigned.push({ id: villager.id, site: index, arriveAt })
+      }
+    }
+    if (assigned.length === 0) {
+      if (released.size > 0) {
+        resources.villagers.set(nextVillagers)
+        resources.sites.set(nextSites)
+      }
+      return
+    }
+
+    const workplace = new Map(assigned.map((entry) => [entry.id, nextSites[entry.site]!.coord]))
+    nextVillagers = nextVillagers.map((villager) => {
+      const coord = workplace.get(villager.id)
+      return coord === undefined ? villager : { ...villager, workplace: coord }
+    })
+    /** 这一帧补到人的场：采集状态从这一刻重新算，没人的那段时间不算产量 */
+    const staffed = new Set(assigned.map((entry) => entry.site))
+    nextSites = nextSites.map((site, index) => {
+      const crew = assigned.filter((entry) => entry.site === index)
+      if (crew.length === 0) return site
+      const workers = [...site.workers, ...crew.map(({ id, arriveAt }) => ({ id, arriveAt }))]
+      const full = workers.length >= jobSlotsOf(site.building)
+      return {
+        ...site,
+        workers,
+        startedAt: site.startedAt ?? (full ? Math.max(...workers.map((worker) => worker.arriveAt)) : null),
+      }
+    })
+
+    const harvests = resources.harvests.get()
+    let nextHarvests = harvests
+    if (staffed.size > 0) {
+      let changed = false
+      const bumped = harvests.map((state) => {
+        const index = nextSites.findIndex((site) => sameCoord(site.coord, state.camp))
+        if (index < 0 || !staffed.has(index)) return state
+        changed = true
+        return { ...state, lastAt: now }
+      })
+      if (changed) nextHarvests = bumped
+    }
+
+    resources.villagers.set(nextVillagers)
+    resources.sites.set(nextSites)
+    if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
+  },
+)

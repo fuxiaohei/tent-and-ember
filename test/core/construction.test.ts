@@ -125,6 +125,15 @@ describe('建造规则', () => {
     for (const next of neighbors(flat.col, flat.row)) blocked[tileKey(next)] = FOREST
     expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock)).toBe('no-fields')
     expect(placeBlock('plantation', flat, tilesOf(blocked), [], stock, [])).toBe('no-fields')
+
+    // 唯一的空地是商队出现点：旗标占着，不算可种邻格
+    const only = neighbors(flat.col, flat.row)[0]!
+    const oneOpen: Record<string, TileInfo> = {}
+    for (const next of neighbors(flat.col, flat.row)) {
+      oneOpen[tileKey(next)] = sameCoord(next, only) ? FLAT : FOREST
+    }
+    expect(placeBlock('plantation', flat, tilesOf(oneOpen), [], stock)).toBeNull()
+    expect(placeBlock('plantation', flat, tilesOf(oneOpen), [], stock, [], only)).toBe('no-fields')
   })
 
   it('锯木场要贴着伐木场（含在建）：与伐木场互贴不拦，贴别的建筑照拦', () => {

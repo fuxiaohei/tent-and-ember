@@ -1,0 +1,30 @@
+/**
+ * 世界的系统与顺序：每帧按 `gameSchedule` 跑一遍。
+ */
+import { schedule } from '@src/ecs'
+import { advanceTime, placeBuilding, setSitePause, upgradeCamp } from '@src/game/world/systems/build'
+import { assignJobs, growPopulation } from '@src/game/world/systems/population'
+import {
+  fishRecovery,
+  gatherResources,
+  growPlantations,
+  processTimber,
+} from '@src/game/world/systems/production'
+import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
+import { consumeResources } from '@src/game/world/systems/consumption'
+
+export const gameSchedule = schedule(
+  advanceTime,
+  fishRecovery,
+  placeBuilding,
+  setSitePause,
+  upgradeCamp,
+  growPopulation,
+  assignJobs,
+  growPlantations,
+  gatherResources,
+  processTimber,
+  registerWarehouses,
+  deliverResources,
+  consumeResources,
+)

@@ -1,0 +1,275 @@
+/**
+ * 生产：鱼回补、种植园轮种、伐木 / 采石 / 捕鱼、锯木厂加工。
+ */
+import { System, readResource, writeResource } from '@src/ecs'
+import {
+  GATHER_CAPACITY,
+  SAWMILL_FETCH_AMOUNT,
+  SAWMILL_FETCH_AT,
+} from '@src/game/core/balance'
+import { coverageRadiusOf, isCampBuilding, stageAt } from '@src/game/core/construction'
+import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
+import { calendarAt } from '@src/game/core/gameTime'
+import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { recoverFish } from '@src/game/core/hex/fish'
+import {
+  GATHER_SPECS,
+  gatherResource,
+  type GatherWorld,
+  type SiteHarvest,
+} from '@src/game/core/hex/harvest'
+import { pickWoodSource, stepTimber } from '@src/game/core/sawmill'
+import { isFrozenSeason } from '@src/game/core/season'
+import {
+  CaravanPost,
+  Fish,
+  Grid,
+  Harvests,
+  Plantations,
+  Props,
+  Sawmills,
+  Sites,
+  Storage,
+  Tiles,
+  Time,
+  type SawmillWork,
+} from '@src/game/world/schema'
+
+
+/**
+ * 鱼回补：每 2 游戏小时 +1 到 cap。数学在 `core/hex/fish.ts` 的 `recoverFish`，
+ * 一轮没变化就原样交回、不写资源。
+ */
+export const fishRecovery = System(
+  'Game/FishRecovery',
+  {
+    resources: { fish: writeResource(Fish), time: readResource(Time) },
+  },
+  ({ resources }) => {
+    const stocks = resources.fish.get()
+    const next = recoverFish(stocks, resources.time.get().seconds)
+    if (next !== stocks) resources.fish.set(next)
+  },
+)
+
+/**
+ * 种植园：建成后把六邻里的空地变成田，轮种、生长、采摘，食物进场地库存。
+ * 冬天由 `advanceFarm` 把成熟 / 在采的田冻成收获完，未熟的停止生长。
+ */
+export const growPlantations = System(
+  'Game/GrowPlantations',
+  {
+    resources: {
+      sites: readResource(Sites),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+      caravanPost: readResource(CaravanPost),
+      plantations: writeResource(Plantations),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const farms = resources.plantations.get()
+    const tiles = resources.tiles.get()
+    const seed = resources.grid.get().seed
+    const frozen = isFrozenSeason(calendarAt(now).season)
+    let next = farms
+    let changed = false
+    const claimed = new Set<string>()
+    for (const farm of farms) {
+      for (const coord of farm.order) claimed.add(tileKey(coord))
+    }
+    for (const site of sites) {
+      if (site.building !== 'plantation' || stageAt(site, now) !== 'finished') continue
+      const index = next.findIndex((farm) => sameCoord(farm.coord, site.coord))
+      if (index >= 0) {
+        const advanced = advanceFarm(
+          next[index]!,
+          now,
+          seed,
+          frozen,
+          site.paused,
+          site.workers.length > 0,
+        )
+        if (advanced !== next[index]) {
+          next = next.map((farm, at) => (at === index ? advanced : farm))
+          changed = true
+        }
+        continue
+      }
+      const slots = farmSlots(site.coord, tiles, sites, claimed, resources.caravanPost.get())
+      for (const coord of slots) claimed.add(tileKey(coord))
+      const farm = createFarm(site.coord, slots, now, seed, frozen)
+      next = [...next, farm]
+      changed = true
+    }
+    if (changed) resources.plantations.set(next)
+  },
+)
+
+/**
+ * 采集：建成的伐木场采林地、采石场采石头、渔场捞湖里的鱼，一格只归一座场子。
+ * 木石从最近的一格开始，渔场从鱼最多的水格开始（含自己那一格）。
+ *
+ * 速率、选格与采完换格都在 `core/hex/harvest.ts`（按建筑查 `GATHER_SPECS`）；
+ * 这里只负责把每座场子的状态接上，变了才写格子表、树石、鱼与采集状态。
+ */
+export const gatherResources = System(
+  'Game/GatherResources',
+  {
+    resources: {
+      sites: readResource(Sites),
+      harvests: writeResource(Harvests),
+      tiles: writeResource(Tiles),
+      props: writeResource(Props),
+      fish: writeResource(Fish),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const sites = resources.sites.get()
+    const states = resources.harvests.get()
+    const now = resources.time.get().seconds
+    const finished = sites.filter(
+      (site) => GATHER_SPECS[site.building] !== undefined && stageAt(site, now) === 'finished',
+    )
+    if (finished.length === 0) {
+      if (states.length > 0) resources.harvests.set([])
+      return
+    }
+    const originalTiles = resources.tiles.get()
+    const originalProps = resources.props.get()
+    const originalFish = resources.fish.get()
+    const originalWorld: GatherWorld = {
+      tiles: originalTiles,
+      props: originalProps,
+      fish: originalFish,
+      frozen: isFrozenSeason(calendarAt(now).season),
+    }
+    let world = originalWorld
+    const next: SiteHarvest[] = []
+    /** 这一帧已经归前面几座场子的目标格：一格只归一座场子采 */
+    const claimed = new Set<string>()
+    for (const site of finished) {
+      const spec = GATHER_SPECS[site.building]
+      if (spec === undefined) continue
+      // 暂停 / 没工人：保留采集状态不推进，lastAt 由补人时对齐
+      if (site.paused || site.workers.length === 0) {
+        const state = states.find((entry) => sameCoord(entry.camp, site.coord))
+        if (state !== undefined) next.push(state)
+        continue
+      }
+      const prev = states.find((state) => sameCoord(state.camp, site.coord)) ?? {
+        camp: site.coord,
+        target: null,
+        targetAmount: 0,
+        taken: 0,
+        stored: 0,
+        lastAt: now,
+      }
+      const step = gatherResource(
+        prev,
+        spec,
+        world,
+        now,
+        coverageRadiusOf(site.building) ?? 0,
+        claimed,
+      )
+      next.push(step.harvest)
+      if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
+      world = step.world
+    }
+    // 一份都没变就什么都不写：暂停时快照照旧交回同一个对象
+    const sameStates =
+      next.length === states.length && next.every((state, index) => state === states[index])
+    if (sameStates && world === originalWorld) return
+    resources.harvests.set(next)
+    if (world.tiles !== originalTiles) resources.tiles.set(world.tiles)
+    if (world.props !== originalProps) resources.props.set(world.props)
+    if (world.fish !== originalFish) resources.fish.set(world.fish)
+  },
+)
+
+/**
+ * 锯木厂加工与补料：原料够就按昼夜两档速度出木板（每块吃 2 木）；原料低于门槛就从
+ * 「拿得出一车」的最近仓储搬一车进来，搬进来的木头当场从资源栏扣掉。
+ * 暂停 / 没工人停产、不进料，停着的时间照常往前推，不补成产量。
+ */
+export const processTimber = System(
+  'Game/ProcessTimber',
+  {
+    resources: {
+      sites: readResource(Sites),
+      sawmills: writeResource(Sawmills),
+      storage: writeResource(Storage),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const states = resources.sawmills.get()
+    const mills = sites.filter(
+      (site) => site.building === 'sawmill' && stageAt(site, now) === 'finished',
+    )
+    if (mills.length === 0) {
+      if (states.length > 0) resources.sawmills.set([])
+      return
+    }
+    const campSite = sites.find((site) => isCampBuilding(site.building))
+    let store = resources.storage.get()
+    const next: SawmillWork[] = []
+    for (const site of mills) {
+      let work =
+        states.find((state) => sameCoord(state.coord, site.coord)) ??
+        ({ coord: site.coord, raw: 0, stored: 0, progress: 0, lastAt: now } satisfies SawmillWork)
+      // 暂停 / 没工人：停产不补料，时间照常往前推
+      if (site.paused || site.workers.length === 0) {
+        if (work.lastAt !== now) work = { ...work, lastAt: now }
+        next.push(work)
+        continue
+      }
+      // 补料：满仓就是工作停了也不搬，只在开工时补；搬一车进原料仓，资源栏当场扣一车
+      if (work.raw < SAWMILL_FETCH_AT && work.stored < GATHER_CAPACITY) {
+        const stores: { readonly coord: TileCoord; readonly wood: number }[] = [
+          ...(campSite === undefined ? [] : [{ coord: campSite.coord, wood: store.camp.wood }]),
+          ...store.warehouses.map((warehouse) => ({
+            coord: warehouse.coord,
+            wood: warehouse.stock.wood,
+          })),
+        ]
+        const source = pickWoodSource(site.coord, stores)
+        if (source !== null) {
+          const fromCamp = campSite !== undefined && sameCoord(source, campSite.coord)
+          store = {
+            ...store,
+            camp: fromCamp
+              ? { ...store.camp, wood: store.camp.wood - SAWMILL_FETCH_AMOUNT }
+              : store.camp,
+            warehouses: fromCamp
+              ? store.warehouses
+              : store.warehouses.map((warehouse) =>
+                  sameCoord(warehouse.coord, source)
+                    ? {
+                        ...warehouse,
+                        stock: {
+                          ...warehouse.stock,
+                          wood: warehouse.stock.wood - SAWMILL_FETCH_AMOUNT,
+                        },
+                      }
+                    : warehouse,
+                ),
+          }
+          work = { ...work, raw: work.raw + SAWMILL_FETCH_AMOUNT }
+        }
+      }
+      next.push(stepTimber(work, now))
+    }
+    const sameStates =
+      next.length === states.length && next.every((state, index) => state === states[index])
+    if (!sameStates) resources.sawmills.set(next)
+    if (store !== resources.storage.get()) resources.storage.set(store)
+  },
+)
