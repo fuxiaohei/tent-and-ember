@@ -62,6 +62,8 @@ interface TileInfoProps {
   readonly frozen?: boolean
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 商队正驻在这一格：白天来访 / 过夜 */
+  readonly caravan?: 'resting' | 'camped'
   /** 这一格上的作物田 */
   readonly field?: {
     readonly crop: CropId
@@ -160,6 +162,14 @@ export function TileInfoCard(props: TileInfoProps) {
           <div class="home_tile-row">
             <span class="home_tile-key">{strings.tile.building}</span>
             <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
+          </div>
+        )}
+      </Show>
+      <Show when={props.caravan}>
+        {(stage) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.tile.caravan}</span>
+            <span class="home_tile-value">{strings.tile.caravanValue[stage()]}</span>
           </div>
         )}
       </Show>

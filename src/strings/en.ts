@@ -317,6 +317,13 @@ export const en = {
     frozen: 'Frozen',
     /** 这一格上的建筑 */
     building: 'Building',
+    /** 商队正驻在这一格 */
+    caravan: 'Caravan',
+    /** 商队在这一格的状态：白天来访 / 过夜。键要覆盖两种驻留状态 */
+    caravanValue: {
+      resting: 'Visiting',
+      camped: 'Camped',
+    } satisfies Record<'resting' | 'camped', string>,
     /** 种的是什么作物 / 田的茬口 */
     crop: 'Crop',
     /** 作物类型：键要覆盖所有 CropId，漏一个类型检查就报错 */

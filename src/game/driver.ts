@@ -79,6 +79,8 @@ export interface TileSelection {
   readonly element?: GroundElement
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 商队正驻在这一格：白天来访 `resting` / 过夜 `camped`（不在场不带） */
+  readonly caravan?: 'resting' | 'camped'
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
   /** 这一格是某座生产场正在采的目标格：值是采的资源，界面按它决定给哪一项标趋势符号 */
@@ -219,6 +221,7 @@ export type SelectionView = Pick<
   | 'fish'
   | 'sites'
   | 'caravanPost'
+  | 'caravan'
   | 'stores'
   | 'fields'
   | 'campUpgrade'
@@ -278,6 +281,12 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     // 商队出现点那格也标建筑一栏：牌子就是那面旗
     ...(view.caravanPost !== null && sameCoord(view.caravanPost, coord)
       ? { building: 'caravan-post' as const }
+      : {}),
+    // 商队正驻在这一格（落脚格 + 歇脚 / 过夜两段）：卡片多一行 Caravan
+    ...(view.caravan !== null &&
+    (view.caravan.stage === 'resting' || view.caravan.stage === 'camped') &&
+    sameCoord(view.caravan.target, coord)
+      ? { caravan: view.caravan.stage }
       : {}),
     ...(field === undefined
       ? {}

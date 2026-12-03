@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import type { CaravanView } from '@src/game/world/gameWorld'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -141,6 +142,7 @@ describe('游戏驱动层', () => {
       experience: experienceViewOf(initialExperience(0)),
       sites: [pausedSite],
       caravanPost: null,
+      caravan: null,
       stores: [],
       fields: [],
     }
@@ -179,6 +181,7 @@ describe('游戏驱动层', () => {
       experience: experienceViewOf(initialExperience(0)),
       sites: [],
       caravanPost: post,
+      caravan: null,
       stores: [],
       fields: [],
     }
@@ -186,6 +189,46 @@ describe('游戏驱动层', () => {
       atPost: selectionOf(view, post)?.building,
       elsewhere: selectionOf(view, camp)?.building,
     }).toEqual({ atPost: 'caravan-post', elsewhere: undefined })
+  })
+
+  it('商队驻在的那格多一行 Caravan：歇脚 / 过夜才有，走在路上与别格都不带', () => {
+    const at: TileCoord = { col: 1, row: 0 }
+    const elsewhere: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'flat' }),
+      withoutElement: () => tiles,
+    }
+    const base: SelectionView = {
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      campUpgrade: null,
+      experience: experienceViewOf(initialExperience(0)),
+      sites: [],
+      caravanPost: null,
+      caravan: null,
+      stores: [],
+      fields: [],
+    }
+    const trip = (stage: CaravanView['stage']): CaravanView => ({
+      stage,
+      target: at,
+      route: [at],
+      progress: 0,
+    })
+    expect({
+      resting: selectionOf({ ...base, caravan: trip('resting') }, at)?.caravan,
+      camped: selectionOf({ ...base, caravan: trip('camped') }, at)?.caravan,
+      walking: selectionOf({ ...base, caravan: trip('walking') }, at)?.caravan,
+      returning: selectionOf({ ...base, caravan: trip('returning') }, at)?.caravan,
+      elsewhere: selectionOf({ ...base, caravan: trip('camped') }, elsewhere)?.caravan,
+    }).toEqual({
+      resting: 'resting',
+      camped: 'camped',
+      walking: undefined,
+      returning: undefined,
+      elsewhere: undefined,
+    })
   })
 
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
@@ -232,6 +275,7 @@ describe('游戏驱动层', () => {
       experience: experienceViewOf(initialExperience(0)),
       sites: [site],
       caravanPost: null,
+      caravan: null,
       stores: [],
       fields: [],
     }
@@ -334,6 +378,7 @@ describe('游戏驱动层', () => {
       experience: experienceViewOf(initialExperience(0)),
       sites: [site('base-camp', camp), site('warehouse', store)],
       caravanPost: null,
+      caravan: null,
       fields: [],
       stores: [
         {
