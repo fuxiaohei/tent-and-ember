@@ -40,6 +40,7 @@ import {
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
+import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
@@ -48,11 +49,10 @@ import {
 import {
   experienceViewOf,
   initialExperience,
-  type ExperienceRuntime,
   type ExperienceView,
 } from '@src/game/core/experience'
 import type { CropId } from '@src/game/core/hex/specimens'
-import { cartProgressAt, type CartTrip } from '@src/game/core/hex/delivery'
+import { cartProgressAt } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import {
   farmFieldViews,
@@ -84,6 +84,7 @@ import {
 } from '@src/game/core/villagers'
 import {
   Carts,
+  CaravanPost,
   Consumption,
   Experience,
   Fish,
@@ -101,7 +102,6 @@ import {
   Villagers,
   type ConsumptionState,
   type HostInputState,
-  type SawmillWork,
   type StoreState,
 } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
@@ -207,6 +207,8 @@ export interface WorldView {
   readonly fish: ReadonlyMap<string, FishStock>
   /** 已经落下的建筑 */
   readonly sites: readonly SiteView[]
+  /** 商队出现点那格旗标：市场落下时挑定，没市场是 `null` */
+  readonly caravanPost: TileCoord | null
   /** 已经种下的莓果田：场景画田、地块卡读茬口 */
   readonly fields: readonly FarmFieldView[]
   /** 种植园预留的六格（含还没种的）：建筑不能再落上去 */
@@ -294,6 +296,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const fish: ReadonlyMap<string, FishStock> =
     saved === undefined ? buildFish(terrain, grid.seed) : new Map(saved.fish)
   const startSeconds = saved?.seconds ?? options.startSeconds ?? 0
+  /** 载入的工地：暂停是后加的字段，旧档没有它，按未暂停读 */
+  const restoredSites: readonly BuildSite[] =
+    saved === undefined
+      ? []
+      : saved.sites.map((site) => ({ ...site, paused: site.paused ?? false }))
+  const restoredMarket = restoredSites.find((site) => site.building === 'market')?.coord ?? null
+  const restoredPlantations = saved?.plantations ?? []
+  const restoredFields = restoredPlantations.flatMap((farm) => farm.order)
   const lastMealAt =
     Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
     VILLAGER_MEAL_SETTLE_GAME_SECONDS
@@ -304,16 +314,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Props, props],
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
+      [Sites, restoredSites],
+      // 商队出现点是后加的：旧档没带就照同一条规则给有市场的档补一个
       [
-        Sites,
-        // 暂停是后加的字段：旧档没有它，按未暂停读
-        saved === undefined
-          ? []
-          : saved.sites.map((site) => ({ ...site, paused: site.paused ?? false })),
+        CaravanPost,
+        saved?.caravanPost ??
+          (restoredMarket === null
+            ? null
+            : caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)),
       ],
       [Roads, saved?.roads ?? []],
       [Harvests, saved?.harvests ?? []],
-      [Plantations, saved?.plantations ?? []],
+      [Plantations, restoredPlantations],
       [Sawmills, saved?.sawmills ?? []],
       [
         Storage,
@@ -364,16 +376,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     return value
   }
   let cached: WorldView | null = null
+  /** 上一帧的视图输入（顺序固定）：新增世界资源只在这里加一项 */
+  let cachedInputs: readonly unknown[] | null = null
   let cachedSites: readonly BuildSite[] | null = null
-  let cachedRoads: readonly RoadLink[] | null = null
   let cachedVillagers: readonly Villager[] | null = null
-  let cachedHarvests: readonly SiteHarvest[] | null = null
-  let cachedStore: StoreState | null = null
-  let cachedConsumption: ConsumptionState | null = null
-  let cachedExperience: ExperienceRuntime | null = null
-  let cachedCarts: readonly CartTrip[] | null = null
   let cachedPlantations: readonly PlantationFarm[] | null = null
-  let cachedSawmills: readonly SawmillWork[] | null = null
   let cachedFields: readonly FarmFieldView[] = []
   let cachedFieldSlots: readonly TileCoord[] = []
   let cachedSpotTiles: TileMap | null = null
@@ -459,6 +466,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     carts: required(Carts),
     consumption: required(Consumption),
     experience: required(Experience).state,
+    caravanPost: required(CaravanPost),
     villagers: required(Villagers),
   })
 
@@ -482,38 +490,37 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const consumption = required(Consumption)
       const experience = required(Experience)
       const carts = required(Carts)
+      const post = required(CaravanPost)
+      const inputs = [
+        time.seconds,
+        time.speed,
+        grid,
+        tiles,
+        props,
+        fish,
+        sites,
+        roads,
+        villagers,
+        harvests,
+        plantations,
+        sawmills,
+        store,
+        consumption,
+        experience,
+        carts,
+        post,
+      ]
       if (
         cached !== null &&
-        cached.seconds === time.seconds &&
-        cached.speed === time.speed &&
-        cached.grid === grid &&
-        cached.tiles === tiles &&
-        cached.props === props &&
-        cached.fish === fish &&
-        cachedSites === sites &&
-        cachedRoads === roads &&
-        cachedVillagers === villagers &&
-        cachedHarvests === harvests &&
-        cachedPlantations === plantations &&
-        cachedSawmills === sawmills &&
-        cachedStore === store &&
-        cachedConsumption === consumption &&
-        cachedExperience === experience &&
-        cachedCarts === carts
+        cachedInputs !== null &&
+        inputs.every((value, index) => value === cachedInputs![index])
       )
         return cached
-      cachedRoads = roads
-      cachedHarvests = harvests
-      cachedSawmills = sawmills
       if (plantations !== cachedPlantations) {
         cachedPlantations = plantations
         cachedFields = farmFieldViews(plantations)
         cachedFieldSlots = plantations.flatMap((farm) => farm.order)
       }
-      cachedStore = store
-      cachedConsumption = consumption
-      cachedExperience = experience
-      cachedCarts = carts
       const spotsStale =
         villagers !== cachedVillagers || sites !== cachedSites || tiles !== cachedSpotTiles
       cachedSites = sites
@@ -545,6 +552,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         tiles,
         props,
         fish,
+        caravanPost: post,
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
@@ -615,6 +623,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         resourceTrends: store.trends,
         stores: derivedStore.stores,
       }
+      cachedInputs = inputs
       return cached
     },
   }

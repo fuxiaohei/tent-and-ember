@@ -140,6 +140,7 @@ describe('游戏驱动层', () => {
       campUpgrade: 'experience',
       experience: experienceViewOf(initialExperience(0)),
       sites: [pausedSite],
+      caravanPost: null,
       stores: [],
       fields: [],
     }
@@ -161,6 +162,30 @@ describe('游戏驱动层', () => {
       paused: false,
     }
     expect(selectionOf({ ...view, sites: [foundation] }, camp)?.pause).toBeUndefined()
+  })
+
+  it('商队出现点那格标 Caravan post 建筑，别的格不标', () => {
+    const post: TileCoord = { col: 1, row: 0 }
+    const camp: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'flat' }),
+      withoutElement: () => tiles,
+    }
+    const view: SelectionView = {
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      campUpgrade: null,
+      experience: experienceViewOf(initialExperience(0)),
+      sites: [],
+      caravanPost: post,
+      stores: [],
+      fields: [],
+    }
+    expect({
+      atPost: selectionOf(view, post)?.building,
+      elsewhere: selectionOf(view, camp)?.building,
+    }).toEqual({ atPost: 'caravan-post', elsewhere: undefined })
   })
 
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
@@ -206,6 +231,7 @@ describe('游戏驱动层', () => {
       campUpgrade: 'experience',
       experience: experienceViewOf(initialExperience(0)),
       sites: [site],
+      caravanPost: null,
       stores: [],
       fields: [],
     }
@@ -307,6 +333,7 @@ describe('游戏驱动层', () => {
       campUpgrade: 'experience',
       experience: experienceViewOf(initialExperience(0)),
       sites: [site('base-camp', camp), site('warehouse', store)],
+      caravanPost: null,
       fields: [],
       stores: [
         {

@@ -340,6 +340,40 @@ describe('游戏世界', () => {
     expect(world.view().sites[0]?.stage).toBe('finished')
   })
 
+  it('市场落下就定商队出现点：贴边那格不许再盖，存档带上、旧档按规则补算', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 100, food: 100 },
+    })
+    placeCamp(world)
+    const market = freeSpot(world.view(), 'market')!
+    world.input.place = { building: 'market', coord: market }
+    world.tick()
+    const view = world.view()
+    const post = view.caravanPost
+    const sitesAfter = view.sites.length
+
+    // 出现点那格再盖仓库：拦「occupied」，工地数不变
+    world.input.place = { building: 'warehouse', coord: post! }
+    world.tick()
+    const blocked = world.view().sites.length === sitesAfter
+
+    // 存档带上（过一遍 JSON 校验也认）；把字段抹掉的旧档载入时按同一条规则补回同一个格
+    const saved = world.save()
+    const roundTripped = parseSave(serializeSave(saved))
+    const { caravanPost: _dropped, ...oldSave } = saved
+    const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
+    expect({
+      picked: post !== null,
+      onEdge:
+        post !== null &&
+        neighbors(post.col, post.row).some((next) => view.tiles.get(next)?.inside !== true),
+      blocked,
+      saved: roundTripped?.caravanPost,
+      backfilled: restored.view().caravanPost,
+    }).toEqual({ picked: true, onEdge: true, blocked: true, saved: post, backfilled: post })
+  })
+
   it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {
     // 木头给够：后面还要验采石场落不下是地形 / 岗位的原因，而不是钱
     const world = createGameWorld({

@@ -18,7 +18,6 @@ import {
   annexYawAt,
   facingAt,
   facingYaw,
-  type PlaceableBuilding,
   type SiteStage,
 } from '@src/game/core/construction'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
@@ -86,7 +85,7 @@ export interface SiteMount {
   readonly geometries: BufferGeometry[]
   readonly flames: Mesh[]
   readonly halos: { readonly sprite: Sprite; readonly size: number }[]
-  readonly building: PlaceableBuilding
+  readonly building: BuildingId
   readonly stage: SiteStage
   /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
   trees: TreeBatch | null

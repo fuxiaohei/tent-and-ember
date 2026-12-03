@@ -44,6 +44,7 @@ import {
   type HexGridScene,
   type HexGridSceneOptions,
   type SceneStats,
+  type SiteOnIsland,
 } from '@src/game/render/hexGridScene'
 import {
   createGameWorld,
@@ -208,7 +209,15 @@ export interface GameDriver {
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
 export type SelectionView = Pick<
   WorldView,
-  'tiles' | 'props' | 'fish' | 'sites' | 'stores' | 'fields' | 'campUpgrade' | 'experience'
+  | 'tiles'
+  | 'props'
+  | 'fish'
+  | 'sites'
+  | 'caravanPost'
+  | 'stores'
+  | 'fields'
+  | 'campUpgrade'
+  | 'experience'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -261,6 +270,10 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     terrain: info.terrain,
     ...(info.element === undefined ? {} : { element: info.element }),
     ...(site === undefined ? {} : { building: site.building }),
+    // 商队出现点那格也标建筑一栏：牌子就是那面旗
+    ...(view.caravanPost !== null && sameCoord(view.caravanPost, coord)
+      ? { building: 'caravan-post' as const }
+      : {}),
     ...(field === undefined
       ? {}
       : {
@@ -448,8 +461,25 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       view.sites,
       view.storage,
       view.fieldSlots,
+      view.caravanPost,
     )
   }
+
+  /** 场景的工地流：商队出现点并成一座建成建筑一起画；居民层仍只收真工地 */
+  const siteList = (view: WorldView): readonly SiteOnIsland[] =>
+    view.caravanPost === null
+      ? view.sites
+      : [
+          ...view.sites,
+          {
+            coord: view.caravanPost,
+            building: 'caravan-post',
+            stage: 'finished',
+            working: false,
+            paused: false,
+            workNow: true,
+          },
+        ]
 
   /** 虚影上色只问能不能落；哪一座按当前放置状态 */
   const buildModeOf = (building: PlaceableBuilding): BuildMode => ({
@@ -522,7 +552,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setTime(next.seconds)
     scene?.setProps(next.props)
     scene?.setTiles(next.tiles)
-    scene?.setSites(next.sites)
+    scene?.setSites(siteList(next))
     scene?.setFields(next.fields)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
@@ -577,7 +607,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setSeason(season)
         created.setTime(initial.seconds)
         created.setProps(initial.props)
-        created.setSites(initial.sites)
+        created.setSites(siteList(initial))
         created.setFields(initial.fields)
         created.setRoads(initial.roads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)

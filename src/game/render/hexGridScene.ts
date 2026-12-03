@@ -31,6 +31,7 @@ import {
 } from '@src/game/core/hex/coords'
 import { buildEdgeSegments } from '@src/game/core/hex/grid'
 import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construction'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { HomeSpots, Villager } from '@src/game/core/villagers'
@@ -59,7 +60,7 @@ import { createGroundLayer } from '@src/game/render/sceneGround'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
 import { createFieldLayer } from '@src/game/render/sceneFields'
-import { createVillagerLayer } from '@src/game/render/sceneVillagers'
+import { createVillagerLayer, type WorkSite } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
@@ -99,12 +100,12 @@ export interface BuildMode {
   readonly canPlace: (coord: TileCoord) => boolean
 }
 
-/** 场景要画的一座建筑：在哪一格、画到哪一步（阶段由世界读模型算好） */
+/** 场景要画的一座建筑：在哪一格、画到哪一步（阶段由世界读模型算好）；商队出现点也走它 */
 export interface SiteOnIsland {
   readonly coord: TileCoord
   /** 双格建筑的附属格：几何按它对准隔壁格 */
   readonly annex?: TileCoord
-  readonly building: PlaceableBuilding
+  readonly building: BuildingId
   readonly stage: SiteStage
   /** 已在动工：岗位满员且到岗时刻已到 */
   readonly working: boolean
@@ -158,7 +159,7 @@ export interface HexGridScene {
     villagers: readonly Villager[],
     spots: readonly HomeSpots[],
     out: boolean,
-    sites: readonly SiteOnIsland[],
+    sites: readonly WorkSite[],
   ): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
@@ -710,7 +711,7 @@ export async function createHexGridScene(
       villagers: readonly Villager[],
       spots: readonly HomeSpots[],
       out: boolean,
-      sites: readonly SiteOnIsland[],
+      sites: readonly WorkSite[],
     ): void {
       applyVillagers(villagers, spots, out, sites)
     },

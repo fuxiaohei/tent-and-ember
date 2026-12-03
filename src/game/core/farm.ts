@@ -15,7 +15,7 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
-import { neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { siteCovers } from '@src/game/core/construction'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -108,17 +108,19 @@ export function fieldProgressOf(field: FarmField): number {
   return Math.min(1, field.grownSeconds / BERRY_GROW_GAME_SECONDS)
 }
 
-/** 一座种植园能种的邻格：走得过、没树石、没建筑、没别家田 */
+/** 一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田 */
 export function farmSlots(
   home: TileCoord,
   tiles: TileMap,
   sites: readonly { readonly coord: TileCoord }[],
   claimed: ReadonlySet<string> = new Set(),
+  post: TileCoord | null = null,
 ): readonly TileCoord[] {
   return neighbors(home.col, home.row).filter(
     (coord) =>
       isWalkable(tiles.get(coord)) &&
       !siteCovers(sites, coord) &&
+      !sameCoord(coord, post) &&
       !claimed.has(tileKey(coord)),
   )
 }

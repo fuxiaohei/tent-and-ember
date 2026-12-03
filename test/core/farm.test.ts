@@ -12,13 +12,15 @@ import {
   advanceFarm,
   createFarm,
   farmFieldViews,
+  farmSlots,
   farmWorkSecondsBetween,
   fieldRemainingOf,
   fieldProgressOf,
   fieldStageOf,
   type PlantationFarm,
 } from '@src/game/core/farm'
-import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import type { TileMap } from '@src/game/core/hex/tiles'
 
 const HOME: TileCoord = { col: 0, row: 0 }
 const SLOTS = neighbors(HOME.col, HOME.row)
@@ -31,6 +33,21 @@ function freshFarm(now = 0, frozen = false): PlantationFarm {
 }
 
 describe('种植园莓果田', () => {
+  it('商队出现点那格不给种田', () => {
+    const flat = { inside: true, terrain: 'flat' } as const
+    const tiles: TileMap = {
+      get: () => flat,
+      withoutElement: () => tiles,
+    }
+    const post = neighbors(HOME.col, HOME.row)[0]!
+    expect({
+      plantedOnPost: farmSlots(HOME, tiles, [], new Set(), post).some((coord) =>
+        sameCoord(coord, post),
+      ),
+      slotsWithoutPost: farmSlots(HOME, tiles, [], new Set(), null).length,
+    }).toEqual({ plantedOnPost: false, slotsWithoutPost: 6 })
+  })
+
   it('开局先种一格、产量 30~60；18h 成熟时种下一格；生长进度从 0 长到 1 封顶', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)

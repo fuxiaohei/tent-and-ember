@@ -225,7 +225,10 @@ export function buildCostOf(building: PlaceableBuilding): readonly ResourceCost[
   })
 }
 
-/** 落位判定：田格不能建先拦，再看地形 / 占用 / 相邻 / 可达，最后看库存够不够付费用 */
+/**
+ * 落位判定：田格不能建先拦，再看地形 / 占用 / 相邻 / 可达，最后看库存够不够付费用。
+ * `post` 是商队出现点立旗标的那格：同「占用」待遇，不能再盖。
+ */
 export function placeBlock(
   building: PlaceableBuilding,
   coord: TileCoord,
@@ -233,30 +236,35 @@ export function placeBlock(
   sites: readonly BuildSite[],
   stock: ResourceStock,
   fields: readonly TileCoord[] = [],
+  post: TileCoord | null = null,
 ): PlaceBlock | null {
   // grand camp 只能从营地升级来，不走落位入口
   if (building === 'grand-camp') return 'upgrade-only'
   // 田格不能建先拦：田都长在种植园六邻里，放后面会被 `adjacent` 盖掉
   if (fields.some((field) => sameCoord(field, coord))) return 'field'
+  // 商队出现点那格立着旗标：同「占用」待遇
+  if (post !== null && sameCoord(coord, post)) return 'occupied'
   const reason = buildBlock(building, coord, tiles, sites)
   if (reason !== null) return reason
-  if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields)) {
+  if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields, post)) {
     return 'no-fields'
   }
   return canAfford(stock, buildCostOf(building)) ? null : 'resources'
 }
 
-/** 种植园的六邻里有没有能种田的空地 */
+/** 种植园的六邻里有没有能种田的空地：田与商队出现点占的格都不算 */
 function hasPlantableNeighbor(
   coord: TileCoord,
   tiles: TileMap,
   sites: readonly BuildSite[],
   fields: readonly TileCoord[],
+  post: TileCoord | null,
 ): boolean {
   return neighbors(coord.col, coord.row).some(
     (next) =>
       isWalkable(tiles.get(next)) &&
       !siteCovers(sites, next) &&
+      !sameCoord(next, post) &&
       !fields.some((field) => sameCoord(field, next)),
   )
 }

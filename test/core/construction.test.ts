@@ -106,6 +106,16 @@ describe('建造规则', () => {
     expect(placeBlock('residence', field, tiles, [farm], stock, [field])).toBe('field')
   })
 
+  it('商队出现点那格同「占用」拦 occupied，旁边一格照常能盖', () => {
+    const tiles = tilesOf({})
+    const stock = { ...EMPTY_RESOURCES, wood: 50, stone: 10 }
+    const post = { col: 2, row: 2 }
+    expect({
+      atPost: placeBlock('warehouse', post, tiles, [], stock, [], post),
+      nextDoor: placeBlock('warehouse', { col: 4, row: 2 }, tiles, [], stock, [], post),
+    }).toEqual({ atPost: 'occupied', nextDoor: null })
+  })
+
   it('田格不能建；种植园周围没有可种邻格时不落', () => {
     const stock = { ...EMPTY_RESOURCES, wood: 100, stone: 20 }
     const flat = { col: 1, row: 1 }

@@ -44,6 +44,7 @@ import {
   storageCapacityOf,
 } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
+import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { advanceGameSeconds, calendarAt, clockAt, isWorkHour } from '@src/game/core/gameTime'
 import {
   pickStoreForCart,
@@ -82,6 +83,7 @@ import {
 import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
 import {
   Carts,
+  CaravanPost,
   Consumption,
   Experience,
   Fish,
@@ -138,7 +140,9 @@ export const placeBuilding = System(
   {
     resources: {
       tiles: readResource(Tiles),
+      grid: readResource(Grid),
       sites: writeResource(Sites),
+      caravanPost: writeResource(CaravanPost),
       roads: writeResource(Roads),
       storage: writeResource(Storage),
       plantations: readResource(Plantations),
@@ -166,6 +170,7 @@ export const placeBuilding = System(
         sites,
         stock,
         fields,
+        resources.caravanPost.get(),
       ) !== null
     ) {
       return
@@ -197,6 +202,19 @@ export const placeBuilding = System(
         paused: false,
       },
     ])
+    // 市场落下的同趟定商队出现点：地图边缘离市场最近的格，挑定写档不再挪
+    if (request.building === 'market') {
+      const placed = resources.sites.get()
+      resources.caravanPost.set(
+        caravanPostOf(
+          resources.grid.get().cells,
+          resources.tiles.get(),
+          placed,
+          request.coord,
+          fields,
+        ),
+      )
+    }
     // 放下营地送经验：变动排进队列，toast 按它报消息
     if (request.building === 'base-camp') {
       const experience = resources.experience.get()
@@ -489,6 +507,7 @@ export const growPlantations = System(
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
+      caravanPost: readResource(CaravanPost),
       plantations: writeResource(Plantations),
     },
   },
@@ -523,7 +542,7 @@ export const growPlantations = System(
         }
         continue
       }
-      const slots = farmSlots(site.coord, tiles, sites, claimed)
+      const slots = farmSlots(site.coord, tiles, sites, claimed, resources.caravanPost.get())
       for (const coord of slots) claimed.add(tileKey(coord))
       const farm = createFarm(site.coord, slots, now, seed, frozen)
       next = [...next, farm]

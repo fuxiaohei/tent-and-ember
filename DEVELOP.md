@@ -32,7 +32,8 @@ src/
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
     ├── core/hex/               六边形地图：coords / grid / mapShape / tiles / coverage / reach /
-    │                           roads / harvest / props / trees / rocks / fish / tileSelection /
+    │                           roads / harvest / caravanPost / props / trees / rocks / fish /
+    │                           tileSelection /
     │                           specimens / terrain 系列（词汇 / 配色 / 总装）
     ├── core/                   规则与数值：balance / random / math / gameTime / dayPhase / season /
     │                           weather / resources / trend / consumption / experience /
@@ -112,6 +113,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   `placeBlock` 依次判地形 / 占用 / 相邻（`adjacent`：建筑隔一格，田不算）/ 可达 / 费用（`canAfford`，不够返回 `resources`，界面弹 `Not enough resources`），`Game/PlaceBuilding` 通过后用 `spendResources` 从营地与仓库扣费。
   世界入口是 `input.place`（`PlaceRequest`）；落地时顺带铺路（`core/hex/roads.ts`，同距先接建筑；`shortestWalk` 在 `reach.ts` 共用），工人上班走 `roadPath`，每格 `VILLAGER_TILE_GAME_SECONDS` 换算到岗；路段 `RoadLink` 记进 `Roads`，泥痕在 `models/nature/roadModel.ts`；采完的格用 `tiles.withoutElement(coord)` 换表。三态几何登记在 `models/buildings/registry.ts`。
   渔场是唯一落水上的：可达看岸格，接路第一段跨上岸、泥痕不下水。加一座建筑：`PLACEABLE_BUILDINGS` + `BUILD_SPECS` + `BuildMarks.tsx` 的 `BUILDING_MARKS`，要地形条件就加 `elementAround` 与 `BuildBlock` 原因，要收费就写 `cost`。
+- 商队出现点：市场落下的同趟在地图边缘挑一格立旗标（`core/hex/caravanPost.ts` 的 `caravanPostOf`：贴边、非水面、非田格、不占不贴工地，候选优先无树无石，格心离市场最近、同距取 `cells` 行序），挑定进存档（`GameSave.caravanPost`，旧档有市场按规则补）不再挪。那格 `placeBlock` 按「occupied」拦、`farmSlots` 不给种田，地块卡标「Caravan post」，场景把旗标并进工地流画（`SiteOnIsland.building` 是 `BuildingId`）。
 - 营地升级：条件在 `core/construction.ts` 的 `campUpgradeBlock`（已建成、`experienceCapOf(1)`、付得起 `CAMP_UPGRADE_COST`、六邻有空位），候选 `campAnnexCandidates`（非水面 / 无树石 / 无工地 / 无田）；`HostInput.upgradeCamp` → `Game/UpgradeCamp` 重判后挑附属格、扣款、`upgradeExperience`（归零换 age）、加 `CAMP_UPGRADE_POP` 人、主格换 `grand-camp` 并记 `BuildSite.annex`。两格都被 `siteCovers` 算占用，`isCampBuilding` 是营地类分流入口，`annexYawAt` 统一渲染与门口方位；上限按 `experienceCapOf(age)`，旧档 `age` 缺省 1。
 - 工作时段：每座建筑在 `BuildSpec.workHours` 配（左闭右开，`start > end` 跨零点，`start === end` 不工作，缺省 `DEFAULT_WORK_HOURS` 8~18）；`workHoursOf(building)` 是唯一读取点，采集速率、种植园采摘、发车窗口、工人出没都读它，换算在 `core/gameTime.ts` 的 `isWorkHour` / `workSecondsBetween`。住户闲逛走 `VILLAGER_DAY_START_HOUR` / `VILLAGER_DAY_END_HOUR`，施工班不受作息约束。
 - 生产建筑暂停：`BuildSite.paused` 随存档（旧档按未暂停读）；`HostInput.sitePause` → `Game/SetSitePause`（排在 `Game/AssignJobs` 前）。

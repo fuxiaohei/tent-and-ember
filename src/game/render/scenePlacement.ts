@@ -14,6 +14,7 @@ import {
   coverageRadiusOf,
   facingAt,
   facingYaw,
+  isPlaceable,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { coverageCells } from '@src/game/core/hex/coverage'
@@ -138,7 +139,8 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
     const selectedCoord = getSelected()
     if (selectedCoord === null) return null
     const site = siteViews.get(tileKey(selectedCoord))
-    if (site === undefined || site.stage !== 'finished') return null
+    // 商队出现点这类非放置建筑没有服务范围，不画圈
+    if (site === undefined || site.stage !== 'finished' || !isPlaceable(site.building)) return null
     const radius = coverageRadiusOf(site.building)
     return radius === null ? null : { center: selectedCoord, radius }
   }

@@ -1,0 +1,68 @@
+/**
+ * 商队出现点：市场落下时挑「地图边缘离市场最近的一格」，旗标就立在那儿。
+ *
+ * 候选 = 地图边缘的格（地块内、六邻里至少一格在地块外）、非水面、没被工地占、
+ * 没被田占、也不贴着任何工地（与「建筑隔一格」同规则）；候选里优先无树无石的格，
+ * 一格空地都没有才退回带树石的格；取格心直线离市场最近的一格，同距取 `cells` 行序在前的。
+ * 挑定就写进存档，砍树 / 采石都不再挪它。
+ *
+ * 只产出数据，不依赖 three / DOM。
+ */
+import {
+  hexDistance,
+  neighbors,
+  sameCoord,
+  tileCenter,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
+import { siteCovers } from '@src/game/core/construction'
+import { isWaterTerrain } from '@src/game/core/hex/terrain'
+import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
+
+/** 这一格六邻里有没有工地的格（含附属格）：出现点跟建筑一样要隔一格 */
+function touchesSite(
+  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  coord: TileCoord,
+): boolean {
+  return sites.some(
+    (site) =>
+      hexDistance(coord, site.coord) === 1 ||
+      (site.annex !== undefined && hexDistance(coord, site.annex) === 1),
+  )
+}
+
+/**
+ * 商队出现点那一格：挑不出候选（边缘格全是水 / 被占）时回 `null`，就不立旗标。
+ * `cells` 是地块格子（行优先）——同距时的先后就按它的顺序。
+ */
+export function caravanPostOf(
+  cells: readonly TileCoord[],
+  tiles: TileMap,
+  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  market: TileCoord,
+  fields: readonly TileCoord[] = [],
+): TileCoord | null {
+  const target = tileCenter(market.col, market.row)
+  let best: TileCoord | null = null
+  let bestClear = false
+  let bestDistance = Number.POSITIVE_INFINITY
+  for (const cell of cells) {
+    const tile = tiles.get(cell)
+    if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) continue
+    if (!neighbors(cell.col, cell.row).some((next) => tiles.get(next)?.inside !== true)) continue
+    if (siteCovers(sites, cell) || touchesSite(sites, cell)) continue
+    if (fields.some((field) => sameCoord(field, cell))) continue
+    const center = tileCenter(cell.col, cell.row)
+    const distance = (center.x - target.x) ** 2 + (center.z - target.z) ** 2
+    const clear = !isForestElement(tile.element) && !isStoneElement(tile.element)
+    const better =
+      best === null ||
+      (clear && !bestClear) ||
+      (clear === bestClear && distance < bestDistance)
+    if (!better) continue
+    best = cell
+    bestClear = clear
+    bestDistance = distance
+  }
+  return best
+}

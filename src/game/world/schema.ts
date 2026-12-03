@@ -35,6 +35,9 @@ export const Fish = Resource<ReadonlyMap<string, FishStock>>()('Game/Fish')
 /** 已经落下的建筑：每落一座 append 一条 */
 export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')
 
+/** 商队出现点：市场落下时挑定的那格旗标；没市场（或没挑到）是 `null` */
+export const CaravanPost = Resource<TileCoord | null>()('Game/CaravanPost')
+
 /** 建筑之间踩出来的土路：按段记，只增不改 */
 export const Roads = Resource<readonly RoadLink[]>()('Game/Roads')
 
