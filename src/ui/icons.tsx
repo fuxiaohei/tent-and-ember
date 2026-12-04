@@ -337,6 +337,16 @@ export function IconCheck(props: IconProps) {
   )
 }
 /** 建造：一把锤子 */
+/** 取消：叉 */
+export function IconX(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <line x1="6" y1="6" x2="18" y2="18" />
+      <line x1="18" y1="6" x2="6" y2="18" />
+    </IconBase>
+  )
+}
+
 export function IconHammer(props: IconProps) {
   return (
     <IconBase size={props.size}>

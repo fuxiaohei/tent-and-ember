@@ -121,6 +121,8 @@ export const en = {
     hint: 'Click a tile to place',
     /** 提示的后半句：按 Esc 退出 */
     cancel: 'Esc to cancel',
+    /** 放置模式的取消钮：点它退出放置 */
+    cancelTab: 'Cancel',
     /** 建造选择框：几个分页，每个分页里几座建筑 */
     menu: {
       /** 分页条的读屏名 */

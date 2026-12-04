@@ -750,10 +750,25 @@ button {
   gap: 6px;
 }
 
-/* AGE II：两颗钮并成一颗药丸，中缝共一条线 */
-.home_bottom-split .home_build:first-child > .home_build-toolbar {
+/* 钮与钮并成一颗药丸，中缝共一条线：最左一段圆左角、去右边框，后面的段各接一段 */
+.home_build-row {
+  display: flex;
+}
+
+.home_build-row > .home_build-toolbar:first-child:not(:last-child),
+.home_bottom-split .home_build:first-child .home_build-row > .home_build-toolbar:first-child {
   border-radius: 12px 0 0 12px;
   border-right: none;
+}
+
+.home_build-row > .home_build-toolbar:not(:first-child) {
+  margin-left: -1px;
+  border-radius: 0 12px 12px 0;
+}
+
+/* AGE II 后面还有 Trade 一段：放置中的取消钮是中段，方角 */
+.home_bottom-split .home_build:first-child .home_build-cancel {
+  border-radius: 0;
 }
 
 .home_bottom-split .home_trade-block > .home_build-toolbar {

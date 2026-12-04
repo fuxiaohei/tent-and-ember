@@ -736,6 +736,7 @@ export function HomeView(props: HomeViewProps) {
             onToggle={toggleBuild}
             onPick={startPlacing}
             onMenu={(open) => setOpenDock(open ? 'build' : null)}
+            onCancel={cancelPlacing}
           />
           {/* AGE II 才出现的一档：锁着点给提示，商队驻扎时解锁 */}
           <Show when={experience().age >= 2}>

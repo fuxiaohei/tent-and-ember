@@ -3,6 +3,7 @@
  * 建成后收成一个 Build 按钮，点开是建造选择框 —— 分页在框底，一页几张小画。
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
+ * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
  */
 import { For, Show, createSignal } from 'solid-js'
 import {
@@ -13,7 +14,7 @@ import {
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { strings } from '@src/strings'
-import { IconHammer, IconPeople, IconWork } from '@src/ui/icons'
+import { IconHammer, IconPeople, IconWork, IconX } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { BUILDING_MARKS, BaseCampMark, type MenuBuilding } from './BuildMarks'
 
@@ -31,6 +32,8 @@ interface BuildDockProps {
   readonly onPick: (building: PlaceableBuilding) => void
   /** 开 / 关建造菜单 */
   readonly onMenu: (open: boolean) => void
+  /** 退出放置模式 */
+  readonly onCancel: () => void
 }
 
 /** 建造菜单的分页 */
@@ -160,15 +163,27 @@ export function BuildDock(props: BuildDockProps) {
       <Show
         when={!props.campBuilt}
         fallback={
-          <button
-            type="button"
-            class="home_build-toolbar"
-            aria-expanded={props.menuOpen}
-            onClick={() => props.onMenu(!props.menuOpen)}
-          >
-            <IconHammer size={16} />
-            <span>{strings.build.label}</span>
-          </button>
+          <div class="home_build-row">
+            <button
+              type="button"
+              class="home_build-toolbar"
+              aria-expanded={props.menuOpen}
+              onClick={() => props.onMenu(!props.menuOpen)}
+            >
+              <IconHammer size={16} />
+              <span>{strings.build.label}</span>
+            </button>
+            <Show when={props.placing !== null}>
+              <button
+                type="button"
+                class="home_build-toolbar home_build-cancel"
+                onClick={props.onCancel}
+              >
+                <IconX size={16} />
+                <span>{strings.build.cancelTab}</span>
+              </button>
+            </Show>
+          </div>
         }
       >
         <button
