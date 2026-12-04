@@ -1,6 +1,6 @@
 /**
  * 商队的年度行程：春天 D2 10:00 从商队出现点进岛、走到市场边歇脚，出场当天 18:00 扎营，
- * 秋天 D4 16:00 收摊走回出现点消失。市场是春 / 夏落成的，落成次日 10:00 补一场；秋 / 冬落成今年不来。
+ * 秋天 D4 16:00 收摊走回出现点消失。市场是春 / 夏落成的，落成次日 10:00 补一场（次日入秋不补）；秋 / 冬落成今年不来。
  *
  * 行程只存「年 + 出场时刻 + 落脚格 + 路线」，走到哪一步一律按游戏时刻现算 —— 读档不跳格，
  * 停暂停走都跟世界时钟一致。落脚格按「地图种子 + 年份」抽，同一年定死，年年可以不同。
@@ -59,7 +59,8 @@ export function gameSecondsOf(
 
 /**
  * 这一年商队的出场时刻；`null` = 今年不来。
- * 春 D2 10:00 前落成的走常规场；春 / 夏落成但晚于出场的，落成次日 10:00 补一场；秋 / 冬落成今年不来。
+ * 春 D2 10:00 前落成的走常规场；春 / 夏落成但晚于出场的，落成次日 10:00 补一场（次日入秋就不补）；
+ * 秋 / 冬落成今年不来。
  */
 export function caravanStartAt(year: number, placedAt: number): number | null {
   const regular = gameSecondsOf(year, CARAVAN_ARRIVE.season, CARAVAN_ARRIVE.day, CARAVAN_ARRIVE.hour)
@@ -67,11 +68,13 @@ export function caravanStartAt(year: number, placedAt: number): number | null {
   if (placed.year > year) return null
   if (placed.year < year || placedAt <= regular) return regular
   if (placed.season === 'autumn' || placed.season === 'winter') return null
-  return (
+  const makeup =
     Math.floor(placedAt / DAY_GAME_SECONDS) * DAY_GAME_SECONDS +
     DAY_GAME_SECONDS +
     CARAVAN_ARRIVE.hour * 3600
-  )
+  // 商队只在春 / 夏进场：夏天最后一天落成的，次日已入秋，今年不补
+  const season = calendarAt(makeup).season
+  return season === 'spring' || season === 'summer' ? makeup : null
 }
 
 /** 一次行程走一趟能要多少游戏秒：按格数算，来回一样长 */

@@ -100,14 +100,17 @@ describe('商队年度行程', () => {
     })
   })
 
-  it('补场：春 / 夏落成的市场次日 10:00 来一场，秋 / 冬落成今年不来', () => {
+  it('补场：春 / 夏落成的市场次日 10:00 来一场，次日入秋不补，秋 / 冬落成今年不来', () => {
     const regular = gameSecondsOf(1, 'spring', 2, 10)
     expect({
       // 春 D2 前落成：常规场
       beforeAnchor: caravanStartAt(1, gameSecondsOf(1, 'spring', 1, 8)),
-      // 春 / 夏落成但晚于出场：落成次日 10:00
+      // 春 / 夏落成但晚于出场：落成次日 10:00（春天最后一天落成的，次日入夏照补）
       springLate: caravanStartAt(1, gameSecondsOf(1, 'spring', 2, 11)),
+      springLastDay: caravanStartAt(1, gameSecondsOf(1, 'spring', 5, 8)),
       summer: caravanStartAt(1, gameSecondsOf(1, 'summer', 3, 15)),
+      // 夏天最后一天落成的，次日 10:00 已入秋：商队不秋天进场，今年不补
+      summerLastDay: caravanStartAt(1, gameSecondsOf(1, 'summer', 5, 15)),
       // 秋 / 冬落成：今年没有场
       autumn: caravanStartAt(1, gameSecondsOf(1, 'autumn', 2, 9)),
       winter: caravanStartAt(1, gameSecondsOf(1, 'winter', 4, 20)),
@@ -116,15 +119,21 @@ describe('商队年度行程', () => {
     }).toEqual({
       beforeAnchor: regular,
       springLate: gameSecondsOf(1, 'spring', 3, 10),
+      springLastDay: gameSecondsOf(1, 'summer', 1, 10),
       summer: gameSecondsOf(1, 'summer', 4, 10),
+      summerLastDay: null,
       autumn: null,
       winter: null,
       beforeMarket: null,
     })
-    // 秋 / 冬落成只是今年不来，下一年照常
-    expect(caravanStartAt(2, gameSecondsOf(1, 'autumn', 2, 9))).toBe(
-      gameSecondsOf(2, 'spring', 2, 10),
-    )
+    // 今年不补的只是今年不来，下一年照常
+    expect({
+      autumnNext: caravanStartAt(2, gameSecondsOf(1, 'autumn', 2, 9)),
+      summerLastNext: caravanStartAt(2, gameSecondsOf(1, 'summer', 5, 15)),
+    }).toEqual({
+      autumnNext: gameSecondsOf(2, 'spring', 2, 10),
+      summerLastNext: gameSecondsOf(2, 'spring', 2, 10),
+    })
   })
 
   it('落脚格：市场六邻里挑走得过、没被占的；同一年定死，年年可以不同', () => {
