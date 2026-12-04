@@ -53,12 +53,55 @@ describe('商队出现点挑格', () => {
     // (3,0) 是水：最近候选退到 (4,0)
     const water = make({ 3: LAKE })
     expect(caravanPostOf(water.cells, water.tiles, sites, market)).toEqual({ col: 4, row: 0 })
-    // (3,0) 是树：宁远也要空地，取 (4,0)
-    const treed = make({ 3: FOREST })
-    expect(caravanPostOf(treed.cells, treed.tiles, sites, market)).toEqual({ col: 4, row: 0 })
-    // 候选 (3,0)/(4,0)/(5,0) 都是树：一格空地都没有，退回按远近，取 (3,0)
+    // (2,1) 是树，还是离市场最近的候选：宁远也要空地，取走得到的空地 (3,0)
+    const treed = rowMap([
+      [{ col: 4, row: 0 }, FLAT],
+      [{ col: 3, row: 0 }, FLAT],
+      [{ col: 2, row: 0 }, FLAT],
+      [{ col: 1, row: 0 }, FLAT],
+      [{ col: 0, row: 0 }, FLAT],
+      [{ col: 4, row: 1 }, FLAT],
+      [{ col: 3, row: 1 }, FLAT],
+      [{ col: 2, row: 1 }, FOREST],
+      [{ col: 1, row: 1 }, FLAT],
+      [{ col: 0, row: 1 }, FLAT],
+    ])
+    expect(caravanPostOf(treed.cells, treed.tiles, sites, market)).toEqual({ col: 3, row: 0 })
+    // 候选 (3,0)/(4,0)/(5,0) 都是树：一格空地都没有，取走得到又最近的 (3,0)
     const both = make({ 3: FOREST, 4: FOREST, 5: FOREST })
     expect(caravanPostOf(both.cells, both.tiles, sites, market)).toEqual({ col: 3, row: 0 })
+  })
+
+  it('隔着树墙走不到市场的格不算数：宁远也取走得到的格', () => {
+    // 市场 (4,0)，(5,0) 的树墙把 (6,0)/(7,0) 封在市场走不到的一侧；(2,0) 是田不当候选
+    const market: TileCoord = { col: 4, row: 0 }
+    const sites = [{ coord: market }]
+    const fields = [{ col: 2, row: 0 }]
+    const make = (left: TileInfo) =>
+      rowMap(
+        Array.from({ length: 8 }, (_, col) => [
+          { col, row: 0 },
+          col === 5 ? FOREST : col === 1 ? left : FLAT,
+        ] as const),
+      )
+    // 走不到的 (6,0) 离市场最近，也要让位给走得到的 (1,0)
+    const flat = make(FLAT)
+    expect(caravanPostOf(flat.cells, flat.tiles, sites, market, fields)).toEqual({ col: 1, row: 0 })
+    // 左边只剩树格 (1,0)（它的树把 (0,0) 也封了）：走得到的树格照样赢过近处走不到的空地
+    const treed = make(FOREST)
+    expect(caravanPostOf(treed.cells, treed.tiles, sites, market, fields)).toEqual({ col: 1, row: 0 })
+  })
+
+  it('候选全都走不到市场也照立旗，按空地与远近兜底', () => {
+    // (3,0)/(5,0) 两道树墙把两侧都封死；(6,0) 也是树，兜底时输给同距的空地 (2,0)
+    const { tiles, cells } = rowMap(
+      Array.from({ length: 8 }, (_, col) => [
+        { col, row: 0 },
+        col === 3 || col === 5 || col === 6 ? FOREST : FLAT,
+      ] as const),
+    )
+    const market: TileCoord = { col: 4, row: 0 }
+    expect(caravanPostOf(cells, tiles, [{ coord: market }], market)).toEqual({ col: 2, row: 0 })
   })
 
   it('同距取 cells 行序在前的；没有候选回 null', () => {

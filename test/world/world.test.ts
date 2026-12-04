@@ -31,7 +31,7 @@ import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { tileWoodOf } from '@src/game/core/hex/props'
-import { isWalkable } from '@src/game/core/hex/reach'
+import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resources'
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
@@ -391,6 +391,39 @@ describe('游戏世界', () => {
       backfilled: post,
       legacyShape: post,
     })
+  })
+
+  it('旧档的出现点走不到市场：读档重挑一个走得到的，落成时刻不动', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 100, food: 100 },
+    })
+    placeCamp(world)
+    const market = freeSpot(world.view(), 'market')!
+    world.input.place = { building: 'market', coord: market }
+    world.tick()
+    const view = world.view()
+    // 市场走不到的一格：地图外、六邻也全在图外的死角
+    let dead: TileCoord | null = null
+    for (let row = 0; row < GRID_FRAME.rows && dead === null; row++) {
+      for (let col = 0; col < GRID_FRAME.cols; col++) {
+        const cell = { col, row }
+        if (view.tiles.get(cell)?.inside === true) continue
+        if (neighbors(col, row).some((next) => view.tiles.get(next)?.inside === true)) continue
+        dead = cell
+        break
+      }
+    }
+    const saved = { ...world.save(), caravanPost: { coord: dead ?? market, placedAt: 987 } }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const back = restored.view().caravanPost
+    const spot = restored.save().caravanPost ?? null
+    expect({
+      found: dead !== null,
+      moved: back !== null && !sameCoord(back, dead),
+      reachable: back !== null && shortestWalk(back, [market], restored.view().tiles).length > 0,
+      placedAt: spot !== null && 'placedAt' in spot ? spot.placedAt : null,
+    }).toEqual({ found: true, moved: true, reachable: true, placedAt: 987 })
   })
 
   it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {

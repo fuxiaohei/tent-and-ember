@@ -43,6 +43,7 @@ import {
   type TileFrame,
 } from '@src/game/core/hex/coords'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
+import { shortestWalk } from '@src/game/core/hex/reach'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
 import { tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
@@ -343,16 +344,19 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const restoredMarket = restoredSites.find((site) => site.building === 'market')?.coord ?? null
   const restoredPlantations = saved?.plantations ?? []
   const restoredFields = restoredPlantations.flatMap((farm) => farm.order)
-  /** 出现点记录：0.2.7-2 的旧档只有格子，补一个落成时刻；没带就照规则给有市场的档算一个 */
+  /** 出现点记录：0.2.7-2 的旧档只有格子，补一个落成时刻；没带、或档里的格子走不到市场，照规则给有市场的档重挑一个 */
   const restoredPost = ((): CaravanPostSpot | null => {
     const savedPost = saved?.caravanPost
-    if (savedPost !== undefined && savedPost !== null && 'coord' in savedPost) return savedPost
-    if (savedPost !== undefined && savedPost !== null) {
-      return { coord: savedPost, placedAt: startSeconds }
-    }
-    if (restoredMarket === null) return null
-    const spot = caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)
-    return spot === null ? null : { coord: spot, placedAt: startSeconds }
+    const spot: CaravanPostSpot | null =
+      savedPost === undefined || savedPost === null
+        ? null
+        : 'coord' in savedPost
+          ? savedPost
+          : { coord: savedPost, placedAt: startSeconds }
+    if (restoredMarket === null) return spot
+    if (spot !== null && shortestWalk(spot.coord, [restoredMarket], tiles).length > 0) return spot
+    const picked = caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)
+    return picked === null ? spot : { coord: picked, placedAt: spot?.placedAt ?? startSeconds }
   })()
   /** 老档的出现点还没通路：补一条直通市场的（已经通了 `roadTo` 交回空，旧路段不动） */
   const restoredRoads =

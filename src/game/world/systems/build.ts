@@ -137,7 +137,7 @@ export const placeBuilding = System(
         paused: false,
       },
     ])
-    // 市场落下的同趟定商队出现点：地图边缘离市场最近的格，挑定写档不再挪；顺手记下落成时刻（判补场）
+    // 市场落下的同趟定商队出现点：地图边缘挑走得到市场的一格，挑定写档不再挪；顺手记下落成时刻（判补场）
     if (request.building === 'market') {
       const placed = resources.sites.get()
       const spot = caravanPostOf(
