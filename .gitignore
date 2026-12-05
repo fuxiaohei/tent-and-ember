@@ -8,5 +8,5 @@
 # 构建产物
 /tiny-town
 /bin/
-/dist/
+dist/
 .nsgo/
