@@ -62,6 +62,11 @@ function rgbOf(hex: string): readonly [number, number, number] {
   return rgb
 }
 
+/** 地面微噪：同一地形色按格哈希 ±2% 明度抖动，破大平面的死平（地图与素材页共用） */
+export function groundJitter(col: number, row: number, seed: number): number {
+  return 1 + (hash2(col + 7, row + 13, seed ^ 0x5bd1e995) - 0.5) * 0.04
+}
+
 export function colorOf(
   terrain: Terrain,
   col: number,

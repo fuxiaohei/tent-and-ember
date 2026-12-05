@@ -23,7 +23,7 @@ import {
   type LakePairSum,
 } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
-import { colorOf } from '@src/game/render/terrainPalette'
+import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
 import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
 
 export interface GroundLayerDeps {
@@ -58,13 +58,16 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
   /** 冰封程度：0 = 水、1 = 冰，跟季节一起淡 */
   const lakeFrozen: LakeFrozen = uniform(0)
 
-  /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色 */
+  /** 每格一条顶点色：地形色按格查，整个六边形的 18 个顶点同色（带 ±2% 微噪） */
   const fillColors = (fillCells: readonly TileCoord[], target: SeasonKind): number[] => {
     const colors: number[] = []
     for (const cell of fillCells) {
       const terrainHere = tiles.get(cell)?.terrain ?? 'flat'
       const [r, g, b] = colorOf(terrainHere, cell.col, cell.row, grid.seed, target)
-      for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) colors.push(r, g, b)
+      const jitter = groundJitter(cell.col, cell.row, grid.seed)
+      for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) {
+        colors.push(r * jitter, g * jitter, b * jitter)
+      }
     }
     return colors
   }

@@ -9,6 +9,11 @@ import type { Vec3 } from '@src/game/models/kit/geometry'
 /** 假光照的定向光（与 little-hometown 同一束，已归一化） */
 const MODEL_LIGHT = new Vector3(-0.45, 0.85, -0.3).normalize()
 
+/** 半球渐变的天光：朝上的面亮一点、偏冷白 */
+export const SKY_LIFT = { gain: 0.05, cool: 0.015 } as const
+/** 半球渐变的地反：朝下的面暗一点、偏暖 */
+export const GROUND_DROP = { gain: 0.04, warm: 0.015 } as const
+
 /**
  * 一个三角形：按法线算明暗，三个顶点写同一个颜色。
  * `hint` 给出外法线朝向，省得每个面都抠绕序；`unlit` 跳过假光照，火焰这类自发光件用。
@@ -66,10 +71,20 @@ export function makeShading(ambient: number, diffuse: number): Shading {
       nz = -nz
     }
     const light = Math.max(0, nx * MODEL_LIGHT.x + ny * MODEL_LIGHT.y + nz * MODEL_LIGHT.z)
+    // 半球渐变：朝上的面吃天光（亮一点、偏冷白），朝下的面吃地反（暗一点、偏暖）
+    const up = Math.max(0, ny)
+    const down = Math.max(0, -ny)
+    const gain = 1 + SKY_LIFT.gain * up - GROUND_DROP.gain * down
+    const warm = 1 + GROUND_DROP.warm * down - SKY_LIFT.cool * up
+    const cool = 1 + SKY_LIFT.cool * up - GROUND_DROP.warm * down
     const shade = unlit ? bias : (ambient + diffuse * light) * bias
     positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
     for (let vertex = 0; vertex < 3; vertex++) {
-      colors.push(base.r * shade, base.g * shade, base.b * shade)
+      colors.push(
+        base.r * shade * gain * warm,
+        base.g * shade * gain,
+        base.b * shade * gain * cool,
+      )
     }
   }
   const quadSide: QuadSide = (positions, colors, b0, b1, t1, t0, base, bias, hint, unlit = false) => {

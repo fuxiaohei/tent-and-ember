@@ -16,16 +16,18 @@ export const PALETTE = {
   woodDark: new Color('#7b5533'),
   bark: new Color('#8b6440'),
   endGrain: new Color('#d9b98a'),
-  stone: new Color('#a9a396'),
-  stoneDark: new Color('#867f74'),
+  stone: new Color('#b0a594'),
+  stoneDark: new Color('#8a7f70'),
   /** 劈开的石肉：刚断开的新鲜切面，比石皮浅两档 —— 「劈开 / 没劈开」就靠它分 */
-  stoneCut: new Color('#d3c8ad'),
+  stoneCut: new Color('#d6cbb2'),
   dirt: new Color('#c8b58d'),
   ash: new Color('#7d7466'),
   flame: new Color('#ff7a33'),
   flameLight: new Color('#ffd06b'),
-  flag: new Color('#b8563c'),
+  flag: new Color('#c0654c'),
   flagLight: new Color('#cc6d50'),
+  /** 兽骨的角 / 吻部再压深一档：远看骨白也能把角分出来 */
+  boneDeep: new Color('#a8875c'),
   /** 商队的小旗：琥珀黄，与默认旗红不同源 */
   pennant: new Color('#e0a63c'),
   /** 琥珀黄的浅一档：旗面两段交替用 */
@@ -60,8 +62,8 @@ export const PALETTE = {
   witherDark: new Color('#7f6c3a'),
 } as const
 
-/** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土） */
-export const BUILDING_SHADOW_COLOR = '#4a4234'
+/** 阴影颜色与透明度：比树影略深、略暖（建筑压着一片踩实的土），偏暖褐红不发灰 */
+export const BUILDING_SHADOW_COLOR = '#54403a'
 export const BUILDING_SHADOW_OPACITY = 0.16
 
 /** 所有立件的落地高度：压在格子面片之上一点，避开 z-fighting */

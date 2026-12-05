@@ -58,9 +58,9 @@ import {
 } from '@src/game/core/season'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
 import {
-  FIRE_HALO,
+  HALO_OUTER,
   createBuildingMaterials,
-  createFireHaloMaterial,
+  fireHaloOpacity,
   mountBuildingParts,
   mountFinishedBuilding,
   type MountedBuilding,
@@ -78,7 +78,7 @@ import {
   pushRockShadow,
 } from '@src/game/models/nature/rockModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
-import { colorOf } from '@src/game/render/terrainPalette'
+import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
 import {
   createSceneTint,
   createSeasonBlend,
@@ -271,11 +271,12 @@ export async function createAssetPanel(
     buildingMaterials.doorGlow,
     buildingMaterials.flame,
     buildingMaterials.pool,
+    buildingMaterials.halo,
+    buildingMaterials.haloOuter,
   ]) {
     materialOf(material)
   }
   const flagMaterial = materialOf(createFlagMaterial(time, sceneTint))
-  const campHaloMaterial = materialOf(createFireHaloMaterial())
   const villagerBodyMaterial = materialOf(createVillagerBodyMaterial(sceneTint))
 
   /** 当前这一格的几何：换样张时整组丢掉 */
@@ -327,10 +328,17 @@ export async function createAssetPanel(
   }
 
   /** 一格地面的顶点色：整格同色，每格 18 个顶点写满 */
-  const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind, vertices: number): number[] => {
+  const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind): number[] => {
+    const tiles: readonly TileCoord[] =
+      specimen.kind === 'building' ? (BUILDINGS[specimen.id].tiles ?? ONE_TILE) : ONE_TILE
     const colors: number[] = []
-    const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, target)
-    for (let vertex = 0; vertex < vertices; vertex++) colors.push(r, g, b)
+    for (const cell of tiles) {
+      const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, target)
+      const jitter = groundJitter(cell.col, cell.row, 0)
+      for (let vertex = 0; vertex < HEX_FILL_VERTICES; vertex++) {
+        colors.push(r * jitter, g * jitter, b * jitter)
+      }
+    }
     return colors
   }
 
@@ -375,7 +383,7 @@ export async function createAssetPanel(
 
     // 地面：每格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
     const fill = geometryOf(buildFillPositions(tiles))
-    const fillColors = fillColorsOf(specimen, season, HEX_FILL_VERTICES * tiles.length)
+    const fillColors = fillColorsOf(specimen, season)
     fillColorAttribute = new Float32BufferAttribute(fillColors, 3)
     fillColorNextAttribute = new Float32BufferAttribute(fillColors, 3)
     fill.setAttribute('color', fillColorAttribute)
@@ -427,7 +435,6 @@ export async function createAssetPanel(
         finished,
         buildingMaterials,
         flagMaterial,
-        campHaloMaterial,
         { track: adopt },
       )
       animates = true
@@ -476,7 +483,6 @@ export async function createAssetPanel(
           site.site,
           buildingMaterials,
           flagMaterial,
-          campHaloMaterial,
           { track: adopt },
         )
         donkeys = site.donkeys.map((donkey) =>
@@ -566,7 +572,8 @@ export async function createAssetPanel(
     outlineMaterial.color.set(isNight ? NIGHT_OUTLINE : OUTLINE_COLOR)
     buildingMaterials.nightness.value = isNight ? 1 : 0
     buildingMaterials.flameTint.value.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
-    campHaloMaterial.opacity = isNight ? FIRE_HALO.night : FIRE_HALO.day
+    buildingMaterials.halo.opacity = fireHaloOpacity(isNight ? 1 : 0)
+    buildingMaterials.haloOuter.opacity = fireHaloOpacity(isNight ? 1 : 0, HALO_OUTER.dim)
     animateContent()
     render()
   }
@@ -616,7 +623,7 @@ export async function createAssetPanel(
     fading = true
     seasonBlend.value = 0
     if (fillColorNextAttribute !== null) {
-      fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next, fillColorNextAttribute.count))
+      fillColorNextAttribute.array.set(fillColorsOf(currentSpecimen, next))
       fillColorNextAttribute.needsUpdate = true
     }
     if (treeBatch !== null) {
@@ -693,7 +700,8 @@ export async function createAssetPanel(
     dispose(): void {
       observer.disconnect()
       clearContent()
-      campHaloMaterial.map?.dispose()
+      buildingMaterials.halo.map?.dispose()
+      buildingMaterials.haloOuter.map?.dispose()
       void renderer.dispose()
       renderer.domElement.remove()
       for (const material of materials) material.dispose()

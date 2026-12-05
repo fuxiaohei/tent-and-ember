@@ -17,8 +17,8 @@
  * 又各自认得出是谁家的。
  */
 import { quadSide, tri } from '@src/game/models/kit/light'
-import { BASE_Y } from '@src/game/models/kit/palette'
-import { pushBeam, pushDisc } from '@src/game/models/kit/primitives'
+import { BASE_Y, PATCH_Y } from '@src/game/models/kit/palette'
+import { pushBeam, pushDisc, pushPebble } from '@src/game/models/kit/primitives'
 import { TAU, wobble, type SwayRange, type Vec3 } from '@src/game/models/kit/geometry'
 import {
   C,
@@ -100,7 +100,7 @@ export function pushTent(
       const u1 = tentVertex(shape, next.t, index + 1)
       // 每一面是一条布：颜色按条轮换，明暗再差一点点，读得出帆布的棱
       const strip = ring.color === C.canvas ? cloth[index % cloth.length]! : ring.color
-      quadSide(positions, colors, v0, v1, u1, u0, strip, index % 2 === 0 ? 1 : 0.985, hint)
+      quadSide(positions, colors, v0, v1, u1, u0, strip, index % 2 === 0 ? 1 : 0.9925, hint)
     }
   }
 
@@ -258,8 +258,10 @@ export function pushTent(
       BASE_Y,
       shape.z + Math.sin(pegAngle) * shape.radius * 1.26,
     ]
-    pushBeam(positions, colors, tip, [peg[0], peg[1] + 0.04, peg[2]], 0.003, C.wood, 6)
-    pushBeam(positions, colors, peg, [peg[0], peg[1] + 0.075, peg[2]], 0.011, C.woodDark, 6)
+    // 绳压深一档、钉用木本色、钉脚压一颗小石：这一组才读成「钉在地上」
+    pushBeam(positions, colors, tip, [peg[0], peg[1] + 0.04, peg[2]], 0.005, C.rope, 6)
+    pushBeam(positions, colors, peg, [peg[0], peg[1] + 0.075, peg[2]], 0.011, C.wood, 6)
+    pushPebble(positions, colors, peg[0] + 0.018, peg[2] + 0.012, 0.018, 0.013, C.stone, PATCH_Y + 0.002)
   }
 
   // 缝在帆布上的东西：跟布面同一套柔度，否则风一吹这些就从腰带上漂走了

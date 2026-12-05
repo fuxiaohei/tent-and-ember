@@ -33,7 +33,8 @@ export function pushSoftShadow(
   y = SHADOW_LAYER_Y,
 ): void {
   for (const disc of discs) {
-    for (const scale of [1, 0.62]) {
+    // 第三圈是最小最深的接触芯：大件落地那一点先暗下去
+    for (const scale of [1, 0.62, 0.3]) {
       pushShadowDisc(positions, disc.x, disc.z, y, 0.46 * disc.radius * scale)
     }
   }

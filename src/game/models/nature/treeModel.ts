@@ -409,7 +409,7 @@ function pushTreeSway(
 }
 
 /** 树影颜色与透明度（little-hometown 的值）：地图与素材页共用 */
-export const TREE_SHADOW_COLOR = '#3d5a45'
+export const TREE_SHADOW_COLOR = '#455742'
 export const TREE_SHADOW_OPACITY = 0.15
 
 /**

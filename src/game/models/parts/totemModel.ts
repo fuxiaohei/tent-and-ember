@@ -2,8 +2,9 @@
  * 图腾柱：一根短木桩顶一副带角的兽骨，脚下压一圈石头 —— 营地地界的记号，不是主角。
  *
  * 全部尺寸都由 `height`（地面到角尖）按份数算：改一个数整根跟着长，比例不乱。
- * 骨头只用帆布那三档奶白：颅骨最亮（`trim`）、角与吻部深一档（`canvasDeep`）——
- * 跟帐篷同色但压深一点，压在帐篷前面也分得出哪根是角。眼窝是门洞那档深棕。
+ * 骨头只用帆布那三档奶白加一档深骨色：颅骨最亮（`trim`）、吻部深一档（`canvasDeep`）、
+ * 角再深一档（`boneDeep`）—— 跟帐篷同色系但逐档压深，压在帐篷前面也分得出哪根是角。
+ * 眼窝是门洞那档深棕。
  *
  * 建造中的那一态只有桩与压脚石（`pushTotemRough`）：桩立齐了，骨头还没挂。
  *
@@ -16,8 +17,7 @@ import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
 
-/** 图腾柱的占位与体量 */
-export interface TotemShape {
+/** 图腾柱的占位与体量 */export interface TotemShape {
   readonly x: number
   readonly z: number
   /** 地面到角尖的高度：粗细、角展、眼窝位置都按它取份 */
@@ -33,30 +33,33 @@ export interface TotemShape {
  */
 const POST = { top: 0.48, radius: 0.05, binding: 0.06 } as const
 /** 颅骨：窄一点的一块六棱，往后仰一点 —— 比角窄才能看出角是从两侧长出来的 */
-const SKULL = { from: 0.44, top: 0.68, radius: 0.085, lean: 0.05 } as const
-/** 吻部：比颅骨深两档，从前面探出去、梢头低 */
-const MUZZLE = { y: 0.5, out: 0.055, tipY: 0.42, tipOut: 0.13, radius: 0.04 } as const
+const SKULL = { from: 0.44, top: 0.68, radius: 0.075, lean: 0.06 } as const
+/** 吻部：比颅骨深两档，从前面探出去、梢头低 —— 拉长下探才读得出「兽」 */
+const MUZZLE = { y: 0.5, out: 0.055, tipY: 0.38, tipOut: 0.16, radius: 0.04 } as const
 /**
- * 角：两段接起来 —— 先从颅骨两侧朝外探，再往上收。
+ * 角：三段接起来 —— 先从颅骨两侧朝外探，再往上收，梢头更细。
  * 整副骨头（角尖到角尖）只及帐篷幅面的三分之一：它是地界的记号，不是第二主角。
  */
 const HORN = {
   rootY: 0.62,
   rootOut: 0.06,
-  elbowY: 0.72,
-  elbowOut: 0.15,
-  tipY: 0.92,
-  tipOut: 0.19,
+  elbow1Y: 0.7,
+  elbow1Out: 0.13,
+  elbow2Y: 0.8,
+  elbow2Out: 0.185,
+  tipY: 0.93,
+  tipOut: 0.21,
   rootRadius: 0.038,
-  tipRadius: 0.024,
+  midRadius: 0.026,
+  tipRadius: 0.015,
 } as const
 /** 眼窝：两枚深棕圆牌贴在颅骨前面 —— 隔三个屏幕宽也读得出「这是个头骨」 */
 const EYE = { y: 0.58, off: 0.04, out: 0.075, radius: 0.034 } as const
 
-/** 脚下压的那圈石头：桩立起来就该有，两种状态共用 */
+/** 脚下压的那圈石头：桩立起来就该有，两种状态共用；几笔就够，不撒一圈 */
 export function pushTotemFoot(positions: number[], colors: number[], shape: TotemShape): void {
   const h = shape.height
-  pushStoneFoot(positions, colors, shape.x, shape.z, h * 0.22, h * 0.05, 7, 0.4)
+  pushStoneFoot(positions, colors, shape.x, shape.z, h * 0.22, h * 0.05, 5, 0.4)
 }
 
 /** 桩身（到 `top` 那一段）：建成态与建造态只差上面有没有骨头 */
@@ -122,23 +125,33 @@ function pushSkull(positions: number[], colors: number[], shape: TotemShape): vo
     5,
   )
   for (const side of [-1, 1] as const) {
-    // 角：根粗梢细两段，先朝外再朝上；梢头往后收一点 —— 新月的弯儿就靠这两段接出来
+    // 角：根粗梢细三段，先朝外再往上收；梢头往后收一点 —— 新月的弯儿靠三段接出来。
+    // 角比吻部再压深一档（`boneDeep`），远看骨白也分得出哪根是角
     pushBeam(
       positions,
       colors,
       at(side * HORN.rootOut, HORN.rootY, -0.02),
-      at(side * HORN.elbowOut, HORN.elbowY, -0.05),
+      at(side * HORN.elbow1Out, HORN.elbow1Y, -0.05),
       HORN.rootRadius * h,
-      C.canvasDeep,
+      C.boneDeep,
       5,
     )
     pushBeam(
       positions,
       colors,
-      at(side * HORN.elbowOut, HORN.elbowY, -0.05),
-      at(side * HORN.tipOut, HORN.tipY, -0.09),
+      at(side * HORN.elbow1Out, HORN.elbow1Y, -0.05),
+      at(side * HORN.elbow2Out, HORN.elbow2Y, -0.07),
+      HORN.midRadius * h,
+      C.boneDeep,
+      5,
+    )
+    pushBeam(
+      positions,
+      colors,
+      at(side * HORN.elbow2Out, HORN.elbow2Y, -0.07),
+      at(side * HORN.tipOut, HORN.tipY, -0.1),
       HORN.tipRadius * h,
-      C.canvasDeep,
+      C.boneDeep,
       5,
     )
     pushPlaneDisc(

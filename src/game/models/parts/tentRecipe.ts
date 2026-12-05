@@ -12,8 +12,8 @@ export const C = PALETTE
  * 淡赭之间轮换，近看是拼布，远看还是一顶奶白的帐篷。
  * 只给大片帆布上色，腰带、裙边与骨架保持原色。
  */
-const CLOTH_ROSE = new Color('#dda083')
-const CLOTH_BLUE = new Color('#aec6c8')
+const CLOTH_ROSE = new Color('#e6bfa0')
+const CLOTH_BLUE = new Color('#ced2c3')
 export const CLOTH_STRIPS: readonly Color[] = [
   C.canvas,
   CLOTH_ROSE,

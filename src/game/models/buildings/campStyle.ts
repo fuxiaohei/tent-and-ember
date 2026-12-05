@@ -41,7 +41,7 @@ export const FENCE = {
 /** 火堆：正前，进门就是它 */
 export const FIRE = { x: 0.08, z: 0.5, baseY: 0.06 } as const
 /** 旗杆：左前，旗面向 +x 伸出（越过帐篷门口），整体绕杆转一点，别正对着格子边 */
-export const FLAGPOLE = { x: -0.44, z: 0.38, height: 1.16, length: 0.5, yaw: 0.78 } as const
+export const FLAGPOLE = { x: -0.44, z: 0.38, height: 1.16, length: 0.44, yaw: 0.78 } as const
 /**
  * 图腾柱：正右，一根短桩顶一副带角的兽骨、脚下压一圈石头。
  * `height` 是地面到角尖，只及帐篷的四分之三 —— 它是地界的记号，不是第二主角。
@@ -54,9 +54,10 @@ export const TOTEM = { x: 0.52, z: -0.14, height: 0.66, yaw: -0.35 } as const
  */
 export const SAPLINGS: readonly TreeItem[] = [
   {
-    x: -0.42,
-    z: -0.66,
-    scale: 0.5,
+    // 同样躲开视线轴：贴着 (1,1) 轴在 45° 面板里会从帐篷顶上露头
+    x: -0.56,
+    z: -0.52,
+    scale: 0.44,
     yaw: 0.8,
     tone: 1,
     variant: 1,
@@ -67,9 +68,10 @@ export const SAPLINGS: readonly TreeItem[] = [
     swayRate: 2.4,
   },
   {
-    x: 0.26,
-    z: -0.7,
-    scale: 0.42,
+    // 躲开视线轴：贴着帐篷正后方会从帐篷顶上戳出一尖绿
+    x: 0.46,
+    z: -0.58,
+    scale: 0.36,
     yaw: 2.4,
     tone: 1,
     variant: 0,

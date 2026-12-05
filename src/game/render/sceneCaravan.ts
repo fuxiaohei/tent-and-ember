@@ -18,10 +18,10 @@ import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/carava
 import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import {
-  FIRE_HALO,
+  HALO_OUTER,
   createBuildingMaterials,
   createBuildingShadowMaterial,
-  createFireHaloMaterial,
+  fireHaloOpacity,
   mountFinishedBuilding,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
@@ -66,7 +66,6 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
   const { scene, sceneTime, sceneTint } = deps
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
-  const fireHaloMaterial = createFireHaloMaterial()
   const bodyMaterial = createVillagerBodyMaterial(sceneTint)
   const shadowMaterial = createBuildingShadowMaterial()
 
@@ -117,7 +116,7 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
     if (view.stage === 'camped') {
       // 扎营：帐篷 + 火堆 + 趴着的驴，摆位与素材页同源
       const site = buildCaravanCamp()
-      camp = mountFinishedBuilding(holder, site.site, buildingMaterials, campFlagMaterial, fireHaloMaterial, {
+      camp = mountFinishedBuilding(holder, site.site, buildingMaterials, campFlagMaterial, {
         track,
       })
       donkeys = site.donkeys.map((donkey) =>
@@ -191,7 +190,8 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
       // 夜色一根 uniform 管火的三份材质，光晕是静态贴片只跟夜色两档
       buildingMaterials.nightness.value = next
       buildingMaterials.flameTint.value.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, next)
-      fireHaloMaterial.opacity = FIRE_HALO.day + (FIRE_HALO.night - FIRE_HALO.day) * next
+      buildingMaterials.halo.opacity = fireHaloOpacity(next)
+      buildingMaterials.haloOuter.opacity = fireHaloOpacity(next, HALO_OUTER.dim)
     },
     dispose(): void {
       clear()
@@ -202,12 +202,15 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
         buildingMaterials.flame,
         buildingMaterials.pool,
         campFlagMaterial,
-        fireHaloMaterial,
         bodyMaterial,
         shadowMaterial,
       ]) {
         material.dispose()
       }
+      buildingMaterials.halo.map?.dispose()
+      buildingMaterials.halo.dispose()
+      buildingMaterials.haloOuter.map?.dispose()
+      buildingMaterials.haloOuter.dispose()
     },
   }
 }

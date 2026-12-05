@@ -46,8 +46,19 @@ import {
  */
 export const FIRE_HALO = { day: 0.4, night: 0.57 } as const
 
+/**
+ * 外层光晕（假 bloom）：更大更淡的一圈，白天几乎不可见、夜里才读得出。
+ * 尺寸是内层的倍率，透明度按内层的成数走。
+ */
+export const HALO_OUTER = { size: 2.2, dim: 0.35 } as const
+
 /** 火堆那团光晕的直径（世界单位）：贴片永远朝着相机，多大的俯角都是一团光 */
 export const FIRE_HALO_SIZE = 0.8
+
+/** 光晕的透明度：内 / 外层共用一条曲线，外层按成数压 */
+export function fireHaloOpacity(nightness: number, dim = 1): number {
+  return (FIRE_HALO.day + (FIRE_HALO.night - FIRE_HALO.day) * nightness) * dim
+}
 
 /**
  * 火堆外那团光的贴图：中心亮、向外一圈圈化开的暖色渐变。
@@ -71,12 +82,12 @@ function createFireHaloTexture(): CanvasTexture {
   return texture
 }
 
-/** 光晕材质：加色、不写深度（各场景建一份，各自释放贴图）；透明度按夜色两档 */
-export function createFireHaloMaterial(): SpriteMaterial {
+/** 光晕材质：加色、不写深度（各场景建一份，各自释放贴图）；`dim` 是外层的成数 */
+export function createFireHaloMaterial(dim = 1): SpriteMaterial {
   return new SpriteMaterial({
     map: createFireHaloTexture(),
     transparent: true,
-    opacity: FIRE_HALO.day,
+    opacity: FIRE_HALO.day * dim,
     depthWrite: false,
     blending: AdditiveBlending,
   })
@@ -89,6 +100,9 @@ export interface BuildingMaterials {
   readonly doorGlow: Material
   readonly flame: Material
   readonly pool: Material
+  /** 光晕内 / 外两层（假 bloom）：静态贴片，透明度由场景按夜色写 */
+  readonly halo: SpriteMaterial
+  readonly haloOuter: SpriteMaterial
   /** 夜色 0~1：光池、门洞暖光与光晕一起跟 */
   readonly nightness: FireNight
   /** 火焰昼 / 夜色：白天纯白、夜里暖白 */
@@ -115,6 +129,8 @@ export function createBuildingMaterials(
     doorGlow: createDoorGlowMaterial(time, nightness),
     flame: createFlameMaterial(time, flameTint),
     pool: createPoolMaterial(time, nightness),
+    halo: createFireHaloMaterial(),
+    haloOuter: createFireHaloMaterial(HALO_OUTER.dim),
     nightness,
     flameTint,
     clock: time,
@@ -172,17 +188,21 @@ export function mountFinishedBuilding(
   building: FinishedBuilding,
   materials: BuildingMaterials,
   flagMaterial: Material,
-  haloMaterial: SpriteMaterial,
   options: BuildingMountOptions = {},
 ): MountedBuilding {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
   const { smoke } = mountBuildingParts(group, building.parts, materials, { track })
   if (building.parts.flameAt !== undefined) {
     const at = building.parts.flameAt
-    const halo = new Sprite(haloMaterial)
+    const halo = new Sprite(materials.halo)
     halo.position.set(at.x, at.y + HALO_LIFT, at.z)
     halo.scale.setScalar(FIRE_HALO_SIZE)
     group.add(halo)
+    // 外层更大更淡的一圈（假 bloom）：跟内层同位，尺寸按倍率放大
+    const haloOuter = new Sprite(materials.haloOuter)
+    haloOuter.position.copy(halo.position)
+    haloOuter.scale.setScalar(FIRE_HALO_SIZE * HALO_OUTER.size)
+    group.add(haloOuter)
   }
   for (const flag of building.flags) {
     const mesh = new Mesh(track(flag.geometry), flagMaterial)

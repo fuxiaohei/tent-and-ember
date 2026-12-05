@@ -34,7 +34,7 @@ const { tri } = makeShading(0.7, 0.4)
 /** 石头离地高度（世界单位）：底面压在格子面片之上、网格线附近，避免 z-fighting */
 const ROCK_BASE_Y = 0.022
 /** 石影颜色与透明度（中性冷灰，不是树影的绿） */
-export const ROCK_SHADOW_COLOR = '#3c434c'
+export const ROCK_SHADOW_COLOR = '#444248'
 export const ROCK_SHADOW_OPACITY = 0.16
 
 const PHI = (1 + Math.sqrt(5)) / 2

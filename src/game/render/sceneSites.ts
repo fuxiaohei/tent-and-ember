@@ -20,9 +20,9 @@ import {
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 import { createEffectsLayer } from '@src/game/render/confetti'
 import {
-  FIRE_HALO,
+  HALO_OUTER,
   createBuildingMaterials,
-  createFireHaloMaterial,
+  fireHaloOpacity,
   mountBuildingParts,
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
@@ -106,7 +106,6 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
-  const fireHaloMaterial = createFireHaloMaterial()
   /** 瞬时效果：彩花 / 尘土 / 完工弹跳 */
   const effects = createEffectsLayer(scene)
 
@@ -181,7 +180,6 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         finished,
         buildingMaterials,
         campFlagMaterial,
-        fireHaloMaterial,
       )
       smoke = mounted.smoke
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
@@ -276,7 +274,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       // 夜色一根 uniform 管火的三份材质，光晕是静态贴片只跟夜色两档
       buildingMaterials.nightness.value = next
       buildingMaterials.flameTint.value.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, next)
-      fireHaloMaterial.opacity = FIRE_HALO.day + (FIRE_HALO.night - FIRE_HALO.day) * next
+      buildingMaterials.halo.opacity = fireHaloOpacity(next)
+      buildingMaterials.haloOuter.opacity = fireHaloOpacity(next, HALO_OUTER.dim)
     },
     animateCamps,
     advanceEffects(realSeconds: number): boolean {
@@ -298,9 +297,11 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       buildingMaterials.doorGlow.dispose()
       buildingMaterials.flame.dispose()
       buildingMaterials.pool.dispose()
+      buildingMaterials.halo.map?.dispose()
+      buildingMaterials.halo.dispose()
+      buildingMaterials.haloOuter.map?.dispose()
+      buildingMaterials.haloOuter.dispose()
       campFlagMaterial.dispose()
-      fireHaloMaterial.map?.dispose()
-      fireHaloMaterial.dispose()
     },
   }
 }
