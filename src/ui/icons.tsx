@@ -217,6 +217,51 @@ export function IconSprout(props: IconProps) {
   )
 }
 
+/** 植树：一株带土的小树苗（彩色，科技卡图标；不复用春天的线性新芽） */
+export function IconSapling(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 土堆 */}
+      <path
+        d="M4.2 19.8c2-1.6 4.6-2.4 7.8-2.4s5.8.8 7.8 2.4c-2.2 1.3-4.8 1.9-7.8 1.9s-5.6-.6-7.8-1.9z"
+        fill="#d2ac83"
+        stroke="#8a6642"
+        stroke-width="1.2"
+        stroke-linejoin="round"
+      />
+      {/* 树干 */}
+      <path d="M12 18.8V8.4" stroke="#8c6239" stroke-width="1.8" stroke-linecap="round" />
+      {/* 左叶丛 */}
+      <path
+        d="M11.9 12.6C8.1 13 5.9 10.6 6.2 7.1c3.5-.2 5.9 1.9 5.7 5.5z"
+        fill="#94b068"
+        stroke="#5f7a42"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 右叶丛 */}
+      <path
+        d="M12.2 10.2c-.3-3.4 1.9-5.7 5.4-5.5.2 3.5-2 5.9-5.4 5.5z"
+        fill="#a9c47f"
+        stroke="#5f7a42"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 顶芽 */}
+      <path d="M12 7.2c.1-1.7 1.1-2.8 2.6-2.8" stroke="#5f7a42" stroke-width="1.3" stroke-linecap="round" />
+      {/* 旁边新冒的一株 */}
+      <path d="M17.9 18.9v-2.6" stroke="#8c6239" stroke-width="1.5" stroke-linecap="round" />
+      <path
+        d="M17.8 16.4c-1.7 0-2.7-1-2.6-2.7 1.7 0 2.8 1 2.6 2.7z"
+        fill="#94b068"
+        stroke="#5f7a42"
+        stroke-width="1.2"
+        stroke-linejoin="round"
+      />
+    </IconBase>
+  )
+}
+
 /** 成林：一棵针叶树 */
 export function IconTree(props: IconProps) {
   return (
