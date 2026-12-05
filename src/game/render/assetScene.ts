@@ -106,6 +106,10 @@ const ONE_TILE: readonly TileCoord[] = [{ col: 0, row: 0 }]
 const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 /** 上下留白：树顶之上、格子前沿之下各留一点，别贴着格子边 */
 const VERTICAL_MARGIN = 0.2
+/** 幼林预览：整格树缩到几成 —— 长起来就是同一批树长回原尺寸 */
+const YOUNG_SCALE = 0.45
+/** 幼林预览：色阶往亮尖顶那边提多少（越小越接近成林） */
+const YOUNG_TINT = 0.35
 /** 单格描边 */
 const OUTLINE_COLOR = '#c5c0b6'
 /** 夜空：底色、顶点色冷调与描边；白天用纯白与透明清屏 */
@@ -134,6 +138,8 @@ export interface AssetPanelHandle {
   setCropStage(stage: CropStage): void
   /** 烟的播 / 停（只对有烟的样张有意义：如熏鱼坊的烧鱼堆） */
   setSmokePlaying(playing: boolean): void
+  /** 幼林预览（只对地面样张的树有意义）：同一批树缩小、色阶提亮 */
+  setYoung(young: boolean): void
   /** 推进树摆 / 旗面 / 火焰，单位是现实秒；每帧由页面喂进来 */
   advance(realSeconds: number): void
   /** 释放渲染器、几何与观察者 */
@@ -308,6 +314,8 @@ export async function createAssetPanel(
   let donkeys: MountedDonkey[] = []
   /** 烟在不在冒：只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
   let smokePlaying = true
+  /** 幼林预览：只对地面样张的树有意义 */
+  let young = false
 
   /** 当前样张铺几格的取景范围：双格建筑围着两格的中心转 */
   let extent: ContentExtent = { x: 0, z: 0, halfWidth: HEX_SIZE + CONTENT_MARGIN }
@@ -358,9 +366,23 @@ export async function createAssetPanel(
     animates = false
   }
 
-  /** 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
-  const drawTrees = (group: Group, trees: readonly TreeItem[]): void => {
-    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season])
+  /** 幼林的树色：每档往亮尖顶那边提一点，看着嫩 */
+  const youngPalette = (colors: typeof TREE_SEASON_COLORS[SeasonKind]): typeof colors => ({
+    tiers: colors.tiers.map((tier) => tier.clone().lerp(colors.tip, YOUNG_TINT)),
+    trunk: colors.trunk,
+    tip: colors.tip,
+  })
+
+  /**
+   * 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影。
+   * `young` 是幼林预览：同一个摆位上的树整体缩小、色阶往嫩处提一档 —— 长起来就是同一片林子。
+   */
+  const drawTrees = (group: Group, trees: readonly TreeItem[], young = false): void => {
+    const palette = TREE_SEASON_COLORS[season]
+    const batch = buildTreeBatch(
+      young ? trees.map((tree) => ({ ...tree, scale: tree.scale * YOUNG_SCALE })) : trees,
+      young ? youngPalette(palette) : palette,
+    )
     group.add(new Mesh(adopt(batch.geometry), treeMaterial))
     group.add(new Mesh(geometryOf(batch.shadowPositions), treeShadowMaterial))
     treeBatch = batch
@@ -537,7 +559,7 @@ export async function createAssetPanel(
       return
     }
 
-    if (specimen.trees.length > 0) drawTrees(group, specimen.trees)
+    if (specimen.trees.length > 0) drawTrees(group, specimen.trees, young)
 
     if (specimen.rocks.length > 0) {
       const positions: number[] = []
@@ -683,6 +705,14 @@ export async function createAssetPanel(
     },
     setSmokePlaying(playing: boolean): void {
       smokePlaying = playing
+    },
+    setYoung(next: boolean): void {
+      if (next === young) return
+      young = next
+      if (currentSpecimen === null || currentSpecimen.kind !== 'ground') return
+      fading = false
+      seasonBlend.value = 0
+      rebuild(currentSpecimen)
     },
     advance(realSeconds: number): void {
       if (!(realSeconds > 0)) return

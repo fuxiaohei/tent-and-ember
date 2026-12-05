@@ -523,6 +523,9 @@ export const en = {
     /** 烟的播 / 停切换：只对有烟的建筑样张出现，按钮提示接下来的动作 */
     smokePlay: 'Play the smoke',
     smokeStop: 'Stop the smoke',
+    /** 幼林 / 成林切换：只对树林样张出现，按钮提示接下来的动作 */
+    toSaplings: 'Show as saplings',
+    toGrownForest: 'Show as grown trees',
   },
 
   /** 启动页 */

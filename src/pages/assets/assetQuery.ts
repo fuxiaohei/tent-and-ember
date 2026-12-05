@@ -3,7 +3,7 @@
  * 刷新、分享、收藏都回到同一屏。
  *
  * 参数：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步、
- * `crop` 田里长到哪一茬。认不出的值当作没给，落回缺省。
+ * `crop` 田里长到哪一茬、`young` 树林是不是看幼林。认不出的值当作没给，落回缺省。
  */
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
 import { CROP_STAGES, DEFAULT_CROP_STAGE, type CropStage } from '@src/game/core/hex/specimens'
@@ -24,6 +24,8 @@ export interface AssetView {
   readonly crop: CropStage
   /** 烟的播 / 停：只对有烟的样张有意义 */
   readonly smoke: SmokeMode
+  /** 幼林预览：只对地面样张的树有意义 */
+  readonly young: boolean
 }
 
 /** 地址栏什么都没给时的缺省状态 */
@@ -34,6 +36,7 @@ export const DEFAULT_ASSET_VIEW: AssetView = {
   stage: 'finished',
   crop: DEFAULT_CROP_STAGE,
   smoke: 'play',
+  young: false,
 }
 
 /** 读地址栏：认不出的值落回缺省 */
@@ -45,6 +48,7 @@ export function parseAssetView(search: string): AssetView {
   const stage = params.get('stage')
   const crop = params.get('crop')
   const smoke = params.get('smoke')
+  const young = params.get('young')
   return {
     // 空串跟没给一样
     asset: asset !== null && asset !== '' ? asset : null,
@@ -53,6 +57,7 @@ export function parseAssetView(search: string): AssetView {
     stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
     crop: CROP_STAGES.find((value) => value === crop) ?? DEFAULT_ASSET_VIEW.crop,
     smoke: smoke === 'stop' ? 'stop' : 'play',
+    young: young === '1',
   }
 }
 
@@ -65,5 +70,6 @@ export function buildAssetSearch(view: AssetView): string {
   params.set('stage', view.stage)
   params.set('crop', view.crop)
   params.set('smoke', view.smoke)
+  if (view.young) params.set('young', '1')
   return params.toString()
 }

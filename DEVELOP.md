@@ -87,7 +87,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
-- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke`），读写在 `pages/assets/assetQuery.ts`。
+- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。
 - `ecs/` 目前只用到资源 / 服务 / 调度；实体 / 查询 / 命令 / 标签 / 事件没有调用方。
 
 ## 常见改动

@@ -40,6 +40,7 @@ import {
   IconStake,
   IconSun,
   IconTent,
+  IconTree,
   IconTriangles,
   type IconProps,
 } from '@src/ui/icons'
@@ -82,6 +83,13 @@ export function AssetsView() {
   const [crop, setCrop] = createSignal<CropStage>(initial.crop)
   /** 烟的播 / 停；只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
   const [smoke, setSmoke] = createSignal<SmokeMode>(initial.smoke)
+  /** 幼林 / 成林：只对树林样张有意义 */
+  const [young, setYoung] = createSignal(initial.young)
+  /** 当前样张是不是树林：幼林 / 成林开关只对它出现 */
+  const isForest = (): boolean => {
+    const specimen = current()
+    return specimen.kind === 'ground' && specimen.trees.length > 0
+  }
   /** 当前样张是不是有烟的建筑：烟的播 / 停开关只对它出现 */
   const smokes = (): boolean => {
     const specimen = current()
@@ -197,6 +205,7 @@ export function AssetsView() {
         handle.setSeason(season())
         handle.setStage(stage())
         handle.setCropStage(crop())
+        handle.setYoung(young())
         // 昼夜也得补一次：那几个 createEffect 在渲染器建好之前就都跑过了
         handle.setNight(night())
       })
@@ -232,6 +241,7 @@ export function AssetsView() {
       stage: stage(),
       crop: crop(),
       smoke: smoke(),
+      young: young(),
     })
     if (window.location.search.slice(1) === search) return
     const url = new URL(window.location.href)
@@ -273,6 +283,12 @@ export function AssetsView() {
   createEffect(() => {
     const value = crop()
     for (const handle of handles) handle?.setCropStage(value)
+  })
+
+  // 幼林 / 成林：四个格子一起换（只有树林样张吃这个）
+  createEffect(() => {
+    const value = young()
+    for (const handle of handles) handle?.setYoung(value)
   })
 
   // 烟的播 / 停：四个格子一起换（只有有烟的样张吃这个）
@@ -333,6 +349,19 @@ export function AssetsView() {
                 }}
               </For>
             </div>
+          </Show>
+          {/* 幼林 / 成林：只对树林样张出现，按钮提示接下来的动作 */}
+          <Show when={isForest()}>
+            <button
+              type="button"
+              class="assets_theme"
+              title={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
+              aria-label={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
+              aria-pressed={young()}
+              onClick={() => setYoung((value) => !value)}
+            >
+              {young() ? <IconTree size={16} /> : <IconSprout size={16} />}
+            </button>
           </Show>
           {/* 烟的播 / 停：只对有烟的建筑样张出现（如熏鱼坊的烧鱼堆） */}
           <Show when={smokes()}>

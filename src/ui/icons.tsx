@@ -217,6 +217,16 @@ export function IconSprout(props: IconProps) {
   )
 }
 
+/** 成林：一棵针叶树 */
+export function IconTree(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 3.4 6.8 11.4h3.1L5.4 18h13.2l-4.5-6.6h3.1z" />
+      <path d="M12 18v3" />
+    </IconBase>
+  )
+}
+
 /** 播种：三条种子落进垄里 */
 export function IconSeed(props: IconProps) {
   return (
