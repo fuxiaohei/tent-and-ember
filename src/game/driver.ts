@@ -128,8 +128,8 @@ export interface TileSelection {
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */
 export type GameEvent =
-  /** 选格结果；`null` = 收起。点空白不会发事件 */
-  | { readonly type: 'tile-selected'; readonly tile: TileSelection | null }
+  /** 选格结果；`null` = 收起，`changed` = 玩家真的换了选中格（false 是同格卡片刷新） */
+  | { readonly type: 'tile-selected'; readonly tile: TileSelection | null; readonly changed: boolean }
   /** 镜头缩放变了（含初始与复原） */
   | { readonly type: 'zoom-changed'; readonly zoom: number }
   /** 调试统计刷新 */
@@ -470,7 +470,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     selected = next
     shownSignature = signatureOf(tile)
     scene?.setSelected(next)
-    emit({ type: 'tile-selected', tile })
+    emit({ type: 'tile-selected', tile, changed: true })
   }
 
   const setCameraMode = (mode: CameraMode): void => {
@@ -597,7 +597,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       const signature = signatureOf(tile)
       if (tile !== null && signature !== shownSignature) {
         shownSignature = signature
-        emit({ type: 'tile-selected', tile })
+        emit({ type: 'tile-selected', tile, changed: false })
       }
     }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；

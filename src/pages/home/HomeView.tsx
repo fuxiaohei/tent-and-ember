@@ -279,8 +279,13 @@ export function HomeView(props: HomeViewProps) {
     // 异常优先：还挂着的异常提示不让普通提示盖掉
     const open = bubble()
     if (!ERROR_BUBBLES.has(kind) && open !== null && ERROR_BUBBLES.has(open.kind)) return
+    // 同一条常驻异常（工地无人）已经在屏上：不重播、不重设定时器
+    if (sticky && open !== null && open.kind === kind && sameCoord(open.coord, coord)) return
     const notice = cueForNotice(kind)
-    if (notice !== null) audio?.play(notice.cue, notice.cooldownMs)
+    if (notice !== null) {
+      if (import.meta.env.DEV) console.log(`[bubble] ${kind} -> ${notice.cue}`)
+      audio?.play(notice.cue, notice.cooldownMs)
+    }
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
@@ -300,7 +305,9 @@ export function HomeView(props: HomeViewProps) {
     switch (event.type) {
       case 'tile-selected':
         setTile(event.tile)
-        if (event.tile?.building !== undefined) audio?.playBuilding(event.tile.building)
+        if (event.changed && event.tile?.building !== undefined) {
+          audio?.playBuilding(event.tile.building)
+        }
         break
       case 'zoom-changed':
         setZoom(event.zoom)

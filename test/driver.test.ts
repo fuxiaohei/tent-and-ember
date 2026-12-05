@@ -54,12 +54,14 @@ describe('游戏驱动层', () => {
     expect(events.at(-1)).toMatchObject({
       type: 'tile-selected',
       tile: { coord: first },
+      changed: true,
     })
 
     driver.select(second)
     expect(events.at(-1)).toMatchObject({
       type: 'tile-selected',
       tile: { coord: second },
+      changed: true,
     })
 
     // 点空白不改变选中：面板不会因为点背景消失
