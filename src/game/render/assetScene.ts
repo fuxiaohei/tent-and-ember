@@ -50,7 +50,7 @@ import {
   type MountedVillager,
 } from '@src/game/render/villagerMount'
 import { mountDonkey, type MountedDonkey } from '@src/game/render/donkeyMount'
-import { TREE_SCALE_MAX, TREE_SPREAD } from '@src/game/core/hex/trees'
+import { TREE_SCALE_MAX, TREE_SPREAD, YOUNG_TREE_SCALE } from '@src/game/core/hex/trees'
 import {
   DEFAULT_SEASON,
   SEASON_FADE_SECONDS,
@@ -106,8 +106,6 @@ const ONE_TILE: readonly TileCoord[] = [{ col: 0, row: 0 }]
 const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 /** 上下留白：树顶之上、格子前沿之下各留一点，别贴着格子边 */
 const VERTICAL_MARGIN = 0.2
-/** 幼林预览：整格树缩到几成 —— 长起来就是同一批树长回原尺寸 */
-const YOUNG_SCALE = 0.45
 /** 幼林预览：色阶往亮尖顶那边提多少（越小越接近成林） */
 const YOUNG_TINT = 0.35
 /** 单格描边 */
@@ -380,7 +378,7 @@ export async function createAssetPanel(
   const drawTrees = (group: Group, trees: readonly TreeItem[], young = false): void => {
     const palette = TREE_SEASON_COLORS[season]
     const batch = buildTreeBatch(
-      young ? trees.map((tree) => ({ ...tree, scale: tree.scale * YOUNG_SCALE })) : trees,
+      young ? trees.map((tree) => ({ ...tree, scale: tree.scale * YOUNG_TREE_SCALE })) : trees,
       young ? youngPalette(palette) : palette,
     )
     group.add(new Mesh(adopt(batch.geometry), treeMaterial))

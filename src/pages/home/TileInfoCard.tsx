@@ -93,6 +93,8 @@ interface TileInfoProps {
     /** 锯木厂才有：原料仓的木头 */
     readonly raw?: { readonly stored: number; readonly capacity: number }
   }
+  /** 这一格是正在长的幼林：长的进度 0~1 */
+  readonly growth?: { readonly progress: number }
   /** 建成的生产建筑才有：现在是否暂停 */
   readonly pause?: { readonly paused: boolean }
   /** 点暂停 / 恢复按钮 */
@@ -217,6 +219,24 @@ export function TileInfoCard(props: TileInfoProps) {
                 />
               </div>
             </Show>
+          </>
+        )}
+      </Show>
+      <Show when={props.growth}>
+        {(growth) => (
+          <>
+            <div class="home_tile-row">
+              <span class="home_tile-key">{strings.tile.growth}</span>
+              <span class="home_tile-value">
+                {strings.tile.growthValue(Math.round(growth().progress * 100))}
+              </span>
+            </div>
+            <div class="home_tile-cropbar" aria-hidden="true">
+              <div
+                class="home_tile-cropfill"
+                style={{ width: `${Math.round(growth().progress * 100)}%` }}
+              />
+            </div>
           </>
         )}
       </Show>

@@ -50,6 +50,18 @@ describe('存档里的科技', () => {
   })
 })
 
+describe('存档里的植树', () => {
+  it('plantings 可缺省，必须是数组；坏值当坏档', () => {
+    const save = fixtureSave()
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    expect({
+      missing: parseSave(serializeSave(save)) !== null,
+      array: parseSave(serializeSave({ ...save, plantings: [] }))?.plantings,
+      bad: parseSave(broken({ plantings: 'none' })),
+    }).toEqual({ missing: true, array: [], bad: null })
+  })
+})
+
 describe('存档格式', () => {
   it('?load= 只认 manual / auto,别的值与空值当没传', () => {
     expect(parseLoadSlot('manual')).toBe('manual')

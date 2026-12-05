@@ -48,6 +48,11 @@ export interface TileMap {
    * 本来就没元素的格原样交回同一个对象。
    */
   withoutElement(coord: TileCoord): TileMap
+  /**
+   * 给这一格补上地面元素（补种长成的林子），交回一张新表。
+   * 已经有同样元素的格原样交回同一个对象。
+   */
+  withElement(coord: TileCoord, element: GroundElement): TileMap
 }
 
 /** 岩床 / 砾石边各自对应一档石头 */
@@ -106,6 +111,17 @@ function tileMapOf(frame: TileFrame, cells: readonly TileInfo[]): TileMap {
       if (tile === undefined || tile.element === undefined) return this
       const next = cells.slice()
       next[localKey(frame, coord.col, coord.row)] = { inside: tile.inside, terrain: tile.terrain }
+      return tileMapOf(frame, next)
+    },
+    withElement(coord: TileCoord, element: GroundElement): TileMap {
+      const tile = get(coord)
+      if (tile === undefined || tile.element === element) return this
+      const next = cells.slice()
+      next[localKey(frame, coord.col, coord.row)] = {
+        inside: tile.inside,
+        terrain: tile.terrain,
+        element,
+      }
       return tileMapOf(frame, next)
     },
   }

@@ -107,6 +107,8 @@ export interface TileSelection {
     readonly remaining: number
     readonly harvesting: boolean
   }
+  /** 这一格是正在长的幼林：长的进度 0~1 */
+  readonly growth?: { readonly progress: number }
   /** 建成的生产建筑才有：现在是否暂停 */
   readonly pause?: { readonly paused: boolean }
   /** 这一格是 basecamp：升级按钮（`block` 是卡住的那一项，`null` = 可以升级） */
@@ -233,6 +235,7 @@ export type SelectionView = Pick<
   | 'fields'
   | 'campUpgrade'
   | 'experience'
+  | 'plantings'
 >
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -280,6 +283,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       ? undefined
       : harvest?.resource
   const resources = tileResourcesOf(view.props, view.fish, coord)
+  const planting = view.plantings.find((entry) => sameCoord(entry.coord, coord))
   return {
     coord,
     terrain: info.terrain,
@@ -318,6 +322,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : site?.lumberUpgrade !== undefined
         ? { upgrade: { block: site.lumberUpgrade } }
         : {}),
+    ...(planting === undefined ? {} : { growth: { progress: planting.progress } }),
     ...(site?.harvest === undefined
       ? {}
       : {
@@ -448,6 +453,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.pause?.paused ?? '',
           // 升级项从无到有（买到科技）也要重发：`null` 是能升级，和没有升级分开
           tile.upgrade === undefined ? '-' : (tile.upgrade.block ?? 'ready'),
+          // 幼林进度按整百分点进指纹，涨一格就重发
+          tile.growth === undefined ? '-' : Math.round(tile.growth.progress * 100),
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {

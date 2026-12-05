@@ -19,6 +19,7 @@ function tilesBlockedAt(
       if (Math.abs(coord.col) >= size || Math.abs(coord.row) >= size) return undefined
       return keys.has(tileKey(coord)) ? tile : FLAT
     },
+    withElement: () => map,
     withoutElement: (coord) =>
       keys.has(tileKey(coord))
         ? tilesBlockedAt(

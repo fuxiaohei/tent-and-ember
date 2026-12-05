@@ -13,6 +13,7 @@ const TILES: TileMap = {
       ? { inside: coord.col === 1 && coord.row === 1, terrain: 'flat' }
       : undefined,
   withoutElement: () => TILES,
+  withElement: () => TILES,
 }
 
 describe('地块遮罩', () => {

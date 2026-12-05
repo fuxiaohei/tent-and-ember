@@ -106,6 +106,7 @@ import {
   Harvests,
   HostInput,
   Plantations,
+  Plantings,
   Props,
   Roads,
   Sawmills,
@@ -121,6 +122,7 @@ import {
   type StoreState,
   type TechState,
 } from '@src/game/world/schema'
+import { plantingMatureSeconds } from '@src/game/core/planting'
 import { gameSchedule } from '@src/game/world/systems'
 
 /** 空名单 / 空位表：交回同一份，场景层按引用比较 */
@@ -191,6 +193,13 @@ export interface CaravanView {
   /** 路线：出现点 → 落脚格（含两端） */
   readonly route: readonly TileCoord[]
   /** 沿路线的行程进度 0~1：去程涨、回程落 */
+  readonly progress: number
+}
+
+/** 一格正在长的幼林：在哪个格子、长到几成 */
+export interface PlantingView {
+  readonly coord: TileCoord
+  /** 0~1：已经长的生长期秒 / 这一格成熟要的秒数 */
   readonly progress: number
 }
 
@@ -269,6 +278,8 @@ export interface WorldView {
   readonly caravan: CaravanView | null
   /** 交易：锁因与本次来访的可卖清单 */
   readonly trade: TradeView
+  /** 正在长的幼林：场景用不到（树已经摆进 props），地块卡读进度 */
+  readonly plantings: readonly PlantingView[]
   /** 已经种下的莓果田：场景画田、地块卡读茬口 */
   readonly fields: readonly FarmFieldView[]
   /** 种植园预留的六格（含还没种的）：建筑不能再落上去 */
@@ -440,6 +451,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         } satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
+      // 植树是后加的：旧档没有这一项，按还没开始长读
+      [Plantings, saved?.plantings ?? []],
       // 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 `tax` 字段读成已买 Taxation
       [Tech, restoredTech],
       // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
@@ -551,6 +564,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     consumption: required(Consumption),
     experience: required(Experience).state,
     tech: required(Tech),
+    plantings: required(Plantings),
     caravanPost: required(CaravanPost),
     caravanTrip: required(Caravan),
     villagers: required(Villagers),
@@ -577,6 +591,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const experience = required(Experience)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
+      const plantingState = required(Plantings)
       const carts = required(Carts)
       const post = required(CaravanPost)
       const caravanState = required(Caravan)
@@ -597,6 +612,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         consumption,
         experience,
         tech,
+        plantingState,
         carts,
         post,
         caravanState,
@@ -666,6 +682,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
           tech: { owned: tech?.owned ?? [] },
         },
+        plantings: plantingState.flatMap((state) =>
+          state.groves.map((grove) => ({
+            coord: grove.coord,
+            progress: Math.min(grove.grown / plantingMatureSeconds(grove.cover), 1),
+          })),
+        ),
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))

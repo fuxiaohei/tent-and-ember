@@ -103,6 +103,12 @@ export const VARIANT_SALT = 0x9e3779b1
 /** 每棵树的木头量盐值：按 seed 与格子 / 序号定值，不进摆位的随机流 */
 export const WOOD_SALT = 0x51a7c3d2
 export const YOUNG_SHARE = 0.35
+/** 补种的随机流：按格子单独开一条，跟开局那批树互不干扰 */
+export const PLANTING_SALT = 0x6d2b79f5
+/** 补种长成密 / 疏林的掷骰盐：和摆位分开，换档不会挪树 */
+export const PLANTING_COVER_SALT = 0x3c6ef372
+/** 幼林整体缩放：素材页预览与游戏里的补种共用 */
+export const YOUNG_TREE_SCALE = 0.45
 
 /** 一棵树：世界坐标 + 表现参数 */
 export interface TreePlacement extends TileCoord {
@@ -253,48 +259,93 @@ export function buildTrees(
   for (const tile of terrain.tiles) {
     const cover = covers.get(tileKey(tile))
     if (cover === undefined) continue
-
-    const [countMin, countMax] = TREES_PER_TILE[cover]
-    const count = countMin + Math.floor(rng() * (countMax - countMin + 1))
-    const center = tileCenter(tile.col, tile.row)
-
-    const placed: { x: number; z: number }[] = []
-    for (let index = 0; index < count; index++) {
-      /** 一个候选位：角度任意、半径按 sqrt 铺开（圆面上均匀，不都挤在格心），并量出离已有树的最近距离 */
-      const candidate = (): { x: number; z: number; gap: number } => {
-        const angle = rng() * Math.PI * 2
-        const distance = Math.sqrt(rng()) * TREE_SPREAD
-        const x = center.x + Math.cos(angle) * distance
-        const z = center.z + Math.sin(angle) * distance
-        let gap = Infinity
-        for (const other of placed) gap = Math.min(gap, Math.hypot(other.x - x, other.z - z))
-        return { x, z, gap }
-      }
-      let spot = candidate()
-      for (let attempt = 1; attempt < PLACE_TRIES && spot.gap < MIN_GAP; attempt++) {
-        const next = candidate()
-        if (next.gap > spot.gap) spot = next
-      }
-      placed.push(spot)
-      placements.push({
-        col: tile.col,
-        row: tile.row,
-        cover,
-        x: spot.x,
-        z: spot.z,
-        scale: SCALE_MIN + rng() * SCALE_SPREAD,
-        yaw: rng() * Math.PI * 2,
-        tone: TONE[cover],
-        variant: variantRng() < YOUNG_SHARE ? 1 : 0,
-        bendX: (rng() - 0.5) * 2 * BEND,
-        bendZ: (rng() - 0.5) * 2 * BEND,
-        swayPhase: swayRng() * Math.PI * 2,
-        swayAmp: SWAY_AMP + swayRng() * SWAY_AMP_SPREAD,
-        swayRate: SWAY_RATE + swayRng() * SWAY_RATE_SPREAD,
-        wood: woodOf(seed, tile, index),
-      })
-    }
+    placements.push(...placeTreesOnTile(tile, cover, seed, rng, swayRng, variantRng))
   }
 
   return placements
+}
+
+/** 在一格里摆 `TREES_PER_TILE[cover]` 棵树；三条随机流由调用方给，调用顺序固定 */
+function placeTreesOnTile(
+  tile: TileCoord,
+  cover: TreeCover,
+  seed: number,
+  rng: () => number,
+  swayRng: () => number,
+  variantRng: () => number,
+): TreePlacement[] {
+  const [countMin, countMax] = TREES_PER_TILE[cover]
+  const count = countMin + Math.floor(rng() * (countMax - countMin + 1))
+  const center = tileCenter(tile.col, tile.row)
+  const placements: TreePlacement[] = []
+
+  const placed: { x: number; z: number }[] = []
+  for (let index = 0; index < count; index++) {
+    /** 一个候选位：角度任意、半径按 sqrt 铺开（圆面上均匀，不都挤在格心），并量出离已有树的最近距离 */
+    const candidate = (): { x: number; z: number; gap: number } => {
+      const angle = rng() * Math.PI * 2
+      const distance = Math.sqrt(rng()) * TREE_SPREAD
+      const x = center.x + Math.cos(angle) * distance
+      const z = center.z + Math.sin(angle) * distance
+      let gap = Infinity
+      for (const other of placed) gap = Math.min(gap, Math.hypot(other.x - x, other.z - z))
+      return { x, z, gap }
+    }
+    let spot = candidate()
+    for (let attempt = 1; attempt < PLACE_TRIES && spot.gap < MIN_GAP; attempt++) {
+      const next = candidate()
+      if (next.gap > spot.gap) spot = next
+    }
+    placed.push(spot)
+    placements.push({
+      col: tile.col,
+      row: tile.row,
+      cover,
+      x: spot.x,
+      z: spot.z,
+      scale: SCALE_MIN + rng() * SCALE_SPREAD,
+      yaw: rng() * Math.PI * 2,
+      tone: TONE[cover],
+      variant: variantRng() < YOUNG_SHARE ? 1 : 0,
+      bendX: (rng() - 0.5) * 2 * BEND,
+      bendZ: (rng() - 0.5) * 2 * BEND,
+      swayPhase: swayRng() * Math.PI * 2,
+      swayAmp: SWAY_AMP + swayRng() * SWAY_AMP_SPREAD,
+      swayRate: SWAY_RATE + swayRng() * SWAY_RATE_SPREAD,
+      wood: woodOf(seed, tile, index),
+    })
+  }
+
+  return placements
+}
+
+/** 补种这一格长成什么覆盖：forest 按 FOREST_SPARSE 分密 / 疏，草地 / 草甸只长疏林 */
+export function plantingCoverOf(
+  coord: TileCoord,
+  terrain: Terrain,
+  seed: number,
+): TreeCover | undefined {
+  if (terrain === 'forest') {
+    const roll = hashUnit(mixSeed(seed, coord.col, coord.row, PLANTING_SALT), PLANTING_COVER_SALT)
+    return roll < FOREST_SPARSE ? 'sparse' : 'dense'
+  }
+  if (terrain === 'grass' || terrain === 'meadow') return 'sparse'
+  return undefined
+}
+
+/** 补种的一格树：走这一格自己的随机流，同一格永远同一片，跟开局那批树互不干扰 */
+export function plantedTreesAt(
+  coord: TileCoord,
+  cover: TreeCover,
+  seed: number,
+): readonly TreePlacement[] {
+  const cellSeed = mixSeed(seed, coord.col, coord.row, PLANTING_SALT)
+  return placeTreesOnTile(
+    coord,
+    cover,
+    seed,
+    mulberry32(cellSeed),
+    mulberry32(mixSeed(cellSeed, SWAY_SALT)),
+    mulberry32(mixSeed(cellSeed, VARIANT_SALT)),
+  )
 }

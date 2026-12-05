@@ -35,6 +35,7 @@ function cellMap(cells: readonly TileCoord[], mark: TileInfo, clearedMark: TileI
         }
         return FLAT
       },
+      withElement: () => map,
       withoutElement: (coord) => {
         if (!marked.has(tileKey(coord)) || cleared.has(tileKey(coord))) return map
         const next = new Set(cleared)

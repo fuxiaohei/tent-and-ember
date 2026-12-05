@@ -16,6 +16,7 @@ import type { PlantationFarm } from '@src/game/core/farm'
 import type { Villager } from '@src/game/core/villagers'
 import type {
   ConsumptionState,
+  PlantingWork,
   SawmillWork,
   StoreState,
   TechState,
@@ -62,6 +63,8 @@ export interface GameSave {
   readonly tech?: TechState | null
   /** 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation */
   readonly tax?: { readonly lastTaxAt: number } | null
+  /** 植树：旧档没有这个字段，按还没开始长读 */
+  readonly plantings?: readonly PlantingWork[]
   /** 居民 */
   readonly villagers: readonly Villager[]
 }
@@ -149,6 +152,7 @@ function isGameSave(data: unknown): data is GameSave {
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
+        (data.plantings === undefined || isArray(data.plantings)) &&
         (data.tax === undefined ||
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&

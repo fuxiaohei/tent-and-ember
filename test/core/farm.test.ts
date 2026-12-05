@@ -38,6 +38,7 @@ describe('种植园莓果田', () => {
     const tiles: TileMap = {
       get: () => flat,
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const post = neighbors(HOME.col, HOME.row)[0]!
     expect({

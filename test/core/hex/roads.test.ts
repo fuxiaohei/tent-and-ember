@@ -22,6 +22,7 @@ function lakeMap(blocked: readonly TileCoord[], size = 24): TileMap {
       return keys.has(tileKey(coord)) ? LAKE : FLAT
     },
     withoutElement: () => map,
+    withElement: () => map,
   }
   return map
 }

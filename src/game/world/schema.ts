@@ -5,6 +5,7 @@
  */
 import { Resource, Service } from '@src/ecs'
 import type { TechId } from '@src/game/core/balance'
+import type { TreeCover } from '@src/game/core/hex/trees'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TradeRequest } from '@src/game/core/trade'
@@ -107,6 +108,26 @@ export interface ConsumptionState {
 }
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
+
+/** 一格正在长的幼林 */
+export interface GroveWork {
+  readonly coord: TileCoord
+  /** 长成是密林还是疏林：决定成熟要几个生长期日 */
+  readonly cover: TreeCover
+  /** 已经长了多少生长期秒 */
+  readonly grown: number
+}
+
+/** 一座 timber camp 的补种：同时在长的几格 + 下一格的计时 */
+export interface PlantingWork {
+  readonly camp: TileCoord
+  readonly groves: readonly GroveWork[]
+  /** 距下一格攒了多少生长期秒；到 `PLANTING_INTERVAL_SECONDS` 就种 */
+  readonly elapsed: number
+  readonly lastAt: number
+}
+
+export const Plantings = Resource<readonly PlantingWork[]>()('Game/Plantings')
 
 /** 科技状态：买下了哪些、Taxation 上一次结算在哪个正午 */
 export interface TechState {

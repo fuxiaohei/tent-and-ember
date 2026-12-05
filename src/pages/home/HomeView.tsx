@@ -889,6 +889,7 @@ export function HomeView(props: HomeViewProps) {
               gathering={info().gathering}
               inventory={info().inventory}
               storage={info().storage}
+              growth={info().growth}
               pause={info().pause}
               onTogglePause={() => {
                 const current = info()

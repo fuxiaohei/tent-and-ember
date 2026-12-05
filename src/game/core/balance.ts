@@ -148,6 +148,12 @@ export type TechId = (typeof TECH_SPECS)[number]['id']
 /** 已经能买的科技；其余仍是占位 */
 export const BUYABLE_TECH_IDS: readonly TechId[] = ['tree-planting', 'tax']
 
+/** 植树：每 5 个生长期日开一格新幼林（冬天不长，按生长期算） */
+export const PLANTING_INTERVAL_GAME_DAYS = 5
+/** 幼林长成要几个生长期日：疏林 8、密林 12 */
+export const PLANTING_SPARSE_GAME_DAYS = 8
+export const PLANTING_DENSE_GAME_DAYS = 12
+
 /** 税收：每 5 人每天 2 金币，12:00 结算 */
 export const TAX_PEOPLE_PER_GROUP = 5
 export const TAX_COINS_PER_GROUP = 2

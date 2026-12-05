@@ -45,6 +45,14 @@ function tilesOf(cells: Record<string, TileInfo>, size = 8): TileMap {
         size,
       )
     },
+    withElement(coord, element) {
+      const tile = get(coord)
+      if (tile === undefined || tile.element === element) return map
+      return tilesOf(
+        { ...cells, [tileKey(coord)]: { inside: tile.inside, terrain: tile.terrain, element } },
+        size,
+      )
+    },
   }
   return map
 }

@@ -23,6 +23,7 @@ function mapOf(
   const tiles: TileMap = {
     get: (coord) => cells.get(`${coord.col},${coord.row}`),
     withoutElement: () => tiles,
+    withElement: () => tiles,
   }
   return { tiles, cells: entries.map(([coord]) => coord) }
 }

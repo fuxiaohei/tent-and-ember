@@ -36,11 +36,11 @@ src/
     │                           tileSelection /
     │                           specimens / terrain 系列（词汇 / 配色 / 总装）
     ├── core/                   规则与数值：balance / random / math / gameTime / dayPhase / season /
-    │                           weather / resources / trend / consumption / tax / experience /
+    │                           weather / resources / trend / consumption / tax / planting / experience /
     │                           construction / villagers / villagerAction / farm / sawmill /
     │                           save / seed / mapName
     ├── world/                  世界状态：schema（资源登记）/ systems/（系统与顺序：
-    │                           build / caravan / population / production / logistics / consumption / tech）/
+    │                           build / caravan / population / production / logistics / consumption / planting / tech）/
     │                           gameWorld（快照 / 存档）
     ├── models/                 几何与摆位（只产数据）：types / layers / README
     │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry
@@ -132,6 +132,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 采集（伐木 / 采石 / 渔场）：`core/hex/harvest.ts` 按建筑查 `GATHER_SPECS`（资源、白夜速率、目标元素、每格产量、采完怎么抹），`Game/GatherResources` 在 `Game/AssignJobs` 之后跑，没变化不写。世界资源 `Harvests` 每座一条（`SiteHarvest.lastAt` 记上次结算）；场地容量 `GATHER_CAPACITY = 100`，一格只归一座场（`claimed`）。渔场 `order = fullest`、`isTarget` 看 `fish`，采完把该格鱼写 0（`emptiedFish`）；落水格、人站岸上的落脚格由 `accessTileOf` 给出，铺路 / 运距 / 站位 / 推车起点都按它算。
   冬天 `GatherWorld.frozen` 停捞、`gatherPointsBetween` 跳过冬天，春天自动重挑。采石场用 `tileStoneOf` / `withoutRocks`；树消失走 `render/sceneProps.ts` 的 `setTrees`，石头走 `setRocks`。卡片 `inventory` / `gathering` 与满仓图标在 `driver.ts` / `HomeView.tsx`（`fullMarkers`）/ `TileInfoCard.tsx`；`GATHER_SPECS.exhaustible` 的场（伐木 / 采石）挑不到目标时 `HarvestView.exhausted` 为 true，卡片状态行给红色提示，场地头顶各挂一枚只带图标的小泡（多座采空同时显示），渔场会回补不算。
 - 伐木场升级：买到 `Tree planting` 后，建成的伐木场卡片多一颗 `Upgrade to Timber camp`（`lumberUpgradeBlock`：要建完、边上有一个空格），点了走 `Game/UpgradeLumberCamp` —— 和营地升级同一套：按「种子 + 时刻」挑一个附属格、`building` 换 `timber-camp`、`startedAt` 重置重走两段施工（`BUILD_SPECS['timber-camp']` 与伐木场同规格），`workers` / `paused` 不动，施工期间不产木头。附属格从 `lumberAnnexCandidates` 里挑（`freeNeighbors`：地图内、非水面、无田、无建筑 / 工地、非商队旗标格；树石格也算，优先挑不带树石的，落在林子上时清掉那格的元素与树）。采集规格 `GATHER_SPECS` 里 `timber-camp` 与 `lumber-camp` 共用 `LUMBER_GATHER`，锯木场的邻接判定认这两座（`isLumberBuilding`）。
+- 植树：建成的 timber camp 每 5 个生长期日种一格新幼林（`PLANTING_INTERVAL_GAME_DAYS`），每格按疏林 8 / 密林 12 个生长期日长成（`PLANTING_SPARSE_GAME_DAYS` / `PLANTING_DENSE_GAME_DAYS`），两套计时互不影响；冬天不长也不种（`core/planting.ts` 的 `growableSecondsBetween`）。选格权重 = 开局长树概率 `COVER_CHANCE` × 1/距离，只在覆盖半径内、没有建筑 / 田 / 旗标 / 树的格子里挑。幼林按 `YOUNG_TREE_SCALE` 缩小摆进 `props`、木头 0、不写地面元素（砍不到），成熟那帧换回原尺寸与真实木头并补 `dense-forest` / `sparse-forest`（`Game/GrowPlantings`）。`Plantings` 每座营地一条（同时在长的几格 + 下一格计时），`WorldView.plantings` 给地块卡的 Growth 条读进度。
 - 锯木厂：`core/sawmill.ts` 的 `stepTimber`（工作时段 3 小时 1 块、其余 6 小时，每块吃 2 木；产品封顶 `GATHER_CAPACITY`，原料 `SAWMILL_RAW_CAPACITY = 20` 独立记账；断料 / 满仓不攒 `progress`）与 `pickWoodSource`（原料 < `SAWMILL_FETCH_AT` 时找余额 > `SAWMILL_FETCH_AMOUNT` 的最近仓储搬一车，搬入即扣）。`Sawmills` 每座一条（`progress` / `sendAt` / `lastAt`），`Game/ProcessTimber` 排在采集后、送货前，暂停 / 没工人停产；产品走 `Game/DeliverResources` 的 `plank` 族。卡片原料 / 产品两行（`inventory.raw`）。
 - 种植园：`core/farm.ts` 管六格轮种（`FarmField` / `PlantationFarm`，18h 成熟、30~60 产量、工作时段 4/h），`Plantations` 每座一条，`Game/GrowPlantations` 在 `Game/AssignJobs` 之后；食物先进 `stored`，由 `Game/DeliverResources` 接进同一套 `Carts`（`kind = 'food'`，第二个工人推车）。冬天成熟 / 在采的田冻成 harvested、未熟的停长，场里存货照常发车；田格进 `WorldView.fieldSlots`，`placeBlock` 用 `field` / `no-fields` 拦建造。几何在 `render/sceneFields.ts`，四茬来自 `models/fields/registry.ts`，卡片与 `TileSelection.field` 读 `FarmFieldView`（作物 `CropId` 的 `PLANTATION_CROP`，文案 `strings.tile.cropType`）。
 - 送货与仓储：`Game/Storage`（`StoreState`：营地一份 + 每座仓库一份 + 1 小时前合计，容量在 `BUILD_SPECS.storage`，`core/resources.ts` 的 `storeResource` 夹容量，只算 `STORED_RESOURCE_KINDS` 的货物）、`Game/Carts`（`core/hex/delivery.ts` 的 `CartTrip`：出发 / 到货 / 回场与 `dest`），`Game/RegisterWarehouses` 给新仓库补空库存；`Game/DeliverResources` 排在 `Game/ConsumeResources` 前，`pickStoreForCart` 挑最近且装得下的仓储，只在出发场的工作时段发车。

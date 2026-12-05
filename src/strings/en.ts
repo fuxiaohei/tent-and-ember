@@ -369,6 +369,9 @@ export const en = {
     } satisfies Record<CropId, string>,
     /** 田的作物与茬口，如 "Berry · Sown" */
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
+    /** 幼林长到几成 */
+    growth: 'Growth',
+    growthValue: (percent: number) => `${percent}%`,
     /** 有岗位的工地：几个岗位 / 到了几个 */
     workers: 'Workers',
     /** 一个人都没派过来 */

@@ -110,6 +110,7 @@ describe('游戏驱动层', () => {
     const tiles: TileMap = {
       get: () => ({ inside: true, terrain: 'flat' }),
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const base = {
       coord: camp,
@@ -136,6 +137,7 @@ describe('游戏驱动层', () => {
       },
     }
     const view: SelectionView = {
+      plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
@@ -173,8 +175,10 @@ describe('游戏驱动层', () => {
     const tiles: TileMap = {
       get: () => ({ inside: true, terrain: 'flat' }),
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const view: SelectionView = {
+      plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
@@ -198,8 +202,10 @@ describe('游戏驱动层', () => {
     const tiles: TileMap = {
       get: () => ({ inside: true, terrain: 'flat' }),
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const base: SelectionView = {
+      plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),
@@ -243,6 +249,7 @@ describe('游戏驱动层', () => {
           : { inside: true, terrain: 'flat' }
       },
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const props: MapProps = {
       trees: [{ ...at, wood: 30 }] as unknown as MapProps['trees'],
@@ -270,6 +277,7 @@ describe('游戏驱动层', () => {
       },
     }
     const view: SelectionView = {
+      plantings: [],
       tiles,
       props,
       fish: new Map(),
@@ -366,6 +374,7 @@ describe('游戏驱动层', () => {
           ? { inside: true, terrain: 'flat' }
           : undefined,
       withoutElement: () => tiles,
+      withElement: () => tiles,
     }
     const site = (building: SiteView['building'], coord: TileCoord): SiteView => ({
       building,
@@ -381,6 +390,7 @@ describe('游戏驱动层', () => {
     const campStock = { ...EMPTY_RESOURCES, wood: 60, food: 100 }
     const warehouseStock = { ...EMPTY_RESOURCES, stone: 5, fish: 3 }
     const view: SelectionView = {
+      plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
       fish: new Map(),

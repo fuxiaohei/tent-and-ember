@@ -8,6 +8,7 @@ function tilesWhere(inside: (coord: TileCoord) => boolean): TileMap {
   const map: TileMap = {
     get: (coord) => ({ inside: inside(coord), terrain: 'flat' }),
     withoutElement: () => map,
+    withElement: () => map,
   }
   return map
 }
@@ -42,6 +43,9 @@ describe('落脚格', () => {
     return {
       get: (coord) => (dry.has(tileKey(coord)) ? FLAT : LAKE),
       withoutElement: () => {
+        throw new Error('落脚格只看地形')
+      },
+      withElement: () => {
         throw new Error('落脚格只看地形')
       },
     }

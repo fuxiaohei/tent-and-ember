@@ -58,6 +58,20 @@ export function withoutRocks(props: MapProps, coord: TileCoord): MapProps {
   return { ...props, rocks }
 }
 
+/**
+ * 换掉某一格的树：先摘掉这一格原有的，再把新的接在后面。
+ * 幼林长成时用 —— 树位由同一个种子函数生成，换完只是尺寸与木头变了。
+ */
+export function withTrees(
+  props: MapProps,
+  coord: TileCoord,
+  trees: readonly TreePlacement[],
+): MapProps {
+  const rest = props.trees.filter((tree) => !sameCoord(tree, coord))
+  if (trees.length === 0 && rest.length === props.trees.length) return props
+  return { ...props, trees: [...rest, ...trees] }
+}
+
 /** 去掉某一格的树：交回新的一份，石头与别的格照旧；本来就没树时交回同一个对象 */
 export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
   const trees = props.trees.filter((tree) => !sameCoord(tree, coord))

@@ -44,6 +44,7 @@ function tilesBlockedAt(
       return keys.has(tileKey(coord)) ? tile : all
     },
     withoutElement: () => map,
+    withElement: () => map,
   }
   return map
 }
