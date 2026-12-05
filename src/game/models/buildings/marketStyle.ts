@@ -7,6 +7,7 @@
  * 四件主体沿格边松散摆开，家当只填空位，四个方位看过去都不叠。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { FlagpoleShape } from '@src/game/models/parts/flagModel'
 import type { TentShape } from '@src/game/models/parts/tentModel'
@@ -129,8 +130,8 @@ export const MARKET_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#e9c987'),
   canvasShade: new Color('#d3ad67'),
   canvasDeep: new Color('#b78f4c'),
-  trim: new Color('#f7eeda'),
+  trim: PALETTE.trim,
   band: new Color('#3f3d3a'),
-  rope: new Color('#8a7350'),
-  accent: [new Color('#c07a5c'), new Color('#f7eeda')],
+  rope: PALETTE.rope,
+  accent: [PALETTE.band, PALETTE.trim],
 })

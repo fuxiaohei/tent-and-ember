@@ -14,7 +14,11 @@ import {
 } from 'three/webgpu'
 import { attribute, float, fract, positionLocal, sin, uniform, vec3 } from 'three/tsl'
 import type { SmokeColumn } from '@src/game/models/types'
-import type { SceneClock } from '@src/game/render/treeMaterial'
+import {
+  createSceneTint,
+  type SceneClock,
+  type SceneTint,
+} from '@src/game/render/treeMaterial'
 
 type FloatNode = ReturnType<typeof uniform<'float'>>
 
@@ -32,16 +36,15 @@ export interface MountedSmoke {
   readonly material: MeshBasicNodeMaterial
   /** 浓淡 0~1 的 uniform（每串一份） */
   readonly level: FloatNode
-  /** 烟根（火上）：烟团从这里往上升 */
-  readonly at: { readonly x: number; readonly y: number; readonly z: number }
   /** 0~1 当前浓淡：停止时自己淡出到 0，播放时爬回 1 */
   strength: number
 }
 
-/** 一串烟的材质：逐顶点 `smokeT` 相位做升腾 / 摆动 / 旋转 / 大小包络 */
+/** 一串烟的材质：逐顶点 `smokeT` 相位做升腾 / 摆动 / 旋转 / 大小包络；`tint` 是昼夜色调 */
 export function createSmokeMaterial(
   time: SceneClock,
   level: FloatNode,
+  tint: SceneTint = createSceneTint(),
 ): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({
     transparent: true,
@@ -65,7 +68,7 @@ export function createSmokeMaterial(
   material.positionNode = vec3(px, positionLocal.y, pz)
     .mul(env)
     .add(vec3(sway, t.mul(SMOKE_RISE_HEIGHT), sway.mul(0.6)))
-  material.colorNode = attribute('color', 'vec3')
+  material.colorNode = attribute('color', 'vec3').mul(tint)
   material.opacityNode = level
   return material
 }
@@ -74,13 +77,16 @@ export function createSmokeMaterial(
 export function mountSmoke(
   column: SmokeColumn,
   time: SceneClock,
+  tint: SceneTint = createSceneTint(),
   track: <T extends BufferGeometry>(geometry: T) => T = (geometry) => geometry,
 ): MountedSmoke {
   const level = uniform(1)
-  const material = createSmokeMaterial(time, level)
+  const material = createSmokeMaterial(time, level, tint)
   const mesh = new Mesh(track(column.geometry), material)
   mesh.position.set(column.at.x, column.at.y, column.at.z)
-  return { mesh, material, level, at: column.at, strength: 1 }
+  // 顶点在 shader 里抬到火根上方一米多：按原始包围球裁剪会把整串烟裁掉
+  mesh.frustumCulled = false
+  return { mesh, material, level, strength: 1 }
 }
 
 const clamp01 = (value: number): number => Math.min(Math.max(value, 0), 1)

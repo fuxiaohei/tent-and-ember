@@ -35,8 +35,6 @@ export interface NoteEvent {
 
 export interface ScoreBar {
   readonly index: number
-  readonly section: SectionRole
-  readonly chordName: string
   /** 只放「从这一小节开始」的事件；跨小节的延音留一条长事件 */
   readonly notes: readonly NoteEvent[]
 }

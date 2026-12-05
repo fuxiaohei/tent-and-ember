@@ -2,13 +2,13 @@
  * 科技与税收：买下科技扣一次费用，之后每天 12:00 把税收放进营地。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { BUYABLE_TECH_IDS, DAY_GAME_SECONDS, TECH_SPECS } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, TECH_SPECS } from '@src/game/core/balance'
 import { spendResources } from '@src/game/core/resources'
 import { taxCoinsOf, taxGateAt } from '@src/game/core/tax'
 import { HostInput, Storage, Tech, Time, Villagers } from '@src/game/world/schema'
 
 /**
- * 买科技：只认 `BUYABLE_TECH_IDS`，已经买过 / 付不起都当没点。
+ * 买科技：只认 `TECH_SPECS` 里 `buyable` 的卡，已经买过 / 付不起都当没点。
  * 买 Taxation 时把结算起点设成最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
  */
 export const buyTech = System(
@@ -24,12 +24,13 @@ export const buyTech = System(
   ({ resources, services }) => {
     const id = services.input.buyTech
     services.input.buyTech = undefined
-    if (id === undefined || !BUYABLE_TECH_IDS.includes(id)) return
+    if (id === undefined) return
+    const spec = TECH_SPECS.find((entry) => entry.id === id)
+    if (spec === undefined || spec.buyable !== true) return
     const tech = resources.tech.get()
     const owned = tech?.owned ?? []
     if (owned.includes(id)) return
-    const cost = TECH_SPECS.find((spec) => spec.id === id)?.cost
-    if (cost === undefined) return
+    const cost = spec.cost
     const store = resources.storage.get()
     const paid = spendResources(
       [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],

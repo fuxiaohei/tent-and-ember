@@ -13,6 +13,7 @@ import {
   playBuildingCue,
   playCue,
   SELECT_COOLDOWN_MS,
+  UI_COOLDOWN_MS,
   shouldPlayCue,
   type UiCue,
 } from './sfx'
@@ -28,7 +29,6 @@ const MUSIC_OFF_FADE = 0.4
 const SEASON_CROSSFADE = 2.5
 const SEED_FADE = 1
 const SFX_FADE = 0.1
-const DEFAULT_COOLDOWN_MS = 150
 
 export interface AudioEngineOptions {
   readonly seed?: number
@@ -46,8 +46,6 @@ export interface AudioEngine {
   play(cue: UiCue, cooldownMs?: number): void
   /** 选中建筑：每种建筑一条，冷却按建筑分开 */
   playBuilding(building: BuildingId): void
-  suspend(): void
-  resume(): void
   dispose(): void
 }
 
@@ -299,14 +297,11 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       void ctx.resume()
     },
 
-    play(cue: UiCue, cooldownMs: number = DEFAULT_COOLDOWN_MS): void {
+    play(cue: UiCue, cooldownMs: number = UI_COOLDOWN_MS): void {
       if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
       const now = ctx.currentTime
       if (!shouldPlayCue(now, lastCueAt.get(cue), cooldownMs)) return
       lastCueAt.set(cue, now)
-      if (import.meta.env.DEV) {
-        console.log(`[sfx] ${cue} @ ${now.toFixed(2)}s (cooldown ${cooldownMs}ms)`)
-      }
       playCue(ctx, sfxBus, cue)
     },
 
@@ -316,18 +311,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       const key = `select-building:${building}`
       if (!shouldPlayCue(now, lastCueAt.get(key), SELECT_COOLDOWN_MS)) return
       lastCueAt.set(key, now)
-      if (import.meta.env.DEV) {
-        console.log(`[sfx] select-building ${building} @ ${now.toFixed(2)}s`)
-      }
       playBuildingCue(ctx, sfxBus, building)
-    },
-
-    suspend(): void {
-      if (ctx !== null) void ctx.suspend()
-    },
-
-    resume(): void {
-      if (ctx !== null) void ctx.resume()
     },
 
     dispose(): void {

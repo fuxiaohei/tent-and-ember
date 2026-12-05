@@ -90,22 +90,3 @@ export function layoutCloudShadows(rect: FrameRect, seed: number): ShadowField {
     blobs,
   }
 }
-
-/** 数值在 [min, max) 里循环 */
-function wrap(value: number, min: number, max: number): number {
-  const size = max - min
-  return min + (((value - min) % size) + size) % size
-}
-
-/** 某一时刻一片影子的位置：沿方向匀速飘，出界从对面绕回 */
-export function shadowPositionAt(
-  blob: ShadowBlob,
-  field: ShadowField,
-  seconds: number,
-): { readonly x: number; readonly z: number } {
-  const travel = seconds * field.speed
-  return {
-    x: wrap(blob.x + field.direction.x * travel, field.area.minX, field.area.maxX),
-    z: wrap(blob.z + field.direction.z * travel, field.area.minZ, field.area.maxZ),
-  }
-}

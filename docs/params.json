@@ -111,6 +111,7 @@
       "TECH_SPECS": [
         {
           "id": "tree-planting",
+          "buyable": true,
           "cost": [
             {
               "kind": "wood",
@@ -124,6 +125,7 @@
         },
         {
           "id": "corn",
+          "buyable": false,
           "cost": [
             {
               "kind": "food",
@@ -137,6 +139,7 @@
         },
         {
           "id": "tax",
+          "buyable": true,
           "cost": [
             {
               "kind": "coin",
@@ -144,10 +147,6 @@
             }
           ]
         }
-      ],
-      "BUYABLE_TECH_IDS": [
-        "tree-planting",
-        "tax"
       ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,

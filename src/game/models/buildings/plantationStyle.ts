@@ -11,6 +11,7 @@
  * （`treeModel.ts` 画，会风摆、会跟着换季变色），其余几何在 `plantationModel.ts` 里拼。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -176,7 +177,7 @@ export const PLANTATION_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#e6aa9e'),
   canvasShade: new Color('#d18e82'),
   canvasDeep: new Color('#5f7a4a'),
-  trim: new Color('#f7eeda'),
-  band: new Color('#c07a5c'),
-  rope: new Color('#8a7350'),
+  trim: PALETTE.trim,
+  band: PALETTE.band,
+  rope: PALETTE.rope,
 })

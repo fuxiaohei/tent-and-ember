@@ -2,10 +2,15 @@
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
  * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是科技区，
- * Taxation 卖掉一笔金币就能买下，另两张仍是占位。
+ * 标了 `buyable` 的卡能买（Tree planting / Taxation），Corn 仍是占位。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
-import { BUYABLE_TECH_IDS, TECH_SPECS, type TechId } from '@src/game/core/balance'
+import {
+  TAX_COINS_PER_GROUP,
+  TAX_PEOPLE_PER_GROUP,
+  TECH_SPECS,
+  type TechId,
+} from '@src/game/core/balance'
 import {
   canAfford,
   formatResource,
@@ -33,7 +38,7 @@ export interface TradeDockProps {
   readonly stock: ResourceStock
   /** dock 开没开：与 Build 菜单互斥，同一时刻只开一个（状态归 `HomeView`） */
   readonly open: boolean
-  /** Trade Dock 下方的科技：买下 Taxation 后整区收起 */
+  /** Trade Dock 下方的科技：买下的卡移除，没有卡剩下才整区收起 */
   readonly tech: TechView
   readonly onOpen: (open: boolean) => void
   readonly onTrade: (request: TradeRequest) => void
@@ -198,7 +203,7 @@ export function TradeDock(props: TradeDockProps) {
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
-                    const buyable = BUYABLE_TECH_IDS.includes(tech.id)
+                    const buyable = tech.buyable === true
                     const costLabel = tech.cost
                       .map((cost) =>
                         strings.build.costAria(strings.resources.name[cost.kind], cost.amount),
@@ -213,7 +218,12 @@ export function TradeDock(props: TradeDockProps) {
                           {strings.trade.tech.name[tech.id]}
                         </span>
                         <span class="home_build-item-blurb">
-                          {strings.trade.tech.blurb[tech.id]}
+                          {tech.id === 'tax'
+                            ? strings.trade.tech.taxBlurb(
+                                TAX_PEOPLE_PER_GROUP,
+                                TAX_COINS_PER_GROUP,
+                              )
+                            : strings.trade.tech.blurb[tech.id]}
                         </span>
                         <span class="home_trade-tech-costs">
                           <span

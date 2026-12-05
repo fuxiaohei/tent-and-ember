@@ -3,6 +3,7 @@ import {
   DEFAULT_ASSET_VIEW,
   buildAssetSearch,
   parseAssetView,
+  parseIconGroup,
 } from '@src/pages/assets/assetQuery'
 
 describe('素材页地址栏', () => {
@@ -42,5 +43,12 @@ describe('素材页地址栏', () => {
     expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW })).toBe(
       'season=spring&time=day&stage=finished&crop=ripe&smoke=play',
     )
+  })
+
+  it('icons-<档>：认得出的档照读，认不出的档与不是图标墙的都交回 null', () => {
+    expect(parseIconGroup('icons-tech')).toBe('tech')
+    expect(parseIconGroup('icons-yolo')).toBeNull()
+    expect(parseIconGroup('base-camp')).toBeNull()
+    expect(parseIconGroup(null)).toBeNull()
   })
 })

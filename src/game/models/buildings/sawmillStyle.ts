@@ -8,6 +8,7 @@
  * 三件主件（帐 / 锯木台 / 木牌）沿视线轴摆开，四个方位看过去都不叠。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -30,12 +31,12 @@ export const TENT: TentShape = {
  * 比伐木场那顶的苔绿沉一档，两座木作坊挨着摆也分得出哪座是加工的那座。
  */
 export const SAWMILL_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#efdfbe'),
+  canvas: PALETTE.canvas,
   canvasShade: new Color('#879a75'),
-  canvasDeep: new Color('#c1a678'),
+  canvasDeep: PALETTE.canvasDeep,
   trim: new Color('#eef0e1'),
   band: new Color('#5a7550'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
 })
 
 /** 锯木台：中心与朝向（yaw 后局部 x 是台面的长向、锯片顺着它立） */

@@ -155,7 +155,7 @@ export interface CaravanCamp {
 }
 
 /** 行帐：干活档的小帐（带补丁），门朝火堆；比市场主帐小一圈，别压过驴 */
-const CAMP_TENT: TentShape = {
+const TENT: TentShape = {
   x: 0.12,
   z: -0.44,
   radius: 0.26,
@@ -172,9 +172,9 @@ const CARAVAN_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#cfc3dc'),
   canvasShade: new Color('#b3a6c4'),
   canvasDeep: new Color('#968aa8'),
-  trim: new Color('#f7eeda'),
-  band: new Color('#c07a5c'),
-  rope: new Color('#8a7350'),
+  trim: PALETTE.trim,
+  band: PALETTE.band,
+  rope: PALETTE.rope,
 })
 
 /** 火堆：帐篷门前，驴围在两侧 */
@@ -191,7 +191,7 @@ const CAMP_DONKEYS: readonly CaravanSpot[] = [
 export function buildCaravanCamp(): CaravanCamp {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, CAMP_TENT, 'work1', CARAVAN_TENT)
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work1', CARAVAN_TENT)
   pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
 
   const flamePositions: number[] = []
@@ -205,11 +205,11 @@ export function buildCaravanCamp(): CaravanCamp {
 
   const doorGlowPositions: number[] = []
   const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, CAMP_TENT, tentSway, { floorY: GLOW_Y })
+  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
 
   const shadowPositions: number[] = []
   pushSoftShadow(shadowPositions, [
-    { x: CAMP_TENT.x, z: CAMP_TENT.z, radius: 1 },
+    { x: TENT.x, z: TENT.z, radius: 1 },
     { x: CAMP_FIRE.x, z: CAMP_FIRE.z, radius: 0.5 },
   ])
 
@@ -217,7 +217,7 @@ export function buildCaravanCamp(): CaravanCamp {
     site: {
       parts: {
         body: buildingGeometryOf(bodyPositions, bodyColors, 'caravan-camp-body', [
-          ...tentSwayRanges(tentSway, CAMP_TENT),
+          ...tentSwayRanges(tentSway, TENT),
         ]),
         shadow: buildingGeometryOf(shadowPositions, [], 'caravan-camp-shadow'),
         doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'caravan-camp-door-glow'),

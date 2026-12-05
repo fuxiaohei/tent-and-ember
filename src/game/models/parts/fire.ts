@@ -13,6 +13,8 @@ import { GLOW_TINT, PALETTE } from '@src/game/models/kit/palette'
 import { buildingGeometryOf, TAU, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
+/** 丢弃用的颜色桶：光照助手要写色，火焰的颜色在 shader 里，收完就扔 */
+const INK: number[] = []
 
 /** 火焰剪影的圈：根细、中鼓、往上收 —— 每簇锥体四圈 + 尖，摇曳才有的动 */
 const CONE_RINGS = [
@@ -29,7 +31,7 @@ const CONE_RINGS = [
 export function pushFlame(positions: number[], heights: number[], cores: number[]): void {
   const sides = 5
   // 颜色由 fireMaterial 的渐变给：这里只要三角形，给光照助手一份随手丢弃的色板
-  const scratch: number[] = []
+  INK.length = 0
   const cone = (cx: number, cz: number, radius: number, height: number, core: number): void => {
     const start = positions.length / 3
     const at = (scale: number, y: number, index: number): Vec3 => {
@@ -44,7 +46,7 @@ export function pushFlame(positions: number[], heights: number[], cores: number[
         const hint: Vec3 = [Math.cos(((index + 0.5) / sides) * TAU), 0.8, Math.sin(((index + 0.5) / sides) * TAU)]
         quadSide(
           positions,
-          scratch,
+          INK,
           at(low.scale, low.y, index),
           at(low.scale, low.y, index + 1),
           at(high.scale, high.y, index + 1),
@@ -59,7 +61,7 @@ export function pushFlame(positions: number[], heights: number[], cores: number[
     for (let index = 0; index < sides; index++) {
       tri(
         positions,
-        scratch,
+        INK,
         apex,
         at(CONE_RINGS[CONE_RINGS.length - 1]!.scale, CONE_RINGS[CONE_RINGS.length - 1]!.y, index),
         at(CONE_RINGS[CONE_RINGS.length - 1]!.scale, CONE_RINGS[CONE_RINGS.length - 1]!.y, index + 1),

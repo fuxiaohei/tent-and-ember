@@ -17,7 +17,8 @@ import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
 
-/** 图腾柱的占位与体量 */export interface TotemShape {
+/** 图腾柱的占位与体量 */
+export interface TotemShape {
   readonly x: number
   readonly z: number
   /** 地面到角尖的高度：粗细、角展、眼窝位置都按它取份 */

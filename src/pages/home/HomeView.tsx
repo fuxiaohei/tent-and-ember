@@ -65,7 +65,7 @@ import {
   type TradeView,
   type WorldView,
 } from '@src/game/driver'
-import { DAYS_PER_SEASON, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
+import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import {
   readMusicEnabled,
   readSfxEnabled,
@@ -78,6 +78,7 @@ import { strings } from '@src/strings'
 import {
   DEFAULT_MEAL_KINDS,
   toggleMealChoice,
+  type DailyConsumption,
   type MealKind,
 } from '@src/game/core/consumption'
 import { BuildDock } from '@src/pages/home/BuildDock'
@@ -125,23 +126,21 @@ interface TileBubble {
 }
 
 /** 场地头顶的小图标：满仓 / 暂停 / 采空 / 商队可交易，位置跟着格子重投影 */
-interface HeadMarker {
+type HeadMarker = {
   readonly coord: TileCoord
-  /** 决定图标与配色；一座场同时有几种状态时暂停 > 采空 > 满仓；trade 是商队驻扎的常驻药丸 */
-  readonly kind: 'full' | 'paused' | 'trade' | 'depleted'
-  /** 采空才有：缺的是哪种资源，决定图标与读屏名 */
-  readonly resource?: ResourceKind
   readonly x: number
   readonly y: number
-}
+} & (
+  | { readonly kind: 'full' | 'paused' | 'trade' }
+  /** 采空：缺的是哪种资源，决定图标与读屏名 */
+  | { readonly kind: 'depleted'; readonly resource: ResourceKind }
+)
 
 /** 头顶小图标的图形 */
 function headMarkerIcon(marker: HeadMarker): JSX.Element {
   if (marker.kind === 'trade') return <IconCoin size={15} />
   if (marker.kind === 'paused') return <IconPauseMark size={15} />
-  if (marker.kind === 'depleted') {
-    return <ResourceIcon kind={marker.resource ?? 'wood'} size={14} />
-  }
+  if (marker.kind === 'depleted') return <ResourceIcon kind={marker.resource} size={14} />
   return <IconAlert size={15} />
 }
 
@@ -151,6 +150,22 @@ function headMarkerAria(marker: HeadMarker): string {
   if (marker.kind === 'paused') return strings.build.pausedAria
   if (marker.kind === 'depleted') return strings.harvest.depletedAria
   return strings.harvest.fullAria
+}
+
+/** 两个扁平快照逐字段相等：快照每帧都是新对象，值没变就不换信号 */
+function sameFields<T extends object>(a: T, b: T): boolean {
+  const keys = Object.keys(a) as (keyof T)[]
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key])
+}
+
+/** 两个小数组逐项相等（口粮选择这类固定顺序的列表） */
+function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((item, at) => item === b[at])
+}
+
+/** 一天的消耗三项相等 */
+function sameDaily(a: DailyConsumption, b: DailyConsumption): boolean {
+  return a.meals === b.meals && a.wood === b.wood && a.stone === b.stone
 }
 
 /** 正在施工的工地：进度环跟着这一格走 */
@@ -227,7 +242,7 @@ export function HomeView(props: HomeViewProps) {
   /** 小镇消耗预估：人数 / 建筑 / 季节一变就换 */
   const [town, setTown] = createSignal<TownView>({
     daily: { meals: 0, wood: 0, stone: 0 },
-    winterDays: DAYS_PER_SEASON,
+    winterDays: 0,
     winter: { meals: 0, wood: 0, stone: 0 },
   })
   /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock 互斥，同一时刻只开一个 */
@@ -289,10 +304,7 @@ export function HomeView(props: HomeViewProps) {
     // 同一条常驻异常（工地无人）已经在屏上：不重播、不重设定时器
     if (sticky && open !== null && open.kind === kind && sameCoord(open.coord, coord)) return
     const notice = cueForNotice(kind)
-    if (notice !== null) {
-      if (import.meta.env.DEV) console.log(`[bubble] ${kind} -> ${notice.cue}`)
-      audio?.play(notice.cue, notice.cooldownMs)
-    }
+    if (notice !== null) audio?.play(notice.cue, notice.cooldownMs)
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
@@ -409,21 +421,14 @@ export function HomeView(props: HomeViewProps) {
   /** 经验段：值 / 上限变了才重画 */
   const syncExperience = (view: WorldView): void => {
     const next = view.experience
-    const shown = experience()
-    if (next.value !== shown.value || next.cap !== shown.cap) setExperience(next)
+    if (!sameFields(next, experience())) setExperience(next)
   }
 
   /** 人口与营地状态；人口跳上去的那一帧弹一条 */
   const syncPopulation = (view: WorldView): void => {
     const pop = view.population
     const shownPop = population()
-    if (
-      pop.people !== shownPop.people ||
-      pop.working !== shownPop.working ||
-      pop.jobs !== shownPop.jobs
-    ) {
-      setPopulation(pop)
-    }
+    if (!sameFields(pop, shownPop)) setPopulation(pop)
     // 营地刚建成：人口跳上去的那一帧，在营地上方弹一条「人口 +4」
     const camp = view.villagers[0]?.home
     if (camp !== undefined && pop.people > shownPeople) {
@@ -532,21 +537,16 @@ export function HomeView(props: HomeViewProps) {
         .map((site) => {
           const at = driver?.anchorOf(site.coord)
           const was = wasByKey.get(keyOf(site.coord))
-          const resource =
-            site.harvest?.exhausted === true ? site.harvest.resource : undefined
-          const kind =
-            site.paused === true
-              ? ('paused' as const)
-              : resource === undefined
-                ? ('full' as const)
-                : ('depleted' as const)
-          return {
+          const base = {
             coord: site.coord,
-            kind,
-            ...(resource === undefined ? {} : { resource }),
             x: at?.x ?? was?.x ?? 0,
             y: at?.y ?? was?.y ?? 0,
           }
+          const resource =
+            site.harvest?.exhausted === true ? site.harvest.resource : undefined
+          if (site.paused === true) return { ...base, kind: 'paused' as const }
+          if (resource === undefined) return { ...base, kind: 'full' as const }
+          return { ...base, kind: 'depleted' as const, resource }
         }),
       ...(trading && market !== undefined
         ? (() => {
@@ -567,24 +567,25 @@ export function HomeView(props: HomeViewProps) {
       nextHeads.length === wasHeads.length &&
       nextHeads.every((marker, index) => {
         const was = wasHeads[index]!
+        if (was.kind !== marker.kind) return false
+        if (was.kind === 'depleted' && marker.kind === 'depleted' && was.resource !== marker.resource) {
+          return false
+        }
         return (
-          sameCoord(was.coord, marker.coord) &&
-          was.kind === marker.kind &&
-          was.resource === marker.resource &&
-          was.x === marker.x &&
-          was.y === marker.y
+          sameCoord(was.coord, marker.coord) && was.x === marker.x && was.y === marker.y
         )
       })
     if (!headsSame) setHeadMarkers(nextHeads)
     // 工地进度环：每个在建工地各一条，建成的收起；每帧重投影，镜头移动时跟着格子
     const rings = buildings()
+    const wasRings = new Map(rings.map((ring) => [keyOf(ring.coord), ring]))
     const nextRings = view.sites
       .filter((site) => site.stage !== 'finished')
       // 没有工人的工地不画进度环：位置让给那条红色提示
       .filter((site) => !(jobSlotsOf(site.building) > 0 && site.workers.length === 0))
-      .map((site, index) => {
+      .map((site) => {
         const at = driver?.anchorOf(site.coord)
-        const was = rings[index]
+        const was = wasRings.get(keyOf(site.coord))
         return {
           coord: site.coord,
           progress: site.progress,
@@ -622,9 +623,7 @@ export function HomeView(props: HomeViewProps) {
   /** 口粮选择变了才换（世界规范化后的结果才是准的） */
   const syncMealChoices = (view: WorldView): void => {
     const next = view.mealChoices
-    const current = mealChoices()
-    const same = next.length === current.length && next.every((kind, at) => kind === current[at])
-    if (!same) setMealChoices(next)
+    if (!sameItems(next, mealChoices())) setMealChoices(next)
   }
 
   /** 消耗预估变了才换（人数 / 建成建筑 / 季节都会影响它） */
@@ -633,12 +632,8 @@ export function HomeView(props: HomeViewProps) {
     const current = town()
     const same =
       next.winterDays === current.winterDays &&
-      next.daily.meals === current.daily.meals &&
-      next.daily.wood === current.daily.wood &&
-      next.daily.stone === current.daily.stone &&
-      next.winter.meals === current.winter.meals &&
-      next.winter.wood === current.winter.wood &&
-      next.winter.stone === current.winter.stone
+      sameDaily(next.daily, current.daily) &&
+      sameDaily(next.winter, current.winter)
     if (!same) setTown(next)
   }
 
@@ -888,7 +883,7 @@ export function HomeView(props: HomeViewProps) {
           class="home_bottom"
           classList={{ 'home_bottom-split': experience().age >= 2 }}
         >
-          {/* AGE II 才出现的一档：小镇面板本版只有一颗按钮，Build 左侧 */}
+          {/* AGE II 才出现的一档：小镇面板（口粮 + 消耗），Build 左侧 */}
           <Show when={experience().age >= 2}>
             <TownDock
               open={openDock() === 'town'}

@@ -93,6 +93,7 @@ export const consumeResources = System(
     let experience = resources.experience.get()
     let eatenFood = 0
     let eatenFish = 0
+    let eatenSmokedFish = 0
     let eatenWood = 0
     let upkeepWood = 0
     let upkeepStone = 0
@@ -120,6 +121,7 @@ export const consumeResources = System(
       aggregate = result.stock
       eatenFood += result.tally.food
       eatenFish += result.tally.fish
+      eatenSmokedFish += result.tally.smokedFish
       eatenWood += result.tally.wood
 
       // 建筑日常维护：每天的量摊到每小时，只数已经建成的
@@ -144,6 +146,7 @@ export const consumeResources = System(
     const costs: ResourceCost[] = []
     if (eatenFood > 0) costs.push({ kind: 'food', amount: eatenFood })
     if (eatenFish > 0) costs.push({ kind: 'fish', amount: eatenFish })
+    if (eatenSmokedFish > 0) costs.push({ kind: 'smoked-fish', amount: eatenSmokedFish })
     if (eatenWood + upkeepWood > 0) {
       costs.push({ kind: 'wood', amount: eatenWood + upkeepWood })
     }

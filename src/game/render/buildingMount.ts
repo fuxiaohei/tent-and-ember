@@ -107,6 +107,8 @@ export interface BuildingMaterials {
   readonly nightness: FireNight
   /** 火焰昼 / 夜色：白天纯白、夜里暖白 */
   readonly flameTint: SceneTint
+  /** 昼夜色调：本体、烟等处与全场一起压暗 */
+  readonly tint: SceneTint
   /** 这套材质共用的场景时钟（挂烟时给烟的材质用同一个） */
   readonly clock: SceneClock
 }
@@ -133,6 +135,7 @@ export function createBuildingMaterials(
     haloOuter: createFireHaloMaterial(HALO_OUTER.dim),
     nightness,
     flameTint,
+    tint,
     clock: time,
   }
 }
@@ -167,7 +170,7 @@ export function mountBuildingParts(
   if (parts.glow) group.add(new Mesh(track(parts.glow), materials.pool))
   let smoke: MountedSmoke | null = null
   if (parts.smoke) {
-    smoke = mountSmoke(parts.smoke, materials.clock, track)
+    smoke = mountSmoke(parts.smoke, materials.clock, materials.tint, track)
     group.add(smoke.mesh)
   }
   return { smoke }

@@ -118,7 +118,7 @@ export function createCloudShadows(options: {
     side: DoubleSide,
   })
 
-  // 漂移与绕回：沿方向匀速，出界从对面绕回（沿用 `cloudLayout.shadowPositionAt` 的口径）
+  // 漂移与绕回：沿方向匀速，出界从对面绕回（`cloudLayout` 把「地块 + 边距」算成漂移范围）
   const rect = options.mask.rect
   const maskUv = vec2(positionWorld.x, positionWorld.z)
     .sub(vec2(rect.minX, rect.minZ))

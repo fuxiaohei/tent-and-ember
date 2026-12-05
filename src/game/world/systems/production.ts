@@ -9,7 +9,12 @@ import {
   SMOKEHOUSE_FETCH_AMOUNT,
   SMOKEHOUSE_RAW_CAPACITY,
 } from '@src/game/core/balance'
-import { coverageRadiusOf, isCampBuilding, stageAt } from '@src/game/core/construction'
+import {
+  coverageRadiusOf,
+  isCampBuilding,
+  stageAt,
+  totalGameSecondsOf,
+} from '@src/game/core/construction'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -153,8 +158,16 @@ export const gatherResources = System(
     const finished = sites.filter(
       (site) => GATHER_SPECS[site.building] !== undefined && stageAt(site, now) === 'finished',
     )
+    /** 还在场上、这一帧不采的状态（升级 / 施工中）：原样留着，场里的存货与进度都不丢 */
+    const idle = states.filter(
+      (state) =>
+        !finished.some((site) => sameCoord(site.coord, state.camp)) &&
+        sites.some((site) => sameCoord(site.coord, state.camp)),
+    )
     if (finished.length === 0) {
-      if (states.length > 0) resources.harvests.set([])
+      const idleSame =
+        idle.length === states.length && idle.every((state, index) => state === states[index])
+      if (!idleSame) resources.harvests.set(idle)
       return
     }
     const originalTiles = resources.tiles.get()
@@ -167,7 +180,7 @@ export const gatherResources = System(
       frozen: isFrozenSeason(calendarAt(now).season),
     }
     let world = originalWorld
-    const next: SiteHarvest[] = []
+    const next: SiteHarvest[] = [...idle]
     /** 这一帧已经归前面几座场子的目标格：一格只归一座场子采 */
     const claimed = new Set<string>()
     for (const site of finished) {
@@ -187,8 +200,11 @@ export const gatherResources = System(
         stored: 0,
         lastAt: now,
       }
+      // 施工期间不采：采样起点至少从建成那一刻算，别把工期（如伐木场升级）补成产值
+      const finishedAt =
+        site.startedAt === null ? 0 : site.startedAt + totalGameSecondsOf(site.building)
       const step = gatherResource(
-        prev,
+        finishedAt > prev.lastAt ? { ...prev, lastAt: finishedAt } : prev,
         spec,
         world,
         now,

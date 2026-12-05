@@ -6,6 +6,7 @@
  * 门前那条 45° 的路留空，四个方位看过去都不叠。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -27,12 +28,12 @@ export const TENT: TentShape = {
  * 这座一格地上没有绿，点缀色就从它脚下的砾石里取。
  */
 export const QUARRY_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#efdfbe'),
+  canvas: PALETTE.canvas,
   canvasShade: new Color('#a49d8f'),
-  canvasDeep: new Color('#c1a678'),
+  canvasDeep: PALETTE.canvasDeep,
   trim: new Color('#f0eee6'),
   band: new Color('#736d60'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
 })
 
 /** 木栏：左右各一段，正面与背面开口 */

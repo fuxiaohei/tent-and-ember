@@ -14,7 +14,7 @@ import {
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { strings } from '@src/strings'
-import { BUILDING_MARKS, BaseCampMark } from '@src/ui/buildMarks'
+import { BUILDING_MARKS } from '@src/ui/buildMarks'
 import { IconHammer, IconPeople, IconWork, IconX } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
@@ -24,7 +24,7 @@ interface BuildDockProps {
   readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
-  /** 建造菜单开没开：与 Trade Dock 互斥，同一时刻只开一个（状态归 `HomeView`） */
+  /** 建造菜单开没开：与 Town 面板 / Trade Dock 互斥，同一时刻只开一个（状态归 `HomeView`） */
   readonly menuOpen: boolean
   /** 建造卡：进 / 出放置营地 */
   readonly onToggle: () => void
@@ -56,6 +56,8 @@ const TABS: readonly MenuTab[] = ['gathering', 'home', 'business']
 
 export function BuildDock(props: BuildDockProps) {
   const [tab, setTab] = createSignal<MenuTab>('gathering')
+  /** 建造卡上的营地图标：与建造菜单同一份表 */
+  const BaseCamp = BUILDING_MARKS['base-camp']
   const pick = (building: PlaceableBuilding): void => {
     props.onMenu(false)
     props.onPick(building)
@@ -201,7 +203,7 @@ export function BuildDock(props: BuildDockProps) {
           onClick={props.onToggle}
         >
           <span class="home_build-icon">
-            <BaseCampMark size={48} />
+            <BaseCamp size={48} />
           </span>
           <span class="home_build-name">{strings.assets.buildings['base-camp']}</span>
           <span class="home_build-meta">{strings.build.start}</span>

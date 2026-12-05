@@ -7,6 +7,7 @@
  * 台子漂在水面上，所以没有树：三棵小树的位置换成三根系缆桩。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
@@ -74,7 +75,7 @@ export const FISHERY_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#cfe0e3'),
   canvasShade: new Color('#b2c9cd'),
   canvasDeep: new Color('#8fadb2'),
-  trim: new Color('#f7eeda'),
-  band: new Color('#c07a5c'),
-  rope: new Color('#8a7350'),
+  trim: PALETTE.trim,
+  band: PALETTE.band,
+  rope: PALETTE.rope,
 })

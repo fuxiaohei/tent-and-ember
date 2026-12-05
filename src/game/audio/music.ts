@@ -30,6 +30,8 @@ export function createMusicTrack(
   seed: number,
 ): MusicTrack {
   const bars: ScoreBar[] = []
+  /** `bars[0]` 是第几小节：播过的从队头丢掉，长挂机内存不涨 */
+  let firstBar = 0
   let pieceIndex = 0
   let bpm = 0
   let stopped = false
@@ -38,7 +40,7 @@ export function createMusicTrack(
   let timer: ReturnType<typeof setInterval> | null = null
 
   const ensureBars = (count: number): void => {
-    while (bars.length < count) {
+    while (firstBar + bars.length < count) {
       const piece = planSeasonPiece(seed, season, year, pieceIndex)
       pieceIndex++
       bpm = piece.bpm
@@ -56,7 +58,7 @@ export function createMusicTrack(
     const lookahead = Math.max(LOOKAHEAD_SECONDS, secondsPerBar())
     while (nextBarStart < now + lookahead) {
       ensureBars(nextBar + 2)
-      const bar = bars[nextBar]
+      const bar = bars[nextBar - firstBar]
       if (bar === undefined) return
       const barStart = nextBarStart
       const step = secondsPerStep()
@@ -75,6 +77,12 @@ export function createMusicTrack(
       }
       nextBarStart += secondsPerBar()
       nextBar++
+      // 排过的落后于前瞻，从队头丢掉；留两小节给 `nextBar` 之后的排程
+      const drop = nextBar - firstBar - 2
+      if (drop > 0) {
+        bars.splice(0, drop)
+        firstBar += drop
+      }
     }
   }
 

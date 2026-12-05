@@ -93,7 +93,7 @@ export interface SiteLayer {
   applySites(sites: readonly SiteOnIsland[]): boolean
   /** 夜色：火苗色跟着夜深换暖白 */
   setNightness(nightness: number): void
-  animateCamps(): void
+  animateCamps(realSeconds?: number): void
   /** 推进瞬时效果（彩花 / 尘土 / 弹跳，现实秒）：返回还有没有在播 */
   advanceEffects(realSeconds: number): boolean
   readonly siteViews: Map<string, SiteMount>
@@ -208,17 +208,14 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   /** 进页面时的头一趟 `applySites`：把已有的工地挂上就算，不触发瞬时效果 */
   let primed = false
 
-  /** 上一帧的场景秒：给烟算停 / 放的淡入淡出用 */
-  let smokeClock = Number(sceneTime.value)
-
   /**
    * 每帧的动件：建造中的抖动与烟的浓淡爬升。
    * 火苗 / 光池 / 门洞光的明灭在 shader 里走（`fireMaterial`），这里不动 transform。
    */
-  const animateCamps = (): void => {
+  const animateCamps = (realSeconds = 0): void => {
     const seconds = Number(sceneTime.value)
-    const smokeDt = Math.min(Math.max(seconds - smokeClock, 0), 0.25)
-    smokeClock = seconds
+    // 烟的停 / 放缓现实秒：4× 不加速、暂停也淡得完
+    const smokeDt = Math.min(Math.max(realSeconds, 0), 0.25)
     for (const view of siteViews.values()) {
       // 建造中一抖一抖（foundation / construction 阶段）：阶段一换就重挂，不用收尾
       const shaking = view.stage !== 'finished'

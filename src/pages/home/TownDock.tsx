@@ -1,9 +1,10 @@
 /**
  * Town 按钮与面板：AGE II 才出现（Build 左侧），点开是小 town 管理面板 ——
- * 第一块是食物选择：只吃勾选的口粮，至少留一种。与 Build 菜单、Trade Dock 互斥，
+ * 两块：只吃勾选的口粮（至少留一种）+ 每天的消耗预估。与 Build 菜单、Trade Dock 互斥，
  * 同一时刻只开一个（状态归 `HomeView`）。
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
+import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { formatResource, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
@@ -21,7 +22,7 @@ export interface TownDockProps {
   /** 每天 / 过冬的消耗预估 */
   readonly town: TownView
   readonly onOpen: (open: boolean) => void
-  /** 开 / 关一种口粮；关最后一种由调用方与按钮状态一起拦住 */
+  /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
 }
 
@@ -69,6 +70,11 @@ export function TownDock(props: TownDockProps) {
                     }}
                     aria-checked={on(kind)}
                     aria-disabled={locked(kind)}
+                    aria-label={
+                      locked(kind)
+                        ? `${strings.resources.name[kind]} — ${strings.town.food.atLeastOne}`
+                        : undefined
+                    }
                     title={locked(kind) ? strings.town.food.atLeastOne : undefined}
                     onClick={() => {
                       if (!locked(kind)) props.onToggle(kind)
@@ -87,25 +93,27 @@ export function TownDock(props: TownDockProps) {
               </For>
             </div>
             <span class="home_town-hint">{strings.town.food.hint}</span>
-            <span class="home_town-value">{strings.town.food.value}</span>
+            <span class="home_town-value">{strings.town.food.value(SMOKED_FISH_MEAL_VALUE)}</span>
             <div
               class="home_town-consumption"
-              role="group"
+              role="table"
               aria-label={strings.town.consumption.label}
             >
-              <div class="home_town-consumption-head">
-                <span>{strings.town.consumption.label}</span>
-                <span>{strings.town.consumption.day}</span>
-                <span>{strings.town.consumption.winter(props.town.winterDays)}</span>
+              <div class="home_town-consumption-head" role="row">
+                <span role="columnheader">{strings.town.consumption.label}</span>
+                <span role="columnheader">{strings.town.consumption.day}</span>
+                <span role="columnheader">
+                  {strings.town.consumption.winter(props.town.winterDays)}
+                </span>
               </div>
               <For each={CONSUMPTION_ROWS}>
                 {(row) => (
-                  <div class="home_town-consumption-row">
-                    <span>{strings.town.consumption.row[row]}</span>
-                    <span class="home_town-consumption-value">
+                  <div class="home_town-consumption-row" role="row">
+                    <span role="rowheader">{strings.town.consumption.row[row]}</span>
+                    <span class="home_town-consumption-value" role="cell">
                       {formatResource(amountOf(row, 'daily'))}
                     </span>
-                    <span class="home_town-consumption-value">
+                    <span class="home_town-consumption-value" role="cell">
                       {formatResource(amountOf(row, 'winter'))}
                     </span>
                   </div>

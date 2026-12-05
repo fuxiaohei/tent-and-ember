@@ -7,6 +7,9 @@ export type Vec3 = readonly [number, number, number]
 
 export const TAU = Math.PI * 2
 
+/** 相邻格心的 x 间距：一格对边宽 `sqrt(3)`，双格建筑的附属格按它挪一格 */
+export const TILE_STEP_X = Math.sqrt(3)
+
 export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],

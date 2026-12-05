@@ -121,6 +121,22 @@ describe('伐木场升级 timber camp（世界）', () => {
     }).toEqual({ building: 'timber-camp', stage: 'finished', harvest: 'wood', workers: 2 })
   })
 
+  it('升级施工期间不采木头：建完那一拍不把工期补成产量', () => {
+    const { world, lumber } = lumberTown(false)
+    const harvestOf = () =>
+      world.view().sites.find((site) => sameCoord(site.coord, lumber))!.harvest!
+    world.input.buyTech = 'tree-planting'
+    world.tick()
+    // 先采一个游戏小时（1 木 / 小时），场里攒下一点木头
+    advanceTo(world, world.view().seconds + 3600)
+    const before = harvestOf().stored
+    world.input.upgradeLumberCamp = lumber
+    world.tick()
+    const upgraded = world.view().sites.find((site) => sameCoord(site.coord, lumber))!
+    advanceTo(world, upgraded.startedAt! + totalGameSecondsOf('timber-camp'))
+    expect(harvestOf().stored).toBeCloseTo(before)
+  })
+
   it('存档往返：timber camp、附属格与施工进度都读得回来', () => {
     const { world, lumber } = lumberTown(false)
     world.input.buyTech = 'tree-planting'

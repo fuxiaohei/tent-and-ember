@@ -301,8 +301,8 @@ export const en = {
       label: 'Food',
       /** 一句话说明 */
       hint: 'What the town eats',
-      /** 熏鱼的口粮价值提示 */
-      value: 'Smoked fish counts as 3 food',
+      /** 熏鱼的口粮价值提示：份数由面板按数值表传入 */
+      value: (parts: number) => `Smoked fish counts as ${parts} food`,
       /** 只剩一种时取消最后一种的提示 */
       atLeastOne: 'Keep at least one food',
     },
@@ -314,8 +314,8 @@ export const en = {
       day: 'Day',
       /** 过冬那一列，带剩余天数 */
       winter: (days: number) => `Winter · ${days}d`,
-      /** 三行的名字 */
-      row: { food: 'Food', wood: 'Wood', stone: 'Stone' },
+      /** 三行的名字：口粮那行是份数 */
+      row: { food: 'Meals', wood: 'Wood', stone: 'Stone' },
     },
   },
 
@@ -350,8 +350,9 @@ export const en = {
       blurb: {
         'tree-planting': 'Lumber camps can replant trees',
         corn: 'Plantations can grow corn',
-        tax: '2 coins a day per 5 citizens',
-      } satisfies Record<TechId, string>,
+      } satisfies Record<Exclude<TechId, 'tax'>, string>,
+      /** 税收卡的一句话：人数与金币从数值表传入 */
+      taxBlurb: (people: number, coins: number) => `${coins} coins a day per ${people} citizens`,
       /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */
       buyAria: (name: string, cost: string) => `Buy ${name} for ${cost}`,
     },

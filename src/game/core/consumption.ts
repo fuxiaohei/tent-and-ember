@@ -106,7 +106,7 @@ export function mealRng(mapSeed: number, mealIndex: number): () => number {
 /**
  * 跑一顿饭：按人头依次抽勾选的口粮，冬天顺带扣木材。
  * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/12 或冬天 1/8）；
- * `fuelShare` 是冬天每人烧几份（每人 6 小时 1 点是 1/6），不传默认同 `share`。
+ * `fuelShare` 是这一轮每人烧几份（每人 8 小时 1 点，按小时结算就是 1/8），不传默认同 `share`。
  * 每抽完一个人就扣一份，后面的人按新的余量算权重；抽中的不够一份就吃光它，
  * 剩下的份数按 `MEAL_KINDS` 序找其余勾选的种类补，都没了记 `unfed`。
  */

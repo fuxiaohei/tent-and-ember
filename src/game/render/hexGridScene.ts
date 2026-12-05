@@ -756,7 +756,7 @@ export async function createHexGridScene(
       const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
       const caravanActive = caravanVisible && scaledSeconds > 0
       if (propsActive || campsActive || fieldsActive || caravanActive) sceneTime.value += scaledSeconds
-      if (siteViews.size > 0) animateCamps()
+      if (siteViews.size > 0) animateCamps(realSeconds)
       if (caravanVisible) stepCaravan()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
       const siteEffectsActive = advanceSiteEffects(realSeconds)

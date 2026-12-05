@@ -50,13 +50,10 @@ export const FLAME_COLORS = {
 export const DAY_FLAME = new Color('#ffffff')
 export const FIRE_FLAME_TINT = new Color('#fff0d8')
 
-/**
- * 火光强度：光池与光晕各有昼夜两档。
- * 光晕是静态贴片（不呼吸），两档都取旧版明灭的中值，整体亮度跟旧版持平。
- */
+/** 光池的强度：白天 / 夜里两档（光晕的透明度在 `buildingMount.ts` 的 `FIRE_HALO`） */
 export const FIRE_GLOW = {
-  day: { pool: 0.55, halo: 0.4 },
-  night: { pool: 0.7, halo: 0.57 },
+  day: { pool: 0.55 },
+  night: { pool: 0.7 },
 } as const
 
 /** 光池的明灭摆幅：白天大、夜里小（旧口径） */

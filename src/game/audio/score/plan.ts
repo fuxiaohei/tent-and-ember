@@ -350,7 +350,7 @@ export function planSeasonPiece(
       notes.push(
         ...accentForBar(style, tonic, chord, barIndex, barInSection, section.bars),
       )
-      bars.push({ index: barIndex, section: section.role, chordName: chord.name, notes })
+      bars.push({ index: barIndex, notes })
       barIndex++
     }
   }

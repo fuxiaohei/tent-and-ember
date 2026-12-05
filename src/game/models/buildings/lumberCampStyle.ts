@@ -11,6 +11,7 @@
  * `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts` 里照参考图拼。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -35,12 +36,12 @@ export const TENT: TentShape = {
  * 绿色是这座的记号，不是它的底色，远看还是一顶木作坊的帐篷。
  */
 export const LUMBER_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#efdfbe'),
+  canvas: PALETTE.canvas,
   canvasShade: new Color('#a9b986'),
-  canvasDeep: new Color('#c1a678'),
+  canvasDeep: PALETTE.canvasDeep,
   trim: new Color('#eff2dd'),
   band: new Color('#78894f'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
 })
 
 /**

@@ -933,15 +933,20 @@ button {
 }
 
 /* 建造选择框：浮在 Build 按钮上方；一页几座横着排，每座一张带框的小画 + 名字 + 简介 */
-.home_build-menu {
-  width: 600px;
-  padding: 8px;
+.home_build-menu,
+.home_town-menu,
+.home_trade-menu {
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(6px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
   pointer-events: auto;
+}
+
+.home_build-menu {
+  width: 600px;
+  padding: 8px;
 }
 
 .home_build-items {
@@ -1787,12 +1792,6 @@ button {
   gap: 8px;
   width: 300px;
   padding: 14px;
-  border: 1px solid #d4d4d8;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
-  pointer-events: auto;
 }
 
 .home_town-head {
@@ -1923,15 +1922,9 @@ button {
 .home_trade-menu {
   width: 600px;
   padding: 8px;
-  border: 1px solid #d4d4d8;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  pointer-events: auto;
 }
 
 /* 卖单下面的科技占位：三张只读卡，等分与建造菜单同宽的一行 */
@@ -1985,7 +1978,7 @@ button {
 }
 
 .home_trade-tech-buy-label {
-  color: #52525b;
+  color: #3f3f46;
   font-size: 15px;
   font-weight: 600;
   line-height: 1;
@@ -2013,7 +2006,7 @@ button {
 .home_trade-tech-icon {
   width: 64px;
   height: 64px;
-  padding: 10px;
+  padding: 9px;
 }
 
 .home_trade-tech-costs {

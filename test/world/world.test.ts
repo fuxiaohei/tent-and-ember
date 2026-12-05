@@ -2121,6 +2121,33 @@ describe('口粮选择', () => {
     expect(both.meal).toMatchObject({ unfed: 0 })
     expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
   })
+
+  it('只勾熏鱼：仓储的熏鱼按份扣掉，食物与鱼一点不动', () => {
+    const at = 7200
+    const { save } = campSave()
+    const smoked = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        seconds: at - 600,
+        mealChoices: ['smoked-fish'],
+        consumption: { ...save.consumption, lastMealAt: 3600 },
+        storage: {
+          ...save.storage,
+          camp: { ...save.storage.camp, food: 100, fish: 50, 'smoked-fish': 10 },
+        },
+      },
+    })
+    smoked.input.realSeconds = 1
+    smoked.tick()
+    const view = smoked.view()
+    // 4 人 × 1/12 份 = 1/3 份；1 条熏鱼顶 3 份 → 吃掉 1/9 条
+    expect(view.meal.smokedFish).toBeCloseTo(1 / 9)
+    expect(view.meal.unfed).toBeCloseTo(0)
+    expect(view.storage['smoked-fish']).toBeCloseTo(10 - 1 / 9)
+    expect(view.storage.food).toBe(100)
+    expect(view.storage.fish).toBe(50)
+  })
 })
 
 

@@ -8,6 +8,7 @@
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
 import { CROP_STAGES, DEFAULT_CROP_STAGE, type CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
+import { ICON_GROUP_IDS, type IconGroupId } from '@src/ui/iconCatalog'
 
 /** 昼夜在 query 里的写法 */
 export type TimeOfDay = 'day' | 'night'
@@ -59,6 +60,16 @@ export function parseAssetView(search: string): AssetView {
     smoke: smoke === 'stop' ? 'stop' : 'play',
     young: young === '1',
   }
+}
+
+/** 地址栏里图标墙的写法：`icons-<档>` */
+export const ICONS_ASSET_PREFIX = 'icons-'
+
+/** 读 `asset=icons-<档>`：不是图标墙、或者档位认不出，都交回 `null` */
+export function parseIconGroup(asset: string | null): IconGroupId | null {
+  if (asset === null || !asset.startsWith(ICONS_ASSET_PREFIX)) return null
+  const name = asset.slice(ICONS_ASSET_PREFIX.length)
+  return ICON_GROUP_IDS.find((group) => group === name) ?? null
 }
 
 /** 写地址栏：参数顺序固定，复制出来一眼能读 */

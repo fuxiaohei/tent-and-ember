@@ -33,7 +33,13 @@ import {
   type IconEntry,
   type IconGroupId,
 } from '@src/ui/iconCatalog'
-import { buildAssetSearch, parseAssetView, type SmokeMode } from '@src/pages/assets/assetQuery'
+import {
+  ICONS_ASSET_PREFIX,
+  buildAssetSearch,
+  parseAssetView,
+  parseIconGroup,
+  type SmokeMode,
+} from '@src/pages/assets/assetQuery'
 import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
@@ -59,17 +65,8 @@ import {
 /** 单帧最多推进的现实毫秒数：切后台回来别让树摆跳一大段 */
 const MAX_FRAME_MS = 250
 
-/** 地址栏里图标墙的写法：`icons-<档>`，认不出的档当作没选 */
-const ICONS_ASSET_PREFIX = 'icons-'
-
 /** 侧栏里的分区：四类样张 + 没有样张的 Icons */
 type SidebarSection = AssetGroupId | 'icons'
-
-function parseIconGroup(asset: string | null): IconGroupId | null {
-  if (asset === null || !asset.startsWith(ICONS_ASSET_PREFIX)) return null
-  const name = asset.slice(ICONS_ASSET_PREFIX.length)
-  return ICON_GROUP_IDS.find((group) => group === name) ?? null
-}
 
 /** 图标墙上一张卡片：24 格图标与 48 格的建筑图标共用，只是尺寸不同 */
 interface WallEntry {
@@ -622,7 +619,7 @@ export function AssetsView() {
               {(entry) => {
                 const Icon = entry.Icon
                 return (
-                  <li class="assets_icon" title={entry.title}>
+                  <li class="assets_icon" title={entry.title === entry.label ? undefined : entry.title}>
                     <Icon size={entry.size} />
                     <span class="assets_icon-name">{entry.label}</span>
                   </li>

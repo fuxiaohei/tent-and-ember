@@ -6,6 +6,7 @@
  * 小帐不到主帐的六成，一眼分得出谁是主家。家当按四宫格视线沿轴摆，门前 45° 那条路留空。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -121,7 +122,7 @@ export const RESIDENCE_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#a8a4a1'),
   canvasShade: new Color('#8d8986'),
   canvasDeep: new Color('#716d6a'),
-  trim: new Color('#f7eeda'),
-  band: new Color('#c07a5c'),
-  rope: new Color('#8a7350'),
+  trim: PALETTE.trim,
+  band: PALETTE.band,
+  rope: PALETTE.rope,
 })

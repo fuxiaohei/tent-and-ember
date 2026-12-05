@@ -8,6 +8,7 @@
  * 三件主件（帐 / 熏炉 / 烧鱼堆）沿视线轴摆开，四个方位看过去都不叠。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { CampFireSpot } from '@src/game/models/buildings/campModel'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -158,7 +159,7 @@ export const SMOKEHOUSE_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#d3dfe0'),
   canvasShade: new Color('#b5c8ca'),
   canvasDeep: new Color('#92aeb0'),
-  trim: new Color('#f7eeda'),
+  trim: PALETTE.trim,
   band: new Color('#e08a6a'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
 })

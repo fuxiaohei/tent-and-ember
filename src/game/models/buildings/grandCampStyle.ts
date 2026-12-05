@@ -13,12 +13,13 @@
  * 数值只写一份；构件的画法（干草堆、货摊、院落阴影）在 `grandCampModel.ts` 里，
  * 共用的图元在 `kit/`，围栏的折线画法在 `kit/fence.ts`。
  */
+import { TILE_STEP_X } from '@src/game/models/kit/geometry'
 import type { FenceLineShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 
 /** 隔壁那格附属院子的格心：主格是格心原点 */
-export const ANNEX_X = 1.732
+export const ANNEX_X = TILE_STEP_X
 
 /**
  * 后线：两格的后沿接成一条折线（主格西北 → 东北 → A 角 → 附属格西北 → 东北）。

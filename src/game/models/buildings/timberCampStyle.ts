@@ -13,7 +13,10 @@
  * 数值只写一份；构件画法在 `timberCampModel.ts`，共用图元在 `kit/`。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
+import { TILE_STEP_X } from '@src/game/models/kit/geometry'
 import type { FenceLineShape } from '@src/game/models/kit/fence'
+import type { GroundPatch } from '@src/game/models/buildings/lumberCampStyle'
 import type { TreeItem } from '@src/game/models/types'
 import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
@@ -22,16 +25,16 @@ import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalett
  * 但绿压得更深一档 —— 两座挨着摆也认得出这一格是「已经在种树」的那座。
  */
 export const TIMBER_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#efdfbe'),
+  canvas: PALETTE.canvas,
   canvasShade: new Color('#8d9f6f'),
-  canvasDeep: new Color('#c1a678'),
+  canvasDeep: PALETTE.canvasDeep,
   trim: new Color('#e6edd2'),
   band: new Color('#5c7444'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
 })
 
 /** 隔壁那格的格心：主格是格心原点 */
-export const ANNEX_X = 1.732
+export const ANNEX_X = TILE_STEP_X
 
 /**
  * 院子的栏：从两格公共边的上角起，贴附属格的西北 → 东北 → 东沿 → 东南走，
@@ -133,19 +136,11 @@ export interface SpadeSpot {
 export const SPADE = { x: ANNEX_X + 0.6, z: 0.16, yaw: 0.9 } as const satisfies SpadeSpot
 
 /** 一块踩实的地：`seed` 只决定这一圈边缘的抖法 */
-export interface YardPatch {
-  readonly x: number
-  readonly z: number
-  readonly radius: number
-  readonly bias: number
-  readonly seed: number
-}
-
 /**
  * 院里的地：床、案子、苗捆、水桶各压一块土；门口那两块是从主格走进来的一路。
  * 土只压在家当脚下，空地留着草 —— 院子是踩出来的，不是铺出来的。
  */
-export const YARD_GROUND: readonly YardPatch[] = [
+export const YARD_GROUND: readonly GroundPatch[] = [
   { x: BED.x, z: BED.z, radius: 0.28, bias: 1, seed: 12 },
   { x: BENCH.x, z: BENCH.z, radius: 0.26, bias: 1, seed: 3 },
   { x: BUNDLE.x, z: BUNDLE.z, radius: 0.14, bias: 0.96, seed: 5 },

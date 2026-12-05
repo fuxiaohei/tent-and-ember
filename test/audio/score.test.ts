@@ -42,7 +42,7 @@ describe('四季排曲', () => {
     expect(planSeasonPiece(SEED, 'spring', 1, 1).bars).not.toEqual(baseline.bars)
   })
 
-  it('四季都是 64 小节，BPM 与曲式长度符合风格表', () => {
+  it('四季都是 64 小节，BPM 落在风格表的区间里', () => {
     for (const season of SEASON_ORDER) {
       const style = SEASON_STYLES[season]
       const score = planSeasonPiece(SEED, season, 1, 0)
@@ -51,10 +51,6 @@ describe('四季排曲', () => {
       expect(score.bpm).toBe(style.bpm)
       expect(score.bpm).toBeGreaterThanOrEqual(style.bpmRange[0])
       expect(score.bpm).toBeLessThanOrEqual(style.bpmRange[1])
-      const expectedSections = style.form.flatMap((section) =>
-        Array.from({ length: section.bars }, () => section.role),
-      )
-      expect(score.bars.map((bar) => bar.section)).toEqual(expectedSections)
     }
   })
 

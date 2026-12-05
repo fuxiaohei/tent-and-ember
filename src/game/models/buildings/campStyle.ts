@@ -13,6 +13,7 @@
  * 共用的图元在 `kit/`，图腾柱在 `totemModel.ts`。
  */
 import { Color } from 'three/webgpu'
+import { PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -108,6 +109,6 @@ export const CAMP_TENT: TentFabric = tentFabricOf({
   canvasDeep: new Color('#cdb98f'),
   trim: new Color('#e8b84e'),
   band: new Color('#c0371f'),
-  rope: new Color('#8a7350'),
+  rope: PALETTE.rope,
   accent: [new Color('#d4593f'), new Color('#f7eed8')],
 })
