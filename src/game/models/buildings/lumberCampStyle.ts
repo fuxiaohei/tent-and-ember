@@ -10,9 +10,11 @@
  * 树是 `TreeItem`（`treeModel.ts` 画，会风摆、会跟着换季变色），其余几何在
  * `lumberCampModel.ts` / `lumberWood.ts` / `sawmillModel.ts` 里照参考图拼。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 第一格的视线轴：局部 +z 朝着镜头（右前方），局部 +x 朝屏幕右 */
 const FACING = -Math.PI / 4
@@ -27,6 +29,19 @@ export const TENT: TentShape = {
   poles: 6,
   yaw: -Math.PI / 4,
 }
+
+/**
+ * 伐木场这顶帐篷的配色：帆布主体仍是全场那套奶白，只有裙边与腰带换成苔绿 ——
+ * 绿色是这座的记号，不是它的底色，远看还是一顶木作坊的帐篷。
+ */
+export const LUMBER_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#a9b986'),
+  canvasDeep: new Color('#c1a678'),
+  trim: new Color('#eff2dd'),
+  band: new Color('#78894f'),
+  rope: new Color('#8a7350'),
+})
 
 /**
  * 木栏：两段，左后一段与右后一段贴着格边；正面与左前开着口 ——

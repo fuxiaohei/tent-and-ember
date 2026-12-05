@@ -23,6 +23,7 @@ import {
   FENCE,
   HEARTH,
   LINE,
+  RESIDENCE_TENT,
   SMALL_TENT,
   TENT,
   TREES,
@@ -145,8 +146,8 @@ export function pushResidenceShadow(positions: number[], line = true, barrel = t
 export function buildResidenceGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const mainSway = pushTent(bodyPositions, bodyColors, TENT, 'home')
-  const smallSway = pushTent(bodyPositions, bodyColors, SMALL_TENT, 'mini')
+  const mainSway = pushTent(bodyPositions, bodyColors, TENT, 'home', RESIDENCE_TENT)
+  const smallSway = pushTent(bodyPositions, bodyColors, SMALL_TENT, 'mini', RESIDENCE_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   pushClothesline(bodyPositions, bodyColors, LINE)
   pushWaterBarrel(bodyPositions, bodyColors, BARREL)

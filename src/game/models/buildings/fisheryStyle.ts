@@ -6,8 +6,10 @@
  * 帐篷半径 0.36、高 0.86，比陆上的几顶小一号 —— 台面要让给渔网和鱼箱。
  * 台子漂在水面上，所以没有树：三棵小树的位置换成三根系缆桩。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝 45° 镜头；`work4` 档 —— 宽腰带提到肩下，最像干活的棚 */
 export const TENT: TentShape = {
@@ -63,3 +65,16 @@ export const BOLLARDS: readonly { readonly x: number; readonly z: number }[] = [
   { x: 0.74, z: 0.16 },
   { x: 0.28, z: 0.64 },
 ]
+
+/**
+ * 渔场这顶帐篷：帆布换成淡水蓝，腰带与花边留原来的赤陶与米白 ——
+ * 这座建筑整格泡在湖里，蓝是它的底色，暖色只当点缀。
+ */
+export const FISHERY_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#cfe0e3'),
+  canvasShade: new Color('#b2c9cd'),
+  canvasDeep: new Color('#8fadb2'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#c07a5c'),
+  rope: new Color('#8a7350'),
+})

@@ -31,6 +31,7 @@ import {
   BENCH,
   FENCE,
   FRUIT_PILE,
+  PLANTATION_TENT,
   SPROUTS,
   TENT,
   TRAYS,
@@ -284,7 +285,7 @@ export function pushPlantationShadow(
 export function buildPlantationGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work5')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work5', PLANTATION_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   pushPlantationPatches(bodyPositions, bodyColors)
   pushSeedlingBench(bodyPositions, bodyColors)

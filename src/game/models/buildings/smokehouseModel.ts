@@ -35,6 +35,7 @@ import {
   RACK,
   ROAST,
   SMOKE_ROOT,
+  SMOKEHOUSE_TENT,
   TENT,
   TREES,
   type KilnSpot,
@@ -247,7 +248,7 @@ export function buildSmokehouseSmoke(): SmokeColumn {
 export function buildSmokehouseGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', SMOKEHOUSE_TENT)
   pushKiln(bodyPositions, bodyColors, KILN)
   pushFishRack(bodyPositions, bodyColors, RACK)
   pushRoastPit(bodyPositions, bodyColors, ROAST)

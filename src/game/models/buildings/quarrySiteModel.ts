@@ -9,7 +9,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
-import { BLOCKS, FENCE, RUBBLE, TENT } from '@src/game/models/buildings/quarryStyle'
+import { BLOCKS, FENCE, QUARRY_TENT, RUBBLE, TENT } from '@src/game/models/buildings/quarryStyle'
 import {
   pushHewnBlock,
   pushQuarryShadow,
@@ -21,8 +21,8 @@ export function buildQuarrySiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, QUARRY_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, QUARRY_TENT)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
 
   // 石料只凿好底下一排，边上还躺着两块没码上去的

@@ -5,7 +5,8 @@ import { tri, quadSide } from '@src/game/models/kit/light'
 import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
 import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
-import { C, tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
+import type { TentFabric } from './tentPalette'
+import { tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
 
 /**
  * 干活帐篷的纹饰：三种各一样，都挂在腰带下沿 ——
@@ -19,11 +20,12 @@ export function pushTrim(
   shape: TentShape,
   trim: 'strokes' | 'teeth' | 'rope',
   tops: readonly number[],
+  fabric: TentFabric,
 ): void {
   for (const top of tops) {
-    if (trim === 'strokes') pushTrimStrokes(positions, colors, shape, top)
-    else if (trim === 'teeth') pushTrimTeeth(positions, colors, shape, top)
-    else pushTrimRope(positions, colors, shape, top)
+    if (trim === 'strokes') pushTrimStrokes(positions, colors, shape, top, fabric)
+    else if (trim === 'teeth') pushTrimTeeth(positions, colors, shape, top, fabric)
+    else pushTrimRope(positions, colors, shape, top, fabric)
   }
 }
 
@@ -38,6 +40,7 @@ export function pushValance(
   shape: TentShape,
   t0: number,
   t1: number,
+  fabric: TentFabric,
 ): void {
   const sides = shape.sides
   const out = 0.005
@@ -63,7 +66,7 @@ export function pushValance(
         lerp(v0, v1, from),
         lerp(v0, v1, to),
         lerp(u0, u1, (from + to) / 2),
-        C.trim,
+        fabric.trim,
         1,
         hint,
       )
@@ -72,7 +75,13 @@ export function pushValance(
 }
 
 /** work1 的短竖纹：腰带下缘挂一圈短短的竖道子，隔一面一道 */
-function pushTrimStrokes(positions: number[], colors: number[], shape: TentShape, top: number): void {
+function pushTrimStrokes(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  top: number,
+  fabric: TentFabric,
+): void {
   const sides = shape.sides
   const drop = 0.055
   for (let index = 0; index < sides; index++) {
@@ -89,7 +98,7 @@ function pushTrimStrokes(positions: number[], colors: number[], shape: TentShape
       tentPoint(shape, angle + halfSpan * 1.8, top - drop, 0.006),
       tentPoint(shape, angle + halfSpan * 1.8, top - 0.004, 0.006),
       tentPoint(shape, angle + halfSpan * 0.2, top - 0.004, 0.006),
-      C.canvasDeep,
+      fabric.canvasDeep,
       1,
       [Math.cos(angle), 0.2, Math.sin(angle)],
     )
@@ -101,7 +110,13 @@ function pushTrimStrokes(positions: number[], colors: number[], shape: TentShape
  * 跟住人那顶的三角齿是一对反着的形 —— 那顶的齿朝上、有浅色描边（绣上去的花边），
  * 这顶的齿是顺着腰带剪出来的边，所以用深一档的帆布色、不做描边。
  */
-function pushTrimTeeth(positions: number[], colors: number[], shape: TentShape, top: number): void {
+function pushTrimTeeth(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  top: number,
+  fabric: TentFabric,
+): void {
   const sides = shape.sides
   const drop = 0.05
   for (let index = 0; index < sides; index++) {
@@ -114,7 +129,7 @@ function pushTrimTeeth(positions: number[], colors: number[], shape: TentShape, 
       tentPoint(shape, angle + (next - angle) * 0.18, top, 0.006),
       tentPoint(shape, next - (next - angle) * 0.18, top, 0.006),
       tentPoint(shape, angle + (next - angle) * 0.5, top - drop, 0.006),
-      C.canvasDeep,
+      fabric.canvasDeep,
       1,
       hint,
     )
@@ -125,7 +140,13 @@ function pushTrimTeeth(positions: number[], colors: number[], shape: TentShape, 
  * work3 的麻绳箍：一道麻绳绕帐篷一圈，压在帆布上 —— 束住的是布，也是这顶帐篷的做工。
  * 按面数分段的短绳首尾相接，跟围栏的横杆是同一根绳子。
  */
-function pushTrimRope(positions: number[], colors: number[], shape: TentShape, top: number): void {
+function pushTrimRope(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  top: number,
+  fabric: TentFabric,
+): void {
   const sides = shape.sides
   for (let index = 0; index < sides; index++) {
     const angle = (index / sides) * TAU
@@ -136,7 +157,7 @@ function pushTrimRope(positions: number[], colors: number[], shape: TentShape, t
       tentPoint(shape, angle, top, 0.006),
       tentPoint(shape, next, top, 0.006),
       0.0085,
-      C.rope,
+      fabric.rope,
       6,
     )
   }
@@ -148,7 +169,12 @@ function pushTrimRope(positions: number[], colors: number[], shape: TentShape, t
  * 这是干活帐篷才有的东西 —— 住人的帐篷有人打理，不会带补丁；
  * 它也不用花哨，一块深一档的帆布 + 几针，就够读出「这顶帐篷经常进火星」。
  */
-export function pushPatch(positions: number[], colors: number[], shape: TentShape): void {
+export function pushPatch(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  fabric: TentFabric,
+): void {
   // 补在门左侧那一面上：右边那一面留给窗（干活帐篷里两顶有窗），别放在背上
   const centerAngle = 2.3 + (shape.yaw ?? 0)
   const spread = 0.3
@@ -177,10 +203,10 @@ export function pushPatch(positions: number[], colors: number[], shape: TentShap
     mid[1] + 0.002,
     mid[2] + Math.sin(centerAngle) * 0.006,
   ]
-  tri(positions, colors, bl, br, puffed, C.canvasDeep, 1, hint)
-  tri(positions, colors, br, tr, puffed, C.canvasDeep, 1, hint)
-  tri(positions, colors, tr, tl, puffed, C.canvasDeep, 1, hint)
-  tri(positions, colors, tl, bl, puffed, C.canvasDeep, 1, hint)
+  tri(positions, colors, bl, br, puffed, fabric.canvasDeep, 1, hint)
+  tri(positions, colors, br, tr, puffed, fabric.canvasDeep, 1, hint)
+  tri(positions, colors, tr, tl, puffed, fabric.canvasDeep, 1, hint)
+  tri(positions, colors, tl, bl, puffed, fabric.canvasDeep, 1, hint)
 
   // 缝边：补丁四周一圈浅色窄边，比补丁低一点浮着 —— 读作「这块布是缝上去的」。
   // 细针脚在这个尺寸下会碎成一两点像素，一圈缝边才看得出来。
@@ -205,7 +231,7 @@ export function pushPatch(positions: number[], colors: number[], shape: TentShap
       atEdge(to, t0 - 0.012),
       atEdge(to, t1 + 0.012),
       atEdge(from, t1 + 0.012),
-      C.trim,
+      fabric.trim,
       1,
       hint,
     )
@@ -224,7 +250,7 @@ export function pushPatch(positions: number[], colors: number[], shape: TentShap
       [shape.x + Math.cos(a1) * radius, y, shape.z + Math.sin(a1) * radius],
       [shape.x + Math.cos(a1) * (radius + 0.001), y + liftUp, shape.z + Math.sin(a1) * (radius + 0.001)],
       [shape.x + Math.cos(a0) * (radius + 0.001), y + liftUp, shape.z + Math.sin(a0) * (radius + 0.001)],
-      C.trim,
+      fabric.trim,
       1,
       hint,
     )
@@ -232,7 +258,12 @@ export function pushPatch(positions: number[], colors: number[], shape: TentShap
 }
 
 /** 帐篷上挂的徽记：赤陶圆牌 + 浅色牌心，门旁那一面朝外 */
-export function pushEmblem(positions: number[], colors: number[], shape: TentShape): void {
+export function pushEmblem(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  fabric: TentFabric,
+): void {
   const angle = 0.6 + (shape.yaw ?? 0)
   const t = 0.44
   const radius = tentRadius(shape, t)
@@ -246,11 +277,11 @@ export function pushEmblem(positions: number[], colors: number[], shape: TentSha
     shape.radius,
     Math.sin(angle) * shape.height,
   ]
-  pushPlaneDisc(positions, colors, center, normal, 0.072, 10, C.band)
+  pushPlaneDisc(positions, colors, center, normal, 0.072, 10, fabric.band)
   const inner: Vec3 = [
     center[0] + normal[0] * 0.004,
     center[1] + normal[1] * 0.004,
     center[2] + normal[2] * 0.004,
   ]
-  pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, C.trim)
+  pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, fabric.trim)
 }

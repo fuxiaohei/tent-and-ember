@@ -23,6 +23,7 @@ import {
   BOULDER,
   FENCE,
   RUBBLE,
+  QUARRY_TENT,
   TENT,
   TREES,
   WEDGES,
@@ -186,7 +187,7 @@ export function pushQuarryShadow(positions: number[], boulder = true): void {
 export function buildQuarryGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', QUARRY_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   // 石料、岩块、碎石脚下各垫一片踩实的土：灰石头压在灰石地，靠这圈土才分得开
   pushDisc(bodyPositions, bodyColors, -0.3, 0.5, 0.26, 12, PATCH_Y, C.dirt, 1, 3)

@@ -14,13 +14,13 @@ import {
   pushRoastPit,
   pushSmokehouseShadow,
 } from '@src/game/models/buildings/smokehouseModel'
-import { FISH_BOX, KILN, RACK, ROAST, TENT } from '@src/game/models/buildings/smokehouseStyle'
+import { FISH_BOX, KILN, RACK, ROAST, SMOKEHOUSE_TENT, TENT } from '@src/game/models/buildings/smokehouseStyle'
 
 /** 建一座熏鱼坊（建造中）：只有本体与阴影，位置都以格心为原点 */
 export function buildSmokehouseSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', SMOKEHOUSE_TENT)
   pushKiln(bodyPositions, bodyColors, KILN, false)
   pushFishRack(bodyPositions, bodyColors, RACK, false)
   pushRoastPit(bodyPositions, bodyColors, ROAST, false)

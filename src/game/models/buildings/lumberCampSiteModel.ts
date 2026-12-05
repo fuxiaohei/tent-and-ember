@@ -10,9 +10,10 @@
 import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { FENCE, LOG_STACK, SAWMILL, TENT } from '@src/game/models/buildings/lumberCampStyle'
+import { FENCE, LOG_STACK, LUMBER_TENT, SAWMILL, TENT } from '@src/game/models/buildings/lumberCampStyle'
 import { pushLumberGoods, pushLumberShadow } from '@src/game/models/buildings/lumberCampModel'
 import { pushSawmillRough } from '@src/game/models/parts/sawmillModel'
+import type { TentFabric } from '@src/game/models/parts/tentPalette'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
 
 /**
@@ -20,10 +21,14 @@ import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/
  * 木栏只插了前半段的桩；锯木架只立了一组、原木还躺在地上、板堆只码了底排；
  * 原木垛只码了底排。伐木场与它的两格升级共用这一份。
  */
-export function pushLumberCampSite(positions: number[], colors: number[]): void {
+export function pushLumberCampSite(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = LUMBER_TENT,
+): void {
   pushTentFrame(positions, colors, TENT)
-  pushTentCanvas(positions, colors, TENT)
-  pushCanvasRoll(positions, colors, TENT, 0.35)
+  pushTentCanvas(positions, colors, TENT, tent)
+  pushCanvasRoll(positions, colors, TENT, 0.35, tent)
   pushFenceSite(positions, colors, FENCE, 6)
   pushSawmillRough(positions, colors, SAWMILL)
   pushLumberGoods(positions, colors, [LOG_STACK.rows[0]])

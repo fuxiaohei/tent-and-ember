@@ -5,9 +5,11 @@
  * 尺寸按一格地（`HEX_SIZE = 1`）量：帐篷半径 0.38、高 0.9；家当按四宫格视线沿轴摆，
  * 门前那条 45° 的路留空，四个方位看过去都不叠。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝 45° 镜头；`work3` 档 —— 最宽门洞，石料从这里进出 */
 export const TENT: TentShape = {
@@ -19,6 +21,19 @@ export const TENT: TentShape = {
   poles: 6,
   yaw: -0.45,
 }
+
+/**
+ * 采石场这顶帐篷的配色：帆布仍是奶白，裙边与两道腰带换成石头灰 ——
+ * 这座一格地上没有绿，点缀色就从它脚下的砾石里取。
+ */
+export const QUARRY_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#a49d8f'),
+  canvasDeep: new Color('#c1a678'),
+  trim: new Color('#f0eee6'),
+  band: new Color('#736d60'),
+  rope: new Color('#8a7350'),
+})
 
 /** 木栏：左右各一段，正面与背面开口 */
 export const FENCE = {

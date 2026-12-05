@@ -31,6 +31,7 @@ import {
   PLANK_STACK,
   SAW_TABLE,
   STUMPS,
+  SAWMILL_TENT,
   TENT,
   TREES,
   type LogSignSpot,
@@ -135,7 +136,7 @@ export function pushSawmillShadow(
 export function buildSawmillGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', SAWMILL_TENT)
   pushSawTable(bodyPositions, bodyColors, SAW_TABLE)
   pushLogStack(bodyPositions, bodyColors, LOG_STACK)
   pushLogSign(bodyPositions, bodyColors, LOG_SIGN)

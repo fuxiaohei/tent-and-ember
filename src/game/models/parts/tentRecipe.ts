@@ -1,52 +1,11 @@
 /**
  * 帐篷的配方与剖面：帆布配色、形状与档位、八档做工表，以及锥面取点与吃风区间。
  */
-import { Color } from 'three/webgpu'
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
+import type { TentInk } from './tentPalette'
 
 export const C = PALETTE
-
-/**
- * 帆布条：帐篷的锥面是一长条一长条布缝起来的 —— 十二个面在奶白 / 米白 / 浅沙 /
- * 淡赭之间轮换，近看是拼布，远看还是一顶奶白的帐篷。
- * 只给大片帆布上色，腰带、裙边与骨架保持原色。
- */
-const CLOTH_ROSE = new Color('#e6bfa0')
-const CLOTH_BLUE = new Color('#ced2c3')
-export const CLOTH_STRIPS: readonly Color[] = [
-  C.canvas,
-  CLOTH_ROSE,
-  C.canvasShade,
-  C.trim,
-  CLOTH_BLUE,
-  C.canvas,
-  C.canvasShade,
-  CLOTH_ROSE,
-  C.trim,
-  C.canvasShade,
-  CLOTH_BLUE,
-  C.canvas,
-]
-
-/**
- * 工作帐篷的拼布：只在帆布本色（奶白 / 米白 / 浅沙）之间轮换，没有彩条 ——
- * 工作帐篷不讲穿戴，颜色越少越像它。
- */
-const WORK_STRIPS: readonly Color[] = [
-  C.canvas,
-  C.canvasShade,
-  C.trim,
-  C.canvas,
-  C.canvasShade,
-  C.trim,
-  C.canvas,
-  C.canvasShade,
-  C.trim,
-  C.canvas,
-  C.canvasShade,
-  C.trim,
-]
 
 /** 一座帐篷的形状：位置、比例、圈数与支杆数 */
 export interface TentShape {
@@ -76,8 +35,8 @@ export type TentVariant = 'living' | 'home' | 'mini' | 'work1' | 'work2' | 'work
  * 加一档新帐篷只往 `TENT_RECIPES` 里添一行，`pushTent` 不用改。
  */
 interface TentRecipe {
-  /** 剖面：从裙边到烟口的每一圈（t 与颜色） */
-  readonly rings: readonly { readonly t: number; readonly color: Color }[]
+  /** 剖面：从裙边到烟口的每一圈（t 与取调色板上的哪一档） */
+  readonly rings: readonly { readonly t: number; readonly ink: TentInk }[]
   /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1（住人的两档才有，越讲究铺得越多） */
   readonly valance?: readonly { readonly t0: number; readonly t1: number }[]
   /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活的五档） */
@@ -96,27 +55,27 @@ interface TentRecipe {
   readonly emblem?: boolean
   /** 帆布上缝着的补丁（火星烫的洞）：干活的五顶都有 */
   readonly patch?: boolean
-  /** 拼布的配色（缺省 = 彩拼布）：工作帐篷只用帆布本色 */
-  readonly cloth?: readonly Color[]
+  /** 拼布：缺省是带跳色的彩拼布；`'work'` 只用帆布本色 */
+  readonly cloth?: 'work'
 }
 
 /**
  * 精致档的剖面：垂下的裙边 → 下腰带 → 帆布 → 中腰带 → 帆布 → 上细腰带 → 帆布 → 收口。
  * 三道腰带把一大片帆布断开，远看也有层次。
  */
-const LIVING_RINGS: readonly { readonly t: number; readonly color: Color }[] = [
-  { t: 0, color: C.canvasShade },
-  { t: 0.052, color: C.canvasShade },
-  { t: 0.06, color: C.band },
-  { t: 0.068, color: C.canvasShade },
-  { t: 0.105, color: C.canvas },
-  { t: 0.33, color: C.canvas },
-  { t: 0.375, color: C.band },
-  { t: 0.415, color: C.canvas },
-  { t: 0.65, color: C.canvas },
-  { t: 0.685, color: C.band },
-  { t: 0.72, color: C.canvas },
-  { t: 0.9, color: C.canvasShade },
+const LIVING_RINGS: readonly { readonly t: number; readonly ink: TentInk }[] = [
+  { t: 0, ink: 'canvasShade' },
+  { t: 0.052, ink: 'canvasShade' },
+  { t: 0.06, ink: 'band' },
+  { t: 0.068, ink: 'canvasShade' },
+  { t: 0.105, ink: 'canvas' },
+  { t: 0.33, ink: 'canvas' },
+  { t: 0.375, ink: 'band' },
+  { t: 0.415, ink: 'canvas' },
+  { t: 0.65, ink: 'canvas' },
+  { t: 0.685, ink: 'band' },
+  { t: 0.72, ink: 'canvas' },
+  { t: 0.9, ink: 'canvasShade' },
 ]
 
 /**
@@ -142,16 +101,16 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** 家常档：两道腰带 + 一道花边 + 两根门框杆，没有徽记也没有补丁 —— 居住帐篷那顶 */
   home: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.05, color: C.canvasShade },
-      { t: 0.06, color: C.canvas },
-      { t: 0.35, color: C.canvas },
-      { t: 0.382, color: C.band },
-      { t: 0.415, color: C.canvas },
-      { t: 0.66, color: C.canvas },
-      { t: 0.692, color: C.band },
-      { t: 0.725, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.05, ink: 'canvasShade' },
+      { t: 0.06, ink: 'canvas' },
+      { t: 0.35, ink: 'canvas' },
+      { t: 0.382, ink: 'band' },
+      { t: 0.415, ink: 'canvas' },
+      { t: 0.66, ink: 'canvas' },
+      { t: 0.692, ink: 'band' },
+      { t: 0.725, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     valance: [{ t0: 0.415, t1: 0.585 }],
     door: 'frame',
@@ -161,35 +120,35 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** 小帐档：一道细腰带 + 一道花边 + 宽门洞（没有门框杆）—— 住人这一族里最小的那顶 */
   mini: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.06, color: C.canvas },
-      { t: 0.36, color: C.canvas },
-      { t: 0.39, color: C.band },
-      { t: 0.42, color: C.canvas },
-      { t: 0.78, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.06, ink: 'canvas' },
+      { t: 0.36, ink: 'canvas' },
+      { t: 0.39, ink: 'band' },
+      { t: 0.42, ink: 'canvas' },
+      { t: 0.78, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     valance: [{ t0: 0.42, t1: 0.62 }],
     door: 'plain',
     doorHalf: 0.21,
     doorPost: { radius: 0.005, top: 0.4 },
   },
-  /** work1：一道麻绳色宽腰带、腰下一圈短竖纹、光门洞、拼布只用本色 —— 最素的那顶 */
+  /** work1：一道宽腰带、腰下一圈短竖纹、光门洞、拼布只用本色 —— 最素的那顶 */
   work1: {
-    cloth: WORK_STRIPS,
+    cloth: 'work',
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.09, color: C.canvas },
-      { t: 0.4, color: C.canvas },
-      { t: 0.43, color: C.rope },
-      { t: 0.46, color: C.canvas },
-      { t: 0.6, color: C.canvas },
-      { t: 0.612, color: C.canvasShade },
-      { t: 0.625, color: C.canvas },
-      { t: 0.78, color: C.canvas },
-      { t: 0.805, color: C.canvasDeep },
-      { t: 0.85, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.09, ink: 'canvas' },
+      { t: 0.4, ink: 'canvas' },
+      { t: 0.43, ink: 'band' },
+      { t: 0.46, ink: 'canvas' },
+      { t: 0.6, ink: 'canvas' },
+      { t: 0.612, ink: 'canvasShade' },
+      { t: 0.625, ink: 'canvas' },
+      { t: 0.78, ink: 'canvas' },
+      { t: 0.805, ink: 'canvasDeep' },
+      { t: 0.85, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     trim: 'strokes',
     trimTops: [0.43],
@@ -201,18 +160,18 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** work2：两道细腰带、下腰带剪一排齿、门上一根门轴杆 —— 做工细一点的那顶 */
   work2: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.09, color: C.canvas },
-      { t: 0.335, color: C.canvas },
-      { t: 0.345, color: C.band },
-      { t: 0.365, color: C.canvas },
-      { t: 0.5, color: C.canvas },
-      { t: 0.51, color: C.band },
-      { t: 0.53, color: C.canvas },
-      { t: 0.78, color: C.canvas },
-      { t: 0.805, color: C.canvasDeep },
-      { t: 0.85, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.09, ink: 'canvas' },
+      { t: 0.335, ink: 'canvas' },
+      { t: 0.345, ink: 'band' },
+      { t: 0.365, ink: 'canvas' },
+      { t: 0.5, ink: 'canvas' },
+      { t: 0.51, ink: 'band' },
+      { t: 0.53, ink: 'canvas' },
+      { t: 0.78, ink: 'canvas' },
+      { t: 0.805, ink: 'canvasDeep' },
+      { t: 0.85, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     trim: 'teeth',
     trimTops: [0.345],
@@ -225,17 +184,17 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** work3：腰带下到裙边、顶上再加一道赤陶收口，腰下一圈麻绳箍，门是两根短门框 */
   work3: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.07, color: C.canvas },
-      { t: 0.078, color: C.band },
-      { t: 0.1, color: C.canvas },
-      { t: 0.5, color: C.canvas },
-      { t: 0.512, color: C.canvasShade },
-      { t: 0.525, color: C.canvas },
-      { t: 0.8, color: C.canvas },
-      { t: 0.86, color: C.band },
-      { t: 0.872, color: C.canvasShade },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.07, ink: 'canvas' },
+      { t: 0.078, ink: 'band' },
+      { t: 0.1, ink: 'canvas' },
+      { t: 0.5, ink: 'canvas' },
+      { t: 0.512, ink: 'canvasShade' },
+      { t: 0.525, ink: 'canvas' },
+      { t: 0.8, ink: 'canvas' },
+      { t: 0.86, ink: 'band' },
+      { t: 0.872, ink: 'canvasShade' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     // 两道绳箍：腰下一道、腰上一道 —— 渔场的绳是束布用的
     trimTops: [0.135, 0.62],
@@ -249,18 +208,18 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** work4：宽腰带提得最高（在肩下）、腰下一圈短竖纹，裙边上一道细腰，门上一根门轴杆 —— 渔场那顶 */
   work4: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.09, color: C.canvas },
-      { t: 0.13, color: C.canvas },
-      { t: 0.14, color: C.band },
-      { t: 0.165, color: C.canvas },
-      { t: 0.56, color: C.canvas },
-      { t: 0.58, color: C.band },
-      { t: 0.66, color: C.canvas },
-      { t: 0.78, color: C.canvas },
-      { t: 0.805, color: C.canvasDeep },
-      { t: 0.85, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.09, ink: 'canvas' },
+      { t: 0.13, ink: 'canvas' },
+      { t: 0.14, ink: 'band' },
+      { t: 0.165, ink: 'canvas' },
+      { t: 0.56, ink: 'canvas' },
+      { t: 0.58, ink: 'band' },
+      { t: 0.66, ink: 'canvas' },
+      { t: 0.78, ink: 'canvas' },
+      { t: 0.805, ink: 'canvasDeep' },
+      { t: 0.85, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     trim: 'strokes',
     trimTops: [0.58],
@@ -272,19 +231,19 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** work5：两道带都压在腰线以下、下带剪一排齿、圆窗、光门洞 —— 种植园那顶 */
   work5: {
     rings: [
-      { t: 0, color: C.canvasShade },
-      { t: 0.06, color: C.canvas },
-      { t: 0.15, color: C.canvas },
-      { t: 0.162, color: C.band },
-      { t: 0.212, color: C.band },
-      { t: 0.226, color: C.canvas },
-      { t: 0.4, color: C.canvas },
-      { t: 0.412, color: C.band },
-      { t: 0.428, color: C.canvas },
-      { t: 0.84, color: C.canvas },
-      { t: 0.855, color: C.canvasDeep },
-      { t: 0.875, color: C.canvas },
-      { t: 0.9, color: C.canvasShade },
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.06, ink: 'canvas' },
+      { t: 0.15, ink: 'canvas' },
+      { t: 0.162, ink: 'band' },
+      { t: 0.212, ink: 'band' },
+      { t: 0.226, ink: 'canvas' },
+      { t: 0.4, ink: 'canvas' },
+      { t: 0.412, ink: 'band' },
+      { t: 0.428, ink: 'canvas' },
+      { t: 0.84, ink: 'canvas' },
+      { t: 0.855, ink: 'canvasDeep' },
+      { t: 0.875, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
     ],
     trim: 'teeth',
     trimTops: [0.162],

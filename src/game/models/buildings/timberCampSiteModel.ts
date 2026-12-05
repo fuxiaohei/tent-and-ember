@@ -13,6 +13,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushLumberCampSite } from '@src/game/models/buildings/lumberCampSiteModel'
 import { pushLumberShadow } from '@src/game/models/buildings/lumberCampModel'
+import { TIMBER_TENT } from '@src/game/models/buildings/timberCampStyle'
 import {
   pushTimberShadow,
   pushTimberYardSite,
@@ -22,7 +23,7 @@ import {
 export function buildTimberCampSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  pushLumberCampSite(bodyPositions, bodyColors)
+  pushLumberCampSite(bodyPositions, bodyColors, TIMBER_TENT)
   pushTimberYardSite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []

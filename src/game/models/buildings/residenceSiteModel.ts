@@ -10,7 +10,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
-import { FENCE, SMALL_TENT, TENT } from '@src/game/models/buildings/residenceStyle'
+import { FENCE, RESIDENCE_TENT, SMALL_TENT, TENT } from '@src/game/models/buildings/residenceStyle'
 import { pushResidenceShadow } from '@src/game/models/buildings/residenceModel'
 
 /** 建一座建造中的居住营地：本体与阴影，位置都以格心为原点 */
@@ -18,8 +18,8 @@ export function buildResidenceSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, RESIDENCE_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, RESIDENCE_TENT)
   pushTentFrame(bodyPositions, bodyColors, SMALL_TENT)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
 

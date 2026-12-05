@@ -20,6 +20,7 @@ import {
   FENCE,
   GROUND,
   LOG_STACK,
+  LUMBER_TENT,
   RAG,
   ROCKS,
   SAWMILL,
@@ -39,6 +40,7 @@ import {
   tentSwayRanges,
   type TentSway,
 } from '@src/game/models/parts/tentModel'
+import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 树桩上插着的斧头：一截木柄、一块楔形斧头，斧刃朝着要劈的那面 */
 function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
@@ -190,8 +192,12 @@ function pushFenceRag(positions: number[], colors: number[]): void {
  * 帐篷排在最前 —— 风摆按顶点区间记，后面的件别插到它前面。
  * 伐木场与它的两格升级共用这一份，格子里的摆法一处改两处一起变。
  */
-export function pushLumberCamp(positions: number[], colors: number[]): TentSway {
-  const tentSway = pushTent(positions, colors, TENT, 'work1')
+export function pushLumberCamp(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = LUMBER_TENT,
+): TentSway {
+  const tentSway = pushTent(positions, colors, TENT, 'work1', tent)
   pushYardGround(positions, colors)
   pushFence(positions, colors, FENCE)
   pushFenceRag(positions, colors)

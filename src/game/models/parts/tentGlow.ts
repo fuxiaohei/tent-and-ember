@@ -6,6 +6,7 @@ import { quadSide } from '@src/game/models/kit/light'
 import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
 import { TAU, cross, normalize, type Vec3 } from '@src/game/models/kit/geometry'
+import type { TentFabric } from './tentPalette'
 import { C, tentDoorAngle, tentRadius, type TentShape, type TentSway } from './tentRecipe'
 
 /** 门洞暖光的颜色：一盏搁在地上的灯透出来的暖黄 */
@@ -234,6 +235,7 @@ export function pushWorkWindow(
   colors: number[],
   shape: TentShape,
   kind: 'square' | 'round',
+  fabric: TentFabric,
 ): void {
   const { outward, at } = windowFrame(shape)
 
@@ -248,7 +250,7 @@ export function pushWorkWindow(
       at(half, -half, cloth),
       at(half, half, cloth),
       at(-half, half, cloth),
-      C.canvasShade,
+      fabric.canvasShade,
       1.02,
       outward,
     )

@@ -29,6 +29,7 @@ import {
   CRATES,
   FENCE,
   FIRE,
+  MARKET_TENT,
   SIGNPOLE,
   STALL,
   STALLS,
@@ -203,7 +204,7 @@ export function pushMarketShadow(
 export function buildMarketGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', MARKET_TENT)
   for (const stall of STALLS) pushStall(bodyPositions, bodyColors, stall)
   pushMarketGoods(bodyPositions, bodyColors, { baskets: BASKETS, crates: CRATES })
   pushFireplace(bodyPositions, bodyColors, FIRE)

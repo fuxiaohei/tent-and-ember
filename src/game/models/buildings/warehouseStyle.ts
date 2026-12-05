@@ -5,9 +5,24 @@
  * 尺寸按一格地（`HEX_SIZE = 1`）量：帐篷半径 0.4、高 0.92，比营地那顶大一圈；
  * 家当按四宫格视线沿轴摆：门前的 45° 楔形留空，箱在 (+x, −z)、桶与袋在 (−x, +z)，四角看过去都不叠。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
+
+/**
+ * 仓库这顶帐篷的配色：点缀色给得比别家多 —— 裙边与原木同色、缝边与纹饰再压深一档，
+ * 两道腰带换成货箱上的橙，帆布锥面还是奶白。
+ */
+export const WAREHOUSE_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#d98a3d'),
+  canvasDeep: new Color('#b08a5e'),
+  trim: new Color('#f5e8cf'),
+  band: new Color('#d97c2e'),
+  rope: new Color('#8a7350'),
+})
 
 /** 帐篷：居中偏后，门朝 +z；`work2` 档 —— 两道细腰带、方窗、门上一根门轴杆 */
 export const TENT: TentShape = {

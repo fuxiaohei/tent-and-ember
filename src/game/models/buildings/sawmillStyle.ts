@@ -7,10 +7,12 @@
  * 锯木台是全场第二高的件（0.38），其余家当都贴地。
  * 三件主件（帐 / 锯木台 / 木牌）沿视线轴摆开，四个方位看过去都不叠。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 import type { LogStackSpot, PlankStackSpot } from '@src/game/models/parts/lumberWood'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝左前、正对锯木台；`living` 档 —— 三道腰带、两道花边、门旁一枚赤陶圆牌 */
 export const TENT: TentShape = {
@@ -22,6 +24,19 @@ export const TENT: TentShape = {
   poles: 6,
   yaw: 0.45,
 }
+
+/**
+ * 木材厂这顶帐篷的配色：奶白帆布不变，裙边与三道腰带换成压得更深的林绿 ——
+ * 比伐木场那顶的苔绿沉一档，两座木作坊挨着摆也分得出哪座是加工的那座。
+ */
+export const SAWMILL_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#879a75'),
+  canvasDeep: new Color('#c1a678'),
+  trim: new Color('#eef0e1'),
+  band: new Color('#5a7550'),
+  rope: new Color('#8a7350'),
+})
 
 /** 锯木台：中心与朝向（yaw 后局部 x 是台面的长向、锯片顺着它立） */
 export interface SawTableSpot {

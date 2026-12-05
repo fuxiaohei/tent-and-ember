@@ -10,7 +10,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
-import { FENCE, TENT } from '@src/game/models/buildings/plantationStyle'
+import { FENCE, PLANTATION_TENT, TENT } from '@src/game/models/buildings/plantationStyle'
 import {
   pushPlantationShadow,
   pushSeedlingBench,
@@ -22,8 +22,8 @@ export function buildPlantationSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, PLANTATION_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, PLANTATION_TENT)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
   pushSeedlingBench(bodyPositions, bodyColors, false)
   pushTrough(bodyPositions, bodyColors)

@@ -29,6 +29,7 @@ import {
   pushLumberShadow,
 } from '@src/game/models/buildings/lumberCampModel'
 import { TENT, TREES as CAMP_TREES } from '@src/game/models/buildings/lumberCampStyle'
+import { TIMBER_TENT } from '@src/game/models/buildings/timberCampStyle'
 import {
   BARREL,
   BENCH,
@@ -374,7 +375,7 @@ export function pushTimberYardSite(positions: number[], colors: number[]): void 
 export function buildTimberCampGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushLumberCamp(bodyPositions, bodyColors)
+  const tentSway = pushLumberCamp(bodyPositions, bodyColors, TIMBER_TENT)
   pushTimberYard(bodyPositions, bodyColors)
 
   const doorGlowPositions: number[] = []

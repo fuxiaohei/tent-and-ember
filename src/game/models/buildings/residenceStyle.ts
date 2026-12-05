@@ -5,9 +5,11 @@
  * 尺寸按一格地（`HEX_SIZE = 1`）量：主帐半径 0.36、高 0.86，小帐半径 0.19、高 0.47 ——
  * 小帐不到主帐的六成，一眼分得出谁是主家。家当按四宫格视线沿轴摆，门前 45° 那条路留空。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 主帐：`home` 档 —— 两道腰带、一道花边、两根门框杆，门朝 45° 镜头 */
 export const TENT: TentShape = {
@@ -110,3 +112,16 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.2,
   },
 ]
+
+/**
+ * 居住营地这两顶帐篷：主帐与小帐同色 —— 帆布换成淡灰黑（住家的布旧了、洗过多少遍），
+ * 腰带与门框杆留赤陶，花边留米白。灰黑压住整格，暖色只作点缀。
+ */
+export const RESIDENCE_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#a8a4a1'),
+  canvasShade: new Color('#8d8986'),
+  canvasDeep: new Color('#716d6a'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#c07a5c'),
+  rope: new Color('#8a7350'),
+})

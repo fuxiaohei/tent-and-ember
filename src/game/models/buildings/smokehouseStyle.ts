@@ -7,10 +7,12 @@
  * 熏鱼架的横梁（0.5）与烧鱼堆的架杆（0.44）是第二档高，其余家当都贴地。
  * 三件主件（帐 / 熏炉 / 烧鱼堆）沿视线轴摆开，四个方位看过去都不叠。
  */
+import { Color } from 'three/webgpu'
 import type { CampFireSpot } from '@src/game/models/buildings/campModel'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 import type { LogStackSpot } from '@src/game/models/parts/lumberWood'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝左前、正对熏炉；`living` 档 —— 三道腰带、两道花边、门旁一枚赤陶圆牌 */
 export const TENT: TentShape = {
@@ -147,3 +149,16 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.4,
   },
 ]
+
+/**
+ * 熏鱼坊这顶帐篷：帆布换成比渔场更灰一档的淡水蓝，三道腰带与门旁圆牌换淡火焰红 ——
+ * 蓝是鱼与水，红是炉膛，花边仍是原来的米白。
+ */
+export const SMOKEHOUSE_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#d3dfe0'),
+  canvasShade: new Color('#b5c8ca'),
+  canvasDeep: new Color('#92aeb0'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#e08a6a'),
+  rope: new Color('#8a7350'),
+})

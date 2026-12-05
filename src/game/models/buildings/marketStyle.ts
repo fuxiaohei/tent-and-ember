@@ -6,12 +6,14 @@
  * 货摊只有帐篷一半高：四柱一方台一顶双坡布棚。
  * 四件主体沿格边松散摆开，家当只填空位，四个方位看过去都不叠。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { FlagpoleShape } from '@src/game/models/parts/flagModel'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 import type { CampFireSpot } from '@src/game/models/buildings/campModel'
 import type { BasketSpot } from '@src/game/models/buildings/plantationStyle'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 import type { CrateSpot } from '@src/game/models/buildings/warehouseStyle'
 
 /** 帐篷：居中偏后，门朝 +z 正对火堆；`living` 档 —— 三道腰带、两道花边、门旁一枚赤陶圆牌 */
@@ -118,3 +120,17 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.2,
   },
 ]
+
+/**
+ * 市场这顶帐篷：帆布整顶换成金色，三道腰带与门旁圆牌换铁黑，花边留米白 ——
+ * 金是招牌，铁黑是绑带，都是摊子上真会有的东西。
+ */
+export const MARKET_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#e9c987'),
+  canvasShade: new Color('#d3ad67'),
+  canvasDeep: new Color('#b78f4c'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#3f3d3a'),
+  rope: new Color('#8a7350'),
+  accent: [new Color('#c07a5c'), new Color('#f7eeda')],
+})

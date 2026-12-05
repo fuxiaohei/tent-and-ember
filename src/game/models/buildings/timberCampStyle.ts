@@ -12,8 +12,23 @@
  *
  * 数值只写一份；构件画法在 `timberCampModel.ts`，共用图元在 `kit/`。
  */
+import { Color } from 'three/webgpu'
 import type { FenceLineShape } from '@src/game/models/kit/fence'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
+
+/**
+ * 主格那顶帐篷的配色：跟伐木场同一个做法（奶白帆布 + 绿裙边 + 绿腰带），
+ * 但绿压得更深一档 —— 两座挨着摆也认得出这一格是「已经在种树」的那座。
+ */
+export const TIMBER_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#efdfbe'),
+  canvasShade: new Color('#8d9f6f'),
+  canvasDeep: new Color('#c1a678'),
+  trim: new Color('#e6edd2'),
+  band: new Color('#5c7444'),
+  rope: new Color('#8a7350'),
+})
 
 /** 隔壁那格的格心：主格是格心原点 */
 export const ANNEX_X = 1.732

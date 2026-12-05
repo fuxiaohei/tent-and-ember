@@ -15,15 +15,15 @@ import {
 import { pushFlagpoleSite } from '@src/game/models/parts/flagModel'
 import { pushFireplaceUnlit } from '@src/game/models/buildings/campModel'
 import { pushMarketGoods, pushMarketShadow, pushStall } from '@src/game/models/buildings/marketModel'
-import { CRATES, FENCE, FIRE, SIGNPOLE, STALLS, TENT } from '@src/game/models/buildings/marketStyle'
+import { CRATES, FENCE, FIRE, MARKET_TENT, SIGNPOLE, STALLS, TENT } from '@src/game/models/buildings/marketStyle'
 
 /** 建一座建造中的市场：本体与阴影，位置都以格心为原点 */
 export function buildMarketSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, MARKET_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, MARKET_TENT)
   pushStall(bodyPositions, bodyColors, STALLS[0]!, false)
   pushFlagpoleSite(bodyPositions, bodyColors, SIGNPOLE)
   pushFireplaceUnlit(bodyPositions, bodyColors, FIRE)

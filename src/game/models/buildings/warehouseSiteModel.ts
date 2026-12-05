@@ -13,7 +13,7 @@ import {
   pushTentCanvas,
   pushTentFrame,
 } from '@src/game/models/parts/tentModel'
-import { BARRELS, CRATES, FENCE, TENT } from '@src/game/models/buildings/warehouseStyle'
+import { BARRELS, CRATES, FENCE, TENT, WAREHOUSE_TENT } from '@src/game/models/buildings/warehouseStyle'
 import {
   pushWarehouseGoods,
   pushWarehouseShadow,
@@ -24,8 +24,8 @@ export function buildWarehouseSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, WAREHOUSE_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, WAREHOUSE_TENT)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
   const goods = {
     crates: CRATES.slice(0, 2),

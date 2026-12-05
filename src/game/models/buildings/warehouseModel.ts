@@ -32,6 +32,7 @@ import {
   SACKS,
   TENT,
   TREES,
+  WAREHOUSE_TENT,
   type BarrelSpot,
   type CrateSpot,
   type SackSpot,
@@ -158,7 +159,7 @@ export function pushWarehouseShadow(
 export function buildWarehouseGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work2')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work2', WAREHOUSE_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   pushPallet(bodyPositions, bodyColors, PALLET.x, PALLET.z, PALLET.width, PALLET.depth)
   pushWarehouseGoods(bodyPositions, bodyColors, { crates: CRATES, barrels: BARRELS, sacks: SACKS })

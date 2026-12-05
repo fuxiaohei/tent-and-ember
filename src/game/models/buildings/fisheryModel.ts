@@ -34,6 +34,7 @@ import {
   CATCH,
   DECK,
   DRY,
+  FISHERY_TENT,
   NET,
   RAIL,
   TENT,
@@ -392,7 +393,7 @@ export function buildFisheryGeometry(): FinishedBuilding {
   const deckStart = bodyPositions.length / 3
 
   pushDeck(bodyPositions, bodyColors)
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work4')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work4', FISHERY_TENT)
   pushFence(bodyPositions, bodyColors, RAIL)
   pushNetRack(bodyPositions, bodyColors, NET)
   pushDryRack(bodyPositions, bodyColors, DRY)

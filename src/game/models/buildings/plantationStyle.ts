@@ -10,9 +10,11 @@
  * 帐篷复用 `tentModel.ts`、木栏复用 `kit/fence.ts` 的围栏；树是 `TreeItem`
  * （`treeModel.ts` 画，会风摆、会跟着换季变色），其余几何在 `plantationModel.ts` 里拼。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝 45° 镜头；`work5` 档 —— 两道低腰带、裙边剪齿、圆窗、宽光门洞 */
 export const TENT: TentShape = {
@@ -165,3 +167,16 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.2,
   },
 ]
+
+/**
+ * 种植园这顶帐篷：帆布换成淡果红（莓果那一档），竖缝 / 齿饰 / 门顶收口 / 补丁换深绿，
+ * 腰带与花边留原来的赤陶与米白 —— 红是果子，绿是叶子，暖色是原来那套。
+ */
+export const PLANTATION_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#e6aa9e'),
+  canvasShade: new Color('#d18e82'),
+  canvasDeep: new Color('#5f7a4a'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#c07a5c'),
+  rope: new Color('#8a7350'),
+})

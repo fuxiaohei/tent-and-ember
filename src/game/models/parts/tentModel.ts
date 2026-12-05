@@ -22,7 +22,6 @@ import { pushBeam, pushDisc, pushPebble } from '@src/game/models/kit/primitives'
 import { TAU, wobble, type SwayRange, type Vec3 } from '@src/game/models/kit/geometry'
 import {
   C,
-  CLOTH_STRIPS,
   TENT_RECIPES,
   tentDoorAngle,
   tentRadius,
@@ -34,6 +33,7 @@ import {
 import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt } from './tentCanvas'
 import { pushEmblem, pushPatch, pushTrim, pushValance } from './tentDecor'
 import { pushWorkWindow } from './tentGlow'
+import { TENT_FABRIC, type TentFabric } from './tentPalette'
 
 export { tentDoorAngle, tentRadius, tentVertex } from './tentRecipe'
 export type { TentShape, TentSway, TentVariant } from './tentRecipe'
@@ -81,10 +81,11 @@ export function pushTent(
   colors: number[],
   shape: TentShape,
   variant: TentVariant,
+  fabric: TentFabric = TENT_FABRIC,
 ): TentSway {
   const recipe = TENT_RECIPES[variant]
   const rings = recipe.rings
-  const cloth = recipe.cloth ?? CLOTH_STRIPS
+  const cloth = recipe.cloth === 'work' ? fabric.workCloth : fabric.cloth
   const sides = shape.sides
   const canvasStart = positions.length / 3
 
@@ -99,22 +100,22 @@ export function pushTent(
       const u0 = tentVertex(shape, next.t, index)
       const u1 = tentVertex(shape, next.t, index + 1)
       // 每一面是一条布：颜色按条轮换，明暗再差一点点，读得出帆布的棱
-      const strip = ring.color === C.canvas ? cloth[index % cloth.length]! : ring.color
+      const strip = ring.ink === 'canvas' ? cloth[index % cloth.length]! : fabric[ring.ink]
       quadSide(positions, colors, v0, v1, u1, u0, strip, index % 2 === 0 ? 1 : 0.9925, hint)
     }
   }
 
   // 花边：腰带边上立起一排浅色小三角 —— 「带装饰的帐篷」最显眼的那几道花边
-  for (const band of recipe.valance ?? []) pushValance(positions, colors, shape, band.t0, band.t1)
+  for (const band of recipe.valance ?? []) pushValance(positions, colors, shape, band.t0, band.t1, fabric)
 
   // 帆布竖缝：相邻两个面之间的一道道压条（布是缝起来的，不是一张无缝的锥）
-  pushCanvasSeams(positions, colors, shape, SEAM_RINGS)
+  pushCanvasSeams(positions, colors, shape, SEAM_RINGS, fabric)
 
   // 帆布面到裙边为止：裙边压在地上，钉死不动
   const canvasFaces = { start: canvasStart, end: positions.length / 3 }
 
   // 裙边：帆布落地时堆出来的一圈褶（两态共用，画法在 `pushTentSkirt`）
-  pushTentSkirt(positions, colors, shape)
+  pushTentSkirt(positions, colors, shape, fabric)
 
   // 烟口：一圈往里收的帆布领 + 内侧压一块深色，读出「开口」
   const top = rings[rings.length - 1]!
@@ -132,7 +133,7 @@ export function pushTent(
       BASE_Y + top.t * shape.height + 0.022,
       shape.z + Math.sin(a) * holeRadius * 0.86,
     ]
-    quadSide(positions, colors, low(angle), low(nextAngle), high(nextAngle), high(angle), C.canvasDeep, 1, [
+    quadSide(positions, colors, low(angle), low(nextAngle), high(nextAngle), high(angle), fabric.canvasDeep, 1, [
       Math.cos(angle),
       0.3,
       Math.sin(angle),
@@ -216,9 +217,9 @@ export function pushTent(
     surface(-0.28, rollY, 0.004),
     surface(0.28, rollY, 0.004),
     0.011,
-    C.canvasDeep,
+    fabric.canvasDeep,
     6,
-    C.canvasShade,
+    fabric.canvasShade,
   )
   const swayEnd = positions.length / 3
   for (const side of [-0.15, 0.15]) {
@@ -228,7 +229,7 @@ export function pushTent(
       surface(side, rollY - 0.018, 0.008),
       surface(side, rollY + 0.022, 0.008),
       0.0035,
-      C.rope,
+      fabric.rope,
       4,
     )
   }
@@ -259,7 +260,7 @@ export function pushTent(
       shape.z + Math.sin(pegAngle) * shape.radius * 1.26,
     ]
     // 绳压深一档、钉用木本色、钉脚压一颗小石：这一组才读成「钉在地上」
-    pushBeam(positions, colors, tip, [peg[0], peg[1] + 0.04, peg[2]], 0.005, C.rope, 6)
+    pushBeam(positions, colors, tip, [peg[0], peg[1] + 0.04, peg[2]], 0.005, fabric.rope, 6)
     pushBeam(positions, colors, peg, [peg[0], peg[1] + 0.075, peg[2]], 0.011, C.wood, 6)
     pushPebble(positions, colors, peg[0] + 0.018, peg[2] + 0.012, 0.018, 0.013, C.stone, PATCH_Y + 0.002)
   }
@@ -267,11 +268,11 @@ export function pushTent(
   // 缝在帆布上的东西：跟布面同一套柔度，否则风一吹这些就从腰带上漂走了
   const decorStart = positions.length / 3
   // 干活的五档：顺着腰带剪的纹饰 + 那块补丁（火星烫的洞，干活的记号）
-  if (recipe.trim) pushTrim(positions, colors, shape, recipe.trim, recipe.trimTops ?? [])
-  if (recipe.patch) pushPatch(positions, colors, shape)
-  if (recipe.window) pushWorkWindow(positions, colors, shape, recipe.window)
+  if (recipe.trim) pushTrim(positions, colors, shape, recipe.trim, recipe.trimTops ?? [], fabric)
+  if (recipe.patch) pushPatch(positions, colors, shape, fabric)
+  if (recipe.window) pushWorkWindow(positions, colors, shape, recipe.window, fabric)
   // 精致档：门旁一枚赤陶圆牌
-  if (recipe.emblem) pushEmblem(positions, colors, shape)
+  if (recipe.emblem) pushEmblem(positions, colors, shape, fabric)
   return {
     canvas: [canvasFaces, { start: decorStart, end: positions.length / 3 }],
     roll: { start: swayStart, end: swayEnd },

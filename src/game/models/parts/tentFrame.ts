@@ -6,6 +6,7 @@ import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushCone, pushPebble } from '@src/game/models/kit/primitives'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { C, tentDoorAngle, tentRadius, tentVertex, type TentShape } from './tentRecipe'
+import { TENT_FABRIC, type TentFabric } from './tentPalette'
 import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt } from './tentCanvas'
 
 /** 骨架的三圈环杆高度（帐篷高度 t 处） */
@@ -130,7 +131,12 @@ export function pushTentFrame(positions: number[], colors: number[], shape: Tent
 }
 
 /** 帐篷的帆布：只蒙了下半幅，上沿是一道翻出来的布边（还没绷紧） */
-export function pushTentCanvas(positions: number[], colors: number[], shape: TentShape): void {
+export function pushTentCanvas(
+  positions: number[],
+  colors: number[],
+  shape: TentShape,
+  fabric: TentFabric = TENT_FABRIC,
+): void {
   const sides = shape.sides
 
   // 蒙布：沿着骨架的锥面铺下来，每一面明暗差一点点
@@ -151,7 +157,7 @@ export function pushTentCanvas(positions: number[], colors: number[], shape: Ten
         v1,
         u1,
         u0,
-        level === 0 ? C.canvasShade : C.canvas,
+        level === 0 ? fabric.canvasShade : fabric.canvas,
         index % 2 === 0 ? 1 : 0.985,
         hint,
       )
@@ -159,10 +165,16 @@ export function pushTentCanvas(positions: number[], colors: number[], shape: Ten
   }
 
   // 帆布竖缝：蒙上去的这半幅布也是缝起来的
-  pushCanvasSeams(positions, colors, shape, SEAM_RINGS.filter((t) => t < CANVAS_RINGS[CANVAS_RINGS.length - 1]!))
+  pushCanvasSeams(
+    positions,
+    colors,
+    shape,
+    SEAM_RINGS.filter((t) => t < CANVAS_RINGS[CANVAS_RINGS.length - 1]!),
+    fabric,
+  )
 
   // 裙边：帆布落地时堆出来的一圈褶（两态共用，画法在 `pushTentSkirt`）
-  pushTentSkirt(positions, colors, shape)
+  pushTentSkirt(positions, colors, shape, fabric)
 
   // 翻边：蒙布的上沿折过最高的那圈环杆，布边看得见厚度 —— 还没绷紧的那一段
   const t = CANVAS_RINGS[CANVAS_RINGS.length - 1]!
@@ -182,7 +194,7 @@ export function pushTentCanvas(positions: number[], colors: number[], shape: Ten
       at(nextAngle, 1, y),
       at(nextAngle, 1.12, y + 0.018),
       at(angle, 1.12, y + 0.018),
-      C.canvasDeep,
+      fabric.canvasDeep,
       1,
       [Math.cos(angle), 0.3, Math.sin(angle)],
     )
@@ -199,6 +211,7 @@ export function pushCanvasRoll(
   colors: number[],
   shape: TentShape,
   angle: number,
+  fabric: TentFabric = TENT_FABRIC,
 ): void {
   const distance = tentRadius(shape, 0) * 1.05 + 0.12
   const center: Vec3 = [
@@ -232,7 +245,7 @@ export function pushCanvasRoll(
         at(segment, index + 1),
         at(segment + 1, index + 1),
         at(segment + 1, index),
-        index % 2 === 0 ? C.canvas : C.canvasShade,
+        index % 2 === 0 ? fabric.canvas : fabric.canvasShade,
         1,
         hint,
       )
@@ -255,7 +268,7 @@ export function pushCanvasRoll(
         center[2] + Math.sin(angle + Math.PI / 2) * along - Math.sin(angle) * 0.06,
       ],
       0.005,
-      C.rope,
+      fabric.rope,
       4,
     )
   }

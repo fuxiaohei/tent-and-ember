@@ -25,6 +25,7 @@ import {
   LOG_STACK,
   PLANK_STACK,
   SAW_TABLE,
+  SAWMILL_TENT,
   STUMPS,
   TENT,
 } from '@src/game/models/buildings/sawmillStyle'
@@ -34,8 +35,8 @@ export function buildSawmillSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, SAWMILL_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, SAWMILL_TENT)
   pushSawTable(bodyPositions, bodyColors, SAW_TABLE, false)
   pushLogStack(bodyPositions, bodyColors, { ...LOG_STACK, rows: LOG_STACK.rows.slice(0, 1) })
   pushLogSign(bodyPositions, bodyColors, LOG_SIGN, false)

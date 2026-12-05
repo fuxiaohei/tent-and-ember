@@ -10,7 +10,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
-import { BOXES, RAIL, TENT } from '@src/game/models/buildings/fisheryStyle'
+import { BOXES, FISHERY_TENT, RAIL, TENT } from '@src/game/models/buildings/fisheryStyle'
 import {
   DECK_LIFT,
   pushDeck,
@@ -31,8 +31,8 @@ export function buildFisherySiteGeometry(): BuildingParts {
   const deckStart = bodyPositions.length / 3
   pushDeck(bodyPositions, bodyColors)
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, FISHERY_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, FISHERY_TENT)
   pushFenceSite(bodyPositions, bodyColors, RAIL, 5)
   pushFishBox(bodyPositions, bodyColors, BOXES[0]!)
   // 台子与台上的东西一起抬到墩子上（与建成态同一个高度）
