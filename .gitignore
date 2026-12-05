@@ -1,0 +1,12 @@
+# 系统
+.DS_Store
+
+# 本地配置/临时
+*.local
+*.tmp
+
+# 构建产物
+/tiny-town
+/bin/
+/dist/
+.nsgo/

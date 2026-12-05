@@ -1,0 +1,9 @@
+go 1.27.4
+
+// 版本固定（第二层）：日常构建走 repos/ 下的本地克隆，提交 SHA 记录在 README。
+// 克隆只在阶段边界更新；换 commit 时同步改 README 与 go.mod 的 require 版本。
+use (
+	.
+	../repos/nsgo-game
+	../repos/nsgo
+)

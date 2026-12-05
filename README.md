@@ -1,0 +1,55 @@
+# tiny-town-go
+
+[tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
+
+**状态：P0（Spike）进行中。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
+
+## 环境
+
+- **Go 1.27.4+**（本机 go1.27.4 darwin/arm64；`go.mod` 要求 `go 1.27.4`）
+- iOS/Android 出包另需 Xcode / NDK（v1 不做）
+- 网络：首次 `go build` 需要拉取第三方依赖（golang.org/x/sys 等）
+
+## 依赖固定与升级（双层锁版本）
+
+| 层 | 内容 | 用途 |
+| --- | --- | --- |
+| `go.mod` | `github.com/nsgo-dev/game v0.4.0-rc.3.0.20261205013953-cf5a36b751bc`、`github.com/nsgo-dev/nsgo v0.5.1-nightly.20261204.0.20261204145036-93838ced2df3` | 上游 starter 模板的**已验证组合**（[go.mod.tmpl](../repos/nsgo-game/template/template/go.mod.tmpl)），无 go.work 时的可复现基线 |
+| `go.work` | `use ( . ../repos/nsgo-game ../repos/nsgo )` | 日常构建走本地固定克隆，不随上游漂移 |
+
+本地克隆当前固定在（`../repos/`，只读参考）：
+
+- `github.com/nsgo-dev/game` @ `901ad7fa139b25c8bf0f2e6e7080e9a29c9041f5`（2026-12-05）
+- `github.com/nsgo-dev/nsgo` @ `fc863c68ae1891182fc6e5a7f1ffdfa9833f98e9`（2026-12-05，含文档重写；比 game 的 go.mod 所需 `93838ced2df3` 新一天）
+
+**升级规则**：只在阶段边界（计划 §8 风险表）升级；换 commit 时同步更新 ①`../repos` 克隆 ②本 README 的 SHA ③`go.mod` 的 require 版本（以上游模板 `go.mod.tmpl` 的组合为准），并在提交信息里注明。
+
+## 目录约定（计划 §2）
+
+| 路径 | 内容 |
+| --- | --- |
+| `cmd/tiny-town` | 应用入口（当前是 P0.1 冒烟桩） |
+| `internal/game` | UI 接口层（对应 TS 的 `driver.ts`：view 快照 / 命令 / 事件 / step） |
+| `internal/sim` | 模拟核心（`core`/`ecs`/`world` 逐函数移植，golden 对拍） |
+| `internal/render` | 渲染层（NSGo GPU；渲染只读 `view()` 快照） |
+| `internal/ui` | 原生 UI（启动页 / HUD / 弹窗） |
+| `internal/audio` | 音频（烘焙 WAV 播放） |
+| `internal/assets` | 资产加载与 manifest 校验 |
+| `tools/export-gltf` | Node 烘焙导出脚本（复用 tiny-town 的 TS 模型代码） |
+| `assets/` | 资产源（GLB、音频源、图标） |
+| `resources/` | 运行时资产（打包进应用） |
+| `testdata/golden` | 跨语言对拍基准 |
+
+## 常用命令
+
+```sh
+go build ./...        # 构建全部包
+go vet ./...          # 静态检查
+go test ./...         # 测试（P1 起有 golden 对拍）
+go run ./cmd/tiny-town
+go tool nsgo dev      # NSGo 本机运行（P0.2 起）
+```
+
+## 提交规范（计划 §2）
+
+`type: 描述`（如 `feat: 六边形地图生成移植` / `test: golden 对拍 30 天`）；PR 必须附 golden / 截图结果。
