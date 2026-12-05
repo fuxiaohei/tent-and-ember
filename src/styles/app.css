@@ -1771,7 +1771,7 @@ button {
 
 /* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */
 .home_trade-menu {
-  width: 380px;
+  width: 600px;
   padding: 8px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
@@ -1782,6 +1782,63 @@ button {
   flex-direction: column;
   gap: 2px;
   pointer-events: auto;
+}
+
+/* 卖单下面的科技占位：三张只读卡，等分与建造菜单同宽的一行 */
+.home_trade-tech {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.home_trade-tech-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 6px 6px;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_trade-tech-soon {
+  color: #a1a1aa;
+  font-weight: 500;
+}
+
+.home_trade-tech-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.home_trade-tech-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.home_trade-tech-icon {
+  width: 64px;
+  height: 64px;
+  padding: 10px;
+}
+
+.home_trade-tech-costs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  min-height: 16px;
+  margin-top: 2px;
 }
 
 .home_trade-item {

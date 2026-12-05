@@ -14,7 +14,7 @@
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
+import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
 
 // —— 时间：1× 下现实 1 秒 = 游戏 10 分钟 ——
 
@@ -110,6 +110,38 @@ export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> 
 
 /** 营地升级给的闲人人口 */
 export const CAMP_UPGRADE_POP = 4
+
+// —— 科技（占位） ——
+
+/** 一张科技卡：本版只展示费用，不参与购买 / 解锁 */
+export interface TechSpec {
+  readonly id: string
+  readonly cost: readonly ResourceCost[]
+}
+
+/** Trade Dock 下方的三张科技卡，顺序就是展示顺序 */
+export const TECH_SPECS = [
+  {
+    id: 'tree-planting',
+    cost: [
+      { kind: 'wood', amount: 100 },
+      { kind: 'coin', amount: 30 },
+    ],
+  },
+  {
+    id: 'corn',
+    cost: [
+      { kind: 'food', amount: 100 },
+      { kind: 'coin', amount: 30 },
+    ],
+  },
+  {
+    id: 'tax',
+    cost: [{ kind: 'coin', amount: 80 }],
+  },
+] as const satisfies readonly TechSpec[]
+
+export type TechId = (typeof TECH_SPECS)[number]['id']
 
 // —— 地块 ——
 

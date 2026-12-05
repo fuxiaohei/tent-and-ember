@@ -5,6 +5,7 @@
  * - 文案只住在这里，组件一律 import { strings }，不写字面量；
  * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
  */
+import type { TechId } from '@src/game/core/balance'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
@@ -298,6 +299,22 @@ export const en = {
     add: 'Add a lot',
     remove: 'Remove a lot',
     total: (coins: number) => `+${coins} coins`,
+    /** 卖单下面的科技占位：只展示，不购买 */
+    tech: {
+      label: 'Technologies',
+      soon: 'Soon',
+      aria: 'Technologies — coming soon',
+      name: {
+        'tree-planting': 'Tree planting',
+        corn: 'Corn',
+        tax: 'Taxation',
+      } satisfies Record<TechId, string>,
+      blurb: {
+        'tree-planting': 'Lumber camps can replant trees',
+        corn: 'Plantations can grow corn',
+        tax: 'Collect taxes from your town',
+      } satisfies Record<TechId, string>,
+    },
   },
 
   /** 右下角地块信息卡：坐标 + 地形 */

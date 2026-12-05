@@ -1,9 +1,10 @@
 /**
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
- * 没有每行独立的买卖钮：选好整单，底部一颗确认。
+ * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是只读的科技占位。
  */
-import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
+import { TECH_SPECS, type TechId } from '@src/game/core/balance'
 import {
   formatResource,
   type ResourceKind,
@@ -11,8 +12,15 @@ import {
 } from '@src/game/core/resources'
 import type { TradeOfferView, TradeRequest } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { IconCoin, IconLock } from '@src/ui/icons'
+import { IconCoin, IconCorn, IconLock, IconSprout, type IconProps } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
+
+/** 三张科技卡的图标：id 漏一个由类型检查报错 */
+const TECH_ICONS: Record<TechId, Component<IconProps>> = {
+  'tree-planting': IconSprout,
+  corn: IconCorn,
+  tax: IconCoin,
+}
 
 export interface TradeDockProps {
   /** 锁因：`null` = 解锁 */
@@ -168,6 +176,52 @@ export function TradeDock(props: TradeDockProps) {
               {strings.trade.title}
             </button>
           </div>
+          <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
+            <div class="home_trade-tech-head" aria-hidden="true">
+              <span>{strings.trade.tech.label}</span>
+              <span class="home_trade-tech-soon">{strings.trade.tech.soon}</span>
+            </div>
+            <div class="home_trade-tech-items">
+              <For each={TECH_SPECS}>
+                {(tech) => {
+                  const Icon = TECH_ICONS[tech.id]
+                  return (
+                    <article class="home_trade-tech-item">
+                      <span class="home_build-icon home_trade-tech-icon">
+                        <Icon size={44} />
+                      </span>
+                      <span class="home_build-item-name">
+                        {strings.trade.tech.name[tech.id]}
+                      </span>
+                      <span class="home_build-item-blurb">
+                        {strings.trade.tech.blurb[tech.id]}
+                      </span>
+                      <span class="home_trade-tech-costs">
+                        <For each={tech.cost}>
+                          {(cost) => {
+                            const label = strings.build.costAria(
+                              strings.resources.name[cost.kind],
+                              cost.amount,
+                            )
+                            return (
+                              <span
+                                class="home_build-cost"
+                                title={label}
+                                aria-label={label}
+                              >
+                                <ResourceIcon kind={cost.kind} size={16} />
+                                <span>{cost.amount}</span>
+                              </span>
+                            )
+                          }}
+                        </For>
+                      </span>
+                    </article>
+                  )
+                }}
+              </For>
+            </div>
+          </section>
         </div>
         </Show>
       </div>

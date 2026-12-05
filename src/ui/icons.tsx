@@ -444,6 +444,40 @@ export function IconApple(props: IconProps) {
   )
 }
 
+/** 玉米：金黄玉米棒 + 两片叶，科技卡的玉米图标 */
+export function IconCorn(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M12 3.4c-2.1 0-3.5 1.8-3.5 4.3v8.7c0 2.4 1.4 4.2 3.5 4.2s3.5-1.8 3.5-4.2V7.7c0-2.5-1.4-4.3-3.5-4.3z"
+        fill="#f2c14e"
+        stroke="#b07a32"
+        stroke-width="1.4"
+      />
+      <path
+        d="M8.7 8.2C6.3 8 4.8 9.5 4.4 12c-.4 2.2.8 3.8 2.9 4.4"
+        fill="#94b068"
+        stroke="#5f7a42"
+        stroke-width="1.4"
+        stroke-linecap="round"
+      />
+      <path
+        d="M15.3 8.2c2.4-.2 3.9 1.3 4.3 3.8.4 2.2-.8 3.8-2.9 4.4"
+        fill="#94b068"
+        stroke="#5f7a42"
+        stroke-width="1.4"
+        stroke-linecap="round"
+      />
+      <path
+        d="M9.7 7.4h4.6M9.2 11.1h5.6M9.2 14.8h5.6M9.7 18.4h4.6"
+        stroke="#b07a32"
+        stroke-width="1"
+        stroke-linecap="round"
+      />
+    </IconBase>
+  )
+}
+
 /** 鱼 */
 export function IconFish(props: IconProps) {
   return (

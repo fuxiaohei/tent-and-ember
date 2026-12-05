@@ -17,6 +17,7 @@
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `CAMP_UPGRADE_POP` | `4` |
+| `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
 | `GRID_COLS` | `32` |
 | `GRID_ROWS` | `40` |
 | `DEFAULT_MAP_SEED` | `20261113` |
