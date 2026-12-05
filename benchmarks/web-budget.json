@@ -1,0 +1,7 @@
+{
+  "target": "./cmd/tiny-town",
+  "ldflags": "-s -w",
+  "max_raw_bytes": 41943040,
+  "max_gzip_bytes": 12582912,
+  "note": "初拟预算（P0.6 docs/p0.6-Web-spike记录.md）：wasm gzip ≤ 12MiB（brotli ≤ 10MiB，站点 ≤ 15MB）。raw 上限 40MiB 只是宽松占位；P7.2 发布前按实测收口。CI 用 nsgo build -release 产物 + game size 把关。"
+}

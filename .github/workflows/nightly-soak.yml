@@ -1,0 +1,45 @@
+# C4 夜间 soak（spike/REPORT.md §4）：1h 无人值守跑 macOS 应用，
+# 判定「无崩溃 + RSS 增长 < 10%/h」。schedule 每晚 03:00（Asia/Shanghai）；
+# 也可 workflow_dispatch 手动跑（可选时长，短跑仅供冒烟，门限口径仍是 1h）。
+name: Nightly Soak (C4)
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "soak 时长（分钟）"
+        default: "60"
+        required: false
+
+env:
+  GOWORK: "off"
+
+jobs:
+  soak-macos:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: 构建 macOS 应用
+        working-directory: cmd/tiny-town
+        run: go tool nsgo build -target macos_arm64 -installers=false
+      - name: soak（采样 RSS/VSZ/CPU）
+        run: |
+          BIN=$(find cmd/tiny-town/dist -type f -path '*macos_arm64*MacOS*' | head -1)
+          echo "soaking $BIN for ${{ github.event.inputs.minutes || '60' }} min"
+          chmod +x scripts/soak.sh
+          scripts/soak.sh "$BIN" "${{ github.event.inputs.minutes || '60' }}" soak-memory.csv
+      - name: 上传 soak 数据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-data
+          path: |
+            soak-memory.csv
+            soak-notes.txt

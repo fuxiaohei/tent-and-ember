@@ -1,0 +1,67 @@
+# 计划 §2：go vet + go test + nsgo check + web 构建 + 体积预算（P1.2）。
+# CI 没有 ../repos 固定克隆，统一 GOWORK=off 走 go.mod 的已验证组合（go.sum 完整）。
+name: CI
+
+on:
+  push:
+    branches: [nsgo]
+  pull_request:
+
+env:
+  GOWORK: "off"
+
+jobs:
+  vet-test:
+    name: go vet + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go vet ./...
+      - run: go test ./...
+
+  nsgo-check:
+    name: nsgo check -target all
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: go tool nsgo check -target all
+        working-directory: cmd/tiny-town
+        run: go tool nsgo check -target all
+
+  web-size:
+    name: web build + size budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: 构建 web（release）
+        working-directory: cmd/tiny-town
+        run: go tool nsgo build -target web -release
+      - name: 体积预算（game size）
+        run: |
+          WASM=$(ls cmd/tiny-town/dist/*-web/app.*.wasm | head -1)
+          echo "measuring $WASM"
+          go run github.com/nsgo-dev/game/cmd/game size \
+            -wasm "$WASM" -budget benchmarks/web-budget.json -markdown | tee size-report.md
+      - name: 上传体积报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-size-report
+          path: size-report.md
+      - name: 上传 web 产物（供人工抽查）
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: cmd/tiny-town/dist/*-web/
+          retention-days: 7
