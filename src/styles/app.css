@@ -13,6 +13,13 @@
   /* 默认字体：圆润 Baloo 2 + 中文回落 */
   --font-ui: 'Baloo 2', ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   color-scheme: light;
+  /* 叠放顺序：地图标注 < 常驻栏 < 弹层 < modal < toast < loading */
+  --z-world: 10;
+  --z-hud: 20;
+  --z-dock: 30;
+  --z-modal: 100;
+  --z-toast: 110;
+  --z-loading: 1000;
 }
 
 * {
@@ -64,7 +71,7 @@ button {
   position: absolute;
   top: 16px;
   left: 16px;
-  z-index: 1;
+  z-index: var(--z-hud);
   display: flex;
   align-items: center;
   height: 40px;
@@ -122,7 +129,7 @@ button {
   position: absolute;
   top: 72px;
   left: 16px;
-  z-index: 1;
+  z-index: var(--z-hud);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -183,7 +190,7 @@ button {
   position: absolute;
   left: 16px;
   bottom: 16px;
-  z-index: 1;
+  z-index: var(--z-hud);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -247,7 +254,7 @@ button {
   position: absolute;
   top: 72px;
   right: 16px;
-  z-index: 1;
+  z-index: var(--z-dock);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -272,7 +279,7 @@ button {
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 1;
+  z-index: var(--z-hud);
   display: flex;
   align-items: center;
   height: 40px;
@@ -372,7 +379,7 @@ button {
   border-left: 1px solid #e4e4e7;
 }
 
-/* 自绘下拉：按钮 + 选项列表（不用系统 select） */
+/* 自绘下拉：按钮 + 选项列表（不用系统 select）；列表的 z-index 只在所属栏内部生效 */
 .dropdown {
   position: relative;
   display: flex;
@@ -469,7 +476,7 @@ button {
   position: absolute;
   right: 16px;
   bottom: 16px;
-  z-index: 1;
+  z-index: var(--z-hud);
   min-width: 220px;
   padding: 9px 14px;
   border: 1px solid #d4d4d8;
@@ -677,7 +684,7 @@ button {
 /* 不能建造的提示气泡：浮在格子正上方，尾巴朝下指着它；点一下或到点自己收 */
 .home_bubble {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-world);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -725,7 +732,7 @@ button {
   position: absolute;
   left: 50%;
   bottom: 16px;
-  z-index: 1;
+  z-index: var(--z-dock);
   display: flex;
   align-items: flex-end;
   transform: translateX(-50%);
@@ -1039,7 +1046,7 @@ button {
 /* 工地头顶的进度环：白色圆气泡 + 36×36 的环，中间一把抡着的锤子 */
 .home_progress {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-world);
   display: grid;
   place-items: center;
   width: 44px;
@@ -1374,7 +1381,7 @@ button {
 .start_loading {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: var(--z-loading);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1485,7 +1492,7 @@ button {
   position: fixed;
   top: 16px;
   left: 50%;
-  z-index: 20;
+  z-index: var(--z-toast);
   transform: translateX(-50%);
   padding: 8px 16px;
   border: 1px solid #e4e4e7;
@@ -1577,7 +1584,7 @@ button {
 .home_modal {
   position: fixed;
   inset: 0;
-  z-index: 15;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1718,7 +1725,7 @@ button {
 /* 满仓 / 暂停的场子：每座头顶一枚小图标，不挡地图点击 */
 .home_full {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-world);
   display: flex;
   align-items: center;
   justify-content: center;
