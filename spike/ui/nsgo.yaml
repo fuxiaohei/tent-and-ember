@@ -1,0 +1,17 @@
+name: tiny-town spike ui
+id: dev.tinytown.spike-ui
+version: 0.0.1
+
+launch_screen:
+  background: "#eaeaea"
+  dark:
+    background: "#1b2433"
+
+dev:
+  target: native
+  hot_reload: true
+
+build:
+  output: dist
+  open: false
+  targets: [macos_arm64, web]
