@@ -65,11 +65,31 @@ function pushSeedling(
   pushCone(positions, colors, x, z, 0.02 * scale, y + 0.06 * scale, 0.05 * scale, 4, C.sprout)
 }
 
-/** 育苗床：一圈矮木框压着翻过的土，土上两行苗（行内等分，高矮错开） */
-function pushSeedBed(positions: number[], colors: number[], bed: SeedBedSpot): void {
+/**
+ * 育苗床：一圈矮木框压着翻过的土，土上两行苗（行内等分，高矮错开）。
+ * `filled = false` 是建造中：框钉好了，土还没填。
+ */
+function pushSeedBed(
+  positions: number[],
+  colors: number[],
+  bed: SeedBedSpot,
+  filled = true,
+): void {
   const at = localFrame(bed.x, bed.z, bed.yaw)
   const halfLength = bed.length / 2
   const halfWidth = bed.width / 2
+  // 建造中：只有钉在地上的四条框，土还没填
+  if (!filled) {
+    for (const side of [-1, 1]) {
+      const [longFromX, longFromZ] = at(-halfLength, side * halfWidth)
+      const [longToX, longToZ] = at(halfLength, side * halfWidth)
+      pushBeam(positions, colors, [longFromX, BASE_Y + 0.01, longFromZ], [longToX, BASE_Y + 0.01, longToZ], 0.012, C.wood, 5)
+      const [shortFromX, shortFromZ] = at(side * halfLength, -halfWidth)
+      const [shortToX, shortToZ] = at(side * halfLength, halfWidth)
+      pushBeam(positions, colors, [shortFromX, BASE_Y + 0.01, shortFromZ], [shortToX, BASE_Y + 0.01, shortToZ], 0.012, C.woodLight, 5)
+    }
+    return
+  }
   // 床身：一圈木框，框里是土 —— 抬高一点，才有侧面可以吃光
   pushSlab(
     positions,
@@ -111,8 +131,16 @@ function pushSeedBed(positions: number[], colors: number[], bed: SeedBedSpot): v
   }
 }
 
-/** 拌土的案子：四条腿扛一块台面，台面上一盘湿土插着三株苗，另一头一只装土的木箱 */
-function pushPottingBench(positions: number[], colors: number[], spot: BenchSpot): void {
+/**
+ * 拌土的案子：四条腿扛一块台面，台面上一盘湿土插着三株苗，另一头一只装土的木箱。
+ * `full = false` 是建造中：腿与台面搭好了，台面上的家什还没摆。
+ */
+function pushPottingBench(
+  positions: number[],
+  colors: number[],
+  spot: BenchSpot,
+  full = true,
+): void {
   const at = localFrame(spot.x, spot.z, spot.yaw)
   const top = BASE_Y + spot.height
   for (const [sideX, sideZ] of [
@@ -132,6 +160,7 @@ function pushPottingBench(positions: number[], colors: number[], spot: BenchSpot
     spot.yaw,
     C.woodLight,
   )
+  if (!full) return
   // 台上一只木盘：盘里是刚拌好的湿土
   const [trayX, trayZ] = at(-0.08, 0)
   pushSlab(positions, colors, [trayX, top + 0.025, trayZ], [0.17, 0.018, 0.15], spot.yaw, C.woodDark)
@@ -290,10 +319,25 @@ function pushYardGround(positions: number[], colors: number[]): void {
   }
 }
 
+/** 院子里那只水桶：定植完要浇的那一桶，摆在案子与定植坑之间 */
+function pushYardBarrel(positions: number[], colors: number[]): void {
+  pushBarrel(positions, colors, {
+    x: BARREL.x,
+    z: BARREL.z,
+    radius: BARREL.radius,
+    height: BARREL.height,
+    top: 'water',
+  })
+}
+
 /** 院子的软阴影：苗床、案子、苗捆、水桶各一块（树影与主格的影子由各自那套画） */
-function pushTimberShadow(positions: number[]): void {
+export function pushTimberShadow(
+  positions: number[],
+  options: { readonly bed?: boolean } = {},
+): void {
+  const { bed = true } = options
   pushSoftShadow(positions, [
-    { x: BED.x, z: BED.z, radius: 0.55 },
+    ...(bed ? [{ x: BED.x, z: BED.z, radius: 0.55 }] : []),
     { x: BENCH.x, z: BENCH.z, radius: 0.62 },
     { x: BUNDLE.x, z: BUNDLE.z, radius: 0.42 },
     { x: BARREL.x, z: BARREL.z, radius: 0.3 },
@@ -307,15 +351,22 @@ function pushTimberYard(positions: number[], colors: number[]): void {
   pushSeedBed(positions, colors, BED)
   pushPottingBench(positions, colors, BENCH)
   pushSaplingBundle(positions, colors, BUNDLE)
-  pushBarrel(positions, colors, {
-    x: BARREL.x,
-    z: BARREL.z,
-    radius: BARREL.radius,
-    height: BARREL.height,
-    top: 'water',
-  })
+  pushYardBarrel(positions, colors)
   pushPlantingPit(positions, colors, PIT)
   pushSaplingStakes(positions, colors, PIT)
+  pushSpade(positions, colors, SPADE)
+}
+
+/**
+ * 院子那格的早期版本：栏插了五根桩；苗床只是个钉好的空木框；案子搭好了腿与台面，
+ * 台面上的家什还没摆；苗捆、水桶、铲子先搬到场边 —— 定植坑还没挖，桩也没插。
+ */
+export function pushTimberYardSite(positions: number[], colors: number[]): void {
+  pushFenceLine(positions, colors, YARD_FENCE, 5)
+  pushSeedBed(positions, colors, BED, false)
+  pushPottingBench(positions, colors, BENCH, false)
+  pushSaplingBundle(positions, colors, BUNDLE)
+  pushYardBarrel(positions, colors)
   pushSpade(positions, colors, SPADE)
 }
 

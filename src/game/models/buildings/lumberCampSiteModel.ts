@@ -15,16 +15,25 @@ import { pushLumberGoods, pushLumberShadow } from '@src/game/models/buildings/lu
 import { pushSawmillRough } from '@src/game/models/parts/sawmillModel'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
 
+/**
+ * 伐木场那一格的早期版本：帐篷立起骨架、帆布蒙了一半、卷布搁在脚边；
+ * 木栏只插了前半段的桩；锯木架只立了一组、原木还躺在地上、板堆只码了底排；
+ * 原木垛只码了底排。伐木场与它的两格升级共用这一份。
+ */
+export function pushLumberCampSite(positions: number[], colors: number[]): void {
+  pushTentFrame(positions, colors, TENT)
+  pushTentCanvas(positions, colors, TENT)
+  pushCanvasRoll(positions, colors, TENT, 0.35)
+  pushFenceSite(positions, colors, FENCE, 6)
+  pushSawmillRough(positions, colors, SAWMILL)
+  pushLumberGoods(positions, colors, [LOG_STACK.rows[0]])
+}
+
 /** 建一座建造中的伐木场：本体与阴影，位置都以格心为原点 */
 export function buildLumberCampSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
-  pushFenceSite(bodyPositions, bodyColors, FENCE, 6)
-  pushSawmillRough(bodyPositions, bodyColors, SAWMILL)
-  pushLumberGoods(bodyPositions, bodyColors, [LOG_STACK.rows[0]])
+  pushLumberCampSite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []
   pushLumberShadow(shadowPositions)
