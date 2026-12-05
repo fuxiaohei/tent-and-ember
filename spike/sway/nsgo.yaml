@@ -1,0 +1,17 @@
+name: tiny-town spike sway
+id: dev.tinytown.spike-sway
+version: 0.0.1
+
+launch_screen:
+  background: "#ff00ff"
+  dark:
+    background: "#ff00ff"
+
+dev:
+  target: native
+  hot_reload: true
+
+build:
+  output: dist
+  open: false
+  targets: [macos_arm64, web]
