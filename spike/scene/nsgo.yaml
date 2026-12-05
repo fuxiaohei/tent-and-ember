@@ -1,0 +1,18 @@
+name: tiny-town spike scene
+id: dev.tinytown.spike-scene
+version: 0.0.1
+
+# 品红底色 = 透明判据（P0.3/判据 1）：gpu.View 清屏 alpha 0，未画到的区域应透出这个颜色。
+launch_screen:
+  background: "#ff00ff"
+  dark:
+    background: "#ff00ff"
+
+dev:
+  target: native
+  hot_reload: true
+
+build:
+  output: dist
+  open: false
+  targets: [macos_arm64, web]
