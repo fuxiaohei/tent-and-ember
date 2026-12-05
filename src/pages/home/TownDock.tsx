@@ -1,16 +1,25 @@
 /**
  * Town 按钮与面板：AGE II 才出现（Build 左侧），点开是小 town 管理面板 ——
- * 本版先占位，面板里只有一句 Coming soon。与 Build 菜单、Trade Dock 互斥，
+ * 第一块是食物选择：只吃勾选的口粮，至少留一种。与 Build 菜单、Trade Dock 互斥，
  * 同一时刻只开一个（状态归 `HomeView`）。
  */
-import { Show, createEffect, onCleanup } from 'solid-js'
+import { For, Show, createEffect, onCleanup } from 'solid-js'
+import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
+import { formatResource, type ResourceStock } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconTent } from '@src/ui/icons'
+import { ResourceIcon } from '@src/ui/resourceIcon'
+import { IconCheck, IconTent } from '@src/ui/icons'
 
 export interface TownDockProps {
   /** 面板开没开：与 Build 菜单 / Trade Dock 互斥，同一时刻只开一个 */
   readonly open: boolean
+  /** 只吃哪几种口粮：至少一种 */
+  readonly choices: readonly MealKind[]
+  /** 三种口粮的当前库存 */
+  readonly stock: ResourceStock
   readonly onOpen: (open: boolean) => void
+  /** 开 / 关一种口粮；关最后一种由调用方与按钮状态一起拦住 */
+  readonly onToggle: (kind: MealKind) => void
 }
 
 export function TownDock(props: TownDockProps) {
@@ -24,13 +33,51 @@ export function TownDock(props: TownDockProps) {
     onCleanup(() => document.removeEventListener('keydown', escape))
   })
 
+  const on = (kind: MealKind): boolean => props.choices.includes(kind)
+  /** 已勾且只剩这一种：不许再关 */
+  const locked = (kind: MealKind): boolean => on(kind) && props.choices.length === 1
+
   return (
     <div class="home_build home_town-block">
       <div class="home_build-popups">
         <Show when={props.open}>
           <div class="home_town-menu" role="group" aria-label={strings.town.title}>
-            <span class="home_town-title">{strings.town.title}</span>
-            <span class="home_town-soon">{strings.town.soon}</span>
+            <div class="home_town-head" aria-hidden="true">
+              <span class="home_town-title">{strings.town.title}</span>
+              <span class="home_town-label">{strings.town.food.label}</span>
+            </div>
+            <div class="home_town-foods" role="group" aria-label={strings.town.food.label}>
+              <For each={MEAL_KINDS}>
+                {(kind) => (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    class="home_town-food"
+                    classList={{
+                      'home_town-food-on': on(kind),
+                      'home_town-food-locked': locked(kind),
+                    }}
+                    aria-checked={on(kind)}
+                    aria-disabled={locked(kind)}
+                    title={locked(kind) ? strings.town.food.atLeastOne : undefined}
+                    onClick={() => {
+                      if (!locked(kind)) props.onToggle(kind)
+                    }}
+                  >
+                    <ResourceIcon kind={kind} size={16} />
+                    <span class="home_town-food-name">{strings.resources.name[kind]}</span>
+                    <span class="home_town-food-stock">{formatResource(props.stock[kind])}</span>
+                    <span class="home_town-food-box" aria-hidden="true">
+                      <Show when={on(kind)}>
+                        <IconCheck size={14} />
+                      </Show>
+                    </span>
+                  </button>
+                )}
+              </For>
+            </div>
+            <span class="home_town-hint">{strings.town.food.hint}</span>
+            <span class="home_town-value">{strings.town.food.value}</span>
           </div>
         </Show>
       </div>

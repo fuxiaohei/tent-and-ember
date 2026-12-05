@@ -35,6 +35,7 @@ import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resources'
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
+import { DEFAULT_MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import type { SmokehouseWork } from '@src/game/world/schema'
@@ -2054,5 +2055,70 @@ describe('熏鱼坊', () => {
       },
     })
     expect(partial.save().smokehouses![0]).toMatchObject({ rawWood: 0, rawFish: 0, stored: 4 })
+  })
+})
+
+
+describe('口粮选择', () => {
+  it('旧档没有 mealChoices 读默认，存回去带上字段', () => {
+    const { save } = campSave()
+    const world = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: undefined } })
+    expect(world.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+    expect(world.save().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+  })
+
+  it('空数组 / 未知项也读默认（至少一种）', () => {
+    const { save } = campSave()
+    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: [] } })
+    expect(empty.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+    const junk = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...save, mealChoices: ['coin'] as unknown as MealKind[] },
+    })
+    expect(junk.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+  })
+
+  it('改选择当拍生效并进快照', () => {
+    const { save } = campSave()
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.mealChoices = ['smoked-fish']
+    world.tick()
+    expect(world.view().mealChoices).toEqual(['smoked-fish'])
+    expect(world.save().mealChoices).toEqual(['smoked-fish'])
+  })
+
+  it('只吃勾选的：只勾鱼时食物一点不动，只勾食物时鱼不动；没得吃就记缺口', () => {
+    const at = 7200
+    const { save } = campSave()
+    const fed = (choices: readonly MealKind[], stock: { food: number; fish: number }): GameSave => ({
+      ...save,
+      seconds: at - 600,
+      mealChoices: choices,
+      consumption: { ...save.consumption, lastMealAt: 3600 },
+      storage: {
+        ...save.storage,
+        camp: { ...save.storage.camp, food: stock.food, fish: stock.fish },
+      },
+    })
+    const run = (choices: readonly MealKind[], stock: { food: number; fish: number }) => {
+      const world = createGameWorld({ frame: GRID_FRAME, save: fed(choices, stock) })
+      world.input.realSeconds = 1
+      world.tick()
+      return world.view()
+    }
+    // 只勾鱼、鱼是空的：食物 100 一点不动，这一餐记 4/12 份缺口
+    const fishOnly = run(['fish'], { food: 100, fish: 0 })
+    expect(fishOnly.storage.food).toBe(100)
+    expect(fishOnly.meal).toMatchObject({ food: 0, fish: 0 })
+    expect(fishOnly.meal.unfed).toBeCloseTo(4 / 12)
+    // 只勾食物、食物是空的：鱼 50 一点不动
+    const foodOnly = run(['food'], { food: 0, fish: 50 })
+    expect(foodOnly.storage.fish).toBe(50)
+    expect(foodOnly.meal).toMatchObject({ food: 0, fish: 0 })
+    expect(foodOnly.meal.unfed).toBeCloseTo(4 / 12)
+    // 默认两种都吃：4 人共扣 4/12 份，没缺口
+    const both = run(DEFAULT_MEAL_KINDS, { food: 100, fish: 50 })
+    expect(both.meal).toMatchObject({ unfed: 0 })
+    expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
   })
 })

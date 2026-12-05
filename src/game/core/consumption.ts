@@ -1,18 +1,37 @@
 /**
- * 消耗：人口按人头吃食物 / 鱼、冬天烧柴；建筑日常维护按天吃木石。
+ * 消耗：人口按勾选的口粮吃饭、冬天烧柴；建筑日常维护按天吃木石。
  *
  * 只产数据，不碰仓储；世界按这里算出的数量统一从营地与仓库扣。
+ * 熏鱼 1 条折 `SMOKED_FISH_MEAL_VALUE` 份口粮：抽取权重与实际扣账都按这个价值。
  */
+import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
 import type { ResourceStock } from '@src/game/core/resources'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 
 /** 食物 / 鱼按各自余量加权抽取的盐：换一档不会和别的随机域撞在一起 */
 const CONSUMPTION_SEED_SALT = 8377
 
+/** 能当口粮的三种货物：顺序就是面板里的行序与补着吃的顺序 */
+export const MEAL_KINDS = ['food', 'fish', 'smoked-fish'] as const
+
+export type MealKind = (typeof MEAL_KINDS)[number]
+
+/** 一份口粮值多少：食物 / 鱼 1，熏鱼按 3 份算 */
+export const MEAL_VALUE: Record<MealKind, number> = {
+  food: 1,
+  fish: 1,
+  'smoked-fish': SMOKED_FISH_MEAL_VALUE,
+}
+
+/** 默认只吃食物与鱼：熏鱼留给商队 */
+export const DEFAULT_MEAL_KINDS: readonly MealKind[] = ['food', 'fish']
+
 /** 一餐的消耗与缺口 */
 export interface MealTally {
   readonly food: number
   readonly fish: number
+  /** 实际吃掉的熏鱼条数（可以带小数） */
+  readonly smokedFish: number
   readonly wood: number
   /** 这一餐缺的食物份数（按人 × 每份计算，可以带小数） */
   readonly unfed: number
@@ -24,6 +43,7 @@ export interface MealTally {
 export const EMPTY_MEAL_TALLY: MealTally = {
   food: 0,
   fish: 0,
+  smokedFish: 0,
   wood: 0,
   unfed: 0,
   cold: 0,
@@ -34,17 +54,42 @@ export interface MealResult {
   readonly tally: MealTally
 }
 
+/** 收成合法集合：只留口粮、去重、按 `MEAL_KINDS` 序；空 / 缺省 / 全非法按默认（至少一种） */
+export function normalizeMealChoices(choices?: readonly MealKind[]): readonly MealKind[] {
+  if (choices === undefined) return DEFAULT_MEAL_KINDS
+  const kept = MEAL_KINDS.filter((kind) => choices.includes(kind))
+  return kept.length > 0 ? kept : DEFAULT_MEAL_KINDS
+}
+
+/** 开 / 关一种口粮；关最后一种原样交回（至少留一种） */
+export function toggleMealChoice(
+  choices: readonly MealKind[],
+  kind: MealKind,
+): readonly MealKind[] {
+  const on = choices.includes(kind)
+  if (on && choices.length === 1) return choices
+  return normalizeMealChoices(on ? choices.filter((each) => each !== kind) : [...choices, kind])
+}
+
 /**
- * 按当前余量抽这一餐吃哪种：食物权重是 `food / (food + fish)`，鱼是剩下的。
- * 两种都没有返回 `null`。
+ * 按勾选种类的价值抽这一餐吃哪种：权重是 `stock[kind] * MEAL_VALUE[kind]`，
+ * 没勾 / 没货的权重自然是 0；全都抽不出返回 `null`。
  */
 export function pickMealKind(
-  stock: Pick<ResourceStock, 'food' | 'fish'>,
+  stock: ResourceStock,
   roll: number,
-): 'food' | 'fish' | null {
-  const total = stock.food + stock.fish
+  choices: readonly MealKind[] = MEAL_KINDS,
+): MealKind | null {
+  let total = 0
+  for (const kind of choices) total += stock[kind] * MEAL_VALUE[kind]
   if (!(total > 0)) return null
-  return roll * total < stock.food ? 'food' : 'fish'
+  let point = roll * total
+  for (const kind of choices) {
+    const value = stock[kind] * MEAL_VALUE[kind]
+    if (point < value) return kind
+    point -= value
+  }
+  return choices[choices.length - 1] ?? null
 }
 
 /** 某一餐的随机序列：同一局、同一餐永远一样，方便回放与测试 */
@@ -53,10 +98,11 @@ export function mealRng(mapSeed: number, mealIndex: number): () => number {
 }
 
 /**
- * 跑一顿饭：按人头依次抽食物 / 鱼，冬天顺带扣木材。
+ * 跑一顿饭：按人头依次抽勾选的口粮，冬天顺带扣木材。
  * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/12 或冬天 1/8）；
  * `fuelShare` 是冬天每人烧几份（每人 6 小时 1 点是 1/6），不传默认同 `share`。
- * 每抽完一个人就扣一份，后面的人按新的余量算权重。
+ * 每抽完一个人就扣一份，后面的人按新的余量算权重；抽中的不够一份就吃光它，
+ * 剩下的份数按 `MEAL_KINDS` 序找其余勾选的种类补，都没了记 `unfed`。
  */
 export function consumeCycle(
   stock: ResourceStock,
@@ -65,10 +111,12 @@ export function consumeCycle(
   rng: () => number,
   share = 1,
   fuelShare = share,
+  choices: readonly MealKind[] = MEAL_KINDS,
 ): MealResult {
   let next = stock
   let food = 0
   let fish = 0
+  let smokedFish = 0
   let wood = 0
   let unfed = 0
   let cold = 0
@@ -76,26 +124,27 @@ export function consumeCycle(
   const portion = Math.max(0, share)
   const fuelPortion = Math.max(0, fuelShare)
 
+  /** 从一种口粮里吃掉尽量多的份数：交回还缺多少份 */
+  const eatFrom = (kind: MealKind, needed: number): number => {
+    const value = MEAL_VALUE[kind]
+    const take = Math.min(needed, next[kind] * value)
+    if (take <= 0) return needed
+    next = { ...next, [kind]: next[kind] - take / value }
+    if (kind === 'food') food += take
+    else if (kind === 'fish') fish += take
+    else smokedFish += take / value
+    return needed - take
+  }
+
   for (let index = 0; index < count; index++) {
     let needed = portion
-    const kind = pickMealKind(next, rng())
-    if (kind !== null) {
-      const first = Math.min(needed, next[kind])
-      if (first > 0) {
-        next = { ...next, [kind]: next[kind] - first }
-        if (kind === 'food') food += first
-        else fish += first
-        needed -= first
-      }
-      if (needed > 0) {
-        const other = kind === 'food' ? 'fish' : 'food'
-        const second = Math.min(needed, next[other])
-        if (second > 0) {
-          next = { ...next, [other]: next[other] - second }
-          if (other === 'food') food += second
-          else fish += second
-          needed -= second
-        }
+    const picked = pickMealKind(next, rng(), choices)
+    if (picked !== null) {
+      needed = eatFrom(picked, needed)
+      for (const kind of choices) {
+        if (needed <= 0) break
+        if (kind === picked) continue
+        needed = eatFrom(kind, needed)
       }
     }
     if (needed > 0) unfed += needed
@@ -112,7 +161,7 @@ export function consumeCycle(
     }
   }
 
-  return { stock: next, tally: { food, fish, wood, unfed, cold } }
+  return { stock: next, tally: { food, fish, smokedFish, wood, unfed, cold } }
 }
 
 /**

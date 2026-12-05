@@ -21,6 +21,7 @@ import {
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
+import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
 export type { TechView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
 import type { TechId } from '@src/game/core/balance'
@@ -214,6 +215,8 @@ export interface GameDriver {
   buyTech(tech: TechId): void
   /** 把一座建成的伐木场升级成 timber camp：科技、空位在世界里再判一遍，不满足不动 */
   upgradeLumberCamp(coord: TileCoord): void
+  /** 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认 */
+  setMealChoices(choices: readonly MealKind[]): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -541,6 +544,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeLumberCamp = coord
   }
 
+  const setMealChoices = (choices: readonly MealKind[]): void => {
+    world.input.mealChoices = choices
+  }
+
   const setPlacing = (building: PlaceableBuilding | null): void => {
     placing = building
     scene?.setBuildMode(building === null ? null : buildModeOf(building))
@@ -715,6 +722,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     trade,
     buyTech,
     upgradeLumberCamp,
+    setMealChoices,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

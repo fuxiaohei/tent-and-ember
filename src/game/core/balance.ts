@@ -308,6 +308,9 @@ export const VILLAGER_FUEL_GAME_SECONDS = 8 * 3600
 /** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 
+/** 1 条熏鱼折几份普通口粮：吃的时候权重与扣账都按这个价值算 */
+export const SMOKED_FISH_MEAL_VALUE = 3
+
 // —— 经验 ——
 
 /** 经验的总最大值：条的满宽 */

@@ -9,7 +9,7 @@ import type { TreeCover } from '@src/game/core/hex/trees'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TradeRequest } from '@src/game/core/trade'
-import type { MealTally } from '@src/game/core/consumption'
+import type { MealKind, MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -126,6 +126,13 @@ export interface ConsumptionState {
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
 
+/** 小镇口粮选择：只吃勾选的种类，至少一种（读档时由 `normalizeMealChoices` 兜底） */
+export interface MealPlanState {
+  readonly choices: readonly MealKind[]
+}
+
+export const MealPlan = Resource<MealPlanState>()('Game/MealPlan')
+
 /** 一格正在长的幼林 */
 export interface GroveWork {
   readonly coord: TileCoord
@@ -192,6 +199,8 @@ export interface HostInputState {
   trade?: TradeRequest
   /** 这一帧要买的科技；消费后清空 */
   buyTech?: TechId
+  /** 这一帧要换的小镇口粮选择；消费后清空 */
+  mealChoices?: readonly MealKind[]
   /** 这一帧要升级成 timber camp 的那座伐木场；消费后清空 */
   upgradeLumberCamp?: TileCoord
 }

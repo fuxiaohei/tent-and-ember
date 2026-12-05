@@ -14,6 +14,7 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { PlantationFarm } from '@src/game/core/farm'
 import type { Villager } from '@src/game/core/villagers'
+import type { MealKind } from '@src/game/core/consumption'
 import type {
   ConsumptionState,
   PlantingWork,
@@ -60,6 +61,8 @@ export interface GameSave {
   readonly carts: readonly CartTrip[]
   /** 消耗结算进度 */
   readonly consumption: ConsumptionState
+  /** 小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读 */
+  readonly mealChoices?: readonly MealKind[]
   /** 经验：旧档没有这个字段，按初始态读 */
   readonly experience?: ExperienceState
   /** 科技状态：`null` / 缺字段都是什么都没买，旧档按未解锁读 */
@@ -157,6 +160,7 @@ function isGameSave(data: unknown): data is GameSave {
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&
+        (data.mealChoices === undefined || isArray(data.mealChoices)) &&
         (data.tax === undefined ||
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&

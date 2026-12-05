@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { consumeCycle, mealRng, pickMealKind, upkeepCostOf } from '@src/game/core/consumption'
+import {
+  DEFAULT_MEAL_KINDS,
+  MEAL_KINDS,
+  consumeCycle,
+  mealRng,
+  normalizeMealChoices,
+  pickMealKind,
+  toggleMealChoice,
+  upkeepCostOf,
+  type MealKind,
+} from '@src/game/core/consumption'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 
 const stock = (overrides: Partial<typeof EMPTY_RESOURCES> = {}): typeof EMPTY_RESOURCES => ({
@@ -21,17 +31,17 @@ describe('人口消耗', () => {
 
   it('按人头逐个扣食物 / 鱼；库存不足时只扣到 0 并记下没吃上的人', () => {
     const mixed = consumeCycle(stock({ food: 2, fish: 2 }), 4, false, fixedRng(0))
-    expect(mixed.tally).toEqual({ food: 2, fish: 2, wood: 0, unfed: 0, cold: 0 })
+    expect(mixed.tally).toEqual({ food: 2, fish: 2, smokedFish: 0, wood: 0, unfed: 0, cold: 0 })
     expect(mixed.stock).toMatchObject({ food: 0, fish: 0 })
 
     const short = consumeCycle(stock({ food: 2 }), 4, false, fixedRng(0.5))
-    expect(short.tally).toEqual({ food: 2, fish: 0, wood: 0, unfed: 2, cold: 0 })
+    expect(short.tally).toEqual({ food: 2, fish: 0, smokedFish: 0, wood: 0, unfed: 2, cold: 0 })
     expect(short.stock.food).toBe(0)
   })
 
   it('冬天按人头扣木材，不够时记下没柴的人；非冬天不动木材', () => {
     const winter = consumeCycle(stock({ food: 4, wood: 3 }), 4, true, fixedRng(0.5))
-    expect(winter.tally).toEqual({ food: 4, fish: 0, wood: 3, unfed: 0, cold: 1 })
+    expect(winter.tally).toEqual({ food: 4, fish: 0, smokedFish: 0, wood: 3, unfed: 0, cold: 1 })
     expect(winter.stock.wood).toBe(0)
 
     const spring = consumeCycle(stock({ food: 4, wood: 3 }), 4, false, fixedRng(0.5))
@@ -81,7 +91,105 @@ describe('人口消耗', () => {
     const before = stock({ food: 3, fish: 2, wood: 1 })
     const result = consumeCycle(before, 0, true, fixedRng(0.5))
     expect(result.stock).toEqual(before)
-    expect(result.tally).toEqual({ food: 0, fish: 0, wood: 0, unfed: 0, cold: 0 })
+    expect(result.tally).toEqual({ food: 0, fish: 0, smokedFish: 0, wood: 0, unfed: 0, cold: 0 })
     expect(before).toEqual({ ...EMPTY_RESOURCES, food: 3, fish: 2, wood: 1 })
+  })
+})
+
+describe('口粮选择', () => {
+  it('收回合法集合：缺省 / 空 / 未知项回到默认，去重且按口粮序排', () => {
+    expect(normalizeMealChoices()).toEqual(DEFAULT_MEAL_KINDS)
+    expect(normalizeMealChoices([])).toEqual(DEFAULT_MEAL_KINDS)
+    expect(normalizeMealChoices(['coin'] as unknown as MealKind[])).toEqual(DEFAULT_MEAL_KINDS)
+    expect(normalizeMealChoices(['fish', 'food', 'fish'])).toEqual(['food', 'fish'])
+    expect(normalizeMealChoices(['smoked-fish'])).toEqual(['smoked-fish'])
+    expect(normalizeMealChoices(['smoked-fish', 'fish', 'food'])).toEqual([
+      'food',
+      'fish',
+      'smoked-fish',
+    ])
+  })
+
+  it('开 / 关一种口粮；关最后一种原样交回', () => {
+    expect(toggleMealChoice(['food', 'fish'], 'smoked-fish')).toEqual([
+      'food',
+      'fish',
+      'smoked-fish',
+    ])
+    expect(toggleMealChoice(['food', 'fish'], 'food')).toEqual(['fish'])
+    expect(toggleMealChoice(['fish'], 'smoked-fish')).toEqual(['fish', 'smoked-fish'])
+    const last = ['food'] as const
+    expect(toggleMealChoice(last, 'food')).toBe(last)
+  })
+
+  it('只在勾选的种类里按价值抽：熏鱼 1 条顶 3 份，条数少也照样占权重', () => {
+    // 食物 10、熏鱼 10：价值 10 : 30，过半就抽熏鱼
+    const rich = stock({ food: 10, 'smoked-fish': 10 })
+    expect(pickMealKind(rich, 0.2, ['food', 'smoked-fish'])).toBe('food')
+    expect(pickMealKind(rich, 0.3, ['food', 'smoked-fish'])).toBe('smoked-fish')
+    // 只有 2 条熏鱼（值 6）也还有 6/16 的权重
+    const few = stock({ food: 10, 'smoked-fish': 2 })
+    expect(pickMealKind(few, 0.6, ['food', 'smoked-fish'])).toBe('food')
+    expect(pickMealKind(few, 0.8, ['food', 'smoked-fish'])).toBe('smoked-fish')
+    // 没勾的即使堆成山也不抽
+    const loaded = stock({ food: 10, fish: 999 })
+    expect(pickMealKind(loaded, 0.99, ['food'])).toBe('food')
+    expect(pickMealKind(stock({ fish: 10 }), 0.5, ['food'])).toBeNull()
+    expect(pickMealKind(stock({ fish: 10 }), 0.5, [])).toBeNull()
+  })
+
+  it('没勾的种类一口不动：只吃鱼时食物原样留着，鱼吃光也饿着', () => {
+    const onlyFish = stock({ food: 5, fish: 1 })
+    const fed = consumeCycle(onlyFish, 1, false, fixedRng(0), 1, 1, ['fish'])
+    expect({ stock: fed.stock, tally: fed.tally }).toEqual({
+      stock: { ...EMPTY_RESOURCES, food: 5, fish: 0 },
+      tally: { food: 0, fish: 1, smokedFish: 0, wood: 0, unfed: 0, cold: 0 },
+    })
+    // 鱼没了：食物还在也不能吃
+    const starved = consumeCycle(fed.stock, 2, false, fixedRng(0), 1, 1, ['fish'])
+    expect({ food: starved.stock.food, unfed: starved.tally.unfed }).toEqual({ food: 5, unfed: 2 })
+  })
+
+  it('只勾熏鱼时 1 条顶 3 份：1/3 条一条，吃光后记缺口', () => {
+    const three = consumeCycle(stock({ 'smoked-fish': 1 }), 3, false, fixedRng(0), 1, 1, [
+      'smoked-fish',
+    ])
+    expect(three.stock['smoked-fish']).toBeCloseTo(0)
+    expect(three.tally.smokedFish).toBeCloseTo(1)
+    expect(three.tally.unfed).toBe(0)
+
+    const four = consumeCycle(stock({ 'smoked-fish': 1 }), 4, false, fixedRng(0), 1, 1, [
+      'smoked-fish',
+    ])
+    expect(four.stock['smoked-fish']).toBeCloseTo(0)
+    expect(four.tally.smokedFish).toBeCloseTo(1)
+    expect(four.tally.unfed).toBeCloseTo(1)
+  })
+
+  it('抽中的不够一份就吃光它，剩下的按口粮序找其余勾选的补', () => {
+    // 食物只剩半份：先吃它，再用鱼补剩下半份
+    const split = consumeCycle(stock({ food: 0.5, fish: 5 }), 1, false, fixedRng(0), 1, 1, [
+      'food',
+      'fish',
+    ])
+    expect(split.tally).toEqual({ food: 0.5, fish: 0.5, smokedFish: 0, wood: 0, unfed: 0, cold: 0 })
+    expect(split.stock.food).toBeCloseTo(0)
+    expect(split.stock.fish).toBeCloseTo(4.5)
+  })
+
+  it('勾选的种类可以多于两种：三种全勾时抽中熏鱼后仍会补其余种类', () => {
+    // 只有 0.1 条熏鱼（值 0.3 份），抽中它后按序补食物
+    const mixed = consumeCycle(
+      stock({ food: 5, 'smoked-fish': 0.1 }),
+      1,
+      false,
+      fixedRng(0.99),
+      1,
+      1,
+      [...MEAL_KINDS],
+    )
+    expect(mixed.tally.smokedFish).toBeCloseTo(0.1)
+    expect(mixed.tally.food).toBeCloseTo(0.7)
+    expect(mixed.tally.unfed).toBe(0)
   })
 })

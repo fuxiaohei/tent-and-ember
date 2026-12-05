@@ -291,12 +291,21 @@ export const en = {
     noFoodOrWood: 'No food or wood',
   },
 
-  /** Town 按钮与小镇面板：本版只有一颗按钮和一个占位面板 */
+  /** Town 按钮与小镇面板：小镇吃什么 */
   town: {
     /** 按钮与面板的标题 */
     title: 'Town',
-    /** 面板里的占位文案 */
-    soon: 'Coming soon',
+    /** 食物选择块 */
+    food: {
+      /** 块标题 */
+      label: 'Food',
+      /** 一句话说明 */
+      hint: 'What the town eats',
+      /** 熏鱼的口粮价值提示 */
+      value: 'Smoked fish counts as 3 food',
+      /** 只剩一种时取消最后一种的提示 */
+      atLeastOne: 'Keep at least one food',
+    },
   },
 
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */

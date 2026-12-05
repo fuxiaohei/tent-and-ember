@@ -1780,14 +1780,13 @@ button {
   transform: translate(-50%, -50%) rotate(-45deg);
 }
 
-/* Town 面板：本版是空壳，只有标题与一句 Coming soon */
+/* Town 面板：食物选择 —— 标题 + 三行口粮 + 价值提示 */
 .home_town-menu {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 220px;
-  padding: 18px 16px;
+  gap: 8px;
+  width: 264px;
+  padding: 14px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.94);
@@ -1796,12 +1795,89 @@ button {
   pointer-events: auto;
 }
 
+.home_town-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .home_town-title {
   font-size: 15px;
   color: #3f3f46;
 }
 
-.home_town-soon {
+.home_town-label {
+  font-size: 15px;
+  color: #a1a1aa;
+}
+
+.home_town-foods {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home_town-food {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #3f3f46;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.home_town-food:hover {
+  background: #f4f4f5;
+}
+
+.home_town-food:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+.home_town-food-locked,
+.home_town-food-locked:hover {
+  background: transparent;
+  color: #a1a1aa;
+  cursor: not-allowed;
+}
+
+.home_town-food-name {
+  flex: 1;
+  text-align: left;
+}
+
+.home_town-food-stock {
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_town-food-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #d4d4d8;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #ffffff;
+}
+
+.home_town-food-on .home_town-food-box {
+  border-color: #3f3f46;
+  background: #3f3f46;
+}
+
+.home_town-hint,
+.home_town-value {
   font-size: 15px;
   color: #a1a1aa;
 }

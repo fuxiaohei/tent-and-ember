@@ -1,7 +1,7 @@
 /**
- * 人口消耗：每小时按仓储余量扣食物 / 鱼与维护木石，同节拍结算经验。
+ * 人口消耗：每小时按仓储余量与勾选的口粮扣食物 / 鱼 / 熏鱼与维护木石，同节拍结算经验。
  */
-import { System, readResource, writeResource } from '@src/ecs'
+import { System, readResource, service, writeResource } from '@src/ecs'
 import {
   DAY_GAME_SECONDS,
   VILLAGER_FUEL_GAME_SECONDS,
@@ -9,7 +9,12 @@ import {
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   VILLAGER_WINTER_MEAL_GAME_SECONDS,
 } from '@src/game/core/balance'
-import { consumeCycle, mealRng, upkeepCostOf } from '@src/game/core/consumption'
+import {
+  consumeCycle,
+  mealRng,
+  normalizeMealChoices,
+  upkeepCostOf,
+} from '@src/game/core/consumption'
 import { settleExperienceHour } from '@src/game/core/experience'
 import { stageAt } from '@src/game/core/construction'
 import { calendarAt } from '@src/game/core/gameTime'
@@ -19,12 +24,33 @@ import {
   Consumption,
   Experience,
   Grid,
+  HostInput,
+  MealPlan,
   Sites,
   Storage,
   Time,
   Villagers,
 } from '@src/game/world/schema'
 
+
+/** 小镇口粮选择：读这一帧的请求，规范化后写进 `MealPlan`；没变不写 */
+export const setMealPlan = System(
+  'Game/SetMealPlan',
+  {
+    resources: { mealPlan: writeResource(MealPlan) },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const request = services.input.mealChoices
+    services.input.mealChoices = undefined
+    if (request === undefined) return
+    const choices = normalizeMealChoices(request)
+    const current = resources.mealPlan.get().choices
+    const same =
+      choices.length === current.length && choices.every((kind, at) => kind === current[at])
+    if (!same) resources.mealPlan.set({ choices })
+  },
+)
 
 /**
  * 人口消耗：每小时结算一次，排在送货之后，同一 tick 到货的食物先入库。
@@ -43,12 +69,14 @@ export const consumeResources = System(
       villagers: readResource(Villagers),
       storage: writeResource(Storage),
       consumption: writeResource(Consumption),
+      mealPlan: readResource(MealPlan),
       experience: writeResource(Experience),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
     const state = resources.consumption.get()
+    const choices = resources.mealPlan.get().choices
     const dueEnd =
       Math.floor(now / VILLAGER_MEAL_SETTLE_GAME_SECONDS) * VILLAGER_MEAL_SETTLE_GAME_SECONDS
     if (dueEnd <= state.lastMealAt) return
@@ -87,6 +115,7 @@ export const consumeResources = System(
         mealRng(resources.grid.get().seed, Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)),
         winter ? winterShare : share,
         fuelShare,
+        choices,
       )
       aggregate = result.stock
       eatenFood += result.tally.food

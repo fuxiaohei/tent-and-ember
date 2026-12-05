@@ -54,6 +54,8 @@ import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
+  normalizeMealChoices,
+  type MealKind,
   type MealTally,
 } from '@src/game/core/consumption'
 import {
@@ -107,6 +109,7 @@ import {
   Grid,
   Harvests,
   HostInput,
+  MealPlan,
   Plantations,
   Plantings,
   Props,
@@ -308,6 +311,8 @@ export interface WorldView {
   readonly villagersOut: boolean
   /** 最近一餐吃了多少、缺多少；界面按它提示 */
   readonly meal: MealView
+  /** 小镇只吃哪几种口粮：Town 面板按它勾选 */
+  readonly mealChoices: readonly MealKind[]
   /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
@@ -464,12 +469,16 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             },
       ],
       [Carts, saved?.carts ?? []],
+      // 口粮选择是后加的：旧档按默认（食物 + 鱼）读；非法值 / 空数组也回到默认
+      [MealPlan, { choices: normalizeMealChoices(saved?.mealChoices) }],
       [
         Consumption,
-        saved?.consumption ?? {
-          lastMealAt,
-          last: { at: lastMealAt, ...EMPTY_MEAL_TALLY },
-        } satisfies ConsumptionState,
+        (saved?.consumption === undefined
+          ? { lastMealAt, last: { at: lastMealAt, ...EMPTY_MEAL_TALLY } }
+          : {
+              ...saved.consumption,
+              last: { ...EMPTY_MEAL_TALLY, ...saved.consumption.last },
+            }) satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
       // 植树是后加的：旧档没有这一项，按还没开始长读
@@ -584,6 +593,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),
+    mealChoices: required(MealPlan).choices,
     experience: required(Experience).state,
     tech: required(Tech),
     plantings: required(Plantings),
@@ -611,6 +621,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const smokehouses = required(Smokehouses)
       const store = required(Storage)
       const consumption = required(Consumption)
+      const mealPlan = required(MealPlan)
       const experience = required(Experience)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
@@ -634,6 +645,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         smokehouses,
         store,
         consumption,
+        mealPlan,
         experience,
         tech,
         plantingState,
@@ -811,6 +823,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         },
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
+        mealChoices: mealPlan.choices,
         experience: experienceViewOf(experience.state, experience.notices),
         campUpgrade: campUpgradeBlock(
           tiles,

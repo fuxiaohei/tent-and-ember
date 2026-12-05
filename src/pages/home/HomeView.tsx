@@ -74,6 +74,11 @@ import {
 import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
 import { cueForNotice } from '@src/game/audio/sfx'
 import { strings } from '@src/strings'
+import {
+  DEFAULT_MEAL_KINDS,
+  toggleMealChoice,
+  type MealKind,
+} from '@src/game/core/consumption'
 import { BuildDock } from '@src/pages/home/BuildDock'
 import { TownDock } from '@src/pages/home/TownDock'
 import { TradeDock } from '@src/pages/home/TradeDock'
@@ -216,6 +221,8 @@ export function HomeView(props: HomeViewProps) {
     tech: { owned: [] },
   })
   let tradeSignature = ''
+  /** 小镇只吃哪几种口粮：Town 面板按它勾选，改完下一帧从世界快照回来 */
+  const [mealChoices, setMealChoices] = createSignal<readonly MealKind[]>(DEFAULT_MEAL_KINDS)
   /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock 互斥，同一时刻只开一个 */
   const [openDock, setOpenDock] = createSignal<'town' | 'build' | 'trade' | null>(null)
   const query = new URLSearchParams(window.location.search)
@@ -598,6 +605,14 @@ export function HomeView(props: HomeViewProps) {
     setTrade(next)
   }
 
+  /** 口粮选择变了才换（世界规范化后的结果才是准的） */
+  const syncMealChoices = (view: WorldView): void => {
+    const next = view.mealChoices
+    const current = mealChoices()
+    const same = next.length === current.length && next.every((kind, at) => kind === current[at])
+    if (!same) setMealChoices(next)
+  }
+
   /** 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空 */
   const syncBubbleAnchor = (): void => {
     const open = bubble()
@@ -616,6 +631,7 @@ export function HomeView(props: HomeViewProps) {
     syncMeal(view)
     syncSites(view)
     syncTrade(view)
+    syncMealChoices(view)
     syncBubbleAnchor()
   }
 
@@ -642,6 +658,7 @@ export function HomeView(props: HomeViewProps) {
     setStock(initial.storage)
     setTrends(initial.resourceTrends)
     setExperience(initial.experience)
+    setMealChoices(initial.mealChoices)
     audio = createAudioEngine({
       seed: entrySave?.seed ?? props.seed,
       musicEnabled: musicOn(),
@@ -844,6 +861,9 @@ export function HomeView(props: HomeViewProps) {
           <Show when={experience().age >= 2}>
             <TownDock
               open={openDock() === 'town'}
+              choices={mealChoices()}
+              stock={stock()}
+              onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
               onOpen={(open) => {
                 if (open) cancelPlacing()
                 setOpenDock(open ? 'town' : null)
