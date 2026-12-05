@@ -226,7 +226,7 @@ export function TileInfoCard(props: TileInfoProps) {
         {(growth) => (
           <>
             <div class="home_tile-row">
-              <span class="home_tile-key">{strings.tile.growth}</span>
+              <span class="home_tile-key">{strings.tile.youngTrees}</span>
               <span class="home_tile-value">
                 {strings.tile.growthValue(Math.round(growth().progress * 100))}
               </span>

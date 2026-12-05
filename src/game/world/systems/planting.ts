@@ -12,7 +12,8 @@ import {
   stageAt,
 } from '@src/game/core/construction'
 import { coverageCells } from '@src/game/core/hex/coverage'
-import { hexDistance, sameCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, tileKey } from '@src/game/core/hex/coords'
+import { roadTilesOf } from '@src/game/core/hex/roads'
 import { withTrees } from '@src/game/core/hex/props'
 import {
   COVER_CHANCE,
@@ -36,6 +37,7 @@ import {
   Plantations,
   Plantings,
   Props,
+  Roads,
   Sites,
   Tiles,
   Time,
@@ -56,6 +58,7 @@ export const growPlantings = System(
       plantings: writeResource(Plantings),
       plantations: readResource(Plantations),
       caravanPost: readResource(CaravanPost),
+      roads: readResource(Roads),
       grid: readResource(Grid),
       time: readResource(Time),
     },
@@ -67,6 +70,8 @@ export const growPlantings = System(
     const seed = resources.grid.get().seed
     const fields = resources.plantations.get().flatMap((farm) => farm.order)
     const post = resources.caravanPost.get()?.coord ?? null
+    // 土路穿过的格子不种：路面留出来
+    const roadCells = new Set(roadTilesOf(resources.roads.get()).map(tileKey))
     let tiles = resources.tiles.get()
     let props = resources.props.get()
     // 冬天不种新的：计时照样冻着，但边界上到点的也不在这时种
@@ -111,6 +116,7 @@ export const growPlantings = System(
           if (siteCovers(sites, coord)) return false
           if (fields.some((field) => sameCoord(field, coord))) return false
           if (post !== null && sameCoord(post, coord)) return false
+          if (roadCells.has(tileKey(coord))) return false
           return !props.trees.some((tree) => sameCoord(tree, coord))
         })
         const roll = mulberry32(

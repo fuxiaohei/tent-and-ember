@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
-import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { roadTilesOf } from '@src/game/core/hex/roads'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { SCALE_MIN, TREE_SCALE_MAX, YOUNG_TREE_SCALE } from '@src/game/core/hex/trees'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
@@ -38,8 +39,10 @@ describe('植树（世界）', () => {
     const view = world.view()
     const planting = view.plantings[0]!
     const trees = view.props.trees.filter((tree) => sameCoord(tree, planting.coord))
+    const onRoad = roadTilesOf(view.roads).some((coord) => tileKey(coord) === tileKey(planting.coord))
     expect({
       groves: view.plantings.length,
+      onRoad,
       near: hexDistance(camp, planting.coord) <= 4,
       onBuilding: view.sites.some((site) => sameCoord(site.coord, planting.coord)),
       element: view.tiles.get(planting.coord)?.element,
@@ -49,6 +52,7 @@ describe('植树（世界）', () => {
       growth: selectionOf(view, planting.coord)?.growth,
     }).toEqual({
       groves: 1,
+      onRoad: false,
       near: true,
       onBuilding: false,
       element: undefined,
