@@ -19,7 +19,7 @@
 import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import { CAMP_TENT, FIRE, FENCE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
 import { pushCampShadow, pushFireplaceUnlit } from '@src/game/models/buildings/campModel'
 import { pushFlagpoleSite } from '@src/game/models/parts/flagModel'
 import { pushTotemRough } from '@src/game/models/parts/totemModel'
@@ -30,8 +30,8 @@ export function buildCampSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, CAMP_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, CAMP_TENT)
   pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
   pushFireplaceUnlit(bodyPositions, bodyColors, FIRE)
   pushFlagpoleSite(bodyPositions, bodyColors, FLAGPOLE)

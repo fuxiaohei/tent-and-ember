@@ -15,7 +15,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushFireplaceUnlit, pushFireRing } from '@src/game/models/buildings/campModel'
-import { FIRE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import { CAMP_TENT, FIRE, FLAGPOLE, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
 import {
   BACK_FENCE,
   FRONT_FENCE,
@@ -39,11 +39,11 @@ export function buildGrandCampSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35)
+  pushTentCanvas(bodyPositions, bodyColors, TENT, CAMP_TENT)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, CAMP_TENT)
   // 附属帐：骨架立好了，布还没蒙
   pushTentFrame(bodyPositions, bodyColors, TENT2)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT2, 0.2)
+  pushCanvasRoll(bodyPositions, bodyColors, TENT2, 0.2, CAMP_TENT)
   pushFenceLine(bodyPositions, bodyColors, BACK_FENCE, 6)
   pushFenceLine(bodyPositions, bodyColors, FRONT_FENCE, 4)
   pushFenceLine(bodyPositions, bodyColors, STUB_FENCE, 2)

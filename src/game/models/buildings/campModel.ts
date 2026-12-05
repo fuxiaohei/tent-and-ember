@@ -36,7 +36,15 @@ import {
   polarPoint,
   wobble,
 } from '@src/game/models/kit/geometry'
-import { FIRE, FENCE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import {
+  CAMP_TENT,
+  FIRE,
+  FENCE,
+  FLAGPOLE,
+  SAPLINGS,
+  TENT,
+  TOTEM,
+} from '@src/game/models/buildings/campStyle'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import { pushTotem } from '@src/game/models/parts/totemModel'
@@ -172,7 +180,7 @@ export interface CampFireSpot {
 export function buildCampGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', CAMP_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   pushFireplace(bodyPositions, bodyColors, FIRE)
   pushFirewood(bodyPositions, bodyColors, FIRE)

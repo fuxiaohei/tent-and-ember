@@ -7,7 +7,7 @@
  * 驴端落在 `donkeyModel` 的 `halterPoint`（啃草的驴按啃草姿态的落点）。
  * 驻扎的帐篷与火堆是建成态的件（火焰 / 门洞暖光 / 光池），挂载走 `mountFinishedBuilding`。
  */
-import type { BufferGeometry } from 'three/webgpu'
+import { Color, type BufferGeometry } from 'three/webgpu'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import { GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam } from '@src/game/models/kit/primitives'
@@ -21,6 +21,7 @@ import {
   type TentShape,
 } from '@src/game/models/parts/tentModel'
 import type { FinishedBuilding } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 import {
   donkeyRecipe,
   halterPoint,
@@ -163,6 +164,19 @@ const CAMP_TENT: TentShape = {
   poles: 5,
 }
 
+/**
+ * 行帐的配色：帆布淡紫（商队路上沾的尘土压成这一档），腰带与门框杆留赤陶，
+ * 花边留米白 —— 一格地里只有这一顶帐篷，紫要够，但暖色不能丢。
+ */
+const CARAVAN_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#cfc3dc'),
+  canvasShade: new Color('#b3a6c4'),
+  canvasDeep: new Color('#968aa8'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#c07a5c'),
+  rope: new Color('#8a7350'),
+})
+
 /** 火堆：帐篷门前，驴围在两侧 */
 const CAMP_FIRE: CampFireSpot = { x: 0, z: 0.24, baseY: 0.06 }
 
@@ -177,7 +191,7 @@ const CAMP_DONKEYS: readonly CaravanSpot[] = [
 export function buildCaravanCamp(): CaravanCamp {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, CAMP_TENT, 'work1')
+  const tentSway = pushTent(bodyPositions, bodyColors, CAMP_TENT, 'work1', CARAVAN_TENT)
   pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
 
   const flamePositions: number[] = []

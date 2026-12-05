@@ -28,7 +28,14 @@ import {
   pushFireplace,
   pushFirewood,
 } from '@src/game/models/buildings/campModel'
-import { FIRE, FLAGPOLE, SAPLINGS, TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import {
+  CAMP_TENT,
+  FIRE,
+  FLAGPOLE,
+  SAPLINGS,
+  TENT,
+  TOTEM,
+} from '@src/game/models/buildings/campStyle'
 import {
   BACK_FENCE,
   FRONT_FENCE,
@@ -180,8 +187,8 @@ export function buildGrandCampGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   // 两顶帐篷都排在最前：风摆的顶点区间是按「帐篷那一段」记的，别插到它们前面
-  const campSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
-  const annexSway = pushTent(bodyPositions, bodyColors, TENT2, 'work1')
+  const campSway = pushTent(bodyPositions, bodyColors, TENT, 'living', CAMP_TENT)
+  const annexSway = pushTent(bodyPositions, bodyColors, TENT2, 'work1', CAMP_TENT)
   pushFenceLine(bodyPositions, bodyColors, BACK_FENCE)
   pushFenceLine(bodyPositions, bodyColors, FRONT_FENCE)
   pushFenceLine(bodyPositions, bodyColors, STUB_FENCE)

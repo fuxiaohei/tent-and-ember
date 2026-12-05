@@ -12,9 +12,11 @@
  * 数值只写一份；共用构件的画法（围石圈、旗杆底座、营地阴影）在 `campModel.ts` 里，
  * 共用的图元在 `kit/`，图腾柱在 `totemModel.ts`。
  */
+import { Color } from 'three/webgpu'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 帐篷：居中偏后，门朝 +z；十二面锥，细节都花在它身上（画法见 `tentModel.ts`） */
 export const TENT: TentShape = {
@@ -95,3 +97,17 @@ export const SAPLINGS: readonly TreeItem[] = [
     swayRate: 2.1,
   },
 ]
+
+/**
+ * 营地的配色：象牙白帆布 + 深赤红腰带 + 黄铜花边 —— 中心这一格是全地图唯一不染色的帐篷，
+ * 靠颜色最深的那圈腰带与黄铜读出「这是家」。
+ */
+export const CAMP_TENT: TentFabric = tentFabricOf({
+  canvas: new Color('#f7eed8'),
+  canvasShade: new Color('#e9d7ae'),
+  canvasDeep: new Color('#cdb98f'),
+  trim: new Color('#e8b84e'),
+  band: new Color('#c0371f'),
+  rope: new Color('#8a7350'),
+  accent: [new Color('#d4593f'), new Color('#f7eed8')],
+})
