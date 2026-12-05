@@ -1,0 +1,18 @@
+version: 2
+name: Tiny Town
+id: dev.tinytown.app
+appVersion: 0.1.0
+window:
+  width: 1280
+  height: 720
+  appearance: light
+export:
+  output: dist
+  presets:
+    - platform: macos
+      targets: [macos_arm64]
+    - platform: windows
+      targets: [windows_x64]
+    - platform: linux
+      targets: [linux_x64, linux_arm64]
+    - platform: web

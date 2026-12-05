@@ -2,7 +2,7 @@
 
 [tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
 
-**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架待启动。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
+**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1.1 工程骨架完成（四端 targets / 窗口 / 图标 / 版本，可构建空项目），P1.2 起继续。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
 
 ## 远端与分支
 
@@ -33,7 +33,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `cmd/tiny-town` | 应用入口（当前是 P0.1 冒烟桩） |
+| `cmd/tiny-town` | 应用工程根：`main.go` 入口、`game.yaml`/`nsgo.yaml` 工程文件、`resources/`（nsgo 以含 `nsgo.yaml` 的目录为工程根并打包其 `resources/`） |
 | `internal/game` | UI 接口层（对应 TS 的 `driver.ts`：view 快照 / 命令 / 事件 / step） |
 | `internal/sim` | 模拟核心（`core`/`ecs`/`world` 逐函数移植，golden 对拍） |
 | `internal/render` | 渲染层（NSGo GPU；渲染只读 `view()` 快照） |
@@ -41,8 +41,8 @@
 | `internal/audio` | 音频（烘焙 WAV 播放） |
 | `internal/assets` | 资产加载与 manifest 校验 |
 | `tools/export-gltf` | Node 烘焙导出脚本（复用 tiny-town 的 TS 模型代码） |
-| `assets/` | 资产源（GLB、音频源、图标） |
-| `resources/` | 运行时资产（打包进应用） |
+| `assets/` | 资产源（GLB、音频源、图标 `Icon.png` 1024²） |
+| `cmd/tiny-town/resources/` | 运行时资产（打包进应用） |
 | `testdata/golden` | 跨语言对拍基准 |
 
 ## 常用命令
@@ -51,8 +51,14 @@
 go build ./...        # 构建全部包
 go vet ./...          # 静态检查
 go test ./...         # 测试（P1 起有 golden 对拍）
-go run ./cmd/tiny-town
-go tool nsgo dev      # NSGo 本机运行（P0.2 起）
+
+cd cmd/tiny-town
+go tool nsgo dev      # NSGo 本机运行（热重载）
+go tool nsgo build -target all -installers=false   # 四端出包到 dist/
+go tool nsgo check -target all                     # 全目标 vet（CI 同款）
+
+# game CLI 校验工程配置（-check 只读不改写；GOWORK=off 走 go.mod 固定版本）
+GOWORK=off go run github.com/nsgo-dev/game/cmd/game project -check sync ./cmd/tiny-town
 ```
 
 ## 提交规范（计划 §2）

@@ -1,0 +1,28 @@
+name: Tiny Town
+id: dev.tinytown.app
+version: 0.1.0
+game: true
+appearance: light
+
+# 与首帧背景（internal/ui 的 #eaeaea，同 TS --page-bg）一致，冷启动不闪色。
+launch_screen:
+  background: "#eaeaea"
+  dark:
+    background: "#eaeaea"
+
+# 源图标 assets/Icon.png（1024²，几何复刻 TS public/favicon.svg）；
+# macOS 的 .icns 由构建从 PNG 生成。
+icon:
+  png: ../../assets/Icon.png
+
+dev:
+  target: native
+  hot_reload: true
+
+build:
+  output: dist
+  open: false
+  # 四端 targets：本机（macOS）可构建的全部目标；iOS/Android 不在 v1 范围。
+  targets: [macos_arm64, windows_x64, linux_x64, linux_arm64, web]
+  # nsgo build -release（及商店/Steam 构建）用它编译掉 pkg/mcp、gamedebug、hotreload。
+  release_tags: [release]
