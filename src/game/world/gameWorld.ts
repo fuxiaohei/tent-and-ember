@@ -66,7 +66,12 @@ import {
   type FarmFieldView,
   type PlantationFarm,
 } from '@src/game/core/farm'
-import { GATHER_SPECS, isHarvestFull, type SiteHarvest } from '@src/game/core/hex/harvest'
+import {
+  GATHER_SPECS,
+  isHarvestExhausted,
+  isHarvestFull,
+  type SiteHarvest,
+} from '@src/game/core/hex/harvest'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildMapProps, type MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
@@ -130,6 +135,8 @@ export interface HarvestView {
   readonly stored: number
   readonly capacity: number
   readonly full: boolean
+  /** 这一带已经采空了：木 / 石不会再生，挑不到目标就是没得采（渔场会回补，恒为 false） */
+  readonly exhausted: boolean
 }
 
 /** 一座能收货的仓储：营地或仓库 */
@@ -303,11 +310,12 @@ export interface GameWorld {
   save(): GameSave
 }
 
-/** 采集状态 → 读模型：剩多少、满没满 */
+/** 采集状态 → 读模型：剩多少、满没满、这一带有没采空 */
 function harvestViewOf(harvest: SiteHarvest, building: PlaceableBuilding): HarvestView {
+  const spec = GATHER_SPECS[building]
   return {
     camp: harvest.camp,
-    resource: GATHER_SPECS[building]?.resource ?? 'wood',
+    resource: spec?.resource ?? 'wood',
     target: harvest.target,
     remaining:
       harvest.target === null
@@ -316,6 +324,7 @@ function harvestViewOf(harvest: SiteHarvest, building: PlaceableBuilding): Harve
     stored: harvest.stored,
     capacity: GATHER_CAPACITY,
     full: isHarvestFull(harvest),
+    exhausted: spec !== undefined && isHarvestExhausted(spec, harvest),
   }
 }
 

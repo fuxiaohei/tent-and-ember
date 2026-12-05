@@ -86,6 +86,8 @@ interface TileInfoProps {
     readonly stored: number
     readonly capacity: number
     readonly full: boolean
+    /** 木 / 石在范围里采完了：状态行改成红色提示 */
+    readonly exhausted?: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
     /** 锯木厂才有：原料仓的木头 */
@@ -134,6 +136,14 @@ export function TileInfoCard(props: TileInfoProps) {
   const fieldHarvesting = (): boolean => props.field?.harvesting === true
   /** 建成的生产建筑被暂停 */
   const paused = (): boolean => props.pause?.paused === true
+  /** 木 / 石在范围里采完了：卡片状态行改成红色提示 */
+  const exhausted = (): string | null => {
+    const inventory = props.inventory
+    if (inventory === undefined || inventory.exhausted !== true) return null
+    return inventory.resource === 'wood' || inventory.resource === 'stone'
+      ? strings.harvest.noResource[inventory.resource]
+      : null
+  }
   /** 按钮读屏名里的建筑名 */
   const buildingName = (): string =>
     props.building === undefined ? '' : strings.assets.buildings[props.building]
@@ -302,11 +312,24 @@ export function TileInfoCard(props: TileInfoProps) {
           )
         }}
       </Show>
-      <Show when={paused() || props.gathering !== undefined || fieldHarvesting()}>
+      <Show
+        when={
+          paused() ||
+          exhausted() !== null ||
+          props.gathering !== undefined ||
+          fieldHarvesting()
+        }
+      >
         <div class="home_tile-row">
           <span class="home_tile-key">{strings.tile.status}</span>
-          <span class="home_tile-value" classList={{ 'home_tile-gathering': !paused() }}>
-            {paused() ? strings.tile.paused : strings.tile.gathering}
+          <span
+            class="home_tile-value"
+            classList={{
+              'home_tile-warning': !paused() && exhausted() !== null,
+              'home_tile-gathering': !paused() && exhausted() === null,
+            }}
+          >
+            {paused() ? strings.tile.paused : (exhausted() ?? strings.tile.gathering)}
           </span>
         </div>
       </Show>

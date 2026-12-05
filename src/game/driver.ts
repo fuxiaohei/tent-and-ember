@@ -91,6 +91,8 @@ export interface TileSelection {
     readonly stored: number
     readonly capacity: number
     readonly full: boolean
+    /** 木 / 石已经在范围里采空了：卡片与气泡据此给红色提示 */
+    readonly exhausted?: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
     /** 锯木厂才有：原料仓的木头 */
@@ -317,6 +319,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             stored: Math.floor(site.harvest.stored),
             capacity: site.harvest.capacity,
             full: site.harvest.full,
+            exhausted: site.harvest.exhausted,
           },
         }),
     ...(site?.farm === undefined
@@ -431,6 +434,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
             ? ''
             : `${tile.field.stage}:${Math.round(tile.field.progress * 100)}:${tile.field.remaining}:${tile.field.harvesting ? 1 : 0}`,
           tile.inventory?.stored ?? -1,
+          tile.inventory?.exhausted ?? false,
           tile.inventory?.raw?.stored ?? -1,
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,

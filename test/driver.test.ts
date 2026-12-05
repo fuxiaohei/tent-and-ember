@@ -132,6 +132,7 @@ describe('游戏驱动层', () => {
         stored: 4,
         capacity: 100,
         full: false,
+        exhausted: false,
       },
     }
     const view: SelectionView = {
@@ -265,6 +266,7 @@ describe('游戏驱动层', () => {
         stored: 8.7,
         capacity: 400,
         full: false,
+        exhausted: false,
       },
     }
     const view: SelectionView = {
@@ -290,7 +292,15 @@ describe('游戏驱动层', () => {
       stored: 8,
       capacity: 400,
       full: false,
+      exhausted: false,
     })
+
+    // 范围里采光了：卡片带 exhausted，界面据此把状态行改成红色提示
+    const depleted: SiteView = {
+      ...site,
+      harvest: { ...site.harvest!, target: null, remaining: 0, exhausted: true },
+    }
+    expect(selectionOf({ ...view, sites: [depleted] }, camp)?.inventory?.exhausted).toBe(true)
 
     const idle: SelectionView = { ...view, sites: [] }
     const plain = selectionOf(idle, at)!

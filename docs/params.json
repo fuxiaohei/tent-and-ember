@@ -796,7 +796,8 @@
           },
           "workSeconds": 3600,
           "idleSeconds": 7200,
-          "order": "nearest"
+          "order": "nearest",
+          "exhaustible": true
         },
         "quarry": {
           "resource": "stone",
@@ -806,7 +807,8 @@
           },
           "workSeconds": 7200,
           "idleSeconds": 14400,
-          "order": "nearest"
+          "order": "nearest",
+          "exhaustible": true
         },
         "fishery": {
           "resource": "fish",

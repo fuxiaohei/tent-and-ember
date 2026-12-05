@@ -2,7 +2,16 @@
  * 首页：驱动层 + 网格场景 + 右下角地块信息。
  * 页面只订阅驱动层事件与帧快照，世界循环 / 场景生命周期都在 `game/driver`。
  */
-import { Index, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js'
+import {
+  Index,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js'
 import {
   DEFAULT_POPULATION,
   DEFAULT_RESOURCES,
@@ -108,13 +117,33 @@ interface TileBubble {
   readonly aria: string
 }
 
-/** 满仓 / 暂停的场子与商队可交易：每座头顶一枚小图标，位置跟着格子重投影 */
+/** 场地头顶的小图标：满仓 / 暂停 / 采空 / 商队可交易，位置跟着格子重投影 */
 interface HeadMarker {
   readonly coord: TileCoord
-  /** 决定图标与配色；一座场同时满仓又暂停时暂停优先；trade 是商队驻扎的常驻药丸 */
-  readonly kind: 'full' | 'paused' | 'trade'
+  /** 决定图标与配色；一座场同时有几种状态时暂停 > 采空 > 满仓；trade 是商队驻扎的常驻药丸 */
+  readonly kind: 'full' | 'paused' | 'trade' | 'depleted'
+  /** 采空才有：缺的是哪种资源，决定图标与读屏名 */
+  readonly resource?: ResourceKind
   readonly x: number
   readonly y: number
+}
+
+/** 头顶小图标的图形 */
+function headMarkerIcon(marker: HeadMarker): JSX.Element {
+  if (marker.kind === 'trade') return <IconCoin size={15} />
+  if (marker.kind === 'paused') return <IconPauseMark size={15} />
+  if (marker.kind === 'depleted') {
+    return <ResourceIcon kind={marker.resource ?? 'wood'} size={14} />
+  }
+  return <IconAlert size={15} />
+}
+
+/** 头顶小图标的读屏名 */
+function headMarkerAria(marker: HeadMarker): string {
+  if (marker.kind === 'trade') return strings.trade.aria
+  if (marker.kind === 'paused') return strings.build.pausedAria
+  if (marker.kind === 'depleted') return strings.harvest.depletedAria
+  return strings.harvest.fullAria
 }
 
 /** 正在施工的工地：进度环跟着这一格走 */
@@ -456,7 +485,7 @@ export function HomeView(props: HomeViewProps) {
         )
       }
     }
-    // 头顶小图标：满仓 / 暂停的场各一枚（暂停优先），位置跟进度环一样逐帧重投影；
+    // 头顶小图标：满仓 / 暂停 / 采空的场各一枚（暂停 > 采空 > 满仓），位置跟进度环一样逐帧重投影；
     // 商队驻扎在市场边时，市场头顶再加一枚常驻的可交易药丸（去程 / 回程不给）
     const market = view.sites.find((site) => site.building === 'market')
     const trading =
@@ -465,18 +494,30 @@ export function HomeView(props: HomeViewProps) {
       (view.caravan.stage === 'resting' || view.caravan.stage === 'camped')
     const wasHeads = headMarkers()
     const wasByKey = new Map(wasHeads.map((marker) => [keyOf(marker.coord), marker]))
-    const nextHeads = [
+    const nextHeads: HeadMarker[] = [
       ...view.sites
         .filter(
           (site) =>
-            site.paused === true || site.harvest?.full === true || site.farm?.full === true,
+            site.paused === true ||
+            site.harvest?.exhausted === true ||
+            site.harvest?.full === true ||
+            site.farm?.full === true,
         )
         .map((site) => {
           const at = driver?.anchorOf(site.coord)
           const was = wasByKey.get(keyOf(site.coord))
+          const resource =
+            site.harvest?.exhausted === true ? site.harvest.resource : undefined
+          const kind =
+            site.paused === true
+              ? ('paused' as const)
+              : resource === undefined
+                ? ('full' as const)
+                : ('depleted' as const)
           return {
             coord: site.coord,
-            kind: site.paused === true ? ('paused' as const) : ('full' as const),
+            kind,
+            ...(resource === undefined ? {} : { resource }),
             x: at?.x ?? was?.x ?? 0,
             y: at?.y ?? was?.y ?? 0,
           }
@@ -503,6 +544,7 @@ export function HomeView(props: HomeViewProps) {
         return (
           sameCoord(was.coord, marker.coord) &&
           was.kind === marker.kind &&
+          was.resource === marker.resource &&
           was.x === marker.x &&
           was.y === marker.y
         )
@@ -860,28 +902,17 @@ export function HomeView(props: HomeViewProps) {
         <Index each={headMarkers()}>
           {(marker) => (
             <span
-              class={
-                marker().kind === 'trade'
-                  ? 'home_full home_trade'
-                  : marker().kind === 'paused'
-                    ? 'home_full home_full-paused'
-                    : 'home_full'
-              }
+              class="home_full"
+              classList={{
+                home_trade: marker().kind === 'trade',
+                'home_full-paused': marker().kind === 'paused',
+                'home_full-depleted': marker().kind === 'depleted',
+              }}
               style={{ left: `${marker().x}px`, top: `${marker().y}px` }}
               role="img"
-              aria-label={
-                marker().kind === 'trade'
-                  ? strings.trade.aria
-                  : marker().kind === 'paused'
-                    ? strings.build.pausedAria
-                    : strings.harvest.fullAria
-              }
+              aria-label={headMarkerAria(marker())}
             >
-              <Show when={marker().kind !== 'trade'} fallback={<IconCoin size={15} />}>
-                <Show when={marker().kind === 'paused'} fallback={<IconAlert size={15} />}>
-                  <IconPauseMark size={15} />
-                </Show>
-              </Show>
+              {headMarkerIcon(marker())}
             </span>
           )}
         </Index>

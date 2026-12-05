@@ -77,6 +77,8 @@ export interface GatherSpec {
   readonly pausesWhenFrozen?: boolean
   /** 这一格还能不能采：树石看元素，鱼看存量 > 0 */
   readonly isTarget: (world: GatherWorld, coord: TileCoord) => boolean
+  /** 采完不会再长：范围里挑不到目标就是这一带采空了；鱼会回补，不写 */
+  readonly exhaustible?: boolean
   /** 这一格有多少点 */
   readonly amountOf: (world: GatherWorld, coord: TileCoord) => number
   /** 采完一格：树石抹掉元素与活物，鱼把存量写 0、恢复从这一刻起算 */
@@ -102,6 +104,7 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
     workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
     idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
     order: 'nearest',
+    exhaustible: true,
     isTarget: (world, coord) => isForestElement(world.tiles.get(coord)?.element),
     amountOf: (world, coord) => tileWoodOf(world.props, coord),
     withoutTarget: (world, coord) => ({
@@ -116,6 +119,7 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
     workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK,
     idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE,
     order: 'nearest',
+    exhaustible: true,
     isTarget: (world, coord) => isStoneElement(world.tiles.get(coord)?.element),
     amountOf: (world, coord) => tileStoneOf(world.props, coord),
     withoutTarget: (world, coord) => ({
@@ -281,4 +285,9 @@ export function gatherResource(
 /** 满仓了没有：界面据此挂常驻气泡 */
 export function isHarvestFull(harvest: SiteHarvest): boolean {
   return harvest.stored >= GATHER_CAPACITY
+}
+
+/** 这一带已经采空了没有：只有不会再生的场子挑不到目标才算；鱼会回补 */
+export function isHarvestExhausted(spec: GatherSpec, harvest: SiteHarvest): boolean {
+  return spec.exhaustible === true && harvest.target === null
 }

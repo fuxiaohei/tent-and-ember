@@ -7,6 +7,7 @@ import {
   gatherPointsBetween,
   gatherRateAt,
   gatherResource,
+  isHarvestExhausted,
   isHarvestFull,
   nextGatherTile,
   type GatherWorld,
@@ -239,6 +240,14 @@ describe('伐木场采集', () => {
     expect(stolen.harvest.target).toEqual(NEXT)
     expect(stolen.harvest.taken).toBeCloseTo(1)
     expect(stolen.world.tiles.get(AT)?.element).toBe('dense-forest')
+  })
+
+  it('采空判定：木 / 石挑不到目标算采空，鱼会回补不算', () => {
+    expect(isHarvestExhausted(WOOD, harvestOf({ target: null }))).toBe(true)
+    expect(isHarvestExhausted(STONE, harvestOf({ target: null }))).toBe(true)
+    expect(isHarvestExhausted(WOOD, harvestOf({ target: AT, targetAmount: 10 }))).toBe(false)
+    // 冬天湖面冻住时渔场也没有目标，但只是停捞，不算采空
+    expect(isHarvestExhausted(FISH, harvestOf({ target: null }))).toBe(false)
   })
 
   it('同一时刻重复结算：状态与世界原样交回同一份，暂停时不刷快照', () => {

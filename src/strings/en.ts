@@ -18,6 +18,7 @@ import type {
 } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { ResourceKind } from '@src/game/core/resources'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 
@@ -384,10 +385,17 @@ export const en = {
     deliveredAria: (name: string, amount: number) => `${name} delivered: ${amount}`,
   },
 
-  /** 伐木场采集：地块卡与头顶气泡 */
+  /** 伐木场采集：地块卡与场地头顶标记 */
   harvest: {
     /** 满仓图标的读屏名 */
     fullAria: 'Inventory full',
+    /** 采集范围里没得采了：按原料给一句（木 / 石不会再生，渔场会回补不走这条） */
+    noResource: {
+      wood: 'No trees',
+      stone: 'No stones',
+    } satisfies Partial<Record<ResourceKind, string>>,
+    /** 采空标记的读屏名 */
+    depletedAria: 'No resource left to harvest nearby',
     /** 「木头 +4」的读屏名，图标与数字拼不成句子 */
     gatheredAria: (name: string, amount: number) => `${name} +${amount}`,
   },

@@ -303,7 +303,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest"},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest"},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 
 ## `core/hex/delivery`

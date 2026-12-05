@@ -1756,6 +1756,19 @@ button {
   color: #71717a;
 }
 
+/* 采空：红泡里换成缺的资源图标，再压一道斜杠 */
+.home_full-depleted::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  content: '';
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
 /* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */
 .home_trade-menu {
   width: 380px;
