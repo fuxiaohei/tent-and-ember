@@ -35,9 +35,11 @@ import {
   calendarAt,
   clockAt,
   isWorkHour,
+  winterDaysLeftAt,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
+import { isFrozenSeason } from '@src/game/core/season'
 import {
   decodeLocalKey,
   localKey,
@@ -54,7 +56,10 @@ import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
+  dailyConsumptionOf,
   normalizeMealChoices,
+  winterConsumptionOf,
+  type DailyConsumption,
   type MealKind,
   type MealTally,
 } from '@src/game/core/consumption'
@@ -270,6 +275,16 @@ export interface MealView extends MealTally {
 }
 
 /** 世界快照：HUD / 场景只读这一份 */
+/** 小镇消耗预估：每天多少、过冬还要多少 */
+export interface TownView {
+  /** 当前季节一整天的消耗：口粮按份、木含维护与冬季柴火、石是维护 */
+  readonly daily: DailyConsumption
+  /** 从今天算起冬天还剩几天（不在冬天按整冬 5 天） */
+  readonly winterDays: number
+  /** 这些天按冬季速率算的过冬总量 */
+  readonly winter: DailyConsumption
+}
+
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
@@ -313,6 +328,8 @@ export interface WorldView {
   readonly meal: MealView
   /** 小镇只吃哪几种口粮：Town 面板按它勾选 */
   readonly mealChoices: readonly MealKind[]
+  /** 小镇消耗预估：Town 面板的 Consumption 块 */
+  readonly town: TownView
   /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
@@ -682,6 +699,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       }
       const clock = clockAt(time.seconds)
       const campSite = sites.find((site) => isCampBuilding(site.building))
+      const finishedBuildings = sites.filter(
+        (site) => stageAt(site, time.seconds) === 'finished',
+      ).length
+      const winterDays = winterDaysLeftAt(time.seconds)
+      const winterNow = isFrozenSeason(calendarAt(time.seconds).season)
       const derivedStore = storeViewOf(
         store,
         campSite?.coord ?? null,
@@ -824,6 +846,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         villagersOut: villagersOutAt(clock.hours),
         meal: consumption.last,
         mealChoices: mealPlan.choices,
+        town: {
+          daily: dailyConsumptionOf(villagers.length, finishedBuildings, winterNow),
+          winterDays,
+          winter: winterConsumptionOf(villagers.length, finishedBuildings, winterDays),
+        },
         experience: experienceViewOf(experience.state, experience.notices),
         campUpgrade: campUpgradeBlock(
           tiles,

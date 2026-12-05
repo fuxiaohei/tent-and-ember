@@ -2122,3 +2122,48 @@ describe('口粮选择', () => {
     expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
   })
 })
+
+
+describe('消耗预估', () => {
+  it('营地 + 4 人：每天与过冬的数字；再加一座建成建筑后木跟着涨', () => {
+    const { save } = campSave()
+    const spring = createGameWorld({ frame: GRID_FRAME, save })
+    expect(spring.view().town).toEqual({
+      daily: { meals: 8, wood: 1, stone: 1 },
+      winterDays: 5,
+      winter: { meals: 60, wood: 65, stone: 5 },
+    })
+
+    // 加一座建成的仓库：木 +1/天，石两座仍是 1
+    const probe = createGameWorld({ frame: GRID_FRAME, save })
+    const view = probe.view()
+    const camp = view.sites.find((site) => isCampBuilding(site.building))!.coord
+    const spot = view.grid.cells
+      .filter((cell) => buildBlock('warehouse', cell, view.tiles, view.sites) === null)
+      .sort((a, b) => hexDistance(a, camp) - hexDistance(b, camp))[0]!
+    const two = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        sites: [
+          ...save.sites,
+          { building: 'warehouse', coord: spot, startedAt: 0, workers: [], paused: false },
+        ],
+      },
+    })
+    expect(two.view().town.daily).toEqual({ meals: 8, wood: 2, stone: 1 })
+  })
+
+  it('冬天第三天：每天按冬季速率，过冬只剩 3 天', () => {
+    const { save } = campSave()
+    const winter = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...save, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
+    })
+    expect(winter.view().town).toEqual({
+      daily: { meals: 12, wood: 13, stone: 1 },
+      winterDays: 3,
+      winter: { meals: 36, wood: 39, stone: 3 },
+    })
+  })
+})

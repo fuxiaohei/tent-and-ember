@@ -4,7 +4,13 @@
  * 只产数据，不碰仓储；世界按这里算出的数量统一从营地与仓库扣。
  * 熏鱼 1 条折 `SMOKED_FISH_MEAL_VALUE` 份口粮：抽取权重与实际扣账都按这个价值。
  */
-import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
+import {
+  DAY_GAME_SECONDS,
+  SMOKED_FISH_MEAL_VALUE,
+  VILLAGER_FUEL_GAME_SECONDS,
+  VILLAGER_MEAL_GAME_SECONDS,
+  VILLAGER_WINTER_MEAL_GAME_SECONDS,
+} from '@src/game/core/balance'
 import type { ResourceStock } from '@src/game/core/resources'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 
@@ -171,4 +177,39 @@ export function consumeCycle(
 export function upkeepCostOf(buildings: number): Pick<ResourceStock, 'wood' | 'stone'> {
   const count = Math.max(0, Math.floor(buildings))
   return { wood: count, stone: Math.ceil(count / 2) }
+}
+
+/** 一整天的消耗：口粮按「份」算（1 份 = 1 食物 / 1 鱼），木含维护与冬季柴火 */
+export interface DailyConsumption {
+  readonly meals: number
+  readonly wood: number
+  readonly stone: number
+}
+
+/**
+ * 当前季节一整天的消耗：口粮按人头摊（平时 12h 一份、冬天 8h 一份），
+ * 木 = 维护 + 冬季柴火（每人 8h 一点），石 = 维护。人数 / 建筑数先向下取整。
+ */
+export function dailyConsumptionOf(
+  people: number,
+  buildings: number,
+  winter: boolean,
+): DailyConsumption {
+  const count = Math.max(0, Math.floor(people))
+  const upkeep = upkeepCostOf(buildings)
+  const mealSeconds = winter ? VILLAGER_WINTER_MEAL_GAME_SECONDS : VILLAGER_MEAL_GAME_SECONDS
+  const meals = count * (DAY_GAME_SECONDS / mealSeconds)
+  const fuel = winter ? count * (DAY_GAME_SECONDS / VILLAGER_FUEL_GAME_SECONDS) : 0
+  return { meals, wood: upkeep.wood + fuel, stone: upkeep.stone }
+}
+
+/** 过冬总量：`days` 天都按冬季速率算，0 天全 0 */
+export function winterConsumptionOf(
+  people: number,
+  buildings: number,
+  days: number,
+): DailyConsumption {
+  const daily = dailyConsumptionOf(people, buildings, true)
+  const span = Math.max(0, Math.floor(days))
+  return { meals: daily.meals * span, wood: daily.wood * span, stone: daily.stone * span }
 }

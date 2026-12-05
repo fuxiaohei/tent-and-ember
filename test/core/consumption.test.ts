@@ -3,6 +3,8 @@ import {
   DEFAULT_MEAL_KINDS,
   MEAL_KINDS,
   consumeCycle,
+  dailyConsumptionOf,
+  winterConsumptionOf,
   mealRng,
   normalizeMealChoices,
   pickMealKind,
@@ -191,5 +193,25 @@ describe('口粮选择', () => {
     expect(mixed.tally.smokedFish).toBeCloseTo(0.1)
     expect(mixed.tally.food).toBeCloseTo(0.7)
     expect(mixed.tally.unfed).toBe(0)
+  })
+})
+
+
+describe('每天与过冬的消耗预估', () => {
+  it('平时每天：口粮 2 份/人、木 1 点/座、石每两座 1 点', () => {
+    expect(dailyConsumptionOf(4, 3, false)).toEqual({ meals: 8, wood: 3, stone: 2 })
+    expect(dailyConsumptionOf(0, 0, false)).toEqual({ meals: 0, wood: 0, stone: 0 })
+    expect(dailyConsumptionOf(2, 1, false)).toEqual({ meals: 4, wood: 1, stone: 1 })
+  })
+
+  it('冬天每天：口粮 3 份/人，木里再加每人 3 点柴火', () => {
+    expect(dailyConsumptionOf(4, 3, true)).toEqual({ meals: 12, wood: 15, stone: 2 })
+    expect(dailyConsumptionOf(0, 2, true)).toEqual({ meals: 0, wood: 2, stone: 1 })
+  })
+
+  it('过冬总量 = 冬季每天 × 天数；0 天全 0', () => {
+    expect(winterConsumptionOf(4, 1, 5)).toEqual({ meals: 60, wood: 65, stone: 5 })
+    expect(winterConsumptionOf(4, 1, 0)).toEqual({ meals: 0, wood: 0, stone: 0 })
+    expect(winterConsumptionOf(2, 2, 3)).toEqual({ meals: 18, wood: 24, stone: 3 })
   })
 })

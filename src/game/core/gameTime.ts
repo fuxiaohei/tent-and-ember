@@ -10,7 +10,7 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
   type WorkHours,
 } from '@src/game/core/balance'
-import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
+import { SEASON_ORDER, isFrozenSeason, type SeasonKind } from '@src/game/core/season'
 
 /** 时钟展示步长：10 分钟 */
 export const CLOCK_STEP_SECONDS = 10 * 60
@@ -58,6 +58,13 @@ export function calendarAt(totalGameSeconds: number): GameCalendar {
     day: (dayIndex % DAYS_PER_SEASON) + 1,
     year: Math.floor(dayIndex / (DAYS_PER_SEASON * SEASON_ORDER.length)) + 1,
   }
+}
+
+/** 从今天算起冬天还剩几天（含今天）：不在冬天按整整一冬 */
+export function winterDaysLeftAt(totalGameSeconds: number): number {
+  const calendar = calendarAt(totalGameSeconds)
+  if (!isFrozenSeason(calendar.season)) return DAYS_PER_SEASON
+  return DAYS_PER_SEASON - calendar.day + 1
 }
 
 /** 游戏总秒数 → 当天的时钟读数（向下取到 10 分钟），跨天自动回绕 */

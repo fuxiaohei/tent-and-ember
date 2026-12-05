@@ -6,6 +6,7 @@
 import { For, Show, createEffect, onCleanup } from 'solid-js'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { formatResource, type ResourceStock } from '@src/game/core/resources'
+import type { TownView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconCheck, IconTent } from '@src/ui/icons'
@@ -17,10 +18,15 @@ export interface TownDockProps {
   readonly choices: readonly MealKind[]
   /** 三种口粮的当前库存 */
   readonly stock: ResourceStock
+  /** 每天 / 过冬的消耗预估 */
+  readonly town: TownView
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由调用方与按钮状态一起拦住 */
   readonly onToggle: (kind: MealKind) => void
 }
+
+/** 消耗表的三行：口粮读 `meals`，木石同名 */
+const CONSUMPTION_ROWS = ['food', 'wood', 'stone'] as const
 
 export function TownDock(props: TownDockProps) {
   // 面板开着时：Esc 收起（与 Trade Dock 同一套）
@@ -36,6 +42,10 @@ export function TownDock(props: TownDockProps) {
   const on = (kind: MealKind): boolean => props.choices.includes(kind)
   /** 已勾且只剩这一种：不许再关 */
   const locked = (kind: MealKind): boolean => on(kind) && props.choices.length === 1
+
+  /** 三行两列：口粮在 `meals` 里，木石同字段名 */
+  const amountOf = (row: (typeof CONSUMPTION_ROWS)[number], column: 'daily' | 'winter'): number =>
+    row === 'food' ? props.town[column].meals : props.town[column][row]
 
   return (
     <div class="home_build home_town-block">
@@ -78,6 +88,30 @@ export function TownDock(props: TownDockProps) {
             </div>
             <span class="home_town-hint">{strings.town.food.hint}</span>
             <span class="home_town-value">{strings.town.food.value}</span>
+            <div
+              class="home_town-consumption"
+              role="group"
+              aria-label={strings.town.consumption.label}
+            >
+              <div class="home_town-consumption-head">
+                <span>{strings.town.consumption.label}</span>
+                <span>{strings.town.consumption.day}</span>
+                <span>{strings.town.consumption.winter(props.town.winterDays)}</span>
+              </div>
+              <For each={CONSUMPTION_ROWS}>
+                {(row) => (
+                  <div class="home_town-consumption-row">
+                    <span>{strings.town.consumption.row[row]}</span>
+                    <span class="home_town-consumption-value">
+                      {formatResource(amountOf(row, 'daily'))}
+                    </span>
+                    <span class="home_town-consumption-value">
+                      {formatResource(amountOf(row, 'winter'))}
+                    </span>
+                  </div>
+                )}
+              </For>
+            </div>
           </div>
         </Show>
       </div>

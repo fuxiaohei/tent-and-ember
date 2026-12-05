@@ -1785,7 +1785,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 264px;
+  width: 300px;
   padding: 14px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
@@ -1880,6 +1880,43 @@ button {
 .home_town-value {
   font-size: 15px;
   color: #a1a1aa;
+}
+
+/* 消耗预估：三行（口粮 / 木 / 石）两列（每天 / 过冬总量） */
+.home_town-consumption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.home_town-consumption-head,
+.home_town-consumption-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 88px;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.home_town-consumption-head {
+  color: #a1a1aa;
+  text-align: right;
+}
+
+.home_town-consumption-head > span:first-child {
+  text-align: left;
+}
+
+.home_town-consumption-row {
+  color: #3f3f46;
+}
+
+.home_town-consumption-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */

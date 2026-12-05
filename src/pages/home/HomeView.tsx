@@ -61,10 +61,11 @@ import {
   type SceneStats,
   type StoreView,
   type TileSelection,
+  type TownView,
   type TradeView,
   type WorldView,
 } from '@src/game/driver'
-import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
+import { DAYS_PER_SEASON, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import {
   readMusicEnabled,
   readSfxEnabled,
@@ -223,6 +224,12 @@ export function HomeView(props: HomeViewProps) {
   let tradeSignature = ''
   /** 小镇只吃哪几种口粮：Town 面板按它勾选，改完下一帧从世界快照回来 */
   const [mealChoices, setMealChoices] = createSignal<readonly MealKind[]>(DEFAULT_MEAL_KINDS)
+  /** 小镇消耗预估：人数 / 建筑 / 季节一变就换 */
+  const [town, setTown] = createSignal<TownView>({
+    daily: { meals: 0, wood: 0, stone: 0 },
+    winterDays: DAYS_PER_SEASON,
+    winter: { meals: 0, wood: 0, stone: 0 },
+  })
   /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock 互斥，同一时刻只开一个 */
   const [openDock, setOpenDock] = createSignal<'town' | 'build' | 'trade' | null>(null)
   const query = new URLSearchParams(window.location.search)
@@ -620,6 +627,21 @@ export function HomeView(props: HomeViewProps) {
     if (!same) setMealChoices(next)
   }
 
+  /** 消耗预估变了才换（人数 / 建成建筑 / 季节都会影响它） */
+  const syncTown = (view: WorldView): void => {
+    const next = view.town
+    const current = town()
+    const same =
+      next.winterDays === current.winterDays &&
+      next.daily.meals === current.daily.meals &&
+      next.daily.wood === current.daily.wood &&
+      next.daily.stone === current.daily.stone &&
+      next.winter.meals === current.winter.meals &&
+      next.winter.wood === current.winter.wood &&
+      next.winter.stone === current.winter.stone
+    if (!same) setTown(next)
+  }
+
   /** 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空 */
   const syncBubbleAnchor = (): void => {
     const open = bubble()
@@ -639,6 +661,7 @@ export function HomeView(props: HomeViewProps) {
     syncSites(view)
     syncTrade(view)
     syncMealChoices(view)
+    syncTown(view)
     syncBubbleAnchor()
   }
 
@@ -666,6 +689,7 @@ export function HomeView(props: HomeViewProps) {
     setTrends(initial.resourceTrends)
     setExperience(initial.experience)
     setMealChoices(initial.mealChoices)
+    setTown(initial.town)
     audio = createAudioEngine({
       seed: entrySave?.seed ?? props.seed,
       musicEnabled: musicOn(),
@@ -870,6 +894,7 @@ export function HomeView(props: HomeViewProps) {
               open={openDock() === 'town'}
               choices={mealChoices()}
               stock={stock()}
+              town={town()}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
               onOpen={(open) => {
                 if (open) cancelPlacing()

@@ -306,6 +306,17 @@ export const en = {
       /** 只剩一种时取消最后一种的提示 */
       atLeastOne: 'Keep at least one food',
     },
+    /** 消耗预估块 */
+    consumption: {
+      /** 块标题 */
+      label: 'Consumption',
+      /** 每天那一列 */
+      day: 'Day',
+      /** 过冬那一列，带剩余天数 */
+      winter: (days: number) => `Winter · ${days}d`,
+      /** 三行的名字 */
+      row: { food: 'Food', wood: 'Wood', stone: 'Stone' },
+    },
   },
 
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */

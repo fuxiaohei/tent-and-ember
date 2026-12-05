@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS, START_GAME_SECONDS } from '@src/game/core/balance'
-import { advanceGameSeconds, calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
+import {
+  advanceGameSeconds,
+  calendarAt,
+  clockAt,
+  isWorkHour,
+  winterDaysLeftAt,
+  workSecondsBetween,
+} from '@src/game/core/gameTime'
 
 describe('游戏时间', () => {
   it('1× 现实 1 秒推进 10 游戏分钟，2× / 4× 按倍率翻倍', () => {
@@ -35,6 +42,16 @@ describe('游戏时间', () => {
     expect(calendarAt(Number.NaN)).toEqual({ season: 'spring', day: 1, year: 1 })
     expect(calendarAt(-1)).toEqual({ season: 'spring', day: 1, year: 1 })
   })
+  it('过冬还剩几天：不在冬天按整冬 5 天，冬天按含今天的剩余天数', () => {
+    const day = DAY_GAME_SECONDS
+    // 春 / 夏 / 秋的任何时刻都还没过冬
+    expect([0, 4 * day, 10 * day, 14 * day + 3600].map(winterDaysLeftAt)).toEqual([5, 5, 5, 5])
+    // 冬天第 1 / 3 / 5 天：含今天分别剩 5 / 3 / 1 天
+    expect(winterDaysLeftAt(15 * day + START_GAME_SECONDS)).toBe(5)
+    expect(winterDaysLeftAt(17 * day + START_GAME_SECONDS)).toBe(3)
+    expect(winterDaysLeftAt(20 * day - 1)).toBe(1)
+  })
+
   it('工作时段：08~18 与跨零点 20~4 的上班判定、时段内秒数都按每天两段算', () => {
     const day = { start: 8, end: 18 }
     expect([7.9, 8, 17.9, 18, 0].map((hours) => isWorkHour(hours, day))).toEqual([
