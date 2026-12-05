@@ -299,11 +299,13 @@ export const en = {
     add: 'Add a lot',
     remove: 'Remove a lot',
     total: (coins: number) => `+${coins} coins`,
-    /** 卖单下面的科技占位：只展示，不购买 */
+    /** 卖单下面的科技：Taxation 可买，另两张占位 */
     tech: {
       label: 'Technologies',
       soon: 'Soon',
-      aria: 'Technologies — coming soon',
+      /** 可买卡上的行动字样 */
+      buy: 'Buy',
+      aria: 'Technologies',
       name: {
         'tree-planting': 'Tree planting',
         corn: 'Corn',
@@ -312,8 +314,10 @@ export const en = {
       blurb: {
         'tree-planting': 'Lumber camps can replant trees',
         corn: 'Plantations can grow corn',
-        tax: 'Collect taxes from your town',
+        tax: '2 coins a day per 5 citizens',
       } satisfies Record<TechId, string>,
+      /** 可买卡的读屏名 */
+      buyAria: (name: string, coins: number) => `Buy ${name} for ${coins} coins`,
     },
   },
 

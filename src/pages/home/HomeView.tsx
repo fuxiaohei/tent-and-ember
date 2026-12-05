@@ -209,7 +209,11 @@ export function HomeView(props: HomeViewProps) {
   /** 满仓的场子：每座一枚图标 */
   const [headMarkers, setHeadMarkers] = createSignal<readonly HeadMarker[]>([])
   /** 交易：锁因与本次来访的可卖清单（签名变了才换，避免每帧重建行） */
-  const [trade, setTrade] = createSignal<TradeView>({ reason: 'no-caravan', offer: [] })
+  const [trade, setTrade] = createSignal<TradeView>({
+    reason: 'no-caravan',
+    offer: [],
+    tech: { taxOwned: false },
+  })
   let tradeSignature = ''
   /** 底部哪一颗钮的弹层开着：建造菜单与 Trade Dock 互斥，同一时刻只开一个 */
   const [openDock, setOpenDock] = createSignal<'build' | 'trade' | null>(null)
@@ -585,6 +589,7 @@ export function HomeView(props: HomeViewProps) {
     const next = view.trade
     const signature = [
       next.reason ?? 'ok',
+      next.tech.taxOwned ? 'tax' : '',
       ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
     ].join('|')
     if (signature === tradeSignature) return
@@ -850,12 +855,14 @@ export function HomeView(props: HomeViewProps) {
               reason={trade().reason}
               offer={trade().offer}
               stock={stock()}
+              tech={trade().tech}
               open={openDock() === 'trade'}
               onOpen={(open) => {
                 if (open) cancelPlacing()
                 setOpenDock(open ? 'trade' : null)
               }}
               onTrade={(request) => driver?.trade(request)}
+              onBuyTech={(tech) => driver?.buyTech(tech)}
             />
           </Show>
         </div>

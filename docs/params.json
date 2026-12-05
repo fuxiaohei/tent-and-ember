@@ -140,6 +140,9 @@
           ]
         }
       ],
+      "TAX_PEOPLE_PER_GROUP": 5,
+      "TAX_COINS_PER_GROUP": 2,
+      "TAX_SETTLE_HOUR": 12,
       "GRID_COLS": 32,
       "GRID_ROWS": 40,
       "DEFAULT_MAP_SEED": 20261113,

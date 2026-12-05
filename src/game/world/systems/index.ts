@@ -14,6 +14,7 @@ import {
 } from '@src/game/world/systems/production'
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
 import { consumeResources } from '@src/game/world/systems/consumption'
+import { buyTech, settleTax } from '@src/game/world/systems/tax'
 
 export const gameSchedule = schedule(
   advanceTime,
@@ -23,6 +24,7 @@ export const gameSchedule = schedule(
   setSitePause,
   upgradeCamp,
   tradeResources,
+  buyTech,
   growPopulation,
   assignJobs,
   growPlantations,
@@ -31,4 +33,5 @@ export const gameSchedule = schedule(
   registerWarehouses,
   deliverResources,
   consumeResources,
+  settleTax,
 )

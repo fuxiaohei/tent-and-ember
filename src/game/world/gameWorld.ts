@@ -109,6 +109,7 @@ import {
   Sawmills,
   Sites,
   Storage,
+  Tax,
   Tiles,
   Time,
   Villagers,
@@ -200,12 +201,19 @@ export interface TradeOfferView {
   readonly max: number
 }
 
+/** 科技：买下 Taxation 后整个科技区收起 */
+export interface TechView {
+  readonly taxOwned: boolean
+}
+
 /** 交易的读值：能不能卖 + 本次来访的可卖清单 */
 export interface TradeView {
   /** 锁因：`null` = 可成交（商队歇脚 ~ 起身离开，与金币 bubble 同一段） */
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的清单：dock 打开就有几行 */
   readonly offer: readonly TradeOfferView[]
+  /** Trade Dock 下方的科技 */
+  readonly tech: TechView
 }
 
 /** 场景要画的一座建筑：在哪一格、画到哪一步 */
@@ -424,6 +432,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         } satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
+      // 税收是后加的：旧档没有它，按未解锁读
+      [Tax, saved?.tax ?? null],
       // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
       [Experience, {
         state:
@@ -532,6 +542,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     carts: required(Carts),
     consumption: required(Consumption),
     experience: required(Experience).state,
+    tax: required(Tax),
     caravanPost: required(CaravanPost),
     caravanTrip: required(Caravan),
     villagers: required(Villagers),
@@ -556,6 +567,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const store = required(Storage)
       const consumption = required(Consumption)
       const experience = required(Experience)
+      const tax = required(Tax)
       const carts = required(Carts)
       const post = required(CaravanPost)
       const caravanState = required(Caravan)
@@ -575,6 +587,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         store,
         consumption,
         experience,
+        tax,
         carts,
         post,
         caravanState,
@@ -642,6 +655,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
                 ? 'no-caravan'
                 : null,
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
+          tech: { taxOwned: tax !== null },
         },
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)

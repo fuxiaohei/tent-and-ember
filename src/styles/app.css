@@ -1794,8 +1794,6 @@ button {
 .home_trade-tech-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding: 0 6px 6px;
   color: #3f3f46;
   font-size: 15px;
@@ -1805,7 +1803,9 @@ button {
 
 .home_trade-tech-soon {
   color: #a1a1aa;
+  font-size: 15px;
   font-weight: 500;
+  line-height: 1;
 }
 
 .home_trade-tech-items {
@@ -1824,6 +1824,32 @@ button {
   padding: 10px 12px 12px;
   border-radius: 12px;
   text-align: center;
+}
+
+.home_trade-tech-buy-label {
+  color: #52525b;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home_trade-tech-buy {
+  border: 1px solid transparent;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.home_trade-tech-buy:not(:disabled):hover {
+  border-color: #d4d4d8;
+  background: #ffffff;
+}
+
+.home_trade-tech-buy:disabled {
+  cursor: default;
 }
 
 .home_trade-tech-icon {

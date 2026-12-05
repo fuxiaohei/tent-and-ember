@@ -18,6 +18,7 @@ import type {
   ConsumptionState,
   SawmillWork,
   StoreState,
+  TaxState,
 } from '@src/game/world/schema'
 
 export interface GameSave {
@@ -57,6 +58,8 @@ export interface GameSave {
   readonly consumption: ConsumptionState
   /** 经验：旧档没有这个字段，按初始态读 */
   readonly experience?: ExperienceState
+  /** 税收状态：`null` / 缺字段都是还没买，旧档按未解锁读 */
+  readonly tax?: TaxState | null
   /** 居民 */
   readonly villagers: readonly Villager[]
 }
@@ -133,6 +136,9 @@ function isGameSave(data: unknown): data is GameSave {
   }
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
+        (data.tax === undefined ||
+          data.tax === null ||
+          (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&
         isCaravanPostValue(data.caravanPost) &&
         (data.caravanTrip === undefined ||
           data.caravanTrip === null ||

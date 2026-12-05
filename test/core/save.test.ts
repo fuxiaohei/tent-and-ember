@@ -28,6 +28,19 @@ function fixtureSave(): GameSave {
   }
 }
 
+describe('存档里的税收', () => {
+  it('tax 可缺省 / 为 null，lastTaxAt 不是数字就当坏档', () => {
+    const save = fixtureSave()
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    expect({
+      missing: parseSave(serializeSave(save)) !== null,
+      nulled: parseSave(serializeSave({ ...save, tax: null }))?.tax,
+      kept: parseSave(serializeSave({ ...save, tax: { lastTaxAt: 43200 } }))?.tax,
+      broken: parseSave(broken({ tax: { lastTaxAt: 'noon' } })),
+    }).toEqual({ missing: true, nulled: null, kept: { lastTaxAt: 43200 }, broken: null })
+  })
+})
+
 describe('存档格式', () => {
   it('?load= 只认 manual / auto,别的值与空值当没传', () => {
     expect(parseLoadSlot('manual')).toBe('manual')

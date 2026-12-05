@@ -111,9 +111,9 @@ export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> 
 /** 营地升级给的闲人人口 */
 export const CAMP_UPGRADE_POP = 4
 
-// —— 科技（占位） ——
+// —— 科技 ——
 
-/** 一张科技卡：本版只展示费用，不参与购买 / 解锁 */
+/** 一张科技卡：id 与买下的费用 */
 export interface TechSpec {
   readonly id: string
   readonly cost: readonly ResourceCost[]
@@ -142,6 +142,11 @@ export const TECH_SPECS = [
 ] as const satisfies readonly TechSpec[]
 
 export type TechId = (typeof TECH_SPECS)[number]['id']
+
+/** 税收：每 5 人每天 2 金币，12:00 结算 */
+export const TAX_PEOPLE_PER_GROUP = 5
+export const TAX_COINS_PER_GROUP = 2
+export const TAX_SETTLE_HOUR = 12
 
 // —— 地块 ——
 

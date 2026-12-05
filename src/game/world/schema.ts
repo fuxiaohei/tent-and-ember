@@ -4,6 +4,7 @@
  * 命名统一 `Game/` 前缀 —— ECS 库按 id 全局唯一，前缀就是命名空间。
  */
 import { Resource, Service } from '@src/ecs'
+import type { TechId } from '@src/game/core/balance'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TradeRequest } from '@src/game/core/trade'
@@ -107,6 +108,13 @@ export interface ConsumptionState {
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
 
+/** 税收状态：买下 Taxation 才有；`lastTaxAt` 是上一次结算的正午 */
+export interface TaxState {
+  readonly lastTaxAt: number
+}
+
+export const Tax = Resource<TaxState | null>()('Game/Tax')
+
 /** 经验：涨跌状态 + 变动队列，每日凌晨 4 点与断粮 / 欠费的小时扣都写它；队列瞬时不入档 */
 export const Experience = Resource<ExperienceRuntime>()('Game/Experience')
 
@@ -141,6 +149,8 @@ export interface HostInputState {
   upgradeCamp?: boolean
   /** 这一帧要成交的整单；消费后清空 */
   trade?: TradeRequest
+  /** 这一帧要买的科技；消费后清空 */
+  buyTech?: TechId
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

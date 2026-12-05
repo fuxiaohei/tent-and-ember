@@ -22,7 +22,8 @@ import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS, SAWMILL_RAW_CAPACITY } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { TradeRequest } from '@src/game/core/trade'
-export type { TradeOfferView, TradeView } from '@src/game/world/gameWorld'
+export type { TechView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
+import type { TechId } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
@@ -207,6 +208,8 @@ export interface GameDriver {
   upgradeCamp(): void
   /** 成交一整单资源换金币：合法性在世界里再判一遍，不满足当没点 */
   trade(request: TradeRequest): void
+  /** 买一项科技：金币不够 / 已买过在世界里再判一遍，不满足当没点 */
+  buyTech(tech: TechId): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -517,6 +520,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.trade = request
   }
 
+  const buyTech = (tech: TechId): void => {
+    world.input.buyTech = tech
+  }
+
   const setPlacing = (building: PlaceableBuilding | null): void => {
     placing = building
     scene?.setBuildMode(building === null ? null : buildModeOf(building))
@@ -689,6 +696,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setSitePaused,
     upgradeCamp,
     trade,
+    buyTech,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

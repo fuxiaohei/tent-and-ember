@@ -1,16 +1,18 @@
 /**
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
- * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是只读的科技占位。
+ * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是科技区，
+ * Taxation 卖掉一笔金币就能买下，另两张仍是占位。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
 import { TECH_SPECS, type TechId } from '@src/game/core/balance'
 import {
+  canAfford,
   formatResource,
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
-import type { TradeOfferView, TradeRequest } from '@src/game/driver'
+import type { TechView, TradeOfferView, TradeRequest } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { IconCoin, IconCorn, IconLock, IconSprout, type IconProps } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
@@ -31,8 +33,11 @@ export interface TradeDockProps {
   readonly stock: ResourceStock
   /** dock 开没开：与 Build 菜单互斥，同一时刻只开一个（状态归 `HomeView`） */
   readonly open: boolean
+  /** Trade Dock 下方的科技：买下 Taxation 后整区收起 */
+  readonly tech: TechView
   readonly onOpen: (open: boolean) => void
   readonly onTrade: (request: TradeRequest) => void
+  readonly onBuyTech: (tech: TechId) => void
 }
 
 export function TradeDock(props: TradeDockProps) {
@@ -176,21 +181,18 @@ export function TradeDock(props: TradeDockProps) {
               {strings.trade.title}
             </button>
           </div>
-          <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
-            <div class="home_trade-tech-head" aria-hidden="true">
-              <span>{strings.trade.tech.label}</span>
-              <span class="home_trade-tech-soon">{strings.trade.tech.soon}</span>
-            </div>
-            <div class="home_trade-tech-items">
-              <For each={TECH_SPECS}>
-                {(tech, index) => {
-                  const Icon = TECH_ICONS[tech.id]
-                  return (
-                    <>
-                      <Show when={index() > 0}>
-                        <span class="home_build-divider" aria-hidden="true" />
-                      </Show>
-                      <article class="home_trade-tech-item">
+          <Show when={!props.tech.taxOwned}>
+            <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
+              <div class="home_trade-tech-head" aria-hidden="true">
+                <span>{strings.trade.tech.label}</span>
+              </div>
+              <div class="home_trade-tech-items">
+                <For each={TECH_SPECS}>
+                  {(tech, index) => {
+                    const Icon = TECH_ICONS[tech.id]
+                    const coins = tech.cost.find((cost) => cost.kind === 'coin')?.amount ?? 0
+                    const body = () => (
+                      <>
                         <span class="home_build-icon home_trade-tech-icon">
                           <Icon size={44} />
                         </span>
@@ -201,6 +203,17 @@ export function TradeDock(props: TradeDockProps) {
                           {strings.trade.tech.blurb[tech.id]}
                         </span>
                         <span class="home_trade-tech-costs">
+                          <span
+                            class={
+                              tech.id === 'tax'
+                                ? 'home_trade-tech-buy-label'
+                                : 'home_trade-tech-soon'
+                            }
+                          >
+                            {tech.id === 'tax'
+                              ? strings.trade.tech.buy
+                              : strings.trade.tech.soon}
+                          </span>
                           <For each={tech.cost}>
                             {(cost) => {
                               const label = strings.build.costAria(
@@ -220,13 +233,39 @@ export function TradeDock(props: TradeDockProps) {
                             }}
                           </For>
                         </span>
-                      </article>
+                      </>
+                    )
+                    return (
+                      <>
+                        <Show when={index() > 0}>
+                          <span class="home_build-divider" aria-hidden="true" />
+                        </Show>
+                      <Show
+                        when={tech.id === 'tax'}
+                        fallback={
+                          <article class="home_trade-tech-item">{body()}</article>
+                        }
+                      >
+                        <button
+                          type="button"
+                          class="home_trade-tech-item home_trade-tech-buy"
+                          aria-label={strings.trade.tech.buyAria(
+                            strings.trade.tech.name.tax,
+                            coins,
+                          )}
+                          disabled={!canAfford(props.stock, tech.cost)}
+                          onClick={() => props.onBuyTech('tax')}
+                        >
+                          {body()}
+                        </button>
+                      </Show>
                     </>
                   )
                 }}
               </For>
             </div>
           </section>
+          </Show>
         </div>
         </Show>
       </div>
