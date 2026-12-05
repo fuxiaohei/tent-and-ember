@@ -20,7 +20,6 @@ export type VoiceId =
   | 'wood'
   | 'triangle'
   | 'bell'
-  | 'chime'
 
 export type SectionRole = 'intro' | 'a' | 'b' | 'c' | 'outro'
 

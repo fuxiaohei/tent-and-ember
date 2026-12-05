@@ -43,11 +43,11 @@ describe('界面音效映射', () => {
     expect(shouldPlayCue(1, 0.875, SELECT_COOLDOWN_MS)).toBe(true)
   })
 
-  it('头像铃用玻璃音乐盒，异常与 toast 保持原音色', () => {
-    expect(UI_NOTES['notice-good'].map((note) => note.voice)).toEqual(['chime', 'chime'])
-    expect(UI_NOTES['notice-warn'][0]!.voice).toBe('wood')
-    expect(UI_NOTES['notice-bad'][0]!.voice).toBe('bass')
-    expect(UI_NOTES.toast[0]!.voice).toBe('vibes')
+  it('提示改成木叩 / 低音三连，不再是铃声', () => {
+    expect(UI_NOTES['notice-good'].map((note) => note.voice)).toEqual(['wood', 'wood', 'wood'])
+    expect(UI_NOTES['notice-warn'].map((note) => note.voice)).toEqual(['wood', 'wood', 'wood'])
+    expect(UI_NOTES['notice-bad'].filter((note) => note.voice === 'bass')).toHaveLength(3)
+    expect(UI_NOTES.toast.map((note) => note.voice)).toEqual(['marimba', 'marimba', 'marimba'])
   })
 })
 

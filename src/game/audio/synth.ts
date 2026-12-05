@@ -130,22 +130,6 @@ const VOICES: Record<VoiceId, VoiceSpec> = {
     gain: 0.25,
     wet: 0.5,
   },
-  chime: {
-    kind: 'tone',
-    wave: 'sine',
-    partials: [
-      { ratio: 1, gain: 1 },
-      { ratio: 2.76, gain: 0.16 },
-      { ratio: 5.4, gain: 0.06 },
-    ],
-    attack: 0.002,
-    decay: 0.3,
-    release: 0.08,
-    sustain: 0.02,
-    filter: 6500,
-    gain: 0.26,
-    wet: 0,
-  },
   pad: {
     kind: 'tone',
     wave: 'triangle',

@@ -30,21 +30,25 @@ interface SfxNote {
 
 export const UI_NOTES: Record<UiCue, readonly SfxNote[]> = {
   'notice-good': [
-    { voice: 'chime', midi: 81, at: 0, duration: 0.14, velocity: 0.24 },
-    { voice: 'chime', midi: 86, at: 0.075, duration: 0.14, velocity: 0.18 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.28 },
+    { voice: 'wood', midi: 0, at: 0.07, duration: 0.045, velocity: 0.22 },
+    { voice: 'wood', midi: 0, at: 0.14, duration: 0.05, velocity: 0.17 },
   ],
   'notice-warn': [
-    { voice: 'wood', midi: 0, at: 0, duration: 0.06, velocity: 0.55 },
-    { voice: 'wood', midi: 0, at: 0.09, duration: 0.06, velocity: 0.45 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.06, velocity: 0.5 },
+    { voice: 'wood', midi: 0, at: 0.085, duration: 0.06, velocity: 0.4 },
+    { voice: 'wood', midi: 0, at: 0.17, duration: 0.06, velocity: 0.3 },
   ],
   'notice-bad': [
     { voice: 'bass', midi: 50, at: 0, duration: 0.12, velocity: 0.4 },
-    { voice: 'bass', midi: 53, at: 0.06, duration: 0.12, velocity: 0.32 },
-    { voice: 'wood', midi: 0, at: 0.02, duration: 0.05, velocity: 0.2 },
+    { voice: 'bass', midi: 50, at: 0.08, duration: 0.12, velocity: 0.34 },
+    { voice: 'bass', midi: 50, at: 0.16, duration: 0.12, velocity: 0.28 },
+    { voice: 'wood', midi: 0, at: 0.02, duration: 0.05, velocity: 0.18 },
   ],
   toast: [
-    { voice: 'vibes', midi: 76, at: 0, duration: 0.2, velocity: 0.3 },
-    { voice: 'vibes', midi: 79, at: 0.08, duration: 0.2, velocity: 0.25 },
+    { voice: 'marimba', midi: 62, at: 0, duration: 0.1, velocity: 0.44 },
+    { voice: 'marimba', midi: 62, at: 0.09, duration: 0.1, velocity: 0.38 },
+    { voice: 'marimba', midi: 62, at: 0.18, duration: 0.1, velocity: 0.32 },
   ],
 }
 
