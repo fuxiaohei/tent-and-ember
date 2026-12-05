@@ -19,7 +19,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
-import { DAY_GAME_SECONDS, SAWMILL_RAW_CAPACITY } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { TradeRequest } from '@src/game/core/trade'
 export type { TechView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
@@ -96,8 +96,8 @@ export interface TileSelection {
     readonly exhausted?: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
-    /** 锯木厂才有：原料仓的木头 */
-    readonly raw?: { readonly stored: number; readonly capacity: number }
+    /** 锯木厂 / 熏鱼坊才有：原料仓各条（锯木厂一条木头，熏鱼坊木头 + 鱼） */
+    readonly raws?: readonly { readonly kind: ResourceKind; readonly stored: number; readonly capacity: number }[]
   }
   /** 这一格是莓果田：作物、哪一茬、长到熟的进度、还剩多少 */
   readonly field?: {
@@ -345,15 +345,15 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             full: site.farm.full,
           },
         }),
-    ...(site?.mill === undefined
+    ...(site?.process === undefined
       ? {}
       : {
           inventory: {
-            resource: 'plank' as const,
-            stored: site.mill.stored,
-            capacity: site.mill.capacity,
-            full: site.mill.full,
-            raw: { stored: site.mill.raw, capacity: SAWMILL_RAW_CAPACITY },
+            resource: site.process.product,
+            stored: site.process.stored,
+            capacity: site.process.capacity,
+            full: site.process.full,
+            raws: site.process.raws,
           },
         }),
     ...(store === undefined
@@ -447,7 +447,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
             : `${tile.field.stage}:${Math.round(tile.field.progress * 100)}:${tile.field.remaining}:${tile.field.harvesting ? 1 : 0}`,
           tile.inventory?.stored ?? -1,
           tile.inventory?.exhausted ?? false,
-          tile.inventory?.raw?.stored ?? -1,
+          // 原料仓每条都进签名：锯木厂一条、熏鱼坊两条
+          tile.inventory?.raws?.map((raw) => `${raw.kind}:${raw.stored}`).join(',') ?? '',
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
           tile.pause?.paused ?? '',

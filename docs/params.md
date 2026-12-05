@@ -84,6 +84,11 @@
 | `SAWMILL_RAW_CAPACITY` | `20` |
 | `SAWMILL_FETCH_AT` | `10` |
 | `SAWMILL_FETCH_AMOUNT` | `10` |
+| `SMOKEHOUSE_PROCESS_GAME_SECONDS_WORK` | `10800` |
+| `SMOKEHOUSE_PROCESS_GAME_SECONDS_IDLE` | `21600` |
+| `SMOKEHOUSE_RAW_CAPACITY` | `20` |
+| `SMOKEHOUSE_FETCH_AT` | `10` |
+| `SMOKEHOUSE_FETCH_AMOUNT` | `10` |
 | `CART_LOAD` | `10` |
 | `CART_DEPART_JITTER` | `2` |
 
@@ -163,7 +168,7 @@
 | 参数 | 值 |
 | --- | --- |
 | `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","timber-camp","sawmill","quarry","fishery","warehouse","market","smokehouse","plantation","residence"]` |
-| `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","fishery","plantation","sawmill"]` |
+| `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","fishery","plantation","sawmill","smokehouse"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 

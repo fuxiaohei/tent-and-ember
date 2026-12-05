@@ -325,6 +325,11 @@
       "SAWMILL_RAW_CAPACITY": 20,
       "SAWMILL_FETCH_AT": 10,
       "SAWMILL_FETCH_AMOUNT": 10,
+      "SMOKEHOUSE_PROCESS_GAME_SECONDS_WORK": 10800,
+      "SMOKEHOUSE_PROCESS_GAME_SECONDS_IDLE": 21600,
+      "SMOKEHOUSE_RAW_CAPACITY": 20,
+      "SMOKEHOUSE_FETCH_AT": 10,
+      "SMOKEHOUSE_FETCH_AMOUNT": 10,
       "CART_LOAD": 10,
       "CART_DEPART_JITTER": 2
     },
@@ -527,7 +532,8 @@
         "quarry",
         "fishery",
         "plantation",
-        "sawmill"
+        "sawmill",
+        "smokehouse"
       ],
       "SITE_STAGES": [
         "foundation",

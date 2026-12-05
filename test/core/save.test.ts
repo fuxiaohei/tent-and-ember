@@ -21,6 +21,7 @@ function fixtureSave(): GameSave {
     roads: [],
     harvests: [],
     plantations: [],
+    smokehouses: [{ coord: { col: 1, row: 2 }, rawWood: 3, rawFish: 4, stored: 5, progress: 0.25, lastAt: 120 }],
     storage: { camp: EMPTY_RESOURCES, warehouses: [], past: EMPTY_RESOURCES, sampledAt: 0, trends: FLAT_TRENDS },
     carts: [],
     consumption: { lastMealAt: 0, last: { at: 0, food: 0, fish: 0, wood: 0, unfed: 0, cold: 0 } },
@@ -59,6 +60,18 @@ describe('存档里的植树', () => {
       array: parseSave(serializeSave({ ...save, plantings: [] }))?.plantings,
       bad: parseSave(broken({ plantings: 'none' })),
     }).toEqual({ missing: true, array: [], bad: null })
+  })
+})
+
+describe('存档里的熏鱼坊', () => {
+  it('smokehouses 可缺省，必须是数组；坏值当坏档', () => {
+    const save = fixtureSave()
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    expect({
+      missing: parseSave(serializeSave({ ...save, smokehouses: undefined })) !== null,
+      kept: parseSave(serializeSave(save))?.smokehouses,
+      bad: parseSave(broken({ smokehouses: 'none' })),
+    }).toEqual({ missing: true, kept: save.smokehouses, bad: null })
   })
 })
 

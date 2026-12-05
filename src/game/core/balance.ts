@@ -393,9 +393,26 @@ export const SAWMILL_FETCH_AT = 10
 /** 一次搬多少木头；来源仓储的余额必须超过它才搬 */
 export const SAWMILL_FETCH_AMOUNT = 10
 
+// —— 熏鱼坊加工 ——
+
+/** 工作时段里熏 1 条熏鱼要多少游戏秒：3 游戏小时，每条吃 1 鱼 + 1 木头 */
+export const SMOKEHOUSE_PROCESS_GAME_SECONDS_WORK = 3 * 60 * 60
+
+/** 非工作时段里熏 1 条熏鱼要多少游戏秒：6 游戏小时 */
+export const SMOKEHOUSE_PROCESS_GAME_SECONDS_IDLE = 6 * 60 * 60
+
+/** 原料仓上限（木头 / 鱼各一份）：与产品仓分开记账 */
+export const SMOKEHOUSE_RAW_CAPACITY = 20
+
+/** 某种原料低于这么多就去仓储搬一批 */
+export const SMOKEHOUSE_FETCH_AT = 10
+
+/** 一次搬多少该原料；来源仓储的余额必须超过它才搬 */
+export const SMOKEHOUSE_FETCH_AMOUNT = 10
+
 // —— 上交 ——
 
-/** 一车装多少点：场子存够这么多就派车送去仓储（四座生产建筑共用） */
+/** 一车装多少点：场子存够这么多就派车送去仓储（各生产建筑共用） */
 export const CART_LOAD = 10
 
 /** 发车门槛的抖动：门槛在 CART_LOAD..CART_LOAD+2 里随机挑，一车仍装 CART_LOAD */

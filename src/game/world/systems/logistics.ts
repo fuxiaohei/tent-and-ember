@@ -38,6 +38,7 @@ import {
   Roads,
   Sawmills,
   Sites,
+  Smokehouses,
   Storage,
   Tiles,
   Time,
@@ -89,6 +90,7 @@ export const deliverResources = System(
       harvests: writeResource(Harvests),
       plantations: writeResource(Plantations),
       sawmills: writeResource(Sawmills),
+      smokehouses: writeResource(Smokehouses),
       carts: writeResource(Carts),
       storage: writeResource(Storage),
       roads: readResource(Roads),
@@ -104,6 +106,7 @@ export const deliverResources = System(
     const harvests = resources.harvests.get()
     const farms = resources.plantations.get()
     const mills = resources.sawmills.get()
+    const shops = resources.smokehouses.get()
     const carts = resources.carts.get()
     const campSite = sites.find((site) => isCampBuilding(site.building))
     let camp = store.camp
@@ -117,7 +120,7 @@ export const deliverResources = System(
       warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
     /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
     const held = (): ResourceStock =>
-      totalHeldResources(aggregate(), sites, harvests, farms, mills, carts)
+      totalHeldResources(aggregate(), sites, harvests, farms, mills, shops, carts)
     // 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
     if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
       const current = held()
@@ -154,6 +157,7 @@ export const deliverResources = System(
     let nextHarvests = harvests
     let nextFarms = farms
     let nextMills = mills
+    let nextShops = shops
     let nextCarts: CartTrip[] = []
     let cartsChanged = false
     for (const trip of carts) {
@@ -176,6 +180,11 @@ export const deliverResources = System(
             sameCoord(mill.coord, trip.camp)
               ? { ...mill, stored: mill.stored + leftover }
               : mill,
+          )
+          nextShops = nextShops.map((shop) =>
+            sameCoord(shop.coord, trip.camp)
+              ? { ...shop, stored: shop.stored + leftover }
+              : shop,
           )
         }
         settled = { ...trip, delivered: true }
@@ -252,6 +261,18 @@ export const deliverResources = System(
           from: accessTileOf(mill.coord, 'sawmill', tiles),
         })
       }
+      for (const shop of nextShops) {
+        const site = sites.find((entry) => sameCoord(entry.coord, shop.coord))
+        if (site === undefined || site.paused || site.workers.length === 0) continue
+        if (!isWorkHour(hours, workHoursOf(site.building))) continue
+        if (shop.stored < (shop.sendAt ?? CART_LOAD)) continue
+        if (nextCarts.some((trip) => sameCoord(trip.camp, shop.coord))) continue
+        candidates.push({
+          camp: shop.coord,
+          kind: 'smoked-fish',
+          from: accessTileOf(shop.coord, 'smokehouse', tiles),
+        })
+      }
       for (const candidate of cartQueueOrder(mapSeed, now, candidates)) {
         const dest = pickStoreForCart(
           storeOptionsWithInFlight(options, nextCarts),
@@ -296,6 +317,15 @@ export const deliverResources = System(
               }
             : state,
         )
+        nextShops = nextShops.map((state) =>
+          sameCoord(state.coord, candidate.camp)
+            ? {
+                ...state,
+                stored: state.stored - CART_LOAD,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+              }
+            : state,
+        )
         cartsChanged = true
       }
     }
@@ -304,6 +334,7 @@ export const deliverResources = System(
     if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
     if (nextFarms !== farms) resources.plantations.set(nextFarms)
     if (nextMills !== mills) resources.sawmills.set(nextMills)
+    if (nextShops !== shops) resources.smokehouses.set(nextShops)
     if (
       camp !== store.camp ||
       warehouses !== store.warehouses ||

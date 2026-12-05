@@ -1,11 +1,13 @@
 /**
- * 生产：鱼回补、种植园轮种、伐木 / 采石 / 捕鱼、锯木厂加工。
+ * 生产：鱼回补、种植园轮种、伐木 / 采石 / 捕鱼、锯木厂加工、熏鱼坊加工。
  */
 import { System, readResource, writeResource } from '@src/ecs'
 import {
   GATHER_CAPACITY,
   SAWMILL_FETCH_AMOUNT,
   SAWMILL_FETCH_AT,
+  SMOKEHOUSE_FETCH_AMOUNT,
+  SMOKEHOUSE_RAW_CAPACITY,
 } from '@src/game/core/balance'
 import { coverageRadiusOf, isCampBuilding, stageAt } from '@src/game/core/construction'
 import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
@@ -18,7 +20,9 @@ import {
   type GatherWorld,
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
-import { pickWoodSource, stepTimber } from '@src/game/core/sawmill'
+import { pickStockSource, type StockStore } from '@src/game/core/hex/delivery'
+import { stepTimber } from '@src/game/core/sawmill'
+import { pickFetchKind, stepSmoke } from '@src/game/core/smokehouse'
 import { isFrozenSeason } from '@src/game/core/season'
 import {
   Caravan,
@@ -30,10 +34,13 @@ import {
   Props,
   Sawmills,
   Sites,
+  Smokehouses,
   Storage,
   Tiles,
   Time,
   type SawmillWork,
+  type SmokehouseWork,
+  type StoreState,
 } from '@src/game/world/schema'
 
 
@@ -244,35 +251,9 @@ export const processTimber = System(
       }
       // 补料：满仓就是工作停了也不搬，只在开工时补；搬一车进原料仓，资源栏当场扣一车
       if (work.raw < SAWMILL_FETCH_AT && work.stored < GATHER_CAPACITY) {
-        const stores: { readonly coord: TileCoord; readonly wood: number }[] = [
-          ...(campSite === undefined ? [] : [{ coord: campSite.coord, wood: store.camp.wood }]),
-          ...store.warehouses.map((warehouse) => ({
-            coord: warehouse.coord,
-            wood: warehouse.stock.wood,
-          })),
-        ]
-        const source = pickWoodSource(site.coord, stores)
+        const source = pickStockSource(site.coord, storesOf(store, campSite), 'wood', SAWMILL_FETCH_AMOUNT)
         if (source !== null) {
-          const fromCamp = campSite !== undefined && sameCoord(source, campSite.coord)
-          store = {
-            ...store,
-            camp: fromCamp
-              ? { ...store.camp, wood: store.camp.wood - SAWMILL_FETCH_AMOUNT }
-              : store.camp,
-            warehouses: fromCamp
-              ? store.warehouses
-              : store.warehouses.map((warehouse) =>
-                  sameCoord(warehouse.coord, source)
-                    ? {
-                        ...warehouse,
-                        stock: {
-                          ...warehouse.stock,
-                          wood: warehouse.stock.wood - SAWMILL_FETCH_AMOUNT,
-                        },
-                      }
-                    : warehouse,
-                ),
-          }
+          store = takeFromStore(store, campSite, source, 'wood', SAWMILL_FETCH_AMOUNT)
           work = { ...work, raw: work.raw + SAWMILL_FETCH_AMOUNT }
         }
       }
@@ -281,6 +262,123 @@ export const processTimber = System(
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])
     if (!sameStates) resources.sawmills.set(next)
+    if (store !== resources.storage.get()) resources.storage.set(store)
+  },
+)
+
+/** 营地 + 各仓库的库存清单，补料来源从这里挑 */
+function storesOf(
+  store: StoreState,
+  campSite: { readonly coord: TileCoord } | undefined,
+): readonly StockStore[] {
+  return [
+    ...(campSite === undefined ? [] : [{ coord: campSite.coord, stock: store.camp }]),
+    ...store.warehouses.map((warehouse) => ({ coord: warehouse.coord, stock: warehouse.stock })),
+  ]
+}
+
+/** 从命中的仓储里扣一种资源一车；营地排在仓库前扣 */
+function takeFromStore(
+  store: StoreState,
+  campSite: { readonly coord: TileCoord } | undefined,
+  source: TileCoord,
+  kind: 'wood' | 'fish',
+  amount: number,
+): StoreState {
+  const fromCamp = campSite !== undefined && sameCoord(source, campSite.coord)
+  return {
+    ...store,
+    camp: fromCamp ? { ...store.camp, [kind]: store.camp[kind] - amount } : store.camp,
+    warehouses: fromCamp
+      ? store.warehouses
+      : store.warehouses.map((warehouse) =>
+          sameCoord(warehouse.coord, source)
+            ? {
+                ...warehouse,
+                stock: { ...warehouse.stock, [kind]: warehouse.stock[kind] - amount },
+              }
+            : warehouse,
+        ),
+  }
+}
+
+/**
+ * 熏鱼坊加工与补料：鱼 + 木头各 1 出一条熏鱼（昼夜两档速度）；两种原料各自记账，
+ * 一趟只补一种——低于门槛里存量最低的先补（平手先木后鱼），下一 tick 再判另一种。
+ * 暂停 / 没工人停产、不进料，停着的时间照常往前推，不补成产量。
+ */
+export const processSmokehouse = System(
+  'Game/ProcessSmokehouse',
+  {
+    resources: {
+      sites: readResource(Sites),
+      smokehouses: writeResource(Smokehouses),
+      storage: writeResource(Storage),
+      time: readResource(Time),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const sites = resources.sites.get()
+    const states = resources.smokehouses.get()
+    const shops = sites.filter(
+      (site) => site.building === 'smokehouse' && stageAt(site, now) === 'finished',
+    )
+    if (shops.length === 0) {
+      if (states.length > 0) resources.smokehouses.set([])
+      return
+    }
+    const campSite = sites.find((site) => isCampBuilding(site.building))
+    let store = resources.storage.get()
+    const next: SmokehouseWork[] = []
+    for (const site of shops) {
+      let work =
+        states.find((state) => sameCoord(state.coord, site.coord)) ??
+        ({
+          coord: site.coord,
+          rawWood: 0,
+          rawFish: 0,
+          stored: 0,
+          progress: 0,
+          lastAt: now,
+        } satisfies SmokehouseWork)
+      // 暂停 / 没工人：停产不补料，时间照常往前推
+      if (site.paused || site.workers.length === 0) {
+        if (work.lastAt !== now) work = { ...work, lastAt: now }
+        next.push(work)
+        continue
+      }
+      // 补料：满仓就是工作停了也不搬；一趟只补一种，先补存量低的那种
+      if (work.stored < GATHER_CAPACITY) {
+        const stores = storesOf(store, campSite)
+        const sources = {
+          wood: pickStockSource(site.coord, stores, 'wood', SMOKEHOUSE_FETCH_AMOUNT),
+          fish: pickStockSource(site.coord, stores, 'fish', SMOKEHOUSE_FETCH_AMOUNT),
+        }
+        const kind = pickFetchKind(work, {
+          wood: sources.wood !== null,
+          fish: sources.fish !== null,
+        })
+        if (kind !== null) {
+          const source = sources[kind]!
+          store = takeFromStore(store, campSite, source, kind, SMOKEHOUSE_FETCH_AMOUNT)
+          work =
+            kind === 'wood'
+              ? {
+                  ...work,
+                  rawWood: Math.min(SMOKEHOUSE_RAW_CAPACITY, work.rawWood + SMOKEHOUSE_FETCH_AMOUNT),
+                }
+              : {
+                  ...work,
+                  rawFish: Math.min(SMOKEHOUSE_RAW_CAPACITY, work.rawFish + SMOKEHOUSE_FETCH_AMOUNT),
+                }
+        }
+      }
+      next.push(stepSmoke(work, now))
+    }
+    const sameStates =
+      next.length === states.length && next.every((state, index) => state === states[index])
+    if (!sameStates) resources.smokehouses.set(next)
     if (store !== resources.storage.get()) resources.storage.set(store)
   },
 )

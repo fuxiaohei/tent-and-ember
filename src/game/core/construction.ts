@@ -55,7 +55,7 @@ export const PLACEABLE_BUILDINGS = [
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
-/** 能暂停的生产建筑：伐木场 / timber camp / 采石场 / 渔场 / 种植园 / 锯木厂 */
+/** 能暂停的生产建筑：伐木场 / timber camp / 采石场 / 渔场 / 种植园 / 锯木厂 / 熏鱼坊 */
 export const PAUSABLE_BUILDINGS = [
   'lumber-camp',
   'timber-camp',
@@ -63,6 +63,7 @@ export const PAUSABLE_BUILDINGS = [
   'fishery',
   'plantation',
   'sawmill',
+  'smokehouse',
 ] as const
 
 /** 这类生产建筑有没有暂停开关（阶段由调用方判） */

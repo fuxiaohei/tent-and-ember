@@ -61,6 +61,7 @@ describe('资源趋势持有量', () => {
       [harvest(at(0, 0), 7), harvest(at(1, 0), 4), harvest(at(2, 0), 6)],
       [farm(8)],
       [],
+      [],
       [
         cart('wood', 10, false),
         cart('stone', 2, true),
@@ -93,12 +94,13 @@ describe('资源趋势持有量', () => {
       [farm(0, [field({ grownSeconds: 100 })])],
       [],
       [],
+      [],
     )
     expect(growing.food).toBe(0)
     // 熟了的剩余整份计入；采进种植园库存后改记库存，合计不动
-    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], [], []).food).toBe(60)
+    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], [], [], []).food).toBe(60)
     expect(
-      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], [], []).food,
+      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], [], [], []).food,
     ).toBe(60)
     // 采完的田不再算，产量都在库存里
     expect(
@@ -109,6 +111,7 @@ describe('资源趋势持有量', () => {
         [farm(60, [field({ collected: 60, harvestedAt: 3600 })])],
         [],
         [],
+        [],
       ).food,
     ).toBe(60)
   })
@@ -116,15 +119,33 @@ describe('资源趋势持有量', () => {
   it('锯木厂的原料算木头持有、产品算木板持有', () => {
     const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10 }
     const mill = { coord: at(4, 0), raw: 10, stored: 3, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [mill], [])).toEqual({
+    expect(totalHeldResources(storage, [], [], [], [mill], [], [])).toEqual({
       ...EMPTY_RESOURCES,
       wood: 20,
       plank: 3,
     })
   })
 
+  it('熏鱼坊的两种原料与产品都算持有：木头 / 鱼 / 熏鱼分开记', () => {
+    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, fish: 5 }
+    const shop = {
+      coord: at(4, 0),
+      rawWood: 7,
+      rawFish: 2,
+      stored: 4,
+      progress: 0,
+      lastAt: 0,
+    }
+    expect(totalHeldResources(storage, [], [], [], [], [shop], [])).toEqual({
+      ...EMPTY_RESOURCES,
+      wood: 17,
+      fish: 7,
+      'smoked-fish': 4,
+    })
+  })
+
   it('没有生产设施时与仓储合计一致', () => {
     const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
-    expect(totalHeldResources(storage, [], [], [], [], [])).toEqual(storage)
+    expect(totalHeldResources(storage, [], [], [], [], [], [])).toEqual(storage)
   })
 })

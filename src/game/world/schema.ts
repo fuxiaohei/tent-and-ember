@@ -75,6 +75,23 @@ export interface SawmillWork {
 /** 每座建成的锯木厂一条加工状态 */
 export const Sawmills = Resource<readonly SawmillWork[]>()('Game/Sawmills')
 
+/**
+ * 熏鱼坊一条生产记录：原料仓（木头 / 鱼）与产品仓（熏鱼）分开记账，都不进资源栏。
+ * `progress` 是下一条熏鱼攒到哪（0..1），停产时不动；`sendAt` / `lastAt` 语义同 `SiteHarvest`。
+ */
+export interface SmokehouseWork {
+  readonly coord: TileCoord
+  readonly rawWood: number
+  readonly rawFish: number
+  readonly stored: number
+  readonly progress: number
+  readonly sendAt?: number
+  readonly lastAt: number
+}
+
+/** 每座建成的熏鱼坊一条生产状态 */
+export const Smokehouses = Resource<readonly SmokehouseWork[]>()('Game/Smokehouses')
+
 /** 一座仓库的存量 */
 export interface WarehouseStore {
   readonly coord: TileCoord

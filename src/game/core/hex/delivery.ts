@@ -11,9 +11,15 @@ import {
   VILLAGER_TILE_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
-import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { clamp01 } from '@src/game/core/math'
-import type { ResourceKind } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
+
+/** 一座有整份库存的仓储：补料从这里搬 */
+export interface StockStore {
+  readonly coord: TileCoord
+  readonly stock: ResourceStock
+}
 
 /** 在途的一车：从哪座场出发、送到哪座仓储、装了多少、三个时刻 */
 export interface CartTrip {
@@ -58,6 +64,38 @@ export function pickStoreForCart(
     }
   }
   return picked
+}
+
+/**
+ * 补料来源：该原料余额超过一车（`load`）的仓储里取最近的，并列按 row、再按 col。
+ * 所有仓储都拿不出一车就交回 `null`。
+ */
+export function pickStockSource(
+  coord: TileCoord,
+  stores: readonly StockStore[],
+  kind: ResourceKind,
+  load: number,
+): TileCoord | null {
+  let best: StockStore | null = null
+  for (const store of stores) {
+    if (store.stock[kind] <= load) continue
+    if (best === null) {
+      best = store
+      continue
+    }
+    const distance = hexDistance(coord, store.coord)
+    const bestDistance = hexDistance(coord, best.coord)
+    if (distance !== bestDistance) {
+      if (distance < bestDistance) best = store
+      continue
+    }
+    if (store.coord.row !== best.coord.row) {
+      if (store.coord.row < best.coord.row) best = store
+      continue
+    }
+    if (store.coord.col < best.coord.col) best = store
+  }
+  return best === null ? null : best.coord
 }
 
 /** 资源趋势的采样间隔：每过一个游戏小时把持有量合计抄进 `past` */

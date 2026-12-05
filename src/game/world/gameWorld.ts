@@ -22,6 +22,8 @@ import {
 import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
+  SAWMILL_RAW_CAPACITY,
+  SMOKEHOUSE_RAW_CAPACITY,
   TRADE_SPECS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   workHoursOf,
@@ -111,6 +113,7 @@ import {
   Roads,
   Sawmills,
   Sites,
+  Smokehouses,
   Storage,
   Tech,
   Tiles,
@@ -166,10 +169,19 @@ export interface FarmView {
   readonly full: boolean
 }
 
-/** 锯木厂的原料仓与产品仓读值 */
-export interface MillView {
-  /** 原料仓的木头 */
-  readonly raw: number
+/** 加工建筑的一条原料仓读值 */
+export interface RawSlotView {
+  readonly kind: ResourceKind
+  readonly stored: number
+  readonly capacity: number
+}
+
+/** 加工建筑（锯木厂 / 熏鱼坊）的原料仓与产品仓读值 */
+export interface ProcessView {
+  /** 产品是哪种资源：锯木厂木板、熏鱼坊熏鱼 */
+  readonly product: ResourceKind
+  /** 原料仓各条：锯木厂一条木头，熏鱼坊木头 + 鱼 */
+  readonly raws: readonly RawSlotView[]
   readonly stored: number
   readonly capacity: number
   readonly full: boolean
@@ -243,8 +255,8 @@ export interface SiteView extends BuildSite {
   readonly harvest?: HarvestView
   /** 建成的种植园带田与库存读值 */
   readonly farm?: FarmView
-  /** 建成的锯木厂带加工读值 */
-  readonly mill?: MillView
+  /** 建成的锯木厂 / 熏鱼坊带加工读值 */
+  readonly process?: ProcessView
   /** 有车在路上的伐木场带这一项；场景按它摆推车的人 */
   readonly cart?: CartView
 }
@@ -420,6 +432,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Harvests, saved?.harvests ?? []],
       [Plantations, restoredPlantations],
       [Sawmills, saved?.sawmills ?? []],
+      // 熏鱼坊是后加的：旧档没带按空表读；条目里缺的原料字段按 0 补
+      [
+        Smokehouses,
+        (saved?.smokehouses ?? []).map((entry) => ({
+          ...entry,
+          rawWood: entry.rawWood ?? 0,
+          rawFish: entry.rawFish ?? 0,
+        })),
+      ],
       [
         Storage,
         saved === undefined
@@ -559,6 +580,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     harvests: required(Harvests),
     plantations: required(Plantations),
     sawmills: required(Sawmills),
+    smokehouses: required(Smokehouses),
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),
@@ -586,6 +608,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const harvests = required(Harvests)
       const plantations = required(Plantations)
       const sawmills = required(Sawmills)
+      const smokehouses = required(Smokehouses)
       const store = required(Storage)
       const consumption = required(Consumption)
       const experience = required(Experience)
@@ -608,6 +631,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         harvests,
         plantations,
         sawmills,
+        smokehouses,
         store,
         consumption,
         experience,
@@ -693,6 +717,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           const harvest = harvests.find((state) => sameCoord(state.camp, site.coord))
           const farm = plantations.find((state) => sameCoord(state.coord, site.coord))
           const mill = sawmills.find((state) => sameCoord(state.coord, site.coord))
+          const shop = smokehouses.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
           const field = farm?.harvest === null || farm?.harvest === undefined
@@ -721,11 +746,40 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             ...(mill === undefined
               ? {}
               : {
-                  mill: {
-                    raw: mill.raw,
+                  process: {
+                    product: 'plank' as const,
+                    raws: [
+                      {
+                        kind: 'wood' as const,
+                        stored: mill.raw,
+                        capacity: SAWMILL_RAW_CAPACITY,
+                      },
+                    ],
                     stored: Math.floor(mill.stored),
                     capacity: GATHER_CAPACITY,
                     full: mill.stored >= GATHER_CAPACITY,
+                  },
+                }),
+            ...(shop === undefined
+              ? {}
+              : {
+                  process: {
+                    product: 'smoked-fish' as const,
+                    raws: [
+                      {
+                        kind: 'wood' as const,
+                        stored: shop.rawWood,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                      {
+                        kind: 'fish' as const,
+                        stored: shop.rawFish,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                    ],
+                    stored: Math.floor(shop.stored),
+                    capacity: GATHER_CAPACITY,
+                    full: shop.stored >= GATHER_CAPACITY,
                   },
                 }),
             ...(farm === undefined

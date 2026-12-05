@@ -14,6 +14,7 @@ import {
   CART_DEPART_JITTER,
   GATHER_CAPACITY,
   SAWMILL_FETCH_AMOUNT,
+  SMOKEHOUSE_FETCH_AMOUNT,
   START_GAME_SECONDS,
   type WorkHours,
 } from '@src/game/core/balance'
@@ -36,6 +37,7 @@ import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resour
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { createGameWorld } from '@src/game/world/gameWorld'
+import type { SmokehouseWork } from '@src/game/world/schema'
 import { advanceTo, freeSpot, placeCamp } from './harness'
 
 describe('游戏世界', () => {
@@ -1726,7 +1728,7 @@ describe('锯木厂', () => {
     world.tick()
     const view = world.view()
     expect(view.storage.wood).toBe(40)
-    expect(view.sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(15)
+    expect(view.sites.find((site) => site.building === 'sawmill')!.process!.raws[0]!.stored).toBe(15)
 
     // 营地只剩一车：搬不动，资源栏与原料都不动
     const { save: poor } = millSave(5, SAWMILL_FETCH_AMOUNT)
@@ -1734,7 +1736,9 @@ describe('锯木厂', () => {
     waiting.input.realSeconds = 1
     waiting.tick()
     expect(waiting.view().storage.wood).toBe(SAWMILL_FETCH_AMOUNT)
-    expect(waiting.view().sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(5)
+    expect(
+      waiting.view().sites.find((site) => site.building === 'sawmill')!.process!.raws[0]!.stored,
+    ).toBe(5)
 
     // 产品满仓 = 工作停了：也不补料
     const { save: full } = millSave(5, 50)
@@ -1748,7 +1752,9 @@ describe('锯木厂', () => {
     idle.input.realSeconds = 1
     idle.tick()
     expect(idle.view().storage.wood).toBe(50)
-    expect(idle.view().sites.find((site) => site.building === 'sawmill')!.mill!.raw).toBe(5)
+    expect(idle.view().sites.find((site) => site.building === 'sawmill')!.process!.raws[0]!.stored).toBe(
+      5,
+    )
   })
 
   it('白天 3 小时一块板、每块吃 2 木：产品与原料分开记账', () => {
@@ -1756,8 +1762,8 @@ describe('锯木厂', () => {
     const world = createGameWorld({ frame: GRID_FRAME, save })
     world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
-    const mill = world.view().sites.find((site) => site.building === 'sawmill')!.mill!
-    expect({ raw: mill.raw, stored: mill.stored }).toEqual({ raw: 8, stored: 1 })
+    const mill = world.view().sites.find((site) => site.building === 'sawmill')!.process!
+    expect({ raw: mill.raws[0]!.stored, stored: mill.stored }).toEqual({ raw: 8, stored: 1 })
   })
 
   it('产品攒够一车就送进资源栏：发车扣场里、到货进仓储', () => {
@@ -1779,7 +1785,7 @@ describe('锯木厂', () => {
       dispatched = millOf().cart !== undefined && !millOf().cart!.returning
     }
     expect(dispatched).toBe(true)
-    expect(millOf().mill!.stored).toBe(5)
+    expect(millOf().process!.stored).toBe(5)
     // 到货那一拍：资源栏 +10 木板
     let arrived = false
     for (let step = 0; step < 120 && !arrived; step++) {
@@ -1803,5 +1809,250 @@ describe('锯木厂', () => {
     rebuilt.input.realSeconds = 1
     rebuilt.tick()
     expect(rebuilt.save().sawmills![0]).toMatchObject({ coord, raw: 10 })
+  })
+})
+
+describe('熏鱼坊', () => {
+  /** 营地存档上叠一座建成的熏鱼坊：位置挑离营地最近的普通空地 */
+  function shopSave(
+    rawWood: number,
+    rawFish: number,
+    campStock: { wood: number; fish: number } = { wood: 50, fish: 50 },
+    startSeconds = 3000,
+  ): { save: GameSave; coord: TileCoord } {
+    const { save } = campSave(startSeconds)
+    const probe = createGameWorld({ frame: GRID_FRAME, save })
+    const view = probe.view()
+    const camp = view.sites.find((site) => isCampBuilding(site.building))!
+    const coord = view.grid.cells
+      .filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
+      .sort((a, b) => hexDistance(a, camp.coord) - hexDistance(b, camp.coord))[0]!
+    return {
+      coord,
+      save: {
+        ...save,
+        sites: [
+          ...save.sites,
+          {
+            building: 'smokehouse',
+            coord,
+            startedAt: 0,
+            workers: [{ id: 1, arriveAt: 0 }],
+            paused: false,
+          },
+        ],
+        smokehouses: [{ coord, rawWood, rawFish, stored: 0, progress: 0, lastAt: save.seconds }],
+        storage: {
+          ...save.storage,
+          camp: { ...save.storage.camp, wood: campStock.wood, fish: campStock.fish },
+        },
+      },
+    }
+  }
+
+  const shopOf = (world: ReturnType<typeof createGameWorld>) =>
+    world.view().sites.find((site) => site.building === 'smokehouse')!.process!
+
+  /** 场内原料两栏按木头 / 鱼读 */
+  const rawsOf = (world: ReturnType<typeof createGameWorld>): { wood: number; fish: number } => {
+    const process = shopOf(world)
+    return { wood: process.raws[0]!.stored, fish: process.raws[1]!.stored }
+  }
+
+  it('补料一趟只搬一种：先补存量低的（平手先木），下一拍再补另一种', () => {
+    const { save } = shopSave(5, 5)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 1
+    world.tick()
+    // 平手先木：这一拍只到账木头，鱼与营地鱼都没动
+    expect({ raws: rawsOf(world), wood: world.view().storage.wood, fish: world.view().storage.fish }).toEqual({
+      raws: { wood: 15, fish: 5 },
+      wood: 40,
+      fish: 50,
+    })
+    world.input.realSeconds = 1
+    world.tick()
+    expect({ raws: rawsOf(world), fish: world.view().storage.fish }).toEqual({
+      raws: { wood: 15, fish: 15 },
+      fish: 40,
+    })
+  })
+
+  it('存量低的先补；来源拿不出一车的原料不参与挑选', () => {
+    const { save } = shopSave(3, 8)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 1
+    world.tick()
+    expect(rawsOf(world)).toEqual({ wood: 13, fish: 8 })
+
+    // 木更低，但营地只剩一车（10）不够搬：改补鱼，营地木不动
+    const { save: poor } = shopSave(3, 8, { wood: SMOKEHOUSE_FETCH_AMOUNT, fish: 50 })
+    const pick = createGameWorld({ frame: GRID_FRAME, save: poor })
+    pick.input.realSeconds = 1
+    pick.tick()
+    expect({ raws: rawsOf(pick), wood: pick.view().storage.wood }).toEqual({
+      raws: { wood: 3, fish: 18 },
+      wood: SMOKEHOUSE_FETCH_AMOUNT,
+    })
+  })
+
+  it('原料补一车封顶 20；产品满仓就停下不补料', () => {
+    const { save } = shopSave(9, 15)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 1
+    world.tick()
+    expect({ raws: rawsOf(world), wood: world.view().storage.wood }).toEqual({
+      raws: { wood: 19, fish: 15 },
+      wood: 40,
+    })
+
+    const { save: full, coord } = shopSave(5, 5)
+    const idle = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...full,
+        smokehouses: [
+          { coord, rawWood: 5, rawFish: 5, stored: GATHER_CAPACITY, progress: 0, lastAt: full.seconds },
+        ],
+      },
+    })
+    idle.input.realSeconds = 1
+    idle.tick()
+    expect({ raws: rawsOf(idle), wood: idle.view().storage.wood, fish: idle.view().storage.fish }).toEqual({
+      raws: { wood: 5, fish: 5 },
+      wood: 50,
+      fish: 50,
+    })
+  })
+
+  it('白天 3 小时一条熏鱼，每条吃 1 鱼 + 1 木：两种原料与产品分开记账', () => {
+    const { save } = shopSave(10, 10, { wood: 50, fish: 50 }, START_GAME_SECONDS)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
+    world.tick()
+    expect({ raws: rawsOf(world), stored: shopOf(world).stored }).toEqual({
+      raws: { wood: 9, fish: 9 },
+      stored: 1,
+    })
+  })
+
+  it('暂停就停产、不进料：原料与仓储都不动', () => {
+    const { save } = shopSave(5, 5)
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        sites: save.sites.map((site) =>
+          site.building === 'smokehouse' ? { ...site, paused: true } : site,
+        ),
+      },
+    })
+    world.input.realSeconds = 1
+    world.tick()
+    expect({ raws: rawsOf(world), wood: world.view().storage.wood, fish: world.view().storage.fish }).toEqual({
+      raws: { wood: 5, fish: 5 },
+      wood: 50,
+      fish: 50,
+    })
+  })
+
+  it('产品攒够一车就送进资源栏：发车扣场里、到货进仓储', () => {
+    // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
+    const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        smokehouses: [{ coord, rawWood: 0, rawFish: 0, stored: 15, progress: 0, lastAt: save.seconds }],
+      },
+    })
+    const siteOf = () => world.view().sites.find((site) => site.building === 'smokehouse')!
+    let dispatched = false
+    for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+      advanceTo(world, world.view().seconds + 600)
+      dispatched = siteOf().cart !== undefined && !siteOf().cart!.returning
+    }
+    expect(dispatched).toBe(true)
+    expect(shopOf(world).stored).toBe(5)
+    let arrived = false
+    for (let step = 0; step < 120 && !arrived; step++) {
+      advanceTo(world, world.view().seconds + 60)
+      arrived = world.view().storage['smoked-fish'] > 0
+    }
+    expect(arrived).toBe(true)
+    expect(world.view().storage['smoked-fish']).toBe(CART_LOAD)
+  })
+
+  it('车到时仓储塞不下：剩下的退回场里，一个点都不丢', () => {
+    const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
+    const camp = save.sites.find((site) => isCampBuilding(site.building))!.coord
+    const capacity = BUILD_SPECS['base-camp'].storage!
+    const room = 5
+    const at = save.seconds
+    const saved: GameSave = {
+      ...save,
+      // 暂停：这一拍不走补料 / 发车，只看到货
+      sites: save.sites.map((site) =>
+        site.building === 'smokehouse' ? { ...site, paused: true } : site,
+      ),
+      smokehouses: [
+        { coord, rawWood: 0, rawFish: 0, stored: GATHER_CAPACITY, progress: 0, lastAt: at },
+      ],
+      carts: [
+        {
+          camp: coord,
+          dest: camp,
+          kind: 'smoked-fish',
+          load: CART_LOAD,
+          departAt: at,
+          arriveAt: at + 60,
+          backAt: at + 120,
+          delivered: false,
+        },
+      ],
+      storage: {
+        ...save.storage,
+        camp: { ...EMPTY_RESOURCES, wood: capacity - room },
+      },
+      consumption: { ...save.consumption, lastMealAt: at - (at % 3600) },
+    }
+    const world = createGameWorld({ frame: GRID_FRAME, save: saved })
+    world.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    world.tick()
+    const after = world.view()
+    expect({
+      stores: storageTotal(after.storage),
+      shop: shopOf(world).stored,
+    }).toEqual({ stores: capacity, shop: GATHER_CAPACITY + CART_LOAD - room })
+  })
+
+  it('旧档没有 smokehouses 字段读成空表；有工地就从 0 重建，缺原料字段按 0 补', () => {
+    const { save } = campSave()
+    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, smokehouses: undefined } })
+    empty.tick()
+    expect(empty.save().smokehouses).toEqual([])
+
+    // 有建成的熏鱼坊但字段没了：从 0 重建一条，当场补一车木头
+    const { save: shop, coord } = shopSave(5, 5)
+    const rebuilt = createGameWorld({ frame: GRID_FRAME, save: { ...shop, smokehouses: undefined } })
+    rebuilt.input.realSeconds = 1
+    rebuilt.tick()
+    expect(rebuilt.save().smokehouses![0]).toMatchObject({
+      coord,
+      rawWood: SMOKEHOUSE_FETCH_AMOUNT,
+      rawFish: 0,
+    })
+
+    // 条目缺原料字段：读成 0，不变成 NaN
+    const partial = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...shop,
+        smokehouses: [
+          { coord, stored: 4, progress: 0, lastAt: shop.seconds } as unknown as SmokehouseWork,
+        ],
+      },
+    })
+    expect(partial.save().smokehouses![0]).toMatchObject({ rawWood: 0, rawFish: 0, stored: 4 })
   })
 })

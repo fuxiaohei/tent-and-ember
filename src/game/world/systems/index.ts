@@ -16,6 +16,7 @@ import {
   fishRecovery,
   gatherResources,
   growPlantations,
+  processSmokehouse,
   processTimber,
 } from '@src/game/world/systems/production'
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
@@ -39,6 +40,7 @@ export const gameSchedule = schedule(
   growPlantings,
   gatherResources,
   processTimber,
+  processSmokehouse,
   registerWarehouses,
   deliverResources,
   consumeResources,

@@ -9,11 +9,13 @@ import {
   cartProgressAt,
   cartQueueOrder,
   cartTravelSeconds,
+  pickStockSource,
   pickStoreForCart,
   startCartTrip,
   storeOptionsWithInFlight,
   type StoreOption,
 } from '@src/game/core/hex/delivery'
+import { EMPTY_RESOURCES, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
 
 const CAMP = { col: 2, row: 3 }
 const WAREHOUSE = { col: 6, row: 3 }
@@ -143,5 +145,39 @@ describe('生产建筑送车', () => {
         edgesTo,
       ),
     ).toBeNull()
+  })
+})
+
+describe('补料来源', () => {
+  const at = (col: number, row: number) => ({ col, row })
+  const stockOf = (kind: ResourceKind, amount: number): ResourceStock => ({
+    ...EMPTY_RESOURCES,
+    [kind]: amount,
+  })
+
+  it('只搬得出手一车的仓储，取最近的；正好一车不搬', () => {
+    // 最近的只有 10（= 一车）：搬不动，退而找远一点的
+    const stores = [
+      { coord: at(2, 1), stock: stockOf('wood', 10) },
+      { coord: at(3, 1), stock: stockOf('wood', 20) },
+    ]
+    expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(3, 1))
+    // 最近的有 11：就搬它
+    expect(pickStockSource(at(1, 1), [{ coord: at(2, 1), stock: stockOf('wood', 11) }], 'wood', 10)).toEqual(at(2, 1))
+    // 所有仓储都拿不出一车：等
+    expect(
+      pickStockSource(at(1, 1), stores.map((store) => ({ coord: store.coord, stock: stockOf('wood', 10) })), 'wood', 10),
+    ).toBeNull()
+    expect(pickStockSource(at(1, 1), [], 'wood', 10)).toBeNull()
+  })
+
+  it('同距并列按 row、再按 col 挑；只看传入的那种原料', () => {
+    const stores = [
+      { coord: at(2, 1), stock: stockOf('wood', 20) },
+      { coord: at(0, 1), stock: { ...stockOf('wood', 20), fish: 20 } },
+    ]
+    expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(0, 1))
+    // 只有第二座有鱼：挑它
+    expect(pickStockSource(at(1, 1), stores, 'fish', 10)).toEqual(at(0, 1))
   })
 })

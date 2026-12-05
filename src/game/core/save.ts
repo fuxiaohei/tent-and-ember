@@ -18,6 +18,7 @@ import type {
   ConsumptionState,
   PlantingWork,
   SawmillWork,
+  SmokehouseWork,
   StoreState,
   TechState,
 } from '@src/game/world/schema'
@@ -51,6 +52,8 @@ export interface GameSave {
   readonly plantations: readonly PlantationFarm[]
   /** 锯木厂加工状态：旧档没有这个字段，按空表读 */
   readonly sawmills?: readonly SawmillWork[]
+  /** 熏鱼坊生产状态：旧档没有这个字段，按空表读 */
+  readonly smokehouses?: readonly SmokehouseWork[]
   /** 仓储:营地 + 各仓库 + 趋势快照 */
   readonly storage: StoreState
   /** 在途推车 */
@@ -153,6 +156,7 @@ function isGameSave(data: unknown): data is GameSave {
     ? (data.experience === undefined || isRecord(data.experience)) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
+        (data.smokehouses === undefined || isArray(data.smokehouses)) &&
         (data.tax === undefined ||
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&

@@ -90,8 +90,8 @@ interface TileInfoProps {
     readonly exhausted?: boolean
     /** 种植园才有：这一片种什么 */
     readonly crop?: CropId
-    /** 锯木厂才有：原料仓的木头 */
-    readonly raw?: { readonly stored: number; readonly capacity: number }
+    /** 锯木厂 / 熏鱼坊才有：原料仓各条（锯木厂一条木头，熏鱼坊木头 + 鱼） */
+    readonly raws?: readonly { readonly kind: ResourceKind; readonly stored: number; readonly capacity: number }[]
   }
   /** 这一格是正在长的幼林：长的进度 0~1 */
   readonly growth?: { readonly progress: number }
@@ -259,17 +259,17 @@ export function TileInfoCard(props: TileInfoProps) {
       <Show when={props.inventory}>
         {(inventory) => (
           <>
-            {/* 锯木厂：先看原料仓的木头；种植园：先说种的是什么，再看场里存了多少食物 */}
-            <Show when={inventory().raw}>
+            {/* 锯木厂 / 熏鱼坊：先看原料仓各条；种植园：先说种的是什么，再看场里存了多少食物 */}
+            <For each={inventory().raws ?? []}>
               {(raw) => (
                 <div class="home_tile-row">
-                  <span class="home_tile-key">{strings.resources.name['wood']}</span>
+                  <span class="home_tile-key">{strings.resources.name[raw.kind]}</span>
                   <span class="home_tile-value">
-                    {strings.tile.inventoryValue(raw().stored, raw().capacity)}
+                    {strings.tile.inventoryValue(raw.stored, raw.capacity)}
                   </span>
                 </div>
               )}
-            </Show>
+            </For>
             <Show when={inventory().crop}>
               {(crop) => (
                 <div class="home_tile-row">
