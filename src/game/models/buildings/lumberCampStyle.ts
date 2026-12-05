@@ -110,3 +110,58 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 3.0,
   },
 ]
+
+/** 一块踩实的地：`seed` 只决定这一圈边缘的抖法，两块地挨着摆也不会长成同一个圆 */
+export interface GroundPatch {
+  readonly x: number
+  readonly z: number
+  readonly radius: number
+  readonly bias: number
+  readonly seed: number
+}
+
+/** 院子里的地面：土压在锯木区、木垛、树桩与帐篷门口这几块 —— 只有影子时家当是悬着的 */
+export const GROUND: readonly GroundPatch[] = [
+  { x: -0.2, z: 0.5, radius: 0.24, bias: 1, seed: 2 },
+  { x: 0.46, z: -0.2, radius: 0.2, bias: 0.99, seed: 5 },
+  { x: 0.5, z: 0.44, radius: 0.12, bias: 1, seed: 7 },
+  { x: -0.02, z: 0.08, radius: 0.12, bias: 0.97, seed: 3 },
+  // 门口到锯木区踩出来的一路：几块小土连成一条，比一整块大圆自然
+  { x: -0.14, z: 0.24, radius: 0.09, bias: 1, seed: 9 },
+  { x: -0.17, z: 0.35, radius: 0.085, bias: 0.99, seed: 11 },
+]
+
+/** 一片木屑：只做剪影，不做形状 */
+export interface ChipSpot {
+  readonly x: number
+  readonly z: number
+  readonly yaw: number
+  readonly length: number
+  readonly width: number
+}
+
+/** 地上的木屑：锯口、桩边散着的几片薄木片 */
+export const CHIPS: readonly ChipSpot[] = [
+  { x: -0.42, z: 0.62, yaw: 0.4, length: 0.075, width: 0.028 },
+  { x: -0.31, z: 0.73, yaw: 1.9, length: 0.06, width: 0.024 },
+  { x: -0.1, z: 0.62, yaw: 2.6, length: 0.055, width: 0.022 },
+  { x: 0.06, z: 0.52, yaw: 0.9, length: 0.07, width: 0.026 },
+  { x: 0.28, z: 0.44, yaw: 2.2, length: 0.05, width: 0.02 },
+  { x: 0.56, z: 0.3, yaw: 1.3, length: 0.062, width: 0.024 },
+  { x: -0.46, z: 0.34, yaw: 2.9, length: 0.052, width: 0.021 },
+  { x: 0.5, z: -0.02, yaw: 0.6, length: 0.058, width: 0.023 },
+]
+
+/**
+ * 栏柱上系的一条赤陶布：取右后那根收头柱（340°），正对着木垛。
+ * 一座建筑只留这一处赤陶 —— 全场最亮的一点色，眼睛有地方落。
+ */
+const RAG_ANGLE = (340 * Math.PI) / 180
+/** 布挂在柱外侧：离柱心多远才不插进柱子里 */
+const RAG_CLEARANCE = 0.022
+
+export const RAG = {
+  x: Math.cos(RAG_ANGLE) * (FENCE.radius + RAG_CLEARANCE),
+  z: Math.sin(RAG_ANGLE) * (FENCE.radius + RAG_CLEARANCE),
+  yaw: RAG_ANGLE + Math.PI / 2,
+} as const

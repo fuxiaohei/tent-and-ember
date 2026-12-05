@@ -9,15 +9,18 @@
  *
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
-import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import {
+  CHIPS,
   FENCE,
+  GROUND,
   LOG_STACK,
+  RAG,
   ROCKS,
   SAWMILL,
   STUMPS,
@@ -25,8 +28,17 @@ import {
   TREES,
 } from '@src/game/models/buildings/lumberCampStyle'
 import { pushLogStack, pushStump } from '@src/game/models/parts/lumberWood'
-import { pushSawmill, sawmillShadowSpots } from '@src/game/models/parts/sawmillModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import {
+  pushSawmill,
+  sawmillDustSpot,
+  sawmillShadowSpots,
+} from '@src/game/models/parts/sawmillModel'
+import {
+  pushTent,
+  pushTentGlow,
+  tentSwayRanges,
+  type TentSway,
+} from '@src/game/models/parts/tentModel'
 
 /** 树桩上插着的斧头：一截木柄、一块楔形斧头，斧刃朝着要劈的那面 */
 function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
@@ -120,24 +132,97 @@ export function pushLumberShadow(positions: number[]): void {
   ])
 }
 
+/** 院子里的地：脚下的土、锯口下面那摊锯末、散着的木屑 */
+function pushYardGround(positions: number[], colors: number[]): void {
+  for (const patch of GROUND) {
+    pushDisc(
+      positions,
+      colors,
+      patch.x,
+      patch.z,
+      patch.radius,
+      12,
+      PATCH_Y,
+      PALETTE.dirt,
+      patch.bias,
+      patch.seed,
+    )
+  }
+  // 锯末：锯片脚下淌出去的一摊浅色碎末，比土亮一档
+  const dust = sawmillDustSpot(SAWMILL)
+  pushDisc(positions, colors, dust.x, dust.z, 0.15, 9, PATCH_Y + 0.0008, PALETTE.endGrain, 1.02, 4)
+  pushDisc(positions, colors, dust.x - 0.07, dust.z + 0.05, 0.09, 7, PATCH_Y + 0.0008, PALETTE.endGrain, 0.98, 8)
+  for (const [index, chip] of CHIPS.entries()) {
+    pushSlab(
+      positions,
+      colors,
+      [chip.x, PATCH_Y + 0.005, chip.z],
+      [chip.length, 0.005, chip.width],
+      chip.yaw,
+      index % 2 === 0 ? PALETTE.endGrain : PALETTE.woodLight,
+    )
+  }
+}
+
+/** 栏柱上系的一条赤陶布：一块垂下去的布 + 一个翘起来的角，全场就这一点赤陶 */
+function pushFenceRag(positions: number[], colors: number[]): void {
+  pushSlab(
+    positions,
+    colors,
+    [RAG.x, BASE_Y + 0.17, RAG.z],
+    [0.06, 0.09, 0.006],
+    RAG.yaw,
+    PALETTE.band,
+  )
+  pushSlab(
+    positions,
+    colors,
+    [RAG.x + 0.018, BASE_Y + 0.132, RAG.z + 0.012],
+    [0.042, 0.055, 0.005],
+    RAG.yaw + 0.8,
+    PALETTE.band,
+    0.35,
+  )
+}
+
+/**
+ * 伐木场那一格的家当：帐篷、木栏、锯棚、木料、斧头桩、劈好的柴与刚锯下的一截。
+ * 帐篷排在最前 —— 风摆按顶点区间记，后面的件别插到它前面。
+ * 伐木场与它的两格升级共用这一份，格子里的摆法一处改两处一起变。
+ */
+export function pushLumberCamp(positions: number[], colors: number[]): TentSway {
+  const tentSway = pushTent(positions, colors, TENT, 'work1')
+  pushYardGround(positions, colors)
+  pushFence(positions, colors, FENCE)
+  pushFenceRag(positions, colors)
+  pushSawmill(positions, colors, SAWMILL)
+  pushLumberGoods(positions, colors, LOG_STACK.rows)
+  // 干活的零碎只在建成态：斧头插在桩上、劈好的柴码在桩边、刚锯下的一截原木还搁在地上
+  const axeStump = STUMPS[1]!
+  pushAxe(positions, colors, axeStump.x, axeStump.z, BASE_Y + axeStump.height)
+  pushSplitWood(positions, colors)
+  pushCutLog(positions, colors)
+  return tentSway
+}
+
+/** 伐木场那一格的门洞暖光 */
+export function pushLumberCampGlow(
+  positions: number[],
+  colors: number[],
+  tentSway: TentSway,
+): void {
+  pushTentGlow(positions, colors, TENT, tentSway, { floorY: GLOW_Y })
+}
+
 /** 建一座伐木场（建成态）：位置都以格心为原点 */
 export function buildLumberCampGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work1')
-  pushFence(bodyPositions, bodyColors, FENCE)
-  pushSawmill(bodyPositions, bodyColors, SAWMILL)
-  pushLumberGoods(bodyPositions, bodyColors, LOG_STACK.rows)
-
-  // 干活的零碎只在建成态：斧头插在桩上、劈好的柴码在桩边、刚锯下的一截原木还搁在地上
-  const axeStump = STUMPS[1]!
-  pushAxe(bodyPositions, bodyColors, axeStump.x, axeStump.z, BASE_Y + axeStump.height)
-  pushSplitWood(bodyPositions, bodyColors)
-  pushCutLog(bodyPositions, bodyColors)
+  const tentSway = pushLumberCamp(bodyPositions, bodyColors)
 
   const doorGlowPositions: number[] = []
   const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
+  pushLumberCampGlow(doorGlowPositions, doorGlowColors, tentSway)
 
   const shadowPositions: number[] = []
   pushLumberShadow(shadowPositions)

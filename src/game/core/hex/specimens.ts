@@ -55,6 +55,7 @@ export type BuildingId =
   | 'base-camp'
   | 'grand-camp'
   | 'lumber-camp'
+  | 'timber-camp'
   | 'sawmill'
   | 'warehouse'
   | 'market'
@@ -234,6 +235,8 @@ const BUILDING_SHEET = {
   'base-camp': { terrain: 'grass' },
   'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
   'lumber-camp': { terrain: 'meadow' },
+  // 伐木场的两格升级：主格沿用伐木场、隔壁那格是补种的院子，只有建成态
+  'timber-camp': { terrain: 'meadow', stages: ['finished'] },
   sawmill: { terrain: 'meadow' },
   warehouse: { terrain: 'meadow' },
   market: { terrain: 'grass' },

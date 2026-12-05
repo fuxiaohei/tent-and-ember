@@ -18,6 +18,7 @@ import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampMode
 import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
+import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
 import { buildMarketGeometry } from '@src/game/models/buildings/marketModel'
 import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteModel'
 import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPostModel'
@@ -58,6 +59,11 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   'lumber-camp': {
     finished: buildLumberCampGeometry,
     construction: buildLumberCampSiteGeometry,
+  },
+  // 伐木场的两格升级：主格照旧是伐木场，隔壁那格是补种的院子；造它这一档还没做
+  'timber-camp': {
+    tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
+    finished: buildTimberCampGeometry,
   },
   warehouse: {
     finished: buildWarehouseGeometry,

@@ -153,6 +153,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 建筑素材：每座 `models/buildings/<x>Style.ts`（布局）+ `<x>Model.ts`（造型）+ `<x>SiteModel.ts`（建造中），登记表 `registry.ts`；共用底座 `foundationModel` + `foundationStyle`。各家的特殊件：
   - 营地 / 大营：`camp*` / `grandCamp*`，火光在 `render/buildingMount.ts`
   - 伐木场：`lumberCamp*` + `parts/lumberWood` / `parts/sawmillModel`，帐篷用 `tentModel` 的 `work1`
+  - 伐木场升级（植树）：`timberCamp*`，两格 —— 厂房那格整个借 `lumberCampModel.pushLumberCamp`（一格不变），另一格是育苗床 / 拌土的案子 / 苗捆 / 水桶 / 支着桩的定植坑；只有建成态
   - 木材厂：`sawmill*`（精致帐篷 + 锯木台 / 木牌 / 原木堆 / 板堆），树比别家多
   - 仓库：`warehouse*`（大号工作帐篷 + 货箱 / 木桶 / 麻袋）；1 岗位、自己存 1000 点，工人白天在仓库边待机（`sceneVillagers` 的 `staff`），入夜进屋，收货不等他到岗
   - 市场：`market*`（小货摊 / 招牌小旗 / 火堆 / 果箱与藤筐）

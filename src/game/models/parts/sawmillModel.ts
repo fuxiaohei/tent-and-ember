@@ -135,3 +135,10 @@ export function sawmillShadowSpots(shape: SawmillShape): readonly { x: number; z
   const spot = at(0, 0, 0.02)
   return [{ x: spot[0], z: spot[2], radius: 0.55 }]
 }
+
+/** 锯口下面那摊锯末落在哪儿（世界坐标）：锯片脚下往镜头这侧淌出去一截 */
+export function sawmillDustSpot(shape: SawmillShape): { readonly x: number; readonly z: number } {
+  const at = frameAt(shape)
+  const spot = at(SAW.x, 0, 0.07)
+  return { x: spot[0], z: spot[2] }
+}
