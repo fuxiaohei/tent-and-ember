@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BUILDING_SELECT_CUES,
   GATHER_COOLDOWN_MS,
+  SELECT_COOLDOWN_MS,
   UI_COOLDOWN_MS,
   UI_CUES,
+  UI_NOTES,
   cueForNotice,
   shouldPlayCue,
   type NoticeKind,
 } from '@src/game/audio/sfx'
+import type { VoiceId } from '@src/game/audio/score/types'
 
 const NOTICES: readonly NoticeKind[] = ['people', 'gather', 'blocked', 'stalled', 'shortage']
+
+/** D 大调五声：D E F# A B 的常用八度 */
+const D_PENTATONIC: ReadonlySet<number> = new Set([62, 64, 66, 69, 71, 74, 76, 78, 79, 81, 83, 86, 88])
+const ACCENT_VOICES: ReadonlySet<VoiceId> = new Set(['wood', 'triangle', 'steel', 'harp'])
 
 describe('界面音效映射', () => {
   it('每种气泡都有 cue，正常类与异常类分开', () => {
@@ -31,5 +39,33 @@ describe('界面音效映射', () => {
     expect(shouldPlayCue(1, 0.85, UI_COOLDOWN_MS)).toBe(true)
     expect(shouldPlayCue(1, 0.6, GATHER_COOLDOWN_MS)).toBe(false)
     expect(shouldPlayCue(1, 0.5, GATHER_COOLDOWN_MS)).toBe(true)
+    expect(shouldPlayCue(1, 0.885, SELECT_COOLDOWN_MS)).toBe(false)
+    expect(shouldPlayCue(1, 0.875, SELECT_COOLDOWN_MS)).toBe(true)
+  })
+
+  it('头像铃用玻璃音乐盒，异常与 toast 保持原音色', () => {
+    expect(UI_NOTES['notice-good'].map((note) => note.voice)).toEqual(['chime', 'chime'])
+    expect(UI_NOTES['notice-warn'][0]!.voice).toBe('wood')
+    expect(UI_NOTES['notice-bad'][0]!.voice).toBe('bass')
+    expect(UI_NOTES.toast[0]!.voice).toBe('vibes')
+  })
+})
+
+describe('建筑选择音', () => {
+  it('每座建筑三个音，主音在 D 五声内，双音组合不重复且事件表短', () => {
+    const signatures = new Set<string>()
+    for (const [building, notes] of Object.entries(BUILDING_SELECT_CUES)) {
+      expect(notes, building).toHaveLength(3)
+      const [first, second, accent] = notes
+      expect([first!.voice, second!.voice], building).toEqual(['marimba', 'marimba'])
+      expect(D_PENTATONIC.has(first!.midi), `${building} 第一音`).toBe(true)
+      expect(D_PENTATONIC.has(second!.midi), `${building} 第二音`).toBe(true)
+      expect(ACCENT_VOICES.has(accent!.voice), `${building} 重音`).toBe(true)
+      const signature = `${first!.midi}-${second!.midi}`
+      expect(signatures.has(signature), `${building} 与已有建筑同音`).toBe(false)
+      signatures.add(signature)
+      expect(Math.max(...notes.map((note) => note.at + note.duration)), building).toBeLessThan(0.2)
+    }
+    expect(signatures.size).toBe(Object.keys(BUILDING_SELECT_CUES).length)
   })
 })

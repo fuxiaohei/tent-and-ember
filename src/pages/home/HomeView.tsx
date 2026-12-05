@@ -292,7 +292,7 @@ export function HomeView(props: HomeViewProps) {
     switch (event.type) {
       case 'tile-selected':
         setTile(event.tile)
-        if (event.tile?.building !== undefined) audio?.play('select-building')
+        if (event.tile?.building !== undefined) audio?.playBuilding(event.tile.building)
         break
       case 'zoom-changed':
         setZoom(event.zoom)

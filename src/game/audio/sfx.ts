@@ -1,20 +1,16 @@
 /**
  * 界面音效：短促、干净、不占混响。
  *
- * `cueForNotice` 把气泡种类映射到 cue 与冷却；`playCue` 只负责排几个音符。
+ * `cueForNotice` 把气泡种类映射到 cue 与冷却；`playCue` 排提示，
+ * `playBuildingCue` 按建筑排「选中」双音。
  */
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { VoiceId } from './score/types'
 import { scheduleNote } from './synth'
 
-export type UiCue =
-  | 'select-building'
-  | 'notice-good'
-  | 'notice-warn'
-  | 'notice-bad'
-  | 'toast'
+export type UiCue = 'notice-good' | 'notice-warn' | 'notice-bad' | 'toast'
 
 export const UI_CUES: readonly UiCue[] = [
-  'select-building',
   'notice-good',
   'notice-warn',
   'notice-bad',
@@ -32,29 +28,97 @@ interface SfxNote {
   readonly velocity: number
 }
 
-const CUES: Record<UiCue, readonly SfxNote[]> = {
-  'select-building': [
-    { voice: 'marimba', midi: 74, at: 0, duration: 0.12, velocity: 0.42 },
-    { voice: 'marimba', midi: 81, at: 0.07, duration: 0.12, velocity: 0.34 },
-  ],
+export const UI_NOTES: Record<UiCue, readonly SfxNote[]> = {
   'notice-good': [
-    { voice: 'marimba', midi: 74, at: 0, duration: 0.14, velocity: 0.34 },
-    { voice: 'marimba', midi: 78, at: 0.08, duration: 0.14, velocity: 0.27 },
+    { voice: 'chime', midi: 81, at: 0, duration: 0.14, velocity: 0.24 },
+    { voice: 'chime', midi: 86, at: 0.075, duration: 0.14, velocity: 0.18 },
   ],
   'notice-warn': [
     { voice: 'wood', midi: 0, at: 0, duration: 0.06, velocity: 0.55 },
     { voice: 'wood', midi: 0, at: 0.09, duration: 0.06, velocity: 0.45 },
   ],
   'notice-bad': [
-    { voice: 'bass', midi: 50, at: 0, duration: 0.12, velocity: 0.5 },
-    { voice: 'bass', midi: 53, at: 0.06, duration: 0.12, velocity: 0.4 },
-    { voice: 'wood', midi: 0, at: 0.02, duration: 0.05, velocity: 0.28 },
+    { voice: 'bass', midi: 50, at: 0, duration: 0.12, velocity: 0.4 },
+    { voice: 'bass', midi: 53, at: 0.06, duration: 0.12, velocity: 0.32 },
+    { voice: 'wood', midi: 0, at: 0.02, duration: 0.05, velocity: 0.2 },
   ],
   toast: [
     { voice: 'vibes', midi: 76, at: 0, duration: 0.2, velocity: 0.3 },
     { voice: 'vibes', midi: 79, at: 0.08, duration: 0.2, velocity: 0.25 },
   ],
 }
+
+/** 每个建筑一条：两个马林巴主音 + 一个短重音 */
+export const BUILDING_SELECT_CUES: Record<BuildingId, readonly SfxNote[]> = {
+  'base-camp': [
+    { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 81, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.16 },
+  ],
+  'grand-camp': [
+    { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 83, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.2 },
+  ],
+  'lumber-camp': [
+    { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 78, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0.055, duration: 0.045, velocity: 0.16 },
+  ],
+  'timber-camp': [
+    { voice: 'marimba', midi: 76, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 83, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0.055, duration: 0.045, velocity: 0.2 },
+  ],
+  sawmill: [
+    { voice: 'marimba', midi: 78, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 83, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.18 },
+  ],
+  warehouse: [
+    { voice: 'marimba', midi: 71, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 78, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'triangle', midi: 0, at: 0, duration: 0.05, velocity: 0.12 },
+  ],
+  market: [
+    { voice: 'marimba', midi: 79, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 86, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'triangle', midi: 0, at: 0, duration: 0.05, velocity: 0.14 },
+  ],
+  'caravan-post': [
+    { voice: 'marimba', midi: 81, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 86, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'steel', midi: 86, at: 0, duration: 0.1, velocity: 0.12 },
+  ],
+  quarry: [
+    { voice: 'marimba', midi: 62, at: 0, duration: 0.11, velocity: 0.32 },
+    { voice: 'marimba', midi: 69, at: 0.06, duration: 0.12, velocity: 0.26 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.2 },
+  ],
+  fishery: [
+    { voice: 'marimba', midi: 81, at: 0, duration: 0.11, velocity: 0.26 },
+    { voice: 'marimba', midi: 88, at: 0.06, duration: 0.12, velocity: 0.2 },
+    { voice: 'steel', midi: 88, at: 0, duration: 0.1, velocity: 0.1 },
+  ],
+  smokehouse: [
+    { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 79, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.16 },
+  ],
+  plantation: [
+    { voice: 'marimba', midi: 76, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 81, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'harp', midi: 81, at: 0, duration: 0.16, velocity: 0.12 },
+  ],
+  residence: [
+    { voice: 'marimba', midi: 76, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 78, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.14 },
+  ],
+}
+
+/** 同一座建筑再点；换建筑各算各的 */
+export const SELECT_COOLDOWN_MS = 120
 
 /** 同类冷却；采集类 500 ms，其余 150 ms */
 export const UI_COOLDOWN_MS = 150
@@ -82,9 +146,13 @@ export function shouldPlayCue(
   return lastAt === undefined || now - lastAt >= cooldownMs / 1000
 }
 
-export function playCue(ctx: BaseAudioContext, destination: AudioNode, cue: UiCue): void {
+function playNotes(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  notes: readonly SfxNote[],
+): void {
   const start = ctx.currentTime + 0.01
-  for (const note of CUES[cue]) {
+  for (const note of notes) {
     scheduleNote(
       ctx,
       destination,
@@ -96,4 +164,16 @@ export function playCue(ctx: BaseAudioContext, destination: AudioNode, cue: UiCu
       note.velocity,
     )
   }
+}
+
+export function playCue(ctx: BaseAudioContext, destination: AudioNode, cue: UiCue): void {
+  playNotes(ctx, destination, UI_NOTES[cue])
+}
+
+export function playBuildingCue(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  building: BuildingId,
+): void {
+  playNotes(ctx, destination, BUILDING_SELECT_CUES[building])
 }

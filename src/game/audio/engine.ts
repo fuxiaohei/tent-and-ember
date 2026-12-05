@@ -6,9 +6,16 @@
  */
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { createMusicTrack, type MusicTrack } from './music'
 import { SEASON_STYLES } from './score/style'
-import { playCue, shouldPlayCue, type UiCue } from './sfx'
+import {
+  playBuildingCue,
+  playCue,
+  SELECT_COOLDOWN_MS,
+  shouldPlayCue,
+  type UiCue,
+} from './sfx'
 
 const MASTER_GAIN = 0.9
 const MASTER_LOWPASS = 8000
@@ -37,6 +44,8 @@ export interface AudioEngine {
   setMusicEnabled(enabled: boolean): void
   setSfxEnabled(enabled: boolean): void
   play(cue: UiCue, cooldownMs?: number): void
+  /** 选中建筑：每种建筑一条，冷却按建筑分开 */
+  playBuilding(building: BuildingId): void
   suspend(): void
   resume(): void
   dispose(): void
@@ -67,7 +76,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   let season: SeasonKind = DEFAULT_SEASON
   let year = 1
   let seed = options.seed ?? 0
-  const lastCueAt = new Map<UiCue, number>()
+  const lastCueAt = new Map<string, number>()
 
   const createImpulse = (seconds: number): AudioBuffer | null => {
     if (ctx === null) return null
@@ -296,6 +305,15 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       if (!shouldPlayCue(now, lastCueAt.get(cue), cooldownMs)) return
       lastCueAt.set(cue, now)
       playCue(ctx, sfxBus, cue)
+    },
+
+    playBuilding(building: BuildingId): void {
+      if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
+      const now = ctx.currentTime
+      const key = `select-building:${building}`
+      if (!shouldPlayCue(now, lastCueAt.get(key), SELECT_COOLDOWN_MS)) return
+      lastCueAt.set(key, now)
+      playBuildingCue(ctx, sfxBus, building)
     },
 
     suspend(): void {

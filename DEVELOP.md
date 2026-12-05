@@ -147,8 +147,8 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ### 声音
 
 - 四季配乐：风格表在 `game/audio/score/style.ts`（BPM / 调 / 进行 / 动机 / 曲式 / 音域 / 乐器 / 混响）；排曲在 `score/plan.ts`（seed + 季 + 年 + 段序号 → 64 小节）；播放器 `music.ts` 按小节排 AudioContext 时间轴。
-- 音效：`sfx.ts` 的 cue 表与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
-- 时间栏两颗开关在 `TimeBar.tsx`；`HomeView` 只喂季节 / 年 / seed 与 cue。加音效先加 cue 与映射，再在 `HomeView` 的 `showBubble` / `pumpToast` / `tile-selected` 接。
+- 音效：`sfx.ts` 的提示表 `UI_NOTES`、建筑选择表 `BUILDING_SELECT_CUES` 与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
+- 时间栏两颗开关在 `TimeBar.tsx`；`HomeView` 只喂季节 / 年 / seed、提示 cue 与建筑 id。加音效先加 cue 与映射，再在 `HomeView` 的 `showBubble` / `pumpToast` / `tile-selected` 接。
 
 ### 素材与表现
 
@@ -176,7 +176,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 `test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。
 根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式。
-配乐排曲、提示音映射与两个开关偏好在 `test/audio/`。
+配乐排曲、提示音映射、建筑选择音与两个开关偏好在 `test/audio/`。
 改参数或生成规则后重跑 `npm run params`，这几份文件一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会算两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件错位 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收
