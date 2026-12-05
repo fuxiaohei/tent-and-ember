@@ -6,7 +6,17 @@
 import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
 import { strings } from '@src/strings'
-import { IconAlert, IconCheck, IconClock, IconLoad, IconSave } from '@src/ui/icons'
+import {
+  IconAlert,
+  IconCheck,
+  IconClock,
+  IconLoad,
+  IconMusic,
+  IconMusicOff,
+  IconSave,
+  IconSound,
+  IconSoundOff,
+} from '@src/ui/icons'
 
 /** Save 按钮的反馈态:闪一下对勾 / 警告色 */
 export type SaveFlash = 'idle' | 'saved' | 'failed'
@@ -17,8 +27,12 @@ interface TimeBarProps {
   readonly clock: GameClock
   readonly calendar: GameCalendar
   readonly saveFlash: SaveFlash
+  readonly musicOn: boolean
+  readonly sfxOn: boolean
   readonly onSave: () => void
   readonly onLoad: () => void
+  readonly onToggleMusic: () => void
+  readonly onToggleSfx: () => void
 }
 
 export function TimeBar(props: TimeBarProps) {
@@ -87,6 +101,29 @@ export function TimeBar(props: TimeBarProps) {
         onClick={() => props.onLoad()}
       >
         <IconLoad size={16} />
+      </button>
+      <span class="home_sep" aria-hidden="true" />
+      <button
+        type="button"
+        class="home_time-btn"
+        classList={{ 'home_time-btn-off': !props.musicOn }}
+        aria-pressed={props.musicOn}
+        title={props.musicOn ? strings.timeline.musicOn : strings.timeline.musicOff}
+        aria-label={props.musicOn ? strings.timeline.musicOn : strings.timeline.musicOff}
+        onClick={() => props.onToggleMusic()}
+      >
+        {props.musicOn ? <IconMusic size={16} /> : <IconMusicOff size={16} />}
+      </button>
+      <button
+        type="button"
+        class="home_time-btn"
+        classList={{ 'home_time-btn-off': !props.sfxOn }}
+        aria-pressed={props.sfxOn}
+        title={props.sfxOn ? strings.timeline.soundOn : strings.timeline.soundOff}
+        aria-label={props.sfxOn ? strings.timeline.soundOn : strings.timeline.soundOff}
+        onClick={() => props.onToggleSfx()}
+      >
+        {props.sfxOn ? <IconSound size={16} /> : <IconSoundOff size={16} />}
       </button>
     </div>
   )

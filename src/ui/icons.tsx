@@ -597,3 +597,48 @@ export function IconLoad(props: IconProps) {
     </IconBase>
   )
 }
+
+/** 音乐：音符 */
+export function IconMusic(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </IconBase>
+  )
+}
+
+/** 音乐关：音符 + 斜杠 */
+export function IconMusicOff(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </IconBase>
+  )
+}
+
+/** 音效：喇叭 + 声波 */
+export function IconSound(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M11 5 6 9H2v6h4l5 4z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+    </IconBase>
+  )
+}
+
+/** 音效关：喇叭 + 叉 */
+export function IconSoundOff(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M11 5 6 9H2v6h4l5 4z" />
+      <line x1="16" y1="9" x2="22" y2="15" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+    </IconBase>
+  )
+}

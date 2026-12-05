@@ -1473,6 +1473,15 @@ button {
   color: #3f3f46;
 }
 
+/* 音乐 / 音效关掉时压暗一档，图标本身仍看得出是哪个 */
+.home_time-btn-off {
+  color: #a1a1aa;
+}
+
+.home_time-btn-off:hover {
+  color: #71717a;
+}
+
 .home_time-btn:focus-visible {
   outline: 2px solid #94a3b8;
   outline-offset: 1px;

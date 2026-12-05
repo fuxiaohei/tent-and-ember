@@ -60,6 +60,9 @@ src/
     │   └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout /
     │                           cloudShadows / precipitation / mapMask / lakeShimmer /
     │                           coverageOutline / confetti
+    ├── audio/                  配乐与界面音效
+    │   ├── score/              纯排曲：types / style（四季风格表）/ plan
+    │   └── synth / music / sfx / engine / audioStore
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
         saveStore.ts            存档槽：localStorage 两个槽（手动 / 自动）的读写
         saveFile.ts             存档文件：JSON 导出下载与本地载入
@@ -80,6 +83,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
 - 界面文案只住 `src/strings/en.ts`，组件不写字面量。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
+- 声音在 `game/audio/`：`score/` 只产事件（不碰 AudioContext / DOM），`synth` / `music` / `sfx` / `engine` 才碰 Web Audio；audio 不引 `pages` / `strings` / `render` / `solid-js` / `three`。配乐是表现层，常量住 audio 模块顶部，不进 `core/balance.ts`。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
@@ -138,6 +142,12 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   `Game/AssignJobs` 按 `idleVillagers` 取闲人、从住址走路网算 `arriveAt`（上班 `VILLAGER_WORK_WALK_MULTIPLIER` 2×），满员才写 `startedAt`，先到的藏进工地等（快照 `working`）；施工班不受作息约束。上班首段沿自家外圈（`homeRingWalk`）到路网。走位在 `render/sceneVillagers.ts`。
 - 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`（站 / 走 / 趴三套姿态，趴姿是驻扎的驴）；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
 
+### 声音
+
+- 四季配乐：风格表在 `game/audio/score/style.ts`（BPM / 调 / 进行 / 动机 / 曲式 / 音域 / 乐器 / 混响）；排曲在 `score/plan.ts`（seed + 季 + 年 + 段序号 → 64 小节）；播放器 `music.ts` 按小节排 AudioContext 时间轴。
+- 音效：`sfx.ts` 的 cue 表与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
+- 时间栏两颗开关在 `TimeBar.tsx`；`HomeView` 只喂季节 / 年 / seed 与 cue。加音效先加 cue 与映射，再在 `HomeView` 的 `showBubble` / `pumpToast` / `tile-selected` 接。
+
 ### 素材与表现
 
 - 建筑素材：每座 `models/buildings/<x>Style.ts`（布局）+ `<x>Model.ts`（造型）+ `<x>SiteModel.ts`（建造中），登记表 `registry.ts`；共用底座 `foundationModel` + `foundationStyle`。各家的特殊件：
@@ -162,7 +172,8 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ## 测试
 
 `test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。
-根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式。
+根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式。
+配乐排曲、提示音映射与两个开关偏好在 `test/audio/`。
 改参数或生成规则后重跑 `npm run params`，这几份文件一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会算两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件错位 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收

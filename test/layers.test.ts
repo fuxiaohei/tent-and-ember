@@ -42,6 +42,11 @@ const RULES: readonly LayerRule[] = [
     path: 'game/driver.ts',
     forbidden: ['three', 'solid-js', 'pages/', 'strings/'],
   },
+  {
+    name: 'audio 不引 render / pages / strings / solid / three（音频只做声音）',
+    path: 'game/audio',
+    forbidden: ['game/render', 'pages/', 'strings/', 'solid-js', 'three'],
+  },
   // 页面不直接碰渲染库；素材页可以直接用渲染层（它本身就是展示工具）
   { name: 'pages 不引 three（渲染库只在 render）', path: 'pages', forbidden: ['three'] },
   {

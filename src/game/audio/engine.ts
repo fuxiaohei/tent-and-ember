@@ -1,0 +1,336 @@
+/**
+ * 音频引擎：一个 AudioContext、music / sfx 两条总线、生成混响、解锁与页面隐藏。
+ *
+ * 音乐与音效各自开关：音乐开关只停配乐，音效开关只停界面音效；
+ * 两个都关时不建 AudioContext。
+ */
+import { mixSeed, mulberry32 } from '@src/game/core/random'
+import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
+import { createMusicTrack, type MusicTrack } from './music'
+import { SEASON_STYLES } from './score/style'
+import { playCue, shouldPlayCue, type UiCue } from './sfx'
+
+const MASTER_GAIN = 0.9
+const MASTER_LOWPASS = 8000
+const MUSIC_GAIN = 0.32
+const SFX_GAIN = 0.85
+const REVERB_SEND = 0.32
+const REVERB_RETURN = 0.45
+const MUSIC_ON_FADE = 0.8
+const MUSIC_OFF_FADE = 0.4
+const SEASON_CROSSFADE = 2.5
+const SEED_FADE = 1
+const SFX_FADE = 0.1
+const DEFAULT_COOLDOWN_MS = 150
+
+export interface AudioEngineOptions {
+  readonly seed?: number
+  readonly musicEnabled?: boolean
+  readonly sfxEnabled?: boolean
+}
+
+export interface AudioEngine {
+  unlock(): Promise<boolean>
+  setSeason(season: SeasonKind, year: number): void
+  /** 载入存档：seed 与季节 / 年份一起换，只重排一次 */
+  setSeed(seed: number, season?: SeasonKind, year?: number): void
+  setMusicEnabled(enabled: boolean): void
+  setSfxEnabled(enabled: boolean): void
+  play(cue: UiCue, cooldownMs?: number): void
+  suspend(): void
+  resume(): void
+  dispose(): void
+}
+
+interface TrackNodes {
+  readonly track: MusicTrack
+  readonly dry: GainNode
+  readonly wet: GainNode
+}
+
+export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine {
+  let ctx: AudioContext | null = null
+  let master: GainNode | null = null
+  let musicBus: GainNode | null = null
+  let sfxBus: GainNode | null = null
+  let reverbSend: GainNode | null = null
+  let reverbReturn: GainNode | null = null
+  let convolver: ConvolverNode | null = null
+  let reverbSeconds = 0
+  let visibilityHandler: (() => void) | null = null
+  let current: TrackNodes | null = null
+  const retiring = new Set<{ readonly dry: GainNode; readonly wet: GainNode }>()
+  let unlocked = false
+  let disposed = false
+  let musicEnabled = options.musicEnabled ?? true
+  let sfxEnabled = options.sfxEnabled ?? true
+  let season: SeasonKind = DEFAULT_SEASON
+  let year = 1
+  let seed = options.seed ?? 0
+  const lastCueAt = new Map<UiCue, number>()
+
+  const createImpulse = (seconds: number): AudioBuffer | null => {
+    if (ctx === null) return null
+    const rate = ctx.sampleRate
+    const length = Math.max(1, Math.floor(rate * (seconds + 0.2)))
+    const buffer = ctx.createBuffer(2, length, rate)
+    const rng = mulberry32(mixSeed(0x51f15e, Math.round(seconds * 100)))
+    const preDelay = Math.floor(rate * 0.02)
+    const channels = [buffer.getChannelData(0), buffer.getChannelData(1)]
+    let peak = 0
+    for (const data of channels) {
+      let low = 0
+      for (let index = 0; index < length; index++) {
+        if (index < preDelay) {
+          data[index] = 0
+          continue
+        }
+        const time = (index - preDelay) / rate
+        low += (rng() * 2 - 1 - low) * (0.5 - 0.42 * Math.min(1, time / seconds))
+        const value = low * 10 ** ((-3 * time) / seconds)
+        data[index] = value
+        peak = Math.max(peak, Math.abs(value))
+      }
+    }
+    if (peak > 0) {
+      const scale = 0.4 / peak
+      for (const data of channels) {
+        for (let index = 0; index < length; index++) data[index] *= scale
+      }
+    }
+    return buffer
+  }
+
+  const setReverbTime = (seconds: number): void => {
+    if (convolver === null) return
+    if (Math.abs(reverbSeconds - seconds) < 0.05) return
+    const buffer = createImpulse(seconds)
+    if (buffer === null) return
+    convolver.buffer = buffer
+    reverbSeconds = seconds
+  }
+
+  const ramp = (param: AudioParam, target: number, seconds: number): void => {
+    if (ctx === null) return
+    const now = ctx.currentTime
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(param.value, now)
+    param.linearRampToValueAtTime(target, now + Math.max(0.01, seconds))
+  }
+
+  const applySfxGain = (fade: number): void => {
+    if (sfxBus === null) return
+    ramp(sfxBus.gain, sfxEnabled ? SFX_GAIN : 0, fade)
+  }
+
+  const buildGraph = (): void => {
+    if (ctx === null) return
+    master = ctx.createGain()
+    master.gain.value = MASTER_GAIN
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = MASTER_LOWPASS
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = -10
+    compressor.knee.value = 10
+    compressor.ratio.value = 4
+    compressor.attack.value = 0.02
+    compressor.release.value = 0.25
+    master.connect(lowpass)
+    lowpass.connect(compressor)
+    compressor.connect(ctx.destination)
+
+    musicBus = ctx.createGain()
+    musicBus.gain.value = MUSIC_GAIN
+    musicBus.connect(master)
+    sfxBus = ctx.createGain()
+    sfxBus.gain.value = sfxEnabled ? SFX_GAIN : 0
+    sfxBus.connect(master)
+
+    reverbSend = ctx.createGain()
+    reverbSend.gain.value = REVERB_SEND
+    convolver = ctx.createConvolver()
+    reverbReturn = ctx.createGain()
+    reverbReturn.gain.value = REVERB_RETURN
+    const high = ctx.createBiquadFilter()
+    high.type = 'highpass'
+    high.frequency.value = 250
+    const low = ctx.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = 4500
+    reverbSend.connect(convolver)
+    convolver.connect(reverbReturn)
+    reverbReturn.connect(high)
+    high.connect(low)
+    low.connect(master)
+    setReverbTime(2.2)
+
+    if (typeof document !== 'undefined' && visibilityHandler === null) {
+      visibilityHandler = (): void => {
+        if (ctx === null) return
+        if (document.visibilityState === 'hidden') void ctx.suspend()
+        else void ctx.resume()
+      }
+      document.addEventListener('visibilitychange', visibilityHandler)
+    }
+  }
+
+  const stopTrack = (fade: number): void => {
+    const nodes = current
+    current = null
+    if (nodes === null) return
+    nodes.track.stop()
+    if (ctx === null) {
+      nodes.dry.disconnect()
+      nodes.wet.disconnect()
+      return
+    }
+    const now = ctx.currentTime
+    for (const node of [nodes.dry, nodes.wet]) {
+      node.gain.cancelScheduledValues(now)
+      node.gain.setValueAtTime(node.gain.value, now)
+      node.gain.linearRampToValueAtTime(0, now + Math.max(0, fade))
+    }
+    const pair = { dry: nodes.dry, wet: nodes.wet }
+    retiring.add(pair)
+    window.setTimeout(() => {
+      pair.dry.disconnect()
+      pair.wet.disconnect()
+      retiring.delete(pair)
+    }, (fade + 0.2) * 1000)
+  }
+
+  const startTrack = (fade: number): void => {
+    if (ctx === null || musicBus === null || reverbSend === null || !musicEnabled) return
+    stopTrack(fade)
+    setReverbTime(SEASON_STYLES[season].reverbSeconds)
+    const dry = ctx.createGain()
+    const wet = ctx.createGain()
+    dry.gain.value = 0
+    wet.gain.value = 0
+    dry.connect(musicBus)
+    wet.connect(reverbSend)
+    const track = createMusicTrack(ctx, { dry, wet }, season, year, seed)
+    const now = ctx.currentTime
+    const end = now + Math.max(0.05, fade)
+    dry.gain.linearRampToValueAtTime(1, end)
+    wet.gain.linearRampToValueAtTime(1, end)
+    current = { track, dry, wet }
+  }
+
+  const unlock = async (): Promise<boolean> => {
+    if (disposed) return false
+    if (ctx === null) {
+      try {
+        ctx = new AudioContext({ latencyHint: 'playback' })
+      } catch {
+        return false
+      }
+      buildGraph()
+    }
+    if (ctx.state !== 'running') {
+      try {
+        await ctx.resume()
+      } catch {
+        return false
+      }
+    }
+    if (ctx.state !== 'running') return false
+    if (disposed) return false
+    unlocked = true
+    applySfxGain(SFX_FADE)
+    if (musicEnabled && current === null) startTrack(MUSIC_ON_FADE)
+    return true
+  }
+
+  return {
+    unlock,
+
+    setSeason(nextSeason: SeasonKind, nextYear: number): void {
+      if (season === nextSeason && year === nextYear) return
+      season = nextSeason
+      year = Math.max(0, Math.floor(nextYear))
+      if (ctx !== null && musicEnabled) startTrack(SEASON_CROSSFADE)
+    },
+
+    setSeed(nextSeed: number, nextSeason?: SeasonKind, nextYear?: number): void {
+      const targetSeason = nextSeason ?? season
+      const targetYear = nextYear === undefined ? year : Math.max(0, Math.floor(nextYear))
+      if (seed === nextSeed && season === targetSeason && year === targetYear) return
+      seed = nextSeed
+      season = targetSeason
+      year = targetYear
+      if (ctx !== null && musicEnabled) startTrack(SEED_FADE)
+    },
+
+    setMusicEnabled(enabled: boolean): void {
+      if (musicEnabled === enabled) return
+      musicEnabled = enabled
+      if (!enabled) {
+        stopTrack(MUSIC_OFF_FADE)
+        return
+      }
+      if (ctx === null) {
+        void unlock()
+        return
+      }
+      void ctx.resume()
+      startTrack(MUSIC_ON_FADE)
+    },
+
+    setSfxEnabled(enabled: boolean): void {
+      if (sfxEnabled === enabled) return
+      sfxEnabled = enabled
+      applySfxGain(SFX_FADE)
+      if (!enabled) return
+      if (ctx === null) {
+        void unlock()
+        return
+      }
+      void ctx.resume()
+    },
+
+    play(cue: UiCue, cooldownMs: number = DEFAULT_COOLDOWN_MS): void {
+      if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
+      const now = ctx.currentTime
+      if (!shouldPlayCue(now, lastCueAt.get(cue), cooldownMs)) return
+      lastCueAt.set(cue, now)
+      playCue(ctx, sfxBus, cue)
+    },
+
+    suspend(): void {
+      if (ctx !== null) void ctx.suspend()
+    },
+
+    resume(): void {
+      if (ctx !== null) void ctx.resume()
+    },
+
+    dispose(): void {
+      if (disposed) return
+      disposed = true
+      stopTrack(0)
+      for (const pair of retiring) {
+        pair.dry.disconnect()
+        pair.wet.disconnect()
+      }
+      retiring.clear()
+      if (visibilityHandler !== null && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', visibilityHandler)
+        visibilityHandler = null
+      }
+      for (const node of [musicBus, sfxBus, reverbSend, reverbReturn, master]) node?.disconnect()
+      convolver?.disconnect()
+      musicBus = null
+      sfxBus = null
+      reverbSend = null
+      reverbReturn = null
+      convolver = null
+      master = null
+      const closing = ctx
+      ctx = null
+      unlocked = false
+      if (closing !== null) void closing.close()
+    },
+  }
+}

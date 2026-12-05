@@ -56,6 +56,14 @@ import {
   type WorldView,
 } from '@src/game/driver'
 import { GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
+import {
+  readMusicEnabled,
+  readSfxEnabled,
+  writeMusicEnabled,
+  writeSfxEnabled,
+} from '@src/game/audio/audioStore'
+import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
+import { cueForNotice } from '@src/game/audio/sfx'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
 import { TradeDock } from '@src/pages/home/TradeDock'
@@ -185,6 +193,9 @@ export function HomeView(props: HomeViewProps) {
   const [mapName, setMapName] = createSignal(entrySave?.name ?? props.name)
   /** Save 按钮的反馈：闪一下对勾 / 警告色 */
   const [saveFlash, setSaveFlash] = createSignal<SaveFlash>('idle')
+  /** 音乐 / 音效两个开关：各自持久化，缺省都开 */
+  const [musicOn, setMusicOn] = createSignal(readMusicEnabled())
+  const [sfxOn, setSfxOn] = createSignal(readSfxEnabled())
   /** 顶部 toast：一条 2 秒自收，同刻多条依次弹 */
   const [toastText, setToastText] = createSignal<string | null>(null)
   const toastQueue: string[] = []
@@ -196,6 +207,7 @@ export function HomeView(props: HomeViewProps) {
   let bubbleId = 0
   let bubbleTimer = 0
   let driver: GameDriver | null = null
+  let audio: AudioEngine | null = null
   /** 上一帧的人口：涨了就在营地上方弹一条 */
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
@@ -226,6 +238,8 @@ export function HomeView(props: HomeViewProps) {
     // 异常优先：还挂着的异常提示不让普通提示盖掉
     const open = bubble()
     if (!ERROR_BUBBLES.has(kind) && open !== null && ERROR_BUBBLES.has(open.kind)) return
+    const notice = cueForNotice(kind)
+    audio?.play(notice.cue, notice.cooldownMs)
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)
@@ -245,6 +259,7 @@ export function HomeView(props: HomeViewProps) {
     switch (event.type) {
       case 'tile-selected':
         setTile(event.tile)
+        if (event.tile?.building !== undefined) audio?.play('select-building')
         break
       case 'zoom-changed':
         setZoom(event.zoom)
@@ -255,9 +270,12 @@ export function HomeView(props: HomeViewProps) {
       case 'scene-failed':
         setFailure(strings.render.unsupported)
         props.onSettled?.(false)
+        audio?.dispose()
+        audio = null
         break
       case 'scene-ready':
         props.onSettled?.(true)
+        if (musicOn() || sfxOn()) void audio?.unlock()
         break
       case 'day-started':
         // 自动存档：只写自动槽，写完顶部弹一条提示
@@ -576,6 +594,19 @@ export function HomeView(props: HomeViewProps) {
     setStock(initial.storage)
     setTrends(initial.resourceTrends)
     setExperience(initial.experience)
+    audio = createAudioEngine({
+      seed: entrySave?.seed ?? props.seed,
+      musicEnabled: musicOn(),
+      sfxEnabled: sfxOn(),
+    })
+    const initialCalendar = calendarAt(initial.seconds)
+    audio.setSeason(initialCalendar.season, initialCalendar.year)
+    const unlockAudio = (): void => {
+      if (musicOn() || sfxOn()) void audio?.unlock()
+    }
+    window.addEventListener('pointerdown', unlockAudio, true)
+    window.addEventListener('keydown', unlockAudio, true)
+    if (navigator.userActivation?.hasBeenActive === true) unlockAudio()
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
@@ -599,10 +630,14 @@ export function HomeView(props: HomeViewProps) {
     window.addEventListener('keydown', onKeyDown)
     onCleanup(() => {
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('pointerdown', unlockAudio, true)
+      window.removeEventListener('keydown', unlockAudio, true)
       window.clearTimeout(bubbleTimer)
       window.clearTimeout(flashTimer)
       window.clearTimeout(toastTimer)
       created.dispose()
+      audio?.dispose()
+      audio = null
       driver = null
     })
   })
@@ -632,6 +667,8 @@ export function HomeView(props: HomeViewProps) {
   const pickSeason = (next: SeasonKind): void => {
     setSeason(next)
     driver?.setSeason(next)
+    const seconds = driver?.view().seconds
+    audio?.setSeason(next, seconds === undefined ? calendar().year : calendarAt(seconds).year)
   }
 
   /** 展示的日历：日 / 年跟时间走，季节跟画面走（调试栏下拉可临时切） */
@@ -668,6 +705,24 @@ export function HomeView(props: HomeViewProps) {
     else startPlacing('base-camp')
   }
 
+  /** 音乐开关：只停 / 起配乐，音效照常 */
+  const toggleMusic = (): void => {
+    const next = !musicOn()
+    setMusicOn(next)
+    writeMusicEnabled(next)
+    if (next) void audio?.unlock()
+    audio?.setMusicEnabled(next)
+  }
+
+  /** 音效开关：只停 / 放界面音效，配乐照常 */
+  const toggleSfx = (): void => {
+    const next = !sfxOn()
+    setSfxOn(next)
+    writeSfxEnabled(next)
+    if (next) void audio?.unlock()
+    audio?.setSfxEnabled(next)
+  }
+
   /** 手动存档：直接覆盖手动槽；写失败闪警告色 */
   const handleSave = (): void => {
     if (driver === null) return
@@ -682,7 +737,10 @@ export function HomeView(props: HomeViewProps) {
     const next = toastQueue.shift() ?? null
     setToastText(next)
     window.clearTimeout(toastTimer)
-    if (next !== null) toastTimer = window.setTimeout(pumpToast, TOAST_MS)
+    if (next !== null) {
+      audio?.play('toast')
+      toastTimer = window.setTimeout(pumpToast, TOAST_MS)
+    }
   }
 
   /** 顶部居中弹一条 toast */
@@ -697,6 +755,8 @@ export function HomeView(props: HomeViewProps) {
     if (save === null || driver === null) return
     toastQueue.length = 0
     driver.loadGame(save)
+    const loadedCalendar = calendarAt(save.seconds)
+    audio?.setSeed(save.seed, loadedCalendar.season, loadedCalendar.year)
     setMapName(save.name)
     setLoadOpen(false)
   }
@@ -710,8 +770,12 @@ export function HomeView(props: HomeViewProps) {
           clock={clock()}
           calendar={date()}
           saveFlash={saveFlash()}
+          musicOn={musicOn()}
+          sfxOn={sfxOn()}
           onSave={handleSave}
           onLoad={() => setLoadOpen(true)}
+          onToggleMusic={toggleMusic}
+          onToggleSfx={toggleSfx}
         />
         <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
         <PopulationBar count={population()} experience={experience()} />
