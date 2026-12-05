@@ -272,7 +272,7 @@ export function HomeView(props: HomeViewProps) {
     const open = bubble()
     if (!ERROR_BUBBLES.has(kind) && open !== null && ERROR_BUBBLES.has(open.kind)) return
     const notice = cueForNotice(kind)
-    audio?.play(notice.cue, notice.cooldownMs)
+    if (notice !== null) audio?.play(notice.cue, notice.cooldownMs)
     const at = driver?.anchorOf(coord)
     const id = ++bubbleId
     window.clearTimeout(bubbleTimer)

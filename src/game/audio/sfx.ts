@@ -1,21 +1,16 @@
 /**
  * 界面音效：短促、干净、不占混响。
  *
- * `cueForNotice` 把气泡种类映射到 cue 与冷却；`playCue` 排提示，
+ * `cueForNotice` 只给异常气泡 cue；正常 + 气泡静音。`playCue` 排提示，
  * `playBuildingCue` 按建筑排「选中」双音。
  */
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { VoiceId } from './score/types'
 import { scheduleNote } from './synth'
 
-export type UiCue = 'notice-good' | 'notice-warn' | 'notice-bad' | 'toast'
+export type UiCue = 'notice-warn' | 'notice-bad' | 'toast'
 
-export const UI_CUES: readonly UiCue[] = [
-  'notice-good',
-  'notice-warn',
-  'notice-bad',
-  'toast',
-]
+export const UI_CUES: readonly UiCue[] = ['notice-warn', 'notice-bad', 'toast']
 
 export type NoticeKind = 'people' | 'gather' | 'blocked' | 'stalled' | 'shortage'
 
@@ -29,11 +24,6 @@ interface SfxNote {
 }
 
 export const UI_NOTES: Record<UiCue, readonly SfxNote[]> = {
-  'notice-good': [
-    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.28 },
-    { voice: 'wood', midi: 0, at: 0.07, duration: 0.045, velocity: 0.22 },
-    { voice: 'wood', midi: 0, at: 0.14, duration: 0.05, velocity: 0.17 },
-  ],
   'notice-warn': [
     { voice: 'wood', midi: 0, at: 0, duration: 0.06, velocity: 0.5 },
     { voice: 'wood', midi: 0, at: 0.085, duration: 0.06, velocity: 0.4 },
@@ -124,16 +114,15 @@ export const BUILDING_SELECT_CUES: Record<BuildingId, readonly SfxNote[]> = {
 /** 同一座建筑再点；换建筑各算各的 */
 export const SELECT_COOLDOWN_MS = 120
 
-/** 同类冷却；采集类 500 ms，其余 150 ms */
+/** 异常提示同类冷却 */
 export const UI_COOLDOWN_MS = 150
-export const GATHER_COOLDOWN_MS = 500
 
-export function cueForNotice(kind: NoticeKind): { cue: UiCue; cooldownMs: number } {
+/** 正常 + 气泡（人口 / 采集）静音；异常气泡才给 cue */
+export function cueForNotice(kind: NoticeKind): { cue: UiCue; cooldownMs: number } | null {
   switch (kind) {
     case 'people':
-      return { cue: 'notice-good', cooldownMs: UI_COOLDOWN_MS }
     case 'gather':
-      return { cue: 'notice-good', cooldownMs: GATHER_COOLDOWN_MS }
+      return null
     case 'blocked':
     case 'stalled':
       return { cue: 'notice-warn', cooldownMs: UI_COOLDOWN_MS }

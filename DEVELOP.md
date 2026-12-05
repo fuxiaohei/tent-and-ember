@@ -148,7 +148,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ### 声音
 
 - 四季配乐：风格表在 `game/audio/score/style.ts`（BPM / 调 / 进行 / 动机 / 曲式 / 音域 / 乐器 / 混响）；排曲在 `score/plan.ts`（seed + 季 + 年 + 段序号 → 64 小节）；播放器 `music.ts` 按小节排 AudioContext 时间轴。
-- 音效：`sfx.ts` 的提示表 `UI_NOTES`、建筑选择表 `BUILDING_SELECT_CUES` 与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
+- 音效：`sfx.ts` 的提示表 `UI_NOTES`（正常 + 气泡静音，异常 / toast 才响）、建筑选择表 `BUILDING_SELECT_CUES` 与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
 - 时间栏两颗开关在 `TimeBar.tsx`；`HomeView` 只喂季节 / 年 / seed、提示 cue 与建筑 id。加音效先加 cue 与映射，再在 `HomeView` 的 `showBubble` / `pumpToast` / `tile-selected` 接。
 
 ### 素材与表现
