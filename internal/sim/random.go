@@ -78,11 +78,6 @@ func Fnv1a(text string) uint32 {
 	return hash
 }
 
-// Clamp01 夹到 0~1。
-func Clamp01(value float64) float64 {
-	return math.Min(1, math.Max(0, value))
-}
-
 func utf16Units(s string) []uint16 {
 	units := make([]uint16, 0, len(s))
 	for _, r := range s {

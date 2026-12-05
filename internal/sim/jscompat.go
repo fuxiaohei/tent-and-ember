@@ -1,6 +1,9 @@
 package sim
 
-import "math"
+import (
+	"math"
+	"math/big"
+)
 
 // JS 兼容层：TS 源的确定性依赖 JS 的运算语义，逐条对齐（AGENTS.md 硬规则 1）。
 //
@@ -115,4 +118,58 @@ func (m *ordMap[V]) clone() *ordMap[V] {
 		out.vals[k] = v
 	}
 	return out
+}
+
+// jsFixed 模拟 JS Number.prototype.toFixed（半数向 +∞，且在精确有理数上判舍入）：
+// Go strconv 的 'f' 是半偶舍入，1.125.toFixed(2) 在 JS 得 "1.13"、Go 直接格式化得 "1.12"，
+// 所以用 big.Rat 精确算 n = 就近整数（并列取大），再拼小数。
+// 只支持 TS 用到的 0~2 位小数与安全数值范围（>= 1e21 的指数形态不在此实现）。
+func jsFixed(x float64, digits int) string {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		// JS (NaN).toFixed(2) === "NaN"、(±Infinity) === "±Infinity"
+		if math.IsNaN(x) {
+			return "NaN"
+		}
+		if x > 0 {
+			return "Infinity"
+		}
+		return "-Infinity"
+	}
+	r := new(big.Rat).SetFloat64(x)
+	ten := big.NewRat(10, 1)
+	scale := big.NewRat(1, 1)
+	for i := 0; i < digits; i++ {
+		scale.Mul(scale, ten)
+	}
+	t := new(big.Rat).Mul(r, scale) // n 的精确值（有理）
+	num, den := t.Num(), t.Denom()
+	q, m := new(big.Int).QuoRem(new(big.Int).Set(num), den, new(big.Int)) // 截断向零
+	neg := t.Sign() < 0
+	rem := new(big.Rat).SetFrac(new(big.Int).Abs(m), new(big.Int).Set(den))
+	half := big.NewRat(1, 2)
+	switch {
+	case rem.Sign() == 0:
+		// 恰为整数
+	case neg:
+		// 负数：n = floor(t+0.5)，并列取大（更接近零）→ 余数过半才向更小的整数退
+		if rem.Cmp(half) > 0 {
+			q.Sub(q, big.NewInt(1))
+		}
+	default:
+		if rem.Cmp(half) >= 0 {
+			q.Add(q, big.NewInt(1))
+		}
+	}
+	abs := new(big.Int).Abs(q)
+	s := abs.String()
+	if digits > 0 {
+		for len(s) <= digits {
+			s = "0" + s
+		}
+		s = s[:len(s)-digits] + "." + s[len(s)-digits:]
+	}
+	if neg && q.Sign() != 0 {
+		s = "-" + s
+	}
+	return s
 }

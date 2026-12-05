@@ -1,0 +1,484 @@
+package sim
+
+// 种植园莓果田（TS core/farm 1:1）：种下 → 生长 → 成熟 → 采摘 → 收获完，再等下一轮。
+// 纯数据与纯函数；冬天、时刻、库存都从外面传进来。田按固定顺序轮转，
+// 成熟时种下一格，采摘与生长可以并行。
+
+import "math"
+
+// FarmField 是一种田里的一格：没种过时 PlantedAt 为 nil；收获完保留 HarvestedAt。
+type FarmField struct {
+	Coord TileCoord `json:"coord"`
+	Home  TileCoord `json:"home"`
+	// PlantedAt 是种下的时刻；null = 没种过。
+	PlantedAt *float64 `json:"plantedAt"`
+	// Yield 是这一轮的总产量，30~60；冬天枯萎后归 0。
+	Yield float64 `json:"yield"`
+	// GrownSeconds 是已经长过多少游戏秒（冬天不累加）。
+	GrownSeconds float64 `json:"grownSeconds"`
+	// RipenedAt 是第一次长到 18h 的时刻；null = 还没熟。
+	RipenedAt *float64 `json:"ripenedAt"`
+	// HarvestedAt 是采完 / 冬天枯萎的时刻。
+	HarvestedAt *float64 `json:"harvestedAt"`
+	// Collected 是已经从田里采进种植园库存的量。
+	Collected float64 `json:"collected"`
+}
+
+// FarmHarvest 是正在采哪一块田、这一帧从什么时候算起。
+type FarmHarvest struct {
+	Field  int     `json:"field"`
+	LastAt float64 `json:"lastAt"`
+}
+
+// PlantationFarm 是一座种植园的状态。
+type PlantationFarm struct {
+	Coord TileCoord `json:"coord"`
+	// Order 是六格固定轮转顺序；只有可种的邻格进来。
+	Order []TileCoord `json:"order"`
+	// Fields 是每一块田的状态。
+	Fields []FarmField `json:"fields"`
+	// NextIndex 是下一块先看的田序号。
+	NextIndex int `json:"nextIndex"`
+	// PlantSeq 是第几轮种下的序号（喂给产量随机流）。
+	PlantSeq int `json:"plantSeq"`
+	// Stored 是种植园库存（食物）。
+	Stored float64 `json:"stored"`
+	// SendAt 是下一次发车的门槛（CART_LOAD..CART_LOAD+2 里挑）；旧档没有这个字段，按 CART_LOAD 读。
+	SendAt *float64 `json:"sendAt,omitempty"`
+	// PendingPlant 是到了种下一格的时刻，但可能还没找到可种的格子。
+	PendingPlant bool `json:"pendingPlant"`
+	// Harvest 是正在采的田；null = 没在采。
+	Harvest *FarmHarvest `json:"harvest"`
+	// LastAt 是上一次结算的生长 / 采摘时刻。
+	LastAt float64 `json:"lastAt"`
+}
+
+// PlantationCrop 是种植园种的作物：现在只有莓果；加作物从这里改，田的视图与地块卡都读它。
+const PlantationCrop = "berry"
+
+// FarmFieldView 是喂给场景 / 地块卡：只包含已经种下的田。
+type FarmFieldView struct {
+	Coord TileCoord `json:"coord"`
+	Home  TileCoord `json:"home"`
+	Crop  string    `json:"crop"`
+	Stage string    `json:"stage"`
+	// Progress 是长到熟的进度 0~1。
+	Progress   float64 `json:"progress"`
+	Yield      float64 `json:"yield"`
+	Collected  float64 `json:"collected"`
+	Remaining  float64 `json:"remaining"`
+	Harvesting bool    `json:"harvesting"`
+}
+
+const (
+	fieldYieldSalt = 3527
+	fieldFirstSalt = 4639
+)
+
+// FieldStageOf 是这一格田现在处在哪一茬；没种过交回 false。
+func FieldStageOf(field FarmField) (string, bool) {
+	if field.PlantedAt == nil {
+		return "", false
+	}
+	if field.HarvestedAt != nil {
+		return "harvested", true
+	}
+	if field.GrownSeconds < BerrySproutGameSeconds {
+		return "sown", true
+	}
+	if field.GrownSeconds < BerryGrowGameSeconds {
+		return "growing", true
+	}
+	return "ripe", true
+}
+
+// FieldRemainingOf 是田里还剩多少能采；没熟、已收完都是 0。
+func FieldRemainingOf(field FarmField) float64 {
+	if field.PlantedAt == nil || field.HarvestedAt != nil {
+		return 0
+	}
+	return math.Max(0, field.Yield-field.Collected)
+}
+
+// FieldProgressOf 是田长到熟的进度 0~1：从种下算起，熟了封顶。
+func FieldProgressOf(field FarmField) float64 {
+	return math.Min(1, field.GrownSeconds/BerryGrowGameSeconds)
+}
+
+// FarmSlots 是一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田。
+func FarmSlots(home TileCoord, tiles *TileMap, sites []BuildSite, claimed map[string]struct{}, post *TileCoord) []TileCoord {
+	slots := make([]TileCoord, 0, 6)
+	for _, coord := range Neighbors(home.Col, home.Row) {
+		tile, _ := tiles.Get(coord)
+		_, taken := claimed[TileKey(coord)]
+		if IsWalkable(tile) && !SiteCovers(sites, coord) && !SameCoord(&coord, post) && !taken {
+			slots = append(slots, coord)
+		}
+	}
+	return slots
+}
+
+// emptyField 是一块还没种过的田。
+func emptyField(coord, home TileCoord) FarmField {
+	return FarmField{
+		Coord:        coord,
+		Home:         home,
+		PlantedAt:    nil,
+		Yield:        0,
+		GrownSeconds: 0,
+		RipenedAt:    nil,
+		HarvestedAt:  nil,
+		Collected:    0,
+	}
+}
+
+// yieldOf 是一格的产量：地图种子 + 种植园格 + 田格 + 第几轮。
+func yieldOf(seed uint32, home, coord TileCoord, plantSeq int) float64 {
+	unit := HashUnit(
+		MixSeed(seed, u32(int64(home.Col)), u32(int64(home.Row)), u32(int64(coord.Col)), u32(int64(coord.Row)), u32(int64(fieldYieldSalt)), u32(int64(plantSeq))),
+		u32(int64(fieldYieldSalt)),
+	)
+	return BerryYieldMin + math.Floor(unit*float64(BerryYieldMax-BerryYieldMin+1))
+}
+
+// plantField 是种下一格：重置这一轮的生长与采摘状态。
+func plantField(field FarmField, now float64, seed uint32, plantSeq int) FarmField {
+	plantedAt := now
+	return FarmField{
+		Coord:        field.Coord,
+		Home:         field.Home,
+		PlantedAt:    &plantedAt,
+		Yield:        yieldOf(seed, field.Home, field.Coord, plantSeq),
+		GrownSeconds: 0,
+		RipenedAt:    nil,
+		HarvestedAt:  nil,
+		Collected:    0,
+	}
+}
+
+// nextPlantable 是从 nextIndex 往后找第一块能种的田（没种过 / 收获完）。
+func nextPlantable(fields []FarmField, nextIndex int) (int, bool) {
+	if len(fields) == 0 {
+		return 0, false
+	}
+	for step := 0; step < len(fields); step++ {
+		index := (nextIndex + step) % len(fields)
+		field := fields[index]
+		if field.PlantedAt == nil || field.HarvestedAt != nil {
+			return index, true
+		}
+	}
+	return 0, false
+}
+
+// winterAt 是不是冬天。
+func winterAt(seconds float64) bool {
+	return IsFrozenSeason(CalendarAt(seconds).Season)
+}
+
+// farmNextSeasonSwitch 是下一次换季的绝对游戏秒（TS 私有 nextSeasonSwitch；与 planting 撞名改此前缀）。
+func farmNextSeasonSwitch(seconds float64) float64 {
+	// TS 模块常量 DAY_SECONDS = 24*3600、SEASON_SECONDS = DAYS_PER_SEASON * DAY_SECONDS
+	const season = DaysPerSeason * DayGameSeconds
+	return (math.Floor(seconds/season) + 1) * season
+}
+
+// ActiveFarmSecondsBetween 是 from → to 里不在冬天的秒数：冬天不生长。
+func ActiveFarmSecondsBetween(from, to float64) float64 {
+	if !(to > from) {
+		return 0
+	}
+	cursor := from
+	seconds := 0.0
+	for cursor < to {
+		end := math.Min(to, farmNextSeasonSwitch(cursor))
+		if !winterAt(cursor) {
+			seconds += end - cursor
+		}
+		cursor = end
+	}
+	return seconds
+}
+
+// FarmWorkSecondsBetween 是 from → to 里既不在冬天、又在种植园工作时段内的秒数。
+func FarmWorkSecondsBetween(from, to float64) float64 {
+	if !(to > from) {
+		return 0
+	}
+	workHours := WorkHoursOf("plantation")
+	cursor := from
+	seconds := 0.0
+	for cursor < to {
+		end := math.Min(to, farmNextSeasonSwitch(cursor))
+		if !winterAt(cursor) {
+			seconds += WorkSecondsBetween(cursor, end, workHours)
+		}
+		cursor = end
+	}
+	return seconds
+}
+
+// workTime 是种植园的工作时段内。
+func workTime(seconds float64) bool {
+	return IsWorkHour(ClockAt(seconds).Hours, WorkHoursOf("plantation"))
+}
+
+// CreateFarm 是新建一座种植园：不是冬天就先随机种一格；冬天先空着，等春天。
+func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, frozen bool) PlantationFarm {
+	fields := make([]FarmField, len(slots))
+	for index, coord := range slots {
+		fields[index] = emptyField(coord, home)
+	}
+	if len(fields) == 0 {
+		return PlantationFarm{
+			Coord:        home,
+			Order:        slots,
+			Fields:       fields,
+			NextIndex:    0,
+			PlantSeq:     0,
+			Stored:       0,
+			PendingPlant: false,
+			Harvest:      nil,
+			LastAt:       now,
+		}
+	}
+	if frozen {
+		return PlantationFarm{
+			Coord:        home,
+			Order:        slots,
+			Fields:       fields,
+			NextIndex:    0,
+			PlantSeq:     0,
+			Stored:       0,
+			PendingPlant: true,
+			Harvest:      nil,
+			LastAt:       now,
+		}
+	}
+	first := int(math.Floor(
+		HashUnit(MixSeed(seed, u32(int64(home.Col)), u32(int64(home.Row)), u32(int64(fieldFirstSalt))), u32(int64(fieldFirstSalt))) *
+			float64(len(fields)),
+	))
+	planted := make([]FarmField, len(fields))
+	for index, field := range fields {
+		if index == first {
+			planted[index] = plantField(field, now, seed, 0)
+		} else {
+			planted[index] = field
+		}
+	}
+	return PlantationFarm{
+		Coord:        home,
+		Order:        slots,
+		Fields:       planted,
+		NextIndex:    (first + 1) % len(fields),
+		PlantSeq:     1,
+		Stored:       0,
+		PendingPlant: false,
+		Harvest:      nil,
+		LastAt:       now,
+	}
+}
+
+// AdvanceFarm 是这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田。
+// paused = 整座暂停：生长照旧，不采、不补种；staffed = 场里有工人，没工人也不采。
+func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, staffed bool) PlantationFarm {
+	if len(farm.Fields) == 0 {
+		if farm.LastAt == now {
+			return farm
+		}
+		out := farm
+		out.LastAt = now
+		return out
+	}
+
+	if frozen {
+		// 入冬这一帧先把入冬前那一段长完，再把成熟 / 在采的田冻掉
+		preWinter := ActiveFarmSecondsBetween(farm.LastAt, now)
+		fields := make([]FarmField, len(farm.Fields))
+		for index, field := range farm.Fields {
+			if field.PlantedAt == nil || field.HarvestedAt != nil {
+				fields[index] = field
+				continue
+			}
+			grown := math.Min(BerryGrowGameSeconds, field.GrownSeconds+preWinter)
+			harvesting := farm.Harvest != nil && farm.Harvest.Field == index
+			if !harvesting && grown < BerryGrowGameSeconds {
+				field.GrownSeconds = grown
+				fields[index] = field
+				continue
+			}
+			field.Yield = 0
+			field.Collected = 0
+			harvestedAt := now
+			field.HarvestedAt = &harvestedAt
+			field.RipenedAt = nil
+			field.GrownSeconds = grown
+			fields[index] = field
+		}
+		out := farm
+		out.Fields = fields
+		out.Stored = farm.Stored
+		out.PendingPlant = false
+		out.Harvest = nil
+		out.LastAt = now
+		return out
+	}
+
+	growSeconds := ActiveFarmSecondsBetween(farm.LastAt, now)
+	pendingPlant := farm.PendingPlant
+	fields := make([]FarmField, len(farm.Fields))
+	for index, field := range farm.Fields {
+		if field.PlantedAt == nil || field.HarvestedAt != nil {
+			fields[index] = field
+			continue
+		}
+		grown := math.Min(BerryGrowGameSeconds, field.GrownSeconds+growSeconds)
+		if grown == field.GrownSeconds {
+			fields[index] = field
+			continue
+		}
+		justRipe := grown >= BerryGrowGameSeconds && field.RipenedAt == nil
+		if justRipe {
+			pendingPlant = true
+		}
+		field.GrownSeconds = grown
+		if field.RipenedAt == nil && justRipe {
+			ripenedAt := now
+			field.RipenedAt = &ripenedAt
+		}
+		fields[index] = field
+	}
+
+	nextIndex := farm.NextIndex
+	plantSeq := farm.PlantSeq
+	// 春天回来时如果六格全空 / 都已收完，先补种下一格
+	if !pendingPlant {
+		allPlantable := true
+		for _, field := range fields {
+			if field.PlantedAt != nil && field.HarvestedAt == nil {
+				allPlantable = false
+				break
+			}
+		}
+		if allPlantable {
+			pendingPlant = true
+		}
+	}
+	if !paused && pendingPlant {
+		if index, ok := nextPlantable(fields, nextIndex); ok {
+			planted := make([]FarmField, len(fields))
+			for at, field := range fields {
+				if at == index {
+					planted[at] = plantField(field, now, seed, plantSeq)
+				} else {
+					planted[at] = field
+				}
+			}
+			fields = planted
+			nextIndex = (index + 1) % len(fields)
+			plantSeq += 1
+			pendingPlant = false
+		}
+	}
+
+	stored := farm.Stored
+	var harvest *FarmHarvest
+	if !paused && staffed && farm.Harvest != nil {
+		picked := *farm.Harvest
+		harvest = &picked
+	}
+	if harvest != nil {
+		// TS fields[harvest.field] === undefined → 推掉；Go 侧索引越界同义
+		valid := harvest.Field >= 0 && harvest.Field < len(fields)
+		if valid {
+			field := fields[harvest.Field]
+			stage, ok := FieldStageOf(field)
+			valid = field.PlantedAt != nil && field.HarvestedAt == nil && ok && stage == "ripe"
+		}
+		if !valid {
+			harvest = nil
+		} else {
+			field := fields[harvest.Field]
+			workSeconds := FarmWorkSecondsBetween(harvest.LastAt, now)
+			room := math.Max(0, GatherCapacity-stored)
+			gain := math.Min((workSeconds/3600)*BerryHarvestPerHour, math.Min(FieldRemainingOf(field), room))
+			if gain > 0 {
+				fields[harvest.Field].Collected += gain
+				stored += gain
+			}
+			current := fields[harvest.Field]
+			if current.Collected >= current.Yield-1e-9 {
+				harvestedAt := now
+				fields[harvest.Field].HarvestedAt = &harvestedAt
+				harvest = nil
+			} else {
+				harvest.LastAt = now
+			}
+		}
+	}
+
+	if !paused && staffed && harvest == nil && workTime(now) && stored < GatherCapacity {
+		picked := -1
+		for index := 0; index < len(fields); index++ {
+			field := fields[index]
+			stage, ok := FieldStageOf(field)
+			if !ok || stage != "ripe" || FieldRemainingOf(field) <= 0 {
+				continue
+			}
+			if picked < 0 {
+				picked = index
+				continue
+			}
+			ripened := math.Inf(1)
+			if field.RipenedAt != nil {
+				ripened = *field.RipenedAt
+			}
+			bestRipened := math.Inf(1)
+			if fields[picked].RipenedAt != nil {
+				bestRipened = *fields[picked].RipenedAt
+			}
+			if ripened < bestRipened {
+				picked = index
+			}
+		}
+		if picked >= 0 {
+			harvest = &FarmHarvest{Field: picked, LastAt: now}
+		}
+	}
+
+	out := farm
+	out.Fields = fields
+	out.NextIndex = nextIndex
+	out.PlantSeq = plantSeq
+	out.Stored = stored
+	out.PendingPlant = pendingPlant
+	out.Harvest = harvest
+	out.LastAt = now
+	return out
+}
+
+// FarmFieldViews 是从所有种植园收集田的读模型；只交已经种下的。
+func FarmFieldViews(farms []PlantationFarm) []FarmFieldView {
+	views := []FarmFieldView{}
+	for _, farm := range farms {
+		for index, field := range farm.Fields {
+			stage, ok := FieldStageOf(field)
+			if !ok {
+				continue
+			}
+			views = append(views, FarmFieldView{
+				Coord:      field.Coord,
+				Home:       farm.Coord,
+				Crop:       PlantationCrop,
+				Stage:      stage,
+				Progress:   FieldProgressOf(field),
+				Yield:      field.Yield,
+				Collected:  math.Floor(field.Collected),
+				Remaining:  math.Ceil(FieldRemainingOf(field)),
+				Harvesting: farm.Harvest != nil && farm.Harvest.Field == index,
+			})
+		}
+	}
+	return views
+}

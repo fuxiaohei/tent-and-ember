@@ -107,15 +107,3 @@ func BuildTileMap(frame TileFrame, terrain *TerrainMap, covers *ordMap[TreeCover
 
 	return &TileMap{frame: frame, cells: tiles}
 }
-
-// NextSelectedTile 是点击选中逻辑：点同一格收起，点别的格换过去，点空白保持。
-func NextSelectedTile(current *TileCoord, clicked *TileCoord) *TileCoord {
-	if clicked == nil {
-		return current
-	}
-	if SameCoord(current, clicked) {
-		return nil
-	}
-	c := *clicked
-	return &c
-}

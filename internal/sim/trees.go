@@ -75,17 +75,19 @@ func treeTone(cover TreeCover) int {
 // TreePlacement 是一棵树：世界坐标 + 表现参数。
 type TreePlacement struct {
 	TileCoord
-	Cover        TreeCover
-	X, Z         float64
-	Scale        float64
-	Yaw          float64
-	Tone         int
-	Variant      int
-	BendX, BendZ float64
-	SwayPhase    float64
-	SwayAmp      float64
-	SwayRate     float64
-	Wood         int
+	Cover     TreeCover `json:"cover"`
+	X         float64   `json:"x"`
+	Z         float64   `json:"z"`
+	Scale     float64   `json:"scale"`
+	Yaw       float64   `json:"yaw"`
+	Tone      int       `json:"tone"`
+	Variant   int       `json:"variant"`
+	BendX     float64   `json:"bendX"`
+	BendZ     float64   `json:"bendZ"`
+	SwayPhase float64   `json:"swayPhase"`
+	SwayAmp   float64   `json:"swayAmp"`
+	SwayRate  float64   `json:"swayRate"`
+	Wood      int       `json:"wood"`
 }
 
 // woodOf 是一棵树的木头量（只看 seed 与格子/序号，闭区间）。

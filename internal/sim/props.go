@@ -4,8 +4,8 @@ package sim
 
 // MapProps 是地图活物：树与石头。
 type MapProps struct {
-	Trees []TreePlacement
-	Rocks []RockPlacement
+	Trees []TreePlacement `json:"trees"`
+	Rocks []RockPlacement `json:"rocks"`
 }
 
 // BuildMapProps 树按覆盖长，石头按地形摆。

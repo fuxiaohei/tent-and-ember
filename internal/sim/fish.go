@@ -9,9 +9,9 @@ const FishSalt = 0x3f5a2c91
 
 // FishStock 是一格鱼。
 type FishStock struct {
-	Cap     int
-	Current int
-	Since   int // current 的记账起点（游戏秒）
+	Cap     int     `json:"cap"`
+	Current int     `json:"current"`
+	Since   float64 `json:"since"` // current 的记账起点（游戏秒）
 }
 
 // BuildFish 开局鱼表：只收 lake / deeplake 的格子。
@@ -29,7 +29,7 @@ func BuildFish(terrain *TerrainMap, seed uint32) *ordMap[FishStock] {
 }
 
 // EmptiedFish 捞空一格（本来没鱼时交回同一份）。
-func EmptiedFish(stocks *ordMap[FishStock], frame TileFrame, coord TileCoord, nowSeconds int) *ordMap[FishStock] {
+func EmptiedFish(stocks *ordMap[FishStock], frame TileFrame, coord TileCoord, nowSeconds float64) *ordMap[FishStock] {
 	key := LocalKey(frame, coord.Col, coord.Row)
 	stock, ok := stocks.get(key)
 	if !ok || stock.Current == 0 {
@@ -42,14 +42,14 @@ func EmptiedFish(stocks *ordMap[FishStock], frame TileFrame, coord TileCoord, no
 
 // RecoverFish 恢复一轮：每格低于 cap 的补 floor((now-since)/2 游戏小时) 点、
 // since 推进整段数、到 cap 封顶；无变化原样交回。
-func RecoverFish(stocks *ordMap[FishStock], nowSeconds int) *ordMap[FishStock] {
+func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64) *ordMap[FishStock] {
 	var next *ordMap[FishStock]
 	for _, key := range stocks.iterKeys() {
 		stock, _ := stocks.get(key)
 		if stock.Current >= stock.Cap {
 			continue
 		}
-		steps := int(math.Floor(float64(nowSeconds-stock.Since) / float64(FishRecoverGameSeconds)))
+		steps := int(math.Floor((nowSeconds - stock.Since) / FishRecoverGameSeconds))
 		if steps <= 0 {
 			continue
 		}
@@ -63,7 +63,7 @@ func RecoverFish(stocks *ordMap[FishStock], nowSeconds int) *ordMap[FishStock] {
 		next.set(key, FishStock{
 			Cap:     stock.Cap,
 			Current: current,
-			Since:   stock.Since + steps*FishRecoverGameSeconds,
+			Since:   stock.Since + float64(steps*FishRecoverGameSeconds),
 		})
 	}
 	if next == nil {

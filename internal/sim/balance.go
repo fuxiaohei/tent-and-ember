@@ -89,7 +89,7 @@ type TechSpec struct {
 // ResourceCost 是一笔资源费用。
 type ResourceCost struct {
 	Kind   string
-	Amount int
+	Amount float64
 }
 
 // TechSpecs 是 Trade Dock 下方三张科技卡（顺序即展示顺序）。

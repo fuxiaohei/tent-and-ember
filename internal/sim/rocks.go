@@ -33,12 +33,13 @@ const (
 // RockPlacement 是一块石头：世界坐标 + 表现参数。
 type RockPlacement struct {
 	TileCoord
-	X, Z       float64
-	Scale      float64
-	Yaw        float64
-	ColorIndex int
-	Variant    int
-	Stone      int
+	X          float64 `json:"x"`
+	Z          float64 `json:"z"`
+	Scale      float64 `json:"scale"`
+	Yaw        float64 `json:"yaw"`
+	ColorIndex int     `json:"colorIndex"`
+	Variant    int     `json:"variant"`
+	Stone      int     `json:"stone"`
 }
 
 // stoneOf 是一块石头的石头量（闭区间）。

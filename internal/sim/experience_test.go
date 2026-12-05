@@ -1,0 +1,219 @@
+package sim
+
+import "testing"
+
+// 镜像 TS test/core/experience.test.ts（rev 5b450ca）。
+
+// TS 测试的 CLEAN / STARVED / SHORT_UPKEEP 三种小时事件。
+var (
+	expClean       = ExperienceEvents{}
+	expStarved     = ExperienceEvents{Starved: true}
+	expShortUpkeep = ExperienceEvents{UpkeepShort: true}
+)
+
+// expHourAt 是某天某点的游戏秒：0 点起的第 day 天 + hour 点（TS 测试的 hourAt）。
+func expHourAt(hour, day float64) float64 {
+	return day*DayGameSeconds + hour*3600
+}
+
+// expStart 是开局时刻（08:00）：还没过任何结算点。
+var expStart = expHourAt(8, 0)
+
+// expSeeded 是开局状态换上指定当前值（TS 测试的 seeded）。
+func expSeeded(value float64) ExperienceState {
+	state := InitialExperience(expStart)
+	state.Value = value
+	return state
+}
+
+// expRun 是只看状态跑一小时的结算：变动队列另测（TS 测试的 run）。
+func expRun(state ExperienceState, events ExperienceEvents, at float64, cap ...float64) ExperienceState {
+	return SettleExperienceHour(ExperienceRuntime{State: state}, events, at, cap...).State
+}
+
+func TestExperienceDailyGainAtFourAndIncidents(t *testing.T) {
+	clean := expRun(InitialExperience(expStart), expClean, expHourAt(10, 0))
+	clean = expRun(clean, expClean, expHourAt(4, 1))
+	if clean.Value != ExperienceDailyGain {
+		t.Fatalf("平安日 value = %v，期望 %v", clean.Value, ExperienceDailyGain)
+	}
+	if clean.Incident {
+		t.Fatal("平安日不该记 incident")
+	}
+	if clean.SettledAt != expHourAt(4, 1) {
+		t.Fatalf("settledAt = %v，期望 %v", clean.SettledAt, expHourAt(4, 1))
+	}
+	// 同一结算点再结一次不再加
+	if got := expRun(clean, expClean, expHourAt(5, 1)); got.Value != ExperienceDailyGain {
+		t.Fatalf("重复结算 value = %v，期望 %v", got.Value, ExperienceDailyGain)
+	}
+
+	bad := expRun(InitialExperience(expStart), expStarved, expHourAt(10, 0))
+	if !bad.Incident {
+		t.Fatal("断粮小时应记 incident")
+	}
+	bad = expRun(bad, expClean, expHourAt(4, 1))
+	if bad.Value != 0 {
+		t.Fatalf("出过事的那天 value = %v，期望 0", bad.Value)
+	}
+	if bad.Incident {
+		t.Fatal("标记应在结算后清零")
+	}
+
+	// 凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发
+	atFour := expRun(InitialExperience(expStart), expStarved, expHourAt(4, 1))
+	if atFour.Value != 0 || atFour.Incident {
+		t.Fatalf("atFour = {%v %v}，期望 {0 false}", atFour.Value, atFour.Incident)
+	}
+}
+
+func TestExperienceStarveDeductsEverySixHours(t *testing.T) {
+	state := expSeeded(10)
+	for hour := 1.0; hour <= ExperienceStarveHours; hour++ {
+		state = expRun(state, expStarved, expHourAt(4+hour, 0))
+	}
+	// TS toMatchObject({ value: 9, starveHours: 0 }) —— 部分匹配
+	if state.Value != 9 || state.StarveHours != 0 {
+		t.Fatalf("满 6 小时 = {%v %d}，期望 {9 0}", state.Value, state.StarveHours)
+	}
+
+	// 五次断粮夹三次没事，再断一次：计数不清空，满 6 照样扣
+	state = expSeeded(10)
+	for _, events := range []ExperienceEvents{
+		expStarved, expStarved, expStarved, expStarved, expStarved,
+		expClean, expClean, expClean,
+		expStarved,
+	} {
+		state = expRun(state, events, expHourAt(1, 0))
+	}
+	if state.Value != 9 || state.StarveHours != 0 {
+		t.Fatalf("夹着没事的小时 = {%v %d}，期望 {9 0}", state.Value, state.StarveHours)
+	}
+
+	state = InitialExperience(expStart)
+	for hour := 0.0; hour < ExperienceStarveHours*2; hour++ {
+		state = expRun(state, expStarved, expHourAt(1, 0))
+	}
+	if state.Value != 0 {
+		t.Fatalf("值 0 再扣停在 0，得到 %v", state.Value)
+	}
+}
+
+func TestExperienceUpkeepDeductsEveryTwelveHours(t *testing.T) {
+	state := expSeeded(10)
+	for hour := 0.0; hour < ExperienceUpkeepHours; hour++ {
+		state = expRun(state, expShortUpkeep, expHourAt(1, 0))
+	}
+	if state.Value != 9 || state.UpkeepHours != 0 || state.StarveHours != 0 {
+		t.Fatalf("满 12 小时 = {%v %d %d}，期望 {9 0 0}", state.Value, state.UpkeepHours, state.StarveHours)
+	}
+
+	// 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
+	state = expSeeded(10)
+	both := ExperienceEvents{Starved: true, UpkeepShort: true}
+	for hour := 0.0; hour < ExperienceUpkeepHours; hour++ {
+		state = expRun(state, both, expHourAt(1, 0))
+	}
+	if state.Value != 7 || state.StarveHours != 0 || state.UpkeepHours != 0 {
+		t.Fatalf("双事发 = {%v %d %d}，期望 {7 0 0}", state.Value, state.StarveHours, state.UpkeepHours)
+	}
+}
+
+func TestAddExperienceCapsAtCurrentLimit(t *testing.T) {
+	capped := AddExperience(expSeeded(30), 20, 40)
+	if capped.Value != 40 {
+		t.Fatalf("cap 40 时 +20 = %v，期望 40", capped.Value)
+	}
+	// TS 显式 incident: false（seeded 本就 false），日奖励也封在 40
+	day := expRun(expSeeded(39), expClean, expHourAt(4, 1), 40)
+	if day.Value != 40 {
+		t.Fatalf("日奖励封在 40，得到 %v", day.Value)
+	}
+	// 上限能力现在是满格：默认上限 = 总最大值
+	day = AddExperience(expSeeded(ExperienceMax-1), ExperienceCampGain)
+	if day.Value != ExperienceMax {
+		t.Fatalf("默认 cap 封顶 = %v，期望 %v", day.Value, ExperienceMax)
+	}
+}
+
+func TestExperienceCapFollowsAgeAndUpgrade(t *testing.T) {
+	if got := ExperienceCapOf(1); got != ExperienceMax {
+		t.Fatalf("AGE I 上限 = %v，期望 %v", got, ExperienceMax)
+	}
+	if got := ExperienceCapOf(2); got != ExperienceAge2Max {
+		t.Fatalf("AGE II 上限 = %v，期望 %v", got, ExperienceAge2Max)
+	}
+	// TS 显式 age: 1（seeded 本就 1）
+	upgraded := UpgradeExperience(expSeeded(ExperienceMax))
+	if upgraded.Value != 0 || upgraded.Age != 2 {
+		t.Fatalf("升级 = {%v %d}，期望 {0 2}", upgraded.Value, upgraded.Age)
+	}
+	// AGE II 封在 20
+	age2 := expSeeded(0)
+	age2.Age = 2
+	if got := AddExperience(age2, 30); got.Value != ExperienceAge2Max {
+		t.Fatalf("AGE II 封顶 = %v，期望 %v", got.Value, ExperienceAge2Max)
+	}
+}
+
+func TestExperienceFirstWindowDailyGain(t *testing.T) {
+	state := InitialExperience(expStart)
+	state = expRun(state, expClean, expHourAt(23, 0))
+	state = expRun(state, expClean, expHourAt(4, 1))
+	if state.Value != ExperienceDailyGain {
+		t.Fatalf("开局第一个窗口 value = %v，期望 %v", state.Value, ExperienceDailyGain)
+	}
+	// TS experienceViewOf(state) 用缺省 notices: []；Go 传 nil，切片按长度 + 逐项比较
+	view := ExperienceViewOf(state, nil)
+	if view.Value != ExperienceDailyGain || view.Cap != ExperienceMax ||
+		view.Max != ExperienceMax || view.Age != 1 || len(view.Notices) != 0 {
+		t.Fatalf("view = %+v，期望 {%v %v %v 1 []}", view, ExperienceDailyGain, ExperienceMax, ExperienceMax)
+	}
+}
+
+func TestExperienceNoticesInOrder(t *testing.T) {
+	// 封顶：39 / 40 发 +3 只真涨 1，通知也只报 1
+	day := SettleExperienceHour(
+		ExperienceRuntime{State: expSeeded(39)}, // TS 显式 incident: false（seeded 本就 false）
+		expClean,
+		expHourAt(4, 1),
+		40,
+	)
+	if len(day.Notices) != 1 || day.Notices[0].Reason != "daily" || day.Notices[0].Delta != 1 {
+		t.Fatalf("封顶通知 = %+v，期望 [['daily', 1]]", day.Notices)
+	}
+
+	// 同一小时断粮满 6 与欠费满 12：两条，按发生顺序、id 自增
+	ready := expSeeded(10)
+	ready.StarveHours = ExperienceStarveHours - 1
+	ready.UpkeepHours = ExperienceUpkeepHours - 1
+	both := SettleExperienceHour(
+		ExperienceRuntime{State: ready},
+		ExperienceEvents{Starved: true, UpkeepShort: true},
+		expHourAt(1, 0),
+	)
+	type noticeWant struct {
+		id     int
+		reason string
+		delta  float64
+	}
+	want := []noticeWant{{1, "starve", -1}, {2, "upkeep", -1}}
+	if len(both.Notices) != len(want) {
+		t.Fatalf("双事发通知 %d 条，期望 %d 条：%+v", len(both.Notices), len(want), both.Notices)
+	}
+	for i, w := range want {
+		got := both.Notices[i]
+		if got.ID != w.id || got.Reason != w.reason || got.Delta != w.delta {
+			t.Fatalf("notice[%d] = {%d %q %v}，期望 {%d %q %v}",
+				i, got.ID, got.Reason, got.Delta, w.id, w.reason, w.delta)
+		}
+	}
+
+	// 触底：值 0 再扣没真变，不报变动
+	floored := expSeeded(0)
+	floored.StarveHours = ExperienceStarveHours - 1
+	floorRun := SettleExperienceHour(ExperienceRuntime{State: floored}, expStarved, expHourAt(1, 0))
+	if len(floorRun.Notices) != 0 {
+		t.Fatalf("触底不该报变动：%+v", floorRun.Notices)
+	}
+}

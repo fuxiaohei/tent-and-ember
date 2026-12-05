@@ -15,8 +15,8 @@ type HexPoint struct {
 
 // TileCoord 是格子坐标。
 type TileCoord struct {
-	Col int
-	Row int
+	Col int `json:"col"`
+	Row int `json:"row"`
 }
 
 // TileFrame 是矩形网格尺寸（局部坐标 0..Cols-1 / 0..Rows-1）。

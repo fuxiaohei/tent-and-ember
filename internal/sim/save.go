@@ -1,0 +1,531 @@
+package sim
+
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// save.go（TS core/save 1:1）：存档格式——一局游戏的纯数据快照，JSON 存取。
+// 只做格式与校验，不碰 DOM；读写 localStorage 在 game/saveStore。
+//
+// C3 存档红线：
+//   - 所有 slice 序列化必须是 [] 不许 null（SerializeSave / ParseSave 前做 normalize）；
+//   - `*T` 的 null / omitempty 语义照合同 §2/§4（指针 nil ⇔ TS null/缺省，序列化省略）；
+//   - caravanPost 新旧两形状（{coord,placedAt} / 裸 {col,row}）与 fish 二元组
+//     ["key",{…}] 自定义 Marshal/Unmarshal，形状原样保真。
+
+// SaveVersion 是存档格式版本。
+const SaveVersion = 1
+
+// FishSaveEntry 是存档里的一条鱼表记录：TS `readonly [string, FishStock]` 二元组，
+// JSON 形状 ["key",{…}]，自定义 Marshal/Unmarshal 形状保真。
+type FishSaveEntry struct {
+	Key   string
+	Stock FishStock
+}
+
+// MarshalJSON 输出 ["key",{…}] 二元组。
+func (e FishSaveEntry) MarshalJSON() ([]byte, error) {
+	key, err := json.Marshal(e.Key)
+	if err != nil {
+		return nil, err
+	}
+	stock, err := json.Marshal(e.Stock)
+	if err != nil {
+		return nil, err
+	}
+	return []byte("[" + string(key) + "," + string(stock) + "]"), nil
+}
+
+// UnmarshalJSON 读 ["key",{…}] 二元组（TS 校验只看前两项，多余的不认不拒）。
+func (e *FishSaveEntry) UnmarshalJSON(data []byte) error {
+	var pair []json.RawMessage
+	if err := json.Unmarshal(data, &pair); err != nil {
+		return err
+	}
+	if len(pair) < 2 {
+		return fmt.Errorf("sim: fish 条目要 [key, stock] 二元组，收到 %s", data)
+	}
+	if err := json.Unmarshal(pair[0], &e.Key); err != nil {
+		return err
+	}
+	return json.Unmarshal(pair[1], &e.Stock)
+}
+
+// CaravanPostValue 是存档里的商队出现点：新档 {coord,placedAt}、0.2.7-2 旧档
+// 裸 {col,row}、缺省 null——自定义 JSON 形状原样保真（旧档不折算成新档）。
+type CaravanPostValue struct {
+	// Spot 是新档形状：旗标格 + 市场落下的时刻。
+	Spot *CaravanPostSpot
+	// Legacy 是 0.2.7-2 旧档形状：裸格子。
+	Legacy *TileCoord
+}
+
+// MarshalJSON 按存进来时的形状写回：新 {coord,placedAt} / 旧 {col,row} / 空 null。
+func (v CaravanPostValue) MarshalJSON() ([]byte, error) {
+	if v.Spot != nil {
+		return json.Marshal(v.Spot)
+	}
+	if v.Legacy != nil {
+		return json.Marshal(v.Legacy)
+	}
+	return []byte("null"), nil
+}
+
+// UnmarshalJSON 按形状分流：{coord,placedAt} 是新档、{col,row} 是旧档。
+// JSON null 由 encoding/json 直接落成 nil 指针，不进本函数。
+func (v *CaravanPostValue) UnmarshalJSON(data []byte) error {
+	var probe struct {
+		Coord    *TileCoord `json:"coord"`
+		PlacedAt *float64   `json:"placedAt"`
+		Col      *int       `json:"col"`
+		Row      *int       `json:"row"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	*v = CaravanPostValue{}
+	switch {
+	case probe.Coord != nil && probe.PlacedAt != nil:
+		v.Spot = &CaravanPostSpot{Coord: *probe.Coord, PlacedAt: *probe.PlacedAt}
+	case probe.Col != nil && probe.Row != nil:
+		v.Legacy = &TileCoord{Col: *probe.Col, Row: *probe.Row}
+	}
+	return nil
+}
+
+// TaxSave 是 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation。
+type TaxSave struct {
+	LastTaxAt float64 `json:"lastTaxAt"`
+}
+
+// GameSave 是一局游戏的纯数据快照，JSON 存取。字段序 = TS GameSave 字段序。
+type GameSave struct {
+	// Version 是存档格式版本，不认得就当没有存档。
+	Version int `json:"version"`
+	// Seed 是地图种子：静态地形（网格 / 地块 / 树石基底）照它重建。
+	Seed uint32 `json:"seed"`
+	// Name 是地图名字：载入后时间栏显示它。
+	Name string `json:"name"`
+	// Seconds 是游戏总秒数：时间 / 季节 / 日历全由它推。
+	Seconds float64 `json:"seconds"`
+	// Props 是树与石头的余量（被采过的痕迹）。
+	Props MapProps `json:"props"`
+	// Cleared 是元素已被采掉的格（帧内局部键）：树砍了 / 石采了。
+	Cleared []int32 `json:"cleared"`
+	// Fish 是每格鱼的储量（["key",{…}] 二元组）。
+	Fish []FishSaveEntry `json:"fish"`
+	// Sites 是已落下的建筑与工地。
+	Sites []BuildSite `json:"sites"`
+	// CaravanPost 是商队出现点：旗标格 + 市场落下的时刻；0.2.7-2 的旧档只有格子，
+	// 没市场是 null。新旧形状原样保真。
+	CaravanPost *CaravanPostValue `json:"caravanPost,omitempty"`
+	// CaravanTrip 是当次来访的行程；空窗是 null，旧档没有这个字段。
+	CaravanTrip *CaravanTrip `json:"caravanTrip,omitempty"`
+	// Roads 是土路。
+	Roads []RoadLink `json:"roads"`
+	// Harvests 是采集状态。
+	Harvests []SiteHarvest `json:"harvests"`
+	// Plantations 是种植园状态（六格轮种 / 采摘 / 场内库存）。
+	Plantations []PlantationFarm `json:"plantations"`
+	// Sawmills 是锯木厂加工状态：旧档没有这个字段，按空表读。
+	// 指针 + omitempty：nil ⇔ TS 缺省（省略），&[] ⇔ TS `[]`（形状保真）。
+	Sawmills *[]SawmillWork `json:"sawmills,omitempty"`
+	// Smokehouses 是熏鱼坊生产状态：旧档没有这个字段，按空表读。
+	Smokehouses *[]SmokehouseWork `json:"smokehouses,omitempty"`
+	// Storage 是仓储：营地 + 各仓库 + 趋势快照。
+	Storage StoreState `json:"storage"`
+	// Carts 是在途推车。
+	Carts []CartTrip `json:"carts"`
+	// Consumption 是消耗结算进度。
+	Consumption ConsumptionState `json:"consumption"`
+	// MealChoices 是小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读。
+	MealChoices *[]string `json:"mealChoices,omitempty"`
+	// Experience 是经验：旧档没有这个字段，按初始态读。
+	Experience *ExperienceState `json:"experience,omitempty"`
+	// Tech 是科技状态：null / 缺字段都是什么都没买，旧档按未解锁读。
+	Tech *TechState `json:"tech,omitempty"`
+	// Tax 是 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation。
+	Tax *TaxSave `json:"tax,omitempty"`
+	// Plantings 是植树：旧档没有这个字段，按还没开始长读。
+	Plantings *[]PlantingWork `json:"plantings,omitempty"`
+	// Villagers 是居民。
+	Villagers []Villager `json:"villagers"`
+}
+
+// ParseLoadSlot 是 `?load=` 的值 → 槽名；不认识交回 false（TS null）。
+// TS 的 null / undefined 入参在 Go 侧收敛为空串，同判不认识。
+func ParseLoadSlot(raw string) (string, bool) {
+	if raw == "manual" || raw == "auto" {
+		return raw, true
+	}
+	return "", false
+}
+
+// SerializeSave 是存档 → JSON 文本。先 normalize（所有 nil 切片补成空切片——
+// 序列化必须是 [] 不许 null；nil *T 除外），float64 金额 / 时间走 Go 最短表示，
+// 不带小数尾巴（与 JS JSON.stringify 同形）。
+func SerializeSave(save GameSave) string {
+	data, err := json.Marshal(normalizeSave(save))
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
+// ParseSave 是 JSON 文本 → 存档；版本不符 / 结构不对交回 false。
+// 校验照抄 TS isGameSave（粗校验、不逐字段修复），再解码后 normalize
+// （nil 切片补空，保证 [] 往返不掉形状）。
+func ParseSave(raw string) (GameSave, bool) {
+	var data any
+	if err := json.Unmarshal([]byte(raw), &data); err != nil {
+		return GameSave{}, false
+	}
+	if !isGameSave(data) {
+		return GameSave{}, false
+	}
+	var save GameSave
+	if err := json.Unmarshal([]byte(raw), &save); err != nil {
+		return GameSave{}, false
+	}
+	return normalizeSave(save), true
+}
+
+// emptyIfNil 是 nil 切片补成空切片（序列化不许 null）。
+func emptyIfNil[T any](items []T) []T {
+	if items == nil {
+		return []T{}
+	}
+	return items
+}
+
+// normalizeOptSlice 是可选切片字段（*[]T）：nil 指针保持省略（TS 缺省），
+// 非 nil 的内层 nil 切片补空（TS `[]`）。不改调用方的数据。
+func normalizeOptSlice[T any](items *[]T) *[]T {
+	if items == nil {
+		return nil
+	}
+	fixed := emptyIfNil(*items)
+	return &fixed
+}
+
+// normalizeSites 补 BuildSite 内嵌的 Workers 切片；不动调用方的底层数组。
+func normalizeSites(sites []BuildSite) []BuildSite {
+	out := emptyIfNil(sites)
+	needs := false
+	for i := range out {
+		if out[i].Workers == nil {
+			needs = true
+			break
+		}
+	}
+	if !needs {
+		return out
+	}
+	fixed := make([]BuildSite, len(out))
+	copy(fixed, out)
+	for i := range fixed {
+		fixed[i].Workers = emptyIfNil(fixed[i].Workers)
+	}
+	return fixed
+}
+
+// normalizePlantations 补 PlantationFarm 内嵌的 Order / Fields 切片。
+func normalizePlantations(plantations []PlantationFarm) []PlantationFarm {
+	out := emptyIfNil(plantations)
+	needs := false
+	for i := range out {
+		if out[i].Order == nil || out[i].Fields == nil {
+			needs = true
+			break
+		}
+	}
+	if !needs {
+		return out
+	}
+	fixed := make([]PlantationFarm, len(out))
+	copy(fixed, out)
+	for i := range fixed {
+		fixed[i].Order = emptyIfNil(fixed[i].Order)
+		fixed[i].Fields = emptyIfNil(fixed[i].Fields)
+	}
+	return fixed
+}
+
+// normalizeOptPlantings 补可选植树表外层与 GroveWork 切片。
+func normalizeOptPlantings(plantings *[]PlantingWork) *[]PlantingWork {
+	if plantings == nil {
+		return nil
+	}
+	items := emptyIfNil(*plantings)
+	fixed := make([]PlantingWork, len(items))
+	copy(fixed, items)
+	for i := range fixed {
+		fixed[i].Groves = emptyIfNil(fixed[i].Groves)
+	}
+	return &fixed
+}
+
+// normalizeSave 是序列化前的整形：所有 nil 切片补成空切片（含内嵌），
+// nil *T 保持 nil（omitempty 省略）；不改调用方的数据。
+func normalizeSave(save GameSave) GameSave {
+	out := save
+	out.Props.Trees = emptyIfNil(out.Props.Trees)
+	out.Props.Rocks = emptyIfNil(out.Props.Rocks)
+	out.Cleared = emptyIfNil(out.Cleared)
+	out.Fish = emptyIfNil(out.Fish)
+	out.Sites = normalizeSites(out.Sites)
+	if out.CaravanTrip != nil {
+		trip := *out.CaravanTrip
+		trip.Route = emptyIfNil(trip.Route)
+		out.CaravanTrip = &trip
+	}
+	out.Roads = emptyIfNil(out.Roads)
+	out.Harvests = emptyIfNil(out.Harvests)
+	out.Plantations = normalizePlantations(out.Plantations)
+	out.Sawmills = normalizeOptSlice(out.Sawmills)
+	out.Smokehouses = normalizeOptSlice(out.Smokehouses)
+	out.Storage.Warehouses = emptyIfNil(out.Storage.Warehouses)
+	out.Carts = emptyIfNil(out.Carts)
+	out.MealChoices = normalizeOptSlice(out.MealChoices)
+	if out.Tech != nil {
+		tech := *out.Tech
+		tech.Owned = emptyIfNil(tech.Owned)
+		out.Tech = &tech
+	}
+	out.Plantings = normalizeOptPlantings(out.Plantings)
+	out.Villagers = emptyIfNil(out.Villagers)
+	return out
+}
+
+// —— 校验（照抄 TS isGameSave 及其私有助手） ——
+
+// isRecord 是 TS `typeof value === 'object' && value !== null`（数组也算）。
+func isRecord(value any) bool {
+	switch value.(type) {
+	case map[string]any, []any:
+		return true
+	}
+	return false
+}
+
+// isArray 是 TS Array.isArray。
+func isArray(value any) bool {
+	_, ok := value.([]any)
+	return ok
+}
+
+// saveProp 是 TS `record[key]`：非对象（含数组）当缺字段（得 undefined）。
+func saveProp(value any, key string) (any, bool) {
+	object, ok := value.(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	item, ok := object[key]
+	return item, ok
+}
+
+// isNumber 是 TS `typeof value === 'number'`。
+func isNumber(value any) bool {
+	_, ok := value.(float64)
+	return ok
+}
+
+// isTileCoord 是 TS isTileCoord：`{col: number, row: number}`。
+func isTileCoord(value any) bool {
+	col, ok := saveProp(value, "col")
+	if !ok || !isNumber(col) {
+		return false
+	}
+	row, ok := saveProp(value, "row")
+	return ok && isNumber(row)
+}
+
+// isTechState 是科技状态：owned 是字符串数组、lastTaxAt 是数字。
+func isTechState(value any) bool {
+	if !isRecord(value) {
+		return false
+	}
+	owned, ok := saveProp(value, "owned")
+	if !ok || !isArray(owned) {
+		return false
+	}
+	for _, id := range owned.([]any) {
+		if _, ok := id.(string); !ok {
+			return false
+		}
+	}
+	lastTaxAt, ok := saveProp(value, "lastTaxAt")
+	return ok && isNumber(lastTaxAt)
+}
+
+// isCaravanPostValue 是出现点：老档只存格子，新档带 coord + placedAt。
+func isCaravanPostValue(value any) bool {
+	if value == nil {
+		return true
+	}
+	if isTileCoord(value) {
+		return true
+	}
+	if !isRecord(value) {
+		return false
+	}
+	coord, ok := saveProp(value, "coord")
+	if !ok || !isTileCoord(coord) {
+		return false
+	}
+	placedAt, ok := saveProp(value, "placedAt")
+	return ok && isNumber(placedAt)
+}
+
+// isGameSave 是粗校验：关键字段在且类型对；不逐字段修复。
+// 顺序与分支逐条照抄 TS isGameSave（含 TS 不检查 sawmills 的既有行为）。
+func isGameSave(data any) bool {
+	if !isRecord(data) {
+		return false
+	}
+	version, ok := saveProp(data, "version")
+	if !ok || !isNumber(version) || version.(float64) != SaveVersion {
+		return false
+	}
+	seed, ok := saveProp(data, "seed")
+	if !ok || !isNumber(seed) {
+		return false
+	}
+	name, ok := saveProp(data, "name")
+	if !ok {
+		return false
+	}
+	if _, ok := name.(string); !ok {
+		return false
+	}
+	seconds, ok := saveProp(data, "seconds")
+	if !ok || !isNumber(seconds) {
+		return false
+	}
+	props, ok := saveProp(data, "props")
+	if !ok || !isRecord(props) {
+		return false
+	}
+	trees, ok := saveProp(props, "trees")
+	if !ok || !isArray(trees) {
+		return false
+	}
+	rocks, ok := saveProp(props, "rocks")
+	if !ok || !isArray(rocks) {
+		return false
+	}
+	cleared, ok := saveProp(data, "cleared")
+	if !ok || !isArray(cleared) {
+		return false
+	}
+	for _, key := range cleared.([]any) {
+		if !isNumber(key) {
+			return false
+		}
+	}
+	fish, ok := saveProp(data, "fish")
+	if !ok || !isArray(fish) {
+		return false
+	}
+	for _, item := range fish.([]any) {
+		entry, ok := item.([]any)
+		if !ok || len(entry) == 0 {
+			return false
+		}
+		if _, ok := entry[0].(string); !ok {
+			return false
+		}
+		if len(entry) < 2 || !isRecord(entry[1]) {
+			return false
+		}
+	}
+	for _, key := range []string{"sites", "roads", "harvests", "plantations", "carts", "villagers"} {
+		item, ok := saveProp(data, key)
+		if !ok || !isArray(item) {
+			return false
+		}
+	}
+	storage, ok := saveProp(data, "storage")
+	if !ok || !isRecord(storage) {
+		return false
+	}
+	if camp, ok := saveProp(storage, "camp"); !ok || !isRecord(camp) {
+		return false
+	}
+	if warehouses, ok := saveProp(storage, "warehouses"); !ok || !isArray(warehouses) {
+		return false
+	}
+	if past, ok := saveProp(storage, "past"); !ok || !isRecord(past) {
+		return false
+	}
+	if sampledAt, ok := saveProp(storage, "sampledAt"); !ok || !isNumber(sampledAt) {
+		return false
+	}
+	consumption, ok := saveProp(data, "consumption")
+	if !ok || !isRecord(consumption) {
+		return false
+	}
+	lastMealAt, ok := saveProp(consumption, "lastMealAt")
+	if !ok || !isNumber(lastMealAt) {
+		return false
+	}
+	// TS 三元尾部条件，逐条照抄
+	if experience, ok := saveProp(data, "experience"); ok && !isRecord(experience) {
+		return false
+	}
+	if tech, ok := saveProp(data, "tech"); ok && tech != nil && !isTechState(tech) {
+		return false
+	}
+	if plantings, ok := saveProp(data, "plantings"); ok && !isArray(plantings) {
+		return false
+	}
+	if smokehouses, ok := saveProp(data, "smokehouses"); ok && !isArray(smokehouses) {
+		return false
+	}
+	if mealChoices, ok := saveProp(data, "mealChoices"); ok && !isArray(mealChoices) {
+		return false
+	}
+	if tax, ok := saveProp(data, "tax"); ok && tax != nil {
+		lastTaxAt, ok := saveProp(tax, "lastTaxAt")
+		if !ok || !isNumber(lastTaxAt) {
+			return false
+		}
+	}
+	if !isCaravanPostValue(mustProp(data, "caravanPost")) {
+		return false
+	}
+	if trip, ok := saveProp(data, "caravanTrip"); ok && trip != nil {
+		if !isRecord(trip) {
+			return false
+		}
+		year, ok := saveProp(trip, "year")
+		if !ok || !isNumber(year) {
+			return false
+		}
+		startAt, ok := saveProp(trip, "startAt")
+		if !ok || !isNumber(startAt) {
+			return false
+		}
+		target, ok := saveProp(trip, "target")
+		if !ok || !isTileCoord(target) {
+			return false
+		}
+		route, ok := saveProp(trip, "route")
+		if !ok || !isArray(route) {
+			return false
+		}
+		for _, cell := range route.([]any) {
+			if !isTileCoord(cell) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// mustProp 是 TS `data.caravanPost`：缺字段得 undefined（Go 侧归一成 nil）。
+func mustProp(value any, key string) any {
+	item, _ := saveProp(value, key)
+	return item
+}
