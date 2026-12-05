@@ -1,0 +1,3 @@
+start 2026-12-05 20:55:37 pid=33760 bin=/Users/fuxiaohei/Projects/ai-game-demos/ns-go-game-dev/tiny-town-go/spike/scene/dist/tiny-town spike scene-0.0.1-macos_arm64/tiny-town spike scene.app/Contents/MacOS/tiny-town spike scene
+DIED at sample=5 elapsed=301s exit=0
+end 2026-12-05 21:00:38
