@@ -28,7 +28,7 @@ src/
 │                               SaveSlotRow（存档槽行）
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 资源栏 / 人口栏 / 调试栏 /
-│                               建造坞 / 建造进度 / 地块卡 / 村民头像 /
+│                               建造坞 / 小镇坞 / 建造进度 / 地块卡 / 村民头像 /
 │                               天气选择 / 读档弹窗
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
@@ -123,6 +123,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 商队出现点：市场落下的同趟在地图边缘挑一格立旗标（`core/hex/caravanPost.ts` 的 `caravanPostOf`：贴边、非水面、非田格、不占不贴工地，候选先比能不能一路空地走到市场，再比无树无石、格心离市场最近，同距取 `cells` 行序），挑定进存档（`GameSave.caravanPost` 记格子 + 落成时刻 `placedAt`，旧档有市场按规则补）不再挪；档里的格子走不到市场就在读档时重挑一个（落成时刻不变）。那格顺手铺一条直通市场的土路（`Game/PlaceBuilding` 里 `roadTo`，旧档读档补），`placeBlock` 按「occupied」拦、`farmSlots` 不给种田，地块卡标「Caravan post」，场景把旗标并进工地流画（`SiteOnIsland.building` 是 `BuildingId`）。
 - 商队来访：规则与时刻换算在 `core/caravan.ts`（春 D2 10:00 出场、出场当天 18:00 扎营、秋 D4 16:00 收摊，数值在 `core/balance.ts` 的 `CARAVAN_*`；春 / 夏落成的市场落成次日 10:00 补一场（次日入秋不补），秋 / 冬等下一年）；`world/systems/caravan.ts` 的 `Game/UpdateCaravan` 在出场时刻建当次行程 `CaravanTrip`（年 / 出场时刻 / 落脚格 / 路线定死，落脚格按「种子 + 年份」抽，`caravanRestTileOf`）、走完清掉，位置一律 `caravanVisitAt` 按时刻现算，`WorldView.caravan` 交阶段 / 进度。队形与走位在 `render/sceneCaravan.ts`（走动 / 歇脚 / 扎营 / 回程四段，素材复用 `caravanModel` 的三套），商队驻扎时市场头顶常驻一枚金币标记（`HomeView` 的 `home_trade`，与满仓 / 暂停标记同套小圆泡，无文案）。
 - 交易（资源换金币）：价目与卖单在 `core/balance.ts` 的 `TRADE_SPECS`（一步多少 + 估价带），`core/trade.ts` 的 `tradeOfferOf` 按「种子 + 年份」摇本次清单（一次 6 种，池子大了 n 选 6）与带内整数价；成交在 `world/systems/trade.ts` 的 `Game/TradeResources`（整单一次换，扣货先营地后仓库、金币进营地，价永远比一步的量小）。`WorldView.trade` 交锁因（`no-market` / `no-caravan` / 解锁）与清单；UI 在 `pages/home/TradeDock.tsx`（AGE II 后 Build 右侧的 Trade 按钮：锁着点给提示药丸，商队驻扎时解锁，面板里整步选、一次确认）。卖单下方科技区读 `TECH_SPECS`，能买的只在 `BUYABLE_TECH_IDS` 里：`Tree planting` 扣 100 木 + 30 金币、`Taxation` 扣 80 金币（`world/systems/tech.ts` 的 `Game/BuyTech`，付不起 / 已买过当没点），`Corn` 仍是占位。买下的卡从科技区移除，剩下的卡原位留着（能买的继续能买），没有卡剩下才整区收起；`Tech` 存已买清单与税收上次结算的正午。`Taxation` 之后每天 12:00 按人口结算税收（`Game/SettleTax`，规则在 `core/tax.ts`：每 5 人 2 金币、余数不收、金币进营地）。
+- 小镇（占位）：`pages/home/TownDock.tsx` —— AGE II 后 Build 左侧的 Town 按钮，面板本版只有标题与 `Coming soon`；与 Build 菜单 / Trade Dock 互斥（`HomeView` 的 `openDock`），Esc 收起。
 - 营地升级：条件在 `core/construction.ts` 的 `campUpgradeBlock`（已建成、`experienceCapOf(1)`、付得起 `CAMP_UPGRADE_COST`、六邻有空位），候选 `campAnnexCandidates`（非水面 / 无树石 / 无工地 / 无田）；`HostInput.upgradeCamp` → `Game/UpgradeCamp` 重判后挑附属格、扣款、`upgradeExperience`（归零换 age）、加 `CAMP_UPGRADE_POP` 人、主格换 `grand-camp` 并记 `BuildSite.annex`。两格都被 `siteCovers` 算占用，`isCampBuilding` 是营地类分流入口，`annexYawAt` 统一渲染与门口方位；上限按 `experienceCapOf(age)`，旧档 `age` 缺省 1。
 - 工作时段：每座建筑在 `BuildSpec.workHours` 配（左闭右开，`start > end` 跨零点，`start === end` 不工作，缺省 `DEFAULT_WORK_HOURS` 8~18）；`workHoursOf(building)` 是唯一读取点，采集速率、种植园采摘、发车窗口、工人出没都读它，换算在 `core/gameTime.ts` 的 `isWorkHour` / `workSecondsBetween`。住户闲逛走 `VILLAGER_DAY_START_HOUR` / `VILLAGER_DAY_END_HOUR`，施工班不受作息约束。
 - 生产建筑暂停：`BuildSite.paused` 随存档（旧档按未暂停读）；`HostInput.sitePause` → `Game/SetSitePause`（排在 `Game/AssignJobs` 前）。

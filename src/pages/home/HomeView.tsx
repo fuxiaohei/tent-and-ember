@@ -75,6 +75,7 @@ import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
 import { cueForNotice } from '@src/game/audio/sfx'
 import { strings } from '@src/strings'
 import { BuildDock } from '@src/pages/home/BuildDock'
+import { TownDock } from '@src/pages/home/TownDock'
 import { TradeDock } from '@src/pages/home/TradeDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
@@ -215,8 +216,8 @@ export function HomeView(props: HomeViewProps) {
     tech: { owned: [] },
   })
   let tradeSignature = ''
-  /** 底部哪一颗钮的弹层开着：建造菜单与 Trade Dock 互斥，同一时刻只开一个 */
-  const [openDock, setOpenDock] = createSignal<'build' | 'trade' | null>(null)
+  /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock 互斥，同一时刻只开一个 */
+  const [openDock, setOpenDock] = createSignal<'town' | 'build' | 'trade' | null>(null)
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把每项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
@@ -839,6 +840,16 @@ export function HomeView(props: HomeViewProps) {
           class="home_bottom"
           classList={{ 'home_bottom-split': experience().age >= 2 }}
         >
+          {/* AGE II 才出现的一档：小镇面板本版只有一颗按钮，Build 左侧 */}
+          <Show when={experience().age >= 2}>
+            <TownDock
+              open={openDock() === 'town'}
+              onOpen={(open) => {
+                if (open) cancelPlacing()
+                setOpenDock(open ? 'town' : null)
+              }}
+            />
+          </Show>
           <BuildDock
             campBuilt={campBuilt()}
             age={experience().age}

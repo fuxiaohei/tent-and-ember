@@ -725,7 +725,7 @@ button {
   color: #b91c1c;
 }
 
-/* 底部居中的建造区：Build + Trade 并成一颗药丸（AGE II 前只有 Build 一颗钮）。
+/* 底部居中的建造区：Town + Build + Trade 并成一颗药丸（AGE II 前只有 Build 一颗钮）。
    提示 / 菜单 / dock 都吊在整颗药丸的中线上方（底部居中，不跟各自按钮对齐），
    不占布局 —— 药丸宽度不被弹层撑开。与左下工具栏同一条底线；按钮 44px 高。 */
 .home_bottom {
@@ -762,8 +762,13 @@ button {
   display: flex;
 }
 
-.home_build-row > .home_build-toolbar:first-child:not(:last-child),
-.home_bottom-split .home_build:first-child .home_build-row > .home_build-toolbar:first-child {
+.home_build-row > .home_build-toolbar:first-child:not(:last-child) {
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+}
+
+/* AGE II 的药丸从 Town 起头：Town 圆左角，后面的 Build / Trade 依次接上 */
+.home_town-block > .home_build-toolbar {
   border-radius: 12px 0 0 12px;
   border-right: none;
 }
@@ -773,11 +778,17 @@ button {
   border-radius: 0 12px 12px 0;
 }
 
-/* AGE II 后面还有 Trade 一段：放置中的取消钮是中段，方角 */
-.home_bottom-split .home_build:first-child .home_build-cancel {
+/* AGE II 的 Build 是中段：方角、往左叠一像素接上 Town；放置中的取消钮也是中段 */
+.home_bottom-split .home_build-row > .home_build-toolbar:first-child {
+  margin-left: -1px;
   border-radius: 0;
 }
 
+.home_bottom-split .home_build-row > .home_build-cancel {
+  border-radius: 0;
+}
+
+/* Trade 是最后一段 */
 .home_bottom-split .home_trade-block > .home_build-toolbar {
   margin-left: -1px;
   border-radius: 0 12px 12px 0;
@@ -1767,6 +1778,32 @@ button {
   background: currentColor;
   content: '';
   transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* Town 面板：本版是空壳，只有标题与一句 Coming soon */
+.home_town-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 220px;
+  padding: 18px 16px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+  pointer-events: auto;
+}
+
+.home_town-title {
+  font-size: 15px;
+  color: #3f3f46;
+}
+
+.home_town-soon {
+  font-size: 15px;
+  color: #a1a1aa;
 }
 
 /* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */

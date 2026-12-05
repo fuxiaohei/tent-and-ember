@@ -291,6 +291,14 @@ export const en = {
     noFoodOrWood: 'No food or wood',
   },
 
+  /** Town 按钮与小镇面板：本版只有一颗按钮和一个占位面板 */
+  town: {
+    /** 按钮与面板的标题 */
+    title: 'Town',
+    /** 面板里的占位文案 */
+    soon: 'Coming soon',
+  },
+
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */
   trade: {
     aria: 'Caravan ready to trade',
