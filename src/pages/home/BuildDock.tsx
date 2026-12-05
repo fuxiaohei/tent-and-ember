@@ -14,9 +14,9 @@ import {
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { strings } from '@src/strings'
+import { BUILDING_MARKS, BaseCampMark } from '@src/ui/buildMarks'
 import { IconHammer, IconPeople, IconWork, IconX } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
-import { BUILDING_MARKS, BaseCampMark, type MenuBuilding } from './BuildMarks'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
@@ -35,6 +35,12 @@ interface BuildDockProps {
   /** 退出放置模式 */
   readonly onCancel: () => void
 }
+
+/** 建造菜单里登记的建筑：营地已经建好，不在这里；素材页有样张但还不能落的也不在 */
+type MenuBuilding = Exclude<
+  PlaceableBuilding,
+  'base-camp' | 'grand-camp' | 'timber-camp'
+>
 
 /** 建造菜单的分页 */
 type MenuTab = 'gathering' | 'home' | 'business'

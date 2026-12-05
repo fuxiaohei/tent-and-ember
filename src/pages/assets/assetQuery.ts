@@ -2,7 +2,7 @@
  * 素材页的地址栏状态：看得见的开关全写在 query 里 ——
  * 刷新、分享、收藏都回到同一屏。
  *
- * 参数：`asset` 哪一件、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步、
+ * 参数：`asset` 哪一件（`icons-<档>` 是图标墙，不对应样张）、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步、
  * `crop` 田里长到哪一茬、`young` 树林是不是看幼林。认不出的值当作没给，落回缺省。
  */
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
@@ -16,7 +16,7 @@ export type TimeOfDay = 'day' | 'night'
 export type SmokeMode = 'play' | 'stop'
 
 export interface AssetView {
-  /** 哪一件素材：id 认不认得出由调用方判（样张表在页面里） */
+  /** 哪一件素材：id 认不认得出由调用方判（样张表与 `icons-<档>` 都在页面里） */
   readonly asset: string | null
   readonly season: SeasonKind
   readonly time: TimeOfDay

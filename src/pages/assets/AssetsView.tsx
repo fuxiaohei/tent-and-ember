@@ -1,7 +1,10 @@
 /**
- * 素材页：左侧栏按 Resources / Buildings / Villagers 分组折叠（手风琴，一次展开一组），
+ * 素材页：左侧栏按 Resources / Buildings / Fields / Villagers 分组折叠（手风琴，一次展开一组），
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
+ *
+ * 侧栏最后一类 Icons 底下按用途分四档（一般 / 资源 / 建筑 / 科技）：点一档右侧整块换成那一档的图标墙，
+ * 把 `ui/icons.tsx` 的导出按 `iconCatalog.ts` 的分桶摆出来。
  *
  * 画面全部交给 `assetScene` 的四个展示格，页面只负责：选谁、分组展开、季节、昼夜、建造阶段、四宫格还是单图、每帧喂时间。
  * 页面状态全写在地址栏里（`asset` / `season` / `time` / `stage`，见 `assetQuery.ts`），
@@ -14,6 +17,7 @@ import {
   type AssetGroupId,
   type AssetId,
   type AssetSpecimen,
+  type BuildingId,
   type CropStage,
   type GroundSpecimen,
 } from '@src/game/core/hex/specimens'
@@ -22,6 +26,13 @@ import { type SeasonKind } from '@src/game/core/season'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
+import { BUILDING_MARKS } from '@src/ui/buildMarks'
+import {
+  ICON_ENTRIES,
+  ICON_GROUP_IDS,
+  type IconEntry,
+  type IconGroupId,
+} from '@src/ui/iconCatalog'
 import { buildAssetSearch, parseAssetView, type SmokeMode } from '@src/pages/assets/assetQuery'
 import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
 import {
@@ -48,6 +59,51 @@ import {
 /** 单帧最多推进的现实毫秒数：切后台回来别让树摆跳一大段 */
 const MAX_FRAME_MS = 250
 
+/** 地址栏里图标墙的写法：`icons-<档>`，认不出的档当作没选 */
+const ICONS_ASSET_PREFIX = 'icons-'
+
+/** 侧栏里的分区：四类样张 + 没有样张的 Icons */
+type SidebarSection = AssetGroupId | 'icons'
+
+function parseIconGroup(asset: string | null): IconGroupId | null {
+  if (asset === null || !asset.startsWith(ICONS_ASSET_PREFIX)) return null
+  const name = asset.slice(ICONS_ASSET_PREFIX.length)
+  return ICON_GROUP_IDS.find((group) => group === name) ?? null
+}
+
+/** 图标墙上一张卡片：24 格图标与 48 格的建筑图标共用，只是尺寸不同 */
+interface WallEntry {
+  readonly label: string
+  /** 悬停给的完整符号名 */
+  readonly title: string
+  readonly Icon: Component<IconProps>
+  readonly size: number
+}
+
+/** 24 格图标的显示尺寸；建筑图标是 48 格画的，按原大摆 */
+const ICON_PX = 30
+const MARK_PX = 56
+
+function iconWallEntry(entry: IconEntry): WallEntry {
+  return { label: entry.name, title: `Icon${entry.name}`, Icon: entry.Icon, size: ICON_PX }
+}
+
+/** 每档摆什么：Buildings 先摆建造菜单那几张建筑图标，再摆工地阶段图标 */
+const WALL: Readonly<Record<IconGroupId, readonly WallEntry[]>> = {
+  general: ICON_ENTRIES.general.map(iconWallEntry),
+  resources: ICON_ENTRIES.resources.map(iconWallEntry),
+  buildings: [
+    ...Object.entries(BUILDING_MARKS).map(([id, Icon]) => ({
+      label: strings.assets.buildings[id as BuildingId],
+      title: strings.assets.buildings[id as BuildingId],
+      Icon,
+      size: MARK_PX,
+    })),
+    ...ICON_ENTRIES.buildings.map(iconWallEntry),
+  ],
+  tech: ICON_ENTRIES.tech.map(iconWallEntry),
+}
+
 export function AssetsView() {
   // 样张是纯数据、确定性的：组件建出来就有一份
   const groups = buildAssetGroups()
@@ -60,19 +116,22 @@ export function AssetsView() {
     return specimens.some((specimen) => specimen.id === raw) ? (raw as AssetId) : null
   })()
   const [selected, setSelected] = createSignal<AssetId>(requested ?? specimens[0]!.id)
+  /** 地址栏里点名的那一档图标：有心就落在图标墙上 */
+  const initialIconGroup = parseIconGroup(initial.asset)
   /**
    * 各分组的展开状态：默认全部收起（点分类名才展开）——
    * 以后分类多了，侧栏也不会一屏全是条目；当前在看哪一件由页头那行说明交代。
    * 例外：地址栏点了名的那一件，把它所在的分组展开，不然侧栏里看不见它。
    */
-  const [open, setOpen] = createSignal<Record<AssetGroupId, boolean>>(
-    Object.fromEntries(
+  const [open, setOpen] = createSignal<Record<SidebarSection, boolean>>({
+    ...(Object.fromEntries(
       groups.map((group) => [
         group.id,
         requested !== null && group.specimens.some((specimen) => specimen.id === requested),
       ]),
-    ) as Record<AssetGroupId, boolean>,
-  )
+    ) as Record<AssetGroupId, boolean>),
+    icons: initialIconGroup !== null,
+  })
   /** 季节：树冠与地面按当季重建 */
   const [season, setSeason] = createSignal<SeasonKind>(initial.season)
   /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
@@ -85,6 +144,8 @@ export function AssetsView() {
   const [smoke, setSmoke] = createSignal<SmokeMode>(initial.smoke)
   /** 幼林 / 成林：只对树林样张有意义 */
   const [young, setYoung] = createSignal(initial.young)
+  /** Icons 里选中的那一档：`null` = 右侧还在看样张 */
+  const [iconGroup, setIconGroup] = createSignal<IconGroupId | null>(initialIconGroup)
   /** 当前样张是不是树林：幼林 / 成林开关只对它出现 */
   const isForest = (): boolean => {
     const specimen = current()
@@ -153,19 +214,40 @@ export function AssetsView() {
       : strings.tile.terrainName[specimen.terrain]
   }
 
+  /** 图标总数：Icons 分组头的读屏名用 */
+  const iconTotal = (): number => ICON_GROUP_IDS.reduce((sum, group) => sum + WALL[group].length, 0)
+
   const noteOf = (): string => {
+    const group = iconGroup()
+    if (group !== null) {
+      return strings.assets.note(
+        strings.assets.iconSection(strings.assets.iconGroups[group]),
+        strings.assets.iconCount(WALL[group].length),
+      )
+    }
     const specimen = current()
     return strings.assets.note(nameOf(specimen), metaOf(specimen))
   }
 
-  /** 手风琴式折叠：展开一组就自动收起其余组 */
-  const toggleGroup = (id: AssetGroupId): void => {
-    setOpen((state) => {
-      const expanded = !state[id]
-      const next = {} as Record<AssetGroupId, boolean>
+  /** 侧栏点了一件：收起图标墙，四个格子换成它 */
+  const pick = (id: AssetId): void => {
+    setIconGroup(null)
+    setSelected(id)
+  }
+
+  /**
+   * 手风琴式折叠：展开一组就自动收起其余组。
+   * Icons 那一组没有样张：展开就落到一档图标上（已经选过就留在那一档），收起回样张。
+   */
+  const toggleGroup = (id: SidebarSection): void => {
+    const expanded = !open()[id]
+    setOpen(() => {
+      const next = {} as Record<SidebarSection, boolean>
       for (const group of groups) next[group.id] = group.id === id && expanded
+      next.icons = id === 'icons' && expanded
       return next
     })
+    setIconGroup(id === 'icons' && expanded ? (iconGroup() ?? ICON_GROUP_IDS[0]!) : null)
   }
 
   onMount(() => {
@@ -213,8 +295,8 @@ export function AssetsView() {
         raf = requestAnimationFrame(tick)
         const elapsed = Math.min(now - last, MAX_FRAME_MS) / 1000
         last = now
-        // 单图模式只推进露出来的那一格
-        const visible = zoomed() ? 1 : handles.length
+        // 单图模式只推进露出来的那一格；图标墙盖住四宫格时四格都不用画
+        const visible = iconGroup() !== null ? 0 : zoomed() ? 1 : handles.length
         for (let index = 0; index < visible; index++) handles[index]?.advance(elapsed)
       }
       raf = requestAnimationFrame(tick)
@@ -235,7 +317,7 @@ export function AssetsView() {
   // 页面状态写回地址栏：用 replaceState，点十次也只留一条历史记录
   createEffect(() => {
     const search = buildAssetSearch({
-      asset: selected(),
+      asset: iconGroup() === null ? selected() : `${ICONS_ASSET_PREFIX}${iconGroup()}`,
       season: season(),
       time: night() ? 'night' : 'day',
       stage: stage(),
@@ -310,112 +392,115 @@ export function AssetsView() {
         </a>
         <h1 class="assets_title">{strings.assets.title}</h1>
         <p class="assets_note">{noteOf()}</p>
-        <div class="assets_tools">
-          <Dropdown
-            options={SEASON_OPTIONS}
-            value={season()}
-            label={strings.season.label}
-            onChange={setSeason}
-          />
-          <button
-            type="button"
-            class="assets_theme"
-            title={night() ? strings.assets.toDay : strings.assets.toNight}
-            aria-label={night() ? strings.assets.toDay : strings.assets.toNight}
-            aria-pressed={night()}
-            onClick={() => setNight((value) => !value)}
-          >
-            {night() ? <IconSun size={16} /> : <IconMoon size={16} />}
-          </button>
-          {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现，只有一档的（商队出现点）不给开关 */}
-          <Show when={current().kind === 'building' && stageList().length > 1}>
-            <div class="assets_stage" role="group" aria-label={strings.assets.stage.label}>
-              <For each={stageList()}>
-                {(value) => {
-                  const Icon = STAGE_ICONS[value]
-                  return (
-                    <button
-                      type="button"
-                      class="assets_stage-button"
-                      classList={{ 'assets_stage-button-on': stage() === value }}
-                      title={strings.assets.stage.name[value]}
-                      aria-label={strings.assets.stage.name[value]}
-                      aria-pressed={stage() === value ? 'true' : 'false'}
-                      onClick={() => setStage(value)}
-                    >
-                      <Icon size={16} />
-                    </button>
-                  )
-                }}
-              </For>
-            </div>
-          </Show>
-          {/* 幼林 / 成林：只对树林样张出现，按钮提示接下来的动作 */}
-          <Show when={isForest()}>
+        {/* 图标墙没有季节 / 阶段 / 用量可调，工具整条收起来 */}
+        <Show when={iconGroup() === null}>
+          <div class="assets_tools">
+            <Dropdown
+              options={SEASON_OPTIONS}
+              value={season()}
+              label={strings.season.label}
+              onChange={setSeason}
+            />
             <button
               type="button"
               class="assets_theme"
-              title={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
-              aria-label={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
-              aria-pressed={young()}
-              onClick={() => setYoung((value) => !value)}
+              title={night() ? strings.assets.toDay : strings.assets.toNight}
+              aria-label={night() ? strings.assets.toDay : strings.assets.toNight}
+              aria-pressed={night()}
+              onClick={() => setNight((value) => !value)}
             >
-              {young() ? <IconTree size={16} /> : <IconSprout size={16} />}
+              {night() ? <IconSun size={16} /> : <IconMoon size={16} />}
             </button>
-          </Show>
-          {/* 烟的播 / 停：只对有烟的建筑样张出现（如熏鱼坊的烧鱼堆） */}
-          <Show when={smokes()}>
-            <button
-              type="button"
-              class="assets_theme"
-              title={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
-              aria-label={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
-              aria-pressed={smoke() === 'play'}
-              onClick={() => setSmoke((value) => (value === 'play' ? 'stop' : 'play'))}
+            {/* 建造阶段：地基 / 建造中 / 建成；只对建筑样张出现，只有一档的（商队出现点）不给开关 */}
+            <Show when={current().kind === 'building' && stageList().length > 1}>
+              <div class="assets_stage" role="group" aria-label={strings.assets.stage.label}>
+                <For each={stageList()}>
+                  {(value) => {
+                    const Icon = STAGE_ICONS[value]
+                    return (
+                      <button
+                        type="button"
+                        class="assets_stage-button"
+                        classList={{ 'assets_stage-button-on': stage() === value }}
+                        title={strings.assets.stage.name[value]}
+                        aria-label={strings.assets.stage.name[value]}
+                        aria-pressed={stage() === value ? 'true' : 'false'}
+                        onClick={() => setStage(value)}
+                      >
+                        <Icon size={16} />
+                      </button>
+                    )
+                  }}
+                </For>
+              </div>
+            </Show>
+            {/* 幼林 / 成林：只对树林样张出现，按钮提示接下来的动作 */}
+            <Show when={isForest()}>
+              <button
+                type="button"
+                class="assets_theme"
+                title={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
+                aria-label={young() ? strings.assets.toGrownForest : strings.assets.toSaplings}
+                aria-pressed={young()}
+                onClick={() => setYoung((value) => !value)}
+              >
+                {young() ? <IconTree size={16} /> : <IconSprout size={16} />}
+              </button>
+            </Show>
+            {/* 烟的播 / 停：只对有烟的建筑样张出现（如熏鱼坊的烧鱼堆） */}
+            <Show when={smokes()}>
+              <button
+                type="button"
+                class="assets_theme"
+                title={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
+                aria-label={smoke() === 'play' ? strings.assets.smokeStop : strings.assets.smokePlay}
+                aria-pressed={smoke() === 'play'}
+                onClick={() => setSmoke((value) => (value === 'play' ? 'stop' : 'play'))}
+              >
+                {smoke() === 'play' ? <IconPause size={16} /> : <IconPlay size={16} />}
+              </button>
+            </Show>
+            {/* 田地四茬：播种 / 成长 / 结果 / 收获完；只对田地样张出现 */}
+            <Show when={current().kind === 'field'}>
+              <div class="assets_stage" role="group" aria-label={strings.assets.crop.label}>
+                <For each={CROP_STAGES}>
+                  {(value) => {
+                    const Icon = CROP_ICONS[value]
+                    return (
+                      <button
+                        type="button"
+                        class="assets_stage-button"
+                        classList={{ 'assets_stage-button-on': crop() === value }}
+                        title={strings.assets.crop.name[value]}
+                        aria-label={strings.assets.crop.name[value]}
+                        aria-pressed={crop() === value ? 'true' : 'false'}
+                        onClick={() => setCrop(value)}
+                      >
+                        <Icon size={16} />
+                      </button>
+                    )
+                  }}
+                </For>
+              </div>
+            </Show>
+            {/* 素材用量：原始整数，不做 K/M/B 进位 */}
+            <span
+              class="assets_stat"
+              role="img"
+              title={strings.assets.triangles}
+              aria-label={
+                triangles() === null
+                  ? strings.assets.triangles
+                  : strings.assets.trianglesValue(triangles()!)
+              }
             >
-              {smoke() === 'play' ? <IconPause size={16} /> : <IconPlay size={16} />}
-            </button>
-          </Show>
-          {/* 田地四茬：播种 / 成长 / 结果 / 收获完；只对田地样张出现 */}
-          <Show when={current().kind === 'field'}>
-            <div class="assets_stage" role="group" aria-label={strings.assets.crop.label}>
-              <For each={CROP_STAGES}>
-                {(value) => {
-                  const Icon = CROP_ICONS[value]
-                  return (
-                    <button
-                      type="button"
-                      class="assets_stage-button"
-                      classList={{ 'assets_stage-button-on': crop() === value }}
-                      title={strings.assets.crop.name[value]}
-                      aria-label={strings.assets.crop.name[value]}
-                      aria-pressed={crop() === value ? 'true' : 'false'}
-                      onClick={() => setCrop(value)}
-                    >
-                      <Icon size={16} />
-                    </button>
-                  )
-                }}
-              </For>
-            </div>
-          </Show>
-          {/* 素材用量：原始整数，不做 K/M/B 进位 */}
-          <span
-            class="assets_stat"
-            role="img"
-            title={strings.assets.triangles}
-            aria-label={
-              triangles() === null
-                ? strings.assets.triangles
-                : strings.assets.trianglesValue(triangles()!)
-            }
-          >
-            <IconTriangles size={16} />
-            <span class="assets_stat-value">
-              {triangles() === null ? '--' : triangles()!.toLocaleString('en-US')}
+              <IconTriangles size={16} />
+              <span class="assets_stat-value">
+                {triangles() === null ? '--' : triangles()!.toLocaleString('en-US')}
+              </span>
             </span>
-          </span>
-        </div>
+          </div>
+        </Show>
       </header>
 
       <div class="assets_body">
@@ -446,9 +531,11 @@ export function AssetsView() {
                         <button
                           type="button"
                           class="assets_item"
-                          classList={{ 'assets_item-active': specimen.id === selected() }}
+                          classList={{
+                            'assets_item-active': specimen.id === selected(),
+                          }}
                           aria-pressed={specimen.id === selected() ? 'true' : 'false'}
-                          onClick={() => setSelected(specimen.id)}
+                          onClick={() => pick(specimen.id)}
                         >
                           <span class="assets_item-name">{nameOf(specimen)}</span>
                           <span class="assets_item-meta">{metaOf(specimen)}</span>
@@ -460,10 +547,54 @@ export function AssetsView() {
               </section>
             )}
           </For>
-          <p class="assets_hint">{strings.assets.views}</p>
+          {/* Icons：没有样张，展开后按用途列四档，点一档右侧换成那一档的图标墙 */}
+          <section class="assets_group">
+            <h2 class="assets_group-title-wrap">
+              <button
+                type="button"
+                class="assets_group-title"
+                classList={{ 'assets_group-title-closed': !open().icons }}
+                aria-expanded={open().icons}
+                aria-label={strings.assets.group(strings.assets.icons, iconTotal())}
+                onClick={() => toggleGroup('icons')}
+              >
+                <IconChevron size={14} />
+                <span>{strings.assets.icons}</span>
+              </button>
+            </h2>
+            <Show when={open().icons}>
+              <div class="assets_group-items">
+                <For each={ICON_GROUP_IDS}>
+                  {(group) => (
+                    <button
+                      type="button"
+                      class="assets_item"
+                      classList={{ 'assets_item-active': iconGroup() === group }}
+                      aria-pressed={iconGroup() === group ? 'true' : 'false'}
+                      onClick={() => setIconGroup(group)}
+                    >
+                      <span class="assets_item-name">{strings.assets.iconGroups[group]}</span>
+                      <span class="assets_item-meta">
+                        {strings.assets.iconCount(WALL[group].length)}
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </section>
+          <Show when={iconGroup() === null}>
+            <p class="assets_hint">{strings.assets.views}</p>
+          </Show>
         </nav>
 
-        <div class="assets_gallery" classList={{ 'assets_gallery-single': zoomed() }}>
+        <div
+          class="assets_gallery"
+          classList={{
+            'assets_gallery-single': zoomed(),
+            'assets_gallery-hidden': iconGroup() !== null,
+          }}
+        >
           <For each={PANEL_AZIMUTHS.map((_, index) => index)}>
             {(slot) => (
               <div class="assets_panel" ref={panels[slot]}>
@@ -483,6 +614,23 @@ export function AssetsView() {
             )}
           </For>
         </div>
+
+        {/* 图标墙：名字是导出名去掉 Icon 前缀，悬停给出完整符号名 */}
+        <Show when={iconGroup() !== null}>
+          <ul class="assets_icons" aria-label={strings.assets.iconGroups[iconGroup()!]}>
+            <For each={WALL[iconGroup()!]}>
+              {(entry) => {
+                const Icon = entry.Icon
+                return (
+                  <li class="assets_icon" title={entry.title}>
+                    <Icon size={entry.size} />
+                    <span class="assets_icon-name">{entry.label}</span>
+                  </li>
+                )
+              }}
+            </For>
+          </ul>
+        </Show>
       </div>
 
       <Show when={failed()}>

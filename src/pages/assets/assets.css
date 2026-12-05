@@ -323,6 +323,11 @@
   display: none;
 }
 
+/* 图标墙盖住四宫格：格子留着（渲染器不重建），只是不摆出来 */
+.assets_gallery-hidden {
+  display: none;
+}
+
 .assets_panel {
   position: relative;
   min-width: 0;
@@ -371,4 +376,39 @@
   font-size: 15px;
   line-height: 1.6;
   text-align: center;
+}
+
+/* 图标墙：右侧整块铺开，卡片与四宫格同一套白底 + 细描边；图标多了就地滚动 */
+.assets_icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px;
+  align-content: start;
+  min-height: 0;
+  margin: 0;
+  padding: 0 1px 1px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.assets_icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 12px 6px;
+  background: #f7f7f4;
+  border: 1px solid #ebebeb;
+  border-radius: 12px;
+  color: #3f3f46;
+}
+
+.assets_icon-name {
+  color: #8a8a8a;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  word-break: break-word;
 }

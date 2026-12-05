@@ -19,6 +19,7 @@ import type {
 } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { IconGroupId } from '@src/ui/iconCatalog'
 import type { ResourceKind } from '@src/game/core/resources'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
@@ -451,6 +452,19 @@ export const en = {
       fields: 'Fields',
       villagers: 'Villagers',
     } satisfies Record<AssetGroupId, string>,
+    /** 侧栏最后一个分类：图标墙没有样张，底下按用途分档 */
+    icons: 'Icons',
+    /** Icons 下的三档：键要覆盖所有 IconGroupId，漏一个类型检查就报错 */
+    iconGroups: {
+      general: 'General',
+      resources: 'Resources',
+      buildings: 'Buildings',
+      tech: 'Tech',
+    } satisfies Record<IconGroupId, string>,
+    /** Icons 分类的页头说明：分类名带上前缀，跟样张的说明区分开 */
+    iconSection: (group: string) => `Icons · ${group}`,
+    /** Icons 分类的条目副行与页头：这一档有几个图标 */
+    iconCount: (count: number) => (count === 1 ? '1 icon' : `${count} icons`),
     /** 建筑读值：键要覆盖所有 BuildingId，漏一个类型检查就报错 */
     buildings: {
       'base-camp': 'Base camp',

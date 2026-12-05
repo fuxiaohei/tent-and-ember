@@ -24,10 +24,11 @@ src/
 ├── styles/app.css              底色、字体、画布与工具栏
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
 ├── strings/                    界面文案（en.ts 一处写全）
-├── ui/                         图标 / 资源图标 / 自绘下拉 / 季节选项 / SaveSlotRow（存档槽行）
+├── ui/                         图标 / 图标分桶 / 资源图标 / 建筑图标 / 自绘下拉 / 季节选项 /
+│                               SaveSlotRow（存档槽行）
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 资源栏 / 人口栏 / 调试栏 /
-│                               建造坞（含 BuildMarks）/ 建造进度 / 地块卡 / 村民头像 /
+│                               建造坞 / 建造进度 / 地块卡 / 村民头像 /
 │                               天气选择 / 读档弹窗
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 └── game/
@@ -87,7 +88,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
-- 素材页（`assets.html`）收地面样张、建筑、田地与村民；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。
+- 素材页（`assets.html`）收地面样张、建筑、田地、村民与图标墙；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。侧栏最后的 Icons 底下按用途分四档（`asset=icons-<档>`：一般 / 资源 / 建筑 / 科技），选中一档右侧整块换成那一档的图标墙；分桶表在 `ui/iconCatalog.ts`，要覆盖 `ui/icons.tsx` 的全部导出。建筑那一档先摆 `ui/buildMarks.tsx` 的建筑图标（与建造菜单同一份：色块 + 深一档描边），再摆工地阶段图标。
 - `ecs/` 目前只用到资源 / 服务 / 调度；实体 / 查询 / 命令 / 标签 / 事件没有调用方。
 
 ## 常见改动
@@ -118,7 +119,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 建造：时长、半径、岗位、仓储与费用在 `core/balance.ts` 的 `BUILD_SPECS` 一张表；规则、阶段与查询在 `core/construction.ts`（`SITE_STAGES` / `buildBlock` / `placeBlock` / `buildCostOf` / `coverageRadiusOf` / `jobSlotsOf` / `storageCapacityOf`，`startedAt = null` 表示还在等人），范围在 `core/hex/coverage.ts`，可达在 `core/hex/reach.ts`（水 / 林 / 石滩都过不去，读当前格子表）。
   `placeBlock` 依次判地形 / 占用 / 相邻（`adjacent`：建筑隔一格，田不算）/ 可达 / 费用（`canAfford`，不够返回 `resources`，界面弹 `Not enough resources`），`Game/PlaceBuilding` 通过后用 `spendResources` 从营地与仓库扣费。
   世界入口是 `input.place`（`PlaceRequest`）；落地时顺带铺路（`core/hex/roads.ts`，同距先接建筑；`shortestWalk` 在 `reach.ts` 共用），工人上班走 `roadPath`，每格 `VILLAGER_TILE_GAME_SECONDS` 换算到岗；路段 `RoadLink` 记进 `Roads`，泥痕在 `models/nature/roadModel.ts`；采完的格用 `tiles.withoutElement(coord)` 换表。三态几何登记在 `models/buildings/registry.ts`。
-  渔场是唯一落水上的：可达看岸格，接路第一段跨上岸、泥痕不下水。加一座建筑：`PLACEABLE_BUILDINGS` + `BUILD_SPECS` + `BuildMarks.tsx` 的 `BUILDING_MARKS`，要地形条件就加 `elementAround` 与 `BuildBlock` 原因，要收费就写 `cost`。
+  渔场是唯一落水上的：可达看岸格，接路第一段跨上岸、泥痕不下水。加一座建筑：`PLACEABLE_BUILDINGS` + `BUILD_SPECS` + `ui/buildMarks.tsx` 的 `BUILDING_MARKS`（素材页 Icons · Buildings 也读这张表），要地形条件就加 `elementAround` 与 `BuildBlock` 原因，要收费就写 `cost`。
 - 商队出现点：市场落下的同趟在地图边缘挑一格立旗标（`core/hex/caravanPost.ts` 的 `caravanPostOf`：贴边、非水面、非田格、不占不贴工地，候选先比能不能一路空地走到市场，再比无树无石、格心离市场最近，同距取 `cells` 行序），挑定进存档（`GameSave.caravanPost` 记格子 + 落成时刻 `placedAt`，旧档有市场按规则补）不再挪；档里的格子走不到市场就在读档时重挑一个（落成时刻不变）。那格顺手铺一条直通市场的土路（`Game/PlaceBuilding` 里 `roadTo`，旧档读档补），`placeBlock` 按「occupied」拦、`farmSlots` 不给种田，地块卡标「Caravan post」，场景把旗标并进工地流画（`SiteOnIsland.building` 是 `BuildingId`）。
 - 商队来访：规则与时刻换算在 `core/caravan.ts`（春 D2 10:00 出场、出场当天 18:00 扎营、秋 D4 16:00 收摊，数值在 `core/balance.ts` 的 `CARAVAN_*`；春 / 夏落成的市场落成次日 10:00 补一场（次日入秋不补），秋 / 冬等下一年）；`world/systems/caravan.ts` 的 `Game/UpdateCaravan` 在出场时刻建当次行程 `CaravanTrip`（年 / 出场时刻 / 落脚格 / 路线定死，落脚格按「种子 + 年份」抽，`caravanRestTileOf`）、走完清掉，位置一律 `caravanVisitAt` 按时刻现算，`WorldView.caravan` 交阶段 / 进度。队形与走位在 `render/sceneCaravan.ts`（走动 / 歇脚 / 扎营 / 回程四段，素材复用 `caravanModel` 的三套），商队驻扎时市场头顶常驻一枚金币标记（`HomeView` 的 `home_trade`，与满仓 / 暂停标记同套小圆泡，无文案）。
 - 交易（资源换金币）：价目与卖单在 `core/balance.ts` 的 `TRADE_SPECS`（一步多少 + 估价带），`core/trade.ts` 的 `tradeOfferOf` 按「种子 + 年份」摇本次清单（一次 6 种，池子大了 n 选 6）与带内整数价；成交在 `world/systems/trade.ts` 的 `Game/TradeResources`（整单一次换，扣货先营地后仓库、金币进营地，价永远比一步的量小）。`WorldView.trade` 交锁因（`no-market` / `no-caravan` / 解锁）与清单；UI 在 `pages/home/TradeDock.tsx`（AGE II 后 Build 右侧的 Trade 按钮：锁着点给提示药丸，商队驻扎时解锁，面板里整步选、一次确认）。卖单下方科技区读 `TECH_SPECS`，能买的只在 `BUYABLE_TECH_IDS` 里：`Tree planting` 扣 100 木 + 30 金币、`Taxation` 扣 80 金币（`world/systems/tech.ts` 的 `Game/BuyTech`，付不起 / 已买过当没点），`Corn` 仍是占位。买下的卡从科技区移除，剩下的卡原位留着（能买的继续能买），没有卡剩下才整区收起；`Tech` 存已买清单与税收上次结算的正午。`Taxation` 之后每天 12:00 按人口结算税收（`Game/SettleTax`，规则在 `core/tax.ts`：每 5 人 2 金币、余数不收、金币进营地）。
