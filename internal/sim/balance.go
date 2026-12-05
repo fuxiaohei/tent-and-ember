@@ -1,0 +1,299 @@
+package sim
+
+// 数值表（TS core/balance 1:1）：调平衡会改的数字都住这里。
+// 算法内部阈值/盐值/评分留在各自模块。单位写进名字：游戏秒 *GameSeconds，
+// 现实秒 *Seconds。只产出数据。
+
+// —— 时间 ——
+
+// GameSecondsPerRealSecond 是 1× 下现实 1 秒推进的游戏秒数。
+const GameSecondsPerRealSecond = 10 * 60
+
+// DayGameSeconds 是一天的秒数（时钟读数按它回绕）。
+const DayGameSeconds = 24 * 3600
+
+// DaysPerSeason 是一季的天数。
+const DaysPerSeason = 5
+
+// StartGameSeconds 是开局时刻（08:00）。
+const StartGameSeconds = 8 * 3600
+
+// —— 建造 ——
+
+// VillagersPerHome 是一座住址住的人数。
+const VillagersPerHome = 4
+
+// WorkHours 是工作时段（游戏小时，左闭右开；start > end 跨零点；相等不工作）。
+type WorkHours struct {
+	Start int
+	End   int
+}
+
+// BuildSpec 是一座建筑的建造参数（覆盖半径/工人/仓储/住房/费用/工时）。
+type BuildSpec struct {
+	StageGameSeconds int
+	Coverage         int // 服务半径（六边格数）；0 = 无
+	Jobs             int // 动工所需工人；0 = 不需要
+	Storage          int // 仓储上限（四资源合计）；0 = 不能收货
+	Housing          int // 住几个人；0 = 不住人
+	Cost             map[string]int
+	WorkHours        *WorkHours
+}
+
+// VillagersPerHome 的共用规格：营地与居住营地。
+var CampBuildSpec = BuildSpec{
+	StageGameSeconds: 10 * 60,
+	Storage:          600,
+	Housing:          VillagersPerHome,
+}
+
+// BuildSpecs 是各建筑的建造参数（P2.3 起被 construction 使用）。
+var BuildSpecs = map[string]BuildSpec{
+	"base-camp":   CampBuildSpec,
+	"grand-camp":  withStage(CampBuildSpec, 30*60),
+	"lumber-camp": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 20}},
+	"timber-camp": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2},
+	"sawmill":     {StageGameSeconds: 30 * 60, Jobs: 3, Cost: map[string]int{"wood": 60, "stone": 20}},
+	"quarry":      {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 40}},
+	"fishery":     {StageGameSeconds: 30 * 60, Coverage: 1, Jobs: 2, Cost: map[string]int{"wood": 20}},
+	"warehouse":   {StageGameSeconds: 30 * 60, Jobs: 1, Storage: 1000, Cost: map[string]int{"wood": 50, "stone": 10}},
+	"market":      {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 80, "stone": 20}},
+	"smokehouse":  {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 60, "stone": 10}},
+	"plantation":  {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 30, "stone": 10}},
+	"residence":   {StageGameSeconds: 30 * 60, Housing: VillagersPerHome, Cost: map[string]int{"wood": 40}},
+}
+
+func withStage(spec BuildSpec, seconds int) BuildSpec {
+	spec.StageGameSeconds = seconds
+	return spec
+}
+
+// BuildStageCount 是施工段数（地基、骨架；建成是第三态）。
+const BuildStageCount = 2
+
+// CampUpgradeCost 是营地升级成 grand camp 的费用。
+var CampUpgradeCost = map[string]int{"wood": 100, "stone": 20, "food": 200}
+
+// CampUpgradePop 是营地升级给的闲人人口。
+const CampUpgradePop = 4
+
+// —— 科技 ——
+
+// TechSpec 是一张科技卡。
+type TechSpec struct {
+	ID      string
+	Cost    []ResourceCost
+	Buyable bool
+}
+
+// ResourceCost 是一笔资源费用。
+type ResourceCost struct {
+	Kind   string
+	Amount int
+}
+
+// TechSpecs 是 Trade Dock 下方三张科技卡（顺序即展示顺序）。
+var TechSpecs = []TechSpec{
+	{ID: "tree-planting", Buyable: true, Cost: []ResourceCost{{"wood", 100}, {"coin", 30}}},
+	{ID: "corn", Buyable: false, Cost: []ResourceCost{{"food", 100}, {"coin", 30}}},
+	{ID: "tax", Buyable: true, Cost: []ResourceCost{{"coin", 80}}},
+}
+
+// 植树与税收参数。
+const (
+	PlantingIntervalGameDays = 5
+	PlantingSparseGameDays   = 8
+	PlantingDenseGameDays    = 12
+
+	TaxPeoplePerGroup = 5
+	TaxCoinsPerGroup  = 2
+	TaxSettleHour     = 12
+)
+
+// —— 地块 ——
+
+// GridCols / GridRows 是网格尺寸（32 列 × 40 行）。
+const (
+	GridCols = 32
+	GridRows = 40
+)
+
+// DefaultMapSeed 是缺省地图种子（打开永远同一张图）。
+const DefaultMapSeed = 20261113
+
+// —— 密度 ——
+
+// TreesPerTile 是一格摆几棵树：[下限, 上限] 闭区间。
+var TreesPerTile = map[TreeCover][2]int{
+	"dense":  {3, 5},
+	"sparse": {2, 3},
+}
+
+// RocksPerTile 是一格摆几块石头；没登记的地形不摆。
+var RocksPerTile = map[Terrain][2]int{
+	"rocky":  {2, 4},
+	"gravel": {1, 2},
+}
+
+// —— 林地 / 石滩 / 内湖的构成 ——
+
+const (
+	LandPerPatch   = 90
+	ForestPatchMin = 5
+	ForestPatchMax = 16
+	FlatShareMin   = 0.25 // 白色空地占比下限
+	FlatShareMax   = 0.32 // 白色空地占比上限
+)
+
+// StoneTiles 是石滩总格数区间。
+var StoneTiles = [2]int{25, 35}
+
+// LakeTiles 是内湖总格数区间。
+var LakeTiles = [2]int{20, 40}
+
+// —— 资源 ——
+
+// WoodPerTree 是每棵树的木头量区间。
+var WoodPerTree = [2]int{60, 80}
+
+// StonePerRock 是每块石头的石头量区间。
+var StonePerRock = [2]int{200, 240}
+
+// FishPerTile 是一格鱼的上限区间（deeplake 翻两倍体现在区间表里）。
+var FishPerTile = map[Terrain][2]int{
+	"lake":     {100, 200},
+	"deeplake": {200, 400},
+}
+
+// FishRecoverGameSeconds 是鱼每恢复 1 点要的游戏秒数（2 小时）。
+const FishRecoverGameSeconds = 2 * 3600
+
+// DefaultResources 是开局存量。
+var DefaultResources = map[string]int{
+	"wood": 50, "stone": 0, "food": 100, "fish": 0,
+	"plank": 0, "smoked-fish": 0, "coin": 0,
+}
+
+// DefaultPopulation 是人口栏默认值。
+var DefaultPopulation = PopulationCount{People: 0, Working: 0, Jobs: 0}
+
+// PopulationCount 是人口栏的三个数。
+type PopulationCount struct {
+	People  int
+	Working int
+	Jobs    int
+}
+
+// 村民作息与移速。
+const (
+	VillagerDayStartHour = 8
+	VillagerDayEndHour   = 18
+
+	VillagerTileGameSeconds       = 15 * 60
+	VillagerWorkWalkMultiplier    = 2
+	VillagerCartWalkMultiplier    = 1.5
+	VillagerMealGameSeconds       = 12 * 3600
+	VillagerWinterMealGameSeconds = 8 * 3600
+	VillagerFuelGameSeconds       = 8 * 3600
+	VillagerMealSettleGameSeconds = 60 * 60
+	SmokedFishMealValue           = 3
+)
+
+// CaravanTileGameSeconds 是商队步行一格的游戏秒数。
+var CaravanTileGameSeconds = VillagerTileGameSeconds * VillagerCartWalkMultiplier
+
+// CaravanArrive / CaravanDepart 是商队出没时刻。
+var (
+	CaravanArrive = CaravanClock{Season: "spring", Day: 2, Hour: 10}
+	CaravanDepart = CaravanClock{Season: "autumn", Day: 4, Hour: 16}
+)
+
+// CaravanClock 是商队日历时刻。
+type CaravanClock struct {
+	Season string
+	Day    int
+	Hour   int
+}
+
+// CaravanCampHour 是出场当天扎营钟点。
+const CaravanCampHour = 18
+
+// TradeOfferCount 是商队一次开几种卖单。
+const TradeOfferCount = 6
+
+// TradeSpec 是一行卖单的规格。
+type TradeSpec struct {
+	Kind string
+	Lot  int
+	Band [2]int
+}
+
+// TradeSpecs 是能卖给商队的资源。
+var TradeSpecs = []TradeSpec{
+	{"wood", 20, [2]int{2, 4}},
+	{"stone", 20, [2]int{3, 5}},
+	{"food", 20, [2]int{2, 3}},
+	{"fish", 20, [2]int{2, 3}},
+	{"plank", 10, [2]int{5, 8}},
+	{"smoked-fish", 10, [2]int{4, 6}},
+}
+
+// DefaultWorkHours 是没单独配工时的建筑的作息。
+var DefaultWorkHours = WorkHours{Start: VillagerDayStartHour, End: VillagerDayEndHour}
+
+// WorkHoursOf 返回建筑的工作时段（没配就用默认）。
+func WorkHoursOf(building string) WorkHours {
+	if spec, ok := BuildSpecs[building]; ok && spec.WorkHours != nil {
+		return *spec.WorkHours
+	}
+	return DefaultWorkHours
+}
+
+// —— 经验 ——
+
+const (
+	ExperienceMax         = 100
+	ExperienceAge2Max     = 20
+	ExperienceSettleHour  = 4
+	ExperienceDailyGain   = 3
+	ExperienceCampGain    = 20
+	ExperienceStarveHours = 6
+	ExperienceUpkeepHours = 12
+)
+
+// —— 采集与加工（P2.3 起被 harvest 等使用） ——
+
+const (
+	GatherCapacity = 100
+
+	LumberGatherGameSecondsWork = 60 * 60
+	LumberGatherGameSecondsIdle = 2 * 60 * 60
+	GatherBubblePoints          = 4
+
+	QuarryGatherGameSecondsWork = 2 * 60 * 60
+	QuarryGatherGameSecondsIdle = 4 * 60 * 60
+
+	FisheryGatherGameSecondsWork = 60 * 60
+	FisheryGatherGameSecondsIdle = 2 * 60 * 60
+
+	BerryGrowGameSeconds   = 18 * 60 * 60
+	BerrySproutGameSeconds = 6 * 60 * 60
+	BerryYieldMin          = 30
+	BerryYieldMax          = 60
+	BerryHarvestPerHour    = 4
+
+	SawmillProcessGameSecondsWork = 3 * 60 * 60
+	SawmillProcessGameSecondsIdle = 6 * 60 * 60
+	SawmillRawCapacity            = 20
+	SawmillFetchAt                = 10
+	SawmillFetchAmount            = 10
+
+	SmokehouseProcessGameSecondsWork = 3 * 60 * 60
+	SmokehouseProcessGameSecondsIdle = 6 * 60 * 60
+	SmokehouseRawCapacity            = 20
+	SmokehouseFetchAt                = 10
+	SmokehouseFetchAmount            = 10
+
+	CartLoad         = 10
+	CartDepartJitter = 2
+)
