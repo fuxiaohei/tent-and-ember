@@ -1814,6 +1814,14 @@ button {
   gap: 4px;
 }
 
+.home_trade-tech-items-single {
+  justify-content: center;
+}
+
+.home_trade-tech-items-single .home_trade-tech-item {
+  flex: 0 1 200px;
+}
+
 .home_trade-tech-item {
   display: flex;
   flex: 1 1 0;

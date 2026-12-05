@@ -106,12 +106,10 @@ export function TradeDock(props: TradeDockProps) {
     onCleanup(() => document.removeEventListener('keydown', escape))
   })
 
-  /** 买下的卡不再出现；一张可买的都不剩时整块科技区收起 */
+  /** 买下的卡不再出现；剩下的卡原位留着，没有卡剩下才整块收起 */
   const ownedTech = (id: TechId): boolean => props.tech.owned.includes(id)
   const shownTechs = (): readonly (typeof TECH_SPECS)[number][] =>
     TECH_SPECS.filter((tech) => !ownedTech(tech.id))
-  const hasBuyableTech = (): boolean =>
-    shownTechs().some((tech) => BUYABLE_TECH_IDS.includes(tech.id))
 
   const countOf = (kind: ResourceKind): number => lots()[kind] ?? 0
   const setCount = (kind: ResourceKind, count: number): void => {
@@ -188,12 +186,15 @@ export function TradeDock(props: TradeDockProps) {
               {strings.trade.title}
             </button>
           </div>
-          <Show when={hasBuyableTech()}>
+          <Show when={shownTechs().length > 0}>
             <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
               <div class="home_trade-tech-head" aria-hidden="true">
                 <span>{strings.trade.tech.label}</span>
               </div>
-              <div class="home_trade-tech-items">
+              <div
+                class="home_trade-tech-items"
+                classList={{ 'home_trade-tech-items-single': shownTechs().length === 1 }}
+              >
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
