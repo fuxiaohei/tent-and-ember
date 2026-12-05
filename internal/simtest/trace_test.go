@@ -1,6 +1,7 @@
 package simtest
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -61,8 +62,41 @@ func TestCommandRoundTrip(t *testing.T) {
 	if c2.At != 2 || c2.Kind != "speed" {
 		t.Fatalf("回环后 = %+v", c2)
 	}
-	if v, _ := c2.Args["value"].(json.Number); v.String() != "2" {
+	if v, ok := c2.Args["value"].(json.Number); !ok || v.String() != "2" {
 		t.Fatalf("回环后参数 = %+v", c2.Args)
+	}
+}
+
+// TestScenarioRoundTrip 钉死序列化形状：marshal 出的必须是可被严格解析读回的
+// 小写扁平 JSON（Checkpoint 曾漏 json 标签导致 "Step"/"State" 大写断往返）。
+func TestScenarioRoundTrip(t *testing.T) {
+	sc := &Scenario{
+		Name:  "x",
+		Seed:  1,
+		Steps: 2,
+		Commands: []Command{
+			{At: 0, Kind: "k", Args: map[string]any{"v": 1}},
+		},
+		Checkpoints: []Checkpoint{
+			{Step: 0, State: mustJSON(t, `{"a": 1}`)},
+			{Step: 2, State: mustJSON(t, `{"a": 2}`)},
+		},
+	}
+	data, err := json.Marshal(sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte(`"Step"`)) || bytes.Contains(data, []byte(`"State"`)) {
+		t.Fatalf("序列化出现大写键: %s", data)
+	}
+	var back Scenario
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&back); err != nil {
+		t.Fatalf("严格解析读回失败: %v (%s)", err, data)
+	}
+	if back.Checkpoints[1].Step != 2 || back.Commands[0].Kind != "k" {
+		t.Fatalf("回环后 = %+v", back)
 	}
 }
 

@@ -11,8 +11,8 @@ env:
   GOWORK: "off"
 
 jobs:
-  vet-test:
-    name: go vet + test
+  vet:
+    name: go vet
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,6 +21,18 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go vet ./...
+
+  test:
+    # spike/ 的 nsgotest 是真 GPU 测试，目前只在 macOS 实证过；
+    # ubuntu 上只跑 vet，顺带提供 Linux 侧编译覆盖。
+    name: go test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
       - run: go test ./...
 
   nsgo-check:

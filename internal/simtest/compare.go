@@ -232,6 +232,10 @@ func numVal(v any) (num, bool) {
 	case uint32:
 		return num{isInt: true, i: int64(x), f: float64(x)}, true
 	case uint64:
+		if x > math.MaxInt64 {
+			// 超出 int64 的无符号值按浮点路径比较，避免收窄溢出。
+			return num{f: float64(x)}, true
+		}
 		return num{isInt: true, i: int64(x), f: float64(x)}, true
 	default:
 		return num{}, false

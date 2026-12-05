@@ -20,11 +20,18 @@ sleep 5 # 避开采到 exec 瞬间的假 RSS（P0.7 soak 教训）
 start=$(date +%s)
 SAMPLES=0
 DEATH=""
+# alive 要求进程真在跑：崩溃后未收割的僵尸进程 kill -0 仍「存在」，
+# 必须看 ps 的 STAT（Z=僵尸，空=已消失），否则崩溃会被误判为 RSS 平稳。
+alive() {
+  local stat
+  stat=$(ps -o stat= -p "$PID" 2>/dev/null | awk '{print $1}')
+  [ -n "$stat" ] && [ "${stat#Z}" = "$stat" ]
+}
 while :; do
   now=$(date +%s)
   el=$((now - start))
   [ "$el" -ge "$DUR" ] && break
-  if ! kill -0 "$PID" 2>/dev/null; then
+  if ! alive; then
     wait "$PID"
     DEATH="app exited early at ${el}s (exit $?)"
     break
@@ -45,10 +52,10 @@ fi
 kill -TERM "$PID" 2>/dev/null
 KILLED=""
 for _ in $(seq 1 10); do
-  kill -0 "$PID" 2>/dev/null || break
+  alive || break
   sleep 1
 done
-if kill -0 "$PID" 2>/dev/null; then
+if alive; then
   kill -9 "$PID" 2>/dev/null
   KILLED="app ignored SIGTERM, killed after timeout"
 fi

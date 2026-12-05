@@ -64,7 +64,7 @@ GOWORK=off go run github.com/nsgo-dev/game/cmd/game project -check sync ./cmd/ti
 
 ## CI（P1.2）
 
-- `ci.yml`：push/PR 触发——`go vet`+`go test`（ubuntu）、`go tool nsgo check -target all`（macos）、web release 构建 + `game size` 体积预算（`benchmarks/web-budget.json`，P0.6 初拟 wasm gz ≤ 12MiB）；报告与 web 产物挂 artifact。
+- `ci.yml`：push/PR 触发——`go vet`（ubuntu，兼 Linux 编译覆盖）、`go test`（macos，spike 的 nsgotest 需要）、`go tool nsgo check -target all`（macos）、web release 构建 + `game size` 体积预算（`benchmarks/web-budget.json`，P0.6 初拟 wasm gz ≤ 12MiB）；报告与 web 产物挂 artifact。
 - `nightly-soak.yml`：**C4 soak 关门**——每晚 03:00（Asia/Shanghai）1h 无人值守跑 macOS 应用，门限「无崩溃 + RSS 增长 <10%」；`scripts/soak.sh` 可本地复用，`workflow_dispatch` 可手跑。
 - CI 统一 `GOWORK=off` 走 go.mod 钉版（本地开发走 go.work 固定克隆，两套环境都以 `go build ./...` 验证过）。
 

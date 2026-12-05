@@ -70,7 +70,11 @@ func CompareCheckpoints(want []Checkpoint, got []Capture, opts *CompareOptions) 
 		case wi < len(want) && gi < len(got) && want[wi].Step == got[gi].Step:
 			prefix := fmt.Sprintf("checkpoint(step=%d)", want[wi].Step)
 			for _, d := range Compare(want[wi].State, got[gi].State, opts) {
-				d.Path = prefix + "." + d.Path
+				if d.Path == "" {
+					d.Path = prefix
+				} else {
+					d.Path = prefix + "." + d.Path
+				}
 				diffs = append(diffs, d)
 			}
 			wi++

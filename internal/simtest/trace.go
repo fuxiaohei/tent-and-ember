@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -30,8 +31,8 @@ type Command struct {
 
 // Checkpoint 是某一步的期望状态快照（state 为任意 JSON 值，通常为对象）。
 type Checkpoint struct {
-	Step  int
-	State any
+	Step  int `json:"step"`
+	State any `json:"state"`
 }
 
 // UnmarshalJSON 解析扁平命令对象（at/kind 提出，其余进 Args）。
@@ -188,7 +189,7 @@ func anyToInt(v any) (int, error) {
 		}
 		return int(i), nil
 	case float64:
-		if x != float64(int(x)) {
+		if x != math.Trunc(x) {
 			return 0, fmt.Errorf("%v 不是整数", x)
 		}
 		return int(x), nil
