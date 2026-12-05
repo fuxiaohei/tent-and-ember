@@ -31,6 +31,11 @@
             "wood": 20
           }
         },
+        "timber-camp": {
+          "stageGameSeconds": 1800,
+          "coverage": 4,
+          "jobs": 2
+        },
         "sawmill": {
           "stageGameSeconds": 1800,
           "jobs": 3,
@@ -139,6 +144,10 @@
             }
           ]
         }
+      ],
+      "BUYABLE_TECH_IDS": [
+        "tree-planting",
+        "tax"
       ],
       "TAX_PEOPLE_PER_GROUP": 5,
       "TAX_COINS_PER_GROUP": 2,
@@ -499,6 +508,7 @@
         "base-camp",
         "grand-camp",
         "lumber-camp",
+        "timber-camp",
         "sawmill",
         "quarry",
         "fishery",
@@ -510,6 +520,7 @@
       ],
       "PAUSABLE_BUILDINGS": [
         "lumber-camp",
+        "timber-camp",
         "quarry",
         "fishery",
         "plantation",
@@ -827,8 +838,30 @@
       "FISH_SALT": 1062874257
     },
     "core/hex/harvest": {
+      "LUMBER_GATHER": {
+        "resource": "wood",
+        "workHours": {
+          "start": 8,
+          "end": 18
+        },
+        "workSeconds": 3600,
+        "idleSeconds": 7200,
+        "order": "nearest",
+        "exhaustible": true
+      },
       "GATHER_SPECS": {
         "lumber-camp": {
+          "resource": "wood",
+          "workHours": {
+            "start": 8,
+            "end": 18
+          },
+          "workSeconds": 3600,
+          "idleSeconds": 7200,
+          "order": "nearest",
+          "exhaustible": true
+        },
+        "timber-camp": {
           "resource": "wood",
           "workHours": {
             "start": 8,

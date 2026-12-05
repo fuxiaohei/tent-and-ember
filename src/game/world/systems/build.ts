@@ -6,17 +6,21 @@ import { CAMP_UPGRADE_POP, EXPERIENCE_CAMP_GAIN } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { addExperience, noticeExperience, upgradeExperience } from '@src/game/core/experience'
 import {
+  annexCandidates,
   buildCostOf,
-  campAnnexCandidates,
   campUpgradeBlock,
   campUpgradeCost,
   isPausable,
   jobSlotsOf,
+  lumberAnnexCandidates,
+  lumberUpgradeBlock,
   placeBlock,
   stageAt,
 } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
+import { withoutRocks, withoutTrees } from '@src/game/core/hex/props'
+import { isForestElement } from '@src/game/core/hex/tiles'
 import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
@@ -28,9 +32,11 @@ import {
   Grid,
   HostInput,
   Plantations,
+  Props,
   Roads,
   Sites,
   Storage,
+  Tech,
   Tiles,
   Time,
   Villagers,
@@ -209,6 +215,7 @@ export const setSitePause = System(
 
 /** 选附属格的随机盐：和吃饭 / 发车分开，换一档不会撞域 */
 const CAMP_UPGRADE_SEED_SALT = 6199
+const TIMBER_UPGRADE_SEED_SALT = 6263
 
 /**
  * 营地升级成 grand camp：条件齐了才动 —— 随机挑一个附属格、扣费用、
@@ -224,6 +231,7 @@ export const upgradeCamp = System(
       experience: writeResource(Experience),
       villagers: writeResource(Villagers),
       plantations: readResource(Plantations),
+      caravanPost: readResource(CaravanPost),
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
@@ -246,8 +254,11 @@ export const upgradeCamp = System(
     )
     const experience = resources.experience.get()
     const now = resources.time.get().seconds
-    if (campUpgradeBlock(tiles, sites, fields, stock, experience.state.value, now) !== null) return
-    const candidates = campAnnexCandidates(camp.coord, tiles, sites, fields)
+    const post = resources.caravanPost.get()?.coord ?? null
+    if (campUpgradeBlock(tiles, sites, fields, stock, experience.state.value, now, post) !== null) {
+      return
+    }
+    const candidates = annexCandidates(camp.coord, tiles, sites, fields, post)
     const roll = mulberry32(
       mixSeed(resources.grid.get().seed, Math.floor(now), CAMP_UPGRADE_SEED_SALT),
     )()
@@ -276,5 +287,67 @@ export const upgradeCamp = System(
       ...villagers,
       ...villagersAt(camp.coord, resources.grid.get().seed, villagers.length, CAMP_UPGRADE_POP),
     ])
+  },
+)
+
+/**
+ * 伐木场升级成 timber camp：科技解锁、建成了、边上还有空位才动 ——
+ * 随机挑一个附属格，主格工地换 timber camp、记下附属格、立即重走两段施工；
+ * 岗位与暂停状态照旧，产出等建完再恢复。
+ */
+export const upgradeLumberCamp = System(
+  'Game/UpgradeLumberCamp',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      tech: readResource(Tech),
+      plantations: readResource(Plantations),
+      caravanPost: readResource(CaravanPost),
+      tiles: writeResource(Tiles),
+      props: writeResource(Props),
+      grid: readResource(Grid),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const coord = services.input.upgradeLumberCamp
+    services.input.upgradeLumberCamp = undefined
+    if (coord === undefined) return
+    const tech = resources.tech.get()
+    if (tech === null || !tech.owned.includes('tree-planting')) return
+    const sites = resources.sites.get()
+    const index = sites.findIndex(
+      (site) => site.building === 'lumber-camp' && sameCoord(site.coord, coord),
+    )
+    if (index < 0) return
+    const site = sites[index]!
+    const tiles = resources.tiles.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
+    const post = resources.caravanPost.get()?.coord ?? null
+    const now = resources.time.get().seconds
+    if (lumberUpgradeBlock(site, tiles, sites, fields, post, now) !== null) return
+    // 附属格优先挑不带树石的：林子格留着以后还能砍
+    const candidates = lumberAnnexCandidates(site.coord, tiles, sites, fields, post)
+    const plain = candidates.filter((coord) => tiles.get(coord)?.element === undefined)
+    const pool = plain.length > 0 ? plain : candidates
+    const roll = mulberry32(
+      mixSeed(resources.grid.get().seed, Math.floor(now), TIMBER_UPGRADE_SEED_SALT),
+    )()
+    const pick = pool[Math.floor(roll * pool.length)]!
+    // 选中的林子 / 石头格：树石清掉，别穿过院子
+    const element = tiles.get(pick)?.element
+    if (element !== undefined) {
+      resources.tiles.set(tiles.withoutElement(pick))
+      const props = resources.props.get()
+      resources.props.set(
+        isForestElement(element) ? withoutTrees(props, pick) : withoutRocks(props, pick),
+      )
+    }
+    resources.sites.set(
+      sites.map((entry, at) =>
+        at === index ? { ...entry, building: 'timber-camp', annex: pick, startedAt: now } : entry,
+      ),
+    )
   },
 )

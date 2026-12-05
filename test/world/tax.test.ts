@@ -47,7 +47,7 @@ describe('税收（世界）', () => {
     expect({
       people: before.population.people,
       spent: before.storage.coin - bought.storage.coin,
-      owned: bought.trade.tech.taxOwned,
+      owned: bought.trade.tech.owned.includes('tax'),
       firstNoon: firstNoon.storage.coin - bought.storage.coin,
       sameDay: sameDay.storage.coin - bought.storage.coin,
       nextDay: nextDay.storage.coin - bought.storage.coin,
@@ -64,7 +64,7 @@ describe('税收（世界）', () => {
     rich.tick()
     expect({
       poorCoins: poor.view().storage.coin,
-      poorOwned: poor.view().trade.tech.taxOwned,
+      poorOwned: poor.view().trade.tech.owned.includes('tax'),
       richCoins: bought,
       afterSecond: rich.view().storage.coin,
     }).toEqual({ poorCoins: 10, poorOwned: false, richCoins: 20, afterSecond: 20 })
@@ -79,7 +79,7 @@ describe('税收（世界）', () => {
     expect({ bought, after: world.view().storage.coin }).toEqual({ bought: 20, after: 20 })
   })
 
-  it('读档接着上次的正午算：同一个正午不重复发，下一个正午照发；旧档按未解锁读', () => {
+  it('读档接着上次的正午算：同一个正午不重复发，下一个正午照发；0.2.10-2 的 tax 字段读成已买', () => {
     const world = town(2)
     buyAtEleven(world)
     advanceTo(world, gameSecondsOf(1, 'summer', 3, 12) + 60)
@@ -88,12 +88,15 @@ describe('税收（世界）', () => {
     advanceTo(loaded, saved.seconds + 30 * 60)
     const sameDay = loaded.view().storage.coin
     advanceTo(loaded, gameSecondsOf(1, 'summer', 4, 12) + 60)
-    const legacy = createGameWorld({ frame: GRID_FRAME, save: { ...saved, tax: undefined } })
+    const legacy = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...saved, tech: undefined, tax: { lastTaxAt: saved.tech!.lastTaxAt } },
+    })
     expect({
       savedCoins: saved.storage.camp.coin,
       sameDay,
       nextDay: loaded.view().storage.coin,
-      legacyOwned: legacy.view().trade.tech.taxOwned,
-    }).toEqual({ savedCoins: 22, sameDay: 22, nextDay: 24, legacyOwned: false })
+      legacyOwned: legacy.view().trade.tech.owned.includes('tax'),
+    }).toEqual({ savedCoins: 22, sameDay: 22, nextDay: 24, legacyOwned: true })
   })
 })

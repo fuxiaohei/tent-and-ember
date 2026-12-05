@@ -10,6 +10,7 @@ import {
   campUpgradeBlock,
   isCampBuilding,
   jobSlotsOf,
+  lumberUpgradeBlock,
   progressAt,
   stageAt,
   storageCapacityOf,
@@ -25,6 +26,7 @@ import {
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   workHoursOf,
   type PopulationCount,
+  type TechId,
 } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
@@ -109,7 +111,7 @@ import {
   Sawmills,
   Sites,
   Storage,
-  Tax,
+  Tech,
   Tiles,
   Time,
   Villagers,
@@ -117,6 +119,7 @@ import {
   type ConsumptionState,
   type HostInputState,
   type StoreState,
+  type TechState,
 } from '@src/game/world/schema'
 import { gameSchedule } from '@src/game/world/systems'
 
@@ -201,9 +204,9 @@ export interface TradeOfferView {
   readonly max: number
 }
 
-/** 科技：买下 Taxation 后整个科技区收起 */
+/** 科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张 */
 export interface TechView {
-  readonly taxOwned: boolean
+  readonly owned: readonly TechId[]
 }
 
 /** 交易的读值：能不能卖 + 本次来访的可卖清单 */
@@ -225,6 +228,8 @@ export interface SiteView extends BuildSite {
   readonly working: boolean
   /** 现在在不在这一座的工作时段里：工人出没 / 采集动作按它，不跟全村作息 */
   readonly workNow: boolean
+  /** 伐木场升级成 timber camp 卡在哪一项：`null` = 可以升级；没解锁科技时不带这一项 */
+  readonly lumberUpgrade?: UpgradeBlock
   /** 建成的伐木场带采集读值；别的建筑没有 */
   readonly harvest?: HarvestView
   /** 建成的种植园带田与库存读值 */
@@ -375,6 +380,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     const picked = caravanPostOf(grid.cells, tiles, restoredSites, restoredMarket, restoredFields)
     return picked === null ? spot : { coord: picked, placedAt: spot?.placedAt ?? startSeconds }
   })()
+  /** 科技：新档直接读；0.2.10-2 的旧档只有 `tax`，读成已买 Taxation */
+  const restoredTech: TechState | null =
+    saved?.tech ?? (saved?.tax ? { owned: ['tax'], lastTaxAt: saved.tax.lastTaxAt } : null)
   /** 老档的出现点还没通路：补一条直通市场的（已经通了 `roadTo` 交回空，旧路段不动） */
   const restoredRoads =
     restoredPost !== null && restoredMarket !== null
@@ -432,8 +440,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         } satisfies ConsumptionState,
       ],
       [Villagers, saved?.villagers ?? NO_VILLAGERS],
-      // 税收是后加的：旧档没有它，按未解锁读
-      [Tax, saved?.tax ?? null],
+      // 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 `tax` 字段读成已买 Taxation
+      [Tech, restoredTech],
       // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
       [Experience, {
         state:
@@ -542,7 +550,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     carts: required(Carts),
     consumption: required(Consumption),
     experience: required(Experience).state,
-    tax: required(Tax),
+    tech: required(Tech),
     caravanPost: required(CaravanPost),
     caravanTrip: required(Caravan),
     villagers: required(Villagers),
@@ -567,7 +575,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const store = required(Storage)
       const consumption = required(Consumption)
       const experience = required(Experience)
-      const tax = required(Tax)
+      const tech = required(Tech)
+      const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const carts = required(Carts)
       const post = required(CaravanPost)
       const caravanState = required(Caravan)
@@ -587,7 +596,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         store,
         consumption,
         experience,
-        tax,
+        tech,
         carts,
         post,
         caravanState,
@@ -655,7 +664,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
                 ? 'no-caravan'
                 : null,
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
-          tech: { taxOwned: tax !== null },
+          tech: { owned: tech?.owned ?? [] },
         },
         sites: sites.map((site) => {
           const stage = stageAt(site, time.seconds)
@@ -675,6 +684,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               site.startedAt !== null && time.seconds >= site.startedAt && stage !== 'finished',
             workNow: isWorkHour(clock.hours, workHoursOf(site.building)),
             ...(harvest === undefined ? {} : { harvest: harvestViewOf(harvest, site.building) }),
+            ...(site.building === 'lumber-camp' && treeOwned
+              ? {
+                  lumberUpgrade: lumberUpgradeBlock(
+                    site,
+                    tiles,
+                    sites,
+                    cachedFieldSlots,
+                    post?.coord ?? null,
+                    time.seconds,
+                  ),
+                }
+              : {}),
             ...(mill === undefined
               ? {}
               : {
@@ -722,6 +743,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           derivedStore.storage,
           experience.state.value,
           time.seconds,
+          post?.coord ?? null,
         ),
         storage: derivedStore.storage,
         resourceTrends: store.trends,

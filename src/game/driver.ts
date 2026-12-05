@@ -210,6 +210,8 @@ export interface GameDriver {
   trade(request: TradeRequest): void
   /** 买一项科技：金币不够 / 已买过在世界里再判一遍，不满足当没点 */
   buyTech(tech: TechId): void
+  /** 把一座建成的伐木场升级成 timber camp：科技、空位在世界里再判一遍，不满足不动 */
+  upgradeLumberCamp(coord: TileCoord): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -313,7 +315,9 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : { pause: { paused: site.paused } }),
     ...(site?.building === 'base-camp' && sameCoord(site.coord, coord)
       ? { upgrade: { block: view.campUpgrade } }
-      : {}),
+      : site?.lumberUpgrade !== undefined
+        ? { upgrade: { block: site.lumberUpgrade } }
+        : {}),
     ...(site?.harvest === undefined
       ? {}
       : {
@@ -442,7 +446,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.storage?.total ?? -1,
           tile.job?.assigned ?? -1,
           tile.pause?.paused ?? '',
-          tile.upgrade?.block ?? '',
+          // 升级项从无到有（买到科技）也要重发：`null` 是能升级，和没有升级分开
+          tile.upgrade === undefined ? '-' : (tile.upgrade.block ?? 'ready'),
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {
@@ -522,6 +527,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const buyTech = (tech: TechId): void => {
     world.input.buyTech = tech
+  }
+
+  const upgradeLumberCamp = (coord: TileCoord): void => {
+    world.input.upgradeLumberCamp = coord
   }
 
   const setPlacing = (building: PlaceableBuilding | null): void => {
@@ -697,6 +706,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     upgradeCamp,
     trade,
     buyTech,
+    upgradeLumberCamp,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

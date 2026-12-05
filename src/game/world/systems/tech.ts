@@ -1,15 +1,15 @@
 /**
- * 科技与税收：买下 Taxation 扣一次金币，之后每天 12:00 按人口把税收放进营地。
+ * 科技与税收：买下科技扣一次费用，之后每天 12:00 把税收放进营地。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { DAY_GAME_SECONDS, TECH_SPECS } from '@src/game/core/balance'
+import { BUYABLE_TECH_IDS, DAY_GAME_SECONDS, TECH_SPECS } from '@src/game/core/balance'
 import { spendResources } from '@src/game/core/resources'
 import { taxCoinsOf, taxGateAt } from '@src/game/core/tax'
-import { HostInput, Storage, Tax, Time, Villagers } from '@src/game/world/schema'
+import { HostInput, Storage, Tech, Time, Villagers } from '@src/game/world/schema'
 
 /**
- * 买科技：本版只认 Taxation，已经买过 / 金币不够都当没点。
- * 起点取最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
+ * 买科技：只认 `BUYABLE_TECH_IDS`，已经买过 / 付不起都当没点。
+ * 买 Taxation 时把结算起点设成最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
  */
 export const buyTech = System(
   'Game/BuyTech',
@@ -17,16 +17,18 @@ export const buyTech = System(
     resources: {
       time: readResource(Time),
       storage: writeResource(Storage),
-      tax: writeResource(Tax),
+      tech: writeResource(Tech),
     },
     services: { input: service(HostInput) },
   },
   ({ resources, services }) => {
     const id = services.input.buyTech
     services.input.buyTech = undefined
-    if (id !== 'tax') return
-    if (resources.tax.get() !== null) return
-    const cost = TECH_SPECS.find((spec) => spec.id === 'tax')?.cost
+    if (id === undefined || !BUYABLE_TECH_IDS.includes(id)) return
+    const tech = resources.tech.get()
+    const owned = tech?.owned ?? []
+    if (owned.includes(id)) return
+    const cost = TECH_SPECS.find((spec) => spec.id === id)?.cost
     if (cost === undefined) return
     const store = resources.storage.get()
     const paid = spendResources(
@@ -42,12 +44,15 @@ export const buyTech = System(
         stock: paid[index + 1]!,
       })),
     })
-    resources.tax.set({ lastTaxAt: taxGateAt(resources.time.get().seconds) })
+    resources.tech.set({
+      owned: [...owned, id],
+      lastTaxAt: id === 'tax' ? taxGateAt(resources.time.get().seconds) : (tech?.lastTaxAt ?? 0),
+    })
   },
 )
 
 /**
- * 收税：每跨过一个 12:00 按当期人口结算一天，跨过好几天就累加几天。
+ * 收税：买过 Taxation 才结算；每跨过一个 12:00 按当期人口结算一天，跨过好几天就累加几天。
  * 人数不足 5 人时当天为 0，结算点照样推进。
  */
 export const settleTax = System(
@@ -57,22 +62,22 @@ export const settleTax = System(
       time: readResource(Time),
       villagers: readResource(Villagers),
       storage: writeResource(Storage),
-      tax: writeResource(Tax),
+      tech: writeResource(Tech),
     },
   },
   ({ resources }) => {
-    const state = resources.tax.get()
-    if (state === null) return
+    const tech = resources.tech.get()
+    if (tech === null || !tech.owned.includes('tax')) return
     const dueEnd = taxGateAt(resources.time.get().seconds)
-    if (dueEnd <= state.lastTaxAt) return
+    if (dueEnd <= tech.lastTaxAt) return
     const coinsPerDay = taxCoinsOf(resources.villagers.get().length)
-    let lastTaxAt = state.lastTaxAt
+    let lastTaxAt = tech.lastTaxAt
     let coins = 0
-    for (let at = state.lastTaxAt + DAY_GAME_SECONDS; at <= dueEnd; at += DAY_GAME_SECONDS) {
+    for (let at = tech.lastTaxAt + DAY_GAME_SECONDS; at <= dueEnd; at += DAY_GAME_SECONDS) {
       coins += coinsPerDay
       lastTaxAt = at
     }
-    resources.tax.set({ lastTaxAt })
+    resources.tech.set({ ...tech, lastTaxAt })
     if (coins <= 0) return
     const store = resources.storage.get()
     resources.storage.set({

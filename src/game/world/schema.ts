@@ -108,12 +108,15 @@ export interface ConsumptionState {
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
 
-/** 税收状态：买下 Taxation 才有；`lastTaxAt` 是上一次结算的正午 */
-export interface TaxState {
+/** 科技状态：买下了哪些、Taxation 上一次结算在哪个正午 */
+export interface TechState {
+  /** 已买下的科技，按买下顺序 */
+  readonly owned: readonly TechId[]
+  /** Taxation 上一次结算的正午；没买过时保持 0 */
   readonly lastTaxAt: number
 }
 
-export const Tax = Resource<TaxState | null>()('Game/Tax')
+export const Tech = Resource<TechState | null>()('Game/Tech')
 
 /** 经验：涨跌状态 + 变动队列，每日凌晨 4 点与断粮 / 欠费的小时扣都写它；队列瞬时不入档 */
 export const Experience = Resource<ExperienceRuntime>()('Game/Experience')
@@ -151,6 +154,8 @@ export interface HostInputState {
   trade?: TradeRequest
   /** 这一帧要买的科技；消费后清空 */
   buyTech?: TechId
+  /** 这一帧要升级成 timber camp 的那座伐木场；消费后清空 */
+  upgradeLumberCamp?: TileCoord
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

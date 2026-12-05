@@ -28,16 +28,25 @@ function fixtureSave(): GameSave {
   }
 }
 
-describe('存档里的税收', () => {
-  it('tax 可缺省 / 为 null，lastTaxAt 不是数字就当坏档', () => {
+describe('存档里的科技', () => {
+  it('tech 可缺省 / 为 null，owned 与 lastTaxAt 类型要对；旧 tax 字段照样认', () => {
     const save = fixtureSave()
     const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
     expect({
       missing: parseSave(serializeSave(save)) !== null,
-      nulled: parseSave(serializeSave({ ...save, tax: null }))?.tax,
-      kept: parseSave(serializeSave({ ...save, tax: { lastTaxAt: 43200 } }))?.tax,
-      broken: parseSave(broken({ tax: { lastTaxAt: 'noon' } })),
-    }).toEqual({ missing: true, nulled: null, kept: { lastTaxAt: 43200 }, broken: null })
+      nulled: parseSave(serializeSave({ ...save, tech: null }))?.tech,
+      kept: parseSave(serializeSave({ ...save, tech: { owned: ['tax'], lastTaxAt: 43200 } }))?.tech,
+      legacy: parseSave(serializeSave({ ...save, tax: { lastTaxAt: 43200 } }))?.tax,
+      badOwned: parseSave(broken({ tech: { owned: 'tax', lastTaxAt: 43200 } })),
+      badTime: parseSave(broken({ tech: { owned: ['tax'], lastTaxAt: 'noon' } })),
+    }).toEqual({
+      missing: true,
+      nulled: null,
+      kept: { owned: ['tax'], lastTaxAt: 43200 },
+      legacy: { lastTaxAt: 43200 },
+      badOwned: null,
+      badTime: null,
+    })
   })
 })
 

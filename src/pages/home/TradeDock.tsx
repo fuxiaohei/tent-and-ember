@@ -5,7 +5,7 @@
  * Taxation 卖掉一笔金币就能买下，另两张仍是占位。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
-import { TECH_SPECS, type TechId } from '@src/game/core/balance'
+import { BUYABLE_TECH_IDS, TECH_SPECS, type TechId } from '@src/game/core/balance'
 import {
   canAfford,
   formatResource,
@@ -106,6 +106,13 @@ export function TradeDock(props: TradeDockProps) {
     onCleanup(() => document.removeEventListener('keydown', escape))
   })
 
+  /** 买下的卡不再出现；一张可买的都不剩时整块科技区收起 */
+  const ownedTech = (id: TechId): boolean => props.tech.owned.includes(id)
+  const shownTechs = (): readonly (typeof TECH_SPECS)[number][] =>
+    TECH_SPECS.filter((tech) => !ownedTech(tech.id))
+  const hasBuyableTech = (): boolean =>
+    shownTechs().some((tech) => BUYABLE_TECH_IDS.includes(tech.id))
+
   const countOf = (kind: ResourceKind): number => lots()[kind] ?? 0
   const setCount = (kind: ResourceKind, count: number): void => {
     setLots((prev) => ({ ...prev, [kind]: count }))
@@ -181,16 +188,21 @@ export function TradeDock(props: TradeDockProps) {
               {strings.trade.title}
             </button>
           </div>
-          <Show when={!props.tech.taxOwned}>
+          <Show when={hasBuyableTech()}>
             <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
               <div class="home_trade-tech-head" aria-hidden="true">
                 <span>{strings.trade.tech.label}</span>
               </div>
               <div class="home_trade-tech-items">
-                <For each={TECH_SPECS}>
+                <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
-                    const coins = tech.cost.find((cost) => cost.kind === 'coin')?.amount ?? 0
+                    const buyable = BUYABLE_TECH_IDS.includes(tech.id)
+                    const costLabel = tech.cost
+                      .map((cost) =>
+                        strings.build.costAria(strings.resources.name[cost.kind], cost.amount),
+                      )
+                      .join(' + ')
                     const body = () => (
                       <>
                         <span class="home_build-icon home_trade-tech-icon">
@@ -205,14 +217,12 @@ export function TradeDock(props: TradeDockProps) {
                         <span class="home_trade-tech-costs">
                           <span
                             class={
-                              tech.id === 'tax'
+                              buyable
                                 ? 'home_trade-tech-buy-label'
                                 : 'home_trade-tech-soon'
                             }
                           >
-                            {tech.id === 'tax'
-                              ? strings.trade.tech.buy
-                              : strings.trade.tech.soon}
+                            {buyable ? strings.trade.tech.buy : strings.trade.tech.soon}
                           </span>
                           <For each={tech.cost}>
                             {(cost) => {
@@ -240,31 +250,31 @@ export function TradeDock(props: TradeDockProps) {
                         <Show when={index() > 0}>
                           <span class="home_build-divider" aria-hidden="true" />
                         </Show>
-                      <Show
-                        when={tech.id === 'tax'}
-                        fallback={
-                          <article class="home_trade-tech-item">{body()}</article>
-                        }
-                      >
-                        <button
-                          type="button"
-                          class="home_trade-tech-item home_trade-tech-buy"
-                          aria-label={strings.trade.tech.buyAria(
-                            strings.trade.tech.name.tax,
-                            coins,
-                          )}
-                          disabled={!canAfford(props.stock, tech.cost)}
-                          onClick={() => props.onBuyTech('tax')}
+                        <Show
+                          when={buyable}
+                          fallback={
+                            <article class="home_trade-tech-item">{body()}</article>
+                          }
                         >
-                          {body()}
-                        </button>
-                      </Show>
-                    </>
-                  )
-                }}
-              </For>
-            </div>
-          </section>
+                          <button
+                            type="button"
+                            class="home_trade-tech-item home_trade-tech-buy"
+                            aria-label={strings.trade.tech.buyAria(
+                              strings.trade.tech.name[tech.id],
+                              costLabel,
+                            )}
+                            disabled={!canAfford(props.stock, tech.cost)}
+                            onClick={() => props.onBuyTech(tech.id)}
+                          >
+                            {body()}
+                          </button>
+                        </Show>
+                      </>
+                    )
+                  }}
+                </For>
+              </div>
+            </section>
           </Show>
         </div>
         </Show>

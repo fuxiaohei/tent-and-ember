@@ -18,7 +18,7 @@ import type {
   ConsumptionState,
   SawmillWork,
   StoreState,
-  TaxState,
+  TechState,
 } from '@src/game/world/schema'
 
 export interface GameSave {
@@ -58,8 +58,10 @@ export interface GameSave {
   readonly consumption: ConsumptionState
   /** 经验：旧档没有这个字段，按初始态读 */
   readonly experience?: ExperienceState
-  /** 税收状态：`null` / 缺字段都是还没买，旧档按未解锁读 */
-  readonly tax?: TaxState | null
+  /** 科技状态：`null` / 缺字段都是什么都没买，旧档按未解锁读 */
+  readonly tech?: TechState | null
+  /** 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation */
+  readonly tax?: { readonly lastTaxAt: number } | null
   /** 居民 */
   readonly villagers: readonly Villager[]
 }
@@ -96,6 +98,16 @@ function isArray(value: unknown): value is readonly unknown[] {
 
 function isTileCoord(value: unknown): value is TileCoord {
   return isRecord(value) && typeof value.col === 'number' && typeof value.row === 'number'
+}
+
+/** 科技状态：`owned` 是字符串数组、`lastTaxAt` 是数字 */
+function isTechState(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isArray(value.owned) &&
+    value.owned.every((id) => typeof id === 'string') &&
+    typeof value.lastTaxAt === 'number'
+  )
 }
 
 /** 出现点：老档只存格子，新档带 `coord` + `placedAt` */
@@ -136,6 +148,7 @@ function isGameSave(data: unknown): data is GameSave {
   }
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
+        (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.tax === undefined ||
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&

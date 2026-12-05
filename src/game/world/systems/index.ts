@@ -2,7 +2,13 @@
  * 世界的系统与顺序：每帧按 `gameSchedule` 跑一遍。
  */
 import { schedule } from '@src/ecs'
-import { advanceTime, placeBuilding, setSitePause, upgradeCamp } from '@src/game/world/systems/build'
+import {
+  advanceTime,
+  placeBuilding,
+  setSitePause,
+  upgradeCamp,
+  upgradeLumberCamp,
+} from '@src/game/world/systems/build'
 import { updateCaravan } from '@src/game/world/systems/caravan'
 import { tradeResources } from '@src/game/world/systems/trade'
 import { assignJobs, growPopulation } from '@src/game/world/systems/population'
@@ -14,7 +20,7 @@ import {
 } from '@src/game/world/systems/production'
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
 import { consumeResources } from '@src/game/world/systems/consumption'
-import { buyTech, settleTax } from '@src/game/world/systems/tax'
+import { buyTech, settleTax } from '@src/game/world/systems/tech'
 
 export const gameSchedule = schedule(
   advanceTime,
@@ -23,6 +29,7 @@ export const gameSchedule = schedule(
   placeBuilding,
   setSitePause,
   upgradeCamp,
+  upgradeLumberCamp,
   tradeResources,
   buyTech,
   growPopulation,

@@ -212,7 +212,7 @@ export function HomeView(props: HomeViewProps) {
   const [trade, setTrade] = createSignal<TradeView>({
     reason: 'no-caravan',
     offer: [],
-    tech: { taxOwned: false },
+    tech: { owned: [] },
   })
   let tradeSignature = ''
   /** 底部哪一颗钮的弹层开着：建造菜单与 Trade Dock 互斥，同一时刻只开一个 */
@@ -589,7 +589,7 @@ export function HomeView(props: HomeViewProps) {
     const next = view.trade
     const signature = [
       next.reason ?? 'ok',
-      next.tech.taxOwned ? 'tax' : '',
+      next.tech.owned.join(','),
       ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
     ].join('|')
     if (signature === tradeSignature) return
@@ -897,7 +897,12 @@ export function HomeView(props: HomeViewProps) {
                 }
               }}
               upgrade={info().upgrade}
-              onUpgrade={() => driver?.upgradeCamp()}
+              onUpgrade={() => {
+                const tile = info()
+                if (tile === null) return
+                if (tile.building === 'lumber-camp') driver?.upgradeLumberCamp(tile.coord)
+                else driver?.upgradeCamp()
+              }}
             />
           )}
         </Show>

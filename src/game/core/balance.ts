@@ -75,6 +75,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'base-camp': CAMP_BUILD_SPEC,
   'grand-camp': { ...CAMP_BUILD_SPEC, stageGameSeconds: 30 * 60 },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
+  // 伐木场升上来的两格版：只从升级来，不写建造费用
+  'timber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   sawmill: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 60, stone: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
@@ -142,6 +144,9 @@ export const TECH_SPECS = [
 ] as const satisfies readonly TechSpec[]
 
 export type TechId = (typeof TECH_SPECS)[number]['id']
+
+/** 已经能买的科技；其余仍是占位 */
+export const BUYABLE_TECH_IDS: readonly TechId[] = ['tree-planting', 'tax']
 
 /** 税收：每 5 人每天 2 金币，12:00 结算 */
 export const TAX_PEOPLE_PER_GROUP = 5

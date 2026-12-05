@@ -220,7 +220,10 @@ export function ResidenceMark(props: IconProps) {
 }
 
 /** 建造菜单里登记的几座：营地已经建好，不在这里；素材页有样张但还不能落的也不在 */
-export type MenuBuilding = Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'>
+export type MenuBuilding = Exclude<
+  PlaceableBuilding,
+  'base-camp' | 'grand-camp' | 'timber-camp'
+>
 
 /** 每座建筑一张小画：建造卡与建造菜单都从这里取 */
 export const BUILDING_MARKS: Record<MenuBuilding, Component<IconProps>> = {

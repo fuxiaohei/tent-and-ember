@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { BUILD_SPECS } from '@src/game/core/balance'
 import {
   SITE_STAGES,
+  annexCandidates,
   buildBlock,
-  campAnnexCandidates,
+  lumberAnnexCandidates,
   campUpgradeBlock,
   facingAt,
+  lumberUpgradeBlock,
   placeBlock,
   progressAt,
   stageAt,
@@ -411,10 +413,10 @@ describe('营地升级条件', () => {
       site('residence', 0, d!),
       { ...site('grand-camp', 0, { col: 5, row: 5 }), annex: e! },
     ]
-    expect(campAnnexCandidates(home, tiles, sites, [f!])).toEqual([])
+    expect(annexCandidates(home, tiles, sites, [f!])).toEqual([])
     expect(campUpgradeBlock(tiles, sites, [f!], FULL, 100, BUILT)).toBe('no-annex')
     // 只有水格被堵：候选就是其余五个，按邻居顺序
-    expect(campAnnexCandidates(home, tilesOf({ [tileKey(a!)]: LAKE }), [], [])).toEqual([
+    expect(annexCandidates(home, tilesOf({ [tileKey(a!)]: LAKE }), [], [])).toEqual([
       b!,
       c!,
       d!,
@@ -433,5 +435,51 @@ describe('营地升级条件', () => {
     expect(buildBlock('residence', besideAnnex, tiles, [grand])).toBe('adjacent')
     // 没营地也不能凭空落一座大营
     expect(placeBlock('grand-camp', { col: 2, row: 2 }, tiles, [], FULL)).toBe('upgrade-only')
+  })
+})
+
+describe('伐木场升级条件', () => {
+  const home = { col: 2, row: 2 }
+  const built = 60 * 60
+  const lumber = site('lumber-camp', 0, home)
+
+  it('伐木场要先建完，再要求边上有一个空格做附属格', () => {
+    const tiles = tilesOf({})
+    expect(lumberUpgradeBlock(lumber, tiles, [lumber], [], null, 0)).toBe('not-finished')
+    expect(lumberUpgradeBlock(lumber, tiles, [lumber], [], null, built)).toBeNull()
+
+    const around = neighbors(home.col, home.row)
+    const full: BuildSite[] = [
+      lumber,
+      ...around.slice(0, 5).map((coord) => site('residence', 0, coord)),
+      { ...site('warehouse', 0, { col: 6, row: 6 }), annex: around[5]! },
+    ]
+    expect(lumberAnnexCandidates(home, tiles, full, [])).toEqual([])
+    expect(lumberUpgradeBlock(lumber, tiles, full, [], null, built)).toBe('no-annex')
+  })
+
+  it('伐木场的附属格可以落在林子里（营地不行），锯木场与旗标占的格子仍然排除', () => {
+    const around = neighbors(home.col, home.row)
+    const tiles = tilesOf({ [tileKey(around[2]!)]: FOREST })
+    expect(lumberAnnexCandidates(home, tiles, [lumber], [])).toEqual(around)
+    expect(annexCandidates(home, tiles, [lumber], [])).toEqual(
+      around.filter((coord) => !sameCoord(coord, around[2]!)),
+    )
+
+    const sites: BuildSite[] = [lumber, site('sawmill', 0, around[0]!)]
+    expect(lumberAnnexCandidates(home, tilesOf({}), sites, [], around[1]!)).toEqual(
+      around.slice(2),
+    )
+    expect(lumberUpgradeBlock(lumber, tilesOf({}), sites, [], around[1]!, built)).toBeNull()
+  })
+
+  it('锯木场把 timber camp 当伐木场：贴着能落，远处还是 no-lumber-camp', () => {
+    const tiles = tilesOf({})
+    const timber = site('timber-camp', 0, { col: 1, row: 2 })
+    expect(buildBlock('sawmill', { col: 2, row: 2 }, tiles, [timber])).not.toBe('no-lumber-camp')
+    expect(buildBlock('sawmill', { col: 5, row: 5 }, tiles, [timber])).toBe('no-lumber-camp')
+    expect(placeBlock('timber-camp', { col: 1, row: 1 }, tiles, [], EMPTY_RESOURCES)).toBe(
+      'upgrade-only',
+    )
   })
 })

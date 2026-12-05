@@ -13,11 +13,12 @@
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `CAMP_UPGRADE_POP` | `4` |
 | `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
+| `BUYABLE_TECH_IDS` | `["tree-planting","tax"]` |
 | `TAX_PEOPLE_PER_GROUP` | `5` |
 | `TAX_COINS_PER_GROUP` | `2` |
 | `TAX_SETTLE_HOUR` | `12` |
@@ -158,8 +159,8 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","sawmill","quarry","fishery","warehouse","market","smokehouse","plantation","residence"]` |
-| `PAUSABLE_BUILDINGS` | `["lumber-camp","quarry","fishery","plantation","sawmill"]` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","timber-camp","sawmill","quarry","fishery","warehouse","market","smokehouse","plantation","residence"]` |
+| `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","fishery","plantation","sawmill"]` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 
@@ -307,7 +308,8 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
+| `LUMBER_GATHER` | `{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"timber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 
 ## `core/hex/delivery`

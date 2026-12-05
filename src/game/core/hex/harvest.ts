@@ -96,23 +96,27 @@ export function fishOf(world: GatherWorld, coord: TileCoord): number {
   return world.fish.get(tileKey(coord))?.current ?? 0
 }
 
+/** 伐木场与它升级后的 timber camp 共用一份采集规格 */
+export const LUMBER_GATHER: GatherSpec = {
+  resource: 'wood',
+  workHours: workHoursOf('lumber-camp'),
+  workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
+  idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
+  order: 'nearest',
+  exhaustible: true,
+  isTarget: (world, coord) => isForestElement(world.tiles.get(coord)?.element),
+  amountOf: (world, coord) => tileWoodOf(world.props, coord),
+  withoutTarget: (world, coord) => ({
+    ...world,
+    tiles: world.tiles.withoutElement(coord),
+    props: withoutTrees(world.props, coord),
+  }),
+}
+
 /** 按建筑查规格：营地、仓库、居住营地不采集 */
 export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec>>> = {
-  'lumber-camp': {
-    resource: 'wood',
-    workHours: workHoursOf('lumber-camp'),
-    workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
-    idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
-    order: 'nearest',
-    exhaustible: true,
-    isTarget: (world, coord) => isForestElement(world.tiles.get(coord)?.element),
-    amountOf: (world, coord) => tileWoodOf(world.props, coord),
-    withoutTarget: (world, coord) => ({
-      ...world,
-      tiles: world.tiles.withoutElement(coord),
-      props: withoutTrees(world.props, coord),
-    }),
-  },
+  'lumber-camp': LUMBER_GATHER,
+  'timber-camp': LUMBER_GATHER,
   quarry: {
     resource: 'stone',
     workHours: workHoursOf('quarry'),

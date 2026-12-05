@@ -145,7 +145,10 @@ export const en = {
         smokehouse: 'Firewood and smoked fish',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
-      } satisfies Record<Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp'>, string>,
+      } satisfies Record<
+        Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'timber-camp'>,
+        string
+      >,
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
@@ -153,11 +156,15 @@ export const en = {
     upgrade: 'Upgrade',
     upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food}`,
+    /** 伐木场升级成 timber camp 的按钮 */
+    upgradeLumber: 'Upgrade to Timber camp',
     /** 升级按钮下方的缺项提示（橙色）：经验 / 费用的数字从数值表传进来 */
     upgradeNeed: {
       'not-finished': 'Camp still under construction',
+      lumberNotFinished: 'Lumber camp still under construction',
       experience: (exp: number) => `Requires ${exp} EXP`,
       'no-annex': 'Needs a free hex beside the camp',
+      lumberNoAnnex: 'Needs a free hex beside the lumber camp',
       resource: (amount: number, name: string) => `Requires ${amount} ${name}`,
     },
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
@@ -316,8 +323,8 @@ export const en = {
         corn: 'Plantations can grow corn',
         tax: '2 coins a day per 5 citizens',
       } satisfies Record<TechId, string>,
-      /** 可买卡的读屏名 */
-      buyAria: (name: string, coins: number) => `Buy ${name} for ${coins} coins`,
+      /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */
+      buyAria: (name: string, cost: string) => `Buy ${name} for ${cost}`,
     },
   },
 
