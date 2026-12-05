@@ -25,6 +25,12 @@ go build ./... && go vet ./... && go test ./...
 
 Go 1.27.4+。改动 `internal/sim` 后必须跑全量 golden 对拍（P2 起 `go test ./internal/sim/...`）。
 
+## 日志、错误与调试（细则见 [docs/日志与错误规范.md](docs/日志与错误规范.md)）
+
+1. 日志用标准库 `log`，前缀 `tiny-town/<模块>: `；只记低频事件，不记逐帧/逐格。
+2. 装载器/校验器返回 `*loaderr.Error`（file:line:col: field: problem; fix），样板 `internal/assets/load.go`。
+3. 调试开关 = `-tags release`（gamedebug 整包空操作）；日常调试 F3 开 overlay，业务代码不写 `if debug`。
+
 ## UI 经验（P0.5 spike 实证，见 docs/p0.5-UI-spike记录.md）
 
 1. **文本框高度 ≥ 1.7× 字号**：注册字体（Baloo 2）+ 系统 CJK fallback 混排的行高取大者；框矮了文本**整块不绘制**（不报错）。

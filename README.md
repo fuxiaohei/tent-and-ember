@@ -2,7 +2,7 @@
 
 [tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
 
-**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架进行中（1.1–1.4 完成：应用工程/CI+夜间 soak/测试基座/资源约定），余 1.5 日志与错误规范。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
+**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架完成（1.1–1.5：应用工程 / CI+夜间 soak / 测试基座 / 资源约定 / 日志错误规范），下一步 P2 模拟核心。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
 
 ## 远端与分支
 

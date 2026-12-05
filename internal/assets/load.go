@@ -1,0 +1,38 @@
+package assets
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// loadFix 是装载错误的通用 fix 提示；具体装载器可在包装时换成更精确的建议。
+const loadFix = "按报错改正该字段后重试；资源约定见 assets/README.md"
+
+// DecodeJSON 严格解码 JSON 资产到 v（未知字段即报错），返回的错误是
+// *loaderr.Error 并经 LocateJSON 定位到出错字段的行列。它是 LoadJSON 的
+// 同步内核，测试与非异步路径直接用它。
+func DecodeJSON(path string, data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return loaderr.LocateJSON(err, path, data, loadFix)
+	}
+	return nil
+}
+
+// LoadJSON 经 core.Scope.ReadAsset 装载 resources/ 下的 JSON 资产并严格解码到 v。
+// 错误都是 *loaderr.Error（loaderr.As 可取）：读取失败带文件名，解码失败带行列。
+// done 恰好被调用一次。
+func LoadJSON(cx *core.Scope, path string, v any, done func(err error)) {
+	cx.ReadAsset(path, func(data []byte, err error) {
+		if err != nil {
+			done(loaderr.WithFile(fmt.Errorf("资源读取失败: %w", err), path))
+			return
+		}
+		done(DecodeJSON(path, data, v))
+	})
+}

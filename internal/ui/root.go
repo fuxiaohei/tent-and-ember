@@ -1,12 +1,14 @@
 // Package ui 是 tiny-town 的 NSGo 界面层（TS src/ui、src/pages 对应）。
 //
 // 硬规则（AGENTS.md 2）：只读 internal/game 的 view() 快照渲染，
-// 不直接改模拟状态。P5 交付启动页/HUD/弹窗；当前是 P1.1 的空场景壳。
+// 不直接改模拟状态。P5 交付启动页/HUD/弹窗；当前是 P1 骨架的空场景壳
+// + gamedebug 调试开关（F3，见 docs/日志与错误规范.md）。
 package ui
 
 import (
 	"tiny-town-go/assets/fonts"
 
+	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 )
@@ -27,11 +29,22 @@ func baloo(size core.Points, weight core.FontWeight, color core.Color) core.Styl
 	return core.Style{FontFamily: "Baloo 2", FontSize: size, FontWeight: weight, Color: color, LineHeightMultiple: 1}
 }
 
-// Root 返回应用根节点：P1.1 空场景壳（底色 + 标题/版本），P4/P5 替换为真实场景与 HUD。
+// Root 返回应用根节点：P1 空场景壳（底色 + 标题/版本）+ gamedebug 调试层，
+// P4/P5 替换为真实场景与 HUD（调试层保留）。
+//
+// 调试开关是 `-tags release`：release 构建下 gamedebug 整包空操作，
+// debug.View(cx) 返回 nil，不进二进制（docs/日志与错误规范.md §3）。
 func Root(cfg Config) func(cx *core.Scope) core.Node {
 	return func(cx *core.Scope) core.Node {
 		desktop.SetTitle(cx, cfg.Title)
 		_ = cx.RegisterFont(fonts.Baloo2)
+
+		console := gamedebug.NewConsole()
+		console.RegisterCommand("version", "打印应用版本", func([]string) (string, error) {
+			return cfg.Version, nil
+		})
+		debug := gamedebug.New(gamedebug.Options{Console: console})
+
 		return core.View{
 			TestID: "app-root",
 			Style: core.Style{
@@ -47,6 +60,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					Style: baloo(30, core.FontWeightBold, core.RGB(0x1b2433))},
 				core.Text{TestID: "app-version", Content: "v" + cfg.Version + " · 工程骨架 · 空场景",
 					Style: baloo(13, core.FontWeightNormal, core.RGB(0x6b7280))},
+				debug.View(cx), // release 构建下为 nil
 			},
 		}
 	}
