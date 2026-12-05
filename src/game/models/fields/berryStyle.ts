@@ -1,20 +1,10 @@
 /**
- * 莓果田的布局：一格六边形苗床，床上按六边形排开七丛莓 —— 中间一丛、外面一圈六丛。
+ * 莓果田的布局：床上按六边形排开七丛莓 —— 中间一丛、外面一圈六丛。
  * 四茬（播种 / 成长 / 结果 / 收获完）共用这一份位置与苗床，只有植株自己变。
  *
  * 不堆垄、不围栏：田就是一床翻过的土，植株按六边形站开，
  * 一格的作物不求多，七丛看得清叶、果就够。
  */
-import { HEX_CORNERS } from '@src/game/core/hex/coords'
-
-export const BED = {
-  /** 外沿半径：格子的外接圆是 1，留一圈草 */
-  radius: 0.9,
-  /** 床边收进来的那一圈多宽 */
-  edge: 0.045,
-  /** 床沿压起来多高 */
-  lip: 0.02,
-} as const
 
 /** 一丛莓：位置（以格心为原点）与随机种子 —— 种子的高矮、朝向、果位置都从它来 */
 export interface BushSpot {
@@ -53,19 +43,6 @@ export const BUSH = {
   sown: { mound: 0.05, leaves: 4, length: 0.075, width: 0.048, rise: 0.085 },
   /** 成长态：还没结果，比结果态矮一截 */
   growing: { scale: 0.84 },
-  /** 收获完：一半叶子褪成枯黄、叶尖垂下去，另一半还绿着；枝上不带果 */
-  wilted: { scale: 0.92, leaves: 8, droop: 0.045, leavesOnGround: 2 },
+  /** 收获完：大半叶子褪成枯黄、叶尖垂下去，留两片还绿着；枝上不带果 */
+  wilted: { scale: 0.8, leaves: 8, brown: 6, droop: 0.045, leavesOnGround: 2 },
 } as const
-
-/** 苗床的六个角：照格子的方向摆 */
-export const BED_CORNERS: readonly { readonly x: number; readonly z: number }[] = HEX_CORNERS.map(
-  (point) => ({ x: point.x * BED.radius, z: point.z * BED.radius }),
-)
-
-/** 往里收一圈的六个角（床边那一圈用） */
-export function bedInsetCorners(inset: number): readonly { readonly x: number; readonly z: number }[] {
-  return BED_CORNERS.map((point) => ({
-    x: point.x * (1 - inset / BED.radius),
-    z: point.z * (1 - inset / BED.radius),
-  }))
-}

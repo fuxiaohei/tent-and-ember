@@ -9,118 +9,17 @@
  * 明暗按三角形法线烘进顶点色；叶尖按高度吃风（`buildingGeometryOf` 的吃风区间），
  * 苗床柔度为 0，风再大也不动。全部只产出 `BufferGeometry`。
  */
-import type { Color } from 'three/webgpu'
-import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
+import { PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushPebble } from '@src/game/models/kit/primitives'
-import { tri } from '@src/game/models/kit/light'
 import { TAU, buildingGeometryOf, type SwayRange, type Vec3 } from '@src/game/models/kit/geometry'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import type { BuildingParts } from '@src/game/models/types'
 import type { CropStage } from '@src/game/core/hex/specimens'
-import {
-  BED,
-  BED_CORNERS,
-  BUSHES,
-  BUSH,
-  bedInsetCorners,
-  type BushSpot,
-} from '@src/game/models/fields/berryStyle'
+import { BED_TOP, SEED_Y, pushFieldBed } from '@src/game/models/fields/bed'
+import { pushLeaf } from '@src/game/models/fields/leaf'
+import { BUSHES, BUSH, type BushSpot } from '@src/game/models/fields/berryStyle'
 
 const C = PALETTE
-
-/** 床面高度：植株都从这上面长出来 */
-const BED_TOP = BASE_Y + BED.lip
-/** 播种那一层的厚度：种坑与土堆压在这上面 */
-const SEED_Y = BED_TOP + 0.002
-
-/** 六边形顶面：从格心扇出六个三角形 */
-function pushHexTop(
-  positions: number[],
-  colors: number[],
-  corners: readonly { readonly x: number; readonly z: number }[],
-  y: number,
-  base: Color,
-): void {
-  for (let index = 0; index < corners.length; index++) {
-    const a = corners[index]!
-    const b = corners[(index + 1) % corners.length]!
-    tri(positions, colors, [0, y, 0], [a.x, y, a.z], [b.x, y, b.z], base, 1, [0, 1, 0])
-  }
-}
-
-/** 床边：一条斜边两个三角形，六条边一共十二个 */
-function pushBedSides(
-  positions: number[],
-  colors: number[],
-  a: { readonly x: number; readonly z: number },
-  b: { readonly x: number; readonly z: number },
-): void {
-  const hint: Vec3 = [(a.x + b.x) / 2, 0, (a.z + b.z) / 2]
-  tri(positions, colors, [a.x, BASE_Y, a.z], [b.x, BASE_Y, b.z], [b.x, BED_TOP, b.z], C.soilDark, 0.9, hint)
-  tri(positions, colors, [a.x, BASE_Y, a.z], [b.x, BED_TOP, b.z], [a.x, BED_TOP, a.z], C.soilDark, 1, hint)
-}
-
-/** 苗床：外面一圈压深一档的床边，往里是翻过的土；床边带一圈薄薄的脸 */
-function pushBed(positions: number[], colors: number[]): void {
-  pushHexTop(positions, colors, BED_CORNERS, BED_TOP, C.soilDark)
-  for (let index = 0; index < BED_CORNERS.length; index++) {
-    pushBedSides(positions, colors, BED_CORNERS[index]!, BED_CORNERS[(index + 1) % BED_CORNERS.length]!)
-  }
-  pushHexTop(positions, colors, bedInsetCorners(BED.edge), BED_TOP + 0.002, C.dirt)
-}
-
-/**
- * 一枚叶子：叶柄在 (x, y, z)，朝 yaw 伸出去，叶尖抬 `tilt` 高（负数就是垂下去）。
- *
- * 叶面是顺着叶脉的三段：每段左右各一片三角，叶缘比叶脉低一点（`fold`），
- * 于是叶子中间起一道脊、两半各自吃光 —— 这段折线就是「像片叶子」的全部秘诀。
- * 宽度曲线两头收、中间最宽，叶尖斜着收成一点。
- */
-function pushLeaf(
-  positions: number[],
-  colors: number[],
-  x: number,
-  y: number,
-  z: number,
-  yaw: number,
-  length: number,
-  width: number,
-  tilt: number,
-  base: Color,
-): void {
-  const cos = Math.cos(yaw)
-  const sin = Math.sin(yaw)
-  const along = [0, 0.3, 0.62, 1]
-  const span = [0, 0.62, 1, 0]
-  const mid: Vec3[] = []
-  const left: Vec3[] = []
-  const right: Vec3[] = []
-  for (let index = 0; index < along.length; index++) {
-    const t = along[index]!
-    const half = (span[index]! * width) / 2
-    const lift = tilt * t * t
-    const fold = 0.014 * span[index]!
-    mid.push([x + cos * length * t, y + lift, z + sin * length * t])
-    left.push([
-      x + cos * length * t - sin * half,
-      y + lift - fold,
-      z + sin * length * t + cos * half,
-    ])
-    right.push([
-      x + cos * length * t + sin * half,
-      y + lift - fold,
-      z + sin * length * t - cos * half,
-    ])
-  }
-  const hint: Vec3 = [0, 1, 0]
-  for (let index = 0; index < along.length - 1; index++) {
-    const next = index + 1
-    tri(positions, colors, mid[index]!, left[index]!, left[next]!, base, 1, hint)
-    tri(positions, colors, mid[index]!, left[next]!, mid[next]!, base, 1.04, hint)
-    tri(positions, colors, mid[index]!, mid[next]!, right[next]!, base, 1.04, hint)
-    tri(positions, colors, mid[index]!, right[next]!, right[index]!, base, 1, hint)
-  }
-}
 
 /** 播种态的一丛：一小堆土、两片刚破土的芽，旁边还有两粒没发芽的种子 */
 function pushSown(positions: number[], colors: number[], spot: BushSpot): void {
@@ -174,15 +73,15 @@ function pushPlant(positions: number[], colors: number[], spot: BushSpot, stage:
     pushBeam(positions, colors, mid, top, 0.005, stemColor, 4)
   }
 
-  // 株心：上下两团叶把薄叶撑出体积 —— 跟叶子同色，别读成石头；收获完偏黄一点
-  const coreColor = wilted ? C.cropFading : C.crop
+  // 株心：上下两团叶把薄叶撑出体积 —— 跟叶子同色，别读成石头；收获完一起枯黄
+  const coreColor = wilted ? C.witherDark : C.crop
   for (const core of BUSH.cores) {
     pushPebble(positions, colors, x, z, core.radius, core.height, coreColor, BED_TOP + core.rise)
   }
 
-  // 叶：分三层，越往上越竖；收获完叶尖垂下去，一半枯黄、一半还绿着
+  // 叶：分三层，越往上越竖；收获完叶尖垂下去，大半枯黄、留两片还绿着
   for (let index = 0; index < leaves; index++) {
-    const fading = wilted && index % 2 === 0
+    const fading = wilted && index < BUSH.wilted.brown
     const leafBase = fading ? C.wither : C.crop
     const leafShade = fading ? C.witherDark : C.cropDark
     const tier = index % 3
@@ -211,6 +110,16 @@ function pushPlant(positions: number[], colors: number[], spot: BushSpot, stage:
       const angle = seed * 2.1 + (cluster / clusters) * TAU
       const distance = 0.07 + ((cluster * 3 + seed) % 3) * 0.014
       const lift = 0.11 + ((cluster * 5 + seed) % 4) * 0.032
+      // 果柄：从株心伸出来搭到第一颗果上，只露出叶丛外面那一截，果才像挂着的
+      pushBeam(
+        positions,
+        colors,
+        [x + Math.cos(angle) * distance * 0.45, BED_TOP + lift + 0.048, z + Math.sin(angle) * distance * 0.45],
+        [x + Math.cos(angle) * distance, BED_TOP + lift + 0.008, z + Math.sin(angle) * distance],
+        0.005,
+        C.cropDark,
+        4,
+      )
       for (let berry = 0; berry < 2; berry++) {
         pushPebble(
           positions,
@@ -260,7 +169,7 @@ function pushFieldShadow(positions: number[], stage: CropStage): void {
 export function buildBerryFieldGeometry(stage: CropStage): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  pushBed(bodyPositions, bodyColors)
+  pushFieldBed(bodyPositions, bodyColors)
   for (const bush of BUSHES) {
     if (stage === 'sown') pushSown(bodyPositions, bodyColors, bush)
     else pushPlant(bodyPositions, bodyColors, bush, stage)

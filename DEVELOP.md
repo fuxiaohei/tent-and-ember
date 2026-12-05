@@ -47,7 +47,7 @@ src/
     │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry
     │   ├── parts/              组件：帐篷六件套（配色在 tentPalette）/ 图腾 / 旗 / 锯木机与木料 / 火 / 鱼 / 烟
     │   ├── buildings/          每座建筑一组 Style + Model + SiteModel，登记表 registry
-    │   ├── fields/             莓果田：registry / berryStyle / berryModel（四茬）
+    │   ├── fields/             田地：registry / bed / leaf / berryModel+berryStyle / cornModel+cornStyle
     │   ├── villager/           村民与驮驴：recipe / style / swatch / model / tool / cart /
     │   │                       caravanModel / donkeyModel / donkeyLoad
     │   └── nature/             场景物：treeModel / rockModel / roadModel
@@ -169,7 +169,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   - 居住营地：`residence*`（主帐 + 小帐 + 晾衣绳 / 火塘 / 水桶 / 长凳）
   - 种植园：`plantation*`（苗圃帐篷 + 育苗架 / 水槽 / 藤筐与红果），田不在这一格
 - 帐篷：`models/parts/tentModel.ts` 的 `TENT_RECIPES` 八档，加一档只加一行；剖面写的是调色板上的档位（`canvas` / `canvasShade` / `canvasDeep` / `trim` / `band` / `rope`），配色在 `parts/tentPalette.ts` —— 默认 `TENT_FABRIC` 是奶白，哪座建筑要自己的色就 `tentFabricOf(...)` 做一套传进 `pushTent`（已分色的：木作坊三座 `lumberCampStyle.LUMBER_TENT` / `timberCampStyle.TIMBER_TENT` / `sawmillStyle.SAWMILL_TENT`，绿一轮比一轮深；采石场 `quarryStyle.QUARRY_TENT` 取石头灰；仓库 `warehouseStyle.WAREHOUSE_TENT` 给得最满，裙边与腰带是橙、缝边是原木色；渔场 `fisheryStyle.FISHERY_TENT` 与熏鱼坊 `smokehouseStyle.SMOKEHOUSE_TENT` 反过来，淡水蓝当帆布主色、暖色只作点缀，熏鱼坊那道的腰带是淡火焰红；市场 `marketStyle.MARKET_TENT` 帆布是金、腰带与圆牌是铁黑；种植园 `plantationStyle.PLANTATION_TENT` 帆布是淡果红、竖向缝边与齿饰是深绿；居住营地 `residenceStyle.RESIDENCE_TENT` 主帐与小帐同色，帆布是淡灰黑；商队行帐 `villager/caravanModel.ts` 的 `CARAVAN_TENT` 帆布是淡紫；中心营地 `campStyle.CAMP_TENT` 帆布留象牙白，靠赤红腰带与黄铜花边做记号，基础营地与两格打通的大营（主帐 + 附属帐）共用这一套）。帆布按建筑分色，点缀色只上裙边、腰带与拼布条）。
-- 田地素材：布局 `models/fields/berryStyle.ts`，造型 `berryModel.ts` 四茬（播种 / 成长 / 结果 / 收获完），登记 `registry.ts`；`crop` 开关在素材页，作物吃 `swayMaterial.ts` 的 `CROP_WIND`；四茬只重建本体与阴影。
+- 田地素材：两种作物共用一格苗床（`models/fields/bed.ts`）与叶片画法（`leaf.ts`，莓果用两头收尖的 `pushLeaf`、玉米用直边收梢的 `pushBlade`）。布局 `berryStyle.ts` / `cornStyle.ts`，造型 `berryModel.ts` / `cornModel.ts` 四茬（播种 / 成长 / 结果 / 收获完），登记 `registry.ts`；`crop` 开关在素材页，作物吃 `swayMaterial.ts` 的 `CROP_WIND`；四茬只重建本体与阴影。玉米结果态 0.92 高（莓果丛 0.38、一格树顶 1.24），靠株高与亮黄的玉米棒区分两块田。
 - 村民素材：衣着 `villagerRecipe.ts`（种子 → 行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（按骨头分组）、工具 `villagerTool.ts`、推车 `villagerCart.ts`；商队 `caravanModel.ts`（休息 / 走动 / 驻扎：帐篷 + 火堆 + 趴着的驴），驮驴 `donkeyModel.ts` + `donkeyLoad.ts`。
 - 建造动画：抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（`render/confetti.ts`，暂停也播完）；触发在 `applySites` 的 diff 里，进页面不喷；非法虚影抖动在 `scenePlacement`。
 - 素材样张 / 取景：1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`，视角范围 `cameraRig.ts` 顶部常量。

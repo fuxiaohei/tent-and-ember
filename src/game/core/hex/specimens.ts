@@ -88,11 +88,11 @@ export type CropStage = (typeof CROP_STAGES)[number]
 /** 缺省看哪一茬：结果态最能看出种的是什么 */
 export const DEFAULT_CROP_STAGE: CropStage = 'ripe'
 
-/** 田里种的是什么：目前只有莓果 */
-export type CropId = 'berry'
+/** 田里种的是什么：莓果与玉米 */
+export type CropId = 'berry' | 'corn'
 
 /** 田地：每加一种作物就往这个联合类型里加 */
-export type FieldId = 'berry-field'
+export type FieldId = 'berry-field' | 'corn-field'
 
 /** 一张田地样张：手作模型，登记种什么、脚下是哪种地形 */
 export interface FieldSpecimen {
@@ -265,7 +265,10 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
  * 顺序就是素材页侧栏「Fields」里从上到下的顺序。
  */
 export function buildFieldSpecimens(): FieldSpecimen[] {
-  return [{ kind: 'field', id: 'berry-field', crop: 'berry', terrain: 'meadow' }]
+  return [
+    { kind: 'field', id: 'berry-field', crop: 'berry', terrain: 'meadow' },
+    { kind: 'field', id: 'corn-field', crop: 'corn', terrain: 'meadow' },
+  ]
 }
 
 /** 一群村民的六个种子：行头互不重样，动作样张沿用同一批人 */

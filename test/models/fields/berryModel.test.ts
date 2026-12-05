@@ -44,9 +44,9 @@ describe('莓果田四茬', () => {
     }
   })
 
-  it('植株从播种长到结果，收完比结果态矮一截', () => {
+  it('植株从播种长到结果，收完比成长态还矮一截', () => {
     expect(topOf('sown')).toBeLessThan(topOf('growing'))
     expect(topOf('growing')).toBeLessThanOrEqual(topOf('ripe'))
-    expect(topOf('harvested')).toBeLessThan(topOf('ripe'))
+    expect(topOf('harvested')).toBeLessThan(topOf('growing'))
   })
 })

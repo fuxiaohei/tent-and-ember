@@ -396,6 +396,7 @@ export const en = {
     /** 作物类型：键要覆盖所有 CropId，漏一个类型检查就报错 */
     cropType: {
       berry: 'Berry',
+      corn: 'Corn',
     } satisfies Record<CropId, string>,
     /** 田的作物与茬口，如 "Berry · Sown" */
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
@@ -513,6 +514,7 @@ export const en = {
     /** 田地读值：键要覆盖所有 FieldId，漏一个类型检查就报错 */
     fields: {
       'berry-field': 'Berry field',
+      'corn-field': 'Corn field',
     } satisfies Record<FieldId, string>,
     /** 村民读值：键要覆盖所有 VillagerId 与 CaravanId，漏一个类型检查就报错 */
     villagers: {

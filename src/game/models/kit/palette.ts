@@ -52,13 +52,21 @@ export const PALETTE = {
   crop: new Color('#6c8f4f'),
   /** 叶子背面 / 老叶：比叶面深一档 */
   cropDark: new Color('#52703c'),
+  /** 玉米叶：比莓田的叶亮一档的黄绿，两种田摆在一起分得出 */
+  cornLeaf: new Color('#7d9c4b'),
+  /** 玉米叶背面 / 下层老叶 */
+  cornLeafDark: new Color('#5c793c'),
+  /** 玉米茎与叶鞘：发黄的浅绿，一竖道就看得出是茎 */
+  cornStalk: new Color('#8c9d53'),
+  /** 玉米棒：亮黄，一格玉米地里最跳的色 */
+  cornCob: new Color('#f6c342'),
+  /** 玉米棒尖 / 雄穗：比棒身深一档的赭黄 */
+  cornCobDark: new Color('#cf9726'),
   /** 翻过的土：比 `dirt` 深一档，床边靠它分出来 */
   soilDark: new Color('#ab9068'),
   /** 收完开始枯的叶：黄里带一点绿 */
   wither: new Color('#a5904f'),
-  /** 半枯的叶丛 / 株心：绿退了一半的黄绿，比叶面钝 */
-  cropFading: new Color('#8d9a4d'),
-  /** 枯叶的背面 / 落在地上的老叶：比叶面深一档 */
+  /** 枯叶的背面 / 枯掉的株心 / 落在地上的老叶：比叶面深一档 */
   witherDark: new Color('#7f6c3a'),
 } as const
 
