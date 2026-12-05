@@ -51,8 +51,9 @@ func icon(svg *core.SVG, size core.Points, tint core.Color) core.Node {
 }
 
 // baloo 是 Baloo 2 文本样式（缺中文字符时回退系统 CJK 字体）。
+// 行高 1（tiny-town app.css 的 line-height:1）：让文本盒紧凑，flex 行里基线/中线自然对齐。
 func baloo(size core.Points, weight core.FontWeight, color core.Color) core.Style {
-	return core.Style{FontFamily: "Baloo 2", FontSize: size, FontWeight: weight, Color: color}
+	return core.Style{FontFamily: "Baloo 2", FontSize: size, FontWeight: weight, Color: color, LineHeightMultiple: 1}
 }
 
 // Root 构建 UI spike 界面。
@@ -72,13 +73,13 @@ func Root(cx *core.Scope) core.Node {
 		Style:  core.Style{Position: core.Absolute, Top: core.Pt(0), Left: core.Pt(0), Width: core.Pt(330), Bottom: core.Pt(0), Background: core.RGB(0xffffff), Overflow: core.Hidden},
 		Children: []core.Node{
 			core.Text{TestID: "ui-title", Content: "Tiny Town · 小小城镇",
-				Style: withStyle(abs(core.Pt(18), core.Pt(16), core.Pt(300), core.Pt(44)), baloo(22, core.FontWeightBold, core.RGB(0x1b2433)))},
+				Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(18), Left: core.Pt(16), Width: core.Pt(300)}, baloo(22, core.FontWeightBold, core.RGB(0x1b2433)))},
 			core.Text{TestID: "ui-font-status", ContentFunc: func() string { return fontStatus.Get() },
-				Style: withStyle(abs(core.Pt(52), core.Pt(16), core.Pt(300), core.Pt(26)), baloo(12, core.FontWeightNormal, core.RGB(0x6b7280)))},
+				Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(52), Left: core.Pt(16), Width: core.Pt(300)}, baloo(12, core.FontWeightNormal, core.RGB(0x6b7280)))},
 			// 资源行：SVG 图标 + 混排文本（Latin 数字走 Baloo 2，中文走 fallback）
-			resourceRow(cx, core.Pt(86), woodSVGDoc, "Wood 木头  ", "128"),
-			resourceRow(cx, core.Pt(130), woodSVGDoc, "Stone 石头  ", "64"),
-			resourceRow(cx, core.Pt(174), woodSVGDoc, "Apple 苹果  ", "27"),
+			resourceRow(core.Pt(86), woodSVGDoc, "Wood 木头  ", "128"),
+			resourceRow(core.Pt(130), woodSVGDoc, "Stone 石头  ", "64"),
+			resourceRow(core.Pt(174), woodSVGDoc, "Apple 苹果  ", "27"),
 			// hover tooltip（触发器带 TestID；气泡由 base.Tooltip 承载）
 			core.View{
 				TestID: "ui-tip-wrap",
@@ -158,14 +159,18 @@ func Root(cx *core.Scope) core.Node {
 }
 
 // resourceRow 是一条 HUD 资源行：图标 + 标签 + 数值。
-func resourceRow(cx *core.Scope, top core.Length, svg *core.SVG, label, value string) core.Node {
-	_ = cx
+func resourceRow(top core.Length, svg *core.SVG, label, value string) core.Node {
 	return core.View{
-		Style: abs(top, core.Pt(16), core.Pt(298), core.Pt(36)),
+		Style: core.Style{
+			Position: core.Absolute, Top: top, Left: core.Pt(16), Width: core.Pt(298), Height: core.Pt(40),
+			Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8,
+		},
 		Children: []core.Node{
 			icon(svg, 24, core.RGB(0x8a6a45)),
-			core.Text{Content: label, Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(6), Left: core.Pt(34), Height: core.Pt(28), Width: core.Pt(160)}, baloo(15, core.FontWeightMedium, core.RGB(0x374151)))},
-			core.Text{Content: value, Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(8), Left: core.Pt(230), Height: core.Pt(22), Width: core.Pt(60)}, baloo(16, core.FontWeightBold, core.RGB(0x111827)))},
+			core.Text{Content: label,
+				Style: withStyle(core.Style{FlexGrow: 1}, baloo(15, core.FontWeightMedium, core.RGB(0x374151)))},
+			core.Text{Content: value,
+				Style: withStyle(core.Style{}, baloo(16, core.FontWeightBold, core.RGB(0x111827)))},
 		},
 	}
 }
