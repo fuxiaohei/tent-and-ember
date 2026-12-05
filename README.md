@@ -40,6 +40,7 @@
 | `internal/ui` | 原生 UI（启动页 / HUD / 弹窗） |
 | `internal/audio` | 音频（烘焙 WAV 播放） |
 | `internal/assets` | 资产加载与 manifest 校验 |
+| `internal/simtest` | 测试基座：golden 读取、确定性时钟、命令脚本（场景 trace）、快照比较（P1.3） |
 | `tools/export-gltf` | Node 烘焙导出脚本（复用 tiny-town 的 TS 模型代码） |
 | `assets/` | 资产源（GLB、音频源、图标 `Icon.png` 1024²） |
 | `cmd/tiny-town/resources/` | 运行时资产（打包进应用） |
