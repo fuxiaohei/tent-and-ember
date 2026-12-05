@@ -183,40 +183,45 @@ export function TradeDock(props: TradeDockProps) {
             </div>
             <div class="home_trade-tech-items">
               <For each={TECH_SPECS}>
-                {(tech) => {
+                {(tech, index) => {
                   const Icon = TECH_ICONS[tech.id]
                   return (
-                    <article class="home_trade-tech-item">
-                      <span class="home_build-icon home_trade-tech-icon">
-                        <Icon size={44} />
-                      </span>
-                      <span class="home_build-item-name">
-                        {strings.trade.tech.name[tech.id]}
-                      </span>
-                      <span class="home_build-item-blurb">
-                        {strings.trade.tech.blurb[tech.id]}
-                      </span>
-                      <span class="home_trade-tech-costs">
-                        <For each={tech.cost}>
-                          {(cost) => {
-                            const label = strings.build.costAria(
-                              strings.resources.name[cost.kind],
-                              cost.amount,
-                            )
-                            return (
-                              <span
-                                class="home_build-cost"
-                                title={label}
-                                aria-label={label}
-                              >
-                                <ResourceIcon kind={cost.kind} size={16} />
-                                <span>{cost.amount}</span>
-                              </span>
-                            )
-                          }}
-                        </For>
-                      </span>
-                    </article>
+                    <>
+                      <Show when={index() > 0}>
+                        <span class="home_build-divider" aria-hidden="true" />
+                      </Show>
+                      <article class="home_trade-tech-item">
+                        <span class="home_build-icon home_trade-tech-icon">
+                          <Icon size={44} />
+                        </span>
+                        <span class="home_build-item-name">
+                          {strings.trade.tech.name[tech.id]}
+                        </span>
+                        <span class="home_build-item-blurb">
+                          {strings.trade.tech.blurb[tech.id]}
+                        </span>
+                        <span class="home_trade-tech-costs">
+                          <For each={tech.cost}>
+                            {(cost) => {
+                              const label = strings.build.costAria(
+                                strings.resources.name[cost.kind],
+                                cost.amount,
+                              )
+                              return (
+                                <span
+                                  class="home_build-cost"
+                                  title={label}
+                                  aria-label={label}
+                                >
+                                  <ResourceIcon kind={cost.kind} size={16} />
+                                  <span>{cost.amount}</span>
+                                </span>
+                              )
+                            }}
+                          </For>
+                        </span>
+                      </article>
+                    </>
                   )
                 }}
               </For>
