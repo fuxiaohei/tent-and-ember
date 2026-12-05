@@ -6,7 +6,6 @@
  * 阶段与位置由世界按时刻算好送进来，这里只负责摆与动：阶段一换整组重挂，位置逐帧跟。
  */
 import {
-  Color,
   Group,
   Mesh,
   type BufferGeometry,
@@ -19,15 +18,14 @@ import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/carava
 import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
 import {
-  FIRE_FLAME_TINT,
-  FIRE_GLOW,
-  campFlicker,
+  FIRE_HALO,
   createBuildingMaterials,
   createBuildingShadowMaterial,
   createFireHaloMaterial,
   mountFinishedBuilding,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
+import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import {
   createVillagerBodyMaterial,
@@ -36,8 +34,6 @@ import {
 } from '@src/game/render/villagerMount'
 import { mountDonkey, type MountedDonkey } from '@src/game/render/donkeyMount'
 import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
-
-const DAY_FLAME = new Color('#ffffff')
 
 /** 世界送进来的行程读数：阶段 / 路线 / 进度（与 `WorldView.caravan` 同构） */
 export interface CaravanOnIsland {
@@ -83,9 +79,7 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
   let villagers: MountedVillager[] = []
   let donkeys: MountedDonkey[] = []
   let camp: MountedBuilding | null = null
-  let hasDoor = false
   let shown: CaravanOnIsland | null = null
-  let nightness = 0
 
   const track = <T extends BufferGeometry>(geometry: T): T => {
     geometries.push(geometry)
@@ -93,6 +87,7 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
   }
 
   const clear = (): void => {
+    camp?.smoke?.material.dispose()
     camp = null
     villagers = []
     donkeys = []
@@ -125,7 +120,6 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
       camp = mountFinishedBuilding(holder, site.site, buildingMaterials, campFlagMaterial, fireHaloMaterial, {
         track,
       })
-      hasDoor = site.site.parts.doorGlow !== undefined
       donkeys = site.donkeys.map((donkey) =>
         mountDonkey(holder, buildDonkeyGeometry(donkey.recipe, donkey.pennant), bodyMaterial, shadowMaterial, {
           track,
@@ -139,7 +133,6 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
       place(view)
       return
     }
-    hasDoor = false
     // 走动 / 歇脚：人牵驮驴 + 牵绳；走路迈步，歇脚原地喘
     const moving = movingOf(view.stage)
     const caravan = buildCaravan(moving ? 'walk' : 'rest')
@@ -193,40 +186,21 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
       const seconds = Number(sceneTime.value)
       for (const villager of villagers) villager.pose(seconds)
       for (const donkey of donkeys) donkey.pose(seconds)
-      if (camp === null) return
-      // 火光节奏与工地那一套同款：火苗跳、光晕与光池跟着夜深补
-      const flicker = campFlicker(seconds)
-      for (const flame of camp.flames) {
-        flame.scale.set(
-          1 + (flicker - 0.5) * 0.14,
-          1 + flicker * 0.24,
-          1 + (flicker - 0.5) * 0.14,
-        )
-        flame.rotation.y = seconds * 0.7
-      }
-      for (const halo of camp.halos) {
-        halo.sprite.scale.setScalar(halo.size * (1 + nightness * 0.15) * (0.94 + flicker * 0.12))
-      }
-      fireHaloMaterial.opacity =
-        camp.halos.length === 0
-          ? 0
-          : FIRE_GLOW.day.halo +
-            (FIRE_GLOW.night.halo - FIRE_GLOW.day.halo) * nightness +
-            flicker * (0.16 + 0.14 * nightness)
-      buildingMaterials.doorGlow.opacity = hasDoor ? nightness * (0.52 + flicker * 0.1) : 0
-      buildingMaterials.pool.opacity =
-        FIRE_GLOW.day.pool +
-        (FIRE_GLOW.night.pool - FIRE_GLOW.day.pool) * nightness +
-        flicker * (0.3 - 0.1 * nightness)
     },
     setNightness(next: number): void {
-      nightness = next
-      buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
+      // 夜色一根 uniform 管火的三份材质，光晕是静态贴片只跟夜色两档
+      buildingMaterials.nightness.value = next
+      buildingMaterials.flameTint.value.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, next)
+      fireHaloMaterial.opacity = FIRE_HALO.day + (FIRE_HALO.night - FIRE_HALO.day) * next
     },
     dispose(): void {
       clear()
       for (const material of [
-        ...Object.values(buildingMaterials),
+        buildingMaterials.body,
+        buildingMaterials.shadow,
+        buildingMaterials.doorGlow,
+        buildingMaterials.flame,
+        buildingMaterials.pool,
         campFlagMaterial,
         fireHaloMaterial,
         bodyMaterial,

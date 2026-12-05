@@ -1,0 +1,178 @@
+/**
+ * 火的三份发光材质：火焰 / 地面光池 / 门洞暖光。
+ *
+ * 明灭与渐变都在 shader（TSL）里按时间走，CPU 不再逐帧改 transform：
+ * 明灭是两个频率叠起来的一段式子（看不出循环），相位按世界位置取 —— 一屏两堆火不一起跳。
+ * 时间走 `SceneClock`（暂停冻住、倍速跟着快），不用 TSL 内置 `time` 节点（那是真实时间）。
+ * 夜色是一根 `FireNight` uniform（0~1），场景改它一个数，三份材质一起跟。
+ */
+import {
+  AdditiveBlending,
+  Color,
+  DoubleSide,
+  MeshBasicNodeMaterial,
+  type Node,
+} from 'three/webgpu'
+import {
+  attribute,
+  color,
+  float,
+  mix,
+  positionLocal,
+  positionWorld,
+  sin,
+  uniform,
+  vec3,
+} from 'three/tsl'
+import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
+
+type FloatNode = Node<'float'>
+
+/** 夜色 0~1 的 uniform：白天 0、夜里 1，昼夜之间连续过渡 */
+export type FireNight = ReturnType<typeof uniform<'float'>>
+
+export function createFireNight(): FireNight {
+  return uniform(0)
+}
+
+/**
+ * 火焰渐变：根部白黄 → 尖部橙红；火舌（`flameCore`）整体亮一档。
+ * 原 `PALETTE.flame*` 的两档被渐变取代，色端挪到这里。
+ */
+export const FLAME_COLORS = {
+  root: new Color('#ffdc96'),
+  tip: new Color('#f2622a'),
+  coreRoot: new Color('#fff3c8'),
+  coreTip: new Color('#ffb648'),
+} as const
+
+/** 火焰在夜里更亮一点（白天的纯白已经是顶了） */
+export const DAY_FLAME = new Color('#ffffff')
+export const FIRE_FLAME_TINT = new Color('#fff0d8')
+
+/**
+ * 火光强度：光池与光晕各有昼夜两档。
+ * 光晕是静态贴片（不呼吸），两档都取旧版明灭的中值，整体亮度跟旧版持平。
+ */
+export const FIRE_GLOW = {
+  day: { pool: 0.55, halo: 0.4 },
+  night: { pool: 0.7, halo: 0.57 },
+} as const
+
+/** 光池的明灭摆幅：白天大、夜里小（旧口径） */
+export const FIRE_GLOW_SWING = { day: 0.3, night: 0.2 } as const
+
+/** 门洞暖光：夜里才点，明灭摆幅一点点（旧口径） */
+export const DOOR_GLOW = { night: 0.52, swing: 0.1 } as const
+
+/** 火苗的摇曳与呼吸：幅度（世界单位 / 比例）与频率（rad/s） */
+export const FLAME_MOTION = {
+  /** 明灭：慢波调相位、快波出跳动 */
+  flickerSlow: 2.3,
+  flickerFast: 6.4,
+  /** 尖部摇曳：根不动、尖最活 */
+  swayRateX: 3.1,
+  swayRateZ: 2.6,
+  swayAmpX: 0.045,
+  swayAmpZ: 0.035,
+  /** 整体呼吸：高度与粗细各一档，都小于旧版的整体缩放跳动 */
+  breatheY: 0.16,
+  breatheXz: 0.1,
+  /** 亮处的呼吸幅度 */
+  glowSwing: 0.22,
+} as const
+
+/** 明灭的相位：按世界位置取，一屏两堆火不一起跳 */
+function firePhase(): FloatNode {
+  return positionWorld.x.mul(2.9).add(positionWorld.z.mul(4.3))
+}
+
+/** 明灭 0~1：原 `campFlicker` 的式子，相位按火的位置分开 */
+function fireFlicker(time: FloatNode, phase: FloatNode): FloatNode {
+  const slow = sin(time.mul(FLAME_MOTION.flickerSlow).add(1.7).add(phase))
+  return sin(time.mul(FLAME_MOTION.flickerFast).add(phase).add(slow.mul(1.4)))
+    .mul(0.5)
+    .add(0.5)
+}
+
+/**
+ * 火焰：形状在 `positionNode`（整体呼吸 + 尖部摇两道，位移按 `flameH` 加权），
+ * 颜色在 `colorNode`（根 → 尖渐变 × 昼夜色 × 明灭呼吸）。不写深度，内焰才透得出来。
+ */
+export function createFlameMaterial(
+  time: SceneClock,
+  tint: SceneTint,
+): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    dithering: true,
+  })
+  const height = attribute('flameH', 'float')
+  const core = attribute('flameCore', 'float')
+  const phase = firePhase()
+  const breath = fireFlicker(time, phase)
+  const swayX = sin(
+    time.mul(FLAME_MOTION.swayRateX).add(phase).add(height.mul(2.2)),
+  ).mul(height).mul(FLAME_MOTION.swayAmpX)
+  const swayZ = sin(
+    time.mul(FLAME_MOTION.swayRateZ).add(phase).add(height.mul(1.8)),
+  ).mul(height).mul(FLAME_MOTION.swayAmpZ)
+  const yScale = breath.sub(0.5).mul(FLAME_MOTION.breatheY).add(1)
+  const xzScale = breath.sub(0.5).mul(FLAME_MOTION.breatheXz).add(1)
+  material.positionNode = positionLocal
+    .mul(vec3(xzScale, yScale, xzScale))
+    .add(vec3(swayX, float(0), swayZ))
+  const outer = mix(color(FLAME_COLORS.root), color(FLAME_COLORS.tip), height)
+  const inner = mix(color(FLAME_COLORS.coreRoot), color(FLAME_COLORS.coreTip), height)
+  const glow = breath.sub(0.5).mul(FLAME_MOTION.glowSwing).add(1)
+  material.colorNode = mix(outer, inner, core).mul(tint).mul(glow)
+  return material
+}
+
+/**
+ * 地面光池：加色、不写深度。顶点色是满亮暖色 + 径向衰减的透明度；
+ * 明灭在 shader 里呼吸，基础强度与摆幅按夜色给（旧口径原样搬进来）。
+ */
+export function createPoolMaterial(time: SceneClock, night: FireNight): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    dithering: true,
+  })
+  const vertex = attribute('color', 'vec4')
+  const flicker = fireFlicker(time, firePhase())
+  const base = float(FIRE_GLOW.day.pool).add(
+    float(FIRE_GLOW.night.pool - FIRE_GLOW.day.pool).mul(night),
+  )
+  const swing = flicker.mul(
+    float(FIRE_GLOW_SWING.day).sub(float(FIRE_GLOW_SWING.day - FIRE_GLOW_SWING.night).mul(night)),
+  )
+  material.colorNode = vertex.xyz
+  material.opacityNode = vertex.w.mul(base.add(swing))
+  return material
+}
+
+/**
+ * 门洞暖光：加色、不写深度。白天（夜色 0）不点，夜里跟着明灭。
+ * 光的颜色在顶点色里（`tentGlow` 的暖黄 × 行亮度）。
+ */
+export function createDoorGlowMaterial(
+  time: SceneClock,
+  night: FireNight,
+): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    dithering: true,
+  })
+  const flicker = fireFlicker(time, firePhase())
+  material.colorNode = attribute('color', 'vec3')
+  material.opacityNode = night.mul(float(DOOR_GLOW.night).add(flicker.mul(DOOR_GLOW.swing)))
+  return material
+}

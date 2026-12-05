@@ -16,7 +16,7 @@ import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import {
   BARREL,
   BENCH,
@@ -160,8 +160,9 @@ export function buildResidenceGeometry(): FinishedBuilding {
 
   // 火塘的火：白天也点着，火舌贴在柴堆上；夜里的光晕由展示格自己加
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
   const poolPositions: number[] = []
   const poolColors: number[] = []
   pushGlow(poolPositions, poolColors, HEARTH.x, HEARTH.z, 0.42, GLOW_Y)
@@ -177,7 +178,7 @@ export function buildResidenceGeometry(): FinishedBuilding {
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'residence-shadow'),
       doorGlow: buildingGeometryOf(glowPositions, glowColors, 'residence-door-glow'),
-      flame: buildingGeometryOf(flamePositions, flameColors, 'residence-flame'),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'residence-flame'),
       flameAt: { x: HEARTH.x, y: PATCH_Y + 0.05, z: HEARTH.z },
       glow: buildingGeometryOf(poolPositions, poolColors, 'residence-glow'),
     },

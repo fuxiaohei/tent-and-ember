@@ -13,7 +13,7 @@ import { GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam } from '@src/game/models/kit/primitives'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { pushFireplace, type CampFireSpot } from '@src/game/models/buildings/campModel'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import {
   pushTent,
   pushTentGlow,
@@ -181,8 +181,9 @@ export function buildCaravanCamp(): CaravanCamp {
   pushFireplace(bodyPositions, bodyColors, CAMP_FIRE)
 
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -206,7 +207,7 @@ export function buildCaravanCamp(): CaravanCamp {
         ]),
         shadow: buildingGeometryOf(shadowPositions, [], 'caravan-camp-shadow'),
         doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'caravan-camp-door-glow'),
-        flame: buildingGeometryOf(flamePositions, flameColors, 'caravan-camp-flame'),
+        flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'caravan-camp-flame'),
         flameAt: { x: CAMP_FIRE.x, y: CAMP_FIRE.baseY, z: CAMP_FIRE.z },
         glow: buildingGeometryOf(glowPositions, glowColors, 'caravan-camp-glow'),
       },

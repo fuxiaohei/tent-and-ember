@@ -1,58 +1,97 @@
 /**
  * 火：火焰与地面光池 —— 营地、居住营地的火塘共用这一份画法。
  * 只往调用方给的数组里推顶点，几何交给各自的建筑。
+ *
+ * 火焰不写颜色：渐变与明灭在 `render/fireMaterial.ts` 的 shader 里算，
+ * 这里推顶点加两份着色属性 —— `flameH`（0 根 ~ 1 尖，摇曳按高度加权）与
+ * `flameCore`（外焰 0 / 火舌 1，内焰在 shader 里亮一档）。
+ * 坐标以火苗根部为原点 —— 展示格把它摆在火堆位置上，缩放跳动都从根部起。
  */
-import type { Color } from 'three/webgpu'
+import { BufferGeometry, Float32BufferAttribute } from 'three/webgpu'
 import { quadSide, tri } from '@src/game/models/kit/light'
 import { GLOW_TINT, PALETTE } from '@src/game/models/kit/palette'
+import { buildingGeometryOf, TAU, type Vec3 } from '@src/game/models/kit/geometry'
 
 const C = PALETTE
-import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
+
+/** 火焰剪影的圈：根细、中鼓、往上收 —— 每簇锥体四圈 + 尖，摇曳才有的动 */
+const CONE_RINGS = [
+  { y: 0, scale: 0.66 },
+  { y: 0.28, scale: 1.12 },
+  { y: 0.52, scale: 0.92 },
+  { y: 0.75, scale: 0.55 },
+] as const
 
 /**
  * 火焰：三簇锥体（外焰 + 内焰 + 两簇偏心的火舌），下窄中鼓上尖。
- * 颜色直接写满、不烘明暗 —— 火是自发光，锥体背面也不会翻出一圈暗红边。
- * 坐标以火苗根部为原点 —— 展示格把它摆在火堆位置上，缩放跳动都从根部起。
+ * 颜色不进顶点色（渐变在 shader 里），`quadSide` / `tri` 照旧推三角形。
  */
-export function pushFlame(positions: number[], colors: number[]): void {
+export function pushFlame(positions: number[], heights: number[], cores: number[]): void {
   const sides = 5
-  const cone = (cx: number, cz: number, radius: number, height: number, base: Color): void => {
-    const belly = height * 0.28
-    const at = (r: number, y: number, index: number): Vec3 => {
+  // 颜色由 fireMaterial 的渐变给：这里只要三角形，给光照助手一份随手丢弃的色板
+  const scratch: number[] = []
+  const cone = (cx: number, cz: number, radius: number, height: number, core: number): void => {
+    const start = positions.length / 3
+    const at = (scale: number, y: number, index: number): Vec3 => {
       const angle = (index / sides) * TAU
-      return [cx + Math.cos(angle) * r, y, cz + Math.sin(angle) * r]
+      return [cx + Math.cos(angle) * radius * scale, y * height, cz + Math.sin(angle) * radius * scale]
     }
     const apex: Vec3 = [cx, height, cz]
+    for (let ring = 0; ring < CONE_RINGS.length - 1; ring++) {
+      const low = CONE_RINGS[ring]!
+      const high = CONE_RINGS[ring + 1]!
+      for (let index = 0; index < sides; index++) {
+        const hint: Vec3 = [Math.cos(((index + 0.5) / sides) * TAU), 0.8, Math.sin(((index + 0.5) / sides) * TAU)]
+        quadSide(
+          positions,
+          scratch,
+          at(low.scale, low.y, index),
+          at(low.scale, low.y, index + 1),
+          at(high.scale, high.y, index + 1),
+          at(high.scale, high.y, index),
+          C.flame,
+          1.02,
+          hint,
+          true,
+        )
+      }
+    }
     for (let index = 0; index < sides; index++) {
-      quadSide(
-        positions,
-        colors,
-        at(radius * 0.66, 0, index),
-        at(radius * 0.66, 0, index + 1),
-        at(radius * 1.12, belly, index + 1),
-        at(radius * 1.12, belly, index),
-        base,
-        1.02,
-        [Math.cos((index / sides) * TAU), 0.8, Math.sin((index / sides) * TAU)],
-        true,
-      )
       tri(
         positions,
-        colors,
+        scratch,
         apex,
-        at(radius * 1.12, belly, index),
-        at(radius * 1.12, belly, index + 1),
-        base,
+        at(CONE_RINGS[CONE_RINGS.length - 1]!.scale, CONE_RINGS[CONE_RINGS.length - 1]!.y, index),
+        at(CONE_RINGS[CONE_RINGS.length - 1]!.scale, CONE_RINGS[CONE_RINGS.length - 1]!.y, index + 1),
+        C.flame,
         1.06,
         [0, 1, 0],
         true,
       )
     }
+    // 高度因子按本簇的高度归一：根 0 尖 1；内焰标记整簇同值
+    for (let index = start; index < positions.length / 3; index++) {
+      heights.push(positions[index * 3 + 1]! / height)
+      cores.push(core)
+    }
   }
-  cone(0, 0, 0.09, 0.28, C.flame)
-  cone(0, 0, 0.05, 0.19, C.flameLight)
-  cone(0.05, 0.036, 0.04, 0.15, C.flameLight)
-  cone(-0.045, -0.03, 0.036, 0.13, C.flameLight)
+  cone(0, 0, 0.09, 0.28, 0)
+  cone(0, 0, 0.05, 0.19, 1)
+  cone(0.05, 0.036, 0.04, 0.15, 1)
+  cone(-0.045, -0.03, 0.036, 0.13, 1)
+}
+
+/** 火焰几何：顶点 + `flameH` / `flameCore` 两份着色属性，不带颜色 */
+export function flameGeometryOf(
+  positions: number[],
+  heights: number[],
+  cores: number[],
+  name: string,
+): BufferGeometry {
+  const geometry = buildingGeometryOf(positions, [], name)
+  geometry.setAttribute('flameH', new Float32BufferAttribute(heights, 1))
+  geometry.setAttribute('flameCore', new Float32BufferAttribute(cores, 1))
+  return geometry
 }
 
 /**
@@ -94,4 +133,3 @@ export function pushGlow(
     }
   }
 }
-

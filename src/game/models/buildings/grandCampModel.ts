@@ -16,7 +16,7 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushFenceLine } from '@src/game/models/kit/fence'
@@ -199,8 +199,9 @@ export function buildGrandCampGeometry(): FinishedBuilding {
   const flag = buildFlagGeometry(FLAGPOLE)
 
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -222,7 +223,7 @@ export function buildGrandCampGeometry(): FinishedBuilding {
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'grand-camp-shadow'),
       doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'grand-camp-door-glow'),
-      flame: buildingGeometryOf(flamePositions, flameColors, 'grand-camp-flame'),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'grand-camp-flame'),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'grand-camp-glow'),
     },

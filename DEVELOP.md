@@ -55,7 +55,8 @@ src/
     │   ├── 场景分层            sceneGround / sceneProps / sceneSites / sceneFields /
     │   │                       sceneVillagers / scenePlacement / sceneWeather
     │   ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial /
-    │   │                       shadow / buildingMount / villagerMount / donkeyMount
+    │   │                       fireMaterial / smokeMaterial / shadow / buildingMount /
+    │   │                       villagerMount / donkeyMount
     │   └── 表现参数            terrainPalette / treeSeasons / dayTint / cloudLayout /
     │                           cloudShadows / precipitation / mapMask / lakeShimmer /
     │                           coverageOutline / confetti

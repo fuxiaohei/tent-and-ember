@@ -16,7 +16,7 @@ import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { pushFireplace } from '@src/game/models/buildings/campModel'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import { pushBaskets } from '@src/game/models/buildings/plantationModel'
@@ -212,8 +212,9 @@ export function buildMarketGeometry(): FinishedBuilding {
   pushFence(bodyPositions, bodyColors, FENCE)
 
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -233,7 +234,7 @@ export function buildMarketGeometry(): FinishedBuilding {
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'market-shadow'),
       doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'market-door-glow'),
-      flame: buildingGeometryOf(flamePositions, flameColors, 'market-flame'),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'market-flame'),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'market-glow'),
     },

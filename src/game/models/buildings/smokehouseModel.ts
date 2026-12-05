@@ -21,7 +21,7 @@ import type { FinishedBuilding, SmokeColumn } from '@src/game/models/types'
 import { pushFireplace, pushFireplaceUnlit, type CampFireSpot } from '@src/game/models/buildings/campModel'
 import { pushFishBox } from '@src/game/models/buildings/fisheryModel'
 import { pushFish } from '@src/game/models/parts/fishModel'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { pushLogStack } from '@src/game/models/parts/lumberWood'
 import { buildSmokeColumn } from '@src/game/models/parts/smokeModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
@@ -259,8 +259,9 @@ export function buildSmokehouseGeometry(): FinishedBuilding {
   }
 
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
   const glowPositions: number[] = []
   const glowColors: number[] = []
   pushGlow(glowPositions, glowColors, FIRE.x, FIRE.z, 0.6, GLOW_Y)
@@ -278,7 +279,7 @@ export function buildSmokehouseGeometry(): FinishedBuilding {
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'smokehouse-shadow'),
       doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'smokehouse-door-glow'),
-      flame: buildingGeometryOf(flamePositions, flameColors, 'smokehouse-flame'),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'smokehouse-flame'),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'smokehouse-glow'),
       smoke: buildSmokehouseSmoke(),

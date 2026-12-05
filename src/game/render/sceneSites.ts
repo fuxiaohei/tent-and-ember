@@ -4,10 +4,7 @@
  */
 import {
   BufferGeometry,
-  Color,
   Group,
-  Mesh,
-  Sprite,
   Vector3,
   type Scene,
 } from 'three/webgpu'
@@ -23,16 +20,14 @@ import {
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 import { createEffectsLayer } from '@src/game/render/confetti'
 import {
-  FIRE_FLAME_TINT,
-  FIRE_GLOW,
-  campFlicker,
+  FIRE_HALO,
   createBuildingMaterials,
   createFireHaloMaterial,
   mountBuildingParts,
   mountFinishedBuilding,
-  stepSmoke,
-  type MountedSmoke,
 } from '@src/game/render/buildingMount'
+import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
+import { stepSmoke, type MountedSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
@@ -42,8 +37,6 @@ import type { PropLayer } from '@src/game/render/sceneProps'
 import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
 import type { TreeBatch } from '@src/game/models/nature/treeModel'
 
-/** 白天火苗的本色（夜里换成更亮的暖白） */
-const DAY_FLAME = new Color('#ffffff')
 /** 建造中抖动：摆幅（弧度）/ y 弹跳 / 两个频率错开一点；相位按格子 + 建筑定值 */
 const SHAKE_ROT = 0.018
 const SHAKE_LIFT = 0.02
@@ -83,14 +76,10 @@ export interface SiteLayerDeps {
 export interface SiteMount {
   readonly group: Group
   readonly geometries: BufferGeometry[]
-  readonly flames: Mesh[]
-  readonly halos: { readonly sprite: Sprite; readonly size: number }[]
   readonly building: BuildingId
   readonly stage: SiteStage
   /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
   trees: TreeBatch | null
-  /** 这一座有没有门洞暖光：没火但有帐的建筑也该在夜里透出灯 */
-  door: boolean
   /** 烟：烧鱼堆那串；停 / 放看 `smokePlaying` */
   readonly smoke: MountedSmoke | null
   /** 烟在不在冒：生产暂停就停烟，重新开工再冒 */
@@ -151,7 +140,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     parts.doorGlow?.dispose()
     parts.flame?.dispose()
     parts.glow?.dispose()
-    for (const puff of parts.smoke?.puffs ?? []) puff.dispose()
+    parts.smoke?.geometry.dispose()
   }
 
   const siteViews = new Map<string, SiteMount>()
@@ -161,6 +150,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     if (view === undefined) return
     scene.remove(view.group)
     for (const geometry of view.geometries) geometry.dispose()
+    view.smoke?.material.dispose()
     if (view.trees !== null) {
       const at = treeBatches.indexOf(view.trees)
       if (at >= 0) treeBatches.splice(at, 1)
@@ -178,10 +168,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         ? facingYaw(facingAt(site.coord, site.building))
         : annexYawAt(site.coord, site.annex)
     const geometries: BufferGeometry[] = []
-    const flames: Mesh[] = []
-    const halos: { sprite: Sprite; size: number }[] = []
     let treeEntry: TreeBatch | null = null
-    let door = false
     let smoke: MountedSmoke | null = null
     const track = <T extends BufferGeometry>(geometry: T): T => {
       geometries.push(geometry)
@@ -196,10 +183,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         campFlagMaterial,
         fireHaloMaterial,
       )
-      flames.push(...mounted.flames)
-      halos.push(...mounted.halos)
       smoke = mounted.smoke
-      door = finished.parts.doorGlow !== undefined
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
       treeEntry = drawTrees(finished.trees, group, track)
     } else if (site.stage === 'construction') {
@@ -211,12 +195,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const view: SiteMount = {
       group,
       geometries,
-      flames,
-      halos,
       building: site.building,
       stage: site.stage,
       trees: treeEntry,
-      door,
       smoke,
       smokePlaying: !site.paused,
       shakePhase:
@@ -229,61 +210,24 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   /** 进页面时的头一趟 `applySites`：把已有的工地挂上就算，不触发瞬时效果 */
   let primed = false
 
-  let nightness = 0
-
   /** 上一帧的场景秒：给烟算停 / 放的淡入淡出用 */
   let smokeClock = Number(sceneTime.value)
 
   /**
-   * 火堆的明灭：火焰缩放 / 转动、光晕与地面光池一起跳。
-   *
-   * 材质是全场共用的一份，所以按「有没有」收：没火的场子不该把门洞灯也一起关掉 ——
-   * 伐木场有帐没火，夜里帐门口那盏灯照样亮。
+   * 每帧的动件：建造中的抖动与烟的浓淡爬升。
+   * 火苗 / 光池 / 门洞光的明灭在 shader 里走（`fireMaterial`），这里不动 transform。
    */
   const animateCamps = (): void => {
     const seconds = Number(sceneTime.value)
     const smokeDt = Math.min(Math.max(seconds - smokeClock, 0), 0.25)
     smokeClock = seconds
-    const flicker = campFlicker(seconds)
-    let anyFire = false
-    let anyDoor = false
     for (const view of siteViews.values()) {
       // 建造中一抖一抖（foundation / construction 阶段）：阶段一换就重挂，不用收尾
       const shaking = view.stage !== 'finished'
       const pose = shaking ? shakePose(seconds, view.shakePhase) : null
       view.group.rotation.z = pose?.tilt ?? 0
       view.group.position.y = pose?.lift ?? 0
-      if (view.smoke !== null) stepSmoke(view.smoke, seconds, smokeDt, view.smokePlaying)
-      if (view.door) anyDoor = true
-      if (view.flames.length === 0) continue
-      anyFire = true
-      for (const flame of view.flames) {
-        flame.scale.set(
-          1 + (flicker - 0.5) * 0.14,
-          1 + flicker * 0.24,
-          1 + (flicker - 0.5) * 0.14,
-        )
-        flame.rotation.y = seconds * 0.7
-      }
-      for (const halo of view.halos) {
-        halo.sprite.scale.setScalar(
-          halo.size * (1 + nightness * 0.15) * (0.94 + flicker * 0.12),
-        )
-      }
-    }
-    buildingMaterials.doorGlow.opacity = anyDoor ? nightness * (0.52 + flicker * 0.1) : 0
-    if (anyFire) {
-      buildingMaterials.pool.opacity =
-        FIRE_GLOW.day.pool +
-        (FIRE_GLOW.night.pool - FIRE_GLOW.day.pool) * nightness +
-        flicker * (0.3 - 0.1 * nightness)
-      fireHaloMaterial.opacity =
-        FIRE_GLOW.day.halo +
-        (FIRE_GLOW.night.halo - FIRE_GLOW.day.halo) * nightness +
-        flicker * (0.16 + 0.14 * nightness)
-    } else {
-      buildingMaterials.pool.opacity = 0
-      fireHaloMaterial.opacity = 0
+      if (view.smoke !== null) stepSmoke(view.smoke, smokeDt, view.smokePlaying)
     }
   }
 
@@ -329,8 +273,10 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       return changed
     },
     setNightness(next: number): void {
-      nightness = next
-      buildingMaterials.flame.color.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, nightness)
+      // 夜色一根 uniform 管火的三份材质，光晕是静态贴片只跟夜色两档
+      buildingMaterials.nightness.value = next
+      buildingMaterials.flameTint.value.copy(DAY_FLAME).lerp(FIRE_FLAME_TINT, next)
+      fireHaloMaterial.opacity = FIRE_HALO.day + (FIRE_HALO.night - FIRE_HALO.day) * next
     },
     animateCamps,
     advanceEffects(realSeconds: number): boolean {

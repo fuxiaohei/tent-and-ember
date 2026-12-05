@@ -30,11 +30,11 @@ export interface FlagGeometry {
 }
 
 /**
- * 一串烟：一团一份几何（一团一个 mesh 逐团升腾），`at` 是烟根（火上）。
- * 停 / 放与升腾节奏在渲染层（`render/buildingMount.ts` 的 `stepSmoke`）。
+ * 一串烟：一团团烟合一份几何（一串一个 mesh），`at` 是烟根（火上）。
+ * 升腾与停 / 放在渲染层（`render/smokeMaterial.ts`）：逐顶点 `smokeT` 相位 + 浓淡 uniform。
  */
 export interface SmokeColumn {
-  readonly puffs: readonly BufferGeometry[]
+  readonly geometry: BufferGeometry
   readonly at: { readonly x: number; readonly y: number; readonly z: number }
 }
 

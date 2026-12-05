@@ -20,7 +20,7 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushFlame, pushGlow } from '@src/game/models/parts/fire'
+import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import {
   pushBeam,
@@ -184,8 +184,9 @@ export function buildCampGeometry(): FinishedBuilding {
   const flag = buildFlagGeometry(FLAGPOLE)
 
   const flamePositions: number[] = []
-  const flameColors: number[] = []
-  pushFlame(flamePositions, flameColors)
+  const flameHeights: number[] = []
+  const flameCores: number[] = []
+  pushFlame(flamePositions, flameHeights, flameCores)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -205,7 +206,7 @@ export function buildCampGeometry(): FinishedBuilding {
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'camp-shadow'),
       doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'camp-door-glow'),
-      flame: buildingGeometryOf(flamePositions, flameColors, 'camp-flame'),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'camp-flame'),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'camp-glow'),
     },

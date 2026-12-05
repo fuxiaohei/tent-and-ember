@@ -1,9 +1,10 @@
 /**
- * 一串烟：烧鱼堆上那串会冒的烟 —— 一团一份几何（一团一个 mesh），
- * 渲染层逐团升腾、负责停 / 放（`render/buildingMount.ts` 的 `stepSmoke`）。
- * 团是低多边形的圆疙瘩，明暗烘顶点色；柔度写一串 0，跟本体共用风摆材质。
+ * 一串烟：烧鱼堆上那串会冒的烟 —— 五团合一份几何（一串一个 mesh），
+ * 每个顶点带 `smokeT` 相位（团与团错开）；升腾 / 摆动 / 大小包络都在
+ * `render/smokeMaterial.ts` 的 shader 里按时间走，这里只推形状。
+ * 团是低多边形的圆疙瘩，明暗烘顶点色。
  */
-import type { BufferGeometry } from 'three/webgpu'
+import { Float32BufferAttribute } from 'three/webgpu'
 import { buildingGeometryOf, TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { tri, quadSide } from '@src/game/models/kit/light'
 import { PALETTE } from '@src/game/models/kit/palette'
@@ -11,7 +12,7 @@ import type { SmokeColumn } from '@src/game/models/types'
 
 const C = PALETTE
 
-/** 一团烟：底口收进去、身上最宽、顶上扣个圆尖；几何建在原点，靠 mesh 挪位置 */
+/** 一团烟：底口收进去、身上最宽、顶上扣个圆尖；几何建在原点，shader 按相位挪它 */
 function pushSmokePuff(positions: number[], colors: number[], size: number, seed: number): void {
   const sides = 7
   const levels: readonly { readonly level: number; readonly scale: number }[] = [
@@ -33,7 +34,7 @@ function pushSmokePuff(positions: number[], colors: number[], size: number, seed
   for (let li = 0; li < levels.length - 1; li++) {
     for (let index = 0; index < sides; index++) {
       const next = index + 1
-      const angle = ((index + 0.5) / sides) * TAU
+      const angle = (((index + 0.5) / sides) * TAU)
       quadSide(
         positions,
         colors,
@@ -56,19 +57,26 @@ function pushSmokePuff(positions: number[], colors: number[], size: number, seed
   }
 }
 
-/** 烧鱼堆上一串烟：几团大小错开，各自的几何在原点，烟根交给渲染层 */
+/** 一串烟的烟团大小（一串五团，大小错开） */
+const PUFF_SIZES = [0.115, 0.1, 0.125, 0.105, 0.118] as const
+
+/** 烧鱼堆上一串烟：五团合一份几何，逐顶点带 `smokeT` 相位，烟根交给渲染层 */
 export function buildSmokeColumn(at: {
   readonly x: number
   readonly y: number
   readonly z: number
 }): SmokeColumn {
-  const puffs: BufferGeometry[] = []
-  const sizes = [0.115, 0.1, 0.125, 0.105, 0.118]
-  for (const [index, size] of sizes.entries()) {
-    const positions: number[] = []
-    const colors: number[] = []
+  const positions: number[] = []
+  const colors: number[] = []
+  const phases: number[] = []
+  for (const [index, size] of PUFF_SIZES.entries()) {
+    const start = positions.length / 3
     pushSmokePuff(positions, colors, size, index)
-    puffs.push(buildingGeometryOf(positions, colors, `smoke-puff-${index}`, []))
+    for (let vertex = start; vertex < positions.length / 3; vertex++) {
+      phases.push(index / PUFF_SIZES.length)
+    }
   }
-  return { puffs, at }
+  const geometry = buildingGeometryOf(positions, colors, 'smoke-column')
+  geometry.setAttribute('smokeT', new Float32BufferAttribute(phases, 1))
+  return { geometry, at }
 }

@@ -2,7 +2,8 @@
  * 多云 / 雨天的云影：一片片不规则的软边影子铺在地块上，朝一个随机方向匀速飘。
  * 切到多云时淡入、切回晴天时淡出，过渡按现实秒走，跟游戏倍率 / 暂停无关。
  *
- * 影子在本地坐标里烘成「中心亮、边上透」的几圈顶点，形状由 `cloudLayout` 给的种子决定；
+ * 影子的轮廓与柔边在片元里算（径向正弦起伏 + 一圈噪声毛边），漂移与绕回在顶点里算
+ * （沿方向匀速 + 区域取模）—— 28 片合一份几何、一个 draw call，CPU 不再逐帧挪位置。
  * 图外的部分用 `mapMask` 的地块遮罩裁掉。影子压在树顶之上，树也跟着暗下来。
  */
 import {
@@ -13,15 +14,11 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
 } from 'three/webgpu'
+import { attribute, float, fract, mx_noise_float, positionLocal, positionWorld, select, sin, smoothstep, atan, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { clamp01 } from '@src/game/core/math'
-import { attribute, positionWorld, texture, uniform, vec2 } from 'three/tsl'
 import { WEATHER_FADE_SECONDS } from '@src/game/core/weather'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
-import {
-  shadowPositionAt,
-  type ShadowBlob,
-  type ShadowField,
-} from '@src/game/render/cloudLayout'
+import type { ShadowField } from '@src/game/render/cloudLayout'
 import type { MapMask } from '@src/game/render/mapMask'
 
 /** 影子颜色与最深处的透明度 */
@@ -32,15 +29,10 @@ const SHADOW_Y = 0.03
 /** 压在其他透明物体之后画，云影连树影一起压暗 */
 const SHADOW_RENDER_ORDER = 10
 
-/** 轮廓的分段数：够圆又不至于顶点太多 */
-const SEGMENTS = 36
-/** 从中心到边缘的几圈：半径比例与对应透明度 */
-const RINGS: readonly { readonly scale: number; readonly alpha: number }[] = [
-  { scale: 0.55, alpha: 0.95 },
-  { scale: 0.82, alpha: 0.5 },
-  { scale: 1, alpha: 0 },
-]
-/** 轮廓的起伏：几个正弦波叠起来，每片的瓣数 / 幅度 / 相位都由形状种子抽 */
+/**
+ * 轮廓的起伏：几个正弦波叠起来，每片的瓣数 / 幅度 / 相位都由形状种子抽
+ * （式子与旧版 `blobGeometry` 的 `radiusAt` 同一份，搬到片元里）。
+ */
 const LOBES = [
   { waves: 2, min: 0.08, spread: 0.14 },
   { waves: 3, min: 0.05, spread: 0.09 },
@@ -48,52 +40,51 @@ const LOBES = [
 ] as const
 /** 形状种子的盐值 */
 const BLOB_SALT = 0x9e3779b9
+/** 轮廓内收：中心亮、边上透（旧版三圈顶点 alpha 的口径） */
+const SOFT_INNER = 0.55
+/** 边上一圈噪声毛边的幅度（比例） */
+const NOISE_EDGE = 0.12
+/** 毛边噪声的世界尺度 */
+const NOISE_SCALE = 1.6
+/** 一片影子的方片边长（半径的几倍）：罩住波瓣外扩、毛边与雨天覆盖放大 */
+const QUAD_SPAN = 2
 
-/** 一片影子的几何：中心 + 几圈外扩的顶点，半径按角向正弦起伏，透明度写在 `aAlpha` 里 */
-function blobGeometry(blob: ShadowBlob): BufferGeometry {
-  const rng = mulberry32(mixSeed(blob.shape, BLOB_SALT))
-  const lobes = LOBES.map((lobe) => ({
-    waves: lobe.waves,
-    amp: lobe.min + rng() * lobe.spread,
-    phase: rng() * Math.PI * 2,
-  }))
-  /** 某个角度上的轮廓半径：各圈共用，影子才是一整块形状 */
-  const radiusAt = (angle: number): number => {
-    let scale = 1
-    for (const lobe of lobes) scale += lobe.amp * Math.sin(angle * lobe.waves + lobe.phase)
-    return blob.radius * Math.max(scale, 0.45)
-  }
-
-  const positions: number[] = [0, 0, 0]
-  const alphas: number[] = [1]
-  for (const ring of RINGS) {
-    for (let segment = 0; segment < SEGMENTS; segment++) {
-      const angle = (segment / SEGMENTS) * Math.PI * 2
-      const radius = radiusAt(angle) * ring.scale
-      positions.push(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
-      alphas.push(ring.alpha)
-    }
-  }
-
+/** 一片影子的方片：位置是绕原点的局部偏移，随身带自己的中心 / 半径 / 波瓣参数 */
+function blobQuads(field: ShadowField): BufferGeometry {
+  const positions: number[] = []
+  const centers: number[] = []
+  const radii: number[] = []
+  const amps: number[] = []
+  const phases: number[] = []
   const indices: number[] = []
-  const ringStart = (ring: number): number => 1 + ring * SEGMENTS
-  for (let segment = 0; segment < SEGMENTS; segment++) {
-    const next = (segment + 1) % SEGMENTS
-    indices.push(0, ringStart(0) + next, ringStart(0) + segment)
-  }
-  for (let ring = 0; ring < RINGS.length - 1; ring++) {
-    const inner = ringStart(ring)
-    const outer = ringStart(ring + 1)
-    for (let segment = 0; segment < SEGMENTS; segment++) {
-      const next = (segment + 1) % SEGMENTS
-      indices.push(inner + segment, inner + next, outer + next)
-      indices.push(inner + segment, outer + next, outer + segment)
+  for (const blob of field.blobs) {
+    const rng = mulberry32(mixSeed(blob.shape, BLOB_SALT))
+    const lobes = LOBES.map((lobe) => ({
+      amp: lobe.min + rng() * lobe.spread,
+      phase: rng() * Math.PI * 2,
+    }))
+    const half = blob.radius * QUAD_SPAN
+    const base = positions.length / 3
+    for (const [cx, cz] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      positions.push(cx * half, SHADOW_Y, cz * half)
+      centers.push(blob.x, blob.z)
+      radii.push(blob.radius)
+      for (const lobe of lobes) amps.push(lobe.amp)
+      for (const lobe of lobes) phases.push(lobe.phase)
     }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3)
   }
-
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('aAlpha', new Float32BufferAttribute(alphas, 1))
+  geometry.setAttribute('aCenter', new Float32BufferAttribute(centers, 2))
+  geometry.setAttribute('aRadius', new Float32BufferAttribute(radii, 1))
+  geometry.setAttribute('aAmp', new Float32BufferAttribute(amps, 3))
+  geometry.setAttribute('aPhase', new Float32BufferAttribute(phases, 3))
   geometry.setIndex(indices)
   return geometry
 }
@@ -126,23 +117,59 @@ export function createCloudShadows(options: {
     depthTest: false,
     side: DoubleSide,
   })
+
+  // 漂移与绕回：沿方向匀速，出界从对面绕回（沿用 `cloudLayout.shadowPositionAt` 的口径）
   const rect = options.mask.rect
   const maskUv = vec2(positionWorld.x, positionWorld.z)
     .sub(vec2(rect.minX, rect.minZ))
     .div(vec2(rect.maxX - rect.minX, rect.maxZ - rect.minZ))
   const mask = texture(options.mask.texture, maskUv).r
   const fade = uniform(0)
-  material.opacityNode = attribute('aAlpha', 'float').mul(mask).mul(SHADOW_OPACITY).mul(fade)
+  /** 面积倍率（边长口径：开方后进轮廓半径） */
+  const coverage = uniform(1)
+  /** 漂移累计的缩放秒 */
+  const driftTime = uniform(0)
+  const drift = vec2(options.field.direction.x, options.field.direction.z)
+    .mul(float(options.field.speed))
+    .mul(driftTime)
+  const center = attribute('aCenter', 'vec2').add(drift)
+  const wrapped = vec2(options.field.area.minX, options.field.area.minZ).add(
+    fract(
+      center
+        .sub(vec2(options.field.area.minX, options.field.area.minZ))
+        .div(vec2(options.field.area.maxX - options.field.area.minX, options.field.area.maxZ - options.field.area.minZ)),
+    ).mul(vec2(options.field.area.maxX - options.field.area.minX, options.field.area.maxZ - options.field.area.minZ)),
+  )
+  material.positionNode = positionLocal.add(vec3(wrapped.x, float(0), wrapped.y))
 
-  const shadows = options.field.blobs.map((blob) => {
-    const geometry = blobGeometry(blob)
-    const mesh = new Mesh(geometry, material)
-    mesh.renderOrder = SHADOW_RENDER_ORDER
-    const at = shadowPositionAt(blob, options.field, 0)
-    mesh.position.set(at.x, SHADOW_Y, at.z)
-    group.add(mesh)
-    return { mesh, geometry, blob }
-  })
+  // 轮廓：径向正弦起伏 + 毛边，中心亮、边上透
+  const off = attribute('position', 'vec3').xz
+  const radius = off.length()
+  const angle = select(
+    radius.greaterThan(float(1e-5)),
+    atan(off.x, off.y),
+    float(0),
+  )
+  const amp = attribute('aAmp', 'vec3')
+  const phase = attribute('aPhase', 'vec3')
+  const lobe = amp.x.mul(sin(angle.mul(2).add(phase.x)))
+    .add(amp.y.mul(sin(angle.mul(3).add(phase.y))))
+    .add(amp.z.mul(sin(angle.mul(5).add(phase.z))))
+  const edge = attribute('aRadius', 'float')
+    .mul(float(1).add(lobe).max(float(0.45)))
+    .mul(coverage)
+    .mul(
+      float(1).add(
+        mx_noise_float(positionWorld.mul(NOISE_SCALE)).mul(NOISE_EDGE),
+      ),
+    )
+  const alpha = float(1).sub(smoothstep(float(SOFT_INNER), float(1), radius.div(edge)))
+  material.opacityNode = alpha.mul(mask).mul(SHADOW_OPACITY).mul(fade)
+
+  const geometry = blobQuads(options.field)
+  const mesh = new Mesh(geometry, material)
+  mesh.renderOrder = SHADOW_RENDER_ORDER
+  group.add(mesh)
 
   group.visible = false
   let elapsed = 0
@@ -150,19 +177,13 @@ export function createCloudShadows(options: {
   let progress = 0
   let targetVisible = false
   /** 覆盖面积倍率：在 1.6 秒里从 `coverageFrom` 补到 `coverageTo` */
-  let coverage = 1
+  let coverageValue = 1
   let coverageFrom = 1
   let coverageTo = 1
   let coverageProgress = 1
 
   const applyFade = (): void => {
     fade.value = progress * progress * (3 - 2 * progress)
-  }
-
-  /** 面积倍率开方后才是每片影子的边长缩放 */
-  const applyCoverage = (): void => {
-    const scale = Math.sqrt(coverage)
-    for (const shadow of shadows) shadow.mesh.scale.set(scale, 1, scale)
   }
 
   return {
@@ -175,7 +196,7 @@ export function createCloudShadows(options: {
     isVisible: () => group.visible,
     setCoverage(next: number): void {
       if (next === coverageTo) return
-      coverageFrom = coverage
+      coverageFrom = coverageValue
       coverageTo = next
       coverageProgress = 0
     },
@@ -183,15 +204,12 @@ export function createCloudShadows(options: {
       let changed = false
       if (group.visible && scaledSeconds > 0) {
         elapsed += scaledSeconds
-        for (const shadow of shadows) {
-          const at = shadowPositionAt(shadow.blob, options.field, elapsed)
-          shadow.mesh.position.set(at.x, SHADOW_Y, at.z)
-        }
+        driftTime.value = elapsed
         changed = true
       }
       if (Number.isFinite(realSeconds) && realSeconds > 0) {
-        const direction = targetVisible ? 1 : -1
-        const next = clamp01(progress + (direction * realSeconds) / WEATHER_FADE_SECONDS)
+        const directionSign = targetVisible ? 1 : -1
+        const next = clamp01(progress + (directionSign * realSeconds) / WEATHER_FADE_SECONDS)
         if (next !== progress) {
           progress = next
           applyFade()
@@ -200,8 +218,9 @@ export function createCloudShadows(options: {
         if (coverageProgress < 1) {
           coverageProgress = Math.min(1, coverageProgress + realSeconds / WEATHER_FADE_SECONDS)
           const t = coverageProgress * coverageProgress * (3 - 2 * coverageProgress)
-          coverage = coverageFrom + (coverageTo - coverageFrom) * t
-          applyCoverage()
+          coverageValue = coverageFrom + (coverageTo - coverageFrom) * t
+          // 面积倍率开方后才是每片影子的边长缩放
+          coverage.value = Math.sqrt(coverageValue)
           changed = true
         }
       }
@@ -209,7 +228,7 @@ export function createCloudShadows(options: {
       return changed
     },
     dispose(): void {
-      for (const shadow of shadows) shadow.geometry.dispose()
+      geometry.dispose()
       material.dispose()
     },
   }

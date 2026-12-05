@@ -58,16 +58,15 @@ import {
 } from '@src/game/core/season'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
 import {
-  FIRE_FLAME_TINT,
-  FIRE_GLOW,
-  campFlicker,
+  FIRE_HALO,
   createBuildingMaterials,
   createFireHaloMaterial,
   mountBuildingParts,
   mountFinishedBuilding,
-  stepSmoke,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
+import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
+import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -114,7 +113,6 @@ const NIGHT_SKY = 0x1b2433
 const NIGHT_TINT = new Color('#aeb4c5')
 const NIGHT_OUTLINE = '#46506a'
 const DAY_TINT = new Color('#ffffff')
-const DAY_FLAME = new Color('#ffffff')
 
 export interface AssetPanelOptions {
   /** 这个格子的方位角（度） */
@@ -307,8 +305,6 @@ export async function createAssetPanel(
   let villagers: MountedVillager[] = []
   /** 商队的驮驴：同样每头一副骨架，步态相位各自错开 */
   let donkeys: MountedDonkey[] = []
-  /** 这一格有没有火：光池与光晕的透明度只在有火时管 */
-  let lit = false
   /** 烟在不在冒：只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
   let smokePlaying = true
 
@@ -339,10 +335,10 @@ export async function createAssetPanel(
   }
 
   const clearContent = (): void => {
+    camp?.smoke?.material.dispose()
     camp = null
     villagers = []
     donkeys = []
-    lit = false
     fillColorAttribute = null
     fillColorNextAttribute = null
     treeBatch = null
@@ -434,7 +430,6 @@ export async function createAssetPanel(
         campHaloMaterial,
         { track: adopt },
       )
-      lit = finished.parts.glow !== undefined
       animates = true
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色
       drawTrees(group, finished.trees)
@@ -484,7 +479,6 @@ export async function createAssetPanel(
           campHaloMaterial,
           { track: adopt },
         )
-        lit = site.site.parts.glow !== undefined
         donkeys = site.donkeys.map((donkey) =>
           mountDonkey(
             group,
@@ -554,33 +548,13 @@ export async function createAssetPanel(
     }
   }
 
-  /** 每帧的动件：火焰 / 光晕明灭、烟的升腾与停 / 放、村民待机；没火就把火光件收掉 */
+  /** 每帧的动件：烟的浓淡爬升与村民待机；火苗 / 光晕的明灭在 shader 里走 */
   const animateContent = (realSeconds = 1 / 60): void => {
-    campHaloMaterial.opacity = 0
-    buildingMaterials.pool.opacity = 0
     const seconds = Number(time.value)
     villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     donkeys.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     if (camp === null) return
-    if (camp.smoke !== null) stepSmoke(camp.smoke, seconds, realSeconds, smokePlaying)
-    const flicker = campFlicker(seconds)
-    for (const flame of camp.flames) {
-      flame.scale.set(
-        1 + (flicker - 0.5) * 0.14,
-        1 + flicker * 0.24,
-        1 + (flicker - 0.5) * 0.14,
-      )
-      flame.rotation.y = seconds * 0.7
-    }
-    const glow = night ? FIRE_GLOW.night : FIRE_GLOW.day
-    for (const halo of camp.halos) {
-      halo.sprite.scale.setScalar(halo.size * (night ? 1.15 : 1) * (0.94 + flicker * 0.12))
-    }
-    if (camp.halos.length > 0) {
-      campHaloMaterial.opacity = glow.halo + flicker * (night ? 0.3 : 0.16)
-    }
-    buildingMaterials.doorGlow.opacity = night ? 0.52 + flicker * 0.1 : 0
-    if (lit) buildingMaterials.pool.opacity = glow.pool + flicker * (night ? 0.2 : 0.3)
+    if (camp.smoke !== null) stepSmoke(camp.smoke, realSeconds, smokePlaying)
   }
 
   /** 切昼夜：底色、描边与所有顶点色的冷调一起换，火光反而更亮 */
@@ -590,8 +564,9 @@ export async function createAssetPanel(
     sceneTint.value.copy(isNight ? NIGHT_TINT : DAY_TINT)
     rockMaterial.color.copy(isNight ? NIGHT_TINT : DAY_TINT)
     outlineMaterial.color.set(isNight ? NIGHT_OUTLINE : OUTLINE_COLOR)
-    buildingMaterials.flame.color.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
-    buildingMaterials.doorGlow.opacity = isNight ? 0.52 : 0
+    buildingMaterials.nightness.value = isNight ? 1 : 0
+    buildingMaterials.flameTint.value.copy(isNight ? FIRE_FLAME_TINT : DAY_FLAME)
+    campHaloMaterial.opacity = isNight ? FIRE_HALO.night : FIRE_HALO.day
     animateContent()
     render()
   }
