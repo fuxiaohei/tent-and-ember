@@ -280,11 +280,12 @@ func (r *Runtime) Tick(schedule *Schedule) (FrameSummary, *FrameError) {
 
 	flushCommands := func() *FrameError {
 		report, err := globalCommands.Flush()
-		summary.SkippedCommands += report.Skipped
 		if err != nil {
+			// TS 语义：flush 抛错时本次计数不入账（语句未完成）。
 			globalCommands.Discard()
 			return &FrameError{Kind: FrameErrorCommands, Err: err}
 		}
+		summary.SkippedCommands += report.Skipped
 		return nil
 	}
 
