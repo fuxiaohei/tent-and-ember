@@ -911,6 +911,10 @@ export function HomeView(props: HomeViewProps) {
             onToggleMusic={toggleMusic}
             onToggleSfx={toggleSfx}
           />
+          <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
+        </div>
+        <div class="home_topright">
+          <PopulationBar count={population()} experience={experience()} />
           <GoalBar
             goal={goal()}
             age={experience().age}
@@ -921,9 +925,17 @@ export function HomeView(props: HomeViewProps) {
               setOpenDock(open ? 'chronicle' : null)
             }}
           />
-          <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
+          {/* 调试栏：FPS / 三角形 / 渲染调用 + 季节天气切换，只在开发时出现 */}
+          {import.meta.env.DEV && (
+            <DebugBar
+              stats={stats()}
+              season={season()}
+              onPickSeason={pickSeason}
+              weather={weather()}
+              onPickWeather={pickWeather}
+            />
+          )}
         </div>
-        <PopulationBar count={population()} experience={experience()} />
         <HomeToolbar
           mode={mode()}
           zoom={zoom()}
@@ -978,16 +990,6 @@ export function HomeView(props: HomeViewProps) {
             />
           </Show>
         </div>
-        {/* 调试栏：FPS / 三角形 / 渲染调用 + 季节天气切换，只在开发时出现 */}
-        {import.meta.env.DEV && (
-          <DebugBar
-            stats={stats()}
-            season={season()}
-            onPickSeason={pickSeason}
-            weather={weather()}
-            onPickWeather={pickWeather}
-          />
-        )}
         <Show when={tile()}>
           {(info) => (
             <TileInfoCard

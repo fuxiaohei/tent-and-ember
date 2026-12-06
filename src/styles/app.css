@@ -66,7 +66,7 @@ button {
   cursor: grabbing;
 }
 
-/* 左上角一列：时间栏 / 目标条 / 资源栏，位置由容器排；容器本身不接鼠标，空隙照常点得到地图 */
+/* 左上角一列：时间栏 / 资源栏，位置由容器排；容器本身不接鼠标，空隙照常点得到地图 */
 .home_topleft {
   position: absolute;
   top: 16px;
@@ -78,8 +78,21 @@ button {
   pointer-events: none;
 }
 
-/* 三样自己不再定位置，z-index 保留 */
-.home_topleft > * {
+/* 右上角一列：人口栏 / 目标条 / 调试栏，右缘对齐 */
+.home_topright {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+  pointer-events: none;
+}
+
+/* 两列的孩子自己不再定位置，z-index 保留 */
+.home_topleft > *,
+.home_topright > * {
   position: relative;
   pointer-events: auto;
 }
@@ -260,11 +273,11 @@ button {
   white-space: nowrap;
 }
 
-/* 镇志面板挂在按钮正下方 */
+/* 镇志面板挂在按钮正下方，右缘与按钮对齐 */
 .home_goal-popups {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
   z-index: 2;
 }
 
@@ -273,7 +286,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 520px;
+  width: 720px;
   max-height: 400px;
   padding: 12px 14px;
   overflow-y: auto;
@@ -440,11 +453,8 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* 右上角调试栏：FPS / 三角形 / drawcall；人口栏在它正上方 */
+/* 右上角一列的调试栏：FPS / 三角形 / drawcall；人口栏与目标条在它上方 */
 .home_debug {
-  position: absolute;
-  top: 72px;
-  right: 16px;
   z-index: var(--z-dock);
   display: flex;
   align-items: center;
@@ -465,11 +475,8 @@ button {
   gap: 6px;
 }
 
-/* 调试栏上方的人口栏：人口 / 工作，与资源栏同款卡片 */
+/* 右上角一列最上面的人口栏：人口 / 工作，与资源栏同款卡片 */
 .home_pop {
-  position: absolute;
-  top: 16px;
-  right: 16px;
   z-index: var(--z-hud);
   display: flex;
   align-items: center;
@@ -512,19 +519,23 @@ button {
   text-align: left;
 }
 
-/* 窗口放不进「时间栏 + 人口栏」一行（最长约 1029px）：人口栏挪到第二行右侧 */
+/* 窗口放不进「时间栏 + 人口栏」一行（最长约 1029px）：右列整体挪到第二行 */
 @media (max-width: 1040px) {
-  .home_pop {
+  .home_topright {
     top: 72px;
-  }
-  .home_debug {
-    top: 220px;
   }
   .home_goal {
     max-width: 360px;
   }
   .home_goal-text {
     white-space: normal;
+  }
+}
+
+/* 资源栏与人口栏也放不进一行（最长约 891px）：右列落到资源栏下面 */
+@media (max-width: 900px) {
+  .home_topright {
+    top: 164px;
   }
 }
 
