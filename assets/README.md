@@ -25,7 +25,7 @@ P0.5 实证的通路），不走 `resources/`。
 - **文件名**：小写字母、数字、连字符（kebab-case），扩展名小写：`lumber-camp.glb`、`rain.wav`。
   变体用后缀区分：`theme-day.wav` / `theme-night.wav`。
 - **运行时目录按类型**：
-  - `resources/models/`——烘焙 glb（P3，含 `resources/manifest.json`，schema 见 ADR-002）；
+  - `resources/models/`——烘焙 glb + 按 kind 分文件的索引 JSON（P3.1 起 `building.json`，schema 见 ADR-002）；
   - `resources/audio/`——WAV + loop/gain 元数据（P6，计划 §7.3）；
   - `resources/l10n/`——文案，文件名 = BCP 47 locale（`en.yaml`、`zh-Hans.yaml`），
     key 用点分模块前缀（`build.lumber.name`，计划 §7.4）。

@@ -6,7 +6,7 @@
 **这里只放烘焙/拷贝产物，手改会被覆盖**——源头在仓库根 `assets/`，约定与命名见
 [assets/README.md](../../../assets/README.md)（P1.4）。
 
-- `models/`——烘焙 glb + `manifest.json`（P3，ADR-002）；
+- `models/`——烘焙 glb + 索引 JSON（P3.1 起 `building.json`；是否再汇总一份 `manifest.json` 由 P3.5 加载器定）；
 - `audio/`——WAV + loop/gain 元数据（P6，计划 §7.3）；
 - `l10n/`——文案 YAML（P5，计划 §7.4）。
 
