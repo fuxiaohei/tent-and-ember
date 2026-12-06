@@ -17,6 +17,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         assets: fileURLToPath(new URL('./assets.html', import.meta.url)),
+        bench: fileURLToPath(new URL('./bench.html', import.meta.url)),
       },
       output: {
         // 两个大依赖各自单独一块

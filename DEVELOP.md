@@ -13,7 +13,7 @@ npm run preview
 npm run params     # 重新导出参数表与世界生成的黄金值
 ```
 
-验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`。
+验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`，压测页是 `/bench.html`。
 CI（`.github/workflows/ci.yml`）在 push（`main` / `dev`）与 PR 上依次跑 `lint` / `typecheck` / `test` / `build`。
 
 ## 目录
@@ -32,6 +32,7 @@ src/
 │                               建造坞 / 小镇坞 / 建造进度 / 地块卡 / 村民头像 /
 │                               天气选择 / 作物选择 / 读档弹窗
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
+├── pages/bench/                压测页：BenchView / 样式与入口
 └── game/
     ├── core/hex/               六边形地图：coords / grid / mapShape / tiles / coverage / reach /
     │                           roads / harvest / caravanPost / props / trees / rocks / fish /
@@ -53,7 +54,7 @@ src/
     │   │                       caravanModel / donkeyModel / donkeyLoad
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
-    │   ├── 场景与相机          hexGridScene / assetScene / cameraRig
+    │   ├── 场景与相机          hexGridScene / assetScene / benchScene / cameraRig
     │   ├── 场景分层            sceneGround / sceneProps / sceneSites / sceneFields /
     │   │                       sceneVillagers / scenePlacement / sceneWeather
     │   ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial /
@@ -70,6 +71,7 @@ src/
         saveFile.ts             存档文件：JSON 导出下载与本地载入
 
 assets.html                     素材页入口
+bench.html                      压测页入口
 public/                         favicon、字体（Baloo 2，OFL）与启动页背景图
 test/                           按 src 分层；跨层守卫（layers / params / golden / strings / driver）
                                 与 ECS 在根目录，世界夹具在 world/harness.ts
@@ -90,6 +92,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
 - 素材页（`assets.html`）收地面样张、建筑、田地、村民与图标墙；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。侧栏最后的 Icons 底下按用途分四档（`asset=icons-<档>`：一般 / 资源 / 建筑 / 科技），选中一档右侧整块换成那一档的图标墙；分桶表在 `ui/iconCatalog.ts`，要覆盖 `ui/icons.tsx` 的全部导出。建筑那一档先摆 `ui/buildMarks.tsx` 的建筑图标（与建造菜单同一份：色块 + 深一档描边），再摆工地阶段图标。
+- 压测页（`bench.html`）：三角形模式铺一张填满视口的细分面片（1 个 draw call），draw call 模式铺一屏方块（每个 12 个三角形）；逐档加量，每档采样 1.2s，低于 58fps 即停，再在末两档间二分两轮。混合页签拿这两条上限配 6 组（25 / 50 / 75 / 100% 同时吃满，加几何流、调用流各一条单边拉满），场景 = 地面 30% 三角形 + 4 组实例 40% + 独立网格 30% + 2 层透明叠加，每组 1.2s 给稳 / 吃紧 / 掉帧；上限记在 localStorage（`tiny-town/bench-limits`）。读数只对当前画布尺寸与像素比有效，页面会显示这两项；场景在 `render/benchScene.ts`，扫描与评估在 `pages/bench/BenchView.tsx`。
 - `ecs/` 目前只用到资源 / 服务 / 调度；实体 / 查询 / 命令 / 标签 / 事件没有调用方。
 
 ## 常见改动
