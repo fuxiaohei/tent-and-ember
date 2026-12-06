@@ -13,5 +13,7 @@ export function createShadowMaterial(color: string, opacity: number): MeshBasicM
     opacity,
     depthWrite: false,
     side: DoubleSide,
+    // 贴地圆盘：透明双面默认分两遍画，背面那遍一个像素都落不上，单遍即可
+    forceSinglePass: true,
   })
 }

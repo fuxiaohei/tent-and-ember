@@ -116,6 +116,8 @@ export function createCloudShadows(options: {
     // 抬高平面（原来的 y = 4）会因 35° 视角把影子投到地块外，边缘被遮罩裁成锯齿。
     depthTest: false,
     side: DoubleSide,
+    // 贴地平面：背面那遍画不出像素，单遍即可
+    forceSinglePass: true,
   })
 
   // 漂移与绕回：沿方向匀速，出界从对面绕回（`cloudLayout` 把「地块 + 边距」算成漂移范围）

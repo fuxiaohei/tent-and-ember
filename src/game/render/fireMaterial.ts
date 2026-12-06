@@ -106,6 +106,8 @@ export function createFlameMaterial(
     depthWrite: false,
     side: DoubleSide,
     dithering: true,
+    // 加色混合与三角形顺序无关：透明双面不必分两遍画
+    forceSinglePass: true,
   })
   const height = attribute('flameH', 'float')
   const core = attribute('flameCore', 'float')
@@ -143,6 +145,7 @@ export function createPoolMaterial(time: SceneClock, night: FireNight): MeshBasi
     blending: AdditiveBlending,
     side: DoubleSide,
     dithering: true,
+    forceSinglePass: true,
   })
   const vertex = attribute('color', 'vec4')
   const flicker = fireFlicker(time, firePhase())
@@ -171,6 +174,7 @@ export function createDoorGlowMaterial(
     blending: AdditiveBlending,
     side: DoubleSide,
     dithering: true,
+    forceSinglePass: true,
   })
   const flicker = fireFlicker(time, firePhase())
   material.colorNode = attribute('color', 'vec3')

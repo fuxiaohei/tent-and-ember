@@ -313,9 +313,10 @@ export async function createHexGridScene(
   /** 选中格：覆盖范围跟着它走 */
   let selectedCoord: TileCoord | null = null
 
-  // —— 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call ——
+  // —— 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各一个 draw call ——
   const {
-    drawTrees,
+    drawYardTrees,
+    dropYardTrees,
     setTrees,
     setRocks,
     treeBatches,
@@ -366,8 +367,8 @@ export async function createHexGridScene(
     scene,
     sceneTime,
     sceneTint,
-    drawTrees,
-    treeBatches,
+    drawYardTrees,
+    dropYardTrees,
   })
 
   // —— 莓果田：一格一床，茬口变了重建 ——

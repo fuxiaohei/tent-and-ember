@@ -1,5 +1,5 @@
 /**
- * 树与石头：世界给位置，这里批量合成；整片林子 / 整片石滩各一个 draw call。
+ * 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各占一两个 draw call。
  */
 import {
   BufferGeometry,
@@ -8,7 +8,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   type Material,
-  type Object3D,
   type Scene,
 } from 'three/webgpu'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
@@ -37,8 +36,12 @@ import {
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import type { TreeItem } from '@src/game/models/types'
 
-/** 建好的几何报到哪儿：整片林子报到场景级，营地边的树报到那座工地（拆工地一起释放） */
-export type Adopt = <T extends BufferGeometry>(geometry: T) => T
+/** 院子里的一批树：整场一块，换季名单里也记着 */
+export interface YardTrees {
+  readonly batch: TreeBatch
+  readonly body: Mesh
+  readonly shadow: Mesh
+}
 
 export interface PropLayerDeps {
   readonly scene: Scene
@@ -51,7 +54,10 @@ export interface PropLayerDeps {
 }
 
 export interface PropLayer {
-  drawTrees(trees: readonly TreeItem[], parent: Object3D, adopt: Adopt): TreeBatch
+  /** 院子里的树：点位已是世界坐标，合成一批挂到场景（进 treeBatches，跟着换季） */
+  drawYardTrees(trees: readonly TreeItem[]): YardTrees
+  /** 拆掉上一批：场景里摘掉、几何放掉、换季名单里摘掉 */
+  dropYardTrees(yard: YardTrees): void
   /** 世界的整片林子换一份：先放掉旧的，再按新列表重画 */
   setTrees(trees: readonly TreeItem[]): void
   /** 世界的整片石头换一份：采石场采完一格要重画一次 */
@@ -92,7 +98,6 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   /** 一批树的两张 Mesh：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
   const treeMeshesOf = (
     trees: readonly TreeItem[],
-    adopt: Adopt,
   ): { readonly batch: TreeBatch; readonly body: Mesh; readonly shadow: Mesh } => {
     const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season()])
     const shadows = new BufferGeometry().setAttribute(
@@ -101,22 +106,24 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     )
     return {
       batch,
-      body: new Mesh(adopt(batch.geometry), treeMaterial),
-      shadow: new Mesh(adopt(shadows), treeShadowMaterial),
+      body: new Mesh(batch.geometry, treeMaterial),
+      shadow: new Mesh(shadows, treeShadowMaterial),
     }
   }
 
-  /** 画一批树：本体与阴影挂到给定的父节点下 */
-  const drawTrees = (
-    trees: readonly TreeItem[],
-    parent: Object3D,
-    adopt: Adopt,
-  ): TreeBatch => {
-    const { batch, body, shadow } = treeMeshesOf(trees, adopt)
-    parent.add(body)
-    parent.add(shadow)
+  const drawYardTrees = (trees: readonly TreeItem[]): YardTrees => {
+    const { batch, body, shadow } = treeMeshesOf(trees)
+    scene.add(body, shadow)
     treeBatches.push(batch)
-    return batch
+    return { batch, body, shadow }
+  }
+
+  const dropYardTrees = (yard: YardTrees): void => {
+    scene.remove(yard.body, yard.shadow)
+    yard.body.geometry.dispose()
+    yard.shadow.geometry.dispose()
+    const at = treeBatches.indexOf(yard.batch)
+    if (at >= 0) treeBatches.splice(at, 1)
   }
 
   /** 世界的整片林子单独记一组：采完一格要整批重画，旧几何在这里就放掉，不累积到场景释放 */
@@ -137,7 +144,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   const setTrees = (trees: readonly TreeItem[]): void => {
     clearWorldTrees()
     if (trees.length === 0) return
-    const { batch, body, shadow } = treeMeshesOf(trees, (geometry) => geometry)
+    const { batch, body, shadow } = treeMeshesOf(trees)
     scene.add(body)
     scene.add(shadow)
     worldTreeMeshes.push(body, shadow)
@@ -185,7 +192,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   setRocks(props.rocks)
 
   return {
-    drawTrees,
+    drawYardTrees,
+    dropYardTrees,
     setTrees,
     setRocks,
     treeBatches,

@@ -51,6 +51,8 @@ export function createSmokeMaterial(
     depthWrite: false,
     side: DoubleSide,
     dithering: true,
+    // 烟是半透明体积：双面分两遍只改三角形叠放顺序，单遍省一次 draw
+    forceSinglePass: true,
   })
   const smokeT = attribute('smokeT', 'float')
   // 一团一轮：t 从 0 冒头到 1 散掉，团与团相位错开接成一条不断的烟

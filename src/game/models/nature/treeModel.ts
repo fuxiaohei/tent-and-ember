@@ -16,6 +16,28 @@ import { pushShadowDisc } from '@src/game/models/kit/shadow'
 import type { Vec3 } from '@src/game/models/kit/geometry'
 import type { TreeItem } from '@src/game/models/types'
 
+/**
+ * 把工地局部坐标的树点摆到世界：位置与树干倾斜绕格子中心转 `yaw`，朝向加上同一条转角。
+ * 院子里的树按世界坐标合成一批，几何就不用逐座克隆。
+ */
+export function worldTreesOf(
+  items: readonly TreeItem[],
+  x: number,
+  z: number,
+  yaw: number,
+): TreeItem[] {
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  return items.map((tree) => ({
+    ...tree,
+    x: x + tree.x * cos - tree.z * sin,
+    z: z + tree.x * sin + tree.z * cos,
+    yaw: tree.yaw + yaw,
+    bendX: tree.bendX * cos - tree.bendZ * sin,
+    bendZ: tree.bendX * sin + tree.bendZ * cos,
+  }))
+}
+
 /** 树冠色阶数量：密林偏深、疏林偏浅 */
 export const TREE_TIER_COUNT = 5
 

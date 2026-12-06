@@ -10,15 +10,18 @@
 import {
   BufferGeometry,
   Matrix4,
-  Mesh,
   Vector3,
   type Float32BufferAttribute,
   type Material,
   type Scene,
 } from 'three/webgpu'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { FinishedBuilding } from '@src/game/models/types'
 import type { BuildingMaterials } from '@src/game/render/buildingMount'
+import {
+  createMergedChannels,
+  placementMatrix,
+  placedGeometry,
+} from '@src/game/render/mergedMesh'
 
 export interface BatchPlacement {
   readonly finished: FinishedBuilding
@@ -35,32 +38,11 @@ export interface BuildingBatch {
   dispose(): void
 }
 
-/** 一个材质通道：一件的几何（已摆到世界里），没有就空数组 */
-interface Channel {
-  readonly name: string
-  readonly material: Material
-  /** 有内容才建；空通道不占场景、不算 draw call */
-  mesh: Mesh | null
-  pieces(placement: BatchPlacement, matrix: Matrix4): BufferGeometry[]
-}
-
-/** 摆到世界里的一份几何：克隆后套上矩阵，原几何（多实例共享）不动 */
-function transformed(geometry: BufferGeometry, matrix: Matrix4): BufferGeometry {
-  const piece = geometry.clone()
-  piece.applyMatrix4(matrix)
-  return piece
-}
-
-/** 一座在场景里的姿态：先站到格心，再绕 y 转 */
-function placementMatrix(x: number, z: number, yaw: number): Matrix4 {
-  return new Matrix4().makeRotationY(yaw).setPosition(x, 0, z)
-}
-
 /** 火苗几何以火根为原点：位置叠上 `flameAt`，缩放原点（`flameBase`）写成它在世界里的落点 */
-function flamePiece(finished: FinishedBuilding, matrix: Matrix4): BufferGeometry[] {
+function flamePieces(finished: FinishedBuilding, matrix: Matrix4): BufferGeometry[] {
   const { flame, flameAt } = finished.parts
   if (flame === undefined || flameAt === undefined) return []
-  const piece = transformed(
+  const piece = placedGeometry(
     flame,
     matrix.clone().multiply(new Matrix4().makeTranslation(flameAt.x, flameAt.y, flameAt.z)),
   )
@@ -72,99 +54,51 @@ function flamePiece(finished: FinishedBuilding, matrix: Matrix4): BufferGeometry
   return [piece]
 }
 
+/** 旗：几何以旗杆为原点，先套旗自己的转角与杆位，再跟建筑一起摆到格上 */
+function flagPieces(finished: FinishedBuilding, matrix: Matrix4): BufferGeometry[] {
+  return finished.flags.map((one) =>
+    placedGeometry(
+      one.geometry,
+      matrix
+        .clone()
+        .multiply(new Matrix4().makeRotationY(one.yaw).setPosition(one.anchor.x, 0, one.anchor.z)),
+    ),
+  )
+}
+
 export function createBuildingBatch(
   scene: Scene,
   materials: BuildingMaterials,
   flagMaterial: Material,
 ): BuildingBatch {
-  const channels: Channel[] = [
-    {
-      name: 'batch-body',
-      material: materials.body,
-      mesh: null,
-      pieces: (placement, matrix) => [transformed(placement.finished.parts.body, matrix)],
-    },
-    {
-      name: 'batch-shadow',
-      material: materials.shadow,
-      mesh: null,
-      pieces: (placement, matrix) => [transformed(placement.finished.parts.shadow, matrix)],
-    },
-    {
-      name: 'batch-door-glow',
-      material: materials.doorGlow,
-      mesh: null,
-      pieces: (placement, matrix) => {
-        const geometry = placement.finished.parts.doorGlow
-        return geometry === undefined ? [] : [transformed(geometry, matrix)]
-      },
-    },
-    {
-      name: 'batch-flame',
-      material: materials.flame,
-      mesh: null,
-      pieces: (placement, matrix) => flamePiece(placement.finished, matrix),
-    },
-    {
-      name: 'batch-pool',
-      material: materials.pool,
-      mesh: null,
-      pieces: (placement, matrix) => {
-        const geometry = placement.finished.parts.glow
-        return geometry === undefined ? [] : [transformed(geometry, matrix)]
-      },
-    },
-    {
-      name: 'batch-flag',
-      material: flagMaterial,
-      mesh: null,
-      pieces: (placement, matrix) =>
-        placement.finished.flags.map((one) =>
-          transformed(
-            one.geometry,
-            matrix
-              .clone()
-              .multiply(
-                new Matrix4().makeRotationY(one.yaw).setPosition(one.anchor.x, 0, one.anchor.z),
-              ),
-          ),
-        ),
-    },
-  ]
-
+  const channels = createMergedChannels(scene)
   let drawCalls = 0
 
   const rebuild = (placements: readonly BatchPlacement[]): void => {
-    let calls = 0
-    for (const channel of channels) {
-      const pieces: BufferGeometry[] = []
-      for (const placement of placements) {
-        pieces.push(
-          ...channel.pieces(placement, placementMatrix(placement.x, placement.z, placement.yaw)),
-        )
-      }
-      // 上一轮的那块整块换掉
-      if (channel.mesh !== null) {
-        scene.remove(channel.mesh)
-        channel.mesh.geometry.dispose()
-        channel.mesh = null
-      }
-      if (pieces.length === 0) continue
-      const merged = mergeGeometries(pieces, false)
-      for (const piece of pieces) piece.dispose()
-      if (merged === null) throw new Error(`building batch: ${channel.name} 属性不一致`)
-      if (merged.getAttribute('position').count === 0) {
-        merged.dispose()
-        continue
-      }
-      merged.name = channel.name
-      const mesh = new Mesh(merged, channel.material)
-      mesh.name = channel.name
-      scene.add(mesh)
-      channel.mesh = mesh
-      calls += 1
+    const body: BufferGeometry[] = []
+    const shadow: BufferGeometry[] = []
+    const doorGlow: BufferGeometry[] = []
+    const flame: BufferGeometry[] = []
+    const pool: BufferGeometry[] = []
+    const flag: BufferGeometry[] = []
+    for (const placement of placements) {
+      const matrix = placementMatrix(placement.x, placement.z, placement.yaw)
+      const parts = placement.finished.parts
+      body.push(placedGeometry(parts.body, matrix))
+      shadow.push(placedGeometry(parts.shadow, matrix))
+      if (parts.doorGlow !== undefined) doorGlow.push(placedGeometry(parts.doorGlow, matrix))
+      flame.push(...flamePieces(placement.finished, matrix))
+      if (parts.glow !== undefined) pool.push(placedGeometry(parts.glow, matrix))
+      flag.push(...flagPieces(placement.finished, matrix))
     }
-    drawCalls = calls
+    drawCalls = channels.rebuild([
+      { name: 'batch-body', material: materials.body, pieces: body },
+      { name: 'batch-shadow', material: materials.shadow, pieces: shadow },
+      { name: 'batch-door-glow', material: materials.doorGlow, pieces: doorGlow },
+      { name: 'batch-flame', material: materials.flame, pieces: flame },
+      { name: 'batch-pool', material: materials.pool, pieces: pool },
+      { name: 'batch-flag', material: flagMaterial, pieces: flag },
+    ])
   }
 
   return {
@@ -173,12 +107,7 @@ export function createBuildingBatch(
       return drawCalls
     },
     dispose(): void {
-      for (const channel of channels) {
-        if (channel.mesh === null) continue
-        scene.remove(channel.mesh)
-        channel.mesh.geometry.dispose()
-        channel.mesh = null
-      }
+      channels.dispose()
       drawCalls = 0
     },
   }

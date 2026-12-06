@@ -3,7 +3,6 @@
  * 夜里的火苗色与火堆明灭也住这一层。
  */
 import {
-  BufferGeometry,
   Group,
   Vector3,
   type Object3D,
@@ -36,9 +35,10 @@ import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import type { SiteOnIsland } from '@src/game/render/hexGridScene'
-import type { PropLayer } from '@src/game/render/sceneProps'
+import type { YardTrees } from '@src/game/render/sceneProps'
 import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
-import type { TreeBatch } from '@src/game/models/nature/treeModel'
+import { worldTreesOf } from '@src/game/models/nature/treeModel'
+import type { TreeItem } from '@src/game/models/types'
 
 /** 建造中抖动：摆幅（弧度）/ y 弹跳 / 两个频率错开一点；相位按格子 + 建筑定值 */
 const SHAKE_ROT = 0.018
@@ -72,17 +72,14 @@ export interface SiteLayerDeps {
   readonly scene: Scene
   readonly sceneTime: SceneClock
   readonly sceneTint: SceneTint
-  readonly drawTrees: PropLayer['drawTrees']
-  readonly treeBatches: TreeBatch[]
+  readonly drawYardTrees: (trees: readonly TreeItem[]) => YardTrees
+  readonly dropYardTrees: (yard: YardTrees) => void
 }
 
 export interface SiteMount {
   readonly group: Group
-  readonly geometries: BufferGeometry[]
   readonly building: BuildingId
   readonly stage: SiteStage
-  /** 栏内那几棵树：拆工地时要从换季名单里摘掉 */
-  trees: TreeBatch | null
   /** 烟：烧鱼堆那串；停 / 放看 `smokePlaying` */
   readonly smoke: MountedSmoke | null
   /** 烟在不在冒：生产暂停就停烟，重新开工再冒 */
@@ -108,7 +105,7 @@ export interface SiteLayer {
 }
 
 export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
-  const { scene, sceneTime, sceneTint, drawTrees, treeBatches } = deps
+  const { scene, sceneTime, sceneTint, drawYardTrees, dropYardTrees } = deps
 
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
@@ -155,23 +152,47 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   const batch = createBuildingBatch(scene, buildingMaterials, campFlagMaterial)
   /** 合批内容过期：工地增删 / 完工并入后置脏，一帧里只重建一次 */
   let batchDirty = false
+  /** 院子里的树：整场一批，工地增删后跟着重建 */
+  let yardTrees: YardTrees | null = null
+  let yardDirty = false
 
-  /** 把已并入的建成建筑按当前名单重建一遍；真重建了返回 true（场景要重画） */
-  const flushBatch = (): boolean => {
-    if (!batchDirty) return false
-    batchDirty = false
-    const placements: BatchPlacement[] = []
+  /** 整场院树合成一批：点位摆到世界，拆掉上一批再挂新的一批（换季名单跟着换） */
+  const rebuildYardTrees = (): void => {
+    const items: TreeItem[] = []
     for (const view of siteViews.values()) {
-      if (!view.batched) continue
+      if (view.stage !== 'finished') continue
       const at = view.group.position
-      placements.push({
-        finished: finishedOf(view.building),
-        x: at.x,
-        z: at.z,
-        yaw: view.group.rotation.y,
-      })
+      items.push(...worldTreesOf(finishedOf(view.building).trees, at.x, at.z, view.group.rotation.y))
     }
-    batch.rebuild(placements)
+    if (yardTrees !== null) {
+      dropYardTrees(yardTrees)
+      yardTrees = null
+    }
+    if (items.length > 0) yardTrees = drawYardTrees(items)
+  }
+
+  /** 把建筑合批与院树按当前名单重建一遍；真重建了返回 true（场景要重画） */
+  const flushBatch = (): boolean => {
+    if (!batchDirty && !yardDirty) return false
+    if (batchDirty) {
+      batchDirty = false
+      const placements: BatchPlacement[] = []
+      for (const view of siteViews.values()) {
+        if (!view.batched) continue
+        const at = view.group.position
+        placements.push({
+          finished: finishedOf(view.building),
+          x: at.x,
+          z: at.z,
+          yaw: view.group.rotation.y,
+        })
+      }
+      batch.rebuild(placements)
+    }
+    if (yardDirty) {
+      yardDirty = false
+      rebuildYardTrees()
+    }
     return true
   }
 
@@ -179,13 +200,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const view = siteViews.get(key)
     if (view === undefined) return
     scene.remove(view.group)
-    for (const geometry of view.geometries) geometry.dispose()
     view.smoke?.material.dispose()
-    if (view.trees !== null) {
-      const at = treeBatches.indexOf(view.trees)
-      if (at >= 0) treeBatches.splice(at, 1)
-    }
     if (view.batched) batchDirty = true
+    if (view.stage === 'finished') yardDirty = true
     siteViews.delete(key)
   }
 
@@ -201,14 +218,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       site.annex === undefined
         ? facingYaw(facingAt(site.coord, site.building))
         : annexYawAt(site.coord, site.annex)
-    const geometries: BufferGeometry[] = []
-    let treeEntry: TreeBatch | null = null
     let smoke: MountedSmoke | null = null
     const pieces: Object3D[] = []
-    const track = <T extends BufferGeometry>(geometry: T): T => {
-      geometries.push(geometry)
-      return geometry
-    }
     if (site.stage === 'finished') {
       const finished = finishedOf(site.building)
       if (popping) {
@@ -224,8 +235,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         smoke = mountFinishedAnchor(group, finished, buildingMaterials).smoke
         batchDirty = true
       }
-      // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
-      treeEntry = finished.trees.length > 0 ? drawTrees(finished.trees, group, track) : null
+      yardDirty = true
     } else if (site.stage === 'construction') {
       mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
@@ -234,10 +244,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     scene.add(group)
     const view: SiteMount = {
       group,
-      geometries,
       building: site.building,
       stage: site.stage,
-      trees: treeEntry,
       smoke,
       smokePlaying: !site.paused,
       shakePhase:
@@ -340,6 +348,10 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     dispose(): void {
       effects.dispose()
       batch.dispose()
+      if (yardTrees !== null) {
+        dropYardTrees(yardTrees)
+        yardTrees = null
+      }
       for (const key of [...siteViews.keys()]) dropSite(key)
       for (const building of sharedFinished.values()) {
         disposeBuildingParts(building.parts)
