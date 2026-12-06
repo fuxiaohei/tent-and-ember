@@ -28,12 +28,13 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-// —— 路径：生成器住在 tiny-town-go/scripts/，TS 参考仓是上三级的 tiny-town（只读） ——
+// —— 路径：生成器住在 tiny-town-go/scripts/，TS 参考实现是上两级的 ../tiny-town（0.2.16
+// tag 冻结拷贝，只读；不再追 live 仓的更新） ——
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '..')
 const TS_ROOT = process.env.TINY_TOWN_TS_ROOT
   ? resolve(process.env.TINY_TOWN_TS_ROOT)
-  : resolve(SCRIPT_DIR, '..', '..', '..', 'tiny-town')
+  : resolve(SCRIPT_DIR, '..', '..', 'tiny-town')
 const OUT_DIR = process.argv[2] ? resolve(process.argv[2]) : join(REPO_ROOT, 'testdata', 'golden', 'traces')
 
 if (!existsSync(join(TS_ROOT, 'package.json'))) {
