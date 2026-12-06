@@ -350,11 +350,9 @@ export const zhCN = {
   },
 
   villager: {
-    livesAt: (building: string) => `住在 ${building}`,
-    worksAt: (building: string) => `在 ${building} 干活`,
+    livesAt: '住在',
+    worksAt: '工作',
     idle: '闲着',
-    showHome: '看住处',
-    showWork: '看工地',
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */

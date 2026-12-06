@@ -484,16 +484,12 @@ export const en = {
 
   /** 村民名片 */
   villager: {
-    /** 住处行，如 "Lives at Base camp" */
-    livesAt: (building: string) => `Lives at ${building}`,
-    /** 工作行，如 "Works at Lumber camp" */
-    worksAt: (building: string) => `Works at ${building}`,
+    /** 住处行的键名，右侧是建筑名（可点） */
+    livesAt: 'Lives at',
+    /** 工作行的键名，右侧是建筑名（可点） */
+    worksAt: 'Works at',
     /** 工作行：没活干 */
     idle: 'Idle',
-    /** 跳到住处那一格 */
-    showHome: 'Home',
-    /** 跳到工地那一格 */
-    showWork: 'Workplace',
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */
