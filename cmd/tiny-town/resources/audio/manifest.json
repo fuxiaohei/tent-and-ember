@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "generator": "tools/bake-audio/bake.mjs",
+  "source": {
+    "game": "tiny-town",
+    "tag": "v0.2.16",
+    "commit": "c77e189886ce4dd40bc57715711c692b8bb03525"
+  },
+  "format": {
+    "container": "wav",
+    "codec": "pcm_s16le",
+    "sampleRate": 44100
+  },
+  "gain": "每个文件 gain:1.0 播放即复现 TS 参考混音（music 0.32×0.9 / sfx 0.85×0.9 的总线增益已烘进 WAV）；kind 决定走哪条音量总线（music/sfx），用户音量乘在 gain 之上。",
+  "loop": "music 文件 loop={startFrames,endFrames} 为整文件循环（半开区间 [start,end)），WAV 内嵌 smpl 循环点（RIFF 约定 dwEnd 含尾帧）；sfx 为单发（loop=null）。",
+  "chain": "engine.ts（v0.2.16 冻结）总线链逐节复刻：dry→bus→master(0.9)→lowpass(8k)→compressor(−10dB/4:1)；wet→send(0.32)→convolver(季节混响秒数)→return(0.45)→highpass(250)→lowpass(4500)→master。",
+  "sounds": [
+    {
+      "name": "music.spring",
+      "file": "music.spring.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 1840640,
+      "durationSeconds": 41.737868,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 1840640
+      },
+      "gain": 1,
+      "peak": 0.217914,
+      "rms": 0.05663,
+      "seam": {
+        "maxAbs": 0.003156006336212158,
+        "rms": 0.000005041000006005117,
+        "dbfs": -50.01724267085429,
+        "wrapHead6s": 4.470348358154297e-8,
+        "wrapTail6s": 0.0023763817735016346
+      },
+      "score": {
+        "season": "spring",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 92,
+        "loopBars": 16,
+        "windowBarStart": 8,
+        "pieceBars": 64,
+        "reverbSeconds": 1.8,
+        "loopFrames": 1840640,
+        "loopFramesIdeal": 1840695.652173913,
+        "quantumAligned": 128
+      },
+      "bytes": 7362560,
+      "sha256": "e84080d6e0ddb76599e4d668b6211d845f580572761d1acfb4eb66010c0c03de"
+    },
+    {
+      "name": "music.summer",
+      "file": "music.summer.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 1512064,
+      "durationSeconds": 34.287166,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 1512064
+      },
+      "gain": 1,
+      "peak": 0.310377,
+      "rms": 0.048289,
+      "seam": {
+        "maxAbs": 0.017018456012010574,
+        "rms": 0.0007826143713233021,
+        "dbfs": -35.38159687078703,
+        "wrapHead6s": 5.960464477539063e-8,
+        "wrapTail6s": 0.0090889633866027
+      },
+      "score": {
+        "season": "summer",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 112,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 1.8,
+        "loopFrames": 1512064,
+        "loopFramesIdeal": 1512000,
+        "quantumAligned": 128
+      },
+      "bytes": 6048256,
+      "sha256": "cc0821746a6676b1d6bffedc664c9d5486d9359555aa131e9476462a49195df8"
+    },
+    {
+      "name": "music.autumn",
+      "file": "music.autumn.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 2228224,
+      "durationSeconds": 50.526621,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 2228224
+      },
+      "gain": 1,
+      "peak": 0.216861,
+      "rms": 0.039404,
+      "seam": {
+        "maxAbs": 5.960464477539063e-8,
+        "rms": 3.289157534484966e-9,
+        "dbfs": -144.49439791871097,
+        "wrapHead6s": 4.470348358154297e-8,
+        "wrapTail6s": 4.470348358154297e-8
+      },
+      "score": {
+        "season": "autumn",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 76,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 2.2,
+        "loopFrames": 2228224,
+        "loopFramesIdeal": 2228210.5263157897,
+        "quantumAligned": 128
+      },
+      "bytes": 8912896,
+      "sha256": "3d7bba4c0ec710f312cdc2b4d6e58c84f1a5ea9ce9828b81200743a511c20081"
+    },
+    {
+      "name": "music.winter",
+      "file": "music.winter.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 2646016,
+      "durationSeconds": 60.000363,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 2646016
+      },
+      "gain": 1,
+      "peak": 0.244057,
+      "rms": 0.046942,
+      "seam": {
+        "maxAbs": 5.960464477539063e-8,
+        "rms": 4.420375276179082e-9,
+        "dbfs": -144.49439791871097,
+        "wrapHead6s": 4.470348358154297e-8,
+        "wrapTail6s": 2.9802322387695312e-8
+      },
+      "score": {
+        "season": "winter",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 64,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 2.8,
+        "loopFrames": 2646016,
+        "loopFramesIdeal": 2646000,
+        "quantumAligned": 128
+      },
+      "bytes": 10584064,
+      "sha256": "c5c87bee7a8a107994d7eeb17d9ddf44affc4d92a44a78aead73289ee54455cf"
+    },
+    {
+      "name": "sfx.notice-warn",
+      "file": "sfx.notice-warn.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 13143,
+      "durationSeconds": 0.298027,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.129925,
+      "rms": 0.024676,
+      "score": {
+        "cue": "notice-warn",
+        "noteCount": 3
+      },
+      "bytes": 26286,
+      "sha256": "e81a68990b5989b79b010938a6f8f0cc2e1f5a317a0851c844cc772e1186a48e"
+    },
+    {
+      "name": "sfx.notice-bad",
+      "file": "sfx.notice-bad.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 26899,
+      "durationSeconds": 0.609955,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.168009,
+      "rms": 0.060308,
+      "score": {
+        "cue": "notice-bad",
+        "noteCount": 4
+      },
+      "bytes": 53798,
+      "sha256": "ea67230a32bc7ea39d7be87e7664e21b60fa530963c41f906261f40267d93cfa"
+    },
+    {
+      "name": "sfx.toast",
+      "file": "sfx.toast.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 27480,
+      "durationSeconds": 0.623129,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.102273,
+      "rms": 0.032636,
+      "score": {
+        "cue": "toast",
+        "noteCount": 3
+      },
+      "bytes": 54960,
+      "sha256": "f92779b835688987ad39917ae1b58c0ed9e3f29d14df8eb20675db266bb3902d"
+    },
+    {
+      "name": "sfx.select.base-camp",
+      "file": "sfx.select.base-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22186,
+      "durationSeconds": 0.503084,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.138644,
+      "rms": 0.031432,
+      "score": {
+        "cue": "select:base-camp",
+        "noteCount": 3
+      },
+      "bytes": 44372,
+      "sha256": "e10ff1376644895e15bfecc0f7d7000dd744a3ad4c416023d3585c287d065f00"
+    },
+    {
+      "name": "sfx.select.grand-camp",
+      "file": "sfx.select.grand-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22113,
+      "durationSeconds": 0.501429,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.125099,
+      "rms": 0.03174,
+      "score": {
+        "cue": "select:grand-camp",
+        "noteCount": 3
+      },
+      "bytes": 44226,
+      "sha256": "e9fc8397792b14434c34f06b4eb62b23a3cff727c5efab6177088687e2294b63"
+    },
+    {
+      "name": "sfx.select.lumber-camp",
+      "file": "sfx.select.lumber-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22144,
+      "durationSeconds": 0.502132,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.146558,
+      "rms": 0.031482,
+      "score": {
+        "cue": "select:lumber-camp",
+        "noteCount": 3
+      },
+      "bytes": 44288,
+      "sha256": "193b6b46fd5157b1e13c6006b0362d78f7233e54b7f356b550966fbabf6e6317"
+    },
+    {
+      "name": "sfx.select.timber-camp",
+      "file": "sfx.select.timber-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22266,
+      "durationSeconds": 0.504898,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.15802,
+      "rms": 0.032003,
+      "score": {
+        "cue": "select:timber-camp",
+        "noteCount": 3
+      },
+      "bytes": 44532,
+      "sha256": "67af84aeb274e153ebad47395a4871d500790985ad335f76aa06d05eda08bcc9"
+    },
+    {
+      "name": "sfx.select.sawmill",
+      "file": "sfx.select.sawmill.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22023,
+      "durationSeconds": 0.499388,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.136406,
+      "rms": 0.0319,
+      "score": {
+        "cue": "select:sawmill",
+        "noteCount": 3
+      },
+      "bytes": 44046,
+      "sha256": "09e0c8bf8dc1f3360b7043c571e712bcf0db3c01f058d9c21b30a949b0610c30"
+    },
+    {
+      "name": "sfx.select.warehouse",
+      "file": "sfx.select.warehouse.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22497,
+      "durationSeconds": 0.510136,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.142136,
+      "rms": 0.031308,
+      "score": {
+        "cue": "select:warehouse",
+        "noteCount": 3
+      },
+      "bytes": 44994,
+      "sha256": "2bf1558b31e94d3a1681ec16951dd162d881b5974a0b8cf6ff67f9427c0cfc89"
+    },
+    {
+      "name": "sfx.select.market",
+      "file": "sfx.select.market.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22483,
+      "durationSeconds": 0.509819,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.145885,
+      "rms": 0.032475,
+      "score": {
+        "cue": "select:market",
+        "noteCount": 3
+      },
+      "bytes": 44966,
+      "sha256": "327a1f9f21dc71bec198e1f608d76cf66ca01e3d3ba3202a9c341d68c86996b2"
+    },
+    {
+      "name": "sfx.select.caravan-post",
+      "file": "sfx.select.caravan-post.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 25794,
+      "durationSeconds": 0.584898,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.155938,
+      "rms": 0.030678,
+      "score": {
+        "cue": "select:caravan-post",
+        "noteCount": 3
+      },
+      "bytes": 51588,
+      "sha256": "3d7eb9db41255456dea164bb98e9ca6d78e753b75d2b86874c84f95932414062"
+    },
+    {
+      "name": "sfx.select.quarry",
+      "file": "sfx.select.quarry.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22324,
+      "durationSeconds": 0.506213,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.13658,
+      "rms": 0.032925,
+      "score": {
+        "cue": "select:quarry",
+        "noteCount": 3
+      },
+      "bytes": 44648,
+      "sha256": "6cdb0d06a807cddea4c5a1daf0a322a796d2852a292ce99880da43a6db946dea"
+    },
+    {
+      "name": "sfx.select.fishery",
+      "file": "sfx.select.fishery.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 25621,
+      "durationSeconds": 0.580975,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.131707,
+      "rms": 0.03066,
+      "score": {
+        "cue": "select:fishery",
+        "noteCount": 3
+      },
+      "bytes": 51242,
+      "sha256": "5238f6c94b05bed09fd814d6e2d2904170587c9fe664bf09d38af66afc9f399e"
+    },
+    {
+      "name": "sfx.select.smokehouse",
+      "file": "sfx.select.smokehouse.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22224,
+      "durationSeconds": 0.503946,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.136516,
+      "rms": 0.031291,
+      "score": {
+        "cue": "select:smokehouse",
+        "noteCount": 3
+      },
+      "bytes": 44448,
+      "sha256": "9064f62b48c1856b8f2fe2b121ad8333d1e1b2bb2e5a1ab03d59bf59fdb6a520"
+    },
+    {
+      "name": "sfx.select.plantation",
+      "file": "sfx.select.plantation.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 39935,
+      "durationSeconds": 0.905556,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.148507,
+      "rms": 0.027116,
+      "score": {
+        "cue": "select:plantation",
+        "noteCount": 3
+      },
+      "bytes": 79870,
+      "sha256": "b7ca25fd10bd5581ddb5b6721bd74c01bce56ebcab8add6e9931f3a766991254"
+    },
+    {
+      "name": "sfx.select.residence",
+      "file": "sfx.select.residence.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22290,
+      "durationSeconds": 0.505442,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.138927,
+      "rms": 0.031317,
+      "score": {
+        "cue": "select:residence",
+        "noteCount": 3
+      },
+      "bytes": 44580,
+      "sha256": "ee62677b34e5b6ceef138aa515b99e76b169e28d5c3e7259fa2cd240afc9616b"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "bake-audio",
+  "private": true,
+  "type": "module",
+  "description": "P3.4 音频烘焙：Playwright + Chrome OfflineAudioContext 一次性导出 WAV（tools/bake-audio/README.md）",
+  "scripts": {
+    "bake": "node bake.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}
