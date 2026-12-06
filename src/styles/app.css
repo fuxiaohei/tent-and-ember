@@ -224,6 +224,15 @@ button {
     color 0.15s ease;
 }
 
+/* 倍率键：写 1× / 2× / 4×，比图标键留一点横向内边距 */
+.home_tool-rate {
+  width: auto;
+  min-width: 34px;
+  padding: 0 7px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
 .home_tool:hover {
   background: #f4f4f5;
   color: #3f3f46;

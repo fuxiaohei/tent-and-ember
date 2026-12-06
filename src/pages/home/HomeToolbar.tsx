@@ -7,23 +7,8 @@ import { For } from 'solid-js'
 import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
 import type { CameraMode } from '@src/game/driver'
 import { strings } from '@src/strings'
-import {
-  IconPause,
-  IconPan,
-  IconPlay,
-  IconReset,
-  IconRotate,
-  IconSpeed1,
-  IconSpeed2,
-  IconSpeed4,
-} from '@src/ui/icons'
-
-/** 三档速度各用一个 1 / 2 / 3 个三角的图标 */
-const SPEED_ICONS = {
-  1: IconSpeed1,
-  2: IconSpeed2,
-  4: IconSpeed4,
-} as const
+import { speedValue } from '@src/strings/format'
+import { IconPause, IconPan, IconPlay, IconReset, IconRotate } from '@src/ui/icons'
 
 interface HomeToolbarProps {
   readonly mode: CameraMode
@@ -95,22 +80,19 @@ export function HomeToolbar(props: HomeToolbarProps) {
           {paused() ? <IconPlay size={18} /> : <IconPause size={18} />}
         </button>
         <For each={GAME_SPEEDS}>
-          {(value) => {
-            const Icon = SPEED_ICONS[value]
-            return (
-              <button
-                type="button"
-                class="home_tool"
-                classList={{ 'home_tool-active': props.speed === value }}
-                title={strings.timeline.speed(value)}
-                aria-label={strings.timeline.speed(value)}
-                aria-pressed={props.speed === value ? 'true' : 'false'}
-                onClick={() => props.onPickSpeed(value)}
-              >
-                <Icon size={18} />
-              </button>
-            )
-          }}
+          {(value) => (
+            <button
+              type="button"
+              class="home_tool home_tool-rate"
+              classList={{ 'home_tool-active': props.speed === value }}
+              title={strings.timeline.speed(value)}
+              aria-label={strings.timeline.speed(value)}
+              aria-pressed={props.speed === value ? 'true' : 'false'}
+              onClick={() => props.onPickSpeed(value)}
+            >
+              {speedValue(value)}
+            </button>
+          )}
         </For>
       </div>
     </div>

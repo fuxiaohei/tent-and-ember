@@ -15,6 +15,9 @@ export const signedDelta = (delta: number): string => (delta > 0 ? `+${delta}` :
 /** 缩放读数，如 "1.0×" */
 export const zoomValue = (value: number): string => `${value.toFixed(1)}×`
 
+/** 倍率读数，如 "2×" */
+export const speedValue = (value: number): string => `${value}×`
+
 /** FPS 读数，如 "60"；统计未就绪时是 "--" */
 export const fpsValue = (value?: number): string =>
   value === undefined ? '--' : `${Math.round(value)}`
