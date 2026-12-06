@@ -13,12 +13,33 @@ import (
 
 // Scenario 是一条命令脚本（场景 trace，计划 §P2.6）：同 seed 同命令序列，
 // Go 与 TS 必须在每个 checkpoint 给出同一状态。
+//
+// P2.6 合同「场景 JSON」表的元数据字段（Note/TSRev/Frame/StartSeconds/
+// RealSecondsPerStep）是 additive 扩展：老场景缺这些键照常解析，LoadScenario
+// 的 DisallowUnknownFields 语义不变（TS 不得输出本表以外的键）。
 type Scenario struct {
-	Name        string       `json:"name"`
-	Seed        int64        `json:"seed"`
-	Steps       int          `json:"steps"`
-	Commands    []Command    `json:"commands"`
-	Checkpoints []Checkpoint `json:"checkpoints"`
+	Name string `json:"name"`
+	// Note 是这条场景的语义摘要（人读的注释，不参与比对）。
+	Note string `json:"note,omitempty"`
+	// TSRev 是语料生成时 ../tiny-town 的 git rev（对拍时与 Go 侧 pin 的值核对）。
+	TSRev string `json:"tsRev,omitempty"`
+	// Frame 是地图帧（TS TileFrame，合同固定 {cols:32, rows:40}）；缺省 nil。
+	Frame *ScenarioFrame `json:"frame,omitempty"`
+	Seed  int64          `json:"seed"`
+	// StartSeconds 是开局游戏秒数，缺省 0。
+	StartSeconds float64 `json:"startSeconds,omitempty"`
+	// RealSecondsPerStep 是每步喂给 input.realSeconds 的现实秒数（合同必带键：
+	// 序列化恒输出，读取端不强求老场景带上）。
+	RealSecondsPerStep float64      `json:"realSecondsPerStep"`
+	Steps              int          `json:"steps"`
+	Commands           []Command    `json:"commands"`
+	Checkpoints        []Checkpoint `json:"checkpoints"`
+}
+
+// ScenarioFrame 是场景的地图帧（合同 `*struct{Cols, Rows}`，具名化不改 JSON 形状）。
+type ScenarioFrame struct {
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
 }
 
 // Command 是一条注入命令：扁平 JSON 对象，`at` 是注入步，`kind` 是命令名，

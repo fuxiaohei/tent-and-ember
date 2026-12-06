@@ -100,6 +100,73 @@ func TestScenarioRoundTrip(t *testing.T) {
 	}
 }
 
+// TestScenarioMetadataRoundTrip 钉死 P2.6 合同的元数据字段形状：解析 + 序列化
+// 往返后逐项一致；realSecondsPerStep 是必带键（0 也要输出），note/tsRev 缺省省略。
+func TestScenarioMetadataRoundTrip(t *testing.T) {
+	raw := `{
+  "name": "seed-20261113-30d",
+  "note": "30 游戏日全链路",
+  "tsRev": "6c3e64d",
+  "frame": {"cols": 32, "rows": 40},
+  "seed": 20261113,
+  "startSeconds": 120.5,
+  "realSecondsPerStep": 2.4,
+  "steps": 1,
+  "commands": [],
+  "checkpoints": []
+}`
+	sc, err := LoadScenario(writeTemp(t, "meta.json", raw))
+	if err != nil {
+		t.Fatalf("LoadScenario: %v", err)
+	}
+	if sc.Note != "30 游戏日全链路" || sc.TSRev != "6c3e64d" {
+		t.Fatalf("note/tsRev 解析不对: %+v", sc)
+	}
+	if sc.Frame == nil || sc.Frame.Cols != 32 || sc.Frame.Rows != 40 {
+		t.Fatalf("frame 解析不对: %+v", sc.Frame)
+	}
+	if sc.StartSeconds != 120.5 || sc.RealSecondsPerStep != 2.4 {
+		t.Fatalf("startSeconds/realSecondsPerStep 解析不对: %+v", sc)
+	}
+	out, err := json.Marshal(sc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"note"`, `"tsRev"`, `"frame"`, `"startSeconds"`, `"realSecondsPerStep"`} {
+		if !bytes.Contains(out, []byte(key)) {
+			t.Fatalf("序列化缺键 %s: %s", key, out)
+		}
+	}
+	var back Scenario
+	dec := json.NewDecoder(bytes.NewReader(out))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&back); err != nil {
+		t.Fatalf("严格解析读回失败: %v (%s)", err, out)
+	}
+	if back.Note != sc.Note || back.TSRev != sc.TSRev || back.StartSeconds != sc.StartSeconds ||
+		back.RealSecondsPerStep != sc.RealSecondsPerStep ||
+		back.Frame == nil || *back.Frame != *sc.Frame {
+		t.Fatalf("回环后 = %+v", back)
+	}
+
+	// 老场景（没有元数据键）照常解析；realSecondsPerStep 是必带键，序列化恒输出。
+	old, err := LoadScenario(writeTemp(t, "old.json", miniScenario))
+	if err != nil {
+		t.Fatalf("老场景 LoadScenario: %v", err)
+	}
+	oldOut, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(oldOut, []byte(`"realSecondsPerStep"`)) {
+		t.Fatalf("realSecondsPerStep 序列化恒输出: %s", oldOut)
+	}
+	if bytes.Contains(oldOut, []byte(`"note"`)) || bytes.Contains(oldOut, []byte(`"tsRev"`)) ||
+		bytes.Contains(oldOut, []byte(`"frame"`)) {
+		t.Fatalf("缺省元数据应省略: %s", oldOut)
+	}
+}
+
 func TestCommandReservedArgs(t *testing.T) {
 	c := Command{Kind: "x", Args: map[string]any{"at": 1}}
 	if _, err := json.Marshal(c); err == nil {
@@ -114,6 +181,7 @@ func TestScenarioValidate(t *testing.T) {
 		"checkpoint 乱序": `{"name":"x","seed":1,"steps":4,"commands":[],"checkpoints":[{"step":2,"state":{}},{"step":1,"state":{}}]}`,
 		"缺 kind":        `{"name":"x","seed":1,"steps":2,"commands":[{"at":1}],"checkpoints":[]}`,
 		"缺 state":       `{"name":"x","seed":1,"steps":2,"commands":[],"checkpoints":[{"step":1}]}`,
+		"未知字段":          `{"name":"x","seed":1,"steps":2,"commands":[],"checkpoints":[],"bogus":1}`,
 	}
 	for name, raw := range cases {
 		if _, err := LoadScenario(writeTemp(t, "bad.json", raw)); err == nil {

@@ -126,7 +126,10 @@ func RestoreSavedPlantations(plantations []SavedPlantation) []SavedPlantation {
 	return out
 }
 
-// GameSave 是一局游戏的纯数据快照，JSON 存取。字段序 = TS GameSave 字段序。
+// GameSave 是一局游戏的纯数据快照，JSON 存取。
+// 字段序 = TS saveGame() 字面量序（新档序列化键序与 TS 逐字节一致，P2.6 对拍钉住）；
+// 旧档缺键的形状由「指针 + omitempty」保真（nil ⇔ 缺键），唯 tech/caravanPost/caravanTrip
+// 三键在 TS saveGame() 恒输出（无值 = null），故不带 omitempty。
 type GameSave struct {
 	// Version 是存档格式版本，不认得就当没有存档。
 	Version int `json:"version"`
@@ -144,11 +147,6 @@ type GameSave struct {
 	Fish []FishSaveEntry `json:"fish"`
 	// Sites 是已落下的建筑与工地。
 	Sites []BuildSite `json:"sites"`
-	// CaravanPost 是商队出现点：旗标格 + 市场落下的时刻；0.2.7-2 的旧档只有格子，
-	// 没市场是 null。新旧形状原样保真。
-	CaravanPost *CaravanPostValue `json:"caravanPost,omitempty"`
-	// CaravanTrip 是当次来访的行程；空窗是 null，旧档没有这个字段。
-	CaravanTrip *CaravanTrip `json:"caravanTrip,omitempty"`
 	// Roads 是土路。
 	Roads []RoadLink `json:"roads"`
 	// Harvests 是采集状态。
@@ -172,11 +170,19 @@ type GameSave struct {
 	// Experience 是经验：旧档没有这个字段，按初始态读。
 	Experience *ExperienceState `json:"experience,omitempty"`
 	// Tech 是科技状态：null / 缺字段都是什么都没买，旧档按未解锁读。
-	Tech *TechState `json:"tech,omitempty"`
+	// 不带 omitempty：TS saveGame() 恒输出本键（没买 = null）。
+	Tech *TechState `json:"tech"`
 	// Tax 是 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation。
+	// TS saveGame() 不输出本键（只在旧档文本里出现），omitempty 保旧档回写形状。
 	Tax *TaxSave `json:"tax,omitempty"`
 	// Plantings 是植树：旧档没有这个字段，按还没开始长读。
 	Plantings *[]PlantingWork `json:"plantings,omitempty"`
+	// CaravanPost 是商队出现点：旗标格 + 市场落下的时刻；0.2.7-2 的旧档只有格子，
+	// 没市场是 null。新旧形状原样保真。不带 omitempty：TS saveGame() 恒输出本键。
+	CaravanPost *CaravanPostValue `json:"caravanPost"`
+	// CaravanTrip 是当次来访的行程；空窗是 null，旧档没有这个字段。
+	// 不带 omitempty：TS saveGame() 恒输出本键。
+	CaravanTrip *CaravanTrip `json:"caravanTrip"`
 	// Villagers 是居民。
 	Villagers []Villager `json:"villagers"`
 }

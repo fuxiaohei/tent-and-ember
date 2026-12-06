@@ -1,0 +1,56 @@
+# P2.6 对拍 trace 语料（TS 侧生成）
+
+## 生成命令
+
+```sh
+cd tiny-town-go
+node scripts/trace.mjs            # 写入 testdata/golden/traces/
+node scripts/trace.mjs <outdir>   # 也可指定输出目录
+```
+
+- 生成器：`scripts/trace.mjs`（纯 Node ESM，经 vite SSR 加载 TS 源码执行；不向 `../tiny-town` 写任何文件）。
+- `tsRev` = 生成时 `git -C ../tiny-town rev-parse --short HEAD` = **c77e189**。
+- 网格帧 `frame` = `{"cols": 32, "rows": 40}`（GRID_COLS/GRID_ROWS）。
+
+## 语义摘要（P26-CONTRACT 要点）
+
+- **步进语义 = Go `internal/simtest.Run`**：checkpoint step=0 是初始态；每步先按数组序填 `at == step-1` 的命令，再 `input.realSeconds = realSecondsPerStep; world.tick()`；checkpoint step ∈ [0, steps] 严格升序。
+- **命令**是扁平对象 `{at, kind, ...args}`，`tile` 恒为具体 `{"col","row"}`（生成器内部的 auto/ref 挑格已解析落盘，Go 侧零挑格逻辑）。
+- **checkpoint state**：`save` = `JSON.parse(JSON.stringify(world.save()))`（step>0 删 `props` 键，树石基底只在 step 0 校验一次）；`readings` = `world.view()` 去掉 `grid/tiles/props/fish` 四键后原样。形状以 TS 为权威侧。
+- **realSecondsPerStep**：30d 家族 = 2.4（1440 游戏秒/步 × 1800 步 = 30 整天）；fine 家族 = 0.1（60 游戏秒/步 × 4320 步 = 3 天）。
+- **变速变体**（`-speed`，2 个 seed）含 speed 命令（含一段 speed=0 暂停），步数按变速段折算加大到最终游戏秒 ≥ 30 整天、取 60 的倍数步。fine 家族的变速段 2× 与暂停对冲，总游戏秒仍是 3 整天。
+- **挑格规则**（镜像 TS `test/world/harness.ts`）：camp = 能落 base-camp 里「六邻空地最多」的一格；freeSpot = `grid.cells` 顺序第一个能落的格子（`placeBlock==null`，费用/田格/旗标一并放行）。
+- **两遍法**：pass1 闭环试探拿确定性事实（挑格、商队在场窗口、科技买得起/建成的时刻），pass2 按解析后的命令回放采样。生成器跑两遍输出逐字节一致（确定性自证）。
+- **拒绝路径也是语料**：商队不在场的 trade、买不起的 buyTech、条件不齐的 upgradeCamp/upgradeLumberCamp/plantationCrop 照发不误（合同允许空转），Go 侧必须同样「当没点」。
+
+## 场景一览
+
+| 场景 | seed | realSecondsPerStep | steps | commands | checkpoints | 末游戏秒数 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `seed-20261113-30d.json` | 20261113 | 2.4 | 1800 | 51 | 31 | 2592000 |
+| `seed-1-30d.json` | 1 | 2.4 | 1800 | 53 | 31 | 2592000 |
+| `seed-7777-30d.json` | 7777 | 2.4 | 1800 | 54 | 31 | 2592000 |
+| `seed-42-30d.json` | 42 | 2.4 | 1800 | 44 | 31 | 2592000 |
+| `seed-12345-30d.json` | 12345 | 2.4 | 1800 | 52 | 31 | 2592000 |
+| `seed-999-30d.json` | 999 | 2.4 | 1800 | 52 | 31 | 2592000 |
+| `seed-31337-30d.json` | 31337 | 2.4 | 1800 | 47 | 31 | 2592000 |
+| `seed-271828-30d.json` | 271828 | 2.4 | 1800 | 45 | 31 | 2592000 |
+| `seed-8675309-30d-speed.json` | 8675309 | 2.4 | 1860 | 59 | 32 | 2635200 |
+| `seed-1000000-30d-speed.json` | 1000000 | 2.4 | 1860 | 58 | 32 | 2635200 |
+| `fine-42-3d.json` | 42 | 0.1 | 4320 | 20 | 7 | 259200 |
+| `fine-20261113-3d.json` | 20261113 | 0.1 | 4320 | 20 | 7 | 259200 |
+
+## 丰富度核对（30d 家族）
+
+- **seed-20261113-30d**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 16 次（共发 17 单）；buyTech 成功 2 次；sitePause 开 3 / 关 3；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-1-30d**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 18 次（共发 19 单）；buyTech 成功 2 次；sitePause 开 3 / 关 3；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-7777-30d**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 19 次（共发 20 单）；buyTech 成功 2 次；sitePause 开 3 / 关 3；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-42-30d**：建筑种类 7 种 [base-camp/lumber-camp/quarry/residence/plantation/market/sawmill]；trade 成交 17 次（共发 18 单）；buyTech 成功 1 次；sitePause 开 3 / 关 3；upgradeLumberCamp 未成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转；**未满足：缺 warehouse、upgradeLumberCamp 未成功**
+- **seed-12345-30d**：建筑种类 9 种 [base-camp/lumber-camp/residence/quarry/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 19 次（共发 20 单）；buyTech 成功 2 次；sitePause 开 2 / 关 2；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-999-30d**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 17 次（共发 18 单）；buyTech 成功 2 次；sitePause 开 3 / 关 3；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-31337-30d**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 12 次（共发 13 单）；buyTech 成功 2 次；sitePause 开 3 / 关 3；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-271828-30d**：建筑种类 7 种 [base-camp/lumber-camp/residence/quarry/plantation/market/warehouse]；trade 成交 8 次（共发 9 单）；buyTech 成功 1 次；sitePause 开 7 / 关 7；upgradeLumberCamp 未成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转；**未满足：缺 sawmill、upgradeLumberCamp 未成功**
+- **seed-8675309-30d-speed**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 23 次（共发 24 单）；buyTech 成功 2 次；sitePause 开 2 / 关 2；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+- **seed-1000000-30d-speed**：建筑种类 9 种 [base-camp/lumber-camp/quarry/residence/plantation/market/warehouse/sawmill/smokehouse]；trade 成交 21 次（共发 22 单）；buyTech 成功 2 次；sitePause 开 2 / 关 2；upgradeLumberCamp 成功；plantationCrop→corn 成功；mealChoices 改动 6 次；upgradeCamp 空转
+
+checkpoint 节奏：30d 家族 step 0、每 60 步、末步；fine 家族每 720 步（含末步）。
