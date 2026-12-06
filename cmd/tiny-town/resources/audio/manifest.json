@@ -52,7 +52,7 @@
         "loopFramesIdeal": 1840695.652173913,
         "quantumAligned": 128
       },
-      "bytes": 7362560,
+      "bytes": 7362672,
       "sha256": "e84080d6e0ddb76599e4d668b6211d845f580572761d1acfb4eb66010c0c03de"
     },
     {
@@ -92,7 +92,7 @@
         "loopFramesIdeal": 1512000,
         "quantumAligned": 128
       },
-      "bytes": 6048256,
+      "bytes": 6048368,
       "sha256": "cc0821746a6676b1d6bffedc664c9d5486d9359555aa131e9476462a49195df8"
     },
     {
@@ -132,7 +132,7 @@
         "loopFramesIdeal": 2228210.5263157897,
         "quantumAligned": 128
       },
-      "bytes": 8912896,
+      "bytes": 8913008,
       "sha256": "3d7bba4c0ec710f312cdc2b4d6e58c84f1a5ea9ce9828b81200743a511c20081"
     },
     {
@@ -172,7 +172,7 @@
         "loopFramesIdeal": 2646000,
         "quantumAligned": 128
       },
-      "bytes": 10584064,
+      "bytes": 10584176,
       "sha256": "c5c87bee7a8a107994d7eeb17d9ddf44affc4d92a44a78aead73289ee54455cf"
     },
     {
@@ -191,7 +191,7 @@
         "cue": "notice-warn",
         "noteCount": 3
       },
-      "bytes": 26286,
+      "bytes": 26330,
       "sha256": "e81a68990b5989b79b010938a6f8f0cc2e1f5a317a0851c844cc772e1186a48e"
     },
     {
@@ -210,7 +210,7 @@
         "cue": "notice-bad",
         "noteCount": 4
       },
-      "bytes": 53798,
+      "bytes": 53842,
       "sha256": "ea67230a32bc7ea39d7be87e7664e21b60fa530963c41f906261f40267d93cfa"
     },
     {
@@ -229,7 +229,7 @@
         "cue": "toast",
         "noteCount": 3
       },
-      "bytes": 54960,
+      "bytes": 55004,
       "sha256": "f92779b835688987ad39917ae1b58c0ed9e3f29d14df8eb20675db266bb3902d"
     },
     {
@@ -248,7 +248,7 @@
         "cue": "select:base-camp",
         "noteCount": 3
       },
-      "bytes": 44372,
+      "bytes": 44416,
       "sha256": "e10ff1376644895e15bfecc0f7d7000dd744a3ad4c416023d3585c287d065f00"
     },
     {
@@ -267,7 +267,7 @@
         "cue": "select:grand-camp",
         "noteCount": 3
       },
-      "bytes": 44226,
+      "bytes": 44270,
       "sha256": "e9fc8397792b14434c34f06b4eb62b23a3cff727c5efab6177088687e2294b63"
     },
     {
@@ -286,7 +286,7 @@
         "cue": "select:lumber-camp",
         "noteCount": 3
       },
-      "bytes": 44288,
+      "bytes": 44332,
       "sha256": "193b6b46fd5157b1e13c6006b0362d78f7233e54b7f356b550966fbabf6e6317"
     },
     {
@@ -305,7 +305,7 @@
         "cue": "select:timber-camp",
         "noteCount": 3
       },
-      "bytes": 44532,
+      "bytes": 44576,
       "sha256": "67af84aeb274e153ebad47395a4871d500790985ad335f76aa06d05eda08bcc9"
     },
     {
@@ -324,7 +324,7 @@
         "cue": "select:sawmill",
         "noteCount": 3
       },
-      "bytes": 44046,
+      "bytes": 44090,
       "sha256": "09e0c8bf8dc1f3360b7043c571e712bcf0db3c01f058d9c21b30a949b0610c30"
     },
     {
@@ -343,7 +343,7 @@
         "cue": "select:warehouse",
         "noteCount": 3
       },
-      "bytes": 44994,
+      "bytes": 45038,
       "sha256": "2bf1558b31e94d3a1681ec16951dd162d881b5974a0b8cf6ff67f9427c0cfc89"
     },
     {
@@ -362,7 +362,7 @@
         "cue": "select:market",
         "noteCount": 3
       },
-      "bytes": 44966,
+      "bytes": 45010,
       "sha256": "327a1f9f21dc71bec198e1f608d76cf66ca01e3d3ba3202a9c341d68c86996b2"
     },
     {
@@ -381,7 +381,7 @@
         "cue": "select:caravan-post",
         "noteCount": 3
       },
-      "bytes": 51588,
+      "bytes": 51632,
       "sha256": "3d7eb9db41255456dea164bb98e9ca6d78e753b75d2b86874c84f95932414062"
     },
     {
@@ -400,7 +400,7 @@
         "cue": "select:quarry",
         "noteCount": 3
       },
-      "bytes": 44648,
+      "bytes": 44692,
       "sha256": "6cdb0d06a807cddea4c5a1daf0a322a796d2852a292ce99880da43a6db946dea"
     },
     {
@@ -419,7 +419,7 @@
         "cue": "select:fishery",
         "noteCount": 3
       },
-      "bytes": 51242,
+      "bytes": 51286,
       "sha256": "5238f6c94b05bed09fd814d6e2d2904170587c9fe664bf09d38af66afc9f399e"
     },
     {
@@ -438,7 +438,7 @@
         "cue": "select:smokehouse",
         "noteCount": 3
       },
-      "bytes": 44448,
+      "bytes": 44492,
       "sha256": "9064f62b48c1856b8f2fe2b121ad8333d1e1b2bb2e5a1ab03d59bf59fdb6a520"
     },
     {
@@ -457,7 +457,7 @@
         "cue": "select:plantation",
         "noteCount": 3
       },
-      "bytes": 79870,
+      "bytes": 79914,
       "sha256": "b7ca25fd10bd5581ddb5b6721bd74c01bce56ebcab8add6e9931f3a766991254"
     },
     {
@@ -476,7 +476,7 @@
         "cue": "select:residence",
         "noteCount": 3
       },
-      "bytes": 44580,
+      "bytes": 44624,
       "sha256": "ee62677b34e5b6ceef138aa515b99e76b169e28d5c3e7259fa2cd240afc9616b"
     }
   ]

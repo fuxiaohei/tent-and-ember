@@ -2,7 +2,7 @@
 
 [tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
 
-**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架完成；P2 模拟核心完成（P2.1 ECS → P2.6 对拍 12 场景零差异，P2 出口达成）；P3 资产烘焙进行中（P3.1 建筑 + P3.2 树/石/路/田/村民/驴/车 完成：90 个 GLB + 4 份索引，格式决策见 [ADR-002](docs/ADR-002-资产烘焙.md)、实例化资产见 [ADR-003](docs/ADR-003-实例化资产.md)；P3.3 换季方案完成：两份顶点色 + 一根 blend、透明层在线性中间目标里混合，Go/TS 截图对照 0.12%（G2 门限 2%），见 [ADR-004](docs/ADR-004-换季与透明层混合.md)；P3.4 音频烘焙完成：四季 16 小节无缝循环 + 16 条 SFX 烘成 WAV + loop/gain 元数据，环点衔接位级干净，见 [ADR-005](docs/ADR-005-音频烘焙.md)）；下一步 P3.5 Go 加载器。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
+**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架完成；P2 模拟核心完成（P2.1 ECS → P2.6 对拍 12 场景零差异，P2 出口达成）；P3 资产烘焙完成（P3.1 建筑 + P3.2 树/石/路/田/村民/驴/车：90 个 GLB + 4 份索引，格式决策见 [ADR-002](docs/ADR-002-资产烘焙.md)、实例化资产见 [ADR-003](docs/ADR-003-实例化资产.md)；P3.3 换季方案：两份顶点色 + 一根 blend、透明层在线性中间目标里混合，Go/TS 截图对照 0.12%（G2 门限 2%），见 [ADR-004](docs/ADR-004-换季与透明层混合.md)；P3.4 音频烘焙：四季 16 小节无缝循环 + 16 条 SFX 烘成 WAV + loop/gain 元数据，环点衔接位级干净，见 [ADR-005](docs/ADR-005-音频烘焙.md)；P3.5 Go 加载器 + manifest：pkg/gltf 实证吃烘焙 GLB、99 条记录逐项对账（包围盒 0 容差精确）、audio manifest/WAV 校验同包，见 [ADR-006](docs/ADR-006-模型清单与加载器.md)）；下一步 P4 渲染。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
 
 ## 远端与分支
 
@@ -63,6 +63,7 @@ go test ./spike/season/ && python3 tools/season-ref/compare.py
 # 实机 Metal：cd spike/season && go tool nsgo test -target macos
 # 音频烘焙（P3.4）：四季循环 + SFX → cmd/tiny-town/resources/audio/（需系统 Chrome；确定性双跑差 ≤3e-5）
 node tools/bake-audio/bake.mjs
+node tools/bake-audio/bake.mjs --manifest-only   # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
 
 # 重生成 TS 参考图：node tools/season-ref/serve.mjs，浏览器打开 http://127.0.0.1:5199/season-ref.html
 

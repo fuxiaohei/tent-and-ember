@@ -26,6 +26,8 @@ tiny-town（TS，`v0.2.16` 冻结）的四季配乐循环与界面音效，用 C
 - **gain**：`manifest.gain = 1.0` 播放即复现 TS 参考混音——总线增益（music 0.32×0.9 /
   sfx 0.85×0.9）与母线低通 / 压缩器已烘进 WAV；用户音量乘在 gain 之上。
 - **环点**：实测头 6s 逐样本差 4.5e-8（float32 噪声级），四季循环无缝。
+- **完整性**：`bytes` = WAV 文件字节数、`sha256` = 文件哈希（与 models 清单同口径），
+  `internal/assets.ValidateWAV` 装载时对账 fmt/smpl/帧数/哈希。
 - **确定性**：SFX 逐字节可复现；音乐同配置重烘差 ≤3e-5（1 LSB 级），换机器 / Chrome 版本
   会有浮点级差异。
 

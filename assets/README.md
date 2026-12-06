@@ -26,8 +26,8 @@ P0.5 实证的通路），不走 `resources/`。
   变体用后缀区分：`theme-day.wav` / `theme-night.wav`。
 - **运行时目录按类型**：
   - `resources/models/`——烘焙 glb + 按 kind 分文件的索引 JSON（`building` / `field` / `nature` / `villager.json`，
-    schema 见 ADR-002 / ADR-003）；
-  - `resources/audio/`——WAV + loop/gain 元数据（P6，计划 §7.3）；
+    schema 见 ADR-002 / ADR-003；四份即 manifest，不汇总，加载/校验见 ADR-006）；
+  - `resources/audio/`——WAV + loop/gain 元数据（P3.4 烘焙，P6 播放，计划 §7.3）；
   - `resources/l10n/`——文案，文件名 = BCP 47 locale（`en.yaml`、`zh-Hans.yaml`），
     key 用点分模块前缀（`build.lumber.name`，计划 §7.4）。
 - **应用图标**：`assets/Icon.png`，1024² 方形；macOS 的 `.icns`、Web 的 `icon-192/512`

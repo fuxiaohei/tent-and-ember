@@ -13,6 +13,7 @@ cd ../..
 node tools/bake-audio/bake.mjs                          # 全量烘焙
 node tools/bake-audio/bake.mjs --only music.winter      # 只烘一项（调试）
 node tools/bake-audio/bake.mjs --out /tmp/audio-try     # 别的落盘目录
+node tools/bake-audio/bake.mjs --manifest-only          # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
 ```
 
 要求：装了 Google Chrome（`playwright-core` 的 `channel: 'chrome'`）；tiny-town 在
@@ -70,7 +71,7 @@ Chrome 的 `pitchDrop` 频率滑音按渲染块 ZOH 渲染、整数帧起点对�
       "loop": { "startFrames": 0, "endFrames": 1840669 },
       "gain": 1, "peak": 0.25, "rms": 0.05, "seam": { "…": "w3 vs w4 实测" },
       "score": { "season": "spring", "seed": 42, "bpm": 92, "windowBarStart": 8, "…": "…" },
-      "bytes": 7362676, "sha256": "…"
+      "bytes": 7362676, "sha256": "…"   // bytes = WAV 文件字节数，sha256 = 文件哈希（同 models 口径）
     }
   ]
 }

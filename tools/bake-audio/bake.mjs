@@ -6,6 +6,7 @@
  *   node tools/bake-audio/bake.mjs                    # 全量烘焙 → cmd/tiny-town/resources/audio/
  *   node tools/bake-audio/bake.mjs --only music.winter,sfx.toast
  *   node tools/bake-audio/bake.mjs --out /tmp/audio-try
+ *   node tools/bake-audio/bake.mjs --manifest-only    # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
  *
  * 机制同 tools/season-ref/serve.mjs：经 vite 加载 TS 源码（tiny-town 只读，vite 至多写
  * `node_modules/.vite` 缓存），页面是虚拟模块 `virtual:bake-audio.js`；渲染完逐个 WAV
@@ -17,7 +18,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -37,6 +38,16 @@ const flag = (name) => {
 const OUT_DIR = resolve(REPO_ROOT, flag('out') ?? join('cmd', 'tiny-town', 'resources', 'audio'))
 const ONLY = flag('only') ?? ''
 const PORT = Number(process.env.PORT ?? 5201)
+
+if (argv.includes('--manifest-only')) {
+  // 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256（修元数据、审计漂移用）。
+  const path = join(OUT_DIR, 'manifest.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  manifest.sounds = await verifyAndHash(manifest.sounds)
+  writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`)
+  console.log(`[bake] manifest-only：${manifest.sounds.length} 个文件复核通过并重算 bytes/sha256 → ${path}`)
+  process.exit(0)
+}
 
 const require = createRequire(join(TS_ROOT, 'package.json'))
 const { createServer } = await import(pathToFileURL(require.resolve('vite')).href)
@@ -168,36 +179,43 @@ async function sha256(path) {
   return hash.digest('hex')
 }
 
-const sounds = []
-for (const sound of bake.sounds) {
-  if (sound.probe) {
-    // ?probe=1 的最小复现结果：不落盘，只报告
-    for (const [label, m] of Object.entries(sound.probe)) {
-      console.log(`[probe] ${label}: max ${m.maxAbs.toExponential(2)} (${(20 * Math.log10(Math.max(m.maxAbs, 1e-12))).toFixed(1)} dBFS)  rms ${m.rms.toExponential(2)}`)
+// —— 校验落盘 WAV（重读头：RIFF/fmt/data/smpl 与元数据对得上）+ 采集 sha256 ——
+// bytes 记文件字节数（与 sha256 同口径，也与 models 清单一致）；帧数由 data 块大小推。
+async function verifyAndHash(soundsIn) {
+  const sounds = []
+  for (const sound of soundsIn) {
+    if (sound.probe) {
+      // ?probe=1 的最小复现结果：不落盘，只报告
+      for (const [label, m] of Object.entries(sound.probe)) {
+        console.log(`[probe] ${label}: max ${m.maxAbs.toExponential(2)} (${(20 * Math.log10(Math.max(m.maxAbs, 1e-12))).toFixed(1)} dBFS)  rms ${m.rms.toExponential(2)}`)
+      }
+      continue
     }
-    continue
-  }
-  const path = join(OUT_DIR, sound.file)
-  const head = readWavHeader(path)
-  const bytes = head.data.bytes
-  const frames = bytes / 2 / head.fmt.channels
-  if (frames !== sound.frames) {
-    throw new Error(`${sound.file}: data 帧数 ${frames} ≠ 元数据 ${sound.frames}`)
-  }
-  if (head.fmt.sampleRate !== sound.sampleRate || head.fmt.bits !== 16 || head.fmt.format !== 1) {
-    throw new Error(`${sound.file}: fmt 不对（${JSON.stringify(head.fmt)}）`)
-  }
-  if (sound.loop) {
-    if (head.smpl === null || head.smpl.loops !== 1) throw new Error(`${sound.file}: 缺 smpl 循环`)
-    if (head.smpl.startFrames !== sound.loop.startFrames) {
-      throw new Error(`${sound.file}: smpl 起点不对`)
+    const path = join(OUT_DIR, sound.file)
+    const head = readWavHeader(path)
+    const dataBytes = head.data.bytes
+    const frames = dataBytes / 2 / head.fmt.channels
+    if (frames !== sound.frames) {
+      throw new Error(`${sound.file}: data 帧数 ${frames} ≠ 元数据 ${sound.frames}`)
     }
-    if (head.smpl.endFramesInclusive !== sound.loop.endFrames - 1) {
-      throw new Error(`${sound.file}: smpl 终点不对`)
+    if (head.fmt.sampleRate !== sound.sampleRate || head.fmt.bits !== 16 || head.fmt.format !== 1) {
+      throw new Error(`${sound.file}: fmt 不对（${JSON.stringify(head.fmt)}）`)
     }
+    if (sound.loop) {
+      if (head.smpl === null || head.smpl.loops !== 1) throw new Error(`${sound.file}: 缺 smpl 循环`)
+      if (head.smpl.startFrames !== sound.loop.startFrames) {
+        throw new Error(`${sound.file}: smpl 起点不对`)
+      }
+      if (head.smpl.endFramesInclusive !== sound.loop.endFrames - 1) {
+        throw new Error(`${sound.file}: smpl 终点不对`)
+      }
+    }
+    sounds.push({ ...sound, bytes: statSync(path).size, sha256: await sha256(path) })
   }
-  sounds.push({ ...sound, bytes, sha256: await sha256(path) })
+  return sounds
 }
+
+const sounds = await verifyAndHash(bake.sounds)
 
 const manifest = {
   version: 1,
