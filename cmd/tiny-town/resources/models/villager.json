@@ -1,0 +1,3088 @@
+{
+  "version": 1,
+  "generator": "tools/export-gltf/export.mjs",
+  "tsRev": "c77e189",
+  "skeleton": {
+    "bones": [
+      {
+        "name": "hips",
+        "parent": null,
+        "pivot": [
+          0,
+          0.21,
+          0
+        ]
+      },
+      {
+        "name": "chest",
+        "parent": "hips",
+        "pivot": [
+          0,
+          0.05,
+          0
+        ]
+      },
+      {
+        "name": "head",
+        "parent": "chest",
+        "pivot": [
+          0,
+          0.145,
+          0
+        ]
+      },
+      {
+        "name": "armL",
+        "parent": "chest",
+        "pivot": [
+          0.076,
+          0.115,
+          0
+        ]
+      },
+      {
+        "name": "foreArmL",
+        "parent": "armL",
+        "pivot": [
+          0,
+          -0.092,
+          0
+        ]
+      },
+      {
+        "name": "armR",
+        "parent": "chest",
+        "pivot": [
+          -0.076,
+          0.115,
+          0
+        ]
+      },
+      {
+        "name": "foreArmR",
+        "parent": "armR",
+        "pivot": [
+          0,
+          -0.092,
+          0
+        ]
+      },
+      {
+        "name": "legL",
+        "parent": "hips",
+        "pivot": [
+          0.045,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "shinL",
+        "parent": "legL",
+        "pivot": [
+          0,
+          -0.105,
+          0
+        ]
+      },
+      {
+        "name": "legR",
+        "parent": "hips",
+        "pivot": [
+          -0.045,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "shinR",
+        "parent": "legR",
+        "pivot": [
+          0,
+          -0.105,
+          0
+        ]
+      }
+    ],
+    "builds": {
+      "slim": {
+        "girth": 0.92,
+        "height": 1.03
+      },
+      "regular": {
+        "girth": 1,
+        "height": 1
+      },
+      "stout": {
+        "girth": 1.12,
+        "height": 0.96
+      }
+    }
+  },
+  "slots": [
+    {
+      "id": 1,
+      "name": "skin",
+      "field": "skin"
+    },
+    {
+      "id": 2,
+      "name": "hair",
+      "field": "hairColor"
+    },
+    {
+      "id": 3,
+      "name": "hat",
+      "field": "hatColor"
+    },
+    {
+      "id": 4,
+      "name": "shirt",
+      "field": "shirt"
+    },
+    {
+      "id": 5,
+      "name": "pants",
+      "field": "pants"
+    },
+    {
+      "id": 6,
+      "name": "shoe",
+      "field": "shoe"
+    }
+  ],
+  "palettes": {
+    "skin": [
+      {
+        "hex": "#f2cda8",
+        "rgb": [
+          0.8879231178794776,
+          0.6104955708001716,
+          0.3915724777393922
+        ]
+      },
+      {
+        "hex": "#e6b58d",
+        "rgb": [
+          0.7912979403281551,
+          0.46207699964472876,
+          0.2663556047920505
+        ]
+      },
+      {
+        "hex": "#cd9770",
+        "rgb": [
+          0.6104955708001716,
+          0.3094689228067428,
+          0.16202937562896222
+        ]
+      },
+      {
+        "hex": "#a9744e",
+        "rgb": [
+          0.3967552307153359,
+          0.174647403645279,
+          0.07618538147321911
+        ]
+      }
+    ],
+    "hair": [
+      {
+        "hex": "#4a3626",
+        "rgb": [
+          0.06847816983662762,
+          0.036889450395083165,
+          0.019382360952473074
+        ]
+      },
+      {
+        "hex": "#6b4a2f",
+        "rgb": [
+          0.14702726648767014,
+          0.06847816983662762,
+          0.028426039499072558
+        ]
+      },
+      {
+        "hex": "#2e2620",
+        "rgb": [
+          0.02732089163382382,
+          0.019382360952473074,
+          0.014443843592229466
+        ]
+      },
+      {
+        "hex": "#c9a35c",
+        "rgb": [
+          0.5840784178830671,
+          0.36625259558833256,
+          0.10702310296918527
+        ]
+      },
+      {
+        "hex": "#8f8578",
+        "rgb": [
+          0.2746773120495699,
+          0.23455058215026167,
+          0.1878207722902346
+        ]
+      }
+    ],
+    "hat": {
+      "straw": [
+        {
+          "hex": "#d9bd90",
+          "rgb": [
+            0.6938717612856897,
+            0.508881320845802,
+            0.2788942634659966
+          ]
+        },
+        {
+          "hex": "#c9a878",
+          "rgb": [
+            0.5840784178830671,
+            0.3915724777393922,
+            0.1878207722902346
+          ]
+        }
+      ],
+      "cap": [
+        {
+          "hex": "#c2725a",
+          "rgb": [
+            0.5394794890033748,
+            0.16826940017946088,
+            0.10224173307914941
+          ]
+        },
+        {
+          "hex": "#7f9aa6",
+          "rgb": [
+            0.21223075740342198,
+            0.3231432091022285,
+            0.3813260114221238
+          ]
+        },
+        {
+          "hex": "#8fa478",
+          "rgb": [
+            0.2746773120495699,
+            0.3712376804636741,
+            0.1878207722902346
+          ]
+        }
+      ],
+      "bandana": [
+        {
+          "hex": "#c0654e",
+          "rgb": [
+            0.5271151256969157,
+            0.13013647668074665,
+            0.07618538147321911
+          ]
+        },
+        {
+          "hex": "#a45543",
+          "rgb": [
+            0.3712376804636741,
+            0.09084171117479915,
+            0.05612849004241121
+          ]
+        }
+      ],
+      "wide": [
+        {
+          "hex": "#b39062",
+          "rgb": [
+            0.450785782828426,
+            0.2788942634659966,
+            0.12213877222015301
+          ]
+        },
+        {
+          "hex": "#8c7a5c",
+          "rgb": [
+            0.26225065751888765,
+            0.19461783043107173,
+            0.10702310296918527
+          ]
+        }
+      ]
+    },
+    "shirt": [
+      {
+        "hex": "#cf8055",
+        "rgb": [
+          0.623960391667596,
+          0.21586050010324417,
+          0.09084171117479915
+        ]
+      },
+      {
+        "hex": "#8fa478",
+        "rgb": [
+          0.2746773120495699,
+          0.3712376804636741,
+          0.1878207722902346
+        ]
+      },
+      {
+        "hex": "#88a6b2",
+        "rgb": [
+          0.24620132669705552,
+          0.3813260114221238,
+          0.4452011945063733
+        ]
+      },
+      {
+        "hex": "#e0bb6a",
+        "rgb": [
+          0.7454042095350284,
+          0.4969329950515914,
+          0.14412847084818123
+        ]
+      },
+      {
+        "hex": "#c08a80",
+        "rgb": [
+          0.5271151256969157,
+          0.2541520943200296,
+          0.21586050010324417
+        ]
+      },
+      {
+        "hex": "#a892ae",
+        "rgb": [
+          0.3915724777393922,
+          0.2874408377161099,
+          0.4232676699760063
+        ]
+      },
+      {
+        "hex": "#d9cbb0",
+        "rgb": [
+          0.6938717612856897,
+          0.5972017883558645,
+          0.43415363616478553
+        ]
+      }
+    ],
+    "pants": [
+      {
+        "hex": "#9a8464",
+        "rgb": [
+          0.3231432091022285,
+          0.23074004851362043,
+          0.12743768042608497
+        ]
+      },
+      {
+        "hex": "#7b7a70",
+        "rgb": [
+          0.19806931954941637,
+          0.19461783043107173,
+          0.16202937562896222
+        ]
+      },
+      {
+        "hex": "#6b7a86",
+        "rgb": [
+          0.14702726648767014,
+          0.19461783043107173,
+          0.23839757380151394
+        ]
+      },
+      {
+        "hex": "#8a7350",
+        "rgb": [
+          0.2541520943200296,
+          0.171441100722554,
+          0.08021982030622662
+        ]
+      },
+      {
+        "hex": "#6f6252",
+        "rgb": [
+          0.158960835050774,
+          0.12213877222015301,
+          0.08437621153575764
+        ]
+      }
+    ],
+    "shoe": [
+      {
+        "hex": "#8a6a48",
+        "rgb": [
+          0.2541520943200296,
+          0.14412847084818123,
+          0.06480326668529614
+        ]
+      },
+      {
+        "hex": "#6b5540",
+        "rgb": [
+          0.14702726648767014,
+          0.09084171117479915,
+          0.05126945836711539
+        ]
+      }
+    ]
+  },
+  "swatch": {
+    "trim": "#dcc79c",
+    "blush": "#d98a6e"
+  },
+  "pieces": [
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "short",
+        "hat": "bare"
+      },
+      "file": "villager.head.short.bare.glb",
+      "bytes": 25520,
+      "sha256": "5dc0ab8fb804aebad7fa042d97a36f63954c915721e101bfea9e699d1f5a7809",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 612,
+          "triangles": 204,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.00800000037997961,
+              -0.07199999690055847
+            ],
+            "max": [
+              0.06800000369548798,
+              0.1459999978542328,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "short",
+        "hat": "straw"
+      },
+      "file": "villager.head.short.straw.glb",
+      "bytes": 26964,
+      "sha256": "8274c360ae7e6e89a2de4eccee1e7750cf4db49fb397b462dfb34d2115c705c2",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 648,
+          "triangles": 216,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.13199999928474426,
+              -0.00800000037997961,
+              -0.13199999928474426
+            ],
+            "max": [
+              0.13199999928474426,
+              0.23100000619888306,
+              0.13199999928474426
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "short",
+        "hat": "cap"
+      },
+      "file": "villager.head.short.cap.glb",
+      "bytes": 28400,
+      "sha256": "dbabc918292c69a27100500482281105c1d24de527c4d38c541a0f2808a072db",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 684,
+          "triangles": 228,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.00800000037997961,
+              -0.07199999690055847
+            ],
+            "max": [
+              0.06800000369548798,
+              0.17299999296665192,
+              0.10300000011920929
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "short",
+        "hat": "bandana"
+      },
+      "file": "villager.head.short.bandana.glb",
+      "bytes": 29844,
+      "sha256": "3bca69570b083ad13d817290b9d46011cf9cfc8bc0413cf361490c1637930464",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 720,
+          "triangles": 240,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07100000232458115,
+              -0.00800000037997961,
+              -0.0949999988079071
+            ],
+            "max": [
+              0.07100000232458115,
+              0.15000000596046448,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "short",
+        "hat": "wide"
+      },
+      "file": "villager.head.short.wide.glb",
+      "bytes": 27676,
+      "sha256": "c5c6df9f3949d80560d9ec94ddc04821ed76d5535cac9dbe24aa4140ae390e6f",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 666,
+          "triangles": 222,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.1850000023841858,
+              -0.00800000037997961,
+              -0.1799454540014267
+            ],
+            "max": [
+              0.1850000023841858,
+              0.20499999821186066,
+              0.1719454526901245
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "bun",
+        "hat": "bare"
+      },
+      "file": "villager.head.bun.bare.glb",
+      "bytes": 28396,
+      "sha256": "57d4d96c925fe113ca1e92903b075d9fb57d1ac00369acaff53427df5a35424c",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 684,
+          "triangles": 228,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.00800000037997961,
+              -0.10000000149011612
+            ],
+            "max": [
+              0.06800000369548798,
+              0.164000004529953,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "bun",
+        "hat": "straw"
+      },
+      "file": "villager.head.bun.straw.glb",
+      "bytes": 29840,
+      "sha256": "02718583793b99cf7e3ea09a21f73c2885a7c37ed5f1fb223ab359a3f6725935",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 720,
+          "triangles": 240,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.13199999928474426,
+              -0.00800000037997961,
+              -0.13199999928474426
+            ],
+            "max": [
+              0.13199999928474426,
+              0.23100000619888306,
+              0.13199999928474426
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "bun",
+        "hat": "cap"
+      },
+      "file": "villager.head.bun.cap.glb",
+      "bytes": 31280,
+      "sha256": "002afeb327d8cd59022c8a9935760937d919b6eb8ffce0f664ce653e0ca52f6f",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 756,
+          "triangles": 252,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.00800000037997961,
+              -0.10000000149011612
+            ],
+            "max": [
+              0.06800000369548798,
+              0.17299999296665192,
+              0.10300000011920929
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "bun",
+        "hat": "bandana"
+      },
+      "file": "villager.head.bun.bandana.glb",
+      "bytes": 32720,
+      "sha256": "1dc9558f38f5e5686637d792c67d5624e7f93784c14d775c9775a5b46577b6f2",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 792,
+          "triangles": 264,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07100000232458115,
+              -0.00800000037997961,
+              -0.10000000149011612
+            ],
+            "max": [
+              0.07100000232458115,
+              0.164000004529953,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "bun",
+        "hat": "wide"
+      },
+      "file": "villager.head.bun.wide.glb",
+      "bytes": 30556,
+      "sha256": "d53e3ed691801f8c1b8bd8a4da7b9e9ab50f478af8e3b190e03de7ebe28c14c7",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 738,
+          "triangles": 246,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.1850000023841858,
+              -0.00800000037997961,
+              -0.1799454540014267
+            ],
+            "max": [
+              0.1850000023841858,
+              0.20499999821186066,
+              0.1719454526901245
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "tail",
+        "hat": "bare"
+      },
+      "file": "villager.head.tail.bare.glb",
+      "bytes": 28400,
+      "sha256": "cae093315a9f44ac20cdc4ac9dba122671b8481483a408fbafcdbf9a5689bc11",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 684,
+          "triangles": 228,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.05999999865889549,
+              -0.10499999672174454
+            ],
+            "max": [
+              0.06800000369548798,
+              0.1459999978542328,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "tail",
+        "hat": "straw"
+      },
+      "file": "villager.head.tail.straw.glb",
+      "bytes": 29840,
+      "sha256": "20597e97c4865210fc76474e5586b333b8344361505651dc390e8a58f42f409e",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 720,
+          "triangles": 240,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.13199999928474426,
+              -0.05999999865889549,
+              -0.13199999928474426
+            ],
+            "max": [
+              0.13199999928474426,
+              0.23100000619888306,
+              0.13199999928474426
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "tail",
+        "hat": "cap"
+      },
+      "file": "villager.head.tail.cap.glb",
+      "bytes": 31280,
+      "sha256": "6e6fd9087f8fae1e2434efbed61e28f2ea9e37dcfc9d733c8b4998cf6305ea7b",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 756,
+          "triangles": 252,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.06800000369548798,
+              -0.05999999865889549,
+              -0.10499999672174454
+            ],
+            "max": [
+              0.06800000369548798,
+              0.17299999296665192,
+              0.10300000011920929
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "tail",
+        "hat": "bandana"
+      },
+      "file": "villager.head.tail.bandana.glb",
+      "bytes": 32724,
+      "sha256": "a498dcb50bfc4deab46a40a39ece631c13c4017e372b4d2bc00845f81b2c1df1",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 792,
+          "triangles": 264,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07100000232458115,
+              -0.05999999865889549,
+              -0.10499999672174454
+            ],
+            "max": [
+              0.07100000232458115,
+              0.15000000596046448,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "head",
+      "bones": [
+        "head"
+      ],
+      "options": {
+        "hair": "tail",
+        "hat": "wide"
+      },
+      "file": "villager.head.tail.wide.glb",
+      "bytes": 30556,
+      "sha256": "89b7a5b73e181f896fed5931e6635ce0126f27a5d4259baf0c1a90d819dd8338",
+      "parts": {
+        "head": {
+          "node": "head",
+          "name": "villager-head",
+          "vertices": 738,
+          "triangles": 246,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.1850000023841858,
+              -0.05999999865889549,
+              -0.1799454540014267
+            ],
+            "max": [
+              0.1850000023841858,
+              0.20499999821186066,
+              0.1719454526901245
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "shirt",
+        "pack": "none"
+      },
+      "file": "villager.chest.shirt.none.glb",
+      "bytes": 6804,
+      "sha256": "8866f7f47bccba8882d4ac8d280e16c6f379d87f73615ba0973beb14ef91e084",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 144,
+          "triangles": 48,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.052000001072883606
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "shirt",
+        "pack": "basket"
+      },
+      "file": "villager.chest.shirt.basket.glb",
+      "bytes": 9204,
+      "sha256": "411da546b1f6e69055fab662ff8143e1f8f66dc08f2473aa042289c7ea3bd02a",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 204,
+          "triangles": 68,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.10599999874830246
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.052000001072883606
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "shirt",
+        "pack": "pouch"
+      },
+      "file": "villager.chest.shirt.pouch.glb",
+      "bytes": 7764,
+      "sha256": "fe77826234278b88efab3bc5d304eeb4fb8e2a335254e69dab739f516c7f86e7",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 168,
+          "triangles": 56,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.05998748540878296
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "patched",
+        "pack": "none"
+      },
+      "file": "villager.chest.patched.none.glb",
+      "bytes": 8244,
+      "sha256": "905b7ac8b140bce008a556ae1bb23415d363ef511e7d5be49d20eef1f4661c51",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 180,
+          "triangles": 60,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.0560000017285347
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "patched",
+        "pack": "basket"
+      },
+      "file": "villager.chest.patched.basket.glb",
+      "bytes": 10644,
+      "sha256": "3d60ec81331f38aa154b4295c6622d49f10ee9702fd885da249e87918092b7a0",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 240,
+          "triangles": 80,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.10599999874830246
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.0560000017285347
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "patched",
+        "pack": "pouch"
+      },
+      "file": "villager.chest.patched.pouch.glb",
+      "bytes": 9204,
+      "sha256": "561dbad3c1a8e735f6ee1297c199a9d759162e018c02ed66982540cf7e531a12",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 204,
+          "triangles": 68,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.04399999976158142,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.05998748540878296
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "apron",
+        "pack": "none"
+      },
+      "file": "villager.chest.apron.none.glb",
+      "bytes": 8240,
+      "sha256": "c9bb3b0553590a17799718f004292120f082e76ef193baff40cd6b861a0e7cc9",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 180,
+          "triangles": 60,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.11599999666213989,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.06300000101327896
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "apron",
+        "pack": "basket"
+      },
+      "file": "villager.chest.apron.basket.glb",
+      "bytes": 10644,
+      "sha256": "a8537d49763b0f07c365111f1be44ae44427c32950c9a56ae414e92033715c96",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 240,
+          "triangles": 80,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.11599999666213989,
+              -0.10599999874830246
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.06300000101327896
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "chest",
+      "bones": [
+        "chest"
+      ],
+      "options": {
+        "coat": "apron",
+        "pack": "pouch"
+      },
+      "file": "villager.chest.apron.pouch.glb",
+      "bytes": 9204,
+      "sha256": "a50c505a54c04bf376d281e8d0c0e258a4248370c7a58cd5007ea068f23c39e3",
+      "parts": {
+        "chest": {
+          "node": "chest",
+          "name": "villager-chest",
+          "vertices": 204,
+          "triangles": 68,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.07599999755620956,
+              -0.11599999666213989,
+              -0.052000001072883606
+            ],
+            "max": [
+              0.07599999755620956,
+              0.14800000190734863,
+              0.06300000101327896
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "hips",
+      "bones": [
+        "hips"
+      ],
+      "options": {
+        "pack": [
+          "none",
+          "basket"
+        ]
+      },
+      "file": "villager.hips.none.glb",
+      "bytes": 2448,
+      "sha256": "2e700813729ad4d1fb1509ae6735b2f69ead60c6cf6c1d67ce23a14fd8dc5ac2",
+      "parts": {
+        "hips": {
+          "node": "hips",
+          "name": "villager-hips",
+          "vertices": 36,
+          "triangles": 12,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.0689999982714653,
+              -0.0625,
+              -0.050999999046325684
+            ],
+            "max": [
+              0.0689999982714653,
+              0.02250000089406967,
+              0.050999999046325684
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "hips",
+      "bones": [
+        "hips"
+      ],
+      "options": {
+        "pack": "pouch"
+      },
+      "file": "villager.hips.pouch.glb",
+      "bytes": 3892,
+      "sha256": "922c6374f8e08f8b87c97ec8eb0f88e0c658845db372204911b14c33e6039025",
+      "parts": {
+        "hips": {
+          "node": "hips",
+          "name": "villager-hips",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.0689999982714653,
+              -0.0625,
+              -0.050999999046325684
+            ],
+            "max": [
+              0.08399999886751175,
+              0.02250000089406967,
+              0.06199999898672104
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "shin",
+      "bones": [
+        "shinL",
+        "shinR"
+      ],
+      "options": {
+        "foot": "shoe"
+      },
+      "file": "villager.shin.shoe.glb",
+      "bytes": 8236,
+      "sha256": "3412835b09a239533a8c8ee662ff73f89078f11e3848c11cba4770c812da3022",
+      "parts": {
+        "shin": {
+          "node": "shin",
+          "name": "villager-shin",
+          "vertices": 180,
+          "triangles": 60,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.02800000086426735,
+              -0.10100000351667404,
+              -0.028999999165534973
+            ],
+            "max": [
+              0.02800000086426735,
+              -0.0020000000949949026,
+              0.05700000002980232
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "shin",
+      "bones": [
+        "shinL",
+        "shinR"
+      ],
+      "options": {
+        "foot": "bare"
+      },
+      "file": "villager.shin.bare.glb",
+      "bytes": 8236,
+      "sha256": "83ab7987da09b64b1a8df0de5188d558f2be13bad4fc492f67f16b2ead840e01",
+      "parts": {
+        "shin": {
+          "node": "shin",
+          "name": "villager-shin",
+          "vertices": 180,
+          "triangles": 60,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.025114737451076508,
+              -0.09700000286102295,
+              -0.028999999165534973
+            ],
+            "max": [
+              0.025114737451076508,
+              -0.0020000000949949026,
+              0.06599999964237213
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "leg",
+      "bones": [
+        "legL",
+        "legR"
+      ],
+      "options": {},
+      "file": "villager.leg.glb",
+      "bytes": 2456,
+      "sha256": "18c68b9b5ad0592ccfd9f67349b7ac77cff94d7b26665f8e557b1d7bd5e29e8a",
+      "parts": {
+        "leg": {
+          "node": "leg",
+          "name": "villager-leg",
+          "vertices": 36,
+          "triangles": 12,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.026846786960959435,
+              -0.09799999743700027,
+              -0.03099999949336052
+            ],
+            "max": [
+              0.026846786960959435,
+              -0.00800000037997961,
+              0.03099999949336052
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "arm",
+      "bones": [
+        "armL",
+        "armR"
+      ],
+      "options": {},
+      "file": "villager.arm.glb",
+      "bytes": 3896,
+      "sha256": "0a59fde7327d797c04461c573b808daa1d104086e3477a8a7101a10522422d22",
+      "parts": {
+        "arm": {
+          "node": "arm",
+          "name": "villager-arm",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.02424871176481247,
+              -0.09600000083446503,
+              -0.02800000086426735
+            ],
+            "max": [
+              0.02424871176481247,
+              -0.00800000037997961,
+              0.02800000086426735
+            ]
+          }
+        }
+      }
+    },
+    {
+      "role": "foreArm",
+      "bones": [
+        "foreArmL",
+        "foreArmR"
+      ],
+      "options": {},
+      "file": "villager.fore-arm.glb",
+      "bytes": 3916,
+      "sha256": "e56c1f885c15b4f954d73275942eca5d5a10c10bd9978a2f0264b7f634edb1ff",
+      "parts": {
+        "foreArm": {
+          "node": "foreArm",
+          "name": "villager-foreArm",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3",
+            "_BASE": "VEC3",
+            "_SHADE": "VEC3",
+            "_SLOT": "SCALAR"
+          },
+          "bbox": {
+            "min": [
+              -0.019999999552965164,
+              -0.11999999731779099,
+              -0.020999999716877937
+            ],
+            "max": [
+              0.019999999552965164,
+              -0.006000000052154064,
+              0.020999999716877937
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "shadows": {
+    "slim": {
+      "file": "villager.shadow.slim.glb",
+      "bytes": 1484,
+      "sha256": "7e10775e9f7c076a126c682d7a169e5442bb00a54559198bef666320c531ff3a",
+      "parts": {
+        "shadow": {
+          "node": "shadow",
+          "name": "villager-shadow",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3"
+          },
+          "bbox": {
+            "min": [
+              -0.19043999910354614,
+              0.006000000052154064,
+              -0.19043999910354614
+            ],
+            "max": [
+              0.19043999910354614,
+              0.006000000052154064,
+              0.19043999910354614
+            ]
+          }
+        }
+      }
+    },
+    "regular": {
+      "file": "villager.shadow.regular.glb",
+      "bytes": 1484,
+      "sha256": "b5d5daa1098e366bf9a6be5a526c86f8ea475cb26f42a65d3431e2c9cbd378eb",
+      "parts": {
+        "shadow": {
+          "node": "shadow",
+          "name": "villager-shadow",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3"
+          },
+          "bbox": {
+            "min": [
+              -0.2070000022649765,
+              0.006000000052154064,
+              -0.2070000022649765
+            ],
+            "max": [
+              0.2070000022649765,
+              0.006000000052154064,
+              0.2070000022649765
+            ]
+          }
+        }
+      }
+    },
+    "stout": {
+      "file": "villager.shadow.stout.glb",
+      "bytes": 1484,
+      "sha256": "00f70c73f14690d6cfb324d207b7e0a20ccb0f377a32e7d8d6fdce953dfd6cdb",
+      "parts": {
+        "shadow": {
+          "node": "shadow",
+          "name": "villager-shadow",
+          "vertices": 72,
+          "triangles": 24,
+          "attributes": {
+            "POSITION": "VEC3"
+          },
+          "bbox": {
+            "min": [
+              -0.23183999955654144,
+              0.006000000052154064,
+              -0.23183999955654144
+            ],
+            "max": [
+              0.23183999955654144,
+              0.006000000052154064,
+              0.23183999955654144
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tools": {
+    "bone": "foreArmR",
+    "items": {
+      "build": {
+        "file": "villager-tool.build.glb",
+        "bytes": 2344,
+        "sha256": "33c3dcfe502d9b769601910264533b2907968d8c36a77b3a3447e2cde6becda3",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-build",
+            "vertices": 66,
+            "triangles": 22,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.013000000268220901,
+                -0.19200000166893005,
+                -0.004999999888241291
+              ],
+              "max": [
+                0.013000000268220901,
+                -0.07912953943014145,
+                0.04500000178813934
+              ]
+            }
+          }
+        }
+      },
+      "chop": {
+        "file": "villager-tool.chop.glb",
+        "bytes": 3212,
+        "sha256": "f3b4ab16f57949ce78e054986ea4288c05a6be53e3cebf5aa1efe3966886a929",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-chop",
+            "vertices": 102,
+            "triangles": 34,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.007000000216066837,
+                -0.23100000619888306,
+                -0.0009047574712894857
+              ],
+              "max": [
+                0.007000000216066837,
+                -0.07906898856163025,
+                0.06400000303983688
+              ]
+            }
+          }
+        }
+      },
+      "quarry": {
+        "file": "villager-tool.quarry.glb",
+        "bytes": 2924,
+        "sha256": "d97b6bb1496b9c68285072b80737fa63516aed3df7fe25d22ecdb2a66f54e5ce",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-quarry",
+            "vertices": 90,
+            "triangles": 30,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.07500000298023224,
+                -0.21646162867546082,
+                0.004023564048111439
+              ],
+              "max": [
+                0.07500000298023224,
+                -0.06950361281633377,
+                0.030899187549948692
+              ]
+            }
+          }
+        }
+      },
+      "fish": {
+        "file": "villager-tool.fish.glb",
+        "bytes": 3068,
+        "sha256": "41c2f6ab3296cc76fd9c4151613faafa1a89b201f9d1f15cdb4b24db3acf3e89",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-fish",
+            "vertices": 96,
+            "triangles": 32,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.009510565549135208,
+                -0.45500001311302185,
+                0.0020179515704512596
+              ],
+              "max": [
+                0.020999999716877937,
+                -0.05951546132564545,
+                0.032999999821186066
+              ]
+            }
+          }
+        }
+      },
+      "harvest": {
+        "file": "villager-tool.harvest.glb",
+        "bytes": 9120,
+        "sha256": "21f1993619ffb4a5c64bf74f8a2a437fcdd39f44030d6abaa8ea0c0504a47ed3",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-harvest",
+            "vertices": 348,
+            "triangles": 116,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03808579966425896,
+                -0.1720000058412552,
+                -0.00800000037997961
+              ],
+              "max": [
+                0.03808579966425896,
+                -0.07458687573671341,
+                0.06800000369548798
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "cart": {
+    "file": "villager-cart.glb",
+    "bytes": 29356,
+    "sha256": "92b956aa4436fcdd281a785ff3c318928b6d050f78c786c1ec3255d7fdaa2495",
+    "parts": {
+      "body": {
+        "node": "body",
+        "name": "villager-cart",
+        "vertices": 1104,
+        "triangles": 368,
+        "attributes": {
+          "POSITION": "VEC3",
+          "COLOR_0": "VEC3"
+        },
+        "bbox": {
+          "min": [
+            -0.2199999988079071,
+            0.004160196054726839,
+            0.15351206064224243
+          ],
+          "max": [
+            0.2199999988079071,
+            0.3869999945163727,
+            0.6499999761581421
+          ]
+        }
+      },
+      "shadow": {
+        "node": "shadow",
+        "name": "villager-cart-shadow",
+        "vertices": 144,
+        "triangles": 48,
+        "attributes": {
+          "POSITION": "VEC3"
+        },
+        "bbox": {
+          "min": [
+            -0.414000004529953,
+            0.006000000052154064,
+            0.026799999177455902
+          ],
+          "max": [
+            0.414000004529953,
+            0.006000000052154064,
+            0.9139999747276306
+          ]
+        }
+      }
+    }
+  },
+  "donkeys": {
+    "skeleton": [
+      {
+        "name": "body",
+        "parent": null,
+        "pivot": [
+          0,
+          0.365,
+          0
+        ]
+      },
+      {
+        "name": "neck",
+        "parent": "body",
+        "pivot": [
+          0,
+          0.09,
+          0.22
+        ]
+      },
+      {
+        "name": "head",
+        "parent": "neck",
+        "pivot": [
+          0,
+          0.11,
+          0.09
+        ]
+      },
+      {
+        "name": "earL",
+        "parent": "head",
+        "pivot": [
+          0.048,
+          0.075,
+          -0.03
+        ]
+      },
+      {
+        "name": "earR",
+        "parent": "head",
+        "pivot": [
+          -0.048,
+          0.075,
+          -0.03
+        ]
+      },
+      {
+        "name": "tail",
+        "parent": "body",
+        "pivot": [
+          0,
+          0.08,
+          -0.245
+        ]
+      },
+      {
+        "name": "legFL",
+        "parent": "body",
+        "pivot": [
+          0.105,
+          -0.07,
+          0.15
+        ]
+      },
+      {
+        "name": "shinFL",
+        "parent": "legFL",
+        "pivot": [
+          0,
+          -0.14,
+          0.012
+        ]
+      },
+      {
+        "name": "legFR",
+        "parent": "body",
+        "pivot": [
+          -0.105,
+          -0.07,
+          0.15
+        ]
+      },
+      {
+        "name": "shinFR",
+        "parent": "legFR",
+        "pivot": [
+          0,
+          -0.14,
+          0.012
+        ]
+      },
+      {
+        "name": "legBL",
+        "parent": "body",
+        "pivot": [
+          0.105,
+          -0.07,
+          -0.16
+        ]
+      },
+      {
+        "name": "shinBL",
+        "parent": "legBL",
+        "pivot": [
+          0,
+          -0.14,
+          0.012
+        ]
+      },
+      {
+        "name": "legBR",
+        "parent": "body",
+        "pivot": [
+          -0.105,
+          -0.07,
+          -0.16
+        ]
+      },
+      {
+        "name": "shinBR",
+        "parent": "legBR",
+        "pivot": [
+          0,
+          -0.14,
+          0.012
+        ]
+      }
+    ],
+    "halter": {
+      "local": [
+        0,
+        -0.05,
+        0.15
+      ],
+      "grazeNeckX": 1.25,
+      "grazeHeadX": 0.75,
+      "standing": [
+        0,
+        0.5149999999999999,
+        0.45999999999999996
+      ],
+      "grazing": [
+        0,
+        0.2886895719249816,
+        0.24488042392133325
+      ]
+    },
+    "figures": {
+      "5": {
+        "seed": 5,
+        "recipe": {
+          "seed": 5,
+          "coat": "grey",
+          "load": "barrel"
+        },
+        "pennant": false,
+        "file": "donkey.5.glb",
+        "bytes": 69052,
+        "sha256": "16902e46850ddc2093159b2e07770b90e21afb2eff4bd997b73f4136850a168b",
+        "parts": {
+          "body": {
+            "node": "body",
+            "name": "donkey-body",
+            "vertices": 996,
+            "triangles": 332,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.2094999998807907,
+                -0.11299999803304672,
+                -0.24500000476837158
+              ],
+              "max": [
+                0.2094999998807907,
+                0.33446162939071655,
+                0.23013703525066376
+              ]
+            }
+          },
+          "neck": {
+            "node": "neck",
+            "name": "donkey-neck",
+            "vertices": 144,
+            "triangles": 48,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.07999999821186066,
+                -0.06294778734445572,
+                -0.07825829088687897
+              ],
+              "max": [
+                0.07999999821186066,
+                0.17494425177574158,
+                0.14325828850269318
+              ]
+            }
+          },
+          "head": {
+            "node": "head",
+            "name": "donkey-head",
+            "vertices": 522,
+            "triangles": 174,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.07800000160932541,
+                -0.10394759476184845,
+                -0.05000000074505806
+              ],
+              "max": [
+                0.07800000160932541,
+                0.08332923799753189,
+                0.18000000715255737
+              ]
+            }
+          },
+          "earL": {
+            "node": "earL",
+            "name": "donkey-earL",
+            "vertices": 108,
+            "triangles": 36,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.024004153907299042,
+                -0.010884180665016174,
+                -0.037548355758190155
+              ],
+              "max": [
+                0.03200415521860123,
+                0.09176155924797058,
+                0.027548357844352722
+              ]
+            }
+          },
+          "earR": {
+            "node": "earR",
+            "name": "donkey-earR",
+            "vertices": 108,
+            "triangles": 36,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03200415521860123,
+                -0.010884180665016174,
+                -0.037548355758190155
+              ],
+              "max": [
+                0.024004153907299042,
+                0.09176155924797058,
+                0.027548357844352722
+              ]
+            }
+          },
+          "tail": {
+            "node": "tail",
+            "name": "donkey-tail",
+            "vertices": 72,
+            "triangles": 24,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.02424871176481247,
+                -0.2010740488767624,
+                -0.06933324038982391
+              ],
+              "max": [
+                0.02424871176481247,
+                0.008639379404485226,
+                0.017628241330385208
+              ]
+            }
+          },
+          "legFL": {
+            "node": "legFL",
+            "name": "donkey-legFL",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinFL": {
+            "node": "shinFL",
+            "name": "donkey-shinFL",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legFR": {
+            "node": "legFR",
+            "name": "donkey-legFR",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinFR": {
+            "node": "shinFR",
+            "name": "donkey-shinFR",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legBL": {
+            "node": "legBL",
+            "name": "donkey-legBL",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinBL": {
+            "node": "shinBL",
+            "name": "donkey-shinBL",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legBR": {
+            "node": "legBR",
+            "name": "donkey-legBR",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinBR": {
+            "node": "shinBR",
+            "name": "donkey-shinBR",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "shadow": {
+            "node": "shadow",
+            "name": "donkey-shadow",
+            "vertices": 144,
+            "triangles": 48,
+            "attributes": {
+              "POSITION": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.1932000070810318,
+                0.006000000052154064,
+                -0.3564000129699707
+              ],
+              "max": [
+                0.1932000070810318,
+                0.006000000052154064,
+                0.2531999945640564
+              ]
+            }
+          }
+        }
+      },
+      "7": {
+        "seed": 7,
+        "recipe": {
+          "seed": 7,
+          "coat": "dark",
+          "load": "crate"
+        },
+        "pennant": true,
+        "file": "donkey.7.glb",
+        "bytes": 65016,
+        "sha256": "fd81a20c77fd64b8bbe5f8f27a5136aa50df04fea95ed24e58a19bd07ae92974",
+        "parts": {
+          "body": {
+            "node": "body",
+            "name": "donkey-body",
+            "vertices": 828,
+            "triangles": 276,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.20046162605285645,
+                -0.11299999803304672,
+                -0.24500000476837158
+              ],
+              "max": [
+                0.2549999952316284,
+                0.4490000009536743,
+                0.23013703525066376
+              ]
+            }
+          },
+          "neck": {
+            "node": "neck",
+            "name": "donkey-neck",
+            "vertices": 144,
+            "triangles": 48,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.07999999821186066,
+                -0.06294778734445572,
+                -0.07825829088687897
+              ],
+              "max": [
+                0.07999999821186066,
+                0.17494425177574158,
+                0.14325828850269318
+              ]
+            }
+          },
+          "head": {
+            "node": "head",
+            "name": "donkey-head",
+            "vertices": 522,
+            "triangles": 174,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.07800000160932541,
+                -0.10394759476184845,
+                -0.05000000074505806
+              ],
+              "max": [
+                0.07800000160932541,
+                0.08332923799753189,
+                0.18000000715255737
+              ]
+            }
+          },
+          "earL": {
+            "node": "earL",
+            "name": "donkey-earL",
+            "vertices": 108,
+            "triangles": 36,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.024004153907299042,
+                -0.010884180665016174,
+                -0.037548355758190155
+              ],
+              "max": [
+                0.03200415521860123,
+                0.09176155924797058,
+                0.027548357844352722
+              ]
+            }
+          },
+          "earR": {
+            "node": "earR",
+            "name": "donkey-earR",
+            "vertices": 108,
+            "triangles": 36,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03200415521860123,
+                -0.010884180665016174,
+                -0.037548355758190155
+              ],
+              "max": [
+                0.024004153907299042,
+                0.09176155924797058,
+                0.027548357844352722
+              ]
+            }
+          },
+          "tail": {
+            "node": "tail",
+            "name": "donkey-tail",
+            "vertices": 72,
+            "triangles": 24,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.02424871176481247,
+                -0.2010740488767624,
+                -0.06933324038982391
+              ],
+              "max": [
+                0.02424871176481247,
+                0.008639379404485226,
+                0.017628241330385208
+              ]
+            }
+          },
+          "legFL": {
+            "node": "legFL",
+            "name": "donkey-legFL",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinFL": {
+            "node": "shinFL",
+            "name": "donkey-shinFL",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legFR": {
+            "node": "legFR",
+            "name": "donkey-legFR",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinFR": {
+            "node": "shinFR",
+            "name": "donkey-shinFR",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legBL": {
+            "node": "legBL",
+            "name": "donkey-legBL",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinBL": {
+            "node": "shinBL",
+            "name": "donkey-shinBL",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "legBR": {
+            "node": "legBR",
+            "name": "donkey-legBR",
+            "vertices": 48,
+            "triangles": 16,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.05000000074505806,
+                -0.14716221392154694,
+                -0.059484370052814484
+              ],
+              "max": [
+                0.05000000074505806,
+                0.019162211567163467,
+                0.06148437038064003
+              ]
+            }
+          },
+          "shinBR": {
+            "node": "shinBR",
+            "name": "donkey-shinBR",
+            "vertices": 84,
+            "triangles": 28,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.03700000047683716,
+                -0.1550000011920929,
+                -0.03691939637064934
+              ],
+              "max": [
+                0.03700000047683716,
+                -0.001559048192575574,
+                0.05700000002980232
+              ]
+            }
+          },
+          "shadow": {
+            "node": "shadow",
+            "name": "donkey-shadow",
+            "vertices": 144,
+            "triangles": 48,
+            "attributes": {
+              "POSITION": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.1932000070810318,
+                0.006000000052154064,
+                -0.3564000129699707
+              ],
+              "max": [
+                0.1932000070810318,
+                0.006000000052154064,
+                0.2531999945640564
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "caravan": {
+    "rest": {
+      "people": [
+        {
+          "seed": 30,
+          "spot": {
+            "x": -0.18,
+            "z": 0.62,
+            "yaw": 0.55
+          }
+        },
+        {
+          "seed": 22,
+          "spot": {
+            "x": 0.36,
+            "z": -0.62,
+            "yaw": 1.75
+          }
+        }
+      ],
+      "donkeys": [
+        {
+          "seed": 7,
+          "recipe": {
+            "seed": 7,
+            "coat": "dark",
+            "load": "crate"
+          },
+          "spot": {
+            "x": 0.42,
+            "z": 0.28,
+            "yaw": -2.35
+          },
+          "grazing": true,
+          "pennant": true
+        },
+        {
+          "seed": 5,
+          "recipe": {
+            "seed": 5,
+            "coat": "grey",
+            "load": "barrel"
+          },
+          "spot": {
+            "x": -0.34,
+            "z": -0.34,
+            "yaw": 1.25
+          },
+          "grazing": false,
+          "pennant": false
+        }
+      ],
+      "rope": {
+        "file": "caravan.rope.rest.glb",
+        "bytes": 2908,
+        "sha256": "9394b983631cfe8a8e61a8c5c7884fb72dcf45b5953b17e5cf267a947b5ce7d4",
+        "parts": {
+          "rope": {
+            "node": "rope",
+            "name": "caravan-rope",
+            "vertices": 90,
+            "triangles": 30,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.15177996456623077,
+                0.15898168087005615,
+                0.10104378312826157
+              ],
+              "max": [
+                0.25500917434692383,
+                0.2983836829662323,
+                0.7159866690635681
+              ]
+            }
+          }
+        }
+      }
+    },
+    "walk": {
+      "people": [
+        {
+          "seed": 30,
+          "spot": {
+            "x": -0.36,
+            "z": 0.56,
+            "yaw": 0.06
+          }
+        },
+        {
+          "seed": 22,
+          "spot": {
+            "x": 0.24,
+            "z": -0.72,
+            "yaw": -0.06
+          }
+        }
+      ],
+      "donkeys": [
+        {
+          "seed": 7,
+          "recipe": {
+            "seed": 7,
+            "coat": "dark",
+            "load": "crate"
+          },
+          "spot": {
+            "x": 0.26,
+            "z": 0.08,
+            "yaw": 0.04
+          },
+          "grazing": false,
+          "pennant": true
+        },
+        {
+          "seed": 5,
+          "recipe": {
+            "seed": 5,
+            "coat": "grey",
+            "load": "barrel"
+          },
+          "spot": {
+            "x": -0.3,
+            "z": -0.42,
+            "yaw": -0.04
+          },
+          "grazing": false,
+          "pennant": false
+        }
+      ],
+      "rope": {
+        "file": "caravan.rope.walk.glb",
+        "bytes": 2904,
+        "sha256": "46484a91b23354a4d616d2cfa3a00c38742cc9875b8b0ce2bfa40c27e9dc3dc7",
+        "parts": {
+          "rope": {
+            "node": "rope",
+            "name": "caravan-rope",
+            "vertices": 90,
+            "triangles": 30,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.3751274347305298,
+                0.1368652880191803,
+                0.5304128527641296
+              ],
+              "max": [
+                0.2845743000507355,
+                0.5236619114875793,
+                0.6162750124931335
+              ]
+            }
+          }
+        }
+      }
+    },
+    "camp": {
+      "site": {
+        "file": "caravan-camp.glb",
+        "bytes": 126948,
+        "sha256": "62cc2a66369fbc97c810704b242fb7fd186df36e9897ecc318e0e0646d58bc1f",
+        "parts": {
+          "body": {
+            "node": "body",
+            "name": "caravan-camp-body",
+            "vertices": 3726,
+            "triangles": 1242,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3",
+              "_FLAGFLEX": "SCALAR"
+            },
+            "bbox": {
+              "min": [
+                -0.24409501254558563,
+                -0.003926074132323265,
+                -0.7595747709274292
+              ],
+              "max": [
+                0.41568028926849365,
+                0.6288421750068665,
+                0.4824134409427643
+              ]
+            }
+          },
+          "shadow": {
+            "node": "shadow",
+            "name": "caravan-camp-shadow",
+            "vertices": 144,
+            "triangles": 48,
+            "attributes": {
+              "POSITION": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.3400000035762787,
+                0.006000000052154064,
+                -0.8999999761581421
+              ],
+              "max": [
+                0.5799999833106995,
+                0.006000000052154064,
+                0.4699999988079071
+              ]
+            }
+          },
+          "doorGlow": {
+            "node": "doorGlow",
+            "name": "caravan-camp-door-glow",
+            "vertices": 102,
+            "triangles": 34,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.1830115020275116,
+                0.012000000104308128,
+                -0.2610737681388855
+              ],
+              "max": [
+                0.42301151156425476,
+                0.25200000405311584,
+                0.006871312391012907
+              ]
+            }
+          },
+          "flame": {
+            "node": "flame",
+            "name": "caravan-camp-flame",
+            "vertices": 420,
+            "triangles": 140,
+            "attributes": {
+              "POSITION": "VEC3",
+              "_FLAMEH": "SCALAR",
+              "_FLAMECORE": "SCALAR"
+            },
+            "bbox": {
+              "min": [
+                -0.08154891431331635,
+                0,
+                -0.09586649388074875
+              ],
+              "max": [
+                0.10080000013113022,
+                0.2800000011920929,
+                0.09586649388074875
+              ]
+            },
+            "at": {
+              "x": 0,
+              "y": 0.06,
+              "z": 0.24
+            }
+          },
+          "glow": {
+            "node": "glow",
+            "name": "caravan-camp-glow",
+            "vertices": 252,
+            "triangles": 84,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC4"
+            },
+            "bbox": {
+              "min": [
+                -0.6000000238418579,
+                0.012000000104308128,
+                -0.36000001430511475
+              ],
+              "max": [
+                0.6000000238418579,
+                0.012000000104308128,
+                0.8399999737739563
+              ]
+            }
+          }
+        }
+      },
+      "donkeys": [
+        {
+          "seed": 7,
+          "recipe": {
+            "seed": 7,
+            "coat": "dark",
+            "load": "crate"
+          },
+          "spot": {
+            "x": -0.5,
+            "z": 0.28,
+            "yaw": 2.3
+          },
+          "grazing": false,
+          "pennant": true,
+          "scale": 0.8
+        },
+        {
+          "seed": 5,
+          "recipe": {
+            "seed": 5,
+            "coat": "grey",
+            "load": "barrel"
+          },
+          "spot": {
+            "x": 0.5,
+            "z": 0.28,
+            "yaw": -2.3
+          },
+          "grazing": false,
+          "pennant": false,
+          "scale": 0.8
+        }
+      ]
+    }
+  }
+}

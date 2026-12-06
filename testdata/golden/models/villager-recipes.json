@@ -1,0 +1,7685 @@
+{
+  "note": "villagerRecipe(seed) 与 villagerSwatch(seed) 的原样输出；Go 侧移植后逐字段对拍",
+  "entries": [
+    {
+      "seed": 0,
+      "recipe": {
+        "seed": 0,
+        "build": "slim",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 1,
+      "recipe": {
+        "seed": 1,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 2,
+      "recipe": {
+        "seed": 2,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 3,
+      "recipe": {
+        "seed": 3,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 4,
+      "recipe": {
+        "seed": 4,
+        "build": "slim",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 5,
+      "recipe": {
+        "seed": 5,
+        "build": "stout",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 6,
+      "recipe": {
+        "seed": 6,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 7,
+      "recipe": {
+        "seed": 7,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 8,
+      "recipe": {
+        "seed": 8,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 9,
+      "recipe": {
+        "seed": 9,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 10,
+      "recipe": {
+        "seed": 10,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 11,
+      "recipe": {
+        "seed": 11,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 12,
+      "recipe": {
+        "seed": 12,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 13,
+      "recipe": {
+        "seed": 13,
+        "build": "regular",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 14,
+      "recipe": {
+        "seed": 14,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 15,
+      "recipe": {
+        "seed": 15,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 16,
+      "recipe": {
+        "seed": 16,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 17,
+      "recipe": {
+        "seed": 17,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 18,
+      "recipe": {
+        "seed": 18,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 19,
+      "recipe": {
+        "seed": 19,
+        "build": "slim",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 20,
+      "recipe": {
+        "seed": 20,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 21,
+      "recipe": {
+        "seed": 21,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 22,
+      "recipe": {
+        "seed": 22,
+        "build": "slim",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 23,
+      "recipe": {
+        "seed": 23,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 24,
+      "recipe": {
+        "seed": 24,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 25,
+      "recipe": {
+        "seed": 25,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 26,
+      "recipe": {
+        "seed": 26,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 27,
+      "recipe": {
+        "seed": 27,
+        "build": "slim",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 28,
+      "recipe": {
+        "seed": 28,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 29,
+      "recipe": {
+        "seed": 29,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 30,
+      "recipe": {
+        "seed": 30,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 31,
+      "recipe": {
+        "seed": 31,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 32,
+      "recipe": {
+        "seed": 32,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 33,
+      "recipe": {
+        "seed": 33,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 34,
+      "recipe": {
+        "seed": 34,
+        "build": "stout",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 35,
+      "recipe": {
+        "seed": 35,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 36,
+      "recipe": {
+        "seed": 36,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 37,
+      "recipe": {
+        "seed": 37,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 38,
+      "recipe": {
+        "seed": 38,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 39,
+      "recipe": {
+        "seed": 39,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 40,
+      "recipe": {
+        "seed": 40,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 41,
+      "recipe": {
+        "seed": 41,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 42,
+      "recipe": {
+        "seed": 42,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 43,
+      "recipe": {
+        "seed": 43,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 44,
+      "recipe": {
+        "seed": 44,
+        "build": "slim",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 45,
+      "recipe": {
+        "seed": 45,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 46,
+      "recipe": {
+        "seed": 46,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 47,
+      "recipe": {
+        "seed": 47,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 48,
+      "recipe": {
+        "seed": 48,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 49,
+      "recipe": {
+        "seed": 49,
+        "build": "regular",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 50,
+      "recipe": {
+        "seed": 50,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 51,
+      "recipe": {
+        "seed": 51,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 52,
+      "recipe": {
+        "seed": 52,
+        "build": "slim",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 53,
+      "recipe": {
+        "seed": 53,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 54,
+      "recipe": {
+        "seed": 54,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 55,
+      "recipe": {
+        "seed": 55,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 56,
+      "recipe": {
+        "seed": 56,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 57,
+      "recipe": {
+        "seed": 57,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 58,
+      "recipe": {
+        "seed": 58,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 59,
+      "recipe": {
+        "seed": 59,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 60,
+      "recipe": {
+        "seed": 60,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 61,
+      "recipe": {
+        "seed": 61,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 62,
+      "recipe": {
+        "seed": 62,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 63,
+      "recipe": {
+        "seed": 63,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 64,
+      "recipe": {
+        "seed": 64,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 65,
+      "recipe": {
+        "seed": 65,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 66,
+      "recipe": {
+        "seed": 66,
+        "build": "slim",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 67,
+      "recipe": {
+        "seed": 67,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 68,
+      "recipe": {
+        "seed": 68,
+        "build": "slim",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 69,
+      "recipe": {
+        "seed": 69,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 70,
+      "recipe": {
+        "seed": 70,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 71,
+      "recipe": {
+        "seed": 71,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 72,
+      "recipe": {
+        "seed": 72,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 73,
+      "recipe": {
+        "seed": 73,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 74,
+      "recipe": {
+        "seed": 74,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 75,
+      "recipe": {
+        "seed": 75,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 76,
+      "recipe": {
+        "seed": 76,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 77,
+      "recipe": {
+        "seed": 77,
+        "build": "slim",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 78,
+      "recipe": {
+        "seed": 78,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 79,
+      "recipe": {
+        "seed": 79,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 80,
+      "recipe": {
+        "seed": 80,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 81,
+      "recipe": {
+        "seed": 81,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 82,
+      "recipe": {
+        "seed": 82,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 83,
+      "recipe": {
+        "seed": 83,
+        "build": "slim",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 84,
+      "recipe": {
+        "seed": 84,
+        "build": "regular",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 85,
+      "recipe": {
+        "seed": 85,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 86,
+      "recipe": {
+        "seed": 86,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 87,
+      "recipe": {
+        "seed": 87,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 88,
+      "recipe": {
+        "seed": 88,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 89,
+      "recipe": {
+        "seed": 89,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 90,
+      "recipe": {
+        "seed": 90,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 91,
+      "recipe": {
+        "seed": 91,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 92,
+      "recipe": {
+        "seed": 92,
+        "build": "regular",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 93,
+      "recipe": {
+        "seed": 93,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 94,
+      "recipe": {
+        "seed": 94,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 95,
+      "recipe": {
+        "seed": 95,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 96,
+      "recipe": {
+        "seed": 96,
+        "build": "slim",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 97,
+      "recipe": {
+        "seed": 97,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 98,
+      "recipe": {
+        "seed": 98,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 99,
+      "recipe": {
+        "seed": 99,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 100,
+      "recipe": {
+        "seed": 100,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 101,
+      "recipe": {
+        "seed": 101,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 102,
+      "recipe": {
+        "seed": 102,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 103,
+      "recipe": {
+        "seed": 103,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 104,
+      "recipe": {
+        "seed": 104,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 105,
+      "recipe": {
+        "seed": 105,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 106,
+      "recipe": {
+        "seed": 106,
+        "build": "regular",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 107,
+      "recipe": {
+        "seed": 107,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 108,
+      "recipe": {
+        "seed": 108,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 109,
+      "recipe": {
+        "seed": 109,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 110,
+      "recipe": {
+        "seed": 110,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 111,
+      "recipe": {
+        "seed": 111,
+        "build": "stout",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 112,
+      "recipe": {
+        "seed": 112,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 113,
+      "recipe": {
+        "seed": 113,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 114,
+      "recipe": {
+        "seed": 114,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 115,
+      "recipe": {
+        "seed": 115,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 116,
+      "recipe": {
+        "seed": 116,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 117,
+      "recipe": {
+        "seed": 117,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 118,
+      "recipe": {
+        "seed": 118,
+        "build": "regular",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 119,
+      "recipe": {
+        "seed": 119,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 120,
+      "recipe": {
+        "seed": 120,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 121,
+      "recipe": {
+        "seed": 121,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 122,
+      "recipe": {
+        "seed": 122,
+        "build": "regular",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 123,
+      "recipe": {
+        "seed": 123,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 124,
+      "recipe": {
+        "seed": 124,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 125,
+      "recipe": {
+        "seed": 125,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 126,
+      "recipe": {
+        "seed": 126,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 127,
+      "recipe": {
+        "seed": 127,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 128,
+      "recipe": {
+        "seed": 128,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 129,
+      "recipe": {
+        "seed": 129,
+        "build": "slim",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 130,
+      "recipe": {
+        "seed": 130,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 131,
+      "recipe": {
+        "seed": 131,
+        "build": "stout",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 132,
+      "recipe": {
+        "seed": 132,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 133,
+      "recipe": {
+        "seed": 133,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 134,
+      "recipe": {
+        "seed": 134,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 135,
+      "recipe": {
+        "seed": 135,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 136,
+      "recipe": {
+        "seed": 136,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 137,
+      "recipe": {
+        "seed": 137,
+        "build": "regular",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 138,
+      "recipe": {
+        "seed": 138,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 139,
+      "recipe": {
+        "seed": 139,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 140,
+      "recipe": {
+        "seed": 140,
+        "build": "slim",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 141,
+      "recipe": {
+        "seed": 141,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 142,
+      "recipe": {
+        "seed": 142,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 143,
+      "recipe": {
+        "seed": 143,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 144,
+      "recipe": {
+        "seed": 144,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 145,
+      "recipe": {
+        "seed": 145,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 146,
+      "recipe": {
+        "seed": 146,
+        "build": "slim",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 147,
+      "recipe": {
+        "seed": 147,
+        "build": "slim",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 148,
+      "recipe": {
+        "seed": 148,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 149,
+      "recipe": {
+        "seed": 149,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 150,
+      "recipe": {
+        "seed": 150,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 151,
+      "recipe": {
+        "seed": 151,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 152,
+      "recipe": {
+        "seed": 152,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 153,
+      "recipe": {
+        "seed": 153,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 154,
+      "recipe": {
+        "seed": 154,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 155,
+      "recipe": {
+        "seed": 155,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 156,
+      "recipe": {
+        "seed": 156,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 157,
+      "recipe": {
+        "seed": 157,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 158,
+      "recipe": {
+        "seed": 158,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 159,
+      "recipe": {
+        "seed": 159,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 160,
+      "recipe": {
+        "seed": 160,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 161,
+      "recipe": {
+        "seed": 161,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 162,
+      "recipe": {
+        "seed": 162,
+        "build": "stout",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 163,
+      "recipe": {
+        "seed": 163,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 164,
+      "recipe": {
+        "seed": 164,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 165,
+      "recipe": {
+        "seed": 165,
+        "build": "regular",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 166,
+      "recipe": {
+        "seed": 166,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 167,
+      "recipe": {
+        "seed": 167,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 168,
+      "recipe": {
+        "seed": 168,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 169,
+      "recipe": {
+        "seed": 169,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 170,
+      "recipe": {
+        "seed": 170,
+        "build": "regular",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 171,
+      "recipe": {
+        "seed": 171,
+        "build": "regular",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 172,
+      "recipe": {
+        "seed": 172,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 173,
+      "recipe": {
+        "seed": 173,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 174,
+      "recipe": {
+        "seed": 174,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 175,
+      "recipe": {
+        "seed": 175,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 176,
+      "recipe": {
+        "seed": 176,
+        "build": "stout",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 177,
+      "recipe": {
+        "seed": 177,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 178,
+      "recipe": {
+        "seed": 178,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 179,
+      "recipe": {
+        "seed": 179,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 180,
+      "recipe": {
+        "seed": 180,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 181,
+      "recipe": {
+        "seed": 181,
+        "build": "regular",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 182,
+      "recipe": {
+        "seed": 182,
+        "build": "slim",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 183,
+      "recipe": {
+        "seed": 183,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 184,
+      "recipe": {
+        "seed": 184,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 185,
+      "recipe": {
+        "seed": 185,
+        "build": "slim",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 186,
+      "recipe": {
+        "seed": 186,
+        "build": "regular",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 187,
+      "recipe": {
+        "seed": 187,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 188,
+      "recipe": {
+        "seed": 188,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 189,
+      "recipe": {
+        "seed": 189,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 190,
+      "recipe": {
+        "seed": 190,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 191,
+      "recipe": {
+        "seed": 191,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 192,
+      "recipe": {
+        "seed": 192,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 193,
+      "recipe": {
+        "seed": 193,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 194,
+      "recipe": {
+        "seed": 194,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 195,
+      "recipe": {
+        "seed": 195,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 196,
+      "recipe": {
+        "seed": 196,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 6,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#d9cbb0",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 197,
+      "recipe": {
+        "seed": 197,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 198,
+      "recipe": {
+        "seed": 198,
+        "build": "regular",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 199,
+      "recipe": {
+        "seed": 199,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 200,
+      "recipe": {
+        "seed": 200,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 201,
+      "recipe": {
+        "seed": 201,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 202,
+      "recipe": {
+        "seed": 202,
+        "build": "stout",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 203,
+      "recipe": {
+        "seed": 203,
+        "build": "slim",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 6,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 204,
+      "recipe": {
+        "seed": 204,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 2,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "cap",
+        "hatColor": "#8fa478",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 205,
+      "recipe": {
+        "seed": 205,
+        "build": "stout",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 5,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 206,
+      "recipe": {
+        "seed": 206,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 207,
+      "recipe": {
+        "seed": 207,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 208,
+      "recipe": {
+        "seed": 208,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 209,
+      "recipe": {
+        "seed": 209,
+        "build": "stout",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 210,
+      "recipe": {
+        "seed": 210,
+        "build": "slim",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 211,
+      "recipe": {
+        "seed": 211,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 212,
+      "recipe": {
+        "seed": 212,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 213,
+      "recipe": {
+        "seed": 213,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 214,
+      "recipe": {
+        "seed": 214,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 215,
+      "recipe": {
+        "seed": 215,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 216,
+      "recipe": {
+        "seed": 216,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 217,
+      "recipe": {
+        "seed": 217,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 218,
+      "recipe": {
+        "seed": 218,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 219,
+      "recipe": {
+        "seed": 219,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 220,
+      "recipe": {
+        "seed": 220,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 4,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 221,
+      "recipe": {
+        "seed": 221,
+        "build": "regular",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 222,
+      "recipe": {
+        "seed": 222,
+        "build": "regular",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 223,
+      "recipe": {
+        "seed": 223,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 224,
+      "recipe": {
+        "seed": 224,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 4,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#c08a80",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 225,
+      "recipe": {
+        "seed": 225,
+        "build": "regular",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 226,
+      "recipe": {
+        "seed": 226,
+        "build": "regular",
+        "skin": 0,
+        "hair": "bun",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 3,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "bun",
+        "shirt": "#e0bb6a",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 227,
+      "recipe": {
+        "seed": 227,
+        "build": "stout",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 228,
+      "recipe": {
+        "seed": 228,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 3,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 229,
+      "recipe": {
+        "seed": 229,
+        "build": "stout",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 230,
+      "recipe": {
+        "seed": 230,
+        "build": "slim",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 3,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#c9a35c",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 231,
+      "recipe": {
+        "seed": 231,
+        "build": "slim",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 3,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#e0bb6a",
+        "coat": "shirt",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 232,
+      "recipe": {
+        "seed": 232,
+        "build": "slim",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 233,
+      "recipe": {
+        "seed": 233,
+        "build": "slim",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 5,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 234,
+      "recipe": {
+        "seed": 234,
+        "build": "regular",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 235,
+      "recipe": {
+        "seed": 235,
+        "build": "regular",
+        "skin": 3,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "cap",
+        "hatColor": "#7f9aa6",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 236,
+      "recipe": {
+        "seed": 236,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 4,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#c08a80",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 237,
+      "recipe": {
+        "seed": 237,
+        "build": "slim",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 238,
+      "recipe": {
+        "seed": 238,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 3,
+        "hat": "wide",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#c9a35c",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#b39062",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 239,
+      "recipe": {
+        "seed": 239,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 240,
+      "recipe": {
+        "seed": 240,
+        "build": "stout",
+        "skin": 1,
+        "hair": "tail",
+        "hairColor": 1,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 2,
+        "pants": 4,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 241,
+      "recipe": {
+        "seed": 241,
+        "build": "regular",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 242,
+      "recipe": {
+        "seed": 242,
+        "build": "regular",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "apron",
+        "hat": "bandana",
+        "hatColor": "#c0654e",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 243,
+      "recipe": {
+        "seed": 243,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "patched",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "patched",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 244,
+      "recipe": {
+        "seed": 244,
+        "build": "regular",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 245,
+      "recipe": {
+        "seed": 245,
+        "build": "regular",
+        "skin": 0,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 6,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#d9cbb0",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 246,
+      "recipe": {
+        "seed": 246,
+        "build": "stout",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 247,
+      "recipe": {
+        "seed": 247,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 4,
+        "hat": "bare",
+        "hatColor": 0,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "bun",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "bare",
+        "hatColor": null,
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 248,
+      "recipe": {
+        "seed": 248,
+        "build": "stout",
+        "skin": 0,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "basket"
+      },
+      "swatch": {
+        "skin": "#f2cda8",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#88a6b2",
+        "coat": "patched",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 249,
+      "recipe": {
+        "seed": 249,
+        "build": "regular",
+        "skin": 2,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "cap",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "cap",
+        "hatColor": "#c2725a",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 250,
+      "recipe": {
+        "seed": 250,
+        "build": "slim",
+        "skin": 3,
+        "hair": "short",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 3,
+        "foot": "bare",
+        "shoe": 1,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "short",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 0.92
+      }
+    },
+    {
+      "seed": 251,
+      "recipe": {
+        "seed": 251,
+        "build": "stout",
+        "skin": 2,
+        "hair": "tail",
+        "hairColor": 0,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 0,
+        "pants": 0,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#4a3626",
+        "hairKind": "tail",
+        "shirt": "#cf8055",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 252,
+      "recipe": {
+        "seed": 252,
+        "build": "regular",
+        "skin": 3,
+        "hair": "tail",
+        "hairColor": 2,
+        "hat": "bandana",
+        "hatColor": 1,
+        "coat": "patched",
+        "shirt": 5,
+        "pants": 2,
+        "foot": "bare",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#a9744e",
+        "hair": "#2e2620",
+        "hairKind": "tail",
+        "shirt": "#a892ae",
+        "coat": "patched",
+        "hat": "bandana",
+        "hatColor": "#a45543",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 253,
+      "recipe": {
+        "seed": 253,
+        "build": "regular",
+        "skin": 1,
+        "hair": "bun",
+        "hairColor": 2,
+        "hat": "straw",
+        "hatColor": 0,
+        "coat": "shirt",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 1,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#2e2620",
+        "hairKind": "bun",
+        "shirt": "#8fa478",
+        "coat": "shirt",
+        "hat": "straw",
+        "hatColor": "#d9bd90",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1
+      }
+    },
+    {
+      "seed": 254,
+      "recipe": {
+        "seed": 254,
+        "build": "stout",
+        "skin": 2,
+        "hair": "short",
+        "hairColor": 4,
+        "hat": "wide",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 1,
+        "pants": 3,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "pouch"
+      },
+      "swatch": {
+        "skin": "#cd9770",
+        "hair": "#8f8578",
+        "hairKind": "short",
+        "shirt": "#8fa478",
+        "coat": "apron",
+        "hat": "wide",
+        "hatColor": "#8c7a5c",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    },
+    {
+      "seed": 255,
+      "recipe": {
+        "seed": 255,
+        "build": "stout",
+        "skin": 1,
+        "hair": "short",
+        "hairColor": 1,
+        "hat": "straw",
+        "hatColor": 1,
+        "coat": "apron",
+        "shirt": 2,
+        "pants": 1,
+        "foot": "shoe",
+        "shoe": 0,
+        "pack": "none"
+      },
+      "swatch": {
+        "skin": "#e6b58d",
+        "hair": "#6b4a2f",
+        "hairKind": "short",
+        "shirt": "#88a6b2",
+        "coat": "apron",
+        "hat": "straw",
+        "hatColor": "#c9a878",
+        "trim": "#dcc79c",
+        "blush": "#d98a6e",
+        "girth": 1.12
+      }
+    }
+  ]
+}

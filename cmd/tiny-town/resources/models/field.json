@@ -1,0 +1,425 @@
+{
+  "version": 1,
+  "generator": "tools/export-gltf/export.mjs",
+  "tsRev": "c77e189",
+  "fields": {
+    "berry-field": {
+      "crop": "berry",
+      "stages": {
+        "sown": {
+          "file": "field.berry-field.sown.glb",
+          "bytes": 90504,
+          "sha256": "23be385a63aa96debabb7e76b9a79a2bde6379977a73c3a2a7033e89a94e05ce",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "berry-field-sown",
+              "vertices": 2970,
+              "triangles": 990,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.14990000426769257,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "berry-field-sown-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5066127181053162,
+                  0.006000000052154064,
+                  -0.5735999941825867
+                ],
+                "max": [
+                  0.5066127181053162,
+                  0.006000000052154064,
+                  0.5735999941825867
+                ]
+              }
+            }
+          }
+        },
+        "growing": {
+          "file": "field.berry-field.growing.glb",
+          "bytes": 143436,
+          "sha256": "d9398123075cec1114df06afa6236aa5b7663fc744f1b06ba186cbb598559490",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "berry-field-growing",
+              "vertices": 4860,
+              "triangles": 1620,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.29159998893737793,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "berry-field-growing-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5894126892089844,
+                  0.006000000052154064,
+                  -0.6564000248908997
+                ],
+                "max": [
+                  0.5894126892089844,
+                  0.006000000052154064,
+                  0.6564000248908997
+                ]
+              }
+            }
+          }
+        },
+        "ripe": {
+          "file": "field.berry-field.ripe.glb",
+          "bytes": 263380,
+          "sha256": "f5427359dfa678ceda1be08c3f01d57987aa9eb2ab5edcf7821b9baf97c11b5c",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "berry-field-ripe",
+              "vertices": 9144,
+              "triangles": 3048,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.32199999690055847,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "berry-field-ripe-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5894126892089844,
+                  0.006000000052154064,
+                  -0.6564000248908997
+                ],
+                "max": [
+                  0.5894126892089844,
+                  0.006000000052154064,
+                  0.6564000248908997
+                ]
+              }
+            }
+          }
+        },
+        "harvested": {
+          "file": "field.berry-field.harvested.glb",
+          "bytes": 143440,
+          "sha256": "185c687e18ce0352d5fbf3282264faf91b32bb40dcbcd06dcba5d190d79f7527",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "berry-field-harvested",
+              "vertices": 4860,
+              "triangles": 1620,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.22200000286102295,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "berry-field-harvested-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5894126892089844,
+                  0.006000000052154064,
+                  -0.6564000248908997
+                ],
+                "max": [
+                  0.5894126892089844,
+                  0.006000000052154064,
+                  0.6564000248908997
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "corn-field": {
+      "crop": "corn",
+      "stages": {
+        "sown": {
+          "file": "field.corn-field.sown.glb",
+          "bytes": 106340,
+          "sha256": "fcba2de64047a260d7a65bb2c4cf7bbe466af665a0a85a820895bcde52d513f1",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "corn-field-sown",
+              "vertices": 3474,
+              "triangles": 1158,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.17350000143051147,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "corn-field-sown-shadow",
+              "vertices": 648,
+              "triangles": 216,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.579800009727478,
+                  0.006000000052154064,
+                  -0.5598000288009644
+                ],
+                "max": [
+                  0.579800009727478,
+                  0.006000000052154064,
+                  0.5598000288009644
+                ]
+              }
+            }
+          }
+        },
+        "growing": {
+          "file": "field.corn-field.growing.glb",
+          "bytes": 88204,
+          "sha256": "29e09dd3507584eba6aec3ea3a76cf3936f13a282ee5f013237a658d46023bd8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "corn-field-growing",
+              "vertices": 2826,
+              "triangles": 942,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  -0.01244352012872696,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.47148194909095764,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "corn-field-growing-shadow",
+              "vertices": 648,
+              "triangles": 216,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6119999885559082,
+                  0.006000000052154064,
+                  -0.5920000076293945
+                ],
+                "max": [
+                  0.6119999885559082,
+                  0.006000000052154064,
+                  0.5920000076293945
+                ]
+              }
+            }
+          }
+        },
+        "ripe": {
+          "file": "field.corn-field.ripe.glb",
+          "bytes": 203108,
+          "sha256": "3047c59f8bec632e7c5455cf9bf04b69b811563d018fa6e3a56f22571781c658",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "corn-field-ripe",
+              "vertices": 6930,
+              "triangles": 2310,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8013220429420471,
+                  0.016704000532627106,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.8258845806121826,
+                  0.8053428530693054,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "corn-field-ripe-shadow",
+              "vertices": 648,
+              "triangles": 216,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6304000020027161,
+                  0.006000000052154064,
+                  -0.6104000210762024
+                ],
+                "max": [
+                  0.6304000020027161,
+                  0.006000000052154064,
+                  0.6104000210762024
+                ]
+              }
+            }
+          }
+        },
+        "harvested": {
+          "file": "field.corn-field.harvested.glb",
+          "bytes": 39992,
+          "sha256": "b8021cd2c841b27370929f98a013eab4fd6d8cee888dacbc530f3efcff902d94",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "corn-field-harvested",
+              "vertices": 1104,
+              "triangles": 368,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.22148433327674866,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "corn-field-harvested-shadow",
+              "vertices": 648,
+              "triangles": 216,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5889999866485596,
+                  0.006000000052154064,
+                  -0.5690000057220459
+                ],
+                "max": [
+                  0.5889999866485596,
+                  0.006000000052154064,
+                  0.5690000057220459
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,11 +1,13 @@
 # tools/export-gltf
 
 P3 资产烘焙脚本（TS `src/game/models` → glTF）：把 tiny-town 的模型源资产烘焙成
-`cmd/tiny-town/resources/models/*.glb` + 索引 JSON（直接产出到运行时目录，
+`cmd/tiny-town/resources/models/*.glb` + 按 kind 分文件的索引 JSON（直接产出到运行时目录，
 约定见 [assets/README.md](../../assets/README.md)），运行时装载见 `internal/assets`。
 
-- 几何导出规范：计划 §7.2；烘焙决策：[docs/ADR-002-资产烘焙.md](../../docs/ADR-002-资产烘焙.md)。
-- `export.mjs`：P3.1 建筑烘焙；`glb.mjs`：最小 GLB 写出 / 读回（非索引三角形、float32、无材质）。
+- 几何导出规范：计划 §7.2；格式决策：[ADR-002](../../docs/ADR-002-资产烘焙.md)；
+  树 / 石 / 路 / 村民这四类「按实例现算」的资产：[ADR-003](../../docs/ADR-003-实例化资产.md)。
+- 文件：`export.mjs` 入口；`bake.mjs` 公共件（几何 → 部件、写 GLB + 读回对账、索引条目、陈旧产物清理）；
+  `glb.mjs` 最小 GLB 读写；`buildings.mjs` / `fields.mjs` / `nature.mjs` / `villagers.mjs` 各 kind。
 
 ## 用法
 
@@ -13,74 +15,93 @@ P3 资产烘焙脚本（TS `src/game/models` → glTF）：把 tiny-town 的模�
 node tools/export-gltf/export.mjs [outdir]
 ```
 
-缺省写 `<tiny-town-go>/cmd/tiny-town/resources/models`；`TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓
-（缺省上两级 `../tiny-town`，v0.2.16 冻结拷贝）。经 vite SSR 加载 TS 源码执行（同 `scripts/trace.mjs`），
-**不向 TS 仓写任何文件**。同一份 TS 源码重复烘焙逐字节一致；输出目录里本轮没写到的
-`building.*.glb` / `building.json` 会被清掉（建筑从注册表删掉时不留僵尸文件）。
+- 缺省写 `<tiny-town-go>/cmd/tiny-town/resources/models`，并同时写对拍基准 `testdata/golden/models/`；
+  给了 `outdir` 就是试烘，不动 testdata。
+- `TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓（缺省上两级 `../tiny-town`，v0.2.16 冻结拷贝）。
+- 经 vite SSR 加载 TS 源码执行（同 `scripts/trace.mjs`），**不向 TS 仓写任何文件**。
+- 同一份 TS 源码重复烘焙逐字节一致；输出目录里本轮没写到的 `*.glb` / `*.json` 会被清掉。
 
-## 产物（P3.1：建筑）
+## 产物
 
-| 文件 | 内容 |
-| --- | --- |
-| `building.<id>.finished.glb` | 建成态：`body` / `shadow` / `doorGlow` / `flame` / `glow` / `smoke` 各一个节点 + `flag-<n>` |
-| `building.<id>.construction.glb` | 建造中：`body` / `shadow`（部分建筑另有 `doorGlow`）；商队出现点没有这一态 |
-| `building.<id>.foundation.glb` | 自带地基的建筑（`grand-camp` / `timber-camp` / `fishery`） |
-| `building.foundation.glb` | 陆上建筑共用的夯土台，只有一份；注册表没登记 `foundation` 的建筑在索引里都指它 |
-| `building.json` | 全部建筑的索引（schema 见下） |
+| kind | GLB | 索引 | 内容 |
+| --- | --- | --- | --- |
+| 建筑 | `building.<id>.<stage>.glb` × 28 + `building.foundation.glb` | `building.json` | 一建筑一阶段（foundation / construction / finished），部件各一节点；共用夯土台一份 |
+| 田地 | `field.<id>.<stage>.glb` × 8 | `field.json` | 莓田 / 玉米田 × 四茬（sown / growing / ripe / harvested） |
+| 树 | `tree.<variant>.<tone>.glb` × 6 | `nature.json` | 单位树套件（variant 0/1/2 × tone 0/1），Go 侧按实例摆放（见下） |
+| 影圆盘 | `shadow.disc-8.glb` · `shadow.disc-12.glb` | `nature.json` | 单位半径贴地影（石影 8 边、树影 12 边），Go 侧缩放平移 |
+| 石 | —— | `nature.json` | icosphere 模板（42 顶点 / 80 面）+ 常量；Go 侧照 `rockModel.ts` 移植 |
+| 村民套件 | `villager.<role>[.<选项>].glb` × 31 + `villager.shadow.<build>.glb` × 3 | `villager.json` | 骨头 × 选项的部件，带调色板槽位（见下） |
+| 工具 / 车 | `villager-tool.<action>.glb` × 5 · `villager-cart.glb` | `villager.json` | 工具挂 `foreArmR`（以肘关节为原点）；车以村民脚下为原点 |
+| 驴 | `donkey.<seed>.glb` × 2 | `villager.json` | 每根骨头一个节点 + 影；骨架 / 笼头点在索引里 |
+| 商队 | `caravan.rope.<rest\|walk>.glb` × 2 · `caravan-camp.glb` | `villager.json` | 站位 / 牵绳 / 驻扎营地（人由村民套件按种子拼） |
+| 对拍基准 | —— | `testdata/golden/models/*.json` | 树 / 石 / 路 / 村民配方的 TS 原样输出 |
 
-## building.json
+## 通用约定（Go 侧装载必读）
 
-```jsonc
-{
-  "version": 1,
-  "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "c77e189",                 // 烘焙时 ../tiny-town 的 git rev
-  "buildings": {
-    "<BuildingId>": {
-      "tiles": [{ "col": 0, "row": 0 }],   // 院落占的格（相对主格）；单格建筑恒 [{0,0}]
-      "stages": {
-        "foundation":   { "file": "...", "bytes": 0, "sha256": "...", "parts": { } },
-        "construction": { },               // 没有这一态的建筑不写这个键
-        "finished":     { "parts": { }, "flags": [ ], "trees": [ ] }
-      }
-    }
-  }
-}
-```
-
-部件条目（`parts` 的值与 `flags` 的元素同形）：
-
-```jsonc
-{
-  "node": "flame",        // GLB 里的节点名
-  "name": "camp-flame",   // TS 几何名（溯源用）
-  "vertices": 420,
-  "triangles": 140,
-  "attributes": { "POSITION": "VEC3", "_FLAMEH": "SCALAR", "_FLAMECORE": "SCALAR" },
-  "bbox": { "min": [0, 0, 0], "max": [0, 0, 0] },
-  "at": { "x": 0.08, "y": 0.06, "z": 0.5 }   // 仅 flame / smoke：几何在原点，靠 at 摆出去
-}
-```
-
-旗另带 `anchor` `{x, z}` 与 `yaw`；`trees` 是 TS `TreeItem` 原样（位置以格心为原点）。
-
-## 约定（Go 侧装载必读）
-
-1. **坐标**：Y-up，1 单位 = 1 格（`HEX_SIZE = 1`），几何以主格格心为原点；双格建筑的第二格在 +x 方向
-   `TILE_STEP_X`。节点变换恒为单位阵——锚点（flame `at`、smoke `at`、flag `anchor`/`yaw`）都在
-   `building.json`，Go 侧照 TS `buildingBatch.ts` 的摆法合成。
+1. **坐标**：Y-up，1 单位 = 1 格（`HEX_SIZE = 1`）；建筑 / 田以主格格心为原点，双格建筑的第二格在 +x 方向
+   `TILE_STEP_X`。节点变换恒为单位阵——锚点（flame `at`、smoke `at`、flag `anchor`/`yaw`、驴的骨架）
+   都在索引 JSON 里。
 2. **几何形态**：非索引三角形汤；一个 accessor 一个 bufferView；float32、非归一化；无材质、无贴图、无压缩。
 3. **顶点色**：`COLOR_0` 是线性空间浮点，假光照增益会让它超过 1.0（实测最大 1.19）——**不要截断 / 归一化**。
-   `glow` 是 VEC4，第四位是透明度（加色混合按它衰减）。
-4. **自定义语义**：`flagFlex → _FLAGFLEX`、`flameH → _FLAMEH`、`flameCore → _FLAMECORE`、`smokeT → _SMOKET`
-   （glTF 约定：下划线前缀 + 大写）。**属性集合因件而异**，以 `building.json` 的 `attributes` 为准；
-   缺的属性按 0 处理（多数建造态 `body` 没有 `_FLAGFLEX`，`shadow` / `flame` 没有颜色）。
-5. **逐实例属性不进 GLB**：`flameBase` 由 TS 渲染层按每簇火的落点回写（`buildingBatch.ts` 的 `flamePieces`），
-   Go 合批时自己写。
-6. **空几何不写节点**：渔场地基的 `shadow` 是 0 顶点。
-7. **节点名**不含 `.` 等会被加载器 sanitize 的字符（three 的 GLTFLoader 会把 `flag.0` 改成 `flag0`）。
+   `glow` 是 VEC4，第四位是透明度。
+4. **自定义语义**：three 属性名转大写加下划线前缀（`flagFlex → _FLAGFLEX`、`flameH → _FLAMEH`、
+   `flameCore → _FLAMECORE`、`smokeT → _SMOKET`）。**属性集合因件而异**，以索引里的 `attributes` 为准；
+   缺的属性按 0 处理。
+5. **逐实例属性不进 GLB**：`flameBase` 由 TS 渲染层按每簇火的落点回写，Go 合批时自己写。
+6. **空几何不写节点**（渔场地基的 `shadow` 是 0 顶点）；**节点名**不含 `.` 等会被加载器 sanitize 的字符。
+
+索引条目同形：`{ file, bytes, sha256, parts: { <节点名>: { node, name, vertices, triangles, attributes, bbox, at? } } }`；
+建筑的旗另归 `flags`（带 `anchor` / `yaw`），建成态另有 `trees`（TS `TreeItem` 原样）。
+
+## 树套件（`nature.json` → `trees`）
+
+一棵单位树 = 模型坐标（y 从 0 起，`baseY` 加在摆放时）+ 四季色 + 风摆柔度 + 裙边标记：
+
+| 属性 | 含义 |
+| --- | --- |
+| `POSITION` | 模型坐标（原点、不弯、不转、scale 1） |
+| `_COLOR_SPRING` / `_SUMMER` / `_AUTUMN` / `_WINTER` | 该季的烘焙色（含假光照），换季直接换这一份 |
+| `_SWAYFLEX` | 风摆柔度（按模型高度归一，与 `scale` 无关） |
+| `_BOUGH` | 1 = 裙边顶点，模型空间里要再跟着 `yaw` 转一次；0 = 树干 / 圆冠 / 裙尖 |
+
+按 `TreeItem` 摆一棵（`recomposeTrees` 是参考实现，Go 侧照写）：
+
+1. `kit = kits[variant][clamp(round(tone), 0, 1)]`；
+2. 逐顶点：`_BOUGH = 1` 的先绕 y 轴转 `yaw`；再 `bx = x + bendX·y`、`bz = z + bendZ·y`；
+   `wx = item.x + (bx·cos − bz·sin)·scale`，`wy = baseY + y·scale`，`wz = item.z + (bx·sin + bz·cos)·scale`；
+3. 颜色：每个三角形按「实例姿态」与「套件姿态」各算一次假光照（常量在 `trees.shading`），
+   `color = _COLOR_<季> × (实例明暗 ÷ 套件明暗)`；当前季与下一季各一份，交给材质按 `seasonBlend` 混；
+4. 风摆：`flex = _SWAYFLEX`、`phase = item.swayPhase`、`amp = item.swayAmp × scale`、`rate = item.swayRate`；
+5. 树影：`shadow.disc-12` 缩到 `0.46 × scale`，平移到 `(item.x + 0.06·scale, shadow.y, item.z + 0.045·scale)`。
+
+**这是近似**：TS 的裙边半径带 `1 + 0.06·sin(i·2.3 + 5.1·phase)`，相位跟着 `yaw` 走，
+套件只能还原「角度」还原不了「半径」。实测 40 棵随机实例：位置最大偏差 0.038 世界单位（默认正交视角 ≈ 0.6 px）、
+颜色分量偏差 > 4/255 的占 0.23%，风摆柔度与树影逐位一致——在计划允许的 ≤2% 视觉差异内。
+要精确只能把 `pushBough` 移植进 Go（`TREE_SHAPES` 未导出，得抄表）。
+
+## 村民套件（`villager.json`）
+
+村民种子随地图变，整只烘不出来；烘的是「骨头 × 选项」的部件：
+
+| 属性 | 含义 |
+| --- | --- |
+| `POSITION` | 骨头局部坐标（原点 = 关节；未按体型缩放） |
+| `_SLOT` | 0 = 固定色；1..6 = skin / hair / hat / shirt / pants / shoe（取色下标见 `slots[].field`） |
+| `_BASE` | 基色（`_SLOT = 0` 时即最终色；否则是烘焙时用的那个色板色） |
+| `_SHADE` | 假光照乘子（烘焙色 ÷ 基色） |
+
+拼一只（`assemble` 是参考实现）：`recipe = villagerRecipe(seed)`（移植 `mulberry32` + 固定抽取顺序）→
+`shape = skeleton.builds[recipe.build]` → 逐块挑 `options` 全匹配的部件（值可以是允许值数组，如髋骨的
+`pack: ["none", "basket"]`）→ 顶点 `x/z × girth`、`y × height`，关节 pivot 同比 → 颜色
+`(_SLOT = 0 ? _BASE : palettes[slot][recipe[field]]) × _SHADE`（帽色色板按 `recipe.hat` 取）→ 影用 `shadows[build]`。
+工具挂 `foreArmR`；推车挂脚下。骨架每根骨头只挂一件几何，等价刚性蒙皮，不需要 skinning。
+
+## 石 / 路（Go 侧移植）
+
+石头几何由 `RockPlacement.variant` 播种（抖动 / 倾斜 / 平顶 / 脚边碎石），土路几何由整张路网 + 地图种子决定，
+都没有可烘的静态网格。`nature.json` 给了 icosphere 模板与常量（抄自 `rockModel.ts`，含模块私有的那些），
+算法照 TS 源移植；`testdata/golden/models/` 里的 `rocks.json` / `roads.json` 是对拍基准。
 
 ## 待补
 
-- P3.2：树 / 石 / 路 / 田 / 村民 / 驴车的网格与关节元数据；P3.3：树的季节色 `colorNext`。
-- P3.5：Go 加载器（校验、包围盒、三角面统计）与索引 JSON 的 schema。
+- P3.3：树换季的 Go 侧混合方案（本目录已给四季色）；P3.5：Go 加载器与索引 JSON 的 schema。
