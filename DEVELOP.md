@@ -46,11 +46,11 @@ src/
     │                           build / caravan / population / production / logistics / consumption / planting / tech）/
     │                           gameWorld（快照 / 存档）
     ├── models/                 几何与摆位（只产数据）：types / layers / README
-    │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry
+    │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry / skin
     │   ├── parts/              组件：帐篷六件套（配色在 tentPalette）/ 图腾 / 旗 / 锯木机与木料 / 火 / 鱼 / 烟
     │   ├── buildings/          每座建筑一组 Style + Model + SiteModel，登记表 registry
     │   ├── fields/             田地：registry / bed / leaf / berryModel+berryStyle / cornModel+cornStyle
-    │   ├── villager/           村民与驮驴：recipe / style / swatch / model / skin / tool / cart /
+    │   ├── villager/           村民与驮驴：recipe / style / swatch / model / tool / cart /
     │   │                       caravanModel / donkeyModel / donkeyLoad
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
@@ -151,7 +151,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 - 居民与上班：营地与居住营地各住 `VILLAGERS_PER_HOME` 个（`BuildSpec.housing`），建成时 `Game/GrowPopulation` 按「地图种子 + 住址格」长出，id 顺延、名字全局不重（`core/villagers.ts`）；空位是住址周围走得过、没盖东西的邻格（`homeSpots`，按 `HomeSpots[]` 分组，人名单 / 建筑 / 格子表变了才重算）。闲逛 08:00~18:00（`villagersOutAt`，快照 `villagersOut`），工人出没按各自 `SiteView.workNow`；门口由 `homeDoor(home, building)` 给朝向，背门出、正门进，直线不穿帐篷。
   `Game/AssignJobs` 按 `idleVillagers` 取闲人、从住址走路网算 `arriveAt`（上班 `VILLAGER_WORK_WALK_MULTIPLIER` 2×），满员才写 `startedAt`，先到的藏进工地等（快照 `working`）；施工班不受作息约束。上班首段沿自家外圈（`homeRingWalk`）到路网。走位在 `render/sceneVillagers.ts`。
-- 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（全身几何在 `models/villager/villagerSkin.ts` 合成蒙皮、绑成一副骨头，整具人一个 draw call；工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`（站 / 走 / 趴三套姿态，趴姿是驻扎的驴）；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
+- 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（全身几何在 `models/kit/skin.ts` 合成蒙皮、绑成一副骨头，整具人一个 draw call；工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`（站 / 走 / 趴三套姿态，趴姿是驻扎的驴；蒙皮与村民同一套，整头驴一个 draw call）；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
 
 ### 文案与语种
 
@@ -183,7 +183,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 田地素材：两种作物共用一格苗床（`models/fields/bed.ts`）与叶片画法（`leaf.ts`，莓果用两头收尖的 `pushLeaf`、玉米用直边收梢的 `pushBlade`）。布局 `berryStyle.ts` / `cornStyle.ts`，造型 `berryModel.ts` / `cornModel.ts` 四茬（播种 / 成长 / 结果 / 收获完），登记 `registry.ts`；`crop` 开关在素材页，作物吃 `swayMaterial.ts` 的 `CROP_WIND`；四茬只重建本体与阴影。玉米结果态 0.68 高（莓果丛 0.38、帐篷 0.8~0.9），靠株高与亮黄的玉米棒区分两块田。
 - 村民素材：衣着 `villagerRecipe.ts`（种子 → 行头）、词表 / 色板 / 骨架 `villagerStyle.ts`、头像颜色 `villagerSwatch.ts`、造型 `villagerModel.ts`（按骨头分组）、工具 `villagerTool.ts`、推车 `villagerCart.ts`；商队 `caravanModel.ts`（休息 / 走动 / 驻扎：帐篷 + 火堆 + 趴着的驴），驮驴 `donkeyModel.ts` + `donkeyLoad.ts`。
 - 建造动画：抖动走游戏秒轴（`sceneSites`，暂停冻住），彩花 / 尘土 / 完工弹跳走现实秒轴（`render/confetti.ts`，暂停也播完）；触发在 `applySites` 的 diff 里，进页面不喷；非法虚影抖动在 `scenePlacement`。
-- 建成建筑合批：`render/buildingBatch.ts` 按材质通道（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）各合成一块，整场建成建筑固定占通道数个 draw call，与座数无关；烟与光晕是锚点件（`buildingMount.mountFinishedAnchor`）。院内树按世界坐标合成一批（`models/nature/treeModel.ts` 的 `worldTreesOf` + `sceneProps.drawYardTrees`），田按本体 / 影两批（`sceneFields`），三者共用 `render/mergedMesh.ts` 的通道工具。完工弹跳只弹建筑件（树在挂上那一帧就进批）；工地 / 地基要逐座抖，照旧逐座挂。
+- 建成建筑合批：`render/buildingBatch.ts` 按材质通道（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）各合成一块；按座数分区域（48 座以内一块、192 座以内 2×2、再多 3×3），只重建名单变了的区域，整场固定占「区域数 × 通道数」个 draw call；烟与光晕是锚点件（`buildingMount.mountFinishedAnchor`）。院内树按世界坐标、按区域各合成一批（`models/nature/treeModel.ts` 的 `worldTreesOf` + `sceneProps.drawYardTrees`），田按本体 / 影两批（`sceneFields`），三者共用 `render/mergedMesh.ts` 的通道工具。完工弹跳只弹建筑件（树在挂上那一帧就进批）；工地 / 地基要逐座抖，照旧逐座挂。
 - 透明 + 双面的材质一律 `forceSinglePass`（`shadow` / `fireMaterial` / `smokeMaterial` / `cloudShadows`）：平面盘背面那遍画不出像素，加色混合与三角形顺序无关，双遍白白多一次 draw。
 - 素材样张 / 取景：1× 刻度 `hexGridScene.ts` 的 `TILE_WIDTH_PX`，视角范围 `cameraRig.ts` 顶部常量。
 - 配色：`app.css` 的 `--page-bg` 与 `hexGridScene.ts` 顶部常量；字体 `app.css` 的 `@font-face`。

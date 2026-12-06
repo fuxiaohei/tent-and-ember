@@ -8,7 +8,7 @@ import {
   type Object3D,
   type Scene,
 } from 'three/webgpu'
-import { tileCenter, tileKey } from '@src/game/core/hex/coords'
+import { tileCenter, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
@@ -64,6 +64,13 @@ export function shakePose(
   return { tilt, lift: bounce + Math.abs(tilt) * SHAKE_FOOTPRINT }
 }
 
+/**
+ * 合批区域数：48 座以内一块（当前存档 28 座），192 座以内 2×2，再多 3×3。
+ * 阈值按「一个区域一次重建 8~10ms」实测定的，见 `docs/plan/0.2.16-3-drawcalls-regions.md`。
+ */
+const REGION_LIMIT_LOW = 48
+const REGION_LIMIT_HIGH = 192
+
 /** 彩花喷在建筑顶、尘土贴地 */
 const BURST_TOP_Y = 1.2
 const BURST_DUST_Y = 0.18
@@ -72,12 +79,15 @@ export interface SiteLayerDeps {
   readonly scene: Scene
   readonly sceneTime: SceneClock
   readonly sceneTint: SceneTint
+  /** 地图格子数：合批区域按它切 */
+  readonly frame: TileFrame
   readonly drawYardTrees: (trees: readonly TreeItem[]) => YardTrees
   readonly dropYardTrees: (yard: YardTrees) => void
 }
 
 export interface SiteMount {
   readonly group: Group
+  readonly coord: TileCoord
   readonly building: BuildingId
   readonly stage: SiteStage
   /** 烟：烧鱼堆那串；停 / 放看 `smokePlaying` */
@@ -105,7 +115,16 @@ export interface SiteLayer {
 }
 
 export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
-  const { scene, sceneTime, sceneTint, drawYardTrees, dropYardTrees } = deps
+  const { scene, sceneTime, sceneTint, frame, drawYardTrees, dropYardTrees } = deps
+
+  /** 座数决定切几块：区域号由格子坐标按比例算，地图多大都只在 [0, count²) 里 */
+  const regionCountOf = (places: number): number =>
+    places <= REGION_LIMIT_LOW ? 1 : places <= REGION_LIMIT_HIGH ? 2 : 3
+  const regionOf = (coord: TileCoord, count: number): number => {
+    const column = Math.min(count - 1, Math.floor((coord.col * count) / frame.cols))
+    const row = Math.min(count - 1, Math.floor((coord.row * count) / frame.rows))
+    return column + row * count
+  }
 
   // —— 建筑：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法 ——
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
@@ -152,28 +171,43 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   const batch = createBuildingBatch(scene, buildingMaterials, campFlagMaterial)
   /** 合批内容过期：工地增删 / 完工并入后置脏，一帧里只重建一次 */
   let batchDirty = false
-  /** 院子里的树：整场一批，工地增删后跟着重建 */
-  let yardTrees: YardTrees | null = null
-  let yardDirty = false
+  /** 院子里的树：按区域各一批，工地增删只重建自己那一块 */
+  const yardTrees = new Map<number, YardTrees>()
+  let yardDirty = new Set<number>()
+  /** 上次用的区域数：跨阈值时区域号全变，整场重来 */
+  let shownRegions = 1
 
-  /** 整场院树合成一批：点位摆到世界，拆掉上一批再挂新的一批（换季名单跟着换） */
-  const rebuildYardTrees = (): void => {
-    const items: TreeItem[] = []
-    for (const view of siteViews.values()) {
-      if (view.stage !== 'finished') continue
-      const at = view.group.position
-      items.push(...worldTreesOf(finishedOf(view.building).trees, at.x, at.z, view.group.rotation.y))
+  /** 重建这几块区域的院树：点位摆到世界，拆掉上一批再挂新的一批（换季名单跟着换） */
+  const rebuildYardTrees = (regions: ReadonlySet<number>, count: number): void => {
+    for (const region of regions) {
+      const items: TreeItem[] = []
+      for (const view of siteViews.values()) {
+        if (view.stage !== 'finished' || regionOf(view.coord, count) !== region) continue
+        const at = view.group.position
+        items.push(
+          ...worldTreesOf(finishedOf(view.building).trees, at.x, at.z, view.group.rotation.y),
+        )
+      }
+      const current = yardTrees.get(region)
+      if (current !== undefined) {
+        dropYardTrees(current)
+        yardTrees.delete(region)
+      }
+      if (items.length > 0) yardTrees.set(region, drawYardTrees(items))
     }
-    if (yardTrees !== null) {
-      dropYardTrees(yardTrees)
-      yardTrees = null
-    }
-    if (items.length > 0) yardTrees = drawYardTrees(items)
   }
 
   /** 把建筑合批与院树按当前名单重建一遍；真重建了返回 true（场景要重画） */
   const flushBatch = (): boolean => {
-    if (!batchDirty && !yardDirty) return false
+    if (!batchDirty && yardDirty.size === 0) return false
+    const count = regionCountOf(siteViews.size)
+    if (count !== shownRegions) {
+      // 区域重新编过号：旧批全拆，新区域全部重建
+      for (const yard of yardTrees.values()) dropYardTrees(yard)
+      yardTrees.clear()
+      shownRegions = count
+      yardDirty = new Set(Array.from({ length: count * count }, (_, region) => region))
+    }
     if (batchDirty) {
       batchDirty = false
       const placements: BatchPlacement[] = []
@@ -185,13 +219,14 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
           x: at.x,
           z: at.z,
           yaw: view.group.rotation.y,
+          region: regionOf(view.coord, count),
         })
       }
       batch.rebuild(placements)
     }
-    if (yardDirty) {
-      yardDirty = false
-      rebuildYardTrees()
+    if (yardDirty.size > 0) {
+      rebuildYardTrees(yardDirty, count)
+      yardDirty.clear()
     }
     return true
   }
@@ -202,7 +237,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     scene.remove(view.group)
     view.smoke?.material.dispose()
     if (view.batched) batchDirty = true
-    if (view.stage === 'finished') yardDirty = true
+    if (view.stage === 'finished') yardDirty.add(regionOf(view.coord, regionCountOf(siteViews.size)))
     siteViews.delete(key)
   }
 
@@ -235,7 +270,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         smoke = mountFinishedAnchor(group, finished, buildingMaterials).smoke
         batchDirty = true
       }
-      yardDirty = true
+      yardDirty.add(regionOf(site.coord, regionCountOf(siteViews.size)))
     } else if (site.stage === 'construction') {
       mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
@@ -244,6 +279,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     scene.add(group)
     const view: SiteMount = {
       group,
+      coord: site.coord,
       building: site.building,
       stage: site.stage,
       smoke,
@@ -348,10 +384,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     dispose(): void {
       effects.dispose()
       batch.dispose()
-      if (yardTrees !== null) {
-        dropYardTrees(yardTrees)
-        yardTrees = null
-      }
+      for (const yard of yardTrees.values()) dropYardTrees(yard)
+      yardTrees.clear()
       for (const key of [...siteViews.keys()]) dropSite(key)
       for (const building of sharedFinished.values()) {
         disposeBuildingParts(building.parts)

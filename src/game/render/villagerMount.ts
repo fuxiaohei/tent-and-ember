@@ -1,6 +1,6 @@
 /**
  * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵骨头树，
- * 全身几何合成一份蒙皮（`models/villager/villagerSkin.ts`）绑在这副骨头上 ——
+ * 全身几何合成一份蒙皮（`models/kit/skin.ts`）绑在这副骨头上 ——
  * 转骨头就带着对应的一堆顶点走，整具人只占一个 draw call。
  *
  * 八个动作（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
@@ -21,7 +21,7 @@ import {
   type Material,
 } from 'three/webgpu'
 import { attribute } from 'three/tsl'
-import { buildVillagerSkin } from '@src/game/models/villager/villagerSkin'
+import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
 import type { VillagerCart } from '@src/game/models/villager/villagerCart'
 import type { VillagerAction } from '@src/game/core/villagerAction'
@@ -79,7 +79,7 @@ export function mountVillager(
   const bones: Bone[] = []
   const joints = new Map<string, Bone>()
   const bindY = new Map<string, number>()
-  const skin = new SkinnedMesh(track(buildVillagerSkin(figure)), body)
+  const skin = new SkinnedMesh(track(buildSkinGeometry(figure.bones, figure.parts)), body)
   root.add(skin)
   for (const bone of figure.bones) {
     const joint = new Bone()

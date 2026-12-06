@@ -3,6 +3,7 @@
  *
  * 通道按名字复用 mesh：重建只换 geometry，空通道摘掉、旧几何放掉。几何由调用方
  * 先摆到世界（`placedGeometry`），合批完在这里放掉；同名通道的材质只在建 mesh 时用一次。
+ * 前缀给分区域的合批用（`batch-0-body`），同一场景里多套通道不撞名。
  */
 import {
   BufferGeometry,
@@ -38,7 +39,7 @@ export function placedGeometry(geometry: BufferGeometry, matrix: Matrix4): Buffe
   return piece
 }
 
-export function createMergedChannels(scene: Scene): MergedChannels {
+export function createMergedChannels(scene: Scene, prefix = ''): MergedChannels {
   const meshes = new Map<string, Mesh>()
 
   const release = (mesh: Mesh): void => {
@@ -59,14 +60,14 @@ export function createMergedChannels(scene: Scene): MergedChannels {
           merged.dispose()
           continue
         }
-        merged.name = channel.name
+        merged.name = prefix + channel.name
         const current = meshes.get(channel.name)
         if (current !== undefined) {
           current.geometry.dispose()
           current.geometry = merged
         } else {
           const mesh = new Mesh(merged, channel.material)
-          mesh.name = channel.name
+          mesh.name = prefix + channel.name
           scene.add(mesh)
           meshes.set(channel.name, mesh)
         }

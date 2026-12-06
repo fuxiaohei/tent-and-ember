@@ -8,7 +8,7 @@ import {
   type BufferGeometry,
 } from 'three/webgpu'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
-import { createBuildingBatch } from '@src/game/render/buildingBatch'
+import { createBuildingBatch, type BatchPlacement } from '@src/game/render/buildingBatch'
 import type { BuildingMaterials } from '@src/game/render/buildingMount'
 
 /** 合批只认材质本身，不读夜色 / 时钟那几根 uniform：给一份光板材质就够 */
@@ -28,22 +28,22 @@ function verticesOf(geometry: BufferGeometry): number {
 }
 
 describe('建成建筑合批', () => {
-  it('两座同款建筑：顶点翻倍、包围盒跨两格，draw call 只按通道数', () => {
+  it('同区域两座：顶点翻倍、包围盒跨两格，draw call 只按通道数', () => {
     const building = BUILDINGS.warehouse.finished()
     const scene = new Scene()
     const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
     batch.rebuild([
-      { finished: building, x: 0, z: 0, yaw: 0 },
-      { finished: building, x: 2, z: 0, yaw: 0 },
+      { finished: building, x: 0, z: 0, yaw: 0, region: 0 },
+      { finished: building, x: 2, z: 0, yaw: 0, region: 0 },
     ])
     // 仓库只有本体 / 影 / 门洞光三个通道
     expect(batch.drawCalls).toBe(3)
     expect(scene.children.map((child) => child.name)).toEqual([
-      'batch-body',
-      'batch-shadow',
-      'batch-door-glow',
+      'batch-0-body',
+      'batch-0-shadow',
+      'batch-0-door-glow',
     ])
-    const body = scene.getObjectByName('batch-body') as Mesh
+    const body = scene.getObjectByName('batch-0-body') as Mesh
     expect(verticesOf(body.geometry)).toBe(verticesOf(building.parts.body) * 2)
 
     const single = building.parts.body.clone()
@@ -59,21 +59,21 @@ describe('建成建筑合批', () => {
     const building = BUILDINGS.warehouse.finished()
     const scene = new Scene()
     const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
-    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0 }])
+    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0, region: 0 }])
     expect(scene.children.length).toBe(3)
-    expect(scene.getObjectByName('batch-flame')).toBeUndefined()
-    expect(scene.getObjectByName('batch-pool')).toBeUndefined()
-    expect(scene.getObjectByName('batch-flag')).toBeUndefined()
+    expect(scene.getObjectByName('batch-0-flame')).toBeUndefined()
+    expect(scene.getObjectByName('batch-0-pool')).toBeUndefined()
+    expect(scene.getObjectByName('batch-0-flag')).toBeUndefined()
 
     batch.rebuild([])
     expect(batch.drawCalls).toBe(0)
     expect(scene.children.length).toBe(0)
 
-    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0 }])
+    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0, region: 0 }])
     expect(batch.drawCalls).toBe(3)
     batch.rebuild([
-      { finished: building, x: 0, z: 0, yaw: 0 },
-      { finished: building, x: 2, z: 0, yaw: 0 },
+      { finished: building, x: 0, z: 0, yaw: 0, region: 0 },
+      { finished: building, x: 2, z: 0, yaw: 0, region: 0 },
     ])
     expect(scene.children.length).toBe(3)
   })
@@ -83,10 +83,10 @@ describe('建成建筑合批', () => {
     const yaw = Math.PI / 2
     const scene = new Scene()
     const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
-    batch.rebuild([{ finished: building, x: 3, z: -1, yaw }])
+    batch.rebuild([{ finished: building, x: 3, z: -1, yaw, region: 0 }])
     // 本体 / 影 / 门洞光 / 火苗 / 光池
     expect(batch.drawCalls).toBe(5)
-    const flame = scene.getObjectByName('batch-flame') as Mesh
+    const flame = scene.getObjectByName('batch-0-flame') as Mesh
     const at = building.parts.flameAt!
     const base = new Vector3(at.x, at.y, at.z).applyMatrix4(
       new Matrix4().makeRotationY(yaw).setPosition(3, 0, -1),
@@ -97,5 +97,39 @@ describe('建成建筑合批', () => {
       expect(attribute.getY(vertex)).toBeCloseTo(base.y, 5)
       expect(attribute.getZ(vertex)).toBeCloseTo(base.z, 5)
     }
+  })
+
+  it('分区域：只重建名单变了的区域，区域清空后连 mesh 一起收掉', () => {
+    const building = BUILDINGS.warehouse.finished()
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    const region0: BatchPlacement[] = [
+      { finished: building, x: 0, z: 0, yaw: 0, region: 0 },
+      { finished: building, x: 2, z: 0, yaw: 0, region: 0 },
+    ]
+    const region1: BatchPlacement[] = [
+      { finished: building, x: 0, z: 4, yaw: 0, region: 1 },
+      { finished: building, x: 2, z: 4, yaw: 0, region: 1 },
+    ]
+    batch.rebuild([...region0, ...region1])
+    expect(batch.drawCalls).toBe(6)
+    const body0 = scene.getObjectByName('batch-0-body') as Mesh
+    const geometry0 = body0.geometry
+    const body1 = scene.getObjectByName('batch-1-body') as Mesh
+    expect(verticesOf(geometry0)).toBe(verticesOf(building.parts.body) * 2)
+
+    // 只动区域 1：区域 0 的 mesh 与几何都不重建
+    batch.rebuild([...region0, ...region1, { finished: building, x: 4, z: 4, yaw: 0, region: 1 }])
+    expect(scene.getObjectByName('batch-0-body')).toBe(body0)
+    expect(body0.geometry).toBe(geometry0)
+    expect(scene.getObjectByName('batch-1-body')).toBe(body1)
+    expect(verticesOf(body1.geometry)).toBe(verticesOf(building.parts.body) * 3)
+    expect(batch.drawCalls).toBe(6)
+
+    // 区域 1 清空：它的 mesh 收掉，区域 0 还在
+    batch.rebuild(region0)
+    expect(scene.getObjectByName('batch-1-body')).toBeUndefined()
+    expect(scene.getObjectByName('batch-0-body')).toBe(body0)
+    expect(batch.drawCalls).toBe(3)
   })
 })

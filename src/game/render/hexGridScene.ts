@@ -367,6 +367,7 @@ export async function createHexGridScene(
     scene,
     sceneTime,
     sceneTint,
+    frame: grid.frame,
     drawYardTrees,
     dropYardTrees,
   })

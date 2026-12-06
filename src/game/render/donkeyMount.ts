@@ -1,6 +1,7 @@
 /**
- * 驮驴的挂载与动作：骨架数据（`donkeyModel.ts` 的 DONKEY_BONES）→ 一棵关节树，
- * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走（套路同 `villagerMount.ts`）。
+ * 驮驴的挂载与动作：骨架数据（`donkeyModel.ts` 的 DONKEY_BONES）→ 一棵骨头树，
+ * 全身几何合成一份蒙皮（`models/kit/skin.ts`）绑在这副骨头上 ——
+ * 转骨头就带着对应的一堆顶点走（套路同 `villagerMount.ts`）。
  *
  * 三个姿态（待机 / 走路 / 趴着歇）每帧直接写在关节旋转上，不用动画剪辑；
  * 走 / 站用村民的词表（休息 = idle、走动 = walk），趴着是驴自己的（驻扎的驴），
@@ -8,12 +9,16 @@
  * 啃草的转角与 `donkeyModel` 的 `halterPoint` 同源，牵绳的驴端才对得上。
  */
 import {
+  Bone,
   Mesh,
   Object3D,
+  Skeleton,
+  SkinnedMesh,
   type BufferGeometry,
   type Group,
   type Material,
 } from 'three/webgpu'
+import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 import {
   GRAZE_HEAD_X,
@@ -64,22 +69,28 @@ export function mountDonkey(
   root.scale.setScalar(options.scale ?? 1)
   group.add(root)
 
-  // 关节树：父骨先建，位置 = 绑定姿态的关节位置
-  const joints = new Map<string, Object3D>()
+  // 骨头树：父骨先建，位置 = 绑定姿态的关节位置；全身顶点按骨头序号绑上去
+  const bones: Bone[] = []
+  const joints = new Map<string, Bone>()
   const bindY = new Map<string, number>()
+  const skin = new SkinnedMesh(track(buildSkinGeometry(figure.bones, figure.parts)), body)
+  root.add(skin)
   for (const bone of figure.bones) {
-    const joint = new Object3D()
+    const joint = new Bone()
     joint.name = bone.name
     joint.position.set(bone.pivot[0], bone.pivot[1], bone.pivot[2])
     joints.set(bone.name, joint)
+    bones.push(joint)
     bindY.set(bone.name, bone.pivot[1])
     const parent = bone.parent === null ? null : joints.get(bone.parent)
     ;(parent ?? root).add(joint)
   }
-  for (const part of figure.parts) {
-    joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
-  }
+  // 各 part 的顶点已经并进蒙皮几何，原几何在这里就放掉
+  for (const part of figure.parts) part.geometry.dispose()
   root.add(new Mesh(track(figure.shadow), shadow))
+  // 绑定矩阵按这一刻的世界矩阵算：先把根节点与骨头树更新到世界，再绑
+  root.updateMatrixWorld(true)
+  skin.bind(new Skeleton(bones))
 
   const joint = (name: string): Object3D => joints.get(name)!
   const bodyJoint = joint('body')
