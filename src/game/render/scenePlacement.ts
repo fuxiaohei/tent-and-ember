@@ -70,6 +70,7 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
   const { scene, bandWorld, tiles, render, getSelected, getZoom, siteViews } = deps
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
+  // 立体件：背面也参与叠色，不改成单遍
   const ghostMaterial = new MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -123,6 +124,8 @@ export function createPlacementLayer(deps: PlacementLayerDeps): PlacementLayer {
     opacity: 0.9,
     depthWrite: false,
     side: DoubleSide,
+    // 贴地平面：背面那遍画不出像素，单遍即可
+    forceSinglePass: true,
   })
   const coverage = new Mesh(new BufferGeometry(), coverageMaterial)
   coverage.visible = false

@@ -25,13 +25,15 @@ export function buildSkinGeometry(
   bones: readonly SkinBone[],
   parts: readonly SkinPart[],
 ): BufferGeometry {
-  /** 每根骨头的绑定位置：父骨先算，子骨在父骨上叠自己的 pivot */
+  /** 骨头按名字查序号；绑定位置沿父骨链累加（父骨先算） */
+  const boneIndex = new Map(bones.map((bone, at) => [bone.name, at]))
   const offsets = new Map<string, Vec3>()
   const bindOffset = (name: string): Vec3 => {
     const cached = offsets.get(name)
     if (cached !== undefined) return cached
-    const bone = bones.find((spec) => spec.name === name)
-    if (bone === undefined) throw new Error(`unknown skin bone: ${name}`)
+    const at = boneIndex.get(name)
+    if (at === undefined) throw new Error(`unknown skin bone: ${name}`)
+    const bone = bones[at]!
     const parent = bone.parent === null ? ([0, 0, 0] as const) : bindOffset(bone.parent)
     const offset: Vec3 = [
       parent[0] + bone.pivot[0],
@@ -42,15 +44,13 @@ export function buildSkinGeometry(
     return offset
   }
 
-  const boneIndex = new Map(bones.map((bone, at) => [bone.name, at]))
   const positions: number[] = []
   const colors: number[] = []
   const skinIndex: number[] = []
   const skinWeight: number[] = []
   for (const part of parts) {
     const offset = bindOffset(part.bone)
-    const index = boneIndex.get(part.bone)
-    if (index === undefined) throw new Error(`unknown skin bone: ${part.bone}`)
+    const index = boneIndex.get(part.bone)!
     const position = part.geometry.getAttribute('position')
     const color = part.geometry.getAttribute('color')
     for (let vertex = 0; vertex < position.count; vertex++) {

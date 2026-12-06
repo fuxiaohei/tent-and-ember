@@ -8,6 +8,7 @@ import {
   type BufferGeometry,
 } from 'three/webgpu'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { createBuildingBatch, type BatchPlacement } from '@src/game/render/buildingBatch'
 import type { BuildingMaterials } from '@src/game/render/buildingMount'
 
@@ -131,5 +132,29 @@ describe('建成建筑合批', () => {
     expect(scene.getObjectByName('batch-1-body')).toBeUndefined()
     expect(scene.getObjectByName('batch-0-body')).toBe(body0)
     expect(batch.drawCalls).toBe(3)
+  })
+
+  it('所有登记的建成建筑并进同一区域：各通道属性一套，合批不抛', () => {
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    const ids = Object.keys(BUILDINGS) as BuildingId[]
+    batch.rebuild(
+      ids.map((id, at) => ({
+        finished: BUILDINGS[id].finished(),
+        x: at * 2,
+        z: 0,
+        yaw: 0,
+        region: 0,
+      })),
+    )
+    // 本体 / 影 / 门洞光 / 火苗 / 光池 / 旗都能合成一块：少一个属性这里就抛
+    expect(scene.children.map((child) => child.name)).toEqual([
+      'batch-0-body',
+      'batch-0-shadow',
+      'batch-0-door-glow',
+      'batch-0-flame',
+      'batch-0-pool',
+      'batch-0-flag',
+    ])
   })
 })

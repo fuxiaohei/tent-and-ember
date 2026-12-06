@@ -57,7 +57,7 @@ export function createFieldLayer(deps: FieldLayerDeps): FieldLayer {
     mounts.delete(key)
   }
 
-  /** 整场田两类几何各合成一块：本体一道、影子一道 */
+  /** 整场田两类几何各合成一块：本体一道、影子一道（一格换茬整场重合成，20 块田约 2ms） */
   const rebuild = (): void => {
     const body: BufferGeometry[] = []
     const shadow: BufferGeometry[] = []

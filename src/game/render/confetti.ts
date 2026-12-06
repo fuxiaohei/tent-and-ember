@@ -127,6 +127,7 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
     const existing = pops.find((entry) => entry.group === group)
     if (existing !== undefined) {
       existing.age = 0
+      existing.done = done
       return
     }
     pops.push({ group, age: 0, done })
