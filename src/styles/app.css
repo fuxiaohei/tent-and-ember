@@ -922,6 +922,65 @@ button {
   white-space: nowrap;
 }
 
+/* 住户 / 工人的名字是按钮：点名字选中这个人 */
+button.home_tile-person {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.home_tile-person:hover .home_tile-person-name {
+  color: #18181b;
+}
+
+button.home_tile-person:focus-visible {
+  outline: 2px solid #3b82f6;
+  border-radius: 6px;
+}
+
+/* 村民名片：头像 + 名字一行，两颗跳转按钮 */
+.home_villager-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+
+.home_villager-name {
+  color: #333333;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.home_villager-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.home_villager-btn {
+  padding: 5px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #333333;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home_villager-btn:hover {
+  background: #f4f4f5;
+}
+
+.home_villager-btn:disabled {
+  color: #a1a1aa;
+  background: #fafafa;
+  cursor: default;
+}
+
 /* 场景没起来时的兜底文案，盖在空白页面上 */
 .home_message {
   position: absolute;

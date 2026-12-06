@@ -49,8 +49,5 @@ export const clockValue = (hours: number, minutes: number): string =>
 /** 成长读数，如 "45%" */
 export const growthValue = (percent: number): string => `${percent}%`
 
-/** 到岗人数，如 "1/2" */
-export const workersValue = (assigned: number, total: number): string => `${assigned}/${total}`
-
 /** 库存读值，如 "12/100" */
 export const inventoryValue = (stored: number, capacity: number): string => `${stored}/${capacity}`

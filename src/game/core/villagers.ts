@@ -379,3 +379,36 @@ export function fishingSpot(
     yaw: Math.atan2(ux, uz),
   }
 }
+
+/** 屏幕上的一个可选小人：`visible` 为 false 的（在屋里 / 已收工）不进候选 */
+export interface VillagerPick {
+  readonly id: number
+  readonly x: number
+  readonly y: number
+  readonly visible: boolean
+}
+
+/**
+ * 指针 `radius` 像素以内最近的小人：超距 / 没有候选交回 `null`，
+ * 并列取 id 小的。屏幕坐标由调用方投影好再送进来。
+ */
+export function pickVillagerAt(
+  candidates: readonly VillagerPick[],
+  x: number,
+  y: number,
+  radius: number,
+): number | null {
+  let picked: number | null = null
+  let best = radius * radius
+  for (const candidate of candidates) {
+    if (!candidate.visible) continue
+    const dx = candidate.x - x
+    const dy = candidate.y - y
+    const distance = dx * dx + dy * dy
+    if (distance > best) continue
+    if (distance === best && picked !== null && candidate.id >= picked) continue
+    picked = candidate.id
+    best = distance
+  }
+  return picked
+}

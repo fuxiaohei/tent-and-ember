@@ -20,6 +20,7 @@ import {
   homeSpots,
   harvestVillager,
   idleVillagers,
+  pickVillagerAt,
   slotOffset,
   villagersAt,
   villagersOutAt,
@@ -290,4 +291,43 @@ describe('居民', () => {
     )
   })
 
+})
+
+describe('找人', () => {
+  const pick = (x: number, y: number, radius = 18): number | null =>
+    pickVillagerAt(
+      [
+        { id: 3, x: 10, y: 10, visible: true },
+        { id: 7, x: 12, y: 11, visible: true },
+        { id: 9, x: 11, y: 11, visible: false },
+      ],
+      x,
+      y,
+      radius,
+    )
+
+  it('半径内取最近的，看不见的不进候选', () => {
+    expect(pick(11, 11)).toBe(7)
+    // 9 离得最近但不在场，落到次近的 3
+    expect(pick(10.5, 10.5)).toBe(3)
+  })
+
+  it('超距与空候选都交回 null', () => {
+    expect(pick(100, 100)).toBeNull()
+    expect(pickVillagerAt([], 0, 0, 18)).toBeNull()
+  })
+
+  it('并列时取 id 小的', () => {
+    expect(
+      pickVillagerAt(
+        [
+          { id: 5, x: 1, y: 0, visible: true },
+          { id: 2, x: -1, y: 0, visible: true },
+        ],
+        0,
+        0,
+        18,
+      ),
+    ).toBe(2)
+  })
 })

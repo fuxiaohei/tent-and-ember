@@ -61,6 +61,7 @@ import {
   type GameEvent,
   type GoalView,
   type SceneStats,
+  type SelectedVillagerView,
   type StoreView,
   type TileSelection,
   type TownView,
@@ -93,6 +94,7 @@ import { HomeToolbar } from '@src/pages/home/HomeToolbar'
 import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
+import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 import { IconAlert, IconCoin, IconPauseMark, IconPeople } from '@src/ui/icons'
@@ -214,10 +216,20 @@ export function HomeView(props: HomeViewProps) {
   const [tile, setTile] = createSignal<TileSelection | null>(null)
   /** 世界里的居民：营地长人时换一份，卡片按住房格过滤 */
   const [villagers, setVillagers] = createSignal<readonly Villager[]>([])
+  /** 选中的人：名片读数由 `villager-selected` 事件给，与选格互斥 */
+  const [villager, setVillager] = createSignal<SelectedVillagerView | null>(null)
   const residents = createMemo(() => {
     const coord = tile()?.coord
     if (coord === undefined) return []
     return villagers().filter((villager) => sameCoord(villager.home, coord))
+  })
+  /** 在选中格上工的人：工地卡的工人行按它列名字 */
+  const workers = createMemo(() => {
+    const coord = tile()?.coord
+    if (coord === undefined) return []
+    return villagers().filter(
+      (villager) => villager.workplace !== null && sameCoord(villager.workplace, coord),
+    )
   })
   /** 选中的是冻住的湖面：换季时这一行跟着出现 / 消失 */
   const frozen = (): boolean => {
@@ -348,6 +360,9 @@ export function HomeView(props: HomeViewProps) {
         if (event.changed && event.tile?.building !== undefined) {
           audio?.playBuilding(event.tile.building)
         }
+        break
+      case 'villager-selected':
+        setVillager(event.villager)
         break
       case 'zoom-changed':
         setZoom(event.zoom)
@@ -746,6 +761,11 @@ export function HomeView(props: HomeViewProps) {
         setOpenDock(null)
         return
       }
+      // 名片开着时 Esc 收起
+      if (event.key === 'Escape' && villager() !== null && !loadOpen()) {
+        driver?.selectVillager(null)
+        return
+      }
       // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
       if (event.key !== ' ' || event.repeat || loadOpen()) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
@@ -1006,6 +1026,8 @@ export function HomeView(props: HomeViewProps) {
               field={info().field}
               resources={info().resources}
               residents={residents()}
+              workers={workers()}
+              onPickVillager={(id) => driver?.selectVillager(id)}
               job={info().job}
               gathering={info().gathering}
               inventory={info().inventory}
@@ -1029,6 +1051,14 @@ export function HomeView(props: HomeViewProps) {
                 if (tile.building === 'lumber-camp') driver?.upgradeLumberCamp(tile.coord)
                 else driver?.upgradeCamp()
               }}
+            />
+          )}
+        </Show>
+        <Show when={villager()}>
+          {(person) => (
+            <VillagerCard
+              villager={person()}
+              onSelect={(coord) => driver?.select(coord)}
             />
           )}
         </Show>

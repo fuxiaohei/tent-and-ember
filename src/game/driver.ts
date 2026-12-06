@@ -54,6 +54,7 @@ import {
   createGameWorld,
   type ChronicleView,
   type GoalView,
+  type SelectedVillagerView,
   type StoreView,
   type WorldView,
 } from '@src/game/world/gameWorld'
@@ -72,6 +73,7 @@ export type {
   HexGridSceneOptions,
   MilestoneProgress,
   SceneStats,
+  SelectedVillagerView,
   StoreView,
   TradeRequest,
   WorldView,
@@ -164,6 +166,12 @@ export type GameEvent =
       readonly delta: number
       readonly goal: MilestoneId
     }
+  /** 选人结果；`null` = 收起，`changed` = 玩家真的换了选中的人（false 是同人卡片刷新） */
+  | {
+      readonly type: 'villager-selected'
+      readonly villager: SelectedVillagerView | null
+      readonly changed: boolean
+    }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -243,6 +251,8 @@ export interface GameDriver {
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样 */
   select(coord: TileCoord | null): void
+  /** 点选一个人；同一个人再点、或点 `null` 都是收起。与选格互斥 */
+  selectVillager(id: number | null): void
 }
 
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
@@ -430,6 +440,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let selected: TileCoord | null = null
   /** 选中格上一次报给 UI 的样子：人数 / 木头 / 采集状态变了就主动重发一次 */
   let shownSignature: string | null = null
+  /** 选中的人上一次报给 UI 的样子：调岗变了就主动重发一次 */
+  let shownVillagerSignature: string | null = null
   /** 正在落哪一座；场景建好之前点过也记着 */
   let placing: PlaceableBuilding | null = null
 
@@ -491,10 +503,46 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const tile = tileOf(next)
     // 非场景来源的调用可能点到图外：当作没点，别把面板切到空
     if (next !== null && tile === null) return
+    // 选人与选格互斥：选了格就把人收起
+    if ((world.input.selectVillager ?? null) !== null) {
+      world.input.selectVillager = null
+      shownVillagerSignature = null
+      scene?.setSelectedVillager(null)
+      emit({ type: 'villager-selected', villager: null, changed: true })
+    }
     selected = next
     shownSignature = signatureOf(tile)
     scene?.setSelected(next)
     emit({ type: 'tile-selected', tile, changed: true })
+  }
+
+  /** 名片的变化指纹：派工 / 调岗变了工作地就要重发卡片 */
+  const villagerSignature = (villager: SelectedVillagerView | null): string | null =>
+    villager === null
+      ? null
+      : [
+          villager.id,
+          villager.workplace?.coord.col ?? '',
+          villager.workplace?.coord.row ?? '',
+          villager.workplace?.building ?? '',
+        ].join('|')
+
+  const selectVillager = (id: number | null): void => {
+    const current = world.input.selectVillager ?? null
+    const next = id === current ? null : id
+    if (next === current) return
+    world.input.selectVillager = next
+    // 选人与选格互斥：先把格收起（场景里两者互清，收格必须在上人之前）
+    if (selected !== null) {
+      selected = null
+      shownSignature = null
+      scene?.setSelected(null)
+      emit({ type: 'tile-selected', tile: null, changed: true })
+    }
+    const villager = world.view().selectedVillager
+    shownVillagerSignature = villagerSignature(villager)
+    scene?.setSelectedVillager(next)
+    emit({ type: 'villager-selected', villager, changed: true })
   }
 
   const setCameraMode = (mode: CameraMode): void => {
@@ -633,6 +681,14 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         emit({ type: 'tile-selected', tile, changed: false })
       }
     }
+    // 同理，名片跟着调岗刷新
+    if ((world.input.selectVillager ?? null) !== null) {
+      const signature = villagerSignature(next.selectedVillager)
+      if (signature !== shownVillagerSignature) {
+        shownVillagerSignature = signature
+        emit({ type: 'villager-selected', villager: next.selectedVillager, changed: false })
+      }
+    }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
     // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
     scene?.setTime(next.seconds)
@@ -677,6 +733,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       tiles: initial.tiles,
       props: initial.props,
       onTileClick: select,
+      onVillagerClick: selectVillager,
       onPlace: placeBuilding,
       onZoomChange: (zoom) => emit({ type: 'zoom-changed', zoom }),
       // 调试栏只在开发时挂，prod 不采样
@@ -704,6 +761,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))
         created.setSelected(selected)
+        created.setSelectedVillager(world.input.selectVillager ?? null)
         emit({ type: 'scene-ready' })
       })
       .catch((error: unknown) => {
@@ -737,6 +795,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     lastDayIndex = Math.floor(save.seconds / DAY_GAME_SECONDS)
     // 新世界的变动队列从头排号，已发过的要清掉
     lastNoticeId = 0
+    // 人是上一局的：名片收起
+    if (shownVillagerSignature !== null) {
+      shownVillagerSignature = null
+      scene?.setSelectedVillager(null)
+      emit({ type: 'villager-selected', villager: null, changed: true })
+    }
   }
 
   return {
@@ -763,5 +827,6 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,
+    selectVillager,
   }
 }

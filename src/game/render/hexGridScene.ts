@@ -34,7 +34,7 @@ import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construct
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
-import type { HomeSpots, Villager } from '@src/game/core/villagers'
+import { pickVillagerAt, type HomeSpots, type Villager } from '@src/game/core/villagers'
 import type { FarmFieldView } from '@src/game/core/farm'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -91,6 +91,8 @@ const TILE_WIDTH_PX = 70
 const PIXELS_PER_UNIT = TILE_WIDTH_PX / TILE_WIDTH
 /** 指针移动不超过这个像素数仍算点击 */
 const DRAG_THRESHOLD_PX = 4
+/** 点小人的命中半径（像素）：脚底投影点离指针这么近才算点中 */
+const VILLAGER_PICK_PX = 18
 
 export type CameraMode = 'pan' | 'rotate'
 
@@ -132,6 +134,8 @@ export interface HexGridSceneOptions {
   readonly props: MapProps
   /** 点击地块时回调；`null` 表示点到空白 */
   onTileClick?: (coord: TileCoord | null) => void
+  /** 点到小人身上（拾取优先于地块）时回调 */
+  onVillagerClick?: (id: number) => void
   /** 缩放倍数变了（滚轮 / 复原）时通知页面刷读数 */
   onZoomChange?: (zoom: number) => void
   /** 放置模式下点下一格：交给驱动层判能不能落 */
@@ -145,6 +149,8 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
+  /** 选中小人：描边圈摆到他脚底、逐帧跟着走；`null` 收起。与选格互斥 */
+  setSelectedVillager(id: number | null): void
   /** 切季节：地面与树冠按当季重算顶点色 */
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
@@ -312,6 +318,8 @@ export async function createHexGridScene(
   scene.add(selectedRing)
   /** 选中格：覆盖范围跟着它走 */
   let selectedCoord: TileCoord | null = null
+  /** 选中的人：光环跟着他走；与选中格互斥 */
+  let selectedVillagerId: number | null = null
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各一个 draw call ——
   const {
@@ -397,6 +405,7 @@ export async function createHexGridScene(
     setProps: applyVillagerProps,
     setViewYaw: applyVillagerViewYaw,
     advance: advanceVillagers,
+    villagerPoints: villagerPointsOf,
     dispose: disposeVillagers,
   } = createVillagerLayer({ scene, sceneTint, tiles })
   applyVillagerViewYaw(rig.view.azimuth)
@@ -526,6 +535,18 @@ export async function createHexGridScene(
     selectedRing.visible = true
   }
 
+  /** 光环挪到选中的人脚底；人不在场先收起 */
+  const followSelectedVillager = (): void => {
+    if (selectedVillagerId === null) return
+    const point = villagerPointsOf().find((each) => each.id === selectedVillagerId)
+    if (point === undefined || !point.visible) {
+      selectedRing.visible = false
+      return
+    }
+    selectedRing.position.set(point.x, 0, point.z)
+    selectedRing.visible = true
+  }
+
   const resize = (): void => {
     const width = container.clientWidth
     const height = container.clientHeight
@@ -563,6 +584,23 @@ export async function createHexGridScene(
     if (hit === null) return null
     const coord = tileAtFramePoint(grid.frame, hit.x, hit.z)
     return coord !== null && tiles.get(coord)?.inside === true ? coord : null
+  }
+
+  /** 指针下的小人：脚底世界坐标投到屏幕，命中半径内最近的一个 */
+  const villagerAtPointer = (clientX: number, clientY: number): number | null => {
+    const rect = canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    const projected = new Vector3()
+    const candidates = villagerPointsOf().map((point) => {
+      projected.set(point.x, 0, point.z).project(rig.camera)
+      return {
+        id: point.id,
+        x: rect.left + ((projected.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - projected.y) / 2) * rect.height,
+        visible: point.visible,
+      }
+    })
+    return pickVillagerAt(candidates, clientX, clientY, VILLAGER_PICK_PX)
   }
 
   const onPointerDown = (event: PointerEvent): void => {
@@ -614,6 +652,12 @@ export async function createHexGridScene(
     if (isPlacing()) {
       const coord = tileAtPointer(startX, startY)
       if (coord !== null) options.onPlace?.(coord)
+      return
+    }
+    // 点人优先：没点中人才落到格子
+    const villager = villagerAtPointer(startX, startY)
+    if (villager !== null) {
+      options.onVillagerClick?.(villager)
       return
     }
     options.onTileClick?.(tileAtPointer(startX, startY))
@@ -683,7 +727,15 @@ export async function createHexGridScene(
       mode = next
     },
     setSelected(coord: TileCoord | null): void {
+      selectedVillagerId = null
       placeSelected(coord)
+      refreshCoverage()
+      render()
+    },
+    setSelectedVillager(id: number | null): void {
+      selectedVillagerId = id
+      placeSelected(null)
+      followSelectedVillager()
       refreshCoverage()
       render()
     },
@@ -756,6 +808,8 @@ export async function createHexGridScene(
         (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       const villagersActive = advanceVillagers(scaledSeconds)
+      // 选中的人在走：光环跟着挪（动没动由上面那条管）
+      if (selectedVillagerId !== null) followSelectedVillager()
       const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
       const caravanActive = caravanVisible && scaledSeconds > 0
       if (propsActive || campsActive || fieldsActive || caravanActive) sceneTime.value += scaledSeconds

@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import type { CaravanView } from '@src/game/world/gameWorld'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import { createGameDriver, selectionOf, type GameEvent, type SelectionView } from '@src/game/driver'
+import {
+  createGameDriver,
+  selectionOf,
+  type GameEvent,
+  type HexGridScene,
+  type SelectionView,
+} from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp, placePlantation } from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
@@ -584,5 +590,55 @@ describe('游戏驱动层', () => {
       crop: 'corn',
       cropChoices: ['berry', 'corn'],
     })
+  })
+
+  it('选人与选格互斥：场景里两者互清，最后一次设置决定光环归属（收格必须在上人之前）', async () => {
+    // 假场景按契约互清：`setSelected` 清人、`setSelectedVillager` 清格
+    const ring: { tile: unknown; villager: number | null } = { tile: null, villager: null }
+    const noop = (): void => {}
+    const scene = {
+      setSelected(coord: TileCoord | null) {
+        ring.tile = coord
+        ring.villager = null
+      },
+      setSelectedVillager(id: number | null) {
+        ring.villager = id
+        ring.tile = null
+      },
+      setMode: noop,
+      setWeather: noop,
+      setSeason: noop,
+      setTime: noop,
+      setProps: noop,
+      setSites: noop,
+      setCaravan: noop,
+      setFields: noop,
+      setVillagers: noop,
+      setRoads: noop,
+      setTiles: noop,
+      setBuildMode: noop,
+      advance: noop,
+      resetView: noop,
+      dispose: noop,
+      anchorOf: () => undefined,
+    } as unknown as HexGridScene
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const driver = createGameDriver({
+      frame: GRID_FRAME,
+      createScene: async () => scene,
+    })
+    driver.mount({} as HTMLElement)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const inside = driver.view().grid.cells.find((cell) => driver.view().tiles.get(cell)?.inside)
+    expect(inside).toBeDefined()
+
+    driver.select(inside!)
+    expect(ring).toMatchObject({ villager: null })
+    driver.selectVillager(2)
+    expect(ring).toMatchObject({ tile: null, villager: 2 })
+    driver.select(inside!)
+    expect(ring).toMatchObject({ villager: null })
+    driver.dispose()
+    vi.unstubAllGlobals()
   })
 })

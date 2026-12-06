@@ -12,7 +12,6 @@ import {
   inventoryValue,
   signedDelta,
   triangleValue,
-  workersValue,
   zoomValue,
 } from '@src/strings/format'
 import type { Strings } from '@src/strings/en'
@@ -324,7 +323,7 @@ export const zhCN = {
     growthValue,
     workers: '工人',
     noWorkers: '没有工人',
-    workersValue,
+    missingWorkers: (count: number) => `还缺 ${count} 人`,
     inventoryValue,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: '库存',
@@ -348,6 +347,14 @@ export const zhCN = {
       'many-stones': '多石',
       'few-stones': '少石',
     },
+  },
+
+  villager: {
+    livesAt: (building: string) => `住在 ${building}`,
+    worksAt: (building: string) => `在 ${building} 干活`,
+    idle: '闲着',
+    showHome: '看住处',
+    showWork: '看工地',
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */

@@ -32,7 +32,6 @@ import {
   inventoryValue,
   signedDelta,
   triangleValue,
-  workersValue,
   zoomValue,
 } from '@src/strings/format'
 
@@ -449,8 +448,8 @@ export const en = {
     workers: 'Workers',
     /** 一个人都没派过来 */
     noWorkers: 'No workers',
-    /** 到岗人数，如 "1/2" */
-    workersValue,
+    /** 缺员提示，如 "1 more needed" */
+    missingWorkers: (count: number) => `${count} more needed`,
     /** 库存读值，如 "12/100" */
     inventoryValue,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
@@ -481,6 +480,20 @@ export const en = {
       'many-stones': 'Many stones',
       'few-stones': 'Few stones',
     } satisfies Record<GroundElement, string>,
+  },
+
+  /** 村民名片 */
+  villager: {
+    /** 住处行，如 "Lives at Base camp" */
+    livesAt: (building: string) => `Lives at ${building}`,
+    /** 工作行，如 "Works at Lumber camp" */
+    worksAt: (building: string) => `Works at ${building}`,
+    /** 工作行：没活干 */
+    idle: 'Idle',
+    /** 跳到住处那一格 */
+    showHome: 'Home',
+    /** 跳到工地那一格 */
+    showWork: 'Workplace',
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */

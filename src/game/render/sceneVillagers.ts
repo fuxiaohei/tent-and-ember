@@ -139,6 +139,8 @@ export interface VillagerLayer {
   advance(seconds: number): boolean
   /** 挂着的人（按 id 排）：截图 / 测试读位姿用 */
   villagerGroups(): readonly Group[]
+  /** 在场小人的实时位置：找人拾取与选中光环用；`visible` false = 在屋里 / 已收工 */
+  villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[]
   dispose(): void
 }
 
@@ -1070,6 +1072,16 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       return [...walkers.values()]
         .sort((a, b) => a.id - b.id)
         .map((walker) => walker.group)
+    },
+    villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[] {
+      return [...walkers.values()]
+        .sort((a, b) => a.id - b.id)
+        .map((walker) => ({
+          id: walker.id,
+          x: walker.x,
+          z: walker.z,
+          visible: walker.mode !== 'hidden' && walker.mode !== 'gone',
+        }))
     },
     setVillagers(villagers, nextSpots, nextOut, nextSites): void {
       const spotsChanged = nextSpots !== spots

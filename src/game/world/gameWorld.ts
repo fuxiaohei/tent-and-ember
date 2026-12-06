@@ -79,7 +79,7 @@ import {
   nextMilestoneOf,
   type MilestoneProgress,
 } from '@src/game/core/milestones'
-import type { CropId } from '@src/game/core/hex/specimens'
+import type { BuildingId, CropId } from '@src/game/core/hex/specimens'
 import { cartProgressAt } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import {
@@ -324,6 +324,49 @@ export interface ChronicleView {
   }[]
 }
 
+/** 选中那个人的名片读数：名字、外貌、住处与工作地（坐标与建筑都带） */
+export interface SelectedVillagerView {
+  readonly id: number
+  readonly name: string
+  readonly seed: number
+  readonly home: { readonly coord: TileCoord; readonly building: BuildingId }
+  readonly workplace: { readonly coord: TileCoord; readonly building: BuildingId } | null
+}
+
+/**
+ * 名片读数：`id` 是 `HostInput.selectVillager`；人不在了 / 没选中交回 `null`，
+ * 住处或工作地找不到建筑时也交回 `null`（正常不会发生）。
+ */
+export function selectedVillagerOf(
+  villagers: readonly Villager[],
+  sites: readonly { readonly coord: TileCoord; readonly building: BuildingId }[],
+  id: number | null,
+): SelectedVillagerView | null {
+  if (id === null) return null
+  const villager = villagers.find((each) => each.id === id)
+  if (villager === undefined) return null
+  const home = sites.find((site) => sameCoord(site.coord, villager.home))
+  if (home === undefined) return null
+  if (villager.workplace === null) {
+    return {
+      id: villager.id,
+      name: villager.name,
+      seed: villager.seed,
+      home: { coord: villager.home, building: home.building },
+      workplace: null,
+    }
+  }
+  const work = sites.find((site) => sameCoord(site.coord, villager.workplace))
+  if (work === undefined) return null
+  return {
+    id: villager.id,
+    name: villager.name,
+    seed: villager.seed,
+    home: { coord: villager.home, building: home.building },
+    workplace: { coord: villager.workplace, building: work.building },
+  }
+}
+
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
@@ -375,6 +418,8 @@ export interface WorldView {
   readonly goal: GoalView
   /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
   readonly chronicle: ChronicleView
+  /** 选中那个人的名片读数：没选中 / 人不在了是 `null` */
+  readonly selectedVillager: SelectedVillagerView | null
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
   readonly campUpgrade: UpgradeBlock
   /** 所有仓储的合计：资源栏数字用 */
@@ -725,6 +770,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         post,
         caravanState,
         chronicleState,
+        input.selectVillager ?? null,
       ]
       if (
         cached !== null &&
@@ -951,6 +997,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         ),
         goal,
         chronicle: chronicleView,
+        selectedVillager: selectedVillagerOf(villagers, sites, input.selectVillager ?? null),
         campUpgrade: campUpgradeBlock(
           tiles,
           sites,

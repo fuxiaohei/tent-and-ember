@@ -77,6 +77,10 @@ interface TileInfoProps {
   readonly resources: TileResources
   /** 住这一格的人：只有营地有，按名字列表画头像 */
   readonly residents: readonly Villager[]
+  /** 在这一格上工的人：名字可以点，选中那个人 */
+  readonly workers: readonly Villager[]
+  /** 点名字选中那个人 */
+  readonly onPickVillager: (id: number) => void
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
   /** 这一格是生产场正在采的目标格：值是采的资源，那一项才带下降符号 */
@@ -247,17 +251,31 @@ export function TileInfoCard(props: TileInfoProps) {
       </Show>
       <Show when={props.job}>
         {(job) => (
-          <div class="home_tile-row">
+          <div class="home_tile-block">
             <span class="home_tile-key">{strings.tile.workers}</span>
-            {/* 一个工人都没派到：这一行按异常信息染深红 */}
-            <span
-              class="home_tile-value"
-              classList={{ 'home_tile-warning': job().assigned === 0 }}
-            >
-              {job().assigned === 0
-                ? strings.tile.noWorkers
-                : strings.tile.workersValue(job().assigned, job().required)}
-            </span>
+            {/* 工人名字能点，选中那个人；缺员补一句红字 */}
+            <div class="home_tile-people">
+              <For each={props.workers}>
+                {(villager) => (
+                  <button
+                    type="button"
+                    class="home_tile-person"
+                    aria-label={villager.name}
+                    onClick={() => props.onPickVillager(villager.id)}
+                  >
+                    <VillagerAvatar seed={villager.seed} />
+                    <span class="home_tile-person-name">{villager.name}</span>
+                  </button>
+                )}
+              </For>
+              <Show when={job().assigned < job().required}>
+                <span class="home_tile-value home_tile-warning">
+                  {job().assigned === 0
+                    ? strings.tile.noWorkers
+                    : strings.tile.missingWorkers(job().required - job().assigned)}
+                </span>
+              </Show>
+            </div>
           </div>
         )}
       </Show>
@@ -393,10 +411,15 @@ export function TileInfoCard(props: TileInfoProps) {
           <div class="home_tile-people">
             <For each={props.residents}>
               {(villager) => (
-                <span class="home_tile-person" title={villager.name}>
+                <button
+                  type="button"
+                  class="home_tile-person"
+                  aria-label={villager.name}
+                  onClick={() => props.onPickVillager(villager.id)}
+                >
                   <VillagerAvatar seed={villager.seed} />
                   <span class="home_tile-person-name">{villager.name}</span>
-                </span>
+                </button>
               )}
             </For>
           </div>

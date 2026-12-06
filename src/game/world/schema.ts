@@ -226,6 +226,8 @@ export interface HostInputState {
   upgradeLumberCamp?: TileCoord
   /** 这一帧要把哪座种植园改成种什么；消费后清空 */
   plantationCrop?: { readonly coord: TileCoord; readonly crop: CropId }
+  /** 选中的村民；不消费，一直有效直到换一个（`null` = 没选中） */
+  selectVillager?: number | null
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')
