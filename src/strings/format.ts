@@ -51,3 +51,7 @@ export const growthValue = (percent: number): string => `${percent}%`
 
 /** 库存读值，如 "12/100" */
 export const inventoryValue = (stored: number, capacity: number): string => `${stored}/${capacity}`
+
+/** 建筑名带编号，如 "Residence #2"；唯一建筑不带编号，原样交回 */
+export const buildingValue = (name: string, serial?: number): string =>
+  serial === undefined ? name : `${name} #${serial}`

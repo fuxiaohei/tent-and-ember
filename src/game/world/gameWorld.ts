@@ -7,6 +7,7 @@
 import { Runtime, type FrameFailure, type FrameSummary, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
 import {
+  buildingSerialOf,
   campUpgradeBlock,
   isCampBuilding,
   jobSlotsOf,
@@ -324,13 +325,17 @@ export interface ChronicleView {
   }[]
 }
 
-/** 选中那个人的名片读数：名字、外貌、住处与工作地（坐标与建筑都带） */
+/** 选中那个人的名片读数：名字、外貌、住处与工作地（坐标、建筑与编号都带） */
 export interface SelectedVillagerView {
   readonly id: number
   readonly name: string
   readonly seed: number
-  readonly home: { readonly coord: TileCoord; readonly building: BuildingId }
-  readonly workplace: { readonly coord: TileCoord; readonly building: BuildingId } | null
+  readonly home: { readonly coord: TileCoord; readonly building: BuildingId; readonly serial?: number }
+  readonly workplace: {
+    readonly coord: TileCoord
+    readonly building: BuildingId
+    readonly serial?: number
+  } | null
 }
 
 /**
@@ -347,12 +352,20 @@ export function selectedVillagerOf(
   if (villager === undefined) return null
   const home = sites.find((site) => sameCoord(site.coord, villager.home))
   if (home === undefined) return null
+  /** 建筑读数：坐标、建筑与编号（唯一建筑不带） */
+  const refOf = (
+    coord: TileCoord,
+    building: BuildingId,
+  ): { coord: TileCoord; building: BuildingId; serial?: number } => {
+    const serial = buildingSerialOf(sites, coord)
+    return { coord, building, ...(serial === null ? {} : { serial }) }
+  }
   if (villager.workplace === null) {
     return {
       id: villager.id,
       name: villager.name,
       seed: villager.seed,
-      home: { coord: villager.home, building: home.building },
+      home: refOf(villager.home, home.building),
       workplace: null,
     }
   }
@@ -362,8 +375,8 @@ export function selectedVillagerOf(
     id: villager.id,
     name: villager.name,
     seed: villager.seed,
-    home: { coord: villager.home, building: home.building },
-    workplace: { coord: villager.workplace, building: work.building },
+    home: refOf(villager.home, home.building),
+    workplace: refOf(villager.workplace, work.building),
   }
 }
 

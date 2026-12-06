@@ -19,6 +19,7 @@ import {
   type ResourceStock,
 } from '@src/game/core/resources'
 import { strings } from '@src/strings'
+import { buildingValue } from '@src/strings/format'
 import { IconAlert, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { CropSelect } from './CropSelect'
@@ -65,6 +66,8 @@ interface TileInfoProps {
   readonly frozen?: boolean
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 建筑编号：同系按落位顺序 1 起，唯一建筑不带 */
+  readonly serial?: number
   /** 商队正驻在这一格：白天来访 / 过夜 */
   readonly caravan?: 'resting' | 'camped'
   /** 这一格上的作物田 */
@@ -177,7 +180,9 @@ export function TileInfoCard(props: TileInfoProps) {
   }
   /** 按钮读屏名里的建筑名 */
   const buildingName = (): string =>
-    props.building === undefined ? '' : strings.assets.buildings[props.building]
+    props.building === undefined
+      ? ''
+      : buildingValue(strings.assets.buildings[props.building], props.serial)
   return (
     <div class="home_tile" role="status">
       <div class="home_tile-title">
@@ -202,7 +207,9 @@ export function TileInfoCard(props: TileInfoProps) {
         {(building) => (
           <div class="home_tile-row">
             <span class="home_tile-key">{strings.tile.building}</span>
-            <span class="home_tile-value">{strings.assets.buildings[building()]}</span>
+            <span class="home_tile-value">
+              {buildingValue(strings.assets.buildings[building()], props.serial)}
+            </span>
           </div>
         )}
       </Show>

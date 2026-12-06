@@ -11,6 +11,7 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import {
+  buildingSerialOf,
   isPausable,
   jobSlotsOf,
   placeBlock,
@@ -89,6 +90,8 @@ export interface TileSelection {
   readonly element?: GroundElement
   /** 这一格上的建筑 */
   readonly building?: BuildingId
+  /** 建筑编号（同系按落位顺序 1 起，落位即定、升级不改号）；唯一建筑不带 */
+  readonly serial?: number
   /** 商队正驻在这一格：白天来访 `resting` / 过夜 `camped`（不在场不带） */
   readonly caravan?: 'resting' | 'camped'
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
@@ -299,6 +302,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       sameCoord(next.coord, coord) ||
       (next.annex !== undefined && sameCoord(next.annex, coord)),
   )
+  const serial = site === undefined ? null : buildingSerialOf(view.sites, coord)
   const field = view.fields.find((next) => sameCoord(next.coord, coord))
   const store = view.stores.find((next) => sameCoord(next.coord, coord))
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
@@ -328,6 +332,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     ...(view.caravanPost !== null && sameCoord(view.caravanPost, coord)
       ? { building: 'caravan-post' as const }
       : {}),
+    ...(serial === null ? {} : { serial }),
     // 商队正驻在这一格（落脚格 + 歇脚 / 过夜两段）：卡片多一行 Caravan
     ...(view.caravan !== null &&
     (view.caravan.stage === 'resting' || view.caravan.stage === 'camped') &&

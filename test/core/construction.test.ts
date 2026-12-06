@@ -4,6 +4,7 @@ import {
   SITE_STAGES,
   annexCandidates,
   buildBlock,
+  buildingSerialOf,
   lumberAnnexCandidates,
   campUpgradeBlock,
   facingAt,
@@ -62,6 +63,42 @@ const site = (
   startedAt: number | null,
   coord = { col: 1, row: 2 },
 ): BuildSite => ({ building, coord, startedAt, workers: [], paused: false })
+
+describe('建筑编号', () => {
+  it('同系按落位顺序 1 起编：营地不编号，伐木场 #2 升 timber camp 仍是 #2，之后新落的是 #3', () => {
+    const camp = { col: 1, row: 1 }
+    const first = { col: 3, row: 3 }
+    const second = { col: 5, row: 5 }
+    const sites = [
+      { building: 'base-camp' as const, coord: camp },
+      { building: 'lumber-camp' as const, coord: first },
+      { building: 'lumber-camp' as const, coord: second },
+    ]
+    // 第二座伐木场升成 timber camp：号跟着建筑走，不重排
+    const upgraded = sites.map((entry) =>
+      sameCoord(entry.coord, second) ? { ...entry, building: 'timber-camp' as const } : entry,
+    )
+    const fresh = { col: 7, row: 7 }
+    expect({
+      camp: buildingSerialOf(sites, camp),
+      first: buildingSerialOf(sites, first),
+      second: buildingSerialOf(sites, second),
+      upgraded: buildingSerialOf(upgraded, second),
+      appended: buildingSerialOf([...upgraded, { building: 'lumber-camp', coord: fresh }], fresh),
+      missing: buildingSerialOf(sites, { col: 9, row: 9 }),
+    }).toEqual({ camp: null, first: 1, second: 2, upgraded: 2, appended: 3, missing: null })
+  })
+
+  it('市场唯一不编号；附属格与主格同号', () => {
+    const annex = { col: 3, row: 2 }
+    const timber = [{ building: 'timber-camp' as const, coord: { col: 1, row: 1 }, annex }]
+    const market = [{ building: 'market' as const, coord: { col: 5, row: 5 } }]
+    expect({
+      annex: buildingSerialOf(timber, annex),
+      market: buildingSerialOf(market, { col: 5, row: 5 }),
+    }).toEqual({ annex: 1, market: null })
+  })
+})
 
 describe('建造规则', () => {
   it('落位先看地形，再看库存：费用不够是 resources，营地免费、居住营地要 40 木', () => {

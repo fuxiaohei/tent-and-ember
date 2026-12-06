@@ -7,6 +7,7 @@ import { Show } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { SelectedVillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
+import { buildingValue } from '@src/strings/format'
 import { VillagerAvatar } from './VillagerAvatar'
 
 export interface VillagerInfoProps {
@@ -30,7 +31,10 @@ export function VillagerInfo(props: VillagerInfoProps) {
           class="home_tile-value home_villager-link"
           onClick={() => props.onSelect(props.villager.home.coord)}
         >
-          {strings.assets.buildings[props.villager.home.building]}
+          {buildingValue(
+            strings.assets.buildings[props.villager.home.building],
+            props.villager.home.serial,
+          )}
         </button>
       </div>
       <div class="home_tile-row">
@@ -45,7 +49,7 @@ export function VillagerInfo(props: VillagerInfoProps) {
               class="home_tile-value home_villager-link"
               onClick={() => props.onSelect(work().coord)}
             >
-              {strings.assets.buildings[work().building]}
+              {buildingValue(strings.assets.buildings[work().building], work().serial)}
             </button>
           )}
         </Show>

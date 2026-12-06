@@ -258,6 +258,46 @@ describe('游戏驱动层', () => {
     expect(selectionOf({ ...view, sites: [foundation] }, camp)?.pause).toBeUndefined()
   })
 
+  it('建筑名带同系编号：第二座仓库是 #2，营地不编号', () => {
+    const first: TileCoord = { col: 0, row: 0 }
+    const second: TileCoord = { col: 2, row: 0 }
+    const camp: TileCoord = { col: 4, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'flat' }),
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const site = (coord: TileCoord, building: SiteView['building']): SiteView => ({
+      coord,
+      building,
+      startedAt: 0,
+      workers: [],
+      paused: false,
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      workNow: true,
+    })
+    const view: SelectionView = {
+      plantings: [],
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      campUpgrade: null,
+      experience: experienceViewOf(initialExperience(0), 0),
+      sites: [site(camp, 'base-camp'), site(first, 'warehouse'), site(second, 'warehouse')],
+      caravanPost: null,
+      caravan: null,
+      stores: [],
+      fields: [],
+    }
+    expect({
+      first: selectionOf(view, first)?.serial,
+      second: selectionOf(view, second)?.serial,
+      camp: selectionOf(view, camp)?.serial,
+    }).toEqual({ first: 1, second: 2, camp: undefined })
+  })
+
   it('商队出现点那格标 Caravan post 建筑，别的格不标', () => {
     const post: TileCoord = { col: 1, row: 0 }
     const camp: TileCoord = { col: 0, row: 0 }

@@ -83,6 +83,44 @@ export function isCampBuilding(
   return building === 'base-camp' || building === 'grand-camp'
 }
 
+/** 全场只有一座的建筑：名字后面不带编号 */
+export function isUniqueBuilding(building: BuildingId): boolean {
+  return building === 'base-camp' || building === 'grand-camp' || building === 'market'
+}
+
+/** 升级不换号：伐木场升成 timber camp 还是同一系 */
+function serialFamily(building: BuildingId): BuildingId {
+  return isLumberBuilding(building) ? 'lumber-camp' : building
+}
+
+/**
+ * 建筑编号（1 起）：同系按落位顺序编，落位即定、升级不改 —— 伐木场 #2 升成 timber camp 仍是 #2。
+ * 唯一建筑与不在工地表里的格子（商队点）交回 `null`。
+ */
+export function buildingSerialOf(
+  sites: readonly {
+    readonly coord: TileCoord
+    readonly building: BuildingId
+    readonly annex?: TileCoord
+  }[],
+  coord: TileCoord,
+): number | null {
+  const at = sites.findIndex(
+    (site) =>
+      sameCoord(site.coord, coord) ||
+      (site.annex !== undefined && sameCoord(site.annex, coord)),
+  )
+  if (at < 0) return null
+  const building = sites[at]!.building
+  if (isUniqueBuilding(building)) return null
+  const family = serialFamily(building)
+  let serial = 1
+  for (let index = 0; index < at; index++) {
+    if (serialFamily(sites[index]!.building) === family) serial += 1
+  }
+  return serial
+}
+
 /** 工地上的三态：地基 → 立骨架 → 建成 */
 export type SiteStage = 'foundation' | 'construction' | 'finished'
 

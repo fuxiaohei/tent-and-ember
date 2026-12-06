@@ -1022,6 +1022,7 @@ export function HomeView(props: HomeViewProps) {
               element={info().element}
               frozen={frozen()}
               building={info().building}
+              serial={info().serial}
               caravan={info().caravan}
               field={info().field}
               resources={info().resources}

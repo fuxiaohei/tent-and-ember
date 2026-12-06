@@ -19,13 +19,26 @@ const sites: readonly { coord: TileCoord; building: BuildingId }[] = [
 ]
 
 describe('名片读数', () => {
-  it('住处与工作地都映射出建筑', () => {
+  it('住处与工作地都映射出建筑；同名建筑带落位编号（营地唯一，不带）', () => {
     expect(selectedVillagerOf([villager], sites, 2)).toEqual({
       id: 2,
       name: 'Cora',
       seed: 12345,
       home: { coord: at(3, 4), building: 'base-camp' },
-      workplace: { coord: at(7, 8), building: 'lumber-camp' },
+      workplace: { coord: at(7, 8), building: 'lumber-camp', serial: 1 },
+    })
+  })
+
+  it('住第二座居住地的人读到 #2', () => {
+    const homes = [
+      { coord: at(1, 1), building: 'residence' as const },
+      { coord: at(2, 2), building: 'residence' as const },
+    ]
+    const resident: Villager = { ...villager, home: at(2, 2), workplace: null }
+    expect(selectedVillagerOf([resident], homes, 2)?.home).toEqual({
+      coord: at(2, 2),
+      building: 'residence',
+      serial: 2,
     })
   })
 
