@@ -318,8 +318,14 @@ export const SMOKED_FISH_MEAL_VALUE = 3
 /** 经验的总最大值：条的满宽 */
 export const EXPERIENCE_MAX = 100
 
-/** AGE II 的经验上限：科技限制，条的压暗区从这里开始 */
+/** AGE II 的起始经验上限：进 AGE II 时的上限，条的压暗区从这里开始 */
 export const EXPERIENCE_AGE2_MAX = 20
+
+/** AGE II 每解锁一项（市场 / 三张科技）抬的上限 */
+export const EXPERIENCE_UNLOCK_CAP = 20
+
+/** AGE II 每解锁一项（市场 / 三张科技）给的经验 */
+export const EXPERIENCE_UNLOCK_GAIN = 10
 
 /** 经验的每日结算时刻：凌晨 4 点（游戏小时） */
 export const EXPERIENCE_SETTLE_HOUR = 4

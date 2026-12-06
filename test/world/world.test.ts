@@ -9,6 +9,8 @@ import {
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
+  EXPERIENCE_UNLOCK_CAP,
+  EXPERIENCE_UNLOCK_GAIN,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
   CART_DEPART_JITTER,
@@ -1685,6 +1687,93 @@ describe('营地升级', () => {
     expect(view.sites[0]!.annex).toBeUndefined()
     // 存回去也还是 AGE I
     expect(restored.save().experience?.age).toBe(1)
+  })
+})
+
+/** 进了 AGE II 的存档：营地升级走完（经验归零、age 2），资源给够建市场与买三张科技；`value` 是读回时的经验 */
+function age2Save(value: number): GameSave {
+  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  upgraded.input.upgradeCamp = true
+  upgraded.tick()
+  const save = upgraded.save()
+  return {
+    ...save,
+    experience: { ...save.experience!, value },
+    storage: {
+      ...save.storage,
+      camp: { ...EMPTY_RESOURCES, wood: 500, stone: 200, food: 500, coin: 500 },
+    },
+  }
+}
+
+describe('AGE II 解锁', () => {
+  it('建市场：经验 +10、上限 20 → 40，交出一条 market 变动；经验顶在 20 时再建读数是 30 / 40', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(0) })
+    expect(world.view().experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
+    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    world.tick()
+    expect(world.view().experience).toMatchObject({
+      value: EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+    })
+    expect(world.view().experience.notices).toEqual([
+      expect.objectContaining({ reason: 'market', delta: EXPERIENCE_UNLOCK_GAIN }),
+    ])
+
+    // 旧上限已经顶满：先抬上限再给，+10 不被 20 截断
+    const full = createGameWorld({ frame: GRID_FRAME, save: age2Save(EXPERIENCE_AGE2_MAX) })
+    full.input.place = { building: 'market', coord: freeSpot(full.view(), 'market')! }
+    full.tick()
+    expect(full.view().experience).toMatchObject({
+      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+    })
+  })
+
+  it('买科技：每张经验 +10、上限 +20，各交一条 tech 变动；三张买齐再建市场，上限到满格', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(0) })
+    const caps: number[] = []
+    for (const [index, id] of (['tree-planting', 'corn', 'tax'] as const).entries()) {
+      world.input.buyTech = id
+      world.tick()
+      expect(world.view().experience.value).toBe(EXPERIENCE_UNLOCK_GAIN * (index + 1))
+      caps.push(world.view().experience.cap)
+    }
+    expect(caps).toEqual([
+      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE2_MAX + 2 * EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE2_MAX + 3 * EXPERIENCE_UNLOCK_CAP,
+    ])
+    expect(world.view().experience.notices.map((notice) => notice.reason)).toEqual([
+      'tech',
+      'tech',
+      'tech',
+    ])
+
+    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    world.tick()
+    expect(world.view().experience).toMatchObject({
+      value: 4 * EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_MAX,
+    })
+  })
+
+  it('小时结算按派生上限封顶：顶在 20 时买一张科技，平安过 04:00 涨过 20；上限不入档，读回照解锁项算', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(EXPERIENCE_AGE2_MAX) })
+    world.input.buyTech = 'corn'
+    world.tick()
+    // 01:10 往后推 3 小时，跨过 04:00 的日奖励
+    world.input.realSeconds = (3 * 3600) / GAME_SECONDS_PER_REAL_SECOND
+    world.tick()
+    expect(world.view().experience.value).toBe(
+      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
+    )
+
+    const restored = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    expect(restored.view().experience).toMatchObject({
+      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
+      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+    })
   })
 })
 

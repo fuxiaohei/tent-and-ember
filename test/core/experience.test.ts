@@ -6,10 +6,14 @@ import {
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
   EXPERIENCE_STARVE_HOURS,
+  EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UPKEEP_HOURS,
+  type TechId,
 } from '@src/game/core/balance'
+import type { BuildSite } from '@src/game/core/construction'
 import {
   addExperience,
+  age2Unlocks,
   experienceCapOf,
   experienceViewOf,
   initialExperience,
@@ -17,6 +21,7 @@ import {
   upgradeExperience,
   type ExperienceState,
 } from '@src/game/core/experience'
+import type { TechState } from '@src/game/world/schema'
 
 const CLEAN = { starved: false, upkeepShort: false }
 const STARVED = { starved: true, upkeepShort: false }
@@ -30,12 +35,12 @@ const START = hourAt(8)
 
 const seeded = (value: number): ExperienceState => ({ ...initialExperience(START), value })
 
-/** 只看状态跑一小时的结算：变动队列另测 */
+/** 只看状态跑一小时的结算：变动队列另测；上限缺省是满格 */
 const run = (
   state: ExperienceState,
   events: { readonly starved: boolean; readonly upkeepShort: boolean },
   at: number,
-  cap?: number,
+  cap: number = EXPERIENCE_MAX,
 ): ExperienceState => settleExperienceHour({ state, notices: [] }, events, at, cap).state
 
 describe('经验规则', () => {
@@ -95,24 +100,48 @@ describe('经验规则', () => {
     expect(state).toMatchObject({ value: 7, starveHours: 0, upkeepHours: 0 })
   })
 
-  it('涨到当前上限就停、不攒：cap 40 时 +20 只到 40，日奖励也封在 40', () => {
+  it('涨到传入的上限就停、不攒：cap 40 时 +20 只到 40，日奖励也封在 40', () => {
     const capped = addExperience(seeded(30), 20, 40)
     expect(capped.value).toBe(40)
     let day = run({ ...seeded(39), incident: false }, CLEAN, hourAt(4, 1), 40)
     expect(day.value).toBe(40)
-    // 上限能力现在是满格：默认上限 = 总最大值
-    day = addExperience(seeded(EXPERIENCE_MAX - 1), EXPERIENCE_CAMP_GAIN)
+    day = addExperience(seeded(EXPERIENCE_MAX - 1), EXPERIENCE_CAMP_GAIN, EXPERIENCE_MAX)
     expect(day.value).toBe(EXPERIENCE_MAX)
   })
 
-  it('上限跟着纪元走：AGE I 到 100，AGE II 因科技限制只到 20；升级归零换 age 2', () => {
-    expect(experienceCapOf(1)).toBe(EXPERIENCE_MAX)
-    expect(experienceCapOf(2)).toBe(EXPERIENCE_AGE2_MAX)
+  it('上限跟着纪元与解锁项走：AGE I 不看解锁项恒 100；AGE II 从 20 起每项抬 20，四项到满格后不再涨', () => {
+    expect([0, 4].map((unlocks) => experienceCapOf(1, unlocks))).toEqual([
+      EXPERIENCE_MAX,
+      EXPERIENCE_MAX,
+    ])
+    expect([0, 1, 2, 3, 4, 9].map((unlocks) => experienceCapOf(2, unlocks))).toEqual([
+      EXPERIENCE_AGE2_MAX,
+      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE2_MAX + 2 * EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE2_MAX + 3 * EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_MAX,
+      EXPERIENCE_MAX,
+    ])
     const upgraded = upgradeExperience({ ...seeded(EXPERIENCE_MAX), age: 1 })
-    expect(upgraded.value).toBe(0)
-    expect(upgraded.age).toBe(2)
-    // AGE II 封在 20
-    expect(addExperience({ ...seeded(0), age: 2 }, 30).value).toBe(EXPERIENCE_AGE2_MAX)
+    expect(upgraded).toMatchObject({ value: 0, age: 2 })
+    // AGE II 什么都没解锁时封在 20
+    expect(addExperience({ ...seeded(0), age: 2 }, 30, experienceCapOf(2, 0)).value).toBe(
+      EXPERIENCE_AGE2_MAX,
+    )
+  })
+
+  it('解锁项数 = 已落位的市场 + 已买下的科技：没市场没科技是 0，别的建筑不算，tech 为 null 不炸', () => {
+    const market: BuildSite = {
+      building: 'market',
+      coord: { col: 0, row: 0 },
+      startedAt: 0,
+      workers: [],
+      paused: false,
+    }
+    const owned = (ids: readonly TechId[]): TechState => ({ owned: ids, lastTaxAt: 0 })
+    expect(age2Unlocks([], null)).toBe(0)
+    expect(age2Unlocks([{ ...market, building: 'lumber-camp' }], owned(['tax']))).toBe(1)
+    expect(age2Unlocks([market], owned(['tree-planting', 'corn', 'tax']))).toBe(4)
   })
 
   it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
@@ -120,7 +149,7 @@ describe('经验规则', () => {
     state = run(state, CLEAN, hourAt(23))
     state = run(state, CLEAN, hourAt(4, 1))
     expect(state.value).toBe(EXPERIENCE_DAILY_GAIN)
-    expect(experienceViewOf(state)).toEqual({
+    expect(experienceViewOf(state, 0)).toEqual({
       value: EXPERIENCE_DAILY_GAIN,
       cap: EXPERIENCE_MAX,
       max: EXPERIENCE_MAX,
@@ -151,6 +180,7 @@ describe('经验规则', () => {
       },
       { starved: true, upkeepShort: true },
       hourAt(1),
+      EXPERIENCE_MAX,
     )
     expect(both.notices.map((notice) => [notice.id, notice.reason, notice.delta])).toEqual([
       [1, 'starve', -1],
@@ -162,6 +192,7 @@ describe('经验规则', () => {
       { state: { ...seeded(0), starveHours: EXPERIENCE_STARVE_HOURS - 1 }, notices: [] },
       STARVED,
       hourAt(1),
+      EXPERIENCE_MAX,
     )
     expect(floor.notices).toEqual([])
   })

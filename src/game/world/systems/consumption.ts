@@ -15,7 +15,7 @@ import {
   normalizeMealChoices,
   upkeepCostOf,
 } from '@src/game/core/consumption'
-import { settleExperienceHour } from '@src/game/core/experience'
+import { age2Unlocks, experienceCapOf, settleExperienceHour } from '@src/game/core/experience'
 import { stageAt } from '@src/game/core/construction'
 import { calendarAt } from '@src/game/core/gameTime'
 import { isFrozenSeason } from '@src/game/core/season'
@@ -28,6 +28,7 @@ import {
   MealPlan,
   Sites,
   Storage,
+  Tech,
   Time,
   Villagers,
 } from '@src/game/world/schema'
@@ -71,6 +72,7 @@ export const consumeResources = System(
       consumption: writeResource(Consumption),
       mealPlan: readResource(MealPlan),
       experience: writeResource(Experience),
+      tech: readResource(Tech),
     },
   },
   ({ resources }) => {
@@ -91,6 +93,8 @@ export const consumeResources = System(
     let last = state.last
     let lastAt = state.lastMealAt
     let experience = resources.experience.get()
+    // 这一趟里解锁项不变，上限算一次就够
+    const cap = experienceCapOf(experience.state.age, age2Unlocks(sites, resources.tech.get()))
     let eatenFood = 0
     let eatenFish = 0
     let eatenSmokedFish = 0
@@ -137,7 +141,7 @@ export const consumeResources = System(
       // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
       const starved = result.tally.unfed > 1e-6
       const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
-      experience = settleExperienceHour(experience, { starved, upkeepShort }, at)
+      experience = settleExperienceHour(experience, { starved, upkeepShort }, at, cap)
 
       last = { at, ...result.tally }
       lastAt = at

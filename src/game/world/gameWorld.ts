@@ -65,6 +65,7 @@ import {
   type MealTally,
 } from '@src/game/core/consumption'
 import {
+  age2Unlocks,
   experienceViewOf,
   initialExperience,
   type ExperienceView,
@@ -863,7 +864,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           winterDays,
           winter: winterConsumptionOf(villagers.length, finishedBuildings, winterDays),
         },
-        experience: experienceViewOf(experience.state, experience.notices),
+        experience: experienceViewOf(
+          experience.state,
+          age2Unlocks(sites, tech),
+          experience.notices,
+        ),
         campUpgrade: campUpgradeBlock(
           tiles,
           sites,

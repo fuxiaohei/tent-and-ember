@@ -423,7 +423,7 @@ export function campUpgradeBlock(
   const camp = sites.find((site) => site.building === 'base-camp')
   if (camp === undefined) return 'no-annex'
   if (stageAt(camp, now) !== 'finished') return 'not-finished'
-  if (experience < experienceCapOf(1)) return 'experience'
+  if (experience < experienceCapOf(1, 0)) return 'experience'
   for (const cost of campUpgradeCost()) {
     if (stock[cost.kind] < cost.amount) return cost.kind
   }

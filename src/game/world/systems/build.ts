@@ -2,9 +2,9 @@
  * 时间推进、落建筑、暂停与营地升级：都是在输入那一 tick 就地结算的系统。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { CAMP_UPGRADE_POP, EXPERIENCE_CAMP_GAIN } from '@src/game/core/balance'
+import { CAMP_UPGRADE_POP, EXPERIENCE_CAMP_GAIN, EXPERIENCE_UNLOCK_GAIN } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
-import { addExperience, noticeExperience, upgradeExperience } from '@src/game/core/experience'
+import { grantExperience, upgradeExperience } from '@src/game/core/experience'
 import {
   annexCandidates,
   buildCostOf,
@@ -88,6 +88,7 @@ export const placeBuilding = System(
       storage: writeResource(Storage),
       plantations: readResource(Plantations),
       experience: writeResource(Experience),
+      tech: readResource(Tech),
       time: readResource(Time),
     },
     services: { input: service(HostInput) },
@@ -157,14 +158,14 @@ export const placeBuilding = System(
         spot === null ? null : { coord: spot, placedAt: resources.time.get().seconds },
       )
     }
-    // 放下营地送经验：变动排进队列，toast 按它报消息
-    if (request.building === 'base-camp') {
-      const experience = resources.experience.get()
-      const state = addExperience(experience.state, EXPERIENCE_CAMP_GAIN)
+    // 放下营地 / 市场送经验，变动排进队列给 toast 报；市场同时是 AGE II 的解锁项，落位之后才算上限
+    const camp = request.building === 'base-camp'
+    if (camp || request.building === 'market') {
       resources.experience.set(
-        noticeExperience(experience, state, [
-          { reason: 'camp', delta: state.value - experience.state.value },
-        ]),
+        grantExperience(resources.experience.get(), resources.sites.get(), resources.tech.get(), {
+          reason: camp ? 'camp' : 'market',
+          amount: camp ? EXPERIENCE_CAMP_GAIN : EXPERIENCE_UNLOCK_GAIN,
+        }),
       )
     }
     // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）

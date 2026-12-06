@@ -218,7 +218,7 @@ export function HomeView(props: HomeViewProps) {
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
   /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
   const [experience, setExperience] = createSignal<ExperienceView>(
-    experienceViewOf(initialExperience(0)),
+    experienceViewOf(initialExperience(0), 0),
   )
   /** 正在放置哪一座；`null` = 不在放置模式 */
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)

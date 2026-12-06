@@ -1,11 +1,21 @@
 /**
- * 科技与税收：买下科技扣一次费用，之后每天 12:00 把税收放进营地。
+ * 科技与税收：买下科技扣一次费用、送经验并抬 AGE II 的上限，之后每天 12:00 把税收放进营地。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { DAY_GAME_SECONDS, TECH_SPECS } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, EXPERIENCE_UNLOCK_GAIN, TECH_SPECS } from '@src/game/core/balance'
+import { grantExperience } from '@src/game/core/experience'
 import { spendResources } from '@src/game/core/resources'
 import { taxCoinsOf, taxGateAt } from '@src/game/core/tax'
-import { HostInput, Storage, Tech, Time, Villagers } from '@src/game/world/schema'
+import {
+  Experience,
+  HostInput,
+  Sites,
+  Storage,
+  Tech,
+  Time,
+  Villagers,
+  type TechState,
+} from '@src/game/world/schema'
 
 /**
  * 买科技：只认 `TECH_SPECS` 里 `buyable` 的卡，已经买过 / 付不起都当没点。
@@ -16,8 +26,10 @@ export const buyTech = System(
   {
     resources: {
       time: readResource(Time),
+      sites: readResource(Sites),
       storage: writeResource(Storage),
       tech: writeResource(Tech),
+      experience: writeResource(Experience),
     },
     services: { input: service(HostInput) },
   },
@@ -45,10 +57,18 @@ export const buyTech = System(
         stock: paid[index + 1]!,
       })),
     })
-    resources.tech.set({
+    const next: TechState = {
       owned: [...owned, id],
       lastTaxAt: id === 'tax' ? taxGateAt(resources.time.get().seconds) : (tech?.lastTaxAt ?? 0),
-    })
+    }
+    resources.tech.set(next)
+    // 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II 的解锁项，先记进 owned 再算上限
+    resources.experience.set(
+      grantExperience(resources.experience.get(), resources.sites.get(), next, {
+        reason: 'tech',
+        amount: EXPERIENCE_UNLOCK_GAIN,
+      }),
+    )
   },
 )
 

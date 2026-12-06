@@ -1,7 +1,8 @@
 /**
  * 经验：涨跌规则、读数与变动通知。
  *
- * 只做涨跌，不做消费 / 解锁：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
+ * 只做涨跌，不做消费：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
+ * 上限跟着纪元与解锁项走（`experienceCapOf`）：AGE I 满格，AGE II 按解锁项（市场 / 科技）抬。
  * 每小时跟着消耗的节拍结算一次（`settleExperienceHour`），凌晨 4 点发日奖励。
  * 每一次实际生效的涨跌都排进变动队列（`notices`），顶部 toast 按它报消息；队列瞬时，不入档。
  *
@@ -14,15 +15,25 @@ import {
   EXPERIENCE_MAX,
   EXPERIENCE_SETTLE_HOUR,
   EXPERIENCE_STARVE_HOURS,
+  EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UPKEEP_HOURS,
 } from '@src/game/core/balance'
+import type { BuildSite } from '@src/game/core/construction'
+import type { TechState } from '@src/game/world/schema'
 
 /**
- * 当前纪元的经验上限：AGE I 是总最大值，AGE II 因科技限制只到 20。
- * 这是上限的唯一来源：规则与 UI 都跟着走，不用再动经验其它部分。
+ * 当前纪元的经验上限：AGE I 是总最大值；AGE II 从 `EXPERIENCE_AGE2_MAX` 起，
+ * 每解锁一项（`age2Unlocks`）抬 `EXPERIENCE_UNLOCK_CAP`，封在总最大值。
+ * 这是上限的唯一来源：上限不入档，由世界状态派生，规则与 UI 都跟着走。
  */
-export function experienceCapOf(age: number): number {
-  return age >= 2 ? EXPERIENCE_AGE2_MAX : EXPERIENCE_MAX
+export function experienceCapOf(age: number, unlocks: number): number {
+  if (age < 2) return EXPERIENCE_MAX
+  return Math.min(EXPERIENCE_AGE2_MAX + unlocks * EXPERIENCE_UNLOCK_CAP, EXPERIENCE_MAX)
+}
+
+/** AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的科技 */
+export function age2Unlocks(sites: readonly BuildSite[], tech: TechState | null): number {
+  return (sites.some((site) => site.building === 'market') ? 1 : 0) + (tech?.owned.length ?? 0)
 }
 
 /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 + 还没被事件流取走的变动 */
@@ -34,8 +45,8 @@ export interface ExperienceView {
   readonly notices: readonly ExperienceNotice[]
 }
 
-/** 变动的原因：四类各一句 toast 文案 */
-export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep'
+/** 变动的原因：六类各一句 toast 文案 */
+export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep' | 'market' | 'tech'
 
 /** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌） */
 export interface ExperienceChange {
@@ -82,34 +93,28 @@ function settleGateAt(at: number): number {
   return at >= gate ? gate : gate - DAY_GAME_SECONDS
 }
 
-/** 状态 → 条的读数 */
+/** 状态 → 条的读数；`unlocks` 见 `age2Unlocks`，上限按它算 */
 export function experienceViewOf(
   state: ExperienceState,
+  unlocks: number,
   notices: readonly ExperienceNotice[] = [],
 ): ExperienceView {
   return {
     value: state.value,
-    cap: experienceCapOf(state.age),
+    cap: experienceCapOf(state.age, unlocks),
     max: EXPERIENCE_MAX,
     age: state.age,
     notices,
   }
 }
 
-/** 升级换代：经验清零、age 换 2。清零不是四类变动，不排 notice */
+/** 升级换代：经验清零、age 换 2。清零不是六类变动，不排 notice */
 export function upgradeExperience(state: ExperienceState): ExperienceState {
   return state.value === 0 && state.age === 2 ? state : { ...state, value: 0, age: 2 }
 }
 
-/**
- * 加经验（扣就传负数）：托底 0、封顶在当前上限，涨不过去就丢掉、不攒。
- * `cap` 缺省按当前纪元的上限；显式传是给测试留的口子。
- */
-export function addExperience(
-  state: ExperienceState,
-  delta: number,
-  cap = experienceCapOf(state.age),
-): ExperienceState {
+/** 加经验（扣就传负数）：托底 0、封顶在 `cap`（`experienceCapOf` 派生），涨不过去就丢掉、不攒 */
+export function addExperience(state: ExperienceState, delta: number, cap: number): ExperienceState {
   const value = Math.min(Math.max(state.value + delta, 0), cap)
   return value === state.value ? state : { ...state, value }
 }
@@ -138,15 +143,33 @@ export function noticeExperience(
 }
 
 /**
+ * 送一笔经验（营地 / 市场 / 科技的赠送）并排进变动队列：上限按此刻的解锁项现算，
+ * 调用方先把解锁项写进世界（市场落位、科技进 `owned`）再调，抬过的上限才接得住这一笔。
+ */
+export function grantExperience(
+  runtime: ExperienceRuntime,
+  sites: readonly BuildSite[],
+  tech: TechState | null,
+  change: { readonly reason: ExperienceReason; readonly amount: number },
+): ExperienceRuntime {
+  const cap = experienceCapOf(runtime.state.age, age2Unlocks(sites, tech))
+  const state = addExperience(runtime.state, change.amount, cap)
+  return noticeExperience(runtime, state, [
+    { reason: change.reason, delta: state.value - runtime.state.value },
+  ])
+}
+
+/**
  * 一小时的经验结算：先按事件记事 / 累计 / 扣分，再在 04:00 结算点发日奖励
  * （这一小时出的事也算这个日里的，先记事再发奖；同一个结算点只发一次）。
- * `at` 是这一小时结束时刻的游戏秒。这一小时的实际涨跌按发生顺序排进变动队列。
+ * `at` 是这一小时结束时刻的游戏秒，`cap` 是 `experienceCapOf` 派生的当前上限。
+ * 这一小时的实际涨跌按发生顺序排进变动队列。
  */
 export function settleExperienceHour(
   runtime: ExperienceRuntime,
   events: { readonly starved: boolean; readonly upkeepShort: boolean },
   at: number,
-  cap = experienceCapOf(runtime.state.age),
+  cap: number,
 ): ExperienceRuntime {
   let state = runtime.state
   const changes: ExperienceChange[] = []

@@ -9,6 +9,11 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 import { placeCamp, placePlantation } from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
+  EXPERIENCE_AGE2_MAX,
+  EXPERIENCE_UNLOCK_CAP,
+  EXPERIENCE_UNLOCK_GAIN,
+} from '@src/game/core/balance'
+import {
   BASIC_RESOURCE_KINDS,
   EMPTY_RESOURCES,
   STORED_RESOURCE_KINDS,
@@ -109,6 +114,33 @@ describe('游戏驱动层', () => {
     expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 10 * 60)
   })
 
+  it('经验变动按 notice 发 experience-changed：AGE II 顶格时买科技发一条 tech +10，上限跟着涨，同一条不重发', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, coin: 500, food: 500 },
+    })
+    placeCamp(world)
+    const saved = world.save()
+    const { driver, events } = makeDriver()
+    driver.loadGame({
+      ...saved,
+      experience: { ...saved.experience!, age: 2, value: EXPERIENCE_AGE2_MAX },
+    })
+    const xpEvents = (): GameEvent[] => events.filter((event) => event.type === 'experience-changed')
+
+    driver.buyTech('tax')
+    driver.step(0)
+    expect(xpEvents()).toEqual([
+      { type: 'experience-changed', reason: 'tech', delta: EXPERIENCE_UNLOCK_GAIN },
+    ])
+    expect(driver.view().experience).toMatchObject({
+      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+    })
+    driver.step(0)
+    expect(xpEvents()).toHaveLength(1)
+  })
+
   it('暂停开关只给建成的生产建筑：暂停时不带 Workers 与 Gathering', () => {
     const camp: TileCoord = { col: 0, row: 0 }
     const tiles: TileMap = {
@@ -146,7 +178,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: 'experience',
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [pausedSite],
       caravanPost: null,
       caravan: null,
@@ -187,7 +219,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [],
       caravanPost: post,
       caravan: null,
@@ -214,7 +246,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [],
       caravanPost: null,
       caravan: null,
@@ -286,7 +318,7 @@ describe('游戏驱动层', () => {
       props,
       fish: new Map(),
       campUpgrade: 'experience',
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [site],
       caravanPost: null,
       caravan: null,
@@ -399,7 +431,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: 'experience',
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [site('base-camp', camp), site('warehouse', store)],
       caravanPost: null,
       caravan: null,
@@ -494,7 +526,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
-      experience: experienceViewOf(initialExperience(0)),
+      experience: experienceViewOf(initialExperience(0), 0),
       sites: [site],
       caravanPost: null,
       caravan: null,

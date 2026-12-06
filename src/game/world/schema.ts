@@ -164,7 +164,7 @@ export interface TechState {
 
 export const Tech = Resource<TechState | null>()('Game/Tech')
 
-/** 经验：涨跌状态 + 变动队列，每日凌晨 4 点与断粮 / 欠费的小时扣都写它；队列瞬时不入档 */
+/** 经验：涨跌状态 + 变动队列；小时结算（凌晨 4 点的日奖励、断粮 / 欠费的扣）与落营地 / 市场、买科技的赠送都写它。队列瞬时不入档 */
 export const Experience = Resource<ExperienceRuntime>()('Game/Experience')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */

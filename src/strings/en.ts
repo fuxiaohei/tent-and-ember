@@ -275,12 +275,14 @@ export const en = {
     /** 读屏名，如 "Experience 20 of 40, max 100" */
     aria: (value: string, cap: string, max: string) =>
       `Experience ${value} of ${cap}, max ${max}`,
-    /** 变动 toast：四类各一句，带实际生效的变动量 */
+    /** 变动 toast：六类各一句，带实际生效的变动量 */
     toast: {
       camp: (delta: number) => `Experience ${signedDelta(delta)} — base camp placed`,
       daily: (delta: number) => `Experience ${signedDelta(delta)} — peaceful day`,
       starve: (delta: number) => `Experience ${signedDelta(delta)} — starvation`,
       upkeep: (delta: number) => `Experience ${signedDelta(delta)} — unpaid upkeep`,
+      market: (delta: number) => `Experience ${signedDelta(delta)} — market built`,
+      tech: (delta: number) => `Experience ${signedDelta(delta)} — technology unlocked`,
     } satisfies Record<ExperienceReason, (delta: number) => string>,
   },
 
