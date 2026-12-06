@@ -12,7 +12,10 @@ package main
 //
 // 这里的实现是纯 CPU 的：层只管两份颜色数组与脏标记，GPU 缓冲由渲染器在脏时重写。
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // colorPair 是一层换色几何的两份顶点色。
 type colorPair struct {
@@ -26,12 +29,19 @@ func newColorPair(colors []float32) *colorPair {
 }
 
 // setNow / setNext 直接铺一份颜色（截图用；状态机走 writeNext）。
+// 长度必须与底模一致：copy 短了会留旧值尾巴、长了静默截断，都无痕。
 func (c *colorPair) setNow(colors []float32) {
+	if len(colors) != len(c.now) {
+		panic(fmt.Sprintf("spike/season: setNow 长度 %d ≠ 底模 %d", len(colors), len(c.now)))
+	}
 	copy(c.now, colors)
 	c.dirty = true
 }
 
 func (c *colorPair) setNext(colors []float32) {
+	if len(colors) != len(c.next) {
+		panic(fmt.Sprintf("spike/season: setNext 长度 %d ≠ 底模 %d", len(colors), len(c.next)))
+	}
 	copy(c.next, colors)
 	c.dirty = true
 }

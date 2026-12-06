@@ -3,6 +3,11 @@ package main
 // P0.4 spike 的两套 WGSL。共用 render3d.CameraWGSL（@group(0) 相机），
 // 差异只在顶点输入与位移公式：
 //
+// ⚠️ 两套片元都是 `return in.color`——线性顶点色直写 unorm 目标，**没有
+// linear→sRGB 编码**（P0.4 截图偏暗的根因，P3.3 查明；见 ADR-004 §3）。
+// 勿直接复用到 P4/P5：正确做法是场景画进线性中间目标 + ToneMapPass 整屏编码
+// （spike/season/shaders.go 那一套）。这里的管线只用于 P0.4 两方案对比。
+//
 //	@group(1) 绑定 anim uniform：time / seasonBlend / amp / rate
 //	@group(2) 绑定 draw uniform：model mat4 + tint vec4   ← 逐物体变换的答案
 //

@@ -18,7 +18,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -51,6 +51,12 @@ if (argv.includes('--manifest-only')) {
   const path = join(OUT_DIR, 'manifest.json')
   const manifest = JSON.parse(readFileSync(path, 'utf8'))
   manifest.sounds = await verifyAndHash(manifest.sounds)
+  // 孤儿审计：目录里的 WAV 必须都在清单里（--only 落盘子集会留孤儿，这里抓）
+  const listed = new Set(manifest.sounds.map((one) => one.file))
+  const orphans = readdirSync(OUT_DIR).filter((name) => name.endsWith('.wav') && !listed.has(name))
+  if (orphans.length > 0) {
+    throw new Error(`[bake] 目录里有清单没有的 WAV：${orphans.join(', ')}`)
+  }
   writeFileSync(path, `${JSON.stringify(manifest, null, 2)}\n`)
   console.log(`[bake] manifest-only：${manifest.sounds.length} 个文件复核通过并重算 bytes/sha256 → ${path}`)
   process.exit(0)
@@ -92,13 +98,24 @@ const server = await createServer({
           }
           if (url.pathname === '/bake-write' && req.method === 'POST') {
             const name = url.searchParams.get('name') ?? ''
-            if (!/^[a-z0-9.-]+\.(wav|json)$/.test(name)) {
+            if (!/^[a-z0-9.-]+\.(wav|json)$/.test(name) || name === 'manifest.json') {
+              // manifest.json 由 Node 侧写，页面只许写产物本体
               res.statusCode = 400
               res.end('bad name')
               return
             }
             const chunks = []
-            for await (const chunk of req) chunks.push(chunk)
+            let size = 0
+            for await (const chunk of req) {
+              size += chunk.length
+              if (size > 512 * 1024 * 1024) {
+                res.statusCode = 413
+                res.end('too large')
+                req.destroy()
+                return
+              }
+              chunks.push(chunk)
+            }
             const bytes = Buffer.concat(chunks)
             writeFileSync(join(OUT_DIR, name), bytes)
             console.log(`[bake] 落盘 ${join(OUT_DIR, name)}（${bytes.byteLength} 字节）`)
@@ -204,6 +221,9 @@ async function verifyAndHash(soundsIn) {
     const frames = dataBytes / 2 / head.fmt.channels
     if (frames !== sound.frames) {
       throw new Error(`${sound.file}: data 帧数 ${frames} ≠ 元数据 ${sound.frames}`)
+    }
+    if (Math.abs(frames / head.fmt.sampleRate - sound.durationSeconds) > 1e-4) {
+      throw new Error(`${sound.file}: 时长 ${frames / head.fmt.sampleRate}s ≠ 元数据 ${sound.durationSeconds}s`)
     }
     if (head.fmt.sampleRate !== sound.sampleRate || head.fmt.bits !== 16 || head.fmt.format !== 1) {
       throw new Error(`${sound.file}: fmt 不对（${JSON.stringify(head.fmt)}）`)

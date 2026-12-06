@@ -134,9 +134,12 @@ func (m *AudioManifest) Find(name string) (SoundRef, bool) {
 
 const fixWAV = "重新烘焙该 WAV（tools/bake-audio）或修正清单字段，两边必须一致；resources/ 下产物不手改"
 
-// ValidateWAV 校验一份 WAV 与清单记录一致：bytes/sha256、PCM 16 位格式、
-// 通道/采样率/帧数、smpl 循环点（music 必有、sfx 必无）。
+// ValidateWAV 校验一份 WAV 与清单记录一致：清单语义自洽（kind↔loop↔score）、
+// bytes/sha256、PCM 16 位格式、通道/采样率/帧数、smpl 循环点（music 必有、sfx 必无）。
 func ValidateWAV(path string, data []byte, ref SoundRef) error {
+	if err := validateSoundSemantics(ref); err != nil {
+		return loaderr.WithFile(err, path)
+	}
 	snd := ref.Sound
 	if err := verifyBytes(data, ref.Field, snd.File, snd.Bytes, snd.SHA256); err != nil {
 		return loaderr.WithFile(err, path)
@@ -147,11 +150,44 @@ func ValidateWAV(path string, data []byte, ref SoundRef) error {
 	return nil
 }
 
+// validateSoundSemantics 校验清单条目自身自洽：music 带循环 / sfx 单发、
+// loop 边界落在 [0,frames]、score 形状与 kind 对应。
+func validateSoundSemantics(ref SoundRef) error {
+	snd := ref.Sound
+	switch snd.Kind {
+	case "music":
+		if snd.Loop == nil {
+			return loaderr.Errorf(ref.Field, fixWAV, "%s 是 music 却记 loop:null（music 整文件循环）", snd.File)
+		}
+	case "sfx":
+		if snd.Loop != nil {
+			return loaderr.Errorf(ref.Field, fixWAV, "%s 是 sfx 却记了循环（sfx 为单发）", snd.File)
+		}
+	default:
+		return loaderr.Errorf(ref.Field, fixWAV, "%s 的 kind %q 不认得（music/sfx）", snd.File, snd.Kind)
+	}
+	if l := snd.Loop; l != nil {
+		if l.StartFrames < 0 || l.EndFrames > snd.Frames || l.StartFrames >= l.EndFrames {
+			return loaderr.Errorf(ref.Field, fixWAV,
+				"%s 的 loop [%d,%d) 越出 [0,%d] 或区间为空", snd.File, l.StartFrames, l.EndFrames, snd.Frames)
+		}
+	}
+	if snd.Score != nil {
+		if snd.Kind == "music" && snd.Score.Season == "" {
+			return loaderr.Errorf(ref.Field, fixWAV, "%s 是 music 却没有 score.season（排曲出处）", snd.File)
+		}
+		if snd.Kind == "sfx" && snd.Score.Cue == "" {
+			return loaderr.Errorf(ref.Field, fixWAV, "%s 是 sfx 却没有 score.cue（音效名）", snd.File)
+		}
+	}
+	return nil
+}
+
 // LoadSoundAsset 经 core.Scope 装载 resources/audio/ 下的 WAV 并校验（P6 入口）。
 // done 恰好被调用一次，err 为 *loaderr.Error（loaderr.As 可取）。
 func LoadSoundAsset(cx *core.Scope, ref SoundRef, done func(error)) {
 	path := "audio/" + ref.Sound.File
-	cx.ReadAsset(path, func(data []byte, err error) {
+	cx.ReadAsset("asset:"+path, func(data []byte, err error) {
 		if err != nil {
 			done(readError(path, err))
 			return
@@ -166,13 +202,17 @@ func validateWAVFormat(data []byte, ref SoundRef) error {
 	if len(data) < 12 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
 		return loaderr.Errorf(ref.Field, fixWAV, "%s 不是 RIFF/WAVE 文件", snd.File)
 	}
+	if declared := int(binary.LittleEndian.Uint32(data[4:8])) + 8; declared != len(data) {
+		return loaderr.Errorf(ref.Field, fixWAV,
+			"%s 的 RIFF 头总长 %d 与文件长 %d 不符", snd.File, declared, len(data))
+	}
 	var (
 		gotFmt      bool
 		audioFormat uint16
 		bits        uint16
 		channels    int
 		sampleRate  int
-		frames      int
+		dataBytes   int
 		smpl        []byte
 	)
 	for offset := 12; offset+8 <= len(data); {
@@ -195,7 +235,7 @@ func validateWAVFormat(data []byte, ref SoundRef) error {
 			bits = binary.LittleEndian.Uint16(body[14:16])
 			gotFmt = true
 		case "data":
-			frames = size / 2 / max(channels, 1)
+			dataBytes = size
 		case "smpl":
 			smpl = body
 		}
@@ -216,6 +256,11 @@ func validateWAVFormat(data []byte, ref SoundRef) error {
 		return loaderr.Errorf(ref.Field, fixWAV,
 			"%s 采样率 %d 与清单 %d 不符", snd.File, sampleRate, snd.SampleRate)
 	}
+	if dataBytes%(2*channels) != 0 {
+		return loaderr.Errorf(ref.Field, fixWAV,
+			"%s 的 data 块 %d 字节不是 %d 声道的整帧", snd.File, dataBytes, channels)
+	}
+	frames := dataBytes / 2 / channels
 	if frames != snd.Frames {
 		return loaderr.Errorf(ref.Field, fixWAV,
 			"%s 帧数 %d 与清单 %d 不符", snd.File, frames, snd.Frames)
@@ -237,6 +282,10 @@ func validateSmpl(ref SoundRef, smpl []byte) error {
 				"%s 是单发（loop=null）却带 smpl 循环点", snd.File)
 		}
 		return nil
+	}
+	if smpl == nil {
+		return loaderr.Errorf(ref.Field, fixWAV,
+			"%s 记了循环却没有 smpl 循环点块", snd.File)
 	}
 	// smpl 块：9×uint32 头（dwNumSampleLoops 在 +28、cbSamplerData 在 +32）
 	// + 1 个循环（dwIdentifier +36、dwType +40、dwStart +44、dwEnd +48）。

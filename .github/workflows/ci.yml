@@ -36,6 +36,13 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go test ./...
+      - name: G2 换季截图门（先报告不挡门）
+        # compare.py 的 2% 门（P3.3）；跨 runner 像素基线未钉（同 Metal 家族实测 0.12%、
+        # 余量 16×），先报告不挡门，P4 的 5 组截图基线钉住后转正为质量门。
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet numpy pillow
+          python3 tools/season-ref/compare.py
 
   nsgo-check:
     name: nsgo check -target all

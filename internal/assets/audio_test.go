@@ -2,6 +2,7 @@ package assets
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"os"
 	"path/filepath"
@@ -109,19 +110,39 @@ func TestWAVErrors(t *testing.T) {
 	bad.Sound = &badSound
 	check("坏sha256", music, bad, "sha256")
 
-	// 坏帧数。
+	// 坏帧数（loop 收进声称帧数内，让格式检查先报）。
 	bad = musicRef
 	badSound = *musicRef.Sound
 	badSound.Frames = 1
+	badSound.Loop = &Loop{StartFrames: 0, EndFrames: 1}
 	bad.Sound = &badSound
 	check("坏帧数", music, bad, "帧数")
 
-	// 坏循环点（清单 loop 与 smpl 不符）。
+	// 坏循环点（区间合法但与 smpl 不符）。
 	bad = musicRef
 	badSound = *musicRef.Sound
-	badSound.Loop = &Loop{StartFrames: 0, EndFrames: 100}
+	badSound.Loop = &Loop{StartFrames: 1, EndFrames: badSound.Frames}
 	bad.Sound = &badSound
 	check("坏循环点", music, bad, "循环点")
+
+	// kind ↔ loop 自洽。
+	bad = musicRef
+	badSound = *musicRef.Sound
+	badSound.Loop = nil
+	bad.Sound = &badSound
+	check("music无循环", music, bad, "loop:null")
+	bad = sfxRef
+	badSound = *sfxRef.Sound
+	badSound.Loop = &Loop{StartFrames: 0, EndFrames: badSound.Frames}
+	bad.Sound = &badSound
+	check("sfx带循环", sfx, bad, "单发")
+
+	// loop 越界。
+	bad = musicRef
+	badSound = *musicRef.Sound
+	badSound.Loop = &Loop{StartFrames: 0, EndFrames: badSound.Frames + 1}
+	bad.Sound = &badSound
+	check("loop越界", music, bad, "越出")
 
 	// 单发却带 smpl（拿 sfx 的记录套 music 的字节）。
 	bad = sfxRef
@@ -136,7 +157,7 @@ func TestWAVErrors(t *testing.T) {
 	bad.Sound = &badSound
 	check("单发带smpl", music, bad, "单发")
 
-	// 循环却没 smpl（拿 music 的记录套 sfx 的字节）。
+	// 循环却没 smpl（拿 music 的记录套 sfx 的字节；loop 收进 sfx 帧数内）。
 	bad = musicRef
 	badSound = *musicRef.Sound
 	badSound.File = sfxRef.Sound.File
@@ -146,10 +167,11 @@ func TestWAVErrors(t *testing.T) {
 	badSound.SampleRate = sfxRef.Sound.SampleRate
 	badSound.Frames = sfxRef.Sound.Frames
 	badSound.DurationSeconds = sfxRef.Sound.DurationSeconds
+	badSound.Loop = &Loop{StartFrames: 0, EndFrames: badSound.Frames}
 	bad.Sound = &badSound
 	check("循环没smpl", sfx, bad, "smpl")
 
-	// 非 WAV 字节（哈希/大小先对上，才能走到格式检查）。
+	// 非 WAV 字节（哈希/大小/语义先对上，才能走到格式检查）。
 	bad = musicRef
 	badSound = *musicRef.Sound
 	payload := []byte("hello")
@@ -158,6 +180,49 @@ func TestWAVErrors(t *testing.T) {
 	badSound.SHA256 = hex.EncodeToString(sum[:])
 	badSound.Frames = 1
 	badSound.DurationSeconds = 0
+	badSound.Loop = &Loop{StartFrames: 0, EndFrames: 1}
 	bad.Sound = &badSound
 	check("非WAV", payload, bad, "RIFF/WAVE")
+
+	// 坏通道 / 坏采样率 / 坏时长 / 坏 bytes。
+	for _, tc := range []struct {
+		name, want string
+		mut        func(*Sound)
+	}{
+		{"坏通道", "通道数", func(s *Sound) { s.Channels = 3 }},
+		{"坏采样率", "采样率", func(s *Sound) { s.SampleRate = 48000 }},
+		{"坏时长", "时长", func(s *Sound) { s.DurationSeconds = 1 }},
+		{"坏bytes", "大小", func(s *Sound) { s.Bytes = 1 }},
+	} {
+		bad = musicRef
+		badSound = *musicRef.Sound
+		tc.mut(&badSound)
+		bad.Sound = &badSound
+		check(tc.name, music, bad, tc.want)
+	}
+
+	// smpl 双循环（字节级把 dwNumSampleLoops 改 2，重算 sha）。
+	tampered := append([]byte(nil), music...)
+	body := smplOffset(t, tampered)
+	binary.LittleEndian.PutUint32(tampered[body+28:body+32], 2)
+	bad = musicRef
+	badSound = *musicRef.Sound
+	sum2 := sha256.Sum256(tampered)
+	badSound.SHA256 = hex.EncodeToString(sum2[:])
+	bad.Sound = &badSound
+	check("smpl双循环", tampered, bad, "个循环")
+}
+
+// smplOffset 返回 RIFF 里 smpl 块体的起始偏移。
+func smplOffset(t *testing.T, data []byte) int {
+	t.Helper()
+	for offset := 12; offset+8 <= len(data); {
+		size := int(binary.LittleEndian.Uint32(data[offset+4 : offset+8]))
+		if string(data[offset:offset+4]) == "smpl" {
+			return offset + 8
+		}
+		offset += 8 + size + size%2
+	}
+	t.Fatal("没有 smpl 块")
+	return 0
 }

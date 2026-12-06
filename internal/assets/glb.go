@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -80,7 +81,7 @@ func LoadGLB(path string, data []byte, rec FileRef) (*GLB, error) {
 // done 恰好被调用一次，err 为 *loaderr.Error（loaderr.As 可取）。
 func LoadGLBAsset(cx *core.Scope, rec FileRef, done func(*GLB, error)) {
 	path := "models/" + rec.File
-	cx.ReadAsset(path, func(data []byte, err error) {
+	cx.ReadAsset("asset:"+path, func(data []byte, err error) {
 		if err != nil {
 			done(nil, readError(path, err))
 			return
@@ -162,6 +163,9 @@ func decodeGLB(doc *gltf.Document) (*GLB, error) {
 				return nil, loaderr.Errorf(at, fixBake,
 					"节点 %q 的 %s 读不出：%v", node.Name, semantic, err)
 			}
+			if err := finiteAttr(at, node.Name, semantic, values); err != nil {
+				return nil, err
+			}
 			m.Attributes[semantic] = Attr{Type: string(acc.Type), Values: values}
 		}
 		pos, ok := m.Attributes["POSITION"]
@@ -178,6 +182,10 @@ func decodeGLB(doc *gltf.Document) (*GLB, error) {
 				"节点 %q 的 POSITION 长度 %d 不是 3 的倍数", node.Name, len(pos.Values))
 		}
 		m.Vertices = len(pos.Values) / 3
+		if m.Vertices == 0 {
+			return nil, loaderr.Errorf(loaderr.Path("accessors", prim.Attributes["POSITION"]), fixBake,
+				"节点 %q 是 0 顶点空几何（烘焙约定：空几何不写节点）", node.Name)
+		}
 		if m.Vertices%3 != 0 {
 			return nil, loaderr.Errorf(loaderr.Path("accessors", prim.Attributes["POSITION"]), fixBake,
 				"节点 %q 顶点数 %d 不是 3 的倍数（非索引三角形汤）", node.Name, m.Vertices)
@@ -246,6 +254,18 @@ func readAttr(doc *gltf.Document, accIdx int, accType gltf.AccessorType) ([]floa
 	return nil, fmt.Errorf("属性类型 %s 不在烘焙约定内（SCALAR/VEC2/VEC3/VEC4）", accType)
 }
 
+// finiteAttr 检查属性值全为有限数：pkg/gltf 的 validatePrimitive 只查标准属性，
+// 自定义语义（_FLAGFLEX 等）的 NaN/Inf 会直达 GPU 缓冲，这里补上。
+func finiteAttr(at, node, semantic string, values []float32) error {
+	for i, v := range values {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return loaderr.Errorf(at, fixBake,
+				"节点 %q 的 %s[%d] 不是有限数（%v）", node, semantic, i, v)
+		}
+	}
+	return nil
+}
+
 func sortedSemantics(attrs map[string]int) []string {
 	return slices.Sorted(maps.Keys(attrs))
 }
@@ -266,7 +286,7 @@ func computeBBox(pos []float32) BBox {
 	return bb
 }
 
-// crossCheck 把解析结果与清单记录逐节点对账。
+// crossCheck 把解析结果与清单记录逐节点对账（按节点名排序，报错顺序确定）。
 func crossCheck(glb *GLB, rec FileRef) error {
 	byNode := make(map[string]NodeRecord, len(rec.Nodes))
 	for _, nr := range rec.Nodes {
@@ -275,13 +295,13 @@ func crossCheck(glb *GLB, rec FileRef) error {
 		}
 		byNode[nr.Part.Node] = nr
 	}
-	for name, mesh := range glb.Nodes {
+	for _, name := range slices.Sorted(maps.Keys(glb.Nodes)) {
 		nr, ok := byNode[name]
 		if !ok {
 			return loaderr.Errorf(rec.Field, fixSync,
 				"GLB 有清单没有的节点 %q", name)
 		}
-		if err := crossCheckMesh(mesh, nr); err != nil {
+		if err := crossCheckMesh(glb.Nodes[name], nr); err != nil {
 			return err
 		}
 	}
@@ -308,7 +328,8 @@ func crossCheckMesh(mesh *Mesh, nr NodeRecord) error {
 		return loaderr.Errorf(nr.Field, fixSync,
 			"三角面数 %d 与清单 %d 不符", mesh.Triangles, part.Triangles)
 	}
-	for semantic, want := range part.Attributes {
+	for _, semantic := range slices.Sorted(maps.Keys(part.Attributes)) {
+		want := part.Attributes[semantic]
 		got, ok := mesh.Attributes[semantic]
 		if !ok {
 			return loaderr.Errorf(nr.Field, fixSync,
@@ -319,7 +340,7 @@ func crossCheckMesh(mesh *Mesh, nr NodeRecord) error {
 				"属性 %s 类型 %s 与清单 %s 不符", semantic, got.Type, want)
 		}
 	}
-	for semantic := range mesh.Attributes {
+	for _, semantic := range slices.Sorted(maps.Keys(mesh.Attributes)) {
 		if _, ok := part.Attributes[semantic]; !ok {
 			return loaderr.Errorf(nr.Field, fixSync,
 				"GLB 有清单没有的属性 %s", semantic)

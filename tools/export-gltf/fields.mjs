@@ -16,6 +16,7 @@ export async function bakeFields({ load, baker, header }) {
       stages[stage] = writeModel(baker, `field.${id}.${stage}.glb`, parts)
     }
     const crop = Object.keys(FIELD_OF_CROP).find((key) => FIELD_OF_CROP[key] === id)
+    if (crop === undefined) throw new Error(`[bake] FIELD_OF_CROP 里没有田 ${id}（crop 会静默丢键）`)
     fields[id] = { crop, stages }
     console.log(`[bake] 田地 ${id.padEnd(13)} ${CROP_STAGES.join(' / ')}`)
   }

@@ -140,6 +140,12 @@ func TestModelsCorpus(t *testing.T) {
 	if t.Failed() {
 		t.FailNow()
 	}
+	// 语料基线（有意变动资产时同步更新，防止悄悄缩水）：
+	// 99 条记录 = 90 个 GLB 文件（building.foundation.glb 等被多条记录共享）。
+	if len(files) != 99 || totalNodes != 205 || totalTris != 121683 {
+		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 99/205/121683）",
+			len(files), totalNodes, totalTris)
+	}
 	t.Logf("全语料通过：%d 份 GLB / %d 节点 / %d 三角面，逐项对账一致",
 		len(files), totalNodes, totalTris)
 }
@@ -159,6 +165,9 @@ func TestGLBErrorDiagnostics(t *testing.T) {
 	if target == nil {
 		t.Fatal("找不到 base-camp finished 记录")
 	}
+	// 期望字段路径与实现同样经 loaderr.Path 构造（部件键带 . 等字符时两边同口径）。
+	bodyField := loaderr.Path("buildings", "base-camp", "stages", "finished", "parts", "body")
+	ghostField := loaderr.Path("buildings", "base-camp", "stages", "finished", "parts", "ghost")
 	data, err := os.ReadFile(filepath.Join(modelsDir, target.File))
 	if err != nil {
 		t.Fatal(err)
@@ -213,13 +222,59 @@ func TestGLBErrorDiagnostics(t *testing.T) {
 			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
 		}
 	}
-	check("坏顶点数", data, bad, target.Field+".parts.body", "顶点数")
+	check("坏顶点数", data, bad, bodyField, "顶点数")
 
 	// 缺节点（清单多记一个）。
 	bad = *target
 	bad.Nodes = append(append([]NodeRecord{}, target.Nodes...),
 		NodeRecord{Field: target.Field + ".parts.ghost", Part: MeshPart{Node: "ghost", Name: "ghost"}})
-	check("清单多记节点", data, bad, target.Field+".parts.ghost", "不在 GLB")
+	check("清单多记节点", data, bad, ghostField, "不在 GLB")
+
+	// 多出节点（清单少记一个）。
+	bad = *target
+	bad.Nodes = append([]NodeRecord{}, target.Nodes[:len(target.Nodes)-1]...)
+	check("清单少记节点", data, bad, target.Field, "有清单没有的节点")
+
+	// 清单节点名重复。
+	bad = *target
+	bad.Nodes = append(append([]NodeRecord{}, target.Nodes...), target.Nodes[0])
+	check("清单节点重复", data, bad, target.Nodes[0].Field, "重复")
+
+	// 网格名不符。
+	bad = *target
+	bad.Nodes = append([]NodeRecord{}, target.Nodes...)
+	for i, nr := range bad.Nodes {
+		if nr.Part.Node == "body" {
+			p := nr.Part
+			p.Name = "not-body"
+			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
+		}
+	}
+	check("坏网格名", data, bad, bodyField, "网格名")
+
+	// 三角面数不符。
+	bad = *target
+	bad.Nodes = append([]NodeRecord{}, target.Nodes...)
+	for i, nr := range bad.Nodes {
+		if nr.Part.Node == "body" {
+			p := nr.Part
+			p.Triangles = 1
+			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
+		}
+	}
+	check("坏三角面数", data, bad, bodyField, "三角面数")
+
+	// 属性类型不符。
+	bad = *target
+	bad.Nodes = append([]NodeRecord{}, target.Nodes...)
+	for i, nr := range bad.Nodes {
+		if nr.Part.Node == "body" {
+			p := nr.Part
+			p.Attributes = map[string]string{"POSITION": "VEC3", "COLOR_0": "VEC4", "_FLAGFLEX": "SCALAR"}
+			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
+		}
+	}
+	check("坏属性类型", data, bad, bodyField, "类型")
 
 	// 属性表不符（多记属性）。
 	bad = *target
@@ -231,7 +286,7 @@ func TestGLBErrorDiagnostics(t *testing.T) {
 			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
 		}
 	}
-	check("清单多记属性", data, bad, target.Field+".parts.body", "缺属性")
+	check("清单多记属性", data, bad, bodyField, "缺属性")
 
 	// 包围盒不符。
 	bad = *target
@@ -243,5 +298,5 @@ func TestGLBErrorDiagnostics(t *testing.T) {
 			bad.Nodes[i] = NodeRecord{Field: nr.Field, Part: p}
 		}
 	}
-	check("坏包围盒", data, bad, target.Field+".parts.body", "包围盒")
+	check("坏包围盒", data, bad, bodyField, "包围盒")
 }

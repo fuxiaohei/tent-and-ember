@@ -66,6 +66,7 @@ type NodeRecord struct {
 }
 
 // FileRef 指向清单里的一份 GLB 记录，是 LoadGLB 的对账依据。
+// Rec 指向 Files() 遍历产生的副本（只读安全；回写不进清单）。
 type FileRef struct {
 	Field string       // 清单字段路径，如 buildings.base-camp.stages.finished
 	File  string       // models/ 下的文件名
@@ -485,7 +486,7 @@ func LoadModels(cx *core.Scope, done func(*Models, error)) {
 }
 
 // DecodeModels 严格解码四份模型清单字节（测试与非异步路径用）。
-// paths 与 data 以 building/field/nature/villager.json 的顺序给出；
+// paths 与 data 以 building/field/nature/villager.json 的顺序同槽给出；
 // 错误是 *loaderr.Error，File 为对应清单路径。
 func DecodeModels(paths [4]string, data [4][]byte) (*Models, error) {
 	m := &Models{}

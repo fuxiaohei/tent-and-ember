@@ -30,10 +30,11 @@ func readError(path string, err error) error {
 }
 
 // LoadJSON 经 core.Scope.ReadAsset 装载 resources/ 下的 JSON 资产并严格解码到 v。
+// path 是 resources/ 下的相对路径（报错定位用；ReadAsset 只收 asset: URL，这里补 scheme）。
 // 错误都是 *loaderr.Error（loaderr.As 可取）：读取失败带文件名，解码失败带行列。
-// done 恰好被调用一次。
+// done 调用恰好一次（scope 销毁后框架丢弃结果时为零次）。
 func LoadJSON(cx *core.Scope, path string, v any, done func(err error)) {
-	cx.ReadAsset(path, func(data []byte, err error) {
+	cx.ReadAsset("asset:"+path, func(data []byte, err error) {
 		if err != nil {
 			done(readError(path, err))
 			return

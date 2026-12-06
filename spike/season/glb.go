@@ -2,7 +2,8 @@ package main
 
 // 最小 GLB 读器：只认 P3 烘焙约定的那一套（glTF 2.0、非索引三角形汤、float32 非归一化、
 // 一个 accessor 一个 bufferView、无材质无压缩），够 spike 把树套件读回来。
-// 正式的加载器（校验 / 包围盒 / 三角面统计 / 可诊断错误）是 P3.5 的 `internal/assets`，不在这里抢活。
+// ⚠️ 勿复用到 P4：正式加载器是 P3.5 的 `internal/assets`（清单对账 + 可诊断错误）；
+// 这里只是 spike 专用，结构索引只做下标检查、不做对账。
 
 import (
 	"encoding/binary"
@@ -88,6 +89,9 @@ func readGlb(path string) (map[string]*glbNode, error) {
 		if node.Mesh == nil {
 			continue
 		}
+		if *node.Mesh < 0 || *node.Mesh >= len(doc.Meshes) {
+			return nil, fmt.Errorf("%s: 节点 %s 的 mesh %d 越界", path, node.Name, *node.Mesh)
+		}
 		mesh := doc.Meshes[*node.Mesh]
 		if len(mesh.Primitives) != 1 {
 			return nil, fmt.Errorf("%s: 节点 %s 有 %d 个图元（烘焙约定是 1）", path, node.Name, len(mesh.Primitives))
@@ -99,6 +103,9 @@ func readGlb(path string) (map[string]*glbNode, error) {
 		attributes := make(map[string][]float32, len(primitive.Attributes))
 		vertices := 0
 		for semantic, index := range primitive.Attributes {
+			if index < 0 || index >= len(doc.Accessors) {
+				return nil, fmt.Errorf("%s: %s 的 accessor %d 越界", path, semantic, index)
+			}
 			accessor := doc.Accessors[index]
 			itemSize, ok := glbItemSize[accessor.Type]
 			if !ok {
@@ -106,6 +113,9 @@ func readGlb(path string) (map[string]*glbNode, error) {
 			}
 			if accessor.ComponentType != glbComponentFloat || accessor.Normalized {
 				return nil, fmt.Errorf("%s: %s 不是 float32 非归一化", path, semantic)
+			}
+			if accessor.BufferView < 0 || accessor.BufferView >= len(doc.BufferViews) {
+				return nil, fmt.Errorf("%s: %s 的 bufferView %d 越界", path, semantic, accessor.BufferView)
 			}
 			view := doc.BufferViews[accessor.BufferView]
 			if view.ByteStride != 0 {

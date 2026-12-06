@@ -45,6 +45,7 @@ export function partOf(node, name, attributes, label = node) {
   const position = attributes.find((one) => one.semantic === 'POSITION')
   if (position === undefined) throw new Error(`[bake] ${label}: 没有 POSITION`)
   const vertices = position.array.length / position.itemSize
+  if (vertices === 0) throw new Error(`[bake] ${label}: 0 顶点空几何（空几何不写节点）`)
   if (vertices % 3 !== 0) throw new Error(`[bake] ${label}: ${vertices} 个顶点不是 3 的倍数（三角形汤）`)
   for (const { semantic, itemSize, array } of attributes) {
     if (array.length / itemSize !== vertices) throw new Error(`[bake] ${label}.${semantic}: 顶点数与 POSITION 不齐`)
@@ -71,11 +72,13 @@ export function partsOf(value, label) {
     const entry = parts[key]
     if (entry === undefined || entry === null) continue
     const geometry = key === 'smoke' ? entry.geometry : entry
-    const part = describeGeometry(key, geometry, label)
-    if (part.vertices === 0) {
+    const position = geometry.attributes.position
+    if (position.array.length / position.itemSize === 0) {
+      // 空几何不写节点（glTF 不允许 0 顶点 accessor）；跳过要在 describeGeometry 之前
       console.log(`[bake] ${label}.${key}: 空几何，跳过`)
       continue
     }
+    const part = describeGeometry(key, geometry, label)
     if (key === 'flame') {
       if (parts.flameAt === undefined) throw new Error(`[bake] ${label}: 有 flame 却没有 flameAt`)
       part.at = parts.flameAt

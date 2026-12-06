@@ -9,9 +9,9 @@ import { describeGeometry, partMeta, partsMeta, partsOf, writeModel } from './ba
  * 节点名不带点号：three 的 GLTFLoader 会把 `.` sanitize 掉（`flag.0` → `flag0`），
  * 节点名是 building.json 与 GLB 之间的契约，不能指望加载器原样保留。
  */
-function flagsOf(finished) {
+function flagsOf(finished, label) {
   return (finished.flags ?? []).map((flag, index) => ({
-    ...describeGeometry(`flag-${index}`, flag.geometry, 'flag'),
+    ...describeGeometry(`flag-${index}`, flag.geometry, `${label}.flag-${index}`),
     anchor: flag.anchor,
     yaw: flag.yaw,
   }))
@@ -36,7 +36,7 @@ export async function bakeBuildings({ load, baker, header }) {
     }
     const finished = model.finished()
     const finishedParts = partsOf(finished, `${id}.finished`)
-    const flags = flagsOf(finished)
+    const flags = flagsOf(finished, id)
     // 旗在 GLB 里是节点，在索引里只归 `flags`（带 anchor / yaw），不进 `parts`
     stages.finished = baker.write(`building.${id}.finished.glb`, [...finishedParts, ...flags], {
       parts: partsMeta(finishedParts),
@@ -44,10 +44,11 @@ export async function bakeBuildings({ load, baker, header }) {
       trees: finished.trees ?? [],
     })
     buildings[id] = { tiles: model.tiles ?? [{ col: 0, row: 0 }], stages }
-    const triangles = Object.values(stages).reduce(
-      (sum, stage) => sum + Object.values(stage.parts).reduce((partSum, part) => partSum + part.triangles, 0),
-      0,
-    )
+    const triangles =
+      Object.values(stages).reduce(
+        (sum, stage) => sum + Object.values(stage.parts).reduce((partSum, part) => partSum + part.triangles, 0),
+        0,
+      ) + flags.reduce((sum, part) => sum + part.triangles, 0)
     console.log(
       `[bake] 建筑 ${id.padEnd(13)} ${Object.keys(stages).join(' / ')} · ${triangles} 三角形 · ` +
         `${flags.length} 旗 · ${stages.finished.trees.length} 树`,

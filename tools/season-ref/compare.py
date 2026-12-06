@@ -37,10 +37,12 @@ def blur(arr: np.ndarray) -> np.ndarray:
 
 def flat_mask(arr: np.ndarray) -> np.ndarray:
     """3×3 邻域内各通道极差 ≤ 1 的像素：平坦区域（地面 / 树身内部），边缘像素不算。"""
+    # 边缘用复制填充（不用 np.roll：环绕会把对面边缘的噪声卷进来）
+    padded = np.pad(arr, ((1, 1), (1, 1), (0, 0)), mode="edge")
     low, high = arr.copy(), arr.copy()
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            shifted = np.roll(np.roll(arr, dy, axis=0), dx, axis=1)
+    for dy in (0, 1, 2):
+        for dx in (0, 1, 2):
+            shifted = padded[dy:dy + arr.shape[0], dx:dx + arr.shape[1]]
             low = np.minimum(low, shifted)
             high = np.maximum(high, shifted)
     return (high - low).max(axis=2) <= 1
@@ -59,11 +61,15 @@ def fit(go: np.ndarray, ts: np.ndarray) -> tuple[np.ndarray, str]:
         raw = go
         go = raw.reshape(ts.shape[0], 2, ts.shape[1], 2, 3).mean(axis=(1, 3)).round().astype(np.int16)
         h, w = ts.shape[:2]
+        patched = 0
         for y0, y1, ry in ((0, CORNER, 0), (h - CORNER, h, raw.shape[0] - 1)):
             for x0, x1, rx in ((0, CORNER, 0), (w - CORNER, w, raw.shape[1] - 1)):
                 if raw[ry, rx].sum() < 24 and ts[y0 if y0 == 0 else h - 1, x0 if x0 == 0 else w - 1].sum() > 600:
                     go[y0:y1, x0:x1] = ts[y0:y1, x0:x1]
+                    patched += (y1 - y0) * (x1 - x0)
         note = "（2× 缩回，边缘相当于 4x SSAA）"
+        if patched:
+            note += f"（圆角补丁 {patched}px 用 TS 像素替换，只缩不放差异）"
     return go, note
 
 
@@ -73,7 +79,7 @@ def stats(a: np.ndarray, b: np.ndarray, mask: np.ndarray | None = None) -> dict:
         diff = diff[mask]
     if diff.size == 0:
         return {"over": 0.0, "mean": 0.0, "max": 0, "share": 0.0}
-    worst = diff.max(axis=2) if diff.ndim == 3 else diff
+    worst = diff.max(axis=2) if diff.ndim == 3 else diff.max(axis=1)  # 掩膜展平后仍是逐像素
     return {
         "over": float((worst > THRESHOLD).mean()),
         "mean": float(diff.mean()),

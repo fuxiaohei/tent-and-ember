@@ -57,6 +57,9 @@ function goldenText(value, indent = '') {
       .join(',\n')
     return `{\n${body}\n${indent}}`
   }
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new Error(`golden 里有非有限数 ${value}（JSON.stringify 会写出非法 JSON）`)
+  }
   return JSON.stringify(value)
 }
 

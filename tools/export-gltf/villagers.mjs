@@ -66,8 +66,9 @@ function bakePiece(style, build, bone, options, label) {
   for (const entry of SLOTS) {
     const palette = entry.palette(style, reference)
     if (palette.length < 2) continue
-    const probeIndex = palette.length - 1
-    if (probeIndex === reference[entry.field]) continue
+    // 探测下标必须与参考不同，否则探不出差异（原来相等时 skip 会漏槽位）
+    let probeIndex = palette.length - 1
+    if (probeIndex === reference[entry.field]) probeIndex = 0
     const probed = partOfBone(build(recipeOf(options, { [entry.field]: probeIndex })))
     const probePosition = probed.geometry.getAttribute('position').array
     const probeColor = probed.geometry.getAttribute('color').array

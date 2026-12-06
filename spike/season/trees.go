@@ -6,7 +6,10 @@ package main
 // 假光照按三角形法线各算一次明暗，取「实例 ÷ 套件」的比值乘到烘好的四季色上
 // （`kit/light.ts` 的颜色是 base × shade × gain × (warm, 1, cool)，全是乘法，所以比值与季节无关）。
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // treeBatch 是一批树合成出来的几何。
 type treeBatch struct {
@@ -38,7 +41,8 @@ func buildTreeBatch(a *assets, items []treeItem) *treeBatch {
 		}
 		kit, ok := a.kits[[2]int{item.Variant, tone}]
 		if !ok {
-			continue
+			// 缺套件 = 装配数据错配：静默跳过会让画面「缺树」且无痕，这里 fail fast。
+			panic(fmt.Sprintf("spike/season: 没有树套件 variant=%d tone=%d", item.Variant, tone))
 		}
 		cos, sin := math.Cos(item.Yaw), math.Sin(item.Yaw)
 		count := len(kit.model) / 3

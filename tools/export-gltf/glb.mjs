@@ -42,6 +42,11 @@ export function boundsOf(array, itemSize) {
  */
 export function writeGlb(sceneName, parts) {
   if (parts.length === 0) throw new Error(`[glb] ${sceneName}: 没有部件可写`)
+  for (const part of parts) {
+    for (const { semantic, itemSize, array } of part.attributes) {
+      if (array.length / itemSize < 1) throw new Error(`[glb] ${sceneName}.${part.node}.${semantic}: 空 accessor（count 0）`)
+    }
+  }
   const chunks = []
   const bufferViews = []
   const accessors = []

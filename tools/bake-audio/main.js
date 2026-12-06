@@ -382,23 +382,28 @@ const probeNotes = []
 
 /**
  * ?probe=1：机制验证——conga（pitchDrop 频率滑音）在不同「渲染量子相位」下的渲染。
- * A/B/C 同相位（帧号 ≡ 同值 mod 128）相隔 101s/202s：若差 ≈0 → 与绝对时间无关；
- * B/D/E/F 错相位（+1/+16/+64 帧）：若差显著 → 依赖 128 帧量子网格相位。
+ * A–F 同相位远距系列（δ 全是 128 的倍数 → 帧号 mod 128 相同）：差 ≈0 → 与绝对时间无关；
+ * G/H/I 与 B 同类远距但帧号 mod 128 偏 +64/+16/+1：差显著 → 依赖 128 帧渲染块的
+ * ZOH 网格相位（实证值见 ADR-005 §4：−21.9/−31.8/−55.7dBFS）。
  */
 async function runProbe() {
   const sr = SR
   const q = 128
   const f0 = 1000000
   const marks = {
-    // 标记之间隔 ≥4s 不重叠；δ 逐级减半测量子网格真值（同 mod G → 逐位相同）
+    // 标记之间隔 ≥4s 不重叠；δ 逐级减半测量子网格真值（同 mod 128 → 逐位相同）
     A: f0,
     B: f0 + 2048000 + 2048,
     C: f0 + 2 * 2048000 + 1024,
     D: f0 + 3 * 2048000 + 512,
     E: f0 + 4 * 2048000 + 256,
     F: f0 + 5 * 2048000 + 128,
+    // 错相位对照：远距 + 帧号 mod 128 偏 +64/+16/+1
+    G: f0 + 6 * 2048000 + 2048 + 64,
+    H: f0 + 7 * 2048000 + 2048 + 16,
+    I: f0 + 8 * 2048000 + 2048 + 1,
   }
-  const ctx = new OfflineAudioContext(2, marks.F + 4 * sr, sr)
+  const ctx = new OfflineAudioContext(2, marks.I + 4 * sr, sr)
   const { dry, wet } = musicGraph(ctx, 1.8)
   for (const frame of Object.values(marks)) {
     scheduleNote(ctx, dry, wet, 'conga', 0, frame / sr, 60 / 92 / 4, 0.34)
@@ -420,11 +425,14 @@ async function runProbe() {
     return [label, { maxAbs, rms: Math.sqrt(sum / (2 * a[0].length)) }]
   }
   const report = Object.fromEntries([
-    cmp('δ=2048', marks.A, marks.B),
-    cmp('δ=1024', marks.A, marks.C),
-    cmp('δ=512', marks.A, marks.D),
-    cmp('δ=256', marks.A, marks.E),
-    cmp('δ=128', marks.A, marks.F),
+    cmp('δ=2048 同相位', marks.A, marks.B),
+    cmp('δ=1024 同相位', marks.A, marks.C),
+    cmp('δ=512 同相位', marks.A, marks.D),
+    cmp('δ=256 同相位', marks.A, marks.E),
+    cmp('δ=128 同相位', marks.A, marks.F),
+    cmp('+64 帧错相位', marks.B, marks.G),
+    cmp('+16 帧错相位', marks.B, marks.H),
+    cmp('+1 帧错相位', marks.B, marks.I),
   ])
   state.sounds.push({ probe: report })
   return report
@@ -436,9 +444,9 @@ try {
     state.done = true
   } else {
     const only = new URLSearchParams(location.search).get('only')
-  const wanted = only === null ? null : new Set(only.split(','))
-  for (const job of jobs) {
-    if (wanted !== null && !wanted.has(job.name)) continue
+    const wanted = only === null ? null : new Set(only.split(','))
+    for (const job of jobs) {
+      if (wanted !== null && !wanted.has(job.name)) continue
     state.progress = job.name
     console.log(`[bake] 渲染 ${job.name} …`)
     const { channels, levels: lv, seam, score } = await job.run()
