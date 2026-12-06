@@ -251,8 +251,10 @@ export interface GameDriver {
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样。换格 / 收起会把选中的人一起收掉 */
   select(coord: TileCoord | null): void
-  /** 点选一个人；同一个人再点、或点 `null` 都是收起。不收格（地块卡开着就地展开） */
+  /** 场景点人：换成独立人物卡（收掉格）；同一个人再点、或点 `null` 都是收起 */
   selectVillager(id: number | null): void
+  /** 在地块卡里点人：人物块就地展开，格卡不动；再点 / `null` 收起 */
+  focusVillager(id: number | null): void
 }
 
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
@@ -527,16 +529,27 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           villager.workplace?.building ?? '',
         ].join('|')
 
-  const selectVillager = (id: number | null): void => {
+  /** 选人状态落定：两处入口共用，`keepTile` 决定收不收格 */
+  const applyVillager = (id: number | null, keepTile: boolean): void => {
     const current = world.input.selectVillager ?? null
     const next = id === current ? null : id
     if (next === current) return
     world.input.selectVillager = next
+    // 换成独立人物卡：把格收掉（收人 / 就地展开不动格）
+    if (!keepTile && next !== null && selected !== null) {
+      selected = null
+      shownSignature = null
+      scene?.setSelected(null)
+      emit({ type: 'tile-selected', tile: null, changed: true })
+    }
     const villager = world.view().selectedVillager
     shownVillagerSignature = villagerSignature(villager)
     scene?.setSelectedVillager(next)
     emit({ type: 'villager-selected', villager, changed: true })
   }
+
+  const selectVillager = (id: number | null): void => applyVillager(id, false)
+  const focusVillager = (id: number | null): void => applyVillager(id, true)
 
   const setCameraMode = (mode: CameraMode): void => {
     cameraMode = mode
@@ -821,5 +834,6 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     resetView: () => scene?.resetView(),
     select,
     selectVillager,
+    focusVillager,
   }
 }

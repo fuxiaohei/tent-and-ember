@@ -761,9 +761,9 @@ export function HomeView(props: HomeViewProps) {
         setOpenDock(null)
         return
       }
-      // 名片开着时 Esc 收起
+      // 人物卡 / 人物块开着时 Esc 收人（不动格）
       if (event.key === 'Escape' && villager() !== null && !loadOpen()) {
-        driver?.selectVillager(null)
+        driver?.focusVillager(null)
         return
       }
       // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
@@ -1027,7 +1027,7 @@ export function HomeView(props: HomeViewProps) {
               resources={info().resources}
               residents={residents()}
               workers={workers()}
-              onPickVillager={(id) => driver?.selectVillager(id)}
+              onPickVillager={(id) => driver?.focusVillager(id)}
               onShowTile={(coord) => driver?.select(coord)}
               focus={villager()}
               job={info().job}

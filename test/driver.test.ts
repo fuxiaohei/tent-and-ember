@@ -592,7 +592,7 @@ describe('游戏驱动层', () => {
     })
   })
 
-  it('选人不收格、选格收人：格圈与人圈各自独立', async () => {
+  it('场景点人收格换独立卡、卡内点人就地展开；换格收人', async () => {
     // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈
     const ring: { tile: unknown; villager: number | null } = { tile: null, villager: null }
     const noop = (): void => {}
@@ -634,14 +634,21 @@ describe('游戏驱动层', () => {
     expect(b).toBeDefined()
 
     driver.select(a!)
-    driver.selectVillager(2)
-    // 选人格不收格：格圈还在，人圈另起一圈
+    driver.focusVillager(2)
+    // 卡内点人：格圈人圈并存
     expect(ring).toMatchObject({ tile: a, villager: 2 })
-    // 同一个人再点收起，格不动
-    driver.selectVillager(2)
+    // Esc 收人不动格
+    driver.focusVillager(null)
     expect(ring).toMatchObject({ tile: a, villager: null })
-    // 换格把人一起收掉
+    // 场景点人：收格换独立卡
     driver.selectVillager(3)
+    expect(ring).toMatchObject({ tile: null, villager: 3 })
+    // 同一个人再点收起
+    driver.selectVillager(3)
+    expect(ring).toMatchObject({ villager: null })
+    // 换格把人一起收掉
+    driver.select(a!)
+    driver.focusVillager(4)
     driver.select(b!)
     expect(ring).toMatchObject({ tile: b, villager: null })
     driver.dispose()
