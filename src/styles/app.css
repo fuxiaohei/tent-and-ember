@@ -1018,7 +1018,7 @@ button {
   border-right: none;
 }
 
-/* AGE II 的药丸从 Town 起头：Town 圆左角，后面的 Build / Trade 依次接上 */
+/* 有 Town 时药丸从 Town 起头：Town 圆左角，后面的 Build / Trade 依次接上 */
 .home_town-block > .home_build-toolbar {
   border-radius: 12px 0 0 12px;
   border-right: none;
@@ -1029,7 +1029,7 @@ button {
   border-radius: 0 12px 12px 0;
 }
 
-/* AGE II 的 Build 是中段：方角、往左叠一像素接上 Town；放置中的取消钮也是中段 */
+/* 有 Town 时 Build 是中段：方角、往左叠一像素接上 Town；放置中的取消钮也是中段 */
 .home_bottom-split .home_build-row > .home_build-toolbar:first-child {
   margin-left: -1px;
   border-radius: 0;
@@ -1037,6 +1037,12 @@ button {
 
 .home_bottom-split .home_build-row > .home_build-cancel {
   border-radius: 0;
+}
+
+/* 有 Town 没 Trade（AGE I）：Build 是最后一段，圆右角；放置中取消钮同理 */
+.home_bottom-split:not(.home_bottom-trade) .home_build-row > .home_build-toolbar:last-child {
+  margin-left: -1px;
+  border-radius: 0 12px 12px 0;
 }
 
 /* Trade 是最后一段 */

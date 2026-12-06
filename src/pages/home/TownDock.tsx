@@ -1,7 +1,7 @@
 /**
- * Town 按钮与面板：AGE II 才出现（Build 左侧），点开是小 town 管理面板 ——
+ * Town 按钮与面板：营地一建成就有（Build 左侧），点开是小 town 管理面板 ——
  * 两块：只吃勾选的口粮（至少留一种）+ 每天的消耗预估。与 Build 菜单、Trade Dock 互斥，
- * 同一时刻只开一个（状态归 `HomeView`）。
+ * 同一时刻只开一个（状态归 `HomeView`）。熏鱼那一行与折算说明 AGE II 才出现。
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
 import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
@@ -21,6 +21,8 @@ export interface TownDockProps {
   readonly stock: ResourceStock
   /** 每天 / 过冬的消耗预估 */
   readonly town: TownView
+  /** AGE II 才列熏鱼那一行与折算说明 */
+  readonly age: number
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
@@ -40,9 +42,14 @@ export function TownDock(props: TownDockProps) {
     onCleanup(() => document.removeEventListener('keydown', escape))
   })
 
+  /** 面板里列哪几种口粮：AGE I 只有食物 / 鱼 */
+  const rows = (): readonly MealKind[] =>
+    MEAL_KINDS.filter((kind) => kind !== 'smoked-fish' || props.age >= 2)
+
   const on = (kind: MealKind): boolean => props.choices.includes(kind)
-  /** 已勾且只剩这一种：不许再关 */
-  const locked = (kind: MealKind): boolean => on(kind) && props.choices.length === 1
+  /** 已勾且面板里只剩这一种：不许再关（至少留一种按列出来的几种算） */
+  const locked = (kind: MealKind): boolean =>
+    on(kind) && rows().filter((each) => on(each)).length === 1
 
   /** 三行两列：口粮在 `meals` 里，木石同字段名 */
   const amountOf = (row: (typeof CONSUMPTION_ROWS)[number], column: 'daily' | 'winter'): number =>
@@ -58,7 +65,7 @@ export function TownDock(props: TownDockProps) {
               <span class="home_town-label">{strings.town.food.label}</span>
             </div>
             <div class="home_town-foods" role="group" aria-label={strings.town.food.label}>
-              <For each={MEAL_KINDS}>
+              <For each={rows()}>
                 {(kind) => (
                   <button
                     type="button"
@@ -93,7 +100,11 @@ export function TownDock(props: TownDockProps) {
               </For>
             </div>
             <span class="home_town-hint">{strings.town.food.hint}</span>
-            <span class="home_town-value">{strings.town.food.value(SMOKED_FISH_MEAL_VALUE)}</span>
+            <Show when={props.age >= 2}>
+              <span class="home_town-value">
+                {strings.town.food.value(SMOKED_FISH_MEAL_VALUE)}
+              </span>
+            </Show>
             <div
               class="home_town-consumption"
               role="table"

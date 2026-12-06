@@ -947,12 +947,16 @@ export function HomeView(props: HomeViewProps) {
         />
         <div
           class="home_bottom"
-          classList={{ 'home_bottom-split': experience().age >= 2 }}
+          classList={{
+            'home_bottom-split': campBuilt(),
+            'home_bottom-trade': experience().age >= 2,
+          }}
         >
-          {/* AGE II 才出现的一档：小镇面板（口粮 + 消耗），Build 左侧 */}
-          <Show when={experience().age >= 2}>
+          {/* 有营地就有的一档：小镇面板（口粮 + 消耗），Build 左侧 */}
+          <Show when={campBuilt()}>
             <TownDock
               open={openDock() === 'town'}
+              age={experience().age}
               choices={mealChoices()}
               stock={stock()}
               town={town()}
