@@ -109,7 +109,7 @@ describe('经验规则', () => {
     expect(day.value).toBe(EXPERIENCE_MAX)
   })
 
-  it('上限跟着纪元与解锁项走：AGE I 不看解锁项恒 100；AGE II 从 20 起每项抬 20，四项到满格后不再涨', () => {
+  it('上限跟着纪元与解锁项走：AGE I 不看解锁项恒 100；AGE II 从 20 起每项抬 20，四项到满格后不再涨；升级归零、age 进一位', () => {
     expect([0, 4].map((unlocks) => experienceCapOf(1, unlocks))).toEqual([
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
@@ -124,6 +124,11 @@ describe('经验规则', () => {
     ])
     const upgraded = upgradeExperience({ ...seeded(EXPERIENCE_MAX), age: 1 })
     expect(upgraded).toMatchObject({ value: 0, age: 2 })
+    // 纪元不设终点：从 AGE II 再升一级就进下一个纪元
+    expect(upgradeExperience({ ...seeded(EXPERIENCE_AGE2_MAX), age: 2 })).toMatchObject({
+      value: 0,
+      age: 3,
+    })
     // AGE II 什么都没解锁时封在 20
     expect(addExperience({ ...seeded(0), age: 2 }, 30, experienceCapOf(2, 0)).value).toBe(
       EXPERIENCE_AGE2_MAX,
