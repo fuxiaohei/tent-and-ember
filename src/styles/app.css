@@ -83,6 +83,11 @@ button {
   user-select: none;
 }
 
+/* 栏里的语种列表往下开，紧挨着的资源栏要让它压过来 */
+.home_time:has(.dropdown-list) {
+  z-index: calc(var(--z-hud) + 1);
+}
+
 /* 开头的地图名字 */
 .home_time-name {
   color: #3f3f46;
@@ -475,6 +480,23 @@ button {
 .dropdown-up .dropdown-list {
   top: auto;
   bottom: calc(100% + 8px);
+}
+
+/* 紧凑态（时间栏）：按钮只放图标与箭头，观感同保存 / 读取两颗小按钮 */
+.dropdown-compact .dropdown-toggle {
+  width: 32px;
+  height: 26px;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  color: #71717a;
+}
+
+.dropdown-compact .dropdown-toggle:hover,
+.dropdown-compact .dropdown-toggle[aria-expanded='true'] {
+  border-color: transparent;
+  background: #f4f4f5;
+  color: #3f3f46;
 }
 
 /* 地块卡里的作物下拉：跟别的读值一个颜色 */
@@ -1255,6 +1277,37 @@ button {
   box-shadow:
     0 1px 0 #44663d,
     0 0 0 3px rgba(74, 112, 67, 0.3);
+}
+
+/* 左栏的语种下拉：与上面两张卡同宽同圆角，字轻一档；箭头靠右 */
+.start_lang {
+  width: 100%;
+}
+
+.start_lang .dropdown-toggle {
+  width: 100%;
+  height: 52px;
+  padding: 0 18px;
+  border-color: #d4d4d8;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #3f3f46;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.start_lang .dropdown-caret {
+  margin-left: auto;
+}
+
+.start_lang .dropdown-toggle:hover,
+.start_lang .dropdown-toggle[aria-expanded='true'] {
+  border-color: #a1a1aa;
+  background: #ffffff;
+}
+
+.start_lang .dropdown-list {
+  min-width: 100%;
 }
 
 .start_main {

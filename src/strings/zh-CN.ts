@@ -1,0 +1,471 @@
+/**
+ * 简体中文字典：键与函数参数同 `en.ts` 一一对应（`satisfies Strings` 守着），漏一条类型检查就报。
+ *
+ * 口径：全角标点；句子里的数字 / 英文前后留一个空格，读数与单位贴着写（`第2/5天`）；
+ * toast 用冒号引出原因；地名、人名、`AGE II`、`EXP` 不翻。
+ */
+import {
+  clockValue,
+  countValue,
+  fpsValue,
+  growthValue,
+  inventoryValue,
+  signedDelta,
+  triangleValue,
+  workersValue,
+  zoomValue,
+} from '@src/strings/format'
+import type { Strings } from '@src/strings/en'
+
+export const zhCN = {
+  /** 左下角视角工具栏 */
+  toolbar: {
+    label: '视角控制',
+    pan: '平移',
+    rotate: '旋转',
+    reset: '复位视角',
+    zoom: '缩放',
+    zoomHint: '缩放（滚轮，0.5×–3×）',
+    zoomValue,
+  },
+
+  /** 右上角调试栏 */
+  debug: {
+    label: '调试统计',
+    fps: 'FPS',
+    triangles: '三角形',
+    drawcall: '绘制调用',
+    fpsValue,
+    triangleValue,
+    countValue,
+  },
+
+  /** 季节下拉：素材页与首页调试栏共用 */
+  season: {
+    label: '季节',
+    name: { spring: '春', summer: '夏', autumn: '秋', winter: '冬' },
+  },
+
+  /** 右上角调试栏里的天气下拉 */
+  weather: {
+    label: '天气',
+    name: { sunny: '晴', cloudy: '多云', rain: '雨', snow: '雪' },
+  },
+
+  /** 左下角工具栏的建造按钮 */
+  build: {
+    label: '建造',
+    /** 建造卡第二行，同时是按钮的 tooltip */
+    start: '选一块空地开局',
+    /** 工地一个工人也没有：地基上方常驻的红色提示 */
+    stalled: '没有工人',
+    stalledAria: '这座建筑没有工人',
+    pausedAria: '生产已暂停',
+    /** 建造卡人口图标旁的数字读屏名 */
+    peopleAria: (count: number) => `可住 ${count} 人`,
+    workersAria: (count: number) => `${count} 个工人`,
+    /** 建造菜单里一项费用的读屏名，如 "木头 20" */
+    costAria: (name: string, amount: number) => `${name} ${amount}`,
+    /** 放置模式上方那条提示的前后两半 */
+    hint: '点击地块放置',
+    cancel: 'Esc 取消',
+    cancelTab: '取消',
+    menu: {
+      label: '建造菜单',
+      tab: { gathering: '采集', home: '居住', business: '商业' },
+      blurb: {
+        'lumber-camp': '木材与原木',
+        sawmill: '木板与锯末',
+        quarry: '石料与碎石',
+        fishery: '鲜鱼与渔网',
+        warehouse: '木箱与木桶',
+        market: '买卖与金币',
+        smokehouse: '柴火与熏鱼',
+        plantation: '莓果与幼苗',
+        residence: '多几顶帐篷住人',
+      },
+    },
+    /** 工地头顶进度环的读屏名 */
+    building: '建造中',
+    upgrade: '升级',
+    upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
+      `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food}`,
+    upgradeLumber: '升级为林场',
+    /** 升级按钮下方的缺项提示 */
+    upgradeNeed: {
+      'not-finished': '营地还没建好',
+      lumberNotFinished: '伐木场还没建好',
+      experience: (exp: number) => `需要 ${exp} EXP`,
+      'no-annex': '营地旁边要有一个空格',
+      lumberNoAnnex: '伐木场旁边要有一个空格',
+      resource: (amount: number, name: string) => `需要 ${amount} ${name}`,
+    },
+    /** 不能落地的原因 */
+    blocked: {
+      outside: '出了岛',
+      water: '有水挡着',
+      trees: '有树挡着',
+      stones: '有石头挡着',
+      occupied: '已经被占用',
+      adjacent: '离别的建筑太近',
+      'no-trees': '旁边要有树',
+      'no-stones': '旁边要有石头',
+      'not-lake': '要建在湖上',
+      'no-shore': '要挨着岸',
+      'no-lumber-camp': '旁边要有伐木场',
+      'market-only': '市场只能有一座',
+      unreachable: '从营地走不过去',
+      resources: '资源不够',
+      field: '有浆果田挡着',
+      'no-fields': '没有空地放浆果田',
+      'upgrade-only': '只能用来升级营地',
+    },
+  },
+
+  /** 左上角时间栏：地图名字 + 时钟 + 日历 + 倍率 */
+  timeline: {
+    label: '时间控制',
+    mapName: '地图名',
+    mapNameAria: (value: string) => `地图名 ${value}`,
+    clock: '游戏时间 —— 1 秒 = 10 分钟',
+    clockAria: (value: string) => `游戏时间 ${value}`,
+    clockValue,
+    calendar: '日历',
+    calendarAria: (value: string) => `日历 ${value}`,
+    /** 如 "冬 第2/5天 · 第20年" */
+    calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
+      `${season} 第${day}/${daysPerSeason}天 · 第${year}年`,
+    musicOn: '音乐：开',
+    musicOff: '音乐：关',
+    soundOn: '音效：开',
+    soundOff: '音效：关',
+    pause: '暂停（空格）',
+    resume: '继续（空格）',
+    speed: (value: number) => `速度 ${value}×`,
+  },
+
+  /** 时间栏下面的资源栏：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 */
+  resources: {
+    label: '资源',
+    name: {
+      wood: '木头',
+      stone: '石头',
+      food: '食物',
+      fish: '鱼',
+      plank: '木板',
+      'smoked-fish': '熏鱼',
+      coin: '金币',
+    },
+    trend: { up: '上升', down: '下降', flat: '持平' },
+    /** 如 "木头 1.20K，持平" */
+    itemAria: (name: string, value: string, trend: string) => `${name} ${value}，${trend}`,
+  },
+
+  /** 调试栏上方的人口栏：经验 / 人口 / 工作 */
+  population: {
+    group: '小镇状态',
+    name: { people: '人口', jobs: '岗位' },
+    peopleAria: (value: string) => `人口 ${value}`,
+    jobsAria: (working: string, jobs: string) => `岗位 ${working} / ${jobs}`,
+  },
+
+  /** 人口栏最左的经验段 */
+  experience: {
+    label: '经验',
+    /** AGE II 的条旁标签 */
+    age2: 'AGE II',
+    /** tooltip 读数，如 "20 / 40 · 上限 100" */
+    hint: (value: string, cap: string, max: string) => `${value} / ${cap} · 上限 ${max}`,
+    aria: (value: string, cap: string, max: string) => `经验 ${value} / ${cap}，上限 ${max}`,
+    /** 变动 toast：六类各一句，带实际生效的变动量 */
+    toast: {
+      camp: (delta: number) => `经验 ${signedDelta(delta)}：放下营地`,
+      daily: (delta: number) => `经验 ${signedDelta(delta)}：平安度过一天`,
+      starve: (delta: number) => `经验 ${signedDelta(delta)}：断粮`,
+      upkeep: (delta: number) => `经验 ${signedDelta(delta)}：欠维护费`,
+      market: (delta: number) => `经验 ${signedDelta(delta)}：市场建成`,
+      tech: (delta: number) => `经验 ${signedDelta(delta)}：解锁科技`,
+    },
+  },
+
+  /** 人口消耗短缺提示 */
+  consumption: {
+    noFood: '没有食物',
+    noWood: '没有木头',
+    noFoodOrWood: '没有食物和木头',
+  },
+
+  /** Town 按钮与小镇面板：小镇吃什么 */
+  town: {
+    title: '小镇',
+    food: {
+      label: '食物',
+      hint: '小镇吃什么',
+      /** 熏鱼的口粮价值提示：份数由面板按数值表传入 */
+      value: (parts: number) => `1 条熏鱼按 ${parts} 份食物算`,
+      atLeastOne: '至少留一种食物',
+    },
+    consumption: {
+      label: '消耗',
+      day: '每天',
+      winter: (days: number) => `过冬 · ${days} 天`,
+      row: { food: '口粮', wood: '木头', stone: '石头' },
+    },
+  },
+
+  /** Trade 按钮与面板 */
+  trade: {
+    /** 商队驻扎在市场边：市场头顶常驻标记的读屏名 */
+    aria: '商队可以交易了',
+    title: '交易',
+    /** 锁着时点了给的提示 */
+    locked: {
+      noMarket: '先建一座市场',
+      noCaravan: '等商队来',
+    },
+    /** 每步换多少：`20 → 3` */
+    rate: (lot: number, price: number) => `${lot} → ${price}`,
+    add: '加一批',
+    remove: '减一批',
+    total: (coins: number) => `+${coins} 金币`,
+    tech: {
+      label: '科技',
+      soon: '敬请期待',
+      buy: '购买',
+      aria: '科技',
+      name: { 'tree-planting': '植树', corn: '玉米', tax: '税收' },
+      blurb: { 'tree-planting': '伐木场可以补种树' },
+      cornBlurb: (percent: number) => `种植园可以种玉米：每块田多产 ${percent}% 食物`,
+      taxBlurb: (people: number, coins: number) => `每 ${people} 人每天 ${coins} 金币`,
+      /** 读屏名：`购买 植树，花费 木头 100 + 金币 30` */
+      buyAria: (name: string, cost: string) => `购买 ${name}，花费 ${cost}`,
+    },
+  },
+
+  /** 右下角地块信息卡：坐标 + 地形 */
+  tile: {
+    /** 编号前缀：数值单独放大，所以前缀与数值分开 */
+    label: '格',
+    separator: ',',
+    resources: '资源',
+    resourceItem: (name: string, value: string) => `${name} ${value}`,
+    terrain: '地形',
+    terrainName: {
+      flat: '平地',
+      meadow: '草甸',
+      grass: '草地',
+      forest: '森林',
+      rocky: '岩地',
+      gravel: '碎石地',
+      lake: '湖泊',
+      deeplake: '深水湖',
+    },
+    /** 冬天冻住的湖面：地形值下面补一行淡蓝提示 */
+    frozen: '结冰',
+    building: '建筑',
+    caravan: '商队',
+    /** 商队在这一格的状态：白天来访 / 过夜 */
+    caravanValue: { resting: '来访', camped: '扎营' },
+    crop: '作物',
+    cropType: { berry: '浆果', corn: '玉米' },
+    cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
+    /** 这一格是补种的幼林：写明是年轻的树，右边给长到几成 */
+    youngTrees: '幼林',
+    growthValue,
+    workers: '工人',
+    noWorkers: '没有工人',
+    workersValue,
+    inventoryValue,
+    /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
+    storage: '库存',
+    storageValue: (total: string, capacity: string) => `${total}/${capacity}`,
+    storageAria: (name: string, value: string) => `${name}：${value}`,
+    /** 采集中的格子：状态行 */
+    status: '状态',
+    gathering: '采集中',
+    paused: '已暂停',
+    pause: '暂停',
+    resume: '继续',
+    /** 暂停 / 恢复按钮的读屏名，如 "暂停伐木场" */
+    pauseAria: (building: string, action: string) => `${action}${building}`,
+    /** 营地这一格住的人：头像 + 名字 */
+    residents: '住户',
+    /** 地面元素：密林 / 疏林 / 多石 / 少石 */
+    element: '地表',
+    elementName: {
+      'dense-forest': '密林',
+      'sparse-forest': '疏林',
+      'many-stones': '多石',
+      'few-stones': '少石',
+    },
+  },
+
+  /** 伐木场上交：到营地那一刻的气泡 */
+  cart: {
+    deliveredAria: (name: string, amount: number) => `送达 ${name} ${amount}`,
+  },
+
+  /** 伐木场采集：地块卡与场地头顶标记 */
+  harvest: {
+    fullAria: '库存已满',
+    /** 采集范围里没得采了：按原料给一句 */
+    noResource: { wood: '没有树', stone: '没有石头' },
+    depletedAria: '附近没有可采的资源了',
+    /** 「木头 +4」的读屏名 */
+    gatheredAria: (name: string, amount: number) => `${name} +${amount}`,
+  },
+
+  /** 素材页：地面元素样张 */
+  assets: {
+    /** 调试栏入口的 tooltip：点开的是另一个页面 */
+    open: '素材页 —— 在新标签页打开',
+    label: '素材页',
+    title: '素材',
+    back: '回到 Tiny Town',
+    gallery: '素材列表',
+    group: (name: string, count: number) => `${name}（${count}）`,
+    groups: { resources: '资源', buildings: '建筑', fields: '田地', villagers: '村民' },
+    icons: '图标',
+    iconGroups: { general: '一般', resources: '资源', buildings: '建筑', tech: '科技' },
+    iconSection: (group: string) => `图标 · ${group}`,
+    iconCount: (count: number) => `${count} 个图标`,
+    buildings: {
+      'base-camp': '营地',
+      'grand-camp': '大营地',
+      'lumber-camp': '伐木场',
+      'timber-camp': '林场',
+      sawmill: '锯木厂',
+      warehouse: '仓库',
+      market: '市场',
+      'caravan-post': '商队驿站',
+      quarry: '采石场',
+      fishery: '渔场',
+      smokehouse: '熏鱼坊',
+      plantation: '种植园',
+      residence: '居所',
+    },
+    fields: { 'berry-field': '浆果田', 'corn-field': '玉米田' },
+    villagers: {
+      villagers: '村民',
+      'villagers-walk': '走路',
+      'villagers-cart': '推车',
+      'villagers-chop': '伐木',
+      'villagers-quarry': '采石',
+      'villagers-fish': '钓鱼',
+      'villagers-harvest': '摘果',
+      'villagers-build': '建造',
+      'villagers-caravan-rest': '商队歇脚',
+      'villagers-caravan-walk': '商队赶路',
+      'villagers-caravan-camp': '商队扎营',
+    },
+    /** 样张副行：一格里站了几个人 */
+    villagerCrowd: (count: number) => `${count} 个村民`,
+    caravanCrew: '2 头驮驴、2 个村民',
+    caravanCampCrew: '1 顶帐篷、1 处篝火、2 头驮驴',
+    /** 样张副行：几棵树 / 几块石头 */
+    trees: (count: number) => `${count} 棵树`,
+    stones: (count: number) => `${count} 块石头`,
+    /** 页头说明：名字 —— 地形（地面样张还带数量） */
+    note: (name: string, meta: string) => `${name} —— ${meta}`,
+    triangles: '三角形',
+    trianglesValue: (count: number) => `三角形：${count.toLocaleString('en-US')}`,
+    /** 侧栏底部的一句说明 */
+    views: '四个角度：45°、135°、225°、315°',
+    zoom: '放大',
+    restore: '还原',
+    /** 建造阶段切换：只对建筑样张出现 */
+    stage: {
+      label: '建造阶段',
+      name: { foundation: '地基', construction: '建造中', finished: '建成' },
+    },
+    /** 田地四茬：只对田地样张出现 */
+    crop: {
+      label: '作物茬口',
+      name: { sown: '已播种', growing: '生长中', ripe: '成熟', harvested: '已收获' },
+    },
+    /** 昼夜切换：现在是白天时，按钮提示切到夜晚 */
+    toNight: '切到夜晚',
+    toDay: '切到白天',
+    smokePlay: '放烟',
+    smokeStop: '停烟',
+    toSaplings: '显示幼林',
+    toGrownForest: '显示成林',
+  },
+
+  /** 启动页 */
+  start: {
+    logoAria: 'Tiny Town',
+    tagline: '一款温馨的小镇建造游戏',
+    newGame: '新游戏',
+    loadGame: '载入游戏',
+    /** 右栏未选 New Game 时的引导句 */
+    guide: '点「新游戏」挑一张地图。',
+    seed: '种子',
+    /** 换种子按钮：只换地图，名字不动 */
+    refresh: '换一张图',
+    refreshHint: '重新生成地图（名字不变）',
+    mapName: '地图名',
+    /** 名字为空、点开始时的红字提示 */
+    nameError: '请输入名字',
+    start: '开始',
+    loading: '加载中',
+    /** loading 页的随机游戏提示 */
+    tips: [
+      '渔场冬天歇工 —— 湖面结冰了。',
+      '建一座仓库能存更多资源。',
+      '营地能存资源，仓库存得更多。',
+      '推车会把货物送到最近的仓库。',
+      '村民按时吃饭，冬天还要烧木头取暖。',
+      '工地要有闲着的村民才会动工。',
+      '村民早上出门，傍晚回家。',
+      '建居所能住下更多村民。',
+      '浆果田一茬茬成熟，熟了的浆果会作为食物送进仓库。',
+      '把生产建筑放在树、石头或水边。',
+      '冬天湖面结冰，鱼在冰下慢慢恢复。',
+      '建筑要花木头和石头，卡片上写着价钱。',
+      '点一下地块，看它的地形和资源。',
+      '趋势箭头表示库存是在涨还是在跌。',
+      '采石场开采周围的石头。',
+      '伐木工跟着采伐走，一次一格。',
+    ],
+    minimapAria: '地图预览',
+    /** 左栏底部的版权与仓库链接 */
+    copyright: '© 2026 Tiny Town',
+    github: 'fuxiaohei/tiny-town',
+    githubUrl: 'https://github.com/fuxiaohei/tiny-town',
+    githubAria: 'Tiny Town 的 GitHub',
+  },
+
+  /** 存档 */
+  save: {
+    save: '保存',
+    load: '读取',
+    modalTitle: '载入存档',
+    slotManual: '手动存档',
+    slotAuto: '自动存档',
+    empty: '没有存档',
+    loadAction: '载入',
+    /** 槽行动作与本地文件 */
+    export: '导出',
+    loadLocal: '载入本地文件',
+    /** 本地文件不是有效存档 */
+    badFile: '这不是有效的存档文件',
+    confirmHint: '载入会覆盖当前进度。',
+    confirm: '确认',
+    cancel: '取消',
+    /** 手动存档 / 自动存档的顶部提示 */
+    saved: '已保存',
+    saveFailed: '保存失败：浏览器存储不可用',
+    autoSaved: '已自动保存',
+  },
+
+  /** 语种下拉：时间栏与启动页共用 */
+  lang: {
+    label: '语言',
+  },
+
+  /** 渲染器起不来时的兜底提示 */
+  render: {
+    unsupported: '这个浏览器不支持 WebGPU —— 无法渲染场景',
+  },
+} satisfies Strings

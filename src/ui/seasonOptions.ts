@@ -16,8 +16,11 @@ const SEASON_ICONS: Record<SeasonKind, Component<IconProps>> = {
   winter: IconSnow,
 }
 
-export const SEASON_OPTIONS: readonly DropdownOption<SeasonKind>[] = SEASON_ORDER.map((season) => ({
-  value: season,
-  label: strings.season.name[season],
-  icon: SEASON_ICONS[season],
-}))
+/** 每次调用现取文案：模块顶层读一次会钉在加载时的语种，切换后不跟着换 */
+export function seasonOptions(): readonly DropdownOption<SeasonKind>[] {
+  return SEASON_ORDER.map((season) => ({
+    value: season,
+    label: strings.season.name[season],
+    icon: SEASON_ICONS[season],
+  }))
+}

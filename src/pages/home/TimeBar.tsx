@@ -1,11 +1,12 @@
 /**
- * 左上角时间栏：地图名字 + 游戏时钟 + 日历（季节 / 天数 / 年）。
+ * 左上角时间栏：地图名字 + 游戏时钟 + 日历（季节 / 天数 / 年）+ 存读档 / 声音 / 语种。
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
 import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
 import { strings } from '@src/strings'
+import { LangSelect } from '@src/ui/LangSelect'
 import {
   IconAlert,
   IconCheck,
@@ -125,6 +126,8 @@ export function TimeBar(props: TimeBarProps) {
       >
         {props.sfxOn ? <IconSound size={16} /> : <IconSoundOff size={16} />}
       </button>
+      <span class="home_sep" aria-hidden="true" />
+      <LangSelect compact />
     </div>
   )
 }

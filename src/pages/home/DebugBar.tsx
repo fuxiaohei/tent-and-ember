@@ -8,7 +8,7 @@ import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
 import { IconDrawcall, IconFps, IconLayers, IconTriangles } from '@src/ui/icons'
-import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
+import { seasonOptions } from '@src/ui/seasonOptions'
 
 interface DebugBarProps {
   readonly stats: SceneStats | null
@@ -48,7 +48,7 @@ export function DebugBar(props: DebugBarProps) {
       {/* 季节：春夏秋冬，地面与森林跟着换色 */}
       <div class="home_pick">
         <Dropdown
-          options={SEASON_OPTIONS}
+          options={seasonOptions()}
           value={props.season}
           label={strings.season.label}
           onChange={props.onPickSeason}

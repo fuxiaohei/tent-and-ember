@@ -1,9 +1,10 @@
 /**
- * 英文字典：全部用户可见文案（含 tooltip / aria-label）。
+ * 英文字典：全部用户可见文案（含 tooltip / aria-label），也是 `Strings` 类型的来源。
  *
  * i18n 约定：
- * - 文案只住在这里，组件一律 import { strings }，不写字面量；
- * - 带插值的文案是函数；将来加 zh.ts 时复制本文件，在 index.ts 切换导出。
+ * - 文案只住在字典里，组件一律 import { strings }，不写字面量；
+ * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
+ * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
 import type { TechId } from '@src/game/core/balance'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
@@ -23,16 +24,17 @@ import type { IconGroupId } from '@src/ui/iconCatalog'
 import type { ResourceKind } from '@src/game/core/resources'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
-
-/** 三角形读数的进位单位，从小到大排列 */
-const TRIANGLE_UNITS = [
-  { size: 1e3, suffix: 'K' },
-  { size: 1e6, suffix: 'M' },
-  { size: 1e9, suffix: 'B' },
-]
-
-/** 经验变动量的写法：正数带 +，负数自带 − */
-const signedDelta = (delta: number): string => (delta > 0 ? `+${delta}` : `${delta}`)
+import {
+  clockValue,
+  countValue,
+  fpsValue,
+  growthValue,
+  inventoryValue,
+  signedDelta,
+  triangleValue,
+  workersValue,
+  zoomValue,
+} from '@src/strings/format'
 
 export const en = {
   /** 左下角视角工具栏 */
@@ -46,7 +48,7 @@ export const en = {
     zoom: 'Zoom',
     zoomHint: 'Zoom (scroll, 0.5×–3×)',
     /** 缩放读数，如 "1.0×" */
-    zoomValue: (value: number) => `${value.toFixed(1)}×`,
+    zoomValue,
   },
 
   /** 右上角调试栏 */
@@ -57,24 +59,11 @@ export const en = {
     triangles: 'Triangles',
     drawcall: 'Draw calls',
     /** FPS 读数，如 "60"；统计未就绪时是 "--" */
-    fpsValue: (value?: number) => (value === undefined ? '--' : `${Math.round(value)}`),
+    fpsValue,
     /** 三角形读数：K / M / B 保留一位小数，如 "98.1K"；未就绪 "--" */
-    triangleValue: (value?: number) => {
-      if (value === undefined) return '--'
-      if (value < TRIANGLE_UNITS[0]!.size) return `${Math.round(value)}`
-      const scaled = (size: number): number => Number((value / size).toFixed(1))
-      // 读得出的最大单位
-      let index = TRIANGLE_UNITS.length - 1
-      while (TRIANGLE_UNITS[index]!.size > value) index--
-      // 999_999 舍入后会读成 "1000.0K"，进位到更大单位
-      if (index + 1 < TRIANGLE_UNITS.length && scaled(TRIANGLE_UNITS[index]!.size) >= 1000) {
-        index++
-      }
-      const unit = TRIANGLE_UNITS[index]!
-      return `${scaled(unit.size).toFixed(1)}${unit.suffix}`
-    },
+    triangleValue,
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
-    countValue: (value?: number) => (value === undefined ? '--' : value.toLocaleString('en-US')),
+    countValue,
   },
 
   /** 季节下拉：素材页与首页调试栏共用 */
@@ -203,8 +192,7 @@ export const en = {
     /** 时钟的读屏名，如 "Game time 11:10" */
     clockAria: (value: string) => `Game time ${value}`,
     /** 时钟读数，如 "11:10"；时与分都补零到两位 */
-    clockValue: (hours: number, minutes: number) =>
-      `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    clockValue,
     /** 日历 tooltip */
     calendar: 'Calendar',
     /** 日历的读屏名，如 "Calendar Spring D1/5 · Y1" */
@@ -406,15 +394,15 @@ export const en = {
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
     /** 这一格是补种的幼林：写明是年轻的树，右边给长到几成 */
     youngTrees: 'Young trees',
-    growthValue: (percent: number) => `${percent}%`,
+    growthValue,
     /** 有岗位的工地：几个岗位 / 到了几个 */
     workers: 'Workers',
     /** 一个人都没派过来 */
     noWorkers: 'No workers',
     /** 到岗人数，如 "1/2" */
-    workersValue: (assigned: number, total: number) => `${assigned}/${total}`,
+    workersValue,
     /** 库存读值，如 "12/100" */
-    inventoryValue: (stored: number, capacity: number) => `${stored}/${capacity}`,
+    inventoryValue,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: 'Inventory',
     /** 仓储读值，如 "120/600" */
@@ -624,7 +612,7 @@ export const en = {
       'Trend arrows show whether stock is rising or falling.',
       'Quarries dig stone near the rocks around them.',
       'Lumberjacks follow the harvest — one tile at a time.',
-    ] as const,
+    ],
     minimapAria: 'Map preview',
     /** 左栏底部的版权与仓库链接 */
     copyright: '© 2026 Tiny Town',
@@ -656,6 +644,12 @@ export const en = {
     saved: 'Saved',
     saveFailed: 'Save failed — browser storage unavailable',
     autoSaved: 'Auto-saved',
+  },
+
+  /** 语种下拉：时间栏与启动页共用 */
+  lang: {
+    /** 整条的读屏名 */
+    label: 'Language',
   },
 
   /** 渲染器起不来时的兜底提示 */

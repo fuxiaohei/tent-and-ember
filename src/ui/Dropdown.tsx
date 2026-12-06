@@ -2,6 +2,7 @@
  * 自绘下拉：按钮 + 选项列表，不用系统 `<select>`。
  *
  * 开着才挂全局监听：Esc 收起自己，点外面也收起；上下键在选项间走，回车 / 空格选中。
+ * `compact` 是只有图标的位置用的（如时间栏）：按钮只显示当前项的图标与箭头，提示靠 title。
  */
 import {
   For,
@@ -27,6 +28,8 @@ export interface DropdownProps<T extends string> {
   readonly label: string
   /** 额外的类名：列表要往上开时用（`dropdown-up`） */
   readonly class?: string
+  /** 紧凑态：按钮只显示当前项的图标与箭头，不显示文字 */
+  readonly compact?: boolean
   readonly onChange: (value: T) => void
 }
 
@@ -51,9 +54,9 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
     toggle?.focus()
   }
 
-  /** 根节点的类名：额外的类名跟着来 */
+  /** 根节点的类名：紧凑态与额外的类名跟着来 */
   const rootClass = (): string =>
-    props.class === undefined ? 'dropdown' : `dropdown ${props.class}`
+    ['dropdown', props.compact && 'dropdown-compact', props.class].filter(Boolean).join(' ')
 
   const pick = (value: T): void => {
     close()
@@ -104,10 +107,13 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
         aria-haspopup="listbox"
         aria-expanded={open() ? 'true' : 'false'}
         aria-label={props.label}
+        title={props.compact ? props.label : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {optionIcon(current(), 16)}
-        <span>{current().label}</span>
+        <Show when={!props.compact}>
+          <span>{current().label}</span>
+        </Show>
         <span class="dropdown-caret" aria-hidden="true">
           <IconChevron size={14} />
         </span>

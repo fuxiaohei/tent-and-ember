@@ -23,9 +23,10 @@ src/
 ├── main.tsx                    入口：渲染启动页外壳（StartView）
 ├── styles/app.css              底色、字体、画布与工具栏
 ├── ecs/                        通用 ECS 核心库（零游戏耦合）
-├── strings/                    界面文案（en.ts 一处写全）
+├── strings/                    界面文案：字典 en.ts / zh-CN.ts、共用读数 format.ts、
+│                               语种表与存取 lang.ts、当前语种 index.ts
 ├── ui/                         图标 / 图标分桶 / 资源图标 / 建筑图标 / 自绘下拉 / 季节选项 /
-│                               SaveSlotRow（存档槽行）
+│                               天气选项 / 语种下拉 / SaveSlotRow（存档槽行）
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 资源栏 / 人口栏 / 调试栏 /
 │                               建造坞 / 小镇坞 / 建造进度 / 地块卡 / 村民头像 /
@@ -82,7 +83,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。调参常量写在模块顶部并 `export` —— `npm run params` 靠模块导出生成参数表，私有常量不会进表。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
-- 界面文案只住 `src/strings/en.ts`，组件不写字面量。
+- 界面文案只住 `src/strings/` 的字典（`en.ts` 定类型，`zh-CN.ts` 逐键对应），组件不写字面量、只 `import { strings }`。`strings` 跟着当前语种走（`lang.ts` 把语种存浏览器 `tiny-town/lang`，不入存档，没存过按浏览器语言），切换即时生效；模块顶层不要读文案（读一次就钉在加载时的语种），要在 JSX 里读。语种下拉是 `ui/LangSelect.tsx`，时间栏与启动页各放一个。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
 - 声音在 `game/audio/`：`score/` 只产事件（不碰 AudioContext / DOM），`synth` / `music` / `sfx` / `engine` 才碰 Web Audio；audio 不引 `pages` / `strings` / `render` / `solid-js` / `three`。配乐是表现层，常量住 audio 模块顶部，不进 `core/balance.ts`。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
@@ -147,6 +148,11 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
   `Game/AssignJobs` 按 `idleVillagers` 取闲人、从住址走路网算 `arriveAt`（上班 `VILLAGER_WORK_WALK_MULTIPLIER` 2×），满员才写 `startedAt`，先到的藏进工地等（快照 `working`）；施工班不受作息约束。上班首段沿自家外圈（`homeRingWalk`）到路网。走位在 `render/sceneVillagers.ts`。
 - 村民动作：待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造八套姿态在 `render/villagerMount.ts`（工具挂右手小臂），驮驴动作 `render/donkeyMount.ts`（站 / 走 / 趴三套姿态，趴姿是驻扎的驴）；伐木场白天按 `harvestVillager` 留一个工人站 `harvestSpot`，状态机 `toChop` / `chop`，只做动画。素材页样张在 `core/hex/specimens.ts`（`buildVillagerSpecimens`，一个动作一张，推车那张只站一个人）。
 
+### 文案与语种
+
+- 加文案：在 `strings/en.ts` 加键，`zh-CN.ts` 跟着补一条（`satisfies Strings`，漏了类型检查就报）；与语种无关的读数（时钟 / 缩放 / 进位）放 `strings/format.ts`，两份字典共用。
+- 加语种：`lang.ts` 的 `LANGS` 加一行与自称，`strings/` 加一份字典并在 `index.ts` 的 `DICTIONARIES` 登记。
+
 ### 声音
 
 - 四季配乐：风格表在 `game/audio/score/style.ts`（BPM / 调 / 进行 / 动机 / 曲式 / 音域 / 乐器 / 混响）；排曲在 `score/plan.ts`（seed + 季 + 年 + 段序号 → 64 小节）；播放器 `music.ts` 按小节排 AudioContext 时间轴。
@@ -178,7 +184,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ## 测试
 
 `test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ui/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。
-根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式。
+根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式、语种缺省与切换。
 配乐排曲、提示音映射、建筑选择音与两个开关偏好在 `test/audio/`。
 改参数或生成规则后重跑 `npm run params`，这几份文件一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会算两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件错位 ≥ 0.002，贴死会 z-fighting。
 

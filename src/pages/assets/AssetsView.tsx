@@ -40,7 +40,7 @@ import {
   parseIconGroup,
   type SmokeMode,
 } from '@src/pages/assets/assetQuery'
-import { SEASON_OPTIONS } from '@src/ui/seasonOptions'
+import { seasonOptions } from '@src/ui/seasonOptions'
 import {
   IconArrowLeft,
   IconBasket,
@@ -393,7 +393,7 @@ export function AssetsView() {
         <Show when={iconGroup() === null}>
           <div class="assets_tools">
             <Dropdown
-              options={SEASON_OPTIONS}
+              options={seasonOptions()}
               value={season()}
               label={strings.season.label}
               onChange={setSeason}

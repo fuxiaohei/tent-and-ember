@@ -21,6 +21,7 @@ import {
 } from '@src/pages/start/startState'
 import { strings } from '@src/strings'
 import { IconGithub } from '@src/ui/icons'
+import { LangSelect } from '@src/ui/LangSelect'
 
 /** loading 至少走这么久(毫秒):加载快也凑满它 */
 const LOADING_MIN_MS = 1000
@@ -186,6 +187,7 @@ export function StartView() {
             >
               <span>{strings.start.loadGame}</span>
             </button>
+            <LangSelect class="start_lang" />
             <div class="start_foot">
               <span>{strings.start.copyright}</span>
               <a
