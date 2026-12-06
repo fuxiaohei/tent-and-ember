@@ -15,7 +15,8 @@
 2. **渲染只读 `view()` 快照**：`internal/render`、`internal/ui` 不得绕过 `internal/game` 的快照接口直接改模拟状态。
 3. **依赖不升级**：`go.mod` / `go.work` 的 nsgo 版本只在阶段边界动，规则见 README「依赖固定与升级」。
 4. **不加玩法**：v1 只做 parity（计划 §0「明确不做」）。
-5. 提交格式 `type: 描述`；PR 附 golden / 截图结果。
+5. 提交格式 `type: 描述`，**消息就一句话**（不写正文/列表，细节写进计划进展记录）；PR 附 golden / 截图结果。
+6. **不主动 push**：本地 commit 即可；只有用户明确说了才执行 push。
 
 ## 构建与测试
 
