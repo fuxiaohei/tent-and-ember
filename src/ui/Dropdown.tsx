@@ -25,6 +25,8 @@ export interface DropdownProps<T extends string> {
   readonly value: T
   /** 整条的读屏名 */
   readonly label: string
+  /** 额外的类名：列表要往上开时用（`dropdown-up`） */
+  readonly class?: string
   readonly onChange: (value: T) => void
 }
 
@@ -48,6 +50,10 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
     setOpen(false)
     toggle?.focus()
   }
+
+  /** 根节点的类名：额外的类名跟着来 */
+  const rootClass = (): string =>
+    props.class === undefined ? 'dropdown' : `dropdown ${props.class}`
 
   const pick = (value: T): void => {
     close()
@@ -90,7 +96,7 @@ export function Dropdown<T extends string>(props: DropdownProps<T>): JSX.Element
   )
 
   return (
-    <div class="dropdown" ref={root}>
+    <div class={rootClass()} ref={root}>
       <button
         ref={toggle}
         type="button"

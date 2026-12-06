@@ -17,7 +17,7 @@
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `CAMP_UPGRADE_POP` | `4` |
-| `TECH_SPECS` | `[{"id":"tree-planting","buyable":true,"cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","buyable":false,"cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","buyable":true,"cost":[{"kind":"coin","amount":80}]}]` |
+| `TECH_SPECS` | `[{"id":"tree-planting","buyable":true,"cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","buyable":true,"cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","buyable":true,"cost":[{"kind":"coin","amount":80}]}]` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
 | `PLANTING_DENSE_GAME_DAYS` | `12` |
@@ -74,11 +74,13 @@
 | `QUARRY_GATHER_GAME_SECONDS_IDLE` | `14400` |
 | `FISHERY_GATHER_GAME_SECONDS_WORK` | `3600` |
 | `FISHERY_GATHER_GAME_SECONDS_IDLE` | `7200` |
-| `BERRY_GROW_GAME_SECONDS` | `64800` |
-| `BERRY_SPROUT_GAME_SECONDS` | `21600` |
-| `BERRY_YIELD_MIN` | `30` |
-| `BERRY_YIELD_MAX` | `60` |
-| `BERRY_HARVEST_PER_HOUR` | `4` |
+| `CROP_GROW_GAME_SECONDS` | `64800` |
+| `CROP_SPROUT_GAME_SECONDS` | `21600` |
+| `BERRY_SPEC` | `{"yieldMin":30,"yieldMax":60,"harvestPerHour":4}` |
+| `CORN_MULTIPLIER` | `1.5` |
+| `CORN_SPEC` | `{"yieldMin":45,"yieldMax":90,"harvestPerHour":6}` |
+| `CROP_SPECS` | `{"berry":{"yieldMin":30,"yieldMax":60,"harvestPerHour":4},"corn":{"yieldMin":45,"yieldMax":90,"harvestPerHour":6}}` |
+| `DEFAULT_PLANTATION_CROP` | `"berry"` |
 | `SAWMILL_PROCESS_GAME_SECONDS_WORK` | `10800` |
 | `SAWMILL_PROCESS_GAME_SECONDS_IDLE` | `21600` |
 | `SAWMILL_RAW_CAPACITY` | `20` |

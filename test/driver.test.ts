@@ -5,6 +5,8 @@ import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { createGameDriver, selectionOf, type GameEvent, type SelectionView } from '@src/game/driver'
+import { createGameWorld } from '@src/game/world/gameWorld'
+import { placeCamp, placePlantation } from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   BASIC_RESOURCE_KINDS,
@@ -437,5 +439,71 @@ describe('游戏驱动层', () => {
     expect(
       selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
     ).toEqual(STORED_RESOURCE_KINDS)
+  })
+  it('换种植园的作物：命令走一圈，下一帧快照就换掉', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      startSeconds: 8 * 3600,
+      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 200, food: 200, coin: 200 },
+    })
+    placeCamp(world)
+    const plantation = placePlantation(world)
+    world.input.buyTech = 'corn'
+    world.tick()
+
+    const driver = createGameDriver({ frame: GRID_FRAME, save: world.save() })
+    driver.setPlantationCrop(plantation, 'corn')
+    driver.step(1)
+    const farm = driver.view().sites.find((site) => site.building === 'plantation')!.farm!
+    expect({ crop: farm.crop, choices: farm.cropChoices }).toEqual({
+      crop: 'corn',
+      choices: ['berry', 'corn'],
+    })
+  })
+
+  it('地块卡拿种植园现在种的作物与能选的几种', () => {
+    const camp: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'flat' }),
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const site: SiteView = {
+      building: 'plantation',
+      coord: camp,
+      startedAt: 0,
+      workers: [],
+      paused: false,
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      workNow: true,
+      farm: {
+        crop: 'corn',
+        cropChoices: ['berry', 'corn'],
+        target: null,
+        harvesting: false,
+        stored: 0,
+        capacity: 100,
+        full: false,
+      },
+    }
+    const view: SelectionView = {
+      plantings: [],
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      campUpgrade: null,
+      experience: experienceViewOf(initialExperience(0)),
+      sites: [site],
+      caravanPost: null,
+      caravan: null,
+      stores: [],
+      fields: [],
+    }
+    expect(selectionOf(view, camp)?.inventory).toMatchObject({
+      crop: 'corn',
+      cropChoices: ['berry', 'corn'],
+    })
   })
 })

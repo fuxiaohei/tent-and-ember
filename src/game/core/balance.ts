@@ -12,6 +12,7 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import type { PlaceableBuilding } from '@src/game/core/construction'
+import type { CropId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -134,7 +135,7 @@ export const TECH_SPECS = [
   },
   {
     id: 'corn',
-    buyable: false,
+    buyable: true,
     cost: [
       { kind: 'food', amount: 100 },
       { kind: 'coin', amount: 30 },
@@ -365,20 +366,42 @@ export const FISHERY_GATHER_GAME_SECONDS_WORK = 60 * 60
 /** 非工作时段里捞 1 点鱼要多少游戏秒：2 游戏小时 */
 export const FISHERY_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
 
-// —— 种植园莓果田 ——
+// —— 种植园的田 ——
 
-/** 莓果从种下到成熟要多少游戏小时：18 小时 */
-export const BERRY_GROW_GAME_SECONDS = 18 * 60 * 60
+/** 从种下到成熟要多少游戏小时：18 小时（所有作物一样） */
+export const CROP_GROW_GAME_SECONDS = 18 * 60 * 60
 
 /** 播种态到成长态的分界：6 小时 */
-export const BERRY_SPROUT_GAME_SECONDS = 6 * 60 * 60
+export const CROP_SPROUT_GAME_SECONDS = 6 * 60 * 60
 
-/** 一块田这一轮的产量下限 / 上限；18 小时熟一块，一天约 1.33 块 */
-export const BERRY_YIELD_MIN = 30
-export const BERRY_YIELD_MAX = 60
+/** 一种作物的规格：一茬产量区间与每小时采摘量 */
+export interface CropSpec {
+  readonly yieldMin: number
+  readonly yieldMax: number
+  readonly harvestPerHour: number
+}
 
-/** 采摘效率：每个游戏小时 4 点，只在 08:00~18:00（一天最多 40 点） */
-export const BERRY_HARVEST_PER_HOUR = 4
+/** 莓果的数值：所有作物的基准 */
+export const BERRY_SPEC: CropSpec = { yieldMin: 30, yieldMax: 60, harvestPerHour: 4 }
+
+/** 玉米的加成：产量与采摘速度都是莓果的 1.5 倍 */
+export const CORN_MULTIPLIER = 1.5
+
+/** 玉米的数值：按倍率从莓果派生 */
+export const CORN_SPEC: CropSpec = {
+  yieldMin: Math.round(BERRY_SPEC.yieldMin * CORN_MULTIPLIER),
+  yieldMax: Math.round(BERRY_SPEC.yieldMax * CORN_MULTIPLIER),
+  harvestPerHour: BERRY_SPEC.harvestPerHour * CORN_MULTIPLIER,
+}
+
+/** 每种作物的数值：结算按作物查这张表 */
+export const CROP_SPECS: Readonly<Record<CropId, CropSpec>> = {
+  berry: BERRY_SPEC,
+  corn: CORN_SPEC,
+}
+
+/** 新种植园默认种什么 */
+export const DEFAULT_PLANTATION_CROP: CropId = 'berry'
 
 // —— 锯木厂加工 ——
 

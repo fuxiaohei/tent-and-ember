@@ -18,6 +18,7 @@ import {
   growPlantations,
   processSmokehouse,
   processTimber,
+  setPlantationCrop,
 } from '@src/game/world/systems/production'
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
 import { consumeResources, setMealPlan } from '@src/game/world/systems/consumption'
@@ -36,6 +37,7 @@ export const gameSchedule = schedule(
   buyTech,
   growPopulation,
   assignJobs,
+  setPlantationCrop,
   growPlantations,
   growPlantings,
   gatherResources,

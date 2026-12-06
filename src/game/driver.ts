@@ -95,8 +95,9 @@ export interface TileSelection {
     readonly full: boolean
     /** 木 / 石已经在范围里采空了：卡片与气泡据此给红色提示 */
     readonly exhausted?: boolean
-    /** 种植园才有：这一片种什么 */
+    /** 种植园才有：这一片现在种什么、能选哪几种 */
     readonly crop?: CropId
+    readonly cropChoices?: readonly CropId[]
     /** 锯木厂 / 熏鱼坊才有：原料仓各条（锯木厂一条木头，熏鱼坊木头 + 鱼） */
     readonly raws?: readonly { readonly kind: ResourceKind; readonly stored: number; readonly capacity: number }[]
   }
@@ -217,6 +218,8 @@ export interface GameDriver {
   upgradeLumberCamp(coord: TileCoord): void
   /** 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认 */
   setMealChoices(choices: readonly MealKind[]): void
+  /** 把一座种植园改成种什么：能不能改由世界再判一遍（玉米要买下 Corn 科技） */
+  setPlantationCrop(coord: TileCoord, crop: CropId): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
@@ -343,6 +346,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
           inventory: {
             resource: 'food' as const,
             crop: site.farm.crop,
+            cropChoices: site.farm.cropChoices,
             stored: Math.floor(site.farm.stored),
             capacity: site.farm.capacity,
             full: site.farm.full,
@@ -450,6 +454,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
             : `${tile.field.stage}:${Math.round(tile.field.progress * 100)}:${tile.field.remaining}:${tile.field.harvesting ? 1 : 0}`,
           tile.inventory?.stored ?? -1,
           tile.inventory?.exhausted ?? false,
+          // 种植园种的作物与能选的几种：换了作物、买了 Corn 科技，卡片都要重发
+          tile.inventory?.crop ?? '',
+          tile.inventory?.cropChoices?.length ?? 0,
           // 原料仓每条都进签名：锯木厂一条、熏鱼坊两条
           tile.inventory?.raws?.map((raw) => `${raw.kind}:${raw.stored}`).join(',') ?? '',
           tile.storage?.total ?? -1,
@@ -546,6 +553,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const setMealChoices = (choices: readonly MealKind[]): void => {
     world.input.mealChoices = choices
+  }
+
+  const setPlantationCrop = (coord: TileCoord, crop: CropId): void => {
+    world.input.plantationCrop = { coord, crop }
   }
 
   const setPlacing = (building: PlaceableBuilding | null): void => {
@@ -723,6 +734,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     buyTech,
     upgradeLumberCamp,
     setMealChoices,
+    setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),
     select,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BERRY_GROW_GAME_SECONDS } from '@src/game/core/balance'
+import { CROP_GROW_GAME_SECONDS } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CartTrip } from '@src/game/core/hex/delivery'
@@ -40,6 +40,7 @@ const farm = (stored: number, fields: readonly FarmField[] = []): PlantationFarm
   fields,
   nextIndex: 0,
   plantSeq: 0,
+  crop: 'berry',
   stored,
   pendingPlant: false,
   harvest: null,
@@ -78,9 +79,10 @@ describe('资源趋势持有量', () => {
     const field = (over: Partial<FarmField>): FarmField => ({
       coord: at(6, 6),
       home: at(5, 5),
+      crop: 'berry',
       plantedAt: 0,
       yield: 60,
-      grownSeconds: BERRY_GROW_GAME_SECONDS,
+      grownSeconds: CROP_GROW_GAME_SECONDS,
       ripenedAt: null,
       harvestedAt: null,
       collected: 0,

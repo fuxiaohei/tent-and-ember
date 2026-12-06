@@ -2,10 +2,11 @@
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
  * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是科技区，
- * 标了 `buyable` 的卡能买（Tree planting / Taxation），Corn 仍是占位。
+ * 标了 `buyable` 的卡能买（Tree planting / Corn / Taxation）。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
 import {
+  CORN_MULTIPLIER,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
   TECH_SPECS,
@@ -27,6 +28,18 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   'tree-planting': IconSapling,
   corn: IconCorn,
   tax: IconCoin,
+}
+
+/** 玉米卡的产量加成：比莓果多几成，从数值表的倍率算 */
+const CORN_PERCENT = Math.round((CORN_MULTIPLIER - 1) * 100)
+
+/** 科技卡的一句话：带数字的两张（Corn / Taxation）从数值表插值 */
+function blurbOf(tech: (typeof TECH_SPECS)[number]): string {
+  if (tech.id === 'corn') return strings.trade.tech.cornBlurb(CORN_PERCENT)
+  if (tech.id === 'tax') {
+    return strings.trade.tech.taxBlurb(TAX_PEOPLE_PER_GROUP, TAX_COINS_PER_GROUP)
+  }
+  return strings.trade.tech.blurb[tech.id]
 }
 
 export interface TradeDockProps {
@@ -218,12 +231,7 @@ export function TradeDock(props: TradeDockProps) {
                           {strings.trade.tech.name[tech.id]}
                         </span>
                         <span class="home_build-item-blurb">
-                          {tech.id === 'tax'
-                            ? strings.trade.tech.taxBlurb(
-                                TAX_PEOPLE_PER_GROUP,
-                                TAX_COINS_PER_GROUP,
-                              )
-                            : strings.trade.tech.blurb[tech.id]}
+                          {blurbOf(tech)}
                         </span>
                         <span class="home_trade-tech-costs">
                           <span

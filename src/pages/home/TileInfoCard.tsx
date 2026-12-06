@@ -20,6 +20,7 @@ import {
 import { strings } from '@src/strings'
 import { IconAlert, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
+import { CropSelect } from './CropSelect'
 import { VillagerAvatar } from './VillagerAvatar'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
@@ -88,8 +89,10 @@ interface TileInfoProps {
     readonly full: boolean
     /** 木 / 石在范围里采完了：状态行改成红色提示 */
     readonly exhausted?: boolean
-    /** 种植园才有：这一片种什么 */
+    /** 种植园才有：这一片现在种什么 */
     readonly crop?: CropId
+    /** 种植园才有：能选哪几种作物（买下 Corn 科技后才有玉米） */
+    readonly cropChoices?: readonly CropId[]
     /** 锯木厂 / 熏鱼坊才有：原料仓各条（锯木厂一条木头，熏鱼坊木头 + 鱼） */
     readonly raws?: readonly { readonly kind: ResourceKind; readonly stored: number; readonly capacity: number }[]
   }
@@ -99,6 +102,8 @@ interface TileInfoProps {
   readonly pause?: { readonly paused: boolean }
   /** 点暂停 / 恢复按钮 */
   readonly onTogglePause?: () => void
+  /** 改种植园的作物：只有买下 Corn 科技才有得选 */
+  readonly onCropChange?: (crop: CropId) => void
   /** 这一格是 basecamp：升级按钮（`block` 是卡住的那一项，`null` = 可以升级） */
   readonly upgrade?: { readonly block: UpgradeBlock }
   /** 点升级按钮 */
@@ -272,9 +277,24 @@ export function TileInfoCard(props: TileInfoProps) {
             </For>
             <Show when={inventory().crop}>
               {(crop) => (
-                <div class="home_tile-row">
+                <div class="home_tile-row home_tile-row-crop">
                   <span class="home_tile-key">{strings.tile.crop}</span>
-                  <span class="home_tile-value">{strings.tile.cropType[crop()]}</span>
+                  {/* 能选两种以上时换成下拉；没买 Corn 科技就还是一行文字 */}
+                  <Show
+                    when={
+                      (inventory().cropChoices ?? []).length > 1 &&
+                      props.onCropChange !== undefined
+                    }
+                    fallback={
+                      <span class="home_tile-value">{strings.tile.cropType[crop()]}</span>
+                    }
+                  >
+                    <CropSelect
+                      choices={inventory().cropChoices ?? []}
+                      value={crop()}
+                      onChange={(next) => props.onCropChange?.(next)}
+                    />
+                  </Show>
                 </div>
               )}
             </Show>

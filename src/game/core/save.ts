@@ -12,7 +12,8 @@ import type { FishStock } from '@src/game/core/hex/fish'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { SiteHarvest } from '@src/game/core/hex/harvest'
-import type { PlantationFarm } from '@src/game/core/farm'
+import type { FarmField, PlantationFarm } from '@src/game/core/farm'
+import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
 import type { MealKind } from '@src/game/core/consumption'
 import type {
@@ -23,6 +24,15 @@ import type {
   StoreState,
   TechState,
 } from '@src/game/world/schema'
+
+/**
+ * 存档里的种植园：0.2.13-1 给园与田各加了一个 `crop`（种的是什么），
+ * 旧档没有这两个字段，读档时按莓果补。
+ */
+export interface SavedPlantation extends Omit<PlantationFarm, 'crop' | 'fields'> {
+  readonly crop?: CropId
+  readonly fields: readonly (Omit<FarmField, 'crop'> & { readonly crop?: CropId })[]
+}
 
 export interface GameSave {
   /** 存档格式版本,不认得就当没有存档 */
@@ -50,7 +60,7 @@ export interface GameSave {
   /** 采集状态 */
   readonly harvests: readonly SiteHarvest[]
   /** 种植园状态(六格轮种 / 采摘 / 场内库存) */
-  readonly plantations: readonly PlantationFarm[]
+  readonly plantations: readonly SavedPlantation[]
   /** 锯木厂加工状态：旧档没有这个字段，按空表读 */
   readonly sawmills?: readonly SawmillWork[]
   /** 熏鱼坊生产状态：旧档没有这个字段，按空表读 */

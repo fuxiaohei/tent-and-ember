@@ -335,7 +335,7 @@ export const en = {
     add: 'Add a lot',
     remove: 'Remove a lot',
     total: (coins: number) => `+${coins} coins`,
-    /** 卖单下面的科技：Taxation 可买，另两张占位 */
+    /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
     tech: {
       label: 'Technologies',
       soon: 'Soon',
@@ -349,8 +349,10 @@ export const en = {
       } satisfies Record<TechId, string>,
       blurb: {
         'tree-planting': 'Lumber camps can replant trees',
-        corn: 'Plantations can grow corn',
-      } satisfies Record<Exclude<TechId, 'tax'>, string>,
+      } satisfies Record<Exclude<TechId, 'tax' | 'corn'>, string>,
+      /** 玉米卡的一句话：产量加成从数值表传入 */
+      cornBlurb: (percent: number) =>
+        `Plantations can grow corn: ${percent}% more food per field`,
       /** 税收卡的一句话：人数与金币从数值表传入 */
       taxBlurb: (people: number, coins: number) => `${coins} coins a day per ${people} citizens`,
       /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */

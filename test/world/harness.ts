@@ -5,7 +5,7 @@
  */
 import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf, type PlaceableBuilding } from '@src/game/core/construction'
-import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import type { GameWorld, WorldView } from '@src/game/world/gameWorld'
@@ -50,6 +50,22 @@ export function placeCamp(world: GameWorld, coord?: TileCoord): TileCoord {
   world.input.place = { building: 'base-camp', coord: at }
   world.tick()
   advanceBy(world, totalGameSecondsOf('base-camp'))
+  return at
+}
+
+/** 落一座种植园并推到建成：工人要走到位才起算施工；不给格子就挑第一块能落的 */
+export function placePlantation(world: GameWorld, coord?: TileCoord): TileCoord {
+  const view = world.view()
+  const at =
+    coord ??
+    view.grid.cells.find((cell) => buildBlock('plantation', cell, view.tiles, view.sites) ===
+      null)!
+  world.input.place = { building: 'plantation', coord: at }
+  world.tick()
+  const siteOf = () => world.view().sites.find((site) => sameCoord(site.coord, at))
+  for (let hour = 0; hour < 12 && siteOf()?.stage !== 'finished'; hour++) {
+    advanceBy(world, 3600)
+  }
   return at
 }
 

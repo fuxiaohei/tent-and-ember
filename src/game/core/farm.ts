@@ -1,18 +1,19 @@
 /**
- * 种植园的莓果田：种下 → 生长 → 成熟 → 采摘 → 收获完，再等下一轮。
+ * 种植园的田：种下 → 生长 → 成熟 → 采摘 → 收获完，再等下一轮。
  *
  * 纯数据与纯函数；冬天、时刻、库存都从外面传进来。田按固定顺序轮转，
- * 成熟时种下一格，采摘与生长可以并行。
+ * 成熟时种下一格，采摘与生长可以并行。每座园记自己现在种什么，每格田记自己这一茬是什么：
+ * 改园里的作物只管以后新种的田。
  */
 import {
-  BERRY_GROW_GAME_SECONDS,
-  BERRY_HARVEST_PER_HOUR,
-  BERRY_SPROUT_GAME_SECONDS,
-  BERRY_YIELD_MAX,
-  BERRY_YIELD_MIN,
+  CROP_GROW_GAME_SECONDS,
+  CROP_SPECS,
+  CROP_SPROUT_GAME_SECONDS,
   DAYS_PER_SEASON,
+  DEFAULT_PLANTATION_CROP,
   GATHER_CAPACITY,
   workHoursOf,
+  type TechId,
 } from '@src/game/core/balance'
 import { calendarAt, clockAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 import { neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -27,8 +28,10 @@ import { isFrozenSeason } from '@src/game/core/season'
 export interface FarmField {
   readonly coord: TileCoord
   readonly home: TileCoord
+  /** 这一茬种的是什么：改种植园的作物只管以后新种的田 */
+  readonly crop: CropId
   readonly plantedAt: number | null
-  /** 这一轮的总产量，30~60；冬天枯萎后归 0 */
+  /** 这一轮的总产量：莓果 30~60、玉米 45~90；冬天枯萎后归 0 */
   readonly yield: number
   /** 已经长过多少游戏秒（冬天不累加） */
   readonly grownSeconds: number
@@ -54,6 +57,8 @@ export interface PlantationFarm {
   readonly fields: readonly FarmField[]
   readonly nextIndex: number
   readonly plantSeq: number
+  /** 这座园现在种什么：以后新种的田按它播种 */
+  readonly crop: CropId
   /** 种植园库存（食物） */
   readonly stored: number
   /** 下一次发车的门槛（CART_LOAD..CART_LOAD+2 里挑）；旧档没有这个字段，按 CART_LOAD 读 */
@@ -65,8 +70,10 @@ export interface PlantationFarm {
   readonly lastAt: number
 }
 
-/** 种植园种的作物：现在只有莓果；加作物从这里改，田的视图与地块卡都读它 */
-export const PLANTATION_CROP: CropId = 'berry'
+/** 这座种植园能选的作物：玉米要买下 Corn 科技 */
+export function cropChoicesOf(owned: readonly TechId[]): readonly CropId[] {
+  return owned.includes('corn') ? ['berry', 'corn'] : ['berry']
+}
 
 /** 喂给场景 / 地块卡：只包含已经种下的田 */
 export interface FarmFieldView {
@@ -92,8 +99,8 @@ const SEASON_SECONDS = DAYS_PER_SEASON * DAY_SECONDS
 export function fieldStageOf(field: FarmField): CropStage | null {
   if (field.plantedAt === null) return null
   if (field.harvestedAt !== null) return 'harvested'
-  if (field.grownSeconds < BERRY_SPROUT_GAME_SECONDS) return 'sown'
-  if (field.grownSeconds < BERRY_GROW_GAME_SECONDS) return 'growing'
+  if (field.grownSeconds < CROP_SPROUT_GAME_SECONDS) return 'sown'
+  if (field.grownSeconds < CROP_GROW_GAME_SECONDS) return 'growing'
   return 'ripe'
 }
 
@@ -105,7 +112,7 @@ export function fieldRemainingOf(field: FarmField): number {
 
 /** 田长到熟的进度 0~1：从种下算起，熟了封顶 */
 export function fieldProgressOf(field: FarmField): number {
-  return Math.min(1, field.grownSeconds / BERRY_GROW_GAME_SECONDS)
+  return Math.min(1, field.grownSeconds / CROP_GROW_GAME_SECONDS)
 }
 
 /** 一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田 */
@@ -125,10 +132,11 @@ export function farmSlots(
   )
 }
 
-function emptyField(coord: TileCoord, home: TileCoord): FarmField {
+function emptyField(coord: TileCoord, home: TileCoord, crop: CropId): FarmField {
   return {
     coord,
     home,
+    crop,
     plantedAt: null,
     yield: 0,
     grownSeconds: 0,
@@ -138,18 +146,20 @@ function emptyField(coord: TileCoord, home: TileCoord): FarmField {
   }
 }
 
-/** 一格的产量：地图种子 + 种植园格 + 田格 + 第几轮 */
+/** 一格的产量：地图种子 + 种植园格 + 田格 + 第几轮；区间按作物取 */
 function yieldOf(
   seed: number,
   home: TileCoord,
   coord: TileCoord,
   plantSeq: number,
+  crop: CropId,
 ): number {
   const unit = hashUnit(
     mixSeed(seed, home.col, home.row, coord.col, coord.row, FIELD_YIELD_SALT, plantSeq),
     FIELD_YIELD_SALT,
   )
-  return BERRY_YIELD_MIN + Math.floor(unit * (BERRY_YIELD_MAX - BERRY_YIELD_MIN + 1))
+  const spec = CROP_SPECS[crop]
+  return spec.yieldMin + Math.floor(unit * (spec.yieldMax - spec.yieldMin + 1))
 }
 
 /** 种下一格：重置这一轮的生长与采摘状态 */
@@ -158,11 +168,13 @@ function plantField(
   now: number,
   seed: number,
   plantSeq: number,
+  crop: CropId,
 ): FarmField {
   return {
     ...field,
+    crop,
     plantedAt: now,
-    yield: yieldOf(seed, field.home, field.coord, plantSeq),
+    yield: yieldOf(seed, field.home, field.coord, plantSeq, crop),
     grownSeconds: 0,
     ripenedAt: null,
     harvestedAt: null,
@@ -228,8 +240,9 @@ export function createFarm(
   now: number,
   seed: number,
   frozen: boolean,
+  crop: CropId = DEFAULT_PLANTATION_CROP,
 ): PlantationFarm {
-  const fields = slots.map((coord) => emptyField(coord, home))
+  const fields = slots.map((coord) => emptyField(coord, home, crop))
   if (fields.length === 0) {
     return {
       coord: home,
@@ -237,6 +250,7 @@ export function createFarm(
       fields,
       nextIndex: 0,
       plantSeq: 0,
+      crop,
       stored: 0,
       pendingPlant: false,
       harvest: null,
@@ -250,6 +264,7 @@ export function createFarm(
       fields,
       nextIndex: 0,
       plantSeq: 0,
+      crop,
       stored: 0,
       pendingPlant: true,
       harvest: null,
@@ -261,7 +276,7 @@ export function createFarm(
       fields.length,
   )
   const planted = fields.map((field, index) =>
-    index === first ? plantField(field, now, seed, 0) : field,
+    index === first ? plantField(field, now, seed, 0, crop) : field,
   )
   return {
     coord: home,
@@ -269,6 +284,7 @@ export function createFarm(
     fields: planted,
     nextIndex: (first + 1) % fields.length,
     plantSeq: 1,
+    crop,
     stored: 0,
     pendingPlant: false,
     harvest: null,
@@ -297,9 +313,9 @@ export function advanceFarm(
     const preWinter = activeFarmSecondsBetween(farm.lastAt, now)
     const fields = farm.fields.map((field, index) => {
       if (field.plantedAt === null || field.harvestedAt !== null) return field
-      const grown = Math.min(BERRY_GROW_GAME_SECONDS, field.grownSeconds + preWinter)
+      const grown = Math.min(CROP_GROW_GAME_SECONDS, field.grownSeconds + preWinter)
       const harvesting = farm.harvest?.field === index
-      if (!harvesting && grown < BERRY_GROW_GAME_SECONDS) {
+      if (!harvesting && grown < CROP_GROW_GAME_SECONDS) {
         return { ...field, grownSeconds: grown }
       }
       return {
@@ -325,9 +341,9 @@ export function advanceFarm(
   let pendingPlant = farm.pendingPlant
   let fields = farm.fields.map((field) => {
     if (field.plantedAt === null || field.harvestedAt !== null) return field
-    const grown = Math.min(BERRY_GROW_GAME_SECONDS, field.grownSeconds + growSeconds)
+    const grown = Math.min(CROP_GROW_GAME_SECONDS, field.grownSeconds + growSeconds)
     if (grown === field.grownSeconds) return field
-    const justRipe = grown >= BERRY_GROW_GAME_SECONDS && field.ripenedAt === null
+    const justRipe = grown >= CROP_GROW_GAME_SECONDS && field.ripenedAt === null
     if (justRipe) pendingPlant = true
     return {
       ...field,
@@ -346,7 +362,7 @@ export function advanceFarm(
     const index = nextPlantable(fields, nextIndex)
     if (index !== null) {
       fields = fields.map((field, at) =>
-        at === index ? plantField(field, now, seed, plantSeq) : field,
+        at === index ? plantField(field, now, seed, plantSeq, farm.crop) : field,
       )
       nextIndex = (index + 1) % fields.length
       plantSeq += 1
@@ -369,7 +385,7 @@ export function advanceFarm(
       const workSeconds = farmWorkSecondsBetween(harvest.lastAt, now)
       const room = Math.max(0, GATHER_CAPACITY - stored)
       const gain = Math.min(
-        (workSeconds / 3600) * BERRY_HARVEST_PER_HOUR,
+        (workSeconds / 3600) * CROP_SPECS[field.crop].harvestPerHour,
         fieldRemainingOf(field),
         room,
       )
@@ -432,7 +448,7 @@ export function farmFieldViews(
       views.push({
         coord: field.coord,
         home: farm.coord,
-        crop: PLANTATION_CROP,
+        crop: field.crop,
         stage,
         progress: fieldProgressOf(field),
         yield: field.yield,

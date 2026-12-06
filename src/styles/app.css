@@ -471,6 +471,22 @@ button {
   color: #94a3b8;
 }
 
+/* 列表往上开：贴屏幕下沿的下拉（如地块卡的作物选择）别掉出画面 */
+.dropdown-up .dropdown-list {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+/* 地块卡里的作物下拉：跟别的读值一个颜色 */
+.home_tile .dropdown-toggle {
+  color: #333333;
+}
+
+/* 作物那一行：下拉比文字高，垂直居中 */
+.home_tile-row-crop {
+  align-items: center;
+}
+
 /* 右下角地块信息卡：坐标 + 地形；只读卡片，点击它不会落到地图上 */
 .home_tile {
   position: absolute;

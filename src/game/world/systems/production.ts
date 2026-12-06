@@ -1,7 +1,7 @@
 /**
  * 生产：鱼回补、种植园轮种、伐木 / 采石 / 捕鱼、锯木厂加工、熏鱼坊加工。
  */
-import { System, readResource, writeResource } from '@src/ecs'
+import { System, readResource, service, writeResource } from '@src/ecs'
 import {
   GATHER_CAPACITY,
   SAWMILL_FETCH_AMOUNT,
@@ -15,7 +15,7 @@ import {
   stageAt,
   totalGameSecondsOf,
 } from '@src/game/core/construction'
-import { advanceFarm, createFarm, farmSlots } from '@src/game/core/farm'
+import { advanceFarm, createFarm, cropChoicesOf, farmSlots } from '@src/game/core/farm'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { recoverFish } from '@src/game/core/hex/fish'
@@ -35,12 +35,14 @@ import {
   Fish,
   Grid,
   Harvests,
+  HostInput,
   Plantations,
   Props,
   Sawmills,
   Sites,
   Smokehouses,
   Storage,
+  Tech,
   Tiles,
   Time,
   type SawmillWork,
@@ -129,6 +131,37 @@ export const growPlantations = System(
       changed = true
     }
     if (changed) resources.plantations.set(next)
+  },
+)
+
+/**
+ * 换种植园的作物：玉米要买下 Corn 科技才能选。
+ *
+ * 只改这座园以后新种的田 —— 已经种下的田连作物带产量带采摘速度都不动。
+ */
+export const setPlantationCrop = System(
+  'Game/SetPlantationCrop',
+  {
+    resources: {
+      plantations: writeResource(Plantations),
+      tech: readResource(Tech),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const request = services.input.plantationCrop
+    services.input.plantationCrop = undefined
+    if (request === undefined) return
+    const owned = resources.tech.get()?.owned ?? []
+    if (!cropChoicesOf(owned).includes(request.crop)) return
+    const farms = resources.plantations.get()
+    const index = farms.findIndex((farm) => sameCoord(farm.coord, request.coord))
+    if (index < 0) return
+    const farm = farms[index]!
+    if (farm.crop === request.crop) return
+    resources.plantations.set(
+      farms.map((entry, at) => (at === index ? { ...entry, crop: request.crop } : entry)),
+    )
   },
 )
 

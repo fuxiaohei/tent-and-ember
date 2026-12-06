@@ -20,6 +20,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import {
+  DEFAULT_PLANTATION_CROP,
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
   SAWMILL_RAW_CAPACITY,
@@ -72,8 +73,8 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import { cartProgressAt } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import {
+  cropChoicesOf,
   farmFieldViews,
-  PLANTATION_CROP,
   type FarmFieldView,
   type PlantationFarm,
 } from '@src/game/core/farm'
@@ -167,8 +168,10 @@ export interface StoreView {
 
 /** 种植园的田里在采哪一块、场里存了多少食物 */
 export interface FarmView {
-  /** 这一片种的是什么作物 */
+  /** 这一片现在种的是什么作物 */
   readonly crop: CropId
+  /** 这座园现在能选的作物：买下 Corn 科技后才有玉米 */
+  readonly cropChoices: readonly CropId[]
   /** 正在采的田；null = 没在采 */
   readonly target: TileCoord | null
   readonly harvesting: boolean
@@ -409,7 +412,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       ? []
       : saved.sites.map((site) => ({ ...site, paused: site.paused ?? false }))
   const restoredMarket = restoredSites.find((site) => site.building === 'market')?.coord ?? null
-  const restoredPlantations = saved?.plantations ?? []
+  /** 载入的种植园：作物是 0.2.13-1 加的字段，旧档没有它，按莓果读 */
+  const restoredPlantations: readonly PlantationFarm[] = (saved?.plantations ?? []).map((farm) => ({
+    ...farm,
+    crop: farm.crop ?? DEFAULT_PLANTATION_CROP,
+    fields: farm.fields.map((field) => ({
+      ...field,
+      crop: field.crop ?? DEFAULT_PLANTATION_CROP,
+    })),
+  }))
   const restoredFields = restoredPlantations.flatMap((farm) => farm.order)
   /** 出现点记录：0.2.7-2 的旧档只有格子，补一个落成时刻；没带、或档里的格子走不到市场，照规则给有市场的档重挑一个 */
   const restoredPost = ((): CaravanPostSpot | null => {
@@ -820,7 +831,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               ? {}
               : {
                   farm: {
-                    crop: PLANTATION_CROP,
+                    crop: farm.crop,
+                    cropChoices: cropChoicesOf(tech?.owned ?? []),
                     target: field?.coord ?? null,
                     harvesting: farm.harvest !== null,
                     stored: farm.stored,

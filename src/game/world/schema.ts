@@ -13,6 +13,7 @@ import type { MealKind, MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { CropId } from '@src/game/core/hex/specimens'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { PlantationFarm } from '@src/game/core/farm'
@@ -203,6 +204,8 @@ export interface HostInputState {
   mealChoices?: readonly MealKind[]
   /** 这一帧要升级成 timber camp 的那座伐木场；消费后清空 */
   upgradeLumberCamp?: TileCoord
+  /** 这一帧要把哪座种植园改成种什么；消费后清空 */
+  plantationCrop?: { readonly coord: TileCoord; readonly crop: CropId }
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

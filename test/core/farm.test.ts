@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BERRY_GROW_GAME_SECONDS,
-  BERRY_HARVEST_PER_HOUR,
-  BERRY_YIELD_MAX,
-  BERRY_YIELD_MIN,
+  CROP_GROW_GAME_SECONDS,
+  CROP_SPECS,
   DAYS_PER_SEASON,
   DAY_GAME_SECONDS,
 } from '@src/game/core/balance'
@@ -11,6 +9,7 @@ import {
   activeFarmSecondsBetween,
   advanceFarm,
   createFarm,
+  cropChoicesOf,
   farmFieldViews,
   farmSlots,
   farmWorkSecondsBetween,
@@ -32,7 +31,7 @@ function freshFarm(now = 0, frozen = false): PlantationFarm {
   return createFarm(HOME, SLOTS, now, SEED, frozen)
 }
 
-describe('种植园莓果田', () => {
+describe('种植园的田', () => {
   it('商队出现点那格不给种田', () => {
     const flat = { inside: true, terrain: 'flat' } as const
     const tiles: TileMap = {
@@ -53,8 +52,8 @@ describe('种植园莓果田', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)
     expect(planted).toHaveLength(1)
-    expect(planted[0]!.yield).toBeGreaterThanOrEqual(BERRY_YIELD_MIN)
-    expect(planted[0]!.yield).toBeLessThanOrEqual(BERRY_YIELD_MAX)
+    expect(planted[0]!.yield).toBeGreaterThanOrEqual(CROP_SPECS.berry.yieldMin)
+    expect(planted[0]!.yield).toBeLessThanOrEqual(CROP_SPECS.berry.yieldMax)
 
     const coord = planted[0]!.coord
     const progressOf = (state: PlantationFarm) =>
@@ -63,10 +62,10 @@ describe('种植园莓果田', () => {
       )
     expect(progressOf(farm)).toBe(0)
 
-    const half = advanceFarm(farm, BERRY_GROW_GAME_SECONDS / 2, SEED, false)
+    const half = advanceFarm(farm, CROP_GROW_GAME_SECONDS / 2, SEED, false)
     expect(progressOf(half)).toBeCloseTo(0.5)
 
-    const next = advanceFarm(half, BERRY_GROW_GAME_SECONDS, SEED, false)
+    const next = advanceFarm(half, CROP_GROW_GAME_SECONDS, SEED, false)
     expect(progressOf(next)).toBe(1)
     expect(next.fields.filter((field) => fieldStageOf(field) === 'ripe')).toHaveLength(1)
     expect(next.fields.filter((field) => field.plantedAt !== null)).toHaveLength(2)
@@ -74,13 +73,13 @@ describe('种植园莓果田', () => {
 
   it('08:00~18:00 才采，每小时采一份先进场地库存', () => {
     let farm = freshFarm()
-    farm = advanceFarm(farm, BERRY_GROW_GAME_SECONDS, SEED, false)
+    farm = advanceFarm(farm, CROP_GROW_GAME_SECONDS, SEED, false)
     // 18:00 不采，等到第二天 08:00
     farm = advanceFarm(farm, 32 * 3600, SEED, false)
     expect(farm.harvest).not.toBeNull()
     const before = farm.stored
     farm = advanceFarm(farm, 33 * 3600, SEED, false)
-    expect(farm.stored).toBeCloseTo(before + BERRY_HARVEST_PER_HOUR)
+    expect(farm.stored).toBeCloseTo(before + CROP_SPECS.berry.harvestPerHour)
     expect(farm.fields[farm.harvest?.field ?? 0]!.collected).toBeGreaterThan(0)
   })
 
@@ -125,5 +124,66 @@ describe('种植园莓果田', () => {
         (view) => view.coord.col === withered.coord.col && view.coord.row === withered.coord.row,
       )?.stage,
     ).toBe('harvested')
+  })
+})
+
+describe('玉米田', () => {
+  it('玉米比莓果多一半：产量区间与采摘速度都放大 1.5 倍', () => {
+    const berry = CROP_SPECS.berry
+    const corn = CROP_SPECS.corn
+    expect({
+      yieldMin: corn.yieldMin / berry.yieldMin,
+      yieldMax: corn.yieldMax / berry.yieldMax,
+      harvestPerHour: corn.harvestPerHour / berry.harvestPerHour,
+    }).toEqual({ yieldMin: 1.5, yieldMax: 1.5, harvestPerHour: 1.5 })
+  })
+
+  it('玉米田的产量与采摘速度都按玉米算，成熟时间与莓果一样', () => {
+    let farm = createFarm(HOME, SLOTS, 0, SEED, false, 'corn')
+    const first = farm.fields.find((field) => field.plantedAt !== null)!
+    expect(first.crop).toBe('corn')
+    expect(first.yield).toBeGreaterThanOrEqual(CROP_SPECS.corn.yieldMin)
+    expect(first.yield).toBeLessThanOrEqual(CROP_SPECS.corn.yieldMax)
+
+    farm = advanceFarm(farm, CROP_GROW_GAME_SECONDS, SEED, false)
+    expect(fieldStageOf(farm.fields.find((field) => field.coord === first.coord)!)).toBe('ripe')
+
+    // 第二天 08:00 开始采，采一小时的量按玉米算
+    farm = advanceFarm(farm, 32 * 3600, SEED, false)
+    expect(farm.harvest).not.toBeNull()
+    const before = farm.stored
+    farm = advanceFarm(farm, 33 * 3600, SEED, false)
+    expect(farm.stored - before).toBeCloseTo(CROP_SPECS.corn.harvestPerHour)
+  })
+
+  it('改成玉米只管以后新种的田：已种下的莓果田作物、产量、采摘速度都不动', () => {
+    let farm = freshFarm()
+    farm = advanceFarm(farm, CROP_GROW_GAME_SECONDS, SEED, false)
+    const berry = farm.fields.find((field) => field.plantedAt !== null)!
+    const berryYield = berry.yield
+
+    // 换成玉米：这座园以后新种的田是玉米
+    farm = { ...farm, crop: 'corn' }
+    farm = advanceFarm(farm, 32 * 3600, SEED, false)
+    const before = farm.stored
+    farm = advanceFarm(farm, 33 * 3600, SEED, false)
+    // 旧田照旧按莓果的速度采
+    expect(farm.stored - before).toBeCloseTo(CROP_SPECS.berry.harvestPerHour)
+    const after = farm.fields.find((field) => field.coord === berry.coord)!
+    expect({ crop: after.crop, yield: after.yield }).toEqual({ crop: 'berry', yield: berryYield })
+
+    // 下一茬成熟后新种的田按玉米来
+    farm = advanceFarm(farm, 37 * 3600, SEED, false)
+    const corn = farm.fields.find((field) => field.crop === 'corn')
+    expect(corn).toBeDefined()
+    expect(corn!.yield).toBeGreaterThanOrEqual(CROP_SPECS.corn.yieldMin)
+    expect(corn!.yield).toBeLessThanOrEqual(CROP_SPECS.corn.yieldMax)
+  })
+
+  it('没买下 Corn 科技就只给莓果一种', () => {
+    expect({ before: cropChoicesOf([]), after: cropChoicesOf(['corn']) }).toEqual({
+      before: ['berry'],
+      after: ['berry', 'corn'],
+    })
   })
 })

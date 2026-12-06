@@ -1,7 +1,8 @@
 /**
- * 世界里的莓果田：一格一床作物，按茬口挂 `models/fields/registry.ts` 的几何。
+ * 世界里的田：一格一床作物，按茬口挂 `models/fields/registry.ts` 的几何。
  *
  * 田只随世界状态换茬，不自己长；风摆在 `sceneTime` 这根轴上，暂停就冻住。
+ * 几何按田自己种的作物挑（莓果 / 玉米两套）。
  */
 import {
   type BufferGeometry,
@@ -9,10 +10,10 @@ import {
   Mesh,
   type Scene,
 } from 'three/webgpu'
-import type { CropStage } from '@src/game/core/hex/specimens'
+import type { CropId, CropStage } from '@src/game/core/hex/specimens'
 import type { FarmFieldView } from '@src/game/core/farm'
 import { tileCenter, tileKey } from '@src/game/core/hex/coords'
-import { FIELDS } from '@src/game/models/fields/registry'
+import { FIELD_OF_CROP, FIELDS } from '@src/game/models/fields/registry'
 import { createBuildingShadowMaterial } from '@src/game/render/buildingMount'
 import { CROP_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'
 import type { SceneClock, SceneTint } from '@src/game/render/treeMaterial'
@@ -29,6 +30,7 @@ interface FieldMount {
   readonly group: Group
   readonly body: BufferGeometry
   readonly shadow: BufferGeometry
+  readonly crop: CropId
   readonly stage: CropStage
 }
 
@@ -55,14 +57,14 @@ export function createFieldLayer(deps: FieldLayerDeps): FieldLayer {
   }
 
   const mount = (field: FarmFieldView): FieldMount => {
-    const parts = FIELDS['berry-field'](field.stage)
+    const parts = FIELDS[FIELD_OF_CROP[field.crop]](field.stage)
     const group = new Group()
     group.add(new Mesh(parts.body, bodyMaterial))
     group.add(new Mesh(parts.shadow, shadowMaterial))
     const center = tileCenter(field.coord.col, field.coord.row)
     group.position.set(center.x, 0, center.z)
     scene.add(group)
-    return { group, body: parts.body, shadow: parts.shadow, stage: field.stage }
+    return { group, body: parts.body, shadow: parts.shadow, crop: field.crop, stage: field.stage }
   }
 
   return {
@@ -79,7 +81,7 @@ export function createFieldLayer(deps: FieldLayerDeps): FieldLayer {
       }
       for (const [key, field] of wanted) {
         const current = mounts.get(key)
-        if (current?.stage === field.stage) continue
+        if (current?.stage === field.stage && current?.crop === field.crop) continue
         if (current !== undefined) drop(key)
         mounts.set(key, mount(field))
         changed = true

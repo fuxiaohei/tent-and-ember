@@ -955,6 +955,10 @@ export function HomeView(props: HomeViewProps) {
                   driver?.setSitePaused(current.coord, !current.pause.paused)
                 }
               }}
+              onCropChange={(crop) => {
+                const current = info()
+                driver?.setPlantationCrop(current.coord, crop)
+              }}
               upgrade={info().upgrade}
               onUpgrade={() => {
                 const tile = info()
