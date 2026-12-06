@@ -52,8 +52,8 @@ interface Burst {
 export interface EffectsLayer {
   /** 喷一撮粒子：彩花（建筑顶抛散）或尘土（贴地扬尘） */
   burst(at: Vector3, kind: BurstKind): void
-  /** 建成弹一下 */
-  pop(group: Group): void
+  /** 建成弹一下；播完（`POP_SECONDS`）回调一次，工地层在这里把建筑件并进合批 */
+  pop(group: Group, onDone?: () => void): void
   /** 推进动画（现实秒）：返回还有没有在播 */
   advance(realSeconds: number): boolean
   dispose(): void
@@ -64,7 +64,7 @@ const between = (range: readonly [number, number]): number =>
 
 export function createEffectsLayer(scene: Scene): EffectsLayer {
   const bursts: Burst[] = []
-  const pops: { group: Group; age: number }[] = []
+  const pops: { group: Group; age: number; done: (() => void) | undefined }[] = []
 
   const drop = (burst: Burst): void => {
     scene.remove(burst.points)
@@ -123,13 +123,13 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
     }
   }
 
-  const pop = (group: Group): void => {
+  const pop = (group: Group, done?: () => void): void => {
     const existing = pops.find((entry) => entry.group === group)
     if (existing !== undefined) {
       existing.age = 0
       return
     }
-    pops.push({ group, age: 0 })
+    pops.push({ group, age: 0, done })
   }
 
   const advance = (realSeconds: number): boolean => {
@@ -162,7 +162,10 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
         entry.age += realSeconds
         const t = Math.min(entry.age / POP_SECONDS, 1)
         entry.group.scale.setScalar(POP_FROM + (1 - POP_FROM) * (1 - (1 - t) * (1 - t)))
-        if (t >= 1) pops.splice(pops.indexOf(entry), 1)
+        if (t >= 1) {
+          pops.splice(pops.indexOf(entry), 1)
+          entry.done?.()
+        }
       }
     }
     return bursts.length > 0 || pops.length > 0

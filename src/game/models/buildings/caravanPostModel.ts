@@ -48,7 +48,8 @@ export function buildCaravanPostGeometry(): FinishedBuilding {
 
   return {
     parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'caravan-post-body'),
+      // 空风摆：没有会摆的布，但跟建成态其它本体共用同一份风摆材质（合批要属性一致）
+      body: buildingGeometryOf(bodyPositions, bodyColors, 'caravan-post-body', []),
       shadow: buildingGeometryOf(shadowPositions, [], 'caravan-post-shadow'),
     },
     // 旗面琥珀黄，与商队货上的小旗同源

@@ -1,6 +1,7 @@
 /**
- * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵关节树，
- * 部件几何挂在各自的骨头下 —— 转骨头就带着部件走。
+ * 村民的挂载与动作：骨架数据（`villagerStyle.ts` 的 VILLAGER_BONES）→ 一棵骨头树，
+ * 全身几何合成一份蒙皮（`models/villager/villagerSkin.ts`）绑在这副骨头上 ——
+ * 转骨头就带着对应的一堆顶点走，整具人只占一个 draw call。
  *
  * 八个动作（待机 / 走路 / 推车 / 伐木 / 采石 / 钓鱼 / 摘果 / 建造）每帧直接写在关节旋转上，不用动画剪辑；
  * 同一秒数 → 同一姿态，四宫格共用一份节奏。手上的家伙（`models/villager/villagerTool.ts`）
@@ -8,15 +9,19 @@
  * 把手落在两手之间。
  */
 import {
+  Bone,
   DoubleSide,
   Mesh,
   MeshBasicNodeMaterial,
   Object3D,
+  Skeleton,
+  SkinnedMesh,
   type BufferGeometry,
   type Group,
   type Material,
 } from 'three/webgpu'
 import { attribute } from 'three/tsl'
+import { buildVillagerSkin } from '@src/game/models/villager/villagerSkin'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
 import type { VillagerCart } from '@src/game/models/villager/villagerCart'
 import type { VillagerAction } from '@src/game/core/villagerAction'
@@ -70,22 +75,28 @@ export function mountVillager(
   root.rotation.y = options.yaw ?? 0
   group.add(root)
 
-  // 关节树：父骨先建，位置 = 绑定姿态的关节位置
-  const joints = new Map<string, Object3D>()
+  // 骨头树：父骨先建，位置 = 绑定姿态的关节位置；全身顶点按骨头序号绑上去
+  const bones: Bone[] = []
+  const joints = new Map<string, Bone>()
   const bindY = new Map<string, number>()
+  const skin = new SkinnedMesh(track(buildVillagerSkin(figure)), body)
+  root.add(skin)
   for (const bone of figure.bones) {
-    const joint = new Object3D()
+    const joint = new Bone()
     joint.name = bone.name
     joint.position.set(bone.pivot[0], bone.pivot[1], bone.pivot[2])
     joints.set(bone.name, joint)
+    bones.push(joint)
     bindY.set(bone.name, bone.pivot[1])
     const parent = bone.parent === null ? null : joints.get(bone.parent)
     ;(parent ?? root).add(joint)
   }
-  for (const part of figure.parts) {
-    joints.get(part.bone)?.add(new Mesh(track(part.geometry), body))
-  }
+  // 各 part 的顶点已经并进蒙皮几何，原几何在这里就放掉
+  for (const part of figure.parts) part.geometry.dispose()
   root.add(new Mesh(track(figure.shadow), shadow))
+  // 绑定矩阵按这一刻的世界矩阵算：先把根节点与骨头树更新到世界，再绑
+  root.updateMatrixWorld(true)
+  skin.bind(new Skeleton(bones))
   // 推车：几何归调用方管，`setCart(null)` 只是摘下来，不释放
   let cartMeshes: Mesh[] = []
   const setCart = (cart: VillagerCart | null): void => {

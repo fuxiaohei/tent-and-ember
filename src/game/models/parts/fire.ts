@@ -83,7 +83,11 @@ export function pushFlame(positions: number[], heights: number[], cores: number[
   cone(-0.045, -0.03, 0.036, 0.13, 1)
 }
 
-/** 火焰几何：顶点 + `flameH` / `flameCore` 两份着色属性，不带颜色 */
+/**
+ * 火焰几何：顶点 + `flameH` / `flameCore` 两份着色属性，不带颜色。
+ * `flameBase` 是这簇火的根（缩放 / 摇曳都绕它算）：单簇挂件留原点，
+ * 合批时由渲染层写成它在世界里的根位置。
+ */
 export function flameGeometryOf(
   positions: number[],
   heights: number[],
@@ -93,6 +97,7 @@ export function flameGeometryOf(
   const geometry = buildingGeometryOf(positions, [], name)
   geometry.setAttribute('flameH', new Float32BufferAttribute(heights, 1))
   geometry.setAttribute('flameCore', new Float32BufferAttribute(cores, 1))
+  geometry.setAttribute('flameBase', new Float32BufferAttribute(positions.length, 3))
   return geometry
 }
 

@@ -22,6 +22,7 @@ import {
   type Group,
   type Material,
   type MeshBasicMaterial,
+  type Object3D,
 } from 'three/webgpu'
 import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/models/kit/palette'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
@@ -180,10 +181,51 @@ export function mountBuildingParts(
 export interface MountedBuilding {
   /** 烟：没烟的建筑是 null，停 / 放交给 `stepSmoke` */
   readonly smoke: MountedSmoke | null
+  /** 建筑件（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）：完工弹跳播完由工地层摘掉、并入合批 */
+  readonly pieces: Object3D[]
 }
 
 /** 火苗根部往上多少挂那团光晕 */
 const HALO_LIFT = 0.16
+
+/** 火堆上的两圈光晕（假 bloom）：跟火苗同位，内层亮、外层大而淡 */
+function mountFireHalo(
+  group: Group,
+  parts: BuildingParts,
+  materials: BuildingMaterials,
+): void {
+  if (parts.flameAt === undefined) return
+  const at = parts.flameAt
+  const halo = new Sprite(materials.halo)
+  halo.position.set(at.x, at.y + HALO_LIFT, at.z)
+  halo.scale.setScalar(FIRE_HALO_SIZE)
+  group.add(halo)
+  // 外层更大更淡的一圈（假 bloom）：跟内层同位，尺寸按倍率放大
+  const haloOuter = new Sprite(materials.haloOuter)
+  haloOuter.position.copy(halo.position)
+  haloOuter.scale.setScalar(FIRE_HALO_SIZE * HALO_OUTER.size)
+  group.add(haloOuter)
+}
+
+/**
+ * 建成建筑留在场景里的锚点件：烟与光晕 —— 它们各有自己的材质 / 朝向，合不了批，
+ * 建筑件交给 `buildingBatch.ts`。
+ */
+export function mountFinishedAnchor(
+  group: Group,
+  building: FinishedBuilding,
+  materials: BuildingMaterials,
+  options: BuildingMountOptions = {},
+): MountedParts {
+  const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
+  let smoke: MountedSmoke | null = null
+  if (building.parts.smoke) {
+    smoke = mountSmoke(building.parts.smoke, materials.clock, materials.tint, track)
+    group.add(smoke.mesh)
+  }
+  mountFireHalo(group, building.parts, materials)
+  return { smoke }
+}
 
 /** 把一座建成的建筑挂进 group：本体 / 阴影 / 暖光 / 火 / 光池 / 旗，并交出要每帧动的件 */
 export function mountFinishedBuilding(
@@ -194,24 +236,19 @@ export function mountFinishedBuilding(
   options: BuildingMountOptions = {},
 ): MountedBuilding {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
+  const before = group.children.length
   const { smoke } = mountBuildingParts(group, building.parts, materials, { track })
-  if (building.parts.flameAt !== undefined) {
-    const at = building.parts.flameAt
-    const halo = new Sprite(materials.halo)
-    halo.position.set(at.x, at.y + HALO_LIFT, at.z)
-    halo.scale.setScalar(FIRE_HALO_SIZE)
-    group.add(halo)
-    // 外层更大更淡的一圈（假 bloom）：跟内层同位，尺寸按倍率放大
-    const haloOuter = new Sprite(materials.haloOuter)
-    haloOuter.position.copy(halo.position)
-    haloOuter.scale.setScalar(FIRE_HALO_SIZE * HALO_OUTER.size)
-    group.add(haloOuter)
-  }
+  // 烟与光晕是锚点，留在组里；其余这几件等弹跳播完就摘掉并进合批
+  const pieces: Object3D[] = group.children
+    .slice(before)
+    .filter((child) => child !== smoke?.mesh)
+  mountFireHalo(group, building.parts, materials)
   for (const flag of building.flags) {
     const mesh = new Mesh(track(flag.geometry), flagMaterial)
     mesh.position.set(flag.anchor.x, 0, flag.anchor.z)
     mesh.rotation.y = flag.yaw
     group.add(mesh)
+    pieces.push(mesh)
   }
-  return { smoke }
+  return { smoke, pieces }
 }

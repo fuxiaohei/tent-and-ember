@@ -95,6 +95,7 @@ function fireFlicker(time: FloatNode, phase: FloatNode): FloatNode {
 /**
  * 火焰：形状在 `positionNode`（整体呼吸 + 尖部摇两道，位移按 `flameH` 加权），
  * 颜色在 `colorNode`（根 → 尖渐变 × 昼夜色 × 明灭呼吸）。不写深度，内焰才透得出来。
+ * 呼吸绕 `flameBase` 缩放：单簇火留原点，合批后每簇仍从自己的根部起。
  */
 export function createFlameMaterial(
   time: SceneClock,
@@ -108,6 +109,7 @@ export function createFlameMaterial(
   })
   const height = attribute('flameH', 'float')
   const core = attribute('flameCore', 'float')
+  const base = attribute('flameBase', 'vec3')
   const phase = firePhase()
   const breath = fireFlicker(time, phase)
   const swayX = sin(
@@ -119,7 +121,9 @@ export function createFlameMaterial(
   const yScale = breath.sub(0.5).mul(FLAME_MOTION.breatheY).add(1)
   const xzScale = breath.sub(0.5).mul(FLAME_MOTION.breatheXz).add(1)
   material.positionNode = positionLocal
+    .sub(base)
     .mul(vec3(xzScale, yScale, xzScale))
+    .add(base)
     .add(vec3(swayX, float(0), swayZ))
   const outer = mix(color(FLAME_COLORS.root), color(FLAME_COLORS.tip), height)
   const inner = mix(color(FLAME_COLORS.coreRoot), color(FLAME_COLORS.coreTip), height)

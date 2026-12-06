@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import {
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  Vector3,
+  type BufferGeometry,
+} from 'three/webgpu'
+import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { createBuildingBatch } from '@src/game/render/buildingBatch'
+import type { BuildingMaterials } from '@src/game/render/buildingMount'
+
+/** 合批只认材质本身，不读夜色 / 时钟那几根 uniform：给一份光板材质就够 */
+function dummyMaterials(): BuildingMaterials {
+  const material = (): MeshBasicMaterial => new MeshBasicMaterial()
+  return {
+    body: material(),
+    shadow: material(),
+    doorGlow: material(),
+    flame: material(),
+    pool: material(),
+  } as unknown as BuildingMaterials
+}
+
+function verticesOf(geometry: BufferGeometry): number {
+  return geometry.getAttribute('position').count
+}
+
+describe('建成建筑合批', () => {
+  it('两座同款建筑：顶点翻倍、包围盒跨两格，draw call 只按通道数', () => {
+    const building = BUILDINGS.warehouse.finished()
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    batch.rebuild([
+      { finished: building, x: 0, z: 0, yaw: 0 },
+      { finished: building, x: 2, z: 0, yaw: 0 },
+    ])
+    // 仓库只有本体 / 影 / 门洞光三个通道
+    expect(batch.drawCalls).toBe(3)
+    expect(scene.children.map((child) => child.name)).toEqual([
+      'batch-body',
+      'batch-shadow',
+      'batch-door-glow',
+    ])
+    const body = scene.getObjectByName('batch-body') as Mesh
+    expect(verticesOf(body.geometry)).toBe(verticesOf(building.parts.body) * 2)
+
+    const single = building.parts.body.clone()
+    single.computeBoundingBox()
+    const width = single.boundingBox!.max.x - single.boundingBox!.min.x
+    body.geometry.computeBoundingBox()
+    const box = body.geometry.boundingBox!
+    expect(box.max.x - box.min.x).toBeCloseTo(width + 2, 5)
+    expect(box.min.y).toBeCloseTo(single.boundingBox!.min.y, 5)
+  })
+
+  it('空通道不建 mesh；rebuild([]) 收干净，再重建不重复占场景', () => {
+    const building = BUILDINGS.warehouse.finished()
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0 }])
+    expect(scene.children.length).toBe(3)
+    expect(scene.getObjectByName('batch-flame')).toBeUndefined()
+    expect(scene.getObjectByName('batch-pool')).toBeUndefined()
+    expect(scene.getObjectByName('batch-flag')).toBeUndefined()
+
+    batch.rebuild([])
+    expect(batch.drawCalls).toBe(0)
+    expect(scene.children.length).toBe(0)
+
+    batch.rebuild([{ finished: building, x: 0, z: 0, yaw: 0 }])
+    expect(batch.drawCalls).toBe(3)
+    batch.rebuild([
+      { finished: building, x: 0, z: 0, yaw: 0 },
+      { finished: building, x: 2, z: 0, yaw: 0 },
+    ])
+    expect(scene.children.length).toBe(3)
+  })
+
+  it('带火的建筑：火苗合进一块，缩放原点写成它自己的落点', () => {
+    const building = BUILDINGS.residence.finished()
+    const yaw = Math.PI / 2
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    batch.rebuild([{ finished: building, x: 3, z: -1, yaw }])
+    // 本体 / 影 / 门洞光 / 火苗 / 光池
+    expect(batch.drawCalls).toBe(5)
+    const flame = scene.getObjectByName('batch-flame') as Mesh
+    const at = building.parts.flameAt!
+    const base = new Vector3(at.x, at.y, at.z).applyMatrix4(
+      new Matrix4().makeRotationY(yaw).setPosition(3, 0, -1),
+    )
+    const attribute = flame.geometry.getAttribute('flameBase')
+    for (let vertex = 0; vertex < attribute.count; vertex++) {
+      expect(attribute.getX(vertex)).toBeCloseTo(base.x, 5)
+      expect(attribute.getY(vertex)).toBeCloseTo(base.y, 5)
+      expect(attribute.getZ(vertex)).toBeCloseTo(base.z, 5)
+    }
+  })
+})

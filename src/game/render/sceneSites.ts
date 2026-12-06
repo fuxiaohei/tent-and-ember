@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   Group,
   Vector3,
+  type Object3D,
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, tileKey } from '@src/game/core/hex/coords'
@@ -24,8 +25,10 @@ import {
   createBuildingMaterials,
   fireHaloOpacity,
   mountBuildingParts,
+  mountFinishedAnchor,
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
+import { createBuildingBatch, type BatchPlacement } from '@src/game/render/buildingBatch'
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke, type MountedSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
@@ -86,6 +89,10 @@ export interface SiteMount {
   smokePlaying: boolean
   /** 建造中抖动的相位：按「格子 + 建筑」定值（facingAt 同款哈希），不同建筑不同步 */
   readonly shakePhase: number
+  /** 建成态且建筑件已并进合批：组里只剩烟 / 光晕 / 院内树 */
+  batched: boolean
+  /** 还在弹跳期的建筑件（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）：播完从组里摘掉 */
+  readonly pieces: Object3D[]
 }
 
 export interface SiteLayer {
@@ -144,6 +151,30 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
 
   const siteViews = new Map<string, SiteMount>()
 
+  // —— 建成建筑合批：按材质通道各合成一块，整场建成建筑固定占「通道数」个 draw call ——
+  const batch = createBuildingBatch(scene, buildingMaterials, campFlagMaterial)
+  /** 合批内容过期：工地增删 / 完工并入后置脏，一帧里只重建一次 */
+  let batchDirty = false
+
+  /** 把已并入的建成建筑按当前名单重建一遍；真重建了返回 true（场景要重画） */
+  const flushBatch = (): boolean => {
+    if (!batchDirty) return false
+    batchDirty = false
+    const placements: BatchPlacement[] = []
+    for (const view of siteViews.values()) {
+      if (!view.batched) continue
+      const at = view.group.position
+      placements.push({
+        finished: finishedOf(view.building),
+        x: at.x,
+        z: at.z,
+        yaw: view.group.rotation.y,
+      })
+    }
+    batch.rebuild(placements)
+    return true
+  }
+
   const dropSite = (key: string): void => {
     const view = siteViews.get(key)
     if (view === undefined) return
@@ -154,11 +185,15 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       const at = treeBatches.indexOf(view.trees)
       if (at >= 0) treeBatches.splice(at, 1)
     }
+    if (view.batched) batchDirty = true
     siteViews.delete(key)
   }
 
-  /** 挂一座工地：三态几何按 (id, stage) 共享一份，朝向由格子 + 建筑现算 */
-  const mountSite = (site: SiteOnIsland): SiteMount => {
+  /**
+   * 挂一座工地：三态几何按 (id, stage) 共享一份，朝向由格子 + 建筑现算。
+   * 建成态的建筑件交给合批；`popping` 是刚完工那一座 —— 先整座挂上弹一下，播完再并批。
+   */
+  const mountSite = (site: SiteOnIsland, popping: boolean): SiteMount => {
     const group = new Group()
     const center = tileCenter(site.coord.col, site.coord.row)
     group.position.set(center.x, 0, center.z)
@@ -169,21 +204,28 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const geometries: BufferGeometry[] = []
     let treeEntry: TreeBatch | null = null
     let smoke: MountedSmoke | null = null
+    const pieces: Object3D[] = []
     const track = <T extends BufferGeometry>(geometry: T): T => {
       geometries.push(geometry)
       return geometry
     }
     if (site.stage === 'finished') {
       const finished = finishedOf(site.building)
-      const mounted = mountFinishedBuilding(
-        group,
-        finished,
-        buildingMaterials,
-        campFlagMaterial,
-      )
-      smoke = mounted.smoke
+      if (popping) {
+        const mounted = mountFinishedBuilding(
+          group,
+          finished,
+          buildingMaterials,
+          campFlagMaterial,
+        )
+        smoke = mounted.smoke
+        pieces.push(...mounted.pieces)
+      } else {
+        smoke = mountFinishedAnchor(group, finished, buildingMaterials).smoke
+        batchDirty = true
+      }
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色、跟着风摆
-      treeEntry = drawTrees(finished.trees, group, track)
+      treeEntry = finished.trees.length > 0 ? drawTrees(finished.trees, group, track) : null
     } else if (site.stage === 'construction') {
       mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
@@ -200,9 +242,21 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       smokePlaying: !site.paused,
       shakePhase:
         hashUnit(mixSeed(site.coord.col, site.coord.row), fnv1a(site.building)) * Math.PI * 2,
+      batched: site.stage === 'finished' && !popping,
+      pieces,
     }
     siteViews.set(tileKey(site.coord), view)
     return view
+  }
+
+  /** 刚完工那一座的弹跳播完：摘掉建筑件、整组回到 1 倍，把它并入合批 */
+  const mergeSite = (key: string, view: SiteMount): void => {
+    if (siteViews.get(key) !== view || view.batched) return
+    for (const piece of view.pieces) piece.removeFromParent()
+    view.pieces.length = 0
+    view.group.scale.setScalar(1)
+    view.batched = true
+    batchDirty = true
   }
 
   /** 进页面时的头一趟 `applySites`：把已有的工地挂上就算，不触发瞬时效果 */
@@ -249,12 +303,12 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
           current !== undefined && current.stage !== 'finished' && site.stage === 'finished'
         const placed = primed && current === undefined
         if (current !== undefined) dropSite(key)
-        const view = mountSite(site)
+        const view = mountSite(site, finished)
         changed = true
         const at = view.group.position
         if (finished) {
           effects.burst(new Vector3(at.x, BURST_TOP_Y, at.z), 'confetti')
-          effects.pop(view.group)
+          effects.pop(view.group, () => mergeSite(key, view))
         } else if (placed) {
           effects.burst(new Vector3(at.x, BURST_DUST_Y, at.z), 'dust')
         }
@@ -265,6 +319,8 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         changed = true
       }
       primed = true
+      // 增删 / 完工并入都在这儿落一次合批：一趟 applySites 只重建一次
+      flushBatch()
       return changed
     },
     setNightness(next: number): void {
@@ -276,11 +332,14 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     },
     animateCamps,
     advanceEffects(realSeconds: number): boolean {
-      return effects.advance(realSeconds)
+      // 弹跳播完的那一帧会并进合批：重建了就是要重画
+      const playing = effects.advance(realSeconds)
+      return flushBatch() || playing
     },
     siteViews,
     dispose(): void {
       effects.dispose()
+      batch.dispose()
       for (const key of [...siteViews.keys()]) dropSite(key)
       for (const building of sharedFinished.values()) {
         disposeBuildingParts(building.parts)
