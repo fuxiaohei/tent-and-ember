@@ -1,0 +1,196 @@
+package world
+
+// consumption（TS game/world/systems/consumption.ts 1:1）：人口消耗——每小时按仓储余量与
+// 勾选的口粮扣食物 / 鱼 / 熏鱼与维护木石，同节拍结算经验。
+
+import (
+	"math"
+	"slices"
+
+	sim "tiny-town-go/internal/sim"
+	"tiny-town-go/internal/sim/ecs"
+)
+
+// consExperienceEqual 判「这一小时经验动没动」。TS settleExperienceHour 没变就交回同一个
+// 对象（恒等比较）；Go 值语义降级为值相等（合同 §1）。
+func consExperienceEqual(a, b sim.ExperienceRuntime) bool {
+	return a.State == b.State && slices.Equal(a.Notices, b.Notices)
+}
+
+// SetMealPlan 是小镇口粮选择：读这一帧的请求，规范化后写进 MealPlan；没变不写。
+var SetMealPlan = ecs.NewSystem("Game/SetMealPlan",
+	ecs.Spec{
+		Resources: map[string]ecs.ResourceAccess{"mealPlan": ecs.WriteResource(MealPlan)},
+		Services:  map[string]ecs.ServiceAccess{"input": ecs.Use[*HostInputState](HostInput)},
+	},
+	func(ctx *ecs.SystemContext) error {
+		input := ecs.ServiceAs[*HostInputState](ctx.Services, "input")
+		mealPlanCell := ecs.ResW[*sim.MealPlanState](ctx.Resources, "mealPlan")
+
+		request := input.MealChoices
+		input.MealChoices = nil // 消费即清空（TS services.input.mealChoices = undefined）
+		if request == nil {
+			return nil
+		}
+		choices := sim.NormalizeMealChoices(request)
+		current := mealPlanCell.Get().Choices
+		same := len(choices) == len(current) && slices.Equal(choices, current)
+		if !same {
+			mealPlanCell.Set(&sim.MealPlanState{Choices: choices})
+		}
+		return nil
+	})
+
+// ConsumeResources 是人口消耗：每小时结算一次，排在送货之后，同一 tick 到货的食物先入库。
+//
+// 食物 / 鱼按仓储余量加权抽：平时每人 1/12 份、冬天 1/8 份；冬天另按每人 1/8 份扣木材。
+// 建筑日常维护每座每天 1 点木柴、每两座向上取整 1 点石头，同节拍按小时摊扣，扣到 0 为止。
+// 库存不够就少扣、记缺口；经验按缺口记事（sim/experience.go），同一个小时节拍顺带结算。
+var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
+	ecs.Spec{Resources: map[string]ecs.ResourceAccess{
+		"time":        ecs.ReadResource(Time),
+		"grid":        ecs.ReadResource(Grid),
+		"sites":       ecs.ReadResource(Sites),
+		"villagers":   ecs.ReadResource(Villagers),
+		"storage":     ecs.WriteResource(Storage),
+		"consumption": ecs.WriteResource(Consumption),
+		"mealPlan":    ecs.ReadResource(MealPlan),
+		"experience":  ecs.WriteResource(Experience),
+	}},
+	func(ctx *ecs.SystemContext) error {
+		timeCell := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
+		gridCell := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
+		sitesCell := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
+		villagersCell := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
+		storageCell := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
+		consumptionCell := ecs.ResW[*sim.ConsumptionState](ctx.Resources, "consumption")
+		mealPlanCell := ecs.ResR[*sim.MealPlanState](ctx.Resources, "mealPlan")
+		experienceCell := ecs.ResW[*sim.ExperienceRuntime](ctx.Resources, "experience")
+
+		now := timeCell.Get().Seconds
+		state := consumptionCell.Get()
+		choices := mealPlanCell.Get().Choices
+		settle := float64(sim.VillagerMealSettleGameSeconds)
+		dueEnd := math.Floor(now/settle) * settle
+		if dueEnd <= state.LastMealAt {
+			return nil
+		}
+
+		store := storageCell.Get()
+		people := len(*villagersCell.Get())
+		sites := *sitesCell.Get()
+		aggregate := store.Camp
+		for _, warehouse := range store.Warehouses {
+			aggregate = sim.AddStock(aggregate, warehouse.Stock)
+		}
+		last := state.Last
+		lastAt := state.LastMealAt
+		experience := experienceCell.Get()
+		var eatenFood, eatenFish, eatenSmokedFish, eatenWood, upkeepWood, upkeepStone float64
+
+		// 平时的口粮份数；冬天吃得快，柴火按自己那一份（VillagerFuelGameSeconds）
+		share := settle / float64(sim.VillagerMealGameSeconds)
+		winterShare := settle / float64(sim.VillagerWinterMealGameSeconds)
+		fuelShare := settle / float64(sim.VillagerFuelGameSeconds)
+		upkeepShare := settle / float64(sim.DayGameSeconds)
+		for at := state.LastMealAt + settle; at <= dueEnd; at += settle {
+			winter := sim.IsFrozenSeason(sim.CalendarAt(at).Season)
+			mealShare := share
+			if winter {
+				mealShare = winterShare
+			}
+			result := sim.ConsumeCycle(
+				aggregate,
+				people,
+				winter,
+				sim.MealRng(gridCell.Get().Seed, int(math.Floor(at/settle))),
+				mealShare,
+				fuelShare,
+				choices,
+			)
+			aggregate = result.Stock
+			eatenFood += result.Tally.Food
+			eatenFish += result.Tally.Fish
+			eatenSmokedFish += result.Tally.SmokedFish
+			eatenWood += result.Tally.Wood
+
+			// 建筑日常维护：每天的量摊到每小时，只数已经建成的
+			finished := 0
+			for _, site := range sites {
+				if sim.StageAt(site, at) == "finished" {
+					finished++
+				}
+			}
+			upkeep := sim.UpkeepCostOf(finished)
+			payWood := math.Min(upkeep.Wood*upkeepShare, aggregate.Wood)
+			payStone := math.Min(upkeep.Stone*upkeepShare, aggregate.Stone)
+			aggregate.Wood -= payWood
+			aggregate.Stone -= payStone
+			upkeepWood += payWood
+			upkeepStone += payStone
+
+			// 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
+			starved := result.Tally.Unfed > 1e-6
+			upkeepShort := upkeep.Wood+upkeep.Stone > 0 && payWood == 0 && payStone == 0
+			// TS：experience = settleExperienceHour(experience, …)——没变就还是原来那个对象
+			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{Starved: starved, UpkeepShort: upkeepShort}, at)
+			if !consExperienceEqual(next, *experience) {
+				experience = &next
+			}
+
+			last = sim.ConsumptionLast{MealTally: result.Tally, At: at}
+			lastAt = at
+		}
+
+		var costs []sim.ResourceCost
+		if eatenFood > 0 {
+			costs = append(costs, sim.ResourceCost{Kind: "food", Amount: eatenFood})
+		}
+		if eatenFish > 0 {
+			costs = append(costs, sim.ResourceCost{Kind: "fish", Amount: eatenFish})
+		}
+		if eatenSmokedFish > 0 {
+			costs = append(costs, sim.ResourceCost{Kind: "smoked-fish", Amount: eatenSmokedFish})
+		}
+		if eatenWood+upkeepWood > 0 {
+			costs = append(costs, sim.ResourceCost{Kind: "wood", Amount: eatenWood + upkeepWood})
+		}
+		if upkeepStone > 0 {
+			costs = append(costs, sim.ResourceCost{Kind: "stone", Amount: upkeepStone})
+		}
+		var paid []sim.ResourceStock
+		if len(costs) > 0 {
+			stocks := make([]sim.ResourceStock, 0, len(store.Warehouses)+1)
+			stocks = append(stocks, store.Camp)
+			for _, warehouse := range store.Warehouses {
+				stocks = append(stocks, warehouse.Stock)
+			}
+			// 合计是按同一份库存扣出来的，付不起只可能是接线错了；先不推进，下一帧重试
+			charged, canPay := sim.SpendResources(stocks, costs)
+			if !canPay {
+				return nil
+			}
+			paid = charged
+		}
+		if paid != nil {
+			warehouses := make([]sim.WarehouseStore, len(store.Warehouses))
+			for index, warehouse := range store.Warehouses {
+				warehouses[index] = warehouse
+				warehouses[index].Stock = paid[index+1]
+			}
+			// 写资源换新指针（合同 §2）：Past / SampledAt / Trends 原样带过去（TS ...store）
+			storageCell.Set(&sim.StoreState{
+				Camp:       paid[0],
+				Warehouses: warehouses,
+				Past:       store.Past,
+				SampledAt:  store.SampledAt,
+				Trends:     store.Trends,
+			})
+		}
+		// TS：experience !== resources.experience.get() 才写（恒等 → Go 指针比较）
+		if experience != experienceCell.Get() {
+			experienceCell.Set(experience)
+		}
+		consumptionCell.Set(&sim.ConsumptionState{LastMealAt: lastAt, Last: last})
+		return nil
+	})

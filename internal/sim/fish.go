@@ -71,3 +71,78 @@ func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64) *ordMap[FishStoc
 	}
 	return next
 }
+
+// FishMap 是鱼表的导出别名：world 层按名字引用（ordMap 本身未导出）。
+// 注意：运行时键是帧内局部键（LocalKey），存档键是 tileKey 字符串，两侧换算都要帧。
+type FishMap = ordMap[FishStock]
+
+// FishMapOf 从存档条目重建鱼表（TS `new Map(saved.fish)`，插入序 = 存档序）。
+func FishMapOf(frame TileFrame, entries []FishSaveEntry) *FishMap {
+	stocks := newOrdMap[FishStock]()
+	for _, entry := range entries {
+		coord, ok := tileCoordOfKey(entry.Key)
+		if !ok {
+			continue
+		}
+		stocks.set(LocalKey(frame, coord.Col, coord.Row), entry.Stock)
+	}
+	return stocks
+}
+
+// FishSaveEntriesOf 鱼表 → 存档条目（TS `[...fish.entries()]`，插入序）。
+func FishSaveEntriesOf(frame TileFrame, stocks *FishMap) []FishSaveEntry {
+	keys := stocks.iterKeys()
+	entries := make([]FishSaveEntry, 0, len(keys))
+	for _, key := range keys {
+		stock, _ := stocks.get(key)
+		coord := DecodeLocalKey(frame, key)
+		entries = append(entries, FishSaveEntry{Key: TileKey(coord), Stock: stock})
+	}
+	return entries
+}
+
+// FishStockAt 查一格鱼（场景按格读）。
+func FishStockAt(stocks *FishMap, frame TileFrame, coord TileCoord) (FishStock, bool) {
+	stock, ok := stocks.get(LocalKey(frame, coord.Col, coord.Row))
+	return stock, ok
+}
+
+// tileCoordOfKey 解析 tileKey 字符串（"col,row"）。
+func tileCoordOfKey(key string) (TileCoord, bool) {
+	for i := 0; i < len(key); i++ {
+		if key[i] != ',' {
+			continue
+		}
+		col, ok1 := atoiKey(key[:i])
+		row, ok2 := atoiKey(key[i+1:])
+		if !ok1 || !ok2 {
+			return TileCoord{}, false
+		}
+		return TileCoord{Col: col, Row: row}, true
+	}
+	return TileCoord{}, false
+}
+
+// atoiKey 是小整数解析（对称 itoa2 的键域）。
+func atoiKey(s string) (int, bool) {
+	v := 0
+	neg := false
+	start := 0
+	if len(s) > 0 && (s[0] == '-' || s[0] == '+') {
+		neg = s[0] == '-'
+		start = 1
+	}
+	if start == len(s) {
+		return 0, false
+	}
+	for i := start; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, false
+		}
+		v = v*10 + int(s[i]-'0')
+	}
+	if neg {
+		v = -v
+	}
+	return v, true
+}
