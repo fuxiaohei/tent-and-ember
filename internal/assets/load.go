@@ -3,7 +3,6 @@ package assets
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo/core"
@@ -24,13 +23,19 @@ func DecodeJSON(path string, data []byte, v any) error {
 	return nil
 }
 
+// readError 把 core.Scope.ReadAsset 的读取失败变成可诊断的 *loaderr.Error。
+// 注意 WithFile 对非 *Error 原样返回，所以先经 Errorf 建壳（%w 保链）再补文件名。
+func readError(path string, err error) error {
+	return loaderr.WithFile(loaderr.Errorf("", loadFix, "资源读取失败: %w", err), path)
+}
+
 // LoadJSON 经 core.Scope.ReadAsset 装载 resources/ 下的 JSON 资产并严格解码到 v。
 // 错误都是 *loaderr.Error（loaderr.As 可取）：读取失败带文件名，解码失败带行列。
 // done 恰好被调用一次。
 func LoadJSON(cx *core.Scope, path string, v any, done func(err error)) {
 	cx.ReadAsset(path, func(data []byte, err error) {
 		if err != nil {
-			done(loaderr.WithFile(fmt.Errorf("资源读取失败: %w", err), path))
+			done(readError(path, err))
 			return
 		}
 		done(DecodeJSON(path, data, v))

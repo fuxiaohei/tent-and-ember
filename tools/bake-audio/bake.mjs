@@ -4,7 +4,7 @@
  *
  * 用法：
  *   node tools/bake-audio/bake.mjs                    # 全量烘焙 → cmd/tiny-town/resources/audio/
- *   node tools/bake-audio/bake.mjs --only music.winter,sfx.toast
+ *   node tools/bake-audio/bake.mjs --only music.winter,sfx.toast --out /tmp/audio-try
  *   node tools/bake-audio/bake.mjs --out /tmp/audio-try
  *   node tools/bake-audio/bake.mjs --manifest-only    # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
  *
@@ -37,6 +37,13 @@ const flag = (name) => {
 }
 const OUT_DIR = resolve(REPO_ROOT, flag('out') ?? join('cmd', 'tiny-town', 'resources', 'audio'))
 const ONLY = flag('only') ?? ''
+
+if (ONLY && !flag('out') && !argv.includes('--manifest-only')) {
+  // --only 只烘子集，manifest.json 会被重写成子集（其余条目丢失）；
+  // 缺省目录是入库产物，子集调试一律搭配 --out。
+  console.error('[bake] --only 会把 manifest.json 重写成子集，必须搭配 --out（如 --out /tmp/audio-try）；要更新正式产物请全量烘焙（去掉 --only）')
+  process.exit(1)
+}
 const PORT = Number(process.env.PORT ?? 5201)
 
 if (argv.includes('--manifest-only')) {

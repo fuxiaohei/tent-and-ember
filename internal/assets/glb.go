@@ -82,7 +82,7 @@ func LoadGLBAsset(cx *core.Scope, rec FileRef, done func(*GLB, error)) {
 	path := "models/" + rec.File
 	cx.ReadAsset(path, func(data []byte, err error) {
 		if err != nil {
-			done(nil, loaderr.WithFile(fmt.Errorf("资源读取失败: %w", err), path))
+			done(nil, readError(path, err))
 			return
 		}
 		done(LoadGLB(path, data, rec))

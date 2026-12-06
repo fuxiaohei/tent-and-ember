@@ -120,11 +120,12 @@ type TreeItem struct {
 // ---- field.json ----
 
 // FieldsIndex 是 models/field.json：农田按生长阶段的 GLB 记录。
+// Fields 用值类型 map（与其余三份清单一致）：JSON null 条目解成零值、不 panic。
 type FieldsIndex struct {
-	Version   int               `json:"version"`
-	Generator string            `json:"generator"`
-	TSRev     string            `json:"tsRev"`
-	Fields    map[string]*Field `json:"fields"`
+	Version   int              `json:"version"`
+	Generator string           `json:"generator"`
+	TSRev     string           `json:"tsRev"`
+	Fields    map[string]Field `json:"fields"`
 }
 
 // Field 是一种农田（作物 + 各生长阶段）。
@@ -323,16 +324,29 @@ type OptionValue struct {
 // IsList 报告该选项值是否为数组形态。
 func (o OptionValue) IsList() bool { return o.Many != nil }
 
-// UnmarshalJSON 严格解码选项值：只接受字符串或字符串数组。
+// UnmarshalJSON 严格解码选项值：只接受字符串或字符串数组，null 也拒
+// （json 对 null 解 string 是 no-op 成功，会把坏清单变成空串假数据）。
 func (o *OptionValue) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return fmt.Errorf("选项值不接受 null，须为字符串或字符串数组")
+	}
 	var one string
 	if err := json.Unmarshal(data, &one); err == nil {
 		*o = OptionValue{One: one}
 		return nil
 	}
-	var many []string
+	var many []json.RawMessage
 	if err := json.Unmarshal(data, &many); err == nil {
-		*o = OptionValue{Many: many}
+		out := make([]string, len(many))
+		for i, raw := range many {
+			if string(raw) == "null" {
+				return fmt.Errorf("选项值数组元素不接受 null（第 %d 项）", i)
+			}
+			if err := json.Unmarshal(raw, &out[i]); err != nil {
+				return fmt.Errorf("选项值数组元素须为字符串（第 %d 项）: %s", i, raw)
+			}
+		}
+		*o = OptionValue{Many: out}
 		return nil
 	}
 	return fmt.Errorf("选项值须为字符串或字符串数组，得到 %s", data)

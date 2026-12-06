@@ -11,7 +11,7 @@ cd tools/bake-audio
 npm install                      # 只装 playwright-core（用系统 Chrome，不下载浏览器）
 cd ../..
 node tools/bake-audio/bake.mjs                          # 全量烘焙
-node tools/bake-audio/bake.mjs --only music.winter      # 只烘一项（调试）
+node tools/bake-audio/bake.mjs --only music.winter --out /tmp/audio-try   # 只烘一项（调试；--only 必须搭配 --out，否则 manifest 会被覆写成子集）
 node tools/bake-audio/bake.mjs --out /tmp/audio-try     # 别的落盘目录
 node tools/bake-audio/bake.mjs --manifest-only          # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
 ```

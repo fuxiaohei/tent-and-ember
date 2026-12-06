@@ -2,7 +2,6 @@ package assets
 
 import (
 	"encoding/binary"
-	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
@@ -154,7 +153,7 @@ func LoadSoundAsset(cx *core.Scope, ref SoundRef, done func(error)) {
 	path := "audio/" + ref.Sound.File
 	cx.ReadAsset(path, func(data []byte, err error) {
 		if err != nil {
-			done(loaderr.WithFile(fmt.Errorf("资源读取失败: %w", err), path))
+			done(readError(path, err))
 			return
 		}
 		done(ValidateWAV(path, data, ref))
