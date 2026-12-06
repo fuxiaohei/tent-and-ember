@@ -64,6 +64,20 @@
 
 节点集双向对账 / 属性表三向 / 包围盒（0 容差实测精确）/ smpl↔loop 口径零歧义；烘焙忠实性（导出器执行 TS 几何、rounding 无移植面、共享 foundation 去重、GLB 写出合规、空几何跳过实证有效）；确定性无时间戳/路径泄漏（本次全部工具改动后**全量重烘产物逐字节零漂移**）；`/bake-write` 无路径穿越、TS 仓零写入；fade/terrain/trees/shaders 与 TS 逐式吻合且被 golden 钉死（sway 四件套逐位一致）；RGBA16F+ToneMap+线性透明混合+MSAA4× 有 0.12% 截图对照背书；CI gofmt/vet/test 门、`go.mod` 全程未动、`golden.json` 未被 P3 触碰、`spike/season/out/` 正确 gitignore。
 
+## 第二轮（2026-12-07，审慎复查）：回归猎手 / 外部契约 / 一致性 三路 + 自查探针
+
+**元发现**：问题集中在「修复本身的元问题」「隐性契约想当然」「文档数字保鲜」三族；核心互证链（清单↔GLB↔WAV↔测试基线）闭合干净。以下全部已修 ✅（同批提交）：
+
+- ✅ 🔴 `audio.go` 整帧校验 `dataBytes % (2*channels)` **除零 panic**（两侧一致地坏时绕过通道比对；788acf0 重写丢了旧 `max(channels,1)` 守卫）→ `channels<1 || sampleRate<1` 前置拒 + 无 data 块拒；回归用例（零通道探针 WAV）。
+- ✅ 🔴 CI G2 门**必然假红**：GOCACHE 里的测试结果命中时 `go test` 不执行、`out/*.png` 不生成 → G2 步骤 `go test ./spike/season/ -count=1` 强制重跑；pip 加 PEP 668 兜底（`--break-system-packages` 回退）。
+- ✅ 🟡 `goldenText` 非有限数守卫漏**纯数字数组**分支（`join` 绕过）→ 数组逐元素有限性检查（`[1, Infinity]` 现在 throw）。
+- ✅ 🟡 `partsOf` 空几何跳过前移后缺 `position` 时报裸 TypeError → 带 label 报「没有 POSITION」。
+- ✅ 🟡 spike panic 式 fail-fast 会被 `core.runtime.guard` 静默吞（无 Catch/Report 时丢弃）→ `Root` 外套 `core.Catch`（记日志 + 回退视图）；renderer 改在 Root 同步构建（修 `TestSeasonScreenshots` 的 nil 解引用回归）。
+- ✅ 🟡 `bake.mjs` Chrome/vite 只顺路关闭，出错留僵尸 Chrome → `try/finally` 收口。
+- ✅ 🟡 文档保鲜：ADR-005 §5 字节列改 **WAV 文件字节数**旧口径修正（P3.5 修 bug 时漏改）；计划 P3.2「408,132 float」口径失考订正（复算记录级 2,470,122 / 去重 2,135,268）；P3.4「全部 4.5e-8」→ 春/秋/冬 4.47e-8、夏 5.96e-8；`GPUReadPixels`「整扇窗口」→「窗口合成图裁到视图区域」（ADR-004 + 计划）；MB→MiB 单位订正（32.1 / 8.27 / 6.28 / 1.02）；`aa_matrix.py` 复现配方补归档拷贝步骤。
+- ✅ ⚪ 择要：孤儿审计大小写/目录过滤；`--only --manifest-only` 组合语义入头注；async_test 的 Post 改 goroutine（框架契约「不得阻塞」）；`identityNode` matrix 文案；`decodeGLB` 断言 `ExtensionsUsed` 空（钉烘焙约定）；spike/season/glb.go 负 count 守卫；main.js 缩进；`Mesh.BBox` 头注声明 accessor Min/Max 未对账（P4 视锥剔除先补）。
+- ➖ 仍裁决不改：清单解码接受负 `Bytes/Frames`/重复键 last-wins（下游对账兜底且严格解码面已足）、`FileRef.Rec` 副本语义等（注释已注明）。
+
 ## 修复顺序（已全部执行）
 
 1. ✅ 四个 🔴 + 追加发现的 #5；

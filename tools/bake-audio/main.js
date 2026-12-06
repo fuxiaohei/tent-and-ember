@@ -449,31 +449,31 @@ try {
       if (wanted !== null && !wanted.has(job.name)) continue
     state.progress = job.name
     console.log(`[bake] 渲染 ${job.name} …`)
-    const { channels, levels: lv, seam, score } = await job.run()
-    const loop = job.kind === 'music' ? { startFrames: 0, endFrames: channels[0].length } : null
-    const wav = encodeWav16(channels, SR, loop)
-    const res = await fetch(`/bake-write?name=${encodeURIComponent(job.name)}.wav`, {
-      method: 'POST',
-      body: wav,
-    })
-    if (!res.ok) throw new Error(`落盘 ${job.name} 失败：HTTP ${res.status}`)
-    state.sounds.push({
-      name: job.name,
-      file: `${job.name}.wav`,
-      kind: job.kind,
-      channels: channels.length,
-      sampleRate: SR,
-      frames: channels[0].length,
-      durationSeconds: Number((channels[0].length / SR).toFixed(6)),
-      loop,
-      gain: 1,
-      peak: Number(lv.peak.toFixed(6)),
-      rms: Number(lv.rms.toFixed(6)),
-      ...(seam ? { seam } : {}),
-      score,
-    })
-    console.log(`[bake] ${job.name} 完成：${channels[0].length} 帧`)
-  }
+      const { channels, levels: lv, seam, score } = await job.run()
+      const loop = job.kind === 'music' ? { startFrames: 0, endFrames: channels[0].length } : null
+      const wav = encodeWav16(channels, SR, loop)
+      const res = await fetch(`/bake-write?name=${encodeURIComponent(job.name)}.wav`, {
+        method: 'POST',
+        body: wav,
+      })
+      if (!res.ok) throw new Error(`落盘 ${job.name} 失败：HTTP ${res.status}`)
+      state.sounds.push({
+        name: job.name,
+        file: `${job.name}.wav`,
+        kind: job.kind,
+        channels: channels.length,
+        sampleRate: SR,
+        frames: channels[0].length,
+        durationSeconds: Number((channels[0].length / SR).toFixed(6)),
+        loop,
+        gain: 1,
+        peak: Number(lv.peak.toFixed(6)),
+        rms: Number(lv.rms.toFixed(6)),
+        ...(seam ? { seam } : {}),
+        score,
+      })
+      console.log(`[bake] ${job.name} 完成：${channels[0].length} 帧`)
+    }
     state.progress = ''
     state.done = true
   }

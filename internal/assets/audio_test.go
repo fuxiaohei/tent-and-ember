@@ -211,6 +211,39 @@ func TestWAVErrors(t *testing.T) {
 	badSound.SHA256 = hex.EncodeToString(sum2[:])
 	bad.Sound = &badSound
 	check("smpl双循环", tampered, bad, "个循环")
+
+	// 两侧一致地坏（fmt 通道 0 + 清单通道 0）：须报可诊断错误而不是除零 panic。
+	zeroWav := wavWithFmtChannels(t, 0)
+	bad = sfxRef
+	badSound = Sound{Name: "x", File: "x.wav", Kind: "sfx", Channels: 0, SampleRate: 44100}
+	zsum := sha256.Sum256(zeroWav)
+	badSound.Bytes = len(zeroWav)
+	badSound.SHA256 = hex.EncodeToString(zsum[:])
+	bad.Sound = &badSound
+	check("零通道", zeroWav, bad, "不合法")
+}
+
+// wavWithFmtChannels 造一个 fmt 块自定通道数的最小 WAV（坏输入探针用）。
+func wavWithFmtChannels(t *testing.T, channels uint16) []byte {
+	t.Helper()
+	buf := make([]byte, 0, 48)
+	le := binary.LittleEndian
+	appendU32 := func(v uint32) { buf = le.AppendUint32(buf, v) }
+	appendU16 := func(v uint16) { buf = le.AppendUint16(buf, v) }
+	buf = append(buf, "RIFF"...)
+	appendU32(40)
+	buf = append(buf, "WAVEfmt "...)
+	appendU32(16)
+	appendU16(1) // PCM
+	appendU16(channels)
+	appendU32(44100)
+	appendU32(44100 * 2)
+	appendU16(2)
+	appendU16(16)
+	buf = append(buf, "data"...)
+	appendU32(4)
+	buf = append(buf, 0, 0, 0, 0)
+	return buf
 }
 
 // smplOffset 返回 RIFF 里 smpl 块体的起始偏移。

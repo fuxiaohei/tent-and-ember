@@ -114,6 +114,9 @@ func readGlb(path string) (map[string]*glbNode, error) {
 			if accessor.ComponentType != glbComponentFloat || accessor.Normalized {
 				return nil, fmt.Errorf("%s: %s 不是 float32 非归一化", path, semantic)
 			}
+			if accessor.Count < 0 {
+				return nil, fmt.Errorf("%s: %s 的 count %d 不合法", path, semantic, accessor.Count)
+			}
 			if accessor.BufferView < 0 || accessor.BufferView >= len(doc.BufferViews) {
 				return nil, fmt.Errorf("%s: %s 的 bufferView %d 越界", path, semantic, accessor.BufferView)
 			}

@@ -26,6 +26,8 @@ type GLB struct {
 }
 
 // Mesh 是一个节点的网格数据（非索引三角形汤）。
+// 注意：glTF accessor 的 Min/Max 本包不采信（从未对账）；BBox 由 POSITION 现算，
+// P4 若想用 accessor Min/Max（如视锥剔除）需先补对账。
 type Mesh struct {
 	Node       string
 	Name       string // 网格名（清单 MeshPart.Name）
@@ -111,6 +113,10 @@ func verifyBytes(data []byte, field, file string, wantBytes int, wantSHA string)
 
 // decodeGLB 按烘焙约定解析全部节点。
 func decodeGLB(doc *gltf.Document) (*GLB, error) {
+	if len(doc.ExtensionsUsed) != 0 {
+		return nil, loaderr.Errorf("", fixBake,
+			"GLB 声明了扩展 %v（烘焙约定：无材质无压缩、不带扩展）", doc.ExtensionsUsed)
+	}
 	out := &GLB{Nodes: make(map[string]*Mesh, len(doc.Nodes))}
 	for i := range doc.Nodes {
 		node := &doc.Nodes[i]
@@ -200,7 +206,8 @@ func decodeGLB(doc *gltf.Document) (*GLB, error) {
 // identityNode 检查节点变换是单位变换（烘焙约定：变换恒单位阵，锚点进清单）。
 func identityNode(node *gltf.Node) error {
 	if node.HasMatrix {
-		return fmt.Errorf("带 matrix 变换")
+		// 严格口径：烘焙约定恒单位阵且根本不写 matrix，写了就报（显式单位矩阵也拒）。
+		return fmt.Errorf("带 matrix 变换（烘焙约定不写 matrix）")
 	}
 	if node.Translation != (math3d.Vec3{}) {
 		return fmt.Errorf("带平移 %v", node.Translation)

@@ -244,6 +244,11 @@ func validateWAVFormat(data []byte, ref SoundRef) error {
 	if !gotFmt {
 		return loaderr.Errorf(ref.Field, fixWAV, "%s 没有 fmt 块", snd.File)
 	}
+	if channels < 1 || sampleRate < 1 {
+		// 清单与 WAV 一致地坏时（如两边都是 0 声道）后面的整帧/时长算术会除零。
+		return loaderr.Errorf(ref.Field, fixWAV,
+			"%s 的 fmt 通道数 %d / 采样率 %d 不合法", snd.File, channels, sampleRate)
+	}
 	if audioFormat != 1 || bits != 16 {
 		return loaderr.Errorf(ref.Field, fixWAV,
 			"%s 是 format=%d bits=%d（清单约定 pcm_s16le）", snd.File, audioFormat, bits)
@@ -255,6 +260,10 @@ func validateWAVFormat(data []byte, ref SoundRef) error {
 	if sampleRate != snd.SampleRate {
 		return loaderr.Errorf(ref.Field, fixWAV,
 			"%s 采样率 %d 与清单 %d 不符", snd.File, sampleRate, snd.SampleRate)
+	}
+	if dataBytes == 0 {
+		return loaderr.Errorf(ref.Field, fixWAV,
+			"%s 没有 data 块（或为空）", snd.File)
 	}
 	if dataBytes%(2*channels) != 0 {
 		return loaderr.Errorf(ref.Field, fixWAV,

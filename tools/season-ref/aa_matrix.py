@@ -9,10 +9,11 @@
     TS  1× MSAA    out/aa-<name>.png         season-ref.html?aa=1
     TS  2× 关 AA   out/2x-<name>.png         season-ref.html?scale=2
     TS  2× MSAA    out/aa2x-<name>.png       season-ref.html?aa=1&scale=2
-    Go  1× 关 AA   out/headless/<name>.png   go test ./spike/season（无头软件 GPU）
+    Go  1× 关 AA   out/headless/<name>.png   go test ./spike/season（无头软件 GPU）后把 out/ 出图拷入 out/headless/
     Go  1× MSAA    out/headless/msaa-<name>.png
-    Go  2× 关 AA   out/metal/<name>.png      go tool nsgo test -target macos（Retina 2×）
+    Go  2× 关 AA   out/metal/<name>.png      go tool nsgo test -target macos（Retina 2×）后把 out/ 出图拷入 out/metal/
     Go  2× MSAA    out/metal/msaa-<name>.png
+（两种目标的 season_test 都直接写 out/ 根目录，headless/ 与 metal/ 是拍矩阵时的手工归档）
 
 用法：`python3 tools/season-ref/aa_matrix.py [name] [--sheet <png>]`（name 缺省 spring）。
 """

@@ -73,6 +73,7 @@ export function partsOf(value, label) {
     if (entry === undefined || entry === null) continue
     const geometry = key === 'smoke' ? entry.geometry : entry
     const position = geometry.attributes.position
+    if (position === undefined) throw new Error(`[bake] ${label}.${key}: 没有 POSITION`)
     if (position.array.length / position.itemSize === 0) {
       // 空几何不写节点（glTF 不允许 0 顶点 accessor）；跳过要在 describeGeometry 之前
       console.log(`[bake] ${label}.${key}: 空几何，跳过`)

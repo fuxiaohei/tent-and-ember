@@ -46,7 +46,12 @@ if (!existsSync(join(TS_ROOT, 'package.json'))) {
 /** golden 的 JSON 文本：对象 / 嵌套数组缩进，纯数字数组压成一行（大片浮点数组一行一个才读得动） */
 function goldenText(value, indent = '') {
   if (Array.isArray(value)) {
-    if (value.every((item) => typeof item === 'number')) return `[${value.join(', ')}]`
+    if (value.every((item) => typeof item === 'number')) {
+      for (const item of value) {
+        if (!Number.isFinite(item)) throw new Error(`golden 里有非有限数 ${item}（JSON.stringify 会写出非法 JSON）`)
+      }
+      return `[${value.join(', ')}]`
+    }
     const items = value.map((item) => `${indent}  ${goldenText(item, `${indent}  `)}`).join(',\n')
     return `[\n${items}\n${indent}]`
   }

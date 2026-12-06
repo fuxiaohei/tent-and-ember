@@ -7,6 +7,7 @@
  *   node tools/bake-audio/bake.mjs --only music.winter,sfx.toast --out /tmp/audio-try
  *   node tools/bake-audio/bake.mjs --out /tmp/audio-try
  *   node tools/bake-audio/bake.mjs --manifest-only    # 不渲染：按落盘 WAV 复核头部并重算 bytes/sha256
+ *                                                    #（与 --only 同用时忽略 --only，审计整份清单）
  *
  * 机制同 tools/season-ref/serve.mjs：经 vite 加载 TS 源码（tiny-town 只读，vite 至多写
  * `node_modules/.vite` 缓存），页面是虚拟模块 `virtual:bake-audio.js`；渲染完逐个 WAV
@@ -53,7 +54,8 @@ if (argv.includes('--manifest-only')) {
   manifest.sounds = await verifyAndHash(manifest.sounds)
   // 孤儿审计：目录里的 WAV 必须都在清单里（--only 落盘子集会留孤儿，这里抓）
   const listed = new Set(manifest.sounds.map((one) => one.file))
-  const orphans = readdirSync(OUT_DIR).filter((name) => name.endsWith('.wav') && !listed.has(name))
+  const orphans = readdirSync(OUT_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.wav') && !listed.has(entry.name))
   if (orphans.length > 0) {
     throw new Error(`[bake] 目录里有清单没有的 WAV：${orphans.join(', ')}`)
   }
@@ -131,26 +133,30 @@ const server = await createServer({
 })
 await server.listen()
 
-// —— 驱动 Chrome 渲染 ——
+// —— 驱动 Chrome 渲染 ——（出错也要收掉 Chrome/vite，否则留僵尸进程）
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const page = await browser.newPage()
-page.on('console', (msg) => console.log(`[page] ${msg.text()}`))
-page.on('pageerror', (error) => console.error(`[page] 未捕获异常：${error.message}`))
+let bake
+try {
+  const page = await browser.newPage()
+  page.on('console', (msg) => console.log(`[page] ${msg.text()}`))
+  page.on('pageerror', (error) => console.error(`[page] 未捕获异常：${error.message}`))
 
-const query = [
-  ONLY === '' ? '' : `only=${encodeURIComponent(ONLY)}`,
-  argv.includes('--debug') ? 'debug=1' : '',
-  argv.includes('--probe') ? 'probe=1' : '',
-]
-  .filter(Boolean)
-  .join('&')
-await page.goto(`http://127.0.0.1:${PORT}/bake.html${query ? `?${query}` : ''}`)
-await page.waitForFunction(() => window.__BAKE__ && (window.__BAKE__.done || window.__BAKE__.error), null, {
-  timeout: 900_000,
-})
-const bake = await page.evaluate(() => window.__BAKE__)
-await browser.close()
-await server.close()
+  const query = [
+    ONLY === '' ? '' : `only=${encodeURIComponent(ONLY)}`,
+    argv.includes('--debug') ? 'debug=1' : '',
+    argv.includes('--probe') ? 'probe=1' : '',
+  ]
+    .filter(Boolean)
+    .join('&')
+  await page.goto(`http://127.0.0.1:${PORT}/bake.html${query ? `?${query}` : ''}`)
+  await page.waitForFunction(() => window.__BAKE__ && (window.__BAKE__.done || window.__BAKE__.error), null, {
+    timeout: 900_000,
+  })
+  bake = await page.evaluate(() => window.__BAKE__)
+} finally {
+  await browser.close().catch(() => {})
+  await server.close().catch(() => {})
+}
 
 if (!bake.done) {
   console.error(`[bake] 渲染失败：${bake.error}`)

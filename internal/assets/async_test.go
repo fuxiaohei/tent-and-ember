@@ -18,14 +18,15 @@ import (
 // 这层曾漏掉「ReadAsset 只收 asset: URL」——裸路径在运行时全断，只有端到端能抓到。
 
 type asyncHarness struct {
-	root  *core.Scope
-	posts chan func()
+	root *core.Scope
 }
 
 func newAsyncHarness(files map[string][]byte) *asyncHarness {
-	h := &asyncHarness{posts: make(chan func(), 32)}
+	h := &asyncHarness{}
 	h.root = core.NewRoot(core.RootOptions{
-		Post: func(fn func()) { h.posts <- fn },
+		// 框架契约：Post 不得阻塞——直接起 goroutine 执行（用例都是单发装载，
+		// done 回调经 fired 通道建立 happens-before）。
+		Post: func(fn func()) { go fn() },
 		ReadAsset: func(_ context.Context, path string) ([]byte, error) {
 			if data, ok := files[path]; ok {
 				return data, nil
@@ -36,18 +37,13 @@ func newAsyncHarness(files map[string][]byte) *asyncHarness {
 	return h
 }
 
-// wait 泵掉 Post 队列直到 fired 关闭（超时即红）。
+// wait 等到装载回调关闭 fired（超时即红）。
 func (h *asyncHarness) wait(t *testing.T, fired <-chan struct{}) {
 	t.Helper()
-	for {
-		select {
-		case <-fired:
-			return
-		case fn := <-h.posts:
-			fn()
-		case <-time.After(3 * time.Second):
-			t.Fatal("装载回调 3s 内没有完成")
-		}
+	select {
+	case <-fired:
+	case <-time.After(3 * time.Second):
+		t.Fatal("装载回调 3s 内没有完成")
 	}
 }
 
