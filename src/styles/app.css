@@ -924,8 +924,9 @@ button {
 
 /* 住户 / 工人的名字是按钮：点名字选中这个人 */
 button.home_tile-person {
-  padding: 0;
-  border: none;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: none;
   font: inherit;
   text-align: left;
@@ -938,13 +939,11 @@ button.home_tile-person:hover .home_tile-person-name {
 
 button.home_tile-person:focus-visible {
   outline: 2px solid #3b82f6;
-  border-radius: 6px;
 }
 
-/* 名单里被高亮的那个人：与选中圈同一套色 */
-.home_tile-person-on {
-  border-radius: 8px;
-  background: rgba(148, 163, 184, 0.22);
+/* 名单里被高亮的那个人：圆角描边，与选中圈同一套色 */
+button.home_tile-person-on {
+  border-color: #94a3b8;
 }
 
 /* 地块卡里就地展开的人物块：与名单隔一条线 */
