@@ -652,7 +652,9 @@ export const en = {
     confirmHint: 'Loading replaces your current progress.',
     confirm: 'Confirm',
     cancel: 'Cancel',
-    /** 自动存档的顶部提示 */
+    /** 手动存档 / 自动存档的顶部提示 */
+    saved: 'Saved',
+    saveFailed: 'Save failed — browser storage unavailable',
     autoSaved: 'Auto-saved',
   },
 

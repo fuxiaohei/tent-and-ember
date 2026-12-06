@@ -814,10 +814,11 @@ export function HomeView(props: HomeViewProps) {
     audio?.setSfxEnabled(next)
   }
 
-  /** 手动存档：直接覆盖手动槽；写失败闪警告色 */
+  /** 手动存档：直接覆盖手动槽，图标打勾并顶部弹提示；写失败闪警告色 */
   const handleSave = (): void => {
     if (driver === null) return
     const ok = writeSave('manual', driver.saveGame())
+    showToast(ok ? strings.save.saved : strings.save.saveFailed)
     setSaveFlash(ok ? 'saved' : 'failed')
     window.clearTimeout(flashTimer)
     flashTimer = window.setTimeout(() => setSaveFlash('idle'), 1200)
