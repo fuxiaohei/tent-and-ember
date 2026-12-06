@@ -10,3 +10,7 @@
 /bin/
 dist/
 .nsgo/
+
+# spike 生成的截图（TS 参考图在 spike/season/ref/，入库；Go 侧由测试重生成）
+/spike/season/out/
+__pycache__/

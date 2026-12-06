@@ -5,9 +5,11 @@ P3 资产烘焙脚本（TS `src/game/models` → glTF）：把 tiny-town 的模�
 约定见 [assets/README.md](../../assets/README.md)），运行时装载见 `internal/assets`。
 
 - 几何导出规范：计划 §7.2；格式决策：[ADR-002](../../docs/ADR-002-资产烘焙.md)；
-  树 / 石 / 路 / 村民这四类「按实例现算」的资产：[ADR-003](../../docs/ADR-003-实例化资产.md)。
+  树 / 石 / 路 / 村民这四类「按实例现算」的资产：[ADR-003](../../docs/ADR-003-实例化资产.md)；
+  换季色与透明层混合：[ADR-004](../../docs/ADR-004-换季与透明层混合.md)。
 - 文件：`export.mjs` 入口；`bake.mjs` 公共件（几何 → 部件、写 GLB + 读回对账、索引条目、陈旧产物清理）；
-  `glb.mjs` 最小 GLB 读写；`buildings.mjs` / `fields.mjs` / `nature.mjs` / `villagers.mjs` 各 kind。
+  `glb.mjs` 最小 GLB 读写；`buildings.mjs` / `fields.mjs` / `nature.mjs` / `villagers.mjs` 各 kind；
+  `terrain.mjs` 地面换季色板（不烘网格，只落常量与对拍基准）。
 
 ## 用法
 
@@ -15,8 +17,8 @@ P3 资产烘焙脚本（TS `src/game/models` → glTF）：把 tiny-town 的模�
 node tools/export-gltf/export.mjs [outdir]
 ```
 
-- 缺省写 `<tiny-town-go>/cmd/tiny-town/resources/models`，并同时写对拍基准 `testdata/golden/models/`；
-  给了 `outdir` 就是试烘，不动 testdata。
+- 缺省写 `<tiny-town-go>/cmd/tiny-town/resources/models`，并同时写对拍基准 `testdata/golden/models/`
+  与 `testdata/golden/render/`；给了 `outdir` 就是试烘，不动 testdata。
 - `TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓（缺省上两级 `../tiny-town`，v0.2.16 冻结拷贝）。
 - 经 vite SSR 加载 TS 源码执行（同 `scripts/trace.mjs`），**不向 TS 仓写任何文件**。
 - 同一份 TS 源码重复烘焙逐字节一致；输出目录里本轮没写到的 `*.glb` / `*.json` 会被清掉。
@@ -34,7 +36,8 @@ node tools/export-gltf/export.mjs [outdir]
 | 工具 / 车 | `villager-tool.<action>.glb` × 5 · `villager-cart.glb` | `villager.json` | 工具挂 `foreArmR`（以肘关节为原点）；车以村民脚下为原点 |
 | 驴 | `donkey.<seed>.glb` × 2 | `villager.json` | 每根骨头一个节点 + 影；骨架 / 笼头点在索引里 |
 | 商队 | `caravan.rope.<rest\|walk>.glb` × 2 · `caravan-camp.glb` | `villager.json` | 站位 / 牵绳 / 驻扎营地（人由村民套件按种子拼） |
-| 对拍基准 | —— | `testdata/golden/models/*.json` | 树 / 石 / 路 / 村民配方的 TS 原样输出 |
+| 对拍基准 | —— | `testdata/golden/models/*.json` | 树（四季色）/ 石 / 路 / 村民配方的 TS 原样输出 |
+| 地面换季色板 | —— | `testdata/golden/render/terrain-seasons.json` | `terrainPalette.ts` 的常量（盐值 / 季节变换表从源码抠出）+ `colorOf` / `groundJitter` / `lakePairSum` 的原样输出 |
 
 ## 通用约定（Go 侧装载必读）
 
@@ -102,6 +105,19 @@ node tools/export-gltf/export.mjs [outdir]
 都没有可烘的静态网格。`nature.json` 给了 icosphere 模板与常量（抄自 `rockModel.ts`，含模块私有的那些），
 算法照 TS 源移植；`testdata/golden/models/` 里的 `rocks.json` / `roads.json` 是对拍基准。
 
+## 地面换季色板（`terrain.mjs` → `testdata/golden/render/terrain-seasons.json`）
+
+地面 / 湖面的换季色没有可烘的网格，是 `render/terrainPalette.ts` 的几个纯函数。脚本做两件事：
+
+1. 把它的**输入**从源码里抠出来落盘：9 个十六进制色、`FLAT_EARTH_SALT` / `LAKE_DEEPEN_SALT` 两个模块私有的盐值、
+   四季的 `{ hue, saturation, lift }` 变换表、石头权重——**抠不到就炸**，Go 侧不要再手抄；
+2. 落**输出**：`colorOf` 在 15 个采样格 × 8 地形 × 4 季上的结果（两个盐值各命中两支，脚本断言）、
+   `groundJitter`、`lakePairSum`。
+
+落盘前先用抠出的常量把 `colorOf` 重写一遍与 TS 比，偏差必须为 0（`terrain.mjs` 里的 `colorOfMine` 就是
+Go 移植的参考实现）。Go 侧移植与对拍在 [spike/season/terrain.go](../../spike/season/terrain.go)，
+两个色彩空间的坑见 ADR-004。
+
 ## 待补
 
-- P3.3：树换季的 Go 侧混合方案（本目录已给四季色）；P3.5：Go 加载器与索引 JSON 的 schema。
+- P3.5：Go 加载器与索引 JSON 的 schema。

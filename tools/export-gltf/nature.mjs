@@ -345,30 +345,41 @@ export async function bakeNature({ load, baker, header, Color }) {
   ]
   const batch = tree.buildTreeBatch(treeItems, TREE_SEASON_COLORS.spring)
   const geometry = batch.geometry
-  const mine = recomposeTrees(kits, treeItems, 'spring', 'autumn')
-  const positionError = worst(geometry.getAttribute('position').array, mine.positions)
-  const colorError = Math.max(
-    worst(geometry.getAttribute('color').array, mine.colors),
-    worst(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS.autumn), mine.colorsNext),
-  )
-  const flexError = worst(geometry.getAttribute('swayFlex').array, mine.flex)
+  // 四季轮着对一遍：每季都当一次「现在」和一次「换之后」，颜色偏差取四季里最差的那一季
+  let positionError = 0
+  let colorError = 0
+  let flexError = 0
+  for (let index = 0; index < SEASONS.length; index++) {
+    const season = SEASONS[index]
+    const nextSeason = SEASONS[(index + 1) % SEASONS.length]
+    const mine = recomposeTrees(kits, treeItems, season, nextSeason)
+    positionError = Math.max(positionError, worst(geometry.getAttribute('position').array, mine.positions))
+    colorError = Math.max(
+      colorError,
+      worst(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS[season]), mine.colors),
+      worst(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS[nextSeason]), mine.colorsNext),
+    )
+    flexError = Math.max(flexError, worst(geometry.getAttribute('swayFlex').array, mine.flex))
+  }
   if (positionError > TREE_TOLERANCE.position || colorError > TREE_TOLERANCE.color || flexError !== 0) {
     throw new Error(`[bake] 树套件自检超差：位置 ${positionError} 颜色 ${colorError} 柔度 ${flexError}`)
   }
   console.log(
-    `[bake] 树套件自检 ${treeItems.length} 棵：位置 ≤ ${positionError.toFixed(4)}（≈ ${(positionError * 720 / 46).toFixed(2)} px）` +
+    `[bake] 树套件自检 ${treeItems.length} 棵 × 四季：位置 ≤ ${positionError.toFixed(4)}（≈ ${(positionError * 720 / 46).toFixed(2)} px）` +
       ` · 颜色 ≤ ${colorError.toFixed(4)} · 风摆柔度逐位一致`,
   )
 
+  /** 换季重算的顶点色：TS 写进 Float32Array 才是渲染用的值，golden 也取 float32 */
+  const seasonColors = (season) => Array.from(new Float32Array(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS[season])))
   const goldens = {
     'trees.json': {
-      note: 'buildTreeBatch(items, spring) + collectTreeColors(items, autumn) 的原样输出；Go 侧按 nature.json 的树套件重摆放后逐 float 对拍',
-      season: 'spring',
-      nextSeason: 'autumn',
+      note:
+        'buildTreeBatch(items, spring) 的几何 / 风摆 / 影 + collectTreeColors(items, 四季) 的顶点色（原样输出）；' +
+        'Go 侧按 nature.json 的树套件重摆放后逐 float 对拍（位置 / 颜色按套件近似容差，柔度逐位）',
+      seasons: SEASONS,
       items: treeItems,
       positions: Array.from(geometry.getAttribute('position').array),
-      colors: Array.from(geometry.getAttribute('color').array),
-      colorsNext: Array.from(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS.autumn)),
+      colorsBySeason: Object.fromEntries(SEASONS.map((season) => [season, seasonColors(season)])),
       swayFlex: Array.from(geometry.getAttribute('swayFlex').array),
       swayPhase: Array.from(geometry.getAttribute('swayPhase').array),
       swayAmp: Array.from(geometry.getAttribute('swayAmp').array),

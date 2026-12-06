@@ -1,0 +1,90 @@
+{
+  "note": "P3.3 换季 spike 的场景：Go（spike/season）与 TS 参考页（tools/season-ref）读同一份 —— 相机、地面、画幅都不各写一遍；树位取 testdata/golden/models/trees.json 的 items",
+  "seed": 20261113,
+  "size": [
+    800,
+    500
+  ],
+  "camera": {
+    "elevationDeg": 35,
+    "azimuthDeg": 45,
+    "orthoHeight": 15,
+    "target": [
+      -0.8,
+      0.4,
+      -0.75
+    ],
+    "distance": 60,
+    "near": 1,
+    "far": 200
+  },
+  "grid": {
+    "cols": [
+      -5,
+      4
+    ],
+    "rows": [
+      -4,
+      3
+    ],
+    "legend": {
+      "f": "flat",
+      "m": "meadow",
+      "g": "grass",
+      "F": "forest",
+      "r": "rocky",
+      "v": "gravel",
+      "l": "lake",
+      "d": "deeplake"
+    },
+    "lines": [
+      "ffmmggrrvf",
+      "fmmggFrvvf",
+      "mgFggFrrvf",
+      "mggFFggrvf",
+      "fgFFFggmff",
+      "fggFgmmlff",
+      "ffmggmllff",
+      "fffmmglddf"
+    ]
+  },
+  "shots": [
+    {
+      "name": "spring",
+      "from": "spring",
+      "to": "spring",
+      "blend": 0
+    },
+    {
+      "name": "summer",
+      "from": "summer",
+      "to": "summer",
+      "blend": 0
+    },
+    {
+      "name": "autumn",
+      "from": "autumn",
+      "to": "autumn",
+      "blend": 0
+    },
+    {
+      "name": "winter",
+      "from": "winter",
+      "to": "winter",
+      "blend": 0
+    },
+    {
+      "name": "spring-to-winter-0.5",
+      "from": "spring",
+      "to": "winter",
+      "blend": 0.5
+    },
+    {
+      "name": "ground-winter",
+      "from": "winter",
+      "to": "winter",
+      "blend": 0,
+      "trees": false
+    }
+  ]
+}

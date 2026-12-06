@@ -1,0 +1,17 @@
+name: tiny-town spike season
+id: dev.tinytown.spike-season
+version: 0.0.1
+
+launch_screen:
+  background: "#ffffff"
+  dark:
+    background: "#ffffff"
+
+dev:
+  target: native
+  hot_reload: true
+
+build:
+  output: dist
+  open: false
+  targets: [macos_arm64, web]

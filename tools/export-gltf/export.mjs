@@ -15,6 +15,7 @@
  *   tree.<variant>.<tone>.glb · shadow.disc-<n>.glb · nature.json        P3.2 树套件 / 影圆盘 / 石模板
  *   villager.*.glb · donkey.<seed>.glb · caravan*.glb · villager.json    P3.2 村民套件 / 工具 / 车 / 驴 / 商队
  *   testdata/golden/models/*.json                                        P3.2 Go 侧移植的对拍基准（只在缺省输出目录时写）
+ *   testdata/golden/render/terrain-seasons.json                          P3.3 地面 / 湖面换季色板的对拍基准（同上）
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -25,6 +26,7 @@ import { createBaker } from './bake.mjs'
 import { bakeBuildings } from './buildings.mjs'
 import { bakeFields } from './fields.mjs'
 import { bakeNature } from './nature.mjs'
+import { bakeTerrain } from './terrain.mjs'
 import { bakeVillagers } from './villagers.mjs'
 
 // —— 路径 ——
@@ -35,6 +37,7 @@ const TS_ROOT = process.env.TINY_TOWN_TS_ROOT
   : resolve(REPO_ROOT, '..', 'tiny-town')
 const OUT_DIR = process.argv[2] ? resolve(process.argv[2]) : join(REPO_ROOT, 'cmd', 'tiny-town', 'resources', 'models')
 const GOLDEN_DIR = join(REPO_ROOT, 'testdata', 'golden', 'models')
+const RENDER_GOLDEN_DIR = join(REPO_ROOT, 'testdata', 'golden', 'render')
 
 if (!existsSync(join(TS_ROOT, 'package.json'))) {
   throw new Error(`[bake] 找不到 TS 参考仓：${TS_ROOT}（可用环境变量 TINY_TOWN_TS_ROOT 覆盖）`)
@@ -62,7 +65,7 @@ function goldenText(value, indent = '') {
 // ================================================================
 const require = createRequire(join(TS_ROOT, 'package.json'))
 const { createServer } = await import(pathToFileURL(require.resolve('vite')).href)
-const { Color } = await import(pathToFileURL(require.resolve('three/webgpu')).href)
+const { Color, SRGBColorSpace } = await import(pathToFileURL(require.resolve('three/webgpu')).href)
 
 const server = await createServer({
   root: TS_ROOT,
@@ -78,32 +81,42 @@ try {
   console.log(`[bake] tsRev = ${tsRev} · 输出 ${OUT_DIR}`)
 
   const baker = createBaker(OUT_DIR)
-  const context = { load, baker, header: { version: 1, generator: 'tools/export-gltf/export.mjs', tsRev }, Color }
-  const goldens = {}
+  const context = { load, baker, tsRoot: TS_ROOT, header: { version: 1, generator: 'tools/export-gltf/export.mjs', tsRev }, Color, SRGBColorSpace }
+  const modelGoldens = {}
+  const renderGoldens = {}
 
   baker.writeJson('building.json', await bakeBuildings(context))
   baker.writeJson('field.json', await bakeFields(context))
   const nature = await bakeNature(context)
   baker.writeJson('nature.json', nature.index)
-  Object.assign(goldens, nature.goldens)
+  Object.assign(modelGoldens, nature.goldens)
   const villagers = await bakeVillagers(context)
   baker.writeJson('villager.json', villagers.index)
-  Object.assign(goldens, villagers.goldens)
+  Object.assign(modelGoldens, villagers.goldens)
+  // 地面 / 湖面的换季色板没有可烘的网格，只落对拍基准
+  renderGoldens['terrain-seasons.json'] = (await bakeTerrain(context)).golden
 
   baker.clean()
 
   // 对拍基准跟着正式产物走：给了自定义 outdir 就是试烘，不动 testdata
   if (!process.argv[2]) {
-    mkdirSync(GOLDEN_DIR, { recursive: true })
-    for (const [name, value] of Object.entries(goldens)) {
-      writeFileSync(join(GOLDEN_DIR, name), `${goldenText(value)}\n`)
+    for (const [dir, entries] of [
+      [GOLDEN_DIR, modelGoldens],
+      [RENDER_GOLDEN_DIR, renderGoldens],
+    ]) {
+      mkdirSync(dir, { recursive: true })
+      for (const [name, value] of Object.entries(entries)) {
+        writeFileSync(join(dir, name), `${goldenText(value)}\n`)
+      }
     }
   }
 
   const { count, bytes } = baker.summary()
   console.log(
     `[bake] ${count} 个 GLB · ${(bytes / 1024 / 1024).toFixed(2)} MB · 索引 building/field/nature/villager.json` +
-      (process.argv[2] ? '' : ` · golden ${Object.keys(goldens).join(' / ')}`),
+      (process.argv[2]
+        ? ''
+        : ` · golden ${Object.keys(modelGoldens).join(' / ')} + render/${Object.keys(renderGoldens).join(' / ')}`),
   )
 } finally {
   await server.close()
