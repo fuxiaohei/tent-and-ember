@@ -93,8 +93,8 @@ func buildingMesh() render3d.ColoredMesh {
 	addQuad(&m, v3(1.15, 1.45, -1.15), v3(-1.15, 1.45, -1.15), v3(-1.15, 2.15, 0), v3(1.15, 2.15, 0), shade(roof, 0.8))
 	addTri(&m, v3(1.15, 1.45, 1.15), v3(1.15, 1.45, -1.15), ridge, shade(roof, 0.9))
 	addTri(&m, v3(-1.15, 1.45, -1.15), v3(-1.15, 1.45, 1.15), ridge, shade(roof, 0.9))
-	addBox(&m, v3(-0.25, 0.25, 1.0), v3(0.25, 1.15, 1.06), door)      // 门
-	addBox(&m, v3(0.5, 1.45, -0.3), v3(0.8, 2.45, 0.0), brick)        // 烟囱
+	addBox(&m, v3(-0.25, 0.25, 1.0), v3(0.25, 1.15, 1.06), door) // 门
+	addBox(&m, v3(0.5, 1.45, -0.3), v3(0.8, 2.45, 0.0), brick)   // 烟囱
 	return m
 }
 

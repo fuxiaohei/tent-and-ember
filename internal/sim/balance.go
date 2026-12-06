@@ -79,11 +79,10 @@ const CampUpgradePop = 4
 
 // —— 科技 ——
 
-// TechSpec 是一张科技卡。
+// TechSpec 是一张科技卡。（TS v0.2.16 起无 buyable 标志：列着的卡就可买。）
 type TechSpec struct {
-	ID      string
-	Cost    []ResourceCost
-	Buyable bool
+	ID   string
+	Cost []ResourceCost
 }
 
 // ResourceCost 是一笔资源费用。
@@ -94,9 +93,9 @@ type ResourceCost struct {
 
 // TechSpecs 是 Trade Dock 下方三张科技卡（顺序即展示顺序）。
 var TechSpecs = []TechSpec{
-	{ID: "tree-planting", Buyable: true, Cost: []ResourceCost{{"wood", 100}, {"coin", 30}}},
-	{ID: "corn", Buyable: true, Cost: []ResourceCost{{"food", 100}, {"coin", 30}}},
-	{ID: "tax", Buyable: true, Cost: []ResourceCost{{"coin", 80}}},
+	{ID: "tree-planting", Cost: []ResourceCost{{"wood", 100}, {"coin", 30}}},
+	{ID: "corn", Cost: []ResourceCost{{"food", 100}, {"coin", 30}}},
+	{ID: "tax", Cost: []ResourceCost{{"coin", 80}}},
 }
 
 // 植树与税收参数。

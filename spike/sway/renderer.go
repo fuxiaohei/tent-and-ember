@@ -24,8 +24,8 @@ const (
 	swayOrthoH    = 26.0
 	swayDistance  = 130.0
 
-	animSize = 16  // time, season_blend, amp, rate
-	drawSize = 80  // mat4 model + vec4 tint
+	animSize = 16 // time, season_blend, amp, rate
+	drawSize = 80 // mat4 model + vec4 tint
 )
 
 // swayGPUMesh 是方案 B 布局的已上传网格（自带顶点/索引缓冲与绘制）。
@@ -68,7 +68,9 @@ type swayRenderer struct {
 	status     func(string)
 }
 
-func (r *swayRenderer) ready() bool { return r.pipeA != nil && r.pipeA.Valid() && r.pipeB != nil && r.pipeB.Valid() }
+func (r *swayRenderer) ready() bool {
+	return r.pipeA != nil && r.pipeA.Valid() && r.pipeB != nil && r.pipeB.Valid()
+}
 
 func uniformLayout(cx *core.Scope, dev *gpu.Device, label string) (*gpu.BindGroupLayout, error) {
 	return dev.CreateBindGroupLayoutDesc(cx, gpu.BindGroupLayoutDesc{

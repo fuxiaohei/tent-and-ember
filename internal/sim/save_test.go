@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -224,5 +225,67 @@ func TestSaveRejectsBroken(t *testing.T) {
 	}
 	if _, ok := ParseSave(svBroken(save, map[string]any{"name": 7})); ok {
 		t.Errorf("numeric name should be rejected")
+	}
+}
+
+// TestSaveSerializeShape 字节级钉住 TS saveGame() 的序列化键形（P2 review 补测：
+// conformance 的 map 比较不看键序、代偿式归一会掩盖回归）：字段序 = TS 字面量序、
+// tech/caravanPost/caravanTrip 恒输出（无值 null）、tax 从不输出、数组恒 [] 不为 null。
+func TestSaveSerializeShape(t *testing.T) {
+	save := svFixture()
+	// 模拟世界 Save() 的全键输出面：数组/状态字段恒在（TS saveGame() 恒输出），
+	// 三键保持 nil（没买科技 / 没市场 / 没来访 ⇔ TS 显式 null）。
+	sawmills := []SawmillWork{}
+	plantings := []PlantingWork{}
+	save.Sawmills = &sawmills
+	save.Plantings = &plantings
+	exp := InitialExperience(0)
+	save.Experience = &exp
+
+	got := SerializeSave(save)
+	wantOrder := []string{
+		"version", "seed", "name", "seconds", "props", "cleared", "fish",
+		"sites", "roads", "harvests", "plantations", "sawmills", "smokehouses", "storage",
+		"carts", "consumption", "mealChoices", "experience", "tech", "plantings",
+		"caravanPost", "caravanTrip", "villagers",
+	}
+	dec := json.NewDecoder(strings.NewReader(got))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		t.Fatalf("序列化结果不是对象: %v / %v", tok, err)
+	}
+	var order []string
+	values := map[string]json.RawMessage{}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := tok.(string)
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			t.Fatal(err)
+		}
+		order = append(order, key)
+		values[key] = raw
+	}
+	if !reflect.DeepEqual(order, wantOrder) {
+		t.Errorf("键序 =\n%v\nwant\n%v", order, wantOrder)
+	}
+	for _, key := range []string{"tech", "caravanPost", "caravanTrip"} {
+		raw, ok := values[key]
+		switch {
+		case !ok:
+			t.Errorf("缺 %s 键（TS saveGame() 恒输出）", key)
+		case string(raw) != "null":
+			t.Errorf("%s = %s, want null（nil 时 TS 输出 null）", key, raw)
+		}
+	}
+	if raw, ok := values["tax"]; ok {
+		t.Errorf("出现 tax 键 %s（TS saveGame() 从不输出）", raw)
+	}
+	for _, key := range []string{"cleared", "fish", "sites", "roads", "harvests", "plantations", "sawmills", "smokehouses", "carts", "plantings", "villagers"} {
+		if raw, ok := values[key]; ok && string(raw) == "null" {
+			t.Errorf("%s = null，应为 []", key)
+		}
 	}
 }

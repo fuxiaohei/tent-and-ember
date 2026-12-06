@@ -2,6 +2,7 @@ package ecs
 
 import (
 	"fmt"
+	"slices"
 )
 
 // —— 调度 ——
@@ -353,10 +354,13 @@ func (r *Runtime) runSystem(
 
 // checkRequirements 预检：缺资源/服务、事件读写冲突、thisTick 读者先于写者。
 // 返回 (缺什么, false) 表示不能运行（TS checkRequirements 1:1，文案相同）。
+// 声明是 Go map（序不定）：按 id 排序后取首个违规，报错文案确定（TS 是
+// Object.entries 插入序——同时违多条时「报哪条」与 TS 可能不同，仅文案差异）。
 func (r *Runtime) checkRequirements(system *System, writtenThisTick map[string]bool) (string, bool) {
 	spec := system.Spec
 
-	for _, access := range spec.Resources {
+	for _, id := range sortedAccessKeys(spec.Resources) {
+		access := spec.Resources[id]
 		slot := r.resources[access.desc.id]
 		if slot == nil {
 			return fmt.Sprintf("resource %q", access.desc.id), false
@@ -366,7 +370,8 @@ func (r *Runtime) checkRequirements(system *System, writtenThisTick map[string]b
 		}
 	}
 
-	for _, access := range spec.Services {
+	for _, id := range sortedAccessKeys(spec.Services) {
+		access := spec.Services[id]
 		slot := r.services[access.desc.id]
 		if slot == nil {
 			return fmt.Sprintf("service %q (runtime 未提供)", access.desc.id), false
@@ -382,18 +387,30 @@ func (r *Runtime) checkRequirements(system *System, writtenThisTick map[string]b
 			readIDs[access.desc.id] = true
 		}
 	}
-	for _, access := range spec.Events {
+	for _, id := range sortedAccessKeys(spec.Events) {
+		access := spec.Events[id]
 		if access.write && readIDs[access.desc.id] {
 			return fmt.Sprintf("event %q 不能在同一系统里既读又写", access.desc.id), false
 		}
 	}
-	for _, access := range spec.Events {
+	for _, id := range sortedAccessKeys(spec.Events) {
+		access := spec.Events[id]
 		if !access.write && access.thisTick && !writtenThisTick[access.desc.id] {
 			return fmt.Sprintf("event %q from this tick：writer 必须排在当前系统之前（检查 schedule 顺序）", access.desc.id), false
 		}
 	}
 
 	return "", true
+}
+
+// sortedAccessKeys 把声明 map 的键排成确定序（报错路径用）。
+func sortedAccessKeys[T any](m map[string]T) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // buildContext 组装系统上下文（TS buildContext 1:1）。

@@ -3,8 +3,8 @@ package sim
 import "math"
 
 // 测试共享辅助（P2.3 起）：四个移植组的镜像测试共用，别在各自 *_test.go 里重复定义。
-// 已有辅助（勿重复定义）：u()、round4()、abs()、jsNumberString()、loadGoldenFixture() 等，
-// 分布在 golden_map_test.go / fish_test.go / terrain_test.go。
+// 已有辅助（勿重复定义）：u()、round4()、jsNumberString()、loadGoldenFixture() 在
+// golden_map_test.go，abs() 在 mapshape_test.go。
 
 // fp 把字面量转成 *float64（TS `number | null` 字段的测试构造）。
 func fp(v float64) *float64 { return &v }

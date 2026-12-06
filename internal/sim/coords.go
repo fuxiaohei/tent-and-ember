@@ -1,6 +1,9 @@
 package sim
 
-import "math"
+import (
+	"math"
+	"strconv"
+)
 
 // 六边形坐标（尖朝上，odd-r 偏移；TS core/hex/coords 1:1）。只做纯数学。
 
@@ -38,27 +41,11 @@ func TileKey(c TileCoord) string {
 	return itoa2(c.Col) + "," + itoa2(c.Row)
 }
 
+// itoa2 是键拼接用的整数转字符串（TileKey 的 `${col},${row}`）。
+// 全 int 值域安全：坏档坐标可为任意整数，原固定 8 字节小缓冲在 ≥1e8 时越界
+// panic（P2 review 修复），strconv 与 JS 数字转字符串对整数同形。
 func itoa2(v int) string {
-	// 覆盖坐标范围（-999..999）的小整数转字符串，避免 fmt 开销。
-	if v == 0 {
-		return "0"
-	}
-	neg := v < 0
-	if neg {
-		v = -v
-	}
-	var buf [8]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = byte('0' + v%10)
-		v /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
+	return strconv.FormatInt(int64(v), 10)
 }
 
 // HexCorners 是六边形的 6 个角（30° + 60°i；角 4 朝 -z，尖朝上）。

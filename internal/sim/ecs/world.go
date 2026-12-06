@@ -21,6 +21,7 @@ type QueryMatch struct {
 }
 
 // Cells 是 selection 字段名 → 单元格。用 CellR/CellW 取强类型视图。
+// 裸 map 无序：可做成员判断，禁止 range 出有序输出（有序输出走 ordMap / 切片）。
 type Cells map[string]Cell
 
 // Cell 是单元格的类型擦除视图。读写经闭包落盘，运行时 binder 可以拦下
@@ -527,7 +528,9 @@ func (w *World) iterate(def *Query, binder CellBinder) iter.Seq[QueryMatch] {
 			}
 		}
 
-		// selection 字段按名排序遍历，确定性与 TS Object.entries 保持一致口径。
+		// selection 字段名排序遍历仅为候选源的确定性（TS Object.entries 是插入序，
+		// 此处不要求同序——候选最终按实体索引排序，与 TS candidates.sort 同口径，
+		// 输出顺序不受本处影响）。
 		keys := make([]string, 0, len(def.Selection))
 		for k := range def.Selection {
 			keys = append(keys, k)

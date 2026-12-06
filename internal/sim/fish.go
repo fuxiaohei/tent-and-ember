@@ -1,6 +1,9 @@
 package sim
 
-import "math"
+import (
+	"math"
+	"strconv"
+)
 
 // 鱼（TS core/hex/fish 1:1）：水上格的储量与恢复。
 
@@ -77,11 +80,17 @@ func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64) *ordMap[FishStoc
 type FishMap = ordMap[FishStock]
 
 // FishMapOf 从存档条目重建鱼表（TS `new Map(saved.fish)`，插入序 = 存档序）。
+// 坏档口径（已裁决偏差）：键解析失败 / 非规范 / 坐标出帧的条目**丢弃**——TS 原样
+// 保留怪键（查询走 tileKey 永不命中、往返保真），而 Go 运行时键是帧内局部键，
+// 硬折算会把怪键错位到合法格上污染状态（P2 review 修复：丢弃优于错位）。
 func FishMapOf(frame TileFrame, entries []FishSaveEntry) *FishMap {
 	stocks := newOrdMap[FishStock]()
 	for _, entry := range entries {
 		coord, ok := tileCoordOfKey(entry.Key)
 		if !ok {
+			continue
+		}
+		if coord.Col < 0 || coord.Col >= frame.Cols || coord.Row < 0 || coord.Row >= frame.Rows {
 			continue
 		}
 		stocks.set(LocalKey(frame, coord.Col, coord.Row), entry.Stock)
@@ -107,7 +116,8 @@ func FishStockAt(stocks *FishMap, frame TileFrame, coord TileCoord) (FishStock, 
 	return stock, ok
 }
 
-// tileCoordOfKey 解析 tileKey 字符串（"col,row"）。
+// tileCoordOfKey 解析 tileKey 字符串（"col,row"，TileKey 的规范输出形）。
+// 非规范怪键（多个逗号、小数、前导零、'+' 号、溢出）一律拒收，绝不折算落位。
 func tileCoordOfKey(key string) (TileCoord, bool) {
 	for i := 0; i < len(key); i++ {
 		if key[i] != ',' {
@@ -123,23 +133,28 @@ func tileCoordOfKey(key string) (TileCoord, bool) {
 	return TileCoord{}, false
 }
 
-// atoiKey 是小整数解析（对称 itoa2 的键域）。
+// atoiKey 按 TileKey 规范形严格解析：可选单个 '-' + 十进制数字、无前导零
+// （"0" 除外）。不收 '+'、小数、空白；strconv 溢出报错即拒（怪键不落位）。
 func atoiKey(s string) (int, bool) {
-	v := 0
 	neg := false
-	start := 0
-	if len(s) > 0 && (s[0] == '-' || s[0] == '+') {
-		neg = s[0] == '-'
-		start = 1
+	if len(s) > 0 && s[0] == '-' {
+		neg = true
+		s = s[1:]
 	}
-	if start == len(s) {
+	if s == "" {
 		return 0, false
 	}
-	for i := start; i < len(s); i++ {
+	if len(s) > 1 && s[0] == '0' {
+		return 0, false
+	}
+	for i := 0; i < len(s); i++ {
 		if s[i] < '0' || s[i] > '9' {
 			return 0, false
 		}
-		v = v*10 + int(s[i]-'0')
+	}
+	v, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, false
 	}
 	if neg {
 		v = -v

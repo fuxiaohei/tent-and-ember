@@ -21,6 +21,8 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: go vet ./...
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
 
   test:
     # spike/ 的 nsgotest 是真 GPU 测试，目前只在 macOS 实证过；

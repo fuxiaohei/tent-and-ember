@@ -105,10 +105,10 @@ func modelMatrix(x, y, z, yaw float32) [16]float32 {
 // —— 树 ——
 
 type treeDesc struct {
-	x, z  float32
-	scale float32
+	x, z           float32
+	scale          float32
 	summer, winter math3d.Vec4
-	amp, rate       float32
+	amp, rate      float32
 }
 
 // appendTreeAttrs 把一棵树按方案 B 烘进 swayMesh：

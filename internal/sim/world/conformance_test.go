@@ -1,6 +1,7 @@
 // conformance_test.go（P2.6 对拍工具 Go 侧）：场景 trace 重放 + 跨实现比对。
 //
-// 合同见 ../.. /P26-CONTRACT.md：TS 侧生成 testdata/golden/traces/*.json 语料，
+// 格式与语义见 testdata/golden/traces/README.md 与 simtest/trace.go（P2.6 合同，
+// 工作区另有 P26-CONTRACT.md 备查）：TS 侧生成 testdata/golden/traces/*.json 语料，
 // 本文件把每条场景重放成 checkpoint 快照并与语料逐项比对（simtest.Compare）。
 // 快照形状 = {"save": <Save() 原生 JSON>, "readings": <View() 去掉 grid/tiles/props/fish>}，
 // 形状映射（UpgradeBlock "" ⇔ null、lumberUpgrade 三态、TS `T?` 缺键、数组 [] 不为 null）
@@ -287,10 +288,10 @@ func argLots(args map[string]any) (map[string]float64, error) {
 // ---------------------------------------------------------------------------
 
 // tsSaveShape 是存档 → state.save（TS `JSON.parse(JSON.stringify(world.save()))` 的镜像）：
-//   - 走 sim.SerializeSave 的 Go 原生序列化（键名 / 缺键 / 数组形状与 TS 核对的比对对象本身）；
-//   - TS saveGame() 恒输出 tech / caravanPost / caravanTrip 三键（无值是 null），
-//     Go GameSave 这三键带 omitempty，nil 时缺键——此处按 TS 补 null；
-//   - tax 键 TS saveGame() 从不输出（旧档只读字段），防旧档回写，出现即删；
+//   - 走 sim.SerializeSave 的 Go 原生序列化（键名 / 缺键 / 数组形状是比对对象本身）；
+//   - 序列化不变量**断言而非代偿**（P2 review 修正）：TS saveGame() 恒输出
+//     tech / caravanPost / caravanTrip 三键（无值是 null）、从不输出 tax——键形同时由
+//     internal/sim 的 TestSaveSerializeShape 字节级独立钉住，回归两处一起响；
 //   - props 键只在 step=0 的 checkpoint 出现（全量），step>0 一律删（合同：语料体积）。
 func tsSaveShape(save sim.GameSave, step int) (map[string]any, error) {
 	raw := sim.SerializeSave(save)
@@ -303,10 +304,12 @@ func tsSaveShape(save sim.GameSave, step int) (map[string]any, error) {
 	}
 	for _, key := range []string{"tech", "caravanPost", "caravanTrip"} {
 		if _, ok := m[key]; !ok {
-			m[key] = nil
+			return nil, fmt.Errorf("save 序列化缺 %s 键（TS saveGame() 恒输出）——GameSave 键形回归", key)
 		}
 	}
-	delete(m, "tax")
+	if _, ok := m["tax"]; ok {
+		return nil, fmt.Errorf("save 序列化出现 tax 键（TS saveGame() 从不输出）——GameSave 键形回归")
+	}
 	if step > 0 {
 		delete(m, "props")
 	}
@@ -529,17 +532,17 @@ func formatAllDiffs(diffs []simtest.Diff) string {
 // ---------------------------------------------------------------------------
 
 // TestConformance 重放 TS 侧生成的场景 trace 语料并逐 checkpoint 比对（P2.6 主对拍）。
-// 语料目录不存在或为空 → Skip（语料由另一组并行生成：node scripts/trace.mjs）。
+// 语料已入库：缺失 / 数量不对直接失败——对拍静默失效比红灯更危险（P2 review 修正）。
 func TestConformance(t *testing.T) {
 	if _, err := os.Stat(tracesDir); err != nil {
-		t.Skip("语料未生成：node scripts/trace.mjs")
+		t.Fatalf("语料目录缺失 %s：%v（应入库 testdata/golden/traces/，重新生成：node scripts/trace.mjs）", tracesDir, err)
 	}
 	list, err := simtest.LoadScenarios(tracesDir)
 	if err != nil {
 		t.Fatalf("读取语料失败: %v", err)
 	}
-	if len(list) == 0 {
-		t.Skip("语料未生成：node scripts/trace.mjs")
+	if len(list) != 12 {
+		t.Fatalf("语料应恰为 12 个场景（10×30d + 2×fine），实有 %d——被误删或生成不全", len(list))
 	}
 	for _, sc := range list {
 		t.Run(sc.Name, func(t *testing.T) {

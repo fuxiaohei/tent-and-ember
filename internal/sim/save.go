@@ -127,9 +127,22 @@ func RestoreSavedPlantations(plantations []SavedPlantation) []SavedPlantation {
 }
 
 // GameSave 是一局游戏的纯数据快照，JSON 存取。
-// 字段序 = TS saveGame() 字面量序（新档序列化键序与 TS 逐字节一致，P2.6 对拍钉住）；
+// 字段序 = TS saveGame() 字面量序（新档序列化键序与 TS 逐字节一致，
+// TestSaveSerializeShape 字节级 + P2.6 conformance 对拍双钉）；
 // 旧档缺键的形状由「指针 + omitempty」保真（nil ⇔ 缺键），唯 tech/caravanPost/caravanTrip
 // 三键在 TS saveGame() 恒输出（无值 = null），故不带 omitempty。
+//
+// 坏档口径（P2 review 裁决汇总，已裁决偏差）：
+//   - 合法档（TS 产）全链 1:1；坏档保安全：越界 / 怪键不 panic、不污染合法状态
+//     （itoa2 全值域安全、fish 怪键丢弃见 fish.go 注释）。
+//   - 缺键 vs 显式零值：Go JSON 解码分不出（experience.age / consumption / name /
+//     seed / seconds 的 `??` 回退类），零值按缺省补平——合法档等价（TS 产档恒写全键
+//     且 age ≥ 1），手造档理论分叉。
+//   - ParseSave 比 TS parseSave 严格（seed uint32、cleared []int32、fish Cap/Current int
+//     等深层坏值拒收；TS 只做顶层 isGameSave 粗校验就原样交出）——拒收更早，方向良性。
+//   - 回写归一：ParseSave → SerializeSave 未经世界时，Go 恒输出 tech/caravanPost/
+//     caravanTrip 三键（null）；TS 原样保留缺键。正式存档路径恒经理世界 Save()，
+//     与 TS 逐字节一致，不受此条影响。
 type GameSave struct {
 	// Version 是存档格式版本，不认得就当没有存档。
 	Version int `json:"version"`

@@ -22,10 +22,6 @@ func imul(a, b uint32) uint32 { return a * b }
 // （uint32 环绕加等价，两者和 < 2^33 < 2^53 精确）。
 func u32sum(a, b uint32) uint32 { return a + b }
 
-// u32Add 处理带大常量的 JS 加法（mixSeed 的 value + 0x9e3779b9 等）：
-// double 精确加法后按 ToInt32 取位模式（截低 32 位）。
-func u32Add(a, b int64) uint32 { return uint32(a + b) }
-
 // jsRound 是 Math.round：半数向 +∞（-0.5 → -0，Go 的 math.Round 会得 -1）。
 func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 
@@ -168,7 +164,8 @@ func jsFixed(x float64, digits int) string {
 		}
 		s = s[:len(s)-digits] + "." + s[len(s)-digits:]
 	}
-	if neg && q.Sign() != 0 {
+	// JS toFixed：x < 0 时结果恒带 "-"（(-0.001).toFixed(2) === "-0.00"；-0 不算 < 0）
+	if neg {
 		s = "-" + s
 	}
 	return s

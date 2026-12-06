@@ -14,6 +14,8 @@
 // ③ createScene 的 Promise 异步 → 同步 CreateSceneFunc：mounting 中重复 Mount / 异步
 // dispose 竞态窗口随之消失，行为差异仅限该窗口（TS 的 mounting 标志不再需要）。
 // ④ performance.now 由宿主帧循环代劳，驱动层不再取时间。
+// ⑤ TS 只在 import.meta.env.DEV 接 onStatsChange（prod 不采样、不发 stats-changed）：
+// Go 以 gamedebug.Enabled() 收口（-tags release 整包空操作 ⇒ 不接线 ⇔ TS prod）。
 package game
 
 import (
@@ -22,6 +24,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 
 	"tiny-town-go/internal/sim"
 	"tiny-town-go/internal/sim/world"
@@ -264,7 +268,7 @@ func (d *GameDriver) Mount() error {
 		d.sceneCreateFailed(err)
 		return err
 	}
-	created, err := factory(SceneOptions{
+	opts := SceneOptions{
 		Grid:  initial.Grid,
 		Tiles: initial.Tiles,
 		Props: initial.Props,
@@ -274,10 +278,15 @@ func (d *GameDriver) Mount() error {
 		OnZoomChange: func(zoom float64) {
 			d.emit(ZoomChangedEvent{Zoom: zoom})
 		},
-		OnStatsChange: func(stats SceneStats) {
+	}
+	// 有意偏差⑤：stats 回调照 TS 只在 DEV 接线（gamedebug 关着就不给场景，
+	// 采样与 stats-changed 事件面都对齐 TS prod）。
+	if gamedebug.Enabled() {
+		opts.OnStatsChange = func(stats SceneStats) {
 			d.emit(StatsChangedEvent{Stats: stats})
-		},
-	})
+		}
+	}
+	created, err := factory(opts)
 	if err != nil {
 		// TS catch：console.error + scene-failed + stop()（stop 停 rAF，偏差②后不存在）
 		if d.disposed {
