@@ -673,7 +673,8 @@ export async function createHexGridScene(
     statsStart = now
     statsFrames = 0
   }
-  statsRaf = requestAnimationFrame(tickStats)
+  // 没有监听者就不数帧
+  if (options.onStatsChange) statsRaf = requestAnimationFrame(tickStats)
 
   return {
     setMode(next: CameraMode): void {

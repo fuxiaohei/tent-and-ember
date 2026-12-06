@@ -657,7 +657,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       onTileClick: select,
       onPlace: placeBuilding,
       onZoomChange: (zoom) => emit({ type: 'zoom-changed', zoom }),
-      onStatsChange: (stats) => emit({ type: 'stats-changed', stats }),
+      // 调试栏只在开发时挂，prod 不采样
+      onStatsChange: import.meta.env.DEV
+        ? (stats) => emit({ type: 'stats-changed', stats })
+        : undefined,
     })
       .then((created) => {
         mounting = false

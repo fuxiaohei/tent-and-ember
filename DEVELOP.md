@@ -86,9 +86,11 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。调参常量写在模块顶部并 `export` —— `npm run params` 靠模块导出生成参数表，私有常量不会进表。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
 - 界面文案只住 `src/strings/` 的字典（`en.ts` 定类型，`zh-CN.ts` 逐键对应），组件不写字面量、只 `import { strings }`。`strings` 跟着当前语种走（`lang.ts` 把语种存浏览器 `tiny-town/lang`，不入存档，没存过按浏览器语言），切换即时生效；模块顶层不要读文案（读一次就钉在加载时的语种），要在 JSX 里读。语种下拉是 `ui/LangSelect.tsx`，时间栏与启动页各放一个。
+- 启动页底部的版本号直接 `import { version } from '../../../package.json'`，升版本只改 `package.json` 一处。
 - 季节与天气是表现层，不进世界状态；世界只存游戏时间。
 - 声音在 `game/audio/`：`score/` 只产事件（不碰 AudioContext / DOM），`synth` / `music` / `sfx` / `engine` 才碰 Web Audio；audio 不引 `pages` / `strings` / `render` / `solid-js` / `three`。配乐是表现层，常量住 audio 模块顶部，不进 `core/balance.ts`。
 - 页面底色 `#EAEAEA` 只在 `app.css` 定义，画布透明清屏。
+- 右上角调试栏（FPS / 三角形 / 渲染调用 + 季节天气切换 + 素材页入口）挂在 `import.meta.env.DEV` 下，prod 不渲染；驱动层同时不给 `onStatsChange`，场景就不数帧。
 - 相机固定 35° 俯角、45° 方位角；1× 一格对边 70px，缩放 0.5×–3×。
 - 桌面优先，`body { min-width: 800px }`。
 - 素材页（`assets.html`）收地面样张、建筑、田地、村民与图标墙；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。侧栏最后的 Icons 底下按用途分四档（`asset=icons-<档>`：一般 / 资源 / 建筑 / 科技），选中一档右侧整块换成那一档的图标墙；分桶表在 `ui/iconCatalog.ts`，要覆盖 `ui/icons.tsx` 的全部导出。建筑那一档先摆 `ui/buildMarks.tsx` 的建筑图标（与建造菜单同一份：色块 + 深一档描边），再摆工地阶段图标。
@@ -194,4 +196,3 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ## 视觉验收
 
 改取景或配色后截图核对；headless Chrome 带独立 `--user-data-dir`，只清自己启动的实例。改几何后看素材页右上角三角形读数。
-- 启动页底部的版本号直接 `import { version } from '../../../package.json'`，升版本只改 `package.json` 一处。

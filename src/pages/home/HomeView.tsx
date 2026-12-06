@@ -925,13 +925,16 @@ export function HomeView(props: HomeViewProps) {
             />
           </Show>
         </div>
-        <DebugBar
-          stats={stats()}
-          season={season()}
-          onPickSeason={pickSeason}
-          weather={weather()}
-          onPickWeather={pickWeather}
-        />
+        {/* 调试栏：FPS / 三角形 / 渲染调用 + 季节天气切换，只在开发时出现 */}
+        {import.meta.env.DEV && (
+          <DebugBar
+            stats={stats()}
+            season={season()}
+            onPickSeason={pickSeason}
+            weather={weather()}
+            onPickWeather={pickWeather}
+          />
+        )}
         <Show when={tile()}>
           {(info) => (
             <TileInfoCard
