@@ -22,6 +22,7 @@ import {
 import { strings } from '@src/strings'
 import { IconGithub } from '@src/ui/icons'
 import { LangSelect } from '@src/ui/LangSelect'
+import { version } from '../../../package.json'
 
 /** loading 至少走这么久(毫秒):加载快也凑满它 */
 const LOADING_MIN_MS = 1000
@@ -189,7 +190,9 @@ export function StartView() {
             </button>
             <LangSelect class="start_lang" />
             <div class="start_foot">
-              <span>{strings.start.copyright}</span>
+              <span>
+                {strings.start.copyright} · v{version}
+              </span>
               <a
                 class="start_foot-link"
                 href={strings.start.githubUrl}

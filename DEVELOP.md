@@ -194,3 +194,4 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ## 视觉验收
 
 改取景或配色后截图核对；headless Chrome 带独立 `--user-data-dir`，只清自己启动的实例。改几何后看素材页右上角三角形读数。
+- 启动页底部的版本号直接 `import { version } from '../../../package.json'`，升版本只改 `package.json` 一处。
