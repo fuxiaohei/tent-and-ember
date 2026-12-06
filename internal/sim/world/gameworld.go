@@ -1087,7 +1087,7 @@ func (w *GameWorld) View() *WorldView {
 			WinterDays: winterDays,
 			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays),
 		},
-		Experience: sim.ExperienceViewOf(experience.State, experience.Notices),
+		Experience: sim.ExperienceViewOf(experience.State, sim.Age2Unlocks(*sites, tech), experience.Notices),
 		CampUpgrade: sim.CampUpgradeBlock(
 			tiles,
 			*sites,

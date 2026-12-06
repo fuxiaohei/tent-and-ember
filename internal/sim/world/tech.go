@@ -1,4 +1,5 @@
-// tech.go（TS game/world/systems/tech.ts 1:1）：科技与税收：买下科技扣一次费用，之后每天 12:00 把税收放进营地。
+// tech.go（TS game/world/systems/tech.ts 1:1）：科技与税收：买下科技扣一次费用、送经验并抬 AGE II 的上限，
+// 之后每天 12:00 把税收放进营地。
 package world
 
 import (
@@ -13,17 +14,21 @@ import (
 var BuyTech = ecs.NewSystem("Game/BuyTech",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{
-			"time":    ecs.ReadResource(Time),
-			"storage": ecs.WriteResource(Storage),
-			"tech":    ecs.WriteResource(Tech),
+			"time":       ecs.ReadResource(Time),
+			"sites":      ecs.ReadResource(Sites),
+			"storage":    ecs.WriteResource(Storage),
+			"tech":       ecs.WriteResource(Tech),
+			"experience": ecs.WriteResource(Experience),
 		},
 		Services: map[string]ecs.ServiceAccess{"input": ecs.Use(HostInput)},
 	},
 	func(ctx *ecs.SystemContext) error {
 		input := ecs.ServiceAs[*HostInputState](ctx.Services, "input")
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
+		sites := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
 		tech := ecs.ResW[*sim.TechState](ctx.Resources, "tech")
+		experience := ecs.ResW[*sim.ExperienceRuntime](ctx.Resources, "experience")
 
 		id := input.BuyTech
 		input.BuyTech = nil
@@ -77,7 +82,12 @@ var BuyTech = ecs.NewSystem("Game/BuyTech",
 		nextOwned := make([]string, 0, len(owned)+1)
 		nextOwned = append(nextOwned, owned...)
 		nextOwned = append(nextOwned, *id)
-		tech.Set(&sim.TechState{Owned: nextOwned, LastTaxAt: lastTaxAt})
+		nextTech := sim.TechState{Owned: nextOwned, LastTaxAt: lastTaxAt}
+		tech.Set(&nextTech)
+		// 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II 的解锁项，先记进 owned 再算上限
+		granted := sim.GrantExperience(*experience.Get(), *sites.Get(), &nextTech,
+			sim.ExperienceGrant{Reason: "tech", Amount: sim.ExperienceUnlockGain})
+		experience.Set(&granted)
 		return nil
 	})
 

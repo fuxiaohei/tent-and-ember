@@ -478,7 +478,7 @@ func CampUpgradeBlock(tiles *TileMap, sites []BuildSite, fields []TileCoord, sto
 	if StageAt(*camp, now) != "finished" {
 		return "not-finished"
 	}
-	if experience < ExperienceCapOf(1) {
+	if experience < ExperienceCapOf(1, 0) {
 		return "experience"
 	}
 	for _, cost := range CampUpgradeCostOf() {

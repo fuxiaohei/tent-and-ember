@@ -56,6 +56,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		"consumption": ecs.WriteResource(Consumption),
 		"mealPlan":    ecs.ReadResource(MealPlan),
 		"experience":  ecs.WriteResource(Experience),
+		"tech":        ecs.ReadResource(Tech),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		timeCell := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -66,6 +67,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		consumptionCell := ecs.ResW[*sim.ConsumptionState](ctx.Resources, "consumption")
 		mealPlanCell := ecs.ResR[*sim.MealPlanState](ctx.Resources, "mealPlan")
 		experienceCell := ecs.ResW[*sim.ExperienceRuntime](ctx.Resources, "experience")
+		techCell := ecs.ResR[*sim.TechState](ctx.Resources, "tech")
 
 		now := timeCell.Get().Seconds
 		state := consumptionCell.Get()
@@ -86,6 +88,8 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		last := state.Last
 		lastAt := state.LastMealAt
 		experience := experienceCell.Get()
+		// 这一趟里解锁项不变，上限算一次就够
+		cap := sim.ExperienceCapOf(experience.State.Age, sim.Age2Unlocks(sites, techCell.Get()))
 		var eatenFood, eatenFish, eatenSmokedFish, eatenWood, upkeepWood, upkeepStone float64
 
 		// 平时的口粮份数；冬天吃得快，柴火按自己那一份（VillagerFuelGameSeconds）
@@ -133,7 +137,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 			starved := result.Tally.Unfed > 1e-6
 			upkeepShort := upkeep.Wood+upkeep.Stone > 0 && payWood == 0 && payStone == 0
 			// TS：experience = settleExperienceHour(experience, …)——没变就还是原来那个对象
-			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{Starved: starved, UpkeepShort: upkeepShort}, at)
+			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{Starved: starved, UpkeepShort: upkeepShort}, at, cap)
 			if !consExperienceEqual(next, *experience) {
 				experience = &next
 			}

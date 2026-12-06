@@ -1,5 +1,5 @@
-// 镜像 TS test/driver.test.ts（rev acb1c08+corn/age2（工作区））。
-// 本文件覆盖 describe「游戏驱动层」全部 11 it（含新增 2 个 crop 用例）；
+// 镜像 TS test/driver.test.ts（rev e8eced7）。
+// 本文件覆盖 describe「游戏驱动层」全部 12 it（含新增 2 个 crop 用例与 1 个 age2 经验变动用例）；
 // 断言值与期望表达式照抄 TS（toBeCloseTo 用 gdCloseTo；toMatchObject → 逐字段断言；
 // toBeUndefined → 指针 nil / 空串断言 + 注释；toEqual 对象 → 逐字段断言 + 缺席项断言）。
 // TS 测试完全不碰 mount / scene——本文件同样不加场景用例（合同 §B.4 要点 5）。
@@ -117,7 +117,7 @@ func gdView(tiles TileGetter, props *sim.MapProps, fish *sim.FishMap, sites []wo
 		Stores:      []world.StoreView{},
 		Fields:      []sim.FarmFieldView{},
 		CampUpgrade: "",
-		Experience:  sim.ExperienceViewOf(sim.InitialExperience(0), nil),
+		Experience:  sim.ExperienceViewOf(sim.InitialExperience(0), 0, nil),
 		Plantings:   []world.PlantingView{},
 	}
 }
@@ -189,7 +189,7 @@ func gdPlacePlantation(t *testing.T, w *world.GameWorld) sim.TileCoord {
 	return at
 }
 
-// —— 11 it（describe「游戏驱动层」）——
+// —— 12 it（describe「游戏驱动层」）——
 
 // it「倍率与暂停只改宿主输入，step 后从快照读回；继续回到暂停前倍率」
 func TestDriverSpeedAndPause(t *testing.T) {
@@ -279,6 +279,47 @@ func TestDriverLoadGame(t *testing.T) {
 
 	target.driver.Step(1)
 	gdCloseTo(t, "之后照常推进", target.driver.View().Seconds, 5000+2*10*60)
+}
+
+// it「经验变动按 notice 发 experience-changed：AGE II 顶格时买科技发一条 tech +10，上限跟着涨，同一条不重发」
+func TestDriverExperienceChangedNotice(t *testing.T) {
+	stock := sim.ResourceStock{Coin: 500, Food: 500} // TS {...EMPTY_RESOURCES, coin: 500, food: 500}
+	w := world.CreateGameWorld(world.GameWorldOptions{Frame: sim.GridFrame, Resources: &stock})
+	gdPlaceCamp(t, w)
+	saved := w.Save()
+	// TS `{ ...saved.experience!, age: 2, value: EXPERIENCE_AGE2_MAX }`：值字段改副本
+	experience := *saved.Experience
+	experience.Age = 2
+	experience.Value = float64(sim.ExperienceAge2Max)
+	saved.Experience = &experience
+
+	h := gdMakeDriver(0)
+	h.driver.LoadGame(saved)
+	xpEvents := func() []ExperienceChangedEvent {
+		var out []ExperienceChangedEvent
+		for _, event := range h.events {
+			if changed, ok := event.(ExperienceChangedEvent); ok {
+				out = append(out, changed)
+			}
+		}
+		return out
+	}
+
+	h.driver.BuyTech("tax")
+	h.driver.Step(0)
+	// TS toEqual([{ type: 'experience-changed', reason: 'tech', delta: EXPERIENCE_UNLOCK_GAIN }])
+	notices := xpEvents()
+	if len(notices) != 1 || notices[0].Reason != "tech" || notices[0].Delta != float64(sim.ExperienceUnlockGain) {
+		t.Fatalf("experience-changed = %+v，期望一条 tech +%v", notices, sim.ExperienceUnlockGain)
+	}
+	exp := h.driver.View().Experience
+	// TS toMatchObject({ value: 20+10, cap: 20+20 })
+	gdEq(t, "value", exp.Value, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockGain))
+	gdEq(t, "cap", exp.Cap, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockCap))
+
+	// 同一条不重发
+	h.driver.Step(0)
+	gdEq(t, "同一条不重发", len(xpEvents()), 1)
 }
 
 // it「暂停开关只给建成的生产建筑：暂停时不带 Workers 与 Gathering」

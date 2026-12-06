@@ -3,12 +3,14 @@ package sim
 import "math"
 
 // 经验（TS core/experience 1:1）：涨跌规则、读数与变动通知。
-// 只做涨跌，不做消费 / 解锁：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
+// 只做涨跌，不做消费：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
+// 上限跟着纪元与解锁项走（ExperienceCapOf）：AGE I 满格，AGE II 按解锁项（市场 / 科技）抬。
 // 每小时跟着消耗的节拍结算一次（SettleExperienceHour），凌晨 4 点发日奖励。
 // 每一次实际生效的涨跌都排进变动队列（notices），顶部 toast 按它报消息；队列瞬时，不入档。
 // 只产出数据，不依赖 three / DOM。
 
-// ExperienceReason 是变动的原因："camp" | "daily" | "starve" | "upkeep"，四类各一句 toast 文案。
+// ExperienceReason 是变动的原因："camp" | "daily" | "starve" | "upkeep" | "market" | "tech"，
+// 六类各一句 toast 文案。
 type ExperienceReason = string
 
 // ExperienceChange 是一次经验变动：Delta 是实际生效的量（封顶 / 托底后，正涨负跌）。
@@ -55,13 +57,30 @@ type ExperienceEvents struct {
 	UpkeepShort bool `json:"upkeepShort"`
 }
 
-// ExperienceCapOf 是当前纪元的经验上限：AGE I 是总最大值，AGE II 因科技限制只到 20。
-// 这是上限的唯一来源：规则与 UI 都跟着走，不用再动经验其它部分。
-func ExperienceCapOf(age int) float64 {
-	if age >= 2 {
-		return ExperienceAge2Max
+// ExperienceCapOf 是当前纪元的经验上限：AGE I 是总最大值；AGE II 从 ExperienceAge2Max 起，
+// 每解锁一项（Age2Unlocks）抬 ExperienceUnlockCap，封在总最大值。
+// 这是上限的唯一来源：上限不入档，由世界状态派生，规则与 UI 都跟着走。
+// 新纪元的规则在这里加分支；没写到分支的纪元按 AGE II 的算法算。
+func ExperienceCapOf(age, unlocks int) float64 {
+	if age < 2 {
+		return ExperienceMax
 	}
-	return ExperienceMax
+	return math.Min(ExperienceAge2Max+float64(unlocks)*ExperienceUnlockCap, ExperienceMax)
+}
+
+// Age2Unlocks 是 AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的科技。
+func Age2Unlocks(sites []BuildSite, tech *TechState) int {
+	unlocks := 0
+	for _, site := range sites {
+		if site.Building == "market" {
+			unlocks = 1 // TS some()：全场至多一座市场
+			break
+		}
+	}
+	if tech != nil {
+		unlocks += len(tech.Owned)
+	}
+	return unlocks
 }
 
 // InitialExperience 是初始状态：AGE I、值 0、无事、两个计数 0；
@@ -80,36 +99,29 @@ func settleGateAt(at float64) float64 {
 	return gate - DayGameSeconds
 }
 
-// ExperienceViewOf 是状态 → 条的读数。
-func ExperienceViewOf(state ExperienceState, notices []ExperienceNotice) ExperienceView {
+// ExperienceViewOf 是状态 → 条的读数；unlocks 见 Age2Unlocks，上限按它算。
+func ExperienceViewOf(state ExperienceState, unlocks int, notices []ExperienceNotice) ExperienceView {
 	return ExperienceView{
 		Value:   state.Value,
-		Cap:     ExperienceCapOf(state.Age),
+		Cap:     ExperienceCapOf(state.Age, unlocks),
 		Max:     ExperienceMax,
 		Age:     state.Age,
 		Notices: notices,
 	}
 }
 
-// UpgradeExperience 是升级换代：经验清零、age 换 2。清零不是四类变动，不排 notice。
+// UpgradeExperience 是升级换代：经验清零、age 进一位。清零不是六类变动，不排 notice。
 func UpgradeExperience(state ExperienceState) ExperienceState {
-	if state.Value == 0 && state.Age == 2 {
-		return state
-	}
 	next := state
 	next.Value = 0
-	next.Age = 2
+	next.Age = state.Age + 1
 	return next
 }
 
-// AddExperience 是加经验（扣就传负数）：托底 0、封顶在当前上限，涨不过去就丢掉、不攒。
-// `cap` 缺省按当前纪元的上限；显式传是给测试留的口子。
-func AddExperience(state ExperienceState, delta float64, cap ...float64) ExperienceState {
-	limit := ExperienceCapOf(state.Age)
-	if len(cap) > 0 {
-		limit = cap[0]
-	}
-	value := math.Min(math.Max(state.Value+delta, 0), limit)
+// AddExperience 是加经验（扣就传负数）：托底 0、封顶在 cap（ExperienceCapOf 派生），
+// 涨不过去就丢掉、不攒。
+func AddExperience(state ExperienceState, delta, cap float64) ExperienceState {
+	value := math.Min(math.Max(state.Value+delta, 0), cap)
 	if value == state.Value {
 		return state
 	}
@@ -142,14 +154,27 @@ func NoticeExperience(runtime ExperienceRuntime, state ExperienceState, changes 
 	return ExperienceRuntime{State: state, Notices: notices}
 }
 
+// ExperienceGrant 是送一笔经验的请求：原因 + 送多少（TS grantExperience 的 change 形参）。
+type ExperienceGrant struct {
+	Reason ExperienceReason
+	Amount float64
+}
+
+// GrantExperience 是送一笔经验（营地 / 市场 / 科技的赠送）并排进变动队列：上限按此刻的解锁项现算，
+// 调用方先把解锁项写进世界（市场落位、科技进 owned）再调，抬过的上限才接得住这一笔。
+func GrantExperience(runtime ExperienceRuntime, sites []BuildSite, tech *TechState, change ExperienceGrant) ExperienceRuntime {
+	cap := ExperienceCapOf(runtime.State.Age, Age2Unlocks(sites, tech))
+	state := AddExperience(runtime.State, change.Amount, cap)
+	return NoticeExperience(runtime, state, []ExperienceChange{
+		{Reason: change.Reason, Delta: state.Value - runtime.State.Value},
+	})
+}
+
 // SettleExperienceHour 是一小时的经验结算：先按事件记事 / 累计 / 扣分，
 // 再在 04:00 结算点发日奖励（这一小时出的事也算这个日里的，先记事再发奖；同一个结算点只发一次）。
-// `at` 是这一小时结束时刻的游戏秒。这一小时的实际涨跌按发生顺序排进变动队列。
-func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at float64, cap ...float64) ExperienceRuntime {
-	limit := ExperienceCapOf(runtime.State.Age)
-	if len(cap) > 0 {
-		limit = cap[0]
-	}
+// `at` 是这一小时结束时刻的游戏秒，`cap` 是 ExperienceCapOf 派生的当前上限。
+// 这一小时的实际涨跌按发生顺序排进变动队列。
+func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at, cap float64) ExperienceRuntime {
 	state := runtime.State
 	var changes []ExperienceChange
 	// commit 换新状态；值真变了就记一条变动（扣到 0 / 涨到顶都算没真变）
@@ -170,7 +195,7 @@ func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at
 		if starveHours >= ExperienceStarveHours {
 			next := state
 			next.StarveHours = 0
-			commit(AddExperience(next, -1, limit), "starve")
+			commit(AddExperience(next, -1, cap), "starve")
 		} else {
 			next := state
 			next.StarveHours = starveHours
@@ -182,7 +207,7 @@ func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at
 		if upkeepHours >= ExperienceUpkeepHours {
 			next := state
 			next.UpkeepHours = 0
-			commit(AddExperience(next, -1, limit), "upkeep")
+			commit(AddExperience(next, -1, cap), "upkeep")
 		} else {
 			next := state
 			next.UpkeepHours = upkeepHours
@@ -198,7 +223,7 @@ func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at
 		next := state
 		next.SettledAt = gate
 		next.Incident = false
-		commit(AddExperience(next, daily, limit), "daily")
+		commit(AddExperience(next, daily, cap), "daily")
 	}
 	return NoticeExperience(runtime, state, changes)
 }

@@ -1,8 +1,9 @@
 package world
 
-// 镜像 TS test/world/world.test.ts（rev acb1c08）。
+// 镜像 TS test/world/world.test.ts（rev acb1c08，「AGE II 解锁」段 rev e8eced7）。
 // 本文件覆盖 describe「游戏世界」（31 it）「经验接线」（3 it）「口粮选择」（5 it）
-// 「消耗预估」（2 it）共 41 个 it；describe「营地升级」「锯木厂」「熏鱼坊」（15 it）
+// 「消耗预估」（2 it）共 41 个 it，加 describe「AGE II 解锁」（3 it）共 44 个；
+// describe「营地升级」「锯木厂」「熏鱼坊」（15 it）
 // 在 worldsave_test.go。断言值与期望表达式照抄 TS（JS number → float64；
 // toBeCloseTo 用 wtCloseTo；toBe 恒等里 View 缓存类是真指针恒等，对象值恒等降级值相等）。
 
@@ -2177,4 +2178,104 @@ func TestWorldTownWinterEstimate(t *testing.T) {
 		WinterDays: 3,
 		Winter:     sim.DailyConsumption{Meals: 36, Wood: 39, Stone: 3},
 	})
+}
+
+// —— describe「AGE II 解锁」（rev e8eced7 新增；TS 里排在 describe「营地升级」之后）——
+
+// wtAge2Save 镜像 TS age2Save：进了 AGE II 的存档——营地升级走完（经验归零、age 2），
+// 资源给够建市场与买三张科技；value 是读回时的经验。
+func wtAge2Save(t *testing.T, value float64) sim.GameSave {
+	t.Helper()
+	base, _ := wtCampSave(t, 3000)
+	fed := wtFedSave(base)
+	upgraded := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &fed})
+	wtUpgradeInput(upgraded)
+	save := upgraded.Save()
+	experience := *save.Experience
+	experience.Value = value
+	save.Experience = &experience
+	save.Storage.Camp = sim.ResourceStock{Wood: 500, Stone: 200, Food: 500, Coin: 500} // {...EMPTY_RESOURCES, …}
+	return save
+}
+
+// it「建市场：经验 +10、上限 20 → 40，交出一条 market 变动；经验顶在 20 时再建读数是 30 / 40」
+func TestWorldAge2MarketUnlock(t *testing.T) {
+	save := wtAge2Save(t, 0)
+	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &save})
+	exp := w.View().Experience
+	wtEq(t, "初始 value", exp.Value, 0.0)
+	wtEq(t, "初始 age", exp.Age, 2)
+	wtEq(t, "初始 cap", exp.Cap, float64(sim.ExperienceAge2Max))
+	w.Input.Place = &sim.PlaceRequest{Building: "market", Coord: wtFree(t, w.View(), "market")}
+	w.Tick()
+	// TS toMatchObject({ value: EXPERIENCE_UNLOCK_GAIN, cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP })
+	exp = w.View().Experience
+	wtEq(t, "建市场 value", exp.Value, float64(sim.ExperienceUnlockGain))
+	wtEq(t, "建市场 cap", exp.Cap, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockCap))
+	// TS toEqual([expect.objectContaining({ reason: 'market', delta: EXPERIENCE_UNLOCK_GAIN })])
+	notices := exp.Notices
+	if len(notices) != 1 || notices[0].Reason != "market" || notices[0].Delta != float64(sim.ExperienceUnlockGain) {
+		t.Fatalf("notices = %+v，期望一条 market +%v", notices, sim.ExperienceUnlockGain)
+	}
+
+	// 旧上限已经顶满：先抬上限再给，+10 不被 20 截断
+	fullSave := wtAge2Save(t, float64(sim.ExperienceAge2Max))
+	full := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &fullSave})
+	full.Input.Place = &sim.PlaceRequest{Building: "market", Coord: wtFree(t, full.View(), "market")}
+	full.Tick()
+	exp = full.View().Experience
+	wtEq(t, "顶格建市场 value", exp.Value, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockGain))
+	wtEq(t, "顶格建市场 cap", exp.Cap, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockCap))
+}
+
+// it「买科技：每张经验 +10、上限 +20，各交一条 tech 变动；三张买齐再建市场，上限到满格」
+func TestWorldAge2TechUnlock(t *testing.T) {
+	save := wtAge2Save(t, 0)
+	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &save})
+	caps := make([]float64, 0, 3)
+	for index, id := range []string{"tree-planting", "corn", "tax"} {
+		w.Input.BuyTech = sp(id)
+		w.Tick()
+		wtEq(t, "买科技 value", w.View().Experience.Value, float64(sim.ExperienceUnlockGain*(index+1)))
+		caps = append(caps, w.View().Experience.Cap)
+	}
+	// TS expect(caps).toEqual([20+20, 20+2*20, 20+3*20])
+	wtSliceEq(t, "caps", caps, []float64{
+		sim.ExperienceAge2Max + sim.ExperienceUnlockCap,
+		sim.ExperienceAge2Max + 2*sim.ExperienceUnlockCap,
+		sim.ExperienceAge2Max + 3*sim.ExperienceUnlockCap,
+	})
+	// TS expect(notices.map((notice) => notice.reason)).toEqual(['tech', 'tech', 'tech'])
+	reasons := make([]string, 0, 3)
+	for _, notice := range w.View().Experience.Notices {
+		reasons = append(reasons, notice.Reason)
+	}
+	wtSliceEq(t, "notice reasons", reasons, []string{"tech", "tech", "tech"})
+
+	w.Input.Place = &sim.PlaceRequest{Building: "market", Coord: wtFree(t, w.View(), "market")}
+	w.Tick()
+	exp := w.View().Experience
+	wtEq(t, "再建市场 value", exp.Value, float64(4*sim.ExperienceUnlockGain))
+	wtEq(t, "再建市场 cap", exp.Cap, float64(sim.ExperienceMax))
+}
+
+// it「小时结算按派生上限封顶：顶在 20 时买一张科技，平安过 04:00 涨过 20；上限不入档，读回照解锁项算」
+func TestWorldAge2HourlyCapDerived(t *testing.T) {
+	save := wtAge2Save(t, float64(sim.ExperienceAge2Max))
+	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &save})
+	w.Input.BuyTech = sp("corn")
+	w.Tick()
+	// 01:10 往后推 3 小时，跨过 04:00 的日奖励（TS input.realSeconds 直接折算，速度 1）
+	w.Input.RealSeconds = (3 * 3600) / sim.GameSecondsPerRealSecond
+	w.Tick()
+	wtEq(t, "涨过旧上限", w.View().Experience.Value,
+		float64(sim.ExperienceAge2Max+sim.ExperienceUnlockGain+sim.ExperienceDailyGain))
+
+	// 上限不入档，读回照解锁项算
+	saved := w.Save()
+	restored := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &saved})
+	exp := restored.View().Experience
+	wtEq(t, "读回 value", exp.Value,
+		float64(sim.ExperienceAge2Max+sim.ExperienceUnlockGain+sim.ExperienceDailyGain))
+	wtEq(t, "读回 cap", exp.Cap, float64(sim.ExperienceAge2Max+sim.ExperienceUnlockCap))
 }

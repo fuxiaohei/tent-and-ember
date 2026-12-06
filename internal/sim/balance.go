@@ -252,12 +252,12 @@ func WorkHoursOf(building string) WorkHours {
 // —— 经验 ——
 
 const (
-	ExperienceMax     = 100
+	ExperienceMax = 100
+	// ExperienceAge2Max 是 AGE II 的起始经验上限：进 AGE II 时的上限，条的压暗区从这里开始。
 	ExperienceAge2Max = 20
-	// ExperienceUnlockCap / ExperienceUnlockGain 是 AGE II 的解锁面（0.2.14-1）：
-	// 市场 + 三张科技每解锁一项抬 20 上限、送 10 经验。上限口径与赠送点在
-	// experience / 世界系统侧（TS aab8476 批，超出本组合同文件面，见交付报告）。
-	ExperienceUnlockCap  = 20
+	// ExperienceUnlockCap 是 AGE II 每解锁一项（市场 / 三张科技）抬的上限。
+	ExperienceUnlockCap = 20
+	// ExperienceUnlockGain 是 AGE II 每解锁一项（市场 / 三张科技）给的经验。
 	ExperienceUnlockGain = 10
 
 	ExperienceSettleHour  = 4

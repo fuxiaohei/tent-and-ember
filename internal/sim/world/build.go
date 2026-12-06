@@ -64,6 +64,7 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 			"storage":     ecs.WriteResource(Storage),
 			"plantations": ecs.ReadResource(Plantations),
 			"experience":  ecs.WriteResource(Experience),
+			"tech":        ecs.ReadResource(Tech),
 			"time":        ecs.ReadResource(Time),
 		},
 		Services: map[string]ecs.ServiceAccess{"input": ecs.Use(HostInput)},
@@ -78,6 +79,7 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
 		plantations := ecs.ResR[*[]sim.PlantationFarm](ctx.Resources, "plantations")
 		experience := ecs.ResW[*sim.ExperienceRuntime](ctx.Resources, "experience")
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech")
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
 
 		request := input.Place
@@ -150,13 +152,14 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 				caravanPost.Set(nil)
 			}
 		}
-		// 放下营地送经验：变动排进队列，toast 按它报消息
-		if request.Building == "base-camp" {
-			runtime := experience.Get()
-			state := sim.AddExperience(runtime.State, sim.ExperienceCampGain)
-			next := sim.NoticeExperience(*runtime, state, []sim.ExperienceChange{
-				{Reason: "camp", Delta: state.Value - runtime.State.Value},
-			})
+		// 放下营地 / 市场送经验，变动排进队列给 toast 报；市场同时是 AGE II 的解锁项，落位之后才算上限
+		camp := request.Building == "base-camp"
+		if camp || request.Building == "market" {
+			grant := sim.ExperienceGrant{Reason: "market", Amount: sim.ExperienceUnlockGain}
+			if camp {
+				grant = sim.ExperienceGrant{Reason: "camp", Amount: sim.ExperienceCampGain}
+			}
+			next := sim.GrantExperience(*experience.Get(), *sites.Get(), tech.Get(), grant)
 			experience.Set(&next)
 		}
 		// 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
