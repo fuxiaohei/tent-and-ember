@@ -6,7 +6,7 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type { TechId } from '@src/game/core/balance'
+import type { MilestoneId, TechId } from '@src/game/core/balance'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
@@ -263,7 +263,7 @@ export const en = {
     /** 读屏名，如 "Experience 20 of 40, max 100" */
     aria: (value: string, cap: string, max: string) =>
       `Experience ${value} of ${cap}, max ${max}`,
-    /** 变动 toast：六类各一句，带实际生效的变动量 */
+    /** 变动 toast：六类各一句，带实际生效的变动量；里程碑那条在 `goals.toast` */
     toast: {
       camp: (delta: number) => `Experience ${signedDelta(delta)} — base camp placed`,
       daily: (delta: number) => `Experience ${signedDelta(delta)} — peaceful day`,
@@ -271,7 +271,58 @@ export const en = {
       upkeep: (delta: number) => `Experience ${signedDelta(delta)} — unpaid upkeep`,
       market: (delta: number) => `Experience ${signedDelta(delta)} — market built`,
       tech: (delta: number) => `Experience ${signedDelta(delta)} — technology unlocked`,
-    } satisfies Record<ExperienceReason, (delta: number) => string>,
+    } satisfies Record<Exclude<ExperienceReason, 'milestone'>, (delta: number) => string>,
+  },
+
+  /** 时间栏下面的目标条与它展开的镇志面板 */
+  goals: {
+    /** 「目标」二字 */
+    label: 'Goal',
+    /** 还没放营地 */
+    camp: 'Place your camp',
+    /** 本纪元的里程碑都达成后的收尾句 */
+    age: {
+      1: 'Fill the experience bar to upgrade the camp',
+      2: 'Fill the experience bar to found the town',
+    } satisfies Record<1 | 2, string>,
+    /** 十七条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
+    name: {
+      'lumber-camp': 'Build a lumber camp',
+      'first-delivery': 'Receive the first cart delivery',
+      quarry: 'Build a quarry',
+      fishery: 'Build a fishery',
+      plantation: 'Build a plantation',
+      warehouse: 'Build a warehouse',
+      residence: 'Build a residence',
+      'wood-stock': 'Stockpile wood',
+      'winter-stock': 'Stock enough food for winter',
+      'winter-clean': 'Get through winter without shortage',
+      sawmill: 'Build a sawmill',
+      smokehouse: 'Build a smokehouse',
+      'first-trade': 'Make your first trade',
+      'plank-stock': 'Stockpile planks',
+      'smoked-stock': 'Stockpile smoked fish',
+      'people-grown': 'Grow the population',
+      'coin-purse': 'Save up coins',
+    } satisfies Record<MilestoneId, string>,
+    /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
+    aria: (text: string, progress: string | null, xp: number | null) =>
+      `Goal: ${text}${progress === null ? '' : `, ${progress}`}${xp === null ? '' : `, +${xp} experience`}`,
+    /** 里程碑达成的 toast */
+    toast: (name: string, delta: number) =>
+      `Goal reached: ${name} · Experience ${signedDelta(delta)}`,
+  },
+
+  /** 目标条展开的镇志面板 */
+  chronicle: {
+    title: 'Chronicle',
+    age1: 'AGE I',
+    age2: 'AGE II',
+    /** 标题行的计数，如 "5 of 17" */
+    count: (done: number, total: number) => `${done} of ${total}`,
+    /** 每行的读屏名后缀 */
+    done: 'Done',
+    pending: 'Not yet',
   },
 
   /** 人口消耗短缺提示 */

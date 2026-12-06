@@ -11,6 +11,7 @@ import type { ResourceCost } from '@src/game/core/resources'
 import { spendResources } from '@src/game/core/resources'
 import {
   Caravan,
+  Chronicle,
   Grid,
   HostInput,
   Storage,
@@ -25,6 +26,7 @@ export const tradeResources = System(
       grid: readResource(Grid),
       caravan: readResource(Caravan),
       storage: writeResource(Storage),
+      chronicle: writeResource(Chronicle),
     },
     services: { input: service(HostInput) },
   },
@@ -64,5 +66,7 @@ export const tradeResources = System(
         stock: paid[index + 1]!,
       })),
     })
+    const chronicle = resources.chronicle.get()
+    resources.chronicle.set({ ...chronicle, trades: chronicle.trades + 1 })
   },
 )

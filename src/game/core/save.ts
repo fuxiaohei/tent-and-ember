@@ -17,6 +17,7 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
 import type { MealKind } from '@src/game/core/consumption'
 import type {
+  ChronicleState,
   ConsumptionState,
   PlantingWork,
   SawmillWork,
@@ -75,6 +76,8 @@ export interface GameSave {
   readonly mealChoices?: readonly MealKind[]
   /** 经验：旧档没有这个字段，按初始态读 */
   readonly experience?: ExperienceState
+  /** 镇志：旧档没有这个字段，按空镇志读 */
+  readonly chronicle?: ChronicleState
   /** 科技状态：`null` / 缺字段都是什么都没买，旧档按未解锁读 */
   readonly tech?: TechState | null
   /** 0.2.10-2 的税收字段：只读，有它就当作已买 Taxation */
@@ -167,6 +170,8 @@ function isGameSave(data: unknown): data is GameSave {
   }
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
+        (data.chronicle === undefined ||
+          (isRecord(data.chronicle) && isArray(data.chronicle.milestones))) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&

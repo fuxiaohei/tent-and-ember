@@ -338,6 +338,39 @@ export const EXPERIENCE_STARVE_HOURS = 6
 /** 维护欠费累计满几小时扣 1 点 */
 export const EXPERIENCE_UPKEEP_HOURS = 12
 
+// —— 里程碑 ——
+
+/** 一张里程碑：属于哪个纪元的那一列、达成给多少经验；数量类的带门槛 */
+export interface MilestoneSpec {
+  readonly id: string
+  readonly age: number
+  readonly xp: number
+  readonly target?: number
+}
+
+/** 十七张里程碑，顺序就是目标条的引导顺序 */
+export const MILESTONE_SPECS = [
+  { id: 'lumber-camp', age: 1, xp: 4 },
+  { id: 'first-delivery', age: 1, xp: 2 },
+  { id: 'quarry', age: 1, xp: 4 },
+  { id: 'fishery', age: 1, xp: 4 },
+  { id: 'plantation', age: 1, xp: 4 },
+  { id: 'warehouse', age: 1, xp: 4 },
+  { id: 'residence', age: 1, xp: 4 },
+  { id: 'wood-stock', age: 1, xp: 4, target: 150 },
+  { id: 'winter-stock', age: 1, xp: 6 },
+  { id: 'winter-clean', age: 1, xp: 6 },
+  { id: 'sawmill', age: 2, xp: 4 },
+  { id: 'smokehouse', age: 2, xp: 4 },
+  { id: 'first-trade', age: 2, xp: 4 },
+  { id: 'plank-stock', age: 2, xp: 3, target: 20 },
+  { id: 'smoked-stock', age: 2, xp: 3, target: 20 },
+  { id: 'people-grown', age: 2, xp: 4, target: 16 },
+  { id: 'coin-purse', age: 2, xp: 4, target: 100 },
+] as const satisfies readonly MilestoneSpec[]
+
+export type MilestoneId = (typeof MILESTONE_SPECS)[number]['id']
+
 // —— 伐木场采集 ——
 
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */

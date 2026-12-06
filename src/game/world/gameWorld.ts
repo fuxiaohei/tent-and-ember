@@ -23,11 +23,13 @@ import {
   DEFAULT_PLANTATION_CROP,
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
+  MILESTONE_SPECS,
   SAWMILL_RAW_CAPACITY,
   SMOKEHOUSE_RAW_CAPACITY,
   TRADE_SPECS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
   workHoursOf,
+  type MilestoneId,
   type PopulationCount,
   type TechId,
 } from '@src/game/core/balance'
@@ -66,10 +68,17 @@ import {
 } from '@src/game/core/consumption'
 import {
   age2Unlocks,
+  experienceCapOf,
   experienceViewOf,
   initialExperience,
   type ExperienceView,
 } from '@src/game/core/experience'
+import {
+  milestoneFactsOf,
+  milestoneProgressOf,
+  nextMilestoneOf,
+  type MilestoneProgress,
+} from '@src/game/core/milestones'
 import type { CropId } from '@src/game/core/hex/specimens'
 import { cartProgressAt } from '@src/game/core/hex/delivery'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
@@ -110,6 +119,7 @@ import {
   Carts,
   Caravan,
   CaravanPost,
+  Chronicle,
   Consumption,
   Experience,
   Fish,
@@ -130,6 +140,7 @@ import {
   Time,
   Villagers,
   type CaravanPostSpot,
+  type ChronicleState,
   type ConsumptionState,
   type HostInputState,
   type StoreState,
@@ -141,6 +152,9 @@ import { gameSchedule } from '@src/game/world/systems'
 /** 空名单 / 空位表：交回同一份，场景层按引用比较 */
 const NO_VILLAGERS: readonly Villager[] = []
 const NO_SPOTS: readonly HomeSpots[] = []
+
+/** 空镇志：旧档没有 `chronicle` 字段时按它读 */
+const EMPTY_CHRONICLE: ChronicleState = { milestones: [], deliveries: 0, trades: 0, incidentAt: null }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -289,6 +303,27 @@ export interface TownView {
   readonly winter: DailyConsumption
 }
 
+/** 目标条的读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
+export type GoalView =
+  | { readonly kind: 'camp' }
+  | {
+      readonly kind: 'milestone'
+      readonly id: MilestoneId
+      readonly xp: number
+      readonly progress: MilestoneProgress | null
+    }
+  | { readonly kind: 'age'; readonly progress: MilestoneProgress }
+
+/** 镇志面板的读数：全部里程碑按表序，没达成的 `at` 是 null */
+export interface ChronicleView {
+  readonly entries: readonly {
+    readonly id: MilestoneId
+    readonly age: number
+    readonly xp: number
+    readonly at: number | null
+  }[]
+}
+
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
@@ -336,6 +371,10 @@ export interface WorldView {
   readonly town: TownView
   /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
+  /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
+  readonly goal: GoalView
+  /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
+  readonly chronicle: ChronicleView
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
   readonly campUpgrade: UpgradeBlock
   /** 所有仓储的合计：资源栏数字用 */
@@ -522,6 +561,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             : { ...saved.experience, age: saved.experience.age ?? 1 },
         notices: [],
       }],
+      // 镇志是后加的：旧档没有它，按空镇志读；已满足的里程碑下一帧照常达成
+      [Chronicle, saved?.chronicle ?? EMPTY_CHRONICLE],
     ],
     services: [[HostInput, input]],
   })
@@ -624,6 +665,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     consumption: required(Consumption),
     mealChoices: required(MealPlan).choices,
     experience: required(Experience).state,
+    chronicle: required(Chronicle),
     tech: required(Tech),
     plantings: required(Plantings),
     caravanPost: required(CaravanPost),
@@ -652,6 +694,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const consumption = required(Consumption)
       const mealPlan = required(MealPlan)
       const experience = required(Experience)
+      const chronicleState = required(Chronicle)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const plantingState = required(Plantings)
@@ -681,6 +724,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         carts,
         post,
         caravanState,
+        chronicleState,
       ]
       if (
         cached !== null &&
@@ -729,6 +773,42 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         caravanState?.year ?? calendarAt(time.seconds).year,
       )
       const tradeLots = tradableLotsOf(tradeOffer, derivedStore.storage)
+      const facts = milestoneFactsOf({
+        seconds: time.seconds,
+        sites,
+        storage: derivedStore.storage,
+        people: villagers.length,
+        mealChoices: mealPlan.choices,
+        deliveries: chronicleState.deliveries,
+        trades: chronicleState.trades,
+        incidentAt: chronicleState.incidentAt,
+      })
+      const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
+      const nextMilestone = nextMilestoneOf(doneMilestones, experience.state.age)
+      const goal: GoalView = !sites.some((site) => isCampBuilding(site.building))
+        ? { kind: 'camp' }
+        : nextMilestone === null
+          ? {
+              kind: 'age',
+              progress: {
+                current: experience.state.value,
+                target: experienceCapOf(experience.state.age, age2Unlocks(sites, tech)),
+              },
+            }
+          : {
+              kind: 'milestone',
+              id: nextMilestone.id,
+              xp: nextMilestone.xp,
+              progress: milestoneProgressOf(nextMilestone, facts),
+            }
+      const chronicleView: ChronicleView = {
+        entries: MILESTONE_SPECS.map((spec) => ({
+          id: spec.id,
+          age: spec.age,
+          xp: spec.xp,
+          at: chronicleState.milestones.find((entry) => entry.id === spec.id)?.at ?? null,
+        })),
+      }
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -869,6 +949,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           age2Unlocks(sites, tech),
           experience.notices,
         ),
+        goal,
+        chronicle: chronicleView,
         campUpgrade: campUpgradeBlock(
           tiles,
           sites,

@@ -1703,6 +1703,16 @@ function age2Save(value: number): GameSave {
       ...save.storage,
       camp: { ...EMPTY_RESOURCES, wood: 500, stone: 200, food: 500, coin: 500 },
     },
+    // 存量已经过 wood-stock / coin-purse 的门槛：这两张按更早达成记，用例只盯解锁送的经验
+    chronicle: {
+      milestones: [
+        { id: 'wood-stock', at: 0 },
+        { id: 'coin-purse', at: 0 },
+      ],
+      deliveries: 0,
+      trades: 0,
+      incidentAt: null,
+    },
   }
 }
 

@@ -177,7 +177,7 @@ export const zhCN = {
     /** tooltip 读数，如 "20 / 40 · 上限 100" */
     hint: (value: string, cap: string, max: string) => `${value} / ${cap} · 上限 ${max}`,
     aria: (value: string, cap: string, max: string) => `经验 ${value} / ${cap}，上限 ${max}`,
-    /** 变动 toast：六类各一句，带实际生效的变动量 */
+    /** 变动 toast：六类各一句，带实际生效的变动量；里程碑那条在 `goals.toast` */
     toast: {
       camp: (delta: number) => `经验 ${signedDelta(delta)}：放下营地`,
       daily: (delta: number) => `经验 ${signedDelta(delta)}：平安度过一天`,
@@ -186,6 +186,57 @@ export const zhCN = {
       market: (delta: number) => `经验 ${signedDelta(delta)}：市场建成`,
       tech: (delta: number) => `经验 ${signedDelta(delta)}：解锁科技`,
     },
+  },
+
+  /** 时间栏下面的目标条与它展开的镇志面板 */
+  goals: {
+    /** 「目标」二字 */
+    label: '目标',
+    /** 还没放营地 */
+    camp: '选一格放下营地',
+    /** 本纪元的里程碑都达成后的收尾句 */
+    age: {
+      1: '经验攒满就能升级营地',
+      2: '经验攒满就能立镇',
+    },
+    /** 十七条目标名 */
+    name: {
+      'lumber-camp': '建一座伐木场',
+      'first-delivery': '收到第一车货',
+      quarry: '建一座采石场',
+      fishery: '建一座渔场',
+      plantation: '建一座种植园',
+      warehouse: '建一座仓库',
+      residence: '建一座居住营地',
+      'wood-stock': '囤够木头',
+      'winter-stock': '备齐过冬的口粮',
+      'winter-clean': '平安过冬',
+      sawmill: '建一座锯木厂',
+      smokehouse: '建一座熏鱼坊',
+      'first-trade': '做成第一笔交易',
+      'plank-stock': '囤够木板',
+      'smoked-stock': '囤够熏鱼',
+      'people-grown': '让镇子多住些人',
+      'coin-purse': '攒下金币',
+    },
+    /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
+    aria: (text: string, progress: string | null, xp: number | null) =>
+      `目标：${text}${progress === null ? '' : `, ${progress}`}${xp === null ? '' : `, +${xp} 经验`}`,
+    /** 里程碑达成的 toast */
+    toast: (name: string, delta: number) =>
+      `目标达成：${name} · 经验 ${signedDelta(delta)}`,
+  },
+
+  /** 目标条展开的镇志面板 */
+  chronicle: {
+    title: '镇志',
+    age1: 'AGE I',
+    age2: 'AGE II',
+    /** 标题行的计数，如 "5 / 17" */
+    count: (done: number, total: number) => `${done} / ${total}`,
+    /** 每行的读屏名后缀 */
+    done: '已达成',
+    pending: '未达成',
   },
 
   /** 人口消耗短缺提示 */

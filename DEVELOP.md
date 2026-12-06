@@ -28,9 +28,9 @@ src/
 ├── ui/                         图标 / 图标分桶 / 资源图标 / 建筑图标 / 自绘下拉 / 季节选项 /
 │                               天气选项 / 语种下拉 / SaveSlotRow（存档槽行）
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
-├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 资源栏 / 人口栏 / 调试栏 /
-│                               建造坞 / 小镇坞 / 建造进度 / 地块卡 / 村民头像 /
-│                               天气选择 / 作物选择 / 读档弹窗
+├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 目标条 / 镇志面板 / 资源栏 /
+│                               人口栏 / 调试栏 / 建造坞 / 小镇坞 / 建造进度 / 地块卡 /
+│                               村民头像 / 天气选择 / 作物选择 / 读档弹窗
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 ├── pages/bench/                压测页：BenchView / 样式与入口
 └── game/
@@ -40,11 +40,11 @@ src/
     │                           specimens / terrain 系列（词汇 / 配色 / 总装）
     ├── core/                   规则与数值：balance / random / math / gameTime / dayPhase / season /
     │                           weather / resources / trend / consumption / tax / planting / experience /
-    │                           construction / villagers / villagerAction / farm / sawmill / smokehouse /
-    │                           save / seed / mapName
+    │                           milestones / construction / villagers / villagerAction / farm / sawmill /
+    │                           smokehouse / save / seed / mapName
     ├── world/                  世界状态：schema（资源登记）/ systems/（系统与顺序：
-    │                           build / caravan / population / production / logistics / consumption / planting / tech）/
-    │                           gameWorld（快照 / 存档）
+    │                           build / caravan / population / production / logistics / consumption /
+    │                           planting / tech / milestones）/ gameWorld（快照 / 存档）
     ├── models/                 几何与摆位（只产数据）：types / layers / README
     │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry / skin
     │   ├── parts/              组件：帐篷六件套（配色在 tentPalette）/ 图腾 / 旗 / 锯木机与木料 / 火 / 鱼 / 烟
@@ -120,6 +120,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 人口与消耗：默认值在 `core/balance.ts`（`DEFAULT_POPULATION`：人口 / 已上工 / 岗位），栏在 `PopulationBar.tsx`。
   口粮与柴火的间隔、结算间隔在 `core/balance.ts`（`VILLAGER_MEAL_GAME_SECONDS` 12h / `VILLAGER_WINTER_MEAL_GAME_SECONDS` 8h / `VILLAGER_FUEL_GAME_SECONDS` 8h / 结算 `VILLAGER_MEAL_SETTLE_GAME_SECONDS` 1h），按小时摊份扣，只吃 `MealPlan` 里勾选的口粮（默认食物 + 鱼，熏鱼 1 条按 `SMOKED_FISH_MEAL_VALUE` = 3 份折算，抽取权重与扣账都按价值算；`core/consumption.ts` 的 `pickMealKind` / `consumeCycle`，随机序列由地图种子 + 结算时刻派生，`Game/SetMealPlan` 先把当帧的 `HostInput.mealChoices` 规范化写进 `MealPlan`）；维护费 `upkeepCostOf`（每座每天 1 木柴、每两座向上取整 1 石，只数建成含营地）同节拍摊 1/24，扣到 0 为止。`Consumption` 记上次结算的整点与结果，`Game/ConsumeResources` 排在送货之后，`WorldView.meal` 给营地气泡。
 - 经验：规则在 `core/experience.ts`（`ExperienceState` / `settleExperienceHour` / `addExperience` / `grantExperience` / `experienceViewOf`），常量在 `core/balance.ts` 的「经验」节；`Experience` 随小时节拍结算（断粮 = 口粮没吃足、欠费 = 柴石都扣不到；断粮满 6 小时、欠费满 12 小时各扣 1），凌晨 4 点发 `EXPERIENCE_DAILY_GAIN`（出事的那天不发，`settledAt` 去重），放营地加 `EXPERIENCE_CAMP_GAIN`，市场落位与科技买下各加 `EXPERIENCE_UNLOCK_GAIN`。上限 `experienceCapOf(age, unlocks)`：AGE I 100，AGE II 从 `EXPERIENCE_AGE2_MAX` 起每解锁一项抬 `EXPERIENCE_UNLOCK_CAP`（解锁项 `age2Unlocks` = 已落位的市场 + 已买下的科技；新纪元的上限规则加在这个函数里）；上限由世界状态派生、不入档：赠送走 `grantExperience`（先把解锁项写进世界再调，上限按此刻的解锁项现算），小时结算由调用方显式传，UI 按当前上限压暗，`WorldView.experience` 给人口栏经验条；旧档没有 `experience` 字段按初始态读，`SAVE_VERSION` 不变。
+- 目标与镇志：十七张里程碑在 `core/balance.ts` 的 `MILESTONE_SPECS`（id / 纪元 / 经验 / 数量门槛，顺序就是引导顺序），判定、进度与选条在 `core/milestones.ts`（判定是 `JUDGES` 一张 `Record<MilestoneId, …>` 的表，数量读数 `COUNTERS` 判定与进度共用；`winter-stock` 只在冬 D1 判、`winter-clean` 只在春 D1 判，口粮份数 `mealStockOf` 与 Town 面板 Winter 列同口径）。达成由调度最后的 `Game/SettleMilestones` 送经验（reason `milestone`、带 `goal`）并记进 `Chronicle`（已达成清单 + `deliveries` / `trades` / `incidentAt` 三个计数，分别由 `Game/DeliverResources` / `Game/TradeResources` / `Game/ConsumeResources` 写）；存档字段 `chronicle` 可选，旧档按空镇志读、已满足的第一帧照常达成。`WorldView.goal` 给目标条（没放营地 / 下一条里程碑 / 本纪元收尾句），`WorldView.chronicle` 给镇志面板；UI 在 `pages/home/GoalBar.tsx` + `ChroniclePanel.tsx`（时间栏与资源栏之间，点条开合，与底部面板互斥，Esc 收起）。
 
 ### 建造与道路
 

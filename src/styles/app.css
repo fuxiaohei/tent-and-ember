@@ -66,11 +66,26 @@ button {
   cursor: grabbing;
 }
 
-/* 左上角时间栏：游戏时钟 + 1× / 2× / 4× */
-.home_time {
+/* 左上角一列：时间栏 / 目标条 / 资源栏，位置由容器排；容器本身不接鼠标，空隙照常点得到地图 */
+.home_topleft {
   position: absolute;
   top: 16px;
   left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  pointer-events: none;
+}
+
+/* 三样自己不再定位置，z-index 保留 */
+.home_topleft > * {
+  position: relative;
+  pointer-events: auto;
+}
+
+/* 左上角时间栏：游戏时钟 + 1× / 2× / 4× */
+.home_time {
   z-index: var(--z-hud);
   display: flex;
   align-items: center;
@@ -129,11 +144,8 @@ button {
   white-space: nowrap;
 }
 
-/* 时间栏下面的资源栏：两行，每段 图标 + 数值 + 趋势；AGE II 前只有第一行 */
+/* 时间栏下面的目标条与资源栏：两行，每段 图标 + 数值 + 趋势；AGE II 前只有第一行 */
 .home_res {
-  position: absolute;
-  top: 72px;
-  left: 16px;
   z-index: var(--z-hud);
   display: flex;
   flex-direction: column;
@@ -174,6 +186,171 @@ button {
 .home_res-trend {
   display: inline-flex;
   color: #a1a1aa;
+}
+
+/* 目标条：时间栏与资源栏之间的一条按钮，点开正下方的镇志面板 */
+.home_goal {
+  z-index: var(--z-hud);
+}
+
+/* 镇志开着时压住资源栏与调试栏；时间栏的语种下拉仍压得住目标条 */
+.home_goal:has(.home_goal-popups) {
+  z-index: calc(var(--z-dock) + 1);
+}
+
+.home_goal-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.home_goal-btn:hover {
+  background: #ffffff;
+}
+
+.home_goal-btn:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+/* 「目标」二字 */
+.home_goal-label {
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* 一句目标文字 */
+.home_goal-text {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* 进度读数，如 "12 / 16" */
+.home_goal-progress {
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 里程碑的经验：与经验条同色 */
+.home_goal-xp {
+  color: #efb64e;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 镇志面板挂在按钮正下方 */
+.home_goal-popups {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+}
+
+/* 镇志面板：两列（AGE I / AGE II），最高 400px，超出纵向滚动 */
+.home_chron {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 520px;
+  max-height: 400px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+}
+
+.home_chron-title {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_chron-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home_chron-head {
+  margin-bottom: 4px;
+  color: #71717a;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_chron-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 一行：勾或点 + 目标名 + 达成日期或经验；没达成的字色淡一档 */
+.home_chron-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  color: #a1a1aa;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.home_chron-row-done {
+  color: #3f3f46;
+}
+
+/* 未达成的圆点：与勾同一格宽 */
+.home_chron-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d4d4d8;
+  border-radius: 50%;
+}
+
+.home_chron-row > svg {
+  flex: none;
+}
+
+.home_chron-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.home_chron-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .home_toolbar-group {
@@ -333,6 +510,22 @@ button {
 /* 经验段的读数：不给定宽，紧贴条与间隔线；位数变多时整条微微左伸 */
 .home_pop-value-xp {
   text-align: left;
+}
+
+/* 窗口放不进「时间栏 + 人口栏」一行（最长约 1029px）：人口栏挪到第二行右侧 */
+@media (max-width: 1040px) {
+  .home_pop {
+    top: 72px;
+  }
+  .home_debug {
+    top: 220px;
+  }
+  .home_goal {
+    max-width: 360px;
+  }
+  .home_goal-text {
+    white-space: normal;
+  }
 }
 
 /* 经验条：满宽 = 总最大值，填充 = 当前值，刻度 = 当前上限，刻度右侧压暗；金色跟星标一套 */

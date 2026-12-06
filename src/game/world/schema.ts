@@ -4,7 +4,7 @@
  * 命名统一 `Game/` 前缀 —— ECS 库按 id 全局唯一，前缀就是命名空间。
  */
 import { Resource, Service } from '@src/ecs'
-import type { TechId } from '@src/game/core/balance'
+import type { MilestoneId, TechId } from '@src/game/core/balance'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
@@ -166,6 +166,26 @@ export const Tech = Resource<TechState | null>()('Game/Tech')
 
 /** 经验：涨跌状态 + 变动队列；小时结算（凌晨 4 点的日奖励、断粮 / 欠费的扣）与落营地 / 市场、买科技的赠送都写它。队列瞬时不入档 */
 export const Experience = Resource<ExperienceRuntime>()('Game/Experience')
+
+/** 镇志里的一条：哪张里程碑、什么时候达成 */
+export interface MilestoneEntry {
+  readonly id: MilestoneId
+  readonly at: number
+}
+
+/** 镇志：已达成的里程碑与几件会数的事 */
+export interface ChronicleState {
+  /** 按达成先后 */
+  readonly milestones: readonly MilestoneEntry[]
+  /** 送进仓储的车数 */
+  readonly deliveries: number
+  /** 成交的卖单数 */
+  readonly trades: number
+  /** 最近一次断粮 / 维护欠费结算的游戏秒；没出过事是 null */
+  readonly incidentAt: number | null
+}
+
+export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')
 
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')

@@ -32,6 +32,7 @@ import {
 import { totalHeldResources } from '@src/game/core/trend'
 import {
   Carts,
+  Chronicle,
   Grid,
   Harvests,
   Plantations,
@@ -97,6 +98,7 @@ export const deliverResources = System(
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
+      chronicle: writeResource(Chronicle),
     },
   },
   ({ resources }) => {
@@ -160,9 +162,12 @@ export const deliverResources = System(
     let nextShops = shops
     let nextCarts: CartTrip[] = []
     let cartsChanged = false
+    /** 这一帧卸了车的趟数，记进镇志 */
+    let delivered = 0
     for (const trip of carts) {
       let settled = trip
       if (!trip.delivered && now >= trip.arriveAt) {
+        delivered += 1
         const leftover = deposit(trip.dest, trip.kind, trip.load)
         if (leftover > 0) {
           // 仓储塞不下：剩下的原样退回这座场里，不丢；可以超过自存上限，等下一车拉走
@@ -331,6 +336,10 @@ export const deliverResources = System(
     }
 
     if (cartsChanged) resources.carts.set(nextCarts)
+    if (delivered > 0) {
+      const chronicle = resources.chronicle.get()
+      resources.chronicle.set({ ...chronicle, deliveries: chronicle.deliveries + delivered })
+    }
     if (nextHarvests !== harvests) resources.harvests.set(nextHarvests)
     if (nextFarms !== farms) resources.plantations.set(nextFarms)
     if (nextMills !== mills) resources.sawmills.set(nextMills)

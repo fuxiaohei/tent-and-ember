@@ -56,8 +56,10 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
   type CameraMode,
+  type ChronicleView,
   type GameDriver,
   type GameEvent,
+  type GoalView,
   type SceneStats,
   type StoreView,
   type TileSelection,
@@ -82,6 +84,7 @@ import {
   type MealKind,
 } from '@src/game/core/consumption'
 import { BuildDock } from '@src/pages/home/BuildDock'
+import { GoalBar } from '@src/pages/home/GoalBar'
 import { TownDock } from '@src/pages/home/TownDock'
 import { TradeDock } from '@src/pages/home/TradeDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
@@ -163,6 +166,20 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, at) => item === b[at])
 }
 
+/** 目标条读数的变化指纹：帧快照每帧都换对象，值没变就不换信号 */
+function goalSignature(goal: GoalView): string {
+  if (goal.kind === 'camp') return 'camp'
+  if (goal.kind === 'age') return `age:${goal.progress.current}/${goal.progress.target}`
+  return `milestone:${goal.id}:${goal.xp}:${
+    goal.progress === null ? '' : `${goal.progress.current}/${goal.progress.target}`
+  }`
+}
+
+/** 镇志的变化指纹：只有达成时刻会变 */
+function chronicleSignature(chronicle: ChronicleView): string {
+  return chronicle.entries.map((entry) => `${entry.id}:${entry.at ?? ''}`).join('|')
+}
+
 /** 一天的消耗三项相等 */
 function sameDaily(a: DailyConsumption, b: DailyConsumption): boolean {
   return a.meals === b.meals && a.wood === b.wood && a.stone === b.stone
@@ -220,6 +237,10 @@ export function HomeView(props: HomeViewProps) {
   const [experience, setExperience] = createSignal<ExperienceView>(
     experienceViewOf(initialExperience(0), 0),
   )
+  /** 目标条：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
+  const [goal, setGoal] = createSignal<GoalView>({ kind: 'camp' })
+  /** 镇志面板：全部里程碑按表序，没达成的 `at` 是 null */
+  const [chronicle, setChronicle] = createSignal<ChronicleView>({ entries: [] })
   /** 正在放置哪一座；`null` = 不在放置模式 */
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
   /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
@@ -245,8 +266,8 @@ export function HomeView(props: HomeViewProps) {
     winterDays: 0,
     winter: { meals: 0, wood: 0, stone: 0 },
   })
-  /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock 互斥，同一时刻只开一个 */
-  const [openDock, setOpenDock] = createSignal<'town' | 'build' | 'trade' | null>(null)
+  /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock / 镇志互斥，同一时刻只开一个 */
+  const [openDock, setOpenDock] = createSignal<'town' | 'build' | 'trade' | 'chronicle' | null>(null)
   const query = new URLSearchParams(window.location.search)
   /** 开局仓储：`?resource=1000` 把每项都设成 1000；之后由世界快照喂进来 */
   const initialStock = resourceStockOf(query.get('resource'))
@@ -349,7 +370,11 @@ export function HomeView(props: HomeViewProps) {
         if (driver !== null && writeSave('auto', driver.saveGame())) showToast(strings.save.autoSaved)
         break
       case 'experience-changed':
-        showToast(strings.experience.toast[event.reason](event.delta))
+        showToast(
+          event.reason === 'milestone'
+            ? strings.goals.toast(strings.goals.name[event.goal], event.delta)
+            : strings.experience.toast[event.reason](event.delta),
+        )
         break
       case 'building-placed':
         setPlacing(null)
@@ -422,6 +447,14 @@ export function HomeView(props: HomeViewProps) {
   const syncExperience = (view: WorldView): void => {
     const next = view.experience
     if (!sameFields(next, experience())) setExperience(next)
+  }
+
+  /** 目标条与镇志：指纹变了才刷信号 */
+  const syncGoal = (view: WorldView): void => {
+    if (goalSignature(view.goal) !== goalSignature(goal())) setGoal(view.goal)
+    if (chronicleSignature(view.chronicle) !== chronicleSignature(chronicle())) {
+      setChronicle(view.chronicle)
+    }
   }
 
   /** 人口与营地状态；人口跳上去的那一帧弹一条 */
@@ -652,6 +685,7 @@ export function HomeView(props: HomeViewProps) {
     syncStorage(view)
     syncPopulation(view)
     syncExperience(view)
+    syncGoal(view)
     syncMeal(view)
     syncSites(view)
     syncTrade(view)
@@ -683,6 +717,8 @@ export function HomeView(props: HomeViewProps) {
     setStock(initial.storage)
     setTrends(initial.resourceTrends)
     setExperience(initial.experience)
+    setGoal(initial.goal)
+    setChronicle(initial.chronicle)
     setMealChoices(initial.mealChoices)
     setTown(initial.town)
     audio = createAudioEngine({
@@ -703,6 +739,11 @@ export function HomeView(props: HomeViewProps) {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
       if (event.key === 'Escape' && placing() !== null && !loadOpen()) {
         cancelPlacing()
+        return
+      }
+      // 镇志开着时 Esc 收起
+      if (event.key === 'Escape' && openDock() === 'chronicle' && !loadOpen()) {
+        setOpenDock(null)
         return
       }
       // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
@@ -857,19 +898,31 @@ export function HomeView(props: HomeViewProps) {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null}>
-        <TimeBar
-          name={mapName()}
-          clock={clock()}
-          calendar={date()}
-          saveFlash={saveFlash()}
-          musicOn={musicOn()}
-          sfxOn={sfxOn()}
-          onSave={handleSave}
-          onLoad={() => setLoadOpen(true)}
-          onToggleMusic={toggleMusic}
-          onToggleSfx={toggleSfx}
-        />
-        <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
+        <div class="home_topleft">
+          <TimeBar
+            name={mapName()}
+            clock={clock()}
+            calendar={date()}
+            saveFlash={saveFlash()}
+            musicOn={musicOn()}
+            sfxOn={sfxOn()}
+            onSave={handleSave}
+            onLoad={() => setLoadOpen(true)}
+            onToggleMusic={toggleMusic}
+            onToggleSfx={toggleSfx}
+          />
+          <GoalBar
+            goal={goal()}
+            age={experience().age}
+            chronicle={chronicle()}
+            open={openDock() === 'chronicle'}
+            onOpen={(open) => {
+              if (open) cancelPlacing()
+              setOpenDock(open ? 'chronicle' : null)
+            }}
+          />
+          <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
+        </div>
         <PopulationBar count={population()} experience={experience()} />
         <HomeToolbar
           mode={mode()}

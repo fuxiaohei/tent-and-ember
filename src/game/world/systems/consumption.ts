@@ -21,6 +21,7 @@ import { calendarAt } from '@src/game/core/gameTime'
 import { isFrozenSeason } from '@src/game/core/season'
 import { addStock, spendResources, type ResourceCost } from '@src/game/core/resources'
 import {
+  Chronicle,
   Consumption,
   Experience,
   Grid,
@@ -73,6 +74,7 @@ export const consumeResources = System(
       mealPlan: readResource(MealPlan),
       experience: writeResource(Experience),
       tech: readResource(Tech),
+      chronicle: writeResource(Chronicle),
     },
   },
   ({ resources }) => {
@@ -101,6 +103,8 @@ export const consumeResources = System(
     let eatenWood = 0
     let upkeepWood = 0
     let upkeepStone = 0
+    /** 这一趟里最近一次出事（断粮 / 维护欠费）的小时时刻；没出过是 null */
+    let incidentAt: number | null = null
 
     /** 平时的口粮份数；冬天吃得快，柴火按自己那一份（`VILLAGER_FUEL_GAME_SECONDS`） */
     const share = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_MEAL_GAME_SECONDS
@@ -141,6 +145,7 @@ export const consumeResources = System(
       // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
       const starved = result.tally.unfed > 1e-6
       const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
+      if (starved || upkeepShort) incidentAt = at
       experience = settleExperienceHour(experience, { starved, upkeepShort }, at, cap)
 
       last = { at, ...result.tally }
@@ -175,6 +180,10 @@ export const consumeResources = System(
       })
     }
     if (experience !== resources.experience.get()) resources.experience.set(experience)
+    if (incidentAt !== null) {
+      const chronicle = resources.chronicle.get()
+      resources.chronicle.set({ ...chronicle, incidentAt })
+    }
     resources.consumption.set({ lastMealAt: lastAt, last })
   },
 )

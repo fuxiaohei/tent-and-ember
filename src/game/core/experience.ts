@@ -17,6 +17,7 @@ import {
   EXPERIENCE_STARVE_HOURS,
   EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UPKEEP_HOURS,
+  type MilestoneId,
 } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { TechState } from '@src/game/world/schema'
@@ -46,13 +47,14 @@ export interface ExperienceView {
   readonly notices: readonly ExperienceNotice[]
 }
 
-/** 变动的原因：六类各一句 toast 文案 */
-export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep' | 'market' | 'tech'
+/** 变动的原因：七类各一句 toast 文案，里程碑那条带目标名 */
+export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep' | 'market' | 'tech' | 'milestone'
 
-/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌） */
+/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑的带是哪一条 */
 export interface ExperienceChange {
   readonly reason: ExperienceReason
   readonly delta: number
+  readonly goal?: MilestoneId
 }
 
 /** 入了队的经验变动：`id` 自增，事件流按它认新旧 */
@@ -109,7 +111,7 @@ export function experienceViewOf(
   }
 }
 
-/** 升级换代：经验清零、age 进一位。清零不是六类变动，不排 notice */
+/** 升级换代：经验清零、age 进一位。清零不是七类变动，不排 notice */
 export function upgradeExperience(state: ExperienceState): ExperienceState {
   return { ...state, value: 0, age: state.age + 1 }
 }
@@ -146,17 +148,22 @@ export function noticeExperience(
 /**
  * 送一笔经验（营地 / 市场 / 科技的赠送）并排进变动队列：上限按此刻的解锁项现算，
  * 调用方先把解锁项写进世界（市场落位、科技进 `owned`）再调，抬过的上限才接得住这一笔。
+ * 里程碑的传 `goal`，变动原样带上（没有时不带这个键）。
  */
 export function grantExperience(
   runtime: ExperienceRuntime,
   sites: readonly BuildSite[],
   tech: TechState | null,
-  change: { readonly reason: ExperienceReason; readonly amount: number },
+  change: { readonly reason: ExperienceReason; readonly amount: number; readonly goal?: MilestoneId },
 ): ExperienceRuntime {
   const cap = experienceCapOf(runtime.state.age, age2Unlocks(sites, tech))
   const state = addExperience(runtime.state, change.amount, cap)
   return noticeExperience(runtime, state, [
-    { reason: change.reason, delta: state.value - runtime.state.value },
+    {
+      reason: change.reason,
+      delta: state.value - runtime.state.value,
+      ...(change.goal === undefined ? {} : { goal: change.goal }),
+    },
   ])
 }
 

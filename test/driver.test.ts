@@ -6,7 +6,7 @@ import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { createGameDriver, selectionOf, type GameEvent, type SelectionView } from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'
-import { placeCamp, placePlantation } from './world/harness'
+import { advanceTo, freeSpot, placeCamp, placePlantation } from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   EXPERIENCE_AGE2_MAX,
@@ -139,6 +139,53 @@ describe('游戏驱动层', () => {
     })
     driver.step(0)
     expect(xpEvents()).toHaveLength(1)
+  })
+
+  it('里程碑达成发一条带 goal 的 experience-changed：其余类别不带 goal，同一条不重发', () => {
+    // 木头留 120、金币留 90：付完费用后够买 Taxation，但不到 wood-stock / coin-purse 的门槛
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, wood: 120, stone: 500, food: 500, coin: 90 },
+    })
+    placeCamp(world)
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+    for (let hour = 0; hour < 24; hour++) {
+      const site = world.view().sites.find((entry) => sameCoord(entry.coord, spot))
+      if (site?.stage === 'finished') break
+      advanceTo(world, world.view().seconds + 3600)
+    }
+    const saved = world.save()
+    const { driver, events } = makeDriver()
+    // 读档时镇志是空的：已建成的伐木场第一帧照常达成
+    driver.loadGame({
+      ...saved,
+      chronicle: { milestones: [], deliveries: 0, trades: 0, incidentAt: null },
+    })
+    driver.step(0)
+    driver.buyTech('tax')
+    driver.step(0)
+    driver.step(0)
+    const xpEvents = events.filter((event) => event.type === 'experience-changed')
+    expect({
+      milestone: xpEvents[0],
+      milestoneHasGoal: xpEvents[0] !== undefined && 'goal' in xpEvents[0],
+      tech: xpEvents[1],
+      techHasGoal: xpEvents[1] !== undefined && 'goal' in xpEvents[1],
+      total: xpEvents.length,
+    }).toEqual({
+      milestone: {
+        type: 'experience-changed',
+        reason: 'milestone',
+        delta: 4,
+        goal: 'lumber-camp',
+      },
+      milestoneHasGoal: true,
+      tech: { type: 'experience-changed', reason: 'tech', delta: EXPERIENCE_UNLOCK_GAIN },
+      techHasGoal: false,
+      total: 2,
+    })
   })
 
   it('暂停开关只给建成的生产建筑：暂停时不带 Workers 与 Gathering', () => {

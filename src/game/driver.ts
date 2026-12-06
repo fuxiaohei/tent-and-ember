@@ -19,7 +19,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
-import { DAY_GAME_SECONDS } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, type MilestoneId } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
@@ -52,9 +52,12 @@ import {
 } from '@src/game/render/hexGridScene'
 import {
   createGameWorld,
+  type ChronicleView,
+  type GoalView,
   type StoreView,
   type WorldView,
 } from '@src/game/world/gameWorld'
+import type { MilestoneProgress } from '@src/game/core/milestones'
 
 /**
  * 页面只用 `game/driver` 的类型：镜头模式、绘制统计与世界快照在这里转出，
@@ -63,8 +66,11 @@ import {
 export type {
   BuildMode,
   CameraMode,
+  ChronicleView,
+  GoalView,
   HexGridScene,
   HexGridSceneOptions,
+  MilestoneProgress,
   SceneStats,
   StoreView,
   TradeRequest,
@@ -146,7 +152,18 @@ export type GameEvent =
   /** 这一格落不下去：壳在格子上方弹一句原因 */
   | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: PlaceBlock }
   /** 经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast */
-  | { readonly type: 'experience-changed'; readonly reason: ExperienceReason; readonly delta: number }
+  | {
+      readonly type: 'experience-changed'
+      readonly reason: Exclude<ExperienceReason, 'milestone'>
+      readonly delta: number
+    }
+  /** 里程碑达成的涨跌：toast 带目标名，`goal` 是哪一条 */
+  | {
+      readonly type: 'experience-changed'
+      readonly reason: 'milestone'
+      readonly delta: number
+      readonly goal: MilestoneId
+    }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -600,7 +617,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     for (const notice of next.experience.notices) {
       if (notice.id <= lastNoticeId) continue
       lastNoticeId = notice.id
-      emit({ type: 'experience-changed', reason: notice.reason, delta: notice.delta })
+      const { reason, delta, goal } = notice
+      if (reason === 'milestone' && goal !== undefined) {
+        emit({ type: 'experience-changed', reason: 'milestone', delta, goal })
+      } else if (reason !== 'milestone') {
+        emit({ type: 'experience-changed', reason, delta })
+      }
     }
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
