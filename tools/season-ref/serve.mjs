@@ -6,6 +6,7 @@
  *
  * 用法：`node tools/season-ref/serve.mjs`（端口 5199，可用 `PORT` 覆盖），浏览器打开
  * `http://127.0.0.1:5199/season-ref.html`；TS 参考截图落到 `spike/season/ref/<name>.png`（入库，作为对照基线）。
+ * 加 query `?aa=1`（开 MSAA）/ `?scale=2`（按 2× 画）是试拍，写到 `spike/season/out/<前缀>-<name>.png`，不动基线。
  *
  * 机制同 `tools/export-gltf/export.mjs`：经 vite 加载 TS 源码，**不向 TS 仓写任何文件**
  * （vite 至多写 `node_modules/.vite` 缓存）。页面本体是虚拟模块（纯 JS，虚拟 id 不走 TS 转换），
@@ -22,12 +23,14 @@ const TS_ROOT = process.env.TINY_TOWN_TS_ROOT
   ? resolve(process.env.TINY_TOWN_TS_ROOT)
   : resolve(REPO_ROOT, '..', 'tiny-town')
 const REF_DIR = join(REPO_ROOT, 'spike', 'season', 'ref')
+const SCRATCH_DIR = join(REPO_ROOT, 'spike', 'season', 'out')
 const PORT = Number(process.env.PORT ?? 5199)
 
 const require = createRequire(join(TS_ROOT, 'package.json'))
 const { createServer } = await import(pathToFileURL(require.resolve('vite')).href)
 
 mkdirSync(REF_DIR, { recursive: true })
+mkdirSync(SCRATCH_DIR, { recursive: true })
 
 const server = await createServer({
   root: TS_ROOT,
@@ -82,7 +85,8 @@ const server = await createServer({
             }
             const chunks = []
             for await (const chunk of req) chunks.push(chunk)
-            const file = join(REF_DIR, `${name}.png`)
+            // scratch=1 是试拍（开抗锯齿 / 2× 这类非基线的组合）：写到 out/，不动入库的基线
+            const file = join(url.searchParams.get('scratch') === '1' ? SCRATCH_DIR : REF_DIR, `${name}.png`)
             writeFileSync(file, Buffer.concat(chunks))
             console.log(`[season-ref] 落盘 ${file}（${Buffer.concat(chunks).byteLength} 字节）`)
             res.setHeader('content-type', 'application/json')

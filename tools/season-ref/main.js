@@ -42,13 +42,20 @@ try {
   const golden = await (await fetch('/tt/testdata/golden/models/trees.json')).json()
   const items = golden.items
 
+  // 对照基线是 1×、关抗锯齿（与 Go 无头截图同条件）；`?aa=1` 开 MSAA、`?scale=2` 按 2× 画，
+  // 用来单独看「分辨率」与「抗锯齿」各占多少（tiny-town 实际是 antialias: true + pixelRatio ≤ 2）
+  const params = new URLSearchParams(location.search)
+  const aa = params.get('aa') === '1'
+  const scale = params.get('scale') === '2' ? 2 : 1
+  const prefix = `${aa ? 'aa' : ''}${scale > 1 ? `${scale}x` : ''}${aa || scale > 1 ? '-' : ''}`
+
   const canvas = document.getElementById('c')
   const [width, height] = spec.size
-  canvas.width = width
-  canvas.height = height
+  canvas.width = width * scale
+  canvas.height = height * scale
 
-  const renderer = new WebGPURenderer({ canvas, antialias: false, alpha: false })
-  renderer.setPixelRatio(1)
+  const renderer = new WebGPURenderer({ canvas, antialias: aa, alpha: false })
+  renderer.setPixelRatio(scale)
   renderer.setSize(width, height, false)
   await renderer.init()
   renderer.setClearColor(0xffffff, 1)
@@ -127,7 +134,10 @@ try {
     // 渲染完立刻读画布：WebGPU 画布的内容交给合成器之后不保证还在
     const dataUrl = canvas.toDataURL('image/png')
     const blob = await (await fetch(dataUrl)).blob()
-    await fetch(`/save?name=${encodeURIComponent(shot.name)}`, { method: 'POST', body: blob })
+    await fetch(
+      `/save?name=${encodeURIComponent(prefix + shot.name)}${prefix ? '&scratch=1' : ''}`,
+      { method: 'POST', body: blob },
+    )
     state.shots++
 
     for (const mesh of meshes) scene.remove(mesh)

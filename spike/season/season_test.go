@@ -283,12 +283,13 @@ func TestSeasonScreenshots(t *testing.T) {
 		}
 		t.Fatalf("渲染器未在画：ready=%v frames=%d err=%v", r != nil && r.ready(), r.frames, setupErr)
 	}
-	t.Logf("中间目标格式 %s", r.HDRSupportName())
+	t.Logf("中间目标格式 %s · MSAA4x %v", r.HDRSupportName(), r.msaaSupported)
 	out := filepath.Join(r.assets.root, "spike", "season", "out")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatalf("建输出目录：%v", err)
 	}
 	images := make(map[string]*image.RGBA, len(r.assets.spec.Shots))
+	r.msaa = false // 基线与对照都是关抗锯齿的 1×（与入库的 TS 参考图同条件）；MSAA 单独拍
 	for _, shot := range r.assets.spec.Shots {
 		r.fade.show(shot.From, shot.To, shot.Blend)
 		r.hideTrees = !shot.showTrees()
@@ -318,6 +319,42 @@ func TestSeasonScreenshots(t *testing.T) {
 			}
 		}
 		t.Logf("%s：%dx%d", shot.Name, images[shot.Name].Bounds().Dx(), images[shot.Name].Bounds().Dy())
+	}
+	// MSAA 4×：同一帧再拍一张（设备不支持时没有这张，日志里已写明）
+	if r.msaaSupported {
+		for _, name := range []string{"spring", "ground-winter"} {
+			var shot sceneShot
+			for _, candidate := range r.assets.spec.Shots {
+				if candidate.Name == name {
+					shot = candidate
+				}
+			}
+			r.fade.show(shot.From, shot.To, shot.Blend)
+			r.hideTrees = !shot.showTrees()
+			r.linearPath = true // MSAA 只在线性中间目标那条路上（上面的循环收尾时停在 direct）
+			r.msaa = true
+			settle(t, app, r, r.frames)
+			img, err := app.GPUReadPixels("id:season-gpu")
+			if err != nil {
+				t.Fatalf("msaa-%s: GPUReadPixels: %v", name, err)
+			}
+			file, err := os.Create(filepath.Join(out, "msaa-"+name+".png"))
+			if err != nil {
+				t.Fatalf("msaa-%s: %v", name, err)
+			}
+			if err := png.Encode(file, img); err != nil {
+				t.Fatalf("msaa-%s: 编码 PNG：%v", name, err)
+			}
+			if err := file.Close(); err != nil {
+				t.Fatalf("msaa-%s: %v", name, err)
+			}
+			r.msaa = false
+			if diff := changedFraction(images[name], img, 4); diff < 0.002 {
+				t.Errorf("msaa-%s：开不开 MSAA 只有 %.3f%% 的像素变了，怀疑没生效", name, diff*100)
+			} else {
+				t.Logf("msaa-%s：与不开 MSAA 相比 %.2f%% 的像素变了（边缘）", name, diff*100)
+			}
+		}
 	}
 	// 四季两两必须有像素真的变了（春夏的地面色相同、只有树色差，所以看「变了多少像素」而不是平均色）
 	names := []string{"spring", "summer", "autumn", "winter"}

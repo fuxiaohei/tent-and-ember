@@ -40,6 +40,13 @@ type seasonRenderer struct {
 	linearPath bool
 	hdr        *render3d.HDRTarget
 	encodePass *render3d.ToneMapPass
+	// MSAA 4×：同一套管线按 4 采样再建一组（管线的采样数必须与 pass 一致），中间目标带 resolve。
+	// 缺省开（与 tiny-town 的 `antialias: true` 对齐）；只有做像素对照基线时才关。
+	msaa       bool
+	hdrMSAA    *render3d.HDRTarget
+	linearMSAA layerPipelines
+	// msaaSupported 是设备报不报 MSAA4x（软件 GPU 可能不报，测出来给日志）。
+	msaaSupported bool
 
 	animBuf      *gpu.Buffer
 	animGroup    *gpu.BindGroup
@@ -70,7 +77,7 @@ type seasonRenderer struct {
 }
 
 func (r *seasonRenderer) ready() bool {
-	return r.direct.ready() && r.linear.ready()
+	return r.direct.ready() && r.linear.ready() && (!r.msaaSupported || r.linearMSAA.ready())
 }
 
 func uniformLayout(cx *core.Scope, dev *gpu.Device, label string) (*gpu.BindGroupLayout, error) {
@@ -101,7 +108,7 @@ func (p *layerPipelines) ready() bool {
 	return p.tree != nil && p.tree.Valid() && p.ground != nil && p.ground.Valid() && p.shadow != nil && p.shadow.Valid()
 }
 
-func buildPipeline(cx *core.Scope, dev *gpu.Device, name, src string, buffers []gpu.VertexBufferLayout, layouts []*gpu.BindGroupLayout, blend *gpu.BlendState, depthWrite bool, colorFormat gpu.TextureFormat) (*gpu.Pipeline, error) {
+func buildPipeline(cx *core.Scope, dev *gpu.Device, name, src string, buffers []gpu.VertexBufferLayout, layouts []*gpu.BindGroupLayout, blend *gpu.BlendState, depthWrite bool, colorFormat gpu.TextureFormat, sampleCount int) (*gpu.Pipeline, error) {
 	module, err := gpu.CompileWGSL(src)
 	if err != nil {
 		return nil, fmt.Errorf("%s shader: %w", name, err)
@@ -114,6 +121,7 @@ func buildPipeline(cx *core.Scope, dev *gpu.Device, name, src string, buffers []
 		VertexBuffers: buffers,
 		Primitive:     gpu.PrimitiveState{Topology: gpu.TopologyTriangleList, FrontFace: gpu.FrontCCW, CullMode: gpu.CullNone},
 		Targets:       []gpu.ColorTargetState{{Format: colorFormat, Blend: blend}},
+		SampleCount:   sampleCount,
 		DepthStencil: &gpu.DepthStencilState{
 			Format: gpu.FormatDepth24Plus, DepthWrite: depthWrite, DepthCompare: gpu.CompareLess,
 		},
@@ -207,25 +215,28 @@ func (r *seasonRenderer) setup(cx *core.Scope, dev *gpu.Device) error {
 	}
 	// 两条路各一组管线：目标格式与片元出口的编码表达式不同，几何布局与 uniform 完全一样
 	r.linearPath = true
-	buildLayers := func(label, encode string, format gpu.TextureFormat) (layerPipelines, error) {
+	buildLayers := func(label, encode string, format gpu.TextureFormat, samples int) (layerPipelines, error) {
 		var out layerPipelines
 		var err error
-		if out.tree, err = buildPipeline(cx, dev, label+".tree", shaderWithEncode(seasonTreeWGSL, encode), treeBuffers, layouts, gpu.BlendOpaque(), true, format); err != nil {
+		if out.tree, err = buildPipeline(cx, dev, label+".tree", shaderWithEncode(seasonTreeWGSL, encode), treeBuffers, layouts, gpu.BlendOpaque(), true, format, samples); err != nil {
 			return out, err
 		}
-		if out.ground, err = buildPipeline(cx, dev, label+".ground", shaderWithEncode(seasonGroundWGSL, encode), []gpu.VertexBufferLayout{positionBuffer, colorBuffers}, layouts, gpu.BlendOpaque(), true, format); err != nil {
+		if out.ground, err = buildPipeline(cx, dev, label+".ground", shaderWithEncode(seasonGroundWGSL, encode), []gpu.VertexBufferLayout{positionBuffer, colorBuffers}, layouts, gpu.BlendOpaque(), true, format, samples); err != nil {
 			return out, err
 		}
-		out.shadow, err = buildPipeline(cx, dev, label+".shadow", shaderWithEncode(seasonShadowWGSL, encode), []gpu.VertexBufferLayout{positionBuffer}, layouts, gpu.BlendAlpha(), false, format)
+		out.shadow, err = buildPipeline(cx, dev, label+".shadow", shaderWithEncode(seasonShadowWGSL, encode), []gpu.VertexBufferLayout{positionBuffer}, layouts, gpu.BlendAlpha(), false, format, samples)
 		return out, err
 	}
-	if r.direct, err = buildLayers("direct", encodeDirect, dev.SurfaceFormat()); err != nil {
+	if r.direct, err = buildLayers("direct", encodeDirect, dev.SurfaceFormat(), 1); err != nil {
 		return err
 	}
 	// 中间目标：线性 RGBA16Float（设备不支持时 render3d 会退回 8 位，目标格式随之变）
-	if r.hdr, err = render3d.NewHDRTarget(cx, dev, render3d.HDRTargetDesc{
-		Label: "spike.season.hdr", Width: 1, Height: 1, DepthFormat: gpu.FormatDepth24Plus, Retained: true,
-	}); err != nil {
+	newHDR := func(label string, samples int) (*render3d.HDRTarget, error) {
+		return render3d.NewHDRTarget(cx, dev, render3d.HDRTargetDesc{
+			Label: label, Width: 1, Height: 1, DepthFormat: gpu.FormatDepth24Plus, SampleCount: samples, Retained: true,
+		})
+	}
+	if r.hdr, err = newHDR("spike.season.hdr", 1); err != nil {
 		return err
 	}
 	if r.encodePass, err = render3d.NewToneMapPass(cx, dev, render3d.ToneMapPassDesc{
@@ -233,10 +244,21 @@ func (r *seasonRenderer) setup(cx *core.Scope, dev *gpu.Device) error {
 	}); err != nil {
 		return err
 	}
-	if r.linear, err = buildLayers("linear", encodeLinear, r.hdr.Format()); err != nil {
+	if r.linear, err = buildLayers("linear", encodeLinear, r.hdr.Format(), 1); err != nil {
 		return err
 	}
 	r.targetFormat = r.hdr.Format()
+	// MSAA 4×：设备报 MSAA4x 才建（render3d 在不支持的设备上会悄悄退回 1 采样，这里直接不建，免得拿它当证据）
+	r.msaaSupported = dev.Features().MSAA4x
+	r.msaa = r.msaaSupported
+	if r.msaaSupported {
+		if r.hdrMSAA, err = newHDR("spike.season.hdr.msaa", 4); err != nil {
+			return err
+		}
+		if r.linearMSAA, err = buildLayers("linear.msaa", encodeLinear, r.hdrMSAA.Format(), r.hdrMSAA.SampleCount()); err != nil {
+			return err
+		}
+	}
 
 	newBuffer := func(label string, data []byte) (*gpu.Buffer, error) {
 		return dev.CreateBuffer(cx, gpu.BufferDesc{
@@ -344,15 +366,19 @@ func (r *seasonRenderer) draw(frame *gpu.Frame) error {
 	layers := r.direct
 	desc := gpu.RenderPassDesc{Label: "spike.season"}
 	clear := core.RGBA(0xffffff, 1)
+	target := r.hdr // 这帧实际画进去的中间目标（1× 采样或 MSAA）
 	if r.linearPath {
 		// 线性路：场景画进中间目标（线性色，透明层在线性空间混合），画布尺寸变了跟着重建
 		layers = r.linear
-		if int(r.hdr.Width()) != int(width) || int(r.hdr.Height()) != int(height) {
-			if err := r.hdr.Resize(dev, uint32(width), uint32(height)); err != nil {
+		if r.msaa && r.hdrMSAA != nil {
+			layers, target = r.linearMSAA, r.hdrMSAA
+		}
+		if int(target.Width()) != int(width) || int(target.Height()) != int(height) {
+			if err := target.Resize(dev, uint32(width), uint32(height)); err != nil {
 				return err
 			}
 		}
-		desc = r.hdr.RenderPassDesc(clear, 1)
+		desc = target.RenderPassDesc(clear, 1)
 	} else {
 		desc.ColorAttachments = []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: clear}}
 		desc.DepthStencil = &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, ClearDepth: 1, DepthStoreOp: gpu.StoreStore}
@@ -387,7 +413,7 @@ func (r *seasonRenderer) draw(frame *gpu.Frame) error {
 		// 整屏编码：不做色调映射、曝光 1、精确 sRGB（与 three 的 Output Color Transform 等价）
 		encode := frame.BeginRenderPass(gpu.RenderPassDesc{Label: "spike.season.encode"})
 		encode.ClearColor(clear)
-		if err := r.encodePass.DrawTarget(encode, dev, r.hdr, render3d.ToneMapOptions{Operator: render3d.ToneMapNone, Exposure: 1, Gamma: 0}); err != nil {
+		if err := r.encodePass.DrawTarget(encode, dev, target, render3d.ToneMapOptions{Operator: render3d.ToneMapNone, Exposure: 1, Gamma: 0}); err != nil {
 			encode.End()
 			return err
 		}
