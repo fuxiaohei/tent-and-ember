@@ -1,10 +1,11 @@
 package sim
 
 import (
+	"slices"
 	"testing"
 )
 
-// 镜像 TS test/core/farm.test.ts（rev 5b450ca）。
+// 镜像 TS test/core/farm.test.ts（rev acb1c08+corn/age2（工作区））。
 // 坐标经 mockCoord20（villagers_test.go）平移进帧，理由同 villagers_test.go；断言值照抄 TS。
 
 const (
@@ -14,10 +15,11 @@ const (
 )
 
 // createFreshFarm 镜像 TS 测试的 freshFarm：HOME 在 TS (0,0)、六格邻位、SEED 固定。
+// TS createFarm 缺省 crop = DEFAULT_PLANTATION_CROP，Go 显式传。
 func createFreshFarm(now float64, frozen bool) PlantationFarm {
 	home := mockCoord20(0, 0)
 	slots := Neighbors(home.Col, home.Row)
-	return CreateFarm(home, slots[:], now, farmTestSeed, frozen)
+	return CreateFarm(home, slots[:], now, farmTestSeed, frozen, DefaultPlantationCrop)
 }
 
 // firstPlantedField 是第一块已经种下的田（TS find(candidate => candidate.plantedAt !== null)）。
@@ -79,8 +81,8 @@ func TestFarmCreateAndGrow(t *testing.T) {
 	if planted != 1 {
 		t.Fatalf("开局应种 1 格，得到 %d", planted)
 	}
-	if plantedField.Yield < BerryYieldMin || plantedField.Yield > BerryYieldMax {
-		t.Fatalf("产量 %v 越界 [%v,%v]", plantedField.Yield, BerryYieldMin, BerryYieldMax)
+	if plantedField.Yield < CropSpecs["berry"].YieldMin || plantedField.Yield > CropSpecs["berry"].YieldMax {
+		t.Fatalf("产量 %v 越界 [%v,%v]", plantedField.Yield, CropSpecs["berry"].YieldMin, CropSpecs["berry"].YieldMax)
 	}
 
 	coord := plantedField.Coord
@@ -92,12 +94,12 @@ func TestFarmCreateAndGrow(t *testing.T) {
 	}
 
 	// TS 缺省 paused=false、staffed=true
-	half := AdvanceFarm(farm, BerryGrowGameSeconds/2, farmTestSeed, false, false, true)
+	half := AdvanceFarm(farm, CropGrowGameSeconds/2, farmTestSeed, false, false, true)
 	if !closeTo(progressOf(half), 0.5, 2) {
 		t.Fatalf("半程进度 = %v", progressOf(half))
 	}
 
-	next := AdvanceFarm(half, BerryGrowGameSeconds, farmTestSeed, false, false, true)
+	next := AdvanceFarm(half, CropGrowGameSeconds, farmTestSeed, false, false, true)
 	if progressOf(next) != 1 {
 		t.Fatalf("熟透进度 = %v", progressOf(next))
 	}
@@ -122,7 +124,7 @@ func TestFarmCreateAndGrow(t *testing.T) {
 func TestFarmHarvestWindow(t *testing.T) {
 	// 08:00~18:00 才采，每小时采一份先进场地库存
 	farm := createFreshFarm(0, false)
-	farm = AdvanceFarm(farm, BerryGrowGameSeconds, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
 	// 18:00 不采，等到第二天 08:00
 	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
 	if farm.Harvest == nil {
@@ -130,8 +132,8 @@ func TestFarmHarvestWindow(t *testing.T) {
 	}
 	before := farm.Stored
 	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
-	if !closeTo(farm.Stored, before+BerryHarvestPerHour, 2) {
-		t.Fatalf("一小时应采 %v 份，stored = %v（原 %v）", BerryHarvestPerHour, farm.Stored, before)
+	if !closeTo(farm.Stored, before+CropSpecs["berry"].HarvestPerHour, 2) {
+		t.Fatalf("一小时应采 %v 份，stored = %v（原 %v）", CropSpecs["berry"].HarvestPerHour, farm.Stored, before)
 	}
 	if farm.Harvest == nil {
 		t.Fatal("产量未满应继续采")
@@ -204,5 +206,108 @@ func TestFarmWinterWither(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("枯萎的田应进建视图")
+	}
+}
+
+// —— 玉米田（describe「玉米田」） ——
+
+func TestCornSpecMultiplier(t *testing.T) {
+	// 玉米比莓果多一半：产量区间与采摘速度都放大 1.5 倍
+	berry := CropSpecs["berry"]
+	corn := CropSpecs["corn"]
+	// TS toEqual({ yieldMin: 1.5, yieldMax: 1.5, harvestPerHour: 1.5 })
+	got := struct {
+		yieldMin, yieldMax, harvestPerHour float64
+	}{
+		corn.YieldMin / berry.YieldMin,
+		corn.YieldMax / berry.YieldMax,
+		corn.HarvestPerHour / berry.HarvestPerHour,
+	}
+	want := struct {
+		yieldMin, yieldMax, harvestPerHour float64
+	}{1.5, 1.5, 1.5}
+	if got != want {
+		t.Fatalf("玉米/莓果 = %+v，期望 %+v", got, want)
+	}
+}
+
+func TestCornFieldYieldAndHarvest(t *testing.T) {
+	// 玉米田的产量与采摘速度都按玉米算，成熟时间与莓果一样
+	home := mockCoord20(0, 0)
+	slots := Neighbors(home.Col, home.Row)
+	// TS createFarm(HOME, SLOTS, 0, SEED, false, 'corn')
+	farm := CreateFarm(home, slots[:], 0, farmTestSeed, false, "corn")
+	first := firstPlantedField(t, farm)
+	if first.Crop != "corn" {
+		t.Fatalf("第一格作物 = %q，期望 corn", first.Crop)
+	}
+	if first.Yield < CropSpecs["corn"].YieldMin || first.Yield > CropSpecs["corn"].YieldMax {
+		t.Fatalf("玉米产量 %v 越界 [%v,%v]", first.Yield, CropSpecs["corn"].YieldMin, CropSpecs["corn"].YieldMax)
+	}
+
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	if stage, ok := FieldStageOf(fieldAtCoord(t, farm, first.Coord)); !ok || stage != "ripe" {
+		t.Fatalf("18h 应成熟，得到 %q,%v", stage, ok)
+	}
+
+	// 第二天 08:00 开始采，采一小时的量按玉米算
+	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
+	if farm.Harvest == nil {
+		t.Fatal("08:00 应开采")
+	}
+	before := farm.Stored
+	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
+	if !closeTo(farm.Stored-before, CropSpecs["corn"].HarvestPerHour, 2) {
+		t.Fatalf("一小时应采 %v 份，stored-baseline = %v", CropSpecs["corn"].HarvestPerHour, farm.Stored-before)
+	}
+}
+
+func TestCornSwitchKeepsPlantedFields(t *testing.T) {
+	// 改成玉米只管以后新种的田：已种下的莓果田作物、产量、采摘速度都不动
+	farm := createFreshFarm(0, false)
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	berry := firstPlantedField(t, farm)
+	berryYield := berry.Yield
+
+	// 换成玉米：这座园以后新种的田是玉米（TS { ...farm, crop: 'corn' }）
+	farm.Crop = "corn"
+	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
+	before := farm.Stored
+	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
+	// 旧田照旧按莓果的速度采
+	if !closeTo(farm.Stored-before, CropSpecs["berry"].HarvestPerHour, 2) {
+		t.Fatalf("旧田应按莓果速度采 %v 份，stored-baseline = %v", CropSpecs["berry"].HarvestPerHour, farm.Stored-before)
+	}
+	after := fieldAtCoord(t, farm, berry.Coord)
+	if after.Crop != "berry" || after.Yield != berryYield {
+		t.Fatalf("已种下的田不该变：crop=%q yield=%v，期望 berry/%v", after.Crop, after.Yield, berryYield)
+	}
+
+	// 下一茬成熟后新种的田按玉米来
+	farm = AdvanceFarm(farm, 37*3600, farmTestSeed, false, false, true)
+	corn := FarmField{}
+	found := false
+	for _, field := range farm.Fields {
+		if field.Crop == "corn" {
+			corn = field
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("应有按玉米种下的新田")
+	}
+	if corn.Yield < CropSpecs["corn"].YieldMin || corn.Yield > CropSpecs["corn"].YieldMax {
+		t.Fatalf("玉米田产量 %v 越界 [%v,%v]", corn.Yield, CropSpecs["corn"].YieldMin, CropSpecs["corn"].YieldMax)
+	}
+}
+
+func TestCropChoicesOf(t *testing.T) {
+	// 没买下 Corn 科技就只给莓果一种
+	// TS toEqual({ before: ['berry'], after: ['berry', 'corn'] })
+	if got := CropChoicesOf([]string{}); !slices.Equal(got, []string{"berry"}) {
+		t.Fatalf("没买 corn 时可选 = %v，期望 [berry]", got)
+	}
+	if got := CropChoicesOf([]string{"corn"}); !slices.Equal(got, []string{"berry", "corn"}) {
+		t.Fatalf("买下 corn 后可选 = %v，期望 [berry corn]", got)
 	}
 }

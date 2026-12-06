@@ -114,7 +114,8 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 			for _, coord := range slots {
 				claimed[sim.TileKey(coord)] = struct{}{}
 			}
-			farm := sim.CreateFarm(site.Coord, slots, now, seed, frozen)
+			// TS createFarm 缺省 crop = DEFAULT_PLANTATION_CROP（新园先种莓果）
+			farm := sim.CreateFarm(site.Coord, slots, now, seed, frozen, sim.DefaultPlantationCrop)
 			next = append(slices.Clone(next), farm)
 			changed = true
 		}
@@ -122,6 +123,52 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 			result := next
 			plantations.Set(&result)
 		}
+		return nil
+	})
+
+// SetPlantationCrop 是换种植园的作物：玉米要买下 Corn 科技才能选。
+//
+// 只改这座园以后新种的田 —— 已经种下的田连作物带产量带采摘速度都不动。
+var SetPlantationCrop = ecs.NewSystem("Game/SetPlantationCrop",
+	ecs.Spec{
+		Resources: map[string]ecs.ResourceAccess{
+			"plantations": ecs.WriteResource(Plantations),
+			"tech":        ecs.ReadResource(Tech),
+		},
+		Services: map[string]ecs.ServiceAccess{"input": ecs.Use(HostInput)},
+	},
+	func(ctx *ecs.SystemContext) error {
+		input := ecs.ServiceAs[*HostInputState](ctx.Services, "input")
+		plantations := ecs.ResW[*[]sim.PlantationFarm](ctx.Resources, "plantations")
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech")
+
+		// 消费即清空：不管过没过校验
+		request := input.PlantationCrop
+		input.PlantationCrop = nil
+		if request == nil {
+			return nil
+		}
+		// TS resources.tech.get()?.owned ?? []
+		owned := []string{}
+		if current := tech.Get(); current != nil {
+			owned = current.Owned
+		}
+		if !slices.Contains(sim.CropChoicesOf(owned), request.Crop) {
+			return nil
+		}
+		farms := *plantations.Get()
+		index := prodFarmAt(farms, request.Coord)
+		if index < 0 {
+			return nil
+		}
+		if farms[index].Crop == request.Crop {
+			return nil
+		}
+		// TS farms.map((entry, at) => (at === index ? { ...entry, crop: request.crop } : entry))
+		mapped := slices.Clone(farms)
+		mapped[index].Crop = request.Crop
+		result := mapped
+		plantations.Set(&result)
 		return nil
 	})
 

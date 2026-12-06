@@ -2,7 +2,7 @@ package sim
 
 import "testing"
 
-// 镜像 TS test/core/trend.test.ts（rev 5b450ca）。
+// 镜像 TS test/core/trend.test.ts（rev acb1c08+corn/age2（工作区））。
 // 本文件不查地图，坐标照 TS 原样（trendAt 就是 TS 的 at）。
 
 // trendAt 镜像 TS 测试的 at()。
@@ -51,6 +51,7 @@ func trendFarm(stored float64, fields []FarmField) PlantationFarm {
 		Fields:       fields,
 		NextIndex:    0,
 		PlantSeq:     0,
+		Crop:         "berry",
 		Stored:       stored,
 		SendAt:       nil,
 		PendingPlant: false,
@@ -65,9 +66,10 @@ func trendField(coord TileCoord) FarmField {
 	return FarmField{
 		Coord:        coord,
 		Home:         trendAt(5, 5),
+		Crop:         "berry",
 		PlantedAt:    fp(0),
 		Yield:        60,
-		GrownSeconds: BerryGrowGameSeconds,
+		GrownSeconds: CropGrowGameSeconds,
 		RipenedAt:    nil,
 		HarvestedAt:  nil,
 		Collected:    0,

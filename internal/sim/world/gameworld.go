@@ -43,8 +43,10 @@ type StoreView struct {
 
 // FarmView 是种植园的田里在采哪一块、场里存了多少食物。
 type FarmView struct {
-	// Crop 是这一片种的是什么作物。
+	// Crop 是这一片现在种的是什么作物。
 	Crop string
+	// CropChoices 是这座园现在能选的作物：买下 Corn 科技后才有玉米（视图，无 json）。
+	CropChoices []string
 	// Target 是正在采的田；nil = 没在采。
 	Target     *sim.TileCoord
 	Harvesting bool
@@ -468,9 +470,11 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			break
 		}
 	}
+	// 载入的种植园：作物是 0.2.13-1 加的字段，旧档没有它，按莓果读
+	//（园与田的 crop 都补；TS createGameWorld 的 restoredPlantations 归一）。
 	restoredPlantations := []sim.PlantationFarm{}
 	if saved != nil {
-		restoredPlantations = orEmpty(saved.Plantations)
+		restoredPlantations = sim.RestoreSavedPlantations(orEmpty(saved.Plantations))
 	}
 	restoredFields := []sim.TileCoord{}
 	for _, farm := range restoredPlantations {
@@ -1010,12 +1014,14 @@ func (w *GameWorld) View() *WorldView {
 				farmTarget = &coord
 			}
 			siteView.Farm = &FarmView{
-				Crop:       sim.PlantationCrop,
-				Target:     farmTarget,
-				Harvesting: farmState.Harvest != nil,
-				Stored:     farmState.Stored,
-				Capacity:   float64(sim.GatherCapacity),
-				Full:       farmState.Stored >= sim.GatherCapacity,
+				Crop: farmState.Crop,
+				// TS cropChoicesOf(tech?.owned ?? [])——tradeOwned 即那份清单
+				CropChoices: sim.CropChoicesOf(tradeOwned),
+				Target:      farmTarget,
+				Harvesting:  farmState.Harvest != nil,
+				Stored:      farmState.Stored,
+				Capacity:    float64(sim.GatherCapacity),
+				Full:        farmState.Stored >= sim.GatherCapacity,
 			}
 		}
 		if trip != nil && cartOK {

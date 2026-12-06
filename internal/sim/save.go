@@ -99,6 +99,33 @@ type TaxSave struct {
 	LastTaxAt float64 `json:"lastTaxAt"`
 }
 
+// SavedPlantation 是存档里的种植园（TS core/save.SavedPlantation）：0.2.13-1 给园与田
+// 各加了 Crop（种的是什么），旧档没有这两个字段。Go 侧同一个 PlantationFarm 承载，
+// Crop 空串 ⇔ TS 缺键（合同 §2/§4 字符串惯例）：读档按 DefaultPlantationCrop 补
+// （RestoreSavedPlantations），Save() 写全 crop 字段（Crop 的 json tag 不带 omitempty）。
+type SavedPlantation = PlantationFarm
+
+// RestoreSavedPlantations 是旧档兼容（TS createGameWorld 读档的 restoredPlantations）：
+// 园与田的 Crop 空串按 DefaultPlantationCrop 补，已有值不动。交回新切片，不动入参的数据。
+func RestoreSavedPlantations(plantations []SavedPlantation) []SavedPlantation {
+	out := make([]SavedPlantation, len(plantations))
+	copy(out, plantations)
+	for i := range out {
+		if out[i].Crop == "" {
+			out[i].Crop = DefaultPlantationCrop
+		}
+		fields := make([]FarmField, len(out[i].Fields))
+		copy(fields, out[i].Fields)
+		for j := range fields {
+			if fields[j].Crop == "" {
+				fields[j].Crop = DefaultPlantationCrop
+			}
+		}
+		out[i].Fields = fields
+	}
+	return out
+}
+
 // GameSave 是一局游戏的纯数据快照，JSON 存取。字段序 = TS GameSave 字段序。
 type GameSave struct {
 	// Version 是存档格式版本，不认得就当没有存档。
@@ -127,7 +154,8 @@ type GameSave struct {
 	// Harvests 是采集状态。
 	Harvests []SiteHarvest `json:"harvests"`
 	// Plantations 是种植园状态（六格轮种 / 采摘 / 场内库存）。
-	Plantations []PlantationFarm `json:"plantations"`
+	// 园与田各带 Crop；旧档没有这两个字段，读档按 DefaultPlantationCrop 补（SavedPlantation）。
+	Plantations []SavedPlantation `json:"plantations"`
 	// Sawmills 是锯木厂加工状态：旧档没有这个字段，按空表读。
 	// 指针 + omitempty：nil ⇔ TS 缺省（省略），&[] ⇔ TS `[]`（形状保真）。
 	Sawmills *[]SawmillWork `json:"sawmills,omitempty"`

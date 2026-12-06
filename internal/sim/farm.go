@@ -1,18 +1,24 @@
 package sim
 
-// 种植园莓果田（TS core/farm 1:1）：种下 → 生长 → 成熟 → 采摘 → 收获完，再等下一轮。
+// 种植园的田（TS core/farm 1:1）：种下 → 生长 → 成熟 → 采摘 → 收获完，再等下一轮。
 // 纯数据与纯函数；冬天、时刻、库存都从外面传进来。田按固定顺序轮转，
-// 成熟时种下一格，采摘与生长可以并行。
+// 成熟时种下一格，采摘与生长可以并行。每座园记自己现在种什么，每格田记自己这一茬是什么：
+// 改园里的作物只管以后新种的田。
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // FarmField 是一种田里的一格：没种过时 PlantedAt 为 nil；收获完保留 HarvestedAt。
 type FarmField struct {
 	Coord TileCoord `json:"coord"`
 	Home  TileCoord `json:"home"`
+	// Crop 是这一茬种的是什么：改种植园的作物只管以后新种的田。
+	Crop string `json:"crop"`
 	// PlantedAt 是种下的时刻；null = 没种过。
 	PlantedAt *float64 `json:"plantedAt"`
-	// Yield 是这一轮的总产量，30~60；冬天枯萎后归 0。
+	// Yield 是这一轮的总产量：莓果 30~60、玉米 45~90；冬天枯萎后归 0。
 	Yield float64 `json:"yield"`
 	// GrownSeconds 是已经长过多少游戏秒（冬天不累加）。
 	GrownSeconds float64 `json:"grownSeconds"`
@@ -41,6 +47,8 @@ type PlantationFarm struct {
 	NextIndex int `json:"nextIndex"`
 	// PlantSeq 是第几轮种下的序号（喂给产量随机流）。
 	PlantSeq int `json:"plantSeq"`
+	// Crop 是这座园现在种什么：以后新种的田按它播种。
+	Crop string `json:"crop"`
 	// Stored 是种植园库存（食物）。
 	Stored float64 `json:"stored"`
 	// SendAt 是下一次发车的门槛（CART_LOAD..CART_LOAD+2 里挑）；旧档没有这个字段，按 CART_LOAD 读。
@@ -53,8 +61,13 @@ type PlantationFarm struct {
 	LastAt float64 `json:"lastAt"`
 }
 
-// PlantationCrop 是种植园种的作物：现在只有莓果；加作物从这里改，田的视图与地块卡都读它。
-const PlantationCrop = "berry"
+// CropChoicesOf 是这座种植园能选的作物：玉米要买下 Corn 科技（TS cropChoicesOf）。
+func CropChoicesOf(owned []string) []string {
+	if slices.Contains(owned, "corn") {
+		return []string{"berry", "corn"}
+	}
+	return []string{"berry"}
+}
 
 // FarmFieldView 是喂给场景 / 地块卡：只包含已经种下的田。
 type FarmFieldView struct {
@@ -83,10 +96,10 @@ func FieldStageOf(field FarmField) (string, bool) {
 	if field.HarvestedAt != nil {
 		return "harvested", true
 	}
-	if field.GrownSeconds < BerrySproutGameSeconds {
+	if field.GrownSeconds < CropSproutGameSeconds {
 		return "sown", true
 	}
-	if field.GrownSeconds < BerryGrowGameSeconds {
+	if field.GrownSeconds < CropGrowGameSeconds {
 		return "growing", true
 	}
 	return "ripe", true
@@ -102,7 +115,7 @@ func FieldRemainingOf(field FarmField) float64 {
 
 // FieldProgressOf 是田长到熟的进度 0~1：从种下算起，熟了封顶。
 func FieldProgressOf(field FarmField) float64 {
-	return math.Min(1, field.GrownSeconds/BerryGrowGameSeconds)
+	return math.Min(1, field.GrownSeconds/CropGrowGameSeconds)
 }
 
 // FarmSlots 是一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田。
@@ -119,10 +132,11 @@ func FarmSlots(home TileCoord, tiles *TileMap, sites []BuildSite, claimed map[st
 }
 
 // emptyField 是一块还没种过的田。
-func emptyField(coord, home TileCoord) FarmField {
+func emptyField(coord, home TileCoord, crop CropId) FarmField {
 	return FarmField{
 		Coord:        coord,
 		Home:         home,
+		Crop:         crop,
 		PlantedAt:    nil,
 		Yield:        0,
 		GrownSeconds: 0,
@@ -132,23 +146,25 @@ func emptyField(coord, home TileCoord) FarmField {
 	}
 }
 
-// yieldOf 是一格的产量：地图种子 + 种植园格 + 田格 + 第几轮。
-func yieldOf(seed uint32, home, coord TileCoord, plantSeq int) float64 {
+// yieldOf 是一格的产量：地图种子 + 种植园格 + 田格 + 第几轮；区间按作物取。
+func yieldOf(seed uint32, home, coord TileCoord, plantSeq int, crop CropId) float64 {
 	unit := HashUnit(
 		MixSeed(seed, u32(int64(home.Col)), u32(int64(home.Row)), u32(int64(coord.Col)), u32(int64(coord.Row)), u32(int64(fieldYieldSalt)), u32(int64(plantSeq))),
 		u32(int64(fieldYieldSalt)),
 	)
-	return BerryYieldMin + math.Floor(unit*float64(BerryYieldMax-BerryYieldMin+1))
+	spec := CropSpecs[crop]
+	return spec.YieldMin + math.Floor(unit*(spec.YieldMax-spec.YieldMin+1))
 }
 
 // plantField 是种下一格：重置这一轮的生长与采摘状态。
-func plantField(field FarmField, now float64, seed uint32, plantSeq int) FarmField {
+func plantField(field FarmField, now float64, seed uint32, plantSeq int, crop CropId) FarmField {
 	plantedAt := now
 	return FarmField{
 		Coord:        field.Coord,
 		Home:         field.Home,
+		Crop:         crop,
 		PlantedAt:    &plantedAt,
-		Yield:        yieldOf(seed, field.Home, field.Coord, plantSeq),
+		Yield:        yieldOf(seed, field.Home, field.Coord, plantSeq, crop),
 		GrownSeconds: 0,
 		RipenedAt:    nil,
 		HarvestedAt:  nil,
@@ -224,10 +240,11 @@ func workTime(seconds float64) bool {
 }
 
 // CreateFarm 是新建一座种植园：不是冬天就先随机种一格；冬天先空着，等春天。
-func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, frozen bool) PlantationFarm {
+// crop 形参对应 TS 缺省参数 crop = DEFAULT_PLANTATION_CROP，调用方显式传。
+func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, frozen bool, crop CropId) PlantationFarm {
 	fields := make([]FarmField, len(slots))
 	for index, coord := range slots {
-		fields[index] = emptyField(coord, home)
+		fields[index] = emptyField(coord, home, crop)
 	}
 	if len(fields) == 0 {
 		return PlantationFarm{
@@ -236,6 +253,7 @@ func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, fro
 			Fields:       fields,
 			NextIndex:    0,
 			PlantSeq:     0,
+			Crop:         crop,
 			Stored:       0,
 			PendingPlant: false,
 			Harvest:      nil,
@@ -249,6 +267,7 @@ func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, fro
 			Fields:       fields,
 			NextIndex:    0,
 			PlantSeq:     0,
+			Crop:         crop,
 			Stored:       0,
 			PendingPlant: true,
 			Harvest:      nil,
@@ -262,7 +281,7 @@ func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, fro
 	planted := make([]FarmField, len(fields))
 	for index, field := range fields {
 		if index == first {
-			planted[index] = plantField(field, now, seed, 0)
+			planted[index] = plantField(field, now, seed, 0, crop)
 		} else {
 			planted[index] = field
 		}
@@ -273,6 +292,7 @@ func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, fro
 		Fields:       planted,
 		NextIndex:    (first + 1) % len(fields),
 		PlantSeq:     1,
+		Crop:         crop,
 		Stored:       0,
 		PendingPlant: false,
 		Harvest:      nil,
@@ -301,9 +321,9 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 				fields[index] = field
 				continue
 			}
-			grown := math.Min(BerryGrowGameSeconds, field.GrownSeconds+preWinter)
+			grown := math.Min(CropGrowGameSeconds, field.GrownSeconds+preWinter)
 			harvesting := farm.Harvest != nil && farm.Harvest.Field == index
-			if !harvesting && grown < BerryGrowGameSeconds {
+			if !harvesting && grown < CropGrowGameSeconds {
 				field.GrownSeconds = grown
 				fields[index] = field
 				continue
@@ -333,12 +353,12 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 			fields[index] = field
 			continue
 		}
-		grown := math.Min(BerryGrowGameSeconds, field.GrownSeconds+growSeconds)
+		grown := math.Min(CropGrowGameSeconds, field.GrownSeconds+growSeconds)
 		if grown == field.GrownSeconds {
 			fields[index] = field
 			continue
 		}
-		justRipe := grown >= BerryGrowGameSeconds && field.RipenedAt == nil
+		justRipe := grown >= CropGrowGameSeconds && field.RipenedAt == nil
 		if justRipe {
 			pendingPlant = true
 		}
@@ -370,7 +390,7 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 			planted := make([]FarmField, len(fields))
 			for at, field := range fields {
 				if at == index {
-					planted[at] = plantField(field, now, seed, plantSeq)
+					planted[at] = plantField(field, now, seed, plantSeq, farm.Crop)
 				} else {
 					planted[at] = field
 				}
@@ -402,7 +422,7 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 			field := fields[harvest.Field]
 			workSeconds := FarmWorkSecondsBetween(harvest.LastAt, now)
 			room := math.Max(0, GatherCapacity-stored)
-			gain := math.Min((workSeconds/3600)*BerryHarvestPerHour, math.Min(FieldRemainingOf(field), room))
+			gain := math.Min((workSeconds/3600)*CropSpecs[field.Crop].HarvestPerHour, math.Min(FieldRemainingOf(field), room))
 			if gain > 0 {
 				fields[harvest.Field].Collected += gain
 				stored += gain
@@ -470,7 +490,7 @@ func FarmFieldViews(farms []PlantationFarm) []FarmFieldView {
 			views = append(views, FarmFieldView{
 				Coord:      field.Coord,
 				Home:       farm.Coord,
-				Crop:       PlantationCrop,
+				Crop:       field.Crop,
 				Stage:      stage,
 				Progress:   FieldProgressOf(field),
 				Yield:      field.Yield,

@@ -95,7 +95,7 @@ type ResourceCost struct {
 // TechSpecs 是 Trade Dock 下方三张科技卡（顺序即展示顺序）。
 var TechSpecs = []TechSpec{
 	{ID: "tree-planting", Buyable: true, Cost: []ResourceCost{{"wood", 100}, {"coin", 30}}},
-	{ID: "corn", Buyable: false, Cost: []ResourceCost{{"food", 100}, {"coin", 30}}},
+	{ID: "corn", Buyable: true, Cost: []ResourceCost{{"food", 100}, {"coin", 30}}},
 	{ID: "tax", Buyable: true, Cost: []ResourceCost{{"coin", 80}}},
 }
 
@@ -252,8 +252,14 @@ func WorkHoursOf(building string) WorkHours {
 // —— 经验 ——
 
 const (
-	ExperienceMax         = 100
-	ExperienceAge2Max     = 20
+	ExperienceMax     = 100
+	ExperienceAge2Max = 20
+	// ExperienceUnlockCap / ExperienceUnlockGain 是 AGE II 的解锁面（0.2.14-1）：
+	// 市场 + 三张科技每解锁一项抬 20 上限、送 10 经验。上限口径与赠送点在
+	// experience / 世界系统侧（TS aab8476 批，超出本组合同文件面，见交付报告）。
+	ExperienceUnlockCap  = 20
+	ExperienceUnlockGain = 10
+
 	ExperienceSettleHour  = 4
 	ExperienceDailyGain   = 3
 	ExperienceCampGain    = 20
@@ -276,11 +282,8 @@ const (
 	FisheryGatherGameSecondsWork = 60 * 60
 	FisheryGatherGameSecondsIdle = 2 * 60 * 60
 
-	BerryGrowGameSeconds   = 18 * 60 * 60
-	BerrySproutGameSeconds = 6 * 60 * 60
-	BerryYieldMin          = 30
-	BerryYieldMax          = 60
-	BerryHarvestPerHour    = 4
+	CropGrowGameSeconds   = 18 * 60 * 60
+	CropSproutGameSeconds = 6 * 60 * 60
 
 	SawmillProcessGameSecondsWork = 3 * 60 * 60
 	SawmillProcessGameSecondsIdle = 6 * 60 * 60
@@ -297,3 +300,35 @@ const (
 	CartLoad         = 10
 	CartDepartJitter = 2
 )
+
+// —— 种植园的田（作物规格） ——
+
+// CropSpec 是一种作物的规格：一茬产量区间与每小时采摘量。
+type CropSpec struct {
+	YieldMin       float64
+	YieldMax       float64
+	HarvestPerHour float64
+}
+
+// BerrySpec 是莓果的数值：所有作物的基准。
+var BerrySpec = CropSpec{YieldMin: 30, YieldMax: 60, HarvestPerHour: 4}
+
+// CornMultiplier 是玉米的加成：产量与采摘速度都是莓果的 1.5 倍。
+const CornMultiplier float64 = 1.5
+
+// CornSpec 是玉米的数值：按倍率从莓果派生。
+// TS 用 Math.round（半数向 +∞）取整产量区间——45 / 90 恰为整数，仍照 JS 语义走 jsRound。
+var CornSpec = CropSpec{
+	YieldMin:       jsRound(BerrySpec.YieldMin * CornMultiplier),
+	YieldMax:       jsRound(BerrySpec.YieldMax * CornMultiplier),
+	HarvestPerHour: BerrySpec.HarvestPerHour * CornMultiplier,
+}
+
+// CropSpecs 是每种作物的数值：结算按作物查这张表。
+var CropSpecs = map[string]CropSpec{
+	"berry": BerrySpec,
+	"corn":  CornSpec,
+}
+
+// DefaultPlantationCrop 是新种植园默认种什么。
+const DefaultPlantationCrop CropId = "berry"

@@ -39,6 +39,13 @@ type SitePauseRequest struct {
 	Paused bool          `json:"paused"`
 }
 
+// PlantationCropRequest 是换种请求（TS HostInputState.plantationCrop 的形状）：
+// 这一帧要把哪座种植园改成种什么。形状照合同 §A 逐字（不带 json tag）。
+type PlantationCropRequest struct {
+	Coord sim.TileCoord
+	Crop  string
+}
+
 // HostInputState 是宿主输入（TS world/schema.HostInputState）：消费即清空。
 // MealChoices 用 nil / 空切片区分「没改」与「改成空（规范化回默认）」，
 // 与 TS 的 undefined / [] 一一对应（见交付报告「存疑点 2」）。
@@ -52,4 +59,6 @@ type HostInputState struct {
 	BuyTech           *string  // "" 无意义；nil=没点
 	MealChoices       []string // nil=没改
 	UpgradeLumberCamp *sim.TileCoord
+	// PlantationCrop 是这一帧要把哪座种植园改成种什么；消费后清空。
+	PlantationCrop *PlantationCropRequest
 }
