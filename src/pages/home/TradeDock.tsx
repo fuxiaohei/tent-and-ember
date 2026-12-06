@@ -2,7 +2,7 @@
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
  * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是科技区，
- * 标了 `buyable` 的卡能买（Tree planting / Corn / Taxation）。
+ * 三张卡都能买，买下的移除（Tree planting / Corn / Taxation）。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
 import {
@@ -216,7 +216,6 @@ export function TradeDock(props: TradeDockProps) {
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
-                    const buyable = tech.buyable === true
                     const costLabel = tech.cost
                       .map((cost) =>
                         strings.build.costAria(strings.resources.name[cost.kind], cost.amount),
@@ -234,15 +233,7 @@ export function TradeDock(props: TradeDockProps) {
                           {blurbOf(tech)}
                         </span>
                         <span class="home_trade-tech-costs">
-                          <span
-                            class={
-                              buyable
-                                ? 'home_trade-tech-buy-label'
-                                : 'home_trade-tech-soon'
-                            }
-                          >
-                            {buyable ? strings.trade.tech.buy : strings.trade.tech.soon}
-                          </span>
+                          <span class="home_trade-tech-buy-label">{strings.trade.tech.buy}</span>
                           <For each={tech.cost}>
                             {(cost) => {
                               const label = strings.build.costAria(
@@ -269,25 +260,18 @@ export function TradeDock(props: TradeDockProps) {
                         <Show when={index() > 0}>
                           <span class="home_build-divider" aria-hidden="true" />
                         </Show>
-                        <Show
-                          when={buyable}
-                          fallback={
-                            <article class="home_trade-tech-item">{body()}</article>
-                          }
+                        <button
+                          type="button"
+                          class="home_trade-tech-item home_trade-tech-buy"
+                          aria-label={strings.trade.tech.buyAria(
+                            strings.trade.tech.name[tech.id],
+                            costLabel,
+                          )}
+                          disabled={!canAfford(props.stock, tech.cost)}
+                          onClick={() => props.onBuyTech(tech.id)}
                         >
-                          <button
-                            type="button"
-                            class="home_trade-tech-item home_trade-tech-buy"
-                            aria-label={strings.trade.tech.buyAria(
-                              strings.trade.tech.name[tech.id],
-                              costLabel,
-                            )}
-                            disabled={!canAfford(props.stock, tech.cost)}
-                            onClick={() => props.onBuyTech(tech.id)}
-                          >
-                            {body()}
-                          </button>
-                        </Show>
+                          {body()}
+                        </button>
                       </>
                     )
                   }}

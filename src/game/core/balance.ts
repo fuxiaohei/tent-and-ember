@@ -116,18 +116,16 @@ export const CAMP_UPGRADE_POP = 4
 
 // —— 科技 ——
 
-/** 一张科技卡：id、买下的费用、能不能买（占位卡写 `false`） */
+/** 一张科技卡：id 与买下的费用 */
 export interface TechSpec {
   readonly id: string
   readonly cost: readonly ResourceCost[]
-  readonly buyable?: boolean
 }
 
 /** Trade Dock 下方的三张科技卡，顺序就是展示顺序 */
 export const TECH_SPECS = [
   {
     id: 'tree-planting',
-    buyable: true,
     cost: [
       { kind: 'wood', amount: 100 },
       { kind: 'coin', amount: 30 },
@@ -135,7 +133,6 @@ export const TECH_SPECS = [
   },
   {
     id: 'corn',
-    buyable: true,
     cost: [
       { kind: 'food', amount: 100 },
       { kind: 'coin', amount: 30 },
@@ -143,7 +140,6 @@ export const TECH_SPECS = [
   },
   {
     id: 'tax',
-    buyable: true,
     cost: [{ kind: 'coin', amount: 80 }],
   },
 ] as const satisfies readonly TechSpec[]

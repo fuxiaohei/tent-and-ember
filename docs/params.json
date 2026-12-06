@@ -111,7 +111,6 @@
       "TECH_SPECS": [
         {
           "id": "tree-planting",
-          "buyable": true,
           "cost": [
             {
               "kind": "wood",
@@ -125,7 +124,6 @@
         },
         {
           "id": "corn",
-          "buyable": true,
           "cost": [
             {
               "kind": "food",
@@ -139,7 +137,6 @@
         },
         {
           "id": "tax",
-          "buyable": true,
           "cost": [
             {
               "kind": "coin",

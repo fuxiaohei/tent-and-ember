@@ -2005,7 +2005,7 @@ button {
   gap: 2px;
 }
 
-/* 卖单下面的科技占位：三张只读卡，等分与建造菜单同宽的一行 */
+/* 卖单下面的科技区：三张可买卡，等分与建造菜单同宽的一行 */
 .home_trade-tech {
   margin-top: 4px;
   padding-top: 8px;
@@ -2020,13 +2020,6 @@ button {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-}
-
-.home_trade-tech-soon {
-  color: #a1a1aa;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1;
 }
 
 .home_trade-tech-items {

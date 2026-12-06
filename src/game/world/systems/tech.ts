@@ -18,7 +18,7 @@ import {
 } from '@src/game/world/schema'
 
 /**
- * 买科技：只认 `TECH_SPECS` 里 `buyable` 的卡，已经买过 / 付不起都当没点。
+ * 买科技：只认 `TECH_SPECS` 里列着的卡，已经买过 / 付不起都当没点。
  * 买 Taxation 时把结算起点设成最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
  */
 export const buyTech = System(
@@ -38,7 +38,7 @@ export const buyTech = System(
     services.input.buyTech = undefined
     if (id === undefined) return
     const spec = TECH_SPECS.find((entry) => entry.id === id)
-    if (spec === undefined || spec.buyable !== true) return
+    if (spec === undefined) return
     const tech = resources.tech.get()
     const owned = tech?.owned ?? []
     if (owned.includes(id)) return

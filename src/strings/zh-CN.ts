@@ -230,7 +230,6 @@ export const zhCN = {
     total: (coins: number) => `+${coins} 金币`,
     tech: {
       label: '科技',
-      soon: '敬请期待',
       buy: '购买',
       aria: '科技',
       name: { 'tree-planting': '植树', corn: '玉米', tax: '税收' },

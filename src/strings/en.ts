@@ -328,8 +328,7 @@ export const en = {
     /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
     tech: {
       label: 'Technologies',
-      soon: 'Soon',
-      /** 可买卡上的行动字样 */
+      /** 卡上的行动字样 */
       buy: 'Buy',
       aria: 'Technologies',
       name: {
