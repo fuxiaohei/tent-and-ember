@@ -941,6 +941,19 @@ button.home_tile-person:focus-visible {
   border-radius: 6px;
 }
 
+/* 名单里被高亮的那个人：与选中圈同一套色 */
+.home_tile-person-on {
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.22);
+}
+
+/* 地块卡里就地展开的人物块：与名单隔一条线 */
+.home_villager-panel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
 /* 村民名片：头像 + 名字一行，两颗跳转按钮 */
 .home_villager-head {
   display: flex;

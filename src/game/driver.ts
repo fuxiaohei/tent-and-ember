@@ -249,9 +249,9 @@ export interface GameDriver {
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
   /** 回到默认视角 */
   resetView(): void
-  /** 场景点选一格；同一格再点收起，点 `null` 保持原样 */
+  /** 场景点选一格；同一格再点收起，点 `null` 保持原样。换格 / 收起会把选中的人一起收掉 */
   select(coord: TileCoord | null): void
-  /** 点选一个人；同一个人再点、或点 `null` 都是收起。与选格互斥 */
+  /** 点选一个人；同一个人再点、或点 `null` 都是收起。不收格（地块卡开着就地展开） */
   selectVillager(id: number | null): void
 }
 
@@ -503,7 +503,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const tile = tileOf(next)
     // 非场景来源的调用可能点到图外：当作没点，别把面板切到空
     if (next !== null && tile === null) return
-    // 选人与选格互斥：选了格就把人收起
+    // 换格 / 收起时把人一起收掉（选人格不反过来收格）
     if ((world.input.selectVillager ?? null) !== null) {
       world.input.selectVillager = null
       shownVillagerSignature = null
@@ -532,13 +532,6 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const next = id === current ? null : id
     if (next === current) return
     world.input.selectVillager = next
-    // 选人与选格互斥：先把格收起（场景里两者互清，收格必须在上人之前）
-    if (selected !== null) {
-      selected = null
-      shownSignature = null
-      scene?.setSelected(null)
-      emit({ type: 'tile-selected', tile: null, changed: true })
-    }
     const villager = world.view().selectedVillager
     shownVillagerSignature = villagerSignature(villager)
     scene?.setSelectedVillager(next)

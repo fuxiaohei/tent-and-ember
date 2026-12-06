@@ -1,7 +1,7 @@
 /**
- * 村民名片：与地块卡同槽位同样式 —— 头像 + 名字一行，
- * 下面「住处 / 工作」键左值右两行，右侧建筑名可点、点了选中那一格。
- * 选人与选格互斥（状态归 `HomeView`），再点同一个人 / Esc 收起。
+ * 人物卡：头像 + 名字一行，下面「住处 / 工作」键左值右两行，右侧建筑名可点、点了选中那一格。
+ * `VillagerInfo` 是通用块（地块卡里就地展开也用它），`VillagerCard` 套一层卡片壳独立摆。
+ * 选人状态归 `HomeView`，再点同一个人 / Esc 收起。
  */
 import { Show } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -9,16 +9,16 @@ import type { SelectedVillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { VillagerAvatar } from './VillagerAvatar'
 
-export interface VillagerCardProps {
-  /** 名片读数 */
+export interface VillagerInfoProps {
+  /** 人物读数 */
   readonly villager: SelectedVillagerView
-  /** 点右侧的建筑名：选中那一格（名片随之收起） */
+  /** 点右侧的建筑名：选中那一格 */
   readonly onSelect: (coord: TileCoord) => void
 }
 
-export function VillagerCard(props: VillagerCardProps) {
+export function VillagerInfo(props: VillagerInfoProps) {
   return (
-    <div class="home_tile home_villager" role="status">
+    <>
       <div class="home_villager-head">
         <VillagerAvatar seed={props.villager.seed} size={48} />
         <span class="home_villager-name">{props.villager.name}</span>
@@ -50,6 +50,14 @@ export function VillagerCard(props: VillagerCardProps) {
           )}
         </Show>
       </div>
+    </>
+  )
+}
+
+export function VillagerCard(props: VillagerInfoProps) {
+  return (
+    <div class="home_tile home_villager" role="status">
+      <VillagerInfo villager={props.villager} onSelect={props.onSelect} />
     </div>
   )
 }

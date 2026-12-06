@@ -1028,6 +1028,8 @@ export function HomeView(props: HomeViewProps) {
               residents={residents()}
               workers={workers()}
               onPickVillager={(id) => driver?.selectVillager(id)}
+              onShowTile={(coord) => driver?.select(coord)}
+              focus={villager()}
               job={info().job}
               gathering={info().gathering}
               inventory={info().inventory}
@@ -1054,7 +1056,8 @@ export function HomeView(props: HomeViewProps) {
             />
           )}
         </Show>
-        <Show when={villager()}>
+        {/* 选中的人：地块卡开着就地展开（focus 交进去），没开格子才独立出一张卡 */}
+        <Show when={tile() === null ? villager() : null}>
           {(person) => (
             <VillagerCard
               villager={person()}

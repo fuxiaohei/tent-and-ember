@@ -12,6 +12,7 @@ import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { SelectedVillagerView } from '@src/game/driver'
 import {
   formatResource,
   type ResourceKind,
@@ -22,6 +23,7 @@ import { IconAlert, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { CropSelect } from './CropSelect'
 import { VillagerAvatar } from './VillagerAvatar'
+import { VillagerInfo } from './VillagerCard'
 
 /** 一项资源：图标 + 数值，名字进 tooltip 与读屏名；带 cap 的显示 `当前/上限` */
 function ResourceItem(props: {
@@ -79,8 +81,12 @@ interface TileInfoProps {
   readonly residents: readonly Villager[]
   /** 在这一格上工的人：名字可以点，选中那个人 */
   readonly workers: readonly Villager[]
-  /** 点名字选中那个人 */
+  /** 点名字选中那个人（再点收起） */
   readonly onPickVillager: (id: number) => void
+  /** 点人物块里的建筑名：选中那一格 */
+  readonly onShowTile: (coord: TileCoord) => void
+  /** 高亮中的那个人：人物块在他被点的那组名单下面展开；`null` = 没选人 */
+  readonly focus: SelectedVillagerView | null
   /** 这一格工地的岗位：没有岗位要求的建筑不带 */
   readonly job?: { readonly required: number; readonly assigned: number }
   /** 这一格是生产场正在采的目标格：值是采的资源，那一项才带下降符号 */
@@ -253,13 +259,14 @@ export function TileInfoCard(props: TileInfoProps) {
         {(job) => (
           <div class="home_tile-block">
             <span class="home_tile-key">{strings.tile.workers}</span>
-            {/* 工人名字能点，选中那个人；缺员补一句红字 */}
+            {/* 工人名字能点：点了高亮那个人、下面展开人物块；缺员补一句红字 */}
             <div class="home_tile-people">
               <For each={props.workers}>
                 {(villager) => (
                   <button
                     type="button"
                     class="home_tile-person"
+                    classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
                     aria-label={villager.name}
                     onClick={() => props.onPickVillager(villager.id)}
                   >
@@ -276,6 +283,13 @@ export function TileInfoCard(props: TileInfoProps) {
                 </span>
               </Show>
             </div>
+            <Show when={props.focus}>
+              {(person) => (
+                <div class="home_villager-panel">
+                  <VillagerInfo villager={person()} onSelect={props.onShowTile} />
+                </div>
+              )}
+            </Show>
           </div>
         )}
       </Show>
@@ -414,6 +428,7 @@ export function TileInfoCard(props: TileInfoProps) {
                 <button
                   type="button"
                   class="home_tile-person"
+                  classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
                   aria-label={villager.name}
                   onClick={() => props.onPickVillager(villager.id)}
                 >
@@ -423,6 +438,13 @@ export function TileInfoCard(props: TileInfoProps) {
               )}
             </For>
           </div>
+          <Show when={props.focus}>
+            {(person) => (
+              <div class="home_villager-panel">
+                <VillagerInfo villager={person()} onSelect={props.onShowTile} />
+              </div>
+            )}
+          </Show>
         </div>
       </Show>
       <Show when={props.element}>

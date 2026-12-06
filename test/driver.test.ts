@@ -592,18 +592,16 @@ describe('游戏驱动层', () => {
     })
   })
 
-  it('选人与选格互斥：场景里两者互清，最后一次设置决定光环归属（收格必须在上人之前）', async () => {
-    // 假场景按契约互清：`setSelected` 清人、`setSelectedVillager` 清格
+  it('选人不收格、选格收人：格圈与人圈各自独立', async () => {
+    // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈
     const ring: { tile: unknown; villager: number | null } = { tile: null, villager: null }
     const noop = (): void => {}
     const scene = {
       setSelected(coord: TileCoord | null) {
         ring.tile = coord
-        ring.villager = null
       },
       setSelectedVillager(id: number | null) {
         ring.villager = id
-        ring.tile = null
       },
       setMode: noop,
       setWeather: noop,
@@ -629,15 +627,23 @@ describe('游戏驱动层', () => {
     })
     driver.mount({} as HTMLElement)
     await new Promise((resolve) => setTimeout(resolve, 0))
-    const inside = driver.view().grid.cells.find((cell) => driver.view().tiles.get(cell)?.inside)
-    expect(inside).toBeDefined()
+    const [a, b] = driver
+      .view()
+      .grid.cells.filter((cell) => driver.view().tiles.get(cell)?.inside)
+    expect(a).toBeDefined()
+    expect(b).toBeDefined()
 
-    driver.select(inside!)
-    expect(ring).toMatchObject({ villager: null })
+    driver.select(a!)
     driver.selectVillager(2)
-    expect(ring).toMatchObject({ tile: null, villager: 2 })
-    driver.select(inside!)
-    expect(ring).toMatchObject({ villager: null })
+    // 选人格不收格：格圈还在，人圈另起一圈
+    expect(ring).toMatchObject({ tile: a, villager: 2 })
+    // 同一个人再点收起，格不动
+    driver.selectVillager(2)
+    expect(ring).toMatchObject({ tile: a, villager: null })
+    // 换格把人一起收掉
+    driver.selectVillager(3)
+    driver.select(b!)
+    expect(ring).toMatchObject({ tile: b, villager: null })
     driver.dispose()
     vi.unstubAllGlobals()
   })

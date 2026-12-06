@@ -149,7 +149,7 @@ export interface HexGridScene {
   setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
-  /** 选中小人：描边圈摆到他脚底、逐帧跟着走；`null` 收起。与选格互斥 */
+  /** 选中小人：人圈摆到他脚底、逐帧跟着走；`null` 收起。与选中格并存 */
   setSelectedVillager(id: number | null): void
   /** 切季节：地面与树冠按当季重算顶点色 */
   setSeason(season: SeasonKind): void
@@ -308,7 +308,7 @@ export async function createHexGridScene(
   const innerLines = addLines(segments.inner, innerMaterial)
   const boundaryLines = addLines(segments.boundary, boundaryMaterial)
 
-  // 选中格：只描边不铺底色；几何体在原点建一份，换格只挪 position
+  // 选中格 / 选中人各一圈描边：只描边不铺底色；几何体在原点建一份，跟着谁就挪到谁脚下
   const selectedMaterial = new MeshBasicMaterial({ color: SELECTED_COLOR, side: DoubleSide })
   const selectedRing = new Mesh(
     ringGeometry(SELECTED_BAND_PX, SELECTED_Y),
@@ -316,9 +316,15 @@ export async function createHexGridScene(
   )
   selectedRing.visible = false
   scene.add(selectedRing)
+  const villagerRing = new Mesh(
+    ringGeometry(SELECTED_BAND_PX, SELECTED_Y),
+    selectedMaterial,
+  )
+  villagerRing.visible = false
+  scene.add(villagerRing)
   /** 选中格：覆盖范围跟着它走 */
   let selectedCoord: TileCoord | null = null
-  /** 选中的人：光环跟着他走；与选中格互斥 */
+  /** 选中的人：人圈跟着他走；与选中格并存 */
   let selectedVillagerId: number | null = null
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各一个 draw call ——
@@ -521,6 +527,8 @@ export async function createHexGridScene(
     const geometry = ringGeometry(SELECTED_BAND_PX, SELECTED_Y)
     selectedRing.geometry.dispose()
     selectedRing.geometry = geometry
+    villagerRing.geometry.dispose()
+    villagerRing.geometry = ringGeometry(SELECTED_BAND_PX, SELECTED_Y)
   }
 
   /** 选中格描边挪到这一格；`null` 收起 */
@@ -535,16 +543,16 @@ export async function createHexGridScene(
     selectedRing.visible = true
   }
 
-  /** 光环挪到选中的人脚底；人不在场先收起 */
+  /** 人圈挪到选中的人脚底；人不在场先收起 */
   const followSelectedVillager = (): void => {
     if (selectedVillagerId === null) return
     const point = villagerPointsOf().find((each) => each.id === selectedVillagerId)
     if (point === undefined || !point.visible) {
-      selectedRing.visible = false
+      villagerRing.visible = false
       return
     }
-    selectedRing.position.set(point.x, 0, point.z)
-    selectedRing.visible = true
+    villagerRing.position.set(point.x, 0, point.z)
+    villagerRing.visible = true
   }
 
   const resize = (): void => {
@@ -727,16 +735,14 @@ export async function createHexGridScene(
       mode = next
     },
     setSelected(coord: TileCoord | null): void {
-      selectedVillagerId = null
       placeSelected(coord)
       refreshCoverage()
       render()
     },
     setSelectedVillager(id: number | null): void {
       selectedVillagerId = id
-      placeSelected(null)
+      if (id === null) villagerRing.visible = false
       followSelectedVillager()
-      refreshCoverage()
       render()
     },
     anchorOf(coord: TileCoord): { x: number; y: number } {
@@ -870,6 +876,7 @@ export async function createHexGridScene(
       disposePlacement()
       for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
       selectedRing.geometry.dispose()
+      villagerRing.geometry.dispose()
       innerMaterial.dispose()
       boundaryMaterial.dispose()
       selectedMaterial.dispose()
