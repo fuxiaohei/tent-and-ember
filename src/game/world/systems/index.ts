@@ -23,6 +23,7 @@ import {
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
 import { consumeResources, setMealPlan } from '@src/game/world/systems/consumption'
 import { confirmFestival, holdFestival } from '@src/game/world/systems/festival'
+import { settlePetitions } from '@src/game/world/systems/petition'
 import { settleMood } from '@src/game/world/systems/mood'
 import { growPlantings } from '@src/game/world/systems/planting'
 import { buyTech, settleTax } from '@src/game/world/systems/tech'
@@ -53,6 +54,7 @@ export const gameSchedule = schedule(
   consumeResources,
   settleMood,
   holdFestival,
+  settlePetitions,
   settleTax,
   settleMilestones,
 )

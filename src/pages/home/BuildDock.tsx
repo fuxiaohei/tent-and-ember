@@ -7,10 +7,12 @@
  */
 import { For, Show, createSignal } from 'solid-js'
 import {
+  BUILD_MENU,
   buildCostOf,
   housingOf,
   isPlaceable,
   jobSlotsOf,
+  type BuildMenuTab,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import { strings } from '@src/strings'
@@ -36,26 +38,11 @@ interface BuildDockProps {
   readonly onCancel: () => void
 }
 
-/** 建造菜单里登记的建筑：营地已经建好，不在这里；素材页有样张但还不能落的也不在 */
-type MenuBuilding = Exclude<
-  PlaceableBuilding,
-  'base-camp' | 'grand-camp' | 'timber-camp'
->
-
-/** 建造菜单的分页 */
-type MenuTab = 'gathering' | 'home' | 'business'
-
-/** 各页放哪几座 */
-const MENU: Record<MenuTab, readonly MenuBuilding[]> = {
-  gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
-  home: ['warehouse', 'residence'],
-  business: ['sawmill', 'market', 'smokehouse'],
-}
-
-const TABS: readonly MenuTab[] = ['gathering', 'home', 'business']
+/** 各页放哪几座：表在 `core/construction.ts`（请愿的池子共用） */
+const TABS: readonly BuildMenuTab[] = ['gathering', 'home', 'business']
 
 export function BuildDock(props: BuildDockProps) {
-  const [tab, setTab] = createSignal<MenuTab>('gathering')
+  const [tab, setTab] = createSignal<BuildMenuTab>('gathering')
   /** 建造卡上的营地图标：与建造菜单同一份表 */
   const BaseCamp = BUILDING_MARKS['base-camp']
   const pick = (building: PlaceableBuilding): void => {
@@ -78,7 +65,7 @@ export function BuildDock(props: BuildDockProps) {
                   id="build-panel"
                   aria-labelledby={`build-tab-${tab()}`}
                 >
-                  <For each={MENU[tab()]}>
+                  <For each={BUILD_MENU[tab()]}>
                     {(id, index) => {
                       const Mark = BUILDING_MARKS[id]
                       return (

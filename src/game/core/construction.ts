@@ -88,6 +88,28 @@ export function isUniqueBuilding(building: BuildingId): boolean {
   return building === 'base-camp' || building === 'grand-camp' || building === 'market'
 }
 
+/** 建造菜单里的建筑：营地与升级来的 timber camp 不在菜单里 */
+export type BuildMenuItem = Exclude<
+  PlaceableBuilding,
+  'base-camp' | 'grand-camp' | 'timber-camp'
+>
+
+/** 建造菜单的分页：业务页 AGE II 起才有（BuildDock 与请愿的池子共用这一份表） */
+export type BuildMenuTab = 'gathering' | 'home' | 'business'
+
+export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
+  gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
+  home: ['warehouse', 'residence'],
+  business: ['sawmill', 'market', 'smokehouse'],
+}
+
+/** 当前纪元能落的建筑清单：AGE II 起多一页业务建筑 */
+export function buildMenuOf(age: number): readonly BuildMenuItem[] {
+  const tabs: readonly BuildMenuTab[] =
+    age >= 2 ? ['gathering', 'home', 'business'] : ['gathering', 'home']
+  return tabs.flatMap((tab) => BUILD_MENU[tab])
+}
+
 /** 升级不换号：伐木场升成 timber camp 还是同一系 */
 function serialFamily(building: BuildingId): BuildingId {
   return isLumberBuilding(building) ? 'lumber-camp' : building

@@ -63,6 +63,13 @@
 | `FESTIVAL_MOOD_MISSED` | `-10` |
 | `FESTIVAL_XP` | `4` |
 | `FESTIVAL_MARKET_RATE` | `1.5` |
+| `PETITION_HOUR` | `9` |
+| `PETITION_FIRST_GAME_SECONDS` | `86400` |
+| `PETITION_GAP_GAME_SECONDS` | `518400` |
+| `PETITION_LIFE_GAME_SECONDS` | `259200` |
+| `PETITION_XP` | `6` |
+| `PETITION_MOOD` | `5` |
+| `PETITION_FAIL_MOOD` | `-10` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
@@ -198,6 +205,7 @@
 | --- | --- |
 | `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","lumber-camp","timber-camp","sawmill","quarry","fishery","warehouse","market","smokehouse","plantation","residence"]` |
 | `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","fishery","plantation","sawmill","smokehouse"]` |
+| `BUILD_MENU` | `{"gathering":["lumber-camp","quarry","fishery","plantation"],"home":["warehouse","residence"],"business":["sawmill","market","smokehouse"]}` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |
 

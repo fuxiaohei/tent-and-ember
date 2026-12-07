@@ -10,6 +10,7 @@ import { traitOf } from '@src/game/core/villagers'
 import type { SelectedVillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { buildingValue } from '@src/strings/format'
+import { wishText } from '@src/pages/home/petitionText'
 import { VillagerAvatar } from './VillagerAvatar'
 
 export interface VillagerInfoProps {
@@ -42,6 +43,14 @@ export function VillagerInfo(props: VillagerInfoProps) {
         <span class="home_tile-value">{strings.traits.name[trait()]}</span>
       </div>
       <span class="home_villager-blurb">{strings.traits.blurb[trait()]}</span>
+      <Show when={props.villager.wish}>
+        {(wish) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.petition.label}</span>
+            <span class="home_tile-value">{wishText(wish())}</span>
+          </div>
+        )}
+      </Show>
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.villager.livesAt}</span>
         <button

@@ -3,16 +3,20 @@
  * 整条是一颗按钮，点开正下方的镇志面板（与底部面板互斥，Esc 收起）。
  */
 import { Show } from 'solid-js'
-import type { ChronicleView, GoalView } from '@src/game/driver'
+import { DAY_GAME_SECONDS } from '@src/game/core/balance'
+import type { ChronicleView, GoalView, PetitionView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { signedDelta } from '@src/strings/format'
 import { ChroniclePanel } from '@src/pages/home/ChroniclePanel'
+import { wishText } from '@src/pages/home/petitionText'
 
 interface GoalBarProps {
   readonly goal: GoalView
   /** 当前纪元：收尾句按它选 */
   readonly age: number
   readonly chronicle: ChronicleView
+  /** 这条愿望（还在等的那条）：第二行按它写 */
+  readonly petition: PetitionView | null
   readonly open: boolean
   readonly onOpen: (open: boolean) => void
 }
@@ -44,13 +48,33 @@ export function GoalBar(props: GoalBarProps) {
     return xp === null ? null : signedDelta(xp)
   }
 
+  /** 愿望第二行：只写还在等的那条 */
+  const activeWish = (): PetitionView | null => {
+    const info = props.petition
+    return info !== null && info.result === null ? info : null
+  }
+
+  /** 愿望行的文案；没有愿望是 `null` */
+  const wishLine = (): string | null => {
+    const info = activeWish()
+    return info === null
+      ? null
+      : strings.petition.want(
+          info.name,
+          wishText(info),
+          strings.petition.left(Math.ceil(info.left / DAY_GAME_SECONDS)),
+        )
+  }
+
   return (
     <div class="home_goal">
       <button
         type="button"
         class="home_goal-btn"
         aria-expanded={props.open}
-        aria-label={strings.goals.aria(text(), progressText(), xpOf())}
+        aria-label={`${strings.goals.aria(text(), progressText(), xpOf())}${
+          wishLine() === null ? '' : ` · ${wishLine()}`
+        }`}
         onClick={() => props.onOpen(!props.open)}
       >
         <span class="home_goal-label">{strings.goals.label}</span>
@@ -60,6 +84,9 @@ export function GoalBar(props: GoalBarProps) {
         </Show>
         <Show when={xpText() !== null}>
           <span class="home_goal-xp">{xpText()}</span>
+        </Show>
+        <Show when={activeWish() !== null}>
+          <span class="home_goal-petition">{wishLine()}</span>
         </Show>
       </button>
       <Show when={props.open}>

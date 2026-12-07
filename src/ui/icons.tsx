@@ -405,6 +405,20 @@ export function IconPauseMark(props: IconProps) {
   )
 }
 
+/** 愿望标记：金圆白星，气泡状态标同款 */
+export function IconWish(props: IconProps) {
+  const size = (): number => props.size ?? 16
+  return (
+    <svg viewBox="0 0 24 24" width={size()} height={size()} aria-hidden="true">
+      <circle cx="12" cy="12" r="9.6" fill="#e0a83a" />
+      <path
+        d="M12 6.6l1.7 3.5 3.9.6-2.8 2.7.7 3.8-3.5-1.8-3.5 1.8.7-3.8-2.8-2.7 3.9-.6z"
+        fill="#ffffff"
+      />
+    </svg>
+  )
+}
+
 /** 地基：一根高桩、一根矮桩，中间拉着一条放线 */
 export function IconStake(props: IconProps) {
   return (

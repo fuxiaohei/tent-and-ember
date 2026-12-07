@@ -24,6 +24,7 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { ResourceStock, TrendStates } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
+import type { Petition } from '@src/game/core/petition'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
 export const Grid = Resource<MapShape>()('Game/Grid')
@@ -144,6 +145,18 @@ export interface FestivalState {
 
 export const Festival = Resource<FestivalState>()('Game/Festival')
 
+/** 请愿：当前这条愿望、下一条的提出时刻、最近了结的一条；入档 */
+export interface PetitionState {
+  /** 还在等结果的这条；`null` = 没有愿望 */
+  readonly current: Petition | null
+  /** 下一条到点提出的游戏秒；`null` = 还没定节点（营地没建成） */
+  readonly nextAt: number | null
+  /** 最近了结的那条与结果；`null` = 还没有了结过 */
+  readonly last: { readonly petition: Petition; readonly result: 'done' | 'fall' } | null
+}
+
+export const Petitions = Resource<PetitionState>()('Game/Petition')
+
 /** 一拍里一个村民的缺额：对到村民 id */
 export interface MoodMiss {
   readonly id: number
@@ -210,6 +223,8 @@ export interface ChronicleState {
   readonly incidentAt: number | null
   /** 办成的节庆场次 */
   readonly festivals: number
+  /** 实现了的愿望条数 */
+  readonly petitions: number
 }
 
 export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')

@@ -213,6 +213,7 @@ button {
 
 .home_goal-btn {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 40px;
@@ -270,6 +271,16 @@ button {
   font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 愿望第二行：占满一行，左对齐 */
+.home_goal-petition {
+  flex-basis: 100%;
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: left;
   white-space: nowrap;
 }
 

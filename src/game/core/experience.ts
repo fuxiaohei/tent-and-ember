@@ -47,7 +47,7 @@ export interface ExperienceView {
   readonly notices: readonly ExperienceNotice[]
 }
 
-/** 变动的原因：七类各一句 toast 文案，里程碑那条带目标名 */
+/** 变动的原因：各一句 toast 文案，里程碑那条带目标名 */
 export type ExperienceReason =
   | 'camp'
   | 'daily'
@@ -57,6 +57,7 @@ export type ExperienceReason =
   | 'tech'
   | 'milestone'
   | 'festival'
+  | 'petition'
 
 /** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑的带是哪一条 */
 export interface ExperienceChange {

@@ -28,6 +28,7 @@ describe('名片读数', () => {
       mood: 60,
       home: { coord: at(3, 4), building: 'base-camp' },
       workplace: { coord: at(7, 8), building: 'lumber-camp', serial: 1 },
+      wish: null,
     })
   })
 

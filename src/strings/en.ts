@@ -24,6 +24,7 @@ import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { IconGroupId } from '@src/ui/iconCatalog'
 import type { ResourceKind } from '@src/game/core/resources'
 import type { FestivalId } from '@src/game/core/gameTime'
+import type { PetitionKind } from '@src/game/core/petition'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import {
@@ -273,6 +274,7 @@ export const en = {
       market: (delta: number) => `Experience ${signedDelta(delta)} — market built`,
       tech: (delta: number) => `Experience ${signedDelta(delta)} — technology unlocked`,
       festival: (delta: number) => `Experience ${signedDelta(delta)} — festival`,
+      petition: (delta: number) => `Experience ${signedDelta(delta)} — wish granted`,
     } satisfies Record<Exclude<ExperienceReason, 'milestone'>, (delta: number) => string>,
   },
 
@@ -300,6 +302,31 @@ export const en = {
     short: (list: string) => `Missing: ${list}`,
     /** 赶集日的加价标 */
     market: 'Market day ×1.5',
+  },
+
+  /** 请愿 */
+  petition: {
+    /** 目标条第二行，如 "Cora wants: a smokehouse · 2 days left" */
+    want: (name: string, wish: string, left: string) => `${name} wants: ${wish} · ${left} left`,
+    /** 四种愿望的短文案：`building` 那条直接用建筑名 */
+    wish: (kind: PetitionKind, building: string) =>
+      kind === 'building'
+        ? building
+        : kind === 'smoked-fish'
+          ? 'smoked fish on the menu'
+          : kind === 'festival'
+            ? 'a proper festival'
+            : 'a corn field',
+    /** 还剩多久，如 "2 days" */
+    left: (days: number) => `${days} day${days === 1 ? '' : 's'}`,
+    /** 名片「想要」一行 */
+    label: 'Wants',
+    /** 三条 toast：提出 / 实现 / 落空 */
+    raised: (name: string, wish: string) => `${name} wants: ${wish}`,
+    done: (name: string) => `${name}'s wish came true`,
+    fall: (name: string) => `${name}'s wish went unfulfilled`,
+    /** 愿望小泡的读屏名 */
+    bubbleAria: 'A wish',
   },
 
   /** 时间栏下面的目标条与它展开的镇志面板 */

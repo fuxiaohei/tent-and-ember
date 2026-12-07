@@ -185,6 +185,7 @@ export const zhCN = {
       market: (delta: number) => `经验 ${signedDelta(delta)}：市场建成`,
       tech: (delta: number) => `经验 ${signedDelta(delta)}：解锁科技`,
       festival: (delta: number) => `经验 ${signedDelta(delta)}：节庆`,
+      petition: (delta: number) => `经验 ${signedDelta(delta)}：实现愿望`,
     },
   },
 
@@ -210,6 +211,30 @@ export const zhCN = {
     /** 资源不够：按钮灰掉，下面红字差额；`list` 是缺额串 */
     short: (list: string) => `缺 ${list}`,
     market: '赶集 ×1.5',
+  },
+
+  petition: {
+    /** 目标条第二行，如「Cora 想要：燻鱼坊 · 还剩 2 天」 */
+    want: (name: string, wish: string, left: string) => `${name} 想要：${wish} · 还剩 ${left}`,
+    /** 四种愿望的短文案：`building` 那条直接用建筑名 */
+    wish: (kind, building) =>
+      kind === 'building'
+        ? building
+        : kind === 'smoked-fish'
+          ? '想吃顿熏鱼'
+          : kind === 'festival'
+            ? '想好好办场节'
+            : '想改种玉米',
+    /** 还剩多久，如「2 天」 */
+    left: (days: number) => `${days} 天`,
+    /** 名片「想要」一行 */
+    label: '想要',
+    /** 三条 toast：提出 / 实现 / 落空 */
+    raised: (name: string, wish: string) => `${name} 想要：${wish}`,
+    done: (name: string) => `${name} 的愿望实现了`,
+    fall: (name: string) => `${name} 的愿望落空了`,
+    /** 愿望小泡的读屏名 */
+    bubbleAria: '愿望',
   },
 
   goals: {

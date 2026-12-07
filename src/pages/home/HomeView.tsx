@@ -51,6 +51,7 @@ import {
 } from '@src/game/core/season'
 import type { Villager } from '@src/game/core/villagers'
 import type { GameSave } from '@src/game/core/save'
+import { wishText } from '@src/pages/home/petitionText'
 import { readSave, writeSave } from '@src/game/saveStore'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import {
@@ -60,6 +61,7 @@ import {
   type GameDriver,
   type GameEvent,
   type GoalView,
+  type PetitionView,
   type SceneStats,
   type SelectedVillagerView,
   type StoreView,
@@ -99,7 +101,7 @@ import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
-import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople } from '@src/ui/icons'
+import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople, IconWish } from '@src/ui/icons'
 import { moodBandOf } from '@src/game/core/mood'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
@@ -139,7 +141,7 @@ type HeadMarker = {
   readonly x: number
   readonly y: number
 } & (
-  | { readonly kind: 'full' | 'paused' | 'trade' | 'leaving' }
+  | { readonly kind: 'full' | 'paused' | 'trade' | 'leaving' | 'wish' }
   /** 采空：缺的是哪种资源，决定图标与读屏名 */
   | { readonly kind: 'depleted'; readonly resource: ResourceKind }
 )
@@ -149,6 +151,7 @@ function headMarkerIcon(marker: HeadMarker): JSX.Element {
   if (marker.kind === 'trade') return <IconCoin size={15} />
   if (marker.kind === 'paused') return <IconPauseMark size={15} />
   if (marker.kind === 'leaving') return <IconArrowLeft size={15} />
+  if (marker.kind === 'wish') return <IconWish size={15} />
   if (marker.kind === 'depleted') return <ResourceIcon kind={marker.resource} size={14} />
   return <IconAlert size={15} />
 }
@@ -158,6 +161,7 @@ function headMarkerAria(marker: HeadMarker): string {
   if (marker.kind === 'trade') return strings.trade.aria
   if (marker.kind === 'paused') return strings.build.pausedAria
   if (marker.kind === 'leaving') return strings.mood.leavingAria
+  if (marker.kind === 'wish') return strings.petition.bubbleAria
   if (marker.kind === 'depleted') return strings.harvest.depletedAria
   return strings.harvest.fullAria
 }
@@ -313,6 +317,8 @@ export function HomeView(props: HomeViewProps) {
     holding: false,
   })
   const [marketDay, setMarketDay] = createSignal(false)
+  /** 这条愿望（还在等 / 刚了结）：目标条第二行、小泡与 toast 都按它 */
+  const [petition, setPetition] = createSignal<PetitionView | null>(null)
   const [trends, setTrends] = createSignal<TrendStates>(FLAT_TRENDS)
   let bubbleId = 0
   let bubbleTimer = 0
@@ -427,6 +433,11 @@ export function HomeView(props: HomeViewProps) {
   let shownFestivalAt: number | null = null
   let shownFestivalResult: number | null = null
 
+  /** 愿望 toast：提出与了结各弹一次；载入时已经在档的不补弹 */
+  let shownPetitionAt: number | null = null
+  let shownPetitionResult: number | null = null
+  let petitionSignature = ''
+
   const syncFestival = (view: WorldView): void => {
     const info = view.festival
     if (info.result !== null && shownFestivalResult !== info.at) {
@@ -453,6 +464,36 @@ export function HomeView(props: HomeViewProps) {
     ) {
       shownFestivalAt = info.at
       showToast(strings.festival.tomorrow(strings.festival.name[info.id]))
+    }
+  }
+
+  /** 愿望：目标条第二行跟着刷新，提出 / 落空 / 实现各报一条 toast */
+  const syncPetition = (view: WorldView): void => {
+    const info = view.petition
+    // 剩余天数也进签名：跨天才换一次读数，不每帧重绘
+    const signature =
+      info === null
+        ? ''
+        : `${info.raisedAt}:${info.result ?? ''}:${Math.ceil(info.left / DAY_GAME_SECONDS)}`
+    if (signature !== petitionSignature) {
+      petitionSignature = signature
+      setPetition(info)
+    }
+    if (info === null) return
+    if (info.result === null) {
+      if (info.raisedAt !== shownPetitionAt) {
+        shownPetitionAt = info.raisedAt
+        showToast(strings.petition.raised(info.name, wishText(info)))
+      }
+      return
+    }
+    if (info.raisedAt !== shownPetitionResult) {
+      shownPetitionResult = info.raisedAt
+      showToast(
+        info.result === 'done'
+          ? strings.petition.done(info.name)
+          : strings.petition.fall(info.name),
+      )
     }
   }
 
@@ -700,6 +741,23 @@ export function HomeView(props: HomeViewProps) {
           y: at?.y ?? was?.y ?? 0,
         }
       }),
+      // 愿望小泡：提的人住处一枚（了结就收）
+      ...(() => {
+        const info = view.petition
+        if (info === null || info.result !== null) return []
+        const wisher = view.villagers.find((villager) => villager.id === info.villagerId)
+        if (wisher === undefined) return []
+        const at = driver?.anchorOf(wisher.home)
+        const was = wasByKey.get(keyOf(wisher.home))
+        return [
+          {
+            coord: wisher.home,
+            kind: 'wish' as const,
+            x: at?.x ?? was?.x ?? 0,
+            y: at?.y ?? was?.y ?? 0,
+          },
+        ]
+      })(),
     ]
     const headsSame =
       nextHeads.length === wasHeads.length &&
@@ -788,6 +846,7 @@ export function HomeView(props: HomeViewProps) {
   const handleFrame = (view: WorldView): void => {
     syncTime(view)
     syncFestival(view)
+    syncPetition(view)
     audio?.setFestival(view.festival.holding)
     syncStorage(view)
     syncPopulation(view)
@@ -828,6 +887,14 @@ export function HomeView(props: HomeViewProps) {
     setChronicle(initial.chronicle)
     setMealChoices(initial.mealChoices)
     setTown(initial.town)
+    setPetition(initial.petition)
+    // 载入时已经在档的愿望 / 了结：只记不弹
+    shownPetitionAt = initial.petition?.raisedAt ?? null
+    shownPetitionResult = initial.petition?.result !== null ? shownPetitionAt : null
+    petitionSignature =
+      initial.petition === null
+        ? ''
+        : `${initial.petition.raisedAt}:${initial.petition.result ?? ''}:${Math.ceil(initial.petition.left / DAY_GAME_SECONDS)}`
     audio = createAudioEngine({
       seed: entrySave?.seed ?? props.seed,
       musicEnabled: musicOn(),
@@ -1031,6 +1098,7 @@ export function HomeView(props: HomeViewProps) {
             goal={goal()}
             age={experience().age}
             chronicle={chronicle()}
+            petition={petition()}
             open={openDock() === 'chronicle'}
             onOpen={(open) => {
               if (open) cancelPlacing()

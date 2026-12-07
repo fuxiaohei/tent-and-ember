@@ -124,6 +124,7 @@ import {
   type HomeSpots,
   type Villager,
 } from '@src/game/core/villagers'
+import type { Petition, PetitionWish } from '@src/game/core/petition'
 import {
   Carts,
   Caravan,
@@ -138,6 +139,7 @@ import {
   HostInput,
   MealPlan,
   MoodQueue,
+  Petitions,
   Plantations,
   Plantings,
   Props,
@@ -155,6 +157,7 @@ import {
   type ConsumptionState,
   type FestivalState,
   type HostInputState,
+  type PetitionState,
   type StoreState,
   type TechState,
 } from '@src/game/world/schema'
@@ -172,10 +175,14 @@ const EMPTY_CHRONICLE: ChronicleState = {
   trades: 0,
   incidentAt: null,
   festivals: 0,
+  petitions: 0,
 }
 
 /** 没有节庆记录：旧档没确认过、没办过 */
 const EMPTY_FESTIVAL: FestivalState = { confirmedFor: null, lastFestivalAt: null, lastResult: null }
+
+/** 没有请愿：旧档没愿望、没定节点、没了结过 */
+const EMPTY_PETITION: PetitionState = { current: null, nextAt: null, last: null }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -357,6 +364,8 @@ export interface SelectedVillagerView {
     readonly building: BuildingId
     readonly serial?: number
   } | null
+  /** 这个人提的愿望（还在等的那条）；没提是 `null` */
+  readonly wish: PetitionWish | null
 }
 
 /**
@@ -367,12 +376,15 @@ export function selectedVillagerOf(
   villagers: readonly Villager[],
   sites: readonly { readonly coord: TileCoord; readonly building: BuildingId }[],
   id: number | null,
+  petition: Petition | null = null,
 ): SelectedVillagerView | null {
   if (id === null) return null
   const villager = villagers.find((each) => each.id === id)
   if (villager === undefined) return null
   const home = sites.find((site) => sameCoord(site.coord, villager.home))
   if (home === undefined) return null
+  /** 愿望是他提的才带上 */
+  const wish = petition !== null && petition.villagerId === villager.id ? petition : null
   /** 建筑读数：坐标、建筑与编号（唯一建筑不带） */
   const refOf = (
     coord: TileCoord,
@@ -389,6 +401,7 @@ export function selectedVillagerOf(
       mood: villager.mood,
       home: refOf(villager.home, home.building),
       workplace: null,
+      wish,
     }
   }
   const work = sites.find((site) => sameCoord(site.coord, villager.workplace))
@@ -400,6 +413,7 @@ export function selectedVillagerOf(
     mood: villager.mood,
     home: refOf(villager.home, home.building),
     workplace: refOf(villager.workplace, work.building),
+    wish,
   }
 }
 
@@ -414,6 +428,19 @@ export interface FestivalView {
   readonly result: 'grand' | 'missed' | null
   /** 现在是不是在席（节日 18:00~00:00，且确认过） */
   readonly holding: boolean
+}
+
+/** 请愿读数：这条愿望的人、想要什么、到什么时候为止 */
+export interface PetitionView extends PetitionWish {
+  readonly villagerId: number
+  /** 提的人的名字；人不在了是空串 */
+  readonly name: string
+  readonly raisedAt: number
+  readonly dueAt: number
+  /** 还剩多少游戏秒到期 */
+  readonly left: number
+  /** `null` = 还在等；`done` / `fall` = 已了结（显示收起） */
+  readonly result: 'done' | 'fall' | null
 }
 
 export interface WorldView {
@@ -466,6 +493,8 @@ export interface WorldView {
   /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
   readonly goal: GoalView
   readonly festival: FestivalView
+  /** 当前 / 最近这条愿望：没有愿望且没有了结过是 `null` */
+  readonly petition: PetitionView | null
   /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
   readonly chronicle: ChronicleView
   /** 选中那个人的名片读数：没选中 / 人不在了是 `null` */
@@ -676,6 +705,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               lastResult: saved.festival.lastResult ?? null,
             },
       ],
+      // 请愿是后加的：旧档没这一项，按没愿望、没定节点读
+      [
+        Petitions,
+        saved?.petition === undefined ? EMPTY_PETITION : { ...EMPTY_PETITION, ...saved.petition },
+      ],
     ],
     services: [[HostInput, input]],
   })
@@ -785,6 +819,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     caravanTrip: required(Caravan),
     villagers: required(Villagers),
     festival: required(Festival),
+    petition: required(Petitions),
   })
 
   return {
@@ -810,6 +845,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const experience = required(Experience)
       const chronicleState = required(Chronicle)
       const festivalState = required(Festival)
+      const petitionState = required(Petitions)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const plantingState = required(Plantings)
@@ -840,6 +876,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         post,
         caravanState,
         chronicleState,
+        petitionState,
         input.selectVillager ?? null,
       ]
       if (
@@ -1074,6 +1111,20 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           result: festivalResult,
           holding: festivalHolding,
         },
+        petition: (() => {
+          const wish = petitionState.current ?? petitionState.last?.petition ?? null
+          if (wish === null) return null
+          return {
+            kind: wish.kind,
+            ...(wish.building === undefined ? {} : { building: wish.building }),
+            villagerId: wish.villagerId,
+            name: villagers.find((each) => each.id === wish.villagerId)?.name ?? '',
+            raisedAt: wish.raisedAt,
+            dueAt: wish.dueAt,
+            left: Math.max(wish.dueAt - time.seconds, 0),
+            result: petitionState.current === null ? (petitionState.last?.result ?? null) : null,
+          }
+        })(),
         meal: consumption.last,
         mealChoices: mealPlan.choices,
         town: {
@@ -1088,7 +1139,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         ),
         goal,
         chronicle: chronicleView,
-        selectedVillager: selectedVillagerOf(villagers, sites, input.selectVillager ?? null),
+        selectedVillager: selectedVillagerOf(
+          villagers,
+          sites,
+          input.selectVillager ?? null,
+          petitionState.current,
+        ),
         campUpgrade: campUpgradeBlock(
           tiles,
           sites,

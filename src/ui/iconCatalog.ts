@@ -69,6 +69,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'TrendFlat',
     'TrendUp',
     'Triangles',
+    'Wish',
     'Work',
     'X',
   ],

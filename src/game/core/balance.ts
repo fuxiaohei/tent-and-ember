@@ -299,6 +299,22 @@ export const FESTIVAL_XP = 4
 /** 赶集：商队在场的节当天，卖价 ×它（向上取整） */
 export const FESTIVAL_MARKET_RATE = 1.5
 
+// —— 请愿 ——
+
+/** 愿望的提出钟点：营地建成次日 / 了结后隔出来的那个 09:00 */
+export const PETITION_HOUR = 9
+/** 营地建成到第一条愿望的间隔 */
+export const PETITION_FIRST_GAME_SECONDS = DAY_GAME_SECONDS
+/** 了结到下一条的间隔：满它之后的第一个提出钟点提下一条 */
+export const PETITION_GAP_GAME_SECONDS = 6 * DAY_GAME_SECONDS
+/** 有效期：到点没实现就落空 */
+export const PETITION_LIFE_GAME_SECONDS = 3 * DAY_GAME_SECONDS
+/** 实现：经验 +这么多、全镇每人心情 +这么多 */
+export const PETITION_XP = 6
+export const PETITION_MOOD = 5
+/** 落空：提的那个人心情 −这么多 */
+export const PETITION_FAIL_MOOD = -10
+
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
