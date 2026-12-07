@@ -27,6 +27,7 @@ import type { TradeRequest } from '@src/game/core/trade'
 export type { TechView, TownView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
 import type { TechId } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
+import { moodBandOf } from '@src/game/core/mood'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
@@ -523,7 +524,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     emit({ type: 'tile-selected', tile, changed: true })
   }
 
-  /** 名片的变化指纹：派工 / 调岗变了工作地就要重发卡片 */
+  /** 名片的变化指纹：派工 / 调岗变了工作地、心情换档就要重发卡片 */
   const villagerSignature = (villager: SelectedVillagerView | null): string | null =>
     villager === null
       ? null
@@ -532,6 +533,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           villager.workplace?.coord.col ?? '',
           villager.workplace?.coord.row ?? '',
           villager.workplace?.building ?? '',
+          moodBandOf(villager.mood),
         ].join('|')
 
   /** 选人状态落定：两处入口共用，`keepTile` 决定收不收格 */

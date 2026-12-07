@@ -259,6 +259,24 @@ export const TRAIT_SPECS: readonly TraitSpec[] = [
 /** 对口加成：×1.25 */
 export const TRAIT_MATCH_BONUS = 1.25
 
+// —— 心情 ——
+
+/** 心情基准线：乐天走 `TRAIT_SPECS.moodBase`，这是不带特质时的兜底 */
+export const MOOD_BASE = 60
+/** 对当前工作对口，基准线再抬这么多 */
+export const MOOD_MATCH_BONUS = 10
+/** 缺额一小时扣多少：没吃到与没烧到两项各自乘比例、可以叠加 */
+export const MOOD_DROP = 6
+/** 不缺的小时向基准线走：低于基准抬这么多、高于基准扣这么多 */
+export const MOOD_RECOVER_UP = 2
+export const MOOD_RECOVER_DOWN = 1
+/** 想走线：心情不高于它就是想走档 */
+export const MOOD_LOW = 20
+/** 心情系数 = 谷底 + 心情 ÷ 跨度，封顶到天花板（0.5 ~ 1.25） */
+export const MOOD_RATE_FLOOR = 0.5
+export const MOOD_RATE_SPAN = 120
+export const MOOD_RATE_CEIL = 1.25
+
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */

@@ -16,7 +16,7 @@ import {
   totalGameSecondsOf,
 } from '@src/game/core/construction'
 import { advanceFarm, createFarm, cropChoicesOf, farmSlots } from '@src/game/core/farm'
-import { efficiencyOf } from '@src/game/core/efficiency'
+import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { recoverFish } from '@src/game/core/hex/fish'
@@ -114,7 +114,9 @@ export const growPlantations = System(
           frozen,
           site.paused,
           site.workers.length > 0,
-          efficiencyOf(site.building, site.workers, resources.villagers.get(), now),
+          efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
+            moodRateOf(villager.mood),
+          ),
         )
         if (advanced !== next[index]) {
           next = next.map((farm, at) => (at === index ? advanced : farm))
@@ -248,7 +250,9 @@ export const gatherResources = System(
         now,
         coverageRadiusOf(site.building) ?? 0,
         claimed,
-        efficiencyOf(site.building, site.workers, resources.villagers.get(), now),
+        efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
+          moodRateOf(villager.mood),
+        ),
       )
       next.push(step.harvest)
       if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
@@ -313,7 +317,9 @@ export const processTimber = System(
           work = { ...work, raw: work.raw + SAWMILL_FETCH_AMOUNT }
         }
       }
-      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now)
+      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (
+        villager,
+      ) => moodRateOf(villager.mood))
       next.push(stepTimber(work, now, rate))
     }
     const sameStates =
@@ -432,7 +438,9 @@ export const processSmokehouse = System(
                 }
         }
       }
-      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now)
+      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (
+        villager,
+      ) => moodRateOf(villager.mood))
       next.push(stepSmoke(work, now, rate))
     }
     const sameStates =

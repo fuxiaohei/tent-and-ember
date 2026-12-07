@@ -7,6 +7,7 @@
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
 import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
+import type { MoodBand } from '@src/game/core/mood'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
@@ -492,6 +493,24 @@ export const en = {
     idle: 'Idle',
     /** 特质行的键名，右侧是特质名 */
     trait: 'Trait',
+  },
+
+  /** 名片心情行与「想走」提示（「想走」只是档名描述，没有离乡行为） */
+  mood: {
+    /** 心情行的键名，右侧是档名 */
+    label: 'Mood',
+    band: {
+      cheerful: 'Cheerful',
+      steady: 'Steady',
+      low: 'Low',
+      leaving: 'Wants to leave',
+    } satisfies Record<MoodBand, string>,
+    /** 想走档在档名后跟的一句 */
+    leavingNote: 'about to leave',
+    /** 进入想走档那一帧的 toast */
+    leavingToast: (name: string) => `${name} wants to leave`,
+    /** 「想走」小泡的读屏名 */
+    leavingAria: 'A villager wants to leave',
   },
 
   /** 名片特质行：名字 + 一句说明 */

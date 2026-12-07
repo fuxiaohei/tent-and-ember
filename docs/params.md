@@ -43,6 +43,15 @@
 | `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
 | `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
 | `TRAIT_MATCH_BONUS` | `1.25` |
+| `MOOD_BASE` | `60` |
+| `MOOD_MATCH_BONUS` | `10` |
+| `MOOD_DROP` | `6` |
+| `MOOD_RECOVER_UP` | `2` |
+| `MOOD_RECOVER_DOWN` | `1` |
+| `MOOD_LOW` | `20` |
+| `MOOD_RATE_FLOOR` | `0.5` |
+| `MOOD_RATE_SPAN` | `120` |
+| `MOOD_RATE_CEIL` | `1.25` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |

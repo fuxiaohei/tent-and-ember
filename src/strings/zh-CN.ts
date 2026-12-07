@@ -356,6 +356,20 @@ export const zhCN = {
     trait: '特质',
   },
 
+  /** 名片心情行与「想走」提示（「想走」只是档名描述，没有离乡行为） */
+  mood: {
+    label: '心情',
+    band: {
+      cheerful: '开心',
+      steady: '平稳',
+      low: '低落',
+      leaving: '想走',
+    },
+    leavingNote: '想离开了',
+    leavingToast: (name: string) => `${name} 想离开了`,
+    leavingAria: '有村民想离开',
+  },
+
   /** 名片特质行：名字 + 一句说明 */
   traits: {
     name: {

@@ -173,7 +173,7 @@ describe('居民', () => {
     const plain = seeds.filter((seed) => !traitMatches(traitOf(seed), 'fishery'))
     // 0/2 不对口、1/3 对口
     const crew: Villager[] = [plain[0]!, matched[0]!, plain[1]!, matched[1]!].map(
-      (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null }),
+      (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null, mood: 60 }),
     )
     const prefer = (villager: Villager) => traitMatches(traitOf(villager.seed), 'fishery')
     expect({

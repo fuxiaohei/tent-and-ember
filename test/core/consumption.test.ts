@@ -6,11 +6,13 @@ import {
   dailyConsumptionOf,
   winterConsumptionOf,
   mealRng,
+  mealPeopleOf,
   normalizeMealChoices,
   pickMealKind,
   toggleMealChoice,
   upkeepCostOf,
   type MealKind,
+  type PersonMiss,
 } from '@src/game/core/consumption'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 
@@ -55,6 +57,38 @@ describe('人口消耗', () => {
     const first = mealRng(123, 7)
     const second = mealRng(123, 7)
     expect([first(), first(), first()]).toEqual([second(), second(), second()])
+  })
+
+  it('缺额按人头逐个记，合计恒等于 tally 的 unfed / cold；第几个人是哪个村民是同餐同结果的全排列', () => {
+    const sum = (people: readonly PersonMiss[], key: keyof PersonMiss): number =>
+      people.reduce((total, miss) => total + miss[key], 0)
+    // 空仓、冬天：三个人都没吃上、没柴烧；粮足就一齐为 0
+    const starved = consumeCycle(EMPTY_RESOURCES, 3, true, mealRng(7, 1), 1 / 12, 1 / 8)
+    const full = consumeCycle(
+      { ...EMPTY_RESOURCES, food: 10, wood: 10 },
+      3,
+      true,
+      mealRng(7, 1),
+      1 / 12,
+      1 / 8,
+    )
+    const ids = [4, 1, 3, 2]
+    const order = mealPeopleOf(7, 5, ids)
+    expect({
+      heads: starved.people.length,
+      unfed: sum(starved.people, 'unfed'),
+      cold: sum(starved.people, 'cold'),
+      fullMisses: sum(full.people, 'unfed') + sum(full.people, 'cold'),
+      sameOrder: mealPeopleOf(7, 5, ids),
+      sorted: [...order].sort((a, b) => a - b),
+    }).toEqual({
+      heads: 3,
+      unfed: starved.tally.unfed,
+      cold: starved.tally.cold,
+      fullMisses: 0,
+      sameOrder: order,
+      sorted: [...ids].sort((a, b) => a - b),
+    })
   })
 
   it('按小时只扣每人 1/12 份，柴火按自己的 1/8 份扣，与口粮份额无关', () => {

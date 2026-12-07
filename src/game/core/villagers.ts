@@ -9,6 +9,7 @@
 import {
   VILLAGERS_PER_HOME,
   BUILD_SPECS,
+  MOOD_BASE,
   TRAIT_SPECS,
   VILLAGER_DAY_END_HOUR,
   VILLAGER_DAY_START_HOUR,
@@ -48,6 +49,8 @@ export interface Villager {
   readonly home: TileCoord
   /** 工作地：闲人是 null，派工后是工地那一格 */
   readonly workplace: TileCoord | null
+  /** 心情 0~100，开局 `MOOD_BASE`；结算与档位在 `core/mood.ts` */
+  readonly mood: number
 }
 
 /** 名字洗牌与外貌种子各用一档盐，换一档不会把名字和长相连在一起 */
@@ -85,6 +88,7 @@ export function villagersAt(
       seed: mixSeed(mapSeed, home.col, home.row, SEED_SALT, id),
       home,
       workplace: null,
+      mood: MOOD_BASE,
     }
   })
 }

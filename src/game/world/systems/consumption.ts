@@ -11,6 +11,7 @@ import {
 } from '@src/game/core/balance'
 import {
   consumeCycle,
+  mealPeopleOf,
   mealRng,
   normalizeMealChoices,
   upkeepCostOf,
@@ -27,11 +28,13 @@ import {
   Grid,
   HostInput,
   MealPlan,
+  MoodQueue,
   Sites,
   Storage,
   Tech,
   Time,
   Villagers,
+  type MoodBeat,
 } from '@src/game/world/schema'
 
 
@@ -75,6 +78,7 @@ export const consumeResources = System(
       experience: writeResource(Experience),
       tech: readResource(Tech),
       chronicle: writeResource(Chronicle),
+      moodQueue: writeResource(MoodQueue),
     },
   },
   ({ resources }) => {
@@ -86,7 +90,8 @@ export const consumeResources = System(
     if (dueEnd <= state.lastMealAt) return
 
     const store = resources.storage.get()
-    const people = resources.villagers.get().length
+    const villagers = resources.villagers.get()
+    const people = villagers.length
     const sites = resources.sites.get()
     let aggregate = store.warehouses.reduce(
       (total, warehouse) => addStock(total, warehouse.stock),
@@ -105,6 +110,10 @@ export const consumeResources = System(
     let upkeepStone = 0
     /** 这一趟里最近一次出事（断粮 / 维护欠费）的小时时刻；没出过是 null */
     let incidentAt: number | null = null
+    /** 这一趟各拍的心情节拍：谁缺多少，交给 `Game/SettleMood` 逐拍结算 */
+    const beats: MoodBeat[] = []
+    const seed = resources.grid.get().seed
+    const ids = villagers.map((villager) => villager.id)
 
     /** 平时的口粮份数；冬天吃得快，柴火按自己那一份（`VILLAGER_FUEL_GAME_SECONDS`） */
     const share = VILLAGER_MEAL_SETTLE_GAME_SECONDS / VILLAGER_MEAL_GAME_SECONDS
@@ -117,15 +126,26 @@ export const consumeResources = System(
       at += VILLAGER_MEAL_SETTLE_GAME_SECONDS
     ) {
       const winter = isFrozenSeason(calendarAt(at).season)
+      const mealIndex = Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)
       const result = consumeCycle(
         aggregate,
         people,
         winter,
-        mealRng(resources.grid.get().seed, Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)),
+        mealRng(seed, mealIndex),
         winter ? winterShare : share,
         fuelShare,
         choices,
       )
+      // 这一拍谁缺多少：按另一条随机序列摇的置换对到村民 id
+      const order = mealPeopleOf(seed, mealIndex, ids)
+      beats.push({
+        at,
+        misses: result.people.map((miss, index) => ({
+          id: order[index]!,
+          unfed: miss.unfed,
+          cold: miss.cold,
+        })),
+      })
       aggregate = result.stock
       eatenFood += result.tally.food
       eatenFish += result.tally.fish
@@ -183,6 +203,9 @@ export const consumeResources = System(
     if (incidentAt !== null) {
       const chronicle = resources.chronicle.get()
       resources.chronicle.set({ ...chronicle, incidentAt })
+    }
+    if (beats.length > 0) {
+      resources.moodQueue.set([...resources.moodQueue.get(), ...beats])
     }
     resources.consumption.set({ lastMealAt: lastAt, last })
   },

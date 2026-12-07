@@ -134,6 +134,21 @@ export interface MealPlanState {
 
 export const MealPlan = Resource<MealPlanState>()('Game/MealPlan')
 
+/** 一拍里一个村民的缺额：对到村民 id */
+export interface MoodMiss {
+  readonly id: number
+  readonly unfed: number
+  readonly cold: number
+}
+
+/** 一拍的心情节拍记录：哪一拍、谁缺多少；不入档，结算完就清 */
+export interface MoodBeat {
+  readonly at: number
+  readonly misses: readonly MoodMiss[]
+}
+
+export const MoodQueue = Resource<readonly MoodBeat[]>()('Game/MoodQueue')
+
 /** 一格正在长的幼林 */
 export interface GroveWork {
   readonly coord: TileCoord

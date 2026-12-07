@@ -25,6 +25,7 @@ import {
   DEFAULT_RESOURCES,
   GATHER_CAPACITY,
   MILESTONE_SPECS,
+  MOOD_BASE,
   SAWMILL_RAW_CAPACITY,
   SMOKEHOUSE_RAW_CAPACITY,
   TRADE_SPECS,
@@ -128,6 +129,7 @@ import {
   Harvests,
   HostInput,
   MealPlan,
+  MoodQueue,
   Plantations,
   Plantings,
   Props,
@@ -325,11 +327,12 @@ export interface ChronicleView {
   }[]
 }
 
-/** 选中那个人的名片读数：名字、外貌、住处与工作地（坐标、建筑与编号都带） */
+/** 选中那个人的名片读数：名字、外貌、心情、住处与工作地（坐标、建筑与编号都带） */
 export interface SelectedVillagerView {
   readonly id: number
   readonly name: string
   readonly seed: number
+  readonly mood: number
   readonly home: { readonly coord: TileCoord; readonly building: BuildingId; readonly serial?: number }
   readonly workplace: {
     readonly coord: TileCoord
@@ -365,6 +368,7 @@ export function selectedVillagerOf(
       id: villager.id,
       name: villager.name,
       seed: villager.seed,
+      mood: villager.mood,
       home: refOf(villager.home, home.building),
       workplace: null,
     }
@@ -375,6 +379,7 @@ export function selectedVillagerOf(
     id: villager.id,
     name: villager.name,
     seed: villager.seed,
+    mood: villager.mood,
     home: refOf(villager.home, home.building),
     workplace: refOf(villager.workplace, work.building),
   }
@@ -597,6 +602,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Carts, saved?.carts ?? []],
       // 口粮选择是后加的：旧档按默认（食物 + 鱼）读；非法值 / 空数组也回到默认
       [MealPlan, { choices: normalizeMealChoices(saved?.mealChoices) }],
+      // 心情节拍不入档：读档从空队列起步
+      [MoodQueue, []],
       [
         Consumption,
         (saved?.consumption === undefined
@@ -606,7 +613,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               last: { ...EMPTY_MEAL_TALLY, ...saved.consumption.last },
             }) satisfies ConsumptionState,
       ],
-      [Villagers, saved?.villagers ?? NO_VILLAGERS],
+      // 心情是后加的：旧档村民没这个字段，按基准线读
+      [
+        Villagers,
+        saved?.villagers.map((villager) => ({ ...villager, mood: villager.mood ?? MOOD_BASE })) ??
+          NO_VILLAGERS,
+      ],
       // 植树是后加的：旧档没有这一项，按还没开始长读
       [Plantings, saved?.plantings ?? []],
       // 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 `tax` 字段读成已买 Taxation

@@ -97,7 +97,8 @@ import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
-import { IconAlert, IconCoin, IconPauseMark, IconPeople } from '@src/ui/icons'
+import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople } from '@src/ui/icons'
+import { moodBandOf } from '@src/game/core/mood'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
@@ -130,13 +131,13 @@ interface TileBubble {
   readonly aria: string
 }
 
-/** 场地头顶的小图标：满仓 / 暂停 / 采空 / 商队可交易，位置跟着格子重投影 */
+/** 场地头顶的小图标：满仓 / 暂停 / 采空 / 商队可交易 / 有人想走，位置跟着格子重投影 */
 type HeadMarker = {
   readonly coord: TileCoord
   readonly x: number
   readonly y: number
 } & (
-  | { readonly kind: 'full' | 'paused' | 'trade' }
+  | { readonly kind: 'full' | 'paused' | 'trade' | 'leaving' }
   /** 采空：缺的是哪种资源，决定图标与读屏名 */
   | { readonly kind: 'depleted'; readonly resource: ResourceKind }
 )
@@ -145,6 +146,7 @@ type HeadMarker = {
 function headMarkerIcon(marker: HeadMarker): JSX.Element {
   if (marker.kind === 'trade') return <IconCoin size={15} />
   if (marker.kind === 'paused') return <IconPauseMark size={15} />
+  if (marker.kind === 'leaving') return <IconArrowLeft size={15} />
   if (marker.kind === 'depleted') return <ResourceIcon kind={marker.resource} size={14} />
   return <IconAlert size={15} />
 }
@@ -153,6 +155,7 @@ function headMarkerIcon(marker: HeadMarker): JSX.Element {
 function headMarkerAria(marker: HeadMarker): string {
   if (marker.kind === 'trade') return strings.trade.aria
   if (marker.kind === 'paused') return strings.build.pausedAria
+  if (marker.kind === 'leaving') return strings.mood.leavingAria
   if (marker.kind === 'depleted') return strings.harvest.depletedAria
   return strings.harvest.fullAria
 }
@@ -308,6 +311,8 @@ export function HomeView(props: HomeViewProps) {
   let shownPeople = 0
   /** 上一份居民名单：引用变了才刷信号 */
   let lastVillagers: readonly Villager[] | null = null
+  /** 上一帧在「想走」档的人：进来那一帧弹一条；载入时已经在档的不补弹 */
+  let leavingShown: Set<number> | null = null
   /** 上一帧的趋势状态：引用变了才刷信号 */
   let lastTrends: TrendStates | null = null
   /** 上一餐已经提示过；同一餐不重复弹 */
@@ -411,6 +416,20 @@ export function HomeView(props: HomeViewProps) {
     if (view.villagers !== lastVillagers) {
       lastVillagers = view.villagers
       setVillagers(view.villagers)
+      // 有人掉进「想走」档的那一帧弹一条（离档不弹）
+      const leaving = new Set(
+        view.villagers
+          .filter((villager) => moodBandOf(villager.mood) === 'leaving')
+          .map((villager) => villager.id),
+      )
+      if (leavingShown !== null) {
+        for (const villager of view.villagers) {
+          if (leaving.has(villager.id) && !leavingShown.has(villager.id)) {
+            showToast(strings.mood.leavingToast(villager.name))
+          }
+        }
+      }
+      leavingShown = leaving
     }
     const shown = clock()
     if (view.clock.hours !== shown.hours || view.clock.minutes !== shown.minutes) {
@@ -610,6 +629,23 @@ export function HomeView(props: HomeViewProps) {
             ]
           })()
         : []),
+      // 「想走」小泡：有人在想走档的住处各一枚
+      ...[
+        ...new Map(
+          view.villagers
+            .filter((villager) => moodBandOf(villager.mood) === 'leaving')
+            .map((villager) => [keyOf(villager.home), villager.home]),
+        ).values(),
+      ].map((home) => {
+        const at = driver?.anchorOf(home)
+        const was = wasByKey.get(keyOf(home))
+        return {
+          coord: home,
+          kind: 'leaving' as const,
+          x: at?.x ?? was?.x ?? 0,
+          y: at?.y ?? was?.y ?? 0,
+        }
+      }),
     ]
     const headsSame =
       nextHeads.length === wasHeads.length &&

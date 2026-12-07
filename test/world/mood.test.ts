@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { START_GAME_SECONDS } from '@src/game/core/balance'
+import { totalGameSecondsOf } from '@src/game/core/construction'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { moodBaseOf } from '@src/game/core/mood'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import type { Villager } from '@src/game/core/villagers'
+import { createGameWorld } from '@src/game/world/gameWorld'
+import { advanceTo, freeSpot, placeCamp } from './harness'
+
+describe('心情的世界结算', () => {
+  it('断粮往下掉，吃饱往基准线走', () => {
+    const hungry = createGameWorld({ frame: GRID_FRAME, seed: 77, resources: EMPTY_RESOURCES })
+    placeCamp(hungry)
+    advanceTo(hungry, hungry.view().seconds + 4 * 3600)
+    const fed = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      resources: { ...EMPTY_RESOURCES, food: 100, fish: 100 },
+    })
+    placeCamp(fed)
+    advanceTo(fed, fed.view().seconds + 6 * 3600)
+    expect({
+      starved: hungry.view().villagers.every((villager) => villager.mood < 60),
+      recovered: fed.view().villagers.every(
+        (villager) => villager.mood === moodBaseOf(villager, null),
+      ),
+    }).toEqual({ starved: true, recovered: true })
+  })
+
+  it('心情低产出变慢：同样的场子，心情 0 的产出是心情 60 的一半', () => {
+    /** 同一局、同一座伐木场，唯一差别是存档里的心情；交回建完后一小时的场内存量 */
+    const storedAfterHour = (mood: number): number => {
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        seed: 77,
+        startSeconds: START_GAME_SECONDS,
+      })
+      placeCamp(world)
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+      const site = world.view().sites.find((each) => each.building === 'lumber-camp')!
+      advanceTo(world, site.startedAt! + totalGameSecondsOf('lumber-camp'))
+      const save = {
+        ...world.save(),
+        villagers: world.save().villagers.map((villager) => ({ ...villager, mood })),
+      }
+      const replay = createGameWorld({ frame: GRID_FRAME, save })
+      advanceTo(replay, replay.view().seconds + 3600)
+      return replay.view().sites.find((each) => each.building === 'lumber-camp')!.harvest!.stored
+    }
+    const calm = storedAfterHour(60)
+    const gloomy = storedAfterHour(0)
+    // 只比倍率：绝对值随这批工人的特质走，倍率恒 0.5
+    expect({ ratio: gloomy / calm }).toEqual({ ratio: expect.closeTo(0.5, 3) })
+  })
+
+  it('旧档村民没心情字段：按基准线读', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    placeCamp(world)
+    const base = world.save()
+    const legacy = {
+      ...base,
+      villagers: base.villagers.map(({ mood: _mood, ...rest }) => rest) as unknown as Villager[],
+    }
+    const restored = createGameWorld({ frame: GRID_FRAME, save: legacy })
+    expect({
+      moods: restored.view().villagers.map((villager) => villager.mood),
+      count: restored.view().villagers.length,
+    }).toEqual({
+      moods: base.villagers.map(() => 60),
+      count: base.villagers.length,
+    })
+  })
+})

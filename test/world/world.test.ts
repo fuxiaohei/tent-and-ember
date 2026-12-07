@@ -28,7 +28,7 @@ import {
   totalGameSecondsOf,
 } from '@src/game/core/construction'
 import type { ExperienceState } from '@src/game/core/experience'
-import { efficiencyOf } from '@src/game/core/efficiency'
+import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
 import { hexDistance, localKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { roadPath } from '@src/game/core/hex/roads'
 import { accessTileOf } from '@src/game/core/hex/coverage'
@@ -584,12 +584,13 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view()).toBe(finished)
 
-    // 白天的下一个游戏小时 1 点 × 这座的效率（在岗工人的特质均值），树还在
+    // 白天的下一个游戏小时 1 点 × 这座的效率（特质 × 心情，含在岗工人的特质均值），树还在
     const rate = efficiencyOf(
       'lumber-camp',
       lumberOf(finished).workers,
       finished.villagers,
       finished.seconds,
+      (villager) => moodRateOf(villager.mood),
     )
     jumpTo(finished.seconds + 3600)
     const after = world.view()
@@ -909,8 +910,14 @@ describe('游戏世界', () => {
     // 目标是石头格：这一格有石头，木头是 0
     expect(world.view().props.rocks.some((rock) => sameCoord(rock, target))).toBe(true)
 
-    // 白天每 2 游戏小时 1 点 × 这座的效率
-    const rate = efficiencyOf('quarry', quarry.workers, world.view().villagers, world.view().seconds)
+    // 白天每 2 游戏小时 1 点 × 这座的效率（特质 × 心情）
+    const rate = efficiencyOf(
+      'quarry',
+      quarry.workers,
+      world.view().villagers,
+      world.view().seconds,
+      (villager) => moodRateOf(villager.mood),
+    )
     const woodBefore = world.view().storage.wood
     const stoneBefore = world.view().storage.stone
     jumpTo(world.view().seconds + 4 * 3600)

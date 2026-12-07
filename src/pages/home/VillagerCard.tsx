@@ -5,6 +5,7 @@
  */
 import { Show } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import { moodBandOf } from '@src/game/core/mood'
 import { traitOf } from '@src/game/core/villagers'
 import type { SelectedVillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
@@ -20,11 +21,21 @@ export interface VillagerInfoProps {
 
 export function VillagerInfo(props: VillagerInfoProps) {
   const trait = () => traitOf(props.villager.seed)
+  const band = () => moodBandOf(props.villager.mood)
   return (
     <>
       <div class="home_villager-head">
         <VillagerAvatar seed={props.villager.seed} size={48} />
         <span class="home_villager-name">{props.villager.name}</span>
+      </div>
+      <div class="home_tile-row">
+        <span class="home_tile-key">{strings.mood.label}</span>
+        <span class="home_tile-value">
+          {strings.mood.band[band()]}
+          <Show when={band() === 'leaving'}>
+            <span class="home_tile-warning"> · {strings.mood.leavingNote}</span>
+          </Show>
+        </span>
       </div>
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.villager.trait}</span>

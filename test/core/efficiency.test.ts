@@ -16,6 +16,7 @@ const villager = (id: number, seed: number): Villager => ({
   id,
   name: `V${id}`,
   seed,
+  mood: 60,
   home: HOME,
   workplace: null,
 })

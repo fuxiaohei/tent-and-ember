@@ -12,10 +12,12 @@ import {
   VILLAGER_WINTER_MEAL_GAME_SECONDS,
 } from '@src/game/core/balance'
 import type { ResourceStock } from '@src/game/core/resources'
-import { mixSeed, mulberry32 } from '@src/game/core/random'
+import { mixSeed, mulberry32, shuffle } from '@src/game/core/random'
 
 /** 食物 / 鱼按各自余量加权抽取的盐：换一档不会和别的随机域撞在一起 */
 const CONSUMPTION_SEED_SALT = 8377
+/** 「第几个人是哪个村民」的置换盐：与吃哪种的抽取分开 */
+const PEOPLE_SEED_SALT = 5231
 
 /** 能当口粮的三种货物：顺序就是面板里的行序与补着吃的顺序 */
 export const MEAL_KINDS = ['food', 'fish', 'smoked-fish'] as const
@@ -58,6 +60,14 @@ export const EMPTY_MEAL_TALLY: MealTally = {
 export interface MealResult {
   readonly stock: ResourceStock
   readonly tally: MealTally
+  /** 按人头逐个记的缺额：合计恒等于 tally 的 `unfed` / `cold` */
+  readonly people: readonly PersonMiss[]
+}
+
+/** 一顿里一个人的缺额：没吃到的份额 / 没烧到的柴 */
+export interface PersonMiss {
+  readonly unfed: number
+  readonly cold: number
 }
 
 /** 收成合法集合：只留口粮、去重、按 `MEAL_KINDS` 序；空 / 缺省 / 全非法按默认（至少一种） */
@@ -103,6 +113,15 @@ export function mealRng(mapSeed: number, mealIndex: number): () => number {
   return mulberry32(mixSeed(mapSeed, mealIndex, CONSUMPTION_SEED_SALT))
 }
 
+/** 第几个人是哪个村民：另一条随机序列摇的置换，同餐同结果 */
+export function mealPeopleOf(
+  mapSeed: number,
+  mealIndex: number,
+  ids: readonly number[],
+): readonly number[] {
+  return shuffle(ids, mulberry32(mixSeed(mapSeed, mealIndex, PEOPLE_SEED_SALT)))
+}
+
 /**
  * 跑一顿饭：按人头依次抽勾选的口粮，冬天顺带扣木材。
  * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/12 或冬天 1/8）；
@@ -126,6 +145,7 @@ export function consumeCycle(
   let wood = 0
   let unfed = 0
   let cold = 0
+  const misses: PersonMiss[] = []
   const count = Math.max(0, Math.floor(people))
   const portion = Math.max(0, share)
   const fuelPortion = Math.max(0, fuelShare)
@@ -155,6 +175,7 @@ export function consumeCycle(
     }
     if (needed > 0) unfed += needed
 
+    let missedCold = 0
     if (winter) {
       let fuel = fuelPortion
       if (next.wood > 0) {
@@ -164,10 +185,12 @@ export function consumeCycle(
         fuel -= burned
       }
       if (fuel > 0) cold += fuel
+      missedCold = fuel
     }
+    misses.push({ unfed: Math.max(needed, 0), cold: missedCold })
   }
 
-  return { stock: next, tally: { food, fish, smokedFish, wood, unfed, cold } }
+  return { stock: next, tally: { food, fish, smokedFish, wood, unfed, cold }, people: misses }
 }
 
 /**
