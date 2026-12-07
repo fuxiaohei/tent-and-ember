@@ -16,6 +16,7 @@
  *   villager.*.glb · donkey.<seed>.glb · caravan*.glb · villager.json    P3.2 村民套件 / 工具 / 车 / 驴 / 商队
  *   testdata/golden/models/*.json                                        P3.2 Go 侧移植的对拍基准（只在缺省输出目录时写）
  *   testdata/golden/render/terrain-seasons.json                          P3.3 地面 / 湖面换季色板的对拍基准（同上）
+ *   resources/render/terrain-seasons.json                                P4.2 运行时色板（与 golden 同一份字节，随包发布）
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -38,6 +39,7 @@ const TS_ROOT = process.env.TINY_TOWN_TS_ROOT
 const OUT_DIR = process.argv[2] ? resolve(process.argv[2]) : join(REPO_ROOT, 'cmd', 'tiny-town', 'resources', 'models')
 const GOLDEN_DIR = join(REPO_ROOT, 'testdata', 'golden', 'models')
 const RENDER_GOLDEN_DIR = join(REPO_ROOT, 'testdata', 'golden', 'render')
+const RENDER_RESOURCES_DIR = join(REPO_ROOT, 'cmd', 'tiny-town', 'resources', 'render')
 
 if (!existsSync(join(TS_ROOT, 'package.json'))) {
   throw new Error(`[bake] 找不到 TS 参考仓：${TS_ROOT}（可用环境变量 TINY_TOWN_TS_ROOT 覆盖）`)
@@ -116,6 +118,12 @@ try {
       for (const [name, value] of Object.entries(entries)) {
         writeFileSync(join(dir, name), `${goldenText(value)}\n`)
       }
+    }
+    // 运行时色板随包发布：internal/render 从 resources/render/ 装载（与 golden 同一份字节，
+    // 漂移由 internal/render 的对拍测试钉）
+    mkdirSync(RENDER_RESOURCES_DIR, { recursive: true })
+    for (const [name, value] of Object.entries(renderGoldens)) {
+      writeFileSync(join(RENDER_RESOURCES_DIR, name), `${goldenText(value)}\n`)
     }
   }
 

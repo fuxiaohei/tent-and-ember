@@ -1,0 +1,221 @@
+package render
+
+// shot_test.go：P4.2 静态对照——真实地图（seed 42）的地面层截图 vs TS 参考图，
+// 按计划 G2 口径：1px（3×3）模糊后「任一通道差 > 4/255」的像素占比 ≤ 2%。
+//
+// TS 参考图入库 testdata/golden/render/ground-ref/（`node tools/ground-ref/serve.mjs` 生成，
+// 浏览器跑 TS 自己的 createGameWorld + createGroundLayer / lakeMaterial，同数据同相机同状态）；
+// Go 截图落 internal/render/out/（调试留档）。度量口径与 tools/season-ref/compare.py 同式，
+// 这里用 Go 复刻（两边同一份模糊与阈值，自比自准）。
+
+import (
+	"image"
+	"image/color"
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"tiny-town-go/internal/game"
+	"tiny-town-go/internal/sim"
+)
+
+// g2Threshold / g2Limit 是 G2 度量：模糊后超阈像素占比的门限。
+const (
+	g2Threshold = 4
+	g2Limit     = 0.02
+)
+
+// TestGroundStaticCompare：春季 / 冬季两帧静态对照（冬季帧带冰封 + 薄雪，压测湖面噪声移植）。
+func TestGroundStaticCompare(t *testing.T) {
+	// 场景：seed 42 真实地图（与 TS ref 同 seed 同数据链）
+	frame := sim.GridFrame
+	shape := sim.ShapeMap(frame, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	covers := sim.BuildCovers(terrain, 42)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene // 同包直绑（CreateScene 返回接口，测试要具体类型）
+	scene.setTerrain(loadTerrainGolden(t))
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return host.Node(cx)
+	}, nsgotest.Size(800, 500))
+
+	out := filepath.Join("out")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatalf("建输出目录：%v", err)
+	}
+	shots := []struct {
+		name   string
+		season sim.SeasonKind
+		frozen float64
+	}{
+		{"ground-spring", "spring", 0},
+		{"ground-winter", "winter", 1},
+	}
+	for _, shot := range shots {
+		scene.fade.show(shot.season, shot.season, 0)
+		scene.sceneTime = 0
+		settleFrames(t, app, scene)
+		img, err := app.GPUReadPixels("id:scene-gpu")
+		if err != nil {
+			t.Fatalf("%s: GPUReadPixels：%v", shot.name, err)
+		}
+		file, err := os.Create(filepath.Join(out, shot.name+".png"))
+		if err != nil {
+			t.Fatalf("%s: %v", shot.name, err)
+		}
+		if err := png.Encode(file, img); err != nil {
+			t.Fatalf("%s: 编码 PNG：%v", shot.name, err)
+		}
+		_ = file.Close()
+
+		ref := loadRef(t, filepath.Join("..", "..", "testdata", "golden", "render", "ground-ref", shot.name+".png"))
+		if img.Bounds().Size() != ref.Bounds().Size() {
+			t.Fatalf("%s：尺寸不一致 %v vs %v", shot.name, img.Bounds().Size(), ref.Bounds().Size())
+		}
+		raw := overFraction(img, ref, 0)
+		soft := overFraction(img, ref, 1)
+		if soft > g2Limit {
+			t.Errorf("%s：模糊后 >%d/255 的像素占 %.3f%% > %.1f%%（原始 %.3f%%）",
+				shot.name, g2Threshold, soft*100, g2Limit*100, raw*100)
+		} else {
+			t.Logf("%s：模糊后 >%d/255 占 %.3f%%（原始 %.3f%%，最大差 %d）",
+				shot.name, g2Threshold, soft*100, raw*100, maxDiff(img, ref))
+		}
+	}
+}
+
+// settleFrames 等渲染器画了几帧（建资源 / 状态到像素上屏是异步的）。
+func settleFrames(t *testing.T, app *nsgotest.App, scene *Scene) {
+	t.Helper()
+	target := scene.frames + 3
+	for i := 0; i < 200 && scene.frames < target; i++ {
+		app.Advance(16 * time.Millisecond)
+	}
+	if scene.frames < target {
+		t.Fatalf("渲染没推进：frames=%d（渲染器 %v）", scene.frames, scene.renderer != nil)
+	}
+}
+
+func loadRef(t *testing.T, path string) *image.RGBA {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("读参考图 %s：%v（重新生成：node tools/ground-ref/serve.mjs）", path, err)
+	}
+	defer file.Close()
+	img, err := png.Decode(file)
+	if err != nil {
+		t.Fatalf("解码参考图 %s：%v", path, err)
+	}
+	bounds := img.Bounds()
+	out := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	for y := 0; y < bounds.Dy(); y++ {
+		for x := 0; x < bounds.Dx(); x++ {
+			out.Set(x, y, img.At(bounds.Min.X+x, bounds.Min.Y+y))
+		}
+	}
+	return out
+}
+
+// overFraction 是 G2 度量：radius 为 1 时先做 3×3 盒式模糊（边缘复制填充），
+// 再数「任一通道差 > g2Threshold」的像素占比（compare.py 的 stats + blur 同式）。
+func overFraction(a, b *image.RGBA, radius int) float64 {
+	x, y := a, b
+	if radius > 0 {
+		x, y = boxBlur(a, radius), boxBlur(b, radius)
+	}
+	bounds := x.Bounds()
+	over, total := 0, 0
+	for py := bounds.Min.Y; py < bounds.Max.Y; py++ {
+		for px := bounds.Min.X; px < bounds.Max.X; px++ {
+			pa, pb := opaqueRGB(x.RGBAAt(px, py)), opaqueRGB(y.RGBAAt(px, py))
+			worst := maxDiff3(pa, pb)
+			if worst > g2Threshold {
+				over++
+			}
+			total++
+		}
+	}
+	return float64(over) / float64(total)
+}
+
+func maxDiff(a, b *image.RGBA) int {
+	bounds := a.Bounds()
+	worst := 0
+	for py := bounds.Min.Y; py < bounds.Max.Y; py++ {
+		for px := bounds.Min.X; px < bounds.Max.X; px++ {
+			if diff := maxDiff3(opaqueRGB(a.RGBAAt(px, py)), opaqueRGB(b.RGBAAt(px, py))); diff > worst {
+				worst = diff
+			}
+		}
+	}
+	return worst
+}
+
+// opaqueRGB 是透明即黑（两边的画布都是透明清屏，参考图 convert("RGB") 同式丢 alpha）。
+func opaqueRGB(c color.RGBA) [3]int {
+	if c.A == 0 {
+		return [3]int{0, 0, 0}
+	}
+	return [3]int{int(c.R), int(c.G), int(c.B)}
+}
+
+func maxDiff3(a, b [3]int) int {
+	worst := 0
+	for channel := 0; channel < 3; channel++ {
+		diff := a[channel] - b[channel]
+		if diff < 0 {
+			diff = -diff
+		}
+		if diff > worst {
+			worst = diff
+		}
+	}
+	return worst
+}
+
+// boxBlur 是 3×3 盒式模糊（radius=1；边缘按可见像素数归一，同 PIL BoxBlur）。
+func boxBlur(src *image.RGBA, radius int) *image.RGBA {
+	bounds := src.Bounds()
+	out := image.NewRGBA(bounds)
+	for py := bounds.Min.Y; py < bounds.Max.Y; py++ {
+		for px := bounds.Min.X; px < bounds.Max.X; px++ {
+			var sum [3]int
+			count := 0
+			for dy := -radius; dy <= radius; dy++ {
+				for dx := -radius; dx <= radius; dx++ {
+					sx, sy := px+dx, py+dy
+					if sx < bounds.Min.X || sx >= bounds.Max.X || sy < bounds.Min.Y || sy >= bounds.Max.Y {
+						continue
+					}
+					c := opaqueRGB(src.RGBAAt(sx, sy))
+					sum[0] += c[0]
+					sum[1] += c[1]
+					sum[2] += c[2]
+					count++
+				}
+			}
+			out.SetRGBA(px, py, color.RGBA{
+				R: uint8(math.Round(float64(sum[0]) / float64(count))),
+				G: uint8(math.Round(float64(sum[1]) / float64(count))),
+				B: uint8(math.Round(float64(sum[2]) / float64(count))),
+				A: 255,
+			})
+		}
+	}
+	return out
+}

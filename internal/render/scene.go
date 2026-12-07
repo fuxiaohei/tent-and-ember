@@ -1,0 +1,385 @@
+package render
+
+// scene.go（TS render/hexGridScene.ts 的 Scene 面）：game.Scene 的渲染实现。
+//
+// P4.1 落了相机与视图（camera.go / host.go）；P4.2 起地面层接线（地面填充 / 湖面 /
+// 网格线，原型 spike/season）；各层按计划逐层接管：树石路 4.3、建筑 4.4、村民商队 4.5、
+// 田地天气昼夜 4.6、拾取描边 4.7。对应层落地前的 Set* 方法只收下状态、不产生画面。
+//
+// 硬规则 2：渲染只读 internal/game 的快照接口，不改模拟状态。
+
+import (
+	"errors"
+	"log"
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/gpu"
+
+	"tiny-town-go/internal/game"
+	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/sim/world"
+)
+
+const (
+	// tileWidthPx 是 1× 时一格对边宽度折合多少 CSS 像素（TS TILE_WIDTH_PX）。
+	tileWidthPx = 70
+	// bubbleAnchorY 是提示气泡的锚点高度：格心正上方，高过营地旗杆（TS BUBBLE_ANCHOR_Y）。
+	bubbleAnchorY = 1.25
+	// gridLineColor / mapBoundaryColor 是内部网格线与地图轮廓（TS GRID_LINE / MAP_BOUNDARY，sRGB）。
+	gridLineColor    = "#e4e4e7"
+	mapBoundaryColor = "#a1a1aa"
+)
+
+var (
+	// tileWidth 是六边形的对边宽度（世界单位，TS TILE_WIDTH）。
+	tileWidth = math.Sqrt(3) * sim.HexSize
+	// pixelsPerUnit 是 1× 时一个世界单位占多少点（TS PIXELS_PER_UNIT）。
+	pixelsPerUnit = tileWidthPx / tileWidth
+)
+
+// Scene 是六边形网格场景（TS createHexGridScene 的产物）。
+type Scene struct {
+	opts game.SceneOptions
+	rig  *cameraRig
+
+	// rect 是视图的布局框（AnchorOf 的屏幕坐标原点，TS canvas.getBoundingClientRect）。
+	rectX, rectY, rectWidth, rectHeight float64
+
+	// mode 是拖拽模式（"pan" 平移 / "rotate" 旋转），宿主拖拽读它。
+	mode game.CameraMode
+	// disposed 后方法静默返回（TS dispose 之后同款）。
+	disposed bool
+
+	// —— P4.2 地面层 ——
+	cx      *core.Scope // Host 传入（GPU 资源创建要 scope）
+	dev     *gpu.Device
+	palette *terrainPalette
+	seed    uint32
+
+	terrainOf  func(sim.TileCoord) sim.Terrain
+	landCells  []sim.TileCoord
+	waterCells []sim.TileCoord
+	geo        *groundGeometry
+	groundFill *fillLayer
+	lakeFill   *fillLayer
+	fade       *seasonFade
+	lineColors lineColors
+
+	renderer *sceneRenderer
+	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
+	sceneTime float64
+	// frames 是已画帧数（测试的 settle 用）。
+	frames int
+	// buildTried 是上一次尝试建渲染器的帧号（重建节流）。
+	buildTried int
+
+	// —— 层状态：Set* 每帧从驱动层灌进来，对应层落地时接管（TS 各层的 apply*）——
+	selected  *sim.TileCoord      // 4.7 选中格描边
+	season    sim.SeasonKind      // 4.6 昼夜色调等；换季已接（fade）
+	weather   sim.Weather         // 4.6 云影 / 雨雪
+	timeTotal float64             // 4.6 昼夜色调
+	props     *sim.MapProps       // 4.3 树石批次
+	tiles     *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
+	sites     []game.SiteOnIsland // 4.4 建筑三态
+	caravan   *world.CaravanView  // 4.5 商队
+	fields    []sim.FarmFieldView // 4.6 田地
+	roads     []sim.RoadLink      // 4.3 土路
+	villagers []sim.Villager      // 4.5 居民走位
+	spots     []sim.HomeSpotRing  // 4.5 空位
+	villOut   bool                // 4.5 出门状态
+	workSites []world.SiteView    // 4.5 工地状态
+	buildMode *game.BuildMode     // 4.7 放置虚影
+}
+
+// newScene 建场景（TS createHexGridScene 的建场景段）：相机按地图包围盒取景，
+// 地面层的几何就地建好（颜色等色板装载后补）。
+func newScene(options game.SceneOptions) (*Scene, error) {
+	if options.Grid == nil {
+		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
+	}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed}
+	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
+
+	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
+	tiles := options.Tiles
+	s.terrainOf = func(coord sim.TileCoord) sim.Terrain {
+		if tiles != nil {
+			if info, ok := tiles.Get(coord); ok {
+				return info.Terrain
+			}
+		}
+		return sim.TerrainFlat
+	}
+	for _, cell := range options.Grid.Cells {
+		if sim.IsWaterTerrain(s.terrainOf(cell)) {
+			s.waterCells = append(s.waterCells, cell)
+		} else {
+			s.landCells = append(s.landCells, cell)
+		}
+	}
+
+	// —— 几何（TS createGroundLayer 的几何段 + addLines）——
+	segments := sim.BuildEdgeSegments(options.Grid.Frame.Cols, options.Grid.Frame.Rows, options.Grid.InsideLookup())
+	s.geo = &groundGeometry{
+		groundPos:    fillPositions(s.landCells),
+		lakePos:      fillPositions(s.waterCells),
+		lakeAttrs:    packLakeAttrs(s.waterCells, s.seed, s.terrainOf),
+		lineInner:    lineQuads(segments.Inner),
+		lineBoundary: lineQuads(segments.Boundary),
+	}
+	s.lineColors = lineColors{inner: hexLinear(gridLineColor), boundary: hexLinear(mapBoundaryColor)}
+	return s, nil
+}
+
+// setTerrain 色板装载完成（Host 从 resources/render/terrain-seasons.json 送来）：
+// 铺两份填充色（now / next）与换季状态机（ADR-004 §1/§2）。
+func (s *Scene) setTerrain(g *terrainSeasons) {
+	s.palette = newTerrainPalette(g)
+	fillGround := fillColorsFunc(s.palette, s.terrainOf, s.landCells, s.seed)
+	fillLake := fillColorsFunc(s.palette, s.terrainOf, s.waterCells, s.seed)
+	s.groundFill = &fillLayer{fill: fillGround, colors: newColorPair(fillGround(sim.DefaultSeason))}
+	s.lakeFill = &fillLayer{fill: fillLake, colors: newColorPair(fillLake(sim.DefaultSeason))}
+	s.geo.groundColors = s.groundFill.colors
+	s.geo.lakeColors = s.lakeFill.colors
+	layers := []seasonLayer{s.groundFill}
+	if s.lakeFill != nil {
+		layers = append(layers, s.lakeFill)
+	}
+	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, g.Constants.SeasonFadeSeconds)
+}
+
+// setDevice / setTerrain 都齐了就建 GPU 资源（Host 的 OnReady 与装载回调都走这里）。
+func (s *Scene) maybeBuild(cx *core.Scope, dev *gpu.Device) {
+	if s.disposed || s.renderer != nil || s.palette == nil || dev == nil || cx == nil {
+		return
+	}
+	s.cx, s.dev = cx, dev
+	renderer, err := newSceneRenderer(cx, dev, s.geo)
+	if err != nil {
+		log.Printf("tiny-town/render: 渲染器起不来：%v", err)
+		return
+	}
+	s.renderer = renderer
+	log.Printf("tiny-town/render: 中间目标 %v · MSAA4x %v", renderer.targetFormat, renderer.msaa)
+}
+
+// setRect 是宿主回布局框（点）：相机按它重铺视锥（TS resize）。
+func (s *Scene) setRect(x, y, width, height float64) {
+	if s.disposed {
+		return
+	}
+	s.rectX, s.rectY, s.rectWidth, s.rectHeight = x, y, width, height
+	s.rig.resize(width, height)
+}
+
+// notifyZoom 是缩放变了报给页面（TS notifyZoom：初始 / 滚轮 / 复原各一次）。
+func (s *Scene) notifyZoom() {
+	if s.opts.OnZoomChange != nil {
+		s.opts.OnZoomChange(s.rig.view().Zoom)
+	}
+}
+
+// camera 是当前帧的相机（rig 的 float32 投影，渲染与 AnchorOf 共用）。
+func (s *Scene) camera() *scene3d.Camera { return s.rig.camera }
+
+// draw 画一帧（Host 的 OnFrame 调）：没建好就只透明清屏。
+func (s *Scene) draw(frame *gpu.Frame) {
+	if s.disposed {
+		return
+	}
+	defer func() { s.frames++ }()
+	// 自愈：帧回调里建的资源会被帧回调 owner 的清理收走（切屏时实证）；
+	// HDR 目标靠每帧无条件 Resize 自愈（renderer.draw），套件级资源死了就整套重建。
+	if s.renderer != nil && !s.renderer.animBuf.Valid() {
+		log.Printf("tiny-town/render: 渲染资源失效，整套重建（surface 重建后的 owner 清理）")
+		s.renderer = nil
+	}
+	if s.renderer == nil && (s.frames == 0 || s.frames-s.buildTried >= 30) {
+		s.buildTried = s.frames
+		s.maybeBuild(s.cx, s.dev)
+	}
+	if s.renderer == nil {
+		pass := frame.BeginRenderPass(gpu.RenderPassDesc{
+			Label: "tiny-town.render.clear",
+			ColorAttachments: []gpu.ColorAttachment{{
+				LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: core.RGBA(0x000000, 0),
+			}},
+		})
+		pass.End()
+		frame.Submit()
+		return
+	}
+	// 换季脏了才重写颜色缓冲（换季只动颜色那个缓冲，ADR-004 §1）
+	if s.groundFill.colors.dirty {
+		s.renderer.writeColors(s.dev, s.groundFill.colors, s.renderer.groundColors)
+	}
+	if s.lakeFill.colors.dirty {
+		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
+	}
+	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
+	view := s.rig.view()
+	dir := orbitDirection(view.Elevation, view.Azimuth)
+	forward := [3]float32{float32(dir[0]), float32(dir[1]), float32(dir[2])}
+	s.renderer.setLineView(s.dev, s.lineColors, forward, float32(0.5/(pixelsPerUnit*view.Zoom)))
+	err := s.renderer.draw(frame, s.camera(), animState{
+		time:        s.sceneTime,
+		seasonBlend: s.fade.blend,
+		lakeFrozen:  s.fade.frozen,
+		lakeSeed:    float64(s.seed) * 0.013,
+		pairFrom:    s.fade.pairFrom,
+		pairTo:      s.fade.pairTo,
+	})
+	if err != nil {
+		log.Printf("tiny-town/render: 绘制失败：%v", err)
+		return
+	}
+}
+
+// —— game.Scene ——
+
+// SetMode 切拖拽模式：平移或旋转。
+func (s *Scene) SetMode(mode game.CameraMode) {
+	if s.disposed {
+		return
+	}
+	if s.mode != mode {
+		log.Printf("tiny-town/render: 拖拽模式 → %s", mode)
+	}
+	s.mode = mode
+}
+
+// SetSelected 选中格描边；nil 收起。P4.7 实现描边，先收状态。
+func (s *Scene) SetSelected(coord *sim.TileCoord) {
+	if s.disposed {
+		return
+	}
+	s.selected = coord
+}
+
+// SetSeason 切季节：地面与湖面按当季换色（换季状态机，TS startSeasonFade）。
+func (s *Scene) SetSeason(season sim.SeasonKind) {
+	if s.disposed || s.fade == nil {
+		return
+	}
+	s.season = season
+	s.fade.setSeason(season)
+}
+
+// SetWeather 切天气：多云铺云影，雨天再下雨。P4.6 实现，先收状态。
+func (s *Scene) SetWeather(weather sim.Weather) {
+	if s.disposed {
+		return
+	}
+	s.weather = weather
+}
+
+// SetTime 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色。P4.6 实现，先收状态。
+func (s *Scene) SetTime(totalGameSeconds float64) {
+	if s.disposed {
+		return
+	}
+	s.timeTotal = totalGameSeconds
+}
+
+// SetProps 同步树与石头：树被砍掉后引用会变，重画整片林子。P4.3 实现，先收状态。
+func (s *Scene) SetProps(props *sim.MapProps) {
+	if s.disposed {
+		return
+	}
+	s.props = props
+}
+
+// SetTiles 同步格子表：砍树 / 采石后可走范围会变，拾取与居民层兜底读新表。P4.7 起用，先收状态。
+func (s *Scene) SetTiles(tiles *sim.TileMap) {
+	if s.disposed {
+		return
+	}
+	s.tiles = tiles
+}
+
+// SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。P4.4 实现，先收状态。
+func (s *Scene) SetSites(sites []game.SiteOnIsland) {
+	if s.disposed {
+		return
+	}
+	s.sites = sites
+}
+
+// SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。P4.5 实现，先收状态。
+func (s *Scene) SetCaravan(view *world.CaravanView) {
+	if s.disposed {
+		return
+	}
+	s.caravan = view
+}
+
+// SetFields 同步莓果田：按格换茬，四茬各一份几何。P4.6 实现，先收状态。
+func (s *Scene) SetFields(fields []sim.FarmFieldView) {
+	if s.disposed {
+		return
+	}
+	s.fields = fields
+}
+
+// SetRoads 同步土路：路段换了数组才重铺泥痕。P4.3 实现，先收状态。
+func (s *Scene) SetRoads(roads []sim.RoadLink) {
+	if s.disposed {
+		return
+	}
+	s.roads = roads
+}
+
+// SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家。P4.5 实现，先收状态。
+func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing, out bool, sites []world.SiteView) {
+	if s.disposed {
+		return
+	}
+	s.villagers, s.spots, s.villOut, s.workSites = villagers, spots, out, sites
+}
+
+// SetBuildMode 进出放置模式：虚影跟着悬停格画；nil = 不在放置。P4.7 实现，先收状态。
+func (s *Scene) SetBuildMode(mode *game.BuildMode) {
+	if s.disposed {
+		return
+	}
+	s.buildMode = mode
+}
+
+// Advance 推进树摆与云：scaledSeconds 跟倍率，realSeconds 给云影淡入淡出。
+// P4.2 接湖面波光时钟与换季过渡（TS advance 的活跃度门控随层补齐）。
+func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
+	if s.disposed {
+		return
+	}
+	// TS propsActive = (trees > 0 || waterCells > 0) && scaledSeconds > 0：树归 4.3
+	if len(s.waterCells) > 0 && scaledSeconds > 0 {
+		s.sceneTime += scaledSeconds
+	}
+	if s.fade != nil {
+		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
+	}
+}
+
+// AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。
+func (s *Scene) AnchorOf(coord sim.TileCoord) game.Anchor {
+	center := sim.TileCenter(coord.Col, coord.Row)
+	x, y := s.rig.anchorAt(center.X, bubbleAnchorY, center.Z, s.rectX, s.rectY, s.rectWidth, s.rectHeight)
+	return game.Anchor{X: x, Y: y}
+}
+
+// ResetView 回到默认视角：地块中心、45° 方位、35° 俯角、1×（TS resetView）。
+func (s *Scene) ResetView() {
+	if s.disposed {
+		return
+	}
+	log.Printf("tiny-town/render: 视角复原")
+	s.rig.reset()
+	s.notifyZoom()
+}
+
+// Dispose 释放场景资源（TS dispose）。
+func (s *Scene) Dispose() {
+	s.disposed = true
+}

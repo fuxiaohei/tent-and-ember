@@ -1,0 +1,308 @@
+package render
+
+// shaders.go：P4 地面层的 WGSL（ADR-001 方案 B 的「动画 unlit」大布局逐层加字段）。
+//
+//	@group(0) 相机（render3d.CameraWGSL）
+//	@group(1) anim uniform：time / season_blend / lake_frozen / lake_seed + 湖面两档色之和
+//	@group(2) draw uniform：model mat4 + tint vec4
+//
+// 片元出口走 `__ENCODE__(x)`（ADR-004 §3/§4）：
+//   - linear（采纳）：片元出线性色，画进 RGBA16Float 中间目标，透明层在线性空间混合，
+//     最后由 render3d.ToneMapPass 整屏编码 sRGB；
+//   - direct（降级）：片元里编码，直接画到画布（透明层在 gamma 空间混合）。
+//
+// 湖面材质是 TS render/lakeMaterial.ts 的逐项直译；噪声是 three 的 mx_noise_float
+// （MaterialX 参考 Perlin，MaterialXNoise.js）1:1 移植：整数哈希（u32 环绕）+ 浮点插值，
+// 运算顺序照抄，保证与 three 同帧逐像素可对拍。
+
+import (
+	"fmt"
+	"regexp"
+
+	"github.com/nsgo-dev/game/pkg/render3d"
+)
+
+const animWGSL = `
+struct Anim {
+	time: f32,
+	season_blend: f32,
+	lake_frozen: f32,
+	lake_seed: f32,
+	pair_from: vec3<f32>,
+	pad1: f32,
+	pair_to: vec3<f32>,
+	pad2: f32,
+}
+
+@group(1) @binding(0) var<uniform> anim: Anim;
+
+fn render_linear_to_srgb_ch(c: f32) -> f32 {
+	let v = clamp(c, 0.0, 1.0);
+	if v <= 0.0031308 {
+		return v * 12.92;
+	}
+	return 1.055 * pow(v, 1.0 / 2.4) - 0.055;
+}
+
+fn render_linear_to_srgb(rgb: vec3<f32>) -> vec3<f32> {
+	return vec3<f32>(
+		render_linear_to_srgb_ch(rgb.x),
+		render_linear_to_srgb_ch(rgb.y),
+		render_linear_to_srgb_ch(rgb.z),
+	);
+}
+`
+
+// drawUWGSL 是地面 / 湖面共用的 per-draw uniform（model + tint）；线用自己的 LineU。
+const drawUWGSL = `
+struct DrawU {
+	model: mat4x4<f32>,
+	tint: vec4<f32>,
+}
+
+@group(2) @binding(0) var<uniform> draw_u: DrawU;
+`
+
+// 片元出口的两个形态：`__ENCODE__(x)` 展开成 linear → sRGB 的表达式（或恒等）。
+const encodeDirect = "render_linear_to_srgb(%s)"
+const encodeLinear = "(%s)"
+
+// perlinWGSL 是 three 的 mx_noise_float（MaterialX 参考 Perlin）1:1：
+// mx_rotl32 / mx_bjfinal / mx_hash_int(3) / mx_fade / mx_gradient_float(3D) /
+// mx_trilerp / mx_gradient_scale3d 逐行照 MaterialXNoise.js（int→uint 取位级等价的 bitcast）。
+const perlinWGSL = `
+fn mx_rotl32(x: u32, k: u32) -> u32 {
+	return (x << k) | (x >> (32u - k));
+}
+
+fn mx_bjfinal(a_in: u32, b_in: u32, c_in: u32) -> u32 {
+	var a = a_in;
+	var b = b_in;
+	var c = c_in;
+	c = c ^ b; c = c - mx_rotl32(b, 14u);
+	a = a ^ c; a = a - mx_rotl32(c, 11u);
+	b = b ^ a; b = b - mx_rotl32(a, 25u);
+	c = c ^ b; c = c - mx_rotl32(b, 16u);
+	a = a ^ c; a = a - mx_rotl32(c, 4u);
+	b = b ^ a; b = b - mx_rotl32(a, 14u);
+	c = c ^ b; c = c - mx_rotl32(b, 24u);
+	return c;
+}
+
+fn mx_hash_int3(x: i32, y: i32, z: i32) -> u32 {
+	// len = 3：seed = 0xdeadbeef + (len << 2) + 13
+	let seed = 0xdeadbeefu + (3u << 2u) + 13u;
+	let a = seed + bitcast<u32>(x);
+	let b = seed + bitcast<u32>(y);
+	let c = seed + bitcast<u32>(z);
+	return mx_bjfinal(a, b, c);
+}
+
+fn mx_fade(t: f32) -> f32 {
+	return (t * t) * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+fn mx_gradient_float3(hash: u32, x: f32, y: f32, z: f32) -> f32 {
+	let h = hash & 15u;
+	var u = x;
+	if h >= 8u {
+		u = y;
+	}
+	var v = y;
+	if h >= 4u {
+		v = z;
+		if h == 12u || h == 14u {
+			v = x;
+		}
+	}
+	if (h & 1u) != 0u {
+		u = -u;
+	}
+	if (h & 2u) != 0u {
+		v = -v;
+	}
+	return u + v;
+}
+
+fn mx_trilerp(v0: f32, v1: f32, v2: f32, v3: f32, v4: f32, v5: f32, v6: f32, v7: f32, s: f32, t: f32, r: f32) -> f32 {
+	let s1 = 1.0 - s;
+	let t1 = 1.0 - t;
+	let r1 = 1.0 - r;
+	return r1 * (t1 * (v0 * s1 + v1 * s) + t * (v2 * s1 + v3 * s))
+		+ r * (t1 * (v4 * s1 + v5 * s) + t * (v6 * s1 + v7 * s));
+}
+
+fn mx_perlin_noise_float(p: vec3<f32>) -> f32 {
+	let X = i32(floor(p.x));
+	let Y = i32(floor(p.y));
+	let Z = i32(floor(p.z));
+	let fx = p.x - f32(X);
+	let fy = p.y - f32(Y);
+	let fz = p.z - f32(Z);
+	let u = mx_fade(fx);
+	let v = mx_fade(fy);
+	let w = mx_fade(fz);
+	let result = mx_trilerp(
+		mx_gradient_float3(mx_hash_int3(X, Y, Z), fx, fy, fz),
+		mx_gradient_float3(mx_hash_int3(X + 1, Y, Z), fx - 1.0, fy, fz),
+		mx_gradient_float3(mx_hash_int3(X, Y + 1, Z), fx, fy - 1.0, fz),
+		mx_gradient_float3(mx_hash_int3(X + 1, Y + 1, Z), fx - 1.0, fy - 1.0, fz),
+		mx_gradient_float3(mx_hash_int3(X, Y, Z + 1), fx, fy, fz - 1.0),
+		mx_gradient_float3(mx_hash_int3(X + 1, Y, Z + 1), fx - 1.0, fy, fz - 1.0),
+		mx_gradient_float3(mx_hash_int3(X, Y + 1, Z + 1), fx, fy - 1.0, fz - 1.0),
+		mx_gradient_float3(mx_hash_int3(X + 1, Y + 1, Z + 1), fx - 1.0, fy - 1.0, fz - 1.0),
+		u, v, w);
+	return 0.9820 * result;
+}
+`
+
+// groundWGSL：地面填充 —— 逐顶点双季色按 blend 混，乘 tint（昼夜色调），不摆动。
+const groundWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct GroundVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) color_next: vec3<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: GroundVIn) -> VOut {
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(in.pos, 1.0);
+	out.color = mix(in.color, in.color_next, anim.season_blend) * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`
+
+// lakeWGSL：湖面 —— 底色 + 深浅翻色 + 波光 + 冰面薄雪（lakeMaterial.ts 逐项直译）。
+// 世界坐标噪声决定亮斑形状，逐格相位 / 频率的脉冲决定什么时候闪；frozen 到 1 全停。
+const lakeWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + perlinWGSL + `
+struct LakeVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) color_next: vec3<f32>,
+	@location(3) shimmer_phase: f32,
+	@location(4) shimmer_rate: f32,
+	@location(5) flip_phase: f32,
+	@location(6) flip_rate: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) world: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) color_next: vec3<f32>,
+	@location(3) shimmer_phase: f32,
+	@location(4) shimmer_rate: f32,
+	@location(5) flip_phase: f32,
+	@location(6) flip_rate: f32,
+}
+
+@vertex
+fn vs_main(in: LakeVIn) -> VOut {
+	var out: VOut;
+	let world4 = draw_u.model * vec4<f32>(in.pos, 1.0);
+	out.clip = camera.view_proj * world4;
+	out.world = world4.xyz;
+	out.color = in.color;
+	out.color_next = in.color_next;
+	out.shimmer_phase = in.shimmer_phase;
+	out.shimmer_rate = in.shimmer_rate;
+	out.flip_phase = in.flip_phase;
+	out.flip_rate = in.flip_rate;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	let pair_sum = mix(anim.pair_from, anim.pair_to, anim.season_blend);
+	// 水面程度：冰封时归零，波光与翻色一起停
+	let waterness = 1.0 - anim.lake_frozen;
+
+	// 高光在世界里缓慢漂移：两层噪声的尺度、速度、方向都不同，亮斑才会变形而不是整体平移
+	let drift = vec3<f32>(anim.time * 0.12, anim.time * 0.07, anim.lake_seed);
+	let coarse = mx_perlin_noise_float(in.world * 3.1 + drift) * 0.5 + 0.5;
+	let detail = mx_perlin_noise_float(in.world * 7.4 + drift * -1.3 + vec3<f32>(11.2, 4.7, 0.0)) * 0.5 + 0.5;
+	let patch = smoothstep(0.48, 0.68, coarse);
+	let sparkle = smoothstep(0.52, 0.78, detail);
+	// 每格一阵一阵地闪：波峰附近才亮，平常用 0 盖住
+	let pulse = pow(max(sin(anim.time * in.shimmer_rate + in.shimmer_phase), 0.0), 3.0);
+	let glint_spot = patch * pow(sparkle, 1.6) * 0.52 * smoothstep(0.15, 0.8, pulse) * waterness;
+
+	// 深浅翻色：很慢的脉冲，波峰那一小段才整格换到另一档。
+	// 深水的频率是 0（构建属性时就写成 0），step 这一项把它们的翻色整个关掉。
+	let flip_wave = sin(anim.time * in.flip_rate + in.flip_phase) * 0.5 + 0.5;
+	let flipped = smoothstep(0.93, 0.99, flip_wave) * step(0.001, in.flip_rate) * waterness;
+
+	// 冰面薄雪：静止的雪斑 + 细雪点，冻上才显出来（不跟时间走）
+	let frost = smoothstep(0.56, 0.78, mx_perlin_noise_float(in.world * 3.4) * 0.5 + 0.5);
+	let speck = smoothstep(0.74, 0.9, mx_perlin_noise_float(in.world * 12.5) * 0.5 + 0.5);
+	let snow = (frost * 0.08 + speck * 0.12) * anim.lake_frozen;
+
+	let base = mix(in.color, in.color_next, anim.season_blend);
+	let swapped = pair_sum - base;
+	let out = (mix(base, swapped, flipped)
+		+ vec3<f32>(0.55, 0.9, 1.0) * glint_spot
+		+ vec3<f32>(0.96, 0.99, 1.0) * snow) * draw_u.tint.rgb;
+	return vec4<f32>(__ENCODE__(out), 1.0);
+}
+`
+
+// lineWGSL：网格线 / 地图轮廓 —— 屏幕恒定 1px 的面带（TS LineBasicMaterial 线宽固定 1px；
+// 无头软件 GPU 不支持线拓扑，全后端统一铺面，宽度走 uniform，缩放不变粗）。
+// 每段 6 顶点的四边形：dir 是线方向（世界），perp = normalize(cross(dir, 相机前向))
+// 在正交投影下就是屏幕垂直方向。
+const lineWGSL = render3d.CameraWGSL + animWGSL + `
+struct LineU {
+	tint: vec4<f32>,
+	forward: vec3<f32>,
+	half_width: f32,
+}
+
+@group(2) @binding(0) var<uniform> line_u: LineU;
+
+struct LineVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) dir: vec3<f32>,
+	@location(2) side: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: LineVIn) -> VOut {
+	var out: VOut;
+	let c = cross(in.dir, line_u.forward);
+	let perp = c / max(length(c), 1e-6);
+	let world = in.pos + perp * (in.side * line_u.half_width);
+	out.clip = camera.view_proj * vec4<f32>(world, 1.0);
+	out.color = line_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`
+
+var encodeCall = regexp.MustCompile(`__ENCODE__\(([^)]*)\)`)
+
+// shaderWithEncode 把片元出口 `__ENCODE__(x)` 换成某一条路的编码表达式。
+func shaderWithEncode(source, encode string) string {
+	return encodeCall.ReplaceAllStringFunc(source, func(call string) string {
+		return fmt.Sprintf(encode, encodeCall.FindStringSubmatch(call)[1])
+	})
+}
