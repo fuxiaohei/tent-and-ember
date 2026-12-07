@@ -68,7 +68,7 @@ import {
   type TradeView,
   type WorldView,
 } from '@src/game/driver'
-import { FESTIVAL_DAY, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { marketRateAt } from '@src/game/core/gameTime'
 import type { FestivalView } from '@src/game/world/gameWorld'
 import {
@@ -305,9 +305,10 @@ export function HomeView(props: HomeViewProps) {
   let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
   const [festival, setFestival] = createSignal<FestivalView>({
-    id: 'lantern',
+    id: 'lake',
     at: 0,
-    choice: 'grand',
+    confirmed: false,
+    open: false,
     result: null,
     holding: false,
   })
@@ -422,7 +423,7 @@ export function HomeView(props: HomeViewProps) {
   }
 
   /** 时钟文本 / 日历 / 高亮倍率变了才刷信号，避免每帧重绘 */
-  /** 节庆 toast：D3 早上只报节日名、开席后报结果（简办 / 盛办 / 取消），各报一次 */
+  /** 节庆 toast：D3 早上没确认就提醒、结果出来报一次（开席 / 没办） */
   let shownFestivalAt: number | null = null
   let shownFestivalResult: number | null = null
 
@@ -432,23 +433,26 @@ export function HomeView(props: HomeViewProps) {
       shownFestivalResult = info.at
       const name = strings.festival.name[info.id]
       showToast(
-        info.result === 'grand'
-          ? strings.festival.openedGrand(name)
-          : info.result === 'simple'
-            ? strings.festival.openedSimple(name)
-            : strings.festival.cancelled(name),
+        info.result === 'grand' ? strings.festival.opened(name) : strings.festival.missed,
       )
       return
     }
+    // 明天是节（节的前一天）且还没确认：D3 早上提醒一次
+    const eve = calendarAt(info.at - DAY_GAME_SECONDS)
+    const today = calendar()
     if (
       info.result === null &&
+      !info.confirmed &&
+      info.open &&
       shownFestivalAt !== info.at &&
       view.villagers.length > 0 &&
-      calendar().day === FESTIVAL_DAY &&
+      eve.year === today.year &&
+      eve.season === today.season &&
+      eve.day === today.day &&
       clock().hours >= 8
     ) {
       shownFestivalAt = info.at
-      showToast(strings.festival.today(strings.festival.name[info.id]))
+      showToast(strings.festival.tomorrow(strings.festival.name[info.id]))
     }
   }
 
@@ -456,11 +460,12 @@ export function HomeView(props: HomeViewProps) {
     if (
       festival().id !== view.festival.id ||
       festival().at !== view.festival.at ||
-      festival().choice !== view.festival.choice
+      festival().confirmed !== view.festival.confirmed ||
+      festival().open !== view.festival.open
     ) {
       setFestival(view.festival)
     }
-    const marketNow = marketRateAt(view.seconds) > 1
+    const marketNow = marketRateAt(view.seconds, view.grid.seed) > 1
     if (marketNow !== marketDay()) setMarketDay(marketNow)
     if (view.villagers !== lastVillagers) {
       lastVillagers = view.villagers
@@ -1068,8 +1073,9 @@ export function HomeView(props: HomeViewProps) {
               stock={stock()}
               town={town()}
               festival={festival()}
+              people={villagers().length}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
-              onPickChoice={(choice) => driver?.setFestivalChoice(choice)}
+              onConfirm={() => driver?.confirmFestival()}
               onOpen={(open) => {
                 if (open) cancelPlacing()
                 setOpenDock(open ? 'town' : null)

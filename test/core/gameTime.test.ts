@@ -5,8 +5,12 @@ import {
   calendarAt,
   clockAt,
   festivalAt,
+  festivalDeadlineAt,
   festivalOf,
+  festivalSeasonOfYear,
+  gameSecondsOf,
   isWorkHour,
+  marketRateAt,
   nextFestivalAt,
   winterDaysLeftAt,
   workSecondsBetween,
@@ -86,26 +90,49 @@ describe('游戏时间', () => {
     expect(workSecondsBetween(20, 10, day)).toBe(0)
   })
 
-  it('festivalAt 是那年那季 D3 18:00；festivalOf 四季各一个节', () => {
-    expect({
-      spring: festivalOf('spring'),
-      summer: festivalOf('summer'),
-      autumn: festivalOf('autumn'),
-      winter: festivalOf('winter'),
-    }).toEqual({ spring: 'lantern', summer: 'lake', autumn: 'harvest', winter: 'snow' })
-    const at = festivalAt(1, 'autumn')
-    expect({ calendar: calendarAt(at), clock: clockAt(at) }).toEqual({
-      calendar: { year: 1, season: 'autumn', day: 3 },
+  it('festivalAt：夏 / 秋随机那一季的 D4 18:00，截止是同天 0 点；不同种子两季、两名都见', () => {
+    const seed = 12
+    const at = festivalAt(1, seed)
+    const seeds = Array.from({ length: 24 }, (_, index) => index + 1)
+    return expect({
+      calendar: calendarAt(at),
+      clock: clockAt(at),
+      deadline: {
+        calendar: calendarAt(festivalDeadlineAt(1, seed)),
+        clock: clockAt(festivalDeadlineAt(1, seed)),
+      },
+      seasons: [...new Set(seeds.map((each) => festivalSeasonOfYear(1, each)))].sort(),
+      names: [...new Set(seeds.map((each) => festivalOf(1, each)))].sort(),
+    }).toEqual({
+      calendar: { year: 1, season: festivalSeasonOfYear(1, seed), day: 4 },
       clock: { hours: 18, minutes: 0 },
+      deadline: {
+        calendar: { year: 1, season: festivalSeasonOfYear(1, seed), day: 4 },
+        clock: { hours: 0, minutes: 0 },
+      },
+      seasons: ['autumn', 'summer'],
+      names: ['harvest', 'lake'],
     })
   })
 
-  it('nextFestivalAt：D3 开席前沿用今天这一场，开席后到次日 18:00 还是它，再往后翻下一季（冬翻到明年春）', () => {
-    const today = festivalAt(1, 'spring')
-    expect(nextFestivalAt(today - 3600)).toBe(today)
-    expect(nextFestivalAt(today)).toBe(today)
-    expect(nextFestivalAt(today + DAY_GAME_SECONDS - 1)).toBe(today)
-    expect(nextFestivalAt(today + DAY_GAME_SECONDS)).toBe(festivalAt(1, 'summer'))
-    expect(nextFestivalAt(festivalAt(1, 'winter') + DAY_GAME_SECONDS)).toBe(festivalAt(2, 'spring'))
+  it('nextFestivalAt：开席前沿用今天这一场，到次日 18:00 还是它，再往后翻下一年；marketRateAt 只在节日当天 ×1.5', () => {
+    const seed = 12
+    const at = festivalAt(1, seed)
+    const other = festivalSeasonOfYear(1, seed) === 'summer' ? 'autumn' : 'summer'
+    return expect({
+      before: nextFestivalAt(at - 3600, seed),
+      onDay: nextFestivalAt(at + DAY_GAME_SECONDS - 1, seed),
+      after: nextFestivalAt(at + DAY_GAME_SECONDS, seed),
+      marketOn: marketRateAt(at, seed),
+      marketOtherSeason: marketRateAt(gameSecondsOf(1, other, 4, 8), seed),
+      marketDayBefore: marketRateAt(at - DAY_GAME_SECONDS, seed),
+    }).toEqual({
+      before: at,
+      onDay: at,
+      after: festivalAt(2, seed),
+      marketOn: 1.5,
+      marketOtherSeason: 1,
+      marketDayBefore: 1,
+    })
   })
 })

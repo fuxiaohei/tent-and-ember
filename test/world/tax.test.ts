@@ -13,8 +13,7 @@ function town(homes: number, coin = 100): GameWorld {
     startSeconds: gameSecondsOf(1, 'summer', 2, 8),
     resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000, coin },
   })
-  // 这批用例跨过夏 D3 的夏湖祭：钉成简办，节庆只动口粮不动金币
-  world.input.festivalChoice = 'simple'
+  // 这批用例在 AGE I 里跑，节庆整个不存在
   placeCamp(world)
   for (let index = 1; index < homes; index++) {
     const spot = freeSpot(world.view(), 'residence')!

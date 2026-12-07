@@ -281,24 +281,21 @@ export const MOOD_JITTER = 1
 
 // —— 节庆 ——
 
-/** 每季第几天过节 */
-export const FESTIVAL_DAY = 3
+/** 每年过节的日子：夏 / 秋随机那一季的第 4 天 */
+export const FESTIVAL_DAY = 4
 /** 开席与散场的钟点 */
 export const FESTIVAL_HOUR = 18
-export const FESTIVAL_END_HOUR = 23
-/** 盛办：每人这么多份口粮 + 这么多木柴，另加这么多金币（只出营地） */
-export const FESTIVAL_GRAND_FOOD = 2
-export const FESTIVAL_GRAND_FUEL = 1
-export const FESTIVAL_GRAND_COINS = 10
-/** 简办：每人这么多份口粮 */
-export const FESTIVAL_SIMPLE_FOOD = 1
+export const FESTIVAL_END_HOUR = 24
+/** 盛办：每人这么多份口粮 + 这么多木柴，另加这么多金币（只出营地）；确认时就扣 */
+export const FESTIVAL_FOOD = 2
+export const FESTIVAL_FUEL = 1
+export const FESTIVAL_COINS = 10
 /** 开席那一刻全镇每人心情 */
-export const FESTIVAL_MOOD_GRAND = 20
-export const FESTIVAL_MOOD_SIMPLE = 8
-export const FESTIVAL_MOOD_CANCELLED = -6
-/** 办成的经验（取消不给） */
-export const FESTIVAL_XP_GRAND = 4
-export const FESTIVAL_XP_SIMPLE = 2
+export const FESTIVAL_MOOD = 40
+/** 该办没办：截止前没确认，全镇每人心情 */
+export const FESTIVAL_MOOD_MISSED = -10
+/** 办成的经验 */
+export const FESTIVAL_XP = 4
 /** 赶集：商队在场的节当天，卖价 ×它（向上取整） */
 export const FESTIVAL_MARKET_RATE = 1.5
 
@@ -429,7 +426,6 @@ export const MILESTONE_SPECS = [
   { id: 'wood-stock', age: 1, xp: 4, target: 150 },
   { id: 'winter-stock', age: 1, xp: 6 },
   { id: 'winter-clean', age: 1, xp: 6 },
-  { id: 'grand-festival', age: 1, xp: 4, target: 1 },
   { id: 'sawmill', age: 2, xp: 4 },
   { id: 'smokehouse', age: 2, xp: 4 },
   { id: 'first-trade', age: 2, xp: 4 },
@@ -437,6 +433,7 @@ export const MILESTONE_SPECS = [
   { id: 'smoked-stock', age: 2, xp: 3, target: 20 },
   { id: 'people-grown', age: 2, xp: 4, target: 16 },
   { id: 'coin-purse', age: 2, xp: 4, target: 100 },
+  { id: 'grand-festival', age: 2, xp: 4, target: 1 },
 ] as const satisfies readonly MilestoneSpec[]
 
 export type MilestoneId = (typeof MILESTONE_SPECS)[number]['id']

@@ -41,11 +41,12 @@ export const tradeResources = System(
     const visit = caravanVisitAt(resources.time.get().seconds, trip)
     if (visit === null || (visit.stage !== 'resting' && visit.stage !== 'camped')) return
     // 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
+    const seed = resources.grid.get().seed
     const offer = tradeOfferOf(
       TRADE_SPECS,
-      resources.grid.get().seed,
+      seed,
       trip.year,
-      marketRateAt(resources.time.get().seconds),
+      marketRateAt(resources.time.get().seconds, seed),
     )
     const costs: ResourceCost[] = []
     let coins = 0

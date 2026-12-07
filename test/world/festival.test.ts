@@ -1,298 +1,226 @@
 /**
- * 节庆的世界结算：一场只结一次、降级链、扣账口径、心情经验与镇志、读档当晚的视图判定。
+ * 年度节庆的世界结算：确认即扣、截止记不办、D4 开席、跨年作废。
  *
- * 推进都夹在整点之间（节前 1 分钟 → 节后 1 分钟），避开按小时结算的心情与消耗；
- * 心情带 ±2 的抖动（回归 + 微抖），用带宽断言。
+ * 心情快照都夹在时刻前后各 1 分钟，避开按小时结算的消耗；
+ * 心情带 ±3 的单拍摆动（回归 2 + 微抖 1），用带宽断言。
  */
 import { describe, expect, it } from 'vitest'
 import {
-  FESTIVAL_GRAND_COINS,
-  FESTIVAL_MARKET_RATE,
-  FESTIVAL_MOOD_CANCELLED,
-  FESTIVAL_MOOD_GRAND,
-  FESTIVAL_MOOD_SIMPLE,
-  FESTIVAL_SIMPLE_FOOD,
-  FESTIVAL_XP_GRAND,
-  FESTIVAL_XP_SIMPLE,
+  FESTIVAL_COINS,
+  FESTIVAL_FOOD,
+  FESTIVAL_FUEL,
+  FESTIVAL_MOOD,
+  FESTIVAL_MOOD_MISSED,
+  FESTIVAL_XP,
   MILESTONE_SPECS,
-  TRADE_SPECS,
 } from '@src/game/core/balance'
-import { calendarAt, festivalAt, gameSecondsOf, marketRateAt } from '@src/game/core/gameTime'
+import { festivalDeadlineAt, festivalSeasonOfYear, gameSecondsOf } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
-import { tradeOfferOf } from '@src/game/core/trade'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, placeCamp } from './harness'
 
-/** 开局到第一个节开席前一分钟（17:59，避开整点结算），档位与开局资源按用例给 */
-const beforeFestival = (
-  choice: 'simple' | 'grand',
-  resources: Partial<ResourceStock>,
-): { world: GameWorld; at: number } => {
-  const world = createGameWorld({
+/** 一局小镇：营地建成、AGE 按给的，时间停在节前一天 08:00（只跨一个日奖励，经验不会先灌到上限） */
+function townAt(age: 1 | 2): GameWorld {
+  const base = createGameWorld({
     frame: GRID_FRAME,
     seed: 77,
-    resources: { ...EMPTY_RESOURCES, ...resources },
+    startSeconds: gameSecondsOf(1, festivalSeasonOfYear(1, 77), 3, 8),
+    resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
   })
-  placeCamp(world)
-  world.input.festivalChoice = choice
-  world.tick()
-  const at = festivalAt(calendarAt(world.view().seconds).year, calendarAt(world.view().seconds).season)
-  advanceTo(world, at - 60)
-  return { world, at }
+  placeCamp(base)
+  const save = base.save()
+  return createGameWorld({
+    frame: GRID_FRAME,
+    save: age === 2 ? { ...save, experience: { ...save.experience!, age: 2, value: 5 } } : save,
+  })
 }
 
 /** 同一批人的逐人心情位移（按 id 配对） */
 const moodShifts = (before: readonly Villager[], after: readonly Villager[]): number[] =>
   after.map((villager) => villager.mood - before.find((each) => each.id === villager.id)!.mood)
 
-describe('节庆的世界结算', () => {
-  it('盛办：口粮 ×2 / 人、柴 ×1 / 人、金币 10 只出营地，镇志记一场盛办，grand-festival 里程碑达成', () => {
-    const { world, at } = beforeFestival('grand', { food: 100, wood: 100, coin: 30 })
-    const people = world.view().villagers.length
-    const before = world.save().storage.camp
-    advanceTo(world, at + 60)
-    const save = world.save()
-    expect({
-      food: before.food - save.storage.camp.food,
-      wood: before.wood - save.storage.camp.wood,
-      coin: before.coin - save.storage.camp.coin,
-      festivals: save.chronicle!.festivals,
-      grandFestivals: save.chronicle!.grandFestivals,
-      milestone: world.view().chronicle.entries.find((entry) => entry.id === 'grand-festival')!.at !== null,
-    }).toEqual({
-      // 18:00 的整点拍又摊了一小时：每人 1/12 份口粮、每座建筑 1/24 木
-      food: expect.closeTo(people * 2 + people / 12, 5),
-      wood: expect.closeTo(people + 1 / 24, 5),
-      coin: FESTIVAL_GRAND_COINS,
-      festivals: 1,
-      grandFestivals: 1,
-      milestone: true,
-    })
-  })
+/** 节庆的截止与开席（seed 77、第 1 年这一局的节） */
+const deadline = (): number => festivalDeadlineAt(1, 77)
 
-  it('降级链：营地差 1 个金币、仓库有钱也降简办（金币只出营地）；口粮都付不起就取消，取消不扣账不计数', () => {
-    const downgraded = beforeFestival('grand', {
-      food: 100,
-      wood: 100,
-      coin: FESTIVAL_GRAND_COINS - 1,
-    })
-    const people = downgraded.world.view().villagers.length
-    // 仓库塞 50 金币：盛办的 10 个金币也只看营地
-    const withWarehouse = createGameWorld({
+describe('节庆的世界结算', () => {
+  it('确认即扣：口粮与柴先营地后仓库、金币只出营地、人头按确认那刻', () => {
+    const world = townAt(2)
+    // 营地只剩 3 份口粮，仓库垫着口粮 / 柴 / 金币
+    const save = world.save()
+    const filled = createGameWorld({
       frame: GRID_FRAME,
       save: {
-        ...downgraded.world.save(),
+        ...save,
         storage: {
-          ...downgraded.world.save().storage,
-          warehouses: [{ coord: { col: 0, row: 0 }, stock: { ...EMPTY_RESOURCES, coin: 50 } }],
+          ...save.storage,
+          camp: { ...save.storage.camp, food: 3 },
+          warehouses: [
+            { coord: { col: 0, row: 0 }, stock: { ...EMPTY_RESOURCES, food: 50, wood: 50, coin: 50 } },
+          ],
         },
       },
     })
-    const foodBefore = withWarehouse.save().storage.camp.food
-    advanceTo(withWarehouse, downgraded.at + 60)
-    const cancelled = beforeFestival('grand', {})
-    advanceTo(cancelled.world, cancelled.at + 60)
-    const after = cancelled.world.save()
-    expect({
-      // 简办只扣口粮 ×1 / 人，仓库的金币没动
-      food: foodBefore - withWarehouse.save().storage.camp.food,
-      warehouseCoin: withWarehouse.save().storage.warehouses[0]!.stock.coin,
-      result: withWarehouse.view().festival.result,
-      cancelledResult: cancelled.world.view().festival.result,
-      cancelledCamp: after.storage.camp,
-      cancelledFestivals: after.chronicle!.festivals,
+    const people = filled.view().villagers.length
+    const before = filled.save().storage
+    filled.input.confirmFestival = true
+    filled.tick()
+    const after = filled.save().storage
+    return expect({
+      campFood: before.camp.food - after.camp.food,
+      campWood: before.camp.wood - after.camp.wood,
+      campCoin: before.camp.coin - after.camp.coin,
+      warehouseFood: before.warehouses[0]!.stock.food - after.warehouses[0]!.stock.food,
+      warehouseWood: after.warehouses[0]!.stock.wood,
+      warehouseCoin: after.warehouses[0]!.stock.coin,
+      confirmed: filled.view().festival.confirmed,
     }).toEqual({
-      food: expect.closeTo(people * FESTIVAL_SIMPLE_FOOD + people / 12, 5),
+      campFood: 3,
+      campWood: people * FESTIVAL_FUEL,
+      campCoin: FESTIVAL_COINS,
+      warehouseFood: people * FESTIVAL_FOOD - 3,
+      warehouseWood: 50,
       warehouseCoin: 50,
-      result: 'simple',
-      cancelledResult: 'cancelled',
-      cancelledCamp: EMPTY_RESOURCES,
-      cancelledFestivals: 0,
+      confirmed: true,
     })
   })
 
-  it('三种结果的心情与经验：盛办 +20 / +4、简办 +8 / +2、取消 −6 / 0（心情带 ±2 的回归与抖动）', () => {
-    /** 同一时刻开席、只差资源与档位，收回逐人心情位移与经验增量 */
-    const run = (choice: 'simple' | 'grand', resources: Partial<ResourceStock>) => {
-      const { world, at } = beforeFestival(choice, resources)
+  it('不够确认不了、过截止确认不了；重复确认不重复扣', () => {
+    // 差 1 个金币：确认当没点，账一个不动
+    const poor = townAt(2)
+    const poorSave = poor.save()
+    const poorShort = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...poorSave,
+        storage: {
+          ...poorSave.storage,
+          camp: { ...poorSave.storage.camp, coin: FESTIVAL_COINS - 1 },
+        },
+      },
+    })
+    const poorBefore = poorShort.save().storage.camp
+    poorShort.input.confirmFestival = true
+    poorShort.tick()
+    const poorAfter = poorShort.save().storage.camp
+    // 过了截止再确认也当没点
+    const late = townAt(2)
+    advanceTo(late, deadline() + 60)
+    const lateBefore = late.save().storage.camp
+    late.input.confirmFestival = true
+    late.tick()
+    const lateAfter = late.save().storage.camp
+    // 确认两次只扣一次
+    const rich = townAt(2)
+    const people = rich.view().villagers.length
+    const richBefore = rich.save().storage.camp
+    rich.input.confirmFestival = true
+    rich.tick()
+    rich.input.confirmFestival = true
+    rich.tick()
+    const richAfter = rich.save().storage.camp
+    return expect({
+      poor: {
+        confirmed: poorShort.view().festival.confirmed,
+        food: poorBefore.food - poorAfter.food,
+        coin: poorBefore.coin - poorAfter.coin,
+      },
+      late: { confirmed: late.view().festival.confirmed, food: lateBefore.food - lateAfter.food },
+      once: {
+        food: richBefore.food - richAfter.food,
+        coin: richBefore.coin - richAfter.coin,
+      },
+      people,
+    }).toEqual({
+      poor: { confirmed: false, food: 0, coin: 0 },
+      late: { confirmed: false, food: 0 },
+      once: { food: people * FESTIVAL_FOOD, coin: FESTIVAL_COINS },
+      people: 4,
+    })
+  })
+
+  it('确认只管当年那场：跨年自动作废', () => {
+    const world = townAt(2)
+    world.input.confirmFestival = true
+    world.tick()
+    const confirmedYear1 = world.view().festival.confirmed
+    advanceTo(world, gameSecondsOf(2, 'spring', 1, 8))
+    return expect({
+      confirmedYear1,
+      confirmedYear2: world.view().festival.confirmed,
+    }).toEqual({ confirmedYear1: true, confirmedYear2: false })
+  })
+
+  it('截止没确认 = 不办：AGE II 全镇心情 −10、记 missed；AGE I 不开窗不罚不记', () => {
+    const run = (age: 1 | 2) => {
+      const world = townAt(age)
+      const open = world.view().festival.open
+      advanceTo(world, deadline() - 60)
       const moods = world.view().villagers
-      const exp = world.view().experience.value
-      advanceTo(world, at + 60)
+      advanceTo(world, deadline() + 60)
       return {
-        shifts: moodShifts(moods, world.view().villagers),
-        exp: world.view().experience.value - exp,
+        open,
+        mood: moodShifts(moods, world.view().villagers),
+        result: world.view().festival.result,
+        festivals: world.save().chronicle!.festivals,
       }
     }
-    const grand = run('grand', { food: 100, wood: 100, coin: 30 })
-    const simple = run('simple', { food: 100, wood: 100, coin: 30 })
-    // 取消：17:59 把口粮抽到付不起简办，但够 18:00 整点拍的份额 —— 拍里不缺额就不带饥饿污染
-    const short = beforeFestival('grand', { food: 100, wood: 100, coin: 30 })
-    const shortPeople = short.world.view().villagers.length
-    const shortSave = short.world.save()
-    const drained = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...shortSave,
-        storage: {
-          ...shortSave.storage,
-          camp: { ...shortSave.storage.camp, food: shortPeople / 2 },
-        },
+    const adult = run(2)
+    const young = run(1)
+    return expect({
+      adult: {
+        open: adult.open,
+        mood: adult.mood.every((delta) => Math.abs(delta - FESTIVAL_MOOD_MISSED) <= 3),
+        result: adult.result,
+        festivals: adult.festivals,
       },
-    })
-    const drainedMoods = drained.view().villagers
-    const drainedExp = drained.view().experience.value
-    advanceTo(drained, short.at + 60)
-    const cancelled = {
-      shifts: moodShifts(drainedMoods, drained.view().villagers),
-      exp: drained.view().experience.value - drainedExp,
-    }
-    const grandXp =
-      FESTIVAL_XP_GRAND + MILESTONE_SPECS.find((spec) => spec.id === 'grand-festival')!.xp
-    expect({
-      grand: grand.shifts.every((delta) => Math.abs(delta - FESTIVAL_MOOD_GRAND) <= 2),
-      grandExp: grand.exp,
-      simple: simple.shifts.every((delta) => Math.abs(delta - FESTIVAL_MOOD_SIMPLE) <= 2),
-      simpleExp: simple.exp,
-      cancelled: cancelled.shifts.every((delta) => Math.abs(delta - FESTIVAL_MOOD_CANCELLED) <= 2),
-      cancelledExp: cancelled.exp,
+      young: {
+        open: young.open,
+        mood: young.mood.every((delta) => Math.abs(delta) <= 3),
+        result: young.result,
+        festivals: young.festivals,
+      },
     }).toEqual({
-      grand: true,
-      grandExp: grandXp,
-      simple: true,
-      simpleExp: FESTIVAL_XP_SIMPLE,
-      cancelled: true,
-      cancelledExp: 0,
+      adult: { open: true, mood: true, result: 'missed', festivals: 0 },
+      young: { open: false, mood: true, result: null, festivals: 0 },
     })
   })
 
-  it('心情 95 的人盛办 +20 不越界：开席后全场 ≤ 100 且高位（取消会掉出带）', () => {
-    const { world, at } = beforeFestival('grand', { food: 100, wood: 100, coin: 30 })
-    const replay = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...world.save(),
-        villagers: world.save().villagers.map((villager) => ({ ...villager, mood: 95 })),
-      },
-    })
-    advanceTo(replay, at + 60)
-    expect(replay.view().villagers.every((villager) => villager.mood >= 98 && villager.mood <= 100)).toBe(
-      true,
-    )
-  })
-
-  it('一场只结一次：结完账、计数与结果就定了，再走半小时不第二次', () => {
-    const { world, at } = beforeFestival('grand', { food: 100, wood: 100, coin: 30 })
+  it('开席：心情 +40（封顶 100）、经验 +4、镇志记一场、里程碑达成；已确认的截止那刻不罚', () => {
+    const world = townAt(2)
+    world.input.confirmFestival = true
+    world.tick()
+    // 截止那刻平静过去（确认过）
+    advanceTo(world, deadline() - 60)
+    const deadlineMoods = world.view().villagers
+    advanceTo(world, deadline() + 60)
+    const deadlineQuiet = moodShifts(deadlineMoods, world.view().villagers)
+    // 开席
+    const at = world.view().festival.at
+    advanceTo(world, at - 60)
+    const moods = world.view().villagers
+    const exp = world.view().experience.value
     advanceTo(world, at + 60)
-    const snap = () => ({
-      camp: world.save().storage.camp,
-      festivals: world.save().chronicle!.festivals,
-      grandFestivals: world.save().chronicle!.grandFestivals,
-    })
-    const first = snap()
-    // 还在同一小时里走：不引入整点结算的消耗与心情
-    advanceTo(world, at + 2000)
-    expect(snap()).toEqual(first)
-  })
-
-  it('没人不过节：不扣不计，留痕之后当晚才落营地也不补办', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
-    })
-    const at = festivalAt(
-      calendarAt(world.view().seconds).year,
-      calendarAt(world.view().seconds).season,
-    )
-    advanceTo(world, at + 60)
-    const skipped = {
+    return expect({
+      deadlineQuiet: deadlineQuiet.every((delta) => Math.abs(delta) <= 3),
+      // 基准 60 的人 +40 就顶格：按「+40 封顶 100」算目标值
+      mood: moods.every((before) => {
+        const now = world.view().villagers.find((each) => each.id === before.id)!
+        return Math.abs(now.mood - Math.min(before.mood + FESTIVAL_MOOD, 100)) <= 3
+      }),
+      exp: world.view().experience.value - exp,
       festivals: world.save().chronicle!.festivals,
       result: world.view().festival.result,
-    }
-    placeCamp(world)
-    advanceTo(world, world.view().seconds + 600)
-    expect({ ...skipped, after: world.save().chronicle!.festivals }).toEqual({
-      festivals: 0,
-      result: null,
-      after: 0,
-    })
-  })
-
-  it('读档落在当晚：办成的场 holding true（村民外出围火），取消的 holding false，结果来自 lastResult', () => {
-    const grand = beforeFestival('grand', { food: 100, wood: 100, coin: 30 })
-    advanceTo(grand.world, grand.at + 120)
-    const cancelled = beforeFestival('grand', {})
-    advanceTo(cancelled.world, cancelled.at + 120)
-    const grandReplay = createGameWorld({ frame: GRID_FRAME, save: grand.world.save() })
-    const cancelledReplay = createGameWorld({ frame: GRID_FRAME, save: cancelled.world.save() })
-    expect({
-      grand: {
-        result: grandReplay.view().festival.result,
-        holding: grandReplay.view().festival.holding,
-        out: grandReplay.view().villagersOut,
-      },
-      cancelled: {
-        result: cancelledReplay.view().festival.result,
-        holding: cancelledReplay.view().festival.holding,
-      },
+      milestone:
+        world.view().chronicle.entries.find((entry) => entry.id === 'grand-festival')!.at !== null,
     }).toEqual({
-      grand: { result: 'grand', holding: true, out: true },
-      cancelled: { result: 'cancelled', holding: false },
+      deadlineQuiet: true,
+      mood: true,
+      exp: FESTIVAL_XP + MILESTONE_SPECS.find((spec) => spec.id === 'grand-festival')!.xp,
+      festivals: 1,
+      result: 'grand',
+      milestone: true,
     })
-  })
-
-  it('太晚进场不补办：旧档落在节后那天、或散场后才读进来，都当错过留痕', () => {
-    const late = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: gameSecondsOf(1, 'spring', 4, 8),
-      resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
-    })
-    placeCamp(late)
-    advanceTo(late, late.view().seconds + 600)
-    const closing = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: gameSecondsOf(1, 'spring', 3, 23),
-      resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
-    })
-    placeCamp(closing)
-    advanceTo(closing, closing.view().seconds + 600)
-    expect({
-      afterDay: {
-        festivals: late.save().chronicle!.festivals,
-        result: late.view().festival.result,
-      },
-      afterClose: {
-        festivals: closing.save().chronicle!.festivals,
-        result: closing.view().festival.result,
-      },
-    }).toEqual({
-      afterDay: { festivals: 0, result: null },
-      afterClose: { festivals: 0, result: null },
-    })
-  })
-
-  it('赶集：春 / 夏 / 秋 D3 全天卖价 ×1.5 向上取整，冬雪祭与平常日原价', () => {
-    expect({
-      dawn: marketRateAt(gameSecondsOf(1, 'spring', 3, 0)),
-      noon: marketRateAt(gameSecondsOf(1, 'summer', 3, 12)),
-      night: marketRateAt(gameSecondsOf(1, 'autumn', 3, 23)),
-      winter: marketRateAt(gameSecondsOf(1, 'winter', 3, 12)),
-      weekday: marketRateAt(gameSecondsOf(1, 'spring', 2, 12)),
-    }).toEqual({
-      dawn: FESTIVAL_MARKET_RATE,
-      noon: FESTIVAL_MARKET_RATE,
-      night: FESTIVAL_MARKET_RATE,
-      winter: 1,
-      weekday: 1,
-    })
-    const plain = tradeOfferOf(TRADE_SPECS, 4242, 1)
-    const fair = tradeOfferOf(TRADE_SPECS, 4242, 1, marketRateAt(gameSecondsOf(1, 'spring', 3, 12)))
-    expect(fair.every((row, index) => row.price === Math.ceil(plain[index]!.price * FESTIVAL_MARKET_RATE))).toBe(
-      true,
-    )
   })
 })

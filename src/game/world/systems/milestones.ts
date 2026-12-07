@@ -50,7 +50,7 @@ export const settleMilestones = System(
       mealChoices: resources.mealPlan.get().choices,
       deliveries: chronicle.deliveries,
       trades: chronicle.trades,
-      grandFestivals: chronicle.grandFestivals,
+      festivals: chronicle.festivals,
       incidentAt: chronicle.incidentAt,
     })
     const done = new Set(chronicle.milestones.map((entry) => entry.id))

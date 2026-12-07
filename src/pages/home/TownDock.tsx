@@ -5,9 +5,9 @@
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
 import {
-  FESTIVAL_GRAND_COINS,
-  FESTIVAL_GRAND_FOOD,
-  FESTIVAL_GRAND_FUEL,
+  FESTIVAL_COINS,
+  FESTIVAL_FOOD,
+  FESTIVAL_FUEL,
   SMOKED_FISH_MEAL_VALUE,
 } from '@src/game/core/balance'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
@@ -28,15 +28,17 @@ export interface TownDockProps {
   readonly stock: ResourceStock
   /** 每天 / 过冬的消耗预估 */
   readonly town: TownView
-  /** AGE II 才列熏鱼那一行与折算说明 */
+  /** AGE II 才列熏鱼那一行与折算说明，也才有节庆块 */
   readonly age: number
-  /** 节庆读数：下一个节与简办、盛办的选择 */
+  /** 节庆读数：今年的节与确认状态 */
   readonly festival: FestivalView
+  /** 全镇村民数：盛办花费按它算 */
+  readonly people: number
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
-  /** 换节庆档（简办 / 盛办） */
-  readonly onPickChoice: (choice: 'simple' | 'grand') => void
+  /** 确认今年的节（资源够才生效） */
+  readonly onConfirm: () => void
 }
 
 /** 消耗表的三行：口粮读 `meals`，木石同名 */
@@ -65,6 +67,29 @@ export function TownDock(props: TownDockProps) {
   /** 三行两列：口粮在 `meals` 里，木石同字段名 */
   const amountOf = (row: (typeof CONSUMPTION_ROWS)[number], column: 'daily' | 'winter'): number =>
     row === 'food' ? props.town[column].meals : props.town[column][row]
+
+  /** 盛办总花费与缺额（缺 0 = 够）：人头按现价 */
+  const costOf = () => ({
+    food: props.people * FESTIVAL_FOOD,
+    fuel: props.people * FESTIVAL_FUEL,
+    coins: FESTIVAL_COINS,
+  })
+  const lackOf = () => ({
+    food: Math.max(0, costOf().food - props.stock.food),
+    fuel: Math.max(0, costOf().fuel - props.stock.wood),
+    coins: Math.max(0, costOf().coins - props.stock.coin),
+  })
+  /** 「食物 ×8、木头 ×4、金币 10」这样的串：0 的项不列 */
+  const listText = (values: { food: number; fuel: number; coins: number }): string =>
+    [
+      values.food > 0 ? `${strings.resources.name.food} ×${values.food}` : null,
+      values.fuel > 0 ? `${strings.resources.name.wood} ×${values.fuel}` : null,
+      values.coins > 0 ? `${strings.resources.name.coin} ${values.coins}` : null,
+    ]
+      .filter((entry) => entry !== null)
+      .join('、')
+  const affordable = (): boolean =>
+    lackOf().food === 0 && lackOf().fuel === 0 && lackOf().coins === 0
 
   return (
     <div class="home_build home_town-block">
@@ -142,45 +167,45 @@ export function TownDock(props: TownDockProps) {
                 )}
               </For>
             </div>
-            <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
-              <div class="home_town-festival-head">
-                <span class="home_town-label">{strings.festival.title}</span>
-                <span class="home_town-value">
-                  {strings.festival.next(
-                    strings.festival.name[props.festival.id],
-                    strings.season.name[calendarAt(props.festival.at).season],
-                    calendarAt(props.festival.at).day,
-                  )}
-                </span>
-              </div>
-              <div
-                class="home_town-festival-choices"
-                role="group"
-                aria-label={strings.festival.choiceLabel}
-              >
-                <button
-                  type="button"
-                  class="home_town-festival-choice"
-                  classList={{ 'home_town-festival-choice-on': props.festival.choice === 'simple' }}
-                  aria-pressed={props.festival.choice === 'simple'}
-                  onClick={() => props.onPickChoice('simple')}
+            <Show when={props.age >= 2}>
+              <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
+                <div class="home_town-festival-head">
+                  <span class="home_town-label">{strings.festival.title}</span>
+                  <span class="home_town-value">
+                    {strings.festival.next(
+                      strings.festival.name[props.festival.id],
+                      strings.season.name[calendarAt(props.festival.at).season],
+                      calendarAt(props.festival.at).day,
+                    )}
+                  </span>
+                </div>
+                <span class="home_town-hint">{strings.festival.cost(listText(costOf()))}</span>
+                <Show
+                  when={!props.festival.confirmed}
+                  fallback={
+                    <span class="home_town-hint">
+                      <IconCheck size={15} /> {strings.festival.confirmed}
+                    </span>
+                  }
                 >
-                  {strings.festival.simple}
-                </button>
-                <button
-                  type="button"
-                  class="home_town-festival-choice"
-                  classList={{ 'home_town-festival-choice-on': props.festival.choice === 'grand' }}
-                  aria-pressed={props.festival.choice === 'grand'}
-                  onClick={() => props.onPickChoice('grand')}
-                >
-                  {strings.festival.grand}
-                </button>
+                  <Show when={props.festival.open}>
+                    <button
+                      type="button"
+                      class="home_town-festival-choice"
+                      disabled={!affordable()}
+                      onClick={() => props.onConfirm()}
+                    >
+                      {strings.festival.confirm}
+                    </button>
+                    <Show when={!affordable()}>
+                      <span class="home_town-festival-short">
+                        {strings.festival.short(listText(lackOf()))}
+                      </span>
+                    </Show>
+                  </Show>
+                </Show>
               </div>
-              <span class="home_town-hint">
-                {strings.festival.cost(FESTIVAL_GRAND_FOOD, FESTIVAL_GRAND_FUEL, FESTIVAL_GRAND_COINS)}
-              </span>
-            </div>
+            </Show>
           </div>
         </Show>
       </div>

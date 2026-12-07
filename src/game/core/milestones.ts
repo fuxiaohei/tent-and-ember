@@ -35,8 +35,8 @@ export interface MilestoneFacts {
   readonly winterClean: boolean
   readonly deliveries: number
   readonly trades: number
-  /** 办成的盛办场次 */
-  readonly grandFestivals: number
+  /** 办成的节庆场次 */
+  readonly festivals: number
   readonly calendar: GameCalendar
 }
 
@@ -58,7 +58,7 @@ export function milestoneFactsOf(input: {
   readonly mealChoices: readonly MealKind[]
   readonly deliveries: number
   readonly trades: number
-  readonly grandFestivals: number
+  readonly festivals: number
   readonly incidentAt: number | null
 }): MilestoneFacts {
   return {
@@ -74,7 +74,7 @@ export function milestoneFactsOf(input: {
     winterClean: winterCleanOf(input.incidentAt, input.seconds),
     deliveries: input.deliveries,
     trades: input.trades,
-    grandFestivals: input.grandFestivals,
+    festivals: input.festivals,
     calendar: calendarAt(input.seconds),
   }
 }
@@ -100,7 +100,7 @@ const COUNTERS: Partial<Record<MilestoneId, (facts: MilestoneFacts) => number>> 
   'smoked-stock': (facts) => facts.storage['smoked-fish'],
   'people-grown': (facts) => facts.people,
   'coin-purse': (facts) => facts.storage.coin,
-  'grand-festival': (facts) => facts.grandFestivals,
+  'grand-festival': (facts) => facts.festivals,
 }
 
 /** 已建成里有这一种建筑 */

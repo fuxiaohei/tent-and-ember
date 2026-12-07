@@ -2258,11 +2258,6 @@ button.home_villager-link:focus-visible {
   font-size: 15px;
 }
 
-.home_town-festival-choices {
-  display: flex;
-  gap: 8px;
-}
-
 .home_town-festival-choice {
   height: 32px;
   padding: 0 14px;
@@ -2272,12 +2267,19 @@ button.home_villager-link:focus-visible {
   font-size: 15px;
   color: #3f3f46;
   cursor: pointer;
+  align-self: flex-start;
 }
 
-.home_town-festival-choice-on {
-  border-color: #3f3f46;
-  background: #3f3f46;
-  color: #ffffff;
+.home_town-festival-choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 缺额：红字差额，和建造异常同一色 */
+.home_town-festival-short {
+  color: #b91c1c;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* 赶集日：卖单已加价的提示标 */

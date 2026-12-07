@@ -189,25 +189,26 @@ export const zhCN = {
   },
 
   /** 时间栏下面的目标条与它展开的镇志面板 */
-  /** 四季节庆 */
+  /** 年度节庆 */
   festival: {
     name: {
-      lantern: '春灯节',
       lake: '夏湖祭',
       harvest: '秋丰收市',
-      snow: '冬雪祭',
     },
-    today: (name: string) => `今天是${name}`,
-    openedGrand: (name: string) => `${name}盛大开席`,
-    openedSimple: (name: string) => `${name}开席`,
-    cancelled: (name: string) => `${name}办不起了`,
+    /** D3 早上还没确认就提醒 */
+    tomorrow: (name: string) => `明天是${name}，还来得及确认`,
+    /** 开席与没办 */
+    opened: (name: string) => `${name}开席`,
+    missed: '今年的节就这么过了',
     title: '节庆',
-    next: (name: string, season: string, day: number) => `下一个节：${name} · ${season}第 ${day} 天`,
-    choiceLabel: '怎么办',
-    simple: '简办',
-    grand: '盛办',
-    cost: (food: number, fuel: number, coins: number) =>
-      `盛办：每人口粮 ×${food}、木头 ×${fuel}、金币 ${coins}`,
+    next: (name: string, season: string, day: number) => `今年的节：${name} · ${season}第 ${day} 天`,
+    /** 花费清单：`list` 是「食物 ×8、木头 ×4、金币 10」这样的串 */
+    cost: (list: string) => `盛办：${list}`,
+    /** 确认按钮的两个状态 */
+    confirm: '确认',
+    confirmed: '已确认',
+    /** 资源不够：按钮灰掉，下面红字差额；`list` 是缺额串 */
+    short: (list: string) => `缺 ${list}`,
     market: '赶集 ×1.5',
   },
 
@@ -233,7 +234,7 @@ export const zhCN = {
       'wood-stock': '囤够木头',
       'winter-stock': '备齐过冬的口粮',
       'winter-clean': '平安过冬',
-      'grand-festival': '办一场盛大的节',
+      'grand-festival': '一年一节',
       sawmill: '建一座锯木厂',
       smokehouse: '建一座熏鱼坊',
       'first-trade': '做成第一笔交易',

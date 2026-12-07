@@ -42,6 +42,7 @@ import {
   DEFAULT_SPEED,
   calendarAt,
   clockAt,
+  festivalDeadlineAt,
   festivalOf,
   isWorkHour,
   marketRateAt,
@@ -172,11 +173,10 @@ const EMPTY_CHRONICLE: ChronicleState = {
   trades: 0,
   incidentAt: null,
   festivals: 0,
-  grandFestivals: 0,
 }
 
-/** 没有节庆记录：旧档没办过节、档位按盛办 */
-const EMPTY_FESTIVAL: FestivalState = { choice: 'grand', lastFestivalAt: null, lastResult: null }
+/** 没有节庆记录：旧档没确认过、没办过 */
+const EMPTY_FESTIVAL: FestivalState = { confirmedFor: null, lastFestivalAt: null, lastResult: null }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -404,13 +404,16 @@ export function selectedVillagerOf(
   }
 }
 
-/** 节庆读数：当前 / 下一个节、选的档、这一场的结果与在席状态 */
+/** 节庆读数：今年的节、确认状态、这一场的结果与在席状态 */
 export interface FestivalView {
   readonly id: FestivalId
   readonly at: number
-  readonly choice: 'simple' | 'grand'
-  readonly result: 'grand' | 'simple' | 'cancelled' | null
-  /** 现在是不是在席（D3 的 18:00~23:00，且这一场办成了） */
+  /** 这一场已经确认（资源已扣） */
+  readonly confirmed: boolean
+  /** 确认窗口开着：AGE II 起、且没过截止 */
+  readonly open: boolean
+  readonly result: 'grand' | 'missed' | null
+  /** 现在是不是在席（节日 18:00~00:00，且确认过） */
   readonly holding: boolean
 }
 
@@ -663,8 +666,17 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       }],
       // 镇志是后加的：旧档没有它，按空镇志读；已满足的里程碑下一帧照常达成
       [Chronicle, saved?.chronicle === undefined ? EMPTY_CHRONICLE : { ...EMPTY_CHRONICLE, ...saved.chronicle }],
-      // 节庆是后加的：旧档没这一项按没办过、盛办缺省
-      [Festival, saved?.festival ?? EMPTY_FESTIVAL],
+      // 节庆是后加的：旧档没这一项 / 只带旧字段，按没确认、没办过读
+      [
+        Festival,
+        saved?.festival === undefined
+          ? EMPTY_FESTIVAL
+          : {
+              confirmedFor: saved.festival.confirmedFor ?? null,
+              lastFestivalAt: saved.festival.lastFestivalAt ?? null,
+              lastResult: saved.festival.lastResult ?? null,
+            },
+      ],
     ],
     services: [[HostInput, input]],
   })
@@ -876,7 +888,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         TRADE_SPECS,
         grid.seed,
         caravanState?.year ?? calendarAt(time.seconds).year,
-        marketRateAt(time.seconds),
+        marketRateAt(time.seconds, grid.seed),
       )
       const tradeLots = tradableLotsOf(tradeOffer, derivedStore.storage)
       const facts = milestoneFactsOf({
@@ -887,7 +899,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         mealChoices: mealPlan.choices,
         deliveries: chronicleState.deliveries,
         trades: chronicleState.trades,
-        grandFestivals: chronicleState.grandFestivals,
+        festivals: chronicleState.festivals,
         incidentAt: chronicleState.incidentAt,
       })
       const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
@@ -916,14 +928,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           at: chronicleState.milestones.find((entry) => entry.id === spec.id)?.at ?? null,
         })),
       }
-      const festivalAtNext = nextFestivalAt(time.seconds)
+      const festivalAtNext = nextFestivalAt(time.seconds, grid.seed)
+      const festivalConfirmed = festivalState.confirmedFor === festivalAtNext
       const festivalResult =
         festivalState.lastFestivalAt === festivalAtNext ? festivalState.lastResult : null
       const festivalHolding =
+        festivalConfirmed &&
         calendarAt(time.seconds).day === FESTIVAL_DAY &&
         clock.hours >= FESTIVAL_HOUR &&
-        clock.hours < FESTIVAL_END_HOUR &&
-        (festivalResult === 'grand' || festivalResult === 'simple')
+        clock.hours < FESTIVAL_END_HOUR
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -1053,9 +1066,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         },
         villagersOut: villagersOutAt(clock.hours) || festivalHolding,
         festival: {
-          id: festivalOf(calendarAt(festivalAtNext).season),
+          id: festivalOf(calendarAt(festivalAtNext).year, grid.seed),
           at: festivalAtNext,
-          choice: festivalState.choice,
+          confirmed: festivalConfirmed,
+          open:
+            experience.state.age >= 2 &&
+            time.seconds < festivalDeadlineAt(calendarAt(festivalAtNext).year, grid.seed),
           result: festivalResult,
           holding: festivalHolding,
         },

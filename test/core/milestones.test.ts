@@ -58,7 +58,7 @@ function facts(overrides: {
   mealChoices?: readonly MealKind[]
   deliveries?: number
   trades?: number
-  grandFestivals?: number
+  festivals?: number
   incidentAt?: number | null
 } = {}): MilestoneFacts {
   return milestoneFactsOf({
@@ -69,7 +69,7 @@ function facts(overrides: {
     mealChoices: overrides.mealChoices ?? ALL_MEALS,
     deliveries: overrides.deliveries ?? 0,
     trades: overrides.trades ?? 0,
-    grandFestivals: overrides.grandFestivals ?? 0,
+    festivals: overrides.festivals ?? 0,
     incidentAt: overrides.incidentAt ?? null,
   })
 }
@@ -192,11 +192,11 @@ describe('里程碑判定', () => {
     })
   })
 
-  it('grand-festival 数盛办场次：0 场不算、1 场算，进度 0/1 到 1/1', () => {
+  it('grand-festival 数办成场次：0 场不算、1 场算，进度 0/1 到 1/1', () => {
     const spec = specOf('grand-festival')
-    expect(milestoneMet(spec, facts({ grandFestivals: 0 }))).toBe(false)
-    expect(milestoneMet(spec, facts({ grandFestivals: 1 }))).toBe(true)
-    expect(milestoneProgressOf(spec, facts({ grandFestivals: 1 }))).toEqual({
+    expect(milestoneMet(spec, facts({ festivals: 0 }))).toBe(false)
+    expect(milestoneMet(spec, facts({ festivals: 1 }))).toBe(true)
+    expect(milestoneProgressOf(spec, facts({ festivals: 1 }))).toEqual({
       current: 1,
       target: 1,
     })

@@ -1038,6 +1038,9 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walker.workSlot = workSlotOf(crew, villager)
     if (arrived) arriveAtWork(walker)
 
+    // 围欢与散场路上不按工地状态改道：回建筑由散场流程走完，到岗后照常收工进屋
+    if (walker.mode === 'fest' || walker.mode === 'festWalk' || walker.mode === 'toWork') return
+
     const site = siteOf(coord)
     // 渔场立在水上：采的湖在水里，人只站在栈桥上钓，不走采集路线
     if (site !== undefined && site.stage === 'finished' && site.building === 'fishery') {
@@ -1277,9 +1280,22 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       festivalAssign.clear()
       festivalSpots = center === null ? [] : festivalSpotsOf(center, tiles, sites)
       if (center === null) {
-        // 散场：各回各家，走到门口由正常流程收尾
+        // 散场：各回各的建筑 —— 工人沿路回场子、走到就进屋，闲人走回家
         for (const walker of walkers.values()) {
-          if (walker.mode === 'fest' || walker.mode === 'festWalk') beginHome(walker)
+          if (walker.mode !== 'fest' && walker.mode !== 'festWalk') continue
+          if (walker.workplace === null) {
+            beginHome(walker)
+            continue
+          }
+          swapTool(walker, 'build')
+          walker.route = routeBetween(
+            tileAt(walker.x, walker.z),
+            standTileOf(walker.workplace),
+            roads,
+            tiles,
+          )
+          walker.routeIndex = 1
+          beginRouteLeg(walker)
         }
       }
     },

@@ -248,8 +248,8 @@ export interface GameDriver {
   upgradeLumberCamp(coord: TileCoord): void
   /** 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认 */
   setMealChoices(choices: readonly MealKind[]): void
-  /** 换节庆档（简办 / 盛办）：开席后改只影响下一季 */
-  setFestivalChoice(choice: 'simple' | 'grand'): void
+  /** 确认今年的节：条件与资源在世界里再判一遍，不满足当没点 */
+  confirmFestival(): void
   /** 把一座种植园改成种什么：能不能改由世界再判一遍（玉米要买下 Corn 科技） */
   setPlantationCrop(coord: TileCoord, crop: CropId): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
@@ -635,9 +635,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeLumberCamp = coord
   }
 
-  /** 换节庆档（简办 / 盛办） */
-  const setFestivalChoice = (choice: 'simple' | 'grand'): void => {
-    world.input.festivalChoice = choice
+  /** 确认今年的节 */
+  const confirmFestival = (): void => {
+    world.input.confirmFestival = true
   }
 
   const setMealChoices = (choices: readonly MealKind[]): void => {
@@ -857,7 +857,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     buyTech,
     upgradeLumberCamp,
     setMealChoices,
-    setFestivalChoice,
+    confirmFestival,
     setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),

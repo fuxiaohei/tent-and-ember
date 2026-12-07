@@ -53,18 +53,15 @@
 | `MOOD_RATE_SPAN` | `120` |
 | `MOOD_RATE_CEIL` | `1.25` |
 | `MOOD_JITTER` | `1` |
-| `FESTIVAL_DAY` | `3` |
+| `FESTIVAL_DAY` | `4` |
 | `FESTIVAL_HOUR` | `18` |
-| `FESTIVAL_END_HOUR` | `23` |
-| `FESTIVAL_GRAND_FOOD` | `2` |
-| `FESTIVAL_GRAND_FUEL` | `1` |
-| `FESTIVAL_GRAND_COINS` | `10` |
-| `FESTIVAL_SIMPLE_FOOD` | `1` |
-| `FESTIVAL_MOOD_GRAND` | `20` |
-| `FESTIVAL_MOOD_SIMPLE` | `8` |
-| `FESTIVAL_MOOD_CANCELLED` | `-6` |
-| `FESTIVAL_XP_GRAND` | `4` |
-| `FESTIVAL_XP_SIMPLE` | `2` |
+| `FESTIVAL_END_HOUR` | `24` |
+| `FESTIVAL_FOOD` | `2` |
+| `FESTIVAL_FUEL` | `1` |
+| `FESTIVAL_COINS` | `10` |
+| `FESTIVAL_MOOD` | `40` |
+| `FESTIVAL_MOOD_MISSED` | `-10` |
+| `FESTIVAL_XP` | `4` |
 | `FESTIVAL_MARKET_RATE` | `1.5` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
@@ -93,7 +90,7 @@
 | `EXPERIENCE_CAMP_GAIN` | `20` |
 | `EXPERIENCE_STARVE_HOURS` | `6` |
 | `EXPERIENCE_UPKEEP_HOURS` | `12` |
-| `MILESTONE_SPECS` | `[{"id":"lumber-camp","age":1,"xp":4},{"id":"first-delivery","age":1,"xp":2},{"id":"quarry","age":1,"xp":4},{"id":"fishery","age":1,"xp":4},{"id":"plantation","age":1,"xp":4},{"id":"warehouse","age":1,"xp":4},{"id":"residence","age":1,"xp":4},{"id":"wood-stock","age":1,"xp":4,"target":150},{"id":"winter-stock","age":1,"xp":6},{"id":"winter-clean","age":1,"xp":6},{"id":"grand-festival","age":1,"xp":4,"target":1},{"id":"sawmill","age":2,"xp":4},{"id":"smokehouse","age":2,"xp":4},{"id":"first-trade","age":2,"xp":4},{"id":"plank-stock","age":2,"xp":3,"target":20},{"id":"smoked-stock","age":2,"xp":3,"target":20},{"id":"people-grown","age":2,"xp":4,"target":16},{"id":"coin-purse","age":2,"xp":4,"target":100}]` |
+| `MILESTONE_SPECS` | `[{"id":"lumber-camp","age":1,"xp":4},{"id":"first-delivery","age":1,"xp":2},{"id":"quarry","age":1,"xp":4},{"id":"fishery","age":1,"xp":4},{"id":"plantation","age":1,"xp":4},{"id":"warehouse","age":1,"xp":4},{"id":"residence","age":1,"xp":4},{"id":"wood-stock","age":1,"xp":4,"target":150},{"id":"winter-stock","age":1,"xp":6},{"id":"winter-clean","age":1,"xp":6},{"id":"sawmill","age":2,"xp":4},{"id":"smokehouse","age":2,"xp":4},{"id":"first-trade","age":2,"xp":4},{"id":"plank-stock","age":2,"xp":3,"target":20},{"id":"smoked-stock","age":2,"xp":3,"target":20},{"id":"people-grown","age":2,"xp":4,"target":16},{"id":"coin-purse","age":2,"xp":4,"target":100},{"id":"grand-festival","age":2,"xp":4,"target":1}]` |
 | `GATHER_CAPACITY` | `100` |
 | `LUMBER_GATHER_GAME_SECONDS_WORK` | `3600` |
 | `LUMBER_GATHER_GAME_SECONDS_IDLE` | `7200` |
@@ -127,7 +124,7 @@
 | 参数 | 值 |
 | --- | --- |
 | `CLOCK_STEP_SECONDS` | `600` |
-| `FESTIVALS` | `{"spring":"lantern","summer":"lake","autumn":"harvest","winter":"snow"}` |
+| `FESTIVAL_SEASON_SALT` | `3167` |
 | `DEFAULT_SPEED` | `1` |
 | `GAME_SPEEDS` | `[1,2,4]` |
 

@@ -87,7 +87,7 @@ export interface GameSave {
   readonly plantings?: readonly PlantingWork[]
   /** 居民 */
   readonly villagers: readonly Villager[]
-  /** 节庆：档位与最近一场；旧档没有按缺省读 */
+  /** 节庆：确认与最近一场；旧档没有按缺省读，旧档的 `choice` / 旧结果值不看 */
   readonly festival?: FestivalState
 }
 

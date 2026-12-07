@@ -584,4 +584,81 @@ describe('sceneVillagers 节庆围欢', () => {
       homeAfter: true,
     })
   })
+
+  it('散场：工人沿路走回自己的工作建筑进屋，闲人走回家', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 1,
+      startSeconds: 8 * 3600,
+      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },
+    })
+    const camp = placeCamp(world)
+    const tiles = world.view().tiles
+    const warehouseSpot = world
+      .view()
+      .grid.cells.find((cell) => buildBlock('warehouse', cell, tiles, world.view().sites) === null)!
+    world.input.place = { building: 'warehouse', coord: warehouseSpot }
+    world.tick()
+    const jumpTo = (target: number): void => {
+      world.input.realSeconds =
+        (target - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
+      world.tick()
+    }
+    const warehouseOf = () => world.view().sites.find((site) => site.building === 'warehouse')!
+    jumpTo(warehouseOf().startedAt! + totalGameSecondsOf('warehouse'))
+    // 推到 17:30：工人还在班上（18:00 才收工），开席后正好跨过收工那刻
+    if (world.view().seconds < 17 * 3600 + 30 * 60) jumpTo(17 * 3600 + 30 * 60)
+
+    const layer = createVillagerLayer({
+      scene: new Scene(),
+      sceneTint: createSceneTint(),
+      tiles: world.view().tiles,
+    })
+    const step = (seconds: number): void => {
+      const dt = 1 / 60
+      for (let t = 0; t < seconds; t += dt) {
+        world.input.realSeconds = dt
+        world.tick()
+        const next = world.view()
+        layer.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+        layer.advance(dt * next.speed)
+      }
+    }
+    const view = world.view()
+    const crew = [...view.villagers].sort((a, b) => a.id - b.id)
+    const workerIndex = crew.findIndex(
+      (villager) => villager.workplace !== null && sameCoord(villager.workplace, warehouseSpot),
+    )
+    const groups = () => layer.villagerGroups()
+    const near = (index: number, coord: TileCoord): boolean => {
+      const at = tileCenter(coord.col, coord.row)
+      const group = groups()[index]!
+      return Math.hypot(group.position.x - at.x, group.position.z - at.z) < 2
+    }
+    // 开席直接拉人：工人也来围欢（18:00 他们正好收工，不被工地状态拉回屋）
+    const center = festivalTileOf(camp, view.tiles, view.sites)
+    layer.setFestival(center)
+    step(20)
+    const stand = tileAt(groups()[workerIndex]!.position.x, groups()[workerIndex]!.position.z)
+    const gathered =
+      groups()[workerIndex]!.visible &&
+      hexDistance(center, stand) >= 1 &&
+      hexDistance(center, stand) <= 3
+    layer.setFestival(null)
+    step(12)
+    return expect({
+      gathered,
+      // 工人回到自己的工作建筑里进屋
+      workerAtWork: !groups()[workerIndex]!.visible && near(workerIndex, warehouseSpot),
+      // 闲人走回家
+      idlesHome: crew
+        .map((_, index) => index)
+        .filter((index) => index !== workerIndex)
+        .every((index) => !groups()[index]!.visible && near(index, camp)),
+    }).toEqual({
+      gathered: true,
+      workerAtWork: true,
+      idlesHome: true,
+    })
+  })
 })
