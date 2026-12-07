@@ -335,7 +335,8 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       walker.mounted.pose(clock * 1.1 + walker.phase)
       if (t >= 1) {
         walker.mode = 'fest'
-        walker.mounted.setAction('idle')
+        // 到位就欢呼：举手踊到散场
+        walker.mounted.setAction('cheer')
       }
       return
     }

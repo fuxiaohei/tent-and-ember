@@ -60,6 +60,7 @@ export type BuildingId =
   | 'warehouse'
   | 'market'
   | 'caravan-post'
+  | 'festival-center'
   | 'quarry'
   | 'fishery'
   | 'smokehouse'
@@ -242,6 +243,8 @@ const BUILDING_SHEET = {
   market: { terrain: 'grass' },
   // 商队出现点只有建成态：一杆旗立在那儿，没有工地阶段
   'caravan-post': { terrain: 'grass', stages: ['finished'] },
+  // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
+  'festival-center': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },

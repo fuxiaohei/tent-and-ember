@@ -84,6 +84,11 @@ export const BUILDING_SELECT_CUES: Record<BuildingId, readonly SfxNote[]> = {
     { voice: 'marimba', midi: 86, at: 0.06, duration: 0.12, velocity: 0.24 },
     { voice: 'steel', midi: 86, at: 0, duration: 0.1, velocity: 0.12 },
   ],
+  'festival-center': [
+    { voice: 'marimba', midi: 83, at: 0, duration: 0.11, velocity: 0.3 },
+    { voice: 'marimba', midi: 88, at: 0.06, duration: 0.12, velocity: 0.24 },
+    { voice: 'triangle', midi: 0, at: 0, duration: 0.06, velocity: 0.16 },
+  ],
   quarry: [
     { voice: 'marimba', midi: 62, at: 0, duration: 0.11, velocity: 0.32 },
     { voice: 'marimba', midi: 69, at: 0.06, duration: 0.12, velocity: 0.26 },

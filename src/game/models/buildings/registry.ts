@@ -12,6 +12,7 @@ import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
 import { buildFisheryGeometry } from '@src/game/models/buildings/fisheryModel'
 import { buildFisheryFoundationGeometry } from '@src/game/models/buildings/fisheryFoundationModel'
 import { buildFisherySiteGeometry } from '@src/game/models/buildings/fisherySiteModel'
+import { buildFestivalCenterGeometry } from '@src/game/models/buildings/festivalCenterModel'
 import { buildSmokehouseGeometry } from '@src/game/models/buildings/smokehouseModel'
 import { buildSmokehouseSiteGeometry } from '@src/game/models/buildings/smokehouseSiteModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
@@ -78,6 +79,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   },
   'caravan-post': {
     finished: buildCaravanPostGeometry,
+  },
+  // 节庆中心只有建成态：节庆当晚才摆出来的装饰摊场
+  'festival-center': {
+    finished: buildFestivalCenterGeometry,
   },
   quarry: {
     finished: buildQuarryGeometry,

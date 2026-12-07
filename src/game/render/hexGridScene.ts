@@ -423,7 +423,7 @@ export async function createHexGridScene(
   applyVillagerViewYaw(rig.view.azimuth)
 
   // —— 节庆装饰：盛办的灯笼与烟花，简办不挂 ——
-  const festivalDecor = createFestivalDecor(scene)
+  const festivalDecor = createFestivalDecor(scene, sceneTime, sceneTint)
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -462,6 +462,7 @@ export async function createHexGridScene(
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
     const nightness = nightnessAt(moment.phase, moment.progress)
     setNightness(nightness)
+    festivalDecor.setNightness(nightness)
     setCaravanNightness(nightness)
     renderer.setClearColor(NIGHT_SKY, nightness)
     animateCamps()

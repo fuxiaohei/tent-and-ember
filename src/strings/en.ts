@@ -630,6 +630,7 @@ export const en = {
       warehouse: 'Warehouse',
       market: 'Market',
       'caravan-post': 'Caravan post',
+      'festival-center': 'Festival center',
       quarry: 'Quarry',
       fishery: 'Fishery',
       smokehouse: 'Smokehouse',

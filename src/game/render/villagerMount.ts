@@ -212,6 +212,24 @@ export function mountVillager(
         return
       }
 
+      if (action === 'cheer') {
+        // 双手举过头顶左右挥、跟着节奏踊，头仰着
+        const bounce = Math.abs(Math.sin(seconds * 3.2))
+        hips.position.y = hipsY + bounce * 0.018
+        armL.rotation.x = -2.5 + Math.sin(seconds * 3.2) * 0.18
+        armR.rotation.x = -2.5 - Math.sin(seconds * 3.2) * 0.18
+        armL.rotation.z = 0.42
+        armR.rotation.z = -0.42
+        foreArmL.rotation.x = -0.35 + Math.sin(seconds * 3.2 + 1) * 0.12
+        foreArmR.rotation.x = -0.35 + Math.sin(seconds * 3.2 + 1 + Math.PI) * 0.12
+        chest.rotation.x = -0.08
+        head.rotation.x = -0.16
+        head.rotation.y = Math.sin(seconds * 1.2) * 0.16
+        legL.rotation.x = 0.03 * bounce
+        legR.rotation.x = -0.03 * bounce
+        return
+      }
+
       if (action === 'chop') {
         // 斧头从脑后抡到木桩上：举起慢、落下快，靠 beat 的余弦曲线
         const strike = beat(seconds, 2.4)

@@ -27,6 +27,7 @@ import type { TradeRequest } from '@src/game/core/trade'
 export type { TechView, TownView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
 import type { TechId } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
+import { festivalTileOf } from '@src/game/core/hex/festivalTile'
 import { moodBandOf } from '@src/game/core/mood'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
@@ -728,7 +729,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       (site) => site.building === 'base-camp' || site.building === 'grand-camp',
     )
     scene?.setFestival(
-      next.festival.holding && camp !== undefined ? camp.coord : null,
+      next.festival.holding && camp !== undefined
+        ? festivalTileOf(camp.coord, next.tiles, next.sites)
+        : null,
       next.festival.result === 'grand',
     )
     scene?.advance(realSeconds * next.speed, realSeconds)
