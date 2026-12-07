@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MOOD_DROP, MOOD_MATCH_BONUS } from '@src/game/core/balance'
-import { moodBandOf, moodBaseOf, moodHourOf } from '@src/game/core/mood'
+import { MOOD_DROP, MOOD_JITTER, MOOD_MATCH_BONUS } from '@src/game/core/balance'
+import { moodBandOf, moodBaseOf, moodHourOf, moodJitter } from '@src/game/core/mood'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
 
 const HOME = { col: 0, row: 0 }
@@ -48,6 +48,10 @@ describe('心情', () => {
       settled: moodHourOf(60, 60, 0, 0),
       ceiling: moodHourOf(99, 100, 0, 0),
       floor: moodHourOf(3, 60, 1, 0),
+      // 抖动在步进之后叠：不动时 ±J，封顶照旧
+      jittered: moodHourOf(60, 60, 0, 0, 1),
+      jitterCeiling: moodHourOf(100, 100, 0, 0, 1),
+      jitterFloor: moodHourOf(3, 60, 1, 0, -1),
     }).toEqual({
       starved: 60 - MOOD_DROP,
       frozenAndStarved: 60 - 2 * MOOD_DROP,
@@ -58,6 +62,30 @@ describe('心情', () => {
       settled: 60,
       ceiling: 100,
       floor: 0,
+      jittered: 61,
+      jitterCeiling: 100,
+      jitterFloor: 0,
+    })
+  })
+
+  it('抖动：同拍同人同结果，换拍换人会变，幅度不超 ±MOOD_JITTER', () => {
+    const first = moodJitter(7, 3600, 1)
+    const samples = [
+      moodJitter(7, 3600, 1),
+      moodJitter(7, 7200, 1),
+      moodJitter(7, 3600, 2),
+      moodJitter(8, 3600, 1),
+    ]
+    expect({
+      same: first,
+      otherHour: moodJitter(7, 7200, 1) !== first,
+      otherPerson: moodJitter(7, 3600, 2) !== first,
+      inRange: samples.every((value) => Math.abs(value) <= MOOD_JITTER),
+    }).toEqual({
+      same: first,
+      otherHour: true,
+      otherPerson: true,
+      inRange: true,
     })
   })
 

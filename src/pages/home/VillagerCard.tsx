@@ -31,7 +31,7 @@ export function VillagerInfo(props: VillagerInfoProps) {
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.mood.label}</span>
         <span class="home_tile-value">
-          {strings.mood.band[band()]}
+          {strings.mood.band[band()]} {Math.round(props.villager.mood)}
           <Show when={band() === 'leaving'}>
             <span class="home_tile-warning"> · {strings.mood.leavingNote}</span>
           </Show>

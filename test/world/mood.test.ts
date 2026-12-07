@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { START_GAME_SECONDS } from '@src/game/core/balance'
+import { MOOD_JITTER, START_GAME_SECONDS } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { moodBaseOf } from '@src/game/core/mood'
@@ -19,11 +19,13 @@ describe('心情的世界结算', () => {
       resources: { ...EMPTY_RESOURCES, food: 100, fish: 100 },
     })
     placeCamp(fed)
-    advanceTo(fed, fed.view().seconds + 6 * 3600)
+    // 爬基准最慢 +1/小时，给足 12 小时都进带
+    advanceTo(fed, fed.view().seconds + 12 * 3600)
     expect({
       starved: hungry.view().villagers.every((villager) => villager.mood < 60),
+      // 抖动 ±J 叠上回归的过冲：稳态带是基准 ±(1 + J) 以内
       recovered: fed.view().villagers.every(
-        (villager) => villager.mood === moodBaseOf(villager, null),
+        (villager) => Math.abs(villager.mood - moodBaseOf(villager, null)) <= 1 + MOOD_JITTER,
       ),
     }).toEqual({ starved: true, recovered: true })
   })

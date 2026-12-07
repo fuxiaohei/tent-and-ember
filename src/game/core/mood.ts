@@ -9,6 +9,7 @@
 import {
   MOOD_BASE,
   MOOD_DROP,
+  MOOD_JITTER,
   MOOD_LOW,
   MOOD_MATCH_BONUS,
   MOOD_RECOVER_DOWN,
@@ -16,7 +17,11 @@ import {
   TRAIT_SPECS,
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
+import { mixSeed, hashUnit } from '@src/game/core/random'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
+
+/** 心情抖动摇取的盐：与特质 / 吃饭的随机域分开 */
+const MOOD_JITTER_SALT = 7331
 
 /** 心情四档：开心 ≥ 75 / 平稳 40 ≤ mood < 75 / 低落 20 < mood < 40 / 想走 ≤ 20 */
 export type MoodBand = 'cheerful' | 'steady' | 'low' | 'leaving'
@@ -38,13 +43,14 @@ export function moodBaseOf(villager: Villager, building: PlaceableBuilding | nul
 
 /**
  * 一小时的心情步进：缺额按比例扣（没吃到与没烧到两项叠加），
- * 不缺的小时向基准线走（低于 +2、高于 −1），封顶 0 / 100。
+ * 不缺的小时向基准线走（低于 +2、高于 −1），步进后叠 `jitter`（缺省 0），封顶 0 / 100。
  */
 export function moodHourOf(
   mood: number,
   base: number,
   unfedRatio: number,
   coldRatio: number,
+  jitter = 0,
 ): number {
   const step =
     unfedRatio > 0 || coldRatio > 0
@@ -54,5 +60,10 @@ export function moodHourOf(
         : mood > base
           ? -MOOD_RECOVER_DOWN
           : 0
-  return Math.min(Math.max(mood + step, 0), 100)
+  return Math.min(Math.max(mood + step + jitter, 0), 100)
+}
+
+/** 这一拍这个人的抖动：同拍同人同结果，幅度 ±`MOOD_JITTER` */
+export function moodJitter(mapSeed: number, at: number, villagerId: number): number {
+  return (hashUnit(mixSeed(mapSeed, at, villagerId), MOOD_JITTER_SALT) - 0.5) * 2 * MOOD_JITTER
 }

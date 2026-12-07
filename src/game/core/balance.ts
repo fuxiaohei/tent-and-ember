@@ -276,6 +276,8 @@ export const MOOD_LOW = 20
 export const MOOD_RATE_FLOOR = 0.5
 export const MOOD_RATE_SPAN = 120
 export const MOOD_RATE_CEIL = 1.25
+/** 每人每拍的心情抖动上限：基准线附近 ±它小步晃 */
+export const MOOD_JITTER = 1
 
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
 

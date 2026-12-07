@@ -11,14 +11,15 @@ import {
 } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { calendarAt } from '@src/game/core/gameTime'
-import { moodBaseOf, moodHourOf } from '@src/game/core/mood'
+import { moodBaseOf, moodHourOf, moodJitter } from '@src/game/core/mood'
 import { isFrozenSeason } from '@src/game/core/season'
-import { MoodQueue, Sites, Villagers } from '@src/game/world/schema'
+import { Grid, MoodQueue, Sites, Villagers } from '@src/game/world/schema'
 
 export const settleMood = System(
   'Game/SettleMood',
   {
     resources: {
+      grid: readResource(Grid),
       sites: readResource(Sites),
       villagers: writeResource(Villagers),
       moodQueue: writeResource(MoodQueue),
@@ -27,6 +28,7 @@ export const settleMood = System(
   ({ resources }) => {
     const beats = resources.moodQueue.get()
     if (beats.length === 0) return
+    const seed = resources.grid.get().seed
     const sites = resources.sites.get()
     let next = resources.villagers.get()
     let changed = false
@@ -49,6 +51,7 @@ export const settleMood = System(
           moodBaseOf(villager, building),
           miss === undefined ? 0 : miss.unfed / mealShare,
           miss === undefined ? 0 : miss.cold / fuelShare,
+          moodJitter(seed, beat.at, villager.id),
         )
         if (mood !== villager.mood) changed = true
         return mood === villager.mood ? villager : { ...villager, mood }

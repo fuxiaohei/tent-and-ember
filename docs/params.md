@@ -52,6 +52,7 @@
 | `MOOD_RATE_FLOOR` | `0.5` |
 | `MOOD_RATE_SPAN` | `120` |
 | `MOOD_RATE_CEIL` | `1.25` |
+| `MOOD_JITTER` | `1` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
