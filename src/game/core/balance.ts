@@ -233,6 +233,32 @@ export interface PopulationCount {
 }
 
 /** 人口栏默认值 */
+/**
+ * 特质：每人一档，按外貌种子摇（`traitOf`），现算不入档。
+ * 对口建筑干得快 ×1.25；`moodBase` 是 0.3.2-3 心情系统的基准线。
+ */
+export type TraitId = 'fisher' | 'axer' | 'mason' | 'green-thumb' | 'handy' | 'optimist'
+
+/** 特质：`buildings` 是对口建筑（伐木场与 timber camp 同待遇），空数组 = 不对口 */
+export interface TraitSpec {
+  readonly id: TraitId
+  readonly buildings: readonly PlaceableBuilding[]
+  /** 心情基准线：乐天 70、其余 60（0.3.2-3 用） */
+  readonly moodBase: number
+}
+
+export const TRAIT_SPECS: readonly TraitSpec[] = [
+  { id: 'fisher', buildings: ['fishery'], moodBase: 60 },
+  { id: 'axer', buildings: ['lumber-camp', 'timber-camp'], moodBase: 60 },
+  { id: 'mason', buildings: ['quarry'], moodBase: 60 },
+  { id: 'green-thumb', buildings: ['plantation'], moodBase: 60 },
+  { id: 'handy', buildings: ['sawmill', 'smokehouse'], moodBase: 60 },
+  { id: 'optimist', buildings: [], moodBase: 70 },
+]
+
+/** 对口加成：×1.25 */
+export const TRAIT_MATCH_BONUS = 1.25
+
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */

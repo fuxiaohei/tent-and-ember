@@ -22,10 +22,13 @@ import {
   idleVillagers,
   pickVillagerAt,
   slotOffset,
+  traitMatches,
+  traitOf,
   villagersAt,
   villagersOutAt,
   walkTargets,
   workerSpot,
+  type Villager,
 } from '@src/game/core/villagers'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -144,6 +147,39 @@ describe('居民', () => {
     expect(idleVillagers(busy, 1).map((villager) => villager.id)).toEqual([1])
     expect(idleVillagers(busy, 99)).toHaveLength(3)
     expect(idleVillagers([], 2)).toEqual([])
+  })
+
+  it('特质同种子同结果，六种都摇得到；对口按建筑查，林场与伐木场同斧手', () => {
+    const seeds = Array.from({ length: 200 }, (_, index) => index * 7919 + 13)
+    const traits = seeds.map(traitOf)
+    expect({
+      stable: seeds.every((seed, index) => traitOf(seed) === traits[index]),
+      kinds: [...new Set(traits)].sort(),
+      lumber: traitMatches('axer', 'lumber-camp'),
+      timber: traitMatches('axer', 'timber-camp'),
+      wrong: traitMatches('axer', 'quarry'),
+    }).toEqual({
+      stable: true,
+      kinds: ['axer', 'fisher', 'green-thumb', 'handy', 'mason', 'optimist'],
+      lumber: true,
+      timber: true,
+      wrong: false,
+    })
+  })
+
+  it('派工对口先上：对口的排前面、同组按 id，缺口仍只取前几个', () => {
+    const seeds = Array.from({ length: 200 }, (_, index) => index + 1)
+    const matched = seeds.filter((seed) => traitMatches(traitOf(seed), 'fishery'))
+    const plain = seeds.filter((seed) => !traitMatches(traitOf(seed), 'fishery'))
+    // 0/2 不对口、1/3 对口
+    const crew: Villager[] = [plain[0]!, matched[0]!, plain[1]!, matched[1]!].map(
+      (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null }),
+    )
+    const prefer = (villager: Villager) => traitMatches(traitOf(villager.seed), 'fishery')
+    expect({
+      all: idleVillagers(crew, 4, prefer).map((villager) => villager.id),
+      fill: idleVillagers(crew, 2, prefer).map((villager) => villager.id),
+    }).toEqual({ all: [1, 3, 0, 2], fill: [1, 3] })
   })
 
   it('两个工位按工地朝向转、都在本格内且不重叠', () => {

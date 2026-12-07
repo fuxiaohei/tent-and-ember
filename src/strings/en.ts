@@ -6,7 +6,7 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type { MilestoneId, TechId } from '@src/game/core/balance'
+import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
@@ -490,6 +490,28 @@ export const en = {
     worksAt: 'Works at',
     /** 工作行：没活干 */
     idle: 'Idle',
+    /** 特质行的键名，右侧是特质名 */
+    trait: 'Trait',
+  },
+
+  /** 名片特质行：名字 + 一句说明 */
+  traits: {
+    name: {
+      fisher: 'Fisher',
+      axer: 'Lumberjack',
+      mason: 'Mason',
+      'green-thumb': 'Green Thumb',
+      handy: 'Handy',
+      optimist: 'Optimist',
+    } satisfies Record<TraitId, string>,
+    blurb: {
+      fisher: 'Fisheries run 25% faster',
+      axer: 'Lumber and timber camps run 25% faster',
+      mason: 'Quarries run 25% faster',
+      'green-thumb': 'Plantations pick 25% faster',
+      handy: 'Sawmill and smokehouse run 25% faster',
+      optimist: 'Keeps their spirits up',
+    } satisfies Record<TraitId, string>,
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */

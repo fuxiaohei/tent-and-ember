@@ -170,10 +170,10 @@ function nextSeasonSwitch(seconds: number): number {
 }
 
 /**
- * 从 `from` 到 `to` 采到多少点：工作 / 非工作时段按各自速率累加；
- * 会停产的场子跨换季时把冬天那几段跳过。
+ * 从 `from` 到 `to` 采到多少点：工作 / 非工作时段按各自速率累加，有效工时乘 `rate`
+ * （效率系数，缺省 1）；会停产的场子跨换季时把冬天那几段跳过。
  */
-export function gatherPointsBetween(spec: ProcessTiming, from: number, to: number): number {
+export function gatherPointsBetween(spec: ProcessTiming, from: number, to: number, rate = 1): number {
   if (!(to > from)) return 0
   let cursor = from
   let points = 0
@@ -187,7 +187,7 @@ export function gatherPointsBetween(spec: ProcessTiming, from: number, to: numbe
     }
     cursor = end
   }
-  return points
+  return points * rate
 }
 
 /** 没有别座场子占格时的空集合 */
@@ -229,7 +229,8 @@ export function nextGatherTile(
  *
  * `claimed` 是这一帧已经归别座场子的格子：自己的目标被占了也当没了，丢掉进度重挑。
  * `taken` / `stored` 保留小数，界面按整数显示；满仓时目标与 `taken` 原样留着，
- * 等有搬运时再接着采。这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
+ * 等有搬运时再接着采。有效工时乘 `rate`（效率系数，缺省 1）。
+ * 这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
  */
 export function gatherResource(
   harvest: SiteHarvest,
@@ -238,6 +239,7 @@ export function gatherResource(
   now: number,
   radius: number,
   claimed: ReadonlySet<string> = NO_CLAIMS,
+  rate = 1,
 ): HarvestStep {
   let current = world
   let target = harvest.target
@@ -256,7 +258,7 @@ export function gatherResource(
 
   if (target !== null && stored < GATHER_CAPACITY) {
     const gain = Math.min(
-      gatherPointsBetween(spec, harvest.lastAt, now),
+      gatherPointsBetween(spec, harvest.lastAt, now, rate),
       targetAmount - taken,
       GATHER_CAPACITY - stored,
     )

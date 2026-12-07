@@ -295,6 +295,7 @@ export function createFarm(
 /**
  * 这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田。
  * `paused` = 整座暂停：生长照旧，不采、不补种；`staffed` = 场里有工人，没工人也不采。
+ * 采摘的有效工时乘 `rate`（效率系数，缺省 1），不影响生长。
  */
 export function advanceFarm(
   farm: PlantationFarm,
@@ -303,6 +304,7 @@ export function advanceFarm(
   frozen: boolean,
   paused = false,
   staffed = true,
+  rate = 1,
 ): PlantationFarm {
   if (farm.fields.length === 0) {
     return farm.lastAt === now ? farm : { ...farm, lastAt: now }
@@ -385,7 +387,7 @@ export function advanceFarm(
       const workSeconds = farmWorkSecondsBetween(harvest.lastAt, now)
       const room = Math.max(0, GATHER_CAPACITY - stored)
       const gain = Math.min(
-        (workSeconds / 3600) * CROP_SPECS[field.crop].harvestPerHour,
+        ((workSeconds * rate) / 3600) * CROP_SPECS[field.crop].harvestPerHour,
         fieldRemainingOf(field),
         room,
       )

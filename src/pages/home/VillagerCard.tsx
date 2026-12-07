@@ -5,6 +5,7 @@
  */
 import { Show } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import { traitOf } from '@src/game/core/villagers'
 import type { SelectedVillagerView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { buildingValue } from '@src/strings/format'
@@ -18,12 +19,18 @@ export interface VillagerInfoProps {
 }
 
 export function VillagerInfo(props: VillagerInfoProps) {
+  const trait = () => traitOf(props.villager.seed)
   return (
     <>
       <div class="home_villager-head">
         <VillagerAvatar seed={props.villager.seed} size={48} />
         <span class="home_villager-name">{props.villager.name}</span>
       </div>
+      <div class="home_tile-row">
+        <span class="home_tile-key">{strings.villager.trait}</span>
+        <span class="home_tile-value">{strings.traits.name[trait()]}</span>
+      </div>
+      <span class="home_villager-blurb">{strings.traits.blurb[trait()]}</span>
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.villager.livesAt}</span>
         <button

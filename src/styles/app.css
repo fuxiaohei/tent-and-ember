@@ -967,6 +967,14 @@ button.home_tile-person-on {
   font-weight: 600;
 }
 
+/* 特质行下的一句说明：轻一档小字 */
+.home_villager-blurb {
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
 /* 住处 / 工作的建筑名可点：点了选中那一格 */
 button.home_villager-link {
   padding: 0;

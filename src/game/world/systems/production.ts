@@ -16,6 +16,7 @@ import {
   totalGameSecondsOf,
 } from '@src/game/core/construction'
 import { advanceFarm, createFarm, cropChoicesOf, farmSlots } from '@src/game/core/farm'
+import { efficiencyOf } from '@src/game/core/efficiency'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { recoverFish } from '@src/game/core/hex/fish'
@@ -45,6 +46,7 @@ import {
   Tech,
   Tiles,
   Time,
+  Villagers,
   type SawmillWork,
   type SmokehouseWork,
   type StoreState,
@@ -81,6 +83,7 @@ export const growPlantations = System(
       time: readResource(Time),
       caravan: readResource(Caravan),
       caravanPost: readResource(CaravanPost),
+      villagers: readResource(Villagers),
       plantations: writeResource(Plantations),
     },
   },
@@ -111,6 +114,7 @@ export const growPlantations = System(
           frozen,
           site.paused,
           site.workers.length > 0,
+          efficiencyOf(site.building, site.workers, resources.villagers.get(), now),
         )
         if (advanced !== next[index]) {
           next = next.map((farm, at) => (at === index ? advanced : farm))
@@ -182,6 +186,7 @@ export const gatherResources = System(
       props: writeResource(Props),
       fish: writeResource(Fish),
       time: readResource(Time),
+      villagers: readResource(Villagers),
     },
   },
   ({ resources }) => {
@@ -243,6 +248,7 @@ export const gatherResources = System(
         now,
         coverageRadiusOf(site.building) ?? 0,
         claimed,
+        efficiencyOf(site.building, site.workers, resources.villagers.get(), now),
       )
       next.push(step.harvest)
       if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
@@ -272,6 +278,7 @@ export const processTimber = System(
       sawmills: writeResource(Sawmills),
       storage: writeResource(Storage),
       time: readResource(Time),
+      villagers: readResource(Villagers),
     },
   },
   ({ resources }) => {
@@ -306,7 +313,8 @@ export const processTimber = System(
           work = { ...work, raw: work.raw + SAWMILL_FETCH_AMOUNT }
         }
       }
-      next.push(stepTimber(work, now))
+      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now)
+      next.push(stepTimber(work, now, rate))
     }
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])
@@ -364,6 +372,7 @@ export const processSmokehouse = System(
       smokehouses: writeResource(Smokehouses),
       storage: writeResource(Storage),
       time: readResource(Time),
+      villagers: readResource(Villagers),
     },
   },
   ({ resources }) => {
@@ -423,7 +432,8 @@ export const processSmokehouse = System(
                 }
         }
       }
-      next.push(stepSmoke(work, now))
+      const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now)
+      next.push(stepSmoke(work, now, rate))
     }
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])

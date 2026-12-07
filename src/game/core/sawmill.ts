@@ -24,15 +24,15 @@ export const SAWMILL_TIMING: ProcessTiming = {
 }
 
 /**
- * 结算一段加工：原料够就出板（每块吃 2 木），产品仓满就停；
+ * 结算一段加工：原料够就出板（每块吃 2 木），产品仓满就停；有效工时乘 `rate`（效率系数，缺省 1）。
  * 停着的时间不补成产量，料断了 / 满仓时半块板的进度不留。什么都没变就原样交回。
  */
-export function stepTimber(work: SawmillWork, now: number): SawmillWork {
+export function stepTimber(work: SawmillWork, now: number, rate = 1): SawmillWork {
   if (now === work.lastAt) return work
   if (work.raw < 2 || work.stored >= GATHER_CAPACITY) {
     return { ...work, lastAt: now }
   }
-  let progress = work.progress + gatherPointsBetween(SAWMILL_TIMING, work.lastAt, now)
+  let progress = work.progress + gatherPointsBetween(SAWMILL_TIMING, work.lastAt, now, rate)
   let raw = work.raw
   let stored = work.stored
   while (progress >= 1 && raw >= 2 && stored < GATHER_CAPACITY) {

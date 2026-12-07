@@ -353,6 +353,27 @@ export const zhCN = {
     livesAt: '住在',
     worksAt: '工作',
     idle: '闲着',
+    trait: '特质',
+  },
+
+  /** 名片特质行：名字 + 一句说明 */
+  traits: {
+    name: {
+      fisher: '渔手',
+      axer: '斧手',
+      mason: '石匠',
+      'green-thumb': '绿手指',
+      handy: '巧手',
+      optimist: '乐天',
+    },
+    blurb: {
+      fisher: '渔场产出快 25%',
+      axer: '伐木场与林场产出快 25%',
+      mason: '采石场产出快 25%',
+      'green-thumb': '种植园采摘快 25%',
+      handy: '锯木厂与熏鱼坊产出快 25%',
+      optimist: '心情不容易低',
+    },
   },
 
   /** 伐木场上交：到营地那一刻的气泡 */

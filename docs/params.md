@@ -41,6 +41,8 @@
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
 | `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
+| `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
+| `TRAIT_MATCH_BONUS` | `1.25` |
 | `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
@@ -151,6 +153,7 @@
 | `VILLAGER_NAMES` | `["Ada","Bram","Cora","Drew","Elsie","Finn","Greta","Hugo","Iris","Jory","Kira","Leo","Mabel","Nell","Otto","Pia","Quin","Rosa","Seth","Tess","Ulla","Vera","Wade","Wren","Yara","Zane","Alma","Bo","Cleo","Dara","Emil","Fran","Gil","Hana","Ines","Jon","Kit","Lena","Milo","Nora"]` |
 | `NAME_SALT` | `6151` |
 | `SEED_SALT` | `9157` |
+| `TRAIT_SALT` | `4231` |
 | `VILLAGER_DOOR_RADIUS` | `0.7` |
 | `VILLAGER_SPOT_SLOTS` | `4` |
 | `VILLAGER_SPOT_RADIUS` | `0.4` |

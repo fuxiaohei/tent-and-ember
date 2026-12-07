@@ -215,6 +215,51 @@
         "smoked-fish": 0,
         "coin": 0
       },
+      "TRAIT_SPECS": [
+        {
+          "id": "fisher",
+          "buildings": [
+            "fishery"
+          ],
+          "moodBase": 60
+        },
+        {
+          "id": "axer",
+          "buildings": [
+            "lumber-camp",
+            "timber-camp"
+          ],
+          "moodBase": 60
+        },
+        {
+          "id": "mason",
+          "buildings": [
+            "quarry"
+          ],
+          "moodBase": 60
+        },
+        {
+          "id": "green-thumb",
+          "buildings": [
+            "plantation"
+          ],
+          "moodBase": 60
+        },
+        {
+          "id": "handy",
+          "buildings": [
+            "sawmill",
+            "smokehouse"
+          ],
+          "moodBase": 60
+        },
+        {
+          "id": "optimist",
+          "buildings": [],
+          "moodBase": 70
+        }
+      ],
+      "TRAIT_MATCH_BONUS": 1.25,
       "DEFAULT_POPULATION": {
         "people": 0,
         "working": 0,
@@ -606,6 +651,7 @@
       ],
       "NAME_SALT": 6151,
       "SEED_SALT": 9157,
+      "TRAIT_SALT": 4231,
       "VILLAGER_DOOR_RADIUS": 0.7,
       "VILLAGER_SPOT_SLOTS": 4,
       "VILLAGER_SPOT_RADIUS": 0.4,

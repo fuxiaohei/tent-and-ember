@@ -130,6 +130,18 @@ describe('伐木场采集', () => {
     expect(gatherPointsBetween(night, 19 * 3600, 29 * 3600)).toBeCloseTo(9)
   })
 
+  it('效率系数乘有效工时：同一段时间 rate 越大采得越多，0 就不采', () => {
+    const world = worldOf(forestMap([AT]), propsOf([{ coord: AT, wood: 10 }]))
+    const take = (rate: number) =>
+      gatherResource(harvestOf(), WOOD, world, 9 * 3600, 4, new Set<string>(), rate).harvest.taken
+    // 0 → 9 小时：夜里 8 小时 4 点 + 早班 1 小时 1 点
+    expect({ base: take(1), fast: take(1.25), stopped: take(0) }).toEqual({
+      base: 5,
+      fast: 6.25,
+      stopped: 0,
+    })
+  })
+
   it('挑最近的一格并按游戏小时累加：同距离按 row、再按 col，没变化就交回原来的世界', () => {
     const tiles = forestMap([
       { col: 1, row: 0 },

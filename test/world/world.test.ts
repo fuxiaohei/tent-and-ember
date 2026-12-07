@@ -28,6 +28,7 @@ import {
   totalGameSecondsOf,
 } from '@src/game/core/construction'
 import type { ExperienceState } from '@src/game/core/experience'
+import { efficiencyOf } from '@src/game/core/efficiency'
 import { hexDistance, localKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { roadPath } from '@src/game/core/hex/roads'
 import { accessTileOf } from '@src/game/core/hex/coverage'
@@ -511,7 +512,8 @@ describe('游戏世界', () => {
 
     const placed = world.view()
     const site = placed.sites.find((candidate) => candidate.building === 'lumber-camp')!
-    expect(site.workers.map((worker) => worker.id)).toEqual([0, 1])
+    // 谁先上按「对口先上」（core 有专测）；这里管的是人数、到岗与工作地
+    expect(site.workers).toHaveLength(2)
     expect(site.workers.map((worker) => worker.arriveAt)).toEqual([
       site.startedAt,
       site.startedAt,
@@ -520,8 +522,8 @@ describe('游戏世界', () => {
     expect(site.stage).toBe('foundation')
     expect(site.working).toBe(false)
     expect(placed.population).toEqual({ people: 4, working: 2, jobs: 2 })
-    for (const id of [0, 1]) {
-      expect(placed.villagers.find((villager) => villager.id === id)?.workplace).toEqual(spot)
+    for (const worker of site.workers) {
+      expect(placed.villagers.find((villager) => villager.id === worker.id)?.workplace).toEqual(spot)
     }
 
     /** 推到指定游戏秒；目标必须比现在晚 */
@@ -582,15 +584,21 @@ describe('游戏世界', () => {
     world.tick()
     expect(world.view()).toBe(finished)
 
-    // 白天的下一个游戏小时正好 1 点，树还在
+    // 白天的下一个游戏小时 1 点 × 这座的效率（在岗工人的特质均值），树还在
+    const rate = efficiencyOf(
+      'lumber-camp',
+      lumberOf(finished).workers,
+      finished.villagers,
+      finished.seconds,
+    )
     jumpTo(finished.seconds + 3600)
     const after = world.view()
-    expect(lumberOf(after).harvest?.stored).toBeCloseTo(1)
-    expect(lumberOf(after).harvest?.remaining).toBe(targetWood - 1)
+    expect(lumberOf(after).harvest?.stored).toBeCloseTo(rate)
+    expect(lumberOf(after).harvest?.remaining).toBe(Math.floor(targetWood - rate))
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
     // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨；
-    // 连着两个整点采样都是 +1，方向翻上来了
+    // 连着两个整点采样都在涨，方向翻上来了
     const storedOf = (view: ReturnType<typeof world.view>): number =>
       lumberOf(view).harvest!.stored
     jumpTo(after.seconds + 3600)
@@ -901,11 +909,12 @@ describe('游戏世界', () => {
     // 目标是石头格：这一格有石头，木头是 0
     expect(world.view().props.rocks.some((rock) => sameCoord(rock, target))).toBe(true)
 
-    // 白天每 2 游戏小时 1 点
+    // 白天每 2 游戏小时 1 点 × 这座的效率
+    const rate = efficiencyOf('quarry', quarry.workers, world.view().villagers, world.view().seconds)
     const woodBefore = world.view().storage.wood
     const stoneBefore = world.view().storage.stone
     jumpTo(world.view().seconds + 4 * 3600)
-    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(2)
+    expect(quarryOf(world.view()).harvest!.stored).toBeCloseTo(2 * rate)
 
     // 一直推：攒满一车就发车，到营地进仓储的石头栏
     let delivered = false

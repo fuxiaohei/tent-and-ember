@@ -9,7 +9,13 @@ import {
 import { housingOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
-import { idleVillagers, villagersAt, type Villager } from '@src/game/core/villagers'
+import {
+  idleVillagers,
+  traitMatches,
+  traitOf,
+  villagersAt,
+  type Villager,
+} from '@src/game/core/villagers'
 import {
   Carts,
   Grid,
@@ -107,6 +113,8 @@ export const assignJobs = System(
       const picked = idleVillagers(
         nextVillagers.filter((villager) => !taken.has(villager.id)),
         slots - site.workers.length,
+        // 对口这座的排前面：施工岗同序
+        (villager) => traitMatches(traitOf(villager.seed), site.building),
       )
       if (picked.length === 0) continue
       for (const villager of picked) {

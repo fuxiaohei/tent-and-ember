@@ -9,10 +9,18 @@
 import {
   VILLAGERS_PER_HOME,
   BUILD_SPECS,
+  TRAIT_SPECS,
   VILLAGER_DAY_END_HOUR,
   VILLAGER_DAY_START_HOUR,
+  type TraitId,
 } from '@src/game/core/balance'
-import { annexYawAt, facingAt, facingYaw, siteCovers } from '@src/game/core/construction'
+import {
+  annexYawAt,
+  facingAt,
+  facingYaw,
+  siteCovers,
+  type PlaceableBuilding,
+} from '@src/game/core/construction'
 import { neighbors, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWalkable } from '@src/game/core/hex/reach'
@@ -45,6 +53,18 @@ export interface Villager {
 /** 名字洗牌与外貌种子各用一档盐，换一档不会把名字和长相连在一起 */
 export const NAME_SALT = 6151
 export const SEED_SALT = 9157
+/** 特质摇取的盐：与名字 / 外貌分开，互不牵动 */
+export const TRAIT_SALT = 4231
+
+/** 这个人的特质：同种子永远同一种，不入档 */
+export function traitOf(seed: number): TraitId {
+  return TRAIT_SPECS[Math.floor(hashUnit(seed, TRAIT_SALT) * TRAIT_SPECS.length)]!.id
+}
+
+/** 这人对不对这座的口 */
+export function traitMatches(trait: TraitId, building: PlaceableBuilding): boolean {
+  return TRAIT_SPECS.find((spec) => spec.id === trait)?.buildings.includes(building) ?? false
+}
 
 /**
  * 一座住址的这批人：名字按全局 id 取洗好的名字表，多座住址之间不会重名；
@@ -191,17 +211,19 @@ export function homeRingWalk(
 }
 
 /**
- * 还空着的人，按 id 升序：分队系统按岗位缺口取前几个。
+ * 还空着的人：`prefer` 为真的排前面（同组按 id 升序），
  * `count` 不是上限之外的补贴，取不到就少派几个。
  */
 export function idleVillagers(
   villagers: readonly Villager[],
   count: number,
+  prefer?: (villager: Villager) => boolean,
 ): readonly Villager[] {
   if (count <= 0) return []
+  const rank = (villager: Villager): number => (prefer?.(villager) === true ? 0 : 1)
   return villagers
     .filter((villager) => villager.workplace === null)
-    .sort((a, b) => a.id - b.id)
+    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
     .slice(0, count)
 }
 

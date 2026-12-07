@@ -27,14 +27,15 @@ export const SMOKEHOUSE_TIMING: ProcessTiming = {
 
 /**
  * 结算一段加工：两种原料各够 1 就出熏鱼（每条吃 1 鱼 + 1 木头），产品仓满就停；
+ * 有效工时乘 `rate`（效率系数，缺省 1）。
  * 停着的时间不补成产量，任一料断了 / 满仓时半条的进度不留。什么都没变就原样交回。
  */
-export function stepSmoke(work: SmokehouseWork, now: number): SmokehouseWork {
+export function stepSmoke(work: SmokehouseWork, now: number, rate = 1): SmokehouseWork {
   if (now === work.lastAt) return work
   if (work.rawWood < 1 || work.rawFish < 1 || work.stored >= GATHER_CAPACITY) {
     return { ...work, lastAt: now }
   }
-  let progress = work.progress + gatherPointsBetween(SMOKEHOUSE_TIMING, work.lastAt, now)
+  let progress = work.progress + gatherPointsBetween(SMOKEHOUSE_TIMING, work.lastAt, now, rate)
   let rawWood = work.rawWood
   let rawFish = work.rawFish
   let stored = work.stored
