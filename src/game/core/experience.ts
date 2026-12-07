@@ -48,7 +48,15 @@ export interface ExperienceView {
 }
 
 /** 变动的原因：七类各一句 toast 文案，里程碑那条带目标名 */
-export type ExperienceReason = 'camp' | 'daily' | 'starve' | 'upkeep' | 'market' | 'tech' | 'milestone'
+export type ExperienceReason =
+  | 'camp'
+  | 'daily'
+  | 'starve'
+  | 'upkeep'
+  | 'market'
+  | 'tech'
+  | 'milestone'
+  | 'festival'
 
 /** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑的带是哪一条 */
 export interface ExperienceChange {

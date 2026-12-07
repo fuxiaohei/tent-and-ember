@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gameSecondsOf } from '@src/game/core/caravan'
+import { gameSecondsOf } from '@src/game/core/gameTime'
 import { totalGameSecondsOf } from '@src/game/core/construction'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
@@ -13,6 +13,8 @@ function town(homes: number, coin = 100): GameWorld {
     startSeconds: gameSecondsOf(1, 'summer', 2, 8),
     resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000, coin },
   })
+  // 这批用例跨过夏 D3 的夏湖祭：钉成简办，节庆只动口粮不动金币
+  world.input.festivalChoice = 'simple'
   placeCamp(world)
   for (let index = 1; index < homes; index++) {
     const spot = freeSpot(world.view(), 'residence')!

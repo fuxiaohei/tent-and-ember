@@ -4,10 +4,17 @@
  * 同一时刻只开一个（状态归 `HomeView`）。熏鱼那一行与折算说明 AGE II 才出现。
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
-import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
+import {
+  FESTIVAL_GRAND_COINS,
+  FESTIVAL_GRAND_FOOD,
+  FESTIVAL_GRAND_FUEL,
+  SMOKED_FISH_MEAL_VALUE,
+} from '@src/game/core/balance'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
+import { calendarAt } from '@src/game/core/gameTime'
 import { formatResource, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
+import type { FestivalView } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconCheck, IconTent } from '@src/ui/icons'
@@ -23,9 +30,13 @@ export interface TownDockProps {
   readonly town: TownView
   /** AGE II 才列熏鱼那一行与折算说明 */
   readonly age: number
+  /** 节庆读数：下一个节与简办、盛办的选择 */
+  readonly festival: FestivalView
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
+  /** 换节庆档（简办 / 盛办） */
+  readonly onPickChoice: (choice: 'simple' | 'grand') => void
 }
 
 /** 消耗表的三行：口粮读 `meals`，木石同名 */
@@ -130,6 +141,45 @@ export function TownDock(props: TownDockProps) {
                   </div>
                 )}
               </For>
+            </div>
+            <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
+              <div class="home_town-festival-head">
+                <span class="home_town-label">{strings.festival.title}</span>
+                <span class="home_town-value">
+                  {strings.festival.next(
+                    strings.festival.name[props.festival.id],
+                    strings.season.name[calendarAt(props.festival.at).season],
+                    calendarAt(props.festival.at).day,
+                  )}
+                </span>
+              </div>
+              <div
+                class="home_town-festival-choices"
+                role="group"
+                aria-label={strings.festival.choiceLabel}
+              >
+                <button
+                  type="button"
+                  class="home_town-festival-choice"
+                  classList={{ 'home_town-festival-choice-on': props.festival.choice === 'simple' }}
+                  aria-pressed={props.festival.choice === 'simple'}
+                  onClick={() => props.onPickChoice('simple')}
+                >
+                  {strings.festival.simple}
+                </button>
+                <button
+                  type="button"
+                  class="home_town-festival-choice"
+                  classList={{ 'home_town-festival-choice-on': props.festival.choice === 'grand' }}
+                  aria-pressed={props.festival.choice === 'grand'}
+                  onClick={() => props.onPickChoice('grand')}
+                >
+                  {strings.festival.grand}
+                </button>
+              </div>
+              <span class="home_town-hint">
+                {strings.festival.cost(FESTIVAL_GRAND_FOOD, FESTIVAL_GRAND_FUEL, FESTIVAL_GRAND_COINS)}
+              </span>
             </div>
           </div>
         </Show>

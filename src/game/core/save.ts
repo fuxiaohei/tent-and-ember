@@ -15,6 +15,7 @@ import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
+import type { FestivalState } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
 import type {
   ChronicleState,
@@ -86,6 +87,8 @@ export interface GameSave {
   readonly plantings?: readonly PlantingWork[]
   /** 居民 */
   readonly villagers: readonly Villager[]
+  /** 节庆：档位与最近一场；旧档没有按缺省读 */
+  readonly festival?: FestivalState
 }
 
 export const SAVE_VERSION = 1
@@ -180,6 +183,7 @@ function isGameSave(data: unknown): data is GameSave {
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&
         isCaravanPostValue(data.caravanPost) &&
+        (data.festival === undefined || isRecord(data.festival)) &&
         (data.caravanTrip === undefined ||
           data.caravanTrip === null ||
           (isRecord(data.caravanTrip) &&

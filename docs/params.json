@@ -270,6 +270,19 @@
       "MOOD_RATE_SPAN": 120,
       "MOOD_RATE_CEIL": 1.25,
       "MOOD_JITTER": 1,
+      "FESTIVAL_DAY": 3,
+      "FESTIVAL_HOUR": 18,
+      "FESTIVAL_END_HOUR": 23,
+      "FESTIVAL_GRAND_FOOD": 2,
+      "FESTIVAL_GRAND_FUEL": 1,
+      "FESTIVAL_GRAND_COINS": 10,
+      "FESTIVAL_SIMPLE_FOOD": 1,
+      "FESTIVAL_MOOD_GRAND": 20,
+      "FESTIVAL_MOOD_SIMPLE": 8,
+      "FESTIVAL_MOOD_CANCELLED": -6,
+      "FESTIVAL_XP_GRAND": 4,
+      "FESTIVAL_XP_SIMPLE": 2,
+      "FESTIVAL_MARKET_RATE": 1.5,
       "DEFAULT_POPULATION": {
         "people": 0,
         "working": 0,
@@ -414,6 +427,12 @@
           "xp": 6
         },
         {
+          "id": "grand-festival",
+          "age": 1,
+          "xp": 4,
+          "target": 1
+        },
+        {
           "id": "sawmill",
           "age": 2,
           "xp": 4
@@ -502,6 +521,12 @@
     },
     "core/gameTime": {
       "CLOCK_STEP_SECONDS": 600,
+      "FESTIVALS": {
+        "spring": "lantern",
+        "summer": "lake",
+        "autumn": "harvest",
+        "winter": "snow"
+      },
       "DEFAULT_SPEED": 1,
       "GAME_SPEEDS": [
         1,

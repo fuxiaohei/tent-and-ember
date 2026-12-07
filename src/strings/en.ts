@@ -23,6 +23,7 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { IconGroupId } from '@src/ui/iconCatalog'
 import type { ResourceKind } from '@src/game/core/resources'
+import type { FestivalId } from '@src/game/core/gameTime'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import {
@@ -271,7 +272,38 @@ export const en = {
       upkeep: (delta: number) => `Experience ${signedDelta(delta)} — unpaid upkeep`,
       market: (delta: number) => `Experience ${signedDelta(delta)} — market built`,
       tech: (delta: number) => `Experience ${signedDelta(delta)} — technology unlocked`,
+      festival: (delta: number) => `Experience ${signedDelta(delta)} — festival`,
     } satisfies Record<Exclude<ExperienceReason, 'milestone'>, (delta: number) => string>,
+  },
+
+  /** 四季节庆 */
+  festival: {
+    /** 四个节的名字：键要覆盖所有 FestivalId */
+    name: {
+      lantern: 'Lantern Festival',
+      lake: 'Lake Festival',
+      harvest: 'Harvest Market',
+      snow: 'Snow Festival',
+    } satisfies Record<FestivalId, string>,
+    /** D3 早上只报节日名 */
+    today: (name: string) => `Today is the ${name}`,
+    /** 开席的三种结果 */
+    openedGrand: (name: string) => `A grand ${name} begins!`,
+    openedSimple: (name: string) => `The ${name} begins`,
+    cancelled: (name: string) => `The ${name} is cancelled`,
+    /** Town 面板「节庆」块 */
+    title: 'Festival',
+    /** 「下一个节」的名字与日期 */
+    next: (name: string, season: string, day: number) => `Next: ${name} · ${season} day ${day}`,
+    /** 简办 / 盛办两档 */
+    choiceLabel: 'Festivity',
+    simple: 'Simple',
+    grand: 'Grand',
+    /** 盛办的花费清单 */
+    cost: (food: number, fuel: number, coins: number) =>
+      `Grand: food ×${food} + wood ×${fuel} per person, ${coins} coins`,
+    /** 赶集日的加价标 */
+    market: 'Market day ×1.5',
   },
 
   /** 时间栏下面的目标条与它展开的镇志面板 */
@@ -285,7 +317,7 @@ export const en = {
       1: 'Fill the experience bar to upgrade the camp',
       2: 'Fill the experience bar to found the town',
     } satisfies Record<1 | 2, string>,
-    /** 十七条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
+    /** 十八条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
     name: {
       'lumber-camp': 'Build a lumber camp',
       'first-delivery': 'Receive the first cart delivery',
@@ -297,6 +329,7 @@ export const en = {
       'wood-stock': 'Stockpile wood',
       'winter-stock': 'Stock enough food for winter',
       'winter-clean': 'Get through winter without shortage',
+      'grand-festival': 'Host a grand festival',
       sawmill: 'Build a sawmill',
       smokehouse: 'Build a smokehouse',
       'first-trade': 'Make your first trade',

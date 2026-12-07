@@ -29,11 +29,13 @@ export interface TradeRequest {
 /**
  * 本次来访的可卖清单：从 `specs` 里按「种子 + 年份」摇 `TRADE_OFFER_COUNT` 种
  * （不够就全开），价在带内摇整数；同一年永远同一批，输出按资源栏顺序排。
+ * `priceRate` 是加价乘数（赶集用，缺省 1）：乘完向上取整。
  */
 export function tradeOfferOf(
   specs: readonly TradeSpec[],
   seed: number,
   year: number,
+  priceRate = 1,
 ): readonly TradeOffer[] {
   const count = Math.min(TRADE_OFFER_COUNT, specs.length)
   return specs
@@ -45,7 +47,9 @@ export function tradeOfferOf(
       return {
         kind: spec.kind,
         lot: spec.lot,
-        price: spec.band[0] + Math.floor(unit * (spec.band[1] - spec.band[0] + 1)),
+        price: Math.ceil(
+          (spec.band[0] + Math.floor(unit * (spec.band[1] - spec.band[0] + 1))) * priceRate,
+        ),
       }
     })
     .sort((a, b) => RESOURCE_KINDS.indexOf(a.kind) - RESOURCE_KINDS.indexOf(b.kind))

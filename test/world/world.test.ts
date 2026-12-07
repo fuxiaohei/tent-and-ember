@@ -1728,6 +1728,8 @@ function age2Save(value: number): GameSave {
       deliveries: 0,
       trades: 0,
       incidentAt: null,
+      festivals: 0,
+      grandFestivals: 0,
     },
   }
 }

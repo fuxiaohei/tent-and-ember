@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { caravanEndAt, gameSecondsOf } from '@src/game/core/caravan'
+import { caravanEndAt } from '@src/game/core/caravan'
+import { gameSecondsOf } from '@src/game/core/gameTime'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'

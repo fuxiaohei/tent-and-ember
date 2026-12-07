@@ -8,7 +8,7 @@ import {
   DAY_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
 } from '@src/game/core/balance'
-import { gameSecondsOf } from '@src/game/core/caravan'
+import { gameSecondsOf } from '@src/game/core/gameTime'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import { EMPTY_MEAL_TALLY } from '@src/game/core/consumption'
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
@@ -51,7 +51,14 @@ function snapshotWorld(food: number, seconds: number, incidentAt: number | null)
       seconds,
       storage: { ...save.storage, camp: { ...EMPTY_RESOURCES, food }, warehouses: [] },
       consumption: { lastMealAt: settledAt, last: { at: settledAt, ...EMPTY_MEAL_TALLY } },
-      chronicle: { milestones: [], deliveries: 0, trades: 0, incidentAt },
+      chronicle: {
+        milestones: [],
+        deliveries: 0,
+        trades: 0,
+        incidentAt,
+        festivals: 0,
+        grandFestivals: 0,
+      },
     },
   })
 }
@@ -71,7 +78,14 @@ function placeBuilding(world: GameWorld, building: PlaceableBuilding): TileCoord
 
 /** 存档里的镇志：`save()` 一直带着；没带（旧格式）按空镇志读 */
 const chronicleOf = (world: GameWorld): ChronicleState =>
-  world.save().chronicle ?? { milestones: [], deliveries: 0, trades: 0, incidentAt: null }
+  world.save().chronicle ?? {
+    milestones: [],
+    deliveries: 0,
+    trades: 0,
+    incidentAt: null,
+    festivals: 0,
+    grandFestivals: 0,
+  }
 
 /** 镇志里已达成的里程碑 id */
 const settledIds = (world: GameWorld): readonly string[] =>
@@ -157,7 +171,14 @@ describe('里程碑（世界）', () => {
       save: {
         ...base,
         experience: { ...base.experience!, age: 2, value: EXPERIENCE_AGE2_MAX },
-        chronicle: { milestones: [], deliveries: 1, trades: 0, incidentAt: null },
+        chronicle: {
+          milestones: [],
+          deliveries: 1,
+          trades: 0,
+          incidentAt: null,
+          festivals: 0,
+          grandFestivals: 0,
+        },
       },
     })
     capped.tick()
@@ -213,7 +234,14 @@ describe('里程碑（世界）', () => {
             delivered: false,
           },
         ],
-        chronicle: { milestones: [], deliveries: 0, trades: 0, incidentAt: null },
+        chronicle: {
+          milestones: [],
+          deliveries: 0,
+          trades: 0,
+          incidentAt: null,
+          festivals: 0,
+          grandFestivals: 0,
+        },
       },
     })
     const beforeDeliveries = chronicleOf(arrived).deliveries

@@ -134,6 +134,15 @@ export interface MealPlanState {
 
 export const MealPlan = Resource<MealPlanState>()('Game/MealPlan')
 
+/** 节庆：选的档、最近一场的开席时刻与结果；入档 */
+export interface FestivalState {
+  readonly choice: 'simple' | 'grand'
+  readonly lastFestivalAt: number | null
+  readonly lastResult: 'grand' | 'simple' | 'cancelled' | null
+}
+
+export const Festival = Resource<FestivalState>()('Game/Festival')
+
 /** 一拍里一个村民的缺额：对到村民 id */
 export interface MoodMiss {
   readonly id: number
@@ -198,6 +207,10 @@ export interface ChronicleState {
   readonly trades: number
   /** 最近一次断粮 / 维护欠费结算的游戏秒；没出过事是 null */
   readonly incidentAt: number | null
+  /** 办成的节庆场次（简办 + 盛办） */
+  readonly festivals: number
+  /** 其中盛办的场次 */
+  readonly grandFestivals: number
 }
 
 export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')
@@ -235,6 +248,8 @@ export interface HostInputState {
   trade?: TradeRequest
   /** 这一帧要买的科技；消费后清空 */
   buyTech?: TechId
+  /** 这一帧要改的节庆档；消费后清空 */
+  festivalChoice?: 'simple' | 'grand'
   /** 这一帧要换的小镇口粮选择；消费后清空 */
   mealChoices?: readonly MealKind[]
   /** 这一帧要升级成 timber camp 的那座伐木场；消费后清空 */

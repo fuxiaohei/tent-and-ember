@@ -279,6 +279,29 @@ export const MOOD_RATE_CEIL = 1.25
 /** 每人每拍的心情抖动上限：基准线附近 ±它小步晃 */
 export const MOOD_JITTER = 1
 
+// —— 节庆 ——
+
+/** 每季第几天过节 */
+export const FESTIVAL_DAY = 3
+/** 开席与散场的钟点 */
+export const FESTIVAL_HOUR = 18
+export const FESTIVAL_END_HOUR = 23
+/** 盛办：每人这么多份口粮 + 这么多木柴，另加这么多金币（只出营地） */
+export const FESTIVAL_GRAND_FOOD = 2
+export const FESTIVAL_GRAND_FUEL = 1
+export const FESTIVAL_GRAND_COINS = 10
+/** 简办：每人这么多份口粮 */
+export const FESTIVAL_SIMPLE_FOOD = 1
+/** 开席那一刻全镇每人心情 */
+export const FESTIVAL_MOOD_GRAND = 20
+export const FESTIVAL_MOOD_SIMPLE = 8
+export const FESTIVAL_MOOD_CANCELLED = -6
+/** 办成的经验（取消不给） */
+export const FESTIVAL_XP_GRAND = 4
+export const FESTIVAL_XP_SIMPLE = 2
+/** 赶集：商队在场的节当天，卖价 ×它（向上取整） */
+export const FESTIVAL_MARKET_RATE = 1.5
+
 export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
@@ -394,7 +417,7 @@ export interface MilestoneSpec {
   readonly target?: number
 }
 
-/** 十七张里程碑，顺序就是目标条的引导顺序 */
+/** 十八张里程碑，顺序就是目标条的引导顺序 */
 export const MILESTONE_SPECS = [
   { id: 'lumber-camp', age: 1, xp: 4 },
   { id: 'first-delivery', age: 1, xp: 2 },
@@ -406,6 +429,7 @@ export const MILESTONE_SPECS = [
   { id: 'wood-stock', age: 1, xp: 4, target: 150 },
   { id: 'winter-stock', age: 1, xp: 6 },
   { id: 'winter-clean', age: 1, xp: 6 },
+  { id: 'grand-festival', age: 1, xp: 4, target: 1 },
   { id: 'sawmill', age: 2, xp: 4 },
   { id: 'smokehouse', age: 2, xp: 4 },
   { id: 'first-trade', age: 2, xp: 4 },

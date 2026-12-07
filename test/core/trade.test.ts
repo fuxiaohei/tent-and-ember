@@ -62,4 +62,18 @@ describe('商队卖单', () => {
     const stock: ResourceStock = { ...EMPTY_RESOURCES, wood: 45 }
     expect(tradableLotsOf(offer, stock)).toEqual([2])
   })
+
+  it('priceRate 把价乘完向上取整；缺省与传 1 都不动价', () => {
+    const plain = tradeOfferOf(TRADE_SPECS, 4242, 1)
+    const fair = tradeOfferOf(TRADE_SPECS, 4242, 1, 1.5)
+    expect({
+      sameLots: fair.every((row, index) => row.lot === plain[index]!.lot),
+      bumped: fair.every((row, index) => row.price === Math.ceil(plain[index]!.price * 1.5)),
+      defaultUnchanged: tradeOfferOf(TRADE_SPECS, 4242, 1, 1).map((row) => row.price),
+    }).toEqual({
+      sameLots: true,
+      bumped: true,
+      defaultUnchanged: plain.map((row) => row.price),
+    })
+  })
 })

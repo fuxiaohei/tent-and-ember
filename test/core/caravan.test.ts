@@ -5,9 +5,9 @@ import {
   caravanSpotOf,
   caravanStartAt,
   caravanVisitAt,
-  gameSecondsOf,
   type CaravanTrip,
 } from '@src/game/core/caravan'
+import { gameSecondsOf } from '@src/game/core/gameTime'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'

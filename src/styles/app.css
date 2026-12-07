@@ -2241,6 +2241,51 @@ button.home_villager-link:focus-visible {
   color: #a1a1aa;
 }
 
+/* 节庆：下一个节的日期行 + 简办 / 盛办两档 */
+.home_town-festival {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.home_town-festival-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.home_town-festival-choices {
+  display: flex;
+  gap: 8px;
+}
+
+.home_town-festival-choice {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 15px;
+  color: #3f3f46;
+  cursor: pointer;
+}
+
+.home_town-festival-choice-on {
+  border-color: #3f3f46;
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+/* 赶集日：卖单已加价的提示标 */
+.home_trade-market {
+  font-size: 15px;
+  color: #b45309;
+}
+
 /* 消耗预估：三行（口粮 / 木 / 石）两列（每天 / 过冬总量） */
 .home_town-consumption {
   display: flex;

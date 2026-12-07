@@ -6,6 +6,7 @@
 import { System, readResource, service, writeResource } from '@src/ecs'
 import { caravanVisitAt } from '@src/game/core/caravan'
 import { TRADE_SPECS } from '@src/game/core/balance'
+import { marketRateAt } from '@src/game/core/gameTime'
 import { tradeOfferOf } from '@src/game/core/trade'
 import type { ResourceCost } from '@src/game/core/resources'
 import { spendResources } from '@src/game/core/resources'
@@ -40,7 +41,12 @@ export const tradeResources = System(
     const visit = caravanVisitAt(resources.time.get().seconds, trip)
     if (visit === null || (visit.stage !== 'resting' && visit.stage !== 'camped')) return
     // 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
-    const offer = tradeOfferOf(TRADE_SPECS, resources.grid.get().seed, trip.year)
+    const offer = tradeOfferOf(
+      TRADE_SPECS,
+      resources.grid.get().seed,
+      trip.year,
+      marketRateAt(resources.time.get().seconds),
+    )
     const costs: ResourceCost[] = []
     let coins = 0
     for (const item of offer) {

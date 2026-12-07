@@ -39,6 +39,8 @@ export interface AudioEngineOptions {
 export interface AudioEngine {
   unlock(): Promise<boolean>
   setSeason(season: SeasonKind, year: number): void
+  /** 节庆版配乐：更快、打击更密；关掉切回季版 */
+  setFestival(on: boolean): void
   /** 载入存档：seed 与季节 / 年份一起换，只重排一次 */
   setSeed(seed: number, season?: SeasonKind, year?: number): void
   setMusicEnabled(enabled: boolean): void
@@ -73,6 +75,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   let sfxEnabled = options.sfxEnabled ?? true
   let season: SeasonKind = DEFAULT_SEASON
   let year = 1
+  let festival = false
   let seed = options.seed ?? 0
   const lastCueAt = new Map<string, number>()
 
@@ -217,7 +220,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     wet.gain.value = 0
     dry.connect(musicBus)
     wet.connect(reverbSend)
-    const track = createMusicTrack(ctx, { dry, wet }, season, year, seed)
+    const track = createMusicTrack(ctx, { dry, wet }, season, year, seed, festival)
     const now = ctx.currentTime
     const end = now + Math.max(0.05, fade)
     dry.gain.linearRampToValueAtTime(1, end)
@@ -257,6 +260,12 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       if (season === nextSeason && year === nextYear) return
       season = nextSeason
       year = Math.max(0, Math.floor(nextYear))
+      if (ctx !== null && musicEnabled) startTrack(SEASON_CROSSFADE)
+    },
+
+    setFestival(on: boolean): void {
+      if (festival === on) return
+      festival = on
       if (ctx !== null && musicEnabled) startTrack(SEASON_CROSSFADE)
     },
 

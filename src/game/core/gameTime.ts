@@ -7,6 +7,9 @@
 import {
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
+  FESTIVAL_DAY,
+  FESTIVAL_HOUR,
+  FESTIVAL_MARKET_RATE,
   GAME_SECONDS_PER_REAL_SECOND,
   type WorkHours,
 } from '@src/game/core/balance'
@@ -14,6 +17,56 @@ import { SEASON_ORDER, isFrozenSeason, type SeasonKind } from '@src/game/core/se
 
 /** 时钟展示步长：10 分钟 */
 export const CLOCK_STEP_SECONDS = 10 * 60
+
+/** 某年某季某日某点的游戏总秒数 */
+export function gameSecondsOf(
+  year: number,
+  season: SeasonKind,
+  day: number,
+  hour: number,
+): number {
+  const dayIndex =
+    (year - 1) * SEASON_ORDER.length * DAYS_PER_SEASON +
+    SEASON_ORDER.indexOf(season) * DAYS_PER_SEASON +
+    (day - 1)
+  return dayIndex * DAY_GAME_SECONDS + hour * 3600
+}
+
+/** 节庆 id：四季各一个 */
+export type FestivalId = 'lantern' | 'lake' | 'harvest' | 'snow'
+
+export const FESTIVALS: Record<SeasonKind, FestivalId> = {
+  spring: 'lantern',
+  summer: 'lake',
+  autumn: 'harvest',
+  winter: 'snow',
+}
+
+/** 这一季的节庆 id */
+export function festivalOf(season: SeasonKind): FestivalId {
+  return FESTIVALS[season]
+}
+
+/** 开席时刻：某年某季 D3 18:00 的游戏秒 */
+export function festivalAt(year: number, season: SeasonKind): number {
+  return gameSecondsOf(year, season, FESTIVAL_DAY, FESTIVAL_HOUR)
+}
+
+/** 当前或下一个节的开席时刻：今天是节就返回今天这一场 */
+export function nextFestivalAt(seconds: number): number {
+  const cal = calendarAt(seconds)
+  const at = festivalAt(cal.year, cal.season)
+  if (seconds < at + DAY_GAME_SECONDS) return at
+  const index = SEASON_ORDER.indexOf(cal.season)
+  const next = SEASON_ORDER[(index + 1) % SEASON_ORDER.length]!
+  return festivalAt(next === 'spring' ? cal.year + 1 : cal.year, next)
+}
+
+/** 赶集加价：商队在场的节（春 / 夏 / 秋 D3）当天卖价 ×它；其余时候 1 */
+export function marketRateAt(seconds: number): number {
+  const cal = calendarAt(seconds)
+  return cal.day === FESTIVAL_DAY && cal.season !== 'winter' ? FESTIVAL_MARKET_RATE : 1
+}
 
 /** 倍率：0 = 暂停，1× / 2× / 4× */
 export type GameSpeed = 0 | 1 | 2 | 4

@@ -217,6 +217,21 @@ const AUTUMN_PERCUSSION: readonly PercussionPattern[] = [
 
 const WINTER_PERCUSSION: readonly PercussionPattern[] = []
 
+/** 节庆版的加速比：同季风格、更快 */
+const FESTIVAL_TEMPO = 1.18
+
+/** 节庆版：同季风格、更快（打击更密在编曲那边加成） */
+export function festivalStyleOf(style: SeasonStyle): SeasonStyle {
+  return {
+    ...style,
+    bpm: Math.round(style.bpm * FESTIVAL_TEMPO),
+    bpmRange: [
+      Math.round(style.bpmRange[0] * FESTIVAL_TEMPO),
+      Math.round(style.bpmRange[1] * FESTIVAL_TEMPO),
+    ],
+  }
+}
+
 export const SEASON_STYLES: Record<SeasonKind, SeasonStyle> = {
   spring: {
     season: 'spring',

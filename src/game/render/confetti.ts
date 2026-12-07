@@ -32,11 +32,59 @@ const DUST_OUT: readonly [number, number] = [0.35, 0.9]
 const DUST_GRAVITY = 1.6
 const DUST_LIFE = 0.8
 const DUST_COLOR = '#cbb894'
+/** 烟花：粒多、外扩大、重力轻，彩色 */
+const FIREWORK_COUNT = 90
+const FIREWORK_SIZE = 0.12
+const FIREWORK_UP: readonly [number, number] = [1.2, 2.4]
+const FIREWORK_OUT: readonly [number, number] = [1.6, 3.2]
+const FIREWORK_GRAVITY = 0.9
+const FIREWORK_LIFE = 1.6
 /** 完工弹一下：scale 0.85 → 1 */
 const POP_FROM = 0.85
 const POP_SECONDS = 0.25
 
-export type BurstKind = 'confetti' | 'dust'
+export type BurstKind = 'confetti' | 'dust' | 'firework'
+
+/** 一撮的参数表：三类各一份 */
+interface BurstSpec {
+  readonly count: number
+  readonly size: number
+  readonly up: readonly [number, number]
+  readonly out: readonly [number, number]
+  readonly gravity: number
+  readonly life: number
+  readonly colors: readonly string[]
+}
+
+const BURST_SPECS: Record<BurstKind, BurstSpec> = {
+  confetti: {
+    count: CONFETTI_COUNT,
+    size: CONFETTI_SIZE,
+    up: CONFETTI_UP,
+    out: CONFETTI_OUT,
+    gravity: CONFETTI_GRAVITY,
+    life: CONFETTI_LIFE,
+    colors: CONFETTI_COLORS,
+  },
+  dust: {
+    count: DUST_COUNT,
+    size: DUST_SIZE,
+    up: DUST_UP,
+    out: DUST_OUT,
+    gravity: DUST_GRAVITY,
+    life: DUST_LIFE,
+    colors: [DUST_COLOR],
+  },
+  firework: {
+    count: FIREWORK_COUNT,
+    size: FIREWORK_SIZE,
+    up: FIREWORK_UP,
+    out: FIREWORK_OUT,
+    gravity: FIREWORK_GRAVITY,
+    life: FIREWORK_LIFE,
+    colors: CONFETTI_COLORS,
+  },
+}
 
 /** 一撮粒子：位置与速度各一份，落地就趴着等生命走完 */
 interface Burst {
@@ -73,24 +121,22 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
   }
 
   const burst = (at: Vector3, kind: BurstKind): void => {
-    const confetti = kind === 'confetti'
-    const count = confetti ? CONFETTI_COUNT : DUST_COUNT
+    const spec = BURST_SPECS[kind]
+    const count = spec.count
     const positions = new Float32Array(count * 3)
     const velocities = new Float32Array(count * 3)
     const colors = new Float32Array(count * 3)
     const color = new Color()
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2
-      const out = between(confetti ? CONFETTI_OUT : DUST_OUT)
+      const out = between(spec.out)
       positions[i * 3] = at.x
       positions[i * 3 + 1] = at.y
       positions[i * 3 + 2] = at.z
       velocities[i * 3] = Math.cos(angle) * out
-      velocities[i * 3 + 1] = between(confetti ? CONFETTI_UP : DUST_UP)
+      velocities[i * 3 + 1] = between(spec.up)
       velocities[i * 3 + 2] = Math.sin(angle) * out
-      color.set(
-        confetti ? CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)] ?? '#ffffff' : DUST_COLOR,
-      )
+      color.set(spec.colors[Math.floor(Math.random() * spec.colors.length)] ?? '#ffffff')
       colors[i * 3] = color.r
       colors[i * 3 + 1] = color.g
       colors[i * 3 + 2] = color.b
@@ -99,7 +145,7 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
     const material = new PointsMaterial({
-      size: confetti ? CONFETTI_SIZE : DUST_SIZE,
+      size: spec.size,
       vertexColors: true,
       transparent: true,
       opacity: 1,
@@ -113,8 +159,8 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
       material,
       positions,
       velocities,
-      gravity: confetti ? CONFETTI_GRAVITY : DUST_GRAVITY,
-      life: confetti ? CONFETTI_LIFE : DUST_LIFE,
+      gravity: spec.gravity,
+      life: spec.life,
       age: 0,
     })
     while (bursts.length > MAX_BURSTS) {

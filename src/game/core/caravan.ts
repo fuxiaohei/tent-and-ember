@@ -13,10 +13,9 @@ import {
   CARAVAN_DEPART,
   CARAVAN_TILE_GAME_SECONDS,
   DAY_GAME_SECONDS,
-  DAYS_PER_SEASON,
 } from '@src/game/core/balance'
 import { siteCovers } from '@src/game/core/construction'
-import { calendarAt } from '@src/game/core/gameTime'
+import { calendarAt, gameSecondsOf } from '@src/game/core/gameTime'
 import {
   neighbors,
   sameCoord,
@@ -27,7 +26,6 @@ import {
 import { isWalkable } from '@src/game/core/hex/reach'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
-import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
 
 /** 一次来访的行程：出场时刻与路线定死，走到哪一步按时刻现算 */
 export interface CaravanTrip {
@@ -42,20 +40,6 @@ export interface CaravanTrip {
 
 /** 商队在场的四段：走去程 / 歇脚 / 扎营 / 走回程 */
 export type CaravanStage = 'walking' | 'resting' | 'camped' | 'returning'
-
-/** 某年某季某日某点的游戏总秒数 */
-export function gameSecondsOf(
-  year: number,
-  season: SeasonKind,
-  day: number,
-  hour: number,
-): number {
-  const dayIndex =
-    (year - 1) * SEASON_ORDER.length * DAYS_PER_SEASON +
-    SEASON_ORDER.indexOf(season) * DAYS_PER_SEASON +
-    (day - 1)
-  return dayIndex * DAY_GAME_SECONDS + hour * 3600
-}
 
 /**
  * 这一年商队的出场时刻；`null` = 今年不来。

@@ -4,7 +4,10 @@ import {
   advanceGameSeconds,
   calendarAt,
   clockAt,
+  festivalAt,
+  festivalOf,
   isWorkHour,
+  nextFestivalAt,
   winterDaysLeftAt,
   workSecondsBetween,
 } from '@src/game/core/gameTime'
@@ -81,5 +84,28 @@ describe('游戏时间', () => {
     expect(workSecondsBetween(0, DAY_GAME_SECONDS, { start: 9, end: 9 })).toBe(0)
     expect(workSecondsBetween(10, 10, day)).toBe(0)
     expect(workSecondsBetween(20, 10, day)).toBe(0)
+  })
+
+  it('festivalAt 是那年那季 D3 18:00；festivalOf 四季各一个节', () => {
+    expect({
+      spring: festivalOf('spring'),
+      summer: festivalOf('summer'),
+      autumn: festivalOf('autumn'),
+      winter: festivalOf('winter'),
+    }).toEqual({ spring: 'lantern', summer: 'lake', autumn: 'harvest', winter: 'snow' })
+    const at = festivalAt(1, 'autumn')
+    expect({ calendar: calendarAt(at), clock: clockAt(at) }).toEqual({
+      calendar: { year: 1, season: 'autumn', day: 3 },
+      clock: { hours: 18, minutes: 0 },
+    })
+  })
+
+  it('nextFestivalAt：D3 开席前沿用今天这一场，开席后到次日 18:00 还是它，再往后翻下一季（冬翻到明年春）', () => {
+    const today = festivalAt(1, 'spring')
+    expect(nextFestivalAt(today - 3600)).toBe(today)
+    expect(nextFestivalAt(today)).toBe(today)
+    expect(nextFestivalAt(today + DAY_GAME_SECONDS - 1)).toBe(today)
+    expect(nextFestivalAt(today + DAY_GAME_SECONDS)).toBe(festivalAt(1, 'summer'))
+    expect(nextFestivalAt(festivalAt(1, 'winter') + DAY_GAME_SECONDS)).toBe(festivalAt(2, 'spring'))
   })
 })

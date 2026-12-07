@@ -28,6 +28,7 @@ export function createMusicTrack(
   season: SeasonKind,
   year: number,
   seed: number,
+  festival = false,
 ): MusicTrack {
   const bars: ScoreBar[] = []
   /** `bars[0]` 是第几小节：播过的从队头丢掉，长挂机内存不涨 */
@@ -41,7 +42,7 @@ export function createMusicTrack(
 
   const ensureBars = (count: number): void => {
     while (firstBar + bars.length < count) {
-      const piece = planSeasonPiece(seed, season, year, pieceIndex)
+      const piece = planSeasonPiece(seed, season, year, pieceIndex, festival)
       pieceIndex++
       bpm = piece.bpm
       bars.push(...piece.bars)

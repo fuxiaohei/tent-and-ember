@@ -23,6 +23,9 @@ import {
 import {
   DEFAULT_PLANTATION_CROP,
   DEFAULT_RESOURCES,
+  FESTIVAL_DAY,
+  FESTIVAL_END_HOUR,
+  FESTIVAL_HOUR,
   GATHER_CAPACITY,
   MILESTONE_SPECS,
   MOOD_BASE,
@@ -39,8 +42,12 @@ import {
   DEFAULT_SPEED,
   calendarAt,
   clockAt,
+  festivalOf,
   isWorkHour,
+  marketRateAt,
+  nextFestivalAt,
   winterDaysLeftAt,
+  type FestivalId,
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
@@ -124,6 +131,7 @@ import {
   Chronicle,
   Consumption,
   Experience,
+  Festival,
   Fish,
   Grid,
   Harvests,
@@ -145,6 +153,7 @@ import {
   type CaravanPostSpot,
   type ChronicleState,
   type ConsumptionState,
+  type FestivalState,
   type HostInputState,
   type StoreState,
   type TechState,
@@ -157,7 +166,17 @@ const NO_VILLAGERS: readonly Villager[] = []
 const NO_SPOTS: readonly HomeSpots[] = []
 
 /** 空镇志：旧档没有 `chronicle` 字段时按它读 */
-const EMPTY_CHRONICLE: ChronicleState = { milestones: [], deliveries: 0, trades: 0, incidentAt: null }
+const EMPTY_CHRONICLE: ChronicleState = {
+  milestones: [],
+  deliveries: 0,
+  trades: 0,
+  incidentAt: null,
+  festivals: 0,
+  grandFestivals: 0,
+}
+
+/** 没有节庆记录：旧档没办过节、档位按盛办 */
+const EMPTY_FESTIVAL: FestivalState = { choice: 'grand', lastFestivalAt: null, lastResult: null }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -385,6 +404,16 @@ export function selectedVillagerOf(
   }
 }
 
+/** 节庆读数：当前 / 下一个节、选的档、这一场的结果与在席状态 */
+export interface FestivalView {
+  readonly id: FestivalId
+  readonly at: number
+  readonly choice: 'simple' | 'grand'
+  readonly result: 'grand' | 'simple' | 'cancelled' | null
+  /** 现在是不是在席（D3 的 18:00~23:00，且这一场办成了） */
+  readonly holding: boolean
+}
+
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
@@ -434,6 +463,7 @@ export interface WorldView {
   readonly experience: ExperienceView
   /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
   readonly goal: GoalView
+  readonly festival: FestivalView
   /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
   readonly chronicle: ChronicleView
   /** 选中那个人的名片读数：没选中 / 人不在了是 `null` */
@@ -632,7 +662,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         notices: [],
       }],
       // 镇志是后加的：旧档没有它，按空镇志读；已满足的里程碑下一帧照常达成
-      [Chronicle, saved?.chronicle ?? EMPTY_CHRONICLE],
+      [Chronicle, saved?.chronicle === undefined ? EMPTY_CHRONICLE : { ...EMPTY_CHRONICLE, ...saved.chronicle }],
+      // 节庆是后加的：旧档没这一项按没办过、盛办缺省
+      [Festival, saved?.festival ?? EMPTY_FESTIVAL],
     ],
     services: [[HostInput, input]],
   })
@@ -741,6 +773,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     caravanPost: required(CaravanPost),
     caravanTrip: required(Caravan),
     villagers: required(Villagers),
+    festival: required(Festival),
   })
 
   return {
@@ -765,6 +798,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const mealPlan = required(MealPlan)
       const experience = required(Experience)
       const chronicleState = required(Chronicle)
+      const festivalState = required(Festival)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const plantingState = required(Plantings)
@@ -842,6 +876,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         TRADE_SPECS,
         grid.seed,
         caravanState?.year ?? calendarAt(time.seconds).year,
+        marketRateAt(time.seconds),
       )
       const tradeLots = tradableLotsOf(tradeOffer, derivedStore.storage)
       const facts = milestoneFactsOf({
@@ -852,6 +887,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         mealChoices: mealPlan.choices,
         deliveries: chronicleState.deliveries,
         trades: chronicleState.trades,
+        grandFestivals: chronicleState.grandFestivals,
         incidentAt: chronicleState.incidentAt,
       })
       const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
@@ -880,6 +916,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           at: chronicleState.milestones.find((entry) => entry.id === spec.id)?.at ?? null,
         })),
       }
+      const festivalAtNext = nextFestivalAt(time.seconds)
+      const festivalResult =
+        festivalState.lastFestivalAt === festivalAtNext ? festivalState.lastResult : null
+      const festivalHolding =
+        calendarAt(time.seconds).day === FESTIVAL_DAY &&
+        clock.hours >= FESTIVAL_HOUR &&
+        clock.hours < FESTIVAL_END_HOUR &&
+        (festivalResult === 'grand' || festivalResult === 'simple')
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -1007,7 +1051,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           working: villagers.filter((villager) => villager.workplace !== null).length,
           jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },
-        villagersOut: villagersOutAt(clock.hours),
+        villagersOut: villagersOutAt(clock.hours) || festivalHolding,
+        festival: {
+          id: festivalOf(calendarAt(festivalAtNext).season),
+          at: festivalAtNext,
+          choice: festivalState.choice,
+          result: festivalResult,
+          holding: festivalHolding,
+        },
         meal: consumption.last,
         mealChoices: mealPlan.choices,
         town: {

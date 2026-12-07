@@ -47,6 +47,8 @@ export interface TradeDockProps {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的可卖清单 */
   readonly offer: readonly TradeOfferView[]
+  /** 赶集日：卖单已按加价算，面板挂「赶集」标 */
+  readonly marketDay: boolean
   /** 各行的当前库存 */
   readonly stock: ResourceStock
   /** dock 开没开：与 Build 菜单互斥，同一时刻只开一个（状态归 `HomeView`） */
@@ -153,6 +155,9 @@ export function TradeDock(props: TradeDockProps) {
         </Show>
         <Show when={props.open}>
         <div class="home_trade-menu" role="group" aria-label={strings.trade.title}>
+          <Show when={props.marketDay}>
+            <span class="home_trade-market">{strings.festival.market}</span>
+          </Show>
           <For each={props.offer}>
             {(row) => (
               <div class="home_trade-item">

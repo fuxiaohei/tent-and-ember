@@ -184,10 +184,33 @@ export const zhCN = {
       upkeep: (delta: number) => `经验 ${signedDelta(delta)}：欠维护费`,
       market: (delta: number) => `经验 ${signedDelta(delta)}：市场建成`,
       tech: (delta: number) => `经验 ${signedDelta(delta)}：解锁科技`,
+      festival: (delta: number) => `经验 ${signedDelta(delta)}：节庆`,
     },
   },
 
   /** 时间栏下面的目标条与它展开的镇志面板 */
+  /** 四季节庆 */
+  festival: {
+    name: {
+      lantern: '春灯节',
+      lake: '夏湖祭',
+      harvest: '秋丰收市',
+      snow: '冬雪祭',
+    },
+    today: (name: string) => `今天是${name}`,
+    openedGrand: (name: string) => `${name}盛大开席`,
+    openedSimple: (name: string) => `${name}开席`,
+    cancelled: (name: string) => `${name}办不起了`,
+    title: '节庆',
+    next: (name: string, season: string, day: number) => `下一个节：${name} · ${season}第 ${day} 天`,
+    choiceLabel: '怎么办',
+    simple: '简办',
+    grand: '盛办',
+    cost: (food: number, fuel: number, coins: number) =>
+      `盛办：每人口粮 ×${food}、木头 ×${fuel}、金币 ${coins}`,
+    market: '赶集 ×1.5',
+  },
+
   goals: {
     /** 「目标」二字 */
     label: '目标',
@@ -198,7 +221,7 @@ export const zhCN = {
       1: '经验攒满就能升级营地',
       2: '经验攒满就能立镇',
     },
-    /** 十七条目标名 */
+    /** 十八条目标名 */
     name: {
       'lumber-camp': '建一座伐木场',
       'first-delivery': '收到第一车货',
@@ -210,6 +233,7 @@ export const zhCN = {
       'wood-stock': '囤够木头',
       'winter-stock': '备齐过冬的口粮',
       'winter-clean': '平安过冬',
+      'grand-festival': '办一场盛大的节',
       sawmill: '建一座锯木厂',
       smokehouse: '建一座熏鱼坊',
       'first-trade': '做成第一笔交易',

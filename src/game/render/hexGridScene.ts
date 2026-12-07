@@ -49,6 +49,7 @@ import type { Weather } from '@src/game/core/weather'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildRoadBatch } from '@src/game/models/nature/roadModel'
 import { CameraRig } from '@src/game/render/cameraRig'
+import { createFestivalDecor } from '@src/game/render/sceneFestival'
 import { LINE_LAYER_Y } from '@src/game/models/layers'
 import { ROCK_SHADOW_COLOR } from '@src/game/models/nature/rockModel'
 import { lakePairSum } from '@src/game/render/terrainPalette'
@@ -151,6 +152,8 @@ export interface HexGridScene {
   setSelected(coord: TileCoord | null): void
   /** 选中小人：人圈摆到他脚底、逐帧跟着走；`null` 收起。与选中格并存 */
   setSelectedVillager(id: number | null): void
+  /** 节庆围火：办成的那场把人聚到营地边、盛办挂灯笼放烟花；`null` 散场 */
+  setFestival(at: TileCoord | null, grand: boolean): void
   /** 镜头平滑挪到这个人脚底（点名单选人用）；人不在场不动 */
   flyToVillager(id: number): void
   /** 切季节：地面与树冠按当季重算顶点色 */
@@ -414,9 +417,13 @@ export async function createHexGridScene(
     setViewYaw: applyVillagerViewYaw,
     advance: advanceVillagers,
     villagerPoints: villagerPointsOf,
+    setFestival: applyVillagerFestival,
     dispose: disposeVillagers,
   } = createVillagerLayer({ scene, sceneTint, tiles })
   applyVillagerViewYaw(rig.view.azimuth)
+
+  // —— 节庆装饰：盛办的灯笼与烟花，简办不挂 ——
+  const festivalDecor = createFestivalDecor(scene)
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -767,6 +774,12 @@ export async function createHexGridScene(
       followSelectedVillager()
       render()
     },
+    setFestival(at: TileCoord | null, grand: boolean): void {
+      const center = at === null ? null : tileCenter(at.col, at.row)
+      applyVillagerFestival(center)
+      festivalDecor.setFestival(center, grand)
+      render()
+    },
     flyToVillager,
     anchorOf(coord: TileCoord): { x: number; y: number } {
       const center = tileCenter(coord.col, coord.row)
@@ -846,6 +859,7 @@ export async function createHexGridScene(
       if (caravanVisible) stepCaravan()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
       const siteEffectsActive = advanceSiteEffects(realSeconds)
+      const festivalActive = festivalDecor.advance(realSeconds)
       const placementEffectsActive = advancePlacementEffects(realSeconds)
       const effectsActive = siteEffectsActive || placementEffectsActive
       // 换季按现实秒淡：暂停时也要走完
@@ -880,6 +894,7 @@ export async function createHexGridScene(
         snowActive ||
         seasonActive ||
         effectsActive ||
+        festivalActive ||
         flying ||
         dayDirty
       ) {
@@ -908,6 +923,7 @@ export async function createHexGridScene(
       canvas.removeEventListener('wheel', onWheel)
       canvas.remove()
       disposeSites()
+      festivalDecor.dispose()
       disposeVillagers()
       roadMesh.geometry.dispose()
       roadMaterial.dispose()

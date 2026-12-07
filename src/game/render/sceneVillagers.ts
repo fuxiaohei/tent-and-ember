@@ -141,6 +141,8 @@ export interface VillagerLayer {
   villagerGroups(): readonly Group[]
   /** 在场小人的实时位置：找人拾取与选中光环用；`visible` false = 在屋里 / 已收工 */
   villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[]
+  /** 围火：今晚有节，人聚到火堆这一圈（`null` 散场回家） */
+  setFestival(center: { readonly x: number; readonly z: number } | null): void
   dispose(): void
 }
 
@@ -175,6 +177,8 @@ interface Walker {
     | 'gather'
     | 'cart'
     | 'staff'
+    | 'fest'
+    | 'festWalk'
   /** 站着的格子：在屋里时为 null */
   at: TileCoord | null
   /** 走到空位后站在哪儿；回门口时为 null */
@@ -285,6 +289,59 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let firstSync = true
   /** 自己的一根时间轴：跟游戏倍率，暂停不走 */
   let clock = 0
+  /** 围火的圆心：`null` = 今晚没节 */
+  let festivalCenter: { readonly x: number; readonly z: number } | null = null
+
+  /** 围火站位：两圈围着火堆按 id 散开（黄金角），同一个人永远站同一格 */
+  const FESTIVAL_RING_IN = 1.5
+  const FESTIVAL_RING_OUT = 2.6
+  const FESTIVAL_SPIN = 2.399963
+
+  const festivalPoint = (walker: Walker): { x: number; z: number } => {
+    const radius = walker.id % 2 === 0 ? FESTIVAL_RING_IN : FESTIVAL_RING_OUT
+    const angle = walker.id * FESTIVAL_SPIN
+    return {
+      x: festivalCenter!.x + Math.cos(angle) * radius,
+      z: festivalCenter!.z + Math.sin(angle) * radius,
+    }
+  }
+
+  /** 围火：走到自己那一格、面火轻晃；家伙收起来，散场由 `setFestival(null)` 送回家 */
+  const stepFestival = (walker: Walker, seconds: number): void => {
+    const target = festivalPoint(walker)
+    if (walker.mode !== 'fest' && walker.mode !== 'festWalk') {
+      walker.mode = 'festWalk'
+      walker.at = null
+      walker.toSpot = null
+      walker.from = { x: walker.x, z: walker.z }
+      walker.to = target
+      walker.timer = 0
+      walker.duration = Math.max(
+        0.4,
+        Math.hypot(target.x - walker.x, target.z - walker.z) / (WALK_SPEED * walker.pace),
+      )
+      walker.group.visible = true
+      walker.fishing = false
+      swapTool(walker, null)
+      walker.mounted.setAction('walk')
+    }
+    if (walker.mode === 'festWalk') {
+      walker.timer += seconds
+      const t = Math.min(1, walker.timer / walker.duration)
+      walker.x = walker.from.x + (walker.to.x - walker.from.x) * t
+      walker.z = walker.from.z + (walker.to.z - walker.from.z) * t
+      walker.yaw = Math.atan2(festivalCenter!.x - walker.x, festivalCenter!.z - walker.z)
+      placeWalker(walker)
+      walker.mounted.pose(clock * 1.1 + walker.phase)
+      if (t >= 1) {
+        walker.mode = 'fest'
+        walker.mounted.setAction('idle')
+      }
+      return
+    }
+    placeWalker(walker)
+    walker.mounted.pose(clock + walker.phase)
+  }
 
   const idleFor = (walker: Walker): number => IDLE_MIN + walker.rng() * (IDLE_MAX - IDLE_MIN)
 
@@ -1199,12 +1256,30 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       viewYaw = next
     },
 
+    setFestival(center) {
+      if (center === festivalCenter) return
+      festivalCenter = center
+      if (center === null) {
+        // 散场：各回各家，走到门口由正常流程收尾
+        for (const walker of walkers.values()) {
+          if (walker.mode === 'fest' || walker.mode === 'festWalk') beginHome(walker)
+        }
+      }
+    },
+
     advance(seconds: number): boolean {
       if (seconds <= 0 || walkers.size === 0) return false
       clock += seconds
       let visible = false
       for (const walker of walkers.values()) {
         if (walker.mode === 'gone') continue
+
+        // 围火：今晚有节，场上的人一律去火堆那一圈（推车的跑完这一趟再说）
+        if (festivalCenter !== null && walker.mode !== 'cart') {
+          stepFestival(walker, seconds)
+          visible = true
+          continue
+        }
 
         // 工人：到站之后由工地状态决定露面 / 开敲 / 进屋
         if (walker.mode === 'atWork') {

@@ -247,6 +247,8 @@ export interface GameDriver {
   upgradeLumberCamp(coord: TileCoord): void
   /** 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认 */
   setMealChoices(choices: readonly MealKind[]): void
+  /** 换节庆档（简办 / 盛办）：开席后改只影响下一季 */
+  setFestivalChoice(choice: 'simple' | 'grand'): void
   /** 把一座种植园改成种什么：能不能改由世界再判一遍（玉米要买下 Corn 科技） */
   setPlantationCrop(coord: TileCoord, crop: CropId): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
@@ -632,6 +634,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeLumberCamp = coord
   }
 
+  /** 换节庆档（简办 / 盛办） */
+  const setFestivalChoice = (choice: 'simple' | 'grand'): void => {
+    world.input.festivalChoice = choice
+  }
+
   const setMealChoices = (choices: readonly MealKind[]): void => {
     world.input.mealChoices = choices
   }
@@ -716,6 +723,14 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
     scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+    // 节庆围火：办成的那场，画面按「时刻 + 结果」现算；散场 / 取消传 null
+    const camp = next.sites.find(
+      (site) => site.building === 'base-camp' || site.building === 'grand-camp',
+    )
+    scene?.setFestival(
+      next.festival.holding && camp !== undefined ? camp.coord : null,
+      next.festival.result === 'grand',
+    )
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
   }
@@ -839,6 +854,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     buyTech,
     upgradeLumberCamp,
     setMealChoices,
+    setFestivalChoice,
     setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
     resetView: () => scene?.resetView(),

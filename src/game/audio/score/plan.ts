@@ -9,6 +9,7 @@ import { SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
 import {
   SECTION_DENSITY,
   SEASON_STYLES,
+  festivalStyleOf,
   SHIFT_CYCLE,
   STEPS_PER_BAR,
 } from './style'
@@ -251,8 +252,13 @@ function melodyForBar(
   return { notes: out, lastMidi: previous }
 }
 
-function percussionForBar(style: SeasonStyle, barIndex: number, role: SectionRole): NoteEvent[] {
-  const density = SECTION_DENSITY[role]
+function percussionForBar(
+  style: SeasonStyle,
+  barIndex: number,
+  role: SectionRole,
+  boost = 1,
+): NoteEvent[] {
+  const density = SECTION_DENSITY[role] * boost
   const out: NoteEvent[] = []
   for (const pattern of style.percussion) {
     if (density < pattern.minDensity) continue
@@ -304,8 +310,9 @@ export function planSeasonPiece(
   season: SeasonKind,
   year: number,
   pieceIndex: number,
+  festival = false,
 ): SeasonPiece {
-  const style = SEASON_STYLES[season]
+  const style = festival ? festivalStyleOf(SEASON_STYLES[season]) : SEASON_STYLES[season]
   const safeYear = Math.max(0, Math.floor(year))
   const safePiece = Math.max(0, Math.floor(pieceIndex))
   const rng = createRng(
@@ -346,7 +353,7 @@ export function planSeasonPiece(
         notes.push(...melody.notes)
         lastLeadMidi = melody.lastMidi
       }
-      notes.push(...percussionForBar(style, barIndex, section.role))
+      notes.push(...percussionForBar(style, barIndex, section.role, festival ? 2 : 1))
       notes.push(
         ...accentForBar(style, tonic, chord, barIndex, barInSection, section.bars),
       )

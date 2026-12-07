@@ -167,7 +167,14 @@ describe('游戏驱动层', () => {
     // 读档时镇志是空的：已建成的伐木场第一帧照常达成
     driver.loadGame({
       ...saved,
-      chronicle: { milestones: [], deliveries: 0, trades: 0, incidentAt: null },
+      chronicle: {
+        milestones: [],
+        deliveries: 0,
+        trades: 0,
+        incidentAt: null,
+        festivals: 0,
+        grandFestivals: 0,
+      },
     })
     driver.step(0)
     driver.buyTech('tax')
