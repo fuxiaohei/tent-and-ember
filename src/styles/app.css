@@ -213,11 +213,11 @@ button {
 
 .home_goal-btn {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   min-height: 40px;
-  padding: 4px 14px;
+  padding: 8px 14px;
   border: 1px solid #d4d4d8;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
@@ -236,6 +236,14 @@ button {
 .home_goal-btn:focus-visible {
   outline: 2px solid #a1a1aa;
   outline-offset: 1px;
+}
+
+/* 目标行：标签 / 目标 / 进度 / 经验右对齐一排 */
+.home_goal-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 /* 「目标」二字 */
@@ -274,13 +282,14 @@ button {
   white-space: nowrap;
 }
 
-/* 愿望第二行：占满一行，左对齐 */
+/* 愿望行：与目标行之间一条横线，右对齐 */
 .home_goal-petition {
-  flex-basis: 100%;
+  border-top: 1px solid #d4d4d8;
+  padding-top: 6px;
   color: #71717a;
   font-size: 15px;
   line-height: 1.2;
-  text-align: left;
+  text-align: right;
   white-space: nowrap;
 }
 

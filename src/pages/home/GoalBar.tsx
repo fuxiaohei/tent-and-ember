@@ -77,14 +77,16 @@ export function GoalBar(props: GoalBarProps) {
         }`}
         onClick={() => props.onOpen(!props.open)}
       >
-        <span class="home_goal-label">{strings.goals.label}</span>
-        <span class="home_goal-text">{text()}</span>
-        <Show when={progressText() !== null}>
-          <span class="home_goal-progress">{progressText()}</span>
-        </Show>
-        <Show when={xpText() !== null}>
-          <span class="home_goal-xp">{xpText()}</span>
-        </Show>
+        <span class="home_goal-row">
+          <span class="home_goal-label">{strings.goals.label}</span>
+          <span class="home_goal-text">{text()}</span>
+          <Show when={progressText() !== null}>
+            <span class="home_goal-progress">{progressText()}</span>
+          </Show>
+          <Show when={xpText() !== null}>
+            <span class="home_goal-xp">{xpText()}</span>
+          </Show>
+        </span>
         <Show when={activeWish() !== null}>
           <span class="home_goal-petition">{wishLine()}</span>
         </Show>
