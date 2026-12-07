@@ -201,7 +201,7 @@ export const zhCN = {
     opened: (name: string) => `${name}开席`,
     missed: '今年的节就这么过了',
     title: '节庆',
-    next: (name: string, season: string, day: number) => `今年的节：${name} · ${season}第 ${day} 天`,
+    next: (name: string, season: string, day: number) => `下一个节：${name} · ${season}第 ${day} 天`,
     /** 花费清单：`list` 是「食物 ×8、木头 ×4、金币 10」这样的串 */
     cost: (list: string) => `盛办：${list}`,
     /** 确认按钮的两个状态 */

@@ -142,8 +142,8 @@ export interface VillagerLayer {
   villagerGroups(): readonly Group[]
   /** 在场小人的实时位置：找人拾取与选中光环用；`visible` false = 在屋里 / 已收工 */
   villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[]
-  /** 围欢：今晚有节，人沿路聚到中心附近的站位（`null` 散场回家） */
-  setFestival(center: TileCoord | null): void
+  /** 围欢：今晚有节，人沿路聚到中心附近的站位（`null` 散场回家；`post` 是商队旗标格，不站人） */
+  setFestival(center: TileCoord | null, post: TileCoord | null): void
   dispose(): void
 }
 
@@ -1274,11 +1274,11 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       viewYaw = next
     },
 
-    setFestival(center) {
+    setFestival(center, post) {
       if (sameCoord(center, festivalCenter)) return
       festivalCenter = center
       festivalAssign.clear()
-      festivalSpots = center === null ? [] : festivalSpotsOf(center, tiles, sites)
+      festivalSpots = center === null ? [] : festivalSpotsOf(center, tiles, sites, post)
       if (center === null) {
         // 散场：各回各的建筑 —— 工人沿路回场子、走到就进屋，闲人走回家
         for (const walker of walkers.values()) {

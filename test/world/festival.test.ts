@@ -14,7 +14,7 @@ import {
   FESTIVAL_XP,
   MILESTONE_SPECS,
 } from '@src/game/core/balance'
-import { festivalDeadlineAt, festivalSeasonOfYear, gameSecondsOf } from '@src/game/core/gameTime'
+import { calendarAt, festivalDeadlineAt, festivalSeasonOfYear, gameSecondsOf } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
@@ -150,6 +150,22 @@ describe('节庆的世界结算', () => {
       confirmedYear1,
       confirmedYear2: world.view().festival.confirmed,
     }).toEqual({ confirmedYear1: true, confirmedYear2: false })
+  })
+
+  it('节刚过完也能提前确认下一场：窗口开着、记的是明年的 at', () => {
+    const world = townAt(2)
+    // 今年的节没办、走到年末最后一天：下一个节已经是明年的
+    advanceTo(world, gameSecondsOf(1, 'winter', 5, 8))
+    const at = world.view().festival.at
+    const open = world.view().festival.open
+    world.input.confirmFestival = true
+    world.tick()
+    return expect({
+      open,
+      confirmed: world.view().festival.confirmed,
+      sameAt: world.view().festival.at === at,
+      year: calendarAt(at).year,
+    }).toEqual({ open: true, confirmed: true, sameAt: true, year: 2 })
   })
 
   it('截止没确认 = 不办：AGE II 全镇心情 −10、记 missed；AGE I 不开窗不罚不记', () => {

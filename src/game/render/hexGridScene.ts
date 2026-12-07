@@ -153,8 +153,8 @@ export interface HexGridScene {
   setSelected(coord: TileCoord | null): void
   /** 选中小人：人圈摆到他脚底、逐帧跟着走；`null` 收起。与选中格并存 */
   setSelectedVillager(id: number | null): void
-  /** 节庆围火：办成的那场把人聚到营地边、盛办挂灯笼放烟花；`null` 散场 */
-  setFestival(at: TileCoord | null, grand: boolean): void
+  /** 节庆围欢：办成的那场把人聚到营地边、盛办挂灯笼放烟花；`null` 散场；`post` 是商队旗标格 */
+  setFestival(at: TileCoord | null, grand: boolean, post: TileCoord | null): void
   /** 镜头平滑挪到这个人脚底（点名单选人用）；人不在场不动 */
   flyToVillager(id: number): void
   /** 切季节：地面与树冠按当季重算顶点色 */
@@ -782,11 +782,11 @@ export async function createHexGridScene(
       followSelectedVillager()
       render()
     },
-    setFestival(at: TileCoord | null, grand: boolean): void {
+    setFestival(at: TileCoord | null, grand: boolean, post: TileCoord | null): void {
       if (sameCoord(festivalAt, at) && grand === festivalGrand) return
       festivalAt = at
       festivalGrand = grand
-      applyVillagerFestival(at)
+      applyVillagerFestival(at, post)
       festivalDecor.setFestival(at === null ? null : tileCenter(at.col, at.row), grand)
       render()
     },

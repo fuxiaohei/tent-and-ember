@@ -65,7 +65,7 @@ describe('节庆站位', () => {
     })
   })
 
-  it('建筑格（含附属格）、树石格、水里不站人', () => {
+  it('建筑格（含附属格）、树石格、水里、商队旗标格不站人', () => {
     const center: TileCoord = { col: 3, row: 3 }
     const ring = neighbors(center.col, center.row)
     const building = ring[0]!
@@ -73,6 +73,7 @@ describe('节庆站位', () => {
     const forest = ring[2]!
     const stone = ring[3]!
     const lake = ring[4]!
+    const post = ring[5]!
     const spots = festivalSpotsOf(
       center,
       disk(center, 4, [
@@ -81,6 +82,7 @@ describe('节庆站位', () => {
         [lake, LAKE],
       ]),
       [{ coord: building, annex }],
+      post,
     )
     const used = new Set(spots.map((spot) => tileKey(spot.coord)))
     return expect({
@@ -89,7 +91,8 @@ describe('节庆站位', () => {
       forest: used.has(tileKey(forest)),
       stone: used.has(tileKey(stone)),
       lake: used.has(tileKey(lake)),
-      // 一圈六格废了五格，只剩一格能站
+      post: used.has(tileKey(post)),
+      // 一圈六格全废，一圈没人；人都在外圈
       ringOne: spots.filter((spot) => hexDistance(center, spot.coord) === 1).length,
     }).toEqual({
       building: false,
@@ -97,7 +100,8 @@ describe('节庆站位', () => {
       forest: false,
       stone: false,
       lake: false,
-      ringOne: FESTIVAL_SLOTS_PER_TILE,
+      post: false,
+      ringOne: 0,
     })
   })
 
@@ -131,12 +135,15 @@ describe('节庆中心落格', () => {
       // 空着的时候落点就是邻居里的一块，而且同一张图不跳
       stable: sameCoord(festivalTileOf(camp, flat, []), festivalTileOf(camp, flat, [])),
       inRing: ring.some((coord) => sameCoord(coord, festivalTileOf(camp, flat, []))),
+      // 商队旗标格不落中心
+      avoidPost: !sameCoord(festivalTileOf(camp, flat, [], ring[0]!), ring[0]!),
     }).toEqual({
       lastSpot: open,
       full: camp,
       allWater: camp,
       stable: true,
       inRing: true,
+      avoidPost: true,
     })
   })
 })

@@ -1,5 +1,5 @@
 /**
- * 节庆中心落在哪：营地旁第一块能落脚的空地（走得通、没建筑）。
+ * 节庆中心落在哪：营地旁第一块能落脚的空地（走得通、没建筑、没商队旗标）。
  * 顺序固定，同一张图永远同一格；都占着就落回营地那一格。
  * 围欢站位：中心 1~3 圈能落脚的空格，每格 3 人，先近后远。
  */
@@ -17,10 +17,12 @@ export function festivalTileOf(
   camp: TileCoord,
   tiles: TileMap,
   sites: readonly { readonly coord: TileCoord }[],
+  post: TileCoord | null = null,
 ): TileCoord {
   for (const next of neighbors(camp.col, camp.row)) {
     if (!isWalkable(tiles.get(next))) continue
     if (sites.some((site) => sameCoord(site.coord, next))) continue
+    if (post !== null && sameCoord(next, post)) continue
     return next
   }
   return camp
@@ -38,20 +40,21 @@ export interface FestivalSpot {
 }
 
 /**
- * 围欢站位表：中心 1~3 圈的空格（不站建筑格含附属格、树石格、水里），每格 3 人。
+ * 围欢站位表：中心 1~3 圈的空格（不站建筑格含附属格、树石格、水里、商队旗标格），每格 3 人。
  * 先近后远、同圈按方位排 —— 同一张图、同一场永远同一份表。
  */
 export function festivalSpotsOf(
   center: TileCoord,
   tiles: TileMap,
   sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  post: TileCoord | null = null,
 ): readonly FestivalSpot[] {
   const blocked = (coord: TileCoord): boolean =>
     sites.some(
       (site) =>
         sameCoord(site.coord, coord) ||
         (site.annex !== undefined && sameCoord(site.annex, coord)),
-    )
+    ) || (post !== null && sameCoord(post, coord))
   const spots: FestivalSpot[] = []
   const from = tileCenter(center.col, center.row)
   for (let distance = 1; distance <= FESTIVAL_RING_MAX; distance++) {

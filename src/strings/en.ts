@@ -290,7 +290,7 @@ export const en = {
     missed: 'The festival passed unheld this year',
     /** Town 面板「节庆」块 */
     title: 'Festival',
-    next: (name: string, season: string, day: number) => `This year: ${name} · ${season} day ${day}`,
+    next: (name: string, season: string, day: number) => `Next: ${name} · ${season} day ${day}`,
     /** 花费清单：`list` 是「food ×8、wood ×4、coins 10」这样的串 */
     cost: (list: string) => `Grand: ${list}`,
     /** 确认按钮的两个状态 */

@@ -12,7 +12,7 @@ import {
   FESTIVAL_XP,
 } from '@src/game/core/balance'
 import { grantExperience } from '@src/game/core/experience'
-import { calendarAt, festivalAt, festivalDeadlineAt } from '@src/game/core/gameTime'
+import { calendarAt, festivalAt, festivalDeadlineAt, nextFestivalAt } from '@src/game/core/gameTime'
 import { spendResources, type ResourceCost } from '@src/game/core/resources'
 import {
   Chronicle,
@@ -46,16 +46,17 @@ export const confirmFestival = System(
     services.input.confirmFestival = undefined
     if (request !== true) return
     const now = resources.time.get().seconds
-    const cal = calendarAt(now)
     const seed = resources.grid.get().seed
-    const at = festivalAt(cal.year, seed)
+    // 确认对「下一个节」生效：节刚过完的那阵也能提前确认下一年的
+    const at = nextFestivalAt(now, seed)
     const state = resources.festival.get()
     // AGE II 起、截止前、本场没确认过
     if (resources.experience.get().state.age < 2) return
-    if (now >= festivalDeadlineAt(cal.year, seed)) return
+    if (now >= festivalDeadlineAt(calendarAt(at).year, seed)) return
     if (state.confirmedFor === at) return
-    // 人头按确认这一刻算；口粮与柴先营地后仓库，金币只出营地
+    // 没人不过节：人头按确认这一刻算，一个人都没有就不收；口粮与柴先营地后仓库，金币只出营地
     const people = resources.villagers.get().length
+    if (people === 0) return
     const costs: ResourceCost[] = [
       { kind: 'food', amount: people * FESTIVAL_FOOD },
       { kind: 'wood', amount: people * FESTIVAL_FUEL },

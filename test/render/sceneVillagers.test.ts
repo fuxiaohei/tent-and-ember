@@ -565,12 +565,12 @@ describe('sceneVillagers 节庆围欢', () => {
       layer
         .villagerGroups()
         .every((group) => standable(tileAt(group.position.x, group.position.z)))
-    layer.setFestival(center)
+    layer.setFestival(center, null)
     step(0.1)
     const midwayStood = allStood()
     step(20)
     const settled = allStood()
-    layer.setFestival(null)
+    layer.setFestival(null, null)
     step(6)
     return expect({
       // 一格至少走 EDGE_SECONDS：开席那一瞬没人到位
@@ -637,14 +637,14 @@ describe('sceneVillagers 节庆围欢', () => {
     }
     // 开席直接拉人：工人也来围欢（18:00 他们正好收工，不被工地状态拉回屋）
     const center = festivalTileOf(camp, view.tiles, view.sites)
-    layer.setFestival(center)
+    layer.setFestival(center, null)
     step(20)
     const stand = tileAt(groups()[workerIndex]!.position.x, groups()[workerIndex]!.position.z)
     const gathered =
       groups()[workerIndex]!.visible &&
       hexDistance(center, stand) >= 1 &&
       hexDistance(center, stand) <= 3
-    layer.setFestival(null)
+    layer.setFestival(null, null)
     step(12)
     return expect({
       gathered,

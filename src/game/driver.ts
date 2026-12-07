@@ -730,9 +730,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     )
     scene?.setFestival(
       next.festival.holding && camp !== undefined
-        ? festivalTileOf(camp.coord, next.tiles, next.sites)
+        ? festivalTileOf(camp.coord, next.tiles, next.sites, next.caravanPost)
         : null,
       next.festival.result === 'grand',
+      next.caravanPost,
     )
     scene?.advance(realSeconds * next.speed, realSeconds)
     options.onFrame?.(next, changed)
