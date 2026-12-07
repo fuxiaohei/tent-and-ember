@@ -140,6 +140,32 @@ describe('节庆的世界结算', () => {
     })
   })
 
+  it('围欢只在节庆那天开席：别季的第 4 天不围欢', () => {
+    // seed 77 第一年的节在夏；春天 D4 的晚上照样要安静
+    const base = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: gameSecondsOf(1, 'spring', 4, 18),
+      resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
+    })
+    placeCamp(base)
+    const save = base.save()
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: { ...save, experience: { ...save.experience!, age: 2, value: 5 } },
+    })
+    world.input.confirmFestival = true
+    world.tick()
+    const springNight = world.view().festival.holding
+    advanceTo(world, gameSecondsOf(1, 'summer', 4, 18))
+    return expect({
+      season: festivalSeasonOfYear(1, 77),
+      springNight,
+      onTheDay: world.view().festival.holding,
+      result: world.view().festival.result,
+    }).toEqual({ season: 'summer', springNight: false, onTheDay: true, result: 'grand' })
+  })
+
   it('确认只管当年那场：跨年自动作废', () => {
     const world = townAt(2)
     world.input.confirmFestival = true

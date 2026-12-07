@@ -23,7 +23,6 @@ import {
 import {
   DEFAULT_PLANTATION_CROP,
   DEFAULT_RESOURCES,
-  FESTIVAL_DAY,
   FESTIVAL_END_HOUR,
   FESTIVAL_HOUR,
   GATHER_CAPACITY,
@@ -932,11 +931,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const festivalConfirmed = festivalState.confirmedFor === festivalAtNext
       const festivalResult =
         festivalState.lastFestivalAt === festivalAtNext ? festivalState.lastResult : null
+      // 在席 = 开席那拍起到散场（D4 18:00~00:00），别季的第 4 天不算
       const festivalHolding =
         festivalConfirmed &&
-        calendarAt(time.seconds).day === FESTIVAL_DAY &&
-        clock.hours >= FESTIVAL_HOUR &&
-        clock.hours < FESTIVAL_END_HOUR
+        time.seconds >= festivalAtNext &&
+        time.seconds < festivalAtNext + (FESTIVAL_END_HOUR - FESTIVAL_HOUR) * 3600
       cached = {
         seconds: time.seconds,
         speed: time.speed,
