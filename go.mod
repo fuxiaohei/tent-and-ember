@@ -7,8 +7,8 @@ tool github.com/nsgo-dev/nsgo/cmd/nsgo
 // 版本固定（第一层）：上游 starter 模板的已验证组合，见 repos/nsgo-game/template/template/go.mod.tmpl。
 // 只在阶段边界升级（见 README「依赖固定与升级」）；日常开发由 go.work 指向 repos/ 下的固定克隆。
 require (
-	github.com/nsgo-dev/game v0.4.0-rc.3.0.20261205013953-cf5a36b751bc
-	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261204.0.20261204145036-93838ced2df3
+	github.com/nsgo-dev/game v0.4.0-rc.3.0.20261207113630-c92b1f558554
+	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261207.0.20261207152529-3b5eae2d316a
 )
 
 require (
@@ -25,6 +25,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/licenseclassifier/v2 v2.0.0 // indirect
 	github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50 // indirect
+	github.com/hschendel/stl v1.0.5 // indirect
 	github.com/lucasb-eyer/go-colorful v1.4.1 // indirect
 	github.com/makiuchi-d/gozxing v0.1.1 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.0 // indirect
@@ -34,6 +35,7 @@ require (
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
+	github.com/udhos/gwob v1.1.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect

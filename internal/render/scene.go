@@ -190,8 +190,24 @@ func (s *Scene) draw(frame *gpu.Frame) {
 		return
 	}
 	defer func() { s.frames++ }()
-	// 自愈：帧回调里建的资源会被帧回调 owner 的清理收走（切屏时实证）；
-	// HDR 目标靠每帧无条件 Resize 自愈（renderer.draw），套件级资源死了就整套重建。
+	// 根治（docs/p4.2-实机崩溃排查记录.md §3/§8）：绘制期创建的资源不能挂
+	// 「调用时刻的 current owner」——帧回调的 owner 会被生命周期事件（切屏/挂起）
+	// 重跑并执行其清理（Solid onCleanup 语义，引擎 c7526ca 只修了注册点、实机
+	// tick 执行语境下仍漏）。`core.Scope.Run` 保证其中创建的资源挂 s.cx（稳定
+	// scope）：HDR 纹理与 tonemap 绑定组都活到场景销毁；每帧 Resize 的自愈
+	// 检测保留作保险丝。s.cx 尚无（未建资源阶段）就直接跑——此刻只清屏、
+	// 不创建任何东西。
+	if s.cx == nil {
+		s.drawLocked(frame)
+		return
+	}
+	s.cx.Run(func() {
+		s.drawLocked(frame)
+	})
+}
+
+// drawLocked 是 draw 的主体，在 s.cx.Run 下执行（资源归属见 draw 头注）。
+func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.renderer != nil && !s.renderer.animBuf.Valid() {
 		log.Printf("tiny-town/render: 渲染资源失效，整套重建（surface 重建后的 owner 清理）")
 		s.renderer = nil
