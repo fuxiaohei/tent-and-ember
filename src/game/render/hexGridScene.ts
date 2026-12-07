@@ -151,6 +151,8 @@ export interface HexGridScene {
   setSelected(coord: TileCoord | null): void
   /** 选中小人：人圈摆到他脚底、逐帧跟着走；`null` 收起。与选中格并存 */
   setSelectedVillager(id: number | null): void
+  /** 镜头平滑挪到这个人脚底（点名单选人用）；人不在场不动 */
+  flyToVillager(id: number): void
   /** 切季节：地面与树冠按当季重算顶点色 */
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
@@ -555,6 +557,21 @@ export async function createHexGridScene(
     villagerRing.visible = true
   }
 
+  /** 镜头飞到这个人脚底：越远越久（0.3s 起、0.8s 封顶），缓入缓出 */
+  const flyToVillager = (id: number): void => {
+    const point = villagerPointsOf().find((each) => each.id === id)
+    if (point === undefined) return
+    const from = rig.targetPoint
+    fly = {
+      fromX: from.x,
+      fromZ: from.z,
+      toX: point.x,
+      toZ: point.z,
+      at: 0,
+      duration: Math.min(0.3 + Math.hypot(point.x - from.x, point.z - from.z) * 0.02, 0.8),
+    }
+  }
+
   const resize = (): void => {
     const width = container.clientWidth
     const height = container.clientHeight
@@ -572,6 +589,8 @@ export async function createHexGridScene(
   const canvas = renderer.domElement
   let mode: CameraMode = 'pan'
   let drag: { x: number; y: number; startX: number; startY: number; moved: boolean } | null = null
+  /** 镜头飞行：起点 / 终点 / 已飞多久；手动拖拽与缩放就取消 */
+  let fly: { fromX: number; fromZ: number; toX: number; toZ: number; at: number; duration: number } | null = null
 
   const raycaster = new Raycaster()
   const pointerNdc = new Vector2()
@@ -613,6 +632,8 @@ export async function createHexGridScene(
 
   const onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return
+    // 手动接管镜头：飞行让位
+    fly = null
     drag = {
       x: event.clientX,
       y: event.clientY,
@@ -683,6 +704,7 @@ export async function createHexGridScene(
 
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault()
+    fly = null
     rig.zoomByWheel(event.deltaY)
     rebuildSelectedRing()
     refreshCoverage()
@@ -745,6 +767,7 @@ export async function createHexGridScene(
       followSelectedVillager()
       render()
     },
+    flyToVillager,
     anchorOf(coord: TileCoord): { x: number; y: number } {
       const center = tileCenter(coord.col, coord.row)
       const rect = canvas.getBoundingClientRect()
@@ -833,6 +856,19 @@ export async function createHexGridScene(
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
+      // 镜头飞行：按现实秒推进，缓入缓出；飞完这一拍照常重画
+      let flying = false
+      if (fly !== null) {
+        flying = true
+        fly.at += realSeconds
+        const t = Math.min(fly.at / fly.duration, 1)
+        const eased = t * t * (3 - 2 * t)
+        rig.moveTo(
+          fly.fromX + (fly.toX - fly.fromX) * eased,
+          fly.fromZ + (fly.toZ - fly.fromZ) * eased,
+        )
+        if (t >= 1) fly = null
+      }
       if (
         propsActive ||
         campsActive ||
@@ -844,6 +880,7 @@ export async function createHexGridScene(
         snowActive ||
         seasonActive ||
         effectsActive ||
+        flying ||
         dayDirty
       ) {
         render()
@@ -851,6 +888,7 @@ export async function createHexGridScene(
       dayDirty = false
     },
     resetView(): void {
+      fly = null
       rig.reset()
       applyVillagerViewYaw(rig.view.azimuth)
       rebuildSelectedRing()

@@ -96,11 +96,19 @@ export class CameraRig {
     this.target
       .addScaledVector(right, -dx * worldPerPixel)
       .addScaledVector(up, dy * worldPerPixel)
-    const center = this.center
-    const limit = this.panLimit
-    this.target.x = center.x + clamp(this.target.x - center.x, -limit, limit)
-    this.target.y = center.y + clamp(this.target.y - center.y, -limit, limit)
-    this.target.z = center.z + clamp(this.target.z - center.z, -limit, limit)
+    this.clampTarget()
+    this.apply()
+  }
+
+  /** 目标点的世界坐标（lookAt 点） */
+  get targetPoint(): { readonly x: number; readonly z: number } {
+    return { x: this.target.x, z: this.target.z }
+  }
+
+  /** 目标点直接挪到 (x, z)：与拖拽同一条边界 */
+  moveTo(x: number, z: number): void {
+    this.target.set(x, this.center.y, z)
+    this.clampTarget()
     this.apply()
   }
 
@@ -124,6 +132,15 @@ export class CameraRig {
     this.zoom = 1
     this.target.copy(this.center)
     this.apply()
+  }
+
+  /** 目标点夹在网格附近，别把画面拖没 */
+  private clampTarget(): void {
+    const center = this.center
+    const limit = this.panLimit
+    this.target.x = center.x + clamp(this.target.x - center.x, -limit, limit)
+    this.target.y = center.y + clamp(this.target.y - center.y, -limit, limit)
+    this.target.z = center.z + clamp(this.target.z - center.z, -limit, limit)
   }
 
   private apply(): void {

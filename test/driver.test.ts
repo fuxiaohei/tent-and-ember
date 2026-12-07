@@ -633,8 +633,9 @@ describe('游戏驱动层', () => {
   })
 
   it('场景点人收格换独立卡、卡内点人就地展开；换格收人', async () => {
-    // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈
+    // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈、`flyToVillager` 记飞镜头
     const ring: { tile: unknown; villager: number | null } = { tile: null, villager: null }
+    const flown: number[] = []
     const noop = (): void => {}
     const scene = {
       setSelected(coord: TileCoord | null) {
@@ -642,6 +643,9 @@ describe('游戏驱动层', () => {
       },
       setSelectedVillager(id: number | null) {
         ring.villager = id
+      },
+      flyToVillager(id: number) {
+        flown.push(id)
       },
       setMode: noop,
       setWeather: noop,
@@ -691,6 +695,8 @@ describe('游戏驱动层', () => {
     driver.focusVillager(4)
     driver.select(b!)
     expect(ring).toMatchObject({ tile: b, villager: null })
+    // 飞镜头只跟点名单：卡内点人飞，场景点人与收起不飞
+    expect(flown).toEqual([2, 4])
     driver.dispose()
     vi.unstubAllGlobals()
   })

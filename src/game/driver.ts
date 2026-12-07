@@ -550,6 +550,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     const villager = world.view().selectedVillager
     shownVillagerSignature = villagerSignature(villager)
     scene?.setSelectedVillager(next)
+    // 点名单选人：镜头顺滑挪到他脚底（场景里点人不动镜头）
+    if (keepTile && next !== null) scene?.flyToVillager(next)
     emit({ type: 'villager-selected', villager, changed: true })
   }
 

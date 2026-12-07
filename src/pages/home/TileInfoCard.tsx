@@ -262,44 +262,6 @@ export function TileInfoCard(props: TileInfoProps) {
           </>
         )}
       </Show>
-      <Show when={props.job}>
-        {(job) => (
-          <div class="home_tile-block">
-            <span class="home_tile-key">{strings.tile.workers}</span>
-            {/* 工人名字能点：点了高亮那个人、下面展开人物块；缺员补一句红字 */}
-            <div class="home_tile-people">
-              <For each={props.workers}>
-                {(villager) => (
-                  <button
-                    type="button"
-                    class="home_tile-person"
-                    classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
-                    aria-label={villager.name}
-                    onClick={() => props.onPickVillager(villager.id)}
-                  >
-                    <VillagerAvatar seed={villager.seed} />
-                    <span class="home_tile-person-name">{villager.name}</span>
-                  </button>
-                )}
-              </For>
-              <Show when={job().assigned < job().required}>
-                <span class="home_tile-value home_tile-warning">
-                  {job().assigned === 0
-                    ? strings.tile.noWorkers
-                    : strings.tile.missingWorkers(job().required - job().assigned)}
-                </span>
-              </Show>
-            </div>
-            <Show when={props.focus}>
-              {(person) => (
-                <div class="home_villager-panel">
-                  <VillagerInfo villager={person()} onSelect={props.onShowTile} />
-                </div>
-              )}
-            </Show>
-          </div>
-        )}
-      </Show>
       <Show when={props.inventory}>
         {(inventory) => (
           <>
@@ -426,34 +388,6 @@ export function TileInfoCard(props: TileInfoProps) {
           </span>
         </div>
       </Show>
-      <Show when={props.residents.length > 0}>
-        <div class="home_tile-block">
-          <span class="home_tile-key">{strings.tile.residents}</span>
-          <div class="home_tile-people">
-            <For each={props.residents}>
-              {(villager) => (
-                <button
-                  type="button"
-                  class="home_tile-person"
-                  classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
-                  aria-label={villager.name}
-                  onClick={() => props.onPickVillager(villager.id)}
-                >
-                  <VillagerAvatar seed={villager.seed} />
-                  <span class="home_tile-person-name">{villager.name}</span>
-                </button>
-              )}
-            </For>
-          </div>
-          <Show when={props.focus}>
-            {(person) => (
-              <div class="home_villager-panel">
-                <VillagerInfo villager={person()} onSelect={props.onShowTile} />
-              </div>
-            )}
-          </Show>
-        </div>
-      </Show>
       <Show when={props.element}>
         {(element) => (
           <div class="home_tile-row">
@@ -546,6 +480,73 @@ export function TileInfoCard(props: TileInfoProps) {
             </Show>
           </>
         )}
+      </Show>
+      {/* 人排最后：居民 / 工人名单与人物块都在其余项目之后 */}
+      <Show when={props.job}>
+        {(job) => (
+          <div class="home_tile-block">
+            <span class="home_tile-key">{strings.tile.workers}</span>
+            {/* 工人名字能点：点了高亮那个人、下面展开人物块；缺员补一句红字 */}
+            <div class="home_tile-people">
+              <For each={props.workers}>
+                {(villager) => (
+                  <button
+                    type="button"
+                    class="home_tile-person"
+                    classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
+                    aria-label={villager.name}
+                    onClick={() => props.onPickVillager(villager.id)}
+                  >
+                    <VillagerAvatar seed={villager.seed} />
+                    <span class="home_tile-person-name">{villager.name}</span>
+                  </button>
+                )}
+              </For>
+              <Show when={job().assigned < job().required}>
+                <span class="home_tile-value home_tile-warning">
+                  {job().assigned === 0
+                    ? strings.tile.noWorkers
+                    : strings.tile.missingWorkers(job().required - job().assigned)}
+                </span>
+              </Show>
+            </div>
+            <Show when={props.focus}>
+              {(person) => (
+                <div class="home_villager-panel">
+                  <VillagerInfo villager={person()} onSelect={props.onShowTile} />
+                </div>
+              )}
+            </Show>
+          </div>
+        )}
+      </Show>
+      <Show when={props.residents.length > 0}>
+        <div class="home_tile-block">
+          <span class="home_tile-key">{strings.tile.residents}</span>
+          <div class="home_tile-people">
+            <For each={props.residents}>
+              {(villager) => (
+                <button
+                  type="button"
+                  class="home_tile-person"
+                  classList={{ 'home_tile-person-on': props.focus?.id === villager.id }}
+                  aria-label={villager.name}
+                  onClick={() => props.onPickVillager(villager.id)}
+                >
+                  <VillagerAvatar seed={villager.seed} />
+                  <span class="home_tile-person-name">{villager.name}</span>
+                </button>
+              )}
+            </For>
+          </div>
+          <Show when={props.focus}>
+            {(person) => (
+              <div class="home_villager-panel">
+                <VillagerInfo villager={person()} onSelect={props.onShowTile} />
+              </div>
+            )}
+          </Show>
+        </div>
       </Show>
     </div>
   )
