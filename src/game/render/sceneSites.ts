@@ -75,6 +75,8 @@ export interface SiteLayerDeps {
   readonly sceneTint: SceneTint
   /** 地图格子数：合批区域按它切 */
   readonly frame: TileFrame
+  /** 现在一个世界单位占多少 CSS 像素：粒子粒径按它换算 */
+  readonly pixelsPerUnit: () => number
   readonly drawYardTrees: (trees: readonly TreeItem[]) => YardTrees
   readonly dropYardTrees: (yard: YardTrees) => void
 }
@@ -115,7 +117,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   const buildingMaterials = createBuildingMaterials(sceneTime, sceneTint)
   const campFlagMaterial = createFlagMaterial(sceneTime, sceneTint)
   /** 瞬时效果：彩花 / 尘土 / 完工弹跳 */
-  const effects = createEffectsLayer(scene)
+  const effects = createEffectsLayer(scene, deps.pixelsPerUnit)
 
   /**
    * 同款建筑的几何是常量：按 (id, stage) 建一份、所有实例共享同一份 `BufferGeometry`，

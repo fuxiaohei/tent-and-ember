@@ -27,6 +27,7 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { accessTileOf } from '@src/game/core/hex/coverage'
+import { festivalSpotsOf, type FestivalSpot } from '@src/game/core/hex/festivalTile'
 import { routeBetween, type RoadLink } from '@src/game/core/hex/roads'
 import { buildVillagerCart, type VillagerCart } from '@src/game/models/villager/villagerCart'
 import { isWalkable } from '@src/game/core/hex/reach'
@@ -141,8 +142,8 @@ export interface VillagerLayer {
   villagerGroups(): readonly Group[]
   /** 在场小人的实时位置：找人拾取与选中光环用；`visible` false = 在屋里 / 已收工 */
   villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[]
-  /** 围火：今晚有节，人聚到火堆这一圈（`null` 散场回家） */
-  setFestival(center: { readonly x: number; readonly z: number } | null): void
+  /** 围欢：今晚有节，人沿路聚到中心附近的站位（`null` 散场回家） */
+  setFestival(center: TileCoord | null): void
   dispose(): void
 }
 
@@ -289,55 +290,68 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let firstSync = true
   /** 自己的一根时间轴：跟游戏倍率，暂停不走 */
   let clock = 0
-  /** 围火的圆心：`null` = 今晚没节 */
-  let festivalCenter: { readonly x: number; readonly z: number } | null = null
+  /** 围欢：今晚有节时的中心格（`null` = 没节） */
+  let festivalCenter: TileCoord | null = null
+  /** 这一场的站位表与各人分到的站位：先来后到，满了不入伙 */
+  let festivalSpots: readonly FestivalSpot[] = []
+  const festivalAssign = new Map<number, FestivalSpot>()
 
-  /** 围火站位：两圈围着火堆按 id 散开（黄金角），同一个人永远站同一格 */
-  const FESTIVAL_RING_IN = 1.5
-  const FESTIVAL_RING_OUT = 2.6
-  const FESTIVAL_SPIN = 2.399963
-
-  const festivalPoint = (walker: Walker): { x: number; z: number } => {
-    const radius = walker.id % 2 === 0 ? FESTIVAL_RING_IN : FESTIVAL_RING_OUT
-    const angle = walker.id * FESTIVAL_SPIN
-    return {
-      x: festivalCenter!.x + Math.cos(angle) * radius,
-      z: festivalCenter!.z + Math.sin(angle) * radius,
-    }
+  /** 这一场里他的站位 */
+  const festivalSpotOf = (walker: Walker): FestivalSpot | undefined => {
+    const assigned = festivalAssign.get(walker.id)
+    if (assigned !== undefined) return assigned
+    const spot = festivalSpots[festivalAssign.size]
+    if (spot === undefined) return undefined
+    festivalAssign.set(walker.id, spot)
+    return spot
   }
 
-  /** 围火：走到自己那一格、面火轻晃；家伙收起来，散场由 `setFestival(null)` 送回家 */
-  const stepFestival = (walker: Walker, seconds: number): void => {
-    const target = festivalPoint(walker)
+  /** 围欢路线的下一格；最后一段收到站位上，走完交回 `false` */
+  const beginFestivalLeg = (walker: Walker, spot: FestivalSpot): boolean => {
+    const point = spotPoint(spot.coord, spot.slot, walker.seed)
+    const next = walker.route[walker.routeIndex]
+    if (next === undefined) {
+      // 到位就欢呼：举手踊到散场
+      const center = centerOf(festivalCenter!)
+      walker.mode = 'fest'
+      walker.x = point.x
+      walker.z = point.z
+      walker.yaw = Math.atan2(center.x - walker.x, center.z - walker.z)
+      placeWalker(walker)
+      walker.mounted.setAction('cheer')
+      return false
+    }
+    walker.mode = 'festWalk'
+    walker.timer = 0
+    walker.duration = EDGE_SECONDS
+    walker.from = { x: walker.x, z: walker.z }
+    walker.to = walker.routeIndex === walker.route.length - 1 ? point : centerOf(next)
+    walker.group.visible = true
+    walker.mounted.setAction('walk')
+    return true
+  }
+
+  /** 围欢：沿路按上工的速度走到中心附近的站位；散场由 `setFestival(null)` 送回家 */
+  const stepFestival = (walker: Walker, spot: FestivalSpot, seconds: number): void => {
     if (walker.mode !== 'fest' && walker.mode !== 'festWalk') {
-      walker.mode = 'festWalk'
       walker.at = null
       walker.toSpot = null
-      walker.from = { x: walker.x, z: walker.z }
-      walker.to = target
-      walker.timer = 0
-      walker.duration = Math.max(
-        0.4,
-        Math.hypot(target.x - walker.x, target.z - walker.z) / (WALK_SPEED * walker.pace),
-      )
-      walker.group.visible = true
+      walker.route = routeBetween(tileAt(walker.x, walker.z), spot.coord, roads, tiles)
+      walker.routeIndex = 1
       walker.fishing = false
       swapTool(walker, null)
-      walker.mounted.setAction('walk')
+      beginFestivalLeg(walker, spot)
     }
     if (walker.mode === 'festWalk') {
-      walker.timer += seconds
-      const t = Math.min(1, walker.timer / walker.duration)
-      walker.x = walker.from.x + (walker.to.x - walker.from.x) * t
-      walker.z = walker.from.z + (walker.to.z - walker.from.z) * t
-      walker.yaw = Math.atan2(festivalCenter!.x - walker.x, festivalCenter!.z - walker.z)
-      placeWalker(walker)
-      walker.mounted.pose(clock * 1.1 + walker.phase)
-      if (t >= 1) {
-        walker.mode = 'fest'
-        // 到位就欢呼：举手踊到散场
-        walker.mounted.setAction('cheer')
+      const step = advanceLane(walker, seconds, () => 0)
+      walker.yaw = step.yaw
+      if (step.done) {
+        walker.routeIndex += 1
+        beginFestivalLeg(walker, spot)
       }
+      placeWalker(walker)
+      // 赶路的脚步跟上工同一个倍率
+      walker.mounted.pose(clock * VILLAGER_WORK_WALK_MULTIPLIER + walker.phase)
       return
     }
     placeWalker(walker)
@@ -1258,8 +1272,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     },
 
     setFestival(center) {
-      if (center === festivalCenter) return
+      if (sameCoord(center, festivalCenter)) return
       festivalCenter = center
+      festivalAssign.clear()
+      festivalSpots = center === null ? [] : festivalSpotsOf(center, tiles, sites)
       if (center === null) {
         // 散场：各回各家，走到门口由正常流程收尾
         for (const walker of walkers.values()) {
@@ -1275,11 +1291,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       for (const walker of walkers.values()) {
         if (walker.mode === 'gone') continue
 
-        // 围火：今晚有节，场上的人一律去火堆那一圈（推车的跑完这一趟再说）
+        // 围欢：今晚有节，有站位的人去中心那一圈（推车的跑完这一趟再说）
         if (festivalCenter !== null && walker.mode !== 'cart') {
-          stepFestival(walker, seconds)
-          visible = true
-          continue
+          const spot = festivalSpotOf(walker)
+          if (spot !== undefined) {
+            stepFestival(walker, spot, seconds)
+            visible = true
+            continue
+          }
         }
 
         // 工人：到站之后由工地状态决定露面 / 开敲 / 进屋

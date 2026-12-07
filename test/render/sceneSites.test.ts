@@ -64,6 +64,7 @@ describe('工地层', () => {
       sceneTime: uniform(0),
       sceneTint: createSceneTint(),
       frame: FRAME,
+      pixelsPerUnit: () => 64,
       drawYardTrees: (trees) => {
         const yard = { trees } as unknown as YardTrees
         yards.set(yard, trees)

@@ -1,18 +1,22 @@
 /**
  * 瞬时效果：建成彩花、动工尘土、完工弹一下。都吃现实秒 —— 暂停也播完。
  *
- * 粒子按撮走：一撮一个 `Points`，播完即毁；同时几撮封顶，满了先收最老的。
+ * 粒子按撮走：一撮一份朝镜头的面片实例（WebGPU 的点精灵恒为 1px，粒径得用面片），
+ * 播完即毁；同时几撮封顶，满了先收最老的。
  */
 import {
-  BufferGeometry,
   Color,
-  Float32BufferAttribute,
+  DynamicDrawUsage,
   Group,
-  Points,
-  PointsMaterial,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  PlaneGeometry,
+  PointsNodeMaterial,
   Vector3,
   type Scene,
 } from 'three/webgpu'
+import { float, instancedBufferAttribute } from 'three/tsl'
 
 /** 同时在播的粒子撮数：再多先收最老的 */
 const MAX_BURSTS = 6
@@ -86,16 +90,21 @@ const BURST_SPECS: Record<BurstKind, BurstSpec> = {
   },
 }
 
-/** 一撮粒子：位置与速度各一份，落地就趴着等生命走完 */
+/** 一撮粒子：面片位置与速度各一份，落地就趴着等生命走完 */
 interface Burst {
-  readonly points: Points
-  readonly material: PointsMaterial
+  readonly mesh: InstancedMesh
+  readonly material: PointsNodeMaterial
+  /** 每粒的世界坐标（逐帧写；写完交给 `positionAttr` 上传） */
   readonly positions: Float32Array
+  readonly positionAttr: InstancedBufferAttribute
   readonly velocities: Float32Array
   readonly gravity: number
   readonly life: number
   age: number
 }
+
+/** 面片位置走 `positionNode`，实例矩阵不用但不能是零阵 */
+const IDENTITY = new Matrix4()
 
 export interface EffectsLayer {
   /** 喷一撮粒子：彩花（建筑顶抛散）或尘土（贴地扬尘） */
@@ -110,13 +119,19 @@ export interface EffectsLayer {
 const between = (range: readonly [number, number]): number =>
   range[0] + Math.random() * (range[1] - range[0])
 
-export function createEffectsLayer(scene: Scene): EffectsLayer {
+export function createEffectsLayer(
+  scene: Scene,
+  /** 现在一个世界单位占多少 CSS 像素：正交相机下粒径直接是像素，得按它换算 */
+  pixelsPerUnit: () => number,
+): EffectsLayer {
   const bursts: Burst[] = []
   const pops: { group: Group; age: number; done: (() => void) | undefined }[] = []
+  /** 粒子面片：一粒一张朝镜头的小方片，各撮共享一份几何 */
+  const quad = new PlaneGeometry(1, 1)
 
   const drop = (burst: Burst): void => {
-    scene.remove(burst.points)
-    burst.points.geometry.dispose()
+    scene.remove(burst.mesh)
+    burst.mesh.dispose()
     burst.material.dispose()
   }
 
@@ -141,23 +156,25 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
       colors[i * 3 + 1] = color.g
       colors[i * 3 + 2] = color.b
     }
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    const material = new PointsMaterial({
-      size: spec.size,
-      vertexColors: true,
+    const positionAttr = new InstancedBufferAttribute(positions, 3).setUsage(DynamicDrawUsage)
+    const material = new PointsNodeMaterial({
+      positionNode: instancedBufferAttribute(positionAttr, 'vec3'),
+      colorNode: instancedBufferAttribute(new InstancedBufferAttribute(colors, 3), 'vec3'),
+      //正交相机下粒径直接是像素：世界尺寸 × 每单位像素
+      sizeNode: float(spec.size * pixelsPerUnit()),
       transparent: true,
       opacity: 1,
       depthWrite: false,
     })
-    const points = new Points(geometry, material)
-    points.frustumCulled = false
-    scene.add(points)
+    const mesh = new InstancedMesh(quad, material, count)
+    mesh.frustumCulled = false
+    for (let i = 0; i < count; i += 1) mesh.setMatrixAt(i, IDENTITY)
+    scene.add(mesh)
     bursts.push({
-      points,
+      mesh,
       material,
       positions,
+      positionAttr,
       velocities,
       gravity: spec.gravity,
       life: spec.life,
@@ -201,7 +218,7 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
             velocities[i + 2] = 0
           }
         }
-        burst.points.geometry.getAttribute('position').needsUpdate = true
+        burst.positionAttr.needsUpdate = true
         // 尾段淡出；尘土整体短，淡得也快
         burst.material.opacity = Math.min(1, (burst.life - burst.age) / (burst.life * 0.4))
       }
@@ -226,6 +243,7 @@ export function createEffectsLayer(scene: Scene): EffectsLayer {
       for (const burst of [...bursts]) drop(burst)
       bursts.length = 0
       pops.length = 0
+      quad.dispose()
     },
   }
 }

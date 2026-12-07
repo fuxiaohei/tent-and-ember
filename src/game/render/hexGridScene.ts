@@ -24,6 +24,7 @@ import { uniform } from 'three/tsl'
 import {
   HEX_CORNERS,
   HEX_SIZE,
+  sameCoord,
   tileAtFramePoint,
   tileCenter,
   type HexPoint,
@@ -241,8 +242,10 @@ export async function createHexGridScene(
   let currentProps = options.props
   const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
-  /** 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗 */
-  const bandWorld = (bandPx: number): number => bandPx / (PIXELS_PER_UNIT * rig.view.zoom)
+  /** 现在一个世界单位占多少 CSS 像素：粒径 / 描边按它换算，缩放变了就重算 */
+  const pixelsPerUnit = (): number => PIXELS_PER_UNIT * rig.view.zoom
+  /** 屏幕像素 → 世界单位；描边在屏幕上永远这么粗 */
+  const bandWorld = (bandPx: number): number => bandPx / pixelsPerUnit()
   const ringGeometry = (bandPx: number, y: number): BufferGeometry =>
     new BufferGeometry().setAttribute(
       'position',
@@ -387,6 +390,7 @@ export async function createHexGridScene(
     sceneTime,
     sceneTint,
     frame: grid.frame,
+    pixelsPerUnit,
     drawYardTrees,
     dropYardTrees,
   })
@@ -423,7 +427,10 @@ export async function createHexGridScene(
   applyVillagerViewYaw(rig.view.azimuth)
 
   // —— 节庆装饰：盛办的灯笼与烟花，简办不挂 ——
-  const festivalDecor = createFestivalDecor(scene, sceneTime, sceneTint)
+  const festivalDecor = createFestivalDecor(scene, sceneTime, sceneTint, pixelsPerUnit)
+  /** 上一次的节庆现值：每帧都传，没变就不再往下传（不然烟花计时一帧一帧清零） */
+  let festivalAt: TileCoord | null = null
+  let festivalGrand = false
 
   // —— 放置虚影：建成后的本体，整片染绿 / 红 ——
   const {
@@ -776,9 +783,11 @@ export async function createHexGridScene(
       render()
     },
     setFestival(at: TileCoord | null, grand: boolean): void {
-      const center = at === null ? null : tileCenter(at.col, at.row)
-      applyVillagerFestival(center)
-      festivalDecor.setFestival(center, grand)
+      if (sameCoord(festivalAt, at) && grand === festivalGrand) return
+      festivalAt = at
+      festivalGrand = grand
+      applyVillagerFestival(at)
+      festivalDecor.setFestival(at === null ? null : tileCenter(at.col, at.row), grand)
       render()
     },
     flyToVillager,

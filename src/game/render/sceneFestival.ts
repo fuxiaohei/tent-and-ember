@@ -12,6 +12,8 @@ import { createEffectsLayer, type EffectsLayer } from './confetti'
 /** 烟花：几秒一发、从摊场上方多高炸开，只有盛办 */
 const FIREWORK_EVERY = 2
 const FIREWORK_HEIGHT = 2.6
+/** 出现动画：开席时从地里长出来用多久（现实秒） */
+const APPEAR_SECONDS = 1.2
 
 export interface FestivalDecor {
   /** 开席 / 散场：`grand` 决定放不放烟花 */
@@ -27,8 +29,10 @@ export function createFestivalDecor(
   scene: Scene,
   sceneTime: SceneClock,
   sceneTint: SceneTint,
+  /** 现在一个世界单位占多少 CSS 像素：烟花粒径按它换算 */
+  pixelsPerUnit: () => number,
 ): FestivalDecor {
-  const effects: EffectsLayer = createEffectsLayer(scene)
+  const effects: EffectsLayer = createEffectsLayer(scene, pixelsPerUnit)
   const materials = createBuildingMaterials(sceneTime, sceneTint)
   const flagMaterial = createFlagMaterial(sceneTime, sceneTint)
   const building = BUILDINGS['festival-center'].finished()
@@ -40,13 +44,19 @@ export function createFestivalDecor(
   let center: { x: number; z: number } | null = null
   let grand = false
   let fireworkTimer = 0
+  /** 出现动画进度 0~1：摊场从地里长出来，1 = 站定 */
+  let appear = 1
 
   return {
     setFestival(at, isGrand) {
       center = at
       grand = isGrand
       group.visible = at !== null
-      if (at !== null) group.position.set(at.x, 0, at.z)
+      if (at !== null) {
+        group.position.set(at.x, 0, at.z)
+        appear = 0
+        group.scale.setScalar(0)
+      }
       fireworkTimer = 0
     },
     setNightness(nightness) {
@@ -54,6 +64,13 @@ export function createFestivalDecor(
     },
     advance(realSeconds) {
       if (center === null) return false
+      let growing = false
+      if (appear < 1) {
+        appear = Math.min(1, appear + realSeconds / APPEAR_SECONDS)
+        const t = appear * appear * (3 - 2 * appear)
+        group.scale.setScalar(t)
+        growing = true
+      }
       if (grand) {
         fireworkTimer += realSeconds
         if (fireworkTimer >= FIREWORK_EVERY) {
@@ -61,7 +78,7 @@ export function createFestivalDecor(
           effects.burst(new Vector3(center.x, FIREWORK_HEIGHT, center.z), 'firework')
         }
       }
-      return effects.advance(realSeconds)
+      return growing || effects.advance(realSeconds)
     },
     dispose() {
       effects.dispose()

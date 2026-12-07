@@ -12,8 +12,16 @@ import {
 import { isWalkable } from '@src/game/core/hex/reach'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { accessTileOf } from '@src/game/core/hex/coverage'
+import { festivalTileOf } from '@src/game/core/hex/festivalTile'
 import { workerSpot } from '@src/game/core/villagers'
-import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
+import {
+  hexDistance,
+  neighbors,
+  sameCoord,
+  tileAt,
+  tileCenter,
+  type TileCoord,
+} from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { openCamp, placeCamp } from '../world/harness'
 
@@ -514,5 +522,66 @@ describe('sceneVillagers 工作时段', () => {
     // 夜里、但这座场还在工作时段：照样在外面待机
     layer.setVillagers(view.villagers, view.villageSpots, false, sitesWith(true))
     expect(groupOf().visible).toBe(true)
+  })
+})
+
+describe('sceneVillagers 节庆围欢', () => {
+  it('开席沿路走到中心 1~3 圈的空格，不是瞬移；散场（夜里）全部回屋', () => {
+    const world = createGameWorld({ frame: GRID_FRAME, seed: 23, startSeconds: 18 * 3600 })
+    const camp = placeCamp(world)
+    const layer = createVillagerLayer({
+      scene: new Scene(),
+      sceneTint: createSceneTint(),
+      tiles: world.view().tiles,
+    })
+    const step = (seconds: number): void => {
+      const dt = 1 / 60
+      for (let t = 0; t < seconds; t += dt) {
+        world.input.realSeconds = dt
+        world.tick()
+        const next = world.view()
+        layer.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+        layer.advance(dt * next.speed)
+      }
+    }
+    step(2)
+    const view = world.view()
+    const center = festivalTileOf(camp, view.tiles, view.sites)
+    // 合格站位：中心 1~3 圈、能落脚、没建筑的格子
+    const standable = (coord: TileCoord): boolean => {
+      const distance = hexDistance(center, coord)
+      return (
+        distance >= 1 &&
+        distance <= 3 &&
+        isWalkable(view.tiles.get(coord)) &&
+        !view.sites.some(
+          (site) =>
+            sameCoord(site.coord, coord) ||
+            (site.annex !== undefined && sameCoord(site.annex, coord)),
+        )
+      )
+    }
+    const allStood = (): boolean =>
+      layer
+        .villagerGroups()
+        .every((group) => standable(tileAt(group.position.x, group.position.z)))
+    layer.setFestival(center)
+    step(0.1)
+    const midwayStood = allStood()
+    step(20)
+    const settled = allStood()
+    layer.setFestival(null)
+    step(6)
+    return expect({
+      // 一格至少走 EDGE_SECONDS：开席那一瞬没人到位
+      midwayStood,
+      settled,
+      // 散场各回各家，夜里不再出来，一个不剩
+      homeAfter: layer.villagerGroups().every((group) => !group.visible),
+    }).toEqual({
+      midwayStood: false,
+      settled: true,
+      homeAfter: true,
+    })
   })
 })

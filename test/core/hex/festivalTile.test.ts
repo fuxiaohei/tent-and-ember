@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { festivalTileOf } from '@src/game/core/hex/festivalTile'
-import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import {
+  FESTIVAL_SLOTS_PER_TILE,
+  festivalSpotsOf,
+  festivalTileOf,
+} from '@src/game/core/hex/festivalTile'
+import { hexDistance, neighbors, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
@@ -15,6 +19,93 @@ function aroundCamp(entries: readonly (readonly [TileCoord, TileInfo])[]): TileM
     withElement: () => aroundCamp(entries),
   }
 }
+
+/** 以 center 为心、半径 radius 的小图：没给的地表全铺 FLAT，后来的覆盖先铺的 */
+function disk(
+  center: TileCoord,
+  radius: number,
+  entries: readonly (readonly [TileCoord, TileInfo])[] = [],
+): TileMap {
+  const all: (readonly [TileCoord, TileInfo])[] = []
+  for (let dcol = -radius; dcol <= radius; dcol++) {
+    for (let drow = -radius; drow <= radius; drow++) {
+      const coord = { col: center.col + dcol, row: center.row + drow }
+      if (hexDistance(center, coord) <= radius) all.push([coord, FLAT])
+    }
+  }
+  return aroundCamp([...all, ...entries])
+}
+
+describe('节庆站位', () => {
+  it('中心 1~3 圈、每格 3 人，先近后远', () => {
+    const center: TileCoord = { col: 3, row: 3 }
+    const spots = festivalSpotsOf(center, disk(center, 4), [])
+    const perTile = new Map<string, number[]>()
+    for (const spot of spots) {
+      const key = tileKey(spot.coord)
+      perTile.set(key, [...(perTile.get(key) ?? []), spot.slot])
+    }
+    return expect({
+      // 一圈 6 / 12 / 18 格，每格 3 人
+      total: spots.length,
+      byDistance: [1, 2, 3].map(
+        (distance) => spots.filter((spot) => hexDistance(center, spot.coord) === distance).length,
+      ),
+      threePerTile: [...perTile.values()].every((slots) => slots.join() === '0,1,2'),
+      nearestFirst: spots.every(
+        (spot, index) =>
+          index === 0 ||
+          hexDistance(center, spots[index - 1]!.coord) <= hexDistance(center, spot.coord),
+      ),
+    }).toEqual({
+      total: 108,
+      byDistance: [18, 36, 54],
+      threePerTile: true,
+      nearestFirst: true,
+    })
+  })
+
+  it('建筑格（含附属格）、树石格、水里不站人', () => {
+    const center: TileCoord = { col: 3, row: 3 }
+    const ring = neighbors(center.col, center.row)
+    const building = ring[0]!
+    const annex = ring[1]!
+    const forest = ring[2]!
+    const stone = ring[3]!
+    const lake = ring[4]!
+    const spots = festivalSpotsOf(
+      center,
+      disk(center, 4, [
+        [forest, { inside: true, terrain: 'flat', element: 'dense-forest' }],
+        [stone, { inside: true, terrain: 'flat', element: 'many-stones' }],
+        [lake, LAKE],
+      ]),
+      [{ coord: building, annex }],
+    )
+    const used = new Set(spots.map((spot) => tileKey(spot.coord)))
+    return expect({
+      building: used.has(tileKey(building)),
+      annex: used.has(tileKey(annex)),
+      forest: used.has(tileKey(forest)),
+      stone: used.has(tileKey(stone)),
+      lake: used.has(tileKey(lake)),
+      // 一圈六格废了五格，只剩一格能站
+      ringOne: spots.filter((spot) => hexDistance(center, spot.coord) === 1).length,
+    }).toEqual({
+      building: false,
+      annex: false,
+      forest: false,
+      stone: false,
+      lake: false,
+      ringOne: FESTIVAL_SLOTS_PER_TILE,
+    })
+  })
+
+  it('周围没空地就交空表', () => {
+    const center: TileCoord = { col: 3, row: 3 }
+    expect(festivalSpotsOf(center, aroundCamp([[center, FLAT]]), [])).toEqual([])
+  })
+})
 
 describe('节庆中心落格', () => {
   it('营地旁只留一块空地就落它；全占着落回营地；湖里的不落', () => {
