@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import type { CaravanView } from '@src/game/world/gameWorld'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -711,5 +712,60 @@ describe('游戏驱动层', () => {
     driver.step(3600)
     expect(driver.view().seconds).toBe(seconds)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('照片模式', () => {
+  it('时钟覆盖只换场景色调、清掉回世界秒数；capturePhoto 原样交回场景的 blob', async () => {
+    const times: number[] = []
+    const blob = new Blob(['shot'], { type: 'image/png' })
+    const noop = (): void => {}
+    const scene = {
+      setTime: (seconds: number) => times.push(seconds),
+      capture: async () => blob,
+      setSelected: noop,
+      setSelectedVillager: noop,
+      setFestival: noop,
+      flyToVillager: noop,
+      setMode: noop,
+      setWeather: noop,
+      setSeason: noop,
+      setProps: noop,
+      setSites: noop,
+      setCaravan: noop,
+      setFields: noop,
+      setVillagers: noop,
+      setRoads: noop,
+      setTiles: noop,
+      setBuildMode: noop,
+      advance: noop,
+      resetView: noop,
+      dispose: noop,
+      anchorOf: () => undefined,
+    } as unknown as HexGridScene
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', noop)
+    const driver = createGameDriver({ frame: GRID_FRAME, createScene: async () => scene })
+    // 场景没起来拍不出
+    expect(await driver.capturePhoto()).toBeNull()
+    driver.mount({} as HTMLElement)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    times.length = 0
+    driver.setClockOverride(5.5 * 3600)
+    frames.splice(0).forEach((tick) => tick(performance.now()))
+    expect(times).toEqual([5.5 * 3600])
+    driver.setClockOverride(null)
+    frames.splice(0).forEach((tick) => tick(performance.now()))
+    expect(times.at(-1)).toBe(driver.view().seconds)
+    // 越界夹回一天之内
+    driver.setClockOverride(DAY_GAME_SECONDS + 100)
+    frames.splice(0).forEach((tick) => tick(performance.now()))
+    expect(times.at(-1)).toBe(DAY_GAME_SECONDS - 1)
+    expect(await driver.capturePhoto()).toBe(blob)
+    driver.dispose()
   })
 })

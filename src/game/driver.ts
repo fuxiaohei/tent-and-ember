@@ -284,6 +284,10 @@ export interface GameDriver {
   selectVillager(id: number | null): void
   /** 在地块卡里点人：人物块就地展开，格卡不动；再点 / `null` 收起 */
   focusVillager(id: number | null): void
+  /** 取景时钟覆盖：只换场景色调，世界时间 / 日程 / 存档不动；`null` 跟世界时钟 */
+  setClockOverride(secondsOfDay: number | null): void
+  /** 拍照：场景画进 PNG 原样交回；场景没起来回 `null` */
+  capturePhoto(): Promise<Blob | null>
 }
 
 /** 选择卡片读得到的视图切片：夹具按它造，不用整份 WorldView */
@@ -472,6 +476,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
   let selected: TileCoord | null = null
+  /** 取景时钟覆盖：照片模式用；null = 跟世界时钟 */
+  let clockOverride: number | null = null
   /** 选中格上一次报给 UI 的样子：人数 / 木头 / 采集状态变了就主动重发一次 */
   let shownSignature: string | null = null
   /** 选中的人上一次报给 UI 的样子：调岗变了就主动重发一次 */
@@ -747,8 +753,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       }
     }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
-    // 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
-    scene?.setTime(next.seconds)
+    // 昼夜色调看游戏总秒数（照片模式走时钟覆盖），同一时刻不重算；工地阶段由快照带出来
+    scene?.setTime(clockOverride ?? next.seconds)
     scene?.setProps(next.props)
     scene?.setTiles(next.tiles)
     scene?.setSites(siteList(next))
@@ -820,7 +826,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setMode(cameraMode)
         created.setWeather(weather)
         created.setSeason(season)
-        created.setTime(initial.seconds)
+        created.setTime(clockOverride ?? initial.seconds)
         created.setProps(initial.props)
         created.setSites(siteList(initial))
         created.setCaravan(initial.caravan)
@@ -896,6 +902,15 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     confirmFestival,
     setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
+    setClockOverride(secondsOfDay: number | null): void {
+      clockOverride =
+        secondsOfDay === null
+          ? null
+          : Math.min(DAY_GAME_SECONDS - 1, Math.max(0, Math.floor(secondsOfDay)))
+    },
+    capturePhoto(): Promise<Blob | null> {
+      return scene === null ? Promise.resolve(null) : scene.capture()
+    },
     resetView: () => scene?.resetView(),
     select,
     selectVillager,

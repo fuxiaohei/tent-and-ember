@@ -2784,3 +2784,47 @@ button.home_villager-link:focus-visible {
   display: inline-flex;
   color: #b91c1c;
 }
+
+/* 照片模式浮条：底部居中，与工具条同一套观感；一行放下三枚下拉 + 两颗钮 */
+.home_photo-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+  font-size: 15px;
+}
+
+.home_photo-capture,
+.home_photo-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.home_photo-capture:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.home_photo-hint {
+  color: #b45309;
+  font-size: 15px;
+  white-space: nowrap;
+}

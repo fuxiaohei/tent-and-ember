@@ -8,7 +8,7 @@ import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
 import type { CameraMode } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { speedValue } from '@src/strings/format'
-import { IconPause, IconPan, IconPlay, IconReset, IconRotate } from '@src/ui/icons'
+import { IconCamera, IconPause, IconPan, IconPlay, IconReset, IconRotate } from '@src/ui/icons'
 
 interface HomeToolbarProps {
   readonly mode: CameraMode
@@ -18,6 +18,7 @@ interface HomeToolbarProps {
   readonly onReset: () => void
   readonly onTogglePause: () => void
   readonly onPickSpeed: (speed: GameSpeed) => void
+  readonly onPhoto: () => void
 }
 
 export function HomeToolbar(props: HomeToolbarProps) {
@@ -64,6 +65,15 @@ export function HomeToolbar(props: HomeToolbarProps) {
         >
           {strings.toolbar.zoomValue(props.zoom)}
         </span>
+        <button
+          type="button"
+          class="home_tool"
+          title={strings.toolbar.photo}
+          aria-label={strings.toolbar.photo}
+          onClick={props.onPhoto}
+        >
+          <IconCamera size={18} />
+        </button>
       </div>
 
       <span class="home_toolbar-sep" aria-hidden="true" />

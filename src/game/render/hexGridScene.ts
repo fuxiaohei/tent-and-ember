@@ -161,6 +161,8 @@ export interface HexGridScene {
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
   setTime(totalGameSeconds: number): void
+  /** 拍照：先渲当帧，再把画布合进页面底色的 PNG；读不出回 `null` */
+  capture(): Promise<Blob | null>
   /** 同步树与石头：树被砍掉后引用会变，重画整片林子 */
   setProps(props: MapProps): void
   /** 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动 */
@@ -806,6 +808,18 @@ export async function createHexGridScene(
     },
     setTime(totalGameSeconds: number): void {
       applyTime(totalGameSeconds)
+    },
+    capture(): Promise<Blob | null> {
+      render()
+      const shot = document.createElement('canvas')
+      shot.width = Math.round(canvas.clientWidth * window.devicePixelRatio)
+      shot.height = Math.round(canvas.clientHeight * window.devicePixelRatio)
+      const context = shot.getContext('2d')
+      if (context === null) return Promise.resolve(null)
+      context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--page-bg')
+      context.fillRect(0, 0, shot.width, shot.height)
+      context.drawImage(canvas, 0, 0, shot.width, shot.height)
+      return new Promise((resolve) => shot.toBlob((blob) => resolve(blob), 'image/png'))
     },
     setSites(sites: readonly SiteOnIsland[]): void {
       if (applySites(sites)) {

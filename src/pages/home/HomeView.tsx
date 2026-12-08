@@ -84,7 +84,7 @@ import {
 } from '@src/game/audio/audioStore'
 import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
 import { cueForNotice } from '@src/game/audio/sfx'
-import { dayPhaseAt } from '@src/game/core/dayPhase'
+import { clockSecondsOfPhase, dayPhaseAt, type DayPhase } from '@src/game/core/dayPhase'
 import { strings } from '@src/strings'
 import {
   DEFAULT_MEAL_KINDS,
@@ -99,6 +99,8 @@ import { TradeDock } from '@src/pages/home/TradeDock'
 import { BuildProgress } from '@src/pages/home/BuildProgress'
 import { DebugBar } from '@src/pages/home/DebugBar'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
+import { PhotoBar } from '@src/pages/home/PhotoBar'
+import { downloadPhoto, photoFileName } from '@src/pages/home/photoName'
 import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
@@ -335,6 +337,19 @@ export function HomeView(props: HomeViewProps) {
   const modalOpen = (): boolean => loadOpen() || restartOpen()
   /** 弹窗前的倍率：「放弃」回到这里 */
   let speedBeforeModal: GameSpeed = DEFAULT_SPEED
+  /** 照片模式：藏 HUD、世界暂停，只留底部浮条 */
+  const [photo, setPhoto] = createSignal(false)
+  /** 浮条的时段档：进来从当前时段起手 */
+  const [photoPhase, setPhotoPhase] = createSignal<DayPhase>('day')
+  /** 拍照进行中：浮条按钮禁用 */
+  const [photoCapturing, setPhotoCapturing] = createSignal(false)
+  /** 浮条内的提示：存不下时 2 秒自收，照片模式不弹 toast */
+  const [photoHint, setPhotoHint] = createSignal('')
+  /** 进照片模式前的倍率 / 季节 / 天气档：退出原样还原 */
+  let speedBeforePhoto: GameSpeed = DEFAULT_SPEED
+  let seasonBeforePhoto: SeasonKind = DEFAULT_SEASON
+  let weatherPickBeforePhoto: Weather | 'auto' = 'auto'
+  let photoHintTimer = 0
   let flashTimer = 0
   let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
@@ -1009,6 +1024,10 @@ export function HomeView(props: HomeViewProps) {
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
+      if (event.key === 'Escape' && photo()) {
+        exitPhoto()
+        return
+      }
       if (event.key === 'Escape' && placing() !== null && !modalOpen()) {
         cancelPlacing()
         return
@@ -1024,7 +1043,7 @@ export function HomeView(props: HomeViewProps) {
         return
       }
       // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
-      if (event.key !== ' ' || event.repeat || modalOpen()) return
+      if (event.key !== ' ' || event.repeat || modalOpen() || photo()) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (
@@ -1208,10 +1227,64 @@ export function HomeView(props: HomeViewProps) {
     props.onRestart(save && !ok)
   }
 
+  /** 进照片模式：记下倍率 / 季节 / 天气档，收掉选中与面板，世界暂停 */
+  const enterPhoto = (): void => {
+    if (driver === null || photo()) return
+    speedBeforePhoto = driver.speed()
+    seasonBeforePhoto = season()
+    weatherPickBeforePhoto = weatherPick()
+    driver.setSpeed(0)
+    setSpeed(driver.speed())
+    driver.select(null)
+    driver.focusVillager(null)
+    cancelPlacing()
+    setOpenDock(null)
+    setPhotoPhase(dayPhaseAt(driver.view().seconds).phase)
+    setPhoto(true)
+  }
+
+  /** 退照片模式：清时钟覆盖，季节 / 天气档还原（自动档当场重算），倍率还原 */
+  const exitPhoto = (): void => {
+    if (!photo()) return
+    setPhoto(false)
+    driver?.setClockOverride(null)
+    pickSeason(seasonBeforePhoto)
+    pickWeather(weatherPickBeforePhoto)
+    if (driver !== null) {
+      driver.setSpeed(speedBeforePhoto)
+      setSpeed(driver.speed())
+    }
+  }
+
+  /** 取景时段：只换场景色调，世界时钟不动 */
+  const pickPhotoPhase = (phase: DayPhase): void => {
+    setPhotoPhase(phase)
+    driver?.setClockOverride(clockSecondsOfPhase(phase))
+  }
+
+  /** 拍照：PNG 按世界日历命名下载；存不下在浮条提示 2 秒 */
+  const takePhoto = (): void => {
+    if (driver === null || photoCapturing()) return
+    setPhotoCapturing(true)
+    void driver.capturePhoto().then((blob) => {
+      setPhotoCapturing(false)
+      if (blob === null) {
+        setPhotoHint(strings.photo.failed)
+        window.clearTimeout(photoHintTimer)
+        photoHintTimer = window.setTimeout(() => setPhotoHint(''), 2000)
+        return
+      }
+      downloadPhoto(
+        blob,
+        photoFileName(mapName(), calendar().year, calendar().season, calendar().day),
+      )
+    })
+  }
+
   return (
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
-      <Show when={failure() === null}>
+      <Show when={failure() === null && !photo()}>
         <div class="home_topleft">
           <TimeBar
             name={mapName()}
@@ -1262,6 +1335,7 @@ export function HomeView(props: HomeViewProps) {
           onReset={() => driver?.resetView()}
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}
+          onPhoto={enterPhoto}
         />
         <div
           class="home_bottom"
@@ -1433,6 +1507,20 @@ export function HomeView(props: HomeViewProps) {
           )}
         </Show>
       </Show>
+      <Show when={photo()}>
+        <PhotoBar
+          phase={photoPhase()}
+          season={season()}
+          weather={weather()}
+          capturing={photoCapturing()}
+          hint={photoHint()}
+          onPickPhase={pickPhotoPhase}
+          onPickSeason={pickSeason}
+          onPickWeather={pickWeather}
+          onCapture={takePhoto}
+          onExit={exitPhoto}
+        />
+      </Show>
       <Show when={failure()}>
         <p class="home_message">{failure()}</p>
       </Show>
@@ -1451,7 +1539,7 @@ export function HomeView(props: HomeViewProps) {
           onClose={closeRestart}
         />
       </Show>
-      <Show when={toastText() !== null}>
+      <Show when={!photo() && toastText() !== null}>
         <div class="home_toast" role="status">
           {toastText()}
         </div>

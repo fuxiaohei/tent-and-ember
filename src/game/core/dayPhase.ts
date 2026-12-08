@@ -9,6 +9,19 @@ import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 
 export type DayPhase = 'dawn' | 'day' | 'dusk' | 'night'
 
+/** 取景用的代表时刻（当天秒数）：清晨 05:30 / 白天 12:00 / 黄昏 17:30 / 夜晚 22:00 */
+export const PHASE_CLOCK_SECONDS: Readonly<Record<DayPhase, number>> = {
+  dawn: 5.5 * 3600,
+  day: 12 * 3600,
+  dusk: 17.5 * 3600,
+  night: 22 * 3600,
+}
+
+/** 时段 → 取景代表时刻 */
+export function clockSecondsOfPhase(phase: DayPhase): number {
+  return PHASE_CLOCK_SECONDS[phase]
+}
+
 /** 清晨 05:00 起，06:00 天亮 */
 export const DAWN_START_SECONDS = 5 * 3600
 /** 白天 06:00 起 */

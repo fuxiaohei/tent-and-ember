@@ -117,6 +117,40 @@ export function IconRocks(props: IconProps) {
   )
 }
 
+/** 拍照：机身 + 镜头 */
+export function IconCamera(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M21.5 19.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5V9a1.5 1.5 0 0 1 1.5-1.5h2.6l1.7-2.7h7.4l1.7 2.7h2.6A1.5 1.5 0 0 1 21.5 9z" />
+      <circle cx="12" cy="14" r="3.4" />
+    </IconBase>
+  )
+}
+
+/** 取景·清晨：半阳出地平线，箭头朝上 */
+export function IconSunrise(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M8 14q4-5 8 0" />
+      <path d="M2.5 18h19" />
+      <path d="M12 3v5" />
+      <path d="M9.5 5.5 12 3l2.5 2.5" />
+    </IconBase>
+  )
+}
+
+/** 取景·黄昏：半阳落进地平线，箭头朝下 */
+export function IconSunset(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M8 14q4-5 8 0" />
+      <path d="M2.5 18h19" />
+      <path d="M12 3v5" />
+      <path d="M9.5 5.5 12 8l2.5-2.5" />
+    </IconBase>
+  )
+}
+
 /** FPS：仪表盘指针 */
 export function IconFps(props: IconProps) {
   return (

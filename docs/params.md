@@ -161,6 +161,7 @@
 
 | 参数 | 值 |
 | --- | --- |
+| `PHASE_CLOCK_SECONDS` | `{"dawn":19800,"day":43200,"dusk":63000,"night":79200}` |
 | `DAWN_START_SECONDS` | `18000` |
 | `DAY_START_SECONDS` | `21600` |
 | `DUSK_START_SECONDS` | `61200` |

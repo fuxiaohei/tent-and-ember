@@ -7,6 +7,7 @@
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
 import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
+import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
@@ -52,6 +53,8 @@ export const en = {
     zoomHint: 'Zoom (scroll, 0.5×–3×)',
     /** 缩放读数，如 "1.0×" */
     zoomValue,
+    /** 照片模式入口 */
+    photo: 'Photo mode',
   },
 
   /** 右上角调试栏 */
@@ -99,6 +102,26 @@ export const en = {
     countdown: (left: string, name: string) => `in ${left} · ${name}`,
     hours: (value: number) => `${value} h`,
     minutes: (value: number) => `${value} min`,
+  },
+
+  /** 照片模式浮条 */
+  photo: {
+    /** 整条浮条的读屏名 */
+    label: 'Photo mode',
+    /** 时段下拉的读屏名 */
+    phase: 'Time of day',
+    /** 四档时段名：键要覆盖所有 DayPhase，漏一个类型检查就报错 */
+    phaseName: {
+      dawn: 'Dawn',
+      day: 'Day',
+      dusk: 'Dusk',
+      night: 'Night',
+    } satisfies Record<DayPhase, string>,
+    /** 拍照 / 退出两颗钮 */
+    capture: 'Capture',
+    exit: 'Exit',
+    /** 存不下 PNG 时浮条里的提示，2 秒自收 */
+    failed: 'Save failed',
   },
 
   /** 左下角工具栏的建造按钮 */

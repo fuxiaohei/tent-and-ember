@@ -26,6 +26,7 @@ export const zhCN = {
     zoom: '缩放',
     zoomHint: '缩放（滚轮，0.5×–3×）',
     zoomValue,
+    photo: '照片模式',
   },
 
   /** 右上角调试栏 */
@@ -55,6 +56,16 @@ export const zhCN = {
     countdown: (left, name) => `还有 ${left} · ${name}`,
     hours: (value) => `${value} 小时`,
     minutes: (value) => `${value} 分钟`,
+  },
+
+  /** 照片模式浮条 */
+  photo: {
+    label: '照片模式',
+    phase: '时段',
+    phaseName: { dawn: '清晨', day: '白天', dusk: '黄昏', night: '夜晚' },
+    capture: '拍照',
+    exit: '退出',
+    failed: '存不下照片',
   },
 
   /** 左下角工具栏的建造按钮 */

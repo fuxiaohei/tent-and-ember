@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
-import { dayPhaseAt } from '@src/game/core/dayPhase'
+import { clockSecondsOfPhase, dayPhaseAt } from '@src/game/core/dayPhase'
 
 const at = (hours: number, minutes = 0): number => hours * 3600 + minutes * 60
 
@@ -28,5 +28,16 @@ describe('昼夜四段', () => {
     expect(dayPhaseAt(at(7) + DAY_GAME_SECONDS * 3)).toEqual(dayPhaseAt(at(7)))
     expect(dayPhaseAt(-60)).toEqual(dayPhaseAt(DAY_GAME_SECONDS - 60))
     expect(dayPhaseAt(Number.NaN)).toEqual({ phase: 'night', progress: 0 })
+  })
+})
+
+describe('取景代表时刻', () => {
+  it('四档都落回本时段，且都在一天之内', () => {
+    for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
+      const seconds = clockSecondsOfPhase(phase)
+      expect(seconds).toBeGreaterThanOrEqual(0)
+      expect(seconds).toBeLessThan(DAY_GAME_SECONDS)
+      expect(dayPhaseAt(seconds).phase).toBe(phase)
+    }
   })
 })

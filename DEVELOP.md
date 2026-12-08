@@ -30,7 +30,8 @@ src/
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 目标条 / 镇志面板 / 资源栏 /
 │                               人口栏 / 调试栏 / 建造坞 / 小镇坞 / 建造进度 / 地块卡 /
-│                               村民名片 / 村民头像 / 天气选择 / 作物选择 / 读档弹窗 / 重新开始弹窗
+│                               村民名片 / 村民头像 / 天气选择 / 作物选择 / 读档弹窗 / 重新开始弹窗 /
+│                               照片浮条
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 ├── pages/bench/                压测页：BenchView / 样式与入口
 └── game/
@@ -110,6 +111,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ### 时间与天气
 
 - 时间 / 日历 / 昼夜：数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
+- 照片模式：时段的取景代表时刻在 `core/dayPhase.ts`（`PHASE_CLOCK_SECONDS` / `clockSecondsOfPhase`），色调覆盖走 `driver.setClockOverride`（只换场景，世界 / 存档不动），截图走 `scene.capture`（先渲当帧、合页面底色 `--page-bg`），文件名与下载在 `pages/home/photoName.ts`，浮条 `pages/home/PhotoBar.tsx`（入口在工具栏相机钮）。
 - 天气 / 云影 / 降水 / 湖面：天气以「过程」滚（每过程 0.5~2 游戏天、换季重开、切换落不规则时刻，`core/weather.ts` 的 `weatherAt`，种子推导不入档）；云影 / 降水 / 湖面在 `render/cloudLayout.ts` + `cloudShadows.ts`、`precipitation.ts`、`lakeShimmer.ts` + `lakeMaterial.ts`。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 
