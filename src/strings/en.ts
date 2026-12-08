@@ -857,6 +857,16 @@ export const en = {
     autoSaved: 'Auto-saved',
   },
 
+  /** 回启动页 */
+  exit: {
+    /** 时间栏末尾的菜单钮 */
+    menu: 'Menu',
+    /** 弹窗 */
+    title: 'Back to start?',
+    confirm: 'Back to start',
+    stay: 'Stay',
+  },
+
   /** 语种下拉：时间栏与启动页共用 */
   lang: {
     /** 整条的读屏名 */

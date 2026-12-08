@@ -101,6 +101,7 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
+import { ExitModal } from '@src/pages/home/ExitModal'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople, IconWish } from '@src/ui/icons'
@@ -216,6 +217,8 @@ export interface HomeViewProps {
   readonly onSettled?: (ok: boolean) => void
   /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
   readonly paused?: boolean
+  /** 回启动页确认后：`saveFailed` 是自动存档写失败，提示归启动页 */
+  readonly onExit: (saveFailed: boolean) => void
 }
 
 export function HomeView(props: HomeViewProps) {
@@ -322,6 +325,12 @@ export function HomeView(props: HomeViewProps) {
   const [toastText, setToastText] = createSignal<string | null>(null)
   const toastQueue: string[] = []
   const [loadOpen, setLoadOpen] = createSignal(false)
+  /** 回启动页弹窗：开着游戏暂停，关掉回到原倍率 */
+  const [exitOpen, setExitOpen] = createSignal(false)
+  /** 弹窗开着的统称：Esc / 空格全局闸口看它 */
+  const modalOpen = (): boolean => loadOpen() || exitOpen()
+  /** 弹窗前的倍率：「留下」回到这里 */
+  let exitResumeSpeed: GameSpeed = DEFAULT_SPEED
   let flashTimer = 0
   let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
@@ -994,22 +1003,22 @@ export function HomeView(props: HomeViewProps) {
     created.mount(container)
     const onKeyDown = (event: KeyboardEvent): void => {
       // modal 开着时 Esc 归 modal：这里不抢着取消放置
-      if (event.key === 'Escape' && placing() !== null && !loadOpen()) {
+      if (event.key === 'Escape' && placing() !== null && !modalOpen()) {
         cancelPlacing()
         return
       }
       // 镇志开着时 Esc 收起
-      if (event.key === 'Escape' && openDock() === 'chronicle' && !loadOpen()) {
+      if (event.key === 'Escape' && openDock() === 'chronicle' && !modalOpen()) {
         setOpenDock(null)
         return
       }
       // 人物卡 / 人物块开着时 Esc 收人（不动格）
-      if (event.key === 'Escape' && villager() !== null && !loadOpen()) {
+      if (event.key === 'Escape' && villager() !== null && !modalOpen()) {
         driver?.focusVillager(null)
         return
       }
       // 空格暂停 / 恢复：连按、带修饰键、modal 开着、焦点在按钮 / 输入框上时都不抢
-      if (event.key !== ' ' || event.repeat || loadOpen()) return
+      if (event.key !== ' ' || event.repeat || modalOpen()) return
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target
       if (
@@ -1167,6 +1176,32 @@ export function HomeView(props: HomeViewProps) {
     setLoadOpen(false)
   }
 
+  /** 打开回启动页弹窗：游戏暂停，记下当前倍率 */
+  const openExit = (): void => {
+    if (driver === null) return
+    exitResumeSpeed = driver.speed()
+    driver.setSpeed(0)
+    setSpeed(driver.speed())
+    setExitOpen(true)
+  }
+
+  /** 「留下」/ Esc：关弹窗，回到原倍率 */
+  const closeExit = (): void => {
+    setExitOpen(false)
+    if (driver === null) return
+    driver.setSpeed(exitResumeSpeed)
+    setSpeed(driver.speed())
+  }
+
+  /** 确认回启动页：写自动存档（失败照样回，提示归启动页）→ 拆场景 → 交给壳 */
+  const confirmExit = (): void => {
+    const ok = driver !== null && writeSave('auto', driver.saveGame())
+    setExitOpen(false)
+    driver?.dispose()
+    driver = null
+    props.onExit(!ok)
+  }
+
   return (
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
@@ -1182,6 +1217,7 @@ export function HomeView(props: HomeViewProps) {
             sfxOn={sfxOn()}
             onSave={handleSave}
             onLoad={() => setLoadOpen(true)}
+            onExit={openExit}
             onToggleMusic={toggleMusic}
             onToggleSfx={toggleSfx}
           />
@@ -1401,6 +1437,9 @@ export function HomeView(props: HomeViewProps) {
           onLoad={handleLoad}
           onClose={() => setLoadOpen(false)}
         />
+      </Show>
+      <Show when={exitOpen()}>
+        <ExitModal onConfirm={confirmExit} onClose={closeExit} />
       </Show>
       <Show when={toastText() !== null}>
         <div class="home_toast" role="status">

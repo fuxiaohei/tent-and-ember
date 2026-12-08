@@ -52,6 +52,8 @@ export function StartView() {
   const [panel, setPanel] = createSignal<'new' | 'load' | null>(null)
   const [nameError, setNameError] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
+  /** 回启动页时自动存档写失败的提示 */
+  const [exitFailed, setExitFailed] = createSignal(false)
   /** loading 页的随机提示:每次开始抽一条 */
   const [tip, setTip] = createSignal('')
   /** 进度条:0 → 0.9 用满最小 1 秒,两件都齐才补到 1 */
@@ -162,10 +164,19 @@ export function StartView() {
             save={started.save}
             paused={loading()}
             onSettled={handleSettled}
+            onExit={(saveFailed) => {
+              setExitFailed(saveFailed)
+              setGame(null)
+            }}
           />
         )}
       />
       <Show when={game() === null}>
+        <Show when={exitFailed()}>
+          <div class="home_toast" role="status">
+            {strings.save.saveFailed}
+          </div>
+        </Show>
         <div class="start">
           <aside class="start_side">
             <h1 class="start_logo-title">

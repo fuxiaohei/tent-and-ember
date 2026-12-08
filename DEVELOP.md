@@ -30,7 +30,7 @@ src/
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 目标条 / 镇志面板 / 资源栏 /
 │                               人口栏 / 调试栏 / 建造坞 / 小镇坞 / 建造进度 / 地块卡 /
-│                               村民名片 / 村民头像 / 天气选择 / 作物选择 / 读档弹窗
+│                               村民名片 / 村民头像 / 天气选择 / 作物选择 / 读档弹窗 / 回启动页弹窗
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 ├── pages/bench/                压测页：BenchView / 样式与入口
 └── game/

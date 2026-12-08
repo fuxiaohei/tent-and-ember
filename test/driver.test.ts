@@ -706,6 +706,10 @@ describe('游戏驱动层', () => {
     // 飞镜头只跟点名单：卡内点人飞，场景点人与收起不飞
     expect(flown).toEqual([2, 4])
     driver.dispose()
+    // dispose 后世界不再推进
+    const seconds = driver.view().seconds
+    driver.step(3600)
+    expect(driver.view().seconds).toBe(seconds)
     vi.unstubAllGlobals()
   })
 })

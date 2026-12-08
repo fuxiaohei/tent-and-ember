@@ -1,5 +1,5 @@
 /**
- * 左上角时间栏：地图名字 + 游戏时钟 + 天气 + 日历（季节 / 天数 / 年）+ 存读档 / 声音 / 语种。
+ * 左上角时间栏：地图名字 + 游戏时钟 + 天气 + 日历（季节 / 天数 / 年）+ 存读档 / 声音 / 语种 / 菜单。
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
@@ -14,6 +14,7 @@ import {
   IconCheck,
   IconClock,
   IconLoad,
+  IconMenu,
   IconMusic,
   IconMusicOff,
   IconSave,
@@ -36,6 +37,7 @@ interface TimeBarProps {
   readonly sfxOn: boolean
   readonly onSave: () => void
   readonly onLoad: () => void
+  readonly onExit: () => void
   readonly onToggleMusic: () => void
   readonly onToggleSfx: () => void
 }
@@ -140,6 +142,16 @@ export function TimeBar(props: TimeBarProps) {
       </button>
       <span class="home_sep" aria-hidden="true" />
       <LangSelect compact />
+      <span class="home_sep" aria-hidden="true" />
+      <button
+        type="button"
+        class="home_time-btn"
+        title={strings.exit.menu}
+        aria-label={strings.exit.menu}
+        onClick={() => props.onExit()}
+      >
+        <IconMenu size={16} />
+      </button>
     </div>
   )
 }
