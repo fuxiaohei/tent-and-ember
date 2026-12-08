@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  FESTIVAL_SLOTS_PER_TILE,
   festivalSpotsOf,
   festivalTileOf,
 } from '@src/game/core/hex/festivalTile'
