@@ -298,6 +298,71 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 }
 `
 
+// treeWGSL 是树批次（P4.3）：风摆（双轴 sin）+ 换季色 mix + tint。
+// TS swayMaterial / treeMaterial 语义，与 spike/season 的 seasonTreeWGSL 同源：
+// 位置 / 风摆静态（换季只重写颜色那一个缓冲），裙边柔度 flex 已烘在套件里。
+const treeWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct TreeVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) color_next: vec3<f32>,
+	@location(3) flex: f32,
+	@location(4) phase: f32,
+	@location(5) amp: f32,
+	@location(6) rate: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: TreeVIn) -> VOut {
+	var p = in.pos;
+	let wave = anim.time * in.rate + in.phase;
+	let sway_x = sin(wave) * in.amp * in.flex;
+	let sway_z = sin(wave * 0.73 + 1.7) * (in.amp * 0.55) * in.flex;
+	p = p + vec3<f32>(sway_x, 0.0, sway_z);
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(p, 1.0);
+	out.color = mix(in.color, in.color_next, anim.season_blend) * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`
+
+// shadowWGSL 是贴地软阴影（P4.3）：只有位置，颜色与透明度走 draw uniform 的 tint
+// （alpha 混合、不写深度，只被深度测试裁掉被树石挡住的部分）。
+// 树影 / 石影共用这条管线，各自的 tint 一组 draw uniform。
+const shadowWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct ShadowVIn {
+	@location(0) pos: vec3<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: ShadowVIn) -> VOut {
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(in.pos, 1.0);
+	out.color = draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), draw_u.tint.a);
+}
+`
+
 var encodeCall = regexp.MustCompile(`__ENCODE__\(([^)]*)\)`)
 
 // shaderWithEncode 把片元出口 `__ENCODE__(x)` 换成某一条路的编码表达式。

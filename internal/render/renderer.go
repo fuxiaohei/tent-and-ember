@@ -34,6 +34,7 @@ const (
 	colorStride    = 24 // vec3 color + vec3 color_next
 	lakeAttrStride = 16 // shimmerPhase / shimmerRate / flipPhase / flipRate
 	lineStride     = 28 // vec3 pos + vec3 dir + f32 side
+	swayStride     = 16 // flex / phase / amp / rate（树风摆四件套）
 )
 
 // groundGeometry 是地面层的静态几何（CPU 侧打包好，setup 时一次性上传）。
@@ -65,15 +66,20 @@ type lineColors struct {
 
 // sceneRenderer 是地面层的 GPU 资源与绘制。
 type sceneRenderer struct {
+	cx         *core.Scope // 资源创建的稳定 scope（每帧 cx.Run 里的 setProps 也用它）
 	cam        *render3d.CameraBuffer
 	hdr        *render3d.HDRTarget
 	encodePass *render3d.ToneMapPass
 
 	groundPipeline, lakePipeline, linePipeline *gpu.Pipeline
+	// P4.3 物件层：树（风摆）/ 贴地影（alpha 混合）两条新管线；石 / 路复用地面管线。
+	treePipeline, shadowPipeline *gpu.Pipeline
 
 	animBuf   *gpu.Buffer
 	animGroup *gpu.BindGroup
-	// draw 组：地面 / 湖面共用「单位变换 + 白 tint」；两组线各有 LineU（色 + 前向 + 半宽）。
+	// drawLayout 是 group(2) 的布局（draw 组 / 影的 tint 组共用）。
+	drawLayout *gpu.BindGroupLayout
+	// draw 组：地面 / 湖面 / 石 / 路 / 树 / 影共用「单位变换 + 白 tint」；两组线各有 LineU。
 	whiteDrawBuf                      *gpu.Buffer
 	whiteDrawGroup                    *gpu.BindGroup
 	lineInnerU, lineBoundaryU         *gpu.Buffer
@@ -81,6 +87,9 @@ type sceneRenderer struct {
 
 	groundPos, groundColors, lakePos, lakeAttrs, lakeColors, lineInner, lineBoundary *gpu.Buffer
 	groundCount, lakeCount, lineInnerCount, lineBoundaryCount                        uint32
+
+	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
+	props *propsBuffers
 
 	// targetFormat 是中间目标的实际格式（日志用：不支持 half-float 的设备会退回 8 位线性）。
 	targetFormat gpu.TextureFormat
@@ -121,6 +130,7 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	}
 	layouts := []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: drawLayout}
 	lineLayouts := []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: lineLayout}
+	r.cx, r.drawLayout = cx, drawLayout
 
 	newUniform := func(label string, size uint64, data []byte) (*gpu.Buffer, error) {
 		return dev.CreateBuffer(cx, gpu.BufferDesc{
@@ -139,7 +149,7 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	if r.animGroup, err = uniformGroup("tiny-town.render.anim.group", animLayout, r.animBuf, animSize); err != nil {
 		return nil, err
 	}
-	identity := [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+	identity := identityMat4
 	if r.whiteDrawBuf, err = newUniform("tiny-town.render.draw.white", drawSize, encodeDraw(nil, identity, [4]float32{1, 1, 1, 1})); err != nil {
 		return nil, err
 	}
@@ -196,7 +206,17 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 			{Format: gpu.VertexFloat32, Offset: 24, Location: 2},
 		},
 	}
-	build := func(name, src string, buffers []gpu.VertexBufferLayout, groupLayouts []*gpu.BindGroupLayout, depthWrite bool) (*gpu.Pipeline, error) {
+	// swayAttrBuffer 是树的风摆四件套（flex / phase / amp / rate，16B/顶点）。
+	swayAttrBuffer := gpu.VertexBufferLayout{
+		Stride: swayStride,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32, Offset: 0, Location: 3},
+			{Format: gpu.VertexFloat32, Offset: 4, Location: 4},
+			{Format: gpu.VertexFloat32, Offset: 8, Location: 5},
+			{Format: gpu.VertexFloat32, Offset: 12, Location: 6},
+		},
+	}
+	build := func(name, src string, buffers []gpu.VertexBufferLayout, groupLayouts []*gpu.BindGroupLayout, depthWrite bool, blend *gpu.BlendState) (*gpu.Pipeline, error) {
 		module, err := gpu.CompileWGSL(src)
 		if err != nil {
 			return nil, fmt.Errorf("%s shader: %w", name, err)
@@ -208,7 +228,7 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 			Layouts:       groupLayouts,
 			VertexBuffers: buffers,
 			Primitive:     gpu.PrimitiveState{Topology: gpu.TopologyTriangleList, FrontFace: gpu.FrontCCW, CullMode: gpu.CullNone},
-			Targets:       []gpu.ColorTargetState{{Format: r.hdr.Format(), Blend: gpu.BlendOpaque()}},
+			Targets:       []gpu.ColorTargetState{{Format: r.hdr.Format(), Blend: blend}},
 			SampleCount:   r.hdr.SampleCount(),
 			DepthStencil: &gpu.DepthStencilState{
 				Format: gpu.FormatDepth24Plus, DepthWrite: depthWrite, DepthCompare: gpu.CompareLess,
@@ -217,16 +237,26 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		})
 	}
 	if r.groundPipeline, err = build("ground", shaderWithEncode(groundWGSL, encode),
-		[]gpu.VertexBufferLayout{posBuffer, colorBuffer}, layouts, true); err != nil {
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
 	if r.lakePipeline, err = build("lake", shaderWithEncode(lakeWGSL, encode),
-		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, lakeAttrBuffer}, layouts, true); err != nil {
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, lakeAttrBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
 	// 线：屏幕恒定 1px 的面带，不写深度（TS LineBasicMaterial depthWrite 关掉，不与地面抢深度）
 	if r.linePipeline, err = build("line", shaderWithEncode(lineWGSL, encode),
-		[]gpu.VertexBufferLayout{lineAttrBuffer}, lineLayouts, false); err != nil {
+		[]gpu.VertexBufferLayout{lineAttrBuffer}, lineLayouts, false, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	// 树：风摆 + 换季色；石 / 路复用地面管线（静态颜色对 now == next）
+	if r.treePipeline, err = build("tree", shaderWithEncode(treeWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, swayAttrBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	// 贴地影：alpha 混合、不写深度（被树石挡住的部分靠深度测试裁）
+	if r.shadowPipeline, err = build("shadow", shaderWithEncode(shadowWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 
@@ -368,6 +398,9 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		pass.SetVertexBuffer(0, r.lineBoundary, 0)
 		pass.Draw(r.lineBoundaryCount, 0)
 	}
+	if r.props != nil {
+		r.drawProps(pass, r.props)
+	}
 	pass.End()
 
 	// 整屏编码：不做色调映射、曝光 1、精确 sRGB（与 three 的 Output Color Transform 等价）
@@ -388,6 +421,167 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 func (r *sceneRenderer) writeColors(dev *gpu.Device, pair *colorPair, buf *gpu.Buffer) {
 	dev.WriteBuffer(buf, 0, packColors(pair))
 	pair.dirty = false
+}
+
+// —— P4.3 物件层批次（树 / 石 / 路 / 影）——
+
+// propsGeometry 是物件层批次的 CPU 侧打包。验收「森林一个 batch」：
+// 全部树实例进一份几何、一个 draw；石 / 路 / 两组影同理，共 5 个 draw 封顶。
+type propsGeometry struct {
+	treePos    []float32
+	treeSway   []float32 // flex / phase / amp / rate（swayStride，静态）
+	treeColors *colorPair
+	rockPos    []float32
+	rockColors *colorPair // 静态（now == next）
+	roadPos    []float32
+	roadColors *colorPair // 静态（now == next）
+	treeShadow []float32  // 树影盘位置（y = nature.shadow.Y）
+	rockShadow []float32  // 石影盘位置（y = rock.shadow.Y）
+	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
+	treeShadowTint [4]float32
+	rockShadowTint [4]float32
+}
+
+// staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
+func staticColorPair(colors []float32) *colorPair {
+	return &colorPair{now: colors, next: colors}
+}
+
+// propsBuffers 是物件层的 GPU 缓冲（重建时整组换掉）。
+type propsBuffers struct {
+	treePos, treeSway, treeColors    *gpu.Buffer
+	rockPos, rockColors              *gpu.Buffer
+	roadPos, roadColors              *gpu.Buffer
+	treeShadowBuf, rockShadowBuf     *gpu.Buffer
+	treeShadowU, rockShadowU         *gpu.Buffer
+	treeShadowGroup, rockShadowGroup *gpu.BindGroup
+	treeCount, rockCount, roadCount  uint32
+	treeShadowCount, rockShadowCount uint32
+}
+
+// setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
+func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
+	if r.props != nil {
+		r.props.close()
+		r.props = nil
+	}
+	p := &propsBuffers{}
+	newBuf := func(label string, data []byte) (*gpu.Buffer, error) {
+		if len(data) == 0 {
+			return nil, nil
+		}
+		return dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: label, Size: uint64(len(data)), Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: data, Retained: true,
+		})
+	}
+	var err error
+	if p.treePos, err = newBuf("tiny-town.render.tree.pos", packFloats(geo.treePos)); err != nil {
+		return err
+	}
+	if p.treeSway, err = newBuf("tiny-town.render.tree.sway", packFloats(geo.treeSway)); err != nil {
+		return err
+	}
+	if p.treeColors, err = newBuf("tiny-town.render.tree.colors", packColors(geo.treeColors)); err != nil {
+		return err
+	}
+	if p.rockPos, err = newBuf("tiny-town.render.rock.pos", packFloats(geo.rockPos)); err != nil {
+		return err
+	}
+	if p.rockColors, err = newBuf("tiny-town.render.rock.colors", packColors(geo.rockColors)); err != nil {
+		return err
+	}
+	if p.roadPos, err = newBuf("tiny-town.render.road.pos", packFloats(geo.roadPos)); err != nil {
+		return err
+	}
+	if p.roadColors, err = newBuf("tiny-town.render.road.colors", packColors(geo.roadColors)); err != nil {
+		return err
+	}
+	if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
+		return err
+	}
+	if p.rockShadowBuf, err = newBuf("tiny-town.render.shadow.rock", packFloats(geo.rockShadow)); err != nil {
+		return err
+	}
+	newShadowU := func(label string, tint [4]float32) (*gpu.Buffer, *gpu.BindGroup, error) {
+		buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: label, Size: drawSize, Usage: gpu.UsageUniform | gpu.UsageCopyDst,
+			Data: encodeDraw(nil, identityMat4, tint), Retained: true,
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+			Label: label + ".group", Layout: r.drawLayout,
+			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: buf, Size: drawSize}},
+		})
+		return buf, group, err
+	}
+	if p.treeShadowU, p.treeShadowGroup, err = newShadowU("tiny-town.render.shadow.tree.u", geo.treeShadowTint); err != nil {
+		return err
+	}
+	if p.rockShadowU, p.rockShadowGroup, err = newShadowU("tiny-town.render.shadow.rock.u", geo.rockShadowTint); err != nil {
+		return err
+	}
+	p.treeCount = uint32(len(geo.treePos) / 3)
+	p.rockCount = uint32(len(geo.rockPos) / 3)
+	p.roadCount = uint32(len(geo.roadPos) / 3)
+	p.treeShadowCount = uint32(len(geo.treeShadow) / 3)
+	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
+	r.props = p
+	return nil
+}
+
+// draw 画物件层：不透明（路 → 石 → 树）先走，贴地影（alpha、不写深度）压轴。
+func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
+	if p.roadCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.roadPos, 0)
+		pass.SetVertexBuffer(1, p.roadColors, 0)
+		pass.Draw(p.roadCount, 0)
+	}
+	if p.rockCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.rockPos, 0)
+		pass.SetVertexBuffer(1, p.rockColors, 0)
+		pass.Draw(p.rockCount, 0)
+	}
+	if p.treeCount > 0 {
+		pass.SetPipeline(r.treePipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.treePos, 0)
+		pass.SetVertexBuffer(1, p.treeColors, 0)
+		pass.SetVertexBuffer(2, p.treeSway, 0)
+		pass.Draw(p.treeCount, 0)
+	}
+	if p.treeShadowCount > 0 {
+		pass.SetPipeline(r.shadowPipeline)
+		pass.SetBindGroup(2, p.treeShadowGroup)
+		pass.SetVertexBuffer(0, p.treeShadowBuf, 0)
+		pass.Draw(p.treeShadowCount, 0)
+	}
+	if p.rockShadowCount > 0 {
+		pass.SetPipeline(r.shadowPipeline)
+		pass.SetBindGroup(2, p.rockShadowGroup)
+		pass.SetVertexBuffer(0, p.rockShadowBuf, 0)
+		pass.Draw(p.rockShadowCount, 0)
+	}
+}
+
+// close 关掉整组缓冲（重建前调）。
+func (p *propsBuffers) close() {
+	for _, buf := range []*gpu.Buffer{
+		p.treePos, p.treeSway, p.treeColors,
+		p.rockPos, p.rockColors,
+		p.roadPos, p.roadColors,
+		p.treeShadowBuf, p.rockShadowBuf,
+		p.treeShadowU, p.rockShadowU,
+	} {
+		if buf != nil {
+			_ = buf.Close()
+		}
+	}
 }
 
 // —— 顶点数据打包 ——
@@ -436,3 +630,6 @@ func encodeDraw(dst []byte, model [16]float32, tint [4]float32) []byte {
 	}
 	return dst
 }
+
+// identityMat4 是单位矩阵（批次都是世界坐标烘焙的几何，model 恒等）。
+var identityMat4 = [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}

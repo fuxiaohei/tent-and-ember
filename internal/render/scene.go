@@ -67,6 +67,12 @@ type Scene struct {
 	fade       *seasonFade
 	lineColors lineColors
 
+	// —— P4.3 物件层 ——
+	nature     *natureAssets   // 树套件 / 石模板 / 影盘（Host 装载后送来）
+	treeLayer  *treeColorLayer // 树四季色（挂在 fade 上换季重写）
+	propsDirty bool            // 树 / 石批次要重建（props 变了）
+	roadsDirty bool            // 路批次要重建（路网 / 院子变了）
+
 	renderer *sceneRenderer
 	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
 	sceneTime float64
@@ -148,6 +154,12 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 		layers = append(layers, s.lakeFill)
 	}
 	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, g.Constants.SeasonFadeSeconds)
+}
+
+// setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
+func (s *Scene) setNature(n *natureAssets) {
+	s.nature = n
+	s.propsDirty = true
 }
 
 // setDevice / setTerrain 都齐了就建 GPU 资源（Host 的 OnReady 与装载回调都走这里）。
@@ -234,6 +246,15 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.lakeFill.colors.dirty {
 		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
 	}
+	// P4.3 物件层批次：树 / 石 / 路 / 影脏了整组重建（几何都是 CPU 烘好的世界坐标）
+	if s.nature != nil && (s.propsDirty || s.roadsDirty) {
+		s.rebuildProps()
+		s.propsDirty, s.roadsDirty = false, false
+	}
+	// 树的换季色：与地面同款，脏了才重写颜色那一个缓冲
+	if s.treeLayer != nil && s.treeLayer.colors.dirty && s.renderer.props != nil {
+		s.renderer.writeColors(s.dev, s.treeLayer.colors, s.renderer.props.treeColors)
+	}
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
 	view := s.rig.view()
 	dir := orbitDirection(view.Elevation, view.Azimuth)
@@ -251,6 +272,75 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		log.Printf("tiny-town/render: 绘制失败：%v", err)
 		return
 	}
+}
+
+// rebuildProps 重建物件层批次（树 / 石 / 路 / 影）并上传 GPU。
+// 验收「森林一个 batch」：全部树实例进一份几何、一个 draw；
+// 石 / 路 / 两组影同理，整层 5 个 draw 封顶。
+func (s *Scene) rebuildProps() {
+	geo := &propsGeometry{}
+	if s.nature != nil {
+		var trees []sim.TreePlacement
+		var rocks []sim.RockPlacement
+		if s.props != nil {
+			trees, rocks = s.props.Trees, s.props.Rocks
+		}
+		if batch, err := s.nature.buildTreeBatch(trees); err != nil {
+			log.Printf("tiny-town/render: 树批次构建失败：%v", err)
+		} else {
+			geo.treePos = batch.Positions
+			geo.treeSway = swayInterleave(batch.Flex, batch.Phase, batch.Amp, batch.Rate)
+			geo.treeColors = s.treeColors(batch)
+			geo.treeShadow = batch.Shadow
+			geo.treeShadowTint = shadowTint(s.nature.shadow.Color, s.nature.shadow.Opacity)
+		}
+		rockBatch := s.nature.buildRockBatch(rocks)
+		geo.rockPos = rockBatch.Positions
+		geo.rockColors = staticColorPair(rockBatch.Colors)
+		geo.rockShadow = rockBatch.Shadow
+		geo.rockShadowTint = shadowTint(s.nature.rock.Constants.Shadow.Color, s.nature.rock.Constants.Shadow.Opacity)
+	}
+	roadBatch := buildRoadBatch(s.roads, s.yardTiles(), s.seed)
+	geo.roadPos = roadBatch.Positions
+	geo.roadColors = staticColorPair(roadBatch.Colors)
+	if err := s.renderer.setProps(s.dev, geo); err != nil {
+		log.Printf("tiny-town/render: 物件层上传失败：%v", err)
+	}
+}
+
+// treeColors 把树四季色挂进换季状态机（首次 attach，批次变了就换一份 pair）。
+func (s *Scene) treeColors(batch *treeBatch) *colorPair {
+	bySeason := make(map[sim.SeasonKind][]float32, len(s.nature.seasons))
+	for index, season := range s.nature.seasons {
+		bySeason[sim.SeasonKind(season)] = batch.Colors[index]
+	}
+	season := sim.SeasonKind(s.fade.season)
+	if s.treeLayer == nil {
+		s.treeLayer = &treeColorLayer{bySeason: bySeason, colors: newColorPair(bySeason[season])}
+		s.fade.attach(s.treeLayer)
+	} else {
+		// 批次换了（砍树 / 种树）顶点数会变，pair 直接换新的；
+		// 就地 settle 当前过渡，避免新旧顶点数不齐。
+		s.fade.settle()
+		s.treeLayer.bySeason = bySeason
+		s.treeLayer.colors = newColorPair(bySeason[season])
+	}
+	return s.treeLayer.colors
+}
+
+// yardTiles 有建筑的格（路的院子收边用，TS roadYards = sites.map(s => s.coord)）。
+func (s *Scene) yardTiles() []sim.TileCoord {
+	out := make([]sim.TileCoord, 0, len(s.sites))
+	for _, site := range s.sites {
+		out = append(out, site.Coord)
+	}
+	return out
+}
+
+// shadowTint 是影的 draw uniform：颜色（线性空间）× 透明度。
+func shadowTint(hex string, opacity float64) [4]float32 {
+	c := hexLinear(hex)
+	return [4]float32{float32(c[0]), float32(c[1]), float32(c[2]), float32(opacity)}
 }
 
 // —— game.Scene ——
@@ -305,6 +395,7 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 		return
 	}
 	s.props = props
+	s.propsDirty = true
 }
 
 // SetTiles 同步格子表：砍树 / 采石后可走范围会变，拾取与居民层兜底读新表。P4.7 起用，先收状态。
@@ -321,6 +412,8 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 		return
 	}
 	s.sites = sites
+	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）。
+	s.roadsDirty = true
 }
 
 // SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。P4.5 实现，先收状态。
@@ -345,6 +438,7 @@ func (s *Scene) SetRoads(roads []sim.RoadLink) {
 		return
 	}
 	s.roads = roads
+	s.roadsDirty = true
 }
 
 // SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家。P4.5 实现，先收状态。
@@ -369,8 +463,9 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if s.disposed {
 		return
 	}
-	// TS propsActive = (trees > 0 || waterCells > 0) && scaledSeconds > 0：树归 4.3
-	if len(s.waterCells) > 0 && scaledSeconds > 0 {
+	// TS propsActive = (trees > 0 || waterCells > 0) && scaledSeconds > 0
+	propsActive := len(s.waterCells) > 0 || (s.props != nil && len(s.props.Trees) > 0)
+	if propsActive && scaledSeconds > 0 {
 		s.sceneTime += scaledSeconds
 	}
 	if s.fade != nil {

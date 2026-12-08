@@ -169,6 +169,15 @@ func (f *seasonFade) show(from, to sim.SeasonKind, t float64) {
 	f.frozen = f.frozenFrom + (f.frozenTo-f.frozenFrom)*t
 }
 
+// attach 挂一份新层（树批次晚于色板到达）：先 settle 当前过渡，
+// 新层的颜色直接摆到当前季（与 TS 的批次重建一致，不做淡入）。
+func (f *seasonFade) attach(layer seasonLayer) {
+	f.settle()
+	layer.pair().setNow(layer.colorsOf(f.season))
+	layer.pair().setNext(layer.colorsOf(f.season))
+	f.layers = append(f.layers, layer)
+}
+
 func lerp3(a, b [3]float64, t float64) [3]float64 {
 	return [3]float64{a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t, a[2] + (b[2]-a[2])*t}
 }

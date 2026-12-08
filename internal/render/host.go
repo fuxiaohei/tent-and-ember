@@ -17,6 +17,7 @@ package render
 
 import (
 	"log"
+	"strconv"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -41,6 +42,7 @@ type Host struct {
 	cx      *core.Scope
 	dev     *gpu.Device
 	terrain *terrainSeasons
+	nature  *natureAssets
 
 	// pinchStart 是捏合手势开始时的缩放（OnPinch 的 Value 是从起点累计的倍数）。
 	pinchStart float64
@@ -74,8 +76,70 @@ func (h *Host) CreateScene(options game.SceneOptions) (game.Scene, error) {
 	if h.terrain != nil {
 		s.setTerrain(h.terrain)
 	}
+	if h.nature != nil {
+		s.setNature(h.nature)
+	}
 	s.maybeBuild(h.cx, h.dev)
 	return s, nil
+}
+
+// loadNature 装载物件层数据（P4.3）：清单里的树套件与影圆盘逐个拉 GLB，
+// 齐了组装 natureAssets 送进场景。
+func (h *Host) loadNature(m *assets.Models, err error) {
+	if err != nil {
+		log.Printf("tiny-town/render: 模型清单装载失败：%v", err)
+		return
+	}
+	n := m.Nature
+	refs := map[string]assets.FileRef{}
+	for _, ref := range n.Files() {
+		refs[ref.File] = ref
+	}
+	var files []string
+	for _, kit := range n.Trees.Kits {
+		files = append(files, kit.File)
+	}
+	disc, ok := n.ShadowDiscs[strconv.Itoa(n.Trees.Shadow.Segments)]
+	if !ok {
+		log.Printf("tiny-town/render: nature.json 没有 %d 边的影圆盘", n.Trees.Shadow.Segments)
+		return
+	}
+	files = append(files, disc.File)
+
+	glbs := map[string]*assets.GLB{}
+	var load func(int)
+	load = func(index int) {
+		if index == len(files) {
+			nature, err := buildNatureAssets(n, glbs)
+			if err != nil {
+				log.Printf("tiny-town/render: 物件层数据构建失败：%v", err)
+				return
+			}
+			h.nature = nature
+			log.Printf("tiny-town/render: 物件层数据就绪（%d 套件、%d 边影盘、石模板 %d 顶点）",
+				len(n.Trees.Kits), n.Trees.Shadow.Segments, len(n.Rock.Template.Vertices))
+			if h.scene != nil {
+				h.scene.setNature(nature)
+				h.scene.maybeBuild(h.cx, h.dev)
+			}
+			return
+		}
+		file := files[index]
+		ref, ok := refs[file]
+		if !ok {
+			log.Printf("tiny-town/render: nature 清单里没有 %s 的文件记录", file)
+			return
+		}
+		assets.LoadGLBAsset(h.cx, ref, func(glb *assets.GLB, err error) {
+			if err != nil {
+				log.Printf("tiny-town/render: %s 装载失败：%v", file, err)
+				return
+			}
+			glbs[file] = glb
+			load(index + 1)
+		})
+	}
+	load(0)
 }
 
 // Node 是宿主页节点：外层 core.View 收输入，内层 gpu.View 出画面。
@@ -93,6 +157,8 @@ func (h *Host) Node(cx *core.Scope) core.Node {
 			h.scene.maybeBuild(h.cx, h.dev)
 		}
 	})
+	// 物件层数据（P4.3）：模型清单 → 树套件 / 影圆盘 GLB 逐个装载 → 组装。
+	assets.LoadModels(cx, h.loadNature)
 	return core.View{
 		TestID: "scene-root",
 		Style:  core.Style{FlexGrow: 1, Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
