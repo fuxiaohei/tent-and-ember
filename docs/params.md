@@ -29,11 +29,9 @@
 | `DEFAULT_MAP_SEED` | `20261113` |
 | `TREES_PER_TILE` | `{"dense":[3,5],"sparse":[2,3]}` |
 | `ROCKS_PER_TILE` | `{"rocky":[2,4],"gravel":[1,2]}` |
-| `LAND_PER_PATCH` | `90` |
-| `FOREST_PATCH_MIN` | `5` |
-| `FOREST_PATCH_MAX` | `16` |
-| `STONE_TILES` | `[25,35]` |
-| `LAKE_TILES` | `[20,40]` |
+| `TERRAIN_KINDS` | `["standard","forest","lake","stone"]` |
+| `DEFAULT_TERRAIN` | `"standard"` |
+| `TERRAIN_PROFILES` | `{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[25,35]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[20,40],"stoneTiles":[25,35]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[28,56],"stoneTiles":[25,35]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[35,49]}}` |
 | `FLAT_SHARE_MIN` | `0.25` |
 | `FLAT_SHARE_MAX` | `0.32` |
 | `WOOD_PER_TREE` | `[60,80]` |

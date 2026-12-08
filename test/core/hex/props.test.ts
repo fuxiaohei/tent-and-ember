@@ -13,12 +13,13 @@ import {
   withoutTrees,
   type MapProps,
 } from '@src/game/core/hex/props'
+import { TERRAIN_PROFILES } from '@src/game/core/balance'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildCovers } from '@src/game/core/hex/trees'
 
 function propsOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard)
   const covers = buildCovers(terrain, shape.seed)
   return { terrain, covers, props: buildMapProps(terrain, shape.seed, covers) }
 }

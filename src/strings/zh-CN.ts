@@ -598,6 +598,14 @@ export const zhCN = {
     mapName: '地图名',
     /** 名字为空、点开始时的红字提示 */
     nameError: '请输入名字',
+    /** 地形四选一 */
+    terrain: {
+      label: '地形',
+      standard: '标准',
+      forest: '多林',
+      lake: '多湖',
+      stone: '多石',
+    },
     start: '开始',
     loading: '加载中',
     /** loading 页的随机游戏提示 */

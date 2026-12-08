@@ -1,7 +1,7 @@
 /**
  * 内湖：在陆地内部挖 2~3 片湖，按离岸环数分深浅。
  */
-import { LAKE_TILES } from '@src/game/core/balance'
+import type { TerrainProfile } from '@src/game/core/balance'
 import {
   decodeLocalKey,
   hexDistance,
@@ -234,8 +234,9 @@ export function carveLakes(
   land: ReadonlySet<number>,
   terrain: Map<number, Terrain>,
   seed: number,
+  profile: TerrainProfile,
 ): void {
-  const [minTiles, maxTiles] = LAKE_TILES
+  const [minTiles, maxTiles] = profile.lakeTiles
   const total = minTiles + Math.floor(hashUnit(seed, LAKE_COUNT_SALT) * (maxTiles - minTiles + 1))
 
   const distances = shoreDistances(frame, land)

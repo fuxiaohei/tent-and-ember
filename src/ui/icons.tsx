@@ -73,6 +73,50 @@ export function IconRestart(props: IconProps) {
   )
 }
 
+// —— 地形四档（New Game 选图）——
+
+/** 地形·标准：一格六边地块 */
+export function IconHex(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 2.8l7.8 4.5v9.4L12 21.2 4.2 16.7V7.3z" />
+    </IconBase>
+  )
+}
+
+/** 地形·多林：大小两棵针叶树 */
+export function IconWoods(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M15 4l-3.2 5h1.9l-3.6 5.5h9.8l-3.6-5.5h1.9z" />
+      <path d="M15 14.5v4.5" />
+      <path d="M7 10l-2.4 3.8h1.4L3.3 18h7.4l-2.7-4.2h1.4z" />
+      <path d="M7 18v3" />
+    </IconBase>
+  )
+}
+
+/** 地形·多湖：三道水波 */
+export function IconLake(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M2.2 7.5q3.3-2.3 6.6 0q3.3-2.3 6.6 0q3.3-2.3 6.6 0" />
+      <path d="M2.2 12q3.3-2.3 6.6 0q3.3-2.3 6.6 0q3.3-2.3 6.6 0" />
+      <path d="M2.2 16.5q3.3-2.3 6.6 0q3.3-2.3 6.6 0q3.3-2.3 6.6 0" />
+    </IconBase>
+  )
+}
+
+/** 地形·多石：两块圆石 */
+export function IconRocks(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M3.5 18.5c.3-3.8 1.7-6 3.5-6s3.2 2.2 3.5 6z" />
+      <path d="M11 18.5c.4-5 2.1-8 4.5-8s4.1 3 4.5 8z" />
+    </IconBase>
+  )
+}
+
 /** FPS：仪表盘指针 */
 export function IconFps(props: IconProps) {
   return (

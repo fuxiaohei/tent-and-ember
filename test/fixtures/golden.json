@@ -196,6 +196,7 @@
   "maps": [
     {
       "seed": 20261113,
+      "mapType": "standard",
       "name": "Misty Vale",
       "cells": 882,
       "terrain": {
@@ -232,6 +233,7 @@
     },
     {
       "seed": 1,
+      "mapType": "standard",
       "name": "Pebblewick",
       "cells": 799,
       "terrain": {
@@ -268,6 +270,7 @@
     },
     {
       "seed": 7777,
+      "mapType": "standard",
       "name": "Pinehaven",
       "cells": 879,
       "terrain": {
@@ -290,6 +293,339 @@
       "propsHash": 1564746269,
       "woodTotal": 56957,
       "stoneTotal": 9231,
+      "fishTotal": 4080,
+      "fishHash": 1936316295,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 79
+      }
+    },
+    {
+      "seed": 20261113,
+      "mapType": "forest",
+      "name": "Misty Vale",
+      "cells": 882,
+      "terrain": {
+        "flat": 221,
+        "gravel": 23,
+        "rocky": 3,
+        "meadow": 276,
+        "grass": 211,
+        "forest": 115,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 1704194661,
+      "cover": {
+        "dense": 106,
+        "sparse": 212
+      },
+      "trees": 959,
+      "rocks": 41,
+      "propsHash": 3402054010,
+      "woodTotal": 67241,
+      "stoneTotal": 8965,
+      "fishTotal": 5434,
+      "fishHash": 287030818,
+      "sampleTree": {
+        "col": 15,
+        "row": 1,
+        "x": 26.54475906034529,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 80
+      }
+    },
+    {
+      "seed": 1,
+      "mapType": "forest",
+      "name": "Pebblewick",
+      "cells": 799,
+      "terrain": {
+        "meadow": 261,
+        "flat": 200,
+        "grass": 181,
+        "forest": 96,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 1092122604,
+      "cover": {
+        "dense": 89,
+        "sparse": 186
+      },
+      "trees": 851,
+      "rocks": 50,
+      "propsHash": 553552959,
+      "woodTotal": 59724,
+      "stoneTotal": 10925,
+      "fishTotal": 5439,
+      "fishHash": 1328193980,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 63
+      }
+    },
+    {
+      "seed": 7777,
+      "mapType": "forest",
+      "name": "Pinehaven",
+      "cells": 879,
+      "terrain": {
+        "meadow": 274,
+        "flat": 220,
+        "grass": 224,
+        "forest": 112,
+        "gravel": 23,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 4179610527,
+      "cover": {
+        "dense": 96,
+        "sparse": 228
+      },
+      "trees": 963,
+      "rocks": 47,
+      "propsHash": 2593083868,
+      "woodTotal": 67707,
+      "stoneTotal": 10255,
+      "fishTotal": 4080,
+      "fishHash": 1936316295,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 79
+      }
+    },
+    {
+      "seed": 20261113,
+      "mapType": "lake",
+      "name": "Misty Vale",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 311,
+        "grass": 136,
+        "forest": 81,
+        "lake": 40,
+        "deeplake": 6,
+        "gravel": 23,
+        "rocky": 3
+      },
+      "tilesHash": 1827708798,
+      "cover": {
+        "dense": 76,
+        "sparse": 162
+      },
+      "trees": 708,
+      "rocks": 47,
+      "propsHash": 1314218856,
+      "woodTotal": 49707,
+      "stoneTotal": 10431,
+      "fishTotal": 7936,
+      "fishHash": 2845398320,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 64
+      }
+    },
+    {
+      "seed": 1,
+      "mapType": "lake",
+      "name": "Pebblewick",
+      "cells": 799,
+      "terrain": {
+        "meadow": 293,
+        "flat": 219,
+        "grass": 140,
+        "forest": 73,
+        "lake": 39,
+        "deeplake": 6,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 2354252069,
+      "cover": {
+        "dense": 67,
+        "sparse": 163
+      },
+      "trees": 671,
+      "rocks": 43,
+      "propsHash": 1223792799,
+      "woodTotal": 47088,
+      "stoneTotal": 9608,
+      "fishTotal": 7551,
+      "fishHash": 1419283953,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 63
+      }
+    },
+    {
+      "seed": 7777,
+      "mapType": "lake",
+      "name": "Pinehaven",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 337,
+        "gravel": 23,
+        "rocky": 3,
+        "grass": 174,
+        "forest": 90,
+        "lake": 25,
+        "deeplake": 7
+      },
+      "tilesHash": 1839803843,
+      "cover": {
+        "dense": 77,
+        "sparse": 202
+      },
+      "trees": 809,
+      "rocks": 41,
+      "propsHash": 2791339857,
+      "woodTotal": 56786,
+      "stoneTotal": 8994,
+      "fishTotal": 5926,
+      "fishHash": 3200242224,
+      "sampleTree": {
+        "col": 8,
+        "row": 1,
+        "x": 15.021639921326113,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 63
+      }
+    },
+    {
+      "seed": 20261113,
+      "mapType": "stone",
+      "name": "Misty Vale",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 311,
+        "grass": 136,
+        "gravel": 33,
+        "forest": 84,
+        "rocky": 3,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 3959181256,
+      "cover": {
+        "dense": 79,
+        "sparse": 162
+      },
+      "trees": 706,
+      "rocks": 61,
+      "propsHash": 2338744185,
+      "woodTotal": 49309,
+      "stoneTotal": 13340,
+      "fishTotal": 5434,
+      "fishHash": 287030818,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 64
+      }
+    },
+    {
+      "seed": 1,
+      "mapType": "stone",
+      "name": "Pebblewick",
+      "cells": 799,
+      "terrain": {
+        "meadow": 309,
+        "flat": 201,
+        "grass": 141,
+        "forest": 75,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 38,
+        "rocky": 3
+      },
+      "tilesHash": 2467306526,
+      "cover": {
+        "dense": 69,
+        "sparse": 167
+      },
+      "trees": 718,
+      "rocks": 65,
+      "propsHash": 380840102,
+      "woodTotal": 50446,
+      "stoneTotal": 14353,
+      "fishTotal": 5439,
+      "fishHash": 1328193980,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 63
+      }
+    },
+    {
+      "seed": 7777,
+      "mapType": "stone",
+      "name": "Pinehaven",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 335,
+        "grass": 174,
+        "forest": 90,
+        "gravel": 34,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 2499583087,
+      "cover": {
+        "dense": 77,
+        "sparse": 202
+      },
+      "trees": 821,
+      "rocks": 57,
+      "propsHash": 3820894774,
+      "woodTotal": 57638,
+      "stoneTotal": 12598,
       "fishTotal": 4080,
       "fishHash": 1936316295,
       "sampleTree": {

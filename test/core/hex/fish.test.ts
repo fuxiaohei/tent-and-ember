@@ -5,11 +5,12 @@ import { buildFish, emptiedFish, recoverFish } from '@src/game/core/hex/fish'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { tileResourcesOf } from '@src/game/core/hex/props'
+import { TERRAIN_PROFILES } from '@src/game/core/balance'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 
 function fishOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard)
   return { terrain, fish: buildFish(terrain, shape.seed) }
 }
 

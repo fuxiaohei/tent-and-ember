@@ -803,6 +803,14 @@ export const en = {
     mapName: 'Map name',
     /** 名字为空、点开始时的红字提示 */
     nameError: 'Please enter a name',
+    /** 地形四选一 */
+    terrain: {
+      label: 'Terrain',
+      standard: 'Standard',
+      forest: 'Forest',
+      lake: 'Lakes',
+      stone: 'Rocky',
+    },
     start: 'Start',
     loading: 'Loading',
     /** loading 页的随机游戏提示 */

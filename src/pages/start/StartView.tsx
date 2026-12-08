@@ -5,12 +5,13 @@
  */
 import { Show, createSignal, onCleanup } from 'solid-js'
 import { mapNameOf } from '@src/game/core/mapName'
-import { parseSeed } from '@src/game/core/seed'
+import { DEFAULT_TERRAIN, type TerrainKind } from '@src/game/core/balance'
+import { parseSeed, parseTerrain } from '@src/game/core/seed'
 import { HomeView } from '@src/pages/home/HomeView'
 import { LoadGamePanel } from '@src/pages/start/LoadGamePanel'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
 import { StartLogo } from '@src/pages/start/StartLogo'
-import { parseLoadSlot, type GameSave } from '@src/game/core/save'
+import { parseLoadSlot, terrainKindOf, type GameSave } from '@src/game/core/save'
 import { readSave } from '@src/game/saveStore'
 import {
   hasName,
@@ -39,15 +40,29 @@ export function StartView() {
   const [game, setGame] = createSignal<{
     readonly seed: number
     readonly name: string
+    readonly terrain: TerrainKind
     readonly save?: GameSave
   } | null>(
     loadSave !== null
-      ? { seed: loadSave.seed, name: loadSave.name, save: loadSave }
+      ? {
+          seed: loadSave.seed,
+          name: loadSave.name,
+          terrain: terrainKindOf(loadSave.terrain),
+          save: loadSave,
+        }
       : direct === null
         ? null
-        : { seed: direct, name: mapNameOf(direct) },
+        : {
+            seed: direct,
+            name: mapNameOf(direct),
+            terrain: parseTerrain(query.get('terrain')) ?? DEFAULT_TERRAIN,
+          },
   )
-  const [state, setState] = createSignal<NewGameState>({ seed: 0, name: '' })
+  const [state, setState] = createSignal<NewGameState>({
+    seed: 0,
+    name: '',
+    terrain: DEFAULT_TERRAIN,
+  })
   /** 右栏开着的面板:null = 引导句 */
   const [panel, setPanel] = createSignal<'new' | 'load' | null>(null)
   const [nameError, setNameError] = createSignal(false)
@@ -87,15 +102,20 @@ export function StartView() {
     if (!pickedOnce) {
       pickedOnce = true
       const seed = randomSeed()
-      setState({ seed, name: mapNameOf(seed) })
+      setState({ seed, name: mapNameOf(seed), terrain: state().terrain })
       setNameError(false)
     }
     setPanel('new')
   }
 
-  /** 进入 loading 并定局:New Game 的 Start 与载入存档走同一条 */
-  const beginGame = (seed: number, name: string, save?: GameSave): void => {
-    setGame({ seed, name, save })
+  /** 进入 loading 并定局:New Game 的 Start 与载入存档走同一条；地形档存档优先 */
+  const beginGame = (seed: number, name: string, save?: GameSave, terrain?: TerrainKind): void => {
+    setGame({
+      seed,
+      name,
+      terrain: save === undefined ? (terrain ?? DEFAULT_TERRAIN) : terrainKindOf(save.terrain),
+      save,
+    })
     setLoading(true)
     setProgress(0)
     const tips = strings.start.tips
@@ -132,7 +152,7 @@ export function StartView() {
       setNameError(true)
       return
     }
-    beginGame(current.seed, current.name.trim())
+    beginGame(current.seed, current.name.trim(), undefined, current.terrain)
   }
 
   /** 载入存档:点 Load 直接开局,不确认 */
@@ -161,6 +181,7 @@ export function StartView() {
           <HomeView
             seed={started.seed}
             name={started.name}
+            terrain={started.terrain}
             save={started.save}
             paused={loading()}
             onSettled={handleSettled}
@@ -223,6 +244,7 @@ export function StartView() {
                 nameError={nameError()}
                 onRefresh={handleRefresh}
                 onRename={handleRename}
+                onTerrain={(terrain) => setState({ ...state(), terrain })}
                 onStart={handleStart}
               />
             </Show>

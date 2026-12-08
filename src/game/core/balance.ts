@@ -182,16 +182,47 @@ export const ROCKS_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, 
 
 // —— 林地 / 石滩 / 内湖的构成 ——
 
-/** 平均多少个陆地格长一片林子；片数取下限 / 上限 */
-export const LAND_PER_PATCH = 90
-export const FOREST_PATCH_MIN = 5
-export const FOREST_PATCH_MAX = 16
+/** 地形档 id：进存档与 `?terrain=` */
+export type TerrainKind = 'standard' | 'forest' | 'lake' | 'stone'
 
-/** 石滩总格数区间：陆地约 590 格时占 4.2%~5.9%，3 片均分成每片 8~12 格 */
-export const STONE_TILES = [25, 35] as const
+/** 四档的摆序（New Game 四选一） */
+export const TERRAIN_KINDS: readonly TerrainKind[] = ['standard', 'forest', 'lake', 'stone']
 
-/** 内湖总格数区间：陆地约 590 格时占 3.4%~6.8%，按每片 14 格分片 */
-export const LAKE_TILES = [20, 40] as const
+export const DEFAULT_TERRAIN: TerrainKind = 'standard'
+
+/** 这个 id 认不认识：存档 / query 校验用 */
+export function isTerrainKind(value: unknown): value is TerrainKind {
+  return TERRAIN_KINDS.includes(value as TerrainKind)
+}
+
+/** 一档地形的构成参数：林子 = 每片地块数 + 片数夹紧，湖 / 石 = 总格数区间 */
+export interface TerrainProfile {
+  /** 平均多少个陆地格长一片林子 */
+  readonly forestPerPatch: number
+  /** 林片数的下限 / 上限 */
+  readonly forestPatchMin: number
+  readonly forestPatchMax: number
+  /** 内湖总格数区间：陆地约 590 格时标准档占 3.4%~6.8%，按每片 14 格分片 */
+  readonly lakeTiles: readonly [number, number]
+  /** 石滩总格数区间：陆地约 590 格时标准档占 4.2%~5.9%，3 片均分成每片 8~12 格 */
+  readonly stoneTiles: readonly [number, number]
+}
+
+/** 标准档就是现状；多林 / 多湖 / 多石把对应那组 ×1.4 写死 —— 森林动每片地块数（片数是 `clamp(地块数 / forestPerPatch, min, max)` 派生的，只动夹紧不生效） */
+const baseTerrain: TerrainProfile = {
+  forestPerPatch: 90,
+  forestPatchMin: 5,
+  forestPatchMax: 16,
+  lakeTiles: [20, 40],
+  stoneTiles: [25, 35],
+}
+
+export const TERRAIN_PROFILES: Readonly<Record<TerrainKind, TerrainProfile>> = {
+  standard: baseTerrain,
+  forest: { ...baseTerrain, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
+  lake: { ...baseTerrain, lakeTiles: [28, 56] },
+  stone: { ...baseTerrain, stoneTiles: [35, 49] },
+}
 
 /** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */
 export const FLAT_SHARE_MIN = 0.25

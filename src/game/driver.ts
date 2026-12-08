@@ -20,7 +20,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
-import { DAY_GAME_SECONDS, type MilestoneId } from '@src/game/core/balance'
+import { DAY_GAME_SECONDS, type MilestoneId, type TerrainKind } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
@@ -206,6 +206,8 @@ export interface GameDriverOptions {
   readonly name?: string
   /** 存档开局：种子 / 时间 / 状态都以它为准 */
   readonly save?: GameSave
+  /** 地形档，缺省标准；存档开局以存档为准 */
+  readonly terrain?: TerrainKind
   /** 事件流：游戏 + 场景输入 */
   readonly onEvent?: (event: GameEvent) => void
   /**
@@ -447,6 +449,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     resources: options.resources,
     name: options.name,
     save: options.save,
+    terrain: options.terrain,
   })
   const emit = (event: GameEvent): void => {
     options.onEvent?.(event)

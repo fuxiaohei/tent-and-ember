@@ -4,9 +4,7 @@
 import {
   FLAT_SHARE_MAX,
   FLAT_SHARE_MIN,
-  FOREST_PATCH_MAX,
-  FOREST_PATCH_MIN,
-  LAND_PER_PATCH,
+  type TerrainProfile,
 } from '@src/game/core/balance'
 import {
   decodeLocalKey,
@@ -58,10 +56,11 @@ export function placeCenters(
   tiles: readonly TileCoord[],
   land: ReadonlySet<number>,
   seed: number,
+  profile: TerrainProfile,
 ): TileCoord[] {
   const target = Math.max(
-    FOREST_PATCH_MIN,
-    Math.min(FOREST_PATCH_MAX, Math.round(tiles.length / LAND_PER_PATCH)),
+    profile.forestPatchMin,
+    Math.min(profile.forestPatchMax, Math.round(tiles.length / profile.forestPerPatch)),
   )
   const interior = tiles.filter((tile) => landNeighborCount(frame, land, tile) >= 4)
   const pool = interior.length >= target ? interior : tiles

@@ -13,6 +13,7 @@ import {
   tileCenter,
   type TileFrame,
 } from '@src/game/core/hex/coords'
+import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
@@ -38,10 +39,10 @@ interface MiniMapData {
   readonly outline: string
 }
 
-export function MiniMap(props: { readonly seed: number }) {
+export function MiniMap(props: { readonly seed: number; readonly terrain: TerrainKind }) {
   const data = createMemo<MiniMapData>(() => {
     const shape = shapeMap(GRID_FRAME, props.seed)
-    const terrain = buildTerrain(shape.frame, shape.inside, shape.seed)
+    const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[props.terrain])
     const tiles = terrain.tiles.map((tile) => {
       const center = tileCenter(tile.col, tile.row)
       const points = HEX_CORNERS.map(

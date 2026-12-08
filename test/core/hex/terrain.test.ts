@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLAT_SHARE_MAX, FLAT_SHARE_MIN, LAKE_TILES, STONE_TILES } from '@src/game/core/balance'
+import { FLAT_SHARE_MAX, FLAT_SHARE_MIN, TERRAIN_PROFILES } from '@src/game/core/balance'
 import {
   hexDistance,
   inFrame,
@@ -21,7 +21,7 @@ import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 /** 默认地图：先按 seed 生成地块，再交给地形分布 */
 function terrainOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  return { shape, map: buildTerrain(shape.frame, shape.inside, shape.seed) }
+  return { shape, map: buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard) }
 }
 
 /** 按六边形相邻把格子分成连通块：石片、湖片都按它数「片」 */
@@ -87,20 +87,20 @@ function lakeRings(map: TerrainMap): Map<string, number> {
 describe('地表地形分布', () => {
   it('同一 seed 结果全等、与输入顺序无关；空地块 / 单格地块 / 地块外各有结果', () => {
     const shape = shapeMap(GRID_FRAME, 7)
-    const first = buildTerrain(GRID_FRAME, shape.inside, 7)
-    const second = buildTerrain(GRID_FRAME, shape.inside, 7)
+    const first = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
+    const second = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
     expect(second.tiles).toEqual(first.tiles)
 
     const reversed = new Set([...shape.inside].reverse())
-    expect(buildTerrain(GRID_FRAME, reversed, 7).tiles).toEqual(first.tiles)
+    expect(buildTerrain(GRID_FRAME, reversed, 7, TERRAIN_PROFILES.standard).tiles).toEqual(first.tiles)
 
     // 空地块没有地形；单格地块自己就是密林；地块外查不到
-    const empty = buildTerrain(GRID_FRAME, new Set(), 1)
+    const empty = buildTerrain(GRID_FRAME, new Set(), 1, TERRAIN_PROFILES.standard)
     expect(empty.tiles).toEqual([])
     expect(empty.terrainAt(0, 0)).toBeUndefined()
 
     const key = localKey(GRID_FRAME, 10, 12)
-    const single = buildTerrain(GRID_FRAME, new Set([key]), 1)
+    const single = buildTerrain(GRID_FRAME, new Set([key]), 1, TERRAIN_PROFILES.standard)
     expect(single.tiles).toEqual([{ col: 10, row: 12, terrain: 'forest' }])
     expect(single.terrainAt(10, 12)).toBe('forest')
 
@@ -189,8 +189,8 @@ describe('地表地形分布', () => {
       const patches = connectedPieces(stone)
 
       expect(patches.length).toBe(3)
-      expect(stone.length).toBeGreaterThanOrEqual(STONE_TILES[0])
-      expect(stone.length).toBeLessThanOrEqual(STONE_TILES[1])
+      expect(stone.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES.standard.stoneTiles[0])
+      expect(stone.length).toBeLessThanOrEqual(TERRAIN_PROFILES.standard.stoneTiles[1])
 
       for (const patch of patches) {
         expect(patch.length).toBeGreaterThanOrEqual(8)
@@ -211,8 +211,8 @@ describe('内湖', () => {
 
       expect(pieces.length).toBeGreaterThanOrEqual(2)
       expect(pieces.length).toBeLessThanOrEqual(3)
-      expect(water.length).toBeGreaterThanOrEqual(LAKE_TILES[0])
-      expect(water.length).toBeLessThanOrEqual(LAKE_TILES[1])
+      expect(water.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES.standard.lakeTiles[0])
+      expect(water.length).toBeLessThanOrEqual(TERRAIN_PROFILES.standard.lakeTiles[1])
       for (const piece of pieces) expect(piece.length).toBeGreaterThanOrEqual(8)
 
       // 离地块边缘 ≥2：水格的邻居全都是块内陆地

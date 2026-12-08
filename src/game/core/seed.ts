@@ -4,7 +4,7 @@
  * - 缺省是固定常量 —— 打开页面永远是同一张图；
  * - `?seed=123` 直接用这个数字，`?seed=cove` 走 FNV-1a 哈希成数字。
  */
-import { DEFAULT_MAP_SEED } from '@src/game/core/balance'
+import { DEFAULT_MAP_SEED, isTerrainKind, type TerrainKind } from '@src/game/core/balance'
 import { fnv1a } from '@src/game/core/random'
 
 /** 缺省种子：固定值，保证「打开就是同一张图」 */
@@ -21,6 +21,11 @@ export function parseSeed(raw: string | null | undefined): number | null {
     if (Number.isSafeInteger(numeric)) return numeric >>> 0
   }
   return fnv1a(raw)
+}
+
+/** query 参数 terrain → 地形档；不传 / 不认识返回 null */
+export function parseTerrain(raw: string | null | undefined): TerrainKind | null {
+  return raw !== null && raw !== undefined && isTerrainKind(raw) ? raw : null
 }
 
 /** 首页的地图种子：没给就用固定默认值 */

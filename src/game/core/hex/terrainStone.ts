@@ -1,7 +1,7 @@
 /**
  * 石滩：在林间空地上落 3 片石滩，片心岩床、其余砾石边。
  */
-import { STONE_TILES } from '@src/game/core/balance'
+import type { TerrainProfile } from '@src/game/core/balance'
 import {
   decodeLocalKey,
   hexDistance,
@@ -88,7 +88,7 @@ function growStonePatch(
 /**
  * 在陆地上落下 3 片石滩，盖过已有的绿地。
  *
- * 总数抽一次哈希（`STONE_TILES` 区间），按 3 片均分、余数给前列；每片找一个片心，
+ * 总数抽一次哈希（`stoneTiles` 区间），按 3 片均分、余数给前列；每片找一个片心，
  * 从片心长出目标格数 —— 长不满 `STONE_PATCH_MIN` 就放宽间距、下调目标，再换下一个中心。
  * 片心那一格是 `rocky`（露头的岩床），其余是 `gravel`（砾石边）。
  * 片心挑「陆地内部、不是密林」的格：石滩开在林间空地上，不把整片林子掏空。
@@ -102,10 +102,11 @@ export function carveStones(
   land: ReadonlySet<number>,
   terrain: Map<number, Terrain>,
   seed: number,
+  profile: TerrainProfile,
 ): TileCoord[] {
-  if (tiles.length < STONE_TILES[0]) return []
+  if (tiles.length < profile.stoneTiles[0]) return []
 
-  const [minTiles, maxTiles] = STONE_TILES
+  const [minTiles, maxTiles] = profile.stoneTiles
   const total =
     minTiles + Math.floor(hashUnit(seed, STONE_COUNT_SALT) * (maxTiles - minTiles + 1))
   // 目标格数按片均分，余数分给前列（25 → 9/8/8，35 → 12/12/11，31 → 11/10/10）

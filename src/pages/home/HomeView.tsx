@@ -17,6 +17,7 @@ import {
   DEFAULT_RESOURCES,
   START_GAME_SECONDS,
   type PopulationCount,
+  type TerrainKind,
 } from '@src/game/core/balance'
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import { isCampBuilding } from '@src/game/core/construction'
@@ -213,6 +214,8 @@ export interface HomeViewProps {
   readonly name: string
   /** 存档开局:`?load=` 或启动页载入带来的档,种子与名字以它为准 */
   readonly save?: GameSave
+  /** 地形档，缺省标准；存档开局以存档为准 */
+  readonly terrain?: TerrainKind
   /** 场景建好（true）/ 建失败（false）：loading 壳的揭幕信号 */
   readonly onSettled?: (ok: boolean) => void
   /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
@@ -957,6 +960,7 @@ export function HomeView(props: HomeViewProps) {
       frame: GRID_FRAME,
       seed: props.seed,
       name: mapName(),
+      terrain: props.terrain,
       save: entrySave ?? undefined,
       startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,

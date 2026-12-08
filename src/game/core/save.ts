@@ -2,6 +2,7 @@
  * 存档格式:一局游戏的纯数据快照,JSON 存取。
  * 只做格式与校验,不碰 DOM;读写 localStorage 在 `game/saveStore`。
  */
+import { DEFAULT_TERRAIN, isTerrainKind, type TerrainKind } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -93,6 +94,8 @@ export interface GameSave {
   readonly petition?: PetitionState
   /** 本次来访的订单 + 已交割序号；旧档没有按「没摇过」读 */
   readonly orders?: OrdersState
+  /** 地形档：旧档没有 / 认不出都按标准读（`terrainKindOf` 归一） */
+  readonly terrain?: TerrainKind
 }
 
 export const SAVE_VERSION = 1
@@ -111,10 +114,15 @@ export function serializeSave(save: GameSave): string {
 export function parseSave(raw: string): GameSave | null {
   try {
     const data: unknown = JSON.parse(raw)
-    return isGameSave(data) ? data : null
+    return isGameSave(data) ? { ...data, terrain: terrainKindOf(data.terrain) } : null
   } catch {
     return null
   }
+}
+
+/** 存档里的地形档：缺省 / 认不出都回标准 */
+export function terrainKindOf(value: unknown): TerrainKind {
+  return isTerrainKind(value) ? value : DEFAULT_TERRAIN
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

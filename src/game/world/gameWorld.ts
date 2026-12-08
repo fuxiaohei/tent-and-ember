@@ -36,6 +36,8 @@ import {
   type MilestoneId,
   type PopulationCount,
   type TechId,
+  TERRAIN_PROFILES,
+  type TerrainKind,
 } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
@@ -66,7 +68,7 @@ import { shortestWalk } from '@src/game/core/hex/reach'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
 import { buyOfferOf, orderPoolOf, tradeOfferOf, tradeOrdersOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
-import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
+import { SAVE_VERSION, terrainKindOf, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
   dailyConsumptionOf,
@@ -561,6 +563,8 @@ export interface GameWorldOptions {
   readonly name?: string
   /** 存档开局：给了就按它恢复，种子 / 时间 / 状态都以存档为准 */
   readonly save?: GameSave
+  /** 地形档，缺省标准；存档开局以存档为准 */
+  readonly terrain?: TerrainKind
 }
 
 export interface GameWorld {
@@ -597,7 +601,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const saved = options.save
   const name = saved?.name ?? options.name ?? ''
   const grid = shapeMap(options.frame, saved?.seed ?? options.seed)
-  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed)
+  /** 地形档：存档优先（认不出回标准），新局看 `options.terrain` */
+  const terrainKind = terrainKindOf(saved === undefined ? options.terrain : saved.terrain)
+  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES[terrainKind])
   const covers = buildCovers(terrain, grid.seed)
   /** 种子生成的格子底表：存档的 `cleared` 与它对差 */
   const baseTiles = buildTileMap(grid.frame, terrain, covers)
@@ -860,6 +866,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     version: SAVE_VERSION,
     seed: grid.seed,
     name,
+    terrain: terrainKind,
     seconds: required(Time).seconds,
     props: required(Props),
     cleared: clearedKeys(),

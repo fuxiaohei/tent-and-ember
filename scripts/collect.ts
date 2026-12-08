@@ -8,6 +8,7 @@
  * 换实现（另一个引擎 / 另一种语言）时逐项对照。
  */
 import * as balanceModule from '@src/game/core/balance'
+import { TERRAIN_KINDS, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import * as constructionModule from '@src/game/core/construction'
 import * as dayPhaseModule from '@src/game/core/dayPhase'
 import * as gameTimeModule from '@src/game/core/gameTime'
@@ -127,6 +128,8 @@ export function paramsMarkdown(params: ParamsExport): string {
 /** 逐项对照用的地图读数：全是整数或定长小数的哈希，换语言后能直接比 */
 export interface GoldenMap {
   readonly seed: number
+  /** 地形档 */
+  readonly mapType: TerrainKind
   readonly name: string
   readonly cells: number
   readonly terrain: Readonly<Record<string, number>>
@@ -168,7 +171,7 @@ export interface Golden {
 }
 
 /** 黄金值取哪几个 seed：默认图 + 一个很小的 + 一个很大的 */
-const GOLDEN_SEEDS: readonly number[] = [20261113, 1, 7777]
+export const GOLDEN_SEEDS: readonly number[] = [20261113, 1, 7777]
 
 /** 村民营地固定在岛内偏中，换实现时用同一格 */
 const GOLDEN_CAMP = { col: 15, row: 20 } as const
@@ -184,9 +187,9 @@ const countBy = <T extends string>(values: Iterable<T>): Record<string, number> 
   return counts
 }
 
-function goldenMapOf(seed: number): GoldenMap {
+function goldenMapOf(seed: number, mapType: TerrainKind): GoldenMap {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(GRID_FRAME, shape.inside, seed)
+  const terrain = buildTerrain(GRID_FRAME, shape.inside, seed, TERRAIN_PROFILES[mapType])
   const covers = buildCovers(terrain, seed)
   const props = buildMapProps(terrain, seed, covers)
   const fish = buildFish(terrain, seed)
@@ -213,6 +216,7 @@ function goldenMapOf(seed: number): GoldenMap {
 
   return {
     seed,
+    mapType,
     name: mapNameOf(seed),
     cells: shape.cells.length,
     terrain: countBy(tiles.map((tile) => tile.terrain)),
@@ -287,7 +291,7 @@ export function collectGolden(): Golden {
         seconds: advanceGameSeconds(input[0]!, input[1]!, input[2]! as GameSpeed),
       })),
     },
-    maps: GOLDEN_SEEDS.map(goldenMapOf),
+    maps: TERRAIN_KINDS.flatMap((kind) => GOLDEN_SEEDS.map((seed) => goldenMapOf(seed, kind))),
     villagers: {
       camp: [GOLDEN_CAMP.col, GOLDEN_CAMP.row],
       mapSeed: 20261113,

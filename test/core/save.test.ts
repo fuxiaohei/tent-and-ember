@@ -30,6 +30,7 @@ function fixtureSave(): GameSave {
     },
     mealChoices: ['food', 'fish'],
     villagers: [],
+    terrain: 'standard',
   }
 }
 
@@ -88,6 +89,19 @@ describe('存档里的口粮选择', () => {
       kept: parseSave(serializeSave(save))?.mealChoices,
       bad: parseSave(broken({ mealChoices: 'food' })),
     }).toEqual({ missing: undefined, kept: ['food', 'fish'], bad: null })
+  })
+})
+
+describe('存档里的地形档', () => {
+  it('认新字段；缺省与非法值回标准', () => {
+    const save = fixtureSave()
+    expect(parseSave(serializeSave({ ...save, terrain: 'lake' }))?.terrain).toBe('lake')
+    // 坏档是故意的：补丁走宽松类型，模拟磁盘上真坏的数据
+    const without = JSON.parse(serializeSave(save)) as Record<string, unknown>
+    delete without.terrain
+    expect(parseSave(JSON.stringify(without))?.terrain).toBe('standard')
+    expect(parseSave(JSON.stringify({ ...save, terrain: 'bogus' }))?.terrain).toBe('standard')
+    expect(parseSave(JSON.stringify({ ...save, terrain: 7 }))?.terrain).toBe('standard')
   })
 })
 

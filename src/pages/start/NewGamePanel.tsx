@@ -2,10 +2,20 @@
  * New Game 的配置区:种子行 + minimap + 地图名 + 开始按钮。
  * 状态与转移都在壳(`StartView`),这里只收发。
  */
-import { Show, createEffect } from 'solid-js'
+import { Show, For, createEffect, type Component } from 'solid-js'
 import { MiniMap } from '@src/pages/start/MiniMap'
+import { TERRAIN_KINDS, type TerrainKind } from '@src/game/core/balance'
 import { MAP_NAME_MAX, type NewGameState } from '@src/pages/start/startState'
 import { strings } from '@src/strings'
+import { IconHex, IconLake, IconRocks, IconWoods, type IconProps } from '@src/ui/icons'
+
+/** 四档的专属图标 */
+const TERRAIN_ICONS: Readonly<Record<TerrainKind, Component<IconProps>>> = {
+  standard: IconHex,
+  forest: IconWoods,
+  lake: IconLake,
+  stone: IconRocks,
+}
 
 export interface NewGamePanelProps {
   readonly state: NewGameState
@@ -13,6 +23,7 @@ export interface NewGamePanelProps {
   readonly nameError: boolean
   readonly onRefresh: () => void
   readonly onRename: (name: string) => void
+  readonly onTerrain: (terrain: TerrainKind) => void
   readonly onStart: () => void
 }
 
@@ -36,8 +47,28 @@ export function NewGamePanel(props: NewGamePanelProps) {
           {strings.start.refresh}
         </button>
       </div>
+      <div class="start_terrain" role="radiogroup" aria-label={strings.start.terrain.label}>
+        <For each={TERRAIN_KINDS}>
+          {(kind) => {
+            const Icon = TERRAIN_ICONS[kind]
+            return (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={props.state.terrain === kind}
+                class="start_terrain-btn"
+                classList={{ 'start_terrain-btn-on': props.state.terrain === kind }}
+                onClick={() => props.onTerrain(kind)}
+              >
+                <Icon size={16} />
+                {strings.start.terrain[kind]}
+              </button>
+            )
+          }}
+        </For>
+      </div>
       <div class="start_mapcard">
-        <MiniMap seed={props.state.seed} />
+        <MiniMap seed={props.state.seed} terrain={props.state.terrain} />
       </div>
       <label class="start_name-label" for="start-map-name">
         {strings.start.mapName}
