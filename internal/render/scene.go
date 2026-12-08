@@ -13,6 +13,8 @@ import (
 	"log"
 	"math"
 	"runtime/debug"
+	"slices"
+	"syscall"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -75,11 +77,16 @@ type Scene struct {
 	lineColors lineColors
 
 	// —— P4.3 物件层 ——
-	nature     *natureAssets   // 树套件 / 石模板 / 影盘（Host 装载后送来）
-	buildings  *buildingAssets // 建筑三态几何（P4.4）
-	treeLayer  *treeColorLayer // 树四季色（挂在 fade 上换季重写）
-	propsDirty bool            // 树 / 石 / 建筑批次要重建（props 或 sites 变了）
-	roadsDirty bool            // 路批次要重建（路网 / 院子变了）
+	nature    *natureAssets   // 树套件 / 石模板 / 影盘（Host 装载后送来）
+	buildings *buildingAssets // 建筑三态几何（P4.4）
+	treeLayer *treeColorLayer // 树四季色（挂在 fade 上换季重写）
+	// 分节脏标记（只在数据真变时置，避免每帧全量重建）：树石 / 建筑 / 路 / 村民互不牵连。
+	natureDirty     bool
+	sitesDirty      bool // 建筑批变了（连带院子树→nature、院路→roads）
+	roadsDirty      bool
+	villagersDirty  bool
+	propGeo         *propsGeometry      // 批次 CPU 缓存：各节只在脏时重建，上传分节
+	cachedYardTrees []sim.TreePlacement // 院内装饰树（建筑节产出，树节消费）
 
 	// 夜色 0~1 与昼夜火焰色（P4.4-2 先给常量缺省：白天纯白；P4.6 昼夜色调接线）。
 	nightness float64
@@ -94,6 +101,7 @@ type Scene struct {
 	realTime             float64           // 摆姿时钟（现实秒，暂停照常呼吸）
 	statSince            time.Time         // 帧统计窗口起点（每秒一行）
 	statFrames           int
+	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -183,20 +191,22 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 // setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
 func (s *Scene) setNature(n *natureAssets) {
 	s.nature = n
-	s.propsDirty = true
+	s.natureDirty = true
 }
 
 // setVillagerAssets 村民套件装载完成（P4.5）：批次待重建。
 func (s *Scene) setVillagerAssets(v *villagerAssets) {
 	s.villagerAssets = v
 	setVillagerKit(v.kit) // 配方 / 色板查询共用一份
-	s.propsDirty = true
+	s.villagersDirty = true
 }
 
 // setBuildings 建筑三态几何装载完成（P4.4）：批次待重建。
 func (s *Scene) setBuildings(b *buildingAssets) {
 	s.buildings = b
-	s.propsDirty = true
+	s.sitesDirty = true
+	s.natureDirty = true // 院内装饰树并进树批
+	s.roadsDirty = true  // 院子收边并进路批
 }
 
 // setDevice / setTerrain 都齐了就建 GPU 资源（Host 的 OnReady 与装载回调都走这里）。
@@ -212,6 +222,8 @@ func (s *Scene) maybeBuild(cx *core.Scope, dev *gpu.Device) {
 		return
 	}
 	s.renderer = renderer
+	// 渲染器是新建的：GPU 缓冲全空，各节都要重新上传（CPU 侧批次缓存仍可复用，重跑一遍最省事）
+	s.natureDirty, s.sitesDirty, s.roadsDirty, s.villagersDirty = true, true, true, true
 	log.Printf("tiny-town/render: 中间目标 %v · MSAA4x %v · 构建 %v", renderer.targetFormat, renderer.msaa, time.Since(buildStart))
 }
 
@@ -278,14 +290,23 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 			log.Printf("tiny-town/render: 第 %d 帧耗时 %v", s.frames, time.Since(frameStart))
 		}
 		// 每秒一行帧统计（fps / draw call / 三角形）：CPU 高时看这里定性
+		// 每秒一行帧统计（fps / CPU / draw call / 三角形）：CPU 高时看这里定性。
+		// CPU% = 进程自身累计（用户+系统）CPU 时间差 ÷ 墙钟；多线程可超 100%。
 		s.statFrames++
 		if now := time.Now(); now.Sub(s.statSince) >= time.Second {
 			draws, tris := 0, uint64(0)
 			if s.renderer != nil {
 				draws, tris = s.renderer.frameDraws, s.renderer.frameTris
 			}
-			log.Printf("tiny-town/render: fps=%.1f draw=%d tris=%d", float64(s.statFrames)/now.Sub(s.statSince).Seconds(), draws, tris)
-			s.statSince, s.statFrames = now, 0
+			var ru syscall.Rusage
+			_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
+			cpuNano := int64(ru.Utime.Sec)*1e9 + int64(ru.Utime.Usec)*1e3 +
+				int64(ru.Stime.Sec)*1e9 + int64(ru.Stime.Usec)*1e3
+			wall := now.Sub(s.statSince).Nanoseconds()
+			cpuPct := float64(cpuNano-s.statCPUNano) / float64(wall) * 100
+			log.Printf("tiny-town/render: fps=%.1f cpu=%.0f%% draw=%d tris=%d",
+				float64(s.statFrames)*1e9/float64(wall), cpuPct, draws, tris)
+			s.statSince, s.statFrames, s.statCPUNano = now, 0, cpuNano
 		}
 	}()
 	if s.renderer != nil && !s.renderer.animBuf.Valid() {
@@ -318,11 +339,9 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.lakeFill.colors.dirty {
 		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
 	}
-	// P4.3 物件层批次：脏了整组重建（几何都是 CPU 烘好的世界坐标）。
-	// 触发不看资产在不在：村民测试不载建筑/树也要重建（nil 部件在 rebuildProps 里各自跳过）。
-	if s.propsDirty || s.roadsDirty {
+	// P4.3 物件层批次：分节脏了才重建（数据没变不重建不重建不上传）
+	if s.natureDirty || s.sitesDirty || s.roadsDirty || s.villagersDirty {
 		s.rebuildProps()
-		s.propsDirty, s.roadsDirty = false, false
 	}
 	phaseLog("rebuild")
 	// 树的换季色：与地面同款，脏了才重写颜色那一个缓冲
@@ -394,26 +413,25 @@ func (s *Scene) logPipelineErrors() {
 	}
 }
 
-// rebuildProps 重建物件层批次（树 / 石 / 路 / 影 / 建筑）并上传 GPU。
-// 验收「森林一个 batch」：全部树实例进一份几何、一个 draw；
-// 石 / 路 / 影同理，建筑按通道合并（P4.4）。
+// rebuildProps 重建物件层批次并**按节**上传（树石 / 建筑 / 路 / 村民）。
+// 各节只在自己的脏标记置位时重建（数据没变不重建不上传，CPU/GC 大头在此）；
+// CPU 侧批次缓存在 s.geo，上传分节只换脏的那几节缓冲。
+// 验收「森林一个 batch」：全部树实例进一份几何、一个 draw；石 / 路 / 影同理。
 func (s *Scene) rebuildProps() {
-	geo := &propsGeometry{}
-	var treeItems []sim.TreePlacement
-	var rocks []sim.RockPlacement
-	var bodyBatch *buildingBatch
-	if s.props != nil {
-		treeItems, rocks = s.props.Trees, s.props.Rocks
+	if s.propGeo == nil {
+		s.propGeo = &propsGeometry{}
 	}
+	geo := s.propGeo
+	which := 0
 	sites := s.sites
 	roads := s.roads
 	if s.showcase != nil {
 		sites = append(append([]game.SiteOnIsland(nil), sites...), s.showcase.sites...)
 		roads = append(append([]sim.RoadLink(nil), roads...), s.showcase.roads...)
 	}
-	if s.buildings != nil {
-		built, yardTrees, err := s.buildings.buildSiteBatch(sites)
-		bodyBatch = built
+	// —— 建筑节（P4.4）：三态 + 火光 + 烟柱；连带院树 / 院路要重铺 ——
+	if s.sitesDirty && s.buildings != nil {
+		bodyBatch, yardTrees, err := s.buildings.buildSiteBatch(sites)
 		if err != nil {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
 		} else {
@@ -435,69 +453,90 @@ func (s *Scene) rebuildProps() {
 			geo.shakeFlex, geo.shakeYaw = bodyBatch.shakeFlex, bodyBatch.shakeYaw
 			geo.shakeCenter, geo.shakePhase = bodyBatch.shakeCenter, bodyBatch.shakePhase
 			geo.smokeColumns = bodyBatch.smokeColumns
-			// 院内装饰树并进树批次（世界坐标已摆好）
-			treeItems = append(treeItems, yardTrees...)
+			s.cachedYardTrees = yardTrees // 树批要用（院内装饰树）
 		}
-	}
-	if s.nature != nil {
-		if batch, err := s.nature.buildTreeBatch(treeItems); err != nil {
-			log.Printf("tiny-town/render: 树批次构建失败：%v", err)
+		// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
+		if len(geo.smokeColumns) > 0 {
+			geo.smokeParts = map[string]*buildingPart{}
+			smokes := make(map[string]*smokeRun, len(geo.smokeColumns))
+			for _, column := range geo.smokeColumns {
+				geo.smokeParts[column.Building] = s.buildings.stages[column.Building]["finished"].smoke
+				strength := 1.0
+				if prev, ok := s.smokes[column.Key]; ok {
+					strength = prev.strength
+				}
+				smokes[column.Key] = &smokeRun{
+					model: smokeModel(column), strength: strength, playing: column.Playing,
+				}
+			}
+			s.smokes = smokes
 		} else {
-			geo.treePos = batch.Positions
-			geo.treeSway = swayInterleave(batch.Flex, batch.Phase, batch.Amp, batch.Rate)
-			geo.treeColors = s.treeColors(batch)
-			geo.treeShadow = batch.Shadow
-			geo.treeShadowTint = shadowTint(s.nature.shadow.Color, s.nature.shadow.Opacity)
+			s.smokes = nil
 		}
-		rockBatch := s.nature.buildRockBatch(rocks)
-		geo.rockPos = rockBatch.Positions
-		geo.rockColors = staticColorPair(rockBatch.Colors)
-		geo.rockShadow = rockBatch.Shadow
-		geo.rockShadowTint = shadowTint(s.nature.rock.Constants.Shadow.Color, s.nature.rock.Constants.Shadow.Opacity)
+		which |= secBody
 	}
-	roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
-	geo.roadPos = roadBatch.Positions
-	geo.roadColors = staticColorPair(roadBatch.Colors)
-	// 村民（P4.5-2）：骨局部几何合并批 + 逐村民骨矩阵（每帧写，走动 / 摆姿都在 shader 外算）。
-	geo.bodyShadowTint = shadowTint(buildingShadowHex, buildingShadowOpacity)
-	s.syncWalkers()
-	// 装饰村民不受作息（villOut）挡；进屋的「隐藏」语义归 P4.5-3
-	if s.villagerAssets != nil && len(s.walkers) > 0 {
-		pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
-		geo.villagerPos = pos
-		geo.villagerColors = staticColorPair(colors)
-		geo.villagerBone = bones
-		geo.villagerRanges = ranges
-		if !s.villagerRosterLogged {
-			s.villagerRosterLogged = true // 低频日志：人员名册只报一次（住址格 + 世界坐标 + 活计）
-			for _, walker := range s.walkers {
-				log.Printf("tiny-town/render: 村民 #%d 家(%d,%d) 站(%.2f,%.2f) 动作=%q 工具=%q 车=%v",
-					walker.villager.ID, walker.villager.Home.Col, walker.villager.Home.Row,
-					walker.x, walker.z, walker.jobAction, walker.tool, walker.cart)
+	// —— 树 / 石节（P4.3）：props 树 + 院内装饰树 ——
+	if s.natureDirty || s.sitesDirty {
+		var treeItems []sim.TreePlacement
+		var rocks []sim.RockPlacement
+		if s.props != nil {
+			treeItems, rocks = s.props.Trees, s.props.Rocks
+		}
+		treeItems = append(append([]sim.TreePlacement(nil), treeItems...), s.cachedYardTrees...)
+		if s.nature != nil {
+			if batch, err := s.nature.buildTreeBatch(treeItems); err != nil {
+				log.Printf("tiny-town/render: 树批次构建失败：%v", err)
+			} else {
+				geo.treePos = batch.Positions
+				geo.treeSway = swayInterleave(batch.Flex, batch.Phase, batch.Amp, batch.Rate)
+				geo.treeColors = s.treeColors(batch)
+				geo.treeShadow = batch.Shadow
+				geo.treeShadowTint = shadowTint(s.nature.shadow.Color, s.nature.shadow.Opacity)
 			}
+			rockBatch := s.nature.buildRockBatch(rocks)
+			geo.rockPos = rockBatch.Positions
+			geo.rockColors = staticColorPair(rockBatch.Colors)
+			geo.rockShadow = rockBatch.Shadow
+			geo.rockShadowTint = shadowTint(s.nature.rock.Constants.Shadow.Color, s.nature.rock.Constants.Shadow.Opacity)
+		}
+		which |= secNature
+	}
+	// —— 路节（P4.3，上传并入 nature 节）：路网 + 院子收边 ——
+	if s.roadsDirty || s.sitesDirty {
+		roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
+		geo.roadPos = roadBatch.Positions
+		geo.roadColors = staticColorPair(roadBatch.Colors)
+		which |= secNature
+	}
+	// —— 村民节（P4.5）：骨局部几何合并批 + 逐村民骨矩阵（每帧写）——
+	if s.villagersDirty {
+		s.syncWalkers()
+		// 装饰村民不受作息（villOut）挡；进屋的「隐藏」语义归 P4.5-3
+		if s.villagerAssets != nil && len(s.walkers) > 0 {
+			pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
+			geo.villagerPos = pos
+			geo.villagerColors = staticColorPair(colors)
+			geo.villagerBone = bones
+			geo.villagerRanges = ranges
+			if !s.villagerRosterLogged {
+				s.villagerRosterLogged = true // 低频日志：人员名册只报一次（住址格 + 世界坐标 + 活计）
+				for _, walker := range s.walkers {
+					log.Printf("tiny-town/render: 村民 #%d 家(%d,%d) 站(%.2f,%.2f) 动作=%q 工具=%q 车=%v",
+						walker.villager.ID, walker.villager.Home.Col, walker.villager.Home.Row,
+						walker.x, walker.z, walker.jobAction, walker.tool, walker.cart)
+				}
+			}
+		} else {
+			geo.villagerPos, geo.villagerColors, geo.villagerBone, geo.villagerRanges = nil, nil, nil, nil
+		}
+		which |= secVillager
+	}
+	if which != 0 {
+		if err := s.renderer.setProps(s.dev, geo, which); err != nil {
+			log.Printf("tiny-town/render: 物件层上传失败：%v", err)
 		}
 	}
-	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
-	if bodyBatch != nil && len(bodyBatch.smokeColumns) > 0 {
-		geo.smokeParts = map[string]*buildingPart{}
-		smokes := make(map[string]*smokeRun, len(bodyBatch.smokeColumns))
-		for _, column := range bodyBatch.smokeColumns {
-			geo.smokeParts[column.Building] = s.buildings.stages[column.Building]["finished"].smoke
-			strength := 1.0
-			if prev, ok := s.smokes[column.Key]; ok {
-				strength = prev.strength
-			}
-			smokes[column.Key] = &smokeRun{
-				model: smokeModel(column), strength: strength, playing: column.Playing,
-			}
-		}
-		s.smokes = smokes
-	} else {
-		s.smokes = nil
-	}
-	if err := s.renderer.setProps(s.dev, geo); err != nil {
-		log.Printf("tiny-town/render: 物件层上传失败：%v", err)
-	}
+	s.natureDirty, s.sitesDirty, s.roadsDirty, s.villagersDirty = false, false, false, false
 }
 
 // smokeRun 是一串烟的运行态（TS MountedSmoke + stepSmoke）：浓淡每帧爬一档
@@ -649,12 +688,15 @@ func (s *Scene) SetTime(totalGameSeconds float64) {
 }
 
 // SetProps 同步树与石头：树被砍掉后引用会变，重画整片林子。P4.3 实现，先收状态。
+// 只在树 / 石内容真变时置脏（driver 每帧推状态，内容多半没变）。
 func (s *Scene) SetProps(props *sim.MapProps) {
 	if s.disposed {
 		return
 	}
+	if s.props == nil || !slices.Equal(s.props.Trees, props.Trees) || !slices.Equal(s.props.Rocks, props.Rocks) {
+		s.natureDirty = true
+	}
 	s.props = props
-	s.propsDirty = true
 	// 展示层等真实 props 到了再摆（挑空地要避开树 / 石），建一次就够
 	// （showcase.go；P5 删展示层时连这个钩子一起删）。
 	if showcaseOn && s.showcase == nil {
@@ -671,14 +713,19 @@ func (s *Scene) SetTiles(tiles *sim.TileMap) {
 }
 
 // SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。P4.4 实现，先收状态。
+// 只在站点内容真变时置脏（连带院树→nature、院路→roads）。
 func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 	if s.disposed {
 		return
 	}
+	if equalSites(s.sites, sites) {
+		return
+	}
 	s.sites = sites
 	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）；建筑批次也跟着重建。
+	s.sitesDirty = true
+	s.natureDirty = true
 	s.roadsDirty = true
-	s.propsDirty = true
 }
 
 // SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。P4.5 实现，先收状态。
@@ -702,18 +749,80 @@ func (s *Scene) SetRoads(roads []sim.RoadLink) {
 	if s.disposed {
 		return
 	}
+	if slices.Equal(s.roads, roads) {
+		return
+	}
 	s.roads = roads
 	s.roadsDirty = true
 }
 
 // SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家。P4.5 实现，先收状态。
+// 只在名单 / 空位 / 作息真变时置脏（村民每帧走动不触发重建，位置在骨矩阵 uniform 里）。
 func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing, out bool, sites []world.SiteView) {
 	if s.disposed {
 		return
 	}
-	s.villagers, s.spots, s.villOut, s.workSites = villagers, spots, out, sites
-	s.syncWalkers()     // 人名单换了就增删（按 ID 续命，状态不重置）
-	s.propsDirty = true // 村民批跟着名单 / 站位重建
+	s.workSites = sites // 工地状态归 P4.5-3 行为层，不影响批次
+	if equalVillagers(s.villagers, villagers) && equalSpotRings(s.spots, spots) && s.villOut == out {
+		return
+	}
+	s.villagers, s.spots, s.villOut = villagers, spots, out
+	s.syncWalkers()         // 人名单换了就增删（按种子续命，状态不重置）
+	s.villagersDirty = true // 村民批跟着名单 / 站位重建
+}
+
+// —— 改动检测（driver 每帧推状态，内容多半没变；没变不置脏不重建）——
+
+// equalSites 站点列表对比（Annex 是指针，解引用比；其余字段逐个比）。
+func equalSites(a, b []game.SiteOnIsland) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Coord != b[i].Coord || a[i].Building != b[i].Building || a[i].Stage != b[i].Stage ||
+			a[i].Working != b[i].Working || a[i].Paused != b[i].Paused {
+			return false
+		}
+		if (a[i].Annex == nil) != (b[i].Annex == nil) {
+			return false
+		}
+		if a[i].Annex != nil && *a[i].Annex != *b[i].Annex {
+			return false
+		}
+	}
+	return true
+}
+
+// equalVillagers 村民名单对比（Workplace 是指针，解引用比）。
+func equalVillagers(a, b []sim.Villager) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].ID != b[i].ID || a[i].Name != b[i].Name || a[i].Seed != b[i].Seed || a[i].Home != b[i].Home {
+			return false
+		}
+		if (a[i].Workplace == nil) != (b[i].Workplace == nil) {
+			return false
+		}
+		if a[i].Workplace != nil && *a[i].Workplace != *b[i].Workplace {
+			return false
+		}
+	}
+	return true
+}
+
+// equalSpotRings 空位圈对比。
+func equalSpotRings(a, b []sim.HomeSpotRing) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Home != b[i].Home || !slices.Equal(a[i].Spots, b[i].Spots) {
+			return false
+		}
+	}
+	return true
 }
 
 // syncWalkers 村民运行态与名单对齐：按 ID 续命（走动 / 歇脚状态不重置），新脸建新状态。

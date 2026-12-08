@@ -310,6 +310,9 @@ func (s *Scene) applyShowcase(data *showcaseData) {
 		return
 	}
 	s.showcase = data
-	s.propsDirty = true
+	// 展示层混进各节：树 / 建筑 / 路 / 村民都要重挂
+	s.natureDirty = true
+	s.sitesDirty = true
 	s.roadsDirty = true
+	s.villagersDirty = true
 }

@@ -763,12 +763,20 @@ func (r *sceneRenderer) drawCounted(pass *gpu.RenderPass, count, first uint32) {
 }
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
-func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
-	if r.props != nil {
-		r.props.close()
-		r.props = nil
+// which 分节上传（secNature / secBody / secVillager）：只换脏的那几节，其余缓冲不动。
+const (
+	secNature = 1 << iota
+	secBody
+	secVillager
+	secAll = secNature | secBody | secVillager
+)
+
+func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int) error {
+	if r.props == nil {
+		r.props = &propsBuffers{}
 	}
-	p := &propsBuffers{}
+	p := r.props
+	p.closeSection(which)
 	newBuf := func(label string, data []byte) (*gpu.Buffer, error) {
 		if len(data) == 0 {
 			return nil, nil
@@ -776,189 +784,6 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 		return dev.CreateBuffer(r.cx, gpu.BufferDesc{
 			Label: label, Size: uint64(len(data)), Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: data, Retained: true,
 		})
-	}
-	var err error
-	if p.treePos, err = newBuf("tiny-town.render.tree.pos", packFloats(geo.treePos)); err != nil {
-		return err
-	}
-	if p.treeSway, err = newBuf("tiny-town.render.tree.sway", packFloats(geo.treeSway)); err != nil {
-		return err
-	}
-	if p.treeColors, err = newBuf("tiny-town.render.tree.colors", packColors(geo.treeColors)); err != nil {
-		return err
-	}
-	if p.rockPos, err = newBuf("tiny-town.render.rock.pos", packFloats(geo.rockPos)); err != nil {
-		return err
-	}
-	if p.rockColors, err = newBuf("tiny-town.render.rock.colors", packColors(geo.rockColors)); err != nil {
-		return err
-	}
-	if p.roadPos, err = newBuf("tiny-town.render.road.pos", packFloats(geo.roadPos)); err != nil {
-		return err
-	}
-	if p.roadColors, err = newBuf("tiny-town.render.road.colors", packColors(geo.roadColors)); err != nil {
-		return err
-	}
-	if p.villagerPos, err = newBuf("tiny-town.render.villager.pos", packFloats(geo.villagerPos)); err != nil {
-		return err
-	}
-	// 颜色走 plainColorBuffer（12B/顶点）：packFloats 而非 packColors（后者是换季双份 24B）。
-	// 没村民时 villagerColors 可能是 nil（实机 nil 解引用 panic 的教训）。
-	villagerColors := []float32(nil)
-	if geo.villagerColors != nil {
-		villagerColors = geo.villagerColors.now
-	}
-	if p.villagerColors, err = newBuf("tiny-town.render.villager.colors", packFloats(villagerColors)); err != nil {
-		return err
-	}
-	if p.villagerBone, err = newBuf("tiny-town.render.villager.bone", packFloats(geo.villagerBone)); err != nil {
-		return err
-	}
-	// 村民逐人一份骨矩阵 uniform（每帧写）；先给全零，首帧 pose 落地前不可见也无害
-	p.villagerDraws = make([]villagerAnimDraw, len(geo.villagerRanges))
-	if len(geo.villagerRanges) > 0 && !villagerBatchLogged {
-		villagerBatchLogged = true // 低频日志：批次形状只报一次（重建不重报）
-		log.Printf("tiny-town/render: 村民批 pos=%d colors=%d bone=%d 段=%d 首段body=[%d,%d) shadow=[%d,%d)",
-			len(geo.villagerPos), len(geo.villagerColors.now), len(geo.villagerBone), len(geo.villagerRanges),
-			geo.villagerRanges[0].bodyFirst, geo.villagerRanges[0].bodyCount,
-			geo.villagerRanges[0].shadowFirst, geo.villagerRanges[0].shadowCount)
-	}
-	for i, vr := range geo.villagerRanges {
-		uniform, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
-			Label: fmt.Sprintf("tiny-town.render.villager.%d.u", i), Size: villagerUniformSize,
-			Usage: gpu.UsageUniform | gpu.UsageCopyDst, Data: make([]byte, villagerUniformSize), Retained: true,
-		})
-		if err != nil {
-			return err
-		}
-		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
-			Label:   fmt.Sprintf("tiny-town.render.villager.%d.u.group", i),
-			Layout:  r.drawLayout,
-			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: uniform, Size: villagerUniformSize}},
-		})
-		if err != nil {
-			return err
-		}
-		p.villagerDraws[i] = villagerAnimDraw{
-			bodyFirst: vr.bodyFirst, bodyCount: vr.bodyCount,
-			shadowFirst: vr.shadowFirst, shadowCount: vr.shadowCount,
-			uniform: uniform, group: group,
-		}
-	}
-	if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
-		return err
-	}
-	if p.bodyColors, err = newBuf("tiny-town.render.building.body.colors", packFloats(geo.bodyColors)); err != nil {
-		return err
-	}
-	if p.bodyMeta, err = newBuf("tiny-town.render.building.body.meta", packFloats(interleave2(geo.bodyFlex, geo.bodyYaw))); err != nil {
-		return err
-	}
-	if p.bodyShadowBuf, err = newBuf("tiny-town.render.building.shadow", packFloats(geo.bodyShadowPos)); err != nil {
-		return err
-	}
-	if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
-		return err
-	}
-	if p.flagColors, err = newBuf("tiny-town.render.flag.colors", packFloats(geo.flagColors)); err != nil {
-		return err
-	}
-	if p.flagMeta, err = newBuf("tiny-town.render.flag.meta", packFloats(interleave2(geo.flagFlex, geo.flagYaw))); err != nil {
-		return err
-	}
-	if p.flamePos, err = newBuf("tiny-town.render.flame.pos", packFloats(geo.flamePos)); err != nil {
-		return err
-	}
-	if p.flameMeta, err = newBuf("tiny-town.render.flame.meta", packFloats(interleave2(geo.flameH, geo.flameCore))); err != nil {
-		return err
-	}
-	if p.flameBaseBuf, err = newBuf("tiny-town.render.flame.base", packFloats(geo.flameBase)); err != nil {
-		return err
-	}
-	if p.flameYawBuf, err = newBuf("tiny-town.render.flame.yaw", packFloats(geo.flameYaw)); err != nil {
-		return err
-	}
-	if p.doorPos, err = newBuf("tiny-town.render.door.pos", packFloats(geo.doorPos)); err != nil {
-		return err
-	}
-	if p.doorColors, err = newBuf("tiny-town.render.door.colors", packFloats(geo.doorColors)); err != nil {
-		return err
-	}
-	if p.glowPos, err = newBuf("tiny-town.render.glow.pos", packFloats(geo.glowPos)); err != nil {
-		return err
-	}
-	if p.glowColors, err = newBuf("tiny-town.render.glow.colors", packFloats(geo.glowColors4)); err != nil {
-		return err
-	}
-	if p.shakePos, err = newBuf("tiny-town.render.shake.pos", packFloats(geo.shakePos)); err != nil {
-		return err
-	}
-	if p.shakeColors, err = newBuf("tiny-town.render.shake.colors", packFloats(geo.shakeColors)); err != nil {
-		return err
-	}
-	if p.shakeMeta, err = newBuf("tiny-town.render.shake.meta", packFloats(interleave2(geo.shakeFlex, geo.shakeYaw))); err != nil {
-		return err
-	}
-	if p.shakeCenterBuf, err = newBuf("tiny-town.render.shake.center", packFloats(geo.shakeCenter)); err != nil {
-		return err
-	}
-	if p.shakePhaseBuf, err = newBuf("tiny-town.render.shake.phase", packFloats(geo.shakePhase)); err != nil {
-		return err
-	}
-	// 烟柱：几何按建筑缓存（列局部系），逐串一份 model / 浓淡 uniform
-	p.smokeGeos = map[string]*smokeGeometry{}
-	p.smokeDraws = map[string]*smokeDraw{}
-	for building, part := range geo.smokeParts {
-		posBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
-			Label: "tiny-town.render.smoke." + building + ".pos", Size: uint64(len(part.pos) * 4),
-			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.pos), Retained: true,
-		})
-		if err != nil {
-			return err
-		}
-		colorBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
-			Label: "tiny-town.render.smoke." + building + ".colors", Size: uint64(len(part.colors) * 4),
-			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.colors), Retained: true,
-		})
-		if err != nil {
-			return err
-		}
-		tBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
-			Label: "tiny-town.render.smoke." + building + ".t", Size: uint64(len(part.smokeT) * 4),
-			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.smokeT), Retained: true,
-		})
-		if err != nil {
-			return err
-		}
-		p.smokeGeos[building] = &smokeGeometry{pos: posBuf, colors: colorBuf, smokeT: tBuf, count: uint32(len(part.pos) / 3)}
-	}
-	for _, column := range geo.smokeColumns {
-		geometry, ok := p.smokeGeos[column.Building]
-		if !ok {
-			continue
-		}
-		buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
-			Label: "tiny-town.render.smoke.u." + column.Key, Size: drawSize,
-			Usage: gpu.UsageUniform | gpu.UsageCopyDst,
-			Data:  encodeDraw(nil, smokeModel(column), [4]float32{1, 1, 1, 0}), Retained: true,
-		})
-		if err != nil {
-			return err
-		}
-		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
-			Label: "tiny-town.render.smoke.u." + column.Key + ".group", Layout: r.drawLayout,
-			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: buf, Size: drawSize}},
-		})
-		if err != nil {
-			return err
-		}
-		p.smokeDraws[column.Key] = &smokeDraw{geo: geometry, buf: buf, group: group, model: smokeModel(column)}
-	}
-	if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
-		return err
-	}
-	if p.rockShadowBuf, err = newBuf("tiny-town.render.shadow.rock", packFloats(geo.rockShadow)); err != nil {
-		return err
 	}
 	newShadowU := func(label string, tint [4]float32) (*gpu.Buffer, *gpu.BindGroup, error) {
 		buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
@@ -974,14 +799,207 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 		})
 		return buf, group, err
 	}
-	if p.treeShadowU, p.treeShadowGroup, err = newShadowU("tiny-town.render.shadow.tree.u", geo.treeShadowTint); err != nil {
-		return err
+	var err error
+	if which&secNature != 0 {
+		if p.treePos, err = newBuf("tiny-town.render.tree.pos", packFloats(geo.treePos)); err != nil {
+			return err
+		}
+		if p.treeSway, err = newBuf("tiny-town.render.tree.sway", packFloats(geo.treeSway)); err != nil {
+			return err
+		}
+		if p.treeColors, err = newBuf("tiny-town.render.tree.colors", packColors(geo.treeColors)); err != nil {
+			return err
+		}
+		if p.rockPos, err = newBuf("tiny-town.render.rock.pos", packFloats(geo.rockPos)); err != nil {
+			return err
+		}
+		if p.rockColors, err = newBuf("tiny-town.render.rock.colors", packColors(geo.rockColors)); err != nil {
+			return err
+		}
+		if p.roadPos, err = newBuf("tiny-town.render.road.pos", packFloats(geo.roadPos)); err != nil {
+			return err
+		}
+		if p.roadColors, err = newBuf("tiny-town.render.road.colors", packColors(geo.roadColors)); err != nil {
+			return err
+		}
 	}
-	if p.rockShadowU, p.rockShadowGroup, err = newShadowU("tiny-town.render.shadow.rock.u", geo.rockShadowTint); err != nil {
-		return err
+	if which&secVillager != 0 {
+		if p.villagerPos, err = newBuf("tiny-town.render.villager.pos", packFloats(geo.villagerPos)); err != nil {
+			return err
+		}
+		// 颜色走 plainColorBuffer（12B/顶点）：packFloats 而非 packColors（后者是换季双份 24B）。
+		// 没村民时 villagerColors 可能是 nil（实机 nil 解引用 panic 的教训）。
+		villagerColors := []float32(nil)
+		if geo.villagerColors != nil {
+			villagerColors = geo.villagerColors.now
+		}
+		if p.villagerColors, err = newBuf("tiny-town.render.villager.colors", packFloats(villagerColors)); err != nil {
+			return err
+		}
+		if p.villagerBone, err = newBuf("tiny-town.render.villager.bone", packFloats(geo.villagerBone)); err != nil {
+			return err
+		}
+		// 村民逐人一份骨矩阵 uniform（每帧写）；先给全零，首帧 pose 落地前不可见也无害
+		p.villagerDraws = make([]villagerAnimDraw, len(geo.villagerRanges))
+		if len(geo.villagerRanges) > 0 && !villagerBatchLogged {
+			villagerBatchLogged = true // 低频日志：批次形状只报一次（重建不重报）
+			log.Printf("tiny-town/render: 村民批 pos=%d colors=%d bone=%d 段=%d 首段body=[%d,%d) shadow=[%d,%d)",
+				len(geo.villagerPos), len(geo.villagerColors.now), len(geo.villagerBone), len(geo.villagerRanges),
+				geo.villagerRanges[0].bodyFirst, geo.villagerRanges[0].bodyCount,
+				geo.villagerRanges[0].shadowFirst, geo.villagerRanges[0].shadowCount)
+		}
+		for i, vr := range geo.villagerRanges {
+			uniform, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+				Label: fmt.Sprintf("tiny-town.render.villager.%d.u", i), Size: villagerUniformSize,
+				Usage: gpu.UsageUniform | gpu.UsageCopyDst, Data: make([]byte, villagerUniformSize), Retained: true,
+			})
+			if err != nil {
+				return err
+			}
+			group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+				Label:   fmt.Sprintf("tiny-town.render.villager.%d.u.group", i),
+				Layout:  r.drawLayout,
+				Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: uniform, Size: villagerUniformSize}},
+			})
+			if err != nil {
+				return err
+			}
+			p.villagerDraws[i] = villagerAnimDraw{
+				bodyFirst: vr.bodyFirst, bodyCount: vr.bodyCount,
+				shadowFirst: vr.shadowFirst, shadowCount: vr.shadowCount,
+				uniform: uniform, group: group,
+			}
+		}
 	}
-	if p.bodyShadowU, p.bodyShadowGroup, err = newShadowU("tiny-town.render.building.shadow.u", geo.bodyShadowTint); err != nil {
-		return err
+	if which&secBody != 0 {
+		if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
+			return err
+		}
+		if p.bodyColors, err = newBuf("tiny-town.render.building.body.colors", packFloats(geo.bodyColors)); err != nil {
+			return err
+		}
+		if p.bodyMeta, err = newBuf("tiny-town.render.building.body.meta", packFloats(interleave2(geo.bodyFlex, geo.bodyYaw))); err != nil {
+			return err
+		}
+		if p.bodyShadowBuf, err = newBuf("tiny-town.render.building.shadow", packFloats(geo.bodyShadowPos)); err != nil {
+			return err
+		}
+		if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
+			return err
+		}
+		if p.flagColors, err = newBuf("tiny-town.render.flag.colors", packFloats(geo.flagColors)); err != nil {
+			return err
+		}
+		if p.flagMeta, err = newBuf("tiny-town.render.flag.meta", packFloats(interleave2(geo.flagFlex, geo.flagYaw))); err != nil {
+			return err
+		}
+		if p.flamePos, err = newBuf("tiny-town.render.flame.pos", packFloats(geo.flamePos)); err != nil {
+			return err
+		}
+		if p.flameMeta, err = newBuf("tiny-town.render.flame.meta", packFloats(interleave2(geo.flameH, geo.flameCore))); err != nil {
+			return err
+		}
+		if p.flameBaseBuf, err = newBuf("tiny-town.render.flame.base", packFloats(geo.flameBase)); err != nil {
+			return err
+		}
+		if p.flameYawBuf, err = newBuf("tiny-town.render.flame.yaw", packFloats(geo.flameYaw)); err != nil {
+			return err
+		}
+		if p.doorPos, err = newBuf("tiny-town.render.door.pos", packFloats(geo.doorPos)); err != nil {
+			return err
+		}
+		if p.doorColors, err = newBuf("tiny-town.render.door.colors", packFloats(geo.doorColors)); err != nil {
+			return err
+		}
+		if p.glowPos, err = newBuf("tiny-town.render.glow.pos", packFloats(geo.glowPos)); err != nil {
+			return err
+		}
+		if p.glowColors, err = newBuf("tiny-town.render.glow.colors", packFloats(geo.glowColors4)); err != nil {
+			return err
+		}
+		if p.shakePos, err = newBuf("tiny-town.render.shake.pos", packFloats(geo.shakePos)); err != nil {
+			return err
+		}
+		if p.shakeColors, err = newBuf("tiny-town.render.shake.colors", packFloats(geo.shakeColors)); err != nil {
+			return err
+		}
+		if p.shakeMeta, err = newBuf("tiny-town.render.shake.meta", packFloats(interleave2(geo.shakeFlex, geo.shakeYaw))); err != nil {
+			return err
+		}
+		if p.shakeCenterBuf, err = newBuf("tiny-town.render.shake.center", packFloats(geo.shakeCenter)); err != nil {
+			return err
+		}
+		if p.shakePhaseBuf, err = newBuf("tiny-town.render.shake.phase", packFloats(geo.shakePhase)); err != nil {
+			return err
+		}
+		// 烟柱：几何按建筑缓存（列局部系），逐串一份 model / 浓淡 uniform
+		p.smokeGeos = map[string]*smokeGeometry{}
+		p.smokeDraws = map[string]*smokeDraw{}
+		for building, part := range geo.smokeParts {
+			posBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+				Label: "tiny-town.render.smoke." + building + ".pos", Size: uint64(len(part.pos) * 4),
+				Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.pos), Retained: true,
+			})
+			if err != nil {
+				return err
+			}
+			colorBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+				Label: "tiny-town.render.smoke." + building + ".colors", Size: uint64(len(part.colors) * 4),
+				Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.colors), Retained: true,
+			})
+			if err != nil {
+				return err
+			}
+			tBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+				Label: "tiny-town.render.smoke." + building + ".t", Size: uint64(len(part.smokeT) * 4),
+				Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.smokeT), Retained: true,
+			})
+			if err != nil {
+				return err
+			}
+			p.smokeGeos[building] = &smokeGeometry{pos: posBuf, colors: colorBuf, smokeT: tBuf, count: uint32(len(part.pos) / 3)}
+		}
+		for _, column := range geo.smokeColumns {
+			geometry, ok := p.smokeGeos[column.Building]
+			if !ok {
+				continue
+			}
+			buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+				Label: "tiny-town.render.smoke.u." + column.Key, Size: drawSize,
+				Usage: gpu.UsageUniform | gpu.UsageCopyDst,
+				Data:  encodeDraw(nil, smokeModel(column), [4]float32{1, 1, 1, 0}), Retained: true,
+			})
+			if err != nil {
+				return err
+			}
+			group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+				Label: "tiny-town.render.smoke.u." + column.Key + ".group", Layout: r.drawLayout,
+				Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: buf, Size: drawSize}},
+			})
+			if err != nil {
+				return err
+			}
+			p.smokeDraws[column.Key] = &smokeDraw{geo: geometry, buf: buf, group: group, model: smokeModel(column)}
+		}
+	}
+	if which&secNature != 0 {
+		if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
+			return err
+		}
+		if p.rockShadowBuf, err = newBuf("tiny-town.render.shadow.rock", packFloats(geo.rockShadow)); err != nil {
+			return err
+		}
+		if p.treeShadowU, p.treeShadowGroup, err = newShadowU("tiny-town.render.shadow.tree.u", geo.treeShadowTint); err != nil {
+			return err
+		}
+		if p.rockShadowU, p.rockShadowGroup, err = newShadowU("tiny-town.render.shadow.rock.u", geo.rockShadowTint); err != nil {
+			return err
+		}
+	}
+	if which&secBody != 0 {
+		if p.bodyShadowU, p.bodyShadowGroup, err = newShadowU("tiny-town.render.building.shadow.u", geo.bodyShadowTint); err != nil {
+			return err
+		}
 	}
 	p.treeCount = uint32(len(geo.treePos) / 3)
 	p.rockCount = uint32(len(geo.rockPos) / 3)
@@ -1132,34 +1150,66 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 }
 
 // close 关掉整组缓冲（重建前调）。
-func (p *propsBuffers) close() {
-	for _, buf := range []*gpu.Buffer{
-		p.treePos, p.treeSway, p.treeColors,
-		p.rockPos, p.rockColors,
-		p.roadPos, p.roadColors,
-		p.villagerPos, p.villagerColors, p.villagerBone,
-		p.treeShadowBuf, p.rockShadowBuf,
-		p.treeShadowU, p.rockShadowU,
-		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,
-		p.flagPos, p.flagColors, p.flagMeta,
-		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf,
-		p.doorPos, p.doorColors, p.glowPos, p.glowColors,
-		p.shakePos, p.shakeColors, p.shakeMeta, p.shakeCenterBuf, p.shakePhaseBuf,
-	} {
-		if buf != nil {
-			_ = buf.Close()
+func (p *propsBuffers) close() { p.closeSection(secAll) }
+
+// closeSection 关掉指定节的缓冲（重建前先关自己的那几节，其余缓冲不动）。
+func (p *propsBuffers) closeSection(which int) {
+	if which&secNature != 0 {
+		for _, buf := range []*gpu.Buffer{
+			p.treePos, p.treeSway, p.treeColors,
+			p.rockPos, p.rockColors,
+			p.roadPos, p.roadColors,
+			p.treeShadowBuf, p.rockShadowBuf,
+			p.treeShadowU, p.rockShadowU,
+		} {
+			if buf != nil {
+				_ = buf.Close()
+			}
 		}
+		p.treePos, p.treeSway, p.treeColors = nil, nil, nil
+		p.rockPos, p.rockColors = nil, nil
+		p.roadPos, p.roadColors = nil, nil
+		p.treeShadowBuf, p.rockShadowBuf = nil, nil
+		p.treeShadowU, p.rockShadowU = nil, nil
 	}
-	for _, geometry := range p.smokeGeos {
-		_ = geometry.pos.Close()
-		_ = geometry.colors.Close()
-		_ = geometry.smokeT.Close()
+	if which&secBody != 0 {
+		for _, buf := range []*gpu.Buffer{
+			p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,
+			p.flagPos, p.flagColors, p.flagMeta,
+			p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf,
+			p.doorPos, p.doorColors, p.glowPos, p.glowColors,
+			p.shakePos, p.shakeColors, p.shakeMeta, p.shakeCenterBuf, p.shakePhaseBuf,
+		} {
+			if buf != nil {
+				_ = buf.Close()
+			}
+		}
+		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU = nil, nil, nil, nil, nil
+		p.flagPos, p.flagColors, p.flagMeta = nil, nil, nil
+		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf = nil, nil, nil, nil
+		p.doorPos, p.doorColors, p.glowPos, p.glowColors = nil, nil, nil, nil
+		p.shakePos, p.shakeColors, p.shakeMeta, p.shakeCenterBuf, p.shakePhaseBuf = nil, nil, nil, nil, nil
+		for _, geometry := range p.smokeGeos {
+			_ = geometry.pos.Close()
+			_ = geometry.colors.Close()
+			_ = geometry.smokeT.Close()
+		}
+		for _, smoke := range p.smokeDraws {
+			_ = smoke.buf.Close()
+		}
+		p.smokeGeos, p.smokeDraws = nil, nil
 	}
-	for _, smoke := range p.smokeDraws {
-		_ = smoke.buf.Close()
-	}
-	for _, v := range p.villagerDraws {
-		_ = v.uniform.Close()
+	if which&secVillager != 0 {
+		for _, buf := range []*gpu.Buffer{p.villagerPos, p.villagerColors, p.villagerBone} {
+			if buf != nil {
+				_ = buf.Close()
+			}
+		}
+		p.villagerPos, p.villagerColors, p.villagerBone = nil, nil, nil
+		for _, v := range p.villagerDraws {
+			_ = v.uniform.Close()
+		}
+		p.villagerDraws = nil
 	}
 }
 
