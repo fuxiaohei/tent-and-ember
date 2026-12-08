@@ -2393,7 +2393,7 @@ button.home_villager-link:focus-visible {
 
 /* 赶集日：卖单已加价的提示标 */
 .home_trade-market {
-  padding: 2px 6px;
+  padding: 0 6px;
   font-size: 15px;
   color: #b45309;
 }
@@ -2441,7 +2441,7 @@ button.home_villager-link:focus-visible {
   padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 /* 卖出 / 买入 各一页：行距与菜单一致 */
@@ -2451,31 +2451,54 @@ button.home_villager-link:focus-visible {
   gap: 1px;
 }
 
-/* 卖出页顶部的订单行：比卖单行紧凑，进度 / 每步价 / ✓ 三段定宽 */
+/* 订单：交易下方、科技上方的一块，标题骑在线上，每张一行「我要 … · 一口价 …」 */
+.home_trade-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.home_trade-orders-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_trade-orders-rule {
+  flex: 1;
+  border-top: 1px solid #e4e4e7;
+}
+
 .home_trade-order {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 6px;
+  padding: 1px 6px;
   color: #3f3f46;
   font-size: 15px;
 }
 
-.home_trade-order-progress {
-  min-width: 56px;
-  text-align: right;
-  color: #71717a;
-  font-variant-numeric: tabular-nums;
+.home_trade-order-want {
+  flex: 1;
 }
 
-.home_trade-order-rate {
-  width: 64px;
-  text-align: right;
+.home_trade-order-flat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 136px;
   color: #a16207;
   font-variant-numeric: tabular-nums;
 }
 
-.home_trade-order-done {
+.home_trade-order-check {
   width: 40px;
   text-align: right;
   color: #15803d;
@@ -2593,7 +2616,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 6px;
+  padding: 1px 6px;
   color: #3f3f46;
   font-size: 15px;
 }
@@ -2659,7 +2682,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px 2px;
+  padding: 2px 6px;
   border-top: 1px solid #e4e4e7;
 }
 

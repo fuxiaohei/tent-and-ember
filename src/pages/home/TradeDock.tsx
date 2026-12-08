@@ -229,29 +229,6 @@ export function TradeDock(props: TradeDockProps) {
           </div>
           <Show when={page() === 'sell'}>
           <div class="home_trade-page" role="tabpanel" aria-label={strings.trade.sell}>
-          <Show when={props.orders.length > 0}>
-            <div class="home_trade-orders" role="group" aria-label={strings.trade.order.label}>
-              <For each={props.orders}>
-                {(order) => (
-                  <div class="home_trade-order">
-                    <ResourceIcon kind={order.kind} size={16} />
-                    <span class="home_trade-name">{strings.resources.name[order.kind]}</span>
-                    <span class="home_trade-order-progress">
-                      {strings.trade.order.progress(order.delivered, order.steps)}
-                    </span>
-                    <span class="home_trade-order-rate">
-                      {strings.trade.order.perStep(order.price)}
-                    </span>
-                    <span class="home_trade-order-done">
-                      <Show when={order.delivered >= order.steps}>
-                        {strings.trade.order.done}
-                      </Show>
-                    </span>
-                  </div>
-                )}
-              </For>
-            </div>
-          </Show>
           <Show when={props.marketDay}>
             <span class="home_trade-market">{strings.festival.market}</span>
           </Show>
@@ -370,6 +347,39 @@ export function TradeDock(props: TradeDockProps) {
               </button>
             </div>
           </div>
+          </Show>
+          <Show when={props.orders.length > 0}>
+            <section class="home_trade-orders" aria-label={strings.trade.order.label}>
+              <div class="home_trade-orders-head" aria-hidden="true">
+                <span>{strings.trade.order.label}</span>
+                <span class="home_trade-orders-rule" />
+              </div>
+              <For each={props.orders}>
+                {(order) => (
+                  <div class="home_trade-order">
+                    <span class="home_trade-order-want">
+                      {strings.trade.order.want(
+                        order.items
+                          .map((item) =>
+                            strings.trade.order.item(
+                              strings.resources.name[item.kind],
+                              item.units,
+                            ),
+                          )
+                          .join(' + '),
+                      )}
+                    </span>
+                    <span class="home_trade-order-flat">
+                      <IconCoin size={16} />
+                      {strings.trade.order.flat(order.coins)}
+                    </span>
+                    <span class="home_trade-order-check">
+                      <Show when={order.done}>{strings.trade.order.done}</Show>
+                    </span>
+                  </div>
+                )}
+              </For>
+            </section>
           </Show>
           <Show when={shownTechs().length > 0}>
             <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>

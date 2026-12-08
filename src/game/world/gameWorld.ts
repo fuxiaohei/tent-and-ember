@@ -189,7 +189,7 @@ const EMPTY_FESTIVAL: FestivalState = { confirmedFor: null, lastFestivalAt: null
 const EMPTY_PETITION: PetitionState = { current: null, nextAt: null, last: null }
 
 /** 没有订单：本次来访还没摇过 / 不在来访 */
-const EMPTY_ORDERS: OrdersState = { orders: [], delivered: {} }
+const EMPTY_ORDERS: OrdersState = { orders: [], done: [] }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -294,12 +294,13 @@ export interface BuyOfferView {
   readonly price: number
 }
 
-/** 一行订单的读值：收哪种货、要多少步、已交多少、每步给多少 */
+/** 一行订单的读值：一组货的一口价收购单，交割过挂 ✓ */
 export interface OrderView {
-  readonly kind: ResourceKind
-  readonly steps: number
-  readonly delivered: number
-  readonly price: number
+  readonly items: readonly { readonly kind: ResourceKind; readonly units: number }[]
+  /** 一口价给多少金币 */
+  readonly coins: number
+  /** 已交割 */
+  readonly done: boolean
 }
 
 /** 科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张 */
@@ -689,7 +690,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
             grid.seed,
             saved.caravanTrip.year,
           ),
-          delivered: {},
+          done: [],
         })
   const runtime = Runtime.make({
     resources: [
@@ -1068,9 +1069,10 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
                 ? 'no-caravan'
                 : null,
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
-          orders: ordersState.orders.map((order) => ({
-            ...order,
-            delivered: ordersState.delivered[order.kind] ?? 0,
+          orders: ordersState.orders.map((order, index) => ({
+            items: order.items,
+            coins: order.coins,
+            done: ordersState.done.includes(index),
           })),
           buy: buyOffer,
           freeSpace,

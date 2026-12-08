@@ -428,7 +428,10 @@ export function HomeView(props: HomeViewProps) {
           event.reason === 'milestone'
             ? strings.goals.toast(strings.goals.name[event.goal], event.delta)
             : event.reason === 'order'
-              ? strings.trade.order.toast(strings.resources.name[event.order], event.delta)
+              ? strings.trade.order.toast(
+                  event.order.map((kind) => strings.resources.name[kind]).join(' + '),
+                  event.delta,
+                )
               : strings.experience.toast[event.reason](event.delta),
         )
         break
@@ -875,7 +878,10 @@ export function HomeView(props: HomeViewProps) {
       next.tech.owned.join(','),
       `space:${next.freeSpace}`,
       ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
-      ...next.orders.map((row) => `order:${row.kind}:${row.steps}:${row.delivered}:${row.price}`),
+      ...next.orders.map(
+        (row) =>
+          `order:${row.coins}:${row.done}:${row.items.map((item) => `${item.kind}x${item.units}`).join(',')}`,
+      ),
       ...next.buy.map((row) => `buy:${row.kind}:${row.lot}:${row.price}`),
     ].join('|')
     if (signature === tradeSignature) return

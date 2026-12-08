@@ -100,11 +100,16 @@ export function buyOfferOf(specs: readonly TradeSpec[]): readonly BuyOffer[] {
   })
 }
 
-/** 一张订单：收哪种货、要多少步、每步给多少金币 */
-export interface TradeOrder {
+/** 订单要的一项货：哪种、要多少单位（恒是步长的整数倍） */
+export interface OrderItem {
   readonly kind: ResourceKind
-  readonly steps: number
-  readonly price: number
+  readonly units: number
+}
+
+/** 一张订单：一组货的一口价收购单 —— 一次给足整组才交割 */
+export interface TradeOrder {
+  readonly items: readonly OrderItem[]
+  readonly coins: number
 }
 
 /** 产得出这种货的建筑：订单进池判定用 */
@@ -136,8 +141,9 @@ export function orderPoolOf(
 }
 
 /**
- * 到场摇两张：池里按「种子 + 年份」n 选 2（不够就全开），每张的量 = 日产 ×
- * 8~15 天折步数，价 = 卖价上限 × `ORDER_PRICE_RATE`。同种子同池同结果。
+ * 到场摇订单：池里按「种子 + 年份」排序取前几项、两两成一张组合单（最多 `ORDER_COUNT` 张）；
+ * 每项的量 = 日产 × 8~15 天折整步，一口价 = 各项按卖价上限 × `ORDER_PRICE_RATE` 合计。
+ * 同种子同池同结果；池不足两种不成单。
  */
 export function tradeOrdersOf(
   pool: readonly ResourceKind[],
@@ -145,35 +151,54 @@ export function tradeOrdersOf(
   seed: number,
   year: number,
 ): readonly TradeOrder[] {
-  return pool
+  const ranked = pool
     .map((kind) => ({ kind, rank: hashUnit(mixSeed(seed, year), fnv1a(`order:${kind}`)) }))
     .sort((a, b) => a.rank - b.rank)
-    .slice(0, ORDER_COUNT)
-    .map(({ kind }) => {
+  const orders: TradeOrder[] = []
+  for (let index = 0; index + 1 < ranked.length && orders.length < ORDER_COUNT; index += 2) {
+    const items: OrderItem[] = []
+    let coins = 0
+    for (const { kind } of ranked.slice(index, index + 2)) {
       const spec = specs.find((item) => item.kind === kind)!
       const unit = hashUnit(mixSeed(seed, year), fnv1a(`order-days:${kind}`))
       const days = ORDER_DAYS_MIN + Math.floor(unit * (ORDER_DAYS_MAX - ORDER_DAYS_MIN + 1))
-      return {
-        kind,
-        steps: Math.max(1, Math.round((DAILY_OUTPUT[kind] * days) / spec.lot)),
-        price: spec.band[1] * ORDER_PRICE_RATE,
-      }
-    })
-    .sort((a, b) => RESOURCE_KINDS.indexOf(a.kind) - RESOURCE_KINDS.indexOf(b.kind))
+      const steps = Math.max(1, Math.round((DAILY_OUTPUT[kind] * days) / spec.lot))
+      items.push({ kind, units: steps * spec.lot })
+      coins += steps * spec.band[1] * ORDER_PRICE_RATE
+    }
+    orders.push({ items, coins: Math.round(coins) })
+  }
+  return orders
 }
 
-/** 一行卖单按订单结算：前 `steps - delivered` 步按订单价、超出按 `price`；跨到交满标 `filled` */
+/** 一行卖单的量价（订单结算的输入） */
+export interface OrderSaleLine {
+  readonly kind: ResourceKind
+  readonly lots: number
+  readonly lot: number
+  readonly price: number
+}
+
+/**
+ * 订单结算：一次卖出把整组每一项都给足才交割 —— 篮内部分按一口价、超出与篮外按当次价；
+ * 给不足就全按当次价（普通交易照旧）。`order` 为 null（没单 / 已交割）时全按当次价。
+ */
 export function orderSaleOf(
   order: TradeOrder | null,
-  delivered: number,
-  lots: number,
-  price: number,
-): { readonly coins: number; readonly delivered: number; readonly filled: boolean } {
-  if (order === null) return { coins: lots * price, delivered, filled: false }
-  const bonus = Math.min(lots, Math.max(0, order.steps - delivered))
-  return {
-    coins: bonus * order.price + (lots - bonus) * price,
-    delivered: delivered + bonus,
-    filled: bonus > 0 && delivered + bonus >= order.steps,
+  sales: readonly OrderSaleLine[],
+): { readonly coins: number; readonly filled: boolean } {
+  const market = sales.reduce((sum, sale) => sum + sale.lots * sale.price, 0)
+  if (order === null) return { coins: market, filled: false }
+  for (const item of order.items) {
+    const sale = sales.find((line) => line.kind === item.kind)
+    if (sale === undefined || sale.lots * sale.lot < item.units) {
+      return { coins: market, filled: false }
+    }
   }
+  let coins = market
+  for (const sale of sales) {
+    const item = order.items.find((entry) => entry.kind === sale.kind)
+    if (item !== undefined) coins -= (item.units / sale.lot) * sale.price
+  }
+  return { coins: coins + order.coins, filled: true }
 }

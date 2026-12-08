@@ -61,12 +61,12 @@ export type ExperienceReason =
   | 'petition'
   | 'order'
 
-/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑带哪一条、订单带哪种货 */
+/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑带哪一条、订单带哪几种货 */
 export interface ExperienceChange {
   readonly reason: ExperienceReason
   readonly delta: number
   readonly goal?: MilestoneId
-  readonly order?: ResourceKind
+  readonly order?: readonly ResourceKind[]
 }
 
 /** 入了队的经验变动：`id` 自增，事件流按它认新旧 */
@@ -170,7 +170,7 @@ export function grantExperience(
     readonly reason: ExperienceReason
     readonly amount: number
     readonly goal?: MilestoneId
-    readonly order?: ResourceKind
+    readonly order?: readonly ResourceKind[]
   },
 ): ExperienceRuntime {
   const cap = experienceCapOf(runtime.state.age, age2Unlocks(sites, tech))

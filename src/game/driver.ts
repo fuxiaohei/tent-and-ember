@@ -180,12 +180,12 @@ export type GameEvent =
       readonly delta: number
       readonly goal: MilestoneId
     }
-  /** 订单交齐的涨跌：toast 带货名，`order` 是哪一张 */
+  /** 订单交割的涨跌：toast 带货名，`order` 是哪一组货 */
   | {
       readonly type: 'experience-changed'
       readonly reason: 'order'
       readonly delta: number
-      readonly order: ResourceKind
+      readonly order: readonly ResourceKind[]
     }
   /** 选人结果；`null` = 收起，`changed` = 玩家真的换了选中的人（false 是同人卡片刷新） */
   | {

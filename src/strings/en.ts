@@ -475,17 +475,19 @@ export const en = {
     buyTotal: (coins: number) => `-${coins} coins`,
     /** 买入整单放不下时的提示 */
     buyFull: 'Storage is full',
-    /** 卖出页顶部的本次订单：进度与每步价 */
+    /** 订单：一组货的一口价收购单，交易下方 / 科技上方的一块 */
     order: {
       label: 'Orders',
-      /** 进度：`12 / 30` */
-      progress: (done: number, total: number) => `${done} / ${total}`,
-      /** 每步给多少：`8 / lot` */
-      perStep: (price: number) => `${price} / lot`,
+      /** 一项：`100 Food` */
+      item: (name: string, units: number) => `${units} ${name}`,
+      /** 整张：`Want 100 Food + 50 Wood` */
+      want: (parts: string) => `Want ${parts}`,
+      /** 一口价：`Flat 200 coins` */
+      flat: (coins: number) => `Flat ${coins} coins`,
       done: 'Done',
-      /** 交齐的 toast：`Order filled: Wood · Experience +5` */
-      toast: (name: string, delta: number) =>
-        `Order filled: ${name} · Experience ${signedDelta(delta)}`,
+      /** 交割的 toast：`Order filled: 100 Food + 50 Wood · Experience +5` */
+      toast: (parts: string, delta: number) =>
+        `Order filled: ${parts} · Experience ${signedDelta(delta)}`,
     },
     /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
     tech: {

@@ -22,7 +22,7 @@ import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import type { ResourceKind, ResourceStock, TrendStates } from '@src/game/core/resources'
+import type { ResourceStock, TrendStates } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 import type { Petition } from '@src/game/core/petition'
 
@@ -157,10 +157,11 @@ export interface PetitionState {
 
 export const Petitions = Resource<PetitionState>()('Game/Petition')
 
-/** 本次来访的订单：到场摇好的两张 + 每张已交步数；行程结束即清，入档只为读档不丢进度 */
+/** 本次来访的订单：到场摇好的组合单 + 已交割的序号；行程结束即清，入档只为读档不丢交割 */
 export interface OrdersState {
   readonly orders: readonly TradeOrder[]
-  readonly delivered: Readonly<Partial<Record<ResourceKind, number>>>
+  /** 已交割的订单序号 */
+  readonly done: readonly number[]
 }
 
 export const Orders = Resource<OrdersState>()('Game/Orders')

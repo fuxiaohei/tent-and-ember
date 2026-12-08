@@ -47,7 +47,7 @@ export const updateCaravan = System(
     // 走完回程（或去年留下的）就清掉：空窗里地图上没有商队，订单也跟着了结
     if (trip !== null && now >= caravanEndAt(trip)) {
       resources.caravan.set(null)
-      resources.orders.set({ orders: [], delivered: {} })
+      resources.orders.set({ orders: [], done: [] })
     }
     const post = resources.caravanPost.get()
     if (post === null) return
@@ -80,12 +80,17 @@ export const updateCaravan = System(
     // 已经走完的别再建：过了回程终点还建，清了又建会每帧翻状态
     if (now >= caravanEndAt(created)) return
     resources.caravan.set(created)
-    // 到场摇两张订单：按当时的池子（产得出或有货）摇，一次定死，走完作废
+    // 到场摇订单：按当时的池子（产得出或有货）两两成单，一次定死，走完作废
     const store = resources.storage.get()
     const stock = store.warehouses.reduce((sum, warehouse) => addStock(sum, warehouse.stock), store.camp)
     resources.orders.set({
-      orders: tradeOrdersOf(orderPoolOf(TRADE_SPECS, sites, stock, now), TRADE_SPECS, resources.grid.get().seed, year),
-      delivered: {},
+      orders: tradeOrdersOf(
+        orderPoolOf(TRADE_SPECS, sites, stock, now),
+        TRADE_SPECS,
+        resources.grid.get().seed,
+        year,
+      ),
+      done: [],
     })
   },
 )
