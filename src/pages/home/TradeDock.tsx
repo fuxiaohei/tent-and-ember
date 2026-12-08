@@ -204,22 +204,31 @@ export function TradeDock(props: TradeDockProps) {
         </Show>
         <Show when={props.open}>
         <div class="home_trade-menu" role="group" aria-label={strings.trade.title}>
-          <Show when={props.marketDay}>
-            <span class="home_trade-market">{strings.festival.market}</span>
-          </Show>
-          <div class="home_trade-tabs" role="group" aria-label={strings.trade.title}>
+          <div class="home_build-tabs" role="tablist" aria-label={strings.trade.title}>
             <button
               type="button"
-              aria-pressed={page() === 'sell'}
+              role="tab"
+              class="home_build-tab"
+              aria-selected={page() === 'sell'}
               onClick={() => setPage('sell')}
             >
               {strings.trade.sell}
             </button>
-            <button type="button" aria-pressed={page() === 'buy'} onClick={() => setPage('buy')}>
+            <button
+              type="button"
+              role="tab"
+              class="home_build-tab"
+              aria-selected={page() === 'buy'}
+              onClick={() => setPage('buy')}
+            >
               {strings.trade.buy}
             </button>
           </div>
           <Show when={page() === 'sell'}>
+          <div class="home_trade-page" role="tabpanel" aria-label={strings.trade.sell}>
+          <Show when={props.marketDay}>
+            <span class="home_trade-market">{strings.festival.market}</span>
+          </Show>
           <For each={props.offer}>
             {(row) => (
               <div class="home_trade-item">
@@ -246,10 +255,14 @@ export function TradeDock(props: TradeDockProps) {
                   </button>
                 </span>
                 <span class="home_trade-rate">{strings.trade.rate(row.lot, row.price)}</span>
-                <span class="home_trade-gain">
+                <span class="home_trade-delta">
                   <Show when={countOf(row.kind) > 0}>
-                    <IconCoin size={16} />
-                    {countOf(row.kind) * row.price}
+                    <span class="home_trade-delta-count">
+                      <ResourceIcon kind={row.kind} size={16} />−{countOf(row.kind) * row.lot}
+                    </span>
+                    <span class="home_trade-gain">
+                      <IconCoin size={16} />+{countOf(row.kind) * row.price}
+                    </span>
                   </Show>
                 </span>
               </div>
@@ -271,8 +284,10 @@ export function TradeDock(props: TradeDockProps) {
               {strings.trade.sell}
             </button>
           </div>
+          </div>
           </Show>
           <Show when={page() === 'buy'}>
+          <div class="home_trade-page" role="tabpanel" aria-label={strings.trade.buy}>
             <For each={props.buy}>
               {(row) => (
                 <div class="home_trade-item">
@@ -299,9 +314,14 @@ export function TradeDock(props: TradeDockProps) {
                     </button>
                   </span>
                   <span class="home_trade-rate">{strings.trade.rate(row.lot, row.price)}</span>
-                  <span class="home_trade-gain">
+                  <span class="home_trade-delta">
                     <Show when={buyCountOf(row.kind) > 0}>
-                      <IconCoin size={16} />-{buyCountOf(row.kind) * row.price}
+                      <span class="home_trade-delta-count">
+                        <ResourceIcon kind={row.kind} size={16} />+{buyCountOf(row.kind) * row.lot}
+                      </span>
+                      <span class="home_trade-gain">
+                        <IconCoin size={16} />−{buyCountOf(row.kind) * row.price}
+                      </span>
                     </Show>
                   </span>
                 </div>
@@ -323,6 +343,7 @@ export function TradeDock(props: TradeDockProps) {
                 {strings.trade.buy}
               </button>
             </div>
+          </div>
           </Show>
           <Show when={shownTechs().length > 0}>
             <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>

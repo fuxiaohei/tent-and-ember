@@ -2393,6 +2393,7 @@ button.home_villager-link:focus-visible {
 
 /* 赶集日：卖单已加价的提示标 */
 .home_trade-market {
+  padding: 2px 6px;
   font-size: 15px;
   color: #b45309;
 }
@@ -2443,28 +2444,34 @@ button.home_villager-link:focus-visible {
   gap: 2px;
 }
 
-/* 卖出 / 买入 页签：两个等宽钮，选中的那颗变深底白字 */
-.home_trade-tabs {
+/* 卖出 / 买入 各一页：行距与菜单一致 */
+.home_trade-page {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 行尾这一步要动的量：货量灰、金币金，各带图标 */
+.home_trade-delta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 136px;
+}
+
+.home_trade-delta-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 4px;
-  padding: 2px 6px 6px;
+  width: 66px;
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
 }
 
-.home_trade-tabs button {
-  flex: 1;
-  height: 28px;
-  border: 1px solid #d4d4d8;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #3f3f46;
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.home_trade-tabs button[aria-pressed='true'] {
-  background: #3f3f46;
-  color: #ffffff;
+.home_trade-delta .home_trade-gain {
+  width: 62px;
 }
 
 /* 卖单下面的科技区：三张可买卡，等分与建造菜单同宽的一行 */
@@ -2595,13 +2602,14 @@ button.home_villager-link:focus-visible {
 }
 
 .home_trade-count {
-  min-width: 20px;
+  width: 28px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
+/* 步价与行尾两列宽定死：两位数价 / 三位数步数不把左边的列挤歪 */
 .home_trade-rate {
-  min-width: 52px;
+  width: 64px;
   color: #71717a;
   text-align: right;
   font-variant-numeric: tabular-nums;
