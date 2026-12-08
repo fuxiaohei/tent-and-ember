@@ -440,6 +440,11 @@ type propsGeometry struct {
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
+	// —— P4.4 建筑通道（全部工地合并；本体烘顶点色，影同贴地软影）——
+	bodyPos        []float32
+	bodyColors     *colorPair // 静态（now == next）
+	bodyShadowPos  []float32
+	bodyShadowTint [4]float32
 }
 
 // staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
@@ -449,14 +454,18 @@ func staticColorPair(colors []float32) *colorPair {
 
 // propsBuffers 是物件层的 GPU 缓冲（重建时整组换掉）。
 type propsBuffers struct {
-	treePos, treeSway, treeColors    *gpu.Buffer
-	rockPos, rockColors              *gpu.Buffer
-	roadPos, roadColors              *gpu.Buffer
-	treeShadowBuf, rockShadowBuf     *gpu.Buffer
-	treeShadowU, rockShadowU         *gpu.Buffer
-	treeShadowGroup, rockShadowGroup *gpu.BindGroup
-	treeCount, rockCount, roadCount  uint32
-	treeShadowCount, rockShadowCount uint32
+	treePos, treeSway, treeColors      *gpu.Buffer
+	rockPos, rockColors                *gpu.Buffer
+	roadPos, roadColors                *gpu.Buffer
+	treeShadowBuf, rockShadowBuf       *gpu.Buffer
+	treeShadowU, rockShadowU           *gpu.Buffer
+	treeShadowGroup, rockShadowGroup   *gpu.BindGroup
+	bodyPos, bodyColors, bodyShadowBuf *gpu.Buffer
+	bodyShadowU                        *gpu.Buffer
+	bodyShadowGroup                    *gpu.BindGroup
+	treeCount, rockCount, roadCount    uint32
+	treeShadowCount, rockShadowCount   uint32
+	bodyCount, bodyShadowCount         uint32
 }
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
@@ -496,6 +505,15 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	if p.roadColors, err = newBuf("tiny-town.render.road.colors", packColors(geo.roadColors)); err != nil {
 		return err
 	}
+	if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
+		return err
+	}
+	if p.bodyColors, err = newBuf("tiny-town.render.building.body.colors", packColors(geo.bodyColors)); err != nil {
+		return err
+	}
+	if p.bodyShadowBuf, err = newBuf("tiny-town.render.building.shadow", packFloats(geo.bodyShadowPos)); err != nil {
+		return err
+	}
 	if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
 		return err
 	}
@@ -522,11 +540,16 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	if p.rockShadowU, p.rockShadowGroup, err = newShadowU("tiny-town.render.shadow.rock.u", geo.rockShadowTint); err != nil {
 		return err
 	}
+	if p.bodyShadowU, p.bodyShadowGroup, err = newShadowU("tiny-town.render.building.shadow.u", geo.bodyShadowTint); err != nil {
+		return err
+	}
 	p.treeCount = uint32(len(geo.treePos) / 3)
 	p.rockCount = uint32(len(geo.rockPos) / 3)
 	p.roadCount = uint32(len(geo.roadPos) / 3)
 	p.treeShadowCount = uint32(len(geo.treeShadow) / 3)
 	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
+	p.bodyCount = uint32(len(geo.bodyPos) / 3)
+	p.bodyShadowCount = uint32(len(geo.bodyShadowPos) / 3)
 	r.props = p
 	return nil
 }
@@ -546,6 +569,13 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.rockPos, 0)
 		pass.SetVertexBuffer(1, p.rockColors, 0)
 		pass.Draw(p.rockCount, 0)
+	}
+	if p.bodyCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.bodyPos, 0)
+		pass.SetVertexBuffer(1, p.bodyColors, 0)
+		pass.Draw(p.bodyCount, 0)
 	}
 	if p.treeCount > 0 {
 		pass.SetPipeline(r.treePipeline)
@@ -567,6 +597,12 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.rockShadowBuf, 0)
 		pass.Draw(p.rockShadowCount, 0)
 	}
+	if p.bodyShadowCount > 0 {
+		pass.SetPipeline(r.shadowPipeline)
+		pass.SetBindGroup(2, p.bodyShadowGroup)
+		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
+		pass.Draw(p.bodyShadowCount, 0)
+	}
 }
 
 // close 关掉整组缓冲（重建前调）。
@@ -577,6 +613,7 @@ func (p *propsBuffers) close() {
 		p.roadPos, p.roadColors,
 		p.treeShadowBuf, p.rockShadowBuf,
 		p.treeShadowU, p.rockShadowU,
+		p.bodyPos, p.bodyColors, p.bodyShadowBuf, p.bodyShadowU,
 	} {
 		if buf != nil {
 			_ = buf.Close()
@@ -604,8 +641,11 @@ func packFloats(values []float32) []byte {
 	return out
 }
 
-// packColors 打包两份顶点色（24B/顶点）。
+// packColors 打包两份顶点色（24B/顶点）；pair 为 nil 时交回空（通道缺席）。
 func packColors(pair *colorPair) []byte {
+	if pair == nil {
+		return nil
+	}
 	vertices := len(pair.now) / 3
 	out := make([]byte, 0, vertices*colorStride)
 	for vertex := 0; vertex < vertices; vertex++ {

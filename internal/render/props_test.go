@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"testing"
 
@@ -297,6 +298,119 @@ func TestPropsRenderSmoke(t *testing.T) {
 		t.Fatalf("建输出目录：%v", err)
 	}
 	file, err := os.Create(filepath.Join(out, "props-spring.png"))
+	if err != nil {
+		t.Fatalf("%s", err)
+	}
+	defer file.Close()
+	if err := png.Encode(file, img); err != nil {
+		t.Fatalf("写 png：%v", err)
+	}
+}
+
+// loadBuildingsTest 从 resources/models/ 装载 building 清单 + 建筑 GLB（测试直读盘）。
+func loadBuildingsTest(t *testing.T) *buildingAssets {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(modelsDir, "building.json"))
+	if err != nil {
+		t.Fatalf("读 building.json：%v", err)
+	}
+	var index assets.BuildingsIndex
+	if err := assets.DecodeJSON("building.json", raw, &index); err != nil {
+		t.Fatalf("解析 building.json：%v", err)
+	}
+	glbs := map[string]*assets.GLB{}
+	for _, ref := range index.Files() {
+		if _, ok := glbs[ref.File]; ok {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(modelsDir, ref.File))
+		if err != nil {
+			t.Fatalf("读 %s：%v", ref.File, err)
+		}
+		glb, err := assets.LoadGLB(ref.File, data, assets.FileRef{})
+		if err != nil {
+			t.Fatalf("解析 %s：%v", ref.File, err)
+		}
+		glbs[ref.File] = glb
+	}
+	out, err := buildBuildingAssets(&index, glbs)
+	if err != nil {
+		t.Fatalf("buildBuildingAssets：%v", err)
+	}
+	return out
+}
+
+// TestBuildingsRenderSmoke：全部建筑 × 三态都画得出来（验收「全部建筑可放」的渲染半边）。
+// caravan-post 没有 construction 态 —— 一并验证 fallback 回夯土台。
+func TestBuildingsRenderSmoke(t *testing.T) {
+	frame := sim.GridFrame
+	shape := sim.ShapeMap(frame, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	covers := sim.BuildCovers(terrain, 42)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+
+	buildings := loadBuildingsTest(t)
+	var sites []game.SiteOnIsland
+	names := make([]string, 0, len(buildings.stages))
+	for name := range buildings.stages {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	col, row := 14, 14
+	for _, name := range names {
+		for _, stage := range []string{"foundation", "construction", "finished"} {
+			sites = append(sites, game.SiteOnIsland{
+				Coord:    sim.TileCoord{Col: col, Row: row},
+				Building: name,
+				Stage:    stage,
+			})
+			col += 3
+			if col > 32 {
+				col, row = 14, row+3
+			}
+		}
+	}
+
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene
+	scene.setTerrain(loadTerrainGolden(t))
+	scene.setNature(loadNatureTest(t))
+	scene.setBuildings(buildings)
+	scene.SetSites(sites)
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return host.Node(cx)
+	}, nsgotest.Size(800, 500))
+	scene.rig.zoomTo(0.5) // 拉远拍全景：39 个工地尽量都进画面
+	scene.fade.show("spring", "spring", 0)
+	scene.sceneTime = 0
+	settleFrames(t, app, scene)
+
+	p := scene.renderer.props
+	if p == nil {
+		t.Fatal("物件层批次没成形")
+	}
+	if p.bodyCount == 0 || p.bodyShadowCount == 0 {
+		t.Fatalf("建筑批次缺块：body %d 影 %d", p.bodyCount, p.bodyShadowCount)
+	}
+	// 39 个工地（含 1 个 fallback 地基）的本体都在同一份缓冲
+	t.Logf("建筑批次：body %d 顶点、影 %d 顶点（%d 个工地合并，含 caravan-post fallback）",
+		p.bodyCount, p.bodyShadowCount, len(sites))
+
+	img, err := app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels：%v", err)
+	}
+	out := filepath.Join("out")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatalf("建输出目录：%v", err)
+	}
+	file, err := os.Create(filepath.Join(out, "buildings-spring.png"))
 	if err != nil {
 		t.Fatalf("%s", err)
 	}

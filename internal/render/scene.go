@@ -69,8 +69,9 @@ type Scene struct {
 
 	// —— P4.3 物件层 ——
 	nature     *natureAssets   // 树套件 / 石模板 / 影盘（Host 装载后送来）
+	buildings  *buildingAssets // 建筑三态几何（P4.4）
 	treeLayer  *treeColorLayer // 树四季色（挂在 fade 上换季重写）
-	propsDirty bool            // 树 / 石批次要重建（props 变了）
+	propsDirty bool            // 树 / 石 / 建筑批次要重建（props 或 sites 变了）
 	roadsDirty bool            // 路批次要重建（路网 / 院子变了）
 
 	renderer *sceneRenderer
@@ -162,6 +163,12 @@ func (s *Scene) setNature(n *natureAssets) {
 	s.propsDirty = true
 }
 
+// setBuildings 建筑三态几何装载完成（P4.4）：批次待重建。
+func (s *Scene) setBuildings(b *buildingAssets) {
+	s.buildings = b
+	s.propsDirty = true
+}
+
 // setDevice / setTerrain 都齐了就建 GPU 资源（Host 的 OnReady 与装载回调都走这里）。
 func (s *Scene) maybeBuild(cx *core.Scope, dev *gpu.Device) {
 	if s.disposed || s.renderer != nil || s.palette == nil || dev == nil || cx == nil {
@@ -246,8 +253,8 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.lakeFill.colors.dirty {
 		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
 	}
-	// P4.3 物件层批次：树 / 石 / 路 / 影脏了整组重建（几何都是 CPU 烘好的世界坐标）
-	if s.nature != nil && (s.propsDirty || s.roadsDirty) {
+	// P4.3 物件层批次：树 / 石 / 路 / 影 / 建筑脏了整组重建（几何都是 CPU 烘好的世界坐标）
+	if (s.nature != nil || s.buildings != nil) && (s.propsDirty || s.roadsDirty) {
 		s.rebuildProps()
 		s.propsDirty, s.roadsDirty = false, false
 	}
@@ -274,18 +281,31 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	}
 }
 
-// rebuildProps 重建物件层批次（树 / 石 / 路 / 影）并上传 GPU。
+// rebuildProps 重建物件层批次（树 / 石 / 路 / 影 / 建筑）并上传 GPU。
 // 验收「森林一个 batch」：全部树实例进一份几何、一个 draw；
-// 石 / 路 / 两组影同理，整层 5 个 draw 封顶。
+// 石 / 路 / 影同理，建筑按通道合并（P4.4）。
 func (s *Scene) rebuildProps() {
 	geo := &propsGeometry{}
-	if s.nature != nil {
-		var trees []sim.TreePlacement
-		var rocks []sim.RockPlacement
-		if s.props != nil {
-			trees, rocks = s.props.Trees, s.props.Rocks
+	var treeItems []sim.TreePlacement
+	var rocks []sim.RockPlacement
+	if s.props != nil {
+		treeItems, rocks = s.props.Trees, s.props.Rocks
+	}
+	if s.buildings != nil {
+		bodyBatch, yardTrees, err := s.buildings.buildSiteBatch(s.sites)
+		if err != nil {
+			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
+		} else {
+			geo.bodyPos = bodyBatch.bodyPos
+			geo.bodyColors = staticColorPair(bodyBatch.bodyColors)
+			geo.bodyShadowPos = bodyBatch.shadowPos
+			geo.bodyShadowTint = shadowTint(buildingShadowHex, buildingShadowOpacity)
+			// 院内装饰树并进树批次（世界坐标已摆好）
+			treeItems = append(treeItems, yardTrees...)
 		}
-		if batch, err := s.nature.buildTreeBatch(trees); err != nil {
+	}
+	if s.nature != nil {
+		if batch, err := s.nature.buildTreeBatch(treeItems); err != nil {
 			log.Printf("tiny-town/render: 树批次构建失败：%v", err)
 		} else {
 			geo.treePos = batch.Positions
@@ -412,8 +432,9 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 		return
 	}
 	s.sites = sites
-	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）。
+	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）；建筑批次也跟着重建。
 	s.roadsDirty = true
+	s.propsDirty = true
 }
 
 // SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。P4.5 实现，先收状态。

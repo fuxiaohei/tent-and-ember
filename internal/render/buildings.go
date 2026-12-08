@@ -1,0 +1,294 @@
+package render
+
+// buildings.go：建筑三态的几何与合批（P4.4）——building.json + GLB 的部件
+// （body / shadow / doorGlow / flame / glow / smoke / flags）按站点摆位合并成
+// 每通道一份几何、一个 draw（TS buildingBatch.ts 的口径：材质通道各合成一块）。
+//
+// 摆位（TS sceneSites.ts mountSite）：格心 + 朝向角——单格建筑按 facingAt(coord, building)
+// 取 0~5 面，双格建筑按附属格方位角 annexYawAt(main, annex)；旗帜在组内还有自己的
+// anchor + yaw。院内装饰树（finished.trees）走 worldTreesOf 摆到世界，并进树批次。
+// 阶段缺登记时退回夯土台（TS `build?.() ?? buildFoundationGeometry()`，用 foundation 态代）。
+
+import (
+	"fmt"
+	"math"
+
+	"tiny-town-go/internal/assets"
+	"tiny-town-go/internal/game"
+	"tiny-town-go/internal/sim"
+)
+
+// 建筑影的颜色与透明度（TS kit/palette 的 BUILDING_SHADOW_*，全建筑共用一档）。
+const (
+	buildingShadowHex     = "#54403a"
+	buildingShadowOpacity = 0.16
+)
+
+// buildingPart 是建筑一个部件的几何（模型空间，颜色已烘进 COLOR_0）。
+type buildingPart struct {
+	pos       []float32
+	colors    []float32 // COLOR_0（body / doorGlow / smoke；VEC3）
+	colors4   []float32 // COLOR_0 VEC4（glow 光池，含 alpha）
+	flex      []float32 // _FLAGFLEX（body 门帘 / flag；每顶点一个）
+	flameH    []float32 // _FLAMEH（flame）
+	flameCore []float32 // _FLAMECORE（flame）
+	smokeT    []float32 // _SMOKET（smoke）
+}
+
+// buildingFlag 是一面旗：几何（旗杆原点在 (0,0,0)）+ 插旗点与朝向（组内）。
+type buildingFlag struct {
+	part   buildingPart
+	anchor [2]float64
+	yaw    float64
+}
+
+// buildingStageGeo 是一个建造阶段的全部部件（模型空间；几何按 (建筑, 阶段) 共享）。
+type buildingStageGeo struct {
+	body, shadow, doorGlow, flame, glow, smoke *buildingPart
+	flameAt                                    [3]float64
+	smokeAt                                    [3]float64
+	flags                                      []buildingFlag
+	trees                                      []assets.TreeItem
+}
+
+// buildingAssets 是全部建筑 × 阶段的几何库。
+type buildingAssets struct {
+	stages map[string]map[string]*buildingStageGeo // 建筑 → 阶段 → 几何
+}
+
+// stage 返回一座建筑某一阶段的几何；没登记的一态退回夯土台（foundation）。
+func (a *buildingAssets) stage(building, stage string) (*buildingStageGeo, error) {
+	byStage, ok := a.stages[building]
+	if !ok {
+		return nil, fmt.Errorf("render: 没有建筑 %s", building)
+	}
+	if geo, ok := byStage[stage]; ok {
+		return geo, nil
+	}
+	if geo, ok := byStage["foundation"]; ok {
+		return geo, nil
+	}
+	return nil, fmt.Errorf("render: 建筑 %s 没有 %s 态也没有地基", building, stage)
+}
+
+// buildBuildingAssets 从清单 + 已装载的 GLB 组装建筑几何库（装载器与测试共用）。
+func buildBuildingAssets(index *assets.BuildingsIndex, glbs map[string]*assets.GLB) (*buildingAssets, error) {
+	out := &buildingAssets{stages: make(map[string]map[string]*buildingStageGeo, len(index.Buildings))}
+	for name, building := range index.Buildings {
+		byStage := make(map[string]*buildingStageGeo, len(building.Stages))
+		for stage, rec := range building.Stages {
+			glb, ok := glbs[rec.File]
+			if !ok {
+				return nil, fmt.Errorf("render: 建筑 %s 的 %s 未装载（%s）", name, stage, rec.File)
+			}
+			geo := &buildingStageGeo{}
+			partOf := func(key string) (*buildingPart, error) {
+				spec, ok := rec.Parts[key]
+				if !ok {
+					return nil, nil
+				}
+				node := glb.Nodes[spec.Node]
+				if node == nil {
+					return nil, fmt.Errorf("render: %s 没有 %s 节点", rec.File, spec.Node)
+				}
+				part := &buildingPart{pos: node.Attributes["POSITION"].Values}
+				if attr, ok := node.Attributes["COLOR_0"]; ok {
+					if attr.Type == "VEC4" {
+						part.colors4 = attr.Values
+					} else {
+						part.colors = attr.Values
+					}
+				}
+				if attr, ok := node.Attributes["_FLAGFLEX"]; ok {
+					part.flex = attr.Values
+				}
+				if attr, ok := node.Attributes["_FLAMEH"]; ok {
+					part.flameH = attr.Values
+				}
+				if attr, ok := node.Attributes["_FLAMECORE"]; ok {
+					part.flameCore = attr.Values
+				}
+				if attr, ok := node.Attributes["_SMOKET"]; ok {
+					part.smokeT = attr.Values
+				}
+				return part, nil
+			}
+			var err error
+			if geo.body, err = partOf("body"); err != nil {
+				return nil, err
+			}
+			if geo.shadow, err = partOf("shadow"); err != nil {
+				return nil, err
+			}
+			if geo.doorGlow, err = partOf("doorGlow"); err != nil {
+				return nil, err
+			}
+			if geo.flame, err = partOf("flame"); err != nil {
+				return nil, err
+			}
+			if geo.glow, err = partOf("glow"); err != nil {
+				return nil, err
+			}
+			if geo.smoke, err = partOf("smoke"); err != nil {
+				return nil, err
+			}
+			if spec, ok := rec.Parts["flame"]; ok && spec.At != nil {
+				geo.flameAt = [3]float64{spec.At.X, spec.At.Y, spec.At.Z}
+			}
+			if spec, ok := rec.Parts["smoke"]; ok && spec.At != nil {
+				geo.smokeAt = [3]float64{spec.At.X, spec.At.Y, spec.At.Z}
+			}
+			for _, spec := range rec.Flags {
+				node := glb.Nodes[spec.Node]
+				if node == nil {
+					return nil, fmt.Errorf("render: %s 没有旗帜节点 %s", rec.File, spec.Node)
+				}
+				flag := buildingFlag{part: buildingPart{
+					pos:    node.Attributes["POSITION"].Values,
+					colors: node.Attributes["COLOR_0"].Values,
+					flex:   node.Attributes["_FLAGFLEX"].Values,
+				}}
+				if spec.Anchor != nil {
+					flag.anchor = [2]float64{spec.Anchor.X, spec.Anchor.Z}
+				}
+				if spec.Yaw != nil {
+					flag.yaw = *spec.Yaw
+				}
+				geo.flags = append(geo.flags, flag)
+			}
+			geo.trees = append(geo.trees, rec.Trees...)
+			byStage[stage] = geo
+		}
+		out.stages[name] = byStage
+	}
+	return out, nil
+}
+
+// buildingBatch 是全场建筑按通道合并的几何（每通道一个 draw）。
+type buildingBatch struct {
+	bodyPos, bodyColors   []float32
+	bodyFlex              []float32 // _FLAGFLEX（帐篷门帘的摆动柔度，P4.4-2 风摆用）
+	shadowPos             []float32
+	doorPos, doorColors   []float32
+	flamePos              []float32
+	flameH, flameCore     []float32
+	glowPos, glowColors4  []float32
+	flagPos, flagColors   []float32
+	flagFlex              []float32
+	smokePos, smokeColors []float32
+	smokeT                []float32
+}
+
+// buildSiteBatch 把全部工地的几何摆到世界并按通道合并。
+func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBatch, []sim.TreePlacement, error) {
+	batch := &buildingBatch{}
+	var yardTrees []sim.TreePlacement
+	for _, site := range sites {
+		geo, err := a.stage(site.Building, site.Stage)
+		if err != nil {
+			return nil, nil, err
+		}
+		center := sim.TileCenter(site.Coord.Col, site.Coord.Row)
+		yaw := sim.FacingYaw(sim.FacingAt(site.Coord, site.Building))
+		if site.Annex != nil {
+			yaw = sim.AnnexYawAt(site.Coord, *site.Annex)
+		}
+		place := newSiteTransform(center.X, center.Z, yaw)
+
+		place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, geo.body)
+		place.append(&batch.shadowPos, nil, nil, geo.shadow)
+		place.append(&batch.doorPos, &batch.doorColors, nil, geo.doorGlow)
+		place.append(&batch.glowPos, nil, nil, geo.glow)
+		// glow 的颜色是 VEC4（含 alpha），单独收
+		if geo.glow != nil {
+			batch.glowColors4 = append(batch.glowColors4, geo.glow.colors4...)
+		}
+		// 火苗 / 烟：部件本身在原点，落点锚（flameAt / smokeAt）先平移再进组变换
+		if geo.flame != nil {
+			off := newSiteTransform(geo.flameAt[0], geo.flameAt[2], 0)
+			moved := off.applyPart(geo.flame)
+			place.append(&batch.flamePos, nil, nil, &moved)
+			batch.flameH = append(batch.flameH, geo.flame.flameH...)
+			batch.flameCore = append(batch.flameCore, geo.flame.flameCore...)
+		}
+		if geo.smoke != nil {
+			off := newSiteTransform(geo.smokeAt[0], geo.smokeAt[2], 0)
+			moved := off.applyPart(geo.smoke)
+			place.append(&batch.smokePos, &batch.smokeColors, nil, &moved)
+			batch.smokeT = append(batch.smokeT, geo.smoke.smokeT...)
+		}
+		// 旗帜：组内 anchor + yaw（旋转合成 = 站点角 + 旗角，平移 = 旋转后的 anchor）
+		for _, flag := range geo.flags {
+			flagPlace := newSiteTransform(
+				center.X+rotateX(flag.anchor[0], flag.anchor[1], yaw),
+				center.Z+rotateZ(flag.anchor[0], flag.anchor[1], yaw),
+				yaw+flag.yaw)
+			flagPlace.append(&batch.flagPos, &batch.flagColors, &batch.flagFlex, &flag.part)
+		}
+		// 院内装饰树并进树批次（世界坐标，倾斜向量也跟着转）
+		for _, tree := range geo.trees {
+			x := center.X + rotateX(tree.X, tree.Z, yaw)
+			z := center.Z + rotateZ(tree.X, tree.Z, yaw)
+			yardTrees = append(yardTrees, sim.TreePlacement{
+				X: x, Z: z, Scale: tree.Scale, Yaw: tree.Yaw + yaw,
+				Tone: tree.Tone, Variant: tree.Variant,
+				BendX:     rotateX(tree.BendX, tree.BendZ, yaw),
+				BendZ:     rotateZ(tree.BendX, tree.BendZ, yaw),
+				SwayPhase: tree.SwayPhase, SwayAmp: tree.SwayAmp, SwayRate: tree.SwayRate,
+			})
+		}
+	}
+	return batch, yardTrees, nil
+}
+
+// siteTransform 是「绕原点转 yaw、再平移 (x, z)」的世界摆位。
+type siteTransform struct {
+	x, z float64
+	cos  float64
+	sin  float64
+}
+
+func newSiteTransform(x, z, yaw float64) siteTransform {
+	return siteTransform{x: x, z: z, cos: math.Cos(yaw), sin: math.Sin(yaw)}
+}
+
+func rotateX(x, z float64, yaw float64) float64 { return x*math.Cos(yaw) - z*math.Sin(yaw) }
+func rotateZ(x, z float64, yaw float64) float64 { return x*math.Sin(yaw) + z*math.Cos(yaw) }
+
+// applyPart 把部件顶点摆到世界（颜色不动）。
+func (t siteTransform) applyPart(part *buildingPart) buildingPart {
+	moved := buildingPart{
+		colors:    part.colors,
+		colors4:   part.colors4,
+		flex:      part.flex,
+		flameH:    part.flameH,
+		flameCore: part.flameCore,
+		smokeT:    part.smokeT,
+	}
+	moved.pos = make([]float32, 0, len(part.pos))
+	for index := 0; index < len(part.pos); index += 3 {
+		x := float64(part.pos[index])
+		z := float64(part.pos[index+2])
+		moved.pos = append(moved.pos,
+			float32(t.x+x*t.cos-z*t.sin),
+			part.pos[index+1],
+			float32(t.z+x*t.sin+z*t.cos))
+	}
+	return moved
+}
+
+// append 把一个部件摆到世界并追加进通道缓冲（颜色对 now == next 的静态色）。
+// flex 不为 nil 时一并收 _FLAGFLEX（门帘 / 旗帜的摆动柔度）。
+func (t siteTransform) append(pos, colors, flex *[]float32, part *buildingPart) {
+	if part == nil {
+		return
+	}
+	moved := t.applyPart(part)
+	*pos = append(*pos, moved.pos...)
+	if colors != nil && moved.colors != nil {
+		*colors = append(*colors, moved.colors...)
+	}
+	if flex != nil && moved.flex != nil {
+		*flex = append(*flex, moved.flex...)
+	}
+}
