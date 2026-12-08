@@ -500,6 +500,13 @@ button {
   gap: 6px;
 }
 
+/* 自动天气的预告：还要多久换、下一个是什么，只在自动档出现 */
+.home_stat-weather {
+  color: #71717a;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
 /* 右上角一列最上面的人口栏：人口 / 工作，与资源栏同款卡片 */
 .home_pop {
   z-index: var(--z-hud);

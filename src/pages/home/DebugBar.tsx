@@ -1,6 +1,7 @@
 /**
  * 右上角调试栏：FPS / triangles / draw calls + 季节 / 天气下拉，图标 + 数值，每秒刷一次。
  */
+import { Show } from 'solid-js'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import type { SceneStats } from '@src/game/driver'
@@ -16,6 +17,8 @@ interface DebugBarProps {
   readonly onPickSeason: (season: SeasonKind) => void
   readonly weather: Weather | 'auto'
   readonly onPickWeather: (weather: Weather | 'auto') => void
+  /** 自动档的预告：还要多久换、下一个是什么天气 */
+  readonly weatherHint: string
 }
 
 export function DebugBar(props: DebugBarProps) {
@@ -58,6 +61,12 @@ export function DebugBar(props: DebugBarProps) {
       <div class="home_pick">
         <WeatherSelect value={props.weather} onChange={props.onPickWeather} />
       </div>
+      {/* 自动档的下一换天气预告：还要多久、下一个是什么 */}
+      <Show when={props.weather === 'auto' && props.weatherHint !== ''}>
+        <span class="home_stat home_stat-weather" aria-label={props.weatherHint}>
+          {props.weatherHint}
+        </span>
+      </Show>
       {/* 素材页入口：调试栏的最后一项，新标签页打开 */}
       <a
         class="home_stat home_stat-link"

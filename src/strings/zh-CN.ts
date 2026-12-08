@@ -51,6 +51,10 @@ export const zhCN = {
     name: { sunny: '晴', cloudy: '多云', rain: '雨', snow: '雪' },
     /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
     auto: '自动',
+    /** 自动档的下一换天气预告 */
+    countdown: (left, name) => `还有 ${left} · ${name}`,
+    hours: (value) => `${value} 小时`,
+    minutes: (value) => `${value} 分钟`,
   },
 
   /** 左下角工具栏的建造按钮 */

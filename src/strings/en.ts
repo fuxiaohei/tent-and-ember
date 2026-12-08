@@ -95,6 +95,10 @@ export const en = {
     } satisfies Record<Weather, string>,
     /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
     auto: 'Auto',
+    /** 自动档的下一换天气预告 */
+    countdown: (left: string, name: string) => `in ${left} · ${name}`,
+    hours: (value: number) => `${value} h`,
+    minutes: (value: number) => `${value} min`,
   },
 
   /** 左下角工具栏的建造按钮 */

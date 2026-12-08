@@ -250,6 +250,8 @@ export function HomeView(props: HomeViewProps) {
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weatherPick, setWeatherPick] = createSignal<Weather | 'auto'>('auto')
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
+  /** 自动档的预告：还要多久换、下一个是什么天气（钉住时收起） */
+  const [weatherHint, setWeatherHint] = createSignal('')
   const [omen, setOmen] = createSignal<OmenView>({
     id: 'cold-spring',
     season: 'spring',
@@ -579,11 +581,22 @@ export function HomeView(props: HomeViewProps) {
     if (view.speed !== speed()) setSpeed(view.speed)
   }
 
-  /** 天气过程序列：自动档才跟，钉住的固定档不动 */
+  /** 天气过程序列：自动档才跟，钉住的固定档不动；顺带算下一换天气的预告 */
   const syncWeather = (view: WorldView): void => {
     if (weatherPick() !== 'auto') return
     const seed = view.grid.seed
-    applyWeather(weatherAt(seed, view.seconds, omenOf(seed, calendarAt(view.seconds).year)).weather)
+    const omen = omenOf(seed, calendarAt(view.seconds).year)
+    const spell = weatherAt(seed, view.seconds, omen)
+    applyWeather(spell.weather)
+    const nextCal = calendarAt(spell.end)
+    const next = weatherAt(seed, spell.end, omenOf(seed, nextCal.year))
+    const left = spell.end - view.seconds
+    const leftText =
+      left >= 3600
+        ? strings.weather.hours(Math.ceil(left / 3600))
+        : strings.weather.minutes(Math.max(1, Math.round(left / 60)))
+    const hint = strings.weather.countdown(leftText, strings.weather.name[next.weather])
+    if (hint !== weatherHint()) setWeatherHint(hint)
   }
 
   /** 仓储合计 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
@@ -1179,6 +1192,7 @@ export function HomeView(props: HomeViewProps) {
               season={season()}
               onPickSeason={pickSeason}
               weather={weatherPick()}
+              weatherHint={weatherHint()}
               onPickWeather={pickWeather}
             />
           )}
