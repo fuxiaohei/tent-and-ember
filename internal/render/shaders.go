@@ -469,6 +469,97 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 		vec3Lit(hexLinear("#fff3c8")), vec3Lit(hexLinear("#ffb648")))
 }
 
+// shakeWGSL 是建造中的抖动（TS sceneSites 的 shakePose + swayMaterial 叠加）：
+// 未建成的地基 / 骨架一抖一抖——绕站点原点小角度倾（z 轴）+ 弹跳抬升，
+// 最外圈贴地件靠 |tilt| × stakeRing 补回原高度；抖完再走门帘风摆（局部轴位移）。
+// 相位按「格子 + 建筑」定值，不同建筑不同步。合并批次烘了世界坐标，
+// 每顶点带站点原点 / 朝向 / 相位，shader 里换回局部系抖完再摆回去。
+const shakeWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct ShakeVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) flex: f32,
+	@location(3) yaw: f32,
+	@location(4) center: vec3<f32>,
+	@location(5) phase: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: ShakeVIn) -> VOut {
+	let tilt = sin(in.phase + anim.time * 3.1) * 0.018;
+	let bounce = abs(sin(in.phase + anim.time * 4.7)) * 0.02;
+	let lift = bounce + abs(tilt) * 0.7;
+	// 门帘风摆（CANVAS_WIND）：局部 Z / Y 位移
+	let wave = anim.time * 1.6 - in.flex * 2.4;
+	let flutter = sin(wave) * in.flex * 0.009;
+	let ripple = sin(wave * 0.62) * in.flex * 0.003;
+	// 换回局部系（绕 y 转 -yaw）→ 摆动 → 抖动（绕 z 转 tilt）→ 摆回世界
+	let cy = cos(in.yaw);
+	let sy = sin(in.yaw);
+	var local = in.pos - in.center;
+	local = vec3<f32>(local.x * cy + local.z * sy, local.y, -local.x * sy + local.z * cy);
+	local = local + vec3<f32>(0.0, ripple, flutter);
+	let ct = cos(tilt);
+	let st = sin(tilt);
+	local = vec3<f32>(local.x * ct - local.y * st, local.x * st + local.y * ct, local.z);
+	let world = vec3<f32>(local.x * cy - local.z * sy, local.y, local.x * sy + local.z * cy) + in.center + vec3<f32>(0.0, lift, 0.0);
+	var out: VOut;
+	out.clip = camera.view_proj * vec4<f32>(world, 1.0);
+	out.color = in.color * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`
+
+// smokeWGSL 是烟柱（TS smokeMaterial.ts 1:1）：形状全在 shader——
+// 一团一轮（t = fract(time/5.6 + smokeT)）升腾 1.05、越升摆得越开、团自转、
+// 大小包络（冒头变大、到顶前散掉）；浓淡 = draw_u.tint.a（每串一根，停 / 放爬档）。
+// 顶点在列局部系（火根为原点），摆位走 draw_u.model（anchor + 朝向）。
+const smokeWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct SmokeVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) smoke_t: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: SmokeVIn) -> VOut {
+	let level = draw_u.tint.a;
+	let t = fract(anim.time / 5.6 + in.smoke_t);
+	let env = min(t / 0.18, 1.0) * (1.0 - t) * level;
+	let sway = sin(t * 2.8 + in.smoke_t * 8.5) * t * 0.12;
+	let spin = in.smoke_t * 6.5 + anim.time * 0.3;
+	let c = cos(spin);
+	let s = sin(spin);
+	let px = in.pos.x * c - in.pos.z * s;
+	let pz = in.pos.x * s + in.pos.z * c;
+	let p = vec3<f32>(px, in.pos.y, pz) * env + vec3<f32>(sway, t * 1.05, sway * 0.6);
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(p, 1.0);
+	out.color = in.color * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), draw_u.tint.a);
+}
+`
+
 // ghostWGSL 是放置虚影（P4.4-3，TS scenePlacement 的 ghostMaterial）：
 // 成品本体的烘色 × 绿 / 红 tint，半透明不写深度、双面；摆位走 draw_u.model
 // （悬停换格只换 uniform，几何不动）。

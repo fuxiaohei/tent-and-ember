@@ -81,6 +81,8 @@ type sceneRenderer struct {
 	bodyPipeline, flagPipeline, flamePipeline, poolPipeline, doorPipeline *gpu.Pipeline
 	// P4.4-3 放置虚影（ghostWGSL）：摆位走 draw uniform，几何按建筑缓存。
 	ghostPipeline *gpu.Pipeline
+	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
+	shakePipeline, smokePipeline *gpu.Pipeline
 
 	animBuf   *gpu.Buffer
 	animGroup *gpu.BindGroup
@@ -280,6 +282,18 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		Stride:     16,
 		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x4, Offset: 0, Location: 1}},
 	}
+	shakeCenterBuffer := gpu.VertexBufferLayout{
+		Stride:     12,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 4}},
+	}
+	shakePhaseBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 5}},
+	}
+	smokeTBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 2}},
+	}
 	build := func(name, src string, buffers []gpu.VertexBufferLayout, groupLayouts []*gpu.BindGroupLayout, depthWrite bool, blend *gpu.BlendState) (*gpu.Pipeline, error) {
 		module, err := gpu.CompileWGSL(src)
 		if err != nil {
@@ -347,6 +361,16 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	}
 	if r.ghostPipeline, err = build("ghost", shaderWithEncode(ghostWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	if r.shakePipeline, err = build("shake", shaderWithEncode(shakeWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer, shakeCenterBuffer, shakePhaseBuffer},
+		layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	if r.smokePipeline, err = build("smoke", shaderWithEncode(smokeWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, smokeTBuffer},
+		layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	r.ghosts = map[string]*ghostBuffers{}
@@ -521,6 +545,28 @@ func (r *sceneRenderer) writeColors(dev *gpu.Device, pair *colorPair, buf *gpu.B
 	pair.dirty = false
 }
 
+// writeSmokeLevels 每帧落各串烟的浓淡（tint.a）：model 不动，只写浓淡那一分量。
+func (r *sceneRenderer) writeSmokeLevels(dev *gpu.Device, levels map[string]float64) {
+	if r.props == nil {
+		return
+	}
+	for key, smoke := range r.props.smokeDraws {
+		level := levels[key]
+		dev.WriteBuffer(smoke.buf, 0, encodeDraw(nil, smoke.model, [4]float32{1, 1, 1, float32(level)}))
+	}
+}
+
+// smokeModel 是一串烟的摆位：火根锚平移 + 朝向旋转（列局部系几何不动）。
+func smokeModel(column smokeColumn) [16]float32 {
+	cos, sin := math.Cos(column.Yaw), math.Sin(column.Yaw)
+	return [16]float32{
+		float32(cos), 0, float32(sin), 0,
+		0, 1, 0, 0,
+		float32(-sin), 0, float32(cos), 0,
+		float32(column.At[0]), float32(column.At[1]), float32(column.At[2]), 1,
+	}
+}
+
 // —— P4.3 物件层批次（树 / 石 / 路 / 影）——
 
 // propsGeometry 是物件层批次的 CPU 侧打包。验收「森林一个 batch」：
@@ -551,6 +597,11 @@ type propsGeometry struct {
 	flameBase, flameYaw                    []float32
 	doorPos, doorColors                    []float32
 	glowPos, glowColors4                   []float32
+	// —— P4.4-4 建造抖动 + 烟柱 ——
+	shakePos, shakeColors, shakeFlex  []float32
+	shakeYaw, shakeCenter, shakePhase []float32
+	smokeColumns                      []smokeColumn
+	smokeParts                        map[string]*buildingPart // 建筑 → 列局部系烟几何
 }
 
 // staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
@@ -602,11 +653,30 @@ type propsBuffers struct {
 	flamePos, flameMeta, flameBaseBuf, flameYawBuf *gpu.Buffer
 	doorPos, doorColors                            *gpu.Buffer
 	glowPos, glowColors                            *gpu.Buffer
+	shakePos, shakeColors, shakeMeta               *gpu.Buffer
+	shakeCenterBuf, shakePhaseBuf                  *gpu.Buffer
+	smokeGeos                                      map[string]*smokeGeometry // 建筑 → 列局部系烟几何
+	smokeDraws                                     map[string]*smokeDraw     // 站点 → 逐串 draw
 	treeCount, rockCount, roadCount                uint32
 	treeShadowCount, rockShadowCount               uint32
 	bodyCount, bodyShadowCount                     uint32
 	flagCount, flameCount                          uint32
 	doorCount, glowCount                           uint32
+	shakeCount                                     uint32
+}
+
+// smokeGeometry 是一座建筑的烟柱几何（列局部系：火根为原点，按建筑缓存）。
+type smokeGeometry struct {
+	pos, colors, smokeT *gpu.Buffer
+	count               uint32
+}
+
+// smokeDraw 是一串烟的 draw 状态：几何（按建筑）+ 自己的 model / 浓淡 uniform。
+type smokeDraw struct {
+	geo   *smokeGeometry
+	buf   *gpu.Buffer
+	group *gpu.BindGroup
+	model [16]float32
 }
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
@@ -691,6 +761,70 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	if p.glowColors, err = newBuf("tiny-town.render.glow.colors", packFloats(geo.glowColors4)); err != nil {
 		return err
 	}
+	if p.shakePos, err = newBuf("tiny-town.render.shake.pos", packFloats(geo.shakePos)); err != nil {
+		return err
+	}
+	if p.shakeColors, err = newBuf("tiny-town.render.shake.colors", packFloats(geo.shakeColors)); err != nil {
+		return err
+	}
+	if p.shakeMeta, err = newBuf("tiny-town.render.shake.meta", packFloats(interleave2(geo.shakeFlex, geo.shakeYaw))); err != nil {
+		return err
+	}
+	if p.shakeCenterBuf, err = newBuf("tiny-town.render.shake.center", packFloats(geo.shakeCenter)); err != nil {
+		return err
+	}
+	if p.shakePhaseBuf, err = newBuf("tiny-town.render.shake.phase", packFloats(geo.shakePhase)); err != nil {
+		return err
+	}
+	// 烟柱：几何按建筑缓存（列局部系），逐串一份 model / 浓淡 uniform
+	p.smokeGeos = map[string]*smokeGeometry{}
+	p.smokeDraws = map[string]*smokeDraw{}
+	for building, part := range geo.smokeParts {
+		posBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.smoke." + building + ".pos", Size: uint64(len(part.pos) * 4),
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.pos), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		colorBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.smoke." + building + ".colors", Size: uint64(len(part.colors) * 4),
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.colors), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		tBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.smoke." + building + ".t", Size: uint64(len(part.smokeT) * 4),
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(part.smokeT), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		p.smokeGeos[building] = &smokeGeometry{pos: posBuf, colors: colorBuf, smokeT: tBuf, count: uint32(len(part.pos) / 3)}
+	}
+	for _, column := range geo.smokeColumns {
+		geometry, ok := p.smokeGeos[column.Building]
+		if !ok {
+			continue
+		}
+		buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.smoke.u." + column.Key, Size: drawSize,
+			Usage: gpu.UsageUniform | gpu.UsageCopyDst,
+			Data:  encodeDraw(nil, smokeModel(column), [4]float32{1, 1, 1, 0}), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+			Label: "tiny-town.render.smoke.u." + column.Key + ".group", Layout: r.drawLayout,
+			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: buf, Size: drawSize}},
+		})
+		if err != nil {
+			return err
+		}
+		p.smokeDraws[column.Key] = &smokeDraw{geo: geometry, buf: buf, group: group, model: smokeModel(column)}
+	}
 	if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
 		return err
 	}
@@ -731,6 +865,7 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	p.flameCount = uint32(len(geo.flamePos) / 3)
 	p.doorCount = uint32(len(geo.doorPos) / 3)
 	p.glowCount = uint32(len(geo.glowPos) / 3)
+	p.shakeCount = uint32(len(geo.shakePos) / 3)
 	r.props = p
 	return nil
 }
@@ -766,6 +901,16 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(1, p.flagColors, 0)
 		pass.SetVertexBuffer(2, p.flagMeta, 0)
 		pass.Draw(p.flagCount, 0)
+	}
+	if p.shakeCount > 0 {
+		pass.SetPipeline(r.shakePipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.shakePos, 0)
+		pass.SetVertexBuffer(1, p.shakeColors, 0)
+		pass.SetVertexBuffer(2, p.shakeMeta, 0)
+		pass.SetVertexBuffer(3, p.shakeCenterBuf, 0)
+		pass.SetVertexBuffer(4, p.shakePhaseBuf, 0)
+		pass.Draw(p.shakeCount, 0)
 	}
 	if p.treeCount > 0 {
 		pass.SetPipeline(r.treePipeline)
@@ -817,6 +962,15 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(1, p.glowColors, 0)
 		pass.Draw(p.glowCount, 0)
 	}
+	// 烟柱（透明不写深度，逐串浓淡）：火光之上、虚影之下
+	for _, smoke := range p.smokeDraws {
+		pass.SetPipeline(r.smokePipeline)
+		pass.SetBindGroup(2, smoke.group)
+		pass.SetVertexBuffer(0, smoke.geo.pos, 0)
+		pass.SetVertexBuffer(1, smoke.geo.colors, 0)
+		pass.SetVertexBuffer(2, smoke.geo.smokeT, 0)
+		pass.Draw(smoke.geo.count, 0)
+	}
 	// 放置虚影压轴（TS renderOrder 2）：半透明预览，浮在一切之上
 	if r.ghostVisible {
 		if ghost := r.ghosts[r.ghostBuilding]; ghost != nil {
@@ -841,10 +995,19 @@ func (p *propsBuffers) close() {
 		p.flagPos, p.flagColors, p.flagMeta,
 		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf,
 		p.doorPos, p.doorColors, p.glowPos, p.glowColors,
+		p.shakePos, p.shakeColors, p.shakeMeta, p.shakeCenterBuf, p.shakePhaseBuf,
 	} {
 		if buf != nil {
 			_ = buf.Close()
 		}
+	}
+	for _, geometry := range p.smokeGeos {
+		_ = geometry.pos.Close()
+		_ = geometry.colors.Close()
+		_ = geometry.smokeT.Close()
+	}
+	for _, smoke := range p.smokeDraws {
+		_ = smoke.buf.Close()
 	}
 }
 

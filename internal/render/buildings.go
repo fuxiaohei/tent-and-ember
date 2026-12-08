@@ -169,9 +169,16 @@ func buildBuildingAssets(index *assets.BuildingsIndex, glbs map[string]*assets.G
 // yaw / flameBase 是逐顶点流：合并批次把几何烘成世界坐标，风摆 / 火焰摇曳沿
 // 局部轴动，shader 靠 yaw 转回世界、火根当呼吸的缩放中心。
 type buildingBatch struct {
-	bodyPos, bodyColors   []float32
-	bodyFlex              []float32 // _FLAGFLEX（帐篷门帘的摆动柔度）
-	bodyYaw               []float32
+	// 成品本体（静态合批）。
+	bodyPos, bodyColors []float32
+	bodyFlex            []float32 // _FLAGFLEX（帐篷门帘的摆动柔度）
+	bodyYaw             []float32
+	// 未建成本体（地基 / 骨架）：一抖一抖，逐顶点带站点原点 / 相位（shakeWGSL）。
+	shakePos, shakeColors []float32
+	shakeFlex             []float32
+	shakeYaw              []float32
+	shakeCenter           []float32
+	shakePhase            []float32
 	shadowPos             []float32
 	doorPos, doorColors   []float32
 	flamePos              []float32
@@ -182,8 +189,17 @@ type buildingBatch struct {
 	flagPos, flagColors   []float32
 	flagFlex              []float32
 	flagYaw               []float32
-	smokePos, smokeColors []float32
-	smokeT                []float32
+	// 烟柱逐串（每串自己的浓淡 uniform，per-draw）。
+	smokeColumns []smokeColumn
+}
+
+// smokeColumn 是一串烟：哪座工地的哪一串（火根锚 + 朝向 + 停 / 放）。
+type smokeColumn struct {
+	Key      string // 站点身份（tileKey）：浓淡运行态按它记
+	Building string
+	At       [3]float64 // 世界锚（火根）
+	Yaw      float64
+	Playing  bool
 }
 
 // buildSiteBatch 把全部工地的几何摆到世界并按通道合并。
@@ -202,8 +218,19 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 		}
 		place := newSiteTransform(center.X, center.Z, yaw)
 
-		place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, geo.body)
-		appendYaw(&batch.bodyYaw, yaw, geo.body)
+		if site.Stage == "finished" {
+			place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, geo.body)
+			appendYaw(&batch.bodyYaw, yaw, geo.body)
+		} else {
+			// 未建成：合进抖动批次（相位按「格子 + 建筑」定值，不同建筑不同步）
+			place.append(&batch.shakePos, &batch.shakeColors, &batch.shakeFlex, geo.body)
+			appendYaw(&batch.shakeYaw, yaw, geo.body)
+			phase := sim.HashUnit(sim.MixSeed(uint32(site.Coord.Col), uint32(site.Coord.Row)), sim.Fnv1a(site.Building)) * 2 * math.Pi
+			for vertex := 0; vertex < len(geo.body.pos)/3; vertex++ {
+				batch.shakeCenter = append(batch.shakeCenter, float32(center.X), 0, float32(center.Z))
+				batch.shakePhase = append(batch.shakePhase, float32(phase))
+			}
+		}
 		place.append(&batch.shadowPos, nil, nil, geo.shadow)
 		place.append(&batch.doorPos, &batch.doorColors, nil, geo.doorGlow)
 		place.append(&batch.glowPos, nil, nil, geo.glow)
@@ -228,10 +255,17 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 			appendYaw(&batch.flameYaw, yaw, geo.flame)
 		}
 		if geo.smoke != nil {
-			off := newSiteTransform(geo.smokeAt[0], geo.smokeAt[2], 0)
-			moved := off.applyPart(geo.smoke)
-			place.append(&batch.smokePos, &batch.smokeColors, nil, &moved)
-			batch.smokeT = append(batch.smokeT, geo.smoke.smokeT...)
+			batch.smokeColumns = append(batch.smokeColumns, smokeColumn{
+				Key:      sim.TileKey(site.Coord),
+				Building: site.Building,
+				At: [3]float64{
+					center.X + rotateX(geo.smokeAt[0], geo.smokeAt[2], yaw),
+					geo.smokeAt[1],
+					center.Z + rotateZ(geo.smokeAt[0], geo.smokeAt[2], yaw),
+				},
+				Yaw:     yaw,
+				Playing: !site.Paused,
+			})
 		}
 		// 旗帜：组内 anchor + yaw（旋转合成 = 站点角 + 旗角，平移 = 旋转后的 anchor）
 		for _, flag := range geo.flags {

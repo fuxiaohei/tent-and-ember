@@ -82,6 +82,8 @@ type Scene struct {
 	// 夜色 0~1 与昼夜火焰色（P4.4-2 先给常量缺省：白天纯白；P4.6 昼夜色调接线）。
 	nightness float64
 	flameTint [3]float64
+	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
+	smokes map[string]*smokeRun
 
 	renderer *sceneRenderer
 	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
@@ -271,7 +273,14 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.treeLayer != nil && s.treeLayer.colors.dirty && s.renderer.props != nil {
 		s.renderer.writeColors(s.dev, s.treeLayer.colors, s.renderer.props.treeColors)
 	}
-	// 放置虚影（P4.4-3）：状态每帧落，几何按建筑缓存
+	// 烟浓淡（P4.4-4）与放置虚影（P4.4-3）：状态每帧落
+	if len(s.smokes) > 0 {
+		levels := make(map[string]float64, len(s.smokes))
+		for key, smoke := range s.smokes {
+			levels[key] = smoke.strength
+		}
+		s.renderer.writeSmokeLevels(s.dev, levels)
+	}
 	s.updateGhost()
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
 	view := s.rig.view()
@@ -301,11 +310,13 @@ func (s *Scene) rebuildProps() {
 	geo := &propsGeometry{}
 	var treeItems []sim.TreePlacement
 	var rocks []sim.RockPlacement
+	var bodyBatch *buildingBatch
 	if s.props != nil {
 		treeItems, rocks = s.props.Trees, s.props.Rocks
 	}
 	if s.buildings != nil {
-		bodyBatch, yardTrees, err := s.buildings.buildSiteBatch(s.sites)
+		built, yardTrees, err := s.buildings.buildSiteBatch(s.sites)
+		bodyBatch = built
 		if err != nil {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
 		} else {
@@ -322,6 +333,11 @@ func (s *Scene) rebuildProps() {
 			geo.flameBase, geo.flameYaw = bodyBatch.flameBase, bodyBatch.flameYaw
 			geo.doorPos, geo.doorColors = bodyBatch.doorPos, bodyBatch.doorColors
 			geo.glowPos, geo.glowColors4 = bodyBatch.glowPos, bodyBatch.glowColors4
+			// P4.4-4：未建成本体进抖动批（站点原点 / 相位逐顶点），烟柱逐串
+			geo.shakePos, geo.shakeColors = bodyBatch.shakePos, bodyBatch.shakeColors
+			geo.shakeFlex, geo.shakeYaw = bodyBatch.shakeFlex, bodyBatch.shakeYaw
+			geo.shakeCenter, geo.shakePhase = bodyBatch.shakeCenter, bodyBatch.shakePhase
+			geo.smokeColumns = bodyBatch.smokeColumns
 			// 院内装饰树并进树批次（世界坐标已摆好）
 			treeItems = append(treeItems, yardTrees...)
 		}
@@ -345,8 +361,45 @@ func (s *Scene) rebuildProps() {
 	roadBatch := buildRoadBatch(s.roads, s.yardTiles(), s.seed)
 	geo.roadPos = roadBatch.Positions
 	geo.roadColors = staticColorPair(roadBatch.Colors)
+	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
+	if bodyBatch != nil && len(bodyBatch.smokeColumns) > 0 {
+		geo.smokeParts = map[string]*buildingPart{}
+		smokes := make(map[string]*smokeRun, len(bodyBatch.smokeColumns))
+		for _, column := range bodyBatch.smokeColumns {
+			geo.smokeParts[column.Building] = s.buildings.stages[column.Building]["finished"].smoke
+			strength := 1.0
+			if prev, ok := s.smokes[column.Key]; ok {
+				strength = prev.strength
+			}
+			smokes[column.Key] = &smokeRun{
+				model: smokeModel(column), strength: strength, playing: column.Playing,
+			}
+		}
+		s.smokes = smokes
+	} else {
+		s.smokes = nil
+	}
 	if err := s.renderer.setProps(s.dev, geo); err != nil {
 		log.Printf("tiny-town/render: 物件层上传失败：%v", err)
+	}
+}
+
+// smokeRun 是一串烟的运行态（TS MountedSmoke + stepSmoke）：浓淡每帧爬一档
+// （播放朝 1、停止朝 0，现实秒 2/s，暂停时也淡得完）。
+type smokeRun struct {
+	model    [16]float32
+	strength float64
+	playing  bool
+}
+
+func (s *Scene) stepSmokes(realSeconds float64) {
+	dt := math.Min(math.Max(realSeconds, 0), 0.25)
+	for _, smoke := range s.smokes {
+		if smoke.playing {
+			smoke.strength = math.Min(1, smoke.strength+dt*2)
+		} else {
+			smoke.strength = math.Max(0, smoke.strength-dt*2)
+		}
 	}
 }
 
@@ -546,6 +599,7 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if s.fade != nil {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
 	}
+	s.stepSmokes(realSeconds) // 烟的浓淡爬档（停 / 放按现实秒，4× 不加速）
 }
 
 // AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。

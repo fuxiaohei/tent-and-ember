@@ -407,6 +407,14 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 		t.Errorf("火光通道缺块：旗 %d 火苗 %d 光池 %d 门光 %d",
 			p.flagCount, p.flameCount, p.glowCount, p.doorCount)
 	}
+	// P4.4-4：未建成本体（地基 / 骨架）进抖动批、烟柱逐串成形（smokehouse）
+	if p.shakeCount == 0 {
+		t.Error("抖动批次是空的（地基 / 骨架应该都在里面）")
+	}
+	if len(p.smokeDraws) == 0 {
+		t.Error("没有烟柱（smokehouse 的烟没挂上）")
+	}
+	t.Logf("P4.4-4：抖动批 %d 顶点、烟柱 %d 串", p.shakeCount, len(p.smokeDraws))
 
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {
