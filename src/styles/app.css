@@ -2175,7 +2175,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 300px;
+  width: 320px;
   padding: 14px;
 }
 
@@ -2207,6 +2207,7 @@ button.home_villager-link:focus-visible {
   align-items: center;
   gap: 8px;
   height: 32px;
+  margin: 0 -8px;
   padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -2279,6 +2280,7 @@ button.home_villager-link:focus-visible {
 .home_town-festival-head {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
   font-size: 15px;
 }
@@ -2292,7 +2294,7 @@ button.home_villager-link:focus-visible {
   font-size: 15px;
   color: #3f3f46;
   cursor: pointer;
-  align-self: flex-start;
+  align-self: stretch;
 }
 
 .home_town-festival-choice:disabled {
@@ -2300,11 +2302,79 @@ button.home_villager-link:focus-visible {
   cursor: default;
 }
 
-/* 缺额：红字差额，和建造异常同一色 */
-.home_town-festival-short {
+/* 缺额：红字，和建造异常同一色 */
+.home_town-cost-short {
   color: #b91c1c;
-  font-size: 15px;
   font-weight: 600;
+}
+
+/* 消耗行的名字：图标 + 文案 */
+.home_town-consumption-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 过冬列表头下的年景标：图标 + 名，跟着预估走；整块跟数值一样居中 */
+.home_town-consumption-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.home_town-col-omen {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #71717a;
+}
+
+/* 年景徽章：整条面板的当季读数，居中放在两节之间 */
+.home_town-omen {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #e4e4e7;
+  border-radius: 999px;
+  background: #f4f4f5;
+  font-size: 15px;
+  color: #52525b;
+}
+
+.home_town-omen-active {
+  border-color: #d97706;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* 花费 / 缺额片行：行首词 + 一排图标数字片 */
+.home_town-cost {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 15px;
+  color: #52525b;
+}
+
+.home_town-cost-label {
+  min-width: 2.6em;
+  color: #a1a1aa;
+}
+
+.home_town-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  background: #fafafa;
+  font-variant-numeric: tabular-nums;
 }
 
 /* 赶集日：卖单已加价的提示标 */
@@ -2326,7 +2396,7 @@ button.home_villager-link:focus-visible {
 .home_town-consumption-head,
 .home_town-consumption-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 48px 88px;
+  grid-template-columns: minmax(0, 1fr) 64px 104px;
   align-items: center;
   gap: 8px;
   font-size: 15px;
@@ -2334,7 +2404,7 @@ button.home_villager-link:focus-visible {
 
 .home_town-consumption-head {
   color: #a1a1aa;
-  text-align: right;
+  text-align: center;
 }
 
 .home_town-consumption-head > span:first-child {
@@ -2346,7 +2416,7 @@ button.home_villager-link:focus-visible {
 }
 
 .home_town-consumption-value {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 

@@ -301,6 +301,9 @@ export const en = {
     /** 确认按钮的两个状态 */
     confirm: 'Confirm',
     confirmed: 'Confirmed',
+    /** 花费 / 缺额片行的行首词 */
+    costLabel: 'Grand',
+    shortLabel: 'Missing',
     /** 资源不够：按钮灰掉，下面红字差额；`list` 是缺额串 */
     short: (list: string) => `Missing: ${list}`,
     /** 赶集日的加价标 */
@@ -326,8 +329,6 @@ export const en = {
     /** 预告里的季节称呼 */
     thisYear: (season: string) => `This ${season}`,
     nextYear: (season: string) => `Next ${season}`,
-    /** 冬列标注 / 预告后半句：`label` 是 thisYear / nextYear 的结果 */
-    forecast: (label: string, name: string) => `${label}: ${name}`,
     /** 第 1 年开局补报今年年景 */
     opening: (name: string) => `This year's omen: ${name}`,
     /** Town 面板小字：`active` = 年景正在这一季生效 */

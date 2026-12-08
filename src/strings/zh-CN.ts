@@ -210,6 +210,9 @@ export const zhCN = {
     /** 确认按钮的两个状态 */
     confirm: '确认',
     confirmed: '已确认',
+    /** 花费 / 缺额片行的行首词 */
+    costLabel: '盛办',
+    shortLabel: '缺',
     /** 资源不够：按钮灰掉，下面红字差额；`list` 是缺额串 */
     short: (list: string) => `缺 ${list}`,
     market: '赶集 ×1.5',
@@ -231,8 +234,6 @@ export const zhCN = {
     /** 预告里的季节称呼：春/夏/秋/冬 配「天」 */
     thisYear: (season) => `今年${season}天`,
     nextYear: (season) => `明年${season}天`,
-    /** 冬列标注 / 预告后半句 */
-    forecast: (label, name) => `${label}：${name}`,
     /** 第 1 年开局补报今年年景 */
     opening: (name) => `今年年景：${name}`,
     /** Town 面板小字 */

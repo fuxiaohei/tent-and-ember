@@ -12,10 +12,11 @@ import {
 } from '@src/game/core/balance'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { calendarAt } from '@src/game/core/gameTime'
-import { formatResource, type ResourceStock } from '@src/game/core/resources'
+import { formatResource, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
 import type { FestivalView, OmenView } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
+import { OmenIcon } from '@src/ui/omenIcon'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconCheck, IconTent } from '@src/ui/icons'
 
@@ -45,6 +46,12 @@ export interface TownDockProps {
 
 /** 消耗表的三行：口粮读 `meals`，木石同名 */
 const CONSUMPTION_ROWS = ['food', 'wood', 'stone'] as const
+
+/** 花费 / 缺额的一片：图标 + 数字 */
+interface CostChip {
+  readonly kind: ResourceKind
+  readonly amount: number
+}
 
 export function TownDock(props: TownDockProps) {
   // 面板开着时：Esc 收起（与 Trade Dock 同一套）
@@ -81,7 +88,7 @@ export function TownDock(props: TownDockProps) {
     fuel: Math.max(0, costOf().fuel - props.stock.wood),
     coins: Math.max(0, costOf().coins - props.stock.coin),
   })
-  /** 「食物 ×8、木头 ×4、金币 10」这样的串：0 的项不列 */
+  /** 「食物 ×8、木头 ×4、金币 10」这样的串（读屏用）：0 的项不列 */
   const listText = (values: { food: number; fuel: number; coins: number }): string =>
     [
       values.food > 0 ? `${strings.resources.name.food} ×${values.food}` : null,
@@ -90,6 +97,15 @@ export function TownDock(props: TownDockProps) {
     ]
       .filter((entry) => entry !== null)
       .join('、')
+  /** 花费 / 缺额的图标数字片：0 的项不列 */
+  const chipsOf = (values: { food: number; fuel: number; coins: number }): readonly CostChip[] =>
+    (
+      [
+        { kind: 'food', amount: values.food },
+        { kind: 'wood', amount: values.fuel },
+        { kind: 'coin', amount: values.coins },
+      ] as const
+    ).filter((chip) => chip.amount > 0)
   const affordable = (): boolean =>
     lackOf().food === 0 && lackOf().fuel === 0 && lackOf().coins === 0
 
@@ -151,14 +167,12 @@ export function TownDock(props: TownDockProps) {
               <div class="home_town-consumption-head" role="row">
                 <span role="columnheader">{strings.town.consumption.label}</span>
                 <span role="columnheader">{strings.town.consumption.day}</span>
-                <span role="columnheader">
+                <span role="columnheader" class="home_town-consumption-col">
                   {strings.town.consumption.winter(props.town.winterDays)}
                   <Show when={props.omen.season === 'winter'}>
-                    <span class="home_town-hint">
-                      {strings.omen.forecast(
-                        strings.omen.thisYear(strings.season.name.winter),
-                        strings.omen.name[props.omen.id],
-                      )}
+                    <span class="home_town-col-omen">
+                      <OmenIcon id={props.omen.id} size={14} />
+                      {strings.omen.name[props.omen.id]}
                     </span>
                   </Show>
                 </span>
@@ -166,7 +180,10 @@ export function TownDock(props: TownDockProps) {
               <For each={CONSUMPTION_ROWS}>
                 {(row) => (
                   <div class="home_town-consumption-row" role="row">
-                    <span role="rowheader">{strings.town.consumption.row[row]}</span>
+                    <span role="rowheader" class="home_town-consumption-kind">
+                      <ResourceIcon kind={row} size={16} />
+                      {strings.town.consumption.row[row]}
+                    </span>
                     <span class="home_town-consumption-value" role="cell">
                       {formatResource(amountOf(row, 'daily'))}
                     </span>
@@ -177,7 +194,11 @@ export function TownDock(props: TownDockProps) {
                 )}
               </For>
             </div>
-            <span class="home_town-hint">
+            <span
+              class="home_town-omen"
+              classList={{ 'home_town-omen-active': props.omen.active }}
+            >
+              <OmenIcon id={props.omen.id} size={16} />
               {strings.omen.townLine(
                 strings.omen.name[props.omen.id],
                 strings.season.name[props.omen.season],
@@ -196,7 +217,23 @@ export function TownDock(props: TownDockProps) {
                     )}
                   </span>
                 </div>
-                <span class="home_town-hint">{strings.festival.cost(listText(costOf()))}</span>
+                <div
+                  class="home_town-cost"
+                  role="group"
+                  aria-label={strings.festival.cost(listText(costOf()))}
+                >
+                  <span class="home_town-cost-label" aria-hidden="true">
+                    {strings.festival.costLabel}
+                  </span>
+                  <For each={chipsOf(costOf())}>
+                    {(chip) => (
+                      <span class="home_town-chip" aria-hidden="true">
+                        <ResourceIcon kind={chip.kind} size={15} />
+                        {formatResource(chip.amount)}
+                      </span>
+                    )}
+                  </For>
+                </div>
                 <Show
                   when={!props.festival.confirmed}
                   fallback={
@@ -215,9 +252,23 @@ export function TownDock(props: TownDockProps) {
                       {strings.festival.confirm}
                     </button>
                     <Show when={!affordable()}>
-                      <span class="home_town-festival-short">
-                        {strings.festival.short(listText(lackOf()))}
-                      </span>
+                      <div
+                        class="home_town-cost"
+                        role="group"
+                        aria-label={strings.festival.short(listText(lackOf()))}
+                      >
+                        <span class="home_town-cost-label home_town-cost-short" aria-hidden="true">
+                          {strings.festival.shortLabel}
+                        </span>
+                        <For each={chipsOf(lackOf())}>
+                          {(chip) => (
+                            <span class="home_town-chip home_town-cost-short" aria-hidden="true">
+                              <ResourceIcon kind={chip.kind} size={15} />
+                              {formatResource(chip.amount)}
+                            </span>
+                          )}
+                        </For>
+                      </div>
                     </Show>
                   </Show>
                 </Show>
