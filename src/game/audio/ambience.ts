@@ -14,8 +14,8 @@ import type { Weather } from '@src/game/core/weather'
 /** 层增益淡入淡出时长：与天气过渡同款 */
 export const AMBIENCE_FADE_SECONDS = 1.6
 
-/** 环境音总增益：低于配乐（engine 的 MUSIC_GAIN） */
-export const AMBIENCE_GAIN = 0.2
+/** 环境音总增益：明显低于配乐（engine 的 MUSIC_GAIN），不跟 bgm 抢 */
+export const AMBIENCE_GAIN = 0.12
 
 export interface AmbienceLevels {
   readonly birds: number
@@ -153,7 +153,7 @@ export function createAmbience(ctx: BaseAudioContext, out: GainNode): Ambience {
     osc.frequency.setValueAtTime(2400 + rng() * 600, when)
     osc.frequency.exponentialRampToValueAtTime(3400 + rng() * 700, when + 0.06)
     gain.gain.setValueAtTime(0, when)
-    gain.gain.linearRampToValueAtTime(0.5, when + 0.012)
+    gain.gain.linearRampToValueAtTime(0.38, when + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.001, when + 0.11)
     osc.connect(gain)
     gain.connect(layers.birds)
@@ -172,15 +172,15 @@ export function createAmbience(ctx: BaseAudioContext, out: GainNode): Ambience {
     for (let index = 0; index < count; index++) chirpAt(start + index * BIRD_CHIRP_GAP)
   }
 
-  /** 一声虫唧：短方波 */
+  /** 一声虫唧：短三角波，音调压低不刺耳 */
   const insectChirp = (): void => {
     const when = ctx.currentTime + 0.02
     const osc = ctx.createOscillator()
-    osc.type = 'square'
+    osc.type = 'triangle'
     const gain = ctx.createGain()
-    osc.frequency.setValueAtTime(4600 + rng() * 500, when)
+    osc.frequency.setValueAtTime(3300 + rng() * 300, when)
     gain.gain.setValueAtTime(0, when)
-    gain.gain.linearRampToValueAtTime(0.22, when + 0.008)
+    gain.gain.linearRampToValueAtTime(0.15, when + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.001, when + 0.07)
     osc.connect(gain)
     gain.connect(layers.insects)
