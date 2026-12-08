@@ -47,6 +47,9 @@ type villagerWalker struct {
 	pace                float64
 	rng                 func() float64 // 逐人随机（外观种子驱动，回放一致）
 	phase               float64        // 摆姿相位（逐人错开）
+	jobAction           string         // 固定动作（干活人：站桩做动作不溜达）
+	tool                string         // 手里的家伙（动作名 → villager-tool.<动作>.glb）
+	cart                bool           // 推着车（车挂根骨，+z 朝前）
 }
 
 // newVillagerWalker 造一个村民的运行态：站位圈槽位落脚、错峰出门。
@@ -117,6 +120,9 @@ func (w *villagerWalker) idleFor() float64 {
 
 // step 推进一个场景秒：出门 / 歇脚 / 走路。spots 是住址的空位圈（家边溜达目标）。
 func (w *villagerWalker) step(dt float64, spots []sim.TileCoord) {
+	if w.jobAction != "" {
+		return // 干活人站桩做动作，不溜达
+	}
 	switch w.mode {
 	case walkerHidden:
 		w.timer -= dt
@@ -153,6 +159,9 @@ func (w *villagerWalker) step(dt float64, spots []sim.TileCoord) {
 
 // action 当下动作（walk / idle）。
 func (w *villagerWalker) action() string {
+	if w.jobAction != "" {
+		return w.jobAction // 固定动作（干活人）
+	}
 	if w.mode == walkerWalk {
 		return "walk"
 	}

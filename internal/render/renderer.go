@@ -116,6 +116,10 @@ type sceneRenderer struct {
 	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
 	props *propsBuffers
 
+	// frameDraws / frameTris 是本帧 draw call 与三角形数（每帧清零，帧统计日志读）。
+	frameDraws int
+	frameTris  uint64
+
 	// targetFormat 是中间目标的实际格式（日志用：不支持 half-float 的设备会退回 8 位线性）。
 	targetFormat gpu.TextureFormat
 	msaa         bool
@@ -467,6 +471,7 @@ func (r *sceneRenderer) setLineView(dev *gpu.Device, colors lineColors, forward 
 
 // draw 画一帧：中间目标里画地面 / 湖面 / 线，整屏编码到画布（画布先透明清屏）。
 func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animState) error {
+	r.frameDraws, r.frameTris = 0, 0 // 帧统计每帧清零
 	width, height := frame.Size()
 	if width <= 0 || height <= 0 {
 		return nil
@@ -515,7 +520,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	pass.SetBindGroup(2, r.whiteDrawGroup)
 	pass.SetVertexBuffer(0, r.groundPos, 0)
 	pass.SetVertexBuffer(1, r.groundColors, 0)
-	pass.Draw(r.groundCount, 0)
+	r.drawCounted(pass, r.groundCount, 0)
 
 	if r.lakeCount > 0 {
 		pass.SetPipeline(r.lakePipeline)
@@ -523,20 +528,20 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		pass.SetVertexBuffer(0, r.lakePos, 0)
 		pass.SetVertexBuffer(1, r.lakeColors, 0)
 		pass.SetVertexBuffer(2, r.lakeAttrs, 0)
-		pass.Draw(r.lakeCount, 0)
+		r.drawCounted(pass, r.lakeCount, 0)
 	}
 
 	if r.lineInnerCount > 0 && r.lineInner != nil {
 		pass.SetPipeline(r.linePipeline)
 		pass.SetBindGroup(2, r.lineInnerGroup)
 		pass.SetVertexBuffer(0, r.lineInner, 0)
-		pass.Draw(r.lineInnerCount, 0)
+		r.drawCounted(pass, r.lineInnerCount, 0)
 	}
 	if r.lineBoundaryCount > 0 && r.lineBoundary != nil {
 		pass.SetPipeline(r.linePipeline)
 		pass.SetBindGroup(2, r.lineBoundaryGroup)
 		pass.SetVertexBuffer(0, r.lineBoundary, 0)
-		pass.Draw(r.lineBoundaryCount, 0)
+		r.drawCounted(pass, r.lineBoundaryCount, 0)
 	}
 	if r.props != nil {
 		r.drawProps(pass, r.props)
@@ -749,6 +754,13 @@ const villagerUniformSize = 12*64 + 16
 
 // villagerBatchLogged 村民批形状日志的一次性开关（低频日志原则）。
 var villagerBatchLogged bool
+
+// drawCounted 记一笔 draw call 与三角形数再画（每秒帧统计日志用）。
+func (r *sceneRenderer) drawCounted(pass *gpu.RenderPass, count, first uint32) {
+	r.frameDraws++
+	r.frameTris += uint64(count) / 3
+	pass.Draw(count, first)
+}
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
 func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
@@ -994,14 +1006,14 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetBindGroup(2, r.whiteDrawGroup)
 		pass.SetVertexBuffer(0, p.roadPos, 0)
 		pass.SetVertexBuffer(1, p.roadColors, 0)
-		pass.Draw(p.roadCount, 0)
+		r.drawCounted(pass, p.roadCount, 0)
 	}
 	if p.rockCount > 0 {
 		pass.SetPipeline(r.groundPipeline)
 		pass.SetBindGroup(2, r.whiteDrawGroup)
 		pass.SetVertexBuffer(0, p.rockPos, 0)
 		pass.SetVertexBuffer(1, p.rockColors, 0)
-		pass.Draw(p.rockCount, 0)
+		r.drawCounted(pass, p.rockCount, 0)
 	}
 	for _, v := range p.villagerDraws {
 		if v.bodyCount > 0 {
@@ -1010,7 +1022,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 			pass.SetVertexBuffer(0, p.villagerPos, 0)
 			pass.SetVertexBuffer(1, p.villagerColors, 0)
 			pass.SetVertexBuffer(2, p.villagerBone, 0)
-			pass.Draw(v.bodyCount, v.bodyFirst)
+			r.drawCounted(pass, v.bodyCount, v.bodyFirst)
 		}
 		if v.shadowCount > 0 {
 			// 贴地影：同一组骨矩阵（bone 11 = 根），与建筑影同款着色
@@ -1019,7 +1031,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 			pass.SetVertexBuffer(0, p.villagerPos, 0)
 			pass.SetVertexBuffer(1, p.villagerColors, 0)
 			pass.SetVertexBuffer(2, p.villagerBone, 0)
-			pass.Draw(v.shadowCount, v.shadowFirst)
+			r.drawCounted(pass, v.shadowCount, v.shadowFirst)
 		}
 	}
 	if p.bodyCount > 0 {
@@ -1028,7 +1040,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.bodyPos, 0)
 		pass.SetVertexBuffer(1, p.bodyColors, 0)
 		pass.SetVertexBuffer(2, p.bodyMeta, 0)
-		pass.Draw(p.bodyCount, 0)
+		r.drawCounted(pass, p.bodyCount, 0)
 	}
 	if p.flagCount > 0 {
 		pass.SetPipeline(r.flagPipeline)
@@ -1036,7 +1048,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.flagPos, 0)
 		pass.SetVertexBuffer(1, p.flagColors, 0)
 		pass.SetVertexBuffer(2, p.flagMeta, 0)
-		pass.Draw(p.flagCount, 0)
+		r.drawCounted(pass, p.flagCount, 0)
 	}
 	if p.shakeCount > 0 {
 		pass.SetPipeline(r.shakePipeline)
@@ -1046,7 +1058,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(2, p.shakeMeta, 0)
 		pass.SetVertexBuffer(3, p.shakeCenterBuf, 0)
 		pass.SetVertexBuffer(4, p.shakePhaseBuf, 0)
-		pass.Draw(p.shakeCount, 0)
+		r.drawCounted(pass, p.shakeCount, 0)
 	}
 	if p.treeCount > 0 {
 		pass.SetPipeline(r.treePipeline)
@@ -1054,25 +1066,25 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.treePos, 0)
 		pass.SetVertexBuffer(1, p.treeColors, 0)
 		pass.SetVertexBuffer(2, p.treeSway, 0)
-		pass.Draw(p.treeCount, 0)
+		r.drawCounted(pass, p.treeCount, 0)
 	}
 	if p.treeShadowCount > 0 {
 		pass.SetPipeline(r.shadowPipeline)
 		pass.SetBindGroup(2, p.treeShadowGroup)
 		pass.SetVertexBuffer(0, p.treeShadowBuf, 0)
-		pass.Draw(p.treeShadowCount, 0)
+		r.drawCounted(pass, p.treeShadowCount, 0)
 	}
 	if p.rockShadowCount > 0 {
 		pass.SetPipeline(r.shadowPipeline)
 		pass.SetBindGroup(2, p.rockShadowGroup)
 		pass.SetVertexBuffer(0, p.rockShadowBuf, 0)
-		pass.Draw(p.rockShadowCount, 0)
+		r.drawCounted(pass, p.rockShadowCount, 0)
 	}
 	if p.bodyShadowCount > 0 {
 		pass.SetPipeline(r.shadowPipeline)
 		pass.SetBindGroup(2, p.bodyShadowGroup)
 		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
-		pass.Draw(p.bodyShadowCount, 0)
+		r.drawCounted(pass, p.bodyShadowCount, 0)
 	}
 	// 火光三件套（透明不写深度）：火苗在下、加色的光池与门光叠在上
 	if p.flameCount > 0 {
@@ -1082,21 +1094,21 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(1, p.flameMeta, 0)
 		pass.SetVertexBuffer(2, p.flameBaseBuf, 0)
 		pass.SetVertexBuffer(3, p.flameYawBuf, 0)
-		pass.Draw(p.flameCount, 0)
+		r.drawCounted(pass, p.flameCount, 0)
 	}
 	if p.doorCount > 0 {
 		pass.SetPipeline(r.doorPipeline)
 		pass.SetBindGroup(2, r.fireDrawGroup)
 		pass.SetVertexBuffer(0, p.doorPos, 0)
 		pass.SetVertexBuffer(1, p.doorColors, 0)
-		pass.Draw(p.doorCount, 0)
+		r.drawCounted(pass, p.doorCount, 0)
 	}
 	if p.glowCount > 0 {
 		pass.SetPipeline(r.poolPipeline)
 		pass.SetBindGroup(2, r.fireDrawGroup)
 		pass.SetVertexBuffer(0, p.glowPos, 0)
 		pass.SetVertexBuffer(1, p.glowColors, 0)
-		pass.Draw(p.glowCount, 0)
+		r.drawCounted(pass, p.glowCount, 0)
 	}
 	// 烟柱（透明不写深度，逐串浓淡）：火光之上、虚影之下
 	for _, smoke := range p.smokeDraws {
@@ -1105,7 +1117,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, smoke.geo.pos, 0)
 		pass.SetVertexBuffer(1, smoke.geo.colors, 0)
 		pass.SetVertexBuffer(2, smoke.geo.smokeT, 0)
-		pass.Draw(smoke.geo.count, 0)
+		r.drawCounted(pass, smoke.geo.count, 0)
 	}
 	// 放置虚影压轴（TS renderOrder 2）：半透明预览，浮在一切之上
 	if r.ghostVisible {
@@ -1114,7 +1126,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 			pass.SetBindGroup(2, r.ghostDrawGroup)
 			pass.SetVertexBuffer(0, ghost.pos, 0)
 			pass.SetVertexBuffer(1, ghost.colors, 0)
-			pass.Draw(ghost.count, 0)
+			r.drawCounted(pass, ghost.count, 0)
 		}
 	}
 }

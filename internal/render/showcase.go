@@ -21,11 +21,19 @@ const showcaseOn = true
 
 // showcaseData 是展示层的摆件数据。
 type showcaseData struct {
-	sites     []game.SiteOnIsland
-	roads     []sim.RoadLink
-	ghostMode *game.BuildMode
-	ghostTile sim.TileCoord
-	villagers []sim.Villager // 装饰村民（家在展示区，绕家闲逛）
+	sites        []game.SiteOnIsland
+	roads        []sim.RoadLink
+	ghostMode    *game.BuildMode
+	ghostTile    sim.TileCoord
+	villagers    []sim.Villager         // 装饰村民（家在展示区，绕家闲逛 / 干活）
+	villagerJobs map[uint32]showcaseJob // 种子 → 固定动作 + 家伙（干活人）
+}
+
+// showcaseJob 一个装饰村民的活计：固定动作（站桩做）+ 手里的家伙。
+type showcaseJob struct {
+	action string
+	tool   string
+	cart   bool
 }
 
 // showcaseBuildings 是摆件的建筑名单：火光 / 烟 / 旗齐全的排前面（地图中心圈），
@@ -179,25 +187,75 @@ func buildShowcase(s *Scene) *showcaseData {
 			CanPlace: func(sim.TileCoord) bool { return true },
 		}
 	}
-	// 装饰村民（P4.5-2）：聚在展示区中心的连片空地上、一站一格（好数人数）。
-	// 取 BFS 骨架里紧挨着的 10 块干净格，不再互相让位——人要站在一起看得清。
-	villagerHomes := make([]sim.TileCoord, 0, 10)
+	// 装饰村民（P4.5-2）：动作广场——找一块自己与六邻都干净的空心格当圆心，
+	// 铺一撮连片格（中心 + 六邻 + 二圈），一人一格站在一起（好数人数）；
+	// 每人一个活计（抡镐 / 伐木 / 钓鱼 / 采摘 / 敲打 / 推车 / 走路…），手上家伙配上。
+	villagerJobs := []showcaseJob{
+		{action: "chop", tool: "chop"},
+		{action: "quarry", tool: "quarry"},
+		{action: "fish", tool: "fish"},
+		{action: "harvest", tool: "harvest"},
+		{action: "build", tool: "build"},
+		{action: "cart", cart: true},
+		{action: ""}, // 走路：自己溜达（walk / idle 换着来）
+		{action: ""},
+		{action: "chop", tool: "chop"},
+		{action: "quarry", tool: "quarry"},
+	}
+	plaza, hasPlaza := sim.TileCoord{}, false
 	for _, cell := range order {
-		if len(villagerHomes) >= 10 {
-			break
-		}
-		if used[cell] {
+		if taken(cell) {
 			continue
 		}
-		villagerHomes = append(villagerHomes, cell)
+		clean := true
+		for _, n := range sim.Neighbors(cell.Col, cell.Row) {
+			if used[n] {
+				clean = false
+				break
+			}
+		}
+		if clean {
+			plaza, hasPlaza = cell, true
+			break
+		}
 	}
-	for i, home := range villagerHomes {
+	cluster := make([]sim.TileCoord, 0, 10)
+	if hasPlaza {
+		// 从广场一圈圈往外铺，只避树 / 石（人可以站在建筑旁）；凑满 10 格为止
+		seen := map[sim.TileCoord]bool{plaza: true}
+		frontier := []sim.TileCoord{plaza}
+		cluster = append(cluster, plaza)
+		for len(frontier) > 0 && len(cluster) < 10 {
+			next := frontier[:0:0]
+			for _, cell := range frontier {
+				for _, m := range sim.Neighbors(cell.Col, cell.Row) {
+					if len(cluster) >= 10 || seen[m] {
+						continue
+					}
+					seen[m] = true
+					if occupied[m] || !land[m] {
+						continue
+					}
+					cluster = append(cluster, m)
+					next = append(next, m)
+				}
+			}
+			frontier = next
+		}
+	}
+	out.villagerJobs = map[uint32]showcaseJob{}
+	for i, home := range cluster {
+		if i >= len(villagerJobs) {
+			break
+		}
+		seed := uint32(1000 + i*37)
 		out.villagers = append(out.villagers, sim.Villager{
 			ID:   i % 4,
 			Name: "d",
-			Seed: uint32(1000 + i*37),
+			Seed: seed,
 			Home: home,
 		})
+		out.villagerJobs[seed] = villagerJobs[i]
 	}
 
 	return out

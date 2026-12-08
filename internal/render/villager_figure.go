@@ -53,8 +53,14 @@ type villagerAssets struct {
 	kit     *assets.VillagerIndex
 	pieces  map[string]villagerPieceGLB // 文件名 → 几何
 	shadows map[string][]float32        // 体型 → 影顶点
-	tools   map[string][]float32        // 动作 → 工具顶点（挂 foreArmR）
-	cart    []float32
+	tools   map[string]villagerToolGLB  // 动作 → 工具几何（挂 foreArmR）
+	cart    villagerToolGLB             // 推车（挂根，+z 朝前）
+}
+
+// villagerToolGLB 一件手持工具的解包几何（假光照已烘在 COLOR_0 里）。
+type villagerToolGLB struct {
+	pos   []float32
+	color []float32
 }
 
 // buildVillagerAssets 解包套件 GLB 流（装载器已对账过清单）。
@@ -63,7 +69,7 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 		kit:     kit,
 		pieces:  map[string]villagerPieceGLB{},
 		shadows: map[string][]float32{},
-		tools:   map[string][]float32{},
+		tools:   map[string]villagerToolGLB{},
 	}
 	for _, piece := range kit.Pieces {
 		glb, ok := glbs[piece.File]
@@ -90,20 +96,36 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 		if !ok {
 			return nil, fmt.Errorf("村民工具缺 %s", item.File)
 		}
-		out.tools[action] = firstMesh(glb).Attributes["POSITION"].Values
+		mesh := firstMesh(glb)
+		out.tools[action] = villagerToolGLB{pos: mesh.Attributes["POSITION"].Values, color: mesh.Attributes["COLOR_0"].Values}
 	}
 	if glb, ok := glbs[kit.Cart.File]; ok {
-		out.cart = firstMesh(glb).Attributes["POSITION"].Values
+		mesh, found := partMesh(glb, kit.Cart, "body") // 车影是另一个节点，不能拿错
+		if !found {
+			return nil, fmt.Errorf("推车缺 body 部件")
+		}
+		out.cart = villagerToolGLB{pos: mesh.Attributes["POSITION"].Values, color: mesh.Attributes["COLOR_0"].Values}
 	}
 	return out, nil
 }
 
-// firstMesh 取 GLB 的第一个节点（烘焙约定一节点一图元）。
+// firstMesh 取 GLB 的第一个节点（烘焙约定一节点一图元；多节点记录（如推车的 body+shadow）
+// 必须按部件名取，Go map 遍历序不稳定，撞运气会拿到车影）。
 func firstMesh(glb *assets.GLB) *assets.Mesh {
 	for _, mesh := range glb.Nodes {
 		return mesh
 	}
 	return nil
+}
+
+// partMesh 按部件名取节点（多节点记录必须点名拿）。
+func partMesh(glb *assets.GLB, rec assets.ModelFile, partName string) (*assets.Mesh, bool) {
+	part, ok := rec.Parts[partName]
+	if !ok {
+		return nil, false
+	}
+	mesh, ok := glb.Nodes[part.Node]
+	return mesh, ok
 }
 
 // matches 报告部件选项是否全匹配配方（值可以是允许值数组）。
@@ -211,7 +233,7 @@ func (a *villagerAssets) assemble(seed uint32) (*villagerFigure, error) {
 		}
 		pos := make([]float32, len(pieceGLB.pos))
 		color := make([]float32, len(pieceGLB.pos))
-		for vertex := 0; vertex*3 < len(pieceGLB.slot); vertex++ {
+		for vertex := 0; vertex < len(pieceGLB.slot); vertex++ { // slot 是每顶点 1 个（曾误写 vertex*3 < len(slot)：只拼 1/3 顶点，帽子/补丁全丢）
 			pos[vertex*3] = pieceGLB.pos[vertex*3] * float32(shape.Girth)
 			pos[vertex*3+1] = pieceGLB.pos[vertex*3+1] * float32(shape.Height)
 			pos[vertex*3+2] = pieceGLB.pos[vertex*3+2] * float32(shape.Girth)
@@ -389,6 +411,35 @@ func (a *villagerAssets) buildVillagerAnim(walkers []*villagerWalker) (pos, colo
 			for vertex := 0; vertex < len(part.pos)/3; vertex++ {
 				bone = append(bone, float32(boneIndex))
 			}
+		}
+		rangeOne.bodyCount = uint32(len(pos)/3) - rangeOne.bodyFirst
+		// 手里的家伙（P4.5-2）：工具挂前臂骨（foreArmR），跟手臂抬落；推车挂根（脚下，+z 朝前）
+		appendAtBone := func(pos2, color2 []float32, boneName string) {
+			boneIndex := 0
+			if boneName == "__root" {
+				boneIndex = 11
+			} else {
+				for i, spec := range figure.bones {
+					if spec.name == boneName {
+						boneIndex = i
+						break
+					}
+				}
+			}
+			end := len(pos)
+			pos = append(pos, pos2...)
+			colors = append(colors, color2...)
+			for vertex := end / 3; vertex < len(pos)/3; vertex++ {
+				bone = append(bone, float32(boneIndex))
+			}
+		}
+		if walker.tool != "" {
+			if tool, ok := a.tools[walker.tool]; ok {
+				appendAtBone(tool.pos, tool.color, "foreArmR")
+			}
+		}
+		if walker.cart {
+			appendAtBone(a.cart.pos, a.cart.color, "__root")
 		}
 		rangeOne.bodyCount = uint32(len(pos)/3) - rangeOne.bodyFirst
 		// 贴地影：脚下局部系，挂根（bone 11）；颜色不走顶点（tint 出），补零对齐流长。

@@ -87,10 +87,13 @@ type Scene struct {
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
 	smokes map[string]*smokeRun
 	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
-	villagerAssets  *villagerAssets   // P4.5 村民套件（配方拼装）
-	pipelinesLogged bool              // 管线就绪/错误日志已发（一次性）
-	walkers         []*villagerWalker // P4.5-2 运行态（按 ID 续命）
-	realTime        float64           // 摆姿时钟（现实秒，暂停照常呼吸）
+	villagerAssets       *villagerAssets   // P4.5 村民套件（配方拼装）
+	pipelinesLogged      bool              // 管线就绪/错误日志已发（一次性）
+	villagerRosterLogged bool              // 村民名册日志已发（一次性）
+	walkers              []*villagerWalker // P4.5-2 运行态（按 ID 续命）
+	realTime             float64           // 摆姿时钟（现实秒，暂停照常呼吸）
+	statSince            time.Time         // 帧统计窗口起点（每秒一行）
+	statFrames           int
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -274,6 +277,16 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		if s.frames < 6 {
 			log.Printf("tiny-town/render: 第 %d 帧耗时 %v", s.frames, time.Since(frameStart))
 		}
+		// 每秒一行帧统计（fps / draw call / 三角形）：CPU 高时看这里定性
+		s.statFrames++
+		if now := time.Now(); now.Sub(s.statSince) >= time.Second {
+			draws, tris := 0, uint64(0)
+			if s.renderer != nil {
+				draws, tris = s.renderer.frameDraws, s.renderer.frameTris
+			}
+			log.Printf("tiny-town/render: fps=%.1f draw=%d tris=%d", float64(s.statFrames)/now.Sub(s.statSince).Seconds(), draws, tris)
+			s.statSince, s.statFrames = now, 0
+		}
 	}()
 	if s.renderer != nil && !s.renderer.animBuf.Valid() {
 		log.Printf("tiny-town/render: 渲染资源失效，整套重建（surface 重建后的 owner 清理）")
@@ -455,6 +468,14 @@ func (s *Scene) rebuildProps() {
 		geo.villagerColors = staticColorPair(colors)
 		geo.villagerBone = bones
 		geo.villagerRanges = ranges
+		if !s.villagerRosterLogged {
+			s.villagerRosterLogged = true // 低频日志：人员名册只报一次（住址格 + 世界坐标 + 活计）
+			for _, walker := range s.walkers {
+				log.Printf("tiny-town/render: 村民 #%d 家(%d,%d) 站(%.2f,%.2f) 动作=%q 工具=%q 车=%v",
+					walker.villager.ID, walker.villager.Home.Col, walker.villager.Home.Row,
+					walker.x, walker.z, walker.jobAction, walker.tool, walker.cart)
+			}
+		}
 	}
 	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
 	if bodyBatch != nil && len(bodyBatch.smokeColumns) > 0 {
@@ -700,9 +721,9 @@ func (s *Scene) syncWalkers() {
 	if s.villagerAssets == nil {
 		return
 	}
-	byID := map[int]*villagerWalker{}
+	bySeed := map[uint32]*villagerWalker{} // 身份 = 外貌种子（ID 只是站位圈号，会撞）
 	for _, walker := range s.walkers {
-		byID[walker.villager.ID] = walker
+		bySeed[walker.villager.Seed] = walker
 	}
 	all := s.villagers
 	if s.showcase != nil {
@@ -710,7 +731,7 @@ func (s *Scene) syncWalkers() {
 	}
 	out := make([]*villagerWalker, 0, len(all))
 	for _, villager := range all {
-		if walker, ok := byID[villager.ID]; ok {
+		if walker, ok := bySeed[villager.Seed]; ok {
 			out = append(out, walker)
 			continue
 		}
@@ -719,7 +740,14 @@ func (s *Scene) syncWalkers() {
 			log.Printf("tiny-town/render: 村民 %d 拼装失败：%v", villager.ID, err)
 			continue
 		}
-		out = append(out, newVillagerWalker(villager, figure))
+		walker := newVillagerWalker(villager, figure)
+		// 装饰村民的活计（showcase）：固定动作 + 家伙 + 推车
+		if s.showcase != nil {
+			if job, ok := s.showcase.villagerJobs[villager.Seed]; ok {
+				walker.jobAction, walker.tool, walker.cart = job.action, job.tool, job.cart
+			}
+		}
+		out = append(out, walker)
 	}
 	s.walkers = out
 }
