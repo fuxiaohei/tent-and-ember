@@ -1275,6 +1275,7 @@ export function HomeView(props: HomeViewProps) {
               }}
               onTrade={(request) => driver?.trade(request)}
               onBuy={(request) => driver?.buy(request)}
+              onDeliverOrder={(index) => driver?.deliverOrder(index)}
               onBuyTech={(tech) => driver?.buyTech(tech)}
             />
           </Show>

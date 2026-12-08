@@ -4,6 +4,8 @@ import {
   ORDER_DAYS_MAX,
   ORDER_DAYS_MIN,
   ORDER_PRICE_RATE,
+  ORDER_ITEM_MAX,
+  ORDER_ITEM_MIN,
   TRADE_OFFER_COUNT,
   TRADE_SPECS,
   type TradeSpec,
@@ -12,13 +14,10 @@ import type { BuildSite, PlaceableBuilding } from '@src/game/core/construction'
 import {
   buyOfferOf,
   orderPoolOf,
-  orderSaleOf,
   tradableLotsOf,
   tradeOfferOf,
   tradeOrdersOf,
-  type OrderSaleLine,
   type TradeOffer,
-  type TradeOrder,
 } from '@src/game/core/trade'
 import {
   BASIC_RESOURCE_KINDS,
@@ -130,7 +129,7 @@ describe('商队订单', () => {
     }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'] })
   })
 
-  it('两张组合单：每张两种货、量是整步且在日产 × 8~15 天的带内；同种子同池同结果', () => {
+  it('一张组合单：2~3 项货、量是整步且在日产 × 8~15 天的带内；同种子同池同结果', () => {
     const pool: readonly ResourceKind[] = ['wood', 'stone', 'food', 'fish']
     const orders = tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)
     const items = orders.flatMap((order) => order.items)
@@ -152,15 +151,15 @@ describe('商队订单', () => {
     })
     expect({
       count: orders.length,
-      sizes: orders.map((order) => order.items.length),
+      sizeOk: items.length >= ORDER_ITEM_MIN && items.length <= ORDER_ITEM_MAX,
       distinct: new Set(items.map((item) => item.kind)).size,
       stable: JSON.stringify(orders) === JSON.stringify(tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)),
       bandsOk,
       coinsOk,
     }).toEqual({
-      count: 2,
-      sizes: [2, 2],
-      distinct: 4,
+      count: 1,
+      sizeOk: true,
+      distinct: items.length,
       stable: true,
       bandsOk: true,
       coinsOk: true,
@@ -169,39 +168,9 @@ describe('商队订单', () => {
 
   it('池不足两种不成单', () => {
     expect({
-      three: tradeOrdersOf(['wood', 'stone', 'food'], TRADE_SPECS, 4242, 1).length,
       one: tradeOrdersOf(['wood'], TRADE_SPECS, 4242, 1).length,
       empty: tradeOrdersOf([], TRADE_SPECS, 4242, 1).length,
-    }).toEqual({ three: 1, one: 0, empty: 0 })
-  })
-
-  it('给足整组才交割：篮内按一口价、超出与篮外按当次价；给不足 / 没单全按当次价', () => {
-    const order: TradeOrder = {
-      items: [
-        { kind: 'wood', units: 60 },
-        { kind: 'food', units: 40 },
-      ],
-      coins: 50,
-    }
-    const wood: OrderSaleLine = { kind: 'wood', lots: 3, lot: 20, price: 3 }
-    const food: OrderSaleLine = { kind: 'food', lots: 2, lot: 20, price: 2 }
-    expect({
-      full: orderSaleOf(order, [wood, food]),
-      over: orderSaleOf(order, [
-        { ...wood, lots: 5 },
-        food,
-        { kind: 'fish', lots: 1, lot: 20, price: 4 },
-      ]),
-      under: orderSaleOf(order, [{ ...wood, lots: 2 }, food]),
-      missing: orderSaleOf(order, [wood]),
-      none: orderSaleOf(null, [wood, food]),
-    }).toEqual({
-      full: { coins: 50, filled: true },
-      over: { coins: 60, filled: true },
-      under: { coins: 10, filled: false },
-      missing: { coins: 9, filled: false },
-      none: { coins: 13, filled: false },
-    })
+    }).toEqual({ one: 0, empty: 0 })
   })
 
   it('一口价恒低于买来交单的本钱（买来交单不赚）', () => {

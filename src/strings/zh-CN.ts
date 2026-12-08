@@ -370,14 +370,11 @@ export const zhCN = {
     /** 订单：一组货的一口价收购单，交易下方 / 科技上方的一块 */
     order: {
       label: '订单',
-      /** 一项：`食物 ×100` */
+      /** 一项胶囊：`食物 ×480` */
       item: (name: string, units: number) => `${name} ×${units}`,
-      /** 整张：`我要 食物 ×100 + 木头 ×50` */
-      want: (parts: string) => `我要 ${parts}`,
-      /** 一口价：`一口价 200 金币` */
-      flat: (coins: number) => `一口价 ${coins} 金币`,
-      done: '✓',
-      /** 交割的 toast：`订单成交：食物 ×100 + 木头 ×50 · 经验 +5` */
+      submit: '成交',
+      done: '已成交',
+      /** 交割的 toast：`订单成交：食物 ×480 + 熏鱼 ×70 · 经验 +5` */
       toast: (parts: string, delta: number) =>
         `订单成交：${parts} · 经验 ${signedDelta(delta)}`,
     },

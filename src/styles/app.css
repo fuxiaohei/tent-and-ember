@@ -2441,7 +2441,7 @@ button.home_villager-link:focus-visible {
   padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 /* 卖出 / 买入 各一页：行距与菜单一致 */
@@ -2478,30 +2478,57 @@ button.home_villager-link:focus-visible {
 .home_trade-order {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 1px 6px;
+  gap: 10px;
+  padding: 6px;
   color: #3f3f46;
   font-size: 15px;
 }
 
-.home_trade-order-want {
+/* 每项货一枚胶囊：图标 + 名字 ×数量 */
+.home_trade-order-chips {
+  display: inline-flex;
   flex: 1;
+  align-items: center;
+  gap: 6px;
 }
 
-.home_trade-order-flat {
+.home_trade-order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 12px;
+  border: 1px solid #e4e4e7;
+  border-radius: 999px;
+  background: #fafafa;
+  white-space: nowrap;
+}
+
+.home_trade-order-price {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  width: 136px;
+  min-width: 56px;
   color: #a16207;
   font-variant-numeric: tabular-nums;
 }
 
-.home_trade-order-check {
-  width: 40px;
-  text-align: right;
-  color: #15803d;
+/* 交割钮：一手交货一手给钱；已交割 / 货不够就灰 */
+.home_trade-order-submit {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #3f3f46;
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.home_trade-order-submit:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 /* 行尾这一步要动的量：货量灰、金币金，各带图标 */
@@ -2529,15 +2556,15 @@ button.home_villager-link:focus-visible {
 
 /* 卖单下面的科技区：三张可买卡，等分与建造菜单同宽的一行 */
 .home_trade-tech {
-  margin-top: 4px;
-  padding-top: 8px;
+  margin-top: 2px;
+  padding-top: 4px;
   border-top: 1px solid #e4e4e7;
 }
 
 .home_trade-tech-head {
   display: flex;
   align-items: center;
-  padding: 0 6px 6px;
+  padding: 0 6px 3px;
   color: #3f3f46;
   font-size: 15px;
   font-weight: 600;
@@ -2616,7 +2643,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   color: #3f3f46;
   font-size: 15px;
 }
@@ -2682,7 +2709,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 6px;
+  padding: 4px 6px 2px;
   border-top: 1px solid #e4e4e7;
 }
 

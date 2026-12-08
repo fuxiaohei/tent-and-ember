@@ -260,6 +260,8 @@ export interface GameDriver {
   trade(request: TradeRequest): void
   /** 买入一整单基本货：金币 / 空位在世界里再判一遍，不满足当没点 */
   buy(request: TradeRequest): void
+  /** 交割订单：货不够 / 已交割在世界里再判一遍，不满足当没点 */
+  deliverOrder(index: number): void
   /** 买一项科技：金币不够 / 已买过在世界里再判一遍，不满足当没点 */
   buyTech(tech: TechId): void
   /** 把一座建成的伐木场升级成 timber camp：科技、空位在世界里再判一遍，不满足不动 */
@@ -649,6 +651,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.buy = request
   }
 
+  const deliverOrder = (index: number): void => {
+    world.input.deliverOrder = index
+  }
+
   const buyTech = (tech: TechId): void => {
     world.input.buyTech = tech
   }
@@ -880,6 +886,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     upgradeCamp,
     trade,
     buy,
+    deliverOrder,
     buyTech,
     upgradeLumberCamp,
     setMealChoices,

@@ -478,14 +478,11 @@ export const en = {
     /** 订单：一组货的一口价收购单，交易下方 / 科技上方的一块 */
     order: {
       label: 'Orders',
-      /** 一项：`100 Food` */
+      /** 一项胶囊：`480 Food` */
       item: (name: string, units: number) => `${units} ${name}`,
-      /** 整张：`Want 100 Food + 50 Wood` */
-      want: (parts: string) => `Want ${parts}`,
-      /** 一口价：`Flat 200 coins` */
-      flat: (coins: number) => `Flat ${coins} coins`,
+      submit: 'Deal',
       done: 'Done',
-      /** 交割的 toast：`Order filled: 100 Food + 50 Wood · Experience +5` */
+      /** 交割的 toast：`Order filled: 480 Food + 70 Smoked fish · Experience +5` */
       toast: (parts: string, delta: number) =>
         `Order filled: ${parts} · Experience ${signedDelta(delta)}`,
     },

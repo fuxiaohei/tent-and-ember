@@ -9,7 +9,7 @@ import { ORDER_XP, TRADE_SPECS } from '@src/game/core/balance'
 import { isCampBuilding, storageCapacityOf } from '@src/game/core/construction'
 import { grantExperience } from '@src/game/core/experience'
 import { marketRateAt } from '@src/game/core/gameTime'
-import { buyOfferOf, orderSaleOf, tradeOfferOf, type OrderSaleLine } from '@src/game/core/trade'
+import { buyOfferOf, tradeOfferOf } from '@src/game/core/trade'
 import type { ResourceCost } from '@src/game/core/resources'
 import { spendResources, storageTotal, storeResource } from '@src/game/core/resources'
 import {
@@ -32,11 +32,7 @@ export const tradeResources = System(
       time: readResource(Time),
       grid: readResource(Grid),
       caravan: readResource(Caravan),
-      sites: readResource(Sites),
-      tech: readResource(Tech),
       storage: writeResource(Storage),
-      orders: writeResource(Orders),
-      experience: writeResource(Experience),
       chronicle: writeResource(Chronicle),
     },
     services: { input: service(HostInput) },
@@ -59,29 +55,15 @@ export const tradeResources = System(
       marketRateAt(resources.time.get().seconds, seed),
     )
     const costs: ResourceCost[] = []
-    const lines: OrderSaleLine[] = []
+    let coins = 0
     for (const item of offer) {
       const lots = request.lots[item.kind] ?? 0
       if (!Number.isInteger(lots) || lots < 0) return
       if (lots === 0) continue
       costs.push({ kind: item.kind, amount: lots * item.lot })
-      lines.push({ kind: item.kind, lots, lot: item.lot, price: item.price })
+      coins += lots * item.price
     }
     if (costs.length === 0) return
-    // 订单交割：一次卖出把整组每一项都给足才交割（可同单交多张），篮内按一口价、超出与篮外按当次价；
-    // 给不足就是普通交易，照市价卖
-    const ordersState = resources.orders.get()
-    const done = new Set(ordersState.done)
-    const market = lines.reduce((sum, line) => sum + line.lots * line.price, 0)
-    let coins = market
-    const filled: number[] = []
-    ordersState.orders.forEach((order, index) => {
-      if (done.has(index)) return
-      const sale = orderSaleOf(order, lines)
-      if (!sale.filled) return
-      coins += sale.coins - market
-      filled.push(index)
-    })
     if (costs.length === 0) return
     const store = resources.storage.get()
     const paid = spendResources(
@@ -99,24 +81,66 @@ export const tradeResources = System(
       })),
     })
     const chronicle = resources.chronicle.get()
-    resources.orders.set({ ...ordersState, done: [...ordersState.done, ...filled] })
-    resources.chronicle.set({
-      ...chronicle,
-      trades: chronicle.trades + 1,
-      orders: chronicle.orders + filled.length,
+    resources.chronicle.set({ ...chronicle, trades: chronicle.trades + 1 })
+  },
+)
+
+/**
+ * 交割订单：一次把整组货从仓储扣走、一口价金币当场面清 —— 一手交货一手给钱。
+ * 货不够 / 已交割 / 商队不在场都当没点（按钮本来就是灰的）。
+ */
+export const deliverOrder = System(
+  'Game/DeliverOrder',
+  {
+    resources: {
+      time: readResource(Time),
+      caravan: readResource(Caravan),
+      sites: readResource(Sites),
+      tech: readResource(Tech),
+      storage: writeResource(Storage),
+      orders: writeResource(Orders),
+      experience: writeResource(Experience),
+      chronicle: writeResource(Chronicle),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const index = services.input.deliverOrder
+    services.input.deliverOrder = undefined
+    if (index === undefined) return
+    const trip = resources.caravan.get()
+    if (trip === null) return
+    const visit = caravanVisitAt(resources.time.get().seconds, trip)
+    if (visit === null || (visit.stage !== 'resting' && visit.stage !== 'camped')) return
+    const ordersState = resources.orders.get()
+    const order = ordersState.orders[index]
+    if (order === undefined || ordersState.done.includes(index)) return
+    const store = resources.storage.get()
+    const paid = spendResources(
+      [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+      order.items.map((item) => ({ kind: item.kind, amount: item.units })),
+    )
+    if (paid === null) return
+    const camp = paid[0]!
+    resources.storage.set({
+      ...store,
+      camp: { ...camp, coin: camp.coin + order.coins },
+      warehouses: store.warehouses.map((warehouse, position) => ({
+        ...warehouse,
+        stock: paid[position + 1]!,
+      })),
     })
-    // 交割的各发一笔经验：封顶就丢，toast 随经验变动队列走
-    if (filled.length > 0) {
-      let runtime = resources.experience.get()
-      for (const index of filled) {
-        runtime = grantExperience(runtime, resources.sites.get(), resources.tech.get(), {
-          reason: 'order',
-          amount: ORDER_XP,
-          order: ordersState.orders[index]!.items.map((item) => item.kind),
-        })
-      }
-      resources.experience.set(runtime)
-    }
+    resources.orders.set({ ...ordersState, done: [...ordersState.done, index] })
+    const chronicle = resources.chronicle.get()
+    resources.chronicle.set({ ...chronicle, orders: chronicle.orders + 1 })
+    // 交割送经验：封顶就丢，toast 随经验变动队列走
+    resources.experience.set(
+      grantExperience(resources.experience.get(), resources.sites.get(), resources.tech.get(), {
+        reason: 'order',
+        amount: ORDER_XP,
+        order: order.items.map((item) => item.kind),
+      }),
+    )
   },
 )
 

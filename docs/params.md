@@ -91,7 +91,8 @@
 | `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]}]` |
 | `TRADE_BUY_RATE` | `2` |
 | `TRADE_BUY_MARKUP` | `1` |
-| `ORDER_COUNT` | `2` |
+| `ORDER_ITEM_MIN` | `2` |
+| `ORDER_ITEM_MAX` | `3` |
 | `ORDER_DAYS_MIN` | `8` |
 | `ORDER_DAYS_MAX` | `15` |
 | `ORDER_PRICE_RATE` | `2` |

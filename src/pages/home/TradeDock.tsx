@@ -70,6 +70,7 @@ export interface TradeDockProps {
   readonly onOpen: (open: boolean) => void
   readonly onTrade: (request: TradeRequest) => void
   readonly onBuy: (request: TradeRequest) => void
+  readonly onDeliverOrder: (index: number) => void
   readonly onBuyTech: (tech: TechId) => void
 }
 
@@ -355,27 +356,36 @@ export function TradeDock(props: TradeDockProps) {
                 <span class="home_trade-orders-rule" />
               </div>
               <For each={props.orders}>
-                {(order) => (
+                {(order, index) => (
                   <div class="home_trade-order">
-                    <span class="home_trade-order-want">
-                      {strings.trade.order.want(
-                        order.items
-                          .map((item) =>
-                            strings.trade.order.item(
+                    <span class="home_trade-order-chips">
+                      <For each={order.items}>
+                        {(item) => (
+                          <span class="home_trade-order-chip">
+                            <ResourceIcon kind={item.kind} size={16} />
+                            {strings.trade.order.item(
                               strings.resources.name[item.kind],
                               item.units,
-                            ),
-                          )
-                          .join(' + '),
-                      )}
+                            )}
+                          </span>
+                        )}
+                      </For>
                     </span>
-                    <span class="home_trade-order-flat">
+                    <span class="home_trade-order-price">
                       <IconCoin size={16} />
-                      {strings.trade.order.flat(order.coins)}
+                      {order.coins}
                     </span>
-                    <span class="home_trade-order-check">
-                      <Show when={order.done}>{strings.trade.order.done}</Show>
-                    </span>
+                    <button
+                      type="button"
+                      class="home_trade-order-submit"
+                      disabled={
+                        order.done ||
+                        !order.items.every((item) => props.stock[item.kind] >= item.units)
+                      }
+                      onClick={() => props.onDeliverOrder(index())}
+                    >
+                      {order.done ? strings.trade.order.done : strings.trade.order.submit}
+                    </button>
                   </div>
                 )}
               </For>

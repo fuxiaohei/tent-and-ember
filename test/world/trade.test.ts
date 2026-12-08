@@ -189,26 +189,26 @@ describe('商队订单（世界）', () => {
     expect({
       beforeArrival: beforeArrival.length,
       arrived: arrived.length,
-      sizes: arrived.map((order) => order.items.length),
-      // 仓里有基本货、没建加工坊：只会抽到四种基本货
-      deadFiltered: arrived.every((order) =>
-        order.items.every((item) => item.kind !== 'plank' && item.kind !== 'smoked-fish'),
-      ),
+      sizeOk:
+        arrived[0]!.items.length >= 2 &&
+        arrived[0]!.items.length <= 3 &&
+        arrived[0]!.items.every(
+          (item) => item.kind !== 'plank' && item.kind !== 'smoked-fish',
+        ),
       undone: arrived.every((order) => !order.done),
       cleared: cleared.length,
       nextYear: nextYear.length,
     }).toEqual({
       beforeArrival: 0,
-      arrived: 2,
-      sizes: [2, 2],
-      deadFiltered: true,
+      arrived: 1,
+      sizeOk: true,
       undone: true,
       cleared: 0,
-      nextYear: 2,
+      nextYear: 1,
     })
   })
 
-  it('给足整组一口价交割：给不足照市价；交割发一次经验与镇志、不再重发', () => {
+  it('交割一手交货一手给钱：货从仓储扣（先营地后仓库）、一口价进营地、发一次经验与镇志', () => {
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
     campedAt(world)
     const save = world.save()
@@ -218,7 +218,71 @@ describe('商队订单（世界）', () => {
         ...save,
         storage: {
           ...save.storage,
-          camp: { ...EMPTY_RESOURCES, coin: 100, wood: 200, stone: 50, food: 100, fish: 50 },
+          camp: { ...EMPTY_RESOURCES, coin: 100, wood: 30, food: 100 },
+          warehouses: [{ coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES, wood: 80 } }],
+        },
+        orders: {
+          orders: [
+            {
+              items: [
+                { kind: 'wood', units: 60 },
+                { kind: 'food', units: 40 },
+              ],
+              coins: 50,
+            },
+          ],
+          done: [],
+        },
+      },
+    })
+    const before = restored.view()
+    const marketDay = marketRateAt(before.seconds, before.grid.seed)
+    restored.input.deliverOrder = 0
+    restored.tick()
+    const after = restored.view()
+    const camp = after.stores.find((store) => store.building === 'base-camp')!
+    const warehouse = after.stores.find((store) => store.building === 'warehouse')!
+    const notice = after.experience.notices.find((entry) => entry.reason === 'order')
+    // 已交割的单再点没反应
+    restored.input.deliverOrder = 0
+    restored.tick()
+    const final = restored.view()
+    expect({
+      marketDay,
+      campWood: camp.stock.wood,
+      warehouseWood: warehouse.stock.wood,
+      campFood: camp.stock.food,
+      coins: after.storage.coin - before.storage.coin,
+      done: after.trade.orders[0]!.done,
+      notice: notice === undefined ? null : { delta: notice.delta, order: notice.order },
+      chronicleOrders: restored.save().chronicle?.orders,
+      again: final.storage.coin - after.storage.coin,
+      againNotices: final.experience.notices.filter((entry) => entry.reason === 'order').length,
+    }).toEqual({
+      marketDay: 1.5,
+      campWood: 0,
+      warehouseWood: 50,
+      campFood: 60,
+      coins: 50,
+      done: true,
+      notice: { delta: 5, order: ['wood', 'food'] },
+      chronicleOrders: 1,
+      again: 0,
+      againNotices: 1,
+    })
+  })
+
+  it('货不够整张不交割：金币与货都不动', () => {
+    const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    campedAt(world)
+    const save = world.save()
+    const restored = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp: { ...EMPTY_RESOURCES, coin: 100, wood: 20, food: 100 },
           warehouses: [],
         },
         orders: {
@@ -236,42 +300,15 @@ describe('商队订单（世界）', () => {
       },
     })
     const before = restored.view()
-    const woodRow = before.trade.offer.find((item) => item.kind === 'wood')!
-    const marketDay = marketRateAt(before.seconds, before.grid.seed)
-    // 只给得起一项：普通交易照旧、按当次价
-    restored.input.trade = { lots: { wood: 1 } }
+    restored.input.deliverOrder = 0
     restored.tick()
-    const partial = restored.view()
-    // 整组给足：一口价交割
-    restored.input.trade = { lots: { wood: 3, food: 2 } }
-    restored.tick()
-    const struck = restored.view()
-    const notice = struck.experience.notices.find((entry) => entry.reason === 'order')
-    // 交割过的单不再给一口价
-    restored.input.trade = { lots: { wood: 1 } }
-    restored.tick()
-    const final = restored.view()
+    const after = restored.view()
     expect({
-      marketDay,
-      partialCoins: partial.storage.coin - before.storage.coin,
-      partialDone: partial.trade.orders[0]!.done,
-      strikeCoins: struck.storage.coin - partial.storage.coin,
-      strikeDone: struck.trade.orders[0]!.done,
-      notice: notice === undefined ? null : { delta: notice.delta, order: notice.order },
-      chronicleOrders: restored.save().chronicle?.orders,
-      againCoins: final.storage.coin - struck.storage.coin,
-      againNotices: final.experience.notices.filter((entry) => entry.reason === 'order').length,
-    }).toEqual({
-      marketDay: 1.5,
-      partialCoins: woodRow.price,
-      partialDone: false,
-      strikeCoins: 50,
-      strikeDone: true,
-      notice: { delta: 5, order: ['wood', 'food'] },
-      chronicleOrders: 1,
-      againCoins: woodRow.price,
-      againNotices: 1,
-    })
+      coins: after.storage.coin - before.storage.coin,
+      wood: after.storage.wood,
+      food: after.storage.food,
+      done: after.trade.orders[0]!.done,
+    }).toEqual({ coins: 0, wood: 20, food: 100, done: false })
   })
 
   it('中途存读档交割状态在；旧档没带订单按当时镇况补摇一次', () => {
@@ -309,6 +346,6 @@ describe('商队订单（世界）', () => {
       kept: roundTripped.view().trade.orders.map((order) => order.done),
       patchedCount: patched.view().trade.orders.length,
       patchedDone: patched.view().trade.orders.map((order) => order.done),
-    }).toEqual({ kept: [true], patchedCount: 2, patchedDone: [false, false] })
+    }).toEqual({ kept: [true], patchedCount: 1, patchedDone: [false] })
   })
 })

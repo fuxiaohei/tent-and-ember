@@ -395,10 +395,11 @@ export const TRADE_BUY_RATE = 2
 /** 买入价在倍数之外另加的金币 */
 export const TRADE_BUY_MARKUP = 1
 
-/** 订单每次来访几张 */
-export const ORDER_COUNT = 2
+/** 订单一张，里面 2~3 项货（按种子摇） */
+export const ORDER_ITEM_MIN = 2
+export const ORDER_ITEM_MAX = 3
 
-/** 订单的量按日产估：一单收 8~15 天的产量（天数按种子摇） */
+/** 每项的量按日产估：一项收 8~15 天的产量（天数按种子摇） */
 export const ORDER_DAYS_MIN = 8
 export const ORDER_DAYS_MAX = 15
 
