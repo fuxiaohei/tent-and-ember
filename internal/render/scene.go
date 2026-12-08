@@ -12,6 +12,8 @@ import (
 	"errors"
 	"log"
 	"math"
+	"runtime/debug"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo/core"
@@ -85,7 +87,10 @@ type Scene struct {
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
 	smokes map[string]*smokeRun
 	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
-	villagerAssets *villagerAssets // P4.5 村民套件（配方拼装）
+	villagerAssets  *villagerAssets   // P4.5 村民套件（配方拼装）
+	pipelinesLogged bool              // 管线就绪/错误日志已发（一次性）
+	walkers         []*villagerWalker // P4.5-2 运行态（按 ID 续命）
+	realTime        float64           // 摆姿时钟（现实秒，暂停照常呼吸）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -197,13 +202,14 @@ func (s *Scene) maybeBuild(cx *core.Scope, dev *gpu.Device) {
 		return
 	}
 	s.cx, s.dev = cx, dev
+	buildStart := time.Now()
 	renderer, err := newSceneRenderer(cx, dev, s.geo)
 	if err != nil {
 		log.Printf("tiny-town/render: 渲染器起不来：%v", err)
 		return
 	}
 	s.renderer = renderer
-	log.Printf("tiny-town/render: 中间目标 %v · MSAA4x %v", renderer.targetFormat, renderer.msaa)
+	log.Printf("tiny-town/render: 中间目标 %v · MSAA4x %v · 构建 %v", renderer.targetFormat, renderer.msaa, time.Since(buildStart))
 }
 
 // setRect 是宿主回布局框（点）：相机按它重铺视锥（TS resize）。
@@ -227,6 +233,13 @@ func (s *Scene) camera() *scene3d.Camera { return s.rig.camera }
 
 // draw 画一帧（Host 的 OnFrame 调）：没建好就只透明清屏。
 func (s *Scene) draw(frame *gpu.Frame) {
+	// panic 先落日志（含完整栈）再 re-panic：宿主的故障面板照弹，但日志留档可查。
+	defer func() {
+		if err := recover(); err != nil {
+			log.Printf("tiny-town/render: 帧回调 panic：%v\n%s", err, debug.Stack())
+			panic(err)
+		}
+	}()
 	if s.disposed {
 		return
 	}
@@ -249,6 +262,19 @@ func (s *Scene) draw(frame *gpu.Frame) {
 
 // drawLocked 是 draw 的主体，在 s.cx.Run 下执行（资源归属见 draw 头注）。
 func (s *Scene) drawLocked(frame *gpu.Frame) {
+	frameStart := time.Now()
+	phase := time.Now()
+	phaseLog := func(name string) {
+		if s.frames < 3 {
+			log.Printf("tiny-town/render: 第 %d 帧·%s %v", s.frames, name, time.Since(phase))
+			phase = time.Now()
+		}
+	}
+	defer func() {
+		if s.frames < 6 {
+			log.Printf("tiny-town/render: 第 %d 帧耗时 %v", s.frames, time.Since(frameStart))
+		}
+	}()
 	if s.renderer != nil && !s.renderer.animBuf.Valid() {
 		log.Printf("tiny-town/render: 渲染资源失效，整套重建（surface 重建后的 owner 清理）")
 		s.renderer = nil
@@ -256,6 +282,10 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.renderer == nil && (s.frames == 0 || s.frames-s.buildTried >= 30) {
 		s.buildTried = s.frames
 		s.maybeBuild(s.cx, s.dev)
+	}
+	if s.renderer != nil && !s.pipelinesLogged {
+		s.pipelinesLogged = true
+		s.logPipelineErrors()
 	}
 	if s.renderer == nil {
 		pass := frame.BeginRenderPass(gpu.RenderPassDesc{
@@ -275,11 +305,13 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.lakeFill.colors.dirty {
 		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
 	}
-	// P4.3 物件层批次：树 / 石 / 路 / 影 / 建筑脏了整组重建（几何都是 CPU 烘好的世界坐标）
-	if (s.nature != nil || s.buildings != nil) && (s.propsDirty || s.roadsDirty) {
+	// P4.3 物件层批次：脏了整组重建（几何都是 CPU 烘好的世界坐标）。
+	// 触发不看资产在不在：村民测试不载建筑/树也要重建（nil 部件在 rebuildProps 里各自跳过）。
+	if s.propsDirty || s.roadsDirty {
 		s.rebuildProps()
 		s.propsDirty, s.roadsDirty = false, false
 	}
+	phaseLog("rebuild")
 	// 树的换季色：与地面同款，脏了才重写颜色那一个缓冲
 	if s.treeLayer != nil && s.treeLayer.colors.dirty && s.renderer.props != nil {
 		s.renderer.writeColors(s.dev, s.treeLayer.colors, s.renderer.props.treeColors)
@@ -293,11 +325,21 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		s.renderer.writeSmokeLevels(s.dev, levels)
 	}
 	s.updateGhost()
+	// 村民骨矩阵每帧落（P4.5-2）：走动 / 摆姿都在 CPU 算好写进逐人 uniform
+	if len(s.walkers) > 0 {
+		poses := make([][12][16]float32, len(s.walkers))
+		for i, walker := range s.walkers {
+			poses[i] = walker.boneMatrices(s.realTime)
+		}
+		s.renderer.writeVillagerPoses(s.dev, poses, shadowTint(buildingShadowHex, buildingShadowOpacity))
+	}
+	phaseLog("poses")
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
 	view := s.rig.view()
 	dir := orbitDirection(view.Elevation, view.Azimuth)
 	forward := [3]float32{float32(dir[0]), float32(dir[1]), float32(dir[2])}
 	s.renderer.setLineView(s.dev, s.lineColors, forward, float32(0.5/(pixelsPerUnit*view.Zoom)))
+	phaseLog("draw-pre")
 	err := s.renderer.draw(frame, s.camera(), animState{
 		time:        s.sceneTime,
 		seasonBlend: s.fade.blend,
@@ -311,6 +353,31 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if err != nil {
 		log.Printf("tiny-town/render: 绘制失败：%v", err)
 		return
+	}
+}
+
+// logPipelineErrors 管线是异步编译的：失败会静默拒画（drawnBound 静默跳过），
+// 落日志把编译错误亮出来（一次性）。
+func (s *Scene) logPipelineErrors() {
+	if s.renderer == nil {
+		return
+	}
+	pipes := map[string]*gpu.Pipeline{
+		"villager":        s.renderer.villagerPipeline,
+		"villager.shadow": s.renderer.villagerShadowPipeline,
+	}
+	for name, pipe := range pipes {
+		if pipe == nil {
+			continue
+		}
+		go func(name string, pipe *gpu.Pipeline) {
+			<-pipe.Done()
+			if err := pipe.Err(); err != nil {
+				log.Printf("tiny-town/render: 村民管线 %s 编译失败：%v", name, err)
+			} else {
+				log.Printf("tiny-town/render: 村民管线 %s 就绪", name)
+			}
+		}(name, pipe)
 	}
 }
 
@@ -378,14 +445,16 @@ func (s *Scene) rebuildProps() {
 	roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
 	geo.roadPos = roadBatch.Positions
 	geo.roadColors = staticColorPair(roadBatch.Colors)
-	// 村民（P4.5-1）：站位圈待机姿静态批（行走 / 干活 / 驴车 P4.5-2/3）。
-	// 影与建筑影同款着色，bodyShadowTint 无建筑时也得有值（村民影共用它）。
+	// 村民（P4.5-2）：骨局部几何合并批 + 逐村民骨矩阵（每帧写，走动 / 摆姿都在 shader 外算）。
 	geo.bodyShadowTint = shadowTint(buildingShadowHex, buildingShadowOpacity)
-	if s.villagerAssets != nil && len(s.villagers) > 0 && s.villOut {
-		villagerPos, villagerColors, villagerShadow := s.villagerAssets.buildVillagerBatch(s.villagers)
-		geo.villagerPos = villagerPos
-		geo.villagerColors = staticColorPair(villagerColors)
-		geo.villagerShadow = villagerShadow
+	s.syncWalkers()
+	// 装饰村民不受作息（villOut）挡；进屋的「隐藏」语义归 P4.5-3
+	if s.villagerAssets != nil && len(s.walkers) > 0 {
+		pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
+		geo.villagerPos = pos
+		geo.villagerColors = staticColorPair(colors)
+		geo.villagerBone = bones
+		geo.villagerRanges = ranges
 	}
 	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
 	if bodyBatch != nil && len(bodyBatch.smokeColumns) > 0 {
@@ -622,7 +691,47 @@ func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing,
 		return
 	}
 	s.villagers, s.spots, s.villOut, s.workSites = villagers, spots, out, sites
+	s.syncWalkers()     // 人名单换了就增删（按 ID 续命，状态不重置）
 	s.propsDirty = true // 村民批跟着名单 / 站位重建
+}
+
+// syncWalkers 村民运行态与名单对齐：按 ID 续命（走动 / 歇脚状态不重置），新脸建新状态。
+func (s *Scene) syncWalkers() {
+	if s.villagerAssets == nil {
+		return
+	}
+	byID := map[int]*villagerWalker{}
+	for _, walker := range s.walkers {
+		byID[walker.villager.ID] = walker
+	}
+	all := s.villagers
+	if s.showcase != nil {
+		all = append(append([]sim.Villager(nil), s.villagers...), s.showcase.villagers...) // 驱动层 + 装饰层
+	}
+	out := make([]*villagerWalker, 0, len(all))
+	for _, villager := range all {
+		if walker, ok := byID[villager.ID]; ok {
+			out = append(out, walker)
+			continue
+		}
+		figure, err := s.villagerAssets.assemble(villager.Seed)
+		if err != nil {
+			log.Printf("tiny-town/render: 村民 %d 拼装失败：%v", villager.ID, err)
+			continue
+		}
+		out = append(out, newVillagerWalker(villager, figure))
+	}
+	s.walkers = out
+}
+
+// spotRingOf 住址的空位圈（家边溜达目标）；没有就空表。
+func (s *Scene) spotRingOf(home sim.TileCoord) []sim.TileCoord {
+	for _, ring := range s.spots {
+		if ring.Home.Col == home.Col && ring.Home.Row == home.Row {
+			return ring.Spots
+		}
+	}
+	return nil
 }
 
 // SetBuildMode 进出放置模式：虚影跟着 selected 格画（P4.4-3）；nil = 不在放置。
@@ -644,6 +753,13 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if propsActive && scaledSeconds > 0 {
 		s.sceneTime += scaledSeconds
 	}
+	// 村民走动（P4.5-2）：歇脚 / 出门 / 溜达都按场景秒走（跟倍率）
+	if scaledSeconds > 0 {
+		for _, walker := range s.walkers {
+			walker.step(scaledSeconds, s.spotRingOf(walker.villager.Home))
+		}
+	}
+	s.realTime += realSeconds // 摆姿相位走现实秒：暂停照常呼吸
 	if s.fade != nil {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
 	}

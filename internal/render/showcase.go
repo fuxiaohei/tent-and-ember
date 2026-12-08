@@ -25,6 +25,7 @@ type showcaseData struct {
 	roads     []sim.RoadLink
 	ghostMode *game.BuildMode
 	ghostTile sim.TileCoord
+	villagers []sim.Villager // 装饰村民（家在展示区，绕家闲逛）
 }
 
 // showcaseBuildings 是摆件的建筑名单：火光 / 烟 / 旗齐全的排前面（地图中心圈），
@@ -178,6 +179,27 @@ func buildShowcase(s *Scene) *showcaseData {
 			CanPlace: func(sim.TileCoord) bool { return true },
 		}
 	}
+	// 装饰村民（P4.5-2）：聚在展示区中心的连片空地上、一站一格（好数人数）。
+	// 取 BFS 骨架里紧挨着的 10 块干净格，不再互相让位——人要站在一起看得清。
+	villagerHomes := make([]sim.TileCoord, 0, 10)
+	for _, cell := range order {
+		if len(villagerHomes) >= 10 {
+			break
+		}
+		if used[cell] {
+			continue
+		}
+		villagerHomes = append(villagerHomes, cell)
+	}
+	for i, home := range villagerHomes {
+		out.villagers = append(out.villagers, sim.Villager{
+			ID:   i % 4,
+			Name: "d",
+			Seed: uint32(1000 + i*37),
+			Home: home,
+		})
+	}
+
 	return out
 }
 

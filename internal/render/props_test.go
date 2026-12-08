@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -29,7 +30,18 @@ const modelsDir = "../../cmd/tiny-town/resources/models"
 
 // loadNatureTest 从 resources/models/ 装载 nature 清单 + 树套件 GLB + 影圆盘 GLB
 // （测试直读盘，不经 core 打包；对账由 P3.5 的 assets 测试覆盖）。
+var (
+	natureOnce  sync.Once
+	natureCache *natureAssets
+)
+
 func loadNatureTest(t *testing.T) *natureAssets {
+	t.Helper()
+	natureOnce.Do(func() { natureCache = loadNatureTestUncached(t) })
+	return natureCache
+}
+
+func loadNatureTestUncached(t *testing.T) *natureAssets {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(modelsDir, "nature.json"))
 	if err != nil {
@@ -309,7 +321,18 @@ func TestPropsRenderSmoke(t *testing.T) {
 }
 
 // loadBuildingsTest 从 resources/models/ 装载 building 清单 + 建筑 GLB（测试直读盘）。
+var (
+	buildingsOnce  sync.Once
+	buildingsCache *buildingAssets
+)
+
 func loadBuildingsTest(t *testing.T) *buildingAssets {
+	t.Helper()
+	buildingsOnce.Do(func() { buildingsCache = loadBuildingsTestUncached(t) })
+	return buildingsCache
+}
+
+func loadBuildingsTestUncached(t *testing.T) *buildingAssets {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(modelsDir, "building.json"))
 	if err != nil {

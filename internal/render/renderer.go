@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"os"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -80,7 +81,8 @@ type sceneRenderer struct {
 	// P4.4-2 火光系统：门帘 / 旗（swayWGSL 两档风）、火苗、光池、门洞暖光。
 	bodyPipeline, flagPipeline, flamePipeline, poolPipeline, doorPipeline *gpu.Pipeline
 	// P4.4-3 放置虚影（ghostWGSL）：摆位走 draw uniform，几何按建筑缓存。
-	ghostPipeline *gpu.Pipeline
+	ghostPipeline                            *gpu.Pipeline
+	villagerPipeline, villagerShadowPipeline *gpu.Pipeline
 	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
 	shakePipeline, smokePipeline *gpu.Pipeline
 
@@ -194,7 +196,9 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 
 	// —— 中间目标 + 编码 pass（ADR-004 §3）——
 	samples := 1
-	if dev.Features().MSAA4x {
+	// TINY_TOWN_RENDER_NO_MSAA=1 关 MSAA（测试加速：软件光栅逐采样解释执行，
+	// 4× 采样就是 4× 帧耗时；G2 像素对拍类测试不设，保持 MSAA 真实输出）。
+	if dev.Features().MSAA4x && os.Getenv("TINY_TOWN_RENDER_NO_MSAA") != "1" {
 		samples = 4
 		r.msaa = true
 	}
@@ -294,6 +298,11 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		Stride:     4,
 		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 2}},
 	}
+	// P4.5-2 村民刚性蒙皮：逐顶点骨号（0..10 骨 / 11 根）
+	boneBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 2}},
+	}
 	build := func(name, src string, buffers []gpu.VertexBufferLayout, groupLayouts []*gpu.BindGroupLayout, depthWrite bool, blend *gpu.BlendState) (*gpu.Pipeline, error) {
 		module, err := gpu.CompileWGSL(src)
 		if err != nil {
@@ -371,6 +380,15 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	if r.smokePipeline, err = build("smoke", shaderWithEncode(smokeWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, smokeTBuffer},
 		layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	// P4.5-2 村民：刚性蒙皮本体（不透明）+ 贴地影（alpha 不写深度）
+	if r.villagerPipeline, err = build("villager", shaderWithEncode(villagerWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	if r.villagerShadowPipeline, err = build("villager.shadow", shaderWithEncode(villagerShadowWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	r.ghosts = map[string]*ghostBuffers{}
@@ -545,6 +563,30 @@ func (r *sceneRenderer) writeColors(dev *gpu.Device, pair *colorPair, buf *gpu.B
 	pair.dirty = false
 }
 
+// writeVillagerPoses 每帧落各村民的骨矩阵（12 mat4）与贴地影 tint：
+// bones[i] 是列主序 mat4x4（与 WGSL 一致），index 11 = 根（影 / 推车用）。
+func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]float32, tint [4]float32) {
+	if r.props == nil {
+		return
+	}
+	var dst []byte
+	for i, matrices := range bones {
+		if i >= len(r.props.villagerDraws) {
+			break
+		}
+		dst = dst[:0]
+		for _, matrix := range matrices {
+			for _, value := range matrix {
+				dst = putFloat32(dst, value)
+			}
+		}
+		for _, value := range tint {
+			dst = putFloat32(dst, value)
+		}
+		dev.WriteBuffer(r.props.villagerDraws[i].uniform, 0, dst)
+	}
+}
+
 // writeSmokeLevels 每帧落各串烟的浓淡（tint.a）：model 不动，只写浓淡那一分量。
 func (r *sceneRenderer) writeSmokeLevels(dev *gpu.Device, levels map[string]float64) {
 	if r.props == nil {
@@ -581,10 +623,12 @@ type propsGeometry struct {
 	roadColors *colorPair // 静态（now == next）
 	treeShadow []float32  // 树影盘位置（y = nature.shadow.Y）
 	rockShadow []float32  // 石影盘位置（y = rock.shadow.Y）
-	// —— P4.5 村民（P4.5-1 静态批：站位圈待机姿；动画 P4.5-2 换蒙皮）——
-	villagerPos    []float32
-	villagerColors *colorPair
-	villagerShadow []float32
+	// —— P4.5 村民（P4.5-2 刚性蒙皮：骨头局部几何 + 逐村民 draw 与骨矩阵）——
+	villagerPos        []float32 // 骨头局部坐标（缩放后；世界位移在骨矩阵里）
+	villagerColors     *colorPair
+	villagerBone       []float32 // 逐顶点骨号（0..10 骨 / 11 根）
+	villagerRanges     []villagerRange
+	villagerShadowTint [4]float32
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -611,6 +655,12 @@ type propsGeometry struct {
 // staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
 func staticColorPair(colors []float32) *colorPair {
 	return &colorPair{now: colors, next: colors}
+}
+
+// villagerRange 一个村民在合并批次里的段（本体段 + 贴地影段）。
+type villagerRange struct {
+	bodyFirst, bodyCount     uint32
+	shadowFirst, shadowCount uint32
 }
 
 // ghostBuffers 是一座建筑的虚影几何（模型空间成品本体，按建筑缓存）。
@@ -646,8 +696,8 @@ type propsBuffers struct {
 	treePos, treeSway, treeColors                  *gpu.Buffer
 	rockPos, rockColors                            *gpu.Buffer
 	roadPos, roadColors                            *gpu.Buffer
-	villagerPos, villagerColors                    *gpu.Buffer
-	villagerShadowBuf                              *gpu.Buffer
+	villagerPos, villagerColors, villagerBone      *gpu.Buffer
+	villagerDraws                                  []villagerAnimDraw
 	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
 	treeShadowU, rockShadowU                       *gpu.Buffer
 	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
@@ -664,7 +714,6 @@ type propsBuffers struct {
 	smokeGeos                                      map[string]*smokeGeometry // 建筑 → 列局部系烟几何
 	smokeDraws                                     map[string]*smokeDraw     // 站点 → 逐串 draw
 	treeCount, rockCount, roadCount                uint32
-	villagerCount, villagerShadowCount             uint32
 	treeShadowCount, rockShadowCount               uint32
 	bodyCount, bodyShadowCount                     uint32
 	flagCount, flameCount                          uint32
@@ -685,6 +734,21 @@ type smokeDraw struct {
 	group *gpu.BindGroup
 	model [16]float32
 }
+
+// villagerAnimDraw 一个村民的动画 draw：合并批次里的段 + 自己的骨矩阵 uniform。
+// 本体与贴地影共用同一组 uniform（影走 bone 11 = 根）。
+type villagerAnimDraw struct {
+	bodyFirst, bodyCount     uint32
+	shadowFirst, shadowCount uint32
+	uniform                  *gpu.Buffer
+	group                    *gpu.BindGroup
+}
+
+// villagerUniformSize 是一个村民的骨矩阵 uniform 字节数：12 mat4 + tint vec4。
+const villagerUniformSize = 12*64 + 16
+
+// villagerBatchLogged 村民批形状日志的一次性开关（低频日志原则）。
+var villagerBatchLogged bool
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
 func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
@@ -726,11 +790,48 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	if p.villagerPos, err = newBuf("tiny-town.render.villager.pos", packFloats(geo.villagerPos)); err != nil {
 		return err
 	}
-	if p.villagerColors, err = newBuf("tiny-town.render.villager.colors", packColors(geo.villagerColors)); err != nil {
+	// 颜色走 plainColorBuffer（12B/顶点）：packFloats 而非 packColors（后者是换季双份 24B）。
+	// 没村民时 villagerColors 可能是 nil（实机 nil 解引用 panic 的教训）。
+	villagerColors := []float32(nil)
+	if geo.villagerColors != nil {
+		villagerColors = geo.villagerColors.now
+	}
+	if p.villagerColors, err = newBuf("tiny-town.render.villager.colors", packFloats(villagerColors)); err != nil {
 		return err
 	}
-	if p.villagerShadowBuf, err = newBuf("tiny-town.render.villager.shadow", packFloats(geo.villagerShadow)); err != nil {
+	if p.villagerBone, err = newBuf("tiny-town.render.villager.bone", packFloats(geo.villagerBone)); err != nil {
 		return err
+	}
+	// 村民逐人一份骨矩阵 uniform（每帧写）；先给全零，首帧 pose 落地前不可见也无害
+	p.villagerDraws = make([]villagerAnimDraw, len(geo.villagerRanges))
+	if len(geo.villagerRanges) > 0 && !villagerBatchLogged {
+		villagerBatchLogged = true // 低频日志：批次形状只报一次（重建不重报）
+		log.Printf("tiny-town/render: 村民批 pos=%d colors=%d bone=%d 段=%d 首段body=[%d,%d) shadow=[%d,%d)",
+			len(geo.villagerPos), len(geo.villagerColors.now), len(geo.villagerBone), len(geo.villagerRanges),
+			geo.villagerRanges[0].bodyFirst, geo.villagerRanges[0].bodyCount,
+			geo.villagerRanges[0].shadowFirst, geo.villagerRanges[0].shadowCount)
+	}
+	for i, vr := range geo.villagerRanges {
+		uniform, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: fmt.Sprintf("tiny-town.render.villager.%d.u", i), Size: villagerUniformSize,
+			Usage: gpu.UsageUniform | gpu.UsageCopyDst, Data: make([]byte, villagerUniformSize), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+			Label:   fmt.Sprintf("tiny-town.render.villager.%d.u.group", i),
+			Layout:  r.drawLayout,
+			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: uniform, Size: villagerUniformSize}},
+		})
+		if err != nil {
+			return err
+		}
+		p.villagerDraws[i] = villagerAnimDraw{
+			bodyFirst: vr.bodyFirst, bodyCount: vr.bodyCount,
+			shadowFirst: vr.shadowFirst, shadowCount: vr.shadowCount,
+			uniform: uniform, group: group,
+		}
 	}
 	if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
 		return err
@@ -873,8 +974,6 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	p.treeCount = uint32(len(geo.treePos) / 3)
 	p.rockCount = uint32(len(geo.rockPos) / 3)
 	p.roadCount = uint32(len(geo.roadPos) / 3)
-	p.villagerCount = uint32(len(geo.villagerPos) / 3)
-	p.villagerShadowCount = uint32(len(geo.villagerShadow) / 3)
 	p.treeShadowCount = uint32(len(geo.treeShadow) / 3)
 	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
 	p.bodyCount = uint32(len(geo.bodyPos) / 3)
@@ -904,12 +1003,24 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(1, p.rockColors, 0)
 		pass.Draw(p.rockCount, 0)
 	}
-	if p.villagerCount > 0 {
-		pass.SetPipeline(r.groundPipeline)
-		pass.SetBindGroup(2, r.whiteDrawGroup)
-		pass.SetVertexBuffer(0, p.villagerPos, 0)
-		pass.SetVertexBuffer(1, p.villagerColors, 0)
-		pass.Draw(p.villagerCount, 0)
+	for _, v := range p.villagerDraws {
+		if v.bodyCount > 0 {
+			pass.SetPipeline(r.villagerPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.villagerPos, 0)
+			pass.SetVertexBuffer(1, p.villagerColors, 0)
+			pass.SetVertexBuffer(2, p.villagerBone, 0)
+			pass.Draw(v.bodyCount, v.bodyFirst)
+		}
+		if v.shadowCount > 0 {
+			// 贴地影：同一组骨矩阵（bone 11 = 根），与建筑影同款着色
+			pass.SetPipeline(r.villagerShadowPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.villagerPos, 0)
+			pass.SetVertexBuffer(1, p.villagerColors, 0)
+			pass.SetVertexBuffer(2, p.villagerBone, 0)
+			pass.Draw(v.shadowCount, v.shadowFirst)
+		}
 	}
 	if p.bodyCount > 0 {
 		pass.SetPipeline(r.bodyPipeline)
@@ -963,13 +1074,6 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
 		pass.Draw(p.bodyShadowCount, 0)
 	}
-	if p.villagerShadowCount > 0 {
-		// 村民影与建筑影同款着色（TS createBuildingShadowMaterial），共用一个 tint 组
-		pass.SetPipeline(r.shadowPipeline)
-		pass.SetBindGroup(2, p.bodyShadowGroup)
-		pass.SetVertexBuffer(0, p.villagerShadowBuf, 0)
-		pass.Draw(p.villagerShadowCount, 0)
-	}
 	// 火光三件套（透明不写深度）：火苗在下、加色的光池与门光叠在上
 	if p.flameCount > 0 {
 		pass.SetPipeline(r.flamePipeline)
@@ -1021,7 +1125,7 @@ func (p *propsBuffers) close() {
 		p.treePos, p.treeSway, p.treeColors,
 		p.rockPos, p.rockColors,
 		p.roadPos, p.roadColors,
-		p.villagerPos, p.villagerColors, p.villagerShadowBuf,
+		p.villagerPos, p.villagerColors, p.villagerBone,
 		p.treeShadowBuf, p.rockShadowBuf,
 		p.treeShadowU, p.rockShadowU,
 		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,
@@ -1041,6 +1145,9 @@ func (p *propsBuffers) close() {
 	}
 	for _, smoke := range p.smokeDraws {
 		_ = smoke.buf.Close()
+	}
+	for _, v := range p.villagerDraws {
+		_ = v.uniform.Close()
 	}
 }
 

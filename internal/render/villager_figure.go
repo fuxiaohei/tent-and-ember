@@ -13,7 +13,6 @@ package render
 
 import (
 	"fmt"
-	"log"
 	"math"
 
 	"tiny-town-go/internal/sim"
@@ -245,7 +244,7 @@ func (a *villagerAssets) assemble(seed uint32) (*villagerFigure, error) {
 	}, nil
 }
 
-// —— 静态烘焙（P4.5-1）：姿态 → 世界坐标。P4.5-2 换 shader 蒙皮后此段只留对照用。——
+// —— 姿态 → 世界变换（jointWorld 供骨矩阵与 golden 对拍，bakeVillager 供静态截图）。——
 
 // mat3 是 3×3 旋转（行主序，作用列向量）。
 type mat3 [3][3]float64
@@ -271,14 +270,15 @@ func eulerXYZ(x, y, z float64) mat3 {
 	return mat3Mul(rx, mat3Mul(ry, rz))
 }
 
-// bakeVillager 把一只村民按姿态烘焙成世界坐标三角形汤（绑定姿 + 欧拉旋转逐骨叠加）。
-// at 是脚下格位、yaw 是朝向（弧度）；shadow 为 true 时输出贴地影（y = 0，只平移转向）。
-func (f *villagerFigure) bakeVillager(pose villagerPose, at [2]float64, yaw float64, shadow bool) ([]float32, []float32) {
-	// 逐骨世界矩阵：旋转 + 平移（骨局部 = T(pivot)·R，根上再叠 T(at)·Ry(yaw)）
-	type boneXform struct {
-		rot mat3
-		t   [3]float64
-	}
+// boneXform 一根骨头的世界变换（旋转 + 平移）。
+type boneXform struct {
+	rot mat3
+	t   [3]float64
+}
+
+// jointWorld 逐骨世界矩阵（骨局部 = T(pivot)·R，根上再叠 T(at)·Ry(yaw)）。
+// 平移即关节世界坐标（姿态 golden 对拍用）。
+func (f *villagerFigure) jointWorld(pose villagerPose, at [2]float64, yaw float64) []boneXform {
 	rootRot := eulerXYZ(0, yaw, 0)
 	xforms := make([]boneXform, len(f.bones))
 	for i, bone := range f.bones {
@@ -306,6 +306,14 @@ func (f *villagerFigure) bakeVillager(pose villagerPose, at [2]float64, yaw floa
 			},
 		}
 	}
+	return xforms
+}
+
+// bakeVillager 把一只村民按姿态烘焙成世界坐标三角形汤（绑定姿 + 欧拉旋转逐骨叠加）。
+// at 是脚下格位、yaw 是朝向（弧度）；shadow 为 true 时输出贴地影（y = 0，只平移转向）。
+func (f *villagerFigure) bakeVillager(pose villagerPose, at [2]float64, yaw float64, shadow bool) ([]float32, []float32) {
+	rootRot := eulerXYZ(0, yaw, 0)
+	xforms := f.jointWorld(pose, at, yaw)
 
 	if shadow {
 		// 影是贴地的（y=0 世界系），只跟根节点的平移转向
@@ -362,25 +370,37 @@ func villagerSlotOffset(slot int, seed uint32) (x, z, yaw float64) {
 	return math.Cos(angle) * radius, math.Sin(angle) * radius, sim.HashUnit(seed, slotYawSalt) * math.Pi * 2
 }
 
-// buildVillagerBatch 全员合并成一份静态批（本体 + 贴地影）：站位 = 住址格心 +
-// 站位圈槽位（slotOffset），姿态 = 待机（逐人相位错开；行走 / 干活归 P4.5-2/3）。
-func (a *villagerAssets) buildVillagerBatch(villagers []sim.Villager) (pos, colors, shadow []float32) {
-	for _, villager := range villagers {
-		figure, err := a.assemble(villager.Seed)
-		if err != nil {
-			log.Printf("tiny-town/render: 村民 %d 拼装失败：%v", villager.ID, err)
-			continue
+// buildVillagerAnim 把全员的骨局部几何合并进一份批次（P4.5-2 刚性蒙皮）：
+// 逐顶点带骨号（0..10 骨 / 11 = 根，影挂根上），每人一段（本体段 + 影段），
+// 世界位移 / 朝向 / 姿态全在逐村民的骨矩阵 uniform 里（每帧写）。
+func (a *villagerAssets) buildVillagerAnim(walkers []*villagerWalker) (pos, colors, bone []float32, ranges []villagerRange) {
+	for _, walker := range walkers {
+		figure := walker.figure
+		// 本体与影必须是两段连续区间：一根骨的顶点绝不能劈到两个 section 里
+		// （跨节会让 pos 骨号下标错位——实机「部分肢体错位」的根源）。
+		rangeOne := villagerRange{bodyFirst: uint32(len(pos) / 3)}
+		for boneIndex, spec := range figure.bones {
+			part, ok := figure.parts[spec.name]
+			if !ok {
+				continue
+			}
+			pos = append(pos, part.pos...)
+			colors = append(colors, part.color...)
+			for vertex := 0; vertex < len(part.pos)/3; vertex++ {
+				bone = append(bone, float32(boneIndex))
+			}
 		}
-		center := sim.TileCenter(villager.Home.Col, villager.Home.Row)
-		offX, offZ, yaw := villagerSlotOffset(villager.ID, villager.Seed)
-		at := [2]float64{center.X + offX, center.Z + offZ}
-		// 静态相位逐人不同（同一批人不齐步呼吸）
-		pose := villagerPoseOf("idle", float64(villager.ID)*1.7)
-		bodyPos, bodyColors := figure.bakeVillager(pose, at, yaw, false)
-		pos = append(pos, bodyPos...)
-		colors = append(colors, bodyColors...)
-		shadowPos, _ := figure.bakeVillager(pose, at, yaw, true)
-		shadow = append(shadow, shadowPos...)
+		rangeOne.bodyCount = uint32(len(pos)/3) - rangeOne.bodyFirst
+		// 贴地影：脚下局部系，挂根（bone 11）；颜色不走顶点（tint 出），补零对齐流长。
+		// 影段紧跟本体段（shadowFirst = 本体结束处），两段连续不劈骨。
+		rangeOne.shadowFirst = uint32(len(pos) / 3)
+		pos = append(pos, figure.shadow...)
+		for vertex := 0; vertex < len(figure.shadow)/3; vertex++ {
+			bone = append(bone, 11)
+			colors = append(colors, 0, 0, 0)
+		}
+		rangeOne.shadowCount = uint32(len(pos)/3) - rangeOne.shadowFirst
+		ranges = append(ranges, rangeOne)
 	}
-	return pos, colors, shadow
+	return pos, colors, bone, ranges
 }

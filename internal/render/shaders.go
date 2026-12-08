@@ -676,3 +676,73 @@ func shaderWithEncode(source, encode string) string {
 		return fmt.Sprintf(encode, encodeCall.FindStringSubmatch(call)[1])
 	})
 }
+
+// villagerDrawUWGSL 是村民的逐 draw uniform（P4.5-2 刚性蒙皮）：
+// 11 根骨头的世界矩阵 + 根矩阵（影与推车用，index 11）+ 贴地影 tint。
+// 每个村民一份（走动 / 姿态每帧写），本体与贴地影两个 draw 共用同一组。
+const villagerDrawUWGSL = `
+struct VillagerDrawU {
+	bones: array<mat4x4<f32>, 12>,
+	tint: vec4<f32>,
+}
+
+@group(2) @binding(0) var<uniform> draw_u: VillagerDrawU;
+`
+
+// villagerWGSL 是村民本体（P4.5-2）：刚性蒙皮（一件几何一根骨，顶点带骨号），
+// 骨矩阵每帧逐村民写在 draw uniform 里；顶点色是拼装时烘好的假光照。
+const villagerWGSL = render3d.CameraWGSL + animWGSL + villagerDrawUWGSL + `
+struct VillagerVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) bone: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: VillagerVIn) -> VOut {
+	var out: VOut;
+	let world = draw_u.bones[u32(in.bone)] * vec4<f32>(in.pos, 1.0);
+	out.clip = camera.view_proj * world;
+	out.color = in.color;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`
+
+// villagerShadowWGSL 是村民贴地影（P4.5-2）：顶点在脚下局部系（骨号 = 根），
+// 跟着人走；颜色 / 透明度走 draw uniform 的 tint（与建筑影同款着色）。
+const villagerShadowWGSL = render3d.CameraWGSL + animWGSL + villagerDrawUWGSL + `
+struct VillagerVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) bone: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: VillagerVIn) -> VOut {
+	var out: VOut;
+	let world = draw_u.bones[u32(in.bone)] * vec4<f32>(in.pos, 1.0);
+	out.clip = camera.view_proj * world;
+	out.color = draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), draw_u.tint.a);
+}
+`

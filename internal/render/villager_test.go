@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -13,8 +15,19 @@ import (
 	"tiny-town-go/internal/sim"
 )
 
-// loadVillagerTest 装载 villager.json + 全套件 GLB（配方测试与拼装共用）。
+var (
+	villagerOnce  sync.Once
+	villagerCache *villagerAssets
+)
+
+// loadVillagerTest 装载 villager.json + 全套件 GLB（跨用例缓存：全包只装载一次）。
 func loadVillagerTest(t *testing.T) *villagerAssets {
+	t.Helper()
+	villagerOnce.Do(func() { villagerCache = loadVillagerTestUncached(t) })
+	return villagerCache
+}
+
+func loadVillagerTestUncached(t *testing.T) *villagerAssets {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(modelsDir, "villager.json"))
 	if err != nil {
@@ -132,21 +145,32 @@ func TestVillagerRecipes(t *testing.T) {
 	}
 }
 
-// TestVillagerSmoke 村民静态批冒烟：12 人站位圈待机姿 + 贴地影（P4.5-1）。
+// TestVillagerSmoke 村民动画批冒烟：12 人站位圈 + 贴地影 + 走动（P4.5-2）。
+// 分段计时（t.Logf）：每次跑完直接看时间花在哪，不再猜。
 func TestVillagerSmoke(t *testing.T) {
+	t0 := time.Now()
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
 	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
+	t.Logf("[计时] 地图生成 %v", time.Since(t0))
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene
+	// 住址 = 地图中心格 + 六邻（视锥正中，截图直接拍到整群人）
 	bounds := shape.ShapeBounds()
 	center := sim.TileAt(bounds.Center.X, bounds.Center.Z)
-
-	// 12 个人住在一片（每家 3 人），站位圈散开
+	ring := sim.Neighbors(center.Col, center.Row)
+	homes := append([]sim.TileCoord{center}, ring[:]...)
+	homes = homes[:4]
 	var villagers []sim.Villager
 	id := 0
-	for home := 0; home < 4; home++ {
-		homeCoord := sim.TileCoord{Col: center.Col + home*2, Row: center.Row}
+	for _, homeCoord := range homes {
 		for i := 0; i < 3; i++ {
 			villagers = append(villagers, sim.Villager{
 				ID:   i,
@@ -157,40 +181,77 @@ func TestVillagerSmoke(t *testing.T) {
 			id++
 		}
 	}
-
-	host := NewHost()
-	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
-	if err != nil {
-		t.Fatalf("newScene：%v", err)
-	}
-	defer scene.Dispose()
-	host.scene = scene
+	t.Logf("住址：%+v", homes)
+	t.Setenv("TINY_TOWN_RENDER_NO_MSAA", "1") // 测试加速：软件光栅慢，MSAA 不影响正确性
+	t1 := time.Now()
 	scene.setTerrain(loadTerrainGolden(t))
-	scene.setNature(loadNatureTest(t))
-	scene.setBuildings(loadBuildingsTest(t))
+	t.Logf("[计时] 地形色板 %v", time.Since(t1))
+	t1 = time.Now()
 	scene.setVillagerAssets(loadVillagerTest(t))
+	t.Logf("[计时] 村民套件 %v", time.Since(t1))
 	scene.SetVillagers(villagers, nil, true, nil)
 
+	t1 = time.Now()
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return host.Node(cx)
-	}, nsgotest.Size(1200, 750))
-	scene.rig.zoomTo(2.4)
+	}, nsgotest.Size(600, 400))
+	t.Logf("[计时] nsgotest 启动 %v", time.Since(t1))
+	scene.rig.zoomTo(1.4) // 软件光栅的帧耗时随 zoom 涨（实测 2.2× 慢 2.6 帧秒），1.4 够目检（小人 ≈ 11px）
 	scene.fade.show("spring", "spring", 0)
+	t1 = time.Now()
 	settleFrames(t, app, scene)
+	t.Logf("[计时] 首3帧 %v", time.Since(t1))
 
 	if scene.renderer == nil || scene.renderer.props == nil {
 		t.Fatal("物件层批次未建")
 	}
-	if scene.renderer.props.villagerCount == 0 {
-		t.Fatal("村民批是空的")
+	// 管线异步编译：失败会永远静默不画，直接问错误
+	select {
+	case <-scene.renderer.villagerPipeline.Done():
+		if err := scene.renderer.villagerPipeline.Err(); err != nil {
+			t.Fatalf("villager 管线编译失败：%v", err)
+		}
+	default:
+		t.Log("villager 管线还没编译完")
 	}
-	if scene.renderer.props.villagerShadowCount == 0 {
-		t.Fatal("村民影是空的")
+	draws := scene.renderer.props.villagerDraws
+	if len(draws) != len(villagers) {
+		t.Fatalf("村民 draw %d，期望 %d", len(draws), len(villagers))
 	}
-	t.Logf("村民 %d 顶点 / 影 %d 顶点", scene.renderer.props.villagerCount, scene.renderer.props.villagerShadowCount)
+	for i, draw := range draws {
+		if draw.bodyCount == 0 || draw.shadowCount == 0 {
+			t.Fatalf("村民 %d 段空：body=%d shadow=%d", i, draw.bodyCount, draw.shadowCount)
+		}
+	}
+	// 走动验证：步进 8 个场景秒，人得挪窝 / 换姿（骨矩阵变了）
+	before := scene.walkers[0].boneMatrices(scene.realTime)
+	for step := 0; step < 80; step++ {
+		scene.Advance(0.1, 0.1)
+	}
+	after := scene.walkers[0].boneMatrices(scene.realTime)
+	moved := false
+	for i := range before {
+		if before[i] != after[i] {
+			moved = true
+			break
+		}
+	}
+	if !moved {
+		t.Fatal("村民 8 秒没动（走动状态机没跑？）")
+	}
+	walked := 0
+	for _, walker := range scene.walkers {
+		if walker.mode == walkerWalk {
+			walked++
+		}
+	}
+	t.Logf("村民 %d 人（%d 段）：%d 正在走", len(draws), len(draws)*2, walked)
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {
 		t.Fatalf("GPUReadPixels：%v", err)
 	}
 	writeShot(t, "out/villagers.png", img)
 }
+
+// （已实证：探针用「手写矩阵」与「真实 boneMatrices」都渲染正常——
+// nsgotest 软件 GPU 支持 uniform 矩阵数组动态索引，渲染链路无罪。）
