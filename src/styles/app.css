@@ -132,6 +132,13 @@ button {
   color: #71717a;
 }
 
+/* 当前天气：时刻与日期之间的那枚图标 */
+.home_time-weather {
+  display: inline-flex;
+  align-items: center;
+  color: #71717a;
+}
+
 .home_time-value {
   color: #3f3f46;
   font-size: 15px;

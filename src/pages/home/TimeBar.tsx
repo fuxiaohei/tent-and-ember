@@ -1,12 +1,14 @@
 /**
- * 左上角时间栏：地图名字 + 游戏时钟 + 日历（季节 / 天数 / 年）+ 存读档 / 声音 / 语种。
+ * 左上角时间栏：地图名字 + 游戏时钟 + 天气 + 日历（季节 / 天数 / 年）+ 存读档 / 声音 / 语种。
  *
  * 时钟按 10 分钟整点显示；1× 下现实 1 秒跳一格。
  */
 import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import type { GameCalendar, GameClock } from '@src/game/core/gameTime'
+import type { Weather } from '@src/game/core/weather'
 import { strings } from '@src/strings'
 import { LangSelect } from '@src/ui/LangSelect'
+import { WeatherIcon } from '@src/ui/weatherIcon'
 import {
   IconAlert,
   IconCheck,
@@ -27,6 +29,8 @@ interface TimeBarProps {
   readonly name: string
   readonly clock: GameClock
   readonly calendar: GameCalendar
+  /** 当前天气：时刻与日期之间那枚图标 */
+  readonly weather: Weather
   readonly saveFlash: SaveFlash
   readonly musicOn: boolean
   readonly sfxOn: boolean
@@ -65,6 +69,14 @@ export function TimeBar(props: TimeBarProps) {
       >
         <IconClock size={16} />
         <span class="home_time-value">{clockText()}</span>
+      </span>
+      <span class="home_sep" aria-hidden="true" />
+      <span
+        class="home_time-weather"
+        title={strings.weather.name[props.weather]}
+        aria-label={strings.weather.name[props.weather]}
+      >
+        <WeatherIcon weather={props.weather} size={16} />
       </span>
       <span class="home_sep" aria-hidden="true" />
       <span

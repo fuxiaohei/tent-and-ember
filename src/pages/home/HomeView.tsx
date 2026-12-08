@@ -1162,6 +1162,7 @@ export function HomeView(props: HomeViewProps) {
             name={mapName()}
             clock={clock()}
             calendar={date()}
+            weather={weather()}
             saveFlash={saveFlash()}
             musicOn={musicOn()}
             sfxOn={sfxOn()}
