@@ -85,6 +85,7 @@ type Scene struct {
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
 	smokes map[string]*smokeRun
 	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
+	villagerAssets *villagerAssets // P4.5 村民套件（配方拼装）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -174,6 +175,13 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 // setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
 func (s *Scene) setNature(n *natureAssets) {
 	s.nature = n
+	s.propsDirty = true
+}
+
+// setVillagerAssets 村民套件装载完成（P4.5）：批次待重建。
+func (s *Scene) setVillagerAssets(v *villagerAssets) {
+	s.villagerAssets = v
+	setVillagerKit(v.kit) // 配方 / 色板查询共用一份
 	s.propsDirty = true
 }
 
@@ -370,6 +378,15 @@ func (s *Scene) rebuildProps() {
 	roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
 	geo.roadPos = roadBatch.Positions
 	geo.roadColors = staticColorPair(roadBatch.Colors)
+	// 村民（P4.5-1）：站位圈待机姿静态批（行走 / 干活 / 驴车 P4.5-2/3）。
+	// 影与建筑影同款着色，bodyShadowTint 无建筑时也得有值（村民影共用它）。
+	geo.bodyShadowTint = shadowTint(buildingShadowHex, buildingShadowOpacity)
+	if s.villagerAssets != nil && len(s.villagers) > 0 && s.villOut {
+		villagerPos, villagerColors, villagerShadow := s.villagerAssets.buildVillagerBatch(s.villagers)
+		geo.villagerPos = villagerPos
+		geo.villagerColors = staticColorPair(villagerColors)
+		geo.villagerShadow = villagerShadow
+	}
 	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
 	if bodyBatch != nil && len(bodyBatch.smokeColumns) > 0 {
 		geo.smokeParts = map[string]*buildingPart{}
@@ -605,6 +622,7 @@ func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing,
 		return
 	}
 	s.villagers, s.spots, s.villOut, s.workSites = villagers, spots, out, sites
+	s.propsDirty = true // 村民批跟着名单 / 站位重建
 }
 
 // SetBuildMode 进出放置模式：虚影跟着 selected 格画（P4.4-3）；nil = 不在放置。

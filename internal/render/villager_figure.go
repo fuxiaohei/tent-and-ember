@@ -1,0 +1,386 @@
+// 村民拼装（P4.5-1，ADR-003）：按配方挑套件块、换色、按体型缩放、挂骨架。
+//
+// 参考实现 = tools/export-gltf/villagers.mjs 的 assemble（导出器自检就跑它，
+// 与 TS buildVillagerGeometry 对拍 5.96e-8）。口径：
+//   - 逐块挑 options 全匹配的部件（值可以是允许值数组，如髋骨 pack:["none","basket"]；
+//     匹配值与烘焙值分开——背篓用「没有随身件」那块髋骨）；
+//   - 顶点 x/z × girth、y × height，关节 pivot 同比；
+//   - 顶点色 (_SLOT == 0 ? _BASE : 色板[recipe[field]]) × _SHADE（帽色板按 recipe.hat 取）；
+//   - 影用 shadows[build]（烘焙时已按 girth 缩过，不二次缩放）；
+//   - 一件几何可挂多骨（shin/leg/arm 一件双骨，L/R 同几何不镜像——TS 的
+//     绑定姿态四肢横截面对称，整只对拍成立）。
+package render
+
+import (
+	"fmt"
+	"log"
+	"math"
+
+	"tiny-town-go/internal/sim"
+
+	"tiny-town-go/internal/assets"
+)
+
+// villagerBone 拼装后的一根骨头：名字、父骨下标（-1 为根）、关节位置（已按体型缩放）。
+type villagerBone struct {
+	name   string
+	parent int
+	pivot  [3]float32
+}
+
+// villagerPart 一根骨头上的几何：骨头局部坐标（已缩放）+ 线性顶点色。
+type villagerPart struct {
+	pos   []float32
+	color []float32
+}
+
+// villagerFigure 一只拼装好的村民。
+type villagerFigure struct {
+	bones  []villagerBone
+	parts  map[string]villagerPart // 骨名 → 几何
+	shadow []float32               // 贴地影（POSITION，世界系，y=0）
+}
+
+// villagerPieceGLB 一块套件的解包几何（烘焙原样，未缩放未换色）。
+type villagerPieceGLB struct {
+	pos   []float32
+	base  []float32
+	shade []float32
+	slot  []float32
+}
+
+// villagerAssets 村民层的一次性装载产物：套件 + 影 + 工具 + 车。
+type villagerAssets struct {
+	kit     *assets.VillagerIndex
+	pieces  map[string]villagerPieceGLB // 文件名 → 几何
+	shadows map[string][]float32        // 体型 → 影顶点
+	tools   map[string][]float32        // 动作 → 工具顶点（挂 foreArmR）
+	cart    []float32
+}
+
+// buildVillagerAssets 解包套件 GLB 流（装载器已对账过清单）。
+func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB) (*villagerAssets, error) {
+	out := &villagerAssets{
+		kit:     kit,
+		pieces:  map[string]villagerPieceGLB{},
+		shadows: map[string][]float32{},
+		tools:   map[string][]float32{},
+	}
+	for _, piece := range kit.Pieces {
+		glb, ok := glbs[piece.File]
+		if !ok {
+			return nil, fmt.Errorf("村民套件缺 %s", piece.File)
+		}
+		mesh := firstMesh(glb)
+		out.pieces[piece.File] = villagerPieceGLB{
+			pos:   mesh.Attributes["POSITION"].Values,
+			base:  mesh.Attributes["_BASE"].Values,
+			shade: mesh.Attributes["_SHADE"].Values,
+			slot:  mesh.Attributes["_SLOT"].Values,
+		}
+	}
+	for build, ref := range kit.Shadows {
+		glb, ok := glbs[ref.File]
+		if !ok {
+			return nil, fmt.Errorf("村民影缺 %s", ref.File)
+		}
+		out.shadows[build] = firstMesh(glb).Attributes["POSITION"].Values
+	}
+	for action, item := range kit.Tools.Items {
+		glb, ok := glbs[item.File]
+		if !ok {
+			return nil, fmt.Errorf("村民工具缺 %s", item.File)
+		}
+		out.tools[action] = firstMesh(glb).Attributes["POSITION"].Values
+	}
+	if glb, ok := glbs[kit.Cart.File]; ok {
+		out.cart = firstMesh(glb).Attributes["POSITION"].Values
+	}
+	return out, nil
+}
+
+// firstMesh 取 GLB 的第一个节点（烘焙约定一节点一图元）。
+func firstMesh(glb *assets.GLB) *assets.Mesh {
+	for _, mesh := range glb.Nodes {
+		return mesh
+	}
+	return nil
+}
+
+// matches 报告部件选项是否全匹配配方（值可以是允许值数组）。
+func (a *villagerAssets) matches(options map[string]assets.OptionValue, recipe VillagerRecipe) bool {
+	for key, opt := range options {
+		want := recipeField(recipe, key)
+		if opt.IsList() {
+			found := false
+			for _, value := range opt.Many {
+				if value == want {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		} else if opt.One != want {
+			return false
+		}
+	}
+	return true
+}
+
+// recipeField 按选项键取配方的字符串字段（head 是 hair/hat、chest 是 coat/pack……）。
+func recipeField(recipe VillagerRecipe, key string) string {
+	switch key {
+	case "hair":
+		return recipe.Hair
+	case "hat":
+		return recipe.Hat
+	case "coat":
+		return recipe.Coat
+	case "pack":
+		return recipe.Pack
+	case "foot":
+		return recipe.Foot
+	}
+	return ""
+}
+
+// slotColor 槽位 → 线性色板色（slots[].field 给配方下标；帽色板按 recipe.hat 取）。
+func (a *villagerAssets) slotColor(recipe VillagerRecipe, slot int) [3]float64 {
+	entry := a.kit.Slots[slot-1]
+	index := 0
+	switch entry.Field {
+	case "skin":
+		index = recipe.Skin
+	case "hairColor":
+		index = recipe.HairColor
+	case "hatColor":
+		index = recipe.HatColor
+	case "shirt":
+		index = recipe.Shirt
+	case "pants":
+		index = recipe.Pants
+	case "shoe":
+		index = recipe.Shoe
+	}
+	switch entry.Name {
+	case "skin":
+		return a.kit.Palettes.Skin[index].RGB
+	case "hair":
+		return a.kit.Palettes.Hair[index].RGB
+	case "hat":
+		return a.kit.Palettes.Hat[recipe.Hat][index].RGB
+	case "shirt":
+		return a.kit.Palettes.Shirt[index].RGB
+	case "pants":
+		return a.kit.Palettes.Pants[index].RGB
+	}
+	return a.kit.Palettes.Shoe[index].RGB
+}
+
+// assemble 按配方拼一只村民（挑块 → 换色 → 缩放 → 挂骨架）。
+func (a *villagerAssets) assemble(seed uint32) (*villagerFigure, error) {
+	recipe := villagerRecipeOf(seed)
+	shape := a.kit.Skeleton.Builds[recipe.Build]
+
+	// 骨架：pivot 按体型同比缩放，父骨下标回查
+	bones := make([]villagerBone, len(a.kit.Skeleton.Bones))
+	boneIndex := map[string]int{}
+	for i, spec := range a.kit.Skeleton.Bones {
+		parent := -1
+		if spec.Parent != nil {
+			parent = boneIndex[*spec.Parent]
+		}
+		bones[i] = villagerBone{
+			name:   spec.Name,
+			parent: parent,
+			pivot:  [3]float32{float32(spec.Pivot[0] * shape.Girth), float32(spec.Pivot[1] * shape.Height), float32(spec.Pivot[2] * shape.Girth)},
+		}
+		boneIndex[spec.Name] = i
+	}
+
+	// 挑块：options 全匹配的部件，每根骨头恰一块
+	parts := map[string]villagerPart{}
+	for _, piece := range a.kit.Pieces {
+		if !a.matches(piece.Options, recipe) {
+			continue
+		}
+		pieceGLB, ok := a.pieces[piece.File]
+		if !ok {
+			return nil, fmt.Errorf("村民套件缺 %s", piece.File)
+		}
+		pos := make([]float32, len(pieceGLB.pos))
+		color := make([]float32, len(pieceGLB.pos))
+		for vertex := 0; vertex*3 < len(pieceGLB.slot); vertex++ {
+			pos[vertex*3] = pieceGLB.pos[vertex*3] * float32(shape.Girth)
+			pos[vertex*3+1] = pieceGLB.pos[vertex*3+1] * float32(shape.Height)
+			pos[vertex*3+2] = pieceGLB.pos[vertex*3+2] * float32(shape.Girth)
+			slot := int(pieceGLB.slot[vertex])
+			for channel := 0; channel < 3; channel++ {
+				baseValue := pieceGLB.base[vertex*3+channel]
+				if slot != 0 {
+					baseValue = float32(a.slotColor(recipe, slot)[channel])
+				}
+				color[vertex*3+channel] = baseValue * pieceGLB.shade[vertex*3+channel]
+			}
+		}
+		for _, bone := range piece.Bones {
+			if _, dup := parts[bone]; dup {
+				return nil, fmt.Errorf("套件 %s 同时匹配到两块（seed %d）", bone, seed)
+			}
+			parts[bone] = villagerPart{pos: pos, color: color}
+		}
+	}
+	for _, bone := range bones {
+		if _, ok := parts[bone.name]; !ok {
+			return nil, fmt.Errorf("套件缺骨头 %s（seed %d）", bone.name, seed)
+		}
+	}
+
+	return &villagerFigure{
+		bones:  bones,
+		parts:  parts,
+		shadow: a.shadows[recipe.Build],
+	}, nil
+}
+
+// —— 静态烘焙（P4.5-1）：姿态 → 世界坐标。P4.5-2 换 shader 蒙皮后此段只留对照用。——
+
+// mat3 是 3×3 旋转（行主序，作用列向量）。
+type mat3 [3][3]float64
+
+func mat3Mul(a, b mat3) mat3 {
+	var out mat3
+	for i := 0; i < 3; i++ {
+		for j := 0; j < 3; j++ {
+			out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
+		}
+	}
+	return out
+}
+
+// eulerXYZ 欧拉角（XYZ 序，three 默认）→ 旋转：R = Rx·Ry·Rz。
+func eulerXYZ(x, y, z float64) mat3 {
+	cx, sx := math.Cos(x), math.Sin(x)
+	cy, sy := math.Cos(y), math.Sin(y)
+	cz, sz := math.Cos(z), math.Sin(z)
+	rx := mat3{{1, 0, 0}, {0, cx, -sx}, {0, sx, cx}}
+	ry := mat3{{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}}
+	rz := mat3{{cz, -sz, 0}, {sz, cz, 0}, {0, 0, 1}}
+	return mat3Mul(rx, mat3Mul(ry, rz))
+}
+
+// bakeVillager 把一只村民按姿态烘焙成世界坐标三角形汤（绑定姿 + 欧拉旋转逐骨叠加）。
+// at 是脚下格位、yaw 是朝向（弧度）；shadow 为 true 时输出贴地影（y = 0，只平移转向）。
+func (f *villagerFigure) bakeVillager(pose villagerPose, at [2]float64, yaw float64, shadow bool) ([]float32, []float32) {
+	// 逐骨世界矩阵：旋转 + 平移（骨局部 = T(pivot)·R，根上再叠 T(at)·Ry(yaw)）
+	type boneXform struct {
+		rot mat3
+		t   [3]float64
+	}
+	rootRot := eulerXYZ(0, yaw, 0)
+	xforms := make([]boneXform, len(f.bones))
+	for i, bone := range f.bones {
+		rot := eulerXYZ(pose.rot[bone.name][0], pose.rot[bone.name][1], pose.rot[bone.name][2])
+		pivot := [3]float64{float64(bone.pivot[0]), float64(bone.pivot[1]), float64(bone.pivot[2])}
+		if bone.name == "hips" {
+			pivot[1] += pose.hipsY
+		}
+		if bone.parent < 0 {
+			// 根骨：局部 = T(pivot)·R，再套根节点 T(at)·Ry(yaw)
+			xforms[i] = boneXform{rot: mat3Mul(rootRot, rot), t: [3]float64{
+				at[0] + rootRot[0][0]*pivot[0] + rootRot[0][1]*pivot[1] + rootRot[0][2]*pivot[2],
+				rootRot[1][0]*pivot[0] + rootRot[1][1]*pivot[1] + rootRot[1][2]*pivot[2],
+				at[1] + rootRot[2][0]*pivot[0] + rootRot[2][1]*pivot[1] + rootRot[2][2]*pivot[2],
+			}}
+			continue
+		}
+		parent := xforms[bone.parent]
+		xforms[i] = boneXform{
+			rot: mat3Mul(parent.rot, rot),
+			t: [3]float64{
+				parent.t[0] + parent.rot[0][0]*pivot[0] + parent.rot[0][1]*pivot[1] + parent.rot[0][2]*pivot[2],
+				parent.t[1] + parent.rot[1][0]*pivot[0] + parent.rot[1][1]*pivot[1] + parent.rot[1][2]*pivot[2],
+				parent.t[2] + parent.rot[2][0]*pivot[0] + parent.rot[2][1]*pivot[1] + parent.rot[2][2]*pivot[2],
+			},
+		}
+	}
+
+	if shadow {
+		// 影是贴地的（y=0 世界系），只跟根节点的平移转向
+		pos := make([]float32, 0, len(f.shadow))
+		for v := 0; v < len(f.shadow); v += 3 {
+			x := float64(f.shadow[v])
+			y := float64(f.shadow[v+1])
+			z := float64(f.shadow[v+2])
+			pos = append(pos,
+				float32(at[0]+rootRot[0][0]*x+rootRot[0][2]*z), float32(y),
+				float32(at[1]+rootRot[2][0]*x+rootRot[2][2]*z))
+		}
+		return pos, nil
+	}
+
+	var pos, colors []float32
+	for i, bone := range f.bones {
+		part, ok := f.parts[bone.name]
+		if !ok {
+			continue
+		}
+		xform := xforms[i]
+		for v := 0; v < len(part.pos); v += 3 {
+			x := float64(part.pos[v])
+			y := float64(part.pos[v+1])
+			z := float64(part.pos[v+2])
+			pos = append(pos,
+				float32(xform.rot[0][0]*x+xform.rot[0][1]*y+xform.rot[0][2]*z+xform.t[0]),
+				float32(xform.rot[1][0]*x+xform.rot[1][1]*y+xform.rot[1][2]*z+xform.t[1]),
+				float32(xform.rot[2][0]*x+xform.rot[2][1]*y+xform.rot[2][2]*z+xform.t[2]))
+			colors = append(colors, part.color[v], part.color[v+1], part.color[v+2])
+		}
+	}
+	return pos, colors
+}
+
+// —— 站位与批量（P4.5-1）：住址旁的站位圈 + 全员合并批。——
+
+// 站位圈常量（TS core/villagers.ts：SLOT_* / VILLAGER_SPOT_RADIUS）。
+const (
+	villagerSpotRadius = 0.4
+	slotStartAngle     = math.Pi / 4
+	slotAngleStep      = math.Pi / 2
+	slotTurnSalt       = 3319
+	slotRadiusSalt     = 4423
+	slotYawSalt        = 5527
+)
+
+// villagerSlotOffset 站位圈上的一点：45° 起步四等分 + 逐人抖动（TS slotOffset）。
+func villagerSlotOffset(slot int, seed uint32) (x, z, yaw float64) {
+	turn := (sim.HashUnit(seed, slotTurnSalt) - 0.5) * 0.5
+	angle := slotStartAngle + float64(slot)*slotAngleStep + turn
+	radius := villagerSpotRadius * (0.86 + sim.HashUnit(seed, slotRadiusSalt)*0.28)
+	return math.Cos(angle) * radius, math.Sin(angle) * radius, sim.HashUnit(seed, slotYawSalt) * math.Pi * 2
+}
+
+// buildVillagerBatch 全员合并成一份静态批（本体 + 贴地影）：站位 = 住址格心 +
+// 站位圈槽位（slotOffset），姿态 = 待机（逐人相位错开；行走 / 干活归 P4.5-2/3）。
+func (a *villagerAssets) buildVillagerBatch(villagers []sim.Villager) (pos, colors, shadow []float32) {
+	for _, villager := range villagers {
+		figure, err := a.assemble(villager.Seed)
+		if err != nil {
+			log.Printf("tiny-town/render: 村民 %d 拼装失败：%v", villager.ID, err)
+			continue
+		}
+		center := sim.TileCenter(villager.Home.Col, villager.Home.Row)
+		offX, offZ, yaw := villagerSlotOffset(villager.ID, villager.Seed)
+		at := [2]float64{center.X + offX, center.Z + offZ}
+		// 静态相位逐人不同（同一批人不齐步呼吸）
+		pose := villagerPoseOf("idle", float64(villager.ID)*1.7)
+		bodyPos, bodyColors := figure.bakeVillager(pose, at, yaw, false)
+		pos = append(pos, bodyPos...)
+		colors = append(colors, bodyColors...)
+		shadowPos, _ := figure.bakeVillager(pose, at, yaw, true)
+		shadow = append(shadow, shadowPos...)
+	}
+	return pos, colors, shadow
+}

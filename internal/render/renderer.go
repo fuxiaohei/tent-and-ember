@@ -581,6 +581,10 @@ type propsGeometry struct {
 	roadColors *colorPair // 静态（now == next）
 	treeShadow []float32  // 树影盘位置（y = nature.shadow.Y）
 	rockShadow []float32  // 石影盘位置（y = rock.shadow.Y）
+	// —— P4.5 村民（P4.5-1 静态批：站位圈待机姿；动画 P4.5-2 换蒙皮）——
+	villagerPos    []float32
+	villagerColors *colorPair
+	villagerShadow []float32
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -642,6 +646,8 @@ type propsBuffers struct {
 	treePos, treeSway, treeColors                  *gpu.Buffer
 	rockPos, rockColors                            *gpu.Buffer
 	roadPos, roadColors                            *gpu.Buffer
+	villagerPos, villagerColors                    *gpu.Buffer
+	villagerShadowBuf                              *gpu.Buffer
 	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
 	treeShadowU, rockShadowU                       *gpu.Buffer
 	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
@@ -658,6 +664,7 @@ type propsBuffers struct {
 	smokeGeos                                      map[string]*smokeGeometry // 建筑 → 列局部系烟几何
 	smokeDraws                                     map[string]*smokeDraw     // 站点 → 逐串 draw
 	treeCount, rockCount, roadCount                uint32
+	villagerCount, villagerShadowCount             uint32
 	treeShadowCount, rockShadowCount               uint32
 	bodyCount, bodyShadowCount                     uint32
 	flagCount, flameCount                          uint32
@@ -714,6 +721,15 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 		return err
 	}
 	if p.roadColors, err = newBuf("tiny-town.render.road.colors", packColors(geo.roadColors)); err != nil {
+		return err
+	}
+	if p.villagerPos, err = newBuf("tiny-town.render.villager.pos", packFloats(geo.villagerPos)); err != nil {
+		return err
+	}
+	if p.villagerColors, err = newBuf("tiny-town.render.villager.colors", packColors(geo.villagerColors)); err != nil {
+		return err
+	}
+	if p.villagerShadowBuf, err = newBuf("tiny-town.render.villager.shadow", packFloats(geo.villagerShadow)); err != nil {
 		return err
 	}
 	if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
@@ -857,6 +873,8 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	p.treeCount = uint32(len(geo.treePos) / 3)
 	p.rockCount = uint32(len(geo.rockPos) / 3)
 	p.roadCount = uint32(len(geo.roadPos) / 3)
+	p.villagerCount = uint32(len(geo.villagerPos) / 3)
+	p.villagerShadowCount = uint32(len(geo.villagerShadow) / 3)
 	p.treeShadowCount = uint32(len(geo.treeShadow) / 3)
 	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
 	p.bodyCount = uint32(len(geo.bodyPos) / 3)
@@ -885,6 +903,13 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.rockPos, 0)
 		pass.SetVertexBuffer(1, p.rockColors, 0)
 		pass.Draw(p.rockCount, 0)
+	}
+	if p.villagerCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.villagerPos, 0)
+		pass.SetVertexBuffer(1, p.villagerColors, 0)
+		pass.Draw(p.villagerCount, 0)
 	}
 	if p.bodyCount > 0 {
 		pass.SetPipeline(r.bodyPipeline)
@@ -938,6 +963,13 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
 		pass.Draw(p.bodyShadowCount, 0)
 	}
+	if p.villagerShadowCount > 0 {
+		// 村民影与建筑影同款着色（TS createBuildingShadowMaterial），共用一个 tint 组
+		pass.SetPipeline(r.shadowPipeline)
+		pass.SetBindGroup(2, p.bodyShadowGroup)
+		pass.SetVertexBuffer(0, p.villagerShadowBuf, 0)
+		pass.Draw(p.villagerShadowCount, 0)
+	}
 	// 火光三件套（透明不写深度）：火苗在下、加色的光池与门光叠在上
 	if p.flameCount > 0 {
 		pass.SetPipeline(r.flamePipeline)
@@ -989,6 +1021,7 @@ func (p *propsBuffers) close() {
 		p.treePos, p.treeSway, p.treeColors,
 		p.rockPos, p.rockColors,
 		p.roadPos, p.roadColors,
+		p.villagerPos, p.villagerColors, p.villagerShadowBuf,
 		p.treeShadowBuf, p.rockShadowBuf,
 		p.treeShadowU, p.rockShadowU,
 		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,

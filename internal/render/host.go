@@ -44,6 +44,7 @@ type Host struct {
 	terrain   *terrainSeasons
 	nature    *natureAssets
 	buildings *buildingAssets
+	villagers *villagerAssets
 
 	// pinchStart 是捏合手势开始时的缩放（OnPinch 的 Value 是从起点累计的倍数）。
 	pinchStart float64
@@ -83,6 +84,9 @@ func (h *Host) CreateScene(options game.SceneOptions) (game.Scene, error) {
 	if h.buildings != nil {
 		s.setBuildings(h.buildings)
 	}
+	if h.villagers != nil {
+		s.setVillagerAssets(h.villagers)
+	}
 	s.maybeBuild(h.cx, h.dev)
 	return s, nil
 }
@@ -102,6 +106,9 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 	for _, ref := range m.Buildings.Files() {
 		refs[ref.File] = ref
 	}
+	for _, ref := range m.Villager.Files() {
+		refs[ref.File] = ref
+	}
 	var files []string
 	for _, kit := range n.Trees.Kits {
 		files = append(files, kit.File)
@@ -117,6 +124,17 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 			files = append(files, stage.File)
 		}
 	}
+	// 村民套件（P4.5）：部件 / 影 / 工具 / 车全部逐个装载
+	for _, piece := range m.Villager.Pieces {
+		files = append(files, piece.File)
+	}
+	for _, ref := range m.Villager.Shadows {
+		files = append(files, ref.File)
+	}
+	for _, item := range m.Villager.Tools.Items {
+		files = append(files, item.File)
+	}
+	files = append(files, m.Villager.Cart.File)
 
 	glbs := map[string]*assets.GLB{}
 	var load func(int)
@@ -127,13 +145,20 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 				log.Printf("tiny-town/render: 物件层数据构建失败：%v", err)
 				return
 			}
+			villager, err := buildVillagerAssets(m.Villager, glbs)
+			if err != nil {
+				log.Printf("tiny-town/render: 村民套件构建失败：%v", err)
+				return
+			}
 			h.nature = nature.nature
 			h.buildings = nature.buildings
-			log.Printf("tiny-town/render: 物件层数据就绪（%d 套件、%d 边影盘、石模板 %d 顶点、建筑 %d 种）",
-				len(n.Trees.Kits), n.Trees.Shadow.Segments, len(n.Rock.Template.Vertices), len(m.Buildings.Buildings))
+			h.villagers = villager
+			log.Printf("tiny-town/render: 物件层数据就绪（%d 套件、%d 边影盘、石模板 %d 顶点、建筑 %d 种、村民部件 %d 块）",
+				len(n.Trees.Kits), n.Trees.Shadow.Segments, len(n.Rock.Template.Vertices), len(m.Buildings.Buildings), len(m.Villager.Pieces))
 			if h.scene != nil {
 				h.scene.setNature(nature.nature)
 				h.scene.setBuildings(nature.buildings)
+				h.scene.setVillagerAssets(villager)
 				h.scene.maybeBuild(h.cx, h.dev)
 			}
 			return
