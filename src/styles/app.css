@@ -215,7 +215,9 @@ button {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  /* 单行（没有愿望行）时内容垂直居中：min-height 多出的空间不垫在底部 */
+  justify-content: center;
+  gap: 8px;
   min-height: 40px;
   padding: 8px 14px;
   border: 1px solid #d4d4d8;
@@ -238,10 +240,10 @@ button {
   outline-offset: 1px;
 }
 
-/* 目标行：标签 / 目标 / 进度 / 经验右对齐一排 */
+/* 目标行：标签 / 目标 / 进度 / 经验右对齐一排；按基线对齐——数字是 Baloo 2、中文回落系统字体，两种字体在行盒里的基线高度不同 */
 .home_goal-row {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -282,14 +284,17 @@ button {
   white-space: nowrap;
 }
 
-/* 愿望行：与目标行之间一条横线，右对齐 */
+/* 愿望行：愿望泡 + 一句文案，与目标行之间一条横线，右缘与目标行齐；线上下各留 8px */
 .home_goal-petition {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
   border-top: 1px solid #d4d4d8;
-  padding-top: 6px;
+  padding-top: 8px;
   color: #71717a;
   font-size: 15px;
   line-height: 1.2;
-  text-align: right;
   white-space: nowrap;
 }
 

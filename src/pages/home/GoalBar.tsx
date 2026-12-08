@@ -7,6 +7,7 @@ import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { ChronicleView, GoalView, PetitionView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { signedDelta } from '@src/strings/format'
+import { IconWish } from '@src/ui/icons'
 import { ChroniclePanel } from '@src/pages/home/ChroniclePanel'
 import { wishText } from '@src/pages/home/petitionText'
 
@@ -88,7 +89,10 @@ export function GoalBar(props: GoalBarProps) {
           </Show>
         </span>
         <Show when={activeWish() !== null}>
-          <span class="home_goal-petition">{wishLine()}</span>
+          <span class="home_goal-petition">
+            <IconWish size={15} />
+            <span>{wishLine()}</span>
+          </span>
         </Show>
       </button>
       <Show when={props.open}>
