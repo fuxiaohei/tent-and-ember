@@ -30,6 +30,11 @@ const (
 	// gridLineColor / mapBoundaryColor 是内部网格线与地图轮廓（TS GRID_LINE / MAP_BOUNDARY，sRGB）。
 	gridLineColor    = "#e4e4e7"
 	mapBoundaryColor = "#a1a1aa"
+	// ghostOKColor / ghostBlockedColor / ghostOpacity 是放置虚影（TS scenePlacement）：
+	// 能落绿、不能落红；白天的原色也压一点透明。
+	ghostOKColor      = "#8fc46a"
+	ghostBlockedColor = "#d97a6c"
+	ghostOpacity      = 0.62
 )
 
 var (
@@ -266,6 +271,8 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.treeLayer != nil && s.treeLayer.colors.dirty && s.renderer.props != nil {
 		s.renderer.writeColors(s.dev, s.treeLayer.colors, s.renderer.props.treeColors)
 	}
+	// 放置虚影（P4.4-3）：状态每帧落，几何按建筑缓存
+	s.updateGhost()
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
 	view := s.rig.view()
 	dir := orbitDirection(view.Elevation, view.Azimuth)
@@ -341,6 +348,38 @@ func (s *Scene) rebuildProps() {
 	if err := s.renderer.setProps(s.dev, geo); err != nil {
 		log.Printf("tiny-town/render: 物件层上传失败：%v", err)
 	}
+}
+
+// updateGhost 落放置虚影的状态（P4.4-3）：虚影挂在 selected 格（拾取归 P4.7，
+// 那时换成真正的悬停格），能落绿 / 不能落红（CanPlace 说了算）。
+func (s *Scene) updateGhost() {
+	if s.buildMode == nil || s.selected == nil || s.buildings == nil {
+		s.renderer.ghostVisible = false
+		return
+	}
+	geo, err := s.buildings.stage(s.buildMode.Building, "finished")
+	if err != nil || geo.body == nil {
+		s.renderer.ghostVisible = false
+		return
+	}
+	s.renderer.ensureGhost(s.dev, s.buildMode.Building, geo.body.pos, geo.body.colors)
+	center := sim.TileCenter(s.selected.Col, s.selected.Row)
+	yaw := sim.FacingYaw(sim.FacingAt(*s.selected, s.buildMode.Building))
+	cos, sin := math.Cos(yaw), math.Sin(yaw)
+	// 列主序 mat4：绕 y 转 yaw + 平移到格心（摆位只换 uniform，几何不动）
+	s.renderer.ghostModel = [16]float32{
+		float32(cos), 0, float32(sin), 0,
+		0, 1, 0, 0,
+		float32(-sin), 0, float32(cos), 0,
+		float32(center.X), 0, float32(center.Z), 1,
+	}
+	tint := hexLinear(ghostBlockedColor)
+	if s.buildMode.CanPlace == nil || s.buildMode.CanPlace(*s.selected) {
+		tint = hexLinear(ghostOKColor)
+	}
+	s.renderer.ghostTint = [4]float32{float32(tint[0]), float32(tint[1]), float32(tint[2]), float32(ghostOpacity)}
+	s.renderer.ghostBuilding = s.buildMode.Building
+	s.renderer.ghostVisible = true
 }
 
 // treeColors 把树四季色挂进换季状态机（首次 attach，批次变了就换一份 pair）。
@@ -485,7 +524,7 @@ func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing,
 	s.villagers, s.spots, s.villOut, s.workSites = villagers, spots, out, sites
 }
 
-// SetBuildMode 进出放置模式：虚影跟着悬停格画；nil = 不在放置。P4.7 实现，先收状态。
+// SetBuildMode 进出放置模式：虚影跟着 selected 格画（P4.4-3）；nil = 不在放置。
 func (s *Scene) SetBuildMode(mode *game.BuildMode) {
 	if s.disposed {
 		return

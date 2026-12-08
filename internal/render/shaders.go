@@ -469,6 +469,34 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 		vec3Lit(hexLinear("#fff3c8")), vec3Lit(hexLinear("#ffb648")))
 }
 
+// ghostWGSL 是放置虚影（P4.4-3，TS scenePlacement 的 ghostMaterial）：
+// 成品本体的烘色 × 绿 / 红 tint，半透明不写深度、双面；摆位走 draw_u.model
+// （悬停换格只换 uniform，几何不动）。
+const ghostWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct GhostVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: GhostVIn) -> VOut {
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(in.pos, 1.0);
+	out.color = in.color * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), draw_u.tint.a);
+}
+`
+
 // vec3Lit 是 [3]float64 → WGSL 的 vec3<f32> 字面量（色端注入用）。
 func vec3Lit(c [3]float64) string {
 	return fmt.Sprintf("vec3<f32>(%.9g, %.9g, %.9g)", c[0], c[1], c[2])

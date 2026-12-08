@@ -441,3 +441,69 @@ func writeShot(t *testing.T, path string, img image.Image) {
 		t.Fatalf("写 png：%v", err)
 	}
 }
+
+// TestPlacementGhostSmoke：放置虚影（P4.4-3）——能落绿 / 不能落红，
+// 摆在 selected 格、朝向随格子（拾取归 4.7，这里直接喂 selected）。
+func TestPlacementGhostSmoke(t *testing.T) {
+	frame := sim.GridFrame
+	shape := sim.ShapeMap(frame, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	covers := sim.BuildCovers(terrain, 42)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene
+	scene.setTerrain(loadTerrainGolden(t))
+	scene.setNature(loadNatureTest(t))
+	scene.setBuildings(loadBuildingsTest(t))
+
+	okTile := sim.TileCoord{Col: 15, Row: 15}
+	blockedTile := sim.TileCoord{Col: 16, Row: 16}
+	scene.SetBuildMode(&game.BuildMode{
+		Building: "residence",
+		CanPlace: func(coord sim.TileCoord) bool { return coord == okTile },
+	})
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return host.Node(cx)
+	}, nsgotest.Size(800, 500))
+	scene.fade.show("spring", "spring", 0)
+	scene.sceneTime = 0
+
+	// 能落的格：绿虚影
+	scene.SetSelected(&okTile)
+	settleFrames(t, app, scene)
+	if !scene.renderer.ghostVisible {
+		t.Fatal("虚影没显示")
+	}
+	img, err := app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels：%v", err)
+	}
+	writeShot(t, filepath.Join("out", "ghost-ok.png"), img)
+
+	// 不能落的格：红虚影
+	scene.SetSelected(&blockedTile)
+	settleFrames(t, app, scene)
+	tint := scene.renderer.ghostTint
+	if !(tint[0] > tint[1]) {
+		t.Errorf("虚影 tint 不是红档：rgb=(%.2f, %.2f, %.2f)", tint[0], tint[1], tint[2])
+	}
+	img, err = app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels（红）：%v", err)
+	}
+	writeShot(t, filepath.Join("out", "ghost-blocked.png"), img)
+
+	// 退出放置模式：虚影消失
+	scene.SetBuildMode(nil)
+	settleFrames(t, app, scene)
+	if scene.renderer.ghostVisible {
+		t.Error("退出放置模式后虚影还在")
+	}
+}

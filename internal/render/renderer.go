@@ -79,6 +79,8 @@ type sceneRenderer struct {
 	treePipeline, shadowPipeline *gpu.Pipeline
 	// P4.4-2 火光系统：门帘 / 旗（swayWGSL 两档风）、火苗、光池、门洞暖光。
 	bodyPipeline, flagPipeline, flamePipeline, poolPipeline, doorPipeline *gpu.Pipeline
+	// P4.4-3 放置虚影（ghostWGSL）：摆位走 draw uniform，几何按建筑缓存。
+	ghostPipeline *gpu.Pipeline
 
 	animBuf   *gpu.Buffer
 	animGroup *gpu.BindGroup
@@ -97,6 +99,15 @@ type sceneRenderer struct {
 	// tint.a = 夜色 0~1（光池 / 门光的强度与摆幅都跟它）。
 	fireDrawBuf   *gpu.Buffer
 	fireDrawGroup *gpu.BindGroup
+
+	// 虚影：每帧状态（scene 落）+ 按建筑缓存的模型空间本体。
+	ghostDrawBuf   *gpu.Buffer
+	ghostDrawGroup *gpu.BindGroup
+	ghosts         map[string]*ghostBuffers
+	ghostBuilding  string
+	ghostModel     [16]float32
+	ghostTint      [4]float32
+	ghostVisible   bool
 
 	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
 	props *propsBuffers
@@ -170,6 +181,12 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		return nil, err
 	}
 	if r.fireDrawGroup, err = uniformGroup("tiny-town.render.fire.u.group", drawLayout, r.fireDrawBuf, drawSize); err != nil {
+		return nil, err
+	}
+	if r.ghostDrawBuf, err = newUniform("tiny-town.render.ghost.u", drawSize, encodeDraw(nil, identity, [4]float32{0, 0, 0, 0})); err != nil {
+		return nil, err
+	}
+	if r.ghostDrawGroup, err = uniformGroup("tiny-town.render.ghost.u.group", drawLayout, r.ghostDrawBuf, drawSize); err != nil {
 		return nil, err
 	}
 
@@ -328,6 +345,11 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer}, layouts, false, gpu.BlendAdditive()); err != nil {
 		return nil, err
 	}
+	if r.ghostPipeline, err = build("ghost", shaderWithEncode(ghostWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	r.ghosts = map[string]*ghostBuffers{}
 
 	// —— 几何缓冲（换季只重写颜色那一个；空几何不建，draw 按计数跳过）——
 	newBuffer := func(label string, data []byte) (*gpu.Buffer, error) {
@@ -423,6 +445,10 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	// 火光 uniform：tint.rgb = 昼夜火焰色、tint.a = 夜色（光池 / 门光跟它）
 	dev.WriteBuffer(r.fireDrawBuf, 0, encodeDraw(nil, identityMat4,
 		[4]float32{float32(anim.flameTint[0]), float32(anim.flameTint[1]), float32(anim.flameTint[2]), float32(anim.nightness)}))
+	// 放置虚影 uniform：模型矩阵（悬停格 + 朝向）× 绿 / 红 tint
+	if r.ghostVisible {
+		dev.WriteBuffer(r.ghostDrawBuf, 0, encodeDraw(nil, r.ghostModel, r.ghostTint))
+	}
 
 	// 换季只重写颜色缓冲：位置与逐顶点参数那整个缓冲不动（ADR-004 §1）——
 	// 颜色脏写由 writeColors 处理（scene 按 colorPair.dirty 调）。
@@ -530,6 +556,34 @@ type propsGeometry struct {
 // staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
 func staticColorPair(colors []float32) *colorPair {
 	return &colorPair{now: colors, next: colors}
+}
+
+// ghostBuffers 是一座建筑的虚影几何（模型空间成品本体，按建筑缓存）。
+type ghostBuffers struct {
+	pos, colors *gpu.Buffer
+	count       uint32
+}
+
+// ensureGhost 缓存 / 建一座建筑的虚影几何（模型空间；摆位每帧走 draw uniform）。
+func (r *sceneRenderer) ensureGhost(dev *gpu.Device, building string, pos, colors []float32) {
+	if _, ok := r.ghosts[building]; ok {
+		return
+	}
+	posBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+		Label: "tiny-town.render.ghost." + building + ".pos", Size: uint64(len(pos) * 4),
+		Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(pos), Retained: true,
+	})
+	if err != nil {
+		return
+	}
+	colorBuf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+		Label: "tiny-town.render.ghost." + building + ".colors", Size: uint64(len(colors) * 4),
+		Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: packFloats(colors), Retained: true,
+	})
+	if err != nil {
+		return
+	}
+	r.ghosts[building] = &ghostBuffers{pos: posBuf, colors: colorBuf, count: uint32(len(pos) / 3)}
 }
 
 // propsBuffers 是物件层的 GPU 缓冲（重建时整组换掉）。
@@ -762,6 +816,16 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.glowPos, 0)
 		pass.SetVertexBuffer(1, p.glowColors, 0)
 		pass.Draw(p.glowCount, 0)
+	}
+	// 放置虚影压轴（TS renderOrder 2）：半透明预览，浮在一切之上
+	if r.ghostVisible {
+		if ghost := r.ghosts[r.ghostBuilding]; ghost != nil {
+			pass.SetPipeline(r.ghostPipeline)
+			pass.SetBindGroup(2, r.ghostDrawGroup)
+			pass.SetVertexBuffer(0, ghost.pos, 0)
+			pass.SetVertexBuffer(1, ghost.colors, 0)
+			pass.Draw(ghost.count, 0)
+		}
 	}
 }
 
