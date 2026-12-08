@@ -340,8 +340,16 @@ func (t siteTransform) append(pos, colors, flex *[]float32, part *buildingPart) 
 	if colors != nil && moved.colors != nil {
 		*colors = append(*colors, moved.colors...)
 	}
-	if flex != nil && moved.flex != nil {
-		*flex = append(*flex, moved.flex...)
+	if flex != nil {
+		// 柔度流必须与顶点数等长：缺 _FLAGFLEX 的部件补零（不摆），
+		// 短一截会让后面的逐顶点流整体错位（实机「几何花掉」的根源）。
+		if moved.flex != nil {
+			*flex = append(*flex, moved.flex...)
+		} else {
+			for vertex := 0; vertex < len(moved.pos)/3; vertex++ {
+				*flex = append(*flex, 0)
+			}
+		}
 	}
 }
 

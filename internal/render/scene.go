@@ -84,6 +84,9 @@ type Scene struct {
 	flameTint [3]float64
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
 	smokes map[string]*smokeRun
+	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
+	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
+	showcase *showcaseData
 
 	renderer *sceneRenderer
 	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
@@ -314,8 +317,14 @@ func (s *Scene) rebuildProps() {
 	if s.props != nil {
 		treeItems, rocks = s.props.Trees, s.props.Rocks
 	}
+	sites := s.sites
+	roads := s.roads
+	if s.showcase != nil {
+		sites = append(append([]game.SiteOnIsland(nil), sites...), s.showcase.sites...)
+		roads = append(append([]sim.RoadLink(nil), roads...), s.showcase.roads...)
+	}
 	if s.buildings != nil {
-		built, yardTrees, err := s.buildings.buildSiteBatch(s.sites)
+		built, yardTrees, err := s.buildings.buildSiteBatch(sites)
 		bodyBatch = built
 		if err != nil {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
@@ -358,7 +367,7 @@ func (s *Scene) rebuildProps() {
 		geo.rockShadow = rockBatch.Shadow
 		geo.rockShadowTint = shadowTint(s.nature.rock.Constants.Shadow.Color, s.nature.rock.Constants.Shadow.Opacity)
 	}
-	roadBatch := buildRoadBatch(s.roads, s.yardTiles(), s.seed)
+	roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
 	geo.roadPos = roadBatch.Positions
 	geo.roadColors = staticColorPair(roadBatch.Colors)
 	// 烟柱（P4.4-4）：几何按建筑送、运行态按站点身份续（重建不清浓淡）
@@ -406,32 +415,39 @@ func (s *Scene) stepSmokes(realSeconds float64) {
 // updateGhost 落放置虚影的状态（P4.4-3）：虚影挂在 selected 格（拾取归 P4.7，
 // 那时换成真正的悬停格），能落绿 / 不能落红（CanPlace 说了算）。
 func (s *Scene) updateGhost() {
-	if s.buildMode == nil || s.selected == nil || s.buildings == nil {
+	mode, tile := s.buildMode, s.selected
+	if mode == nil && s.showcase != nil {
+		// 展示层的虚影（驱动层没在放置时才显示）
+		mode, tile = s.showcase.ghostMode, &s.showcase.ghostTile
+	}
+	if mode == nil || tile == nil || s.buildings == nil {
 		s.renderer.ghostVisible = false
 		return
 	}
-	geo, err := s.buildings.stage(s.buildMode.Building, "finished")
+	geo, err := s.buildings.stage(mode.Building, "finished")
 	if err != nil || geo.body == nil {
 		s.renderer.ghostVisible = false
 		return
 	}
-	s.renderer.ensureGhost(s.dev, s.buildMode.Building, geo.body.pos, geo.body.colors)
-	center := sim.TileCenter(s.selected.Col, s.selected.Row)
-	yaw := sim.FacingYaw(sim.FacingAt(*s.selected, s.buildMode.Building))
+	s.renderer.ensureGhost(s.dev, mode.Building, geo.body.pos, geo.body.colors)
+	center := sim.TileCenter(tile.Col, tile.Row)
+	yaw := sim.FacingYaw(sim.FacingAt(*tile, mode.Building))
 	cos, sin := math.Cos(yaw), math.Sin(yaw)
-	// 列主序 mat4：绕 y 转 yaw + 平移到格心（摆位只换 uniform，几何不动）
+	// 列主序 mat4：绕 y 转 yaw + 平移到格心（摆位只换 uniform，几何不动）。
+	// y 抬 4mm：虚影与地面同深度会 z-fight 闪烁（实机「一直在动」的观感来源），
+	// 抬一点看不见但稳（TS 侧无此问题：深度缓冲路径不同）。
 	s.renderer.ghostModel = [16]float32{
 		float32(cos), 0, float32(sin), 0,
 		0, 1, 0, 0,
 		float32(-sin), 0, float32(cos), 0,
-		float32(center.X), 0, float32(center.Z), 1,
+		float32(center.X), 0.004, float32(center.Z), 1,
 	}
 	tint := hexLinear(ghostBlockedColor)
-	if s.buildMode.CanPlace == nil || s.buildMode.CanPlace(*s.selected) {
+	if mode.CanPlace == nil || mode.CanPlace(*tile) {
 		tint = hexLinear(ghostOKColor)
 	}
 	s.renderer.ghostTint = [4]float32{float32(tint[0]), float32(tint[1]), float32(tint[2]), float32(ghostOpacity)}
-	s.renderer.ghostBuilding = s.buildMode.Building
+	s.renderer.ghostBuilding = mode.Building
 	s.renderer.ghostVisible = true
 }
 
@@ -457,9 +473,18 @@ func (s *Scene) treeColors(batch *treeBatch) *colorPair {
 
 // yardTiles 有建筑的格（路的院子收边用，TS roadYards = sites.map(s => s.coord)）。
 func (s *Scene) yardTiles() []sim.TileCoord {
-	out := make([]sim.TileCoord, 0, len(s.sites))
+	total := len(s.sites)
+	if s.showcase != nil {
+		total += len(s.showcase.sites)
+	}
+	out := make([]sim.TileCoord, 0, total)
 	for _, site := range s.sites {
 		out = append(out, site.Coord)
+	}
+	if s.showcase != nil {
+		for _, site := range s.showcase.sites {
+			out = append(out, site.Coord)
+		}
 	}
 	return out
 }
@@ -523,6 +548,11 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 	}
 	s.props = props
 	s.propsDirty = true
+	// 展示层等真实 props 到了再摆（挑空地要避开树 / 石），建一次就够
+	// （showcase.go；P5 删展示层时连这个钩子一起删）。
+	if showcaseOn && s.showcase == nil {
+		s.applyShowcase(buildShowcase(s))
+	}
 }
 
 // SetTiles 同步格子表：砍树 / 采石后可走范围会变，拾取与居民层兜底读新表。P4.7 起用，先收状态。

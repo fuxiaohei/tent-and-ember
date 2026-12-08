@@ -515,3 +515,50 @@ func TestPlacementGhostSmoke(t *testing.T) {
 		t.Error("退出放置模式后虚影还在")
 	}
 }
+
+// TestShowcaseSmoke：P4 全要素展示层的截图（装饰摆件非玩法）——
+// 建筑三态 / 火光 / 烟 / 旗 / 路网 / 虚影都得在画面上。
+func TestShowcaseSmoke(t *testing.T) {
+	frame := sim.GridFrame
+	shape := sim.ShapeMap(frame, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	covers := sim.BuildCovers(terrain, 42)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+	props := sim.BuildMapProps(terrain, 42, covers)
+
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene
+	scene.setTerrain(loadTerrainGolden(t))
+	scene.setNature(loadNatureTest(t))
+	scene.setBuildings(loadBuildingsTest(t))
+	scene.SetProps(&props)
+	scene.applyShowcase(buildShowcase(scene))
+	if scene.showcase == nil || len(scene.showcase.sites) == 0 {
+		t.Fatal("展示层没摆上东西")
+	}
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return host.Node(cx)
+	}, nsgotest.Size(1200, 750))
+	scene.fade.show("spring", "spring", 0)
+	scene.sceneTime = 1.2
+	settleFrames(t, app, scene)
+
+	p := scene.renderer.props
+	t.Logf("展示层：%d 工地（body %d / shake %d）、路 %d 顶点、烟 %d 串、虚影 %v",
+		len(scene.showcase.sites), p.bodyCount, p.shakeCount, p.roadCount, len(p.smokeDraws), scene.renderer.ghostVisible)
+	if p.bodyCount == 0 || p.shakeCount == 0 || p.roadCount == 0 || !scene.renderer.ghostVisible {
+		t.Error("展示层缺块")
+	}
+
+	img, err := app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels：%v", err)
+	}
+	writeShot(t, filepath.Join("out", "showcase.png"), img)
+}
