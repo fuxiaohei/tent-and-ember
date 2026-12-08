@@ -26,6 +26,7 @@ import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
 export type {
   BuyOfferView,
+  OrderView,
   TechView,
   TownView,
   TradeOfferView,
@@ -169,7 +170,7 @@ export type GameEvent =
   /** 经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast */
   | {
       readonly type: 'experience-changed'
-      readonly reason: Exclude<ExperienceReason, 'milestone'>
+      readonly reason: Exclude<ExperienceReason, 'milestone' | 'order'>
       readonly delta: number
     }
   /** 里程碑达成的涨跌：toast 带目标名，`goal` 是哪一条 */
@@ -178,6 +179,13 @@ export type GameEvent =
       readonly reason: 'milestone'
       readonly delta: number
       readonly goal: MilestoneId
+    }
+  /** 订单交齐的涨跌：toast 带货名，`order` 是哪一张 */
+  | {
+      readonly type: 'experience-changed'
+      readonly reason: 'order'
+      readonly delta: number
+      readonly order: ResourceKind
     }
   /** 选人结果；`null` = 收起，`changed` = 玩家真的换了选中的人（false 是同人卡片刷新） */
   | {
@@ -703,10 +711,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     for (const notice of next.experience.notices) {
       if (notice.id <= lastNoticeId) continue
       lastNoticeId = notice.id
-      const { reason, delta, goal } = notice
+      const { reason, delta, goal, order } = notice
       if (reason === 'milestone' && goal !== undefined) {
         emit({ type: 'experience-changed', reason: 'milestone', delta, goal })
-      } else if (reason !== 'milestone') {
+      } else if (reason === 'order' && order !== undefined) {
+        emit({ type: 'experience-changed', reason: 'order', delta, order })
+      } else if (reason !== 'milestone' && reason !== 'order') {
         emit({ type: 'experience-changed', reason, delta })
       }
     }

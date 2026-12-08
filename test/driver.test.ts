@@ -174,6 +174,7 @@ describe('游戏驱动层', () => {
         incidentAt: null,
         festivals: 0,
         petitions: 0,
+        orders: 0,
       },
     })
     driver.step(0)

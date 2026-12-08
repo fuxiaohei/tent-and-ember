@@ -282,7 +282,7 @@ export const en = {
       tech: (delta: number) => `Experience ${signedDelta(delta)} — technology unlocked`,
       festival: (delta: number) => `Experience ${signedDelta(delta)} — festival`,
       petition: (delta: number) => `Experience ${signedDelta(delta)} — wish granted`,
-    } satisfies Record<Exclude<ExperienceReason, 'milestone'>, (delta: number) => string>,
+    } satisfies Record<Exclude<ExperienceReason, 'milestone' | 'order'>, (delta: number) => string>,
   },
 
   /** 年度节庆 */
@@ -475,6 +475,18 @@ export const en = {
     buyTotal: (coins: number) => `-${coins} coins`,
     /** 买入整单放不下时的提示 */
     buyFull: 'Storage is full',
+    /** 卖出页顶部的本次订单：进度与每步价 */
+    order: {
+      label: 'Orders',
+      /** 进度：`12 / 30` */
+      progress: (done: number, total: number) => `${done} / ${total}`,
+      /** 每步给多少：`8 / lot` */
+      perStep: (price: number) => `${price} / lot`,
+      done: 'Done',
+      /** 交齐的 toast：`Order filled: Wood · Experience +5` */
+      toast: (name: string, delta: number) =>
+        `Order filled: ${name} · Experience ${signedDelta(delta)}`,
+    },
     /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
     tech: {
       label: 'Technologies',

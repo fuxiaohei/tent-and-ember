@@ -290,6 +290,7 @@ export function HomeView(props: HomeViewProps) {
   const [trade, setTrade] = createSignal<TradeView>({
     reason: 'no-caravan',
     offer: [],
+    orders: [],
     buy: [],
     freeSpace: 0,
     tech: { owned: [] },
@@ -426,7 +427,9 @@ export function HomeView(props: HomeViewProps) {
         showToast(
           event.reason === 'milestone'
             ? strings.goals.toast(strings.goals.name[event.goal], event.delta)
-            : strings.experience.toast[event.reason](event.delta),
+            : event.reason === 'order'
+              ? strings.trade.order.toast(strings.resources.name[event.order], event.delta)
+              : strings.experience.toast[event.reason](event.delta),
         )
         break
       case 'building-placed':
@@ -872,6 +875,7 @@ export function HomeView(props: HomeViewProps) {
       next.tech.owned.join(','),
       `space:${next.freeSpace}`,
       ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
+      ...next.orders.map((row) => `order:${row.kind}:${row.steps}:${row.delivered}:${row.price}`),
       ...next.buy.map((row) => `buy:${row.kind}:${row.lot}:${row.price}`),
     ].join('|')
     if (signature === tradeSignature) return
@@ -1252,6 +1256,7 @@ export function HomeView(props: HomeViewProps) {
             <TradeDock
               reason={trade().reason}
               offer={trade().offer}
+              orders={trade().orders}
               buy={trade().buy}
               freeSpace={trade().freeSpace}
               marketDay={marketDay()}

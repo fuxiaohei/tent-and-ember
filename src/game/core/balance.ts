@@ -395,6 +395,30 @@ export const TRADE_BUY_RATE = 2
 /** 买入价在倍数之外另加的金币 */
 export const TRADE_BUY_MARKUP = 1
 
+/** 订单每次来访几张 */
+export const ORDER_COUNT = 2
+
+/** 订单的量按日产估：一单收 8~15 天的产量（天数按种子摇） */
+export const ORDER_DAYS_MIN = 8
+export const ORDER_DAYS_MAX = 15
+
+/** 订单内每步给多少：卖价上限 × 2，恒高于赶集加价后的卖价、恒低于买入价 */
+export const ORDER_PRICE_RATE = 2
+
+/** 交齐一张订单给多少经验 */
+export const ORDER_XP = 5
+
+/** 一条产线的日产量估算（订单估量用）：木 / 鱼 / 石各一座场、食一个种植园、加工品一座坊；金币不算货 */
+export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
+  wood: 17,
+  stone: 8.5,
+  food: 40,
+  fish: 17,
+  plank: 5.7,
+  'smoked-fish': 5.7,
+  coin: 0,
+}
+
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 

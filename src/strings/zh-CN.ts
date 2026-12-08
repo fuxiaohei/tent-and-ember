@@ -367,6 +367,18 @@ export const zhCN = {
     buyTotal: (coins: number) => `-${coins} 金币`,
     /** 买入整单放不下时的提示 */
     buyFull: '仓库满了',
+    /** 卖出页顶部的本次订单：进度与每步价 */
+    order: {
+      label: '订单',
+      /** 进度：`12 / 30` */
+      progress: (done: number, total: number) => `${done} / ${total}`,
+      /** 每步给多少：`8 / 步` */
+      perStep: (price: number) => `${price} / 步`,
+      done: '✓',
+      /** 交齐的 toast：`订单交齐：木头 · 经验 +5` */
+      toast: (name: string, delta: number) =>
+        `订单交齐：${name} · 经验 ${signedDelta(delta)}`,
+    },
     tech: {
       label: '科技',
       buy: '购买',

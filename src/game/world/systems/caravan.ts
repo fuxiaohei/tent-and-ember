@@ -3,6 +3,7 @@
  * 走到哪一步不在这儿算 —— 那是 `core/caravan.ts` 按时刻现算的读数。
  */
 import { System, readResource, writeResource } from '@src/ecs'
+import { TRADE_SPECS } from '@src/game/core/balance'
 import {
   caravanEndAt,
   caravanRestTileOf,
@@ -11,12 +12,16 @@ import {
 } from '@src/game/core/caravan'
 import { calendarAt } from '@src/game/core/gameTime'
 import { shortestWalk } from '@src/game/core/hex/reach'
+import { addStock } from '@src/game/core/resources'
+import { orderPoolOf, tradeOrdersOf } from '@src/game/core/trade'
 import {
   Caravan,
   CaravanPost,
   Grid,
+  Orders,
   Plantations,
   Sites,
+  Storage,
   Tiles,
   Time,
 } from '@src/game/world/schema'
@@ -31,15 +36,18 @@ export const updateCaravan = System(
       sites: readResource(Sites),
       plantations: readResource(Plantations),
       caravanPost: readResource(CaravanPost),
+      storage: readResource(Storage),
       caravan: writeResource(Caravan),
+      orders: writeResource(Orders),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
     const trip = resources.caravan.get()
-    // 走完回程（或去年留下的）就清掉：空窗里地图上没有商队
+    // 走完回程（或去年留下的）就清掉：空窗里地图上没有商队，订单也跟着了结
     if (trip !== null && now >= caravanEndAt(trip)) {
       resources.caravan.set(null)
+      resources.orders.set({ orders: [], delivered: {} })
     }
     const post = resources.caravanPost.get()
     if (post === null) return
@@ -72,5 +80,12 @@ export const updateCaravan = System(
     // 已经走完的别再建：过了回程终点还建，清了又建会每帧翻状态
     if (now >= caravanEndAt(created)) return
     resources.caravan.set(created)
+    // 到场摇两张订单：按当时的池子（产得出或有货）摇，一次定死，走完作废
+    const store = resources.storage.get()
+    const stock = store.warehouses.reduce((sum, warehouse) => addStock(sum, warehouse.stock), store.camp)
+    resources.orders.set({
+      orders: tradeOrdersOf(orderPoolOf(TRADE_SPECS, sites, stock, now), TRADE_SPECS, resources.grid.get().seed, year),
+      delivered: {},
+    })
   },
 )

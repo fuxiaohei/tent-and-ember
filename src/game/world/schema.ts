@@ -8,7 +8,7 @@ import type { MilestoneId, TechId } from '@src/game/core/balance'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
-import type { TradeRequest } from '@src/game/core/trade'
+import type { TradeOrder, TradeRequest } from '@src/game/core/trade'
 import type { MealKind, MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
@@ -22,7 +22,7 @@ import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
-import type { ResourceStock, TrendStates } from '@src/game/core/resources'
+import type { ResourceKind, ResourceStock, TrendStates } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 import type { Petition } from '@src/game/core/petition'
 
@@ -157,6 +157,14 @@ export interface PetitionState {
 
 export const Petitions = Resource<PetitionState>()('Game/Petition')
 
+/** 本次来访的订单：到场摇好的两张 + 每张已交步数；行程结束即清，入档只为读档不丢进度 */
+export interface OrdersState {
+  readonly orders: readonly TradeOrder[]
+  readonly delivered: Readonly<Partial<Record<ResourceKind, number>>>
+}
+
+export const Orders = Resource<OrdersState>()('Game/Orders')
+
 /** 一拍里一个村民的缺额：对到村民 id */
 export interface MoodMiss {
   readonly id: number
@@ -225,6 +233,8 @@ export interface ChronicleState {
   readonly festivals: number
   /** 实现了的愿望条数 */
   readonly petitions: number
+  /** 交齐的订单数 */
+  readonly orders: number
 }
 
 export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')

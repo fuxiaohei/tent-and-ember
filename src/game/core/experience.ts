@@ -20,6 +20,7 @@ import {
   type MilestoneId,
 } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
+import type { ResourceKind } from '@src/game/core/resources'
 import type { TechState } from '@src/game/world/schema'
 
 /**
@@ -47,7 +48,7 @@ export interface ExperienceView {
   readonly notices: readonly ExperienceNotice[]
 }
 
-/** 变动的原因：各一句 toast 文案，里程碑那条带目标名 */
+/** 变动的原因：各一句 toast 文案，里程碑那条带目标名、订单那条带货名 */
 export type ExperienceReason =
   | 'camp'
   | 'daily'
@@ -58,12 +59,14 @@ export type ExperienceReason =
   | 'milestone'
   | 'festival'
   | 'petition'
+  | 'order'
 
-/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑的带是哪一条 */
+/** 一次经验变动：`delta` 是实际生效的量（封顶 / 托底后，正涨负跌）；里程碑带哪一条、订单带哪种货 */
 export interface ExperienceChange {
   readonly reason: ExperienceReason
   readonly delta: number
   readonly goal?: MilestoneId
+  readonly order?: ResourceKind
 }
 
 /** 入了队的经验变动：`id` 自增，事件流按它认新旧 */
@@ -163,7 +166,12 @@ export function grantExperience(
   runtime: ExperienceRuntime,
   sites: readonly BuildSite[],
   tech: TechState | null,
-  change: { readonly reason: ExperienceReason; readonly amount: number; readonly goal?: MilestoneId },
+  change: {
+    readonly reason: ExperienceReason
+    readonly amount: number
+    readonly goal?: MilestoneId
+    readonly order?: ResourceKind
+  },
 ): ExperienceRuntime {
   const cap = experienceCapOf(runtime.state.age, age2Unlocks(sites, tech))
   const state = addExperience(runtime.state, change.amount, cap)
@@ -172,6 +180,7 @@ export function grantExperience(
       reason: change.reason,
       delta: state.value - runtime.state.value,
       ...(change.goal === undefined ? {} : { goal: change.goal }),
+      ...(change.order === undefined ? {} : { order: change.order }),
     },
   ])
 }

@@ -91,6 +91,12 @@
 | `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]}]` |
 | `TRADE_BUY_RATE` | `2` |
 | `TRADE_BUY_MARKUP` | `1` |
+| `ORDER_COUNT` | `2` |
+| `ORDER_DAYS_MIN` | `8` |
+| `ORDER_DAYS_MAX` | `15` |
+| `ORDER_PRICE_RATE` | `2` |
+| `ORDER_XP` | `5` |
+| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0}` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |

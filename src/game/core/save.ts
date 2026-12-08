@@ -15,7 +15,7 @@ import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
-import type { FestivalState, PetitionState } from '@src/game/world/schema'
+import type { FestivalState, OrdersState, PetitionState } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
 import type {
   ChronicleState,
@@ -91,6 +91,8 @@ export interface GameSave {
   readonly festival?: FestivalState
   /** 请愿：当前愿望 / 下一条节点 / 最近了结；旧档没有按缺省读 */
   readonly petition?: PetitionState
+  /** 本次来访的订单 + 已交步数；旧档没有按「没摇过」读 */
+  readonly orders?: OrdersState
 }
 
 export const SAVE_VERSION = 1
@@ -187,6 +189,7 @@ function isGameSave(data: unknown): data is GameSave {
         isCaravanPostValue(data.caravanPost) &&
         (data.festival === undefined || isRecord(data.festival)) &&
         (data.petition === undefined || isRecord(data.petition)) &&
+        (data.orders === undefined || (isRecord(data.orders) && isArray(data.orders.orders))) &&
         (data.caravanTrip === undefined ||
           data.caravanTrip === null ||
           (isRecord(data.caravanTrip) &&

@@ -2438,7 +2438,7 @@ button.home_villager-link:focus-visible {
 /* Trade Dock：浮在 Trade 按钮上方，一行一种资源 —— 库存 + 步进 + 价 + 小计 */
 .home_trade-menu {
   width: 600px;
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2448,7 +2448,37 @@ button.home_villager-link:focus-visible {
 .home_trade-page {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+}
+
+/* 卖出页顶部的订单行：比卖单行紧凑，进度 / 每步价 / ✓ 三段定宽 */
+.home_trade-order {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  color: #3f3f46;
+  font-size: 15px;
+}
+
+.home_trade-order-progress {
+  min-width: 56px;
+  text-align: right;
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-order-rate {
+  width: 64px;
+  text-align: right;
+  color: #a16207;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_trade-order-done {
+  width: 40px;
+  text-align: right;
+  color: #15803d;
 }
 
 /* 行尾这一步要动的量：货量灰、金币金，各带图标 */
@@ -2563,7 +2593,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 6px;
+  padding: 2px 6px;
   color: #3f3f46;
   font-size: 15px;
 }
@@ -2629,7 +2659,7 @@ button.home_villager-link:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 2px;
+  padding: 4px 6px 2px;
   border-top: 1px solid #e4e4e7;
 }
 

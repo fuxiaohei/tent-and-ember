@@ -64,7 +64,7 @@ import {
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
-import { buyOfferOf, tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
+import { buyOfferOf, orderPoolOf, tradeOfferOf, tradeOrdersOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
@@ -140,6 +140,7 @@ import {
   HostInput,
   MealPlan,
   MoodQueue,
+  Orders,
   Petitions,
   Plantations,
   Plantings,
@@ -158,6 +159,7 @@ import {
   type ConsumptionState,
   type FestivalState,
   type HostInputState,
+  type OrdersState,
   type PetitionState,
   type StoreState,
   type TechState,
@@ -177,6 +179,7 @@ const EMPTY_CHRONICLE: ChronicleState = {
   incidentAt: null,
   festivals: 0,
   petitions: 0,
+  orders: 0,
 }
 
 /** 没有节庆记录：旧档没确认过、没办过 */
@@ -184,6 +187,9 @@ const EMPTY_FESTIVAL: FestivalState = { confirmedFor: null, lastFestivalAt: null
 
 /** 没有请愿：旧档没愿望、没定节点、没了结过 */
 const EMPTY_PETITION: PetitionState = { current: null, nextAt: null, last: null }
+
+/** 没有订单：本次来访还没摇过 / 不在来访 */
+const EMPTY_ORDERS: OrdersState = { orders: [], delivered: {} }
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -288,6 +294,14 @@ export interface BuyOfferView {
   readonly price: number
 }
 
+/** 一行订单的读值：收哪种货、要多少步、已交多少、每步给多少 */
+export interface OrderView {
+  readonly kind: ResourceKind
+  readonly steps: number
+  readonly delivered: number
+  readonly price: number
+}
+
 /** 科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张 */
 export interface TechView {
   readonly owned: readonly TechId[]
@@ -299,6 +313,8 @@ export interface TradeView {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的清单：dock 打开就有几行 */
   readonly offer: readonly TradeOfferView[]
+  /** 本次来访的订单：卖出页顶部两行，按卖单顺序排 */
+  readonly orders: readonly OrderView[]
   /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
   readonly buy: readonly BuyOfferView[]
   /** 全城仓储空位（各仓储容量合计 − 货物合计）：买入整单放不放得下 */
@@ -636,6 +652,45 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const lastMealAt =
     Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
     VILLAGER_MEAL_SETTLE_GAME_SECONDS
+  /** 载入的仓储：趋势快照是后加的，旧档补一份平的；存量缺的资源键补 0 */
+  const restoredStorage: StoreState =
+    saved === undefined
+      ? {
+          camp: options.resources ?? DEFAULT_RESOURCES,
+          warehouses: [],
+          past: options.resources ?? DEFAULT_RESOURCES,
+          sampledAt: startSeconds,
+          trends: FLAT_TRENDS,
+        }
+      : {
+          ...saved.storage,
+          camp: { ...EMPTY_RESOURCES, ...saved.storage.camp },
+          warehouses: saved.storage.warehouses.map((entry) => ({
+            ...entry,
+            stock: { ...EMPTY_RESOURCES, ...entry.stock },
+          })),
+          past: { ...EMPTY_RESOURCES, ...saved.storage.past },
+          trends: { ...FLAT_TRENDS, ...saved.storage.trends },
+        }
+  /** 镇上仓储合计：订单进池判定用 */
+  const restoredStock = restoredStorage.warehouses.reduce(
+    (sum, warehouse) => addStock(sum, warehouse.stock),
+    restoredStorage.camp,
+  )
+  /** 订单是后加的：旧档没这一项按没摇过读；行程在但没订单的（中途读档）按当时镇况补摇一次 */
+  const restoredOrders: OrdersState =
+    saved?.orders ??
+    (saved?.caravanTrip == null
+      ? EMPTY_ORDERS
+      : {
+          orders: tradeOrdersOf(
+            orderPoolOf(TRADE_SPECS, restoredSites, restoredStock, saved.caravanTrip.startAt),
+            TRADE_SPECS,
+            grid.seed,
+            saved.caravanTrip.year,
+          ),
+          delivered: {},
+        })
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
@@ -662,25 +717,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       ],
       [
         Storage,
-        saved === undefined
-          ? {
-              camp: options.resources ?? DEFAULT_RESOURCES,
-              warehouses: [],
-              past: options.resources ?? DEFAULT_RESOURCES,
-              sampledAt: startSeconds,
-              trends: FLAT_TRENDS,
-            }
-          : // 趋势快照是后加的：旧档没有这份，补一份平的；存量缺的资源键补 0
-            {
-              ...saved.storage,
-              camp: { ...EMPTY_RESOURCES, ...saved.storage.camp },
-              warehouses: saved.storage.warehouses.map((entry) => ({
-                ...entry,
-                stock: { ...EMPTY_RESOURCES, ...entry.stock },
-              })),
-              past: { ...EMPTY_RESOURCES, ...saved.storage.past },
-              trends: { ...FLAT_TRENDS, ...saved.storage.trends },
-            },
+        restoredStorage,
       ],
       [Carts, saved?.carts ?? []],
       // 口粮选择是后加的：旧档按默认（食物 + 鱼）读；非法值 / 空数组也回到默认
@@ -732,6 +769,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         Petitions,
         saved?.petition === undefined ? EMPTY_PETITION : { ...EMPTY_PETITION, ...saved.petition },
       ],
+      // 订单只存本次来访的：读档落在来访中途就接着交（上面已补摇）
+      [Orders, restoredOrders],
     ],
     services: [[HostInput, input]],
   })
@@ -842,6 +881,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     villagers: required(Villagers),
     festival: required(Festival),
     petition: required(Petitions),
+    orders: required(Orders),
   })
 
   return {
@@ -868,6 +908,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const chronicleState = required(Chronicle)
       const festivalState = required(Festival)
       const petitionState = required(Petitions)
+      const ordersState = required(Orders)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const plantingState = required(Plantings)
@@ -899,6 +940,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         caravanState,
         chronicleState,
         petitionState,
+        ordersState,
         input.selectVillager ?? null,
       ]
       if (
@@ -1026,6 +1068,10 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
                 ? 'no-caravan'
                 : null,
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
+          orders: ordersState.orders.map((order) => ({
+            ...order,
+            delivered: ordersState.delivered[order.kind] ?? 0,
+          })),
           buy: buyOffer,
           freeSpace,
           tech: { owned: tech?.owned ?? [] },

@@ -5,19 +5,23 @@
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
 import { caravanVisitAt } from '@src/game/core/caravan'
-import { TRADE_SPECS } from '@src/game/core/balance'
+import { ORDER_XP, TRADE_SPECS } from '@src/game/core/balance'
 import { isCampBuilding, storageCapacityOf } from '@src/game/core/construction'
+import { grantExperience } from '@src/game/core/experience'
 import { marketRateAt } from '@src/game/core/gameTime'
-import { buyOfferOf, tradeOfferOf } from '@src/game/core/trade'
-import type { ResourceCost } from '@src/game/core/resources'
+import { buyOfferOf, orderSaleOf, tradeOfferOf } from '@src/game/core/trade'
+import type { ResourceCost, ResourceKind } from '@src/game/core/resources'
 import { spendResources, storageTotal, storeResource } from '@src/game/core/resources'
 import {
   Caravan,
   Chronicle,
+  Experience,
   Grid,
   HostInput,
+  Orders,
   Sites,
   Storage,
+  Tech,
   Time,
 } from '@src/game/world/schema'
 
@@ -28,7 +32,11 @@ export const tradeResources = System(
       time: readResource(Time),
       grid: readResource(Grid),
       caravan: readResource(Caravan),
+      sites: readResource(Sites),
+      tech: readResource(Tech),
       storage: writeResource(Storage),
+      orders: writeResource(Orders),
+      experience: writeResource(Experience),
       chronicle: writeResource(Chronicle),
     },
     services: { input: service(HostInput) },
@@ -51,13 +59,22 @@ export const tradeResources = System(
       marketRateAt(resources.time.get().seconds, seed),
     )
     const costs: ResourceCost[] = []
+    const ordersState = resources.orders.get()
+    const orderOf = new Map(ordersState.orders.map((order) => [order.kind, order]))
+    const delivered = { ...ordersState.delivered }
+    const filled: ResourceKind[] = []
     let coins = 0
     for (const item of offer) {
       const lots = request.lots[item.kind] ?? 0
       if (!Number.isInteger(lots) || lots < 0) return
       if (lots === 0) continue
       costs.push({ kind: item.kind, amount: lots * item.lot })
-      coins += lots * item.price
+      // 命中订单的前 N 步按订单价，超出按当次卖单价
+      const order = orderOf.get(item.kind) ?? null
+      const sale = orderSaleOf(order, delivered[item.kind] ?? 0, lots, item.price)
+      coins += sale.coins
+      if (order !== null && sale.delivered > 0) delivered[item.kind] = sale.delivered
+      if (sale.filled) filled.push(item.kind)
     }
     if (costs.length === 0) return
     const store = resources.storage.get()
@@ -76,7 +93,24 @@ export const tradeResources = System(
       })),
     })
     const chronicle = resources.chronicle.get()
-    resources.chronicle.set({ ...chronicle, trades: chronicle.trades + 1 })
+    resources.orders.set({ ...ordersState, delivered })
+    resources.chronicle.set({
+      ...chronicle,
+      trades: chronicle.trades + 1,
+      orders: chronicle.orders + filled.length,
+    })
+    // 交齐的各发一笔经验：封顶就丢，toast 随经验变动队列走
+    if (filled.length > 0) {
+      let runtime = resources.experience.get()
+      for (const kind of filled) {
+        runtime = grantExperience(runtime, resources.sites.get(), resources.tech.get(), {
+          reason: 'order',
+          amount: ORDER_XP,
+          order: kind,
+        })
+      }
+      resources.experience.set(runtime)
+    }
   },
 )
 

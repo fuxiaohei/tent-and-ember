@@ -1,13 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DAILY_OUTPUT,
+  ORDER_DAYS_MAX,
+  ORDER_DAYS_MIN,
+  ORDER_PRICE_RATE,
   TRADE_OFFER_COUNT,
   TRADE_SPECS,
   type TradeSpec,
 } from '@src/game/core/balance'
-import { tradableLotsOf, tradeOfferOf, buyOfferOf, type TradeOffer } from '@src/game/core/trade'
+import type { BuildSite, PlaceableBuilding } from '@src/game/core/construction'
+import {
+  buyOfferOf,
+  orderPoolOf,
+  orderSaleOf,
+  tradableLotsOf,
+  tradeOfferOf,
+  tradeOrdersOf,
+  type TradeOffer,
+  type TradeOrder,
+} from '@src/game/core/trade'
 import {
   BASIC_RESOURCE_KINDS,
   EMPTY_RESOURCES,
+  type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
 
@@ -92,5 +107,83 @@ describe('商队买入', () => {
         return row.lot === spec.lot && row.price > spec.band[1]
       }),
     }).toEqual({ kinds: [...BASIC_RESOURCE_KINDS], honest: true })
+  })
+})
+
+describe('商队订单', () => {
+  /** 建成很久的一座工地 */
+  const finished = (building: PlaceableBuilding): BuildSite => ({
+    building,
+    coord: { col: 0, row: 0 },
+    startedAt: 0,
+    workers: [],
+    paused: false,
+  })
+
+  it('死单不进池：产得出（有建成产线）或仓里有货的才收', () => {
+    const stock: ResourceStock = { ...EMPTY_RESOURCES, fish: 5 }
+    expect({
+      bare: orderPoolOf(TRADE_SPECS, [], EMPTY_RESOURCES, 100000),
+      stocked: orderPoolOf(TRADE_SPECS, [], stock, 100000),
+      built: orderPoolOf(TRADE_SPECS, [finished('sawmill')], EMPTY_RESOURCES, 100000),
+    }).toEqual({
+      bare: [],
+      stocked: ['fish'],
+      built: ['plank'],
+    })
+  })
+
+  it('两张不同种，量在日产 × 8~15 天折步的带内；同种子同池同结果', () => {
+    const pool: readonly ResourceKind[] = ['wood', 'stone', 'food', 'fish']
+    const orders = tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)
+    const bands = orders.map((order) => {
+      const spec = TRADE_SPECS.find((item) => item.kind === order.kind)!
+      const daily = DAILY_OUTPUT[order.kind]
+      return {
+        kind: order.kind,
+        inBand:
+          order.steps >= Math.round((daily * ORDER_DAYS_MIN) / spec.lot) &&
+          order.steps <= Math.round((daily * ORDER_DAYS_MAX) / spec.lot),
+        priceRight: order.price === spec.band[1] * ORDER_PRICE_RATE,
+      }
+    })
+    expect({
+      count: orders.length,
+      distinct: new Set(orders.map((order) => order.kind)).size,
+      stable: JSON.stringify(orders) === JSON.stringify(tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)),
+      bands,
+    }).toEqual({
+      count: 2,
+      distinct: 2,
+      stable: true,
+      bands: bands.map((band) => ({ ...band, inBand: true, priceRight: true })),
+    })
+  })
+
+  it('前 N 步按订单价、超出按当次价（再高的价也不叠）；交满标一次，已交满再卖回原价', () => {
+    const order: TradeOrder = { kind: 'wood', steps: 10, price: 8 }
+    expect({
+      crossing: orderSaleOf(order, 6, 6, 3),
+      fresh: orderSaleOf(order, 0, 2, 3),
+      over: orderSaleOf(order, 8, 5, 12),
+      afterFull: orderSaleOf(order, 10, 2, 3),
+      none: orderSaleOf(null, 0, 2, 3),
+    }).toEqual({
+      crossing: { coins: 4 * 8 + 2 * 3, delivered: 10, filled: true },
+      fresh: { coins: 2 * 8, delivered: 2, filled: false },
+      over: { coins: 2 * 8 + 3 * 12, delivered: 10, filled: true },
+      afterFull: { coins: 2 * 3, delivered: 10, filled: false },
+      none: { coins: 2 * 3, delivered: 0, filled: false },
+    })
+  })
+
+  it('订单价恒低于同种买入价（买来交单不赚）', () => {
+    const buy = buyOfferOf(TRADE_SPECS)
+    const orders = tradeOrdersOf(['wood', 'stone', 'food', 'fish'], TRADE_SPECS, 4242, 1)
+    expect(
+      orders.every(
+        (order) => order.price < buy.find((row) => row.kind === order.kind)!.price,
+      ),
+    ).toBe(true)
   })
 })

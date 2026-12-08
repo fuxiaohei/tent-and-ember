@@ -20,6 +20,7 @@ import {
 } from '@src/game/core/resources'
 import type {
   BuyOfferView,
+  OrderView,
   TechView,
   TradeOfferView,
   TradeRequest,
@@ -52,6 +53,8 @@ export interface TradeDockProps {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的可卖清单 */
   readonly offer: readonly TradeOfferView[]
+  /** 卖出页顶部的订单：收哪种货、进度、每步价 */
+  readonly orders: readonly OrderView[]
   /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
   readonly buy: readonly BuyOfferView[]
   /** 全城仓储空位：买入整单放不下就拒绝下单 */
@@ -226,6 +229,29 @@ export function TradeDock(props: TradeDockProps) {
           </div>
           <Show when={page() === 'sell'}>
           <div class="home_trade-page" role="tabpanel" aria-label={strings.trade.sell}>
+          <Show when={props.orders.length > 0}>
+            <div class="home_trade-orders" role="group" aria-label={strings.trade.order.label}>
+              <For each={props.orders}>
+                {(order) => (
+                  <div class="home_trade-order">
+                    <ResourceIcon kind={order.kind} size={16} />
+                    <span class="home_trade-name">{strings.resources.name[order.kind]}</span>
+                    <span class="home_trade-order-progress">
+                      {strings.trade.order.progress(order.delivered, order.steps)}
+                    </span>
+                    <span class="home_trade-order-rate">
+                      {strings.trade.order.perStep(order.price)}
+                    </span>
+                    <span class="home_trade-order-done">
+                      <Show when={order.delivered >= order.steps}>
+                        {strings.trade.order.done}
+                      </Show>
+                    </span>
+                  </div>
+                )}
+              </For>
+            </div>
+          </Show>
           <Show when={props.marketDay}>
             <span class="home_trade-market">{strings.festival.market}</span>
           </Show>
