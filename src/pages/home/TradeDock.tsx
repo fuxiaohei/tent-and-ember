@@ -53,7 +53,7 @@ export interface TradeDockProps {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的可卖清单 */
   readonly offer: readonly TradeOfferView[]
-  /** 卖出页顶部的订单：收哪种货、进度、每步价 */
+  /** 本次来访的订单：哪几种货、一口价多少，两页共用一块 */
   readonly orders: readonly OrderView[]
   /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
   readonly buy: readonly BuyOfferView[]

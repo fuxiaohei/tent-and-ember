@@ -3,6 +3,7 @@ import { caravanEndAt } from '@src/game/core/caravan'
 import { gameSecondsOf, marketRateAt } from '@src/game/core/gameTime'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { storageCapacityOf } from '@src/game/core/construction'
 import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
@@ -172,6 +173,136 @@ describe('商队交易（世界）', () => {
       loaded: restored.view().storage.coin,
       saved: roundTripped?.storage.camp.coin,
     }).toEqual({ coins: row.price, loaded: row.price, saved: row.price })
+  })
+})
+
+describe('商队买入（世界）', () => {
+  it('买入扣金币、货先进营地；商队不在场整单不认', () => {
+    const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    const save = base.save()
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp: { ...EMPTY_RESOURCES, food: 500, coin: 100 },
+          warehouses: [],
+        },
+      },
+    })
+    const early = world.view()
+    const row = early.trade.buy.find((item) => item.kind === 'stone')!
+    world.input.buy = { lots: { [row.kind]: 1 } }
+    world.tick()
+    const skipped = world.view()
+    campedAt(world)
+    const before = world.view()
+    const campBefore = before.stores.find((store) => store.building === 'base-camp')!.stock[
+      row.kind
+    ]
+    world.input.buy = { lots: { [row.kind]: 1 } }
+    world.tick()
+    const after = world.view()
+    const campAfter = after.stores.find((store) => store.building === 'base-camp')!.stock[row.kind]
+    expect({
+      beforeCaravan: skipped.storage[row.kind] - early.storage[row.kind],
+      bought: after.storage[row.kind] - before.storage[row.kind],
+      paid: before.storage.coin - after.storage.coin,
+      inCamp: campAfter - campBefore,
+    }).toEqual({
+      beforeCaravan: 0,
+      bought: row.lot,
+      paid: row.price,
+      inCamp: row.lot,
+    })
+  })
+
+  it('营地满了买入的货流进仓库', () => {
+    const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    campedAt(base)
+    const save = base.save()
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
+          warehouses: [{ coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES } }],
+        },
+      },
+    })
+    const before = world.view()
+    const row = before.trade.buy.find((item) => item.kind === 'stone')!
+    world.input.buy = { lots: { [row.kind]: 1 } }
+    world.tick()
+    const after = world.view()
+    const camp = after.stores.find((store) => store.building === 'base-camp')!
+    const warehouse = after.stores.find((store) => store.building === 'warehouse')!
+    expect({
+      campGoods: camp.stock[row.kind],
+      warehouseGoods: warehouse.stock[row.kind],
+      paid: before.storage.coin - after.storage.coin,
+    }).toEqual({ campGoods: 0, warehouseGoods: row.lot, paid: row.price })
+  })
+
+  it('金币不够整单不成交：金币与货都不动', () => {
+    const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    campedAt(base)
+    const save = base.save()
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp: { ...EMPTY_RESOURCES, food: 500, coin: 0 },
+          warehouses: [],
+        },
+      },
+    })
+    const before = world.view()
+    const row = before.trade.buy.find((item) => item.kind === 'stone')!
+    world.input.buy = { lots: { [row.kind]: 1 } }
+    world.tick()
+    const after = world.view()
+    expect({
+      goods: after.storage[row.kind] - before.storage[row.kind],
+      coins: after.storage.coin - before.storage.coin,
+    }).toEqual({ goods: 0, coins: 0 })
+  })
+
+  it('全城满仓整单拒绝：账不动货不动', () => {
+    const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
+    campedAt(base)
+    const save = base.save()
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
+          warehouses: [
+            {
+              coord: save.sites[0]!.coord,
+              stock: { ...EMPTY_RESOURCES, wood: storageCapacityOf('warehouse')! },
+            },
+          ],
+        },
+      },
+    })
+    const before = world.view()
+    const row = before.trade.buy.find((item) => item.kind === 'stone')!
+    world.input.buy = { lots: { [row.kind]: 1 } }
+    world.tick()
+    const after = world.view()
+    expect({
+      freeSpace: before.trade.freeSpace,
+      goods: after.storage[row.kind] - before.storage[row.kind],
+      coins: after.storage.coin - before.storage.coin,
+    }).toEqual({ freeSpace: 0, goods: 0, coins: 0 })
   })
 })
 

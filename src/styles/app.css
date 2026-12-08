@@ -2451,7 +2451,7 @@ button.home_villager-link:focus-visible {
   gap: 1px;
 }
 
-/* 订单：交易下方、科技上方的一块，标题骑在线上，每张一行「我要 … · 一口价 …」 */
+/* 订单：交易下方、科技上方的一块，标题骑在线上，每张一行「货品胶囊 · 金币 · 成交钮」 */
 .home_trade-orders {
   display: flex;
   flex-direction: column;

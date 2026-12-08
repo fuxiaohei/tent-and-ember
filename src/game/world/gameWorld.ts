@@ -314,7 +314,7 @@ export interface TradeView {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的清单：dock 打开就有几行 */
   readonly offer: readonly TradeOfferView[]
-  /** 本次来访的订单：卖出页顶部两行，按卖单顺序排 */
+  /** 本次来访的订单：交易下方、科技上方一块，两页共用 */
   readonly orders: readonly OrderView[]
   /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
   readonly buy: readonly BuyOfferView[]
@@ -680,18 +680,19 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   )
   /** 订单是后加的：旧档没这一项按没摇过读；行程在但没订单的（中途读档）按当时镇况补摇一次 */
   const restoredOrders: OrdersState =
-    saved?.orders ??
-    (saved?.caravanTrip == null
-      ? EMPTY_ORDERS
-      : {
-          orders: tradeOrdersOf(
-            orderPoolOf(TRADE_SPECS, restoredSites, restoredStock, saved.caravanTrip.startAt),
-            TRADE_SPECS,
-            grid.seed,
-            saved.caravanTrip.year,
-          ),
-          done: [],
-        })
+    saved?.orders === undefined
+      ? saved?.caravanTrip == null
+        ? EMPTY_ORDERS
+        : {
+            orders: tradeOrdersOf(
+              orderPoolOf(TRADE_SPECS, restoredSites, restoredStock, startSeconds),
+              TRADE_SPECS,
+              grid.seed,
+              saved.caravanTrip.year,
+            ),
+            done: [],
+          }
+      : { ...EMPTY_ORDERS, ...saved.orders }
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],

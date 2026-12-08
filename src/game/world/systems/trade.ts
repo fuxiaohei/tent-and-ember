@@ -64,7 +64,6 @@ export const tradeResources = System(
       coins += lots * item.price
     }
     if (costs.length === 0) return
-    if (costs.length === 0) return
     const store = resources.storage.get()
     const paid = spendResources(
       [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],

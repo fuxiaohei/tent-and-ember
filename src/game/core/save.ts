@@ -91,7 +91,7 @@ export interface GameSave {
   readonly festival?: FestivalState
   /** 请愿：当前愿望 / 下一条节点 / 最近了结；旧档没有按缺省读 */
   readonly petition?: PetitionState
-  /** 本次来访的订单 + 已交步数；旧档没有按「没摇过」读 */
+  /** 本次来访的订单 + 已交割序号；旧档没有按「没摇过」读 */
   readonly orders?: OrdersState
 }
 
@@ -189,7 +189,10 @@ function isGameSave(data: unknown): data is GameSave {
         isCaravanPostValue(data.caravanPost) &&
         (data.festival === undefined || isRecord(data.festival)) &&
         (data.petition === undefined || isRecord(data.petition)) &&
-        (data.orders === undefined || (isRecord(data.orders) && isArray(data.orders.orders))) &&
+        (data.orders === undefined ||
+          (isRecord(data.orders) &&
+            isArray(data.orders.orders) &&
+            (data.orders.done === undefined || isArray(data.orders.done)))) &&
         (data.caravanTrip === undefined ||
           data.caravanTrip === null ||
           (isRecord(data.caravanTrip) &&
