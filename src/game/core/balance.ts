@@ -299,6 +299,19 @@ export const FESTIVAL_XP = 4
 /** 赶集：商队在场的节当天，卖价 ×它（向上取整） */
 export const FESTIVAL_MARKET_RATE = 1.5
 
+// —— 年景 ——
+
+/** 倒春寒：作物生长时间倍率（>1 = 慢） */
+export const OMEN_COLD_SPRING_GROW = 1.2
+/** 鱼汛 / 鱼荒：鱼恢复的速率倍率 */
+export const OMEN_FISH_BOOM = 1.5
+export const OMEN_FISH_FAMINE = 0.7
+/** 秋雨连绵：木 / 石采集速率倍率 */
+export const OMEN_AUTUMN_RAIN_GATHER = 0.8
+/** 暖冬 / 严冬：柴火倍率 */
+export const OMEN_FUEL_WARM = 0.7
+export const OMEN_FUEL_HARSH = 1.3
+
 // —— 请愿 ——
 
 /** 愿望的提出钟点：营地建成次日 / 了结后隔出来的那个 09:00 */

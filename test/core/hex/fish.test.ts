@@ -79,3 +79,19 @@ describe('鱼', () => {
     expect(tileResourcesOf(emptyProps, fish, { col: 0, row: 0 }).fish).toEqual({ current: 0, cap: 0 })
   })
 })
+
+describe('年景的鱼恢复倍率', () => {
+  it('rate 换算回补步长：越大回得越快，到 cap 封顶', () => {
+    const stocks = new Map([['a', { cap: 20, current: 7, since: 1000 }]])
+    const at = 1000 + 6 * 3600
+    const boom = recoverFish(stocks, at, 1.5)
+    const plain = recoverFish(stocks, at)
+    const famine = recoverFish(stocks, at, 0.7)
+    // 6 小时：鱼汛 4 步（1.33h/步）、平常 3 步、鱼荒 2 步（2.86h/步）
+    expect({
+      boom: boom.get('a')!.current,
+      plain: plain.get('a')!.current,
+      famine: famine.get('a')!.current,
+    }).toEqual({ boom: 11, plain: 10, famine: 9 })
+  })
+})

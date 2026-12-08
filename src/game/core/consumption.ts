@@ -125,7 +125,8 @@ export function mealPeopleOf(
 /**
  * 跑一顿饭：按人头依次抽勾选的口粮，冬天顺带扣木材。
  * `share` 是这一轮每人吃几份（整餐 1，按小时结算是 1/12 或冬天 1/8）；
- * `fuelShare` 是这一轮每人烧几份（每人 8 小时 1 点，按小时结算就是 1/8），不传默认同 `share`。
+ * `fuelShare` 是这一轮每人烧几份（每人 8 小时 1 点，按小时结算就是 1/8），不传默认同 `share`；
+ * `fuelRate` 是柴火倍率（年景，缺省 1），只乘柴火不动口粮。
  * 每抽完一个人就扣一份，后面的人按新的余量算权重；抽中的不够一份就吃光它，
  * 剩下的份数按 `MEAL_KINDS` 序找其余勾选的种类补，都没了记 `unfed`。
  */
@@ -137,6 +138,7 @@ export function consumeCycle(
   share = 1,
   fuelShare = share,
   choices: readonly MealKind[] = MEAL_KINDS,
+  fuelRate = 1,
 ): MealResult {
   let next = stock
   let food = 0
@@ -148,7 +150,7 @@ export function consumeCycle(
   const misses: PersonMiss[] = []
   const count = Math.max(0, Math.floor(people))
   const portion = Math.max(0, share)
-  const fuelPortion = Math.max(0, fuelShare)
+  const fuelPortion = Math.max(0, fuelShare) * fuelRate
 
   /** 从一种口粮里吃掉尽量多的份数：交回还缺多少份 */
   const eatFrom = (kind: MealKind, needed: number): number => {
@@ -211,18 +213,20 @@ export interface DailyConsumption {
 
 /**
  * 当前季节一整天的消耗：口粮按人头摊（平时 12h 一份、冬天 8h 一份），
- * 木 = 维护 + 冬季柴火（每人 8h 一点），石 = 维护。人数 / 建筑数先向下取整。
+ * 木 = 维护 + 冬季柴火（每人 8h 一点，`fuelRate` 是年景柴火倍率），石 = 维护。
+ * 人数 / 建筑数先向下取整。
  */
 export function dailyConsumptionOf(
   people: number,
   buildings: number,
   winter: boolean,
+  fuelRate = 1,
 ): DailyConsumption {
   const count = Math.max(0, Math.floor(people))
   const upkeep = upkeepCostOf(buildings)
   const mealSeconds = winter ? VILLAGER_WINTER_MEAL_GAME_SECONDS : VILLAGER_MEAL_GAME_SECONDS
   const meals = count * (DAY_GAME_SECONDS / mealSeconds)
-  const fuel = winter ? count * (DAY_GAME_SECONDS / VILLAGER_FUEL_GAME_SECONDS) : 0
+  const fuel = winter ? count * (DAY_GAME_SECONDS / VILLAGER_FUEL_GAME_SECONDS) * fuelRate : 0
   return { meals, wood: upkeep.wood + fuel, stone: upkeep.stone }
 }
 
@@ -231,8 +235,9 @@ export function winterConsumptionOf(
   people: number,
   buildings: number,
   days: number,
+  fuelRate = 1,
 ): DailyConsumption {
-  const daily = dailyConsumptionOf(people, buildings, true)
+  const daily = dailyConsumptionOf(people, buildings, true, fuelRate)
   const span = Math.max(0, Math.floor(days))
   return { meals: daily.meals * span, wood: daily.wood * span, stone: daily.stone * span }
 }

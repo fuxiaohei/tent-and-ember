@@ -46,14 +46,16 @@ import {
 } from '@src/game/core/resources'
 import {
   DEFAULT_SEASON,
+  SEASON_ORDER,
   isFrozenTile,
   type SeasonKind,
 } from '@src/game/core/season'
+import { omenOf, omenSeasonOf } from '@src/game/core/omen'
 import type { Villager } from '@src/game/core/villagers'
 import type { GameSave } from '@src/game/core/save'
 import { wishText } from '@src/pages/home/petitionText'
 import { readSave, writeSave } from '@src/game/saveStore'
-import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
+import { DEFAULT_WEATHER, weatherAt, type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
   type CameraMode,
@@ -72,7 +74,7 @@ import {
 } from '@src/game/driver'
 import { DAY_GAME_SECONDS, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { marketRateAt } from '@src/game/core/gameTime'
-import type { FestivalView } from '@src/game/world/gameWorld'
+import type { FestivalView, OmenView } from '@src/game/world/gameWorld'
 import {
   readMusicEnabled,
   readSfxEnabled,
@@ -246,11 +248,21 @@ export function HomeView(props: HomeViewProps) {
     return selected !== null && isFrozenTile(selected.terrain, season())
   }
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
+  const [weatherPick, setWeatherPick] = createSignal<Weather | 'auto'>('auto')
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
+  const [omen, setOmen] = createSignal<OmenView>({
+    id: 'cold-spring',
+    season: 'spring',
+    active: false,
+  })
   const [clock, setClock] = createSignal<GameClock>(clockAt(START_GAME_SECONDS))
   const [calendar, setCalendar] = createSignal<GameCalendar>(calendarAt(START_GAME_SECONDS))
   /** 上一帧日历报的季节：变了就是换季，画面跟着淡过去 */
   let calendarSeason: SeasonKind = DEFAULT_SEASON
+  /** 换季 toast 只报游戏内的真换季：读档 / 首帧对齐那一拍不报 */
+  let seasonSynced = false
+  /** 第 1 年开局补报今年年景：游戏开始就是春天，换季预告报不到它 */
+  let openingReported = false
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
   /** 人口栏：人口 / 已上工 / 岗位，营地建成后涨到 4 */
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
@@ -497,6 +509,25 @@ export function HomeView(props: HomeViewProps) {
     }
   }
 
+  /** 换季 toast：进这一季报季名，顺带预告下一季的年景（跨年报「明年春天」） */
+  const seasonToastText = (seed: number, cal: GameCalendar): string => {
+    const at = SEASON_ORDER.indexOf(cal.season)
+    const nextSeason = SEASON_ORDER[(at + 1) % SEASON_ORDER.length]!
+    const nextYear = nextSeason === 'spring' ? cal.year + 1 : cal.year
+    const omen = omenOf(seed, nextYear)
+    const upcoming = omenSeasonOf(omen) === nextSeason
+    const label = !upcoming
+      ? null
+      : (nextYear === cal.year ? strings.omen.thisYear : strings.omen.nextYear)(
+          strings.season.name[nextSeason],
+        )
+    return strings.omen.toast(
+      strings.season.name[cal.season],
+      label,
+      upcoming ? strings.omen.name[omen] : null,
+    )
+  }
+
   const syncTime = (view: WorldView): void => {
     if (
       festival().id !== view.festival.id ||
@@ -536,8 +567,23 @@ export function HomeView(props: HomeViewProps) {
     if (cal.season !== calendarSeason) {
       calendarSeason = cal.season
       pickSeason(cal.season)
+      if (seasonSynced) showToast(seasonToastText(view.grid.seed, cal))
+    }
+    seasonSynced = true
+    if (!openingReported) {
+      openingReported = true
+      if (cal.year === 1 && cal.season === 'spring' && cal.day === 1) {
+        showToast(strings.omen.opening(strings.omen.name[omenOf(view.grid.seed, cal.year)]))
+      }
     }
     if (view.speed !== speed()) setSpeed(view.speed)
+  }
+
+  /** 天气过程序列：自动档才跟，钉住的固定档不动 */
+  const syncWeather = (view: WorldView): void => {
+    if (weatherPick() !== 'auto') return
+    const seed = view.grid.seed
+    applyWeather(weatherAt(seed, view.seconds, omenOf(seed, calendarAt(view.seconds).year)).weather)
   }
 
   /** 仓储合计 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
@@ -831,6 +877,15 @@ export function HomeView(props: HomeViewProps) {
       sameDaily(next.daily, current.daily) &&
       sameDaily(next.winter, current.winter)
     if (!same) setTown(next)
+    const nextOmen = view.omen
+    const shownOmen = omen()
+    if (
+      nextOmen.id !== shownOmen.id ||
+      nextOmen.season !== shownOmen.season ||
+      nextOmen.active !== shownOmen.active
+    ) {
+      setOmen(nextOmen)
+    }
   }
 
   /** 气泡跟着格子：镜头平移 / 缩放时重新投影，不飘在半空 */
@@ -845,6 +900,7 @@ export function HomeView(props: HomeViewProps) {
 
   const handleFrame = (view: WorldView): void => {
     syncTime(view)
+    syncWeather(view)
     syncFestival(view)
     syncPetition(view)
     audio?.setFestival(view.festival.holding)
@@ -985,8 +1041,19 @@ export function HomeView(props: HomeViewProps) {
   /** 展示的日历：日 / 年跟时间走，季节跟画面走（调试栏下拉可临时切） */
   const date = (): GameCalendar => ({ ...calendar(), season: season() })
 
-  /** 切天气：场景按它铺云或收起 */
-  const pickWeather = (next: Weather): void => {
+  /** 切天气：钉住选的那档；回自动档立即跟上过程序列 */
+  const pickWeather = (next: Weather | 'auto'): void => {
+    setWeatherPick(next)
+    if (next === 'auto') {
+      if (driver !== null) syncWeather(driver.view())
+      return
+    }
+    applyWeather(next)
+  }
+
+  /** 场景里真正生效的天气 */
+  const applyWeather = (next: Weather): void => {
+    if (next === weather()) return
     setWeather(next)
     driver?.setWeather(next)
   }
@@ -1111,7 +1178,7 @@ export function HomeView(props: HomeViewProps) {
               stats={stats()}
               season={season()}
               onPickSeason={pickSeason}
-              weather={weather()}
+              weather={weatherPick()}
               onPickWeather={pickWeather}
             />
           )}
@@ -1140,6 +1207,7 @@ export function HomeView(props: HomeViewProps) {
               choices={mealChoices()}
               stock={stock()}
               town={town()}
+              omen={omen()}
               festival={festival()}
               people={villagers().length}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}

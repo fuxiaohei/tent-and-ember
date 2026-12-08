@@ -51,7 +51,8 @@ import {
   type GameClock,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import { isFrozenSeason } from '@src/game/core/season'
+import { fuelRateOf, omenOf, omenSeasonOf, type Omen } from '@src/game/core/omen'
+import { isFrozenSeason, type SeasonKind } from '@src/game/core/season'
 import {
   decodeLocalKey,
   localKey,
@@ -430,6 +431,13 @@ export interface FestivalView {
   readonly holding: boolean
 }
 
+/** 年景读数：今年的年景、属于哪一季、当前季生没生效 */
+export interface OmenView {
+  readonly id: Omen
+  readonly season: SeasonKind
+  readonly active: boolean
+}
+
 /** 请愿读数：这条愿望的人、想要什么、到什么时候为止 */
 export interface PetitionView extends PetitionWish {
   readonly villagerId: number
@@ -493,6 +501,8 @@ export interface WorldView {
   /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
   readonly goal: GoalView
   readonly festival: FestivalView
+  /** 年景：今年摇到哪条、属于哪一季、当前季生没生效（现算） */
+  readonly omen: OmenView
   /** 当前 / 最近这条愿望：没有愿望且没有了结过是 `null` */
   readonly petition: PetitionView | null
   /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
@@ -912,7 +922,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         (site) => stageAt(site, time.seconds) === 'finished',
       ).length
       const winterDays = winterDaysLeftAt(time.seconds)
-      const winterNow = isFrozenSeason(calendarAt(time.seconds).season)
+      const viewCal = calendarAt(time.seconds)
+      const winterNow = isFrozenSeason(viewCal.season)
+      const omenId = omenOf(grid.seed, viewCal.year)
+      const omenSeason = omenSeasonOf(omenId)
+      /** 预估与实扣同档的柴火倍率：只有暖冬 / 严冬不为 1 */
+      const omenFuelRate = fuelRateOf(omenId)
       const derivedStore = storeViewOf(
         store,
         campSite?.coord ?? null,
@@ -1111,6 +1126,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           result: festivalResult,
           holding: festivalHolding,
         },
+        omen: {
+          id: omenId,
+          season: omenSeason,
+          active: omenSeason === viewCal.season,
+        },
         petition: (() => {
           const wish = petitionState.current ?? petitionState.last?.petition ?? null
           if (wish === null) return null
@@ -1128,9 +1148,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         meal: consumption.last,
         mealChoices: mealPlan.choices,
         town: {
-          daily: dailyConsumptionOf(villagers.length, finishedBuildings, winterNow),
+          daily: dailyConsumptionOf(villagers.length, finishedBuildings, winterNow, omenFuelRate),
           winterDays,
-          winter: winterConsumptionOf(villagers.length, finishedBuildings, winterDays),
+          winter: winterConsumptionOf(
+            villagers.length,
+            finishedBuildings,
+            winterDays,
+            omenFuelRate,
+          ),
         },
         experience: experienceViewOf(
           experience.state,

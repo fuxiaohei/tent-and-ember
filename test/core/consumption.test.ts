@@ -249,3 +249,55 @@ describe('每天与过冬的消耗预估', () => {
     expect(winterConsumptionOf(2, 2, 3)).toEqual({ meals: 18, wood: 24, stone: 3 })
   })
 })
+
+describe('年景柴火倍率', () => {
+  it('fuelRate 只放大柴火：口粮不动，不吃柴的季节无处可乘', () => {
+    const plain = consumeCycle(stock({ food: 20, wood: 100 }), 4, true, fixedRng(0.5))
+    const harsh = consumeCycle(
+      stock({ food: 20, wood: 100 }),
+      4,
+      true,
+      fixedRng(0.5),
+      1,
+      1,
+      MEAL_KINDS,
+      1.3,
+    )
+    expect(harsh.tally.food).toBe(plain.tally.food)
+    expect(harsh.tally.wood).toBeCloseTo(plain.tally.wood * 1.3, 6)
+    const summer = consumeCycle(
+      stock({ food: 20, wood: 100 }),
+      4,
+      false,
+      fixedRng(0.5),
+      1,
+      1,
+      MEAL_KINDS,
+      1.3,
+    )
+    expect(summer.tally.wood).toBe(0)
+  })
+
+  it('预估同源：柴火部分 ×fuelRate，维护、口粮、石不动', () => {
+    const plain = dailyConsumptionOf(4, 3, true)
+    const warm = dailyConsumptionOf(4, 3, true, 0.7)
+    expect(warm.meals).toBe(plain.meals)
+    expect(warm.stone).toBe(plain.stone)
+    // 没有维护时柴火整个 ×0.7
+    expect(dailyConsumptionOf(4, 0, true, 0.7).wood).toBeCloseTo(
+      dailyConsumptionOf(4, 0, true).wood * 0.7,
+      6,
+    )
+    // 维护不吃乘数：带不带建筑，柴火的差额一样
+    const fuelDelta = (buildings: number): number =>
+      dailyConsumptionOf(4, buildings, true, 0.7).wood - dailyConsumptionOf(4, buildings, true).wood
+    expect(fuelDelta(3)).toBeCloseTo(fuelDelta(0), 6)
+    // 过冬总量同档
+    const winter = winterConsumptionOf(4, 3, 5, 0.7)
+    expect(winter.meals).toBe(plain.meals * 5)
+    expect(winter.wood).toBeCloseTo(warm.wood * 5, 6)
+    expect(winter.stone).toBe(plain.stone * 5)
+    // 不吃柴的季节：乘数无处可乘
+    expect(dailyConsumptionOf(4, 3, false, 0.7)).toEqual(dailyConsumptionOf(4, 3, false))
+  })
+})

@@ -39,7 +39,7 @@ src/
     │                           tileSelection /
     │                           specimens / terrain 系列（词汇 / 配色 / 总装）
     ├── core/                   规则与数值：balance / random / math / gameTime / dayPhase / season /
-    │                           weather / resources / trend / consumption / tax / planting / experience /
+    │                           weather / omen / resources / trend / consumption / tax / planting / experience /
     │                           milestones / construction / villagers / villagerAction / farm / sawmill /
     │                           smokehouse / petition / save / seed / mapName
     ├── world/                  世界状态：schema（资源登记）/ systems/（系统与顺序：
@@ -110,7 +110,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 ### 时间与天气
 
 - 时间 / 日历 / 昼夜：数值在 `core/balance.ts`（1s = 10min、5 天一季、08:00 开局），换算在 `core/gameTime.ts`，时段在 `core/dayPhase.ts`，光色 `render/dayTint.ts`。
-- 天气 / 云影 / 降水 / 湖面：`core/weather.ts`、`render/cloudLayout.ts` + `cloudShadows.ts`、`precipitation.ts`、`lakeShimmer.ts` + `lakeMaterial.ts`。
+- 天气 / 云影 / 降水 / 湖面：天气以「过程」滚（每过程 0.5~2 游戏天、换季重开、切换落不规则时刻，`core/weather.ts` 的 `weatherAt`，种子推导不入档）；云影 / 降水 / 湖面在 `render/cloudLayout.ts` + `cloudShadows.ts`、`precipitation.ts`、`lakeShimmer.ts` + `lakeMaterial.ts`。
 - 季节换色：`render/treeSeasons.ts` 与 `terrainPalette.ts` 的 `SEASON_GROUND_SHIFT`；换季时长 `core/season.ts` 的 `SEASON_FADE_SECONDS`。
 
 ### 资源与人口
@@ -126,6 +126,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 心情：每人一个 `mood`（0~100，开局 `MOOD_BASE` 60；入档，旧档缺字段按 60 读），基准线 `core/mood.ts` 的 `moodBaseOf`（特质 `moodBase` + 对当前工作对口 +10，生产岗与施工岗同口径，现算不入档）。吃饭落到人：`consumeCycle` 逐人记缺额（`MealResult.people`，合计恒等于 tally 的 `unfed` / `cold`），第几个人是哪个村民由 `mealPeopleOf` 的置换摇（与吃哪种的抽取分盐）；`Game/ConsumeResources` 每小时把「哪一拍、谁缺多少」写进不入档的 `MoodQueue`，`Game/SettleMood` 逐拍按 `moodHourOf` 结算（缺额小时 −6 × 两项比例可叠加，没缺的小时向基准线走 +2 / −1，再叠 ±`MOOD_JITTER` 的种子化抖动 `moodJitter`——同拍同人同结果，封顶 0 / 100）后清空。效率接心情：`moodRateOf` = 0.5 + mood/120 夹 0.5~1.25（生产系统传进 `efficiencyOf`），只作用于生产过程，建造、运货等恒 100%。档位 `moodBandOf`（开心 ≥ 75 / 平稳 40~75 / 低落 / 想走 ≤ 20）；「想走」只是档名描述（没有离乡行为）：住处有人在想走档时头顶挂一枚「想走」小泡（`HeadMarker` `kind: 'leaving'`）、进档那一帧弹一次 toast（`strings.mood`），名片心情行档名 + 想走档一句「想离开了」。
 - 节庆：一年一场，夏 / 秋随机那一季的 D4 18:00~00:00（`core/gameTime.ts` 的 `festivalSeasonOfYear` / `festivalAt` / `festivalDeadlineAt` / `nextFestivalAt`，季节按 `FESTIVAL_SEASON_SALT` + 年份从种子推导、不落档；数值在 `core/balance.ts` 的 `FESTIVAL_*`），AGE II 起才有这件事。Town 面板「节庆」块列盛办花费并「确认」：`Game/ConfirmFestival` 校验（AGE II、截止前、本场没确认过、资源够）后即扣账（每人口粮 ×2 + 木柴 ×1 先营地后仓库、营地金币 10，人头按确认那刻），单向不退；D3 24:00 截止（`festivalDeadlineAt`）。`Game/HoldFestival` 一场只结一次：截止没确认记 `missed`（AGE II 全镇心情 −10，AGE I 只留痕不罚），确认过的 D4 18:00 开席（心情 +40 clamp 0~100、经验 +4 reason `festival`、镇志 `festivals` +1，`grand-festival` 里程碑读它）。赶集：商队在场的节日当天卖价 × `FESTIVAL_MARKET_RATE`（`marketRateAt` 接 `tradeOfferOf` 的 `priceRate`，向上取整；TradeDock 挂「赶集」标）。画面与声音：办成的当晚把人聚到**节庆中心**欢呼 —— 落格 `core/hex/festivalTile.ts` 挑营地旁的空地，`festivalSpotsOf` 定站位（中心 1~3 圈空格、每格 3 人、不站建筑格 / 树石格 / 水里），`sceneVillagers` 的 `setFestival` 沿路按上工速度走过去、到位换 `cheer` 举手踊（推车的跑完这一趟再说），散场沿路走回自己的工作或居住建筑；摊场是 `models/buildings/festivalCenterModel` 的礼物塔 / 灯串（灯笼带亮光、彩旗彩带吃风）/ 烟花架（素材页可看，`render/sceneFestival.ts` 挂载，开席从地里长出、散场缩回各 1.2 秒，当晚每 2 秒一发 `confetti` 的 `firework` 烟花），配乐切节庆版（`audio` 的 `setFestival`：同季风格加速、打击更密）；`Festival`（`confirmedFor` / 上一场时刻与结果）入档，`WorldView.festival.holding` 按「时刻 + 确认」现算（读档落在当晚照常）。toast：节日的前一天早上没确认提醒「明天是 …」，结果报开席 / 没办两条（`strings.festival`）。
 - 请愿：村民隔一阵提一个愿望 —— 进池筛 / 摇人摇题 / 实现判定 / 落空时机都是纯函数（`core/petition.ts`，提出节点 `petitionNodeAfter` 卡 09:00），数值在 `core/balance.ts` 的「请愿」节。一条且只有一条：营地建成次日 09:00 提第一条（老档顺到下一个节点），了结满 `PETITION_GAP_GAME_SECONDS` 6 天后的下一个 09:00 提下一条 —— 循环 7~9 天、一年 20 天下来 2~3 条。愿望四类按「地图种子 + 提出时刻」摇人摇题（`petitionOf`，同种子同结果）：`building` 当前纪元可建且镇上没有的每座各一条（菜单表 `BUILD_MENU` 与 BuildDock 共用）、`smoked-fish` 没勾进口粮且有存货、`festival` AGE II 起 2 天内有节且没确认（一年只开一次窗）、`corn` 买了 Corn 且有种莓果的园；池子空这一期空着。`Game/SettlePetitions` 了结：实现（`petitionFulfilled` 四条判定）给经验 +6 reason `petition`、全镇心情 +5、镇志 `petitions` +1；到点没实现落空（`dueAt` 3 天），`festival` 愿望那场没确认当场落空（`petitionFallAt`，不等 `dueAt`），落空只罚提的人心情 −10（人不在了跳过）。`Petitions`（`current` / `nextAt` / 最近了结一条）入档，旧档按没愿望读、`SAVE_VERSION` 不变。显示三处：目标条第二行「Cora 想要：熏鱼坊 · 还剩 2 天」（`WorldView.petition`）、提的人住处头顶愿望小泡（`HeadMarker` `kind: 'wish'`）、名片「想要」一行（`selectedVillagerOf` 的 `wish`）；提出 / 实现 / 落空各一条 toast（`strings.petition`）。
+- 年景：一年一个，只在所属季生效（`core/omen.ts` 的 `omenOf(mapSeed, year)` 按「种子 + 年」摇、不入档；倒春寒 = 春、鱼汛 / 鱼荒 = 夏、秋雨连绵 = 秋、暖冬 / 严冬 = 冬，冬季两种摇号权重加倍合计一半），数值在 `core/balance.ts` 的 `OMEN_*`。效果只乘当季：倒春寒作物生长时间 ×1.2（`advanceFarm` 的 `growTime`）、鱼汛 / 鱼荒鱼恢复速率 ×1.5 / ×0.7（`recoverFish` 的 `rate`）、秋雨连绵木石采集 ×0.8（`gatherResource` / `stepTimber` 的 `rate`，渔场不管）、暖冬 / 严冬柴火 ×0.7 / ×1.3（`fuelRateOf` 同一档喂 `consumeCycle` 实扣与 `dailyConsumptionOf` / `winterConsumptionOf` 的预估）。年景带天气配比（`weatherAt` 在年景那一季换表）：倒春寒的春雪、鱼汛的阴雨、鱼荒的烈日、秋雨连绵的连阴雨、暖冬的少雪、严冬的多雪；硬规则冬天不下雨、雪只在冬与倒春寒的春。预告提前一季换季 toast（「入秋了 · 今年冬天：严冬」，跨年报「明年春天」），第 1 年开局早上补报；Town 面板小字常驻年景（生效中标注），暖冬 / 严冬那年冬列标注且预估跟着变。`WorldView.omen` 交「年景 / 属季 / 生效中」；调试栏天气下拉改「自动 / 四档固定」。
 
 ### 建造与道路
 

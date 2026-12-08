@@ -14,8 +14,8 @@ interface DebugBarProps {
   readonly stats: SceneStats | null
   readonly season: SeasonKind
   readonly onPickSeason: (season: SeasonKind) => void
-  readonly weather: Weather
-  readonly onPickWeather: (weather: Weather) => void
+  readonly weather: Weather | 'auto'
+  readonly onPickWeather: (weather: Weather | 'auto') => void
 }
 
 export function DebugBar(props: DebugBarProps) {

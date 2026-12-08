@@ -12,6 +12,7 @@ import * as constructionModule from '@src/game/core/construction'
 import * as dayPhaseModule from '@src/game/core/dayPhase'
 import * as gameTimeModule from '@src/game/core/gameTime'
 import * as mapNameModule from '@src/game/core/mapName'
+import * as omenModule from '@src/game/core/omen'
 import * as resourcesModule from '@src/game/core/resources'
 import * as seasonModule from '@src/game/core/season'
 import * as villagersModule from '@src/game/core/villagers'
@@ -47,6 +48,7 @@ import { villagersAt } from '@src/game/core/villagers'
 const PARAM_MODULES: Readonly<Record<string, () => Record<string, unknown>>> = {
   'core/balance': () => balanceModule as unknown as Record<string, unknown>,
   'core/gameTime': () => gameTimeModule as unknown as Record<string, unknown>,
+  'core/omen': () => omenModule as unknown as Record<string, unknown>,
   'core/dayPhase': () => dayPhaseModule as unknown as Record<string, unknown>,
   'core/season': () => seasonModule as unknown as Record<string, unknown>,
   'core/weather': () => weatherModule as unknown as Record<string, unknown>,

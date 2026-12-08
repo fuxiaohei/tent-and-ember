@@ -5,7 +5,7 @@ import type { Component } from 'solid-js'
 import { WEATHERS, type Weather } from '@src/game/core/weather'
 import { strings } from '@src/strings'
 import type { DropdownOption } from '@src/ui/Dropdown'
-import { IconCloud, IconRain, IconSnow, IconSun, type IconProps } from '@src/ui/icons'
+import { IconCloud, IconRain, IconRotate, IconSnow, IconSun, type IconProps } from '@src/ui/icons'
 
 /** 每种天气一个图标：加档位时这里也要补 */
 const WEATHER_ICONS = {
@@ -16,10 +16,13 @@ const WEATHER_ICONS = {
 } satisfies Record<Weather, Component<IconProps>>
 
 /** 每次调用现取文案：模块顶层读一次会钉在加载时的语种，切换后不跟着换 */
-export function weatherOptions(): readonly DropdownOption<Weather>[] {
-  return WEATHERS.map((value) => ({
-    value,
-    label: strings.weather.name[value],
-    icon: WEATHER_ICONS[value],
-  }))
+export function weatherOptions(): readonly DropdownOption<Weather | 'auto'>[] {
+  return [
+    { value: 'auto', label: strings.weather.auto, icon: IconRotate },
+    ...WEATHERS.map((value) => ({
+      value,
+      label: strings.weather.name[value],
+      icon: WEATHER_ICONS[value],
+    })),
+  ]
 }

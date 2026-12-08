@@ -63,6 +63,12 @@
 | `FESTIVAL_MOOD_MISSED` | `-10` |
 | `FESTIVAL_XP` | `4` |
 | `FESTIVAL_MARKET_RATE` | `1.5` |
+| `OMEN_COLD_SPRING_GROW` | `1.2` |
+| `OMEN_FISH_BOOM` | `1.5` |
+| `OMEN_FISH_FAMINE` | `0.7` |
+| `OMEN_AUTUMN_RAIN_GATHER` | `0.8` |
+| `OMEN_FUEL_WARM` | `0.7` |
+| `OMEN_FUEL_HARSH` | `1.3` |
 | `PETITION_HOUR` | `9` |
 | `PETITION_FIRST_GAME_SECONDS` | `86400` |
 | `PETITION_GAP_GAME_SECONDS` | `518400` |
@@ -135,6 +141,15 @@
 | `DEFAULT_SPEED` | `1` |
 | `GAME_SPEEDS` | `[1,2,4]` |
 
+## `core/omen`
+
+| 参数 | 值 |
+| --- | --- |
+| `OMEN_WEIGHTS` | `[["cold-spring",1],["fish-boom",1],["fish-famine",1],["autumn-rain",1],["warm-winter",2],["harsh-winter",2]]` |
+| `OMEN_TOTAL_WEIGHT` | `8` |
+| `OMEN_SEASONS` | `{"cold-spring":"spring","fish-boom":"summer","fish-famine":"summer","autumn-rain":"autumn","warm-winter":"winter","harsh-winter":"winter"}` |
+| `OMEN_SALT` | `7417` |
+
 ## `core/dayPhase`
 
 | 参数 | 值 |
@@ -159,6 +174,11 @@
 | `WEATHERS` | `["sunny","cloudy","rain","snow"]` |
 | `DEFAULT_WEATHER` | `"sunny"` |
 | `WEATHER_FADE_SECONDS` | `1.6` |
+| `SPELL_DAYS_MIN` | `0.5` |
+| `SPELL_DAYS_MAX` | `2` |
+| `SPELL_SALT` | `9227` |
+| `BASE_WEIGHTS` | `{"spring":[0.45,0.35,0.2,0],"summer":[0.5,0.3,0.2,0],"autumn":[0.45,0.35,0.2,0],"winter":[0.45,0.35,0,0.2]}` |
+| `OMEN_WEIGHTS` | `{"cold-spring":[0.25,0.35,0.15,0.25],"fish-boom":[0.25,0.45,0.3,0],"fish-famine":[0.7,0.25,0.05,0],"autumn-rain":[0.15,0.3,0.55,0],"warm-winter":[0.65,0.3,0,0.05],"harsh-winter":[0.2,0.3,0,0.5]}` |
 
 ## `core/resources`
 

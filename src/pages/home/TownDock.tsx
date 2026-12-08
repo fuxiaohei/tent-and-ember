@@ -14,7 +14,7 @@ import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { calendarAt } from '@src/game/core/gameTime'
 import { formatResource, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
-import type { FestivalView } from '@src/game/world/gameWorld'
+import type { FestivalView, OmenView } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconCheck, IconTent } from '@src/ui/icons'
@@ -32,6 +32,8 @@ export interface TownDockProps {
   readonly age: number
   /** 节庆读数：今年的节与确认状态 */
   readonly festival: FestivalView
+  /** 年景读数：今年的年景、属于哪一季、当前季生没生效 */
+  readonly omen: OmenView
   /** 全镇村民数：盛办花费按它算 */
   readonly people: number
   readonly onOpen: (open: boolean) => void
@@ -151,6 +153,14 @@ export function TownDock(props: TownDockProps) {
                 <span role="columnheader">{strings.town.consumption.day}</span>
                 <span role="columnheader">
                   {strings.town.consumption.winter(props.town.winterDays)}
+                  <Show when={props.omen.season === 'winter'}>
+                    <span class="home_town-hint">
+                      {strings.omen.forecast(
+                        strings.omen.thisYear(strings.season.name.winter),
+                        strings.omen.name[props.omen.id],
+                      )}
+                    </span>
+                  </Show>
                 </span>
               </div>
               <For each={CONSUMPTION_ROWS}>
@@ -167,6 +177,13 @@ export function TownDock(props: TownDockProps) {
                 )}
               </For>
             </div>
+            <span class="home_town-hint">
+              {strings.omen.townLine(
+                strings.omen.name[props.omen.id],
+                strings.season.name[props.omen.season],
+                props.omen.active,
+              )}
+            </span>
             <Show when={props.age >= 2}>
               <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
                 <div class="home_town-festival-head">

@@ -49,6 +49,8 @@ export const zhCN = {
   weather: {
     label: '天气',
     name: { sunny: '晴', cloudy: '多云', rain: '雨', snow: '雪' },
+    /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
+    auto: '自动',
   },
 
   /** 左下角工具栏的建造按钮 */
@@ -211,6 +213,31 @@ export const zhCN = {
     /** 资源不够：按钮灰掉，下面红字差额；`list` 是缺额串 */
     short: (list: string) => `缺 ${list}`,
     market: '赶集 ×1.5',
+  },
+
+  /** 年景：一年一个，只在所属季生效 */
+  omen: {
+    name: {
+      'cold-spring': '倒春寒',
+      'fish-boom': '鱼汛',
+      'fish-famine': '鱼荒',
+      'autumn-rain': '秋雨连绵',
+      'warm-winter': '暖冬',
+      'harsh-winter': '严冬',
+    },
+    /** 换季 toast：下一季有年景就顺带预告，没年景只报季节名 */
+    toast: (season, label, name) =>
+      label === null || name === null ? `入${season}了` : `入${season}了 · ${label}：${name}`,
+    /** 预告里的季节称呼：春/夏/秋/冬 配「天」 */
+    thisYear: (season) => `今年${season}天`,
+    nextYear: (season) => `明年${season}天`,
+    /** 冬列标注 / 预告后半句 */
+    forecast: (label, name) => `${label}：${name}`,
+    /** 第 1 年开局补报今年年景 */
+    opening: (name) => `今年年景：${name}`,
+    /** Town 面板小字 */
+    townLine: (name, season, active) =>
+      `今年年景：${name}（${season}）${active ? ' · 生效中' : ''}`,
   },
 
   petition: {

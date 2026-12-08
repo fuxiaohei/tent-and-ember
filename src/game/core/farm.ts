@@ -295,7 +295,8 @@ export function createFarm(
 /**
  * 这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田。
  * `paused` = 整座暂停：生长照旧，不采、不补种；`staffed` = 场里有工人，没工人也不采。
- * 采摘的有效工时乘 `rate`（效率系数，缺省 1），不影响生长。
+ * 采摘的有效工时乘 `rate`（效率系数，缺省 1）；生长的工时除以 `growTime`
+ * （倒春寒的生长时间倍率，缺省 1），两者互不影响。
  */
 export function advanceFarm(
   farm: PlantationFarm,
@@ -305,6 +306,7 @@ export function advanceFarm(
   paused = false,
   staffed = true,
   rate = 1,
+  growTime = 1,
 ): PlantationFarm {
   if (farm.fields.length === 0) {
     return farm.lastAt === now ? farm : { ...farm, lastAt: now }
@@ -312,7 +314,7 @@ export function advanceFarm(
 
   if (frozen) {
     // 入冬这一帧先把入冬前那一段长完，再把成熟 / 在采的田冻掉
-    const preWinter = activeFarmSecondsBetween(farm.lastAt, now)
+    const preWinter = activeFarmSecondsBetween(farm.lastAt, now) / growTime
     const fields = farm.fields.map((field, index) => {
       if (field.plantedAt === null || field.harvestedAt !== null) return field
       const grown = Math.min(CROP_GROW_GAME_SECONDS, field.grownSeconds + preWinter)
@@ -339,7 +341,7 @@ export function advanceFarm(
     }
   }
 
-  const growSeconds = activeFarmSecondsBetween(farm.lastAt, now)
+  const growSeconds = activeFarmSecondsBetween(farm.lastAt, now) / growTime
   let pendingPlant = farm.pendingPlant
   let fields = farm.fields.map((field) => {
     if (field.plantedAt === null || field.harvestedAt !== null) return field

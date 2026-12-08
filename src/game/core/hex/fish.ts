@@ -54,23 +54,26 @@ export function emptiedFish(
 }
 
 /**
- * 恢复一轮：每格低于 cap 的补 `floor((now - since) / 2 游戏小时)` 点、since 推进整段数、
- * 到 cap 封顶。一轮没变化就原样交回（引用不变 = 系统不写资源）。
+ * 恢复一轮：每格低于 cap 的补 `floor((now - since) / 步长)` 点、since 推进整段数、
+ * 到 cap 封顶。步长 = 2 游戏小时 / `rate`（年景鱼恢复倍率，缺省 1）。
+ * 一轮没变化就原样交回（引用不变 = 系统不写资源）。
  */
 export function recoverFish(
   stocks: ReadonlyMap<string, FishStock>,
   nowSeconds: number,
+  rate = 1,
 ): ReadonlyMap<string, FishStock> {
+  const stepSeconds = FISH_RECOVER_GAME_SECONDS / rate
   let next: Map<string, FishStock> | null = null
   for (const [key, stock] of stocks) {
     if (stock.current >= stock.cap) continue
-    const steps = Math.floor((nowSeconds - stock.since) / FISH_RECOVER_GAME_SECONDS)
+    const steps = Math.floor((nowSeconds - stock.since) / stepSeconds)
     if (steps <= 0) continue
     next ??= new Map(stocks)
     next.set(key, {
       cap: stock.cap,
       current: Math.min(stock.cap, stock.current + steps),
-      since: stock.since + steps * FISH_RECOVER_GAME_SECONDS,
+      since: stock.since + steps * stepSeconds,
     })
   }
   return next ?? stocks

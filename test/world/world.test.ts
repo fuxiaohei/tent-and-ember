@@ -28,6 +28,7 @@ import {
   totalGameSecondsOf,
 } from '@src/game/core/construction'
 import type { ExperienceState } from '@src/game/core/experience'
+import { omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
 import { hexDistance, localKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { roadPath } from '@src/game/core/hex/roads'
@@ -199,9 +200,12 @@ describe('游戏世界', () => {
 
   it('冬天餐点扣木材、食物与柴火都按 8 小时 1 点；仓储空时记缺口不出负数', () => {
     const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
+    // 柴火受冬景（暖冬 / 严冬）影响：挑一个第 1 年年景不落冬天的种子，这条测的是基础消耗
+    let seed = 1
+    while (omenSeasonOf(omenOf(seed, 1)) === 'winter') seed += 1
     const world = createGameWorld({
       frame: GRID_FRAME,
-      seed: 77,
+      seed,
       startSeconds: winter + START_GAME_SECONDS,
     })
     placeCamp(world)

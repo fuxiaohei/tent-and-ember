@@ -4,6 +4,10 @@
 import { System, readResource, service, writeResource } from '@src/ecs'
 import {
   GATHER_CAPACITY,
+  OMEN_AUTUMN_RAIN_GATHER,
+  OMEN_COLD_SPRING_GROW,
+  OMEN_FISH_BOOM,
+  OMEN_FISH_FAMINE,
   SAWMILL_FETCH_AMOUNT,
   SAWMILL_FETCH_AT,
   SMOKEHOUSE_FETCH_AMOUNT,
@@ -27,6 +31,7 @@ import {
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
 import { pickStockSource, type StockStore } from '@src/game/core/hex/delivery'
+import { omenOf, omenSeasonOf, type Omen } from '@src/game/core/omen'
 import { stepTimber } from '@src/game/core/sawmill'
 import { pickFetchKind, stepSmoke } from '@src/game/core/smokehouse'
 import { isFrozenSeason } from '@src/game/core/season'
@@ -53,18 +58,28 @@ import {
 } from '@src/game/world/schema'
 
 
+/** 当前季生效的年景：不属当季是 `null` */
+function activeOmenOf(seed: number, seconds: number): Omen | null {
+  const cal = calendarAt(seconds)
+  const omen = omenOf(seed, cal.year)
+  return omenSeasonOf(omen) === cal.season ? omen : null
+}
+
 /**
  * 鱼回补：每 2 游戏小时 +1 到 cap。数学在 `core/hex/fish.ts` 的 `recoverFish`，
- * 一轮没变化就原样交回、不写资源。
+ * 一轮没变化就原样交回、不写资源。鱼汛 / 鱼荒那季换回补步长。
  */
 export const fishRecovery = System(
   'Game/FishRecovery',
   {
-    resources: { fish: writeResource(Fish), time: readResource(Time) },
+    resources: { fish: writeResource(Fish), grid: readResource(Grid), time: readResource(Time) },
   },
   ({ resources }) => {
     const stocks = resources.fish.get()
-    const next = recoverFish(stocks, resources.time.get().seconds)
+    const now = resources.time.get().seconds
+    const omen = activeOmenOf(resources.grid.get().seed, now)
+    const rate = omen === 'fish-boom' ? OMEN_FISH_BOOM : omen === 'fish-famine' ? OMEN_FISH_FAMINE : 1
+    const next = recoverFish(stocks, now, rate)
     if (next !== stocks) resources.fish.set(next)
   },
 )
@@ -94,6 +109,7 @@ export const growPlantations = System(
     const tiles = resources.tiles.get()
     const seed = resources.grid.get().seed
     const frozen = isFrozenSeason(calendarAt(now).season)
+    const growTime = activeOmenOf(seed, now) === 'cold-spring' ? OMEN_COLD_SPRING_GROW : 1
     let next = farms
     let changed = false
     const claimed = new Set<string>()
@@ -117,6 +133,7 @@ export const growPlantations = System(
           efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
             moodRateOf(villager.mood),
           ),
+          growTime,
         )
         if (advanced !== next[index]) {
           next = next.map((farm, at) => (at === index ? advanced : farm))
@@ -187,6 +204,7 @@ export const gatherResources = System(
       tiles: writeResource(Tiles),
       props: writeResource(Props),
       fish: writeResource(Fish),
+      grid: readResource(Grid),
       time: readResource(Time),
       villagers: readResource(Villagers),
     },
@@ -195,6 +213,7 @@ export const gatherResources = System(
     const sites = resources.sites.get()
     const states = resources.harvests.get()
     const now = resources.time.get().seconds
+    const omen = activeOmenOf(resources.grid.get().seed, now)
     const finished = sites.filter(
       (site) => GATHER_SPECS[site.building] !== undefined && stageAt(site, now) === 'finished',
     )
@@ -243,6 +262,9 @@ export const gatherResources = System(
       // 施工期间不采：采样起点至少从建成那一刻算，别把工期（如伐木场升级）补成产值
       const finishedAt =
         site.startedAt === null ? 0 : site.startedAt + totalGameSecondsOf(site.building)
+      // 秋雨连绵只压木石，渔场照常
+      const gatherRate =
+        omen === 'autumn-rain' && spec.resource !== 'fish' ? OMEN_AUTUMN_RAIN_GATHER : 1
       const step = gatherResource(
         finishedAt > prev.lastAt ? { ...prev, lastAt: finishedAt } : prev,
         spec,
@@ -252,7 +274,7 @@ export const gatherResources = System(
         claimed,
         efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
           moodRateOf(villager.mood),
-        ),
+        ) * gatherRate,
       )
       next.push(step.harvest)
       if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
@@ -281,6 +303,7 @@ export const processTimber = System(
       sites: readResource(Sites),
       sawmills: writeResource(Sawmills),
       storage: writeResource(Storage),
+      grid: readResource(Grid),
       time: readResource(Time),
       villagers: readResource(Villagers),
     },
@@ -289,6 +312,8 @@ export const processTimber = System(
     const now = resources.time.get().seconds
     const sites = resources.sites.get()
     const states = resources.sawmills.get()
+    const timberRate =
+      activeOmenOf(resources.grid.get().seed, now) === 'autumn-rain' ? OMEN_AUTUMN_RAIN_GATHER : 1
     const mills = sites.filter(
       (site) => site.building === 'sawmill' && stageAt(site, now) === 'finished',
     )
@@ -320,7 +345,7 @@ export const processTimber = System(
       const rate = efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (
         villager,
       ) => moodRateOf(villager.mood))
-      next.push(stepTimber(work, now, rate))
+      next.push(stepTimber(work, now, rate * timberRate))
     }
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])

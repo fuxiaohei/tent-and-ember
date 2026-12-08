@@ -187,3 +187,16 @@ describe('玉米田', () => {
     })
   })
 })
+
+describe('倒春寒的生长倍率', () => {
+  it('生长工时除以 growTime：1.2 = 慢两成，与采摘无关', () => {
+    const farm = freshFarm()
+    const coord = farm.fields.find((field) => field.plantedAt !== null)!.coord
+    const progressOf = (state: PlantationFarm): number =>
+      fieldProgressOf(state.fields.find((field) => sameCoord(field.coord, coord))!)
+    const plain = advanceFarm(farm, CROP_GROW_GAME_SECONDS / 2, SEED, false)
+    const slow = advanceFarm(farm, CROP_GROW_GAME_SECONDS / 2, SEED, false, false, true, 1, 1.2)
+    expect(progressOf(plain)).toBeCloseTo(0.5)
+    expect(progressOf(slow)).toBeCloseTo(0.5 / 1.2)
+  })
+})

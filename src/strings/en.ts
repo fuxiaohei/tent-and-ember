@@ -8,6 +8,7 @@
  */
 import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
 import type { MoodBand } from '@src/game/core/mood'
+import type { Omen } from '@src/game/core/omen'
 import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
@@ -92,6 +93,8 @@ export const en = {
       rain: 'Rain',
       snow: 'Snow',
     } satisfies Record<Weather, string>,
+    /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
+    auto: 'Auto',
   },
 
   /** 左下角工具栏的建造按钮 */
@@ -302,6 +305,34 @@ export const en = {
     short: (list: string) => `Missing: ${list}`,
     /** 赶集日的加价标 */
     market: 'Market day ×1.5',
+  },
+
+  /** 年景：一年一个，只在所属季生效 */
+  omen: {
+    /** 六种年景名：键要覆盖所有 Omen，漏一个类型检查就报错 */
+    name: {
+      'cold-spring': 'Cold Spring',
+      'fish-boom': 'Fish Boom',
+      'fish-famine': 'Fish Famine',
+      'autumn-rain': 'Autumn Rains',
+      'warm-winter': 'Warm Winter',
+      'harsh-winter': 'Harsh Winter',
+    } satisfies Record<Omen, string>,
+    /** 换季 toast：下一季有年景就顺带预告，没年景只报季节名 */
+    toast: (season: string, label: string | null, name: string | null) =>
+      label === null || name === null
+        ? `${season} begins`
+        : `${season} begins · ${label}: ${name}`,
+    /** 预告里的季节称呼 */
+    thisYear: (season: string) => `This ${season}`,
+    nextYear: (season: string) => `Next ${season}`,
+    /** 冬列标注 / 预告后半句：`label` 是 thisYear / nextYear 的结果 */
+    forecast: (label: string, name: string) => `${label}: ${name}`,
+    /** 第 1 年开局补报今年年景 */
+    opening: (name: string) => `This year's omen: ${name}`,
+    /** Town 面板小字：`active` = 年景正在这一季生效 */
+    townLine: (name: string, season: string, active: boolean) =>
+      `Omen: ${name} (${season})${active ? ' · active' : ''}`,
   },
 
   /** 请愿 */

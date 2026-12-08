@@ -19,6 +19,7 @@ import {
 import { age2Unlocks, experienceCapOf, settleExperienceHour } from '@src/game/core/experience'
 import { stageAt } from '@src/game/core/construction'
 import { calendarAt } from '@src/game/core/gameTime'
+import { fuelRateOf, omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { isFrozenSeason } from '@src/game/core/season'
 import { addStock, spendResources, type ResourceCost } from '@src/game/core/resources'
 import {
@@ -125,8 +126,10 @@ export const consumeResources = System(
       at <= dueEnd;
       at += VILLAGER_MEAL_SETTLE_GAME_SECONDS
     ) {
-      const winter = isFrozenSeason(calendarAt(at).season)
+      const cal = calendarAt(at)
+      const winter = isFrozenSeason(cal.season)
       const mealIndex = Math.floor(at / VILLAGER_MEAL_SETTLE_GAME_SECONDS)
+      const omen = omenOf(seed, cal.year)
       const result = consumeCycle(
         aggregate,
         people,
@@ -135,6 +138,7 @@ export const consumeResources = System(
         winter ? winterShare : share,
         fuelShare,
         choices,
+        omenSeasonOf(omen) === cal.season ? fuelRateOf(omen) : 1,
       )
       // 这一拍谁缺多少：按另一条随机序列摇的置换对到村民 id
       const order = mealPeopleOf(seed, mealIndex, ids)
