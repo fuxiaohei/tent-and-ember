@@ -63,6 +63,16 @@ export function IconReset(props: IconProps) {
   )
 }
 
+/** 重新开始：回转箭头 */
+export function IconRestart(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <polyline points="23 4 23 10 17 10" />
+      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+    </IconBase>
+  )
+}
+
 /** FPS：仪表盘指针 */
 export function IconFps(props: IconProps) {
   return (

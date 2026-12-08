@@ -650,14 +650,15 @@ export const zhCN = {
     autoSaved: '已自动保存',
   },
 
-  /** 回启动页 */
-  exit: {
+  /** 重新开始 */
+  restart: {
     /** 时间栏末尾的菜单钮 */
     menu: '菜单',
     /** 弹窗 */
-    title: '回启动页？',
-    confirm: '回启动页',
-    stay: '留下',
+    title: '重新开始？',
+    saveRestart: '保存并重开',
+    restart: '直接重开',
+    cancel: '放弃',
   },
 
   /** 语种下拉：时间栏与启动页共用 */

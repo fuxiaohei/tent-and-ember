@@ -101,7 +101,7 @@ import { PopulationBar } from '@src/pages/home/PopulationBar'
 import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
-import { ExitModal } from '@src/pages/home/ExitModal'
+import { RestartModal } from '@src/pages/home/RestartModal'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople, IconWish } from '@src/ui/icons'
@@ -217,8 +217,8 @@ export interface HomeViewProps {
   readonly onSettled?: (ok: boolean) => void
   /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
   readonly paused?: boolean
-  /** 回启动页确认后：`saveFailed` 是自动存档写失败，提示归启动页 */
-  readonly onExit: (saveFailed: boolean) => void
+  /** 重新开始回启动页后：`saveFailed` 是「保存」那颗写自动存档失败，提示归启动页 */
+  readonly onRestart: (saveFailed: boolean) => void
 }
 
 export function HomeView(props: HomeViewProps) {
@@ -325,12 +325,12 @@ export function HomeView(props: HomeViewProps) {
   const [toastText, setToastText] = createSignal<string | null>(null)
   const toastQueue: string[] = []
   const [loadOpen, setLoadOpen] = createSignal(false)
-  /** 回启动页弹窗：开着游戏暂停，关掉回到原倍率 */
-  const [exitOpen, setExitOpen] = createSignal(false)
+  /** 重新开始弹窗：开着游戏暂停，关掉回到原倍率 */
+  const [restartOpen, setRestartOpen] = createSignal(false)
   /** 弹窗开着的统称：Esc / 空格全局闸口看它 */
-  const modalOpen = (): boolean => loadOpen() || exitOpen()
-  /** 弹窗前的倍率：「留下」回到这里 */
-  let exitResumeSpeed: GameSpeed = DEFAULT_SPEED
+  const modalOpen = (): boolean => loadOpen() || restartOpen()
+  /** 弹窗前的倍率：「放弃」回到这里 */
+  let speedBeforeModal: GameSpeed = DEFAULT_SPEED
   let flashTimer = 0
   let toastTimer = 0
   const [stock, setStock] = createSignal<ResourceStock>(DEFAULT_RESOURCES)
@@ -1176,30 +1176,30 @@ export function HomeView(props: HomeViewProps) {
     setLoadOpen(false)
   }
 
-  /** 打开回启动页弹窗：游戏暂停，记下当前倍率 */
-  const openExit = (): void => {
+  /** 打开重新开始弹窗：游戏暂停，记下当前倍率 */
+  const openRestart = (): void => {
     if (driver === null) return
-    exitResumeSpeed = driver.speed()
+    speedBeforeModal = driver.speed()
     driver.setSpeed(0)
     setSpeed(driver.speed())
-    setExitOpen(true)
+    setRestartOpen(true)
   }
 
-  /** 「留下」/ Esc：关弹窗，回到原倍率 */
-  const closeExit = (): void => {
-    setExitOpen(false)
+  /** 「放弃」/ Esc：关弹窗，回到原倍率 */
+  const closeRestart = (): void => {
+    setRestartOpen(false)
     if (driver === null) return
-    driver.setSpeed(exitResumeSpeed)
+    driver.setSpeed(speedBeforeModal)
     setSpeed(driver.speed())
   }
 
-  /** 确认回启动页：写自动存档（失败照样回，提示归启动页）→ 拆场景 → 交给壳 */
-  const confirmExit = (): void => {
-    const ok = driver !== null && writeSave('auto', driver.saveGame())
-    setExitOpen(false)
+  /** 重新开始：「保存」那颗先写自动存档（失败照样走，提示归启动页）→ 拆场景 → 交给壳 */
+  const confirmRestart = (save: boolean): void => {
+    const ok = !save || (driver !== null && writeSave('auto', driver.saveGame()))
+    setRestartOpen(false)
     driver?.dispose()
     driver = null
-    props.onExit(!ok)
+    props.onRestart(save && !ok)
   }
 
   return (
@@ -1217,7 +1217,7 @@ export function HomeView(props: HomeViewProps) {
             sfxOn={sfxOn()}
             onSave={handleSave}
             onLoad={() => setLoadOpen(true)}
-            onExit={openExit}
+            onRestart={openRestart}
             onToggleMusic={toggleMusic}
             onToggleSfx={toggleSfx}
           />
@@ -1438,8 +1438,12 @@ export function HomeView(props: HomeViewProps) {
           onClose={() => setLoadOpen(false)}
         />
       </Show>
-      <Show when={exitOpen()}>
-        <ExitModal onConfirm={confirmExit} onClose={closeExit} />
+      <Show when={restartOpen()}>
+        <RestartModal
+          onSaveRestart={() => confirmRestart(true)}
+          onRestart={() => confirmRestart(false)}
+          onClose={closeRestart}
+        />
       </Show>
       <Show when={toastText() !== null}>
         <div class="home_toast" role="status">

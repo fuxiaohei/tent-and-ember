@@ -857,14 +857,15 @@ export const en = {
     autoSaved: 'Auto-saved',
   },
 
-  /** 回启动页 */
-  exit: {
+  /** 重新开始 */
+  restart: {
     /** 时间栏末尾的菜单钮 */
     menu: 'Menu',
     /** 弹窗 */
-    title: 'Back to start?',
-    confirm: 'Back to start',
-    stay: 'Stay',
+    title: 'Restart?',
+    saveRestart: 'Save & restart',
+    restart: 'Restart',
+    cancel: 'Cancel',
   },
 
   /** 语种下拉：时间栏与启动页共用 */

@@ -37,7 +37,7 @@ interface TimeBarProps {
   readonly sfxOn: boolean
   readonly onSave: () => void
   readonly onLoad: () => void
-  readonly onExit: () => void
+  readonly onRestart: () => void
   readonly onToggleMusic: () => void
   readonly onToggleSfx: () => void
 }
@@ -146,9 +146,9 @@ export function TimeBar(props: TimeBarProps) {
       <button
         type="button"
         class="home_time-btn"
-        title={strings.exit.menu}
-        aria-label={strings.exit.menu}
-        onClick={() => props.onExit()}
+        title={strings.restart.menu}
+        aria-label={strings.restart.menu}
+        onClick={() => props.onRestart()}
       >
         <IconMenu size={16} />
       </button>
