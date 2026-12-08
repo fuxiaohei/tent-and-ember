@@ -260,6 +260,8 @@ export interface HostInputState {
   upgradeCamp?: boolean
   /** 这一帧要成交的整单；消费后清空 */
   trade?: TradeRequest
+  /** 这一帧要买入的整单；消费后清空 */
+  buy?: TradeRequest
   /** 这一帧要买的科技；消费后清空 */
   buyTech?: TechId
   /** 这一帧要确认的节庆；消费后清空 */

@@ -6,10 +6,17 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import {
+  TRADE_BUY_MARKUP,
+  TRADE_BUY_RATE,
   TRADE_OFFER_COUNT,
   type TradeSpec,
 } from '@src/game/core/balance'
-import { RESOURCE_KINDS, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
+import {
+  BASIC_RESOURCE_KINDS,
+  RESOURCE_KINDS,
+  type ResourceKind,
+  type ResourceStock,
+} from '@src/game/core/resources'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
 /** 一行卖单：这一步多少单位、换多少金币 */
@@ -61,4 +68,24 @@ export function tradableLotsOf(
   stock: ResourceStock,
 ): readonly number[] {
   return offer.map((item) => Math.floor(stock[item.kind] / item.lot))
+}
+
+/** 一行买入单：一步多少单位、一步多少金币 */
+export interface BuyOffer {
+  readonly kind: ResourceKind
+  readonly lot: number
+  readonly price: number
+}
+
+/**
+ * 买入清单：四种基本货各一行，一步的量与卖单同，价 = 卖价上限 ×
+ * `TRADE_BUY_RATE` + `TRADE_BUY_MARKUP`，一次来访不变。
+ */
+export function buyOfferOf(specs: readonly TradeSpec[]): readonly BuyOffer[] {
+  return BASIC_RESOURCE_KINDS.flatMap((kind) => {
+    const spec = specs.find((item) => item.kind === kind)
+    return spec === undefined
+      ? []
+      : [{ kind, lot: spec.lot, price: spec.band[1] * TRADE_BUY_RATE + TRADE_BUY_MARKUP }]
+  })
 }

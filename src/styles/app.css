@@ -2443,6 +2443,30 @@ button.home_villager-link:focus-visible {
   gap: 2px;
 }
 
+/* 卖出 / 买入 页签：两个等宽钮，选中的那颗变深底白字 */
+.home_trade-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 2px 6px 6px;
+}
+
+.home_trade-tabs button {
+  flex: 1;
+  height: 28px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3f3f46;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.home_trade-tabs button[aria-pressed='true'] {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
 /* 卖单下面的科技区：三张可买卡，等分与建造菜单同宽的一行 */
 .home_trade-tech {
   margin-top: 4px;

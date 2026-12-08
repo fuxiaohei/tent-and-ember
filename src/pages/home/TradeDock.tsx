@@ -1,7 +1,7 @@
 /**
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
- * 商队驻扎时解锁（与金币 bubble 同一段），点开面板按整步选资源，一次成交换金币。
- * 没有每行独立的买卖钮：选好整单，底部一颗确认；卖单下方是科技区，
+ * 商队驻扎时解锁（与金币 bubble 同一段），点开面板分「卖出 / 买入」两页，各按整步选资源、一次确认。
+ * 买入整单放不下就拒绝下单并提示「仓库满了」。卖单下方是科技区，
  * 三张卡都能买，买下的移除（Tree planting / Corn / Taxation）。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
@@ -18,7 +18,12 @@ import {
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
-import type { TechView, TradeOfferView, TradeRequest } from '@src/game/driver'
+import type {
+  BuyOfferView,
+  TechView,
+  TradeOfferView,
+  TradeRequest,
+} from '@src/game/driver'
 import { strings } from '@src/strings'
 import { IconCoin, IconCorn, IconLock, IconSapling, type IconProps } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
@@ -47,6 +52,10 @@ export interface TradeDockProps {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的可卖清单 */
   readonly offer: readonly TradeOfferView[]
+  /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
+  readonly buy: readonly BuyOfferView[]
+  /** 全城仓储空位：买入整单放不下就拒绝下单 */
+  readonly freeSpace: number
   /** 赶集日：卖单已按加价算，面板挂「赶集」标 */
   readonly marketDay: boolean
   /** 各行的当前库存 */
@@ -57,14 +66,19 @@ export interface TradeDockProps {
   readonly tech: TechView
   readonly onOpen: (open: boolean) => void
   readonly onTrade: (request: TradeRequest) => void
+  readonly onBuy: (request: TradeRequest) => void
   readonly onBuyTech: (tech: TechId) => void
 }
 
 export function TradeDock(props: TradeDockProps) {
-  /** 锁着时点了给的提示：缺什么 */
-  const [hint, setHint] = createSignal<'no-market' | 'no-caravan' | null>(null)
-  /** 整单的选择：每种资源几个整步 */
+  /** 提示：锁着缺什么 / 买入放不下 */
+  const [hint, setHint] = createSignal<'no-market' | 'no-caravan' | 'full' | null>(null)
+  /** 当前页签 */
+  const [page, setPage] = createSignal<'sell' | 'buy'>('sell')
+  /** 卖出页整单的选择：每种资源几个整步 */
   const [lots, setLots] = createSignal<Readonly<Partial<Record<ResourceKind, number>>>>({})
+  /** 买入页整单的选择：每种资源几个整步 */
+  const [buyLots, setBuyLots] = createSignal<Readonly<Partial<Record<ResourceKind, number>>>>({})
 
   // 商队走了 / 状态变了：收起 dock、清空选择，提示也跟着收
   createEffect(() => {
@@ -73,6 +87,7 @@ export function TradeDock(props: TradeDockProps) {
     if (reason !== null) {
       if (props.open) props.onOpen(false)
       setLots({})
+      setBuyLots({})
     }
   })
 
@@ -96,7 +111,10 @@ export function TradeDock(props: TradeDockProps) {
     })
   })
   createEffect(() => {
-    if (!props.open) setLots({})
+    if (!props.open) {
+      setLots({})
+      setBuyLots({})
+    }
   })
 
   // 提示挂着时：点别处、Esc 都收起（按钮自己的点击已经停了冒泡，不会立刻收）
@@ -131,6 +149,14 @@ export function TradeDock(props: TradeDockProps) {
   const shownTechs = (): readonly (typeof TECH_SPECS)[number][] =>
     TECH_SPECS.filter((tech) => !ownedTech(tech.id))
 
+  /** 提示的一句文案：缺什么 / 放不下 */
+  const hintText = (): string =>
+    hint() === 'full'
+      ? strings.trade.buyFull
+      : hint() === 'no-market'
+        ? strings.trade.locked.noMarket
+        : strings.trade.locked.noCaravan
+
   const countOf = (kind: ResourceKind): number => lots()[kind] ?? 0
   const setCount = (kind: ResourceKind, count: number): void => {
     setLots((prev) => ({ ...prev, [kind]: count }))
@@ -145,19 +171,55 @@ export function TradeDock(props: TradeDockProps) {
     setLots({})
   }
 
+  const buyCountOf = (kind: ResourceKind): number => buyLots()[kind] ?? 0
+  const setBuyCount = (kind: ResourceKind, count: number): void => {
+    setBuyLots((prev) => ({ ...prev, [kind]: count }))
+  }
+
+  /** 买入整单要付的金币 */
+  const buyTotal = (): number =>
+    props.buy.reduce((sum, row) => sum + buyCountOf(row.kind) * row.price, 0)
+
+  /** 买入整单要收的货量：放不放得下按它判 */
+  const buyUnits = (): number =>
+    props.buy.reduce((sum, row) => sum + buyCountOf(row.kind) * row.lot, 0)
+
+  /** 买入确认：放不下整单拒绝下单并提示；点击别冒泡到文档把提示立刻收掉 */
+  const confirmBuy = (event: MouseEvent): void => {
+    event.stopPropagation()
+    if (buyTotal() === 0 || buyTotal() > props.stock.coin) return
+    if (buyUnits() > props.freeSpace) {
+      setHint('full')
+      return
+    }
+    props.onBuy({ lots: buyLots() })
+    setBuyLots({})
+  }
+
   return (
     <div class="home_build home_trade-block">
       <div class="home_build-popups">
         <Show when={hint() !== null}>
-          <span class="home_build-hint">
-            {hint() === 'no-market' ? strings.trade.locked.noMarket : strings.trade.locked.noCaravan}
-          </span>
+          <span class="home_build-hint">{hintText()}</span>
         </Show>
         <Show when={props.open}>
         <div class="home_trade-menu" role="group" aria-label={strings.trade.title}>
           <Show when={props.marketDay}>
             <span class="home_trade-market">{strings.festival.market}</span>
           </Show>
+          <div class="home_trade-tabs" role="group" aria-label={strings.trade.title}>
+            <button
+              type="button"
+              aria-pressed={page() === 'sell'}
+              onClick={() => setPage('sell')}
+            >
+              {strings.trade.sell}
+            </button>
+            <button type="button" aria-pressed={page() === 'buy'} onClick={() => setPage('buy')}>
+              {strings.trade.buy}
+            </button>
+          </div>
+          <Show when={page() === 'sell'}>
           <For each={props.offer}>
             {(row) => (
               <div class="home_trade-item">
@@ -206,9 +268,62 @@ export function TradeDock(props: TradeDockProps) {
               disabled={total() === 0}
               onClick={confirm}
             >
-              {strings.trade.title}
+              {strings.trade.sell}
             </button>
           </div>
+          </Show>
+          <Show when={page() === 'buy'}>
+            <For each={props.buy}>
+              {(row) => (
+                <div class="home_trade-item">
+                  <ResourceIcon kind={row.kind} size={16} />
+                  <span class="home_trade-name">{strings.resources.name[row.kind]}</span>
+                  <span class="home_trade-stock">{formatResource(props.stock[row.kind])}</span>
+                  <span class="home_trade-step">
+                    <button
+                      type="button"
+                      aria-label={strings.trade.remove}
+                      disabled={buyCountOf(row.kind) === 0}
+                      onClick={() => setBuyCount(row.kind, buyCountOf(row.kind) - 1)}
+                    >
+                      −
+                    </button>
+                    <span class="home_trade-count">{buyCountOf(row.kind)}</span>
+                    <button
+                      type="button"
+                      aria-label={strings.trade.add}
+                      disabled={buyTotal() + row.price > props.stock.coin}
+                      onClick={() => setBuyCount(row.kind, buyCountOf(row.kind) + 1)}
+                    >
+                      +
+                    </button>
+                  </span>
+                  <span class="home_trade-rate">{strings.trade.rate(row.lot, row.price)}</span>
+                  <span class="home_trade-gain">
+                    <Show when={buyCountOf(row.kind) > 0}>
+                      <IconCoin size={16} />-{buyCountOf(row.kind) * row.price}
+                    </Show>
+                  </span>
+                </div>
+              )}
+            </For>
+            <div class="home_trade-total">
+              <span class="home_trade-gain">
+                <Show when={buyTotal() > 0}>
+                  <IconCoin size={16} />
+                  {strings.trade.buyTotal(buyTotal())}
+                </Show>
+              </span>
+              <button
+                type="button"
+                class="home_trade-confirm"
+                disabled={buyTotal() === 0 || buyTotal() > props.stock.coin}
+                onClick={confirmBuy}
+              >
+                {strings.trade.buy}
+              </button>
+            </div>
+          </Show>
           <Show when={shownTechs().length > 0}>
             <section class="home_trade-tech" aria-label={strings.trade.tech.aria}>
               <div class="home_trade-tech-head" aria-hidden="true">

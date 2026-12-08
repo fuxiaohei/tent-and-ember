@@ -4,8 +4,12 @@ import {
   TRADE_SPECS,
   type TradeSpec,
 } from '@src/game/core/balance'
-import { tradableLotsOf, tradeOfferOf, type TradeOffer } from '@src/game/core/trade'
-import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
+import { tradableLotsOf, tradeOfferOf, buyOfferOf, type TradeOffer } from '@src/game/core/trade'
+import {
+  BASIC_RESOURCE_KINDS,
+  EMPTY_RESOURCES,
+  type ResourceStock,
+} from '@src/game/core/resources'
 
 describe('商队卖单', () => {
   it('池子六种时每次全开：价落在带内、步长对、价永远比一步的量小', () => {
@@ -75,5 +79,18 @@ describe('商队卖单', () => {
       bumped: true,
       defaultUnchanged: plain.map((row) => row.price),
     })
+  })
+})
+
+describe('商队买入', () => {
+  it('买入四种基本货：步长与卖单同，价恒高于卖价上限（买来转卖不赚）', () => {
+    const buy = buyOfferOf(TRADE_SPECS)
+    expect({
+      kinds: buy.map((row) => row.kind),
+      honest: buy.every((row) => {
+        const spec = TRADE_SPECS.find((item) => item.kind === row.kind)!
+        return row.lot === spec.lot && row.price > spec.band[1]
+      }),
+    }).toEqual({ kinds: [...BASIC_RESOURCE_KINDS], honest: true })
   })
 })

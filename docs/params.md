@@ -89,6 +89,8 @@
 | `CARAVAN_CAMP_HOUR` | `18` |
 | `TRADE_OFFER_COUNT` | `6` |
 | `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]}]` |
+| `TRADE_BUY_RATE` | `2` |
+| `TRADE_BUY_MARKUP` | `1` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |

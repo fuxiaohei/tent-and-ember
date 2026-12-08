@@ -468,6 +468,13 @@ export const en = {
     add: 'Add a lot',
     remove: 'Remove a lot',
     total: (coins: number) => `+${coins} coins`,
+    /** 卖出 / 买入 页签与买入确认钮 */
+    sell: 'Sell',
+    buy: 'Buy',
+    /** 买入合计：`-9 coins` */
+    buyTotal: (coins: number) => `-${coins} coins`,
+    /** 买入整单放不下时的提示 */
+    buyFull: 'Storage is full',
     /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
     tech: {
       label: 'Technologies',

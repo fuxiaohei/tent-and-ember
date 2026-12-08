@@ -24,7 +24,13 @@ import { DAY_GAME_SECONDS, type MilestoneId } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
-export type { TechView, TownView, TradeOfferView, TradeView } from '@src/game/world/gameWorld'
+export type {
+  BuyOfferView,
+  TechView,
+  TownView,
+  TradeOfferView,
+  TradeView,
+} from '@src/game/world/gameWorld'
 import type { TechId } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { festivalTileOf } from '@src/game/core/hex/festivalTile'
@@ -244,6 +250,8 @@ export interface GameDriver {
   upgradeCamp(): void
   /** 成交一整单资源换金币：合法性在世界里再判一遍，不满足当没点 */
   trade(request: TradeRequest): void
+  /** 买入一整单基本货：金币 / 空位在世界里再判一遍，不满足当没点 */
+  buy(request: TradeRequest): void
   /** 买一项科技：金币不够 / 已买过在世界里再判一遍，不满足当没点 */
   buyTech(tech: TechId): void
   /** 把一座建成的伐木场升级成 timber camp：科技、空位在世界里再判一遍，不满足不动 */
@@ -629,6 +637,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.trade = request
   }
 
+  const buy = (request: TradeRequest): void => {
+    world.input.buy = request
+  }
+
   const buyTech = (tech: TechId): void => {
     world.input.buyTech = tech
   }
@@ -857,6 +869,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setSitePaused,
     upgradeCamp,
     trade,
+    buy,
     buyTech,
     upgradeLumberCamp,
     setMealChoices,

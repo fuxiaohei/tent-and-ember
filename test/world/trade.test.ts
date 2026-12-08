@@ -9,11 +9,22 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'
 
 /** 开一局（有钱可卖），可选把市场落在第一块空地上 */
-function town(startSeconds: number, market: boolean): ReturnType<typeof createGameWorld> {
+function town(
+  startSeconds: number,
+  market: boolean,
+  coins = 0,
+): ReturnType<typeof createGameWorld> {
   const world = createGameWorld({
     frame: GRID_FRAME,
     startSeconds,
-    resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000 },
+    resources: {
+      ...EMPTY_RESOURCES,
+      wood: 1000,
+      stone: 1000,
+      food: 1000,
+      fish: 1000,
+      coin: coins,
+    },
   })
   placeCamp(world)
   if (market) {
@@ -159,5 +170,107 @@ describe('商队交易（世界）', () => {
       loaded: restored.view().storage.coin,
       saved: roundTripped?.storage.camp.coin,
     }).toEqual({ coins: row.price, loaded: row.price, saved: row.price })
+  })
+})
+
+/** 推到商队驻扎后，把仓储换成给定的营地 / 仓库存量（不给仓库就一座仓库都没有） */
+function stockedTown(
+  camp: ResourceStock,
+  warehouse: ResourceStock | null,
+): ReturnType<typeof createGameWorld> {
+  const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
+  campedAt(world)
+  const save = world.save()
+  return createGameWorld({
+    frame: GRID_FRAME,
+    save: {
+      ...save,
+      storage: {
+        ...save.storage,
+        camp,
+        warehouses: warehouse === null ? [] : [{ coord: save.sites[0]!.coord, stock: warehouse }],
+      },
+    },
+  })
+}
+
+describe('商队买入（世界）', () => {
+  it('买入整单一次成交：金币按价扣、货先进营地；营地满了流进仓库', () => {
+    const toCamp = stockedTown({ ...EMPTY_RESOURCES, coin: 1000, food: 200 }, null)
+    const before = toCamp.view()
+    const row = before.trade.buy[0]!
+    toCamp.input.buy = { lots: { [row.kind]: 1 } }
+    toCamp.tick()
+    const after = toCamp.view()
+    const campAfter = after.stores.find((store) => store.building === 'base-camp')!
+    // 营地满仓（存量顶到上限）：整单货全进仓库
+    const toWarehouse = stockedTown(
+      { ...EMPTY_RESOURCES, coin: 1000, food: 600 },
+      { ...EMPTY_RESOURCES },
+    )
+    const beforeW = toWarehouse.view()
+    toWarehouse.input.buy = { lots: { [row.kind]: 1 } }
+    toWarehouse.tick()
+    const afterW = toWarehouse.view()
+    const campW = afterW.stores.find((store) => store.building === 'base-camp')!
+    const warehouseW = afterW.stores.find((store) => store.building === 'warehouse')!
+    expect({
+      coins: before.storage.coin - after.storage.coin,
+      campGained: campAfter.stock[row.kind] - before.storage[row.kind],
+      spaceLeft: before.trade.freeSpace - after.trade.freeSpace,
+      coinsW: beforeW.storage.coin - afterW.storage.coin,
+      campFullUntouched: campW.stock.food,
+      campOverflow: campW.stock[row.kind],
+      warehouseGained: warehouseW.stock[row.kind],
+    }).toEqual({
+      coins: row.price,
+      campGained: row.lot,
+      spaceLeft: row.lot,
+      coinsW: row.price,
+      campFullUntouched: 600,
+      campOverflow: 0,
+      warehouseGained: row.lot,
+    })
+  })
+
+  it('不合法的单当没点：金币不够 / 全城放不下 / 商队不在场，金币与货都不动', () => {
+    // 金币不够（9 > 5），空位够 —— 是钱在拦
+    const poor = stockedTown({ ...EMPTY_RESOURCES, coin: 5, food: 10 }, null)
+    const poorRow = poor.view().trade.buy[0]!
+    poor.input.buy = { lots: { [poorRow.kind]: 1 } }
+    poor.tick()
+    // 全城满仓（营地 + 仓库都顶到上限）—— 整单拒绝
+    const full = stockedTown(
+      { ...EMPTY_RESOURCES, coin: 1000, food: 600 },
+      { ...EMPTY_RESOURCES, wood: 1000 },
+    )
+    const fullRow = full.view().trade.buy[0]!
+    full.input.buy = { lots: { [fullRow.kind]: 1 } }
+    full.tick()
+    // 商队不在场：不成交
+    const early = town(gameSecondsOf(1, 'summer', 3, 15), true, 1000)
+    const earlyRow = early.view().trade.buy[0]!
+    early.input.buy = { lots: { [earlyRow.kind]: 1 } }
+    early.tick()
+    expect({
+      poorCoins: poor.view().storage.coin,
+      poorStock: poor.view().storage.food,
+      poorBought: poor.view().storage[poorRow.kind],
+      fullCoins: full.view().storage.coin,
+      fullCamp: full.view().stores.find((store) => store.building === 'base-camp')!.stock.food,
+      fullWarehouse: full.view().stores.find((store) => store.building === 'warehouse')!.stock
+        .wood,
+      earlyReason: early.view().trade.reason,
+      earlyCoins: early.view().storage.coin,
+    }).toEqual({
+      poorCoins: 5,
+      poorStock: 10,
+      poorBought: 0,
+      fullCoins: 1000,
+      fullCamp: 600,
+      fullWarehouse: 1000,
+      earlyReason: 'no-caravan',
+      earlyCoins: 1000,
+    })
   })
 })

@@ -360,6 +360,13 @@ export const zhCN = {
     add: '加一批',
     remove: '减一批',
     total: (coins: number) => `+${coins} 金币`,
+    /** 卖出 / 买入 页签与买入确认钮 */
+    sell: '卖出',
+    buy: '买入',
+    /** 买入合计：`-9 金币` */
+    buyTotal: (coins: number) => `-${coins} 金币`,
+    /** 买入整单放不下时的提示 */
+    buyFull: '仓库满了',
     tech: {
       label: '科技',
       buy: '购买',

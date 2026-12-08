@@ -389,6 +389,12 @@ export const TRADE_SPECS: readonly TradeSpec[] = [
   { kind: 'smoked-fish', lot: 10, band: [4, 6] },
 ]
 
+/** 买入价是卖价上限的倍数：价 = 卖价上限 × 2 + 1，恒高于卖价上限（买来转卖不赚） */
+export const TRADE_BUY_RATE = 2
+
+/** 买入价在倍数之外另加的金币 */
+export const TRADE_BUY_MARKUP = 1
+
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 

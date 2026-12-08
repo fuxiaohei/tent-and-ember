@@ -64,7 +64,7 @@ import {
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import { caravanVisitAt, type CaravanStage } from '@src/game/core/caravan'
-import { tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
+import { buyOfferOf, tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { SAVE_VERSION, type GameSave } from '@src/game/core/save'
 import {
@@ -280,6 +280,14 @@ export interface TradeOfferView {
   readonly max: number
 }
 
+/** 一行买入单的读值：步长与一步的价 */
+export interface BuyOfferView {
+  readonly kind: ResourceKind
+  readonly lot: number
+  /** 一步多少金币 */
+  readonly price: number
+}
+
 /** 科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张 */
 export interface TechView {
   readonly owned: readonly TechId[]
@@ -291,6 +299,10 @@ export interface TradeView {
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的清单：dock 打开就有几行 */
   readonly offer: readonly TradeOfferView[]
+  /** 买入页的四行：价 = 卖价上限 × 2 + 1 */
+  readonly buy: readonly BuyOfferView[]
+  /** 全城仓储空位（各仓储容量合计 − 货物合计）：买入整单放不放得下 */
+  readonly freeSpace: number
   /** Trade Dock 下方的科技 */
   readonly tech: TechView
 }
@@ -942,6 +954,11 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         marketRateAt(time.seconds, grid.seed),
       )
       const tradeLots = tradableLotsOf(tradeOffer, derivedStore.storage)
+      const buyOffer = buyOfferOf(TRADE_SPECS)
+      const freeSpace = derivedStore.stores.reduce(
+        (sum, store) => sum + Math.max(0, store.capacity - store.total),
+        0,
+      )
       const facts = milestoneFactsOf({
         seconds: time.seconds,
         sites,
@@ -1009,6 +1026,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
                 ? 'no-caravan'
                 : null,
           offer: tradeOffer.map((item, index) => ({ ...item, max: tradeLots[index]! })),
+          buy: buyOffer,
+          freeSpace,
           tech: { owned: tech?.owned ?? [] },
         },
         plantings: plantingState.flatMap((state) =>

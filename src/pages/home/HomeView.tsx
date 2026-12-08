@@ -286,10 +286,12 @@ export function HomeView(props: HomeViewProps) {
   const [buildings, setBuildings] = createSignal<readonly BuildingProgress[]>([])
   /** 满仓的场子：每座一枚图标 */
   const [headMarkers, setHeadMarkers] = createSignal<readonly HeadMarker[]>([])
-  /** 交易：锁因与本次来访的可卖清单（签名变了才换，避免每帧重建行） */
+  /** 交易：锁因与本次来访的清单（签名变了才换，避免每帧重建行） */
   const [trade, setTrade] = createSignal<TradeView>({
     reason: 'no-caravan',
     offer: [],
+    buy: [],
+    freeSpace: 0,
     tech: { owned: [] },
   })
   let tradeSignature = ''
@@ -862,13 +864,15 @@ export function HomeView(props: HomeViewProps) {
     if (!ringsSame) setBuildings(nextRings)
   }
 
-  /** 交易读值：锁因 / 清单 / 价 / 可卖步数一变就换一份 */
+  /** 交易读值：锁因 / 清单 / 价 / 可卖步数 / 空位一变就换一份 */
   const syncTrade = (view: WorldView): void => {
     const next = view.trade
     const signature = [
       next.reason ?? 'ok',
       next.tech.owned.join(','),
+      `space:${next.freeSpace}`,
       ...next.offer.map((row) => `${row.kind}:${row.lot}:${row.price}:${row.max}`),
+      ...next.buy.map((row) => `buy:${row.kind}:${row.lot}:${row.price}`),
     ].join('|')
     if (signature === tradeSignature) return
     tradeSignature = signature
@@ -1248,6 +1252,8 @@ export function HomeView(props: HomeViewProps) {
             <TradeDock
               reason={trade().reason}
               offer={trade().offer}
+              buy={trade().buy}
+              freeSpace={trade().freeSpace}
               marketDay={marketDay()}
               stock={stock()}
               tech={trade().tech}
@@ -1257,6 +1263,7 @@ export function HomeView(props: HomeViewProps) {
                 setOpenDock(open ? 'trade' : null)
               }}
               onTrade={(request) => driver?.trade(request)}
+              onBuy={(request) => driver?.buy(request)}
               onBuyTech={(tech) => driver?.buyTech(tech)}
             />
           </Show>
