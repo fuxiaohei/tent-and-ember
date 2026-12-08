@@ -8,6 +8,7 @@ package render
 
 import (
 	"encoding/json"
+	"image"
 	"image/png"
 	"math"
 	"os"
@@ -401,6 +402,11 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 	// 39 个工地（含 1 个 fallback 地基）的本体都在同一份缓冲
 	t.Logf("建筑批次：body %d 顶点、影 %d 顶点（%d 个工地合并，含 caravan-post fallback）",
 		p.bodyCount, p.bodyShadowCount, len(sites))
+	// 火光系统通道：旗 / 火苗 / 光池 / 门光都要成形（P4.4-2）
+	if p.flagCount == 0 || p.flameCount == 0 || p.glowCount == 0 || p.doorCount == 0 {
+		t.Errorf("火光通道缺块：旗 %d 火苗 %d 光池 %d 门光 %d",
+			p.flagCount, p.flameCount, p.glowCount, p.doorCount)
+	}
 
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {
@@ -410,7 +416,23 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatalf("建输出目录：%v", err)
 	}
-	file, err := os.Create(filepath.Join(out, "buildings-spring.png"))
+	writeShot(t, filepath.Join(out, "buildings-spring.png"), img)
+
+	// 夜景：夜色 1 + 昼夜火焰色（TS FIRE_FLAME_TINT 的线性值）——门洞暖光 / 光池 / 火苗全亮
+	scene.nightness = 1
+	scene.flameTint = [3]float64{0.99924, 0.87632, 0.68607}
+	settleFrames(t, app, scene)
+	img, err = app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels（夜）：%v", err)
+	}
+	writeShot(t, filepath.Join(out, "buildings-night.png"), img)
+}
+
+// writeShot 落一张截图。
+func writeShot(t *testing.T, path string, img image.Image) {
+	t.Helper()
+	file, err := os.Create(path)
 	if err != nil {
 		t.Fatalf("%s", err)
 	}

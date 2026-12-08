@@ -56,6 +56,9 @@ type animState struct {
 	lakeSeed    float64 // seed * 0.013（CPU 按 TS 同式算好，见 shaders.go）
 	pairFrom    [3]float64
 	pairTo      [3]float64
+	// 夜色 0~1 与昼夜火焰色（P4.6 接线；缺省白天纯白）：写 fireDrawU。
+	nightness float64
+	flameTint [3]float64
 }
 
 // lineColors 是两组线的颜色（线性空间；TS 内联色 × 昼夜色调，P4.6 接色调）。
@@ -74,6 +77,8 @@ type sceneRenderer struct {
 	groundPipeline, lakePipeline, linePipeline *gpu.Pipeline
 	// P4.3 物件层：树（风摆）/ 贴地影（alpha 混合）两条新管线；石 / 路复用地面管线。
 	treePipeline, shadowPipeline *gpu.Pipeline
+	// P4.4-2 火光系统：门帘 / 旗（swayWGSL 两档风）、火苗、光池、门洞暖光。
+	bodyPipeline, flagPipeline, flamePipeline, poolPipeline, doorPipeline *gpu.Pipeline
 
 	animBuf   *gpu.Buffer
 	animGroup *gpu.BindGroup
@@ -87,6 +92,11 @@ type sceneRenderer struct {
 
 	groundPos, groundColors, lakePos, lakeAttrs, lakeColors, lineInner, lineBoundary *gpu.Buffer
 	groundCount, lakeCount, lineInnerCount, lineBoundaryCount                        uint32
+
+	// fireDrawU 是火光三件套共用的 draw uniform：tint.rgb = 昼夜火焰色（P4.6 接线）、
+	// tint.a = 夜色 0~1（光池 / 门光的强度与摆幅都跟它）。
+	fireDrawBuf   *gpu.Buffer
+	fireDrawGroup *gpu.BindGroup
 
 	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
 	props *propsBuffers
@@ -156,6 +166,12 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	if r.whiteDrawGroup, err = uniformGroup("tiny-town.render.draw.white.group", drawLayout, r.whiteDrawBuf, drawSize); err != nil {
 		return nil, err
 	}
+	if r.fireDrawBuf, err = newUniform("tiny-town.render.fire.u", drawSize, encodeDraw(nil, identity, [4]float32{1, 1, 1, 0})); err != nil {
+		return nil, err
+	}
+	if r.fireDrawGroup, err = uniformGroup("tiny-town.render.fire.u.group", drawLayout, r.fireDrawBuf, drawSize); err != nil {
+		return nil, err
+	}
 
 	// —— 中间目标 + 编码 pass（ADR-004 §3）——
 	samples := 1
@@ -216,6 +232,37 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 			{Format: gpu.VertexFloat32, Offset: 12, Location: 6},
 		},
 	}
+	// P4.4-2：建筑风摆（柔度 + 朝向）/ 火苗（高度 + 焰芯 + 火根）/ 光池（vec4 色）。
+	plainColorBuffer := gpu.VertexBufferLayout{
+		Stride:     12,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 1}},
+	}
+	swayMetaBuffer := gpu.VertexBufferLayout{
+		Stride: 8,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32, Offset: 0, Location: 2},
+			{Format: gpu.VertexFloat32, Offset: 4, Location: 3},
+		},
+	}
+	flameMetaBuffer := gpu.VertexBufferLayout{
+		Stride: 8,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32, Offset: 0, Location: 1},
+			{Format: gpu.VertexFloat32, Offset: 4, Location: 2},
+		},
+	}
+	flameBaseBuffer := gpu.VertexBufferLayout{
+		Stride:     12,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 3}},
+	}
+	flameYawBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 4}},
+	}
+	glowColorBuffer := gpu.VertexBufferLayout{
+		Stride:     16,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x4, Offset: 0, Location: 1}},
+	}
 	build := func(name, src string, buffers []gpu.VertexBufferLayout, groupLayouts []*gpu.BindGroupLayout, depthWrite bool, blend *gpu.BlendState) (*gpu.Pipeline, error) {
 		module, err := gpu.CompileWGSL(src)
 		if err != nil {
@@ -257,6 +304,28 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	// 贴地影：alpha 混合、不写深度（被树石挡住的部分靠深度测试裁）
 	if r.shadowPipeline, err = build("shadow", shaderWithEncode(shadowWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	// P4.4-2：门帘 / 旗吃风（swayWGSL 两档风常量，不透明双面）、火苗 / 光池 / 门光
+	// （透明不写深度；光池与门光加色混合，夜色与火焰色走 fireDrawU）。
+	if r.bodyPipeline, err = build("body", shaderWithEncode(swayWGSL(canvasWind), encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	if r.flagPipeline, err = build("flag", shaderWithEncode(swayWGSL(flagWind), encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	if r.flamePipeline, err = build("flame", shaderWithEncode(flameWGSL(), encode),
+		[]gpu.VertexBufferLayout{posBuffer, flameMetaBuffer, flameBaseBuffer, flameYawBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	if r.poolPipeline, err = build("pool", shaderWithEncode(poolWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, glowColorBuffer}, layouts, false, gpu.BlendAdditive()); err != nil {
+		return nil, err
+	}
+	if r.doorPipeline, err = build("door", shaderWithEncode(doorWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer}, layouts, false, gpu.BlendAdditive()); err != nil {
 		return nil, err
 	}
 
@@ -351,6 +420,9 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		putFloat32At(data[:], 32+channel*4, float32(anim.pairTo[channel]))
 	}
 	dev.WriteBuffer(r.animBuf, 0, data[:])
+	// 火光 uniform：tint.rgb = 昼夜火焰色、tint.a = 夜色（光池 / 门光跟它）
+	dev.WriteBuffer(r.fireDrawBuf, 0, encodeDraw(nil, identityMat4,
+		[4]float32{float32(anim.flameTint[0]), float32(anim.flameTint[1]), float32(anim.flameTint[2]), float32(anim.nightness)}))
 
 	// 换季只重写颜色缓冲：位置与逐顶点参数那整个缓冲不动（ADR-004 §1）——
 	// 颜色脏写由 writeColors 处理（scene 按 colorPair.dirty 调）。
@@ -442,9 +514,17 @@ type propsGeometry struct {
 	rockShadowTint [4]float32
 	// —— P4.4 建筑通道（全部工地合并；本体烘顶点色，影同贴地软影）——
 	bodyPos        []float32
-	bodyColors     *colorPair // 静态（now == next）
+	bodyColors     []float32 // 静态顶点色（swayWGSL 单色流）
+	bodyFlex       []float32 // _FLAGFLEX（门帘柔度）
+	bodyYaw        []float32
 	bodyShadowPos  []float32
 	bodyShadowTint [4]float32
+	// —— P4.4-2 火光系统（火苗 / 光池 / 门光 / 旗）——
+	flagPos, flagColors, flagFlex, flagYaw []float32
+	flamePos, flameH, flameCore            []float32
+	flameBase, flameYaw                    []float32
+	doorPos, doorColors                    []float32
+	glowPos, glowColors4                   []float32
 }
 
 // staticColorPair 是静态色的「双色缓冲」：now == next（换季 mix 结果不变）。
@@ -454,18 +534,25 @@ func staticColorPair(colors []float32) *colorPair {
 
 // propsBuffers 是物件层的 GPU 缓冲（重建时整组换掉）。
 type propsBuffers struct {
-	treePos, treeSway, treeColors      *gpu.Buffer
-	rockPos, rockColors                *gpu.Buffer
-	roadPos, roadColors                *gpu.Buffer
-	treeShadowBuf, rockShadowBuf       *gpu.Buffer
-	treeShadowU, rockShadowU           *gpu.Buffer
-	treeShadowGroup, rockShadowGroup   *gpu.BindGroup
-	bodyPos, bodyColors, bodyShadowBuf *gpu.Buffer
-	bodyShadowU                        *gpu.Buffer
-	bodyShadowGroup                    *gpu.BindGroup
-	treeCount, rockCount, roadCount    uint32
-	treeShadowCount, rockShadowCount   uint32
-	bodyCount, bodyShadowCount         uint32
+	treePos, treeSway, treeColors                  *gpu.Buffer
+	rockPos, rockColors                            *gpu.Buffer
+	roadPos, roadColors                            *gpu.Buffer
+	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
+	treeShadowU, rockShadowU                       *gpu.Buffer
+	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
+	bodyPos, bodyColors, bodyMeta                  *gpu.Buffer
+	bodyShadowBuf                                  *gpu.Buffer
+	bodyShadowU                                    *gpu.Buffer
+	bodyShadowGroup                                *gpu.BindGroup
+	flagPos, flagColors, flagMeta                  *gpu.Buffer
+	flamePos, flameMeta, flameBaseBuf, flameYawBuf *gpu.Buffer
+	doorPos, doorColors                            *gpu.Buffer
+	glowPos, glowColors                            *gpu.Buffer
+	treeCount, rockCount, roadCount                uint32
+	treeShadowCount, rockShadowCount               uint32
+	bodyCount, bodyShadowCount                     uint32
+	flagCount, flameCount                          uint32
+	doorCount, glowCount                           uint32
 }
 
 // setProps 上传物件层批次（旧的整组关掉）：树摆参数 / 位置静态，换季只重写树色。
@@ -508,10 +595,46 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	if p.bodyPos, err = newBuf("tiny-town.render.building.body", packFloats(geo.bodyPos)); err != nil {
 		return err
 	}
-	if p.bodyColors, err = newBuf("tiny-town.render.building.body.colors", packColors(geo.bodyColors)); err != nil {
+	if p.bodyColors, err = newBuf("tiny-town.render.building.body.colors", packFloats(geo.bodyColors)); err != nil {
+		return err
+	}
+	if p.bodyMeta, err = newBuf("tiny-town.render.building.body.meta", packFloats(interleave2(geo.bodyFlex, geo.bodyYaw))); err != nil {
 		return err
 	}
 	if p.bodyShadowBuf, err = newBuf("tiny-town.render.building.shadow", packFloats(geo.bodyShadowPos)); err != nil {
+		return err
+	}
+	if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
+		return err
+	}
+	if p.flagColors, err = newBuf("tiny-town.render.flag.colors", packFloats(geo.flagColors)); err != nil {
+		return err
+	}
+	if p.flagMeta, err = newBuf("tiny-town.render.flag.meta", packFloats(interleave2(geo.flagFlex, geo.flagYaw))); err != nil {
+		return err
+	}
+	if p.flamePos, err = newBuf("tiny-town.render.flame.pos", packFloats(geo.flamePos)); err != nil {
+		return err
+	}
+	if p.flameMeta, err = newBuf("tiny-town.render.flame.meta", packFloats(interleave2(geo.flameH, geo.flameCore))); err != nil {
+		return err
+	}
+	if p.flameBaseBuf, err = newBuf("tiny-town.render.flame.base", packFloats(geo.flameBase)); err != nil {
+		return err
+	}
+	if p.flameYawBuf, err = newBuf("tiny-town.render.flame.yaw", packFloats(geo.flameYaw)); err != nil {
+		return err
+	}
+	if p.doorPos, err = newBuf("tiny-town.render.door.pos", packFloats(geo.doorPos)); err != nil {
+		return err
+	}
+	if p.doorColors, err = newBuf("tiny-town.render.door.colors", packFloats(geo.doorColors)); err != nil {
+		return err
+	}
+	if p.glowPos, err = newBuf("tiny-town.render.glow.pos", packFloats(geo.glowPos)); err != nil {
+		return err
+	}
+	if p.glowColors, err = newBuf("tiny-town.render.glow.colors", packFloats(geo.glowColors4)); err != nil {
 		return err
 	}
 	if p.treeShadowBuf, err = newBuf("tiny-town.render.shadow.tree", packFloats(geo.treeShadow)); err != nil {
@@ -550,6 +673,10 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry) error {
 	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
 	p.bodyCount = uint32(len(geo.bodyPos) / 3)
 	p.bodyShadowCount = uint32(len(geo.bodyShadowPos) / 3)
+	p.flagCount = uint32(len(geo.flagPos) / 3)
+	p.flameCount = uint32(len(geo.flamePos) / 3)
+	p.doorCount = uint32(len(geo.doorPos) / 3)
+	p.glowCount = uint32(len(geo.glowPos) / 3)
 	r.props = p
 	return nil
 }
@@ -571,11 +698,20 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.Draw(p.rockCount, 0)
 	}
 	if p.bodyCount > 0 {
-		pass.SetPipeline(r.groundPipeline)
+		pass.SetPipeline(r.bodyPipeline)
 		pass.SetBindGroup(2, r.whiteDrawGroup)
 		pass.SetVertexBuffer(0, p.bodyPos, 0)
 		pass.SetVertexBuffer(1, p.bodyColors, 0)
+		pass.SetVertexBuffer(2, p.bodyMeta, 0)
 		pass.Draw(p.bodyCount, 0)
+	}
+	if p.flagCount > 0 {
+		pass.SetPipeline(r.flagPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.flagPos, 0)
+		pass.SetVertexBuffer(1, p.flagColors, 0)
+		pass.SetVertexBuffer(2, p.flagMeta, 0)
+		pass.Draw(p.flagCount, 0)
 	}
 	if p.treeCount > 0 {
 		pass.SetPipeline(r.treePipeline)
@@ -603,6 +739,30 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
 		pass.Draw(p.bodyShadowCount, 0)
 	}
+	// 火光三件套（透明不写深度）：火苗在下、加色的光池与门光叠在上
+	if p.flameCount > 0 {
+		pass.SetPipeline(r.flamePipeline)
+		pass.SetBindGroup(2, r.fireDrawGroup)
+		pass.SetVertexBuffer(0, p.flamePos, 0)
+		pass.SetVertexBuffer(1, p.flameMeta, 0)
+		pass.SetVertexBuffer(2, p.flameBaseBuf, 0)
+		pass.SetVertexBuffer(3, p.flameYawBuf, 0)
+		pass.Draw(p.flameCount, 0)
+	}
+	if p.doorCount > 0 {
+		pass.SetPipeline(r.doorPipeline)
+		pass.SetBindGroup(2, r.fireDrawGroup)
+		pass.SetVertexBuffer(0, p.doorPos, 0)
+		pass.SetVertexBuffer(1, p.doorColors, 0)
+		pass.Draw(p.doorCount, 0)
+	}
+	if p.glowCount > 0 {
+		pass.SetPipeline(r.poolPipeline)
+		pass.SetBindGroup(2, r.fireDrawGroup)
+		pass.SetVertexBuffer(0, p.glowPos, 0)
+		pass.SetVertexBuffer(1, p.glowColors, 0)
+		pass.Draw(p.glowCount, 0)
+	}
 }
 
 // close 关掉整组缓冲（重建前调）。
@@ -613,7 +773,10 @@ func (p *propsBuffers) close() {
 		p.roadPos, p.roadColors,
 		p.treeShadowBuf, p.rockShadowBuf,
 		p.treeShadowU, p.rockShadowU,
-		p.bodyPos, p.bodyColors, p.bodyShadowBuf, p.bodyShadowU,
+		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,
+		p.flagPos, p.flagColors, p.flagMeta,
+		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf,
+		p.doorPos, p.doorColors, p.glowPos, p.glowColors,
 	} {
 		if buf != nil {
 			_ = buf.Close()
@@ -637,6 +800,15 @@ func packFloats(values []float32) []byte {
 	out := make([]byte, 0, len(values)*4)
 	for _, value := range values {
 		out = putFloat32(out, value)
+	}
+	return out
+}
+
+// interleave2 把两份逐顶点标量交错成一份流（swayMeta / flameMeta 的布局）。
+func interleave2(a, b []float32) []float32 {
+	out := make([]float32, 0, len(a)*2)
+	for index := range a {
+		out = append(out, a[index], b[index])
 	}
 	return out
 }

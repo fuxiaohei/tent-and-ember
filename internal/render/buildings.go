@@ -165,16 +165,23 @@ func buildBuildingAssets(index *assets.BuildingsIndex, glbs map[string]*assets.G
 }
 
 // buildingBatch 是全场建筑按通道合并的几何（每通道一个 draw）。
+// buildingBatch 是全场建筑按通道合并的几何（每通道一个 draw）。
+// yaw / flameBase 是逐顶点流：合并批次把几何烘成世界坐标，风摆 / 火焰摇曳沿
+// 局部轴动，shader 靠 yaw 转回世界、火根当呼吸的缩放中心。
 type buildingBatch struct {
 	bodyPos, bodyColors   []float32
-	bodyFlex              []float32 // _FLAGFLEX（帐篷门帘的摆动柔度，P4.4-2 风摆用）
+	bodyFlex              []float32 // _FLAGFLEX（帐篷门帘的摆动柔度）
+	bodyYaw               []float32
 	shadowPos             []float32
 	doorPos, doorColors   []float32
 	flamePos              []float32
 	flameH, flameCore     []float32
+	flameBase             []float32 // 火根（呼吸的缩放中心）
+	flameYaw              []float32
 	glowPos, glowColors4  []float32
 	flagPos, flagColors   []float32
 	flagFlex              []float32
+	flagYaw               []float32
 	smokePos, smokeColors []float32
 	smokeT                []float32
 }
@@ -196,6 +203,7 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 		place := newSiteTransform(center.X, center.Z, yaw)
 
 		place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, geo.body)
+		appendYaw(&batch.bodyYaw, yaw, geo.body)
 		place.append(&batch.shadowPos, nil, nil, geo.shadow)
 		place.append(&batch.doorPos, &batch.doorColors, nil, geo.doorGlow)
 		place.append(&batch.glowPos, nil, nil, geo.glow)
@@ -210,6 +218,14 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 			place.append(&batch.flamePos, nil, nil, &moved)
 			batch.flameH = append(batch.flameH, geo.flame.flameH...)
 			batch.flameCore = append(batch.flameCore, geo.flame.flameCore...)
+			// 火根 = 落点锚摆到世界（呼吸绕它缩放）
+			baseX := center.X + rotateX(geo.flameAt[0], geo.flameAt[2], yaw)
+			baseY := geo.flameAt[1]
+			baseZ := center.Z + rotateZ(geo.flameAt[0], geo.flameAt[2], yaw)
+			for vertex := 0; vertex < len(geo.flame.pos)/3; vertex++ {
+				batch.flameBase = append(batch.flameBase, float32(baseX), float32(baseY), float32(baseZ))
+			}
+			appendYaw(&batch.flameYaw, yaw, geo.flame)
 		}
 		if geo.smoke != nil {
 			off := newSiteTransform(geo.smokeAt[0], geo.smokeAt[2], 0)
@@ -219,11 +235,13 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 		}
 		// 旗帜：组内 anchor + yaw（旋转合成 = 站点角 + 旗角，平移 = 旋转后的 anchor）
 		for _, flag := range geo.flags {
+			flagYaw := yaw + flag.yaw
 			flagPlace := newSiteTransform(
 				center.X+rotateX(flag.anchor[0], flag.anchor[1], yaw),
 				center.Z+rotateZ(flag.anchor[0], flag.anchor[1], yaw),
-				yaw+flag.yaw)
+				flagYaw)
 			flagPlace.append(&batch.flagPos, &batch.flagColors, &batch.flagFlex, &flag.part)
+			appendYaw(&batch.flagYaw, flagYaw, &flag.part)
 		}
 		// 院内装饰树并进树批次（世界坐标，倾斜向量也跟着转）
 		for _, tree := range geo.trees {
@@ -290,5 +308,15 @@ func (t siteTransform) append(pos, colors, flex *[]float32, part *buildingPart) 
 	}
 	if flex != nil && moved.flex != nil {
 		*flex = append(*flex, moved.flex...)
+	}
+}
+
+// appendYaw 给一个部件的每个顶点写同一份朝向（风摆 / 火焰摇曳的位移转向用）。
+func appendYaw(dst *[]float32, yaw float64, part *buildingPart) {
+	if part == nil {
+		return
+	}
+	for vertex := 0; vertex < len(part.pos)/3; vertex++ {
+		*dst = append(*dst, float32(yaw))
 	}
 }

@@ -363,6 +363,192 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 }
 `
 
+// windShape 是 swayWGSL 的一档风（TS swayMaterial 的 WindShape）：
+// 旗（FLAG_WIND）细长吃大风；帐篷门帘（CANVAS_WIND）幅度压在呼吸一档。
+type windShape struct {
+	rate   float64 // 波速（rad/s）
+	waves  float64 // 沿柔度方向的波数
+	sway   float64 // 自由端最大侧摆（世界单位）
+	ripple float64 // 上下起伏（世界单位）
+}
+
+var (
+	flagWind   = windShape{rate: 3.4, waves: 5.2, sway: 0.07, ripple: 0.018}
+	canvasWind = windShape{rate: 1.6, waves: 2.4, sway: 0.009, ripple: 0.003}
+)
+
+// swayWGSL 是风摆材质（TS swayMaterial.ts 1:1）：旗面与帐篷门帘共用，
+// 各一档风常量。位移沿**局部** Z（垂直布面）/ Y，顶点带 yaw 把位移转回世界
+// （合并批次把几何烘成世界坐标，朝向只能随身带）。颜色 × tint（昼夜色调，P4.6）。
+func swayWGSL(wind windShape) string {
+	return render3d.CameraWGSL + animWGSL + drawUWGSL + fmt.Sprintf(`
+struct SwayVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) flex: f32,
+	@location(3) yaw: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: SwayVIn) -> VOut {
+	let wave = anim.time * %.9g - in.flex * %.9g;
+	let flutter = sin(wave) * in.flex * %.9g;
+	let ripple = sin(wave * 0.62) * in.flex * %.9g;
+	let c = cos(in.yaw);
+	let s = sin(in.yaw);
+	let p = in.pos + vec3<f32>(-s * flutter, ripple, c * flutter);
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(p, 1.0);
+	out.color = in.color * draw_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`, wind.rate, wind.waves, wind.sway, wind.ripple)
+}
+
+// flameWGSL 是火苗（TS fireMaterial.ts 的 createFlameMaterial 1:1）：
+// 形状 = 整体呼吸（绕火根缩放）+ 尖部两道摇（按 flameH 加权），颜色 = 根→尖渐变
+// × 明灭呼吸 × 昼夜火焰色（draw_u.tint.rgb）。明灭双频叠加、相位按世界位置取
+// （一屏两堆火不一起跳）。透明不写深度，内焰才透得出来。
+// 色端是 TS FLAME_COLORS 的线性值（hex 重算，注释保 hex）。
+func flameWGSL() string {
+	return render3d.CameraWGSL + animWGSL + drawUWGSL + fmt.Sprintf(`
+struct FlameVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) flame_h: f32,
+	@location(2) flame_core: f32,
+	@location(3) base: vec3<f32>,
+	@location(4) yaw: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+fn fire_flicker(time: f32, phase: f32) -> f32 {
+	let slow = sin(time * 2.3 + 1.7 + phase);
+	return sin(time * 6.4 + phase + slow * 1.4) * 0.5 + 0.5;
+}
+
+@vertex
+fn vs_main(in: FlameVIn) -> VOut {
+	let phase = in.pos.x * 2.9 + in.pos.z * 4.3;
+	let breath = fire_flicker(anim.time, phase);
+	let sway_x = sin(anim.time * 3.1 + phase + in.flame_h * 2.2) * in.flame_h * 0.045;
+	let sway_z = sin(anim.time * 2.6 + phase + in.flame_h * 1.8) * in.flame_h * 0.035;
+	let y_scale = (breath - 0.5) * 0.16 + 1.0;
+	let xz_scale = (breath - 0.5) * 0.1 + 1.0;
+	let c = cos(in.yaw);
+	let s = sin(in.yaw);
+	let sway_world = vec3<f32>(sway_x * c - sway_z * s, 0.0, sway_x * s + sway_z * c);
+	let p = (in.pos - in.base) * vec3<f32>(xz_scale, y_scale, xz_scale) + in.base + sway_world;
+	let outer = mix(%[1]s, %[2]s, in.flame_h);
+	let inner = mix(%[3]s, %[4]s, in.flame_h);
+	let glow = (breath - 0.5) * 0.22 + 1.0;
+	var out: VOut;
+	out.clip = camera.view_proj * vec4<f32>(p, 1.0);
+	out.color = mix(outer, inner, in.flame_core) * draw_u.tint.rgb * glow;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), 1.0);
+}
+`, vec3Lit(hexLinear("#ffdc96")), vec3Lit(hexLinear("#f2622a")),
+		vec3Lit(hexLinear("#fff3c8")), vec3Lit(hexLinear("#ffb648")))
+}
+
+// vec3Lit 是 [3]float64 → WGSL 的 vec3<f32> 字面量（色端注入用）。
+func vec3Lit(c [3]float64) string {
+	return fmt.Sprintf("vec3<f32>(%.9g, %.9g, %.9g)", c[0], c[1], c[2])
+}
+
+// poolWGSL 是地面光池（createPoolMaterial 1:1）：顶点色是满亮暖色 + 径向衰减 alpha，
+// 明灭在 shader 里呼吸，基础强度与摆幅按夜色（draw_u.tint.a）给。加色混合、不写深度。
+const poolWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct GlowVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec4<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+	@location(1) alpha: f32,
+}
+
+fn pool_flicker(time: f32, phase: f32) -> f32 {
+	let slow = sin(time * 2.3 + 1.7 + phase);
+	return sin(time * 6.4 + phase + slow * 1.4) * 0.5 + 0.5;
+}
+
+@vertex
+fn vs_main(in: GlowVIn) -> VOut {
+	let phase = in.pos.x * 2.9 + in.pos.z * 4.3;
+	let flicker = pool_flicker(anim.time, phase);
+	let night = draw_u.tint.a;
+	let base = 0.55 + (0.7 - 0.55) * night;
+	let swing = flicker * (0.3 - (0.3 - 0.2) * night);
+	var out: VOut;
+	out.clip = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.color = in.color.rgb;
+	out.alpha = in.color.a * (base + swing);
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), in.alpha);
+}
+`
+
+// doorWGSL 是门洞暖光（createDoorGlowMaterial 1:1）：白天（夜色 0）不点，
+// 夜里跟着明灭；光的颜色在顶点色里。加色混合、不写深度。
+const doorWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct DoorVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+	@location(1) alpha: f32,
+}
+
+fn door_flicker(time: f32, phase: f32) -> f32 {
+	let slow = sin(time * 2.3 + 1.7 + phase);
+	return sin(time * 6.4 + phase + slow * 1.4) * 0.5 + 0.5;
+}
+
+@vertex
+fn vs_main(in: DoorVIn) -> VOut {
+	let phase = in.pos.x * 2.9 + in.pos.z * 4.3;
+	let flicker = door_flicker(anim.time, phase);
+	var out: VOut;
+	out.clip = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.color = in.color;
+	out.alpha = draw_u.tint.a * (0.52 + flicker * 0.1);
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color), in.alpha);
+}
+`
+
 var encodeCall = regexp.MustCompile(`__ENCODE__\(([^)]*)\)`)
 
 // shaderWithEncode 把片元出口 `__ENCODE__(x)` 换成某一条路的编码表达式。

@@ -74,6 +74,10 @@ type Scene struct {
 	propsDirty bool            // 树 / 石 / 建筑批次要重建（props 或 sites 变了）
 	roadsDirty bool            // 路批次要重建（路网 / 院子变了）
 
+	// 夜色 0~1 与昼夜火焰色（P4.4-2 先给常量缺省：白天纯白；P4.6 昼夜色调接线）。
+	nightness float64
+	flameTint [3]float64
+
 	renderer *sceneRenderer
 	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
 	sceneTime float64
@@ -106,7 +110,7 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
 	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
@@ -274,6 +278,8 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		lakeSeed:    float64(s.seed) * 0.013,
 		pairFrom:    s.fade.pairFrom,
 		pairTo:      s.fade.pairTo,
+		nightness:   s.nightness,
+		flameTint:   s.flameTint,
 	})
 	if err != nil {
 		log.Printf("tiny-town/render: 绘制失败：%v", err)
@@ -297,9 +303,18 @@ func (s *Scene) rebuildProps() {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
 		} else {
 			geo.bodyPos = bodyBatch.bodyPos
-			geo.bodyColors = staticColorPair(bodyBatch.bodyColors)
+			geo.bodyColors = bodyBatch.bodyColors
+			geo.bodyFlex = bodyBatch.bodyFlex
+			geo.bodyYaw = bodyBatch.bodyYaw
 			geo.bodyShadowPos = bodyBatch.shadowPos
 			geo.bodyShadowTint = shadowTint(buildingShadowHex, buildingShadowOpacity)
+			// P4.4-2 火光系统：火苗 / 光池 / 门光 / 旗（明灭与夜色在 shader 里走）
+			geo.flagPos, geo.flagColors = bodyBatch.flagPos, bodyBatch.flagColors
+			geo.flagFlex, geo.flagYaw = bodyBatch.flagFlex, bodyBatch.flagYaw
+			geo.flamePos, geo.flameH, geo.flameCore = bodyBatch.flamePos, bodyBatch.flameH, bodyBatch.flameCore
+			geo.flameBase, geo.flameYaw = bodyBatch.flameBase, bodyBatch.flameYaw
+			geo.doorPos, geo.doorColors = bodyBatch.doorPos, bodyBatch.doorColors
+			geo.glowPos, geo.glowColors4 = bodyBatch.glowPos, bodyBatch.glowColors4
 			// 院内装饰树并进树批次（世界坐标已摆好）
 			treeItems = append(treeItems, yardTrees...)
 		}
