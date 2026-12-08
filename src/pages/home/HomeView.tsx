@@ -84,6 +84,7 @@ import {
 } from '@src/game/audio/audioStore'
 import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
 import { cueForNotice } from '@src/game/audio/sfx'
+import { dayPhaseAt } from '@src/game/core/dayPhase'
 import { strings } from '@src/strings'
 import {
   DEFAULT_MEAL_KINDS,
@@ -940,6 +941,7 @@ export function HomeView(props: HomeViewProps) {
   const handleFrame = (view: WorldView): void => {
     syncTime(view)
     syncWeather(view)
+    audio?.setAmbience(dayPhaseAt(view.seconds).phase, season(), weather())
     syncFestival(view)
     syncPetition(view)
     audio?.setFestival(view.festival.holding)

@@ -66,7 +66,7 @@ src/
     │                           coverageOutline / confetti
     ├── audio/                  配乐与界面音效
     │   ├── score/              纯排曲：types / style（四季风格表）/ plan
-    │   └── synth / music / sfx / engine / audioStore
+    │   └── synth / music / sfx / ambience / engine / audioStore
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
         saveStore.ts            存档槽：localStorage 两个槽（手动 / 自动）的读写
         saveFile.ts             存档文件：JSON 导出下载与本地载入
@@ -172,6 +172,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 - 四季配乐：风格表在 `game/audio/score/style.ts`（BPM / 调 / 进行 / 动机 / 曲式 / 音域 / 乐器 / 混响）；排曲在 `score/plan.ts`（seed + 季 + 年 + 段序号 → 64 小节）；播放器 `music.ts` 按小节排 AudioContext 时间轴。
 - 音效：`sfx.ts` 的提示表 `UI_NOTES`（正常 + 气泡静音，异常 / toast 才响）、建筑选择表 `BUILDING_SELECT_CUES` 与 `cueForNotice`；`engine.ts` 管 music / sfx 两条总线、解锁、页面隐藏与 dispose；`audioStore.ts` 存 `tiny-town/music` / `tiny-town/sfx` 两个开关。
+- 环境音：鸟 / 虫 / 雨 / 风 四层，目标音量表 `ambience.ts` 的 `ambienceLevels(时段, 季节, 天气)`（纯函数），合成层挂 sfxBus、`engine.setAmbience` 喂（`HomeView` 每帧给时段 / 季节 / 天气，元组没变不重排），1.6 秒淡入淡出，不进 `audioStore`。
 - 时间栏两颗开关在 `TimeBar.tsx`；`HomeView` 只喂季节 / 年 / seed、提示 cue 与建筑 id。加音效先加 cue 与映射，再在 `HomeView` 的 `showBubble` / `pumpToast` / `tile-selected` 接。
 
 ### 素材与表现
@@ -202,7 +203,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 `test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ui/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。
 根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式、语种缺省与切换。
-配乐排曲、提示音映射、建筑选择音与两个开关偏好在 `test/audio/`。
+配乐排曲、提示音映射、建筑选择音、环境音表与两个开关偏好在 `test/audio/`。
 改参数或生成规则后重跑 `npm run params`，这几份文件一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会算两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件错位 ≥ 0.002，贴死会 z-fighting。
 
 ## 视觉验收

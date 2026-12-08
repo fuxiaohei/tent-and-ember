@@ -1,12 +1,15 @@
 /**
  * 音频引擎：一个 AudioContext、music / sfx 两条总线、生成混响、解锁与页面隐藏。
  *
- * 音乐与音效各自开关：音乐开关只停配乐，音效开关只停界面音效；
- * 两个都关时不建 AudioContext。
+ * 音乐与音效各自开关：音乐开关只停配乐，音效开关同时管界面音效与环境音
+ * （同一条 sfxBus）；两个都关时不建 AudioContext。
  */
+import type { DayPhase } from '@src/game/core/dayPhase'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { DEFAULT_SEASON, type SeasonKind } from '@src/game/core/season'
+import type { Weather } from '@src/game/core/weather'
 import type { BuildingId } from '@src/game/core/hex/specimens'
+import { ambienceLevels, createAmbience, type Ambience } from './ambience'
 import { createMusicTrack, type MusicTrack } from './music'
 import { SEASON_STYLES } from './score/style'
 import {
@@ -45,6 +48,8 @@ export interface AudioEngine {
   setSeed(seed: number, season?: SeasonKind, year?: number): void
   setMusicEnabled(enabled: boolean): void
   setSfxEnabled(enabled: boolean): void
+  /** 环境音按「时段 × 季节 × 天气」喂；元组没变不重排 */
+  setAmbience(phase: DayPhase, season: SeasonKind, weather: Weather): void
   play(cue: UiCue, cooldownMs?: number): void
   /** 选中建筑：每种建筑一条，冷却按建筑分开 */
   playBuilding(building: BuildingId): void
@@ -68,6 +73,8 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   let reverbSeconds = 0
   let visibilityHandler: (() => void) | null = null
   let current: TrackNodes | null = null
+  let ambience: Ambience | null = null
+  let ambienceTuple: readonly [DayPhase, SeasonKind, Weather] | null = null
   const retiring = new Set<{ readonly dry: GainNode; readonly wet: GainNode }>()
   let unlocked = false
   let disposed = false
@@ -156,6 +163,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     sfxBus = ctx.createGain()
     sfxBus.gain.value = sfxEnabled ? SFX_GAIN : 0
     sfxBus.connect(master)
+    ambience = createAmbience(ctx, sfxBus)
 
     reverbSend = ctx.createGain()
     reverbSend.gain.value = REVERB_SEND
@@ -249,6 +257,10 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     if (disposed) return false
     unlocked = true
     applySfxGain(SFX_FADE)
+    // 解锁前只记元组，建好总线后补上
+    if (ambience !== null && ambienceTuple !== null) {
+      ambience.setLevels(ambienceLevels(ambienceTuple[0], ambienceTuple[1], ambienceTuple[2]))
+    }
     if (musicEnabled && current === null) startTrack(MUSIC_ON_FADE)
     return true
   }
@@ -306,6 +318,19 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       void ctx.resume()
     },
 
+    setAmbience(phase: DayPhase, season: SeasonKind, weather: Weather): void {
+      if (
+        ambienceTuple !== null &&
+        ambienceTuple[0] === phase &&
+        ambienceTuple[1] === season &&
+        ambienceTuple[2] === weather
+      ) {
+        return
+      }
+      ambienceTuple = [phase, season, weather]
+      if (unlocked && ambience !== null) ambience.setLevels(ambienceLevels(phase, season, weather))
+    },
+
     play(cue: UiCue, cooldownMs: number = UI_COOLDOWN_MS): void {
       if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
       const now = ctx.currentTime
@@ -327,6 +352,9 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       if (disposed) return
       disposed = true
       stopTrack(0)
+      ambience?.dispose()
+      ambience = null
+      ambienceTuple = null
       for (const pair of retiring) {
         pair.dry.disconnect()
         pair.wet.disconnect()
