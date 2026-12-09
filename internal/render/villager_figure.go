@@ -14,6 +14,7 @@ package render
 import (
 	"fmt"
 	"math"
+	"strconv"
 
 	"tiny-town-go/internal/sim"
 
@@ -48,13 +49,18 @@ type villagerPieceGLB struct {
 	slot  []float32
 }
 
-// villagerAssets 村民层的一次性装载产物：套件 + 影 + 工具 + 车。
+// villagerAssets 村民层的一次性装载产物：套件 + 影 + 工具 + 车 + 驴。
 type villagerAssets struct {
 	kit     *assets.VillagerIndex
 	pieces  map[string]villagerPieceGLB // 文件名 → 几何
 	shadows map[string][]float32        // 体型 → 影顶点
 	tools   map[string]villagerToolGLB  // 动作 → 工具几何（挂 foreArmR）
 	cart    villagerToolGLB             // 推车（挂根，+z 朝前）
+
+	// 驮驴（P4.5-3c）：整只烘的（固定种子，颜色已进 COLOR_0），共用 villagerFigure 形状
+	donkeyBones  []villagerBone          // 驴骨架（14 骨，父骨先于子骨）
+	donkeyHalter assets.Halter           // 笼头挂点与啿草转角（牵绳对位用）
+	donkeys      map[int]*villagerFigure // 驴种子 → 整只驴
 }
 
 // villagerToolGLB 一件手持工具的解包几何（假光照已烘在 COLOR_0 里）。
@@ -70,6 +76,7 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 		pieces:  map[string]villagerPieceGLB{},
 		shadows: map[string][]float32{},
 		tools:   map[string]villagerToolGLB{},
+		donkeys: map[int]*villagerFigure{},
 	}
 	for _, piece := range kit.Pieces {
 		glb, ok := glbs[piece.File]
@@ -105,6 +112,47 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 			return nil, fmt.Errorf("推车缺 body 部件")
 		}
 		out.cart = villagerToolGLB{pos: mesh.Attributes["POSITION"].Values, color: mesh.Attributes["COLOR_0"].Values}
+	}
+	// 驮驴（P4.5-3c）：骨架 + 笼头 + 整只图（一节点一骨，颜色已烘）
+	index := map[string]int{}
+	for i, bone := range kit.Donkeys.Skeleton {
+		parent := -1
+		if bone.Parent != nil {
+			parent = index[*bone.Parent]
+		}
+		index[bone.Name] = i
+		out.donkeyBones = append(out.donkeyBones, villagerBone{
+			name:   bone.Name,
+			parent: parent,
+			pivot:  [3]float32{float32(bone.Pivot[0]), float32(bone.Pivot[1]), float32(bone.Pivot[2])},
+		})
+	}
+	out.donkeyHalter = kit.Donkeys.Halter
+	for key, one := range kit.Donkeys.Figures {
+		seed, err := strconv.Atoi(key)
+		if err != nil {
+			return nil, fmt.Errorf("驮驴种子 %q 不是数字", key)
+		}
+		glb, ok := glbs[one.File]
+		if !ok {
+			return nil, fmt.Errorf("驮驴缺 %s", one.File)
+		}
+		figure := &villagerFigure{bones: out.donkeyBones, parts: map[string]villagerPart{}}
+		for partName, rec := range one.Parts {
+			mesh, ok := glb.Nodes[rec.Node]
+			if !ok {
+				return nil, fmt.Errorf("驮驴 %s 缺节点 %s", one.File, rec.Node)
+			}
+			if partName == "shadow" {
+				figure.shadow = mesh.Attributes["POSITION"].Values
+				continue
+			}
+			figure.parts[partName] = villagerPart{
+				pos:   mesh.Attributes["POSITION"].Values,
+				color: mesh.Attributes["COLOR_0"].Values,
+			}
+		}
+		out.donkeys[seed] = figure
 	}
 	return out, nil
 }
