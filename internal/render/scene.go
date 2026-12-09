@@ -1302,17 +1302,17 @@ func (s *Scene) syncWeather() {
 			l.shards.field.dirX*drift, l.shards.field.dirZ*drift,
 			math.Sqrt(l.shards.coverage), smoothstep01(l.shards.progress), l.mask)
 	}
-	// 降水：两场各写各的段（正在画或淡出中）
-	verts := make([]float32, 0, len(l.rain.positions)+len(l.snow.positions))
+	// 降水：两场各写各的段（正在画或淡出中）——面带顶点每帧按段重建（7 float/顶点）
+	var verts []float32
 	if l.rain.visible {
-		verts = append(verts, l.rain.positions...)
+		verts = buildRainGeometry(l.rain.positions, [3]float64{l.rain.streakX, l.rain.streakY, l.rain.streakZ})
 	} else {
-		verts = append(verts, make([]float32, len(l.rain.positions))...)
+		verts = make([]float32, len(l.rain.positions)/6*42) // 不画时给零段（fade=0 透明）
 	}
 	if l.snow.visible {
-		verts = append(verts, l.snow.positions...)
+		verts = append(verts, buildRainGeometry(l.snow.positions, [3]float64{l.snow.streakX, l.snow.streakY, l.snow.streakZ})...)
 	} else {
-		verts = append(verts, make([]float32, len(l.snow.positions))...)
+		verts = append(verts, make([]float32, len(l.snow.positions)/6*42)...)
 	}
 	s.renderer.writeRain(s.dev, verts)
 	view := s.rig.view()

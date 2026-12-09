@@ -730,7 +730,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 		+ in.amp.y * sin(angle * 3.0 + in.phase.y)
 		+ in.amp.z * sin(angle * 5.0 + in.phase.z);
 	let edge = in.meta.z * max(1.0 + lobe, 0.45) * cloud_u.coverage
-		* (1.0 + mx_perlin_noise_float(vec3<f32>(in.world.x, 0.0, in.world.y) * 1.6) * 0.12);
+		* (1.0 + mx_perlin_noise_float(vec3<f32>(in.world.x, 0.03, in.world.y) * 1.6) * 0.12); // y = SHADOW_Y（TS positionWorld 同款，噪声场不能蹲到 0）
 	let alpha = (1.0 - smoothstep(0.55, 1.0, radius / edge));
 	let mask = textureSample(mask_tex, mask_samp, (in.world - cloud_u.rect_min) / cloud_u.rect_size).r;
 	return vec4<f32>(vec3<f32>(0.247, 0.247, 0.275) * anim.day_tint, alpha * mask * 0.2 * cloud_u.fade);

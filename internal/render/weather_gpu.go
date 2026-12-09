@@ -114,8 +114,14 @@ func (r *sceneRenderer) uploadWeather(dev *gpu.Device, mask mapMask, field *shad
 			return fmt.Errorf("遮罩贴图：%w", err)
 		}
 		p.maskTex = tex
+		maskW, maskH = mask.width, mask.height
 		dev.WriteTexture(tex, gpu.TextureCopy{}, mask.data, gpu.DataLayout{BytesPerRow: uint32(mask.width)})
-		samp, err := dev.CreateSampler(r.cx, gpu.SamplerDesc{Label: "tiny-town.render.mapmask.samp"})
+		// 线性过滤 + 边缘夹取（three texture() 的缺省）：遮罩软边的亚像素口径跟 TS 一致
+		samp, err := dev.CreateSampler(r.cx, gpu.SamplerDesc{
+			Label:     "tiny-town.render.mapmask.samp",
+			MinFilter: gpu.FilterLinear, MagFilter: gpu.FilterLinear,
+			AddressU: gpu.AddressClampToEdge, AddressV: gpu.AddressClampToEdge, AddressW: gpu.AddressClampToEdge,
+		})
 		if err != nil {
 			return fmt.Errorf("遮罩采样器：%w", err)
 		}
@@ -241,6 +247,13 @@ func (r *sceneRenderer) writePrecipU(dev *gpu.Device, buf *gpu.Buffer, color [3]
 
 // drawWeather 云影与降水的 draw（压轴：云影盖树顶、降水在最上）。
 func (r *sceneRenderer) drawWeather(pass *gpu.RenderPass, p *propsBuffers) {
+	if weatherLogged || p.cloudCount == 0 {
+		weatherLogged = true
+	} else {
+		weatherLogged = true
+		log.Printf("tiny-town/render: 天气批首画 cloud=%d rain=%d snow=%d mask=%dx%d group=%v",
+			p.cloudCount, p.rainCount, p.snowCount, maskW, maskH, p.cloudGroup != nil)
+	}
 	if p.cloudCount > 0 && p.cloudGroup != nil {
 		pass.SetPipeline(r.cloudPipeline)
 		pass.SetBindGroup(2, p.cloudGroup)
@@ -339,7 +352,11 @@ func (r *sceneRenderer) writeHalo(dev *gpu.Device, verts []float32, opacity floa
 		}
 		p.haloTex = tex
 		dev.WriteTexture(tex, gpu.TextureCopy{}, haloTexture(), gpu.DataLayout{BytesPerRow: haloTextureSize * 4})
-		samp, err := dev.CreateSampler(r.cx, gpu.SamplerDesc{Label: "tiny-town.render.halo.samp"})
+		samp, err := dev.CreateSampler(r.cx, gpu.SamplerDesc{
+			Label:     "tiny-town.render.halo.samp",
+			MinFilter: gpu.FilterLinear, MagFilter: gpu.FilterLinear,
+			AddressU: gpu.AddressClampToEdge, AddressV: gpu.AddressClampToEdge, AddressW: gpu.AddressClampToEdge,
+		})
 		if err != nil {
 			return
 		}
@@ -400,3 +417,7 @@ func (r *sceneRenderer) drawHalo(pass *gpu.RenderPass, p *propsBuffers) {
 	pass.SetVertexBuffer(0, p.haloAttr, 0)
 	r.drawCounted(pass, p.haloVCount, 0)
 }
+
+// weatherLogged 天气批首画日志的一次性开关（低频日志原则）。
+var weatherLogged bool
+var maskW, maskH int

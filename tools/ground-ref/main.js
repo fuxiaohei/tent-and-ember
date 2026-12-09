@@ -10,6 +10,7 @@
  */
 import {
   BufferGeometry,
+  Color,
   DoubleSide,
   Float32BufferAttribute,
   LineBasicMaterial,
@@ -39,6 +40,12 @@ import {
 } from '@src/game/render/lakeShimmer'
 import { colorOf, groundJitter, lakePairSum } from '@src/game/render/terrainPalette'
 import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMaterial'
+import { dayTintAt, nightnessAt, NIGHT_SKY } from '@src/game/render/dayTint'
+import { layoutCloudShadows } from '@src/game/render/cloudLayout'
+import { createCloudShadows } from '@src/game/render/cloudShadows'
+import { createPrecipitation } from '@src/game/render/precipitation'
+import { buildMapMask } from '@src/game/render/mapMask'
+import { frameRect } from '@src/game/core/hex/coords'
 
 /** TS hexGridScene 的 PIXELS_PER_UNIT：TILE_WIDTH_PX / TILE_WIDTH = 70 / (√3 · HEX_SIZE) */
 const PIXELS_PER_UNIT = 70 / (Math.sqrt(3) * HEX_SIZE)
@@ -52,6 +59,12 @@ const MAP_BOUNDARY = '#a1a1aa'
 const SHOTS = [
   { name: 'ground-spring', season: 'spring', frozen: 0 },
   { name: 'ground-winter', season: 'winter', frozen: 1 },
+  // P4 出口 5 组（白天 / 黄昏 / 夜晚 / 四季 / 雨雪）：昼夜色调 + 天气叠在同一个场景上
+  { name: 'atm-day', season: 'spring', frozen: 0, phase: 'day', progress: 0.3 },
+  { name: 'atm-dusk', season: 'spring', frozen: 0, phase: 'dusk', progress: 0.5 },
+  { name: 'atm-night', season: 'spring', frozen: 0, phase: 'night', progress: 0.2 },
+  { name: 'atm-winter', season: 'winter', frozen: 1, phase: 'day', progress: 0.3 },
+  { name: 'atm-rain', season: 'spring', frozen: 0, phase: 'day', progress: 0.3, weather: 'rain' },
 ]
 
 const state = { done: false, error: '', shots: 0 }
@@ -107,6 +120,13 @@ try {
     const fillMaterial = new MeshBasicNodeMaterial({ side: DoubleSide })
     const seasonBlend = createSeasonBlend()
     const sceneTint = createSceneTint()
+    // 昼夜色调（P4 出口 5 组）：与 hexGridScene.applyTime 同口径——色调乘在材质上，清屏跟夜色
+    let nightness = 0
+    if (shot.phase !== undefined) {
+      sceneTint.value.copy(dayTintAt(shot.phase, shot.progress, sceneTint.value))
+      nightness = nightnessAt(shot.phase, shot.progress)
+    }
+    renderer.setClearColor(NIGHT_SKY, nightness)
     fillMaterial.colorNode = mix(attribute('color', 'vec3'), attribute('colorNext', 'vec3'), seasonBlend).mul(sceneTint)
     scene.add(new Mesh(fill, fillMaterial))
     disposables.push(fill, fillMaterial)
@@ -145,12 +165,31 @@ try {
         'position',
         new Float32BufferAttribute(positions, 3),
       )
-      const material = new LineBasicMaterial({ color })
+      // 线色乘昼夜色调（hexGridScene.applyTime 同口径：inner/boundary = 底色 × sceneTint）
+      const material = new LineBasicMaterial({ color: new Color(color).multiply(sceneTint.value) })
       scene.add(new LineSegments(geometry, material))
       disposables.push(geometry, material)
     }
     addLines(segments.inner, GRID_LINE)
     addLines(segments.boundary, MAP_BOUNDARY)
+
+    // —— 天气（P4 出口 5 组的雨雪组）：云影 + 降水，种子与 Go 侧同源（地图种子 42）——
+    const disposables2 = []
+    if (shot.weather !== undefined) {
+      const mask = buildMapMask(grid.frame, tiles)
+      const clouds = createCloudShadows({ field: layoutCloudShadows(frameRect(grid.frame), 42), mask })
+      clouds.setVisible(true)
+      clouds.setCoverage(shot.weather === 'rain' || shot.weather === 'snow' ? 1.32 : 1)
+      for (let i = 0; i < 4; i++) clouds.advance(0, 0.5) // 淡入走完（1.6s）
+      scene.add(clouds.group)
+      disposables2.push({ dispose: () => clouds.dispose() })
+      const rain = createPrecipitation({ cells: grid.cells, seed: 42, kind: shot.weather })
+      rain.setVisible(true)
+      for (let i = 0; i < 4; i++) rain.advance(0, 0.5)
+      rain.advance(1, 0) // 下落一拍（与 Go 侧同口径的推进）
+      scene.add(rain.group)
+      disposables2.push({ dispose: () => rain.dispose() })
+    }
 
     await renderer.renderAsync(scene, rig.camera)
 
@@ -161,6 +200,7 @@ try {
     state.shots++
 
     for (const disposable of disposables) disposable.dispose?.()
+    for (const disposable of disposables2) disposable.dispose?.()
   }
   state.done = true
   document.title = 'done'
