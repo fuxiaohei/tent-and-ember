@@ -3,10 +3,33 @@
  * 每天至多走一个 —— 挂得最久的先走（平手 id 小），到点没轮到的计时起点顺延一天，
  * 拍点退到明天 08:00。住营地 / 大营的不走、也不挡队列。
  */
-import { System, readResource, writeResource } from '@src/ecs'
-import { DAY_GAME_SECONDS, VILLAGER_DEPARTURE_GAME_SECONDS } from '@src/game/core/balance'
-import { sameCoord } from '@src/game/core/hex/coords'
-import { Chronicle, Sites, Time, Villagers } from '@src/game/world/schema'
+import { System, readResource, service, writeResource } from '@src/ecs'
+import {
+  DAY_GAME_SECONDS,
+  GUEST_WAIT_GAME_SECONDS,
+  MOOD_BASE,
+  VILLAGER_DEPARTURE_GAME_SECONDS,
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
+import { housingOf, isCampBuilding, stageAt, type BuildSite } from '@src/game/core/construction'
+import { calendarAt, gameSecondsOf } from '@src/game/core/gameTime'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { mixSeed } from '@src/game/core/random'
+import { arrivalCountOf, guestOf, type Villager } from '@src/game/core/villagers'
+import {
+  Arrivals,
+  CaravanPost,
+  Chronicle,
+  Grid,
+  HostInput,
+  Roads,
+  Sites,
+  Tiles,
+  Time,
+  Villagers,
+} from '@src/game/world/schema'
 
 /** 走人的钟点 */
 const DEPARTURE_HOUR = 8
@@ -79,6 +102,147 @@ export const departVillagers = System(
       ...chronicle,
       departures: chronicle.departures + 1,
       events: [...chronicle.events, { type: 'departure', at: now, name: first.villager.name }],
+    })
+  },
+)
+
+/** 春 D2 / 秋 D4 的 08:00：外来人口的两个波次时刻 */
+function arrivalWavesOf(year: number): readonly number[] {
+  return [gameSecondsOf(year, 'spring', 2, 8), gameSecondsOf(year, 'autumn', 4, 8)]
+}
+
+/** 各住处的空位：只数建完的住处（`capacity − 现住`） */
+function vacancyRowsOf(
+  sites: readonly BuildSite[],
+  villagers: readonly { readonly home: TileCoord }[],
+  now: number,
+): readonly { readonly coord: TileCoord; readonly left: number }[] {
+  return sites.flatMap((site) => {
+    const capacity = housingOf(site.building)
+    if (capacity === 0 || stageAt(site, now) !== 'finished') return []
+    const residents = villagers.filter((villager) => sameCoord(villager.home, site.coord)).length
+    return residents >= capacity ? [] : [{ coord: site.coord, left: capacity - residents }]
+  })
+}
+
+/**
+ * 迁入：春 D2 / 秋 D4 的 08:00，商队旗标在档、有空位就来一波人 ——
+ * 从入口点沿路走到中心，人数按缺人摇（`arrivalCountOf`，封顶空位），到场等答复。
+ */
+export const arriveVillagers = System(
+  'Game/ArriveVillagers',
+  {
+    resources: {
+      time: readResource(Time),
+      sites: readResource(Sites),
+      villagers: readResource(Villagers),
+      roads: readResource(Roads),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      post: readResource(CaravanPost),
+      arrivals: writeResource(Arrivals),
+    },
+  },
+  ({ resources }) => {
+    const now = resources.time.get().seconds
+    const lastAt = resources.time.get().lastAt
+    if (resources.arrivals.get() !== null) return
+    const post = resources.post.get()
+    if (post === null) return
+    const sites = resources.sites.get()
+    const camp = sites.find((site) => isCampBuilding(site.building))
+    if (camp === undefined) return
+    const villagers = resources.villagers.get()
+    const free = vacancyRowsOf(sites, villagers, now).reduce((sum, row) => sum + row.left, 0)
+    if (free <= 0) return
+    // 这一拍跨过波次时刻才出人；跨了两个也只走一波（取早的那个）
+    let wave: number | null = null
+    let waveIndex = 0
+    for (let year = calendarAt(lastAt).year; year <= calendarAt(now).year; year++) {
+      for (const [index, at] of arrivalWavesOf(year).entries()) {
+        if (wave === null && at > lastAt && at <= now) {
+          wave = at
+          waveIndex = index
+        }
+      }
+    }
+    if (wave === null) return
+    const seed = resources.grid.get().seed
+    const count = Math.min(arrivalCountOf(free, mixSeed(seed, calendarAt(wave).year, waveIndex)), free)
+    if (count <= 0) return
+    const route = routeBetween(post.coord, camp.coord, resources.roads.get(), resources.tiles.get())
+    const edges = routeEdges(route, post.coord, camp.coord)
+    const walk = ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+    const nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+    resources.arrivals.set({
+      departAt: wave,
+      arriveAt: wave + walk,
+      route,
+      people: guestOf(post.coord, seed, nextId, count),
+    })
+  },
+)
+
+/**
+ * 答复门外的客人：都收下（按「空位多的先」填进住处）或者都请回；
+ * 到场起 `GUEST_WAIT_GAME_SECONDS` 没答复就当请回。路上（还没到场）不接答复。
+ */
+export const settleGuests = System(
+  'Game/SettleGuests',
+  {
+    resources: {
+      time: readResource(Time),
+      sites: readResource(Sites),
+      villagers: writeResource(Villagers),
+      arrivals: writeResource(Arrivals),
+      chronicle: writeResource(Chronicle),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const decision = services.input.guests
+    services.input.guests = undefined
+    const arrivals = resources.arrivals.get()
+    if (arrivals === null) return
+    const now = resources.time.get().seconds
+    if (now >= arrivals.arriveAt + GUEST_WAIT_GAME_SECONDS) {
+      resources.arrivals.set(null)
+      return
+    }
+    if (decision === undefined || now < arrivals.arriveAt) return
+    resources.arrivals.set(null)
+    if (decision === 'reject') return
+    // 都收下：空位多的住处先填（同分按 `(col, row)`），id 从现存最大 +1 起
+    const villagers = resources.villagers.get()
+    const homes = [...vacancyRowsOf(resources.sites.get(), villagers, now)].sort(
+      (a, b) => b.left - a.left || a.coord.col - b.coord.col || a.coord.row - b.coord.row,
+    )
+    let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+    const grown: Villager[] = []
+    let person = 0
+    for (const home of homes) {
+      for (let filled = 0; filled < home.left && person < arrivals.people.length; filled++) {
+        const guest = arrivals.people[person]!
+        person += 1
+        grown.push({
+          id: nextId++,
+          name: guest.name,
+          seed: guest.seed,
+          home: home.coord,
+          workplace: null,
+          mood: MOOD_BASE,
+        })
+      }
+      if (person >= arrivals.people.length) break
+    }
+    resources.villagers.set([...villagers, ...grown])
+    const chronicle = resources.chronicle.get()
+    resources.chronicle.set({
+      ...chronicle,
+      events: [
+        ...chronicle.events,
+        ...arrivals.people.map((person) => ({ type: 'arrival' as const, at: now, name: person.name })),
+      ],
     })
   },
 )

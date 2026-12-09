@@ -668,6 +668,23 @@ export const en = {
     leavingAria: 'A villager wants to leave',
   },
 
+  /** 门外的客人：走到中心等答复的一波人 */
+  guests: {
+    /** tileinfo 块名 */
+    title: 'Visitors',
+    /** 两颗答复钮 */
+    accept: 'Accept all',
+    reject: 'Turn away',
+    /** 到场 toast */
+    arrived: (count: number) => `${count} visitors arrived at the gate`,
+    /** 收下一条 toast */
+    joined: (name: string) => `${name} moved in`,
+    /** 超时 toast */
+    gone: 'The visitors left without an answer',
+    /** 头顶小泡的读屏名 */
+    bubbleAria: 'Visitors are waiting for an answer',
+  },
+
   /** 名片特质行：名字 + 一句说明 */
   traits: {
     name: {

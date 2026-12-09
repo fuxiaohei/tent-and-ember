@@ -27,6 +27,7 @@ import {
   FESTIVAL_END_HOUR,
   FESTIVAL_HOUR,
   GATHER_CAPACITY,
+  GUEST_WAIT_GAME_SECONDS,
   MILESTONE_SPECS,
   MOOD_BASE,
   SAWMILL_RAW_CAPACITY,
@@ -39,6 +40,7 @@ import {
   type TechId,
   TERRAIN_PROFILES,
   type TerrainKind,
+  type TraitId,
 } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
@@ -123,7 +125,9 @@ import {
   type TrendStates,
 } from '@src/game/core/resources'
 import {
+  homeDoor,
   homeSpots,
+  traitOf,
   villagersOutAt,
   type HomeSpots,
   type Villager,
@@ -157,7 +161,9 @@ import {
   Tiles,
   Time,
   Villagers,
+  Arrivals,
   type CaravanPostSpot,
+  type ArrivalsState,
   type ChronicleEvent,
   type ChronicleState,
   type ConsumptionState,
@@ -390,6 +396,47 @@ export interface ChronicleView {
   readonly events: readonly ChronicleEvent[]
 }
 
+/** 门外的客人：`walking` 还在路上（`progress` 0~1），`waiting` 在中心门口等答复 */
+export interface GuestView {
+  readonly phase: 'walking' | 'waiting'
+  readonly progress: number
+  /** 入口点 → 中心的路线（含两端） */
+  readonly route: readonly TileCoord[]
+  /** 中心主格 */
+  readonly center: TileCoord
+  /** 中心门口的世界坐标：等人站位从这里散开 */
+  readonly door: { readonly x: number; readonly z: number }
+  /** 答复截止时刻（到场 + `GUEST_WAIT_GAME_SECONDS`） */
+  readonly deadline: number
+  readonly people: readonly {
+    readonly name: string
+    readonly seed: number
+    readonly trait: TraitId
+  }[]
+}
+
+/** 门外客人的读数：还在路上给进度，到场给门口站位与截止时刻 */
+function guestViewOf(
+  arrivals: ArrivalsState | null,
+  sites: readonly BuildSite[],
+  now: number,
+): GuestView | null {
+  if (arrivals === null) return null
+  const camp = sites.find((site) => isCampBuilding(site.building))
+  if (camp === undefined) return null
+  const walking = now < arrivals.arriveAt
+  const span = arrivals.arriveAt - arrivals.departAt
+  return {
+    phase: walking ? 'walking' : 'waiting',
+    progress: walking ? Math.min(1, Math.max(0, (now - arrivals.departAt) / (span || 1))) : 1,
+    route: arrivals.route,
+    center: camp.coord,
+    door: homeDoor(camp.coord, camp.building, camp.annex),
+    deadline: arrivals.arriveAt + GUEST_WAIT_GAME_SECONDS,
+    people: arrivals.people.map((person) => ({ ...person, trait: traitOf(person.seed) })),
+  }
+}
+
 /** 一座住处的住户读数：大营两格按主格一条 */
 export interface HomeOccupancy {
   readonly coord: TileCoord
@@ -555,6 +602,8 @@ export interface WorldView {
   readonly villageSpots: readonly HomeSpots[]
   /** 住处占位：每座住处住几人 / 空几位（大营两格按主格一条） */
   readonly homes: readonly HomeOccupancy[]
+  /** 门外的客人：`null` = 门口没人 */
+  readonly guests: GuestView | null
   /** 人口栏读的三个数 */
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
@@ -817,6 +866,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       ],
       // 订单只存本次来访的：读档落在来访中途就接着交（上面已补摇）
       [Orders, restoredOrders],
+      // 门外客人：读档回来人还在门口等答复，超时按到场时刻接着算
+      [Arrivals, saved?.arrivals ?? null],
     ],
     services: [[HostInput, input]],
   })
@@ -929,6 +980,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     festival: required(Festival),
     petition: required(Petitions),
     orders: required(Orders),
+    arrivals: required(Arrivals),
   })
 
   return {
@@ -956,6 +1008,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       const festivalState = required(Festival)
       const petitionState = required(Petitions)
       const ordersState = required(Orders)
+      const arrivalsState = required(Arrivals)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const plantingState = required(Plantings)
@@ -988,6 +1041,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         chronicleState,
         petitionState,
         ordersState,
+        arrivalsState,
         input.selectVillager ?? null,
       ]
       if (
@@ -1225,6 +1279,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         villagers,
         villageSpots: cachedSpots,
         homes: homesOf(sites, villagers),
+        guests: guestViewOf(arrivalsState, sites, time.seconds),
         population: {
           people: villagers.length,
           working: villagers.filter((villager) => villager.workplace !== null).length,

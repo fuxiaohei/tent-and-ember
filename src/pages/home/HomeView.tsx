@@ -75,7 +75,7 @@ import {
 } from '@src/game/driver'
 import { DAY_GAME_SECONDS, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { marketRateAt } from '@src/game/core/gameTime'
-import type { FestivalView, HomeOccupancy, OmenView } from '@src/game/world/gameWorld'
+import type { FestivalView, GuestView, HomeOccupancy, OmenView } from '@src/game/world/gameWorld'
 import {
   readMusicEnabled,
   readSfxEnabled,
@@ -148,7 +148,7 @@ type HeadMarker = {
   readonly x: number
   readonly y: number
 } & (
-  | { readonly kind: 'full' | 'paused' | 'trade' | 'leaving' | 'wish' }
+  | { readonly kind: 'full' | 'paused' | 'trade' | 'leaving' | 'wish' | 'guest' }
   /** 采空：缺的是哪种资源，决定图标与读屏名 */
   | { readonly kind: 'depleted'; readonly resource: ResourceKind }
 )
@@ -159,6 +159,7 @@ function headMarkerIcon(marker: HeadMarker): JSX.Element {
   if (marker.kind === 'paused') return <IconPauseMark size={15} />
   if (marker.kind === 'leaving') return <IconArrowLeft size={15} />
   if (marker.kind === 'wish') return <IconWish size={15} />
+  if (marker.kind === 'guest') return <IconWish size={15} />
   if (marker.kind === 'depleted') return <ResourceIcon kind={marker.resource} size={14} />
   return <IconAlert size={15} />
 }
@@ -169,6 +170,7 @@ function headMarkerAria(marker: HeadMarker): string {
   if (marker.kind === 'paused') return strings.build.pausedAria
   if (marker.kind === 'leaving') return strings.mood.leavingAria
   if (marker.kind === 'wish') return strings.petition.bubbleAria
+  if (marker.kind === 'guest') return strings.guests.bubbleAria
   if (marker.kind === 'depleted') return strings.harvest.depletedAria
   return strings.harvest.fullAria
 }
@@ -284,6 +286,8 @@ export function HomeView(props: HomeViewProps) {
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
   /** 住处占位：Town 面板人口块与住处卡住户行共用 */
   const [homes, setHomes] = createSignal<readonly HomeOccupancy[]>([])
+  /** 门外的客人：等人答复时给中心的 tileinfo 列名单（走路进度不进信号） */
+  const [guests, setGuests] = createSignal<GuestView | null>(null)
   /** 仓储占位：Town 面板仓储块逐座读数 */
   const [stores, setStores] = createSignal<readonly StoreView[]>([])
   /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
@@ -475,7 +479,15 @@ export function HomeView(props: HomeViewProps) {
       case 'chronicle-entry':
         if (event.entry.type === 'departure') {
           showToast(strings.mood.departToast(event.entry.name))
+        } else {
+          showToast(strings.guests.joined(event.entry.name))
         }
+        break
+      case 'guests-arrived':
+        showToast(strings.guests.arrived(event.count))
+        break
+      case 'guests-expired':
+        showToast(strings.guests.gone)
         break
       case 'building-placed':
         setPlacing(null)
@@ -702,6 +714,16 @@ export function HomeView(props: HomeViewProps) {
     const shownPop = population()
     if (!sameFields(pop, shownPop)) setPopulation(pop)
     if (!sameRows(view.homes, homes())) setHomes(view.homes)
+    const shownGuests = guests()
+    const nextGuests = view.guests
+    if (
+      (nextGuests === null) !== (shownGuests === null) ||
+      (nextGuests !== null &&
+        shownGuests !== null &&
+        (nextGuests.phase !== shownGuests.phase || !sameRows(nextGuests.people, shownGuests.people)))
+    ) {
+      setGuests(nextGuests)
+    }
     // 营地刚建成：人口跳上去的那一帧，在营地上方弹一条「人口 +4」
     const camp = view.villagers[0]?.home
     if (camp !== undefined && pop.people > shownPeople) {
@@ -864,6 +886,21 @@ export function HomeView(props: HomeViewProps) {
           {
             coord: wisher.home,
             kind: 'wish' as const,
+            x: at?.x ?? was?.x ?? 0,
+            y: at?.y ?? was?.y ?? 0,
+          },
+        ]
+      })(),
+      // 门外新人小泡：人在等答复期间挂在中心
+      ...(() => {
+        const waiting = view.guests
+        if (waiting === null) return []
+        const at = driver?.anchorOf(waiting.center)
+        const was = wasByKey.get(keyOf(waiting.center))
+        return [
+          {
+            coord: waiting.center,
+            kind: 'guest' as const,
             x: at?.x ?? was?.x ?? 0,
             y: at?.y ?? was?.y ?? 0,
           },
@@ -1438,6 +1475,12 @@ export function HomeView(props: HomeViewProps) {
               resources={info().resources}
               residents={residents()}
               homeCapacity={homes().find((home) => sameCoord(home.coord, info().coord))?.capacity}
+              guests={
+                guests() !== null && sameCoord(guests()!.center, info().coord)
+                  ? guests()!.people
+                  : undefined
+              }
+              onSettleGuests={(decision) => driver?.settleGuests(decision)}
               workers={workers()}
               onPickVillager={(id) => driver?.focusVillager(id)}
               onShowTile={(coord) => driver?.select(coord)}

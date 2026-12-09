@@ -5,13 +5,15 @@
  * 断粮会把全镇的计时一起摇起来，不提的人统一挂远期、不碍断言。
  */
 import { describe, expect, it } from 'vitest'
+import { GUEST_WAIT_GAME_SECONDS, MOOD_BASE } from '@src/game/core/balance'
+import { type PlaceableBuilding } from '@src/game/core/construction'
 import { gameSecondsOf } from '@src/game/core/gameTime'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
 import type { ChronicleState } from '@src/game/world/schema'
-import { createGameWorld } from '@src/game/world/gameWorld'
+import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp, placeResidence } from './harness'
 
 const START = gameSecondsOf(1, 'spring', 1, 8)
@@ -231,6 +233,186 @@ describe('离乡', () => {
       empty: { events: [], departures: 0 },
       events: 1,
       departures: 1,
+    })
+  })
+})
+
+/** 落一座建筑并推到建成 */
+function placeLike(world: GameWorld, building: PlaceableBuilding): TileCoord {
+  const at = freeSpot(world.view(), building)!
+  world.input.place = { building, coord: at }
+  world.tick()
+  const siteOf = () => world.view().sites.find((site) => sameCoord(site.coord, at))
+  for (let hour = 0; hour < 12 && siteOf()?.stage !== 'finished'; hour++) {
+    advanceTo(world, world.view().seconds + 3600)
+  }
+  return at
+}
+
+/** 营地 + 市场 + 居住营地建完的存档：`removed` 个住户被挪走当离乡、留出空位 */
+function guestTown(
+  startSeconds: number,
+  removed: number,
+  withMarket = true,
+): { save: GameSave; vacancyHome: TileCoord } {
+  const world = createGameWorld({
+    frame: GRID_FRAME,
+    seed: 20261113,
+    startSeconds,
+    resources: { ...EMPTY_RESOURCES, wood: 800, stone: 800, food: 800 },
+  })
+  placeCamp(world)
+  if (withMarket) placeLike(world, 'market')
+  const residence = placeResidence(world)
+  const save = world.save()
+  let gone = 0
+  return {
+    vacancyHome: residence,
+    save: {
+      ...save,
+      villagers: save.villagers.filter((villager) => {
+        if (gone >= removed || !sameCoord(villager.home, residence)) return true
+        gone += 1
+        return false
+      }),
+    },
+  }
+}
+
+describe('迁入', () => {
+  it('春 D2 08:00 从入口点出发、走到中心等人答复；没旗标这波不来', () => {
+    const { save } = guestTown(START, 2)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) - 60)
+    const before = world.view().guests
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const walking = world.view().guests
+    const arriveAt = world.save().arrivals!.arriveAt
+    advanceTo(world, arriveAt + 60)
+    const waiting = world.view().guests
+    // 没立市场的镇子没有入口点：同一时刻不出人
+    const noPost = createGameWorld({ frame: GRID_FRAME, save: guestTown(START, 2, false).save })
+    advanceTo(noPost, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    expect({
+      before,
+      walking: walking?.phase ?? null,
+      waiting: waiting?.phase ?? null,
+      noPost: noPost.view().guests,
+    }).toEqual({ before: null, walking: 'walking', waiting: 'waiting', noPost: null })
+  })
+
+  it('人数按缺人摇、恒不超空位：空 1 位来 1 个、空 2 位来 1~2 个、没空位不来', () => {
+    /** 这一波来了几个人 */
+    const waveCount = (removed: number): number => {
+      const world = createGameWorld({ frame: GRID_FRAME, save: guestTown(START, removed).save })
+      advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+      return world.view().guests?.people.length ?? 0
+    }
+    expect({
+      one: waveCount(1),
+      twoInBand: (() => {
+        const count = waveCount(2)
+        return count >= 1 && count <= 2
+      })(),
+      none: waveCount(0),
+    }).toEqual({ one: 1, twoInBand: true, none: 0 })
+  })
+
+  it('都收下：人填进空住处、id 不撞号、心情 MOOD_BASE、镇志各记一条 arrival、恒等式成立', () => {
+    const { save, vacancyHome } = guestTown(START, 2)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const arriveAt = world.save().arrivals!.arriveAt
+    advanceTo(world, arriveAt + 60)
+    const waiting = world.view().guests!
+    const beforeIds = world.view().villagers.map((villager) => villager.id)
+    world.input.guests = 'accept'
+    world.tick()
+    const after = world.view()
+    const joined = after.villagers.filter((villager) => !beforeIds.includes(villager.id))
+    expect({
+      joined: joined.length,
+      home: joined.every((villager) => sameCoord(villager.home, vacancyHome)),
+      mood: joined.every((villager) => villager.mood === MOOD_BASE),
+      unique: new Set(after.villagers.map((villager) => villager.id)).size === after.villagers.length,
+      fresh: joined.every((villager) => villager.id > Math.max(...beforeIds)),
+      names: after.chronicle.events.map((entry) => entry.name),
+      types: after.chronicle.events.every((entry) => entry.type === 'arrival'),
+      guests: after.guests,
+      invariant: after.homes.reduce((sum, home) => sum + home.residents, 0) === after.villagers.length,
+    }).toEqual({
+      joined: waiting.people.length,
+      home: true,
+      mood: true,
+      unique: true,
+      fresh: true,
+      names: waiting.people.map((person) => person.name),
+      types: true,
+      guests: null,
+      invariant: true,
+    })
+  })
+
+  it('都请回 / 等超时：人清掉、镇志不记；等待中读档回来接着等', () => {
+    const { save } = guestTown(START, 2)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const arriveAt = world.save().arrivals!.arriveAt
+    advanceTo(world, arriveAt + 60)
+    const beforePeople = world.view().villagers.length
+    world.input.guests = 'reject'
+    world.tick()
+    const rejected = {
+      guests: world.view().guests,
+      events: world.view().chronicle.events,
+      people: world.view().villagers.length,
+    }
+    // 超时：到截止没答复自动请回；等待中途存档、读档回来还在门口
+    const lazy = createGameWorld({ frame: GRID_FRAME, save: guestTown(START, 2).save })
+    advanceTo(lazy, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const lazyArriveAt = lazy.save().arrivals!.arriveAt
+    advanceTo(lazy, lazyArriveAt + GUEST_WAIT_GAME_SECONDS - 60)
+    const stillThere = lazy.view().guests !== null
+    const reloaded = createGameWorld({ frame: GRID_FRAME, save: lazy.save() })
+    const reloadedWaiting = reloaded.view().guests !== null
+    advanceTo(lazy, lazyArriveAt + GUEST_WAIT_GAME_SECONDS + 60)
+    expect({
+      rejected,
+      stillThere,
+      reloadedWaiting,
+      expired: { guests: lazy.view().guests, events: lazy.view().chronicle.events },
+    }).toEqual({
+      rejected: { guests: null, events: [], people: beforePeople },
+      stillThere: true,
+      reloadedWaiting: true,
+      expired: { guests: null, events: [] },
+    })
+  })
+
+  it('客人态：等人答复期间不计人口、不进镇志、不参与离乡', () => {
+    const { save } = guestTown(START, 2)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const before = {
+      people: world.view().villagers.length,
+      population: world.view().population.people,
+    }
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const arriveAt = world.save().arrivals!.arriveAt
+    advanceTo(world, arriveAt + 60)
+    expect({
+      waiting: world.view().guests?.phase ?? null,
+      people: world.view().villagers.length,
+      population: world.view().population.people,
+      events: world.view().chronicle.events,
+      sameAsBefore:
+        world.view().villagers.length === before.people &&
+        world.view().population.people === before.population,
+    }).toEqual({
+      waiting: 'waiting',
+      people: before.people,
+      population: before.population,
+      events: [],
+      sameAsBefore: true,
     })
   })
 })

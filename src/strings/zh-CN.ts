@@ -495,6 +495,23 @@ export const zhCN = {
     leavingAria: '有村民想离开',
   },
 
+  /** 门外的客人：走到中心等答复的一波人 */
+  guests: {
+    /** tileinfo 块名 */
+    title: '门外新人',
+    /** 两颗答复钮 */
+    accept: '都收下',
+    reject: '都请回',
+    /** 到场 toast：`门口来了 2 个人` */
+    arrived: (count: number) => `门口来了 ${count} 个人`,
+    /** 收下一条 toast */
+    joined: (name: string) => `${name} 来镇上了`,
+    /** 超时 toast */
+    gone: '门口的新人等不到答复，走了',
+    /** 头顶小泡的读屏名 */
+    bubbleAria: '有新人在等答复',
+  },
+
   /** 名片特质行：名字 + 一句说明 */
   traits: {
     name: {

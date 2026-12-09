@@ -2161,6 +2161,53 @@ button.home_villager-link:focus-visible {
   cursor: default;
 }
 
+/* 门外新人：名单一人一行，两颗答复钮并排 */
+.home_tile-guest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.home_tile-guest-note {
+  color: #71717a;
+  font-size: 15px;
+}
+
+.home_tile-guest-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.home_tile-guest-btn {
+  flex: 1;
+  padding: 6px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #f4f4f5;
+  color: #333333;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.home_tile-guest-btn:hover {
+  background: #e9e9eb;
+}
+
+.home_tile-guest-btn-accept {
+  background: #3f3f46;
+  color: #ffffff;
+}
+
+.home_tile-guest-btn-accept:hover {
+  background: #52525b;
+}
+
 /* 升级缺项提示：按钮下方橙色一行，写清差哪一项，与按钮同宽居中 */
 .home_tile-upgrade-need {
   margin: 6px 0 0;

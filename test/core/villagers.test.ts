@@ -14,6 +14,7 @@ import {
   HARVEST_STAND_RADIUS,
   VILLAGER_NAMES,
   VILLAGER_SPOT_SLOTS,
+  arrivalCountOf,
   harvestSpot,
   homeDoor,
   homeRingWalk,
@@ -365,5 +366,35 @@ describe('找人', () => {
         18,
       ),
     ).toBe(2)
+  })
+})
+
+describe('缺人摇号', () => {
+  it('0 位不来、1 位来 1、2~3 位摇 1~2、≥4 位摇 2~3；同 salt 同结果', () => {
+    const salts = Array.from({ length: 50 }, (_, index) => index + 1)
+    expect({
+      empty: arrivalCountOf(0, 1),
+      single: arrivalCountOf(1, 1),
+      small: salts.every((salt) => {
+        const count = arrivalCountOf(2, salt)
+        return count >= 1 && count <= 2
+      }),
+      smallThree: salts.every((salt) => {
+        const count = arrivalCountOf(3, salt)
+        return count >= 1 && count <= 2
+      }),
+      big: salts.every((salt) => {
+        const count = arrivalCountOf(8, salt)
+        return count >= 2 && count <= 3
+      }),
+      same: arrivalCountOf(6, 42) === arrivalCountOf(6, 42),
+    }).toEqual({
+      empty: 0,
+      single: 1,
+      small: true,
+      smallThree: true,
+      big: true,
+      same: true,
+    })
   })
 })

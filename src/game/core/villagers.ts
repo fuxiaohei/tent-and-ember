@@ -61,6 +61,17 @@ export const SEED_SALT = 9157
 /** 特质摇取的盐：与名字 / 外貌分开，互不牵动 */
 export const TRAIT_SALT = 4231
 
+/** 缺人摇号的盐：与名字 / 外貌分开 */
+export const ARRIVAL_SALT = 3313
+
+/** 缺人档摇号：0 位不来、1 位来 1、2~3 位摇 1~2、≥4 位摇 2~3（同 salt 同结果） */
+export function arrivalCountOf(vacancies: number, salt: number): number {
+  if (vacancies <= 0) return 0
+  if (vacancies === 1) return 1
+  const [low, high] = vacancies <= 3 ? [1, 2] : [2, 3]
+  return low + Math.floor(hashUnit(salt, ARRIVAL_SALT) * (high - low + 1))
+}
+
 /** 这个人的特质：同种子永远同一种，不入档 */
 export function traitOf(seed: number): TraitId {
   return TRAIT_SPECS[Math.floor(hashUnit(seed, TRAIT_SALT) * TRAIT_SPECS.length)]!.id
@@ -93,6 +104,19 @@ export function villagersAt(
       mood: MOOD_BASE,
     }
   })
+}
+
+/**
+ * 门外客人：按「地图种子 + 预分 id」给名字与外貌种子（住址还没定，种子挂旗标格）。
+ * id 不消耗 —— 被请回的人下一波同 id 同人。
+ */
+export function guestOf(
+  at: TileCoord,
+  mapSeed: number,
+  startId: number,
+  count: number,
+): readonly { readonly name: string; readonly seed: number }[] {
+  return villagersAt(at, mapSeed, startId, count).map(({ name, seed }) => ({ name, seed }))
 }
 
 /** 一座住址周围的空位圈 */

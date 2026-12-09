@@ -4,7 +4,7 @@
  * 生产建筑多一行暂停按钮；按钮只发命令，不改变当前选中的格子，点击卡片也不会落到地图上。
  */
 import { For, Show, type JSX } from 'solid-js'
-import { CAMP_UPGRADE_COST, EXPERIENCE_MAX } from '@src/game/core/balance'
+import { CAMP_UPGRADE_COST, EXPERIENCE_MAX, type TraitId } from '@src/game/core/balance'
 import type { UpgradeBlock } from '@src/game/core/construction'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -84,6 +84,10 @@ interface TileInfoProps {
   readonly residents: readonly Villager[]
   /** 这格是住处：可住人数（不是住处不带） */
   readonly homeCapacity?: number
+  /** 门外的客人：中心在等答复时列名单（不是中心不带） */
+  readonly guests?: readonly { readonly name: string; readonly trait: TraitId }[]
+  /** 答复门外的客人：都收下 / 都请回 */
+  readonly onSettleGuests?: (decision: 'accept' | 'reject') => void
   /** 在这一格上工的人：名字可以点，选中那个人 */
   readonly workers: readonly Villager[]
   /** 点名字选中那个人（再点收起） */
@@ -550,6 +554,35 @@ export function TileInfoCard(props: TileInfoProps) {
               </div>
             )}
           </Show>
+        </div>
+      </Show>
+      <Show when={props.guests !== undefined && props.guests.length > 0}>
+        <div class="home_tile-block">
+          <span class="home_tile-key">{strings.guests.title}</span>
+          <For each={props.guests}>
+            {(guest) => (
+              <div class="home_tile-guest">
+                <span>{guest.name}</span>
+                <span class="home_tile-guest-note">{strings.traits.name[guest.trait]}</span>
+              </div>
+            )}
+          </For>
+          <div class="home_tile-guest-btns">
+            <button
+              type="button"
+              class="home_tile-guest-btn home_tile-guest-btn-accept"
+              onClick={() => props.onSettleGuests?.('accept')}
+            >
+              {strings.guests.accept}
+            </button>
+            <button
+              type="button"
+              class="home_tile-guest-btn"
+              onClick={() => props.onSettleGuests?.('reject')}
+            >
+              {strings.guests.reject}
+            </button>
+          </div>
         </div>
       </Show>
     </div>

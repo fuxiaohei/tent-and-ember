@@ -63,7 +63,7 @@ import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
 import { createCaravanLayer, type CaravanOnIsland } from '@src/game/render/sceneCaravan'
 import { createFieldLayer } from '@src/game/render/sceneFields'
-import { createVillagerLayer, type WorkSite } from '@src/game/render/sceneVillagers'
+import { createVillagerLayer, type GuestScene, type WorkSite } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
@@ -180,6 +180,11 @@ export interface HexGridScene {
     out: boolean,
     sites: readonly WorkSite[],
   ): void
+  /**
+   * 同步门外的客人：走来 / 等答复的摆位；`null` = 人没了 ——
+   * `leaving` 为真就沿路走回入口点（请回 / 超时），为假就地拆（收下）。
+   */
+  setGuests(guests: GuestScene | null, leaving?: boolean): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
   /** 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表 */
@@ -419,6 +424,7 @@ export async function createHexGridScene(
   // —— 营地周围的居民：闲逛的走位与姿态在这一层，不写世界 ——
   const {
     setVillagers: applyVillagers,
+    setGuests: applyGuests,
     setRoads: applyVillagerRoads,
     setTiles: applyVillagerTiles,
     setProps: applyVillagerProps,
@@ -867,6 +873,9 @@ export async function createHexGridScene(
       sites: readonly WorkSite[],
     ): void {
       applyVillagers(villagers, spots, out, sites)
+    },
+    setGuests(guests: GuestScene | null, leaving = false): void {
+      applyGuests(guests, leaving)
     },
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)

@@ -4,7 +4,7 @@
  * 只收「多个用例都会用到的动作」，不包断言；调用方自己说明想验什么。
  */
 import { GAME_SECONDS_PER_REAL_SECOND } from '@src/game/core/balance'
-import { buildBlock, totalGameSecondsOf, type PlaceableBuilding } from '@src/game/core/construction'
+import { buildBlock, placeBlock, totalGameSecondsOf, type PlaceableBuilding } from '@src/game/core/construction'
 import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
@@ -23,9 +23,23 @@ function advanceBy(world: GameWorld, seconds: number): void {
   world.tick()
 }
 
-/** 能落这座建筑的第一格；能不能落全交给 buildBlock */
+/**
+ * 能落这座建筑的第一格：地形 / 占用 / 相邻 / 可达 / 旗标 / 田格按 `placeBlock` 判，
+ * 费用不判（夹具自己保证付得起；付不起会被静默拒单、看起来像没长人）。
+ */
 export function freeSpot(view: WorldView, building: PlaceableBuilding): TileCoord | undefined {
-  return view.grid.cells.find((cell) => buildBlock(building, cell, view.tiles, view.sites) === null)
+  return view.grid.cells.find((cell) => {
+    const reason = placeBlock(
+      building,
+      cell,
+      view.tiles,
+      view.sites,
+      view.storage,
+      view.fields.map((field) => field.coord),
+      view.caravanPost,
+    )
+    return reason === null || reason === 'resources'
+  })
 }
 
 /** 营地挑周围空地最多的一格：后面种田、摆附属格才排得开 */

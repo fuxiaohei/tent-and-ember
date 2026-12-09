@@ -144,7 +144,43 @@ export interface VillagerLayer {
   villagerPoints(): readonly { id: number; x: number; z: number; visible: boolean }[]
   /** 围欢：今晚有节，人沿路聚到中心附近的站位（`null` 散场回家；`post` 是商队旗标格，不站人） */
   setFestival(center: TileCoord | null, post: TileCoord | null): void
+  /**
+   * 门外的客人：世界给进度与门口坐标，场景只摆位。
+   * `null` = 人没了 —— `leaving` 为真就沿路走回入口点再拆（请回 / 超时），
+   * 为假就地拆（收下，人转成镇民由 `setVillagers` 挂）。
+   */
+  setGuests(guests: GuestScene | null, leaving?: boolean): void
   dispose(): void
+}
+
+  /** 门外客人：世界给进度与门口坐标，场景只摆位 */
+export interface GuestScene {
+  readonly phase: 'walking' | 'waiting'
+  /** 走到哪一步 0~1（`walking` 用） */
+  readonly progress: number
+  /** 入口点 → 中心的路线（含两端） */
+  readonly route: readonly TileCoord[]
+  /** 中心主格与门口世界坐标 */
+  readonly center: TileCoord
+  readonly door: { readonly x: number; readonly z: number }
+  readonly people: readonly { readonly seed: number }[]
+}
+
+/** 门外客人：摆位由世界进度给；请回后沿路走回入口点再拆 */
+interface Guest {
+  readonly index: number
+  readonly seed: number
+  readonly group: Group
+  readonly geometries: BufferGeometry[]
+  readonly mounted: ReturnType<typeof mountVillager>
+  /** 这一波的路线世界坐标（含两端）：折返也走它 */
+  readonly points: readonly { readonly x: number; readonly z: number }[]
+  /** 沿路线 0~1：走到中心是 1，请回往 0 走，走完拆 */
+  phase: number
+  leaving: boolean
+  x: number
+  z: number
+  yaw: number
 }
 
 interface Walker {
@@ -235,6 +271,25 @@ function spotPoint(
   return { x: center.x + offset.x, z: center.z + offset.z }
 }
 
+/** 路线 `t`（0~1）那一段的位置与朝向：按段均分 */
+function routePointAt(
+  points: readonly { readonly x: number; readonly z: number }[],
+  t: number,
+): { readonly x: number; readonly z: number; readonly yaw: number } {
+  const head = points[0] ?? { x: 0, z: 0 }
+  if (points.length < 2) return { x: head.x, z: head.z, yaw: 0 }
+  const scaled = Math.min(0.999999, Math.max(0, t)) * (points.length - 1)
+  const at = Math.floor(scaled)
+  const f = scaled - at
+  const a = points[at]!
+  const b = points[at + 1] ?? a
+  return {
+    x: a.x + (b.x - a.x) * f,
+    z: a.z + (b.z - a.z) * f,
+    yaw: Math.atan2(b.x - a.x, b.z - a.z),
+  }
+}
+
 /** 格心 */
 function centerOf(coord: TileCoord): { readonly x: number; readonly z: number } {
   const center = tileCenter(coord.col, coord.row)
@@ -276,6 +331,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   scene.add(root)
 
   const walkers = new Map<number, Walker>()
+  /** 门外的客人：走来 / 等答复 / 请回折返的小人 */
+  let guests: Guest[] = []
+  /** 请回折返的脚速：每场景秒走这么多路线进度 */
+  const GUEST_LEAVE_RATE = 0.25
   let spots: readonly HomeSpots[] = []
   let spotMap = new Map<string, readonly TileCoord[]>()
   let sites: readonly WorkSite[] = []
@@ -509,6 +568,68 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   const drop = (walker: Walker): void => {
     root.remove(walker.group)
     for (const geometry of walker.geometries) geometry.dispose()
+  }
+
+  const dropGuest = (guest: Guest): void => {
+    root.remove(guest.group)
+    for (const geometry of guest.geometries) geometry.dispose()
+  }
+
+  /** 门外客人挂一个小人：与 `spawn` 同一套素材，不进闲人名册 */
+  const spawnGuest = (
+    seed: number,
+    index: number,
+    points: readonly { readonly x: number; readonly z: number }[],
+  ): Guest => {
+    const group = new Group()
+    group.visible = true
+    root.add(group)
+    const geometries: BufferGeometry[] = []
+    const track = <T extends BufferGeometry>(geometry: T): T => {
+      geometries.push(geometry)
+      return geometry
+    }
+    const mounted = mountVillager(
+      group,
+      buildVillagerGeometry(villagerRecipe(seed)),
+      bodyMaterial,
+      shadowMaterial,
+      { track },
+    )
+    return {
+      index,
+      seed,
+      group,
+      geometries,
+      mounted,
+      points,
+      phase: 1,
+      leaving: false,
+      x: 0,
+      z: 0,
+      yaw: 0,
+    }
+  }
+
+  /** 折返中的客人往入口点走，走完拆；返回这一帧动没动 */
+  const advanceGuests = (seconds: number, clock: number): boolean => {
+    if (!guests.some((guest) => guest.leaving)) return false
+    for (const guest of guests) {
+      if (!guest.leaving) continue
+      guest.phase = Math.max(0, guest.phase - seconds * GUEST_LEAVE_RATE)
+      const at = routePointAt(guest.points, guest.phase)
+      guest.x = at.x
+      guest.z = at.z
+      guest.yaw = at.yaw + Math.PI
+      guest.group.position.set(guest.x, 0, guest.z)
+      guest.group.rotation.y = guest.yaw
+      guest.mounted.setAction('walk')
+      guest.mounted.pose(clock + guest.index)
+    }
+    const gone = guests.filter((guest) => guest.leaving && guest.phase <= 0)
+    for (const guest of gone) dropGuest(guest)
+    if (gone.length > 0) guests = guests.filter((guest) => !gone.includes(guest))
+    return true
   }
 
   const spawn = (villager: Villager): Walker => {
@@ -1301,8 +1422,10 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     },
 
     advance(seconds: number): boolean {
-      if (seconds <= 0 || walkers.size === 0) return false
+      if (seconds <= 0) return false
       clock += seconds
+      const guestsMoved = advanceGuests(seconds, clock)
+      if (walkers.size === 0) return guestsMoved
       let visible = false
       for (const walker of walkers.values()) {
         if (walker.mode === 'gone') continue
@@ -1440,12 +1563,58 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             : clock
         walker.mounted.pose(poseClock + walker.phase)
       }
-      return visible
+      return visible || guestsMoved
+    },
+
+    setGuests(next: GuestScene | null, leaving = false): void {
+      if (next === null) {
+        for (const guest of guests) {
+          if (leaving) {
+            guest.leaving = true
+          } else {
+            dropGuest(guest)
+          }
+        }
+        if (!leaving) guests = []
+        return
+      }
+      const points = next.route.map((coord) => centerOf(coord))
+      const center = centerOf(next.center)
+      const outLength = Math.hypot(next.door.x - center.x, next.door.z - center.z) || 1
+      const outX = (next.door.x - center.x) / outLength
+      const outZ = (next.door.z - center.z) / outLength
+      while (guests.length > next.people.length) dropGuest(guests.pop()!)
+      while (guests.length < next.people.length) {
+        guests.push(spawnGuest(next.people[guests.length]!.seed, guests.length, points))
+      }
+      for (const guest of guests) {
+        if (guest.leaving) continue
+        if (next.phase === 'walking') {
+          // 一列纵队拉点距离，免得叠成一个人
+          const at = routePointAt(points, Math.max(0, next.progress - guest.index * 0.03))
+          guest.x = at.x
+          guest.z = at.z
+          guest.yaw = at.yaw
+          guest.mounted.setAction('walk')
+        } else {
+          // 门口沿出向散开站定，面朝中心
+          const side =
+            (guest.index % 2 === 0 ? 1 : -1) * (0.35 + Math.floor(guest.index / 2) * 0.3)
+          guest.x = next.door.x + outX * (0.5 + guest.index * 0.55) - outZ * side
+          guest.z = next.door.z + outZ * (0.5 + guest.index * 0.55) + outX * side
+          guest.yaw = Math.atan2(center.x - guest.x, center.z - guest.z)
+          guest.mounted.setAction('idle')
+        }
+        guest.group.position.set(guest.x, 0, guest.z)
+        guest.group.rotation.y = guest.yaw
+      }
     },
 
     dispose(): void {
       for (const walker of walkers.values()) drop(walker)
       walkers.clear()
+      for (const guest of guests) dropGuest(guest)
+      guests = []
       scene.remove(root)
       bodyMaterial.dispose()
       shadowMaterial.dispose()

@@ -252,6 +252,26 @@ export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')
 
+/** 门外客人一个：名字与外貌种子（id / 住址在收下那刻才定） */
+export interface ArrivalPerson {
+  readonly name: string
+  readonly seed: number
+}
+
+/** 这一波在等答复的客人：入口点 → 中心一路走进来，等 `GUEST_WAIT_GAME_SECONDS` */
+export interface ArrivalsState {
+  /** 从入口点出发的时刻（波次 08:00 那拍） */
+  readonly departAt: number
+  /** 走到中心的时刻 */
+  readonly arriveAt: number
+  /** 入口点 → 中心的路线（含两端） */
+  readonly route: readonly TileCoord[]
+  readonly people: readonly ArrivalPerson[]
+}
+
+/** 门口有没有人在等；`null` = 没有（不入档的空档按 `null` 读） */
+export const Arrivals = Resource<ArrivalsState | null>()('Game/Arrivals')
+
 /** 世界唯一的时间轴：游戏总秒数 + 倍率；`lastAt` 是上一拍的秒数（判「这一拍跨过了什么」用） */
 export interface WorldTime {
   readonly seconds: number
@@ -295,6 +315,8 @@ export interface HostInputState {
   upgradeLumberCamp?: TileCoord
   /** 这一帧要把哪座种植园改成种什么；消费后清空 */
   plantationCrop?: { readonly coord: TileCoord; readonly crop: CropId }
+  /** 这一帧对门外客人的答复；消费后清空 */
+  guests?: 'accept' | 'reject'
   /** 选中的村民；不消费，一直有效直到换一个（`null` = 没选中） */
   selectVillager?: number | null
 }

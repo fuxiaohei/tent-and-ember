@@ -196,6 +196,10 @@ export type GameEvent =
     }
   /** 大事记新条目（离乡 / 迁入）：壳按类型弹一条 toast */
   | { readonly type: 'chronicle-entry'; readonly entry: ChronicleEvent }
+  /** 门外的客人走到中心了：壳弹一条到场提示 */
+  | { readonly type: 'guests-arrived'; readonly count: number }
+  /** 门外的客人等不到答复走了：壳弹一条超时提示 */
+  | { readonly type: 'guests-expired' }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -289,6 +293,8 @@ export interface GameDriver {
   focusVillager(id: number | null): void
   /** 镜头平滑挪到这一格中心 */
   centerOn(coord: TileCoord): void
+  /** 答复门外的客人：都收下 / 都请回（还在路上 / 没人时当没点） */
+  settleGuests(decision: 'accept' | 'reject'): void
   /** 取景时钟覆盖：只换场景色调，世界时间 / 日程 / 存档不动；`null` 跟世界时钟 */
   setClockOverride(secondsOfDay: number | null): void
   /** 拍照：场景画进 PNG 原样交回；场景没起来回 `null` */
@@ -476,6 +482,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let lastNoticeId = 0
   /** 上一次报过的大事记条数：新增的逐条发 `chronicle-entry`，读档 / 首帧那拍不补报 */
   let reportedEntries = lastView.chronicle.events.length
+  /** 门外客人上一帧的阶段：到场 / 超时各报一次 */
+  let guestsPhase: 'none' | 'walking' | 'waiting' = lastView.guests === null ? 'none' : lastView.guests.phase
+  /** 客人这波怎么消失的：`null` = 还没答复（超时也算走回去） */
+  let guestsVanish: 'answer' | 'leave' | null = null
+  /** 消失那一帧给场景的折返指令：请回 / 超时走回入口点，收下就地散 */
+  let vanishWalkOut = true
   let reportedFailure = false
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
@@ -749,6 +761,17 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       }
       reportedEntries = next.chronicle.events.length
     }
+    // 门外客人：走到中心报一次到场；没答复就消失报一次超时
+    const guestsNow = next.guests === null ? 'none' : next.guests.phase
+    if (guestsNow === 'waiting' && guestsPhase !== 'waiting' && next.guests !== null) {
+      emit({ type: 'guests-arrived', count: next.guests.people.length })
+    }
+    if (guestsNow === 'none' && guestsPhase !== 'none') {
+      if (guestsVanish === null) emit({ type: 'guests-expired' })
+      vanishWalkOut = guestsVanish !== 'answer'
+      guestsVanish = null
+    }
+    guestsPhase = guestsNow
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
       const tile = tileOf(selected)
@@ -777,6 +800,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
     scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
+    scene?.setGuests(next.guests, vanishWalkOut)
     // 节庆围火：办成的那场，画面按「时刻 + 结果」现算；散场 / 取消传 null
     const camp = next.sites.find(
       (site) => site.building === 'base-camp' || site.building === 'grand-camp',
@@ -847,6 +871,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setFields(initial.fields)
         created.setRoads(initial.roads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
+        created.setGuests(initial.guests)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))
         created.setSelected(selected)
         created.setSelectedVillager(world.input.selectVillager ?? null)
@@ -885,6 +910,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     lastNoticeId = 0
     // 大事记同理：档里已有的不补报
     reportedEntries = lastView.chronicle.events.length
+    // 门外客人同理：读档那拍不报到场 / 超时
+    guestsPhase = lastView.guests === null ? 'none' : lastView.guests.phase
+    guestsVanish = null
+    vanishWalkOut = true
     // 人是上一局的：名片收起
     if (shownVillagerSignature !== null) {
       shownVillagerSignature = null
@@ -919,6 +948,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
     centerOn: (coord) => scene?.flyToTile(coord),
+    settleGuests(decision: 'accept' | 'reject'): void {
+      world.input.guests = decision
+      guestsVanish = decision === 'accept' ? 'answer' : 'leave'
+    },
     setClockOverride(secondsOfDay: number | null): void {
       clockOverride =
         secondsOfDay === null

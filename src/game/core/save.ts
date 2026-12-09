@@ -16,7 +16,7 @@ import type { SiteHarvest } from '@src/game/core/hex/harvest'
 import type { FarmField, PlantationFarm } from '@src/game/core/farm'
 import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
-import type { FestivalState, OrdersState, PetitionState } from '@src/game/world/schema'
+import type { ArrivalsState, FestivalState, OrdersState, PetitionState } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
 import type {
   ChronicleState,
@@ -94,6 +94,8 @@ export interface GameSave {
   readonly petition?: PetitionState
   /** 本次来访的订单 + 已交割序号；旧档没有按「没摇过」读 */
   readonly orders?: OrdersState
+  /** 门外等答复的客人；旧档没有按门口没人读 */
+  readonly arrivals?: ArrivalsState | null
   /** 地形档：旧档没有 / 认不出都按标准读（`terrainKindOf` 归一） */
   readonly terrain?: TerrainKind
 }
@@ -205,6 +207,11 @@ function isGameSave(data: unknown): data is GameSave {
           (isRecord(data.orders) &&
             isArray(data.orders.orders) &&
             (data.orders.done === undefined || isArray(data.orders.done)))) &&
+        (data.arrivals === undefined ||
+          data.arrivals === null ||
+          (isRecord(data.arrivals) &&
+            isArray(data.arrivals.people) &&
+            typeof data.arrivals.arriveAt === 'number')) &&
         (data.caravanTrip === undefined ||
           data.caravanTrip === null ||
           (isRecord(data.caravanTrip) &&
