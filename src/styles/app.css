@@ -2223,7 +2223,7 @@ button.home_villager-link:focus-visible {
   gap: 12px 0;
   width: 560px;
   padding: 14px;
-  max-height: 72vh;
+  max-height: 80vh;
   overflow-y: auto;
 }
 
@@ -2244,6 +2244,20 @@ button.home_villager-link:focus-visible {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+/* 右列竖着叠：仓储 + 节庆 */
+.home_town-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* 仓储满了：数值标警示色 */
+.home_town-value-full {
+  color: #b45309;
+  font-weight: 600;
 }
 
 .home_town-head {
@@ -2337,7 +2351,6 @@ button.home_villager-link:focus-visible {
 
 /* 节庆：下一个节的日期行 + 简办 / 盛办两档 */
 .home_town-festival {
-  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 6px;

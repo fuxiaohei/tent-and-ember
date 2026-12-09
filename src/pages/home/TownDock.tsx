@@ -270,118 +270,124 @@ export function TownDock(props: TownDockProps) {
                 <span class="home_town-value" role="cell">{props.people}</span>
               </div>
             </div>
-            <div
-              class="home_town-people home_town-col-right"
-              role="group"
-              aria-label={strings.town.stores}
-            >
-              <span class="home_town-label">{strings.town.stores}</span>
-              <For each={storeRows()}>
-                {(row) => (
-                  <div
-                    class="home_town-people-row"
-                    role="row"
-                    aria-label={strings.town.storesRow(
-                      row.name,
-                      formatResource(row.store.total),
-                      formatResource(row.store.capacity),
-                    )}
-                  >
-                    <span class="home_town-people-name" role="rowheader">
-                      {row.name}
-                    </span>
-                    <span class="home_town-value" role="cell">
-                      {formatResource(row.store.total)} / {formatResource(row.store.capacity)}
+            <div class="home_town-stack home_town-col-right">
+              <div
+                class="home_town-people"
+                role="group"
+                aria-label={strings.town.stores}
+              >
+                <span class="home_town-label">{strings.town.stores}</span>
+                <For each={storeRows()}>
+                  {(row) => (
+                    <div
+                      class="home_town-people-row"
+                      role="row"
+                      aria-label={strings.town.storesRow(
+                        row.name,
+                        formatResource(row.store.total),
+                        formatResource(row.store.capacity),
+                      )}
+                    >
+                      <span class="home_town-people-name" role="rowheader">
+                        {row.name}
+                      </span>
+                      <span
+                        class="home_town-value"
+                        classList={{ 'home_town-value-full': row.store.total >= row.store.capacity }}
+                        role="cell"
+                      >
+                        {formatResource(row.store.total)} / {formatResource(row.store.capacity)}
+                      </span>
+                    </div>
+                  )}
+                </For>
+                <div
+                  class="home_town-people-row"
+                  role="row"
+                  aria-label={strings.town.storesSum(
+                    formatResource(props.stores.reduce((sum, store) => sum + store.total, 0)),
+                    formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0)),
+                  )}
+                >
+                  <span class="home_town-people-name" role="rowheader">
+                    {strings.town.storesTotal}
+                  </span>
+                  <span class="home_town-value" role="cell">
+                    {formatResource(props.stores.reduce((sum, store) => sum + store.total, 0))} /{' '}
+                    {formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0))}
+                  </span>
+                </div>
+              </div>
+              <Show when={props.age >= 2}>
+                <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
+                  <div class="home_town-festival-head">
+                    <span class="home_town-label">{strings.festival.title}</span>
+                    <span class="home_town-value">
+                      {strings.festival.next(
+                        strings.festival.name[props.festival.id],
+                        strings.season.name[calendarAt(props.festival.at).season],
+                        calendarAt(props.festival.at).day,
+                      )}
                     </span>
                   </div>
-                )}
-              </For>
-              <div
-                class="home_town-people-row"
-                role="row"
-                aria-label={strings.town.storesSum(
-                  formatResource(props.stores.reduce((sum, store) => sum + store.total, 0)),
-                  formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0)),
-                )}
-              >
-                <span class="home_town-people-name" role="rowheader">
-                  {strings.town.storesTotal}
-                </span>
-                <span class="home_town-value" role="cell">
-                  {formatResource(props.stores.reduce((sum, store) => sum + store.total, 0))} /{' '}
-                  {formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0))}
-                </span>
-              </div>
-            </div>
-            <Show when={props.age >= 2}>
-              <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
-                <div class="home_town-festival-head">
-                  <span class="home_town-label">{strings.festival.title}</span>
-                  <span class="home_town-value">
-                    {strings.festival.next(
-                      strings.festival.name[props.festival.id],
-                      strings.season.name[calendarAt(props.festival.at).season],
-                      calendarAt(props.festival.at).day,
-                    )}
-                  </span>
-                </div>
-                <div
-                  class="home_town-cost"
-                  role="group"
-                  aria-label={strings.festival.cost(listText(costOf()))}
-                >
-                  <span class="home_town-cost-label" aria-hidden="true">
-                    {strings.festival.costLabel}
-                  </span>
-                  <For each={chipsOf(costOf())}>
-                    {(chip) => (
-                      <span class="home_town-chip" aria-hidden="true">
-                        <ResourceIcon kind={chip.kind} size={15} />
-                        {formatResource(chip.amount)}
-                      </span>
-                    )}
-                  </For>
-                </div>
-                <Show
-                  when={!props.festival.confirmed}
-                  fallback={
-                    <span class="home_town-hint">
-                      <IconCheck size={15} /> {strings.festival.confirmed}
+                  <div
+                    class="home_town-cost"
+                    role="group"
+                    aria-label={strings.festival.cost(listText(costOf()))}
+                  >
+                    <span class="home_town-cost-label" aria-hidden="true">
+                      {strings.festival.costLabel}
                     </span>
-                  }
-                >
-                  <Show when={props.festival.open}>
-                    <button
-                      type="button"
-                      class="home_town-festival-choice"
-                      disabled={!affordable()}
-                      onClick={() => props.onConfirm()}
-                    >
-                      {strings.festival.confirm}
-                    </button>
-                    <Show when={!affordable()}>
-                      <div
-                        class="home_town-cost"
-                        role="group"
-                        aria-label={strings.festival.short(listText(lackOf()))}
-                      >
-                        <span class="home_town-cost-label home_town-cost-short" aria-hidden="true">
-                          {strings.festival.shortLabel}
+                    <For each={chipsOf(costOf())}>
+                      {(chip) => (
+                        <span class="home_town-chip" aria-hidden="true">
+                          <ResourceIcon kind={chip.kind} size={15} />
+                          {formatResource(chip.amount)}
                         </span>
-                        <For each={chipsOf(lackOf())}>
-                          {(chip) => (
-                            <span class="home_town-chip home_town-cost-short" aria-hidden="true">
-                              <ResourceIcon kind={chip.kind} size={15} />
-                              {formatResource(chip.amount)}
-                            </span>
-                          )}
-                        </For>
-                      </div>
+                      )}
+                    </For>
+                  </div>
+                  <Show
+                    when={!props.festival.confirmed}
+                    fallback={
+                      <span class="home_town-hint">
+                        <IconCheck size={15} /> {strings.festival.confirmed}
+                      </span>
+                    }
+                  >
+                    <Show when={props.festival.open}>
+                      <button
+                        type="button"
+                        class="home_town-festival-choice"
+                        disabled={!affordable()}
+                        onClick={() => props.onConfirm()}
+                      >
+                        {strings.festival.confirm}
+                      </button>
+                      <Show when={!affordable()}>
+                        <div
+                          class="home_town-cost"
+                          role="group"
+                          aria-label={strings.festival.short(listText(lackOf()))}
+                        >
+                          <span class="home_town-cost-label home_town-cost-short" aria-hidden="true">
+                            {strings.festival.shortLabel}
+                          </span>
+                          <For each={chipsOf(lackOf())}>
+                            {(chip) => (
+                              <span class="home_town-chip home_town-cost-short" aria-hidden="true">
+                                <ResourceIcon kind={chip.kind} size={15} />
+                                {formatResource(chip.amount)}
+                              </span>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
                     </Show>
                   </Show>
-                </Show>
-              </div>
-            </Show>
+                </div>
+              </Show>
+            </div>
           </div>
         </Show>
       </div>
