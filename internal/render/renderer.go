@@ -15,6 +15,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -126,6 +127,9 @@ type sceneRenderer struct {
 	popBuilding    string
 	popModel       [16]float32
 	popVisible     bool
+	// HDR 尺寸防抖（P4.9）：拖拽改窗按节流重分配，防抖期用旧尺寸画。
+	hdrLastW, hdrLastH uint32
+	hdrResizeAt        time.Time
 
 	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
 	props *propsBuffers
@@ -633,15 +637,22 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	// 换季只重写颜色缓冲：位置与逐顶点参数那整个缓冲不动（ADR-004 §1）——
 	// 颜色脏写由 writeColors 处理（scene 按 colorPair.dirty 调）。
 
-	// 中间目标随画布尺寸重建；**每帧无条件调**（HDRTarget.Resize 在尺寸未变且纹理有效时
-	// 直接返回）——这是自愈关键：帧回调里建的资源挂在帧回调 owner 上，surface 事件
-	// （切屏 / 窗口重建）会让 owner「再跑一遍」并执行清理（纹理被 Close），
-	// Resize 的早退条件是 t.Valid()，纹理被关就整套重分配（引擎行为，已实证）。
+	// 中间目标随画布尺寸重建；自愈（纹理被关立即重建）+ 尺寸防抖（P4.9）：
+	// 拖拽改窗时重分配按 100ms 节流（P4.2 遗留的「拖拽期 730 次重分配」收口），
+	// 防抖期用旧尺寸画（画面轻微拉伸看不出来）；每帧仍无条件走这道自愈检查——
+	// 帧回调里建的资源挂在帧回调 owner 上，surface 事件（切屏 / 窗口重建）会让 owner
+	// 「再跑一遍」并执行清理（纹理被 Close），Resize 的早退条件是 t.Valid()，
+	// 被关就整套重分配（引擎行为，已实证）。
 	if r.hdr.ColorTexture() != nil && !r.hdr.ColorTexture().Valid() {
 		log.Printf("tiny-town/render: HDR 目标纹理被清理（owner 再跑的清理钩子），自愈重建 %dx%d", width, height)
+		r.hdrLastW, r.hdrLastH = 0, 0 // 强制这帧重建
 	}
-	if err := r.hdr.Resize(dev, uint32(width), uint32(height)); err != nil {
-		return err
+	if (uint32(width) != r.hdrLastW || uint32(height) != r.hdrLastH) &&
+		(r.hdrLastW == 0 || time.Since(r.hdrResizeAt) >= hdrResizeMinInterval) {
+		r.hdrLastW, r.hdrLastH, r.hdrResizeAt = uint32(width), uint32(height), time.Now()
+		if err := r.hdr.Resize(dev, uint32(width), uint32(height)); err != nil {
+			return err
+		}
 	}
 
 	// 清屏：白天透明露页面底色；夜里 NIGHT_SKY 盖到 nightness 不透明（TS setClearColor）
@@ -989,6 +1000,10 @@ type villagerAnimDraw struct {
 
 // villagerUniformSize 是一个村民的骨矩阵 uniform 字节数：12 mat4 + tint vec4。
 const villagerUniformSize = 12*64 + 16
+
+// hdrResizeMinInterval 是 HDR 中间目标重分配的最小间隔（P4.9 防抖）：
+// 拖拽改窗时每帧重分配太勤，节流到 100ms 一次；防抖期用旧尺寸画。
+const hdrResizeMinInterval = 100 * time.Millisecond
 
 // villagerBatchLogged 村民批形状日志的一次性开关（低频日志原则）。
 var villagerBatchLogged bool

@@ -477,6 +477,10 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		log.Printf("tiny-town/render: 绘制失败：%v", err)
 		return
 	}
+	if s.frames == 3 {
+		w, h := frame.Size()
+		s.drawAudit(w, h)
+	}
 }
 
 // logPipelineErrors 管线是异步编译的：失败会静默拒画（drawnBound 静默跳过），
@@ -1433,4 +1437,41 @@ func (s *Scene) updatePop(realSeconds float64) {
 		float32(center.X), 0, float32(center.Z), 1,
 	}
 	s.renderer.popVisible = true
+}
+
+// drawAudit draw call 一次性审计（P4.9）：分类报数 + 视口尺寸（核 DPI 缩放）。
+// 固定批与逐人批分开报：逐人批 = 村民 / 商队 / 驴，每只 2 draw（本体 + 影）。
+func (s *Scene) drawAudit(frameW, frameH int) {
+	p := s.renderer.props
+	if p == nil {
+		return
+	}
+	fixed := 0
+	for _, count := range []uint32{
+		p.treeCount, p.rockCount, p.roadCount, p.ringCount, p.coverageCount,
+		p.treeShadowCount, p.rockShadowCount, p.bodyShadowCount,
+		p.fieldCount, p.fieldShadowCount, p.bodyCount, p.flagCount,
+		p.flameCount, p.doorCount, p.glowCount, p.shakeCount,
+	} {
+		if count > 0 {
+			fixed++
+		}
+	}
+	for _, count := range []uint32{p.haloVCount, p.cloudCount, p.rainCount, p.snowCount, p.confettiVCount} {
+		if count > 0 {
+			fixed++
+		}
+	}
+	for range p.smokeDraws {
+		fixed++
+	}
+	perFigure := (len(p.villagerDraws) + len(p.caravanDraws) + len(p.donkeyDraws)) * 2
+	ghost := 0
+	if s.renderer.ghostVisible {
+		ghost++
+	}
+	log.Printf("tiny-town/render: draw 审计：固定批 %d + 逐人 %d（村民 %d / 商队 %d / 驴 %d × 本体+影）+ 虚影 %d；视口 %dx%d",
+		fixed, perFigure,
+		len(p.villagerDraws), len(p.caravanDraws), len(p.donkeyDraws),
+		ghost, frameW, frameH)
 }
