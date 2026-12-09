@@ -9,6 +9,7 @@ import type { Result } from '@src/ecs'
 import {
   buildingSerialOf,
   campUpgradeBlock,
+  greatCampUpgradeBlock,
   housingOf,
   isCampBuilding,
   jobSlotsOf,
@@ -22,6 +23,7 @@ import {
   type UpgradeBlock,
 } from '@src/game/core/construction'
 import {
+  DAY_GAME_SECONDS,
   DEFAULT_PLANTATION_CROP,
   DEFAULT_RESOURCES,
   FESTIVAL_END_HOUR,
@@ -186,10 +188,12 @@ const EMPTY_CHRONICLE: ChronicleState = {
   milestones: [],
   deliveries: 0,
   trades: 0,
+  tradeValue: 0,
   incidentAt: null,
   festivals: 0,
   petitions: 0,
   orders: 0,
+  foundedAt: null,
   events: [],
   departures: 0,
 }
@@ -222,7 +226,7 @@ export interface HarvestView {
 /** 一座能收货的仓储：营地或仓库 */
 export interface StoreView {
   readonly coord: TileCoord
-  readonly building: 'base-camp' | 'grand-camp' | 'warehouse'
+  readonly building: 'base-camp' | 'grand-camp' | 'great-camp' | 'warehouse'
   readonly stock: ResourceStock
   readonly capacity: number
   readonly total: number
@@ -376,6 +380,7 @@ export interface TownView {
 /** 目标条的读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
 export type GoalView =
   | { readonly kind: 'camp' }
+  | { readonly kind: 'founded' }
   | {
       readonly kind: 'milestone'
       readonly id: MilestoneId
@@ -394,6 +399,19 @@ export interface ChronicleView {
   }[]
   /** 大事记：离乡 / 迁入，时间正序 */
   readonly events: readonly ChronicleEvent[]
+}
+
+/** 建镇总结读数：升级即建镇，数字随镇况现算 */
+export interface FoundedView {
+  readonly at: number
+  /** 建镇是开局第几天（1 起） */
+  readonly days: number
+  readonly population: number
+  /** 建筑按同一种计数（含在建） */
+  readonly buildings: readonly { readonly building: BuildingId; readonly count: number }[]
+  readonly tradeValue: number
+  readonly festivals: number
+  readonly departures: number
 }
 
 /** 门外的客人：`walking` 还在路上（`progress` 0~1），`waiting` 在中心门口等答复 */
@@ -431,7 +449,7 @@ function guestViewOf(
     progress: walking ? Math.min(1, Math.max(0, (now - arrivals.departAt) / (span || 1))) : 1,
     route: arrivals.route,
     center: camp.coord,
-    door: homeDoor(camp.coord, camp.building, camp.annex),
+    door: homeDoor(camp.coord, camp.building, camp.annexes),
     deadline: arrivals.arriveAt + GUEST_WAIT_GAME_SECONDS,
     people: arrivals.people.map((person) => ({ ...person, trait: traitOf(person.seed) })),
   }
@@ -445,6 +463,15 @@ export interface HomeOccupancy {
   readonly serial?: number
   readonly residents: number
   readonly capacity: number
+}
+
+/** 建筑按种类计数：同一种计一座，顺序按落位先后 */
+function buildingCountsOf(
+  sites: readonly BuildSite[],
+): readonly { readonly building: BuildingId; readonly count: number }[] {
+  const counts = new Map<BuildingId, number>()
+  for (const site of sites) counts.set(site.building, (counts.get(site.building) ?? 0) + 1)
+  return [...counts].map(([building, count]) => ({ building, count }))
 }
 
 /** 住处占位：每座住处住几人 / 空几位；按 `(col, row)` 升序，现算不入档 */
@@ -616,7 +643,7 @@ export interface WorldView {
   readonly town: TownView
   /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 */
   readonly experience: ExperienceView
-  /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
+  /** 目标条读数：还没放营地 / 下一条里程碑 / 本纪元的收尾句 / 建镇后的镇志 */
   readonly goal: GoalView
   readonly festival: FestivalView
   /** 年景：今年摇到哪条、属于哪一季、当前季生没生效（现算） */
@@ -625,10 +652,14 @@ export interface WorldView {
   readonly petition: PetitionView | null
   /** 镇志面板读数：全部里程碑按表序，没达成的 `at` 是 null */
   readonly chronicle: ChronicleView
+  /** 已建镇：总结弹框的数字；还没建镇是 `null` */
+  readonly founded: FoundedView | null
   /** 选中那个人的名片读数：没选中 / 人不在了是 `null` */
   readonly selectedVillager: SelectedVillagerView | null
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */
   readonly campUpgrade: UpgradeBlock
+  /** 大营建镇成 3 格大帐卡在哪一项：`null` = 条件齐了；没大营时恒为 `no-annex` */
+  readonly greatCampUpgrade: UpgradeBlock
   /** 所有仓储的合计：资源栏数字用 */
   readonly storage: ResourceStock
   /** 每种资源的趋势方向：整点采样结算，资源栏符号用 */
@@ -702,11 +733,21 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const fish: ReadonlyMap<string, FishStock> =
     saved === undefined ? buildFish(terrain, grid.seed) : new Map(saved.fish)
   const startSeconds = saved?.seconds ?? options.startSeconds ?? 0
-  /** 载入的工地：暂停是后加的字段，旧档没有它，按未暂停读 */
+  /** 载入的工地：暂停 / 附属格是后加的字段，旧档没有按未暂停 / 单附格归一 */
   const restoredSites: readonly BuildSite[] =
     saved === undefined
       ? []
-      : saved.sites.map((site) => ({ ...site, paused: site.paused ?? false }))
+      : saved.sites.map((site) => {
+          const legacy = site as BuildSite & { readonly annex?: TileCoord }
+          const { annex, ...rest } = legacy
+          const annexes =
+            site.annexes ?? (annex === undefined ? undefined : [annex])
+          return {
+            ...rest,
+            paused: site.paused ?? false,
+            ...(annexes === undefined ? {} : { annexes }),
+          }
+        })
   const restoredMarket = restoredSites.find((site) => site.building === 'market')?.coord ?? null
   /** 载入的种植园：作物是 0.2.13-1 加的字段，旧档没有它，按莓果读 */
   const restoredPlantations: readonly PlantationFarm[] = (saved?.plantations ?? []).map((farm) => ({
@@ -899,7 +940,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const storeViewOf = (
     state: StoreState,
     camp: TileCoord | null,
-    campBuilding: 'base-camp' | 'grand-camp',
+    campBuilding: 'base-camp' | 'grand-camp' | 'great-camp',
   ): { readonly storage: ResourceStock; readonly stores: readonly StoreView[] } => {
     const sameCamp =
       cachedStoreView !== null &&
@@ -1115,22 +1156,25 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       })
       const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
       const nextMilestone = nextMilestoneOf(doneMilestones, experience.state.age)
-      const goal: GoalView = !sites.some((site) => isCampBuilding(site.building))
-        ? { kind: 'camp' }
-        : nextMilestone === null
-          ? {
-              kind: 'age',
-              progress: {
-                current: experience.state.value,
-                target: experienceCapOf(experience.state.age, age2Unlocks(sites, tech)),
-              },
-            }
-          : {
-              kind: 'milestone',
-              id: nextMilestone.id,
-              xp: nextMilestone.xp,
-              progress: milestoneProgressOf(nextMilestone, facts),
-            }
+      const goal: GoalView =
+        chronicleState.foundedAt !== null
+          ? { kind: 'founded' }
+          : !sites.some((site) => isCampBuilding(site.building))
+            ? { kind: 'camp' }
+            : nextMilestone === null
+              ? {
+                  kind: 'age',
+                  progress: {
+                    current: experience.state.value,
+                    target: experienceCapOf(experience.state.age, age2Unlocks(sites, tech)),
+                  },
+                }
+              : {
+                  kind: 'milestone',
+                  id: nextMilestone.id,
+                  xp: nextMilestone.xp,
+                  progress: milestoneProgressOf(nextMilestone, facts),
+                }
       const chronicleView: ChronicleView = {
         entries: MILESTONE_SPECS.map((spec) => ({
           id: spec.id,
@@ -1140,6 +1184,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         })),
         events: chronicleState.events,
       }
+      const founded: FoundedView | null =
+        chronicleState.foundedAt === null
+          ? null
+          : {
+              at: chronicleState.foundedAt,
+              days: Math.floor(chronicleState.foundedAt / DAY_GAME_SECONDS) + 1,
+              population: villagers.length,
+              buildings: buildingCountsOf(sites),
+              tradeValue: chronicleState.tradeValue,
+              festivals: chronicleState.festivals,
+              departures: chronicleState.departures,
+            }
       const festivalAtNext = nextFestivalAt(time.seconds, grid.seed)
       const festivalConfirmed = festivalState.confirmedFor === festivalAtNext
       const festivalResult =
@@ -1334,6 +1390,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         ),
         goal,
         chronicle: chronicleView,
+        founded,
         selectedVillager: selectedVillagerOf(
           villagers,
           sites,
@@ -1341,6 +1398,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           petitionState.current,
         ),
         campUpgrade: campUpgradeBlock(
+          tiles,
+          sites,
+          cachedFieldSlots,
+          derivedStore.storage,
+          experience.state.value,
+          time.seconds,
+          post?.coord ?? null,
+        ),
+        greatCampUpgrade: greatCampUpgradeBlock(
           tiles,
           sites,
           cachedFieldSlots,

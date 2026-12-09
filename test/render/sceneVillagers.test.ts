@@ -557,7 +557,7 @@ describe('sceneVillagers 节庆围欢', () => {
         !view.sites.some(
           (site) =>
             sameCoord(site.coord, coord) ||
-            (site.annex !== undefined && sameCoord(site.annex, coord)),
+            (site.annexes?.some((annex) => sameCoord(annex, coord)) ?? false),
         )
       )
     }

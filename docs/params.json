@@ -24,6 +24,11 @@
           "storage": 600,
           "housing": 8
         },
+        "great-camp": {
+          "stageGameSeconds": 1800,
+          "storage": 600,
+          "housing": 12
+        },
         "lumber-camp": {
           "stageGameSeconds": 1800,
           "coverage": 4,
@@ -107,6 +112,11 @@
         "wood": 100,
         "stone": 20,
         "food": 200
+      },
+      "GREAT_CAMP_UPGRADE_COST": {
+        "wood": 150,
+        "stone": 40,
+        "food": 300
       },
       "TECH_SPECS": [
         {
@@ -894,6 +904,7 @@
       "PLACEABLE_BUILDINGS": [
         "base-camp",
         "grand-camp",
+        "great-camp",
         "lumber-camp",
         "timber-camp",
         "sawmill",

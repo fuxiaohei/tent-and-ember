@@ -22,13 +22,13 @@ import { shortestWalk } from '@src/game/core/hex/reach'
 
 /** 这一格六邻里有没有工地的格（含附属格）：出现点跟建筑一样要隔一格 */
 function touchesSite(
-  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  sites: readonly { readonly coord: TileCoord; readonly annexes?: readonly TileCoord[] }[],
   coord: TileCoord,
 ): boolean {
   return sites.some(
     (site) =>
       hexDistance(coord, site.coord) === 1 ||
-      (site.annex !== undefined && hexDistance(coord, site.annex) === 1),
+      (site.annexes?.some((annex) => hexDistance(coord, annex) === 1) ?? false),
   )
 }
 
@@ -39,7 +39,7 @@ function touchesSite(
 export function caravanPostOf(
   cells: readonly TileCoord[],
   tiles: TileMap,
-  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  sites: readonly { readonly coord: TileCoord; readonly annexes?: readonly TileCoord[] }[],
   market: TileCoord,
   fields: readonly TileCoord[] = [],
 ): TileCoord | null {

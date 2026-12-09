@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILD_SPECS } from '@src/game/core/balance'
+import { BUILD_SPECS, EXPERIENCE_MAX, GREAT_CAMP_UPGRADE_COST } from '@src/game/core/balance'
 import {
   SITE_STAGES,
   annexCandidates,
@@ -8,6 +8,8 @@ import {
   lumberAnnexCandidates,
   campUpgradeBlock,
   facingAt,
+  greatCampAnnexCandidates,
+  greatCampUpgradeBlock,
   lumberUpgradeBlock,
   placeBlock,
   progressAt,
@@ -91,7 +93,7 @@ describe('建筑编号', () => {
 
   it('市场唯一不编号；附属格与主格同号', () => {
     const annex = { col: 3, row: 2 }
-    const timber = [{ building: 'timber-camp' as const, coord: { col: 1, row: 1 }, annex }]
+    const timber = [{ building: 'timber-camp' as const, coord: { col: 1, row: 1 }, annexes: [annex] }]
     const market = [{ building: 'market' as const, coord: { col: 5, row: 5 } }]
     expect({
       annex: buildingSerialOf(timber, annex),
@@ -456,7 +458,7 @@ describe('营地升级条件', () => {
     const sites: BuildSite[] = [
       camp,
       site('residence', 0, d!),
-      { ...site('grand-camp', 0, { col: 5, row: 5 }), annex: e! },
+      { ...site('grand-camp', 0, { col: 5, row: 5 }), annexes: [e!] },
     ]
     expect(annexCandidates(home, tiles, sites, [f!])).toEqual([])
     expect(campUpgradeBlock(tiles, sites, [f!], FULL, 100, BUILT)).toBe('no-annex')
@@ -473,13 +475,60 @@ describe('营地升级条件', () => {
   it('大营的附属格也算建筑：贴着附属格要隔一格，grand camp 不能直接落位', () => {
     const tiles = tilesOf({})
     const annex = neighbors(home.col, home.row)[0]!
-    const grand: BuildSite = { ...site('grand-camp', 0, home), annex }
+    const grand: BuildSite = { ...site('grand-camp', 0, home), annexes: [annex] }
     const besideAnnex = neighbors(annex.col, annex.row).find(
       (next) => hexDistance(next, home) > 1,
     )!
     expect(buildBlock('residence', besideAnnex, tiles, [grand])).toBe('adjacent')
     // 没营地也不能凭空落一座大营
     expect(placeBlock('grand-camp', { col: 2, row: 2 }, tiles, [], FULL)).toBe('upgrade-only')
+  })
+})
+
+describe('大营立镇条件', () => {
+  const FULL = {
+    ...EMPTY_RESOURCES,
+    wood: GREAT_CAMP_UPGRADE_COST.wood!,
+    stone: GREAT_CAMP_UPGRADE_COST.stone!,
+    food: GREAT_CAMP_UPGRADE_COST.food!,
+  }
+  const home = { col: 2, row: 2 }
+  const annex = neighbors(home.col, home.row)[0]!
+  const grand: BuildSite = { ...site('grand-camp', 0, home), annexes: [annex] }
+  /** 大营两段各 30 分钟 */
+  const BUILT = 60 * 60
+
+  it('大营要先建完，再看经验满 100、三样资源、紧贴第三格：差一点就拦，恰好放行', () => {
+    const tiles = tilesOf({})
+    expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX, 0)).toBe('not-finished')
+    expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX, BUILT)).toBeNull()
+    expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX - 1, BUILT)).toBe(
+      'experience',
+    )
+    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, wood: FULL.wood - 1 }, EXPERIENCE_MAX, BUILT)).toBe('wood')
+    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, stone: FULL.stone - 1 }, EXPERIENCE_MAX, BUILT)).toBe('stone')
+    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, food: FULL.food - 1 }, EXPERIENCE_MAX, BUILT)).toBe('food')
+  })
+
+  it('第三格只认已有附格两侧；两格都被占就拦，候选保序成「+X 格、+60° 格」', () => {
+    const tiles = tilesOf({})
+    const candidates = greatCampAnnexCandidates(home, annex, tiles, [grand], [])
+    expect(candidates).toHaveLength(2)
+    for (const pair of candidates) {
+      expect(pair).toContainEqual(annex)
+      expect(hexDistance(pair[0]!, pair[1]!)).toBe(1)
+      expect(hexDistance(home, pair[0]!)).toBe(1)
+      expect(hexDistance(home, pair[1]!)).toBe(1)
+    }
+    // 两侧都塞上住处：没有第三格，立镇拦住
+    const blocked: BuildSite[] = [
+      grand,
+      ...neighbors(annex.col, annex.row)
+        .filter((next) => hexDistance(next, home) === 1)
+        .map((coord) => site('residence', 0, coord)),
+    ]
+    expect(greatCampAnnexCandidates(home, annex, tiles, blocked, [])).toEqual([])
+    expect(greatCampUpgradeBlock(tiles, blocked, [], FULL, EXPERIENCE_MAX, BUILT)).toBe('no-annex')
   })
 })
 
@@ -497,7 +546,7 @@ describe('伐木场升级条件', () => {
     const full: BuildSite[] = [
       lumber,
       ...around.slice(0, 5).map((coord) => site('residence', 0, coord)),
-      { ...site('warehouse', 0, { col: 6, row: 6 }), annex: around[5]! },
+      { ...site('warehouse', 0, { col: 6, row: 6 }), annexes: [around[5]!] },
     ]
     expect(lumberAnnexCandidates(home, tiles, full, [])).toEqual([])
     expect(lumberUpgradeBlock(lumber, tiles, full, [], null, built)).toBe('no-annex')

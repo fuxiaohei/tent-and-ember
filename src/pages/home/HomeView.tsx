@@ -61,6 +61,7 @@ import {
   createGameDriver,
   type CameraMode,
   type ChronicleView,
+  type FoundedView,
   type GameDriver,
   type GameEvent,
   type GoalView,
@@ -106,6 +107,7 @@ import { ResourceBar } from '@src/pages/home/ResourceBar'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { RestartModal } from '@src/pages/home/RestartModal'
+import { ReportPanel, pickFoundTownImage } from '@src/pages/home/ReportPanel'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 import { IconAlert, IconArrowLeft, IconCoin, IconPauseMark, IconPeople, IconWish } from '@src/ui/icons'
@@ -194,6 +196,7 @@ function sameRows<T extends object>(a: readonly T[], b: readonly T[]): boolean {
 /** 目标条读数的变化指纹：帧快照每帧都换对象，值没变就不换信号 */
 function goalSignature(goal: GoalView): string {
   if (goal.kind === 'camp') return 'camp'
+  if (goal.kind === 'founded') return 'founded'
   if (goal.kind === 'age') return `age:${goal.progress.current}/${goal.progress.target}`
   return `milestone:${goal.id}:${goal.xp}:${
     goal.progress === null ? '' : `${goal.progress.current}/${goal.progress.target}`
@@ -350,10 +353,17 @@ export function HomeView(props: HomeViewProps) {
   const [loadOpen, setLoadOpen] = createSignal(false)
   /** 重新开始弹窗：开着游戏暂停，关掉回到原倍率 */
   const [restartOpen, setRestartOpen] = createSignal(false)
+  /** 建镇总结弹框：升级那一拍弹一次，目标条的「镇志」可再开 */
+  const [reportOpen, setReportOpen] = createSignal(false)
+  const [report, setReport] = createSignal<FoundedView | null>(null)
+  /** 建镇纪念图：建镇那一拍抽定；读档后首次开镇志补抽，之后再开沿用 */
+  const [reportImage, setReportImage] = createSignal<string | null>(null)
   /** 弹窗开着的统称：Esc / 空格全局闸口看它 */
-  const modalOpen = (): boolean => loadOpen() || restartOpen()
+  const modalOpen = (): boolean => loadOpen() || restartOpen() || reportOpen()
   /** 弹窗前的倍率：「放弃」回到这里 */
   let speedBeforeModal: GameSpeed = DEFAULT_SPEED
+  /** 总结弹框前的倍率：「继续经营」回到这里 */
+  let speedBeforeReport: GameSpeed = DEFAULT_SPEED
   /** 照片模式：藏 HUD、世界暂停，只留底部浮条 */
   const [photo, setPhoto] = createSignal(false)
   /** 浮条的时段档：进来从当前时段起手 */
@@ -496,6 +506,10 @@ export function HomeView(props: HomeViewProps) {
       case 'building-placed':
         setPlacing(null)
         if (event.building === 'base-camp') setCampBuilt(true)
+        break
+      case 'town-founded':
+        setReportImage(pickFoundTownImage())
+        openReport()
         break
       case 'build-blocked':
         showBubble(
@@ -1274,7 +1288,30 @@ export function HomeView(props: HomeViewProps) {
     const loadedCalendar = calendarAt(save.seconds)
     audio?.setSeed(save.seed, loadedCalendar.season, loadedCalendar.year)
     setMapName(save.name)
+    setReportImage(null)
     setLoadOpen(false)
+  }
+
+  /** 打开建镇总结：游戏暂停，数字取当前快照 */
+  const openReport = (): void => {
+    if (driver === null) return
+    const founded = driver.view().founded
+    if (founded === null) return
+    if (reportImage() === null) setReportImage(pickFoundTownImage())
+    setReport(founded)
+    speedBeforeReport = driver.speed()
+    driver.setSpeed(0)
+    setSpeed(driver.speed())
+    setOpenDock(null)
+    setReportOpen(true)
+  }
+
+  /** 「继续经营」：收起弹框，回到弹框前的倍率 */
+  const closeReport = (): void => {
+    setReportOpen(false)
+    if (driver === null) return
+    driver.setSpeed(speedBeforeReport)
+    setSpeed(driver.speed())
   }
 
   /** 打开重新开始弹窗：游戏暂停，记下当前倍率 */
@@ -1387,6 +1424,10 @@ export function HomeView(props: HomeViewProps) {
             petition={petition()}
             open={openDock() === 'chronicle'}
             onOpen={(open) => {
+              if (open && goal().kind === 'founded') {
+                openReport()
+                return
+              }
               if (open) cancelPlacing()
               setOpenDock(open ? 'chronicle' : null)
             }}
@@ -1516,6 +1557,7 @@ export function HomeView(props: HomeViewProps) {
                 const tile = info()
                 if (tile === null) return
                 if (tile.building === 'lumber-camp') driver?.upgradeLumberCamp(tile.coord)
+                else if (tile.building === 'grand-camp') driver?.upgradeGreatCamp()
                 else driver?.upgradeCamp()
               }}
             />
@@ -1619,6 +1661,15 @@ export function HomeView(props: HomeViewProps) {
           onSaveRestart={() => confirmRestart(true)}
           onRestart={() => confirmRestart(false)}
           onClose={closeRestart}
+        />
+      </Show>
+      <Show when={reportOpen() && report() !== null && reportImage() !== null}>
+        <ReportPanel
+          founded={report()!}
+          chronicle={chronicle()}
+          name={mapName()}
+          image={reportImage()!}
+          onClose={closeReport}
         />
       </Show>
       <Show when={!photo() && toastText() !== null}>

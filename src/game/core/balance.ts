@@ -68,7 +68,7 @@ export interface BuildSpec {
   readonly workHours?: WorkHours
 }
 
-/** 营地规格：basecamp 与 grand camp 共用（升级不改数值），grand camp 只换工期 */
+/** 营地规格：basecamp / grand camp / great camp 共用仓储与床宽，后两者只改工期 / 住房 */
 export const CAMP_BUILD_SPEC: BuildSpec = {
   stageGameSeconds: 10 * 60,
   storage: 600,
@@ -81,6 +81,11 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     ...CAMP_BUILD_SPEC,
     stageGameSeconds: 30 * 60,
     housing: VILLAGERS_PER_HOME + CAMP_UPGRADE_POP,
+  },
+  'great-camp': {
+    ...CAMP_BUILD_SPEC,
+    stageGameSeconds: 30 * 60,
+    housing: VILLAGERS_PER_HOME * 3,
   },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
   // 伐木场升上来的两格版：只从升级来，不写建造费用
@@ -116,6 +121,13 @@ export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> 
   wood: 100,
   stone: 20,
   food: 200,
+}
+
+/** 大营建镇成 3 格大帐的费用：比升营再大一档 */
+export const GREAT_CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {
+  wood: 150,
+  stone: 40,
+  food: 300,
 }
 
 // —— 科技 ——

@@ -46,14 +46,14 @@ export interface FestivalSpot {
 export function festivalSpotsOf(
   center: TileCoord,
   tiles: TileMap,
-  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  sites: readonly { readonly coord: TileCoord; readonly annexes?: readonly TileCoord[] }[],
   post: TileCoord | null = null,
 ): readonly FestivalSpot[] {
   const blocked = (coord: TileCoord): boolean =>
     sites.some(
       (site) =>
         sameCoord(site.coord, coord) ||
-        (site.annex !== undefined && sameCoord(site.annex, coord)),
+        (site.annexes?.some((annex) => sameCoord(annex, coord)) ?? false),
     ) || (post !== null && sameCoord(post, coord))
   const spots: FestivalSpot[] = []
   const from = tileCenter(center.col, center.row)

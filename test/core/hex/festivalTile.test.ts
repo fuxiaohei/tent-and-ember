@@ -80,7 +80,7 @@ describe('节庆站位', () => {
         [stone, { inside: true, terrain: 'flat', element: 'many-stones' }],
         [lake, LAKE],
       ]),
-      [{ coord: building, annex }],
+      [{ coord: building, annexes: [annex] }],
       post,
     )
     const used = new Set(spots.map((spot) => tileKey(spot.coord)))

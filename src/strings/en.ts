@@ -168,7 +168,7 @@ export const en = {
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
       } satisfies Record<
-        Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'timber-camp'>,
+        Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>,
         string
       >,
     },
@@ -180,13 +180,17 @@ export const en = {
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food}`,
     /** 伐木场升级成 timber camp 的按钮 */
     upgradeLumber: 'Upgrade to Timber camp',
+    /** 大营建镇的按钮 */
+    upgradeGreat: 'Found the town',
     /** 升级按钮下方的缺项提示（橙色）：经验 / 费用的数字从数值表传进来 */
     upgradeNeed: {
       'not-finished': 'Camp still under construction',
       lumberNotFinished: 'Lumber camp still under construction',
+      greatNotFinished: 'Grand camp still under construction',
       experience: (exp: number) => `Requires ${exp} EXP`,
       'no-annex': 'Needs a free hex beside the camp',
       lumberNoAnnex: 'Needs a free hex beside the lumber camp',
+      greatNoAnnex: 'Needs a free hex beside the grand camp',
       resource: (amount: number, name: string) => `Requires ${amount} ${name}`,
     },
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
@@ -288,8 +292,9 @@ export const en = {
   experience: {
     /** 名字 / tooltip */
     label: 'Experience',
-    /** AGE II 的条旁标签 */
+    /** 条旁的纪元标签 */
     age2: 'AGE II',
+    age3: 'AGE III',
     /** tooltip 读数，如 "20 / 40 · max 100" */
     hint: (value: string, cap: string, max: string) => `${value} / ${cap} · max ${max}`,
     /** 读屏名，如 "Experience 20 of 40, max 100" */
@@ -399,6 +404,8 @@ export const en = {
       1: 'Fill the experience bar to upgrade the camp',
       2: 'Fill the experience bar to found the town',
     } satisfies Record<1 | 2, string>,
+    /** 建镇之后目标条改显示镇志 */
+    founded: 'Chronicle',
     /** 十八条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
     name: {
       'lumber-camp': 'Build a lumber camp',
@@ -426,6 +433,28 @@ export const en = {
     /** 里程碑达成的 toast */
     toast: (name: string, delta: number) =>
       `Goal reached: ${name} · Experience ${signedDelta(delta)}`,
+  },
+
+  /** 建镇总结弹框 */
+  report: {
+    title: 'Town founded',
+    subtitle: (name: string) => `${name} has become a town`,
+    /** 日期与第几天 */
+    founded: (date: string, days: number) => `${date} · Day ${days}`,
+    population: 'Population',
+    populationValue: (people: number) => `${people} people`,
+    buildings: 'Buildings',
+    buildingCount: (name: string, count: number) => `${name} × ${count}`,
+    milestones: 'Milestones',
+    trade: 'Trade value',
+    tradeValue: (coins: string) => `${coins} coins`,
+    festivals: 'Festivals',
+    festivalsValue: (count: number) => `${count} held`,
+    departures: 'Departures',
+    departuresValue: (count: number) => `${count} left`,
+    continue: 'Continue',
+    imageAlt: 'Founding portrait',
+    placeholder: 'Founding portrait',
   },
 
   /** 目标条展开的镇志面板 */

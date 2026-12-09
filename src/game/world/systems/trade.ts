@@ -80,7 +80,11 @@ export const tradeResources = System(
       })),
     })
     const chronicle = resources.chronicle.get()
-    resources.chronicle.set({ ...chronicle, trades: chronicle.trades + 1 })
+    resources.chronicle.set({
+      ...chronicle,
+      trades: chronicle.trades + 1,
+      tradeValue: chronicle.tradeValue + coins,
+    })
   },
 )
 
@@ -155,6 +159,7 @@ export const buyResources = System(
       caravan: readResource(Caravan),
       sites: readResource(Sites),
       storage: writeResource(Storage),
+      chronicle: writeResource(Chronicle),
     },
     services: { input: service(HostInput) },
   },
@@ -209,6 +214,11 @@ export const buyResources = System(
         ...warehouse,
         stock: dests[index + 1]!,
       })),
+    })
+    const chronicle = resources.chronicle.get()
+    resources.chronicle.set({
+      ...chronicle,
+      tradeValue: chronicle.tradeValue + coins,
     })
   },
 )

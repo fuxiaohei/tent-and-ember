@@ -250,7 +250,7 @@ describe('居民', () => {
 
     // 大营是双格建筑：模型按主 → 附方位摆，门跟着转，永远在隔壁格的侧面
     const annex: TileCoord = { col: 4, row: 2 }
-    const annexDoor = homeDoor(camp, 'grand-camp', annex)
+    const annexDoor = homeDoor(camp, 'grand-camp', [annex])
     const annexCenter = tileCenter(annex.col, annex.row)
     expect(
       (annexDoor.x - center.x) * (annexCenter.x - center.x) +

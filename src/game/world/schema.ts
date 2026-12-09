@@ -233,6 +233,8 @@ export interface ChronicleState {
   readonly deliveries: number
   /** 成交的卖单数 */
   readonly trades: number
+  /** 成交累计的金币：卖出收入与买入支出都算 */
+  readonly tradeValue: number
   /** 最近一次断粮 / 维护欠费结算的游戏秒；没出过事是 null */
   readonly incidentAt: number | null
   /** 办成的节庆场次 */
@@ -241,6 +243,8 @@ export interface ChronicleState {
   readonly petitions: number
   /** 交齐的订单数 */
   readonly orders: number
+  /** 建镇的游戏秒；还没建镇是 null */
+  readonly foundedAt: number | null
   /** 大事记：离乡 / 迁入，时间正序 */
   readonly events: readonly ChronicleEvent[]
   /** 离乡的人数 */
@@ -299,6 +303,8 @@ export interface HostInputState {
   sitePause?: SitePauseRequest
   /** 这一帧要把营地升级成 grand camp；消费后清空 */
   upgradeCamp?: boolean
+  /** 这一帧要把大营升级成 3 格大帐（建镇）；消费后清空 */
+  upgradeGreatCamp?: boolean
   /** 这一帧要成交的整单；消费后清空 */
   trade?: TradeRequest
   /** 这一帧要买入的整单；消费后清空 */

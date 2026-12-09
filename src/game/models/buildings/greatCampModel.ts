@@ -82,7 +82,7 @@ const C = PALETTE
 
 /** 门廊：两根撑杆撑一块带垂感的帆布天幕，檐口垂红腰带幔边，两根拉绳牵到地钉 */
 export function pushPorch(positions: number[], colors: number[]): void {
-  // 撑杆与地钉：立镇后撑杆是石柱；柱头戳出布面一点点（帐篷的杆都压在布上）
+  // 撑杆与地钉：建镇后撑杆是石柱；柱头戳出布面一点点（帐篷的杆都压在布上）
   for (const side of [-1, 1]) {
     const x = PORCH.x + side * PORCH.postX
     pushBeam(
@@ -325,7 +325,7 @@ export function pushClothesline(
   return ranges
 }
 
-/** 长凳：两条石腿一板石面，朝着院心 —— 立镇后坐的石凳 */
+/** 长凳：两条石腿一板石面，朝着院心 —— 建镇后坐的石凳 */
 export function pushBench(positions: number[], colors: number[]): void {
   const at = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
   for (const side of [-1, 1]) {

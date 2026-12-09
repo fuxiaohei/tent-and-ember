@@ -108,8 +108,8 @@ export interface BuildMode {
 /** 场景要画的一座建筑：在哪一格、画到哪一步（阶段由世界读模型算好）；商队出现点也走它 */
 export interface SiteOnIsland {
   readonly coord: TileCoord
-  /** 双格建筑的附属格：几何按它对准隔壁格 */
-  readonly annex?: TileCoord
+  /** 多格建筑的附属格：几何按第一格对准隔壁格 */
+  readonly annexes?: readonly TileCoord[]
   readonly building: BuildingId
   readonly stage: SiteStage
   /** 已在动工：岗位满员且到岗时刻已到 */

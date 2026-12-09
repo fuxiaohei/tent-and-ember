@@ -6,6 +6,7 @@ import {
   DAYS_PER_SEASON,
   CAMP_UPGRADE_POP,
   EXPERIENCE_AGE2_MAX,
+  GREAT_CAMP_UPGRADE_COST,
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
@@ -18,6 +19,7 @@ import {
   SAWMILL_FETCH_AMOUNT,
   SMOKEHOUSE_FETCH_AMOUNT,
   START_GAME_SECONDS,
+  VILLAGERS_PER_HOME,
   type WorkHours,
 } from '@src/game/core/balance'
 import {
@@ -1624,7 +1626,7 @@ describe('营地升级', () => {
     expect(site.stage).not.toBe('finished')
     expect(
       neighbors(spot.col, spot.row).some(
-        (next) => site.annex !== undefined && sameCoord(next, site.annex),
+        (next) => site.annexes?.some((annex) => sameCoord(next, annex)) ?? false,
       ),
     ).toBe(true)
     expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
@@ -1704,9 +1706,141 @@ describe('营地升级', () => {
     })
     const view = restored.view()
     expect(view.experience).toMatchObject({ value: 7, age: 1, cap: EXPERIENCE_MAX })
-    expect(view.sites[0]!.annex).toBeUndefined()
+    expect(view.sites[0]!.annexes).toBeUndefined()
     // 存回去也还是 AGE I
     expect(restored.save().experience?.age).toBe(1)
+  })
+})
+
+/** 大营已建成、经验满格、资源正好够立镇：立镇测试的起点 */
+function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileCoord } {
+  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  upgraded.input.upgradeCamp = true
+  upgraded.tick()
+  upgraded.input.realSeconds = totalGameSecondsOf('grand-camp') / GAME_SECONDS_PER_REAL_SECOND
+  upgraded.tick()
+  const save = upgraded.save()
+  const site = save.sites[0]!
+  return {
+    save: {
+      ...save,
+      experience: { ...save.experience!, value: EXPERIENCE_MAX },
+      // 结算已对齐当前时刻：这一拍不再补扣小时经验，100 才停得住
+      consumption: { ...save.consumption, lastMealAt: save.seconds },
+      // 资源 150 木正好压线：先记成已达成，这一拍不再送经验把 100 夹回上限
+      chronicle: {
+        ...save.chronicle!,
+        milestones: [...(save.chronicle?.milestones ?? []), { id: 'wood-stock', at: 0 }],
+      },
+      storage: {
+        ...save.storage,
+        camp: { ...EMPTY_RESOURCES, ...GREAT_CAMP_UPGRADE_COST },
+      },
+    },
+    spot: site.coord,
+    annex: site.annexes![0]!,
+  }
+}
+
+describe('大营立镇', () => {
+  it('一键立镇：扣费、进 AGE III、记 foundedAt、三格 12 床 +4 人，目标条改镇志', () => {
+    const { save, spot, annex } = greatCampSave()
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const before = world.view()
+    expect(before.greatCampUpgrade).toBeNull()
+    expect(before.founded).toBeNull()
+    world.input.upgradeGreatCamp = true
+    world.tick()
+    const after = world.view()
+    const site = after.sites[0]!
+    expect(site.building).toBe('great-camp')
+    expect(site.stage).not.toBe('finished')
+    // 保住原来的附格，第三格紧贴主格与附格
+    expect(site.annexes).toHaveLength(2)
+    expect(site.annexes).toContainEqual(annex)
+    expect(hexDistance(site.annexes![0]!, site.annexes![1]!)).toBe(1)
+    expect(hexDistance(spot, site.annexes![0]!)).toBe(1)
+    expect(hexDistance(spot, site.annexes![1]!)).toBe(1)
+    expect(after.experience).toMatchObject({ value: 0, age: 3, cap: EXPERIENCE_MAX })
+    expect(after.founded).toMatchObject({ at: after.seconds, days: 1 })
+    expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
+    expect(housingOf('great-camp')).toBe(VILLAGERS_PER_HOME * 3)
+    expect(after.homes[0]).toMatchObject({ capacity: VILLAGERS_PER_HOME * 3 })
+    expect(after.storage).toEqual(EMPTY_RESOURCES)
+    expect(after.goal.kind).toBe('founded')
+  })
+
+  it('四条各自拒：没建完 / 经验 99 / 缺一种资源 / 没有第三格，建筑都不动', () => {
+    const { save, spot, annex } = greatCampSave()
+    const base = save.sites[0]!
+    const cases: readonly { readonly name: string; readonly save: GameSave; readonly block: string }[] = [
+      {
+        name: '没建完',
+        save: { ...save, sites: [{ ...base, startedAt: save.seconds }] },
+        block: 'not-finished',
+      },
+      {
+        name: '经验 99',
+        save: { ...save, experience: { ...save.experience!, value: EXPERIENCE_MAX - 1 } },
+        block: 'experience',
+      },
+      {
+        name: '缺木头',
+        save: {
+          ...save,
+          storage: {
+            ...save.storage,
+            camp: { ...save.storage.camp, wood: GREAT_CAMP_UPGRADE_COST.wood! - 1 },
+          },
+        },
+        block: 'wood',
+      },
+      {
+        name: '没有第三格',
+        save: {
+          ...save,
+          sites: [
+            base,
+            ...neighbors(spot.col, spot.row)
+              .filter((next) => hexDistance(next, annex) === 1)
+              // 用不触发里程碑的建筑占位：这一拍不送经验，经验才停在 100
+              .map((coord) => ({
+                building: 'market' as const,
+                coord,
+                startedAt: 0,
+                workers: [],
+                paused: false,
+              })),
+          ],
+        },
+        block: 'no-annex',
+      },
+    ]
+    for (const entry of cases) {
+      const world = createGameWorld({ frame: GRID_FRAME, save: entry.save })
+      world.input.upgradeGreatCamp = true
+      world.tick()
+      expect({
+        name: entry.name,
+        building: world.view().sites[0]!.building,
+        block: world.view().greatCampUpgrade,
+      }).toEqual({ name: entry.name, building: 'grand-camp', block: entry.block })
+    }
+  })
+
+  it('旧档单格 annex 读成 annexes 列表，立镇后仍保住那一格', () => {
+    const { save, annex } = greatCampSave()
+    const site = save.sites[0]!
+    const { annexes: _drop, ...rest } = site
+    const legacy = {
+      ...save,
+      sites: [{ ...rest, annex }],
+    } as unknown as GameSave
+    const world = createGameWorld({ frame: GRID_FRAME, save: legacy })
+    expect(world.view().sites[0]!.annexes).toEqual([annex])
+    world.input.upgradeGreatCamp = true
+    world.tick()
+    expect(world.view().sites[0]!.annexes).toContainEqual(annex)
   })
 })
 
@@ -1731,10 +1865,12 @@ function age2Save(value: number): GameSave {
       ],
       deliveries: 0,
       trades: 0,
+      tradeValue: 0,
       incidentAt: null,
       festivals: 0,
       petitions: 0,
       orders: 0,
+      foundedAt: null,
       events: [],
       departures: 0,
     },

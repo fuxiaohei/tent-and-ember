@@ -27,7 +27,7 @@ import type { CampFireSpot } from '@src/game/models/buildings/campModel'
 export const HOOP_T = 0.5
 
 /**
- * 立镇后的石色：暖调中深石 —— 比淡大理石深一档、比地图矿石暖一档；
+ * 建镇后的石色：暖调中深石 —— 比淡大理石深一档、比地图矿石暖一档；
  * 冷石板灰搬进暖帆布的院子会发青发金属，暖中深才压得住又不抢戏。
  */
 export const STONE_TONE = {
@@ -37,7 +37,7 @@ export const STONE_TONE = {
 } as const
 
 /**
- * 立镇后的石栏色调：暖中深石，柱头点一点受光的浅石色；
+ * 建镇后的石栏色调：暖中深石，柱头点一点受光的浅石色；
  * 几何还是同一套桩 + 两道横杆，只略加粗一档 —— 不垒石块，读作「石矮栏」。
  */
 export const STONE_FENCE: FenceTone = {

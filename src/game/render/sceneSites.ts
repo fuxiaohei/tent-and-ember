@@ -238,10 +238,11 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     const group = new Group()
     const center = tileCenter(site.coord.col, site.coord.row)
     group.position.set(center.x, 0, center.z)
+    const firstAnnex = site.annexes?.[0]
     group.rotation.y =
-      site.annex === undefined
+      firstAnnex === undefined
         ? facingYaw(facingAt(site.coord, site.building))
-        : annexYawAt(site.coord, site.annex)
+        : annexYawAt(site.coord, firstAnnex)
     let smoke: MountedSmoke | null = null
     const pieces: Object3D[] = []
     if (site.stage === 'finished') {

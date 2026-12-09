@@ -71,6 +71,7 @@ describe('商队交易（世界）', () => {
       gained: row.price,
       rate: `${row.lot}:${row.price}`,
     })
+    expect(world.save().chronicle?.tradeValue).toBe(row.price)
   })
 
   it('不合法的单当没点：超上限 / 非整数 / 全零 / 商队不在场，库存与金币都不动', () => {
@@ -216,6 +217,7 @@ describe('商队买入（世界）', () => {
       paid: row.price,
       inCamp: row.lot,
     })
+    expect(world.save().chronicle?.tradeValue).toBe(row.price)
   })
 
   it('营地满了买入的货流进仓库', () => {

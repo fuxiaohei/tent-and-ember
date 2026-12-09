@@ -64,6 +64,7 @@ import {
 import {
   createGameWorld,
   type ChronicleView,
+  type FoundedView,
   type GoalView,
   type PetitionView,
   type SelectedVillagerView,
@@ -80,6 +81,7 @@ export type {
   BuildMode,
   CameraMode,
   ChronicleView,
+  FoundedView,
   GoalView,
   HexGridScene,
   HexGridSceneOptions,
@@ -166,6 +168,8 @@ export type GameEvent =
   | { readonly type: 'day-started' }
   /** 建筑落位成功：壳退出放置模式 */
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
+  /** 大营建镇成功：壳立即弹总结弹框（读档补办不弹） */
+  | { readonly type: 'town-founded'; readonly at: number }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
   | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: PlaceBlock }
   /** 经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast */
@@ -265,6 +269,8 @@ export interface GameDriver {
   setSitePaused(coord: TileCoord, paused: boolean): void
   /** 把营地升级成 grand camp：条件判定在世界里再做一遍，不满足不动 */
   upgradeCamp(): void
+  /** 把大营升级成 3 格大帐（建镇）：条件判定在世界里再做一遍，不满足不动 */
+  upgradeGreatCamp(): void
   /** 成交一整单资源换金币：合法性在世界里再判一遍，不满足当没点 */
   trade(request: TradeRequest): void
   /** 买入一整单基本货：金币 / 空位在世界里再判一遍，不满足当没点 */
@@ -313,6 +319,7 @@ export type SelectionView = Pick<
   | 'stores'
   | 'fields'
   | 'campUpgrade'
+  | 'greatCampUpgrade'
   | 'experience'
   | 'plantings'
 >
@@ -341,7 +348,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const site = view.sites.find(
     (next) =>
       sameCoord(next.coord, coord) ||
-      (next.annex !== undefined && sameCoord(next.annex, coord)),
+      (next.annexes?.some((annex) => sameCoord(annex, coord)) ?? false),
   )
   const serial = site === undefined ? null : buildingSerialOf(view.sites, coord)
   const field = view.fields.find((next) => sameCoord(next.coord, coord))
@@ -400,9 +407,11 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : { pause: { paused: site.paused } }),
     ...(site?.building === 'base-camp' && sameCoord(site.coord, coord)
       ? { upgrade: { block: view.campUpgrade } }
-      : site?.lumberUpgrade !== undefined
-        ? { upgrade: { block: site.lumberUpgrade } }
-        : {}),
+      : site?.building === 'grand-camp' && sameCoord(site.coord, coord)
+        ? { upgrade: { block: view.greatCampUpgrade } }
+        : site?.lumberUpgrade !== undefined
+          ? { upgrade: { block: site.lumberUpgrade } }
+          : {}),
     ...(planting === undefined ? {} : { growth: { progress: planting.progress } }),
     ...(site?.harvest === undefined
       ? {}
@@ -482,6 +491,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let lastNoticeId = 0
   /** 上一次报过的大事记条数：新增的逐条发 `chronicle-entry`，读档 / 首帧那拍不补报 */
   let reportedEntries = lastView.chronicle.events.length
+  /** 上一次见到的建镇时刻：只在升级那一拍弹一次弹框，读档不补弹 */
+  let lastFoundedAt = lastView.founded?.at ?? null
   /** 门外客人上一帧的阶段：到场 / 超时各报一次 */
   let guestsPhase: 'none' | 'walking' | 'waiting' = lastView.guests === null ? 'none' : lastView.guests.phase
   /** 客人这波怎么消失的：`null` = 还没答复（超时也算走回去） */
@@ -671,6 +682,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeCamp = true
   }
 
+  const upgradeGreatCamp = (): void => {
+    world.input.upgradeGreatCamp = true
+  }
+
   const trade = (request: TradeRequest): void => {
     world.input.trade = request
   }
@@ -754,6 +769,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         emit({ type: 'experience-changed', reason, delta })
       }
     }
+    // 建镇：升级那一拍立即弹总结弹框，读档不补弹
+    const foundedAt = next.founded?.at ?? null
+    if (foundedAt !== null && foundedAt !== lastFoundedAt) {
+      emit({ type: 'town-founded', at: foundedAt })
+    }
+    lastFoundedAt = foundedAt
     // 大事记：新增的条目逐条发一条，读档 / 首帧对齐那拍不报
     if (next.chronicle.events.length > reportedEntries) {
       for (const entry of next.chronicle.events.slice(reportedEntries)) {
@@ -912,6 +933,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     lastNoticeId = 0
     // 大事记同理：档里已有的不补报
     reportedEntries = lastView.chronicle.events.length
+    lastFoundedAt = lastView.founded?.at ?? null
     // 门外客人同理：读档那拍不报到场 / 超时
     guestsPhase = lastView.guests === null ? 'none' : lastView.guests.phase
     guestsVanish = null
@@ -940,6 +962,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setPlacing,
     setSitePaused,
     upgradeCamp,
+    upgradeGreatCamp,
     trade,
     buy,
     deliverOrder,

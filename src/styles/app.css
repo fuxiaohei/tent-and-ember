@@ -2092,6 +2092,151 @@ button.home_villager-link:focus-visible {
   background: #62965c;
 }
 
+/* 建镇总结弹框：一行状态 + 压扁的图 + 里程碑收起，整框不滚动 */
+.home_report-card {
+  width: 560px;
+  max-height: calc(100vh - 80px);
+  padding: 20px 24px;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.home_report-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home_report-subtitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.home_report-date {
+  margin: -4px 0 0;
+  color: #71717a;
+  font-size: 15px;
+}
+
+.home_report-photo {
+  display: block;
+  width: 100%;
+  height: 240px;
+  border-radius: 10px;
+  background: #e4e4e7;
+  object-fit: cover;
+}
+
+.home_report-photo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #d4d4d8;
+  color: #a1a1aa;
+  font-size: 15px;
+}
+
+.home_report-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 12px;
+}
+
+.home_report-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home_report-stat .home_report-value {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home_report-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home_report-buildings {
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.home_report-head {
+  flex: none;
+  color: #71717a;
+  font-size: 15px;
+}
+
+.home_report-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home_report-chip {
+  font-size: 15px;
+  color: #18181b;
+}
+
+.home_report-milestones {
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+  font-size: 15px;
+}
+
+.home_report-milestones summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #3f3f46;
+  cursor: pointer;
+}
+
+.home_report-count {
+  color: #71717a;
+}
+
+.home_report-milestone-list {
+  max-height: 140px;
+  padding-top: 6px;
+  overflow-y: auto;
+}
+
+.home_report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home_report-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.home_report-key {
+  color: #3f3f46;
+}
+
+.home_report-value {
+  color: #18181b;
+}
+
 /* 槽行动作区:Export | Load */
 .save_slot-actions {
   display: flex;

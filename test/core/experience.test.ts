@@ -133,6 +133,12 @@ describe('经验规则', () => {
     expect(addExperience({ ...seeded(0), age: 2 }, 30, experienceCapOf(2, 0)).value).toBe(
       EXPERIENCE_AGE2_MAX,
     )
+    // AGE III 起平推满格，不再看解锁项
+    expect([0, 1, 4].map((unlocks) => experienceCapOf(3, unlocks))).toEqual([
+      EXPERIENCE_MAX,
+      EXPERIENCE_MAX,
+      EXPERIENCE_MAX,
+    ])
   })
 
   it('解锁项数 = 已落位的市场 + 已买下的科技：没市场没科技是 0，别的建筑不算，tech 为 null 不炸', () => {

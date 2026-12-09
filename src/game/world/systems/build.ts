@@ -10,6 +10,9 @@ import {
   buildCostOf,
   campUpgradeBlock,
   campUpgradeCost,
+  greatCampAnnexCandidates,
+  greatCampUpgradeBlock,
+  greatCampUpgradeCost,
   isPausable,
   jobSlotsOf,
   lumberAnnexCandidates,
@@ -28,6 +31,7 @@ import { addStock, spendResources } from '@src/game/core/resources'
 import { villagersAt } from '@src/game/core/villagers'
 import {
   CaravanPost,
+  Chronicle,
   Experience,
   Grid,
   HostInput,
@@ -217,6 +221,7 @@ export const setSitePause = System(
 /** 选附属格的随机盐：和吃饭 / 发车分开，换一档不会撞域 */
 const CAMP_UPGRADE_SEED_SALT = 6199
 const TIMBER_UPGRADE_SEED_SALT = 6263
+const GREAT_CAMP_UPGRADE_SEED_SALT = 6301
 
 /**
  * 营地升级成 grand camp：条件齐了才动 —— 随机挑一个附属格、扣费用、
@@ -280,7 +285,88 @@ export const upgradeCamp = System(
     resources.experience.set({ ...experience, state: upgradeExperience(experience.state) })
     resources.sites.set(
       sites.map((site, at) =>
-        at === campIndex ? { ...site, building: 'grand-camp', annex: pick, startedAt: now } : site,
+        at === campIndex ? { ...site, building: 'grand-camp', annexes: [pick], startedAt: now } : site,
+      ),
+    )
+    const villagers = resources.villagers.get()
+    resources.villagers.set([
+      ...villagers,
+      ...villagersAt(camp.coord, resources.grid.get().seed, villagers.length, CAMP_UPGRADE_POP),
+    ])
+  },
+)
+
+/**
+ * 大营建镇成 3 格大帐：复核条件 → 保住已有的第一附格、摇第三格落哪边 → 扣费 →
+ * 经验清零进 AGE III、记 `foundedAt`、主格换 great-camp、进 3 格工地、+4 闲人。
+ */
+export const upgradeGreatCamp = System(
+  'Game/UpgradeGreatCamp',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      storage: writeResource(Storage),
+      experience: writeResource(Experience),
+      chronicle: writeResource(Chronicle),
+      villagers: writeResource(Villagers),
+      plantations: readResource(Plantations),
+      caravanPost: readResource(CaravanPost),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    if (services.input.upgradeGreatCamp !== true) return
+    services.input.upgradeGreatCamp = undefined
+    const sites = resources.sites.get()
+    const campIndex = sites.findIndex((site) => site.building === 'grand-camp')
+    if (campIndex < 0) return
+    const camp = sites[campIndex]!
+    const tiles = resources.tiles.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
+    const store = resources.storage.get()
+    const stock = store.warehouses.reduce(
+      (total, warehouse) => addStock(total, warehouse.stock),
+      store.camp,
+    )
+    const experience = resources.experience.get()
+    const now = resources.time.get().seconds
+    const post = resources.caravanPost.get()?.coord ?? null
+    if (
+      greatCampUpgradeBlock(tiles, sites, fields, stock, experience.state.value, now, post) !== null
+    ) {
+      return
+    }
+    const existing = camp.annexes?.[0]
+    if (existing === undefined) return
+    const candidates = greatCampAnnexCandidates(camp.coord, existing, tiles, sites, fields, post)
+    const roll = mulberry32(
+      mixSeed(resources.grid.get().seed, Math.floor(now), GREAT_CAMP_UPGRADE_SEED_SALT),
+    )()
+    const pick = candidates[Math.floor(roll * candidates.length)]!
+    const paid = spendResources(
+      [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+      greatCampUpgradeCost(),
+    )
+    if (paid === null) return
+    resources.storage.set({
+      ...store,
+      camp: paid[0]!,
+      warehouses: store.warehouses.map((warehouse, index) => ({
+        ...warehouse,
+        stock: paid[index + 1]!,
+      })),
+    })
+    resources.experience.set({ ...experience, state: upgradeExperience(experience.state) })
+    const chronicle = resources.chronicle.get()
+    resources.chronicle.set({ ...chronicle, foundedAt: now })
+    resources.sites.set(
+      sites.map((site, at) =>
+        at === campIndex
+          ? { ...site, building: 'great-camp', annexes: pick, startedAt: now }
+          : site,
       ),
     )
     const villagers = resources.villagers.get()
@@ -347,7 +433,7 @@ export const upgradeLumberCamp = System(
     }
     resources.sites.set(
       sites.map((entry, at) =>
-        at === index ? { ...entry, building: 'timber-camp', annex: pick, startedAt: now } : entry,
+        at === index ? { ...entry, building: 'timber-camp', annexes: [pick], startedAt: now } : entry,
       ),
     )
   },

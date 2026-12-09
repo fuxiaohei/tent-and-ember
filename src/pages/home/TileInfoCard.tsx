@@ -4,7 +4,12 @@
  * 生产建筑多一行暂停按钮；按钮只发命令，不改变当前选中的格子，点击卡片也不会落到地图上。
  */
 import { For, Show, type JSX } from 'solid-js'
-import { CAMP_UPGRADE_COST, EXPERIENCE_MAX, type TraitId } from '@src/game/core/balance'
+import {
+  CAMP_UPGRADE_COST,
+  EXPERIENCE_MAX,
+  GREAT_CAMP_UPGRADE_COST,
+  type TraitId,
+} from '@src/game/core/balance'
 import type { UpgradeBlock } from '@src/game/core/construction'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -140,42 +145,61 @@ interface TileInfoProps {
   }
 }
 
-/** 升级缺项一行：数字从数值表取，不手写第二遍；伐木场用自己那两句话 */
-function upgradeNeedText(block: UpgradeBlock, lumber: boolean): string {
+/** 升级的三种：营地升大营 / 大营建镇 / 伐木场升林场 */
+type UpgradeKind = 'camp' | 'great' | 'lumber'
+
+/** 升级缺项一行：数字从数值表取，不手写第二遍；各座用自己那两句话 */
+function upgradeNeedText(block: UpgradeBlock, kind: UpgradeKind): string {
   if (block === null) return ''
   if (block === 'not-finished') {
-    return lumber
+    return kind === 'lumber'
       ? strings.build.upgradeNeed.lumberNotFinished
-      : strings.build.upgradeNeed['not-finished']
+      : kind === 'great'
+        ? strings.build.upgradeNeed.greatNotFinished
+        : strings.build.upgradeNeed['not-finished']
   }
   if (block === 'experience') return strings.build.upgradeNeed.experience(EXPERIENCE_MAX)
   if (block === 'no-annex') {
-    return lumber ? strings.build.upgradeNeed.lumberNoAnnex : strings.build.upgradeNeed['no-annex']
+    return kind === 'lumber'
+      ? strings.build.upgradeNeed.lumberNoAnnex
+      : kind === 'great'
+        ? strings.build.upgradeNeed.greatNoAnnex
+        : strings.build.upgradeNeed['no-annex']
   }
-  return strings.build.upgradeNeed.resource(
-    CAMP_UPGRADE_COST[block] ?? 0,
-    strings.resources.name[block],
-  )
+  const cost = kind === 'great' ? GREAT_CAMP_UPGRADE_COST : CAMP_UPGRADE_COST
+  return strings.build.upgradeNeed.resource(cost[block] ?? 0, strings.resources.name[block])
 }
 
 export function TileInfoCard(props: TileInfoProps) {
   /** 田里还剩多少能采：熟了之后随采摘往下走 */
   const fieldRemaining = (): number => props.field?.remaining ?? 0
-  /** 伐木场升级说的是 timber camp，营地升级说的是 grand camp */
-  const lumberUpgrade = (): boolean => props.building === 'lumber-camp'
+  /** 伐木场升林场、营地升大营、大营建镇，三套文案与费用 */
+  const upgradeKind = (): UpgradeKind =>
+    props.building === 'lumber-camp'
+      ? 'lumber'
+      : props.building === 'grand-camp'
+        ? 'great'
+        : 'camp'
+  const upgradeCost = (): typeof CAMP_UPGRADE_COST =>
+    upgradeKind() === 'great' ? GREAT_CAMP_UPGRADE_COST : CAMP_UPGRADE_COST
   const upgradeLabel = (): string =>
-    lumberUpgrade() ? strings.build.upgradeLumber : strings.build.upgrade
+    upgradeKind() === 'lumber'
+      ? strings.build.upgradeLumber
+      : upgradeKind() === 'great'
+        ? strings.build.upgradeGreat
+        : strings.build.upgrade
   /** 营地升级的条件一行：数字从数值表取，不手写第二遍；伐木场升级免费，不摆这一行 */
   const upgradeHint = (): string =>
     strings.build.upgradeHint(
       EXPERIENCE_MAX,
-      CAMP_UPGRADE_COST.wood ?? 0,
-      CAMP_UPGRADE_COST.stone ?? 0,
-      CAMP_UPGRADE_COST.food ?? 0,
+      upgradeCost().wood ?? 0,
+      upgradeCost().stone ?? 0,
+      upgradeCost().food ?? 0,
     )
-  const upgradeTitle = (): string | undefined => (lumberUpgrade() ? undefined : upgradeHint())
+  const upgradeTitle = (): string | undefined =>
+    upgradeKind() === 'lumber' ? undefined : upgradeHint()
   const upgradeAria = (): string =>
-    lumberUpgrade() ? upgradeLabel() : `${upgradeLabel()} — ${upgradeHint()}`
+    upgradeKind() === 'lumber' ? upgradeLabel() : `${upgradeLabel()} — ${upgradeHint()}`
   /** 这一格田正在被采：Status 行亮 Gathering，资源项带下降符号 */
   const fieldHarvesting = (): boolean => props.field?.harvesting === true
   /** 建成的生产建筑被暂停 */
@@ -485,7 +509,7 @@ export function TileInfoCard(props: TileInfoProps) {
             </button>
             <Show when={upgrade().block !== null}>
               <p class="home_tile-upgrade-need">
-                {upgradeNeedText(upgrade().block, lumberUpgrade())}
+                {upgradeNeedText(upgrade().block, upgradeKind())}
               </p>
             </Show>
           </>

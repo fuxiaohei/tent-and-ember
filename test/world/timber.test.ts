@@ -89,7 +89,7 @@ describe('伐木场升级 timber camp（世界）', () => {
     world.input.upgradeLumberCamp = lumber
     world.tick()
     const upgraded = world.view().sites.find((site) => sameCoord(site.coord, lumber))!
-    const annex = upgraded.annex!
+    const annex = upgraded.annexes![0]!
     expect({
       building: upgraded.building,
       stage: upgraded.stage,
@@ -109,7 +109,9 @@ describe('伐木场升级 timber camp（世界）', () => {
     // 再点一次不会换附属格
     world.input.upgradeLumberCamp = lumber
     world.tick()
-    expect(world.view().sites.find((site) => sameCoord(site.coord, lumber))?.annex).toEqual(annex)
+    expect(
+      world.view().sites.find((site) => sameCoord(site.coord, lumber))?.annexes?.[0],
+    ).toEqual(annex)
 
     advanceTo(world, upgraded.startedAt! + totalGameSecondsOf('timber-camp'))
     const done = world.view().sites.find((site) => sameCoord(site.coord, lumber))!
@@ -150,12 +152,12 @@ describe('伐木场升级 timber camp（世界）', () => {
     const restored = loaded.sites.find((site) => sameCoord(site.coord, lumber))!
     expect({
       building: restored.building,
-      annex: restored.annex,
+      annex: restored.annexes?.[0],
       stage: restored.stage,
       owned: loaded.trade.tech.owned,
     }).toEqual({
       building: 'timber-camp',
-      annex: upgraded.annex,
+      annex: upgraded.annexes?.[0],
       stage: 'construction',
       owned: ['tree-planting'],
     })

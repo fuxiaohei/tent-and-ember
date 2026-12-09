@@ -197,7 +197,7 @@ describe('商队年度行程', () => {
     // 二环两个候选是同座工地的两格：都跳过
     expect(
       caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [], [
-        { coord: { col: 2, row: 0 }, annex: { col: -2, row: 0 } },
+        { coord: { col: 2, row: 0 }, annexes: [{ col: -2, row: 0 }] },
       ]),
     ).toBeNull()
     // 二环只有两格，都被旗标 / 田占着：没有落脚格

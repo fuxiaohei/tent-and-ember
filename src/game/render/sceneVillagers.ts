@@ -99,8 +99,8 @@ export interface WorkSite {
   readonly paused: boolean
   /** 现在在不在这一座的工作时段里：工人出没按它，不跟全村作息 */
   readonly workNow: boolean
-  /** 双格建筑的附属格：住址门口按主 → 附方位摆 */
-  readonly annex?: TileCoord
+  /** 多格建筑的附属格：住址门口按主 → 附方位摆 */
+  readonly annexes?: readonly TileCoord[]
   /** 建成的伐木场带采集读值：砍树动画跟这一格走，满仓就收工 */
   readonly harvest?: {
     readonly target: TileCoord | null
@@ -436,7 +436,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     const center = centerOf(walker.home)
     const site = siteOf(walker.home)
     const building = site?.building ?? 'base-camp'
-    const door = homeDoor(walker.home, building, site?.annex)
+    const door = homeDoor(walker.home, building, site?.annexes)
     const dxDoor = door.x - center.x
     const dzDoor = door.z - center.z
     const doorLength = Math.hypot(dxDoor, dzDoor) || 1

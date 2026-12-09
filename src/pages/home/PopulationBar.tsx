@@ -38,8 +38,10 @@ export function PopulationBar(props: PopulationBarProps) {
         <span class="home_pop-icon">
           <IconExperience size={20} />
         </span>
-        <Show when={props.experience.age === 2}>
-          <span class="home_pop-age">{strings.experience.age2}</span>
+        <Show when={props.experience.age >= 2}>
+          <span class="home_pop-age">
+            {props.experience.age >= 3 ? strings.experience.age3 : strings.experience.age2}
+          </span>
         </Show>
         <span class="home_xp-track" aria-hidden="true">
           <span class="home_xp-fill" style={{ width: pct(props.experience.value) }} />

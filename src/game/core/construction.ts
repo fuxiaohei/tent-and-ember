@@ -10,6 +10,8 @@ import {
   BUILD_SPECS,
   BUILD_STAGE_COUNT,
   CAMP_UPGRADE_COST,
+  EXPERIENCE_MAX,
+  GREAT_CAMP_UPGRADE_COST,
 } from '@src/game/core/balance'
 import { experienceCapOf } from '@src/game/core/experience'
 import {
@@ -41,6 +43,7 @@ import {
 export const PLACEABLE_BUILDINGS = [
   'base-camp',
   'grand-camp',
+  'great-camp',
   'lumber-camp',
   'timber-camp',
   'sawmill',
@@ -76,22 +79,27 @@ export function isPlaceable(building: BuildingId): building is PlaceableBuilding
   return (PLACEABLE_BUILDINGS as readonly BuildingId[]).includes(building)
 }
 
-/** 营地类：basecamp 与 grand camp 同待遇，按 kind 分流的判定都用它 */
+/** 营地类：basecamp / grand camp / 建镇后的大帐同待遇 */
 export function isCampBuilding(
   building: PlaceableBuilding,
-): building is 'base-camp' | 'grand-camp' {
-  return building === 'base-camp' || building === 'grand-camp'
+): building is 'base-camp' | 'grand-camp' | 'great-camp' {
+  return building === 'base-camp' || building === 'grand-camp' || building === 'great-camp'
 }
 
 /** 全场只有一座的建筑：名字后面不带编号 */
 export function isUniqueBuilding(building: BuildingId): boolean {
-  return building === 'base-camp' || building === 'grand-camp' || building === 'market'
+  return (
+    building === 'base-camp' ||
+    building === 'grand-camp' ||
+    building === 'great-camp' ||
+    building === 'market'
+  )
 }
 
-/** 建造菜单里的建筑：营地与升级来的 timber camp 不在菜单里 */
+/** 建造菜单里的建筑：营地、大帐与升级来的 timber camp 不在菜单里 */
 export type BuildMenuItem = Exclude<
   PlaceableBuilding,
-  'base-camp' | 'grand-camp' | 'timber-camp'
+  'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'
 >
 
 /** 建造菜单的分页：业务页 AGE II 起才有（BuildDock 与请愿的池子共用这一份表） */
@@ -123,14 +131,14 @@ export function buildingSerialOf(
   sites: readonly {
     readonly coord: TileCoord
     readonly building: BuildingId
-    readonly annex?: TileCoord
+    readonly annexes?: readonly TileCoord[]
   }[],
   coord: TileCoord,
 ): number | null {
   const at = sites.findIndex(
     (site) =>
       sameCoord(site.coord, coord) ||
-      (site.annex !== undefined && sameCoord(site.annex, coord)),
+      (site.annexes?.some((annex) => sameCoord(annex, coord)) ?? false),
   )
   if (at < 0) return null
   const building = sites[at]!.building
@@ -166,8 +174,8 @@ export interface BuildWorker {
 export interface BuildSite {
   readonly building: PlaceableBuilding
   readonly coord: TileCoord
-  /** 双格建筑的附属格：只有 grand camp 有，主格仍是 `coord` */
-  readonly annex?: TileCoord
+  /** 附属格（按模型本地格序：第一格对主格的 +X，第二格对 +X 顺时针 60°）；只有升级来的多格建筑有 */
+  readonly annexes?: readonly TileCoord[]
   /** 动工时的游戏总秒数；有岗位的建筑在岗满员前是 `null` */
   readonly startedAt: number | null
   /** 上岗的村民：没有岗位要求的建筑是空数组 */
@@ -253,7 +261,7 @@ export function buildBlock(
       (site) =>
         !isSawmillLumberPair(building, site.building) &&
         (hexDistance(coord, site.coord) === 1 ||
-          (site.annex !== undefined && hexDistance(coord, site.annex) === 1)),
+          (site.annexes?.some((annex) => hexDistance(coord, annex) === 1) ?? false)),
     )
   ) {
     return 'adjacent'
@@ -306,8 +314,10 @@ export function placeBlock(
   fields: readonly TileCoord[] = [],
   post: TileCoord | null = null,
 ): PlaceBlock | null {
-  // grand camp / timber camp 只能从升级来，不走落位入口
-  if (building === 'grand-camp' || building === 'timber-camp') return 'upgrade-only'
+  // grand camp / great camp / timber camp 只能从升级来，不走落位入口
+  if (building === 'grand-camp' || building === 'great-camp' || building === 'timber-camp') {
+    return 'upgrade-only'
+  }
   // 田格不能建先拦：田都长在种植园六邻里，放后面会被 `adjacent` 盖掉
   if (fields.some((field) => sameCoord(field, coord))) return 'field'
   // 商队出现点那格立着旗标：同「占用」待遇
@@ -401,13 +411,13 @@ export function coverageRadiusOf(building: PlaceableBuilding): number | null {
  * 这一格被哪座建筑占着：主格或附属格。落位、种田、站人凡是要找空地的都问它。
  */
 export function siteCovers(
-  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[],
+  sites: readonly { readonly coord: TileCoord; readonly annexes?: readonly TileCoord[] }[],
   coord: TileCoord,
 ): boolean {
   return sites.some(
     (site) =>
       sameCoord(site.coord, coord) ||
-      (site.annex !== undefined && sameCoord(site.annex, coord)),
+      (site.annexes?.some((annex) => sameCoord(annex, coord)) ?? false),
   )
 }
 
@@ -418,6 +428,14 @@ export type UpgradeBlock = 'not-finished' | 'experience' | 'no-annex' | Resource
 export function campUpgradeCost(): readonly ResourceCost[] {
   return RESOURCE_KINDS.flatMap((kind) => {
     const amount = CAMP_UPGRADE_COST[kind]
+    return amount === undefined ? [] : [{ kind, amount }]
+  })
+}
+
+/** 大营建镇的费用清单（顺序即检查顺序） */
+export function greatCampUpgradeCost(): readonly ResourceCost[] {
+  return RESOURCE_KINDS.flatMap((kind) => {
+    const amount = GREAT_CAMP_UPGRADE_COST[kind]
     return amount === undefined ? [] : [{ kind, amount }]
   })
 }
@@ -488,6 +506,78 @@ export function campUpgradeBlock(
     if (stock[cost.kind] < cost.amount) return cost.kind
   }
   return annexCandidates(camp.coord, tiles, sites, fields, post).length > 0 ? null : 'no-annex'
+}
+
+/** 一格能不能做第三格：地图内、非水面、无树石、无田、无旗标、没建筑 */
+function isFlatFree(
+  coord: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+  post: TileCoord | null,
+): boolean {
+  const tile = tiles.get(coord)
+  if (tile === undefined || !tile.inside || isWaterTerrain(tile.terrain)) return false
+  if (isForestElement(tile.element) || isStoneElement(tile.element)) return false
+  if (fields.some((field) => sameCoord(field, coord))) return false
+  if (post !== null && sameCoord(post, coord)) return false
+  return !siteCovers(sites, coord)
+}
+
+/**
+ * 大营建镇的三格团：保住已有的第一附格，只摇第三格落在它顺时针还是逆时针。
+ * 交回按模型本地格序排好的附格表（`[+X 格, +X 顺时针 60° 格]`），场景按第一格算朝向。
+ */
+export function greatCampAnnexCandidates(
+  main: TileCoord,
+  existing: TileCoord,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+  post: TileCoord | null = null,
+): readonly (readonly TileCoord[])[] {
+  const ring = neighbors(main.col, main.row)
+  const at = ring.findIndex((next) => sameCoord(next, existing))
+  if (at < 0) return []
+  const candidates: (readonly TileCoord[])[] = []
+  // 已有附格当 +X 格：第三格接在顺时针下一格
+  const clockwise = ring[(at + 1) % 6]!
+  if (isFlatFree(clockwise, tiles, sites, fields, post)) {
+    candidates.push([existing, clockwise])
+  }
+  // 已有附格当顺时针 60° 那一格：第三格是逆时针上一格，排在第一格
+  const counter = ring[(at + 5) % 6]!
+  if (isFlatFree(counter, tiles, sites, fields, post)) {
+    candidates.push([counter, existing])
+  }
+  return candidates
+}
+
+/**
+ * 大营建镇卡在哪一项：大营建完 / 经验满 100 / 资源够 / 紧贴第三格有空位；`null` = 可以建镇。
+ * 第三格只认已有的第一附格旁边那两格之一，整座按选中的格序摆正。
+ */
+export function greatCampUpgradeBlock(
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+  stock: ResourceStock,
+  experience: number,
+  now: number,
+  post: TileCoord | null = null,
+): UpgradeBlock {
+  const camp = sites.find((site) => site.building === 'grand-camp')
+  if (camp === undefined) return 'no-annex'
+  if (stageAt(camp, now) !== 'finished') return 'not-finished'
+  if (experience < EXPERIENCE_MAX) return 'experience'
+  for (const cost of greatCampUpgradeCost()) {
+    if (stock[cost.kind] < cost.amount) return cost.kind
+  }
+  const existing = camp.annexes?.[0]
+  if (existing === undefined) return 'no-annex'
+  return greatCampAnnexCandidates(camp.coord, existing, tiles, sites, fields, post).length > 0
+    ? null
+    : 'no-annex'
 }
 
 /** 伐木场升级的条件：建成了、边上有一个空位做附属格（科技由调用方先判） */

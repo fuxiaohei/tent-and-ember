@@ -27,6 +27,7 @@ export function GoalBar(props: GoalBarProps) {
   const text = (): string => {
     const goal = props.goal
     if (goal.kind === 'camp') return strings.goals.camp
+    if (goal.kind === 'founded') return strings.goals.founded
     if (goal.kind === 'milestone') return strings.goals.name[goal.id]
     return props.age >= 2 ? strings.goals.age[2] : strings.goals.age[1]
   }
@@ -34,7 +35,8 @@ export function GoalBar(props: GoalBarProps) {
   /** 进度读数，如 "12 / 16"：没有进度、目标不超过 1 时不显示 */
   const progressText = (): string | null => {
     const goal = props.goal
-    const progress = goal.kind === 'camp' ? null : goal.progress
+    if (goal.kind === 'camp' || goal.kind === 'founded') return null
+    const progress = goal.progress
     return progress === null || progress.target <= 1
       ? null
       : `${progress.current} / ${progress.target}`

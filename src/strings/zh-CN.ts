@@ -107,13 +107,17 @@ export const zhCN = {
     upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
       `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food}`,
     upgradeLumber: '升级为林场',
+    /** 大营建镇的按钮 */
+    upgradeGreat: '建镇',
     /** 升级按钮下方的缺项提示 */
     upgradeNeed: {
       'not-finished': '营地还没建好',
       lumberNotFinished: '伐木场还没建好',
+      greatNotFinished: '大营还没建好',
       experience: (exp: number) => `需要 ${exp} EXP`,
       'no-annex': '营地旁边要有一个空格',
       lumberNoAnnex: '伐木场旁边要有一个空格',
+      greatNoAnnex: '大营旁边要有一个空格',
       resource: (amount: number, name: string) => `需要 ${amount} ${name}`,
     },
     /** 不能落地的原因 */
@@ -188,8 +192,9 @@ export const zhCN = {
   /** 人口栏最左的经验段 */
   experience: {
     label: '经验',
-    /** AGE II 的条旁标签 */
+    /** 条旁的纪元标签 */
     age2: 'AGE II',
+    age3: 'AGE III',
     /** tooltip 读数，如 "20 / 40 · 上限 100" */
     hint: (value: string, cap: string, max: string) => `${value} / ${cap} · 上限 ${max}`,
     aria: (value: string, cap: string, max: string) => `经验 ${value} / ${cap}，上限 ${max}`,
@@ -288,8 +293,10 @@ export const zhCN = {
     /** 本纪元的里程碑都达成后的收尾句 */
     age: {
       1: '经验攒满就能升级营地',
-      2: '经验攒满就能立镇',
+      2: '经验攒满就能建镇',
     },
+    /** 建镇之后目标条改显示镇志 */
+    founded: '镇志',
     /** 十八条目标名 */
     name: {
       'lumber-camp': '建一座伐木场',
@@ -317,6 +324,28 @@ export const zhCN = {
     /** 里程碑达成的 toast */
     toast: (name: string, delta: number) =>
       `目标达成：${name} · 经验 ${signedDelta(delta)}`,
+  },
+
+  /** 建镇总结弹框 */
+  report: {
+    title: '建镇了',
+    subtitle: (name: string) => `${name} 建镇了`,
+    /** 日期与第几天 */
+    founded: (date: string, days: number) => `${date} · 第 ${days} 天`,
+    population: '人口',
+    populationValue: (people: number) => `${people} 人`,
+    buildings: '建筑',
+    buildingCount: (name: string, count: number) => `${name} × ${count}`,
+    milestones: '里程碑',
+    trade: '贸易总额',
+    tradeValue: (coins: string) => `${coins} 金币`,
+    festivals: '节庆',
+    festivalsValue: (count: number) => `${count} 场`,
+    departures: '离乡',
+    departuresValue: (count: number) => `${count} 人`,
+    continue: '继续',
+    imageAlt: '建镇纪念图',
+    placeholder: '建镇纪念图',
   },
 
   /** 目标条展开的镇志面板 */

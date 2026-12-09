@@ -25,12 +25,14 @@ import type { TechState } from '@src/game/world/schema'
 
 /**
  * 当前纪元的经验上限：AGE I 是总最大值；AGE II 从 `EXPERIENCE_AGE2_MAX` 起，
- * 每解锁一项（`age2Unlocks`）抬 `EXPERIENCE_UNLOCK_CAP`，封在总最大值。
+ * 每解锁一项（`age2Unlocks`）抬 `EXPERIENCE_UNLOCK_CAP`，封在总最大值；
+ * AGE III 起平推总最大值，不再看解锁项。
  * 这是上限的唯一来源：上限不入档，由世界状态派生，规则与 UI 都跟着走。
  * 新纪元的规则在这里加分支；没写到分支的纪元按 AGE II 的算法算。
  */
 export function experienceCapOf(age: number, unlocks: number): number {
   if (age < 2) return EXPERIENCE_MAX
+  if (age >= 3) return EXPERIENCE_MAX
   return Math.min(EXPERIENCE_AGE2_MAX + unlocks * EXPERIENCE_UNLOCK_CAP, EXPERIENCE_MAX)
 }
 

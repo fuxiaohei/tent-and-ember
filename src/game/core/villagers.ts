@@ -138,14 +138,15 @@ export const VILLAGER_DOOR_RADIUS = 0.7
 
 /**
  * 住址门口：门朝 +z，叠上建筑本体的朝向。人从这里出门 / 回家，不穿帐篷壁。
- * 双格建筑（大营）的模型按主 → 附方位摆，门口跟着同一方位。
+ * 多格建筑的模型按主 → 第一附格方位摆，门口跟着同一方位。
  */
 export function homeDoor(
   home: TileCoord,
   building: BuildingId,
-  annex?: TileCoord,
+  annexes?: readonly TileCoord[],
 ): { readonly x: number; readonly z: number } {
   const center = tileCenter(home.col, home.row)
+  const annex = annexes?.[0]
   const yaw = annex === undefined ? facingYaw(facingAt(home, building)) : annexYawAt(home, annex)
   return {
     x: center.x + Math.sin(yaw) * VILLAGER_DOOR_RADIUS,

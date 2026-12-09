@@ -116,7 +116,7 @@ export function caravanRestTileOf(
   seed: number,
   year: number,
   taken: readonly TileCoord[] = [],
-  sites: readonly { readonly coord: TileCoord; readonly annex?: TileCoord }[] = [],
+  sites: readonly { readonly coord: TileCoord; readonly annexes?: readonly TileCoord[] }[] = [],
 ): TileCoord | null {
   /** 距离恰为 distance 的一圈格子（BFS 第 N 层），按行 / 列序排 */
   const ring = (distance: number): TileCoord[] => {

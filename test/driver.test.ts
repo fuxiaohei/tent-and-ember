@@ -13,13 +13,23 @@ import {
   type SelectionView,
 } from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'
-import { advanceTo, freeSpot, placeCamp, placePlantation, placeResidence } from './world/harness'
+import {
+  advanceTo,
+  freeSpot,
+  openCamp,
+  placeCamp,
+  placePlantation,
+  placeResidence,
+} from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   EXPERIENCE_AGE2_MAX,
+  EXPERIENCE_MAX,
   EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UNLOCK_GAIN,
+  GREAT_CAMP_UPGRADE_COST,
 } from '@src/game/core/balance'
+import { totalGameSecondsOf } from '@src/game/core/construction'
 import {
   BASIC_RESOURCE_KINDS,
   EMPTY_RESOURCES,
@@ -37,7 +47,58 @@ function makeDriver(startSeconds = 0) {
   return { driver, events }
 }
 
+/** 大营已建成、经验满格、资源正好够立镇：验 `town-founded` 那一拍 */
+function greatCampReady(): ReturnType<ReturnType<typeof createGameWorld>['save']> {
+  const base = createGameWorld({
+    frame: GRID_FRAME,
+    startSeconds: 3000,
+    resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 400 },
+  })
+  placeCamp(base, openCamp(base.view()))
+  const beforeUpgrade = base.save()
+  const world = createGameWorld({
+    frame: GRID_FRAME,
+    save: {
+      ...beforeUpgrade,
+      experience: { ...beforeUpgrade.experience!, value: EXPERIENCE_MAX },
+    },
+  })
+  world.input.upgradeCamp = true
+  world.tick()
+  advanceTo(world, world.view().seconds + totalGameSecondsOf('grand-camp'))
+  const save = world.save()
+  return {
+    ...save,
+    experience: { ...save.experience!, value: EXPERIENCE_MAX },
+    // 结算对齐此刻、先记木材里程碑：这一拍不因送经验把 100 夹回 AGE II 上限
+    consumption: { ...save.consumption, lastMealAt: save.seconds },
+    chronicle: {
+      ...save.chronicle!,
+      milestones: [...(save.chronicle?.milestones ?? []), { id: 'wood-stock', at: 0 }],
+    },
+    storage: { ...save.storage, camp: { ...EMPTY_RESOURCES, ...GREAT_CAMP_UPGRADE_COST } },
+  }
+}
+
 describe('游戏驱动层', () => {
+  it('立镇那一拍只发一条 town-founded，后续帧与读档都不再补发', () => {
+    const { driver, events } = makeDriver()
+    driver.loadGame(greatCampReady())
+    driver.upgradeGreatCamp()
+    driver.step(0)
+    const foundedEvents = (): GameEvent[] => events.filter((event) => event.type === 'town-founded')
+    expect(foundedEvents()).toEqual([
+      { type: 'town-founded', at: driver.view().founded!.at },
+    ])
+    driver.step(0)
+    expect(foundedEvents()).toHaveLength(1)
+
+    const reloaded = makeDriver()
+    reloaded.driver.loadGame(driver.saveGame())
+    reloaded.driver.step(0)
+    expect(reloaded.events.filter((event) => event.type === 'town-founded')).toEqual([])
+  })
+
   it('倍率与暂停只改宿主输入，step 后从快照读回；继续回到暂停前倍率', () => {
     const { driver } = makeDriver()
 
@@ -172,10 +233,12 @@ describe('游戏驱动层', () => {
         milestones: [],
         deliveries: 0,
         trades: 0,
+        tradeValue: 0,
         incidentAt: null,
         festivals: 0,
         petitions: 0,
         orders: 0,
+        foundedAt: null,
         events: [],
         departures: 0,
       },
@@ -272,6 +335,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: 'experience',
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [pausedSite],
       caravanPost: null,
@@ -325,6 +389,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [site(camp, 'base-camp'), site(first, 'warehouse'), site(second, 'warehouse')],
       caravanPost: null,
@@ -353,6 +418,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [],
       caravanPost: post,
@@ -380,6 +446,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [],
       caravanPost: null,
@@ -452,6 +519,7 @@ describe('游戏驱动层', () => {
       props,
       fish: new Map(),
       campUpgrade: 'experience',
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [site],
       caravanPost: null,
@@ -565,6 +633,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: 'experience',
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [site('base-camp', camp), site('warehouse', store)],
       caravanPost: null,
@@ -660,6 +729,7 @@ describe('游戏驱动层', () => {
       props: { trees: [], rocks: [] },
       fish: new Map(),
       campUpgrade: null,
+      greatCampUpgrade: null,
       experience: experienceViewOf(initialExperience(0), 0),
       sites: [site],
       caravanPost: null,
