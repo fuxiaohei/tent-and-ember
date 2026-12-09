@@ -105,6 +105,8 @@ type Scene struct {
 	viewYaw              float64                   // 相机方位角：砍树时站树的哪一侧（TS setViewYaw）
 	cartPaths            map[string][]sim.HexPoint // 推车路线缓存（路网 / 坐标变了才重算）
 	caravanRun           *caravanLayer             // 商队运行态（P4.5-3c：四段队形 / 逐帧摆位摆姿）
+	weatherRun           *weatherLayer             // P4.6 天气：云影 + 降水
+	weatherGPUClouds     *cloudShadowRun           // 已上传到 GPU 的那套云（换了就重建缓冲）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -124,6 +126,8 @@ type Scene struct {
 	season    sim.SeasonKind      // 4.6 昼夜色调等；换季已接（fade）
 	weather   sim.Weather         // 4.6 云影 / 雨雪
 	timeTotal float64             // 4.6 昼夜色调
+	shownTime float64             // 上次上色的时刻（变了才重算色调）
+	dayTint   [3]float64          // 昼夜色调（线性；吃色调的 shader 片元乘它）
 	props     *sim.MapProps       // 4.3 树石批次
 	tiles     *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
 	sites     []game.SiteOnIsland // 4.4 建筑三态
@@ -143,7 +147,7 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, firstSync: true}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
 	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
@@ -418,6 +422,7 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	forward := [3]float32{float32(dir[0]), float32(dir[1]), float32(dir[2])}
 	s.renderer.setLineView(s.dev, s.lineColors, forward, float32(0.5/(pixelsPerUnit*view.Zoom)))
 	phaseLog("draw-pre")
+	s.applyTime() // 昼夜色调（P4.6）：时刻变了才重算
 	err := s.renderer.draw(frame, s.camera(), animState{
 		time:        s.sceneTime,
 		seasonBlend: s.fade.blend,
@@ -425,6 +430,7 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		lakeSeed:    float64(s.seed) * 0.013,
 		pairFrom:    s.fade.pairFrom,
 		pairTo:      s.fade.pairTo,
+		dayTint:     s.dayTint,
 		nightness:   s.nightness,
 		flameTint:   s.flameTint,
 	})
@@ -739,6 +745,17 @@ func (s *Scene) SetWeather(weather sim.Weather) {
 		return
 	}
 	s.weather = weather
+	if s.opts.Grid == nil {
+		return
+	}
+	if s.weatherRun == nil {
+		s.weatherRun = newWeatherLayer(s.opts.Grid.Frame, s.tiles, s.opts.Grid.Cells, s.opts.Grid.Seed)
+	}
+	// 重掷的种子取地图种子 + 重掷次数（TS 用随机数；Go 这边保持可回放）
+	s.weatherRun.setWeather(string(weather), s.opts.Grid.Seed+uint32(s.weatherRun.reseed))
+	if s.weatherRun.shards != nil && s.weatherRun.weather != "sunny" {
+		s.weatherRun.reseed++
+	}
 }
 
 // SetTime 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色。P4.6 实现，先收状态。
@@ -747,6 +764,19 @@ func (s *Scene) SetTime(totalGameSeconds float64) {
 		return
 	}
 	s.timeTotal = totalGameSeconds
+}
+
+// applyTime 把当前时刻的昼夜色调落到 uniform（TS applyTime）：
+// 色调乘在吃色调的材质片元上、夜色管清屏色与火焰色。同一时刻不重算。
+func (s *Scene) applyTime() {
+	if s.timeTotal == s.shownTime {
+		return
+	}
+	s.shownTime = s.timeTotal
+	moment := sim.DayPhaseAt(s.timeTotal)
+	s.dayTint = linearTint(dayTintAt(moment.Phase, moment.Progress))
+	s.nightness = nightnessAt(moment.Phase, moment.Progress)
+	s.flameTint = lerp3(dayFlameColor, fireFlameTint, s.nightness) // 火焰白天纯白、夜里暖黄
 }
 
 // SetProps 同步树与石头：树被砍掉后引用会变，重画整片林子。P4.3 实现，先收状态。
@@ -1019,6 +1049,13 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
 	}
 	s.stepSmokes(realSeconds) // 烟的浓淡爬档（停 / 放按现实秒，4× 不加速）
+	if s.weatherRun != nil {
+		if s.weatherRun.shards != nil {
+			s.weatherRun.shards.advance(scaledSeconds, realSeconds)
+		}
+		s.weatherRun.rain.advance(scaledSeconds, realSeconds)
+		s.weatherRun.snow.advance(scaledSeconds, realSeconds)
+	}
 }
 
 // AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。
@@ -1041,4 +1078,55 @@ func (s *Scene) ResetView() {
 // Dispose 释放场景资源（TS dispose）。
 func (s *Scene) Dispose() {
 	s.disposed = true
+}
+
+// syncWeather 天气的逐帧同步（P4.6）：云影换套 / 降水缓冲重建时上传，
+// 每帧写云 uniform（漂移 / 淡入淡出）与降水段顶点（下落）。
+func (s *Scene) syncWeather() {
+	l := s.weatherRun
+	if l == nil {
+		return
+	}
+	// 云影重掷（sunny → 其它）时重建天气缓冲；降水几何固定只建一次
+	if l.shards != s.weatherGPUClouds {
+		s.weatherGPUClouds = l.shards
+		var field *shadowField
+		if l.shards != nil {
+			field = &l.shards.field
+		}
+		rainVerts := buildRainGeometry(l.rain.positions, [3]float64{l.rain.streakX, l.rain.streakY, l.rain.streakZ})
+		snowVerts := buildRainGeometry(l.snow.positions, [3]float64{l.snow.streakX, l.snow.streakY, l.snow.streakZ})
+		if err := s.renderer.uploadWeather(s.dev, l.mask, field, rainVerts, snowVerts,
+			l.rain.params.color, l.snow.params.color,
+			l.rain.params.opacity, l.snow.params.opacity); err != nil {
+			log.Printf("tiny-town/render: 天气批次上传失败：%v", err)
+			return
+		}
+	}
+	if l.shards != nil && l.shards.visible {
+		drift := l.shards.elapsed * l.shards.field.speed
+		s.renderer.writeCloudU(s.dev,
+			l.shards.field.dirX*drift, l.shards.field.dirZ*drift,
+			math.Sqrt(l.shards.coverage), smoothstep01(l.shards.progress), l.mask)
+	}
+	// 降水：两场各写各的段（正在画或淡出中）
+	verts := make([]float32, 0, len(l.rain.positions)+len(l.snow.positions))
+	if l.rain.visible {
+		verts = append(verts, l.rain.positions...)
+	} else {
+		verts = append(verts, make([]float32, len(l.rain.positions))...)
+	}
+	if l.snow.visible {
+		verts = append(verts, l.snow.positions...)
+	} else {
+		verts = append(verts, make([]float32, len(l.snow.positions))...)
+	}
+	s.renderer.writeRain(s.dev, verts)
+	view := s.rig.view()
+	dir := orbitDirection(view.Elevation, view.Azimuth)
+	half := 0.5 / (pixelsPerUnit * view.Zoom)
+	s.renderer.writePrecipU(s.dev, s.renderer.props.rainU, l.rain.params.color,
+		l.rain.params.opacity*smoothstep01(l.rain.progress), dir[0], dir[1], dir[2], half)
+	s.renderer.writePrecipU(s.dev, s.renderer.props.snowU, l.snow.params.color,
+		l.snow.params.opacity*smoothstep01(l.snow.progress), dir[0], dir[1], dir[2], half)
 }

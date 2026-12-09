@@ -24,8 +24,8 @@ import (
 
 const (
 	// animSize 是 group(1) uniform 的字节数：time / season_blend / lake_frozen / lake_seed
-	// + pair_from(3+pad) + pair_to(3+pad)（shaders.go 的 Anim）。
-	animSize = 48
+	// + pair_from(3+pad) + pair_to(3+pad) + day_tint(3+pad)（shaders.go 的 Anim）。
+	animSize = 64
 	// drawSize 是 group(2) per-draw uniform 的字节数：model mat4 + tint vec4（地面 / 湖面）。
 	drawSize = 80
 	// lineUSize 是线的 group(2) uniform 字节数：tint vec4 + forward vec3 + half_width。
@@ -57,6 +57,7 @@ type animState struct {
 	lakeSeed    float64 // seed * 0.013（CPU 按 TS 同式算好，见 shaders.go）
 	pairFrom    [3]float64
 	pairTo      [3]float64
+	dayTint     [3]float64 // 昼夜色调（线性；P4.6：吃色调的材质片元乘它）
 	// 夜色 0~1 与昼夜火焰色（P4.6 接线；缺省白天纯白）：写 fireDrawU。
 	nightness float64
 	flameTint [3]float64
@@ -84,6 +85,7 @@ type sceneRenderer struct {
 	ghostPipeline                            *gpu.Pipeline
 	villagerPipeline, villagerShadowPipeline *gpu.Pipeline
 	donkeyPipeline, donkeyShadowPipeline     *gpu.Pipeline
+	cloudPipeline, rainPipeline              *gpu.Pipeline
 	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
 	shakePipeline, smokePipeline *gpu.Pipeline
 
@@ -91,6 +93,9 @@ type sceneRenderer struct {
 	animGroup *gpu.BindGroup
 	// drawLayout 是 group(2) 的布局（draw 组 / 影的 tint 组共用）。
 	drawLayout *gpu.BindGroupLayout
+	// 天气两组（P4.6）：云影（uniform + 遮罩贴图 + 采样器）与降水（lineU）。
+	cloudBindLayout *gpu.BindGroupLayout
+	lineBindLayout  *gpu.BindGroupLayout
 	// draw 组：地面 / 湖面 / 石 / 路 / 树 / 影共用「单位变换 + 白 tint」；两组线各有 LineU。
 	whiteDrawBuf                      *gpu.Buffer
 	whiteDrawGroup                    *gpu.BindGroup
@@ -161,6 +166,7 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	layouts := []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: drawLayout}
 	lineLayouts := []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: lineLayout}
 	r.cx, r.drawLayout = cx, drawLayout
+	r.lineBindLayout = lineLayout
 
 	newUniform := func(label string, size uint64, data []byte) (*gpu.Buffer, error) {
 		return dev.CreateBuffer(cx, gpu.BufferDesc{
@@ -328,36 +334,36 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 			Retained: true,
 		})
 	}
-	if r.groundPipeline, err = build("ground", shaderWithEncode(groundWGSL, encode),
+	if r.groundPipeline, err = build("ground", shaderWithDayEncode(groundWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, colorBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
-	if r.lakePipeline, err = build("lake", shaderWithEncode(lakeWGSL, encode),
+	if r.lakePipeline, err = build("lake", shaderWithDayEncode(lakeWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, lakeAttrBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
 	// 线：屏幕恒定 1px 的面带，不写深度（TS LineBasicMaterial depthWrite 关掉，不与地面抢深度）
-	if r.linePipeline, err = build("line", shaderWithEncode(lineWGSL, encode),
+	if r.linePipeline, err = build("line", shaderWithDayEncode(lineWGSL, encode),
 		[]gpu.VertexBufferLayout{lineAttrBuffer}, lineLayouts, false, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
 	// 树：风摆 + 换季色；石 / 路复用地面管线（静态颜色对 now == next）
-	if r.treePipeline, err = build("tree", shaderWithEncode(treeWGSL, encode),
+	if r.treePipeline, err = build("tree", shaderWithDayEncode(treeWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, swayAttrBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
 	// 贴地影：alpha 混合、不写深度（被树石挡住的部分靠深度测试裁）
-	if r.shadowPipeline, err = build("shadow", shaderWithEncode(shadowWGSL, encode),
+	if r.shadowPipeline, err = build("shadow", shaderWithDayEncode(shadowWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// P4.4-2：门帘 / 旗吃风（swayWGSL 两档风常量，不透明双面）、火苗 / 光池 / 门光
 	// （透明不写深度；光池与门光加色混合，夜色与火焰色走 fireDrawU）。
-	if r.bodyPipeline, err = build("body", shaderWithEncode(swayWGSL(canvasWind), encode),
+	if r.bodyPipeline, err = build("body", shaderWithDayEncode(swayWGSL(canvasWind), encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
-	if r.flagPipeline, err = build("flag", shaderWithEncode(swayWGSL(flagWind), encode),
+	if r.flagPipeline, err = build("flag", shaderWithDayEncode(swayWGSL(flagWind), encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
@@ -377,32 +383,83 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
-	if r.shakePipeline, err = build("shake", shaderWithEncode(shakeWGSL, encode),
+	if r.shakePipeline, err = build("shake", shaderWithDayEncode(shakeWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer, shakeCenterBuffer, shakePhaseBuffer},
 		layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
-	if r.smokePipeline, err = build("smoke", shaderWithEncode(smokeWGSL, encode),
+	if r.smokePipeline, err = build("smoke", shaderWithDayEncode(smokeWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, smokeTBuffer},
 		layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// P4.5-2 村民：刚性蒙皮本体（不透明）+ 贴地影（alpha 不写深度）
-	if r.villagerPipeline, err = build("villager", shaderWithEncode(villagerWGSL, encode),
+	if r.villagerPipeline, err = build("villager", shaderWithDayEncode(villagerWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
-	if r.villagerShadowPipeline, err = build("villager.shadow", shaderWithEncode(villagerShadowWGSL, encode),
+	if r.villagerShadowPipeline, err = build("villager.shadow", shaderWithDayEncode(villagerShadowWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// P4.5-3c 驮驴：15 槽变体（0 纯根 + 14 骨）
-	if r.donkeyPipeline, err = build("donkey", shaderWithEncode(donkeyWGSL, encode),
+	if r.donkeyPipeline, err = build("donkey", shaderWithDayEncode(donkeyWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
-	if r.donkeyShadowPipeline, err = build("donkey.shadow", shaderWithEncode(donkeyShadowWGSL, encode),
+	if r.donkeyShadowPipeline, err = build("donkey.shadow", shaderWithDayEncode(donkeyShadowWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	// P4.6 天气：云影（关深度测试压在所有几何之上）+ 降水（alpha 淡入淡出）
+	cloudMetaLayout := gpu.VertexBufferLayout{
+		Stride: 12,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32x3, Offset: 0, Location: 1},
+		},
+	}
+	cloudLobeLayout := gpu.VertexBufferLayout{
+		Stride: 24,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32x3, Offset: 0, Location: 2},
+			{Format: gpu.VertexFloat32x3, Offset: 12, Location: 3},
+		},
+	}
+	cloudLayout, err := dev.CreateBindGroupLayoutDesc(r.cx, gpu.BindGroupLayoutDesc{
+		Label: "tiny-town.render.cloud.layout",
+		Entries: []gpu.BindGroupLayoutEntry{
+			{Binding: 0, Visibility: gpu.StageVertex | gpu.StageFragment, Type: gpu.BindingUniform},
+			{Binding: 1, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
+			{Binding: 2, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	r.cloudBindLayout = cloudLayout
+	cloudModule, err := gpu.CompileWGSL(shaderWithEncode(cloudWGSL, encode))
+	if err != nil {
+		return nil, fmt.Errorf("cloud shader: %w", err)
+	}
+	r.cloudPipeline, err = dev.CreatePipeline(r.cx, gpu.PipelineDesc{
+		Label:         "tiny-town.render.cloud",
+		Vertex:        gpu.ShaderStage{Module: cloudModule, EntryPoint: "vs_main"},
+		Fragment:      gpu.ShaderStage{Module: cloudModule, EntryPoint: "fs_main"},
+		Layouts:       []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: cloudLayout},
+		VertexBuffers: []gpu.VertexBufferLayout{posBuffer, cloudMetaLayout, cloudLobeLayout},
+		Primitive:     gpu.PrimitiveState{Topology: gpu.TopologyTriangleList, FrontFace: gpu.FrontCCW, CullMode: gpu.CullNone},
+		Targets:       []gpu.ColorTargetState{{Format: r.hdr.Format(), Blend: gpu.BlendAlpha()}},
+		SampleCount:   r.hdr.SampleCount(),
+		DepthStencil: &gpu.DepthStencilState{
+			Format: gpu.FormatDepth24Plus, DepthWrite: false, DepthCompare: gpu.CompareAlways,
+		},
+		Retained: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if r.rainPipeline, err = build("rain", shaderWithEncode(rainWGSL, encode),
+		[]gpu.VertexBufferLayout{lineAttrBuffer}, lineLayouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	r.ghosts = map[string]*ghostBuffers{}
@@ -497,6 +554,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	for channel := 0; channel < 3; channel++ {
 		putFloat32At(data[:], 16+channel*4, float32(anim.pairFrom[channel]))
 		putFloat32At(data[:], 32+channel*4, float32(anim.pairTo[channel]))
+		putFloat32At(data[:], 48+channel*4, float32(anim.dayTint[channel]))
 	}
 	dev.WriteBuffer(r.animBuf, 0, data[:])
 	// 火光 uniform：tint.rgb = 昼夜火焰色、tint.a = 夜色（光池 / 门光跟它）
@@ -521,7 +579,11 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		return err
 	}
 
+	// 清屏：白天透明露页面底色；夜里 NIGHT_SKY 盖到 nightness 不透明（TS setClearColor）
 	clear := core.RGBA(0x000000, 0)
+	if anim.nightness > 0 {
+		clear = core.RGBA(0x232b3d, float32(anim.nightness))
+	}
 	pass := frame.BeginRenderPass(r.hdr.RenderPassDesc(clear, 1))
 	pass.SetBindGroup(render3d.CameraGroup, r.cam.BindGroup())
 	pass.SetBindGroup(1, r.animGroup)
@@ -703,6 +765,11 @@ type propsGeometry struct {
 	donkeyColors  *colorPair
 	donkeyBone    []float32
 	donkeyRanges  []villagerRange
+	// —— P4.6 天气：云影（28 片一 draw）+ 降水（段顶点每帧重写）——
+	cloudPos, cloudMeta, cloudLobe []float32
+	cloudCount                     uint32
+	rainAttr                       []float32 // pos+dir+side 交错（lineStride 同款）
+	rainCount                      uint32
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -776,6 +843,16 @@ type propsBuffers struct {
 	caravanDraws                                   []villagerAnimDraw
 	donkeyPos, donkeyColors, donkeyBone            *gpu.Buffer
 	donkeyDraws                                    []villagerAnimDraw
+	cloudPos, cloudMeta, cloudLobe                 *gpu.Buffer
+	cloudU                                         *gpu.Buffer
+	cloudGroup                                     *gpu.BindGroup
+	maskTex                                        *gpu.Texture
+	maskSamp                                       *gpu.Sampler
+	cloudCount                                     uint32
+	rainAttr                                       *gpu.Buffer
+	rainU, snowU                                   *gpu.Buffer
+	rainGroup, snowGroup                           *gpu.BindGroup
+	rainCount, snowCount                           uint32
 	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
 	treeShadowU, rockShadowU                       *gpu.Buffer
 	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
@@ -1260,7 +1337,7 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(2, smoke.geo.smokeT, 0)
 		r.drawCounted(pass, smoke.geo.count, 0)
 	}
-	// 放置虚影压轴（TS renderOrder 2）：半透明预览，浮在一切之上
+	// 放置虚影（TS renderOrder 2）：半透明预览
 	if r.ghostVisible {
 		if ghost := r.ghosts[r.ghostBuilding]; ghost != nil {
 			pass.SetPipeline(r.ghostPipeline)
@@ -1270,6 +1347,8 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 			r.drawCounted(pass, ghost.count, 0)
 		}
 	}
+	// 天气压轴（TS renderOrder 10/20）：云影盖树顶（关深度测试）、降水在最上
+	r.drawWeather(pass, p)
 }
 
 // close 关掉整组缓冲（重建前调）。

@@ -32,6 +32,8 @@ struct Anim {
 	pad1: f32,
 	pair_to: vec3<f32>,
 	pad2: f32,
+	day_tint: vec3<f32>,
+	pad3: f32,
 }
 
 @group(1) @binding(0) var<uniform> anim: Anim;
@@ -668,6 +670,112 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 }
 `
 
+// cloudWGSL 是云影（P4.6，TS cloudShadows.ts 1:1）：28 片合一份几何、一个 draw。
+// 漂移与绕回在顶点里算（沿方向匀速 + 区域取模），轮廓柔边与毛边在片元里算
+// （径向正弦起伏 + 噪声毛边），图外的部分用地块遮罩裁掉；关深度测试压在所有几何之上。
+const cloudWGSL = render3d.CameraWGSL + animWGSL + perlinWGSL + `
+struct CloudU {
+	drift: vec2<f32>,
+	coverage: f32,
+	fade: f32,
+	rect_min: vec2<f32>,
+	rect_size: vec2<f32>,
+}
+
+@group(2) @binding(0) var<uniform> cloud_u: CloudU;
+@group(2) @binding(1) var mask_tex: texture_2d<f32>;
+@group(2) @binding(2) var mask_samp: sampler;
+
+struct CloudVIn {
+	@location(0) pos: vec3<f32>,   // 绕片心的局部偏移（y = SHADOW_Y）
+	@location(1) meta: vec3<f32>,  // 片心 x/z + 半径
+	@location(2) amp: vec3<f32>,
+	@location(3) phase: vec3<f32>,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) off: vec2<f32>,
+	@location(1) meta: vec3<f32>,
+	@location(2) amp: vec3<f32>,
+	@location(3) phase: vec3<f32>,
+	@location(4) world: vec2<f32>,
+}
+
+@vertex
+fn vs_main(in: CloudVIn) -> VOut {
+	var out: VOut;
+	// 漂移 + 绕回：沿方向匀速，出界从对面绕回（绕回发生在图外）
+	let center = in.meta.xy + cloud_u.drift;
+	let wrapped = cloud_u.rect_min + fract((center - cloud_u.rect_min) / cloud_u.rect_size) * cloud_u.rect_size;
+	let world = wrapped + in.pos.xz;
+	out.clip = camera.view_proj * vec4<f32>(world.x, in.pos.y, world.y, 1.0);
+	out.off = in.pos.xz;
+	out.meta = in.meta;
+	out.amp = in.amp;
+	out.phase = in.phase;
+	out.world = world;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	// 轮廓：径向正弦起伏 + 毛边，中心亮、边上透
+	let radius = length(in.off);
+	var angle = 0.0;
+	if radius > 1e-5 {
+		angle = atan2(in.off.x, in.off.y);
+	}
+	let lobe = in.amp.x * sin(angle * 2.0 + in.phase.x)
+		+ in.amp.y * sin(angle * 3.0 + in.phase.y)
+		+ in.amp.z * sin(angle * 5.0 + in.phase.z);
+	let edge = in.meta.z * max(1.0 + lobe, 0.45) * cloud_u.coverage
+		* (1.0 + mx_perlin_noise_float(vec3<f32>(in.world.x, 0.0, in.world.y) * 1.6) * 0.12);
+	let alpha = (1.0 - smoothstep(0.55, 1.0, radius / edge));
+	let mask = textureSample(mask_tex, mask_samp, (in.world - cloud_u.rect_min) / cloud_u.rect_size).r;
+	return vec4<f32>(vec3<f32>(0.247, 0.247, 0.275) * anim.day_tint, alpha * mask * 0.2 * cloud_u.fade);
+}
+`
+
+// rainWGSL 是降水（P4.6）：恒宽面带（软件光栅无 1px 线拓扑，沿网格线口径）
+// + alpha 淡入淡出；风向 / 粗细 / 颜色整场共用，逐帧只改顶点。
+const rainWGSL = render3d.CameraWGSL + animWGSL + `
+struct LineU {
+	tint: vec4<f32>,
+	forward: vec3<f32>,
+	half_width: f32,
+}
+
+@group(2) @binding(0) var<uniform> line_u: LineU;
+
+struct LineVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) dir: vec3<f32>,
+	@location(2) side: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+}
+
+@vertex
+fn vs_main(in: LineVIn) -> VOut {
+	var out: VOut;
+	let c = cross(in.dir, line_u.forward);
+	let perp = c / max(length(c), 1e-6);
+	let world = in.pos + perp * (in.side * line_u.half_width);
+	out.clip = camera.view_proj * vec4<f32>(world, 1.0);
+	out.color = line_u.tint.rgb;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	return vec4<f32>(__ENCODE__(in.color * anim.day_tint), line_u.tint.a);
+}
+`
+
 var encodeCall = regexp.MustCompile(`__ENCODE__\(([^)]*)\)`)
 
 // shaderWithEncode 把片元出口 `__ENCODE__(x)` 换成某一条路的编码表达式。
@@ -675,6 +783,15 @@ func shaderWithEncode(source, encode string) string {
 	return encodeCall.ReplaceAllStringFunc(source, func(call string) string {
 		return fmt.Sprintf(encode, encodeCall.FindStringSubmatch(call)[1])
 	})
+}
+
+// shaderWithDayEncode 吃昼夜色调的材质用这条：片元出口先乘 `anim.day_tint`（线性空间）再编码。
+// 火光（flame/pool/door）与放置虚影（ghost）不吃色调（火焰自己有 flameTint），仍走 shaderWithEncode。
+func shaderWithDayEncode(source, encode string) string {
+	tinted := encodeCall.ReplaceAllStringFunc(source, func(call string) string {
+		return fmt.Sprintf("__ENCODE__((%s) * anim.day_tint)", encodeCall.FindStringSubmatch(call)[1])
+	})
+	return shaderWithEncode(tinted, encode)
 }
 
 // figureDrawUWGSL 刚性蒙皮的逐 draw uniform（骨数可配：村民 12、驮驴 14）：
