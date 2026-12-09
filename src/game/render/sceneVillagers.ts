@@ -1583,9 +1583,14 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
       const outLength = Math.hypot(next.door.x - center.x, next.door.z - center.z) || 1
       const outX = (next.door.x - center.x) / outLength
       const outZ = (next.door.z - center.z) / outLength
-      while (guests.length > next.people.length) dropGuest(guests.pop()!)
-      while (guests.length < next.people.length) {
-        guests.push(spawnGuest(next.people[guests.length]!.seed, guests.length, points))
+      // 人数对齐只看还在场的：折返中的自会走完拆掉，不占新人的位
+      const staying = guests.filter((guest) => !guest.leaving)
+      for (const guest of staying.slice(next.people.length)) dropGuest(guest)
+      const dropped = new Set(staying.slice(next.people.length))
+      guests = guests.filter((guest) => !dropped.has(guest))
+      while (guests.filter((guest) => !guest.leaving).length < next.people.length) {
+        const index = guests.filter((guest) => !guest.leaving).length
+        guests.push(spawnGuest(next.people[index]!.seed, index, points))
       }
       for (const guest of guests) {
         if (guest.leaving) continue

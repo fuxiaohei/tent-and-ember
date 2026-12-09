@@ -677,6 +677,8 @@ export const en = {
     reject: 'Turn away',
     /** 到场 toast */
     arrived: (count: number) => `${count} visitors arrived at the gate`,
+    /** tileinfo 里的剩时提示 */
+    waiting: (hours: number) => `Waiting for an answer: ${hours}h left`,
     /** 收下一条 toast */
     joined: (name: string) => `${name} moved in`,
     /** 超时 toast */

@@ -416,3 +416,36 @@ describe('迁入', () => {
     })
   })
 })
+
+describe('迁入的答复时机', () => {
+  it('路上点的答复当没点；压着截止那拍点的答复算数（不被超时吞）', () => {
+    // 走到一半就点收下：当没点，人照常走到中心
+    const { save } = guestTown(START, 2)
+    const world = createGameWorld({ frame: GRID_FRAME, save })
+    advanceTo(world, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const arriveAt = world.save().arrivals!.arriveAt
+    world.input.guests = 'accept'
+    world.tick()
+    const midWay = world.view().guests
+    advanceTo(world, arriveAt + 60)
+    const arrived = world.view().guests
+    // 点答复的那一拍正好跨过截止：答复算数，不被超时吞掉
+    const lastCall = createGameWorld({ frame: GRID_FRAME, save: guestTown(START, 2).save })
+    advanceTo(lastCall, gameSecondsOf(1, 'spring', 2, 8) + 60)
+    const deadline = lastCall.save().arrivals!.arriveAt + GUEST_WAIT_GAME_SECONDS
+    lastCall.input.guests = 'accept'
+    advanceTo(lastCall, deadline + 30)
+    expect({
+      midWay: midWay?.phase ?? null,
+      arrived: arrived?.phase ?? null,
+      accepted: {
+        guests: lastCall.view().guests,
+        events: lastCall.view().chronicle.events.length,
+      },
+    }).toEqual({
+      midWay: 'walking',
+      arrived: 'waiting',
+      accepted: { guests: null, events: 2 },
+    })
+  })
+})

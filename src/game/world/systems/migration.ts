@@ -205,44 +205,47 @@ export const settleGuests = System(
     const arrivals = resources.arrivals.get()
     if (arrivals === null) return
     const now = resources.time.get().seconds
-    if (now >= arrivals.arriveAt + GUEST_WAIT_GAME_SECONDS) {
+    // 答复优先：到点的答复永远有效；路上的点当没点
+    if (decision !== undefined && now >= arrivals.arriveAt) {
       resources.arrivals.set(null)
+      if (decision === 'reject') return
+      // 都收下：空位多的住处先填（同分按 `(col, row)`），id 从现存最大 +1 起
+      const villagers = resources.villagers.get()
+      const homes = [...vacancyRowsOf(resources.sites.get(), villagers, now)].sort(
+        (a, b) => b.left - a.left || a.coord.col - b.coord.col || a.coord.row - b.coord.row,
+      )
+      let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+      const grown: Villager[] = []
+      let person = 0
+      for (const home of homes) {
+        for (let filled = 0; filled < home.left && person < arrivals.people.length; filled++) {
+          const guest = arrivals.people[person]!
+          person += 1
+          grown.push({
+            id: nextId++,
+            name: guest.name,
+            seed: guest.seed,
+            home: home.coord,
+            workplace: null,
+            mood: MOOD_BASE,
+          })
+        }
+        if (person >= arrivals.people.length) break
+      }
+      resources.villagers.set([...villagers, ...grown])
+      const chronicle = resources.chronicle.get()
+      resources.chronicle.set({
+        ...chronicle,
+        events: [
+          ...chronicle.events,
+          ...arrivals.people.map((person) => ({ type: 'arrival' as const, at: now, name: person.name })),
+        ],
+      })
       return
     }
-    if (decision === undefined || now < arrivals.arriveAt) return
-    resources.arrivals.set(null)
-    if (decision === 'reject') return
-    // 都收下：空位多的住处先填（同分按 `(col, row)`），id 从现存最大 +1 起
-    const villagers = resources.villagers.get()
-    const homes = [...vacancyRowsOf(resources.sites.get(), villagers, now)].sort(
-      (a, b) => b.left - a.left || a.coord.col - b.coord.col || a.coord.row - b.coord.row,
-    )
-    let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
-    const grown: Villager[] = []
-    let person = 0
-    for (const home of homes) {
-      for (let filled = 0; filled < home.left && person < arrivals.people.length; filled++) {
-        const guest = arrivals.people[person]!
-        person += 1
-        grown.push({
-          id: nextId++,
-          name: guest.name,
-          seed: guest.seed,
-          home: home.coord,
-          workplace: null,
-          mood: MOOD_BASE,
-        })
-      }
-      if (person >= arrivals.people.length) break
+    // 没答复等到超时：按请回走人
+    if (now >= arrivals.arriveAt + GUEST_WAIT_GAME_SECONDS) {
+      resources.arrivals.set(null)
     }
-    resources.villagers.set([...villagers, ...grown])
-    const chronicle = resources.chronicle.get()
-    resources.chronicle.set({
-      ...chronicle,
-      events: [
-        ...chronicle.events,
-        ...arrivals.people.map((person) => ({ type: 'arrival' as const, at: now, name: person.name })),
-      ],
-    })
   },
 )

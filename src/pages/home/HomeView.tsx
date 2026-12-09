@@ -286,8 +286,12 @@ export function HomeView(props: HomeViewProps) {
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
   /** 住处占位：Town 面板人口块与住处卡住户行共用 */
   const [homes, setHomes] = createSignal<readonly HomeOccupancy[]>([])
-  /** 门外的客人：等人答复时给中心的 tileinfo 列名单（走路进度不进信号） */
-  const [guests, setGuests] = createSignal<GuestView | null>(null)
+  /** 门外的客人：走到中心、等答复那会儿才亮卡片与小泡（走路进度不进信号） */
+  const [guests, setGuests] = createSignal<{
+    readonly people: GuestView['people']
+    readonly center: TileCoord
+    readonly note: string
+  } | null>(null)
   /** 仓储占位：Town 面板仓储块逐座读数 */
   const [stores, setStores] = createSignal<readonly StoreView[]>([])
   /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
@@ -715,12 +719,22 @@ export function HomeView(props: HomeViewProps) {
     if (!sameFields(pop, shownPop)) setPopulation(pop)
     if (!sameRows(view.homes, homes())) setHomes(view.homes)
     const shownGuests = guests()
-    const nextGuests = view.guests
+    const waiting = view.guests?.phase === 'waiting' ? view.guests : null
+    const nextGuests =
+      waiting === null
+        ? null
+        : {
+            people: waiting.people,
+            center: waiting.center,
+            note: strings.guests.waiting(
+              Math.max(1, Math.ceil((waiting.deadline - view.seconds) / 3600)),
+            ),
+          }
     if (
       (nextGuests === null) !== (shownGuests === null) ||
       (nextGuests !== null &&
         shownGuests !== null &&
-        (nextGuests.phase !== shownGuests.phase || !sameRows(nextGuests.people, shownGuests.people)))
+        (nextGuests.note !== shownGuests.note || !sameRows(nextGuests.people, shownGuests.people)))
     ) {
       setGuests(nextGuests)
     }
@@ -894,7 +908,7 @@ export function HomeView(props: HomeViewProps) {
       // 门外新人小泡：人在等答复期间挂在中心
       ...(() => {
         const waiting = view.guests
-        if (waiting === null) return []
+        if (waiting === null || waiting.phase !== 'waiting') return []
         const at = driver?.anchorOf(waiting.center)
         const was = wasByKey.get(keyOf(waiting.center))
         return [
@@ -1475,11 +1489,7 @@ export function HomeView(props: HomeViewProps) {
               resources={info().resources}
               residents={residents()}
               homeCapacity={homes().find((home) => sameCoord(home.coord, info().coord))?.capacity}
-              guests={
-                guests() !== null && sameCoord(guests()!.center, info().coord)
-                  ? guests()!.people
-                  : undefined
-              }
+              guests={guests() !== null && sameCoord(guests()!.center, info().coord) ? guests()! : undefined}
               onSettleGuests={(decision) => driver?.settleGuests(decision)}
               workers={workers()}
               onPickVillager={(id) => driver?.focusVillager(id)}

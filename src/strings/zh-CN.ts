@@ -504,6 +504,8 @@ export const zhCN = {
     reject: '都请回',
     /** 到场 toast：`门口来了 2 个人` */
     arrived: (count: number) => `门口来了 ${count} 个人`,
+    /** tileinfo 里的剩时提示：`等答复：还剩 9 小时` */
+    waiting: (hours: number) => `等答复：还剩 ${hours} 小时`,
     /** 收下一条 toast */
     joined: (name: string) => `${name} 来镇上了`,
     /** 超时 toast */

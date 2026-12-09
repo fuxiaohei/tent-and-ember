@@ -771,6 +771,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       vanishWalkOut = guestsVanish !== 'answer'
       guestsVanish = null
     }
+    // 答复没生效（还在路上点的）：回卷记账，免得后面消失时被当成收下
+    if (guestsNow !== 'none') guestsVanish = null
     guestsPhase = guestsNow
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {

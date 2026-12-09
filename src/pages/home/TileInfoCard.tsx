@@ -84,8 +84,12 @@ interface TileInfoProps {
   readonly residents: readonly Villager[]
   /** 这格是住处：可住人数（不是住处不带） */
   readonly homeCapacity?: number
-  /** 门外的客人：中心在等答复时列名单（不是中心不带） */
-  readonly guests?: readonly { readonly name: string; readonly trait: TraitId }[]
+  /** 门外的客人：中心在等答复时列名单与剩时（不是中心不带） */
+  readonly guests?: {
+    readonly people: readonly { readonly name: string; readonly trait: TraitId }[]
+    /** 「等答复：还剩 N 小时」那句 */
+    readonly note: string
+  }
   /** 答复门外的客人：都收下 / 都请回 */
   readonly onSettleGuests?: (decision: 'accept' | 'reject') => void
   /** 在这一格上工的人：名字可以点，选中那个人 */
@@ -556,10 +560,10 @@ export function TileInfoCard(props: TileInfoProps) {
           </Show>
         </div>
       </Show>
-      <Show when={props.guests !== undefined && props.guests.length > 0}>
+      <Show when={props.guests !== undefined && props.guests.people.length > 0}>
         <div class="home_tile-block">
           <span class="home_tile-key">{strings.guests.title}</span>
-          <For each={props.guests}>
+          <For each={props.guests!.people}>
             {(guest) => (
               <div class="home_tile-guest">
                 <span>{guest.name}</span>
@@ -567,6 +571,7 @@ export function TileInfoCard(props: TileInfoProps) {
               </div>
             )}
           </For>
+          <div class="home_tile-guest-note">{props.guests!.note}</div>
           <div class="home_tile-guest-btns">
             <button
               type="button"
