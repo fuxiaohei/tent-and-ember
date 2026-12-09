@@ -61,6 +61,8 @@ type villagerAssets struct {
 	donkeyBones  []villagerBone          // 驴骨架（14 骨，父骨先于子骨）
 	donkeyHalter assets.Halter           // 笼头挂点与啿草转角（牵绳对位用）
 	donkeys      map[int]*villagerFigure // 驴种子 → 整只驴
+	ropeRest     villagerPart            // 牵绳（歇脚垂落 / 走动绷直两份）
+	ropeWalk     villagerPart
 }
 
 // villagerToolGLB 一件手持工具的解包几何（假光照已烘在 COLOR_0 里）。
@@ -154,6 +156,16 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 		}
 		out.donkeys[seed] = figure
 	}
+	// 牵绳两份（歇脚 / 走动），静态件挂纯根跟整组走
+	ropeRest, ok := caravanPartFromGLB(glbs[kit.Caravan.Rest.Rope.File], kit.Caravan.Rest.Rope, "rope")
+	if !ok {
+		return nil, fmt.Errorf("商队牵绳缺 %s", kit.Caravan.Rest.Rope.File)
+	}
+	ropeWalk, ok := caravanPartFromGLB(glbs[kit.Caravan.Walk.Rope.File], kit.Caravan.Walk.Rope, "rope")
+	if !ok {
+		return nil, fmt.Errorf("商队牵绳缺 %s", kit.Caravan.Walk.Rope.File)
+	}
+	out.ropeRest, out.ropeWalk = ropeRest, ropeWalk
 	return out, nil
 }
 

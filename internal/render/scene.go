@@ -104,6 +104,7 @@ type Scene struct {
 	walkerClock          float64                   // 摆姿/走动时钟（场景秒，跟倍率暂停不走）
 	viewYaw              float64                   // 相机方位角：砍树时站树的哪一侧（TS setViewYaw）
 	cartPaths            map[string][]sim.HexPoint // 推车路线缓存（路网 / 坐标变了才重算）
+	caravanRun           *caravanLayer             // 商队运行态（P4.5-3c：四段队形 / 逐帧摆位摆姿）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -204,6 +205,7 @@ func (s *Scene) setVillagerAssets(v *villagerAssets) {
 	s.villagerAssets = v
 	setVillagerKit(v.kit) // 配方 / 色板查询共用一份
 	s.villagersDirty = true
+	s.syncCaravan() // 资产到了才能拼商队人 / 驴
 }
 
 // setBuildings 建筑三态几何装载完成（P4.4）：批次待重建。
@@ -385,6 +387,30 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		}
 		s.renderer.writeVillagerPoses(s.dev, poses, visible, shadowTint(buildingShadowHex, buildingShadowOpacity))
 	}
+	// 商队 / 驮驴骨矩阵每帧落（P4.5-3c）：人 12 槽、驴 15 槽，站位 = 组位姿 × 本地站位
+	if s.caravanRun != nil {
+		tintV := shadowTint(buildingShadowHex, buildingShadowOpacity)
+		if len(s.caravanRun.people) > 0 {
+			poses := make([][12][16]float32, len(s.caravanRun.people))
+			visible := make([]bool, len(s.caravanRun.people))
+			for i, person := range s.caravanRun.people {
+				x, z, yaw := s.caravanRun.worldSpot(person.spot)
+				poses[i] = figureBoneMatrices(person.figure, villagerPoseOf(person.action, s.walkerClock), [2]float64{x, z}, yaw)
+				visible[i] = true
+			}
+			s.renderer.writeCaravanPoses(s.dev, poses, visible, tintV)
+		}
+		if len(s.caravanRun.donkeys) > 0 {
+			poses := make([][15][16]float32, len(s.caravanRun.donkeys))
+			visible := make([]bool, len(s.caravanRun.donkeys))
+			for i, donkey := range s.caravanRun.donkeys {
+				x, z, yaw := s.caravanRun.worldSpot(donkey.spot)
+				poses[i] = donkeyBoneMatrices(donkey.figure, donkey.pose, [2]float64{x, z}, yaw)
+				visible[i] = true
+			}
+			s.renderer.writeDonkeyPoses(s.dev, poses, visible, tintV)
+		}
+	}
 	phaseLog("poses")
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
 	view := s.rig.view()
@@ -548,6 +574,22 @@ func (s *Scene) rebuildProps() {
 			}
 		} else {
 			geo.villagerPos, geo.villagerColors, geo.villagerBone, geo.villagerRanges = nil, nil, nil, nil
+		}
+		// 商队 / 驴批（P4.5-3c）：人 + 牵绳（12 骨）、驴（15 槽）；队形重挂才重建
+		if s.caravanRun != nil && s.villagerAssets != nil {
+			rope := s.villagerAssets.ropeRest
+			if s.caravanRun.shape == "walk" {
+				rope = s.villagerAssets.ropeWalk
+			}
+			cPos, cColors, cBone, cRanges := buildCaravanAnim(s.caravanRun.people, rope)
+			geo.caravanPos, geo.caravanBone, geo.caravanRanges = cPos, cBone, cRanges
+			geo.caravanColors = staticColorPair(cColors)
+			dPos, dColors, dBone, dRanges := buildDonkeyAnim(s.caravanRun.donkeys)
+			geo.donkeyPos, geo.donkeyBone, geo.donkeyRanges = dPos, dBone, dRanges
+			geo.donkeyColors = staticColorPair(dColors)
+		} else {
+			geo.caravanPos, geo.caravanColors, geo.caravanBone, geo.caravanRanges = nil, nil, nil, nil
+			geo.donkeyPos, geo.donkeyColors, geo.donkeyBone, geo.donkeyRanges = nil, nil, nil, nil
 		}
 		which |= secVillager
 	}
@@ -721,6 +763,7 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 	// （showcase.go；P5 删展示层时连这个钩子一起删）。
 	if showcaseOn && s.showcase == nil {
 		s.applyShowcase(buildShowcase(s))
+		s.syncCaravan() // 展示层带装饰商队（歇脚一格）
 	}
 }
 
@@ -755,6 +798,30 @@ func (s *Scene) SetCaravan(view *world.CaravanView) {
 		return
 	}
 	s.caravan = view
+	s.syncCaravan()
+}
+
+// syncCaravan 商队同步：世界行商优先，没有就摆 showcase 的装饰商队。
+// 队形重挂 / 首挂把商队节置脏重建（建流 CPU 便宜；位置逐帧走骨矩阵，不重建）。
+func (s *Scene) syncCaravan() {
+	if s.villagerAssets == nil {
+		return
+	}
+	effective := s.caravan
+	if effective == nil && s.showcase != nil {
+		effective = s.showcase.caravan
+	}
+	if effective == nil {
+		return
+	}
+	if s.caravanRun == nil {
+		s.caravanRun = newCaravanLayer(s.villagerAssets)
+	}
+	if s.caravanRun.applyCaravan(effective) {
+		s.villagersDirty = true // 在移动：形没变也置脏不亏（建流便宜）
+	} else if s.caravanRun.view != effective {
+		s.villagersDirty = true
+	}
 }
 
 // SetFields 同步莓果田：按格换茬，四茬各一份几何。P4.6 实现，先收状态。
@@ -944,6 +1011,9 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 		s.viewYaw = s.rig.azimuth // 砍树站树的哪一侧跟着镜头转（TS setViewYaw）
 		s.stepWalkers(scaledSeconds)
 		s.walkerClock += scaledSeconds
+		if s.caravanRun != nil {
+			s.caravanRun.step(s.walkerClock)
+		}
 	}
 	if s.fade != nil {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完

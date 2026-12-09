@@ -14,6 +14,7 @@ import (
 
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/sim/world"
 )
 
 // showcaseOn 是全要素展示的开关（true = 摆装饰件；P5 删除）。
@@ -28,6 +29,7 @@ type showcaseData struct {
 	villagers    []sim.Villager         // 装饰村民（家在展示区，绕家闲逛 / 干活）
 	villagerJobs map[uint32]showcaseJob // 种子 → 固定动作 + 家伙（干活人）
 	spotRings    []sim.HomeSpotRing     // 装饰人家门口的空位圈（闲人溜达用）
+	caravan      *world.CaravanView     // 装饰商队：一块空格上歇脚（2 人 3 驴 + 牵绳）
 }
 
 // showcaseJob 一个装饰村民的活计：固定动作（站桩做）+ 手里的家伙。
@@ -265,6 +267,40 @@ func buildShowcase(s *Scene) *showcaseData {
 			}
 		}
 		out.spotRings = append(out.spotRings, sim.HomeSpotRing{Home: home, Spots: spots})
+	}
+
+	// 装饰商队（P4.5-3c）：离广场几步外挑一块自己与六邻都干净的空格，歇脚队形摆上去
+	for _, cell := range order {
+		if occupied[cell] || !land[cell] || containsCoord(cluster, cell) {
+			continue
+		}
+		dist := cell.Col - plaza.Col
+		if dist < 0 {
+			dist = -dist
+		}
+		distRow := cell.Row - plaza.Row
+		if distRow < 0 {
+			distRow = -distRow
+		}
+		if dist+distRow < 3 {
+			continue
+		}
+		clean := true
+		for _, n := range sim.Neighbors(cell.Col, cell.Row) {
+			if occupied[n] || !land[n] || containsCoord(cluster, n) {
+				clean = false
+				break
+			}
+		}
+		if clean {
+			out.caravan = &world.CaravanView{
+				Stage:    "resting",
+				Target:   cell,
+				Route:    []sim.TileCoord{cell},
+				Progress: 1,
+			}
+			break
+		}
 	}
 
 	return out

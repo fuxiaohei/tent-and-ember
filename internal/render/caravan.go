@@ -19,11 +19,12 @@ func caravanMoving(stage sim.CaravanStage) bool {
 	return stage == "walking" || stage == "returning"
 }
 
-// caravanPerson 一个商队人的运行态：站位 + 动作时钟相位。
+// caravanPerson 一个商队人的运行态：拼装几何 + 站位 + 动作。
 type caravanPerson struct {
 	seed   int
 	spot   assets.Spot
 	action string // walk / idle
+	figure *villagerFigure
 }
 
 // caravanDonkey 一头商队驴的运行态。
@@ -118,15 +119,29 @@ func (c *caravanLayer) mount(view *world.CaravanView, shape string) {
 		state = c.assets.kit.Caravan.Walk
 	}
 	for _, one := range state.People {
-		c.people = append(c.people, &caravanPerson{seed: one.Seed, spot: one.Spot})
+		action := "idle"
+		if shape == "walk" {
+			action = "walk"
+		}
+		figure, err := c.assets.assemble(uint32(one.Seed))
+		if err != nil {
+			continue // 拼不出来的人不挂（assemble 已记日志）
+		}
+		c.people = append(c.people, &caravanPerson{
+			seed: one.Seed, spot: one.Spot, action: action, figure: figure,
+		})
 	}
 	for _, one := range state.Donkeys {
 		figure := c.assets.donkeys[one.Seed]
 		if figure == nil {
 			continue
 		}
+		action := "idle"
+		if shape == "walk" {
+			action = "walk"
+		}
 		c.donkeys = append(c.donkeys, &caravanDonkey{
-			seed: one.Seed, spot: one.Spot, grazing: one.Grazing, scale: 1,
+			seed: one.Seed, spot: one.Spot, action: action, grazing: one.Grazing, scale: 1,
 			figure: figure,
 		})
 	}
@@ -142,6 +157,14 @@ func (c *caravanLayer) place(view *world.CaravanView) {
 	}
 	pos, _ := sim.CaravanSpotOf(view.Route, 1, false)
 	c.x, c.z, c.yaw = pos.X, pos.Z, 0
+}
+
+// worldSpot 站位的整组世界坐标与朝向（组位姿 × 本地站位，TS 里 group×mount 两层）。
+func (c *caravanLayer) worldSpot(spot assets.Spot) (x, z, yaw float64) {
+	cos, sin := math.Cos(c.yaw), math.Sin(c.yaw)
+	x = c.x + spot.X*cos + spot.Z*sin
+	z = c.z - spot.X*sin + spot.Z*cos
+	return x, z, c.yaw + spot.Yaw
 }
 
 // step 每帧摆姿态：走路的步态 / 呼吸（TS step）。

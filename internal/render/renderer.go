@@ -83,6 +83,7 @@ type sceneRenderer struct {
 	// P4.4-3 放置虚影（ghostWGSL）：摆位走 draw uniform，几何按建筑缓存。
 	ghostPipeline                            *gpu.Pipeline
 	villagerPipeline, villagerShadowPipeline *gpu.Pipeline
+	donkeyPipeline, donkeyShadowPipeline     *gpu.Pipeline
 	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
 	shakePipeline, smokePipeline *gpu.Pipeline
 
@@ -395,6 +396,15 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
+	// P4.5-3c 驮驴：15 槽变体（0 纯根 + 14 骨）
+	if r.donkeyPipeline, err = build("donkey", shaderWithEncode(donkeyWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	if r.donkeyShadowPipeline, err = build("donkey.shadow", shaderWithEncode(donkeyShadowWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, boneBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
 	r.ghosts = map[string]*ghostBuffers{}
 
 	// —— 几何缓冲（换季只重写颜色那一个；空几何不建，draw 按计数跳过）——
@@ -572,15 +582,25 @@ func (r *sceneRenderer) writeColors(dev *gpu.Device, pair *colorPair, buf *gpu.B
 // bones[i] 是列主序 mat4x4（与 WGSL 一致），index 11 = 根（影 / 推车用）。
 // visible 控制逐人 draw 的显隐（在屋里 / 进屋的人画不出）。
 func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]float32, visible []bool, tint [4]float32) {
+	r.writeFigurePoses(dev, r.props.villagerDraws, bones, visible, tint)
+}
+
+// writeCaravanPoses 每帧落商队人的骨矩阵（12 mat4，与村民同管线）。
+func (r *sceneRenderer) writeCaravanPoses(dev *gpu.Device, bones [][12][16]float32, visible []bool, tint [4]float32) {
+	r.writeFigurePoses(dev, r.props.caravanDraws, bones, visible, tint)
+}
+
+// writeFigurePoses 12 槽刚性蒙皮批的逐帧骨矩阵落盘（村民 / 商队人共用）。
+func (r *sceneRenderer) writeFigurePoses(dev *gpu.Device, draws []villagerAnimDraw, bones [][12][16]float32, visible []bool, tint [4]float32) {
 	if r.props == nil {
 		return
 	}
 	var dst []byte
 	for i, matrices := range bones {
-		if i >= len(r.props.villagerDraws) {
+		if i >= len(draws) {
 			break
 		}
-		draw := &r.props.villagerDraws[i]
+		draw := &draws[i]
 		if i < len(visible) {
 			if visible[i] {
 				draw.bodyCount, draw.shadowCount = draw.bodyFull, draw.shadowFull
@@ -597,7 +617,38 @@ func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]floa
 		for _, value := range tint {
 			dst = putFloat32(dst, value)
 		}
-		dev.WriteBuffer(r.props.villagerDraws[i].uniform, 0, dst)
+		dev.WriteBuffer(draw.uniform, 0, dst)
+	}
+}
+
+// writeDonkeyPoses 每帧落各驴的骨矩阵（15 mat4：0 纯根 + 14 骨）与贴地影 tint。
+func (r *sceneRenderer) writeDonkeyPoses(dev *gpu.Device, bones [][15][16]float32, visible []bool, tint [4]float32) {
+	if r.props == nil {
+		return
+	}
+	var dst []byte
+	for i, matrices := range bones {
+		if i >= len(r.props.donkeyDraws) {
+			break
+		}
+		draw := &r.props.donkeyDraws[i]
+		if i < len(visible) {
+			if visible[i] {
+				draw.bodyCount, draw.shadowCount = draw.bodyFull, draw.shadowFull
+			} else {
+				draw.bodyCount, draw.shadowCount = 0, 0
+			}
+		}
+		dst = dst[:0]
+		for _, matrix := range matrices {
+			for _, value := range matrix {
+				dst = putFloat32(dst, value)
+			}
+		}
+		for _, value := range tint {
+			dst = putFloat32(dst, value)
+		}
+		dev.WriteBuffer(draw.uniform, 0, dst)
 	}
 }
 
@@ -643,6 +694,15 @@ type propsGeometry struct {
 	villagerBone       []float32 // 逐顶点骨号（0..10 骨 / 11 根）
 	villagerRanges     []villagerRange
 	villagerShadowTint [4]float32
+	// —— P4.5-3c 商队人（12 骨，走村民管线）+ 驮驴（15 槽独立批）——
+	caravanPos    []float32
+	caravanColors *colorPair
+	caravanBone   []float32
+	caravanRanges []villagerRange
+	donkeyPos     []float32
+	donkeyColors  *colorPair
+	donkeyBone    []float32
+	donkeyRanges  []villagerRange
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -712,6 +772,10 @@ type propsBuffers struct {
 	roadPos, roadColors                            *gpu.Buffer
 	villagerPos, villagerColors, villagerBone      *gpu.Buffer
 	villagerDraws                                  []villagerAnimDraw
+	caravanPos, caravanColors, caravanBone         *gpu.Buffer
+	caravanDraws                                   []villagerAnimDraw
+	donkeyPos, donkeyColors, donkeyBone            *gpu.Buffer
+	donkeyDraws                                    []villagerAnimDraw
 	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
 	treeShadowU, rockShadowU                       *gpu.Buffer
 	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
@@ -881,6 +945,15 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 				bodyFull: vr.bodyCount, shadowFull: vr.shadowCount,
 				uniform: uniform, group: group,
 			}
+		}
+		// —— 商队人（12 骨，走村民管线）+ 驮驴（15 槽）：同流程建流 + 逐人 uniform ——
+		if err := r.uploadFigureBatch(dev, "caravan", geo.caravanPos, geo.caravanColors, geo.caravanBone,
+			geo.caravanRanges, villagerUniformSize, &p.caravanPos, &p.caravanColors, &p.caravanBone, &p.caravanDraws); err != nil {
+			return err
+		}
+		if err := r.uploadFigureBatch(dev, "donkey", geo.donkeyPos, geo.donkeyColors, geo.donkeyBone,
+			geo.donkeyRanges, donkeyUniformSize, &p.donkeyPos, &p.donkeyColors, &p.donkeyBone, &p.donkeyDraws); err != nil {
+			return err
 		}
 	}
 	if which&secBody != 0 {
@@ -1064,6 +1137,44 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 			r.drawCounted(pass, v.shadowCount, v.shadowFirst)
 		}
 	}
+	// 商队人（12 骨，与村民同管线）
+	for _, v := range p.caravanDraws {
+		if v.bodyCount > 0 {
+			pass.SetPipeline(r.villagerPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.caravanPos, 0)
+			pass.SetVertexBuffer(1, p.caravanColors, 0)
+			pass.SetVertexBuffer(2, p.caravanBone, 0)
+			r.drawCounted(pass, v.bodyCount, v.bodyFirst)
+		}
+		if v.shadowCount > 0 {
+			pass.SetPipeline(r.villagerShadowPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.caravanPos, 0)
+			pass.SetVertexBuffer(1, p.caravanColors, 0)
+			pass.SetVertexBuffer(2, p.caravanBone, 0)
+			r.drawCounted(pass, v.shadowCount, v.shadowFirst)
+		}
+	}
+	// 驮驴（15 槽独立管线）
+	for _, v := range p.donkeyDraws {
+		if v.bodyCount > 0 {
+			pass.SetPipeline(r.donkeyPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.donkeyPos, 0)
+			pass.SetVertexBuffer(1, p.donkeyColors, 0)
+			pass.SetVertexBuffer(2, p.donkeyBone, 0)
+			r.drawCounted(pass, v.bodyCount, v.bodyFirst)
+		}
+		if v.shadowCount > 0 {
+			pass.SetPipeline(r.donkeyShadowPipeline)
+			pass.SetBindGroup(2, v.group)
+			pass.SetVertexBuffer(0, p.donkeyPos, 0)
+			pass.SetVertexBuffer(1, p.donkeyColors, 0)
+			pass.SetVertexBuffer(2, p.donkeyBone, 0)
+			r.drawCounted(pass, v.shadowCount, v.shadowFirst)
+		}
+	}
 	if p.bodyCount > 0 {
 		pass.SetPipeline(r.bodyPipeline)
 		pass.SetBindGroup(2, r.whiteDrawGroup)
@@ -1222,7 +1333,76 @@ func (p *propsBuffers) closeSection(which int) {
 			_ = v.uniform.Close()
 		}
 		p.villagerDraws = nil
+		for _, buf := range []*gpu.Buffer{p.caravanPos, p.caravanColors, p.caravanBone,
+			p.donkeyPos, p.donkeyColors, p.donkeyBone} {
+			if buf != nil {
+				_ = buf.Close()
+			}
+		}
+		p.caravanPos, p.caravanColors, p.caravanBone = nil, nil, nil
+		p.donkeyPos, p.donkeyColors, p.donkeyBone = nil, nil, nil
+		for _, v := range p.caravanDraws {
+			_ = v.uniform.Close()
+		}
+		for _, v := range p.donkeyDraws {
+			_ = v.uniform.Close()
+		}
+		p.caravanDraws, p.donkeyDraws = nil, nil
 	}
+}
+
+// uploadFigureBatch 一套刚性蒙皮批的上传：合并流三件 + 逐段 draw 与骨矩阵 uniform。
+// 商队人（12 槽 uniform）与驴（15 槽）共用这一个流程。
+func (r *sceneRenderer) uploadFigureBatch(dev *gpu.Device, label string,
+	pos []float32, colors *colorPair, bone []float32, ranges []villagerRange, uniformSize uint64,
+	posOut, colorsOut, boneOut **gpu.Buffer, drawsOut *[]villagerAnimDraw) error {
+	newBuf := func(name string, data []byte) (*gpu.Buffer, error) {
+		if len(data) == 0 {
+			return nil, nil
+		}
+		return dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: name, Size: uint64(len(data)), Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: data, Retained: true,
+		})
+	}
+	var err error
+	if *posOut, err = newBuf("tiny-town.render."+label+".pos", packFloats(pos)); err != nil {
+		return err
+	}
+	colorData := []float32(nil)
+	if colors != nil {
+		colorData = colors.now
+	}
+	if *colorsOut, err = newBuf("tiny-town.render."+label+".colors", packFloats(colorData)); err != nil {
+		return err
+	}
+	if *boneOut, err = newBuf("tiny-town.render."+label+".bone", packFloats(bone)); err != nil {
+		return err
+	}
+	*drawsOut = make([]villagerAnimDraw, len(ranges))
+	for i, vr := range ranges {
+		uniform, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: fmt.Sprintf("tiny-town.render.%s.%d.u", label, i), Size: uniformSize,
+			Usage: gpu.UsageUniform | gpu.UsageCopyDst, Data: make([]byte, uniformSize), Retained: true,
+		})
+		if err != nil {
+			return err
+		}
+		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+			Label:   fmt.Sprintf("tiny-town.render.%s.%d.u.group", label, i),
+			Layout:  r.drawLayout,
+			Entries: []gpu.BindGroupEntry{{Binding: 0, Buffer: uniform, Size: uniformSize}},
+		})
+		if err != nil {
+			return err
+		}
+		(*drawsOut)[i] = villagerAnimDraw{
+			bodyFirst: vr.bodyFirst, bodyCount: vr.bodyCount,
+			shadowFirst: vr.shadowFirst, shadowCount: vr.shadowCount,
+			bodyFull: vr.bodyCount, shadowFull: vr.shadowCount,
+			uniform: uniform, group: group,
+		}
+	}
+	return nil
 }
 
 // —— 顶点数据打包 ——

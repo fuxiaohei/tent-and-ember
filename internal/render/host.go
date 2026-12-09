@@ -124,17 +124,11 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 			files = append(files, stage.File)
 		}
 	}
-	// 村民套件（P4.5）：部件 / 影 / 工具 / 车全部逐个装载
-	for _, piece := range m.Villager.Pieces {
-		files = append(files, piece.File)
+	// 村民套件（P4.5）：部件 / 影 / 工具 / 车 / 驮驴 / 商队件全部逐个装载（走清单，别手列——
+	// 手工清单漏过驮驴件，构建失败把整个物件层都带没了）
+	for _, fileRef := range m.Villager.Files() {
+		files = append(files, fileRef.File)
 	}
-	for _, ref := range m.Villager.Shadows {
-		files = append(files, ref.File)
-	}
-	for _, item := range m.Villager.Tools.Items {
-		files = append(files, item.File)
-	}
-	files = append(files, m.Villager.Cart.File)
 
 	glbs := map[string]*assets.GLB{}
 	var load func(int)
