@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>四格解锁预览 · Tiny Town</title>
+    <style>
+      :root {
+        color: #2f3a33;
+        background: #eef1ea;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px 32px 48px; }
+      header { max-width: 1400px; margin: 0 auto 18px; }
+      h1 { margin: 0 0 6px; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+      .sub { margin: 0; color: #68746b; font-size: 15px; line-height: 1.55; }
+      .controls {
+        max-width: 1400px; margin: 0 auto 18px; display: flex; flex-wrap: wrap;
+        align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid #d7ded3;
+        border-radius: 12px; background: #f8faf5; color: #536057; font-size: 14px;
+      }
+      .controls label { display: inline-flex; align-items: center; gap: 6px; }
+      input {
+        font: inherit; font-size: 14px; color: #2f3a33; background: #fff;
+        border: 1px solid #c9d2c4; border-radius: 8px; padding: 7px 10px;
+      }
+      input[type='number'] { width: 150px; font-variant-numeric: tabular-nums; }
+      button {
+        font: inherit; font-size: 14px; color: #2f3a33; background: #fff; cursor: pointer;
+        border: 1px solid #c9d2c4; border-radius: 8px; padding: 7px 10px;
+      }
+      button:hover { border-color: #8fa184; background: #f4f8ef; }
+      .grid {
+        max-width: 1400px; margin: 0 auto; display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+      }
+      .card {
+        min-width: 0; border: 1px solid #d7ded3; border-radius: 14px;
+        background: #f8faf5; overflow: hidden;
+      }
+      .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 18px 0; }
+      .card-head h2 { margin: 0; font-size: 17px; font-weight: 650; }
+      .tag { color: #7c897f; font-size: 13px; }
+      .canvas { padding: 6px 14px 0; }
+      .canvas svg { display: block; width: 100%; height: auto; }
+      .legend { max-width: 1400px; margin: 16px auto 0; display: flex; flex-wrap: wrap; gap: 18px; color: #5d6a60; font-size: 13px; }
+      .legend span { display: inline-flex; align-items: center; gap: 7px; }
+      .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+      .note {
+        max-width: 1400px; margin: 18px auto 0; padding: 12px 14px; border-left: 3px solid #c8a76a;
+        background: #fbf7ec; color: #6b604d; font-size: 13px; line-height: 1.7; border-radius: 0 8px 8px 0;
+      }
+      @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } body { padding: 20px 16px 36px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>四格解锁预览</h1>
+      <p class="sub">
+        2×2 四块。当前是左上角那块，其余三块按顺时针或逆时针依次解锁。
+        每块的陆地轮廓用现有 <code>shapeMap</code> 跑连续 seed 画出来，只看样子，不铺资源。
+      </p>
+    </header>
+
+    <div class="controls">
+      <label for="seed">Seed</label>
+      <input id="seed" type="number" min="0" step="1" value="20261113" />
+      <button id="random" type="button">随机</button>
+      <label><input id="stitch" type="checkbox" checked /> 加边界补丁</label>
+      <label><input id="bounds" type="checkbox" checked /> 显示地块边界</label>
+      <span>四块 seed：+0 / +1 / +2 / +3</span>
+      <span id="summary"></span>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-head"><h2>顺时针解锁</h2><span class="tag">左上 → 右上 → 右下 → 左下</span></div>
+        <div class="canvas" id="cw"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>逆时针解锁</h2><span class="tag">左上 → 左下 → 右下 → 右上</span></div>
+        <div class="canvas" id="ccw"></div>
+      </section>
+    </div>
+
+    <div class="legend">
+      <span><i class="swatch" style="background:#dbe7c8;border:1px solid #7f9a67"></i>当前地图</span>
+      <span><i class="swatch" style="background:#eef1ea;border:1px dashed #8b978f"></i>待解锁地块</span>
+      <span><i class="swatch" style="background:#8aa37a"></i>陆地轮廓</span>
+      <span><i class="swatch" style="background:#f6c88a;border:1px solid #c2410c"></i>边界补丁</span>
+      <span><i class="swatch" style="background:#f97316"></i>解锁序号</span>
+    </div>
+
+    <p class="note">
+      补丁算法：当前块一格不动；每个后解锁的块，从自己的陆地穿过空地，接到已拥有块的陆地。
+      补丁可以跨过分区线，但只往空地里加，整片算新块的地（橙色）；取消勾选可以看没有补丁的四块原样。
+    </p>
+
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>

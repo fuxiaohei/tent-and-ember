@@ -1,0 +1,6 @@
+# 技术预览
+
+放不进正式页面、但需要留档的交互样例。只用于看形状和验证想法，不参与 `build` / `test`。
+
+- `expanded-map/`：2×2 地块购买与边界补丁。说明见 `docs/plan/0.4.0-1-expanded-map.md`。
+  本地：`npm run dev` → `/tech-preview/expanded-map/index.html?seed=20261113`

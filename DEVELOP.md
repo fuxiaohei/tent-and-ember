@@ -47,6 +47,7 @@ public/                      favicon、字体、启动页背景与建镇纪念�
 scripts/                     params 收集与导出
 test/                        按 src 分层；跨层守卫在根目录
 docs/params.json | params.md 自动生成的参数表；黄金值在 test/fixtures/golden.json
+tech-preview/                技术预览页（不参与构建 / 测试）
 ```
 
 ## 约定

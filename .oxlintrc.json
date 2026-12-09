@@ -13,5 +13,5 @@
     // 工厂返回对象的方法被解构时静态看不到 this 未使用
     "typescript/unbound-method": "off"
   },
-  "ignorePatterns": ["dist/**", "temp/**", "browser-screenshots/**", "docs/**"]
+  "ignorePatterns": ["dist/**", "temp/**", "browser-screenshots/**", "docs/**", "tech-preview/**"]
 }
