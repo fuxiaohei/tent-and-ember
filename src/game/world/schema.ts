@@ -252,10 +252,11 @@ export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')
 /** 居民：营地建成的那一刻 append 一批，之后只改工作地 */
 export const Villagers = Resource<readonly Villager[]>()('Game/Villagers')
 
-/** 世界唯一的时间轴：游戏总秒数 + 倍率 */
+/** 世界唯一的时间轴：游戏总秒数 + 倍率；`lastAt` 是上一拍的秒数（判「这一拍跨过了什么」用） */
 export interface WorldTime {
   readonly seconds: number
   readonly speed: GameSpeed
+  readonly lastAt: number
 }
 
 export const Time = Resource<WorldTime>()('Game/Time')

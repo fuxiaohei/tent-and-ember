@@ -13,7 +13,7 @@ import {
   type SelectionView,
 } from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'
-import { advanceTo, freeSpot, placeCamp, placePlantation } from './world/harness'
+import { advanceTo, freeSpot, placeCamp, placePlantation, placeResidence } from './world/harness'
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   EXPERIENCE_AGE2_MAX,
@@ -203,6 +203,36 @@ describe('游戏驱动层', () => {
       techHasGoal: false,
       total: 2,
     })
+  })
+
+  it('大事记：读档不补报旧条目，新条目逐条发 chronicle-entry', () => {
+    // 断粮世界：一个居所村民挂上离乡计时，档里再塞两条旧大事记当存量
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      resources: { ...EMPTY_RESOURCES, wood: 500, stone: 500 },
+    })
+    placeCamp(world)
+    const residence = placeResidence(world)
+    const leaver = world.view().villagers.find((villager) => sameCoord(villager.home, residence))!
+    const saved = world.save()
+    const { driver, events } = makeDriver()
+    driver.loadGame({
+      ...saved,
+      villagers: saved.villagers.map((villager) =>
+        villager.id === leaver.id ? { ...villager, mood: 0, leavingSince: saved.seconds } : villager,
+      ),
+      chronicle: {
+        ...saved.chronicle!,
+        events: [
+          { type: 'departure', at: 0, name: 'Old One' },
+          { type: 'arrival', at: 1, name: 'Old Two' },
+        ],
+      },
+    })
+    // 一拍跨过离乡拍点：旧条目不补报，只有新走的那条发出来
+    driver.step(330)
+    const entries = events.filter((event) => event.type === 'chronicle-entry')
+    expect(entries.map((event) => event.entry.name)).toEqual([leaver.name])
   })
 
   it('暂停开关只给建成的生产建筑：暂停时不带 Workers 与 Gathering', () => {

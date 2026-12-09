@@ -62,7 +62,7 @@ export const departVillagers = System(
         .filter((villager) => villager.id !== first.villager.id)
         .map((villager) =>
           delayed.has(villager.id)
-            ? { ...villager, leavingSince: (villager.leavingSince ?? 0) + DAY_GAME_SECONDS }
+            ? { ...villager, leavingSince: villager.leavingSince! + DAY_GAME_SECONDS }
             : villager,
         ),
     )

@@ -12,7 +12,7 @@ import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
 import type { ChronicleState } from '@src/game/world/schema'
 import { createGameWorld } from '@src/game/world/gameWorld'
-import { advanceTo, freeSpot, placeCamp } from './harness'
+import { advanceTo, freeSpot, placeCamp, placeResidence } from './harness'
 
 const START = gameSecondsOf(1, 'spring', 1, 8)
 /** 不提的人挂的远期起点：拍点落在所有用例的窗外 */
@@ -27,14 +27,7 @@ function townSave(): { save: GameSave; residence: TileCoord } {
     resources: { ...EMPTY_RESOURCES, wood: 500, stone: 500 },
   })
   placeCamp(world)
-  const residence = freeSpot(world.view(), 'residence')!
-  world.input.place = { building: 'residence', coord: residence }
-  world.tick()
-  for (let hour = 0; hour < 12; hour++) {
-    const site = world.view().sites.find((each) => sameCoord(each.coord, residence))
-    if (site?.stage === 'finished') break
-    advanceTo(world, world.view().seconds + 3600)
-  }
+  const residence = placeResidence(world)
   return { save: world.save(), residence }
 }
 

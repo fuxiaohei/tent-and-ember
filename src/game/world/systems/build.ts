@@ -63,7 +63,7 @@ export const advanceTime = System(
     const speed = requestedSpeed ?? time.speed
     const seconds = advanceGameSeconds(time.seconds, realSeconds, speed)
     if (seconds !== time.seconds || speed !== time.speed) {
-      resources.time.set({ seconds, speed })
+      resources.time.set({ seconds, speed, lastAt: time.seconds })
     }
   },
 )

@@ -87,15 +87,19 @@ export function TownDock(props: TownDockProps) {
 
   /** 仓储行：仓库带序号（登记序 = 落位序），营地不带 */
   const storeRows = (): readonly { readonly store: StoreView; readonly name: string }[] => {
-    let warehouse = 0
+    const warehouses = props.stores.filter((store) => store.building === 'warehouse')
     return props.stores.map((store) => ({
       store,
-      name:
-        store.building === 'warehouse'
-          ? buildingValue(strings.assets.buildings[store.building], ++warehouse)
-          : buildingValue(strings.assets.buildings[store.building]),
+      name: buildingValue(
+        strings.assets.buildings[store.building],
+        store.building === 'warehouse' ? warehouses.indexOf(store) + 1 : undefined,
+      ),
     }))
   }
+
+  /** 仓储合计行的两个数 */
+  const storeTotal = (): number => props.stores.reduce((sum, store) => sum + store.total, 0)
+  const storeCapacity = (): number => props.stores.reduce((sum, store) => sum + store.capacity, 0)
 
   const on = (kind: MealKind): boolean => props.choices.includes(kind)
   /** 已勾且面板里只剩这一种：不许再关（至少留一种按列出来的几种算） */
@@ -302,14 +306,13 @@ export function TownDock(props: TownDockProps) {
                 <div
                   class="home_town-people-row"
                   aria-label={strings.town.storesSum(
-                    formatResource(props.stores.reduce((sum, store) => sum + store.total, 0)),
-                    formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0)),
+                    formatResource(storeTotal()),
+                    formatResource(storeCapacity()),
                   )}
                 >
                   <span class="home_town-people-name">{strings.town.storesTotal}</span>
                   <span class="home_town-value">
-                    {formatResource(props.stores.reduce((sum, store) => sum + store.total, 0))} /{' '}
-                    {formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0))}
+                    {formatResource(storeTotal())} / {formatResource(storeCapacity())}
                   </span>
                 </div>
               </div>

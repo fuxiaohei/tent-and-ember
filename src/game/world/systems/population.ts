@@ -29,8 +29,9 @@ import {
 
 
 /**
- * 人口：营地 / 居住营地一建成，就按「地图种子 + 住址格」长出这一批人。
- * 判重看住址格，所以同一座住址只长一次；工作地以后由岗位系统改。
+ * 人口：住处落成那一拍，按「地图种子 + 住址格」长出这一批人。
+ * 只在刚落成那拍长一次 —— 被离乡走空的住处不补满，补人归迁入节拍（0.3.7-3）。
+ * 营地升大营那拍已经在原址加过人（住址有人就跳过）；工作地以后由岗位系统改。
  */
 export const growPopulation = System(
   'Game/GrowPopulation',
@@ -45,11 +46,14 @@ export const growPopulation = System(
   ({ resources }) => {
     const villagers = resources.villagers.get()
     const now = resources.time.get().seconds
+    const lastAt = resources.time.get().lastAt
     const grown: Villager[] = []
-    let nextId = villagers.length
+    // id 顺延不撞号：从现存最大 id 起（离乡后长度会缩水，拿长度起会撞）
+    let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
     for (const site of resources.sites.get()) {
       const housing = housingOf(site.building)
       if (housing === 0 || stageAt(site, now) !== 'finished') continue
+      if (stageAt(site, lastAt) === 'finished') continue
       if (villagers.some((villager) => sameCoord(villager.home, site.coord))) continue
       grown.push(...villagersAt(site.coord, resources.grid.get().seed, nextId, housing))
       nextId += housing

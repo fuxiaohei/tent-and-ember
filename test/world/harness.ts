@@ -53,6 +53,18 @@ export function placeCamp(world: GameWorld, coord?: TileCoord): TileCoord {
   return at
 }
 
+/** 落一座居住营地并推到建成，交出那一格；工人要走到位才起算施工 */
+export function placeResidence(world: GameWorld): TileCoord {
+  const at = freeSpot(world.view(), 'residence')!
+  world.input.place = { building: 'residence', coord: at }
+  world.tick()
+  const siteOf = () => world.view().sites.find((site) => sameCoord(site.coord, at))
+  for (let hour = 0; hour < 12 && siteOf()?.stage !== 'finished'; hour++) {
+    advanceBy(world, 3600)
+  }
+  return at
+}
+
 /** 落一座种植园并推到建成：工人要走到位才起算施工；不给格子就挑第一块能落的 */
 export function placePlantation(world: GameWorld, coord?: TileCoord): TileCoord {
   const view = world.view()

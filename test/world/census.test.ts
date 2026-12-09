@@ -5,14 +5,13 @@ import { describe, expect, it } from 'vitest'
 import {
   CAMP_UPGRADE_POP,
   EXPERIENCE_MAX,
-  GAME_SECONDS_PER_REAL_SECOND,
   VILLAGERS_PER_HOME,
 } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld, type WorldView } from '@src/game/world/gameWorld'
-import { freeSpot, openCamp, placeCamp } from './harness'
+import { advanceTo, openCamp, placeCamp, placeResidence } from './harness'
 
 /** 恒等式：住处人数之和就是人口（`people` 与 `villagers.length` 同表达式，当回归留着） */
 function checkInvariant(view: WorldView): void {
@@ -35,18 +34,6 @@ function fedWorld(world: GameWorld): GameWorld {
       },
     },
   })
-}
-
-/** 落一座居住营地并推到建成 */
-function placeResidence(world: GameWorld): void {
-  const at = freeSpot(world.view(), 'residence')!
-  world.input.place = { building: 'residence', coord: at }
-  world.tick()
-  const siteOf = () => world.view().sites.find((site) => sameCoord(site.coord, at))
-  for (let hour = 0; hour < 12 && siteOf()?.stage !== 'finished'; hour++) {
-    world.input.realSeconds = 3600 / GAME_SECONDS_PER_REAL_SECOND
-    world.tick()
-  }
 }
 
 describe('住处占位读数', () => {
@@ -95,5 +82,47 @@ describe('住处占位读数', () => {
 
     const reloaded = createGameWorld({ frame: GRID_FRAME, save: world.save() })
     checkInvariant(reloaded.view())
+  })
+
+  it('被走空的住处不补满一批；新住处落成才长人、id 不撞号', () => {
+    const world = fedWorld(createGameWorld({ frame: GRID_FRAME, seed: 1 }))
+    placeCamp(world, openCamp(world.view()))
+    placeResidence(world)
+    placeResidence(world)
+    const [first] = world.view().homes.filter((home) => home.building === 'residence')
+    const save = world.save()
+    // 模拟第一座住处的人陆续走光：走空的住处不该被补满一批
+    const emptied = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        villagers: save.villagers.filter((villager) => !sameCoord(villager.home, first.coord)),
+        // 木头补够第三座居所的费用（40）：付不起会被静默拒单、当成没长人
+        storage: { ...save.storage, camp: { ...save.storage.camp, wood: 500 } },
+      },
+    })
+    advanceTo(emptied, emptied.view().seconds + 3600)
+    const stayed = {
+      people: emptied.view().villagers.length,
+      emptyHome: emptied.view().homes.find((home) => sameCoord(home.coord, first.coord))!.residents,
+    }
+    const before = emptied.view().villagers.map((villager) => villager.id)
+    // 再落一座：落成那拍长一批，id 从现存最大 +1 起
+    const third = placeResidence(emptied)
+    const newcomerIds = emptied.view().villagers
+      .filter((villager) => sameCoord(villager.home, third))
+      .map((villager) => villager.id)
+    const ids = emptied.view().villagers.map((villager) => villager.id)
+    expect({
+      stayed,
+      fresh: newcomerIds.length === VILLAGERS_PER_HOME &&
+        Math.min(...newcomerIds) > Math.max(...before),
+      unique: new Set(ids).size === ids.length,
+    }).toEqual({
+      stayed: { people: 2 * VILLAGERS_PER_HOME, emptyHome: 0 },
+      fresh: true,
+      unique: true,
+    })
+    checkInvariant(emptied.view())
   })
 })

@@ -743,7 +743,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       [Tiles, tiles],
       [Props, props],
       [Fish, fish],
-      [Time, { seconds: startSeconds, speed: DEFAULT_SPEED }],
+      [Time, { seconds: startSeconds, speed: DEFAULT_SPEED, lastAt: startSeconds }],
       [Sites, restoredSites],
       [CaravanPost, restoredPost],
       // 当次行程是后加的：旧档没带就让 `Game/UpdateCaravan` 按时刻重建

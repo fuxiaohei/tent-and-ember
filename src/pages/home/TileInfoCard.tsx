@@ -525,7 +525,7 @@ export function TileInfoCard(props: TileInfoProps) {
       <Show when={props.homeCapacity !== undefined}>
         <div class="home_tile-block">
           <span class="home_tile-key">
-            {strings.tile.residentsValue(props.residents.length, props.homeCapacity ?? 0)}
+            {strings.tile.residentsValue(props.residents.length, props.homeCapacity!)}
           </span>
           <div class="home_tile-people">
             <For each={props.residents}>
