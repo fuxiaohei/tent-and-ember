@@ -8,7 +8,6 @@ import {
   GAME_SECONDS_PER_REAL_SECOND,
   VILLAGERS_PER_HOME,
 } from '@src/game/core/balance'
-import { totalGameSecondsOf } from '@src/game/core/construction'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
