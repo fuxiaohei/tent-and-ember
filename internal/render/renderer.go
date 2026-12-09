@@ -570,7 +570,8 @@ func (r *sceneRenderer) writeColors(dev *gpu.Device, pair *colorPair, buf *gpu.B
 
 // writeVillagerPoses 每帧落各村民的骨矩阵（12 mat4）与贴地影 tint：
 // bones[i] 是列主序 mat4x4（与 WGSL 一致），index 11 = 根（影 / 推车用）。
-func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]float32, tint [4]float32) {
+// visible 控制逐人 draw 的显隐（在屋里 / 进屋的人画不出）。
+func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]float32, visible []bool, tint [4]float32) {
 	if r.props == nil {
 		return
 	}
@@ -578,6 +579,14 @@ func (r *sceneRenderer) writeVillagerPoses(dev *gpu.Device, bones [][12][16]floa
 	for i, matrices := range bones {
 		if i >= len(r.props.villagerDraws) {
 			break
+		}
+		draw := &r.props.villagerDraws[i]
+		if i < len(visible) {
+			if visible[i] {
+				draw.bodyCount, draw.shadowCount = draw.bodyFull, draw.shadowFull
+			} else {
+				draw.bodyCount, draw.shadowCount = 0, 0
+			}
 		}
 		dst = dst[:0]
 		for _, matrix := range matrices {
@@ -742,9 +751,11 @@ type smokeDraw struct {
 
 // villagerAnimDraw 一个村民的动画 draw：合并批次里的段 + 自己的骨矩阵 uniform。
 // 本体与贴地影共用同一组 uniform（影走 bone 11 = 根）。
+// bodyFull/shadowFull 是满额段长（显隐只把 bodyCount/shadowCount 归零再恢复）。
 type villagerAnimDraw struct {
 	bodyFirst, bodyCount     uint32
 	shadowFirst, shadowCount uint32
+	bodyFull, shadowFull     uint32
 	uniform                  *gpu.Buffer
 	group                    *gpu.BindGroup
 }
@@ -867,6 +878,7 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 			p.villagerDraws[i] = villagerAnimDraw{
 				bodyFirst: vr.bodyFirst, bodyCount: vr.bodyCount,
 				shadowFirst: vr.shadowFirst, shadowCount: vr.shadowCount,
+				bodyFull: vr.bodyCount, shadowFull: vr.shadowCount,
 				uniform: uniform, group: group,
 			}
 		}

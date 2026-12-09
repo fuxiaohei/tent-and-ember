@@ -173,7 +173,7 @@ func TestVillagerSmoke(t *testing.T) {
 	for _, homeCoord := range homes {
 		for i := 0; i < 3; i++ {
 			villagers = append(villagers, sim.Villager{
-				ID:   i,
+				ID:   id, // 全局唯一 id（身份键；TS 世界里 id 就是唯一的）
 				Name: "v",
 				Seed: uint32(42 + id*7),
 				Home: homeCoord,
@@ -182,6 +182,12 @@ func TestVillagerSmoke(t *testing.T) {
 		}
 	}
 	t.Logf("住址：%+v", homes)
+	// 空位圈：家门口六邻（新状态机没空位不挂人）
+	rings := make([]sim.HomeSpotRing, 0, len(homes))
+	for _, home := range homes {
+		ring := sim.Neighbors(home.Col, home.Row)
+		rings = append(rings, sim.HomeSpotRing{Home: home, Spots: ring[:]})
+	}
 	t.Setenv("TINY_TOWN_RENDER_NO_MSAA", "1") // 测试加速：软件光栅慢，MSAA 不影响正确性
 	t1 := time.Now()
 	scene.setTerrain(loadTerrainGolden(t))
@@ -189,7 +195,7 @@ func TestVillagerSmoke(t *testing.T) {
 	t1 = time.Now()
 	scene.setVillagerAssets(loadVillagerTest(t))
 	t.Logf("[计时] 村民套件 %v", time.Since(t1))
-	scene.SetVillagers(villagers, nil, true, nil)
+	scene.SetVillagers(villagers, rings, true, nil)
 
 	t1 = time.Now()
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
@@ -219,16 +225,16 @@ func TestVillagerSmoke(t *testing.T) {
 		t.Fatalf("村民 draw %d，期望 %d", len(draws), len(villagers))
 	}
 	for i, draw := range draws {
-		if draw.bodyCount == 0 || draw.shadowCount == 0 {
-			t.Fatalf("村民 %d 段空：body=%d shadow=%d", i, draw.bodyCount, draw.shadowCount)
+		if draw.bodyFull == 0 || draw.shadowFull == 0 {
+			t.Fatalf("村民 %d 段空：body=%d shadow=%d", i, draw.bodyFull, draw.shadowFull)
 		}
 	}
 	// 走动验证：步进 8 个场景秒，人得挪窝 / 换姿（骨矩阵变了）
-	before := scene.walkers[0].boneMatrices(scene.realTime)
+	before := scene.walkers[0].boneMatrices(scene.walkerClock)
 	for step := 0; step < 80; step++ {
 		scene.Advance(0.1, 0.1)
 	}
-	after := scene.walkers[0].boneMatrices(scene.realTime)
+	after := scene.walkers[0].boneMatrices(scene.walkerClock)
 	moved := false
 	for i := range before {
 		if before[i] != after[i] {

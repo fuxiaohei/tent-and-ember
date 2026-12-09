@@ -10,6 +10,7 @@ package render
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"math"
 	"runtime/debug"
@@ -97,8 +98,10 @@ type Scene struct {
 	villagerAssets       *villagerAssets   // P4.5 村民套件（配方拼装）
 	pipelinesLogged      bool              // 管线就绪/错误日志已发（一次性）
 	villagerRosterLogged bool              // 村民名册日志已发（一次性）
-	walkers              []*villagerWalker // P4.5-2 运行态（按 ID 续命）
-	realTime             float64           // 摆姿时钟（现实秒，暂停照常呼吸）
+	walkers              []*villagerWalker // P4.5 运行态（按种子续命）
+	workSitesPrev        []world.SiteView  // 上次同步时的工地状态（改动检测用）
+	firstSync            bool              // 首次同步：载入时已在岗的人直接站工位
+	walkerClock          float64           // 摆姿/走动时钟（场景秒，跟倍率暂停不走）
 	statSince            time.Time         // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -137,7 +140,7 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, firstSync: true}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
 	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
@@ -306,6 +309,19 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 			cpuPct := float64(cpuNano-s.statCPUNano) / float64(wall) * 100
 			log.Printf("tiny-town/render: fps=%.1f cpu=%.0f%% draw=%d tris=%d",
 				float64(s.statFrames)*1e9/float64(wall), cpuPct, draws, tris)
+			// 村民状态一览（每秒一行）：谁在哪、什么模式、摆什么姿、露没露面
+			if len(s.walkers) > 0 {
+				line := ""
+				for _, w := range s.walkers {
+					vis := "隐"
+					if w.visible {
+						vis = "露"
+					}
+					line += fmt.Sprintf(" #%d:%s/%s%s@(%.1f,%.1f)",
+						w.villager.ID, w.modeName(), w.action(), vis, w.x, w.z)
+				}
+				log.Printf("tiny-town/render: 村民状态:%s", line)
+			}
 			s.statSince, s.statFrames, s.statCPUNano = now, 0, cpuNano
 		}
 	}()
@@ -360,10 +376,12 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	// 村民骨矩阵每帧落（P4.5-2）：走动 / 摆姿都在 CPU 算好写进逐人 uniform
 	if len(s.walkers) > 0 {
 		poses := make([][12][16]float32, len(s.walkers))
+		visible := make([]bool, len(s.walkers))
 		for i, walker := range s.walkers {
-			poses[i] = walker.boneMatrices(s.realTime)
+			poses[i] = walker.boneMatrices(s.walkerClock)
+			visible[i] = walker.visible
 		}
-		s.renderer.writeVillagerPoses(s.dev, poses, shadowTint(buildingShadowHex, buildingShadowOpacity))
+		s.renderer.writeVillagerPoses(s.dev, poses, visible, shadowTint(buildingShadowHex, buildingShadowOpacity))
 	}
 	phaseLog("poses")
 	// 线的面带宽度 / 垂直方向随视角与缩放（屏幕恒定 1px）
@@ -510,7 +528,7 @@ func (s *Scene) rebuildProps() {
 	}
 	// —— 村民节（P4.5）：骨局部几何合并批 + 逐村民骨矩阵（每帧写）——
 	if s.villagersDirty {
-		s.syncWalkers()
+		s.syncVillagers(false, false) // 无关同步（换工具等）不重置作息
 		// 装饰村民不受作息（villOut）挡；进屋的「隐藏」语义归 P4.5-3
 		if s.villagerAssets != nil && len(s.walkers) > 0 {
 			pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
@@ -762,12 +780,15 @@ func (s *Scene) SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing,
 	if s.disposed {
 		return
 	}
-	s.workSites = sites // 工地状态归 P4.5-3 行为层，不影响批次
-	if equalVillagers(s.villagers, villagers) && equalSpotRings(s.spots, spots) && s.villOut == out {
+	s.workSites = sites // 工地状态归行为层（下面的改动检测把它算进去）
+	if equalVillagers(s.villagers, villagers) && equalSpotRings(s.spots, spots) &&
+		s.villOut == out && equalSiteStates(s.workSitesPrev, sites) {
 		return
 	}
+	s.workSitesPrev = sites
 	s.villagers, s.spots, s.villOut = villagers, spots, out
-	s.syncWalkers()         // 人名单换了就增删（按种子续命，状态不重置）
+	s.syncVillagers(s.firstSync, true) // 人名单 / 空位 / 作息真变了：增删 + 迁移都跑
+	s.firstSync = false
 	s.villagersDirty = true // 村民批跟着名单 / 站位重建
 }
 
@@ -812,6 +833,22 @@ func equalVillagers(a, b []sim.Villager) bool {
 	return true
 }
 
+// equalSiteStates 站点行为状态对比（完工 / 倒班 / 暂停；进度浮点不算）。
+// 采集 / 推车读值（3b）上线后归此函数管。
+func equalSiteStates(a, b []world.SiteView) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Coord != b[i].Coord || a[i].Building != b[i].Building ||
+			a[i].Stage != b[i].Stage || a[i].Working != b[i].Working ||
+			a[i].WorkNow != b[i].WorkNow || a[i].Paused != b[i].Paused {
+			return false
+		}
+	}
+	return true
+}
+
 // equalSpotRings 空位圈对比。
 func equalSpotRings(a, b []sim.HomeSpotRing) bool {
 	if len(a) != len(b) {
@@ -825,50 +862,20 @@ func equalSpotRings(a, b []sim.HomeSpotRing) bool {
 	return true
 }
 
-// syncWalkers 村民运行态与名单对齐：按 ID 续命（走动 / 歇脚状态不重置），新脸建新状态。
-func (s *Scene) syncWalkers() {
-	if s.villagerAssets == nil {
+// applyShowcaseJob 装饰村民的活计（showcase）：固定动作 + 家伙 + 推车。
+// 装饰人不受作息 / 出门流程管：挂上就可见，**就地摆到家边站位圈**
+// （真人出生在原点由 stepOut 摆位，装饰人不进状态机，这里自己摆）。
+func (s *Scene) applyShowcaseJob(w *villagerWalker) {
+	if s.showcase == nil {
 		return
 	}
-	bySeed := map[uint32]*villagerWalker{} // 身份 = 外貌种子（ID 只是站位圈号，会撞）
-	for _, walker := range s.walkers {
-		bySeed[walker.villager.Seed] = walker
+	if job, ok := s.showcase.villagerJobs[w.villager.Seed]; ok {
+		w.jobAction, w.tool, w.cart = job.action, job.tool, job.cart
+		w.visible = true
+		off, yaw := sim.SlotOffset(w.slot, w.villager.Seed)
+		center := sim.TileCenter(w.villager.Home.Col, w.villager.Home.Row)
+		w.x, w.z, w.yaw = center.X+off.X, center.Z+off.Z, yaw
 	}
-	all := s.villagers
-	if s.showcase != nil {
-		all = append(append([]sim.Villager(nil), s.villagers...), s.showcase.villagers...) // 驱动层 + 装饰层
-	}
-	out := make([]*villagerWalker, 0, len(all))
-	for _, villager := range all {
-		if walker, ok := bySeed[villager.Seed]; ok {
-			out = append(out, walker)
-			continue
-		}
-		figure, err := s.villagerAssets.assemble(villager.Seed)
-		if err != nil {
-			log.Printf("tiny-town/render: 村民 %d 拼装失败：%v", villager.ID, err)
-			continue
-		}
-		walker := newVillagerWalker(villager, figure)
-		// 装饰村民的活计（showcase）：固定动作 + 家伙 + 推车
-		if s.showcase != nil {
-			if job, ok := s.showcase.villagerJobs[villager.Seed]; ok {
-				walker.jobAction, walker.tool, walker.cart = job.action, job.tool, job.cart
-			}
-		}
-		out = append(out, walker)
-	}
-	s.walkers = out
-}
-
-// spotRingOf 住址的空位圈（家边溜达目标）；没有就空表。
-func (s *Scene) spotRingOf(home sim.TileCoord) []sim.TileCoord {
-	for _, ring := range s.spots {
-		if ring.Home.Col == home.Col && ring.Home.Row == home.Row {
-			return ring.Spots
-		}
-	}
-	return nil
 }
 
 // SetBuildMode 进出放置模式：虚影跟着 selected 格画（P4.4-3）；nil = 不在放置。
@@ -890,13 +897,11 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if propsActive && scaledSeconds > 0 {
 		s.sceneTime += scaledSeconds
 	}
-	// 村民走动（P4.5-2）：歇脚 / 出门 / 溜达都按场景秒走（跟倍率）
+	// 村民走动（P4.5-3）：状态机按场景秒推进（跟倍率、暂停不走，TS 同款一根时间轴）
 	if scaledSeconds > 0 {
-		for _, walker := range s.walkers {
-			walker.step(scaledSeconds, s.spotRingOf(walker.villager.Home))
-		}
+		s.stepWalkers(scaledSeconds)
+		s.walkerClock += scaledSeconds
 	}
-	s.realTime += realSeconds // 摆姿相位走现实秒：暂停照常呼吸
 	if s.fade != nil {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
 	}

@@ -27,6 +27,7 @@ type showcaseData struct {
 	ghostTile    sim.TileCoord
 	villagers    []sim.Villager         // 装饰村民（家在展示区，绕家闲逛 / 干活）
 	villagerJobs map[uint32]showcaseJob // 种子 → 固定动作 + 家伙（干活人）
+	spotRings    []sim.HomeSpotRing     // 装饰人家门口的空位圈（闲人溜达用）
 }
 
 // showcaseJob 一个装饰村民的活计：固定动作（站桩做）+ 手里的家伙。
@@ -250,12 +251,20 @@ func buildShowcase(s *Scene) *showcaseData {
 		}
 		seed := uint32(1000 + i*37)
 		out.villagers = append(out.villagers, sim.Villager{
-			ID:   i % 4,
+			ID:   1000 + i, // 唯一 id（身份键；真人的 id 是小数字，错开防撞）
 			Name: "d",
 			Seed: seed,
 			Home: home,
 		})
 		out.villagerJobs[seed] = villagerJobs[i]
+		// 家门口的空位圈：六邻里的干净陆地格（闲人溜达有地方去）
+		spots := make([]sim.TileCoord, 0, 6)
+		for _, n := range sim.Neighbors(home.Col, home.Row) {
+			if land[n] && !occupied[n] {
+				spots = append(spots, n)
+			}
+		}
+		out.spotRings = append(out.spotRings, sim.HomeSpotRing{Home: home, Spots: spots})
 	}
 
 	return out
