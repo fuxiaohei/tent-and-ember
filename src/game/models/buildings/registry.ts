@@ -17,6 +17,8 @@ import { buildSmokehouseGeometry } from '@src/game/models/buildings/smokehouseMo
 import { buildSmokehouseSiteGeometry } from '@src/game/models/buildings/smokehouseSiteModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
 import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
+import { buildGreatCampGeometry } from '@src/game/models/buildings/greatCampModel'
+import { buildGreatCampSiteGeometry } from '@src/game/models/buildings/greatCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
 import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
@@ -57,6 +59,13 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
     foundation: buildGrandCampSiteGeometry,
     finished: buildGrandCampGeometry,
     construction: buildGrandCampSiteGeometry,
+  },
+  'great-camp': {
+    tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }, { col: 0, row: 1 }],
+    // 跳过夯土台：升级一动手就是建造中的三格外观
+    foundation: buildGreatCampSiteGeometry,
+    finished: buildGreatCampGeometry,
+    construction: buildGreatCampSiteGeometry,
   },
   'lumber-camp': {
     finished: buildLumberCampGeometry,

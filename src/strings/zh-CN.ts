@@ -566,6 +566,7 @@ export const zhCN = {
     buildings: {
       'base-camp': '营地',
       'grand-camp': '大营地',
+      'great-camp': '大帐',
       'lumber-camp': '伐木场',
       'timber-camp': '林场',
       sawmill: '锯木厂',

@@ -765,6 +765,7 @@ export const en = {
     buildings: {
       'base-camp': 'Base camp',
       'grand-camp': 'Grand camp',
+      'great-camp': 'Great camp',
       'lumber-camp': 'Lumber camp',
       'timber-camp': 'Timber camp',
       sawmill: 'Sawmill',

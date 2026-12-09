@@ -30,6 +30,31 @@ interface FencePost {
   readonly height: number
 }
 
+/**
+ * 围栏的色调：缺省是木栏；立镇后的石栏只换色与略加粗一档，
+ * 几何还是同一套桩 + 两道横杆 —— 不垒石块，读作「浅石矮栏」。
+ */
+export interface FenceTone {
+  readonly post: Color
+  readonly postAlt: Color
+  readonly cap: Color
+  readonly railTop: Color
+  readonly railBottom: Color
+  readonly end: Color
+  /** 桩 / 杆的粗细倍率：石栏比木栏粗一点才不像铁杆 */
+  readonly girth?: number
+}
+
+/** 木栏的缺省色调：与原来写死的木色一字不差 */
+export const WOOD_FENCE: FenceTone = {
+  post: PALETTE.wood,
+  postAlt: PALETTE.woodLight,
+  cap: PALETTE.woodLight,
+  railTop: PALETTE.woodLight,
+  railBottom: PALETTE.wood,
+  end: PALETTE.endGrain,
+}
+
 /** 桩位按段摊平成一个列表：建造态就照这个顺序一根根插下去 */
 function fencePosts(shape: FenceShape): FencePost[] {
   const posts: FencePost[] = []
@@ -70,7 +95,13 @@ export interface FenceLineShape {
 }
 
 /** 还没上架的两根横杆：平放在插好的最后一根桩边，脚下一块石头压着 */
-function pushLeaningRails(positions: number[], colors: number[], last: FencePost): void {
+function pushLeaningRails(
+  positions: number[],
+  colors: number[],
+  last: FencePost,
+  tone: FenceTone,
+): void {
+  const girth = tone.girth ?? 1
   for (let index = 0; index < 2; index++) {
     const offset = (index - 0.5) * 0.05
     pushBeam(
@@ -78,10 +109,10 @@ function pushLeaningRails(positions: number[], colors: number[], last: FencePost
       colors,
       [last.x + 0.17 + offset, BASE_Y * 0.7, last.z + 0.05 + offset],
       [last.x + 0.03 + offset, BASE_Y + 0.07, last.z - 0.03 + offset],
-      0.011,
-      index % 2 === 0 ? PALETTE.wood : PALETTE.woodLight,
+      0.011 * girth,
+      index % 2 === 0 ? tone.post : tone.postAlt,
       8,
-      PALETTE.endGrain,
+      tone.end,
     )
   }
   pushPebble(positions, colors, last.x + 0.21, last.z + 0.08, 0.045, 0.04, PALETTE.stone, PATCH_Y + 0.002)
@@ -93,17 +124,19 @@ function pushFencePost(
   colors: number[],
   post: FencePost,
   index: number,
+  tone: FenceTone,
 ): void {
+  const girth = tone.girth ?? 1
   const lean = (wobble(index, 9) - 0.5) * 0.02
   pushBeam(
     positions,
     colors,
     [post.x, BASE_Y * 0.6, post.z],
     [post.x + lean, post.height + BASE_Y, post.z - lean],
-    0.016,
-    index % 2 === 0 ? PALETTE.wood : PALETTE.woodLight,
+    0.016 * girth,
+    index % 2 === 0 ? tone.post : tone.postAlt,
     6,
-    PALETTE.endGrain,
+    tone.end,
   )
   // 桩顶削成一个小圆头
   pushCone(
@@ -111,18 +144,18 @@ function pushFencePost(
     colors,
     post.x + lean,
     post.z - lean,
-    0.019,
+    0.019 * girth,
     post.height + BASE_Y - 0.002,
     0.022,
     6,
-    PALETTE.woodLight,
+    tone.cap,
   )
 }
 
-/** 围栏的两道横杆：高度、颜色，以及施工态最多先上几段 */
+/** 围栏的两道横杆：高度、施工态最多先上几段；颜色从色调里取 */
 const FENCE_RAILS = [
-  { y: 0.125, color: PALETTE.woodLight, siteMax: 5 },
-  { y: 0.058, color: PALETTE.wood, siteMax: 3 },
+  { y: 0.125, top: true, siteMax: 5 },
+  { y: 0.058, top: false, siteMax: 3 },
 ] as const
 
 /** 两根桩之间的一道横杆 */
@@ -133,13 +166,14 @@ function pushFenceRail(
   to: FencePost,
   y: number,
   color: Color,
+  girth: number,
 ): void {
   pushBeam(
     positions,
     colors,
     [from.x, BASE_Y + y, from.z],
     [to.x, BASE_Y + y, to.z],
-    0.011,
+    0.011 * girth,
     color,
     6,
   )
@@ -154,6 +188,7 @@ export function pushFenceLine(
   colors: number[],
   line: FenceLineShape,
   built = Number.POSITIVE_INFINITY,
+  tone: FenceTone = WOOD_FENCE,
 ): void {
   const posts: FencePost[] = []
   const segments: (readonly [number, number])[] = []
@@ -176,7 +211,8 @@ export function pushFenceLine(
   }
 
   const upTo = Math.min(built, posts.length)
-  for (let index = 0; index < upTo; index++) pushFencePost(positions, colors, posts[index]!, index)
+  const girth = tone.girth ?? 1
+  for (let index = 0; index < upTo; index++) pushFencePost(positions, colors, posts[index]!, index, tone)
   // 横杆：段内相邻两根桩之间才拉；施工态每道横杆先上到 `siteMax` 段为止
   const partial = upTo < posts.length
   for (const rail of FENCE_RAILS) {
@@ -185,20 +221,42 @@ export function pushFenceLine(
       for (let index = start; index < end; index++) {
         if (index + 1 >= upTo) break
         if (partial && done >= rail.siteMax) break
-        pushFenceRail(positions, colors, posts[index]!, posts[index + 1]!, rail.y, rail.color)
+        pushFenceRail(
+          positions,
+          colors,
+          posts[index]!,
+          posts[index + 1]!,
+          rail.y,
+          rail.top ? tone.railTop : tone.railBottom,
+          girth,
+        )
         done++
       }
     }
   }
-  if (partial) pushLeaningRails(positions, colors, posts[upTo - 1]!)
+  if (partial) pushLeaningRails(positions, colors, posts[upTo - 1]!, tone)
 }
 
-export function pushFence(positions: number[], colors: number[], shape: FenceShape): void {
+export function pushFence(
+  positions: number[],
+  colors: number[],
+  shape: FenceShape,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const girth = tone.girth ?? 1
   const posts = fencePosts(shape)
-  posts.forEach((post, index) => pushFencePost(positions, colors, post, index))
+  posts.forEach((post, index) => pushFencePost(positions, colors, post, index, tone))
   for (const [from, to] of fenceRailPairs(shape)) {
     for (const rail of FENCE_RAILS) {
-      pushFenceRail(positions, colors, posts[from]!, posts[to]!, rail.y, rail.color)
+      pushFenceRail(
+        positions,
+        colors,
+        posts[from]!,
+        posts[to]!,
+        rail.y,
+        rail.top ? tone.railTop : tone.railBottom,
+        girth,
+      )
     }
   }
 }
@@ -209,11 +267,13 @@ export function pushFenceSite(
   colors: number[],
   shape: FenceShape,
   built: number,
+  tone: FenceTone = WOOD_FENCE,
 ): void {
+  const girth = tone.girth ?? 1
   // 已经插好的桩：按段顺序连续一段（头尾那两根高桩也在里头）
   const posts = fencePosts(shape)
   for (let index = 0; index < built; index++) {
-    pushFencePost(positions, colors, posts[index]!, index)
+    pushFencePost(positions, colors, posts[index]!, index, tone)
   }
 
   // 横杆只上了一部分：只连插好的桩，最多上到上面那道五段、下面那道三段
@@ -223,11 +283,19 @@ export function pushFenceSite(
     for (const [from, to] of pairs) {
       if (done >= rail.siteMax) break
       if (to >= built) continue
-      pushFenceRail(positions, colors, posts[from]!, posts[to]!, rail.y, rail.color)
+      pushFenceRail(
+        positions,
+        colors,
+        posts[from]!,
+        posts[to]!,
+        rail.y,
+        rail.top ? tone.railTop : tone.railBottom,
+        girth,
+      )
       done++
     }
   }
 
   // 还没上架的两根横杆：平放在插好的最后一根桩边，脚下一块石头压着
-  pushLeaningRails(positions, colors, posts[built - 1]!)
+  pushLeaningRails(positions, colors, posts[built - 1]!, tone)
 }

@@ -54,6 +54,11 @@ export const BUILDING_SELECT_CUES: Record<BuildingId, readonly SfxNote[]> = {
     { voice: 'marimba', midi: 83, at: 0.06, duration: 0.12, velocity: 0.24 },
     { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.2 },
   ],
+  'great-camp': [
+    { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.32 },
+    { voice: 'marimba', midi: 86, at: 0.06, duration: 0.12, velocity: 0.26 },
+    { voice: 'wood', midi: 0, at: 0, duration: 0.045, velocity: 0.22 },
+  ],
   'lumber-camp': [
     { voice: 'marimba', midi: 74, at: 0, duration: 0.11, velocity: 0.3 },
     { voice: 'marimba', midi: 78, at: 0.06, duration: 0.12, velocity: 0.24 },

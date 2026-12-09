@@ -54,6 +54,7 @@ export interface GroundSpecimen {
 export type BuildingId =
   | 'base-camp'
   | 'grand-camp'
+  | 'great-camp'
   | 'lumber-camp'
   | 'timber-camp'
   | 'sawmill'
@@ -235,6 +236,8 @@ export function buildAssetGroups(): AssetGroup[] {
 const BUILDING_SHEET = {
   'base-camp': { terrain: 'grass' },
   'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
+  // 大营的三格升级：主格居中，东翼火塘院、西翼帐篷圈
+  'great-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
   'lumber-camp': { terrain: 'meadow' },
   // 伐木场的两格升级：主格沿用伐木场、隔壁那格是补种的院子
   'timber-camp': { terrain: 'meadow', stages: ['construction', 'finished'] },
