@@ -71,6 +71,15 @@ export function TownDock(props: TownDockProps) {
   const rows = (): readonly MealKind[] =>
     MEAL_KINDS.filter((kind) => kind !== 'smoked-fish' || props.age >= 2)
 
+  /** 人口块按落位序排：无编号的（大营地）在前，居所按编号 */
+  const sortedHomes = (): readonly HomeOccupancy[] =>
+    [...props.homes].sort(
+      (a, b) =>
+        (a.serial ?? 0) - (b.serial ?? 0) ||
+        a.coord.col - b.coord.col ||
+        a.coord.row - b.coord.row,
+    )
+
   const on = (kind: MealKind): boolean => props.choices.includes(kind)
   /** 已勾且面板里只剩这一种：不许再关（至少留一种按列出来的几种算） */
   const locked = (kind: MealKind): boolean =>
@@ -119,98 +128,102 @@ export function TownDock(props: TownDockProps) {
           <div class="home_town-menu" role="group" aria-label={strings.town.title}>
             <div class="home_town-head" aria-hidden="true">
               <span class="home_town-title">{strings.town.title}</span>
+            </div>
+            <div class="home_town-section" role="group" aria-label={strings.town.food.label}>
               <span class="home_town-label">{strings.town.food.label}</span>
-            </div>
-            <div class="home_town-foods" role="group" aria-label={strings.town.food.label}>
-              <For each={rows()}>
-                {(kind) => (
-                  <button
-                    type="button"
-                    role="checkbox"
-                    class="home_town-food"
-                    classList={{
-                      'home_town-food-on': on(kind),
-                      'home_town-food-locked': locked(kind),
-                    }}
-                    aria-checked={on(kind)}
-                    aria-disabled={locked(kind)}
-                    aria-label={
-                      locked(kind)
-                        ? `${strings.resources.name[kind]} — ${strings.town.food.atLeastOne}`
-                        : undefined
-                    }
-                    title={locked(kind) ? strings.town.food.atLeastOne : undefined}
-                    onClick={() => {
-                      if (!locked(kind)) props.onToggle(kind)
-                    }}
-                  >
-                    <ResourceIcon kind={kind} size={16} />
-                    <span class="home_town-food-name">{strings.resources.name[kind]}</span>
-                    <span class="home_town-food-stock">{formatResource(props.stock[kind])}</span>
-                    <span class="home_town-food-box" aria-hidden="true">
-                      <Show when={on(kind)}>
-                        <IconCheck size={14} />
-                      </Show>
-                    </span>
-                  </button>
-                )}
-              </For>
-            </div>
-            <span class="home_town-hint">{strings.town.food.hint}</span>
-            <Show when={props.age >= 2}>
-              <span class="home_town-value">
-                {strings.town.food.value(SMOKED_FISH_MEAL_VALUE)}
-              </span>
-            </Show>
-            <div
-              class="home_town-consumption"
-              role="table"
-              aria-label={strings.town.consumption.label}
-            >
-              <div class="home_town-consumption-head" role="row">
-                <span role="columnheader">{strings.town.consumption.label}</span>
-                <span role="columnheader">{strings.town.consumption.day}</span>
-                <span role="columnheader" class="home_town-consumption-col">
-                  {strings.town.consumption.winter(props.town.winterDays)}
-                  <Show when={props.omen.season === 'winter'}>
-                    <span class="home_town-col-omen">
-                      <OmenIcon id={props.omen.id} size={14} />
-                      {strings.omen.name[props.omen.id]}
-                    </span>
-                  </Show>
-                </span>
+              <div class="home_town-foods" role="group" aria-label={strings.town.food.label}>
+                <For each={rows()}>
+                  {(kind) => (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      class="home_town-food"
+                      classList={{
+                        'home_town-food-on': on(kind),
+                        'home_town-food-locked': locked(kind),
+                      }}
+                      aria-checked={on(kind)}
+                      aria-disabled={locked(kind)}
+                      aria-label={
+                        locked(kind)
+                          ? `${strings.resources.name[kind]} — ${strings.town.food.atLeastOne}`
+                          : undefined
+                      }
+                      title={locked(kind) ? strings.town.food.atLeastOne : undefined}
+                      onClick={() => {
+                        if (!locked(kind)) props.onToggle(kind)
+                      }}
+                    >
+                      <ResourceIcon kind={kind} size={16} />
+                      <span class="home_town-food-name">{strings.resources.name[kind]}</span>
+                      <span class="home_town-food-stock">{formatResource(props.stock[kind])}</span>
+                      <span class="home_town-food-box" aria-hidden="true">
+                        <Show when={on(kind)}>
+                          <IconCheck size={14} />
+                        </Show>
+                      </span>
+                    </button>
+                  )}
+                </For>
               </div>
-              <For each={CONSUMPTION_ROWS}>
-                {(row) => (
-                  <div class="home_town-consumption-row" role="row">
-                    <span role="rowheader" class="home_town-consumption-kind">
-                      <ResourceIcon kind={row} size={16} />
-                      {strings.town.consumption.row[row]}
-                    </span>
-                    <span class="home_town-consumption-value" role="cell">
-                      {formatResource(amountOf(row, 'daily'))}
-                    </span>
-                    <span class="home_town-consumption-value" role="cell">
-                      {formatResource(amountOf(row, 'winter'))}
-                    </span>
-                  </div>
-                )}
-              </For>
+              <span class="home_town-hint">{strings.town.food.hint}</span>
+              <Show when={props.age >= 2}>
+                <span class="home_town-value">
+                  {strings.town.food.value(SMOKED_FISH_MEAL_VALUE)}
+                </span>
+              </Show>
             </div>
-            <span
-              class="home_town-omen"
-              classList={{ 'home_town-omen-active': props.omen.active }}
-            >
-              <OmenIcon id={props.omen.id} size={16} />
-              {strings.omen.townLine(
-                strings.omen.name[props.omen.id],
-                strings.season.name[props.omen.season],
-                props.omen.active,
-              )}
-            </span>
+            <div class="home_town-section">
+              <div
+                class="home_town-consumption"
+                role="table"
+                aria-label={strings.town.consumption.label}
+              >
+                <div class="home_town-consumption-head" role="row">
+                  <span role="columnheader">{strings.town.consumption.label}</span>
+                  <span role="columnheader">{strings.town.consumption.day}</span>
+                  <span role="columnheader" class="home_town-consumption-col">
+                    {strings.town.consumption.winter(props.town.winterDays)}
+                    <Show when={props.omen.season === 'winter'}>
+                      <span class="home_town-col-omen">
+                        <OmenIcon id={props.omen.id} size={14} />
+                        {strings.omen.name[props.omen.id]}
+                      </span>
+                    </Show>
+                  </span>
+                </div>
+                <For each={CONSUMPTION_ROWS}>
+                  {(row) => (
+                    <div class="home_town-consumption-row" role="row">
+                      <span role="rowheader" class="home_town-consumption-kind">
+                        <ResourceIcon kind={row} size={16} />
+                        {strings.town.consumption.row[row]}
+                      </span>
+                      <span class="home_town-consumption-value" role="cell">
+                        {formatResource(amountOf(row, 'daily'))}
+                      </span>
+                      <span class="home_town-consumption-value" role="cell">
+                        {formatResource(amountOf(row, 'winter'))}
+                      </span>
+                    </div>
+                  )}
+                </For>
+              </div>
+              <span
+                class="home_town-omen"
+                classList={{ 'home_town-omen-active': props.omen.active }}
+              >
+                <OmenIcon id={props.omen.id} size={16} />
+                {strings.omen.townLine(
+                  strings.omen.name[props.omen.id],
+                  strings.season.name[props.omen.season],
+                  props.omen.active,
+                )}
+              </span>
+            </div>
             <div class="home_town-people" role="group" aria-label={strings.town.people}>
               <span class="home_town-label">{strings.town.people}</span>
-              <For each={props.homes}>
+              <For each={sortedHomes()}>
                 {(home) => (
                   <div
                     class="home_town-people-row"

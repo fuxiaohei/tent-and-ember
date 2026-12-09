@@ -2218,11 +2218,21 @@ button.home_villager-link:focus-visible {
 
 /* Town 面板：食物选择 —— 标题 + 三行口粮 + 价值提示 */
 .home_town-menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  width: 560px;
+  padding: 14px;
+  max-height: 72vh;
+  overflow-y: auto;
+}
+
+/* 口粮 / 消耗各占一列 */
+.home_town-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 320px;
-  padding: 14px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .home_town-head {
@@ -2230,6 +2240,7 @@ button.home_villager-link:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  grid-column: 1 / -1;
 }
 
 .home_town-title {
@@ -2315,6 +2326,7 @@ button.home_villager-link:focus-visible {
 
 /* 节庆：下一个节的日期行 + 简办 / 盛办两档 */
 .home_town-festival {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2435,9 +2447,6 @@ button.home_villager-link:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid #e4e4e7;
 }
 
 .home_town-consumption-head,
@@ -2829,14 +2838,19 @@ button.home_villager-link:focus-visible {
   white-space: nowrap;
 }
 
-/* Town 面板人口块：一行一住处，名左数右 */
+/* Town 面板人口块：一行三座住处，名左数右；块名与合计各占一行 */
 .home_town-people {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 12px;
   padding-top: 8px;
   border-top: 1px solid #e4e4e7;
+}
+
+.home_town-people > .home_town-label,
+.home_town-people-row:last-child {
+  grid-column: 1 / -1;
 }
 
 .home_town-people-row {
