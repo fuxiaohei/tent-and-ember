@@ -3,6 +3,7 @@
  * 盛办再放烟花；简办只有摊场与围火。摆位按 `setFestival` 的现值画，读档落在当晚照常。
  */
 import { Group, Vector3, type Scene } from 'three/webgpu'
+import { smoothstep } from '@src/game/core/math'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { createBuildingMaterials, mountFinishedBuilding } from '@src/game/render/buildingMount'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -14,9 +15,6 @@ const FIREWORK_EVERY = 2
 const FIREWORK_HEIGHT = 2.6
 /** 出现 / 消失动画：开席从地里长出来、散场缩回去，各用多久（现实秒） */
 const APPEAR_SECONDS = 1.2
-
-/** 0~1 的平滑过渡 */
-const smoothstep = (t: number): number => t * t * (3 - 2 * t)
 
 export interface FestivalDecor {
   /** 开席 / 散场：`grand` 决定放不放烟花 */

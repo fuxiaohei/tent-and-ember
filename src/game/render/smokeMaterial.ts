@@ -13,6 +13,7 @@ import {
   type BufferGeometry,
 } from 'three/webgpu'
 import { attribute, float, fract, positionLocal, sin, uniform, vec3 } from 'three/tsl'
+import { clamp01 } from '@src/game/core/math'
 import type { SmokeColumn } from '@src/game/models/types'
 import {
   createSceneTint,
@@ -90,8 +91,6 @@ export function mountSmoke(
   mesh.frustumCulled = false
   return { mesh, material, level, strength: 1 }
 }
-
-const clamp01 = (value: number): number => Math.min(Math.max(value, 0), 1)
 
 /** 烟的停 / 放：浓淡每帧爬一档（播放朝 1、停止朝 0），到 0 就整串收起来 */
 export function stepSmoke(smoke: MountedSmoke, realSeconds: number, playing: boolean): void {

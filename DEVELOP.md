@@ -22,16 +22,16 @@ CI（`.github/workflows/ci.yml`）在 push（`main` / `dev`）与 PR 上依次�
 src/
 ├── main.tsx                    入口：渲染启动页外壳（StartView）
 ├── styles/app.css              底色、字体、画布与工具栏
-├── ecs/                        通用 ECS 核心库（零游戏耦合）
+├── ecs/                        资源 / 服务 / 系统 / 调度（零游戏耦合）
 ├── strings/                    界面文案：字典 en.ts / zh-CN.ts、共用读数 format.ts、
 │                               语种表与存取 lang.ts、当前语种 index.ts
 ├── ui/                         图标 / 图标分桶 / 资源图标 / 建筑图标 / 自绘下拉 / 季节选项 /
 │                               天气选项 / 语种下拉 / SaveSlotRow（存档槽行）
 ├── pages/start/                启动页：外壳 / 新游戏 / 读档 / 小地图 / startState
 ├── pages/home/                 首页：外壳 / 工具栏 / 时间栏 / 目标条 / 镇志面板 / 资源栏 /
-│                               人口栏 / 调试栏 / 建造坞 / 小镇坞 / 建造进度 / 地块卡 /
-│                               村民名片 / 村民头像 / 天气选择 / 作物选择 / 读档弹窗 / 重新开始弹窗 /
-│                               建镇总结弹框 / 照片浮条
+│                               人口栏 / 调试栏 / 建造坞 / 小镇坞 / 建造进度 / 头顶标记 /
+│                               格子气泡 / 事件接线 / 场地标记 / 快照层 / 照片模式 / 地块卡 / 村民名片 / 村民头像 /
+│                               天气选择 / 作物选择 / 读档弹窗 / 重新开始弹窗 / 建镇总结弹框 / 照片浮条
 ├── pages/assets/               素材页：AssetsView / assetQuery / 样式与入口
 ├── pages/bench/                压测页：BenchView / 样式与入口
 └── game/
@@ -44,8 +44,11 @@ src/
     │                           milestones / construction / villagers / villagerAction / farm / sawmill /
     │                           smokehouse / petition / save / seed / mapName
     ├── world/                  世界状态：schema（资源登记）/ systems/（系统与顺序：
-    │                           build / caravan / population / production / logistics / consumption /
-    │                           planting / tech / trade / mood / milestones / festival / petition）/ gameWorld（快照 / 存档）
+    │                           build/（time / place / upgrade）/ production/（fish / farm / gather /
+    │                           timber / smokehouse）/ caravan / population / logistics / consumption /
+    │                           planting / tech / trade / mood / milestones / festival / petition）/
+    │                           view（快照类型）/ readModel（快照投影）/ restore（存档恢复）/
+    │                           gameWorld（组装 / 存档）
     ├── models/                 几何与摆位（只产数据）：types / layers / README
     │   ├── kit/                公共零件：light / palette / primitives / shadow / fence / geometry / skin
     │   ├── parts/              组件：帐篷六件套（配色在 tentPalette）/ 图腾 / 旗 / 锯木机与木料 / 火 / 鱼 / 烟
@@ -55,9 +58,12 @@ src/
     │   │                       caravanModel / donkeyModel / donkeyLoad
     │   └── nature/             场景物：treeModel / rockModel / roadModel
     ├── render/                 材质、场景与表现参数
-    │   ├── 场景与相机          hexGridScene / assetScene / benchScene / cameraRig
+    │   ├── 场景与相机          hexGridScene / assetScene / benchScene / cameraRig /
+│   │                       scenePointer / sceneSelection / sceneGridLines / sceneStats
     │   ├── 场景分层            sceneGround / sceneProps / sceneSites / sceneFields /
-    │   │                       sceneVillagers / sceneFestival / scenePlacement / sceneWeather
+    │   │                       sceneVillagers / sceneGuests / sceneFestival / scenePlacement / sceneWeather
+    │   │                       （村民：走位 villagerMotion / 路线 villagerRoutes / 挂载 villagerWalker /
+│   │                        行为 villagerWander / villagerJobs / villagerFestival / 类型 villagerTypes）
     │   ├── 材质与挂载          treeMaterial / lakeMaterial / swayMaterial / flagMaterial /
     │   │                       fireMaterial / smokeMaterial / shadow / buildingMount /
     │   │                       buildingBatch / mergedMesh / batchRegions /
@@ -69,6 +75,7 @@ src/
     │   ├── score/              纯排曲：types / style（四季风格表）/ plan
     │   └── synth / music / sfx / ambience / engine / audioStore
     └── driver.ts               驱动层：世界 + 场景 + 循环 + 命令 / 事件（UI 唯一接口）
+        driver/                 类型面（types）与选择读模型（selection）
         saveStore.ts            存档槽：localStorage 两个槽（手动 / 自动）的读写
         saveFile.ts             存档文件：JSON 导出下载与本地载入
 
@@ -76,14 +83,15 @@ assets.html                     素材页入口
 bench.html                      压测页入口
 public/                         favicon、字体（Baloo 2，OFL）、启动页背景图与 images/found-town/ 的建镇纪念图组
 test/                           按 src 分层；跨层守卫（layers / params / golden / strings / driver）
-                                与 ECS 在根目录，世界夹具在 world/harness.ts
+                                在根目录，ECS 在 ecs/，世界夹具在 world/harness.ts 与 world/fixtures.ts，
+                                驱动夹具在 driver/fixtures.ts
 scripts/                        collect（参数与黄金值的收集）/ export（npm run params 的入口）
 docs/params.json | params.md    自动生成的参数表；黄金值在 test/fixtures/golden.json
 ```
 
 ## 约定
 
-- 游戏状态都在 `ecs/` 的 `World`：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。页面用到的渲染类型（`CameraMode` / `SceneStats` / `WorldView`）也由 `driver` 转出，首页不 import `render/`；场景工厂 `createScene` 可注入。
+- 游戏状态都在 `ecs/` 的 `Runtime` 资源里：驱动层填意图、每帧 `tick()`、从 `view()` 读快照；UI 不直接碰世界，`game/driver.ts` 是唯一接口，新玩法先加这里。页面用到的渲染类型（`CameraMode` / `SceneStats` / `WorldView`）也由 `driver` 转出，首页不 import `render/`；场景工厂 `createScene` 可注入。
 - `core/` 只写纯函数，不依赖 three / DOM；three 只在 `render/`，统一从 `three/webgpu` 导入。
 - 数值只住 `core/balance.ts`：时间流速与日历、每座建筑的建造时长与服务半径、地块规模与种子、每格树石数量、林地与石滩湖的构成比例。算法阈值（半径 / 噪声 / 盐值 / 评分）、表现时长、配色与几何留在各自模块；单位写进名字（`*GameSeconds` / `*Seconds`），派生值就地算。调参常量写在模块顶部并 `export` —— `npm run params` 靠模块导出生成参数表，私有常量不会进表。
 - 分布数据（地形 / 树 / 石头）在 `core/hex/`，模型在 `game/models/`、颜色与材质在 `render/`；地图与素材页共用同一份数据。建筑造型原则见 `game/models/README.md`。
@@ -97,7 +105,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 - 桌面优先，`body { min-width: 800px }`。
 - 素材页（`assets.html`）收地面样张、建筑、田地、村民与图标墙；可见状态全写在 query（`asset` / `season` / `time` / `stage` / `crop` / `smoke` / `young`），读写在 `pages/assets/assetQuery.ts`。`young` 只对树林样张：同一批树缩到 45%、色阶提亮一档，看「长起来」的样子。侧栏最后的 Icons 底下按用途分四档（`asset=icons-<档>`：一般 / 资源 / 建筑 / 科技），选中一档右侧整块换成那一档的图标墙；分桶表在 `ui/iconCatalog.ts`，要覆盖 `ui/icons.tsx` 的全部导出。建筑那一档先摆 `ui/buildMarks.tsx` 的建筑图标（与建造菜单同一份：色块 + 深一档描边），再摆工地阶段图标。
 - 压测页（`bench.html`）：三角形模式铺一张填满视口的细分面片（1 个 draw call），draw call 模式铺一屏方块（每个 12 个三角形）；逐档加量，每档采样 1.2s，低于 58fps 即停，再在末两档间二分两轮。混合页签拿这两条上限配 6 组（25 / 50 / 75 / 100% 同时吃满，加几何流、调用流各一条单边拉满），场景 = 地面 30% 三角形 + 4 组实例 40% + 独立网格 30% + 2 层透明叠加，每组 1.2s 给稳 / 吃紧 / 掉帧；上限记在 localStorage（`tiny-town/bench-limits`）。读数只对当前画布尺寸与像素比有效，页面会显示这两项；场景在 `render/benchScene.ts`，扫描与评估在 `pages/bench/BenchView.tsx`。
-- `ecs/` 目前只用到资源 / 服务 / 调度；实体 / 查询 / 命令 / 标签 / 事件没有调用方。
+- `ecs/` 只有资源 / 服务 / 系统 / 调度：系统声明读写的资源与服务，调度按数组顺序跑；不提供实体 / 组件 / 查询 / 命令 / 事件。
 
 ## 常见改动
 
@@ -206,7 +214,7 @@ docs/params.json | params.md    自动生成的参数表；黄金值在 test/fix
 
 ## 测试
 
-`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ui/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`。
+`test/` 只测纯逻辑（node 环境），按 `src/` 分层：`core/`（含 `core/hex/`）、`models/`、`render/`、`pages/`、`ui/`、`ecs/`、`world/`，一个模块一个文件；`world/` 的集成夹具（推时间 / 挑空地 / 落营地）在 `test/world/harness.ts`，存档夹具（营地 / 大营 / AGE II）在 `test/world/fixtures.ts`。
 根目录放跨层守卫：`layers.test.ts` 守 import 方向（models 不引 render、core 不引 models / render / three、world 不引界面、driver 不引 UI 框架、页面不引 three、home 页不引 render、audio 不引界面 / 渲染），`params.test.ts` 与 `golden.test.ts` 守参数表与黄金值，`strings.test.ts` 守调试读数格式、语种缺省与切换。
 配乐排曲、提示音映射、建筑选择音、环境音表与两个开关偏好在 `test/audio/`。
 改参数或生成规则后重跑 `npm run params`，这几份文件一起提交。端点键要把 `-0` 与 `0` 归一，否则同一条边会算两条。`villagerGeometry.test.ts` 守「没有两块面贴在同一平面」：叠层件错位 ≥ 0.002，贴死会 z-fighting。

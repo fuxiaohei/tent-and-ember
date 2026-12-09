@@ -3,6 +3,7 @@
  * 1× 时一个世界单位占 `pixelsPerUnit` 个 CSS 像素，窗口大小只决定看见多少地图。
  */
 import { OrthographicCamera, Vector3 } from 'three/webgpu'
+import { clamp } from '@src/game/core/math'
 import type { GridBounds } from '@src/game/core/hex/coords'
 
 /** 默认俯角：与地平面的夹角，35° */
@@ -34,9 +35,6 @@ export interface CameraView {
   readonly elevation: number
   readonly zoom: number
 }
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), max)
 
 /** 相机相对目标点的方向（单位向量） */
 function orbitDirection(elevation: number, azimuth: number): Vector3 {

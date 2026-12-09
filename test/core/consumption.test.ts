@@ -21,7 +21,10 @@ const stock = (overrides: Partial<typeof EMPTY_RESOURCES> = {}): typeof EMPTY_RE
   ...overrides,
 })
 
-const fixedRng = (value: number): (() => number) => () => value
+const fixedRng =
+  (value: number): (() => number) =>
+  () =>
+    value
 
 describe('人口消耗', () => {
   it('按食物 / 鱼余量加权抽，单边为 0 时必选另一边，两边都空返回 null', () => {
@@ -94,13 +97,7 @@ describe('人口消耗', () => {
     expect(hourly.stock.food).toBeCloseTo(10 - 4 / 12)
 
     // 不传 fuelShare 时柴火跟口粮同一份
-    const winterHourly = consumeCycle(
-      stock({ food: 10, wood: 10 }),
-      4,
-      true,
-      fixedRng(0),
-      1 / 12,
-    )
+    const winterHourly = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 12)
     expect(winterHourly.tally.wood).toBeCloseTo(4 / 12)
     expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 12)
 
@@ -217,7 +214,6 @@ describe('口粮选择', () => {
     expect(mixed.tally.unfed).toBe(0)
   })
 })
-
 
 describe('每天与过冬的消耗预估', () => {
   it('平时与冬天每天：口粮 2 / 3 份每人、木 1 点每座，冬天加每人 3 点柴火', () => {

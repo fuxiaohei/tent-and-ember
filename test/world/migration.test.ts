@@ -85,7 +85,6 @@ describe('离乡', () => {
     }
   })
 
-
   it('一天只走一个且营地人豁免：挂最久的先走，其余顺延，营地人不挡队列', () => {
     const { save, residence } = townSave()
     const residents = save.villagers.filter((villager) => sameCoord(villager.home, residence))
@@ -104,9 +103,9 @@ describe('离乡', () => {
       secondThere: world.view().villagers.some((villager) => villager.id === second.id),
     }
     advanceTo(world, gameSecondsOf(1, 'spring', 3, 8) + 600)
-    const stillOne = world.view().villagers.filter(
-      (villager) => villager.id === first.id || villager.id === second.id,
-    ).length
+    const stillOne = world
+      .view()
+      .villagers.filter((villager) => villager.id === first.id || villager.id === second.id).length
     advanceTo(world, gameSecondsOf(1, 'spring', 4, 8))
     expect({
       afterFirst,
@@ -167,7 +166,6 @@ describe('离乡', () => {
       reAnchored: reStarved.every((at, index) => at !== null && at > (starved[index] ?? 0)),
     }).toEqual({ allSet: true, allCleared: true, reAnchored: true })
   })
-
 
   it('走了的空岗下一拍被 AssignJobs 从闲人顶上', () => {
     const { save, residence } = townSave()
@@ -336,12 +334,14 @@ describe('迁入', () => {
       joined: joined.length,
       home: joined.every((villager) => sameCoord(villager.home, vacancyHome)),
       mood: joined.every((villager) => villager.mood === MOOD_BASE),
-      unique: new Set(after.villagers.map((villager) => villager.id)).size === after.villagers.length,
+      unique:
+        new Set(after.villagers.map((villager) => villager.id)).size === after.villagers.length,
       fresh: joined.every((villager) => villager.id > Math.max(...beforeIds)),
       names: after.chronicle.events.map((entry) => entry.name),
       types: after.chronicle.events.every((entry) => entry.type === 'arrival'),
       guests: after.guests,
-      invariant: after.homes.reduce((sum, home) => sum + home.residents, 0) === after.villagers.length,
+      invariant:
+        after.homes.reduce((sum, home) => sum + home.residents, 0) === after.villagers.length,
     }).toEqual({
       joined: waiting.people.length,
       home: true,
@@ -378,19 +378,18 @@ describe('迁入', () => {
       const reloadedWaiting = reloaded.view().guests !== null
       advanceTo(lazy, lazyArriveAt + GUEST_WAIT_GAME_SECONDS + 60)
       expect({
-      rejected,
-      stillThere,
-      reloadedWaiting,
-      expired: { guests: lazy.view().guests, events: lazy.view().chronicle.events },
+        rejected,
+        stillThere,
+        reloadedWaiting,
+        expired: { guests: lazy.view().guests, events: lazy.view().chronicle.events },
       }).toEqual({
-      rejected: { guests: null, events: [], people: beforePeople },
-      stillThere: true,
-      reloadedWaiting: true,
-      expired: { guests: null, events: [] },
+        rejected: { guests: null, events: [], people: beforePeople },
+        stillThere: true,
+        reloadedWaiting: true,
+        expired: { guests: null, events: [] },
       })
     }
   })
-
 
   it('客人态：等人答复期间不计人口、不进镇志、不参与离乡', () => {
     const { save } = guestTown(START, 2)

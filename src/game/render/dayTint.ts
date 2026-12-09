@@ -6,6 +6,7 @@
  * 清屏色的不透明度跟天黑程度走：白天全透明，露出页面底色。
  */
 import { Color } from 'three/webgpu'
+import { smoothstep } from '@src/game/core/math'
 import type { DayPhase } from '@src/game/core/dayPhase'
 
 /** 白天原色 */
@@ -19,9 +20,6 @@ const DUSK_TINT = new Color('#ffd0b6')
 
 /** 夜色：白天不透明度为 0，看不到 */
 export const NIGHT_SKY = new Color('#232b3d')
-
-/** 0→1 的平滑过渡，两端斜率为 0，换段时颜色不会折一下 */
-const smoothstep = (t: number): number => t * t * (3 - 2 * t)
 
 /** 当前色调写进 `target`：uniform 每帧复用同一个 Color，不新建对象 */
 export function dayTintAt(phase: DayPhase, progress: number, target: Color): Color {

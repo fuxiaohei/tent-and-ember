@@ -9,6 +9,7 @@ import {
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
+import { clamp } from '@src/game/core/math'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
@@ -303,7 +304,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
   const animateCamps = (realSeconds = 0): void => {
     const seconds = Number(sceneTime.value)
     // 烟的停 / 放缓现实秒：4× 不加速、暂停也淡得完
-    const smokeDt = Math.min(Math.max(realSeconds, 0), 0.25)
+    const smokeDt = clamp(realSeconds, 0, 0.25)
     for (const view of siteViews.values()) {
       // 建造中一抖一抖（foundation / construction 阶段）：阶段一换就重挂，不用收尾
       const shaking = view.stage !== 'finished'

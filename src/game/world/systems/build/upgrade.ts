@@ -2,31 +2,25 @@
  * 时间推进、落建筑、暂停与营地升级：都是在输入那一 tick 就地结算的系统。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { CAMP_UPGRADE_POP, EXPERIENCE_CAMP_GAIN, EXPERIENCE_UNLOCK_GAIN } from '@src/game/core/balance'
+import { CAMP_UPGRADE_POP } from '@src/game/core/balance'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
-import { grantExperience, upgradeExperience } from '@src/game/core/experience'
+import { upgradeExperience } from '@src/game/core/experience'
 import {
   annexCandidates,
-  buildCostOf,
   campUpgradeBlock,
   campUpgradeCost,
   greatCampAnnexCandidates,
   greatCampUpgradeBlock,
   greatCampUpgradeCost,
-  isPausable,
-  jobSlotsOf,
   lumberAnnexCandidates,
   lumberUpgradeBlock,
-  placeBlock,
-  stageAt,
 } from '@src/game/core/construction'
-import { accessTileOf } from '@src/game/core/hex/coverage'
-import { caravanPostOf } from '@src/game/core/hex/caravanPost'
+
 import { withoutRocks, withoutTrees } from '@src/game/core/hex/props'
 import { isForestElement } from '@src/game/core/hex/tiles'
-import { advanceGameSeconds } from '@src/game/core/gameTime'
+
 import { sameCoord } from '@src/game/core/hex/coords'
-import { roadTo, withLinks } from '@src/game/core/hex/roads'
+
 import { addStock, spendResources } from '@src/game/core/resources'
 import { nextVillagerId, villagersAt } from '@src/game/core/villagers'
 import {
@@ -37,7 +31,6 @@ import {
   HostInput,
   Plantations,
   Props,
-  Roads,
   Sites,
   Storage,
   Tech,
@@ -45,178 +38,6 @@ import {
   Time,
   Villagers,
 } from '@src/game/world/schema'
-
-
-/**
- * 时间往前推一帧：现实 1 秒 = 游戏 10 分钟 × 倍率。
- * `realSeconds` / `speed` 读完清零 —— 漏清会让同一段现实时间或同一次换档重复生效。
- */
-export const advanceTime = System(
-  'Game/AdvanceTime',
-  {
-    resources: { time: writeResource(Time) },
-    services: { input: service(HostInput) },
-  },
-  ({ resources, services }) => {
-    const requestedSpeed = services.input.speed
-    services.input.speed = undefined
-    const realSeconds = services.input.realSeconds
-    services.input.realSeconds = 0
-
-    const time = resources.time.get()
-    const speed = requestedSpeed ?? time.speed
-    const seconds = advanceGameSeconds(time.seconds, realSeconds, speed)
-    if (seconds !== time.seconds || speed !== time.speed) {
-      resources.time.set({ seconds, speed, lastAt: time.seconds })
-    }
-  },
-)
-
-/**
- * 落一座建筑：读完 `place` 就地清空；不能造就当没点。
- *
- * 规则在 `core/construction.ts`（`placeBlock`）：地、树石、占地、可达，最后看仓储够不够费用。
- * 阶段与进度不存，读模型按动工时刻现算。落地时从仓储扣掉这一座的费用。
- *
- * 顺带铺路：从这一格往外接到最近的一格路或建筑上（第一座建筑没得接，不铺）。
- */
-export const placeBuilding = System(
-  'Game/PlaceBuilding',
-  {
-    resources: {
-      tiles: readResource(Tiles),
-      grid: readResource(Grid),
-      sites: writeResource(Sites),
-      caravanPost: writeResource(CaravanPost),
-      roads: writeResource(Roads),
-      storage: writeResource(Storage),
-      plantations: readResource(Plantations),
-      experience: writeResource(Experience),
-      tech: readResource(Tech),
-      time: readResource(Time),
-    },
-    services: { input: service(HostInput) },
-  },
-  ({ resources, services }) => {
-    const request = services.input.place
-    if (request === undefined) return
-    services.input.place = undefined
-    const sites = resources.sites.get()
-    const store = resources.storage.get()
-    const fields = resources.plantations.get().flatMap((farm) => farm.order)
-    const stock = store.warehouses.reduce(
-      (total, warehouse) => addStock(total, warehouse.stock),
-      store.camp,
-    )
-    if (
-      placeBlock(
-        request.building,
-        request.coord,
-        resources.tiles.get(),
-        sites,
-        stock,
-        fields,
-        resources.caravanPost.get()?.coord ?? null,
-      ) !== null
-    ) {
-      return
-    }
-    const cost = buildCostOf(request.building)
-    if (cost.length > 0) {
-      const paid = spendResources(
-        [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
-        cost,
-      )
-      if (paid === null) return
-      resources.storage.set({
-        ...store,
-        camp: paid[0]!,
-        warehouses: store.warehouses.map((warehouse, index) => ({
-          ...warehouse,
-          stock: paid[index + 1]!,
-        })),
-      })
-    }
-    resources.sites.set([
-      ...sites,
-      {
-        building: request.building,
-        coord: request.coord,
-        // 有岗位的建筑等人到齐才动工，其它建筑落位即开工
-        startedAt: jobSlotsOf(request.building) > 0 ? null : resources.time.get().seconds,
-        workers: [],
-        paused: false,
-      },
-    ])
-    // 市场落下的同趟定商队出现点：地图边缘挑走得到市场的一格，挑定写档不再挪；顺手记下落成时刻（判补场）
-    if (request.building === 'market') {
-      const placed = resources.sites.get()
-      const spot = caravanPostOf(
-        resources.grid.get().cells,
-        resources.tiles.get(),
-        placed,
-        request.coord,
-        fields,
-      )
-      resources.caravanPost.set(
-        spot === null ? null : { coord: spot, placedAt: resources.time.get().seconds },
-      )
-    }
-    // 放下营地 / 市场送经验，变动排进队列给 toast 报；市场同时是 AGE II 的解锁项，落位之后才算上限
-    const camp = request.building === 'base-camp'
-    if (camp || request.building === 'market') {
-      resources.experience.set(
-        grantExperience(resources.experience.get(), resources.sites.get(), resources.tech.get(), {
-          reason: camp ? 'camp' : 'market',
-          amount: camp ? EXPERIENCE_CAMP_GAIN : EXPERIENCE_UNLOCK_GAIN,
-        }),
-      )
-    }
-    // 新建筑自己还没记账：先按已有的路网找最近的一格接上（渔场铺到岸边）
-    const roads = resources.roads.get()
-    const tiles = resources.tiles.get()
-    const access = accessTileOf(request.coord, request.building, tiles)
-    const network = { roads, sites: sites.map((site) => site.coord) }
-    const laid = withLinks(roads, roadTo(access, network, tiles))
-    // 市场这一趟再从商队出现点铺一条直通市场的路：商队进岛跑的就是这条道
-    const post = resources.caravanPost.get()
-    resources.roads.set(
-      request.building === 'market' && post !== null
-        ? withLinks(laid, roadTo(post.coord, { roads: [], sites: [request.coord] }, tiles))
-        : laid,
-    )
-  },
-)
-
-/**
- * 暂停 / 恢复一座建成的生产建筑：只翻开关，工人由 `assignJobs` 统一清 / 补。
- * 在途车没回来之前 `assignJobs` 先不动人。
- */
-export const setSitePause = System(
-  'Game/SetSitePause',
-  {
-    resources: { sites: writeResource(Sites), time: readResource(Time) },
-    services: { input: service(HostInput) },
-  },
-  ({ resources, services }) => {
-    const request = services.input.sitePause
-    services.input.sitePause = undefined
-    if (request === undefined) return
-    const sites = resources.sites.get()
-    const index = sites.findIndex((site) => sameCoord(site.coord, request.coord))
-    if (index < 0) return
-    const site = sites[index]!
-    if (!isPausable(site.building) || stageAt(site, resources.time.get().seconds) !== 'finished') {
-      return
-    }
-    if (site.paused === request.paused) return
-    resources.sites.set(
-      sites.map((current, at) =>
-        at === index ? { ...current, paused: request.paused } : current,
-      ),
-    )
-  },
-)
 
 /** 选附属格的随机盐：和吃饭 / 发车分开，换一档不会撞域 */
 const CAMP_UPGRADE_SEED_SALT = 6199
@@ -285,13 +106,20 @@ export const upgradeCamp = System(
     resources.experience.set({ ...experience, state: upgradeExperience(experience.state) })
     resources.sites.set(
       sites.map((site, at) =>
-        at === campIndex ? { ...site, building: 'grand-camp', annexes: [pick], startedAt: now } : site,
+        at === campIndex
+          ? { ...site, building: 'grand-camp', annexes: [pick], startedAt: now }
+          : site,
       ),
     )
     const villagers = resources.villagers.get()
     resources.villagers.set([
       ...villagers,
-      ...villagersAt(camp.coord, resources.grid.get().seed, nextVillagerId(villagers), CAMP_UPGRADE_POP),
+      ...villagersAt(
+        camp.coord,
+        resources.grid.get().seed,
+        nextVillagerId(villagers),
+        CAMP_UPGRADE_POP,
+      ),
     ])
   },
 )
@@ -372,7 +200,12 @@ export const upgradeGreatCamp = System(
     const villagers = resources.villagers.get()
     resources.villagers.set([
       ...villagers,
-      ...villagersAt(camp.coord, resources.grid.get().seed, nextVillagerId(villagers), CAMP_UPGRADE_POP),
+      ...villagersAt(
+        camp.coord,
+        resources.grid.get().seed,
+        nextVillagerId(villagers),
+        CAMP_UPGRADE_POP,
+      ),
     ])
   },
 )
@@ -433,7 +266,9 @@ export const upgradeLumberCamp = System(
     }
     resources.sites.set(
       sites.map((entry, at) =>
-        at === index ? { ...entry, building: 'timber-camp', annexes: [pick], startedAt: now } : entry,
+        at === index
+          ? { ...entry, building: 'timber-camp', annexes: [pick], startedAt: now }
+          : entry,
       ),
     )
   },

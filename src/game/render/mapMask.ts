@@ -9,6 +9,7 @@
  */
 import { DataTexture, LinearFilter, RedFormat, ClampToEdgeWrapping, UnsignedByteType } from 'three/webgpu'
 import { frameRect, tileAtFramePoint, type FrameRect, type TileFrame } from '@src/game/core/hex/coords'
+import { clamp } from '@src/game/core/math'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
 /** 每个世界单位铺几个像素：边界够细，羽化后看不出台阶 */
@@ -23,9 +24,6 @@ export interface MapMask {
   readonly height: number
 }
 
-const clampIndex = (value: number, max: number): number =>
-  Math.min(Math.max(value, 0), max)
-
 /** 可分离的盒式模糊：只抹边界，内部仍是纯 255 */
 function featherMask(
   data: Uint8Array,
@@ -39,13 +37,13 @@ function featherMask(
     const row = y * width
     let sum = 0
     for (let offset = -radius; offset <= radius; offset++) {
-      sum += data[row + clampIndex(offset, width - 1)]!
+      sum += data[row + clamp(offset, 0, width - 1)]!
     }
     for (let x = 0; x < width; x++) {
       horizontal[row + x] = Math.round(sum / size)
       sum +=
-        data[row + clampIndex(x + radius + 1, width - 1)]! -
-        data[row + clampIndex(x - radius, width - 1)]!
+        data[row + clamp(x + radius + 1, 0, width - 1)]! -
+        data[row + clamp(x - radius, 0, width - 1)]!
     }
   }
 
@@ -53,13 +51,13 @@ function featherMask(
   for (let x = 0; x < width; x++) {
     let sum = 0
     for (let offset = -radius; offset <= radius; offset++) {
-      sum += horizontal[clampIndex(offset, height - 1) * width + x]!
+      sum += horizontal[clamp(offset, 0, height - 1) * width + x]!
     }
     for (let y = 0; y < height; y++) {
       output[y * width + x] = Math.round(sum / size)
       sum +=
-        horizontal[clampIndex(y + radius + 1, height - 1) * width + x]! -
-        horizontal[clampIndex(y - radius, height - 1) * width + x]!
+        horizontal[clamp(y + radius + 1, 0, height - 1) * width + x]! -
+        horizontal[clamp(y - radius, 0, height - 1) * width + x]!
     }
   }
   return output

@@ -87,15 +87,15 @@ describe('商队交易（世界）', () => {
         [fromWarehouse.kind]: fromWarehouse.lot * 2,
       }
       const restored = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        storage: {
-          ...save.storage,
-          camp,
-          warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          storage: {
+            ...save.storage,
+            camp,
+            warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
+          },
         },
-      },
       })
       const before = restored.view()
       const campBefore = before.stores.find((store) => store.building === 'base-camp')!
@@ -106,18 +106,18 @@ describe('商队交易（世界）', () => {
       const campAfter = after.stores.find((store) => store.building === 'base-camp')!
       const warehouseAfter = after.stores.find((store) => store.building === 'warehouse')!
       expect({
-      campSold: campBefore.stock[fromCamp.kind] - campAfter.stock[fromCamp.kind],
-      warehouseSold:
-        warehouseBefore.stock[fromWarehouse.kind] - warehouseAfter.stock[fromWarehouse.kind],
-      campUntouched: campAfter.stock[fromWarehouse.kind],
-      warehouseUntouched: warehouseAfter.stock[fromCamp.kind],
-      coins: after.storage.coin - before.storage.coin,
+        campSold: campBefore.stock[fromCamp.kind] - campAfter.stock[fromCamp.kind],
+        warehouseSold:
+          warehouseBefore.stock[fromWarehouse.kind] - warehouseAfter.stock[fromWarehouse.kind],
+        campUntouched: campAfter.stock[fromWarehouse.kind],
+        warehouseUntouched: warehouseAfter.stock[fromCamp.kind],
+        coins: after.storage.coin - before.storage.coin,
       }).toEqual({
-      campSold: fromCamp.lot,
-      warehouseSold: fromWarehouse.lot,
-      campUntouched: 0,
-      warehouseUntouched: 0,
-      coins: fromCamp.price + fromWarehouse.price,
+        campSold: fromCamp.lot,
+        warehouseSold: fromWarehouse.lot,
+        campUntouched: 0,
+        warehouseUntouched: 0,
+        coins: fromCamp.price + fromWarehouse.price,
       })
     }
   })
@@ -132,11 +132,7 @@ describe('商队交易（世界）', () => {
     campedAt(world)
     const before = world.view()
     const row = before.trade.offer[0]!
-    for (const lots of [
-      { [row.kind]: row.max + 1 },
-      { [row.kind]: 1.5 },
-      {},
-    ] as const) {
+    for (const lots of [{ [row.kind]: row.max + 1 }, { [row.kind]: 1.5 }, {}] as const) {
       world.input.trade = { lots }
       world.tick()
     }
@@ -159,7 +155,6 @@ describe('商队交易（世界）', () => {
       afterVisit: true,
     })
   })
-
 
   it('成交的金币过一遍存档往返还在', () => {
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
@@ -307,8 +302,6 @@ describe('商队买入（世界）', () => {
       }).toEqual({ freeSpace: 0, goods: 0, coins: 0 })
     }
   })
-
-
 })
 
 describe('商队订单（世界）', () => {
@@ -328,9 +321,7 @@ describe('商队订单（世界）', () => {
       sizeOk:
         arrived[0]!.items.length >= 2 &&
         arrived[0]!.items.length <= 3 &&
-        arrived[0]!.items.every(
-          (item) => item.kind !== 'plank' && item.kind !== 'smoked-fish',
-        ),
+        arrived[0]!.items.every((item) => item.kind !== 'plank' && item.kind !== 'smoked-fish'),
       undone: arrived.every((order) => !order.done),
       cleared: cleared.length,
       nextYear: nextYear.length,
@@ -484,6 +475,4 @@ describe('商队订单（世界）', () => {
       done: after.trade.orders[0]!.done,
     }).toEqual({ coins: 0, wood: 20, food: 100, done: false })
   })
-
-
 })

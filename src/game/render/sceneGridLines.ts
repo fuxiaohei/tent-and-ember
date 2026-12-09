@@ -1,0 +1,107 @@
+/**
+ * 六边形网格线、地块边界与描边环几何。
+ *
+ * 颜色按昼夜色调乘在场景层里做；这里只负责建线与几何。
+ */
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  LineBasicMaterial,
+  LineSegments,
+  type Scene,
+} from 'three/webgpu'
+import { HEX_CORNERS, HEX_SIZE, type HexPoint } from '@src/game/core/hex/coords'
+import { LINE_LAYER_Y } from '@src/game/models/layers'
+
+/** 内部网格线（zinc-200） */
+const GRID_LINE = '#e4e4e7'
+/** 地块轮廓（zinc-400） */
+const MAP_BOUNDARY = '#a1a1aa'
+/** 线色按昼夜色调乘：白天是原色，夜里一起压暗 */
+export const GRID_LINE_COLOR = new Color(GRID_LINE)
+export const MAP_BOUNDARY_COLOR = new Color(MAP_BOUNDARY)
+
+export interface GridLinesDeps {
+  scene: Scene
+  segments: {
+    readonly inner: readonly number[]
+    readonly boundary: readonly number[]
+  }
+}
+
+export function createGridLines({ scene, segments }: GridLinesDeps) {
+  const addLines = (lines: readonly number[], material: LineBasicMaterial): LineSegments => {
+    const positions: number[] = []
+    for (let index = 0; index < lines.length; index += 4) {
+      positions.push(
+        lines[index]!,
+        LINE_LAYER_Y,
+        lines[index + 1]!,
+        lines[index + 2]!,
+        LINE_LAYER_Y,
+        lines[index + 3]!,
+      )
+    }
+    const geometry = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(positions, 3),
+    )
+    const object = new LineSegments(geometry, material)
+    scene.add(object)
+    return object
+  }
+
+  // 单独留引用：`object.material` 是 `Material | Material[]`，不好 dispose
+  const innerMaterial = new LineBasicMaterial({ color: GRID_LINE })
+  const boundaryMaterial = new LineBasicMaterial({ color: MAP_BOUNDARY })
+  const innerLines = addLines(segments.inner, innerMaterial)
+  const boundaryLines = addLines(segments.boundary, boundaryMaterial)
+
+  const dispose = (): void => {
+    innerLines.geometry.dispose()
+    boundaryLines.geometry.dispose()
+    innerMaterial.dispose()
+    boundaryMaterial.dispose()
+  }
+
+  return { innerMaterial, boundaryMaterial, innerLines, boundaryLines, dispose }
+}
+
+/** 六边形环带（选中描边 / 范围虚线）：一格边宽 `band`，铺在 `y` */
+export function hexRingPositions(band: number, y: number): number[] {
+  const halfBand = band / 2 / Math.cos(Math.PI / 6)
+  const radiusOf = (scale: number): HexPoint[] =>
+    HEX_CORNERS.map((point) => ({ x: point.x * scale, z: point.z * scale }))
+  const outer = radiusOf((HEX_SIZE + halfBand) / HEX_SIZE)
+  const inner = radiusOf((HEX_SIZE - halfBand) / HEX_SIZE)
+  const positions: number[] = []
+  for (let index = 0; index < outer.length; index++) {
+    const next = (index + 1) % outer.length
+    const o0 = outer[index]!
+    const o1 = outer[next]!
+    const i0 = inner[index]!
+    const i1 = inner[next]!
+    positions.push(
+      o0.x,
+      y,
+      o0.z,
+      o1.x,
+      y,
+      o1.z,
+      i1.x,
+      y,
+      i1.z,
+      o0.x,
+      y,
+      o0.z,
+      i1.x,
+      y,
+      i1.z,
+      i0.x,
+      y,
+      i0.z,
+    )
+  }
+  return positions
+}

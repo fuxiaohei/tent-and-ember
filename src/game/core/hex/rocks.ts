@@ -9,6 +9,7 @@
  * 只产出数据，不依赖 three / DOM；每格一条独立随机流，同一 seed 永远同一堆石头。
  */
 import { ROCKS_PER_TILE, STONE_PER_ROCK } from '@src/game/core/balance'
+import { clamp } from '@src/game/core/math'
 import { hash2, hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { TerrainMap } from '@src/game/core/hex/terrain'
@@ -83,7 +84,7 @@ export function buildRocks(terrain: TerrainMap, seed: number): RockPlacement[] {
         z: center.z + Math.sin(angle) * distance,
         scale: SCALE_MIN + rng() * SCALE_SPREAD,
         yaw: rng() * Math.PI * 2,
-        colorIndex: Math.max(0, Math.min(ROCK_TIER_COUNT - 1, tier + shift)),
+        colorIndex: clamp(tier + shift, 0, ROCK_TIER_COUNT - 1),
         variant: Math.floor(rng() * 0x7fffffff),
         stone: stoneOf(seed, tile, index),
       })

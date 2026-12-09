@@ -13,16 +13,9 @@ import {
 import type { UpgradeBlock } from '@src/game/core/construction'
 import type { Villager } from '@src/game/core/villagers'
 import type { TileCoord } from '@src/game/core/hex/coords'
-import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
-import type { Terrain } from '@src/game/core/hex/terrain'
-import type { TileResources } from '@src/game/core/hex/props'
-import type { GroundElement } from '@src/game/core/hex/tiles'
-import type { SelectedVillagerView } from '@src/game/driver'
-import {
-  formatResource,
-  type ResourceKind,
-  type ResourceStock,
-} from '@src/game/core/resources'
+import type { CropId } from '@src/game/core/hex/specimens'
+import type { SelectedVillagerView, TileSelection } from '@src/game/driver'
+import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { buildingValue } from '@src/strings/format'
 import { IconAlert, IconTrendDown } from '@src/ui/icons'
@@ -63,28 +56,10 @@ function ResourceItem(props: {
   )
 }
 
-interface TileInfoProps {
-  readonly coord: TileCoord
-  readonly terrain: Terrain
-  readonly element?: GroundElement
+/** 地块卡 = 驱动层交来的选中格读数 + 卡片自己的操作与名单 */
+interface TileInfoCardProps extends TileSelection {
   /** 冬天冻住的湖面：地形下面多一行提醒 */
   readonly frozen?: boolean
-  /** 这一格上的建筑 */
-  readonly building?: BuildingId
-  /** 建筑编号：同系按落位顺序 1 起，唯一建筑不带 */
-  readonly serial?: number
-  /** 商队正驻在这一格：白天来访 / 过夜 */
-  readonly caravan?: 'resting' | 'camped'
-  /** 这一格上的作物田 */
-  readonly field?: {
-    readonly crop: CropId
-    readonly stage: CropStage
-    readonly progress: number
-    readonly remaining: number
-    readonly harvesting: boolean
-  }
-  /** 这一格的资源合计 */
-  readonly resources: TileResources
   /** 住这一格的人：只有营地有，按名字列表画头像 */
   readonly residents: readonly Villager[]
   /** 这格是住处：可住人数（不是住处不带） */
@@ -105,44 +80,12 @@ interface TileInfoProps {
   readonly onShowTile: (coord: TileCoord) => void
   /** 高亮中的那个人：人物块在他被点的那组名单下面展开；`null` = 没选人 */
   readonly focus: SelectedVillagerView | null
-  /** 这一格工地的岗位：没有岗位要求的建筑不带 */
-  readonly job?: { readonly required: number; readonly assigned: number }
-  /** 这一格是生产场正在采的目标格：值是采的资源，那一项才带下降符号 */
-  readonly gathering?: ResourceKind
-  /** 这一格是生产建筑：采的是什么资源、库存 / 上限 */
-  readonly inventory?: {
-    readonly resource: ResourceKind
-    readonly stored: number
-    readonly capacity: number
-    readonly full: boolean
-    /** 木 / 石在范围里采完了：状态行改成红色提示 */
-    readonly exhausted?: boolean
-    /** 种植园才有：这一片现在种什么 */
-    readonly crop?: CropId
-    /** 种植园才有：能选哪几种作物（买下 Corn 科技后才有玉米） */
-    readonly cropChoices?: readonly CropId[]
-    /** 锯木厂 / 熏鱼坊才有：原料仓各条（锯木厂一条木头，熏鱼坊木头 + 鱼） */
-    readonly raws?: readonly { readonly kind: ResourceKind; readonly stored: number; readonly capacity: number }[]
-  }
-  /** 这一格是正在长的幼林：长的进度 0~1 */
-  readonly growth?: { readonly progress: number }
-  /** 建成的生产建筑才有：现在是否暂停 */
-  readonly pause?: { readonly paused: boolean }
   /** 点暂停 / 恢复按钮 */
   readonly onTogglePause?: () => void
   /** 改种植园的作物：只有买下 Corn 科技才有得选 */
   readonly onCropChange?: (crop: CropId) => void
-  /** 这一格是 basecamp：升级按钮（`block` 是卡住的那一项，`null` = 可以升级） */
-  readonly upgrade?: { readonly block: UpgradeBlock }
   /** 点升级按钮 */
   readonly onUpgrade?: () => void
-  /** 这一格是营地 / 仓库：这一份仓储的合计 / 上限与分类明细（AGE II 前只列基础四种） */
-  readonly storage?: {
-    readonly total: number
-    readonly capacity: number
-    readonly stock: ResourceStock
-    readonly kinds: readonly ResourceKind[]
-  }
 }
 
 /** 升级的三种：营地升大营 / 大营建镇 / 伐木场升林场 */
@@ -170,7 +113,7 @@ function upgradeNeedText(block: UpgradeBlock, kind: UpgradeKind): string {
   return strings.build.upgradeNeed.resource(cost[block] ?? 0, strings.resources.name[block])
 }
 
-export function TileInfoCard(props: TileInfoProps) {
+export function TileInfoCard(props: TileInfoCardProps) {
   /** 田里还剩多少能采：熟了之后随采摘往下走 */
   const fieldRemaining = (): number => props.field?.remaining ?? 0
   /** 伐木场升林场、营地升大营、大营建镇，三套文案与费用 */

@@ -15,7 +15,7 @@ import {
   MeshBasicNodeMaterial,
 } from 'three/webgpu'
 import { attribute, float, fract, mx_noise_float, positionLocal, positionWorld, select, sin, smoothstep, atan, texture, uniform, vec2, vec3 } from 'three/tsl'
-import { clamp01 } from '@src/game/core/math'
+import { clamp01, smoothstep as ease } from '@src/game/core/math'
 import { WEATHER_FADE_SECONDS } from '@src/game/core/weather'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import type { ShadowField } from '@src/game/render/cloudLayout'
@@ -219,7 +219,7 @@ export function createCloudShadows(options: {
         }
         if (coverageProgress < 1) {
           coverageProgress = Math.min(1, coverageProgress + realSeconds / WEATHER_FADE_SECONDS)
-          const t = coverageProgress * coverageProgress * (3 - 2 * coverageProgress)
+          const t = ease(coverageProgress)
           coverageValue = coverageFrom + (coverageTo - coverageFrom) * t
           // 面积倍率开方后才是每片影子的边长缩放
           coverage.value = Math.sqrt(coverageValue)

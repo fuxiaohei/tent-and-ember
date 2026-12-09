@@ -1,0 +1,320 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import type { MapProps } from '@src/game/core/hex/props'
+import type { TileMap } from '@src/game/core/hex/tiles'
+import {
+  createGameDriver,
+  selectionOf,
+  type HexGridScene,
+  type SelectionView,
+} from '@src/game/driver'
+
+import { experienceViewOf, initialExperience } from '@src/game/core/experience'
+
+import {
+  BASIC_RESOURCE_KINDS,
+  EMPTY_RESOURCES,
+  STORED_RESOURCE_KINDS,
+} from '@src/game/core/resources'
+import type { SiteView } from '@src/game/world/gameWorld'
+import { makeDriver } from './fixtures'
+
+describe('选中与卡片', () => {
+  it('选中变化时发事件，点空白不发', () => {
+    const { driver, events } = makeDriver()
+    const cells = driver.view().grid.cells
+    const first = cells[0]!
+    const second = cells[cells.length - 1]!
+
+    driver.select(first)
+    expect(events.at(-1)).toMatchObject({
+      type: 'tile-selected',
+      tile: { coord: first },
+      changed: true,
+    })
+
+    driver.select(second)
+    expect(events.at(-1)).toMatchObject({
+      type: 'tile-selected',
+      tile: { coord: second },
+      changed: true,
+    })
+
+    // 点空白不改变选中：面板不会因为点背景消失
+    driver.select(null)
+    expect(events).toHaveLength(2)
+  })
+  it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
+    const at: TileCoord = { col: 1, row: 0 }
+    const camp: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: (coord) => {
+        if (!sameCoord(coord, at) && !sameCoord(coord, camp)) return undefined
+        return sameCoord(coord, at)
+          ? { inside: true, terrain: 'forest', element: 'dense-forest' }
+          : { inside: true, terrain: 'flat' }
+      },
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const props: MapProps = {
+      trees: [{ ...at, wood: 30 }] as unknown as MapProps['trees'],
+      rocks: [],
+    }
+    const site: SiteView = {
+      building: 'lumber-camp',
+      coord: camp,
+      startedAt: 0,
+      workers: [{ id: 0, arriveAt: 0 }],
+      paused: false,
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      workNow: true,
+      harvest: {
+        camp,
+        resource: 'wood',
+        target: at,
+        remaining: 12,
+        stored: 8.7,
+        capacity: 400,
+        full: false,
+        exhausted: false,
+      },
+    }
+    const view: SelectionView = {
+      plantings: [],
+      tiles,
+      props,
+      fish: new Map(),
+      campUpgrade: 'experience',
+      greatCampUpgrade: null,
+      experience: experienceViewOf(initialExperience(0), 0),
+      sites: [site],
+      caravanPost: null,
+      caravan: null,
+      stores: [],
+      fields: [],
+    }
+
+    const selection = selectionOf(view, at)!
+    expect(selection.gathering).toBe('wood')
+    expect(selection.resources.wood).toBe(12)
+    // 伐木场自己那一格不是目标格，但卡片要带库存 / 上限
+    expect(selectionOf(view, camp)?.gathering).toBeUndefined()
+    expect(selectionOf(view, camp)?.inventory).toEqual({
+      resource: 'wood',
+      stored: 8,
+      capacity: 400,
+      full: false,
+      exhausted: false,
+    })
+
+    // 范围里采光了：卡片带 exhausted，界面据此把状态行改成红色提示
+    const depleted: SiteView = {
+      ...site,
+      harvest: { ...site.harvest!, target: null, remaining: 0, exhausted: true },
+    }
+    expect(selectionOf({ ...view, sites: [depleted] }, camp)?.inventory?.exhausted).toBe(true)
+
+    const idle: SelectionView = { ...view, sites: [] }
+    const plain = selectionOf(idle, at)!
+    expect(plain.gathering).toBeUndefined()
+    expect(plain.resources.wood).toBe(30)
+
+    // 采石场的目标格：扣的是石头，不是木头
+    const stony: TileMap = {
+      ...tiles,
+      get: (coord) =>
+        sameCoord(coord, at)
+          ? { inside: true, terrain: 'gravel', element: 'few-stones' }
+          : { inside: true, terrain: 'flat' },
+    }
+    const rocks: MapProps = {
+      trees: [],
+      rocks: [{ ...at, stone: 40 }] as unknown as MapProps['rocks'],
+    }
+    const quarry: SiteView = {
+      ...site,
+      building: 'quarry',
+      harvest: { ...site.harvest!, resource: 'stone', remaining: 25 },
+    }
+    const stoneView: SelectionView = { ...view, tiles: stony, props: rocks, sites: [quarry] }
+    const stonePick = selectionOf(stoneView, at)!
+    expect(stonePick.gathering).toBe('stone')
+    expect(stonePick.resources.stone).toBe(25)
+    expect(stonePick.resources.wood).toBe(0)
+
+    // 渔场的目标格：扣的是鱼（现值满、被捞掉的部分单独扣）
+    const water: TileMap = {
+      ...tiles,
+      get: (coord) =>
+        sameCoord(coord, at)
+          ? { inside: true, terrain: 'lake' }
+          : { inside: true, terrain: 'flat' },
+    }
+    const fish = new Map([[`${at.col},${at.row}`, { cap: 120, current: 120, since: 0 }]])
+    const fishery: SiteView = {
+      ...site,
+      building: 'fishery',
+      harvest: { ...site.harvest!, resource: 'fish', remaining: 90 },
+    }
+    const fishView: SelectionView = {
+      ...view,
+      tiles: water,
+      props: { trees: [], rocks: [] },
+      fish,
+      sites: [fishery],
+    }
+    const fishPick = selectionOf(fishView, at)!
+    expect(fishPick.gathering).toBe('fish')
+    expect(fishPick.resources.fish).toEqual({ current: 90, cap: 120 })
+    expect(fishPick.resources.wood).toBe(0)
+  })
+  it('选中营地与仓库：卡片各带这一份仓储的合计与上限', () => {
+    const camp: TileCoord = { col: 0, row: 0 }
+    const store: TileCoord = { col: 1, row: 0 }
+    const tiles: TileMap = {
+      get: (coord) =>
+        sameCoord(coord, camp) || sameCoord(coord, store)
+          ? { inside: true, terrain: 'flat' }
+          : undefined,
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const site = (building: SiteView['building'], coord: TileCoord): SiteView => ({
+      building,
+      coord,
+      startedAt: 0,
+      workers: [],
+      paused: false,
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      workNow: true,
+    })
+    const campStock = { ...EMPTY_RESOURCES, wood: 60, food: 100 }
+    const warehouseStock = { ...EMPTY_RESOURCES, stone: 5, fish: 3 }
+    const view: SelectionView = {
+      plantings: [],
+      tiles,
+      props: { trees: [], rocks: [] },
+      fish: new Map(),
+      campUpgrade: 'experience',
+      greatCampUpgrade: null,
+      experience: experienceViewOf(initialExperience(0), 0),
+      sites: [site('base-camp', camp), site('warehouse', store)],
+      caravanPost: null,
+      caravan: null,
+      fields: [],
+      stores: [
+        {
+          coord: camp,
+          building: 'base-camp',
+          stock: campStock,
+          capacity: 400,
+          total: 120,
+        },
+        {
+          coord: store,
+          building: 'warehouse',
+          stock: warehouseStock,
+          capacity: 600,
+          total: 8,
+        },
+      ],
+    }
+
+    expect(selectionOf(view, camp)?.storage).toEqual({
+      total: 120,
+      capacity: 400,
+      stock: campStock,
+      kinds: BASIC_RESOURCE_KINDS,
+    })
+    expect(selectionOf(view, store)?.storage).toEqual({
+      total: 8,
+      capacity: 600,
+      stock: warehouseStock,
+      kinds: BASIC_RESOURCE_KINDS,
+    })
+
+    // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列六种仓储货物（金币在资源栏）
+    expect(
+      selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
+    ).toEqual(STORED_RESOURCE_KINDS)
+  })
+  it('场景点人收格换独立卡、卡内点人就地展开；换格收人', async () => {
+    // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈、`flyToVillager` 记飞镜头
+    const ring: { tile: unknown; villager: number | null } = { tile: null, villager: null }
+    const flown: number[] = []
+    const noop = (): void => {}
+    const scene = {
+      setSelected(coord: TileCoord | null) {
+        ring.tile = coord
+      },
+      setSelectedVillager(id: number | null) {
+        ring.villager = id
+      },
+      flyToVillager(id: number) {
+        flown.push(id)
+      },
+      setMode: noop,
+      setWeather: noop,
+      setSeason: noop,
+      setTime: noop,
+      setProps: noop,
+      setSites: noop,
+      setCaravan: noop,
+      setFields: noop,
+      setVillagers: noop,
+      setGuests: noop,
+      setRoads: noop,
+      setTiles: noop,
+      setBuildMode: noop,
+      advance: noop,
+      resetView: noop,
+      dispose: noop,
+      anchorOf: () => undefined,
+    } as unknown as HexGridScene
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const driver = createGameDriver({
+      frame: GRID_FRAME,
+      createScene: async () => scene,
+    })
+    driver.mount({} as HTMLElement)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const [a, b] = driver.view().grid.cells.filter((cell) => driver.view().tiles.get(cell)?.inside)
+    expect(a).toBeDefined()
+    expect(b).toBeDefined()
+
+    driver.select(a!)
+    driver.focusVillager(2)
+    // 卡内点人：格圈人圈并存
+    expect(ring).toMatchObject({ tile: a, villager: 2 })
+    // Esc 收人不动格
+    driver.focusVillager(null)
+    expect(ring).toMatchObject({ tile: a, villager: null })
+    // 场景点人：收格换独立卡
+    driver.selectVillager(3)
+    expect(ring).toMatchObject({ tile: null, villager: 3 })
+    // 同一个人再点收起
+    driver.selectVillager(3)
+    expect(ring).toMatchObject({ villager: null })
+    // 换格把人一起收掉
+    driver.select(a!)
+    driver.focusVillager(4)
+    driver.select(b!)
+    expect(ring).toMatchObject({ tile: b, villager: null })
+    // 飞镜头只跟点名单：卡内点人飞，场景点人与收起不飞
+    expect(flown).toEqual([2, 4])
+    driver.dispose()
+    // dispose 后世界不再推进
+    const seconds = driver.view().seconds
+    driver.step(3600)
+    expect(driver.view().seconds).toBe(seconds)
+    vi.unstubAllGlobals()
+  })
+})

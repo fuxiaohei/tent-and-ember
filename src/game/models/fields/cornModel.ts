@@ -9,6 +9,7 @@
  * 明暗按三角形法线烘进顶点色；叶尖按高度吃风（`buildingGeometryOf` 的吃风区间），
  * 苗床柔度为 0，风再大也不动。全部只产出 `BufferGeometry`。
  */
+import { clamp01 } from '@src/game/core/math'
 import { PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushPebble } from '@src/game/models/kit/primitives'
 import {
@@ -286,7 +287,7 @@ export function buildCornFieldGeometry(stage: CropStage): BuildingParts {
     {
       start: 0,
       end: bodyPositions.length / 3,
-      flex: (y: number) => Math.min(1, Math.max(0, (y - BED_TOP) / CORN.height)),
+      flex: (y: number) => clamp01((y - BED_TOP) / CORN.height),
     },
   ]
 

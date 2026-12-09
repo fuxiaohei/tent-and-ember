@@ -1,0 +1,124 @@
+/**
+ * 营地 / 大营 / AGE II 的存档夹具：经验、升级与后续系统的测试共用。
+ */
+import {
+  EXPERIENCE_MAX,
+  GAME_SECONDS_PER_REAL_SECOND,
+  GREAT_CAMP_UPGRADE_COST,
+} from '@src/game/core/balance'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import { totalGameSecondsOf } from '@src/game/core/construction'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import type { GameSave } from '@src/game/core/save'
+import { createGameWorld } from '@src/game/world/gameWorld'
+
+/** 建好营地的存档：升级测试拿它各自喂资源 / 经验。营地周围六格全是空地 */
+export function campSave(startSeconds = 3000): { save: GameSave; spot: TileCoord } {
+  const world = createGameWorld({
+    frame: GRID_FRAME,
+    seed: 11,
+    name: 'Test Hollow',
+    startSeconds,
+  })
+  const view = world.view()
+  const spot = view.grid.cells.find((cell) => {
+    const tile = view.tiles.get(cell)
+    return (
+      tile?.terrain === 'flat' &&
+      tile.element === undefined &&
+      neighbors(cell.col, cell.row).every((next) => {
+        const around = view.tiles.get(next)
+        return (
+          around !== undefined &&
+          around.inside &&
+          around.terrain === 'flat' &&
+          around.element === undefined
+        )
+      })
+    )
+  })!
+  world.input.place = { building: 'base-camp', coord: spot }
+  world.tick()
+  // 升级要求营地已建成：把两段工期走完，顺带长出自己的 4 个村民
+  world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+  world.tick()
+  return { save: world.save(), spot }
+}
+
+/** 把一份营地存档喂到「经验到顶 + 付得起」 */
+export function fedSave(save: GameSave): GameSave {
+  return {
+    ...save,
+    experience: { ...save.experience!, value: EXPERIENCE_MAX },
+    storage: {
+      ...save.storage,
+      camp: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 200, fish: 0 },
+    },
+  }
+}
+
+/** 大营已建成、经验满格、资源正好够建镇：建镇测试的起点 */
+
+export function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileCoord } {
+  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  upgraded.input.upgradeCamp = true
+  upgraded.tick()
+  upgraded.input.realSeconds = totalGameSecondsOf('grand-camp') / GAME_SECONDS_PER_REAL_SECOND
+  upgraded.tick()
+  const save = upgraded.save()
+  const site = save.sites[0]!
+  return {
+    save: {
+      ...save,
+      experience: { ...save.experience!, value: EXPERIENCE_MAX },
+      // 结算已对齐当前时刻：这一拍不再补扣小时经验，100 才停得住
+      consumption: { ...save.consumption, lastMealAt: save.seconds },
+      // 资源 150 木正好压线：先记成已达成，这一拍不再送经验把 100 夹回上限
+      chronicle: {
+        ...save.chronicle!,
+        milestones: [...(save.chronicle?.milestones ?? []), { id: 'wood-stock', at: 0 }],
+      },
+      storage: {
+        ...save.storage,
+        camp: { ...EMPTY_RESOURCES, ...GREAT_CAMP_UPGRADE_COST },
+      },
+    },
+    spot: site.coord,
+    annex: site.annexes![0]!,
+  }
+}
+
+/** 进了 AGE II 的存档：营地升级走完（经验归零、age 2），资源给够建市场与买三张科技；`value` 是读回时的经验 */
+
+export function age2Save(value: number): GameSave {
+  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  upgraded.input.upgradeCamp = true
+  upgraded.tick()
+  const save = upgraded.save()
+  return {
+    ...save,
+    experience: { ...save.experience!, value },
+    storage: {
+      ...save.storage,
+      camp: { ...EMPTY_RESOURCES, wood: 500, stone: 200, food: 500, coin: 500 },
+    },
+    // 存量已经过 wood-stock / coin-purse 的门槛：这两张按更早达成记，用例只盯解锁送的经验
+    chronicle: {
+      milestones: [
+        { id: 'wood-stock', at: 0 },
+        { id: 'coin-purse', at: 0 },
+      ],
+      deliveries: 0,
+      trades: 0,
+      tradeValue: 0,
+      incidentAt: null,
+      festivals: 0,
+      petitions: 0,
+      orders: 0,
+      foundedAt: null,
+      events: [],
+      departures: 0,
+    },
+  }
+}

@@ -19,6 +19,7 @@
  * 晾衣绳的布条也吃风（柔度按垂点离绳的高度给）。全部只产出 `BufferGeometry`，
  * 不含材质与场景。
  */
+import { clamp01 } from '@src/game/core/math'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
@@ -319,7 +320,7 @@ export function pushClothesline(
     ranges.push({
       start,
       end: positions.length / 3,
-      flex: (y: number) => Math.min(1, Math.max(0, (top - y) * 3)),
+      flex: (y: number) => clamp01((top - y) * 3),
     })
   }
   return ranges

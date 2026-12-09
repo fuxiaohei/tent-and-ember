@@ -9,33 +9,20 @@ import {
   Color,
   DoubleSide,
   Float32BufferAttribute,
-  LineBasicMaterial,
-  LineSegments,
   Mesh,
   MeshBasicMaterial,
-  Plane,
-  Raycaster,
   Scene,
-  Vector2,
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import {
-  HEX_CORNERS,
-  HEX_SIZE,
-  sameCoord,
-  tileAtFramePoint,
-  tileCenter,
-  type HexPoint,
-  type TileCoord,
-} from '@src/game/core/hex/coords'
+import { HEX_SIZE, sameCoord, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { buildEdgeSegments } from '@src/game/core/hex/grid'
 import { type PlaceableBuilding, type SiteStage } from '@src/game/core/construction'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { insideLookup, shapeBounds, type MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
-import { pickVillagerAt, type HomeSpots, type Villager } from '@src/game/core/villagers'
+import { type HomeSpots, type Villager } from '@src/game/core/villagers'
 import type { FarmFieldView } from '@src/game/core/farm'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -51,7 +38,6 @@ import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildRoadBatch } from '@src/game/models/nature/roadModel'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { createFestivalDecor } from '@src/game/render/sceneFestival'
-import { LINE_LAYER_Y } from '@src/game/models/layers'
 import { ROCK_SHADOW_COLOR } from '@src/game/models/nature/rockModel'
 import { lakePairSum } from '@src/game/render/terrainPalette'
 import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
@@ -59,31 +45,33 @@ import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMateria
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
 import { createGroundLayer } from '@src/game/render/sceneGround'
+import {
+  createGridLines,
+  GRID_LINE_COLOR,
+  MAP_BOUNDARY_COLOR,
+  hexRingPositions,
+} from '@src/game/render/sceneGridLines'
+import { createPointerController } from '@src/game/render/scenePointer'
+import { createSelection } from '@src/game/render/sceneSelection'
+import { createStatsTicker } from '@src/game/render/sceneStats'
+import type { SceneStats } from '@src/game/render/sceneStats'
 import { createPropLayer } from '@src/game/render/sceneProps'
 import { createSiteLayer } from '@src/game/render/sceneSites'
 import { createCaravanLayer, type CaravanOnIsland } from '@src/game/render/sceneCaravan'
 import { createFieldLayer } from '@src/game/render/sceneFields'
-import { createVillagerLayer, type GuestScene, type WorkSite } from '@src/game/render/sceneVillagers'
+import {
+  createVillagerLayer,
+  type GuestScene,
+  type WorkSite,
+} from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
-/** 内部网格线（zinc-200） */
-const GRID_LINE = '#e4e4e7'
-/** 地块轮廓（zinc-400） */
-const MAP_BOUNDARY = '#a1a1aa'
 /** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
-const GRID_LINE_COLOR = new Color(GRID_LINE)
-const MAP_BOUNDARY_COLOR = new Color(MAP_BOUNDARY)
 const TREE_SHADOW_BASE = new Color(TREE_SHADOW_COLOR)
 const ROCK_SHADOW_BASE = new Color(ROCK_SHADOW_COLOR)
-/** 选中格描边（slate-400） */
-const SELECTED_COLOR = '#94a3b8'
 /** 提示气泡的锚点高度：格心正上方，高过营地旗杆 */
 const BUBBLE_ANCHOR_Y = 1.25
-/** 描边宽度按屏幕像素定，缩放时粗细不变 */
-const SELECTED_BAND_PX = 3
-/** 描边压在网格线之上 */
-const SELECTED_Y = 0.022
 
 /** 六边形的对边宽度（世界单位） */
 const TILE_WIDTH = Math.sqrt(3) * HEX_SIZE
@@ -91,12 +79,9 @@ const TILE_WIDTH = Math.sqrt(3) * HEX_SIZE
 const TILE_WIDTH_PX = 70
 /** 1× 时一个世界单位占多少 CSS 像素 */
 const PIXELS_PER_UNIT = TILE_WIDTH_PX / TILE_WIDTH
-/** 指针移动不超过这个像素数仍算点击 */
-const DRAG_THRESHOLD_PX = 4
-/** 点小人的命中半径（像素）：脚底投影点离指针这么近才算点中 */
-const VILLAGER_PICK_PX = 18
 
-export type CameraMode = 'pan' | 'rotate'
+export type { CameraMode } from '@src/game/render/scenePointer'
+import type { CameraMode } from '@src/game/render/scenePointer'
 
 /** 放置模式：场景只拿判定给虚影上色、按 id 取几何与范围，规则一行都不在这儿 */
 export interface BuildMode {
@@ -120,12 +105,7 @@ export interface SiteOnIsland {
   readonly workNow: boolean
 }
 
-/** 每秒报一次的调试读数 */
-export interface SceneStats {
-  readonly fps: number
-  readonly triangles: number
-  readonly drawCalls: number
-}
+export type { SceneStats } from '@src/game/render/sceneStats'
 
 export interface HexGridSceneOptions {
   /** 地图形状：由世界快照给 */
@@ -209,27 +189,6 @@ export interface HexGridScene {
  * 内外两条等距六边形之间拆成 6 个四边形（每格 12 个三角形）。
  * `band` 是压在边上的总宽度 —— 六边形半径差与垂直宽度的比值是 cos30°。
  */
-function hexRingPositions(band: number, y: number): number[] {
-  const halfBand = band / 2 / Math.cos(Math.PI / 6)
-  const radiusOf = (scale: number): HexPoint[] =>
-    HEX_CORNERS.map((corner) => ({ x: corner.x * scale, z: corner.z * scale }))
-  const outer = radiusOf((HEX_SIZE + halfBand) / HEX_SIZE)
-  const inner = radiusOf((HEX_SIZE - halfBand) / HEX_SIZE)
-
-  const positions: number[] = []
-  for (let corner = 0; corner < 6; corner++) {
-    const next = (corner + 1) % 6
-    const a = outer[corner]!
-    const b = outer[next]!
-    const c = inner[next]!
-    const d = inner[corner]!
-    positions.push(a.x, y, a.z, b.x, y, b.z, c.x, y, c.z)
-    positions.push(a.x, y, a.z, c.x, y, c.z, d.x, y, d.z)
-  }
-  return positions
-}
-
-/** 在容器里建网格场景 */
 export async function createHexGridScene(
   container: HTMLElement,
   options: HexGridSceneOptions,
@@ -296,53 +255,19 @@ export async function createHexGridScene(
     lakePairTo,
     lakeFrozen,
     dispose: disposeGround,
-  } = createGroundLayer({ scene, grid, tiles, landCells, waterCells, seasonBlend, sceneTint, sceneTime })
+  } = createGroundLayer({
+    scene,
+    grid,
+    tiles,
+    landCells,
+    waterCells,
+    seasonBlend,
+    sceneTint,
+    sceneTime,
+  })
 
-  /** 一组线段（每条边 4 个数：x1, z1, x2, z2）→ 挂在场景里的线段 */
-  const addLines = (lines: readonly number[], material: LineBasicMaterial): LineSegments => {
-    const positions: number[] = []
-    for (let index = 0; index < lines.length; index += 4) {
-      positions.push(
-        lines[index]!,
-        LINE_LAYER_Y,
-        lines[index + 1]!,
-        lines[index + 2]!,
-        LINE_LAYER_Y,
-        lines[index + 3]!,
-      )
-    }
-    const geometry = new BufferGeometry().setAttribute(
-      'position',
-      new Float32BufferAttribute(positions, 3),
-    )
-    const object = new LineSegments(geometry, material)
-    scene.add(object)
-    return object
-  }
-  // 单独留引用：`object.material` 是 `Material | Material[]`，不好 dispose
-  const innerMaterial = new LineBasicMaterial({ color: GRID_LINE })
-  const boundaryMaterial = new LineBasicMaterial({ color: MAP_BOUNDARY })
-  const innerLines = addLines(segments.inner, innerMaterial)
-  const boundaryLines = addLines(segments.boundary, boundaryMaterial)
-
-  // 选中格 / 选中人各一圈描边：只描边不铺底色；几何体在原点建一份，跟着谁就挪到谁脚下
-  const selectedMaterial = new MeshBasicMaterial({ color: SELECTED_COLOR, side: DoubleSide })
-  const selectedRing = new Mesh(
-    ringGeometry(SELECTED_BAND_PX, SELECTED_Y),
-    selectedMaterial,
-  )
-  selectedRing.visible = false
-  scene.add(selectedRing)
-  const villagerRing = new Mesh(
-    ringGeometry(SELECTED_BAND_PX, SELECTED_Y),
-    selectedMaterial,
-  )
-  villagerRing.visible = false
-  scene.add(villagerRing)
-  /** 选中格：覆盖范围跟着它走 */
-  let selectedCoord: TileCoord | null = null
-  /** 选中的人：人圈跟着他走；与选中格并存 */
-  let selectedVillagerId: number | null = null
+  const gridLines = createGridLines({ scene, segments })
+  const { innerMaterial, boundaryMaterial } = gridLines
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各一个 draw call ——
   const {
@@ -436,6 +361,13 @@ export async function createHexGridScene(
   } = createVillagerLayer({ scene, sceneTint, tiles })
   applyVillagerViewYaw(rig.view.azimuth)
 
+  const selection = createSelection({
+    scene,
+    rig,
+    ringGeometry,
+    villagerPoints: villagerPointsOf,
+  })
+
   // —— 节庆装饰：盛办的灯笼与烟花，简办不挂 ——
   const festivalDecor = createFestivalDecor(scene, sceneTime, sceneTint, pixelsPerUnit)
   /** 上一次的节庆现值：每帧都传，没变就不再往下传（不然烟花计时一帧一帧清零） */
@@ -456,7 +388,7 @@ export async function createHexGridScene(
     bandWorld,
     tiles,
     render,
-    getSelected: () => selectedCoord,
+    getSelected: () => selection.selectedCoord(),
     getZoom: () => rig.view.zoom,
     siteViews,
   })
@@ -549,65 +481,6 @@ export async function createHexGridScene(
     render()
   }
 
-  /** 缩放变了：重铺描边宽度，屏幕上保持同样粗细 */
-  const rebuildSelectedRing = (): void => {
-    const geometry = ringGeometry(SELECTED_BAND_PX, SELECTED_Y)
-    selectedRing.geometry.dispose()
-    selectedRing.geometry = geometry
-    villagerRing.geometry.dispose()
-    villagerRing.geometry = ringGeometry(SELECTED_BAND_PX, SELECTED_Y)
-  }
-
-  /** 选中格描边挪到这一格；`null` 收起 */
-  const placeSelected = (coord: TileCoord | null): void => {
-    selectedCoord = coord
-    if (coord === null) {
-      selectedRing.visible = false
-      return
-    }
-    const center = tileCenter(coord.col, coord.row)
-    selectedRing.position.set(center.x, 0, center.z)
-    selectedRing.visible = true
-  }
-
-  /** 人圈挪到选中的人脚底；人不在场先收起 */
-  const followSelectedVillager = (): void => {
-    if (selectedVillagerId === null) return
-    const point = villagerPointsOf().find((each) => each.id === selectedVillagerId)
-    if (point === undefined || !point.visible) {
-      villagerRing.visible = false
-      return
-    }
-    villagerRing.position.set(point.x, 0, point.z)
-    villagerRing.visible = true
-  }
-
-  /** 镜头飞到这个世界点：越远越久（0.3s 起、0.8s 封顶），缓入缓出 */
-  const flyToPoint = (toX: number, toZ: number): void => {
-    const from = rig.targetPoint
-    fly = {
-      fromX: from.x,
-      fromZ: from.z,
-      toX,
-      toZ,
-      at: 0,
-      duration: Math.min(0.3 + Math.hypot(toX - from.x, toZ - from.z) * 0.02, 0.8),
-    }
-  }
-
-  /** 镜头飞到这个人脚底 */
-  const flyToVillager = (id: number): void => {
-    const point = villagerPointsOf().find((each) => each.id === id)
-    if (point === undefined) return
-    flyToPoint(point.x, point.z)
-  }
-
-  /** 镜头飞到这一格中心 */
-  const flyToTile = (coord: TileCoord): void => {
-    const center = tileCenter(coord.col, coord.row)
-    flyToPoint(center.x, center.z)
-  }
-
   const resize = (): void => {
     const width = container.clientWidth
     const height = container.clientHeight
@@ -621,186 +494,47 @@ export async function createHexGridScene(
     render()
   }
 
-  // —— 交互：拖拽平移 / 旋转，滚轮缩放；点击选中地块 ——
   const canvas = renderer.domElement
   let mode: CameraMode = 'pan'
-  let drag: { x: number; y: number; startX: number; startY: number; moved: boolean } | null = null
-  /** 镜头飞行：起点 / 终点 / 已飞多久；手动拖拽与缩放就取消 */
-  let fly: { fromX: number; fromZ: number; toX: number; toZ: number; at: number; duration: number } | null = null
-
-  const raycaster = new Raycaster()
-  const pointerNdc = new Vector2()
-  const groundPlane = new Plane(new Vector3(0, 1, 0), 0)
-  const groundHit = new Vector3()
-
-  /** 指针 → 地块坐标；背景与地块外返回 null */
-  const tileAtPointer = (clientX: number, clientY: number): TileCoord | null => {
-    const rect = canvas.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return null
-    pointerNdc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    )
-    raycaster.setFromCamera(pointerNdc, rig.camera)
-    // 地面是平的（y = 0）：射线打到地平面，再换算成格子
-    const hit = raycaster.ray.intersectPlane(groundPlane, groundHit)
-    if (hit === null) return null
-    const coord = tileAtFramePoint(grid.frame, hit.x, hit.z)
-    return coord !== null && tiles.get(coord)?.inside === true ? coord : null
-  }
-
-  /** 指针下的小人：脚底世界坐标投到屏幕，命中半径内最近的一个 */
-  const villagerAtPointer = (clientX: number, clientY: number): number | null => {
-    const rect = canvas.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return null
-    const projected = new Vector3()
-    const candidates = villagerPointsOf().map((point) => {
-      projected.set(point.x, 0, point.z).project(rig.camera)
-      return {
-        id: point.id,
-        x: rect.left + ((projected.x + 1) / 2) * rect.width,
-        y: rect.top + ((1 - projected.y) / 2) * rect.height,
-        visible: point.visible,
-      }
-    })
-    return pickVillagerAt(candidates, clientX, clientY, VILLAGER_PICK_PX)
-  }
-
-  const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return
-    // 手动接管镜头：飞行让位
-    fly = null
-    drag = {
-      x: event.clientX,
-      y: event.clientY,
-      startX: event.clientX,
-      startY: event.clientY,
-      moved: false,
-    }
-    canvas.setPointerCapture(event.pointerId)
-  }
-
-  const onPointerMove = (event: PointerEvent): void => {
-    // 放置模式：不按键也跟着鼠标画虚影与覆盖范围
-    if (isPlacing() && drag === null) {
-      setHover(tileAtPointer(event.clientX, event.clientY))
-      return
-    }
-    if (drag === null) return
-    const dx = event.clientX - drag.x
-    const dy = event.clientY - drag.y
-    // 小幅抖动不算拖拽：相机不动，这次抬手仍按点击处理
-    if (!drag.moved) {
-      if (
-        Math.abs(event.clientX - drag.startX) <= DRAG_THRESHOLD_PX &&
-        Math.abs(event.clientY - drag.startY) <= DRAG_THRESHOLD_PX
-      ) {
-        return
-      }
-      drag.moved = true
-    }
-    drag.x = event.clientX
-    drag.y = event.clientY
-    if (mode === 'rotate') {
-      rig.rotate(dx, dy)
-      applyVillagerViewYaw(rig.view.azimuth)
-    } else rig.pan(dx, dy)
-    render()
-  }
-
-  const onPointerUp = (event: PointerEvent): void => {
-    if (drag === null) return
-    const { moved, startX, startY } = drag
-    drag = null
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
-    if (moved) return
-    if (isPlacing()) {
-      const coord = tileAtPointer(startX, startY)
-      if (coord !== null) options.onPlace?.(coord)
-      return
-    }
-    // 点人优先：没点中人才落到格子
-    const villager = villagerAtPointer(startX, startY)
-    if (villager !== null) {
-      options.onVillagerClick?.(villager)
-      return
-    }
-    options.onTileClick?.(tileAtPointer(startX, startY))
-  }
-
-  const onPointerCancel = (event: PointerEvent): void => {
-    if (drag === null) return
-    drag = null
-    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
-  }
-
-  const onPointerLeave = (): void => {
-    clearHover()
-  }
-
-  const onWheel = (event: WheelEvent): void => {
-    event.preventDefault()
-    fly = null
-    rig.zoomByWheel(event.deltaY)
-    rebuildSelectedRing()
-    refreshCoverage()
-    render()
-    notifyZoom()
-  }
-
-  canvas.addEventListener('pointerdown', onPointerDown)
-  canvas.addEventListener('pointermove', onPointerMove)
-  canvas.addEventListener('pointerup', onPointerUp)
-  canvas.addEventListener('pointercancel', onPointerCancel)
-  canvas.addEventListener('pointerleave', onPointerLeave)
-  canvas.addEventListener('wheel', onWheel, { passive: false })
+  const pointer = createPointerController({
+    canvas,
+    rig,
+    grid,
+    tiles,
+    mode: () => mode,
+    isPlacing,
+    setHover,
+    clearHover,
+    refreshCoverage,
+    rebuildRings: selection.rebuildRings,
+    cancelFly: selection.cancelFly,
+    applyViewYaw: applyVillagerViewYaw,
+    villagerPoints: villagerPointsOf,
+    render,
+    notifyZoom,
+    onPlace: options.onPlace,
+    onVillagerClick: options.onVillagerClick,
+    onTileClick: options.onTileClick,
+  })
 
   resize()
   notifyZoom()
   const observer = new ResizeObserver(resize)
   observer.observe(container)
 
-  // —— 调试统计：rAF 数帧，每秒报一次 ——
-  const STATS_INTERVAL_MS = 1000
-  let statsRaf = 0
-  let statsFrames = 0
-  let statsStart = performance.now()
-  const tickStats = (now: number): void => {
-    statsRaf = requestAnimationFrame(tickStats)
-    statsFrames += 1
-    const elapsed = now - statsStart
-    if (elapsed < STATS_INTERVAL_MS) return
-    // 切后台回来这一窗没有意义，丢掉重开
-    if (elapsed > STATS_INTERVAL_MS * 3) {
-      statsStart = now
-      statsFrames = 0
-      return
-    }
-    const info = renderer.info.render
-    options.onStatsChange?.({
-      fps: (statsFrames * 1000) / elapsed,
-      triangles: info.triangles,
-      drawCalls: info.drawCalls,
-    })
-    statsStart = now
-    statsFrames = 0
-  }
-  // 没有监听者就不数帧
-  if (options.onStatsChange) statsRaf = requestAnimationFrame(tickStats)
+  const stats = options.onStatsChange ? createStatsTicker(renderer, options.onStatsChange) : null
 
   return {
     setMode(next: CameraMode): void {
       mode = next
     },
     setSelected(coord: TileCoord | null): void {
-      placeSelected(coord)
+      selection.place(coord)
       refreshCoverage()
       render()
     },
     setSelectedVillager(id: number | null): void {
-      selectedVillagerId = id
-      if (id === null) villagerRing.visible = false
-      followSelectedVillager()
+      selection.selectVillager(id)
       render()
     },
     setFestival(at: TileCoord | null, grand: boolean, post: TileCoord | null): void {
@@ -811,8 +545,8 @@ export async function createHexGridScene(
       festivalDecor.setFestival(at === null ? null : tileCenter(at.col, at.row), grand)
       render()
     },
-    flyToVillager,
-    flyToTile,
+    flyToVillager: selection.flyToVillager,
+    flyToTile: selection.flyToTile,
     anchorOf(coord: TileCoord): { x: number; y: number } {
       const center = tileCenter(coord.col, coord.row)
       const rect = canvas.getBoundingClientRect()
@@ -897,11 +631,10 @@ export async function createHexGridScene(
         (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
       const villagersActive = advanceVillagers(scaledSeconds)
-      // 选中的人在走：光环跟着挪（动没动由上面那条管）
-      if (selectedVillagerId !== null) followSelectedVillager()
       const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
       const caravanActive = caravanVisible && scaledSeconds > 0
-      if (propsActive || campsActive || fieldsActive || caravanActive) sceneTime.value += scaledSeconds
+      if (propsActive || campsActive || fieldsActive || caravanActive)
+        sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps(realSeconds)
       if (caravanVisible) stepCaravan()
       // 瞬时效果（彩花 / 尘土 / 弹跳 / 虚影抖动）：现实秒，暂停也播完；两边都要推到，不能短路
@@ -917,19 +650,7 @@ export async function createHexGridScene(
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
-      // 镜头飞行：按现实秒推进，缓入缓出；飞完这一拍照常重画
-      let flying = false
-      if (fly !== null) {
-        flying = true
-        fly.at += realSeconds
-        const t = Math.min(fly.at / fly.duration, 1)
-        const eased = t * t * (3 - 2 * t)
-        rig.moveTo(
-          fly.fromX + (fly.toX - fly.fromX) * eased,
-          fly.fromZ + (fly.toZ - fly.fromZ) * eased,
-        )
-        if (t >= 1) fly = null
-      }
+      const flying = selection.advance(realSeconds)
       if (
         propsActive ||
         campsActive ||
@@ -950,24 +671,19 @@ export async function createHexGridScene(
       dayDirty = false
     },
     resetView(): void {
-      fly = null
+      selection.cancelFly()
       rig.reset()
       applyVillagerViewYaw(rig.view.azimuth)
-      rebuildSelectedRing()
+      selection.rebuildRings()
       refreshCoverage()
       render()
       notifyZoom()
     },
     dispose(): void {
       disposeFields()
-      cancelAnimationFrame(statsRaf)
+      stats?.dispose()
       observer.disconnect()
-      canvas.removeEventListener('pointerdown', onPointerDown)
-      canvas.removeEventListener('pointermove', onPointerMove)
-      canvas.removeEventListener('pointerup', onPointerUp)
-      canvas.removeEventListener('pointercancel', onPointerCancel)
-      canvas.removeEventListener('pointerleave', onPointerLeave)
-      canvas.removeEventListener('wheel', onWheel)
+      pointer.dispose()
       canvas.remove()
       disposeSites()
       festivalDecor.dispose()
@@ -975,12 +691,8 @@ export async function createHexGridScene(
       roadMesh.geometry.dispose()
       roadMaterial.dispose()
       disposePlacement()
-      for (const object of [innerLines, boundaryLines]) object.geometry.dispose()
-      selectedRing.geometry.dispose()
-      villagerRing.geometry.dispose()
-      innerMaterial.dispose()
-      boundaryMaterial.dispose()
-      selectedMaterial.dispose()
+      gridLines.dispose()
+      selection.dispose()
       disposeGround()
       disposeProps()
       disposeCaravan()

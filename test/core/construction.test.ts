@@ -91,7 +91,9 @@ describe('建筑编号', () => {
     }).toEqual({ camp: null, first: 1, second: 2, upgraded: 2, appended: 3, missing: null })
 
     const annex = { col: 3, row: 2 }
-    const timber = [{ building: 'timber-camp' as const, coord: { col: 1, row: 1 }, annexes: [annex] }]
+    const timber = [
+      { building: 'timber-camp' as const, coord: { col: 1, row: 1 }, annexes: [annex] },
+    ]
     const market = [{ building: 'market' as const, coord: { col: 5, row: 5 } }]
     expect({
       annex: buildingSerialOf(timber, annex),
@@ -117,9 +119,7 @@ describe('建造规则', () => {
     // 仓库要木 50 + 石 10，缺一种都不行
     const free = { col: 1, row: 3 }
     expect(placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50 })).toBe('resources')
-    expect(
-      placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50, stone: 10 }),
-    ).toBeNull()
+    expect(placeBlock('warehouse', free, tiles, [], { ...empty, wood: 50, stone: 10 })).toBeNull()
 
     // 熏鱼坊 60 木 + 10 石，缺一种都不行
     expect(placeBlock('smokehouse', free, tiles, [], { ...empty, wood: 60 })).toBe('resources')
@@ -215,7 +215,9 @@ describe('建造规则', () => {
         oneOpen[tileKey(next)] = sameCoord(next, only) ? FLAT : FOREST
       }
       expect(placeBlock('plantation', flat, tilesOf(oneOpen), [], stock)).toBeNull()
-      expect(placeBlock('plantation', flat, tilesOf(oneOpen), [], stock, [], only)).toBe('no-fields')
+      expect(placeBlock('plantation', flat, tilesOf(oneOpen), [], stock, [], only)).toBe(
+        'no-fields',
+      )
     }
   })
 
@@ -228,7 +230,6 @@ describe('建造规则', () => {
       nextDoor: placeBlock('warehouse', { col: 4, row: 2 }, tiles, [], stock, [], post),
     }).toEqual({ atPost: 'occupied', nextDoor: null })
   })
-
 
   it('锯木场要贴着伐木场（含在建）：与伐木场互贴不拦，贴别的建筑照拦', () => {
     const tiles = tilesOf({})
@@ -250,7 +251,9 @@ describe('建造规则', () => {
     // 反向豁免：伐木场贴着已有锯木场也能落（自身树林条件仍要满足）
     const saw = site('sawmill', 0, { col: 1, row: 1 })
     const treeSpot = neighbors(spot.col, spot.row).find((next) => !sameCoord(next, saw.coord))!
-    expect(buildBlock('lumber-camp', spot, tilesOf({ [tileKey(treeSpot)]: FOREST }), [saw])).toBeNull()
+    expect(
+      buildBlock('lumber-camp', spot, tilesOf({ [tileKey(treeSpot)]: FOREST }), [saw]),
+    ).toBeNull()
     // 豁免只给伐木场这一对：贴着别的建筑照拦
     expect(buildBlock('sawmill', spot, tiles, [site('residence', 0, { col: 1, row: 1 })])).toBe(
       'adjacent',
@@ -262,7 +265,9 @@ describe('建造规则', () => {
     const stock = { ...EMPTY_RESOURCES, wood: 80, stone: 20 }
     const open = { col: 1, row: 1 }
     // 费用 80 木 + 20 石
-    expect(placeBlock('market', open, tiles, [], { ...EMPTY_RESOURCES, wood: 80 })).toBe('resources')
+    expect(placeBlock('market', open, tiles, [], { ...EMPTY_RESOURCES, wood: 80 })).toBe(
+      'resources',
+    )
     expect(placeBlock('market', open, tiles, [], stock)).toBeNull()
     // 建成的占名额；在建工地也占名额
     expect(placeBlock('market', open, tiles, [site('market', 0, { col: 4, row: 4 })], stock)).toBe(
@@ -272,9 +277,9 @@ describe('建造规则', () => {
       placeBlock('market', open, tiles, [site('market', null, { col: 4, row: 4 })], stock),
     ).toBe('market-only')
     // 名额先于地形：连水面格都直接报 market-only
-    expect(buildBlock('market', { col: 3, row: 1 }, tiles, [site('market', 0, { col: 4, row: 4 })])).toBe(
-      'market-only',
-    )
+    expect(
+      buildBlock('market', { col: 3, row: 1 }, tiles, [site('market', 0, { col: 4, row: 4 })]),
+    ).toBe('market-only')
 
     {
       const tiles = tilesOf({
@@ -295,8 +300,6 @@ describe('建造规则', () => {
       expect(buildBlock('lumber-camp', { col: 1, row: 3 }, tiles, built)).toBe('occupied')
     }
   })
-
-
 
   it('被一圈林子围死的角落落不下去；砍掉一棵树、那一格变空地就通了', () => {
     // 六邻全是林子，(5,5) 自己还是空地
@@ -374,8 +377,6 @@ describe('建造规则', () => {
     expect(buildBlock('fishery', lake, tiles, [camp])).toBe('unreachable')
     expect(buildBlock('fishery', lake, tiles.withoutElement(forestShore), [camp])).toBeNull()
   })
-
-
 })
 
 describe('建造时长与阶段', () => {
@@ -396,7 +397,11 @@ describe('建造时长与阶段', () => {
     const started = site('base-camp', 100)
     const total = totalGameSecondsOf('base-camp')
     const at = started.startedAt!
-    const seen = [stageAt(started, at), stageAt(started, at + total / 2), stageAt(started, at + total)]
+    const seen = [
+      stageAt(started, at),
+      stageAt(started, at + total / 2),
+      stageAt(started, at + total),
+    ]
     expect(seen).toEqual([...SITE_STAGES])
 
     // 有岗位的工地在人来齐之前不动工：startedAt 为 null 时永远停在地基
@@ -486,8 +491,6 @@ describe('营地升级条件', () => {
       expect(placeBlock('grand-camp', { col: 2, row: 2 }, tiles, [], FULL)).toBe('upgrade-only')
     }
   })
-
-
 })
 
 describe('大营建镇条件', () => {
@@ -510,9 +513,36 @@ describe('大营建镇条件', () => {
     expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX - 1, BUILT)).toBe(
       'experience',
     )
-    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, wood: FULL.wood - 1 }, EXPERIENCE_MAX, BUILT)).toBe('wood')
-    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, stone: FULL.stone - 1 }, EXPERIENCE_MAX, BUILT)).toBe('stone')
-    expect(greatCampUpgradeBlock(tiles, [grand], [], { ...FULL, food: FULL.food - 1 }, EXPERIENCE_MAX, BUILT)).toBe('food')
+    expect(
+      greatCampUpgradeBlock(
+        tiles,
+        [grand],
+        [],
+        { ...FULL, wood: FULL.wood - 1 },
+        EXPERIENCE_MAX,
+        BUILT,
+      ),
+    ).toBe('wood')
+    expect(
+      greatCampUpgradeBlock(
+        tiles,
+        [grand],
+        [],
+        { ...FULL, stone: FULL.stone - 1 },
+        EXPERIENCE_MAX,
+        BUILT,
+      ),
+    ).toBe('stone')
+    expect(
+      greatCampUpgradeBlock(
+        tiles,
+        [grand],
+        [],
+        { ...FULL, food: FULL.food - 1 },
+        EXPERIENCE_MAX,
+        BUILT,
+      ),
+    ).toBe('food')
   })
 
   it('第三格只认已有附格两侧；两格都被占就拦，候选保序成「+X 格、+60° 格」', () => {
@@ -566,9 +596,7 @@ describe('伐木场升级条件', () => {
     )
 
     const sites: BuildSite[] = [lumber, site('sawmill', 0, around[0]!)]
-    expect(lumberAnnexCandidates(home, tilesOf({}), sites, [], around[1]!)).toEqual(
-      around.slice(2),
-    )
+    expect(lumberAnnexCandidates(home, tilesOf({}), sites, [], around[1]!)).toEqual(around.slice(2))
     expect(lumberUpgradeBlock(lumber, tilesOf({}), sites, [], around[1]!, built)).toBeNull()
   })
 

@@ -76,8 +76,6 @@ describe('商队卖单', () => {
     }
   })
 
-
-
   it('可卖整步按库存凑：余数不算', () => {
     const offer: readonly TradeOffer[] = [{ kind: 'wood', lot: 20, price: 3 }]
     const stock: ResourceStock = { ...EMPTY_RESOURCES, wood: 45 }

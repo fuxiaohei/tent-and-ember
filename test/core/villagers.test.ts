@@ -89,7 +89,10 @@ describe('居民', () => {
   })
 
   it('每座住址只收自己周围走得过、没盖东西的邻格；闲逛只去相邻空位', () => {
-    const tiles = tilesBlockedAt([{ col: 1, row: 0 }, { col: 0, row: 1 }])
+    const tiles = tilesBlockedAt([
+      { col: 1, row: 0 },
+      { col: 0, row: 1 },
+    ])
     const spots = homeSpots(CAMP, tiles, [siteAt({ col: 0, row: -1 })])
     expect(spots).toEqual([
       { col: -1, row: 1 },
@@ -116,9 +119,7 @@ describe('居民', () => {
   })
 
   it('站位两两分开：同格四人 / 两个工位都不重叠，工位朝格心且在本格内', () => {
-    const points = Array.from({ length: VILLAGER_SPOT_SLOTS }, (_, slot) =>
-      slotOffset(slot, 8128),
-    )
+    const points = Array.from({ length: VILLAGER_SPOT_SLOTS }, (_, slot) => slotOffset(slot, 8128))
     expect(new Set(points.map((point) => `${point.x.toFixed(3)},${point.z.toFixed(3)}`)).size).toBe(
       VILLAGER_SPOT_SLOTS,
     )
@@ -172,7 +173,14 @@ describe('居民', () => {
       const plain = seeds.filter((seed) => !traitMatches(traitOf(seed), 'fishery'))
       // 0/2 不对口、1/3 对口
       const crew: Villager[] = [plain[0]!, matched[0]!, plain[1]!, matched[1]!].map(
-        (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null, mood: 60 }),
+        (seed, index) => ({
+          id: index,
+          name: `V${index}`,
+          seed,
+          home: CAMP,
+          workplace: null,
+          mood: 60,
+        }),
       )
       const prefer = (villager: Villager) => traitMatches(traitOf(villager.seed), 'fishery')
       expect({
@@ -199,8 +207,6 @@ describe('居民', () => {
       wrong: false,
     })
   })
-
-
 
   it('绕住址外圈走：只走住址邻格，几步都相邻，不经过住址那一格', () => {
     const from: TileCoord = { col: -1, row: 0 }
@@ -313,8 +319,7 @@ describe('居民', () => {
     expect(treeGap).toBeCloseTo(HARVEST_STAND_GAP)
     // 站在树朝镜头那一侧（再偏一点，不正对镜头）
     const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
-    const towardCamera =
-      (treeSpot.x - nearTree.x) * camera.x + (treeSpot.z - nearTree.z) * camera.z
+    const towardCamera = (treeSpot.x - nearTree.x) * camera.x + (treeSpot.z - nearTree.z) * camera.z
     expect(towardCamera).toBeGreaterThan(HARVEST_STAND_GAP * 0.5)
     expect(towardCamera).toBeLessThan(HARVEST_STAND_GAP)
     // 朝向树干：朝前的方向是 (sin yaw, cos yaw)
@@ -329,7 +334,6 @@ describe('居民', () => {
       0.72 + 1e-9,
     )
   })
-
 })
 
 describe('找人', () => {
@@ -369,8 +373,6 @@ describe('找人', () => {
       ).toBe(2)
     }
   })
-
-
 })
 
 describe('缺人摇号', () => {

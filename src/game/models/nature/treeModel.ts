@@ -10,6 +10,7 @@
  * 整片林子合成一个 geometry，一个 draw call。
  */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
+import { clamp, clamp01 } from '@src/game/core/math'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { makeShading } from '@src/game/models/kit/light'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
@@ -268,7 +269,7 @@ function pushTree(
     ]
   }
   // 色阶起点：tone 0 从最深那档起、tone 1 整体浅一档（最多滑到最后一层仍取得到）
-  const base = Math.max(0, Math.min(TREE_TIER_COUNT - 4, Math.round(tone)))
+  const base = clamp(Math.round(tone), 0, TREE_TIER_COUNT - 4)
   // 层间比原模型拉得更开（0.10 → 0.46）：几层枝叶在素材页尺寸上才分得出来
   const tierColor = (tier: number): Color =>
     palette.tiers[base + tier]!.clone().lerp(palette.tip, 0.1 + tier * 0.12)
@@ -424,7 +425,7 @@ function pushTreeSway(
   const height = (TREE_TOP_Y - TREE_BASE_Y) * tree.scale
   for (let vertex = from; vertex < positions.length / 3; vertex++) {
     const y = positions[vertex * 3 + 1]!
-    sway.flex.push(Math.max(0, Math.min(1, (y - TREE_BASE_Y) / height)))
+    sway.flex.push(clamp01((y - TREE_BASE_Y) / height))
     sway.phase.push(tree.phase)
     sway.amp.push(tree.amp * tree.scale)
     sway.rate.push(tree.rate)

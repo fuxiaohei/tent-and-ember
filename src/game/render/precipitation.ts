@@ -13,7 +13,7 @@ import {
   LineBasicMaterial,
   LineSegments,
 } from 'three/webgpu'
-import { clamp01 } from '@src/game/core/math'
+import { clamp01, smoothstep } from '@src/game/core/math'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 import { WEATHER_FADE_SECONDS } from '@src/game/core/weather'
@@ -224,7 +224,7 @@ export function createPrecipitation(options: {
         const next = clamp01(progress + (direction * realSeconds) / WEATHER_FADE_SECONDS)
         if (next !== progress) {
           progress = next
-          const eased = progress * progress * (3 - 2 * progress)
+          const eased = smoothstep(progress)
           material.opacity = params.opacity * eased
           changed = true
         }

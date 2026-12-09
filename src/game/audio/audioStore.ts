@@ -6,7 +6,7 @@
 const MUSIC_KEY = 'tiny-town/music'
 const SFX_KEY = 'tiny-town/sfx'
 
-export function parseAudioFlag(raw: string | null): boolean {
+function parseAudioFlag(raw: string | null): boolean {
   return raw !== 'off'
 }
 
