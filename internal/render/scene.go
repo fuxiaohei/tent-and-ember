@@ -745,16 +745,22 @@ func (s *Scene) SetWeather(weather sim.Weather) {
 		return
 	}
 	s.weather = weather
-	if s.opts.Grid == nil {
+	if s.weatherRun != nil {
+		s.applyWeather()
+	}
+	// 层是懒建的（Mount 里 SetWeather 先于 SetTiles 到，tiles 没来不能烘遮罩）
+}
+
+// applyWeather 把当下天气推给天气层（层建成后每帧可补推）。
+func (s *Scene) applyWeather() {
+	l := s.weatherRun
+	if l == nil || s.opts.Grid == nil {
 		return
 	}
-	if s.weatherRun == nil {
-		s.weatherRun = newWeatherLayer(s.opts.Grid.Frame, s.tiles, s.opts.Grid.Cells, s.opts.Grid.Seed)
-	}
 	// 重掷的种子取地图种子 + 重掷次数（TS 用随机数；Go 这边保持可回放）
-	s.weatherRun.setWeather(string(weather), s.opts.Grid.Seed+uint32(s.weatherRun.reseed))
-	if s.weatherRun.shards != nil && s.weatherRun.weather != "sunny" {
-		s.weatherRun.reseed++
+	l.setWeather(string(s.weather), s.opts.Grid.Seed+uint32(l.reseed))
+	if l.shards != nil && l.weather != "sunny" {
+		l.reseed++
 	}
 }
 
@@ -1083,6 +1089,14 @@ func (s *Scene) Dispose() {
 // syncWeather 天气的逐帧同步（P4.6）：云影换套 / 降水缓冲重建时上传，
 // 每帧写云 uniform（漂移 / 淡入淡出）与降水段顶点（下落）。
 func (s *Scene) syncWeather() {
+	// 层懒建：Mount 里天气先到、tiles 后到，都齐了才烘遮罩 / 撒降水
+	if s.weatherRun == nil {
+		if s.tiles == nil || s.opts.Grid == nil {
+			return
+		}
+		s.weatherRun = newWeatherLayer(s.opts.Grid.Frame, s.tiles, s.opts.Grid.Cells, s.opts.Grid.Seed)
+		s.applyWeather()
+	}
 	l := s.weatherRun
 	if l == nil {
 		return
