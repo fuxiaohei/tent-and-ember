@@ -24,7 +24,7 @@ const villager = (id: number, seed: number): Villager => ({
 const worker = (id: number, arriveAt: number): BuildWorker => ({ id, arriveAt })
 
 describe('效率', () => {
-  it('空岗与全组在途都交 0；对口 ×1.25、不对口 1，混合取在岗者的平均，没到岗的不计入', () => {
+  it('空岗与全组在途都交 0；缺员按满编摊（1 人干 2 人岗是半速），对口 ×1.25、不对口 1，没到岗的不计入', () => {
     const axer = villager(1, matched[0]!)
     const other = villager(2, plain[0]!)
     expect({
@@ -33,16 +33,16 @@ describe('效率', () => {
       matched: efficiencyOf('lumber-camp', [worker(1, 0)], [axer], 10),
       plain: efficiencyOf('lumber-camp', [worker(2, 0)], [other], 10),
       mixed: efficiencyOf('lumber-camp', [worker(1, 0), worker(2, 0)], [axer, other], 10),
-      // 只有斧手到岗：没到岗的不计入平均
+      // 只有斧手到岗：没到岗的不计入系数和，分母照旧是满编 2
       halfArrived: efficiencyOf('lumber-camp', [worker(1, 0), worker(2, 50)], [axer, other], 10),
       factor: workerFactor('lumber-camp', axer),
     }).toEqual({
       empty: 0,
       enRoute: 0,
-      matched: TRAIT_MATCH_BONUS,
-      plain: 1,
+      matched: TRAIT_MATCH_BONUS / 2,
+      plain: 0.5,
       mixed: (1 + TRAIT_MATCH_BONUS) / 2,
-      halfArrived: TRAIT_MATCH_BONUS,
+      halfArrived: TRAIT_MATCH_BONUS / 2,
       factor: TRAIT_MATCH_BONUS,
     })
   })

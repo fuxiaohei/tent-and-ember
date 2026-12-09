@@ -22,6 +22,7 @@ import {
 import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS, type MilestoneId, type TerrainKind } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
+import type { ChronicleEvent } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
 import type { TradeRequest } from '@src/game/core/trade'
 export type {
@@ -193,6 +194,8 @@ export type GameEvent =
       readonly villager: SelectedVillagerView | null
       readonly changed: boolean
     }
+  /** 大事记新条目（离乡 / 迁入）：壳按类型弹一条 toast */
+  | { readonly type: 'chronicle-entry'; readonly entry: ChronicleEvent }
 
 export interface GameDriverOptions {
   readonly frame: TileFrame
@@ -471,6 +474,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let lastDayIndex = Math.floor(lastView.seconds / DAY_GAME_SECONDS)
   /** 上一次发过的经验变动 id：队列里只发没见过的 */
   let lastNoticeId = 0
+  /** 上一次报过的大事记条数：新增的逐条发 `chronicle-entry`，读档 / 首帧那拍不补报 */
+  let reportedEntries = lastView.chronicle.events.length
   let reportedFailure = false
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
@@ -737,6 +742,13 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         emit({ type: 'experience-changed', reason, delta })
       }
     }
+    // 大事记：新增的条目逐条发一条，读档 / 首帧对齐那拍不报
+    if (next.chronicle.events.length > reportedEntries) {
+      for (const entry of next.chronicle.events.slice(reportedEntries)) {
+        emit({ type: 'chronicle-entry', entry })
+      }
+      reportedEntries = next.chronicle.events.length
+    }
     // 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
     if (selected !== null) {
       const tile = tileOf(selected)
@@ -871,6 +883,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     lastDayIndex = Math.floor(save.seconds / DAY_GAME_SECONDS)
     // 新世界的变动队列从头排号，已发过的要清掉
     lastNoticeId = 0
+    // 大事记同理：档里已有的不补报
+    reportedEntries = lastView.chronicle.events.length
     // 人是上一局的：名片收起
     if (shownVillagerSignature !== null) {
       shownVillagerSignature = null

@@ -158,6 +158,7 @@ import {
   Time,
   Villagers,
   type CaravanPostSpot,
+  type ChronicleEvent,
   type ChronicleState,
   type ConsumptionState,
   type FestivalState,
@@ -183,6 +184,8 @@ const EMPTY_CHRONICLE: ChronicleState = {
   festivals: 0,
   petitions: 0,
   orders: 0,
+  events: [],
+  departures: 0,
 }
 
 /** 没有节庆记录：旧档没确认过、没办过 */
@@ -383,6 +386,8 @@ export interface ChronicleView {
     readonly xp: number
     readonly at: number | null
   }[]
+  /** 大事记：离乡 / 迁入，时间正序 */
+  readonly events: readonly ChronicleEvent[]
 }
 
 /** 一座住处的住户读数：大营两格按主格一条 */
@@ -1079,6 +1084,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           xp: spec.xp,
           at: chronicleState.milestones.find((entry) => entry.id === spec.id)?.at ?? null,
         })),
+        events: chronicleState.events,
       }
       const festivalAtNext = nextFestivalAt(time.seconds, grid.seed)
       const festivalConfirmed = festivalState.confirmedFor === festivalAtNext

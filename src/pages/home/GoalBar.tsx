@@ -97,7 +97,7 @@ export function GoalBar(props: GoalBarProps) {
       </button>
       <Show when={props.open}>
         <div class="home_goal-popups">
-          <ChroniclePanel entries={props.chronicle.entries} />
+          <ChroniclePanel entries={props.chronicle.entries} events={props.chronicle.events} />
         </div>
       </Show>
     </div>

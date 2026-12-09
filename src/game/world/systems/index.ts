@@ -25,6 +25,7 @@ import { consumeResources, setMealPlan } from '@src/game/world/systems/consumpti
 import { confirmFestival, holdFestival } from '@src/game/world/systems/festival'
 import { settlePetitions } from '@src/game/world/systems/petition'
 import { settleMood } from '@src/game/world/systems/mood'
+import { departVillagers } from '@src/game/world/systems/migration'
 import { growPlantings } from '@src/game/world/systems/planting'
 import { buyTech, settleTax } from '@src/game/world/systems/tech'
 import { settleMilestones } from '@src/game/world/systems/milestones'
@@ -55,6 +56,7 @@ export const gameSchedule = schedule(
   confirmFestival,
   consumeResources,
   settleMood,
+  departVillagers,
   holdFestival,
   settlePetitions,
   settleTax,

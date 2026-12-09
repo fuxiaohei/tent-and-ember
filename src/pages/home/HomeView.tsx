@@ -293,7 +293,7 @@ export function HomeView(props: HomeViewProps) {
   /** 目标条：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
   const [goal, setGoal] = createSignal<GoalView>({ kind: 'camp' })
   /** 镇志面板：全部里程碑按表序，没达成的 `at` 是 null */
-  const [chronicle, setChronicle] = createSignal<ChronicleView>({ entries: [] })
+  const [chronicle, setChronicle] = createSignal<ChronicleView>({ entries: [], events: [] })
   /** 正在放置哪一座；`null` = 不在放置模式 */
   const [placing, setPlacing] = createSignal<PlaceableBuilding | null>(null)
   /** 已经有一座营地（含在建）：建造卡换成建造菜单 */
@@ -471,6 +471,11 @@ export function HomeView(props: HomeViewProps) {
                 )
               : strings.experience.toast[event.reason](event.delta),
         )
+        break
+      case 'chronicle-entry':
+        if (event.entry.type === 'departure') {
+          showToast(strings.mood.departToast(event.entry.name))
+        }
         break
       case 'building-placed':
         setPlacing(null)

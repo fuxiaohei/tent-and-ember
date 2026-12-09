@@ -186,7 +186,11 @@ function isGameSave(data: unknown): data is GameSave {
   return isRecord(data.consumption) && typeof data.consumption.lastMealAt === 'number'
     ? (data.experience === undefined || isRecord(data.experience)) &&
         (data.chronicle === undefined ||
-          (isRecord(data.chronicle) && isArray(data.chronicle.milestones))) &&
+          (isRecord(data.chronicle) &&
+            isArray(data.chronicle.milestones) &&
+            (data.chronicle.events === undefined || isArray(data.chronicle.events)) &&
+            (data.chronicle.departures === undefined ||
+              typeof data.chronicle.departures === 'number'))) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&

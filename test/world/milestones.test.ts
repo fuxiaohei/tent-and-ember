@@ -59,6 +59,8 @@ function snapshotWorld(food: number, seconds: number, incidentAt: number | null)
         festivals: 0,
         petitions: 0,
         orders: 0,
+        events: [],
+        departures: 0,
       },
     },
   })
@@ -87,6 +89,8 @@ const chronicleOf = (world: GameWorld): ChronicleState =>
     festivals: 0,
     petitions: 0,
     orders: 0,
+    events: [],
+    departures: 0,
   }
 
 /** 镇志里已达成的里程碑 id */
@@ -181,6 +185,8 @@ describe('里程碑（世界）', () => {
           festivals: 0,
           petitions: 0,
           orders: 0,
+          events: [],
+          departures: 0,
         },
       },
     })
@@ -245,6 +251,8 @@ describe('里程碑（世界）', () => {
           festivals: 0,
           petitions: 0,
           orders: 0,
+          events: [],
+          departures: 0,
         },
       },
     })

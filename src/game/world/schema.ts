@@ -221,6 +221,11 @@ export interface MilestoneEntry {
 }
 
 /** 镇志：已达成的里程碑与几件会数的事 */
+/** 大事记一条：离乡 / 迁入（节庆 / 请愿 / 订单后片往里加类型） */
+export type ChronicleEvent =
+  | { readonly type: 'departure'; readonly at: number; readonly name: string }
+  | { readonly type: 'arrival'; readonly at: number; readonly name: string }
+
 export interface ChronicleState {
   /** 按达成先后 */
   readonly milestones: readonly MilestoneEntry[]
@@ -236,6 +241,10 @@ export interface ChronicleState {
   readonly petitions: number
   /** 交齐的订单数 */
   readonly orders: number
+  /** 大事记：离乡 / 迁入，时间正序 */
+  readonly events: readonly ChronicleEvent[]
+  /** 离乡的人数 */
+  readonly departures: number
 }
 
 export const Chronicle = Resource<ChronicleState>()('Game/Chronicle')

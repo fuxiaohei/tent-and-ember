@@ -438,6 +438,11 @@ export const en = {
     /** 每行的读屏名后缀 */
     done: 'Done',
     pending: 'Not yet',
+    /** 大事记块名 */
+    events: 'Events',
+    /** 大事记一行的文案 */
+    departure: (name: string) => `${name} departed`,
+    arrival: (name: string) => `${name} moved in`,
   },
 
   /** 人口消耗短缺提示 */
@@ -643,7 +648,7 @@ export const en = {
     trait: 'Trait',
   },
 
-  /** 名片心情行与「想走」提示（「想走」只是档名描述，没有离乡行为） */
+  /** 名片心情行与「想走」提示 */
   mood: {
     /** 心情行的键名，右侧是档名 */
     label: 'Mood',
@@ -657,6 +662,8 @@ export const en = {
     leavingNote: 'about to leave',
     /** 进入想走档那一帧的 toast */
     leavingToast: (name: string) => `${name} wants to leave`,
+    /** 走的那刻 toast */
+    departToast: (name: string) => `${name} departed`,
     /** 「想走」小泡的读屏名 */
     leavingAria: 'A villager wants to leave',
   },

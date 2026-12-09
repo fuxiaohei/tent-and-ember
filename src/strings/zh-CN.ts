@@ -329,6 +329,11 @@ export const zhCN = {
     /** 每行的读屏名后缀 */
     done: '已达成',
     pending: '未达成',
+    /** 大事记块名 */
+    events: '大事记',
+    /** 大事记一行的文案 */
+    departure: (name: string) => `${name} 离乡了`,
+    arrival: (name: string) => `${name} 迁入了`,
   },
 
   /** 人口消耗短缺提示 */
@@ -485,6 +490,8 @@ export const zhCN = {
     },
     leavingNote: '想离开了',
     leavingToast: (name: string) => `${name} 想离开了`,
+    /** 走的那刻 toast */
+    departToast: (name: string) => `${name} 离乡了`,
     leavingAria: '有村民想离开',
   },
 

@@ -1735,6 +1735,8 @@ function age2Save(value: number): GameSave {
       festivals: 0,
       petitions: 0,
       orders: 0,
+      events: [],
+      departures: 0,
     },
   }
 }
@@ -1834,7 +1836,12 @@ describe('锯木厂', () => {
             building: 'sawmill',
             coord,
             startedAt: 0,
-            workers: [{ id: 1, arriveAt: 0 }],
+            // 满编 3 人：缺员减产（系数和 ÷ 满编）之后时间断言只在满编时成立
+            workers: [
+              { id: 1, arriveAt: 0 },
+              { id: 2, arriveAt: 0 },
+              { id: 3, arriveAt: 0 },
+            ],
             paused: false,
           },
         ],
@@ -1960,7 +1967,11 @@ describe('熏鱼坊', () => {
             building: 'smokehouse',
             coord,
             startedAt: 0,
-            workers: [{ id: 1, arriveAt: 0 }],
+            // 满编 2 人：缺员减产之后时间断言只在满编时成立
+            workers: [
+              { id: 1, arriveAt: 0 },
+              { id: 2, arriveAt: 0 },
+            ],
             paused: false,
           },
         ],

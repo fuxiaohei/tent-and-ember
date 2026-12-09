@@ -51,6 +51,8 @@ export interface Villager {
   readonly workplace: TileCoord | null
   /** 心情 0~100，开局 `MOOD_BASE`；结算与档位在 `core/mood.ts` */
   readonly mood: number
+  /** 离乡计时起点（游戏秒）：心情挂进想走档的那一刻起，回升清 `null`；旧档没这字段按没挂读 */
+  readonly leavingSince?: number | null
 }
 
 /** 名字洗牌与外貌种子各用一档盐，换一档不会把名字和长相连在一起 */

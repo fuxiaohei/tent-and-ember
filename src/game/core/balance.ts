@@ -307,6 +307,8 @@ export const MOOD_RECOVER_UP = 2
 export const MOOD_RECOVER_DOWN = 1
 /** 想走线：心情不高于它就是想走档 */
 export const MOOD_LOW = 20
+/** 挂进想走档多久才离乡：满 48 游戏小时后第一个 08:00 走人 */
+export const VILLAGER_DEPARTURE_GAME_SECONDS = 48 * 3600
 /** 心情系数 = 谷底 + 心情 ÷ 跨度，封顶到天花板（0.5 ~ 1.25） */
 export const MOOD_RATE_FLOOR = 0.5
 export const MOOD_RATE_SPAN = 120

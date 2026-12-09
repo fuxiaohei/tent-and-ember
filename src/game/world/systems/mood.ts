@@ -4,6 +4,7 @@
  */
 import { System, readResource, writeResource } from '@src/ecs'
 import {
+  MOOD_LOW,
   VILLAGER_FUEL_GAME_SECONDS,
   VILLAGER_MEAL_GAME_SECONDS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
@@ -53,8 +54,11 @@ export const settleMood = System(
           miss === undefined ? 0 : miss.cold / fuelShare,
           moodJitter(seed, beat.at, villager.id),
         )
-        if (mood !== villager.mood) changed = true
-        return mood === villager.mood ? villager : { ...villager, mood }
+        // 挂进想走档的那拍记计时起点（已记就续着），回升清掉
+        const leavingSince = mood <= MOOD_LOW ? (villager.leavingSince ?? beat.at) : null
+        const same = mood === villager.mood && leavingSince === (villager.leavingSince ?? null)
+        if (!same) changed = true
+        return same ? villager : { ...villager, mood, leavingSince }
       })
     }
     resources.moodQueue.set([])
