@@ -438,7 +438,6 @@ export const en = {
   /** 建镇总结弹框 */
   report: {
     title: 'Town founded',
-    subtitle: (name: string) => `${name} has become a town`,
     /** 日期与第几天 */
     founded: (date: string, days: number) => `${date} · Day ${days}`,
     population: 'Population',

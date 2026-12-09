@@ -8,7 +8,7 @@ import { DEFAULT_RESOURCES } from '@src/game/core/balance'
 /** AGE I 就有的基础资源，资源栏第一行 */
 export const BASIC_RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
 
-/** AGE II 的资源，资源栏第二行；数值恒 0，生产与消耗后续对接 */
+/** AGE II 的资源，资源栏第二行；生产与贸易接入后不再恒 0 */
 export const AGE2_RESOURCE_KINDS = ['plank', 'smoked-fish', 'coin'] as const
 
 /** 资源种类，资源栏按这个顺序排 */

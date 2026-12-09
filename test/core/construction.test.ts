@@ -485,7 +485,7 @@ describe('营地升级条件', () => {
   })
 })
 
-describe('大营立镇条件', () => {
+describe('大营建镇条件', () => {
   const FULL = {
     ...EMPTY_RESOURCES,
     wood: GREAT_CAMP_UPGRADE_COST.wood!,
@@ -520,7 +520,7 @@ describe('大营立镇条件', () => {
       expect(hexDistance(home, pair[0]!)).toBe(1)
       expect(hexDistance(home, pair[1]!)).toBe(1)
     }
-    // 两侧都塞上住处：没有第三格，立镇拦住
+    // 两侧都塞上住处：没有第三格，建镇拦住
     const blocked: BuildSite[] = [
       grand,
       ...neighbors(annex.col, annex.row)

@@ -329,7 +329,6 @@ export const zhCN = {
   /** 建镇总结弹框 */
   report: {
     title: '建镇了',
-    subtitle: (name: string) => `${name} 建镇了`,
     /** 日期与第几天 */
     founded: (date: string, days: number) => `${date} · 第 ${days} 天`,
     population: '人口',

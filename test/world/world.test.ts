@@ -1712,7 +1712,7 @@ describe('营地升级', () => {
   })
 })
 
-/** 大营已建成、经验满格、资源正好够立镇：立镇测试的起点 */
+/** 大营已建成、经验满格、资源正好够建镇：建镇测试的起点 */
 function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileCoord } {
   const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
   upgraded.input.upgradeCamp = true
@@ -1742,8 +1742,8 @@ function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileCoord } 
   }
 }
 
-describe('大营立镇', () => {
-  it('一键立镇：扣费、进 AGE III、记 foundedAt、三格 12 床 +4 人，目标条改镇志', () => {
+describe('大营建镇', () => {
+  it('一键建镇：扣费、进 AGE III、记 foundedAt、三格 12 床 +4 人，目标条改镇志', () => {
     const { save, spot, annex } = greatCampSave()
     const world = createGameWorld({ frame: GRID_FRAME, save })
     const before = world.view()
@@ -1768,6 +1768,21 @@ describe('大营立镇', () => {
     expect(after.homes[0]).toMatchObject({ capacity: VILLAGERS_PER_HOME * 3 })
     expect(after.storage).toEqual(EMPTY_RESOURCES)
     expect(after.goal.kind).toBe('founded')
+  })
+
+  it('补人从最大 id 续号：离乡后再建镇，id 与名字都不撞', () => {
+    const { save } = greatCampSave()
+    const without = {
+      ...save,
+      villagers: save.villagers.filter((villager) => villager.id !== 1),
+    }
+    const world = createGameWorld({ frame: GRID_FRAME, save: without })
+    world.input.upgradeGreatCamp = true
+    world.tick()
+    const villagers = world.view().villagers
+    expect(villagers).toHaveLength(without.villagers.length + CAMP_UPGRADE_POP)
+    expect(new Set(villagers.map((villager) => villager.id)).size).toBe(villagers.length)
+    expect(new Set(villagers.map((villager) => villager.name)).size).toBe(villagers.length)
   })
 
   it('四条各自拒：没建完 / 经验 99 / 缺一种资源 / 没有第三格，建筑都不动', () => {
@@ -1828,7 +1843,7 @@ describe('大营立镇', () => {
     }
   })
 
-  it('旧档单格 annex 读成 annexes 列表，立镇后仍保住那一格', () => {
+  it('旧档单格 annex 读成 annexes 列表，建镇后仍保住那一格', () => {
     const { save, annex } = greatCampSave()
     const site = save.sites[0]!
     const { annexes: _drop, ...rest } = site

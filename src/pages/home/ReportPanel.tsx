@@ -77,7 +77,7 @@ export function ReportPanel(props: ReportPanelProps) {
       <div class="home_modal-card home_report-card" ref={card} tabIndex={-1}>
         <div class="home_report-heading">
           <h2 class="save_slot-title">{strings.report.title}</h2>
-          <span class="home_report-subtitle">{strings.report.subtitle(props.name)}</span>
+          <span class="home_report-subtitle">{props.name}</span>
         </div>
         <p class="home_report-date">
           {strings.report.founded(dateText(props.founded.at), props.founded.days)}

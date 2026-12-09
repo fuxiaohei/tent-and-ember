@@ -17,7 +17,7 @@ import { calendarAt, gameSecondsOf } from '@src/game/core/gameTime'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
 import { mixSeed } from '@src/game/core/random'
-import { arrivalCountOf, guestOf, type Villager } from '@src/game/core/villagers'
+import { arrivalCountOf, guestOf, nextVillagerId, type Villager } from '@src/game/core/villagers'
 import {
   Arrivals,
   CaravanPost,
@@ -173,7 +173,7 @@ export const arriveVillagers = System(
     const route = routeBetween(post.coord, camp.coord, resources.roads.get(), resources.tiles.get())
     const edges = routeEdges(route, post.coord, camp.coord)
     const walk = ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
-    const nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+    const nextId = nextVillagerId(villagers)
     resources.arrivals.set({
       departAt: wave,
       arriveAt: wave + walk,
@@ -214,7 +214,7 @@ export const settleGuests = System(
       const homes = [...vacancyRowsOf(resources.sites.get(), villagers, now)].sort(
         (a, b) => b.left - a.left || a.coord.col - b.coord.col || a.coord.row - b.coord.row,
       )
-      let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+      let nextId = nextVillagerId(villagers)
       const grown: Villager[] = []
       let person = 0
       for (const home of homes) {

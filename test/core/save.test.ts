@@ -7,6 +7,7 @@ import {
   type GameSave,
 } from '@src/game/core/save'
 import { EMPTY_RESOURCES, FLAT_TRENDS } from '@src/game/core/resources'
+import type { ChronicleState } from '@src/game/world/schema'
 
 function fixtureSave(): GameSave {
   return {
@@ -118,6 +119,35 @@ describe('存档格式', () => {
   it('存档走一圈 JSON 原样回来', () => {
     const save = fixtureSave()
     expect(parseSave(serializeSave(save))).toEqual(save)
+  })
+
+  it('镇志的建镇字段可缺省，类型不对当坏档', () => {
+    const save = fixtureSave()
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    const legacy = {
+      milestones: [],
+      deliveries: 0,
+      trades: 0,
+      incidentAt: null,
+      festivals: 0,
+      petitions: 0,
+      orders: 0,
+      events: [],
+      departures: 0,
+    } as unknown as ChronicleState
+    expect({
+      missing: parseSave(serializeSave({ ...save, chronicle: legacy })) !== null,
+      nulled: parseSave(
+        serializeSave({ ...save, chronicle: { ...legacy, tradeValue: 0, foundedAt: null } }),
+      )?.chronicle,
+      badTrade: parseSave(broken({ chronicle: { ...legacy, tradeValue: 'coins', foundedAt: null } })),
+      badFounded: parseSave(broken({ chronicle: { ...legacy, tradeValue: 0, foundedAt: 'day 1' } })),
+    }).toEqual({
+      missing: true,
+      nulled: { ...legacy, tradeValue: 0, foundedAt: null },
+      badTrade: null,
+      badFounded: null,
+    })
   })
 
   it('版本不符、截断、缺关键字段都当空槽', () => {

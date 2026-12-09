@@ -82,6 +82,11 @@ export function traitMatches(trait: TraitId, building: PlaceableBuilding): boole
   return TRAIT_SPECS.find((spec) => spec.id === trait)?.buildings.includes(building) ?? false
 }
 
+/** 下一个可用 id：从现存最大 id 续号，离乡后人数缩水也不会撞号 */
+export function nextVillagerId(villagers: readonly Villager[]): number {
+  return villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+}
+
 /**
  * 一座住址的这批人：名字按全局 id 取洗好的名字表，多座住址之间不会重名；
  * `startId` 让每座住址的 id 接着上一座排。

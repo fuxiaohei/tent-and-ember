@@ -47,7 +47,7 @@ function makeDriver(startSeconds = 0) {
   return { driver, events }
 }
 
-/** 大营已建成、经验满格、资源正好够立镇：验 `town-founded` 那一拍 */
+/** 大营已建成、经验满格、资源正好够建镇：验 `town-founded` 那一拍 */
 function greatCampReady(): ReturnType<ReturnType<typeof createGameWorld>['save']> {
   const base = createGameWorld({
     frame: GRID_FRAME,
@@ -81,7 +81,7 @@ function greatCampReady(): ReturnType<ReturnType<typeof createGameWorld>['save']
 }
 
 describe('游戏驱动层', () => {
-  it('立镇那一拍只发一条 town-founded，后续帧与读档都不再补发', () => {
+  it('建镇那一拍只发一条 town-founded，后续帧与读档都不再补发', () => {
     const { driver, events } = makeDriver()
     driver.loadGame(greatCampReady())
     driver.upgradeGreatCamp()

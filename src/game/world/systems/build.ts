@@ -28,7 +28,7 @@ import { advanceGameSeconds } from '@src/game/core/gameTime'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import { addStock, spendResources } from '@src/game/core/resources'
-import { villagersAt } from '@src/game/core/villagers'
+import { nextVillagerId, villagersAt } from '@src/game/core/villagers'
 import {
   CaravanPost,
   Chronicle,
@@ -291,7 +291,7 @@ export const upgradeCamp = System(
     const villagers = resources.villagers.get()
     resources.villagers.set([
       ...villagers,
-      ...villagersAt(camp.coord, resources.grid.get().seed, villagers.length, CAMP_UPGRADE_POP),
+      ...villagersAt(camp.coord, resources.grid.get().seed, nextVillagerId(villagers), CAMP_UPGRADE_POP),
     ])
   },
 )
@@ -372,7 +372,7 @@ export const upgradeGreatCamp = System(
     const villagers = resources.villagers.get()
     resources.villagers.set([
       ...villagers,
-      ...villagersAt(camp.coord, resources.grid.get().seed, villagers.length, CAMP_UPGRADE_POP),
+      ...villagersAt(camp.coord, resources.grid.get().seed, nextVillagerId(villagers), CAMP_UPGRADE_POP),
     ])
   },
 )

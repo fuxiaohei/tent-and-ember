@@ -11,6 +11,7 @@ import { sameCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
 import {
   idleVillagers,
+  nextVillagerId,
   traitMatches,
   traitOf,
   villagersAt,
@@ -49,7 +50,7 @@ export const growPopulation = System(
     const lastAt = resources.time.get().lastAt
     const grown: Villager[] = []
     // id 顺延不撞号：从现存最大 id 起（离乡后长度会缩水，拿长度起会撞）
-    let nextId = villagers.reduce((max, villager) => Math.max(max, villager.id), -1) + 1
+    let nextId = nextVillagerId(villagers)
     for (const site of resources.sites.get()) {
       const housing = housingOf(site.building)
       if (housing === 0 || stageAt(site, now) !== 'finished') continue

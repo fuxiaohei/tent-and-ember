@@ -192,7 +192,12 @@ function isGameSave(data: unknown): data is GameSave {
             isArray(data.chronicle.milestones) &&
             (data.chronicle.events === undefined || isArray(data.chronicle.events)) &&
             (data.chronicle.departures === undefined ||
-              typeof data.chronicle.departures === 'number'))) &&
+              typeof data.chronicle.departures === 'number') &&
+            (data.chronicle.tradeValue === undefined ||
+              typeof data.chronicle.tradeValue === 'number') &&
+            (data.chronicle.foundedAt === undefined ||
+              data.chronicle.foundedAt === null ||
+              typeof data.chronicle.foundedAt === 'number'))) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&
