@@ -110,6 +110,8 @@ type Scene struct {
 	fieldsAssets         *fieldsAssets             // P4.6 田地套件（作物 → 四茬几何）
 	fieldsDirty          bool                      // 田地变了重建合并流
 	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
+	hover                *sim.TileCoord            // 4.7 悬停格（放置模式的虚影 / 覆盖圈跟着它）
+	outlineDirty         bool                      // 4.7 描边 / 覆盖轮廓重建（选中 / 悬停 / 缩放变）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -252,6 +254,7 @@ func (s *Scene) setRect(x, y, width, height float64) {
 
 // notifyZoom 是缩放变了报给页面（TS notifyZoom：初始 / 滚轮 / 复原各一次）。
 func (s *Scene) notifyZoom() {
+	s.outlineDirty = true // 描边 / 覆盖虚线的屏幕宽度随缩放重算
 	if s.opts.OnZoomChange != nil {
 		s.opts.OnZoomChange(s.rig.view().Zoom)
 	}
@@ -624,6 +627,12 @@ func (s *Scene) rebuildProps() {
 		}
 		which |= secBody
 	}
+	// —— 描边节（P4.7）：选中环带 + 服务范围虚线（屏幕恒定粗细，缩放 / 选中 / 悬停变了重建）——
+	if s.outlineDirty {
+		s.outlineDirty = false
+		geo.ringPos, geo.coveragePos = s.buildOutlines()
+		which |= secBody
+	}
 	if which != 0 {
 		if err := s.renderer.setProps(s.dev, geo, which); err != nil {
 			log.Printf("tiny-town/render: 物件层上传失败：%v", err)
@@ -747,12 +756,39 @@ func (s *Scene) SetMode(mode game.CameraMode) {
 	s.mode = mode
 }
 
-// SetSelected 选中格描边；nil 收起。P4.7 实现描边，先收状态。
+// SetSelected 选中格描边；nil 收起。P4.7 实现。
 func (s *Scene) SetSelected(coord *sim.TileCoord) {
 	if s.disposed {
 		return
 	}
 	s.selected = coord
+	s.outlineDirty = true
+}
+
+// SetHover 悬停格（P4.7）：放置模式的虚影与覆盖圈跟着它；nil = 指针离开画布。
+func (s *Scene) SetHover(coord *sim.TileCoord) {
+	if s.disposed {
+		return
+	}
+	s.hover = coord
+	s.outlineDirty = true
+}
+
+// TileAtScreenPoint 屏幕点 → 地块（P4.7，TS tileAtPointer）：
+// 指针打到地平面（y = 0）再换算格子；背景与地块外返回 nil。
+func (s *Scene) TileAtScreenPoint(px, py float64) *sim.TileCoord {
+	x, z, ok := s.rig.groundAtScreenPoint(px, py, s.rectX, s.rectY, s.rectWidth, s.rectHeight)
+	if !ok {
+		return nil
+	}
+	coord, found := sim.TileAtFramePoint(s.opts.Grid.Frame, x, z)
+	if !found {
+		return nil
+	}
+	if tile, ok := s.tiles.Get(coord); !ok || !tile.Inside {
+		return nil
+	}
+	return &coord
 }
 
 // SetSeason 切季节：地面与湖面按当季换色（换季状态机，TS startSeasonFade）。
@@ -1234,4 +1270,65 @@ func (s *Scene) writeConfettiFrame() {
 	upY := dir[2]*rightX - dir[0]*rightZ
 	upZ := dir[0]*rightY - dir[1]*rightX
 	s.renderer.writeConfetti(s.dev, s.confetti.writeVertices(rightX, rightY, rightZ, upX, upY, upZ))
+}
+
+// buildOutlines 选中环带 + 服务范围虚线（P4.7）：
+// 环带挂选中格；覆盖圈口径 = TS coverageSource——放置模式跟悬停格，
+// 平时看选中里的建成服务建筑；没有就不出圈。
+func (s *Scene) buildOutlines() (ring, coverage []float32) {
+	if s.selected != nil {
+		center := sim.TileCenter(s.selected.Col, s.selected.Row)
+		positions := hexRingPositions(bandWorld(selectedBandPx, s.rig.view().Zoom), selectedY)
+		// 环带是格心局部几何，摆到选中格
+		ring = make([]float32, 0, len(positions))
+		for i := 0; i+2 < len(positions); i += 3 {
+			ring = append(ring, positions[i]+float32(center.X), positions[i+1], positions[i+2]+float32(center.Z))
+		}
+	}
+	// 覆盖圈（TS coverageSource）
+	var sourceCenter *sim.TileCoord
+	var sourceRadius int
+	if s.buildMode != nil {
+		if s.hover != nil {
+			if radius, ok := sim.CoverageRadiusOf(s.buildMode.Building); ok {
+				sourceCenter, sourceRadius = s.hover, radius
+			}
+		}
+	} else if s.selected != nil {
+		for _, site := range s.sites {
+			if site.Coord != *s.selected || site.Stage != "finished" {
+				continue
+			}
+			if radius, ok := sim.CoverageRadiusOf(site.Building); ok {
+				sourceCenter, sourceRadius = s.selected, radius
+			}
+		}
+	}
+	if sourceCenter != nil {
+		cells := sim.CoverageCells(*sourceCenter, sourceRadius, s.tiles)
+		coverage = buildCoverageOutline(cells,
+			bandWorld(coverageBandPx, s.rig.view().Zoom),
+			bandWorld(coverageDashPx, s.rig.view().Zoom),
+			bandWorld(coverageGapPx, s.rig.view().Zoom),
+			coverageY)
+	}
+	return ring, coverage
+}
+
+// ClickAt 点击派发（P4.7，TS 抬手的点击段）：放置模式走 OnPlace，其余走 OnTileClick。
+func (s *Scene) ClickAt(px, py float64) {
+	coord := s.TileAtScreenPoint(px, py)
+	if s.buildMode != nil && s.opts.OnPlace != nil && coord != nil {
+		if s.opts.OnPlace(*coord) {
+			return
+		}
+	}
+	if s.opts.OnTileClick != nil {
+		s.opts.OnTileClick(coord)
+	}
+}
+
+// HoverAt 悬停派发（P4.7）：虚影 / 覆盖圈跟悬停格；出图收起。
+func (s *Scene) HoverAt(px, py float64) {
+	s.SetHover(s.TileAtScreenPoint(px, py))
 }

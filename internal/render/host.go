@@ -317,7 +317,12 @@ func (h *Host) onMouseDown(ev core.MouseButtonEvent) {
 }
 
 func (h *Host) onMouseMove(ev core.MouseEvent) {
-	if !h.dragging || h.scene == nil {
+	if h.scene == nil {
+		return
+	}
+	if !h.dragging {
+		// 不拖拽就当悬停（P4.7）：放置模式的虚影 / 覆盖圈跟指针走
+		h.scene.HoverAt(float64(ev.Position.X), float64(ev.Position.Y))
 		return
 	}
 	x, y := float64(ev.Position.X), float64(ev.Position.Y)
@@ -349,8 +354,11 @@ func (h *Host) onMouseUp(ev core.MouseButtonEvent) {
 		log.Printf("tiny-town/render: 拖拽结束 pos=(%.0f,%.0f)", ev.Position.X, ev.Position.Y)
 		return
 	}
-	log.Printf("tiny-town/render: 点击（未达拖拽阈值）pos=(%.0f,%.0f)——拾取归 P4.7", ev.Position.X, ev.Position.Y)
-	// 点击 → 拾取（TS tileAtPointer → OnTileClick / OnPlace）：归 P4.7
+	log.Printf("tiny-town/render: 点击（未达拖拽阈值）pos=(%.0f,%.0f)", ev.Position.X, ev.Position.Y)
+	// 点击 → 拾取（P4.7，TS tileAtPointer → OnTileClick / OnPlace）
+	if h.scene != nil {
+		h.scene.ClickAt(float64(ev.Position.X), float64(ev.Position.Y))
+	}
 }
 
 // onMouseLeave 放弃拖拽（有意偏差：TS pointer capture 会把拖拽拖出画布继续）。

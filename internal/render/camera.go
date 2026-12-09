@@ -187,6 +187,34 @@ func (r *cameraRig) anchorAt(x, y, z, rectX, rectY, rectWidth, rectHeight float6
 	return rectX + ((ndcX+1)/2)*rectWidth, rectY + ((1-ndcY)/2)*rectHeight
 }
 
+// groundAtScreenPoint 屏幕点 → 地面（y = 0）世界点（P4.7，TS raycaster × groundPlane）。
+// 正交射线：过该像素的那条线从眼点出发沿视线走，打到 y = 0 就是地面点。
+func (r *cameraRig) groundAtScreenPoint(px, py, rectX, rectY, rectWidth, rectHeight float64) (x, z float64, ok bool) {
+	if rectWidth <= 0 || rectHeight <= 0 || r.camera == nil {
+		return 0, 0, false
+	}
+	ndcX := ((px-rectX)/rectWidth)*2 - 1
+	ndcY := 1 - ((py-rectY)/rectHeight)*2
+	dir := orbitDirection(r.elevation, r.azimuth)
+	eyeX := r.targetX + dir[0]*r.distance
+	eyeY := r.targetY + dir[1]*r.distance
+	eyeZ := r.targetZ + dir[2]*r.distance
+	halfH := r.frustumHeight() / r.zoom / 2
+	halfW := halfH * (r.viewportWidth / r.viewportHeight)
+	right := r.camera.Right()
+	up := r.camera.Up()
+	oX := eyeX + float64(right.X)*ndcX*halfW + float64(up.X)*ndcY*halfH
+	oY := eyeY + float64(right.Y)*ndcX*halfW + float64(up.Y)*ndcY*halfH
+	oZ := eyeZ + float64(right.Z)*ndcX*halfW + float64(up.Z)*ndcY*halfH
+	// 视线 = 眼点 → 目标（= -orbitDirection）
+	fX, fY, fZ := -dir[0], -dir[1], -dir[2]
+	if fY > -1e-9 && fY < 1e-9 {
+		return 0, 0, false
+	}
+	t := -oY / fY
+	return oX + fX*t, oZ + fZ*t, true
+}
+
 func clamp(value, min, max float64) float64 {
 	if value < min {
 		return min

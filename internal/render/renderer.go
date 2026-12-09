@@ -782,6 +782,8 @@ type propsGeometry struct {
 	// —— P4.6 纸屑：粒子方片（每帧 CPU 重写，走 ghost 管线 + 白 drawU）——
 	confettiPos, confettiColors []float32
 	confettiCount               uint32
+	// —— P4.7 描边：选中环带 + 服务范围虚线（静态色面带）——
+	ringPos, coveragePos []float32
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -846,51 +848,53 @@ func (r *sceneRenderer) ensureGhost(dev *gpu.Device, building string, pos, color
 
 // propsBuffers 是物件层的 GPU 缓冲（重建时整组换掉）。
 type propsBuffers struct {
-	treePos, treeSway, treeColors                  *gpu.Buffer
-	rockPos, rockColors                            *gpu.Buffer
-	roadPos, roadColors                            *gpu.Buffer
-	villagerPos, villagerColors, villagerBone      *gpu.Buffer
-	villagerDraws                                  []villagerAnimDraw
-	caravanPos, caravanColors, caravanBone         *gpu.Buffer
-	caravanDraws                                   []villagerAnimDraw
-	donkeyPos, donkeyColors, donkeyBone            *gpu.Buffer
-	donkeyDraws                                    []villagerAnimDraw
-	cloudPos, cloudMeta, cloudLobe                 *gpu.Buffer
-	cloudU                                         *gpu.Buffer
-	cloudGroup                                     *gpu.BindGroup
-	maskTex                                        *gpu.Texture
-	maskSamp                                       *gpu.Sampler
-	cloudCount                                     uint32
-	rainAttr                                       *gpu.Buffer
-	rainU, snowU                                   *gpu.Buffer
-	rainGroup, snowGroup                           *gpu.BindGroup
-	rainCount, snowCount                           uint32
-	fieldPos, fieldColors, fieldMeta               *gpu.Buffer
-	fieldShadowBuf                                 *gpu.Buffer
-	fieldCount, fieldShadowCount                   uint32
-	confettiPos, confettiColors                    *gpu.Buffer
-	confettiVCount                                 uint32
-	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
-	treeShadowU, rockShadowU                       *gpu.Buffer
-	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
-	bodyPos, bodyColors, bodyMeta                  *gpu.Buffer
-	bodyShadowBuf                                  *gpu.Buffer
-	bodyShadowU                                    *gpu.Buffer
-	bodyShadowGroup                                *gpu.BindGroup
-	flagPos, flagColors, flagMeta                  *gpu.Buffer
-	flamePos, flameMeta, flameBaseBuf, flameYawBuf *gpu.Buffer
-	doorPos, doorColors                            *gpu.Buffer
-	glowPos, glowColors                            *gpu.Buffer
-	shakePos, shakeColors, shakeMeta               *gpu.Buffer
-	shakeCenterBuf, shakePhaseBuf                  *gpu.Buffer
-	smokeGeos                                      map[string]*smokeGeometry // 建筑 → 列局部系烟几何
-	smokeDraws                                     map[string]*smokeDraw     // 站点 → 逐串 draw
-	treeCount, rockCount, roadCount                uint32
-	treeShadowCount, rockShadowCount               uint32
-	bodyCount, bodyShadowCount                     uint32
-	flagCount, flameCount                          uint32
-	doorCount, glowCount                           uint32
-	shakeCount                                     uint32
+	treePos, treeSway, treeColors                    *gpu.Buffer
+	rockPos, rockColors                              *gpu.Buffer
+	roadPos, roadColors                              *gpu.Buffer
+	villagerPos, villagerColors, villagerBone        *gpu.Buffer
+	villagerDraws                                    []villagerAnimDraw
+	caravanPos, caravanColors, caravanBone           *gpu.Buffer
+	caravanDraws                                     []villagerAnimDraw
+	donkeyPos, donkeyColors, donkeyBone              *gpu.Buffer
+	donkeyDraws                                      []villagerAnimDraw
+	cloudPos, cloudMeta, cloudLobe                   *gpu.Buffer
+	cloudU                                           *gpu.Buffer
+	cloudGroup                                       *gpu.BindGroup
+	maskTex                                          *gpu.Texture
+	maskSamp                                         *gpu.Sampler
+	cloudCount                                       uint32
+	rainAttr                                         *gpu.Buffer
+	rainU, snowU                                     *gpu.Buffer
+	rainGroup, snowGroup                             *gpu.BindGroup
+	rainCount, snowCount                             uint32
+	fieldPos, fieldColors, fieldMeta                 *gpu.Buffer
+	fieldShadowBuf                                   *gpu.Buffer
+	fieldCount, fieldShadowCount                     uint32
+	confettiPos, confettiColors                      *gpu.Buffer
+	confettiVCount                                   uint32
+	ringPos, ringColors, coveragePos, coverageColors *gpu.Buffer
+	ringCount, coverageCount                         uint32
+	treeShadowBuf, rockShadowBuf                     *gpu.Buffer
+	treeShadowU, rockShadowU                         *gpu.Buffer
+	treeShadowGroup, rockShadowGroup                 *gpu.BindGroup
+	bodyPos, bodyColors, bodyMeta                    *gpu.Buffer
+	bodyShadowBuf                                    *gpu.Buffer
+	bodyShadowU                                      *gpu.Buffer
+	bodyShadowGroup                                  *gpu.BindGroup
+	flagPos, flagColors, flagMeta                    *gpu.Buffer
+	flamePos, flameMeta, flameBaseBuf, flameYawBuf   *gpu.Buffer
+	doorPos, doorColors                              *gpu.Buffer
+	glowPos, glowColors                              *gpu.Buffer
+	shakePos, shakeColors, shakeMeta                 *gpu.Buffer
+	shakeCenterBuf, shakePhaseBuf                    *gpu.Buffer
+	smokeGeos                                        map[string]*smokeGeometry // 建筑 → 列局部系烟几何
+	smokeDraws                                       map[string]*smokeDraw     // 站点 → 逐串 draw
+	treeCount, rockCount, roadCount                  uint32
+	treeShadowCount, rockShadowCount                 uint32
+	bodyCount, bodyShadowCount                       uint32
+	flagCount, flameCount                            uint32
+	doorCount, glowCount                             uint32
+	shakeCount                                       uint32
 }
 
 // smokeGeometry 是一座建筑的烟柱几何（列局部系：火根为原点，按建筑缓存）。
@@ -1076,6 +1080,21 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 		if p.fieldShadowBuf, err = newBuf("tiny-town.render.field.shadow", packFloats(geo.fieldShadowPos)); err != nil {
 			return err
 		}
+		// 描边 / 覆盖虚线（P4.7）：静态色面带（色值转线性，ground 管线乘昼夜色后统一编码）
+		ringColor := fillSolidColor(geo.ringPos, linearTint(hexRGB(selectedColor)))
+		coverageCol := fillSolidColor(geo.coveragePos, linearTint(hexRGB(coverageColor)))
+		if p.ringPos, err = newBuf("tiny-town.render.ring.pos", packFloats(geo.ringPos)); err != nil {
+			return err
+		}
+		if p.ringColors, err = newBuf("tiny-town.render.ring.colors", packFloats(staticColorPair(ringColor).now)); err != nil {
+			return err
+		}
+		if p.coveragePos, err = newBuf("tiny-town.render.coverage.pos", packFloats(geo.coveragePos)); err != nil {
+			return err
+		}
+		if p.coverageColors, err = newBuf("tiny-town.render.coverage.colors", packFloats(staticColorPair(coverageCol).now)); err != nil {
+			return err
+		}
 		if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
 			return err
 		}
@@ -1202,6 +1221,8 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 	p.bodyShadowCount = uint32(len(geo.bodyShadowPos) / 3)
 	p.fieldCount = uint32(len(geo.fieldPos) / 3)
 	p.fieldShadowCount = uint32(len(geo.fieldShadowPos) / 3)
+	p.ringCount = uint32(len(geo.ringPos) / 3)
+	p.coverageCount = uint32(len(geo.coveragePos) / 3)
 	p.flagCount = uint32(len(geo.flagPos) / 3)
 	p.flameCount = uint32(len(geo.flamePos) / 3)
 	p.doorCount = uint32(len(geo.doorPos) / 3)
@@ -1226,6 +1247,21 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.rockPos, 0)
 		pass.SetVertexBuffer(1, p.rockColors, 0)
 		r.drawCounted(pass, p.rockCount, 0)
+	}
+	// 描边 / 覆盖虚线（P4.7）：贴地面带（ground 管线：吃昼夜色）
+	if p.ringCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.ringPos, 0)
+		pass.SetVertexBuffer(1, p.ringColors, 0)
+		r.drawCounted(pass, p.ringCount, 0)
+	}
+	if p.coverageCount > 0 {
+		pass.SetPipeline(r.groundPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.coveragePos, 0)
+		pass.SetVertexBuffer(1, p.coverageColors, 0)
+		r.drawCounted(pass, p.coverageCount, 0)
 	}
 	for _, v := range p.villagerDraws {
 		if v.bodyCount > 0 {
@@ -1436,6 +1472,8 @@ func (p *propsBuffers) closeSection(which int) {
 		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU = nil, nil, nil, nil, nil
 		p.fieldPos, p.fieldColors, p.fieldMeta, p.fieldShadowBuf = nil, nil, nil, nil
 		p.fieldCount, p.fieldShadowCount = 0, 0
+		p.ringPos, p.ringColors, p.coveragePos, p.coverageColors = nil, nil, nil, nil
+		p.ringCount, p.coverageCount = 0, 0
 		p.flagPos, p.flagColors, p.flagMeta = nil, nil, nil
 		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf = nil, nil, nil, nil
 		p.doorPos, p.doorColors, p.glowPos, p.glowColors = nil, nil, nil, nil
