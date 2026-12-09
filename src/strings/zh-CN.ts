@@ -357,6 +357,10 @@ export const zhCN = {
     people: '人口',
     peopleRow: (name, residents, capacity) => `${name}：住户 ${residents} / ${capacity}`,
     peopleSum: (count) => `人口 ${count}`,
+    stores: '仓储',
+    storesRow: (name, used, capacity) => `${name}：${used} / ${capacity}`,
+    storesTotal: '合计',
+    storesSum: (used, capacity) => `合计 ${used} / ${capacity}`,
   },
 
   /** Trade 按钮与面板 */

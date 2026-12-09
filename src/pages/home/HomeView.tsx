@@ -284,6 +284,8 @@ export function HomeView(props: HomeViewProps) {
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
   /** 住处占位：Town 面板人口块与住处卡住户行共用 */
   const [homes, setHomes] = createSignal<readonly HomeOccupancy[]>([])
+  /** 仓储占位：Town 面板仓储块逐座读数 */
+  const [stores, setStores] = createSignal<readonly StoreView[]>([])
   /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
   const [experience, setExperience] = createSignal<ExperienceView>(
     experienceViewOf(initialExperience(0), 0),
@@ -644,6 +646,7 @@ export function HomeView(props: HomeViewProps) {
 
   /** 仓储合计 / 趋势状态任一换了引用才刷；仓储涨了就在它上方弹一条 */
   const syncStorage = (view: WorldView): void => {
+    if (!sameRows(view.stores, stores())) setStores(view.stores)
     if (view.resourceTrends !== lastTrends) {
       lastTrends = view.resourceTrends
       setTrends(view.resourceTrends)
@@ -1364,6 +1367,7 @@ export function HomeView(props: HomeViewProps) {
               festival={festival()}
               people={villagers().length}
               homes={homes()}
+              stores={stores()}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
               onConfirm={() => driver?.confirmFestival()}
               onOpen={(open) => {

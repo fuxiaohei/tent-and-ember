@@ -14,7 +14,7 @@ import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { calendarAt } from '@src/game/core/gameTime'
 import { formatResource, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
-import type { FestivalView, HomeOccupancy, OmenView } from '@src/game/world/gameWorld'
+import type { FestivalView, HomeOccupancy, OmenView, StoreView } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
 import { buildingValue } from '@src/strings/format'
 import { OmenIcon } from '@src/ui/omenIcon'
@@ -40,6 +40,8 @@ export interface TownDockProps {
   readonly people: number
   /** 住处占位：一列一住处 + 合计 */
   readonly homes: readonly HomeOccupancy[]
+  /** 仓储占位：营地 / 仓库逐座，与人口块同款 */
+  readonly stores: readonly StoreView[]
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
@@ -79,6 +81,18 @@ export function TownDock(props: TownDockProps) {
         a.coord.col - b.coord.col ||
         a.coord.row - b.coord.row,
     )
+
+  /** 仓储行：仓库带序号（登记序 = 落位序），营地不带 */
+  const storeRows = (): readonly { readonly store: StoreView; readonly name: string }[] => {
+    let warehouse = 0
+    return props.stores.map((store) => ({
+      store,
+      name:
+        store.building === 'warehouse'
+          ? buildingValue(strings.assets.buildings[store.building], ++warehouse)
+          : buildingValue(strings.assets.buildings[store.building]),
+    }))
+  }
 
   const on = (kind: MealKind): boolean => props.choices.includes(kind)
   /** 已勾且面板里只剩这一种：不许再关（至少留一种按列出来的几种算） */
@@ -223,7 +237,6 @@ export function TownDock(props: TownDockProps) {
             </div>
             <div
               class="home_town-people home_town-col-left"
-              classList={{ 'home_town-people-wide': props.age < 2 }}
               role="group"
               aria-label={strings.town.people}
             >
@@ -257,8 +270,51 @@ export function TownDock(props: TownDockProps) {
                 <span class="home_town-value" role="cell">{props.people}</span>
               </div>
             </div>
+            <div
+              class="home_town-people home_town-col-right"
+              role="group"
+              aria-label={strings.town.stores}
+            >
+              <span class="home_town-label">{strings.town.stores}</span>
+              <For each={storeRows()}>
+                {(row) => (
+                  <div
+                    class="home_town-people-row"
+                    role="row"
+                    aria-label={strings.town.storesRow(
+                      row.name,
+                      formatResource(row.store.total),
+                      formatResource(row.store.capacity),
+                    )}
+                  >
+                    <span class="home_town-people-name" role="rowheader">
+                      {row.name}
+                    </span>
+                    <span class="home_town-value" role="cell">
+                      {formatResource(row.store.total)} / {formatResource(row.store.capacity)}
+                    </span>
+                  </div>
+                )}
+              </For>
+              <div
+                class="home_town-people-row"
+                role="row"
+                aria-label={strings.town.storesSum(
+                  formatResource(props.stores.reduce((sum, store) => sum + store.total, 0)),
+                  formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0)),
+                )}
+              >
+                <span class="home_town-people-name" role="rowheader">
+                  {strings.town.storesTotal}
+                </span>
+                <span class="home_town-value" role="cell">
+                  {formatResource(props.stores.reduce((sum, store) => sum + store.total, 0))} /{' '}
+                  {formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0))}
+                </span>
+              </div>
+            </div>
             <Show when={props.age >= 2}>
-              <div class="home_town-festival home_town-col-right" role="group" aria-label={strings.festival.title}>
+              <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
                 <div class="home_town-festival-head">
                   <span class="home_town-label">{strings.festival.title}</span>
                   <span class="home_town-value">

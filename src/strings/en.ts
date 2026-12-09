@@ -480,6 +480,13 @@ export const en = {
       `${name}: ${residents} / ${capacity}`,
     /** 合计行的读屏名 */
     peopleSum: (count: number) => `Population ${count}`,
+    /** 仓储块：营地 / 仓库逐座占用，与人口块同款 */
+    stores: 'Storage',
+    /** 一行的读屏名：`Warehouse 1: 1.45K / 2K` */
+    storesRow: (name: string, used: string, capacity: string) => `${name}: ${used} / ${capacity}`,
+    /** 合计行 */
+    storesTotal: 'Total',
+    storesSum: (used: string, capacity: string) => `Total ${used} / ${capacity}`,
   },
 
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */
