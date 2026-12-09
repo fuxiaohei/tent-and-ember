@@ -264,3 +264,55 @@ func (r *sceneRenderer) drawWeather(pass *gpu.RenderPass, p *propsBuffers) {
 		r.drawCounted(pass, p.snowCount, snowFirstVert)
 	}
 }
+
+// confettiMaxVerts 纸屑缓冲的顶点上限：6 撮 × 26 粒 × 6 顶点（彩花最多的一档）。
+const confettiMaxVerts = maxBursts * confettiCount * 6
+
+// writeConfetti 每帧落纸屑方片（缓冲懒建一次，按顶点数画）。
+func (r *sceneRenderer) writeConfetti(dev *gpu.Device, verts []float32) {
+	if r.props == nil {
+		return
+	}
+	p := r.props
+	if p.confettiPos == nil {
+		size := uint64(confettiMaxVerts * 6 * 4)
+		var err error
+		if p.confettiPos, err = dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.confetti.pos", Size: size,
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Retained: true,
+		}); err != nil {
+			return
+		}
+		if p.confettiColors, err = dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.confetti.colors", Size: size,
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Retained: true,
+		}); err != nil {
+			return
+		}
+	}
+	if len(verts) == 0 {
+		p.confettiVCount = 0
+		return
+	}
+	pos := make([]float32, 0, len(verts)/6*3)
+	colors := make([]float32, 0, len(verts)/6*3)
+	for i := 0; i+5 < len(verts); i += 6 {
+		pos = append(pos, verts[i], verts[i+1], verts[i+2])
+		colors = append(colors, verts[i+3], verts[i+4], verts[i+5])
+	}
+	dev.WriteBuffer(p.confettiPos, 0, packFloats(pos))
+	dev.WriteBuffer(p.confettiColors, 0, packFloats(colors))
+	p.confettiVCount = uint32(len(verts) / 6)
+}
+
+// drawConfetti 纸屑 draw（复用 ghost 管线：普通色三角 + 白 drawU；透明不写深度）。
+func (r *sceneRenderer) drawConfetti(pass *gpu.RenderPass, p *propsBuffers) {
+	if p.confettiVCount == 0 {
+		return
+	}
+	pass.SetPipeline(r.ghostPipeline)
+	pass.SetBindGroup(2, r.whiteDrawGroup)
+	pass.SetVertexBuffer(0, p.confettiPos, 0)
+	pass.SetVertexBuffer(1, p.confettiColors, 0)
+	r.drawCounted(pass, p.confettiVCount, 0)
+}

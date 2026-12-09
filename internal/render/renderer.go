@@ -86,6 +86,7 @@ type sceneRenderer struct {
 	villagerPipeline, villagerShadowPipeline *gpu.Pipeline
 	donkeyPipeline, donkeyShadowPipeline     *gpu.Pipeline
 	cloudPipeline, rainPipeline              *gpu.Pipeline
+	cropPipeline                             *gpu.Pipeline
 	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
 	shakePipeline, smokePipeline *gpu.Pipeline
 
@@ -360,6 +361,11 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	// P4.4-2：门帘 / 旗吃风（swayWGSL 两档风常量，不透明双面）、火苗 / 光池 / 门光
 	// （透明不写深度；光池与门光加色混合，夜色与火焰色走 fireDrawU）。
 	if r.bodyPipeline, err = build("body", shaderWithDayEncode(swayWGSL(canvasWind), encode),
+		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		return nil, err
+	}
+	// P4.6 田地：作物风摆（CROP_WIND）——与建筑本体同顶点格式，风常量不同
+	if r.cropPipeline, err = build("crop", shaderWithDayEncode(swayWGSL(cropWind), encode),
 		[]gpu.VertexBufferLayout{posBuffer, plainColorBuffer, swayMetaBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
@@ -770,6 +776,12 @@ type propsGeometry struct {
 	cloudCount                     uint32
 	rainAttr                       []float32 // pos+dir+side 交错（lineStride 同款）
 	rainCount                      uint32
+	// —— P4.6 田地：本体（CROP_WIND 风摆四件套）+ 贴地影 ——
+	fieldPos, fieldColors, fieldFlex, fieldYaw []float32
+	fieldShadowPos                             []float32
+	// —— P4.6 纸屑：粒子方片（每帧 CPU 重写，走 ghost 管线 + 白 drawU）——
+	confettiPos, confettiColors []float32
+	confettiCount               uint32
 	// 影的 draw uniform（颜色 × 透明度；线性空间 alpha 混合）。
 	treeShadowTint [4]float32
 	rockShadowTint [4]float32
@@ -853,6 +865,11 @@ type propsBuffers struct {
 	rainU, snowU                                   *gpu.Buffer
 	rainGroup, snowGroup                           *gpu.BindGroup
 	rainCount, snowCount                           uint32
+	fieldPos, fieldColors, fieldMeta               *gpu.Buffer
+	fieldShadowBuf                                 *gpu.Buffer
+	fieldCount, fieldShadowCount                   uint32
+	confettiPos, confettiColors                    *gpu.Buffer
+	confettiVCount                                 uint32
 	treeShadowBuf, rockShadowBuf                   *gpu.Buffer
 	treeShadowU, rockShadowU                       *gpu.Buffer
 	treeShadowGroup, rockShadowGroup               *gpu.BindGroup
@@ -1046,6 +1063,19 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 		if p.bodyShadowBuf, err = newBuf("tiny-town.render.building.shadow", packFloats(geo.bodyShadowPos)); err != nil {
 			return err
 		}
+		// 田地（P4.6）：本体风摆四件套 + 贴地影
+		if p.fieldPos, err = newBuf("tiny-town.render.field.pos", packFloats(geo.fieldPos)); err != nil {
+			return err
+		}
+		if p.fieldColors, err = newBuf("tiny-town.render.field.colors", packFloats(geo.fieldColors)); err != nil {
+			return err
+		}
+		if p.fieldMeta, err = newBuf("tiny-town.render.field.meta", packFloats(interleave2(geo.fieldFlex, geo.fieldYaw))); err != nil {
+			return err
+		}
+		if p.fieldShadowBuf, err = newBuf("tiny-town.render.field.shadow", packFloats(geo.fieldShadowPos)); err != nil {
+			return err
+		}
 		if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
 			return err
 		}
@@ -1170,6 +1200,8 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 	p.rockShadowCount = uint32(len(geo.rockShadow) / 3)
 	p.bodyCount = uint32(len(geo.bodyPos) / 3)
 	p.bodyShadowCount = uint32(len(geo.bodyShadowPos) / 3)
+	p.fieldCount = uint32(len(geo.fieldPos) / 3)
+	p.fieldShadowCount = uint32(len(geo.fieldShadowPos) / 3)
 	p.flagCount = uint32(len(geo.flagPos) / 3)
 	p.flameCount = uint32(len(geo.flamePos) / 3)
 	p.doorCount = uint32(len(geo.doorPos) / 3)
@@ -1304,6 +1336,21 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(0, p.bodyShadowBuf, 0)
 		r.drawCounted(pass, p.bodyShadowCount, 0)
 	}
+	// 田地（P4.6）：作物风摆本体 + 贴地影（与建筑影同 tint）
+	if p.fieldCount > 0 {
+		pass.SetPipeline(r.cropPipeline)
+		pass.SetBindGroup(2, r.whiteDrawGroup)
+		pass.SetVertexBuffer(0, p.fieldPos, 0)
+		pass.SetVertexBuffer(1, p.fieldColors, 0)
+		pass.SetVertexBuffer(2, p.fieldMeta, 0)
+		r.drawCounted(pass, p.fieldCount, 0)
+	}
+	if p.fieldShadowCount > 0 {
+		pass.SetPipeline(r.shadowPipeline)
+		pass.SetBindGroup(2, p.bodyShadowGroup)
+		pass.SetVertexBuffer(0, p.fieldShadowBuf, 0)
+		r.drawCounted(pass, p.fieldShadowCount, 0)
+	}
 	// 火光三件套（透明不写深度）：火苗在下、加色的光池与门光叠在上
 	if p.flameCount > 0 {
 		pass.SetPipeline(r.flamePipeline)
@@ -1387,6 +1434,8 @@ func (p *propsBuffers) closeSection(which int) {
 			}
 		}
 		p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU = nil, nil, nil, nil, nil
+		p.fieldPos, p.fieldColors, p.fieldMeta, p.fieldShadowBuf = nil, nil, nil, nil
+		p.fieldCount, p.fieldShadowCount = 0, 0
 		p.flagPos, p.flagColors, p.flagMeta = nil, nil, nil
 		p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf = nil, nil, nil, nil
 		p.doorPos, p.doorColors, p.glowPos, p.glowColors = nil, nil, nil, nil

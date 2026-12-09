@@ -95,14 +95,18 @@ func donkeyPoseOf(action string, grazing, lying bool, seconds float64, grazeNeck
 
 // donkeyJointWorld 逐骨世界矩阵：与村民 jointWorld 同一棵树的走法，
 // 唯一差别是 **body 关节的 Y 是姿态的一部分**（趴下 / 起伏动的是关节位置）。
-func (f *villagerFigure) donkeyJointWorld(pose donkeyPose, at [2]float64, yaw float64) []boneXform {
+func (f *villagerFigure) donkeyJointWorld(pose donkeyPose, at [2]float64, yaw float64, scale float64) []boneXform {
 	rootRot := eulerXYZ(0, yaw, 0)
 	xforms := make([]boneXform, len(f.bones))
 	for i, bone := range f.bones {
 		rot := eulerXYZ(pose.rot[bone.name][0], pose.rot[bone.name][1], pose.rot[bone.name][2])
-		pivot := [3]float64{float64(bone.pivot[0]), float64(bone.pivot[1]), float64(bone.pivot[2])}
+		pivot := [3]float64{
+			float64(bone.pivot[0]) * scale,
+			float64(bone.pivot[1]) * scale,
+			float64(bone.pivot[2]) * scale,
+		}
 		if bone.name == "body" {
-			pivot[1] = pose.bodyY // body 关节高度是姿态的一部分（趴下 / 起伏）
+			pivot[1] = pose.bodyY // body 关节高度是姿态的一部分（趴下 / 起伏；已含 scale）
 		}
 		if bone.parent < 0 {
 			xforms[i] = boneXform{rot: mat3Mul(rootRot, rot), t: [3]float64{

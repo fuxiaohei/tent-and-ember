@@ -63,6 +63,39 @@ type villagerAssets struct {
 	donkeys      map[int]*villagerFigure // 驴种子 → 整只驴
 	ropeRest     villagerPart            // 牵绳（歇脚垂落 / 走动绷直两份）
 	ropeWalk     villagerPart
+	campSite     campSiteParts // 营地建成件（帐篷 + 火堆 + 光晕 + 门光）
+}
+
+// campSiteParts 商队营地的五个部件（P4.6；flameAt 是 TS CAMP_FIRE 常量，没进烘表）。
+type campSiteParts struct {
+	body, shadow, doorGlow, glow, flame *buildingPart
+	flameAt                             [3]float64
+}
+
+// buildingPartOf 从 GLB 解一个建筑格式的部件（属性口径与 buildings.go 同款）。
+func buildingPartOf(glb *assets.GLB, rec assets.ModelFile, name string) *buildingPart {
+	mesh, ok := partMesh(glb, rec, name)
+	if !ok {
+		return nil
+	}
+	part := &buildingPart{pos: mesh.Attributes["POSITION"].Values}
+	if attr, ok := mesh.Attributes["COLOR_0"]; ok {
+		if attr.Type == "VEC4" {
+			part.colors4 = attr.Values
+		} else {
+			part.colors = attr.Values
+		}
+	}
+	if attr, ok := mesh.Attributes["_FLAGFLEX"]; ok {
+		part.flex = attr.Values
+	}
+	if attr, ok := mesh.Attributes["_FLAMEH"]; ok {
+		part.flameH = attr.Values
+	}
+	if attr, ok := mesh.Attributes["_FLAMECORE"]; ok {
+		part.flameCore = attr.Values
+	}
+	return part
 }
 
 // villagerToolGLB 一件手持工具的解包几何（假光照已烘在 COLOR_0 里）。
@@ -166,6 +199,19 @@ func buildVillagerAssets(kit *assets.VillagerIndex, glbs map[string]*assets.GLB)
 		return nil, fmt.Errorf("商队牵绳缺 %s", kit.Caravan.Walk.Rope.File)
 	}
 	out.ropeRest, out.ropeWalk = ropeRest, ropeWalk
+	// 营地建成件（P4.6）：帐篷 / 影 / 门光 / 光池 / 火苗，flameAt 是 TS CAMP_FIRE 常量
+	camp := kit.Caravan.Camp.Site
+	campGlb := glbs[camp.File]
+	if campGlb != nil {
+		out.campSite = campSiteParts{
+			body:     buildingPartOf(campGlb, camp, "body"),
+			shadow:   buildingPartOf(campGlb, camp, "shadow"),
+			doorGlow: buildingPartOf(campGlb, camp, "doorGlow"),
+			glow:     buildingPartOf(campGlb, camp, "glow"),
+			flame:    buildingPartOf(campGlb, camp, "flame"),
+			flameAt:  [3]float64{0, 0.06, 0.24}, // TS CAMP_FIRE {x: 0, z: 0.24, baseY: 0.06}
+		}
+	}
 	return out, nil
 }
 

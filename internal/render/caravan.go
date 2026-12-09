@@ -170,7 +170,11 @@ func (c *caravanLayer) worldSpot(spot assets.Spot) (x, z, yaw float64) {
 // step 每帧摆姿态：走路的步态 / 呼吸（TS step）。
 func (c *caravanLayer) step(seconds float64) {
 	for _, donkey := range c.donkeys {
-		bodyY := float64(donkey.figure.bones[0].pivot[1])
+		scale := donkey.scale
+		if scale <= 0 {
+			scale = 1
+		}
+		bodyY := float64(donkey.figure.bones[0].pivot[1]) * scale // 枢轴已随 scale 缩（趴驴 0.8）
 		donkey.pose = donkeyPoseOf(donkey.action, donkey.grazing, donkey.lying, seconds,
 			c.assets.donkeyHalter.GrazeNeckX, c.assets.donkeyHalter.GrazeHeadX, bodyY)
 	}

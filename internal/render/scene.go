@@ -107,6 +107,9 @@ type Scene struct {
 	caravanRun           *caravanLayer             // 商队运行态（P4.5-3c：四段队形 / 逐帧摆位摆姿）
 	weatherRun           *weatherLayer             // P4.6 天气：云影 + 降水
 	weatherGPUClouds     *cloudShadowRun           // 已上传到 GPU 的那套云（换了就重建缓冲）
+	fieldsAssets         *fieldsAssets             // P4.6 田地套件（作物 → 四茬几何）
+	fieldsDirty          bool                      // 田地变了重建合并流
+	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -409,7 +412,11 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 			visible := make([]bool, len(s.caravanRun.donkeys))
 			for i, donkey := range s.caravanRun.donkeys {
 				x, z, yaw := s.caravanRun.worldSpot(donkey.spot)
-				poses[i] = donkeyBoneMatrices(donkey.figure, donkey.pose, [2]float64{x, z}, yaw)
+				scale := donkey.scale
+				if scale <= 0 {
+					scale = 1
+				}
+				poses[i] = donkeyBoneMatrices(donkey.figure, donkey.pose, [2]float64{x, z}, yaw, scale)
 				visible[i] = true
 			}
 			s.renderer.writeDonkeyPoses(s.dev, poses, visible, tintV)
@@ -423,6 +430,8 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	s.renderer.setLineView(s.dev, s.lineColors, forward, float32(0.5/(pixelsPerUnit*view.Zoom)))
 	phaseLog("draw-pre")
 	s.applyTime() // 昼夜色调（P4.6）：时刻变了才重算
+	s.syncWeather()
+	s.writeConfettiFrame()
 	err := s.renderer.draw(frame, s.camera(), animState{
 		time:        s.sceneTime,
 		seasonBlend: s.fade.blend,
@@ -487,6 +496,10 @@ func (s *Scene) rebuildProps() {
 		if err != nil {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
 		} else {
+			// 商队营地（P4.6）：帐篷 + 火堆并进同一套火光 / 本体通道（位置烘进顶点）
+			if s.caravanRun != nil && s.caravanRun.shape == "camp" && s.villagerAssets != nil {
+				appendCaravanCamp(bodyBatch, s.caravanRun.x, s.caravanRun.z, s.villagerAssets.campSite)
+			}
 			geo.bodyPos = bodyBatch.bodyPos
 			geo.bodyColors = bodyBatch.bodyColors
 			geo.bodyFlex = bodyBatch.bodyFlex
@@ -598,6 +611,18 @@ func (s *Scene) rebuildProps() {
 			geo.donkeyPos, geo.donkeyColors, geo.donkeyBone, geo.donkeyRanges = nil, nil, nil, nil
 		}
 		which |= secVillager
+	}
+	// —— 田地节（P4.6）：整场田两道通道合并（本体 CROP_WIND 风摆 + 贴地影）——
+	if s.fieldsDirty {
+		s.fieldsDirty = false
+		if s.fieldsAssets != nil && len(s.fields) > 0 {
+			stream := s.fieldsAssets.buildFieldStream(s.fields)
+			geo.fieldPos, geo.fieldColors, geo.fieldFlex, geo.fieldYaw = stream.pos, stream.colors, stream.flex, stream.yaw
+			geo.fieldShadowPos = stream.shadowPos
+		} else {
+			geo.fieldPos, geo.fieldColors, geo.fieldFlex, geo.fieldYaw, geo.fieldShadowPos = nil, nil, nil, nil, nil
+		}
+		which |= secBody
 	}
 	if which != 0 {
 		if err := s.renderer.setProps(s.dev, geo, which); err != nil {
@@ -821,6 +846,22 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 	if equalSites(s.sites, sites) {
 		return
 	}
+	// 纸屑触发（P4.6，diff 口径）：阶段一换就播——建成喷彩花、动工扬尘
+	if s.confetti != nil {
+		for _, site := range sites {
+			for _, old := range s.sites {
+				if old.Coord != site.Coord || old.Building != site.Building || old.Stage == site.Stage {
+					continue
+				}
+				center := sim.TileCenter(site.Coord.Col, site.Coord.Row)
+				if site.Stage == "finished" {
+					s.confetti.burst(center.X, 1.2, center.Z, true)
+				} else if site.Stage == "construction" {
+					s.confetti.burst(center.X, 0.2, center.Z, false)
+				}
+			}
+		}
+	}
 	s.sites = sites
 	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）；建筑批次也跟着重建。
 	s.sitesDirty = true
@@ -838,7 +879,8 @@ func (s *Scene) SetCaravan(view *world.CaravanView) {
 }
 
 // syncCaravan 商队同步：世界行商优先，没有就摆 showcase 的装饰商队。
-// 队形重挂 / 首挂把商队节置脏重建（建流 CPU 便宜；位置逐帧走骨矩阵，不重建）。
+// 只有队形变了才置脏重建（位置逐帧走骨矩阵，不重建——每帧重建是性能事故）；
+// 扎营形变还要重挂建筑节（帐篷 + 火堆并进火光批）。
 func (s *Scene) syncCaravan() {
 	if s.villagerAssets == nil {
 		return
@@ -850,22 +892,49 @@ func (s *Scene) syncCaravan() {
 	if effective == nil {
 		return
 	}
+	prevShape := ""
+	if s.caravanRun != nil {
+		prevShape = s.caravanRun.shape
+	}
 	if s.caravanRun == nil {
 		s.caravanRun = newCaravanLayer(s.villagerAssets)
 	}
-	if s.caravanRun.applyCaravan(effective) {
-		s.villagersDirty = true // 在移动：形没变也置脏不亏（建流便宜）
-	} else if s.caravanRun.view != effective {
+	s.caravanRun.applyCaravan(effective)
+	if s.caravanRun.shape != prevShape {
 		s.villagersDirty = true
+		s.sitesDirty = true // 扎营帐篷 + 火堆在建筑批里
 	}
 }
 
-// SetFields 同步莓果田：按格换茬，四茬各一份几何。P4.6 实现，先收状态。
+// SetFields 同步莓果田：按格换茬，四茬各一份几何。P4.6 实现。
 func (s *Scene) SetFields(fields []sim.FarmFieldView) {
 	if s.disposed {
 		return
 	}
+	if equalFields(s.fields, fields) {
+		return
+	}
 	s.fields = fields
+	s.fieldsDirty = true
+}
+
+// equalFields 田地对比（格 + 作物 + 茬口；逐格 diff 的口径）。
+func equalFields(a, b []sim.FarmFieldView) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Coord != b[i].Coord || a[i].Crop != b[i].Crop || a[i].Stage != b[i].Stage {
+			return false
+		}
+	}
+	return true
+}
+
+// setFieldsAssets 田地套装装载完成（P4.6）：批次待重建。
+func (s *Scene) setFieldsAssets(a *fieldsAssets) {
+	s.fieldsAssets = a
+	s.fieldsDirty = true
 }
 
 // SetRoads 同步土路：路段换了数组才重铺泥痕。P4.3 实现，先收状态。
@@ -1062,6 +1131,9 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 		s.weatherRun.rain.advance(scaledSeconds, realSeconds)
 		s.weatherRun.snow.advance(scaledSeconds, realSeconds)
 	}
+	if s.confetti != nil && s.confetti.advance(realSeconds) {
+		// 粒子还在播：方片每帧重写（现实秒，暂停也播完）
+	}
 }
 
 // AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。
@@ -1143,4 +1215,23 @@ func (s *Scene) syncWeather() {
 		l.rain.params.opacity*smoothstep01(l.rain.progress), dir[0], dir[1], dir[2], half)
 	s.renderer.writePrecipU(s.dev, s.renderer.props.snowU, l.snow.params.color,
 		l.snow.params.opacity*smoothstep01(l.snow.progress), dir[0], dir[1], dir[2], half)
+}
+
+// writeConfettiFrame 纸屑方片每帧重写：面朝相机的屏幕右 / 上在世界里展开
+// （正交下是固定方向；up = forward × right，右手系屏幕上方）。
+func (s *Scene) writeConfettiFrame() {
+	if s.confetti == nil {
+		return
+	}
+	view := s.rig.view()
+	dir := orbitDirection(view.Elevation, view.Azimuth)
+	rightX, rightY, rightZ := dir[2], 0.0, -dir[0]
+	length := math.Sqrt(rightX*rightX + rightY*rightY + rightZ*rightZ)
+	if length > 1e-6 {
+		rightX, rightY, rightZ = rightX/length, rightY/length, rightZ/length
+	}
+	upX := dir[1]*rightZ - dir[2]*rightY
+	upY := dir[2]*rightX - dir[0]*rightZ
+	upZ := dir[0]*rightY - dir[1]*rightX
+	s.renderer.writeConfetti(s.dev, s.confetti.writeVertices(rightX, rightY, rightZ, upX, upY, upZ))
 }

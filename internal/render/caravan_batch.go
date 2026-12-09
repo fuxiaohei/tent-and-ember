@@ -72,12 +72,16 @@ func buildCaravanAnim(people []*caravanPerson, rope villagerPart) (pos, colors, 
 	return pos, colors, bone, ranges
 }
 
-// buildDonkeyAnim 驴的合并批：逐骨几何（骨号 = 1+骨架下标）+ 影（挂纯根 0）。
+// buildDonkeyAnim 驴的合并批：逐骨几何（骨号 = 1+骨架下标，按 scale 缩放）+ 影（挂纯根 0）。
 func buildDonkeyAnim(donkeys []*caravanDonkey) (pos, colors, bone []float32, ranges []villagerRange) {
 	for _, donkey := range donkeys {
 		figure := donkey.figure
 		if figure == nil {
 			continue
+		}
+		scale := donkey.scale
+		if scale <= 0 {
+			scale = 1
 		}
 		one := villagerRange{bodyFirst: uint32(len(pos) / 3)}
 		for boneIndex, spec := range figure.bones {
@@ -85,14 +89,14 @@ func buildDonkeyAnim(donkeys []*caravanDonkey) (pos, colors, bone []float32, ran
 			if !ok {
 				continue
 			}
-			pos = append(pos, part.pos...)
+			pos = append(pos, scaledVerts(part.pos, scale)...)
 			colors = append(colors, part.color...)
 			for vertex := 0; vertex < len(part.pos)/3; vertex++ {
 				bone = append(bone, float32(boneIndex+1)) // 0 留给纯根
 			}
 		}
 		one.shadowFirst = uint32(len(pos) / 3)
-		pos = append(pos, figure.shadow...)
+		pos = append(pos, scaledVerts(figure.shadow, scale)...)
 		for vertex := 0; vertex < len(figure.shadow)/3; vertex++ {
 			bone = append(bone, 0)
 			colors = append(colors, 0, 0, 0)
@@ -102,6 +106,18 @@ func buildDonkeyAnim(donkeys []*caravanDonkey) (pos, colors, bone []float32, ran
 		ranges = append(ranges, one)
 	}
 	return pos, colors, bone, ranges
+}
+
+// scaledVerts 顶点流按系数缩放（营地驴小一号，TS root.scale 同口径）。
+func scaledVerts(in []float32, scale float64) []float32 {
+	if scale == 1 {
+		return in
+	}
+	out := make([]float32, len(in))
+	for i, v := range in {
+		out[i] = float32(float64(v) * scale)
+	}
+	return out
 }
 
 // figureBoneMatrices 商队人的 12 骨矩阵（列主序 mat4x4；slot 11 = 纯根，影 / 绳用）。
@@ -116,12 +132,49 @@ func figureBoneMatrices(figure *villagerFigure, pose villagerPose, at [2]float64
 }
 
 // donkeyBoneMatrices 驴的 15 槽矩阵：0 = 纯根（at+yaw，影与整组件用），1~14 = 骨。
-func donkeyBoneMatrices(figure *villagerFigure, pose donkeyPose, at [2]float64, yaw float64) [15][16]float32 {
-	xforms := figure.donkeyJointWorld(pose, at, yaw)
+// scale 缩放枢轴（营地驴 0.8，TS root.scale 同口径；几何在建流时已缩）。
+func donkeyBoneMatrices(figure *villagerFigure, pose donkeyPose, at [2]float64, yaw float64, scale float64) [15][16]float32 {
+	scaled := donkeyPose{rot: pose.rot, bodyY: pose.bodyY}
+	xforms := figure.donkeyJointWorld(scaled, at, yaw, scale)
 	var out [15][16]float32
 	out[0] = mat4Of(boneXform{rot: eulerXYZ(0, yaw, 0), t: [3]float64{at[0], 0, at[1]}})
 	for i, xform := range xforms {
 		out[i+1] = mat4Of(xform)
 	}
 	return out
+}
+
+// appendCaravanCamp 商队营地（帐篷 + 火堆 + 光晕 + 门光）：本地几何摆到扎营格心
+// （yaw 0，TS place 对 camped 的口径），追加进建筑批的各通道——火光走同一套管线。
+func appendCaravanCamp(batch *buildingBatch, campX, campZ float64, site campSiteParts) {
+	place := newSiteTransform(campX, campZ, 0)
+	if site.body != nil {
+		place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, site.body)
+		appendYaw(&batch.bodyYaw, 0, site.body)
+	}
+	if site.shadow != nil {
+		place.append(&batch.shadowPos, nil, nil, site.shadow)
+	}
+	if site.doorGlow != nil {
+		place.append(&batch.doorPos, &batch.doorColors, nil, site.doorGlow)
+	}
+	if site.glow != nil {
+		place.append(&batch.glowPos, nil, nil, site.glow)
+		batch.glowColors4 = append(batch.glowColors4, site.glow.colors4...)
+	}
+	// 火苗：部件在原点，落点锚（CAMP_FIRE）先平移再进组变换；火根 = 锚摆到世界
+	if site.flame != nil {
+		off := newSiteTransform(site.flameAt[0], site.flameAt[2], 0)
+		moved := off.applyPart(site.flame)
+		place.append(&batch.flamePos, nil, nil, &moved)
+		batch.flameH = append(batch.flameH, site.flame.flameH...)
+		batch.flameCore = append(batch.flameCore, site.flame.flameCore...)
+		baseX := campX + site.flameAt[0]
+		baseY := site.flameAt[1]
+		baseZ := campZ + site.flameAt[2]
+		for vertex := 0; vertex < len(site.flame.pos)/3; vertex++ {
+			batch.flameBase = append(batch.flameBase, float32(baseX), float32(baseY), float32(baseZ))
+		}
+		appendYaw(&batch.flameYaw, 0, site.flame)
+	}
 }

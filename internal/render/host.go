@@ -109,6 +109,13 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 	for _, ref := range m.Villager.Files() {
 		refs[ref.File] = ref
 	}
+	// 田地（P4.6）：一田四茬各一份，部件 = 本体 + 贴地影
+	for _, field := range m.Fields.Fields {
+		for _, rec := range field.Stages {
+			one := rec
+			refs[one.File] = assets.FileRef{File: one.File, Rec: &one}
+		}
+	}
 	var files []string
 	for _, kit := range n.Trees.Kits {
 		files = append(files, kit.File)
@@ -129,6 +136,11 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 	for _, fileRef := range m.Villager.Files() {
 		files = append(files, fileRef.File)
 	}
+	for _, field := range m.Fields.Fields {
+		for _, rec := range field.Stages {
+			files = append(files, rec.File)
+		}
+	}
 
 	glbs := map[string]*assets.GLB{}
 	var load func(int)
@@ -144,6 +156,11 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 				log.Printf("tiny-town/render: 村民套件构建失败：%v", err)
 				return
 			}
+			fields, err := buildFieldsAssets(m.Fields, glbs)
+			if err != nil {
+				log.Printf("tiny-town/render: 田地套件构建失败：%v", err)
+				return
+			}
 			h.nature = nature.nature
 			h.buildings = nature.buildings
 			h.villagers = villager
@@ -153,6 +170,7 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 				h.scene.setNature(nature.nature)
 				h.scene.setBuildings(nature.buildings)
 				h.scene.setVillagerAssets(villager)
+				h.scene.setFieldsAssets(fields)
 				h.scene.maybeBuild(h.cx, h.dev)
 			}
 			return
