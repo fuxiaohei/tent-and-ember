@@ -9,6 +9,7 @@ import type { Result } from '@src/ecs'
 import {
   buildingSerialOf,
   campUpgradeBlock,
+  housingOf,
   isCampBuilding,
   jobSlotsOf,
   lumberUpgradeBlock,
@@ -384,6 +385,36 @@ export interface ChronicleView {
   }[]
 }
 
+/** 一座住处的住户读数：大营两格按主格一条 */
+export interface HomeOccupancy {
+  readonly coord: TileCoord
+  readonly building: BuildingId
+  /** 建筑编号（同系按落位顺序 1 起）；唯一建筑不带 */
+  readonly serial?: number
+  readonly residents: number
+  readonly capacity: number
+}
+
+/** 住处占位：每座住处住几人 / 空几位；按 `(col, row)` 升序，现算不入档 */
+function homesOf(
+  sites: readonly BuildSite[],
+  villagers: readonly Villager[],
+): readonly HomeOccupancy[] {
+  return sites
+    .filter((site) => housingOf(site.building) > 0)
+    .map((site) => {
+      const serial = buildingSerialOf(sites, site.coord)
+      return {
+        coord: site.coord,
+        building: site.building,
+        residents: villagers.filter((villager) => sameCoord(villager.home, site.coord)).length,
+        capacity: housingOf(site.building),
+        ...(serial === null ? {} : { serial }),
+      }
+    })
+    .sort((a, b) => a.coord.col - b.coord.col || a.coord.row - b.coord.row)
+}
+
 /** 选中那个人的名片读数：名字、外貌、心情、住处与工作地（坐标、建筑与编号都带） */
 export interface SelectedVillagerView {
   readonly id: number
@@ -517,6 +548,8 @@ export interface WorldView {
   readonly villagers: readonly Villager[]
   /** 每座住址周围能站的空位；没人时为空 */
   readonly villageSpots: readonly HomeSpots[]
+  /** 住处占位：每座住处住几人 / 空几位（大营两格按主格一条） */
+  readonly homes: readonly HomeOccupancy[]
   /** 人口栏读的三个数 */
   readonly population: PopulationCount
   /** 这会儿人该不该在外面：08:00~18:00；夜里人在屋里，人口照算 */
@@ -1185,6 +1218,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         roads,
         villagers,
         villageSpots: cachedSpots,
+        homes: homesOf(sites, villagers),
         population: {
           people: villagers.length,
           working: villagers.filter((villager) => villager.workplace !== null).length,

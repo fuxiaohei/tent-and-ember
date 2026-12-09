@@ -354,6 +354,9 @@ export const zhCN = {
       winter: (days: number) => `过冬 · ${days} 天`,
       row: { food: '口粮', wood: '木头', stone: '石头' },
     },
+    people: '人口',
+    peopleRow: (name, residents, capacity) => `${name}：住户 ${residents} / ${capacity}`,
+    peopleSum: (count) => `人口 ${count}`,
   },
 
   /** Trade 按钮与面板 */
@@ -449,7 +452,7 @@ export const zhCN = {
     /** 暂停 / 恢复按钮的读屏名，如 "暂停伐木场" */
     pauseAria: (building: string, action: string) => `${action}${building}`,
     /** 营地这一格住的人：头像 + 名字 */
-    residents: '住户',
+    residentsValue: (residents, capacity) => `住户 ${residents} / ${capacity}`,
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: '地表',
     elementName: {

@@ -12,11 +12,11 @@
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
 | `VILLAGERS_PER_HOME` | `4` |
+| `CAMP_UPGRADE_POP` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":4},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
-| `CAMP_UPGRADE_POP` | `4` |
 | `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |

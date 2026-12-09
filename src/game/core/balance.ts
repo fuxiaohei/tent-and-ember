@@ -36,6 +36,9 @@ export const START_GAME_SECONDS = 8 * 3600
 /** 一座住址住几个人：营地与居住营地共用，建造卡与出生人数读同一个值 */
 export const VILLAGERS_PER_HOME = 4
 
+/** 营地升级给的闲人人口；大营容量是两批之和（`BUILD_SPECS['grand-camp'].housing`） */
+export const CAMP_UPGRADE_POP = 4
+
 /**
  * 工作时段：游戏小时，左闭右开。`start > end` 表示跨零点（如 20~4），
  * `start === end` 表示不工作。
@@ -74,7 +77,11 @@ export const CAMP_BUILD_SPEC: BuildSpec = {
 
 export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'base-camp': CAMP_BUILD_SPEC,
-  'grand-camp': { ...CAMP_BUILD_SPEC, stageGameSeconds: 30 * 60 },
+  'grand-camp': {
+    ...CAMP_BUILD_SPEC,
+    stageGameSeconds: 30 * 60,
+    housing: VILLAGERS_PER_HOME + CAMP_UPGRADE_POP,
+  },
   'lumber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 20 } },
   // 伐木场升上来的两格版：只从升级来，不写建造费用
   'timber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
@@ -110,9 +117,6 @@ export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> 
   stone: 20,
   food: 200,
 }
-
-/** 营地升级给的闲人人口 */
-export const CAMP_UPGRADE_POP = 4
 
 // —— 科技 ——
 

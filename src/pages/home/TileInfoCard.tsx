@@ -82,6 +82,8 @@ interface TileInfoProps {
   readonly resources: TileResources
   /** 住这一格的人：只有营地有，按名字列表画头像 */
   readonly residents: readonly Villager[]
+  /** 这格是住处：可住人数（不是住处不带） */
+  readonly homeCapacity?: number
   /** 在这一格上工的人：名字可以点，选中那个人 */
   readonly workers: readonly Villager[]
   /** 点名字选中那个人（再点收起） */
@@ -520,9 +522,11 @@ export function TileInfoCard(props: TileInfoProps) {
           </div>
         )}
       </Show>
-      <Show when={props.residents.length > 0}>
+      <Show when={props.homeCapacity !== undefined}>
         <div class="home_tile-block">
-          <span class="home_tile-key">{strings.tile.residents}</span>
+          <span class="home_tile-key">
+            {strings.tile.residentsValue(props.residents.length, props.homeCapacity ?? 0)}
+          </span>
           <div class="home_tile-people">
             <For each={props.residents}>
               {(villager) => (

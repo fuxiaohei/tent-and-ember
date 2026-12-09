@@ -473,6 +473,13 @@ export const en = {
       /** 三行的名字：口粮那行是份数 */
       row: { food: 'Meals', wood: 'Wood', stone: 'Stone' },
     },
+    /** 人口块：住处占位一列 + 合计 */
+    people: 'Population',
+    /** 一行的读屏名：`Camp 1: 3 / 4` */
+    peopleRow: (name: string, residents: number, capacity: number) =>
+      `${name}: ${residents} / ${capacity}`,
+    /** 合计行的读屏名 */
+    peopleSum: (count: number) => `Population ${count}`,
   },
 
   /** 商队驻扎在市场边：市场头顶的常驻可交易标记（只有金币 icon，没文案） */
@@ -605,7 +612,8 @@ export const en = {
     /** 暂停 / 恢复按钮的读屏名，如 "Pause Lumber camp" */
     pauseAria: (building: string, action: string) => `${action} ${building}`,
     /** 营地这一格住的人：头像 + 名字 */
-    residents: 'Residents',
+    residentsValue: (residents: number, capacity: number) =>
+      `Residents ${residents} / ${capacity}`,
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

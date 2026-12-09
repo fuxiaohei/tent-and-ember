@@ -1631,8 +1631,8 @@ describe('营地升级', () => {
     expect(after.storage).toEqual(EMPTY_RESOURCES)
     expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
     expect(after.campUpgrade).not.toBeNull()
-    // 建造期间功能不变化：住房 / 仓储跟 basecamp 同一份规格
-    expect(housingOf(site.building)).toBe(housingOf('base-camp'))
+    // 建造期间：仓储跟 basecamp 同一份规格；住房是大营规格（升级那刻 +4 人已同址迁入）
+    expect(housingOf(site.building)).toBe(housingOf('base-camp') + CAMP_UPGRADE_POP)
     expect(storageCapacityOf(site.building)).toBe(storageCapacityOf('base-camp'))
     // 建完就是 grand camp
     restored.input.realSeconds = 10

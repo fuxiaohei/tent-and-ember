@@ -7,6 +7,7 @@
       "DAYS_PER_SEASON": 5,
       "START_GAME_SECONDS": 28800,
       "VILLAGERS_PER_HOME": 4,
+      "CAMP_UPGRADE_POP": 4,
       "CAMP_BUILD_SPEC": {
         "stageGameSeconds": 600,
         "storage": 600,
@@ -21,7 +22,7 @@
         "grand-camp": {
           "stageGameSeconds": 1800,
           "storage": 600,
-          "housing": 4
+          "housing": 8
         },
         "lumber-camp": {
           "stageGameSeconds": 1800,
@@ -107,7 +108,6 @@
         "stone": 20,
         "food": 200
       },
-      "CAMP_UPGRADE_POP": 4,
       "TECH_SPECS": [
         {
           "id": "tree-planting",

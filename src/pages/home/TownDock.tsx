@@ -14,8 +14,9 @@ import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { calendarAt } from '@src/game/core/gameTime'
 import { formatResource, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
 import type { TownView } from '@src/game/driver'
-import type { FestivalView, OmenView } from '@src/game/world/gameWorld'
+import type { FestivalView, HomeOccupancy, OmenView } from '@src/game/world/gameWorld'
 import { strings } from '@src/strings'
+import { buildingValue } from '@src/strings/format'
 import { OmenIcon } from '@src/ui/omenIcon'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconCheck, IconTent } from '@src/ui/icons'
@@ -37,6 +38,8 @@ export interface TownDockProps {
   readonly omen: OmenView
   /** 全镇村民数：盛办花费按它算 */
   readonly people: number
+  /** 住处占位：一列一住处 + 合计 */
+  readonly homes: readonly HomeOccupancy[]
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
@@ -205,6 +208,37 @@ export function TownDock(props: TownDockProps) {
                 props.omen.active,
               )}
             </span>
+            <div class="home_town-people" role="group" aria-label={strings.town.people}>
+              <span class="home_town-label">{strings.town.people}</span>
+              <For each={props.homes}>
+                {(home) => (
+                  <div
+                    class="home_town-people-row"
+                    role="row"
+                    aria-label={strings.town.peopleRow(
+                      buildingValue(strings.assets.buildings[home.building], home.serial),
+                      home.residents,
+                      home.capacity,
+                    )}
+                  >
+                    <span class="home_town-people-name" role="rowheader">
+                      {buildingValue(strings.assets.buildings[home.building], home.serial)}
+                    </span>
+                    <span class="home_town-value" role="cell">
+                      {home.residents} / {home.capacity}
+                    </span>
+                  </div>
+                )}
+              </For>
+              <div
+                class="home_town-people-row"
+                role="row"
+                aria-label={strings.town.peopleSum(props.people)}
+              >
+                <span class="home_town-people-name" role="rowheader">{strings.town.people}</span>
+                <span class="home_town-value" role="cell">{props.people}</span>
+              </div>
+            </div>
             <Show when={props.age >= 2}>
               <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
                 <div class="home_town-festival-head">

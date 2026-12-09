@@ -2828,3 +2828,20 @@ button.home_villager-link:focus-visible {
   font-size: 15px;
   white-space: nowrap;
 }
+
+/* Town 面板人口块：一行一住处，名左数右 */
+.home_town-people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e4e7;
+}
+
+.home_town-people-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

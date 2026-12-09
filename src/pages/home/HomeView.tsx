@@ -75,7 +75,7 @@ import {
 } from '@src/game/driver'
 import { DAY_GAME_SECONDS, GATHER_BUBBLE_POINTS } from '@src/game/core/balance'
 import { marketRateAt } from '@src/game/core/gameTime'
-import type { FestivalView, OmenView } from '@src/game/world/gameWorld'
+import type { FestivalView, HomeOccupancy, OmenView } from '@src/game/world/gameWorld'
 import {
   readMusicEnabled,
   readSfxEnabled,
@@ -184,6 +184,11 @@ function sameItems<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((item, at) => item === b[at])
 }
 
+/** 两个逐行读数的数组逐行相等：行对象每帧都是新值，按字段比 */
+function sameRows<T extends object>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((row, at) => sameFields(row, b[at]!))
+}
+
 /** 目标条读数的变化指纹：帧快照每帧都换对象，值没变就不换信号 */
 function goalSignature(goal: GoalView): string {
   if (goal.kind === 'camp') return 'camp'
@@ -277,6 +282,8 @@ export function HomeView(props: HomeViewProps) {
   const [speed, setSpeed] = createSignal<GameSpeed>(DEFAULT_SPEED)
   /** 人口栏：人口 / 已上工 / 岗位，营地建成后涨到 4 */
   const [population, setPopulation] = createSignal<PopulationCount>(DEFAULT_POPULATION)
+  /** 住处占位：Town 面板人口块与住处卡住户行共用 */
+  const [homes, setHomes] = createSignal<readonly HomeOccupancy[]>([])
   /** 人口栏最左的经验段：当前值 / 当前上限 / 总最大值 */
   const [experience, setExperience] = createSignal<ExperienceView>(
     experienceViewOf(initialExperience(0), 0),
@@ -686,6 +693,7 @@ export function HomeView(props: HomeViewProps) {
     const pop = view.population
     const shownPop = population()
     if (!sameFields(pop, shownPop)) setPopulation(pop)
+    if (!sameRows(view.homes, homes())) setHomes(view.homes)
     // 营地刚建成：人口跳上去的那一帧，在营地上方弹一条「人口 +4」
     const camp = view.villagers[0]?.home
     if (camp !== undefined && pop.people > shownPeople) {
@@ -1355,6 +1363,7 @@ export function HomeView(props: HomeViewProps) {
               omen={omen()}
               festival={festival()}
               people={villagers().length}
+              homes={homes()}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
               onConfirm={() => driver?.confirmFestival()}
               onOpen={(open) => {
@@ -1409,6 +1418,7 @@ export function HomeView(props: HomeViewProps) {
               field={info().field}
               resources={info().resources}
               residents={residents()}
+              homeCapacity={homes().find((home) => sameCoord(home.coord, info().coord))?.capacity}
               workers={workers()}
               onPickVillager={(id) => driver?.focusVillager(id)}
               onShowTile={(coord) => driver?.select(coord)}
