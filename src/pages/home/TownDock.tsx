@@ -129,7 +129,7 @@ export function TownDock(props: TownDockProps) {
             <div class="home_town-head" aria-hidden="true">
               <span class="home_town-title">{strings.town.title}</span>
             </div>
-            <div class="home_town-section" role="group" aria-label={strings.town.food.label}>
+            <div class="home_town-section home_town-col-left" role="group" aria-label={strings.town.food.label}>
               <span class="home_town-label">{strings.town.food.label}</span>
               <div class="home_town-foods" role="group" aria-label={strings.town.food.label}>
                 <For each={rows()}>
@@ -173,7 +173,7 @@ export function TownDock(props: TownDockProps) {
                 </span>
               </Show>
             </div>
-            <div class="home_town-section">
+            <div class="home_town-section home_town-col-right">
               <div
                 class="home_town-consumption"
                 role="table"
@@ -221,7 +221,12 @@ export function TownDock(props: TownDockProps) {
                 )}
               </span>
             </div>
-            <div class="home_town-people" role="group" aria-label={strings.town.people}>
+            <div
+              class="home_town-people home_town-col-left"
+              classList={{ 'home_town-people-wide': props.age < 2 }}
+              role="group"
+              aria-label={strings.town.people}
+            >
               <span class="home_town-label">{strings.town.people}</span>
               <For each={sortedHomes()}>
                 {(home) => (
@@ -253,7 +258,7 @@ export function TownDock(props: TownDockProps) {
               </div>
             </div>
             <Show when={props.age >= 2}>
-              <div class="home_town-festival" role="group" aria-label={strings.festival.title}>
+              <div class="home_town-festival home_town-col-right" role="group" aria-label={strings.festival.title}>
                 <div class="home_town-festival-head">
                   <span class="home_town-label">{strings.festival.title}</span>
                   <span class="home_town-value">
