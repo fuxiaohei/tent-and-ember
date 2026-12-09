@@ -95,14 +95,16 @@ type Scene struct {
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
 	smokes map[string]*smokeRun
 	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
-	villagerAssets       *villagerAssets   // P4.5 村民套件（配方拼装）
-	pipelinesLogged      bool              // 管线就绪/错误日志已发（一次性）
-	villagerRosterLogged bool              // 村民名册日志已发（一次性）
-	walkers              []*villagerWalker // P4.5 运行态（按种子续命）
-	workSitesPrev        []world.SiteView  // 上次同步时的工地状态（改动检测用）
-	firstSync            bool              // 首次同步：载入时已在岗的人直接站工位
-	walkerClock          float64           // 摆姿/走动时钟（场景秒，跟倍率暂停不走）
-	statSince            time.Time         // 帧统计窗口起点（每秒一行）
+	villagerAssets       *villagerAssets           // P4.5 村民套件（配方拼装）
+	pipelinesLogged      bool                      // 管线就绪/错误日志已发（一次性）
+	villagerRosterLogged bool                      // 村民名册日志已发（一次性）
+	walkers              []*villagerWalker         // P4.5 运行态（按 id 续命）
+	workSitesPrev        []world.SiteView          // 上次同步时的工地状态（改动检测用）
+	firstSync            bool                      // 首次同步：载入时已在岗的人直接站工位
+	walkerClock          float64                   // 摆姿/走动时钟（场景秒，跟倍率暂停不走）
+	viewYaw              float64                   // 相机方位角：砍树时站树的哪一侧（TS setViewYaw）
+	cartPaths            map[string][]sim.HexPoint // 推车路线缓存（路网 / 坐标变了才重算）
+	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
@@ -728,6 +730,7 @@ func (s *Scene) SetTiles(tiles *sim.TileMap) {
 		return
 	}
 	s.tiles = tiles
+	s.cartPaths = nil // 坐标表换了推车路线重算（TS cartPaths.clear）
 }
 
 // SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。P4.4 实现，先收状态。
@@ -772,6 +775,7 @@ func (s *Scene) SetRoads(roads []sim.RoadLink) {
 	}
 	s.roads = roads
 	s.roadsDirty = true
+	s.cartPaths = nil // 路网换了推车路线重算（TS cartPaths.clear）
 }
 
 // SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家。P4.5 实现，先收状态。
@@ -835,6 +839,8 @@ func equalVillagers(a, b []sim.Villager) bool {
 
 // equalSiteStates 站点行为状态对比（完工 / 倒班 / 暂停；进度浮点不算）。
 // 采集 / 推车读值（3b）上线后归此函数管。
+// equalSiteStates 工地状态对比：行为分支看的字段（采集目标 / 田 / 有车 / 工时）真变才算。
+// 浮点进度 / phase 逐帧变不算（那归 stepWalkers 逐帧摆，不触发同步）。
 func equalSiteStates(a, b []world.SiteView) bool {
 	if len(a) != len(b) {
 		return false
@@ -845,8 +851,44 @@ func equalSiteStates(a, b []world.SiteView) bool {
 			a[i].WorkNow != b[i].WorkNow || a[i].Paused != b[i].Paused {
 			return false
 		}
+		if !equalHarvestState(a[i].Harvest, b[i].Harvest) || !equalFarmState(a[i].Farm, b[i].Farm) {
+			return false
+		}
+		if (a[i].Cart == nil) != (b[i].Cart == nil) {
+			return false
+		}
 	}
 	return true
+}
+
+// equalHarvestState 采集读值：目标格与满仓状态驱动追砍 / 收工。
+func equalHarvestState(a, b *world.HarvestView) bool {
+	if (a == nil) != (b == nil) {
+		return false
+	}
+	if a == nil {
+		return true
+	}
+	return sameTarget(a.Target, b.Target) && a.Full == b.Full
+}
+
+// equalFarmState 田里读值：正在采哪一块、有没有活。
+func equalFarmState(a, b *world.FarmView) bool {
+	if (a == nil) != (b == nil) {
+		return false
+	}
+	if a == nil {
+		return true
+	}
+	return sameTarget(a.Target, b.Target) && a.Harvesting == b.Harvesting
+}
+
+// sameTarget 采集目标对比（都 nil / 同格）。
+func sameTarget(a, b *sim.TileCoord) bool {
+	if (a == nil) != (b == nil) {
+		return false
+	}
+	return a == nil || *a == *b
 }
 
 // equalSpotRings 空位圈对比。
@@ -899,6 +941,7 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	}
 	// 村民走动（P4.5-3）：状态机按场景秒推进（跟倍率、暂停不走，TS 同款一根时间轴）
 	if scaledSeconds > 0 {
+		s.viewYaw = s.rig.azimuth // 砍树站树的哪一侧跟着镜头转（TS setViewYaw）
 		s.stepWalkers(scaledSeconds)
 		s.walkerClock += scaledSeconds
 	}

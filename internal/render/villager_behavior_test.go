@@ -547,3 +547,167 @@ func TestVillagersWorkNow(t *testing.T) {
 		t.Fatal("workNow=true 工人没露面")
 	}
 }
+
+// it«湖冻住时渔场工人收竿，春天解冻再上栈桥»
+func TestVillagersFisheryWinterHalt(t *testing.T) {
+	season := float64(sim.DaysPerSeason * sim.DayGameSeconds)
+	winter := 3 * season
+	spring := 4 * season
+	w := vbWorld(t, 0, winter-4*3600, nil)
+	vbPlaceCamp(t, w)
+
+	view := w.View()
+	lake := vbFreeSpot(t, view, "fishery")
+	w.Input.Place = &sim.PlaceRequest{Building: "fishery", Coord: lake}
+	w.Tick()
+	siteOf := func() world.SiteView {
+		for _, site := range w.View().Sites {
+			if site.Building == "fishery" {
+				return site
+			}
+		}
+		t.Fatal("没有渔场")
+		return world.SiteView{}
+	}
+	site := siteOf()
+	vbAdvanceBy(w, vbStartedAt(t, site)+sim.TotalGameSecondsOf("fishery")-w.View().Seconds)
+	vbAdvanceBy(w, winter+8*3600-w.View().Seconds)
+
+	frozen := w.View()
+	if fishery := siteOf(); fishery.Harvest == nil || fishery.Harvest.Target != nil {
+		t.Fatalf("冬天渔场目标 %#v，期望 nil", fishery.Harvest)
+	}
+	s := vbScene(t, w)
+	crew := append([]sim.Villager(nil), frozen.Villagers...)
+	s.SetVillagers(frozen.Villagers, frozen.VillageSpots, frozen.VillagersOut, frozen.Sites)
+	var workerIDs []int
+	for _, villager := range crew {
+		if villager.Workplace != nil && *villager.Workplace == lake {
+			workerIDs = append(workerIDs, villager.ID)
+		}
+	}
+	if len(workerIDs) != 2 {
+		t.Fatalf("渔场工人 %d，期望 2", len(workerIDs))
+	}
+	for _, id := range workerIDs {
+		if w := s.walkerByID(id); w == nil || w.visible {
+			t.Fatalf("工人 #%d 冬天还露着", id)
+		}
+	}
+
+	vbAdvanceBy(w, spring+8*3600-w.View().Seconds)
+	thawed := w.View()
+	if fishery := siteOf(); fishery.Harvest == nil || fishery.Harvest.Target == nil {
+		t.Fatal("春天渔场没目标")
+	}
+	s.SetVillagers(thawed.Villagers, thawed.VillageSpots, thawed.VillagersOut, thawed.Sites)
+	// 捞鱼的人回到栈桥；推车的人仍等下一车
+	if w := s.walkerByID(workerIDs[0]); w == nil || !w.visible {
+		t.Fatal("春天捞鱼的人没露面")
+	}
+}
+
+// it«采摘工白天出门，站在田边用摘果动作»
+func TestVillagersPlantationPicking(t *testing.T) {
+	stock := sim.ResourceStock{Coin: 0, Wood: 100, Stone: 20, Food: 0} // TS {...EMPTY_RESOURCES, wood: 100, stone: 20}
+	w := vbWorld(t, 77, 8*3600, &stock)
+	vbPlaceCamp(t, w)
+
+	// 种植园挑周围空位最多的那一格（TS sort freeAround 取首）
+	view := w.View()
+	plantation := sim.TileCoord{}
+	best := -1
+	for _, cell := range view.Grid.Cells {
+		if sim.BuildBlock("plantation", cell, view.Tiles, vbSiteStates(view)) == "" {
+			n := 0
+			for _, next := range sim.Neighbors(cell.Col, cell.Row) {
+				tile, ok := view.Tiles.Get(next)
+				blocked := false
+				for _, site := range view.Sites {
+					if site.Coord == next {
+						blocked = true
+					}
+				}
+				if ok && sim.IsWalkable(tile) && !blocked {
+					n++
+				}
+			}
+			if n > best {
+				best, plantation = n, cell
+			}
+		}
+	}
+	w.Input.Place = &sim.PlaceRequest{Building: "plantation", Coord: plantation}
+	w.Tick()
+	siteOf := func() world.SiteView {
+		for _, site := range w.View().Sites {
+			if site.Building == "plantation" {
+				return site
+			}
+		}
+		t.Fatal("没有种植园")
+		return world.SiteView{}
+	}
+	site := siteOf()
+	vbAdvanceBy(w, vbStartedAt(t, site)+sim.TotalGameSecondsOf("plantation")-w.View().Seconds)
+
+	ready := false
+	for hour := 0; hour < 72 && !ready; hour++ {
+		vbAdvanceBy(w, 3600)
+		site = siteOf()
+		ready = site.Farm != nil && site.Farm.Target != nil && w.View().VillagersOut
+	}
+	if !ready {
+		t.Fatal("72 小时里田没开摘")
+	}
+
+	view = w.View()
+	s := vbScene(t, w)
+	crew := append([]sim.Villager(nil), view.Villagers...)
+	s.SetVillagers(view.Villagers, view.VillageSpots, view.VillagersOut, view.Sites)
+	var workers []int
+	for _, villager := range crew {
+		if villager.Workplace != nil && *villager.Workplace == plantation {
+			workers = append(workers, villager.ID)
+		}
+	}
+	if len(workers) != 2 {
+		t.Fatalf("园子工人 %d，期望 2", len(workers))
+	}
+	visible := 0
+	for _, id := range workers {
+		if walker := s.walkerByID(id); walker != nil && walker.visible {
+			visible++
+		}
+	}
+	if visible != 2 {
+		t.Fatalf("露面工人 %d，期望 2", visible)
+	}
+
+	// 走一小段后，采摘工到田边
+	for i := 0; i < 240; i++ {
+		w.Input.RealSeconds = 1.0 / 60.0
+		w.Tick()
+		next := w.View()
+		s.SetVillagers(next.Villagers, next.VillageSpots, next.VillagersOut, next.Sites)
+		s.Advance(1.0/60.0*float64(next.Speed), 1.0/60.0)
+	}
+	target := siteOf().Farm.Target
+	if target == nil {
+		t.Fatal("田没在采")
+	}
+	field := sim.TileCenter(target.Col, target.Row)
+	near := false
+	for _, id := range workers {
+		walker := s.walkerByID(id)
+		if walker == nil {
+			continue
+		}
+		if math.Hypot(walker.x-field.X, walker.z-field.Z) < 1.2 {
+			near = true
+		}
+	}
+	if !near {
+		t.Fatal("没人站到田边")
+	}
+}

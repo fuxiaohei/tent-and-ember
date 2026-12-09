@@ -12,6 +12,7 @@
 package render
 
 import (
+	"fmt"
 	"math"
 
 	"tiny-town-go/internal/sim"
@@ -53,6 +54,9 @@ const (
 	walkerEnter                      // 走一步进建筑
 	walkerGone                       // 建完进屋 / 收工不再出来
 	walkerStaff                      // 仓库边上待机
+	walkerToGather                   // 采集路上（3b）
+	walkerGather                     // 站定采集：砍 / 采 / 钓（3b）
+	walkerCart                       // 推车往返：位置全按世界进度摆（3b）
 )
 
 // villagerWalker 一个村民的运行态（TS Walker 的 Go 面）。
@@ -81,6 +85,11 @@ type villagerWalker struct {
 	routeIndex int
 	tool       string // 手里的家伙（动作名；"" = 空手）
 	visible    bool
+
+	harvest    *sim.TileCoord // 这一趟去采哪一格（nil = 正在走回去收工）（3b）
+	returning  bool           // 收工路上：不重算路线（3b）
+	fishing    bool           // 站在栈桥上钓（3b）
+	gatherPose string         // 采集动作名（chop/quarry/harvest/fish；"" = 不是采集）（3b）
 
 	// showcase 装饰人（固定动作不进状态机；P5 删）
 	jobAction string
@@ -418,6 +427,7 @@ func (s *Scene) beginEnter(w *villagerWalker) {
 	w.timer = 0
 	w.duration = enterSeconds
 	w.visible = true
+	w.fishing = false
 	s.swapTool(w, "")
 }
 
@@ -453,6 +463,286 @@ func workSlotOf(crew []sim.Villager, villager sim.Villager) int {
 
 // syncWorker 工人的同步（3a 版，分支顺序照 TS）：挂上家伙，按工地状态走 / 等 / 敲 / 进屋。
 // 采集跟进（toGather/gather）与推车（cart）归 P4.5-3b，这里先按「建完就进屋」处理。
+// —— 采集跟进 / 推车往返（3b，TS beginHarvest / beginCart 系）——
+
+const siteExitRadius = 0.6 // 出门点离场子格心的距离（TS SITE_EXIT_RADIUS）
+
+// leaveSitePoint 出门点：场子格朝目标那一侧的边缘，人朝外（不穿帐篷）。
+func leaveSitePoint(coord sim.TileCoord, towardX, towardZ float64) (x, z, yaw float64) {
+	center := sim.TileCenter(coord.Col, coord.Row)
+	dx, dz := towardX-center.X, towardZ-center.Z
+	length := math.Hypot(dx, dz)
+	if length == 0 {
+		length = 1
+	}
+	x = center.X + dx/length*siteExitRadius
+	z = center.Z + dz/length*siteExitRadius
+	return x, z, math.Atan2(dx, dz)
+}
+
+// targetsOf 这一格里的树 / 石头：砍树对着树、采石对着石头（种植园没有）。
+func (s *Scene) targetsOf(coord sim.TileCoord, building string) []sim.TreeSpot {
+	if building == "plantation" || s.props == nil {
+		return nil
+	}
+	out := make([]sim.TreeSpot, 0, 4)
+	if building == "quarry" {
+		for _, item := range s.props.Rocks {
+			if item.TileCoord == coord {
+				out = append(out, sim.TreeSpot{X: item.X, Z: item.Z})
+			}
+		}
+		return out
+	}
+	for _, item := range s.props.Trees {
+		if item.TileCoord == coord {
+			out = append(out, sim.TreeSpot{X: item.X, Z: item.Z})
+		}
+	}
+	return out
+}
+
+// gatherPoseOf 采集动作与手里的家伙：伐木场是斧子、采石场是镐、种植园是莓篓。
+func gatherPoseOf(building string) string {
+	if building == "plantation" {
+		return "harvest"
+	}
+	if building == "quarry" {
+		return "quarry"
+	}
+	return "chop"
+}
+
+// approachTile 采集目标格本身站不进去：路线先走到它旁边能站的一格。
+func (s *Scene) approachTile(target sim.TileCoord, from sim.TileCoord) *sim.TileCoord {
+	var picked *sim.TileCoord
+	best := math.Inf(1)
+	for _, next := range sim.Neighbors(target.Col, target.Row) {
+		tile, ok := s.tiles.Get(next)
+		if !ok || !sim.IsWalkable(tile) {
+			continue
+		}
+		distance := float64(sim.HexDistance(from, next))
+		if distance < best {
+			coord := next
+			picked = &coord
+			best = distance
+		}
+	}
+	return picked
+}
+
+// harvestRoute 采集路线：先走土路，再退最短空地，实在没路就直连。
+func (s *Scene) harvestRoute(start, target sim.TileCoord) []sim.TileCoord {
+	if start == target {
+		return []sim.TileCoord{start}
+	}
+	goal := target
+	if tile, ok := s.tiles.Get(target); !ok || !sim.IsWalkable(tile) {
+		if next := s.approachTile(target, start); next != nil {
+			goal = *next
+		}
+	}
+	path := sim.RouteBetween(start, goal, s.roads, s.tiles, true)
+	if len(path) > 0 && path[len(path)-1] == target {
+		return path
+	}
+	return append(append([]sim.TileCoord(nil), path...), target)
+}
+
+// arriveAtHarvestPoint 走到采集位（或走回场子）就收尾：目标还在就开工，不在了就进屋。
+func (s *Scene) arriveAtHarvestPoint(w *villagerWalker) {
+	w.route = nil
+	if w.harvest == nil {
+		w.mode = walkerGone
+		w.visible = false
+		w.returning = false
+		s.swapTool(w, "")
+		return
+	}
+	site := s.siteOf(w.workplace)
+	building := "lumber-camp"
+	if site != nil {
+		building = site.Building
+	}
+	pose := gatherPoseOf(building)
+	pos, yaw := sim.HarvestSpot(*w.harvest, sim.HexPoint{X: w.x, Z: w.z}, s.targetsOf(*w.harvest, building), s.viewYaw)
+	w.mode = walkerGather
+	w.at = nil
+	w.x, w.z, w.yaw = pos.X, pos.Z, yaw
+	w.gatherPose = pose
+	s.swapTool(w, pose)
+	w.visible = true
+}
+
+// beginHarvestLeg 走上采集路线的下一格；最后一段收到采集位（回场则收到场子格心）。
+func (s *Scene) beginHarvestLeg(w *villagerWalker) bool {
+	if w.routeIndex >= len(w.route) {
+		s.arriveAtHarvestPoint(w)
+		return false
+	}
+	last := w.routeIndex == len(w.route)-1
+	w.mode = walkerToGather
+	w.at = nil
+	w.toSpot = nil
+	w.timer = 0
+	w.duration = edgeSeconds
+	w.fromX, w.fromZ = w.x, w.z
+	if last && w.harvest != nil {
+		site := s.siteOf(w.workplace)
+		building := "lumber-camp"
+		if site != nil {
+			building = site.Building
+		}
+		pos, _ := sim.HarvestSpot(*w.harvest, sim.HexPoint{X: w.x, Z: w.z}, s.targetsOf(*w.harvest, building), s.viewYaw)
+		w.toX, w.toZ = pos.X, pos.Z
+	} else {
+		center := sim.TileCenter(w.route[w.routeIndex].Col, w.route[w.routeIndex].Row)
+		w.toX, w.toZ = center.X, center.Z
+	}
+	w.visible = true
+	return true
+}
+
+// beginHarvest 出门去采这一格：从屋里出来的先站到朝目标那一侧的场子边缘。
+// 换格 / 追砍也从这里：从脚下重新算路，不回家。
+func (s *Scene) beginHarvest(w *villagerWalker, camp, target sim.TileCoord) {
+	if w.mode == walkerHidden || w.mode == walkerGone || w.mode == walkerEnter {
+		x, z, yaw := leaveSitePoint(camp, sim.TileCenter(target.Col, target.Row).X, sim.TileCenter(target.Col, target.Row).Z)
+		w.x, w.z, w.yaw = x, z, yaw
+	}
+	w.harvest = &target
+	w.returning = false
+	w.fishing = false
+	building := "lumber-camp"
+	if site := s.siteOf(&camp); site != nil {
+		building = site.Building
+	}
+	pose := gatherPoseOf(building)
+	s.swapTool(w, pose)
+	w.route = s.harvestRoute(sim.TileAt(w.x, w.z), target)
+	w.routeIndex = 1
+	s.beginHarvestLeg(w)
+}
+
+// beginHarvestReturn 收工：从采集格沿路走回场子，进了场子那一格就藏起来。
+func (s *Scene) beginHarvestReturn(w *villagerWalker, camp sim.TileCoord) {
+	w.harvest = nil
+	w.returning = true
+	w.route = s.harvestRoute(sim.TileAt(w.x, w.z), camp)
+	w.routeIndex = 1
+	s.beginHarvestLeg(w)
+}
+
+// standFishing 渔场钓鱼位：站在栈桥面上朝开阔水面，两人左右各一档。
+func (s *Scene) standFishing(w *villagerWalker, coord sim.TileCoord) {
+	if w.mode == walkerGather && w.fishing {
+		return
+	}
+	shore := sim.TileCenter(s.standTileOf(coord).Col, s.standTileOf(coord).Row)
+	pos, yaw := sim.FishingSpot(coord, shore)
+	w.mode = walkerGather
+	w.fishing = true
+	w.harvest = nil
+	w.returning = false
+	w.route = nil
+	w.routeIndex = 1
+	w.at = nil
+	w.toSpot = nil
+	w.x, w.z, w.yaw = pos.X, pos.Z, yaw
+	w.gatherPose = "fish"
+	w.visible = true
+	s.swapTool(w, "fish")
+}
+
+// stopFishing 渔场收工：栈桥外面没地方走，就在栈桥上「回屋」。
+func (s *Scene) stopFishing(w *villagerWalker) {
+	s.detachCart(w)
+	if w.mode == walkerGone {
+		return
+	}
+	s.swapTool(w, "")
+	w.mode = walkerGone
+	w.fishing = false
+	w.harvest = nil
+	w.route = nil
+	w.visible = false
+}
+
+// beginCart 发车：撂下家伙挂上车，位置由 stepWalkers 按世界给的进度摆。
+func (s *Scene) beginCart(w *villagerWalker) {
+	s.swapTool(w, "")
+	w.cart = true
+	w.mode = walkerCart
+	w.at = nil
+	w.route = nil
+	w.visible = true
+}
+
+// detachCart 车回到场里：把车摘掉。
+func (s *Scene) detachCart(w *villagerWalker) {
+	if !w.cart {
+		return
+	}
+	w.cart = false
+}
+
+// cartPathOf 推车路线：场子边缘 → 沿路 → 营地边缘，折线按格心连；路网 / 坐标变了才重算。
+func (s *Scene) cartPathOf(camp, base sim.TileCoord) []sim.HexPoint {
+	key := fmt.Sprintf("%d,%d|%d,%d", camp.Col, camp.Row, base.Col, base.Row)
+	if cached, ok := s.cartPaths[key]; ok {
+		return cached
+	}
+	if s.cartPaths == nil {
+		s.cartPaths = map[string][]sim.HexPoint{}
+	}
+	line := sim.RouteBetween(camp, base, s.roads, s.tiles, true)
+	baseCenter := sim.TileCenter(base.Col, base.Row)
+	campCenter := sim.TileCenter(camp.Col, camp.Row)
+	sx, sz, _ := leaveSitePoint(camp, baseCenter.X, baseCenter.Z)
+	ex, ez, _ := leaveSitePoint(base, campCenter.X, campCenter.Z)
+	points := []sim.HexPoint{{X: sx, Z: sz}}
+	for _, coord := range line[1:max(1, len(line)-1)] {
+		center := sim.TileCenter(coord.Col, coord.Row)
+		points = append(points, sim.HexPoint{X: center.X, Z: center.Z})
+	}
+	points = append(points, sim.HexPoint{X: ex, Z: ez})
+	s.cartPaths[key] = points
+	return points
+}
+
+// pathPointAt 折线上 t 处的位置与朝向（0 = 场子，1 = 营地）。
+func pathPointAt(points []sim.HexPoint, t float64) (x, z, yaw float64) {
+	if len(points) < 2 {
+		if len(points) == 1 {
+			return points[0].X, points[0].Z, 0
+		}
+		return 0, 0, 0
+	}
+	lengths := make([]float64, 0, len(points)-1)
+	total := 0.0
+	for i := 1; i < len(points); i++ {
+		length := math.Hypot(points[i].X-points[i-1].X, points[i].Z-points[i-1].Z)
+		lengths = append(lengths, length)
+		total += length
+	}
+	t = math.Max(0, math.Min(1, t))
+	remaining := t * total
+	for i, length := range lengths {
+		if remaining <= length || i == len(lengths)-1 {
+			a, b := points[i], points[i+1]
+			ratio := 0.0
+			if length > 0 {
+				ratio = math.Min(1, remaining/length)
+			}
+			return a.X + (b.X-a.X)*ratio, a.Z + (b.Z-a.Z)*ratio, math.Atan2(b.X-a.X, b.Z-a.Z)
+		}
+		remaining -= length
+	}
+	last := points[len(points)-1]
+	return last.X, last.Z, 0
+}
+
 func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync bool) {
 	coord := villager.Workplace
 	if coord == nil {
@@ -491,6 +781,24 @@ func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync
 		s.arriveAtWork(w)
 	}
 	site := s.siteOf(coord)
+	// 渔场立在水上：人只站在栈桥上钓，不走采集路线；冬天冻住 / 没鱼就收竿回屋
+	if site != nil && site.Stage == "finished" && site.Building == "fishery" {
+		harvester, hasHarvester := sim.HarvestVillager(crew, *coord)
+		picked := hasHarvester && harvester.ID == villager.ID
+		carrier := hasHarvester && !picked && len(crew) >= 2
+		if site.Cart != nil && carrier {
+			if w.mode != walkerCart {
+				s.beginCart(w)
+			}
+			return
+		}
+		if !picked || !site.WorkNow || site.Paused || (site.Harvest != nil && (site.Harvest.Full || site.Harvest.Target == nil)) {
+			s.stopFishing(w)
+			return
+		}
+		s.standFishing(w, *coord)
+		return
+	}
 	// 仓库没有采集：工作时段站在边上待机，收工进屋（TS warehouse 分支）
 	if site != nil && site.Stage == "finished" && site.Building == "warehouse" {
 		if !site.WorkNow {
@@ -502,9 +810,89 @@ func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync
 		s.standAtStaffPoint(w, *coord, "warehouse")
 		return
 	}
-	// （3b：渔场钓鱼 / 种植园采摘 / 伐木追格 / 推车 在此展开）
-	// 建完 / 没活的工人：进屋（家伙撂门口）
+	// 种植园：采摘工跟着田走，另一个推车；没活时站在田边待机
+	if site != nil && site.Stage == "finished" && site.Building == "plantation" {
+		harvester, hasHarvester := sim.HarvestVillager(crew, *coord)
+		picked := hasHarvester && harvester.ID == villager.ID
+		carrier := hasHarvester && !picked && len(crew) >= 2
+		if site.Cart != nil && carrier {
+			if w.mode != walkerCart {
+				s.beginCart(w)
+			}
+			return
+		}
+		var target *sim.TileCoord
+		harvesting := false
+		if site.Farm != nil {
+			target, harvesting = site.Farm.Target, site.Farm.Harvesting
+		}
+		working := !site.Paused && site.WorkNow && target != nil && harvesting
+		if picked && working && target != nil {
+			already := w.mode == walkerToGather || w.mode == walkerGather
+			if !already || w.harvest == nil || *w.harvest != *target {
+				s.beginHarvest(w, *coord, *target)
+			}
+			return
+		}
+		if w.mode == walkerToGather || w.mode == walkerGather {
+			if !w.returning {
+				s.beginHarvestReturn(w, *coord)
+			}
+			return
+		}
+		if !site.WorkNow {
+			if w.mode != walkerEnter && w.mode != walkerGone {
+				s.beginEnter(w)
+			}
+			return
+		}
+		if w.mode == walkerCart {
+			s.detachCart(w)
+		}
+		if picked || carrier {
+			s.standAtStaffPoint(w, *coord, "plantation")
+		}
+		return
+	}
+	// 建成的采集场（伐木场 / 采石场）：采摘工追着目标格砍，另一个推车
 	if site != nil && site.Stage == "finished" {
+		var target *sim.TileCoord
+		full := false
+		if site.Harvest != nil {
+			target, full = site.Harvest.Target, site.Harvest.Full
+		}
+		working := !site.Paused && site.WorkNow && target != nil && !full
+		harvester, hasHarvester := sim.HarvestVillager(crew, *coord)
+		picked := hasHarvester && harvester.ID == villager.ID
+		// 两个工人里不砍树的那一个推车；只有一个人手时没人送
+		carrier := hasHarvester && !picked && len(crew) >= 2
+		if site.Cart != nil && carrier {
+			if w.mode != walkerCart {
+				s.beginCart(w)
+			}
+			return
+		}
+		if w.mode == walkerCart {
+			// 车回到场里了：撂下车，走一步进屋
+			s.detachCart(w)
+			s.beginEnter(w)
+			return
+		}
+		if picked && working && target != nil {
+			// 这一格砍完 / 换到下一格：从脚下重新算路，不回家
+			already := w.mode == walkerToGather || w.mode == walkerGather
+			if !already || w.harvest == nil || *w.harvest != *target {
+				s.beginHarvest(w, *coord, *target)
+			}
+			return
+		}
+		// 收工（入夜 / 满仓 / 没得砍）：在外面就先沿路走回场子（只改道一次）
+		if w.mode == walkerToGather || w.mode == walkerGather {
+			if !w.returning {
+				s.beginHarvestReturn(w, *coord)
+			}
+			return
+		}
 		if w.mode != walkerEnter && w.mode != walkerGone {
 			s.beginEnter(w)
 		}
@@ -559,7 +947,11 @@ func (s *Scene) syncVillagers(firstSync, reconfigure bool) {
 		if demoted {
 			previous := w.workplace
 			s.swapTool(w, "")
+			s.detachCart(w)
 			w.workplace = nil
+			w.harvest = nil
+			w.returning = false
+			w.fishing = false
 			at := sim.TileAt(w.x, w.z)
 			goHomeFrom = at
 			if tile, ok := s.tiles.Get(at); previous != nil && (!ok || !sim.IsWalkable(tile)) {
@@ -684,9 +1076,31 @@ func (s *Scene) stepWalkers(seconds float64) {
 				w.visible = true
 			}
 
-		case walkerStaff, walkerEnter:
-			// staff 站定待机；enter 是最后一步
-			if w.mode == walkerStaff {
+		case walkerCart:
+			// 推车的人：位置与朝向全按世界给的进度摆，场景不自己计时
+			site := s.siteOf(w.workplace)
+			if site == nil || site.Cart == nil {
+				s.detachCart(w)
+				w.mode = walkerHidden
+				w.visible = false
+				continue
+			}
+			cart := site.Cart
+			stand := s.standTileOf(site.Coord)
+			t := cart.Phase
+			yawOffset := 0.0
+			if cart.Returning {
+				t = 1 - cart.Phase
+				yawOffset = math.Pi
+			}
+			x, z, yaw := pathPointAt(s.cartPathOf(stand, cart.Dest), t)
+			w.x, w.z, w.yaw = x, z, yaw+yawOffset
+			w.visible = true
+			continue
+
+		case walkerStaff, walkerGather, walkerEnter:
+			// staff / gather 站定待机或抡家伙；enter 是最后一步
+			if w.mode == walkerStaff || w.mode == walkerGather {
 				w.visible = true
 				continue
 			}
@@ -740,8 +1154,8 @@ func (s *Scene) stepWalkers(seconds float64) {
 			}
 			w.visible = true
 
-		case walkerToWork:
-			// 各走各的车道；最后一段收到工位上
+		case walkerToWork, walkerToGather:
+			// 各走各的车道；最后一段收到工位 / 采集位上
 			done, yaw := w.advanceLane(seconds, func(t float64, last bool) float64 {
 				side := workLane
 				if w.workSlot == 0 {
@@ -755,7 +1169,13 @@ func (s *Scene) stepWalkers(seconds float64) {
 			w.yaw = yaw
 			if done {
 				w.routeIndex++
-				if !s.beginRouteLeg(w) {
+				advanced := false
+				if w.mode == walkerToGather {
+					advanced = s.beginHarvestLeg(w)
+				} else {
+					advanced = s.beginRouteLeg(w)
+				}
+				if !advanced {
 					continue
 				}
 			}
@@ -776,16 +1196,25 @@ func (s *Scene) stepWalkers(seconds float64) {
 	}
 }
 
-// action 当下动作（摆姿用）：固定动作优先；走路 / 到岗 / 待机各归各。
+// action 当下动作（摆姿用）：固定动作优先；采集 / 走路 / 到岗 / 待机各归各。
 func (w *villagerWalker) action() string {
 	if w.jobAction != "" {
 		return w.jobAction
 	}
 	switch w.mode {
-	case walkerToWork, walkerBackHome, walkerEnter:
+	case walkerToWork, walkerToGather, walkerBackHome, walkerEnter:
 		return "walk"
 	case walkerAtWork:
 		return "build"
+	case walkerGather:
+		if w.gatherPose != "" {
+			return w.gatherPose
+		}
+		return "idle"
+	case walkerCart:
+		return "cart"
+	case walkerStaff:
+		return "idle"
 	}
 	if w.mode == walkerWalk {
 		return "walk"
@@ -797,8 +1226,10 @@ func (w *villagerWalker) action() string {
 // clock 是场景秒摆姿时钟（TS 同款：跟倍率、暂停不走）。
 func (w *villagerWalker) boneMatrices(clock float64) [12][16]float32 {
 	speed := 1.0
-	if w.mode == walkerToWork {
-		speed = float64(sim.VillagerWorkWalkMultiplier) // 赶路时脚步也快，不然脚底打滑（TS 只给 toWork/toGather）
+	if w.mode == walkerToWork || w.mode == walkerToGather {
+		speed = float64(sim.VillagerWorkWalkMultiplier) // 赶路时脚步也快，不然脚底打滑（TS toWork/toGather）
+	} else if w.mode == walkerCart {
+		speed = float64(sim.VillagerCartWalkMultiplier) // 推车的人跟车速走（TS CART_WALK）
 	}
 	pose := villagerPoseOf(w.action(), clock*speed+w.phase)
 	at := [2]float64{w.x, w.z}
