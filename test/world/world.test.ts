@@ -157,7 +157,7 @@ describe('游戏世界', () => {
     expect(world.view().seconds).toBe(settled)
   })
 
-  it('人口每 12 小时吃一餐：食物和鱼从仓储扣，春天只有维护费扣木头', () => {
+  it('人口按 12 小时吃一餐：食物 / 鱼从仓储扣；冬天另扣柴火，仓储空时只记缺口不出负数', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -198,53 +198,54 @@ describe('游戏世界', () => {
     })
     expect(world.view().meal.food).toBeCloseTo(4 / 12)
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
+
+    {
+      const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
+      // 柴火受冬景（暖冬 / 严冬）影响：挑一个第 1 年年景不落冬天的种子，这条测的是基础消耗
+      let seed = 1
+      while (omenSeasonOf(omenOf(seed, 1)) === 'winter') seed += 1
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        seed,
+        startSeconds: winter + START_GAME_SECONDS,
+      })
+      placeCamp(world)
+
+      world.input.realSeconds =
+        (winter + 12 * 3600 - world.view().seconds) /
+        (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      world.tick()
+      expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
+      expect(world.view().meal.wood).toBeCloseTo(4 / 8)
+      // 柴火 4 人 × 4 小时 × 1/8 + 维护费 4×1/24
+      expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 2 - 4 / 24)
+      // 冬天每 8 小时 1 点：4 人 × 1/8 = 每小时 0.5 点，09~12 共 2 点
+      expect(world.view().meal.food).toBeCloseTo(1 / 2)
+      expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
+
+      // 仓储空时记缺口：扣到 0 为止，不出现负数
+      const empty = createGameWorld({
+        frame: GRID_FRAME,
+        seed: 77,
+        startSeconds: START_GAME_SECONDS,
+        resources: EMPTY_RESOURCES,
+      })
+      const emptyCamp = empty
+        .view()
+        .grid.cells.find((cell) => buildBlock('base-camp', cell, empty.view().tiles, []) === null)!
+      empty.input.place = { building: 'base-camp', coord: emptyCamp }
+      empty.tick()
+      empty.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+      empty.tick()
+      empty.input.realSeconds =
+        (12 * 3600 - empty.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      empty.tick()
+      expect(empty.view().meal).toMatchObject({ food: 0, fish: 0 })
+      expect(empty.view().meal.unfed).toBeCloseTo(4 / 12)
+      expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
+    }
   })
 
-  it('冬天餐点扣木材、食物与柴火都按 8 小时 1 点；仓储空时记缺口不出负数', () => {
-    const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
-    // 柴火受冬景（暖冬 / 严冬）影响：挑一个第 1 年年景不落冬天的种子，这条测的是基础消耗
-    let seed = 1
-    while (omenSeasonOf(omenOf(seed, 1)) === 'winter') seed += 1
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed,
-      startSeconds: winter + START_GAME_SECONDS,
-    })
-    placeCamp(world)
-
-    world.input.realSeconds =
-      (winter + 12 * 3600 - world.view().seconds) /
-      (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    world.tick()
-    expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
-    expect(world.view().meal.wood).toBeCloseTo(4 / 8)
-    // 柴火 4 人 × 4 小时 × 1/8 + 维护费 4×1/24
-    expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 2 - 4 / 24)
-    // 冬天每 8 小时 1 点：4 人 × 1/8 = 每小时 0.5 点，09~12 共 2 点
-    expect(world.view().meal.food).toBeCloseTo(1 / 2)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
-
-    // 仓储空时记缺口：扣到 0 为止，不出现负数
-    const empty = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: START_GAME_SECONDS,
-      resources: EMPTY_RESOURCES,
-    })
-    const emptyCamp = empty
-      .view()
-      .grid.cells.find((cell) => buildBlock('base-camp', cell, empty.view().tiles, []) === null)!
-    empty.input.place = { building: 'base-camp', coord: emptyCamp }
-    empty.tick()
-    empty.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    empty.tick()
-    empty.input.realSeconds =
-      (12 * 3600 - empty.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    empty.tick()
-    expect(empty.view().meal).toMatchObject({ food: 0, fish: 0 })
-    expect(empty.view().meal.unfed).toBeCloseTo(4 / 12)
-    expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
-  })
 
   it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的；扣到 0 为止', () => {
     // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
@@ -632,7 +633,7 @@ describe('游戏世界', () => {
     expect(harvested.storage.wood - woodBefore).toBeGreaterThan(0)
   })
 
-  it('攒满一车就送到营地：仓储加 10、场里扣 10，天黑不发车', () => {
+  it('伐木场攒满一车送营地：到货 +10，门槛没到不发、攒过头立刻发并重抽', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       seed: 77,
@@ -675,60 +676,61 @@ describe('游戏世界', () => {
     }
     expect(arrived).toBe(true)
     expect(world.view().storage.wood).toBeGreaterThanOrEqual(woodAtDispatch + CART_LOAD - 1)
+
+    {
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        seed: 77,
+        startSeconds: START_GAME_SECONDS,
+      })
+      placeCamp(world)
+
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+      const jumpTo = (target: number): void => advanceTo(world, target)
+      const startedAt = world
+        .view()
+        .sites.find((site) => site.building === 'lumber-camp')!.startedAt!
+      jumpTo(startedAt + totalGameSecondsOf('lumber-camp'))
+
+      // 停在白天 10:30：发车窗口开着，也不跨整点搅吃饭结算
+      const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+      let at = dayStart + 10 * 3600 + 1800
+      if (at <= world.view().seconds) at += DAY_GAME_SECONDS
+      jumpTo(at)
+
+      const base = world.save()
+      const saved = (stored: number): GameSave => ({
+        ...base,
+        harvests: base.harvests.map((harvest) => ({ ...harvest, stored, sendAt: 12 })),
+        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      })
+      const lumberOf = (view: ReturnType<typeof world.view>) =>
+        view.sites.find((site) => site.building === 'lumber-camp')!
+
+      // 门槛 12、存量 10：再走一小段也不发（白天每小时 1 点，攒不到 12）
+      const waiting = createGameWorld({ frame: GRID_FRAME, save: saved(10) })
+      waiting.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      waiting.tick()
+      expect(lumberOf(waiting.view()).cart).toBeUndefined()
+      expect(lumberOf(waiting.view()).harvest!.stored).toBeLessThan(12)
+
+      // 存量 15（攒过头）：立刻发一车 10 点、场里留 5，并重抽下一车门槛
+      const backlog = createGameWorld({ frame: GRID_FRAME, save: saved(15) })
+      backlog.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      backlog.tick()
+      expect(lumberOf(backlog.view()).cart?.load).toBe(CART_LOAD)
+      expect(lumberOf(backlog.view()).harvest!.stored).toBeCloseTo(5, 0)
+      const next = backlog.save().harvests.find((harvest) => sameCoord(harvest.camp, spot))!.sendAt!
+      expect(next).toBeGreaterThanOrEqual(CART_LOAD)
+      expect(next).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
+    }
   })
 
-  it('发车门槛随机：没到门槛不发车，攒过头立刻发一车 10 点并重抽门槛', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      startSeconds: START_GAME_SECONDS,
-    })
-    placeCamp(world)
 
-    const spot = freeSpot(world.view(), 'lumber-camp')!
-
-    world.input.place = { building: 'lumber-camp', coord: spot }
-    world.tick()
-    const jumpTo = (target: number): void => advanceTo(world, target)
-    const startedAt = world
-      .view()
-      .sites.find((site) => site.building === 'lumber-camp')!.startedAt!
-    jumpTo(startedAt + totalGameSecondsOf('lumber-camp'))
-
-    // 停在白天 10:30：发车窗口开着，也不跨整点搅吃饭结算
-    const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
-    let at = dayStart + 10 * 3600 + 1800
-    if (at <= world.view().seconds) at += DAY_GAME_SECONDS
-    jumpTo(at)
-
-    const base = world.save()
-    const saved = (stored: number): GameSave => ({
-      ...base,
-      harvests: base.harvests.map((harvest) => ({ ...harvest, stored, sendAt: 12 })),
-      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
-    })
-    const lumberOf = (view: ReturnType<typeof world.view>) =>
-      view.sites.find((site) => site.building === 'lumber-camp')!
-
-    // 门槛 12、存量 10：再走一小段也不发（白天每小时 1 点，攒不到 12）
-    const waiting = createGameWorld({ frame: GRID_FRAME, save: saved(10) })
-    waiting.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    waiting.tick()
-    expect(lumberOf(waiting.view()).cart).toBeUndefined()
-    expect(lumberOf(waiting.view()).harvest!.stored).toBeLessThan(12)
-
-    // 存量 15（攒过头）：立刻发一车 10 点、场里留 5，并重抽下一车门槛
-    const backlog = createGameWorld({ frame: GRID_FRAME, save: saved(15) })
-    backlog.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    backlog.tick()
-    expect(lumberOf(backlog.view()).cart?.load).toBe(CART_LOAD)
-    expect(lumberOf(backlog.view()).harvest!.stored).toBeCloseTo(5, 0)
-    const next = backlog.save().harvests.find((harvest) => sameCoord(harvest.camp, spot))!.sendAt!
-    expect(next).toBeGreaterThanOrEqual(CART_LOAD)
-    expect(next).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
-  })
-
-  it('仓储只空出一车的位：两座场只随机发一辆，剩下的货攒在场里', () => {
+  it('仓储只空出一车的位：两座场只发一辆；到货塞不下时剩下退回场里', () => {
     const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
     placeCamp(world)
 
@@ -779,6 +781,70 @@ describe('游戏世界', () => {
       carts: after.sites.filter((site) => site.cart !== undefined).length,
       shipped: lumberOf(after).filter((site) => site.harvest!.stored < 10).length,
     }).toEqual({ carts: 1, shipped: 1 })
+
+    {
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        seed: 77,
+        resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
+      })
+      const camp = placeCamp(world)
+
+      const tiles = world.view().tiles
+      const freeAround = (cell: { col: number; row: number }): number =>
+        neighbors(cell.col, cell.row).filter(
+          (next) =>
+            isWalkable(tiles.get(next)) &&
+            !world.view().sites.some((site) => sameCoord(site.coord, next)),
+        ).length
+      const plantation = world
+        .view()
+        .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+        .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+      world.input.place = { building: 'plantation', coord: plantation }
+      world.tick()
+      const jumpTo = (target: number): void => advanceTo(world, target)
+      const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+      jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
+
+      // 停在半点：量合计的这一小段不跨整点，吃饭结算不来搅局
+      let at = Math.floor(world.view().seconds / 3600) * 3600 + 1800
+      if (at <= world.view().seconds) at += 3600
+      jumpTo(at)
+
+      // 摆好事故现场：场里存满 100、一车食物在途、营地只剩 5 点空位
+      const base = world.save()
+      const capacity = BUILD_SPECS['base-camp'].storage!
+      const room = 5
+      const saved: GameSave = {
+        ...base,
+        plantations: base.plantations.map((farm) => ({ ...farm, stored: GATHER_CAPACITY })),
+        carts: [
+          {
+            camp: base.plantations[0]!.coord,
+            dest: camp,
+            kind: 'food',
+            load: CART_LOAD,
+            departAt: at,
+            arriveAt: at + 60,
+            backAt: at + 120,
+            delivered: false,
+          },
+        ],
+        storage: { ...base.storage, camp: { ...EMPTY_RESOURCES, wood: capacity - room, stone: 0, food: 0, fish: 0 } },
+        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      }
+      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+      restored.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      restored.tick()
+      // 仓储进到满、退不下的半车回场存：合计和事故前一个点不差
+      const after = restored.view()
+      const farm = after.sites.find((site) => site.building === 'plantation')!.farm!
+      expect({ stores: storageTotal(after.storage), farm: farm.stored }).toEqual({
+      stores: capacity,
+      farm: GATHER_CAPACITY + CART_LOAD - room,
+      })
+    }
   })
 
   it('发车跟着各自建筑的工作时段：伐木场改成 20~04 后，夜里照样发车', () => {
@@ -995,7 +1061,7 @@ describe('游戏世界', () => {
     expect(world.view().sites[3]?.stage).toBe('foundation')
   })
 
-  it('渔场落在湖边：路段从岸上接进来，不铺进水里', () => {
+  it('渔场落在靠岸湖面：路段从岸上接进来；捞鱼攒满一车送进仓储', () => {
     const world = createGameWorld({ frame: GRID_FRAME })
     const tiles = world.view().tiles
     const camp = world
@@ -1042,94 +1108,95 @@ describe('游戏世界', () => {
       (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
     expect(fisheryOf(world.view()).stage).toBe('finished')
-  })
 
-  it('渔场：捞湖里的鱼，攒满一车送进仓储的鱼一栏', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      startSeconds: START_GAME_SECONDS,
-    })
-    placeCamp(world)
+    {
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        startSeconds: START_GAME_SECONDS,
+      })
+      placeCamp(world)
 
-    const tiles = world.view().tiles
-    const lake = freeSpot(world.view(), 'fishery')!
+      const tiles = world.view().tiles
+      const lake = freeSpot(world.view(), 'fishery')!
 
-    world.input.place = { building: 'fishery', coord: lake }
-    world.tick()
+      world.input.place = { building: 'fishery', coord: lake }
+      world.tick()
 
-    const jumpTo = (target: number): void => advanceTo(world, target)
-    const fisheryOf = (view: ReturnType<typeof world.view>) =>
-      view.sites.find((site) => site.building === 'fishery')!
+      const jumpTo = (target: number): void => advanceTo(world, target)
+      const fisheryOf = (view: ReturnType<typeof world.view>) =>
+        view.sites.find((site) => site.building === 'fishery')!
 
-    const startedAt = fisheryOf(world.view()).startedAt!
-    jumpTo(startedAt + totalGameSecondsOf('fishery'))
-    expect(fisheryOf(world.view()).stage).toBe('finished')
+      const startedAt = fisheryOf(world.view()).startedAt!
+      jumpTo(startedAt + totalGameSecondsOf('fishery'))
+      expect(fisheryOf(world.view()).stage).toBe('finished')
 
-    const harvest = fisheryOf(world.view()).harvest!
-    expect(harvest.resource).toBe('fish')
-    // 目标是自己够得着的水格（含脚下这一格）
-    expect(harvest.target).not.toBeNull()
-    const target = harvest.target!
-    expect(isWaterTerrain(tiles.get(target)?.terrain)).toBe(true)
-    expect(hexDistance(lake, target)).toBeLessThanOrEqual(1)
+      const harvest = fisheryOf(world.view()).harvest!
+      expect(harvest.resource).toBe('fish')
+      // 目标是自己够得着的水格（含脚下这一格）
+      expect(harvest.target).not.toBeNull()
+      const target = harvest.target!
+      expect(isWaterTerrain(tiles.get(target)?.terrain)).toBe(true)
+      expect(hexDistance(lake, target)).toBeLessThanOrEqual(1)
 
-    // 白天每 1 游戏小时 1 点
-    jumpTo(world.view().seconds + 4 * 3600)
-    const stored = fisheryOf(world.view()).harvest!.stored
-    expect(stored).toBeGreaterThanOrEqual(3)
+      // 白天每 1 游戏小时 1 点
+      jumpTo(world.view().seconds + 4 * 3600)
+      const stored = fisheryOf(world.view()).harvest!.stored
+      expect(stored).toBeGreaterThanOrEqual(3)
 
-    // 一直推：攒满一车就发车，到营地进仓储的鱼栏
-    const fishBefore = world.view().storage.fish
-    const woodBefore = world.view().storage.wood
-    let delivered = false
-    for (let hour = 0; hour < 80 && !delivered; hour++) {
-      jumpTo(world.view().seconds + 3600)
-      delivered = fisheryOf(world.view()).cart !== undefined
-    }
-    expect(delivered).toBe(true)
-    jumpTo(world.view().seconds + 6 * 3600)
-    // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死；木头只有维护费在扣
-    expect(world.view().storage.fish).toBeGreaterThan(fishBefore)
-    expect(world.view().storage.wood).toBeLessThanOrEqual(woodBefore)
+      // 一直推：攒满一车就发车，到营地进仓储的鱼栏
+      const fishBefore = world.view().storage.fish
+      const woodBefore = world.view().storage.wood
+      let delivered = false
+      for (let hour = 0; hour < 80 && !delivered; hour++) {
+        jumpTo(world.view().seconds + 3600)
+        delivered = fisheryOf(world.view()).cart !== undefined
+      }
+      expect(delivered).toBe(true)
+      jumpTo(world.view().seconds + 6 * 3600)
+      // 这 6 小时里有人口消耗：只看鱼栏净增，不再按整车的量卡死；木头只有维护费在扣
+      expect(world.view().storage.fish).toBeGreaterThan(fishBefore)
+      expect(world.view().storage.wood).toBeLessThanOrEqual(woodBefore)
 
-    // 冬天冻住：目标清空、库存不涨；春天解冻重新挑鱼
-    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
-    const winter = 3 * season
-    const spring = 4 * season
-    const cold = createGameWorld({ frame: GRID_FRAME, startSeconds: winter - 4 * 3600 })
-    const coldCamp = cold
+      // 冬天冻住：目标清空、库存不涨；春天解冻重新挑鱼
+      const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+      const winter = 3 * season
+      const spring = 4 * season
+      const cold = createGameWorld({ frame: GRID_FRAME, startSeconds: winter - 4 * 3600 })
+      const coldCamp = cold
       .view()
       .grid.cells.find((cell) => buildBlock('base-camp', cell, cold.view().tiles, []) === null)!
-    cold.input.place = { building: 'base-camp', coord: coldCamp }
-    cold.tick()
-    cold.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
-    cold.tick()
-    const coldLake = cold
+      cold.input.place = { building: 'base-camp', coord: coldCamp }
+      cold.tick()
+      cold.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
+      cold.tick()
+      const coldLake = cold
       .view()
       .grid.cells.find((cell) => buildBlock('fishery', cell, cold.view().tiles, cold.view().sites) === null)!
-    cold.input.place = { building: 'fishery', coord: coldLake }
-    cold.tick()
-    const jumpCold = (target: number): void => {
+      cold.input.place = { building: 'fishery', coord: coldLake }
+      cold.tick()
+      const jumpCold = (target: number): void => {
       cold.input.realSeconds =
         (target - cold.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       cold.tick()
-    }
-    const coldFishery = () => cold.view().sites.find((site) => site.building === 'fishery')!
-    jumpCold(coldFishery().startedAt! + totalGameSecondsOf('fishery'))
-    expect(coldFishery().stage).toBe('finished')
+      }
+      const coldFishery = () => cold.view().sites.find((site) => site.building === 'fishery')!
+      jumpCold(coldFishery().startedAt! + totalGameSecondsOf('fishery'))
+      expect(coldFishery().stage).toBe('finished')
 
-    jumpCold(winter + 8 * 3600)
-    const frozen = coldFishery().harvest!
-    expect(frozen.target).toBeNull()
-    const frozenStored = frozen.stored
-    jumpCold(winter + 20 * 3600)
-    expect(coldFishery().harvest!.stored).toBe(frozenStored)
-    jumpCold(spring + 8 * 3600)
-    expect(coldFishery().harvest!.target).not.toBeNull()
-    expect(coldFishery().harvest!.stored).toBeGreaterThan(frozenStored)
+      jumpCold(winter + 8 * 3600)
+      const frozen = coldFishery().harvest!
+      expect(frozen.target).toBeNull()
+      const frozenStored = frozen.stored
+      jumpCold(winter + 20 * 3600)
+      expect(coldFishery().harvest!.stored).toBe(frozenStored)
+      jumpCold(spring + 8 * 3600)
+      expect(coldFishery().harvest!.target).not.toBeNull()
+      expect(coldFishery().harvest!.stored).toBeGreaterThan(frozenStored)
+    }
   })
 
-  it('种植园：扣费、六邻长出第一块田，冬天枯萎、春天补种', () => {
+
+  it('种植园：扣费、六邻长田，冬天枯萎 / 停产但存货照常发车，春天补种', () => {
     const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
       frame: GRID_FRAME,
@@ -1198,114 +1265,52 @@ describe('游戏世界', () => {
     expect(cart).toBe(true)
     jumpTo(world.view().seconds + 8 * 3600)
     expect(world.view().storage.food).toBeGreaterThan(foodBefore)
-  })
 
-  it('种植园冬天照样把存货发车：冬天只停产，不拦送货', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
-    })
-    placeCamp(world)
+    {
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        seed: 77,
+        resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
+      })
+      placeCamp(world)
 
-    const tiles = world.view().tiles
-    const freeAround = (cell: { col: number; row: number }): number =>
-      neighbors(cell.col, cell.row).filter(
-        (next) =>
-          isWalkable(tiles.get(next)) &&
-          !world.view().sites.some((site) => sameCoord(site.coord, next)),
-      ).length
-    const plantation = world
-      .view()
-      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
-      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
-    world.input.place = { building: 'plantation', coord: plantation }
-    world.tick()
-    const jumpTo = (target: number): void => advanceTo(world, target)
-    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
-    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
+      const tiles = world.view().tiles
+      const freeAround = (cell: { col: number; row: number }): number =>
+        neighbors(cell.col, cell.row).filter(
+          (next) =>
+            isWalkable(tiles.get(next)) &&
+            !world.view().sites.some((site) => sameCoord(site.coord, next)),
+        ).length
+      const plantation = world
+        .view()
+        .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
+        .sort((a, b) => freeAround(b) - freeAround(a))[0]!
+      world.input.place = { building: 'plantation', coord: plantation }
+      world.tick()
+      const jumpTo = (target: number): void => advanceTo(world, target)
+      const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
+      jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
 
-    // 入冬后的白天 10:30：田停产了，场里存的 15 点照旧够门槛
-    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
-    const at = 3 * season + 10 * 3600 + 1800
-    jumpTo(at)
-    const base = world.save()
-    const saved: GameSave = {
-      ...base,
-      plantations: base.plantations.map((farm) => ({ ...farm, stored: 15 })),
-      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
-    }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
-    restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    restored.tick()
-    expect(restored.view().sites.find((site) => site.building === 'plantation')!.cart?.load).toBe(
+      // 入冬后的白天 10:30：田停产了，场里存的 15 点照旧够门槛
+      const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+      const at = 3 * season + 10 * 3600 + 1800
+      jumpTo(at)
+      const base = world.save()
+      const saved: GameSave = {
+        ...base,
+        plantations: base.plantations.map((farm) => ({ ...farm, stored: 15 })),
+        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      }
+      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+      restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+      restored.tick()
+      expect(restored.view().sites.find((site) => site.building === 'plantation')!.cart?.load).toBe(
       CART_LOAD,
-    )
-  })
-
-  it('车到时仓储塞不下：剩下的退回场里，一个点都不丢', () => {
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      seed: 77,
-      resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
-    })
-    const camp = placeCamp(world)
-
-    const tiles = world.view().tiles
-    const freeAround = (cell: { col: number; row: number }): number =>
-      neighbors(cell.col, cell.row).filter(
-        (next) =>
-          isWalkable(tiles.get(next)) &&
-          !world.view().sites.some((site) => sameCoord(site.coord, next)),
-      ).length
-    const plantation = world
-      .view()
-      .grid.cells.filter((cell) => buildBlock('plantation', cell, tiles, world.view().sites) === null)
-      .sort((a, b) => freeAround(b) - freeAround(a))[0]!
-    world.input.place = { building: 'plantation', coord: plantation }
-    world.tick()
-    const jumpTo = (target: number): void => advanceTo(world, target)
-    const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
-    jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
-
-    // 停在半点：量合计的这一小段不跨整点，吃饭结算不来搅局
-    let at = Math.floor(world.view().seconds / 3600) * 3600 + 1800
-    if (at <= world.view().seconds) at += 3600
-    jumpTo(at)
-
-    // 摆好事故现场：场里存满 100、一车食物在途、营地只剩 5 点空位
-    const base = world.save()
-    const capacity = BUILD_SPECS['base-camp'].storage!
-    const room = 5
-    const saved: GameSave = {
-      ...base,
-      plantations: base.plantations.map((farm) => ({ ...farm, stored: GATHER_CAPACITY })),
-      carts: [
-        {
-          camp: base.plantations[0]!.coord,
-          dest: camp,
-          kind: 'food',
-          load: CART_LOAD,
-          departAt: at,
-          arriveAt: at + 60,
-          backAt: at + 120,
-          delivered: false,
-        },
-      ],
-      storage: { ...base.storage, camp: { ...EMPTY_RESOURCES, wood: capacity - room, stone: 0, food: 0, fish: 0 } },
-      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      )
     }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
-    restored.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-    restored.tick()
-    // 仓储进到满、退不下的半车回场存：合计和事故前一个点不差
-    const after = restored.view()
-    const farm = after.sites.find((site) => site.building === 'plantation')!.farm!
-    expect({ stores: storageTotal(after.storage), farm: farm.stored }).toEqual({
-      stores: capacity,
-      farm: GATHER_CAPACITY + CART_LOAD - room,
-    })
   })
+
+
 
   it('建造从仓储扣费：不够就不落，两种都够就各扣', () => {
     const world = createGameWorld({
@@ -2038,44 +2043,45 @@ describe('锯木厂', () => {
     )
   })
 
-  it('白天 3 小时一块板、每块吃 2 木：产品与原料分开记账', () => {
+  it('锯木厂 3 小时一块板、每块吃 2 木；产品攒够一车送进资源栏', () => {
     const { save } = millSave(10, 50, START_GAME_SECONDS)
     const world = createGameWorld({ frame: GRID_FRAME, save })
     world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
     const mill = world.view().sites.find((site) => site.building === 'sawmill')!.process!
     expect({ raw: mill.raws[0]!.stored, stored: mill.stored }).toEqual({ raw: 8, stored: 1 })
-  })
 
-  it('产品攒够一车就送进资源栏：发车扣场里、到货进仓储', () => {
-    // 原料与营地木头都给 0：只有这一车在路上，到货量精确可断言
-    const { save, coord } = millSave(0, 0, START_GAME_SECONDS)
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        sawmills: [{ coord, raw: 0, stored: 15, progress: 0, lastAt: save.seconds }],
-      },
-    })
-    const millOf = () => world.view().sites.find((site) => site.building === 'sawmill')!
-    const jumpTo = (target: number): void => advanceTo(world, target)
-    // 白天发车窗口开着：10 分钟一拍，等到装车出发
-    let dispatched = false
-    for (let step = 0; step < 24 * 6 && !dispatched; step++) {
-      jumpTo(world.view().seconds + 600)
-      dispatched = millOf().cart !== undefined && !millOf().cart!.returning
-    }
-    expect(dispatched).toBe(true)
-    expect(millOf().process!.stored).toBe(5)
-    // 到货那一拍：资源栏 +10 木板
-    let arrived = false
-    for (let step = 0; step < 120 && !arrived; step++) {
+    {
+      // 原料与营地木头都给 0：只有这一车在路上，到货量精确可断言
+      const { save, coord } = millSave(0, 0, START_GAME_SECONDS)
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          sawmills: [{ coord, raw: 0, stored: 15, progress: 0, lastAt: save.seconds }],
+        },
+      })
+      const millOf = () => world.view().sites.find((site) => site.building === 'sawmill')!
+      const jumpTo = (target: number): void => advanceTo(world, target)
+      // 白天发车窗口开着：10 分钟一拍，等到装车出发
+      let dispatched = false
+      for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+        jumpTo(world.view().seconds + 600)
+        dispatched = millOf().cart !== undefined && !millOf().cart!.returning
+      }
+      expect(dispatched).toBe(true)
+      expect(millOf().process!.stored).toBe(5)
+      // 到货那一拍：资源栏 +10 木板
+      let arrived = false
+      for (let step = 0; step < 120 && !arrived; step++) {
       jumpTo(world.view().seconds + 60)
       arrived = world.view().storage.plank > 0
+      }
+      expect(arrived).toBe(true)
+      expect(world.view().storage.plank).toBe(10)
     }
-    expect(arrived).toBe(true)
-    expect(world.view().storage.plank).toBe(10)
   })
+
 
   it('旧档没有 sawmills 字段读成空表；有工地就照工地重建一条', () => {
     const { save } = campSave()
@@ -2144,7 +2150,7 @@ describe('熏鱼坊', () => {
     return { wood: process.raws[0]!.stored, fish: process.raws[1]!.stored }
   }
 
-  it('补料一趟只搬一种：先补存量低的（平手先木），下一拍再补另一种', () => {
+  it('熏鱼坊一趟只补一种、先补存量低的；来源拿不出一车就跳过', () => {
     const { save } = shopSave(5, 5)
     const world = createGameWorld({ frame: GRID_FRAME, save })
     world.input.realSeconds = 1
@@ -2161,56 +2167,29 @@ describe('熏鱼坊', () => {
       raws: { wood: 15, fish: 15 },
       fish: 40,
     })
+
+    {
+      const { save } = shopSave(3, 8)
+      const world = createGameWorld({ frame: GRID_FRAME, save })
+      world.input.realSeconds = 1
+      world.tick()
+      expect(rawsOf(world)).toEqual({ wood: 13, fish: 8 })
+
+      // 木更低，但营地只剩一车（10）不够搬：改补鱼，营地木不动
+      const { save: poor } = shopSave(3, 8, { wood: SMOKEHOUSE_FETCH_AMOUNT, fish: 50 })
+      const pick = createGameWorld({ frame: GRID_FRAME, save: poor })
+      pick.input.realSeconds = 1
+      pick.tick()
+      expect({ raws: rawsOf(pick), wood: pick.view().storage.wood }).toEqual({
+        raws: { wood: 3, fish: 18 },
+        wood: SMOKEHOUSE_FETCH_AMOUNT,
+      })
+    }
   })
 
-  it('存量低的先补；来源拿不出一车的原料不参与挑选', () => {
-    const { save } = shopSave(3, 8)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
-    world.input.realSeconds = 1
-    world.tick()
-    expect(rawsOf(world)).toEqual({ wood: 13, fish: 8 })
 
-    // 木更低，但营地只剩一车（10）不够搬：改补鱼，营地木不动
-    const { save: poor } = shopSave(3, 8, { wood: SMOKEHOUSE_FETCH_AMOUNT, fish: 50 })
-    const pick = createGameWorld({ frame: GRID_FRAME, save: poor })
-    pick.input.realSeconds = 1
-    pick.tick()
-    expect({ raws: rawsOf(pick), wood: pick.view().storage.wood }).toEqual({
-      raws: { wood: 3, fish: 18 },
-      wood: SMOKEHOUSE_FETCH_AMOUNT,
-    })
-  })
 
-  it('原料补一车封顶 20；产品满仓就停下不补料', () => {
-    const { save } = shopSave(9, 15)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
-    world.input.realSeconds = 1
-    world.tick()
-    expect({ raws: rawsOf(world), wood: world.view().storage.wood }).toEqual({
-      raws: { wood: 19, fish: 15 },
-      wood: 40,
-    })
-
-    const { save: full, coord } = shopSave(5, 5)
-    const idle = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...full,
-        smokehouses: [
-          { coord, rawWood: 5, rawFish: 5, stored: GATHER_CAPACITY, progress: 0, lastAt: full.seconds },
-        ],
-      },
-    })
-    idle.input.realSeconds = 1
-    idle.tick()
-    expect({ raws: rawsOf(idle), wood: idle.view().storage.wood, fish: idle.view().storage.fish }).toEqual({
-      raws: { wood: 5, fish: 5 },
-      wood: 50,
-      fish: 50,
-    })
-  })
-
-  it('白天 3 小时一条熏鱼，每条吃 1 鱼 + 1 木：两种原料与产品分开记账', () => {
+  it('熏鱼坊 3 小时一条、每条吃 1 鱼 + 1 木；产品攒够一车送进资源栏', () => {
     const { save } = shopSave(10, 10, { wood: 50, fish: 50 }, START_GAME_SECONDS)
     const world = createGameWorld({ frame: GRID_FRAME, save })
     world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
@@ -2219,9 +2198,36 @@ describe('熏鱼坊', () => {
       raws: { wood: 9, fish: 9 },
       stored: 1,
     })
+
+    {
+      // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
+      const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          smokehouses: [{ coord, rawWood: 0, rawFish: 0, stored: 15, progress: 0, lastAt: save.seconds }],
+        },
+      })
+      const siteOf = () => world.view().sites.find((site) => site.building === 'smokehouse')!
+      let dispatched = false
+      for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+        advanceTo(world, world.view().seconds + 600)
+        dispatched = siteOf().cart !== undefined && !siteOf().cart!.returning
+      }
+      expect(dispatched).toBe(true)
+      expect(shopOf(world).stored).toBe(5)
+      let arrived = false
+      for (let step = 0; step < 120 && !arrived; step++) {
+      advanceTo(world, world.view().seconds + 60)
+      arrived = world.view().storage['smoked-fish'] > 0
+      }
+      expect(arrived).toBe(true)
+      expect(world.view().storage['smoked-fish']).toBe(CART_LOAD)
+    }
   })
 
-  it('暂停就停产、不进料：原料与仓储都不动', () => {
+  it('熏鱼坊暂停或产品满仓都停下：不进料、原料与仓储不动', () => {
     const { save } = shopSave(5, 5)
     const world = createGameWorld({
       frame: GRID_FRAME,
@@ -2239,34 +2245,37 @@ describe('熏鱼坊', () => {
       wood: 50,
       fish: 50,
     })
+
+    {
+      const { save } = shopSave(9, 15)
+      const world = createGameWorld({ frame: GRID_FRAME, save })
+      world.input.realSeconds = 1
+      world.tick()
+      expect({ raws: rawsOf(world), wood: world.view().storage.wood }).toEqual({
+        raws: { wood: 19, fish: 15 },
+        wood: 40,
+      })
+
+      const { save: full, coord } = shopSave(5, 5)
+      const idle = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...full,
+          smokehouses: [
+            { coord, rawWood: 5, rawFish: 5, stored: GATHER_CAPACITY, progress: 0, lastAt: full.seconds },
+          ],
+        },
+      })
+      idle.input.realSeconds = 1
+      idle.tick()
+      expect({ raws: rawsOf(idle), wood: idle.view().storage.wood, fish: idle.view().storage.fish }).toEqual({
+        raws: { wood: 5, fish: 5 },
+        wood: 50,
+        fish: 50,
+      })
+    }
   })
 
-  it('产品攒够一车就送进资源栏：发车扣场里、到货进仓储', () => {
-    // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
-    const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        smokehouses: [{ coord, rawWood: 0, rawFish: 0, stored: 15, progress: 0, lastAt: save.seconds }],
-      },
-    })
-    const siteOf = () => world.view().sites.find((site) => site.building === 'smokehouse')!
-    let dispatched = false
-    for (let step = 0; step < 24 * 6 && !dispatched; step++) {
-      advanceTo(world, world.view().seconds + 600)
-      dispatched = siteOf().cart !== undefined && !siteOf().cart!.returning
-    }
-    expect(dispatched).toBe(true)
-    expect(shopOf(world).stored).toBe(5)
-    let arrived = false
-    for (let step = 0; step < 120 && !arrived; step++) {
-      advanceTo(world, world.view().seconds + 60)
-      arrived = world.view().storage['smoked-fish'] > 0
-    }
-    expect(arrived).toBe(true)
-    expect(world.view().storage['smoked-fish']).toBe(CART_LOAD)
-  })
 
   it('车到时仓储塞不下：剩下的退回场里，一个点都不丢', () => {
     const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
@@ -2344,99 +2353,103 @@ describe('熏鱼坊', () => {
 
 
 describe('口粮选择', () => {
-  it('旧档没有 mealChoices 读默认，存回去带上字段', () => {
+  it('旧档没有 mealChoices、空数组或未知项都读默认，存回去带上字段', () => {
     const { save } = campSave()
     const world = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: undefined } })
     expect(world.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
     expect(world.save().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+
+    {
+      const { save } = campSave()
+      const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: [] } })
+      expect(empty.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+      const junk = createGameWorld({
+        frame: GRID_FRAME,
+        save: { ...save, mealChoices: ['coin'] as unknown as MealKind[] },
+      })
+      expect(junk.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
+    }
   })
 
-  it('空数组 / 未知项也读默认（至少一种）', () => {
-    const { save } = campSave()
-    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: [] } })
-    expect(empty.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
-    const junk = createGameWorld({
-      frame: GRID_FRAME,
-      save: { ...save, mealChoices: ['coin'] as unknown as MealKind[] },
-    })
-    expect(junk.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
-  })
 
-  it('改选择当拍生效并进快照', () => {
+  it('改选择当拍生效；只吃勾选的种类，只勾熏鱼按份扣、食物与鱼不动', () => {
     const { save } = campSave()
     const world = createGameWorld({ frame: GRID_FRAME, save })
     world.input.mealChoices = ['smoked-fish']
     world.tick()
     expect(world.view().mealChoices).toEqual(['smoked-fish'])
     expect(world.save().mealChoices).toEqual(['smoked-fish'])
-  })
 
-  it('只吃勾选的：只勾鱼时食物一点不动，只勾食物时鱼不动；没得吃就记缺口', () => {
-    const at = 7200
-    const { save } = campSave()
-    const fed = (choices: readonly MealKind[], stock: { food: number; fish: number }): GameSave => ({
-      ...save,
-      seconds: at - 600,
-      mealChoices: choices,
-      consumption: { ...save.consumption, lastMealAt: 3600 },
-      storage: {
-        ...save.storage,
-        camp: { ...save.storage.camp, food: stock.food, fish: stock.fish },
-      },
-    })
-    const run = (choices: readonly MealKind[], stock: { food: number; fish: number }) => {
-      const world = createGameWorld({ frame: GRID_FRAME, save: fed(choices, stock) })
-      world.input.realSeconds = 1
-      world.tick()
-      return world.view()
-    }
-    // 只勾鱼、鱼是空的：食物 100 一点不动，这一餐记 4/12 份缺口
-    const fishOnly = run(['fish'], { food: 100, fish: 0 })
-    expect(fishOnly.storage.food).toBe(100)
-    expect(fishOnly.meal).toMatchObject({ food: 0, fish: 0 })
-    expect(fishOnly.meal.unfed).toBeCloseTo(4 / 12)
-    // 只勾食物、食物是空的：鱼 50 一点不动
-    const foodOnly = run(['food'], { food: 0, fish: 50 })
-    expect(foodOnly.storage.fish).toBe(50)
-    expect(foodOnly.meal).toMatchObject({ food: 0, fish: 0 })
-    expect(foodOnly.meal.unfed).toBeCloseTo(4 / 12)
-    // 默认两种都吃：4 人共扣 4/12 份，没缺口
-    const both = run(DEFAULT_MEAL_KINDS, { food: 100, fish: 50 })
-    expect(both.meal).toMatchObject({ unfed: 0 })
-    expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
-  })
-
-  it('只勾熏鱼：仓储的熏鱼按份扣掉，食物与鱼一点不动', () => {
-    const at = 7200
-    const { save } = campSave()
-    const smoked = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
+    {
+      const at = 7200
+      const { save } = campSave()
+      const fed = (choices: readonly MealKind[], stock: { food: number; fish: number }): GameSave => ({
         ...save,
         seconds: at - 600,
-        mealChoices: ['smoked-fish'],
+        mealChoices: choices,
         consumption: { ...save.consumption, lastMealAt: 3600 },
         storage: {
           ...save.storage,
-          camp: { ...save.storage.camp, food: 100, fish: 50, 'smoked-fish': 10 },
+          camp: { ...save.storage.camp, food: stock.food, fish: stock.fish },
         },
-      },
-    })
-    smoked.input.realSeconds = 1
-    smoked.tick()
-    const view = smoked.view()
-    // 4 人 × 1/12 份 = 1/3 份；1 条熏鱼顶 3 份 → 吃掉 1/9 条
-    expect(view.meal.smokedFish).toBeCloseTo(1 / 9)
-    expect(view.meal.unfed).toBeCloseTo(0)
-    expect(view.storage['smoked-fish']).toBeCloseTo(10 - 1 / 9)
-    expect(view.storage.food).toBe(100)
-    expect(view.storage.fish).toBe(50)
+      })
+      const run = (choices: readonly MealKind[], stock: { food: number; fish: number }) => {
+        const world = createGameWorld({ frame: GRID_FRAME, save: fed(choices, stock) })
+        world.input.realSeconds = 1
+        world.tick()
+        return world.view()
+      }
+      // 只勾鱼、鱼是空的：食物 100 一点不动，这一餐记 4/12 份缺口
+      const fishOnly = run(['fish'], { food: 100, fish: 0 })
+      expect(fishOnly.storage.food).toBe(100)
+      expect(fishOnly.meal).toMatchObject({ food: 0, fish: 0 })
+      expect(fishOnly.meal.unfed).toBeCloseTo(4 / 12)
+      // 只勾食物、食物是空的：鱼 50 一点不动
+      const foodOnly = run(['food'], { food: 0, fish: 50 })
+      expect(foodOnly.storage.fish).toBe(50)
+      expect(foodOnly.meal).toMatchObject({ food: 0, fish: 0 })
+      expect(foodOnly.meal.unfed).toBeCloseTo(4 / 12)
+      // 默认两种都吃：4 人共扣 4/12 份，没缺口
+      const both = run(DEFAULT_MEAL_KINDS, { food: 100, fish: 50 })
+      expect(both.meal).toMatchObject({ unfed: 0 })
+      expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
+    }
+
+    {
+      const at = 7200
+      const { save } = campSave()
+      const smoked = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          seconds: at - 600,
+          mealChoices: ['smoked-fish'],
+          consumption: { ...save.consumption, lastMealAt: 3600 },
+          storage: {
+            ...save.storage,
+            camp: { ...save.storage.camp, food: 100, fish: 50, 'smoked-fish': 10 },
+          },
+        },
+      })
+      smoked.input.realSeconds = 1
+      smoked.tick()
+      const view = smoked.view()
+      // 4 人 × 1/12 份 = 1/3 份；1 条熏鱼顶 3 份 → 吃掉 1/9 条
+      expect(view.meal.smokedFish).toBeCloseTo(1 / 9)
+      expect(view.meal.unfed).toBeCloseTo(0)
+      expect(view.storage['smoked-fish']).toBeCloseTo(10 - 1 / 9)
+      expect(view.storage.food).toBe(100)
+      expect(view.storage.fish).toBe(50)
+    }
   })
+
+
+
 })
 
 
 describe('消耗预估', () => {
-  it('营地 + 4 人：每天与过冬的数字；再加一座建成建筑后木跟着涨', () => {
+  it('消耗预估：营地 + 4 人的每天 / 过冬数字，冬天第三天按剩余天数，建筑加木', () => {
     const { save } = campSave()
     const spring = createGameWorld({ frame: GRID_FRAME, save })
     expect(spring.view().town).toEqual({
@@ -2463,13 +2476,11 @@ describe('消耗预估', () => {
       },
     })
     expect(two.view().town.daily).toEqual({ meals: 8, wood: 2, stone: 1 })
-  })
 
-  it('冬天第三天：每天按冬季速率，过冬只剩 3 天', () => {
-    const { save } = campSave()
+    const { save: winterSave } = campSave()
     const winter = createGameWorld({
       frame: GRID_FRAME,
-      save: { ...save, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
+      save: { ...winterSave, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
     })
     expect(winter.view().town).toEqual({
       daily: { meals: 12, wood: 13, stone: 1 },

@@ -45,7 +45,7 @@ function campedAt(world: ReturnType<typeof createGameWorld>): void {
 }
 
 describe('商队交易（世界）', () => {
-  it('锁因跟着状态走：没市场 → 没商队 → 驻扎解锁；成交扣整步、金币按当次价进营地', () => {
+  it('卖出锁因与成交：没市场 / 没商队拦住；成交扣整步、金币按当次价进营地', () => {
     const idle = town(gameSecondsOf(1, 'summer', 3, 15), false).view().trade
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
     const waiting = world.view().trade
@@ -72,6 +72,54 @@ describe('商队交易（世界）', () => {
       rate: `${row.lot}:${row.price}`,
     })
     expect(world.save().chronicle?.tradeValue).toBe(row.price)
+
+    {
+      const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
+      campedAt(world)
+      // 挑两行能卖的货：小额单凑不齐整组，验的是按两行卖单价合计
+      const plainOffer = world.view().trade.offer.filter((item) => item.max > 0)
+      const fromCamp = plainOffer[0]!
+      const fromWarehouse = plainOffer[1]!
+      const save = world.save()
+      const camp: ResourceStock = { ...EMPTY_RESOURCES, [fromCamp.kind]: fromCamp.lot * 2 }
+      const warehouse: ResourceStock = {
+        ...EMPTY_RESOURCES,
+        [fromWarehouse.kind]: fromWarehouse.lot * 2,
+      }
+      const restored = createGameWorld({
+      frame: GRID_FRAME,
+      save: {
+        ...save,
+        storage: {
+          ...save.storage,
+          camp,
+          warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
+        },
+      },
+      })
+      const before = restored.view()
+      const campBefore = before.stores.find((store) => store.building === 'base-camp')!
+      const warehouseBefore = before.stores.find((store) => store.building === 'warehouse')!
+      restored.input.trade = { lots: { [fromCamp.kind]: 1, [fromWarehouse.kind]: 1 } }
+      restored.tick()
+      const after = restored.view()
+      const campAfter = after.stores.find((store) => store.building === 'base-camp')!
+      const warehouseAfter = after.stores.find((store) => store.building === 'warehouse')!
+      expect({
+      campSold: campBefore.stock[fromCamp.kind] - campAfter.stock[fromCamp.kind],
+      warehouseSold:
+        warehouseBefore.stock[fromWarehouse.kind] - warehouseAfter.stock[fromWarehouse.kind],
+      campUntouched: campAfter.stock[fromWarehouse.kind],
+      warehouseUntouched: warehouseAfter.stock[fromCamp.kind],
+      coins: after.storage.coin - before.storage.coin,
+      }).toEqual({
+      campSold: fromCamp.lot,
+      warehouseSold: fromWarehouse.lot,
+      campUntouched: 0,
+      warehouseUntouched: 0,
+      coins: fromCamp.price + fromWarehouse.price,
+      })
+    }
   })
 
   it('不合法的单当没点：超上限 / 非整数 / 全零 / 商队不在场，库存与金币都不动', () => {
@@ -112,53 +160,6 @@ describe('商队交易（世界）', () => {
     })
   })
 
-  it('整单一次成交：先扣营地、再扣仓库，金币按两行价合计', () => {
-    const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
-    campedAt(world)
-    // 挑两行能卖的货：小额单凑不齐整组，验的是按两行卖单价合计
-    const plainOffer = world.view().trade.offer.filter((item) => item.max > 0)
-    const fromCamp = plainOffer[0]!
-    const fromWarehouse = plainOffer[1]!
-    const save = world.save()
-    const camp: ResourceStock = { ...EMPTY_RESOURCES, [fromCamp.kind]: fromCamp.lot * 2 }
-    const warehouse: ResourceStock = {
-      ...EMPTY_RESOURCES,
-      [fromWarehouse.kind]: fromWarehouse.lot * 2,
-    }
-    const restored = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        storage: {
-          ...save.storage,
-          camp,
-          warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
-        },
-      },
-    })
-    const before = restored.view()
-    const campBefore = before.stores.find((store) => store.building === 'base-camp')!
-    const warehouseBefore = before.stores.find((store) => store.building === 'warehouse')!
-    restored.input.trade = { lots: { [fromCamp.kind]: 1, [fromWarehouse.kind]: 1 } }
-    restored.tick()
-    const after = restored.view()
-    const campAfter = after.stores.find((store) => store.building === 'base-camp')!
-    const warehouseAfter = after.stores.find((store) => store.building === 'warehouse')!
-    expect({
-      campSold: campBefore.stock[fromCamp.kind] - campAfter.stock[fromCamp.kind],
-      warehouseSold:
-        warehouseBefore.stock[fromWarehouse.kind] - warehouseAfter.stock[fromWarehouse.kind],
-      campUntouched: campAfter.stock[fromWarehouse.kind],
-      warehouseUntouched: warehouseAfter.stock[fromCamp.kind],
-      coins: after.storage.coin - before.storage.coin,
-    }).toEqual({
-      campSold: fromCamp.lot,
-      warehouseSold: fromWarehouse.lot,
-      campUntouched: 0,
-      warehouseUntouched: 0,
-      coins: fromCamp.price + fromWarehouse.price,
-    })
-  })
 
   it('成交的金币过一遍存档往返还在', () => {
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
@@ -249,7 +250,7 @@ describe('商队买入（世界）', () => {
     }).toEqual({ campGoods: 0, warehouseGoods: row.lot, paid: row.price })
   })
 
-  it('金币不够整单不成交：金币与货都不动', () => {
+  it('金币不够或全城满仓整单不成交：金币与货都不动', () => {
     const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
     campedAt(base)
     const save = base.save()
@@ -273,43 +274,45 @@ describe('商队买入（世界）', () => {
       goods: after.storage[row.kind] - before.storage[row.kind],
       coins: after.storage.coin - before.storage.coin,
     }).toEqual({ goods: 0, coins: 0 })
+
+    {
+      const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
+      campedAt(base)
+      const save = base.save()
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          storage: {
+            ...save.storage,
+            camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
+            warehouses: [
+              {
+                coord: save.sites[0]!.coord,
+                stock: { ...EMPTY_RESOURCES, wood: storageCapacityOf('warehouse')! },
+              },
+            ],
+          },
+        },
+      })
+      const before = world.view()
+      const row = before.trade.buy.find((item) => item.kind === 'stone')!
+      world.input.buy = { lots: { [row.kind]: 1 } }
+      world.tick()
+      const after = world.view()
+      expect({
+        freeSpace: before.trade.freeSpace,
+        goods: after.storage[row.kind] - before.storage[row.kind],
+        coins: after.storage.coin - before.storage.coin,
+      }).toEqual({ freeSpace: 0, goods: 0, coins: 0 })
+    }
   })
 
-  it('全城满仓整单拒绝：账不动货不动', () => {
-    const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
-    campedAt(base)
-    const save = base.save()
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        storage: {
-          ...save.storage,
-          camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
-          warehouses: [
-            {
-              coord: save.sites[0]!.coord,
-              stock: { ...EMPTY_RESOURCES, wood: storageCapacityOf('warehouse')! },
-            },
-          ],
-        },
-      },
-    })
-    const before = world.view()
-    const row = before.trade.buy.find((item) => item.kind === 'stone')!
-    world.input.buy = { lots: { [row.kind]: 1 } }
-    world.tick()
-    const after = world.view()
-    expect({
-      freeSpace: before.trade.freeSpace,
-      goods: after.storage[row.kind] - before.storage[row.kind],
-      coins: after.storage.coin - before.storage.coin,
-    }).toEqual({ freeSpace: 0, goods: 0, coins: 0 })
-  })
+
 })
 
 describe('商队订单（世界）', () => {
-  it('订单跟来访走：到场摇入档、走完清空、下次到场重摇；死单不进池', () => {
+  it('订单跟来访走：到场摇、走完清、重摇；中途存读档状态在，旧档补摇', () => {
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
     const beforeArrival = world.view().trade.orders
     campedAt(world)
@@ -339,6 +342,44 @@ describe('商队订单（世界）', () => {
       cleared: 0,
       nextYear: 1,
     })
+
+    {
+      const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
+      campedAt(world)
+      const save = world.save()
+      const restored = createGameWorld({
+        frame: GRID_FRAME,
+        save: {
+          ...save,
+          storage: {
+            ...save.storage,
+            camp: { ...EMPTY_RESOURCES, coin: 100, wood: 200, stone: 50, food: 100, fish: 50 },
+            warehouses: [],
+          },
+          orders: {
+            orders: [
+              {
+                items: [
+                  { kind: 'wood', units: 60 },
+                  { kind: 'food', units: 40 },
+                ],
+                coins: 50,
+              },
+            ],
+            done: [0],
+          },
+        },
+      })
+      const mid = parseSave(serializeSave(restored.save()))!
+      const roundTripped = createGameWorld({ frame: GRID_FRAME, save: mid })
+      const { orders: _missing, ...stripped } = mid
+      const patched = createGameWorld({ frame: GRID_FRAME, save: stripped })
+      expect({
+        kept: roundTripped.view().trade.orders.map((order) => order.done),
+        patchedCount: patched.view().trade.orders.length,
+        patchedDone: patched.view().trade.orders.map((order) => order.done),
+      }).toEqual({ kept: [true], patchedCount: 1, patchedDone: [false] })
+    }
   })
 
   it('交割一手交货一手给钱：货从仓储扣（先营地后仓库）、一口价进营地、发一次经验与镇志', () => {
@@ -444,41 +485,5 @@ describe('商队订单（世界）', () => {
     }).toEqual({ coins: 0, wood: 20, food: 100, done: false })
   })
 
-  it('中途存读档交割状态在；旧档没带订单按当时镇况补摇一次', () => {
-    const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
-    campedAt(world)
-    const save = world.save()
-    const restored = createGameWorld({
-      frame: GRID_FRAME,
-      save: {
-        ...save,
-        storage: {
-          ...save.storage,
-          camp: { ...EMPTY_RESOURCES, coin: 100, wood: 200, stone: 50, food: 100, fish: 50 },
-          warehouses: [],
-        },
-        orders: {
-          orders: [
-            {
-              items: [
-                { kind: 'wood', units: 60 },
-                { kind: 'food', units: 40 },
-              ],
-              coins: 50,
-            },
-          ],
-          done: [0],
-        },
-      },
-    })
-    const mid = parseSave(serializeSave(restored.save()))!
-    const roundTripped = createGameWorld({ frame: GRID_FRAME, save: mid })
-    const { orders: _missing, ...stripped } = mid
-    const patched = createGameWorld({ frame: GRID_FRAME, save: stripped })
-    expect({
-      kept: roundTripped.view().trade.orders.map((order) => order.done),
-      patchedCount: patched.view().trade.orders.length,
-      patchedDone: patched.view().trade.orders.map((order) => order.done),
-    }).toEqual({ kept: [true], patchedCount: 1, patchedDone: [false] })
-  })
+
 })

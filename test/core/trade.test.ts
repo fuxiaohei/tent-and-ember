@@ -27,7 +27,7 @@ import {
 } from '@src/game/core/resources'
 
 describe('商队卖单', () => {
-  it('池子六种时每次全开：价落在带内、步长对、价永远比一步的量小', () => {
+  it('卖单生成：价在带内且低于一步的量；同种子同年稳定，池大才 6 选 n', () => {
     const offer = tradeOfferOf(TRADE_SPECS, 4242, 1)
     expect({
       kinds: offer.map((row) => row.kind),
@@ -48,33 +48,35 @@ describe('商队卖单', () => {
       inBand: true,
       lotsRight: true,
     })
+
+    {
+      const first = JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, 1))
+      const years = [1, 2, 3, 4, 5, 6].map((year) =>
+        JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, year)),
+      )
+      expect({
+        stable: first === JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, 1)),
+        distinct: new Set(years).size > 1,
+      }).toEqual({ stable: true, distinct: true })
+    }
+
+    {
+      // 七种规格（多一种假 coin）：每次只开 6 种，落选的换年份可以换人
+      const pool: readonly TradeSpec[] = [...TRADE_SPECS, { kind: 'coin', lot: 5, band: [1, 2] }]
+      const pick = (year: number): string[] =>
+        tradeOfferOf(pool, 4242, year)
+          .map((row) => row.kind)
+          .sort()
+      const once = pick(1).join()
+      expect({
+        count: pick(1).length,
+        stable: once === pick(1).join(),
+        distinct: new Set([1, 2, 3, 4, 5, 6].map((year) => pick(year).join())).size > 1,
+      }).toEqual({ count: TRADE_OFFER_COUNT, stable: true, distinct: true })
+    }
   })
 
-  it('清单与价按「种子 + 年份」摇：同一年同一份，年年可以不同', () => {
-    const first = JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, 1))
-    const years = [1, 2, 3, 4, 5, 6].map((year) =>
-      JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, year)),
-    )
-    expect({
-      stable: first === JSON.stringify(tradeOfferOf(TRADE_SPECS, 4242, 1)),
-      distinct: new Set(years).size > 1,
-    }).toEqual({ stable: true, distinct: true })
-  })
 
-  it('池子大了才真抽 6 选 n：一年一样、落下的那一种年年可以不同', () => {
-    // 七种规格（多一种假 coin）：每次只开 6 种，落选的换年份可以换人
-    const pool: readonly TradeSpec[] = [...TRADE_SPECS, { kind: 'coin', lot: 5, band: [1, 2] }]
-    const pick = (year: number): string[] =>
-      tradeOfferOf(pool, 4242, year)
-        .map((row) => row.kind)
-        .sort()
-    const once = pick(1).join()
-    expect({
-      count: pick(1).length,
-      stable: once === pick(1).join(),
-      distinct: new Set([1, 2, 3, 4, 5, 6].map((year) => pick(year).join())).size > 1,
-    }).toEqual({ count: TRADE_OFFER_COUNT, stable: true, distinct: true })
-  })
 
   it('可卖整步按库存凑：余数不算', () => {
     const offer: readonly TradeOffer[] = [{ kind: 'wood', lot: 20, price: 3 }]

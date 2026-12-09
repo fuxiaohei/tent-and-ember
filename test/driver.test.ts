@@ -182,7 +182,7 @@ describe('游戏驱动层', () => {
     expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 10 * 60)
   })
 
-  it('经验变动按 notice 发 experience-changed：AGE II 顶格时买科技发一条 tech +10，上限跟着涨，同一条不重发', () => {
+  it('经验变动按 notice 发 experience-changed：买科技带 tech、里程碑带 goal，同一条不重发', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, coin: 500, food: 500 },
@@ -207,27 +207,26 @@ describe('游戏驱动层', () => {
     })
     driver.step(0)
     expect(xpEvents()).toHaveLength(1)
-  })
 
-  it('里程碑达成发一条带 goal 的 experience-changed：其余类别不带 goal，同一条不重发', () => {
-    // 木头留 120、金币留 90：付完费用后够买 Taxation，但不到 wood-stock / coin-purse 的门槛
-    const world = createGameWorld({
-      frame: GRID_FRAME,
-      resources: { ...EMPTY_RESOURCES, wood: 120, stone: 500, food: 500, coin: 90 },
-    })
-    placeCamp(world)
-    const spot = freeSpot(world.view(), 'lumber-camp')!
-    world.input.place = { building: 'lumber-camp', coord: spot }
-    world.tick()
-    for (let hour = 0; hour < 24; hour++) {
-      const site = world.view().sites.find((entry) => sameCoord(entry.coord, spot))
-      if (site?.stage === 'finished') break
-      advanceTo(world, world.view().seconds + 3600)
-    }
-    const saved = world.save()
-    const { driver, events } = makeDriver()
-    // 读档时镇志是空的：已建成的伐木场第一帧照常达成
-    driver.loadGame({
+    {
+      // 木头留 120、金币留 90：付完费用后够买 Taxation，但不到 wood-stock / coin-purse 的门槛
+      const world = createGameWorld({
+        frame: GRID_FRAME,
+        resources: { ...EMPTY_RESOURCES, wood: 120, stone: 500, food: 500, coin: 90 },
+      })
+      placeCamp(world)
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+      world.input.place = { building: 'lumber-camp', coord: spot }
+      world.tick()
+      for (let hour = 0; hour < 24; hour++) {
+        const site = world.view().sites.find((entry) => sameCoord(entry.coord, spot))
+        if (site?.stage === 'finished') break
+        advanceTo(world, world.view().seconds + 3600)
+      }
+      const saved = world.save()
+      const { driver, events } = makeDriver()
+      // 读档时镇志是空的：已建成的伐木场第一帧照常达成
+      driver.loadGame({
       ...saved,
       chronicle: {
         milestones: [],
@@ -242,19 +241,19 @@ describe('游戏驱动层', () => {
         events: [],
         departures: 0,
       },
-    })
-    driver.step(0)
-    driver.buyTech('tax')
-    driver.step(0)
-    driver.step(0)
-    const xpEvents = events.filter((event) => event.type === 'experience-changed')
-    expect({
+      })
+      driver.step(0)
+      driver.buyTech('tax')
+      driver.step(0)
+      driver.step(0)
+      const xpEvents = events.filter((event) => event.type === 'experience-changed')
+      expect({
       milestone: xpEvents[0],
       milestoneHasGoal: xpEvents[0] !== undefined && 'goal' in xpEvents[0],
       tech: xpEvents[1],
       techHasGoal: xpEvents[1] !== undefined && 'goal' in xpEvents[1],
       total: xpEvents.length,
-    }).toEqual({
+      }).toEqual({
       milestone: {
         type: 'experience-changed',
         reason: 'milestone',
@@ -265,8 +264,10 @@ describe('游戏驱动层', () => {
       tech: { type: 'experience-changed', reason: 'tech', delta: EXPERIENCE_UNLOCK_GAIN },
       techHasGoal: false,
       total: 2,
-    })
+      })
+    }
   })
+
 
   it('大事记：读档不补报旧条目，新条目逐条发 chronicle-entry', () => {
     // 断粮世界：一个居所村民挂上离乡计时，档里再塞两条旧大事记当存量
@@ -404,7 +405,7 @@ describe('游戏驱动层', () => {
     }).toEqual({ first: 1, second: 2, camp: undefined })
   })
 
-  it('商队出现点那格标 Caravan post 建筑，别的格不标', () => {
+  it('商队出现点标 Caravan post；驻扎那格多一行 Caravan，路上与别格都不带', () => {
     const post: TileCoord = { col: 1, row: 0 }
     const camp: TileCoord = { col: 0, row: 0 }
     const tiles: TileMap = {
@@ -430,17 +431,16 @@ describe('游戏驱动层', () => {
       atPost: selectionOf(view, post)?.building,
       elsewhere: selectionOf(view, camp)?.building,
     }).toEqual({ atPost: 'caravan-post', elsewhere: undefined })
-  })
 
-  it('商队驻在的那格多一行 Caravan：歇脚 / 过夜才有，走在路上与别格都不带', () => {
-    const at: TileCoord = { col: 1, row: 0 }
-    const elsewhere: TileCoord = { col: 0, row: 0 }
-    const tiles: TileMap = {
-      get: () => ({ inside: true, terrain: 'flat' }),
-      withoutElement: () => tiles,
-      withElement: () => tiles,
-    }
-    const base: SelectionView = {
+    {
+      const at: TileCoord = { col: 1, row: 0 }
+      const elsewhere: TileCoord = { col: 0, row: 0 }
+      const tiles: TileMap = {
+        get: () => ({ inside: true, terrain: 'flat' }),
+        withoutElement: () => tiles,
+        withElement: () => tiles,
+      }
+      const base: SelectionView = {
       plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
@@ -453,27 +453,29 @@ describe('游戏驱动层', () => {
       caravan: null,
       stores: [],
       fields: [],
-    }
-    const trip = (stage: CaravanView['stage']): CaravanView => ({
+      }
+      const trip = (stage: CaravanView['stage']): CaravanView => ({
       stage,
       target: at,
       route: [at],
       progress: 0,
-    })
-    expect({
+      })
+      expect({
       resting: selectionOf({ ...base, caravan: trip('resting') }, at)?.caravan,
       camped: selectionOf({ ...base, caravan: trip('camped') }, at)?.caravan,
       walking: selectionOf({ ...base, caravan: trip('walking') }, at)?.caravan,
       returning: selectionOf({ ...base, caravan: trip('returning') }, at)?.caravan,
       elsewhere: selectionOf({ ...base, caravan: trip('camped') }, elsewhere)?.caravan,
-    }).toEqual({
+      }).toEqual({
       resting: 'resting',
       camped: 'camped',
       walking: undefined,
       returning: undefined,
       elsewhere: undefined,
-    })
+      })
+    }
   })
+
 
   it('选中的是采集目标格：那一项资源扣掉已采部分，并带上采的是什么', () => {
     const at: TileCoord = { col: 1, row: 0 }
@@ -675,7 +677,7 @@ describe('游戏驱动层', () => {
       selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
     ).toEqual(STORED_RESOURCE_KINDS)
   })
-  it('换种植园的作物：命令走一圈，下一帧快照就换掉', () => {
+  it('换种植园作物同时走命令与地块卡：下一帧快照 / 卡片都是新作物与可选项', () => {
     const world = createGameWorld({
       frame: GRID_FRAME,
       startSeconds: 8 * 3600,
@@ -694,16 +696,15 @@ describe('游戏驱动层', () => {
       crop: 'corn',
       choices: ['berry', 'corn'],
     })
-  })
 
-  it('地块卡拿种植园现在种的作物与能选的几种', () => {
-    const camp: TileCoord = { col: 0, row: 0 }
-    const tiles: TileMap = {
-      get: () => ({ inside: true, terrain: 'flat' }),
-      withoutElement: () => tiles,
-      withElement: () => tiles,
-    }
-    const site: SiteView = {
+    {
+      const camp: TileCoord = { col: 0, row: 0 }
+      const tiles: TileMap = {
+        get: () => ({ inside: true, terrain: 'flat' }),
+        withoutElement: () => tiles,
+        withElement: () => tiles,
+      }
+      const site: SiteView = {
       building: 'plantation',
       coord: camp,
       startedAt: 0,
@@ -722,8 +723,8 @@ describe('游戏驱动层', () => {
         capacity: 100,
         full: false,
       },
-    }
-    const view: SelectionView = {
+      }
+      const view: SelectionView = {
       plantings: [],
       tiles,
       props: { trees: [], rocks: [] },
@@ -736,12 +737,14 @@ describe('游戏驱动层', () => {
       caravan: null,
       stores: [],
       fields: [],
-    }
-    expect(selectionOf(view, camp)?.inventory).toMatchObject({
+      }
+      expect(selectionOf(view, camp)?.inventory).toMatchObject({
       crop: 'corn',
       cropChoices: ['berry', 'corn'],
-    })
+      })
+    }
   })
+
 
   it('场景点人收格换独立卡、卡内点人就地展开；换格收人', async () => {
     // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈、`flyToVillager` 记飞镜头

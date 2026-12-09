@@ -115,7 +115,7 @@ describe('居民', () => {
     expect(walkTargets([], { col: 0, row: 0 })).toEqual([])
   })
 
-  it('一格里的四个站位两两分开：同一格挤四个人也不会踩到一起', () => {
+  it('站位两两分开：同格四人 / 两个工位都不重叠，工位朝格心且在本格内', () => {
     const points = Array.from({ length: VILLAGER_SPOT_SLOTS }, (_, slot) =>
       slotOffset(slot, 8128),
     )
@@ -128,6 +128,23 @@ describe('居民', () => {
       expect(radius).toBeGreaterThan(0.3)
       expect(radius).toBeLessThan(0.5)
     }
+
+    {
+      const coord: TileCoord = { col: 4, row: 3 }
+      const center = tileCenter(coord.col, coord.row)
+      const first = workerSpot(0, coord, 'lumber-camp')
+      const second = workerSpot(1, coord, 'lumber-camp')
+      expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThan(0.4)
+      for (const spot of [first, second]) {
+        // 站在格子里（格半径 1），但不在格心
+        expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeLessThan(1)
+        expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeGreaterThan(0.3)
+        // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
+        const facing =
+          Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
+        expect(facing).toBeCloseTo(Math.hypot(center.x - spot.x, center.z - spot.z))
+      }
+    }
   })
 
   it('作息窗口：08:00 出来，17:50 还在外面，18:00 整进屋', () => {
@@ -139,7 +156,7 @@ describe('居民', () => {
     expect(villagersOutAt(23)).toBe(false)
   })
 
-  it('闲人按 id 升序补岗：已有工作地的不进候选，缺口小于人数时只取前几个', () => {
+  it('补岗按 id 升序、对口先上：已有工作地的不进候选，缺口只取前几个', () => {
     const crew = villagersAt(CAMP, 4242)
     const busy = crew.map((villager, index) =>
       index === 0 ? { ...villager, workplace: { col: 2, row: 2 } } : villager,
@@ -148,6 +165,21 @@ describe('居民', () => {
     expect(idleVillagers(busy, 1).map((villager) => villager.id)).toEqual([1])
     expect(idleVillagers(busy, 99)).toHaveLength(3)
     expect(idleVillagers([], 2)).toEqual([])
+
+    {
+      const seeds = Array.from({ length: 200 }, (_, index) => index + 1)
+      const matched = seeds.filter((seed) => traitMatches(traitOf(seed), 'fishery'))
+      const plain = seeds.filter((seed) => !traitMatches(traitOf(seed), 'fishery'))
+      // 0/2 不对口、1/3 对口
+      const crew: Villager[] = [plain[0]!, matched[0]!, plain[1]!, matched[1]!].map(
+        (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null, mood: 60 }),
+      )
+      const prefer = (villager: Villager) => traitMatches(traitOf(villager.seed), 'fishery')
+      expect({
+        all: idleVillagers(crew, 4, prefer).map((villager) => villager.id),
+        fill: idleVillagers(crew, 2, prefer).map((villager) => villager.id),
+      }).toEqual({ all: [1, 3, 0, 2], fill: [1, 3] })
+    }
   })
 
   it('特质同种子同结果，六种都摇得到；对口按建筑查，林场与伐木场同斧手', () => {
@@ -168,37 +200,7 @@ describe('居民', () => {
     })
   })
 
-  it('派工对口先上：对口的排前面、同组按 id，缺口仍只取前几个', () => {
-    const seeds = Array.from({ length: 200 }, (_, index) => index + 1)
-    const matched = seeds.filter((seed) => traitMatches(traitOf(seed), 'fishery'))
-    const plain = seeds.filter((seed) => !traitMatches(traitOf(seed), 'fishery'))
-    // 0/2 不对口、1/3 对口
-    const crew: Villager[] = [plain[0]!, matched[0]!, plain[1]!, matched[1]!].map(
-      (seed, index) => ({ id: index, name: `V${index}`, seed, home: CAMP, workplace: null, mood: 60 }),
-    )
-    const prefer = (villager: Villager) => traitMatches(traitOf(villager.seed), 'fishery')
-    expect({
-      all: idleVillagers(crew, 4, prefer).map((villager) => villager.id),
-      fill: idleVillagers(crew, 2, prefer).map((villager) => villager.id),
-    }).toEqual({ all: [1, 3, 0, 2], fill: [1, 3] })
-  })
 
-  it('两个工位按工地朝向转、都在本格内且不重叠', () => {
-    const coord: TileCoord = { col: 4, row: 3 }
-    const center = tileCenter(coord.col, coord.row)
-    const first = workerSpot(0, coord, 'lumber-camp')
-    const second = workerSpot(1, coord, 'lumber-camp')
-    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThan(0.4)
-    for (const spot of [first, second]) {
-      // 站在格子里（格半径 1），但不在格心
-      expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeLessThan(1)
-      expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeGreaterThan(0.3)
-      // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
-      const facing =
-        Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
-      expect(facing).toBeCloseTo(Math.hypot(center.x - spot.x, center.z - spot.z))
-    }
-  })
 
   it('绕住址外圈走：只走住址邻格，几步都相邻，不经过住址那一格', () => {
     const from: TileCoord = { col: -1, row: 0 }
@@ -349,24 +351,26 @@ describe('找人', () => {
     expect(pick(10.5, 10.5)).toBe(3)
   })
 
-  it('超距与空候选都交回 null', () => {
+  it('找人边界：超距 / 空候选 / 看不见都交 null，并列取 id 小', () => {
     expect(pick(100, 100)).toBeNull()
     expect(pickVillagerAt([], 0, 0, 18)).toBeNull()
+
+    {
+      expect(
+        pickVillagerAt(
+          [
+            { id: 5, x: 1, y: 0, visible: true },
+            { id: 2, x: -1, y: 0, visible: true },
+          ],
+          0,
+          0,
+          18,
+        ),
+      ).toBe(2)
+    }
   })
 
-  it('并列时取 id 小的', () => {
-    expect(
-      pickVillagerAt(
-        [
-          { id: 5, x: 1, y: 0, visible: true },
-          { id: 2, x: -1, y: 0, visible: true },
-        ],
-        0,
-        0,
-        18,
-      ),
-    ).toBe(2)
-  })
+
 })
 
 describe('缺人摇号', () => {
