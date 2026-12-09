@@ -157,6 +157,8 @@ export interface HexGridScene {
   setFestival(at: TileCoord | null, grand: boolean, post: TileCoord | null): void
   /** 镜头平滑挪到这个人脚底（点名单选人用）；人不在场不动 */
   flyToVillager(id: number): void
+  /** 镜头平滑挪到这一格中心（Town 面板点住处 / 仓储用） */
+  flyToTile(coord: TileCoord): void
   /** 切季节：地面与树冠按当季重算顶点色 */
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
@@ -574,19 +576,30 @@ export async function createHexGridScene(
     villagerRing.visible = true
   }
 
-  /** 镜头飞到这个人脚底：越远越久（0.3s 起、0.8s 封顶），缓入缓出 */
-  const flyToVillager = (id: number): void => {
-    const point = villagerPointsOf().find((each) => each.id === id)
-    if (point === undefined) return
+  /** 镜头飞到这个世界点：越远越久（0.3s 起、0.8s 封顶），缓入缓出 */
+  const flyToPoint = (toX: number, toZ: number): void => {
     const from = rig.targetPoint
     fly = {
       fromX: from.x,
       fromZ: from.z,
-      toX: point.x,
-      toZ: point.z,
+      toX,
+      toZ,
       at: 0,
-      duration: Math.min(0.3 + Math.hypot(point.x - from.x, point.z - from.z) * 0.02, 0.8),
+      duration: Math.min(0.3 + Math.hypot(toX - from.x, toZ - from.z) * 0.02, 0.8),
     }
+  }
+
+  /** 镜头飞到这个人脚底 */
+  const flyToVillager = (id: number): void => {
+    const point = villagerPointsOf().find((each) => each.id === id)
+    if (point === undefined) return
+    flyToPoint(point.x, point.z)
+  }
+
+  /** 镜头飞到这一格中心 */
+  const flyToTile = (coord: TileCoord): void => {
+    const center = tileCenter(coord.col, coord.row)
+    flyToPoint(center.x, center.z)
   }
 
   const resize = (): void => {
@@ -793,6 +806,7 @@ export async function createHexGridScene(
       render()
     },
     flyToVillager,
+    flyToTile,
     anchorOf(coord: TileCoord): { x: number; y: number } {
       const center = tileCenter(coord.col, coord.row)
       const rect = canvas.getBoundingClientRect()

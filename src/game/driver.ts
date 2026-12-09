@@ -284,6 +284,8 @@ export interface GameDriver {
   selectVillager(id: number | null): void
   /** 在地块卡里点人：人物块就地展开，格卡不动；再点 / `null` 收起 */
   focusVillager(id: number | null): void
+  /** 镜头平滑挪到这一格中心 */
+  centerOn(coord: TileCoord): void
   /** 取景时钟覆盖：只换场景色调，世界时间 / 日程 / 存档不动；`null` 跟世界时钟 */
   setClockOverride(secondsOfDay: number | null): void
   /** 拍照：场景画进 PNG 原样交回；场景没起来回 `null` */
@@ -902,6 +904,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     confirmFestival,
     setPlantationCrop,
     anchorOf: (coord) => scene?.anchorOf(coord),
+    centerOn: (coord) => scene?.flyToTile(coord),
     setClockOverride(secondsOfDay: number | null): void {
       clockOverride =
         secondsOfDay === null

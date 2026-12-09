@@ -4,6 +4,7 @@
  * 同一时刻只开一个（状态归 `HomeView`）。熏鱼那一行与折算说明 AGE II 才出现。
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import {
   FESTIVAL_COINS,
   FESTIVAL_FOOD,
@@ -38,10 +39,12 @@ export interface TownDockProps {
   readonly omen: OmenView
   /** 全镇村民数：盛办花费按它算 */
   readonly people: number
-  /** 住处占位：一列一住处 + 合计 */
+  /** 住处占位：一列一住处 + 合计；点行镜头飞到那座 */
   readonly homes: readonly HomeOccupancy[]
   /** 仓储占位：营地 / 仓库逐座，与人口块同款 */
   readonly stores: readonly StoreView[]
+  /** 点一行：镜头平滑挪到那一格 */
+  readonly onCenter: (coord: TileCoord) => void
   readonly onOpen: (open: boolean) => void
   /** 开 / 关一种口粮；关最后一种由按钮拦住（`aria-disabled` + `toggleMealChoice`） */
   readonly onToggle: (kind: MealKind) => void
@@ -243,31 +246,28 @@ export function TownDock(props: TownDockProps) {
               <span class="home_town-label">{strings.town.people}</span>
               <For each={sortedHomes()}>
                 {(home) => (
-                  <div
+                  <button
+                    type="button"
                     class="home_town-people-row"
-                    role="row"
                     aria-label={strings.town.peopleRow(
                       buildingValue(strings.assets.buildings[home.building], home.serial),
                       home.residents,
                       home.capacity,
                     )}
+                    onClick={() => props.onCenter(home.coord)}
                   >
-                    <span class="home_town-people-name" role="rowheader">
+                    <span class="home_town-people-name">
                       {buildingValue(strings.assets.buildings[home.building], home.serial)}
                     </span>
-                    <span class="home_town-value" role="cell">
+                    <span class="home_town-value">
                       {home.residents} / {home.capacity}
                     </span>
-                  </div>
+                  </button>
                 )}
               </For>
-              <div
-                class="home_town-people-row"
-                role="row"
-                aria-label={strings.town.peopleSum(props.people)}
-              >
-                <span class="home_town-people-name" role="rowheader">{strings.town.people}</span>
-                <span class="home_town-value" role="cell">{props.people}</span>
+              <div class="home_town-people-row" aria-label={strings.town.peopleSum(props.people)}>
+                <span class="home_town-people-name">{strings.town.people}</span>
+                <span class="home_town-value">{props.people}</span>
               </div>
             </div>
             <div class="home_town-stack home_town-col-right">
@@ -279,40 +279,35 @@ export function TownDock(props: TownDockProps) {
                 <span class="home_town-label">{strings.town.stores}</span>
                 <For each={storeRows()}>
                   {(row) => (
-                    <div
+                    <button
+                      type="button"
                       class="home_town-people-row"
-                      role="row"
                       aria-label={strings.town.storesRow(
                         row.name,
                         formatResource(row.store.total),
                         formatResource(row.store.capacity),
                       )}
+                      onClick={() => props.onCenter(row.store.coord)}
                     >
-                      <span class="home_town-people-name" role="rowheader">
-                        {row.name}
-                      </span>
+                      <span class="home_town-people-name">{row.name}</span>
                       <span
                         class="home_town-value"
                         classList={{ 'home_town-value-full': row.store.total >= row.store.capacity }}
-                        role="cell"
                       >
                         {formatResource(row.store.total)} / {formatResource(row.store.capacity)}
                       </span>
-                    </div>
+                    </button>
                   )}
                 </For>
                 <div
                   class="home_town-people-row"
-                  role="row"
                   aria-label={strings.town.storesSum(
                     formatResource(props.stores.reduce((sum, store) => sum + store.total, 0)),
                     formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0)),
                   )}
                 >
-                  <span class="home_town-people-name" role="rowheader">
-                    {strings.town.storesTotal}
-                  </span>
-                  <span class="home_town-value" role="cell">
+                  <span class="home_town-people-name">{strings.town.storesTotal}</span>
+                  <span class="home_town-value">
                     {formatResource(props.stores.reduce((sum, store) => sum + store.total, 0))} /{' '}
                     {formatResource(props.stores.reduce((sum, store) => sum + store.capacity, 0))}
                   </span>

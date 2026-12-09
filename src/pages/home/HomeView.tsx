@@ -1155,6 +1155,15 @@ export function HomeView(props: HomeViewProps) {
     else startPlacing('base-camp')
   }
 
+  /** 点 Town 面板的住处 / 仓储行：选中它把地块卡带出来、镜头飞过去、收面板 */
+  const focusStore = (coord: TileCoord): void => {
+    const selected = tile()
+    // 已选中就不重复点（同一格再点会收起）
+    if (selected === null || !sameCoord(selected.coord, coord)) driver?.select(coord)
+    driver?.centerOn(coord)
+    setOpenDock(null)
+  }
+
   /** 音乐开关：只停 / 起配乐，音效照常 */
   const toggleMusic = (): void => {
     const next = !musicOn()
@@ -1368,6 +1377,7 @@ export function HomeView(props: HomeViewProps) {
               people={villagers().length}
               homes={homes()}
               stores={stores()}
+              onCenter={focusStore}
               onToggle={(kind) => driver?.setMealChoices(toggleMealChoice(mealChoices(), kind))}
               onConfirm={() => driver?.confirmFestival()}
               onOpen={(open) => {
