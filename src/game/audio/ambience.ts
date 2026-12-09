@@ -61,9 +61,9 @@ export interface Ambience {
   dispose(): void
 }
 
-/** 噪声层内部配平：白噪声本底比鸟 / 虫响，压下去 */
-const WIND_TRIM = 0.55
-const RAIN_TRIM = 0.6
+/** 噪声层内部配平：白噪声本底比鸟 / 虫响，压到 bgm 之下 */
+const WIND_TRIM = 0.2
+const RAIN_TRIM = 0.15
 const WIND_LOWPASS = 420
 const RAIN_HIGHPASS = 800
 const WIND_WOBBLE_HZ = 0.07
