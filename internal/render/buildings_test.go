@@ -16,7 +16,7 @@ func TestShakeStreamDebug(t *testing.T) {
 		{Coord: sim.TileCoord{Col: 14, Row: 16}, Building: "warehouse", Stage: "construction"},
 		{Coord: sim.TileCoord{Col: 16, Row: 16}, Building: "plantation", Stage: "construction"},
 	}
-	batch, _, err := buildings.buildSiteBatch(sites)
+	batch, _, _, err := buildings.buildSiteBatch(sites)
 	if err != nil {
 		t.Fatal(err)
 	}

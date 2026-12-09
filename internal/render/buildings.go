@@ -203,13 +203,14 @@ type smokeColumn struct {
 }
 
 // buildSiteBatch 把全部工地的几何摆到世界并按通道合并。
-func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBatch, []sim.TreePlacement, error) {
+func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBatch, []sim.TreePlacement, []haloSpot, error) {
 	batch := &buildingBatch{}
 	var yardTrees []sim.TreePlacement
+	var haloSpots []haloSpot
 	for _, site := range sites {
 		geo, err := a.stage(site.Building, site.Stage)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		center := sim.TileCenter(site.Coord.Col, site.Coord.Row)
 		yaw := sim.FacingYaw(sim.FacingAt(site.Coord, site.Building))
@@ -253,6 +254,8 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 				batch.flameBase = append(batch.flameBase, float32(baseX), float32(baseY), float32(baseZ))
 			}
 			appendYaw(&batch.flameYaw, yaw, geo.flame)
+			// 光晕贴片（P4.8）：摆在火根上方
+			haloSpots = append(haloSpots, haloSpot{x: baseX, y: baseY + haloLift, z: baseZ})
 		}
 		if geo.smoke != nil {
 			batch.smokeColumns = append(batch.smokeColumns, smokeColumn{
@@ -290,7 +293,7 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 			})
 		}
 	}
-	return batch, yardTrees, nil
+	return batch, yardTrees, haloSpots, nil
 }
 
 // siteTransform 是「绕原点转 yaw、再平移 (x, z)」的世界摆位。

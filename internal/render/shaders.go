@@ -776,6 +776,49 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 }
 `
 
+// haloWGSL 是火堆光晕贴片（P4.8，TS Sprite 径向渐变 1:1）：面朝相机的方片
+// + 径向渐变纹理（sRGB 解码后加色），透明度 uniform 随夜色两档。
+const haloWGSL = render3d.CameraWGSL + animWGSL + `
+struct HaloU {
+	opacity: f32,
+	pad0: f32,
+	pad1: f32,
+	pad2: f32,
+}
+
+@group(2) @binding(0) var<uniform> halo_u: HaloU;
+@group(2) @binding(1) var halo_tex: texture_2d<f32>;
+@group(2) @binding(2) var halo_samp: sampler;
+
+struct HaloVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) uv: vec2<f32>,
+	@location(2) dim: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) uv: vec2<f32>,
+	@location(1) dim: f32,
+}
+
+@vertex
+fn vs_main(in: HaloVIn) -> VOut {
+	var out: VOut;
+	out.clip = camera.view_proj * vec4<f32>(in.pos, 1.0);
+	out.uv = in.uv;
+	out.dim = in.dim;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	let c = textureSample(halo_tex, halo_samp, in.uv);
+	let k = in.dim * halo_u.opacity;
+	return vec4<f32>(__ENCODE__(c.rgb * k), c.a * k);
+}
+`
+
 var encodeCall = regexp.MustCompile(`__ENCODE__\(([^)]*)\)`)
 
 // shaderWithEncode 把片元出口 `__ENCODE__(x)` 换成某一条路的编码表达式。

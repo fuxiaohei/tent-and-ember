@@ -86,6 +86,8 @@ type sceneRenderer struct {
 	villagerPipeline, villagerShadowPipeline *gpu.Pipeline
 	donkeyPipeline, donkeyShadowPipeline     *gpu.Pipeline
 	cloudPipeline, rainPipeline              *gpu.Pipeline
+	haloPipeline                             *gpu.Pipeline
+	haloBindLayout                           *gpu.BindGroupLayout
 	cropPipeline                             *gpu.Pipeline
 	// P4.4-4 建造抖动（shakeWGSL：未建成本体合一合批）与烟柱（smokeWGSL：逐串 draw）。
 	shakePipeline, smokePipeline *gpu.Pipeline
@@ -114,11 +116,16 @@ type sceneRenderer struct {
 	// 虚影：每帧状态（scene 落）+ 按建筑缓存的模型空间本体。
 	ghostDrawBuf   *gpu.Buffer
 	ghostDrawGroup *gpu.BindGroup
+	popDrawBuf     *gpu.Buffer
+	popDrawGroup   *gpu.BindGroup
 	ghosts         map[string]*ghostBuffers
 	ghostBuilding  string
 	ghostModel     [16]float32
 	ghostTint      [4]float32
 	ghostVisible   bool
+	popBuilding    string
+	popModel       [16]float32
+	popVisible     bool
 
 	// props 是 P4.3 物件层批次（树 / 石 / 路 / 影，各自一个 draw；换季只重写树色）。
 	props *propsBuffers
@@ -203,6 +210,12 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		return nil, err
 	}
 	if r.ghostDrawGroup, err = uniformGroup("tiny-town.render.ghost.u.group", drawLayout, r.ghostDrawBuf, drawSize); err != nil {
+		return nil, err
+	}
+	if r.popDrawBuf, err = newUniform("tiny-town.render.pop.u", drawSize, make([]byte, drawSize)); err != nil {
+		return nil, err
+	}
+	if r.popDrawGroup, err = uniformGroup("tiny-town.render.pop.u.group", drawLayout, r.popDrawBuf, drawSize); err != nil {
 		return nil, err
 	}
 
@@ -443,6 +456,48 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		return nil, err
 	}
 	r.cloudBindLayout = cloudLayout
+	// P4.8 火堆光晕贴片：径向渐变纹理 + 加色方片（面朝相机，CPU 展开）
+	haloLayout, err := dev.CreateBindGroupLayoutDesc(r.cx, gpu.BindGroupLayoutDesc{
+		Label: "tiny-town.render.halo.layout",
+		Entries: []gpu.BindGroupLayoutEntry{
+			{Binding: 0, Visibility: gpu.StageFragment, Type: gpu.BindingUniform},
+			{Binding: 1, Visibility: gpu.StageFragment, Type: gpu.BindingTexture},
+			{Binding: 2, Visibility: gpu.StageFragment, Type: gpu.BindingSampler},
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	r.haloBindLayout = haloLayout
+	haloAttrLayout := gpu.VertexBufferLayout{
+		Stride: 24,
+		Attributes: []gpu.VertexAttribute{
+			{Format: gpu.VertexFloat32x3, Offset: 0, Location: 0},
+			{Format: gpu.VertexFloat32x2, Offset: 12, Location: 1},
+			{Format: gpu.VertexFloat32, Offset: 20, Location: 2},
+		},
+	}
+	haloModule, err := gpu.CompileWGSL(shaderWithEncode(haloWGSL, encode))
+	if err != nil {
+		return nil, fmt.Errorf("halo shader: %w", err)
+	}
+	r.haloPipeline, err = dev.CreatePipeline(r.cx, gpu.PipelineDesc{
+		Label:         "tiny-town.render.halo",
+		Vertex:        gpu.ShaderStage{Module: haloModule, EntryPoint: "vs_main"},
+		Fragment:      gpu.ShaderStage{Module: haloModule, EntryPoint: "fs_main"},
+		Layouts:       []*gpu.BindGroupLayout{render3d.CameraGroup: cam.Layout(), 1: animLayout, 2: haloLayout},
+		VertexBuffers: []gpu.VertexBufferLayout{haloAttrLayout},
+		Primitive:     gpu.PrimitiveState{Topology: gpu.TopologyTriangleList, FrontFace: gpu.FrontCCW, CullMode: gpu.CullNone},
+		Targets:       []gpu.ColorTargetState{{Format: r.hdr.Format(), Blend: gpu.BlendAdditive()}},
+		SampleCount:   r.hdr.SampleCount(),
+		DepthStencil: &gpu.DepthStencilState{
+			Format: gpu.FormatDepth24Plus, DepthWrite: false, DepthCompare: gpu.CompareLess,
+		},
+		Retained: true,
+	})
+	if err != nil {
+		return nil, err
+	}
 	cloudModule, err := gpu.CompileWGSL(shaderWithEncode(cloudWGSL, encode))
 	if err != nil {
 		return nil, fmt.Errorf("cloud shader: %w", err)
@@ -569,6 +624,10 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	// 放置虚影 uniform：模型矩阵（悬停格 + 朝向）× 绿 / 红 tint
 	if r.ghostVisible {
 		dev.WriteBuffer(r.ghostDrawBuf, 0, encodeDraw(nil, r.ghostModel, r.ghostTint))
+	}
+	// 完工弹一下（P4.8）：成品本体 × 白 tint × 缩放模型矩阵（0.85→1）
+	if r.popVisible {
+		dev.WriteBuffer(r.popDrawBuf, 0, encodeDraw(nil, r.popModel, [4]float32{1, 1, 1, 1}))
 	}
 
 	// 换季只重写颜色缓冲：位置与逐顶点参数那整个缓冲不动（ADR-004 §1）——
@@ -874,6 +933,12 @@ type propsBuffers struct {
 	confettiVCount                                   uint32
 	ringPos, ringColors, coveragePos, coverageColors *gpu.Buffer
 	ringCount, coverageCount                         uint32
+	haloAttr                                         *gpu.Buffer
+	haloU                                            *gpu.Buffer
+	haloGroup                                        *gpu.BindGroup
+	haloTex                                          *gpu.Texture
+	haloSamp                                         *gpu.Sampler
+	haloVCount                                       uint32
 	treeShadowBuf, rockShadowBuf                     *gpu.Buffer
 	treeShadowU, rockShadowU                         *gpu.Buffer
 	treeShadowGroup, rockShadowGroup                 *gpu.BindGroup
@@ -1411,6 +1476,8 @@ func (r *sceneRenderer) drawProps(pass *gpu.RenderPass, p *propsBuffers) {
 		pass.SetVertexBuffer(1, p.glowColors, 0)
 		r.drawCounted(pass, p.glowCount, 0)
 	}
+	// 火堆光晕贴片（P4.8）：加色、不写深度，压在火光之上
+	r.drawHalo(pass, p)
 	// 烟柱（透明不写深度，逐串浓淡）：火光之上、虚影之下
 	for _, smoke := range p.smokeDraws {
 		pass.SetPipeline(r.smokePipeline)

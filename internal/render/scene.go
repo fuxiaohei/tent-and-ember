@@ -112,6 +112,10 @@ type Scene struct {
 	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
 	hover                *sim.TileCoord            // 4.7 悬停格（放置模式的虚影 / 覆盖圈跟着它）
 	outlineDirty         bool                      // 4.7 描边 / 覆盖轮廓重建（选中 / 悬停 / 缩放变）
+	haloSpots            []haloSpot                // 4.8 火根（光晕贴片摆这里）
+	shakeT               float64                   // 4.8 悬停抖动：负数 = 没在抖
+	shakeKey             string                    // 抖的是哪一格（停在原格不重复）
+	pop                  *popRun                   // 4.8 完工弹一下（0.25s 单画缩放后并进合批）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
@@ -152,7 +156,7 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true, shakeT: -1}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
 	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
@@ -435,6 +439,29 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	s.applyTime() // 昼夜色调（P4.6）：时刻变了才重算
 	s.syncWeather()
 	s.writeConfettiFrame()
+	// 完工弹一下（P4.8）：缩放矩阵逐帧写，播完站点并进合批
+	if s.pop != nil {
+		if geo, err := s.buildings.stage(s.pop.building, "finished"); err == nil && geo.body != nil {
+			s.renderer.ensureGhost(s.dev, s.pop.building, geo.body.pos, geo.body.colors)
+		}
+	}
+	s.updatePop(0) // 矩阵只按当下 t 摆（计时归 Advance）
+	// 火堆光晕（P4.8）：面朝相机的方片每帧展开，透明度跟夜色
+	if len(s.haloSpots) > 0 {
+		view := s.rig.view()
+		dir := orbitDirection(view.Elevation, view.Azimuth)
+		rightX, rightY, rightZ := dir[2], 0.0, -dir[0]
+		length := math.Sqrt(rightX*rightX + rightY*rightY + rightZ*rightZ)
+		if length > 1e-6 {
+			rightX, rightY, rightZ = rightX/length, rightY/length, rightZ/length
+		}
+		upX := dir[1]*rightZ - dir[2]*rightY
+		upY := dir[2]*rightX - dir[0]*rightZ
+		upZ := dir[0]*rightY - dir[1]*rightX
+		s.renderer.writeHalo(s.dev,
+			writeHaloVertices(s.haloSpots, rightX, rightY, rightZ, upX, upY, upZ),
+			fireHaloOpacity(s.nightness, 1))
+	}
 	err := s.renderer.draw(frame, s.camera(), animState{
 		time:        s.sceneTime,
 		seasonBlend: s.fade.blend,
@@ -495,14 +522,31 @@ func (s *Scene) rebuildProps() {
 	}
 	// —— 建筑节（P4.4）：三态 + 火光 + 烟柱；连带院树 / 院路要重铺 ——
 	if s.sitesDirty && s.buildings != nil {
-		bodyBatch, yardTrees, err := s.buildings.buildSiteBatch(sites)
+		popSites := sites
+		if s.pop != nil {
+			// 弹跳里的站点不进合批（0.25s 单画缩放，播完再并进来，TS effects.pop 同款）
+			popSites = make([]game.SiteOnIsland, 0, len(sites))
+			for _, site := range sites {
+				if site.Coord == s.pop.coord && site.Stage == "finished" {
+					continue
+				}
+				popSites = append(popSites, site)
+			}
+		}
+		bodyBatch, yardTrees, haloSpots, err := s.buildings.buildSiteBatch(popSites)
 		if err != nil {
 			log.Printf("tiny-town/render: 建筑批次构建失败：%v", err)
 		} else {
 			// 商队营地（P4.6）：帐篷 + 火堆并进同一套火光 / 本体通道（位置烘进顶点）
 			if s.caravanRun != nil && s.caravanRun.shape == "camp" && s.villagerAssets != nil {
 				appendCaravanCamp(bodyBatch, s.caravanRun.x, s.caravanRun.z, s.villagerAssets.campSite)
+				haloSpots = append(haloSpots, haloSpot{
+					x: s.caravanRun.x + s.villagerAssets.campSite.flameAt[0],
+					y: s.villagerAssets.campSite.flameAt[1] + haloLift,
+					z: s.caravanRun.z + s.villagerAssets.campSite.flameAt[2],
+				})
 			}
+			s.haloSpots = haloSpots
 			geo.bodyPos = bodyBatch.bodyPos
 			geo.bodyColors = bodyBatch.bodyColors
 			geo.bodyFlex = bodyBatch.bodyFlex
@@ -681,6 +725,8 @@ func (s *Scene) updateGhost() {
 	center := sim.TileCenter(tile.Col, tile.Row)
 	yaw := sim.FacingYaw(sim.FacingAt(*tile, mode.Building))
 	cos, sin := math.Cos(yaw), math.Sin(yaw)
+	// 悬停抖动（P4.8）：不能落的格子上甩 0.2s，幅度线性衰减
+	shakeX, _ := shakeOffset(s.shakeT)
 	// 列主序 mat4：绕 y 转 yaw + 平移到格心（摆位只换 uniform，几何不动）。
 	// y 抬 4mm：虚影与地面同深度会 z-fight 闪烁（实机「一直在动」的观感来源），
 	// 抬一点看不见但稳（TS 侧无此问题：深度缓冲路径不同）。
@@ -688,7 +734,7 @@ func (s *Scene) updateGhost() {
 		float32(cos), 0, float32(sin), 0,
 		0, 1, 0, 0,
 		float32(-sin), 0, float32(cos), 0,
-		float32(center.X), 0.004, float32(center.Z), 1,
+		float32(center.X + shakeX), 0.004, float32(center.Z), 1,
 	}
 	tint := hexLinear(ghostBlockedColor)
 	if mode.CanPlace == nil || mode.CanPlace(*tile) {
@@ -772,6 +818,15 @@ func (s *Scene) SetHover(coord *sim.TileCoord) {
 	}
 	s.hover = coord
 	s.outlineDirty = true
+	// 悬停到不能落的格子抖一小下：换格才抖，停在原格不重复（TS SHAKE_*）
+	key := ""
+	if s.buildMode != nil && coord != nil && s.buildMode.CanPlace != nil && !s.buildMode.CanPlace(*coord) {
+		key = sim.TileKey(*coord)
+	}
+	if key != "" && key != s.shakeKey {
+		s.shakeT = 0
+	}
+	s.shakeKey = key
 }
 
 // TileAtScreenPoint 屏幕点 → 地块（P4.7，TS tileAtPointer）：
@@ -892,6 +947,7 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 				center := sim.TileCenter(site.Coord.Col, site.Coord.Row)
 				if site.Stage == "finished" {
 					s.confetti.burst(center.X, 1.2, center.Z, true)
+					s.startPop(site.Coord, site.Building) // P4.8 完工弹一下
 				} else if site.Stage == "construction" {
 					s.confetti.burst(center.X, 0.2, center.Z, false)
 				}
@@ -1170,6 +1226,17 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if s.confetti != nil && s.confetti.advance(realSeconds) {
 		// 粒子还在播：方片每帧重写（现实秒，暂停也播完）
 	}
+	// 悬停抖动计时（现实秒，暂停不放完也无妨——0.2s 的事）；完工弹一下同轴
+	if s.shakeT >= 0 {
+		s.shakeT += realSeconds
+		if s.shakeT >= shakeSeconds {
+			s.shakeT = -1
+		}
+		s.updateGhost()
+	}
+	if s.pop != nil {
+		s.updatePop(realSeconds)
+	}
 }
 
 // AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。
@@ -1331,4 +1398,39 @@ func (s *Scene) ClickAt(px, py float64) {
 // HoverAt 悬停派发（P4.7）：虚影 / 覆盖圈跟悬停格；出图收起。
 func (s *Scene) HoverAt(px, py float64) {
 	s.SetHover(s.TileAtScreenPoint(px, py))
+}
+
+// startPop 完工弹一下（P4.8）：0.25s 内站点单画缩放，播完并进合批（TS effects.pop）。
+func (s *Scene) startPop(coord sim.TileCoord, building string) {
+	yaw := sim.FacingYaw(sim.FacingAt(coord, building))
+	s.pop = &popRun{coord: coord, building: building, yaw: yaw}
+}
+
+// updatePop 弹跳的逐帧矩阵：T(格心)·Ry(朝向)·S(0.85→1)；播完收回、置脏让站点并进合批。
+func (s *Scene) updatePop(realSeconds float64) {
+	if s.pop == nil {
+		s.renderer.popVisible = false
+		return
+	}
+	p := s.pop
+	if realSeconds > 0 {
+		p.t += realSeconds
+		if p.t >= popSeconds {
+			s.pop = nil
+			s.renderer.popVisible = false
+			s.sitesDirty = true // 播完并进合批（TS pop 的 onDone → mergeSite）
+			return
+		}
+	}
+	center := sim.TileCenter(p.coord.Col, p.coord.Row)
+	k := p.scale()
+	cos, sin := math.Cos(p.yaw)*k, math.Sin(p.yaw)*k
+	s.renderer.popBuilding = p.building
+	s.renderer.popModel = [16]float32{
+		float32(cos), 0, float32(sin), 0,
+		0, float32(k), 0, 0,
+		float32(-sin), 0, float32(cos), 0,
+		float32(center.X), 0, float32(center.Z), 1,
+	}
+	s.renderer.popVisible = true
 }

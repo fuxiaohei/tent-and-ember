@@ -6,6 +6,7 @@ package render
 
 import (
 	"fmt"
+	"log"
 
 	"tiny-town-go/internal/sim"
 
@@ -315,4 +316,87 @@ func (r *sceneRenderer) drawConfetti(pass *gpu.RenderPass, p *propsBuffers) {
 	pass.SetVertexBuffer(0, p.confettiPos, 0)
 	pass.SetVertexBuffer(1, p.confettiColors, 0)
 	r.drawCounted(pass, p.confettiVCount, 0)
+}
+
+// writeHalo 每帧落火堆光晕（P4.8）：纹理 / uniform 懒建一次，方片按帧展开。
+func (r *sceneRenderer) writeHalo(dev *gpu.Device, verts []float32, opacity float64) {
+	if r.props == nil {
+		return
+	}
+	p := r.props
+	if p.haloTex == nil {
+		tex, err := dev.CreateTexture(r.cx, gpu.TextureDesc{
+			Label:    "tiny-town.render.halo.tex",
+			Width:    haloTextureSize,
+			Height:   haloTextureSize,
+			Format:   gpu.FormatRGBA8UnormSRGB,
+			Usage:    gpu.TextureSampled | gpu.TextureCopyDst,
+			Retained: true,
+		})
+		if err != nil {
+			log.Printf("tiny-town/render: 光晕贴图失败：%v", err)
+			return
+		}
+		p.haloTex = tex
+		dev.WriteTexture(tex, gpu.TextureCopy{}, haloTexture(), gpu.DataLayout{BytesPerRow: haloTextureSize * 4})
+		samp, err := dev.CreateSampler(r.cx, gpu.SamplerDesc{Label: "tiny-town.render.halo.samp"})
+		if err != nil {
+			return
+		}
+		p.haloSamp = samp
+		uniform, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.halo.u", Size: 16,
+			Usage: gpu.UsageUniform | gpu.UsageCopyDst, Data: make([]byte, 16), Retained: true,
+		})
+		if err != nil {
+			return
+		}
+		p.haloU = uniform
+		group, err := dev.CreateBindGroupDesc(r.cx, gpu.BindGroupDesc{
+			Label:  "tiny-town.render.halo.group",
+			Layout: r.haloBindLayout,
+			Entries: []gpu.BindGroupEntry{
+				{Binding: 0, Buffer: p.haloU, Size: 16},
+				{Binding: 1, Texture: p.haloTex},
+				{Binding: 2, Sampler: p.haloSamp},
+			},
+		})
+		if err != nil {
+			return
+		}
+		p.haloGroup = group
+	}
+	if p.haloAttr == nil && len(verts) > 0 {
+		buf, err := dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: "tiny-town.render.halo.attr", Size: uint64(haloMaxVerts * 24),
+			Usage: gpu.UsageVertex | gpu.UsageCopyDst, Retained: true,
+		})
+		if err != nil {
+			return
+		}
+		p.haloAttr = buf
+	}
+	if len(verts) == 0 || p.haloAttr == nil {
+		p.haloVCount = 0
+		return
+	}
+	dev.WriteBuffer(p.haloAttr, 0, packFloats(verts))
+	p.haloVCount = uint32(len(verts) / 6)
+	var data [16]byte
+	putFloat32At(data[:], 0, float32(opacity))
+	dev.WriteBuffer(p.haloU, 0, data[:])
+}
+
+// haloMaxVerts 光晕缓冲上限：每处火根两片 × 6 顶点（站点 + 营火，量级几十）。
+const haloMaxVerts = 128 * 2 * 6
+
+// drawHalo 光晕 draw（加色、不写深度、压在火光之上）。
+func (r *sceneRenderer) drawHalo(pass *gpu.RenderPass, p *propsBuffers) {
+	if p.haloVCount == 0 || p.haloGroup == nil {
+		return
+	}
+	pass.SetPipeline(r.haloPipeline)
+	pass.SetBindGroup(2, p.haloGroup)
+	pass.SetVertexBuffer(0, p.haloAttr, 0)
+	r.drawCounted(pass, p.haloVCount, 0)
 }
