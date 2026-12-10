@@ -15,7 +15,6 @@ import (
 	"math"
 	"runtime/debug"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -120,7 +119,7 @@ type Scene struct {
 	pop                  *popRun                   // 4.8 完工弹一下（0.25s 单画缩放后并进合批）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
-	statCPUNano          int64 // getrusage 累计 CPU 时间（算进程 CPU 百分比用）
+	statCPUNano          int64 // procCPUNano 累计 CPU 时间（算进程 CPU 百分比用；Windows 无来源恒 0）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -312,23 +311,23 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		if s.frames < 6 {
 			log.Printf("tiny-town/render: 第 %d 帧耗时 %v", s.frames, time.Since(frameStart))
 		}
-		// 每秒一行帧统计（fps / draw call / 三角形）：CPU 高时看这里定性
 		// 每秒一行帧统计（fps / CPU / draw call / 三角形）：CPU 高时看这里定性。
 		// CPU% = 进程自身累计（用户+系统）CPU 时间差 ÷ 墙钟；多线程可超 100%。
+		// Windows 无 getrusage，跳过该计算、cpu 栏打 n/a（cputime_other.go）。
 		s.statFrames++
 		if now := time.Now(); now.Sub(s.statSince) >= time.Second {
 			draws, tris := 0, uint64(0)
 			if s.renderer != nil {
 				draws, tris = s.renderer.frameDraws, s.renderer.frameTris
 			}
-			var ru syscall.Rusage
-			_ = syscall.Getrusage(syscall.RUSAGE_SELF, &ru)
-			cpuNano := int64(ru.Utime.Sec)*1e9 + int64(ru.Utime.Usec)*1e3 +
-				int64(ru.Stime.Sec)*1e9 + int64(ru.Stime.Usec)*1e3
 			wall := now.Sub(s.statSince).Nanoseconds()
-			cpuPct := float64(cpuNano-s.statCPUNano) / float64(wall) * 100
-			log.Printf("tiny-town/render: fps=%.1f cpu=%.0f%% draw=%d tris=%d",
-				float64(s.statFrames)*1e9/float64(wall), cpuPct, draws, tris)
+			cpuStr := "n/a"
+			if cpuNano, ok := procCPUNano(); ok {
+				cpuStr = fmt.Sprintf("%.0f%%", float64(cpuNano-s.statCPUNano)/float64(wall)*100)
+				s.statCPUNano = cpuNano
+			}
+			log.Printf("tiny-town/render: fps=%.1f cpu=%s draw=%d tris=%d",
+				float64(s.statFrames)*1e9/float64(wall), cpuStr, draws, tris)
 			// 村民状态一览（每秒一行）：谁在哪、什么模式、摆什么姿、露没露面
 			if len(s.walkers) > 0 {
 				line := ""
@@ -342,7 +341,7 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 				}
 				log.Printf("tiny-town/render: 村民状态:%s", line)
 			}
-			s.statSince, s.statFrames, s.statCPUNano = now, 0, cpuNano
+			s.statSince, s.statFrames = now, 0
 		}
 	}()
 	if s.renderer != nil && !s.renderer.animBuf.Valid() {
