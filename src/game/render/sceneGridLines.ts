@@ -53,6 +53,8 @@ export function createGridLines({ scene, segments, reveal }: GridLinesDeps) {
       new Float32BufferAttribute(positions, 3),
     )
     const object = new LineSegments(geometry, material)
+    // 夹在地面（-2）与树 / 石头（0）之间：线永远垫在家当下面
+    object.renderOrder = -1
     scene.add(object)
     return object
   }

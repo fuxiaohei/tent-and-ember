@@ -25,10 +25,13 @@ export interface SceneReveal {
   alpha(): RevealAlpha
   /** 给一份世界坐标几何补显形序（逐顶点按建它时的 `orderOf`） */
   attach(geometry: BufferGeometry): void
+  /** 换一份显形序（解锁下一块时焦点变了）：下一次 `attach` 起生效 */
+  setOrderOf(orderOf: (x: number, z: number) => number): void
 }
 
-export function createSceneReveal(orderOf: (x: number, z: number) => number): SceneReveal {
+export function createSceneReveal(initial: (x: number, z: number) => number): SceneReveal {
   const progress = uniform(-REVEAL_FADE)
+  let orderOf = initial
   return {
     progress,
     alpha: () => {
@@ -43,6 +46,9 @@ export function createSceneReveal(orderOf: (x: number, z: number) => number): Sc
         orders[index] = orderOf(position.getX(index), position.getZ(index))
       }
       geometry.setAttribute(REVEAL_ORDER, new Float32BufferAttribute(orders, 1))
+    },
+    setOrderOf(next) {
+      orderOf = next
     },
   }
 }

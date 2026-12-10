@@ -1,8 +1,8 @@
 /**
  * map 展示页：只挂地图 + minimap + debug 工具栏，外加一排预览开关
- * （seed / 地形 / 顺逆时针 / 解锁第二块 / 补丁）。不进游戏世界、不读写存档。
+ * （seed / 地形 / 顺逆时针 / 逐块解锁 / 补丁）。不进游戏世界、不读写存档。
  *
- * 解锁第二块是个小动画：镜头飞到新地中心，图一次铺满、新格从边缘往里
+ * 每解锁一块都是个小动画：镜头飞到新块中心，图一次铺满、新格从边缘往里
  * **淡入显形**（只调透明度，边缘线 / 树影都跟着自己那格的 alpha 走）。
  */
 import { createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
@@ -19,12 +19,16 @@ import { buildPreviewMap } from '@src/pages/map/previewMap'
 const DEFAULT_SEED = 20261113
 /** 显形动画时长：前快后慢（见 `tick` 里的缓动） */
 const REVEAL_MS = 6000
+/** 2×2 共四块 */
+const PARCEL_COUNT = 4
+const CN = ['一', '二', '三', '四'] as const
 
 export const MapView: Component = () => {
   const [seed, setSeed] = createSignal(DEFAULT_SEED)
   const [terrain, setTerrain] = createSignal<TerrainKind>('standard')
   const [direction, setDirection] = createSignal<'cw' | 'ccw'>('cw')
-  const [unlocked, setUnlocked] = createSignal(false)
+  /** 已解锁块数 1–4 */
+  const [unlocked, setUnlocked] = createSignal(1)
   const [patch, setPatch] = createSignal(true)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
@@ -34,7 +38,7 @@ export const MapView: Component = () => {
     seed: seed(),
     terrain: terrain(),
     direction: direction(),
-    unlocked: unlocked(),
+    unlockedCount: unlocked(),
     patch: patch(),
   })
   const map = createMemo(() => buildPreviewMap(state()))
@@ -48,7 +52,7 @@ export const MapView: Component = () => {
   const weatherNow = (): Weather =>
     weather() === 'auto' ? DEFAULT_WEATHER : (weather() as Weather)
 
-  /** 整副重挂（seed / 地形 / 方向变了、或收起解锁）：幕后建好再一帧换掉，不闪白 */
+  /** 整副重挂（seed / 地形 / 方向变了、或收起一块）：幕后建好再一帧换掉，不闪白 */
   const rebuild = (): void => {
     revealStart = 0
     const data = map()
@@ -77,27 +81,27 @@ export const MapView: Component = () => {
     })
   }
 
-  /** 解锁动画：镜头飞新地中心，图一次铺满，只把新格的透明度扫上去 */
-  const growUnlock = async (): Promise<void> => {
+  /** 解锁动画：先亮土路边界做展示，镜头飞新块中心，地形再从接缝往里长 */
+  const growUnlock = (): void => {
     const here = scene
     if (here === null) {
       rebuild()
       return
     }
     const full = map() // 一口气算好，动画只调透明度
+    here.setRevealOf(full.revealOf) // 焦点换了块：显形序跟到新块，重建几何时按它烘焙
     here.flyToTile(full.center)
     here.setMap(full.shape, full.tiles)
     here.setProps(full.props)
+    here.setRoads(full.border) // 边界先亮，地形后长
     here.setReveal(0)
     revealStart = performance.now()
-    await new Promise((resolve) => setTimeout(resolve, REVEAL_MS + 80))
-    if (scene !== here) return
-    here.setRoads(full.border)
   }
 
   /** 原地换图（补丁开关）：镜头不动 */
   const syncInPlace = (): void => {
     const data = map()
+    scene?.setRevealOf(data.revealOf)
     scene?.setMap(data.shape, data.tiles)
     scene?.setProps(data.props)
     scene?.setRoads(data.border)
@@ -142,15 +146,21 @@ export const MapView: Component = () => {
     setDirection(direction() === 'cw' ? 'ccw' : 'cw')
     rebuild()
   }
-  const toggleUnlock = (): void => {
-    const next = !unlocked()
-    setUnlocked(next)
-    if (next) void growUnlock()
-    else rebuild()
+  /** 解锁下一块：放小动画 */
+  const advance = (): void => {
+    if (unlocked() >= PARCEL_COUNT) return
+    setUnlocked(unlocked() + 1)
+    growUnlock()
+  }
+  /** 收起一块（退回上一档）：直接重建，不放动画 */
+  const stepBack = (): void => {
+    if (unlocked() <= 1) return
+    setUnlocked(unlocked() - 1)
+    rebuild()
   }
   const togglePatch = (): void => {
     setPatch(!patch())
-    if (scene !== null && unlocked()) syncInPlace()
+    if (scene !== null && unlocked() > 1) syncInPlace()
     else if (scene !== null) scene.setRoads(map().border)
     else rebuild()
   }
@@ -182,8 +192,15 @@ export const MapView: Component = () => {
         <button type="button" onClick={toggleDirection}>
           {direction() === 'cw' ? '顺时针' : '逆时针'}
         </button>
-        <button type="button" aria-pressed={unlocked()} onClick={toggleUnlock}>
-          {unlocked() ? '已解锁第二块' : '解锁第二块'}
+        <button
+          type="button"
+          disabled={unlocked() >= PARCEL_COUNT}
+          onClick={advance}
+        >
+          {unlocked() >= PARCEL_COUNT ? '四块已全解锁' : `解锁第${CN[unlocked()]!}块`}
+        </button>
+        <button type="button" disabled={unlocked() <= 1} onClick={stepBack}>
+          收起一块
         </button>
         <button type="button" aria-pressed={patch()} onClick={togglePatch}>
           {patch() ? '补丁开' : '补丁关'}

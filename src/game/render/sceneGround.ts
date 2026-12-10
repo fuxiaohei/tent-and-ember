@@ -97,8 +97,8 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     deps.reveal.attach(fillGeometry)
   }
   const fillMesh = new Mesh(fillGeometry, fillMaterial)
-  // 透明队列里地面先画、石头树影后画：同深度的排序并列时别让地面盖住家当
-  fillMesh.renderOrder = -1
+  // 透明队列分层：地面最底、网格线其次、家当最后 —— 并列排序时别让地面盖住线和家当
+  fillMesh.renderOrder = -2
   scene.add(fillMesh)
 
   // 湖面：一张几何带波光 / 翻色参数；没有水格就不建

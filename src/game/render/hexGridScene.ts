@@ -176,6 +176,8 @@ export interface HexGridScene {
   setMap(grid: MapShape, tiles: TileMap): void
   /** 逐格显形的进度：0 = 新格全透明，1 = 全显；只在给了 `revealOf` 时有效 */
   setReveal(t: number): void
+  /** 换一份显形序（解锁下一块时焦点变了）；换完 `setMap` 重建几何时按新序烘焙 */
+  setRevealOf(revealOf: (x: number, z: number) => number): void
   /** 进出放置模式：虚影跟着悬停格画 */
   setBuildMode(mode: BuildMode | null): void
   /** 某一格在页面上的屏幕位置（提示气泡用） */
@@ -694,6 +696,9 @@ export async function createHexGridScene(
       if (reveal === undefined) return
       reveal.progress.value = t
       render()
+    },
+    setRevealOf(revealOf: (x: number, z: number) => number): void {
+      reveal?.setOrderOf(revealOf)
     },
     setBuildMode(mode: BuildMode | null): void {
       applyBuildMode(mode)
