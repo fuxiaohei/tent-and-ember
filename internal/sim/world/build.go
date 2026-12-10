@@ -42,7 +42,7 @@ var AdvanceTime = ecs.NewSystem("Game/AdvanceTime",
 		}
 		seconds := sim.AdvanceGameSeconds(current.Seconds, realSeconds, speed)
 		if seconds != current.Seconds || speed != current.Speed {
-			time.Set(&sim.WorldTime{Seconds: seconds, Speed: speed})
+			time.Set(&sim.WorldTime{Seconds: seconds, Speed: speed, LastAt: current.Seconds})
 		}
 		return nil
 	})

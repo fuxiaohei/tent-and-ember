@@ -106,4 +106,6 @@ type TechState struct {
 type WorldTime struct {
 	Seconds float64   `json:"seconds"`
 	Speed   GameSpeed `json:"speed"`
+	// LastAt 是上一拍的秒数（判「这一拍跨过了什么」用；TS WorldTime.lastAt，v0.4.0）。
+	LastAt float64 `json:"-"`
 }

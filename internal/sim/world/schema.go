@@ -29,6 +29,8 @@ var (
 	Tech        = ecs.NewResource[*sim.TechState]("Game/Tech") // nil = 什么都没买
 	Experience  = ecs.NewResource[*sim.ExperienceRuntime]("Game/Experience")
 	MoodQueue   = ecs.NewResource[*[]MoodBeat]("Game/MoodQueue") // 不入档，结算完就清（v0.4.0）
+	Chronicle   = ecs.NewResource[*ChronicleState]("Game/Chronicle")
+	Arrivals    = ecs.NewResource[*ArrivalsState]("Game/Arrivals") // nil = 门口没人
 	HostInput   = ecs.NewService[*HostInputState]("Game/HostInput")
 )
 
@@ -62,6 +64,8 @@ type HostInputState struct {
 	UpgradeLumberCamp *sim.TileCoord
 	// PlantationCrop 是这一帧要把哪座种植园改成种什么；消费后清空。
 	PlantationCrop *PlantationCropRequest
+	// Guests 是门外客人的答复："accept"/"reject"；nil=没点（TS input.guests）。
+	Guests *string
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。
@@ -75,4 +79,46 @@ type MoodMiss struct {
 type MoodBeat struct {
 	At     float64    `json:"at"`
 	Misses []MoodMiss `json:"misses"`
+}
+
+// MilestoneEntry 是镇志里的一条：哪张里程碑、什么时候达成。
+type MilestoneEntry struct {
+	ID string  `json:"id"`
+	At float64 `json:"at"`
+}
+
+// ChronicleEvent 是大事记一条：离乡 / 迁入（节庆 / 请愿 / 订单后片往里加类型）。
+type ChronicleEvent struct {
+	Type string  `json:"type"` // "departure" / "arrival"
+	At   float64 `json:"at"`
+	Name string  `json:"name"`
+}
+
+// ChronicleState 是镇志：已达成的里程碑与几件会数的事（TS world/schema.ChronicleState）。
+type ChronicleState struct {
+	Milestones []MilestoneEntry `json:"milestones"`
+	Deliveries int              `json:"deliveries"`
+	Trades     int              `json:"trades"`
+	TradeValue float64          `json:"tradeValue"`
+	IncidentAt *float64         `json:"incidentAt"`
+	Festivals  int              `json:"festivals"`
+	Petitions  int              `json:"petitions"`
+	Orders     int              `json:"orders"`
+	FoundedAt  *float64         `json:"foundedAt"`
+	Events     []ChronicleEvent `json:"events"`
+	Departures int              `json:"departures"`
+}
+
+// ArrivalPerson 是门外客人一个：名字与外貌种子（id / 住址在收下那刻才定）。
+type ArrivalPerson struct {
+	Name string `json:"name"`
+	Seed uint32 `json:"seed"`
+}
+
+// ArrivalsState 是这一波在等答复的客人：入口点 → 中心一路走进来，等 GuestWaitGameSeconds。
+type ArrivalsState struct {
+	DepartAt float64         `json:"departAt"` // 从入口点出发的时刻（波次 08:00 那拍）
+	ArriveAt float64         `json:"arriveAt"` // 走到中心的时刻
+	Route    []sim.TileCoord `json:"route"`    // 入口点 → 中心的路线（含两端）
+	People   []ArrivalPerson `json:"people"`
 }

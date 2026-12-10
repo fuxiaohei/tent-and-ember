@@ -448,3 +448,20 @@ func FishingSpot(coord TileCoord, away HexPoint) (pos HexPoint, yaw float64) {
 		},
 		math.Atan2(ux, uz)
 }
+
+// VillagerGuest 是门外客人一个：名字与外貌种子（id / 住址在收下那刻才定）。
+type VillagerGuest struct {
+	Name string
+	Seed uint32
+}
+
+// GuestOf 门外客人：按「地图种子 + 预分 id」给名字与外貌种子（住址还没定，种子挂旗标格）。
+// id 不消耗——被请回的人下一波同 id 同人（TS guestOf）。
+func GuestOf(at TileCoord, mapSeed uint32, startID, count int) []VillagerGuest {
+	villagers := VillagersAt(at, mapSeed, startID, count)
+	guests := make([]VillagerGuest, 0, len(villagers))
+	for _, v := range villagers {
+		guests = append(guests, VillagerGuest{Name: v.Name, Seed: v.Seed})
+	}
+	return guests
+}

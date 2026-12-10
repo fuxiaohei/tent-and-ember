@@ -626,7 +626,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Tiles, tiles),
 			ecs.EntryOf(Props, &props),
 			ecs.EntryOf(Fish, fish),
-			ecs.EntryOf(Time, &sim.WorldTime{Seconds: startSeconds, Speed: sim.DefaultSpeed}),
+			ecs.EntryOf(Time, &sim.WorldTime{Seconds: startSeconds, Speed: sim.DefaultSpeed, LastAt: startSeconds}),
 			ecs.EntryOf(Sites, &restoredSites),
 			ecs.EntryOf(CaravanPost, restoredPost),
 			// 当次行程是后加的：旧档没带就让 Game/UpdateCaravan 按时刻重建。
@@ -647,6 +647,9 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Experience, experience),
 			// 心情节拍队列不入档：开局恒空，消费系统入队、SettleMood 结算完就清（v0.4.0）
 			ecs.EntryOf(MoodQueue, &[]MoodBeat{}),
+			// 镇志 / 门外客人（v0.4.0）：⑩ 换代前恒空 / 没人（旧档无键按空读）
+			ecs.EntryOf(Chronicle, &ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}),
+			ecs.EntryOf(Arrivals, (*ArrivalsState)(nil)),
 		},
 		Services: []ecs.Entry{
 			ecs.EntryOf(HostInput, input),
