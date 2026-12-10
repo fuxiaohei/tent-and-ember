@@ -76,3 +76,13 @@ func FuelRateOf(omen Omen) float64 {
 	}
 	return 1
 }
+
+// ActiveOmenOf 当前季生效的年景：不属当季 ok=false（TS production/omen 的 activeOmenOf）。
+func ActiveOmenOf(seed uint32, seconds float64) (Omen, bool) {
+	cal := CalendarAt(seconds)
+	omen := OmenOf(seed, cal.Year)
+	if OmenSeasonOf(omen) == cal.Season {
+		return omen, true
+	}
+	return "", false
+}

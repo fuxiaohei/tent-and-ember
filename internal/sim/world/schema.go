@@ -31,6 +31,8 @@ var (
 	MoodQueue   = ecs.NewResource[*[]MoodBeat]("Game/MoodQueue") // 不入档，结算完就清（v0.4.0）
 	Chronicle   = ecs.NewResource[*ChronicleState]("Game/Chronicle")
 	Arrivals    = ecs.NewResource[*ArrivalsState]("Game/Arrivals") // nil = 门口没人
+	Festival    = ecs.NewResource[*FestivalState]("Game/Festival")
+	Petitions   = ecs.NewResource[*PetitionState]("Game/Petition")
 	HostInput   = ecs.NewService[*HostInputState]("Game/HostInput")
 )
 
@@ -66,6 +68,8 @@ type HostInputState struct {
 	PlantationCrop *PlantationCropRequest
 	// Guests 是门外客人的答复："accept"/"reject"；nil=没点（TS input.guests）。
 	Guests *string
+	// ConfirmFestival 是 Town 面板的「确认办节」；nil=没点（TS input.confirmFestival）。
+	ConfirmFestival *bool
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。
@@ -121,4 +125,25 @@ type ArrivalsState struct {
 	ArriveAt float64         `json:"arriveAt"` // 走到中心的时刻
 	Route    []sim.TileCoord `json:"route"`    // 入口点 → 中心的路线（含两端）
 	People   []ArrivalPerson `json:"people"`
+}
+
+// FestivalState 是节庆：确认过的那一场、最近一场的时刻与结果；入档。
+type FestivalState struct {
+	// ConfirmedFor 是确认过的那场的开席游戏秒；和当年那场对不上就当没确认（跨年自动作废）。
+	ConfirmedFor   *float64 `json:"confirmedFor"`
+	LastFestivalAt *float64 `json:"lastFestivalAt"`
+	LastResult     string   `json:"lastResult"` // "" / "grand" / "missed"
+}
+
+// PetitionLast 是最近了结的那条愿望与结果。
+type PetitionLast struct {
+	Petition sim.Petition `json:"petition"`
+	Result   string       `json:"result"` // "done" / "fall"
+}
+
+// PetitionState 是请愿：当前这条愿望、下一条的提出时刻、最近了结的一条；入档。
+type PetitionState struct {
+	Current *sim.Petition `json:"current"` // nil = 没有愿望
+	NextAt  *float64      `json:"nextAt"`  // nil = 还没定节点（营地没建成）
+	Last    *PetitionLast `json:"last"`    // nil = 还没有了结过
 }

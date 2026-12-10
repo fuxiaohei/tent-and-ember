@@ -650,6 +650,8 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			// 镇志 / 门外客人（v0.4.0）：⑩ 换代前恒空 / 没人（旧档无键按空读）
 			ecs.EntryOf(Chronicle, &ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}),
 			ecs.EntryOf(Arrivals, (*ArrivalsState)(nil)),
+			ecs.EntryOf(Festival, &FestivalState{}),
+			ecs.EntryOf(Petitions, &PetitionState{}),
 		},
 		Services: []ecs.Entry{
 			ecs.EntryOf(HostInput, input),
