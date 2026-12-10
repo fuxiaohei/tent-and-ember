@@ -14,7 +14,7 @@ func newSelectionScene(t *testing.T) *Scene {
 	t.Helper()
 	frame := sim.TileFrame{Cols: 8, Rows: 8}
 	shape := sim.ShapeMap(frame, 7)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 7)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})

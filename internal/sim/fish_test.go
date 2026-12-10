@@ -6,7 +6,7 @@ import "testing"
 
 func fishOf(seed uint32) (*TerrainMap, *ordMap[FishStock]) {
 	shape := ShapeMap(GridFrame, seed)
-	terrain := BuildTerrain(GridFrame, shape.Inside, seed)
+	terrain := BuildTerrain(GridFrame, shape.Inside, seed, TerrainProfiles[DefaultTerrain])
 	return terrain, BuildFish(terrain, seed)
 }
 

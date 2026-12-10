@@ -238,6 +238,8 @@ type GameWorldOptions struct {
 	Resources *sim.ResourceStock
 	// Name 是地图名字，进存档用。
 	Name string
+	// Terrain 是地形四档（v0.4.0）：空 = 标准档；存档开局以存档为准（⑩ 进档）。
+	Terrain sim.TerrainKind
 	// Save 是存档开局：给了就按它恢复，种子 / 时间 / 状态都以存档为准。
 	Save *sim.GameSave
 }
@@ -409,6 +411,14 @@ func caravanPostValueOf(post *sim.CaravanPostSpot) *sim.CaravanPostValue {
 	return &sim.CaravanPostValue{Spot: post}
 }
 
+// terrainProfileOf 地形档 → 构成参数：认不出按标准档（TS terrainKindOf 同款归一）。
+func terrainProfileOf(kind sim.TerrainKind) sim.TerrainProfile {
+	if !sim.IsTerrainKind(kind) {
+		kind = sim.DefaultTerrain
+	}
+	return sim.TerrainProfiles[kind]
+}
+
 // CreateGameWorld 创建游戏世界（TS createGameWorld 全量，含旧档兼容逻辑）。
 func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	input := &HostInputState{RealSeconds: 0}
@@ -427,7 +437,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		seed = *options.Seed
 	}
 	grid := sim.ShapeMap(options.Frame, seed)
-	terrain := sim.BuildTerrain(grid.Frame, grid.Inside, grid.Seed)
+	terrain := sim.BuildTerrain(grid.Frame, grid.Inside, grid.Seed, terrainProfileOf(options.Terrain))
 	covers := sim.BuildCovers(terrain, grid.Seed)
 	// 种子生成的格子底表：存档的 cleared 与它对差。
 	baseTiles := sim.BuildTileMap(grid.Frame, terrain, covers)

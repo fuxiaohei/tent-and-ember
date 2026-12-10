@@ -151,7 +151,7 @@ func TestVillagerSmoke(t *testing.T) {
 	t0 := time.Now()
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 	t.Logf("[计时] 地图生成 %v", time.Since(t0))

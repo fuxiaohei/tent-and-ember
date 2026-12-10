@@ -87,7 +87,7 @@ func round4(v float64) float64 { return math.Round(v*1e4) / 1e4 }
 func goldenMapOf(seed uint32) simtest.GoldenMap {
 	frame := GridFrame
 	shape := ShapeMap(frame, seed)
-	terrain := BuildTerrain(frame, shape.Inside, seed)
+	terrain := BuildTerrain(frame, shape.Inside, seed, TerrainProfiles[DefaultTerrain])
 	covers := BuildCovers(terrain, seed)
 	props := BuildMapProps(terrain, seed, covers)
 	fish := BuildFish(terrain, seed)

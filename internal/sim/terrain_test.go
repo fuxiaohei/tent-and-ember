@@ -9,7 +9,7 @@ import (
 
 func terrainOf(seed uint32) (MapShape, *TerrainMap) {
 	shape := ShapeMap(GridFrame, seed)
-	return shape, BuildTerrain(GridFrame, shape.Inside, seed)
+	return shape, BuildTerrain(GridFrame, shape.Inside, seed, TerrainProfiles[DefaultTerrain])
 }
 
 // connectedPieces 按六边形相邻把格子分成连通块（石片、湖片都按它数「片」）。
@@ -94,8 +94,8 @@ func lakeRings(m *TerrainMap) map[TileCoord]int {
 
 func TestTerrainDeterminismAndEdges(t *testing.T) {
 	shape := ShapeMap(GridFrame, 7)
-	first := BuildTerrain(GridFrame, shape.Inside, 7)
-	second := BuildTerrain(GridFrame, shape.Inside, 7)
+	first := BuildTerrain(GridFrame, shape.Inside, 7, TerrainProfiles[DefaultTerrain])
+	second := BuildTerrain(GridFrame, shape.Inside, 7, TerrainProfiles[DefaultTerrain])
 	if len(first.Tiles) != len(second.Tiles) {
 		t.Fatal("同 seed 两次生成应全等")
 	}
@@ -111,7 +111,7 @@ func TestTerrainDeterminismAndEdges(t *testing.T) {
 		tile := first.Tiles[i]
 		reversed.add(LocalKey(GridFrame, tile.Col, tile.Row))
 	}
-	rev := BuildTerrain(GridFrame, reversed, 7)
+	rev := BuildTerrain(GridFrame, reversed, 7, TerrainProfiles[DefaultTerrain])
 	for i := range first.Tiles {
 		if rev.Tiles[i] != first.Tiles[i] {
 			t.Fatalf("倒序输入 tiles[%d] 不同", i)
@@ -119,7 +119,7 @@ func TestTerrainDeterminismAndEdges(t *testing.T) {
 	}
 
 	// 空地块没有地形
-	empty := BuildTerrain(GridFrame, newOrdSet(), 1)
+	empty := BuildTerrain(GridFrame, newOrdSet(), 1, TerrainProfiles[DefaultTerrain])
 	if len(empty.Tiles) != 0 {
 		t.Fatal("空地块应无地形")
 	}
@@ -132,7 +132,7 @@ func TestTerrainDeterminismAndEdges(t *testing.T) {
 		s := newOrdSet()
 		s.add(LocalKey(GridFrame, 10, 12))
 		return s
-	}(), 1)
+	}(), 1, TerrainProfiles[DefaultTerrain])
 	if len(single.Tiles) != 1 || single.Tiles[0].Terrain != TerrainForest {
 		t.Fatalf("单格地块应是密林: %+v", single.Tiles)
 	}

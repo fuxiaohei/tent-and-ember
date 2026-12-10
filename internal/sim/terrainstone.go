@@ -76,12 +76,12 @@ func growStonePatch(frame TileFrame, land *ordSet, terrain *ordMap[Terrain], blo
 }
 
 // CarveStones 在陆地上落 3 片石滩（盖过已有绿地）；返回片心列表。
-func CarveStones(frame TileFrame, tiles []TileCoord, land *ordSet, terrain *ordMap[Terrain], seed uint32) []TileCoord {
-	if len(tiles) < StoneTiles[0] {
+func CarveStones(frame TileFrame, tiles []TileCoord, land *ordSet, terrain *ordMap[Terrain], seed uint32, profile TerrainProfile) []TileCoord {
+	if len(tiles) < profile.StoneTiles[0] {
 		return nil
 	}
 
-	minTiles, maxTiles := StoneTiles[0], StoneTiles[1]
+	minTiles, maxTiles := profile.StoneTiles[0], profile.StoneTiles[1]
 	total := minTiles + int(math.Floor(HashUnit(seed, StoneCountSalt)*float64(maxTiles-minTiles+1)))
 	// 目标格数按片均分，余数给前列
 	base := total / StonePatchCount

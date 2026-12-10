@@ -30,7 +30,7 @@ func newMigHarness(t *testing.T, villagers []sim.Villager, sites []sim.BuildSite
 	tiles := &sim.TileMap{}
 	// 16×16 全平地小图（迁入要走路线）
 	shape := sim.ShapeMap(frame, 7)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 7)
 	tiles = sim.BuildTileMap(frame, terrain, covers)
 

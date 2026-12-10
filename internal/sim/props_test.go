@@ -6,7 +6,7 @@ import "testing"
 
 func propsOf(seed uint32) (*TerrainMap, *ordMap[TreeCover], MapProps) {
 	shape := ShapeMap(GridFrame, seed)
-	terrain := BuildTerrain(GridFrame, shape.Inside, seed)
+	terrain := BuildTerrain(GridFrame, shape.Inside, seed, TerrainProfiles[DefaultTerrain])
 	covers := BuildCovers(terrain, seed)
 	return terrain, covers, BuildMapProps(terrain, seed, covers)
 }

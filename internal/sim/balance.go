@@ -467,3 +467,43 @@ var DailyOutput = map[string]float64{
 	"smoked-fish": 5.7,
 	"coin":        0,
 }
+
+// —— 地形四档（v0.4.0，TS core/balance 的 TerrainKind/TERRAIN_PROFILES）——
+
+// TerrainKind 是地形档 id：进存档与 ?terrain=（TS TerrainKind）。
+type TerrainKind = string
+
+// 四档的摆序（New Game 四选一）。
+var TerrainKinds = []TerrainKind{"standard", "forest", "lake", "stone"}
+
+// DefaultTerrain 是缺省档：旧档没有 / 认不出都按标准读。
+const DefaultTerrain TerrainKind = "standard"
+
+// IsTerrainKind 这个 id 认不认识：存档 / query 校验用。
+func IsTerrainKind(value string) bool {
+	for _, kind := range TerrainKinds {
+		if kind == value {
+			return true
+		}
+	}
+	return false
+}
+
+// TerrainProfile 是一档地形的构成参数：林子 = 每片地块数 + 片数夹紧，
+// 湖 / 石 = 总格数区间。
+type TerrainProfile struct {
+	ForestPerPatch float64 // 平均多少个陆地格长一片林子
+	ForestPatchMin int     // 林片数的下限 / 上限
+	ForestPatchMax int
+	LakeTiles      [2]int // 内湖总格数区间
+	StoneTiles     [2]int // 石滩总格数区间
+}
+
+// TerrainProfiles 是四档地形的构成（TS TERRAIN_PROFILES；标准档就是现状，
+// 多林 / 多湖 / 多石把对应那组 ×1.4 写死）。
+var TerrainProfiles = map[TerrainKind]TerrainProfile{
+	"standard": {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{20, 40}, StoneTiles: [2]int{25, 35}},
+	"forest":   {ForestPerPatch: 64, ForestPatchMin: 7, ForestPatchMax: 22, LakeTiles: [2]int{20, 40}, StoneTiles: [2]int{25, 35}},
+	"lake":     {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{28, 56}, StoneTiles: [2]int{25, 35}},
+	"stone":    {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{20, 40}, StoneTiles: [2]int{35, 49}},
+}

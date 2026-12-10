@@ -6,7 +6,7 @@ import "slices"
 
 // BuildTerrain 构建地形分布：地块格集合（帧内局部键）→ 每格一个地形。
 // 输入顺序不影响结果：内部按局部键排序。
-func BuildTerrain(frame TileFrame, land *ordSet, seed uint32) *TerrainMap {
+func BuildTerrain(frame TileFrame, land *ordSet, seed uint32, profile TerrainProfile) *TerrainMap {
 	keys := land.iter()
 	slices.SortStableFunc(keys, func(a, b int32) int { return int(a - b) })
 	tiles := make([]TileCoord, 0, len(keys))
@@ -21,7 +21,7 @@ func BuildTerrain(frame TileFrame, land *ordSet, seed uint32) *TerrainMap {
 	for _, tile := range tiles {
 		landSet.add(LocalKey(frame, tile.Col, tile.Row))
 	}
-	centers := PlaceCenters(frame, tiles, landSet, seed)
+	centers := PlaceCenters(frame, tiles, landSet, seed, profile)
 	terrain := newOrdMap[Terrain]()
 
 	for _, tile := range tiles {
@@ -46,9 +46,9 @@ func BuildTerrain(frame TileFrame, land *ordSet, seed uint32) *TerrainMap {
 
 	LinkCenters(frame, centers, landSet, terrain, seed)
 	// 内湖盖过绿地：石滩与光晕都要绕开水格
-	CarveLakes(frame, landSet, terrain, seed)
+	CarveLakes(frame, landSet, terrain, seed, profile)
 	// 石滩盖过绿地：光晕和白地补绿都要绕开它
-	CarveStones(frame, tiles, landSet, terrain, seed)
+	CarveStones(frame, tiles, landSet, terrain, seed, profile)
 	ApplyHalo(frame, landSet, terrain, seed)
 
 	output := make([]TerrainTile, 0, len(tiles))

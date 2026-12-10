@@ -16,7 +16,7 @@ func TestFillColorsAndLines(t *testing.T) {
 
 	frame := sim.TileFrame{Cols: 8, Rows: 8}
 	shape := sim.ShapeMap(frame, 7)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 7)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 	terrainOf := func(coord sim.TileCoord) sim.Terrain {
@@ -75,7 +75,7 @@ func TestSceneGroundAssembly(t *testing.T) {
 	golden := loadTerrainGolden(t)
 	frame := sim.TileFrame{Cols: 8, Rows: 8}
 	shape := sim.ShapeMap(frame, 7)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 7)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 

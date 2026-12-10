@@ -214,8 +214,8 @@ func deepChance(ring int) float64 {
 }
 
 // CarveLakes 在陆地上挖 2~3 片内湖，把深浅写进地形。
-func CarveLakes(frame TileFrame, land *ordSet, terrain *ordMap[Terrain], seed uint32) {
-	minTiles, maxTiles := LakeTiles[0], LakeTiles[1]
+func CarveLakes(frame TileFrame, land *ordSet, terrain *ordMap[Terrain], seed uint32, profile TerrainProfile) {
+	minTiles, maxTiles := profile.LakeTiles[0], profile.LakeTiles[1]
 	total := minTiles + int(math.Floor(HashUnit(seed, LakeCountSalt)*float64(maxTiles-minTiles+1)))
 
 	distances := shoreDistances(frame, land)

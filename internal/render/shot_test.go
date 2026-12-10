@@ -36,7 +36,7 @@ func TestGroundStaticCompare(t *testing.T) {
 	// 场景：seed 42 真实地图（与 TS ref 同 seed 同数据链）
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 
@@ -231,7 +231,7 @@ func TestAtmosphereCompare(t *testing.T) {
 	}
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 

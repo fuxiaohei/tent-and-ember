@@ -39,8 +39,8 @@ const (
 var CenterDistanceSteps = []int{CenterDistanceSteps0, CenterDistanceSteps1, CenterDistanceSteps2}
 
 // PlaceCenters 在陆地上选林片中心：优先内部格，随机打散后按最小间距贪心挑。
-func PlaceCenters(frame TileFrame, tiles []TileCoord, land *ordSet, seed uint32) []TileCoord {
-	target := max(ForestPatchMin, min(ForestPatchMax, int(jsRound(float64(len(tiles))/LandPerPatch))))
+func PlaceCenters(frame TileFrame, tiles []TileCoord, land *ordSet, seed uint32, profile TerrainProfile) []TileCoord {
+	target := max(profile.ForestPatchMin, min(profile.ForestPatchMax, int(jsRound(float64(len(tiles))/profile.ForestPerPatch))))
 	interior := filterTiles(tiles, func(t TileCoord) bool {
 		return LandNeighborCount(frame, land, t) >= 4
 	})

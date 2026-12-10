@@ -251,7 +251,7 @@ func TestRoadBatchMatchesGolden(t *testing.T) {
 func TestPropsRenderSmoke(t *testing.T) {
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 	props := sim.BuildMapProps(terrain, 42, covers)
@@ -369,7 +369,7 @@ func loadBuildingsTestUncached(t *testing.T) *buildingAssets {
 func TestBuildingsRenderSmoke(t *testing.T) {
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 
@@ -478,7 +478,7 @@ func writeShot(t *testing.T, path string, img image.Image) {
 func TestPlacementGhostSmoke(t *testing.T) {
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 
@@ -544,7 +544,7 @@ func TestPlacementGhostSmoke(t *testing.T) {
 func TestShowcaseSmoke(t *testing.T) {
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
-	terrain := sim.BuildTerrain(frame, shape.Inside, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
 	covers := sim.BuildCovers(terrain, 42)
 	tiles := sim.BuildTileMap(frame, terrain, covers)
 	props := sim.BuildMapProps(terrain, 42, covers)

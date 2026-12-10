@@ -6,7 +6,7 @@ import "testing"
 
 func tilesMapOf(seed uint32) (MapShape, *TerrainMap, *ordMap[TreeCover], *TileMap) {
 	shape := ShapeMap(GridFrame, seed)
-	terrain := BuildTerrain(GridFrame, shape.Inside, seed)
+	terrain := BuildTerrain(GridFrame, shape.Inside, seed, TerrainProfiles[DefaultTerrain])
 	covers := BuildCovers(terrain, seed)
 	return shape, terrain, covers, BuildTileMap(GridFrame, terrain, covers)
 }
