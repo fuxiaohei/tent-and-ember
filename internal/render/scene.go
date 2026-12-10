@@ -950,10 +950,10 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 				}
 				center := sim.TileCenter(site.Coord.Col, site.Coord.Row)
 				if site.Stage == "finished" {
-					s.confetti.burst(center.X, 1.2, center.Z, true)
+					s.confetti.burst(center.X, 1.2, center.Z, "confetti")
 					s.startPop(site.Coord, site.Building) // P4.8 完工弹一下
 				} else if site.Stage == "construction" {
-					s.confetti.burst(center.X, 0.2, center.Z, false)
+					s.confetti.burst(center.X, 0.2, center.Z, "dust")
 				}
 			}
 		}

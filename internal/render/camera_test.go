@@ -130,6 +130,23 @@ type cameraGolden struct {
 }
 
 // TestCameraRigMatchesTSGolden 按 golden 的脚本重放，逐状态对拍 TS CameraRig。
+// TestCameraRigMoveTo moveTo/targetPoint（TS v0.4.0 新增 API）：目标点直接挪、与拖拽同一条边界。
+func TestCameraRigMoveTo(t *testing.T) {
+	rig := newTestRig()
+	rig.moveTo(3, -2)
+	x, z := rig.targetPoint()
+	if math.Abs(x-3) > 1e-9 || math.Abs(z+2) > 1e-9 {
+		t.Fatalf("targetPoint (%v,%v) ≠ (3,-2)", x, z)
+	}
+	// 越界：逐轴夹回 panLimit（与 pan 同一条边界）
+	rig.moveTo(1e6, -1e6)
+	x, z = rig.targetPoint()
+	dx, dz := x-rig.centerX, z-rig.centerZ
+	if math.Abs(dx) > rig.panLimit+1e-9 || math.Abs(dz) > rig.panLimit+1e-9 {
+		t.Errorf("moveTo 越界未夹住：偏移 (%v,%v) 超 panLimit %v", dx, dz, rig.panLimit)
+	}
+}
+
 func TestCameraRigMatchesTSGolden(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "golden", "render", "camera-anchors.json"))
 	if err != nil {

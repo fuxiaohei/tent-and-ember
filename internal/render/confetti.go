@@ -1,7 +1,9 @@
 package render
 
-// 瞬时效果（P4.6，TS confetti.ts 1:1 的粒子部分）：建成彩花、动工尘土。
+// 瞬时效果（P4.6，TS confetti.ts 1:1 的粒子部分）：建成彩花、动工尘土、节庆烟花。
 // 粒子按撮走：一撮一撮播完即毁、同时最多 6 撮（满了先收最老的）；吃现实秒——暂停也播完。
+// v0.4.0 变化：TS 也把 Points 换成朝镜头面片（WebGPU 点精灵恒 1px）= 与本层现有方案同款，
+// 并新增 firework 档（粒多、外扩大、重力轻）。
 //
 // TS 用 Points（点精灵）；全后端统一三角形列表，这里改「面朝相机的方片」等价：
 // 正交投影下 sizeAttenuation 的点就是定尺寸方片，2 三角一粒。顶点每帧 CPU 重写（一撮几十粒）。
@@ -30,7 +32,34 @@ const (
 	dustOutMax  = 0.9
 	dustGravity = 1.6
 	dustLife    = 0.8
+	// 烟花：粒多、外扩大、重力轻，彩色（TS FIREWORK_*，v0.4.0 新增）
+	fireworkCount   = 90
+	fireworkSize    = 0.12
+	fireworkUpMin   = 1.2
+	fireworkUpMax   = 2.4
+	fireworkOutMin  = 1.6
+	fireworkOutMax  = 3.2
+	fireworkGravity = 0.9
+	fireworkLife    = 1.6
 )
+
+// burstSpec 一撮的参数表（TS v0.4.0 BurstSpec/BURST_SPECS）。
+type burstSpec struct {
+	count          int
+	size           float64
+	upMin, upMax   float64
+	outMin, outMax float64
+	gravity        float64
+	life           float64
+	colorful       bool // 彩花六色随机 vs 固定尘土色
+}
+
+// burstSpecs 三档撮的规格表。
+var burstSpecs = map[string]burstSpec{
+	"confetti": {confettiCount, confettiSize, confettiUpMin, confettiUpMax, confettiOutMin, confettiOutMax, confettiGravity, confettiLife, true},
+	"dust":     {dustCount, dustSize, dustUpMin, dustUpMax, dustOutMin, dustOutMax, dustGravity, dustLife, false},
+	"firework": {fireworkCount, fireworkSize, fireworkUpMin, fireworkUpMax, fireworkOutMin, fireworkOutMax, fireworkGravity, fireworkLife, true},
+}
 
 // confettiColors 彩花六色（TS CONFETTI_COLORS，sRGB）。
 var confettiColors = [6][3]float64{
@@ -84,26 +113,22 @@ func mulberry32Fixed(seed uint32) func() float64 {
 	}
 }
 
-// burst 喷一撮粒子：confetti = 建成彩花（建筑顶抛散），dust = 动工尘土（贴地扬尘）。
-func (c *confettiLayer) burst(x, y, z float64, confetti bool) {
-	count, gravity, life, size := dustCount, dustGravity, dustLife, dustSize
-	upMin, upMax, outMin, outMax := dustUpMin, dustUpMax, dustOutMin, dustOutMax
-	if confetti {
-		count, gravity, life, size = confettiCount, confettiGravity, confettiLife, confettiSize
-		upMin, upMax, outMin, outMax = confettiUpMin, confettiUpMax, confettiOutMin, confettiOutMax
-	}
-	b := &confettiBurst{gravity: gravity, life: life, size: size}
-	for i := 0; i < count; i++ {
+// burst 喷一撮粒子：confetti = 建成彩花（建筑顶抛散），dust = 动工尘土（贴地扬尘），
+// firework = 烟花（粒多外扩重力轻，节庆用；TS v0.4.0 新增档）。
+func (c *confettiLayer) burst(x, y, z float64, kind string) {
+	spec := burstSpecs[kind]
+	b := &confettiBurst{gravity: spec.gravity, life: spec.life, size: spec.size}
+	for i := 0; i < spec.count; i++ {
 		angle := c.rng() * 2 * math.Pi
-		out := outMin + c.rng()*(outMax-outMin)
+		out := spec.outMin + c.rng()*(spec.outMax-spec.outMin)
 		color := dustColor
-		if confetti {
+		if spec.colorful {
 			color = confettiColors[int(c.rng()*float64(len(confettiColors)))%len(confettiColors)]
 		}
 		b.particles = append(b.particles, confettiParticle{
 			x: x, y: y, z: z,
 			vx: math.Cos(angle) * out,
-			vy: upMin + c.rng()*(upMax-upMin),
+			vy: spec.upMin + c.rng()*(spec.upMax-spec.upMin),
 			vz: math.Sin(angle) * out,
 			r:  color[0], g: color[1], b: color[2],
 		})

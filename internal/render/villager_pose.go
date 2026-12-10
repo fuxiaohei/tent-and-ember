@@ -38,6 +38,19 @@ func villagerPoseOf(action string, seconds float64) villagerPose {
 		pose.rot["legL"] = [3]float64{math.Sin(seconds*0.9) * 0.02, 0, 0}
 		pose.rot["legR"] = [3]float64{-math.Sin(seconds*0.9) * 0.02, 0, 0}
 
+	case "cheer":
+		// 双手举过头顶左右挥、跟着节奏踊，头仰着（TS villagerMount 'cheer'，v0.4.0 节庆舞姿）
+		bounce := math.Abs(math.Sin(seconds * 3.2))
+		pose.hipsY = bounce * 0.018
+		pose.rot["armL"] = [3]float64{-2.5 + math.Sin(seconds*3.2)*0.18, 0, 0.42}
+		pose.rot["armR"] = [3]float64{-2.5 - math.Sin(seconds*3.2)*0.18, 0, -0.42}
+		pose.rot["foreArmL"] = [3]float64{-0.35 + math.Sin(seconds*3.2+1)*0.12, 0, 0}
+		pose.rot["foreArmR"] = [3]float64{-0.35 + math.Sin(seconds*3.2+1+math.Pi)*0.12, 0, 0}
+		pose.rot["chest"] = [3]float64{-0.08, 0, 0}
+		pose.rot["head"] = [3]float64{-0.16, math.Sin(seconds*1.2) * 0.16, 0}
+		pose.rot["legL"] = [3]float64{0.03 * bounce, 0, 0}
+		pose.rot["legR"] = [3]float64{-0.03 * bounce, 0, 0}
+
 	case "walk":
 		// 摆到前面的大腿往前送，后摆的那条腿把膝盖折起来
 		stride := math.Sin(seconds * 5.4)

@@ -109,10 +109,27 @@ func (r *cameraRig) pan(dx, dy float64) {
 	r.targetX += -dx*worldPerPixel*float64(right.X) + dy*worldPerPixel*float64(up.X)
 	r.targetY += -dx*worldPerPixel*float64(right.Y) + dy*worldPerPixel*float64(up.Y)
 	r.targetZ += -dx*worldPerPixel*float64(right.Z) + dy*worldPerPixel*float64(up.Z)
+	r.clampTarget()
+	r.apply()
+}
+
+// targetPoint 是目标点的世界坐标（lookAt 点；TS targetPoint，拍照/寻路镜头用）。
+func (r *cameraRig) targetPoint() (x, z float64) {
+	return r.targetX, r.targetZ
+}
+
+// moveTo 目标点直接挪到 (x, z)：与拖拽同一条边界（TS moveTo，v0.4.0 新增）。
+func (r *cameraRig) moveTo(x, z float64) {
+	r.targetX, r.targetY, r.targetZ = x, r.centerY, z
+	r.clampTarget()
+	r.apply()
+}
+
+// clampTarget 目标点夹在网格附近，别把画面拖没（TS clampTarget）。
+func (r *cameraRig) clampTarget() {
 	r.targetX = r.centerX + clamp(r.targetX-r.centerX, -r.panLimit, r.panLimit)
 	r.targetY = r.centerY + clamp(r.targetY-r.centerY, -r.panLimit, r.panLimit)
 	r.targetZ = r.centerZ + clamp(r.targetZ-r.centerZ, -r.panLimit, r.panLimit)
-	r.apply()
 }
 
 // rotate 是拖拽旋转：左右改方位角，上下改俯角（TS rotate）。
