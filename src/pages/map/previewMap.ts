@@ -65,9 +65,9 @@ const keyOf = (coord: TileCoord): number => localKey(GLOBAL_FRAME, coord.col, co
 const coordOf = (key: number): TileCoord => decodeLocalKey(GLOBAL_FRAME, key)
 
 /** 四块 base（全局坐标键集合）；块 0 用原 seed，与默认单块图逐格一致 */
-function parcelBases(seed: number): readonly ReadonlySet<number>[] {
-  return ORIGINS.map((origin, index) => {
-    const local = shapeMap(GRID_FRAME, seed + index)
+function parcelBases(shapes: readonly MapShape[]): readonly ReadonlySet<number>[] {
+  return shapes.map((local, index) => {
+    const origin = ORIGINS[index]!
     const set = new Set<number>()
     for (const cell of local.cells) {
       set.add(keyOf({ col: cell.col + origin.col, row: cell.row + origin.row }))
@@ -172,7 +172,9 @@ function connect(a: ReadonlySet<number>, b: ReadonlySet<number>, land: ReadonlyS
 
 /** 组装展示地图：owned 块的 base + 生效补丁 → 全局 shape / terrain / tiles / props */
 export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
-  const bases = parcelBases(options.seed)
+  // 四块的形只算一遍：base 键集与地形生成都吃它
+  const shapes = ORIGINS.map((_, index) => shapeMap(GRID_FRAME, options.seed + index))
+  const bases = parcelBases(shapes)
   const allBase = new Set<number>()
   for (const base of bases) for (const key of base) allBase.add(key)
   // 解锁顺序绕圈：cw 0→1→2→3，ccw 0→3→2→1
@@ -191,10 +193,11 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
     const patch = new Set<number>()
     if (options.patch) {
       for (const key of connect(prev, bases[order[step]]!, forbidden)) patch.add(key)
-      // 先进 forbidden，封环那条才不会和它叠在一起
-      for (const key of patch) forbidden.add(key)
       if (step === order.length - 1) {
-        for (const key of connect(bases[order[0]]!, bases[order[step]]!, forbidden)) patch.add(key)
+        // 封环那条避开第一条：把第一条临时算进「已有陆地」再量
+        const skip = new Set(forbidden)
+        for (const key of patch) skip.add(key)
+        for (const key of connect(bases[order[0]]!, bases[order[step]]!, skip)) patch.add(key)
       }
     }
     patchSteps.push(patch)
@@ -253,10 +256,9 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
   const regions: { tiles: TerrainTile[]; seed: number }[] = []
   for (const id of owned) {
     const origin = ORIGINS[id]!
-    const local = shapeMap(GRID_FRAME, options.seed + id)
     const localTerrain = buildTerrain(
       GRID_FRAME,
-      local.inside,
+      shapes[id]!.inside,
       options.seed + id,
       TERRAIN_PROFILES[options.terrain],
     )

@@ -33,7 +33,7 @@ import {
   isFrozenSeason,
   type SeasonKind,
 } from '@src/game/core/season'
-import type { Weather } from '@src/game/core/weather'
+import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import { buildRoadBatch } from '@src/game/models/nature/roadModel'
 import { CameraRig } from '@src/game/render/cameraRig'
@@ -439,6 +439,8 @@ export async function createHexGridScene(
   }
 
   // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
+  /** 当前天气：`setMap` 重建天气层后原样回放 */
+  let shownWeather: Weather = DEFAULT_WEATHER
   let weatherLayer = createWeatherLayer({ scene, frame: grid.frame, tiles: liveTiles, cells, seed: grid.seed })
 
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
@@ -665,7 +667,16 @@ export async function createHexGridScene(
         ),
         reveal,
       })
-      // 云影不重掷：逐格显形的动画每步都换图，重掷会闪
+      // 云影遮罩 / 降水铺格都钉在建层那张图上：换图就重建天气层，天气原样回放
+      weatherLayer.dispose()
+      weatherLayer = createWeatherLayer({
+        scene,
+        frame: mapGrid.frame,
+        tiles: liveTiles,
+        cells,
+        seed: mapGrid.seed,
+      })
+      weatherLayer.setWeather(shownWeather)
       applyVillagerTiles(liveTiles)
       // 新几何缺省是春 / 白天：按当前季与时刻重新上色
       ground.fillColorAttribute.array.set(ground.fillColors(landCells, season))
@@ -704,6 +715,7 @@ export async function createHexGridScene(
       applyBuildMode(mode)
     },
     setWeather(next: Weather): void {
+      shownWeather = next
       weatherLayer.setWeather(next)
       render()
     },

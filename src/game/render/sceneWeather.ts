@@ -76,7 +76,12 @@ export function createWeatherLayer(deps: WeatherLayerDeps): WeatherLayer {
       return { cloudActive, rainActive, snowActive }
     },
     dispose(): void {
-      cloudShadows?.dispose()
+      // 整层会被换图重建：摘干净组，旧云影 / 降水才不会留在场景里
+      if (cloudShadows !== null) {
+        scene.remove(cloudShadows.group)
+        cloudShadows.dispose()
+      }
+      scene.remove(rain.group, snow.group)
       rain.dispose()
       snow.dispose()
       mask.texture.dispose()

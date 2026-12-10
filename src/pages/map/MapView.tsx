@@ -19,9 +19,9 @@ import { buildPreviewMap } from '@src/pages/map/previewMap'
 const DEFAULT_SEED = 20261113
 /** 显形动画时长：前快后慢（见 `tick` 里的缓动） */
 const REVEAL_MS = 6000
-/** 2×2 共四块 */
-const PARCEL_COUNT = 4
 const CN = ['一', '二', '三', '四'] as const
+/** 2×2 共四块 */
+const PARCEL_COUNT = CN.length
 
 export const MapView: Component = () => {
   const [seed, setSeed] = createSignal(DEFAULT_SEED)
