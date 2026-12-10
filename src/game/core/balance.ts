@@ -252,6 +252,12 @@ export const WOOD_PER_TREE: readonly [number, number] = [60, 80]
 /** 每块石头出多少石头：[下限, 上限] 闭区间 */
 export const STONE_PER_ROCK: readonly [number, number] = [200, 240]
 
+/** 一格黏土矿点出多少黏土：约等于密林木头格的 80% */
+export const CLAY_PER_DEPOSIT: readonly [number, number] = [144, 320]
+
+/** 一格铁矿点出多少铁矿石：岩床石头格的 80% */
+export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [320, 768]
+
 /** 一格鱼的上限：[下限, 上限] 闭区间；deeplake 翻两倍。没登记的地形没鱼 */
 export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
   lake: [100, 200],

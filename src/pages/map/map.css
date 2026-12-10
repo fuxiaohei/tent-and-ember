@@ -66,3 +66,7 @@
   width: 100%;
   height: auto;
 }
+
+.map_tileinfo {
+  z-index: var(--z-hud);
+}

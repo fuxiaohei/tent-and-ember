@@ -23,6 +23,7 @@ import { buildRocks } from '@src/game/core/hex/rocks'
 import type { MapProps } from '@src/game/core/hex/props'
 import { buildDeposits, type DepositPlacement } from '@src/game/core/hex/deposits'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 
 /** 总图 2×2：左上 / 右上 / 右下 / 左下 */
@@ -52,6 +53,8 @@ export interface PreviewMap {
   readonly terrain: TerrainMap
   readonly tiles: TileMap
   readonly props: MapProps
+  /** 预览用的鱼表：lake / deeplake 的 cap 与 current */
+  readonly fish: ReadonlyMap<string, FishStock>
   readonly owned: readonly number[]
   /** 已生效补丁的格子 */
   readonly patchCells: readonly TileCoord[]
@@ -468,6 +471,7 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
       ),
       deposits,
     },
+    fish: buildFish(terrain, options.seed),
     owned,
     patchCells: activePatch.flatMap((patch) => [...patch].map(coordOf)),
     border,

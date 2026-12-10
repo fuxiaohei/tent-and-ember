@@ -37,6 +37,8 @@
 | `FLAT_SHARE_MAX` | `0.32` |
 | `WOOD_PER_TREE` | `[60,80]` |
 | `STONE_PER_ROCK` | `[200,240]` |
+| `CLAY_PER_DEPOSIT` | `[144,320]` |
+| `IRON_ORE_PER_DEPOSIT` | `[320,768]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
 | `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |

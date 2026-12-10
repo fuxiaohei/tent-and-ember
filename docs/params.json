@@ -255,6 +255,14 @@
         200,
         240
       ],
+      "CLAY_PER_DEPOSIT": [
+        144,
+        320
+      ],
+      "IRON_ORE_PER_DEPOSIT": [
+        320,
+        768
+      ],
       "FISH_PER_TILE": {
         "lake": [
           100,

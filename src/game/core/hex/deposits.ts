@@ -4,6 +4,7 @@
  * 生成顺序在湖 / 林 / 石之后：黏土挑湖岸空地（清掉滩上树），铁矿挑一片石滩的内圈；
  * 两块都不盖水面、不盖密林、不占连接主岛的补丁走廊。
  */
+import { CLAY_PER_DEPOSIT, IRON_ORE_PER_DEPOSIT } from '@src/game/core/balance'
 import { clamp } from '@src/game/core/math'
 import {
   decodeLocalKey,
@@ -17,7 +18,7 @@ import {
 } from '@src/game/core/hex/coords'
 import { isWaterTerrain, type TerrainMap } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import { hash2, mixSeed, mulberry32 } from '@src/game/core/random'
+import { hash2, hashUnit, mixSeed, mulberry32 } from '@src/game/core/random'
 
 export type DepositKind = 'clay' | 'iron-ore'
 
@@ -29,6 +30,8 @@ export interface DepositPlacement extends TileCoord {
   readonly scale: number
   readonly yaw: number
   readonly variant: number
+  /** 这一格矿点的可采数量 */
+  readonly amount: number
 }
 
 export interface DepositBuildOptions {
@@ -45,6 +48,7 @@ const CLAY_PICK_SALT = 0x6a09e667
 const CLAY_PLACE_SALT = 0xbb67ae85
 const IRON_PICK_SALT = 0x3c6ef372
 const IRON_PLACE_SALT = 0xa54ff53a
+const AMOUNT_SALT = 0x510e527f
 const CLAY_SHARE = 0.016
 const IRON_SHARE = 0.014
 const CLAY_MIN = 10
@@ -347,6 +351,11 @@ function placeDeposits(
         scale: kind === 'clay' ? (0.40 + rng() * 0.16) * 0.8 : (0.58 + rng() * 0.16) * 1.3,
         yaw: rng() * Math.PI * 2,
         variant: Math.floor(rng() * 0x7fffffff),
+        amount: (() => {
+          const [min, max] = kind === 'clay' ? CLAY_PER_DEPOSIT : IRON_ORE_PER_DEPOSIT
+          const roll = hashUnit(mixSeed(options.seed, AMOUNT_SALT, coord.col, coord.row), AMOUNT_SALT)
+          return min + Math.floor(roll * (max - min + 1))
+        })(),
       }
     })
 }

@@ -83,7 +83,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'Work',
     'X',
   ],
-  resources: ['Apple', 'Coin', 'Fish', 'Plank', 'SmokedFish', 'Stone', 'Wood'],
+  resources: ['Apple', 'Clay', 'Coin', 'Fish', 'IronOre', 'Plank', 'SmokedFish', 'Stone', 'Wood'],
   buildings: ['Hammer', 'Stake', 'Tent'],
   tech: ['Corn', 'Sapling'],
 }

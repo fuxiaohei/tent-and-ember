@@ -5,11 +5,17 @@
  * 每解锁一块都是个小动画：镜头飞到新块中心，图一次铺满、新格从边缘往里
  * **淡入显形**（只调透明度，边缘线 / 树影都跟着自己那格的 alpha 走）。
  */
-import { createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
+import { Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
 import { TERRAIN_KINDS, type TerrainKind } from '@src/game/core/balance'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
 import type { SceneStats } from '@src/game/driver'
+import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { tileStoneOf, tileWoodOf } from '@src/game/core/hex/props'
+import { formatResource } from '@src/game/core/resources'
+import { strings } from '@src/strings'
+import { ResourceIcon } from '@src/ui/resourceIcon'
+import { IconClay, IconIronOre } from '@src/ui/icons'
 import { createHexGridScene, type HexGridScene } from '@src/game/render/hexGridScene'
 import { REVEAL_FULL } from '@src/game/render/reveal'
 import { DebugBar } from '@src/pages/home/DebugBar'
@@ -34,6 +40,7 @@ export const MapView: Component = () => {
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
   const [weather, setWeather] = createSignal<Weather | 'auto'>('auto')
+  const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null)
 
   const state = () => ({
     seed: seed(),
@@ -44,6 +51,30 @@ export const MapView: Component = () => {
     clearPath: clearPath(),
   })
   const map = createMemo(() => buildPreviewMap(state()))
+  const tileInfo = createMemo(() => {
+    const coord = selectedTile()
+    if (coord === null) return null
+    const info = map().tiles.get(coord)
+    if (info === undefined || !info.inside) return null
+    const props = map().props
+    const deposits = (props.deposits ?? []).filter(
+      (deposit) => deposit.col === coord.col && deposit.row === coord.row,
+    )
+    return {
+      coord,
+      terrain: info.terrain,
+      element: info.element,
+      wood: tileWoodOf(props, coord),
+      stone: tileStoneOf(props, coord),
+      clay: deposits
+        .filter((deposit) => deposit.kind === 'clay')
+        .reduce((sum, deposit) => sum + deposit.amount, 0),
+      iron: deposits
+        .filter((deposit) => deposit.kind === 'iron-ore')
+        .reduce((sum, deposit) => sum + deposit.amount, 0),
+      fish: map().fish.get(tileKey(coord)),
+    }
+  })
 
   let container!: HTMLDivElement
   let scene: HexGridScene | null = null
@@ -57,6 +88,7 @@ export const MapView: Component = () => {
   /** 整副重挂（seed / 地形 / 方向变了、或收起一块）：幕后建好再一帧换掉，不闪白 */
   const rebuild = (): void => {
     revealStart = 0
+    setSelectedTile(null)
     const data = map()
     const mine = ++mountToken
     const host = document.createElement('div')
@@ -67,6 +99,10 @@ export const MapView: Component = () => {
       props: data.props,
       revealOf: data.revealOf,
       onStatsChange: setStats,
+      onTileClick: (coord) => {
+        setSelectedTile(coord)
+        scene?.setSelected(coord)
+      },
     }).then((created) => {
       if (mine !== mountToken) {
         created.dispose()
@@ -79,6 +115,7 @@ export const MapView: Component = () => {
       created.setWeather(weatherNow())
       created.setRoads(data.border)
       created.setReveal(REVEAL_FULL)
+      created.setSelected(tileInfo() === null ? null : selectedTile())
       old?.dispose()
     })
   }
@@ -224,6 +261,81 @@ export const MapView: Component = () => {
           {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'iron-ore').length}
         </span>
       </div>
+      <Show when={tileInfo()}>
+        {(info) => (
+          <aside class="home_tile map_tileinfo" role="status">
+            <div class="home_tile-title">
+              <span>{strings.tile.label}</span>
+              <span>
+                <span class="home_tile-coord">{info().coord.col}</span>
+                <span class="home_tile-sep">{strings.tile.separator}</span>
+                <span class="home_tile-coord">{info().coord.row}</span>
+              </span>
+            </div>
+            <div class="home_tile-row">
+              <span class="home_tile-key">{strings.tile.terrain}</span>
+              <span class="home_tile-value">{strings.tile.terrainName[info().terrain]}</span>
+            </div>
+            <Show when={info().element}>
+              {(element) => (
+                <div class="home_tile-row">
+                  <span class="home_tile-key">{strings.tile.element}</span>
+                  <span class="home_tile-value">{strings.tile.elementName[element()]}</span>
+                </div>
+              )}
+            </Show>
+            <Show
+              when={
+                info().wood > 0 ||
+                info().stone > 0 ||
+                info().clay > 0 ||
+                info().iron > 0 ||
+                info().fish !== undefined
+              }
+            >
+              <div class="home_tile-row home_tile-row-res">
+                <span class="home_tile-key">{strings.tile.resources}</span>
+                <span class="home_tile-res">
+                  <Show when={info().wood > 0}>
+                    <span class="home_tile-res-item">
+                      <ResourceIcon kind="wood" size={16} />
+                      <span class="home_tile-value">{formatResource(info().wood)}</span>
+                    </span>
+                  </Show>
+                  <Show when={info().stone > 0}>
+                    <span class="home_tile-res-item">
+                      <ResourceIcon kind="stone" size={16} />
+                      <span class="home_tile-value">{formatResource(info().stone)}</span>
+                    </span>
+                  </Show>
+                  <Show when={info().clay > 0}>
+                    <span class="home_tile-res-item">
+                      <IconClay size={16} />
+                      <span class="home_tile-value">{formatResource(info().clay)}</span>
+                    </span>
+                  </Show>
+                  <Show when={info().iron > 0}>
+                    <span class="home_tile-res-item">
+                      <IconIronOre size={16} />
+                      <span class="home_tile-value">{formatResource(info().iron)}</span>
+                    </span>
+                  </Show>
+                  <Show when={info().fish}>
+                    {(fish) => (
+                      <span class="home_tile-res-item">
+                        <ResourceIcon kind="fish" size={16} />
+                        <span class="home_tile-value">
+                          {formatResource(fish().current)}/{formatResource(fish().cap)}
+                        </span>
+                      </span>
+                    )}
+                  </Show>
+                </span>
+              </div>
+            </Show>
+          </aside>
+        )}
+      </Show>
       <div class="map_debug">
         <DebugBar
           stats={stats()}

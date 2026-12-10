@@ -334,6 +334,7 @@ export function buildGroundSpecimens(): GroundSpecimen[] {
             scale: entry.element === 'clay' ? 0.48 : 0.988,
             yaw: 0.4,
             variant: 0x51a7c3d2,
+            amount: entry.element === 'clay' ? 230 : 540,
           },
         ],
       }

@@ -565,6 +565,47 @@ export function IconStone(props: IconProps) {
   )
 }
 
+/** 黏土：暖色土丘 + 干裂纹 */
+export function IconClay(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M4 18.5c.4-4.6 3.4-7.5 8-7.5s7.6 2.9 8 7.5z"
+        fill="#c98b5e"
+        stroke="#8c5a35"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M8 13.7c2.2-1.3 4.8-1.4 7.8-.2" stroke="#8c5a35" stroke-width="1.2" />
+      <path d="M10.5 10.4c1.1-.5 2.3-.7 3.5-.5" stroke="#e8bd8d" stroke-width="1.2" />
+      <path d="M8.5 18.5h7" stroke="#70503b" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 铁矿石：深灰金属块 + 铜色矿点 */
+export function IconIronOre(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M3.5 16.5 6.5 9l5-2 5 2.5 3 6.5-5 3z"
+        fill="#5b6470"
+        stroke="#3f4652"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="m6.5 9 4.5 4 5.5-1.5M11 13l.5 6.5" stroke="#3f4652" stroke-width="1.2" />
+      <path
+        d="m15 15.5 2.5-2 3 2.5-1.5 2.5z"
+        fill="#b6673f"
+        stroke="#8c4a2d"
+        stroke-width="1.2"
+        stroke-linejoin="round"
+      />
+    </IconBase>
+  )
+}
+
 /** 食物：苹果 */
 export function IconApple(props: IconProps) {
   return (
