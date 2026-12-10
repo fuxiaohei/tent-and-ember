@@ -280,17 +280,11 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 			flagPlace.append(&batch.flagPos, &batch.flagColors, &batch.flagFlex, &flag.part)
 			appendYaw(&batch.flagYaw, flagYaw, &flag.part)
 		}
-		// 院内装饰树并进树批次（世界坐标，倾斜向量也跟着转）
+		// 院内装饰树并进树批次（世界坐标，倾斜向量也跟着转）。
+		// v0.4.0 treeModel 修正对齐：树的自转是数学向、挂载转角是 three.js 的 rotation.y，
+		// 反向叠同一个转角（整体 -yaw 约定；旧公式 +yaw 是 TS 已修的病）。
 		for _, tree := range geo.trees {
-			x := center.X + rotateX(tree.X, tree.Z, yaw)
-			z := center.Z + rotateZ(tree.X, tree.Z, yaw)
-			yardTrees = append(yardTrees, sim.TreePlacement{
-				X: x, Z: z, Scale: tree.Scale, Yaw: tree.Yaw + yaw,
-				Tone: tree.Tone, Variant: tree.Variant,
-				BendX:     rotateX(tree.BendX, tree.BendZ, yaw),
-				BendZ:     rotateZ(tree.BendX, tree.BendZ, yaw),
-				SwayPhase: tree.SwayPhase, SwayAmp: tree.SwayAmp, SwayRate: tree.SwayRate,
-			})
+			yardTrees = append(yardTrees, treeToWorld(tree, center.X, center.Z, yaw))
 		}
 	}
 	return batch, yardTrees, haloSpots, nil
@@ -309,6 +303,23 @@ func newSiteTransform(x, z, yaw float64) siteTransform {
 
 func rotateX(x, z float64, yaw float64) float64 { return x*math.Cos(yaw) - z*math.Sin(yaw) }
 func rotateZ(x, z float64, yaw float64) float64 { return x*math.Sin(yaw) + z*math.Cos(yaw) }
+
+// treeToWorld 院树局部 → 世界（TS treeModel v0.4.0 的挂载约定）：
+// 位置与倾斜向量按 **-yaw** 转（树的自转是数学向、挂载转角是 three.js 的 rotation.y，
+// 反向叠同一个转角），树自转也减挂角。与旗帜的 +yaw 约定相反——
+// 这是 TS v0.4.0 修的病（旧公式 +yaw），对齐后别改回去。
+func treeToWorld(tree assets.TreeItem, centerX, centerZ, yaw float64) sim.TreePlacement {
+	cosY, sinY := math.Cos(yaw), math.Sin(yaw)
+	return sim.TreePlacement{
+		X:     centerX + tree.X*cosY + tree.Z*sinY,
+		Z:     centerZ - tree.X*sinY + tree.Z*cosY,
+		Scale: tree.Scale, Yaw: tree.Yaw - yaw,
+		Tone: tree.Tone, Variant: tree.Variant,
+		BendX:     tree.BendX*cosY + tree.BendZ*sinY,
+		BendZ:     -tree.BendX*sinY + tree.BendZ*cosY,
+		SwayPhase: tree.SwayPhase, SwayAmp: tree.SwayAmp, SwayRate: tree.SwayRate,
+	}
+}
 
 // applyPart 把部件顶点摆到世界（颜色不动）。
 func (t siteTransform) applyPart(part *buildingPart) buildingPart {
