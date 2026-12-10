@@ -75,6 +75,8 @@ type HostInputState struct {
 	Buy *sim.TradeRequest
 	// DeliverOrder 是交割第几张订单；nil=没点（TS input.deliverOrder）。
 	DeliverOrder *int
+	// UpgradeGreatCamp 是大营建镇（found-town，v0.4.0）；nil=没点。
+	UpgradeGreatCamp *bool
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。

@@ -49,8 +49,10 @@ var CampBuildSpec = BuildSpec{
 
 // BuildSpecs 是各建筑的建造参数（P2.3 起被 construction 使用）。
 var BuildSpecs = map[string]BuildSpec{
-	"base-camp":   CampBuildSpec,
-	"grand-camp":  withStage(CampBuildSpec, 30*60),
+	"base-camp":  CampBuildSpec,
+	"grand-camp": withStage(CampBuildSpec, 30*60),
+	// 大帐（建镇）：3 格大营，住 3×VillagersPerHome（v0.4.0；grand-camp 的 housing 4→8 同批换代归 ⑩）
+	"great-camp":  {StageGameSeconds: 30 * 60, Storage: 600, Housing: 3 * VillagersPerHome},
 	"lumber-camp": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 20}},
 	"timber-camp": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2},
 	"sawmill":     {StageGameSeconds: 30 * 60, Jobs: 3, Cost: map[string]int{"wood": 60, "stone": 20}},
@@ -507,3 +509,9 @@ var TerrainProfiles = map[TerrainKind]TerrainProfile{
 	"lake":     {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{28, 56}, StoneTiles: [2]int{25, 35}},
 	"stone":    {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{20, 40}, StoneTiles: [2]int{35, 49}},
 }
+
+// GreatCampUpgradeCost 是大营建镇成 3 格大帐的费用：比升营再大一档（v0.4.0）。
+var GreatCampUpgradeCost = map[string]int{"wood": 150, "stone": 40, "food": 300}
+
+// GreatCampUpgradeSeedSalt 是建镇第三格摇号的盐（TS upgrade 的 GREAT_CAMP_UPGRADE_SEED_SALT）。
+const GreatCampUpgradeSeedSalt = 6301

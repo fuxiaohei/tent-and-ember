@@ -578,3 +578,101 @@ func BuildMenuOf(age int) []BuildMenuItem {
 	}
 	return menu
 }
+
+// —— 大营建镇（v0.4.0，TS core/construction 的 greatCamp 系）——
+
+// GreatCampUpgradeCostOf 是大营建镇的费用清单（顺序即检查顺序）。
+func GreatCampUpgradeCostOf() []ResourceCost {
+	costs := []ResourceCost{}
+	for _, kind := range ResourceKinds {
+		if amount, ok := GreatCampUpgradeCost[kind]; ok {
+			costs = append(costs, ResourceCost{Kind: kind, Amount: float64(amount)})
+		}
+	}
+	return costs
+}
+
+// isFlatFree 一格能不能做第三格：地图内、非水面、无树石、无田、无旗标、没建筑（TS isFlatFree）。
+func isFlatFree(coord TileCoord, tiles *TileMap, sites []BuildSite, fields []TileCoord, post *TileCoord) bool {
+	tile, ok := tiles.Get(coord)
+	if !ok || !tile.Inside || IsWaterTerrain(tile.Terrain) {
+		return false
+	}
+	if IsForestElement(tile.Element) || IsStoneElement(tile.Element) {
+		return false
+	}
+	for _, field := range fields {
+		if SameCoord(&field, &coord) {
+			return false
+		}
+	}
+	if post != nil && SameCoord(post, &coord) {
+		return false
+	}
+	return !SiteCovers(sites, coord)
+}
+
+// GreatCampAnnexCandidates 大营建镇的三格团：保住已有的第一附格，只摇第三格落在
+// 它顺时针还是逆时针。交回按模型本地格序排好的附格表（[+X 格, +X 顺时针 60° 格]）。
+func GreatCampAnnexCandidates(main, existing TileCoord, tiles *TileMap, sites []BuildSite, fields []TileCoord, post *TileCoord) [][]TileCoord {
+	ring := Neighbors(main.Col, main.Row)
+	at := -1
+	for index, next := range ring {
+		if SameCoord(&next, &existing) {
+			at = index
+			break
+		}
+	}
+	if at < 0 {
+		return nil
+	}
+	candidates := [][]TileCoord{}
+	// 已有附格当 +X 格：第三格接在顺时针下一格
+	clockwise := ring[(at+1)%6]
+	if isFlatFree(clockwise, tiles, sites, fields, post) {
+		candidates = append(candidates, []TileCoord{existing, clockwise})
+	}
+	// 已有附格当顺时针 60° 那一格：第三格是逆时针上一格，排在第一格
+	counter := ring[(at+5)%6]
+	if isFlatFree(counter, tiles, sites, fields, post) {
+		candidates = append(candidates, []TileCoord{counter, existing})
+	}
+	return candidates
+}
+
+// GreatCampUpgradeBlock 大营建镇卡在哪一项：大营建完 / 经验满 100 / 资源够 /
+// 紧贴第三格有空位；空串 = 可以建镇（TS greatCampUpgradeBlock）。
+func GreatCampUpgradeBlock(tiles *TileMap, sites []BuildSite, fields []TileCoord, stock ResourceStock, experience, now float64, post *TileCoord) UpgradeBlock {
+	var camp *BuildSite
+	for i := range sites {
+		if sites[i].Building == "grand-camp" {
+			camp = &sites[i]
+			break
+		}
+	}
+	if camp == nil {
+		return "no-annex"
+	}
+	if StageAt(*camp, now) != "finished" {
+		return "not-finished"
+	}
+	if experience < ExperienceMax {
+		return "experience"
+	}
+	for _, cost := range GreatCampUpgradeCostOf() {
+		if stock.At(cost.Kind) < cost.Amount {
+			return cost.Kind
+		}
+	}
+	existing := (*TileCoord)(nil)
+	if camp.Annex != nil {
+		existing = camp.Annex
+	}
+	if existing == nil {
+		return "no-annex"
+	}
+	if len(GreatCampAnnexCandidates(camp.Coord, *existing, tiles, sites, fields, post)) > 0 {
+		return ""
+	}
+	return "no-annex"
+}
