@@ -264,6 +264,17 @@ export function IconLayers(props: IconProps) {
   )
 }
 
+/** 地图页：一张折起的地图 */
+export function IconMap(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" />
+      <path d="M9 4v14" />
+      <path d="M15 6v14" />
+    </IconBase>
+  )
+}
+
 /** 春天：一株新芽 */
 export function IconSprout(props: IconProps) {
   return (

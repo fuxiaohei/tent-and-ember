@@ -15,8 +15,9 @@ import {
 } from '@src/game/core/hex/coords'
 import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { shapeMap } from '@src/game/core/hex/mapShape'
+import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
+import type { TerrainMap } from '@src/game/core/hex/terrain'
 import { TERRAIN_COLORS } from '@src/game/core/hex/terrainColors'
 import { strings } from '@src/strings'
 
@@ -39,10 +40,17 @@ interface MiniMapData {
   readonly outline: string
 }
 
-export function MiniMap(props: { readonly seed: number; readonly terrain: TerrainKind }) {
+export function MiniMap(props: {
+  readonly seed: number
+  readonly terrain: TerrainKind
+  /** 展示页喂现成的 shape / terrain（如 2×2 总图）；不给就按 seed 自生成单块 */
+  readonly override?: { readonly shape: MapShape; readonly terrain: TerrainMap }
+}) {
   const data = createMemo<MiniMapData>(() => {
-    const shape = shapeMap(GRID_FRAME, props.seed)
-    const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[props.terrain])
+    const shape = props.override?.shape ?? shapeMap(GRID_FRAME, props.seed)
+    const terrain =
+      props.override?.terrain ??
+      buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[props.terrain])
     const tiles = terrain.tiles.map((tile) => {
       const center = tileCenter(tile.col, tile.row)
       const points = HEX_CORNERS.map(
@@ -72,7 +80,7 @@ export function MiniMap(props: { readonly seed: number; readonly terrain: Terrai
   return (
     <svg
       class="start_minimap"
-      viewBox={viewBoxOf(GRID_FRAME)}
+      viewBox={viewBoxOf(props.override?.shape.frame ?? GRID_FRAME)}
       role="img"
       aria-label={strings.start.minimapAria}
     >

@@ -48,6 +48,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'Leaf',
     'Load',
     'Lock',
+    'Map',
     'Menu',
     'Moon',
     'Music',

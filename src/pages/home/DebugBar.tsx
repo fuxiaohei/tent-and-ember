@@ -8,7 +8,7 @@ import type { SceneStats } from '@src/game/driver'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
-import { IconDrawcall, IconFps, IconLayers, IconTriangles } from '@src/ui/icons'
+import { IconDrawcall, IconFps, IconLayers, IconMap, IconTriangles } from '@src/ui/icons'
 import { seasonOptions } from '@src/ui/seasonOptions'
 
 interface DebugBarProps {
@@ -19,6 +19,8 @@ interface DebugBarProps {
   readonly onPickWeather: (weather: Weather | 'auto') => void
   /** 自动档的预告：还要多久换、下一个是什么天气 */
   readonly weatherHint: string
+  /** 地图页自身不显示跳地图的入口 */
+  readonly hideMapLink?: boolean
 }
 
 export function DebugBar(props: DebugBarProps) {
@@ -78,6 +80,19 @@ export function DebugBar(props: DebugBarProps) {
       >
         <IconLayers size={16} />
       </a>
+      {/* 地图展示页入口：调试栏最后一项，新标签页打开 */}
+      <Show when={!props.hideMapLink}>
+        <a
+          class="home_stat home_stat-link"
+          href="/map.html"
+          target="_blank"
+          rel="noreferrer"
+          title={strings.debug.mapPage}
+          aria-label={strings.debug.mapPage}
+        >
+          <IconMap size={16} />
+        </a>
+      </Show>
     </div>
   )
 }

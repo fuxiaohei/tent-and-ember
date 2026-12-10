@@ -1,0 +1,68 @@
+/* map 展示页：满屏画布 + 左上开关排 + 右上 debug + 左下 minimap */
+.map_page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.map_canvas {
+  position: absolute;
+  inset: 0;
+}
+.map_controls {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 70vw;
+  font-size: 15px;
+}
+.map_controls button {
+  font-size: 15px;
+  padding: 4px 10px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.map_controls button[aria-pressed='true'] {
+  background: #e8f0dc;
+  border-color: #a3b18a;
+}
+.map_field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map_field input {
+  width: 110px;
+  font-size: 15px;
+  padding: 4px 6px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+}
+.map_readout {
+  color: #52525b;
+}
+.map_debug {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.map_minimap {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 220px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  padding: 6px;
+}
+.map_minimap svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

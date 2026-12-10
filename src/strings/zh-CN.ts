@@ -38,6 +38,7 @@ export const zhCN = {
     fpsValue,
     triangleValue,
     countValue,
+    mapPage: '地图页 —— 在新标签页打开',
   },
 
   /** 季节下拉：素材页与首页调试栏共用 */

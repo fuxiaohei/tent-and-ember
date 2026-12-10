@@ -70,6 +70,7 @@ export const en = {
     triangleValue,
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
     countValue,
+    mapPage: 'Map preview — opens in a new tab',
   },
 
   /** 季节下拉：素材页与首页调试栏共用 */
