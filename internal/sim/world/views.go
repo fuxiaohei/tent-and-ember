@@ -235,6 +235,9 @@ func spanOr1(span float64) float64 {
 // —— SelectedVillagerView：村民名片——
 
 // SelectedVillagerView 是选中那个人的名片读数（TS SelectedVillagerView）。
+// ⚠ wish 是**原始 Petition 对象**（TS `wish: PetitionWish` 类型写窄了、运行时放的是
+// 整条 Petition）：形状 = {kind, building?, villagerId, raisedAt, dueAt}——
+// 不是 petition 面板那条 PetitionView（没有 name/left/result）。
 type SelectedVillagerView struct {
 	ID        int           `json:"id"`
 	Name      string        `json:"name"`
@@ -242,7 +245,7 @@ type SelectedVillagerView struct {
 	Mood      float64       `json:"mood"`
 	Home      BuildingRef   `json:"home"`
 	Workplace *BuildingRef  `json:"workplace"` // 闲人是 nil
-	Wish      *PetitionView `json:"wish"`      // 他提的愿望；没提是 nil
+	Wish      *sim.Petition `json:"wish"`      // 他提的愿望（原始形状）；没提是 nil
 }
 
 // SelectedVillagerOf 名片读数：id 是 HostInput.selectVillager；人不在了 / 没选中 /
@@ -272,9 +275,9 @@ func SelectedVillagerOf(villagers []sim.Villager, sites []sim.BuildSite, id *int
 	if !found {
 		return nil
 	}
-	wish := (*PetitionView)(nil)
+	wish := (*sim.Petition)(nil)
 	if petition != nil && petition.VillagerID == villager.ID {
-		wish = petitionViewOf(petition, nil, "", 0)
+		wish = petition
 	}
 	view := &SelectedVillagerView{
 		ID:   villager.ID,
