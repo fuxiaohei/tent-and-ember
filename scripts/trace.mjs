@@ -126,6 +126,7 @@ function finalGameSecondsOf(steps, realSecondsPerStep, speedPlan) {
 /** 变速变体的步数：最终游戏秒 ≥ 30 整天的最小「60 的倍数」步 */
 function computeSteps(spec) {
   if (spec.family === '30d') return 1800
+  if (spec.family === '45d') return 2700
   if (spec.family === 'fine') return 4320
   for (let steps = 1800; steps <= 2400; steps += 60) {
     if (finalGameSecondsOf(steps, spec.realSecondsPerStep, spec.speedPlan) >= THIRTY_DAYS) {
@@ -137,6 +138,32 @@ function computeSteps(spec) {
 
 function buildSpecs() {
   const specs = []
+  // 45d 长局：AGE II 后要攒到 100 经验才够建镇（great-camp），30d 不够走完
+  // 「升级→AGE II→攒经验→建镇」整链——999 是 30d 档里经验到顶最早的种子。
+  specs.push({
+    family: '45d',
+    name: 'seed-999-45d',
+    seed: 999,
+    startSeconds: 0,
+    realSecondsPerStep: 2.4,
+    checkpointEvery: 90,
+    speedPlan: [],
+    extraFarms: true,
+    note: '45 游戏日长局对拍：建镇（great-camp）/节庆的成功路径，checkpoint 每 90 步',
+  })
+  // 囤货专攻档：订单量 = 日产 × 8~15 天（成熟镇量级），只囤不卖才交得割
+  specs.push({
+    family: '45d',
+    name: 'seed-7777-45d-hoard',
+    seed: 7777,
+    startSeconds: 0,
+    realSecondsPerStep: 2.4,
+    checkpointEvery: 90,
+    speedPlan: [],
+    hoardOrders: true,
+    extraFarms: true,
+    note: '45 游戏日囤货档对拍：订单交割（deliverOrder）的成功路径，checkpoint 每 90 步',
+  })
   for (const seed of SEEDS_30D) {
     const speed = SPEED_SEEDS.has(seed)
     specs.push({
@@ -198,6 +225,25 @@ function applyCommand(world, cmd) {
       break
     case 'plantationCrop':
       input.plantationCrop = { coord: cmd.tile, crop: cmd.crop }
+      break
+    case 'confirmFestival':
+      input.confirmFestival = true
+      break
+    case 'deliverOrder':
+      input.deliverOrder = cmd.index
+      break
+    case 'buy':
+      input.buy = { lots: cmd.lots }
+      break
+    case 'upgradeGreatCamp':
+      input.upgradeGreatCamp = true
+      break
+    case 'guests':
+      input.guests = cmd.reply
+      break
+    case 'selectVillager':
+      // 不消费：一直有效直到换一个；null = 清选
+      input.selectVillager = cmd.id
       break
     default:
       throw new Error(`[trace] 未知命令 kind=${cmd.kind}`)
@@ -357,6 +403,15 @@ const BUILD_QUEUE = [
   'residence', // +4 人
 ]
 
+/** 45d 档的补粮队列：市场时点不动，在仓库前插两座种植园、收尾一座渔场（gen11 实证位） */
+const EXTRA_FARM_QUEUE = [
+  ...BUILD_QUEUE.slice(0, BUILD_QUEUE.indexOf('warehouse')),
+  'plantation',
+  'plantation',
+  ...BUILD_QUEUE.slice(BUILD_QUEUE.indexOf('warehouse')),
+  'fishery',
+]
+
 /** 挑格每格要跑一次可达性判定（BFS），每个愿望按这个节拍重扫 */
 const SCAN_EVERY_STEPS = 12
 /**
@@ -376,7 +431,7 @@ const STORAGE_ROOM_OK = 120
 /** 交易节拍：多少步最多发一单 */
 const TRADE_INTERVAL_STEPS = 12
 /** 每步至多一个「花销」命令（place/trade/buyTech/upgradeCamp），避免同 tick 抢同一份库存 */
-const SPENDER_KINDS = new Set(['place', 'trade', 'buyTech', 'upgradeCamp'])
+const SPENDER_KINDS = new Set(['place', 'trade', 'buyTech', 'upgradeCamp', 'upgradeGreatCamp', 'deliverOrder', 'buy'])
 
 /** 买得起就买、按这个优先序挑科技（玉米先：食物好攒；植树要 100 木头） */
 const TECH_WISHES = ['corn', 'tree-planting']
@@ -484,7 +539,7 @@ function mealPlanOf(steps) {
 function makePolicy(spec) {
   const st = {
     spec,
-    queue: BUILD_QUEUE.map((building) => ({ building })),
+    queue: (spec.extraFarms ? EXTRA_FARM_QUEUE : BUILD_QUEUE).map((building) => ({ building })),
     save: null, // 每步刷新
     lastTradeStep: -1e9,
     pausedTile: null, // sitePause 开着的那格（关的时候用同一格）
@@ -515,7 +570,23 @@ function makePolicy(spec) {
     ),
     tryLumberSteps: new Set([Math.floor(spec.steps * 0.55)]),
     tryCropSteps: new Set([Math.floor(spec.steps * 0.6)]),
+    tryGreatCampSteps: new Set([
+      Math.floor(spec.steps * 0.65),
+      Math.floor(spec.steps * 0.95),
+    ]),
     usedTryTech: new Set(),
+    // —— v0.4.0 命令的账（⑩ 语料词表换代）——
+    selectPlan: [
+      { at: Math.floor(spec.steps * 0.1), index: 0, clear: false },
+      { at: Math.floor(spec.steps * 0.3), index: 1, clear: false },
+      { at: Math.floor(spec.steps * 0.55), index: 0, clear: true },
+      { at: Math.floor(spec.steps * 0.8), index: 2, clear: false },
+    ],
+    guestReplied: new Set(),      // 波次 deadline → 已答复（波次交替收/拒）
+    festivalConfirmed: new Set(), // 一年一场只确认一次（key = 开席时刻）
+    orderFired: new Set(),        // 每张订单序号只发一次交割
+    buyFired: false,
+    upgradeCampFired: false,
   }
 
   /** 花销命令：建造队列 → 买科技 → 交易（每步至多一个）。
@@ -525,7 +596,7 @@ function makePolicy(spec) {
    * 只压建造这一步；买科技与交易照常在这一步找机会。
    * 挑格每格要跑一次可达性判定（BFS），先用「付得起」把大多数步挡掉，再按节拍重扫。
    */
-  function decideSpend(view, step) {
+  function decideSpend(view, step, { skipTrade = false } = {}) {
     // 1) 建造队列
     const now = view.seconds
     const marketIndex = st.queue.findIndex((wish) => wish.building === 'market')
@@ -573,7 +644,7 @@ function makePolicy(spec) {
       if (canAfford(view.storage, techCostOf(id))) return { kind: 'buyTech', tech: id }
     }
     // 3) 交易：商队在场（resting/camped）+ 有超出留底的余量，按节拍发单
-    if (step - st.lastTradeStep >= TRADE_INTERVAL_STEPS && view.trade.reason === null) {
+    if (!skipTrade && step - st.lastTradeStep >= TRADE_INTERVAL_STEPS && view.trade.reason === null) {
       const lots = pickTradeLots(view, st)
       if (lots !== null) {
         st.lastTradeStep = step
@@ -715,6 +786,27 @@ function makePolicy(spec) {
       }
     }
 
+    // —— v0.4.0 命令（⑩ 语料词表换代：选人/答复/节庆/升级/交割/买入）——
+    for (const entry of st.selectPlan) {
+      if (entry.at !== step - 1) continue
+      const person = view.villagers[entry.index % Math.max(1, view.villagers.length)]
+      cmds.push({ kind: 'selectVillager', id: entry.clear ? null : (person?.id ?? null) })
+    }
+    if (view.guests !== null && !st.guestReplied.has(view.guests.deadline)) {
+      st.guestReplied.add(view.guests.deadline)
+      cmds.push({ kind: 'guests', reply: st.guestReplied.size % 2 === 1 ? 'accept' : 'reject' })
+    }
+    if (view.festival.open && !view.festival.confirmed && !st.festivalConfirmed.has(view.festival.at)) {
+      st.festivalConfirmed.add(view.festival.at)
+      cmds.push({ kind: 'confirmFestival' })
+    }
+    const hasGrand = view.sites.some((site) => site.building === 'grand-camp' || site.building === 'great-camp')
+    if (view.campUpgrade === '' && !st.upgradeCampFired) {
+      st.upgradeCampFired = true
+      cmds.push({ kind: 'upgradeCamp' })
+    }
+    if (view.greatCampUpgrade === '') cmds.push({ kind: 'upgradeGreatCamp' })
+
     // —— 试探 / 尝试型命令（合同：upgradeCamp 条件不满足照发、允许空转）——
     if (st.upgradeCampSteps.has(step)) cmds.push({ kind: 'upgradeCamp' })
     if (st.tryTradeSteps.has(step)) cmds.push({ kind: 'trade', lots: { wood: 1 } })
@@ -726,6 +818,7 @@ function makePolicy(spec) {
         break
       }
     }
+    if (st.tryGreatCampSteps.has(step)) cmds.push({ kind: 'upgradeGreatCamp' })
     if (st.tryLumberSteps.has(step)) {
       const lumber = view.sites.find((site) => site.building === 'lumber-camp')
       if (lumber !== undefined) {
@@ -741,10 +834,44 @@ function makePolicy(spec) {
       cmds.push({ kind: 'plantationCrop', tile: target, crop: 'corn' })
     }
 
+    // —— 订单交割：商队在场 + 有没交的单就交（每张序号只发一次；货不够先囤着）——
+    const pending = view.trade.orders.find(
+      (order, index) => !order.done && !st.orderFired.has(index),
+    )
+    const orderReady =
+      pending !== undefined &&
+      pending.items.every((item) => (view.storage[item.kind] ?? 0) >= item.units)
+    if (view.trade.reason === null && orderReady) {
+      const index = view.trade.orders.indexOf(pending)
+      st.orderFired.add(index)
+      cmds.push({ kind: 'deliverOrder', index })
+    }
+    // —— 金币买货：商队在场 + 金币够就买最小一单（一次）——
+    if (view.trade.reason === null && !st.buyFired) {
+      const offer = view.trade.buy.find(
+        (item) => item.price <= view.storage.coin && view.trade.freeSpace >= item.lot,
+      )
+      if (offer !== undefined) {
+        st.buyFired = true
+        cmds.push({ kind: 'buy', lots: { [offer.kind]: 1 } })
+      }
+    }
+
     // —— 花销命令：一帧最多一个，试探命令也占这一帧 ——
+    // 升级囤积（v0.4.0 语料）：经验到顶就停花销，攒 wood100/stone20/food200 等营地升级
+    //（AGE II 是节庆开窗的门槛，不囤就永远走到不了——见 ⑩ 语料丰富度记录）。
+    const upgradeHoard =
+      !hasGrand &&
+      view.campUpgrade !== '' &&
+      view.campUpgrade !== 'no-annex' &&
+      view.experience.value >= view.experience.cap
     const busy = cmds.some((cmd) => SPENDER_KINDS.has(cmd.kind))
-    if (!busy) {
-      const spend = decideSpend(view, step)
+    // 订单囤货（只在 hoardOrders 专攻档）：单子没交就先不卖货——
+    // 交易与交割共用商队在场的窗口，普通档囤货会把交易一并饿死（⑩ 语料实证）。
+    const orderHoarding =
+      spec.hoardOrders === true && !st.orderDelivered && pending !== undefined && !orderReady
+    if (!busy && !upgradeHoard) {
+      const spend = decideSpend(view, step, { skipTrade: orderHoarding })
       if (spend !== null) cmds.push(spend)
     }
     return cmds
@@ -811,6 +938,11 @@ function captureRun(spec, commands) {
     pauseOff: 0,
     mealChanged: 0,
     campUpgraded: false,
+    greatUpgraded: false,
+    festivalOk: false,
+    orderOk: false,
+    guestOk: 0,
+    buyOk: false,
     caravanSteps: [null, null], // 商队在场（resting/camped）的首末步
   }
 
@@ -823,6 +955,8 @@ function captureRun(spec, commands) {
       building: new Map(view.sites.map((site) => [`${site.coord.col},${site.coord.row}`, site.building])),
       crops: new Map(view.sites.filter((s) => s.farm !== undefined).map((s) => [s.coord.col + ',' + s.coord.row, s.farm.crop])),
       meal: [...view.mealChoices],
+      festivalConfirmed: view.festival.confirmed,
+      orderDone: new Set(view.trade.orders.map((order, index) => (order.done ? index : -1))),
     }
   }
 
@@ -860,6 +994,16 @@ function captureRun(spec, commands) {
         if (after.crops.get(key) === 'corn') facts.cropCorn = true
       } else if (cmd.kind === 'upgradeCamp') {
         if ([...after.building.values()].includes('grand-camp')) facts.campUpgraded = true
+      } else if (cmd.kind === 'upgradeGreatCamp') {
+        if ([...after.building.values()].includes('great-camp')) facts.greatUpgraded = true
+      } else if (cmd.kind === 'confirmFestival') {
+        if (after.festivalConfirmed) facts.festivalOk = true
+      } else if (cmd.kind === 'deliverOrder') {
+        if (after.orderDone.has(cmd.index)) facts.orderOk = true
+      } else if (cmd.kind === 'guests') {
+        facts.guestOk += 1
+      } else if (cmd.kind === 'buy') {
+        if (after.coin < before.coin) facts.buyOk = true
       }
     }
     if (want.has(step)) checkpoints.push({ step, state: snapshotState(world, step) })
@@ -887,8 +1031,14 @@ const COMMAND_ARG_KEYS = {
   place: ['building', 'tile'],
   sitePause: ['tile', 'paused'],
   upgradeCamp: [],
+  upgradeGreatCamp: [],
   trade: ['lots'],
+  buy: ['lots'],
   buyTech: ['tech'],
+  deliverOrder: ['index'],
+  confirmFestival: [],
+  guests: ['reply'],
+  selectVillager: ['id'],
   mealChoices: ['choices'],
   upgradeLumberCamp: ['tile'],
   plantationCrop: ['tile', 'crop'],
@@ -968,6 +1118,15 @@ function richnessReport(spec, scenario, facts) {
   if (!kinds.has('quarry') && !kinds.has('smokehouse')) need.push('缺 quarry/smokehouse')
   items.push(`trade 成交 ${facts.tradeOk} 次（共发 ${facts.tradeTry} 单）`)
   if (facts.tradeOk < 1) need.push('trade 成交 0')
+  items.push(
+    `v0.4.0：建镇${facts.greatUpgraded ? '成功' : '未成功'}、节庆确认${facts.festivalOk ? '✓' : '✗'}、` +
+      `订单交割${facts.orderOk ? '✓' : '✗'}、客人答复 ${facts.guestOk} 次、金币买入${facts.buyOk ? '✓' : '✗'}`,
+  )
+  if (!facts.greatUpgraded) need.push('upgradeGreatCamp 未成功')
+  if (!facts.festivalOk) need.push('confirmFestival 未确认')
+  if (!facts.orderOk) need.push('deliverOrder 未交割')
+  if (facts.guestOk < 1) need.push('guests 未答复')
+  if (!facts.buyOk) need.push('buy 未成交')
   items.push(`buyTech 成功 ${facts.techOk} 次`)
   if (facts.techOk < 1) need.push('buyTech 成功 0')
   items.push(`sitePause 开 ${facts.pauseOn} / 关 ${facts.pauseOff}`)
@@ -1014,6 +1173,20 @@ const written = []
 const problems = []
 const gaps = []
 const report = []
+// 语料级硬门（P2-3）：v0.4.0 招牌玩法必须至少有一档语料走通成功路径——
+// 全局判据（跨场景合看），缺一即自检失败。命令词表换代后这些不再靠运气。
+// ⚠ great-camp（建镇）例外：自然节奏要在「AGE II→四解锁→经验 100」后才够格，
+// 45 游戏日的语料走不到（60d 文件翻倍不值当）——成功路径由迷你运行时 + TS 测试
+// 翻译钉住，语料钉它的拒绝路径（tryGreatCampSteps 照发空转）。
+const corpusCoverage = {
+  campUpgraded: false,
+  greatUpgraded: false,
+  festivalOk: false,
+  orderOk: false,
+  guestOk: 0,
+  buyOk: false,
+  selectVillager: false,
+}
 
 try {
   for (const spec of specs) {
@@ -1028,8 +1201,9 @@ try {
     if (scenario.commands.length < 20) {
       problems.push(`${spec.name}: commands ${scenario.commands.length} < 20`)
     }
-    if (spec.family.startsWith('30d') && captured.finalSeconds < THIRTY_DAYS) {
-      problems.push(`${spec.name}: 末秒 ${captured.finalSeconds} < 2592000`)
+    const wantSeconds = spec.family === '45d' ? THIRTY_DAYS * 1.5 : THIRTY_DAYS
+    if ((spec.family.startsWith('30d') || spec.family === '45d') && captured.finalSeconds < wantSeconds) {
+      problems.push(`${spec.name}: 末秒 ${captured.finalSeconds} < ${wantSeconds}`)
     }
 
     const text = JSON.stringify(scenario, null, 2) + '\n'
@@ -1039,6 +1213,13 @@ try {
     written.push({ spec, file, text })
 
     const rich = richnessReport(spec, scenario, captured.facts)
+    corpusCoverage.campUpgraded ||= captured.facts.campUpgraded
+    corpusCoverage.greatUpgraded ||= captured.facts.greatUpgraded
+    corpusCoverage.festivalOk ||= captured.facts.festivalOk
+    corpusCoverage.orderOk ||= captured.facts.orderOk
+    corpusCoverage.guestOk += captured.facts.guestOk
+    corpusCoverage.buyOk ||= captured.facts.buyOk
+    corpusCoverage.selectVillager ||= planned.commands.some((cmd) => cmd.kind === 'selectVillager')
     report.push({
       spec,
       scenario,
@@ -1057,9 +1238,9 @@ try {
 }
 
 // —— 丰富度日志（30d 家族硬验收；做不到的项如实列出） ——
-console.log('\n[trace] ===== 场景丰富度（30d 家族） =====')
+console.log('\n[trace] ===== 场景丰富度（30d/45d 家族） =====')
 for (const entry of report) {
-  if (!entry.spec.family.startsWith('30d')) continue
+  if (entry.spec.family === 'fine') continue
   console.log(`- ${entry.spec.name}: ${entry.rich.items.join('；')}`)
   if (entry.rich.need.length > 0) {
     console.log(`  !! 未满足：${entry.rich.need.join('、')}`)
@@ -1138,6 +1319,12 @@ if (gaps.length > 0) {
   console.log('\n[trace] ===== 丰富度缺口（如实记录，不判生成失败） =====')
   for (const line of gaps) console.log(`  - ${line}`)
 }
+if (!corpusCoverage.campUpgraded) problems.push('语料级：grand-camp 升级成功 0 次')
+if (!corpusCoverage.festivalOk) problems.push('语料级：节庆确认 0 次')
+if (!corpusCoverage.orderOk) problems.push('语料级：订单交割 0 次')
+if (corpusCoverage.guestOk < 1) problems.push('语料级：客人答复 0 次')
+if (!corpusCoverage.buyOk) problems.push('语料级：金币买入 0 次')
+if (!corpusCoverage.selectVillager) problems.push('语料级：selectVillager 命令 0 条')
 if (problems.length > 0) {
   console.error('\n[trace] 自检未通过：')
   for (const line of problems) console.error(`  - ${line}`)

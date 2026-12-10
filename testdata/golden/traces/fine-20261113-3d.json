@@ -42,6 +42,11 @@
       "tech": "tree-planting"
     },
     {
+      "at": 432,
+      "kind": "selectVillager",
+      "id": 0
+    },
+    {
       "at": 1000,
       "kind": "speed",
       "speed": 2
@@ -60,6 +65,11 @@
       "at": 1295,
       "kind": "buyTech",
       "tech": "corn"
+    },
+    {
+      "at": 1296,
+      "kind": "selectVillager",
+      "id": 1
     },
     {
       "at": 1511,
@@ -101,6 +111,11 @@
       }
     },
     {
+      "at": 2376,
+      "kind": "selectVillager",
+      "id": null
+    },
+    {
       "at": 2591,
       "kind": "buyTech",
       "tech": "tax"
@@ -113,6 +128,10 @@
         "row": 2
       },
       "crop": "corn"
+    },
+    {
+      "at": 2807,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 3023,
@@ -133,6 +152,11 @@
       "paused": false
     },
     {
+      "at": 3456,
+      "kind": "selectVillager",
+      "id": 2
+    },
+    {
       "at": 3671,
       "kind": "upgradeCamp"
     },
@@ -148,6 +172,10 @@
     {
       "at": 4103,
       "kind": "upgradeCamp"
+    },
+    {
+      "at": 4103,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 4189,
@@ -14569,7 +14597,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Iris",
+            "seed": 2403697216,
+            "mood": 58.85143724596128,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 11,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -15613,7 +15662,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Rosa",
+            "seed": 3063095446,
+            "mood": 59.33742220234126,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 11,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -17109,7 +17179,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Rosa",
+            "seed": 3063095446,
+            "mood": 61.15763821685687,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 11,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -20110,7 +20201,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 2,
+            "name": "Cleo",
+            "seed": 345729559,
+            "mood": 69.71127970935777,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -21614,7 +21726,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 2,
+            "name": "Cleo",
+            "seed": 345729559,
+            "mood": 68.82277776813135,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {

@@ -159,6 +159,45 @@ func applyCommand(in *HostInputState, c simtest.Command) error {
 			return err
 		}
 		in.PlantationCrop = &PlantationCropRequest{Coord: tile, Crop: crop}
+	case "confirmFestival": // {} → Input.ConfirmFestival = true（v0.4.0）
+		in.ConfirmFestival = bp(true)
+	case "deliverOrder": // {"index": N} → Input.DeliverOrder（v0.4.0）
+		index, err := argInt(c.Args, "index")
+		if err != nil {
+			return err
+		}
+		in.DeliverOrder = &index
+	case "buy": // {"lots": {wood: 1, ...}} → Input.Buy（v0.4.0）
+		lots, err := argLots(c.Args)
+		if err != nil {
+			return err
+		}
+		in.Buy = &sim.TradeRequest{Lots: lots}
+	case "upgradeGreatCamp": // {} → Input.UpgradeGreatCamp = true（v0.4.0）
+		in.UpgradeGreatCamp = bp(true)
+	case "guests": // {"reply": "accept"|"reject"} → Input.Guests（v0.4.0）
+		reply, err := argString(c.Args, "reply")
+		if err != nil {
+			return err
+		}
+		if reply != "accept" && reply != "reject" {
+			return fmt.Errorf("guests.reply 只认 accept/reject：%q", reply)
+		}
+		in.Guests = &reply
+	case "selectVillager": // {"id": N|null} → Input.SelectVillager（不消费；v0.4.0）
+		raw, ok := c.Args["id"]
+		if !ok {
+			return fmt.Errorf("缺少参数 %q", "id")
+		}
+		if raw == nil {
+			in.SelectVillager = nil
+			break
+		}
+		id, err := argInt(c.Args, "id")
+		if err != nil {
+			return err
+		}
+		in.SelectVillager = &id
 	default:
 		return fmt.Errorf("未知命令 kind %q", c.Kind)
 	}
@@ -541,8 +580,8 @@ func TestConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取语料失败: %v", err)
 	}
-	if len(list) != 12 {
-		t.Fatalf("语料应恰为 12 个场景（10×30d + 2×fine），实有 %d——被误删或生成不全", len(list))
+	if len(list) != 14 {
+		t.Fatalf("语料应恰为 14 个场景（10×30d + 2×45d + 2×fine），实有 %d——被误删或生成不全", len(list))
 	}
 	for _, sc := range list {
 		t.Run(sc.Name, func(t *testing.T) {

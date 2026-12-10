@@ -51,6 +51,11 @@
       }
     },
     {
+      "at": 180,
+      "kind": "selectVillager",
+      "id": 0
+    },
+    {
       "at": 219,
       "kind": "place",
       "building": "residence",
@@ -103,6 +108,11 @@
         "row": 1
       },
       "paused": false
+    },
+    {
+      "at": 540,
+      "kind": "selectVillager",
+      "id": 1
     },
     {
       "at": 629,
@@ -212,6 +222,11 @@
       }
     },
     {
+      "at": 990,
+      "kind": "selectVillager",
+      "id": null
+    },
+    {
       "at": 1079,
       "kind": "plantationCrop",
       "tile": {
@@ -219,6 +234,10 @@
         "row": 3
       },
       "crop": "corn"
+    },
+    {
+      "at": 1169,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 1288,
@@ -239,22 +258,9 @@
       }
     },
     {
-      "at": 1420,
-      "kind": "place",
-      "building": "smokehouse",
-      "tile": {
-        "col": 22,
-        "row": 3
-      }
-    },
-    {
-      "at": 1468,
-      "kind": "place",
-      "building": "residence",
-      "tile": {
-        "col": 6,
-        "row": 4
-      }
+      "at": 1440,
+      "kind": "selectVillager",
+      "id": 2
     },
     {
       "at": 1529,
@@ -265,13 +271,6 @@
       "kind": "trade",
       "lots": {
         "wood": 1
-      }
-    },
-    {
-      "at": 1585,
-      "kind": "trade",
-      "lots": {
-        "plank": 1
       }
     },
     {
@@ -289,35 +288,12 @@
       "tech": "tax"
     },
     {
-      "at": 1703,
-      "kind": "trade",
-      "lots": {
-        "plank": 1
-      }
-    },
-    {
       "at": 1709,
       "kind": "upgradeCamp"
     },
     {
-      "at": 1715,
-      "kind": "trade",
-      "lots": {
-        "wood": 1
-      }
-    },
-    {
-      "at": 1716,
-      "kind": "buyTech",
-      "tech": "tree-planting"
-    },
-    {
-      "at": 1717,
-      "kind": "upgradeLumberCamp",
-      "tile": {
-        "col": 10,
-        "row": 1
-      }
+      "at": 1709,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 1745,
@@ -326,27 +302,6 @@
         "food",
         "fish"
       ]
-    },
-    {
-      "at": 1767,
-      "kind": "trade",
-      "lots": {
-        "wood": 1
-      }
-    },
-    {
-      "at": 1779,
-      "kind": "trade",
-      "lots": {
-        "plank": 1
-      }
-    },
-    {
-      "at": 1791,
-      "kind": "trade",
-      "lots": {
-        "wood": 2
-      }
     }
   ],
   "checkpoints": [
@@ -20112,7 +20067,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 58.969749795272946,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -22640,7 +22616,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 62.032020380254835,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -25412,7 +25409,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 60.625195959117264,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -28308,7 +28326,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 61.3456303072162,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -31390,7 +31429,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 62.075914470944554,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -34496,7 +34556,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Otto",
+            "seed": 1180382285,
+            "mood": 11.367914732079953,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -37646,7 +37727,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 40.20940183196217,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -40774,7 +40876,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 58.56510244263336,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -43995,7 +44118,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 60.52193099120632,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -47216,7 +47360,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 59.92259249370545,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -50715,7 +50880,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 60.863081322051585,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -54267,7 +54453,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 54.26485462207347,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -57812,7 +58019,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Emil",
+            "seed": 3143146844,
+            "mood": 40.43753512762487,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 10,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -83892,16 +84120,6 @@
               "startedAt": 1952640,
               "workers": [],
               "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": null,
-              "workers": [],
-              "paused": false
             }
           ],
           "roads": [
@@ -84853,8 +85071,8 @@
           "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 0,
-              "stone": 0,
+              "wood": 36.583333333333336,
+              "stone": 2.666666666666737,
               "food": 37.999999999999986,
               "fish": 0,
               "plank": 0,
@@ -84868,8 +85086,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 16.583333333333336,
-                  "stone": 2.666666666666737,
+                  "wood": 40,
+                  "stone": 10,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -84879,8 +85097,8 @@
               }
             ],
             "past": {
-              "wood": 59.708082971499564,
-              "stone": 11.128179324832285,
+              "wood": 119.70808297149958,
+              "stone": 21.128179324832285,
               "food": 85.17353388245218,
               "fish": 0,
               "plank": 0,
@@ -85350,7 +85568,7 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 0
+                "max": 3
               },
               {
                 "kind": "stone",
@@ -85421,7 +85639,7 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1542.75,
+            "freeSpace": 1472.75,
             "tech": {
               "owned": []
             }
@@ -85774,20 +85992,6 @@
               "paused": false,
               "stage": "finished",
               "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": null,
-              "workers": [],
-              "paused": false,
-              "stage": "foundation",
-              "progress": 0,
               "working": false,
               "workNow": false
             }
@@ -87030,7 +87234,7 @@
           "population": {
             "people": 16,
             "working": 16,
-            "jobs": 20
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -87257,8 +87461,8 @@
           "campUpgrade": "wood",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 16.583333333333336,
-            "stone": 2.666666666666737,
+            "wood": 76.58333333333334,
+            "stone": 12.666666666666737,
             "food": 37.999999999999986,
             "fish": 0,
             "plank": 0,
@@ -87303,8 +87507,8 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 0,
-                "stone": 0,
+                "wood": 36.583333333333336,
+                "stone": 2.666666666666737,
                 "food": 37.999999999999986,
                 "fish": 0,
                 "plank": 0,
@@ -87312,7 +87516,7 @@
                 "coin": 0
               },
               "capacity": 600,
-              "total": 37.999999999999986
+              "total": 77.25000000000006
             },
             {
               "coord": {
@@ -87321,8 +87525,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 16.583333333333336,
-                "stone": 2.666666666666737,
+                "wood": 40,
+                "stone": 10,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -87330,7 +87534,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 19.25000000000007
+              "total": 50
             }
           ]
         }
@@ -87842,19 +88046,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -87866,35 +88062,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -88679,16 +88846,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -88854,36 +89011,13 @@
               "sendAt": 10
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 8,
-              "stored": 1,
-              "progress": 0.8703788999792323,
-              "lastAt": 2160000
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 0,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2160000
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 4.416666666666666,
+              "wood": 54.583333333333336,
               "stone": 0,
-              "food": 42.000000000000014,
+              "food": 45.99999999999996,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
@@ -88896,8 +89030,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 8.916666666666671,
-                  "stone": 7.666666666666664,
+                  "wood": 70,
+                  "stone": 16.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -88907,11 +89041,11 @@
               }
             ],
             "past": {
-              "wood": 79.63732524668444,
-              "stone": 14.745944784231304,
-              "food": 154.50686721578555,
+              "wood": 182.76232524668444,
+              "stone": 23.66261145089804,
+              "food": 158.17353388245215,
               "fish": 0,
-              "plank": 1,
+              "plank": 0,
               "smoked-fish": 0,
               "coin": 0
             },
@@ -88969,7 +89103,7 @@
             "lastMealAt": 2160000,
             "last": {
               "at": 2160000,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -89022,14 +89156,6 @@
               {
                 "id": "warehouse",
                 "at": 1965600
-              },
-              {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
               }
             ],
             "deliveries": 145,
@@ -89318,66 +89444,6 @@
               },
               "mood": 60.96775306388736,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 68.37022149423137,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 60.300525619182736,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 58.825484863016754,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.98641280736774,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -89463,7 +89529,7 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 0
+                "max": 6
               },
               {
                 "kind": "stone",
@@ -89534,7 +89600,7 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1537,
+            "freeSpace": 1412.75,
             "tech": {
               "owned": []
             }
@@ -89872,39 +89938,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 8,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 1,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -89913,61 +89958,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 0,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -90823,16 +90813,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -91075,66 +91055,6 @@
               },
               "mood": 60.96775306388736,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 68.37022149423137,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 60.300525619182736,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 58.825484863016754,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.98641280736774,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -91237,35 +91157,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -91308,9 +91202,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -91338,7 +91232,7 @@
           },
           "meal": {
             "at": 2160000,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -91351,15 +91245,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -91485,13 +91379,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -91533,13 +91427,34 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
-          "campUpgrade": "wood",
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 60.66129268426448,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
+          "campUpgrade": "stone",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 13.333333333333337,
-            "stone": 7.666666666666664,
-            "food": 42.000000000000014,
+            "wood": 124.58333333333334,
+            "stone": 16.666666666666735,
+            "food": 45.99999999999996,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
@@ -91583,16 +91498,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 4.416666666666666,
+                "wood": 54.583333333333336,
                 "stone": 0,
-                "food": 42.000000000000014,
+                "food": 45.99999999999996,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
                 "coin": 0
               },
               "capacity": 600,
-              "total": 46.41666666666668
+              "total": 100.58333333333329
             },
             {
               "coord": {
@@ -91601,8 +91516,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 8.916666666666671,
-                "stone": 7.666666666666664,
+                "wood": 70,
+                "stone": 16.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -91610,7 +91525,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 16.583333333333336
+              "total": 86.66666666666674
             }
           ]
         }
@@ -92122,19 +92037,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -92146,35 +92053,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -92959,16 +92837,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -93134,36 +93002,13 @@
               "sendAt": 11
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 14,
-              "stored": 8,
-              "progress": 0.23151778917414667,
-              "lastAt": 2246400
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 10,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2246400
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 10,
+              "wood": 82.58333333333334,
               "stone": 0,
-              "food": 42.00000000000007,
+              "food": 53.9999999999999,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
@@ -93176,8 +93021,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 38.333333333333336,
-                  "stone": 9.666666666666666,
+                  "wood": 110,
+                  "stone": 20.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -93187,19 +93032,19 @@
               }
             ],
             "past": {
-              "wood": 125.66645257717437,
-              "stone": 15.276692336068432,
-              "food": 160.5068672157856,
+              "wood": 245.79145257717437,
+              "stone": 26.193359002735168,
+              "food": 172.1735338824521,
               "fish": 0,
-              "plank": 8,
+              "plank": 0,
               "smoked-fish": 0,
               "coin": 0
             },
             "sampledAt": 2246400,
             "trends": {
               "wood": {
-                "shown": "flat",
-                "pending": "up"
+                "shown": "up",
+                "pending": null
               },
               "stone": {
                 "shown": "flat",
@@ -93249,7 +93094,7 @@
             "lastMealAt": 2246400,
             "last": {
               "at": 2246400,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -93304,12 +93149,8 @@
                 "at": 1965600
               },
               {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
+                "id": "wood-stock",
+                "at": 2200320
               }
             ],
             "deliveries": 158,
@@ -93598,66 +93439,6 @@
               },
               "mood": 59.59117153380066,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.7101448122412,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 61.88143730163574,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 59.78698633285239,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.35902855778113,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -93743,13 +93524,13 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 2
+                "max": 9
               },
               {
                 "kind": "stone",
                 "lot": 20,
                 "price": 5,
-                "max": 0
+                "max": 1
               },
               {
                 "kind": "food",
@@ -93814,7 +93595,7 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1500,
+            "freeSpace": 1332.75,
             "tech": {
               "owned": []
             }
@@ -94152,39 +93933,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 14,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 8,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -94193,61 +93953,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -95103,16 +94808,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -95355,66 +95050,6 @@
               },
               "mood": 59.59117153380066,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.7101448122412,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 61.88143730163574,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 59.78698633285239,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.35902855778113,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -95517,35 +95152,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -95588,9 +95197,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -95618,7 +95227,7 @@
           },
           "meal": {
             "at": 2246400,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -95631,15 +95240,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -95747,7 +95356,7 @@
                 "id": "wood-stock",
                 "age": 1,
                 "xp": 4,
-                "at": null
+                "at": 2200320
               },
               {
                 "id": "winter-stock",
@@ -95765,13 +95374,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -95813,13 +95422,34 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
-          "campUpgrade": "wood",
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 58.95169558096677,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
+          "campUpgrade": "food",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 48.333333333333336,
-            "stone": 9.666666666666666,
-            "food": 42.00000000000007,
+            "wood": 192.58333333333334,
+            "stone": 20.666666666666735,
+            "food": 53.9999999999999,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
@@ -95827,8 +95457,8 @@
           },
           "resourceTrends": {
             "wood": {
-              "shown": "flat",
-              "pending": "up"
+              "shown": "up",
+              "pending": null
             },
             "stone": {
               "shown": "flat",
@@ -95863,16 +95493,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 10,
+                "wood": 82.58333333333334,
                 "stone": 0,
-                "food": 42.00000000000007,
+                "food": 53.9999999999999,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
                 "coin": 0
               },
               "capacity": 600,
-              "total": 52.00000000000007
+              "total": 136.58333333333326
             },
             {
               "coord": {
@@ -95881,8 +95511,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 38.333333333333336,
-                "stone": 9.666666666666666,
+                "wood": 110,
+                "stone": 20.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -95890,7 +95520,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 48
+              "total": 130.66666666666674
             }
           ]
         }
@@ -96403,19 +96033,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -96427,35 +96049,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -97240,16 +96833,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -97415,41 +96998,17 @@
               "sendAt": 10
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 12,
-              "stored": 4,
-              "progress": 0.5939166382920954,
-              "lastAt": 2332800,
-              "sendAt": 10
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 10,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2332800
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 11.25,
+              "wood": 80.58333333333334,
               "stone": 0,
-              "food": 42.00000000000013,
+              "food": 61.999999999999886,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
-              "coin": 12
+              "coin": 4
             },
             "warehouses": [
               {
@@ -97458,8 +97017,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 62.083333333333336,
-                  "stone": 11.666666666666666,
+                  "wood": 150,
+                  "stone": 24.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -97469,13 +97028,13 @@
               }
             ],
             "past": {
-              "wood": 153.55397359460233,
-              "stone": 15.806652476295383,
-              "food": 120.50686721578565,
+              "wood": 288.6789735946024,
+              "stone": 28.72331914296212,
+              "food": 140.1735338824521,
               "fish": 0,
-              "plank": 4,
+              "plank": 0,
               "smoked-fish": 0,
-              "coin": 12
+              "coin": 4
             },
             "sampledAt": 2332800,
             "trends": {
@@ -97531,7 +97090,7 @@
             "lastMealAt": 2332800,
             "last": {
               "at": 2332800,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -97587,21 +97146,17 @@
                 "at": 1965600
               },
               {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
+                "id": "wood-stock",
+                "at": 2200320
               },
               {
                 "id": "first-trade",
                 "at": 2280960
               }
             ],
-            "deliveries": 171,
-            "trades": 2,
-            "tradeValue": 12,
+            "deliveries": 170,
+            "trades": 1,
+            "tradeValue": 4,
             "incidentAt": 1854000,
             "festivals": 0,
             "petitions": 0,
@@ -97885,66 +97440,6 @@
               },
               "mood": 61.091209386941046,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.0444152848795,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 59.39559729350731,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 60.54746884806082,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.46033897483721,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -98030,19 +97525,19 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 3
+                "max": 11
               },
               {
                 "kind": "stone",
                 "lot": 20,
                 "price": 5,
-                "max": 0
+                "max": 1
               },
               {
                 "kind": "food",
                 "lot": 20,
                 "price": 3,
-                "max": 2
+                "max": 3
               },
               {
                 "kind": "fish",
@@ -98101,7 +97596,7 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1473,
+            "freeSpace": 1282.75,
             "tech": {
               "owned": []
             }
@@ -98439,39 +97934,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 12,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 4,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -98480,61 +97954,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -99390,16 +98809,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -99642,66 +99051,6 @@
               },
               "mood": 61.091209386941046,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.0444152848795,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 59.39559729350731,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 60.54746884806082,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.46033897483721,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -99804,35 +99153,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -99875,9 +99198,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -99905,7 +99228,7 @@
           },
           "meal": {
             "at": 2332800,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -99919,15 +99242,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -100035,7 +99358,7 @@
                 "id": "wood-stock",
                 "age": 1,
                 "xp": 4,
-                "at": null
+                "at": 2200320
               },
               {
                 "id": "winter-stock",
@@ -100053,13 +99376,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -100101,17 +99424,38 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
-          "campUpgrade": "wood",
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 62.23564735380933,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
+          "campUpgrade": "food",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 73.33333333333334,
-            "stone": 11.666666666666666,
-            "food": 42.00000000000013,
+            "wood": 230.58333333333334,
+            "stone": 24.666666666666735,
+            "food": 61.999999999999886,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
-            "coin": 12
+            "coin": 4
           },
           "resourceTrends": {
             "wood": {
@@ -100151,16 +99495,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 11.25,
+                "wood": 80.58333333333334,
                 "stone": 0,
-                "food": 42.00000000000013,
+                "food": 61.999999999999886,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
-                "coin": 12
+                "coin": 4
               },
               "capacity": 600,
-              "total": 53.25000000000013
+              "total": 142.58333333333323
             },
             {
               "coord": {
@@ -100169,8 +99513,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 62.083333333333336,
-                "stone": 11.666666666666666,
+                "wood": 150,
+                "stone": 24.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -100178,7 +99522,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 73.75
+              "total": 174.66666666666674
             }
           ]
         }
@@ -100691,19 +100035,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -100715,35 +100051,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -101528,16 +100835,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -101703,41 +101000,17 @@
               "sendAt": 11
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 10,
-              "stored": 10,
-              "progress": 0.9631544242543371,
-              "lastAt": 2419200,
-              "sendAt": 10
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 10,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2419200
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 36.25,
+              "wood": 108.58333333333334,
               "stone": 0,
-              "food": 42.000000000000185,
+              "food": 69.99999999999993,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
-              "coin": 12
+              "coin": 4
             },
             "warehouses": [
               {
@@ -101746,8 +101019,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 92.08333333333334,
-                  "stone": 3.6666666666666634,
+                  "wood": 190,
+                  "stone": 18.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -101757,13 +101030,13 @@
               }
             ],
             "past": {
-              "wood": 201.6177663812314,
-              "stone": 16.369684876265687,
-              "food": 130.5068672157857,
+              "wood": 351.7427663812314,
+              "stone": 31.286351542932422,
+              "food": 158.1735338824521,
               "fish": 0,
-              "plank": 10,
+              "plank": 0,
               "smoked-fish": 0,
-              "coin": 12
+              "coin": 4
             },
             "sampledAt": 2419200,
             "trends": {
@@ -101802,7 +101075,7 @@
             "lastMealAt": 2419200,
             "last": {
               "at": 2419200,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -101858,21 +101131,17 @@
                 "at": 1965600
               },
               {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
+                "id": "wood-stock",
+                "at": 2200320
               },
               {
                 "id": "first-trade",
                 "at": 2280960
               }
             ],
-            "deliveries": 183,
-            "trades": 2,
-            "tradeValue": 12,
+            "deliveries": 182,
+            "trades": 1,
+            "tradeValue": 4,
             "incidentAt": 1854000,
             "festivals": 0,
             "petitions": 0,
@@ -102156,66 +101425,6 @@
               },
               "mood": 62.74246562551707,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 68.46267279237509,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 59.8078473652713,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 61.003644357435405,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 68.70538010308519,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -102301,7 +101510,7 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 6,
-                "max": 6
+                "max": 14
               },
               {
                 "kind": "stone",
@@ -102313,7 +101522,7 @@
                 "kind": "food",
                 "lot": 20,
                 "price": 5,
-                "max": 2
+                "max": 3
               },
               {
                 "kind": "fish",
@@ -102372,7 +101581,7 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1425.9999999999998,
+            "freeSpace": 1212.75,
             "tech": {
               "owned": []
             }
@@ -102701,39 +101910,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 10,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -102742,61 +101930,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -103652,16 +102785,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -103904,66 +103027,6 @@
               },
               "mood": 62.74246562551707,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 68.46267279237509,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 59.8078473652713,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 61.003644357435405,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 68.70538010308519,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -104066,35 +103129,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -104137,9 +103174,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -104167,7 +103204,7 @@
           },
           "meal": {
             "at": 2419200,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -104181,15 +103218,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -104297,7 +103334,7 @@
                 "id": "wood-stock",
                 "age": 1,
                 "xp": 4,
-                "at": null
+                "at": 2200320
               },
               {
                 "id": "winter-stock",
@@ -104315,13 +103352,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -104363,17 +103400,38 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 60.913127715699375,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "stone",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 128.33333333333334,
-            "stone": 3.6666666666666634,
-            "food": 42.000000000000185,
+            "wood": 298.58333333333337,
+            "stone": 18.666666666666735,
+            "food": 69.99999999999993,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
-            "coin": 12
+            "coin": 4
           },
           "resourceTrends": {
             "wood": {
@@ -104413,16 +103471,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 36.25,
+                "wood": 108.58333333333334,
                 "stone": 0,
-                "food": 42.000000000000185,
+                "food": 69.99999999999993,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
-                "coin": 12
+                "coin": 4
               },
               "capacity": 600,
-              "total": 78.25000000000018
+              "total": 178.58333333333326
             },
             {
               "coord": {
@@ -104431,8 +103489,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 92.08333333333334,
-                "stone": 3.6666666666666634,
+                "wood": 190,
+                "stone": 18.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -104440,7 +103498,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 95.75
+              "total": 208.66666666666674
             }
           ]
         }
@@ -104780,12 +103838,12 @@
               "paused": false
             },
             {
-              "building": "timber-camp",
+              "building": "lumber-camp",
               "coord": {
                 "col": 10,
                 "row": 1
               },
-              "startedAt": 2473920,
+              "startedAt": 5580,
               "workers": [
                 {
                   "id": 0,
@@ -104796,13 +103854,7 @@
                   "arriveAt": 5580
                 }
               ],
-              "paused": false,
-              "annexes": [
-                {
-                  "col": 11,
-                  "row": 2
-                }
-              ]
+              "paused": false
             },
             {
               "building": "quarry",
@@ -104959,19 +104011,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -104983,35 +104027,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -105796,16 +104811,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -105819,8 +104824,8 @@
                 "row": 1
               },
               "targetAmount": 196,
-              "taken": 105.2422462998947,
-              "stored": 10.242246299895102,
+              "taken": 106.64195628922195,
+              "stored": 11.641956289222342,
               "lastAt": 2505600,
               "sendAt": 11
             },
@@ -105971,41 +104976,17 @@
               "sendAt": 11
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 16,
-              "stored": 7,
-              "progress": 0.31786803799170277,
-              "lastAt": 2505600,
-              "sendAt": 10
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 10,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2505600
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 0,
+              "wood": 126.58333333333334,
               "stone": 0,
-              "food": 42.00000000000024,
+              "food": 78.00000000000001,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
-              "coin": 0
+              "coin": 4
             },
             "warehouses": [
               {
@@ -106014,8 +104995,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 33.41666666666667,
-                  "stone": 7.041666666666665,
+                  "wood": 220,
+                  "stone": 22.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -106025,19 +105006,19 @@
               }
             ],
             "past": {
-              "wood": 126.3391966659073,
-              "stone": 18.2941672382095,
-              "food": 145.50686721578575,
+              "wood": 414.7805733219012,
+              "stone": 33.83583390487624,
+              "food": 181.1735338824522,
               "fish": 0,
-              "plank": 7,
+              "plank": 0,
               "smoked-fish": 0,
-              "coin": 0
+              "coin": 4
             },
             "sampledAt": 2505600,
             "trends": {
               "wood": {
-                "shown": "flat",
-                "pending": "up"
+                "shown": "up",
+                "pending": null
               },
               "stone": {
                 "shown": "flat",
@@ -106070,7 +105051,7 @@
             "lastMealAt": 2505600,
             "last": {
               "at": 2505600,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -106126,25 +105107,17 @@
                 "at": 1965600
               },
               {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
+                "id": "wood-stock",
+                "at": 2200320
               },
               {
                 "id": "first-trade",
                 "at": 2280960
-              },
-              {
-                "id": "wood-stock",
-                "at": 2465280
               }
             ],
-            "deliveries": 195,
-            "trades": 4,
-            "tradeValue": 30,
+            "deliveries": 193,
+            "trades": 1,
+            "tradeValue": 4,
             "incidentAt": 1854000,
             "festivals": 0,
             "petitions": 0,
@@ -106153,32 +105126,8 @@
             "events": [],
             "departures": 0
           },
-          "tech": {
-            "owned": [
-              "tree-planting"
-            ],
-            "lastTaxAt": 0
-          },
-          "plantings": [
-            {
-              "camp": {
-                "col": 10,
-                "row": 1
-              },
-              "groves": [
-                {
-                  "coord": {
-                    "col": 13,
-                    "row": 1
-                  },
-                  "cover": "sparse",
-                  "grown": 27360
-                }
-              ],
-              "elapsed": 27360,
-              "lastAt": 2505600
-            }
-          ],
+          "tech": null,
+          "plantings": [],
           "caravanPost": {
             "coord": {
               "col": 7,
@@ -106452,66 +105401,6 @@
               },
               "mood": 62.315562742296606,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 69.26045451918617,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 62.7990413941443,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 61.2213098583743,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 68.75782767590135,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -106523,7 +105412,7 @@
             "current": {
               "kind": "building",
               "building": "fishery",
-              "villagerId": 11,
+              "villagerId": 9,
               "raisedAt": 2451600,
               "dueAt": 2710800
             },
@@ -106603,19 +105492,19 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 1
+                "max": 17
               },
               {
                 "kind": "stone",
                 "lot": 20,
                 "price": 5,
-                "max": 0
+                "max": 1
               },
               {
                 "kind": "food",
                 "lot": 20,
                 "price": 3,
-                "max": 2
+                "max": 3
               },
               {
                 "kind": "fish",
@@ -106674,22 +105563,12 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1517.5416666666665,
+            "freeSpace": 1152.75,
             "tech": {
-              "owned": [
-                "tree-planting"
-              ]
+              "owned": []
             }
           },
-          "plantings": [
-            {
-              "coord": {
-                "col": 13,
-                "row": 1
-              },
-              "progress": 0.03958333333333333
-            }
-          ],
+          "plantings": [],
           "sites": [
             {
               "building": "base-camp",
@@ -106706,12 +105585,12 @@
               "workNow": false
             },
             {
-              "building": "timber-camp",
+              "building": "lumber-camp",
               "coord": {
                 "col": 10,
                 "row": 1
               },
-              "startedAt": 2473920,
+              "startedAt": 5580,
               "workers": [
                 {
                   "id": 0,
@@ -106723,12 +105602,6 @@
                 }
               ],
               "paused": false,
-              "annexes": [
-                {
-                  "col": 11,
-                  "row": 2
-                }
-              ],
               "stage": "finished",
               "progress": 1,
               "working": false,
@@ -106743,8 +105616,8 @@
                   "col": 14,
                   "row": 1
                 },
-                "remaining": 90,
-                "stored": 10.242246299895102,
+                "remaining": 89,
+                "stored": 11.641956289222342,
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
@@ -106840,8 +105713,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "lumber-camp",
@@ -106880,8 +105752,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "plantation",
@@ -106994,8 +105865,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "warehouse",
@@ -107022,39 +105892,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 16,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 7,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -107063,61 +105912,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -107973,16 +106767,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -108225,66 +107009,6 @@
               },
               "mood": 62.315562742296606,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 69.26045451918617,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 62.7990413941443,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 61.2213098583743,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 68.75782767590135,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -108387,35 +107111,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -108458,9 +107156,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -108479,8 +107177,8 @@
           "petition": {
             "kind": "building",
             "building": "fishery",
-            "villagerId": 11,
-            "name": "Zane",
+            "villagerId": 9,
+            "name": "Cora",
             "raisedAt": 2451600,
             "dueAt": 2710800,
             "left": 205200,
@@ -108488,7 +107186,7 @@
           },
           "meal": {
             "at": 2505600,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -108502,15 +107200,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -108618,7 +107316,7 @@
                 "id": "wood-stock",
                 "age": 1,
                 "xp": 4,
-                "at": 2465280
+                "at": 2200320
               },
               {
                 "id": "winter-stock",
@@ -108636,13 +107334,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -108684,22 +107382,43 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
-          "campUpgrade": "wood",
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 61.202884670346975,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
+          "campUpgrade": "food",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 33.41666666666667,
-            "stone": 7.041666666666665,
-            "food": 42.00000000000024,
+            "wood": 346.58333333333337,
+            "stone": 22.666666666666735,
+            "food": 78.00000000000001,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
-            "coin": 0
+            "coin": 4
           },
           "resourceTrends": {
             "wood": {
-              "shown": "flat",
-              "pending": "up"
+              "shown": "up",
+              "pending": null
             },
             "stone": {
               "shown": "flat",
@@ -108734,16 +107453,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 0,
+                "wood": 126.58333333333334,
                 "stone": 0,
-                "food": 42.00000000000024,
+                "food": 78.00000000000001,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
-                "coin": 0
+                "coin": 4
               },
               "capacity": 600,
-              "total": 42.00000000000024
+              "total": 204.58333333333337
             },
             {
               "coord": {
@@ -108752,8 +107471,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 33.41666666666667,
-                "stone": 7.041666666666665,
+                "wood": 220,
+                "stone": 22.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -108761,7 +107480,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 40.458333333333336
+              "total": 242.66666666666674
             }
           ]
         }
@@ -109101,12 +107820,12 @@
               "paused": false
             },
             {
-              "building": "timber-camp",
+              "building": "lumber-camp",
               "coord": {
                 "col": 10,
                 "row": 1
               },
-              "startedAt": 2473920,
+              "startedAt": 5580,
               "workers": [
                 {
                   "id": 0,
@@ -109117,13 +107836,7 @@
                   "arriveAt": 5580
                 }
               ],
-              "paused": false,
-              "annexes": [
-                {
-                  "col": 11,
-                  "row": 2
-                }
-              ]
+              "paused": false
             },
             {
               "building": "quarry",
@@ -109280,19 +107993,11 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false
@@ -109304,35 +108009,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false
             }
@@ -110117,16 +108793,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "harvests": [
@@ -110140,10 +108806,10 @@
                 "row": 1
               },
               "targetAmount": 196,
-              "taken": 122.33217443422642,
-              "stored": 7.332174434226816,
+              "taken": 123.73188442355367,
+              "stored": 8.731884423554055,
               "lastAt": 2592000,
-              "sendAt": 11
+              "sendAt": 10
             },
             {
               "camp": {
@@ -110292,41 +108958,17 @@
               "sendAt": 10
             }
           ],
-          "sawmills": [
-            {
-              "coord": {
-                "col": 11,
-                "row": 1
-              },
-              "raw": 14,
-              "stored": 3,
-              "progress": 0.6873636528566524,
-              "lastAt": 2592000,
-              "sendAt": 11
-            }
-          ],
-          "smokehouses": [
-            {
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "rawWood": 10,
-              "rawFish": 0,
-              "stored": 0,
-              "progress": 0,
-              "lastAt": 2592000
-            }
-          ],
+          "sawmills": [],
+          "smokehouses": [],
           "storage": {
             "camp": {
-              "wood": 0,
+              "wood": 154.58333333333334,
               "stone": 0,
-              "food": 52.0000000000003,
+              "food": 96.00000000000013,
               "fish": 0,
               "plank": 0,
               "smoked-fish": 0,
-              "coin": 20
+              "coin": 4
             },
             "warehouses": [
               {
@@ -110335,8 +108977,8 @@
                   "row": 3
                 },
                 "stock": {
-                  "wood": 28.41666666666667,
-                  "stone": 9.041666666666663,
+                  "wood": 260,
+                  "stone": 26.666666666666735,
                   "food": 0,
                   "fish": 0,
                   "plank": 0,
@@ -110346,13 +108988,13 @@
               }
             ],
             "past": {
-              "wood": 114.33660987934076,
-              "stone": 18.815790785461108,
-              "food": 148.5068672157858,
+              "wood": 477.7779865353347,
+              "stone": 36.357457452127846,
+              "food": 192.17353388245232,
               "fish": 0,
-              "plank": 3,
+              "plank": 0,
               "smoked-fish": 0,
-              "coin": 20
+              "coin": 4
             },
             "sampledAt": 2592000,
             "trends": {
@@ -110391,7 +109033,7 @@
             "lastMealAt": 2592000,
             "last": {
               "at": 2592000,
-              "food": 1.666666666666666,
+              "food": 1.333333333333333,
               "fish": 0,
               "smokedFish": 0,
               "wood": 0,
@@ -110446,25 +109088,17 @@
                 "at": 1965600
               },
               {
-                "id": "sawmill",
-                "at": 2126880
-              },
-              {
-                "id": "smokehouse",
-                "at": 2134080
+                "id": "wood-stock",
+                "at": 2200320
               },
               {
                 "id": "first-trade",
                 "at": 2280960
-              },
-              {
-                "id": "wood-stock",
-                "at": 2465280
               }
             ],
-            "deliveries": 210,
-            "trades": 7,
-            "tradeValue": 50,
+            "deliveries": 207,
+            "trades": 1,
+            "tradeValue": 4,
             "incidentAt": 1854000,
             "festivals": 0,
             "petitions": 0,
@@ -110473,32 +109107,8 @@
             "events": [],
             "departures": 0
           },
-          "tech": {
-            "owned": [
-              "tree-planting"
-            ],
-            "lastTaxAt": 0
-          },
-          "plantings": [
-            {
-              "camp": {
-                "col": 10,
-                "row": 1
-              },
-              "groves": [
-                {
-                  "coord": {
-                    "col": 13,
-                    "row": 1
-                  },
-                  "cover": "sparse",
-                  "grown": 113760
-                }
-              ],
-              "elapsed": 113760,
-              "lastAt": 2592000
-            }
-          ],
+          "tech": null,
+          "plantings": [],
           "caravanPost": {
             "coord": {
               "col": 7,
@@ -110772,66 +109382,6 @@
               },
               "mood": 59.08519412204623,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.60683027096093,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 61.51848777662963,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 60.49453305825591,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.93277988955379,
-              "leavingSince": null
             }
           ],
           "festival": {
@@ -110843,7 +109393,7 @@
             "current": {
               "kind": "building",
               "building": "fishery",
-              "villagerId": 11,
+              "villagerId": 9,
               "raisedAt": 2451600,
               "dueAt": 2710800
             },
@@ -110923,19 +109473,19 @@
                 "kind": "wood",
                 "lot": 20,
                 "price": 4,
-                "max": 1
+                "max": 20
               },
               {
                 "kind": "stone",
                 "lot": 20,
                 "price": 5,
-                "max": 0
+                "max": 1
               },
               {
                 "kind": "food",
                 "lot": 20,
                 "price": 3,
-                "max": 2
+                "max": 4
               },
               {
                 "kind": "fish",
@@ -110994,22 +109544,12 @@
                 "price": 7
               }
             ],
-            "freeSpace": 1510.5416666666663,
+            "freeSpace": 1062.7499999999998,
             "tech": {
-              "owned": [
-                "tree-planting"
-              ]
+              "owned": []
             }
           },
-          "plantings": [
-            {
-              "coord": {
-                "col": 13,
-                "row": 1
-              },
-              "progress": 0.16458333333333333
-            }
-          ],
+          "plantings": [],
           "sites": [
             {
               "building": "base-camp",
@@ -111026,12 +109566,12 @@
               "workNow": false
             },
             {
-              "building": "timber-camp",
+              "building": "lumber-camp",
               "coord": {
                 "col": 10,
                 "row": 1
               },
-              "startedAt": 2473920,
+              "startedAt": 5580,
               "workers": [
                 {
                   "id": 0,
@@ -111043,12 +109583,6 @@
                 }
               ],
               "paused": false,
-              "annexes": [
-                {
-                  "col": 11,
-                  "row": 2
-                }
-              ],
               "stage": "finished",
               "progress": 1,
               "working": false,
@@ -111063,8 +109597,8 @@
                   "col": 14,
                   "row": 1
                 },
-                "remaining": 73,
-                "stored": 7.332174434226816,
+                "remaining": 72,
+                "stored": 8.731884423554055,
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
@@ -111160,8 +109694,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "lumber-camp",
@@ -111200,8 +109733,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "plantation",
@@ -111314,8 +109846,7 @@
                 "capacity": 100,
                 "full": false,
                 "exhausted": false
-              },
-              "lumberUpgrade": null
+              }
             },
             {
               "building": "warehouse",
@@ -111342,39 +109873,18 @@
                 "col": 11,
                 "row": 1
               },
-              "startedAt": 2123280,
+              "startedAt": null,
               "workers": [
                 {
                   "id": 15,
                   "arriveAt": 1964160
-                },
-                {
-                  "id": 16,
-                  "arriveAt": 2123280
-                },
-                {
-                  "id": 17,
-                  "arriveAt": 2123280
                 }
               ],
               "paused": false,
-              "stage": "finished",
-              "progress": 1,
+              "stage": "foundation",
+              "progress": 0,
               "working": false,
-              "workNow": false,
-              "process": {
-                "product": "plank",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 14,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 3,
-                "capacity": 100,
-                "full": false
-              }
+              "workNow": false
             },
             {
               "building": "residence",
@@ -111383,61 +109893,6 @@
                 "row": 3
               },
               "startedAt": 1952640,
-              "workers": [],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false
-            },
-            {
-              "building": "smokehouse",
-              "coord": {
-                "col": 22,
-                "row": 3
-              },
-              "startedAt": 2130480,
-              "workers": [
-                {
-                  "id": 18,
-                  "arriveAt": 2130480
-                },
-                {
-                  "id": 19,
-                  "arriveAt": 2130480
-                }
-              ],
-              "paused": false,
-              "stage": "finished",
-              "progress": 1,
-              "working": false,
-              "workNow": false,
-              "process": {
-                "product": "smoked-fish",
-                "raws": [
-                  {
-                    "kind": "wood",
-                    "stored": 10,
-                    "capacity": 20
-                  },
-                  {
-                    "kind": "fish",
-                    "stored": 0,
-                    "capacity": 20
-                  }
-                ],
-                "stored": 0,
-                "capacity": 100,
-                "full": false
-              }
-            },
-            {
-              "building": "residence",
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "startedAt": 2115360,
               "workers": [],
               "paused": false,
               "stage": "finished",
@@ -112293,16 +110748,6 @@
                 "col": 10,
                 "row": 1
               }
-            },
-            {
-              "from": {
-                "col": 6,
-                "row": 4
-              },
-              "to": {
-                "col": 7,
-                "row": 4
-              }
             }
           ],
           "villagers": [
@@ -112545,66 +110990,6 @@
               },
               "mood": 59.08519412204623,
               "leavingSince": null
-            },
-            {
-              "id": 16,
-              "name": "Bo",
-              "seed": 1528722978,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 70.60683027096093,
-              "leavingSince": null
-            },
-            {
-              "id": 17,
-              "name": "Finn",
-              "seed": 2091390038,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 11,
-                "row": 1
-              },
-              "mood": 61.51848777662963,
-              "leavingSince": null
-            },
-            {
-              "id": 18,
-              "name": "Gil",
-              "seed": 2176443154,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 60.49453305825591,
-              "leavingSince": null
-            },
-            {
-              "id": 19,
-              "name": "Kira",
-              "seed": 371064675,
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "workplace": {
-                "col": 22,
-                "row": 3
-              },
-              "mood": 70.93277988955379,
-              "leavingSince": null
             }
           ],
           "villageSpots": [
@@ -112707,35 +111092,9 @@
                   "row": 2
                 }
               ]
-            },
-            {
-              "home": {
-                "col": 6,
-                "row": 4
-              },
-              "spots": [
-                {
-                  "col": 7,
-                  "row": 4
-                },
-                {
-                  "col": 6,
-                  "row": 3
-                }
-              ]
             }
           ],
           "homes": [
-            {
-              "coord": {
-                "col": 6,
-                "row": 4
-              },
-              "building": "residence",
-              "residents": 4,
-              "capacity": 4,
-              "serial": 4
-            },
             {
               "coord": {
                 "col": 13,
@@ -112778,9 +111137,9 @@
           ],
           "guests": null,
           "population": {
-            "people": 20,
-            "working": 20,
-            "jobs": 20
+            "people": 16,
+            "working": 16,
+            "jobs": 18
           },
           "villagersOut": false,
           "festival": {
@@ -112799,8 +111158,8 @@
           "petition": {
             "kind": "building",
             "building": "fishery",
-            "villagerId": 11,
-            "name": "Zane",
+            "villagerId": 9,
+            "name": "Cora",
             "raisedAt": 2451600,
             "dueAt": 2710800,
             "left": 118800,
@@ -112808,7 +111167,7 @@
           },
           "meal": {
             "at": 2592000,
-            "food": 1.666666666666666,
+            "food": 1.333333333333333,
             "fish": 0,
             "smokedFish": 0,
             "wood": 0,
@@ -112821,15 +111180,15 @@
           ],
           "town": {
             "daily": {
-              "meals": 40,
-              "wood": 15,
-              "stone": 8
+              "meals": 32,
+              "wood": 12,
+              "stone": 6
             },
             "winterDays": 5,
             "winter": {
-              "meals": 300,
-              "wood": 375,
-              "stone": 40
+              "meals": 240,
+              "wood": 300,
+              "stone": 30
             }
           },
           "experience": {
@@ -112937,7 +111296,7 @@
                 "id": "wood-stock",
                 "age": 1,
                 "xp": 4,
-                "at": 2465280
+                "at": 2200320
               },
               {
                 "id": "winter-stock",
@@ -112955,13 +111314,13 @@
                 "id": "sawmill",
                 "age": 2,
                 "xp": 4,
-                "at": 2126880
+                "at": null
               },
               {
                 "id": "smokehouse",
                 "age": 2,
                 "xp": 4,
-                "at": 2134080
+                "at": null
               },
               {
                 "id": "first-trade",
@@ -113003,17 +111362,38 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
-          "campUpgrade": "wood",
+          "selectedVillager": {
+            "id": 2,
+            "name": "Greta",
+            "seed": 207047178,
+            "mood": 62.61153711332008,
+            "home": {
+              "coord": {
+                "col": 13,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 26,
+                "row": 10
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": null
+          },
+          "campUpgrade": "food",
           "greatCampUpgrade": "no-annex",
           "storage": {
-            "wood": 28.41666666666667,
-            "stone": 9.041666666666663,
-            "food": 52.0000000000003,
+            "wood": 414.58333333333337,
+            "stone": 26.666666666666735,
+            "food": 96.00000000000013,
             "fish": 0,
             "plank": 0,
             "smoked-fish": 0,
-            "coin": 20
+            "coin": 4
           },
           "resourceTrends": {
             "wood": {
@@ -113053,16 +111433,16 @@
               },
               "building": "base-camp",
               "stock": {
-                "wood": 0,
+                "wood": 154.58333333333334,
                 "stone": 0,
-                "food": 52.0000000000003,
+                "food": 96.00000000000013,
                 "fish": 0,
                 "plank": 0,
                 "smoked-fish": 0,
-                "coin": 20
+                "coin": 4
               },
               "capacity": 600,
-              "total": 52.0000000000003
+              "total": 250.58333333333348
             },
             {
               "coord": {
@@ -113071,8 +111451,8 @@
               },
               "building": "warehouse",
               "stock": {
-                "wood": 28.41666666666667,
-                "stone": 9.041666666666663,
+                "wood": 260,
+                "stone": 26.666666666666735,
                 "food": 0,
                 "fish": 0,
                 "plank": 0,
@@ -113080,7 +111460,7 @@
                 "coin": 0
               },
               "capacity": 1000,
-              "total": 37.458333333333336
+              "total": 286.66666666666674
             }
           ]
         }

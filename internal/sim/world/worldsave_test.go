@@ -55,8 +55,8 @@ func TestWorldSaveCampUpgradeFull(t *testing.T) {
 	if after.CampUpgrade == "" {
 		t.Fatal("campUpgrade 不该是 null")
 	}
-	// 建造期间功能不变化：住房 / 仓储跟 basecamp 同一份规格
-	wtEq(t, "housing", sim.HousingOf(site.Building), sim.HousingOf("base-camp"))
+	// v0.4.0：grand-camp 住房 = 每住址 + 升营送的闲人（4+4=8，不再是 base-camp 同款）
+	wtEq(t, "housing", sim.HousingOf(site.Building), sim.VillagersPerHome+sim.CampUpgradePop)
 	gotCapacity, _ := sim.StorageCapacityOf(site.Building)
 	wantCapacity, _ := sim.StorageCapacityOf("base-camp")
 	wtEq(t, "storageCapacity", gotCapacity, wantCapacity)

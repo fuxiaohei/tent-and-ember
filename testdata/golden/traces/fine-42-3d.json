@@ -42,6 +42,11 @@
       "tech": "tree-planting"
     },
     {
+      "at": 432,
+      "kind": "selectVillager",
+      "id": 0
+    },
+    {
       "at": 1000,
       "kind": "speed",
       "speed": 2
@@ -60,6 +65,11 @@
       "at": 1295,
       "kind": "buyTech",
       "tech": "corn"
+    },
+    {
+      "at": 1296,
+      "kind": "selectVillager",
+      "id": 1
     },
     {
       "at": 1511,
@@ -101,6 +111,11 @@
       }
     },
     {
+      "at": 2376,
+      "kind": "selectVillager",
+      "id": null
+    },
+    {
       "at": 2591,
       "kind": "buyTech",
       "tech": "tax"
@@ -113,6 +128,10 @@
         "row": 2
       },
       "crop": "corn"
+    },
+    {
+      "at": 2807,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 3023,
@@ -131,6 +150,11 @@
         "row": 3
       },
       "paused": false
+    },
+    {
+      "at": 3456,
+      "kind": "selectVillager",
+      "id": 2
     },
     {
       "at": 3671,
@@ -157,6 +181,10 @@
     {
       "at": 4103,
       "kind": "upgradeCamp"
+    },
+    {
+      "at": 4103,
+      "kind": "upgradeGreatCamp"
     },
     {
       "at": 4189,
@@ -13696,7 +13724,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 0,
+            "name": "Hugo",
+            "seed": 139374202,
+            "mood": 72.13696139352396,
+            "home": {
+              "coord": {
+                "col": 10,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 13,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -14804,7 +14853,21 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Quin",
+            "seed": 3052804842,
+            "mood": 61.88702735491097,
+            "home": {
+              "coord": {
+                "col": 10,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": null,
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -16070,7 +16133,34 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 1,
+            "name": "Quin",
+            "seed": 3052804842,
+            "mood": 59.77862414624542,
+            "home": {
+              "coord": {
+                "col": 10,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 11,
+                "row": 3
+              },
+              "building": "quarry",
+              "serial": 1
+            },
+            "wish": {
+              "kind": "building",
+              "building": "fishery",
+              "villagerId": 1,
+              "raisedAt": 118800,
+              "dueAt": 378000
+            }
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -18559,7 +18649,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 2,
+            "name": "Jon",
+            "seed": 3746561922,
+            "mood": 71.23824273981154,
+            "home": {
+              "coord": {
+                "col": 10,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 13,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
@@ -19999,7 +20110,28 @@
             "events": []
           },
           "founded": null,
-          "selectedVillager": null,
+          "selectedVillager": {
+            "id": 2,
+            "name": "Jon",
+            "seed": 3746561922,
+            "mood": 68.12511540437117,
+            "home": {
+              "coord": {
+                "col": 10,
+                "row": 2
+              },
+              "building": "base-camp"
+            },
+            "workplace": {
+              "coord": {
+                "col": 13,
+                "row": 1
+              },
+              "building": "lumber-camp",
+              "serial": 1
+            },
+            "wish": null
+          },
           "campUpgrade": "experience",
           "greatCampUpgrade": "no-annex",
           "storage": {
