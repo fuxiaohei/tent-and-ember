@@ -30,6 +30,7 @@ export const MapView: Component = () => {
   /** 已解锁块数 1–4 */
   const [unlocked, setUnlocked] = createSignal(1)
   const [patch, setPatch] = createSignal(true)
+  const [clearPath, setClearPath] = createSignal(true)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
   const [weather, setWeather] = createSignal<Weather | 'auto'>('auto')
@@ -40,6 +41,7 @@ export const MapView: Component = () => {
     direction: direction(),
     unlockedCount: unlocked(),
     patch: patch(),
+    clearPath: clearPath(),
   })
   const map = createMemo(() => buildPreviewMap(state()))
 
@@ -204,6 +206,17 @@ export const MapView: Component = () => {
         </button>
         <button type="button" aria-pressed={patch()} onClick={togglePatch}>
           {patch() ? '补丁开' : '补丁关'}
+        </button>
+        <button
+          type="button"
+          aria-pressed={clearPath()}
+          onClick={() => {
+            setClearPath(!clearPath())
+            if (scene !== null) syncInPlace()
+            else rebuild()
+          }}
+        >
+          {clearPath() ? '补丁清路' : '补丁原样'}
         </button>
         <span class="map_readout">
           owned {map().owned.length} · patch {map().patchCells.length}

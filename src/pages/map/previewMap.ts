@@ -41,6 +41,8 @@ export interface PreviewMapOptions {
   readonly unlockedCount: number
   /** 解锁时是否带连接补丁 */
   readonly patch: boolean
+  /** 补丁里是否清出一条可走走廊（默认 true；关掉可看原始地形） */
+  readonly clearPath?: boolean
 }
 
 export interface PreviewMap {
@@ -170,6 +172,57 @@ function connect(a: ReadonlySet<number>, b: ReadonlySet<number>, land: ReadonlyS
   return patch
 }
 
+/**
+ * 从主岛到新块找一条最短的连接路，只清路径上的补丁格：
+ * 地形压成 meadow、树 / 石从 props 里去掉。补丁其余地形照旧，不整片铲平。
+ */
+function clearPatchCorridor(
+  bases: readonly ReadonlySet<number>[],
+  order: readonly number[],
+  owned: readonly number[],
+  inside: ReadonlySet<number>,
+  patchKeys: ReadonlySet<number>,
+): Set<number> {
+  if (owned.length < 2) return new Set()
+  const starts = bases[order[0]]!
+  const goals = new Set<number>()
+  for (const id of owned.slice(1)) for (const key of bases[id]!) goals.add(key)
+
+  const parents = new Map<number, number | null>()
+  const queue: number[] = []
+  for (const key of starts) {
+    if (!inside.has(key)) continue
+    parents.set(key, null)
+    queue.push(key)
+  }
+  let hit: number | null = null
+  for (let head = 0; head < queue.length && hit === null; head++) {
+    const key = queue[head]!
+    const coord = coordOf(key)
+    for (let edge = 0; edge < 6; edge++) {
+      const near = neighborCoord(coord.col, coord.row, edge)
+      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
+      const nearKey = keyOf(near)
+      if (!inside.has(nearKey) || parents.has(nearKey)) continue
+      parents.set(nearKey, key)
+      if (goals.has(nearKey)) {
+        hit = nearKey
+        break
+      }
+      queue.push(nearKey)
+    }
+  }
+  if (hit === null) return new Set(patchKeys)
+
+  const clear = new Set<number>()
+  let current: number | null = hit
+  while (current !== null) {
+    if (patchKeys.has(current)) clear.add(current)
+    current = parents.get(current) ?? null
+  }
+  return clear
+}
+
 /** 组装展示地图：owned 块的 base + 生效补丁 → 全局 shape / terrain / tiles / props */
 export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
   // 四块的形只算一遍：base 键集与地形生成都吃它
@@ -209,6 +262,20 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
   }
   const owned = order.slice(0, count)
   const activePatch = patchSteps.slice(0, count - 1)
+  const patchByOwner = new Map<number, Set<number>>()
+  const patchKeys = new Set<number>()
+  activePatch.forEach((patch, step) => {
+    const owner = order[step + 1]!
+    let set = patchByOwner.get(owner)
+    if (set === undefined) {
+      set = new Set()
+      patchByOwner.set(owner, set)
+    }
+    for (const key of patch) {
+      set.add(key)
+      patchKeys.add(key)
+    }
+  })
   // 焦点步 = 本次解锁的新块；还没解锁先预览第一步（描边照画，看它是怎么圈的）
   const stage = Math.min(Math.max(count - 1, 1), order.length - 1)
   const focusKeys = new Set<number>(bases[order[stage]]!)
@@ -249,39 +316,48 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
   for (const id of owned) for (const key of bases[id]!) inside.add(key)
   for (const patch of activePatch) for (const key of patch) inside.add(key)
 
-  // 每块用自己的 seed 在本地帧生成地形再平移合并：主岛与默认图逐格一致；新格只画长出来的。
-  // 每块 / 每条补丁同时记成「片」：树是按片长的一条随机流，混在一张图里吃会错位，
-  // 解锁或开关补丁就会重摇别处的树 —— 按片各开一条流再合并就没有这回事
-  const tiles: TerrainTile[] = []
+  // 主岛仍在 32×40 本地帧生成再平移：黄金值 / 旧档逐格不变。
+  // 新块把「base + 自己那条补丁」合成一块再跑地形，湖 / 石 / 林会真的长进补丁；
+  // 主岛不参与补丁合成。
   const regions: { tiles: TerrainTile[]; seed: number }[] = []
   for (const id of owned) {
-    const origin = ORIGINS[id]!
-    const localTerrain = buildTerrain(
-      GRID_FRAME,
-      shapes[id]!.inside,
+    if (id === order[0]) {
+      const origin = ORIGINS[id]!
+      const localTerrain = buildTerrain(
+        GRID_FRAME,
+        shapes[id]!.inside,
+        options.seed + id,
+        TERRAIN_PROFILES[options.terrain],
+      )
+      const region: TerrainTile[] = []
+      for (const tile of localTerrain.tiles) {
+        region.push({ ...tile, col: tile.col + origin.col, row: tile.row + origin.row })
+      }
+      regions.push({ tiles: region, seed: options.seed + id })
+      continue
+    }
+    const compose = new Set<number>(bases[id]!)
+    for (const key of patchByOwner.get(id) ?? []) compose.add(key)
+    const composed = buildTerrain(
+      GLOBAL_FRAME,
+      compose,
       options.seed + id,
       TERRAIN_PROFILES[options.terrain],
     )
-    const region: TerrainTile[] = []
-    for (const tile of localTerrain.tiles) {
-      const moved = { ...tile, col: tile.col + origin.col, row: tile.row + origin.row }
-      tiles.push(moved)
-      region.push(moved)
-    }
-    regions.push({ tiles: region, seed: options.seed + id })
+    regions.push({ tiles: composed.tiles.slice(), seed: options.seed + id })
   }
-  activePatch.forEach((patch, step) => {
-    const region: TerrainTile[] = []
-    for (const key of patch) {
-      const cell = coordOf(key)
-      const tile: TerrainTile = { col: cell.col, row: cell.row, terrain: 'meadow' }
-      tiles.push(tile)
-      region.push(tile)
+
+  const clearKeys = options.clearPath === false
+    ? new Set<number>()
+    : clearPatchCorridor(bases, order, owned, inside, patchKeys)
+  const tilesByKey = new Map<number, TerrainTile>()
+  for (const region of regions) {
+    for (const tile of region.tiles) {
+      const key = keyOf(tile)
+      tilesByKey.set(key, clearKeys.has(key) ? { ...tile, terrain: 'meadow' } : tile)
     }
-    // 补丁的树另开一档种子，与四块地（seed + 0..3）错开
-    regions.push({ tiles: region, seed: options.seed + ORIGINS.length + step })
-  })
-  tiles.sort((a, b) => a.row - b.row || a.col - b.col)
+  }
+  const tiles = [...tilesByKey.values()].sort((a, b) => a.row - b.row || a.col - b.col)
   const byKey = new Map(tiles.map((tile) => [keyOf(tile), tile.terrain]))
   const terrain: TerrainMap = {
     tiles,
@@ -292,12 +368,20 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
   const cells = [...inside].sort((a, b) => a - b).map(coordOf)
   const shape: MapShape = { seed: options.seed, frame: GLOBAL_FRAME, inside, cells }
   const covers = new Map<string, TreeCover>()
-  const trees: TreePlacement[] = []
+  const regionCoverSets: { terrain: TerrainMap; covers: Map<string, TreeCover>; seed: number }[] = []
   for (const region of regions) {
     const regionTerrain: TerrainMap = { tiles: region.tiles, terrainAt: terrain.terrainAt }
     const regionCovers = buildCovers(regionTerrain, region.seed)
+    for (const key of clearKeys) {
+      const cell = coordOf(key)
+      regionCovers.delete(`${cell.col},${cell.row}`)
+    }
     for (const [key, cover] of regionCovers) covers.set(key, cover)
-    trees.push(...buildTrees(regionTerrain, region.seed, regionCovers))
+    regionCoverSets.push({ terrain: regionTerrain, covers: regionCovers, seed: region.seed })
+  }
+  const trees: TreePlacement[] = []
+  for (const region of regionCoverSets) {
+    trees.push(...buildTrees(region.terrain, region.seed, region.covers))
   }
   // 焦点新块（base + 补丁）的边界描边：有邻格在圈外的格算边界格，相邻的连成一圈
   const isEdgeCell = (key: number): boolean => {
