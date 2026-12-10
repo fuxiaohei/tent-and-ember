@@ -376,3 +376,9 @@ const VillagerDepartureGameSeconds = 48 * 3600
 
 // GuestWaitGameSeconds 门外新人等答复的窗口：超时按请回走人。
 const GuestWaitGameSeconds = 24 * 3600
+
+// 年景的柴火乘数（TS OMEN_FUEL_*）：暖冬少烧、严冬多备。
+const (
+	OmenFuelWarm  = 0.7
+	OmenFuelHarsh = 1.3
+)
