@@ -37,10 +37,26 @@ type MealTally struct {
 // EmptyMealTally 是空的一餐：开局与没有居民时用。
 var EmptyMealTally = MealTally{}
 
+// PersonMiss 是一顿里一个人的缺额：没吃到的份额 / 没烧到的柴（v0.4.0）。
+type PersonMiss struct {
+	Unfed float64 `json:"unfed"`
+	Cold  float64 `json:"cold"`
+}
+
 // MealResult 是一餐跑完的库存与账目。
 type MealResult struct {
 	Stock ResourceStock `json:"stock"`
 	Tally MealTally     `json:"tally"`
+	// People 是按人头逐个记的缺额（v0.4.0）：合计恒等于 tally 的 Unfed / Cold。
+	People []PersonMiss `json:"people"`
+}
+
+// PeopleSeedSalt 是「第几个人是哪个村民」的置换盐：与吃哪种的抽取分开（v0.4.0）。
+const PeopleSeedSalt = 5231
+
+// MealPeopleOf 第几个人是哪个村民：另一条随机序列摇的置换，同餐同结果（TS mealPeopleOf）。
+func MealPeopleOf(mapSeed uint32, mealIndex int, ids []int) []int {
+	return Shuffle(ids, Mulberry32(MixSeed(mapSeed, uint32(mealIndex), PeopleSeedSalt)))
 }
 
 // NormalizeMealChoices 收成合法集合：只留口粮、去重、按 MealKinds 序；空 / 缺省 / 全非法按默认（至少一种）。
@@ -116,7 +132,7 @@ func MealRng(mapSeed uint32, mealIndex int) func() float64 {
 // fuelShare 是这一轮每人烧几份（每人 8 小时 1 点，按小时结算就是 1/8），与 share 相同时柴火同份额。
 // 每抽完一个人就扣一份，后面的人按新的余量算权重；抽中的不够一份就吃光它，
 // 剩下的份数按 MealKinds 序找其余勾选的种类补，都没了记 unfed。
-func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float64, share, fuelShare float64, choices []string) MealResult {
+func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float64, share, fuelShare float64, choices []string, fuelRate float64) MealResult {
 	next := stock
 	food := 0.0
 	fish := 0.0
@@ -126,7 +142,8 @@ func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float
 	cold := 0.0
 	count := max(0, people)
 	portion := math.Max(0, share)
-	fuelPortion := math.Max(0, fuelShare)
+	fuelPortion := math.Max(0, fuelShare) * fuelRate // 柴火倍率（年景）：只乘柴火不动口粮（v0.4.0）
+	misses := make([]PersonMiss, 0, count)
 
 	// eatFrom 从一种口粮里吃掉尽量多的份数：交回还缺多少份。
 	eatFrom := func(kind string, needed float64) float64 {
@@ -164,6 +181,7 @@ func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float
 			unfed += needed
 		}
 
+		missedCold := 0.0
 		if winter {
 			fuel := fuelPortion
 			if next.At("wood") > 0 {
@@ -175,10 +193,12 @@ func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float
 			if fuel > 0 {
 				cold += fuel
 			}
+			missedCold = fuel
 		}
+		misses = append(misses, PersonMiss{Unfed: math.Max(needed, 0), Cold: missedCold})
 	}
 
-	return MealResult{Stock: next, Tally: MealTally{Food: food, Fish: fish, SmokedFish: smokedFish, Wood: wood, Unfed: unfed, Cold: cold}}
+	return MealResult{Stock: next, Tally: MealTally{Food: food, Fish: fish, SmokedFish: smokedFish, Wood: wood, Unfed: unfed, Cold: cold}, People: misses}
 }
 
 // UpkeepCostOf 是 n 座建成建筑一天的维护费：木头 n 点、石头 n/2 向上取整（不算 0.5）。
@@ -197,7 +217,7 @@ type DailyConsumption struct {
 
 // DailyConsumptionOf 是当前季节一整天的消耗：口粮按人头摊（平时 12h 一份、冬天 8h 一份），
 // 木 = 维护 + 冬季柴火（每人 8h 一点），石 = 维护。人数 / 建筑数先向下取整。
-func DailyConsumptionOf(people, buildings int, winter bool) DailyConsumption {
+func DailyConsumptionOf(people, buildings int, winter bool, fuelRate float64) DailyConsumption {
 	count := max(0, people)
 	upkeep := UpkeepCostOf(buildings)
 	mealSeconds := float64(VillagerMealGameSeconds)
@@ -207,14 +227,14 @@ func DailyConsumptionOf(people, buildings int, winter bool) DailyConsumption {
 	meals := float64(count) * (DayGameSeconds / mealSeconds)
 	fuel := 0.0
 	if winter {
-		fuel = float64(count) * (DayGameSeconds / VillagerFuelGameSeconds)
+		fuel = float64(count) * (DayGameSeconds / VillagerFuelGameSeconds) * fuelRate
 	}
 	return DailyConsumption{Meals: meals, Wood: upkeep.Wood + fuel, Stone: upkeep.Stone}
 }
 
 // WinterConsumptionOf 是过冬总量：days 天都按冬季速率算，0 天全 0。
-func WinterConsumptionOf(people, buildings, days int) DailyConsumption {
-	daily := DailyConsumptionOf(people, buildings, true)
+func WinterConsumptionOf(people, buildings, days int, fuelRate float64) DailyConsumption {
+	daily := DailyConsumptionOf(people, buildings, true, fuelRate)
 	span := max(0, days)
 	return DailyConsumption{Meals: daily.Meals * float64(span), Wood: daily.Wood * float64(span), Stone: daily.Stone * float64(span)}
 }

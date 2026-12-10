@@ -58,7 +58,7 @@ func MilestoneFactsOf(input MilestoneFactsInput) MilestoneFacts {
 		People:   input.People,
 		Meals:    MealStockOf(input.Storage, input.MealChoices),
 		// 口粮份数与建筑数无关（只影响木石），建筑数传 0
-		WinterNeed:  WinterConsumptionOf(input.People, 0, DaysPerSeason).Meals,
+		WinterNeed:  WinterConsumptionOf(input.People, 0, DaysPerSeason, 1).Meals,
 		WinterClean: WinterCleanOf(input.IncidentAt, input.Seconds),
 		Deliveries:  input.Deliveries,
 		Trades:      input.Trades,

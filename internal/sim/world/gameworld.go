@@ -1083,9 +1083,9 @@ func (w *GameWorld) View() *WorldView {
 		Meal:         MealView{MealTally: consumption.Last.MealTally, At: consumption.Last.At},
 		MealChoices:  mealPlan.Choices,
 		Town: TownView{
-			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow),
+			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow, 1),
 			WinterDays: winterDays,
-			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays),
+			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, 1),
 		},
 		Experience: sim.ExperienceViewOf(experience.State, sim.Age2Unlocks(*sites, tech), experience.Notices),
 		CampUpgrade: sim.CampUpgradeBlock(

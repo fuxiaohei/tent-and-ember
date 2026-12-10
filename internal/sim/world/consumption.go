@@ -111,6 +111,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 				mealShare,
 				fuelShare,
 				choices,
+				1, // 柴火倍率（年景）：W1 先恒 1，W2 接 omen
 			)
 			aggregate = result.Stock
 			eatenFood += result.Tally.Food

@@ -36,7 +36,7 @@ func TestConsumptionPickMealKindWeighted(t *testing.T) {
 func TestConsumptionDeductPerPerson(t *testing.T) {
 	// 按人头逐个扣食物 / 鱼；库存不足时只扣到 0 并记下没吃上的人
 	// TS 缺省 share=1、fuelShare=share、choices=MEAL_KINDS
-	mixed := ConsumeCycle(ResourceStock{Food: 2, Fish: 2}, 4, false, consumptionFixedRng(0), 1, 1, MealKinds)
+	mixed := ConsumeCycle(ResourceStock{Food: 2, Fish: 2}, 4, false, consumptionFixedRng(0), 1, 1, MealKinds, 1)
 	if mixed.Tally != (MealTally{Food: 2, Fish: 2}) {
 		t.Fatalf("mixed.tally = %+v", mixed.Tally)
 	}
@@ -44,7 +44,7 @@ func TestConsumptionDeductPerPerson(t *testing.T) {
 		t.Fatalf("mixed.stock 应扣光，得到 %+v", mixed.Stock)
 	}
 
-	short := ConsumeCycle(ResourceStock{Food: 2}, 4, false, consumptionFixedRng(0.5), 1, 1, MealKinds)
+	short := ConsumeCycle(ResourceStock{Food: 2}, 4, false, consumptionFixedRng(0.5), 1, 1, MealKinds, 1)
 	if short.Tally != (MealTally{Food: 2, Unfed: 2}) {
 		t.Fatalf("short.tally = %+v", short.Tally)
 	}
@@ -55,7 +55,7 @@ func TestConsumptionDeductPerPerson(t *testing.T) {
 
 func TestConsumptionWinterWood(t *testing.T) {
 	// 冬天按人头扣木材，不够时记下没柴的人；非冬天不动木材
-	winter := ConsumeCycle(ResourceStock{Food: 4, Wood: 3}, 4, true, consumptionFixedRng(0.5), 1, 1, MealKinds)
+	winter := ConsumeCycle(ResourceStock{Food: 4, Wood: 3}, 4, true, consumptionFixedRng(0.5), 1, 1, MealKinds, 1)
 	if winter.Tally != (MealTally{Food: 4, Wood: 3, Cold: 1}) {
 		t.Fatalf("winter.tally = %+v", winter.Tally)
 	}
@@ -63,7 +63,7 @@ func TestConsumptionWinterWood(t *testing.T) {
 		t.Fatalf("winter.stock.wood = %v，期望 0", winter.Stock.At("wood"))
 	}
 
-	spring := ConsumeCycle(ResourceStock{Food: 4, Wood: 3}, 4, false, consumptionFixedRng(0.5), 1, 1, MealKinds)
+	spring := ConsumeCycle(ResourceStock{Food: 4, Wood: 3}, 4, false, consumptionFixedRng(0.5), 1, 1, MealKinds, 1)
 	if spring.Tally.Wood != 0 || spring.Tally.Cold != 0 {
 		t.Fatalf("spring.tally 不该动木材 / 记冷，得到 %+v", spring.Tally)
 	}
@@ -85,7 +85,7 @@ func TestConsumptionMealRngReproducible(t *testing.T) {
 
 func TestConsumptionHourlyShares(t *testing.T) {
 	// 按小时只扣每人 1/12 份，柴火按自己的 1/8 份扣，与口粮份额无关
-	hourly := ConsumeCycle(ResourceStock{Food: 10}, 4, false, consumptionFixedRng(0), 1.0/12, 1.0/12, MealKinds)
+	hourly := ConsumeCycle(ResourceStock{Food: 10}, 4, false, consumptionFixedRng(0), 1.0/12, 1.0/12, MealKinds, 1)
 	if !closeTo(hourly.Tally.Food, 4.0/12, 2) {
 		t.Fatalf("hourly.tally.food = %v", hourly.Tally.Food)
 	}
@@ -97,7 +97,7 @@ func TestConsumptionHourlyShares(t *testing.T) {
 	}
 
 	// 不传 fuelShare 时柴火跟口粮同一份（TS 缺省 fuelShare=share）
-	winterHourly := ConsumeCycle(ResourceStock{Food: 10, Wood: 10}, 4, true, consumptionFixedRng(0), 1.0/12, 1.0/12, MealKinds)
+	winterHourly := ConsumeCycle(ResourceStock{Food: 10, Wood: 10}, 4, true, consumptionFixedRng(0), 1.0/12, 1.0/12, MealKinds, 1)
 	if !closeTo(winterHourly.Tally.Wood, 4.0/12, 2) {
 		t.Fatalf("winterHourly.tally.wood = %v", winterHourly.Tally.Wood)
 	}
@@ -105,7 +105,7 @@ func TestConsumptionHourlyShares(t *testing.T) {
 		t.Fatalf("winterHourly.stock.wood = %v", winterHourly.Stock.At("wood"))
 	}
 
-	winter := ConsumeCycle(ResourceStock{Food: 10, Wood: 10}, 4, true, consumptionFixedRng(0), 1.0/12, 1.0/8, MealKinds)
+	winter := ConsumeCycle(ResourceStock{Food: 10, Wood: 10}, 4, true, consumptionFixedRng(0), 1.0/12, 1.0/8, MealKinds, 1)
 	if !closeTo(winter.Tally.Food, 4.0/12, 2) {
 		t.Fatalf("winter.tally.food = %v", winter.Tally.Food)
 	}
@@ -132,7 +132,7 @@ func TestConsumptionUpkeepCost(t *testing.T) {
 func TestConsumptionNoMutationNoPeople(t *testing.T) {
 	// 不改入参；没有居民时什么都不扣
 	before := ResourceStock{Food: 3, Fish: 2, Wood: 1}
-	result := ConsumeCycle(before, 0, true, consumptionFixedRng(0.5), 1, 1, MealKinds)
+	result := ConsumeCycle(before, 0, true, consumptionFixedRng(0.5), 1, 1, MealKinds, 1)
 	if result.Stock != before {
 		t.Fatalf("result.stock = %+v，期望原样 %+v", result.Stock, before)
 	}
@@ -220,7 +220,7 @@ func TestConsumptionPickMealKindByValue(t *testing.T) {
 func TestConsumptionUnpickedKindsUntouched(t *testing.T) {
 	// 没勾的种类一口不动：只吃鱼时食物原样留着，鱼吃光也饿着
 	onlyFish := ResourceStock{Food: 5, Fish: 1}
-	fed := ConsumeCycle(onlyFish, 1, false, consumptionFixedRng(0), 1, 1, []string{"fish"})
+	fed := ConsumeCycle(onlyFish, 1, false, consumptionFixedRng(0), 1, 1, []string{"fish"}, 1)
 	if fed.Stock != (ResourceStock{Food: 5}) {
 		t.Fatalf("fed.stock = %+v，期望 只剩食物 5", fed.Stock)
 	}
@@ -228,7 +228,7 @@ func TestConsumptionUnpickedKindsUntouched(t *testing.T) {
 		t.Fatalf("fed.tally = %+v", fed.Tally)
 	}
 	// 鱼没了：食物还在也不能吃
-	starved := ConsumeCycle(fed.Stock, 2, false, consumptionFixedRng(0), 1, 1, []string{"fish"})
+	starved := ConsumeCycle(fed.Stock, 2, false, consumptionFixedRng(0), 1, 1, []string{"fish"}, 1)
 	if starved.Stock.At("food") != 5 || starved.Tally.Unfed != 2 {
 		t.Fatalf("starved = 食物 %v / unfed %v", starved.Stock.At("food"), starved.Tally.Unfed)
 	}
@@ -236,7 +236,7 @@ func TestConsumptionUnpickedKindsUntouched(t *testing.T) {
 
 func TestConsumptionSmokedFishPortions(t *testing.T) {
 	// 只勾熏鱼时 1 条顶 3 份：1/3 条一条，吃光后记缺口
-	three := ConsumeCycle(ResourceStock{SmokedFish: 1}, 3, false, consumptionFixedRng(0), 1, 1, []string{"smoked-fish"})
+	three := ConsumeCycle(ResourceStock{SmokedFish: 1}, 3, false, consumptionFixedRng(0), 1, 1, []string{"smoked-fish"}, 1)
 	if !closeTo(three.Stock.At("smoked-fish"), 0, 2) {
 		t.Fatalf("three.stock.smoked-fish = %v", three.Stock.At("smoked-fish"))
 	}
@@ -247,7 +247,7 @@ func TestConsumptionSmokedFishPortions(t *testing.T) {
 		t.Fatalf("three.tally.unfed = %v", three.Tally.Unfed)
 	}
 
-	four := ConsumeCycle(ResourceStock{SmokedFish: 1}, 4, false, consumptionFixedRng(0), 1, 1, []string{"smoked-fish"})
+	four := ConsumeCycle(ResourceStock{SmokedFish: 1}, 4, false, consumptionFixedRng(0), 1, 1, []string{"smoked-fish"}, 1)
 	if !closeTo(four.Stock.At("smoked-fish"), 0, 2) {
 		t.Fatalf("four.stock.smoked-fish = %v", four.Stock.At("smoked-fish"))
 	}
@@ -262,7 +262,7 @@ func TestConsumptionSmokedFishPortions(t *testing.T) {
 func TestConsumptionTopUpByMealKindOrder(t *testing.T) {
 	// 抽中的不够一份就吃光它，剩下的按口粮序找其余勾选的补
 	// 食物只剩半份：先吃它，再用鱼补剩下半份
-	split := ConsumeCycle(ResourceStock{Food: 0.5, Fish: 5}, 1, false, consumptionFixedRng(0), 1, 1, []string{"food", "fish"})
+	split := ConsumeCycle(ResourceStock{Food: 0.5, Fish: 5}, 1, false, consumptionFixedRng(0), 1, 1, []string{"food", "fish"}, 1)
 	if split.Tally != (MealTally{Food: 0.5, Fish: 0.5}) {
 		t.Fatalf("split.tally = %+v", split.Tally)
 	}
@@ -277,7 +277,7 @@ func TestConsumptionTopUpByMealKindOrder(t *testing.T) {
 func TestConsumptionThreeKindChoices(t *testing.T) {
 	// 勾选的种类可以多于两种：三种全勾时抽中熏鱼后仍会补其余种类
 	// 只有 0.1 条熏鱼（值 0.3 份），抽中它后按序补食物
-	mixed := ConsumeCycle(ResourceStock{Food: 5, SmokedFish: 0.1}, 1, false, consumptionFixedRng(0.99), 1, 1, append([]string(nil), MealKinds...))
+	mixed := ConsumeCycle(ResourceStock{Food: 5, SmokedFish: 0.1}, 1, false, consumptionFixedRng(0.99), 1, 1, append([]string(nil), MealKinds...), 1)
 	if !closeTo(mixed.Tally.SmokedFish, 0.1, 2) {
 		t.Fatalf("mixed.tally.smokedFish = %v", mixed.Tally.SmokedFish)
 	}
@@ -291,36 +291,36 @@ func TestConsumptionThreeKindChoices(t *testing.T) {
 
 func TestConsumptionDailyPeacetime(t *testing.T) {
 	// 平时每天：口粮 2 份/人、木 1 点/座、石每两座 1 点
-	if got := DailyConsumptionOf(4, 3, false); got != (DailyConsumption{Meals: 8, Wood: 3, Stone: 2}) {
+	if got := DailyConsumptionOf(4, 3, false, 1); got != (DailyConsumption{Meals: 8, Wood: 3, Stone: 2}) {
 		t.Fatalf("daily(4,3,false) = %+v", got)
 	}
-	if got := DailyConsumptionOf(0, 0, false); got != (DailyConsumption{}) {
+	if got := DailyConsumptionOf(0, 0, false, 1); got != (DailyConsumption{}) {
 		t.Fatalf("daily(0,0,false) = %+v", got)
 	}
-	if got := DailyConsumptionOf(2, 1, false); got != (DailyConsumption{Meals: 4, Wood: 1, Stone: 1}) {
+	if got := DailyConsumptionOf(2, 1, false, 1); got != (DailyConsumption{Meals: 4, Wood: 1, Stone: 1}) {
 		t.Fatalf("daily(2,1,false) = %+v", got)
 	}
 }
 
 func TestConsumptionDailyWinter(t *testing.T) {
 	// 冬天每天：口粮 3 份/人，木里再加每人 3 点柴火
-	if got := DailyConsumptionOf(4, 3, true); got != (DailyConsumption{Meals: 12, Wood: 15, Stone: 2}) {
+	if got := DailyConsumptionOf(4, 3, true, 1); got != (DailyConsumption{Meals: 12, Wood: 15, Stone: 2}) {
 		t.Fatalf("daily(4,3,true) = %+v", got)
 	}
-	if got := DailyConsumptionOf(0, 2, true); got != (DailyConsumption{Meals: 0, Wood: 2, Stone: 1}) {
+	if got := DailyConsumptionOf(0, 2, true, 1); got != (DailyConsumption{Meals: 0, Wood: 2, Stone: 1}) {
 		t.Fatalf("daily(0,2,true) = %+v", got)
 	}
 }
 
 func TestConsumptionWinterTotal(t *testing.T) {
 	// 过冬总量 = 冬季每天 × 天数；0 天全 0
-	if got := WinterConsumptionOf(4, 1, 5); got != (DailyConsumption{Meals: 60, Wood: 65, Stone: 5}) {
+	if got := WinterConsumptionOf(4, 1, 5, 1); got != (DailyConsumption{Meals: 60, Wood: 65, Stone: 5}) {
 		t.Fatalf("winter(4,1,5) = %+v", got)
 	}
-	if got := WinterConsumptionOf(4, 1, 0); got != (DailyConsumption{}) {
+	if got := WinterConsumptionOf(4, 1, 0, 1); got != (DailyConsumption{}) {
 		t.Fatalf("winter(4,1,0) = %+v", got)
 	}
-	if got := WinterConsumptionOf(2, 2, 3); got != (DailyConsumption{Meals: 18, Wood: 24, Stone: 3}) {
+	if got := WinterConsumptionOf(2, 2, 3, 1); got != (DailyConsumption{Meals: 18, Wood: 24, Stone: 3}) {
 		t.Fatalf("winter(2,2,3) = %+v", got)
 	}
 }
