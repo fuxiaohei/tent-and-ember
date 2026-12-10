@@ -331,3 +331,48 @@ var CropSpecs = map[string]CropSpec{
 
 // DefaultPlantationCrop 是新种植园默认种什么。
 const DefaultPlantationCrop CropId = "berry"
+
+// —— 特质与心情（v0.4.0，TS core/balance 的 TRAIT_*/MOOD_*）——
+
+// TraitID 是特质 id：每人一档，按外貌种子摇（TraitOf），现算不入档。
+type TraitID = string
+
+// TraitSpec 是特质规格：Buildings 是对口建筑（伐木场与 timber camp 同待遇），空 = 不对口。
+type TraitSpec struct {
+	ID        TraitID
+	Buildings []PlaceableBuilding
+	MoodBase  float64
+}
+
+// TraitSpecs 是六种特质（TS TRAIT_SPECS，表序 = 摇取下标序）。
+var TraitSpecs = []TraitSpec{
+	{ID: "fisher", Buildings: []PlaceableBuilding{"fishery"}, MoodBase: 60},
+	{ID: "axer", Buildings: []PlaceableBuilding{"lumber-camp", "timber-camp"}, MoodBase: 60},
+	{ID: "mason", Buildings: []PlaceableBuilding{"quarry"}, MoodBase: 60},
+	{ID: "green-thumb", Buildings: []PlaceableBuilding{"plantation"}, MoodBase: 60},
+	{ID: "handy", Buildings: []PlaceableBuilding{"sawmill", "smokehouse"}, MoodBase: 60},
+	{ID: "optimist", Buildings: []PlaceableBuilding{}, MoodBase: 70},
+}
+
+// TraitMatchBonus 是对口加成（TS TRAIT_MATCH_BONUS）。
+const TraitMatchBonus = 1.25
+
+// —— 心情（TS MOOD_*）——
+const (
+	MoodBase        = 60.0  // 基准线兜底（乐天走 TraitSpecs.MoodBase）
+	MoodMatchBonus  = 10.0  // 对当前工作对口，基准线再抬这么多
+	MoodDrop        = 6.0   // 缺额一小时扣多少：没吃到与没烧到两项各自乘比例、可叠加
+	MoodRecoverUp   = 2.0   // 不缺的小时：低于基准抬这么多
+	MoodRecoverDown = 1.0   // 不缺的小时：高于基准扣这么多
+	MoodLow         = 20.0  // 想走线：心情不高于它就是想走档
+	MoodRateFloor   = 0.5   // 心情系数谷底
+	MoodRateSpan    = 120.0 // 心情系数跨度
+	MoodRateCeil    = 1.25  // 心情系数天花板
+	MoodJitterAmp   = 1.0   // 每人每拍的心情抖动上限（TS MOOD_JITTER）
+)
+
+// VillagerDepartureGameSeconds 挂进想走档多久才离乡：满 48 游戏小时后第一个 08:00 走人。
+const VillagerDepartureGameSeconds = 48 * 3600
+
+// GuestWaitGameSeconds 门外新人等答复的窗口：超时按请回走人。
+const GuestWaitGameSeconds = 24 * 3600

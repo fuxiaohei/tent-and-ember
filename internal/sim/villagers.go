@@ -30,6 +30,95 @@ type Villager struct {
 	Home TileCoord `json:"home"`
 	// Workplace 是工作地：闲人是 nil，派工后是工地那一格。
 	Workplace *TileCoord `json:"workplace"`
+	// Mood 是心情 0~100，开局 MoodBase（v0.4.0）；结算与档位在 mood.go。
+	// 序列化随 4B.5⑩ 换代——现语料（c77e189）的 villagers 只有五键，暂不入档。
+	Mood float64 `json:"-"`
+	// LeavingSince 是离乡计时起点（游戏秒）：心情挂进想走档那一刻起，回升清 nil（v0.4.0）。
+	LeavingSince *float64 `json:"-"`
+}
+
+// —— 特质与心情（v0.4.0，TS core/villagers 的 traitOf 系）——
+
+// TraitSalt 是特质摇取的盐：与名字 / 外貌分开，互不牵动。
+const TraitSalt = 4231
+
+// ArrivalSalt 是缺人摇号的盐：与名字 / 外貌分开。
+const ArrivalSalt = 3313
+
+// ArrivalCountOf 缺人档摇号：0 位不来、1 位来 1、2~3 位摇 1~2、≥4 位摇 2~3（同 salt 同结果）。
+func ArrivalCountOf(vacancies int, salt uint32) int {
+	if vacancies <= 0 {
+		return 0
+	}
+	if vacancies == 1 {
+		return 1
+	}
+	low, high := 1, 2
+	if vacancies >= 4 {
+		low, high = 2, 3
+	}
+	return low + int(HashUnit(salt, ArrivalSalt)*float64(high-low+1))
+}
+
+// TraitOf 这个人的特质：同种子永远同一种，不入档（TS traitOf）。
+func TraitOf(seed uint32) TraitID {
+	return TraitSpecs[int(HashUnit(seed, TraitSalt)*float64(len(TraitSpecs)))%len(TraitSpecs)].ID
+}
+
+// TraitMatches 这人对不对这座的口（TS traitMatches）。
+func TraitMatches(trait TraitID, building PlaceableBuilding) bool {
+	for _, spec := range TraitSpecs {
+		if spec.ID != trait {
+			continue
+		}
+		for _, b := range spec.Buildings {
+			if b == building {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+// NextVillagerID 下一个可用 id：从现存最大 id 续号，离乡后人数缩水也不会撞号。
+func NextVillagerID(villagers []Villager) int {
+	highest := -1
+	for _, v := range villagers {
+		if v.ID > highest {
+			highest = v.ID
+		}
+	}
+	return highest + 1
+}
+
+// VillagerPick 是屏幕上的一个可选小人：Visible 为 false 的（在屋里 / 已收工）不进候选。
+type VillagerPick struct {
+	ID      int
+	X, Y    float64
+	Visible bool
+}
+
+// PickVillagerAt 指针 radius 像素以内最近的小人：超距 / 没有候选交 -1，
+// 并列取 id 小的（TS pickVillagerAt）。屏幕坐标由调用方投影好再送进来。
+func PickVillagerAt(candidates []VillagerPick, x, y, radius float64) (int, bool) {
+	picked, best := 0, radius*radius
+	found := false
+	for _, candidate := range candidates {
+		if !candidate.Visible {
+			continue
+		}
+		dx, dy := candidate.X-x, candidate.Y-y
+		distance := dx*dx + dy*dy
+		if distance > best {
+			continue
+		}
+		if distance == best && found && candidate.ID >= picked {
+			continue
+		}
+		picked, best, found = candidate.ID, distance, true
+	}
+	return picked, found
 }
 
 // NameSalt / SeedSalt 是名字洗牌与外貌种子各用一档盐，换一档不会把名字和长相连在一起。
@@ -47,6 +136,7 @@ func VillagersAt(home TileCoord, mapSeed uint32, startID, count int) []Villager 
 			Name: names[id%len(names)],
 			Seed: MixSeed(mapSeed, u32(int64(home.Col)), u32(int64(home.Row)), u32(int64(SeedSalt)), u32(int64(id))),
 			Home: home,
+			Mood: MoodBase,
 		})
 	}
 	return villagers

@@ -78,27 +78,19 @@ func (s *Scene) SetSelectedVillager(id *int) {
 	s.outlineDirty = true
 }
 
-// VillagerAtScreenPoint 屏幕点 → 村民 id（TS villagerAtPointer + core pickVillagerAt）：
-// 命中半径内最近的可见者，同距取小 id；没中返回 nil。
+// VillagerAtScreenPoint 屏幕点 → 村民 id（TS villagerAtPointer）：
+// 脚底世界坐标投到屏幕，命中判定走 sim.PickVillagerAt（18px 内最近可见者）。
 func (s *Scene) VillagerAtScreenPoint(px, py float64) *int {
-	best := float64(villagerPickPx * villagerPickPx)
-	var picked *int
+	candidates := make([]sim.VillagerPick, 0, len(s.walkers))
 	for _, w := range s.walkers {
-		if w.mode == walkerHidden || w.mode == walkerGone {
-			continue
-		}
 		sx, sy := s.rig.anchorAt(w.x, 0, w.z, s.rectX, s.rectY, s.rectWidth, s.rectHeight)
-		dx, dy := sx-px, sy-py
-		dist := dx*dx + dy*dy
-		if dist > best {
-			continue
-		}
-		if dist == best && picked != nil && w.villager.ID >= *picked {
-			continue
-		}
-		id := w.villager.ID
-		picked = &id
-		best = dist
+		candidates = append(candidates, sim.VillagerPick{
+			ID: w.villager.ID, X: sx, Y: sy,
+			Visible: w.mode != walkerHidden && w.mode != walkerGone,
+		})
 	}
-	return picked
+	if id, ok := sim.PickVillagerAt(candidates, px, py, villagerPickPx); ok {
+		return &id
+	}
+	return nil
 }
