@@ -550,3 +550,31 @@ func FacingAt(coord TileCoord, building string) BuildFacing {
 func FacingYaw(facing BuildFacing) float64 {
 	return float64(facing) * FacingYawStep
 }
+
+// —— 建造菜单（v0.4.0，TS core/construction 的 BUILD_MENU 系）——
+
+// BuildMenuItem 是建造菜单里能点的建筑（TS BuildMenuItem：营地系与 timber camp 不进菜单）。
+type BuildMenuItem = PlaceableBuilding
+
+// BuildMenuTab 是建造菜单的分页：业务页 AGE II 起才有（BuildDock 与请愿的池子共用这一份表）。
+type BuildMenuTab = string
+
+// BuildMenu 是建造菜单（TS BUILD_MENU）。
+var BuildMenu = map[BuildMenuTab][]BuildMenuItem{
+	"gathering": {"lumber-camp", "quarry", "fishery", "plantation"},
+	"home":      {"warehouse", "residence"},
+	"business":  {"sawmill", "market", "smokehouse"},
+}
+
+// BuildMenuOf 当前纪元能落的建筑清单：AGE II 起多一页业务建筑（TS buildMenuOf）。
+func BuildMenuOf(age int) []BuildMenuItem {
+	tabs := []BuildMenuTab{"gathering", "home"}
+	if age >= 2 {
+		tabs = append(tabs, "business")
+	}
+	menu := []BuildMenuItem{}
+	for _, tab := range tabs {
+		menu = append(menu, BuildMenu[tab]...)
+	}
+	return menu
+}

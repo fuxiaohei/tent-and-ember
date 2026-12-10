@@ -382,3 +382,28 @@ const (
 	OmenFuelWarm  = 0.7
 	OmenFuelHarsh = 1.3
 )
+
+// —— 节庆（v0.4.0，TS core/balance 的 FESTIVAL_*）——
+const (
+	FestivalDay        = 4     // 每年过节的日子：夏 / 秋随机那一季的第 4 天
+	FestivalHour       = 18    // 开席钟点（也是确认截止的提前量）
+	FestivalEndHour    = 24    // 散场钟点
+	FestivalFood       = 2     // 盛办：每人这么多份口粮
+	FestivalFuel       = 1     // 盛办：每人这么多木柴
+	FestivalCoins      = 10    // 盛办：另加这么多金币（只出营地）
+	FestivalMood       = 40.0  // 开席那一刻全镇每人心情
+	FestivalMoodMissed = -10.0 // 该办没办：截止前没确认，全镇每人心情
+	FestivalXP         = 4     // 办成的经验
+	FestivalMarketRate = 1.5   // 赶集：商队在场的节当天，卖价 ×它（向上取整）
+)
+
+// —— 请愿（v0.4.0，TS core/balance 的 PETITION_*）——
+const (
+	PetitionHour             = 9                  // 提出钟点
+	PetitionFirstGameSeconds = DayGameSeconds     // 首条请愿：开局满 1 天
+	PetitionGapGameSeconds   = 6 * DayGameSeconds // 两条之间的间隔
+	PetitionLifeGameSeconds  = 3 * DayGameSeconds // 愿望的有效期
+	PetitionXP               = 6                  // 实现给的经验
+	PetitionMood             = 5.0                // 实现给提的人的心情
+	PetitionFailMood         = -10.0              // 落空给提的人的心情
+)

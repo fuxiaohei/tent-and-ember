@@ -119,3 +119,53 @@ func WorkSecondsBetween(from, to float64, workHours WorkHours) float64 {
 	}
 	return seconds
 }
+
+// —— 节庆时刻（v0.4.0，TS core/gameTime 的 festival 系）——
+
+// FestivalID 是节庆 id：一年一节，夏 / 秋两个（TS FestivalId）。
+type FestivalID = string
+
+// 两个节日名：夏湖祭 / 秋丰收市。
+const (
+	FestivalLake    FestivalID = "lake"
+	FestivalHarvest FestivalID = "harvest"
+)
+
+// FestivalSeasonSalt 是节在哪一季的推导盐：按种子 + 年份，同一年永远同一季。
+const FestivalSeasonSalt = 3167
+
+// FestivalSeasonOfYear 这一年的节在哪一季：夏 / 秋按种子 + 年份推导。
+func FestivalSeasonOfYear(year int, seed uint32) SeasonKind {
+	if HashUnit(seed, FestivalSeasonSalt+uint32(year)) < 0.5 {
+		return "summer"
+	}
+	return "autumn"
+}
+
+// FestivalOf 节日名：夏湖祭 / 秋丰收市（TS festivalOf）。
+func FestivalOf(year int, seed uint32) FestivalID {
+	if FestivalSeasonOfYear(year, seed) == "summer" {
+		return FestivalLake
+	}
+	return FestivalHarvest
+}
+
+// FestivalAt 开席时刻：那一年节庆 D4 18:00 的游戏秒（TS festivalAt）。
+func FestivalAt(year int, seed uint32) float64 {
+	return GameSecondsOf(year, FestivalSeasonOfYear(year, seed), FestivalDay, FestivalHour)
+}
+
+// FestivalDeadlineAt 确认截止：D3 24:00（开席前 FestivalHour 小时）的游戏秒。
+func FestivalDeadlineAt(year int, seed uint32) float64 {
+	return FestivalAt(year, seed) - FestivalHour*3600
+}
+
+// NextFestivalAt 当前或下一个节的开席时刻：今天是节就返回今天这一场（TS nextFestivalAt）。
+func NextFestivalAt(seconds float64, seed uint32) float64 {
+	cal := CalendarAt(seconds)
+	at := FestivalAt(cal.Year, seed)
+	if seconds < at+float64(DayGameSeconds) {
+		return at
+	}
+	return FestivalAt(cal.Year+1, seed)
+}
