@@ -293,6 +293,7 @@ export async function createHexGridScene(
     dropYardTrees,
     setTrees,
     setRocks,
+    setDeposits,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,
@@ -616,6 +617,7 @@ export async function createHexGridScene(
       currentProps = props
       setTrees(props.trees)
       setRocks(props.rocks)
+      setDeposits(props.deposits ?? [])
       render()
     },
     setVillagers(

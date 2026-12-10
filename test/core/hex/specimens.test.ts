@@ -6,13 +6,15 @@ const byId = (specimens: readonly GroundSpecimen[], id: GroundSpecimen['id']): G
   specimens.find((specimen) => specimen.id === id)!
 
 describe('地面素材样张', () => {
-  it('四张样张：树林 / 石滩数量与位置，每次生成一致', () => {
+  it('六张样张：树林 / 石滩 / 矿点数量与位置，每次生成一致', () => {
     const specimens = buildGroundSpecimens()
     expect(specimens.map((specimen) => specimen.id)).toEqual([
       'dense-forest',
       'sparse-forest',
       'many-stones',
       'few-stones',
+      'clay',
+      'iron-ore',
     ])
 
     const dense = byId(specimens, 'dense-forest')
@@ -37,9 +39,21 @@ describe('地面素材样张', () => {
     expect(few.trees).toEqual([])
     expect(few.rocks).toHaveLength(ROCKS_PER_TILE.gravel![1])
 
+    const clay = byId(specimens, 'clay')
+    expect(clay.terrain).toBe('meadow')
+    expect(clay.trees).toEqual([])
+    expect(clay.rocks).toEqual([])
+    expect(clay.deposits.map((deposit) => deposit.kind)).toEqual(['clay'])
+
+    const iron = byId(specimens, 'iron-ore')
+    expect(iron.terrain).toBe('gravel')
+    expect(iron.trees).toEqual([])
+    expect(iron.rocks).toEqual([])
+    expect(iron.deposits.map((deposit) => deposit.kind)).toEqual(['iron-ore'])
+
     // 样张的坐标已经平移到格心：所有树 / 石头都在中心附近
     for (const specimen of specimens) {
-      for (const item of [...specimen.trees, ...specimen.rocks]) {
+      for (const item of [...specimen.trees, ...specimen.rocks, ...specimen.deposits]) {
         expect(Math.hypot(item.x, item.z)).toBeLessThan(1)
       }
     }

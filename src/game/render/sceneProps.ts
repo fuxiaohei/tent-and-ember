@@ -13,6 +13,7 @@ import {
 } from 'three/webgpu'
 import { float } from 'three/tsl'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { SeasonKind } from '@src/game/core/season'
 import {
@@ -21,6 +22,12 @@ import {
   pushRock,
   pushRockShadow,
 } from '@src/game/models/nature/rockModel'
+import {
+  DEPOSIT_SHADOW_COLOR,
+  DEPOSIT_SHADOW_OPACITY,
+  pushDeposit,
+  pushDepositShadow,
+} from '@src/game/models/nature/depositModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import {
   createTreeMaterial,
@@ -67,6 +74,8 @@ export interface PropLayer {
   setTrees(trees: readonly TreeItem[]): void
   /** 世界的整片石头换一份：采石场采完一格要重画一次 */
   setRocks(rocks: readonly RockPlacement[]): void
+  /** 新土地矿点换一份（目前只在 map 预览 / 素材页用） */
+  setDeposits(deposits: readonly DepositPlacement[]): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
   readonly rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
@@ -110,6 +119,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     fading.forceSinglePass = true
   }
   const rockShadowMaterial = shadowMaterialOf(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY)
+  const depositShadowMaterial = shadowMaterialOf(DEPOSIT_SHADOW_COLOR, DEPOSIT_SHADOW_OPACITY)
 
   /**
    * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
@@ -217,11 +227,50 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   setRocks(props.rocks)
 
+  const worldDepositMeshes: Mesh[] = []
+  const clearWorldDeposits = (): void => {
+    for (const mesh of worldDepositMeshes) {
+      scene.remove(mesh)
+      mesh.geometry.dispose()
+    }
+    worldDepositMeshes.length = 0
+  }
+  const setDeposits = (deposits: readonly DepositPlacement[]): void => {
+    clearWorldDeposits()
+    if (deposits.length === 0) return
+    const positions: number[] = []
+    const colors: number[] = []
+    const shadows: number[] = []
+    for (const deposit of deposits) {
+      pushDeposit(positions, colors, deposit)
+      pushDepositShadow(shadows, deposit, SHADOW_LAYER_Y)
+    }
+    const body = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(positions, 3),
+    )
+    body.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    const shadow = new BufferGeometry().setAttribute(
+      'position',
+      new Float32BufferAttribute(shadows, 3),
+    )
+    reveal?.attach(body)
+    reveal?.attach(shadow)
+    const bodyMesh = new Mesh(body, rockMaterial)
+    const shadowMesh = new Mesh(shadow, depositShadowMaterial)
+    scene.add(bodyMesh)
+    scene.add(shadowMesh)
+    worldDepositMeshes.push(bodyMesh, shadowMesh)
+  }
+
+  setDeposits(props.deposits ?? [])
+
   return {
     drawYardTrees,
     dropYardTrees,
     setTrees,
     setRocks,
+    setDeposits,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,
@@ -229,6 +278,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     dispose(): void {
       clearWorldTrees()
       clearWorldRocks()
+      clearWorldDeposits()
       for (const material of propMaterials) material.dispose()
     },
   }

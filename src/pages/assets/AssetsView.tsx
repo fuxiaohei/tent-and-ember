@@ -195,10 +195,12 @@ export function AssetsView() {
   }
 
   /** 地面样张的数量：树林数树，石滩数石头 */
-  const countOf = (specimen: GroundSpecimen): string =>
-    specimen.trees.length > 0
+  const countOf = (specimen: GroundSpecimen): string => {
+    if (specimen.deposits.length > 0) return strings.assets.deposits(specimen.deposits.length)
+    return specimen.trees.length > 0
       ? strings.assets.trees(specimen.trees.length)
       : strings.assets.stones(specimen.rocks.length)
+  }
 
   /** 侧栏副行与页头说明：地面标「地形 · 数量」，建筑标脚下地形，村民标人数 */
   const metaOf = (specimen: AssetSpecimen): string => {

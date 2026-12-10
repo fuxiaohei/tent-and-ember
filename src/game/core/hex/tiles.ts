@@ -18,7 +18,13 @@ import type { TreeCover } from '@src/game/core/hex/trees'
  *   dense-forest / sparse-forest  密林 / 疏林
  *   many-stones / few-stones      岩床 / 砾石边
  */
-export type GroundElement = 'dense-forest' | 'sparse-forest' | 'many-stones' | 'few-stones'
+export type GroundElement =
+  | 'dense-forest'
+  | 'sparse-forest'
+  | 'many-stones'
+  | 'few-stones'
+  | 'clay'
+  | 'iron-ore'
 
 /** 一格的静态数据 */
 export interface TileInfo {
@@ -38,6 +44,15 @@ export function isForestElement(element: GroundElement | undefined): boolean {
 /** 石滩元素：岩床 / 砾石边，格子上摆着石头 */
 export function isStoneElement(element: GroundElement | undefined): boolean {
   return element === 'many-stones' || element === 'few-stones'
+}
+
+/** 新土地的矿点：黏土 / 铁矿石，格子上摆着可采的矿 */
+export function isClayElement(element: GroundElement | undefined): boolean {
+  return element === 'clay'
+}
+
+export function isIronOreElement(element: GroundElement | undefined): boolean {
+  return element === 'iron-ore'
 }
 
 export interface TileMap {
@@ -79,6 +94,7 @@ export function buildTileMap(
   frame: TileFrame,
   terrain: TerrainMap,
   covers: ReadonlyMap<string, TreeCover>,
+  elements?: ReadonlyMap<string, GroundElement>,
 ): TileMap {
   const tiles: TileInfo[] = Array.from({ length: frame.cols * frame.rows }, () => ({
     inside: false,
@@ -87,7 +103,10 @@ export function buildTileMap(
 
   for (const tile of terrain.tiles) {
     const key = localKey(frame, tile.col, tile.row)
-    const element = stoneElementOf(tile.terrain) ?? forestElementOf(covers.get(tileKey(tile)))
+    const element =
+      elements?.get(tileKey(tile)) ??
+      stoneElementOf(tile.terrain) ??
+      forestElementOf(covers.get(tileKey(tile)))
     tiles[key] = {
       inside: true,
       terrain: tile.terrain,

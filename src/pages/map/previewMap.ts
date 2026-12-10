@@ -21,6 +21,8 @@ import { buildTileMap, type TileMap } from '@src/game/core/hex/tiles'
 import { buildCovers, buildTrees, type TreeCover, type TreePlacement } from '@src/game/core/hex/trees'
 import { buildRocks } from '@src/game/core/hex/rocks'
 import type { MapProps } from '@src/game/core/hex/props'
+import { buildDeposits, type DepositPlacement } from '@src/game/core/hex/deposits'
+import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { RoadLink } from '@src/game/core/hex/roads'
 
 /** 总图 2×2：左上 / 右上 / 右下 / 左下 */
@@ -83,8 +85,8 @@ function parcelBases(shapes: readonly MapShape[]): readonly ReadonlySet<number>[
  * 不超过最优值 + `PATCH_SPAN` 的要，但只留与最优通道连通的部分（不碰走廊外的海）；
  * 闭运算只在走廊内补贴岸凹口。`land` = 已有陆地（全部 base + 已生效补丁）：BFS 不穿、永不填充。
  */
-const PATCH_SPAN = 10
-const CLOSE_SPAN = 12
+const PATCH_SPAN = 5
+const CLOSE_SPAN = 7
 
 function connect(a: ReadonlySet<number>, b: ReadonlySet<number>, land: ReadonlySet<number>): Set<number> {
   /** 从一块地的岸线向空地 BFS：到这块地的测地距离（步数） */
@@ -379,6 +381,30 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
     for (const [key, cover] of regionCovers) covers.set(key, cover)
     regionCoverSets.push({ terrain: regionTerrain, covers: regionCovers, seed: region.seed })
   }
+  // 矿点只铺在第二块及以后的新地：主岛连生成入口都不进；补丁走廊留空
+  const depositForbidden = new Set<number>(patchKeys)
+  for (const key of clearKeys) depositForbidden.add(key)
+  const deposits: DepositPlacement[] = []
+  regions.forEach((region, index) => {
+    if (index === 0) return
+    const land = new Set(region.tiles.map((tile) => keyOf(tile)))
+    deposits.push(
+      ...buildDeposits({
+        frame: GLOBAL_FRAME,
+        terrain,
+        covers,
+        land,
+        forbidden: depositForbidden,
+        seed: region.seed,
+      }),
+    )
+  })
+  const depositKeys = new Set(deposits.map((deposit) => `${deposit.col},${deposit.row}`))
+  for (const deposit of deposits) {
+    covers.delete(`${deposit.col},${deposit.row}`)
+    for (const region of regionCoverSets) region.covers.delete(`${deposit.col},${deposit.row}`)
+  }
+
   const trees: TreePlacement[] = []
   for (const region of regionCoverSets) {
     trees.push(...buildTrees(region.terrain, region.seed, region.covers))
@@ -427,11 +453,21 @@ export function buildPreviewMap(options: PreviewMapOptions): PreviewMap {
     }
     return Number.isFinite(best) ? best : -1
   }
+  const depositElements = new Map<string, GroundElement>()
+  for (const deposit of deposits) {
+    depositElements.set(`${deposit.col},${deposit.row}`, deposit.kind)
+  }
   return {
     shape,
     terrain,
-    tiles: buildTileMap(GLOBAL_FRAME, terrain, covers),
-    props: { trees, rocks: buildRocks(terrain, options.seed) },
+    tiles: buildTileMap(GLOBAL_FRAME, terrain, covers, depositElements),
+    props: {
+      trees,
+      rocks: buildRocks(terrain, options.seed).filter(
+        (rock) => !depositKeys.has(`${rock.col},${rock.row}`),
+      ),
+      deposits,
+    },
     owned,
     patchCells: activePatch.flatMap((patch) => [...patch].map(coordOf)),
     border,

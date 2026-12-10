@@ -3,6 +3,7 @@
  *
  * 开局与地形一起生成一次，世界与场景吃同一份；渲染层不做随机。
  */
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { buildRocks } from '@src/game/core/hex/rocks'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -13,6 +14,8 @@ import { buildCovers, buildTrees, type TreeCover, type TreePlacement } from '@sr
 export interface MapProps {
   readonly trees: readonly TreePlacement[]
   readonly rocks: readonly RockPlacement[]
+  /** 新土地矿点；主岛没有这一项 */
+  readonly deposits?: readonly DepositPlacement[]
 }
 
 /**
@@ -26,6 +29,7 @@ export function buildMapProps(
   return {
     trees: buildTrees(terrain, seed, covers),
     rocks: buildRocks(terrain, seed),
+    deposits: [],
   }
 }
 

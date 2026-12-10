@@ -662,6 +662,8 @@ export const en = {
       'sparse-forest': 'Sparse forest',
       'many-stones': 'Many stones',
       'few-stones': 'Few stones',
+      'clay': 'Clay',
+      'iron-ore': 'Iron ore',
     } satisfies Record<GroundElement, string>,
   },
 
@@ -836,6 +838,8 @@ export const en = {
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} trees`,
     stones: (count: number) => `${count} stones`,
+    deposits: (count: number) => `${count} deposits`,
+
     /** 页头说明：名字 — 地形（地面样张还带数量） */
     note: (name: string, meta: string) => `${name} — ${meta}`,
     /** 三角形用量 */

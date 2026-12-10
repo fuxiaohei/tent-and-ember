@@ -77,6 +77,7 @@ import {
   pushRock,
   pushRockShadow,
 } from '@src/game/models/nature/rockModel'
+import { pushDeposit, pushDepositShadow } from '@src/game/models/nature/depositModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
 import {
@@ -570,6 +571,20 @@ export async function createAssetPanel(
       const rockGeometry = geometryOf(positions)
       rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
       group.add(new Mesh(rockGeometry, rockMaterial))
+      group.add(new Mesh(geometryOf(shadows), rockShadowMaterial))
+    }
+
+    if (specimen.deposits.length > 0) {
+      const positions: number[] = []
+      const colors: number[] = []
+      const shadows: number[] = []
+      for (const deposit of specimen.deposits) {
+        pushDeposit(positions, colors, deposit)
+        pushDepositShadow(shadows, deposit, SHADOW_LAYER_Y)
+      }
+      const depositGeometry = geometryOf(positions)
+      depositGeometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+      group.add(new Mesh(depositGeometry, rockMaterial))
       group.add(new Mesh(geometryOf(shadows), rockShadowMaterial))
     }
   }

@@ -14,6 +14,7 @@ import {
   triangleValue,
   zoomValue,
 } from '@src/strings/format'
+import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { Strings } from '@src/strings/en'
 
 export const zhCN = {
@@ -498,7 +499,9 @@ export const zhCN = {
       'sparse-forest': '疏林',
       'many-stones': '多石',
       'few-stones': '少石',
-    },
+      'clay': '黏土',
+      'iron-ore': '铁矿石',
+    } satisfies Record<GroundElement, string>,
   },
 
   villager: {
@@ -630,6 +633,8 @@ export const zhCN = {
     /** 样张副行：几棵树 / 几块石头 */
     trees: (count: number) => `${count} 棵树`,
     stones: (count: number) => `${count} 块石头`,
+    deposits: (count: number) => `${count} 处矿点`,
+
     /** 页头说明：名字 —— 地形（地面样张还带数量） */
     note: (name: string, meta: string) => `${name} —— ${meta}`,
     triangles: '三角形',

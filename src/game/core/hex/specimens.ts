@@ -17,6 +17,7 @@ import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
 import { buildRocks, type RockPlacement } from '@src/game/core/hex/rocks'
 import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 import {
@@ -48,6 +49,8 @@ export interface GroundSpecimen {
   readonly trees: readonly TreePlacement[]
   /** 这一格的石头（已经平移到格心）；树林样本为空 */
   readonly rocks: readonly RockPlacement[]
+  /** 这一格的矿点（黏土 / 铁矿石）；其他样本为空 */
+  readonly deposits: readonly DepositPlacement[]
 }
 
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
@@ -167,6 +170,8 @@ const SHEET: readonly {
   { element: 'sparse-forest', terrain: 'grass', cover: 'sparse' },
   { element: 'many-stones', terrain: 'rocky' },
   { element: 'few-stones', terrain: 'gravel' },
+  { element: 'clay', terrain: 'meadow' },
+  { element: 'iron-ore', terrain: 'gravel' },
 ]
 
 /** 一张 5 × 5、全填同一种地形的小地图：给生成器一个能长片的真邻居 */
@@ -312,6 +317,27 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
 export function buildGroundSpecimens(): GroundSpecimen[] {
   return SHEET.map((entry) => {
     const terrain = sampleTerrain(entry.terrain)
+    if (entry.element === 'clay' || entry.element === 'iron-ore') {
+      return {
+        kind: 'ground',
+        id: entry.element,
+        terrain: entry.terrain,
+        trees: [],
+        rocks: [],
+        deposits: [
+          {
+            kind: entry.element,
+            col: SAMPLE_CENTER,
+            row: SAMPLE_CENTER,
+            x: 0,
+            z: 0,
+            scale: entry.element === 'clay' ? 0.48 : 0.988,
+            yaw: 0.4,
+            variant: 0x51a7c3d2,
+          },
+        ],
+      }
+    }
     if (entry.cover !== undefined) {
       const { seed, covers } = findCoverSeed(terrain, entry.cover)
       return {
@@ -320,6 +346,7 @@ export function buildGroundSpecimens(): GroundSpecimen[] {
         terrain: entry.terrain,
         trees: centerItems(buildTrees(terrain, seed, covers)),
         rocks: [],
+        deposits: [],
       }
     }
     const count = ROCK_SHOWCASE_COUNT[entry.terrain]
@@ -330,6 +357,7 @@ export function buildGroundSpecimens(): GroundSpecimen[] {
       terrain: entry.terrain,
       trees: [],
       rocks: centerItems(buildRocks(terrain, findRockSeed(terrain, count))),
+      deposits: [],
     }
   })
 }

@@ -219,7 +219,9 @@ export const MapView: Component = () => {
           {clearPath() ? '补丁清路' : '补丁原样'}
         </button>
         <span class="map_readout">
-          owned {map().owned.length} · patch {map().patchCells.length}
+          owned {map().owned.length} · patch {map().patchCells.length} · clay{' '}
+          {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'clay').length} · iron{' '}
+          {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'iron-ore').length}
         </span>
       </div>
       <div class="map_debug">

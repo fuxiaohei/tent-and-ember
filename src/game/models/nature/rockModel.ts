@@ -171,10 +171,14 @@ function pushBoulder(
   }
 }
 
-/** 一块石头 + 脚边 1 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
-export function pushRock(positions: number[], colors: number[], rock: RockPlacement): void {
-  // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
-  const color = ROCK_COLORS[rock.colorIndex]!
+/** 一块指定颜色的石头 + 脚边碎石；矿点模型复用它的轮廓与摆法 */
+export function pushTintedRock(
+  positions: number[],
+  colors: number[],
+  rock: { readonly x: number; readonly z: number; readonly scale: number; readonly yaw: number; readonly variant: number },
+  color: Color,
+  pebbles = 1,
+): void {
   const rng = mulberry32(rock.variant ^ 0x5bd1e995)
   pushBoulder(
     positions,
@@ -189,8 +193,6 @@ export function pushRock(positions: number[], colors: number[], rock: RockPlacem
     },
     color,
   )
-  // 素材页的石头只带一颗碎石：三角形预算压在原模型的 60%–70%
-  const pebbles = 1
 
   for (let index = 0; index < pebbles; index++) {
     const angle = rock.yaw + (index / pebbles) * Math.PI * 2 + rng() * 0.8
@@ -209,6 +211,12 @@ export function pushRock(positions: number[], colors: number[], rock: RockPlacem
       color,
     )
   }
+}
+
+/** 一块普通石头 + 脚边 1 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
+export function pushRock(positions: number[], colors: number[], rock: RockPlacement): void {
+  // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
+  pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, 1)
 }
 
 /** 石头脚下的软阴影：两层同色圆盘叠出渐隐的边（大小随石头缩放） */
