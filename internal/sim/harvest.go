@@ -180,7 +180,7 @@ func harvestNextSeasonSwitch(seconds float64) float64 {
 
 // GatherPointsBetween 从 from 到 to 采到多少点：工作 / 非工作时段按各自速率累加；
 // 会停产的场子跨换季时把冬天那几段跳过。
-func GatherPointsBetween(spec ProcessTiming, from, to float64) float64 {
+func GatherPointsBetween(spec ProcessTiming, from, to, rate float64) float64 {
 	if !(to > from) {
 		return 0
 	}
@@ -195,7 +195,7 @@ func GatherPointsBetween(spec ProcessTiming, from, to float64) float64 {
 		}
 		cursor = end
 	}
-	return points
+	return points * rate
 }
 
 // NoClaims 是没有别座场子占格时的空集合。
@@ -255,7 +255,7 @@ func NextGatherTile(camp TileCoord, spec GatherSpec, world GatherWorld, radius i
 // claimed 是这一帧已经归别座场子的格子：自己的目标被占了也当没了，丢掉进度重挑。
 // taken / stored 保留小数，界面按整数显示；满仓时目标与 taken 原样留着，
 // 等有搬运时再接着采。这一刻什么都没变（同一时刻的重复结算）就原样交回同一份状态。
-func GatherResource(harvest SiteHarvest, spec GatherSpec, world GatherWorld, now float64, radius int, claimed map[string]struct{}) HarvestStep {
+func GatherResource(harvest SiteHarvest, spec GatherSpec, world GatherWorld, now float64, radius int, claimed map[string]struct{}, rate float64) HarvestStep {
 	current := world
 	target := harvest.Target
 	targetAmount := harvest.TargetAmount
@@ -282,7 +282,7 @@ func GatherResource(harvest SiteHarvest, spec GatherSpec, world GatherWorld, now
 
 	if target != nil && stored < GatherCapacity {
 		gain := math.Min(
-			math.Min(GatherPointsBetween(gatherTimingOf(spec), harvest.LastAt, now), targetAmount-taken),
+			math.Min(GatherPointsBetween(gatherTimingOf(spec), harvest.LastAt, now, rate), targetAmount-taken),
 			GatherCapacity-stored,
 		)
 		taken += gain

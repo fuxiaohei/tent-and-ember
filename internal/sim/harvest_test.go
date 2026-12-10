@@ -156,17 +156,17 @@ func TestHarvestRateAndPointsByWorkHours(t *testing.T) {
 		t.Fatal("0 点应按空闲速度 1/7200")
 	}
 	// 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
-	if !closeTo(GatherPointsBetween(wood, 0, 24*3600), 17, 2) {
+	if !closeTo(GatherPointsBetween(wood, 0, 24*3600, 1), 17, 2) {
 		t.Fatal("一天应 17 点")
 	}
 	// 跨 18:00：17:00 → 19:00 是 1 点 + 0.5 点
-	if !closeTo(GatherPointsBetween(wood, 17*3600, 19*3600), 1.5, 2) {
+	if !closeTo(GatherPointsBetween(wood, 17*3600, 19*3600, 1), 1.5, 2) {
 		t.Fatal("跨 18:00 应 1.5 点")
 	}
-	if got := GatherPointsBetween(wood, 100, 100); got != 0 {
+	if got := GatherPointsBetween(wood, 100, 100, 1); got != 0 {
 		t.Fatal("同一时刻应 0 点")
 	}
-	if got := GatherPointsBetween(wood, 200, 100); got != 0 {
+	if got := GatherPointsBetween(wood, 200, 100, 1); got != 0 {
 		t.Fatal("倒序应 0 点")
 	}
 
@@ -183,11 +183,11 @@ func TestHarvestRateAndPointsByWorkHours(t *testing.T) {
 		t.Fatal("夜班 12 点应按空闲速度")
 	}
 	// 一天 8 小时工作 + 16 小时空闲 = 8 + 8 点
-	if !closeTo(GatherPointsBetween(nightTiming, 0, 24*3600), 16, 2) {
+	if !closeTo(GatherPointsBetween(nightTiming, 0, 24*3600, 1), 16, 2) {
 		t.Fatal("夜班一天应 16 点")
 	}
 	// 19:00 → 次日 05:00：工作 20~24 + 0~4 共 8 点，前后各 1 小时空闲共 1 点
-	if !closeTo(GatherPointsBetween(nightTiming, 19*3600, 29*3600), 9, 2) {
+	if !closeTo(GatherPointsBetween(nightTiming, 19*3600, 29*3600, 1), 9, 2) {
 		t.Fatal("19:00 → 次日 05:00 应 9 点")
 	}
 }
@@ -222,7 +222,7 @@ func TestHarvestNearestTileAndHourAccumulation(t *testing.T) {
 	// 按游戏小时累加，余数留到下一轮
 	oneTile := harvestForestMap([]TileCoord{harvestAT})
 	world := harvestWorldOf(oneTile, harvestPropsOf([]harvestTreeCell{{coord: harvestAT, wood: 10}}), nil, false)
-	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, world, 8*3600+900, 4, NoClaims)
+	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, world, 8*3600+900, 4, NoClaims, 1)
 	if first.Harvest.Target == nil || *first.Harvest.Target != harvestAT {
 		t.Fatalf("目标应是 AT，实得 %+v", first.Harvest.Target)
 	}
@@ -237,7 +237,7 @@ func TestHarvestNearestTileAndHourAccumulation(t *testing.T) {
 		t.Fatal("世界没变应原样交回")
 	}
 
-	second := GatherResource(first.Harvest, harvestWood, first.World, 9*3600, 4, NoClaims)
+	second := GatherResource(first.Harvest, harvestWood, first.World, 9*3600, 4, NoClaims, 1)
 	if !closeTo(second.Harvest.Stored, 1, 2) {
 		t.Fatalf("累加到 9 点应存 1，实得 %v", second.Harvest.Stored)
 	}
@@ -245,7 +245,7 @@ func TestHarvestNearestTileAndHourAccumulation(t *testing.T) {
 		t.Fatalf("应采 1，实得 %v", second.Harvest.Taken)
 	}
 	// 夜里两小时 = 1 点
-	night := GatherResource(harvestStateOf(SiteHarvest{LastAt: 18 * 3600}), harvestWood, world, 20*3600, 4, NoClaims)
+	night := GatherResource(harvestStateOf(SiteHarvest{LastAt: 18 * 3600}), harvestWood, world, 20*3600, 4, NoClaims, 1)
 	if !closeTo(night.Harvest.Stored, 1, 2) {
 		t.Fatalf("夜里两小时应 1 点，实得 %v", night.Harvest.Stored)
 	}
@@ -258,7 +258,7 @@ func TestHarvestExhaustTileSwitchesTarget(t *testing.T) {
 		{coord: harvestAT, wood: 1},
 		{coord: harvestNext, wood: 8},
 	})
-	step := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, harvestWorldOf(tiles, props, nil, false), 9*3600, 4, NoClaims)
+	step := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, harvestWorldOf(tiles, props, nil, false), 9*3600, 4, NoClaims, 1)
 	if !closeTo(step.Harvest.Stored, 1, 2) {
 		t.Fatalf("一小时应存 1，实得 %v", step.Harvest.Stored)
 	}
@@ -290,7 +290,7 @@ func TestHarvestFullStolenAndClaimed(t *testing.T) {
 
 	// 满仓：停采，目标与进度留着，lastAt 照常往前推
 	full := harvestStateOf(SiteHarvest{Target: cp(harvestAT), TargetAmount: 10, Taken: 1, Stored: GatherCapacity})
-	cappedStep := GatherResource(full, harvestWood, world, 50*3600, 4, NoClaims)
+	cappedStep := GatherResource(full, harvestWood, world, 50*3600, 4, NoClaims, 1)
 	if cappedStep.Harvest.Stored != GatherCapacity {
 		t.Fatalf("满仓应停在 %v，实得 %v", GatherCapacity, cappedStep.Harvest.Stored)
 	}
@@ -309,7 +309,7 @@ func TestHarvestFullStolenAndClaimed(t *testing.T) {
 
 	// 离满仓只差 0.5 点：这一轮只加到 400，多的不补
 	near := harvestStateOf(SiteHarvest{Target: cp(harvestAT), TargetAmount: 10, Stored: GatherCapacity - 0.5})
-	capped := GatherResource(near, harvestWood, world, 9*3600, 4, NoClaims)
+	capped := GatherResource(near, harvestWood, world, 9*3600, 4, NoClaims, 1)
 	if capped.Harvest.Stored != GatherCapacity {
 		t.Fatalf("应加到满仓，实得 %v", capped.Harvest.Stored)
 	}
@@ -319,7 +319,7 @@ func TestHarvestFullStolenAndClaimed(t *testing.T) {
 
 	// 目标被别处先采掉：丢掉旧进度，重挑最近的一格
 	moved := harvestWorldOf(harvestForestMap([]TileCoord{harvestNext}), harvestPropsOf([]harvestTreeCell{{coord: harvestNext, wood: 8}}), nil, false)
-	stale := GatherResource(harvestStateOf(SiteHarvest{Target: cp(harvestAT), TargetAmount: 10, Taken: 5}), harvestWood, moved, 0, 4, NoClaims)
+	stale := GatherResource(harvestStateOf(SiteHarvest{Target: cp(harvestAT), TargetAmount: 10, Taken: 5}), harvestWood, moved, 0, 4, NoClaims, 1)
 	if stale.Harvest.Target == nil || *stale.Harvest.Target != harvestNext {
 		t.Fatal("目标没了应重挑")
 	}
@@ -342,20 +342,20 @@ func TestHarvestFullStolenAndClaimed(t *testing.T) {
 	}
 
 	claimed := map[string]struct{}{}
-	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, shared, 9*3600, 4, claimed)
+	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, shared, 9*3600, 4, claimed, 1)
 	if first.Harvest.Target == nil || *first.Harvest.Target != harvestAT {
 		t.Fatal("第一座应挑 AT")
 	}
 	claimed[TileKey(harvestAT)] = struct{}{}
 	// 第二座场子在这一帧挑不到 AT，去下一格
-	second := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, first.World, 9*3600, 4, claimed)
+	second := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, first.World, 9*3600, 4, claimed, 1)
 	if second.Harvest.Target == nil || *second.Harvest.Target != harvestNext {
 		t.Fatal("第二座应去下一格")
 	}
 	// 目标被别座占住：当它没了，丢掉进度重挑
 	stolen := GatherResource(
 		harvestStateOf(SiteHarvest{Target: cp(harvestAT), TargetAmount: 1, Taken: 0.5, LastAt: 9 * 3600}),
-		harvestWood, second.World, 10*3600, 4, claimed,
+		harvestWood, second.World, 10*3600, 4, claimed, 1,
 	)
 	if stolen.Harvest.Target == nil || *stolen.Harvest.Target != harvestNext {
 		t.Fatal("被占应丢掉进度重挑")
@@ -388,8 +388,8 @@ func TestHarvestExhaustedJudgement(t *testing.T) {
 // TS it：同一时刻重复结算：状态与世界原样交回同一份，暂停时不刷快照
 func TestHarvestSameInstantUnchanged(t *testing.T) {
 	world := harvestWorldOf(harvestForestMap([]TileCoord{harvestAT}), harvestPropsOf([]harvestTreeCell{{coord: harvestAT, wood: 10}}), nil, false)
-	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, world, 9*3600, 4, NoClaims)
-	again := GatherResource(first.Harvest, harvestWood, first.World, 9*3600, 4, NoClaims)
+	first := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestWood, world, 9*3600, 4, NoClaims, 1)
+	again := GatherResource(first.Harvest, harvestWood, first.World, 9*3600, 4, NoClaims, 1)
 	// TS 以引用恒等断言「没写回」；Go 值语义降级为值相等
 	if again.Harvest != first.Harvest {
 		t.Fatal("同一时刻状态应原样交回")
@@ -415,10 +415,10 @@ func TestHarvestStoneRate(t *testing.T) {
 	if !closeTo(GatherRateAt(stone, 18), 1.0/14400, 2) {
 		t.Fatal("18 点应 1/14400")
 	}
-	if !closeTo(GatherPointsBetween(stone, 8*3600, 10*3600), 1, 2) {
+	if !closeTo(GatherPointsBetween(stone, 8*3600, 10*3600, 1), 1, 2) {
 		t.Fatal("白天两小时应 1 点")
 	}
-	if !closeTo(GatherPointsBetween(stone, 18*3600, 22*3600), 1, 2) {
+	if !closeTo(GatherPointsBetween(stone, 18*3600, 22*3600, 1), 1, 2) {
 		t.Fatal("夜里四小时应 1 点")
 	}
 }
@@ -445,7 +445,7 @@ func TestHarvestStoneTileAmounts(t *testing.T) {
 		harvestStone,
 		harvestWorldOf(tiles, props, nil, false),
 		8*3600+6*3600,
-		4, NoClaims,
+		4, NoClaims, 1,
 	)
 	// 3 点正好采完：换下一格，这一格的元素与石头都没了
 	if !closeTo(step.Harvest.Stored, 3, 2) {
@@ -485,11 +485,11 @@ func TestHarvestFishRate(t *testing.T) {
 	if !closeTo(GatherRateAt(fish, 18), 1.0/7200, 2) {
 		t.Fatal("18 点应 1/7200")
 	}
-	if !closeTo(GatherPointsBetween(fish, 8*3600, 12*3600), 4, 2) {
+	if !closeTo(GatherPointsBetween(fish, 8*3600, 12*3600, 1), 4, 2) {
 		t.Fatal("白天四小时应 4 点")
 	}
 	// 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
-	if !closeTo(GatherPointsBetween(fish, 0, 24*3600), 17, 2) {
+	if !closeTo(GatherPointsBetween(fish, 0, 24*3600, 1), 17, 2) {
 		t.Fatal("一天应 17 点")
 	}
 }
@@ -545,7 +545,7 @@ func TestHarvestFishFrozenWinter(t *testing.T) {
 		harvestStateOf(SiteHarvest{
 			Target: cp(harvestAT), TargetAmount: 10, Taken: 2, Stored: 5, LastAt: winter,
 		}),
-		harvestFish, frozen, winter+8*3600, 1, NoClaims,
+		harvestFish, frozen, winter+8*3600, 1, NoClaims, 1,
 	)
 	if winterStep.Harvest.Stored != 5 {
 		t.Fatalf("冻住库存不该涨，实得 %v", winterStep.Harvest.Stored)
@@ -563,14 +563,14 @@ func TestHarvestFishFrozenWinter(t *testing.T) {
 
 	// 冬天整段过去不涨；春天一解冻就重新有目标，夜里两小时涨 1 点
 	springWorld := harvestWorldOf(tiles, nil, fish, false)
-	thawed := GatherResource(winterStep.Harvest, harvestFish, springWorld, spring, 1, NoClaims)
+	thawed := GatherResource(winterStep.Harvest, harvestFish, springWorld, spring, 1, NoClaims, 1)
 	if thawed.Harvest.Target == nil {
 		t.Fatal("解冻应重新有目标")
 	}
 	if thawed.Harvest.Stored != 5 {
 		t.Fatal("跨冬不该补产量")
 	}
-	later := GatherResource(thawed.Harvest, harvestFish, springWorld, spring+2*3600, 1, NoClaims)
+	later := GatherResource(thawed.Harvest, harvestFish, springWorld, spring+2*3600, 1, NoClaims, 1)
 	if !closeTo(later.Harvest.Stored, 6, 2) {
 		t.Fatalf("夜里两小时应涨 1 点，实得 %v", later.Harvest.Stored)
 	}
@@ -581,23 +581,23 @@ func TestHarvestFishFrozenWinter(t *testing.T) {
 		harvestPropsOf([]harvestTreeCell{{coord: harvestAT, wood: 10}}),
 		nil, true,
 	)
-	woodStep := GatherResource(harvestStateOf(SiteHarvest{LastAt: winter + 8*3600}), harvestWood, woodWorld, winter+9*3600, 4, NoClaims)
+	woodStep := GatherResource(harvestStateOf(SiteHarvest{LastAt: winter + 8*3600}), harvestWood, woodWorld, winter+9*3600, 4, NoClaims, 1)
 	if !closeTo(woodStep.Harvest.Stored, 1, 2) {
 		t.Fatalf("伐木场不受冻结影响，实得 %v", woodStep.Harvest.Stored)
 	}
 
 	// 跨冬结算只算解冻后的时间：冬天那几段不补成产量
-	if got := GatherPointsBetween(gatherTimingOf(harvestFish), winter+8*3600, winter+20*3600); got != 0 {
+	if got := GatherPointsBetween(gatherTimingOf(harvestFish), winter+8*3600, winter+20*3600, 1); got != 0 {
 		t.Fatalf("整段冬天应 0 点，实得 %v", got)
 	}
-	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestFish), winter-3600, winter+3600), 0.5, 2) {
+	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestFish), winter-3600, winter+3600, 1), 0.5, 2) {
 		t.Fatal("入冬前一小时应 0.5 点")
 	}
-	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestFish), spring-3600, spring+3600), 0.5, 2) {
+	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestFish), spring-3600, spring+3600, 1), 0.5, 2) {
 		t.Fatal("解冻后一小时应 0.5 点")
 	}
 	// 伐木场不受影响
-	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestWood), winter+8*3600, winter+9*3600), 1, 2) {
+	if !closeTo(GatherPointsBetween(gatherTimingOf(harvestWood), winter+8*3600, winter+9*3600, 1), 1, 2) {
 		t.Fatal("伐木场冬天照常 1 点")
 	}
 }
@@ -614,7 +614,7 @@ func TestHarvestFishEmptiedAndRestock(t *testing.T) {
 		{coord: harvestAT, current: 1},
 	})
 	const now = 10 * 3600 // TS const now = 10 * 3600（无类型常量，进 float64 位）
-	step := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestFish, harvestWorldOf(tiles, nil, fish, false), now, 1, NoClaims)
+	step := GatherResource(harvestStateOf(SiteHarvest{LastAt: 8 * 3600}), harvestFish, harvestWorldOf(tiles, nil, fish, false), now, 1, NoClaims, 1)
 	if !closeTo(step.Harvest.Stored, 2, 2) {
 		t.Fatalf("两小时白天应捞 2，实得 %v", step.Harvest.Stored)
 	}

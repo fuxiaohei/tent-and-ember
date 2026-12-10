@@ -302,7 +302,7 @@ func CreateFarm(home TileCoord, slots []TileCoord, now float64, seed uint32, fro
 
 // AdvanceFarm 是这一帧种田、生长、采摘；冬天先结算枯萎，再冻结未熟的田。
 // paused = 整座暂停：生长照旧，不采、不补种；staffed = 场里有工人，没工人也不采。
-func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, staffed bool) PlantationFarm {
+func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, staffed bool, rate, growTime float64) PlantationFarm {
 	if len(farm.Fields) == 0 {
 		if farm.LastAt == now {
 			return farm
@@ -314,7 +314,7 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 
 	if frozen {
 		// 入冬这一帧先把入冬前那一段长完，再把成熟 / 在采的田冻掉
-		preWinter := ActiveFarmSecondsBetween(farm.LastAt, now)
+		preWinter := ActiveFarmSecondsBetween(farm.LastAt, now) / growTime
 		fields := make([]FarmField, len(farm.Fields))
 		for index, field := range farm.Fields {
 			if field.PlantedAt == nil || field.HarvestedAt != nil {
@@ -345,7 +345,7 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 		return out
 	}
 
-	growSeconds := ActiveFarmSecondsBetween(farm.LastAt, now)
+	growSeconds := ActiveFarmSecondsBetween(farm.LastAt, now) / growTime
 	pendingPlant := farm.PendingPlant
 	fields := make([]FarmField, len(farm.Fields))
 	for index, field := range farm.Fields {
@@ -422,7 +422,7 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 			field := fields[harvest.Field]
 			workSeconds := FarmWorkSecondsBetween(harvest.LastAt, now)
 			room := math.Max(0, GatherCapacity-stored)
-			gain := math.Min((workSeconds/3600)*CropSpecs[field.Crop].HarvestPerHour, math.Min(FieldRemainingOf(field), room))
+			gain := math.Min(((workSeconds*rate)/3600)*CropSpecs[field.Crop].HarvestPerHour, math.Min(FieldRemainingOf(field), room))
 			if gain > 0 {
 				fields[harvest.Field].Collected += gain
 				stored += gain

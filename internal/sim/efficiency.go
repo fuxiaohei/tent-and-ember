@@ -50,3 +50,11 @@ func EfficiencyOf(building PlaceableBuilding, workers []BuildWorker, villagers [
 	}
 	return sum / float64(JobSlotsOf(building))
 }
+
+// SiteEfficiencyOf 一座场子在岗工人的效率系数（TS 各生产系统 efficiencyOf 的固定形态）：
+// 对口 ×1.25 × 心情系数。⑩ 语料换代时接进生产调用点；接线前调用点恒 1（守 c77e189 行为）。
+func SiteEfficiencyOf(building PlaceableBuilding, workers []BuildWorker, villagers []Villager, now float64) float64 {
+	return EfficiencyOf(building, workers, villagers, now, func(v Villager) float64 {
+		return MoodRateOf(v.Mood)
+	})
+}

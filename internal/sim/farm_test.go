@@ -94,12 +94,12 @@ func TestFarmCreateAndGrow(t *testing.T) {
 	}
 
 	// TS 缺省 paused=false、staffed=true
-	half := AdvanceFarm(farm, CropGrowGameSeconds/2, farmTestSeed, false, false, true)
+	half := AdvanceFarm(farm, CropGrowGameSeconds/2, farmTestSeed, false, false, true, 1, 1)
 	if !closeTo(progressOf(half), 0.5, 2) {
 		t.Fatalf("半程进度 = %v", progressOf(half))
 	}
 
-	next := AdvanceFarm(half, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	next := AdvanceFarm(half, CropGrowGameSeconds, farmTestSeed, false, false, true, 1, 1)
 	if progressOf(next) != 1 {
 		t.Fatalf("熟透进度 = %v", progressOf(next))
 	}
@@ -124,14 +124,14 @@ func TestFarmCreateAndGrow(t *testing.T) {
 func TestFarmHarvestWindow(t *testing.T) {
 	// 08:00~18:00 才采，每小时采一份先进场地库存
 	farm := createFreshFarm(0, false)
-	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true, 1, 1)
 	// 18:00 不采，等到第二天 08:00
-	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true, 1, 1)
 	if farm.Harvest == nil {
 		t.Fatal("08:00 应开采")
 	}
 	before := farm.Stored
-	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true, 1, 1)
 	if !closeTo(farm.Stored, before+CropSpecs["berry"].HarvestPerHour, 2) {
 		t.Fatalf("一小时应采 %v 份，stored = %v（原 %v）", CropSpecs["berry"].HarvestPerHour, farm.Stored, before)
 	}
@@ -145,7 +145,7 @@ func TestFarmHarvestWindow(t *testing.T) {
 
 func TestFarmWinterWither(t *testing.T) {
 	// 冬天：未熟的停止生长，成熟 / 在采的枯萎归 0，库存不倒退；跨冬只算解冻后的时间
-	growing := AdvanceFarm(createFreshFarm(farmTestWinter-10*3600, false), farmTestWinter, farmTestSeed, true, false, true)
+	growing := AdvanceFarm(createFreshFarm(farmTestWinter-10*3600, false), farmTestWinter, farmTestSeed, true, false, true, 1, 1)
 	field := firstPlantedField(t, growing)
 	if !closeTo(field.GrownSeconds, 10*3600, 2) {
 		t.Fatalf("入冬前长了 %v，期望 %v", field.GrownSeconds, 10*3600)
@@ -157,12 +157,12 @@ func TestFarmWinterWither(t *testing.T) {
 		t.Fatal("未熟的不该枯萎")
 	}
 
-	frozen := AdvanceFarm(growing, farmTestWinter+3600, farmTestSeed, true, false, true)
+	frozen := AdvanceFarm(growing, farmTestWinter+3600, farmTestSeed, true, false, true, 1, 1)
 	if got := fieldAtCoord(t, frozen, field.Coord).GrownSeconds; !closeTo(got, 10*3600, 2) {
 		t.Fatalf("冬天不该生长，得到 %v", got)
 	}
 
-	thawed := AdvanceFarm(frozen, farmTestSpring+3600, farmTestSeed, false, false, true)
+	thawed := AdvanceFarm(frozen, farmTestSpring+3600, farmTestSeed, false, false, true, 1, 1)
 	if got := fieldAtCoord(t, thawed, field.Coord).GrownSeconds; !closeTo(got, 11*3600, 2) {
 		t.Fatalf("跨冬应只算解冻后，得到 %v", got)
 	}
@@ -176,7 +176,7 @@ func TestFarmWinterWither(t *testing.T) {
 	// 到点成熟的直接枯萎：田里产量归 0、库存不倒退
 	ripe := createFreshFarm(farmTestWinter-20*3600, false)
 	ripe.Stored = 7
-	ripe = AdvanceFarm(ripe, farmTestWinter, farmTestSeed, true, false, true)
+	ripe = AdvanceFarm(ripe, farmTestWinter, farmTestSeed, true, false, true, 1, 1)
 	withered := firstPlantedField(t, ripe)
 	if withered.HarvestedAt == nil || *withered.HarvestedAt != farmTestWinter {
 		t.Fatalf("枯萎时刻 = %v，期望 %v", withered.HarvestedAt, farmTestWinter)
@@ -245,18 +245,18 @@ func TestCornFieldYieldAndHarvest(t *testing.T) {
 		t.Fatalf("玉米产量 %v 越界 [%v,%v]", first.Yield, CropSpecs["corn"].YieldMin, CropSpecs["corn"].YieldMax)
 	}
 
-	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true, 1, 1)
 	if stage, ok := FieldStageOf(fieldAtCoord(t, farm, first.Coord)); !ok || stage != "ripe" {
 		t.Fatalf("18h 应成熟，得到 %q,%v", stage, ok)
 	}
 
 	// 第二天 08:00 开始采，采一小时的量按玉米算
-	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true, 1, 1)
 	if farm.Harvest == nil {
 		t.Fatal("08:00 应开采")
 	}
 	before := farm.Stored
-	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true, 1, 1)
 	if !closeTo(farm.Stored-before, CropSpecs["corn"].HarvestPerHour, 2) {
 		t.Fatalf("一小时应采 %v 份，stored-baseline = %v", CropSpecs["corn"].HarvestPerHour, farm.Stored-before)
 	}
@@ -265,15 +265,15 @@ func TestCornFieldYieldAndHarvest(t *testing.T) {
 func TestCornSwitchKeepsPlantedFields(t *testing.T) {
 	// 改成玉米只管以后新种的田：已种下的莓果田作物、产量、采摘速度都不动
 	farm := createFreshFarm(0, false)
-	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, CropGrowGameSeconds, farmTestSeed, false, false, true, 1, 1)
 	berry := firstPlantedField(t, farm)
 	berryYield := berry.Yield
 
 	// 换成玉米：这座园以后新种的田是玉米（TS { ...farm, crop: 'corn' }）
 	farm.Crop = "corn"
-	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 32*3600, farmTestSeed, false, false, true, 1, 1)
 	before := farm.Stored
-	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 33*3600, farmTestSeed, false, false, true, 1, 1)
 	// 旧田照旧按莓果的速度采
 	if !closeTo(farm.Stored-before, CropSpecs["berry"].HarvestPerHour, 2) {
 		t.Fatalf("旧田应按莓果速度采 %v 份，stored-baseline = %v", CropSpecs["berry"].HarvestPerHour, farm.Stored-before)
@@ -284,7 +284,7 @@ func TestCornSwitchKeepsPlantedFields(t *testing.T) {
 	}
 
 	// 下一茬成熟后新种的田按玉米来
-	farm = AdvanceFarm(farm, 37*3600, farmTestSeed, false, false, true)
+	farm = AdvanceFarm(farm, 37*3600, farmTestSeed, false, false, true, 1, 1)
 	corn := FarmField{}
 	found := false
 	for _, field := range farm.Fields {

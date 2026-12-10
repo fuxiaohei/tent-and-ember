@@ -13,7 +13,7 @@ var SmokehouseTiming = ProcessTiming{
 
 // StepSmoke 结算一段加工：两种原料各够 1 就出熏鱼（每条吃 1 鱼 + 1 木头），产品仓满就停；
 // 停着的时间不补成产量，任一料断了 / 满仓时半条的进度不留。什么都没变就原样交回。
-func StepSmoke(work SmokehouseWork, now float64) SmokehouseWork {
+func StepSmoke(work SmokehouseWork, now, rate float64) SmokehouseWork {
 	if now == work.LastAt {
 		return work
 	}
@@ -21,7 +21,7 @@ func StepSmoke(work SmokehouseWork, now float64) SmokehouseWork {
 		work.LastAt = now
 		return work
 	}
-	progress := work.Progress + GatherPointsBetween(SmokehouseTiming, work.LastAt, now)
+	progress := work.Progress + GatherPointsBetween(SmokehouseTiming, work.LastAt, now, rate)
 	rawWood := work.RawWood
 	rawFish := work.RawFish
 	stored := work.Stored

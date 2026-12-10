@@ -16,14 +16,14 @@ func TestSawmillDayNightRates(t *testing.T) {
 	// 08:00~11:00 全在工作时段（工作时段 8~18）
 	day := mockSawmillWork()
 	day.LastAt = 8 * sawmillHour
-	got := StepTimber(day, 11*sawmillHour)
+	got := StepTimber(day, 11*sawmillHour, 1)
 	if got.Raw != 8 || got.Stored != 1 {
 		t.Fatalf("白天 = raw %v / stored %v，期望 8 / 1", got.Raw, got.Stored)
 	}
 	// 20:00~22:00 是夜里，2 小时只攒 1/3 块：不落账但原料不动
 	night := mockSawmillWork()
 	night.LastAt = 20 * sawmillHour
-	got = StepTimber(night, 22*sawmillHour)
+	got = StepTimber(night, 22*sawmillHour, 1)
 	if got.Raw != 10 || got.Stored != 0 {
 		t.Fatalf("夜里 = raw %v / stored %v，期望 10 / 0", got.Raw, got.Stored)
 	}
@@ -33,7 +33,7 @@ func TestSawmillDayNightRates(t *testing.T) {
 	// 夜里攒满 6 小时正好一块
 	longNight := mockSawmillWork()
 	longNight.LastAt = 20 * sawmillHour
-	got = StepTimber(longNight, 26*sawmillHour)
+	got = StepTimber(longNight, 26*sawmillHour, 1)
 	if got.Raw != 8 || got.Stored != 1 {
 		t.Fatalf("长夜 = raw %v / stored %v，期望 8 / 1", got.Raw, got.Stored)
 	}
@@ -44,7 +44,7 @@ func TestSawmillStarveAndFull(t *testing.T) {
 	starved := mockSawmillWork()
 	starved.Raw = 1
 	starved.LastAt = 8 * sawmillHour
-	got := StepTimber(starved, 14*sawmillHour)
+	got := StepTimber(starved, 14*sawmillHour, 1)
 	if got.Raw != 1 || got.Stored != 0 || got.Progress != 0 {
 		t.Fatalf("断料 = %+v，期望 raw 1 / stored 0 / progress 0", got)
 	}
@@ -54,7 +54,7 @@ func TestSawmillStarveAndFull(t *testing.T) {
 	full := mockSawmillWork()
 	full.Stored = GatherCapacity
 	full.LastAt = 8 * sawmillHour
-	got = StepTimber(full, 14*sawmillHour)
+	got = StepTimber(full, 14*sawmillHour, 1)
 	if got.Stored != GatherCapacity {
 		t.Fatalf("满仓 = %v", got.Stored)
 	}
@@ -68,7 +68,7 @@ func TestSawmillSameTimeNoop(t *testing.T) {
 	state := mockSawmillWork()
 	state.LastAt = 5
 	// TS 以引用恒等断言「原样交回」；Go 值语义降级为值相等
-	if got := StepTimber(state, 5); got != state {
+	if got := StepTimber(state, 5, 1); got != state {
 		t.Fatalf("同一时刻应原样交回，得到 %+v", got)
 	}
 }

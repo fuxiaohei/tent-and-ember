@@ -94,7 +94,8 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 			}
 			index := prodFarmAt(next, site.Coord)
 			if index >= 0 {
-				advanced := sim.AdvanceFarm(next[index], now, seed, frozen, site.Paused, len(site.Workers) > 0)
+				advanced := sim.AdvanceFarm(next[index], now, seed, frozen, site.Paused, len(site.Workers) > 0,
+					1, 1) // 效率/生长时间恒 1：⑩ 语料换代时翻 SiteEfficiencyOf 与倒春寒倍率
 				if !prodFarmEqual(advanced, next[index]) {
 					// TS next = next.map(...) 换新数组；值语义下换新切片存新值
 					mapped := slices.Clone(next)
@@ -293,7 +294,7 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 			if !hasRadius {
 				radius = 0
 			}
-			step := sim.GatherResource(prev, spec, world, now, radius, claimed)
+			step := sim.GatherResource(prev, spec, world, now, radius, claimed, 1) // 效率恒 1：⑩ 语料换代时翻 SiteEfficiencyOf
 			next = append(next, step.Harvest)
 			if step.Harvest.Target != nil {
 				claimed[sim.TileKey(*step.Harvest.Target)] = struct{}{}
@@ -399,7 +400,7 @@ var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 					work.Raw += sim.SawmillFetchAmount
 				}
 			}
-			next = append(next, sim.StepTimber(work, now))
+			next = append(next, sim.StepTimber(work, now, 1)) // 效率恒 1：⑩ 翻 SiteEfficiencyOf（秋雨 timberRate 同批）
 		}
 		// TS state === states[index] 是引用恒等；SawmillWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)
@@ -532,7 +533,7 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 					}
 				}
 			}
-			next = append(next, sim.StepSmoke(work, now))
+			next = append(next, sim.StepSmoke(work, now, 1)) // 效率恒 1：⑩ 翻 SiteEfficiencyOf
 		}
 		// TS state === states[index] 是引用恒等；SmokehouseWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)

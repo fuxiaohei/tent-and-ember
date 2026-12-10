@@ -19,14 +19,14 @@ func TestSmokehouseDayNightRates(t *testing.T) {
 	// 08:00~11:00 全在工作时段（工作时段 8~18）
 	day := mockSmokehouseWork()
 	day.LastAt = 8 * smokehouseHour
-	got := StepSmoke(day, 11*smokehouseHour)
+	got := StepSmoke(day, 11*smokehouseHour, 1)
 	if got.RawWood != 9 || got.RawFish != 9 || got.Stored != 1 {
 		t.Fatalf("白天 = %v / %v / %v，期望 9 / 9 / 1", got.RawWood, got.RawFish, got.Stored)
 	}
 	// 20:00~22:00 是夜里，2 小时只攒 1/3 条：不落账但原料不动
 	night := mockSmokehouseWork()
 	night.LastAt = 20 * smokehouseHour
-	got = StepSmoke(night, 22*smokehouseHour)
+	got = StepSmoke(night, 22*smokehouseHour, 1)
 	if got.RawWood != 10 || got.RawFish != 10 || got.Stored != 0 {
 		t.Fatalf("夜里 = %v / %v / %v，期望 10 / 10 / 0", got.RawWood, got.RawFish, got.Stored)
 	}
@@ -36,7 +36,7 @@ func TestSmokehouseDayNightRates(t *testing.T) {
 	// 夜里攒满 6 小时正好一条
 	longNight := mockSmokehouseWork()
 	longNight.LastAt = 20 * smokehouseHour
-	got = StepSmoke(longNight, 26*smokehouseHour)
+	got = StepSmoke(longNight, 26*smokehouseHour, 1)
 	if got.RawWood != 9 || got.RawFish != 9 || got.Stored != 1 {
 		t.Fatalf("长夜 = %v / %v / %v，期望 9 / 9 / 1", got.RawWood, got.RawFish, got.Stored)
 	}
@@ -48,7 +48,7 @@ func TestSmokehouseStarveAndFull(t *testing.T) {
 	noFish := mockSmokehouseWork()
 	noFish.RawFish = 0
 	noFish.LastAt = 8 * smokehouseHour
-	got := StepSmoke(noFish, 14*smokehouseHour)
+	got := StepSmoke(noFish, 14*smokehouseHour, 1)
 	if got.RawWood != 10 || got.RawFish != 0 || got.Stored != 0 || got.Progress != 0 {
 		t.Fatalf("断鱼 = %+v，期望 10 / 0 / 0 / progress 0", got)
 	}
@@ -59,14 +59,14 @@ func TestSmokehouseStarveAndFull(t *testing.T) {
 	noWood := mockSmokehouseWork()
 	noWood.RawWood = 0
 	noWood.LastAt = 8 * smokehouseHour
-	got = StepSmoke(noWood, 14*smokehouseHour)
+	got = StepSmoke(noWood, 14*smokehouseHour, 1)
 	if got.Stored != 0 {
 		t.Fatalf("断木不该产出，stored = %v", got.Stored)
 	}
 	full := mockSmokehouseWork()
 	full.Stored = GatherCapacity
 	full.LastAt = 8 * smokehouseHour
-	got = StepSmoke(full, 14*smokehouseHour)
+	got = StepSmoke(full, 14*smokehouseHour, 1)
 	if got.Stored != GatherCapacity {
 		t.Fatalf("满仓 = %v", got.Stored)
 	}
@@ -80,7 +80,7 @@ func TestSmokehouseSameTimeNoop(t *testing.T) {
 	state := mockSmokehouseWork()
 	state.LastAt = 5
 	// TS 以引用恒等断言「原样交回」；Go 值语义降级为值相等
-	if got := StepSmoke(state, 5); got != state {
+	if got := StepSmoke(state, 5, 1); got != state {
 		t.Fatalf("同一时刻应原样交回，得到 %+v", got)
 	}
 }
