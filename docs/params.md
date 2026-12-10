@@ -371,7 +371,7 @@
 | 参数 | 值 |
 | --- | --- |
 | `ROCK_TIER_COUNT` | `4` |
-| `SCALE_MIN` | `0.38` |
+| `SCALE_MIN` | `0.45` |
 | `SCALE_SPREAD` | `0.1` |
 | `RING` | `{"single":0.02,"pair":0.3,"cluster":0.44}` |
 | `ROCK_SALT` | `2654435769` |

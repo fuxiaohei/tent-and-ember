@@ -1242,7 +1242,7 @@
     },
     "core/hex/rocks": {
       "ROCK_TIER_COUNT": 4,
-      "SCALE_MIN": 0.38,
+      "SCALE_MIN": 0.45,
       "SCALE_SPREAD": 0.1,
       "RING": {
         "single": 0.02,

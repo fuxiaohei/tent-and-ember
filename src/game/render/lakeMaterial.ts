@@ -7,7 +7,11 @@
  *
  * 时间 uniform 与树摆共用（`SceneClock`）：倍速一起加快，暂停时一起冻住。
  */
-import { DoubleSide, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu'
+import {
+  DoubleSide,
+  MeshBasicNodeMaterial,
+  Vector3,
+} from 'three/webgpu'
 import {
   Fn,
   attribute,
@@ -25,6 +29,7 @@ import type { SeasonKind } from '@src/game/core/season'
 import { LAKE_FLIP_END, LAKE_FLIP_START } from '@src/game/render/lakeShimmer'
 import { lakePairSum } from '@src/game/render/terrainPalette'
 import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
+import type { RevealAlpha } from '@src/game/render/reveal'
 
 /** 两档浅水色之和：换季时从季初那一对淡到季末那一对 */
 export type LakePairSum = ReturnType<typeof uniform<'vec3'>>
@@ -50,9 +55,17 @@ export function createLakeMaterial(
   pairTo: LakePairSum,
   frozen: LakeFrozen,
   tint: SceneTint,
+  /** 逐格显形的淡入：给了就透明度走它 */
+  revealAlpha?: RevealAlpha,
 ): MeshBasicNodeMaterial {
   // 不设 vertexColors：三元组会把 colorNode 里的 color 再乘一次，整片湖会发黑。
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
+  if (revealAlpha !== undefined) {
+    material.opacityNode = revealAlpha
+    material.transparent = true
+    material.depthWrite = false
+    material.forceSinglePass = true
+  }
   const phase = attribute('shimmerPhase', 'float')
   const rate = attribute('shimmerRate', 'float')
   const flipPhase = attribute('flipPhase', 'float')

@@ -7,9 +7,11 @@ import {
   Float32BufferAttribute,
   Mesh,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   type Material,
   type Scene,
 } from 'three/webgpu'
+import { float } from 'three/tsl'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { SeasonKind } from '@src/game/core/season'
@@ -35,6 +37,7 @@ import {
 } from '@src/game/models/nature/treeModel'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import type { TreeItem } from '@src/game/models/types'
+import type { SceneReveal } from '@src/game/render/reveal'
 
 /** 院子里的一批树：整场一块，换季名单里也记着 */
 export interface YardTrees {
@@ -51,6 +54,8 @@ export interface PropLayerDeps {
   readonly seasonBlend: SeasonBlend
   /** 当前季节：每次画树都按它取树色 */
   readonly season: () => SeasonKind
+  /** 逐格显形：给了就给树石与影挂显形序、透明度走淡入 */
+  readonly reveal?: SceneReveal
 }
 
 export interface PropLayer {
@@ -63,14 +68,14 @@ export interface PropLayer {
   /** 世界的整片石头换一份：采石场采完一格要重画一次 */
   setRocks(rocks: readonly RockPlacement[]): void
   readonly treeBatches: TreeBatch[]
-  readonly treeShadowMaterial: MeshBasicMaterial
-  readonly rockMaterial: MeshBasicMaterial
-  readonly rockShadowMaterial: MeshBasicMaterial
+  readonly treeShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
+  readonly rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
+  readonly rockShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
   dispose(): void
 }
 
 export function createPropLayer(deps: PropLayerDeps): PropLayer {
-  const { scene, props, sceneTime, sceneTint, seasonBlend, season } = deps
+  const { scene, props, sceneTime, sceneTint, seasonBlend, season, reveal } = deps
 
   const propMaterials: Material[] = []
   const propMaterialOf = <T extends Material>(material: T): T => {
@@ -78,16 +83,33 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     return material
   }
 
-  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend))
-  const treeShadowMaterial = propMaterialOf(
-    createShadowMaterial(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY),
+  const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend, reveal?.alpha()))
+  /** 显形模式下影与石走节点材质：普通材质挂不上逐顶点淡入 */
+  const shadowMaterialOf = (
+    color: string,
+    opacity: number,
+  ): MeshBasicMaterial | MeshBasicNodeMaterial => {
+    if (reveal === undefined) return propMaterialOf(createShadowMaterial(color, opacity))
+    const material = propMaterialOf(new MeshBasicNodeMaterial({ transparent: true }))
+    material.color.setStyle(color)
+    material.opacityNode = float(opacity).mul(reveal.alpha())
+    material.depthWrite = false
+    material.forceSinglePass = true
+    return material
+  }
+  const treeShadowMaterial = shadowMaterialOf(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY)
+  // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线
+  const rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial = propMaterialOf(
+    reveal === undefined
+      ? new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
+      : new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true }),
   )
-  const rockMaterial = propMaterialOf(
-    new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-  )
-  const rockShadowMaterial = propMaterialOf(
-    createShadowMaterial(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY),
-  )
+  if (reveal !== undefined) {
+    const fading = rockMaterial as unknown as MeshBasicNodeMaterial
+    fading.opacityNode = reveal.alpha()
+    fading.forceSinglePass = true
+  }
+  const rockShadowMaterial = shadowMaterialOf(ROCK_SHADOW_COLOR, ROCK_SHADOW_OPACITY)
 
   /**
    * 这一场景里所有要换季的树：整片林子一份，每座营地边的那几棵各一份。
@@ -104,6 +126,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(batch.shadowPositions, 3),
     )
+    reveal?.attach(batch.geometry)
+    reveal?.attach(shadows)
     return {
       batch,
       body: new Mesh(batch.geometry, treeMaterial),
@@ -182,6 +206,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
       'position',
       new Float32BufferAttribute(shadows, 3),
     )
+    reveal?.attach(body)
+    reveal?.attach(shadow)
     const bodyMesh = new Mesh(body, rockMaterial)
     const shadowMesh = new Mesh(shadow, rockShadowMaterial)
     scene.add(bodyMesh)

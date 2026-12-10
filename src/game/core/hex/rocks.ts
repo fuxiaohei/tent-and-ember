@@ -18,7 +18,7 @@ import type { TerrainMap } from '@src/game/core/hex/terrain'
 export const ROCK_TIER_COUNT = 4
 
 /** 一块石头的缩放区间（hex 外接圆半径是 1，别让石头顶出格子） */
-export const SCALE_MIN = 0.38
+export const SCALE_MIN = 0.45
 export const SCALE_SPREAD = 0.1
 
 /** 围堆半径：1 块贴格心、2 块左右错开、3~4 块围一圈 */
@@ -84,7 +84,8 @@ export function buildRocks(terrain: TerrainMap, seed: number): RockPlacement[] {
         z: center.z + Math.sin(angle) * distance,
         scale: SCALE_MIN + rng() * SCALE_SPREAD,
         yaw: rng() * Math.PI * 2,
-        colorIndex: clamp(tier + shift, 0, ROCK_TIER_COUNT - 1),
+        // 色档偏亮一档：下限 1，不用最深的 0（深浅仍错开，但整体靠近素材样张的浅灰蓝）
+        colorIndex: clamp(tier + shift, 1, ROCK_TIER_COUNT - 1),
         variant: Math.floor(rng() * 0x7fffffff),
         stone: stoneOf(seed, tile, index),
       })

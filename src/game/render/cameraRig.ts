@@ -50,7 +50,7 @@ export class CameraRig {
 
   private readonly target = new Vector3()
   private readonly center: Vector3
-  private readonly panLimit: number
+  private panLimit: number
   private readonly distance: number
   private azimuth = DEFAULT_AZIMUTH
   private elevation = DEFAULT_ELEVATION
@@ -104,10 +104,16 @@ export class CameraRig {
   }
 
   /** 目标点直接挪到 (x, z)：与拖拽同一条边界 */
-  moveTo(x: number, z: number): void {
+  moveTo(x: number, z: number, free = false): void {
     this.target.set(x, this.center.y, z)
-    this.clampTarget()
+    if (!free) this.clampTarget()
     this.apply()
+  }
+
+  /** 地图长大了（扩展地图长格子）：平移范围跟着长，不改缩放 / 角度 / 距离 */
+  setExtent(bounds: GridBounds): void {
+    this.center.set(bounds.center.x, 0, bounds.center.z)
+    this.panLimit = (Math.hypot(bounds.width, bounds.depth) / 2) * PAN_LIMIT_FACTOR
   }
 
   /** 拖拽旋转：左右改方位角，上下改俯角 */

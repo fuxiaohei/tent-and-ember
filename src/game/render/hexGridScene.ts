@@ -45,6 +45,7 @@ import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMateria
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
 import { createGroundLayer } from '@src/game/render/sceneGround'
+import { createSceneReveal } from '@src/game/render/reveal'
 import {
   createGridLines,
   GRID_LINE_COLOR,
@@ -124,6 +125,8 @@ export interface HexGridSceneOptions {
   onPlace?: (coord: TileCoord) => void
   /** 每秒一次：fps 与绘制量 */
   onStatsChange?: (stats: SceneStats) => void
+  /** 逐格显形：世界点 → 显形序（-1 = 常显）；给了才开淡入 */
+  revealOf?: (x: number, z: number) => number
 }
 
 export interface HexGridScene {
@@ -169,6 +172,10 @@ export interface HexGridScene {
   setRoads(roads: readonly RoadLink[]): void
   /** 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表 */
   setTiles(tiles: TileMap): void
+  /** 整副换一张地图（扩展地图把格子一片片长出来）：地面 / 岸线原地重建，镜头不动 */
+  setMap(grid: MapShape, tiles: TileMap): void
+  /** 逐格显形的进度：0 = 新格全透明，1 = 全显；只在给了 `revealOf` 时有效 */
+  setReveal(t: number): void
   /** 进出放置模式：虚影跟着悬停格画 */
   setBuildMode(mode: BuildMode | null): void
   /** 某一格在页面上的屏幕位置（提示气泡用） */
@@ -205,9 +212,25 @@ export async function createHexGridScene(
   renderer.info.autoReset = false
 
   const scene = new Scene()
-  const { grid, tiles } = options
+  const { grid } = options
   /** 树会随采伐变少：每次拿到新的一份就重画整片林子 */
   let currentProps = options.props
+  /** 地图会整体换（扩展地图长格子）：各层手里那张格子表是委托的，换表只换这一处 */
+  let mapGrid = options.grid
+  let currentTiles = options.tiles
+  const liveTiles: TileMap = {
+    get: (coord) => currentTiles.get(coord),
+    withoutElement: (coord) => {
+      currentTiles = currentTiles.withoutElement(coord)
+      return liveTiles
+    },
+    withElement: (coord, element) => {
+      currentTiles = currentTiles.withElement(coord, element)
+      return liveTiles
+    },
+  }
+  /** 逐格显形：所有层共用一份序与进度；不给 `revealOf` 就是常显（游戏路径） */
+  const reveal = options.revealOf === undefined ? undefined : createSceneReveal(options.revealOf)
   const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
 
   /** 现在一个世界单位占多少 CSS 像素：粒径 / 描边按它换算，缩放变了就重算 */
@@ -226,13 +249,12 @@ export async function createHexGridScene(
     renderer.render(scene, rig.camera)
   }
 
-  const isInside = insideLookup(grid)
-  const segments = buildEdgeSegments(grid.frame.cols, grid.frame.rows, isInside)
-  const cells = grid.cells
+  // —— 地面与岸线：`setMap` 可整副换掉，换季 / 昼夜照旧用同一批引用 ——
+  let cells = mapGrid.cells
   /** 水格单独一张 mesh：湖面要挂波光与翻色属性，地面那层不掺和 */
-  const isWater = (cell: TileCoord): boolean => isWaterTerrain(tiles.get(cell)?.terrain)
-  const waterCells = cells.filter(isWater)
-  const landCells = cells.filter((cell) => !isWater(cell))
+  const isWater = (cell: TileCoord): boolean => isWaterTerrain(liveTiles.get(cell)?.terrain)
+  let waterCells = cells.filter(isWater)
+  let landCells = cells.filter((cell) => !isWater(cell))
 
   /** 场景动画时钟：树摆与湖面波光共用，`advance()` 一次推进两处 */
   const sceneTime = uniform(0)
@@ -246,28 +268,22 @@ export async function createHexGridScene(
   let lakeFrozenFrom = 0
   let lakeFrozenTo = 0
 
-  const {
-    fillColors,
-    fillColorAttribute,
-    fillColorNext,
-    lakeGeometry,
-    lakePairFrom,
-    lakePairTo,
-    lakeFrozen,
-    dispose: disposeGround,
-  } = createGroundLayer({
+  let ground = createGroundLayer({
     scene,
-    grid,
-    tiles,
+    grid: mapGrid,
+    tiles: liveTiles,
     landCells,
     waterCells,
     seasonBlend,
     sceneTint,
     sceneTime,
   })
-
-  const gridLines = createGridLines({ scene, segments })
-  const { innerMaterial, boundaryMaterial } = gridLines
+  let gridLines = createGridLines({
+    scene,
+    segments: buildEdgeSegments(mapGrid.frame.cols, mapGrid.frame.rows, insideLookup(mapGrid)),
+  })
+  /** 当前时刻缓存：`setMap` 换几何后把色调重落到新材质上 */
+  let lastTotalSeconds = 0
 
   // —— 树与石头：世界给位置，这里批量合成；整片林子 / 院树 / 整片石滩各一个 draw call ——
   const {
@@ -287,6 +303,7 @@ export async function createHexGridScene(
     sceneTint,
     seasonBlend,
     season: () => season,
+    reveal,
   })
 
   // —— 土路：路格相邻就撒一串泥痕；路格或院子换了才重铺 ——
@@ -358,7 +375,7 @@ export async function createHexGridScene(
     villagerPoints: villagerPointsOf,
     setFestival: applyVillagerFestival,
     dispose: disposeVillagers,
-  } = createVillagerLayer({ scene, sceneTint, tiles })
+  } = createVillagerLayer({ scene, sceneTint, tiles: liveTiles })
   applyVillagerViewYaw(rig.view.azimuth)
 
   const selection = createSelection({
@@ -386,7 +403,7 @@ export async function createHexGridScene(
   } = createPlacementLayer({
     scene,
     bandWorld,
-    tiles,
+    tiles: liveTiles,
     render,
     getSelected: () => selection.selectedCoord(),
     getZoom: () => rig.view.zoom,
@@ -401,12 +418,13 @@ export async function createHexGridScene(
   const applyTime = (totalGameSeconds: number): void => {
     if (totalGameSeconds === shownSeconds) return
     shownSeconds = totalGameSeconds
+    lastTotalSeconds = totalGameSeconds
     const moment = dayPhaseAt(totalGameSeconds)
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
     roadMaterial.color.copy(sceneTint.value)
-    innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
-    boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
+    gridLines.innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
+    gridLines.boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
     rockShadowMaterial.color.copy(ROCK_SHADOW_BASE).multiply(sceneTint.value)
     const nightness = nightnessAt(moment.phase, moment.progress)
@@ -419,11 +437,7 @@ export async function createHexGridScene(
   }
 
   // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
-  const {
-    setWeather: setWeatherState,
-    advance: advanceWeather,
-    dispose: disposeWeather,
-  } = createWeatherLayer({ scene, frame: grid.frame, tiles, cells, seed: grid.seed })
+  let weatherLayer = createWeatherLayer({ scene, frame: grid.frame, tiles: liveTiles, cells, seed: grid.seed })
 
   const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
 
@@ -442,18 +456,18 @@ export async function createHexGridScene(
       }
       now.needsUpdate = true
     }
-    settleColors(fillColorAttribute, fillColorNext)
+    settleColors(ground.fillColorAttribute, ground.fillColorNext)
     for (const batch of treeBatches) {
       settleColors(batch.colors, batch.colorsNext)
     }
-    if (lakeGeometry !== null) {
+    if (ground.lakeGeometry !== null) {
       settleColors(
-        lakeGeometry.getAttribute('color') as Float32BufferAttribute,
-        lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute,
+        ground.lakeGeometry.getAttribute('color') as Float32BufferAttribute,
+        ground.lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute,
       )
     }
-    lakePairFrom.value.lerpVectors(lakePairFrom.value, lakePairTo.value, t)
-    lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * t
+    ground.lakePairFrom.value.lerpVectors(ground.lakePairFrom.value, ground.lakePairTo.value, t)
+    ground.lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * t
     fading = false
     seasonBlend.value = 0
   }
@@ -464,19 +478,19 @@ export async function createHexGridScene(
     season = next
     fading = true
     seasonBlend.value = 0
-    fillColorNext.array.set(fillColors(landCells, next))
-    fillColorNext.needsUpdate = true
+    ground.fillColorNext.array.set(ground.fillColors(landCells, next))
+    ground.fillColorNext.needsUpdate = true
     for (const batch of treeBatches) {
       batch.colorsNext.array.set(collectTreeColors(batch.items, TREE_SEASON_COLORS[next]))
       batch.colorsNext.needsUpdate = true
     }
-    if (lakeGeometry !== null) {
-      const lakeColorNext = lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
-      lakeColorNext.array.set(fillColors(waterCells, next))
+    if (ground.lakeGeometry !== null) {
+      const lakeColorNext = ground.lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
+      lakeColorNext.array.set(ground.fillColors(waterCells, next))
       lakeColorNext.needsUpdate = true
     }
-    lakePairTo.value.set(...lakePairSum(next))
-    lakeFrozenFrom = lakeFrozen.value
+    ground.lakePairTo.value.set(...lakePairSum(next))
+    lakeFrozenFrom = ground.lakeFrozen.value
     lakeFrozenTo = isFrozenSeason(next) ? 1 : 0
     render()
   }
@@ -500,7 +514,7 @@ export async function createHexGridScene(
     canvas,
     rig,
     grid,
-    tiles,
+    tiles: liveTiles,
     mode: () => mode,
     isPlacing,
     setHover,
@@ -615,18 +629,81 @@ export async function createHexGridScene(
       applyRoads(roads)
       applyVillagerRoads(roads)
     },
-    setTiles(tiles: TileMap): void {
-      applyVillagerTiles(tiles)
+    setTiles(next: TileMap): void {
+      currentTiles = next
+      applyVillagerTiles(liveTiles)
+    },
+    /** 整副换一张地图：地面 / 岸线 / 云影原地重建，镜头不动（扩展地图一片片长格子用） */
+    setMap(nextGrid: MapShape, nextTiles: TileMap): void {
+      ground.dispose()
+      gridLines.dispose()
+      mapGrid = nextGrid
+      currentTiles = nextTiles
+      rig.setExtent(shapeBounds(nextGrid))
+      cells = nextGrid.cells
+      waterCells = cells.filter(isWater)
+      landCells = cells.filter((cell) => !isWater(cell))
+      ground = createGroundLayer({
+        scene,
+        grid: mapGrid,
+        tiles: liveTiles,
+        landCells,
+        waterCells,
+        seasonBlend,
+        sceneTint,
+        sceneTime,
+        reveal,
+      })
+      gridLines = createGridLines({
+        scene,
+        segments: buildEdgeSegments(
+          nextGrid.frame.cols,
+          nextGrid.frame.rows,
+          insideLookup(nextGrid),
+        ),
+        reveal,
+      })
+      // 云影不重掷：逐格显形的动画每步都换图，重掷会闪
+      applyVillagerTiles(liveTiles)
+      // 新几何缺省是春 / 白天：按当前季与时刻重新上色
+      ground.fillColorAttribute.array.set(ground.fillColors(landCells, season))
+      ground.fillColorAttribute.needsUpdate = true
+      ground.fillColorNext.array.set(ground.fillColors(landCells, season))
+      ground.fillColorNext.needsUpdate = true
+      if (ground.lakeGeometry !== null) {
+        const color = ground.lakeGeometry.getAttribute('color') as Float32BufferAttribute
+        const colorNext = ground.lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
+        color.array.set(ground.fillColors(waterCells, season))
+        color.needsUpdate = true
+        colorNext.array.set(ground.fillColors(waterCells, season))
+        colorNext.needsUpdate = true
+        ground.lakePairFrom.value.set(...lakePairSum(season))
+        ground.lakePairTo.value.set(...lakePairSum(season))
+      }
+      const frozen = isFrozenSeason(season) ? 1 : 0
+      ground.lakeFrozen.value = frozen
+      lakeFrozenFrom = frozen
+      lakeFrozenTo = frozen
+      if (!Number.isNaN(shownSeconds)) {
+        shownSeconds = Number.NaN
+        applyTime(lastTotalSeconds)
+      }
+      render()
+    },
+    setReveal(t: number): void {
+      if (reveal === undefined) return
+      reveal.progress.value = t
+      render()
     },
     setBuildMode(mode: BuildMode | null): void {
       applyBuildMode(mode)
     },
     setWeather(next: Weather): void {
-      setWeatherState(next)
+      weatherLayer.setWeather(next)
       render()
     },
     advance(scaledSeconds: number, realSeconds: number): void {
-      const { cloudActive, rainActive, snowActive } = advanceWeather(scaledSeconds, realSeconds)
+      const { cloudActive, rainActive, snowActive } = weatherLayer.advance(scaledSeconds, realSeconds)
       const propsActive =
         (currentProps.trees.length > 0 || waterCells.length > 0) && scaledSeconds > 0
       const campsActive = siteViews.size > 0 && scaledSeconds > 0
@@ -646,7 +723,7 @@ export async function createHexGridScene(
       let seasonActive = false
       if (fading) {
         seasonBlend.value = Math.min(1, seasonBlend.value + realSeconds / SEASON_FADE_SECONDS)
-        lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * seasonBlend.value
+        ground.lakeFrozen.value = lakeFrozenFrom + (lakeFrozenTo - lakeFrozenFrom) * seasonBlend.value
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
@@ -693,10 +770,10 @@ export async function createHexGridScene(
       disposePlacement()
       gridLines.dispose()
       selection.dispose()
-      disposeGround()
+      ground.dispose()
       disposeProps()
       disposeCaravan()
-      disposeWeather()
+      weatherLayer.dispose()
       void renderer.dispose()
     },
   }

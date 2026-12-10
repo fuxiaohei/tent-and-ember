@@ -84,7 +84,7 @@ export function createSelection({ scene, rig, ringGeometry, villagerPoints }: Se
     followVillager()
   }
 
-  /** 镜头飞到这个世界点：越远越久（0.3s 起、0.8s 封顶），缓入缓出 */
+  /** 镜头飞到这个世界点：越远越久（0.9s 起、2.4s 封顶），缓入缓出 */
   const flyToPoint = (toX: number, toZ: number): void => {
     const from = rig.targetPoint
     fly = {
@@ -93,7 +93,7 @@ export function createSelection({ scene, rig, ringGeometry, villagerPoints }: Se
       toX,
       toZ,
       at: 0,
-      duration: Math.min(0.3 + Math.hypot(toX - from.x, toZ - from.z) * 0.02, 0.8),
+      duration: Math.min(0.9 + Math.hypot(toX - from.x, toZ - from.z) * 0.06, 2.4),
     }
   }
 
@@ -121,7 +121,8 @@ export function createSelection({ scene, rig, ringGeometry, villagerPoints }: Se
     fly.at += realSeconds
     const t = Math.min(fly.at / fly.duration, 1)
     const eased = smoothstep(t)
-    rig.moveTo(fly.fromX + (fly.toX - fly.fromX) * eased, fly.fromZ + (fly.toZ - fly.fromZ) * eased)
+    // 飞行目标是程序指定的格心，不受平移范围夹（扩展地图飞向还没长出来的地）
+    rig.moveTo(fly.fromX + (fly.toX - fly.fromX) * eased, fly.fromZ + (fly.toZ - fly.fromZ) * eased, true)
     if (t >= 1) fly = null
     return true
   }

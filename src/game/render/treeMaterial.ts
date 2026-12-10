@@ -9,6 +9,7 @@
  */
 import { Color, DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
 import { attribute, float, mix, positionLocal, sin, uniform, vec3 } from 'three/tsl'
+import type { RevealAlpha } from '@src/game/render/reveal'
 
 /** 场景动画时钟：树摆与湖面波光共用同一个 uniform，暂停时一起停 */
 export type SceneClock = ReturnType<typeof uniform<'float'>>
@@ -37,8 +38,17 @@ export function createTreeMaterial(
   time: SceneClock,
   tint: SceneTint = createSceneTint(),
   blend: SeasonBlend = createSeasonBlend(),
+  /** 逐格显形的淡入：给了就透明度走它 */
+  revealAlpha?: RevealAlpha,
 ): MeshBasicNodeMaterial {
   const material = new MeshBasicNodeMaterial({ side: DoubleSide })
+  if (revealAlpha !== undefined) {
+    material.opacityNode = revealAlpha
+    material.transparent = true
+    material.depthWrite = false
+    // 双面透明默认正反两趟；单趟就够（树的面片正反都看得见，不靠两趟排深度）
+    material.forceSinglePass = true
+  }
   material.colorNode = mix(
     attribute('color', 'vec3'),
     attribute('colorNext', 'vec3'),

@@ -24,6 +24,7 @@ import {
 } from '@src/game/render/lakeMaterial'
 import { buildLakeFlipAttributes, buildLakeShimmerAttributes } from '@src/game/render/lakeShimmer'
 import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
+import type { SceneReveal } from '@src/game/render/reveal'
 import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
 
 export interface GroundLayerDeps {
@@ -35,6 +36,8 @@ export interface GroundLayerDeps {
   readonly seasonBlend: SeasonBlend
   readonly sceneTint: SceneTint
   readonly sceneTime: SceneClock
+  /** 逐格显形：给了就给地面 / 湖挂显形序、透明度走淡入 */
+  readonly reveal?: SceneReveal
 }
 
 export interface GroundLayer {
@@ -86,11 +89,22 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     attribute('colorNext', 'vec3'),
     seasonBlend,
   ).mul(sceneTint)
-  scene.add(new Mesh(fillGeometry, fillMaterial))
+  if (deps.reveal !== undefined) {
+    fillMaterial.opacityNode = deps.reveal.alpha()
+    fillMaterial.transparent = true
+    fillMaterial.depthWrite = false
+    fillMaterial.forceSinglePass = true
+    deps.reveal.attach(fillGeometry)
+  }
+  const fillMesh = new Mesh(fillGeometry, fillMaterial)
+  // 透明队列里地面先画、石头树影后画：同深度的排序并列时别让地面盖住家当
+  fillMesh.renderOrder = -1
+  scene.add(fillMesh)
 
   // 湖面：一张几何带波光 / 翻色参数；没有水格就不建
   let lakeGeometry: BufferGeometry | null = null
   let lakeMaterial: Material | null = null
+  let lakeMesh: Mesh | null = null
   if (waterCells.length > 0) {
     const geometry = new BufferGeometry()
       .setAttribute('position', new Float32BufferAttribute(buildFillPositions(waterCells), 3))
@@ -110,6 +124,7 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     geometry.setAttribute('flipPhase', new Float32BufferAttribute(flip.phase, 1))
     geometry.setAttribute('flipRate', new Float32BufferAttribute(flip.rate, 1))
     lakeGeometry = geometry
+    deps.reveal?.attach(geometry)
     lakeMaterial = createLakeMaterial(
       sceneTime,
       grid.seed,
@@ -118,8 +133,10 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
       lakePairTo,
       lakeFrozen,
       sceneTint,
+      deps.reveal?.alpha(),
     )
-    scene.add(new Mesh(geometry, lakeMaterial))
+    lakeMesh = new Mesh(geometry, lakeMaterial)
+    scene.add(lakeMesh)
   }
 
   return {
@@ -131,6 +148,9 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
     lakePairTo,
     lakeFrozen,
     dispose(): void {
+      // 换图是「摘掉再建」：只放几何不摘 mesh，旧地面还会被重传重画一层
+      scene.remove(fillMesh)
+      if (lakeMesh !== null) scene.remove(lakeMesh)
       fillGeometry.dispose()
       lakeGeometry?.dispose()
       fillMaterial.dispose()
