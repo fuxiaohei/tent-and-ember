@@ -11,6 +11,7 @@ npm test
 npm run build
 npm run preview
 npm run params     # 重新导出参数表与世界生成的黄金值
+npm run shots      # 素材页逐座建筑截四视角图到 public/images/buildings/
 ```
 
 验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`，压测页是 `/bench.html`，地图展示页是 `/map.html`。
@@ -44,8 +45,8 @@ src/
 assets.html                  素材页入口
 bench.html                   压测页入口
 map.html                     地图展示页入口（2×2 预览，不进游戏世界）
-public/                      favicon、字体、启动页背景与建镇纪念图
-scripts/                     params 收集与导出
+public/                      favicon、字体、启动页背景、建镇纪念图与建筑素材图
+scripts/                     params 收集与导出、素材页截图（见 scripts/README.md）
 test/                        按 src 分层；跨层守卫在根目录
 docs/params.json | params.md 自动生成的参数表；黄金值在 test/fixtures/golden.json
 tech-preview/                技术预览页（不参与构建 / 测试）
@@ -92,4 +93,4 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 
 ## 视觉验收
 
-改取景或配色后截图核对；改几何后看素材页右上角三角形读数。headless Chrome 用独立 `--user-data-dir`，只清理自己启动的实例。
+改取景或配色后截图核对；改几何后看素材页右上角三角形读数。headless Chrome 用独立 `--user-data-dir`，只清理自己启动的实例。建筑素材图用 `npm run shots` 重新生成（页面地址可用 `TINY_TOWN_ASSETS_URL` 换）。

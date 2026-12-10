@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "test": "vitest run",
-    "params": "node scripts/export.mjs"
+    "params": "node scripts/export.mjs",
+    "shots": "node scripts/shoot-buildings.mjs"
   },
   "dependencies": {
     "solid-js": "^1.9.20",
