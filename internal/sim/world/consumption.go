@@ -57,6 +57,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		"mealPlan":    ecs.ReadResource(MealPlan),
 		"experience":  ecs.WriteResource(Experience),
 		"tech":        ecs.ReadResource(Tech),
+		"moodQueue":   ecs.WriteResource(MoodQueue),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		timeCell := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -91,6 +92,13 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		// 这一趟里解锁项不变，上限算一次就够
 		cap := sim.ExperienceCapOf(experience.State.Age, sim.Age2Unlocks(sites, techCell.Get()))
 		var eatenFood, eatenFish, eatenSmokedFish, eatenWood, upkeepWood, upkeepStone float64
+		// 这一趟各拍的心情节拍：谁缺多少，交给 Game/SettleMood 逐拍结算（v0.4.0）
+		var beats []MoodBeat
+		seed := gridCell.Get().Seed
+		ids := make([]int, 0, people)
+		for _, villager := range *villagersCell.Get() {
+			ids = append(ids, villager.ID)
+		}
 
 		// 平时的口粮份数；冬天吃得快，柴火按自己那一份（VillagerFuelGameSeconds）
 		share := settle / float64(sim.VillagerMealGameSeconds)
@@ -98,7 +106,9 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		fuelShare := settle / float64(sim.VillagerFuelGameSeconds)
 		upkeepShare := settle / float64(sim.DayGameSeconds)
 		for at := state.LastMealAt + settle; at <= dueEnd; at += settle {
-			winter := sim.IsFrozenSeason(sim.CalendarAt(at).Season)
+			cal := sim.CalendarAt(at)
+			winter := sim.IsFrozenSeason(cal.Season)
+			mealIndex := int(math.Floor(at / settle))
 			mealShare := share
 			if winter {
 				mealShare = winterShare
@@ -107,12 +117,21 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 				aggregate,
 				people,
 				winter,
-				sim.MealRng(gridCell.Get().Seed, int(math.Floor(at/settle))),
+				sim.MealRng(seed, mealIndex),
 				mealShare,
 				fuelShare,
 				choices,
-				1, // 柴火倍率（年景）：W1 先恒 1，W2 接 omen
+				// 柴火倍率恒 1：年景倍率（v0.4.0 omenSeasonOf==season ? fuelRateOf : 1）是
+				// 对 c77e189 语料的行为换代，随 ⑩ 语料迁移一起接（别提前接，会打穿对拍）。
+				1,
 			)
+			// 这一拍谁缺多少：按另一条随机序列摇的置换对到村民 id（v0.4.0）
+			order := sim.MealPeopleOf(seed, mealIndex, ids)
+			misses := make([]MoodMiss, len(result.People))
+			for index, miss := range result.People {
+				misses[index] = MoodMiss{ID: order[index], Unfed: miss.Unfed, Cold: miss.Cold}
+			}
+			beats = append(beats, MoodBeat{At: at, Misses: misses})
 			aggregate = result.Stock
 			eatenFood += result.Tally.Food
 			eatenFish += result.Tally.Fish
@@ -195,6 +214,11 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		// TS：experience !== resources.experience.get() 才写（恒等 → Go 指针比较）
 		if experience != experienceCell.Get() {
 			experienceCell.Set(experience)
+		}
+		if len(beats) > 0 {
+			queue := ecs.ResW[*[]MoodBeat](ctx.Resources, "moodQueue")
+			all := append(append([]MoodBeat(nil), *queue.Get()...), beats...)
+			queue.Set(&all)
 		}
 		consumptionCell.Set(&sim.ConsumptionState{LastMealAt: lastAt, Last: last})
 		return nil

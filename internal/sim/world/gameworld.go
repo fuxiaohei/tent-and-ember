@@ -645,6 +645,8 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			// 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 tax 字段读成已买 Taxation。
 			ecs.EntryOf(Tech, restoredTech),
 			ecs.EntryOf(Experience, experience),
+			// 心情节拍队列不入档：开局恒空，消费系统入队、SettleMood 结算完就清（v0.4.0）
+			ecs.EntryOf(MoodQueue, &[]MoodBeat{}),
 		},
 		Services: []ecs.Entry{
 			ecs.EntryOf(HostInput, input),

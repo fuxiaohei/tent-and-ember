@@ -26,5 +26,6 @@ var GameSchedule = ecs.NewSchedule(
 	DeliverResources,
 	SetMealPlan,
 	ConsumeResources,
+	SettleMood,
 	SettleTax,
 )

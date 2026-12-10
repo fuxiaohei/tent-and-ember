@@ -28,6 +28,7 @@ var (
 	Plantings   = ecs.NewResource[*[]sim.PlantingWork]("Game/Plantings")
 	Tech        = ecs.NewResource[*sim.TechState]("Game/Tech") // nil = 什么都没买
 	Experience  = ecs.NewResource[*sim.ExperienceRuntime]("Game/Experience")
+	MoodQueue   = ecs.NewResource[*[]MoodBeat]("Game/MoodQueue") // 不入档，结算完就清（v0.4.0）
 	HostInput   = ecs.NewService[*HostInputState]("Game/HostInput")
 )
 
@@ -61,4 +62,17 @@ type HostInputState struct {
 	UpgradeLumberCamp *sim.TileCoord
 	// PlantationCrop 是这一帧要把哪座种植园改成种什么；消费后清空。
 	PlantationCrop *PlantationCropRequest
+}
+
+// MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。
+type MoodMiss struct {
+	ID    int     `json:"id"`
+	Unfed float64 `json:"unfed"`
+	Cold  float64 `json:"cold"`
+}
+
+// MoodBeat 是一拍的心情节拍记录：哪一拍、谁缺多少；不入档，结算完就清（TS MoodBeat）。
+type MoodBeat struct {
+	At     float64    `json:"at"`
+	Misses []MoodMiss `json:"misses"`
 }
