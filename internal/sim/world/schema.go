@@ -33,6 +33,7 @@ var (
 	Arrivals    = ecs.NewResource[*ArrivalsState]("Game/Arrivals") // nil = 门口没人
 	Festival    = ecs.NewResource[*FestivalState]("Game/Festival")
 	Petitions   = ecs.NewResource[*PetitionState]("Game/Petition")
+	Orders      = ecs.NewResource[*OrdersState]("Game/Orders")
 	HostInput   = ecs.NewService[*HostInputState]("Game/HostInput")
 )
 
@@ -70,6 +71,10 @@ type HostInputState struct {
 	Guests *string
 	// ConfirmFestival 是 Town 面板的「确认办节」；nil=没点（TS input.confirmFestival）。
 	ConfirmFestival *bool
+	// Buy 是用金币买货（TS input.buy）；nil=没点。
+	Buy *sim.TradeRequest
+	// DeliverOrder 是交割第几张订单；nil=没点（TS input.deliverOrder）。
+	DeliverOrder *int
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。
@@ -146,4 +151,11 @@ type PetitionState struct {
 	Current *sim.Petition `json:"current"` // nil = 没有愿望
 	NextAt  *float64      `json:"nextAt"`  // nil = 还没定节点（营地没建成）
 	Last    *PetitionLast `json:"last"`    // nil = 还没有了结过
+}
+
+// OrdersState 是本次来访的订单：到场摇好的组合单 + 已交割的序号；
+// 行程结束即清，入档只为读档不丢交割（TS world/schema.OrdersState）。
+type OrdersState struct {
+	Orders []sim.TradeOrder `json:"orders"`
+	Done   []int            `json:"done"` // 已交割的订单序号
 }

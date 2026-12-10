@@ -12,9 +12,20 @@ import (
 )
 
 // consExperienceEqual 判「这一小时经验动没动」。TS settleExperienceHour 没变就交回同一个
-// 对象（恒等比较）；Go 值语义降级为值相等（合同 §1）。
+// 对象（恒等比较）；Go 值语义降级为值相等（合同 §1）。Notice 带切片字段（v0.4.0），
+// 不能整体 ==，逐字段比。
 func consExperienceEqual(a, b sim.ExperienceRuntime) bool {
-	return a.State == b.State && slices.Equal(a.Notices, b.Notices)
+	if a.State != b.State || len(a.Notices) != len(b.Notices) {
+		return false
+	}
+	for index := range a.Notices {
+		x, y := a.Notices[index], b.Notices[index]
+		if x.Reason != y.Reason || x.Delta != y.Delta || x.ID != y.ID || x.Goal != y.Goal ||
+			!slices.Equal(x.Order, y.Order) {
+			return false
+		}
+	}
+	return true
 }
 
 // SetMealPlan 是小镇口粮选择：读这一帧的请求，规范化后写进 MealPlan；没变不写。

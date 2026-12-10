@@ -652,6 +652,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Arrivals, (*ArrivalsState)(nil)),
 			ecs.EntryOf(Festival, &FestivalState{}),
 			ecs.EntryOf(Petitions, &PetitionState{}),
+			ecs.EntryOf(Orders, &OrdersState{}),
 		},
 		Services: []ecs.Entry{
 			ecs.EntryOf(HostInput, input),

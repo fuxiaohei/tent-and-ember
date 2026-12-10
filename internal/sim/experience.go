@@ -17,6 +17,9 @@ type ExperienceReason = string
 type ExperienceChange struct {
 	Reason ExperienceReason `json:"reason"`
 	Delta  float64          `json:"delta"`
+	// Goal / Order 是提示卡的附带信息（v0.4.0）：里程碑带哪一条、订单带哪几种货。
+	Goal  string   `json:"goal,omitempty"`
+	Order []string `json:"order,omitempty"`
 }
 
 // ExperienceNotice 是入了队的经验变动：ID 自增，事件流按它认新旧。
@@ -24,6 +27,8 @@ type ExperienceNotice struct {
 	Reason ExperienceReason `json:"reason"`
 	Delta  float64          `json:"delta"`
 	ID     int              `json:"id"`
+	Goal   string           `json:"goal,omitempty"`
+	Order  []string         `json:"order,omitempty"`
 }
 
 // ExperienceState 是经验状态：随存档走。
@@ -158,6 +163,8 @@ func NoticeExperience(runtime ExperienceRuntime, state ExperienceState, changes 
 type ExperienceGrant struct {
 	Reason ExperienceReason
 	Amount float64
+	Goal   string   // 里程碑 id（提示卡用）
+	Order  []string // 订单带哪几种货（提示卡用）
 }
 
 // GrantExperience 是送一笔经验（营地 / 市场 / 科技的赠送）并排进变动队列：上限按此刻的解锁项现算，
@@ -166,7 +173,7 @@ func GrantExperience(runtime ExperienceRuntime, sites []BuildSite, tech *TechSta
 	cap := ExperienceCapOf(runtime.State.Age, Age2Unlocks(sites, tech))
 	state := AddExperience(runtime.State, change.Amount, cap)
 	return NoticeExperience(runtime, state, []ExperienceChange{
-		{Reason: change.Reason, Delta: state.Value - runtime.State.Value},
+		{Reason: change.Reason, Delta: state.Value - runtime.State.Value, Goal: change.Goal, Order: change.Order},
 	})
 }
 
