@@ -161,10 +161,10 @@ func TestTimberUpgradeAnnexAvoidsSawmill(t *testing.T) {
 	world.Input.UpgradeLumberCamp = cp(lumber)
 	world.Tick()
 	upgraded := prodSiteAt(t, world.View(), lumber)
-	if upgraded.Annex == nil {
+	if upgraded.FirstAnnex() == nil {
 		t.Fatal("升级后应带附属格")
 	}
-	annex := *upgraded.Annex
+	annex := *upgraded.FirstAnnex()
 	annexTile, _ := world.View().Tiles.Get(annex)
 	got := struct {
 		Building  string
@@ -206,8 +206,8 @@ func TestTimberUpgradeAnnexAvoidsSawmill(t *testing.T) {
 	world.Tick()
 	again := prodSiteAt(t, world.View(), lumber)
 	// TS expect(...annex).toEqual(annex) 深比较坐标；Go 坐标值相等
-	if again.Annex == nil || !sim.SameCoord(again.Annex, &annex) {
-		t.Fatalf("再点一次换了附属格：%v，期望 %v", again.Annex, annex)
+	if again.FirstAnnex() == nil || !sim.SameCoord(again.FirstAnnex(), &annex) {
+		t.Fatalf("再点一次换了附属格：%v，期望 %v", again.FirstAnnex(), annex)
 	}
 
 	AdvanceTo(world, *upgraded.StartedAt+sim.TotalGameSecondsOf("timber-camp"))
@@ -289,7 +289,7 @@ func TestTimberUpgradeSaveRoundTrip(t *testing.T) {
 	}{
 		Building: restored.Building,
 		// TS annex: restored.annex 深比较 upgraded.annex；Go 坐标值相等
-		AnnexMatches: restored.Annex != nil && upgraded.Annex != nil && sim.SameCoord(restored.Annex, upgraded.Annex),
+		AnnexMatches: restored.FirstAnnex() != nil && upgraded.FirstAnnex() != nil && sim.SameCoord(restored.FirstAnnex(), upgraded.FirstAnnex()),
 		Stage:        restored.Stage,
 		Owned:        owned,
 	}

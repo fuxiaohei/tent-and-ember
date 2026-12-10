@@ -85,7 +85,7 @@ func TestFestivalSpotsBlocked(t *testing.T) {
 		stone:  {Inside: true, Terrain: TerrainFlat, Element: GroundManyStones},
 		lake:   {Inside: true, Terrain: TerrainLake},
 	})
-	sites := []BuildSite{{Building: "sawmill", Coord: building, Annex: &annex}}
+	sites := []BuildSite{{Building: "sawmill", Coord: building, Annexes: []TileCoord{annex}}}
 	spots := FestivalSpotsOf(center, tiles, sites, &post)
 
 	used := map[TileCoord]bool{}

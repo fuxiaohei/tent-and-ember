@@ -203,12 +203,14 @@ func TestPetitionFulfilled(t *testing.T) {
 		t.Error("没勾不该实现")
 	}
 	heldWorld := world
-	heldWorld.Festival = PetitionFestivalRecord{LastFestivalAt: &target, LastResult: "grand"}
+	grand := "grand"
+	heldWorld.Festival = PetitionFestivalRecord{LastFestivalAt: &target, LastResult: &grand}
 	if !PetitionFulfilled(wish(PetitionFestival, ""), heldWorld) {
 		t.Error("办成盛办该实现")
 	}
 	missedWorld := world
-	missedWorld.Festival = PetitionFestivalRecord{LastFestivalAt: &target, LastResult: "missed"}
+	missed := "missed"
+	missedWorld.Festival = PetitionFestivalRecord{LastFestivalAt: &target, LastResult: &missed}
 	if PetitionFulfilled(wish(PetitionFestival, ""), missedWorld) {
 		t.Error("没办成不该实现")
 	}

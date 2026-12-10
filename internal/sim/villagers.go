@@ -6,6 +6,7 @@ package sim
 // 只产出数据，不依赖 three / DOM。
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 )
@@ -31,10 +32,31 @@ type Villager struct {
 	// Workplace 是工作地：闲人是 nil，派工后是工地那一格。
 	Workplace *TileCoord `json:"workplace"`
 	// Mood 是心情 0~100，开局 MoodBase（v0.4.0）；结算与档位在 mood.go。
-	// 序列化随 4B.5⑩ 换代——现语料（c77e189）的 villagers 只有五键，暂不入档。
-	Mood float64 `json:"-"`
+	// 入档恒输出（TS `mood: number`）；旧档没有这一键按 MoodBase 读（TS `?? MOOD_BASE`，
+	// 显式 0 保留 0 —— 走 UnmarshalJSON 判缺键）。
+	Mood float64 `json:"mood"`
 	// LeavingSince 是离乡计时起点（游戏秒）：心情挂进想走档那一刻起，回升清 nil（v0.4.0）。
-	LeavingSince *float64 `json:"-"`
+	// 入档恒输出（TS `leavingSince: number | null`）；旧档没有这一键按没挂读（nil）。
+	LeavingSince *float64 `json:"leavingSince"`
+}
+
+// UnmarshalJSON 读档判缺键：mood 缺失补 MoodBase（TS `villager.mood ?? MOOD_BASE`），
+// 显式值（含 0）原样保留；其余字段走常规解码。
+func (v *Villager) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	type plain Villager
+	var decoded plain
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	if _, ok := raw["mood"]; !ok {
+		decoded.Mood = MoodBase
+	}
+	*v = Villager(decoded)
+	return nil
 }
 
 // —— 特质与心情（v0.4.0，TS core/villagers 的 traitOf 系）——
@@ -268,10 +290,17 @@ func HomeRingWalk(home TileCoord, from, to TileCoord, tiles *TileMap) []TileCoor
 }
 
 // IdleVillagers 是还空着的人，按 id 升序：分队系统按岗位缺口取前几个。
-// count 不是上限之外的补贴，取不到就少派几个。
-func IdleVillagers(villagers []Villager, count int) []Villager {
+// count 不是上限之外的补贴，取不到就少派几个。prefer 给排序权重
+// （v0.4.0：对口这座的排前面，施工岗同序）。
+func IdleVillagers(villagers []Villager, count int, prefer func(Villager) bool) []Villager {
 	if count <= 0 {
 		return []Villager{}
+	}
+	rank := func(v Villager) int {
+		if prefer != nil && prefer(v) {
+			return 0
+		}
+		return 1
 	}
 	idle := make([]Villager, 0, len(villagers))
 	for _, villager := range villagers {
@@ -279,7 +308,12 @@ func IdleVillagers(villagers []Villager, count int) []Villager {
 			idle = append(idle, villager)
 		}
 	}
-	slices.SortStableFunc(idle, func(a, b Villager) int { return a.ID - b.ID })
+	slices.SortStableFunc(idle, func(a, b Villager) int {
+		if rank(a) != rank(b) {
+			return rank(a) - rank(b)
+		}
+		return a.ID - b.ID
+	})
 	if len(idle) > count {
 		idle = idle[:count]
 	}

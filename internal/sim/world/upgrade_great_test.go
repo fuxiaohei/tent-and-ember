@@ -53,7 +53,7 @@ func newUpgradeHarness(t *testing.T, now float64, value float64, stock sim.Resou
 	}
 	built := now - 100000
 	sites := []sim.BuildSite{{
-		Building: "grand-camp", Coord: main, Annex: &annex, StartedAt: &built,
+		Building: "grand-camp", Coord: main, Annexes: []sim.TileCoord{annex}, StartedAt: &built,
 	}}
 	villagers := sim.VillagersAt(main, 7, 0, 8)
 	for i := range villagers {
@@ -138,7 +138,7 @@ func TestUpgradeGreatCamp(t *testing.T) {
 	if site.Building != "great-camp" {
 		t.Fatalf("主格该换 great-camp：%s", site.Building)
 	}
-	if site.Annex == nil {
+	if site.FirstAnnex() == nil {
 		t.Fatal("附格该保住")
 	}
 	if site.StartedAt == nil || *site.StartedAt != 100000 {

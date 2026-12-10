@@ -69,7 +69,7 @@ func consSite(building string, startedAt *float64, coord TileCoord) BuildSite {
 
 // consSiteAnnex 是带附属格的工地（TS `{ ...site(...), annex }`）。
 func consSiteAnnex(site BuildSite, annex TileCoord) BuildSite {
-	site.Annex = cp(annex)
+	site.Annexes = []TileCoord{annex}
 	return site
 }
 

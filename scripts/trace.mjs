@@ -450,29 +450,30 @@ function pickPausableTarget(view) {
 }
 
 /**
- * 口粮脚本（policy 驱动）：每次都确实换一档，且在玉米科技买下前绝不吃食物 ——
- * 玉米科技要花 100 食物，开局正好 100，先把口粮切到「鱼 / 熏鱼」上保住它
- * （没鱼就记缺口，食物一点不动；缺口只扣经验，不影响本语料要钉的任何行为）。
- *  1. 开局只勾「鱼」；
- *  2. 中盘改勾「熏鱼」（食物照旧不动）；
- *  3. 玉米买下后恢复 ['food','fish']；
- *  4. / 5. 后期再改两档（玉米迟迟没买下时跳过，避免吃掉留给它的 100 食物）。
+ * 口粮脚本（policy 驱动）：每次都确实换一档（mealChoices 命令覆盖），
+ * 且每档至少勾一种「有货」的口粮。⚠ v0.4.0 起饿肚子不再是无害的：
+ * 缺额扣心情 → 效率掉到 0.5 → 木头攒不起来 → 市场落不了 → 没商队没金币
+ * → 买不下科技、升级空转，全村进离乡死亡螺旋（旧「只扣经验」假设已失效，
+ * 见 ⑩ 换代时的语料丰富度记录）。所以不再为「保住 100 食物买玉米」饿村。
+ *  1. 开局用默认 ['food','fish']（不发命令）；
+ *  2. 0.35 改 ['food']（单勾路径）；
+ *  3. 0.55 改 ['food','fish']；
+ *  4. 0.90 改 ['food','fish','smoked-fish']（熏鱼上桌路径）；
+ *  5. 0.97 改 ['food','fish']。
  */
 function mealPlanOf(steps) {
   return [
-    { at: 1, ready: () => true, choices: ['fish'], fired: false },
-    { at: Math.floor(steps * 0.35), ready: () => true, choices: ['smoked-fish'], fired: false },
-    { at: Math.floor(steps * 0.55), ready: () => true, choices: ['fish', 'smoked-fish'], fired: false },
-    { at: null, ready: (view, owned) => owned.includes('corn'), choices: ['food', 'fish'], fired: false },
+    { at: Math.floor(steps * 0.35), ready: () => true, choices: ['food'], fired: false },
+    { at: Math.floor(steps * 0.55), ready: () => true, choices: ['food', 'fish'], fired: false },
     {
       at: Math.floor(steps * 0.9),
-      ready: (view, owned) => owned.includes('corn') || view.storage.food > 250,
+      ready: () => true,
       choices: ['food', 'fish', 'smoked-fish'],
       fired: false,
     },
     {
       at: Math.floor(steps * 0.97),
-      ready: (view, owned) => owned.includes('corn') || view.storage.food > 250,
+      ready: () => true,
       choices: ['food', 'fish'],
       fired: false,
     },
@@ -499,15 +500,21 @@ function makePolicy(spec) {
       Math.floor(spec.steps * 0.85),
       Math.floor(spec.steps * 0.95),
     ]),
-    // 试探命令（拒绝路径）：商队不在场的 trade、买不起的 buyTech —— 语料顺带钉住两侧的拒绝语义
-    tryTradeSteps: spec.family === 'fine'
-      ? new Set([Math.floor(spec.steps * 0.02), Math.floor(spec.steps * 0.5)])
-      : new Set([Math.floor(spec.steps * 0.02)]),
-    tryBuyTechSteps: spec.family === 'fine'
-      ? new Set([Math.floor(spec.steps * 0.03), Math.floor(spec.steps * 0.3), Math.floor(spec.steps * 0.6)])
-      : new Set([Math.floor(spec.steps * 0.03)]),
-    tryLumberSteps: new Set(spec.family === 'fine' ? [Math.floor(spec.steps * 0.55)] : []),
-    tryCropSteps: new Set(spec.family === 'fine' ? [Math.floor(spec.steps * 0.6)] : []),
+    // 试探命令（拒绝路径）：商队不在场的 trade、买不起的 buyTech、条件不齐的
+    // upgradeLumberCamp / plantationCrop —— 语料顺带钉住两侧的拒绝语义。
+    // 30d 家族每个科技各试一次（tree-planting/corn/tax 三条拒绝路径都进语料）。
+    tryTradeSteps: new Set(
+      spec.family === 'fine'
+        ? [Math.floor(spec.steps * 0.02), Math.floor(spec.steps * 0.5)]
+        : [Math.floor(spec.steps * 0.02), Math.floor(spec.steps * 0.5), Math.floor(spec.steps * 0.88)],
+    ),
+    tryBuyTechSteps: new Set(
+      spec.family === 'fine'
+        ? [Math.floor(spec.steps * 0.03), Math.floor(spec.steps * 0.3), Math.floor(spec.steps * 0.6)]
+        : [Math.floor(spec.steps * 0.03), Math.floor(spec.steps * 0.45), Math.floor(spec.steps * 0.92)],
+    ),
+    tryLumberSteps: new Set([Math.floor(spec.steps * 0.55)]),
+    tryCropSteps: new Set([Math.floor(spec.steps * 0.6)]),
     usedTryTech: new Set(),
   }
 

@@ -626,7 +626,7 @@ func (d *GameDriver) siteList(view *world.WorldView) []SiteOnIsland {
 	for _, site := range view.Sites {
 		sites = append(sites, SiteOnIsland{
 			Coord:    site.Coord,
-			Annex:    site.Annex,
+			Annex:    site.FirstAnnex(),
 			Building: site.Building,
 			Stage:    site.Stage,
 			Working:  site.Working,

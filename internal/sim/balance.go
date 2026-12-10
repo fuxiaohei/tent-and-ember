@@ -510,6 +510,12 @@ var TerrainProfiles = map[TerrainKind]TerrainProfile{
 	"stone":    {ForestPerPatch: 90, ForestPatchMin: 5, ForestPatchMax: 16, LakeTiles: [2]int{20, 40}, StoneTiles: [2]int{35, 49}},
 }
 
+// OmenAutumnRainGather 是秋雨压木石的采集 / 伐木倍率（v0.4.0 OMEN_AUTUMN_RAIN_GATHER）。
+const OmenAutumnRainGather = 0.8
+
+// OmenColdSpringGrow 是倒春寒的生长倍率（v0.4.0 OMEN_COLD_SPRING_GROW）。
+const OmenColdSpringGrow = 1.2
+
 // GreatCampUpgradeCost 是大营建镇成 3 格大帐的费用：比升营再大一档（v0.4.0）。
 var GreatCampUpgradeCost = map[string]int{"wood": 150, "stone": 40, "food": 300}
 

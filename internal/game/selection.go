@@ -193,7 +193,7 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 	var site *world.SiteView
 	for i := range view.Sites {
 		next := &view.Sites[i]
-		if sim.SameCoord(&next.Coord, &coord) || (next.Annex != nil && sim.SameCoord(next.Annex, &coord)) {
+		if sim.SameCoord(&next.Coord, &coord) || (next.FirstAnnex() != nil && sim.SameCoord(next.FirstAnnex(), &coord)) {
 			site = next
 			break
 		}

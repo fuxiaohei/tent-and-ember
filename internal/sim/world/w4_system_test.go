@@ -181,7 +181,7 @@ func TestFestivalMissedAndHeld(t *testing.T) {
 			t.Errorf("该办没办心情 %v ≠ %v", villager.Mood, 60+sim.FestivalMoodMissed)
 		}
 	}
-	if f := h.festivalNow(); f.LastResult != "missed" || f.LastFestivalAt == nil || *f.LastFestivalAt != at {
+	if f := h.festivalNow(); f.LastResult == nil || *f.LastResult != "missed" || f.LastFestivalAt == nil || *f.LastFestivalAt != at {
 		t.Errorf("没办该记 missed：%+v", f)
 	}
 
@@ -195,7 +195,7 @@ func TestFestivalMissedAndHeld(t *testing.T) {
 			t.Errorf("开席心情 %v ≠ 100", villager.Mood)
 		}
 	}
-	if f := h2.festivalNow(); f.LastResult != "grand" {
+	if f := h2.festivalNow(); f.LastResult == nil || *f.LastResult != "grand" {
 		t.Errorf("开席该记 grand：%+v", f)
 	}
 	if c := h2.chronicleNow(); c.Festivals != 1 {

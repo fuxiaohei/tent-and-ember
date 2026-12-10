@@ -6,8 +6,9 @@ import (
 	"tiny-town-go/internal/sim/ecs"
 )
 
-// GrowPopulation 是人口：营地 / 居住营地一建成，就按「地图种子 + 住址格」长出这一批人。
-// 判重看住址格，所以同一座住址只长一次；工作地以后由岗位系统改。
+// GrowPopulation 是人口：住处落成那一拍，按「地图种子 + 住址格」长出这一批人。
+// 只在刚落成那拍长一次（v0.4.0）——被离乡走空的住处不补满，补人归迁入节拍；
+// 营地升大营那拍已经在原址加过人（住址有人就跳过）；工作地以后由岗位系统改。
 var GrowPopulation = ecs.NewSystem("Game/GrowPopulation",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{
@@ -25,11 +26,15 @@ var GrowPopulation = ecs.NewSystem("Game/GrowPopulation",
 
 		people := *villagers.Get()
 		now := time.Get().Seconds
+		lastAt := time.Get().LastAt
 		var grown []sim.Villager
-		nextID := len(people)
+		nextID := sim.NextVillagerID(people)
 		for _, site := range *sites.Get() {
 			housing := sim.HousingOf(site.Building)
 			if housing == 0 || sim.StageAt(site, now) != "finished" {
+				continue
+			}
+			if sim.StageAt(site, lastAt) == "finished" {
 				continue
 			}
 			lived := false
@@ -148,7 +153,11 @@ var AssignJobs = ecs.NewSystem("Game/AssignJobs",
 					idle = append(idle, person)
 				}
 			}
-			picked := sim.IdleVillagers(idle, slots-len(site.Workers))
+			picked := sim.IdleVillagers(idle, slots-len(site.Workers),
+				// 对口这座的排前面：施工岗同序（v0.4.0）
+				func(v sim.Villager) bool {
+					return sim.TraitMatches(sim.TraitOf(v.Seed), sim.PlaceableBuilding(site.Building))
+				})
 			if len(picked) == 0 {
 				continue
 			}

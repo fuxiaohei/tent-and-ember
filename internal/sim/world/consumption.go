@@ -67,6 +67,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		"consumption": ecs.WriteResource(Consumption),
 		"mealPlan":    ecs.ReadResource(MealPlan),
 		"experience":  ecs.WriteResource(Experience),
+		"chronicle":   ecs.WriteResource(Chronicle),
 		"tech":        ecs.ReadResource(Tech),
 		"moodQueue":   ecs.WriteResource(MoodQueue),
 	}},
@@ -116,6 +117,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		winterShare := settle / float64(sim.VillagerWinterMealGameSeconds)
 		fuelShare := settle / float64(sim.VillagerFuelGameSeconds)
 		upkeepShare := settle / float64(sim.DayGameSeconds)
+		var incidentAt *float64 // 这一趟里最近一次出事（断粮 / 维护欠费）的小时时刻；没出过是 nil
 		for at := state.LastMealAt + settle; at <= dueEnd; at += settle {
 			cal := sim.CalendarAt(at)
 			winter := sim.IsFrozenSeason(cal.Season)
@@ -123,6 +125,12 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 			mealShare := share
 			if winter {
 				mealShare = winterShare
+			}
+			// 柴火年景倍率：年景属于这一季才生效（v0.4.0 consumption 的 fuelRate）
+			omen := sim.OmenOf(seed, cal.Year)
+			fuelRate := 1.0
+			if sim.OmenSeasonOf(omen) == cal.Season {
+				fuelRate = sim.FuelRateOf(omen)
 			}
 			result := sim.ConsumeCycle(
 				aggregate,
@@ -132,9 +140,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 				mealShare,
 				fuelShare,
 				choices,
-				// 柴火倍率恒 1：年景倍率（v0.4.0 omenSeasonOf==season ? fuelRateOf : 1）是
-				// 对 c77e189 语料的行为换代，随 ⑩ 语料迁移一起接（别提前接，会打穿对拍）。
-				1,
+				fuelRate,
 			)
 			// 这一拍谁缺多少：按另一条随机序列摇的置换对到村民 id（v0.4.0）
 			order := sim.MealPeopleOf(seed, mealIndex, ids)
@@ -167,6 +173,9 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 			// 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
 			starved := result.Tally.Unfed > 1e-6
 			upkeepShort := upkeep.Wood+upkeep.Stone > 0 && payWood == 0 && payStone == 0
+			if starved || upkeepShort {
+				incidentAt = &at
+			}
 			// TS：experience = settleExperienceHour(experience, …)——没变就还是原来那个对象
 			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{Starved: starved, UpkeepShort: upkeepShort}, at, cap)
 			if !consExperienceEqual(next, *experience) {
@@ -225,6 +234,12 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		// TS：experience !== resources.experience.get() 才写（恒等 → Go 指针比较）
 		if experience != experienceCell.Get() {
 			experienceCell.Set(experience)
+		}
+		if incidentAt != nil {
+			chronicleCell := ecs.ResW[*ChronicleState](ctx.Resources, "chronicle")
+			chronicle := *chronicleCell.Get()
+			chronicle.IncidentAt = incidentAt
+			chronicleCell.Set(&chronicle)
 		}
 		if len(beats) > 0 {
 			queue := ecs.ResW[*[]MoodBeat](ctx.Resources, "moodQueue")

@@ -169,3 +169,13 @@ func NextFestivalAt(seconds float64, seed uint32) float64 {
 	}
 	return FestivalAt(cal.Year+1, seed)
 }
+
+// MarketRateAt 赶集加价：节日当天（夏 / 秋摇定那一季的第 FestivalDay 天）卖价
+// ×FestivalMarketRate；其余时候 1（TS gameTime 的 marketRateAt）。
+func MarketRateAt(seconds float64, seed uint32) float64 {
+	cal := CalendarAt(seconds)
+	if cal.Day == FestivalDay && cal.Season == FestivalSeasonOfYear(cal.Year, seed) {
+		return FestivalMarketRate
+	}
+	return 1
+}

@@ -20,10 +20,11 @@ func tradeIsWholeLots(lots float64) bool {
 var TradeResources = ecs.NewSystem("Game/TradeResources",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{
-			"time":    ecs.ReadResource(Time),
-			"grid":    ecs.ReadResource(Grid),
-			"caravan": ecs.ReadResource(Caravan),
-			"storage": ecs.WriteResource(Storage),
+			"time":      ecs.ReadResource(Time),
+			"grid":      ecs.ReadResource(Grid),
+			"caravan":   ecs.ReadResource(Caravan),
+			"storage":   ecs.WriteResource(Storage),
+			"chronicle": ecs.WriteResource(Chronicle),
 		},
 		Services: map[string]ecs.ServiceAccess{"input": ecs.Use[*HostInputState](HostInput)},
 	},
@@ -50,7 +51,7 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 		}
 		// 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
 		offer := sim.TradeOfferOf(sim.TradeSpecs, gridCell.Get().Seed, trip.Year,
-			1) // 加价恒 1：赶集 marketRateAt 是 ⑩ 行为换代开关
+			sim.MarketRateAt(timeCell.Get().Seconds, gridCell.Get().Seed))
 		var costs []sim.ResourceCost
 		coins := 0.0
 		for _, item := range offer {
@@ -92,6 +93,12 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 			SampledAt:  store.SampledAt,
 			Trends:     store.Trends,
 		})
+		// 镇志记一笔成交：次数 + 成交额（v0.4.0）
+		chronicleCell := ecs.ResW[*ChronicleState](ctx.Resources, "chronicle")
+		chronicle := *chronicleCell.Get()
+		chronicle.Trades++
+		chronicle.TradeValue += coins
+		chronicleCell.Set(&chronicle)
 		return nil
 	})
 

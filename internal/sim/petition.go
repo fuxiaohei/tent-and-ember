@@ -20,16 +20,16 @@ const (
 
 // PetitionWish 是一条愿望：想要什么（Building 只有 building 愿望带，空 = 无）。
 type PetitionWish struct {
-	Kind     PetitionKind
-	Building PlaceableBuilding
+	Kind     PetitionKind      `json:"kind"`
+	Building PlaceableBuilding `json:"building,omitempty"` // 只有 building 愿望带
 }
 
 // Petition 是当前这条愿望：提的人、提什么、什么时候提、什么时候到期。
 type Petition struct {
 	PetitionWish
-	VillagerID int
-	RaisedAt   float64
-	DueAt      float64
+	VillagerID int     `json:"villagerId"`
+	RaisedAt   float64 `json:"raisedAt"`
+	DueAt      float64 `json:"dueAt"`
 }
 
 // PetitionFestivalSlot 是愿望池里读节庆的窗口（TS PetitionPoolState.festival）。
@@ -100,7 +100,7 @@ func PetitionFestivalAt(petition Petition, seed uint32) float64 {
 // PetitionFestivalRecord 是最近一场节庆的记录（TS PetitionWorld.festival）。
 type PetitionFestivalRecord struct {
 	LastFestivalAt *float64 // nil = 还没办过
-	LastResult     string   // "" / "grand" / "missed"
+	LastResult     *string  // nil / "grand" / "missed"（TS 三态）
 }
 
 // PetitionWorld 是愿望实现判定的世界读面。
@@ -122,7 +122,7 @@ func PetitionFulfilled(petition Petition, world PetitionWorld) bool {
 	case PetitionFestival:
 		at := PetitionFestivalAt(petition, world.Seed)
 		return world.Festival.LastFestivalAt != nil &&
-			*world.Festival.LastFestivalAt == at && world.Festival.LastResult == "grand"
+			*world.Festival.LastFestivalAt == at && world.Festival.LastResult != nil && *world.Festival.LastResult == "grand"
 	case PetitionCorn:
 		return containsCrop(world.Crops, "corn")
 	}

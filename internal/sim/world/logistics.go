@@ -108,6 +108,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		"smokehouses": ecs.WriteResource(Smokehouses),
 		"carts":       ecs.WriteResource(Carts),
 		"storage":     ecs.WriteResource(Storage),
+		"chronicle":   ecs.WriteResource(Chronicle),
 		"roads":       ecs.ReadResource(Roads),
 		"tiles":       ecs.ReadResource(Tiles),
 		"grid":        ecs.ReadResource(Grid),
@@ -204,6 +205,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		nextShops := shopStates
 		nextCarts := []sim.CartTrip{}
 		cartsChanged := false
+		delivered := 0        // 这一趟到货几车（镇志 deliveries 计数）
 		listsRebuilt := false // TS 四张表的 .map() 一起跑：换新数组 ⇒ 一起写回
 		for _, trip := range cartStates {
 			settled := trip
@@ -239,6 +241,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				}
 				settled.Delivered = true
 				cartsChanged = true
+				delivered++
 			}
 			if now < settled.BackAt {
 				nextCarts = append(nextCarts, settled)
@@ -441,6 +444,12 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		if cartsChanged {
 			result := nextCarts
 			carts.Set(&result)
+		}
+		if delivered > 0 {
+			chronicleCell := ecs.ResW[*ChronicleState](ctx.Resources, "chronicle")
+			chronicle := *chronicleCell.Get()
+			chronicle.Deliveries += delivered
+			chronicleCell.Set(&chronicle)
 		}
 		if listsRebuilt {
 			resultHarvests := nextHarvests

@@ -242,12 +242,25 @@ func TestSaveSerializeShape(t *testing.T) {
 	exp := InitialExperience(0)
 	save.Experience = &exp
 
+	// v0.4.0 全键输出面（ff0bfb4 语料键序）：terrain 插 name 后、chronicle 插
+	// experience 后、festival/petition/orders/arrivals 收尾（arrivals 没人 = null）。
+	chronicle := ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}
+	save.Chronicle = &chronicle
+	festival := FestivalState{}
+	save.Festival = &festival
+	petition := PetitionState{}
+	save.Petition = &petition
+	orders := OrdersState{Orders: []TradeOrder{}, Done: []int{}}
+	save.Orders = &orders
+	terrain := DefaultTerrain
+	save.Terrain = &terrain
+
 	got := SerializeSave(save)
 	wantOrder := []string{
-		"version", "seed", "name", "seconds", "props", "cleared", "fish",
+		"version", "seed", "name", "terrain", "seconds", "props", "cleared", "fish",
 		"sites", "roads", "harvests", "plantations", "sawmills", "smokehouses", "storage",
-		"carts", "consumption", "mealChoices", "experience", "tech", "plantings",
-		"caravanPost", "caravanTrip", "villagers",
+		"carts", "consumption", "mealChoices", "experience", "chronicle", "tech", "plantings",
+		"caravanPost", "caravanTrip", "villagers", "festival", "petition", "orders", "arrivals",
 	}
 	dec := json.NewDecoder(strings.NewReader(got))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
@@ -271,7 +284,7 @@ func TestSaveSerializeShape(t *testing.T) {
 	if !reflect.DeepEqual(order, wantOrder) {
 		t.Errorf("键序 =\n%v\nwant\n%v", order, wantOrder)
 	}
-	for _, key := range []string{"tech", "caravanPost", "caravanTrip"} {
+	for _, key := range []string{"tech", "caravanPost", "caravanTrip", "arrivals"} {
 		raw, ok := values[key]
 		switch {
 		case !ok:

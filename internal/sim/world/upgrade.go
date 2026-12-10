@@ -68,10 +68,10 @@ var UpgradeGreatCamp = ecs.NewSystem("Game/UpgradeGreatCamp",
 		if block := sim.GreatCampUpgradeBlock(tiles, sites, fields, stock, experience.Get().State.Value, now, post); block != "" {
 			return nil
 		}
-		if camp.Annex == nil {
+		if camp.FirstAnnex() == nil {
 			return nil
 		}
-		candidates := sim.GreatCampAnnexCandidates(camp.Coord, *camp.Annex, tiles, sites, fields, post)
+		candidates := sim.GreatCampAnnexCandidates(camp.Coord, *camp.FirstAnnex(), tiles, sites, fields, post)
 		if len(candidates) == 0 {
 			return nil
 		}
@@ -110,7 +110,7 @@ var UpgradeGreatCamp = ecs.NewSystem("Game/UpgradeGreatCamp",
 		sites[campIndex] = sim.BuildSite{
 			Building:  "great-camp",
 			Coord:     camp.Coord,
-			Annex:     &annexes[0],
+			Annexes:   annexes,
 			StartedAt: &now,
 			Workers:   camp.Workers,
 			Paused:    camp.Paused,

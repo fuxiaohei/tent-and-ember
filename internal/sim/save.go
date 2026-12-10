@@ -14,13 +14,13 @@ import (
 //   - caravanPost 新旧两形状（{coord,placedAt} / 裸 {col,row}）与 fish 二元组
 //     ["key",{…}] 自定义 Marshal/Unmarshal，形状原样保真。
 //
-// v0.4.0 合同演进（P4B.0 查明 2026-12-10，待 4B.5⑩ 换代）：TS core/save v0.2.16→v0.4.0
-// 读写面 +6 可选键（terrain 插 seed 后、chronicle、festival、petition、orders、arrivals，
-// 旧档缺省兼容）；view/readings +10 键（chronicle/festival/founded/goal/greatCampUpgrade/
-// guests/homes/omen/petition/selectedVillager）且 trade 扩 orders/buy 两字段。12 个语料
-// 场景 step-0 对账：共有的 23+22 键逐字节一致（sim 零改动实证）。本文件仍守 v0.2.16 合同
-//（对拍语料 tsRev=c77e189 不动，P2 出口证据继续有效）；4B.5⑩ 落地时：save 补 6 键、
-// TestSaveSerializeShape 键形换代、语料整体迁移 tsRev=ff0bfb4（旧语料归档）。
+// v0.4.0 合同（4B.5⑩ 换代完成，2026-12-10）：save +6 键（terrain 插 name 后、
+// chronicle 插 experience 后、festival/petition/orders/arrivals 收尾；旧档缺省兼容，
+// 指针 nil ⇔ TS 缺省省略、arrivals 恒输出 null）；villagers +mood/leavingSince 入档
+//（旧档缺 mood 按 MoodBase 读——UnmarshalJSON 判缺键，显式 0 保留）。readings +10 键
+// （chronicle/festival/founded/goal/greatCampUpgrade/guests/homes/omen/petition/
+// selectedVillager）+ trade 扩 orders/buy/freeSpace。对拍语料 tsRev=ff0bfb4
+//（12 场景全绿，旧语料 c77e189 归档在 git 历史）。
 
 // SaveVersion 是存档格式版本。
 const SaveVersion = 1
@@ -158,6 +158,9 @@ type GameSave struct {
 	Seed uint32 `json:"seed"`
 	// Name 是地图名字：载入后时间栏显示它。
 	Name string `json:"name"`
+	// Terrain 是地形档（v0.4.0）：旧档没有 / 认不出都按标准读（terrainKindOf 归一）。
+	// 指针 + omitempty：Save() 恒设（TS saveGame() 恒输出本键），旧档解析保持省略。
+	Terrain *TerrainKind `json:"terrain,omitempty"`
 	// Seconds 是游戏总秒数：时间 / 季节 / 日历全由它推。
 	Seconds float64 `json:"seconds"`
 	// Props 是树与石头的余量（被采过的痕迹）。
@@ -190,6 +193,9 @@ type GameSave struct {
 	MealChoices *[]string `json:"mealChoices,omitempty"`
 	// Experience 是经验：旧档没有这个字段，按初始态读。
 	Experience *ExperienceState `json:"experience,omitempty"`
+	// Chronicle 是镇志（v0.4.0）：旧档没有，按空镇志读。
+	// 指针 + omitempty：Save() 恒设，旧档解析保持省略（TS 同形）。
+	Chronicle *ChronicleState `json:"chronicle,omitempty"`
 	// Tech 是科技状态：null / 缺字段都是什么都没买，旧档按未解锁读。
 	// 不带 omitempty：TS saveGame() 恒输出本键（没买 = null）。
 	Tech *TechState `json:"tech"`
@@ -206,6 +212,16 @@ type GameSave struct {
 	CaravanTrip *CaravanTrip `json:"caravanTrip"`
 	// Villagers 是居民。
 	Villagers []Villager `json:"villagers"`
+	// Festival 是节庆（v0.4.0）：确认与最近一场；旧档没有按缺省读。
+	// 指针 + omitempty：Save() 恒设，旧档解析保持省略（TS 同形）。
+	Festival *FestivalState `json:"festival,omitempty"`
+	// Petition 是请愿（v0.4.0）：当前愿望 / 下一条节点 / 最近了结；旧档没有按缺省读。
+	Petition *PetitionState `json:"petition,omitempty"`
+	// Orders 是本次来访的订单 + 已交割序号（v0.4.0）；旧档没有按「没摇过」读。
+	Orders *OrdersState `json:"orders,omitempty"`
+	// Arrivals 是门外等答复的客人（v0.4.0）：空 = 门口没人。
+	// 不带 omitempty：TS saveGame() 恒输出本键（没人 = null）。
+	Arrivals *ArrivalsState `json:"arrivals"`
 }
 
 // ParseLoadSlot 是 `?load=` 的值 → 槽名；不认识交回 false（TS null）。
@@ -350,6 +366,24 @@ func normalizeSave(save GameSave) GameSave {
 	}
 	out.Plantings = normalizeOptPlantings(out.Plantings)
 	out.Villagers = emptyIfNil(out.Villagers)
+	if out.Chronicle != nil {
+		chronicle := *out.Chronicle
+		chronicle.Milestones = emptyIfNil(chronicle.Milestones)
+		chronicle.Events = emptyIfNil(chronicle.Events)
+		out.Chronicle = &chronicle
+	}
+	if out.Orders != nil {
+		orders := *out.Orders
+		orders.Orders = emptyIfNil(orders.Orders)
+		orders.Done = emptyIfNil(orders.Done)
+		out.Orders = &orders
+	}
+	if out.Arrivals != nil {
+		arrivals := *out.Arrivals
+		arrivals.Route = emptyIfNil(arrivals.Route)
+		arrivals.People = emptyIfNil(arrivals.People)
+		out.Arrivals = &arrivals
+	}
 	return out
 }
 

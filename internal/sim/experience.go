@@ -150,7 +150,7 @@ func NoticeExperience(runtime ExperienceRuntime, state ExperienceState, changes 
 		if len(notices) > 0 {
 			id = notices[len(notices)-1].ID
 		}
-		entry := ExperienceNotice{Reason: change.Reason, Delta: change.Delta, ID: id + 1}
+		entry := ExperienceNotice{Reason: change.Reason, Delta: change.Delta, ID: id + 1, Goal: change.Goal, Order: change.Order}
 		notices = append(append([]ExperienceNotice(nil), notices...), entry)
 	}
 	if len(notices) > noticeKeep {

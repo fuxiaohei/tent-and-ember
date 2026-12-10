@@ -198,7 +198,7 @@ func TestVillagersIdleOrder(t *testing.T) {
 
 	idleIDs := func(count int) []int {
 		ids := make([]int, 0, count)
-		for _, villager := range IdleVillagers(busy, count) {
+		for _, villager := range IdleVillagers(busy, count, nil) {
 			ids = append(ids, villager.ID)
 		}
 		return ids
@@ -209,10 +209,10 @@ func TestVillagersIdleOrder(t *testing.T) {
 	if !slices.Equal(idleIDs(1), []int{1}) {
 		t.Fatalf("idleVillagers(busy, 1) = %v", idleIDs(1))
 	}
-	if got := IdleVillagers(busy, 99); len(got) != 3 {
+	if got := IdleVillagers(busy, 99, nil); len(got) != 3 {
 		t.Fatalf("闲人应 3 个，得到 %d", len(got))
 	}
-	if got := IdleVillagers(nil, 2); len(got) != 0 {
+	if got := IdleVillagers(nil, 2, nil); len(got) != 0 {
 		t.Fatalf("空名单应交回空，得到 %+v", got)
 	}
 }

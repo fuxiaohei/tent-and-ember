@@ -442,7 +442,11 @@ func TestWorldMealEveryTwelveHours(t *testing.T) {
 func TestWorldWinterMealAndShortfall(t *testing.T) {
 	// 冬天餐点扣木材、食物与柴火都按 8 小时 1 点；仓储空时记缺口不出负数
 	winter := float64(3 * sim.DaysPerSeason * sim.DayGameSeconds)
-	seed := u32(77)
+	// 柴火受冬景（暖冬 / 严冬）影响：挑一个第 1 年年景不落冬天的种子，这条测的是基础消耗
+	seed := uint32(1)
+	for sim.OmenSeasonOf(sim.OmenOf(seed, 1)) == "winter" {
+		seed++
+	}
 	w := CreateGameWorld(GameWorldOptions{
 		Frame:        sim.GridFrame,
 		Seed:         &seed,
@@ -844,15 +848,30 @@ func TestWorldLumberCampStaffing(t *testing.T) {
 		ids[i] = site.Workers[i].ID
 		arriveAts[i] = site.Workers[i].ArriveAt
 	}
-	wtSliceEq(t, "workers.id", ids, []int{0, 1})
+	// TS 不钉具体 id（v0.4.0 对口优先排序后序随特质走）：验人数 + 到岗时刻 + 工作地挂对
+	wtEq(t, "workers 人数", len(ids), 2)
 	wtSliceEq(t, "workers.arriveAt", arriveAts, []float64{*site.StartedAt, *site.StartedAt})
+	for _, worker := range site.Workers {
+		found := false
+		for _, person := range placed.Villagers {
+			if person.ID == worker.ID {
+				found = true
+				if person.Workplace == nil || !sim.SameCoord(person.Workplace, &site.Coord) {
+					t.Errorf("worker %d 的工作地没挂到伐木场：%v", worker.ID, person.Workplace)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("worker %d 不在村民表里", worker.ID)
+		}
+	}
 	wtTrue(t, "startedAt 比现在晚", *site.StartedAt > placed.Seconds)
 	wtEq(t, "stage", site.Stage, "foundation")
 	wtEq(t, "working", site.Working, false)
 	wtEq(t, "population", placed.Population, sim.PopulationCount{People: 4, Working: 2, Jobs: 2})
-	for _, id := range []int{0, 1} {
+	for _, worker := range site.Workers {
 		for _, villager := range placed.Villagers {
-			if villager.ID == id {
+			if villager.ID == worker.ID {
 				wtTrue(t, "工人派到工地", villager.Workplace != nil && *villager.Workplace == spot)
 			}
 		}
@@ -908,11 +927,12 @@ func TestWorldLumberHarvest(t *testing.T) {
 		t.Fatal("view() 应交回同一份快照")
 	}
 
-	// 白天的下一个游戏小时正好 1 点，树还在
+	// 白天的下一个游戏小时 1 点 × 这座的效率（特质 × 心情，v0.4.0），树还在
+	rate := sim.SiteEfficiencyOf("lumber-camp", wtFindSite(t, finished, "lumber-camp").Workers, finished.Villagers, finished.Seconds)
 	AdvanceTo(w, finished.Seconds+3600)
 	after := w.View()
-	wtCloseTo(t, "一小时后 stored", wtHarvestOf(t, after, "lumber-camp").Stored, 1, 2)
-	wtEq(t, "一小时后 remaining", wtHarvestOf(t, after, "lumber-camp").Remaining, float64(targetWood-1))
+	wtCloseTo(t, "一小时后 stored", wtHarvestOf(t, after, "lumber-camp").Stored, rate, 2)
+	wtEq(t, "一小时后 remaining", wtHarvestOf(t, after, "lumber-camp").Remaining, float64(int(float64(targetWood)-rate)))
 	treeThere := false
 	for _, tree := range after.Props.Trees {
 		if sim.SameCoord(&tree.TileCoord, &target) {
@@ -1275,11 +1295,12 @@ func TestWorldQuarry(t *testing.T) {
 	}
 	wtTrue(t, "目标是石头格", rockThere)
 
-	// 白天每 2 游戏小时 1 点
+	// 白天每 2 游戏小时 1 点 × 这座的效率（特质 × 心情，v0.4.0）
+	rate := sim.SiteEfficiencyOf("quarry", wtFindSite(t, w.View(), "quarry").Workers, quarry.Villagers, quarry.Seconds)
 	woodBefore := quarry.Storage.Wood
 	stoneBefore := quarry.Storage.Stone
 	AdvanceTo(w, quarry.Seconds+4*3600)
-	wtCloseTo(t, "4 小时采 2 点", wtHarvestOf(t, w.View(), "quarry").Stored, 2, 2)
+	wtCloseTo(t, "4 小时采 2×rate 点", wtHarvestOf(t, w.View(), "quarry").Stored, 2*rate, 2)
 
 	// 一直推：攒满一车就发车，到营地进仓储的石头栏
 	delivered := false
@@ -2195,6 +2216,11 @@ func wtAge2Save(t *testing.T, value float64) sim.GameSave {
 	experience.Value = value
 	save.Experience = &experience
 	save.Storage.Camp = sim.ResourceStock{Wood: 500, Stone: 200, Food: 500, Coin: 500} // {...EMPTY_RESOURCES, …}
+	// 存量已经过 wood-stock / coin-purse 的门槛：这两张按更早达成记，用例只盯解锁送的经验（TS 同款）
+	save.Chronicle = &ChronicleState{
+		Milestones: []MilestoneEntry{{ID: "wood-stock", At: 0}, {ID: "coin-purse", At: 0}},
+		Events:     []ChronicleEvent{},
+	}
 	return save
 }
 

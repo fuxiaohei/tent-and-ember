@@ -97,8 +97,9 @@ type BuildWorker struct {
 type BuildSite struct {
 	Building string    `json:"building"`
 	Coord    TileCoord `json:"coord"`
-	// Annex 是双格建筑的附属格：只有 grand camp 有，主格仍是 Coord。
-	Annex *TileCoord `json:"annex,omitempty"`
+	// Annexes 是附属格（v0.4.0 换代：annex 单格 → annexes 数组，大帐三格两附）：
+	// 按模型本地格序——第一格对主格的 +X，第二格对 +X 顺时针 60°；没有就缺键。
+	Annexes []TileCoord `json:"annexes,omitempty"`
 	// StartedAt 是动工时的游戏总秒数；有岗位的建筑在岗满员前是 null。
 	StartedAt *float64 `json:"startedAt"`
 	// Workers 是上岗的村民：没有岗位要求的建筑是空数组。
@@ -185,7 +186,7 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 			continue
 		}
 		if HexDistance(coord, site.Coord) == 1 ||
-			(site.Annex != nil && HexDistance(coord, *site.Annex) == 1) {
+			(site.FirstAnnex() != nil && HexDistance(coord, *site.FirstAnnex()) == 1) {
 			return "adjacent"
 		}
 	}
@@ -390,7 +391,7 @@ func SiteCovers(sites []BuildSite, coord TileCoord) bool {
 		if SameCoord(&site.Coord, &coord) {
 			return true
 		}
-		if site.Annex != nil && SameCoord(site.Annex, &coord) {
+		if site.FirstAnnex() != nil && SameCoord(site.FirstAnnex(), &coord) {
 			return true
 		}
 	}
@@ -665,8 +666,8 @@ func GreatCampUpgradeBlock(tiles *TileMap, sites []BuildSite, fields []TileCoord
 		}
 	}
 	existing := (*TileCoord)(nil)
-	if camp.Annex != nil {
-		existing = camp.Annex
+	if camp.FirstAnnex() != nil {
+		existing = camp.FirstAnnex()
 	}
 	if existing == nil {
 		return "no-annex"
@@ -675,4 +676,80 @@ func GreatCampUpgradeBlock(tiles *TileMap, sites []BuildSite, fields []TileCoord
 		return ""
 	}
 	return "no-annex"
+}
+
+// —— 建筑编号（v0.4.0，TS core/construction 的 serial 系）——
+
+// AnnexesSlice 交回附属格表（没有交 nil）：整体带走用（TS site.annexes 原样）。
+func (s BuildSite) AnnexesSlice() []TileCoord { return s.Annexes }
+
+// FirstAnnex 是第一附属格：没有交 nil（双格建筑的常用读法，TS `site.annexes?.[0]`）。
+func (s BuildSite) FirstAnnex() *TileCoord {
+	if len(s.Annexes) == 0 {
+		return nil
+	}
+	return &s.Annexes[0]
+}
+
+// IsUniqueBuilding 全场只有一座的建筑：名字后面不带编号。
+func IsUniqueBuilding(building string) bool {
+	return building == "base-camp" || building == "grand-camp" ||
+		building == "great-camp" || building == "market"
+}
+
+// SerialFamily 升级不换号：伐木场升成 timber camp 还是同一系。
+func SerialFamily(building string) string {
+	if IsLumberBuilding(building) {
+		return "lumber-camp"
+	}
+	return building
+}
+
+// BuildingSerialOf 建筑编号（1 起）：同系按落位顺序编，落位即定、升级不改
+// ——伐木场 #2 升成 timber camp 仍是 #2。唯一建筑与不在工地表里的格子交回 0（TS null）。
+func BuildingSerialOf(sites []BuildSite, coord TileCoord) (int, bool) {
+	at := -1
+	for i := range sites {
+		if SameCoord(&sites[i].Coord, &coord) || (sites[i].FirstAnnex() != nil && SameCoord(sites[i].FirstAnnex(), &coord)) {
+			at = i
+			break
+		}
+	}
+	if at < 0 {
+		return 0, false
+	}
+	building := sites[at].Building
+	if IsUniqueBuilding(building) {
+		return 0, false
+	}
+	family := SerialFamily(building)
+	serial := 1
+	for i := 0; i < at; i++ {
+		if SerialFamily(sites[i].Building) == family {
+			serial++
+		}
+	}
+	return serial, true
+}
+
+// BuildingCountsOf 建筑按种类计数：同一种计一座，顺序按落位先后。
+func BuildingCountsOf(sites []BuildSite) []BuildingCount {
+	counts := map[string]int{}
+	out := []BuildingCount{}
+	for _, site := range sites {
+		if _, seen := counts[site.Building]; !seen {
+			out = append(out, BuildingCount{Building: site.Building})
+		}
+		counts[site.Building]++
+	}
+	for i := range out {
+		out[i].Count = counts[out[i].Building]
+	}
+	return out
+}
+
+// BuildingCount 是一种建筑的座数（TS buildingCountsOf 的条目）。
+type BuildingCount struct {
+	Building string `json:"building"`
+	Count    int    `json:"count"`
 }

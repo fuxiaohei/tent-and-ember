@@ -59,7 +59,7 @@ func FestivalSpotsOf(center TileCoord, tiles *TileMap, sites []BuildSite, post *
 			if SameCoord(&site.Coord, &coord) {
 				return true
 			}
-			if site.Annex != nil && SameCoord(site.Annex, &coord) {
+			if site.FirstAnnex() != nil && SameCoord(site.FirstAnnex(), &coord) {
 				return true
 			}
 		}

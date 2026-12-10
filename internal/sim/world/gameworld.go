@@ -103,6 +103,13 @@ type PlantingView struct {
 }
 
 // TradeOfferView 是一行卖单的读值：步长、当次价与当前库存能卖几个整步。
+// TradeOrderView 是一张订单的读数：清单 + 酬金 + 交没交（v0.4.0）。
+type TradeOrderView struct {
+	Items []sim.OrderItem `json:"items"`
+	Coins float64         `json:"coins"`
+	Done  bool            `json:"done"`
+}
+
 type TradeOfferView struct {
 	Kind string
 	Lot  float64
@@ -123,6 +130,12 @@ type TradeView struct {
 	Reason string
 	// Offer 是本次来访的清单：dock 打开就有几行。
 	Offer []TradeOfferView
+	// Orders 是本次来访的组合订单（v0.4.0）。
+	Orders []TradeOrderView
+	// Buy 是金币买货清单（v0.4.0）。
+	Buy []sim.BuyOffer
+	// FreeSpace 是各仓剩余容量合计（v0.4.0）。
+	FreeSpace float64
 	// Tech 是 Trade Dock 下方的科技。
 	Tech TechView
 }
@@ -224,6 +237,26 @@ type WorldView struct {
 	ResourceTrends sim.TrendStates
 	// Stores 是营地带工地就有一条，仓库落下就有一条。
 	Stores []StoreView
+	// Goal 是目标条：camp / age / milestone / founded 四态（v0.4.0）。
+	Goal GoalView
+	// Chronicle 是镇志面板：全部里程碑 + 大事记（v0.4.0）。
+	Chronicle ChronicleView
+	// Founded 是建镇总结：没建镇是 nil（v0.4.0）。
+	Founded *FoundedView
+	// Festival 是节庆读数（v0.4.0）。
+	Festival FestivalView
+	// Omen 是年景读数（v0.4.0）。
+	Omen OmenView
+	// Petition 是请愿读数：没愿望是 nil（v0.4.0）。
+	Petition *PetitionView
+	// Homes 是住户占位（v0.4.0 census）。
+	Homes []HomeOccupancy
+	// Guests 是门外客人读数：门口没人是 nil（v0.4.0）。
+	Guests *GuestView
+	// SelectedVillager 是选中那个人的名片：没选中是 nil（v0.4.0）。
+	SelectedVillager *SelectedVillagerView
+	// GreatCampUpgrade 是建镇卡在哪一项："" ⇔ TS null（v0.4.0）。
+	GreatCampUpgrade sim.UpgradeBlock
 }
 
 // GameWorldOptions 是开局配置（TS GameWorldOptions）。
@@ -249,10 +282,11 @@ type GameWorld struct {
 	// Input 是宿主输入：页面只往字段里填，不直接写世界。
 	Input *HostInputState
 
-	name      string
-	grid      sim.MapShape
-	baseTiles *sim.TileMap
-	runtime   *ecs.Runtime
+	name       string
+	grid       sim.MapShape
+	baseTiles  *sim.TileMap
+	terrainKey sim.TerrainKind // 地形档（v0.4.0）：存档优先，认不出按标准
+	runtime    *ecs.Runtime
 
 	// view 缓存（TS createGameWorld 的 cached* 一组）。
 	cached            *WorldView
@@ -437,7 +471,15 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		seed = *options.Seed
 	}
 	grid := sim.ShapeMap(options.Frame, seed)
-	terrain := sim.BuildTerrain(grid.Frame, grid.Inside, grid.Seed, terrainProfileOf(options.Terrain))
+	// 地形档：存档优先（认不出回标准），新局看 options.Terrain（TS terrainKindOf 归一）。
+	terrainKind := options.Terrain
+	if saved != nil && saved.Terrain != nil {
+		terrainKind = *saved.Terrain
+	}
+	if !sim.IsTerrainKind(terrainKind) {
+		terrainKind = sim.DefaultTerrain
+	}
+	terrain := sim.BuildTerrain(grid.Frame, grid.Inside, grid.Seed, sim.TerrainProfiles[terrainKind])
 	covers := sim.BuildCovers(terrain, grid.Seed)
 	// 种子生成的格子底表：存档的 cleared 与它对差。
 	baseTiles := sim.BuildTileMap(grid.Frame, terrain, covers)
@@ -657,12 +699,12 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Experience, experience),
 			// 心情节拍队列不入档：开局恒空，消费系统入队、SettleMood 结算完就清（v0.4.0）
 			ecs.EntryOf(MoodQueue, &[]MoodBeat{}),
-			// 镇志 / 门外客人（v0.4.0）：⑩ 换代前恒空 / 没人（旧档无键按空读）
-			ecs.EntryOf(Chronicle, &ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}),
-			ecs.EntryOf(Arrivals, (*ArrivalsState)(nil)),
-			ecs.EntryOf(Festival, &FestivalState{}),
-			ecs.EntryOf(Petitions, &PetitionState{}),
-			ecs.EntryOf(Orders, &OrdersState{}),
+			// 镇志 / 节庆 / 请愿 / 订单 / 门外客人（v0.4.0）：旧档无键按缺省读
+			ecs.EntryOf(Chronicle, chronicleOf(saved)),
+			ecs.EntryOf(Arrivals, arrivalsOf(saved)),
+			ecs.EntryOf(Festival, festivalOf(saved)),
+			ecs.EntryOf(Petitions, petitionsOf(saved)),
+			ecs.EntryOf(Orders, ordersOf(saved)),
 		},
 		Services: []ecs.Entry{
 			ecs.EntryOf(HostInput, input),
@@ -674,6 +716,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 
 	world := &GameWorld{
 		Input:            input,
+		terrainKey:       terrainKind,
 		name:             name,
 		grid:             grid,
 		baseTiles:        baseTiles,
@@ -722,10 +765,17 @@ func (w *GameWorld) Save() sim.GameSave {
 
 	experienceSaved := experience.State
 	choices := mealPlan.Choices
+	chronicle := resValue(w.runtime, Chronicle)
+	festival := resValue(w.runtime, Festival)
+	petitions := resValue(w.runtime, Petitions)
+	orders := resValue(w.runtime, Orders)
+	arrivals := resValue(w.runtime, Arrivals)
+	terrainSaved := w.terrainKey
 	return sim.GameSave{
 		Version:     sim.SaveVersion,
 		Seed:        w.grid.Seed,
 		Name:        w.name,
+		Terrain:     &terrainSaved,
 		Seconds:     time.Seconds,
 		Props:       *props,
 		Cleared:     w.clearedKeys(),
@@ -743,10 +793,52 @@ func (w *GameWorld) Save() sim.GameSave {
 		Consumption: *consumption,
 		MealChoices: &choices,
 		Experience:  &experienceSaved,
+		Chronicle:   chronicle,
 		Tech:        tech,
 		Plantings:   plantings,
 		Villagers:   *villagers,
+		Festival:    festival,
+		Petition:    petitions,
+		Orders:      orders,
+		Arrivals:    arrivals,
 	}
+}
+
+// chronicleOf / arrivalsOf / festivalOf / petitionsOf / ordersOf 是五态的读档缺省
+// （TS `saved?.x ?? 缺省`）：旧档没有这一键按空镇志 / 没人 / 缺省读。
+func chronicleOf(saved *sim.GameSave) *ChronicleState {
+	if saved != nil && saved.Chronicle != nil {
+		return saved.Chronicle
+	}
+	return &ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}
+}
+
+func arrivalsOf(saved *sim.GameSave) *ArrivalsState {
+	if saved == nil {
+		return nil
+	}
+	return saved.Arrivals
+}
+
+func festivalOf(saved *sim.GameSave) *FestivalState {
+	if saved != nil && saved.Festival != nil {
+		return saved.Festival
+	}
+	return &FestivalState{}
+}
+
+func petitionsOf(saved *sim.GameSave) *PetitionState {
+	if saved != nil && saved.Petition != nil {
+		return saved.Petition
+	}
+	return &PetitionState{}
+}
+
+func ordersOf(saved *sim.GameSave) *OrdersState {
+	if saved != nil && saved.Orders != nil {
+		return saved.Orders
+	}
+	return &OrdersState{}
 }
 
 // sameInputs 是 view 缓存判「世界动没动」：逐项 == 比较（资源是指针、秒数是 float64，
@@ -787,6 +879,12 @@ func (w *GameWorld) View() *WorldView {
 	carts := resValue(w.runtime, Carts)
 	post := resValue(w.runtime, CaravanPost)
 	caravanState := resValue(w.runtime, Caravan)
+	chronicleState := resValue(w.runtime, Chronicle)
+	festivalState := resValue(w.runtime, Festival)
+	petitionState := resValue(w.runtime, Petitions)
+	ordersState := resValue(w.runtime, Orders)
+	arrivalsState := resValue(w.runtime, Arrivals)
+	inputState := w.Input
 
 	// 上一帧的视图输入（顺序固定）：新增世界资源只在这里加一项。
 	inputs := []any{
@@ -812,6 +910,12 @@ func (w *GameWorld) View() *WorldView {
 		carts,
 		post,
 		caravanState,
+		chronicleState,
+		festivalState,
+		petitionState,
+		ordersState,
+		arrivalsState,
+		inputState.SelectVillager,
 	}
 	if w.cached != nil && w.cachedInputs != nil && sameInputs(inputs, w.cachedInputs) {
 		return w.cached
@@ -900,7 +1004,7 @@ func (w *GameWorld) View() *WorldView {
 	if caravanState != nil {
 		tradeYear = caravanState.Year
 	}
-	tradeOffer := sim.TradeOfferOf(sim.TradeSpecs, grid.Seed, tradeYear, 1) // 赶集加价 ⑩ 翻
+	tradeOffer := sim.TradeOfferOf(sim.TradeSpecs, grid.Seed, tradeYear, sim.MarketRateAt(time.Seconds, grid.Seed))
 	tradeLots := sim.TradableLotsOf(tradeOffer, derivedStorage)
 
 	// TradeView.reason："" ⇔ TS null = 可成交。
@@ -914,6 +1018,130 @@ func (w *GameWorld) View() *WorldView {
 	offer := make([]TradeOfferView, len(tradeOffer))
 	for i, item := range tradeOffer {
 		offer[i] = TradeOfferView{Kind: item.Kind, Lot: item.Lot, Price: item.Price, Max: float64(tradeLots[i])}
+	}
+
+	// —— v0.4.0 读数派生（TS readModel 新段，⑩ 换代接上）——
+	viewCal := sim.CalendarAt(time.Seconds)
+	omenID := sim.OmenOf(grid.Seed, viewCal.Year)
+	omenSeason := sim.OmenSeasonOf(omenID)
+	// 预估的柴火倍率：无条件取年景的 fuelRate（只有暖冬 / 严冬 ≠ 1，TS 同款）
+	omenFuelRate := sim.FuelRateOf(omenID)
+	// trade.buy / freeSpace / orders
+	buyOffer := sim.BuyOfferOf(sim.TradeSpecs)
+	freeSpace := 0.0
+	for _, s := range derivedStores {
+		freeSpace += math.Max(0, s.Capacity-s.Total)
+	}
+	orderViews := make([]TradeOrderView, 0, len(ordersState.Orders))
+	for i, order := range ordersState.Orders {
+		done := false
+		for _, d := range ordersState.Done {
+			if d == i {
+				done = true
+				break
+			}
+		}
+		orderViews = append(orderViews, TradeOrderView{Items: order.Items, Coins: order.Coins, Done: done})
+	}
+	// 目标条 / 镇志 / 建镇总结
+	milestoneFacts := sim.MilestoneFactsOf(sim.MilestoneFactsInput{
+		Seconds:     time.Seconds,
+		Sites:       *sites,
+		Storage:     derivedStorage,
+		People:      len(*villagers),
+		MealChoices: mealKindsOf(mealPlan.Choices),
+		Deliveries:  chronicleState.Deliveries,
+		Trades:      chronicleState.Trades,
+		Festivals:   chronicleState.Festivals,
+		IncidentAt:  chronicleState.IncidentAt,
+	})
+	doneMilestones := map[sim.MilestoneID]bool{}
+	for _, entry := range chronicleState.Milestones {
+		doneMilestones[entry.ID] = true
+	}
+	nextMilestone, hasMilestone := sim.NextMilestoneOf(doneMilestones, experience.State.Age)
+	var goalView GoalView
+	switch {
+	case chronicleState.FoundedAt != nil:
+		goalView = GoalView{Kind: "founded"}
+	case campSite == nil:
+		goalView = GoalView{Kind: "camp"}
+	case !hasMilestone:
+		goalView = GoalView{Kind: "age", Age: &GoalAgeProgress{
+			Current: experience.State.Value,
+			Target:  sim.ExperienceCapOf(experience.State.Age, sim.Age2Unlocks(*sites, tech)),
+		}}
+	default:
+		var progress *sim.MilestoneProgress
+		if value, ok := sim.MilestoneProgressOf(nextMilestone, milestoneFacts); ok {
+			progress = &value
+		}
+		goalView = GoalView{Kind: "milestone", ID: string(nextMilestone.ID), XP: float64(nextMilestone.XP), Progress: progress}
+	}
+	chronicleView := ChronicleView{Entries: []ChronicleEntryView{}, Events: chronicleState.Events}
+	for _, spec := range sim.MilestoneSpecs {
+		entry := ChronicleEntryView{ID: string(spec.ID), Age: spec.Age, XP: float64(spec.XP)}
+		for _, done := range chronicleState.Milestones {
+			if done.ID == spec.ID {
+				at := done.At
+				entry.At = &at
+				break
+			}
+		}
+		chronicleView.Entries = append(chronicleView.Entries, entry)
+	}
+	var foundedView *FoundedView
+	if chronicleState.FoundedAt != nil {
+		foundedView = &FoundedView{
+			At:         *chronicleState.FoundedAt,
+			Days:       int(math.Floor(*chronicleState.FoundedAt/sim.DayGameSeconds)) + 1,
+			Population: len(*villagers),
+			Buildings:  sim.BuildingCountsOf(*sites),
+			TradeValue: chronicleState.TradeValue,
+			Festivals:  chronicleState.Festivals,
+			Departures: chronicleState.Departures,
+		}
+	}
+	// 节庆：今年这场的确认 / 开窗 / 结果 / 在席
+	festivalAtNext := sim.NextFestivalAt(time.Seconds, grid.Seed)
+	festivalConfirmed := festivalState.ConfirmedFor != nil && *festivalState.ConfirmedFor == festivalAtNext
+	var festivalResult *string
+	if festivalState.LastFestivalAt != nil && *festivalState.LastFestivalAt == festivalAtNext {
+		festivalResult = festivalState.LastResult
+	}
+	festivalHolding := festivalConfirmed &&
+		time.Seconds >= festivalAtNext &&
+		time.Seconds < festivalAtNext+(sim.FestivalEndHour-sim.FestivalHour)*3600
+	festivalView := FestivalView{
+		ID:        sim.FestivalOf(sim.CalendarAt(festivalAtNext).Year, grid.Seed),
+		At:        festivalAtNext,
+		Confirmed: festivalConfirmed,
+		Open: experience.State.Age >= 2 &&
+			time.Seconds < sim.FestivalDeadlineAt(sim.CalendarAt(festivalAtNext).Year, grid.Seed),
+		Result:  festivalResult,
+		Holding: festivalHolding,
+	}
+	// 请愿：当前愿望或最近了结那条
+	var petitionView *PetitionView
+	wish := (*sim.Petition)(nil)
+	if petitionState.Current != nil {
+		wish = petitionState.Current
+	} else if petitionState.Last != nil {
+		wish = &petitionState.Last.Petition
+	}
+	if wish != nil {
+		name := ""
+		for _, v := range *villagers {
+			if v.ID == wish.VillagerID {
+				name = v.Name
+				break
+			}
+		}
+		var result *string
+		if petitionState.Current == nil && petitionState.Last != nil {
+			result = &petitionState.Last.Result
+		}
+		petitionView = petitionViewOf(wish, result, name, time.Seconds)
 	}
 	tradeOwned := []string{}
 	if tech != nil {
@@ -1086,9 +1314,12 @@ func (w *GameWorld) View() *WorldView {
 		CaravanPost: postCoord,
 		Caravan:     caravanView,
 		Trade: TradeView{
-			Reason: reason,
-			Offer:  offer,
-			Tech:   TechView{Owned: tradeOwned},
+			Reason:    reason,
+			Offer:     offer,
+			Orders:    orderViews,
+			Buy:       buyOffer,
+			FreeSpace: freeSpace,
+			Tech:      TechView{Owned: tradeOwned},
 		},
 		Plantings:    plantingViews,
 		Fields:       w.cachedFields,
@@ -1097,13 +1328,13 @@ func (w *GameWorld) View() *WorldView {
 		Villagers:    *villagers,
 		VillageSpots: w.cachedSpots,
 		Population:   sim.PopulationCount{People: len(*villagers), Working: working, Jobs: jobs},
-		VillagersOut: sim.VillagersOutAt(clock.Hours),
+		VillagersOut: sim.VillagersOutAt(clock.Hours) || festivalHolding,
 		Meal:         MealView{MealTally: consumption.Last.MealTally, At: consumption.Last.At},
 		MealChoices:  mealPlan.Choices,
 		Town: TownView{
-			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow, 1),
+			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow, omenFuelRate),
 			WinterDays: winterDays,
-			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, 1),
+			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, omenFuelRate),
 		},
 		Experience: sim.ExperienceViewOf(experience.State, sim.Age2Unlocks(*sites, tech), experience.Notices),
 		CampUpgrade: sim.CampUpgradeBlock(
@@ -1118,6 +1349,22 @@ func (w *GameWorld) View() *WorldView {
 		Storage:        derivedStorage,
 		ResourceTrends: store.Trends,
 		Stores:         derivedStores,
+		Goal:           goalView,
+		Chronicle:      chronicleView,
+		Founded:        foundedView,
+		Festival:       festivalView,
+		Omen:           OmenView{ID: omenID, Season: omenSeason, Active: omenSeason == viewCal.Season},
+		Petition:       petitionView,
+		Homes:          HomesOf(*sites, *villagers),
+		Guests:         GuestViewOf(arrivalsState, *sites, time.Seconds),
+		SelectedVillager: SelectedVillagerOf(
+			*villagers, *sites, inputState.SelectVillager,
+			petitionState.Current,
+		),
+		GreatCampUpgrade: sim.GreatCampUpgradeBlock(
+			tiles, *sites, w.cachedFieldSlots, derivedStorage,
+			experience.State.Value, time.Seconds, postCoord,
+		),
 	}
 	w.cachedInputs = inputs
 	return w.cached

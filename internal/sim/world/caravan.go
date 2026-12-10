@@ -18,7 +18,9 @@ var UpdateCaravan = ecs.NewSystem("Game/UpdateCaravan",
 		"sites":       ecs.ReadResource(Sites),
 		"plantations": ecs.ReadResource(Plantations),
 		"caravanPost": ecs.ReadResource(CaravanPost),
+		"storage":     ecs.ReadResource(Storage),
 		"caravan":     ecs.WriteResource(Caravan),
+		"orders":      ecs.WriteResource(Orders),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		timeCell := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -31,9 +33,11 @@ var UpdateCaravan = ecs.NewSystem("Game/UpdateCaravan",
 
 		now := timeCell.Get().Seconds
 		trip := caravanCell.Get()
-		// 走完回程（或去年留下的）就清掉：空窗里地图上没有商队
+		// 走完回程（或去年留下的）就清掉：空窗里地图上没有商队，订单也跟着了结（v0.4.0）
 		if trip != nil && now >= sim.CaravanEndAt(*trip) {
 			caravanCell.Set(nil)
+			ordersCell := ecs.ResW[*OrdersState](ctx.Resources, "orders")
+			ordersCell.Set(&OrdersState{Orders: []sim.TradeOrder{}, Done: []int{}})
 		}
 		post := postCell.Get()
 		if post == nil {
@@ -80,5 +84,16 @@ var UpdateCaravan = ecs.NewSystem("Game/UpdateCaravan",
 			return nil
 		}
 		caravanCell.Set(&created)
+		// 到场摇订单：按当时的池子（产得出或有货）两两成单，一次定死，走完作废（v0.4.0）
+		store := ecs.ResR[*sim.StoreState](ctx.Resources, "storage").Get()
+		stock := store.Camp
+		for _, warehouse := range store.Warehouses {
+			stock = sim.AddStock(stock, warehouse.Stock)
+		}
+		ordersCell := ecs.ResW[*OrdersState](ctx.Resources, "orders")
+		ordersCell.Set(&OrdersState{
+			Orders: sim.TradeOrdersOf(sim.OrderPoolOf(sim.TradeSpecs, *sitesCell.Get(), stock, now), sim.TradeSpecs, gridCell.Get().Seed, year),
+			Done:   []int{},
+		})
 		return nil
 	})

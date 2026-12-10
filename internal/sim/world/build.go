@@ -325,7 +325,7 @@ var UpgradeCamp = ecs.NewSystem("Game/UpgradeCamp",
 		nextSites := make([]sim.BuildSite, len(siteList))
 		copy(nextSites, siteList)
 		nextSites[campIndex].Building = "grand-camp"
-		nextSites[campIndex].Annex = &pick
+		nextSites[campIndex].Annexes = []sim.TileCoord{pick}
 		nextSites[campIndex].StartedAt = &now
 		sites.Set(&nextSites)
 		people := *villagers.Get()
@@ -429,7 +429,7 @@ var UpgradeLumberCamp = ecs.NewSystem("Game/UpgradeLumberCamp",
 		nextSites := make([]sim.BuildSite, len(siteList))
 		copy(nextSites, siteList)
 		nextSites[index].Building = "timber-camp"
-		nextSites[index].Annex = &pick
+		nextSites[index].Annexes = []sim.TileCoord{pick}
 		nextSites[index].StartedAt = &now
 		sites.Set(&nextSites)
 		return nil

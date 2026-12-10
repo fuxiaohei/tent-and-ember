@@ -123,9 +123,9 @@ var HoldFestival = ecs.NewSystem("Game/HoldFestival",
 					shifted[index] = villager
 				}
 				villagersCell.Set(&shifted)
-				next.LastResult = "missed"
+				next.LastResult = festivalResultPtr("missed")
 			} else {
-				next.LastResult = ""
+				next.LastResult = nil
 			}
 			festivalCell.Set(&next)
 			return nil
@@ -137,7 +137,7 @@ var HoldFestival = ecs.NewSystem("Game/HoldFestival",
 		if len(villagers) == 0 {
 			next := *state
 			next.LastFestivalAt = &at
-			next.LastResult = ""
+			next.LastResult = nil
 			festivalCell.Set(&next)
 			return nil
 		}
@@ -160,7 +160,7 @@ var HoldFestival = ecs.NewSystem("Game/HoldFestival",
 		chronicleCell.Set(&chronicle)
 		next := *state
 		next.LastFestivalAt = &at
-		next.LastResult = "grand"
+		next.LastResult = festivalResultPtr("grand")
 		festivalCell.Set(&next)
 		return nil
 	})
@@ -174,4 +174,9 @@ func clampMood(mood float64) float64 {
 		return 100
 	}
 	return mood
+}
+
+// festivalResultPtr 是 LastResult 的三态指针字面量（TS 'grand'|'missed'|null）。
+func festivalResultPtr(value string) *string {
+	return &value
 }

@@ -39,9 +39,9 @@ func TestWorldSaveCampUpgradeFull(t *testing.T) {
 		t.Fatal("工地不该是建成态")
 	}
 	annexOK := false
-	if site.Annex != nil {
+	if site.FirstAnnex() != nil {
 		for _, next := range sim.Neighbors(spot.Col, spot.Row) {
-			if next == *site.Annex {
+			if next == *site.FirstAnnex() {
 				annexOK = true
 			}
 		}
@@ -116,7 +116,7 @@ func TestWorldSaveCampUpgradeLegacyAge(t *testing.T) {
 	wtEq(t, "experience.value", view.Experience.Value, 7.0)
 	wtEq(t, "experience.age", view.Experience.Age, 1)
 	wtEq(t, "experience.cap", view.Experience.Cap, float64(sim.ExperienceMax))
-	if view.Sites[0].Annex != nil {
+	if view.Sites[0].FirstAnnex() != nil {
 		t.Fatal("annex 应为 undefined")
 	}
 	// 存回去也还是 AGE I
@@ -150,7 +150,8 @@ func wtMillSave(t *testing.T, raw, campWood, startSeconds float64) (sim.GameSave
 	out := save
 	out.Sites = append(append([]sim.BuildSite(nil), save.Sites...), sim.BuildSite{
 		Building: "sawmill", Coord: coord, StartedAt: fp(0),
-		Workers: []sim.BuildWorker{{ID: 1, ArriveAt: 0}}, Paused: false,
+		// 满编 3 人：缺员减产（系数和 ÷ 满编）之后时间断言只在满编时成立（v0.4.0）
+		Workers: []sim.BuildWorker{{ID: 1, ArriveAt: 0}, {ID: 2, ArriveAt: 0}, {ID: 3, ArriveAt: 0}}, Paused: false,
 	})
 	works := []sim.SawmillWork{{Coord: coord, Raw: raw, Stored: 0, Progress: 0, LastAt: save.Seconds}}
 	out.Sawmills = &works
@@ -288,7 +289,8 @@ func wtShopSave(t *testing.T, rawWood, rawFish, campWood, campFish, startSeconds
 	out := save
 	out.Sites = append(append([]sim.BuildSite(nil), save.Sites...), sim.BuildSite{
 		Building: "smokehouse", Coord: coord, StartedAt: fp(0),
-		Workers: []sim.BuildWorker{{ID: 1, ArriveAt: 0}}, Paused: false,
+		// 满编 2 人：缺员减产之后时间断言只在满编时成立（v0.4.0）
+		Workers: []sim.BuildWorker{{ID: 1, ArriveAt: 0}, {ID: 2, ArriveAt: 0}}, Paused: false,
 	})
 	works := []sim.SmokehouseWork{{
 		Coord: coord, RawWood: rawWood, RawFish: rawFish, Stored: 0, Progress: 0, LastAt: save.Seconds,

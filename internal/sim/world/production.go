@@ -59,6 +59,7 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 		"caravan":     ecs.ReadResource(Caravan),
 		"caravanPost": ecs.ReadResource(CaravanPost),
 		"plantations": ecs.WriteResource(Plantations),
+		"villagers":   ecs.ReadResource(Villagers),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -68,6 +69,7 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
 		caravan := ecs.ResR[*sim.CaravanTrip](ctx.Resources, "caravan")
 		caravanPost := ecs.ResR[*sim.CaravanPostSpot](ctx.Resources, "caravanPost")
+		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -94,8 +96,14 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 			}
 			index := prodFarmAt(next, site.Coord)
 			if index >= 0 {
+				// 倒春寒生长时间倍率（v0.4.0 farm 的 growTime）
+				growTime := 1.0
+				if omen, ok := sim.ActiveOmenOf(seed, now); ok && omen == sim.OmenColdSpring {
+					growTime = sim.OmenColdSpringGrow
+				}
 				advanced := sim.AdvanceFarm(next[index], now, seed, frozen, site.Paused, len(site.Workers) > 0,
-					1, 1) // 效率/生长时间恒 1：⑩ 语料换代时翻 SiteEfficiencyOf 与倒春寒倍率
+					sim.SiteEfficiencyOf(sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now),
+					growTime)
 				if !prodFarmEqual(advanced, next[index]) {
 					// TS next = next.map(...) 换新数组；值语义下换新切片存新值
 					mapped := slices.Clone(next)
@@ -187,8 +195,9 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 		"fish":     ecs.WriteResource(Fish),
 		// TS spec 没有 grid：GatherWorld.Frame 是 Go 侧补字段（fish 表用帧内局部键，
 		// 见 sim/fish.go），从 Grid 取帧（有意偏差，见交付报告）。
-		"grid": ecs.ReadResource(Grid),
-		"time": ecs.ReadResource(Time),
+		"grid":      ecs.ReadResource(Grid),
+		"time":      ecs.ReadResource(Time),
+		"villagers": ecs.ReadResource(Villagers),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		sites := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
@@ -198,6 +207,8 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 		fish := ecs.ResW[*sim.FishMap](ctx.Resources, "fish")
 		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
+		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
+		seed := grid.Get().Seed
 
 		allSites := *sites.Get()
 		states := *harvests.Get()
@@ -294,7 +305,13 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 			if !hasRadius {
 				radius = 0
 			}
-			step := sim.GatherResource(prev, spec, world, now, radius, claimed, 1) // 效率恒 1：⑩ 语料换代时翻 SiteEfficiencyOf
+			// 秋雨压木石：非渔场 ×0.8（v0.4.0 gather 的 gatherRate）
+			gatherRate := 1.0
+			if omen, ok := sim.ActiveOmenOf(seed, now); ok && omen == sim.OmenAutumnRain && spec.Resource != "fish" {
+				gatherRate = sim.OmenAutumnRainGather
+			}
+			step := sim.GatherResource(prev, spec, world, now, radius, claimed,
+				sim.SiteEfficiencyOf(sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)*gatherRate)
 			next = append(next, step.Harvest)
 			if step.Harvest.Target != nil {
 				claimed[sim.TileKey(*step.Harvest.Target)] = struct{}{}
@@ -338,16 +355,20 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 // 暂停 / 没工人停产、不进料，停着的时间照常往前推，不补成产量。
 var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 	ecs.Spec{Resources: map[string]ecs.ResourceAccess{
-		"sites":    ecs.ReadResource(Sites),
-		"sawmills": ecs.WriteResource(Sawmills),
-		"storage":  ecs.WriteResource(Storage),
-		"time":     ecs.ReadResource(Time),
+		"sites":     ecs.ReadResource(Sites),
+		"sawmills":  ecs.WriteResource(Sawmills),
+		"storage":   ecs.WriteResource(Storage),
+		"time":      ecs.ReadResource(Time),
+		"grid":      ecs.ReadResource(Grid),
+		"villagers": ecs.ReadResource(Villagers),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
 		sites := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
 		sawmills := ecs.ResW[*[]sim.SawmillWork](ctx.Resources, "sawmills")
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
+		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
+		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -400,7 +421,13 @@ var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 					work.Raw += sim.SawmillFetchAmount
 				}
 			}
-			next = append(next, sim.StepTimber(work, now, 1)) // 效率恒 1：⑩ 翻 SiteEfficiencyOf（秋雨 timberRate 同批）
+			// 秋雨伐木同压 ×0.8（v0.4.0 timber 的 timberRate，与 gather 共常量）
+			timberRate := 1.0
+			if omen, ok := sim.ActiveOmenOf(grid.Get().Seed, now); ok && omen == sim.OmenAutumnRain {
+				timberRate = sim.OmenAutumnRainGather
+			}
+			next = append(next, sim.StepTimber(work, now,
+				sim.SiteEfficiencyOf(sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)*timberRate))
 		}
 		// TS state === states[index] 是引用恒等；SawmillWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)
@@ -464,12 +491,14 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 		"smokehouses": ecs.WriteResource(Smokehouses),
 		"storage":     ecs.WriteResource(Storage),
 		"time":        ecs.ReadResource(Time),
+		"villagers":   ecs.ReadResource(Villagers),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
 		sites := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
 		smokehouses := ecs.ResW[*[]sim.SmokehouseWork](ctx.Resources, "smokehouses")
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
+		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -533,7 +562,8 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 					}
 				}
 			}
-			next = append(next, sim.StepSmoke(work, now, 1)) // 效率恒 1：⑩ 翻 SiteEfficiencyOf
+			next = append(next, sim.StepSmoke(work, now,
+				sim.SiteEfficiencyOf(sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)))
 		}
 		// TS state === states[index] 是引用恒等；SmokehouseWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)

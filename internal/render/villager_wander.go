@@ -52,7 +52,7 @@ func (s *Scene) doorPoint(w *villagerWalker, towardX, towardZ float64) (float64,
 	var annex *sim.TileCoord
 	if site := s.siteOf(&w.villager.Home); site != nil {
 		building = site.Building
-		annex = site.Annex
+		annex = site.FirstAnnex()
 	}
 	door := sim.HomeDoor(w.villager.Home, building, annex)
 	dxDoor, dzDoor := door.X-center.X, door.Z-center.Z

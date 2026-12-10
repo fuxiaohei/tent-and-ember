@@ -160,6 +160,12 @@ func compareWalk(path string, want, got any, tol float64, diffs *[]Diff) {
 			*diffs = append(*diffs, Diff{path, "null", fmt.Sprintf("%v", got), "null 不等"})
 		}
 	default:
+		// 标量对非标量：类型不同直接记差异。⚠ 别经 marshalToAny 递归——
+		// 数字回转成还是数字，与非标量配对会 compareWalk↔marshalToAny 打转栈溢出（⑩ 实证）。
+		if isScalarJSON(want) || isScalarJSON(got) {
+			*diffs = append(*diffs, Diff{path, fmt.Sprintf("%v", want), fmt.Sprintf("%v", got), "类型不同"})
+			return
+		}
 		// 结构体等非 map/切片形状：编码成 JSON 再递归（保证与手写快照同规则）。
 		wj, werr := marshalToAny(want)
 		gj, gerr := marshalToAny(got)
@@ -304,6 +310,18 @@ func normalizeNumbers(v any) (any, error) {
 			return nil, nil
 		}
 		return marshalToAny(v)
+	}
+}
+
+// isScalarJSON 是标量（数字 / 字符串 / 布尔 / nil / json.Number）：与结构体形状对不上时只记差异。
+func isScalarJSON(v any) bool {
+	switch v.(type) {
+	case map[string]any, []any:
+		return false
+	case nil:
+		return true
+	default:
+		return true
 	}
 }
 

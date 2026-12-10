@@ -24,7 +24,7 @@ import (
 
 // pinnedTSRev 是语料生成时 ../tiny-town 的 git rev（合同 §场景 JSON）。
 // 语料再生成时同步改这个常量。
-const pinnedTSRev = "c77e189"
+const pinnedTSRev = "ff0bfb4"
 
 // tracesDir 是语料目录（相对本包）。
 const tracesDir = "../../../testdata/golden/traces"
@@ -344,7 +344,7 @@ func tsFieldMode(structName, fieldName string) fieldMode {
 	}
 	switch key {
 	// UpgradeBlock / 锁因："" ⇔ TS null（条件齐了 / 可成交）。
-	case "SiteView.LumberUpgrade", "WorldView.CampUpgrade", "TradeView.Reason":
+	case "SiteView.LumberUpgrade", "WorldView.CampUpgrade", "WorldView.GreatCampUpgrade", "TradeView.Reason":
 		mode |= modeNullString
 	}
 	return mode
