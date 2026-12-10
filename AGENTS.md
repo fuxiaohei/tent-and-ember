@@ -7,7 +7,7 @@
 - 任务、人日、阶段与质量门：[tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md)（唯一事实来源；完成项记入其「进展记录」）。
 - 迁移依据与路线判断：[tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
 - NSGo 能力与平台缺口：[NSGo-调研报告.md](../NSGo-调研报告.md)。
-- TS 参考实现：[../tiny-town](../tiny-town)（**只读**，golden/截图/行为的对照基准）。这是 **`v0.4.0` tag（rev ff0bfb4）的冻结拷贝**（2026-12-10 阶段边界由 v0.2.16/rev c77e189 升级，`git fetch --tags` + `checkout v0.4.0`），与 live 仓脱钩、**不再追它的更新**；升级参考版本 = 用新 tag 重新拷贝 + `node scripts/trace.mjs` 重生成语料 + 重跑对拍，把读到的 rev 记进进展记录/提交信息。测试文件头注的 rev = 镜像该用例时读取的 TS rev（可能是迁移期旧 rev）；行为等价性以 `internal/sim/world` 对拍语料（`pinnedTSRev = c77e189`）为准——sim 层 v0.2.16→v0.4.0 零改动，语料口径有效；save 键形演进见 P4B.0。
+- TS 参考实现：[../tiny-town](../tiny-town)（**只读**，golden/截图/行为的对照基准）。这是 **`v0.4.0` tag（rev ff0bfb4）的冻结拷贝**（2026-12-10 阶段边界由 v0.2.16/rev c77e189 升级，`git fetch --tags` + `checkout v0.4.0`），与 live 仓脱钩、**不再追它的更新**；升级参考版本 = 用新 tag 重新拷贝 + `node scripts/trace.mjs` 重生成语料 + 重跑对拍，把读到的 rev 记进进展记录/提交信息。测试文件头注的 rev = 镜像该用例时读取的 TS rev（可能是迁移期旧 rev）；行为等价性以 `internal/sim/world` 对拍语料（`pinnedTSRev = c77e189`）为准——sim 层 v0.2.16→v0.4.0 零改动（12 场景 step-0 对账：共有 23+22 键逐字节一致），语料口径有效；v0.4.0 合同演进（save +6 可选键/readings +10 键/trade 扩 orders,buy）归 4B.5⑩ 换代，详见 `internal/sim/save.go` 头注。
 
 ## 硬规则
 

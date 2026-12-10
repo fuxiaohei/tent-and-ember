@@ -13,6 +13,14 @@ import (
 //   - `*T` 的 null / omitempty 语义照合同 §2/§4（指针 nil ⇔ TS null/缺省，序列化省略）；
 //   - caravanPost 新旧两形状（{coord,placedAt} / 裸 {col,row}）与 fish 二元组
 //     ["key",{…}] 自定义 Marshal/Unmarshal，形状原样保真。
+//
+// v0.4.0 合同演进（P4B.0 查明 2026-12-10，待 4B.5⑩ 换代）：TS core/save v0.2.16→v0.4.0
+// 读写面 +6 可选键（terrain 插 seed 后、chronicle、festival、petition、orders、arrivals，
+// 旧档缺省兼容）；view/readings +10 键（chronicle/festival/founded/goal/greatCampUpgrade/
+// guests/homes/omen/petition/selectedVillager）且 trade 扩 orders/buy 两字段。12 个语料
+// 场景 step-0 对账：共有的 23+22 键逐字节一致（sim 零改动实证）。本文件仍守 v0.2.16 合同
+//（对拍语料 tsRev=c77e189 不动，P2 出口证据继续有效）；4B.5⑩ 落地时：save 补 6 键、
+// TestSaveSerializeShape 键形换代、语料整体迁移 tsRev=ff0bfb4（旧语料归档）。
 
 // SaveVersion 是存档格式版本。
 const SaveVersion = 1
