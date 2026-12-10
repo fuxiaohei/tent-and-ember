@@ -443,3 +443,27 @@ var MilestoneSpecs = []MilestoneSpec{
 	{ID: "coin-purse", Age: 2, XP: 4, Target: 100, HasTarget: true},
 	{ID: "grand-festival", Age: 2, XP: 4, Target: 1, HasTarget: true},
 }
+
+// —— 商队买入与订单（v0.4.0，TS core/balance 的 TRADE_BUY_*/ORDER_*）——
+const (
+	TradeBuyRate   = 2 // 买入价 = 卖价上限 ×它 + TradeBuyMarkup
+	TradeBuyMarkup = 1
+	OrderItemMin   = 2 // 一张组合单 2~3 项货
+	OrderItemMax   = 3
+	OrderDaysMin   = 8 // 每项的量 = 日产 × 8~15 天
+	OrderDaysMax   = 15
+	OrderPriceRate = 2 // 订单一口价 = 各项按卖价上限 ×它合计
+	OrderXP        = 5 // 交齐一张订单给多少经验
+)
+
+// DailyOutput 是一条产线的日产量估算（订单估量用）：木 / 鱼 / 石各一座场、
+// 食一个种植园、加工品一座坊；金币不算货（TS DAILY_OUTPUT）。
+var DailyOutput = map[string]float64{
+	"wood":        17,
+	"stone":       8.5,
+	"food":        40,
+	"fish":        17,
+	"plank":       5.7,
+	"smoked-fish": 5.7,
+	"coin":        0,
+}

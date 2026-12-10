@@ -889,7 +889,7 @@ func (w *GameWorld) View() *WorldView {
 	if caravanState != nil {
 		tradeYear = caravanState.Year
 	}
-	tradeOffer := sim.TradeOfferOf(sim.TradeSpecs, grid.Seed, tradeYear)
+	tradeOffer := sim.TradeOfferOf(sim.TradeSpecs, grid.Seed, tradeYear, 1) // 赶集加价 ⑩ 翻
 	tradeLots := sim.TradableLotsOf(tradeOffer, derivedStorage)
 
 	// TradeView.reason："" ⇔ TS null = 可成交。

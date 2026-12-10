@@ -12,7 +12,7 @@ import (
 
 // tradeOfferJSON 是 TS JSON.stringify(tradeOfferOf(...)) 的对等物（比较稳定性用）。
 func tradeOfferJSON(specs []TradeSpec, year int) string {
-	data, _ := json.Marshal(TradeOfferOf(specs, 4242, year))
+	data, _ := json.Marshal(TradeOfferOf(specs, 4242, year, 1))
 	return string(data)
 }
 
@@ -28,7 +28,7 @@ func tradeKinds(offer []TradeOffer) []string {
 // TestTradeOfferFullPool 镜像「池子六种时每次全开：价落在带内、步长对、价永远比
 // 一步的量小」。
 func TestTradeOfferFullPool(t *testing.T) {
-	offer := TradeOfferOf(TradeSpecs, 4242, 1)
+	offer := TradeOfferOf(TradeSpecs, 4242, 1, 1)
 
 	// kinds：TS toEqual(TRADE_SPECS.map(spec => spec.kind)) → 逐项比较
 	want := make([]string, 0, len(TradeSpecs))
@@ -90,7 +90,7 @@ func TestTradeOfferPicksSixFromPool(t *testing.T) {
 	// 七种规格（多一种假 coin）：每次只开 6 种，落选的换年份可以换人
 	pool := append(append([]TradeSpec{}, TradeSpecs...), TradeSpec{Kind: "coin", Lot: 5, Band: [2]int{1, 2}})
 	pick := func(year int) []string {
-		kinds := tradeKinds(TradeOfferOf(pool, 4242, year))
+		kinds := tradeKinds(TradeOfferOf(pool, 4242, year, 1))
 		slices.Sort(kinds) // TS .sort() 字典序
 		return kinds
 	}

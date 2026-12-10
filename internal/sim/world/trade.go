@@ -49,7 +49,8 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 			return nil
 		}
 		// 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
-		offer := sim.TradeOfferOf(sim.TradeSpecs, gridCell.Get().Seed, trip.Year)
+		offer := sim.TradeOfferOf(sim.TradeSpecs, gridCell.Get().Seed, trip.Year,
+			1) // 加价恒 1：赶集 marketRateAt 是 ⑩ 行为换代开关
 		var costs []sim.ResourceCost
 		coins := 0.0
 		for _, item := range offer {
