@@ -407,3 +407,39 @@ const (
 	PetitionMood             = 5.0                // 实现给提的人的心情
 	PetitionFailMood         = -10.0              // 落空给提的人的心情
 )
+
+// —— 里程碑（v0.4.0，TS core/balance 的 MILESTONE_SPECS 系）——
+
+// MilestoneSpec 是一张里程碑：属于哪个纪元的那一列、达成给多少经验；数量类的带门槛。
+type MilestoneSpec struct {
+	ID        string
+	Age       int
+	XP        int
+	Target    float64 // 0 = 非数量类（TS optional target）
+	HasTarget bool
+}
+
+// MilestoneID 是里程碑 id（TS MilestoneId = 表里 id 的字面量联合）。
+type MilestoneID = string
+
+// MilestoneSpecs 是十八张里程碑，顺序就是目标条的引导顺序（TS MILESTONE_SPECS）。
+var MilestoneSpecs = []MilestoneSpec{
+	{ID: "lumber-camp", Age: 1, XP: 4},
+	{ID: "first-delivery", Age: 1, XP: 2},
+	{ID: "quarry", Age: 1, XP: 4},
+	{ID: "fishery", Age: 1, XP: 4},
+	{ID: "plantation", Age: 1, XP: 4},
+	{ID: "warehouse", Age: 1, XP: 4},
+	{ID: "residence", Age: 1, XP: 4},
+	{ID: "wood-stock", Age: 1, XP: 4, Target: 150, HasTarget: true},
+	{ID: "winter-stock", Age: 1, XP: 6},
+	{ID: "winter-clean", Age: 1, XP: 6},
+	{ID: "sawmill", Age: 2, XP: 4},
+	{ID: "smokehouse", Age: 2, XP: 4},
+	{ID: "first-trade", Age: 2, XP: 4},
+	{ID: "plank-stock", Age: 2, XP: 3, Target: 20, HasTarget: true},
+	{ID: "smoked-stock", Age: 2, XP: 3, Target: 20, HasTarget: true},
+	{ID: "people-grown", Age: 2, XP: 4, Target: 16, HasTarget: true},
+	{ID: "coin-purse", Age: 2, XP: 4, Target: 100, HasTarget: true},
+	{ID: "grand-festival", Age: 2, XP: 4, Target: 1, HasTarget: true},
+}
