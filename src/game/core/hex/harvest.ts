@@ -47,7 +47,7 @@ export interface SiteHarvest {
   readonly taken: number
   /** 场里存了多少点（不交给资源栏） */
   readonly stored: number
-  /** 下一次发车的门槛（CART_LOAD..CART_LOAD+2 里挑）；旧档没有这个字段，按 CART_LOAD 读 */
+  /** 下一次发车的门槛（一车..一车+2 里挑）；旧档没有这个字段，按一车量读 */
   readonly sendAt?: number
   /** 上次结算的游戏秒：满仓时也往前推，不把停采的时间补成产量 */
   readonly lastAt: number

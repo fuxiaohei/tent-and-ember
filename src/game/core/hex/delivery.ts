@@ -114,12 +114,17 @@ export const CART_DEPART_SEED_SALT = 5291
 export const CART_QUEUE_SEED_SALT = 7331
 
 /**
- * 下一次发车的门槛：CART_LOAD..CART_LOAD+2 里随机挑一个，一车仍装 CART_LOAD。
+ * 下一次发车的门槛：一车量..一车量+2 里随机挑一个，一车仍装一车量。
  * 同一局、同一场、同一时刻永远同值，方便回放与测试。
  */
-export function cartDepartThreshold(mapSeed: number, at: number, camp: TileCoord): number {
+export function cartDepartThreshold(
+  mapSeed: number,
+  at: number,
+  camp: TileCoord,
+  load = CART_LOAD,
+): number {
   const random = mulberry32(mixSeed(mapSeed, at, camp.col, camp.row, CART_DEPART_SEED_SALT))
-  return CART_LOAD + Math.floor(random() * (CART_DEPART_JITTER + 1))
+  return load + Math.floor(random() * (CART_DEPART_JITTER + 1))
 }
 
 /**

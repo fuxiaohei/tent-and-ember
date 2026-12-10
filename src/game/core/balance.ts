@@ -658,8 +658,16 @@ export const SMOKEHOUSE_FETCH_AMOUNT = 10
 
 // —— 上交 ——
 
-/** 一车装多少点：场子存够这么多就派车送去仓储（各生产建筑共用） */
+/** 一车装多少点：场子存够这么多就派车送去仓储（采集建筑共用） */
 export const CART_LOAD = 10
 
-/** 发车门槛的抖动：门槛在 CART_LOAD..CART_LOAD+2 里随机挑，一车仍装 CART_LOAD */
+/** 种植园一车装多少点：玉米 6 点/工作小时，一车 20 点约 3.3 个工作小时 */
+export const PLANTATION_CART_LOAD = 20
+
+/** 发车门槛的抖动：门槛在「一车..一车+2」里随机挑，一车仍装一车 */
 export const CART_DEPART_JITTER = 2
+
+/** 这座产地一车装多少点：种植园比采集建筑产得快，车也装得多 */
+export function cartLoadOf(building: PlaceableBuilding): number {
+  return building === 'plantation' ? PLANTATION_CART_LOAD : CART_LOAD
+}

@@ -3,7 +3,7 @@ import {
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
   GAME_SECONDS_PER_REAL_SECOND,
-  CART_LOAD,
+  PLANTATION_CART_LOAD,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 
@@ -124,22 +124,26 @@ describe('种植园', () => {
       const siteOf = () => world.view().sites.find((site) => site.building === 'plantation')!
       jumpTo(siteOf().startedAt! + totalGameSecondsOf('plantation'))
 
-      // 入冬后的白天 10:30：田停产了，场里存的 15 点照旧够门槛
+      // 入冬后的白天 10:30：田停产了，存货照常发车；旧档的 sendAt 按 10 点存，要按一车量归一
       const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
       const at = 3 * season + 10 * 3600 + 1800
       jumpTo(at)
       const base = world.save()
-      const saved: GameSave = {
-        ...base,
-        plantations: base.plantations.map((farm) => ({ ...farm, stored: 15 })),
-        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+      const cartAt = (stored: number) => {
+        const saved: GameSave = {
+          ...base,
+          carts: [],
+          plantations: base.plantations.map((farm) => ({ ...farm, stored, sendAt: 10 })),
+          consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+        }
+        const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+        restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+        restored.tick()
+        return restored.view().sites.find((site) => site.building === 'plantation')!.cart
       }
-      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
-      restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
-      restored.tick()
-      expect(restored.view().sites.find((site) => site.building === 'plantation')!.cart?.load).toBe(
-        CART_LOAD,
-      )
+      // 一车 20 点：存量 15 不够发
+      expect(cartAt(15)).toBeUndefined()
+      expect(cartAt(25)?.load).toBe(PLANTATION_CART_LOAD)
     }
   })
 })

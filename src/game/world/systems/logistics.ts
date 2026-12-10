@@ -2,7 +2,7 @@
  * 仓储与送货：仓库登记空库存，生产建筑攒够一车就派车往返。
  */
 import { System, readResource, writeResource } from '@src/ecs'
-import { CART_LOAD, workHoursOf } from '@src/game/core/balance'
+import { cartLoadOf, workHoursOf } from '@src/game/core/balance'
 import { isCampBuilding, stageAt, storageCapacityOf } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { clockAt, isWorkHour } from '@src/game/core/gameTime'
@@ -223,6 +223,8 @@ export const deliverResources = System(
         readonly camp: TileCoord
         readonly kind: ResourceKind
         readonly from: TileCoord
+        /** 这辆车装多少点：种植园的车比采集场大 */
+        readonly load: number
       }[] = []
       for (const harvest of nextHarvests) {
         const site = sites.find((camp) => sameCoord(camp.coord, harvest.camp))
@@ -232,56 +234,65 @@ export const deliverResources = System(
         // 暂停 / 没工人 / 不在工作时段：不再发新车；已经在路上的照常送完
         if (site.paused || site.workers.length === 0) continue
         if (!isWorkHour(hours, workHoursOf(site.building))) continue
-        // 发车门槛在 CART_LOAD..CART_LOAD+2 里随机挑；存量攒过头就直接发
-        if (harvest.stored < (harvest.sendAt ?? CART_LOAD)) continue
+        const load = cartLoadOf(site.building)
+        // 发车门槛在一车..一车+2 里随机挑；存量攒过头就直接发
+        if (harvest.stored < Math.max(harvest.sendAt ?? load, load)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, harvest.camp))) continue
         // 渔场立在水上：运距按岸边那格算
         candidates.push({
           camp: harvest.camp,
           kind: spec.resource,
           from: accessTileOf(harvest.camp, site.building, tiles),
+          load,
         })
       }
       for (const farm of nextFarms) {
         const site = sites.find((entry) => sameCoord(entry.coord, farm.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
         if (!isWorkHour(hours, workHoursOf(site.building))) continue
-        if (farm.stored < (farm.sendAt ?? CART_LOAD)) continue
+        const load = cartLoadOf(site.building)
+        // 旧档的 sendAt 按 10 点存，按现在的车容量抬回来
+        if (farm.stored < Math.max(farm.sendAt ?? load, load)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, farm.coord))) continue
         candidates.push({
           camp: farm.coord,
           kind: 'food',
           from: accessTileOf(farm.coord, 'plantation', tiles),
+          load,
         })
       }
       for (const mill of nextMills) {
         const site = sites.find((entry) => sameCoord(entry.coord, mill.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
         if (!isWorkHour(hours, workHoursOf(site.building))) continue
-        if (mill.stored < (mill.sendAt ?? CART_LOAD)) continue
+        const load = cartLoadOf(site.building)
+        if (mill.stored < Math.max(mill.sendAt ?? load, load)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, mill.coord))) continue
         candidates.push({
           camp: mill.coord,
           kind: 'plank',
           from: accessTileOf(mill.coord, 'sawmill', tiles),
+          load,
         })
       }
       for (const shop of nextShops) {
         const site = sites.find((entry) => sameCoord(entry.coord, shop.coord))
         if (site === undefined || site.paused || site.workers.length === 0) continue
         if (!isWorkHour(hours, workHoursOf(site.building))) continue
-        if (shop.stored < (shop.sendAt ?? CART_LOAD)) continue
+        const load = cartLoadOf(site.building)
+        if (shop.stored < Math.max(shop.sendAt ?? load, load)) continue
         if (nextCarts.some((trip) => sameCoord(trip.camp, shop.coord))) continue
         candidates.push({
           camp: shop.coord,
           kind: 'smoked-fish',
           from: accessTileOf(shop.coord, 'smokehouse', tiles),
+          load,
         })
       }
       for (const candidate of cartQueueOrder(mapSeed, now, candidates)) {
         const dest = pickStoreForCart(
           storeOptionsWithInFlight(options, nextCarts),
-          CART_LOAD,
+          candidate.load,
           (to) => {
             const route = routeBetween(candidate.from, to, roads, tiles, false)
             return routeEdges(route, candidate.from, to)
@@ -292,15 +303,22 @@ export const deliverResources = System(
         const edges = routeEdges(route, candidate.from, dest.coord)
         nextCarts = [
           ...nextCarts,
-          startCartTrip(candidate.camp, dest.coord, candidate.kind, CART_LOAD, now, edges),
+          startCartTrip(
+            candidate.camp,
+            dest.coord,
+            candidate.kind,
+            candidate.load,
+            now,
+            edges,
+          ),
         ]
         // 场里扣一车、重抽下一车门槛（两族同构，按坐标各归各）
         nextHarvests = nextHarvests.map((state) =>
           sameCoord(state.camp, candidate.camp)
             ? {
                 ...state,
-                stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+                stored: state.stored - candidate.load,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp, candidate.load),
               }
             : state,
         )
@@ -308,8 +326,8 @@ export const deliverResources = System(
           sameCoord(state.coord, candidate.camp)
             ? {
                 ...state,
-                stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+                stored: state.stored - candidate.load,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp, candidate.load),
               }
             : state,
         )
@@ -317,8 +335,8 @@ export const deliverResources = System(
           sameCoord(state.coord, candidate.camp)
             ? {
                 ...state,
-                stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+                stored: state.stored - candidate.load,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp, candidate.load),
               }
             : state,
         )
@@ -326,8 +344,8 @@ export const deliverResources = System(
           sameCoord(state.coord, candidate.camp)
             ? {
                 ...state,
-                stored: state.stored - CART_LOAD,
-                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp),
+                stored: state.stored - candidate.load,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp, candidate.load),
               }
             : state,
         )

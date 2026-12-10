@@ -142,6 +142,7 @@
 | `SMOKEHOUSE_FETCH_AT` | `10` |
 | `SMOKEHOUSE_FETCH_AMOUNT` | `10` |
 | `CART_LOAD` | `10` |
+| `PLANTATION_CART_LOAD` | `20` |
 | `CART_DEPART_JITTER` | `2` |
 
 ## `core/gameTime`
