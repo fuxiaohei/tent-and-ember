@@ -26,6 +26,8 @@ go build ./... && go vet ./... && go test ./...
 
 Go 1.27.4+。改动 `internal/sim` 后必须跑全量 golden 对拍（P2 起 `go test ./internal/sim/...`）。
 
+**提交前测试只跑相关，不跑全包**（2026-12-10 定）：全仓 `go build ./... && go vet ./...` 过编译后，用 `go test -run` **只跑本次改动触及的用例**（改哪个模块跑哪个：villager → `TestVillager|TestWalker|TestCheer`，camera/selection → `TestCamera|TestFly`，建筑/树 → `TestTree|TestBuilding|TestRock`，天气 → `TestWeather|TestCloud`……）。**整包回归只在阶段出口/收口提交前跑**（`internal/render` 全量 ~110s、G2 场景 ~1min/张，日常拖不起）；G2 截图测试照旧 `TINY_TOWN_SHOTS=1` 门控后台跑。
+
 ## 日志、错误与调试（细则见 [docs/日志与错误规范.md](docs/日志与错误规范.md)）
 
 1. 日志用标准库 `log`，前缀 `tiny-town/<模块>: `；只记低频事件，不记逐帧/逐格。
