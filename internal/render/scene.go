@@ -112,6 +112,8 @@ type Scene struct {
 	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
 	hover                *sim.TileCoord            // 4.7 悬停格（放置模式的虚影 / 覆盖圈跟着它）
 	outlineDirty         bool                      // 4.7 描边 / 覆盖轮廓重建（选中 / 悬停 / 缩放变）
+	selectedVillager     *int                      // 4B.3 选中人（人圈跟着走；TS selectVillager）
+	fly                  *flyRun                   // 4B.3 镜头飞行（TS Fly；手动拖拽即让位）
 	haloSpots            []haloSpot                // 4.8 火根（光晕贴片摆这里）
 	shakeT               float64                   // 4.8 悬停抖动：负数 = 没在抖
 	shakeKey             string                    // 抖的是哪一格（停在原格不重复）
@@ -1241,6 +1243,11 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if s.pop != nil {
 		s.updatePop(realSeconds)
 	}
+	// 镜头飞行与人圈跟随（4B.3，TS selection.advance：现实秒，暂停也走完）
+	s.advanceFly(realSeconds)
+	if s.selectedVillager != nil {
+		s.outlineDirty = true // 人挪了环跟着：世界坐标烘进顶点，逐帧重建（36 顶点，微秒级）
+	}
 }
 
 // AnchorOf 是某一格在页面上的屏幕位置（提示气泡用，TS anchorOf）。
@@ -1356,6 +1363,19 @@ func (s *Scene) buildOutlines() (ring, coverage []float32) {
 			ring = append(ring, positions[i]+float32(center.X), positions[i+1], positions[i+2]+float32(center.Z))
 		}
 	}
+	// 选中人圈（4B.3，TS sceneSelection 的 villagerRing）：同一套环带几何摆到人脚底，与格圈并存
+	if s.selectedVillager != nil {
+		for _, w := range s.walkers {
+			if w.villager.ID != *s.selectedVillager || w.mode == walkerHidden || w.mode == walkerGone {
+				continue
+			}
+			positions := hexRingPositions(bandWorld(selectedBandPx, s.rig.view().Zoom), selectedY)
+			for i := 0; i+2 < len(positions); i += 3 {
+				ring = append(ring, positions[i]+float32(w.x), positions[i+1], positions[i+2]+float32(w.z))
+			}
+			break
+		}
+	}
 	// 覆盖圈（TS coverageSource）
 	var sourceCenter *sim.TileCoord
 	var sourceRadius int
@@ -1386,13 +1406,18 @@ func (s *Scene) buildOutlines() (ring, coverage []float32) {
 	return ring, coverage
 }
 
-// ClickAt 点击派发（P4.7，TS 抬手的点击段）：放置模式走 OnPlace，其余走 OnTileClick。
+// ClickAt 点击派发（P4.7，TS 抬手的点击段）：放置模式走 OnPlace，
+// v0.4.0 起村民优先于地块（TS onPointerUp），其余走 OnTileClick。
 func (s *Scene) ClickAt(px, py float64) {
 	coord := s.TileAtScreenPoint(px, py)
 	if s.buildMode != nil && s.opts.OnPlace != nil && coord != nil {
 		if s.opts.OnPlace(*coord) {
 			return
 		}
+	}
+	if id := s.VillagerAtScreenPoint(px, py); id != nil && s.opts.OnVillagerClick != nil {
+		s.opts.OnVillagerClick(*id)
+		return
 	}
 	if s.opts.OnTileClick != nil {
 		s.opts.OnTileClick(coord)

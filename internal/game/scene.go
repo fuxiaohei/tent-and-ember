@@ -59,6 +59,8 @@ type SceneOptions struct {
 	Props *sim.MapProps
 	// OnTileClick 是点击地块时回调；coord = nil 表示点到空白。
 	OnTileClick func(*sim.TileCoord)
+	// OnVillagerClick 是点到人时回调（v0.4.0：村民优先于地块）；id = 村民 id。
+	OnVillagerClick func(int)
 	// OnPlace 是放置模式下点下一格：交给驱动层判能不能落，true = 落下了。
 	OnPlace func(sim.TileCoord) bool
 	// OnZoomChange 是缩放倍数变了（滚轮 / 复原）时通知页面刷读数。

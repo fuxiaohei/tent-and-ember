@@ -310,6 +310,7 @@ func (h *Host) onMouseDown(ev core.MouseButtonEvent) {
 		return
 	}
 	log.Printf("tiny-town/render: 按下 pos=(%.0f,%.0f)", ev.Position.X, ev.Position.Y)
+	h.scene.CancelFly() // 手动接管镜头：飞行让位（TS onPointerDown → cancelFly）
 	h.dragging = true
 	h.dragMoved = false
 	h.lastX, h.lastY = float64(ev.Position.X), float64(ev.Position.Y)
@@ -370,6 +371,7 @@ func (h *Host) onWheel(ev core.WheelEvent) {
 	if h.scene == nil {
 		return
 	}
+	h.scene.CancelFly() // 手动接管镜头：飞行让位（TS onWheel → cancelFly）
 	h.scene.rig.zoomByWheel(float64(ev.Delta.Y))
 	if time.Since(h.lastWheelLog) >= 150*time.Millisecond {
 		h.lastWheelLog = time.Now()
@@ -387,6 +389,7 @@ func (h *Host) onPinch(ev core.GestureEvent) {
 	}
 	switch ev.Phase {
 	case core.GestureBegan:
+		h.scene.CancelFly() // 手动接管镜头：飞行让位
 		h.pinchStart = h.scene.rig.view().Zoom
 		log.Printf("tiny-town/render: 捏合开始 scale=1 → 起点 zoom=%.2f", h.pinchStart)
 	case core.GestureChanged:
