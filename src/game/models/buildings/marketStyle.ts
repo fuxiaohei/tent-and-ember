@@ -51,8 +51,8 @@ export const STALLS: readonly StallSpot[] = [{ x: -0.48, z: 0.3, yaw: 0.55 }]
 /** 火堆：右前，与左前的货摊一左一右拱着帐篷门口 */
 export const FIRE: CampFireSpot = { x: 0.36, z: 0.5, baseY: 0.06 }
 
-/** 招牌小旗：右后一根短杆贴着格边站，旗面朝格边伸，不压帐篷 */
-export const SIGNPOLE: FlagpoleShape = { x: 0.7, z: -0.34, height: 0.66, length: 0.32, yaw: -1.3 }
+/** 招牌小旗：右后一根长杆贴着格边站，杆高越过帐篷脊 —— 市场的天际线标志，旗面朝格边伸 */
+export const SIGNPOLE: FlagpoleShape = { x: 0.7, z: -0.34, height: 1.02, length: 0.32, yaw: -1.3 }
 
 /** 果箱：右侧边两只，箱顶摆着果 */
 export const CRATES: readonly CrateSpot[] = [

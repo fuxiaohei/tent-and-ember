@@ -1,6 +1,7 @@
 /**
  * 仓库（建成态）：一顶大号干活帐篷 —— `work2` 档，麻绳细腰带、方窗与补丁；
- * 帐篷是主体，货是它的家当：货箱码在右前、木桶在左前、麻袋靠右侧，木栏只拦左右两侧，三棵松贴栏站着。
+ * 帐篷是主体，货是它的家当：货箱码在右前、木桶在左前、麻袋靠右侧、吊臂立在货堆右后，
+ * 木栏只拦左右两侧，三棵松贴栏站着。
  *
  * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.4、高 0.92，比营地那顶大一圈；
  * 家当按四宫格视线沿轴摆，四个方位看过去都不叠。
@@ -21,13 +22,14 @@ import {
 } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import {
   BARRELS,
   CRATES,
   FENCE,
+  HOIST,
   PALLET,
   SACKS,
   TENT,
@@ -123,6 +125,37 @@ function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
   )
 }
 
+/**
+ * 吊臂：一根立柱、一根斜探出去的臂、一根撑杆；臂尖的小滑轮下垂著绳，绳头吊着一只待入库的箱子。
+ * `loaded` 为 false 只立柱与臂 —— 工地上的吊臂还没吊货。
+ */
+export function pushCargoHoist(positions: number[], colors: number[], loaded = true): void {
+  const foot: Vec3 = [HOIST.x, BASE_Y, HOIST.z]
+  const top: Vec3 = [HOIST.x, BASE_Y + HOIST.height, HOIST.z]
+  pushBeam(positions, colors, foot, top, 0.019, C.woodDark, 6, C.woodLight)
+  const tip: Vec3 = [HOIST.tip.x, BASE_Y + HOIST.tip.y, HOIST.tip.z]
+  // 臂：从柱腰探出去，越往尖越高；撑杆从柱脚斜顶到臂腰
+  const arm: Vec3 = [HOIST.x, BASE_Y + HOIST.height * 0.86, HOIST.z]
+  pushBeam(positions, colors, arm, tip, 0.013, C.wood, 5, C.woodDark)
+  const armMid: Vec3 = [(arm[0] + tip[0]) / 2, (arm[1] + tip[1]) / 2, (arm[2] + tip[2]) / 2]
+  pushBeam(positions, colors, [HOIST.x, BASE_Y + HOIST.height * 0.52, HOIST.z], armMid, 0.009, C.woodDark, 5)
+  if (!loaded) return
+  // 滑轮与绳：绳头正好搭在吊箱顶上
+  pushPebble(positions, colors, tip[0], tip[2], 0.021, 0.03, C.woodDark, tip[1] - 0.03)
+  const loadTop = BASE_Y + HOIST.load.y + (HOIST.load.size * 0.82) / 2
+  pushBeam(positions, colors, tip, [tip[0], loadTop, tip[2]], 0.005, C.rope, 4)
+  // 吊箱：略斜一点，像刚吊起来还没摆正
+  pushSlab(
+    positions,
+    colors,
+    [tip[0], BASE_Y + HOIST.load.y, tip[2]],
+    [HOIST.load.size, HOIST.load.size * 0.82, HOIST.load.size],
+    0.32,
+    C.woodLight,
+    0.08,
+  )
+}
+
 /** 场上的货：货箱、木桶、麻袋都由调用方挑 —— 建造中只搬来一部分 */
 export function pushWarehouseGoods(
   positions: number[],
@@ -149,6 +182,7 @@ export function pushWarehouseShadow(
 ): void {
   pushSoftShadow(positions, [
     { x: TENT.x, z: TENT.z, radius: 1 },
+    { x: HOIST.x, z: HOIST.z, radius: 0.24 },
     ...goods.crates.map((crate) => ({ x: crate.x, z: crate.z, radius: 0.52 })),
     ...goods.barrels.map((barrel) => ({ x: barrel.x, z: barrel.z, radius: 0.3 })),
     ...goods.sacks.map((sack) => ({ x: sack.x, z: sack.z, radius: 0.26 })),
@@ -163,6 +197,7 @@ export function buildWarehouseGeometry(): FinishedBuilding {
   pushFence(bodyPositions, bodyColors, FENCE)
   pushPallet(bodyPositions, bodyColors, PALLET.x, PALLET.z, PALLET.width, PALLET.depth)
   pushWarehouseGoods(bodyPositions, bodyColors, { crates: CRATES, barrels: BARRELS, sacks: SACKS })
+  pushCargoHoist(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []

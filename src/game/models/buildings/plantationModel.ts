@@ -1,10 +1,10 @@
 /**
  * 种植园（建成态）：田当中一顶 `work5` 档苗圃帐篷 —— 两道低腰带、裙边剪齿、圆窗、宽光门洞；
  * 左前一座两层的育苗架（上下各三盘苗，脚边一摞空盘），右前一口水槽，
- * 正前一摞藤筐装着刚摘的果、筐边还摊着几颗。
+ * 正前一摞藤筐装着刚摘的果、筐边还摊着几颗，右后一架挂着果串的晾架。
  *
- * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.37、高 0.88，家当最高 0.41；
- * 家当按四宫格视线沿轴摆，门前那条 45° 的路留空。
+ * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.37、高 0.88，其余家当最高 0.41；
+ * 晾架 1.02 高、越过帐篷脊，是一格里最高的天际线标志。家当按四宫格视线沿轴摆，门前那条 45° 的路留空。
  *
  * 与其它建筑同一套做法：帐篷复用 `tentModel.ts`，木栏复用 `kit/fence.ts` 的围栏，
  * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
@@ -32,6 +32,7 @@ import {
   FENCE,
   FRUIT_PILE,
   PLANTATION_TENT,
+  RACK,
   SPROUTS,
   TENT,
   TRAYS,
@@ -260,14 +261,75 @@ export function pushFruitPile(positions: number[], colors: number[]): void {
   }
 }
 
+/**
+ * 晾架：两根立柱、一根横梁；`built` 为 false 只立两根柱（梁还没上）。
+ * 梁上爬着藤叶，梁下挂着果串 —— 收下来的果先挂在架上风干。
+ */
+export function pushDryingRack(positions: number[], colors: number[], built = true): void {
+  const [a, b] = RACK.posts
+  const topOf = (post: { readonly x: number; readonly z: number }): Vec3 => [
+    post.x,
+    BASE_Y + RACK.height,
+    post.z,
+  ]
+  for (const post of RACK.posts) {
+    pushBeam(
+      positions,
+      colors,
+      [post.x, BASE_Y, post.z],
+      topOf(post),
+      RACK.postRadius,
+      C.woodDark,
+      6,
+      C.woodLight,
+    )
+  }
+  if (!built) return
+  pushBeam(positions, colors, topOf(a), topOf(b), RACK.beamRadius, C.wood, 5, C.woodDark)
+  // 梁上的藤叶：一撮撮压在梁顶，两色错开才不像一排绿球
+  RACK.vines.forEach((vine, index) => {
+    pushPebble(
+      positions,
+      colors,
+      a.x + (b.x - a.x) * vine.t,
+      a.z + (b.z - a.z) * vine.t,
+      vine.radius,
+      vine.radius * 0.8,
+      index % 2 === 0 ? C.sprout : C.sproutDark,
+      BASE_Y + RACK.height + 0.006,
+    )
+  })
+  // 梁下挂的果串：细绳垂下来，串上几颗果，顶上搭一片叶盖住绳头
+  RACK.bunches.forEach((bunch, index) => {
+    const x = a.x + (b.x - a.x) * bunch.t
+    const z = a.z + (b.z - a.z) * bunch.t
+    const knot = BASE_Y + RACK.height - bunch.drop
+    pushBeam(positions, colors, [x, BASE_Y + RACK.height - 0.012, z], [x, knot, z], 0.004, C.rope, 4)
+    for (let i = 0; i < bunch.count; i++) {
+      pushPebble(
+        positions,
+        colors,
+        x,
+        z,
+        0.032,
+        0.04,
+        (i + index) % 2 === 0 ? C.fruit : C.fruitDark,
+        knot - 0.04 - i * 0.036,
+      )
+    }
+    pushPebble(positions, colors, x, z, 0.04, 0.03, C.sprout, knot - 0.008)
+  })
+}
+
 /** 育苗架、水槽、藤筐脚下各垫一片踩实的土：木头压青草，靠这圈土才分得开 */
 export function pushPlantationPatches(positions: number[], colors: number[]): void {
   pushDisc(positions, colors, BENCH.x, BENCH.z, 0.21, 12, PATCH_Y, C.dirt, 1, 3)
   pushDisc(positions, colors, TROUGH.x, TROUGH.z, 0.16, 10, PATCH_Y, C.dirt, 1, 5)
   pushDisc(positions, colors, -0.18, 0.61, 0.19, 10, PATCH_Y, C.dirt, 1, 7)
+  pushDisc(positions, colors, (RACK.posts[0].x + RACK.posts[1].x) / 2, (RACK.posts[0].z + RACK.posts[1].z) / 2, 0.17, 10, PATCH_Y, C.dirt, 1, 2)
 }
 
-/** 帐篷、育苗架、水槽、藤筐各自的软阴影（树影由树那套自己画） */
+/** 帐篷、育苗架、水槽、藤筐、晾架各自的软阴影（树影由树那套自己画） */
 export function pushPlantationShadow(
   positions: number[],
   options: { readonly bench?: boolean; readonly trough?: boolean; readonly baskets?: boolean } = {},
@@ -278,6 +340,11 @@ export function pushPlantationShadow(
     ...(bench ? [{ x: BENCH.x, z: BENCH.z, radius: 0.44 }] : []),
     ...(trough ? [{ x: TROUGH.x, z: TROUGH.z, radius: 0.34 }] : []),
     ...(baskets ? [{ x: -0.17, z: 0.63, radius: 0.32 }] : []),
+    {
+      x: (RACK.posts[0].x + RACK.posts[1].x) / 2,
+      z: (RACK.posts[0].z + RACK.posts[1].z) / 2,
+      radius: 0.32,
+    },
   ])
 }
 
@@ -292,6 +359,7 @@ export function buildPlantationGeometry(): FinishedBuilding {
   pushTrough(bodyPositions, bodyColors)
   pushBaskets(bodyPositions, bodyColors)
   pushFruitPile(bodyPositions, bodyColors)
+  pushDryingRack(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []

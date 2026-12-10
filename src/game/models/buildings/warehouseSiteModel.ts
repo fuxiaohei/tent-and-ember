@@ -1,6 +1,7 @@
 /**
  * 建造中的仓库：同一块地、同一批位置，帐篷立在它自己的前一道工序上 ——
- * 骨架立起、帆布蒙了一半、卷布搁在脚边；货只搬来两箱一桶，木栏插了大半。
+ * 骨架立起、帆布蒙了一半、卷布搁在脚边；货只搬来两箱一桶，吊臂只立起柱和臂、货还没吊上，
+ * 木栏插了大半。
  *
  * 位置与比例全部取自 `warehouseStyle.ts`（与建成态共用）；帐篷复用 `tentModel.ts`。
  * 只产出两份几何 —— 本体与阴影（没有门洞暖光，夜里这座工地就是全暗的）。
@@ -15,6 +16,7 @@ import {
 } from '@src/game/models/parts/tentModel'
 import { BARRELS, CRATES, FENCE, TENT, WAREHOUSE_TENT } from '@src/game/models/buildings/warehouseStyle'
 import {
+  pushCargoHoist,
   pushWarehouseGoods,
   pushWarehouseShadow,
 } from '@src/game/models/buildings/warehouseModel'
@@ -33,6 +35,7 @@ export function buildWarehouseSiteGeometry(): BuildingParts {
     sacks: [],
   }
   pushWarehouseGoods(bodyPositions, bodyColors, goods)
+  pushCargoHoist(bodyPositions, bodyColors, false)
 
   const shadowPositions: number[] = []
   pushWarehouseShadow(shadowPositions, goods)

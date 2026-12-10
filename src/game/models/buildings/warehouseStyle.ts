@@ -1,6 +1,7 @@
 /**
  * 仓库的布局：后方一顶大号干活帐篷，是最宽门洞的那一档 —— 货从这里进出；
- * 门朝 45° 镜头（第一格），货箱码在门右、木桶与麻袋码在门左，木栏只拦左右两侧，三棵松贴栏站着。
+ * 门朝 45° 镜头（第一格），货箱码在门右、木桶与麻袋码在门左，吊臂立在货堆右后；
+ * 木栏只拦左右两侧，三棵松贴栏站着。
  *
  * 尺寸按一格地（`HEX_SIZE = 1`）量：帐篷半径 0.4、高 0.92，比营地那顶大一圈；
  * 家当按四宫格视线沿轴摆：门前的 45° 楔形留空，箱在 (+x, −z)、桶与袋在 (−x, +z)，四角看过去都不叠。
@@ -13,15 +14,15 @@ import type { TreeItem } from '@src/game/models/types'
 import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
 /**
- * 仓库这顶帐篷的配色：点缀色给得比别家多 —— 裙边与原木同色、缝边与纹饰再压深一档，
- * 两道腰带换成货箱上的橙，帆布锥面还是奶白。
+ * 仓库这顶帐篷的配色：点缀色给得比别家多 —— 裙边压成可可、缝边与纹饰再深一档，
+ * 两道腰带换成深赭。仓库归仓储那一类，不跟营地的橙红抢色，帆布锥面还是奶白。
  */
 export const WAREHOUSE_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#d98a3d'),
-  canvasDeep: new Color('#b08a5e'),
+  canvasShade: new Color('#a06b3c'),
+  canvasDeep: new Color('#7d5738'),
   trim: new Color('#f5e8cf'),
-  band: new Color('#d97c2e'),
+  band: new Color('#8a5a35'),
   rope: PALETTE.rope,
 })
 
@@ -98,6 +99,20 @@ export const SACKS: readonly SackSpot[] = [
   { x: -0.44, z: -0.3, radius: 0.065, height: 0.12 },
   { x: 0.6, z: 0.46, radius: 0.075, height: 0.14 },
 ]
+
+/**
+ * 吊臂：立在货堆右后、臂探到货堆上空 —— 一格里最高的天际线标志，越过帐篷脊。
+ * 柱脚贴着栅栏线站（跟树同一圈）；臂尖下的吊箱悬在货堆上空，比码好的箱子高一线。
+ */
+export const HOIST = {
+  x: 0.7,
+  z: -0.36,
+  height: 1.04,
+  /** 臂尖：探进货堆上空，比柱顶再高一点 */
+  tip: { x: 0.54, z: -0.12, y: 1.12 },
+  /** 吊着的箱子：中心离地高、边长 */
+  load: { y: 0.66, size: 0.12 },
+} as const
 
 /**
  * 场边的三棵松：左后、右后、左前，只贴栏边站 —— 全部比帐篷矮一截。
