@@ -635,6 +635,7 @@ export const zhCN = {
       'stone-pit': '采石坑',
       'clay-pit': '采土场',
       'brick-kiln': '砖窑',
+      workshop: '工坊',
       'iron-mine': '采矿场',
       fishery: '渔场',
       smokehouse: '熏鱼坊',

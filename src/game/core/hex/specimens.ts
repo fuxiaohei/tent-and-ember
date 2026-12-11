@@ -70,6 +70,7 @@ export type BuildingId =
   | 'clay-pit'
   | 'brick-kiln'
   | 'iron-mine'
+  | 'workshop'
   | 'fishery'
   | 'smokehouse'
   | 'plantation'
@@ -263,6 +264,7 @@ const BUILDING_SHEET = {
   'clay-pit': { terrain: 'meadow' },
   'brick-kiln': { terrain: 'grass', smoke: true },
   'iron-mine': { terrain: 'gravel' },
+  workshop: { terrain: 'grass' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },

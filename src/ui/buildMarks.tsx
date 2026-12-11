@@ -467,6 +467,25 @@ export function StonePitMark(props: IconProps) {
   )
 }
 
+/** 工坊：砧 + 挥起的锤 + 砧上一块烧红的坯料 */
+export function WorkshopMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#d8cfc0">
+        <GroundShadow cx={23} cy={41.5} rx={16} />
+        <rect x="15" y="33.5" width="17" height="5.5" rx="1.5" fill="#5c6672" stroke="#3d454e" stroke-width="1.5" />
+        <rect x="20" y="28" width="8" height="6" fill="#5c6672" stroke="#3d454e" stroke-width="1.5" />
+        <path d="M11 22h27v6H11l-6 3z" fill="#5c6672" stroke="#3d454e" stroke-width="1.5" stroke-linejoin="round" />
+        <rect x="17" y="19" width="9" height="3" rx="1.2" fill="#d07a4e" stroke="none" />
+        <path d="M29 13 22 23" stroke="#8a6547" stroke-width="3.2" stroke-linecap="round" fill="none" />
+        <g transform="rotate(32 30 9)">
+          <rect x="24" y="4.5" width="12" height="8.5" rx="2" fill="#5c6672" stroke="#3d454e" stroke-width="1.5" />
+        </g>
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
   'grand-camp': GrandCampMark,
@@ -482,6 +501,7 @@ export const BUILDING_MARKS = {
   'stone-pit': StonePitMark,
   'clay-pit': ClayPitMark,
   'brick-kiln': BrickKilnMark,
+  workshop: WorkshopMark,
   'iron-mine': IronMineMark,
   fishery: FisheryMark,
   smokehouse: SmokehouseMark,
