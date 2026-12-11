@@ -418,6 +418,21 @@ export function ClayPitMark(props: IconProps) {
   )
 }
 
+/** 采矿场：几块灰 / 铜铁矿石，顶上一块带道铁锈纹 */
+export function IronMineMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#d3d9e0">
+        <GroundShadow cx={23} cy={41} rx={15} />
+        <circle cx="14" cy="36" r="7.4" fill="#6b7480" stroke="#454c55" stroke-width="1.6" />
+        <circle cx="25.5" cy="38" r="8.4" fill="#7a8490" stroke="#454c55" stroke-width="1.6" />
+        <circle cx="19.5" cy="28" r="6.6" fill="#9f5635" stroke="#6e3c22" stroke-width="1.6" />
+        <path d="M17.2 25.4 20.4 28.2 18.2 30.8" fill="none" stroke="#e0a374" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
   'grand-camp': GrandCampMark,
@@ -431,6 +446,7 @@ export const BUILDING_MARKS = {
   'festival-center': FestivalCenterMark,
   quarry: QuarryMark,
   'clay-pit': ClayPitMark,
+  'iron-mine': IronMineMark,
   fishery: FisheryMark,
   smokehouse: SmokehouseMark,
   plantation: PlantationMark,

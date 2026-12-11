@@ -130,47 +130,48 @@ export const SHOVEL = {
 }
 
 /**
- * 场边的三棵松：左后、右后、左前，只贴栏边站 —— 全部比帐篷矮一截。
+ * 场边的三棵松：贴栏边站 —— 全部比帐篷矮一截，
+ * 采土场自家的摆位（左后一棵最大、右后次之、左中最小），不与采石场、采矿场重复。
  * 数据就是树的摆位，画法与地图的林子同一套（`treeModel.ts`），换季跟着变色。
  */
 export const TREES: readonly TreeItem[] = [
   {
-    x: -0.56,
-    z: -0.48,
-    scale: 0.46,
-    yaw: 0.8,
-    tone: 0,
-    variant: 1,
-    bendX: 0.02,
-    bendZ: -0.015,
-    swayPhase: 0.6,
-    swayAmp: 0.04,
-    swayRate: 2.3,
-  },
-  {
-    x: 0.54,
-    z: -0.52,
-    scale: 0.4,
-    yaw: 2.3,
+    x: -0.66,
+    z: -0.36,
+    scale: 0.52,
+    yaw: 1.1,
     tone: 1,
     variant: 0,
-    bendX: -0.018,
-    bendZ: 0.012,
-    swayPhase: 1.7,
+    bendX: -0.022,
+    bendZ: 0.015,
+    swayPhase: 2.4,
     swayAmp: 0.035,
-    swayRate: 2.6,
+    swayRate: 2.5,
   },
   {
-    x: -0.68,
-    z: 0.34,
-    scale: 0.32,
-    yaw: 3.7,
+    x: 0.38,
+    z: -0.62,
+    scale: 0.38,
+    yaw: 2.7,
+    tone: 0,
+    variant: 1,
+    bendX: 0.025,
+    bendZ: -0.01,
+    swayPhase: 0.9,
+    swayAmp: 0.045,
+    swayRate: 2.1,
+  },
+  {
+    x: -0.72,
+    z: -0.02,
+    scale: 0.3,
+    yaw: 4.1,
     tone: 1,
     variant: 1,
-    bendX: 0.03,
+    bendX: -0.015,
     bendZ: 0.02,
-    swayPhase: 4.2,
+    swayPhase: 3.3,
     swayAmp: 0.05,
-    swayRate: 2.2,
+    swayRate: 2.4,
   },
 ]

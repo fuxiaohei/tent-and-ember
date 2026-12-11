@@ -67,6 +67,7 @@ export type BuildingId =
   | 'festival-center'
   | 'quarry'
   | 'clay-pit'
+  | 'iron-mine'
   | 'fishery'
   | 'smokehouse'
   | 'plantation'
@@ -257,6 +258,7 @@ const BUILDING_SHEET = {
   'festival-center': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },
   'clay-pit': { terrain: 'meadow' },
+  'iron-mine': { terrain: 'gravel' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },

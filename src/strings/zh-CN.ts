@@ -611,6 +611,7 @@ export const zhCN = {
       'festival-center': '节庆中心',
       quarry: '采石场',
       'clay-pit': '采土场',
+      'iron-mine': '采矿场',
       fishery: '渔场',
       smokehouse: '熏鱼坊',
       plantation: '种植园',

@@ -809,6 +809,7 @@ export const en = {
       'festival-center': 'Festival center',
       quarry: 'Quarry',
       'clay-pit': 'Clay pit',
+      'iron-mine': 'Mine',
       fishery: 'Fishery',
       smokehouse: 'Smokehouse',
       plantation: 'Plantation',

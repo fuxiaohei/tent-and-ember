@@ -31,6 +31,13 @@ const CLAY_GROUND = new Color('#b9835d')
 /** 湿泥的深色：矿点内圈与采土场的湿泥地都用它 */
 export const CLAY_WET = new Color('#936345')
 const CLAY_CRACK = new Color('#70503b')
+/** 铁矿石色档：灰金属与铜金属交错，采土场的矿石垛也用它当 tone */
+export const IRON_COLORS: readonly Color[] = [
+  GRAY_METAL_COLORS[0]!,
+  COPPER_METAL_COLORS[0]!,
+  GRAY_METAL_COLORS[1]!,
+  COPPER_METAL_COLORS[1]!,
+]
 /** 铲面 / 手里的土坷垃：土丘体色与湿泥深色一对，跟矿点同源 */
 export const CLAY_LUMP_COLORS: readonly [Color, Color] = [CLAY_COLORS[0]!, CLAY_WET]
 const IRON_TOP = new Color('#e0a374')
