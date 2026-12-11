@@ -83,8 +83,9 @@ const MARK_PX = 56
 /** 科技卡图标在 TradeDock 里按 44 原大显示，素材墙跟着原大，不缩 */
 const TECH_PX = 44
 
-function iconWallEntry(entry: IconEntry, size = ICON_PX): WallEntry {
-  return { label: entry.name, title: `Icon${entry.name}`, Icon: entry.Icon, size }
+/** 只收一个参数：可以安全地当 `map` 回调用（`map` 的第二个参数是下标，不是尺寸） */
+function iconWallEntry(entry: IconEntry): WallEntry {
+  return { label: entry.name, title: `Icon${entry.name}`, Icon: entry.Icon, size: ICON_PX }
 }
 
 /** 每档摆什么：Buildings 先摆建造菜单那几张建筑图标，再摆工地阶段图标 */
@@ -100,7 +101,7 @@ const WALL: Readonly<Record<IconGroupId, readonly WallEntry[]>> = {
     })),
     ...ICON_ENTRIES.buildings.map(iconWallEntry),
   ],
-  tech: ICON_ENTRIES.tech.map((entry) => iconWallEntry(entry, TECH_PX)),
+  tech: ICON_ENTRIES.tech.map((entry) => ({ ...iconWallEntry(entry), size: TECH_PX })),
 }
 
 export function AssetsView() {
@@ -528,20 +529,26 @@ export function AssetsView() {
                 <Show when={open()[group.id]}>
                   <div class="assets_group-items">
                     <For each={group.specimens}>
-                      {(specimen) => (
-                        <button
-                          type="button"
-                          class="assets_item"
-                          classList={{
-                            'assets_item-active': specimen.id === selected(),
-                          }}
-                          aria-pressed={specimen.id === selected() ? 'true' : 'false'}
-                          onClick={() => pick(specimen.id)}
-                        >
-                          <span class="assets_item-name">{nameOf(specimen)}</span>
-                          <span class="assets_item-meta">{metaOf(specimen)}</span>
-                        </button>
-                      )}
+                      {(specimen) => {
+                        const Mark = specimen.kind === 'building' ? BUILDING_MARKS[specimen.id] : null
+                        return (
+                          <button
+                            type="button"
+                            class="assets_item"
+                            classList={{
+                              'assets_item-active': specimen.id === selected(),
+                            }}
+                            aria-pressed={specimen.id === selected() ? 'true' : 'false'}
+                            onClick={() => pick(specimen.id)}
+                          >
+                            <span class="assets_item-name">
+                              {Mark === null ? null : <Mark size={22} />}
+                              {nameOf(specimen)}
+                            </span>
+                            <span class="assets_item-meta">{metaOf(specimen)}</span>
+                          </button>
+                        )
+                      }}
                     </For>
                   </div>
                 </Show>

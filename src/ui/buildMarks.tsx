@@ -111,21 +111,30 @@ export function BaseCampMark(props: IconProps) {
   )
 }
 
+/** 三根断口朝外的圆木码成一摞（伐木场与林场共用） */
+function LogStack() {
+  return (
+    <>
+      <rect x="10" y="31" width="27" height="7.4" rx="3.7" fill="#b98a5c" stroke="#8f6238" stroke-width="1.6" />
+      <ellipse cx="13.6" cy="34.7" rx="2.6" ry="3.7" fill="#e5c79a" stroke="#8f6238" stroke-width="1.6" />
+      <ellipse cx="13.6" cy="34.7" rx="1.1" ry="1.7" fill="#c9a06d" stroke="none" />
+      <rect x="11.4" y="23.4" width="24.4" height="6.8" rx="3.4" fill="#a97c50" stroke="#7d5530" stroke-width="1.6" />
+      <ellipse cx="15" cy="26.8" rx="2.4" ry="3.4" fill="#e5c79a" stroke="#7d5530" stroke-width="1.6" />
+      <ellipse cx="15" cy="26.8" rx="1" ry="1.5" fill="#c9a06d" stroke="none" />
+      <rect x="13" y="16" width="21.4" height="6.4" rx="3.2" fill="#b98a5c" stroke="#8f6238" stroke-width="1.6" />
+      <ellipse cx="16.4" cy="19.2" rx="2.2" ry="3.2" fill="#e5c79a" stroke="#8f6238" stroke-width="1.6" />
+      <ellipse cx="16.4" cy="19.2" rx="0.9" ry="1.4" fill="#c9a06d" stroke="none" />
+    </>
+  )
+}
+
 /** 伐木营地：三根断口朝外的圆木码成一摞 */
 export function LumberMark(props: IconProps) {
   return (
     <Mark size={props.size}>
       <Badge tint="#e5d2a9">
         <GroundShadow cx={24} cy={38.4} rx={15} />
-        <rect x="10" y="31" width="27" height="7.4" rx="3.7" fill="#b98a5c" stroke="#8f6238" stroke-width="1.6" />
-        <ellipse cx="13.6" cy="34.7" rx="2.6" ry="3.7" fill="#e5c79a" stroke="#8f6238" stroke-width="1.6" />
-        <ellipse cx="13.6" cy="34.7" rx="1.1" ry="1.7" fill="#c9a06d" stroke="none" />
-        <rect x="11.4" y="23.4" width="24.4" height="6.8" rx="3.4" fill="#a97c50" stroke="#7d5530" stroke-width="1.6" />
-        <ellipse cx="15" cy="26.8" rx="2.4" ry="3.4" fill="#e5c79a" stroke="#7d5530" stroke-width="1.6" />
-        <ellipse cx="15" cy="26.8" rx="1" ry="1.5" fill="#c9a06d" stroke="none" />
-        <rect x="13" y="16" width="21.4" height="6.4" rx="3.2" fill="#b98a5c" stroke="#8f6238" stroke-width="1.6" />
-        <ellipse cx="16.4" cy="19.2" rx="2.2" ry="3.2" fill="#e5c79a" stroke="#8f6238" stroke-width="1.6" />
-        <ellipse cx="16.4" cy="19.2" rx="0.9" ry="1.4" fill="#c9a06d" stroke="none" />
+        <LogStack />
       </Badge>
     </Mark>
   )
@@ -294,15 +303,136 @@ export function ResidenceMark(props: IconProps) {
  * 每座建筑一张小图：建造卡、建造菜单与素材页都从这里取；键序就是素材页 Icons · Buildings 的排列。
  * 还没有小图的（大营 / 植树伐木场 / 商队出现点）不在这张表里。
  */
+/** 一株补种的小树苗：细干 + 两片叶（林场用） */
+function Sprout() {
+  return (
+    <g>
+      <path d="M39 42V27" stroke="#8c6239" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M38.8 32.4c-3.8.2-5.9-1.9-5.7-5.2 3.6-.2 5.9 1.7 5.7 5.2z" fill="#94b068" stroke="#5f7a42" stroke-width="1.4" stroke-linejoin="round" />
+      <path d="M39.2 28.6c-.2-3.2 1.8-5.3 5.1-5.2.2 3.2-1.8 5.3-5.1 5.2z" fill="#a9c47f" stroke="#5f7a42" stroke-width="1.4" stroke-linejoin="round" />
+    </g>
+  )
+}
+
+/** 篝火：石圈 + 两层火苗（大帐用） */
+function Bonfire() {
+  return (
+    <g>
+      <ellipse cx="12.5" cy="41.2" rx="8" ry="2.8" fill="#54403a" opacity="0.14" />
+      <circle cx="5.6" cy="40" r="2.3" fill="#b0a594" stroke="#8a7f70" stroke-width="1.3" />
+      <circle cx="12" cy="42.4" r="2.3" fill="#b0a594" stroke="#8a7f70" stroke-width="1.3" />
+      <circle cx="19" cy="40" r="2.3" fill="#b0a594" stroke="#8a7f70" stroke-width="1.3" />
+      <path d="M12.6 39.4c-3.4-1.3-4.8-4.2-3.3-7.5 2 1.2 3.1 2.9 3.4 4.4.8-.7 1.3-1.5 1.6-2.5 1.6 2.2 1.4 4.7-.7 6.2-.7.5-1.5.1-1-.6z" fill="#ff7a33" stroke="#d14e2a" stroke-width="1.3" stroke-linejoin="round" />
+      <path d="M12.4 37.2c-1.3-.5-1.8-1.7-1.3-2.9.7.5 1.1 1.1 1.2 1.7.4-.3.7-.7.8-1.2.7 1 .6 2.1-.3 2.9-.3.2-.6 0-.4-.5z" fill="#ffd06b" stroke="none" />
+    </g>
+  )
+}
+
+/** 大营地：主帐旁多了一顶小帐，院子宽了一圈 */
+export function GrandCampMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#d5e4bb">
+        <GroundShadow cx={24} cy={41} rx={17} />
+        <Tent x={12} baseY={41} scale={0.52} />
+        <Tent x={29} baseY={41} scale={0.85} />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 大帐：最大的一顶帐，门前一簇大篝火 */
+export function GreatCampMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#cddfb2">
+        <GroundShadow cx={27} cy={41} rx={17} />
+        <Tent x={28} baseY={41} scale={1} />
+        <Bonfire />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 林场：一摞圆木旁立着一株补种的小树苗 */
+export function TimberCampMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e2d0a4">
+        <GroundShadow cx={22} cy={38.4} rx={15} />
+        <g transform="translate(-2 4) scale(0.88)">
+          <LogStack />
+        </g>
+        <Sprout />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 商队驿站：一杆琥珀黄旗 + 脚下的标石堆 */
+export function CaravanPostMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#ece2c4">
+        <GroundShadow cx={24} cy={40.6} rx={13} />
+        <rect x="22.4" y="9" width="3" height="32" rx="1.5" fill="#8c6239" stroke="#6c4c28" stroke-width="1.4" />
+        <path d="M25 11.5 39 16l-5 4 5 4-14 4.5z" fill="#e0a63c" stroke="#b3801f" stroke-width="1.5" stroke-linejoin="round" />
+        <circle cx="15" cy="39" r="3.1" fill="#b0a594" stroke="#8a7f70" stroke-width="1.4" />
+        <circle cx="20.6" cy="42" r="2.3" fill="#c1b7a6" stroke="#8a7f70" stroke-width="1.4" />
+        <circle cx="11.8" cy="43" r="2" fill="#c1b7a6" stroke="#8a7f70" stroke-width="1.4" />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 节庆中心：两层礼盒压着金缓带，顶上一个蝴蝶结 */
+export function FestivalCenterMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#f0d9c0">
+        <GroundShadow cx={24} cy={41} rx={15} />
+        <rect x="9" y="27" width="30" height="15" rx="2.2" fill="#c0654c" stroke="#8f4430" stroke-width="1.6" />
+        <rect x="14" y="13" width="20" height="14" rx="2.2" fill="#f5e8cf" stroke="#c3a676" stroke-width="1.6" />
+        <rect x="21.4" y="27" width="5.2" height="15" fill="#e0a63c" stroke="#b3801f" stroke-width="1.3" />
+        <rect x="21.4" y="13" width="5.2" height="14" fill="#e0a63c" stroke="#b3801f" stroke-width="1.3" />
+        <path d="M24 12.4c-2.2-3-5.4-3.2-5.4-1.1s2.8 2.8 5.4 1.1z" fill="#e0a63c" stroke="#b3801f" stroke-width="1.3" stroke-linejoin="round" />
+        <path d="M24 12.4c2.2-3 5.4-3.2 5.4-1.1s-2.8 2.8-5.4 1.1z" fill="#e0a63c" stroke="#b3801f" stroke-width="1.3" stroke-linejoin="round" />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 采土场：几块黏土坷垃 + 一把斜插的铲 */
+export function ClayPitMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e2c8ad">
+        <GroundShadow cx={23} cy={41} rx={15} />
+        <circle cx="14" cy="36" r="7.4" fill="#c98b5e" stroke="#96603a" stroke-width="1.6" />
+        <circle cx="25.5" cy="38" r="8.4" fill="#b9784f" stroke="#8a5537" stroke-width="1.6" />
+        <circle cx="19.5" cy="28" r="6.6" fill="#d49a69" stroke="#96603a" stroke-width="1.6" />
+        <path d="M31 13 37.5 29" stroke="#a97c50" stroke-width="3.2" stroke-linecap="round" />
+        <rect x="33.6" y="27" width="8.4" height="10.4" rx="1.6" fill="#8a7f70" stroke="#5d564c" stroke-width="1.5" transform="rotate(18 37.8 32.2)" />
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
+  'grand-camp': GrandCampMark,
+  'great-camp': GreatCampMark,
   'lumber-camp': LumberMark,
+  'timber-camp': TimberCampMark,
   sawmill: SawmillMark,
   warehouse: WarehouseMark,
   market: MarketMark,
+  'caravan-post': CaravanPostMark,
+  'festival-center': FestivalCenterMark,
   quarry: QuarryMark,
+  'clay-pit': ClayPitMark,
   fishery: FisheryMark,
   smokehouse: SmokehouseMark,
   plantation: PlantationMark,
   residence: ResidenceMark,
-} satisfies Partial<Record<BuildingId, Component<IconProps>>>
+} satisfies Record<BuildingId, Component<IconProps>>
