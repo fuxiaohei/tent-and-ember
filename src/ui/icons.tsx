@@ -518,6 +518,16 @@ export function IconWish(props: IconProps) {
   )
 }
 
+/** 镇志：一本翻开的册子（工具 / 状态线性图标） */
+export function IconChronicle(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M12 6.5C10.5 5 8.3 4.5 4.8 4.8v12.4c3.3-.3 5.5.2 7 1.7 1.5-1.5 3.7-2 7-1.7V4.8c-3.5-.3-5.7.2-7 1.7z" />
+      <path d="M12 6.5v12.4" />
+    </IconBase>
+  )
+}
+
 /** 地基：一根高桩、一根矮桩，中间拉着一条放线 */
 export function IconStake(props: IconProps) {
   return (

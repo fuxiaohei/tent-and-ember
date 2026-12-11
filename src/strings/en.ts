@@ -408,8 +408,17 @@ export const en = {
       1: 'Fill the experience bar to upgrade the camp',
       2: 'Fill the experience bar to found the town',
     } satisfies Record<1 | 2, string>,
-    /** 建镇之后目标条改显示镇志 */
+    /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
     founded: 'Chronicle',
+    /** AGE III goal bar after founding: a title and placeholder tasks (text only, no tracking); the Chronicle's AGE III / IV columns list them too */
+    age3: {
+      title: 'AGE III',
+      tasks: ['Build the clay pit', 'Research the land tech'],
+    },
+    age4: {
+      title: 'AGE IV',
+      tasks: ['Build the town hall', 'Research the machinery tech'],
+    },
     /** 十八条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
     name: {
       'lumber-camp': 'Build a lumber camp',
@@ -808,6 +817,7 @@ export const en = {
       'caravan-post': 'Caravan post',
       'festival-center': 'Festival center',
       quarry: 'Quarry',
+      'stone-pit': 'Stone pit',
       'clay-pit': 'Clay pit',
       'iron-mine': 'Mine',
       fishery: 'Fishery',

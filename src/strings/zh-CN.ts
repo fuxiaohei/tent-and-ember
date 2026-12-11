@@ -300,8 +300,17 @@ export const zhCN = {
       1: '经验攒满就能升级营地',
       2: '经验攒满就能建镇',
     },
-    /** 建镇之后目标条改显示镇志 */
+    /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
     founded: '镇志',
+    /** 建镇之后目标条：AGE III 标题 + 占位任务（纯文本，暂无判定）；镇志的 AGE III / IV 两栏也列它们 */
+    age3: {
+      title: 'AGE III',
+      tasks: ['建造采土场', '研究拓土科技'],
+    },
+    age4: {
+      title: 'AGE IV',
+      tasks: ['建造镇公所', '研究机械科技'],
+    },
     /** 十八条目标名 */
     name: {
       'lumber-camp': '建一座伐木场',
@@ -610,6 +619,7 @@ export const zhCN = {
       'caravan-post': '商队驿站',
       'festival-center': '节庆中心',
       quarry: '采石场',
+      'stone-pit': '采石坑',
       'clay-pit': '采土场',
       'iron-mine': '采矿场',
       fishery: '渔场',

@@ -1,13 +1,14 @@
 /**
  * 目标条：时间栏与资源栏之间的一条按钮，始终写着下一个目标。
- * 整条是一颗按钮，点开正下方的镇志面板（与底部面板互斥，Esc 收起）。
+ * 整条是一颗按钮，点开正下方的镇志面板（与底部面板互斥，Esc 收起）；
+ * 建镇后主行是 AGE III 标题 + 两条占位任务，末尾多一颗镇志图标开总结弹框。
  */
 import { Show } from 'solid-js'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { ChronicleView, GoalView, PetitionView } from '@src/game/driver'
 import { strings } from '@src/strings'
 import { signedDelta } from '@src/strings/format'
-import { IconWish } from '@src/ui/icons'
+import { IconChronicle, IconWish } from '@src/ui/icons'
 import { ChroniclePanel } from '@src/pages/home/ChroniclePanel'
 import { wishText } from '@src/pages/home/petitionText'
 
@@ -20,14 +21,20 @@ interface GoalBarProps {
   readonly petition: PetitionView | null
   readonly open: boolean
   readonly onOpen: (open: boolean) => void
+  /** 镇志图标：点开建镇总结弹框 */
+  readonly onOpenReport: () => void
 }
 
 export function GoalBar(props: GoalBarProps) {
+  /** 主行标题：建镇后换成 AGE III 标题 */
+  const label = (): string =>
+    props.goal.kind === 'founded' ? strings.goals.age3.title : strings.goals.label
+
   /** 一句目标文字 */
   const text = (): string => {
     const goal = props.goal
     if (goal.kind === 'camp') return strings.goals.camp
-    if (goal.kind === 'founded') return strings.goals.founded
+    if (goal.kind === 'founded') return strings.goals.age3.tasks.join(' · ')
     if (goal.kind === 'milestone') return strings.goals.name[goal.id]
     return props.age >= 2 ? strings.goals.age[2] : strings.goals.age[1]
   }
@@ -71,32 +78,45 @@ export function GoalBar(props: GoalBarProps) {
 
   return (
     <div class="home_goal">
-      <button
-        type="button"
-        class="home_goal-btn"
-        aria-expanded={props.open}
-        aria-label={`${strings.goals.aria(text(), progressText(), xpOf())}${
-          wishLine() === null ? '' : ` · ${wishLine()}`
-        }`}
-        onClick={() => props.onOpen(!props.open)}
-      >
-        <span class="home_goal-row">
-          <span class="home_goal-label">{strings.goals.label}</span>
-          <span class="home_goal-text">{text()}</span>
-          <Show when={progressText() !== null}>
-            <span class="home_goal-progress">{progressText()}</span>
-          </Show>
-          <Show when={xpText() !== null}>
-            <span class="home_goal-xp">{xpText()}</span>
-          </Show>
-        </span>
-        <Show when={activeWish() !== null}>
-          <span class="home_goal-petition">
-            <IconWish size={15} />
-            <span>{wishLine()}</span>
+      <div class="home_goal-pill">
+        <button
+          type="button"
+          class="home_goal-btn"
+          aria-expanded={props.open}
+          aria-label={`${strings.goals.aria(text(), progressText(), xpOf())}${
+            wishLine() === null ? '' : ` · ${wishLine()}`
+          }`}
+          onClick={() => props.onOpen(!props.open)}
+        >
+          <span class="home_goal-row">
+            <span class="home_goal-label">{label()}</span>
+            <span class="home_goal-text">{text()}</span>
+            <Show when={progressText() !== null}>
+              <span class="home_goal-progress">{progressText()}</span>
+            </Show>
+            <Show when={xpText() !== null}>
+              <span class="home_goal-xp">{xpText()}</span>
+            </Show>
           </span>
+          <Show when={activeWish() !== null}>
+            <span class="home_goal-petition">
+              <IconWish size={15} />
+              <span>{wishLine()}</span>
+            </span>
+          </Show>
+        </button>
+        <Show when={props.goal.kind === 'founded'}>
+          <button
+            type="button"
+            class="home_goal-report"
+            aria-label={strings.goals.founded}
+            title={strings.goals.founded}
+            onClick={() => props.onOpenReport()}
+          >
+            <IconChronicle size={16} />
+          </button>
         </Show>
-      </button>
+      </div>
       <Show when={props.open}>
         <div class="home_goal-popups">
           <ChroniclePanel entries={props.chronicle.entries} events={props.chronicle.events} />

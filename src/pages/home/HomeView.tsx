@@ -116,7 +116,7 @@ export function HomeView(props: HomeViewProps) {
   const [loadOpen, setLoadOpen] = createSignal(false)
   /** 重新开始弹窗：开着游戏暂停，关掉回到原倍率 */
   const [restartOpen, setRestartOpen] = createSignal(false)
-  /** 建镇总结弹框：升级那一拍弹一次，目标条的「镇志」可再开 */
+  /** 建镇总结弹框：升级那一拍弹一次，目标条末尾的镇志图标可再开 */
   const [reportOpen, setReportOpen] = createSignal(false)
   const [report, setReport] = createSignal<FoundedView | null>(null)
   /** 建镇纪念图：建镇那一拍抽定；读档后首次开镇志补抽，之后再开沿用 */
@@ -595,11 +595,8 @@ export function HomeView(props: HomeViewProps) {
             chronicle={chronicle()}
             petition={petition()}
             open={openDock() === 'chronicle'}
+            onOpenReport={openReport}
             onOpen={(open) => {
-              if (open && goal().kind === 'founded') {
-                openReport()
-                return
-              }
               if (open) cancelPlacing()
               setOpenDock(open ? 'chronicle' : null)
             }}

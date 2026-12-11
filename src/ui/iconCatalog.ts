@@ -34,6 +34,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'Camera',
     'Check',
     'Chevron',
+    'Chronicle',
     'Clock',
     'Cloud',
     'Drawcall',

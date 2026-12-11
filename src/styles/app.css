@@ -218,12 +218,9 @@ button {
   z-index: calc(var(--z-dock) + 1);
 }
 
-.home_goal-btn {
+.home_goal-pill {
   display: flex;
-  flex-direction: column;
   align-items: stretch;
-  /* 单行（没有愿望行）时内容垂直居中：min-height 多出的空间不垫在底部 */
-  justify-content: center;
   gap: 8px;
   min-height: 40px;
   padding: 8px 14px;
@@ -231,18 +228,54 @@ button {
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(6px);
-  font: inherit;
-  cursor: pointer;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
 }
 
-.home_goal-btn:hover {
+.home_goal-pill:hover {
   background: #ffffff;
 }
 
+.home_goal-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  /* 单行（没有愿望行）时内容垂直居中：min-height 多出的空间不垫在底部 */
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .home_goal-btn:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+/* 镇志图标：主行文字后面一颗小按钮，建镇后才有 */
+.home_goal-report {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  padding: 2px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #71717a;
+  cursor: pointer;
+}
+
+.home_goal-report:hover {
+  color: #3f3f46;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.home_goal-report:focus-visible {
   outline: 2px solid #a1a1aa;
   outline-offset: 1px;
 }
