@@ -66,6 +66,7 @@ export type BuildingId =
   | 'caravan-post'
   | 'festival-center'
   | 'quarry'
+  | 'clay-pit'
   | 'fishery'
   | 'smokehouse'
   | 'plantation'
@@ -255,6 +256,7 @@ const BUILDING_SHEET = {
   // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
   'festival-center': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },
+  'clay-pit': { terrain: 'meadow' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },

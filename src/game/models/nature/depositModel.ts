@@ -13,7 +13,8 @@ import { ROCK_SHADOW_OPACITY, pushTintedRock } from '@src/game/models/nature/roc
 export const DEPOSIT_SHADOW_COLOR = '#5b4a3d'
 export const DEPOSIT_SHADOW_OPACITY = ROCK_SHADOW_OPACITY
 
-const CLAY_COLORS: readonly Color[] = ['#b9784f', '#c98b5e', '#d49a69', '#dfad7f'].map(
+/** 黏土的四档土色：矿点的土丘与建筑里的土垃 / 泥板都从这里取 */
+export const CLAY_COLORS: readonly Color[] = ['#b9784f', '#c98b5e', '#d49a69', '#dfad7f'].map(
   (hex) => new Color(hex),
 )
 const COPPER_METAL_COLORS: readonly Color[] = ['#9f5635', '#b6673f', '#c57a4d', '#8f4c2f'].map(
@@ -27,7 +28,8 @@ const BLACK_STONE_COLORS: readonly Color[] = ['#30353b', '#3d434b'].map(
 )
 const CLAY_TOP = new Color('#e8bd8d')
 const CLAY_GROUND = new Color('#b9835d')
-const CLAY_WET = new Color('#936345')
+/** 湿泥的深色：矿点内圈与采土场的湿泥地都用它 */
+export const CLAY_WET = new Color('#936345')
 const CLAY_CRACK = new Color('#70503b')
 /** 铲面 / 手里的土坷垃：土丘体色与湿泥深色一对，跟矿点同源 */
 export const CLAY_LUMP_COLORS: readonly [Color, Color] = [CLAY_COLORS[0]!, CLAY_WET]

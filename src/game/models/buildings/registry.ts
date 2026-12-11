@@ -28,6 +28,8 @@ import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteMo
 import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPostModel'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
+import { buildClayPitGeometry } from '@src/game/models/buildings/clayPitModel'
+import { buildClayPitSiteGeometry } from '@src/game/models/buildings/clayPitSiteModel'
 import { buildSawmillGeometry } from '@src/game/models/buildings/sawmillModel'
 import { buildSawmillSiteGeometry } from '@src/game/models/buildings/sawmillSiteModel'
 import { buildPlantationGeometry } from '@src/game/models/buildings/plantationModel'
@@ -96,6 +98,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   quarry: {
     finished: buildQuarryGeometry,
     construction: buildQuarrySiteGeometry,
+  },
+  'clay-pit': {
+    finished: buildClayPitGeometry,
+    construction: buildClayPitSiteGeometry,
   },
   sawmill: {
     finished: buildSawmillGeometry,
