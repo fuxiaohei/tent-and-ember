@@ -18,8 +18,8 @@ const (
 	coverageColor  = "#7d8c76"
 	coverageBandPx = 2
 	coverageDashPx = 6
-	coverageGapPx  = 4
-	coverageY      = 0.018
+	coverageGapPx  = 5
+	coverageY      = 0.02
 )
 
 // bandWorld 屏幕像素 → 世界单位；缩放变了就重算，描边在屏幕上永远这么粗。

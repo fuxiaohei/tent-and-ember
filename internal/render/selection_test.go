@@ -108,3 +108,27 @@ func TestVillagerPick(t *testing.T) {
 		t.Error("选中可见人该出人圈")
 	}
 }
+
+// TestViewYawAndHoverSync 旋转即时同步砍树视角方位、指针离开清悬停（TS scenePointer
+// onPointerMove 的 applyViewYaw / onPointerLeave 的 clearHover）——两者都无截图可照，钉行为。
+func TestViewYawAndHoverSync(t *testing.T) {
+	scene := newSelectionScene(t)
+
+	// 旋转后同步：viewYaw 立即等于相机方位角（暂停中旋转也要跟，不等 Advance）
+	scene.rig.rotate(30, 10)
+	scene.ApplyViewYaw()
+	if scene.viewYaw != scene.rig.azimuth {
+		t.Fatalf("viewYaw = %v，期望跟方位角 %v", scene.viewYaw, scene.rig.azimuth)
+	}
+
+	// 悬停：放上 → 清掉（指针离开画布）
+	coord := sim.TileCoord{Col: 3, Row: 3}
+	scene.SetHover(&coord)
+	if scene.hover == nil || *scene.hover != coord {
+		t.Fatalf("悬停没记上：%v", scene.hover)
+	}
+	scene.SetHover(nil)
+	if scene.hover != nil {
+		t.Fatalf("离开后悬停还在：%v", *scene.hover)
+	}
+}

@@ -322,8 +322,11 @@ func (h *Host) onMouseMove(ev core.MouseEvent) {
 		return
 	}
 	if !h.dragging {
-		// 不拖拽就当悬停（P4.7）：放置模式的虚影 / 覆盖圈跟指针走
-		h.scene.HoverAt(float64(ev.Position.X), float64(ev.Position.Y))
+		// 不拖拽就当悬停（P4.7）：放置模式的虚影 / 覆盖圈跟指针走。
+		// 只在放置模式更新（TS scenePointer 的 isPlacing 门控）——平时每动一下都重铺描边没有意义。
+		if h.scene.buildMode != nil {
+			h.scene.HoverAt(float64(ev.Position.X), float64(ev.Position.Y))
+		}
 		return
 	}
 	x, y := float64(ev.Position.X), float64(ev.Position.Y)
@@ -339,7 +342,7 @@ func (h *Host) onMouseMove(ev core.MouseEvent) {
 	h.lastX, h.lastY = x, y
 	if h.scene.mode == "rotate" {
 		h.scene.rig.rotate(dx, dy)
-		// P4.5：居民层的 viewYaw 跟着方位角（TS applyVillagerViewYaw）
+		h.scene.ApplyViewYaw() // 居民层的 viewYaw 跟着方位角（TS applyViewYaw，暂停时也跟）
 	} else {
 		h.scene.rig.pan(dx, dy)
 	}
@@ -362,9 +365,13 @@ func (h *Host) onMouseUp(ev core.MouseButtonEvent) {
 	}
 }
 
-// onMouseLeave 放弃拖拽（有意偏差：TS pointer capture 会把拖拽拖出画布继续）。
+// onMouseLeave 放弃拖拽（有意偏差：TS pointer capture 会把拖拽拖出画布继续）
+// 并清掉悬停：放置模式的虚影 / 覆盖圈不留在画布外（TS scenePointer onPointerLeave → clearHover）。
 func (h *Host) onMouseLeave(core.MouseEvent) {
 	h.dragging = false
+	if h.scene != nil {
+		h.scene.SetHover(nil)
+	}
 }
 
 func (h *Host) onWheel(ev core.WheelEvent) {

@@ -32,6 +32,31 @@ func TestCoverageOutlineShape(t *testing.T) {
 	}
 }
 
+// TestCoverageStyleConstants 范围虚线的样式常量必须与 TS scenePlacement.ts 同值
+// （P4.7 移植时 gap/Y 抄错，截图与形状测试都照不到——钉住防再漂）。
+func TestCoverageStyleConstants(t *testing.T) {
+	cases := []struct {
+		name string
+		got  float64
+		want float64
+	}{
+		{"COVERAGE_BAND_PX", coverageBandPx, 2},
+		{"COVERAGE_DASH_PX", coverageDashPx, 6},
+		{"COVERAGE_GAP_PX", coverageGapPx, 5},
+		{"COVERAGE_Y", coverageY, 0.02},
+		{"SELECTED_BAND_PX", selectedBandPx, 3},
+		{"SELECTED_Y", selectedY, 0.022},
+	}
+	for _, one := range cases {
+		if one.got != one.want {
+			t.Errorf("%s = %v，TS 为 %v", one.name, one.got, one.want)
+		}
+	}
+	if coverageColor != "#7d8c76" || selectedColor != "#94a3b8" {
+		t.Errorf("描边颜色漂了：coverage=%s selected=%s", coverageColor, selectedColor)
+	}
+}
+
 // it«选中环带 6 边 × 2 三角，外内圈共 36 顶点»
 func TestHexRingShape(t *testing.T) {
 	positions := hexRingPositions(0.05, 0.022)

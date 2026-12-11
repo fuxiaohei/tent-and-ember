@@ -690,6 +690,15 @@ func (s *Scene) rebuildProps() {
 	s.natureDirty, s.sitesDirty, s.roadsDirty, s.villagersDirty = false, false, false, false
 }
 
+// ApplyViewYaw 把相机方位角同步给村民层（TS applyViewYaw / villagers.setViewYaw）：
+// 砍树时站树的哪一侧跟着镜头转。旋转输入即时调（暂停时也跟），逐帧推进再兜一次。
+func (s *Scene) ApplyViewYaw() {
+	if s.disposed {
+		return
+	}
+	s.viewYaw = s.rig.azimuth
+}
+
 // smokeRun 是一串烟的运行态（TS MountedSmoke + stepSmoke）：浓淡每帧爬一档
 // （播放朝 1、停止朝 0，现实秒 2/s，暂停时也淡得完）。
 type smokeRun struct {
@@ -1210,7 +1219,7 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	}
 	// 村民走动（P4.5-3）：状态机按场景秒推进（跟倍率、暂停不走，TS 同款一根时间轴）
 	if scaledSeconds > 0 {
-		s.viewYaw = s.rig.azimuth // 砍树站树的哪一侧跟着镜头转（TS setViewYaw）
+		s.ApplyViewYaw() // 砍树站树的哪一侧跟着镜头转（TS setViewYaw）
 		s.stepWalkers(scaledSeconds)
 		s.walkerClock += scaledSeconds
 		if s.caravanRun != nil {
