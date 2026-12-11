@@ -1,0 +1,13 @@
+{
+  "name": "bake-icons",
+  "private": true,
+  "type": "module",
+  "description": "P5.1 图标烘焙：TS src/ui/icons.tsx + buildMarks.tsx → internal/ui/icons/svgdata_gen.go（tools/bake-icons/README.md）",
+  "scripts": {
+    "bake": "node bake.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0",
+    "playwright-core": "^1.65.2"
+  }
+}

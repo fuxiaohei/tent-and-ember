@@ -13,6 +13,7 @@ import (
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/render"
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/tokens"
 
 	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
@@ -27,17 +28,10 @@ type Config struct {
 
 // firstFrameBackground 与 nsgo.yaml 的 launch_screen 一致（同 TS --page-bg #eaeaea），
 // 冷启动首帧不闪色；场景清屏透明，页面底色就从这里透出来。
-const firstFrameBackground = 0xeaeaea
+const firstFrameBackground = tokens.PageBg
 
 // defaultSeed 是开发期的固定地图种子：可复现截图与对拍；P5 起由启动页 / 种子输入给。
 const defaultSeed uint32 = 42
-
-// baloo 是 Baloo 2 文本样式（缺中文字符时回退系统 CJK 字体）。
-// 行高 1 + 自适应高度文本盒：避开 P0.5 发现的混排行高陷阱（见 AGENTS.md UI 经验 1）。
-// P5 的 HUD / 弹窗文本用它。
-func baloo(size core.Points, weight core.FontWeight, color core.Color) core.Style {
-	return core.Style{FontFamily: "Baloo 2", FontSize: size, FontWeight: weight, Color: color, LineHeightMultiple: 1}
-}
 
 // Root 返回应用根节点：场景视口（P4）+ gamedebug 调试层。
 //
