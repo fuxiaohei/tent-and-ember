@@ -119,7 +119,7 @@ type Scene struct {
 	pop                  *popRun                   // 4.8 完工弹一下（0.25s 单画缩放后并进合批）
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
-	statCPUNano          int64 // procCPUNano 累计 CPU 时间（算进程 CPU 百分比用；Windows 无来源恒 0）
+	statCPUNano          int64 // procCPUNano 累计 CPU 时间（算进程 CPU 百分比用）
 	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
 	showcase *showcaseData
 
@@ -313,7 +313,7 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		}
 		// 每秒一行帧统计（fps / CPU / draw call / 三角形）：CPU 高时看这里定性。
 		// CPU% = 进程自身累计（用户+系统）CPU 时间差 ÷ 墙钟；多线程可超 100%。
-		// Windows 无 getrusage，跳过该计算、cpu 栏打 n/a（cputime_other.go）。
+		// 个别无 CPU 时间来源的平台（js/plan9 等，cputime_other.go）跳过，cpu 栏打 n/a。
 		s.statFrames++
 		if now := time.Now(); now.Sub(s.statSince) >= time.Second {
 			draws, tris := 0, uint64(0)
