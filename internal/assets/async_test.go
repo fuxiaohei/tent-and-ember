@@ -97,8 +97,8 @@ func TestLoadModelsAsset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("四份清单应装载成功: %v", err)
 	}
-	if got := len(m.Files()); got != 99 {
-		t.Errorf("文件记录 = %d，期望 99", got)
+	if got := len(m.Files()); got != 104 {
+		t.Errorf("文件记录 = %d，期望 104（v0.4.0 +5 条：great-camp 三阶段 / festival-center 两态）", got)
 	}
 }
 

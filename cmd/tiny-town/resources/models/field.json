@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "c77e189",
+  "tsRev": "ff0bfb4",
   "fields": {
     "berry-field": {
       "crop": "berry",

@@ -141,10 +141,21 @@ func TestModelsCorpus(t *testing.T) {
 		t.FailNow()
 	}
 	// 语料基线（有意变动资产时同步更新，防止悄悄缩水）：
-	// 99 条记录 = 90 个 GLB 文件（building.foundation.glb 等被多条记录共享）。
-	if len(files) != 99 || totalNodes != 205 || totalTris != 121683 {
-		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 99/205/121683）",
+	// 104 条记录 = 94 个 GLB 文件（building.foundation.glb 等被多条记录共享）。
+	// v0.4.0 换代：+great-camp（三阶段）/ festival-center（建成态）——P4B.4 漏烘后补。
+	if len(files) != 104 || totalNodes != 230 || totalTris != 151094 {
+		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 104/230/151094）",
 			len(files), totalNodes, totalTris)
+	}
+	// v0.4.0 新建筑必须在清单里：建镇 / 节庆中心的模型缺一份，P5.9 一渲染就整层失败。
+	for _, want := range []string{"great-camp", "festival-center"} {
+		if _, ok := m.Buildings.Buildings[want]; !ok {
+			t.Errorf("建筑清单缺 %s（v0.4.0 新增，重烘 tools/export-gltf/export.mjs）", want)
+		}
+	}
+	// 大帐三格：建镇的场地形状变了会连带渲染摆位错，钉住。
+	if got := len(m.Buildings.Buildings["great-camp"].Tiles); got != 3 {
+		t.Errorf("great-camp 占格 = %d，期望 3", got)
 	}
 	t.Logf("全语料通过：%d 份 GLB / %d 节点 / %d 三角面，逐项对账一致",
 		len(files), totalNodes, totalTris)

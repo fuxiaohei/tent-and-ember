@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "c77e189",
+  "tsRev": "ff0bfb4",
   "buildings": {
     "base-camp": {
       "tiles": [
@@ -652,6 +652,428 @@
               "bendZ": 0.02,
               "swayPhase": 4.4,
               "swayAmp": 0.052,
+              "swayRate": 2.1
+            }
+          ]
+        }
+      }
+    },
+    "great-camp": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        },
+        {
+          "col": 0,
+          "row": 1
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.great-camp.foundation.glb",
+          "bytes": 655196,
+          "sha256": "58674e3def2fe4d509e7e8c0acefbd165402966e2d5c302fc5db6f066b84f67d",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "great-camp-site-body",
+              "vertices": 22890,
+              "triangles": 7630,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8399406671524048,
+                  -0.006781723350286484,
+                  -0.9615994095802307
+                ],
+                "max": [
+                  2.7955119609832764,
+                  1.3700000047683716,
+                  2.4294850826263428
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "great-camp-site-shadow",
+              "vertices": 1080,
+              "triangles": 360,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6579999923706055,
+                  0.006000000052154064,
+                  -0.8289999961853027
+                ],
+                "max": [
+                  2.4440507888793945,
+                  0.006000000052154064,
+                  2.447999954223633
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.great-camp.construction.glb",
+          "bytes": 655196,
+          "sha256": "1669fb62bbf5db864b49310cc65d85855347ba7163f01b586896abdbf40c19c4",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "great-camp-site-body",
+              "vertices": 22890,
+              "triangles": 7630,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8399406671524048,
+                  -0.006781723350286484,
+                  -0.9615994095802307
+                ],
+                "max": [
+                  2.7955119609832764,
+                  1.3700000047683716,
+                  2.4294850826263428
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "great-camp-site-shadow",
+              "vertices": 1080,
+              "triangles": 360,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6579999923706055,
+                  0.006000000052154064,
+                  -0.8289999961853027
+                ],
+                "max": [
+                  2.4440507888793945,
+                  0.006000000052154064,
+                  2.447999954223633
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.great-camp.finished.glb",
+          "bytes": 650984,
+          "sha256": "8b040ea44de212408e4db7380df5fdd73fa088e84b9cc763004045888f45770a",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "great-camp-body",
+              "vertices": 21570,
+              "triangles": 7190,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8399406671524048,
+                  -0.006781723350286484,
+                  -0.9615994095802307
+                ],
+                "max": [
+                  2.574049234390259,
+                  1.4049999713897705,
+                  2.4657788276672363
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "great-camp-shadow",
+              "vertices": 1080,
+              "triangles": 360,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6579999923706055,
+                  0.006000000052154064,
+                  -0.8289999961853027
+                ],
+                "max": [
+                  2.4440507888793945,
+                  0.006000000052154064,
+                  2.447999954223633
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "great-camp-door-glow",
+              "vertices": 408,
+              "triangles": 136,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.4442208409309387,
+                  0.012000000104308128,
+                  -0.023271966725587845
+                ],
+                "max": [
+                  1.878957986831665,
+                  0.41999998688697815,
+                  1.8889849185943604
+                ]
+              }
+            },
+            "flame": {
+              "node": "flame",
+              "name": "great-camp-flame",
+              "vertices": 420,
+              "triangles": 140,
+              "attributes": {
+                "POSITION": "VEC3",
+                "_FLAMEH": "SCALAR",
+                "_FLAMECORE": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.17940761148929596,
+                  0,
+                  -0.21090629696846008
+                ],
+                "max": [
+                  0.22176000475883484,
+                  0.6159999966621399,
+                  0.21090629696846008
+                ]
+              },
+              "at": {
+                "x": 1.7520508075688772,
+                "y": 0.07,
+                "z": 0.12
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "great-camp-glow",
+              "vertices": 252,
+              "triangles": 84,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  0.7520508170127869,
+                  0.012000000104308128,
+                  -0.8799999952316284
+                ],
+                "max": [
+                  2.7520508766174316,
+                  0.012000000104308128,
+                  1.1200000047683716
+                ]
+              }
+            }
+          },
+          "flags": [
+            {
+              "node": "flag-0",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.9264000058174133,
+                  0
+                ],
+                "max": [
+                  0.5199999809265137,
+                  1.2799999713897705,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.52,
+                "z": 0.44
+              },
+              "yaw": 0.78
+            },
+            {
+              "node": "flag-1",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.4575999975204468,
+                  0
+                ],
+                "max": [
+                  0.18000000715255737,
+                  0.5799999833106995,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.3,
+                "z": 0.28
+              },
+              "yaw": 1.05
+            },
+            {
+              "node": "flag-2",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.4575999975204468,
+                  0
+                ],
+                "max": [
+                  0.18000000715255737,
+                  0.5799999833106995,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": 0.22,
+                "z": 0.28
+              },
+              "yaw": -1.05
+            }
+          ],
+          "trees": [
+            {
+              "x": -0.56,
+              "z": -0.52,
+              "scale": 0.44,
+              "yaw": 0.8,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.03,
+              "bendZ": -0.02,
+              "swayPhase": 0.6,
+              "swayAmp": 0.045,
+              "swayRate": 2.4
+            },
+            {
+              "x": 0.46,
+              "z": -0.58,
+              "scale": 0.36,
+              "yaw": 2.4,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.02,
+              "bendZ": 0.04,
+              "swayPhase": 2.1,
+              "swayAmp": 0.038,
+              "swayRate": 2.8
+            },
+            {
+              "x": -0.62,
+              "z": 0.62,
+              "scale": 0.34,
+              "yaw": 4.1,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.04,
+              "bendZ": 0.02,
+              "swayPhase": 4.4,
+              "swayAmp": 0.052,
+              "swayRate": 2.1
+            },
+            {
+              "x": 2.4120508075688774,
+              "z": -0.64,
+              "scale": 0.38,
+              "yaw": 1.2,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.03,
+              "bendZ": -0.02,
+              "swayPhase": 1.4,
+              "swayAmp": 0.042,
+              "swayRate": 2.5
+            },
+            {
+              "x": 1.0120508075688772,
+              "z": -0.6,
+              "scale": 0.32,
+              "yaw": 3.3,
+              "tone": 0,
+              "variant": 0,
+              "bendX": -0.02,
+              "bendZ": 0.03,
+              "swayPhase": 3.8,
+              "swayAmp": 0.05,
+              "swayRate": 2.2
+            },
+            {
+              "x": 1.6060254037844386,
+              "z": 0.88,
+              "scale": 0.36,
+              "yaw": 2.2,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.02,
+              "bendZ": -0.03,
+              "swayPhase": 5.1,
+              "swayAmp": 0.046,
+              "swayRate": 2.6
+            },
+            {
+              "x": 0.08602540378443857,
+              "z": 1.16,
+              "scale": 0.3,
+              "yaw": 4.6,
+              "tone": 0,
+              "variant": 0,
+              "bendX": -0.03,
+              "bendZ": 0.02,
+              "swayPhase": 0.9,
+              "swayAmp": 0.054,
               "swayRate": 2.1
             }
           ]
@@ -1823,6 +2245,361 @@
                 "z": -0.04
               },
               "yaw": -0.85
+            }
+          ],
+          "trees": []
+        }
+      }
+    },
+    "festival-center": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.festival-center.finished.glb",
+          "bytes": 291564,
+          "sha256": "0d6fe39d4474630af1f184b90f363e7d43b7af6a565c035c1ec290607794a6ee",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "festival-center-body",
+              "vertices": 6417,
+              "triangles": 2139,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7720406651496887,
+                  -0.00800000037997961,
+                  -0.7256491184234619
+                ],
+                "max": [
+                  0.699999988079071,
+                  1.7050000429153442,
+                  0.7050475478172302
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "festival-center-shadow",
+              "vertices": 648,
+              "triangles": 216,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6890000104904175,
+                  0.006000000052154064,
+                  -0.6614000201225281
+                ],
+                "max": [
+                  0.6190000176429749,
+                  0.006000000052154064,
+                  0.6290000081062317
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "festival-center-lantern-glow",
+              "vertices": 2160,
+              "triangles": 720,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6764252781867981,
+                  0.7254825234413147,
+                  -0.7385910153388977
+                ],
+                "max": [
+                  0.6702492237091064,
+                  1.2523750066757202,
+                  0.4225507080554962
+                ]
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "festival-center-glow",
+              "vertices": 1260,
+              "triangles": 420,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  -0.8370000123977661,
+                  0.012000000104308128,
+                  -0.9200000166893005
+                ],
+                "max": [
+                  0.8370000123977661,
+                  0.012000000104308128,
+                  0.6100000143051147
+                ]
+              }
+            }
+          },
+          "flags": [
+            {
+              "node": "flag-0",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  1.3079999685287476,
+                  0
+                ],
+                "max": [
+                  0.4000000059604645,
+                  1.5800000429153442,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.26,
+                "z": -0.28
+              },
+              "yaw": -0.9
+            },
+            {
+              "node": "flag-1",
+              "name": "festival-streamer",
+              "vertices": 60,
+              "triangles": 20,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  1.3399373292922974,
+                  0
+                ],
+                "max": [
+                  0.8500000238418579,
+                  1.597499966621399,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.26,
+                "z": -0.28
+              },
+              "yaw": -1.25
+            },
+            {
+              "node": "flag-2",
+              "name": "festival-streamer",
+              "vertices": 60,
+              "triangles": 20,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  1.3399373292922974,
+                  0
+                ],
+                "max": [
+                  0.699999988079071,
+                  1.597499966621399,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.26,
+                "z": -0.28
+              },
+              "yaw": 0.7000000000000001
+            },
+            {
+              "node": "flag-3",
+              "name": "festival-streamer",
+              "vertices": 60,
+              "triangles": 20,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  1.3399373292922974,
+                  0
+                ],
+                "max": [
+                  0.7799999713897705,
+                  1.597499966621399,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.26,
+                "z": -0.28
+              },
+              "yaw": 2.5
+            },
+            {
+              "node": "flag-4",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.8167999982833862,
+                  0
+                ],
+                "max": [
+                  0.23999999463558197,
+                  0.9800000190734863,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": 0.537,
+                "z": 0.31
+              },
+              "yaw": -2.0180456875786152
+            },
+            {
+              "node": "flag-5",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.8167999982833862,
+                  0
+                ],
+                "max": [
+                  0.23999999463558197,
+                  0.9800000190734863,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.537,
+                "z": 0.31
+              },
+              "yaw": 0.07645303398882197
+            },
+            {
+              "node": "flag-6",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.8167999982833862,
+                  0
+                ],
+                "max": [
+                  0.23999999463558197,
+                  0.9800000190734863,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": 0,
+                "z": -0.62
+              },
+              "yaw": 2.1707963267948966
             }
           ],
           "trees": []
