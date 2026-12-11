@@ -116,6 +116,7 @@ export type VillagerId =
   | 'villagers-quarry'
   | 'villagers-fish'
   | 'villagers-harvest'
+  | 'villagers-clay'
   | 'villagers-build'
 
 /** 一张村民样张：一格里站一小群人，每人按自己的种子抽一套行头，一起做同一个动作 */
@@ -287,7 +288,7 @@ const VILLAGER_SEEDS = [1, 30, 79, 49, 4, 12] as const
 
 /**
  * 村民样张：一格里站六个人，每人的行头由自己的种子随机抽（体型 / 发型 / 衣裤 / 帽子 / 随身物件）。
- * 待机之后每个动作一张，地形跟着活儿走：伐木在草甸、采石在砾石边、钓鱼在湖面、建造在草地。
+ * 待机之后每个动作一张，地形跟着活儿走：伐木在草甸、采石在砾石边、钓鱼在湖面、摘果与挖黏土在草甸、建造在草地。
  */
 export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[] {
   return [
@@ -305,6 +306,7 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
     },
     { kind: 'villager', id: 'villagers-fish', terrain: 'gravel', action: 'fish', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-harvest', terrain: 'meadow', action: 'harvest', seeds: VILLAGER_SEEDS },
+    { kind: 'villager', id: 'villagers-clay', terrain: 'meadow', action: 'clay', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-build', terrain: 'grass', action: 'build', seeds: VILLAGER_SEEDS },
     // 商队殿后：人牵驮驴，休息 / 走动各一张，驻扎是过夜的那一格
     { kind: 'caravan', id: 'villagers-caravan-rest', terrain: 'grass', setup: 'rest' },

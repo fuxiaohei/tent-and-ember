@@ -824,6 +824,7 @@ export const en = {
       'villagers-quarry': 'Quarrying',
       'villagers-fish': 'Fishing',
       'villagers-harvest': 'Picking berries',
+      'villagers-clay': 'Digging clay',
       'villagers-build': 'Building',
       'villagers-caravan-rest': 'Caravan resting',
       'villagers-caravan-walk': 'Caravan walking',

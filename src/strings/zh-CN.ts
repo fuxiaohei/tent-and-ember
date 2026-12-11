@@ -621,6 +621,7 @@ export const zhCN = {
       'villagers-quarry': '采石',
       'villagers-fish': '钓鱼',
       'villagers-harvest': '摘果',
+      'villagers-clay': '挖黏土',
       'villagers-build': '建造',
       'villagers-caravan-rest': '商队歇脚',
       'villagers-caravan-walk': '商队赶路',

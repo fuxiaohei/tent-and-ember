@@ -29,6 +29,8 @@ const CLAY_TOP = new Color('#e8bd8d')
 const CLAY_GROUND = new Color('#b9835d')
 const CLAY_WET = new Color('#936345')
 const CLAY_CRACK = new Color('#70503b')
+/** 铲面 / 手里的土坷垃：土丘体色与湿泥深色一对，跟矿点同源 */
+export const CLAY_LUMP_COLORS: readonly [Color, Color] = [CLAY_COLORS[0]!, CLAY_WET]
 const IRON_TOP = new Color('#e0a374')
 const { tri } = makeShading(0.78, 0.32)
 const BASE_Y = 0.024

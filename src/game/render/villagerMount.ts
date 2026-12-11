@@ -285,8 +285,8 @@ export function mountVillager(
         return
       }
 
-      if (action === 'harvest') {
-        // 右手拎着莓篓垂在身前，左手探进叶丛里一摘一放；头跟着看、上身微微前探
+      if (action === 'harvest' || action === 'clay') {
+        // 右手拎着家伙垂在身前（摘果是莓篓、挖黏土是铲），左手探进叶丛 / 土丘里一摘一放；头跟着看、上身微微前探（两个动作同一条曲线）
         const pick = beat(seconds, 1.9)
         armR.rotation.x = -0.3
         armR.rotation.z = -0.12

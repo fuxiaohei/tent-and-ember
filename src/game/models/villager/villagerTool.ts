@@ -15,6 +15,7 @@ import {
 } from '@src/game/models/kit/primitives'
 import { quadSide } from '@src/game/models/kit/light'
 import { TAU, buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
+import { CLAY_LUMP_COLORS } from '@src/game/models/nature/depositModel'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 
 export function buildVillagerTool(action: VillagerAction): BufferGeometry | null {
@@ -80,6 +81,15 @@ export function buildVillagerTool(action: VillagerAction): BufferGeometry | null
       pushBeam(positions, colors, [0.036, top, z], [0, -0.078, z], 0.004, PALETTE.rope, 4)
       pushPebble(positions, colors, -0.013, z + 0.006, 0.013, 0.011, PALETTE.fruit, top + 0.002)
       pushPebble(positions, colors, 0.012, z - 0.004, 0.012, 0.01, PALETTE.fruitDark, top + 0.002)
+      break
+    }
+    case 'clay': {
+      // 铲：木柄 + 一把宽石铲，刃口一档浅色，铲面两块刚撬下来的湿土坷垃
+      pushBeam(positions, colors, [0, -0.06, 0.01], [0, -0.185, 0.026], 0.008, PALETTE.wood, 5)
+      pushSlab(positions, colors, [0, -0.222, 0.03], [0.07, 0.055, 0.012], 0, PALETTE.stoneDark)
+      pushSlab(positions, colors, [0, -0.247, 0.032], [0.072, 0.011, 0.013], 0, PALETTE.stoneCut)
+      pushPebble(positions, colors, -0.012, 0.04, 0.012, 0.012, CLAY_LUMP_COLORS[0], -0.238)
+      pushPebble(positions, colors, 0.013, 0.038, 0.01, 0.01, CLAY_LUMP_COLORS[1], -0.242)
       break
     }
     case 'build': {
