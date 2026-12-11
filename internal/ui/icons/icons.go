@@ -1,10 +1,11 @@
 // Package icons 是 P5.1 的图标集：TS src/ui/icons.tsx（24×24 线性图标）与
-// src/ui/buildMarks.tsx（48×48 建筑图）烘焙的 SVG 文档 + 语义映射
-// （资源 / 年景 / 天气 / 季节）+ 分桶（iconCatalog.ts，素材页 Icons 用）。
+// src/ui/buildMarks.tsx（48×48 建筑图）烘焙的 SVG 资产（svg/ 一图一文件，
+// go:embed 打包——assets/fonts 同款惯例）+ 语义映射（资源 / 年景 / 天气 / 季节）
+// + 分桶（catalog.json，素材页 Icons 用）。
 //
 // 烘焙：node tools/bake-icons/bake.mjs（TS@ff0bfb4 冻结拷贝）。图标是纯静态
 // JSX，烘焙只做逐属性同源的序列化（根 svg 去 width/height + 补 xmlns），
-// 产物在 svgdata_gen.go，参考仓升级时重烘。
+// 参考仓升级时重烘。产物是标准 .svg 文件：随处可开、可与 TS 侧直接 diff。
 //
 // 画法：线条图标描边是 currentColor，core.Icon 染成文本色（工具/状态图标
 // 颜色不写死，跟外层按钮走——TS 头注同款）；建筑图与资源图标自带颜色，
@@ -12,6 +13,10 @@
 package icons
 
 import (
+	"embed"
+	"encoding/json"
+	"io/fs"
+	"strings"
 	"sync"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -19,41 +24,69 @@ import (
 	"tiny-town-go/internal/sim"
 )
 
-// —— 文档注册表（svgdata_gen.go 是烘焙产物）——
+//go:embed svg
+var svgFS embed.FS
 
-var (
-	iconOnce sync.Once
-	iconSVGs map[string]*core.SVG
-	markOnce sync.Once
-	markSVGs map[string]*core.SVG
-)
-
-func allIcons() map[string]*core.SVG {
-	iconOnce.Do(func() {
-		iconSVGs = make(map[string]*core.SVG, len(iconDocs))
-		for name, doc := range iconDocs {
-			iconSVGs[name] = core.MustParseSVG([]byte(doc))
-		}
-	})
-	return iconSVGs
+// catalogEntry 是 catalog.json 的一条分桶（数组保序：TS ICON_GROUP_IDS 顺序）。
+type catalogEntry struct {
+	ID    string   `json:"id"`
+	Names []string `json:"names"`
 }
 
-func allMarks() map[string]*core.SVG {
-	markOnce.Do(func() {
-		markSVGs = make(map[string]*core.SVG, len(markDocs))
-		for name, doc := range markDocs {
-			markSVGs[name] = core.MustParseSVG([]byte(doc))
+var (
+	loadOnce sync.Once
+	iconSVGs map[string]*core.SVG
+	markSVGs map[string]*core.SVG
+	catalog  []catalogEntry
+)
+
+// load 解包 svg/ 目录（懒加载一次常驻：76 个小文档毫秒级）。
+func load() {
+	loadOnce.Do(func() {
+		iconSVGs = loadDir("svg/icons")
+		markSVGs = loadDir("svg/marks")
+		data, err := svgFS.ReadFile("svg/catalog.json")
+		if err != nil {
+			panic("icons: 读 catalog.json：" + err.Error())
+		}
+		if err := json.Unmarshal(data, &catalog); err != nil {
+			panic("icons: 解析 catalog.json：" + err.Error())
 		}
 	})
-	return markSVGs
+}
+
+// loadDir 把一个目录的 .svg 解析成表（键 = 文件名去 .svg）。
+func loadDir(dir string) map[string]*core.SVG {
+	entries, err := fs.ReadDir(svgFS, dir)
+	if err != nil {
+		panic("icons: 读目录 " + dir + "：" + err.Error())
+	}
+	out := make(map[string]*core.SVG, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".svg") {
+			continue
+		}
+		data, err := svgFS.ReadFile(dir + "/" + entry.Name())
+		if err != nil {
+			panic("icons: 读 " + entry.Name() + "：" + err.Error())
+		}
+		out[strings.TrimSuffix(entry.Name(), ".svg")] = core.MustParseSVG(data)
+	}
+	return out
 }
 
 // SVG 是 24×24 线性图标文档（TS IconXxx 去掉 Icon 前缀，如 "Pan"）；nil = 没这名。
-func SVG(name string) *core.SVG { return allIcons()[name] }
+func SVG(name string) *core.SVG {
+	load()
+	return iconSVGs[name]
+}
 
 // MarkSVG 是 48×48 建筑图文档（BUILDING_MARKS 的建筑 id）；
 // nil = 这座建筑还没有图（大营 / 植树伐木场 / 商队出现点，TS 同款缺）。
-func MarkSVG(building string) *core.SVG { return allMarks()[building] }
+func MarkSVG(building string) *core.SVG {
+	load()
+	return markSVGs[building]
+}
 
 // Icon 画一枚线性图标（current色跟文本色），size 是点值。
 func Icon(name string, size core.Points) core.Node {
@@ -116,7 +149,7 @@ func WeatherSVG(w sim.Weather) *core.SVG { return SVG(weatherIconMap[w]) }
 // SeasonSVG 季节图标。
 func SeasonSVG(s sim.SeasonKind) *core.SVG { return SVG(seasonIconMap[s]) }
 
-// —— 分桶（TS iconCatalog.ts：素材页 Icons 四档，键序 = 侧栏顺序）——
+// —— 分桶（TS iconCatalog.ts：素材页 Icons 四档）——
 
 // Group 是图标分桶 id。
 type Group string
@@ -128,12 +161,23 @@ const (
 	GroupTech      Group = "tech"
 )
 
-// Groups 是四档从上到下的顺序（TS ICON_GROUP_IDS）。
+// Groups 是分桶顺序（TS ICON_GROUP_IDS：侧栏从上到下）。
 func Groups() []Group {
-	return []Group{GroupGeneral, GroupResources, GroupBuildings, GroupTech}
+	load()
+	out := make([]Group, 0, len(catalog))
+	for _, c := range catalog {
+		out = append(out, Group(c.ID))
+	}
+	return out
 }
 
 // Names 是一档里的图标名（TS ICON_NAMES 原序：字母排）。
 func Names(g Group) []string {
-	return append([]string(nil), catalogGroups[string(g)]...)
+	load()
+	for _, c := range catalog {
+		if c.ID == string(g) {
+			return append([]string(nil), c.Names...)
+		}
+	}
+	return nil
 }

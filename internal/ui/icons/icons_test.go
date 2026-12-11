@@ -22,6 +22,7 @@ import (
 
 // TestCatalogBuckets：每个图标导出正好落在一档里（TS test/ui/iconCatalog.test.ts 同款断言）。
 func TestCatalogBuckets(t *testing.T) {
+	load()
 	seen := map[string]int{}
 	total := 0
 	for _, g := range Groups() {
@@ -42,10 +43,10 @@ func TestCatalogBuckets(t *testing.T) {
 			t.Errorf("%s 落在 %d 档里（要正好 1 档）", name, n)
 		}
 	}
-	if total != len(iconDocs) {
-		t.Errorf("分桶共 %d 枚 ≠ 图标集 %d 枚", total, len(iconDocs))
+	if total != len(iconSVGs) {
+		t.Errorf("分桶共 %d 枚 ≠ 图标集 %d 枚", total, len(iconSVGs))
 	}
-	for name := range iconDocs {
+	for name := range iconSVGs {
 		if seen[name] == 0 {
 			t.Errorf("%s 没落进任何一档", name)
 		}
@@ -54,7 +55,8 @@ func TestCatalogBuckets(t *testing.T) {
 
 // TestDocsParse：全部文档可解析；画框是 24×24（线性）/ 48×48（建筑图）。
 func TestDocsParse(t *testing.T) {
-	for name := range iconDocs {
+	load()
+	for name := range iconSVGs {
 		svg := SVG(name)
 		if svg == nil {
 			t.Fatalf("图标 %s 解析为 nil", name)
@@ -64,7 +66,7 @@ func TestDocsParse(t *testing.T) {
 			t.Errorf("图标 %s 画框 %v×%v ≠ 24×24", name, w, h)
 		}
 	}
-	for name := range markDocs {
+	for name := range markSVGs {
 		svg := MarkSVG(name)
 		if svg == nil {
 			t.Fatalf("建筑图 %s 解析为 nil", name)
@@ -123,14 +125,15 @@ func TestIconSheet(t *testing.T) {
 		svg  *core.SVG
 		mark bool
 	}
+	load()
 	var cells []cell
 	for _, g := range Groups() {
 		for _, name := range Names(g) {
 			cells = append(cells, cell{name: name, svg: SVG(name)})
 		}
 	}
-	marks := make([]string, 0, len(markDocs))
-	for name := range markDocs {
+	marks := make([]string, 0, len(markSVGs))
+	for name := range markSVGs {
 		marks = append(marks, name)
 	}
 	sort.Strings(marks) // map 遍历无序，对照表要定序（与 TS 表并排看才好逐格比）
@@ -189,5 +192,5 @@ func TestIconSheet(t *testing.T) {
 	if err := png.Encode(f, img); err != nil {
 		t.Fatalf("写图：%v", err)
 	}
-	t.Logf("对照表：%s（%d 枚：图标 %d + 建筑图 %d）", path, len(cells), len(iconDocs), len(markDocs))
+	t.Logf("对照表：%s（%d 枚：图标 %d + 建筑图 %d）", path, len(cells), len(iconSVGs), len(markSVGs))
 }

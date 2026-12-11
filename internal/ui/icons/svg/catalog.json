@@ -1,0 +1,88 @@
+[
+  {
+    "id": "general",
+    "names": [
+      "Alert",
+      "ArrowLeft",
+      "Basket",
+      "Berry",
+      "Camera",
+      "Check",
+      "Chevron",
+      "Clock",
+      "Cloud",
+      "Drawcall",
+      "Expand",
+      "Experience",
+      "Fps",
+      "Github",
+      "Globe",
+      "Hex",
+      "Lake",
+      "Layers",
+      "Leaf",
+      "Load",
+      "Lock",
+      "Menu",
+      "Moon",
+      "Music",
+      "MusicOff",
+      "Pan",
+      "Pause",
+      "PauseMark",
+      "People",
+      "Play",
+      "Rain",
+      "Reset",
+      "Restart",
+      "Rocks",
+      "Rotate",
+      "Save",
+      "Seed",
+      "Shrink",
+      "Snow",
+      "Sound",
+      "SoundOff",
+      "Sprout",
+      "Sun",
+      "Sunrise",
+      "Sunset",
+      "Tree",
+      "TrendDown",
+      "TrendFlat",
+      "TrendUp",
+      "Triangles",
+      "Wish",
+      "Woods",
+      "Work",
+      "X"
+    ]
+  },
+  {
+    "id": "resources",
+    "names": [
+      "Apple",
+      "Coin",
+      "Fish",
+      "Plank",
+      "SmokedFish",
+      "Stone",
+      "Wood"
+    ]
+  },
+  {
+    "id": "buildings",
+    "names": [
+      "Hammer",
+      "Stake",
+      "Tent"
+    ]
+  },
+  {
+    "id": "tech",
+    "names": [
+      "Corn",
+      "Sapling"
+    ]
+  }
+]
