@@ -110,6 +110,8 @@ type GameDriverOptions struct {
 	Frame sim.TileFrame
 	// Seed 是地图种子，nil = 用世界默认值。
 	Seed *uint32
+	// Terrain 是地形档（v0.4.0）：存档里的 Terrain 优先（TS terrainKindOf 归一）。
+	Terrain sim.TerrainKind
 	// StartSeconds 是开局游戏秒数，缺省 0。
 	StartSeconds float64
 	// Resources 是开局仓储，nil = 默认资源表（?resource= 从这里进来）。
@@ -163,6 +165,7 @@ func NewGameDriver(options GameDriverOptions) *GameDriver {
 	d.world = world.CreateGameWorld(world.GameWorldOptions{
 		Frame:        options.Frame,
 		Seed:         options.Seed,
+		Terrain:      options.Terrain,
 		StartSeconds: options.StartSeconds,
 		Resources:    options.Resources,
 		Name:         options.Name,

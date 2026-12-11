@@ -89,6 +89,7 @@ const entry = `
 export * as icons from './src/ui/icons.tsx'
 export * as marks from './src/ui/buildMarks.tsx'
 export * as catalog from './src/ui/iconCatalog.ts'
+export * as logo from './src/pages/start/StartLogo.tsx'
 `
 const built = await esbuild.build({
   stdin: { contents: entry, resolveDir: TS_ROOT, loader: 'ts' },
@@ -151,6 +152,19 @@ writeFileSync(join(SVG_DIR, 'catalog.json'), JSON.stringify(catalog, null, 2) + 
 console.log(
   `svg: ${SVG_DIR}（图标 ${Object.keys(iconDocs).length}、建筑图 ${Object.keys(markDocs).length} + catalog.json）`,
 )
+
+// 产物 1b：启动页 logo（StartLogo.tsx）→ internal/ui/start/logo.svg。
+// 标题字的 class 样式在 app.css（.start_logo-text），烘焙时注入 <style>；
+// .start_logo-float 的浮动动画不进文档（P5.7 动画预算）。
+const logoRoot = mod.logo.StartLogo({})
+const logoDoc = svgDoc(logoRoot).replace(
+  '>',
+  `><style>.start_logo-text{font-family:'Baloo 2',ui-rounded,sans-serif;font-size:46px;font-weight:800;letter-spacing:1px;fill:#3f5141}</style>`,
+)
+const LOGO_OUT = join(REPO_ROOT, 'internal', 'ui', 'start', 'logo.svg')
+mkdirSync(dirname(LOGO_OUT), { recursive: true })
+writeFileSync(LOGO_OUT, logoDoc + '\n')
+console.log(`svg: ${LOGO_OUT}`)
 
 // —— 产物 2：TS 侧对照表（带标签）+ 截图 ——————————————————————————
 

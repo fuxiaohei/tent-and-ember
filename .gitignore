@@ -18,3 +18,4 @@ __pycache__/
 # 测试截图输出（基线在 testdata/golden/render/ground-ref/）
 /internal/render/out/
 /internal/ui/icons/out/
+/cmd/tiny-town/out/

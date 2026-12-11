@@ -1,0 +1,418 @@
+package start
+
+import (
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+
+	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/i18n"
+	"tiny-town-go/internal/ui/icons"
+	"tiny-town-go/internal/ui/tokens"
+)
+
+// Round 是一局的开局参数（TS StartView 的 game 信号）：点开始时定下；存档优先于种子。
+type Round struct {
+	Seed    uint32
+	Name    string
+	Terrain sim.TerrainKind
+	Save    *sim.GameSave // 载入开局；nil = 新局
+}
+
+// Hooks 是启动页与应用壳的接缝。
+type Hooks struct {
+	// Build 定局后建游戏子树（driver + 场景宿主）；在 Dynamic 里被调一次。
+	Build func(cx *core.Scope, round Round) core.Node
+	// Settled 场景就绪 / 建失败都算完事（root 侧盯 SceneReady/SceneFailed）。
+	Settled func() bool
+}
+
+// loading 最小时长（TS LOADING_MIN_MS：加载快也凑满 1 秒）与进度条收尾时长。
+const (
+	loadingMinMS  = 1000
+	loadingFillMS = 180
+)
+
+// Page 是启动页（TS StartView）：未开局 = 左栏 + 配置区；定局后嵌游戏子树，
+// loading 揭幕盖在上面（至少 1 秒、且等场景就绪）。
+//
+// 有意偏差：TS 的 `?seed=` / `?load=` 直达是 web 分享链接的入口，桌面端无 URL
+// query，不移植（需要时走载入面板）。
+func Page(cx *core.Scope, hooks Hooks) core.Node {
+	panel := core.NewSignal[string](cx, "") // 右栏面板："" = 引导句 / "new" / "load"
+	nameError := core.NewSignal[bool](cx, false)
+	game := core.NewSignal[*Round](cx, nil)
+	loading := core.NewSignal[bool](cx, false)
+	progress := core.NewSignal[float32](cx, 0)
+	tip := core.NewSignal[string](cx, "")
+
+	// New Game 配置状态（TS state 信号；种子只在第一次打开配置区时掷）
+	newGame := core.NewSignal[NewGameState](cx, NewGameState{Terrain: sim.DefaultTerrain})
+	pickedOnce := false
+	openNew := func() {
+		if panel.GetUntracked() == "new" {
+			return
+		}
+		if !pickedOnce {
+			pickedOnce = true
+			seed := RandomSeed()
+			newGame.Set(NewGameState{Seed: seed, Name: sim.MapNameOf(seed), Terrain: newGame.GetUntracked().Terrain})
+			nameError.Set(false)
+		}
+		panel.Set("new")
+	}
+
+	// beginGame 进入 loading 并定局（TS beginGame）：时长 = max(最小 1 秒, 场景就绪)；
+	// 进度条前段 0 → 90% 用满最小 1 秒，两件都齐补满、180ms 后揭幕。
+	//
+	// 计时走 cx.AfterFunc 链 + 图时钟（cx.Now()）：臂定时器必须 cx.Run 包住
+	// （runWithOwner 语义——挂在 cx 这个长命 scope 上，按钮子树随 Dynamic 重建被拆
+	// 也不掉；MEMORY 的 nsgo 资源生命周期坑同款）。Clock 是图定时器的时钟——
+	// 生产是系统时钟，测试注入 ManualClock，app.Clock.Advance 即可控时。
+	beginGame := func(round Round) {
+		game.Set(&round)
+		loading.Set(true)
+		progress.Set(0)
+		tips := i18n.T().Start.Tips
+		if len(tips) > 0 {
+			tip.Set(tips[int(RandomSeed())%len(tips)])
+		}
+		startAt := cx.Now()
+		finishAt := time.Time{} // 补满后的收尾时刻（非零 = 已在收尾）
+		var check func()
+		check = func() {
+			now := cx.Now()
+			elapsed := now.Sub(startAt)
+			minDone := elapsed.Milliseconds() >= loadingMinMS
+			switch {
+			case !finishAt.IsZero():
+				if !now.Before(finishAt) {
+					loading.Set(false)
+					return // 揭幕完事，链收摊
+				}
+			case minDone && hooks.Settled():
+				progress.Set(1)
+				finishAt = now.Add(loadingFillMS * time.Millisecond)
+			case !minDone:
+				frac := float32(elapsed.Milliseconds()) / loadingMinMS
+				if frac > 0.9 {
+					frac = 0.9
+				}
+				progress.Set(frac * 0.9)
+			}
+			cx.Run(func() { cx.AfterFunc(33*time.Millisecond, check) })
+		}
+		cx.Run(func() { cx.AfterFunc(33*time.Millisecond, check) })
+	}
+
+	handleStart := func() {
+		state := newGame.GetUntracked()
+		if !HasName(state) {
+			nameError.Set(true)
+			return
+		}
+		beginGame(Round{Seed: state.Seed, Name: state.Name, Terrain: state.Terrain})
+	}
+
+	startUI := func() core.Node {
+		return core.View{
+			TestID: "start-ui",
+			Style:  core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0), Direction: core.Row},
+			Children: []core.Node{
+				// —— 左栏（.start_side）——
+				core.View{
+					Style: core.Style{
+						Direction:   core.Column,
+						AlignItems:  core.AlignCenter,
+						Gap:         tokens.Space16,
+						Width:       core.Pt(380),
+						Padding:     core.Edges{Top: 56, Right: 32, Bottom: 40, Left: 32},
+						Borders:     core.Edges{Right: 1},
+						BorderColor: core.RGB(tokens.Border),
+						Gradients:   []core.Gradient{core.LinearGradient(180, core.RGBA(0xffffff, 0.75), core.RGBA(0xf0f7e6, 0.55))},
+					},
+					Children: []core.Node{
+						// logo（.start_logo-title：logo 占满整行、内部居中）
+						core.View{
+							Style:    core.Style{Width: core.Pct(100), AlignItems: core.AlignCenter},
+							Children: []core.Node{LogoNode(320)},
+						},
+						// 标语（.start_tagline）
+						core.Text{
+							ContentFunc: func() string { return i18n.T().Start.Tagline },
+							StyleFunc: func() core.Style {
+								s := tokens.TextStyle(tokens.SizeName, tokens.WeightRegular, core.RGB(tokens.TextMuted))
+								s.TextAlign = core.TextAlignCenter
+								s.Margin = core.Edges{Bottom: tokens.Space8}
+								return s
+							},
+						},
+						// 新游戏卡（.start_card-primary）/ 载入游戏卡（.start_card）
+						menuCard(cx, menuCardOptions{
+							label:   func() string { return i18n.T().Start.NewGame },
+							active:  func() bool { return panel.Get() == "new" },
+							primary: true,
+							testID:  "start-new-card",
+							onPress: openNew,
+						}),
+						menuCard(cx, menuCardOptions{
+							label:   func() string { return i18n.T().Start.LoadGame },
+							active:  func() bool { return panel.Get() == "load" },
+							testID:  "start-load-card",
+							onPress: func() { panel.Set("load") },
+						}),
+						langSelect(cx),
+						footer(cx),
+					},
+				},
+				// —— 右栏（.start_main：实景背景 + 配置区）——
+				core.View{
+					Style: core.Style{
+						FlexGrow:       1,
+						Direction:      core.Column,
+						AlignItems:     core.AlignCenter,
+						JustifyContent: core.JustifyCenter,
+						Padding:        core.All(tokens.Space24),
+						Position:       core.Relative,
+					},
+					Children: []core.Node{
+						core.Image{
+							Source:     core.Src("asset:start-bg.webp"),
+							ResizeMode: core.Cover,
+							Style:      core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
+						},
+						core.Dynamic(func(cx *core.Scope) core.Node {
+							switch panel.Get() {
+							case "new":
+								return newGamePanel(cx, newGamePanelHooks{
+									state:     newGame,
+									nameError: nameError,
+									onRefresh: func() {
+										newGame.Set(RefreshSeed(newGame.GetUntracked(), RandomSeed()))
+									},
+									onStart: handleStart,
+								})
+							case "load":
+								return loadGamePanel(cx, beginGame)
+							default:
+								return core.Text{
+									ContentFunc: func() string { return i18n.T().Start.Guide },
+									StyleFunc: func() core.Style {
+										s := tokens.TextStyle(18, tokens.WeightRegular, core.RGB(tokens.TextMuted))
+										s.Padding = core.Symmetric(tokens.Space8, tokens.Space16)
+										s.CornerRadius = tokens.RadiusPill
+										s.Background = core.RGBA(0xffffff, 0.9)
+										s.BackdropFilters = []core.Filter{core.Blur(6)}
+										s.BorderWidth = 1
+										s.BorderColor = core.RGB(tokens.BorderSoft)
+										return s
+									},
+								}
+							}
+						}),
+					},
+				},
+			},
+		}
+	}
+
+	return core.View{
+		TestID: "start-page",
+		Style:  core.Style{FlexGrow: 1, Position: core.Relative},
+		Children: []core.Node{
+			// 页面主体：启动页 ⇄ 游戏子树（定局后换出，TS <Show when={game()}> 同款）
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				if round := game.Get(); round != nil {
+					return hooks.Build(cx, *round)
+				}
+				return startUI()
+			}),
+			// —— loading 揭幕（.start_loading：盖住底下已在建场景的游戏）——
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				if !loading.Get() {
+					return nil
+				}
+				return core.View{
+					TestID: "start-loading",
+					Style: core.Style{
+						Position:       core.Absolute,
+						Top:            core.Pt(0),
+						Right:          core.Pt(0),
+						Bottom:         core.Pt(0),
+						Left:           core.Pt(0),
+						ZIndex:         tokens.ZLoading,
+						Direction:      core.Column,
+						AlignItems:     core.AlignCenter,
+						JustifyContent: core.JustifyCenter,
+						Gap:            14,
+						Background:     core.RGB(0xfafafa),
+					},
+					Children: []core.Node{
+						LogoNode(280),
+						// 进度条（.start_loading-track / -fill）
+						core.View{
+							Style: core.Style{
+								Width: core.Pt(280), Height: core.Pt(8),
+								BorderWidth: 1, BorderColor: core.RGB(tokens.Border),
+								CornerRadius: tokens.RadiusPill,
+								Background:   core.RGB(0xffffff),
+								Overflow:     core.Hidden,
+							},
+							Children: []core.Node{core.View{
+								StyleFunc: func() core.Style {
+									return core.Style{
+										Width:        core.Pct(progress.Get() * 100),
+										Height:       core.Pct(100),
+										CornerRadius: tokens.RadiusPill,
+										Background:   core.RGB(tokens.TextFaint),
+									}
+								},
+							}},
+						},
+						core.Text{
+							ContentFunc: func() string { return i18n.T().Start.Loading },
+							Style:       smallText(tokens.TextMuted),
+						},
+						core.Text{
+							ContentFunc: tip.Get,
+							StyleFunc: func() core.Style {
+								s := smallText(tokens.TextFaint)
+								s.MaxWidth = core.Pt(520)
+								s.Padding = core.Symmetric(0, tokens.Space24)
+								s.LineHeightMultiple = tokens.LineLoose
+								s.TextAlign = core.TextAlignCenter
+								return s
+							},
+						},
+					},
+				}
+			}),
+		},
+	}
+}
+
+// menuCardOptions 是左栏卡片（.start_card 一族）。
+type menuCardOptions struct {
+	label   func() string
+	active  func() bool
+	primary bool
+	testID  string
+	onPress func()
+}
+
+// menuCard 左栏卡片：主卡绿果冻底，选中一道绿圈（.start_card / -primary / -active）。
+func menuCard(cx *core.Scope, opt menuCardOptions) core.Node {
+	base := slideCard()
+	base.Direction = core.Row
+	base.AlignItems = core.AlignCenter
+	base.JustifyContent = core.JustifySpaceBetween
+	base.Gap = 10
+	base.Width = core.Pct(100)
+	base.Padding = core.Symmetric(18, 22)
+	base.FontSize = 20
+	base.FontWeight = tokens.WeightSemiBold
+	base.Color = core.RGB(tokens.TextStrong)
+	base.Cursor = core.CursorPointer
+	if opt.primary {
+		base.BorderColor = core.RGB(tokens.AccentDeep)
+		base.Gradients = []core.Gradient{goGradient}
+		base.Color = core.RGB(0xffffff)
+		base.Shadows = shadowCardPrimary
+	}
+	return core.View{
+		TestID: opt.testID,
+		StyleFunc: func() core.Style {
+			s := base
+			active := opt.active()
+			if opt.primary {
+				s.Hover = &core.Style{Gradients: []core.Gradient{goGradientHover}}
+				s.Active = &core.Style{
+					Transforms: mustTransform("translateY(3px)"),
+					Shadows:    shadowCardPrimaryDown,
+				}
+				if active {
+					s.BorderColor = core.RGB(tokens.Accent)
+					s.Shadows = shadowCardActive
+					s.Active = &core.Style{
+						Transforms: mustTransform("translateY(3px)"),
+						Shadows:    shadowCardActiveDown,
+					}
+				}
+			} else {
+				s.Hover = &core.Style{
+					BorderColor: core.RGB(tokens.TextFaint),
+					Background:  core.RGB(0xffffff),
+				}
+				if active {
+					s.BorderColor = core.RGB(tokens.Accent)
+					s.Shadows = shadowCardActive
+				}
+			}
+			return s
+		},
+		OnPress: func(core.PressEvent) { opt.onPress() },
+		Children: []core.Node{
+			core.Text{ContentFunc: opt.label},
+		},
+	}
+}
+
+// footer 是左栏底部版权 + 仓库链接（.start_foot / .start_foot-link）。
+func footer(cx *core.Scope) core.Node {
+	return core.View{
+		Style: core.Style{
+			Direction:  core.Column,
+			AlignItems: core.AlignCenter,
+			Gap:        tokens.Space8,
+			AutoMargin: core.SideTop, // margin-top: auto 贴底
+			Padding:    core.Edges{Top: tokens.Space24},
+		},
+		Children: []core.Node{
+			core.Text{
+				ContentFunc: func() string {
+					return i18n.T().Start.Copyright + " · v" + appVersion
+				},
+				Style: smallText(tokens.TextFaint),
+			},
+			core.View{
+				Style: core.Style{
+					Direction:  core.Row,
+					AlignItems: core.AlignCenter,
+					Gap:        tokens.Space6,
+				},
+				OnPress: func(core.PressEvent) {
+					cx.OpenURL(i18n.T().Start.GithubURL, func(bool) {})
+				},
+				Children: []core.Node{
+					icons.Icon("Github", 16),
+					core.Text{
+						ContentFunc: func() string { return i18n.T().Start.Github },
+						StyleFunc: func() core.Style {
+							s := smallText(tokens.TextMuted)
+							s.Hover = &core.Style{
+								Color:          core.RGB(tokens.TextStrong),
+								TextDecoration: core.TextDecorationUnderline,
+							}
+							return s
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// appVersion 是页脚版本号（root 在启动时给）。
+var appVersion = "0.0.0"
+
+// SetVersion 注入应用版本（TS 从 package.json 读；Go 侧 cmd 传）。
+func SetVersion(v string) { appVersion = v }
+
+// mustTransform 解析 CSS transform（.start_card-primary:active 的 translateY）。
+func mustTransform(css string) []core.TransformStep {
+	steps, err := core.ParseTransform(css)
+	if err != nil {
+		panic("start: transform 解析失败：" + css + "：" + err.Error())
+	}
+	return steps
+}
