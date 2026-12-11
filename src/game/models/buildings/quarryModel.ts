@@ -17,7 +17,8 @@ import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { pushTent, pushTentGlow, tentSwayRanges, type TentSway } from '@src/game/models/parts/tentModel'
+import type { TentFabric } from '@src/game/models/parts/tentPalette'
 import {
   BLOCKS,
   BOULDER,
@@ -33,8 +34,8 @@ import {
 
 const C = PALETTE
 
-/** 碎石的三档灰：石皮、新凿开的石肉、压深的石根 */
-const RUBBLE_TONES = [C.stone, C.stoneCut, C.stoneDark] as const
+/** 碎石的三档灰：石皮、新凿开的石肉、压深的石根（升级的石坑院子也用它） */
+export const RUBBLE_TONES = [C.stone, C.stoneCut, C.stoneDark] as const
 
 /**
  * 一块凿好的方石：六面体 + 顶上压一层更浅的新断面。
@@ -183,25 +184,40 @@ export function pushQuarryShadow(positions: number[], boulder = true): void {
   ])
 }
 
+/** 采石场那格的家当：帐篷、木栏、石垛、撬棍、跳板、岩块与碎石（升级建筑整体借走） */
+export function pushQuarry(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = QUARRY_TENT,
+): TentSway {
+  const tentSway = pushTent(positions, colors, TENT, 'work3', tent)
+  pushFence(positions, colors, FENCE)
+  // 石料、岩块、碎石脚下各垫一片踩实的土：灰石头压在灰石地，靠这圈土才分得开
+  pushDisc(positions, colors, -0.3, 0.5, 0.26, 12, PATCH_Y, C.dirt, 1, 3)
+  pushDisc(positions, colors, BOULDER.x, BOULDER.z, 0.22, 10, PATCH_Y, C.dirt, 1, 5)
+  pushDisc(positions, colors, -0.02, 0.68, 0.2, 10, PATCH_Y, C.dirt, 1, 7)
+  for (const [index, block] of BLOCKS.entries()) pushHewnBlock(positions, colors, block, index)
+  pushCrowbar(positions, colors)
+  pushSlab(positions, colors, [-0.55, BASE_Y + 0.07, 0.45], [0.16, 0.012, 0.1], 0.95, C.stoneCut, -0.85)
+  pushBoulder(positions, colors)
+  pushRubble(positions, colors, RUBBLE)
+  return tentSway
+}
+
+/** 门洞暖光：跟着帐篷的摆动顶点走 */
+export function pushQuarryGlow(positions: number[], colors: number[], tentSway: TentSway): void {
+  pushTentGlow(positions, colors, TENT, tentSway, { floorY: GLOW_Y })
+}
+
 /** 建一座采石场（建成态）：位置都以格心为原点 */
 export function buildQuarryGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', QUARRY_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
-  // 石料、岩块、碎石脚下各垫一片踩实的土：灰石头压在灰石地，靠这圈土才分得开
-  pushDisc(bodyPositions, bodyColors, -0.3, 0.5, 0.26, 12, PATCH_Y, C.dirt, 1, 3)
-  pushDisc(bodyPositions, bodyColors, BOULDER.x, BOULDER.z, 0.22, 10, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(bodyPositions, bodyColors, -0.02, 0.68, 0.2, 10, PATCH_Y, C.dirt, 1, 7)
-  for (const [index, block] of BLOCKS.entries()) pushHewnBlock(bodyPositions, bodyColors, block, index)
-  pushCrowbar(bodyPositions, bodyColors)
-  pushSlab(bodyPositions, bodyColors, [-0.55, BASE_Y + 0.07, 0.45], [0.16, 0.012, 0.1], 0.95, C.stoneCut, -0.85)
-  pushBoulder(bodyPositions, bodyColors)
-  pushRubble(bodyPositions, bodyColors, RUBBLE)
+  const tentSway = pushQuarry(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
-  pushTentGlow(glowPositions, glowColors, TENT, tentSway, { floorY: GLOW_Y })
+  pushQuarryGlow(glowPositions, glowColors, tentSway)
 
   const shadowPositions: number[] = []
   pushQuarryShadow(shadowPositions)

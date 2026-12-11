@@ -433,6 +433,23 @@ export function IronMineMark(props: IconProps) {
   )
 }
 
+/** 采石坑：一圈套一圈下挖的石坑，坑沿三块围石，坑底最暗 */
+export function StonePitMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#dcd7c9">
+        <GroundShadow cx={24} cy={41} rx={15} />
+        <ellipse cx="24" cy="30" rx="16" ry="11" fill="#b0a594" stroke="#8a7f70" stroke-width="1.5" />
+        <ellipse cx="24" cy="31" rx="11" ry="7.5" fill="#8a7f70" stroke="#6e6558" stroke-width="1.4" />
+        <ellipse cx="24" cy="31.6" rx="5.6" ry="3.8" fill="#5d564c" stroke="none" />
+        <circle cx="11" cy="25.5" r="2.6" fill="#c9c2b2" stroke="#8a7f70" stroke-width="1.3" />
+        <circle cx="36.5" cy="27" r="2.2" fill="#c9c2b2" stroke="#8a7f70" stroke-width="1.3" />
+        <circle cx="30.5" cy="20" r="1.9" fill="#c9c2b2" stroke="#8a7f70" stroke-width="1.3" />
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
   'grand-camp': GrandCampMark,
@@ -445,6 +462,7 @@ export const BUILDING_MARKS = {
   'caravan-post': CaravanPostMark,
   'festival-center': FestivalCenterMark,
   quarry: QuarryMark,
+  'stone-pit': StonePitMark,
   'clay-pit': ClayPitMark,
   'iron-mine': IronMineMark,
   fishery: FisheryMark,

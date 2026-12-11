@@ -9,6 +9,7 @@ import type { BuildingParts } from '@src/game/models/types'
 import { pushFenceSite } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
+import type { TentFabric } from '@src/game/models/parts/tentPalette'
 import { BLOCKS, FENCE, QUARRY_TENT, RUBBLE, TENT } from '@src/game/models/buildings/quarryStyle'
 import {
   pushHewnBlock,
@@ -16,20 +17,29 @@ import {
   pushRubble,
 } from '@src/game/models/buildings/quarryModel'
 
+/** 建造中的采石场那格：帐篷半蒙、石料只凿出底排、碎石两堆、木栏大半（升级建筑整体借走） */
+export function pushQuarrySite(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = QUARRY_TENT,
+): void {
+  pushTentFrame(positions, colors, TENT)
+  pushTentCanvas(positions, colors, TENT, tent)
+  pushCanvasRoll(positions, colors, TENT, 0.35, tent)
+  pushFenceSite(positions, colors, FENCE, 5)
+
+  // 石料只凿好底下一排，边上还躺着两块没码上去的
+  BLOCKS.filter((spot) => spot.y === 0).forEach((block, index) => {
+    pushHewnBlock(positions, colors, block, index)
+  })
+  pushRubble(positions, colors, RUBBLE.slice(0, 3))
+}
+
 /** 建一座建造中的采石场：本体与阴影，位置都以格心为原点 */
 export function buildQuarrySiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT, QUARRY_TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, QUARRY_TENT)
-  pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
-
-  // 石料只凿好底下一排，边上还躺着两块没码上去的
-  BLOCKS.filter((spot) => spot.y === 0).forEach((block, index) => {
-    pushHewnBlock(bodyPositions, bodyColors, block, index)
-  })
-  pushRubble(bodyPositions, bodyColors, RUBBLE.slice(0, 3))
+  pushQuarrySite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []
   pushQuarryShadow(shadowPositions, false)
