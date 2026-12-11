@@ -164,6 +164,12 @@ export const zhCN = {
     musicOff: '音乐：关',
     soundOn: '音效：开',
     soundOff: '音效：关',
+    /** 日夜交替开关的 tooltip / 读屏名 */
+    dayNightOn: '日夜交替：开',
+    dayNightOff: '日夜交替：关（定格白天）',
+    /** 天气变化开关的 tooltip / 读屏名 */
+    weatherFlowOn: '天气变化：开',
+    weatherFlowOff: '天气变化：关（定格晴天）',
     pause: '暂停（空格）',
     resume: '继续（空格）',
     speed: (value: number) => `速度 ${value}×`,

@@ -246,6 +246,12 @@ export const en = {
     /** 音效开关的 tooltip / 读屏名 */
     soundOn: 'Sound: on',
     soundOff: 'Sound: off',
+    /** 日夜交替开关的 tooltip / 读屏名 */
+    dayNightOn: 'Day/night cycle: on',
+    dayNightOff: 'Day/night cycle: off (stays daylight)',
+    /** 天气变化开关的 tooltip / 读屏名 */
+    weatherFlowOn: 'Weather changes: on',
+    weatherFlowOff: 'Weather changes: off (stays sunny)',
     /** 暂停 / 继续（空格也能切） */
     pause: 'Pause (Space)',
     resume: 'Resume (Space)',

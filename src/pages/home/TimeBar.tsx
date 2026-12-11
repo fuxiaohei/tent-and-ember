@@ -13,6 +13,7 @@ import {
   IconAlert,
   IconCheck,
   IconClock,
+  IconCloud,
   IconLoad,
   IconMenu,
   IconMusic,
@@ -20,6 +21,7 @@ import {
   IconSave,
   IconSound,
   IconSoundOff,
+  IconSunrise,
 } from '@src/ui/icons'
 
 /** Save 按钮的反馈态:闪一下对勾 / 警告色 */
@@ -35,11 +37,17 @@ interface TimeBarProps {
   readonly saveFlash: SaveFlash
   readonly musicOn: boolean
   readonly sfxOn: boolean
+  /** 日夜交替开关：关 = 画面定格白天 */
+  readonly dayNightOn: boolean
+  /** 天气变化开关：关 = 画面定格晴天 */
+  readonly weatherFlowOn: boolean
   readonly onSave: () => void
   readonly onLoad: () => void
   readonly onRestart: () => void
   readonly onToggleMusic: () => void
   readonly onToggleSfx: () => void
+  readonly onToggleDayNight: () => void
+  readonly onToggleWeatherFlow: () => void
 }
 
 export function TimeBar(props: TimeBarProps) {
@@ -142,6 +150,33 @@ export function TimeBar(props: TimeBarProps) {
       </button>
       <span class="home_sep" aria-hidden="true" />
       <LangSelect compact />
+      <span class="home_sep" aria-hidden="true" />
+      <button
+        type="button"
+        class="home_time-btn"
+        classList={{ 'home_time-btn-off': !props.dayNightOn }}
+        aria-pressed={props.dayNightOn}
+        title={props.dayNightOn ? strings.timeline.dayNightOn : strings.timeline.dayNightOff}
+        aria-label={props.dayNightOn ? strings.timeline.dayNightOn : strings.timeline.dayNightOff}
+        onClick={() => props.onToggleDayNight()}
+      >
+        <IconSunrise size={16} />
+      </button>
+      <button
+        type="button"
+        class="home_time-btn"
+        classList={{ 'home_time-btn-off': !props.weatherFlowOn }}
+        aria-pressed={props.weatherFlowOn}
+        title={
+          props.weatherFlowOn ? strings.timeline.weatherFlowOn : strings.timeline.weatherFlowOff
+        }
+        aria-label={
+          props.weatherFlowOn ? strings.timeline.weatherFlowOn : strings.timeline.weatherFlowOff
+        }
+        onClick={() => props.onToggleWeatherFlow()}
+      >
+        <IconCloud size={16} />
+      </button>
       <span class="home_sep" aria-hidden="true" />
       <button
         type="button"

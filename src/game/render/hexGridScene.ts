@@ -184,6 +184,8 @@ export interface HexGridScene {
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number }
   /** 切天气：非晴天云影淡入，晴天淡出；每次从晴天完整切回来换一套影子 */
   setWeather(weather: Weather): void
+  /** 日夜交替：关 = 定格白天；开立刻回到当前时刻该有的日夜 */
+  setDayNight(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
@@ -416,13 +418,16 @@ export async function createHexGridScene(
   /** 当前显示的游戏时刻：同一时刻不重算；色调变了由 `advance` 统一重绘 */
   let shownSeconds = Number.NaN
   let dayDirty = false
+  /** 日夜交替开关：关 = 定格白天（白天那一拍的色调不动） */
+  let dayNightOn = true
+  const DAYLIGHT: { readonly phase: 'day'; readonly progress: number } = { phase: 'day', progress: 0 }
 
   /** 把当前时刻的色调落到材质与清屏色上：白天清屏透明，夜里不透明 */
   const applyTime = (totalGameSeconds: number): void => {
     if (totalGameSeconds === shownSeconds) return
     shownSeconds = totalGameSeconds
     lastTotalSeconds = totalGameSeconds
-    const moment = dayPhaseAt(totalGameSeconds)
+    const moment = dayNightOn ? dayPhaseAt(totalGameSeconds) : DAYLIGHT
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
     roadMaterial.color.copy(sceneTint.value)
@@ -719,6 +724,13 @@ export async function createHexGridScene(
     setWeather(next: Weather): void {
       shownWeather = next
       weatherLayer.setWeather(next)
+      render()
+    },
+    setDayNight(enabled: boolean): void {
+      if (enabled === dayNightOn) return
+      dayNightOn = enabled
+      shownSeconds = Number.NaN
+      applyTime(lastTotalSeconds)
       render()
     },
     advance(scaledSeconds: number, realSeconds: number): void {

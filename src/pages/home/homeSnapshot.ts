@@ -149,6 +149,9 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
   })
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
   const [weatherPick, setWeatherPick] = createSignal<Weather | 'auto'>('auto')
+  /** 日夜交替 / 天气变化两个开关：关 = 定格白天 / 定格晴天 */
+  const [dayNightOn, setDayNightOn] = createSignal(true)
+  const [weatherFlowOn, setWeatherFlowOn] = createSignal(true)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   /** 自动档的预告：还要多久换、下一个是什么天气（钉住时收起） */
   const [weatherHint, setWeatherHint] = createSignal('')
@@ -200,6 +203,9 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     tech: { owned: [] },
   })
   let tradeSignature = ''
+  /** 关掉天气再开不算立刻变：这轮过程到点后才从下一个变档起跟 */
+  let weatherResuming = false
+  let weatherHoldUntil = 0
   /** 小镇只吃哪几种口粮：Town 面板按它勾选，改完下一帧从世界快照回来 */
   const [mealChoices, setMealChoices] = createSignal<readonly MealKind[]>(DEFAULT_MEAL_KINDS)
   /** 小镇消耗预估：人数 / 建筑 / 季节一变就换 */
@@ -383,6 +389,16 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     const seed = view.grid.seed
     const omen = omenOf(seed, calendarAt(view.seconds).year)
     const spell = weatherAt(seed, view.seconds, omen)
+    // 关着 = 晴天定住；再开只是恢复跟随，这轮到点后才从下一个变档起生效
+    if (!weatherFlowOn()) {
+      weatherResuming = true
+      return
+    }
+    if (weatherResuming) {
+      weatherResuming = false
+      weatherHoldUntil = spell.end
+    }
+    if (view.seconds < weatherHoldUntil) return
     applyWeather(spell.weather)
     const nextCal = calendarAt(spell.end)
     const next = weatherAt(seed, spell.end, omenOf(seed, nextCal.year))
@@ -551,7 +567,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
   const handleFrame = (view: WorldView): void => {
     syncTime(view)
     syncWeather(view)
-    setAmbience(dayPhaseAt(view.seconds).phase, season(), weather())
+    setAmbience(dayNightOn() ? dayPhaseAt(view.seconds).phase : 'day', season(), weather())
     syncFestival(view)
     syncPetition(view)
     setFestivalHolding(view.festival.holding)
@@ -574,6 +590,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     lastStores = view.stores
     lastTrends = view.resourceTrends
     shownMealAt = view.meal.at
+    shownPeople = view.population.people
     setStock(view.storage)
     setTrends(view.resourceTrends)
     setExperience(view.experience)
@@ -602,6 +619,8 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     frozen,
     season,
     weatherPick,
+    dayNightOn,
+    weatherFlowOn,
     weather,
     weatherHint,
     omen,
@@ -634,6 +653,8 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     setSeason,
     setWeather,
     setWeatherPick,
+    setDayNightOn,
+    setWeatherFlowOn,
     setPlacing,
     setCampBuilt,
     handleFrame,

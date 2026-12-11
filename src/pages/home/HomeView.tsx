@@ -195,6 +195,8 @@ export function HomeView(props: HomeViewProps) {
     frozen,
     season,
     weatherPick,
+    dayNightOn,
+    weatherFlowOn,
     weather,
     weatherHint,
     omen,
@@ -227,6 +229,8 @@ export function HomeView(props: HomeViewProps) {
     setSeason,
     setWeather,
     setWeatherPick,
+    setDayNightOn,
+    setWeatherFlowOn,
     setPlacing,
     setCampBuilt,
     handleFrame: syncFrame,
@@ -395,6 +399,20 @@ export function HomeView(props: HomeViewProps) {
     applyWeather(next)
   }
 
+  /** 日夜交替：关 = 定格白天；再开立刻回到当前时刻该有的日夜 */
+  const toggleDayNight = (): void => {
+    const on = !dayNightOn()
+    setDayNightOn(on)
+    driver?.setDayNight(on)
+  }
+
+  /** 天气变化：关 = 切晴天定住；再开只是恢复跟随，不立刻换天 */
+  const toggleWeatherFlow = (): void => {
+    const on = !weatherFlowOn()
+    setWeatherFlowOn(on)
+    if (!on) applyWeather('sunny')
+  }
+
   /** 场景里真正生效的天气 */
   const applyWeather = (next: Weather): void => {
     if (next === weather()) return
@@ -481,12 +499,13 @@ export function HomeView(props: HomeViewProps) {
     if (toastText() === null) pumpToast()
   }
 
-  /** 载入：整局换掉，名字跟着存档走；没弹完的 toast 是旧世界的，清掉 */
+  /** 载入：整局换掉，名字跟着存档走；没弹完的 toast 是旧世界的，清掉，基线重新对齐 */
   const handleLoad = (slot: 'manual' | 'auto'): void => {
     const save = readSave(slot)
     if (save === null || driver === null) return
     toastQueue.length = 0
     driver.loadGame(save)
+    snapshot.prime(driver.view())
     const loadedCalendar = calendarAt(save.seconds)
     audio?.setSeed(save.seed, loadedCalendar.season, loadedCalendar.year)
     setMapName(save.name)
@@ -579,11 +598,15 @@ export function HomeView(props: HomeViewProps) {
             saveFlash={saveFlash()}
             musicOn={musicOn()}
             sfxOn={sfxOn()}
+            dayNightOn={dayNightOn()}
+            weatherFlowOn={weatherFlowOn()}
             onSave={handleSave}
             onLoad={() => setLoadOpen(true)}
             onRestart={openRestart}
             onToggleMusic={toggleMusic}
             onToggleSfx={toggleSfx}
+            onToggleDayNight={toggleDayNight}
+            onToggleWeatherFlow={toggleWeatherFlow}
           />
           <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
         </div>
