@@ -26,14 +26,14 @@ import type {
   TradeRequest,
 } from '@src/game/driver'
 import { strings } from '@src/strings'
-import { IconCoin, IconCorn, IconLock, IconSapling, type IconProps } from '@src/ui/icons'
+import { IconCoin, IconCorn, IconLock, IconSapling, IconTax, type IconProps } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 /** 三张科技卡的图标：id 漏一个由类型检查报错 */
 const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   'tree-planting': IconSapling,
   corn: IconCorn,
-  tax: IconCoin,
+  tax: IconTax,
 }
 
 /** 玉米卡的产量加成：比莓果多几成，从数值表的倍率算 */

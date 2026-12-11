@@ -85,7 +85,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
   ],
   resources: ['Apple', 'Clay', 'Coin', 'Fish', 'IronOre', 'Plank', 'SmokedFish', 'Stone', 'Wood'],
   buildings: ['Hammer', 'Stake', 'Tent'],
-  tech: ['Corn', 'Sapling'],
+  tech: ['Brick', 'Corn', 'Land', 'Sapling', 'StonePit', 'Tax', 'Tools'],
 }
 
 const COMPONENTS = iconModules as unknown as Readonly<Record<string, Component<IconProps>>>

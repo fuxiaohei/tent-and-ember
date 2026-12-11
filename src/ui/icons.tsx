@@ -703,6 +703,125 @@ export function IconCoin(props: IconProps) {
   )
 }
 
+/** 税收：束口钱袋，袋口露出一枚金币（彩色，科技卡图标） */
+export function IconTax(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 袋口后面的金币 */}
+      <circle cx="12" cy="9.6" r="2.9" fill="#f6c453" stroke="#b9863f" stroke-width="1.3" />
+      <path d="M12 8l.7 1.1 1.1.7-1.1.7-.7 1.1-.7-1.1-1.1-.7 1.1-.7z" fill="#b9863f" stroke="none" />
+      {/* 袋身 */}
+      <path
+        d="M9.5 11.4c-1.7 1.6-2.7 3.5-2.7 5.3 0 2.3 2.3 3.7 5.2 3.7s5.2-1.4 5.2-3.7c0-1.8-1-3.7-2.7-5.3z"
+        fill="#c07a5c"
+        stroke="#8f4c2f"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 扎绳与两根垂下的绳头 */}
+      <path d="M8.7 11.8c1 .9 2 1.3 3.3 1.3s2.3-.4 3.3-1.3" stroke="#8a7350" stroke-width="1.3" />
+      <path d="M9 11.6c-.9-.1-1.5-.5-1.8-1.2M15 11.6c.9-.1 1.5-.5 1.8-1.2" stroke="#8a7350" stroke-width="1.2" fill="none" />
+    </IconBase>
+  )
+}
+
+/** 解锁地图 I：旗子插在新地块上（彩色，科技卡图标） */
+export function IconLand(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 新地块 */}
+      <path
+        d="M5 12l3.5-6.1h7L19 12l-3.5 6.1h-7z"
+        fill="#9cbd63"
+        stroke="#5f7a42"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+      />
+      {/* 旗杆与旗 */}
+      <path d="M12 15.6V4.2" stroke="#8c6239" stroke-width="1.6" stroke-linecap="round" />
+      <path
+        d="M12 4.4h4.6l-1.2 1.9 1.2 1.9H12z"
+        fill="#c0654c"
+        stroke="#8f4c2f"
+        stroke-width="1.1"
+        stroke-linejoin="round"
+      />
+    </IconBase>
+  )
+}
+
+/** 粘土烧砖：两块砖坯顶上一簇火（彩色，科技卡图标） */
+export function IconBrick(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 火 */}
+      <path
+        d="M12 2.8c1.3 1.6 2 2.6 2 3.6 0 1.2-.9 2-2 2s-2-.8-2-2c0-1 .7-2 2-3.6z"
+        fill="#ff7a33"
+        stroke="#d14e2a"
+        stroke-width="1"
+        stroke-linejoin="round"
+      />
+      <path d="M12 6.8c.5-.7.8-1.1.8-1.6 0-.5-.3-.9-.8-1.5-.5.6-.8 1-.8 1.5 0 .5.3.9.8 1.6z" fill="#ffd06b" stroke="none" />
+      {/* 两块砖坯 */}
+      <rect x="3.8" y="13.8" width="8" height="5.4" rx="1.3" fill="#c07a5c" stroke="#8f4c2f" stroke-width="1.3" />
+      <rect x="12.2" y="13.8" width="8" height="5.4" rx="1.3" fill="#c07a5c" stroke="#8f4c2f" stroke-width="1.3" />
+      <rect x="8" y="8" width="8" height="5.4" rx="1.3" fill="#d98d68" stroke="#8f4c2f" stroke-width="1.3" />
+    </IconBase>
+  )
+}
+
+/** 铁器造工具：锤子敲着一块铁锭（彩色，科技卡图标） */
+export function IconTools(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 铁锭 */}
+      <path
+        d="M4.6 19.2l1.9-3.4h11l1.9 3.4z"
+        fill="#7a8490"
+        stroke="#4c5560"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 锤柄与锤头 */}
+      <path d="M7.4 14.2 13.2 8.4" stroke="#a97c50" stroke-width="2.2" stroke-linecap="round" />
+      <rect
+        x="11.2"
+        y="5.2"
+        width="6.4"
+        height="3.8"
+        rx="1"
+        fill="#89939f"
+        stroke="#4c5560"
+        stroke-width="1.3"
+        transform="rotate(45 14.4 7.1)"
+      />
+    </IconBase>
+  )
+}
+
+/** 挖石坑：草皮下挖出阶梯石坑，台阶与坑底搁着石头（彩色，科技卡图标） */
+export function IconStonePit(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 土层与草皮 */}
+      <rect x="1.8" y="5.8" width="20.4" height="14" rx="1.4" fill="#c8b58d" stroke="#8a7f70" stroke-width="1.3" />
+      <rect x="1.8" y="5.8" width="20.4" height="3" rx="1.4" fill="#9cbd63" stroke="#5f7a42" stroke-width="1.2" />
+      {/* 阶梯坑剖面 */}
+      <path
+        d="M6.5 5.8v3.6h2.1V15h6.8V9.4h2.1V5.8z"
+        fill="#ab9068"
+        stroke="#7f6c3a"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 坑底的石头 */}
+      <ellipse cx="10.6" cy="13.8" rx="1.7" ry="1.1" fill="#b0a594" stroke="#8a7f70" stroke-width="1.1" />
+      <ellipse cx="13.7" cy="13.9" rx="1.3" ry="0.9" fill="#b0a594" stroke="#8a7f70" stroke-width="1.1" />
+    </IconBase>
+  )
+}
+
 /** 交易锁着：一把挂锁（线性单色，工具栏一套） */
 export function IconLock(props: IconProps) {
   return (

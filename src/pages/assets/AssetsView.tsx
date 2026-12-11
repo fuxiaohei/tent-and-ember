@@ -80,9 +80,11 @@ interface WallEntry {
 /** 24 格图标的显示尺寸；建筑图标是 48 格画的，按原大摆 */
 const ICON_PX = 30
 const MARK_PX = 56
+/** 科技卡图标在 TradeDock 里按 44 原大显示，素材墙跟着原大，不缩 */
+const TECH_PX = 44
 
-function iconWallEntry(entry: IconEntry): WallEntry {
-  return { label: entry.name, title: `Icon${entry.name}`, Icon: entry.Icon, size: ICON_PX }
+function iconWallEntry(entry: IconEntry, size = ICON_PX): WallEntry {
+  return { label: entry.name, title: `Icon${entry.name}`, Icon: entry.Icon, size }
 }
 
 /** 每档摆什么：Buildings 先摆建造菜单那几张建筑图标，再摆工地阶段图标 */
@@ -98,7 +100,7 @@ const WALL: Readonly<Record<IconGroupId, readonly WallEntry[]>> = {
     })),
     ...ICON_ENTRIES.buildings.map(iconWallEntry),
   ],
-  tech: ICON_ENTRIES.tech.map(iconWallEntry),
+  tech: ICON_ENTRIES.tech.map((entry) => iconWallEntry(entry, TECH_PX)),
 }
 
 export function AssetsView() {
