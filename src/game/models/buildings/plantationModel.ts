@@ -23,7 +23,7 @@ import { quadSide } from '@src/game/models/kit/light'
 import { TAU, localFrame, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, type SwayRange } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import {
@@ -264,8 +264,9 @@ export function pushFruitPile(positions: number[], colors: number[]): void {
 /**
  * 晾架：两根立柱、一根横梁；`built` 为 false 只立两根柱（梁还没上）。
  * 梁上爬着藤叶，梁下挂着果串 —— 收下来的果先挂在架上风干。
+ * 返回果串的风摆段：挂点柔度 0、串底最大，两串幅度错开相位才不齐步晃。
  */
-export function pushDryingRack(positions: number[], colors: number[], built = true): void {
+export function pushDryingRack(positions: number[], colors: number[], built = true): SwayRange[] {
   const [a, b] = RACK.posts
   const topOf = (post: { readonly x: number; readonly z: number }): Vec3 => [
     post.x,
@@ -284,7 +285,7 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
       C.woodLight,
     )
   }
-  if (!built) return
+  if (!built) return []
   pushBeam(positions, colors, topOf(a), topOf(b), RACK.beamRadius, C.wood, 5, C.woodDark)
   // 梁上的藤叶：一撮撮压在梁顶，两色错开才不像一排绿球
   RACK.vines.forEach((vine, index) => {
@@ -300,11 +301,14 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
     )
   })
   // 梁下挂的果串：细绳垂下来，串上几颗果，顶上搭一片叶盖住绳头
+  const sway: SwayRange[] = []
   RACK.bunches.forEach((bunch, index) => {
     const x = a.x + (b.x - a.x) * bunch.t
     const z = a.z + (b.z - a.z) * bunch.t
     const knot = BASE_Y + RACK.height - bunch.drop
+    const ropeStart = positions.length / 3
     pushBeam(positions, colors, [x, BASE_Y + RACK.height - 0.012, z], [x, knot, z], 0.004, C.rope, 4)
+    const fruitStart = positions.length / 3
     for (let i = 0; i < bunch.count; i++) {
       pushPebble(
         positions,
@@ -318,7 +322,18 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
       )
     }
     pushPebble(positions, colors, x, z, 0.04, 0.03, C.sprout, knot - 0.008)
+    // 绳子的柔度沿垂挂方向线性放大（挂点 0 → 结头给满），果串整块同柔度、同相位，
+    // 才是整串荡而不是每颗果各晃各的；两串幅度略差，相位错开不齐步。吃本体那份风摆材质
+    const attachY = BASE_Y + RACK.height - 0.012
+    const amp = index === 0 ? 5.5 : 4.8
+    sway.push({
+      start: ropeStart,
+      end: fruitStart,
+      flex: (y) => Math.max(0, (attachY - y) / bunch.drop) * amp,
+    })
+    sway.push({ start: fruitStart, end: positions.length / 3, flex: amp })
   })
+  return sway
 }
 
 /** 育苗架、水槽、藤筐脚下各垫一片踩实的土：木头压青草，靠这圈土才分得开 */
@@ -359,7 +374,7 @@ export function buildPlantationGeometry(): FinishedBuilding {
   pushTrough(bodyPositions, bodyColors)
   pushBaskets(bodyPositions, bodyColors)
   pushFruitPile(bodyPositions, bodyColors)
-  pushDryingRack(bodyPositions, bodyColors)
+  const rackSway = pushDryingRack(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -372,6 +387,7 @@ export function buildPlantationGeometry(): FinishedBuilding {
     parts: {
       body: buildingGeometryOf(bodyPositions, bodyColors, 'plantation-body', [
         ...tentSwayRanges(tentSway, TENT),
+        ...rackSway,
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'plantation-shadow'),
       doorGlow: buildingGeometryOf(glowPositions, glowColors, 'plantation-door-glow'),
