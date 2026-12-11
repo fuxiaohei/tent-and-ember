@@ -193,6 +193,10 @@ export const zhCN = {
       plank: '木板',
       'smoked-fish': '熏鱼',
       coin: '金币',
+      clay: '黏土',
+      brick: '砖',
+      metal: '金属',
+      tools: '工具',
     },
     trend: { up: '上升', down: '下降', flat: '持平' },
     /** 如 "木头 1.20K，持平" */

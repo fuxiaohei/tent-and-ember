@@ -1,5 +1,5 @@
 /**
- * 时间栏下面的资源栏：第一行木头 / 石头 / 食物 / 鱼，AGE II 后第二行木板 / 熏鱼 / 金币，
+ * 时间栏下面的资源栏：AGE I 一行、AGE II 两行、AGE III 三行（分档在 `resourceRowsOf`），
  * 每段 图标 + 数值 + 趋势符号。
  *
  * 数字是仓储合计：生产建筑场里的存量、在途车、成熟田都不算，车送到仓储才涨。
@@ -7,7 +7,7 @@
  * 所以生产一起步箭头就动，不用等车到；方向由世界在整点采样结算，进死区算平，
  * 连续两个采样同向才翻。
  */
-import { For, Show, type JSX } from 'solid-js'
+import { For, type JSX } from 'solid-js'
 import type {
   ResourceKind,
   ResourceStock,
@@ -15,9 +15,8 @@ import type {
   TrendStates,
 } from '@src/game/core/resources'
 import {
-  AGE2_RESOURCE_KINDS,
-  BASIC_RESOURCE_KINDS,
   formatResource,
+  resourceRowsOf,
 } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
@@ -90,14 +89,13 @@ function ResourceCells(props: {
 export function ResourceBar(props: ResourceBarProps) {
   return (
     <div class="home_res" role="group" aria-label={strings.resources.label}>
-      <div class="home_res-row">
-        <ResourceCells kinds={BASIC_RESOURCE_KINDS} stock={props.stock} trends={props.trends} />
-      </div>
-      <Show when={props.age >= 2}>
-        <div class="home_res-row">
-          <ResourceCells kinds={AGE2_RESOURCE_KINDS} stock={props.stock} trends={props.trends} />
-        </div>
-      </Show>
+      <For each={resourceRowsOf(props.age)}>
+        {(kinds) => (
+          <div class="home_res-row">
+            <ResourceCells kinds={kinds} stock={props.stock} trends={props.trends} />
+          </div>
+        )}
+      </For>
     </div>
   )
 }

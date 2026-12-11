@@ -617,6 +617,74 @@ export function IconClay(props: IconProps) {
   )
 }
 
+/** 砖：烧好的砖掊了三块，深红的窑变色（黏土的产物） */
+export function IconBrick(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="7.6" y="5.8" width="8.8" height="5.6" rx="1.2" fill="#ad4f38" stroke="#7e3524" stroke-width="1.5" />
+      <rect x="3.4" y="12.2" width="8.8" height="5.6" rx="1.2" fill="#ad4f38" stroke="#7e3524" stroke-width="1.5" />
+      <rect x="11.8" y="12.2" width="8.8" height="5.6" rx="1.2" fill="#ad4f38" stroke="#7e3524" stroke-width="1.5" />
+      <path d="M9.8 8.6h4.4M5.6 15h4.4M14 15h4.4" stroke="#7e3524" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 金属工具：铁头木柄的锤子（铁矿的产物） */
+export function IconTools(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M9.4 10 15.8 20.6" stroke="#a97c50" stroke-width="2.4" stroke-linecap="round" />
+      <rect x="4.6" y="5.4" width="9.6" height="4.6" rx="1.2" fill="#89939f" stroke="#4c5560" stroke-width="1.5" />
+      <path d="M12.4 6v3.4" stroke="#4c5560" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 小麦：三支麦穗扎成一束、腰里系着草绳（粮食产物） */
+export function IconWheat(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 左右两支 */}
+      <g transform="rotate(-16 12 17.6)">
+        <path d="M12 3c-1.7 2-2.6 4.1-2.6 6.2 0 2.8.9 5.1 2.6 7.8 1.7-2.7 2.6-5 2.6-7.8 0-2.1-.9-4.2-2.6-6.2z" fill="#e8b44e" stroke="#b07a32" stroke-width="1.3" stroke-linejoin="round" />
+        <path d="M12 3.2V1.2" stroke="#b07a32" stroke-width="1.1" stroke-linecap="round" />
+      </g>
+      <g transform="rotate(16 12 17.6)">
+        <path d="M12 3c-1.7 2-2.6 4.1-2.6 6.2 0 2.8.9 5.1 2.6 7.8 1.7-2.7 2.6-5 2.6-7.8 0-2.1-.9-4.2-2.6-6.2z" fill="#e8b44e" stroke="#b07a32" stroke-width="1.3" stroke-linejoin="round" />
+        <path d="M12 3.2V1.2" stroke="#b07a32" stroke-width="1.1" stroke-linecap="round" />
+      </g>
+      {/* 中间一支压在最上 */}
+      <path d="M12 2.6c-1.9 2.2-2.9 4.5-2.9 6.8 0 3 1 5.5 2.9 8.3 1.9-2.8 2.9-5.3 2.9-8.3 0-2.3-1-4.6-2.9-6.8z" fill="#e8b44e" stroke="#b07a32" stroke-width="1.3" stroke-linejoin="round" />
+      <path d="M9.9 9.4 12 10.5l2.1-1.1M10.1 12.8 12 13.8l1.9-1" stroke="#b07a32" stroke-width="1" stroke-linecap="round" />
+      <path d="M12 2.8V.8" stroke="#b07a32" stroke-width="1.1" stroke-linecap="round" />
+      {/* 草绳腰带 */}
+      <rect x="7.8" y="15" width="8.4" height="2.8" rx="1.2" fill="#c9a05c" stroke="#8a7350" stroke-width="1.3" />
+      {/* 束下的麦秸 */}
+      <path d="M9.4 18 7.8 21.6M12 18v3.8M14.6 18l1.6 3.6" stroke="#b07a32" stroke-width="1.6" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 卷心菜：浅绿菜心坐在一圈摊开的外叶上（蔬菜产物） */
+export function IconCabbage(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 摊开的外叶 */}
+      <g fill="#82ab5e" stroke="#4e6f36" stroke-width="1.3">
+        <path d="M12 11c-1.5 2.6-1.5 5.6 0 8.4 1.5-2.8 1.5-5.8 0-8.4z" transform="rotate(-52 12 11)" />
+        <path d="M12 11c-1.5 2.6-1.5 5.6 0 8.4 1.5-2.8 1.5-5.8 0-8.4z" transform="rotate(-26 12 11)" />
+        <path d="M12 11c-1.6 2.8-1.6 6 0 9 1.6-3 1.6-6.2 0-9z" />
+        <path d="M12 11c-1.5 2.6-1.5 5.6 0 8.4 1.5-2.8 1.5-5.8 0-8.4z" transform="rotate(26 12 11)" />
+        <path d="M12 11c-1.5 2.6-1.5 5.6 0 8.4 1.5-2.8 1.5-5.8 0-8.4z" transform="rotate(52 12 11)" />
+      </g>
+      {/* 菜心 */}
+      <circle cx="12" cy="10.4" r="5.8" fill="#cfe0a2" stroke="#5f7a42" stroke-width="1.4" />
+      <path d="M12 5.2c-1.6 1.6-2.4 3.3-2.4 5.2M12 5.2c1.6 1.6 2.4 3.3 2.4 5.2" stroke="#7fa65c" stroke-width="1.1" stroke-linecap="round" />
+      <circle cx="12" cy="5.4" r="1.1" fill="#a9c97e" stroke="#5f7a42" stroke-width="1" />
+    </IconBase>
+  )
+}
+
 /** 铁矿石：深灰金属块 + 铜色矿点 */
 export function IconIronOre(props: IconProps) {
   return (
@@ -636,6 +704,17 @@ export function IconIronOre(props: IconProps) {
         stroke-width="1.2"
         stroke-linejoin="round"
       />
+    </IconBase>
+  )
+}
+
+/** 金属：两摞铁锭（铁矿的产物） */
+export function IconMetal(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="4.6" y="16.2" width="14.8" height="3.8" rx="1" fill="#6d7783" stroke="#4c5560" stroke-width="1.5" />
+      <rect x="7.6" y="10.2" width="8.8" height="3.8" rx="1" fill="#89939f" stroke="#4c5560" stroke-width="1.5" />
+      <path d="M9 12.1h6" stroke="#4c5560" stroke-width="1.2" stroke-linecap="round" />
     </IconBase>
   )
 }
@@ -687,6 +766,48 @@ export function IconCorn(props: IconProps) {
         stroke-width="1"
         stroke-linecap="round"
       />
+    </IconBase>
+  )
+}
+
+/** 单支麦穗：沉甸甸的麦穗 + 两片叶（彩色，科技卡图标） */
+export function IconWheatEar(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 麦芒 */}
+      <path d="M12 2.8V1M10.3 4.4 8.2 2.2M13.7 4.4l2.1-2.2" stroke="#b07a32" stroke-width="1.2" />
+      {/* 穗身 */}
+      <path
+        d="M12 2.8c-1.9 2.2-2.9 4.6-2.9 7 0 3 1 5.6 2.9 8.6 1.9-3 2.9-5.6 2.9-8.6 0-2.4-1-4.8-2.9-7z"
+        fill="#e8b44e"
+        stroke="#b07a32"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+      />
+      {/* 麦粒的缝 */}
+      <path d="M9.7 8.4 12 9.5l2.3-1.1M9.7 11.7 12 12.8l2.3-1.1M10 14.9 12 16l2-1.1" stroke="#b07a32" stroke-width="1" stroke-linecap="round" />
+      {/* 秆 */}
+      <path d="M12 18.4v3" stroke="#8c6239" stroke-width="1.6" stroke-linecap="round" />
+      {/* 两片叶 */}
+      <path d="M11.9 20c-2.5-.2-4.1 1-4.7 2.8 2.5.2 4.1-1 4.7-2.8z" fill="#94b068" stroke="#5f7a42" stroke-width="1.3" stroke-linejoin="round" />
+      <path d="M12.1 20c2.5-.2 4.1 1 4.7 2.8-2.5.2-4.1-1-4.7-2.8z" fill="#94b068" stroke="#5f7a42" stroke-width="1.3" stroke-linejoin="round" />
+    </IconBase>
+  )
+}
+
+/** 菜心：包叶缝分瓣的浅绿菜心 + 两片外叶（彩色，科技卡图标） */
+export function IconCabbageHead(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 外叶 */}
+      <path d="M8.4 15.6c-2.9.4-4.9 1.9-5.6 4.2 2.9.5 5.1-.9 6-3.2z" fill="#94b068" stroke="#5f7a42" stroke-width="1.3" stroke-linejoin="round" />
+      <path d="M15.6 15.6c2.9.4 4.9 1.9 5.6 4.2-2.9.5-5.1-.9-6-3.2z" fill="#94b068" stroke="#5f7a42" stroke-width="1.3" stroke-linejoin="round" />
+      {/* 菜心 */}
+      <circle cx="12" cy="11.4" r="6.6" fill="#c2dd93" stroke="#5f7a42" stroke-width="1.4" />
+      {/* 包叶的缝 */}
+      <path d="M12 4.8c-2.1 2.4-3.2 4.5-3.2 6.6 0 2.1 1.1 4.2 3.2 6.6M12 4.8c2.1 2.4 3.2 4.5 3.2 6.6 0 2.1-1.1 4.2-3.2 6.6" stroke="#7fa65c" stroke-width="1.1" stroke-linecap="round" />
+      {/* 顶心 */}
+      <circle cx="12" cy="5.6" r="1.2" fill="#a9c97e" stroke="#5f7a42" stroke-width="1" />
     </IconBase>
   )
 }
@@ -784,8 +905,8 @@ export function IconLand(props: IconProps) {
   )
 }
 
-/** 粘土烧砖：两块砖坯顶上一簇火（彩色，科技卡图标） */
-export function IconBrick(props: IconProps) {
+/** 砖窑烧砖：两块砖坯顶上一簇火（彩色，科技卡图标） */
+export function IconBrickKiln(props: IconProps) {
   return (
     <IconBase size={props.size}>
       {/* 火 */}
@@ -806,7 +927,7 @@ export function IconBrick(props: IconProps) {
 }
 
 /** 铁器造工具：锤子敲着一块铁锭（彩色，科技卡图标） */
-export function IconTools(props: IconProps) {
+export function IconToolForge(props: IconProps) {
   return (
     <IconBase size={props.size}>
       {/* 铁锭 */}

@@ -270,7 +270,7 @@ export const en = {
   resources: {
     /** 整段的读屏名 */
     label: 'Resources',
-    /** 七项名字 */
+    /** 每种资源的名字 */
     name: {
       wood: 'Wood',
       stone: 'Stone',
@@ -279,6 +279,10 @@ export const en = {
       plank: 'Planks',
       'smoked-fish': 'Smoked Fish',
       coin: 'Coins',
+      clay: 'Clay',
+      brick: 'Bricks',
+      metal: 'Metal',
+      tools: 'Tools',
     },
     /** 趋势词 */
     trend: {

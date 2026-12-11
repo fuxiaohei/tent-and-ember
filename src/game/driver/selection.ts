@@ -6,8 +6,8 @@ import { clamp } from '@src/game/core/math'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
 import {
-  BASIC_RESOURCE_KINDS,
-  STORED_RESOURCE_KINDS,
+  isStoredResourceKind,
+  resourceRowsOf,
   type ResourceKind,
 } from '@src/game/core/resources'
 import type { SelectionView, TileSelection } from './types'
@@ -142,7 +142,9 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             total: store.total,
             capacity: store.capacity,
             stock: store.stock,
-            kinds: view.experience.age >= 2 ? STORED_RESOURCE_KINDS : BASIC_RESOURCE_KINDS,
+            kinds: resourceRowsOf(view.experience.age)
+              .flat()
+              .filter(isStoredResourceKind),
           },
         }),
     // 采到的那部分已经从树 / 石头 / 鱼里扣走：卡片显示目标格还剩多少

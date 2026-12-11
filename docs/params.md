@@ -41,7 +41,7 @@
 | `IRON_ORE_PER_DEPOSIT` | `[320,768]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
 | `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
 | `TRAIT_MATCH_BONUS` | `1.25` |
 | `MOOD_BASE` | `60` |
@@ -100,7 +100,7 @@
 | `ORDER_DAYS_MAX` | `15` |
 | `ORDER_PRICE_RATE` | `2` |
 | `ORDER_XP` | `5` |
-| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0}` |
+| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |
@@ -200,11 +200,14 @@
 | --- | --- |
 | `BASIC_RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
 | `AGE2_RESOURCE_KINDS` | `["plank","smoked-fish","coin"]` |
-| `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin"]` |
-| `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish"]` |
-| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0}` |
+| `AGE3_RESOURCE_KINDS` | `["clay","brick","metal","tools"]` |
+| `AGE3_ROW2_KINDS` | `["plank","smoked-fish","clay","brick"]` |
+| `AGE3_ROW3_KINDS` | `["metal","tools","coin"]` |
+| `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin","clay","brick","metal","tools"]` |
+| `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","clay","brick","metal","tools"]` |
+| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
 | `FLAT_TREND` | `{"shown":"flat","pending":null}` |
-| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null},"plank":{"shown":"flat","pending":null},"smoked-fish":{"shown":"flat","pending":null},"coin":{"shown":"flat","pending":null}}` |
+| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null},"plank":{"shown":"flat","pending":null},"smoked-fish":{"shown":"flat","pending":null},"coin":{"shown":"flat","pending":null},"clay":{"shown":"flat","pending":null},"brick":{"shown":"flat","pending":null},"metal":{"shown":"flat","pending":null},"tools":{"shown":"flat","pending":null}}` |
 | `TREND_DEADBAND` | `0.5` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 

@@ -268,7 +268,7 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 /** 鱼每恢复 1 点要多少游戏秒：2 小时 */
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
-/** 开局存量：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 */
+/** 开局存量：木头 50、食物 100，其余都是 0 */
 export const DEFAULT_RESOURCES: ResourceStock = {
   wood: 50,
   stone: 0,
@@ -277,6 +277,10 @@ export const DEFAULT_RESOURCES: ResourceStock = {
   plank: 0,
   'smoked-fish': 0,
   coin: 0,
+  clay: 0,
+  brick: 0,
+  metal: 0,
+  tools: 0,
 }
 
 /** 人口栏的三个数：人口 / 已上工 / 岗位 */
@@ -468,7 +472,7 @@ export const ORDER_PRICE_RATE = 2
 /** 交齐一张订单给多少经验 */
 export const ORDER_XP = 5
 
-/** 一条产线的日产量估算（订单估量用）：木 / 鱼 / 石各一座场、食一个种植园、加工品一座坊；金币不算货 */
+/** 一条产线的日产量估算（订单估量用）：木 / 鱼 / 石各一座场、食一个种植园、加工品一座坊；没产线的货按 0 */
 export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   wood: 17,
   stone: 8.5,
@@ -477,6 +481,10 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   plank: 5.7,
   'smoked-fish': 5.7,
   coin: 0,
+  clay: 0,
+  brick: 0,
+  metal: 0,
+  tools: 0,
 }
 
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */

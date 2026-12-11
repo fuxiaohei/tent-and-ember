@@ -4,6 +4,7 @@ import {
   addStock,
   canAfford,
   formatResource,
+  resourceRowsOf,
   resourceStockOf,
   spendResources,
   storageTotal,
@@ -29,6 +30,25 @@ describe('资源', () => {
     for (const raw of ['', '-5', '1.5', 'abc', ' 1000', '99999999999999999999']) {
       expect(resourceStockOf(raw)).toEqual(DEFAULT_RESOURCES)
     }
+  })
+
+  it('资源栏分档：AGE I 一行，AGE II 金币跟在第二行，AGE III 黏土与砖挤进第二行、金属工具金币走第三行', () => {
+    expect({
+      age1: resourceRowsOf(1),
+      age2: resourceRowsOf(2),
+      age3: resourceRowsOf(3),
+    }).toEqual({
+      age1: [['wood', 'stone', 'food', 'fish']],
+      age2: [
+        ['wood', 'stone', 'food', 'fish'],
+        ['plank', 'smoked-fish', 'coin'],
+      ],
+      age3: [
+        ['wood', 'stone', 'food', 'fish'],
+        ['plank', 'smoked-fish', 'clay', 'brick'],
+        ['metal', 'tools', 'coin'],
+      ],
+    })
   })
 
   it('建造费用够不够；扣费按传入顺序跨仓储扣，不够时输入不动', () => {

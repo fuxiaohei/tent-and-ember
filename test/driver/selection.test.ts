@@ -17,7 +17,6 @@ import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 import {
   BASIC_RESOURCE_KINDS,
   EMPTY_RESOURCES,
-  STORED_RESOURCE_KINDS,
 } from '@src/game/core/resources'
 import type { SiteView } from '@src/game/world/gameWorld'
 import { makeDriver } from './fixtures'
@@ -244,7 +243,11 @@ describe('选中与卡片', () => {
     // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列六种仓储货物（金币在资源栏）
     expect(
       selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
-    ).toEqual(STORED_RESOURCE_KINDS)
+    ).toEqual(['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'])
+    // AGE III 再列黏土 / 砖 / 金属 / 工具（与资源栏第三行同一批，功能接入前恒 0）
+    expect(
+      selectionOf({ ...view, experience: { ...view.experience, age: 3 } }, camp)?.storage?.kinds,
+    ).toEqual(['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish', 'clay', 'brick', 'metal', 'tools'])
   })
   it('场景点人收格换独立卡、卡内点人就地展开；换格收人', async () => {
     // 假场景各管各的圈：`setSelected` 管格圈、`setSelectedVillager` 管人圈、`flyToVillager` 记飞镜头

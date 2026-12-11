@@ -1,5 +1,5 @@
 /**
- * 资源：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 金币 的存量与趋势。
+ * 资源：木头 / 石头 / 食物 / 鱼 / 木板 / 熏鱼 / 黏土 / 砖 / 金属 / 工具 / 金币 的存量与趋势。
  *
  * 只产出数据，不依赖 three / DOM。
  */
@@ -8,13 +8,36 @@ import { DEFAULT_RESOURCES } from '@src/game/core/balance'
 /** AGE I 就有的基础资源，资源栏第一行 */
 export const BASIC_RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
 
-/** AGE II 的资源，资源栏第二行；生产与贸易接入后不再恒 0 */
+/** AGE II 的资源，资源栏第二行 */
 export const AGE2_RESOURCE_KINDS = ['plank', 'smoked-fish', 'coin'] as const
 
-/** 资源种类，资源栏按这个顺序排 */
-export const RESOURCE_KINDS = [...BASIC_RESOURCE_KINDS, ...AGE2_RESOURCE_KINDS] as const
+/** AGE III 的产物资源：功能接入前恒 0 */
+export const AGE3_RESOURCE_KINDS = ['clay', 'brick', 'metal', 'tools'] as const
+
+/** AGE III 资源栏第二行：AGE II 那行挤进黏土与砖，金币挪去第三行 */
+export const AGE3_ROW2_KINDS = ['plank', 'smoked-fish', 'clay', 'brick'] as const
+
+/** AGE III 资源栏第三行：金属 / 工具 / 金币 */
+export const AGE3_ROW3_KINDS = ['metal', 'tools', 'coin'] as const
+
+/** 资源种类总表：存量 / 趋势 / 存档都按这个键走 */
+export const RESOURCE_KINDS = [
+  ...BASIC_RESOURCE_KINDS,
+  ...AGE2_RESOURCE_KINDS,
+  ...AGE3_RESOURCE_KINDS,
+] as const
 
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
+
+/**
+ * 资源栏的行：AGE I 一行、AGE II 两行、AGE III 三行。
+ * 地块卡的货行跟着同一份分档走。
+ */
+export function resourceRowsOf(age: number): readonly (readonly ResourceKind[])[] {
+  if (age < 2) return [BASIC_RESOURCE_KINDS]
+  if (age >= 3) return [BASIC_RESOURCE_KINDS, AGE3_ROW2_KINDS, AGE3_ROW3_KINDS]
+  return [BASIC_RESOURCE_KINDS, AGE2_RESOURCE_KINDS]
+}
 
 /** 占仓储容量的资源：金币是货币，不算仓储货物 */
 export type StoredResourceKind = Exclude<ResourceKind, 'coin'>
