@@ -15,8 +15,8 @@ interface DebugBarProps {
   readonly stats: SceneStats | null
   readonly season: SeasonKind
   readonly onPickSeason: (season: SeasonKind) => void
-  readonly weather: Weather | 'auto'
-  readonly onPickWeather: (weather: Weather | 'auto') => void
+  readonly weather: Weather | 'auto' | 'paused'
+  readonly onPickWeather: (weather: Weather | 'auto' | 'paused') => void
   /** 自动档的预告：还要多久换、下一个是什么天气 */
   readonly weatherHint: string
   /** 地图页自身不显示跳地图的入口 */

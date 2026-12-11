@@ -54,6 +54,8 @@ export const zhCN = {
     name: { sunny: '晴', cloudy: '多云', rain: '雨', snow: '雪' },
     /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
     auto: '自动',
+    /** 暂停档：定格晴天，下一换天气预告收起 */
+    paused: '暂停',
     /** 自动档的下一换天气预告 */
     countdown: (left, name) => `还有 ${left} · ${name}`,
     hours: (value) => `${value} 小时`,
@@ -160,6 +162,11 @@ export const zhCN = {
     /** 如 "冬 第2/5天 · 第20年" */
     calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
       `${season} 第${day}/${daysPerSeason}天 · 第${year}年`,
+    /** 折叠态的日历读数：季节 · 年份，不带天数 */
+    calendarShort: (season: string, year: number) => `${season} · 第${year}年`,
+    /** 折叠 / 展开时间栏的按钮 */
+    collapse: '收起',
+    expand: '展开',
     musicOn: '音乐：开',
     musicOff: '音乐：关',
     soundOn: '音效：开',

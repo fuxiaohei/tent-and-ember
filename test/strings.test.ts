@@ -63,7 +63,7 @@ describe('语种', () => {
       season: '冬',
       newGame: '新游戏',
       seasonOptions: ['春', '夏', '秋', '冬'],
-      weatherOptions: ['自动', '晴', '多云', '雨', '雪'],
+      weatherOptions: ['自动', '暂停', '晴', '多云', '雨', '雪'],
     })
 
     setLang('en')

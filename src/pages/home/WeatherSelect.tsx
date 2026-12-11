@@ -7,9 +7,9 @@ import { Dropdown } from '@src/ui/Dropdown'
 import { weatherOptions } from '@src/ui/weatherOptions'
 
 interface WeatherSelectProps {
-  /** `'auto'` = 天气自己滚；四档里任一档是钉住 */
-  readonly value: Weather | 'auto'
-  readonly onChange: (weather: Weather | 'auto') => void
+  /** `'auto'` = 天气自己滚；`'paused'` = 定格晴天；四档里任一档是钉住 */
+  readonly value: Weather | 'auto' | 'paused'
+  readonly onChange: (weather: Weather | 'auto' | 'paused') => void
 }
 
 export function WeatherSelect(props: WeatherSelectProps) {

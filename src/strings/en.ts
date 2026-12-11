@@ -99,6 +99,8 @@ export const en = {
     } satisfies Record<Weather, string>,
     /** 自动档（默认）：天气自己滚；选四档里任一档是钉住 */
     auto: 'Auto',
+    /** 暂停档：定格晴天，下一换天气预告收起 */
+    paused: 'Paused',
     /** 自动档的下一换天气预告 */
     countdown: (left: string, name: string) => `in ${left} · ${name}`,
     hours: (value: number) => `${value} h`,
@@ -240,6 +242,11 @@ export const en = {
     /** 日历读数，如 "Spring D1/5 · Y1" */
     calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
       `${season} D${day}/${daysPerSeason} · Y${year}`,
+    /** 折叠态的日历读数：季节 · 年份，不带天数 */
+    calendarShort: (season: string, year: number) => `${season} · Y${year}`,
+    /** 折叠 / 展开时间栏的按钮 */
+    collapse: 'Collapse',
+    expand: 'Expand',
     /** 音乐开关的 tooltip / 读屏名 */
     musicOn: 'Music: on',
     musicOff: 'Music: off',

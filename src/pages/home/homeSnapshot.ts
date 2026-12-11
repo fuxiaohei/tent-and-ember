@@ -148,10 +148,10 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     )
   })
   const [season, setSeason] = createSignal<SeasonKind>(DEFAULT_SEASON)
-  const [weatherPick, setWeatherPick] = createSignal<Weather | 'auto'>('auto')
-  /** 日夜交替 / 天气变化两个开关：关 = 定格白天 / 定格晴天 */
+  /** 天气下拉的档：`'auto'` 自己滚 / `'paused'` 定格晴天 / 四档钉住；顶栏的天气开关读写同一个值 */
+  const [weatherPick, setWeatherPick] = createSignal<Weather | 'auto' | 'paused'>('auto')
+  /** 日夜交替开关：关 = 定格白天 */
   const [dayNightOn, setDayNightOn] = createSignal(true)
-  const [weatherFlowOn, setWeatherFlowOn] = createSignal(true)
   const [weather, setWeather] = createSignal<Weather>(DEFAULT_WEATHER)
   /** 自动档的预告：还要多久换、下一个是什么天气（钉住时收起） */
   const [weatherHint, setWeatherHint] = createSignal('')
@@ -203,7 +203,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     tech: { owned: [] },
   })
   let tradeSignature = ''
-  /** 关掉天气再开不算立刻变：这轮过程到点后才从下一个变档起跟 */
+  /** 从暂停恢复不算立刻变：这轮过程到点后才从下一个变档起跟 */
   let weatherResuming = false
   let weatherHoldUntil = 0
   /** 小镇只吃哪几种口粮：Town 面板按它勾选，改完下一帧从世界快照回来 */
@@ -385,21 +385,23 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
 
   /** 天气过程序列：自动档才跟，钉住的固定档不动；顺带算下一换天气的预告 */
   const syncWeather = (view: WorldView): void => {
-    if (weatherPick() !== 'auto') return
+    const pick = weatherPick()
+    // 暂停 = 定格晴天、钉住 = 定格那一档：都不跟过程，预告也收掉；
+    // 从暂停恢复不算立刻变，这轮到点后才从下一个变档起生效
+    if (pick !== 'auto') {
+      weatherResuming = pick === 'paused'
+      if (weatherHint() !== '') setWeatherHint('')
+      return
+    }
     const seed = view.grid.seed
     const omen = omenOf(seed, calendarAt(view.seconds).year)
     const spell = weatherAt(seed, view.seconds, omen)
-    // 关着 = 晴天定住；再开只是恢复跟随，这轮到点后才从下一个变档起生效
-    if (!weatherFlowOn()) {
-      weatherResuming = true
-      return
-    }
     if (weatherResuming) {
       weatherResuming = false
       weatherHoldUntil = spell.end
     }
-    if (view.seconds < weatherHoldUntil) return
-    applyWeather(spell.weather)
+    // 预告照常：下一个变档就是真正换天的时刻；到点前只是不落地
+    if (view.seconds >= weatherHoldUntil) applyWeather(spell.weather)
     const nextCal = calendarAt(spell.end)
     const next = weatherAt(seed, spell.end, omenOf(seed, nextCal.year))
     const left = spell.end - view.seconds
@@ -620,7 +622,6 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     season,
     weatherPick,
     dayNightOn,
-    weatherFlowOn,
     weather,
     weatherHint,
     omen,
@@ -654,7 +655,6 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     setWeather,
     setWeatherPick,
     setDayNightOn,
-    setWeatherFlowOn,
     setPlacing,
     setCampBuilt,
     handleFrame,

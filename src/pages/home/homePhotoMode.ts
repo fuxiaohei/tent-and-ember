@@ -15,12 +15,12 @@ import { downloadPhoto, photoFileName } from '@src/pages/home/photoName'
 export interface PhotoModeDeps {
   driver(): GameDriver | null
   season(): SeasonKind
-  weatherPick(): Weather | 'auto'
+  weatherPick(): Weather | 'auto' | 'paused'
   calendar(): GameCalendar
   mapName(): string
   setSpeed(next: GameSpeed): void
   pickSeason(next: SeasonKind): void
-  pickWeather(next: Weather | 'auto'): void
+  pickWeather(next: Weather | 'auto' | 'paused'): void
   cancelPlacing(): void
   closeDock(): void
 }
@@ -36,7 +36,7 @@ export function createPhotoMode(deps: PhotoModeDeps) {
   /** 进照片模式前的倍率 / 季节 / 天气档：退出原样还原 */
   let speedBeforePhoto: GameSpeed = 0
   let seasonBeforePhoto: SeasonKind = 'spring'
-  let weatherPickBeforePhoto: Weather | 'auto' = 'auto'
+  let weatherPickBeforePhoto: Weather | 'auto' | 'paused' = 'auto'
   let photoHintTimer = 0
 
   /** 进照片模式：记下倍率 / 季节 / 天气档，收掉选中与面板，世界暂停 */

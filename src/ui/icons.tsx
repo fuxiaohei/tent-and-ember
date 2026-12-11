@@ -139,6 +139,19 @@ export function IconSunrise(props: IconProps) {
   )
 }
 
+/** 日夜关：日出加一道斜杠（同音乐关的禁制笔法） */
+export function IconSunriseOff(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M8 14q4-5 8 0" />
+      <path d="M2.5 18h19" />
+      <path d="M12 3v5" />
+      <path d="M9.5 5.5 12 3l2.5 2.5" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </IconBase>
+  )
+}
+
 /** 取景·黄昏：半阳落进地平线，箭头朝下 */
 export function IconSunset(props: IconProps) {
   return (
@@ -421,6 +434,17 @@ export function IconCloud(props: IconProps) {
     <IconBase size={props.size}>
       <path d="M7.5 18a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 9.6 4.2 4.2 0 0 1 16.5 18z" />
       <path d="M13 5.2a5 5 0 0 1 4.3 2.2" />
+    </IconBase>
+  )
+}
+
+/** 天气关：云加一道斜杠（同音乐关的禁制笔法） */
+export function IconCloudOff(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path d="M7.5 18a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 16.8 9.6 4.2 4.2 0 0 1 16.5 18z" />
+      <path d="M13 5.2a5 5 0 0 1 4.3 2.2" />
+      <line x1="3" y1="3" x2="21" y2="21" />
     </IconBase>
   )
 }

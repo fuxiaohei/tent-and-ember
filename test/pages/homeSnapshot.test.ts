@@ -1,6 +1,6 @@
 /**
  * 首帧对齐与天气开关：读档 / 换局的第一帧只记基线，不弹「+N」泡；
- * 关天气 = 定住，再开不算立刻变，这轮过程到点后才从下一个变档起跟。
+ * 天气暂停 = 定住、预告收起；回自动档预告恢复、不算立刻变，到点才从下一个变档起跟。
  */
 import { describe, expect, it } from 'vitest'
 import { createHomeSnapshot, type HomeSnapshotDeps } from '@src/pages/home/homeSnapshot'
@@ -55,22 +55,24 @@ describe('首帧对齐与天气开关', () => {
     })
   })
 
-  it('关天气定住不跟；再开不算立刻变，这轮过程到点后才从下一个变档起跟', () => {
+  it('关天气 =暂停定住、预告收起；再开回自动档不算立刻变，到点才从下一个变档跟', () => {
     const { applied, deps } = makeDeps()
     const world = createGameWorld({ frame: GRID_FRAME, save: campSave().save })
     const snapshot = createHomeSnapshot(deps)
     const view = world.view()
     snapshot.prime(view)
     snapshot.handleFrame(view)
-    // 关掉：跟随之停（切晴天由按钮层负责）
-    snapshot.setWeatherFlowOn(false)
+    // 暂停：跟随之停（切晴天由按钮层负责），下一换天气预告收起
+    snapshot.setWeatherPick('paused')
     applied.length = 0
     snapshot.handleFrame(view)
     const whileOff = [...applied]
-    // 再开：这轮过程不算数，不立刻换天
-    snapshot.setWeatherFlowOn(true)
+    const hintOff = snapshot.weatherHint()
+    // 回自动档：这轮过程不算数，不立刻换天，但预告已经恢复
+    snapshot.setWeatherPick('auto')
     snapshot.handleFrame(view)
     const onReenable = [...applied]
+    const hintOn = snapshot.weatherHint() !== ''
     // 这轮到点：从下一个变档起跟
     const omen = omenOf(view.grid.seed, calendarAt(view.seconds).year)
     const spell = weatherAt(view.grid.seed, view.seconds, omen)
@@ -80,8 +82,10 @@ describe('首帧对齐与天气开关', () => {
     snapshot.handleFrame(world.view())
     return expect({
       whileOff,
+      hintOff,
       onReenable,
+      hintOn,
       atSpellEnd: applied.length > 0,
-    }).toEqual({ whileOff: [], onReenable: [], atSpellEnd: true })
+    }).toEqual({ whileOff: [], hintOff: '', onReenable: [], hintOn: true, atSpellEnd: true })
   })
 })

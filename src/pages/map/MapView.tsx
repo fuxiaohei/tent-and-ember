@@ -39,7 +39,7 @@ export const MapView: Component = () => {
   const [clearPath, setClearPath] = createSignal(true)
   const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
-  const [weather, setWeather] = createSignal<Weather | 'auto'>('auto')
+  const [weather, setWeather] = createSignal<Weather | 'auto' | 'paused'>('auto')
   const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null)
 
   const state = () => ({
@@ -83,7 +83,7 @@ export const MapView: Component = () => {
   let revealStart = 0
 
   const weatherNow = (): Weather =>
-    weather() === 'auto' ? DEFAULT_WEATHER : (weather() as Weather)
+    weather() === 'auto' || weather() === 'paused' ? DEFAULT_WEATHER : (weather() as Weather)
 
   /** 整副重挂（seed / 地形 / 方向变了、或收起一块）：幕后建好再一帧换掉，不闪白 */
   const rebuild = (): void => {
@@ -177,9 +177,9 @@ export const MapView: Component = () => {
     setSeason(next)
     scene?.setSeason(next)
   }
-  const pickWeather = (next: Weather | 'auto'): void => {
+  const pickWeather = (next: Weather | 'auto' | 'paused'): void => {
     setWeather(next)
-    scene?.setWeather(next === 'auto' ? DEFAULT_WEATHER : next)
+    scene?.setWeather(next === 'auto' || next === 'paused' ? DEFAULT_WEATHER : next)
   }
   const toggleDirection = (): void => {
     setDirection(direction() === 'cw' ? 'ccw' : 'cw')

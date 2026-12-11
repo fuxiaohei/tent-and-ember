@@ -114,6 +114,8 @@ export function HomeView(props: HomeViewProps) {
   const [toastText, setToastText] = createSignal<string | null>(null)
   const toastQueue: string[] = []
   const [loadOpen, setLoadOpen] = createSignal(false)
+  /** 时间栏折叠：折叠态只留名字 / 时钟 / 天气 / 季节年份 / 保存 / 展开钮 */
+  const [timeBarCollapsed, setTimeBarCollapsed] = createSignal(false)
   /** 重新开始弹窗：开着游戏暂停，关掉回到原倍率 */
   const [restartOpen, setRestartOpen] = createSignal(false)
   /** 建镇总结弹框：升级那一拍弹一次，目标条末尾的镇志图标可再开 */
@@ -196,7 +198,6 @@ export function HomeView(props: HomeViewProps) {
     season,
     weatherPick,
     dayNightOn,
-    weatherFlowOn,
     weather,
     weatherHint,
     omen,
@@ -230,7 +231,6 @@ export function HomeView(props: HomeViewProps) {
     setWeather,
     setWeatherPick,
     setDayNightOn,
-    setWeatherFlowOn,
     setPlacing,
     setCampBuilt,
     handleFrame: syncFrame,
@@ -389,9 +389,13 @@ export function HomeView(props: HomeViewProps) {
   /** 展示的日历：日 / 年跟时间走，季节跟画面走（调试栏下拉可临时切） */
   const date = (): GameCalendar => ({ ...calendar(), season: season() })
 
-  /** 切天气：钉住选的那档；回自动档立即跟上过程序列 */
-  const pickWeather = (next: Weather | 'auto'): void => {
+  /** 切天气：暂停 = 定格晴天，钉住选的那档；回自动档跟上过程序列 */
+  const pickWeather = (next: Weather | 'auto' | 'paused'): void => {
     setWeatherPick(next)
+    if (next === 'paused') {
+      applyWeather('sunny')
+      return
+    }
     if (next === 'auto') {
       if (driver !== null) syncWeather(driver.view())
       return
@@ -406,11 +410,9 @@ export function HomeView(props: HomeViewProps) {
     driver?.setDayNight(on)
   }
 
-  /** 天气变化：关 = 切晴天定住；再开只是恢复跟随，不立刻换天 */
+  /** 天气变化开关：关 = 暂停定格晴天；再开回自动档，不算立刻换天 */
   const toggleWeatherFlow = (): void => {
-    const on = !weatherFlowOn()
-    setWeatherFlowOn(on)
-    if (!on) applyWeather('sunny')
+    pickWeather(weatherPick() === 'paused' ? 'auto' : 'paused')
   }
 
   /** 场景里真正生效的天气 */
@@ -599,7 +601,8 @@ export function HomeView(props: HomeViewProps) {
             musicOn={musicOn()}
             sfxOn={sfxOn()}
             dayNightOn={dayNightOn()}
-            weatherFlowOn={weatherFlowOn()}
+            weatherFlowOn={weatherPick() !== 'paused'}
+            collapsed={timeBarCollapsed()}
             onSave={handleSave}
             onLoad={() => setLoadOpen(true)}
             onRestart={openRestart}
@@ -607,6 +610,7 @@ export function HomeView(props: HomeViewProps) {
             onToggleSfx={toggleSfx}
             onToggleDayNight={toggleDayNight}
             onToggleWeatherFlow={toggleWeatherFlow}
+            onToggleCollapsed={() => setTimeBarCollapsed((value) => !value)}
           />
           <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
         </div>
