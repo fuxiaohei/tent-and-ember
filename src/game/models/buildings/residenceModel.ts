@@ -11,11 +11,12 @@
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBarrel, pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { TAU, polarPoint, wobble } from '@src/game/models/kit/geometry'
-import { pushFence } from '@src/game/models/kit/fence'
+import { pushFence, type FenceTone, WOOD_FENCE } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { pushTent, pushTentGlow, tentSwayRanges, type TentSway } from '@src/game/models/parts/tentModel'
+import type { TentFabric } from '@src/game/models/parts/tentPalette'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import {
   BARREL,
@@ -35,7 +36,16 @@ const C = PALETTE
 const CLOTH_TONES = [C.canvas, C.trim, C.band] as const
 
 /** 晾衣绳：两根 T 形柱、一根微微下垂的绳，三块布挂在绳上 */
-function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
+function pushClothesline(
+  positions: number[],
+  colors: number[],
+  line: {
+    readonly from: { readonly x: number; readonly z: number }
+    readonly to: { readonly x: number; readonly z: number }
+    readonly height: number
+    readonly cloths: readonly { readonly t: number; readonly tone: number }[]
+  },
+): void {
   const from: Vec3 = [line.from.x, BASE_Y, line.from.z]
   const to: Vec3 = [line.to.x, BASE_Y, line.to.z]
   const dx = to[0] - from[0]
@@ -87,7 +97,11 @@ function pushWaterBarrel(positions: number[], colors: number[], spot: typeof BAR
 }
 
 /** 长凳：一张矮凳，座板下两条腿，背后一道横档 */
-function pushBench(positions: number[], colors: number[], spot: typeof BENCH): void {
+function pushBench(
+  positions: number[],
+  colors: number[],
+  spot: { readonly x: number; readonly z: number; readonly yaw: number; readonly width: number },
+): void {
   const at = localFrame(spot.x, spot.z, spot.yaw)
   const half = spot.width / 2
   pushSlab(positions, colors, [spot.x, BASE_Y + 0.075, spot.z], [spot.width, 0.02, 0.1], spot.yaw, C.wood)
@@ -142,22 +156,42 @@ export function pushResidenceShadow(positions: number[], line = true, barrel = t
   pushSoftShadow(positions, discs)
 }
 
+/** 居住营地的主格家当：两顶帐篷、晾衣绳、水桶、长凳、火塘（两格升级的主格原样复用这套） */
+export function pushResidence(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = RESIDENCE_TENT,
+  fenceTone: FenceTone = WOOD_FENCE,
+): { readonly main: TentSway; readonly small: TentSway } {
+  const main = pushTent(positions, colors, TENT, 'home', tent)
+  const small = pushTent(positions, colors, SMALL_TENT, 'mini', tent)
+  pushFence(positions, colors, FENCE, fenceTone)
+  pushClothesline(positions, colors, LINE)
+  pushWaterBarrel(positions, colors, BARREL)
+  pushBench(positions, colors, BENCH)
+  pushHearth(positions, colors, HEARTH)
+  return { main, small }
+}
+
+/** 两顶帐篷的门洞暖光 */
+export function pushResidenceGlow(
+  positions: number[],
+  colors: number[],
+  sway: { readonly main: TentSway; readonly small: TentSway },
+): void {
+  pushTentGlow(positions, colors, TENT, sway.main, { floorY: GLOW_Y })
+  pushTentGlow(positions, colors, SMALL_TENT, sway.small, { floorY: GLOW_Y })
+}
+
 /** 建一座居住营地（建成态）：位置都以格心为原点 */
 export function buildResidenceGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const mainSway = pushTent(bodyPositions, bodyColors, TENT, 'home', RESIDENCE_TENT)
-  const smallSway = pushTent(bodyPositions, bodyColors, SMALL_TENT, 'mini', RESIDENCE_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
-  pushClothesline(bodyPositions, bodyColors, LINE)
-  pushWaterBarrel(bodyPositions, bodyColors, BARREL)
-  pushBench(bodyPositions, bodyColors, BENCH)
-  pushHearth(bodyPositions, bodyColors, HEARTH)
+  const sway = pushResidence(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
-  pushTentGlow(glowPositions, glowColors, TENT, mainSway, { floorY: GLOW_Y })
-  pushTentGlow(glowPositions, glowColors, SMALL_TENT, smallSway, { floorY: GLOW_Y })
+  pushResidenceGlow(glowPositions, glowColors, sway)
 
   // 火塘的火：白天也点着，火舌贴在柴堆上；夜里的光晕由展示格自己加
   const flamePositions: number[] = []
@@ -174,8 +208,8 @@ export function buildResidenceGeometry(): FinishedBuilding {
   return {
     parts: {
       body: buildingGeometryOf(bodyPositions, bodyColors, 'residence-body', [
-        ...tentSwayRanges(mainSway, TENT),
-        ...tentSwayRanges(smallSway, SMALL_TENT),
+        ...tentSwayRanges(sway.main, TENT),
+        ...tentSwayRanges(sway.small, SMALL_TENT),
       ]),
       shadow: buildingGeometryOf(shadowPositions, [], 'residence-shadow'),
       doorGlow: buildingGeometryOf(glowPositions, glowColors, 'residence-door-glow'),

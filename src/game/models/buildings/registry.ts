@@ -44,6 +44,8 @@ import { buildPlantationGeometry } from '@src/game/models/buildings/plantationMo
 import { buildPlantationSiteGeometry } from '@src/game/models/buildings/plantationSiteModel'
 import { buildResidenceGeometry } from '@src/game/models/buildings/residenceModel'
 import { buildResidenceSiteGeometry } from '@src/game/models/buildings/residenceSiteModel'
+import { buildStoneResidenceGeometry } from '@src/game/models/buildings/stoneResidenceModel'
+import { buildStoneResidenceSiteGeometry } from '@src/game/models/buildings/stoneResidenceSiteModel'
 import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseModel'
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 
@@ -146,6 +148,13 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   residence: {
     finished: buildResidenceGeometry,
     construction: buildResidenceSiteGeometry,
+  },
+  'stone-residence': {
+    tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
+    // 跳过夯土台：升级一动手就是建造中的两格外观
+    foundation: buildStoneResidenceSiteGeometry,
+    finished: buildStoneResidenceGeometry,
+    construction: buildStoneResidenceSiteGeometry,
   },
   plantation: {
     finished: buildPlantationGeometry,
