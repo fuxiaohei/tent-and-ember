@@ -418,16 +418,33 @@ export function ClayPitMark(props: IconProps) {
   )
 }
 
-/** 采矿场：几块灰 / 铜铁矿石，顶上一块带道铁锈纹 */
+/** 砖窑：鼓肚的圆窑撑满画面，窑口黑膛带火苗，口边两块砖 */
+export function BrickKilnMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e8c8ac">
+        <GroundShadow cx={24} cy={41.5} rx={17} />
+        <path d="M7 41a17 19 0 0 1 34 0z" fill="#b0765a" stroke="#8d5a42" stroke-width="1.6" />
+        <path d="M18 41a5.6 7.4 0 0 1 11.2 0z" fill="#4a382e" stroke="none" />
+        <path d="M23.6 41c-1.8-.8-2.5-2.3-1.8-4 1 .6 1.5 1.4 1.7 2.2.5-.4.8-.9 1-1.5.9 1.3.8 2.6-.4 3.5-.3.2-.5 0-.5-.2z" fill="#ff7a33" stroke="#d14e2a" stroke-width="1.1" stroke-linejoin="round" />
+        <rect x="29.4" y="31" width="10" height="5.2" rx="1.1" fill="#c0654c" stroke="#8f4430" stroke-width="1.4" transform="rotate(-8 34 33)" />
+        <rect x="30.6" y="36.6" width="9.2" height="4.6" rx="1.1" fill="#c0654c" stroke="#8f4430" stroke-width="1.4" transform="rotate(4 35 39)" />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 采矿场：几块灰 / 铜铁矿石码满画面，顶上一块带道铁锈纹 */
 export function IronMineMark(props: IconProps) {
   return (
     <Mark size={props.size}>
       <Badge tint="#d3d9e0">
-        <GroundShadow cx={23} cy={41} rx={15} />
-        <circle cx="14" cy="36" r="7.4" fill="#6b7480" stroke="#454c55" stroke-width="1.6" />
-        <circle cx="25.5" cy="38" r="8.4" fill="#7a8490" stroke="#454c55" stroke-width="1.6" />
-        <circle cx="19.5" cy="28" r="6.6" fill="#9f5635" stroke="#6e3c22" stroke-width="1.6" />
-        <path d="M17.2 25.4 20.4 28.2 18.2 30.8" fill="none" stroke="#e0a374" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+        <GroundShadow cx={23} cy={41.5} rx={17} />
+        <circle cx="13.5" cy="34.5" r="8.8" fill="#6b7480" stroke="#454c55" stroke-width="1.6" />
+        <circle cx="27" cy="36" r="10" fill="#7a8490" stroke="#454c55" stroke-width="1.6" />
+        <circle cx="21" cy="24" r="8.6" fill="#9f5635" stroke="#6e3c22" stroke-width="1.6" />
+        <path d="M18 21.6 21 26.2" fill="none" stroke="#e0a374" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="23.2" cy="21.6" r="1.2" fill="#e0a374" stroke="none" />
       </Badge>
     </Mark>
   )
@@ -464,6 +481,7 @@ export const BUILDING_MARKS = {
   quarry: QuarryMark,
   'stone-pit': StonePitMark,
   'clay-pit': ClayPitMark,
+  'brick-kiln': BrickKilnMark,
   'iron-mine': IronMineMark,
   fishery: FisheryMark,
   smokehouse: SmokehouseMark,

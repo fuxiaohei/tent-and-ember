@@ -825,6 +825,7 @@ export const en = {
       quarry: 'Quarry',
       'stone-pit': 'Stone pit',
       'clay-pit': 'Clay pit',
+      'brick-kiln': 'Brick kiln',
       'iron-mine': 'Mine',
       fishery: 'Fishery',
       smokehouse: 'Smokehouse',

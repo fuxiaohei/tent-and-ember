@@ -34,6 +34,8 @@ import { buildClayPitGeometry } from '@src/game/models/buildings/clayPitModel'
 import { buildClayPitSiteGeometry } from '@src/game/models/buildings/clayPitSiteModel'
 import { buildIronMineGeometry } from '@src/game/models/buildings/ironMineModel'
 import { buildIronMineSiteGeometry } from '@src/game/models/buildings/ironMineSiteModel'
+import { buildBrickKilnGeometry } from '@src/game/models/buildings/brickKilnModel'
+import { buildBrickKilnSiteGeometry } from '@src/game/models/buildings/brickKilnSiteModel'
 import { buildSawmillGeometry } from '@src/game/models/buildings/sawmillModel'
 import { buildSawmillSiteGeometry } from '@src/game/models/buildings/sawmillSiteModel'
 import { buildPlantationGeometry } from '@src/game/models/buildings/plantationModel'
@@ -117,6 +119,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   'iron-mine': {
     finished: buildIronMineGeometry,
     construction: buildIronMineSiteGeometry,
+  },
+  'brick-kiln': {
+    finished: buildBrickKilnGeometry,
+    construction: buildBrickKilnSiteGeometry,
   },
   sawmill: {
     finished: buildSawmillGeometry,
