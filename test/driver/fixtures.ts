@@ -42,11 +42,15 @@ export function greatCampReady(): ReturnType<ReturnType<typeof createGameWorld>[
   return {
     ...save,
     experience: { ...save.experience!, value: EXPERIENCE_MAX },
-    // 结算对齐此刻、先记木材里程碑：这一拍不因送经验把 100 夹回 AGE II 上限
+    // 结算对齐此刻、先记木材 / 木板里程碑：这一拍不因送经验把 100 夹回 AGE II 上限
     consumption: { ...save.consumption, lastMealAt: save.seconds },
     chronicle: {
       ...save.chronicle!,
-      milestones: [...(save.chronicle?.milestones ?? []), { id: 'wood-stock', at: 0 }],
+      milestones: [
+        ...(save.chronicle?.milestones ?? []),
+        { id: 'wood-stock', at: 0 },
+        { id: 'plank-stock', at: 0 },
+      ],
     },
     storage: { ...save.storage, camp: { ...EMPTY_RESOURCES, ...GREAT_CAMP_UPGRADE_COST } },
   }

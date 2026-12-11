@@ -499,6 +499,7 @@ describe('大营建镇条件', () => {
     wood: GREAT_CAMP_UPGRADE_COST.wood!,
     stone: GREAT_CAMP_UPGRADE_COST.stone!,
     food: GREAT_CAMP_UPGRADE_COST.food!,
+    plank: GREAT_CAMP_UPGRADE_COST.plank!,
   }
   const home = { col: 2, row: 2 }
   const annex = neighbors(home.col, home.row)[0]!
@@ -506,7 +507,7 @@ describe('大营建镇条件', () => {
   /** 大营两段各 30 分钟 */
   const BUILT = 60 * 60
 
-  it('大营要先建完，再看经验满 100、三样资源、紧贴第三格：差一点就拦，恰好放行', () => {
+  it('大营要先建完，再看经验满 100、四样资源、紧贴第三格：差一点就拦，恰好放行', () => {
     const tiles = tilesOf({})
     expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX, 0)).toBe('not-finished')
     expect(greatCampUpgradeBlock(tiles, [grand], [], FULL, EXPERIENCE_MAX, BUILT)).toBeNull()
@@ -543,6 +544,16 @@ describe('大营建镇条件', () => {
         BUILT,
       ),
     ).toBe('food')
+    expect(
+      greatCampUpgradeBlock(
+        tiles,
+        [grand],
+        [],
+        { ...FULL, plank: FULL.plank - 1 },
+        EXPERIENCE_MAX,
+        BUILT,
+      ),
+    ).toBe('plank')
   })
 
   it('第三格只认已有附格两侧；两格都被占就拦，候选保序成「+X 格、+60° 格」', () => {

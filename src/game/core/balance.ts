@@ -125,9 +125,10 @@ export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> 
 
 /** 大营建镇成 3 格大帐的费用：比升营再大一档 */
 export const GREAT_CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {
-  wood: 150,
-  stone: 40,
-  food: 300,
+  wood: 300,
+  stone: 80,
+  food: 400,
+  plank: 80,
 }
 
 // —— 科技 ——

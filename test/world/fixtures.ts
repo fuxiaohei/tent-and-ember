@@ -74,10 +74,14 @@ export function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileC
       experience: { ...save.experience!, value: EXPERIENCE_MAX },
       // 结算已对齐当前时刻：这一拍不再补扣小时经验，100 才停得住
       consumption: { ...save.consumption, lastMealAt: save.seconds },
-      // 资源 150 木正好压线：先记成已达成，这一拍不再送经验把 100 夹回上限
+      // 木头 / 木板都过线：先记成已达成，这一拍不再送经验把 100 夹回上限
       chronicle: {
         ...save.chronicle!,
-        milestones: [...(save.chronicle?.milestones ?? []), { id: 'wood-stock', at: 0 }],
+        milestones: [
+          ...(save.chronicle?.milestones ?? []),
+          { id: 'wood-stock', at: 0 },
+          { id: 'plank-stock', at: 0 },
+        ],
       },
       storage: {
         ...save.storage,

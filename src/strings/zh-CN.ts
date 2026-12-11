@@ -108,6 +108,9 @@ export const zhCN = {
     upgrade: '升级',
     upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
       `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food}`,
+    /** 大营建镇的条件一行：比升营多一项木板 */
+    upgradeGreatHint: (exp: number, wood: number, stone: number, food: number, plank: number) =>
+      `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food} · 木板 ${plank}`,
     upgradeLumber: '升级为林场',
     /** 大营建镇的按钮 */
     upgradeGreat: '建镇',
@@ -607,6 +610,7 @@ export const zhCN = {
       'caravan-post': '商队驿站',
       'festival-center': '节庆中心',
       quarry: '采石场',
+      'clay-pit': '采土场',
       fishery: '渔场',
       smokehouse: '熏鱼坊',
       plantation: '种植园',

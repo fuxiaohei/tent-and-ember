@@ -131,14 +131,22 @@ export function TileInfoCard(props: TileInfoCardProps) {
       : upgradeKind() === 'great'
         ? strings.build.upgradeGreat
         : strings.build.upgrade
-  /** 营地升级的条件一行：数字从数值表取，不手写第二遍；伐木场升级免费，不摆这一行 */
+  /** 升级的条件一行：数字从数值表取，不手写第二遍；建镇多一项木板；伐木场升级免费，不摆这一行 */
   const upgradeHint = (): string =>
-    strings.build.upgradeHint(
-      EXPERIENCE_MAX,
-      upgradeCost().wood ?? 0,
-      upgradeCost().stone ?? 0,
-      upgradeCost().food ?? 0,
-    )
+    upgradeKind() === 'great'
+      ? strings.build.upgradeGreatHint(
+          EXPERIENCE_MAX,
+          upgradeCost().wood ?? 0,
+          upgradeCost().stone ?? 0,
+          upgradeCost().food ?? 0,
+          upgradeCost().plank ?? 0,
+        )
+      : strings.build.upgradeHint(
+          EXPERIENCE_MAX,
+          upgradeCost().wood ?? 0,
+          upgradeCost().stone ?? 0,
+          upgradeCost().food ?? 0,
+        )
   const upgradeTitle = (): string | undefined =>
     upgradeKind() === 'lumber' ? undefined : upgradeHint()
   const upgradeAria = (): string =>

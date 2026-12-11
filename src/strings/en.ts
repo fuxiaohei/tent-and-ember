@@ -179,6 +179,9 @@ export const en = {
     upgrade: 'Upgrade',
     upgradeHint: (exp: number, wood: number, stone: number, food: number) =>
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food}`,
+    /** 大营建镇的条件一行：比升营多一项 plank */
+    upgradeGreatHint: (exp: number, wood: number, stone: number, food: number, plank: number) =>
+      `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food} · Plank ${plank}`,
     /** 伐木场升级成 timber camp 的按钮 */
     upgradeLumber: 'Upgrade to Timber camp',
     /** 大营建镇的按钮 */
@@ -805,6 +808,7 @@ export const en = {
       'caravan-post': 'Caravan post',
       'festival-center': 'Festival center',
       quarry: 'Quarry',
+      'clay-pit': 'Clay pit',
       fishery: 'Fishery',
       smokehouse: 'Smokehouse',
       plantation: 'Plantation',
