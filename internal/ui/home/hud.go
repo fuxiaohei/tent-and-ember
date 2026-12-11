@@ -1,0 +1,317 @@
+package home
+
+import (
+	"log"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+
+	"tiny-town-go/internal/game"
+	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/tokens"
+)
+
+// HUD 装配（TS .home_topleft / .home_topright / .home_toolbar 容器）：
+// 场景之上浮三块——左上时间栏+资源栏、右上人口栏+调试栏、左下工具栏。
+//
+// 重建口径（P5.3 实测定型）：整棵 HUD 只在慢状态（天气/季节/倍率/资源/存档闪灯…）
+// 变化时随 core.Dynamic 重建；时钟/缩放/调试统计是每秒级快读数，各包小 Dynamic
+// 只重绘自己的文本——否则每秒整树重建，悬停态与毛玻璃闪边。三个下拉的开合信号
+// 由 Hud 持有、挂长命 scope，重建不丢开合（nsgo 资源生命周期坑同款）。
+//
+// 有意偏差：TS 的 @media 窄窗把右列下移（1040/900 断点）不移植——
+// 桌面窗口基本都比断点宽，断点重排归 5.7 打磨再议。
+
+const (
+	// columnX/columnY 是两列贴角（.home_topleft top/left 16；.home_topright top/right 16）。
+	columnX = hudInset
+	columnY = hudInset
+)
+
+// HudData 是 HUD 的慢数据面（TS homeSnapshot 的 5.3 子集，不含快读数）：
+// 纯展示值，来源 = 世界快照 + 壳的展示状态；组件只读不写（AGENTS 规则 2）。
+type HudData struct {
+	Name        string
+	Calendar    sim.GameCalendar // 展示用：季节 = 场景季节（调试栏可临时切）
+	Weather     string           // 场景实际天气
+	WeatherPick string           // "auto" 或钉住档
+	WeatherHint string           // 自动档预告；空串不显示
+	Season      sim.SeasonKind
+	Speed       int // 0 = 暂停
+	Stock       sim.ResourceStock
+	Trends      sim.TrendStates
+	Population  sim.PopulationCount
+	Exp         sim.ExperienceView
+	SaveFlash   string // SaveFlash*
+	MusicOn     bool
+	SfxOn       bool
+	CameraMode  string // "pan" | "rotate"
+}
+
+// Volatiles 是高频读数的取值口（时钟 / 缩放 / 调试统计）：各包小 Dynamic 只重绘
+// 文本，不进 HudData——进慢表会把整树重建拖到每秒一次。取值函数在小 Dynamic 的
+// fn 里调用，信号读才算被订阅（引擎语义：fn 的读被跟踪、返回树的挂载不跟踪）。
+type Volatiles struct {
+	Clock func() sim.GameClock
+	Zoom  func() float64
+	Stats func() *game.SceneStats // nil = 统计未就绪
+}
+
+// HudActions 是 HUD 全部回调（TS HomeView 各 handler）。
+type HudActions struct {
+	Save        func()
+	Load        func()
+	Restart     func()
+	ToggleMusic func()
+	ToggleSfx   func()
+
+	PickMode    func(mode string)
+	Reset       func()
+	TogglePause func()
+	PickSpeed   func(speed int)
+	Photo       func()
+
+	PickSeason  func(season sim.SeasonKind)
+	PickWeather func(weather string)
+}
+
+// Bar 是一栏（探针名字 + 节点）。
+type Bar struct {
+	Name string
+	Node core.Node
+}
+
+// Hud 持有跨重建的 UI 状态（下拉开合 + 顶部 toast）；NewHud 建一次，View 随慢状态重建。
+type Hud struct {
+	cx          *core.Scope
+	langOpen    *core.Signal[bool]
+	seasonOpen  *core.Signal[bool]
+	weatherOpen *core.Signal[bool]
+	toast       *core.Signal[string]
+}
+
+// NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
+func NewHud(cx *core.Scope) *Hud {
+	return &Hud{
+		cx:          cx,
+		langOpen:    core.NewSignal[bool](cx, false),
+		seasonOpen:  core.NewSignal[bool](cx, false),
+		weatherOpen: core.NewSignal[bool](cx, false),
+		toast:       core.NewSignal[string](cx, ""),
+	}
+}
+
+// toastKeep 是顶部提示的停留时长（.home_toast：一条 2 秒自收）。
+const toastKeep = 2 * time.Second
+
+// Toast 顶部弹一条提示（TS .home_toast：自动存档/经验变动同款）：
+// 2 秒自收；期间又弹新条则旧条让位。定时器挂长命 scope（cx.Run 包臂，
+// nsgo 资源生命周期坑）。
+func (h *Hud) Toast(text string) {
+	h.toast.Set(text)
+	h.cx.Run(func() {
+		h.cx.AfterFunc(toastKeep, func() {
+			if h.toast.GetUntracked() == text {
+				h.toast.Set("")
+			}
+		})
+	})
+}
+
+// anyOpen 是不是有下拉开着。
+func (h *Hud) anyOpen() bool {
+	return h.langOpen.Get() || h.seasonOpen.Get() || h.weatherOpen.Get()
+}
+
+// closeAll 全收（TS document mousedown 同款）。
+func (h *Hud) closeAll() {
+	h.langOpen.Set(false)
+	h.seasonOpen.Set(false)
+	h.weatherOpen.Set(false)
+}
+
+// View 建整棵 HUD 子树（三块定位 + 外点捕获层）：壳在 core.Dynamic 里调它，
+// fn 里要读 i18n.T() 之类的信号订阅语言切换。
+func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.Node {
+	timeBar := TimeBar(TimeBarData{
+		Name:      d.Name,
+		Calendar:  d.Calendar,
+		Weather:   d.Weather,
+		SaveFlash: d.SaveFlash,
+		MusicOn:   d.MusicOn,
+		SfxOn:     d.SfxOn,
+	}, v, TimeBarActions{
+		Save:        a.Save,
+		Load:        a.Load,
+		Restart:     a.Restart,
+		ToggleMusic: a.ToggleMusic,
+		ToggleSfx:   a.ToggleSfx,
+	}, h.langOpen, h.closeAll)
+
+	resBar := ResourceBar(ResBarData{
+		Stock:  d.Stock,
+		Trends: d.Trends,
+		Age:    d.Exp.Age,
+	})
+
+	popBar := PopulationBar(PopBarData{
+		Population: d.Population,
+		Exp:        d.Exp,
+	})
+
+	debugBar := DebugBar(DebugBarData{
+		Season:      d.Season,
+		Weather:     d.WeatherPick,
+		WeatherHint: d.WeatherHint,
+	}, v, DebugBarActions{
+		PickSeason:  a.PickSeason,
+		PickWeather: a.PickWeather,
+	}, h.seasonOpen, h.weatherOpen, h.closeAll)
+
+	toolbar := Toolbar(ToolbarData{
+		Mode:  d.CameraMode,
+		Speed: d.Speed,
+	}, v, ToolbarActions{
+		PickMode:    a.PickMode,
+		Reset:       a.Reset,
+		TogglePause: a.TogglePause,
+		PickSpeed:   a.PickSpeed,
+		Photo:       a.Photo,
+	})
+
+	topleft := HudColumn(core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
+	topright := HudColumn(core.AlignEnd, Bar{"popbar", popBar}, Bar{"debugbar", debugBar})
+
+	// 外点捕获层：任一下拉开着时铺满窗口吃点击（TS document mousedown 同款收起）；
+	// 铺在三栏底下，按钮自己仍拿得到点击。有意偏差：TS 的外点点击会下钻到地图，
+	// 这里被层吃掉（桌面手感差异可忽略）。
+	catcher := core.Dynamic(func(*core.Scope) core.Node {
+		if !h.anyOpen() {
+			return core.View{}
+		}
+		log.Printf("tiny-town/ui: 下拉外点捕获层铺开（点任意处收起）")
+		return core.View{
+			TestID: "hud-dismiss",
+			Style: core.Style{
+				Position:      core.Absolute,
+				Top:           core.Pt(0),
+				Right:         core.Pt(0),
+				Bottom:        core.Pt(0),
+				Left:          core.Pt(0),
+				PointerEvents: core.PointerEventsOn,
+			},
+			OnPress: func(core.PressEvent) {
+				log.Printf("tiny-town/ui: 下拉外点 → 全收")
+				h.closeAll()
+			},
+		}
+	})
+
+	return core.View{
+		TestID: "hud",
+		Style:  core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0), PointerEvents: core.PointerEventsNone},
+		Children: []core.Node{
+			catcher,
+			topleft,
+			topright,
+			HudToolbar(toolbar),
+			h.toastNode(),
+		},
+	}
+}
+
+// toastNode 是顶部提示（.home_toast：顶部居中胶囊，2 秒自收）。
+func (h *Hud) toastNode() core.Node {
+	return core.Dynamic(func(*core.Scope) core.Node {
+		msg := h.toast.Get()
+		if msg == "" {
+			return core.View{}
+		}
+		return core.View{
+			TestID: "hud-toast",
+			Style: core.Style{
+				Position:       core.Absolute,
+				Top:            core.Pt(hudInset),
+				Left:           core.Pt(0),
+				Right:          core.Pt(0),
+				Direction:      core.Row,
+				JustifyContent: core.JustifyCenter,
+				PointerEvents:  core.PointerEventsNone,
+			},
+			Children: []core.Node{core.View{
+				Style: core.Style{
+					Padding:         core.Symmetric(8, 16),
+					BorderWidth:     1,
+					BorderColor:     core.RGB(tokens.BorderSoft),
+					CornerRadius:    tokens.RadiusPill,
+					Background:      core.RGBA(0xffffff, 0.92),
+					BackdropFilters: []core.Filter{core.Blur(6)},
+					Shadows:         tokens.ShadowModal,
+				},
+				Children: []core.Node{core.Text{
+					Content: msg,
+					Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
+				}},
+			}},
+		}
+	})
+}
+
+// HudColumn 是角上的一列（.home_topleft / .home_topright：不接鼠标，孩子自己接）。
+func HudColumn(side core.Align, bars ...Bar) core.Node {
+	wrapped := make([]core.Node, 0, len(bars))
+	for _, b := range bars {
+		wrapped = append(wrapped, hudChild(b.Name, b.Node))
+	}
+	return core.View{
+		StyleFunc: func() core.Style {
+			s := core.Style{
+				Position:      core.Absolute,
+				Top:           core.Pt(columnY),
+				Direction:     core.Column,
+				AlignItems:    side,
+				Gap:           columnGap,
+				PointerEvents: core.PointerEventsNone,
+			}
+			if side == core.AlignEnd {
+				s.Right = core.Pt(columnX)
+			} else {
+				s.Left = core.Pt(columnX)
+			}
+			return s
+		},
+		Children: wrapped,
+	}
+}
+
+// HudToolbar 是左下角工具栏位（.home_toolbar 自己就是卡片，外层只管定位）。
+func HudToolbar(toolbar core.Node) core.Node {
+	return core.View{
+		Style: core.Style{
+			Position:      core.Absolute,
+			Bottom:        core.Pt(columnY),
+			Left:          core.Pt(columnX),
+			PointerEvents: core.PointerEventsNone,
+		},
+		Children: []core.Node{hudChild("toolbar", toolbar)},
+	}
+}
+
+// hudChild 是 HUD 栏自身：容器不接鼠标、孩子接（.home_topleft > *）。
+// 探针：OnPressDown/OnPress 记日志——排「按钮全聋」用（点击进没进 HUD 层）。
+//
+// 坑（P5.3 实测）：Style 里 PointerEventsAuto(0) 是「未设置」（继续继承 none）；
+// 要在 none 子树里显式重新接点击得用 PointerEventsOn——用 Auto 会让整条链继承
+// none，Reach 直接判整棵子树不可点，按钮全聋还不报错。
+func hudChild(name string, node core.Node) core.Node {
+	return core.View{
+		Style: core.Style{Position: core.Relative, PointerEvents: core.PointerEventsOn},
+		OnPressDown: func(core.PressEvent) {
+			log.Printf("tiny-town/ui: [探针] hudChild %s PressDown", name)
+		},
+		OnPress: func(core.PressEvent) {
+			log.Printf("tiny-town/ui: [探针] hudChild %s Press", name)
+		},
+		Children: []core.Node{node},
+	}
+}

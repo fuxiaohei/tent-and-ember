@@ -5,13 +5,18 @@
 package ui
 
 import (
+	"fmt"
 	"log"
+	"math"
+	"reflect"
 	"time"
 
 	"tiny-town-go/assets/fonts"
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/render"
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/sim/world"
+	"tiny-town-go/internal/ui/home"
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/start"
 	"tiny-town-go/internal/ui/tokens"
@@ -25,6 +30,52 @@ import (
 type Config struct {
 	Title   string
 	Version string
+	// Auto 是启动直达（跳过启动页）：--auto/--seed/--terrain/--name/--load
+	// 或同名 TINY_TOWN_* 环境变量；nil = 走启动页。
+	Auto *AutoStart
+}
+
+// AutoStart 是启动直达的开局参数（开发捷径 + 快速开局）：
+// 有档续档（--auto）、指名新局（--seed）、强制载入（--load）。
+type AutoStart struct {
+	Seed    *uint32         // 新局种子；不带 --seed 用随机
+	Terrain sim.TerrainKind // 新局地形；空 = standard
+	Name    string          // 新局地图名；空 = MapNameOf(seed)
+	Load    game.SaveSlot   // 强制载入槽（manual/auto）；空 = 先续档、无档开新局
+}
+
+// round 把启动直达落到实开局参数：先定档，后定新局。
+func (a AutoStart) round() start.Round {
+	if a.Load != "" {
+		if save, ok := game.ReadSave(a.Load); ok {
+			log.Printf("tiny-town/ui: 启动直达——载入槽 %s（%s）", a.Load, save.Name)
+			return start.Round{Name: save.Name, Save: &save}
+		}
+		log.Printf("tiny-town/ui: 启动直达——槽 %s 没有存档，改开新局", a.Load)
+	} else {
+		// 续档优先：自动槽是翻日滚动档，比手动槽新。
+		for _, slot := range []game.SaveSlot{game.SlotAuto, game.SlotManual} {
+			if save, ok := game.ReadSave(slot); ok {
+				log.Printf("tiny-town/ui: 启动直达——续档槽 %s（%s）", slot, save.Name)
+				return start.Round{Name: save.Name, Save: &save}
+			}
+		}
+		log.Printf("tiny-town/ui: 启动直达——没有存档，开新局")
+	}
+	seed := start.RandomSeed()
+	if a.Seed != nil {
+		seed = *a.Seed
+	}
+	name := a.Name
+	if name == "" {
+		name = sim.MapNameOf(seed)
+	}
+	terrain := a.Terrain
+	if terrain == "" {
+		terrain = "standard"
+	}
+	log.Printf("tiny-town/ui: 启动直达——新局 name=%q seed=%d terrain=%s", name, seed, terrain)
+	return start.Round{Seed: seed, Name: name, Terrain: terrain}
 }
 
 // firstFrameBackground 与 nsgo.yaml 的 launch_screen 一致（同 TS --page-bg #eaeaea），
@@ -56,12 +107,77 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		// nsgo 资源生命周期坑，见 MEMORY 的 cx.Run 教训）。
 		var drv *game.GameDriver
 		buildGame := func(cx *core.Scope, round start.Round) core.Node {
+			log.Printf("tiny-town/ui: buildGame 开始 name=%q seed=%d terrain=%s", round.Name, round.Seed, round.Terrain)
 			host := render.NewHost()
+			log.Printf("tiny-town/ui: buildGame host 就绪")
 			seed := round.Seed
 			var save *sim.GameSave
 			if round.Save != nil {
 				save = round.Save
 			}
+			// —— HUD 展示状态（TS homeSnapshot 的 5.3 子集）——
+			// 世界侧字段逐帧从 view 快照对齐；壳侧字段（存档闪灯/音乐/视角/天气档）
+			// 由按钮改。慢状态变了才推 hudSig（DeepEqual 对拍）整树重建；时钟/缩放/
+			// 调试统计是每秒级快读数，各推自己的信号、只触发文本级小 Dynamic——
+			// 否则每秒整树重建，悬停态与毛玻璃闪边（P5.3 实测）。
+			hudHandle := home.NewHud(cx)
+			initial := home.HudData{
+				Name:        round.Name,
+				Weather:     sim.DefaultWeather,
+				WeatherPick: home.WeatherAuto,
+				Season:      "spring",
+				Speed:       sim.DefaultSpeed,
+				CameraMode:  "pan",
+				MusicOn:     true,
+				SfxOn:       true,
+				SaveFlash:   home.SaveFlashIdle,
+			}
+			// 信号只收不可变快照指针（Signal 要 comparable）；cur 是工作副本。
+			hudSig := core.NewSignal[*home.HudData](cx, &initial)
+			clockSig := core.NewSignal[sim.GameClock](cx, sim.GameClock{})
+			zoomSig := core.NewSignal[float64](cx, 1)
+			statsSig := core.NewSignal[*game.SceneStats](cx, nil)
+			vols := home.Volatiles{
+				Clock: func() sim.GameClock { return clockSig.Get() },
+				Zoom:  func() float64 { return zoomSig.Get() },
+				Stats: func() *game.SceneStats { return statsSig.Get() },
+			}
+			cur := initial
+			curClock := sim.GameClock{}
+			curZoom := 1.0
+			var curStats *game.SceneStats
+			var lastHud home.HudData
+			lastClock, lastZoom := curClock, curZoom
+			var lastStats *game.SceneStats
+			commit := func() {
+				if curClock != lastClock {
+					lastClock = curClock
+					log.Printf("tiny-town/ui: 时钟 %02d:%02d", curClock.Hours, curClock.Minutes)
+					clockSig.Set(curClock)
+				}
+				if curZoom != lastZoom {
+					lastZoom = curZoom
+					zoomSig.Set(curZoom)
+				}
+				if !reflect.DeepEqual(lastStats, curStats) {
+					lastStats = curStats
+					statsSig.Set(curStats)
+				}
+				if !reflect.DeepEqual(lastHud, cur) {
+					fps := 0.0
+					if curStats != nil {
+						fps = curStats.FPS
+					}
+					log.Printf("tiny-town/ui: HUD 同步 %s第%d天·第%d年 weather=%s(%s) speed=%d wood=%.0f food=%.0f people=%d fps=%.0f",
+						cur.Calendar.Season, cur.Calendar.Day, cur.Calendar.Year,
+						cur.Weather, cur.WeatherPick, cur.Speed,
+						cur.Stock.Wood, cur.Stock.Food, cur.Population.People, fps)
+					lastHud = cur
+					p := cur
+					hudSig.Set(&p)
+				}
+			}
+
 			drv = game.NewGameDriver(game.GameDriverOptions{
 				Frame:       sim.GridFrame,
 				Seed:        &seed,
@@ -69,6 +185,46 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				Name:        round.Name,
 				Save:        save,
 				CreateScene: host.CreateScene,
+				// 帧同步（TS homeSnapshot.handleFrame）：天/时/资源/人口/经验随世界走。
+				OnFrame: func(view *world.WorldView, _ bool) {
+					next := cur
+					curClock = view.Clock // 快读数（时钟），不进慢表
+					cal := sim.CalendarAt(view.Seconds)
+					if cal.Season != cur.Calendar.Season {
+						// 换季（含首帧）：展示季跟场景季（TS pickSeason(cal.season)）；
+						// 调试栏手动切的覆盖保留到下次换季（TS 同款）。
+						next.Season = cal.Season
+						drv.SetSeason(cal.Season)
+					}
+					next.Calendar = sim.GameCalendar{Season: next.Season, Day: cal.Day, Year: cal.Year}
+					if next.WeatherPick == home.WeatherAuto {
+						// 自动档：天气过程序列（TS syncWeather；seed+时间纯函数，不入档）。
+						omen := sim.OmenOf(seed, cal.Year)
+						spell := sim.WeatherAt(seed, view.Seconds, omen)
+						if spell.Weather != cur.Weather {
+							drv.SetWeather(spell.Weather)
+						}
+						next.Weather = spell.Weather
+						// 预告：还要多久换、下一个是什么
+						nextCal := sim.CalendarAt(spell.End)
+						nxt := sim.WeatherAt(seed, spell.End, sim.OmenOf(seed, nextCal.Year))
+						left := spell.End - view.Seconds
+						var leftText string
+						if left >= 3600 {
+							leftText = fmt.Sprintf(i18n.T().Weather.HoursFmt, int(math.Ceil(left/3600)))
+						} else {
+							leftText = fmt.Sprintf(i18n.T().Weather.MinutesFmt, int(math.Max(1, math.Round(left/60))))
+						}
+						next.WeatherHint = i18n.T().WeatherCountdown(leftText, i18n.T().Weather.Name[nxt.Weather])
+					}
+					next.Speed = view.Speed
+					next.Stock = view.Storage
+					next.Trends = view.ResourceTrends
+					next.Population = view.Population
+					next.Exp = view.Experience
+					cur = next
+					commit()
+				},
 				OnEvent: func(ev game.GameEvent) {
 					// 事件流天然低频（用户动作 / 世界翻页），全量落日志方便对齐；
 					// 每帧数据走 OnFrame 的快照，不在此列。
@@ -81,6 +237,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						settled.Set(true)
 					case game.ZoomChangedEvent:
 						log.Printf("tiny-town/ui: 缩放事件 zoom=%.2f", e.Zoom)
+						curZoom = e.Zoom // 快读数（缩放）
+						commit()
 					case game.TileSelectedEvent:
 						if e.Tile == nil {
 							log.Printf("tiny-town/ui: 选中格收起")
@@ -100,6 +258,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						log.Printf("tiny-town/ui: 经验 %+.0f（%s）", e.Delta, e.Reason)
 					case game.StatsChangedEvent:
 						// 每秒一次，量大不记（调试栏直接读）
+						curStats = &e.Stats // 快读数（调试统计）
+						commit()
 					default:
 						log.Printf("tiny-town/ui: 事件 %T", ev)
 					}
@@ -108,10 +268,106 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			if err := drv.Mount(); err != nil {
 				log.Printf("tiny-town/ui: 场景挂载失败：%v", err)
 			}
-			// 游戏子树占满整窗（TS HomeView 的 canvas 铺底）
+			log.Printf("tiny-town/ui: buildGame 完成")
+			// HUD 回调（TS HomeView 各 handler）：命令只进驱动层（AGENTS.md 2）。
+			hudActions := home.HudActions{
+				Save: func() {
+					ok := game.WriteSave(game.SlotManual, drv.SaveGame())
+					if ok {
+						cur.SaveFlash = home.SaveFlashSaved
+					} else {
+						cur.SaveFlash = home.SaveFlashFailed
+					}
+					commit()
+					// 两秒后回平（TS flashTimer）。定时器挂长命 scope：
+					// cx.Run 包臂（nsgo 资源生命周期坑，见 MEMORY）。
+					cx.Run(func() {
+						cx.AfterFunc(2*time.Second, func() {
+							cur.SaveFlash = home.SaveFlashIdle
+							commit()
+						})
+					})
+				},
+				Load: func() {
+					log.Printf("tiny-town/ui: 游戏内存档面板归 5.5 弹窗控件")
+					hudHandle.Toast("开发中：载入弹窗（P5.5）")
+				},
+				Restart: func() {
+					log.Printf("tiny-town/ui: 重开菜单归 5.9")
+					hudHandle.Toast("开发中：重开菜单（P5.9）")
+				},
+				Photo: func() {
+					log.Printf("tiny-town/ui: 照片模式归 5.9")
+					hudHandle.Toast("开发中：照片模式（P5.9）")
+				},
+				ToggleMusic: func() {
+					cur.MusicOn = !cur.MusicOn
+					commit()
+					log.Printf("tiny-town/ui: 音乐 %v（接音频归 P6）", cur.MusicOn)
+					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
+				},
+				ToggleSfx: func() {
+					cur.SfxOn = !cur.SfxOn
+					commit()
+					log.Printf("tiny-town/ui: 音效 %v（接音频归 P6）", cur.SfxOn)
+					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
+				},
+				PickMode: func(mode string) {
+					log.Printf("tiny-town/ui: 视角模式 %s", mode)
+					drv.SetCameraMode(mode)
+					cur.CameraMode = mode
+					commit()
+				},
+				Reset: func() {
+					log.Printf("tiny-town/ui: 复位视角")
+					drv.ResetView()
+				},
+				TogglePause: func() {
+					drv.TogglePause()
+					cur.Speed = drv.Speed()
+					log.Printf("tiny-town/ui: 暂停切换 → speed=%d", cur.Speed)
+					commit()
+				},
+				PickSpeed: func(speed int) {
+					if speed == 0 {
+						return // 暂停键单独一颗（TS pickSpeed）
+					}
+					log.Printf("tiny-town/ui: 倍率 %d×", speed)
+					drv.SetSpeed(speed)
+					cur.Speed = speed
+					commit()
+				},
+				PickSeason: func(season sim.SeasonKind) {
+					log.Printf("tiny-town/ui: 季节切 %s", season)
+					drv.SetSeason(season)
+					cur.Season = season
+					cur.Calendar.Season = season
+					commit()
+				},
+				PickWeather: func(pick string) {
+					log.Printf("tiny-town/ui: 天气切 %s", pick)
+					cur.WeatherPick = pick
+					if pick == home.WeatherAuto {
+						commit() // 下一帧跟上过程序列
+						return
+					}
+					drv.SetWeather(pick)
+					cur.Weather = pick
+					cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
+					commit()
+				},
+			}
+
+			// 游戏子树占满整窗（TS HomeView 的 canvas 铺底）+ HUD 浮层。
 			return core.View{
-				Style:    core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
-				Children: []core.Node{host.Node(cx)},
+				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
+				Children: []core.Node{
+					host.Node(cx),
+					core.Dynamic(func(*core.Scope) core.Node {
+						_ = i18n.T() // 订阅语言：切语种整树重建（fn 的读才被跟踪）
+						return hudHandle.View(cx, *hudSig.Get(), vols, hudActions)
+					}),
+				},
 			}
 		}
 
@@ -135,6 +391,23 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				drv.Dispose()
 			}
 		})
+
+		// 启动直达（--auto 等）：跳过启动页直接建游戏子树，无揭幕。
+		if cfg.Auto != nil {
+			round := cfg.Auto.round()
+			return core.View{
+				TestID: "app-root",
+				Style: core.Style{
+					FlexGrow:   1,
+					Position:   core.Relative,
+					Background: core.RGB(firstFrameBackground),
+				},
+				Children: []core.Node{
+					buildGame(cx, round),
+					debug.View(cx),
+				},
+			}
+		}
 
 		return core.View{
 			TestID: "app-root",

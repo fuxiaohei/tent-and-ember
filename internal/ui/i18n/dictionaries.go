@@ -87,7 +87,7 @@ var zhCN = Strings{
 	},
 	Lang: LangStrings{Label: "语言"},
 	Resources: ResourceStrings{
-		Label:       "资源",
+		Label: "资源",
 		Name: map[string]string{
 			"wood": "木头", "stone": "石头", "food": "食物", "fish": "鱼",
 			"plank": "木板", "smoked-fish": "熏鱼", "coin": "金币",
@@ -124,9 +124,12 @@ var zhCN = Strings{
 		Drawcall:  "绘制调用",
 	},
 	Weather: WeatherStrings{
-		Label: "天气",
-		Name:  map[string]string{"sunny": "晴", "cloudy": "多云", "rain": "雨", "snow": "雪"},
-		Auto:  "自动",
+		Label:        "天气",
+		Name:         map[string]string{"sunny": "晴", "cloudy": "多云", "rain": "雨", "snow": "雪"},
+		Auto:         "自动",
+		CountdownFmt: "还有 %s · %s",
+		HoursFmt:     "%d 小时",
+		MinutesFmt:   "%d 分钟",
 	},
 	Restart: RestartStrings{Menu: "菜单"},
 }
@@ -215,7 +218,7 @@ var en = Strings{
 	},
 	Lang: LangStrings{Label: "Language"},
 	Resources: ResourceStrings{
-		Label:       "Resources",
+		Label: "Resources",
 		Name: map[string]string{
 			"wood": "Wood", "stone": "Stone", "food": "Food", "fish": "Fish",
 			"plank": "Planks", "smoked-fish": "Smoked Fish", "coin": "Coins",
@@ -252,9 +255,12 @@ var en = Strings{
 		Drawcall:  "Draw calls",
 	},
 	Weather: WeatherStrings{
-		Label: "Weather",
-		Name:  map[string]string{"sunny": "Sunny", "cloudy": "Cloudy", "rain": "Rain", "snow": "Snow"},
-		Auto:  "Auto",
+		Label:        "Weather",
+		Name:         map[string]string{"sunny": "Sunny", "cloudy": "Cloudy", "rain": "Rain", "snow": "Snow"},
+		Auto:         "Auto",
+		CountdownFmt: "%s left · %s",
+		HoursFmt:     "%d h",
+		MinutesFmt:   "%d min",
 	},
 	Restart: RestartStrings{Menu: "Menu"},
 }

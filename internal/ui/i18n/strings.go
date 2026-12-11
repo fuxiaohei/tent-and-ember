@@ -70,21 +70,21 @@ type SaveStrings struct {
 // TimelineStrings 是时间栏文案（TS strings.timeline）。
 type TimelineStrings struct {
 	// CalendarFmt 是日历读数模板，如 "冬 第2/5天 · 第20年"（TS calendarValue）。
-	CalendarFmt string
-	Label       string // 整段的读屏名（TS timeline.label）
-	MapName     string // 地图名字 tooltip
-	MapNameAria string // 地图名字的读屏名模板，如 "地图名 %s"
-	Clock       string // 时钟 tooltip：把时间尺度写进去
-	ClockAria   string // 时钟的读屏名模板，如 "游戏时间 %s"
-	Calendar    string // 日历 tooltip
+	CalendarFmt  string
+	Label        string // 整段的读屏名（TS timeline.label）
+	MapName      string // 地图名字 tooltip
+	MapNameAria  string // 地图名字的读屏名模板，如 "地图名 %s"
+	Clock        string // 时钟 tooltip：把时间尺度写进去
+	ClockAria    string // 时钟的读屏名模板，如 "游戏时间 %s"
+	Calendar     string // 日历 tooltip
 	CalendarAria string // 日历的读屏名模板，如 "日历 %s"
-	MusicOn     string
-	MusicOff    string
-	SoundOn     string
-	SoundOff    string
-	Pause       string // 暂停（空格）
-	Resume      string // 继续（空格）
-	SpeedFmt    string // 倍率按钮的读屏名/tooltip 模板，如 "速度 %d×"
+	MusicOn      string
+	MusicOff     string
+	SoundOn      string
+	SoundOff     string
+	Pause        string // 暂停（空格）
+	Resume       string // 继续（空格）
+	SpeedFmt     string // 倍率按钮的读屏名/tooltip 模板，如 "速度 %d×"
 }
 
 // SpeedName 是倍率按钮文案（TS strings.timeline.speed）。
@@ -123,10 +123,10 @@ func (s Strings) ItemAria(name, value, trend string) string {
 
 // PopulationStrings 是人口栏文案（TS strings.population）。
 type PopulationStrings struct {
-	Group     string            // 整条的读屏名
-	Name      map[string]string // people/jobs 两段名字
-	PeopleAria string           // 人口段的读屏名模板，如 "人口 %s"
-	JobsAriaFmt string          // 岗位段的读屏名模板，如 "岗位 %s / %s"
+	Group       string            // 整条的读屏名
+	Name        map[string]string // people/jobs 两段名字
+	PeopleAria  string            // 人口段的读屏名模板，如 "人口 %s"
+	JobsAriaFmt string            // 岗位段的读屏名模板，如 "岗位 %s / %s"
 }
 
 // JobsAria 是岗位段的读屏名（TS strings.population.jobsAria）。
@@ -136,11 +136,11 @@ func (s Strings) JobsAria(working, jobs string) string {
 
 // ExperienceStrings 是经验段文案（TS strings.experience）。
 type ExperienceStrings struct {
-	Label    string // 经验
-	Age2     string // 条旁的纪元标签：AGE II
-	Age3     string // AGE III
-	HintFmt  string // tooltip 读数模板，如 "%s / %s · 上限 %s"
-	AriaFmt  string // 读屏名模板，如 "经验 %s / %s，上限 %s"
+	Label   string // 经验
+	Age2    string // 条旁的纪元标签：AGE II
+	Age3    string // AGE III
+	HintFmt string // tooltip 读数模板，如 "%s / %s · 上限 %s"
+	AriaFmt string // 读屏名模板，如 "经验 %s / %s，上限 %s"
 }
 
 // Hint 是经验条 tooltip（TS strings.experience.hint）。
@@ -155,13 +155,13 @@ func (s Strings) ExpAria(value, cap, max string) string {
 
 // ToolbarStrings 是工具栏文案（TS strings.toolbar）。
 type ToolbarStrings struct {
-	Label     string // 整条工具条的读屏名
-	Pan       string
-	Rotate    string
-	Reset     string
-	Zoom      string // 缩放读数的 tooltip / 读屏名前缀
-	ZoomHint  string // 缩放读数的 tooltip
-	Photo     string // 照片模式入口
+	Label    string // 整条工具条的读屏名
+	Pan      string
+	Rotate   string
+	Reset    string
+	Zoom     string // 缩放读数的 tooltip / 读屏名前缀
+	ZoomHint string // 缩放读数的 tooltip
+	Photo    string // 照片模式入口
 }
 
 // DebugStrings 是调试栏文案（TS strings.debug）。
@@ -174,9 +174,17 @@ type DebugStrings struct {
 
 // WeatherStrings 是天气文案（TS strings.weather）。
 type WeatherStrings struct {
-	Label string            // 整条的读屏名
-	Name  map[string]string // 四种天气名，键 = sim.Weather
-	Auto  string            // 自动档（默认）：天气自己滚
+	Label        string            // 整条的读屏名
+	Name         map[string]string // 四种天气名，键 = sim.Weather
+	Auto         string            // 自动档（默认）：天气自己滚
+	CountdownFmt string            // 自动档预告模板，如 "还有 %s · %s"
+	HoursFmt     string            // 小时读数，如 "%d 小时"
+	MinutesFmt   string            // 分钟读数，如 "%d 分钟"
+}
+
+// WeatherCountdown 是自动档的下一换天气预告（TS strings.weather.countdown）。
+func (s Strings) WeatherCountdown(left, name string) string {
+	return fmt.Sprintf(s.Weather.CountdownFmt, left, name)
 }
 
 // RestartStrings 是重开菜单文案（TS strings.restart 的 5.3 子集）。

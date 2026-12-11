@@ -1,6 +1,9 @@
 package i18n
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // 与语种无关的读数格式（TS strings/format.ts）：数字、单位符号与补零规则不随语言变。
 // 5.2 先迁启动页用得到的 clockValue；其余（signedDelta/zoomValue/triangleValue…）
@@ -15,7 +18,10 @@ func ClockValue(hours, minutes int) string {
 func SpeedValue(value int) string { return fmt.Sprintf("%d×", value) }
 
 // ZoomValue 是缩放读数，如 "1.0×"（TS format.zoomValue）。
-func ZoomValue(value float64) string { return fmt.Sprintf("%.1f×", value) }
+// 对齐 toFixed(1)：.5 远离零（Go %.1f 是 half-to-even，1.25 会读成 1.2）。
+func ZoomValue(value float64) string {
+	return fmt.Sprintf("%.1f×", math.Floor(value*10+0.5)/10)
+}
 
 // FpsValue 是 FPS 读数，如 "60"（TS format.fpsValue）。
 func FpsValue(value float64) string {

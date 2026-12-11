@@ -1,6 +1,7 @@
 package start
 
 import (
+	"log"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -70,6 +71,7 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 	// 也不掉；MEMORY 的 nsgo 资源生命周期坑同款）。Clock 是图定时器的时钟——
 	// 生产是系统时钟，测试注入 ManualClock，app.Clock.Advance 即可控时。
 	beginGame := func(round Round) {
+		log.Printf("tiny-town/start: 定局 → loading round=%s", round.Name)
 		game.Set(&round)
 		loading.Set(true)
 		progress.Set(0)
@@ -87,10 +89,12 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 			switch {
 			case !finishAt.IsZero():
 				if !now.Before(finishAt) {
+					log.Printf("tiny-town/start: 揭幕完事（最小 %dms + 收尾 %dms）", loadingMinMS, loadingFillMS)
 					loading.Set(false)
 					return // 揭幕完事，链收摊
 				}
 			case minDone && hooks.Settled():
+				log.Printf("tiny-town/start: 揭幕条件齐（elapsed=%dms，场景就绪）", elapsed.Milliseconds())
 				progress.Set(1)
 				finishAt = now.Add(loadingFillMS * time.Millisecond)
 			case !minDone:
@@ -108,9 +112,11 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 	handleStart := func() {
 		state := newGame.GetUntracked()
 		if !HasName(state) {
+			log.Printf("tiny-town/start: 开始被拒——名字为空")
 			nameError.Set(true)
 			return
 		}
+		log.Printf("tiny-town/start: 开始新局 name=%q seed=%d terrain=%s", state.Name, state.Seed, state.Terrain)
 		beginGame(Round{Seed: state.Seed, Name: state.Name, Terrain: state.Terrain})
 	}
 

@@ -325,6 +325,15 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 			}
 			log.Printf("tiny-town/render: fps=%.1f cpu=%s draw=%d tris=%d",
 				float64(s.statFrames)*1e9/float64(wall), cpuStr, draws, tris)
+			// 调试统计回调（game.SceneOptions.OnStatsChange → 驱动层 stats-changed）：
+			// 之前只打日志没回调，调试栏 fps/三角形/绘制调用恒空（P5.3 排障实锤）。
+			if s.opts.OnStatsChange != nil {
+				s.opts.OnStatsChange(game.SceneStats{
+					FPS:       float64(s.statFrames) * 1e9 / float64(wall),
+					Triangles: float64(tris),
+					DrawCalls: float64(draws),
+				})
+			}
 			// 村民状态一览（每秒一行）：谁在哪、什么模式、摆什么姿、露没露面
 			if len(s.walkers) > 0 {
 				line := ""
