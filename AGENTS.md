@@ -36,7 +36,7 @@ Go 1.27.4+。改动 `internal/sim` 后必须跑全量 golden 对拍（P2 起 `go
 
 ## UI 经验（P0.5 spike 实证，见 docs/p0.5-UI-spike记录.md）
 
-1. **文本框高度 ≥ 1.7× 字号**：注册字体（Baloo 2）+ 系统 CJK fallback 混排的行高取大者；框矮了文本**整块不绘制**（不报错）。
+1. **文本框高度 ≥ 1.7× 字号；`LineHeightMultiple` 别给 1**：注册字体（Baloo 2）+ 系统 CJK fallback 混排的行高取大者；框矮了文本**整块不绘制**（不报错）。**补充（P5.2 实测）**：纯 CJK 文本挂拉丁主字体（FontFamily=Baloo 2）时，行高 1 的文本盒按主字体度量、CJK 回退字面（≈1.2–1.4×）顶出盒外**被削顶**（「一款温馨…」顶部缺笔画，不报错）——`tokens.TextStyle` 统一 **1.3**；浏览器 CSS `line-height:1` 不裁字面，别照抄。
 2. **tooltip 开合用显式 `OnMouseEnter/OnMouseLeave` 驱动**（tiny-town 同款）；`base.Tooltip` 只管气泡呈现。
 3. `core.Length`（结构体，`core.Pt()` 构造）与 `core.Points`（数值，`FontSize`）别混用。
 4. `RegisterFont` 只收 TrueType/OpenType，不收 woff2。
