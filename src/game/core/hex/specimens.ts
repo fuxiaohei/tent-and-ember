@@ -103,13 +103,14 @@ export const DEFAULT_CROP_STAGE: CropStage = 'ripe'
 export type CropId = 'berry' | 'corn'
 
 /** 田地：每加一种作物就往这个联合类型里加 */
-export type FieldId = 'berry-field' | 'corn-field'
+export type FieldId = 'berry-field' | 'corn-field' | 'wheat-field'
 
 /** 一张田地样张：手作模型，登记种什么、脚下是哪种地形 */
 export interface FieldSpecimen {
   readonly kind: 'field'
   readonly id: FieldId
-  readonly crop: CropId
+  /** 种的是什么：小麦还在素材阶段，没进玩法的 `CropId` */
+  readonly crop: CropId | 'wheat'
   readonly terrain: Terrain
 }
 
@@ -292,6 +293,7 @@ export function buildFieldSpecimens(): FieldSpecimen[] {
   return [
     { kind: 'field', id: 'berry-field', crop: 'berry', terrain: 'meadow' },
     { kind: 'field', id: 'corn-field', crop: 'corn', terrain: 'meadow' },
+    { kind: 'field', id: 'wheat-field', crop: 'wheat', terrain: 'meadow' },
   ]
 }
 

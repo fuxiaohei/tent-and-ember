@@ -845,6 +845,7 @@ export const en = {
     fields: {
       'berry-field': 'Berry field',
       'corn-field': 'Corn field',
+      'wheat-field': 'Wheat field',
     } satisfies Record<FieldId, string>,
     /** 村民读值：键要覆盖所有 VillagerId 与 CaravanId，漏一个类型检查就报错 */
     villagers: {

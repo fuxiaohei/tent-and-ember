@@ -62,6 +62,16 @@ export const PALETTE = {
   cornCob: new Color('#f6c342'),
   /** 玉米棒尖 / 雄穗：比棒身深一档的赭黄 */
   cornCobDark: new Color('#cf9726'),
+  /** 麦穗：比麦秆亮一档的金，一格麦田里最跳的色 */
+  wheatEar: new Color('#e8b44e'),
+  /** 麦穗底 / 麦穗尖 / 麦芒：比穗身深一档 */
+  wheatEarDark: new Color('#b1863a'),
+  /** 小麦秆：熟了的麦秆金，收获完的麦茬与麦秸也用它 */
+  wheatStalk: new Color('#c9b069'),
+  /** 小麦叶：翠一点的黄绿，细长的一条，青麦熟麦都是它 */
+  wheatLeaf: new Color('#8bb551'),
+  /** 小麦叶背面 / 老叶：比叶面深一档 */
+  wheatLeafDark: new Color('#668c3d'),
   /** 翻过的土：比 `dirt` 深一档，床边靠它分出来 */
   soilDark: new Color('#ab9068'),
   /** 收完开始枯的叶：黄里带一点绿 */

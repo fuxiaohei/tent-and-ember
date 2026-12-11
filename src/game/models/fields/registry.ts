@@ -8,11 +8,13 @@ import type { CropId, FieldId, CropStage } from '@src/game/core/hex/specimens'
 import type { BuildingParts } from '@src/game/models/types'
 import { buildBerryFieldGeometry } from '@src/game/models/fields/berryModel'
 import { buildCornFieldGeometry } from '@src/game/models/fields/cornModel'
+import { buildWheatFieldGeometry } from '@src/game/models/fields/wheatModel'
 
 /** 一格田：给一茬，出一份几何（本体 + 软阴影） */
 export const FIELDS: Record<FieldId, (stage: CropStage) => BuildingParts> = {
   'berry-field': buildBerryFieldGeometry,
   'corn-field': buildCornFieldGeometry,
+  'wheat-field': buildWheatFieldGeometry,
 }
 
 /** 作物对应的田：场景按田自己种的作物挑几何 */
