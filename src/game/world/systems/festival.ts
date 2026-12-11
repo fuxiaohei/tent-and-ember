@@ -4,13 +4,11 @@
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
 import {
-  FESTIVAL_COINS,
-  FESTIVAL_FOOD,
-  FESTIVAL_FUEL,
   FESTIVAL_MOOD,
   FESTIVAL_MOOD_MISSED,
   FESTIVAL_XP,
 } from '@src/game/core/balance'
+import { festivalCostOf } from '@src/game/core/festival'
 import { grantExperience } from '@src/game/core/experience'
 import { calendarAt, festivalAt, festivalDeadlineAt, nextFestivalAt } from '@src/game/core/gameTime'
 import { spendResources, type ResourceCost } from '@src/game/core/resources'
@@ -54,20 +52,21 @@ export const confirmFestival = System(
     if (resources.experience.get().state.age < 2) return
     if (now >= festivalDeadlineAt(calendarAt(at).year, seed)) return
     if (state.confirmedFor === at) return
-    // 没人不过节：人头按确认这一刻算，一个人都没有就不收；口粮与柴先营地后仓库，金币只出营地
+    // 没人不过节：人头与金币费率都按确认这一刻算，一个人都没有就不收；口粮与柴先营地后仓库，金币只出营地
     const people = resources.villagers.get().length
     if (people === 0) return
+    const cost = festivalCostOf(people, seed, calendarAt(at).year)
     const costs: ResourceCost[] = [
-      { kind: 'food', amount: people * FESTIVAL_FOOD },
-      { kind: 'wood', amount: people * FESTIVAL_FUEL },
+      { kind: 'food', amount: cost.food },
+      { kind: 'wood', amount: cost.wood },
     ]
     const store = resources.storage.get()
     const stores = [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)]
     const paid = spendResources(stores, costs)
-    if (paid === null || paid[0]!.coin < FESTIVAL_COINS) return
+    if (paid === null || paid[0]!.coin < cost.coins) return
     resources.storage.set({
       ...store,
-      camp: { ...paid[0]!, coin: paid[0]!.coin - FESTIVAL_COINS },
+      camp: { ...paid[0]!, coin: paid[0]!.coin - cost.coins },
       warehouses: store.warehouses.map((warehouse, index) => ({
         ...warehouse,
         stock: paid[index + 1]!,

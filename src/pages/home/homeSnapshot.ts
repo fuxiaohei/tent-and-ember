@@ -212,6 +212,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
   const [festival, setFestival] = createSignal<FestivalView>({
     id: 'lake',
     at: 0,
+    cost: { food: 0, wood: 0, coins: 0 },
     confirmed: false,
     open: false,
     result: null,

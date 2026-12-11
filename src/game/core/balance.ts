@@ -344,10 +344,11 @@ export const FESTIVAL_DAY = 4
 /** 开席与散场的钟点 */
 export const FESTIVAL_HOUR = 18
 export const FESTIVAL_END_HOUR = 24
-/** 盛办：每人这么多份口粮 + 这么多木柴，另加这么多金币（只出营地）；确认时就扣 */
-export const FESTIVAL_FOOD = 2
-export const FESTIVAL_FUEL = 1
-export const FESTIVAL_COINS = 10
+/** 盛办：每人这么多份口粮 + 这么多木柴，另加人均金币（只出营地）；确认时就扣 */
+export const FESTIVAL_FOOD = 3
+export const FESTIVAL_FUEL = 2
+/** 盛办人均金币的费率带：按「种子 + 年份」在带内摇，一年一价 */
+export const FESTIVAL_COIN_RATE: readonly [number, number] = [1, 1.5]
 /** 开席那一刻全镇每人心情 */
 export const FESTIVAL_MOOD = 40
 /** 该办没办：截止前没确认，全镇每人心情 */

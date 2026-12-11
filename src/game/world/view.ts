@@ -26,6 +26,7 @@ import {
 } from '@src/game/core/consumption'
 import type { ExperienceView } from '@src/game/core/experience'
 import type { FarmFieldView } from '@src/game/core/farm'
+import type { FestivalCost } from '@src/game/core/festival'
 import type { FishStock } from '@src/game/core/hex/fish'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import {
@@ -400,6 +401,8 @@ export function selectedVillagerOf(
 export interface FestivalView {
   readonly id: FestivalId
   readonly at: number
+  /** 现价的三样花费：人头与金币费率按现在算，确认扣的是确认那刻的价 */
+  readonly cost: FestivalCost
   /** 这一场已经确认（资源已扣） */
   readonly confirmed: boolean
   /** 确认窗口开着：AGE II 起、且没过截止 */

@@ -5,12 +5,7 @@
  */
 import { For, Show, createEffect, onCleanup } from 'solid-js'
 import type { TileCoord } from '@src/game/core/hex/coords'
-import {
-  FESTIVAL_COINS,
-  FESTIVAL_FOOD,
-  FESTIVAL_FUEL,
-  SMOKED_FISH_MEAL_VALUE,
-} from '@src/game/core/balance'
+import { SMOKED_FISH_MEAL_VALUE } from '@src/game/core/balance'
 import { MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { calendarAt } from '@src/game/core/gameTime'
 import { formatResource, type ResourceKind, type ResourceStock } from '@src/game/core/resources'
@@ -37,7 +32,7 @@ export interface TownDockProps {
   readonly festival: FestivalView
   /** 年景读数：今年的年景、属于哪一季、当前季生没生效 */
   readonly omen: OmenView
-  /** 全镇村民数：盛办花费按它算 */
+  /** 全镇村民数：人口汇总行用 */
   readonly people: number
   /** 住处占位：一列一住处 + 合计；点行镜头飞到那座 */
   readonly homes: readonly HomeOccupancy[]
@@ -110,37 +105,33 @@ export function TownDock(props: TownDockProps) {
   const amountOf = (row: (typeof CONSUMPTION_ROWS)[number], column: 'daily' | 'winter'): number =>
     row === 'food' ? props.town[column].meals : props.town[column][row]
 
-  /** 盛办总花费与缺额（缺 0 = 够）：人头按现价 */
-  const costOf = () => ({
-    food: props.people * FESTIVAL_FOOD,
-    fuel: props.people * FESTIVAL_FUEL,
-    coins: FESTIVAL_COINS,
-  })
+  /** 盛办总花费与缺额（缺 0 = 够）：人头与金币费率按现价（读模型里 `festivalCostOf` 现算） */
+  const costOf = () => props.festival.cost
   const lackOf = () => ({
     food: Math.max(0, costOf().food - props.stock.food),
-    fuel: Math.max(0, costOf().fuel - props.stock.wood),
+    wood: Math.max(0, costOf().wood - props.stock.wood),
     coins: Math.max(0, costOf().coins - props.stock.coin),
   })
-  /** 「食物 ×8、木头 ×4、金币 10」这样的串（读屏用）：0 的项不列 */
-  const listText = (values: { food: number; fuel: number; coins: number }): string =>
+  /** 「食物 ×8、木头 ×4、金币 ×52」这样的串（读屏用）：0 的项不列 */
+  const listText = (values: { food: number; wood: number; coins: number }): string =>
     [
       values.food > 0 ? `${strings.resources.name.food} ×${values.food}` : null,
-      values.fuel > 0 ? `${strings.resources.name.wood} ×${values.fuel}` : null,
-      values.coins > 0 ? `${strings.resources.name.coin} ${values.coins}` : null,
+      values.wood > 0 ? `${strings.resources.name.wood} ×${values.wood}` : null,
+      values.coins > 0 ? `${strings.resources.name.coin} ×${values.coins}` : null,
     ]
       .filter((entry) => entry !== null)
       .join('、')
   /** 花费 / 缺额的图标数字片：0 的项不列 */
-  const chipsOf = (values: { food: number; fuel: number; coins: number }): readonly CostChip[] =>
+  const chipsOf = (values: { food: number; wood: number; coins: number }): readonly CostChip[] =>
     (
       [
         { kind: 'food', amount: values.food },
-        { kind: 'wood', amount: values.fuel },
+        { kind: 'wood', amount: values.wood },
         { kind: 'coin', amount: values.coins },
       ] as const
     ).filter((chip) => chip.amount > 0)
   const affordable = (): boolean =>
-    lackOf().food === 0 && lackOf().fuel === 0 && lackOf().coins === 0
+    lackOf().food === 0 && lackOf().wood === 0 && lackOf().coins === 0
 
   return (
     <div class="home_build home_town-block">

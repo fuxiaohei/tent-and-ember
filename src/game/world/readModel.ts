@@ -35,6 +35,7 @@ import {
   nextFestivalAt,
   winterDaysLeftAt,
 } from '@src/game/core/gameTime'
+import { festivalCostOf } from '@src/game/core/festival'
 import { fuelRateOf, omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { isFrozenSeason } from '@src/game/core/season'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -514,6 +515,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         festival: {
           id: festivalOf(calendarAt(festivalAtNext).year, grid.seed),
           at: festivalAtNext,
+          cost: festivalCostOf(villagers.length, grid.seed, calendarAt(festivalAtNext).year),
           confirmed: festivalConfirmed,
           open:
             experience.state.age >= 2 &&

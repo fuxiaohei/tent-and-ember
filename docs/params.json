@@ -344,9 +344,12 @@
       "FESTIVAL_DAY": 4,
       "FESTIVAL_HOUR": 18,
       "FESTIVAL_END_HOUR": 24,
-      "FESTIVAL_FOOD": 2,
-      "FESTIVAL_FUEL": 1,
-      "FESTIVAL_COINS": 10,
+      "FESTIVAL_FOOD": 3,
+      "FESTIVAL_FUEL": 2,
+      "FESTIVAL_COIN_RATE": [
+        1,
+        1.5
+      ],
       "FESTIVAL_MOOD": 40,
       "FESTIVAL_MOOD_MISSED": -10,
       "FESTIVAL_XP": 4,

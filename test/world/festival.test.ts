@@ -6,14 +6,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  FESTIVAL_COINS,
-  FESTIVAL_FOOD,
-  FESTIVAL_FUEL,
   FESTIVAL_MOOD,
   FESTIVAL_MOOD_MISSED,
   FESTIVAL_XP,
   MILESTONE_SPECS,
 } from '@src/game/core/balance'
+import { festivalCostOf } from '@src/game/core/festival'
 import { calendarAt, festivalDeadlineAt, festivalSeasonOfYear, gameSecondsOf } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
@@ -63,6 +61,7 @@ describe('节庆的世界结算', () => {
       },
     })
     const people = filled.view().villagers.length
+    const cost = festivalCostOf(people, 77, 1)
     const before = filled.save().storage
     filled.input.confirmFestival = true
     filled.tick()
@@ -77,9 +76,9 @@ describe('节庆的世界结算', () => {
       confirmed: filled.view().festival.confirmed,
     }).toEqual({
       campFood: 3,
-      campWood: people * FESTIVAL_FUEL,
-      campCoin: FESTIVAL_COINS,
-      warehouseFood: people * FESTIVAL_FOOD - 3,
+      campWood: cost.wood,
+      campCoin: cost.coins,
+      warehouseFood: cost.food - 3,
       warehouseWood: 50,
       warehouseCoin: 50,
       confirmed: true,
@@ -90,13 +89,14 @@ describe('节庆的世界结算', () => {
     // 差 1 个金币：确认当没点，账一个不动
     const poor = townAt(2)
     const poorSave = poor.save()
+    const poorCost = festivalCostOf(poor.view().villagers.length, 77, 1)
     const poorShort = createGameWorld({
       frame: GRID_FRAME,
       save: {
         ...poorSave,
         storage: {
           ...poorSave.storage,
-          camp: { ...poorSave.storage.camp, coin: FESTIVAL_COINS - 1 },
+          camp: { ...poorSave.storage.camp, coin: poorCost.coins - 1 },
         },
       },
     })
@@ -114,6 +114,7 @@ describe('节庆的世界结算', () => {
     // 确认两次只扣一次
     const rich = townAt(2)
     const people = rich.view().villagers.length
+    const richCost = festivalCostOf(people, 77, 1)
     const richBefore = rich.save().storage.camp
     rich.input.confirmFestival = true
     rich.tick()
@@ -135,7 +136,7 @@ describe('节庆的世界结算', () => {
     }).toEqual({
       poor: { confirmed: false, food: 0, coin: 0 },
       late: { confirmed: false, food: 0 },
-      once: { food: people * FESTIVAL_FOOD, coin: FESTIVAL_COINS },
+      once: { food: richCost.food, coin: richCost.coins },
       people: 4,
     })
   })

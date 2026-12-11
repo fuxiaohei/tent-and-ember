@@ -76,7 +76,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 | 建造、道路、升级 | `core/construction.ts`、`core/hex/{coverage,reach,roads}.ts`、`world/systems/build/`、`models/buildings/` |
 | 采集、种植园、锯木厂、熏鱼坊 | `core/hex/harvest.ts`、`core/farm.ts`、`core/sawmill.ts`、`core/smokehouse.ts`、`world/systems/production/` |
 | 居民、心情、离乡、迁入 | `core/villagers.ts`、`core/mood.ts`、`core/efficiency.ts`、`world/systems/{population,migration,mood}.ts`、`render/villager*.ts` |
-| 贸易、节庆、请愿、年景 | `core/{trade,tax,petition,omen}.ts`、`world/systems/{trade,festival,tech}.ts`、`pages/home/{TradeDock,TownDock}.tsx` |
+| 贸易、节庆、请愿、年景 | `core/{trade,festival,tax,petition,omen}.ts`、`world/systems/{trade,festival,tech}.ts`、`pages/home/{TradeDock,TownDock}.tsx` |
 | 界面、文案、图标 | `pages/home/`、`strings/`、`ui/` |
 | 建筑 / 村民 / 田地素材 | `models/` 与素材页；建筑造型原则见 `game/models/README.md` |
 | 声音 | `audio/`；配乐只产事件，不碰 AudioContext |
