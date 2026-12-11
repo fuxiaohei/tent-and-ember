@@ -30,13 +30,6 @@ func (s *Scene) homeSpotsOf(home sim.TileCoord) []sim.TileCoord {
 			return ring.Spots
 		}
 	}
-	if s.showcase != nil {
-		for _, ring := range s.showcase.spotRings {
-			if ring.Home == home {
-				return ring.Spots
-			}
-		}
-	}
 	return nil
 }
 

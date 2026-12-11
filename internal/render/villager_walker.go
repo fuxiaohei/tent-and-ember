@@ -75,11 +75,8 @@ func (s *Scene) figureOf(seed uint32) *villagerFigure {
 // stepWalkers 推进全员一个场景秒（TS advance，3a 版）。
 // 返回这一帧有没有人在外面活动（可见性供上层参考）。
 
-// action 当下动作（摆姿用）：固定动作优先；采集 / 走路 / 到岗 / 待机各归各。
+// action 当下动作（摆姿用）：采集 / 走路 / 到岗 / 待机各归各。
 func (w *villagerWalker) action() string {
-	if w.jobAction != "" {
-		return w.jobAction
-	}
 	switch w.mode {
 	case walkerToWork, walkerToGather, walkerBackHome, walkerEnter:
 		return "walk"

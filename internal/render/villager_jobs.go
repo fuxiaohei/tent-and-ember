@@ -319,7 +319,6 @@ func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync
 			return // 拼装失败的人不挂（assemble 已记日志）
 		}
 		w = newVillagerWalker(villager, figure)
-		s.applyShowcaseJob(w)
 		s.swapTool(w, "build")
 		if firstSync {
 			arrived = true // 载入后第一帧：人早已到岗，直接站工位

@@ -92,8 +92,7 @@ type Scene struct {
 	nightness float64
 	flameTint [3]float64
 	// 烟柱运行态（P4.4-4）：每串浓淡自己爬（停 / 放 = !paused），重建时按站点身份续命。
-	smokes map[string]*smokeRun
-	// showcase 是 P4 全要素展示层（装饰摆件非玩法，showcase.go；P5 删除）：
+	smokes               map[string]*smokeRun
 	villagerAssets       *villagerAssets           // P4.5 村民套件（配方拼装）
 	pipelinesLogged      bool                      // 管线就绪/错误日志已发（一次性）
 	villagerRosterLogged bool                      // 村民名册日志已发（一次性）
@@ -120,8 +119,6 @@ type Scene struct {
 	statSince            time.Time                 // 帧统计窗口起点（每秒一行）
 	statFrames           int
 	statCPUNano          int64 // procCPUNano 累计 CPU 时间（算进程 CPU 百分比用）
-	// 与驱动层状态在 rebuildProps 合并，驱动层盖不掉。
-	showcase *showcaseData
 
 	renderer *sceneRenderer
 	// sceneTime 是场景动画时钟（湖面波光；与树摆共用一根，暂停一起冻住，TS SceneClock）。
@@ -521,10 +518,6 @@ func (s *Scene) rebuildProps() {
 	which := 0
 	sites := s.sites
 	roads := s.roads
-	if s.showcase != nil {
-		sites = append(append([]game.SiteOnIsland(nil), sites...), s.showcase.sites...)
-		roads = append(append([]sim.RoadLink(nil), roads...), s.showcase.roads...)
-	}
 	// —— 建筑节（P4.4）：三态 + 火光 + 烟柱；连带院树 / 院路要重铺 ——
 	if s.sitesDirty && s.buildings != nil {
 		popSites := sites
@@ -628,7 +621,7 @@ func (s *Scene) rebuildProps() {
 	// —— 村民节（P4.5）：骨局部几何合并批 + 逐村民骨矩阵（每帧写）——
 	if s.villagersDirty {
 		s.syncVillagers(false, false) // 无关同步（换工具等）不重置作息
-		// 装饰村民不受作息（villOut）挡；进屋的「隐藏」语义归 P4.5-3
+		// 村民批：全员按当前运行态烘一次（进屋隐藏见 stepWalkers）
 		if s.villagerAssets != nil && len(s.walkers) > 0 {
 			pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
 			geo.villagerPos = pos
@@ -640,7 +633,7 @@ func (s *Scene) rebuildProps() {
 				for _, walker := range s.walkers {
 					log.Printf("tiny-town/render: 村民 #%d 家(%d,%d) 站(%.2f,%.2f) 动作=%q 工具=%q 车=%v",
 						walker.villager.ID, walker.villager.Home.Col, walker.villager.Home.Row,
-						walker.x, walker.z, walker.jobAction, walker.tool, walker.cart)
+						walker.x, walker.z, walker.action(), walker.tool, walker.cart)
 				}
 			}
 		} else {
@@ -722,10 +715,6 @@ func (s *Scene) stepSmokes(realSeconds float64) {
 // 那时换成真正的悬停格），能落绿 / 不能落红（CanPlace 说了算）。
 func (s *Scene) updateGhost() {
 	mode, tile := s.buildMode, s.selected
-	if mode == nil && s.showcase != nil {
-		// 展示层的虚影（驱动层没在放置时才显示）
-		mode, tile = s.showcase.ghostMode, &s.showcase.ghostTile
-	}
 	if mode == nil || tile == nil || s.buildings == nil {
 		s.renderer.ghostVisible = false
 		return
@@ -781,18 +770,9 @@ func (s *Scene) treeColors(batch *treeBatch) *colorPair {
 
 // yardTiles 有建筑的格（路的院子收边用，TS roadYards = sites.map(s => s.coord)）。
 func (s *Scene) yardTiles() []sim.TileCoord {
-	total := len(s.sites)
-	if s.showcase != nil {
-		total += len(s.showcase.sites)
-	}
-	out := make([]sim.TileCoord, 0, total)
+	out := make([]sim.TileCoord, 0, len(s.sites))
 	for _, site := range s.sites {
 		out = append(out, site.Coord)
-	}
-	if s.showcase != nil {
-		for _, site := range s.showcase.sites {
-			out = append(out, site.Coord)
-		}
 	}
 	return out
 }
@@ -925,12 +905,6 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 		s.natureDirty = true
 	}
 	s.props = props
-	// 展示层等真实 props 到了再摆（挑空地要避开树 / 石），建一次就够
-	// （showcase.go；P5 删展示层时连这个钩子一起删）。
-	if showcaseOn && s.showcase == nil {
-		s.applyShowcase(buildShowcase(s))
-		s.syncCaravan() // 展示层带装饰商队（歇脚一格）
-	}
 }
 
 // SetTiles 同步格子表：砍树 / 采石后可走范围会变，拾取与居民层兜底读新表。P4.7 起用，先收状态。
@@ -984,7 +958,7 @@ func (s *Scene) SetCaravan(view *world.CaravanView) {
 	s.syncCaravan()
 }
 
-// syncCaravan 商队同步：世界行商优先，没有就摆 showcase 的装饰商队。
+// syncCaravan 商队同步：走世界行商（CaravanView）。
 // 只有队形变了才置脏重建（位置逐帧走骨矩阵，不重建——每帧重建是性能事故）；
 // 扎营形变还要重挂建筑节（帐篷 + 火堆并进火光批）。
 func (s *Scene) syncCaravan() {
@@ -992,9 +966,6 @@ func (s *Scene) syncCaravan() {
 		return
 	}
 	effective := s.caravan
-	if effective == nil && s.showcase != nil {
-		effective = s.showcase.caravan
-	}
 	if effective == nil {
 		return
 	}
@@ -1180,22 +1151,6 @@ func equalSpotRings(a, b []sim.HomeSpotRing) bool {
 		}
 	}
 	return true
-}
-
-// applyShowcaseJob 装饰村民的活计（showcase）：固定动作 + 家伙 + 推车。
-// 装饰人不受作息 / 出门流程管：挂上就可见，**就地摆到家边站位圈**
-// （真人出生在原点由 stepOut 摆位，装饰人不进状态机，这里自己摆）。
-func (s *Scene) applyShowcaseJob(w *villagerWalker) {
-	if s.showcase == nil {
-		return
-	}
-	if job, ok := s.showcase.villagerJobs[w.villager.Seed]; ok {
-		w.jobAction, w.tool, w.cart = job.action, job.tool, job.cart
-		w.visible = true
-		off, yaw := sim.SlotOffset(w.slot, w.villager.Seed)
-		center := sim.TileCenter(w.villager.Home.Col, w.villager.Home.Row)
-		w.x, w.z, w.yaw = center.X+off.X, center.Z+off.Z, yaw
-	}
 }
 
 // SetBuildMode 进出放置模式：虚影跟着 selected 格画（P4.4-3）；nil = 不在放置。

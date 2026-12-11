@@ -78,9 +78,7 @@ type villagerWalker struct {
 	fishing    bool           // 站在栈桥上钓（3b）
 	gatherPose string         // 采集动作名（chop/quarry/harvest/fish；"" = 不是采集）（3b）
 
-	// showcase 装饰人（固定动作不进状态机；P5 删）
-	jobAction string
-	cart      bool
+	cart bool // 推车在手上（采集推车往返，P4.5-3b）
 }
 
 // newVillagerWalker 造一个村民的运行态（TS spawn）：一切个性走 hashUnit，

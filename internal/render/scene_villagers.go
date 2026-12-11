@@ -23,9 +23,6 @@ func (s *Scene) syncVillagers(firstSync, reconfigure bool) {
 		return
 	}
 	all := s.villagers
-	if s.showcase != nil {
-		all = append(append([]sim.Villager(nil), s.villagers...), s.showcase.villagers...)
-	}
 	// 拆掉不在名单上的（按 id）
 	wanted := map[int]bool{}
 	for _, villager := range all {
@@ -76,14 +73,9 @@ func (s *Scene) syncVillagers(firstSync, reconfigure bool) {
 			w.at = nil
 			w.visible = false
 		}
-		// 家门口没空位就不挂人（装饰人豁免：站桩做动作不看空位圈）
-		jobbed := s.showcase != nil
-		if jobbed {
-			_, ok := s.showcase.villagerJobs[villager.Seed]
-			jobbed = ok
-		}
+		// 家门口没空位就不挂人
 		around := s.homeSpotsOf(villager.Home)
-		if len(around) == 0 && !jobbed {
+		if len(around) == 0 {
 			if demoted {
 				w.visible = false
 			}
@@ -103,9 +95,8 @@ func (s *Scene) syncVillagers(firstSync, reconfigure bool) {
 				continue // 拼装失败的人不挂
 			}
 			created := newVillagerWalker(villager, figure)
-			s.applyShowcaseJob(created)
 			s.walkers = append(s.walkers, created)
-			if s.villOut && created.jobAction == "" {
+			if s.villOut {
 				created.beginOut()
 			}
 			continue
@@ -151,10 +142,6 @@ func (s *Scene) stepWalkers(seconds float64) {
 		return
 	}
 	for _, w := range s.walkers {
-		if w.jobAction != "" {
-			w.visible = true // showcase 装饰人：站桩做固定动作，不进状态机
-			continue
-		}
 		switch w.mode {
 		case walkerGone:
 			continue

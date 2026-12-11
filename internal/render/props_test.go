@@ -539,9 +539,9 @@ func TestPlacementGhostSmoke(t *testing.T) {
 	}
 }
 
-// TestShowcaseSmoke：P4 全要素展示层的截图（装饰摆件非玩法）——
-// 建筑三态 / 火光 / 烟 / 旗 / 路网 / 虚影都得在画面上。
-func TestShowcaseSmoke(t *testing.T) {
+// TestFreshSceneIsPlainMap：新开局的场景只有地图本身——没有建筑 / 村民 / 路网 / 虚影。
+// P4 的 showcase 展示层（装饰摆件）已在 P5 前删除；这条防止摆件/兜底数据悄悄回来。
+func TestFreshSceneIsPlainMap(t *testing.T) {
 	frame := sim.GridFrame
 	shape := sim.ShapeMap(frame, 42)
 	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
@@ -559,29 +559,40 @@ func TestShowcaseSmoke(t *testing.T) {
 	scene.setTerrain(loadTerrainGolden(t))
 	scene.setNature(loadNatureTest(t))
 	scene.setBuildings(loadBuildingsTest(t))
+	scene.setVillagerAssets(loadVillagerTest(t))
 	scene.SetProps(&props)
-	scene.applyShowcase(buildShowcase(scene))
-	if scene.showcase == nil || len(scene.showcase.sites) == 0 {
-		t.Fatal("展示层没摆上东西")
-	}
+	scene.SetSites(nil)
+	scene.SetVillagers(nil, nil, false, nil)
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return host.Node(cx)
-	}, nsgotest.Size(1200, 750))
+	}, nsgotest.Size(800, 500))
 	scene.fade.show("spring", "spring", 0)
-	scene.sceneTime = 1.2
 	settleFrames(t, app, scene)
 
 	p := scene.renderer.props
-	t.Logf("展示层：%d 工地（body %d / shake %d）、路 %d 顶点、烟 %d 串、虚影 %v",
-		len(scene.showcase.sites), p.bodyCount, p.shakeCount, p.roadCount, len(p.smokeDraws), scene.renderer.ghostVisible)
-	if p.bodyCount == 0 || p.shakeCount == 0 || p.roadCount == 0 || !scene.renderer.ghostVisible {
-		t.Error("展示层缺块")
+	if p == nil {
+		t.Fatal("物件层批次没成形（地图本身应该有树/石）")
+	}
+	if p.treeCount == 0 {
+		t.Error("树上没有顶点：空地图也得有林子")
+	}
+	if p.bodyCount != 0 || p.shakeCount != 0 {
+		t.Errorf("新开局不该有建筑：body %d / shake %d", p.bodyCount, p.shakeCount)
+	}
+	if len(p.villagerDraws) != 0 {
+		t.Errorf("新开局不该有村民：%d 个 draw", len(p.villagerDraws))
+	}
+	if p.roadCount != 0 {
+		t.Errorf("新开局不该有路：%d 顶点", p.roadCount)
+	}
+	if scene.renderer.ghostVisible {
+		t.Error("新开局不该有放置虚影")
 	}
 
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {
 		t.Fatalf("GPUReadPixels：%v", err)
 	}
-	writeShot(t, filepath.Join("out", "showcase.png"), img)
+	writeShot(t, filepath.Join("out", "plain-map.png"), img)
 }
