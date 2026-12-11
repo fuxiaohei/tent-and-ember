@@ -643,7 +643,12 @@ export const zhCN = {
       plantation: '种植园',
       residence: '居所',
     },
-    fields: { 'berry-field': '浆果田', 'corn-field': '玉米田', 'wheat-field': '小麦田' },
+    fields: {
+      'berry-field': '浆果田',
+      'corn-field': '玉米田',
+      'wheat-field': '小麦田',
+      'cabbage-field': '卷心菜田',
+    },
     villagers: {
       villagers: '村民',
       'villagers-walk': '走路',

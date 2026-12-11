@@ -72,6 +72,14 @@ export const PALETTE = {
   wheatLeaf: new Color('#8bb551'),
   /** 小麦叶背面 / 老叶：比叶面深一档 */
   wheatLeafDark: new Color('#668c3d'),
+  /** 菜心：浅绿近白，一格卷心菜里最跳的色 */
+  cabbageHead: new Color('#cfe0a2'),
+  /** 菜心的包叶缝 / 阴面：比心面深一档 */
+  cabbageHeadDark: new Color('#aec47e'),
+  /** 卷心菜外叶：深绿，压在菜心底下 */
+  cabbageLeaf: new Color('#56853f'),
+  /** 卷心菜外叶阴面 / 老叶：比叶面深一档 */
+  cabbageLeafDark: new Color('#3f652f'),
   /** 翻过的土：比 `dirt` 深一档，床边靠它分出来 */
   soilDark: new Color('#ab9068'),
   /** 收完开始枯的叶：黄里带一点绿 */
