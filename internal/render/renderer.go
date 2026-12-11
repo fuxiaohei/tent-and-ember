@@ -1160,19 +1160,23 @@ func (r *sceneRenderer) setProps(dev *gpu.Device, geo *propsGeometry, which int)
 		if p.fieldShadowBuf, err = newBuf("tiny-town.render.field.shadow", packFloats(geo.fieldShadowPos)); err != nil {
 			return err
 		}
-		// 描边 / 覆盖虚线（P4.7）：静态色面带（色值转线性，ground 管线乘昼夜色后统一编码）
+		// 描边 / 覆盖虚线（P4.7）：静态色面带（色值转线性，ground 管线乘昼夜色后统一编码）。
+		// 色流必须走 packColors（24B/顶点 = 色 + 换季下一色双份）——ground 管线的
+		// colorBuffer 布局就是双 vec3（colorStride）；用 packFloats（12B/顶点）时
+		// 管线按 24B 跨步读，前一半顶点碰巧读到纯色、后一半读出缓冲尾外的垃圾内存，
+		// 描边变「几段对、几段彩虹」且随内存内容时隐时现（P5.3 实测坑）。
 		ringColor := fillSolidColor(geo.ringPos, linearTint(hexRGB(selectedColor)))
 		coverageCol := fillSolidColor(geo.coveragePos, linearTint(hexRGB(coverageColor)))
 		if p.ringPos, err = newBuf("tiny-town.render.ring.pos", packFloats(geo.ringPos)); err != nil {
 			return err
 		}
-		if p.ringColors, err = newBuf("tiny-town.render.ring.colors", packFloats(staticColorPair(ringColor).now)); err != nil {
+		if p.ringColors, err = newBuf("tiny-town.render.ring.colors", packColors(staticColorPair(ringColor))); err != nil {
 			return err
 		}
 		if p.coveragePos, err = newBuf("tiny-town.render.coverage.pos", packFloats(geo.coveragePos)); err != nil {
 			return err
 		}
-		if p.coverageColors, err = newBuf("tiny-town.render.coverage.colors", packFloats(staticColorPair(coverageCol).now)); err != nil {
+		if p.coverageColors, err = newBuf("tiny-town.render.coverage.colors", packColors(staticColorPair(coverageCol))); err != nil {
 			return err
 		}
 		if p.flagPos, err = newBuf("tiny-town.render.flag.pos", packFloats(geo.flagPos)); err != nil {
@@ -1542,6 +1546,8 @@ func (p *propsBuffers) closeSection(which int) {
 	if which&secBody != 0 {
 		for _, buf := range []*gpu.Buffer{
 			p.bodyPos, p.bodyColors, p.bodyMeta, p.bodyShadowBuf, p.bodyShadowU,
+			p.fieldPos, p.fieldColors, p.fieldMeta, p.fieldShadowBuf,
+			p.ringPos, p.ringColors, p.coveragePos, p.coverageColors,
 			p.flagPos, p.flagColors, p.flagMeta,
 			p.flamePos, p.flameMeta, p.flameBaseBuf, p.flameYawBuf,
 			p.doorPos, p.doorColors, p.glowPos, p.glowColors,
