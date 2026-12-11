@@ -10,3 +10,60 @@ import "fmt"
 func ClockValue(hours, minutes int) string {
 	return fmt.Sprintf("%02d:%02d", hours, minutes)
 }
+
+// SpeedValue 是倍率读数，如 "2×"（TS format.speedValue）。
+func SpeedValue(value int) string { return fmt.Sprintf("%d×", value) }
+
+// ZoomValue 是缩放读数，如 "1.0×"（TS format.zoomValue）。
+func ZoomValue(value float64) string { return fmt.Sprintf("%.1f×", value) }
+
+// FpsValue 是 FPS 读数，如 "60"（TS format.fpsValue）。
+func FpsValue(value float64) string {
+	if value != value || value < 0 { // NaN/未就绪
+		return "--"
+	}
+	return fmt.Sprintf("%.0f", value)
+}
+
+// TriangleValue 是三角形读数：K / M / B 保留一位小数，如 "98.1K"（TS format.triangleValue）。
+func TriangleValue(value int) string {
+	if value < 0 {
+		return "--"
+	}
+	units := []struct {
+		size   float64
+		suffix string
+	}{{1e3, "K"}, {1e6, "M"}, {1e9, "B"}}
+	if float64(value) < units[0].size {
+		return fmt.Sprintf("%d", value)
+	}
+	// 读得出的最大单位
+	index := len(units) - 1
+	for units[index].size > float64(value) {
+		index--
+	}
+	scaled := func(size float64) float64 {
+		return float64(int(float64(value)/size*10+0.5)) / 10 // Number((v/size).toFixed(1))
+	}
+	// 999_999 舍入后会读成 "1000.0K"，进位到更大单位
+	if index+1 < len(units) && scaled(units[index].size) >= 1000 {
+		index++
+	}
+	return fmt.Sprintf("%.1f%s", scaled(units[index].size), units[index].suffix)
+}
+
+// CountValue 是计数读数，如 "1,234"（TS format.countValue 的 en-US 千分位）。
+func CountValue(value int) string {
+	if value < 0 {
+		return "--"
+	}
+	s := fmt.Sprintf("%d", value)
+	out := make([]byte, 0, len(s)+len(s)/3)
+	for i, c := range []byte(s) {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, c)
+	}
+	return string(out)
+}

@@ -4,13 +4,20 @@ import (
 	"fmt"
 )
 
-// Strings 是一本字典（TS Strings 的 5.2 子集：启动页五段；5.7 补全整表）。
+// Strings 是一本字典（TS Strings 的 5.2–5.3 子集：启动页五段 + HUD 六段；5.7 补全整表）。
 type Strings struct {
-	Start    StartStrings
-	Save     SaveStrings
-	Timeline TimelineStrings
-	Season   SeasonStrings
-	Lang     LangStrings
+	Start      StartStrings
+	Save       SaveStrings
+	Timeline   TimelineStrings
+	Season     SeasonStrings
+	Lang       LangStrings
+	Resources  ResourceStrings
+	Population PopulationStrings
+	Experience ExperienceStrings
+	Toolbar    ToolbarStrings
+	Debug      DebugStrings
+	Weather    WeatherStrings
+	Restart    RestartStrings
 }
 
 // StartStrings 是启动页文案（TS strings.start）。
@@ -60,10 +67,29 @@ type SaveStrings struct {
 	AutoSaved   string
 }
 
-// TimelineStrings 是时间栏文案（TS strings.timeline 的 5.2 子集）。
+// TimelineStrings 是时间栏文案（TS strings.timeline）。
 type TimelineStrings struct {
 	// CalendarFmt 是日历读数模板，如 "冬 第2/5天 · 第20年"（TS calendarValue）。
 	CalendarFmt string
+	Label       string // 整段的读屏名（TS timeline.label）
+	MapName     string // 地图名字 tooltip
+	MapNameAria string // 地图名字的读屏名模板，如 "地图名 %s"
+	Clock       string // 时钟 tooltip：把时间尺度写进去
+	ClockAria   string // 时钟的读屏名模板，如 "游戏时间 %s"
+	Calendar    string // 日历 tooltip
+	CalendarAria string // 日历的读屏名模板，如 "日历 %s"
+	MusicOn     string
+	MusicOff    string
+	SoundOn     string
+	SoundOff    string
+	Pause       string // 暂停（空格）
+	Resume      string // 继续（空格）
+	SpeedFmt    string // 倍率按钮的读屏名/tooltip 模板，如 "速度 %d×"
+}
+
+// SpeedName 是倍率按钮文案（TS strings.timeline.speed）。
+func (s Strings) SpeedName(value int) string {
+	return fmt.Sprintf(s.Timeline.SpeedFmt, value)
 }
 
 // CalendarValue 是日历读数（TS strings.timeline.calendarValue）。
@@ -80,6 +106,82 @@ type SeasonStrings struct {
 // LangStrings 是语种条文案（TS strings.lang）。
 type LangStrings struct {
 	Label string // 整条的读屏名
+}
+
+// ResourceStrings 是资源栏文案（TS strings.resources）。
+type ResourceStrings struct {
+	Label       string            // 整段的读屏名
+	Name        map[string]string // 七项名字，键 = sim 资源种类
+	Trend       map[string]string // 趋势词：up/down/flat
+	ItemAriaFmt string            // 每段的读屏名模板，如 "%s %s，%s"
+}
+
+// ItemAria 是资源段的读屏名（TS strings.resources.itemAria）。
+func (s Strings) ItemAria(name, value, trend string) string {
+	return fmt.Sprintf(s.Resources.ItemAriaFmt, name, value, trend)
+}
+
+// PopulationStrings 是人口栏文案（TS strings.population）。
+type PopulationStrings struct {
+	Group     string            // 整条的读屏名
+	Name      map[string]string // people/jobs 两段名字
+	PeopleAria string           // 人口段的读屏名模板，如 "人口 %s"
+	JobsAriaFmt string          // 岗位段的读屏名模板，如 "岗位 %s / %s"
+}
+
+// JobsAria 是岗位段的读屏名（TS strings.population.jobsAria）。
+func (s Strings) JobsAria(working, jobs string) string {
+	return fmt.Sprintf(s.Population.JobsAriaFmt, working, jobs)
+}
+
+// ExperienceStrings 是经验段文案（TS strings.experience）。
+type ExperienceStrings struct {
+	Label    string // 经验
+	Age2     string // 条旁的纪元标签：AGE II
+	Age3     string // AGE III
+	HintFmt  string // tooltip 读数模板，如 "%s / %s · 上限 %s"
+	AriaFmt  string // 读屏名模板，如 "经验 %s / %s，上限 %s"
+}
+
+// Hint 是经验条 tooltip（TS strings.experience.hint）。
+func (s Strings) Hint(value, cap, max string) string {
+	return fmt.Sprintf(s.Experience.HintFmt, value, cap, max)
+}
+
+// ExpAria 是经验条的读屏名（TS strings.experience.aria）。
+func (s Strings) ExpAria(value, cap, max string) string {
+	return fmt.Sprintf(s.Experience.AriaFmt, value, cap, max)
+}
+
+// ToolbarStrings 是工具栏文案（TS strings.toolbar）。
+type ToolbarStrings struct {
+	Label     string // 整条工具条的读屏名
+	Pan       string
+	Rotate    string
+	Reset     string
+	Zoom      string // 缩放读数的 tooltip / 读屏名前缀
+	ZoomHint  string // 缩放读数的 tooltip
+	Photo     string // 照片模式入口
+}
+
+// DebugStrings 是调试栏文案（TS strings.debug）。
+type DebugStrings struct {
+	Label     string
+	FPS       string
+	Triangles string
+	Drawcall  string
+}
+
+// WeatherStrings 是天气文案（TS strings.weather）。
+type WeatherStrings struct {
+	Label string            // 整条的读屏名
+	Name  map[string]string // 四种天气名，键 = sim.Weather
+	Auto  string            // 自动档（默认）：天气自己滚
+}
+
+// RestartStrings 是重开菜单文案（TS strings.restart 的 5.3 子集）。
+type RestartStrings struct {
+	Menu string // 菜单按钮的 tooltip/读屏名
 }
 
 // T 是当前语种的字典（TS strings）：订阅语言信号 —— 在 core.Dynamic 里读过
