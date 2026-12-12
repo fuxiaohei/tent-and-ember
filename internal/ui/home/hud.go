@@ -257,6 +257,7 @@ func (h *Hud) SetDockState(next DockState) {
 	if h.dock.GetUntracked() == next {
 		return
 	}
+	log.Printf("tiny-town/ui: 坞状态 campBuilt=%v age=%d placing=%q → 整坞重建", next.CampBuilt, next.Age, next.Placing)
 	h.dock.Set(next)
 }
 
@@ -300,10 +301,10 @@ func (h *Hud) Dock(a HudActions) core.Node {
 		ToggleMeal:      a.ToggleMeal,
 		ConfirmFestival: a.ConfirmFestival,
 	}
+	// 整条坞钮一组重画（dockStrip：AGE×建造态定序 [小镇][建造][取消?][交易?]，
+	// 首尾圆角中间方、共边 -1px）——增量拼接会文字重影，见 dockStrip 头注。
 	dockRow := []core.Node{
-		TownDock(h.dock, h.town, h.openDock, townActions),
-		BuildDock(h.dock, h.openDock, buildActions),
-		TradeDock(h.dock, h.trade, h.openDock, h.tradeHint, tradeActions),
+		dockStrip(h.dock, h.openDock, townActions, buildActions, h.trade, h.tradeHint, tradeActions),
 	}
 	return core.View{
 		TestID: "hud-bottom",

@@ -21,15 +21,13 @@ import (
 	"tiny-town-go/internal/ui"
 )
 
-// startGameApp 进一局游戏（名字必填路径）；factory 为 nil 用空场景桩。
+// startGameApp 进一局游戏（名字必填路径）；factory 直通 ui.Config.SceneFactory，
+// nil = 真场景（探针要看真 GPU 画布），行为测试显式给 game.NullSceneFactory。
 func startGameApp(t *testing.T, factory func(game.SceneOptions) (game.Scene, error)) *nsgotest.App {
 	t.Helper()
 	t.Setenv("TINY_TOWN_SAVE_DIR", t.TempDir())
 	if err := nsgotest.RegisterFont(fonts.Baloo2); err != nil {
 		t.Fatalf("注册字体：%v", err)
-	}
-	if factory == nil {
-		factory = game.NullSceneFactory
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ui.Root(ui.Config{Title: "Tiny Town input", Version: "test", SceneFactory: factory})(cx)
@@ -112,7 +110,7 @@ func clockTicks(t *testing.T, app *nsgotest.App, budget time.Duration) bool {
 }
 
 func TestSpaceGate(t *testing.T) {
-	app := startGameApp(t, nil)
+	app := startGameApp(t, game.NullSceneFactory)
 
 	// —— 空格暂停 / 恢复（时钟是探针）——
 	app.Key("space")

@@ -93,29 +93,6 @@ func tradeLotsMap(s *tradeLotsSet) map[string]float64 {
 	return m
 }
 
-// TradeDock 建贸易坞按钮（弹层走 Hud.dockPopups，见那边头注）。
-// AGE II 才出现（TS Show when age≥2）；state 是读数信号。
-func TradeDock(dockState *core.Signal[DockState], state *core.Signal[*TradeDockState], openDock *core.Signal[string],
-	hint *core.Signal[string], a TradeDockActions) core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		t := i18n.T()
-		if dockState.Get().Age < 2 {
-			return core.View{} // AGE II 才有贸易坞
-		}
-		s := state.Get()
-		open := openDock.Get() == "trade"
-		return core.View{
-			TestID: "hud-tradedock",
-			Style: core.Style{
-				Direction:     core.Column,
-				AlignItems:    core.AlignCenter,
-				PointerEvents: core.PointerEventsNone,
-			},
-			Children: []core.Node{tradeButton(t, s, open, hint, a)},
-		}
-	})
-}
-
 // tradeHintNode 是锁因 / 放不下的提示胶囊（.home_build-hint 同款；点掉提前收）。
 func tradeHintNode(text string) core.Node {
 	return core.View{
@@ -142,8 +119,8 @@ func tradeHintText(t i18n.Strings, key string) string {
 }
 
 // tradeButton 是「交易」钮（.home_build-toolbar）：锁着给锁图标 + 提示，
-// 解锁给金币图标 + 开合面板。联排时左侧共边方角（joinLeft）。
-func tradeButton(t i18n.Strings, s *TradeDockState, open bool, hint *core.Signal[string], a TradeDockActions) core.Node {
+// 解锁给金币图标 + 开合面板。联排位置样式由 dockStrip 的 stripEdge 给。
+func tradeButton(t i18n.Strings, s *TradeDockState, open bool, edge core.Style, hint *core.Signal[string], a TradeDockActions) core.Node {
 	locked := s == nil || s.Reason != ""
 	label := t.Trade.Title
 	aria := t.Trade.Title
@@ -154,10 +131,8 @@ func tradeButton(t i18n.Strings, s *TradeDockState, open bool, hint *core.Signal
 		TestID: "hud-trade-toggle",
 		Style: func() core.Style {
 			st := buildToolbarStyle(open)
-			// 联排（.home_bottom-split .home_trade-block > .home_build-toolbar）：
-			// 左侧共边方角，右端 12 圆角
-			st.CornerRadii = core.Corners{TopRight: tokens.Radius12, BottomRight: tokens.Radius12}
-			st.Margin = core.Edges{Left: -1}
+			st.CornerRadii = edge.CornerRadii
+			st.Margin = edge.Margin
 			return st
 		}(),
 		Label: aria,

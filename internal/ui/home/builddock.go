@@ -50,34 +50,114 @@ func buildTabs(age int) []string {
 	return tabs
 }
 
-// BuildDock 建底部居中的建造区按钮行（弹层走 Hud.dockPopups：三坞并排时
-// 列内弹层会把邻坞挤走，见 hud.dockPopups 头注）。
-//
-// 营地建成前是一张 Base camp 建造卡（toggle 进 / 出放置）；建成后收成 Build 钮。
-// 状态口径（TS HomeView 同款）：菜单开合 = Hud.openDock（互斥）。
-func BuildDock(dock *core.Signal[DockState], openDock *core.Signal[string], a BuildDockActions) core.Node {
+// dockStrip 底部坞按钮条（TS .home_bottom-split）：**整条一组、状态变了整组重画**。
+// AGE×建造态定序 [小镇][建造][取消?][交易?]——首尾钮两侧圆角、中间全方角、
+// 相邻 -1px 共边，位置决定角（stripEdge），不再三坞各拼各的。
+// 此前 Town/Build/Trade 各是独立子树、进放置只重建 Build 段（增量拼接），
+// 实机文字重影（用户抓包：多一颗取消钮就花、取消就恢复）；改整组一次成型。
+// 营地建成前整条是建造卡。交易钮的锁态是高频读数（Stock/Tech 随游戏变），
+// 单独小 Dynamic 自读，不卷整条重建。
+func dockStrip(dock *core.Signal[DockState], openDock *core.Signal[string],
+	town TownDockActions, build BuildDockActions,
+	tradeState *core.Signal[*TradeDockState], tradeHint *core.Signal[string], trade TradeDockActions,
+) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		t := i18n.T() // 订阅语言切换（fn 里读过才重建）
 		d := dock.Get()
-		open := openDock.Get() == "build"
-
-		var body core.Node
+		open := openDock.Get()
 		if !d.CampBuilt {
-			body = buildCard(t, d, a)
-		} else {
-			// AGE II 起商队钮（TradeDock）在右侧共边联排：本行右端方角
-			body = buildToolbarRow(t, d, open, d.Age >= 2, a)
+			return buildCard(t, d, build)
+		}
+		n := 2 // 小镇 + 建造
+		if d.Placing != "" {
+			n++
+		}
+		if d.Age >= 2 {
+			n++
+		}
+		i := 0
+		edge := func() core.Style {
+			e := stripEdge(i == 0, i == n-1)
+			i++
+			return e
+		}
+		parts := []core.Node{
+			townButton(t, open == "town", edge(), town),
+			buildButton(t, open == "build", edge(), build),
+		}
+		if d.Placing != "" {
+			parts = append(parts, cancelButton(t, edge(), build))
+		}
+		if d.Age >= 2 {
+			e := edge()
+			parts = append(parts, core.Dynamic(func(*core.Scope) core.Node {
+				return tradeButton(t, tradeState.Get(), open == "trade", e, tradeHint, trade)
+			}))
 		}
 		return core.View{
-			TestID: "hud-builddock",
-			Style: core.Style{
-				Direction:     core.Column,
-				AlignItems:    core.AlignCenter,
-				PointerEvents: core.PointerEventsNone,
-			},
-			Children: []core.Node{body},
+			TestID:   "hud-build-row",
+			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignEnd, PointerEvents: core.PointerEventsNone},
+			Children: parts,
 		}
 	})
+}
+
+// stripEdge 是钮在联排里的位置样式（.home_bottom-split）：首钮圆左角、末钮
+// 圆右角、中间全方角；除首钮外 -1px 共边（TS margin-left: -1px）。
+func stripEdge(first, last bool) core.Style {
+	s := core.Style{}
+	if !first {
+		s.Margin = core.Edges{Left: -1}
+	}
+	r := core.Corners{}
+	if first {
+		r.TopLeft, r.BottomLeft = tokens.Radius12, tokens.Radius12
+	}
+	if last {
+		r.TopRight, r.BottomRight = tokens.Radius12, tokens.Radius12
+	}
+	s.CornerRadii = r
+	return s
+}
+
+// buildButton 是「建造」钮（.home_build-toolbar）：开合建造菜单（展开态深底白字）。
+func buildButton(t i18n.Strings, open bool, edge core.Style, a BuildDockActions) core.Node {
+	return core.View{
+		TestID: "hud-build-menu-toggle",
+		Style: func() core.Style {
+			s := buildToolbarStyle(open)
+			s.CornerRadii = edge.CornerRadii
+			s.Margin = edge.Margin
+			return s
+		}(),
+		OnPress: func(core.PressEvent) {
+			a.Menu(!open)
+		},
+		Children: []core.Node{
+			icons.Icon("Hammer", 16),
+			core.Text{Content: t.Build.Label, Style: buildLabel(buildOnDark(open, tokens.TextStrong))},
+		},
+	}
+}
+
+// cancelButton 是「取消」钮（放置中接在建造钮右侧）。
+func cancelButton(t i18n.Strings, edge core.Style, a BuildDockActions) core.Node {
+	return core.View{
+		TestID: "hud-build-cancel",
+		Style: func() core.Style {
+			s := buildToolbarStyle(false)
+			s.CornerRadii = edge.CornerRadii
+			s.Margin = edge.Margin
+			return s
+		}(),
+		OnPress: func(core.PressEvent) {
+			a.Cancel()
+		},
+		Children: []core.Node{
+			icons.Icon("X", 16),
+			core.Text{Content: t.Build.CancelTab, Style: buildLabel(core.RGB(tokens.TextStrong))},
+		},
+	}
 }
 
 // buildHint 放置提示胶囊（.home_build-hint：点地图落位 · Esc 取消）。
@@ -121,63 +201,6 @@ func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
 			core.Text{Content: t.Build.Start, Style: buildMetaText()},
 			buildPeopleCount(t, sim.HousingOf("base-camp")),
 		},
-	}
-}
-
-// buildToolbarRow 建好营地后的 Build 钮一行（放置中右侧接 Cancel；
-// joinRight = 右邻还有坞钮（商队钮），右端方角共边）。
-func buildToolbarRow(t i18n.Strings, d DockState, open, joinRight bool, a BuildDockActions) core.Node {
-	build := core.View{
-		TestID: "hud-build-menu-toggle",
-		Style:  buildToolbarStyle(open),
-		OnPress: func(core.PressEvent) {
-			a.Menu(!open)
-		},
-		Children: []core.Node{
-			icons.Icon("Hammer", 16),
-			core.Text{Content: t.Build.Label, Style: buildLabel(buildOnDark(open, tokens.TextStrong))},
-		},
-	}
-	if d.Placing == "" {
-		// Town 在左共边（split 恒成立）：Build 是中段方角；末段（没 Trade 时）圆右角
-		build.Style.Margin = core.Edges{Left: -1}
-		build.Style.CornerRadii = core.Corners{}
-		if !joinRight {
-			build.Style.CornerRadii = core.Corners{TopRight: tokens.Radius12, BottomRight: tokens.Radius12}
-		}
-		return core.View{
-			TestID:   "hud-build-row",
-			Style:    core.Style{Direction: core.Row, PointerEvents: core.PointerEventsNone},
-			Children: []core.Node{build},
-		}
-	}
-	// 联排（TS .home_bottom-split）：Build / Cancel 都是中段方角共边，
-	// 末段（没 Trade 时 Cancel）圆右角
-	build.Style.CornerRadii = core.Corners{}
-	build.Style.Margin = core.Edges{Left: -1}
-	cancel := core.View{
-		TestID: "hud-build-cancel",
-		Style: func() core.Style {
-			s := buildToolbarStyle(false)
-			s.CornerRadii = core.Corners{TopRight: tokens.Radius12, BottomRight: tokens.Radius12}
-			if joinRight {
-				s.CornerRadii = core.Corners{}
-			}
-			s.Margin = core.Edges{Left: -1} // 共边（TS margin-left: -1px）
-			return s
-		}(),
-		OnPress: func(core.PressEvent) {
-			a.Cancel()
-		},
-		Children: []core.Node{
-			icons.Icon("X", 16),
-			core.Text{Content: t.Build.CancelTab, Style: buildLabel(core.RGB(tokens.TextStrong))},
-		},
-	}
-	return core.View{
-		TestID:   "hud-build-row",
-		Style:    core.Style{Direction: core.Row, PointerEvents: core.PointerEventsNone},
-		Children: []core.Node{build, cancel},
 	}
 }
 

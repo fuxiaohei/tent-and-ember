@@ -47,35 +47,15 @@ type TownDockActions struct {
 
 // TownDock 建城镇坞按钮（弹层走 Hud.dockPopups，见那边头注）。
 // campBuilt 时出现（TS Show when campBuilt）；AGE II 的行目按 dockState.Age 走。
-func TownDock(dockState *core.Signal[DockState], state *core.Signal[*TownDockState], openDock *core.Signal[string], a TownDockActions) core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		t := i18n.T()
-		d := dockState.Get()
-		if !d.CampBuilt {
-			return core.View{} // 有营地才有小镇面板
-		}
-		open := openDock.Get() == "town"
-		return core.View{
-			TestID: "hud-towndock",
-			Style: core.Style{
-				Direction:     core.Column,
-				AlignItems:    core.AlignCenter,
-				PointerEvents: core.PointerEventsNone,
-			},
-			Children: []core.Node{townButton(t, open, a)},
-		}
-	})
-}
-
-// townButton 是「小镇」钮（.home_build-toolbar）：Town 是药丸起点——圆左角、
-// 右边无框（.home_town-block > .home_build-toolbar）。
-func townButton(t i18n.Strings, open bool, a TownDockActions) core.Node {
+// townButton 是「小镇」钮（.home_build-toolbar）：开合小镇面板。联排位置样式
+// 由 dockStrip 的 stripEdge 给（首钮圆左角、其余中段方角）。
+func townButton(t i18n.Strings, open bool, edge core.Style, a TownDockActions) core.Node {
 	return core.View{
 		TestID: "hud-town-toggle",
 		Style: func() core.Style {
 			s := buildToolbarStyle(open)
-			s.CornerRadii = core.Corners{TopLeft: tokens.Radius12, BottomLeft: tokens.Radius12}
-			s.Borders = core.Edges{Top: 1, Bottom: 1, Left: 1} // border-right: none
+			s.CornerRadii = edge.CornerRadii
+			s.Margin = edge.Margin
 			return s
 		}(),
 		OnPress: func(core.PressEvent) { a.Open(!open) },
