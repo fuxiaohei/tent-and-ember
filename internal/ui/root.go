@@ -477,6 +477,31 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				hudHandle.SetDockState(dockState)
 				drv.SetPlacing("")
 			}
+			// —— 输入枢纽（5.6-1，TS HomeView window keydown）——
+			// OnKey 的原生语义正好覆盖 TS 手写的 guard：连按 repeat 不重发
+			// （Repeat 缺省 false）、弹窗开着自动休眠（模态让位，与 TS !modalOpen() 同款）、
+			// 焦点在按钮/输入框上不抢（KeyAuto：按钮吃 Space/Return、输入框吃编辑键）。
+			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8 钩子)
+			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。钩子非 nil 且返回
+			// true = 该层消费了 Esc；不给 photo/chronicle 时中间层照常轮到。
+			var escPhoto, escChronicle func() bool
+			cx.OnKey("escape", func() {
+				if escPhoto != nil && escPhoto() {
+					return
+				}
+				if dockState.Placing != "" {
+					log.Printf("tiny-town/ui: Esc 退出放置 %s", dockState.Placing)
+					cancelPlacing()
+					return
+				}
+				if escChronicle != nil && escChronicle() {
+					return
+				}
+				if focusPerson != nil {
+					log.Printf("tiny-town/ui: Esc 收人物卡 %s", focusPerson.Name)
+					drv.FocusVillager(nil)
+				}
+			})
 			hudActions := home.HudActions{
 				Save: func() {
 					ok := game.WriteSave(game.SlotManual, drv.SaveGame())
