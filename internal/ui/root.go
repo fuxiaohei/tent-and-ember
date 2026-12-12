@@ -657,6 +657,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		}
 
 		// 帧循环归宿主（driver 偏差②）：逐帧推世界；场景绘制走 gpu.View 自己的 OnFrame。
+		// 循环挂长命 scope（cx.Run 包住臂）：buildGame 的 cx 是启动页 ⇄ 游戏那个
+		// Dynamic 的子 scope，直接臂会被重建拆掉、循环无声死（nsgo 资源生命周期坑
+		// 第三季：RAF 与定时器同款）。
 		var last time.Time
 		var stop func()
 		var tick func(at time.Time)
@@ -667,7 +670,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			last = at
 			stop = cx.RequestAnimationFrame(tick)
 		}
-		stop = cx.RequestAnimationFrame(tick)
+		cx.Run(func() {
+			stop = cx.RequestAnimationFrame(tick)
+		})
 		cx.Cleanup(func() {
 			if stop != nil {
 				stop()

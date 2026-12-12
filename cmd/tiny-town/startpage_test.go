@@ -26,6 +26,11 @@ import (
 
 func shotPage(t *testing.T, app *nsgotest.App, name string) {
 	t.Helper()
+	// 截图走 TINY_TOWN_SHOTS=1 门控（AGENTS 测试口径）：Capture 在 headless
+	// 没像素、会 Skip 整个测试；截图归 `nsgo test -target` 实机跑。
+	if os.Getenv("TINY_TOWN_SHOTS") == "" {
+		return
+	}
 	app.Settle()
 	img := app.Capture()
 	if img == nil {

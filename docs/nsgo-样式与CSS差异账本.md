@@ -1,0 +1,73 @@
+# NSGo 样式与 CSS 差异账本
+
+> NSGo 的布局/样式语义**不是**浏览器 CSS——照抄 TS 样式时逐条对照本账本。
+> **遇到新差异当场记一条**（AGENTS UI 经验 5）：差异只会越攒越多，账本是 5.6/5.7/5.8
+> 照抄 TS 时的第一道防线。每条附「坑 → 修法 → 出处」。
+
+## 布局（flex / 盒模型）
+
+1. **`FlexShrink` 默认 0，CSS 相反**（CSS 默认 1）——「ordinary items do not shrink」。
+   flex 行里想让某侧挤压换行（如 TS 里被挤成两行的日期），必须显式 `core.Shrink(1)`；
+   `FlexGrow > 0` 的项自动 Shrink(1)。
+   坑：弹窗确认块把行撑爆、溢出卡片（TS 会挤压信息侧）→ 信息块加 `Shrink(1)`。
+   出处：`eab1361`（载入弹窗）。
+2. **空 `View{}` 也吃 `Gap`**——0×0 的占位节点照样在 flex 里占一个 gap（6px 就把
+   文字推偏几像素）。没内容就不挂节点（如按钮的空图标位）。
+   出处：`eab1361`（导出/载入文字不居中）。
+3. **`Padding: core.Pt()` 不是合法盒**——用 `core.Symmetric(y, x)` / `core.Edges{}` / `core.All(v)`。
+4. **`FlexBasis` 是 `Length`**（`core.Pt(0)`），不是裸数字。
+5. **「Absolute + 内容自适应 + Transform」= 零像素不出画**（不报错）。可靠结构 =
+   显式盒（给死 Left/Top/Width/Height）+ 流内子。出处：P5.4 气泡排障（`docs/`无专文，
+   见 MEMORY；护栏 `TestBubbleStyleConstants`）。
+6. **Grid**：`GridTracks("1fr 1fr")` + `GridColumn: core.GridLines{Start: core.GridSpan(2)}`。
+7. **换行**是 `Wrap: core.Wrap`；`FlexDirection` 没有 Display 值。
+8. **常量名不是 CSS 术语**：交叉轴 `core.AlignStretch/AlignStart/AlignEnd/AlignCenter`
+   （没有 AlignItemsEnd）、主轴 `core.JustifyStart/JustifyEnd/JustifyCenter/
+   core.JustifySpaceBetween`（没有 JustifyFlexEnd）。
+
+## 边框 / 颜色
+
+9. **`BorderColor: 0` 不是透明**——是「用文字色」（按钮莫名带框）。透明要显式
+   `core.RGBA(0xffffff, 0)`。出处：P5.3 工具条（`dcd98eb`）。
+10. **`BorderWidth` 是单值全边**；按边给用 `Borders Edges`（没有 CSS 的
+    border-top-width 系字段）。
+
+## 文本
+
+11. **文本节点自带颜色，不吃容器 `Color`**——每个 `core.Text` 显式给色（CSS 的
+    color 继承在这里不存在）。出处：P5.4-1 小画文字（`9209505`）。
+12. **行高 1 削 CJK 字面**（CSS `line-height:1` 不裁）：文本盒按主字体度量、CJK 回退
+    字面 ≈1.2–1.4× 顶出盒外被裁。`tokens.TextStyle` 统一 1.5（原 1.3，P5.4-1 提）。
+    出处：`a2b00bb`。
+13. **文本框矮了整块不绘制**（不报错）：框高 ≥ 1.3× 字号是安全线，布局树里
+    文本盒高 = 1× 字号 即可疑。
+14. **CSS 的 `font-weight` 留白 = 400**——TS 里 `600` 都是显式声明；别把
+    「没写 weight」当成 600。出处：P5.5-1 下拉文本字重对差（`832bd3f`）。
+
+## 指针 / 交互
+
+15. **`PointerEventsAuto(0)` = 「未设置」**，继续继承 none——接点击必须
+    `core.PointerEventsOn`（用 Auto 整棵 UI 全聋、不报错）。出处：P5.3（`dcd98eb`）。
+16. **无 CSS `:hover/:focus-visible/:active` 伪类**——是 `Style.Hover / FocusVisible /
+    Active / Selected / Disabled` 状态字段（合并优先级引擎定）；outline 没有，
+    焦点环用 `box-shadow` 环近似（`ParseBoxShadows("0 0 0 2px #94a3b8")`）。
+17. **点击不给焦点**（CSS 相反）；键盘焦点语义走 `Ref.Focus/Focusable/OnKeyDown`。
+    出处：P5.5-1 下拉键盘（`832bd3f`）。
+
+## 滤镜 / 渲染
+
+18. **backdrop blur 不跟圆角裁切**（圆角外漏白边）——覆盖层去毛玻璃是有意偏差；
+    直角全屏 backdrop（弹窗）可以安全用 `BackdropFilters: []core.Filter{core.Blur(2)}`。
+    出处：P5.4-1（`9209505`）。
+19. `core.SVG` 不是 Node——包 `core.SVGView{SVG: ...}` 再挂树。
+20. `Opacity` 用 `core.Alpha(0.35)`；`Height/Width` 是 `Length`（`core.Pt`）。
+
+## 相邻坑（非 CSS 但同路撞到）
+
+- **`Signal[T]` 要 comparable**：切片/映射先用指针包一层（`siteProgressSet` 同款）。
+- **`core.Style` 无 `Label/Children`**：Label 在 `core.View`；读屏名要跟语言重建用 `LabelFunc`。
+- **大块 UI 别挂慢状态大 Dynamic**：慢表每帧变 → 整树重挂 → 文字重绘故障
+  （见 MEMORY「慢树重建」条）。快慢信号分家是定案。
+- **RAF 帧循环要显示帧、喂时间有讲究**：见 `docs/p5.5-TestHudFlow出生红排查记录.md` §5 速查表。
+- **`app.Press` 两环境语义不同**：headless 直派 handler、target 真点元素中心
+  （被遮挡就点不到）——测「点外面关闭」用 `PressAt` 按角落。

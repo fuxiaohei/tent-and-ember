@@ -40,3 +40,7 @@ Go 1.27.4+。改动 `internal/sim` 后必须跑全量 golden 对拍（P2 起 `go
 2. **tooltip 开合用显式 `OnMouseEnter/OnMouseLeave` 驱动**（tiny-town 同款）；`base.Tooltip` 只管气泡呈现。
 3. `core.Length`（结构体，`core.Pt()` 构造）与 `core.Points`（数值，`FontSize`）别混用。
 4. `RegisterFont` 只收 TrueType/OpenType，不收 woff2。
+5. **NSGo ≠ CSS，差异随手记账本**：布局/边框/文本/指针/滤镜语义与浏览器 CSS 不一致
+   （FlexShrink 默认 0、空 View 吃 Gap、BorderColor:0 不是透明、文本不吃容器色…），
+   **照抄 TS 样式前先查 [docs/nsgo-样式与CSS差异账本.md](docs/nsgo-样式与CSS差异账本.md)**；
+   自己撞到新差异**当场记一条**（坑 → 修法 → 出处）——账本是后续阶段照抄 TS 的第一道防线。

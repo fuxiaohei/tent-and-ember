@@ -9,19 +9,16 @@ package home
 //
 // 状态口径（TS HomeView 同款）：菜单开合 = Hud.openDock（「build」/空串，与
 // Town / Trade / Chronicle 互斥，同一时刻只开一个）；分页 tab 是局部状态、
-// 挂长命 scope（重建不丢，nsgo 资源生命周期坑）。弹层走 flex 列上叠（列内
-// [弹层, 行]、底对齐：行不动、弹层往上长）——TS 用 absolute bottom:100%+6；
-// 三坞并排（5.4-3/4）时弹层宽度会影响邻坞布局，届时把弹层改屏幕定位。
+// 挂长命 scope（重建不丢，nsgo 资源生命周期坑）。弹层不在本坞列里——
+// Hud.dockPopups 统一挂在按钮行上方（列内弹层会撑宽列、挤走邻坞按钮，
+// 见那边头注）。
 //
 // 有意偏差：锤子抡动 / 卡片过渡等 CSS 动画归 5.7（与 logo 浮动同批；NSGo
 // KeyframeAnimation 只有四个预设，抡动是「转角来回」无预设可配）；
 // Esc 取消是 5.6 输入映射的活，提示文案先按 TS 原文挂。
 //
-// 未接线（本阶段只落建造区）：buildprogress.go 的进度环挂在 5.8 头顶标记层、
-// cropselect.go 的作物下拉挂进 5.4-2 地块卡——两件先就位，暂无人引用。
-//
-// 重建口径：整坞包一棵 core.Dynamic，fn 里读 openDock / tab / i18n.T()——
-// 开合与切页只重建这一小棵，不牵整棵 HUD（P5.3 快慢信号分家同款）。
+// 重建口径：按钮行包一棵 core.Dynamic，fn 里读 openDock / dock / i18n.T()——
+// 开合只重建这一小棵，不牵整棵 HUD（P5.3 快慢信号分家同款）。
 
 import (
 	"strconv"

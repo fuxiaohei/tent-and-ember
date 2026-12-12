@@ -22,9 +22,13 @@ import (
 
 // advanceReal 把图时钟推一段现实时长（33ms 碎步）：驱动帧循环与揭幕链。
 func advanceReal(app *nsgotest.App, d time.Duration) {
-	for step := time.Duration(0); step < d; step += 33 * time.Millisecond {
-		app.Clock.Advance(33 * time.Millisecond)
-		app.Settle()
+	// 小步 FastForward（每跳 ≤500ms）：每跳到期定时器与显示帧各跑一次。
+	// ①RAF 帧循环要显示帧才响（Clock.Advance+Settle 只喂定时器，循环干等）；
+	// ②整段单跳不跟 AfterFunc 链（嵌套定时器拖到下一跳，揭幕链会断）；
+	// ③步子别太碎：headless 走软件光栅化，11 万三角形一帧秒级——测试只看
+	// HUD 文本，500ms 一跳、每跳一帧足够接住定时器链。
+	for step := time.Duration(0); step < d; step += 500 * time.Millisecond {
+		app.FastForward(500 * time.Millisecond)
 	}
 }
 
