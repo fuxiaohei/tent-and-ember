@@ -1,7 +1,7 @@
 /**
  * 经验：涨跌规则、读数与变动通知。
  *
- * 只做涨跌，不做消费：平安日 +3，断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
+ * 只做涨跌，不做消费：有人的平安日 +3（空镇没村民不发），断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
  * 上限跟着纪元与解锁项走（`experienceCapOf`）：AGE I 满格，AGE II 按解锁项（市场 / 科技）抬。
  * 每小时跟着消耗的节拍结算一次（`settleExperienceHour`），凌晨 4 点发日奖励。
  * 每一次实际生效的涨跌都排进变动队列（`notices`），顶部 toast 按它报消息；队列瞬时，不入档。
@@ -190,12 +190,17 @@ export function grantExperience(
 /**
  * 一小时的经验结算：先按事件记事 / 累计 / 扣分，再在 04:00 结算点发日奖励
  * （这一小时出的事也算这个日里的，先记事再发奖；同一个结算点只发一次）。
+ * 日奖励是「有人的平安日」：`inhabited` 是这一小时镇上有没有村民，空镇不发。
  * `at` 是这一小时结束时刻的游戏秒，`cap` 是 `experienceCapOf` 派生的当前上限。
  * 这一小时的实际涨跌按发生顺序排进变动队列。
  */
 export function settleExperienceHour(
   runtime: ExperienceRuntime,
-  events: { readonly starved: boolean; readonly upkeepShort: boolean },
+  events: {
+    readonly starved: boolean
+    readonly upkeepShort: boolean
+    readonly inhabited: boolean
+  },
   at: number,
   cap: number,
 ): ExperienceRuntime {
@@ -229,7 +234,7 @@ export function settleExperienceHour(
     commit(
       addExperience(
         { ...state, settledAt: gate, incident: false },
-        state.incident ? 0 : EXPERIENCE_DAILY_GAIN,
+        state.incident || !events.inhabited ? 0 : EXPERIENCE_DAILY_GAIN,
         cap,
       ),
       'daily',

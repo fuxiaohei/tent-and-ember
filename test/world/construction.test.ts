@@ -169,17 +169,17 @@ describe('建造与住址', () => {
 
     world.input.place = { building: 'lumber-camp', coord: lumberSpot }
     world.tick()
-    // 默认 50 木，伐木场扣 20
+    // 默认 65 木，伐木场扣 20
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(30)
+    expect(world.view().storage.wood).toBe(45)
 
-    // 采石场 40 木：不够就不落，资源原样
-    const quarrySpot = freeSpot(world.view(), 'quarry')!
+    // 市场 80 木 + 20 石：不够就不落，资源原样
+    const marketSpot = freeSpot(world.view(), 'market')!
 
-    world.input.place = { building: 'quarry', coord: quarrySpot }
+    world.input.place = { building: 'market', coord: marketSpot }
     world.tick()
     expect(world.view().sites).toHaveLength(2)
-    expect(world.view().storage.wood).toBe(30)
+    expect(world.view().storage.wood).toBe(45)
 
     // 费用两种都够才落地：仓库 50 木 + 10 石，各扣到 0
     const rich = createGameWorld({

@@ -14,7 +14,7 @@
 | `VILLAGERS_PER_HOME` | `4` |
 | `CAMP_UPGRADE_POP` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1000,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1200,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `GREAT_CAMP_UPGRADE_COST` | `{"wood":300,"stone":80,"food":400,"plank":80}` |
@@ -41,7 +41,7 @@
 | `IRON_ORE_PER_DEPOSIT` | `[320,768]` |
 | `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":50,"stone":0,"food":100,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":65,"stone":0,"food":120,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
 | `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
 | `TRAIT_MATCH_BONUS` | `1.25` |
 | `MOOD_BASE` | `60` |

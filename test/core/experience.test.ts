@@ -23,9 +23,10 @@ import {
 } from '@src/game/core/experience'
 import type { TechState } from '@src/game/world/schema'
 
-const CLEAN = { starved: false, upkeepShort: false }
-const STARVED = { starved: true, upkeepShort: false }
-const SHORT_UPKEEP = { starved: false, upkeepShort: true }
+const CLEAN = { starved: false, upkeepShort: false, inhabited: true }
+const STARVED = { starved: true, upkeepShort: false, inhabited: true }
+const SHORT_UPKEEP = { starved: false, upkeepShort: true, inhabited: true }
+const EMPTY_TOWN = { starved: false, upkeepShort: false, inhabited: false }
 
 /** 某天某点的游戏秒：0 点起的第几天 + 几点 */
 const hourAt = (hour: number, day = 0): number => day * DAY_GAME_SECONDS + hour * 3600
@@ -38,7 +39,11 @@ const seeded = (value: number): ExperienceState => ({ ...initialExperience(START
 /** 只看状态跑一小时的结算：变动队列另测；上限缺省是满格 */
 const run = (
   state: ExperienceState,
-  events: { readonly starved: boolean; readonly upkeepShort: boolean },
+  events: {
+    readonly starved: boolean
+    readonly upkeepShort: boolean
+    readonly inhabited: boolean
+  },
   at: number,
   cap: number = EXPERIENCE_MAX,
 ): ExperienceState => settleExperienceHour({ state, notices: [] }, events, at, cap).state
@@ -62,6 +67,16 @@ describe('经验规则', () => {
     // 凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发
     const atFour = run(initialExperience(START), STARVED, hourAt(4, 1))
     expect({ value: atFour.value, incident: atFour.incident }).toEqual({ value: 0, incident: false })
+  })
+
+  it('空镇不发平安日：没村民的日子不发 +3、结算点照常推进，进了人下一天照发', () => {
+    let empty = run(initialExperience(START), EMPTY_TOWN, hourAt(10))
+    empty = run(empty, EMPTY_TOWN, hourAt(4, 1))
+    expect({ value: empty.value, settledAt: empty.settledAt }).toEqual({
+      value: 0,
+      settledAt: hourAt(4, 1),
+    })
+    expect(run(empty, CLEAN, hourAt(4, 2)).value).toBe(EXPERIENCE_DAILY_GAIN)
   })
 
   it('断粮每满 6 小时扣 1 并清零；夹着没事的小时不清计数，值 0 再扣停在 0', () => {
@@ -95,7 +110,7 @@ describe('经验规则', () => {
     // 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
     state = seeded(10)
     for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
-      state = run(state, { starved: true, upkeepShort: true }, hourAt(1))
+      state = run(state, { starved: true, upkeepShort: true, inhabited: true }, hourAt(1))
     }
     expect(state).toMatchObject({ value: 7, starveHours: 0, upkeepHours: 0 })
   })
@@ -189,7 +204,7 @@ describe('经验规则', () => {
         },
         notices: [],
       },
-      { starved: true, upkeepShort: true },
+      { starved: true, upkeepShort: true, inhabited: true },
       hourAt(1),
       EXPERIENCE_MAX,
     )

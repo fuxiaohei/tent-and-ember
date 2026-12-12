@@ -96,7 +96,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   warehouse: {
     stageGameSeconds: 30 * 60,
     jobs: 1,
-    storage: 1000,
+    storage: 1200,
     cost: { wood: 50, stone: 10 },
   },
   market: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 80, stone: 20 } },
@@ -268,11 +268,11 @@ export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, n
 /** 鱼每恢复 1 点要多少游戏秒：2 小时 */
 export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
 
-/** 开局存量：木头 50、食物 100，其余都是 0 */
+/** 开局存量：木头 65、食物 120，其余都是 0 */
 export const DEFAULT_RESOURCES: ResourceStock = {
-  wood: 50,
+  wood: 65,
   stone: 0,
-  food: 100,
+  food: 120,
   fish: 0,
   plank: 0,
   'smoked-fish': 0,

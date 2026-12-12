@@ -328,7 +328,7 @@ describe('运输与仓储', () => {
     expect(siteOf('warehouse').stage).toBe('finished')
     const warehouseStore = () =>
       world.view().stores.find((store) => sameCoord(store.coord, warehouseSpot))!
-    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 1000, total: 0 })
+    expect(warehouseStore()).toMatchObject({ building: 'warehouse', capacity: 1200, total: 0 })
     expect(world.view().stores.find((store) => sameCoord(store.coord, camp))?.capacity).toBe(600)
 
     // 攒满一车：目的地是离伐木场最近的仓库，不是远处的营地

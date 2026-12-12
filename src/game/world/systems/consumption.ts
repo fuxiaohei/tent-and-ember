@@ -166,11 +166,16 @@ export const consumeResources = System(
       upkeepWood += payWood
       upkeepStone += payStone
 
-      // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）
+      // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）；平安日得镇上有人才发
       const starved = result.tally.unfed > 1e-6
       const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
       if (starved || upkeepShort) incidentAt = at
-      experience = settleExperienceHour(experience, { starved, upkeepShort }, at, cap)
+      experience = settleExperienceHour(
+        experience,
+        { starved, upkeepShort, inhabited: people > 0 },
+        at,
+        cap,
+      )
 
       last = { at, ...result.tally }
       lastAt = at
