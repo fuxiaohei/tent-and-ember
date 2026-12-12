@@ -18,7 +18,7 @@ func touchesSite(sites []BuildSite, coord TileCoord) bool {
 		if HexDistance(coord, site.Coord) == 1 {
 			return true
 		}
-		if site.FirstAnnex() != nil && HexDistance(coord, *site.FirstAnnex()) == 1 {
+		if site.HasAnnexAt(coord, 1) {
 			return true
 		}
 	}

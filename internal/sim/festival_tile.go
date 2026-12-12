@@ -6,7 +6,7 @@ package sim
 // 顺序固定，同一张图永远同一格；都占着就落回营地那一格。
 // 围欢站位：中心 1~3 圈能落脚的空格，每格 3 人，先近后远、同圈按方位排。
 //
-// 站点参数按 Go 现行模型取 Annex 单附属格；TS v0.4.0 的 annexes 数组模型随 4B.5⑧/⑩ 换。
+// 站点附属格按 TS `annexes?.some` 口径：全部附属格都算占位（大帐三格两附）。
 
 import (
 	"math"
@@ -59,7 +59,7 @@ func FestivalSpotsOf(center TileCoord, tiles *TileMap, sites []BuildSite, post *
 			if SameCoord(&site.Coord, &coord) {
 				return true
 			}
-			if site.FirstAnnex() != nil && SameCoord(site.FirstAnnex(), &coord) {
+			if site.HasAnnex(coord) {
 				return true
 			}
 		}

@@ -58,6 +58,15 @@ type TileSelectedEvent struct {
 
 func (TileSelectedEvent) gameEvent() {}
 
+// VillagerSelectedEvent 是选中人（名片）结果；Villager = nil 收起。
+// Changed = 玩家真的换了选中人（false 是同人卡片刷新，TS villager-selected）。
+type VillagerSelectedEvent struct {
+	Villager *world.SelectedVillagerView
+	Changed  bool
+}
+
+func (VillagerSelectedEvent) gameEvent() {}
+
 // ZoomChangedEvent 是镜头缩放变了（含初始与复原）。
 type ZoomChangedEvent struct{ Zoom float64 }
 
@@ -155,6 +164,9 @@ type GameDriver struct {
 	// shownSignature 是选中格上一次报给 UI 的样子：人数 / 木头 / 采集状态变了就主动重发一次。
 	// 空串 ⇔ TS null（没有选中格）。
 	shownSignature string
+	// shownVillagerSignature 是名片上一次报给 UI 的样子：调岗 / 心情变了就重发（TS 同名）。
+	// 空串 ⇔ TS null（没有选中人）。
+	shownVillagerSignature string
 	// placing 是正在落哪一座；"" ⇔ TS null。场景建好之前点过也记着。
 	placing string
 }
@@ -229,6 +241,14 @@ func (d *GameDriver) Step(realSeconds float64) {
 			d.emit(TileSelectedEvent{Tile: tile, Changed: false})
 		}
 	}
+	// 同理，名片跟着调岗 / 心情刷新（TS 同款）
+	if d.world.Input.SelectVillager != nil {
+		signature := villagerSignatureOf(next.SelectedVillager)
+		if signature != d.shownVillagerSignature {
+			d.shownVillagerSignature = signature
+			d.emit(VillagerSelectedEvent{Villager: next.SelectedVillager, Changed: false})
+		}
+	}
 	// 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
 	// 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
 	if d.scene != nil {
@@ -280,6 +300,11 @@ func (d *GameDriver) Mount() error {
 		// onTileClick / onPlace 直接挂命令入口（TS 同款）
 		OnTileClick: d.Select,
 		OnPlace:     d.placeBuilding,
+		OnVillagerClick: func(id int) {
+			// 场景点人 = 独立人物卡（TS onVillagerClick: selectVillager）
+			v := id
+			d.applyVillager(&v, false)
+		},
 		OnZoomChange: func(zoom float64) {
 			d.emit(ZoomChangedEvent{Zoom: zoom})
 		},
@@ -448,6 +473,12 @@ func (d *GameDriver) UpgradeCamp() {
 	d.world.Input.UpgradeCamp = &requested
 }
 
+// UpgradeGreatCamp 把大营建镇（found-town，v0.4.0）：条件判定在世界里再做一遍。
+func (d *GameDriver) UpgradeGreatCamp() {
+	requested := true
+	d.world.Input.UpgradeGreatCamp = &requested
+}
+
 // Trade 成交一整单资源换金币：合法性在世界里再判一遍，不满足当没点。
 func (d *GameDriver) Trade(request sim.TradeRequest) {
 	d.world.Input.Trade = &request
@@ -499,12 +530,74 @@ func (d *GameDriver) Select(coord *sim.TileCoord) {
 	if next != nil && tile == nil {
 		return
 	}
+	// 换格 / 收起时把人一起收掉（选人格不反过来收格，TS select 同款）
+	if d.world.Input.SelectVillager != nil {
+		d.world.Input.SelectVillager = nil
+		d.shownVillagerSignature = ""
+		d.sceneSetSelectedVillager(nil)
+		d.emit(VillagerSelectedEvent{Villager: nil, Changed: true})
+	}
 	d.selected = next
 	d.shownSignature = signatureOf(tile)
 	if d.scene != nil {
 		d.scene.SetSelected(next)
 	}
 	d.emit(TileSelectedEvent{Tile: tile, Changed: true})
+}
+
+// FocusVillager 点名单选人：同一个人再点收起；不动选中格，镜头顺滑挪到他脚底
+// （TS focusVillager = applyVillager(id, keepTile=true)）。
+func (d *GameDriver) FocusVillager(id *int) { d.applyVillager(id, true) }
+
+// SelectVillager 场点人：独立人物卡，选人时收掉选中格（TS selectVillager）。
+func (d *GameDriver) SelectVillager(id *int) { d.applyVillager(id, false) }
+
+// applyVillager 选人状态落定：两处入口共用，keepTile 决定收不收格（TS applyVillager）。
+func (d *GameDriver) applyVillager(id *int, keepTile bool) {
+	current := d.world.Input.SelectVillager
+	// toggle：同一个人再点 = 收起（TS `next = id === current ? null : id`）
+	var next *int
+	if id != nil && (current == nil || *id != *current) {
+		v := *id
+		next = &v
+	}
+	if next == nil && current == nil {
+		return
+	}
+	d.world.Input.SelectVillager = next
+	// 换成独立人物卡：把格收掉（收人 / 就地展开不动格）
+	if !keepTile && next != nil && d.selected != nil {
+		d.selected = nil
+		d.shownSignature = ""
+		if d.scene != nil {
+			d.scene.SetSelected(nil)
+		}
+		d.emit(TileSelectedEvent{Tile: nil, Changed: true})
+	}
+	villager := d.world.View().SelectedVillager
+	d.shownVillagerSignature = villagerSignatureOf(villager)
+	d.sceneSetSelectedVillager(next)
+	// 点名单选人：镜头顺滑挪到他脚底（场景里点人不动镜头）
+	if keepTile && next != nil {
+		if fly, ok := d.scene.(interface{ FlyToVillager(int) }); ok {
+			fly.FlyToVillager(*next)
+		}
+	}
+	d.emit(VillagerSelectedEvent{Villager: villager, Changed: true})
+}
+
+// SettleGuests 答复门外的客人："accept" 都收下 / "reject" 都请回（TS settleGuests）。
+// 合法性在世界里再判一遍，不满足当没点。
+func (d *GameDriver) SettleGuests(decision string) {
+	d.world.Input.Guests = &decision
+}
+
+// sceneSetSelectedVillager 选中人圈跟这个人；nil 收起。
+// 走匿名接口断言（NotePointer 先例）：Scene 接口不扩，渲染侧可选实现。
+func (d *GameDriver) sceneSetSelectedVillager(id *int) {
+	if setter, ok := d.scene.(interface{ SetSelectedVillager(*int) }); ok {
+		setter.SetSelectedVillager(id)
+	}
 }
 
 // —— 内部小函数（TS createGameDriver 的闭包）——
@@ -617,6 +710,29 @@ func signatureOf(tile *TileSelection) string {
 		paused,
 		upgrade,
 		growth,
+	}, "|")
+}
+
+// villagerSignatureOf 是名片的变化指纹：派工 / 调岗变了工作地、心情分数与档位变了
+// 就要重发卡片（TS villagerSignature）；nil 交回 ""（TS null）。
+func villagerSignatureOf(villager *world.SelectedVillagerView) string {
+	if villager == nil {
+		return ""
+	}
+	// tile.inventory 里的 workplace?.coord.col ?? '' 系列
+	col, row, building := "", "", ""
+	if villager.Workplace != nil {
+		col = strconv.Itoa(villager.Workplace.Coord.Col)
+		row = strconv.Itoa(villager.Workplace.Coord.Row)
+		building = villager.Workplace.Building
+	}
+	return strings.Join([]string{
+		strconv.Itoa(villager.ID),
+		col,
+		row,
+		building,
+		string(sim.MoodBandOf(villager.Mood)),
+		strconv.Itoa(int(jsRound(villager.Mood))),
 	}, "|")
 }
 

@@ -89,8 +89,9 @@ func hatColorLen(hat string) int {
 	return len(villagerPalette().Hat[hat])
 }
 
-// villagerSwatchOf 同一种子的头像色（与三维模型共用一份配方和色板）。
-func villagerSwatchOf(seed uint32) VillagerSwatch {
+// VillagerSwatchOf 同一种子的头像色（与三维模型共用一份配方和色板）。
+// 导出给 UI 名片头像用（VillagerAvatar）：头像与场景小人必须同一份行头。
+func VillagerSwatchOf(seed uint32) VillagerSwatch {
 	recipe := villagerRecipeOf(seed)
 	pal := villagerPalette()
 	hatColor := ""

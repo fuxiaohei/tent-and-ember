@@ -92,6 +92,9 @@ type TileSelection struct {
 	Element sim.GroundElement
 	// Building 是这一格上的建筑（商队出现点那格是 "caravan-post"）；"" ⇔ TS undefined。
 	Building string
+	// Serial 是建筑编号（同系按落位顺序 1 起，落位即定、升级不改号）；
+	// 唯一建筑 / 没建筑是 nil ⇔ TS `serial?: number`。
+	Serial *int
 	// Caravan 是商队正驻在这一格：白天来访 "resting" / 过夜 "camped"（不在场不带）。
 	// TS 是 `'resting' | 'camped'` 字符串联合；合同 §B.4 把它列进「对象可选 → 指针」，按合同落指针。
 	Caravan *sim.CaravanStage
@@ -136,25 +139,28 @@ type SelectionView struct {
 	Fields      []sim.FarmFieldView
 	// CampUpgrade 是营地升级卡在哪一项："" ⇔ TS null = 可以升级。
 	CampUpgrade string
-	Experience  sim.ExperienceView
-	Plantings   []world.PlantingView
+	// GreatCampUpgrade 是大营建镇卡在哪一项："" ⇔ TS null（v0.4.0）。
+	GreatCampUpgrade string
+	Experience       sim.ExperienceView
+	Plantings        []world.PlantingView
 }
 
 // selectionViewOf 是 WorldView → SelectionView 的切片（TS 的 Pick 在 Go 侧手工摊平）。
 func selectionViewOf(view *world.WorldView) SelectionView {
 	return SelectionView{
-		Frame:       view.Grid.Frame,
-		Tiles:       view.Tiles,
-		Props:       view.Props,
-		Fish:        view.Fish,
-		Sites:       view.Sites,
-		CaravanPost: view.CaravanPost,
-		Caravan:     view.Caravan,
-		Stores:      view.Stores,
-		Fields:      view.Fields,
-		CampUpgrade: view.CampUpgrade,
-		Experience:  view.Experience,
-		Plantings:   view.Plantings,
+		Frame:            view.Grid.Frame,
+		Tiles:            view.Tiles,
+		Props:            view.Props,
+		Fish:             view.Fish,
+		Sites:            view.Sites,
+		CaravanPost:      view.CaravanPost,
+		Caravan:          view.Caravan,
+		Stores:           view.Stores,
+		Fields:           view.Fields,
+		CampUpgrade:      view.CampUpgrade,
+		GreatCampUpgrade: view.GreatCampUpgrade,
+		Experience:       view.Experience,
+		Plantings:        view.Plantings,
 	}
 }
 
@@ -193,9 +199,19 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 	var site *world.SiteView
 	for i := range view.Sites {
 		next := &view.Sites[i]
-		if sim.SameCoord(&next.Coord, &coord) || (next.FirstAnnex() != nil && sim.SameCoord(next.FirstAnnex(), &coord)) {
+		if sim.SameCoord(&next.Coord, &coord) || next.HasAnnex(coord) {
 			site = next
 			break
+		}
+	}
+	var serial *int
+	if site != nil {
+		bases := make([]sim.BuildSite, len(view.Sites))
+		for i := range view.Sites {
+			bases[i] = view.Sites[i].BuildSite
+		}
+		if n, ok := sim.BuildingSerialOf(bases, coord); ok {
+			serial = &n
 		}
 	}
 	var field *sim.FarmFieldView
@@ -247,6 +263,7 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 		Coord:     coord,
 		Terrain:   info.Terrain,
 		Element:   info.Element,
+		Serial:    serial,
 		Resources: resources,
 	}
 	if site != nil {
@@ -280,10 +297,13 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 	if site != nil && site.Stage == "finished" && sim.IsPausable(site.Building) {
 		out.Pause = &PauseView{Paused: site.Paused}
 	}
-	// TS：base-camp 主格看 campUpgrade；否则看 site.lumberUpgrade（nil = 没解锁科技）
+	// TS：base-camp 主格看 campUpgrade、grand-camp 主格看 greatCampUpgrade（建镇）；
+	// 否则看 site.lumberUpgrade（nil = 没解锁科技）
 	switch {
 	case site != nil && site.Building == "base-camp" && sim.SameCoord(&site.Coord, &coord):
 		out.Upgrade = &UpgradeView{Block: view.CampUpgrade}
+	case site != nil && site.Building == "grand-camp" && sim.SameCoord(&site.Coord, &coord):
+		out.Upgrade = &UpgradeView{Block: view.GreatCampUpgrade}
 	case site != nil && site.LumberUpgrade != nil:
 		out.Upgrade = &UpgradeView{Block: *site.LumberUpgrade}
 	}

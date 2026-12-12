@@ -150,6 +150,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			var lastHud home.HudData
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
+			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
+			// selectedTile/focusPerson 跟事件走（TileSelected/VillagerSelected）；
+			// 名单 / 客人 / 冻结逐帧从快照派生，整份 DeepEqual 对拍去抖。
+			tileCardSig := core.NewSignal[*home.TileCardData](cx, nil)
+			cropOpenSig := core.NewSignal[bool](cx, false)
+			var selectedTile *game.TileSelection
+			var focusPerson *world.SelectedVillagerView
+			var lastCard *home.TileCardData
 			lastClock, lastZoom := curClock, curZoom
 			var lastStats *game.SceneStats
 			commit := func() {
@@ -259,6 +267,55 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						})
 					}
 					hudHandle.SetSiteProgress(rings)
+					// 地块卡读数（TS homeSnapshot 的 residents/workers/guests/frozen）
+					if selectedTile != nil {
+						coord := selectedTile.Coord
+						residents := []home.PersonBrief{}
+						workers := []home.PersonBrief{}
+						for _, v := range view.Villagers {
+							p := home.PersonBrief{ID: v.ID, Name: v.Name, Seed: v.Seed}
+							if sim.SameCoord(&v.Home, &coord) {
+								residents = append(residents, p)
+							}
+							if v.Workplace != nil && sim.SameCoord(v.Workplace, &coord) {
+								workers = append(workers, p)
+							}
+						}
+						var homeCapacity *int
+						for i := range view.Homes {
+							if sim.SameCoord(&view.Homes[i].Coord, &coord) {
+								capacity := view.Homes[i].Capacity
+								homeCapacity = &capacity
+								break
+							}
+						}
+						var guests *home.GuestsBrief
+						if g := view.Guests; g != nil && g.Phase == "waiting" && sim.SameCoord(&g.Center, &coord) {
+							hours := int(math.Max(1, math.Ceil((g.Deadline-view.Seconds)/3600)))
+							guests = &home.GuestsBrief{People: g.People, Note: fmt.Sprintf(i18n.T().Guests.WaitingFmt, hours)}
+						}
+						frozen := sim.IsFrozenSeason(sim.CalendarAt(view.Seconds).Season) && sim.IsWaterTerrain(selectedTile.Terrain)
+						card := &home.TileCardData{
+							Sel:          *selectedTile,
+							Frozen:       frozen,
+							Workers:      workers,
+							HomeCapacity: homeCapacity,
+							Residents:    residents,
+							Guests:       guests,
+							Focus:        focusPerson,
+						}
+						if !reflect.DeepEqual(card, lastCard) {
+							lastCard = card
+							tileCardSig.Set(card)
+						}
+					} else if focusPerson != nil {
+						// 没选格但选了人：独立人物卡（TS <Show when={tile()===null?villager():null}>）
+						card := &home.TileCardData{Focus: focusPerson, Standalone: true}
+						if !reflect.DeepEqual(card, lastCard) {
+							lastCard = card
+							tileCardSig.Set(card)
+						}
+					}
 					cur = next
 					commit()
 				},
@@ -281,6 +338,22 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							log.Printf("tiny-town/ui: 选中格收起")
 						} else {
 							log.Printf("tiny-town/ui: 选中格 (%d,%d) changed=%v", e.Tile.Coord.Col, e.Tile.Coord.Row, e.Changed)
+						}
+						selectedTile = e.Tile
+						if e.Tile == nil {
+							lastCard = nil
+							tileCardSig.Set(nil)
+						}
+					case game.VillagerSelectedEvent:
+						if e.Villager == nil {
+							log.Printf("tiny-town/ui: 选中人收起")
+						} else {
+							log.Printf("tiny-town/ui: 选中人 %s mood=%.0f changed=%v", e.Villager.Name, e.Villager.Mood, e.Changed)
+						}
+						focusPerson = e.Villager
+						if e.Villager == nil {
+							lastCard = nil
+							tileCardSig.Set(nil)
 						}
 					case game.DayStartedEvent:
 						log.Printf("tiny-town/ui: 游戏日翻页（自动存档点）")
@@ -458,6 +531,51 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				startPlacing(id, -1, -1) // 没有点击点：悬停格留给鼠标 move
 			}
 
+			// 地块卡回调（TS TileInfoCardProps 的 on*）：命令只进驱动层。
+			tileActions := home.TileCardActions{
+				TogglePause: func() {
+					if selectedTile == nil || selectedTile.Pause == nil {
+						return
+					}
+					log.Printf("tiny-town/ui: 暂停/恢复 (%d,%d) → %v", selectedTile.Coord.Col, selectedTile.Coord.Row, !selectedTile.Pause.Paused)
+					drv.SetSitePaused(selectedTile.Coord, !selectedTile.Pause.Paused)
+				},
+				Upgrade: func() {
+					if selectedTile == nil {
+						return
+					}
+					log.Printf("tiny-town/ui: 升级 %s (%d,%d)", selectedTile.Building, selectedTile.Coord.Col, selectedTile.Coord.Row)
+					// TS HomeView onUpgrade：伐木场点名格、大营建镇、其余升营
+					switch selectedTile.Building {
+					case "lumber-camp":
+						drv.UpgradeLumberCamp(selectedTile.Coord)
+					case "grand-camp":
+						drv.UpgradeGreatCamp()
+					default:
+						drv.UpgradeCamp()
+					}
+				},
+				CropChange: func(crop string) {
+					if selectedTile == nil {
+						return
+					}
+					log.Printf("tiny-town/ui: 种植园换作物 (%d,%d) → %s", selectedTile.Coord.Col, selectedTile.Coord.Row, crop)
+					drv.SetPlantationCrop(selectedTile.Coord, crop)
+				},
+				PickVillager: func(id int) {
+					log.Printf("tiny-town/ui: 名单选人 %d", id)
+					drv.FocusVillager(&id)
+				},
+				ShowTile: func(coord sim.TileCoord) {
+					// TS select 同款：同格再点收起
+					drv.Select(&coord)
+				},
+				SettleGuests: func(decision string) {
+					log.Printf("tiny-town/ui: 客人答复 %s", decision)
+					drv.SettleGuests(decision)
+				},
+			}
+
 			// 游戏子树占满整窗（TS HomeView 的 canvas 铺底）+ HUD 浮层。
 			return core.View{
 				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
@@ -469,6 +587,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					}),
 					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
 					hudHandle.Dock(hudActions),
+					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
+					home.TileCard(tileCardSig, cropOpenSig, tileActions),
 				},
 			}
 		}

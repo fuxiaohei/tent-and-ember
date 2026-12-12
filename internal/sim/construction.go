@@ -185,8 +185,7 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 		if isSawmillLumberPair(building, site.Building) {
 			continue
 		}
-		if HexDistance(coord, site.Coord) == 1 ||
-			(site.FirstAnnex() != nil && HexDistance(coord, *site.FirstAnnex()) == 1) {
+		if HexDistance(coord, site.Coord) == 1 || site.HasAnnexAt(coord, 1) {
 			return "adjacent"
 		}
 	}
@@ -391,7 +390,7 @@ func SiteCovers(sites []BuildSite, coord TileCoord) bool {
 		if SameCoord(&site.Coord, &coord) {
 			return true
 		}
-		if site.FirstAnnex() != nil && SameCoord(site.FirstAnnex(), &coord) {
+		if site.HasAnnex(coord) {
 			return true
 		}
 	}
@@ -691,6 +690,28 @@ func (s BuildSite) FirstAnnex() *TileCoord {
 	return &s.Annexes[0]
 }
 
+// HasAnnex 是全部附属格里有没有这一格（TS `site.annexes?.some(sameCoord)`）：
+// 大帐三格两附，两个附属格都要认——只查 FirstAnnex 会漏第二附。
+func (s BuildSite) HasAnnex(coord TileCoord) bool {
+	for i := range s.Annexes {
+		if SameCoord(&s.Annexes[i], &coord) {
+			return true
+		}
+	}
+	return false
+}
+
+// HasAnnexAt 是全部附属格里有没有与 coord 距离恰为 dist 的（TS
+// `site.annexes?.some(annex => hexDistance(coord, annex) === dist)`）。
+func (s BuildSite) HasAnnexAt(coord TileCoord, dist int) bool {
+	for i := range s.Annexes {
+		if HexDistance(coord, s.Annexes[i]) == dist {
+			return true
+		}
+	}
+	return false
+}
+
 // IsUniqueBuilding 全场只有一座的建筑：名字后面不带编号。
 func IsUniqueBuilding(building string) bool {
 	return building == "base-camp" || building == "grand-camp" ||
@@ -710,7 +731,7 @@ func SerialFamily(building string) string {
 func BuildingSerialOf(sites []BuildSite, coord TileCoord) (int, bool) {
 	at := -1
 	for i := range sites {
-		if SameCoord(&sites[i].Coord, &coord) || (sites[i].FirstAnnex() != nil && SameCoord(sites[i].FirstAnnex(), &coord)) {
+		if SameCoord(&sites[i].Coord, &coord) || sites[i].HasAnnex(coord) {
 			at = i
 			break
 		}

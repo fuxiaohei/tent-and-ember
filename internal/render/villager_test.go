@@ -125,7 +125,7 @@ func TestVillagerRecipes(t *testing.T) {
 		}
 
 		// swatch 逐字段
-		swatch := villagerSwatchOf(entry.Seed)
+		swatch := VillagerSwatchOf(entry.Seed)
 		hatColor := ""
 		if swatch.HatColor != nil {
 			hatColor = *swatch.HatColor

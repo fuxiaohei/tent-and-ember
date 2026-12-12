@@ -5,7 +5,8 @@ import (
 	"strconv"
 )
 
-// Strings 是一本字典（TS Strings 的 5.2–5.4 子集：启动页五段 + HUD 六段 + 建造区；5.7 补全整表）。
+// Strings 是一本字典（TS Strings 的 5.2–5.4 子集：启动页五段 + HUD 六段 + 建造区 +
+// 地块卡 / 名片；5.7 补全整表）。
 type Strings struct {
 	Start      StartStrings
 	Save       SaveStrings
@@ -22,6 +23,12 @@ type Strings struct {
 	Build      BuildStrings
 	Assets     AssetsStrings
 	Tile       TileStrings
+	Villager   VillagerStrings
+	Mood       MoodStrings
+	Guests     GuestStrings
+	Traits     TraitStrings
+	Petition   PetitionStrings
+	Harvest    HarvestStrings
 }
 
 // StartStrings 是启动页文案（TS strings.start）。
@@ -199,17 +206,34 @@ type RestartStrings struct {
 // BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；
 // 升级 / 落位原因等大段归 5.4-2 地块卡）。
 type BuildStrings struct {
-	Label      string // Build 钮（TS build.label）
-	Start      string // 建造卡第二行，兼按钮 tooltip（TS build.start）
-	Hint       string // 放置提示前半：点地图落位（TS build.hint）
-	Cancel     string // 放置提示后半：Esc 退出（TS build.cancel）
-	CancelTab  string // 放置取消钮（TS build.cancelTab）
-	Building   string // 工地头顶进度环的读屏名（TS build.building）
-	PeopleFmt  string // 住房读数的读屏名模板，如 "可住 %d 人"
-	WorkersFmt string // 工位读数的读屏名模板，如 "%d 个工人"
-	CostFmt    string // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
-	Menu       BuildMenuStrings
-	Blocked    map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+	Label          string             // Build 钮（TS build.label）
+	Start          string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
+	Hint           string             // 放置提示前半：点地图落位（TS build.hint）
+	Cancel         string             // 放置提示后半：Esc 退出（TS build.cancel）
+	CancelTab      string             // 放置取消钮（TS build.cancelTab）
+	Building       string             // 工地头顶进度环的读屏名（TS build.building）
+	Upgrade        string             // 升级按钮（营地升大营，TS build.upgrade）
+	UpgradeHintFmt string             // 升级条件 tooltip 模板："EXP %d · 木头 %d · 石头 %d · 食物 %d"
+	UpgradeLumber  string             // 伐木场升级按钮（TS build.upgradeLumber）
+	UpgradeGreat   string             // 大营建镇按钮（TS build.upgradeGreat）
+	UpgradeNeed    UpgradeNeedStrings // 升级按钮下方的缺项提示
+	PeopleFmt      string             // 住房读数的读屏名模板，如 "可住 %d 人"
+	WorkersFmt     string             // 工位读数的读屏名模板，如 "%d 个工人"
+	CostFmt        string             // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
+	Menu           BuildMenuStrings
+	Blocked        map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+}
+
+// UpgradeNeedStrings 是升级缺项提示（TS strings.build.upgradeNeed）。
+type UpgradeNeedStrings struct {
+	NotFinished       string // "营地还没建好"
+	LumberNotFinished string // "伐木场还没建好"
+	GreatNotFinished  string // "大营还没建好"
+	ExperienceFmt     string // "需要 %d EXP"
+	NoAnnex           string // "营地旁边要有一个空格"
+	LumberNoAnnex     string // "伐木场旁边要有一个空格"
+	GreatNoAnnex      string // "大营旁边要有一个空格"
+	ResourceFmt       string // "需要 %d %s"（数量 资源名）
 }
 
 // BuildMenuStrings 是建造选择框文案（TS strings.build.menu）。
@@ -221,14 +245,84 @@ type BuildMenuStrings struct {
 
 // AssetsStrings 是资产名文案（TS strings.assets 的 5.4 子集）。
 type AssetsStrings struct {
-	Buildings map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
+	Buildings  map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
+	CropStages map[string]string // 田的茬口名，键 = sown/growing/ripe/harvested
 }
 
-// TileStrings 是地块卡文案（TS strings.tile 的 5.4-1 子集：作物选择；
-// 其余读值归 5.4-2）。
+// TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。
 type TileStrings struct {
-	Crop     string            // 作物下拉的标签
-	CropType map[string]string // 作物名，键 = 作物 id（berry/corn）
+	Label             string            // "格"（坐标前缀，数值单独放大）
+	Separator         string            // ","
+	Resources         string            // "资源"
+	ResourceItemFmt   string            // "%s %s"（资源名 数值，tooltip / 读屏名）
+	Terrain           string            // "地形"
+	TerrainName       map[string]string // 键 = 地形 id（flat/meadow/grass/forest/rocky/gravel/lake/deeplake）
+	Frozen            string            // "结冰"：冬天冻住的湖面，地形值下一行淡蓝提示
+	Building          string            // "建筑"
+	Caravan           string            // "商队"
+	CaravanValue      map[string]string // resting/camped → 来访/扎营
+	Crop              string            // "作物"（作物下拉的标签）
+	CropType          map[string]string // 作物名，键 = 作物 id（berry/corn）
+	CropValueFmt      string            // "%s · %s"（作物 · 茬口）
+	YoungTrees        string            // "幼林"
+	GrowthFmt         string            // "%d%%"（长到几成）
+	Workers           string            // "工人"
+	NoWorkers         string            // "没有工人"
+	MissingWorkersFmt string            // "还缺 %d 人"
+	InventoryFmt      string            // "%s/%s"（库存读值）
+	Storage           string            // "库存"
+	StorageFmt        string            // "%s/%s"（合计/上限）
+	StorageAriaFmt    string            // "%s：%s"（资源名：数值）
+	Status            string            // "状态"
+	Gathering         string            // "采集中"
+	Paused            string            // "已暂停"
+	Pause             string            // "暂停"
+	Resume            string            // "继续"
+	PauseAriaFmt      string            // "%s%s"（动作 + 建筑名，如 "暂停伐木场"）
+	ResidentsFmt      string            // "住户 %d / %d"
+	Element           string            // "地表"
+	ElementName       map[string]string // dense-forest/sparse-forest/many-stones/few-stones
+}
+
+// VillagerStrings 是名片行标签（TS strings.villager）。
+type VillagerStrings struct {
+	LivesAt string // "住在"
+	WorksAt string // "工作"
+	Idle    string // "闲着"
+	Trait   string // "特质"
+}
+
+// MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集；toast 归 5.8）。
+type MoodStrings struct {
+	Label       string            // "心情"
+	Band        map[string]string // cheerful/steady/low/leaving
+	LeavingNote string            // "想离开了"
+}
+
+// GuestStrings 是门外客人块（TS strings.guests 的 5.4-2 子集；toast 归 5.8）。
+type GuestStrings struct {
+	Title      string // "门外新人"
+	Accept     string // "都收下"
+	Reject     string // "都请回"
+	WaitingFmt string // "等答复：还剩 %d 小时"
+}
+
+// TraitStrings 是特质名与一句说明（TS strings.traits）。
+type TraitStrings struct {
+	Name  map[string]string // 键 = 特质 id（fisher/axer/mason/green-thumb/handy/optimist）
+	Blurb map[string]string // 同键
+}
+
+// PetitionStrings 是愿望文案（TS strings.petition 的 5.4-2 子集：名片「想要」行）。
+type PetitionStrings struct {
+	Label    string            // "想要"
+	WishKind map[string]string // smoked-fish/festival/corn 三种短文案；building 那条直接用建筑名
+}
+
+// HarvestStrings 是采集提示（TS strings.harvest 的 5.4-2 子集）。
+type HarvestStrings struct {
+	FullAria   string            // "库存已满"
+	NoResource map[string]string // wood/stone → 没有树/没有石头
 }
 
 // BuildPeopleAria 住房读数的读屏名（TS build.peopleAria）。
@@ -244,6 +338,15 @@ func (s Strings) BuildWorkersAria(count int) string {
 // BuildCostAria 成本项的读屏名（TS build.costAria，如 "木头 20"）。
 func (s Strings) BuildCostAria(name string, amount float64) string {
 	return fmt.Sprintf(s.Build.CostFmt, name, strconv.FormatFloat(amount, 'f', -1, 64))
+}
+
+// PetitionWishText 愿望的短文案：building 那条直接用建筑名，其余查表
+// （TS strings.petition.wish）。
+func (s Strings) PetitionWishText(kind, building string) string {
+	if kind == "building" {
+		return building
+	}
+	return s.Petition.WishKind[kind]
 }
 
 // T 是当前语种的字典（TS strings）：订阅语言信号 —— 在 core.Dynamic 里读过
