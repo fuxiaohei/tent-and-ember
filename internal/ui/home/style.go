@@ -139,7 +139,6 @@ func timeBtnStyle() core.Style {
 		Cursor:         core.CursorPointer,
 		AlignItems:     core.AlignCenter,
 		JustifyContent: core.JustifyCenter,
-		Transition:     tokens.TransHover(),
 	}
 	s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg), Color: core.RGB(tokens.TextStrong)}
 	s.FocusVisible = tokens.FocusRing(tokens.Focus, 1) // :focus-visible #94a3b8 offset 1（.home_time-btn）
@@ -297,7 +296,6 @@ func buildCardStyle(active bool) core.Style {
 	s.Color = core.RGB(tokens.TextMuted)
 	s.Cursor = core.CursorPointer
 	s.PointerEvents = core.PointerEventsOn
-	s.Transition = tokens.TransHover()
 	s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint), Background: core.RGB(0xffffff)}
 	if active {
 		s.BorderColor = core.RGB(tokens.TextFaint)
@@ -318,7 +316,6 @@ func buildToolbarStyle(open bool) core.Style {
 	s.Color = core.RGB(tokens.TextStrong)
 	s.Cursor = core.CursorPointer
 	s.PointerEvents = core.PointerEventsOn
-	s.Transition = tokens.TransHover()
 	s.Hover = &core.Style{Background: core.RGB(0xffffff)}
 	if open {
 		// 展开态：深底白字（aria-expanded='true'）
@@ -355,7 +352,6 @@ func buildItemStyle(pressed, disabled bool) core.Style {
 		AlignItems:    core.AlignCenter,
 		Gap:           buildItemGap,
 		PointerEvents: core.PointerEventsOn,
-		Transition:    tokens.TransHover(),
 		// flex: 1 1 0（TS .home_build-item）：四张小画等宽平铺——不给 basis 0
 		// 就按内容分宽，读数多的那座会更宽（P5.4 实测）。
 		FlexGrow:  1,

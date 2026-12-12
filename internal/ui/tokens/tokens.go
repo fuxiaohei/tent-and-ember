@@ -12,7 +12,6 @@ package tokens
 
 import (
 	"github.com/nsgo-dev/nsgo/core"
-	"time"
 )
 
 // —— 字体 ——
@@ -27,12 +26,6 @@ const FontUI = "Baloo 2"
 // （P5.2 实测）。首版抬到 1.3 仍贴着上缘，自适应高的文本盒在实机偶发削底
 // （P5.4 提示胶囊实测）——1.5 才有余量：行盒 ≥ 字面 1.4× 再富 7%。
 // TS 显式 line-height:1 的单行标签在 flex 行里居中，盒子高一点看不出来。
-// TransHover 是 hover/按压过渡（TS `transition: background .15s ease, border-color
-// .15s ease, color .15s ease`）——NSGo 的 TransitionProperty 没有 TextColor 档
-// （账本 22），color 部分不单独表达。
-func TransHover() core.Transition {
-	return core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionBackground | core.TransitionBorder}
-}
 
 func TextStyle(size core.Points, weight core.FontWeight, color core.Color) core.Style {
 	return core.Style{

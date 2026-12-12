@@ -58,7 +58,6 @@ func slideCard() core.Style {
 		BorderWidth:  1,
 		BorderColor:  core.RGB(tokens.Border),
 		CornerRadius: tokens.Radius14,
-		Transition:   tokens.TransHover(),
 	}
 }
 

@@ -256,7 +256,6 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			s := core.Style{
 				Direction:    core.Row,
 				AlignItems:   core.AlignCenter,
-				Transition:   tokens.TransHover(),
 				Gap:          toggleGap,
 				Height:       core.Pt(toggleHeight),
 				Padding:      core.Symmetric(0, togglePadX),

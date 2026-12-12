@@ -1,8 +1,6 @@
 package widgets
 
 import (
-	"time"
-
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/sim"
@@ -104,7 +102,6 @@ func SaveSlotBtn(id string, label func() string, icon string, enabled, primary b
 				BorderWidth:  1,
 				CornerRadius: slotBtnRad,
 				WhiteSpace:   core.WhiteSpaceNoWrap,
-				Transition:   core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionBorder},
 			}
 			if enabled {
 				s.BorderColor = core.RGB(tokens.Border)
