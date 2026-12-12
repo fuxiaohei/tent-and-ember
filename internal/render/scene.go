@@ -1416,10 +1416,14 @@ func (s *Scene) buildOutlines() (ring, coverage []float32) {
 // v0.4.0 起村民优先于地块（TS onPointerUp），其余走 OnTileClick。
 func (s *Scene) ClickAt(px, py float64) {
 	coord := s.TileAtScreenPoint(px, py)
-	if s.buildMode != nil && s.opts.OnPlace != nil && coord != nil {
-		if s.opts.OnPlace(*coord) {
-			return
+	// 放置模式：点了就尝试落子，**无条件不选格选人**（TS onPointerUp 的
+	// isPlacing 分支落子后一律 return——落子失败/点空也不穿透到选择）。
+	// 曾经的缺口：被拒/点空会掉进选格分支，放置中弹出地块卡。
+	if s.buildMode != nil {
+		if s.opts.OnPlace != nil && coord != nil {
+			s.opts.OnPlace(*coord)
 		}
+		return
 	}
 	if id := s.VillagerAtScreenPoint(px, py); id != nil && s.opts.OnVillagerClick != nil {
 		s.opts.OnVillagerClick(*id)

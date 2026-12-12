@@ -362,9 +362,10 @@ func (h *Host) onMouseUp(ev core.MouseButtonEvent) {
 		return
 	}
 	log.Printf("tiny-town/render: 点击（未达拖拽阈值）pos=(%.0f,%.0f)", ev.Position.X, ev.Position.Y)
-	// 点击 → 拾取（P4.7，TS tileAtPointer → OnTileClick / OnPlace）
+	// 点击 → 拾取（P4.7，TS tileAtPointer → OnTileClick / OnPlace）：取**按下点**
+	//（TS startX/startY：微动 ≤4px 的抬手仍按起点拾取，取抬起点会在格缘偏一格）。
 	if h.scene != nil {
-		h.scene.ClickAt(float64(ev.Position.X), float64(ev.Position.Y))
+		h.scene.ClickAt(h.startX, h.startY)
 	}
 }
 

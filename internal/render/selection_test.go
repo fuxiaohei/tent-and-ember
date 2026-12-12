@@ -132,3 +132,61 @@ func TestViewYawAndHoverSync(t *testing.T) {
 		t.Fatalf("离开后悬停还在：%v", *scene.hover)
 	}
 }
+
+// TestClickAtPlacing 放置模式点击一律不选格选人（TS onPointerUp 的 isPlacing
+// 分支落子后无条件 return）：落子被拒 / 点空都不许穿透到选择——曾经的缺口
+// 是被拒后掉进选格分支，放置中弹出地块卡（5.6-3 对账查出）。
+func TestClickAtPlacing(t *testing.T) {
+	frame := sim.TileFrame{Cols: 8, Rows: 8}
+	shape := sim.ShapeMap(frame, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
+	covers := sim.BuildCovers(terrain, 7)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+	placed, selected, picked := 0, 0, 0
+	scene, err := newScene(game.SceneOptions{
+		Grid:  &shape,
+		Tiles: tiles,
+		OnPlace: func(sim.TileCoord) bool {
+			placed++
+			return false // 被拒：缺口就出在这条路上
+		},
+		OnTileClick:     func(*sim.TileCoord) { selected++ },
+		OnVillagerClick: func(int) { picked++ },
+	})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	t.Cleanup(scene.Dispose)
+	scene.setRect(0, 0, 800, 500)
+	scene.SetTiles(tiles) // 拾取读的是 SetTiles 注入的图，不是 opts.Tiles（漏了就全拾空）
+
+	// 找一个落在图内的屏幕点（默认相机视角别写死坐标）
+	hitX, hitY := 0.0, 0.0
+	found := false
+	for y := 25.0; y < 500 && !found; y += 25 {
+		for x := 25.0; x < 800 && !found; x += 25 {
+			if scene.TileAtScreenPoint(x, y) != nil {
+				hitX, hitY, found = x, y, true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("画布上找不到落图的点")
+	}
+
+	scene.SetBuildMode(&game.BuildMode{Building: "base-camp", CanPlace: func(sim.TileCoord) bool { return true }})
+	scene.ClickAt(hitX, hitY) // 图内一格：尝试落子（被拒）
+	if placed != 1 || selected != 0 || picked != 0 {
+		t.Fatalf("放置中落子被拒后穿透了选择：placed=%d selected=%d picked=%d", placed, selected, picked)
+	}
+	scene.ClickAt(0, 0) // 角落（多半图外）：点空也不选
+	if selected != 0 || picked != 0 {
+		t.Fatalf("放置中点空穿透了选择：selected=%d picked=%d", selected, picked)
+	}
+
+	scene.SetBuildMode(nil) // 退出放置：点击回到选择
+	scene.ClickAt(hitX, hitY)
+	if selected != 1 || placed != 1 {
+		t.Fatalf("退出放置后点击没走选择：placed=%d selected=%d", placed, selected)
+	}
+}
