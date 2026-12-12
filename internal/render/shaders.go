@@ -678,8 +678,10 @@ struct CloudU {
 	drift: vec2<f32>,
 	coverage: f32,
 	fade: f32,
-	rect_min: vec2<f32>,
-	rect_size: vec2<f32>,
+	wrap_min: vec2<f32>,  // 回绕矩形 = 场矩形（图 + cloudFieldMargin）：瞬移必须在图外
+	wrap_size: vec2<f32>,
+	mask_min: vec2<f32>,  // 遮罩矩形 = 地图矩形（mask 纹理的对齐矩形）
+	mask_size: vec2<f32>,
 }
 
 @group(2) @binding(0) var<uniform> cloud_u: CloudU;
@@ -705,9 +707,10 @@ struct VOut {
 @vertex
 fn vs_main(in: CloudVIn) -> VOut {
 	var out: VOut;
-	// 漂移 + 绕回：沿方向匀速，出界从对面绕回（绕回发生在图外）
+	// 漂移 + 绕回：沿方向匀速，出界从对面绕回（绕回矩形 = 场矩形，瞬移在图外；
+	// 曾误用地图矩形——片心一过地图边就瞬移，半截软边盘整块弹入弹出）
 	let center = in.meta.xy + cloud_u.drift;
-	let wrapped = cloud_u.rect_min + fract((center - cloud_u.rect_min) / cloud_u.rect_size) * cloud_u.rect_size;
+	let wrapped = cloud_u.wrap_min + fract((center - cloud_u.wrap_min) / cloud_u.wrap_size) * cloud_u.wrap_size;
 	let world = wrapped + in.pos.xz;
 	out.clip = camera.view_proj * vec4<f32>(world.x, in.pos.y, world.y, 1.0);
 	out.off = in.pos.xz;
@@ -732,7 +735,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 	let edge = in.meta.z * max(1.0 + lobe, 0.45) * cloud_u.coverage
 		* (1.0 + mx_perlin_noise_float(vec3<f32>(in.world.x, 0.03, in.world.y) * 1.6) * 0.12); // y = SHADOW_Y（TS positionWorld 同款，噪声场不能蹲到 0）
 	let alpha = (1.0 - smoothstep(0.55, 1.0, radius / edge));
-	let mask = textureSample(mask_tex, mask_samp, (in.world - cloud_u.rect_min) / cloud_u.rect_size).r;
+	let mask = textureSample(mask_tex, mask_samp, (in.world - cloud_u.mask_min) / cloud_u.mask_size).r;
 	return vec4<f32>(vec3<f32>(0.247, 0.247, 0.275) * anim.day_tint, alpha * mask * 0.2 * cloud_u.fade);
 }
 `

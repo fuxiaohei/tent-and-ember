@@ -1311,9 +1311,11 @@ func (s *Scene) syncWeather() {
 	}
 	if l.shards != nil && l.shards.visible {
 		drift := l.shards.elapsed * l.shards.field.speed
+		f := l.shards.field
+		wrap := sim.FrameRect{MinX: f.minX, MaxX: f.maxX, MinZ: f.minZ, MaxZ: f.maxZ} // 场矩形（图+边距）：回绕边界
 		s.renderer.writeCloudU(s.dev,
-			l.shards.field.dirX*drift, l.shards.field.dirZ*drift,
-			math.Sqrt(l.shards.coverage), smoothstep01(l.shards.progress), l.mask)
+			f.dirX*drift, f.dirZ*drift,
+			math.Sqrt(l.shards.coverage), smoothstep01(l.shards.progress), wrap, l.mask.rect)
 	}
 	// 降水：两场各写各的段（正在画或淡出中）——面带顶点每帧按段重建（7 float/顶点）
 	var verts []float32

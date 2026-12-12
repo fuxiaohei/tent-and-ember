@@ -13,8 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// cloudUSize 是云影 group(2) uniform 字节数：drift vec2 + coverage + fade + rect_min/size 各 vec2。
-const cloudUSize = 32
+// cloudUSize 是云影 group(2) uniform 字节数：drift vec2 + coverage + fade + 回绕矩形两 vec2 + 遮罩矩形两 vec2。
+const cloudUSize = 48
 
 // buildCloudShadowGeometry 云影 28 片 → 三角形汤（每片 6 顶点：两三角），
 // 逐顶点带片心 / 半径 / 波瓣参数（TS blobQuads 的展开版，走顶点缓冲）。
@@ -204,7 +204,9 @@ func (r *sceneRenderer) closeWeather() {
 }
 
 // writeCloudU 每帧落云影 uniform（漂移 / 淡入淡出 / 覆盖）。
-func (r *sceneRenderer) writeCloudU(dev *gpu.Device, driftX, driftZ, coverage, fade float64, mask mapMask) {
+// wrap 是回绕矩形（场矩形 = 图 + cloudFieldMargin——瞬移必须在图外，5.7 实机：
+// 用地图矩形时片心一过地图边整片弹入弹出）；mask 是遮罩矩形（纹理对齐）。
+func (r *sceneRenderer) writeCloudU(dev *gpu.Device, driftX, driftZ, coverage, fade float64, wrap, maskRect sim.FrameRect) {
 	if r.props == nil || r.props.cloudU == nil {
 		return
 	}
@@ -213,10 +215,14 @@ func (r *sceneRenderer) writeCloudU(dev *gpu.Device, driftX, driftZ, coverage, f
 	putFloat32At(data[:], 4, float32(driftZ))
 	putFloat32At(data[:], 8, float32(coverage))
 	putFloat32At(data[:], 12, float32(fade))
-	putFloat32At(data[:], 16, float32(mask.rect.MinX))
-	putFloat32At(data[:], 20, float32(mask.rect.MinZ))
-	putFloat32At(data[:], 24, float32(mask.rect.MaxX-mask.rect.MinX))
-	putFloat32At(data[:], 28, float32(mask.rect.MaxZ-mask.rect.MinZ))
+	putFloat32At(data[:], 16, float32(wrap.MinX))
+	putFloat32At(data[:], 20, float32(wrap.MinZ))
+	putFloat32At(data[:], 24, float32(wrap.MaxX-wrap.MinX))
+	putFloat32At(data[:], 28, float32(wrap.MaxZ-wrap.MinZ))
+	putFloat32At(data[:], 32, float32(maskRect.MinX))
+	putFloat32At(data[:], 36, float32(maskRect.MinZ))
+	putFloat32At(data[:], 40, float32(maskRect.MaxX-maskRect.MinX))
+	putFloat32At(data[:], 44, float32(maskRect.MaxZ-maskRect.MinZ))
 	dev.WriteBuffer(r.props.cloudU, 0, data[:])
 }
 
