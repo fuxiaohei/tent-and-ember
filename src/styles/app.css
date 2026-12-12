@@ -2451,7 +2451,7 @@ button.home_villager-link:focus-visible {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px 0;
-  width: 560px;
+  width: 600px;
   padding: 14px;
   max-height: 80vh;
   overflow-y: auto;
