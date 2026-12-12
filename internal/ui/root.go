@@ -477,16 +477,32 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				hudHandle.SetDockState(dockState)
 				drv.SetPlacing("")
 			}
-			// —— 输入枢纽（5.6-1，TS HomeView window keydown）——
-			// OnKey 的原生语义正好覆盖 TS 手写的 guard：连按 repeat 不重发
-			// （Repeat 缺省 false）、弹窗开着自动休眠（模态让位，与 TS !modalOpen() 同款）、
-			// 焦点在按钮/输入框上不抢（KeyAuto：按钮吃 Space/Return、输入框吃编辑键）。
+			// —— 输入枢纽（5.6，TS HomeView window keydown）——
+			// OnKey 的原生语义覆盖 TS 手写的两道 guard：连按 repeat 不重发
+			// （Repeat 缺省 false）、焦点在按钮/输入框上不抢（KeyAuto：按钮吃
+			// Space/Return、输入框吃编辑键）；修饰键组合不匹配裸键名（"space" ≠
+			// ctrl+space，键名精确拼接，实测验证）。TS 的 preventDefault 拦页面滚动
+			// = 绑定消费按键，NSGo 无滚动默认行为。
+			// **弹窗让位必须手写**（与 TS 同款）：TS 的弹窗与全局键都是 window 监听、
+			// 会一起触发，靠 !modalOpen() guard 让位；NSGo OnKey 靠「新绑定赢」也能
+			// 让位（弹窗的 Esc 后注册先匹配），但我们的弹窗是覆盖层不是 core.Modal，
+			// keymap 不休眠——空格没弹窗绑定可让。5.9 总结弹窗开窗时并进 modalOpen。
+			modalOpen := func() bool {
+				return loadOpen.Get() || restartOpen.Get()
+			}
 			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8 钩子)
-			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。钩子非 nil 且返回
-			// true = 该层消费了 Esc；不给 photo/chronicle 时中间层照常轮到。
-			var escPhoto, escChronicle func() bool
+			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。
+			var photoActive func() bool // 5.9 接：photo() 判定（Esc photo 层与空格闸口共用）
+			var photoExit func()        // 5.9 接：exitPhoto()（Esc photo 层的动作）
+			var escChronicle func() bool
 			cx.OnKey("escape", func() {
-				if escPhoto != nil && escPhoto() {
+				if modalOpen() {
+					return // Esc 归弹窗（它的 escape 绑定后注册先匹配；guard 兼容将来没绑 Esc 的弹层）
+				}
+				if photoActive != nil && photoActive() {
+					if photoExit != nil {
+						photoExit()
+					}
 					return
 				}
 				if dockState.Placing != "" {
@@ -501,6 +517,20 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					log.Printf("tiny-town/ui: Esc 收人物卡 %s", focusPerson.Name)
 					drv.FocusVillager(nil)
 				}
+			})
+			// 空格暂停/恢复（TS togglePause 同款：resumeSpeed 记恢复前倍率）。
+			togglePause := func() {
+				drv.TogglePause()
+				cur.Speed = drv.Speed()
+				log.Printf("tiny-town/ui: 暂停切换 → speed=%d", cur.Speed)
+				commit()
+			}
+			cx.OnKey("space", func() {
+				if modalOpen() || (photoActive != nil && photoActive()) {
+					return
+				}
+				log.Printf("tiny-town/ui: 空格暂停/恢复")
+				togglePause()
 			})
 			hudActions := home.HudActions{
 				Save: func() {
@@ -567,12 +597,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					log.Printf("tiny-town/ui: 复位视角")
 					drv.ResetView()
 				},
-				TogglePause: func() {
-					drv.TogglePause()
-					cur.Speed = drv.Speed()
-					log.Printf("tiny-town/ui: 暂停切换 → speed=%d", cur.Speed)
-					commit()
-				},
+				TogglePause: togglePause,
 				PickSpeed: func(speed int) {
 					if speed == 0 {
 						return // 暂停键单独一颗（TS pickSpeed）
