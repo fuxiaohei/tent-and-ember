@@ -280,6 +280,15 @@
               "amount": 120
             }
           ]
+        },
+        {
+          "id": "land1",
+          "cost": [
+            {
+              "kind": "coin",
+              "amount": 400
+            }
+          ]
         }
       ],
       "TECH_CARD_SLOTS": 3,

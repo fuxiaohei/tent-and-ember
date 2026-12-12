@@ -12,28 +12,35 @@ const RAND = () => 0.5
 const ids = (cards: readonly { readonly id: TechId }[]): TechId[] => cards.map((card) => card.id)
 
 describe('商店科技卡的栏位', () => {
-  it('AGE III 从六张里抽 3 张不重复，买下的不进池，池不满 3 全给', () => {
+  it('AGE III 从七张里抽 3 张不重复，land1 没买必占一栏，买下的不进池，池不满 3 全给', () => {
     const age3Ids: readonly string[] = AGE3_TECH_SPECS.map((tech) => tech.id)
     const owned: TechId[] = ['CabbageHead', 'WheatEar', 'bricks']
     const fresh = techCardSlots(3, [], RAND)
     const afterBuy = techCardSlots(3, owned, RAND)
-    const lastOne = techCardSlots(3, age3Ids.slice(0, 5) as TechId[], RAND)
+    const landOwned = techCardSlots(3, ['land1'], RAND)
+    const lastTwo = techCardSlots(3, age3Ids.slice(0, 5) as TechId[], RAND)
     expect({
       freshCount: fresh.length,
       freshUnique: new Set(ids(fresh)).size,
       freshInPool: ids(fresh).every((id) => age3Ids.includes(id)),
+      landPinned: ids(fresh).includes('land1'),
+      landGone: ids(landOwned).includes('land1'),
       boughtLeak: ids(afterBuy).filter((id) => owned.includes(id)),
       boughtCount: afterBuy.length,
-      lastCount: lastOne.length,
-      lastId: ids(lastOne),
+      lastCount: lastTwo.length,
+      lastHasLand: ids(lastTwo).includes('land1'),
+      lastRest: ids(lastTwo).filter((id) => id !== 'land1'),
     }).toEqual({
       freshCount: TECH_CARD_SLOTS,
       freshUnique: TECH_CARD_SLOTS,
       freshInPool: true,
+      landPinned: true,
+      landGone: false,
       boughtLeak: [],
       boughtCount: TECH_CARD_SLOTS,
-      lastCount: 1,
-      lastId: [age3Ids[5]],
+      lastCount: 2,
+      lastHasLand: true,
+      lastRest: [age3Ids[5]],
     })
   })
 

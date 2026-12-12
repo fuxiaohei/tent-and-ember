@@ -238,6 +238,11 @@ export const AGE3_TECH_SPECS = [
       { kind: 'coin', amount: 120 },
     ],
   },
+  {
+    // 效果计划：地图页那样解锁第二片地图，落点顺 / 逆时针随机
+    id: 'land1',
+    cost: [{ kind: 'coin', amount: 400 }],
+  },
 ] as const satisfies readonly TechSpec[]
 
 /** 两批科技卡合起来的卡型 */
@@ -250,7 +255,7 @@ export const TECH_CARD_SLOTS = 3
 
 /**
  * 商店科技卡的栏位：当前纪元那一批里还没买的随机抽，不够栏位数就全给。
- * `rand` 可注入，测试用。
+ * AGE III 的 `land1`（第二片地图）没买就必占一栏。`rand` 可注入，测试用。
  */
 export function techCardSlots(
   age: number,
@@ -265,7 +270,11 @@ export function techCardSlots(
     cards[i] = cards[j]!
     cards[j] = picked
   }
-  return cards.slice(0, TECH_CARD_SLOTS)
+  const land = cards.find((tech) => tech.id === 'land1')
+  return [...(land === undefined ? [] : [land]), ...cards.filter((tech) => tech !== land)].slice(
+    0,
+    TECH_CARD_SLOTS,
+  )
 }
 
 /** 植树：每 5 个生长期日开一格新幼林（冬天不长，按生长期算） */
