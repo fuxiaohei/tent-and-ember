@@ -2063,6 +2063,11 @@ button.home_villager-link:focus-visible {
   border-color: #a1a1aa;
 }
 
+/* 中文标签：CJK 字面在 Baloo 2 的行盒里偏上，等距内边距看着字偏高；上多下少 2px 才视觉居中，总高不变 */
+:lang(zh) .save_slot-btn {
+  padding: 8px 14px 4px;
+}
+
 .save_slot-btn:disabled {
   border-color: #e4e4e7;
   color: #a1a1aa;
