@@ -107,10 +107,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		settled := core.NewSignal[bool](cx, false)
 
 		// buildGame 定局后建游戏子树：驱动层管快照与命令，场景只读快照（AGENTS.md 2）。
-		// 一次性构建（5.2 没有回启动页的路；5.5 的 restart 重建时资源创建要走 cx.Run——
-		// nsgo 资源生命周期坑，见 MEMORY 的 cx.Run 教训）。
+		// 启动页 ⇄ 游戏两态双向（5.5-3）：onRestart 回启动页时本子树随 Dynamic 拆，
+		// cleanup 停帧循环 + dispose；重建时全部重新构建（信号/宿主/驱动都是本 scope 的）。
 		var drv *game.GameDriver
-		buildGame := func(cx *core.Scope, round start.Round) core.Node {
+		buildGame := func(cx *core.Scope, round start.Round, gh start.GameHooks) core.Node {
 			log.Printf("tiny-town/ui: buildGame 开始 name=%q seed=%d terrain=%s", round.Name, round.Seed, round.Terrain)
 			// 场景：真主机或测试空桩（SceneFactory 覆盖）。空桩时不建渲染主机、
 			// 不挂 3D 视图——帧成本只剩世界 tick + HUD 提交。
@@ -166,6 +166,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			loadOpen := core.NewSignal[bool](cx, false)
 			loadState := core.NewSignal[home.LoadModalState](cx, home.LoadModalState{})
 			loadConfirm := core.NewSignal[string](cx, "")
+			// 重开弹窗（5.5-3）：开着游戏暂停；speedBeforeModal 记弹窗前倍率
+			restartOpen := core.NewSignal[bool](cx, false)
+			speedBeforeModal := sim.DefaultSpeed
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
 			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
@@ -208,6 +211,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				}
 			}
 
+			// 揭幕期游戏暂停（TS paused={loading()} + createEffect 同款）：边沿触发，
+			// 只在 paused 翻转时动倍率，不跟用户后来的手动倍率打架。
+			pausedLatch := gh.Paused()
 			drv = game.NewGameDriver(game.GameDriverOptions{
 				Frame:   sim.GridFrame,
 				Seed:    &seed,
@@ -220,6 +226,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				CreateScene:  createScene,
 				// 帧同步（TS homeSnapshot.handleFrame）：天/时/资源/人口/经验随世界走。
 				OnFrame: func(view *world.WorldView, _ bool) {
+					if gh.Paused() != pausedLatch {
+						pausedLatch = gh.Paused()
+						if pausedLatch {
+							drv.SetSpeed(0)
+						} else {
+							drv.SetSpeed(sim.DefaultSpeed)
+						}
+					}
 					next := cur
 					curClock = view.Clock // 快读数（时钟），不进慢表
 					cal := sim.CalendarAt(view.Seconds)
@@ -435,6 +449,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					}
 				},
 			})
+			if pausedLatch {
+				drv.SetSpeed(0)
+			}
 			if err := drv.Mount(); err != nil {
 				log.Printf("tiny-town/ui: 场景挂载失败：%v", err)
 			}
@@ -493,8 +510,11 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					loadOpen.Set(true)
 				},
 				Restart: func() {
-					log.Printf("tiny-town/ui: 重开菜单归 5.9")
-					hudHandle.Toast("开发中：重开菜单（P5.9）")
+					// TS openRestart：记倍率 → 暂停 → 开弹窗（弹窗开着游戏暂停）
+					log.Printf("tiny-town/ui: 重开弹窗开（游戏暂停）")
+					speedBeforeModal = drv.Speed()
+					drv.SetSpeed(0)
+					restartOpen.Set(true)
 				},
 				Photo: func() {
 					log.Printf("tiny-town/ui: 照片模式归 5.9")
@@ -715,6 +735,24 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							loadConfirm.Set("")
 						},
 					}),
+					// 重开弹窗独立挂（5.5-3）：确认后回启动页（子树随 Dynamic 拆）
+					home.RestartModal(restartOpen, home.RestartModalActions{
+						SaveRestart: func() {
+							// TS confirmRestart(true)：先写自动存档，失败照样走、提示归启动页
+							ok := game.WriteSave(game.SlotAuto, drv.SaveGame())
+							restartOpen.Set(false)
+							gh.OnRestart(!ok)
+						},
+						Restart: func() {
+							restartOpen.Set(false)
+							gh.OnRestart(false)
+						},
+						Close: func() {
+							// TS closeRestart：放弃 = 恢复弹窗前的倍率
+							restartOpen.Set(false)
+							drv.SetSpeed(speedBeforeModal)
+						},
+					}),
 				},
 			}
 		}
@@ -746,8 +784,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		})
 
 		// 启动直达（--auto 等）：跳过启动页直接建游戏子树，无揭幕。
+		// 重开 = 同种子重局（丢存档）；保存失败无启动页可提示，只记日志。
 		if cfg.Auto != nil {
-			round := cfg.Auto.round()
+			roundSig := core.NewSignal[start.Round](cx, cfg.Auto.round())
 			return core.View{
 				TestID: "app-root",
 				Style: core.Style{
@@ -756,7 +795,19 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					Background: core.RGB(firstFrameBackground),
 				},
 				Children: []core.Node{
-					buildGame(cx, round),
+					core.Dynamic(func(cx *core.Scope) core.Node {
+						return buildGame(cx, roundSig.Get(), start.GameHooks{
+							OnRestart: func(saveFailed bool) {
+								if saveFailed {
+									log.Printf("tiny-town/ui: 自动存档写失败（直达模式无启动页，只记日志）")
+								}
+								r := roundSig.GetUntracked()
+								log.Printf("tiny-town/ui: 重开（直达模式：同种子重局）name=%q seed=%d", r.Name, r.Seed)
+								roundSig.Set(start.Round{Seed: r.Seed, Name: r.Name, Terrain: r.Terrain})
+							},
+							Paused: func() bool { return false },
+						})
+					}),
 					debug.View(cx),
 				},
 			}

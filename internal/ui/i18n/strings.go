@@ -204,7 +204,11 @@ func (s Strings) WeatherCountdown(left, name string) string {
 
 // RestartStrings 是重开菜单文案（TS strings.restart 的 5.3 子集）。
 type RestartStrings struct {
-	Menu string // 菜单按钮的 tooltip/读屏名
+	Menu        string // 菜单按钮的 tooltip/读屏名
+	Title       string // 弹窗标题（TS restart.title）
+	SaveRestart string // 保存并重开
+	Restart     string // 直接重开
+	Cancel      string // 放弃
 }
 
 // BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；

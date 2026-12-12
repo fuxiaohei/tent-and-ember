@@ -23,9 +23,19 @@ type Round struct {
 // Hooks 是启动页与应用壳的接缝。
 type Hooks struct {
 	// Build 定局后建游戏子树（driver + 场景宿主）；在 Dynamic 里被调一次。
-	Build func(cx *core.Scope, round Round) core.Node
+	// gh 是启动页交给游戏的回接口（TS HomeViewProps 的 onRestart/paused）。
+	Build func(cx *core.Scope, round Round, gh GameHooks) core.Node
 	// Settled 场景就绪 / 建失败都算完事（root 侧盯 SceneReady/SceneFailed）。
 	Settled func() bool
+}
+
+// GameHooks 是启动页 ⇄ 游戏子树的回接口（TS HomeViewProps 的 onRestart/paused）。
+type GameHooks struct {
+	// OnRestart 回启动页（TS props.onRestart）：saveFailed = 重开时自动存档
+	// 写失败，启动页顶部弹提示。
+	OnRestart func(saveFailed bool)
+	// Paused 是揭幕期的游戏暂停（TS paused={loading()}）：loading 中世界不走。
+	Paused func() bool
 }
 
 // loading 最小时长（TS LOADING_MIN_MS：加载快也凑满 1 秒）与进度条收尾时长。
@@ -33,6 +43,42 @@ const (
 	loadingMinMS  = 1000
 	loadingFillMS = 180
 )
+
+// failedToast 是回启动页后的存档失败提示（TS .home_toast + strings.save.saveFailed；
+// 常驻不自收，下次重开才换）。全屏宽行 + 胶囊流子：绝对定位显式盒（差异账本第 5 条）。
+func failedToast(failed *core.Signal[bool]) core.Node {
+	return core.Dynamic(func(*core.Scope) core.Node {
+		if !failed.Get() {
+			return core.View{}
+		}
+		return core.View{
+			TestID: "start-save-failed",
+			Style: core.Style{
+				Position:       core.Absolute,
+				Top:            core.Pt(16),
+				Left:           core.Pt(0),
+				Right:          core.Pt(0),
+				Direction:      core.Row,
+				JustifyContent: core.JustifyCenter,
+				PointerEvents:  core.PointerEventsNone,
+			},
+			Children: []core.Node{core.View{
+				Style: core.Style{
+					Padding:      core.Symmetric(8, 16),
+					BorderWidth:  1,
+					BorderColor:  core.RGB(tokens.BorderSoft),
+					CornerRadius: tokens.RadiusPill,
+					Background:   core.RGBA(0xffffff, 0.96),
+					Shadows:      tokens.ShadowModal,
+				},
+				Children: []core.Node{core.Text{
+					ContentFunc: func() string { return i18n.T().Save.SaveFailed },
+					Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
+				}},
+			}},
+		}
+	})
+}
 
 // Page 是启动页（TS StartView）：未开局 = 左栏 + 配置区；定局后嵌游戏子树，
 // loading 揭幕盖在上面（至少 1 秒、且等场景就绪）。
@@ -46,6 +92,8 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 	loading := core.NewSignal[bool](cx, false)
 	progress := core.NewSignal[float32](cx, 0)
 	tip := core.NewSignal[string](cx, "")
+	// 重新开始回启动页时自动存档写失败的提示（TS saveFailed）
+	saveFailed := core.NewSignal[bool](cx, false)
 
 	// New Game 配置状态（TS state 信号；种子只在第一次打开配置区时掷）
 	newGame := core.NewSignal[NewGameState](cx, NewGameState{Terrain: sim.DefaultTerrain})
@@ -229,9 +277,20 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 			// 页面主体：启动页 ⇄ 游戏子树（定局后换出，TS <Show when={game()}> 同款）
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				if round := game.Get(); round != nil {
-					return hooks.Build(cx, *round)
+					return hooks.Build(cx, *round, GameHooks{
+						OnRestart: func(failed bool) {
+							// TS StartView onRestart：回启动页 + 记下保存失败提示
+							saveFailed.Set(failed)
+							game.Set(nil) // 游戏子树随 Dynamic 拆（cleanup 停帧循环 + dispose）
+						},
+						Paused: func() bool { return loading.Get() },
+					})
 				}
-				return startUI()
+				// TS <Show when={game() === null}>：回启动页后可带保存失败提示
+				return core.View{
+					Style:    core.Style{FlexGrow: 1, Position: core.Relative},
+					Children: []core.Node{startUI(), failedToast(saveFailed)},
+				}
 			}),
 			// —— loading 揭幕（.start_loading：盖住底下已在建场景的游戏）——
 			core.Dynamic(func(cx *core.Scope) core.Node {

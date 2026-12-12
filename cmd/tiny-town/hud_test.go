@@ -102,13 +102,36 @@ func TestHudFlow(t *testing.T) {
 	app.Press("id:hud-load")
 	app.WaitFor("id:home-load-modal", 3*time.Second)
 	// backdrop 点外面收：PressAt 按到角落——中心被卡片盖着（target 真点击命中卡片）
-	app.PressAt("id:home-load-backdrop", core.Point{X: 20, Y: 20})
+	app.PressAt("id:home-load-modal-backdrop", core.Point{X: 20, Y: 20})
 	app.WaitForGone("id:home-load-modal", 3*time.Second)
 
 	// —— 视角模式切换 + 全景目检 ——
 	app.Press("id:hud-mode-rotate")
 	app.Settle()
 	shotPage(t, app, "hud-overview.png")
+
+	// —— 重开弹窗（5.5-3）：开（游戏暂停）→ 保存并重开 → 回启动页 → 再开一局 ——
+	app.Press("id:hud-menu")
+	app.WaitFor("id:home-restart-modal", 3*time.Second)
+	shotPage(t, app, "hud-restartmodal.png")
+	pausedAt := app.Find("id:hud-clock").Text
+	advanceReal(app, time.Second)
+	if still := app.Find("id:hud-clock").Text; still != pausedAt {
+		t.Fatalf("重开弹窗开着时钟还在走：%s → %s", pausedAt, still)
+	}
+	app.Press("id:home-restart-save") // 保存并重开：回启动页
+	app.WaitForGone("id:home-restart-modal", 3*time.Second)
+	app.WaitFor("id:start-new-card", 3*time.Second)
+	// 再开一局：启动页 ⇄ 游戏两态双向的重建证明
+	app.Press("id:start-new-card")
+	app.Clear("id:start-name-input")
+	app.Type("id:start-name-input", "Second Run")
+	app.Press("id:start-go")
+	app.WaitFor("id:start-loading", 3*time.Second)
+	advanceReal(app, 1650*time.Millisecond)
+	app.WaitForGone("id:start-loading", 3*time.Second)
+	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-load", 3*time.Second)
 
 	for _, s := range app.Texts() {
 		t.Logf("文本：%q", s)

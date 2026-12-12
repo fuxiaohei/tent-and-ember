@@ -131,7 +131,7 @@ var zhCN = Strings{
 		HoursFmt:     "%d 小时",
 		MinutesFmt:   "%d 分钟",
 	},
-	Restart: RestartStrings{Menu: "菜单"},
+	Restart: RestartStrings{Menu: "菜单", Title: "重新开始？", SaveRestart: "保存并重开", Restart: "直接重开", Cancel: "放弃"},
 	Build: BuildStrings{
 		Label:          "建造",
 		Start:          "选一块空地开局",
@@ -512,7 +512,7 @@ var en = Strings{
 		HoursFmt:     "%d h",
 		MinutesFmt:   "%d min",
 	},
-	Restart: RestartStrings{Menu: "Menu"},
+	Restart: RestartStrings{Menu: "Menu", Title: "Restart?", SaveRestart: "Save & restart", Restart: "Restart", Cancel: "Cancel"},
 	Build: BuildStrings{
 		Label:          "Build",
 		Start:          "Pick a spot to start your town",

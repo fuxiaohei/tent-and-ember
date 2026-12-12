@@ -72,7 +72,7 @@ func TestStartPageFlow(t *testing.T) {
 				Background: core.RGB(0xeaeaea),
 			},
 			Children: []core.Node{start.Page(cx, start.Hooks{
-				Build: func(cx *core.Scope, round start.Round) core.Node {
+				Build: func(cx *core.Scope, round start.Round, _ start.GameHooks) core.Node {
 					return core.View{
 						TestID:   "game-placeholder",
 						Style:    core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
