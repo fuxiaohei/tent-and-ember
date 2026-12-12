@@ -168,6 +168,12 @@ func (h *Hud) Toast(text string) {
 	})
 }
 
+// ClearToasts 清顶部提示（TS toastQueue.length = 0）：换局时旧世界的弹幕
+// 不带到新世界。未收的定时器自带文案比对，落空无害。
+func (h *Hud) ClearToasts() {
+	h.toast.Set("")
+}
+
 // SetDock 开 / 收底部坞（"build"/"town"/"trade"/"chronicle"/""；TS HomeView
 // 的 setOpenDock）。开一个自动顶掉另一个——openDock 是单值信号，互斥天成。
 // 离开贸易坞时清空整单选择（TS createEffect 同款）。

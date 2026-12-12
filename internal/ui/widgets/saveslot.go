@@ -89,8 +89,10 @@ func SaveSlotRow(slot string, save *sim.GameSave, children ...core.Node) core.No
 
 // SaveSlotBtn 是槽行动作（.save_slot-btn；primary 是 .home_modal-btn-go 绿主钮，
 // TS 弹窗的「确认 / 保存并重新开始」）。icon 是线性图标名（可空）；disabled = 空槽。
-func SaveSlotBtn(label func() string, icon string, enabled, primary bool, onPress func()) core.Node {
+// id 是测试锚点（可空）。
+func SaveSlotBtn(id string, label func() string, icon string, enabled, primary bool, onPress func()) core.Node {
 	return core.View{
+		TestID: id,
 		StyleFunc: func() core.Style {
 			s := core.Style{
 				Direction:    core.Row,

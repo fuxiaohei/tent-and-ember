@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"tiny-town-go/assets/fonts"
+	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/ui"
 )
 
@@ -38,7 +39,9 @@ func TestHudFlow(t *testing.T) {
 		t.Fatalf("注册字体：%v", err)
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return ui.Root(ui.Config{Title: "Tiny Town HUD", Version: "test"})(cx)
+		// SceneFactory 空桩：行为测试不要 3D 像素——headless 软件光栅化一帧秒级，
+		// 真场景会把测试拖爆（见 docs/p5.5-TestHudFlow出生红排查记录.md）。
+		return ui.Root(ui.Config{Title: "Tiny Town HUD", Version: "test", SceneFactory: game.NullSceneFactory})(cx)
 	}, nsgotest.Size(1280, 800))
 
 	// —— 进游戏（名字必填）——
@@ -84,6 +87,23 @@ func TestHudFlow(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(os.Getenv("TINY_TOWN_SAVE_DIR"), "save-manual.json")); err != nil {
 		t.Fatalf("手动存档没落盘：%v", err)
 	}
+
+	// —— 载入弹窗（5.5-2）：开 → 载入进确认行 → 确认换局；再开 → backdrop 收 ——
+	app.Press("id:hud-load")
+	app.WaitFor("id:home-load-modal", 3*time.Second)
+	shotPage(t, app, "hud-loadmodal.png")
+	app.Press("id:home-load-manual-load")
+	app.WaitFor("id:home-load-manual-confirm", 3*time.Second)
+	app.Press("id:home-load-manual-confirm")
+	app.WaitForGone("id:home-load-modal", 3*time.Second)
+	if name := app.Find("id:hud-clock").Text; name == "" {
+		t.Fatalf("换局后时间栏没跟上")
+	}
+	app.Press("id:hud-load")
+	app.WaitFor("id:home-load-modal", 3*time.Second)
+	// backdrop 点外面收：PressAt 按到角落——中心被卡片盖着（target 真点击命中卡片）
+	app.PressAt("id:home-load-backdrop", core.Point{X: 20, Y: 20})
+	app.WaitForGone("id:home-load-modal", 3*time.Second)
 
 	// —— 视角模式切换 + 全景目检 ——
 	app.Press("id:hud-mode-rotate")

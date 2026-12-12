@@ -34,6 +34,9 @@ type Config struct {
 	// Auto 是启动直达（跳过启动页）：--auto/--seed/--terrain/--name/--load
 	// 或同名 TINY_TOWN_* 环境变量；nil = 走启动页。
 	Auto *AutoStart
+	// SceneFactory 是场景工厂覆盖（测试给 game.NullSceneFactory 换空桩）：
+	// 行为测试不需要 3D 像素，headless 软件光栅化会把测试拖爆；nil = 真场景。
+	SceneFactory game.CreateSceneFunc
 }
 
 // AutoStart 是启动直达的开局参数（开发捷径 + 快速开局）：
@@ -109,8 +112,19 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		var drv *game.GameDriver
 		buildGame := func(cx *core.Scope, round start.Round) core.Node {
 			log.Printf("tiny-town/ui: buildGame 开始 name=%q seed=%d terrain=%s", round.Name, round.Seed, round.Terrain)
-			host := render.NewHost()
-			log.Printf("tiny-town/ui: buildGame host 就绪")
+			// 场景：真主机或测试空桩（SceneFactory 覆盖）。空桩时不建渲染主机、
+			// 不挂 3D 视图——帧成本只剩世界 tick + HUD 提交。
+			var host *render.Host
+			createScene := cfg.SceneFactory
+			if createScene == nil {
+				host = render.NewHost()
+				createScene = host.CreateScene
+				log.Printf("tiny-town/ui: buildGame host 就绪")
+			}
+			sceneNode := core.Node(core.View{})
+			if host != nil {
+				sceneNode = host.Node(cx)
+			}
 			seed := round.Seed
 			var save *sim.GameSave
 			if round.Save != nil {
@@ -148,6 +162,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			curZoom := 1.0
 			var curStats *game.SceneStats
 			var lastHud home.HudData
+			// 载入弹窗（5.5-2）：打开时读好槽内容，确认流在弹窗里，壳只给命令
+			loadOpen := core.NewSignal[bool](cx, false)
+			loadState := core.NewSignal[home.LoadModalState](cx, home.LoadModalState{})
+			loadConfirm := core.NewSignal[string](cx, "")
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
 			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
@@ -199,7 +217,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				// 开局 08:00（TS HomeView 传 START_GAME_SECONDS；读档走存档里的秒数）。
 				// 缺省 0 是给对拍 harness 的合同，游戏壳必须显式传——漏了就从半夜开局。
 				StartSeconds: sim.StartGameSeconds,
-				CreateScene:  host.CreateScene,
+				CreateScene:  createScene,
 				// 帧同步（TS homeSnapshot.handleFrame）：天/时/资源/人口/经验随世界走。
 				OnFrame: func(view *world.WorldView, _ bool) {
 					next := cur
@@ -461,8 +479,18 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					})
 				},
 				Load: func() {
-					log.Printf("tiny-town/ui: 游戏内存档面板归 5.5 弹窗控件")
-					hudHandle.Toast("开发中：载入弹窗（P5.5）")
+					// TS onLoad={() => setLoadOpen(true)}：槽内容打开时读好传弹窗
+					log.Printf("tiny-town/ui: 载入弹窗开")
+					st := home.LoadModalState{}
+					if save, ok := game.ReadSave(game.SlotManual); ok {
+						st.Manual = &save
+					}
+					if save, ok := game.ReadSave(game.SlotAuto); ok {
+						st.Auto = &save
+					}
+					loadState.Set(st)
+					loadConfirm.Set("")
+					loadOpen.Set(true)
 				},
 				Restart: func() {
 					log.Printf("tiny-town/ui: 重开菜单归 5.9")
@@ -643,7 +671,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			return core.View{
 				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
 				Children: []core.Node{
-					host.Node(cx),
+					sceneNode,
 					core.Dynamic(func(*core.Scope) core.Node {
 						_ = i18n.T() // 订阅语言：切语种整树重建（fn 的读才被跟踪）
 						return hudHandle.View(cx, *hudSig.Get(), vols, hudActions)
@@ -652,6 +680,41 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					hudHandle.Dock(hudActions),
 					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
 					home.TileCard(tileCardSig, cropOpenSig, storageOpenSig, tileActions),
+					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
+					home.LoadModal(loadOpen, loadState, loadConfirm, home.LoadModalActions{
+						Load: func(slot string) {
+							save, ok := game.ReadSave(game.SaveSlot(slot))
+							if !ok {
+								log.Printf("tiny-town/ui: 载入失败：槽 %s 是空的", slot)
+								loadOpen.Set(false)
+								return
+							}
+							// TS handleLoad：清旧世界弹幕 → 换局（不拆场景）→ 换地图名。
+							// TS 另有 audio.setSeed（P6 音频）与 reportImage 清空（5.9）。
+							hudHandle.ClearToasts()
+							drv.LoadGame(save)
+							cur.Name = save.Name
+							commit()
+							loadOpen.Set(false)
+							log.Printf("tiny-town/ui: 换局完成 name=%q seconds=%.0f", save.Name, save.Seconds)
+						},
+						Export: func(slot string) {
+							save, ok := game.ReadSave(game.SaveSlot(slot))
+							if !ok {
+								return
+							}
+							cx.SaveFile(core.SaveOptions{
+								Name: "tiny-town-" + slot + ".json",
+								MIME: "application/json",
+								Data: []byte(sim.SerializeSave(save)),
+							}, func(bool, string, error) {})
+						},
+						Close: func() {
+							// TS unmount 即丢确认态；我们信号长命，收起时清
+							loadOpen.Set(false)
+							loadConfirm.Set("")
+						},
+					}),
 				},
 			}
 		}

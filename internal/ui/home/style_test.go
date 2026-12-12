@@ -146,3 +146,19 @@ func TestBubbleStyleConstants(t *testing.T) {
 		t.Errorf("气泡停留时长不对：%v", bubbleKeep)
 	}
 }
+
+// TestLoadModalStyles 钉载入弹窗常量（app.css .home_modal 一族 + .save_slot-title）。
+func TestLoadModalStyles(t *testing.T) {
+	// .home_modal z-index --z-modal 100；.home_modal-card 420 / padding 24 / gap 14 / r16
+	if modalZ != 100 || modalCardW != 420 || modalPad != 24 || modalGap != 14 || modalCardRadius != 16 {
+		t.Errorf("弹窗壳不对：z=%v w=%v pad=%v gap=%v r=%v", modalZ, modalCardW, modalPad, modalGap, modalCardRadius)
+	}
+	// .home_modal-confirm gap 8
+	if modalHintGap != 8 {
+		t.Errorf("确认行间距不对：%v", modalHintGap)
+	}
+	// .save_slot-title：20px/700（tokens.SizeHead 20 / WeightBold）
+	if tokens.SizeHead != 20 {
+		t.Errorf("弹窗标题字号不对：%v", tokens.SizeHead)
+	}
+}

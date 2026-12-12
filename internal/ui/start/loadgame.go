@@ -33,7 +33,7 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 		}
 		// 行尾动作（TS .save_slot-actions）：导出 + 载入（空槽禁用）
 		return widgets.SaveSlotRow(string(slot), savePtr,
-			widgets.SaveSlotBtn(func() string { return i18n.T().Save.Export }, "", ok, false, func() {
+			widgets.SaveSlotBtn("", func() string { return i18n.T().Save.Export }, "", ok, false, func() {
 				s := saves[slot]
 				cx.SaveFile(core.SaveOptions{
 					Name: "tiny-town-" + string(slot) + ".json",
@@ -41,7 +41,7 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 					Data: []byte(sim.SerializeSave(s)),
 				}, func(bool, string, error) {})
 			}),
-			widgets.SaveSlotBtn(func() string { return i18n.T().Save.LoadAction }, "", ok, false, func() {
+			widgets.SaveSlotBtn("", func() string { return i18n.T().Save.LoadAction }, "", ok, false, func() {
 				begin(Round{Seed: save.Seed, Name: save.Name, Terrain: terrainOf(save), Save: &save})
 			}),
 		)
