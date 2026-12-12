@@ -677,6 +677,12 @@ export const PLANTATION_CART_LOAD = 20
 /** 发车门槛的抖动：门槛在「一车..一车+2」里随机挑，一车仍装一车 */
 export const CART_DEPART_JITTER = 2
 
+/** 踩近道至少要省下几段：省得少就不加，免得路网长成蜘蛛网 */
+export const ROAD_SHORTCUT_MIN_SAVED = 3
+
+/** 路网走线要比直走绕出一半以上（≥ 直走 × 这个倍数）才踩近道 */
+export const ROAD_SHORTCUT_RATIO = 1.5
+
 /** 这座产地一车装多少点：种植园比采集建筑产得快，车也装得多 */
 export function cartLoadOf(building: PlaceableBuilding): number {
   return building === 'plantation' ? PLANTATION_CART_LOAD : CART_LOAD

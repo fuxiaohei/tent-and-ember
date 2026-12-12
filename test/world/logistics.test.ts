@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   BUILD_SPECS,
+  ROAD_SHORTCUT_MIN_SAVED,
+  ROAD_SHORTCUT_RATIO,
   DAY_GAME_SECONDS,
   GAME_SECONDS_PER_REAL_SECOND,
   CART_LOAD,
@@ -17,7 +19,9 @@ import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 
-import { isWalkable } from '@src/game/core/hex/reach'
+import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
+import { cartTravelSeconds } from '@src/game/core/hex/delivery'
+import { linkKey } from '@src/game/core/hex/roads'
 import { EMPTY_RESOURCES, storageTotal } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'
 
@@ -459,5 +463,69 @@ describe('运输与仓储', () => {
     world.input.realSeconds = (24 * 3600) / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
     expect(world.view().sites[3]?.stage).toBe('foundation')
+  })
+
+  it('发车时踩近道：路网绕远就顺带拉直，这一趟按拉直后的路算时长', () => {
+    const world = createGameWorld({
+      frame: GRID_FRAME,
+      seed: 77,
+      startSeconds: START_GAME_SECONDS,
+    })
+    const camp = placeCamp(world)
+    const spot = freeSpot(world.view(), 'lumber-camp')!
+
+    world.input.place = { building: 'lumber-camp', coord: spot }
+    world.tick()
+    const jumpTo = (target: number): void => advanceTo(world, target)
+    const lumberOf = () => world.view().sites.find((site) => site.building === 'lumber-camp')!
+    jumpTo(lumberOf().startedAt! + totalGameSecondsOf('lumber-camp'))
+
+    // 停在白天 10:30：发车窗口开着
+    const dayStart = Math.floor(world.view().seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+    let at = dayStart + 10 * 3600 + 1800
+    if (at <= world.view().seconds) at += DAY_GAME_SECONDS
+    jumpTo(at)
+
+    const tiles = world.view().tiles
+    const direct = shortestWalk(spot, [camp], tiles)
+    // 挑一格走得到、又绕得最远的路点：铺出来的路网一定比直走绕出一半以上
+    const waypoint = world
+      .view()
+      .grid.cells.filter((cell) => isWalkable(tiles.get(cell)) && shortestWalk(spot, [cell], tiles).length > 1)
+      .sort(
+        (a, b) =>
+          hexDistance(b, spot) +
+          hexDistance(b, camp) -
+          (hexDistance(a, spot) + hexDistance(a, camp)),
+      )[0]!
+    const detour = [
+      ...shortestWalk(spot, [waypoint], tiles),
+      ...shortestWalk(waypoint, [camp], tiles).slice(1),
+    ]
+    const detourEdges = detour.length - 1
+    // 前提：这条绕行够得上踩近道的门槛（绕出一半以上、省 3 段）
+    expect(detourEdges).toBeGreaterThanOrEqual((direct.length - 1) * ROAD_SHORTCUT_RATIO)
+    expect(detourEdges - (direct.length - 1)).toBeGreaterThanOrEqual(ROAD_SHORTCUT_MIN_SAVED)
+
+    const base = world.save()
+    const saved: GameSave = {
+      ...base,
+      roads: detour.slice(1).map((cell, index) => ({ from: detour[index]!, to: cell })),
+      harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
+      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
+    }
+    const next = createGameWorld({ frame: GRID_FRAME, save: saved })
+    next.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+    next.tick()
+
+    // 拉直的那一段进了路网
+    expect(new Set(next.view().roads.map(linkKey))).toContain(
+      linkKey({ from: direct[0]!, to: direct[1]! }),
+    )
+    // 这一趟按拉直后的路算：比绕行短，且不长于直走
+    const trip = next.save().carts.find((entry) => sameCoord(entry.camp, spot))!
+    const edges = Math.round((trip.arriveAt - trip.departAt) / cartTravelSeconds(1))
+    expect(edges).toBeLessThan(detourEdges)
+    expect(edges).toBeLessThanOrEqual(direct.length - 1)
   })
 })

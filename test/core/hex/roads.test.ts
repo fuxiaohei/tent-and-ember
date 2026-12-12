@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { shortestWalk } from '@src/game/core/hex/reach'
 import {
   linkKey,
   roadPath,
   roadTilesOf,
   roadTo,
+  shortcutOf,
   withLinks,
   type RoadLink,
 } from '@src/game/core/hex/roads'
@@ -160,6 +162,71 @@ describe('路上走人', () => {
     expect(roadPath({ col: 0, row: 0 }, { col: 7, row: 6 }, [...splitRoads, ...far])).toEqual([])
     expect(roadPath({ col: 0, row: 0 }, { col: 1, row: 1 }, splitRoads)).toEqual([])
     expect(roadPath({ col: 0, row: 0 }, { col: 1, row: 0 }, [])).toEqual([])
+  })
+})
+
+describe('近道', () => {
+  /** 空地上两点之间的直走线：用它绕出来的路一定每段相邻 */
+  const walk = (from: TileCoord, to: TileCoord, tiles: TileMap): readonly TileCoord[] =>
+    shortestWalk(from, [to], tiles)
+  /** 绕一个路点走：路网比直走多绕一段 */
+  const via = (from: TileCoord, waypoint: TileCoord, to: TileCoord, tiles: TileMap) => [
+    ...walk(from, waypoint, tiles),
+    ...walk(waypoint, to, tiles).slice(1),
+  ]
+
+  it('路网绕出一半以上就交回直走线；并进路网后走得更短', () => {
+    const tiles = lakeMap([])
+    const from = { col: 0, row: 0 }
+    const to = { col: 8, row: 0 }
+    const detour = chain(via(from, { col: 4, row: 8 }, to, tiles))
+    const before = roadPath(from, to, detour)!
+    const direct = walk(from, to, tiles)
+    expect(before.length).toBeGreaterThan(direct.length)
+
+    const shortcut = shortcutOf(from, to, detour, tiles)
+    expect(shortcut).toEqual(direct)
+    const merged = withLinks(detour, shortcut)
+    expect(roadPath(from, to, merged)!.length).toBeLessThanOrEqual(direct.length)
+  })
+
+  it('路网已经够直就不补；只省一两段也不补', () => {
+    const tiles = lakeMap([])
+    const from = { col: 0, row: 0 }
+    const to = { col: 8, row: 0 }
+    // 路网就是直走本身
+    expect(shortcutOf(from, to, chain(walk(from, to, tiles)), tiles)).toEqual([])
+
+    // 只绕一格：省下的段数够不上门槛
+    const nearly = chain(via(from, { col: 0, row: 1 }, to, tiles))
+    expect(shortcutOf(from, to, nearly, tiles)).toEqual([])
+  })
+
+  it('直走不通、路网不连通、同格或相邻：都交回空', () => {
+    const from = { col: 0, row: 0 }
+    const to = { col: 8, row: 0 }
+    const around = (): TileCoord[] => [
+      { col: 0, row: 0 },
+      { col: 0, row: 1 },
+      { col: 0, row: -1 },
+      ...neighbors(0, 0),
+    ]
+    // 起点被水围死：直走线不存在
+    const trapped = lakeMap(around())
+    expect(shortcutOf(from, to, chain(via(from, { col: 4, row: 8 }, to, trapped)), trapped)).toEqual(
+      [],
+    )
+
+    // 路网里没有这两格：没有可比的绕行
+    const broken = lakeMap([])
+    expect(shortcutOf(from, to, chain([{ col: 20, row: 20 }, { col: 21, row: 20 }]), broken)).toEqual(
+      [],
+    )
+
+    // 同格 / 相邻：不用踩
+    const roads = chain(via(from, { col: 4, row: 8 }, to, broken))
+    expect(shortcutOf(from, from, roads, broken)).toEqual([])
+    expect(shortcutOf(from, { col: 1, row: 0 }, roads, broken)).toEqual([])
   })
 })
 

@@ -18,7 +18,7 @@ import {
 } from '@src/game/core/hex/delivery'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { GATHER_SPECS } from '@src/game/core/hex/harvest'
-import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { routeBetween, routeEdges, shortcutOf, withLinks } from '@src/game/core/hex/roads'
 import {
   addStock,
   EMPTY_RESOURCES,
@@ -94,7 +94,7 @@ export const deliverResources = System(
       smokehouses: writeResource(Smokehouses),
       carts: writeResource(Carts),
       storage: writeResource(Storage),
-      roads: readResource(Roads),
+      roads: writeResource(Roads),
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
@@ -214,8 +214,10 @@ export const deliverResources = System(
 
     const mapSeed = resources.grid.get().seed
     const hours = clockAt(now).hours
+    // 发车时踩的近道沿着这一趟累积：后面的车按已变短的路网比价
+    const roadsBefore = resources.roads.get()
+    let roads = roadsBefore
     if (options.length > 0) {
-      const roads = resources.roads.get()
       const tiles = resources.tiles.get()
       // 发车候选：两族混在一起按随机序先到先得；空位把在途车的货预留掉，
       // 发车那一刻就扣、到货只是转成实账，多座场不会盯上同一格空位
@@ -299,6 +301,9 @@ export const deliverResources = System(
           },
         )
         if (dest === null) continue
+        // 这一次跑的路明显绕就顺带踩一段近道：本趟行程也跟着变短
+        const shortcut = shortcutOf(candidate.from, dest.coord, roads, tiles)
+        if (shortcut.length > 1) roads = withLinks(roads, shortcut)
         const route = routeBetween(candidate.from, dest.coord, roads, tiles, false)
         const edges = routeEdges(route, candidate.from, dest.coord)
         nextCarts = [
@@ -354,6 +359,7 @@ export const deliverResources = System(
     }
 
     if (cartsChanged) resources.carts.set(nextCarts)
+    if (roads !== roadsBefore) resources.roads.set(roads)
     if (delivered > 0) {
       const chronicle = resources.chronicle.get()
       resources.chronicle.set({ ...chronicle, deliveries: chronicle.deliveries + delivered })

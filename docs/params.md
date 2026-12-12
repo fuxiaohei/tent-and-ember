@@ -144,6 +144,8 @@
 | `CART_LOAD` | `10` |
 | `PLANTATION_CART_LOAD` | `20` |
 | `CART_DEPART_JITTER` | `2` |
+| `ROAD_SHORTCUT_MIN_SAVED` | `3` |
+| `ROAD_SHORTCUT_RATIO` | `1.5` |
 
 ## `core/gameTime`
 

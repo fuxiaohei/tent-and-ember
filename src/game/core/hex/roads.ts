@@ -5,12 +5,19 @@
  * 或最近的建筑，哪个近接哪个 —— 一样近时先接建筑；不绕开建筑，从它旁边过去就行。
  * 之后只把新铺这条链上的路段记下来，路网旁边挨着的格子不会因此凭空多出一段路。
  *
+ * 铺路和发车时比一下「路网走线」与「直走」：绕得太远就顺带踩一段直走进图（`shortcutOf`），
+ * 只加边、不删旧路。
+ *
  * 路线沿最短空地铺：绕开水面、树林、石滩，走法与可达性检查同一套（`isWalkable`）。
  *
  * 只产出数据，不依赖 three / DOM。
  */
 import { hexDistance, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk, tracePath } from '@src/game/core/hex/reach'
+import {
+  ROAD_SHORTCUT_MIN_SAVED,
+  ROAD_SHORTCUT_RATIO,
+} from '@src/game/core/balance'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
 /** 一段土路：相邻两格之间 */
@@ -72,6 +79,29 @@ function nearestPath(
 ): readonly TileCoord[] {
   const path = shortestWalk(origin, targets, tiles)
   return path.length <= 1 ? [] : path
+}
+
+/**
+ * 从 `from` 到 `to`：路网走线比直走明显绕时，交回那条直走线；否则交回空。
+ *
+ * 阈值挡住小幅抖动：要同时省下 `ROAD_SHORTCUT_MIN_SAVED` 段、并且绕出一半以上
+ * （路网 ≥ 直走 × `ROAD_SHORTCUT_RATIO`）。直走不通、路网不连通、起终点同格或相邻都交回空。
+ * 交回的是要新踩的走线，并入用 `withLinks`（只加边，旧路不删）。
+ */
+export function shortcutOf(
+  from: TileCoord,
+  to: TileCoord,
+  roads: readonly RoadLink[],
+  tiles: TileMap,
+): readonly TileCoord[] {
+  if (sameCoord(from, to) || hexDistance(from, to) <= 1) return []
+  const routed = roadPath(from, to, roads)
+  if (routed.length <= 1) return []
+  const walk = shortestWalk(from, [to], tiles)
+  if (walk.length <= 1) return []
+  const saved = routed.length - walk.length
+  if (saved < ROAD_SHORTCUT_MIN_SAVED) return []
+  return routed.length >= walk.length * ROAD_SHORTCUT_RATIO ? walk : []
 }
 
 /**

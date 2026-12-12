@@ -9,7 +9,7 @@ import { buildCostOf, jobSlotsOf, placeBlock } from '@src/game/core/construction
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 
-import { roadTo, withLinks } from '@src/game/core/hex/roads'
+import { roadTo, shortcutOf, withLinks } from '@src/game/core/hex/roads'
 import { addStock, spendResources } from '@src/game/core/resources'
 
 import {
@@ -131,7 +131,12 @@ export const placeBuilding = System(
     const tiles = resources.tiles.get()
     const access = accessTileOf(request.coord, request.building, tiles)
     const network = { roads, sites: sites.map((site) => site.coord) }
-    const laid = withLinks(roads, roadTo(access, network, tiles))
+    let laid = withLinks(roads, roadTo(access, network, tiles))
+    // 顺带踩近道：跟每座已有建筑比一条，绕得太远的拉一段直走进图
+    for (const site of sites) {
+      const path = shortcutOf(access, accessTileOf(site.coord, site.building, tiles), laid, tiles)
+      if (path.length > 1) laid = withLinks(laid, path)
+    }
     // 市场这一趟再从商队出现点铺一条直通市场的路：商队进岛跑的就是这条道
     const post = resources.caravanPost.get()
     resources.roads.set(
