@@ -155,6 +155,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 名单 / 客人 / 冻结逐帧从快照派生，整份 DeepEqual 对拍去抖。
 			tileCardSig := core.NewSignal[*home.TileCardData](cx, nil)
 			cropOpenSig := core.NewSignal[bool](cx, false)
+			storageOpenSig := core.NewSignal[bool](cx, false) // 仓储明细开合（TS <details> 默认收）
 			var selectedTile *game.TileSelection
 			var focusPerson *world.SelectedVillagerView
 			var lastCard *home.TileCardData
@@ -588,7 +589,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
 					hudHandle.Dock(hudActions),
 					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
-					home.TileCard(tileCardSig, cropOpenSig, tileActions),
+					home.TileCard(tileCardSig, cropOpenSig, storageOpenSig, tileActions),
 				},
 			}
 		}

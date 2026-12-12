@@ -10,8 +10,8 @@ package home
 // （选中格读数，真变了才 Set）+ 语言 + 作物下拉开合——不挂 HUD 慢树，资源每帧
 // 微变不牵卡片重建。名字可点选人 / 建筑名可点选格，操作只发回调，命令进 driver。
 //
-// 有意偏差：①仓储的 <details> 折叠先恒展开（NSGo 无折叠原语，收起态归 5.7
-// 打磨）；②「采集中」呼吸动画是 CSS keyframes，归 5.7 与锤子抡动同批。
+// 有意偏差：①仓储折叠的箭头过渡（0.15s ease）是 CSS transition，归 5.7
+// 与锤子抡动同批；②「采集中」呼吸动画是 CSS keyframes，同批。
 //
 // 接线口径：data 由壳（root.go）逐帧从世界快照派生——residents/workers 按住户/
 // 工作地过滤村民名册，guests 是 phase=waiting 的门外客人，focus 是选中人名片。
@@ -65,8 +65,9 @@ type TileCardActions struct {
 	SettleGuests func(decision string)     // 都收下（accept）/ 都请回（reject）
 }
 
-// TileCard 建右下角地块卡。data 是选中格读数信号、cropOpen 是作物下拉开合。
-func TileCard(data *core.Signal[*TileCardData], cropOpen *core.Signal[bool], a TileCardActions) core.Node {
+// TileCard 建右下角地块卡。data 是选中格读数信号、cropOpen 是作物下拉开合、
+// storageOpen 是仓储明细开合（TS <details> 默认收起）。
+func TileCard(data *core.Signal[*TileCardData], cropOpen, storageOpen *core.Signal[bool], a TileCardActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		d := data.Get()
 		if d == nil {
@@ -107,7 +108,7 @@ func TileCard(data *core.Signal[*TileCardData], cropOpen *core.Signal[bool], a T
 			children = append(children, tileInventoryRows(t, sel, cropOpen, a)...)
 		}
 		if sel.Storage != nil {
-			children = append(children, tileStorageRows(t, sel.Storage)...)
+			children = append(children, tileStorageRows(t, sel.Storage, storageOpen)...)
 		}
 		if (sel.Pause != nil && sel.Pause.Paused) || exhaustedText(t, sel.Inventory) != "" || sel.Gathering != "" ||
 			(sel.Field != nil && sel.Field.Harvesting) {
@@ -239,8 +240,9 @@ func tileInventoryRows(t i18n.Strings, sel game.TileSelection, cropOpen *core.Si
 	return rows
 }
 
-// tileStorageRows 是营地 / 仓库的仓储：合计一行 + 明细网格（恒展开，见文件头偏差①）。
-func tileStorageRows(t i18n.Strings, storage *game.StorageView) []core.Node {
+// tileStorageRows 是营地 / 仓库的仓储：合计一行（点它开合明细）+ 明细网格
+// （TS <details>：默认收起，箭头 ▸ 开时转 90°）。
+func tileStorageRows(t i18n.Strings, storage *game.StorageView, open *core.Signal[bool]) []core.Node {
 	text := fmt.Sprintf(t.Tile.StorageFmt,
 		sim.FormatResource(storage.Total), sim.FormatResource(storage.Capacity))
 	var value core.Node = core.Text{Content: text, Style: tileValueText()}
@@ -250,29 +252,82 @@ func tileStorageRows(t i18n.Strings, storage *game.StorageView) []core.Node {
 			Children: []core.Node{icons.Icon("Alert", 14), value},
 		}
 	}
-	stock := []core.Node{}
+	summary := core.View{
+		TestID: "hud-tile-storage-toggle",
+		Style: core.Style{
+			Direction:      core.Row,
+			JustifyContent: core.JustifySpaceBetween,
+			AlignItems:     core.AlignBaseline,
+			Gap:            16,
+			Margin:         core.Edges{Top: tileRowGap},
+			Padding:        core.Edges{Top: tileRowGap},
+			Borders:        core.Edges{Top: 1},
+			BorderColor:    core.RGB(tokens.BorderSoft),
+			PointerEvents:  core.PointerEventsOn,
+		},
+		OnPress: func(core.PressEvent) {
+			open.Set(!open.Get())
+		},
+		Children: []core.Node{
+			core.View{
+				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6},
+				Children: []core.Node{core.Text{Content: t.Tile.Storage, Style: tileKeyText()}, tileStorageCaret(open)},
+			},
+			value,
+		},
+	}
+	if !open.Get() {
+		return []core.Node{summary}
+	}
+	// 明细两列（TS .home_tile-stock grid 2 列：行距 5 / 列距 14）
+	rows := []core.Node{}
+	row := []core.Node{}
 	for _, kind := range storage.Kinds {
-		stock = append(stock, core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 7},
+		row = append(row, core.View{
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 7, FlexGrow: 1, FlexBasis: core.Pt(0)},
 			Children: []core.Node{
 				core.SVGView{SVG: icons.ResourceSVG(kind), Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}},
 				core.Text{Content: sim.FormatResource(storage.Stock.At(kind)), Style: tileValueText()},
 			},
 		})
+		if len(row) == 2 {
+			rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 14}, Children: row})
+			row = nil
+		}
 	}
-	return []core.Node{
-		tileRow(t.Tile.Storage, value),
-		core.View{
-			Style: core.Style{
-				Direction:  core.Row,
-				Wrap:       core.Wrap,
-				Gap:        tileStockGap,
-				Margin:     core.Edges{Top: tileStockMarginTop},
-				AlignItems: core.AlignCenter,
-			},
-			Children: stock,
+	if len(row) > 0 {
+		// 落单一项也只占半列（TS grid 恒两列）
+		row = append(row, core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0)}})
+		rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 14}, Children: row})
+	}
+	return []core.Node{summary, core.View{
+		Style:    core.Style{Direction: core.Column, Gap: 5, Margin: core.Edges{Top: 7}},
+		Children: rows,
+	}}
+}
+
+// tileStorageCaret 是仓储的展开箭头（TS summary .home_tile-key::after '▸'，
+// 开时 rotate(90deg)）。
+func tileStorageCaret(open *core.Signal[bool]) core.Node {
+	return core.Text{
+		Content: "▸",
+		StyleFunc: func() core.Style {
+			s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xb4b4bb))
+			if open.Get() {
+				s.Transforms = mustTileTransform("rotate(90deg)")
+			}
+			return s
 		},
 	}
+}
+
+// mustTileTransform 解析 CSS transform（下拉箭头同款）。
+func mustTileTransform(css string) []core.TransformStep {
+	out, err := core.ParseTransform(css)
+	if err != nil {
+		panic("home: transform 解析失败：" + css + "：" + err.Error())
+	}
+	return out
 }
 
 // tileStatusRow 是状态行：暂停 / 采空红字 / 采集中 / 田在采。
@@ -487,15 +542,29 @@ func tileWorkersNote(t i18n.Strings, job *game.JobView) string {
 func tilePeopleBlock(t i18n.Strings, title string, people []PersonBrief, d *TileCardData, a TileCardActions, note string) core.Node {
 	entries := []core.Node{}
 	for _, person := range people {
-		person := person
 		entries = append(entries, tilePersonButton(person, d, a))
 	}
+	// 名单两列排（TS .home_tile-people grid 2 列：行距 7 / 列距 14）
+	rows := []core.Node{}
+	row := []core.Node{}
+	for _, entry := range entries {
+		row = append(row, entry)
+		if len(row) == 2 {
+			rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 14}, Children: row})
+			row = nil
+		}
+	}
 	if note != "" {
-		entries = append(entries, core.Text{Content: note, Style: tileWarningText()})
+		row = append(row, core.Text{Content: note, Style: tileWarningText()})
+	}
+	if len(row) > 0 {
+		// 落单项只占半格（TS grid 恒两列）
+		row = append(row, core.View{Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(0)}})
+		rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 14}, Children: row})
 	}
 	children := []core.Node{
 		core.Text{Content: title, Style: tileKeyText()},
-		core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: tilePeopleGap}, Children: entries},
+		core.View{Style: core.Style{Direction: core.Column, Gap: tilePeopleGap}, Children: rows},
 	}
 	if d.Focus != nil {
 		children = append(children, core.View{
@@ -535,6 +604,8 @@ func tilePersonButton(person PersonBrief, d *TileCardData, a TileCardActions) co
 				BorderWidth:  1,
 				BorderColor:  core.RGBA(0xffffff, 0), // TS 1px transparent
 				CornerRadius: 10,
+				FlexGrow:     1, // 两列等分（TS grid 1fr）
+				FlexBasis:    core.Pt(0),
 			}
 			if focused {
 				s.BorderColor = core.RGB(0x94a3b8) // .home_tile-person-on
@@ -720,10 +791,8 @@ func jsRoundLocal(v float64) float64 {
 // —— 样式（.home_tile 一族；数值照抄 app.css，钉在 style_test）——
 
 const (
-	tileRowGap         = 8 // .home_tile-row margin/padding-top
-	tilePeopleGap      = 7 // .home_tile-people gap
-	tileStockGap       = 5 // .home_tile-stock gap（行 5 / 列 14）
-	tileStockMarginTop = 7 // .home_tile-stock margin-top
+	tileRowGap    = 8 // .home_tile-row margin/padding-top
+	tilePeopleGap = 7 // .home_tile-people gap
 )
 
 // tileCardStyle 是卡片底（.home_tile：右下角 16、min-width 220、9×14 内距）。
@@ -794,10 +863,11 @@ func tileOnDarkText() core.Style {
 	return tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xffffff))
 }
 
-// tileUpgradeNeedText 是升级缺项提示（#c2410c，居中）。
+// tileUpgradeNeedText 是升级缺项提示（#c2410c，居中；TS margin: 6px 0 0）。
 func tileUpgradeNeedText() core.Style {
 	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xc2410c))
 	s.TextAlign = core.TextAlignCenter
+	s.Margin = core.Edges{Top: 6}
 	return s
 }
 
