@@ -119,6 +119,8 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	closeUp := func() {
 		focusIdx = -1
 		open.Set(false)
+		// TS close() 把焦点还给按钮（选中与 Esc 同路），键盘用不会掉到 body 上。
+		toggleRef.Focus()
 	}
 
 	// toggleHeight 是按钮高：列表 top/bottom 的 100% 基准（root 高 = 按钮高）。
@@ -139,19 +141,26 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 		s.OnKey("escape", func() {
 			log.Printf("tiny-town/ui: 下拉 Esc 收起 (dropdown=%s)", d.TestID)
 			closeUp()
-			// TS close() 把焦点还给按钮，键盘用不会掉到 body 上。
-			toggleRef.Focus()
 		})
 		step := func(delta int) {
 			n := len(d.Options)
 			if n == 0 {
 				return
 			}
+			// 当前行位以真实焦点为准（TS 每次读 document.activeElement）：
+			// Tab 进列表后按箭头，从落点走而不是从头走。
+			at := focusIdx
+			for i, ref := range optionRefs {
+				if ref.HoldsFocus() {
+					at = i
+					break
+				}
+			}
 			// TS：无焦点先落第一项；上下键绕回。
-			if focusIdx < 0 {
+			if at < 0 {
 				focusIdx = 0
 			} else {
-				focusIdx = (focusIdx + delta + n) % n
+				focusIdx = (at + delta + n) % n
 			}
 			optionRefs[focusIdx].Focus()
 		}
@@ -359,6 +368,10 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	// 读屏名整条一个（TS aria-label={props.label}）
 	if d.Label != nil {
 		toggle.LabelFunc = d.Label
+		if d.Variant == VariantCompact {
+			// TS title（compact 态按钮没文字，提示靠 title）
+			toggle.Tooltip = core.Text{ContentFunc: d.Label}
+		}
 	}
 
 	children := []core.Node{toggle, core.Dynamic(func(s *core.Scope) core.Node {

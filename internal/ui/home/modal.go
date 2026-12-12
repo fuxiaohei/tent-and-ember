@@ -5,7 +5,6 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
-	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/tokens"
 )
 
@@ -44,6 +43,9 @@ func modalShell(cx *core.Scope, testID string, title func() string, onClose func
 
 	return core.View{
 		TestID: testID,
+		// listbox 同款 aria（TS role="dialog" aria-modal aria-label）
+		Role:      core.RoleDialog,
+		LabelFunc: title,
 		// .home_modal：fixed inset 0 + 卡片居中
 		Style: core.Style{
 			Position:       core.Absolute,
@@ -76,8 +78,11 @@ func modalShell(cx *core.Scope, testID string, title func() string, onClose func
 					onClose()
 				},
 			},
-			// .home_modal-card
+			// .home_modal-card：吞掉自己的空白点击（backdrop 在底下，
+			// 不吞的话点卡片空白会当成点外面关弹窗）
 			core.View{
+				TestID:  testID + "-card",
+				OnPress: func(core.PressEvent) {},
 				Style: core.Style{
 					Position:     core.Relative,
 					Direction:    core.Column,
@@ -94,6 +99,3 @@ func modalShell(cx *core.Scope, testID string, title func() string, onClose func
 		},
 	}
 }
-
-// modalTitle 是弹窗标题文案（.save_slot-title：20px/700）。
-func modalTitle() string { return i18n.T().Save.ModalTitle }

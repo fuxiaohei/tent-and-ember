@@ -92,6 +92,11 @@ func TestHudFlow(t *testing.T) {
 	app.Press("id:hud-load")
 	app.WaitFor("id:home-load-modal", 3*time.Second)
 	shotPage(t, app, "hud-loadmodal.png")
+	// 点卡片空白不关弹窗（backdrop 在底下，卡片要吞自己的点击）
+	app.Press("id:home-load-modal-card")
+	if app.Find("id:home-load-modal") == nil {
+		t.Fatalf("点卡片空白把弹窗关了（点击穿透到 backdrop）")
+	}
 	app.Press("id:home-load-manual-load")
 	app.WaitFor("id:home-load-manual-confirm", 3*time.Second)
 	app.Press("id:home-load-manual-confirm")

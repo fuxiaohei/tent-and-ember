@@ -30,9 +30,9 @@ func RestartModal(open *core.Signal[bool], a RestartModalActions) core.Node {
 		if !open.Get() {
 			return core.View{}
 		}
-		// .home_modal-confirm：按钮行右对齐（TS flex-wrap justify-end 的等价）
+		// .home_modal-confirm：按钮行右对齐（TS flex-wrap justify-end）
 		confirmRow := core.View{
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: modalHintGap},
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyEnd, Gap: modalHintGap},
 			Children: []core.Node{
 				widgets.SaveSlotBtn("home-restart-save", func() string { return i18n.T().Restart.SaveRestart }, "Save", true, true, func() {
 					log.Printf("tiny-town/ui: 保存并重开")
