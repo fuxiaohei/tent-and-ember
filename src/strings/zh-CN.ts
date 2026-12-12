@@ -92,7 +92,7 @@ export const zhCN = {
     cancelTab: '取消',
     menu: {
       label: '建造菜单',
-      tab: { gathering: '采集', home: '居住', business: '商业' },
+      tab: { gathering: '采集', food: '食物', production: '生产', home: '居住' },
       blurb: {
         'lumber-camp': '木材与原木',
         sawmill: '木板与锯末',
@@ -103,7 +103,11 @@ export const zhCN = {
         smokehouse: '柴火与熏鱼',
         plantation: '莓果与幼苗',
         residence: '多几顶帐篷住人',
+        'clay-pit': '黏土与砖坯',
+        'iron-mine': '金属与矿石',
       },
+      /** AGE III 的展示卡还没做：点了给这句 */
+      dev: '开发中',
     },
     /** 工地头顶进度环的读屏名 */
     building: '建造中',
@@ -464,10 +468,30 @@ export const zhCN = {
       label: '科技',
       buy: '购买',
       aria: '科技',
-      name: { 'tree-planting': '植树', corn: '玉米', tax: '税收' },
-      blurb: { 'tree-planting': '伐木场可以补种树' },
+      name: {
+        'tree-planting': '植树',
+        corn: '玉米',
+        tax: '税收',
+        CabbageHead: '包菜',
+        WheatEar: '小麦',
+        'stone-residence': '石院居所',
+        bricks: '砖头',
+        StonePit: '矿坑',
+        ToolForge: '工具厂',
+      },
+      blurb: {
+        'tree-planting': '伐木场可以补种树',
+        CabbageHead: '种植园支持包菜田',
+        WheatEar: '种植园支持小麦田',
+        'stone-residence': '解锁石院居所建筑',
+        bricks: '解锁砖头建筑',
+        StonePit: '解锁矿坑',
+        ToolForge: '解锁工具厂',
+      },
       cornBlurb: (percent: number) => `种植园可以种玉米：每块田多产 ${percent}% 食物`,
       taxBlurb: (people: number, coins: number) => `每 ${people} 人每天 ${coins} 金币`,
+      /** AGE III 的卡还没做：点「购买」给这句 */
+      dev: '科技开发中',
       /** 读屏名：`购买 植树，花费 木头 100 + 金币 30` */
       buyAria: (name: string, cost: string) => `购买 ${name}，花费 ${cost}`,
     },

@@ -102,20 +102,30 @@ export type BuildMenuItem = Exclude<
   'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'
 >
 
-/** 建造菜单的分页：业务页 AGE II 起才有（BuildDock 与请愿的池子共用这一份表） */
-export type BuildMenuTab = 'gathering' | 'home' | 'business'
+/** 建造菜单的分页：AGE II 起多生产页（BuildDock 与请愿的池子共用这一份表） */
+export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
-  gathering: ['lumber-camp', 'quarry', 'fishery', 'plantation'],
-  home: ['warehouse', 'residence'],
-  business: ['sawmill', 'market', 'smokehouse'],
+  gathering: ['lumber-camp', 'quarry'],
+  food: ['fishery', 'plantation'],
+  production: ['sawmill', 'smokehouse'],
+  home: ['warehouse', 'residence', 'market'],
 }
 
-/** 当前纪元能落的建筑清单：AGE II 起多一页业务建筑 */
+/** AGE II 才解锁的建筑：生产页两座 + 市场 */
+export const AGE2_BUILDINGS = ['sawmill', 'market', 'smokehouse'] as const
+
+/** 这座建筑是不是 AGE II 才进菜单 */
+export function isAge2Building(building: BuildMenuItem): boolean {
+  return (AGE2_BUILDINGS as readonly BuildMenuItem[]).includes(building)
+}
+
+/** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场 */
 export function buildMenuOf(age: number): readonly BuildMenuItem[] {
-  const tabs: readonly BuildMenuTab[] =
-    age >= 2 ? ['gathering', 'home', 'business'] : ['gathering', 'home']
-  return tabs.flatMap((tab) => BUILD_MENU[tab])
+  const tabs: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
+  return tabs
+    .flatMap((tab) => BUILD_MENU[tab])
+    .filter((building) => age >= 2 || !isAge2Building(building))
 }
 
 /** 升级不换号：伐木场升成 timber camp 还是同一系 */

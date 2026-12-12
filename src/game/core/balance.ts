@@ -12,7 +12,7 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import type { PlaceableBuilding } from '@src/game/core/construction'
-import type { CropId } from '@src/game/core/hex/specimens'
+import type { BuildingId, CropId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -116,6 +116,35 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
 
+/** 一张只展示的建造卡：id、工人与费用 */
+export interface BuildCardSpec {
+  readonly id: BuildingId
+  readonly workers: number
+  readonly cost: readonly ResourceCost[]
+}
+
+/** AGE III 在采集页追加的建造卡：只做展示 —— 点了给「开发中」，建造与产出都还没做 */
+export const AGE3_BUILD_CARDS = [
+  {
+    id: 'clay-pit',
+    workers: 2,
+    cost: [
+      { kind: 'wood', amount: 80 },
+      { kind: 'stone', amount: 20 },
+    ],
+  },
+  {
+    id: 'iron-mine',
+    workers: 2,
+    cost: [
+      { kind: 'wood', amount: 100 },
+      { kind: 'stone', amount: 20 },
+    ],
+  },
+] as const satisfies readonly BuildCardSpec[]
+
+export type Age3BuildCardId = (typeof AGE3_BUILD_CARDS)[number]['id']
+
 /** 营地升级成 grand camp 的费用：升级条件与扣款都读这一份 */
 export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {
   wood: 100,
@@ -139,7 +168,7 @@ export interface TechSpec {
   readonly cost: readonly ResourceCost[]
 }
 
-/** Trade Dock 下方的三张科技卡，顺序就是展示顺序 */
+/** AGE II 的科技卡：商店里买得下（`buyTech` 只认这一批），顺序就是展示顺序 */
 export const TECH_SPECS = [
   {
     id: 'tree-planting',
@@ -161,7 +190,83 @@ export const TECH_SPECS = [
   },
 ] as const satisfies readonly TechSpec[]
 
-export type TechId = (typeof TECH_SPECS)[number]['id']
+/** AGE III 的科技卡：只做展示 —— 点了给「科技开发中」，购买与效果都还没做 */
+export const AGE3_TECH_SPECS = [
+  {
+    id: 'CabbageHead',
+    cost: [
+      { kind: 'food', amount: 200 },
+      { kind: 'coin', amount: 50 },
+    ],
+  },
+  {
+    id: 'WheatEar',
+    cost: [
+      { kind: 'food', amount: 300 },
+      { kind: 'coin', amount: 60 },
+    ],
+  },
+  {
+    id: 'stone-residence',
+    cost: [
+      { kind: 'wood', amount: 300 },
+      { kind: 'stone', amount: 50 },
+      { kind: 'coin', amount: 100 },
+    ],
+  },
+  {
+    id: 'bricks',
+    cost: [
+      { kind: 'clay', amount: 300 },
+      { kind: 'stone', amount: 50 },
+      { kind: 'coin', amount: 100 },
+    ],
+  },
+  {
+    id: 'StonePit',
+    cost: [
+      { kind: 'wood', amount: 200 },
+      { kind: 'stone', amount: 100 },
+      { kind: 'coin', amount: 100 },
+    ],
+  },
+  {
+    id: 'ToolForge',
+    cost: [
+      { kind: 'wood', amount: 300 },
+      { kind: 'metal', amount: 100 },
+      { kind: 'coin', amount: 120 },
+    ],
+  },
+] as const satisfies readonly TechSpec[]
+
+/** 两批科技卡合起来的卡型 */
+export type TechCard = (typeof TECH_SPECS)[number] | (typeof AGE3_TECH_SPECS)[number]
+
+export type TechId = TechCard['id']
+
+/** 商店科技区的栏位数 */
+export const TECH_CARD_SLOTS = 3
+
+/**
+ * 商店科技卡的栏位：当前纪元那一批里还没买的随机抽，不够栏位数就全给。
+ * `rand` 可注入，测试用。
+ */
+export function techCardSlots(
+  age: number,
+  owned: readonly TechId[],
+  rand: () => number = Math.random,
+): readonly TechCard[] {
+  const pool: readonly TechCard[] = age >= 3 ? AGE3_TECH_SPECS : TECH_SPECS
+  const cards = pool.filter((tech) => !owned.includes(tech.id))
+  for (let i = cards.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1))
+    const picked = cards[i]!
+    cards[i] = cards[j]!
+    cards[j] = picked
+  }
+  return cards.slice(0, TECH_CARD_SLOTS)
+}
 
 /** 植树：每 5 个生长期日开一格新幼林（冬天不长，按生长期算） */
 export const PLANTING_INTERVAL_GAME_DAYS = 5

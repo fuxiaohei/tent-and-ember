@@ -108,6 +108,36 @@
         }
       },
       "BUILD_STAGE_COUNT": 2,
+      "AGE3_BUILD_CARDS": [
+        {
+          "id": "clay-pit",
+          "workers": 2,
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 80
+            },
+            {
+              "kind": "stone",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "id": "iron-mine",
+          "workers": 2,
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 100
+            },
+            {
+              "kind": "stone",
+              "amount": 20
+            }
+          ]
+        }
+      ],
       "CAMP_UPGRADE_COST": {
         "wood": 100,
         "stone": 20,
@@ -156,6 +186,103 @@
           ]
         }
       ],
+      "AGE3_TECH_SPECS": [
+        {
+          "id": "CabbageHead",
+          "cost": [
+            {
+              "kind": "food",
+              "amount": 200
+            },
+            {
+              "kind": "coin",
+              "amount": 50
+            }
+          ]
+        },
+        {
+          "id": "WheatEar",
+          "cost": [
+            {
+              "kind": "food",
+              "amount": 300
+            },
+            {
+              "kind": "coin",
+              "amount": 60
+            }
+          ]
+        },
+        {
+          "id": "stone-residence",
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 300
+            },
+            {
+              "kind": "stone",
+              "amount": 50
+            },
+            {
+              "kind": "coin",
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "id": "bricks",
+          "cost": [
+            {
+              "kind": "clay",
+              "amount": 300
+            },
+            {
+              "kind": "stone",
+              "amount": 50
+            },
+            {
+              "kind": "coin",
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "id": "StonePit",
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 200
+            },
+            {
+              "kind": "stone",
+              "amount": 100
+            },
+            {
+              "kind": "coin",
+              "amount": 100
+            }
+          ]
+        },
+        {
+          "id": "ToolForge",
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 300
+            },
+            {
+              "kind": "metal",
+              "amount": 100
+            },
+            {
+              "kind": "coin",
+              "amount": 120
+            }
+          ]
+        }
+      ],
+      "TECH_CARD_SLOTS": 3,
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
       "PLANTING_DENSE_GAME_DAYS": 12,
@@ -998,20 +1125,27 @@
       "BUILD_MENU": {
         "gathering": [
           "lumber-camp",
-          "quarry",
+          "quarry"
+        ],
+        "food": [
           "fishery",
           "plantation"
         ],
+        "production": [
+          "sawmill",
+          "smokehouse"
+        ],
         "home": [
           "warehouse",
-          "residence"
-        ],
-        "business": [
-          "sawmill",
-          "market",
-          "smokehouse"
+          "residence",
+          "market"
         ]
       },
+      "AGE2_BUILDINGS": [
+        "sawmill",
+        "market",
+        "smokehouse"
+      ],
       "SITE_STAGES": [
         "foundation",
         "construction",

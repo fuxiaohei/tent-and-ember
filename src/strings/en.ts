@@ -6,11 +6,16 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
+import type { Age3BuildCardId, MilestoneId, TechId, TraitId } from '@src/game/core/balance'
 import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
-import type { PlaceBlock, PlaceableBuilding, SiteStage } from '@src/game/core/construction'
+import type {
+  BuildMenuTab,
+  PlaceBlock,
+  PlaceableBuilding,
+  SiteStage,
+} from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
   AssetGroupId,
@@ -156,10 +161,11 @@ export const en = {
       label: 'Build menu',
       tab: {
         gathering: 'Gathering',
+        food: 'Food',
+        production: 'Production',
         home: 'Home',
-        business: 'Business',
-      } satisfies Record<'gathering' | 'home' | 'business', string>,
-      /** 每座的简介：键要覆盖菜单里的几座（营地已建成，不在菜单里） */
+      } satisfies Record<BuildMenuTab, string>,
+      /** 每座的简介：键要覆盖菜单里的几座（营地已建成，不在菜单里）与 AGE III 的两张展示卡 */
       blurb: {
         'lumber-camp': 'Timber and logs',
         sawmill: 'Boards and sawdust',
@@ -170,10 +176,15 @@ export const en = {
         smokehouse: 'Firewood and smoked fish',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
+        'clay-pit': 'Clay and bricks',
+        'iron-mine': 'Metal and ore',
       } satisfies Record<
-        Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>,
+        | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>
+        | Age3BuildCardId,
         string
       >,
+      /** AGE III 的展示卡还没做：点了给这句 */
+      dev: 'In development',
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
@@ -586,7 +597,7 @@ export const en = {
       toast: (parts: string, delta: number) =>
         `Order filled: ${parts} · Experience ${signedDelta(delta)}`,
     },
-    /** 卖单下面的科技：三张都能买，买下的卡从科技区移除 */
+    /** 卖单下面的科技：3 个栏位从当前纪元没买的卡里随机抽，买下的不再进池；AGE III 那批只展示 */
     tech: {
       label: 'Technologies',
       /** 卡上的行动字样 */
@@ -596,15 +607,29 @@ export const en = {
         'tree-planting': 'Tree planting',
         corn: 'Corn',
         tax: 'Taxation',
+        CabbageHead: 'Cabbage',
+        WheatEar: 'Wheat',
+        'stone-residence': 'Stone residence',
+        bricks: 'Bricks',
+        StonePit: 'Stone pit',
+        ToolForge: 'Tool forge',
       } satisfies Record<TechId, string>,
       blurb: {
         'tree-planting': 'Lumber camps can replant trees',
+        CabbageHead: 'Plantations can grow cabbage',
+        WheatEar: 'Plantations can grow wheat',
+        'stone-residence': 'Unlocks the stone residence building',
+        bricks: 'Unlocks brick buildings',
+        StonePit: 'Unlocks the stone pit',
+        ToolForge: 'Unlocks the tool forge',
       } satisfies Record<Exclude<TechId, 'tax' | 'corn'>, string>,
       /** 玉米卡的一句话：产量加成从数值表传入 */
       cornBlurb: (percent: number) =>
         `Plantations can grow corn: ${percent}% more food per field`,
       /** 税收卡的一句话：人数与金币从数值表传入 */
       taxBlurb: (people: number, coins: number) => `${coins} coins a day per ${people} citizens`,
+      /** AGE III 的卡还没做：点 Buy 给这句 */
+      dev: 'In development',
       /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */
       buyAria: (name: string, cost: string) => `Buy ${name} for ${cost}`,
     },

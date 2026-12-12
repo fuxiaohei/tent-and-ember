@@ -4,17 +4,22 @@
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
+ * AGE III 起采集页末尾追加两张只展示的卡（采土场 / 采矿场），点了给「开发中」。
  */
-import { For, Show, createSignal } from 'solid-js'
+import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import { AGE3_BUILD_CARDS, type Age3BuildCardId } from '@src/game/core/balance'
 import {
   BUILD_MENU,
   buildCostOf,
   housingOf,
+  isAge2Building,
   isPlaceable,
   jobSlotsOf,
+  type BuildMenuItem,
   type BuildMenuTab,
   type PlaceableBuilding,
 } from '@src/game/core/construction'
+import type { ResourceCost } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { BUILDING_MARKS } from '@src/ui/buildMarks'
 import { IconHammer, IconPeople, IconWork, IconX } from '@src/ui/icons'
@@ -22,7 +27,7 @@ import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
-  /** AGE II 解锁商业页：`age >= 2` 才有 Business 分页 */
+  /** 当前纪元：AGE II 解锁生产页与市场，AGE III 采集页追加展示卡 */
   readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
@@ -39,16 +44,74 @@ interface BuildDockProps {
 }
 
 /** 各页放哪几座：表在 `core/construction.ts`（请愿的池子共用） */
-const TABS: readonly BuildMenuTab[] = ['gathering', 'home', 'business']
+const TABS: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
+
+/** 一张卡的统一读值：真建筑给人数 / 工人 / 费用，AGE III 展示卡只给工人 / 费用 */
+interface BuildCardView {
+  readonly id: BuildMenuItem | Age3BuildCardId
+  readonly people: number
+  readonly workers: number
+  readonly cost: readonly ResourceCost[]
+  /** AGE III 的展示卡：点了给「开发中」，不进放置 */
+  readonly dev: boolean
+}
 
 export function BuildDock(props: BuildDockProps) {
   const [tab, setTab] = createSignal<BuildMenuTab>('gathering')
+  /** 提示：只展示的卡点了给「开发中」 */
+  const [hint, setHint] = createSignal<'dev' | null>(null)
   /** 建造卡上的营地图标：与建造菜单同一份表 */
   const BaseCamp = BUILDING_MARKS['base-camp']
   const pick = (building: PlaceableBuilding): void => {
     props.onMenu(false)
     props.onPick(building)
   }
+  /** 页里点得动的几座：AGE II 前藏住 `AGE2_BUILDINGS`；空页整页不出 */
+  const menuItemsOf = (tab: BuildMenuTab): readonly BuildMenuItem[] =>
+    BUILD_MENU[tab].filter((id) => props.age >= 2 || !isAge2Building(id))
+
+  /** 采集页在 AGE III 追加两张只展示的卡，接在真建筑后面 */
+  const cards = (): readonly BuildCardView[] => {
+    const menu = menuItemsOf(tab()).map(
+      (id): BuildCardView => ({
+        id,
+        people: housingOf(id),
+        workers: jobSlotsOf(id),
+        cost: buildCostOf(id),
+        dev: false,
+      }),
+    )
+    if (tab() !== 'gathering' || props.age < 3) return menu
+    return [
+      ...menu,
+      ...AGE3_BUILD_CARDS.map(
+        (spec): BuildCardView => ({
+          id: spec.id,
+          people: 0,
+          workers: spec.workers,
+          cost: spec.cost,
+          dev: true,
+        }),
+      ),
+    ]
+  }
+
+  // 提示挂着时：点别处、Esc 都收起（卡片自己的点击已经停了冒泡，不会立刻收）
+  createEffect(() => {
+    if (hint() === null) return
+    const hide = (): void => {
+      setHint(null)
+    }
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') hide()
+    }
+    document.addEventListener('click', hide)
+    document.addEventListener('keydown', escape)
+    onCleanup(() => {
+      document.removeEventListener('click', hide)
+      document.removeEventListener('keydown', escape)
+    })
+  })
   return (
     <div class="home_build" role="group" aria-label={strings.build.label}>
       <div class="home_build-popups">
@@ -56,6 +119,9 @@ export function BuildDock(props: BuildDockProps) {
           <span class="home_build-hint">
             {strings.build.hint} · {strings.build.cancel}
           </span>
+        </Show>
+        <Show when={hint() !== null}>
+          <span class="home_build-hint">{strings.build.menu.dev}</span>
         </Show>
         <Show when={props.campBuilt && props.menuOpen}>
               <div class="home_build-menu">
@@ -65,9 +131,9 @@ export function BuildDock(props: BuildDockProps) {
                   id="build-panel"
                   aria-labelledby={`build-tab-${tab()}`}
                 >
-                  <For each={BUILD_MENU[tab()]}>
-                    {(id, index) => {
-                      const Mark = BUILDING_MARKS[id]
+                  <For each={cards()}>
+                    {(card, index) => {
+                      const Mark = BUILDING_MARKS[card.id]
                       return (
                         <>
                           <Show when={index() > 0}>
@@ -76,41 +142,49 @@ export function BuildDock(props: BuildDockProps) {
                           <button
                             type="button"
                             class="home_build-item"
-                            disabled={!isPlaceable(id)}
-                            aria-pressed={props.placing === id}
-                            onClick={() => {
-                              if (isPlaceable(id)) pick(id)
+                            disabled={!card.dev && !isPlaceable(card.id)}
+                            aria-pressed={props.placing === card.id}
+                            onClick={(event) => {
+                              if (card.dev) {
+                                // 只展示：别冒泡到文档把提示立刻收掉
+                                event.stopPropagation()
+                                setHint('dev')
+                                return
+                              }
+                              if (isPlaceable(card.id)) pick(card.id)
                             }}
                           >
                             <span class="home_build-icon">
                               <Mark size={48} />
                             </span>
-                            <span class="home_build-item-name">{strings.assets.buildings[id]}</span>
+                            <span class="home_build-item-name">
+                              {strings.assets.buildings[card.id]}
+                            </span>
                             <span class="home_build-item-blurb">
-                              {strings.build.menu.blurb[id]}
+                              {strings.build.menu.blurb[card.id]}
                             </span>
                             <span class="home_build-workers">
-                              <Show when={housingOf(id) > 0}>
+                              <Show when={card.people > 0}>
                                 <span
                                   class="home_build-people"
-                                  title={strings.build.peopleAria(housingOf(id))}
-                                  aria-label={strings.build.peopleAria(housingOf(id))}
+                                  title={strings.build.peopleAria(card.people)}
+                                  aria-label={strings.build.peopleAria(card.people)}
                                 >
                                   <IconPeople size={16} />
-                                  <span>{housingOf(id)}</span>
+                                  <span>{card.people}</span>
                                 </span>
                               </Show>
-                              <Show when={jobSlotsOf(id) > 0}>
+                              <Show when={card.workers > 0}>
                                 <span
                                   class="home_build-people"
-                                  title={strings.build.workersAria(jobSlotsOf(id))}
-                                  aria-label={strings.build.workersAria(jobSlotsOf(id))}
+                                  title={strings.build.workersAria(card.workers)}
+                                  aria-label={strings.build.workersAria(card.workers)}
                                 >
                                   <IconWork size={16} />
-                                  <span>{jobSlotsOf(id)}</span>
+                                  <span>{card.workers}</span>
                                 </span>
                               </Show>
-                              <For each={buildCostOf(id)}>
+                              <For each={card.cost}>
                                 {(cost) => (
                                   <span
                                     class="home_build-cost"
@@ -136,7 +210,7 @@ export function BuildDock(props: BuildDockProps) {
                   </For>
                 </div>
                 <div class="home_build-tabs" role="tablist" aria-label={strings.build.menu.label}>
-                  <For each={TABS.filter((id) => id !== 'business' || props.age >= 2)}>
+                  <For each={TABS.filter((tab) => menuItemsOf(tab).length > 0)}>
                     {(id) => (
                       <button
                         type="button"
