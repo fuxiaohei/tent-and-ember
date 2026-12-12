@@ -129,13 +129,8 @@ func tradeButton(t i18n.Strings, s *TradeDockState, open bool, edge core.Style, 
 	}
 	return core.View{
 		TestID: "hud-trade-toggle",
-		Style: func() core.Style {
-			st := buildToolbarStyle(open)
-			st.CornerRadii = edge.CornerRadii
-			st.Margin = edge.Margin
-			return st
-		}(),
-		Label: aria,
+		Style:  stripStyle(open, edge),
+		Label:  aria,
 		OnPress: func(core.PressEvent) {
 			if locked {
 				key := "no-caravan" // s 尚未推（首帧前）：按最常见的锁因给提示

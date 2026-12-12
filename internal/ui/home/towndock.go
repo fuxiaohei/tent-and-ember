@@ -51,13 +51,8 @@ type TownDockActions struct {
 // 由 dockStrip 的 stripEdge 给（首钮圆左角、其余中段方角）。
 func townButton(t i18n.Strings, open bool, edge core.Style, a TownDockActions) core.Node {
 	return core.View{
-		TestID: "hud-town-toggle",
-		Style: func() core.Style {
-			s := buildToolbarStyle(open)
-			s.CornerRadii = edge.CornerRadii
-			s.Margin = edge.Margin
-			return s
-		}(),
+		TestID:  "hud-town-toggle",
+		Style:   stripStyle(open, edge),
 		OnPress: func(core.PressEvent) { a.Open(!open) },
 		Children: []core.Node{
 			icons.Icon("Tent", 16),

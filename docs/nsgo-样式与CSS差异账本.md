@@ -64,6 +64,10 @@
     出处：P5.4-1（`9209505`）。
 19. `core.SVG` 不是 Node——包 `core.SVGView{SVG: ...}` 再挂树。
 20. `Opacity` 用 `core.Alpha(0.35)`；`Height/Width` 是 `Length`（`core.Pt`）。
+21. **`CornerRadius` 与 `CornerRadii` 并存有回退**：`CornerRadii` **全零 = 视为未设置**，
+    回退 `CornerRadius`（四角同值）——分角样式（首尾圆、中间方）必须显式
+    `CornerRadius = 0`，否则全角盖住分角、中间段四角全圆（坞钮实机抓包，
+    dockStrip 重构时看图脑补没逐角核对，被用户当场抓住）。出处：P5.6。
 
 ## 相邻坑（非 CSS 但同路撞到）
 

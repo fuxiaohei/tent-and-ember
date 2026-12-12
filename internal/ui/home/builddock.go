@@ -120,16 +120,22 @@ func stripEdge(first, last bool) core.Style {
 	return s
 }
 
+// stripStyle 是钮的联排样式：面板底 + 位置角（stripEdge）。
+// buildPanel 默认 CornerRadius 四角 12——联排里角由位置定，必须清全角，
+// 只留 CornerRadii 分角；否则全角盖住分角、中间钮四角全圆（实机抓包）。
+func stripStyle(open bool, edge core.Style) core.Style {
+	s := buildToolbarStyle(open)
+	s.CornerRadius = 0
+	s.CornerRadii = edge.CornerRadii
+	s.Margin = edge.Margin
+	return s
+}
+
 // buildButton 是「建造」钮（.home_build-toolbar）：开合建造菜单（展开态深底白字）。
 func buildButton(t i18n.Strings, open bool, edge core.Style, a BuildDockActions) core.Node {
 	return core.View{
 		TestID: "hud-build-menu-toggle",
-		Style: func() core.Style {
-			s := buildToolbarStyle(open)
-			s.CornerRadii = edge.CornerRadii
-			s.Margin = edge.Margin
-			return s
-		}(),
+		Style:  stripStyle(open, edge),
 		OnPress: func(core.PressEvent) {
 			a.Menu(!open)
 		},
@@ -144,12 +150,7 @@ func buildButton(t i18n.Strings, open bool, edge core.Style, a BuildDockActions)
 func cancelButton(t i18n.Strings, edge core.Style, a BuildDockActions) core.Node {
 	return core.View{
 		TestID: "hud-build-cancel",
-		Style: func() core.Style {
-			s := buildToolbarStyle(false)
-			s.CornerRadii = edge.CornerRadii
-			s.Margin = edge.Margin
-			return s
-		}(),
+		Style:  stripStyle(false, edge),
 		OnPress: func(core.PressEvent) {
 			a.Cancel()
 		},
