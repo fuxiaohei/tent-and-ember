@@ -162,6 +162,7 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	optionNode := func(i int, opt Option) core.Node {
 		return core.View{
 			Ref:      optionRefs[i],
+			Role:     core.RoleOption, // listbox aria：选项（TS role="option"）
 			Selected: func() bool { return opt.Key == d.Current() },
 			StyleFunc: func() core.Style {
 				s := core.Style{
@@ -223,6 +224,7 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			children = append(children, optionNode(i, opt))
 		}
 		return core.View{
+			Role:     core.RoleListbox, // listbox aria（TS role="listbox"）
 			Style:    ls,
 			Children: children,
 		}
@@ -230,6 +232,10 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 
 	toggle := core.View{
 		Ref: toggleRef,
+		// listbox aria（TS aria-haspopup="listbox"/aria-expanded）：按钮 + 展开态
+		Role:          core.RoleButton,
+		Expanded:      open.Get,
+		ShowsExpanded: true,
 		StyleFunc: func() core.Style {
 			s := core.Style{
 				Direction:    core.Row,
