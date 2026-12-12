@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 应用图标（源）：启动页徽标（六边形地块 + 帐篷 + 旗）放大到 1024²，
+       圆角方底沿 TS public/favicon.svg 的 7/32 圆角率（224/1024）。
+       徽标几何 1:1 取自 TS src/pages/start/StartLogo.tsx（六边形/帐篷/门帘/旗三色）。
+
+       烘焙成 assets/Icon.png（nsgo.yaml `icon.png` 用它，macOS .icns 构建时从 PNG 生成）：
+         TINY_TOWN_BAKE_ICON=1 go tool nsgo test -target macos -run TestBakeAppIcon ./cmd/tiny-town
+       改本文件后必须重烘；直接改 Icon.png 会被下次烘焙覆盖。 -->
+  <rect width="1024" height="1024" rx="224" fill="#eaeaea" />
+  <!-- 徽标自 StartLogo 画框（x:129–191 / y:16–88）等比放大落位到居中 420×488 -->
+  <g transform="translate(302,268) scale(6.774,6.778) translate(-129,-16)">
+    <polygon
+      points="160,16 191,34 191,70 160,88 129,70 129,34"
+      fill="#b8d083"
+      stroke="#ffffff"
+      stroke-width="3"
+      stroke-linejoin="round"
+    />
+    <line x1="160" y1="34" x2="160" y2="46" stroke="#7b5533" stroke-width="2.5" stroke-linecap="round" />
+    <polygon points="162,35 172,38 162,41" fill="#e0894c" />
+    <polygon points="160,44 141,76 179,76" fill="#d9c9a3" />
+    <polygon points="160,58 151,76 169,76" fill="#b39a6f" />
+  </g>
+</svg>

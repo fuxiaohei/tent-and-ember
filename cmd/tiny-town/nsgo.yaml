@@ -10,8 +10,8 @@ launch_screen:
   dark:
     background: "#eaeaea"
 
-# 源图标 assets/Icon.png（1024²，几何复刻 TS public/favicon.svg）；
-# macOS 的 .icns 由构建从 PNG 生成。
+# 源图标 assets/Icon.svg（启动页徽标，圆角率 7/32 沿 TS favicon.svg）→ 烘焙 assets/Icon.png（1024²）；
+# macOS 的 .icns 由构建从 PNG 生成。改图标见 assets/Icon.svg 头注释的烘焙命令。
 icon:
   png: ../../assets/Icon.png
 

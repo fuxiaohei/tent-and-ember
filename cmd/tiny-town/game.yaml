@@ -3,8 +3,9 @@ name: Tiny Town
 id: dev.tinytown.app
 appVersion: 0.1.0
 window:
-  width: 1280
-  height: 720
+  # 1440×900：落在 TS 桌面布局区间（断点 @1280 紧凑布局的边界外），避开临界值抖动。
+  width: 1440
+  height: 900
   appearance: light
 export:
   output: dist
