@@ -43,3 +43,23 @@ func TestFormatValues(t *testing.T) {
 		t.Errorf("CountValue(0)=%q", got)
 	}
 }
+
+// TestSignedDeltaGrowthInventory：5.7-1 补齐的三枚（TS format.signedDelta/
+// growthValue/inventoryValue 逐字）。
+func TestSignedDeltaGrowthInventory(t *testing.T) {
+	if got := SignedDelta(5); got != "+5" {
+		t.Errorf("SignedDelta(5)=%q", got)
+	}
+	if got := SignedDelta(0); got != "0" {
+		t.Errorf("SignedDelta(0)=%q", got)
+	}
+	if got := SignedDelta(-3); got != "-3" {
+		t.Errorf("SignedDelta(-3)=%q", got)
+	}
+	if got := GrowthValue(42); got != "42%" {
+		t.Errorf("GrowthValue(42)=%q", got)
+	}
+	if got := InventoryValue(30, 120); got != "30/120" {
+		t.Errorf("InventoryValue(30,120)=%q", got)
+	}
+}

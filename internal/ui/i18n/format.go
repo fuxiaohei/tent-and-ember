@@ -6,12 +6,31 @@ import (
 )
 
 // 与语种无关的读数格式（TS strings/format.ts）：数字、单位符号与补零规则不随语言变。
-// 5.2 先迁启动页用得到的 clockValue；其余（signedDelta/zoomValue/triangleValue…）
-// 随各自消费者在 5.3+ 落。
+// 十枚已全（5.7-1 收尾：signedDelta/growthValue/inventoryValue 补齐）：
+// ClockValue/SpeedValue/ZoomValue/FpsValue/TriangleValue/CountValue/BuildingValue/
+// SignedDelta/GrowthValue/InventoryValue。
 
 // ClockValue 是时钟读数，如 "11:10"；时与分都补零到两位（TS format.clockValue）。
 func ClockValue(hours, minutes int) string {
 	return fmt.Sprintf("%02d:%02d", hours, minutes)
+}
+
+// SignedDelta 是带符号差值（TS format.signedDelta）：正数带 +，零与负数照写。
+func SignedDelta(delta int) string {
+	if delta > 0 {
+		return fmt.Sprintf("+%d", delta)
+	}
+	return fmt.Sprintf("%d", delta)
+}
+
+// GrowthValue 是生长读数（TS format.growthValue），如 "42%"。
+func GrowthValue(percent int) string {
+	return fmt.Sprintf("%d%%", percent)
+}
+
+// InventoryValue 是库存读数（TS format.inventoryValue），如 "30/120"。
+func InventoryValue(stored, capacity int) string {
+	return fmt.Sprintf("%d/%d", stored, capacity)
 }
 
 // SpeedValue 是倍率读数，如 "2×"（TS format.speedValue）。

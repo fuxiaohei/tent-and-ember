@@ -8,31 +8,38 @@ import (
 // Strings 是一本字典（TS Strings 的 5.2–5.4 子集：启动页五段 + HUD 六段 + 建造区 +
 // 地块卡 / 名片；5.7 补全整表）。
 type Strings struct {
-	Start      StartStrings
-	Save       SaveStrings
-	Timeline   TimelineStrings
-	Season     SeasonStrings
-	Lang       LangStrings
-	Resources  ResourceStrings
-	Population PopulationStrings
-	Experience ExperienceStrings
-	Toolbar    ToolbarStrings
-	Debug      DebugStrings
-	Weather    WeatherStrings
-	Restart    RestartStrings
-	Build      BuildStrings
-	Assets     AssetsStrings
-	Trade      TradeStrings
-	Festival   FestivalStrings
-	Town       TownStrings
-	Omen       OmenStrings
-	Tile       TileStrings
-	Villager   VillagerStrings
-	Mood       MoodStrings
-	Guests     GuestStrings
-	Traits     TraitStrings
-	Petition   PetitionStrings
-	Harvest    HarvestStrings
+	Start       StartStrings
+	Save        SaveStrings
+	Timeline    TimelineStrings
+	Season      SeasonStrings
+	Lang        LangStrings
+	Resources   ResourceStrings
+	Population  PopulationStrings
+	Experience  ExperienceStrings
+	Toolbar     ToolbarStrings
+	Debug       DebugStrings
+	Weather     WeatherStrings
+	Restart     RestartStrings
+	Build       BuildStrings
+	Assets      AssetsStrings
+	Trade       TradeStrings
+	Festival    FestivalStrings
+	Town        TownStrings
+	Omen        OmenStrings
+	Tile        TileStrings
+	Villager    VillagerStrings
+	Mood        MoodStrings
+	Guests      GuestStrings
+	Traits      TraitStrings
+	Petition    PetitionStrings
+	Harvest     HarvestStrings
+	Cart        CartStrings
+	Chronicle   ChronicleStrings
+	Consumption ConsumptionStrings
+	Goals       GoalsStrings
+	Photo       PhotoStrings
+	Render      RenderStrings
+	Report      ReportStrings
 }
 
 // StartStrings 是启动页文案（TS strings.start）。
@@ -80,26 +87,35 @@ type SaveStrings struct {
 	Saved       string
 	SaveFailed  string
 	AutoSaved   string
+	SlotManual1 string // save.slotManual1
+	SlotManual2 string // save.slotManual2
 }
 
 // TimelineStrings 是时间栏文案（TS strings.timeline）。
 type TimelineStrings struct {
 	// CalendarFmt 是日历读数模板，如 "冬 第2/5天 · 第20年"（TS calendarValue）。
-	CalendarFmt  string
-	Label        string // 整段的读屏名（TS timeline.label）
-	MapName      string // 地图名字 tooltip
-	MapNameAria  string // 地图名字的读屏名模板，如 "地图名 %s"
-	Clock        string // 时钟 tooltip：把时间尺度写进去
-	ClockAria    string // 时钟的读屏名模板，如 "游戏时间 %s"
-	Calendar     string // 日历 tooltip
-	CalendarAria string // 日历的读屏名模板，如 "日历 %s"
-	MusicOn      string
-	MusicOff     string
-	SoundOn      string
-	SoundOff     string
-	Pause        string // 暂停（空格）
-	Resume       string // 继续（空格）
-	SpeedFmt     string // 倍率按钮的读屏名/tooltip 模板，如 "速度 %d×"
+	CalendarFmt      string
+	Label            string // 整段的读屏名（TS timeline.label）
+	MapName          string // 地图名字 tooltip
+	MapNameAria      string // 地图名字的读屏名模板，如 "地图名 %s"
+	Clock            string // 时钟 tooltip：把时间尺度写进去
+	ClockAria        string // 时钟的读屏名模板，如 "游戏时间 %s"
+	Calendar         string // 日历 tooltip
+	CalendarAria     string // 日历的读屏名模板，如 "日历 %s"
+	MusicOn          string
+	MusicOff         string
+	SoundOn          string
+	SoundOff         string
+	Pause            string // 暂停（空格）
+	Resume           string // 继续（空格）
+	SpeedFmt         string // 倍率按钮的读屏名/tooltip 模板，如 "速度 %d×"
+	CalendarShortFmt string // timeline.calendarShort
+	Collapse         string // timeline.collapse
+	DayNightOff      string // timeline.dayNightOff
+	DayNightOn       string // timeline.dayNightOn
+	Expand           string // timeline.expand
+	WeatherFlowOff   string // timeline.weatherFlowOff
+	WeatherFlowOn    string // timeline.weatherFlowOn
 }
 
 // SpeedName 是倍率按钮文案（TS strings.timeline.speed）。
@@ -151,11 +167,19 @@ func (s Strings) JobsAria(working, jobs string) string {
 
 // ExperienceStrings 是经验段文案（TS strings.experience）。
 type ExperienceStrings struct {
-	Label   string // 经验
-	Age2    string // 条旁的纪元标签：AGE II
-	Age3    string // AGE III
-	HintFmt string // tooltip 读数模板，如 "%s / %s · 上限 %s"
-	AriaFmt string // 读屏名模板，如 "经验 %s / %s，上限 %s"
+	Label            string // 经验
+	Age2             string // 条旁的纪元标签：AGE II
+	Age3             string // AGE III
+	HintFmt          string // tooltip 读数模板，如 "%s / %s · 上限 %s"
+	AriaFmt          string // 读屏名模板，如 "经验 %s / %s，上限 %s"
+	ToastCampFmt     string // experience.toast.camp
+	ToastDailyFmt    string // experience.toast.daily
+	ToastFestivalFmt string // experience.toast.festival
+	ToastMarketFmt   string // experience.toast.market
+	ToastPetitionFmt string // experience.toast.petition
+	ToastStarveFmt   string // experience.toast.starve
+	ToastTechFmt     string // experience.toast.tech
+	ToastUpkeepFmt   string // experience.toast.upkeep
 }
 
 // Hint 是经验条 tooltip（TS strings.experience.hint）。
@@ -185,6 +209,7 @@ type DebugStrings struct {
 	FPS       string
 	Triangles string
 	Drawcall  string
+	MapPage   string // debug.mapPage
 }
 
 // WeatherStrings 是天气文案（TS strings.weather）。
@@ -195,6 +220,7 @@ type WeatherStrings struct {
 	CountdownFmt string            // 自动档预告模板，如 "还有 %s · %s"
 	HoursFmt     string            // 小时读数，如 "%d 小时"
 	MinutesFmt   string            // 分钟读数，如 "%d 分钟"
+	Paused       string            // weather.paused
 }
 
 // WeatherCountdown 是自动档的下一换天气预告（TS strings.weather.countdown）。
@@ -214,22 +240,30 @@ type RestartStrings struct {
 // BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；
 // 升级 / 落位原因等大段归 5.4-2 地块卡）。
 type BuildStrings struct {
-	Label          string             // Build 钮（TS build.label）
-	Start          string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
-	Hint           string             // 放置提示前半：点地图落位（TS build.hint）
-	Cancel         string             // 放置提示后半：Esc 退出（TS build.cancel）
-	CancelTab      string             // 放置取消钮（TS build.cancelTab）
-	Building       string             // 工地头顶进度环的读屏名（TS build.building）
-	Upgrade        string             // 升级按钮（营地升大营，TS build.upgrade）
-	UpgradeHintFmt string             // 升级条件 tooltip 模板："EXP %d · 木头 %d · 石头 %d · 食物 %d"
-	UpgradeLumber  string             // 伐木场升级按钮（TS build.upgradeLumber）
-	UpgradeGreat   string             // 大营建镇按钮（TS build.upgradeGreat）
-	UpgradeNeed    UpgradeNeedStrings // 升级按钮下方的缺项提示
-	PeopleFmt      string             // 住房读数的读屏名模板，如 "可住 %d 人"
-	WorkersFmt     string             // 工位读数的读屏名模板，如 "%d 个工人"
-	CostFmt        string             // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
-	Menu           BuildMenuStrings
-	Blocked        map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+	Label               string             // Build 钮（TS build.label）
+	Start               string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
+	Hint                string             // 放置提示前半：点地图落位（TS build.hint）
+	Cancel              string             // 放置提示后半：Esc 退出（TS build.cancel）
+	CancelTab           string             // 放置取消钮（TS build.cancelTab）
+	Building            string             // 工地头顶进度环的读屏名（TS build.building）
+	Upgrade             string             // 升级按钮（营地升大营，TS build.upgrade）
+	UpgradeHintFmt      string             // 升级条件 tooltip 模板："EXP %d · 木头 %d · 石头 %d · 食物 %d"
+	UpgradeLumber       string             // 伐木场升级按钮（TS build.upgradeLumber）
+	UpgradeGreat        string             // 大营建镇按钮（TS build.upgradeGreat）
+	UpgradeNeed         UpgradeNeedStrings // 升级按钮下方的缺项提示
+	PeopleFmt           string             // 住房读数的读屏名模板，如 "可住 %d 人"
+	WorkersFmt          string             // 工位读数的读屏名模板，如 "%d 个工人"
+	CostFmt             string             // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
+	Menu                BuildMenuStrings
+	Blocked             map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+	CostAriaFmt         string            // build.costAria
+	PausedAria          string            // build.pausedAria
+	PeopleAriaFmt       string            // build.peopleAria
+	Stalled             string            // build.stalled
+	StalledAria         string            // build.stalledAria
+	UpgradeGreatHintFmt string            // build.upgradeGreatHint
+	WorkersAriaFmt      string            // build.workersAria
+	MenuDev             string            // build.menu.dev
 }
 
 // UpgradeNeedStrings 是升级缺项提示（TS strings.build.upgradeNeed）。
@@ -253,8 +287,43 @@ type BuildMenuStrings struct {
 
 // AssetsStrings 是资产名文案（TS strings.assets 的 5.4 子集）。
 type AssetsStrings struct {
-	Buildings  map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
-	CropStages map[string]string // 田的茬口名，键 = sown/growing/ripe/harvested
+	Buildings         map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
+	CropStages        map[string]string // 田的茬口名，键 = sown/growing/ripe/harvested
+	Back              string            // assets.back
+	CaravanCampCrew   string            // assets.caravanCampCrew
+	CaravanCrew       string            // assets.caravanCrew
+	DepositsFmt       string            // assets.deposits
+	Gallery           string            // assets.gallery
+	GroupFmt          string            // assets.group
+	IconCountFmt      string            // assets.iconCount
+	IconSectionFmt    string            // assets.iconSection
+	Icons             string            // assets.icons
+	Label             string            // assets.label
+	NoteFmt           string            // assets.note
+	Open              string            // assets.open
+	Restore           string            // assets.restore
+	SmokePlay         string            // assets.smokePlay
+	SmokeStop         string            // assets.smokeStop
+	StonesFmt         string            // assets.stones
+	Title             string            // assets.title
+	ToDay             string            // assets.toDay
+	ToGrownForest     string            // assets.toGrownForest
+	ToNight           string            // assets.toNight
+	ToSaplings        string            // assets.toSaplings
+	TreesFmt          string            // assets.trees
+	Triangles         string            // assets.triangles
+	TrianglesValueFmt string            // assets.trianglesValue
+	Views             string            // assets.views
+	VillagerCrowdFmt  string            // assets.villagerCrowd
+	Zoom              string            // assets.zoom
+	CropLabel         string            // assets.crop.label
+	StageLabel        string            // assets.stage.label
+	CropName          map[string]string // 4 键：assets
+	Fields            map[string]string // 4 键：assets
+	Groups            map[string]string // 4 键：assets
+	IconGroups        map[string]string // 4 键：assets
+	StageName         map[string]string // 3 键：assets
+	Villagers         map[string]string // 12 键：assets
 }
 
 // TradeStrings 是贸易坞文案（TS strings.trade，5.4-3）。
@@ -273,6 +342,8 @@ type TradeStrings struct {
 	BuyFull         string // 「仓库满了」
 	Order           TradeOrderStrings
 	Tech            TradeTechStrings
+	OrderToastFmt   string // trade.order.toast
+	TechDev         string // trade.tech.dev
 }
 
 // TradeOrderStrings 是订单区文案（TS strings.trade.order）。
@@ -297,16 +368,19 @@ type TradeTechStrings struct {
 
 // FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3/4 子集；赶集标两坞共用）。
 type FestivalStrings struct {
-	Market     string            // 「赶集」
-	Name       map[string]string // lake/harvest 两个节的名字
-	Title      string            // 「节庆」
-	NextFmt    string            // "下一个节：%s · %s第 %d 天"
-	CostFmt    string            // "盛办：%s"
-	Confirm    string            // 「确认」
-	Confirmed  string            // 「已确认」
-	CostLabel  string            // 花费片行行首词「盛办」
-	ShortLabel string            // 缺额片行行首词「缺」
-	ShortFmt   string            // "缺 %s"
+	Market      string            // 「赶集」
+	Name        map[string]string // lake/harvest 两个节的名字
+	Title       string            // 「节庆」
+	NextFmt     string            // "下一个节：%s · %s第 %d 天"
+	CostFmt     string            // "盛办：%s"
+	Confirm     string            // 「确认」
+	Confirmed   string            // 「已确认」
+	CostLabel   string            // 花费片行行首词「盛办」
+	ShortLabel  string            // 缺额片行行首词「缺」
+	ShortFmt    string            // "缺 %s"
+	Missed      string            // festival.missed
+	OpenedFmt   string            // festival.opened
+	TomorrowFmt string            // festival.tomorrow
 }
 
 // TownStrings 是城镇面板文案（TS strings.town，5.4-4）。
@@ -344,6 +418,10 @@ type OmenStrings struct {
 	Name           map[string]string // 六种年景
 	TownLineFmt    string            // 「今年年景：%s（%s）%s」（第三参是生效后缀或空串）
 	TownLineActive string            // 「 · 生效中」
+	NextYearFmt    string            // omen.nextYear
+	OpeningFmt     string            // omen.opening
+	ThisYearFmt    string            // omen.thisYear
+	ToastFmt       string            // omen.toast
 }
 
 // TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。
@@ -391,9 +469,12 @@ type VillagerStrings struct {
 
 // MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集；toast 归 5.8）。
 type MoodStrings struct {
-	Label       string            // "心情"
-	Band        map[string]string // cheerful/steady/low/leaving
-	LeavingNote string            // "想离开了"
+	Label           string            // "心情"
+	Band            map[string]string // cheerful/steady/low/leaving
+	LeavingNote     string            // "想离开了"
+	DepartToastFmt  string            // mood.departToast
+	LeavingAria     string            // mood.leavingAria
+	LeavingToastFmt string            // mood.leavingToast
 }
 
 // GuestStrings 是门外客人块（TS strings.guests 的 5.4-2 子集；toast 归 5.8）。
@@ -402,6 +483,10 @@ type GuestStrings struct {
 	Accept     string // "都收下"
 	Reject     string // "都请回"
 	WaitingFmt string // "等答复：还剩 %d 小时"
+	ArrivedFmt string // guests.arrived
+	BubbleAria string // guests.bubbleAria
+	Gone       string // guests.gone
+	JoinedFmt  string // guests.joined
 }
 
 // TraitStrings 是特质名与一句说明（TS strings.traits）。
@@ -412,14 +497,23 @@ type TraitStrings struct {
 
 // PetitionStrings 是愿望文案（TS strings.petition 的 5.4-2 子集：名片「想要」行）。
 type PetitionStrings struct {
-	Label    string            // "想要"
-	WishKind map[string]string // smoked-fish/festival/corn 三种短文案；building 那条直接用建筑名
+	Label      string            // "想要"
+	WishKind   map[string]string // smoked-fish/festival/corn 三种短文案；building 那条直接用建筑名
+	BubbleAria string            // petition.bubbleAria
+	DoneFmt    string            // petition.done
+	FallFmt    string            // petition.fall
+	LeftFmt    string            // petition.left
+	RaisedFmt  string            // petition.raised
+	WantFmt    string            // petition.want
+	WishFmt    string            // petition.wish
 }
 
 // HarvestStrings 是采集提示（TS strings.harvest 的 5.4-2 子集）。
 type HarvestStrings struct {
-	FullAria   string            // "库存已满"
-	NoResource map[string]string // wood/stone → 没有树/没有石头
+	FullAria        string            // "库存已满"
+	NoResource      map[string]string // wood/stone → 没有树/没有石头
+	DepletedAria    string            // harvest.depletedAria
+	GatheredAriaFmt string            // harvest.gatheredAria
 }
 
 // BuildPeopleAria 住房读数的读屏名（TS build.peopleAria）。
