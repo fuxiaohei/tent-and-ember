@@ -24,6 +24,8 @@ type Strings struct {
 	Assets     AssetsStrings
 	Trade      TradeStrings
 	Festival   FestivalStrings
+	Town       TownStrings
+	Omen       OmenStrings
 	Tile       TileStrings
 	Villager   VillagerStrings
 	Mood       MoodStrings
@@ -289,9 +291,55 @@ type TradeTechStrings struct {
 	BuyAriaFmt   string            // 读屏名："购买 %s，花费 %s"
 }
 
-// FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3 子集；赶集标两坞共用）。
+// FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3/4 子集；赶集标两坞共用）。
 type FestivalStrings struct {
-	Market string // 「赶集」
+	Market     string            // 「赶集」
+	Name       map[string]string // lake/harvest 两个节的名字
+	Title      string            // 「节庆」
+	NextFmt    string            // "下一个节：%s · %s第 %d 天"
+	CostFmt    string            // "盛办：%s"
+	Confirm    string            // 「确认」
+	Confirmed  string            // 「已确认」
+	CostLabel  string            // 花费片行行首词「盛办」
+	ShortLabel string            // 缺额片行行首词「缺」
+	ShortFmt   string            // "缺 %s"
+}
+
+// TownStrings 是城镇面板文案（TS strings.town，5.4-4）。
+type TownStrings struct {
+	Title        string
+	Food         TownFoodStrings
+	Consumption  TownConsumptionStrings
+	People       string // 「人口」
+	PeopleRowFmt string // "%s：住户 %d / %d"
+	PeopleSumFmt string // 「人口 %d」
+	Stores       string // 「仓储」
+	StoresRowFmt string // "%s：%s / %s"
+	StoresTotal  string // 「合计」
+	StoresSumFmt string // 「合计 %s / %s」
+}
+
+// TownFoodStrings 是口粮勾选块（TS strings.town.food）。
+type TownFoodStrings struct {
+	Label      string // 「食物」
+	Hint       string // 「小镇吃什么」
+	ValueFmt   string // 「1 条熏鱼按 %d 份食物算」
+	AtLeastOne string // 「至少留一种食物」
+}
+
+// TownConsumptionStrings 是消耗预估表（TS strings.town.consumption）。
+type TownConsumptionStrings struct {
+	Label     string            // 「消耗」
+	Day       string            // 「每天」
+	WinterFmt string            // 「过冬 · %d 天」
+	Row       map[string]string // food/wood/stone → 口粮/木头/石头
+}
+
+// OmenStrings 是年景文案（TS strings.omen 的 5.4-4 子集：Town 面板小字）。
+type OmenStrings struct {
+	Name           map[string]string // 六种年景
+	TownLineFmt    string            // 「今年年景：%s（%s）%s」（第三参是生效后缀或空串）
+	TownLineActive string            // 「 · 生效中」
 }
 
 // TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。

@@ -142,9 +142,11 @@ func buildToolbarRow(t i18n.Strings, d DockState, open, joinRight bool, a BuildD
 		},
 	}
 	if d.Placing == "" {
-		if joinRight {
-			// 只有一颗 Build：右侧方角接商队钮（TS .home_bottom-split 首钮规则）
-			build.Style.CornerRadii = core.Corners{TopLeft: tokens.Radius12, BottomLeft: tokens.Radius12}
+		// Town 在左共边（split 恒成立）：Build 是中段方角；末段（没 Trade 时）圆右角
+		build.Style.Margin = core.Edges{Left: -1}
+		build.Style.CornerRadii = core.Corners{}
+		if !joinRight {
+			build.Style.CornerRadii = core.Corners{TopRight: tokens.Radius12, BottomRight: tokens.Radius12}
 		}
 		return core.View{
 			TestID:   "hud-build-row",
@@ -152,8 +154,10 @@ func buildToolbarRow(t i18n.Strings, d DockState, open, joinRight bool, a BuildD
 			Children: []core.Node{build},
 		}
 	}
-	// 联排（TS 同款拼边）：Build 左圆右方、Cancel 左方右圆（joinRight 时右也方）
-	build.Style.CornerRadii = core.Corners{TopLeft: tokens.Radius12, BottomLeft: tokens.Radius12}
+	// 联排（TS .home_bottom-split）：Build / Cancel 都是中段方角共边，
+	// 末段（没 Trade 时 Cancel）圆右角
+	build.Style.CornerRadii = core.Corners{}
+	build.Style.Margin = core.Edges{Left: -1}
 	cancel := core.View{
 		TestID: "hud-build-cancel",
 		Style: func() core.Style {

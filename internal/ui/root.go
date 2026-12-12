@@ -279,6 +279,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						Stock:     view.Storage,
 						Tech:      view.Trade.Tech,
 					})
+					// 城镇坞读数（TS TownDockProps）：真变了才重建
+					hudHandle.SetTownState(&home.TownDockState{
+						Choices:  view.MealChoices,
+						Stock:    view.Storage,
+						Town:     view.Town,
+						Festival: view.Festival,
+						Omen:     view.Omen,
+						People:   len(view.Villagers),
+						Homes:    view.Homes,
+						Stores:   view.Stores,
+					})
 					// 地块卡读数（TS homeSnapshot 的 residents/workers/guests/frozen）
 					if selectedTile != nil {
 						coord := selectedTile.Coord
@@ -552,6 +563,37 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				BuyTech: func(id string) {
 					log.Printf("tiny-town/ui: 买科技 %s", id)
 					drv.BuyTech(id)
+				},
+				// —— 城镇坞（TS TownDock 的 on*）——
+				Center: func(coord sim.TileCoord) {
+					// TS focusStore：选中它把地块卡带出来、镜头飞过去、收面板
+					if selectedTile == nil || !sim.SameCoord(&selectedTile.Coord, &coord) {
+						drv.Select(&coord)
+					}
+					drv.CenterOn(coord)
+					hudHandle.SetDock("")
+				},
+				ToggleMeal: func(kind string) {
+					// TS toggleMealChoice：开 / 关一种（至少留一种由面板锁住）
+					cur := drv.View().MealChoices
+					next := []string{}
+					found := false
+					for _, c := range cur {
+						if c == kind {
+							found = true
+							continue
+						}
+						next = append(next, c)
+					}
+					if !found {
+						next = append(next, kind)
+					}
+					log.Printf("tiny-town/ui: 口粮 %s → %v", kind, next)
+					drv.SetMealChoices(next)
+				},
+				ConfirmFestival: func() {
+					log.Printf("tiny-town/ui: 确认节庆")
+					drv.ConfirmFestival()
 				},
 			}
 

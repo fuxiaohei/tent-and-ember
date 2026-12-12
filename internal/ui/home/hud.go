@@ -84,6 +84,10 @@ type HudActions struct {
 	Buy          func(lots map[string]float64) // 买入整单
 	DeliverOrder func(index int)               // 交割第几张订单
 	BuyTech      func(id string)               // 买科技
+
+	Center          func(coord sim.TileCoord) // 城镇坞：镜头飞到那一格（5.4-4）
+	ToggleMeal      func(kind string)         // 开 / 关一种口粮
+	ConfirmFestival func()                    // 确认今年的节
 }
 
 // Bar 是一栏（探针名字 + 节点）。
@@ -114,6 +118,8 @@ type Hud struct {
 	tradeLots *core.Signal[*tradeLotsSet]
 	tradeBuy  *core.Signal[*tradeLotsSet]
 	tradeHint *core.Signal[string]
+	// town 是城镇坞的读数（5.4-4；真变了才 Set）。
+	town *core.Signal[*TownDockState]
 	// bubble 是屏上那条格子气泡（同一时间只留一条，见 bubble.go）。
 	bubble   *core.Signal[*hudBubble]
 	bubbleID int
@@ -137,6 +143,7 @@ func NewHud(cx *core.Scope) *Hud {
 		tradeLots:   core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
 		tradeBuy:    core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
 		tradeHint:   core.NewSignal[string](cx, ""),
+		town:        core.NewSignal[*TownDockState](cx, nil),
 		bubble:      core.NewSignal[*hudBubble](cx, nil),
 		sites:       core.NewSignal[*siteProgressSet](cx, nil),
 	}
@@ -187,6 +194,14 @@ func (h *Hud) SetTradeState(next *TradeDockState) {
 	h.trade.Set(next)
 }
 
+// SetTownState 推城镇坞读数：真变了才写信号（避免每帧重建）。
+func (h *Hud) SetTownState(next *TownDockState) {
+	if reflect.DeepEqual(next, h.town.GetUntracked()) {
+		return
+	}
+	h.town.Set(next)
+}
+
 // DockState 是底部坞的展示状态（不随资源等慢状态变）。
 type DockState struct {
 	CampBuilt bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
@@ -212,6 +227,18 @@ func (h *Hud) SetDockState(next DockState) {
 // 否则子节点拿到错的盒高预算（同气泡不出画的内因）。
 func (h *Hud) Dock(a HudActions) core.Node {
 	dockRow := []core.Node{
+		TownDock(h.dock, h.town, h.openDock, TownDockActions{
+			Open: func(open bool) {
+				if open {
+					h.SetDock("town")
+				} else {
+					h.SetDock("")
+				}
+			},
+			Center:          a.Center,
+			ToggleMeal:      a.ToggleMeal,
+			ConfirmFestival: a.ConfirmFestival,
+		}),
 		BuildDock(h.dock, h.openDock, h.buildTab, BuildDockActions{
 			Toggle: a.ToggleBuild,
 			Pick:   a.PickBuilding,

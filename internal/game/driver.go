@@ -473,6 +473,19 @@ func (d *GameDriver) UpgradeCamp() {
 	d.world.Input.UpgradeCamp = &requested
 }
 
+// ConfirmFestival 确认今年的节（TS confirmFestival）：资源够才生效，不够当没点。
+func (d *GameDriver) ConfirmFestival() {
+	confirmed := true
+	d.world.Input.ConfirmFestival = &confirmed
+}
+
+// CenterOn 镜头平滑挪到那一格（TS centerOn）。
+func (d *GameDriver) CenterOn(coord sim.TileCoord) {
+	if fly, ok := d.scene.(interface{ FlyToTile(sim.TileCoord) }); ok {
+		fly.FlyToTile(coord)
+	}
+}
+
 // UpgradeGreatCamp 把大营建镇（found-town，v0.4.0）：条件判定在世界里再做一遍。
 func (d *GameDriver) UpgradeGreatCamp() {
 	requested := true
