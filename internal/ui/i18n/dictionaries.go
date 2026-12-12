@@ -613,7 +613,7 @@ var en = Strings{
 		BuyFull:         "Storage is full",
 		Order: TradeOrderStrings{
 			Label:   "Orders",
-			ItemFmt: "%v %s",
+			ItemFmt: "%[2]v %[1]s", // en 量在前（"480 Food"）；参数序恒 (name, units)
 			Submit:  "Deal",
 			Done:    "Done",
 		},

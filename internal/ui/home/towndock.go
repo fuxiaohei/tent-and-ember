@@ -45,8 +45,8 @@ type TownDockActions struct {
 	ConfirmFestival func()                    // 确认今年的节
 }
 
-// TownDock 建城镇坞。campBuilt 时出现（TS Show when campBuilt）；
-// state 是读数信号，AGE II 的行目按 dockState.Age 走。
+// TownDock 建城镇坞按钮（弹层走 Hud.dockPopups，见那边头注）。
+// campBuilt 时出现（TS Show when campBuilt）；AGE II 的行目按 dockState.Age 走。
 func TownDock(dockState *core.Signal[DockState], state *core.Signal[*TownDockState], openDock *core.Signal[string], a TownDockActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		t := i18n.T()
@@ -54,21 +54,15 @@ func TownDock(dockState *core.Signal[DockState], state *core.Signal[*TownDockSta
 		if !d.CampBuilt {
 			return core.View{} // 有营地才有小镇面板
 		}
-		s := state.Get()
 		open := openDock.Get() == "town"
-		var popups []core.Node
-		if open && s != nil {
-			popups = append(popups, townMenu(t, s, d.Age, a))
-		}
 		return core.View{
 			TestID: "hud-towndock",
 			Style: core.Style{
 				Direction:     core.Column,
 				AlignItems:    core.AlignCenter,
-				Gap:           buildPopupGap,
 				PointerEvents: core.PointerEventsNone,
 			},
-			Children: append(popups, townButton(t, open, a)),
+			Children: []core.Node{townButton(t, open, a)},
 		}
 	})
 }
@@ -103,6 +97,7 @@ func townMenu(t i18n.Strings, s *TownDockState, age int, a TownDockActions) core
 			st.RowGap = 12
 			st.Width = core.Pt(560)
 			st.Padding = core.Symmetric(14, 14)
+			st.Shadows = tokens.ShadowModal // .home_town-menu 与两坞菜单共用块
 			return st
 		}(),
 		Children: []core.Node{
@@ -148,7 +143,7 @@ func townColLeft() core.Style {
 func townColRight() core.Style {
 	return core.Style{
 		Padding:     core.Edges{Left: 16},
-		BorderWidth: 1,
+		Borders:     core.Edges{Left: 1}, // 只左边线
 		BorderColor: core.RGB(tokens.BorderSoft),
 	}
 }
@@ -201,36 +196,35 @@ func townFoodRow(t i18n.Strings, stock sim.ResourceStock, kind string, on, locke
 	if on {
 		boxStyle.BorderColor = core.RGB(0x3f3f46)
 		boxStyle.Background = core.RGB(0x3f3f46)
+		boxStyle.Color = core.RGB(0xffffff) // 勾是白的（.home_town-food-box color:#fff）
 		boxKids = []core.Node{icons.Icon("Check", 14)}
 	}
 	label := ""
 	if locked {
 		label = fmt.Sprintf("%s — %s", t.Resources.Name[kind], t.Town.Food.AtLeastOne)
 	}
+	nameStyle := townFoodNameText()
+	if locked {
+		nameStyle.Color = core.RGB(tokens.TextFaint) // 锁着灰一档（至少留一种）
+	}
 	return core.View{
-		Style: func() core.Style {
-			s := core.Style{
-				Direction:     core.Row,
-				AlignItems:    core.AlignCenter,
-				Gap:           8,
-				Height:        core.Pt(32),
-				Margin:        core.Symmetric(0, -8),
-				Padding:       core.Symmetric(0, 8),
-				BorderWidth:   1,
-				BorderColor:   core.RGBA(0xffffff, 0),
-				CornerRadius:  8,
-				PointerEvents: core.PointerEventsOn,
-			}
-			if locked {
-				s.Color = core.RGB(tokens.TextFaint) // 锁着灰一档（至少留一种）
-			}
-			return s
-		}(),
+		Style: core.Style{
+			Direction:     core.Row,
+			AlignItems:    core.AlignCenter,
+			Gap:           8,
+			Height:        core.Pt(32),
+			Margin:        core.Symmetric(0, -8),
+			Padding:       core.Symmetric(0, 8),
+			BorderWidth:   1,
+			BorderColor:   core.RGBA(0xffffff, 0),
+			CornerRadius:  8,
+			PointerEvents: core.PointerEventsOn,
+		},
 		Label:   label,
 		OnPress: func(core.PressEvent) { onToggle() },
 		Children: []core.Node{
 			resIcon16(kind),
-			core.Text{Content: t.Resources.Name[kind], Style: townFoodNameText()},
+			core.Text{Content: t.Resources.Name[kind], Style: nameStyle},
 			core.Text{Content: sim.FormatResource(stock.At(kind)), Style: tradeStockText()},
 			core.View{Style: boxStyle, Children: boxKids},
 		},
@@ -361,10 +355,10 @@ func townPeopleBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 			i18n.BuildingValue(t.Assets.Buildings[home.Building], home.Serial),
 			fmt.Sprintf("%d / %d", home.Residents, home.Capacity),
 			fmt.Sprintf(t.Town.PeopleRowFmt, i18n.BuildingValue(t.Assets.Buildings[home.Building], home.Serial), home.Residents, home.Capacity),
-			func() { a.Center(home.Coord) }))
+			townValueText(), func() { a.Center(home.Coord) }))
 	}
-	rows = append(rows, townPeopleRow(t.Town.People, fmt.Sprintf("%d", s.People),
-		fmt.Sprintf(t.Town.PeopleSumFmt, s.People), nil))
+	rows = append(rows, townSumRow(t.Town.People, fmt.Sprintf("%d", s.People),
+		fmt.Sprintf(t.Town.PeopleSumFmt, s.People)))
 	return core.View{
 		Style: core.Style{
 			Display:             core.DisplayGrid,
@@ -372,7 +366,7 @@ func townPeopleBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 			RowGap:              8,
 			ColumnGap:           12,
 			AlignContent:        core.AlignStart,
-			BorderWidth:         1,
+			Borders:             core.Edges{Top: 1}, // 只上边线
 			BorderColor:         core.RGB(tokens.BorderSoft),
 			Padding:             core.Edges{Top: 8},
 		},
@@ -381,7 +375,8 @@ func townPeopleBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 }
 
 // townPeopleRow 是人口 / 仓储块的一行（列式：名 + 读数；可点跳格）。
-func townPeopleRow(name, value, aria string, onPress func()) core.Node {
+// valueStyle 是读数文字的样式（满仓换琉珀，.home_town-value-full）。
+func townPeopleRow(name, value, aria string, valueStyle core.Style, onPress func()) core.Node {
 	row := core.View{
 		Style: core.Style{
 			Direction:     core.Column,
@@ -393,7 +388,7 @@ func townPeopleRow(name, value, aria string, onPress func()) core.Node {
 		Label: aria,
 		Children: []core.Node{
 			core.Text{Content: name, Style: townNameText()},
-			core.Text{Content: value, Style: townValueText()},
+			core.Text{Content: value, Style: valueStyle},
 		},
 	}
 	if onPress != nil {
@@ -402,7 +397,25 @@ func townPeopleRow(name, value, aria string, onPress func()) core.Node {
 	return row
 }
 
-// gridSpan 是占满一行的块标题（.home_town-label）。
+// townSumRow 是合计行（.home_town-people-row:last-child：通栏一行、名左值右）。
+func townSumRow(name, value, aria string) core.Node {
+	return core.View{
+		Style: core.Style{
+			Direction:      core.Row,
+			AlignItems:     core.AlignCenter,
+			JustifyContent: core.JustifySpaceBetween,
+			Padding:        core.Symmetric(2, 4),
+			GridColumn:     core.GridLines{Start: core.GridSpan(2)},
+		},
+		Label: aria,
+		Children: []core.Node{
+			core.Text{Content: name, Style: townNameText()},
+			core.Text{Content: value, Style: townValueText()},
+		},
+	}
+}
+
+// gridSpan 是占满一行的块标题（.home_town-people > .home_town-label）。
 func gridSpan(label string, style core.Style) core.Node {
 	return core.View{
 		Style:    core.Style{GridColumn: core.GridLines{Start: core.GridSpan(2)}},
@@ -437,13 +450,17 @@ func townStoresBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 		capacity += store.Capacity
 		name := i18n.BuildingValue(t.Assets.Buildings[store.Building], warehouseIndex(store))
 		value := fmt.Sprintf("%s / %s", sim.FormatResource(store.Total), sim.FormatResource(store.Capacity))
+		valueStyle := townValueText()
+		if store.Total >= store.Capacity {
+			valueStyle = townFullValueText() // 满仓琉珀（.home_town-value-full）
+		}
 		rows = append(rows, townPeopleRow(name, value,
 			fmt.Sprintf(t.Town.StoresRowFmt, name, sim.FormatResource(store.Total), sim.FormatResource(store.Capacity)),
-			func() { a.Center(store.Coord) }))
+			valueStyle, func() { a.Center(store.Coord) }))
 	}
-	rows = append(rows, townPeopleRow(t.Town.StoresTotal,
+	rows = append(rows, townSumRow(t.Town.StoresTotal,
 		fmt.Sprintf("%s / %s", sim.FormatResource(total), sim.FormatResource(capacity)),
-		fmt.Sprintf(t.Town.StoresSumFmt, sim.FormatResource(total), sim.FormatResource(capacity)), nil))
+		fmt.Sprintf(t.Town.StoresSumFmt, sim.FormatResource(total), sim.FormatResource(capacity))))
 	return core.View{
 		Style: core.Style{
 			Display:             core.DisplayGrid,
@@ -451,7 +468,7 @@ func townStoresBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 			RowGap:              8,
 			ColumnGap:           12,
 			AlignContent:        core.AlignStart,
-			BorderWidth:         1,
+			Borders:             core.Edges{Top: 1}, // 只上边线
 			BorderColor:         core.RGB(tokens.BorderSoft),
 			Padding:             core.Edges{Top: 8},
 		},
@@ -504,7 +521,7 @@ func townFestivalBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core
 				style = tileWarningText()
 			}
 			items = append(items, core.View{
-				Style: tradeChipStyle(),
+				Style: townChipStyle(), // .home_town-chip（比订单胶囊小一码）
 				Children: []core.Node{
 					resIcon16(chip.kind),
 					core.Text{Content: sim.FormatResource(chip.amount), Style: style},
@@ -563,30 +580,37 @@ func townFestivalBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core
 			Direction:   core.Column,
 			Gap:         6,
 			Padding:     core.Edges{Top: 8},
-			BorderWidth: 1,
+			Borders:     core.Edges{Top: 1}, // 只上边线（.home_town-festival）
 			BorderColor: core.RGB(tokens.BorderSoft),
 		},
 		Children: children,
 	}
 }
 
-// townConfirmButton 是「确认」钮（.home_town-festival-choice：白底整宽 32 高）。
+// townConfirmButton 是「确认」钮（.home_town-festival-choice：白底整宽 32 高；
+// 禁用 0.5）。
 func townConfirmButton(t i18n.Strings, affordable bool, a TownDockActions) core.Node {
 	return core.View{
-		Style: core.Style{
-			Height:         core.Pt(32),
-			Padding:        core.Edges{Left: 14, Right: 14},
-			BorderWidth:    1,
-			BorderColor:    core.RGB(tokens.BorderSoft),
-			CornerRadius:   8,
-			Background:     core.RGB(0xffffff),
-			AlignSelf:      core.AlignStretch,
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifyCenter,
-			PointerEvents:  core.PointerEventsOn,
-		},
-		Children: []core.Node{core.Text{Content: t.Festival.Confirm, Style: tradeNumText(false)}},
+		Style: func() core.Style {
+			s := core.Style{
+				Height:         core.Pt(32),
+				Padding:        core.Edges{Left: 14, Right: 14},
+				BorderWidth:    1,
+				BorderColor:    core.RGB(tokens.BorderSoft),
+				CornerRadius:   8,
+				Background:     core.RGB(0xffffff),
+				AlignSelf:      core.AlignStretch,
+				Direction:      core.Row,
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
+				PointerEvents:  core.PointerEventsOn,
+			}
+			if !affordable {
+				s.Opacity = core.Alpha(0.5) // .home_town-festival-choice:disabled
+			}
+			return s
+		}(),
+		Children: []core.Node{core.Text{Content: t.Festival.Confirm, Style: townValueDarkText()}},
 		OnPress: func(core.PressEvent) {
 			if affordable {
 				a.ConfirmFestival()
@@ -689,4 +713,25 @@ func townCostLabelText() core.Style {
 	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextFaint))
 	s.MinWidth = core.Pt(39) // 2.6em × 15px
 	return s
+}
+
+// townFullValueText 是满仓读数（.home_town-value-full #b45309 600）。
+func townFullValueText() core.Style {
+	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(0xb45309))
+	s.FontVariant = core.FontTabularNums
+	return s
+}
+
+// townChipStyle 是节庆花费胶囊（.home_town-chip：比订单胶囊小一码）。
+func townChipStyle() core.Style {
+	return core.Style{
+		Direction:    core.Row,
+		AlignItems:   core.AlignCenter,
+		Gap:          4,
+		Padding:      core.Symmetric(2, 8),
+		BorderWidth:  1,
+		BorderColor:  core.RGB(tokens.BorderSoft),
+		CornerRadius: 6,
+		Background:   core.RGB(0xfafafa),
+	}
 }

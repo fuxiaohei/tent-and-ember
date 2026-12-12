@@ -380,7 +380,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						}
 					case game.DayStartedEvent:
 						log.Printf("tiny-town/ui: 游戏日翻页（自动存档点）")
-						if !game.WriteSave(game.SlotAuto, drv.SaveGame()) {
+						if game.WriteSave(game.SlotAuto, drv.SaveGame()) {
+							// TS gameEvents：存盘成功顶部弹一条（失败只记日志）
+							hudHandle.Toast(i18n.T().Save.AutoSaved)
+						} else {
 							log.Printf("tiny-town/ui: 自动存档失败（存储不可用）")
 						}
 					case game.BuildingPlacedEvent:
@@ -574,20 +577,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					hudHandle.SetDock("")
 				},
 				ToggleMeal: func(kind string) {
-					// TS toggleMealChoice：开 / 关一种（至少留一种由面板锁住）
-					cur := drv.View().MealChoices
-					next := []string{}
-					found := false
-					for _, c := range cur {
-						if c == kind {
-							found = true
-							continue
-						}
-						next = append(next, c)
-					}
-					if !found {
-						next = append(next, kind)
-					}
+					// TS toggleMealChoice：开 / 关一种；关最后一种原样交回，
+					// 结果过 normalizeMealChoices（顺序 = 进食优先级）
+					next := sim.ToggleMealChoice(drv.View().MealChoices, kind)
 					log.Printf("tiny-town/ui: 口粮 %s → %v", kind, next)
 					drv.SetMealChoices(next)
 				},

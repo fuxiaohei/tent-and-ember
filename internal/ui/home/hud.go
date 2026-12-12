@@ -9,6 +9,8 @@ import (
 
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/sim/world"
+	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/tokens"
 )
 
@@ -178,7 +180,8 @@ func (h *Hud) SetDock(name string) {
 }
 
 // SetTradeState 推贸易坞读数：真变了才写信号（避免每帧重建）。
-// 商队走了 / 状态变了：收起 dock、清空选择与提示（TS createEffect 同款）。
+// 商队走了 / 状态变了：收起 dock、清空选择与提示（TS createEffect 同款）；
+// 库存变了：已选步数钳回新的整步上限（TS 另一条 createEffect）。
 func (h *Hud) SetTradeState(next *TradeDockState) {
 	if reflect.DeepEqual(next, h.trade.GetUntracked()) {
 		return
@@ -191,7 +194,41 @@ func (h *Hud) SetTradeState(next *TradeDockState) {
 		h.tradeBuy.Set(tradeEmpty())
 		h.tradeHint.Set("")
 	}
+	if next != nil {
+		h.clampTradeLots(next.Offer)
+	}
 	h.trade.Set(next)
+}
+
+// clampTradeLots 已选步数不能超过新的整步上限；清单里没了的种类直接丢。
+func (h *Hud) clampTradeLots(offer []world.TradeOfferView) {
+	cur := h.tradeLots.GetUntracked()
+	if cur == nil {
+		return
+	}
+	maxOf := map[string]float64{}
+	for _, row := range offer {
+		maxOf[row.Kind] = row.Max
+	}
+	next := map[string]float64{}
+	changed := false
+	for kind, count := range cur.m {
+		max, ok := maxOf[kind]
+		if !ok {
+			changed = true
+			continue
+		}
+		if count > max {
+			count = max
+			changed = true
+		}
+		if count > 0 {
+			next[kind] = count
+		}
+	}
+	if changed {
+		h.tradeLots.Set(&tradeLotsSet{m: next})
+	}
 }
 
 // SetTownState 推城镇坞读数：真变了才写信号（避免每帧重建）。
@@ -226,38 +263,41 @@ func (h *Hud) SetDockState(next DockState) {
 // 坞层用显式撑满全屏的盒 + 内容流式底对齐：绝对定位节点的尺寸必须有确定来源，
 // 否则子节点拿到错的盒高预算（同气泡不出画的内因）。
 func (h *Hud) Dock(a HudActions) core.Node {
+	buildActions := BuildDockActions{
+		Toggle: a.ToggleBuild,
+		Pick:   a.PickBuilding,
+		Menu:   a.BuildMenu,
+		Cancel: a.CancelPlacing,
+	}
+	tradeActions := TradeDockActions{
+		Open: func(open bool) {
+			if open {
+				h.SetDock("trade")
+			} else {
+				h.SetDock("")
+			}
+		},
+		Trade:        a.Trade,
+		Buy:          a.Buy,
+		DeliverOrder: a.DeliverOrder,
+		BuyTech:      a.BuyTech,
+	}
+	townActions := TownDockActions{
+		Open: func(open bool) {
+			if open {
+				h.SetDock("town")
+			} else {
+				h.SetDock("")
+			}
+		},
+		Center:          a.Center,
+		ToggleMeal:      a.ToggleMeal,
+		ConfirmFestival: a.ConfirmFestival,
+	}
 	dockRow := []core.Node{
-		TownDock(h.dock, h.town, h.openDock, TownDockActions{
-			Open: func(open bool) {
-				if open {
-					h.SetDock("town")
-				} else {
-					h.SetDock("")
-				}
-			},
-			Center:          a.Center,
-			ToggleMeal:      a.ToggleMeal,
-			ConfirmFestival: a.ConfirmFestival,
-		}),
-		BuildDock(h.dock, h.openDock, h.buildTab, BuildDockActions{
-			Toggle: a.ToggleBuild,
-			Pick:   a.PickBuilding,
-			Menu:   a.BuildMenu,
-			Cancel: a.CancelPlacing,
-		}),
-		TradeDock(h.dock, h.trade, h.openDock, h.tradeTab, h.tradeLots, h.tradeBuy, h.tradeHint, TradeDockActions{
-			Open: func(open bool) {
-				if open {
-					h.SetDock("trade")
-				} else {
-					h.SetDock("")
-				}
-			},
-			Trade:        a.Trade,
-			Buy:          a.Buy,
-			DeliverOrder: a.DeliverOrder,
-			BuyTech:      a.BuyTech,
-		}),
+		TownDock(h.dock, h.town, h.openDock, townActions),
+		BuildDock(h.dock, h.openDock, buildActions),
+		TradeDock(h.dock, h.trade, h.openDock, h.tradeHint, tradeActions),
 	}
 	return core.View{
 		TestID: "hud-bottom",
@@ -270,17 +310,68 @@ func (h *Hud) Dock(a HudActions) core.Node {
 			Direction:      core.Column,
 			JustifyContent: core.JustifyEnd,  // .home_bottom bottom: 16（行贴底）
 			AlignItems:     core.AlignCenter, // .home_bottom 居中
+			Gap:            buildPopupGap,    // 弹层底到行顶 6（TS bottom: calc(100% + 6px)）
 			Padding:        core.Edges{Bottom: hudInset},
 			PointerEvents:  core.PointerEventsNone,
 		},
 		Children: []core.Node{
+			h.dockPopups(buildActions, tradeActions, townActions),
 			core.View{
-				// .home_bottom：列底对齐的坞行（Town/Build/Trade 并排，Town 归 5.4-4）
+				// .home_bottom：列底对齐的坞行（Town/Build/Trade 并排）
 				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignEnd},
 				Children: dockRow,
 			},
 		},
 	}
+}
+
+// dockPopups 是坞弹层（建造/贸易/城镇菜单 + 两类提示胶囊）。
+//
+// **弹层锚整行，不进各坞列**（TS .home_build-popups 的 containing block 是
+// .home_bottom 整行，left:50% = 行心 = 屏心）：早先把弹层放各坞列里，弹层宽度
+// 会把列撑宽、邻坞按钮被挤走（P5.4-4 实机：展开小镇面板后「建造」飞到右边）。
+// 现结构 = 全屏盒内 [弹层列, 按钮行]，行宽只由按钮决定，弹层在上方独立流。
+func (h *Hud) dockPopups(ba BuildDockActions, ta TradeDockActions, wa TownDockActions) core.Node {
+	return core.Dynamic(func(*core.Scope) core.Node {
+		t := i18n.T()
+		d := h.dock.Get()
+		open := h.openDock.Get()
+		popups := []core.Node{}
+		if d.Placing != "" {
+			popups = append(popups, buildHint(t))
+		}
+		if d.CampBuilt && open == "build" {
+			popups = append(popups, buildMenu(t, d, h.buildTab.Get(), h.buildTab, ba))
+		}
+		if d.Age >= 2 {
+			if th := h.tradeHint.Get(); th != "" {
+				popups = append(popups, tradeHintNode(tradeHintText(t, th)))
+			}
+			if open == "trade" {
+				if s := h.trade.Get(); s != nil {
+					popups = append(popups, tradeMenu(t, s, true, h.tradeTab.Get(), h.tradeTab,
+						h.tradeLots.Get(), h.tradeBuy.Get(), h.tradeLots, h.tradeBuy, h.tradeHint, ta))
+				}
+			}
+		}
+		if d.CampBuilt && open == "town" {
+			if s := h.town.Get(); s != nil {
+				popups = append(popups, townMenu(t, s, d.Age, wa))
+			}
+		}
+		if len(popups) == 0 {
+			return core.View{}
+		}
+		return core.View{
+			Style: core.Style{
+				Direction:     core.Column,
+				AlignItems:    core.AlignCenter,
+				Gap:           buildPopupGap,
+				PointerEvents: core.PointerEventsNone,
+			},
+			Children: popups,
+		}
+	})
 }
 
 // anyOpen 是不是有下拉 / 坞开着。

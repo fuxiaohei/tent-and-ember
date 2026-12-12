@@ -93,10 +93,10 @@ func tradeLotsMap(s *tradeLotsSet) map[string]float64 {
 	return m
 }
 
-// TradeDock 建贸易坞。AGE II 才出现（TS Show when age≥2）；state 是读数信号；
-// tab/lots/buyLots/hint 是坞局部状态（Hud 持有，挂长命 scope）。
-func TradeDock(dockState *core.Signal[DockState], state *core.Signal[*TradeDockState], openDock, tab *core.Signal[string],
-	lots, buyLots *core.Signal[*tradeLotsSet], hint *core.Signal[string], a TradeDockActions) core.Node {
+// TradeDock 建贸易坞按钮（弹层走 Hud.dockPopups，见那边头注）。
+// AGE II 才出现（TS Show when age≥2）；state 是读数信号。
+func TradeDock(dockState *core.Signal[DockState], state *core.Signal[*TradeDockState], openDock *core.Signal[string],
+	hint *core.Signal[string], a TradeDockActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		t := i18n.T()
 		if dockState.Get().Age < 2 {
@@ -104,28 +104,14 @@ func TradeDock(dockState *core.Signal[DockState], state *core.Signal[*TradeDockS
 		}
 		s := state.Get()
 		open := openDock.Get() == "trade"
-		page := tab.Get()
-		sell := lots.Get()
-		buySel := buyLots.Get()
-		h := hint.Get()
-
-		var popups []core.Node
-		if h != "" {
-			popups = append(popups, tradeHintNode(h))
-		}
-		if open && s != nil {
-			popups = append(popups, tradeMenu(t, s, open, page, tab, sell, buySel, lots, buyLots, hint, a))
-		}
-		button := tradeButton(t, s, open, hint, a)
 		return core.View{
 			TestID: "hud-tradedock",
 			Style: core.Style{
 				Direction:     core.Column,
 				AlignItems:    core.AlignCenter,
-				Gap:           buildPopupGap,
 				PointerEvents: core.PointerEventsNone,
 			},
-			Children: append(popups, button),
+			Children: []core.Node{tradeButton(t, s, open, hint, a)},
 		}
 	})
 }
@@ -140,6 +126,18 @@ func tradeHintNode(text string) core.Node {
 			Content: text,
 			Style:   hintTextStyle(),
 		}},
+	}
+}
+
+// tradeHintText 是提示的一句文案：缺什么 / 放不下（TS hintText）。
+func tradeHintText(t i18n.Strings, key string) string {
+	switch key {
+	case "full":
+		return t.Trade.BuyFull
+	case "no-market":
+		return t.Trade.LockedNoMarket
+	default:
+		return t.Trade.LockedNoCaravan
 	}
 }
 
@@ -165,7 +163,11 @@ func tradeButton(t i18n.Strings, s *TradeDockState, open bool, hint *core.Signal
 		Label: aria,
 		OnPress: func(core.PressEvent) {
 			if locked {
-				hint.Set(s.Reason)
+				key := "no-caravan" // s 尚未推（首帧前）：按最常见的锁因给提示
+				if s != nil {
+					key = s.Reason
+				}
+				hint.Set(key)
 				a.Open(false)
 				return
 			}
@@ -215,7 +217,7 @@ func tradeMenu(t i18n.Strings, s *TradeDockState, open bool, page string, tab *c
 			st.Padding = core.Symmetric(6, 6)
 			st.Direction = core.Column
 			st.Gap = 2
-			st.Shadows = tokens.ShadowFloat
+			st.Shadows = tokens.ShadowModal
 			return st
 		}(),
 		Children: children,
@@ -258,7 +260,7 @@ func tradeSellPage(t i18n.Strings, s *TradeDockState, sel *tradeLotsSet, lots *c
 			func() { lots.Set(tradeLotsWith(sel, row.Kind, count-1)) },
 			func() { lots.Set(tradeLotsWith(sel, row.Kind, count+1)) }))
 	}
-	children = append(children, tradeTotalRow(t, fmt.Sprintf(t.Trade.TotalFmt, tradeNum(total)), total > 0, func() {
+	children = append(children, tradeTotalRow(t, t.Trade.Sell, fmt.Sprintf(t.Trade.TotalFmt, tradeNum(total)), total > 0, func() {
 		if total <= 0 {
 			return
 		}
@@ -292,7 +294,7 @@ func tradeBuyPage(t i18n.Strings, s *TradeDockState, sel *tradeLotsSet, buyLots 
 	}
 	coin := s.Stock.At("coin")
 	disabled := buyTotal <= 0 || buyTotal > coin
-	children = append(children, tradeTotalRow(t, fmt.Sprintf(t.Trade.BuyTotalFmt, tradeNum(buyTotal)), buyTotal > 0, func() {
+	children = append(children, tradeTotalRow(t, t.Trade.Buy, fmt.Sprintf(t.Trade.BuyTotalFmt, tradeNum(buyTotal)), buyTotal > 0, func() {
 		if disabled {
 			return
 		}
@@ -355,28 +357,28 @@ func tradeStep(count float64, minusDisabled, plusDisabled bool, onMinus, onPlus 
 	}
 }
 
-// tradeStepButton 是 − / + 钮（.home_trade-step button 26×26）。
+// tradeStepButton 是 − / + 钮（.home_trade-step button 26×26；禁用整钮 0.35）。
 func tradeStepButton(label string, disabled bool, onPress func()) core.Node {
 	return core.View{
-		Style: core.Style{
-			Width:          core.Pt(26),
-			Height:         core.Pt(26),
-			BorderWidth:    1,
-			BorderColor:    core.RGB(tokens.Border),
-			CornerRadius:   8,
-			Background:     core.RGB(0xffffff),
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifyCenter,
-			PointerEvents:  core.PointerEventsOn,
-		},
-		Children: []core.Node{core.Text{Content: label, Style: func() core.Style {
-			s := tradeNumText(false)
+		Style: func() core.Style {
+			s := core.Style{
+				Width:          core.Pt(26),
+				Height:         core.Pt(26),
+				BorderWidth:    1,
+				BorderColor:    core.RGB(tokens.Border),
+				CornerRadius:   8,
+				Background:     core.RGB(0xffffff),
+				Direction:      core.Row,
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
+				PointerEvents:  core.PointerEventsOn,
+			}
 			if disabled {
 				s.Opacity = core.Alpha(0.35)
 			}
 			return s
-		}()}},
+		}(),
+		Children: []core.Node{core.Text{Content: label, Style: tradeNumText(false)}},
 		OnPress: func(core.PressEvent) {
 			if !disabled {
 				onPress()
@@ -386,7 +388,8 @@ func tradeStepButton(label string, disabled bool, onPress func()) core.Node {
 }
 
 // tradeTotalRow 是合计行：左侧金币合计 + 右侧确认钮（.home_trade-total）。
-func tradeTotalRow(t i18n.Strings, totalText string, hasTotal bool, onConfirm func()) core.Node {
+// label 是确认钮的字样（卖出 / 买入随页）。
+func tradeTotalRow(t i18n.Strings, label, totalText string, hasTotal bool, onConfirm func()) core.Node {
 	total := []core.Node{}
 	if hasTotal {
 		total = append(total, icons.Icon("Coin", 16), core.Text{Content: totalText, Style: tradeNumText(true)})
@@ -396,34 +399,40 @@ func tradeTotalRow(t i18n.Strings, totalText string, hasTotal bool, onConfirm fu
 			Direction:   core.Row,
 			AlignItems:  core.AlignCenter,
 			Gap:         8,
-			Margin:      core.Edges{Top: 2},
 			Padding:     core.Edges{Top: 4, Bottom: 2, Left: 6, Right: 6},
-			BorderWidth: 1,
+			Borders:     core.Edges{Top: 1}, // .home_trade-total 只有上边线
 			BorderColor: core.RGB(tokens.BorderSoft),
 		},
 		Children: []core.Node{
 			core.View{Style: tradeGainStyle(), Children: total},
-			tradeConfirmButton(t.Trade.Sell, hasTotal, onConfirm),
+			tradeConfirmButton(label, hasTotal, onConfirm),
 		},
 	}
 }
 
-// tradeConfirmButton 是卖出 / 买入确认钮（.home_trade-confirm 深底白字 28 高）。
+// tradeConfirmButton 是卖出 / 买入确认钮（.home_trade-confirm 深底白字 28 高；
+// 禁用 0.35）。
 func tradeConfirmButton(label string, disabled bool, onPress func()) core.Node {
 	return core.View{
-		Style: core.Style{
-			Height:         core.Pt(28),
-			Padding:        core.Edges{Left: 12, Right: 12},
-			BorderWidth:    1,
-			BorderColor:    core.RGB(tokens.Border),
-			CornerRadius:   8,
-			Background:     core.RGB(0x3f3f46),
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifyCenter,
-			PointerEvents:  core.PointerEventsOn,
-		},
-		Children: []core.Node{core.Text{Content: label, Style: tradeNumText(true)}},
+		Style: func() core.Style {
+			s := core.Style{
+				Height:         core.Pt(28),
+				Padding:        core.Edges{Left: 12, Right: 12},
+				BorderWidth:    1,
+				BorderColor:    core.RGB(tokens.Border),
+				CornerRadius:   8,
+				Background:     core.RGB(0x3f3f46),
+				Direction:      core.Row,
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
+				PointerEvents:  core.PointerEventsOn,
+			}
+			if disabled {
+				s.Opacity = core.Alpha(0.35) // .home_trade-confirm:disabled
+			}
+			return s
+		}(),
+		Children: []core.Node{core.Text{Content: label, Style: tileOnDarkText()}}, // 深底白字
 		OnPress: func(core.PressEvent) {
 			if !disabled {
 				onPress()
@@ -447,7 +456,7 @@ func tradeOrders(t i18n.Strings, s *TradeDockState, a TradeDockActions) core.Nod
 				Style: tradeChipStyle(),
 				Children: []core.Node{
 					resIcon16(item.Kind),
-					core.Text{Content: fmt.Sprintf(t.Trade.Order.ItemFmt, t.Resources.Name[item.Kind], tradeNum(item.Units)), Style: tradeNumText(false)},
+					core.Text{Content: fmt.Sprintf(t.Trade.Order.ItemFmt, t.Resources.Name[item.Kind], tradeNum(item.Units)), Style: townValueDarkText()},
 				},
 			})
 		}
@@ -552,13 +561,7 @@ func tradeTechCard(t i18n.Strings, s *TradeDockState, spec sim.TechSpec, a Trade
 			costLabel += " + "
 		}
 		costLabel += label
-		costs = append(costs, core.View{
-			Style: tradeCostChipStyle(),
-			Children: []core.Node{
-				resIcon16(cost.Kind),
-				core.Text{Content: tradeNum(cost.Amount), Style: tradeNumText(false)},
-			},
-		})
+		costs = append(costs, buildCostItem(t, cost)) // .home_build-cost 同款（600 字重）
 	}
 	affordable := sim.CanAfford(s.Stock, spec.Cost)
 	return core.View{
@@ -566,7 +569,8 @@ func tradeTechCard(t i18n.Strings, s *TradeDockState, spec sim.TechSpec, a Trade
 		Style: func() core.Style {
 			st := tradeTechItemStyle()
 			if len(sim.TechSpecs)-len(s.Tech.Owned) == 1 {
-				st.FlexBasis = core.Pt(200) // 只剩一张限宽
+				st.FlexBasis = core.Pt(200) // 只剩一张限宽（.home_trade-tech-items-single）
+				st.FlexGrow = 0             // flex: 0 1 200px
 			}
 			return st
 		}(),
@@ -694,11 +698,6 @@ func tradeChipStyle() core.Style {
 		CornerRadius: 8,
 		Background:   core.RGB(0xfafafa),
 	}
-}
-
-// tradeCostChipStyle 是科技费用项（.home_build-cost 同款）。
-func tradeCostChipStyle() core.Style {
-	return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4}
 }
 
 // tradeCostsStyle 是费用行（wrap 居中）。

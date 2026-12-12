@@ -53,22 +53,17 @@ func buildTabs(age int) []string {
 	return tabs
 }
 
-// BuildDock 建底部居中的建造区。dock 是坞状态信号（营地 / AGE / 放置）、
-// openDock 是开合状态（「build」/空串）、tab 是分页状态（初值 gathering）。
-func BuildDock(dock *core.Signal[DockState], openDock, tab *core.Signal[string], a BuildDockActions) core.Node {
+// BuildDock 建底部居中的建造区按钮行（弹层走 Hud.dockPopups：三坞并排时
+// 列内弹层会把邻坞挤走，见 hud.dockPopups 头注）。
+//
+// 营地建成前是一张 Base camp 建造卡（toggle 进 / 出放置）；建成后收成 Build 钮。
+// 状态口径（TS HomeView 同款）：菜单开合 = Hud.openDock（互斥）。
+func BuildDock(dock *core.Signal[DockState], openDock *core.Signal[string], a BuildDockActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		t := i18n.T() // 订阅语言切换（fn 里读过才重建）
 		d := dock.Get()
 		open := openDock.Get() == "build"
-		current := tab.Get()
 
-		var popups []core.Node
-		if d.Placing != "" {
-			popups = append(popups, buildHint(t))
-		}
-		if d.CampBuilt && open {
-			popups = append(popups, buildMenu(t, d, current, tab, a))
-		}
 		var body core.Node
 		if !d.CampBuilt {
 			body = buildCard(t, d, a)
@@ -81,10 +76,9 @@ func BuildDock(dock *core.Signal[DockState], openDock, tab *core.Signal[string],
 			Style: core.Style{
 				Direction:     core.Column,
 				AlignItems:    core.AlignCenter,
-				Gap:           buildPopupGap,
 				PointerEvents: core.PointerEventsNone,
 			},
-			Children: append(popups, body),
+			Children: []core.Node{body},
 		}
 	})
 }
@@ -112,9 +106,15 @@ func hintTextStyle() core.Style {
 
 // buildCard 建造卡（营地建成前的 Base camp 大卡，.home_build-card）。
 func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
+	// TS title：放置中提示「Esc 退出」，平时「建造营地」
+	title := t.Build.Start
+	if d.Placing == "base-camp" {
+		title = t.Build.Cancel
+	}
 	return core.View{
 		TestID: "hud-build-card",
 		Style:  buildCardStyle(d.Placing == "base-camp"),
+		Label:  title,
 		OnPress: func(ev core.PressEvent) {
 			a.Toggle(float64(ev.PagePosition.X), float64(ev.PagePosition.Y))
 		},

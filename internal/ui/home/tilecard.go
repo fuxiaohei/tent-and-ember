@@ -374,7 +374,16 @@ func tileResourcesRow(t i18n.Strings, sel game.TileSelection) core.Node {
 		add("stone", float64(sel.Resources.Stone), sel.Gathering == "stone")
 	}
 	if sel.Resources.Fish.Cap > 0 {
-		add("fish", float64(sel.Resources.Fish.Current), sel.Gathering == "fish")
+		// 鱼带上限：`现值/上限`（TS ResourceItem 的 cap 分支）
+		text := sim.FormatResource(float64(sel.Resources.Fish.Current)) + "/" + sim.FormatResource(float64(sel.Resources.Fish.Cap))
+		parts := []core.Node{core.Text{Content: text, Style: tileValueText()}}
+		if sel.Gathering == "fish" {
+			parts = append(parts, icons.Icon("TrendDown", 14))
+		}
+		items = append(items, core.View{
+			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
+			Children: parts,
+		})
 	}
 	if len(items) == 0 {
 		return nil
