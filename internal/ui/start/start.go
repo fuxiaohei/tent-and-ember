@@ -191,7 +191,7 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 						// logo（.start_logo-title：logo 占满整行、内部居中）
 						core.View{
 							Style:    core.Style{Width: core.Pct(100), AlignItems: core.AlignCenter},
-							Children: []core.Node{LogoNode(320)},
+							Children: []core.Node{LogoNode(cx, 320)},
 						},
 						// 标语（.start_tagline）
 						core.Text{
@@ -321,7 +321,7 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 						Background:     core.RGB(0xfafafa),
 					},
 					Children: []core.Node{
-						LogoNode(280),
+						LogoNode(cx, 280),
 						// 进度条（.start_loading-track / -fill）
 						core.View{
 							Style: core.Style{

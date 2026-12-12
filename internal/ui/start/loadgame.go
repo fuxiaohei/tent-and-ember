@@ -2,6 +2,7 @@ package start
 
 import (
 	"os"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -57,6 +58,7 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 				CornerRadius: tokens.Radius8,
 				Background:   core.RGB(0xffffff),
 				Cursor:       core.CursorPointer,
+				Transition:   core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionBorder},
 			}
 			s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint)}
 			return s

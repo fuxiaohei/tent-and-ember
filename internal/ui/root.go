@@ -749,7 +749,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
 					hudHandle.Dock(hudActions),
 					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
-					home.TileCard(tileCardSig, cropOpenSig, storageOpenSig, tileActions),
+					home.TileCard(cx, tileCardSig, cropOpenSig, storageOpenSig, tileActions),
 					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
 					home.LoadModal(loadOpen, loadState, loadConfirm, home.LoadModalActions{
 						Load: func(slot string) {

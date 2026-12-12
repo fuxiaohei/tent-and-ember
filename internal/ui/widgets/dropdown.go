@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"log"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -256,6 +257,7 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			s := core.Style{
 				Direction:    core.Row,
 				AlignItems:   core.AlignCenter,
+				Transition:   tokens.TransHover(),
 				Gap:          toggleGap,
 				Height:       core.Pt(toggleHeight),
 				Padding:      core.Symmetric(0, togglePadX),
@@ -359,7 +361,9 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			}),
 			core.View{
 				StyleFunc: func() core.Style {
-					s := core.Style{Color: core.RGB(tokens.TextFaint)}
+					s := core.Style{Color: core.RGB(tokens.TextFaint),
+						// 箭头开合旋转过渡（TS .dropdown-caret transition: transform .15s ease）
+						Transition: core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionTransform}}
 					if caretRight {
 						s.AutoMargin = core.SideLeft // .start_lang .dropdown-caret
 					}

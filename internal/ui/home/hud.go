@@ -12,6 +12,7 @@ import (
 	"tiny-town-go/internal/sim/world"
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/tokens"
+	"tiny-town-go/internal/ui/widgets"
 )
 
 // HUD 装配（TS .home_topleft / .home_topright / .home_toolbar 容器）：
@@ -101,6 +102,7 @@ type Bar struct {
 // Hud 持有跨重建的 UI 状态（下拉开合 + 顶部 toast）；NewHud 建一次，View 随慢状态重建。
 type Hud struct {
 	cx          *core.Scope
+	hammer      *core.Motion // 工地锤子抡动（5.7-2，建在 NewHud 长命作用域）
 	langOpen    *core.Signal[bool]
 	seasonOpen  *core.Signal[bool]
 	weatherOpen *core.Signal[bool]
@@ -131,7 +133,7 @@ type Hud struct {
 
 // NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
 func NewHud(cx *core.Scope) *Hud {
-	return &Hud{
+	h := &Hud{
 		cx:          cx,
 		langOpen:    core.NewSignal[bool](cx, false),
 		seasonOpen:  core.NewSignal[bool](cx, false),
@@ -149,6 +151,16 @@ func NewHud(cx *core.Scope) *Hud {
 		bubble:      core.NewSignal[*hudBubble](cx, nil),
 		sites:       core.NewSignal[*siteProgressSet](cx, nil),
 	}
+	// 锤子抡动（CSS .home_progress-hammer home-hammer-knock 0.62s ease-in-out
+	// infinite alternate：rotate -22°→10°）——建在长命作用域：工地进度层每变就
+	// 重建，循环若建在里面会每次从头播（相位跳变）。
+	h.hammer = core.NewMotion(cx, nil)
+	widgets.LoopMotion(cx, h.hammer, core.MotionSpec{
+		Tracks: []core.MotionTrack{{Channel: core.MotionRotate, Stops: core.Stops(-22, 10)}},
+		Timing: core.KeyframeTiming{Duration: 620 * time.Millisecond, Easing: core.BezierEasing(core.EaseInOut),
+			Iterations: core.Forever, Direction: core.PlayAlternate},
+	})
+	return h
 }
 
 // toastKeep 是顶部提示的停留时长（.home_toast：一条 2 秒自收）。
@@ -308,18 +320,26 @@ func (h *Hud) Dock(a HudActions) core.Node {
 	}
 	return core.View{
 		TestID: "hud-bottom",
-		Style: core.Style{
-			Position:       core.Absolute,
-			Top:            core.Pt(0),
-			Right:          core.Pt(0),
-			Bottom:         core.Pt(0),
-			Left:           core.Pt(0),
-			Direction:      core.Column,
-			JustifyContent: core.JustifyEnd,  // .home_bottom bottom: 16（行贴底）
-			AlignItems:     core.AlignCenter, // .home_bottom 居中
-			Gap:            buildPopupGap,    // 弹层底到行顶 6（TS bottom: calc(100% + 6px)）
-			Padding:        core.Edges{Bottom: hudInset},
-			PointerEvents:  core.PointerEventsNone,
+		StyleFunc: func() core.Style {
+			s := core.Style{
+				Position:       core.Absolute,
+				Top:            core.Pt(0),
+				Right:          core.Pt(0),
+				Bottom:         core.Pt(0),
+				Left:           core.Pt(0),
+				Direction:      core.Column,
+				JustifyContent: core.JustifyEnd,  // .home_bottom bottom: 16（行贴底）
+				AlignItems:     core.AlignCenter, // .home_bottom 居中
+				Gap:            buildPopupGap,    // 弹层底到行顶 6（TS bottom: calc(100% + 6px)）
+				Padding:        core.Edges{Bottom: hudInset},
+				PointerEvents:  core.PointerEventsNone,
+			}
+			// 窄窗断点（TS @media (max-width: 900px) .home_bottom{bottom:72px}）：
+			// 窗口 ≤900 抬高坞行避让系统栏。1040 档的 .home_topright/.home_goal 归 5.8。
+			if h.cx.Env().Window().Width <= 900 {
+				s.Padding = core.Edges{Bottom: 72}
+			}
+			return s
 		},
 		Children: []core.Node{
 			h.dockPopups(buildActions, tradeActions, townActions),

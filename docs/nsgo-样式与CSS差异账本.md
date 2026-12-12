@@ -68,6 +68,16 @@
     回退 `CornerRadius`（四角同值）——分角样式（首尾圆、中间方）必须显式
     `CornerRadius = 0`，否则全角盖住分角、中间段四角全圆（坞钮实机抓包，
     dockStrip 重构时看图脑补没逐角核对，被用户当场抓住）。出处：P5.6。
+22. **`TransitionProperty` 没有 TextColor 档**（只有 Opacity/Background/Transform/
+    Border/Shadow/Layout）——CSS `transition: color .15s`（.home_stat-link 等
+    文字色过渡）无法表达，不移植。出处：5.7-2。
+23. **一个 `Transition` 只有一个 `Duration`**——CSS 混合时长（.start_card：
+    background/border/shadow .15s + transform .12s）只能取主速（transform
+    0.12→0.15）。出处：5.7-2。
+24. **永续动画不能建在会重建的子树里**——CSS 动画挂在常驻元素上相位连续；
+    NSGo 的 `core.Motion` 建在 Dynamic 子树时每次重建都从头播（相位跳变、
+    一顿一顿）。Motion 要建在长命作用域（NewHud/函数体层），子树只绑
+    `Style.Animated`。出处：5.7-2（锤子抡动/采集呼吸）。
 
 ## 相邻坑（非 CSS 但同路撞到）
 

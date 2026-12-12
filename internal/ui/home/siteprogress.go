@@ -55,7 +55,7 @@ func (h *Hud) siteProgressNode() core.Node {
 		list := set.list
 		children := make([]core.Node, 0, len(list))
 		for _, site := range list {
-			children = append(children, BuildProgress(site.Progress, site.X, site.Y))
+			children = append(children, BuildProgress(site.Progress, site.X, site.Y, h.hammer))
 		}
 		return core.View{
 			TestID: "hud-site-progress",

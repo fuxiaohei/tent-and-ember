@@ -2,6 +2,7 @@ package start
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -47,6 +48,7 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 						Padding:      core.Symmetric(6, 14),
 						BorderWidth:  1,
 						BorderColor:  core.RGB(tokens.Border),
+						Transition:   core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionBorder},
 						CornerRadius: tokens.RadiusPill,
 						Background:   core.RGB(0xffffff),
 						Cursor:       core.CursorPointer,
@@ -214,8 +216,12 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 				BorderColor:  core.RGB(tokens.AccentDeep),
 				CornerRadius: tokens.Radius12,
 				Gradients:    []core.Gradient{goGradient},
-				Cursor:       core.CursorPointer,
-				Shadows:      tokens.ShadowBtn3,
+				// TS transition: background .15s, box-shadow .15s, transform .12s
+				//（transform 混速归 0.15s，账本 23）
+				Transition: core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease,
+					Properties: core.TransitionBackground | core.TransitionShadow | core.TransitionTransform},
+				Cursor:  core.CursorPointer,
+				Shadows: tokens.ShadowBtn3,
 			}
 			s.Hover = &core.Style{Gradients: []core.Gradient{goGradientHover}}
 			s.Active = &core.Style{

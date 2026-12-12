@@ -50,12 +50,15 @@ func glassPanel() core.Style {
 }
 
 // slideCard 是左栏卡片底（.start_card：白 0.92 + 描边 + 14 圆角）。
+// 过渡取 0.15s 主速（TS 混合时长：background/border/shadow .15s + transform .12s，
+// 单 Transition 只能一个 Duration，账本 23）。
 func slideCard() core.Style {
 	return core.Style{
 		Background:   core.RGBA(0xffffff, 0.92),
 		BorderWidth:  1,
 		BorderColor:  core.RGB(tokens.Border),
 		CornerRadius: tokens.Radius14,
+		Transition:   tokens.TransHover(),
 	}
 }
 

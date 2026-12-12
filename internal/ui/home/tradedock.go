@@ -701,5 +701,6 @@ func tradeTechItemStyle() core.Style {
 		Padding:       core.Edges{Top: 10, Bottom: 12, Left: 12, Right: 12},
 		CornerRadius:  12,
 		PointerEvents: core.PointerEventsOn,
+		Transition:    tokens.TransHover(), // .home_trade-tech-buy
 	}
 }

@@ -19,6 +19,7 @@ package home
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -28,6 +29,7 @@ import (
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/icons"
 	"tiny-town-go/internal/ui/tokens"
+	"tiny-town-go/internal/ui/widgets"
 )
 
 // PersonBrief 名单上一个人（头像 + 名字；TS `Villager` 的卡片子集）。
@@ -67,7 +69,16 @@ type TileCardActions struct {
 
 // TileCard 建右下角地块卡。data 是选中格读数信号、cropOpen 是作物下拉开合、
 // storageOpen 是仓储明细开合（TS <details> 默认收起）。
-func TileCard(data *core.Signal[*TileCardData], cropOpen, storageOpen *core.Signal[bool], a TileCardActions) core.Node {
+func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storageOpen *core.Signal[bool], a TileCardActions) core.Node {
+	// 采集呼吸（CSS .home_tile-gathering home-tile-gathering 1.4s ease-in-out
+	// infinite：opacity 1→0.35→1）——建在长命作用域：卡片读数变就重建，循环
+	// 建在里面会每次从头播（相位跳变）。
+	gathering := core.NewMotion(cx, nil)
+	widgets.LoopMotion(cx, gathering, core.MotionSpec{
+		Tracks: []core.MotionTrack{{Channel: core.MotionOpacity, Stops: core.Stops(1, 0.35, 1)}},
+		Timing: core.KeyframeTiming{Duration: 1400 * time.Millisecond, Easing: core.BezierEasing(core.EaseInOut),
+			Iterations: core.Forever},
+	})
 	return core.Dynamic(func(*core.Scope) core.Node {
 		d := data.Get()
 		if d == nil {
@@ -112,7 +123,7 @@ func TileCard(data *core.Signal[*TileCardData], cropOpen, storageOpen *core.Sign
 		}
 		if (sel.Pause != nil && sel.Pause.Paused) || exhaustedText(t, sel.Inventory) != "" || sel.Gathering != "" ||
 			(sel.Field != nil && sel.Field.Harvesting) {
-			children = append(children, tileStatusRow(t, sel))
+			children = append(children, tileStatusRow(t, sel, gathering))
 		}
 		if sel.Element != "" {
 			children = append(children, tileRow(t.Tile.Element,
@@ -313,6 +324,8 @@ func tileStorageCaret(open *core.Signal[bool]) core.Node {
 		Content: "▸",
 		StyleFunc: func() core.Style {
 			s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xb4b4bb))
+			// 开合旋转过渡（TS .home_tile-storage summary::after transition: transform .15s ease）
+			s.Transition = core.Transition{Duration: 150 * time.Millisecond, Easing: core.Ease, Properties: core.TransitionTransform}
 			if open.Get() {
 				s.Transforms = mustTileTransform("rotate(90deg)")
 			}
@@ -331,7 +344,8 @@ func mustTileTransform(css string) []core.TransformStep {
 }
 
 // tileStatusRow 是状态行：暂停 / 采空红字 / 采集中 / 田在采。
-func tileStatusRow(t i18n.Strings, sel game.TileSelection) core.Node {
+// 采集呼吸条件同 TS（'home_tile-gathering': !paused && exhausted === null）。
+func tileStatusRow(t i18n.Strings, sel game.TileSelection, gathering *core.Motion) core.Node {
 	paused := sel.Pause != nil && sel.Pause.Paused
 	exhausted := exhaustedText(t, sel.Inventory)
 	text, style := t.Tile.Gathering, tileValueText()
@@ -340,6 +354,9 @@ func tileStatusRow(t i18n.Strings, sel game.TileSelection) core.Node {
 		text = t.Tile.Paused
 	case exhausted != "":
 		text, style = exhausted, tileWarningText()
+	}
+	if !paused && exhausted == "" {
+		style.Animated = gathering.Style()
 	}
 	return tileRow(t.Tile.Status, core.Text{Content: text, Style: style})
 }
@@ -768,6 +785,9 @@ func tileCropBar(progress float64) core.Node {
 				Width:        core.Pct(float32(jsRoundLocal(progress * 100))),
 				CornerRadius: 3,
 				Background:   core.RGB(0x7fae50),
+				// 长度生长过渡（TS .home_tile-cropfill transition: width .2s linear）：
+				// 宽度即盒框变化 = TransitionLayout。
+				Transition: core.Transition{Duration: 200 * time.Millisecond, Easing: core.Linear, Properties: core.TransitionLayout},
 			},
 		}},
 	}
