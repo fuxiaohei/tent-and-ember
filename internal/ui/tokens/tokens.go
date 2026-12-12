@@ -117,6 +117,20 @@ const (
 // Focus 是键盘焦点环（.home_time-btn:focus-visible）。
 const Focus uint32 = 0x94a3b8
 
+// FocusMuted/FocusBlue 是另两档焦点环色（TS :focus-visible outline 2px：
+// .home_tool/.home_bubble 用 #a1a1aa；.home_tile-person/.home_villager-link 用 #3b82f6）。
+const (
+	FocusMuted uint32 = 0xa1a1aa
+	FocusBlue  uint32 = 0x3b82f6
+)
+
+// FocusRing 是 :focus-visible 焦点环样式（TS `outline: 2px solid c; outline-offset: npx`
+// 逐值直描）——NSGo 有原生 outline 三件（OutlineWidth/Offset/Color）；各处 offset
+// 不同（0/1/2/-2）照 CSS 抄。
+func FocusRing(color uint32, offset core.Points) *core.Style {
+	return &core.Style{OutlineWidth: 2, OutlineOffset: offset, OutlineColor: core.RGB(color)}
+}
+
 // —— 间距（TS padding/gap 实测：gap 6 主力 21 处 / 8 20 处）——
 
 const (

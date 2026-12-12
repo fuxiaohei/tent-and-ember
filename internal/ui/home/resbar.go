@@ -4,6 +4,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/icons"
 	"tiny-town-go/internal/ui/tokens"
 )
@@ -90,6 +91,7 @@ func ResourceBar(d ResBarData) core.Node {
 	}
 	return core.View{
 		TestID:   "hud-res",
+		Label:    i18n.T().Resources.Label, // TS aria-label={strings.resources.label}
 		Style:    resBarStyle(),
 		Children: rows,
 	}

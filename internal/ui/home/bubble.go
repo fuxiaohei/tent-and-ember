@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/ui/icons"
+	"tiny-town-go/internal/ui/tokens"
 )
 
 // 气泡种类（TS TileBubble['kind']）。
@@ -87,9 +88,14 @@ func (h *Hud) bubbleNode() core.Node {
 		log.Printf("tiny-town/ui: 气泡节点挂树 kind=%s at=(%.0f,%.0f)", b.Kind, b.X, b.Y)
 		return core.View{
 			TestID: "hud-bubble-" + b.Kind,
+			Role:   core.RoleStatus, // TS TileBubbleView role="status"
 			Style:  bubbleAnchorStyle(core.Points(b.X), core.Points(b.Y)),
 			Children: []core.Node{core.View{
-				Style: bubbleStyle(b.Kind),
+				Style: func() core.Style {
+					s := bubbleStyle(b.Kind)
+					s.FocusVisible = tokens.FocusRing(tokens.FocusMuted, 2) // :focus-visible #a1a1aa offset 2
+					return s
+				}(),
 				Label: b.Aria, // 读屏名：图标 + 数字/原因读不成句子（TS aria-label）
 				OnPress: func(core.PressEvent) {
 					log.Printf("tiny-town/ui: 气泡点掉（%s）", b.Kind)

@@ -142,6 +142,7 @@ func timeBtnStyle() core.Style {
 		Transition:     tokens.TransHover(),
 	}
 	s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg), Color: core.RGB(tokens.TextStrong)}
+	s.FocusVisible = tokens.FocusRing(tokens.Focus, 1) // :focus-visible #94a3b8 offset 1（.home_time-btn）
 	return s
 }
 
@@ -161,6 +162,7 @@ func toolStyle() core.Style {
 		JustifyContent: core.JustifyCenter,
 	}
 	s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg), Color: core.RGB(tokens.TextStrong)}
+	s.FocusVisible = tokens.FocusRing(tokens.FocusMuted, 1) // :focus-visible #a1a1aa offset 1（.home_tool）
 	return s
 }
 

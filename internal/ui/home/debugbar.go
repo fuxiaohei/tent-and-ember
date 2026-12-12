@@ -44,9 +44,11 @@ func debugBarStyle() core.Style {
 }
 
 // stat 是图标 + 读数一段（.home_stat）。
-func stat(id, icon string, value func() string) core.Node {
+// stat 是调试栏一格读数（图标 + 值）。label 是读屏名（TS aria-label）。
+func stat(id, icon, label string, value func() string) core.Node {
 	return core.View{
 		TestID: id,
+		Label:  label,
 		Style:  core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: resGap},
 		Children: []core.Node{
 			icons.Icon(icon, 16),
@@ -93,9 +95,9 @@ func DebugBar(d DebugBarData, v Volatiles, a DebugBarActions, seasonOpen, weathe
 		return core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: debugGap},
 			Children: []core.Node{
-				stat("hud-fps", "Fps", value(func(s *game.SceneStats) string { return i18n.FpsValue(s.FPS) })),
-				stat("hud-triangles", "Triangles", value(func(s *game.SceneStats) string { return i18n.TriangleValue(int(s.Triangles)) })),
-				stat("hud-drawcall", "Drawcall", value(func(s *game.SceneStats) string { return i18n.CountValue(int(s.DrawCalls)) })),
+				stat("hud-fps", "Fps", i18n.T().Debug.FPS, value(func(s *game.SceneStats) string { return i18n.FpsValue(s.FPS) })),
+				stat("hud-triangles", "Triangles", i18n.T().Debug.Triangles, value(func(s *game.SceneStats) string { return i18n.TriangleValue(int(s.Triangles)) })),
+				stat("hud-drawcall", "Drawcall", i18n.T().Debug.Drawcall, value(func(s *game.SceneStats) string { return i18n.CountValue(int(s.DrawCalls)) })),
 			},
 		}
 	})
@@ -148,6 +150,7 @@ func DebugBar(d DebugBarData, v Volatiles, a DebugBarActions, seasonOpen, weathe
 
 	return core.View{
 		TestID:   "hud-debug",
+		Label:    i18n.T().Debug.Label, // TS aria-label={strings.debug.label}
 		Style:    debugBarStyle(),
 		Children: children,
 	}

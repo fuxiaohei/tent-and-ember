@@ -1,6 +1,8 @@
 package home
 
 import (
+	"fmt"
+
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/sim"
@@ -37,10 +39,11 @@ func toolbarStyle() core.Style {
 	return s
 }
 
-// toolButton 是一枚 34px 图标键（.home_tool）。
-func toolButton(id, icon string, active bool, press func()) core.Node {
+// toolButton 是一枚 34px 图标键（.home_tool）。label 是读屏名（TS aria-label）。
+func toolButton(id, icon, label string, active bool, press func()) core.Node {
 	return core.View{
 		TestID: id,
+		Label:  label,
 		StyleFunc: func() core.Style {
 			s := toolStyle()
 			if active {
@@ -57,6 +60,7 @@ func toolButton(id, icon string, active bool, press func()) core.Node {
 func rateButton(value int, active bool, press func()) core.Node {
 	return core.View{
 		TestID: "hud-speed-" + i18n.SpeedValue(value),
+		Label:  fmt.Sprintf(i18n.T().Timeline.SpeedFmt, value), // TS aria-label（倍率读屏名）
 		StyleFunc: func() core.Style {
 			s := toolStyle()
 			s.MinWidth = core.Pt(toolRateMinW)
@@ -87,6 +91,13 @@ func Toolbar(d ToolbarData, v Volatiles, a ToolbarActions) core.Node {
 	speedGroup := []core.Node{
 		core.View{
 			TestID: "hud-pause",
+			LabelFunc: func() string {
+				t := i18n.T() // TS aria-label: paused ? resume : pause
+				if paused {
+					return t.Timeline.Resume
+				}
+				return t.Timeline.Pause
+			},
 			StyleFunc: func() core.Style {
 				s := toolStyle()
 				if paused {
@@ -115,11 +126,16 @@ func Toolbar(d ToolbarData, v Volatiles, a ToolbarActions) core.Node {
 		core.View{
 			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: toolGap},
 			Children: []core.Node{
-				toolButton("hud-mode-pan", "Pan", d.Mode == "pan", func() { a.PickMode("pan") }),
-				toolButton("hud-mode-rotate", "Rotate", d.Mode == "rotate", func() { a.PickMode("rotate") }),
-				toolButton("hud-reset", "Reset", false, a.Reset),
+				toolButton("hud-mode-pan", "Pan", i18n.T().Toolbar.Pan, d.Mode == "pan", func() { a.PickMode("pan") }),
+				toolButton("hud-mode-rotate", "Rotate", i18n.T().Toolbar.Rotate, d.Mode == "rotate", func() { a.PickMode("rotate") }),
+				toolButton("hud-reset", "Reset", i18n.T().Toolbar.Reset, false, a.Reset),
 				// 缩放读数（.home_zoom：左侧一条竖线与按钮分开）
 				core.View{
+					LabelFunc: func() string { // TS aria-label：前缀 + 读数；tooltip = zoomHint
+						t := i18n.T()
+						return t.Toolbar.Zoom + " " + i18n.ZoomValue(v.Zoom())
+					},
+					Tooltip: core.Text{ContentFunc: func() string { return i18n.T().Toolbar.ZoomHint }},
 					Style: core.Style{
 						MinWidth:     core.Pt(zoomMinW),
 						Padding:      core.Edges{Left: zoomPadL, Right: zoomPadR},
@@ -130,7 +146,7 @@ func Toolbar(d ToolbarData, v Volatiles, a ToolbarActions) core.Node {
 					},
 					Children: []core.Node{zoomText},
 				},
-				toolButton("hud-photo", "Camera", false, a.Photo),
+				toolButton("hud-photo", "Camera", i18n.T().Toolbar.Photo, false, a.Photo),
 			},
 		},
 		sepNode(toolSepMarginX),

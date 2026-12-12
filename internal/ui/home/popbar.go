@@ -1,6 +1,7 @@
 package home
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -85,8 +86,10 @@ func xpTrack(exp sim.ExperienceView) core.Node {
 }
 
 // popItem 是一段（图标 + 读数）。
-func popItem(icon string, value func() core.Node) core.Node {
+// popItem 是人口栏一项：图标 + 读数。label 是整块读屏名（TS aria-label）。
+func popItem(icon string, label func() string, value func() core.Node) core.Node {
 	return core.View{
+		Label: label(),
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: resGap},
 		Children: []core.Node{
 			icons.Icon(icon, 20),
@@ -123,7 +126,7 @@ func PopulationBar(d PopBarData) core.Node {
 		},
 	}
 
-	children := []core.Node{popItem("Experience", func() core.Node {
+	children := []core.Node{popItem("Experience", func() string { return i18n.T().Experience.Label }, func() core.Node {
 		parts := []core.Node{}
 		if d.Exp.Age >= 2 {
 			parts = append(parts, ageBadge)
@@ -133,7 +136,9 @@ func PopulationBar(d PopBarData) core.Node {
 	})}
 
 	children = append(children, sepNode(sepMarginX))
-	children = append(children, popItem("People", func() core.Node {
+	children = append(children, popItem("People", func() string {
+		return fmt.Sprintf(i18n.T().Population.PeopleAria, strconv.Itoa(d.Population.People))
+	}, func() core.Node {
 		return core.Text{
 			ContentFunc: func() string { return strconv.Itoa(d.Population.People) },
 			StyleFunc: func() core.Style {
@@ -146,7 +151,9 @@ func PopulationBar(d PopBarData) core.Node {
 	}))
 
 	children = append(children, sepNode(sepMarginX))
-	children = append(children, popItem("Work", func() core.Node {
+	children = append(children, popItem("Work", func() string {
+		return fmt.Sprintf(i18n.T().Population.JobsAriaFmt, strconv.Itoa(d.Population.Working), strconv.Itoa(d.Population.Jobs))
+	}, func() core.Node {
 		return core.Text{
 			ContentFunc: func() string {
 				return strconv.Itoa(d.Population.Working) + "/" + strconv.Itoa(d.Population.Jobs)
@@ -162,6 +169,7 @@ func PopulationBar(d PopBarData) core.Node {
 
 	return core.View{
 		TestID:   "hud-pop",
+		Label:    i18n.T().Population.Group, // TS aria-label={strings.population.group}
 		Style:    popBarStyle(),
 		Children: children,
 	}

@@ -518,6 +518,7 @@ func (h *Hud) toastNode() core.Node {
 		}
 		return core.View{
 			TestID: "hud-toast",
+			Role:   core.RoleStatus, // TS .home_toast role="status"
 			Style: core.Style{
 				Position:       core.Absolute,
 				Top:            core.Pt(hudInset),

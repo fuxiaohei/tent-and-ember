@@ -93,10 +93,8 @@ type DropdownData struct {
 func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	open := d.Open
 
-	// 选项焦点环（TS :focus-visible outline 2px #94a3b8；NSGo 无 outline，
-	// 用 2px 阴影环近似）。
-	focusRing := mustBoxShadows("0 0 0 2px #94a3b8")
-
+	// 焦点环（TS :focus-visible outline 2px #94a3b8）：NSGo 原生 outline 直描，
+	// toggle offset 1、选项 offset -2（内环）+ 焦点底 #f4f4f5。
 	toggleRef := new(core.Ref)
 	optionRefs := make([]*core.Ref, len(d.Options))
 	for i := range optionRefs {
@@ -185,7 +183,8 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 					Cursor:       core.CursorPointer,
 				}
 				s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg)}
-				s.FocusVisible = &core.Style{Shadows: focusRing}
+				s.FocusVisible = &core.Style{OutlineWidth: 2, OutlineOffset: -2, OutlineColor: core.RGB(tokens.Focus),
+					Background: core.RGB(0xf4f4f5)} // :focus-visible（.dropdown-option：内环 + 焦点底）
 				return s
 			},
 			OnPress: func(core.PressEvent) {
@@ -315,7 +314,7 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 					}
 				}
 			}
-			s.FocusVisible = &core.Style{Shadows: focusRing}
+			s.FocusVisible = tokens.FocusRing(tokens.Focus, 1) // :focus-visible offset 1（.dropdown-toggle）
 			return s
 		},
 		OnPress: func(core.PressEvent) {

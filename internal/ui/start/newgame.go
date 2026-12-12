@@ -175,6 +175,7 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 			}
 			if err {
 				s.BorderColor = core.RGB(tokens.Danger)
+				s.FocusVisible = &core.Style{OutlineWidth: 2, OutlineColor: core.RGB(tokens.Danger)} // .start_name-input-error:focus-visible
 			} else {
 				s.FocusVisible = &core.Style{
 					BorderColor:   core.RGB(tokens.Focus),
@@ -195,7 +196,8 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 		if !hooks.nameError.Get() {
 			return nil
 		}
-		return core.Text{
+		// TS .start_name-hint role="alert"（错误提示读屏即报）
+		return core.View{Role: core.RoleAlert, Children: []core.Node{core.Text{
 			ContentFunc: func() string { return i18n.T().Start.NameError },
 			StyleFunc: func() core.Style {
 				s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.Danger))
@@ -203,7 +205,7 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 				s.Margin = core.Edges{Top: -tokens.Space8}
 				return s
 			},
-		}
+		}}}
 	})
 
 	// 开始（.start_go）

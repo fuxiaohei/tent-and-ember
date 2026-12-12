@@ -93,6 +93,7 @@ func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storag
 			}
 			return core.View{
 				TestID:   "hud-tile-card",
+				Role:     core.RoleStatus, // TS TileInfoCard role="status"
 				Style:    tileCardStyle(),
 				Children: []core.Node{villagerInfo(*d.Focus, a)},
 			}
@@ -151,6 +152,7 @@ func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storag
 		}
 		return core.View{
 			TestID:   "hud-tile-card",
+			Role:     core.RoleStatus, // TS TileInfoCard role="status"
 			Style:    tileCardStyle(),
 			Children: children,
 		}
@@ -636,6 +638,7 @@ func tilePersonButton(person PersonBrief, d *TileCardData, a TileCardActions) co
 			if focused {
 				s.BorderColor = core.RGB(0x94a3b8) // .home_tile-person-on
 			}
+			s.FocusVisible = tokens.FocusRing(tokens.FocusBlue, 0) // :focus-visible #3b82f6
 			return s
 		}(),
 		OnPress:  func(core.PressEvent) { a.PickVillager(person.ID) },
@@ -687,9 +690,12 @@ func villagerInfo(v world.SelectedVillagerView, a TileCardActions) core.Node {
 
 // tileLinkButton 是住处 / 工作行右侧的建筑名按钮：点了选中那一格。
 func tileLinkButton(label string, onPress func()) core.Node {
+	// :focus-visible #3b82f6 + 4px 圆角（TS button.home_villager-link）
+	s := core.Style{PointerEvents: core.PointerEventsOn}
+	s.FocusVisible = &core.Style{OutlineWidth: 2, OutlineColor: core.RGB(tokens.FocusBlue), CornerRadius: 4}
 	return core.View{
 		TestID:   "hud-tile-link",
-		Style:    core.Style{PointerEvents: core.PointerEventsOn},
+		Style:    s,
 		OnPress:  func(core.PressEvent) { onPress() },
 		Children: []core.Node{core.Text{Content: label, Style: tileLinkText()}},
 	}
