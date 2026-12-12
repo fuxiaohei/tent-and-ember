@@ -5,11 +5,11 @@
 import { Show, type JSX } from 'solid-js'
 import { DAYS_PER_SEASON } from '@src/game/core/balance'
 import { calendarAt, clockAt } from '@src/game/core/gameTime'
-import type { GameSave } from '@src/game/core/save'
+import type { GameSave, SaveSlot } from '@src/game/core/save'
 import { strings } from '@src/strings'
 
 export interface SaveSlotRowProps {
-  readonly slot: 'manual' | 'auto'
+  readonly slot: SaveSlot
   readonly save: GameSave | null
   /** 行尾动作区:Load 按钮或确认条 */
   readonly children: JSX.Element
@@ -29,7 +29,11 @@ export function saveSlotDate(save: GameSave): string {
 
 export function SaveSlotRow(props: SaveSlotRowProps) {
   const title = (): string =>
-    props.slot === 'manual' ? strings.save.slotManual : strings.save.slotAuto
+    props.slot === 'manual'
+      ? strings.save.slotManual1
+      : props.slot === 'manual2'
+        ? strings.save.slotManual2
+        : strings.save.slotAuto
   return (
     <div class="save_slot-row" classList={{ 'save_slot-row-empty': props.save === null }}>
       <div class="save_slot-info">

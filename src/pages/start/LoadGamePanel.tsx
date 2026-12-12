@@ -1,24 +1,23 @@
 /**
- * 启动页 Load Game 面板:存档两槽,点 Load 直接开局,不走确认;
+ * 启动页 Load Game 面板:存档三槽,点 Load 直接开局,不走确认;
  * 槽行带 Export 导出 JSON,底部 Load local 从本地 JSON 开局(不经槽)。
  * 槽内容由壳在打开时读好传进来;这里只管展示与回调。
  */
 import { Show, createSignal } from 'solid-js'
-import type { GameSave } from '@src/game/core/save'
+import { SAVE_SLOTS, type GameSave, type SaveSlot } from '@src/game/core/save'
 import { downloadSave, pickLocalSave } from '@src/game/saveFile'
 import { strings } from '@src/strings'
 import { SaveSlotRow } from '@src/ui/SaveSlotRow'
 
 export interface LoadGamePanelProps {
-  readonly manual: GameSave | null
-  readonly auto: GameSave | null
-  readonly onLoad: (slot: 'manual' | 'auto') => void
+  readonly saves: Readonly<Record<SaveSlot, GameSave | null>>
+  readonly onLoad: (slot: SaveSlot) => void
   /** 本地 JSON 开局:不经槽 */
   readonly onLoadSave: (save: GameSave) => void
 }
 
 function RowActions(props: {
-  readonly slot: 'manual' | 'auto'
+  readonly slot: SaveSlot
   readonly save: GameSave | null
   readonly onLoad: () => void
 }) {
@@ -64,12 +63,11 @@ export function LoadGamePanel(props: LoadGamePanelProps) {
   return (
     <div class="start_panel">
       <h2 class="save_slot-title">{strings.save.modalTitle}</h2>
-      <SaveSlotRow slot="manual" save={props.manual}>
-        <RowActions slot="manual" save={props.manual} onLoad={() => props.onLoad('manual')} />
-      </SaveSlotRow>
-      <SaveSlotRow slot="auto" save={props.auto}>
-        <RowActions slot="auto" save={props.auto} onLoad={() => props.onLoad('auto')} />
-      </SaveSlotRow>
+      {SAVE_SLOTS.map((slot) => (
+        <SaveSlotRow slot={slot} save={props.saves[slot]}>
+          <RowActions slot={slot} save={props.saves[slot]} onLoad={() => props.onLoad(slot)} />
+        </SaveSlotRow>
+      ))}
       <button type="button" class="start_loadlocal" onClick={() => void handleLocal()}>
         {strings.save.loadLocal}
       </button>

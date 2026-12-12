@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   SAVE_VERSION,
+  manualSlotFor,
   parseLoadSlot,
   parseSave,
   serializeSave,
@@ -160,5 +161,39 @@ describe('存档格式', () => {
     expect(parseSave('{}')).toBeNull()
     expect(parseSave(broken({ storage: undefined }))).toBeNull()
     expect(parseSave(broken({ name: 7 }))).toBeNull()
+  })
+})
+
+describe('存档槽', () => {
+  it('?load= 认得三个槽名，别的都当没有', () => {
+    expect(['manual', 'manual2', 'auto', 'MANUAL', 'x', null].map(parseLoadSlot)).toEqual([
+      'manual',
+      'manual2',
+      'auto',
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it('手动存档按 seed 归槽：同 seed 覆盖同槽，空槽优先，都占着覆盖游戏时刻更早的', () => {
+    const held = (seed: number, seconds: number) => ({ ...fixtureSave(), seed, seconds })
+    expect({
+      sameFirst: manualSlotFor(held(1, 5), held(1, 99), null),
+      sameSecond: manualSlotFor(held(2, 5), held(1, 99), held(2, 88)),
+      firstEmpty: manualSlotFor(held(3, 5), null, held(2, 88)),
+      secondEmpty: manualSlotFor(held(3, 5), held(1, 99), null),
+      bothEmpty: manualSlotFor(held(3, 5), null, null),
+      replaceOlder: manualSlotFor(held(3, 5), held(1, 100), held(2, 40)),
+      replaceOlderFlip: manualSlotFor(held(3, 5), held(1, 40), held(2, 100)),
+    }).toEqual({
+      sameFirst: 'manual',
+      sameSecond: 'manual2',
+      firstEmpty: 'manual',
+      secondEmpty: 'manual2',
+      bothEmpty: 'manual',
+      replaceOlder: 'manual2',
+      replaceOlderFlip: 'manual',
+    })
   })
 })

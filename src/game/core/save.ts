@@ -102,9 +102,31 @@ export interface GameSave {
 
 export const SAVE_VERSION = 1
 
+/** 存档槽:两个手动槽 + 一个自动槽 */
+export type SaveSlot = 'manual' | 'manual2' | 'auto'
+
+/** 载入列表的行序 */
+export const SAVE_SLOTS: readonly SaveSlot[] = ['manual', 'manual2', 'auto']
+
 /** `?load=` 的值 → 槽名;不认识返回 null */
-export function parseLoadSlot(raw: string | null | undefined): 'manual' | 'auto' | null {
-  return raw === 'manual' || raw === 'auto' ? raw : null
+export function parseLoadSlot(raw: string | null | undefined): SaveSlot | null {
+  return SAVE_SLOTS.find((slot) => slot === raw) ?? null
+}
+
+/**
+ * 手动存档归哪个槽:槽跟着 seed 走 —— 同 seed 覆盖同槽;
+ * 没有同 seed 就补空槽;两个手动槽都占着就覆盖游戏时刻更早的那个。
+ */
+export function manualSlotFor(
+  save: GameSave,
+  manual: GameSave | null,
+  manual2: GameSave | null,
+): 'manual' | 'manual2' {
+  if (manual?.seed === save.seed) return 'manual'
+  if (manual2?.seed === save.seed) return 'manual2'
+  if (manual === null) return 'manual'
+  if (manual2 === null) return 'manual2'
+  return manual.seconds <= manual2.seconds ? 'manual' : 'manual2'
 }
 
 /** 存档 → JSON 文本 */

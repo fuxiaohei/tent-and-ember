@@ -1,23 +1,22 @@
 /**
- * 载入 modal:两个存档槽各一行,点 Load 进确认行,确认才换局。
+ * 载入 modal:三个存档槽各一行,点 Load 进确认行,确认才换局。
  * 槽内容在打开时由壳读好传进来;这里只管展示与确认流。
  */
 import { Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
-import type { GameSave } from '@src/game/core/save'
+import { SAVE_SLOTS, type GameSave, type SaveSlot } from '@src/game/core/save'
 import { downloadSave } from '@src/game/saveFile'
 import { strings } from '@src/strings'
 import { SaveSlotRow } from '@src/ui/SaveSlotRow'
 
 export interface LoadModalProps {
-  readonly manual: GameSave | null
-  readonly auto: GameSave | null
-  readonly onLoad: (slot: 'manual' | 'auto') => void
+  readonly saves: Readonly<Record<SaveSlot, GameSave | null>>
+  readonly onLoad: (slot: SaveSlot) => void
   readonly onClose: () => void
 }
 
 export function LoadModal(props: LoadModalProps) {
   /** 进确认态的行:换行 / 取消都回普通态 */
-  const [confirming, setConfirming] = createSignal<'manual' | 'auto' | null>(null)
+  const [confirming, setConfirming] = createSignal<SaveSlot | null>(null)
   let card!: HTMLDivElement
 
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -32,7 +31,7 @@ export function LoadModal(props: LoadModalProps) {
   })
   onCleanup(() => window.removeEventListener('keydown', onKeyDown))
 
-  const row = (slot: 'manual' | 'auto', save: GameSave | null): JSX.Element => (
+  const row = (slot: SaveSlot, save: GameSave | null): JSX.Element => (
     <SaveSlotRow slot={slot} save={save}>
       <Show
         when={save !== null}
@@ -88,8 +87,7 @@ export function LoadModal(props: LoadModalProps) {
       <div class="home_modal-backdrop" onClick={() => props.onClose()} />
       <div class="home_modal-card" ref={card} tabIndex={-1}>
         <h2 class="save_slot-title">{strings.save.modalTitle}</h2>
-        {row('manual', props.manual)}
-        {row('auto', props.auto)}
+        {SAVE_SLOTS.map((slot) => row(slot, props.saves[slot]))}
       </div>
     </div>
   )

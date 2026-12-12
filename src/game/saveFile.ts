@@ -2,10 +2,10 @@
  * 存档文件的进出:导出下载 JSON、选本地 JSON 开局。
  * 浏览器 DOM 胶水;格式与校验在 `core/save`。
  */
-import { parseSave, type GameSave } from '@src/game/core/save'
+import { parseSave, type GameSave, type SaveSlot } from '@src/game/core/save'
 
 /** 下载这一槽的存档 JSON(缩进两格),文件名 `tiny-town-<槽名>-<地图名>.json` */
-export function downloadSave(save: GameSave, slot: 'manual' | 'auto'): void {
+export function downloadSave(save: GameSave, slot: SaveSlot): void {
   const name = save.name.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || 'save'
   const blob = new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)

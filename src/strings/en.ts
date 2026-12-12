@@ -982,7 +982,8 @@ export const en = {
     load: 'Load',
     /** 载入 modal */
     modalTitle: 'Load game',
-    slotManual: 'Manual save',
+    slotManual1: 'Manual save 1',
+    slotManual2: 'Manual save 2',
     slotAuto: 'Auto save',
     empty: 'Empty',
     loadAction: 'Load',

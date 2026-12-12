@@ -11,8 +11,8 @@ import { HomeView } from '@src/pages/home/HomeView'
 import { LoadGamePanel } from '@src/pages/start/LoadGamePanel'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
 import { StartLogo } from '@src/pages/start/StartLogo'
-import { parseLoadSlot, terrainKindOf, type GameSave } from '@src/game/core/save'
-import { readSave } from '@src/game/saveStore'
+import { parseLoadSlot, terrainKindOf, type GameSave, type SaveSlot } from '@src/game/core/save'
+import { readSave, readSaves } from '@src/game/saveStore'
 import {
   hasName,
   randomSeed,
@@ -156,7 +156,7 @@ export function StartView() {
   }
 
   /** 载入存档:点 Load 直接开局,不确认 */
-  const handleLoadSlot = (slot: 'manual' | 'auto'): void => {
+  const handleLoadSlot = (slot: SaveSlot): void => {
     const save = readSave(slot)
     if (save === null) return
     beginGame(save.seed, save.name, save)
@@ -250,8 +250,7 @@ export function StartView() {
             </Show>
             <Show when={panel() === 'load'}>
               <LoadGamePanel
-                manual={readSave('manual')}
-                auto={readSave('auto')}
+                saves={readSaves()}
                 onLoad={handleLoadSlot}
                 onLoadSave={handleLoadSave}
               />

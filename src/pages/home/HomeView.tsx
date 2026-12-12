@@ -17,9 +17,9 @@ import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { resourceStockOf, type ResourceKind } from '@src/game/core/resources'
 import { type SeasonKind } from '@src/game/core/season'
 
-import type { GameSave } from '@src/game/core/save'
+import type { GameSave, SaveSlot } from '@src/game/core/save'
 
-import { readSave, writeSave } from '@src/game/saveStore'
+import { readSave, readSaves, writeManualSave, writeSave } from '@src/game/saveStore'
 import { type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
@@ -474,10 +474,10 @@ export function HomeView(props: HomeViewProps) {
     audio?.setSfxEnabled(next)
   }
 
-  /** 手动存档：直接覆盖手动槽，图标打勾并顶部弹提示；写失败闪警告色 */
+  /** 手动存档:按 seed 归槽写(同 seed 覆盖同槽),图标打勾并顶部弹提示;写失败闪警告色 */
   const handleSave = (): void => {
     if (driver === null) return
-    const ok = writeSave('manual', driver.saveGame())
+    const ok = writeManualSave(driver.saveGame())
     showToast(ok ? strings.save.saved : strings.save.saveFailed)
     setSaveFlash(ok ? 'saved' : 'failed')
     window.clearTimeout(flashTimer)
@@ -502,7 +502,7 @@ export function HomeView(props: HomeViewProps) {
   }
 
   /** 载入：整局换掉，名字跟着存档走；没弹完的 toast 是旧世界的，清掉，基线重新对齐 */
-  const handleLoad = (slot: 'manual' | 'auto'): void => {
+  const handleLoad = (slot: SaveSlot): void => {
     const save = readSave(slot)
     if (save === null || driver === null) return
     toastQueue.length = 0
@@ -796,8 +796,7 @@ export function HomeView(props: HomeViewProps) {
       </Show>
       <Show when={loadOpen()}>
         <LoadModal
-          manual={readSave('manual')}
-          auto={readSave('auto')}
+          saves={readSaves()}
           onLoad={handleLoad}
           onClose={() => setLoadOpen(false)}
         />
