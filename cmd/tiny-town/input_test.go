@@ -112,14 +112,19 @@ func clockTicks(t *testing.T, app *nsgotest.App, budget time.Duration) bool {
 func TestSpaceGate(t *testing.T) {
 	app := startGameApp(t, game.NullSceneFactory)
 
-	// —— 空格暂停 / 恢复（时钟是探针）——
-	app.Key("space")
+	// —— 按住空格：只切一次暂停（auto-repeat 由 Repeat 缺省吞掉）——
+	// 第一发 Down 是真按下（切到暂停）；按住中的第二发是 repeat，漏了会翻回运行。
+	app.KeyDown("space")
+	app.KeyDown("space") // 自动连发：不该再触发
+	app.KeyUp("space")
 	app.Settle()
 	paused := app.Find("id:hud-clock").Text
 	advanceReal(app, 2500*time.Millisecond)
 	if still := app.Find("id:hud-clock").Text; still != paused {
-		t.Fatalf("空格没暂停：%s → %s", paused, still)
+		t.Fatalf("按住空格连发了暂停（repeat 该吞掉）：%s → %s", paused, still)
 	}
+
+	// —— 空格恢复（时钟是探针）——
 	app.Key("space")
 	if !clockTicks(t, app, 4*time.Second) {
 		t.Fatalf("空格没恢复（时钟没再走）")
