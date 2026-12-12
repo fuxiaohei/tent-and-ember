@@ -124,6 +124,7 @@ func DebugBar(d DebugBarData, v Volatiles, a DebugBarActions, seasonOpen, weathe
 		stats,
 		pick(widgets.Dropdown(widgets.DropdownData{
 			TestID:   "hud-season",
+			Label:    func() string { return i18n.T().Season.Label },
 			Options:  seasonOpts,
 			Current:  func() string { return d.Season },
 			Open:     seasonOpen,
@@ -131,6 +132,7 @@ func DebugBar(d DebugBarData, v Volatiles, a DebugBarActions, seasonOpen, weathe
 		}, func(key string) { a.PickSeason(key) })),
 		pick(widgets.Dropdown(widgets.DropdownData{
 			TestID:   "hud-weather",
+			Label:    func() string { return i18n.T().Weather.Label },
 			Options:  weatherOpts,
 			Current:  func() string { return d.Weather },
 			Open:     weatherOpen,

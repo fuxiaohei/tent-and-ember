@@ -9,26 +9,53 @@ import (
 	"tiny-town-go/internal/ui/tokens"
 )
 
-// 共享下拉（TS ui/Dropdown：按钮 + 下拉列表，5.3 最小实装）。
-// 5.2 的启动页语种下拉与调试栏的季节/天气下拉共用这一支；5.5 弹窗控件阶段再统一润色。
+// 共享下拉（TS ui/Dropdown 145 行）：按钮 + 选项列表。
+// 5.5-1 对差补齐（5.3 是最小实装）：compact 图标态（.dropdown-compact，时间栏）、
+// 选中勾（.dropdown-check）、键盘导航（Esc 收起还焦点、↑↓ 走选项、回车 / 空格
+// 由焦点自动按下）、dropdown-up 上开变体（.dropdown-up，贴屏下沿的下拉别掉出
+// 画面）、.start_lang 启动页变体。
 //
-// 样式出处 app.css .dropdown-toggle/.dropdown-caret/.dropdown-list/.dropdown-option，
-// 常量钉在 TestDropdownStyles。
+// 样式出处 app.css .dropdown-toggle/.dropdown-caret/.dropdown-list/.dropdown-option
+// /.dropdown-check/.dropdown-compact/.dropdown-up/.start_lang，常量钉在
+// TestDropdownStyles。TS 用 CSS class 覆盖变体，Go 枚举在 Variant 里定死。
+//
+// 键盘（TS 开着才挂全局 keydown 同款）：OnKey 绑在列表 Dynamic 的子 scope 上——
+// 一收起子树重建、绑定跟着走，不开不占键（Esc 与 5.6 全局分层让位的口径）。
+// ↑↓ 在选项间移动焦点（Ref.Focus），回车 / 空格按到焦点所在的选项上（NSGo
+// 焦点系统自带）；焦点环用 box-shadow 环近似 TS 的 outline。
 
 const (
-	toggleH       = 30  // .dropdown-toggle height
-	togglePadX    = 8   // .dropdown-toggle padding 0 8
-	toggleGap     = 6   // .dropdown-toggle gap 6
-	toggleRadius  = 8   // .dropdown-toggle border-radius 8
-	listOffset    = 8   // .dropdown-list top calc(100% + 8px)
-	listMinWidth  = 150 // .dropdown-list min-width 150
-	listPad       = 4   // .dropdown-list padding 4
-	listRadius    = 10  // .dropdown-list border-radius 10
-	optionPadY    = 7   // .dropdown-option padding 7px 8px
-	optionPadX    = 8
-	optionGap     = 8 // .dropdown-option gap 8
-	optionRadius  = 6 // .dropdown-option border-radius 6
-	optionMinRows = 2 // 列表内最小选项行（防贴边）
+	toggleH      core.Points = 30  // .dropdown-toggle height
+	togglePadX   core.Points = 8   // .dropdown-toggle padding 0 8
+	toggleGap    core.Points = 6   // .dropdown-toggle gap 6
+	toggleRadius core.Points = 8   // .dropdown-toggle border-radius 8
+	compactW     core.Points = 32  // .dropdown-compact .dropdown-toggle width
+	compactH     core.Points = 26  // .dropdown-compact .dropdown-toggle height
+	compactGap   core.Points = 2   // .dropdown-compact .dropdown-toggle gap 2
+	startH       core.Points = 52  // .start_lang .dropdown-toggle height
+	startPadX    core.Points = 18  // .start_lang .dropdown-toggle padding 0 18
+	startRadius  core.Points = 14  // .start_lang .dropdown-toggle border-radius 14
+	listOffset   core.Points = 8   // .dropdown-list top calc(100% + 8px)
+	listMinWidth core.Points = 150 // .dropdown-list min-width 150
+	listPad      core.Points = 4   // .dropdown-list padding 4
+	listRadius   core.Points = 10  // .dropdown-list border-radius 10
+	optionPadY   core.Points = 7   // .dropdown-option padding 7px 8px
+	optionPadX   core.Points = 8
+	optionGap    core.Points = 8  // .dropdown-option gap 8
+	optionRadius core.Points = 6  // .dropdown-option border-radius 6
+	checkSize    core.Points = 14 // .dropdown-check icon size（IconCheck 14）
+)
+
+// Variant 是按钮变体（TS 用 CSS class 覆盖，Go 枚举定死）。
+type Variant int
+
+const (
+	// VariantDefault 是基础按钮（.dropdown-toggle）。
+	VariantDefault Variant = iota
+	// VariantCompact 是图标态（.dropdown-compact）：只放图标与箭头，时间栏用。
+	VariantCompact
+	// VariantStart 是启动页加宽态（.start_lang）：按钮撑卡片同宽、列表撑满。
+	VariantStart
 )
 
 // Option 是一个下拉项。
@@ -43,22 +70,99 @@ type DropdownData struct {
 	TestID  string
 	Options []Option
 	Current func() string // 当前选项 key
-	// Label 在按钮上显示的文案（可空 = 只显示图标/当前项标题）。
+	// Label 是整条的读屏名（TS label：aria-label；compact 态兼 title 提示）。
+	// 按钮上显示的文字是当前项自己的 Title——TS 只显示 current().label，不显示它。
 	Label func() string
+	// TextColor 是按钮标题色（TS .home_tile .dropdown-toggle { color: #333333 }
+	// 这类局部覆盖）；0 = 按变体（default/compact 灰 #71717a、start 深 #3f3f46）。
+	TextColor uint32
 	// Open 是开合状态：调用方建在长命 scope 上——HUD 每次重建子树都带着它，
 	// 开着的列表不会因为时钟跳一格就收起来（nsgo 资源生命周期坑同款）。
 	Open *core.Signal[bool]
 	// OnToggle 是按下按钮时的旁路钩子（先于本次开合变化）：HUD 拿它做互斥——
 	// 开一个先全关（TS document mousedown 先收全部同款）。
 	OnToggle func()
+	// Variant 是按钮变体（默认 VariantDefault）。
+	Variant Variant
+	// Up 是列表往上开（.dropdown-up，地块卡这类贴屏下沿的下拉）。
+	Up bool
 }
 
 // Dropdown 是按钮 + 弹出列表（TS Dropdown）：点按钮开合，点选项回调并收起。
 func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	open := d.Open
 
-	optionNode := func(opt Option) core.Node {
+	// 选项焦点环（TS :focus-visible outline 2px #94a3b8；NSGo 无 outline，
+	// 用 2px 阴影环近似）。
+	focusRing := mustBoxShadows("0 0 0 2px #94a3b8")
+
+	toggleRef := new(core.Ref)
+	optionRefs := make([]*core.Ref, len(d.Options))
+	for i := range optionRefs {
+		optionRefs[i] = new(core.Ref)
+	}
+	focusIdx := -1 // 键盘行位（TS 的 document.activeElement 序号）；-1 = 无
+
+	// currentOption 是按钮显示项：查不到兜底第一项（TS `?? props.options[0]!`）。
+	currentOption := func() (Option, bool) {
+		for _, opt := range d.Options {
+			if opt.Key == d.Current() {
+				return opt, true
+			}
+		}
+		if len(d.Options) > 0 {
+			return d.Options[0], true
+		}
+		return Option{}, false
+	}
+
+	closeUp := func() {
+		focusIdx = -1
+		open.Set(false)
+	}
+
+	// toggleHeight 是按钮高：列表 top/bottom 的 100% 基准（root 高 = 按钮高）。
+	toggleHeight := toggleH
+	textSize := tokens.SizeBody
+	caretRight := false
+	switch d.Variant {
+	case VariantCompact:
+		toggleHeight = compactH
+	case VariantStart:
+		toggleHeight = startH
+		textSize = tokens.SizeName
+		caretRight = true // .start_lang .dropdown-caret { margin-left: auto }
+	}
+
+	// 键盘（TS 开着才挂全局监听）：绑定挂列表 Dynamic 的子 scope，收起即拆。
+	bindKeys := func(s *core.Scope) {
+		s.OnKey("escape", func() {
+			log.Printf("tiny-town/ui: 下拉 Esc 收起 (dropdown=%s)", d.TestID)
+			closeUp()
+			// TS close() 把焦点还给按钮，键盘用不会掉到 body 上。
+			toggleRef.Focus()
+		})
+		step := func(delta int) {
+			n := len(d.Options)
+			if n == 0 {
+				return
+			}
+			// TS：无焦点先落第一项；上下键绕回。
+			if focusIdx < 0 {
+				focusIdx = 0
+			} else {
+				focusIdx = (focusIdx + delta + n) % n
+			}
+			optionRefs[focusIdx].Focus()
+		}
+		s.OnKey("down", func() { step(+1) })
+		s.OnKey("up", func() { step(-1) })
+	}
+
+	optionNode := func(i int, opt Option) core.Node {
 		return core.View{
+			Ref:      optionRefs[i],
+			Selected: func() bool { return opt.Key == d.Current() },
 			StyleFunc: func() core.Style {
 				s := core.Style{
 					Direction:    core.Row,
@@ -70,71 +174,124 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 					Cursor:       core.CursorPointer,
 				}
 				s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg)}
+				s.FocusVisible = &core.Style{Shadows: focusRing}
 				return s
 			},
 			OnPress: func(core.PressEvent) {
 				log.Printf("tiny-town/ui: 下拉选 %s (dropdown=%s)", opt.Key, d.TestID)
 				onPick(opt.Key)
-				open.Set(false)
+				closeUp()
 			},
-			Children: optionChildren(opt),
+			Children: []core.Node{
+				optionChildren(opt),
+				// 选中勾（.dropdown-check：margin-left auto、#94a3b8 的 Check 14）
+				core.View{
+					Style:    core.Style{AutoMargin: core.SideLeft, Color: core.RGB(tokens.Focus)},
+					Children: []core.Node{icons.Icon("Check", checkSize)},
+				},
+			},
 		}
 	}
 
-	list := core.View{
-		StyleFunc: func() core.Style {
-			s := core.Style{
-				Direction:    core.Column,
-				MinWidth:     core.Pt(listMinWidth),
-				Padding:      core.Symmetric(listPad, listPad),
-				BorderWidth:  1,
-				BorderColor:  core.RGB(tokens.Border),
-				CornerRadius: listRadius,
-				Background:   core.RGBA(0xffffff, 0.98),
-				Shadows:      tokens.ShadowFloat,
-				Position:     core.Absolute,
-				// 紧贴按钮下方右对齐（.dropdown-list top calc(100% + 8px); right 0）
-				Top:    core.Pt(toggleH + listOffset),
-				Right:  core.Pt(0),
-				ZIndex: 2,
-			}
-			return s
-		},
+	// 列表只在开着时挂（Dynamic 子 scope 管键盘绑定的生命周期）。
+	listNode := func(s *core.Scope) core.Node {
+		bindKeys(s)
+		ls := core.Style{
+			Direction:    core.Column,
+			MinWidth:     core.Pt(listMinWidth),
+			Padding:      core.Symmetric(listPad, listPad),
+			BorderWidth:  1,
+			BorderColor:  core.RGB(tokens.Border),
+			CornerRadius: listRadius,
+			Background:   core.RGBA(0xffffff, 0.98),
+			Shadows:      tokens.ShadowFloat,
+			Position:     core.Absolute,
+			Right:        core.Pt(0),
+			ZIndex:       2,
+		}
+		if d.Up {
+			// .dropdown-up：bottom calc(100% + 8px)（贴屏下沿的下拉别掉出画面）
+			ls.Bottom = core.Pt(toggleHeight + listOffset)
+		} else {
+			ls.Top = core.Pt(toggleHeight + listOffset)
+		}
+		if d.Variant == VariantStart {
+			ls.MinWidth = core.Pct(100) // .start_lang .dropdown-list { min-width: 100% }
+		}
+		children := []core.Node{}
+		for i, opt := range d.Options {
+			children = append(children, optionNode(i, opt))
+		}
+		return core.View{
+			Style:    ls,
+			Children: children,
+		}
 	}
-	listChildren := []core.Node{}
-	for _, opt := range d.Options {
-		opt := opt
-		listChildren = append(listChildren, optionNode(opt))
-	}
-	list.Children = listChildren
 
 	toggle := core.View{
+		Ref: toggleRef,
 		StyleFunc: func() core.Style {
 			s := core.Style{
 				Direction:    core.Row,
 				AlignItems:   core.AlignCenter,
 				Gap:          toggleGap,
-				Height:       core.Pt(toggleH),
+				Height:       core.Pt(toggleHeight),
 				Padding:      core.Symmetric(0, togglePadX),
 				BorderWidth:  1,
 				CornerRadius: toggleRadius,
 				Color:        core.RGB(tokens.TextMuted),
 				Cursor:       core.CursorPointer,
 			}
+			switch d.Variant {
+			case VariantCompact: // .dropdown-compact：观感同保存/读取小钮
+				s.Width = core.Pt(compactW)
+				s.Gap = compactGap
+				s.Padding = core.Edges{}
+				s.JustifyContent = core.JustifyCenter
+			case VariantStart: // .start_lang：撑卡片同宽
+				s.Width = core.Pct(100)
+				s.Padding = core.Symmetric(0, startPadX)
+				s.BorderColor = core.RGB(tokens.Border)
+				s.CornerRadius = startRadius
+				s.Background = core.RGBA(0xffffff, 0.92)
+				s.Color = core.RGB(tokens.TextStrong)
+			}
 			if open.Get() {
 				s.BorderColor = core.RGB(tokens.BorderSoft)
 				s.Background = core.RGB(0xfafafa)
 				s.Color = core.RGB(tokens.TextStrong)
+				if d.Variant == VariantStart {
+					// .start_lang:hover / [aria-expanded='true']：#a1a1aa / #fff
+					s.BorderColor = core.RGB(tokens.TextFaint)
+					s.Background = core.RGB(0xffffff)
+				}
 			} else {
 				// 边框恒 1px 透明（.dropdown-toggle border: 1px solid transparent）——
 				// 不写 BorderColor 会落到实文字色上，按钮带框（P5.3 实测）。
-				s.BorderColor = core.RGBA(0xffffff, 0)
+				if d.Variant != VariantStart {
+					s.BorderColor = core.RGBA(0xffffff, 0)
+				}
 				s.Hover = &core.Style{
 					BorderColor: core.RGB(tokens.BorderSoft),
 					Background:  core.RGB(0xfafafa),
 					Color:       core.RGB(tokens.TextStrong),
 				}
+				switch d.Variant {
+				case VariantCompact: // .dropdown-compact:hover 边框保持透明、底 #f4f4f5
+					s.Hover = &core.Style{
+						BorderColor: core.RGBA(0xffffff, 0),
+						Background:  core.RGB(tokens.HoverBg),
+						Color:       core.RGB(tokens.TextStrong),
+					}
+				case VariantStart: // .start_lang:hover：#a1a1aa / #fff
+					s.Hover = &core.Style{
+						BorderColor: core.RGB(tokens.TextFaint),
+						Background:  core.RGB(0xffffff),
+						Color:       core.RGB(tokens.TextStrong),
+					}
+				}
 			}
+			s.FocusVisible = &core.Style{Shadows: focusRing}
 			return s
 		},
 		OnPress: func(core.PressEvent) {
@@ -143,39 +300,64 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			if d.OnToggle != nil {
 				d.OnToggle() // 互斥：先全关，再定自己
 			}
+			focusIdx = -1
 			open.Set(!was)
 		},
-	}
-	toggleChildren := []core.Node{}
-	for _, opt := range d.Options {
-		opt := opt
-		if opt.Key != d.Current() {
-			continue
-		}
-		toggleChildren = append(toggleChildren, optionChildren(opt)...)
-		break
-	}
-	if d.Label != nil {
-		toggleChildren = append(toggleChildren, core.Text{
-			ContentFunc: d.Label,
-			Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
-		})
-	}
-	toggleChildren = append(toggleChildren, core.View{
-		StyleFunc: func() core.Style {
-			s := core.Style{Color: core.RGB(tokens.TextFaint)}
-			if open.Get() {
-				s.Transforms = caretOpen
-			}
-			return s
+		Children: []core.Node{
+			// 按钮内容 = 当前项自己的图标 + 标题（TS 只显示 current().label；
+			// 标题订阅语言信号，随语种重建）。
+			core.Dynamic(func(*core.Scope) core.Node {
+				opt, ok := currentOption()
+				if !ok {
+					return core.View{}
+				}
+				kids := []core.Node{}
+				if opt.Icon != "" {
+					kids = append(kids, icons.Icon(opt.Icon, 16))
+				}
+				if d.Variant != VariantCompact {
+					// compact 态只放图标。字重 / 颜色按 CSS 摆正：.dropdown-toggle
+					// 只写 font-size 15、color #71717a（regular 灰）；start 变体
+					// 显式 17px/600 深色。
+					color := tokens.TextMuted
+					weight := tokens.WeightRegular
+					if d.Variant == VariantStart {
+						color = tokens.TextStrong
+						weight = tokens.WeightSemiBold
+					}
+					if d.TextColor != 0 {
+						color = d.TextColor
+					}
+					kids = append(kids, core.Text{
+						ContentFunc: opt.Title,
+						Style:       tokens.TextStyle(textSize, weight, core.RGB(color)),
+					})
+				}
+				return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: toggleGap}, Children: kids}
+			}),
+			core.View{
+				StyleFunc: func() core.Style {
+					s := core.Style{Color: core.RGB(tokens.TextFaint)}
+					if caretRight {
+						s.AutoMargin = core.SideLeft // .start_lang .dropdown-caret
+					}
+					if open.Get() {
+						s.Transforms = caretOpen
+					}
+					return s
+				},
+				Children: []core.Node{icons.Icon("Chevron", 14)},
+			},
 		},
-		Children: []core.Node{icons.Icon("Chevron", 14)},
-	})
-	toggle.Children = toggleChildren
+	}
+	// 读屏名整条一个（TS aria-label={props.label}）
+	if d.Label != nil {
+		toggle.LabelFunc = d.Label
+	}
 
-	children := []core.Node{toggle, core.Dynamic(func(*core.Scope) core.Node {
+	children := []core.Node{toggle, core.Dynamic(func(s *core.Scope) core.Node {
 		if open.Get() {
-			return list
+			return listNode(s)
 		}
 		return core.View{}
 	})}
@@ -197,14 +379,23 @@ func mustTransform(css string) []core.TransformStep {
 	return out
 }
 
-func optionChildren(opt Option) []core.Node {
-	out := []core.Node{}
-	if opt.Icon != "" {
-		out = append(out, icons.Icon(opt.Icon, 16))
+func mustBoxShadows(css string) []core.BoxShadow {
+	out, err := core.ParseBoxShadows(css)
+	if err != nil {
+		panic("widgets: box-shadow 解析失败：" + css + "：" + err.Error())
 	}
-	out = append(out, core.Text{
-		ContentFunc: opt.Title,
-		Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(tokens.TextStrong)),
-	})
 	return out
+}
+
+func optionChildren(opt Option) core.Node {
+	kids := []core.Node{}
+	if opt.Icon != "" {
+		kids = append(kids, icons.Icon(opt.Icon, 16))
+	}
+	// .dropdown-option 只写 font-size 15 / color #3f3f46——字重 regular。
+	kids = append(kids, core.Text{
+		ContentFunc: opt.Title,
+		Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextStrong)),
+	})
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: optionGap}, Children: kids}
 }

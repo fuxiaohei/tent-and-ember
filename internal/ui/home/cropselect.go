@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/ui/i18n"
+	"tiny-town-go/internal/ui/tokens"
 	"tiny-town-go/internal/ui/widgets"
 )
 
@@ -34,11 +35,13 @@ func CropSelect(choices []string, value string, open *core.Signal[bool], onToggl
 	}
 	current := func() string { return value }
 	return widgets.Dropdown(widgets.DropdownData{
-		TestID:   "hud-crop-select",
-		Label:    func() string { return i18n.T().Tile.Crop },
-		Options:  options,
-		Current:  current,
-		Open:     open,
-		OnToggle: onToggle,
+		TestID:    "hud-crop-select",
+		Label:     func() string { return i18n.T().Tile.Crop },
+		Options:   options,
+		Current:   current,
+		Open:      open,
+		OnToggle:  onToggle,
+		Up:        true,            // TS class="dropdown-up"：地块卡在右下角，往下开会出屏
+		TextColor: tokens.TextBody, // .home_tile .dropdown-toggle { color: #333333 }
 	}, onChange)
 }

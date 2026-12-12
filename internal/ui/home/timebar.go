@@ -49,26 +49,14 @@ func timeBarStyle() core.Style {
 	return s
 }
 
-// langDropdown 是语种下拉（TS LangSelect compact：只显示语种自称，切换即生效）。
-// open 建在长命 scope 上（HUD 重建不丢开合）。
-func langDropdown(open *core.Signal[bool], current func() string, mutex func()) core.Node {
-	opts := []widgets.Option{}
-	for _, lang := range i18n.Langs {
-		lang := lang
-		opts = append(opts, widgets.Option{
-			Key:   string(lang),
-			Icon:  "Globe",
-			Title: func() string { return i18n.LangNames[lang] },
-		})
-	}
-	return widgets.Dropdown(widgets.DropdownData{
+// langDropdown 是语种下拉（TS LangSelect compact：.dropdown-compact 图标态，
+// 只放图标与箭头，提示靠读屏名）。open 建在长命 scope 上（HUD 重建不丢开合）。
+func langDropdown(open *core.Signal[bool], mutex func()) core.Node {
+	return widgets.LangSelect(widgets.DropdownData{
 		TestID:   "hud-lang",
-		Options:  opts,
-		Current:  current,
+		Variant:  widgets.VariantCompact,
 		Open:     open,
 		OnToggle: mutex,
-	}, func(key string) {
-		i18n.SetLang(i18n.Lang(key))
 	})
 }
 
@@ -165,7 +153,7 @@ func TimeBar(d TimeBarData, v Volatiles, a TimeBarActions, langOpen *core.Signal
 		toggleBtn("hud-music", "Music", "MusicOff", d.MusicOn, a.ToggleMusic),
 		toggleBtn("hud-sfx", "Sound", "SoundOff", d.SfxOn, a.ToggleSfx),
 		sepNode(sepMarginX),
-		langDropdown(langOpen, func() string { return string(i18n.Current()) }, mutex),
+		langDropdown(langOpen, mutex),
 		sepNode(sepMarginX),
 		timeBtn("hud-menu", "Menu", a.Restart),
 	}

@@ -9,20 +9,12 @@ import (
 	"tiny-town-go/internal/sim"
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/tokens"
+	"tiny-town-go/internal/ui/widgets"
 )
-
-// SaveSlotDate 是存档时刻的读值，如 "冬 第2/5天 · 第20年 · 08:20"（TS saveSlotDate）。
-func SaveSlotDate(save sim.GameSave) string {
-	t := i18n.T()
-	calendar := sim.CalendarAt(save.Seconds)
-	clock := sim.ClockAt(save.Seconds)
-	seasonName := t.Season.Name[calendar.Season]
-	return t.CalendarValue(seasonName, calendar.Day, sim.DaysPerSeason, calendar.Year) +
-		" · " + i18n.ClockValue(clock.Hours, clock.Minutes)
-}
 
 // loadGamePanel 是载入面板（TS pages/start/LoadGamePanel）：两槽行 + 导出 / 载入，
 // 底部载入本地 JSON（不经槽）。槽内容在面板打开时读好（每次进面板现读）。
+// 槽行 / 槽钮是 widgets 共享件（TS 与游戏内 LoadModal 同用一支 SaveSlotRow）。
 func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 	badFile := core.NewSignal[bool](cx, false)
 
@@ -35,63 +27,24 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 
 	row := func(slot game.SaveSlot) core.Node {
 		save, ok := saves[slot]
-		title := i18n.T().Save.SlotManual
-		if slot == game.SlotAuto {
-			title = i18n.T().Save.SlotAuto
-		}
-		info := []core.Node{core.Text{Content: title, Style: fadeLabel()}}
+		var savePtr *sim.GameSave
 		if ok {
-			info = append(info,
-				core.Text{Content: save.Name, Style: tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(tokens.TextStrong))},
-				core.Text{Content: SaveSlotDate(save), Style: smallText(tokens.TextFaint)},
-			)
-		} else {
-			info = append(info, core.Text{
-				ContentFunc: func() string { return i18n.T().Save.Empty },
-				Style:       smallText(tokens.TextFaint),
-			})
+			savePtr = &save
 		}
-		return core.View{
-			StyleFunc: func() core.Style {
-				s := core.Style{
-					Direction:      core.Row,
-					AlignItems:     core.AlignCenter,
-					JustifyContent: core.JustifySpaceBetween,
-					Gap:            12,
-					Padding:        core.Symmetric(12, 14),
-					BorderWidth:    1,
-					BorderColor:    core.RGB(tokens.BorderSoft),
-					CornerRadius:   tokens.Radius12,
-				}
-				if !ok {
-					s.Opacity = core.Alpha(0.55)
-				}
-				return s
-			},
-			Children: []core.Node{
-				core.View{
-					Style:    core.Style{Direction: core.Column, Gap: 2, MinWidth: core.Pt(0)},
-					Children: info,
-				},
-				// 行尾动作（.save_slot-actions）：导出 + 载入
-				core.View{
-					Style: core.Style{Direction: core.Row, Gap: tokens.Space8},
-					Children: []core.Node{
-						slotButton(cx, func() string { return i18n.T().Save.Export }, ok, func() {
-							save := saves[slot]
-							cx.SaveFile(core.SaveOptions{
-								Name: "tiny-town-" + string(slot) + ".json",
-								MIME: "application/json",
-								Data: []byte(sim.SerializeSave(save)),
-							}, func(bool, string, error) {})
-						}),
-						slotButton(cx, func() string { return i18n.T().Save.LoadAction }, ok, func() {
-							begin(Round{Seed: save.Seed, Name: save.Name, Terrain: terrainOf(save), Save: &save})
-						}),
-					},
-				},
-			},
-		}
+		// 行尾动作（TS .save_slot-actions）：导出 + 载入（空槽禁用）
+		return widgets.SaveSlotRow(string(slot), savePtr,
+			widgets.SaveSlotBtn(func() string { return i18n.T().Save.Export }, "", ok, false, func() {
+				s := saves[slot]
+				cx.SaveFile(core.SaveOptions{
+					Name: "tiny-town-" + string(slot) + ".json",
+					MIME: "application/json",
+					Data: []byte(sim.SerializeSave(s)),
+				}, func(bool, string, error) {})
+			}),
+			widgets.SaveSlotBtn(func() string { return i18n.T().Save.LoadAction }, "", ok, false, func() {
+				begin(Round{Seed: save.Seed, Name: save.Name, Terrain: terrainOf(save), Save: &save})
+			}),
+		)
 	}
 
 	loadLocal := core.View{
@@ -162,52 +115,6 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 					Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.Danger)),
 				}
 			}),
-		},
-	}
-}
-
-// slotButton 是槽行动作（.save_slot-btn：disabled = 空槽）。
-func slotButton(cx *core.Scope, label func() string, enabled bool, onPress func()) core.Node {
-	return core.View{
-		StyleFunc: func() core.Style {
-			s := core.Style{
-				Direction:    core.Row,
-				AlignItems:   core.AlignCenter,
-				Gap:          tokens.Space6,
-				Padding:      core.Symmetric(6, 14),
-				BorderWidth:  1,
-				CornerRadius: tokens.Radius8,
-				WhiteSpace:   core.WhiteSpaceNoWrap,
-			}
-			if enabled {
-				s.BorderColor = core.RGB(tokens.Border)
-				s.Background = core.RGB(0xffffff)
-				s.Color = core.RGB(tokens.TextStrong)
-				s.Cursor = core.CursorPointer
-				s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint)}
-			} else {
-				s.BorderColor = core.RGB(tokens.BorderSoft)
-				s.Color = core.RGB(tokens.TextFaint)
-			}
-			return s
-		},
-		OnPress: func(core.PressEvent) {
-			if enabled {
-				onPress()
-			}
-		},
-		Children: []core.Node{
-			core.Text{
-				ContentFunc: label,
-				Style:       tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(0xffffff)),
-				StyleFunc: func() core.Style {
-					color := tokens.TextStrong
-					if !enabled {
-						color = tokens.TextFaint
-					}
-					return tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(color))
-				},
-			},
 		},
 	}
 }
