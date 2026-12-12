@@ -240,6 +240,25 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					dockState.CampBuilt = hasCamp
 					dockState.Age = next.Exp.Age
 					hudHandle.SetDockState(dockState)
+					// 工地头顶进度环（TS siteMarkers 的进度档）：锚点每帧跟镜头投影，
+					// 坐标/进度取整去抖——镜头不动时信号不写、层不重建。
+					var rings []home.SiteProgress
+					for _, site := range view.Sites {
+						if site.Stage == "finished" {
+							continue
+						}
+						anchor, ok := drv.AnchorOf(site.Coord)
+						if !ok {
+							continue
+						}
+						rings = append(rings, home.SiteProgress{
+							Key:      sim.TileKey(site.Coord),
+							X:        math.Round(anchor.X),
+							Y:        math.Round(anchor.Y),
+							Progress: math.Round(site.Progress*100) / 100,
+						})
+					}
+					hudHandle.SetSiteProgress(rings)
 					cur = next
 					commit()
 				},

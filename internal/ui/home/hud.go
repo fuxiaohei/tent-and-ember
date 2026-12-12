@@ -104,6 +104,8 @@ type Hud struct {
 	// bubble 是屏上那条格子气泡（同一时间只留一条，见 bubble.go）。
 	bubble   *core.Signal[*hudBubble]
 	bubbleID int
+	// sites 是工地头顶进度环（见 siteprogress.go）。
+	sites *core.Signal[*siteProgressSet]
 }
 
 // NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
@@ -118,6 +120,7 @@ func NewHud(cx *core.Scope) *Hud {
 		buildTab:    core.NewSignal[string](cx, "gathering"),
 		dock:        core.NewSignal[DockState](cx, DockState{}),
 		bubble:      core.NewSignal[*hudBubble](cx, nil),
+		sites:       core.NewSignal[*siteProgressSet](cx, nil),
 	}
 }
 
@@ -293,6 +296,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 			topleft,
 			topright,
 			HudToolbar(toolbar),
+			h.siteProgressNode(),
 			h.bubbleNode(),
 			h.toastNode(),
 		},
