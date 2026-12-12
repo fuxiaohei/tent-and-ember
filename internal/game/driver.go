@@ -484,6 +484,16 @@ func (d *GameDriver) Trade(request sim.TradeRequest) {
 	d.world.Input.Trade = &request
 }
 
+// Buy 用金币买货（TS buy）：金币不够 / 放不下在世界里再判一遍，不满足当没点。
+func (d *GameDriver) Buy(request sim.TradeRequest) {
+	d.world.Input.Buy = &request
+}
+
+// DeliverOrder 交割第几张订单（TS deliverOrder）：货不齐在世界里再判一遍。
+func (d *GameDriver) DeliverOrder(index int) {
+	d.world.Input.DeliverOrder = &index
+}
+
 // BuyTech 买一项科技：金币不够 / 已买过在世界里再判一遍，不满足当没点。
 func (d *GameDriver) BuyTech(tech string) {
 	d.world.Input.BuyTech = &tech

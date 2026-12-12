@@ -268,6 +268,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						})
 					}
 					hudHandle.SetSiteProgress(rings)
+					// 贸易坞读数（TS homeSnapshot 的 trade/marketDay）：真变了才重建
+					hudHandle.SetTradeState(&home.TradeDockState{
+						Reason:    view.Trade.Reason,
+						Offer:     view.Trade.Offer,
+						Orders:    view.Trade.Orders,
+						Buy:       view.Trade.Buy,
+						FreeSpace: view.Trade.FreeSpace,
+						MarketDay: sim.MarketRateAt(view.Seconds, view.Grid.Seed) > 1,
+						Stock:     view.Storage,
+						Tech:      view.Trade.Tech,
+					})
 					// 地块卡读数（TS homeSnapshot 的 residents/workers/guests/frozen）
 					if selectedTile != nil {
 						coord := selectedTile.Coord
@@ -524,6 +535,23 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					} else {
 						hudHandle.SetDock("")
 					}
+				},
+				// —— 贸易坞（TS TradeDock 的 on*）——
+				Trade: func(lots map[string]float64) {
+					log.Printf("tiny-town/ui: 卖出整单 %v", lots)
+					drv.Trade(sim.TradeRequest{Lots: lots})
+				},
+				Buy: func(lots map[string]float64) {
+					log.Printf("tiny-town/ui: 买入整单 %v", lots)
+					drv.Buy(sim.TradeRequest{Lots: lots})
+				},
+				DeliverOrder: func(index int) {
+					log.Printf("tiny-town/ui: 交割订单 #%d", index)
+					drv.DeliverOrder(index)
+				},
+				BuyTech: func(id string) {
+					log.Printf("tiny-town/ui: 买科技 %s", id)
+					drv.BuyTech(id)
 				},
 			}
 

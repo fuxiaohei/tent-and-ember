@@ -217,6 +217,43 @@ var zhCN = Strings{
 			"sown": "已播种", "growing": "生长中", "ripe": "成熟", "harvested": "已收获",
 		},
 	},
+	Trade: TradeStrings{
+		Aria:            "商队可以交易了",
+		Title:           "交易",
+		LockedNoMarket:  "先建一座市场",
+		LockedNoCaravan: "等商队来",
+		RateFmt:         "%v → %v",
+		Add:             "加一批",
+		Remove:          "减一批",
+		TotalFmt:        "+%v 金币",
+		Sell:            "卖出",
+		Buy:             "买入",
+		BuyTotalFmt:     "-%v 金币",
+		BuyFull:         "仓库满了",
+		Order: TradeOrderStrings{
+			Label:   "订单",
+			ItemFmt: "%s ×%v",
+			Submit:  "成交",
+			Done:    "已成交",
+		},
+		Tech: TradeTechStrings{
+			Label: "科技",
+			Buy:   "购买",
+			Aria:  "科技",
+			Name: map[string]string{
+				"tree-planting": "植树", "corn": "玉米", "tax": "税收",
+			},
+			Blurb: map[string]string{
+				"tree-planting": "伐木场可以补种树",
+			},
+			CornBlurbFmt: "种植园可以种玉米：每块田多产 %d%% 食物",
+			TaxBlurbFmt:  "每 %d 人每天 %d 金币",
+			BuyAriaFmt:   "购买 %s，花费 %s",
+		},
+	},
+	Festival: FestivalStrings{
+		Market: "赶集",
+	},
 	Tile: TileStrings{
 		Label:           "格",
 		Separator:       ",",
@@ -521,6 +558,43 @@ var en = Strings{
 		CropStages: map[string]string{
 			"sown": "Sown", "growing": "Growing", "ripe": "Ripe", "harvested": "Harvested",
 		},
+	},
+	Trade: TradeStrings{
+		Aria:            "Caravan ready to trade",
+		Title:           "Trade",
+		LockedNoMarket:  "Build a market first",
+		LockedNoCaravan: "Wait for the caravan",
+		RateFmt:         "%v → %v",
+		Add:             "Add a lot",
+		Remove:          "Remove a lot",
+		TotalFmt:        "+%v coins",
+		Sell:            "Sell",
+		Buy:             "Buy",
+		BuyTotalFmt:     "-%v coins",
+		BuyFull:         "Storage is full",
+		Order: TradeOrderStrings{
+			Label:   "Orders",
+			ItemFmt: "%v %s",
+			Submit:  "Deal",
+			Done:    "Done",
+		},
+		Tech: TradeTechStrings{
+			Label: "Technologies",
+			Buy:   "Buy",
+			Aria:  "Technologies",
+			Name: map[string]string{
+				"tree-planting": "Tree planting", "corn": "Corn", "tax": "Taxation",
+			},
+			Blurb: map[string]string{
+				"tree-planting": "Lumber camps can replant trees",
+			},
+			CornBlurbFmt: "Plantations can grow corn: %d%% more food per field",
+			TaxBlurbFmt:  "%d coins a day per %d people",
+			BuyAriaFmt:   "Buy %s, costs %s",
+		},
+	},
+	Festival: FestivalStrings{
+		Market: "Market day",
 	},
 	Tile: TileStrings{
 		Label:           "HEX",

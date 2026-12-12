@@ -22,6 +22,8 @@ type Strings struct {
 	Restart    RestartStrings
 	Build      BuildStrings
 	Assets     AssetsStrings
+	Trade      TradeStrings
+	Festival   FestivalStrings
 	Tile       TileStrings
 	Villager   VillagerStrings
 	Mood       MoodStrings
@@ -247,6 +249,49 @@ type BuildMenuStrings struct {
 type AssetsStrings struct {
 	Buildings  map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
 	CropStages map[string]string // 田的茬口名，键 = sown/growing/ripe/harvested
+}
+
+// TradeStrings 是贸易坞文案（TS strings.trade，5.4-3）。
+type TradeStrings struct {
+	Aria            string // 解锁态按钮的读屏名「商队可以交易了」
+	Title           string // 按钮与面板标题「交易」
+	LockedNoMarket  string // 锁着点了的提示「先建一座市场」
+	LockedNoCaravan string // 「等商队来」
+	RateFmt         string // 每步换多少："%v → %v"
+	Add             string // 「加一批」
+	Remove          string // 「减一批」
+	TotalFmt        string // 卖出合计："+%v 金币"
+	Sell            string // 「卖出」
+	Buy             string // 「买入」
+	BuyTotalFmt     string // 买入合计："-%v 金币"
+	BuyFull         string // 「仓库满了」
+	Order           TradeOrderStrings
+	Tech            TradeTechStrings
+}
+
+// TradeOrderStrings 是订单区文案（TS strings.trade.order）。
+type TradeOrderStrings struct {
+	Label   string // 「订单」
+	ItemFmt string // 一项胶囊：zh「%s ×%v」/ en「%v %s」（参数顺序随语种，字典自定）
+	Submit  string // 「成交」
+	Done    string // 「已成交」
+}
+
+// TradeTechStrings 是科技区文案（TS strings.trade.tech）。
+type TradeTechStrings struct {
+	Label        string            // 「科技」
+	Buy          string            // 卡上的「购买」
+	Aria         string            // 整区读屏名
+	Name         map[string]string // tree-planting/corn/tax
+	Blurb        map[string]string // 只有 tree-planting 一张走查表
+	CornBlurbFmt string            // 玉米卡："种植园可以种玉米：每块田多产 %d%% 食物"
+	TaxBlurbFmt  string            // 税收卡："每 %d 人每天 %d 金币"
+	BuyAriaFmt   string            // 读屏名："购买 %s，花费 %s"
+}
+
+// FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3 子集；赶集标两坞共用）。
+type FestivalStrings struct {
+	Market string // 「赶集」
 }
 
 // TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。

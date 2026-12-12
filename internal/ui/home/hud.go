@@ -2,6 +2,7 @@ package home
 
 import (
 	"log"
+	"reflect"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -78,6 +79,11 @@ type HudActions struct {
 	PickBuilding  func(id string, pageX, pageY float64) // 菜单里点了一座（进放置）
 	BuildMenu     func(open bool)                       // 开 / 关建造菜单
 	CancelPlacing func()                                // 退出放置
+
+	Trade        func(lots map[string]float64) // 贸易坞：卖出整单（5.4-3）
+	Buy          func(lots map[string]float64) // 买入整单
+	DeliverOrder func(index int)               // 交割第几张订单
+	BuyTech      func(id string)               // 买科技
 }
 
 // Bar 是一栏（探针名字 + 节点）。
@@ -101,6 +107,13 @@ type Hud struct {
 	// dock 是底部坞的展示状态（营地 / AGE / 放置）：**不进 HudData**——
 	// 坞是独立子树，不能跟着资源等慢状态每帧重建（见 Dock）。
 	dock *core.Signal[DockState]
+	// trade 是贸易坞的读数（5.4-3；真变了才 Set）；tradeTab/tradeLots/tradeBuy/
+	// tradeHint 是它的局部状态，挂长命 scope（重建不丢）。
+	trade     *core.Signal[*TradeDockState]
+	tradeTab  *core.Signal[string]
+	tradeLots *core.Signal[*tradeLotsSet]
+	tradeBuy  *core.Signal[*tradeLotsSet]
+	tradeHint *core.Signal[string]
 	// bubble 是屏上那条格子气泡（同一时间只留一条，见 bubble.go）。
 	bubble   *core.Signal[*hudBubble]
 	bubbleID int
@@ -119,6 +132,11 @@ func NewHud(cx *core.Scope) *Hud {
 		openDock:    core.NewSignal[string](cx, ""),
 		buildTab:    core.NewSignal[string](cx, "gathering"),
 		dock:        core.NewSignal[DockState](cx, DockState{}),
+		trade:       core.NewSignal[*TradeDockState](cx, nil),
+		tradeTab:    core.NewSignal[string](cx, "sell"),
+		tradeLots:   core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
+		tradeBuy:    core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
+		tradeHint:   core.NewSignal[string](cx, ""),
 		bubble:      core.NewSignal[*hudBubble](cx, nil),
 		sites:       core.NewSignal[*siteProgressSet](cx, nil),
 	}
@@ -143,8 +161,30 @@ func (h *Hud) Toast(text string) {
 
 // SetDock 开 / 收底部坞（"build"/"town"/"trade"/"chronicle"/""；TS HomeView
 // 的 setOpenDock）。开一个自动顶掉另一个——openDock 是单值信号，互斥天成。
+// 离开贸易坞时清空整单选择（TS createEffect 同款）。
 func (h *Hud) SetDock(name string) {
+	if name != "trade" && h.openDock.Get() == "trade" {
+		h.tradeLots.Set(tradeEmpty())
+		h.tradeBuy.Set(tradeEmpty())
+	}
 	h.openDock.Set(name)
+}
+
+// SetTradeState 推贸易坞读数：真变了才写信号（避免每帧重建）。
+// 商队走了 / 状态变了：收起 dock、清空选择与提示（TS createEffect 同款）。
+func (h *Hud) SetTradeState(next *TradeDockState) {
+	if reflect.DeepEqual(next, h.trade.GetUntracked()) {
+		return
+	}
+	if next != nil && next.Reason != "" {
+		if h.openDock.Get() == "trade" {
+			h.SetDock("")
+		}
+		h.tradeLots.Set(tradeEmpty())
+		h.tradeBuy.Set(tradeEmpty())
+		h.tradeHint.Set("")
+	}
+	h.trade.Set(next)
 }
 
 // DockState 是底部坞的展示状态（不随资源等慢状态变）。
@@ -171,6 +211,27 @@ func (h *Hud) SetDockState(next DockState) {
 // 坞层用显式撑满全屏的盒 + 内容流式底对齐：绝对定位节点的尺寸必须有确定来源，
 // 否则子节点拿到错的盒高预算（同气泡不出画的内因）。
 func (h *Hud) Dock(a HudActions) core.Node {
+	dockRow := []core.Node{
+		BuildDock(h.dock, h.openDock, h.buildTab, BuildDockActions{
+			Toggle: a.ToggleBuild,
+			Pick:   a.PickBuilding,
+			Menu:   a.BuildMenu,
+			Cancel: a.CancelPlacing,
+		}),
+		TradeDock(h.dock, h.trade, h.openDock, h.tradeTab, h.tradeLots, h.tradeBuy, h.tradeHint, TradeDockActions{
+			Open: func(open bool) {
+				if open {
+					h.SetDock("trade")
+				} else {
+					h.SetDock("")
+				}
+			},
+			Trade:        a.Trade,
+			Buy:          a.Buy,
+			DeliverOrder: a.DeliverOrder,
+			BuyTech:      a.BuyTech,
+		}),
+	}
 	return core.View{
 		TestID: "hud-bottom",
 		Style: core.Style{
@@ -186,12 +247,11 @@ func (h *Hud) Dock(a HudActions) core.Node {
 			PointerEvents:  core.PointerEventsNone,
 		},
 		Children: []core.Node{
-			BuildDock(h.dock, h.openDock, h.buildTab, BuildDockActions{
-				Toggle: a.ToggleBuild,
-				Pick:   a.PickBuilding,
-				Menu:   a.BuildMenu,
-				Cancel: a.CancelPlacing,
-			}),
+			core.View{
+				// .home_bottom：列底对齐的坞行（Town/Build/Trade 并排，Town 归 5.4-4）
+				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignEnd},
+				Children: dockRow,
+			},
 		},
 	}
 }
@@ -206,7 +266,8 @@ func (h *Hud) closeAll() {
 	h.langOpen.Set(false)
 	h.seasonOpen.Set(false)
 	h.weatherOpen.Set(false)
-	h.openDock.Set("")
+	h.SetDock("")
+	h.tradeHint.Set("") // 提示挂着时点别处也收（TS document click 同款）
 }
 
 // View 建整棵 HUD 子树（三块定位 + 外点捕获层）：壳在 core.Dynamic 里调它，

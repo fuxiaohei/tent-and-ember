@@ -73,7 +73,8 @@ func BuildDock(dock *core.Signal[DockState], openDock, tab *core.Signal[string],
 		if !d.CampBuilt {
 			body = buildCard(t, d, a)
 		} else {
-			body = buildToolbarRow(t, d, open, a)
+			// AGE II 起商队钮（TradeDock）在右侧共边联排：本行右端方角
+			body = buildToolbarRow(t, d, open, d.Age >= 2, a)
 		}
 		return core.View{
 			TestID: "hud-builddock",
@@ -126,8 +127,9 @@ func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
 	}
 }
 
-// buildToolbarRow 建好营地后的 Build 钮一行（放置中右侧接 Cancel）。
-func buildToolbarRow(t i18n.Strings, d DockState, open bool, a BuildDockActions) core.Node {
+// buildToolbarRow 建好营地后的 Build 钮一行（放置中右侧接 Cancel；
+// joinRight = 右邻还有坞钮（商队钮），右端方角共边）。
+func buildToolbarRow(t i18n.Strings, d DockState, open, joinRight bool, a BuildDockActions) core.Node {
 	build := core.View{
 		TestID: "hud-build-menu-toggle",
 		Style:  buildToolbarStyle(open),
@@ -140,19 +142,26 @@ func buildToolbarRow(t i18n.Strings, d DockState, open bool, a BuildDockActions)
 		},
 	}
 	if d.Placing == "" {
+		if joinRight {
+			// 只有一颗 Build：右侧方角接商队钮（TS .home_bottom-split 首钮规则）
+			build.Style.CornerRadii = core.Corners{TopLeft: tokens.Radius12, BottomLeft: tokens.Radius12}
+		}
 		return core.View{
 			TestID:   "hud-build-row",
 			Style:    core.Style{Direction: core.Row, PointerEvents: core.PointerEventsNone},
 			Children: []core.Node{build},
 		}
 	}
-	// 联排（TS 同款拼边）：Build 左圆右方、Cancel 左方右圆
+	// 联排（TS 同款拼边）：Build 左圆右方、Cancel 左方右圆（joinRight 时右也方）
 	build.Style.CornerRadii = core.Corners{TopLeft: tokens.Radius12, BottomLeft: tokens.Radius12}
 	cancel := core.View{
 		TestID: "hud-build-cancel",
 		Style: func() core.Style {
 			s := buildToolbarStyle(false)
 			s.CornerRadii = core.Corners{TopRight: tokens.Radius12, BottomRight: tokens.Radius12}
+			if joinRight {
+				s.CornerRadii = core.Corners{}
+			}
 			s.Margin = core.Edges{Left: -1} // 共边（TS margin-left: -1px）
 			return s
 		}(),
