@@ -146,6 +146,8 @@
 | `CART_DEPART_JITTER` | `2` |
 | `ROAD_SHORTCUT_MIN_SAVED` | `3` |
 | `ROAD_SHORTCUT_RATIO` | `1.5` |
+| `ROAD_SHORTCUT_MAX_LENGTH` | `10` |
+| `ROAD_SHORTCUT_SPUR_RATIO` | `2` |
 
 ## `core/gameTime`
 

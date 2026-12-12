@@ -2,7 +2,7 @@
  * 仓储与送货：仓库登记空库存，生产建筑攒够一车就派车往返。
  */
 import { System, readResource, writeResource } from '@src/ecs'
-import { cartLoadOf, workHoursOf } from '@src/game/core/balance'
+import { cartLoadOf, ROAD_SHORTCUT_MAX_LENGTH, workHoursOf } from '@src/game/core/balance'
 import { isCampBuilding, stageAt, storageCapacityOf } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { clockAt, isWorkHour } from '@src/game/core/gameTime'
@@ -301,8 +301,8 @@ export const deliverResources = System(
           },
         )
         if (dest === null) continue
-        // 这一次跑的路明显绕就顺带踩一段近道：本趟行程也跟着变短
-        const shortcut = shortcutOf(candidate.from, dest.coord, roads, tiles)
+        // 这一次跑的路明显绕就顺带踩一段近道：本趟行程也跟着变短；近道超过 10 段就不铺
+        const shortcut = shortcutOf(candidate.from, dest.coord, roads, tiles, ROAD_SHORTCUT_MAX_LENGTH)
         if (shortcut.length > 1) roads = withLinks(roads, shortcut)
         const route = routeBetween(candidate.from, dest.coord, roads, tiles, false)
         const edges = routeEdges(route, candidate.from, dest.coord)

@@ -15,6 +15,7 @@
 import { hexDistance, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk, tracePath } from '@src/game/core/hex/reach'
 import {
+  ROAD_SHORTCUT_MAX_LENGTH,
   ROAD_SHORTCUT_MIN_SAVED,
   ROAD_SHORTCUT_RATIO,
 } from '@src/game/core/balance'
@@ -85,20 +86,23 @@ function nearestPath(
  * 从 `from` 到 `to`：路网走线比直走明显绕时，交回那条直走线；否则交回空。
  *
  * 阈值挡住小幅抖动：要同时省下 `ROAD_SHORTCUT_MIN_SAVED` 段、并且绕出一半以上
- * （路网 ≥ 直走 × `ROAD_SHORTCUT_RATIO`）。直走不通、路网不连通、起终点同格或相邻都交回空。
- * 交回的是要新踩的走线，并入用 `withLinks`（只加边，旧路不删）。
+ * （路网 ≥ 直走 × `ROAD_SHORTCUT_RATIO`）。近道本身还要短：超过 `maxSegments` 段就不补
+ * （通用上限是 `ROAD_SHORTCUT_MAX_LENGTH`，落地时传更严的）。直走不通、路网不连通、
+ * 起终点同格或相邻都交回空。交回的是要新踩的走线，并入用 `withLinks`（只加边，旧路不删）。
  */
 export function shortcutOf(
   from: TileCoord,
   to: TileCoord,
   roads: readonly RoadLink[],
   tiles: TileMap,
+  maxSegments: number,
 ): readonly TileCoord[] {
   if (sameCoord(from, to) || hexDistance(from, to) <= 1) return []
-  const routed = roadPath(from, to, roads)
-  if (routed.length <= 1) return []
   const walk = shortestWalk(from, [to], tiles)
   if (walk.length <= 1) return []
+  if (walk.length - 1 > maxSegments) return []
+  const routed = roadPath(from, to, roads)
+  if (routed.length <= 1) return []
   const saved = routed.length - walk.length
   if (saved < ROAD_SHORTCUT_MIN_SAVED) return []
   return routed.length >= walk.length * ROAD_SHORTCUT_RATIO ? walk : []

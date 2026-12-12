@@ -2,7 +2,12 @@
  * 时间推进、落建筑、暂停与营地升级：都是在输入那一 tick 就地结算的系统。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { EXPERIENCE_CAMP_GAIN, EXPERIENCE_UNLOCK_GAIN } from '@src/game/core/balance'
+import {
+  EXPERIENCE_CAMP_GAIN,
+  EXPERIENCE_UNLOCK_GAIN,
+  ROAD_SHORTCUT_MAX_LENGTH,
+  ROAD_SHORTCUT_SPUR_RATIO,
+} from '@src/game/core/balance'
 
 import { grantExperience } from '@src/game/core/experience'
 import { buildCostOf, jobSlotsOf, placeBlock } from '@src/game/core/construction'
@@ -131,10 +136,22 @@ export const placeBuilding = System(
     const tiles = resources.tiles.get()
     const access = accessTileOf(request.coord, request.building, tiles)
     const network = { roads, sites: sites.map((site) => site.coord) }
-    let laid = withLinks(roads, roadTo(access, network, tiles))
-    // 顺带踩近道：跟每座已有建筑比一条，绕得太远的拉一段直走进图
+    const connection = roadTo(access, network, tiles)
+    let laid = withLinks(roads, connection)
+    // 顺带踩近道：跟每座已有建筑比一条，绕得太远的拉一段直走进图。
+    // 但近道不比接驳段铺得远：不超过它的 2 倍、也不超过 10 段
+    const maxShortcut = Math.min(
+      ROAD_SHORTCUT_MAX_LENGTH,
+      Math.max(connection.length - 1, 0) * ROAD_SHORTCUT_SPUR_RATIO,
+    )
     for (const site of sites) {
-      const path = shortcutOf(access, accessTileOf(site.coord, site.building, tiles), laid, tiles)
+      const path = shortcutOf(
+        access,
+        accessTileOf(site.coord, site.building, tiles),
+        laid,
+        tiles,
+        maxShortcut,
+      )
       if (path.length > 1) laid = withLinks(laid, path)
     }
     // 市场这一趟再从商队出现点铺一条直通市场的路：商队进岛跑的就是这条道

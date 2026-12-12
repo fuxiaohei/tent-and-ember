@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { hexDistance, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk } from '@src/game/core/hex/reach'
 import {
+  ROAD_SHORTCUT_MAX_LENGTH,
+  ROAD_SHORTCUT_RATIO,
+} from '@src/game/core/balance'
+import {
   linkKey,
   roadPath,
   roadTilesOf,
@@ -184,7 +188,7 @@ describe('近道', () => {
     const direct = walk(from, to, tiles)
     expect(before.length).toBeGreaterThan(direct.length)
 
-    const shortcut = shortcutOf(from, to, detour, tiles)
+    const shortcut = shortcutOf(from, to, detour, tiles, ROAD_SHORTCUT_MAX_LENGTH)
     expect(shortcut).toEqual(direct)
     const merged = withLinks(detour, shortcut)
     expect(roadPath(from, to, merged)!.length).toBeLessThanOrEqual(direct.length)
@@ -195,11 +199,29 @@ describe('近道', () => {
     const from = { col: 0, row: 0 }
     const to = { col: 8, row: 0 }
     // 路网就是直走本身
-    expect(shortcutOf(from, to, chain(walk(from, to, tiles)), tiles)).toEqual([])
+    expect(
+      shortcutOf(from, to, chain(walk(from, to, tiles)), tiles, ROAD_SHORTCUT_MAX_LENGTH),
+    ).toEqual([])
 
     // 只绕一格：省下的段数够不上门槛
     const nearly = chain(via(from, { col: 0, row: 1 }, to, tiles))
-    expect(shortcutOf(from, to, nearly, tiles)).toEqual([])
+    expect(shortcutOf(from, to, nearly, tiles, ROAD_SHORTCUT_MAX_LENGTH)).toEqual([])
+  })
+
+  it('近道超过上限就不补：把上限放宽才补', () => {
+    const tiles = lakeMap([])
+    const from = { col: 0, row: 0 }
+    const to = { col: 13, row: 0 }
+    const direct = walk(from, to, tiles)
+    const detour = chain(via(from, { col: 6, row: 12 }, to, tiles))
+    // 前提：直走线超过通用上限，绕行又够得上绕行门槛
+    expect(direct.length - 1).toBeGreaterThan(ROAD_SHORTCUT_MAX_LENGTH)
+    expect(detour.length).toBeGreaterThanOrEqual(direct.length * ROAD_SHORTCUT_RATIO)
+
+    // 刚好放到直走线那么长的上限：补
+    expect(shortcutOf(from, to, detour, tiles, direct.length - 1)).toEqual(direct)
+    // 通用上限（10 段）：不补
+    expect(shortcutOf(from, to, detour, tiles, ROAD_SHORTCUT_MAX_LENGTH)).toEqual([])
   })
 
   it('直走不通、路网不连通、同格或相邻：都交回空', () => {
@@ -213,20 +235,34 @@ describe('近道', () => {
     ]
     // 起点被水围死：直走线不存在
     const trapped = lakeMap(around())
-    expect(shortcutOf(from, to, chain(via(from, { col: 4, row: 8 }, to, trapped)), trapped)).toEqual(
-      [],
-    )
+    expect(
+      shortcutOf(
+        from,
+        to,
+        chain(via(from, { col: 4, row: 8 }, to, trapped)),
+        trapped,
+        ROAD_SHORTCUT_MAX_LENGTH,
+      ),
+    ).toEqual([])
 
     // 路网里没有这两格：没有可比的绕行
     const broken = lakeMap([])
-    expect(shortcutOf(from, to, chain([{ col: 20, row: 20 }, { col: 21, row: 20 }]), broken)).toEqual(
-      [],
-    )
+    expect(
+      shortcutOf(
+        from,
+        to,
+        chain([{ col: 20, row: 20 }, { col: 21, row: 20 }]),
+        broken,
+        ROAD_SHORTCUT_MAX_LENGTH,
+      ),
+    ).toEqual([])
 
     // 同格 / 相邻：不用踩
     const roads = chain(via(from, { col: 4, row: 8 }, to, broken))
-    expect(shortcutOf(from, from, roads, broken)).toEqual([])
-    expect(shortcutOf(from, { col: 1, row: 0 }, roads, broken)).toEqual([])
+    expect(shortcutOf(from, from, roads, broken, ROAD_SHORTCUT_MAX_LENGTH)).toEqual([])
+    expect(shortcutOf(from, { col: 1, row: 0 }, roads, broken, ROAD_SHORTCUT_MAX_LENGTH)).toEqual(
+      [],
+    )
   })
 })
 

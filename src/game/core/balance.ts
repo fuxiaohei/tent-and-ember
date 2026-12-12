@@ -682,6 +682,16 @@ export const ROAD_SHORTCUT_MIN_SAVED = 3
 
 /** 路网走线要比直走绕出一半以上（≥ 直走 × 这个倍数）才踩近道 */
 export const ROAD_SHORTCUT_RATIO = 1.5
+/**
+ * 近道多长就不补了：超过这么多段（含）宁可保持绕路，也不铺一条横穿地图的直路。
+ * 落地时再叠一道相对上限（见 `ROAD_SHORTCUT_SPUR_RATIO`）。
+ */
+export const ROAD_SHORTCUT_MAX_LENGTH = 10
+/**
+ * 落地近道的相对上限：不超过接驳段（新建筑接主路那条）的这么多倍。
+ * 新建筑的路只在它自己那一片延伸，不比主连接铺得还远。
+ */
+export const ROAD_SHORTCUT_SPUR_RATIO = 2
 
 /** 这座产地一车装多少点：种植园比采集建筑产得快，车也装得多 */
 export function cartLoadOf(building: PlaceableBuilding): number {
