@@ -61,14 +61,16 @@ func TestStyleConstants(t *testing.T) {
 	}
 }
 
-// TestBarPanel 钉通栏卡片底（.home_time 等：白 0.92 + blur 6 + 描边 + 12 圆角）。
+// TestBarPanel 钉通栏卡片底（.home_time 等：白 0.92 + 描边 + 12 圆角）。
+// 磨砂（BackdropFilters）已按 P5.4 实机结论去掉：压在 GPU 场景层上时采样区
+// 不被圆角裁切，深色底会出现内灰块与圆角外白边——这里反向钉住，防它偷偷回来。
 func TestBarPanel(t *testing.T) {
 	s := barPanel()
 	if uint32(s.Background) != 0xffffffeb { // rgba(255,255,255,0.92) ≈ eb
 		t.Errorf("底色不对：%x", uint32(s.Background))
 	}
-	if len(s.BackdropFilters) != 1 {
-		t.Fatalf("磨砂不对：%v", s.BackdropFilters)
+	if len(s.BackdropFilters) != 0 {
+		t.Errorf("覆盖层面板不该挂磨砂（实机会在圆角外冒白边）：%v", s.BackdropFilters)
 	}
 	if s.BorderWidth != 1 || s.BorderColor != core.RGB(tokens.Border) {
 		t.Errorf("描边不对：w=%v color=%x", s.BorderWidth, s.BorderColor)
@@ -118,5 +120,29 @@ func TestBuildDockStyleConstants(t *testing.T) {
 	// .home_progress 44×44 / 环 36（r15 描边 3 外沿落框内）
 	if progressSize != 44 || progressRing != 36 {
 		t.Errorf("进度环不对：size=%v ring=%v", progressSize, progressRing)
+	}
+}
+
+// TestBubbleStyleConstants 钉 .home_bubble 段（P5.4）。
+func TestBubbleStyleConstants(t *testing.T) {
+	// .home_bubble max-width 260 / padding 7 12 / gap 6 / radius 10 / 图标 15
+	if bubbleMaxW != 260 || bubblePadY != 7 || bubblePadX != 12 || bubbleGap != 6 || bubbleRadius != 10 || bubbleIconSize != 15 {
+		t.Errorf("气泡不对：maxW=%v pad=%v/%v gap=%v radius=%v icon=%v", bubbleMaxW, bubblePadY, bubblePadX, bubbleGap, bubbleRadius, bubbleIconSize)
+	}
+	// .home_bubble-people/-wood 变体：gap 5 / padding 6 11
+	if bubbleMiniGap != 5 || bubbleMiniPadY != 6 || bubbleMiniPadX != 11 {
+		t.Errorf("气泡小号变体不对：gap=%v pad=%v/%v", bubbleMiniGap, bubbleMiniPadY, bubbleMiniPadX)
+	}
+	// 落点盒：宽 260 居中对 x、高 80 底对 y-6（translate(-50%,-100%)-6px 的显式化）
+	anchor := bubbleAnchorStyle(833, 670)
+	if anchor.Width != core.Pt(260) || anchor.Height != core.Pt(80) {
+		t.Errorf("气泡落点盒不对：w=%v h=%v", anchor.Width, anchor.Height)
+	}
+	if anchor.Left != core.Pt(833-130) || anchor.Top != core.Pt(670-6-80) {
+		t.Errorf("气泡落点不对：left=%v top=%v", anchor.Left, anchor.Top)
+	}
+	// BUBBLE_MS 1800
+	if bubbleKeep.Milliseconds() != 1800 {
+		t.Errorf("气泡停留时长不对：%v", bubbleKeep)
 	}
 }

@@ -411,6 +411,18 @@ func (d *GameDriver) SetSeason(season sim.SeasonKind) {
 	}
 }
 
+// NotePointer 记下最后指针位置（根窗口坐标，来自菜单点击等非画布来源）：
+// 进放置态时拿它立刻算悬停格——在菜单/卡片上点选时画布收不到 mouse move
+// （P5.4 实机：虚影要等再动一下鼠标才出来）。坐标 ≤0 视为无效（不覆盖）。
+func (d *GameDriver) NotePointer(x, y float64) {
+	if d.scene == nil || x <= 0 || y <= 0 {
+		return
+	}
+	if noter, ok := d.scene.(interface{ NotePointer(px, py float64) }); ok {
+		noter.NotePointer(x, y)
+	}
+}
+
 // SetPlacing 进出放置模式：场景里跟着鼠标画这一座的虚影与覆盖范围；"" ⇔ TS null = 退出。
 func (d *GameDriver) SetPlacing(building string) {
 	d.placing = building

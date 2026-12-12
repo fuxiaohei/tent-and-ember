@@ -321,6 +321,9 @@ func (h *Host) onMouseMove(ev core.MouseEvent) {
 	if h.scene == nil {
 		return
 	}
+	// 不管在不在放置态都记指针位置：进放置态的瞬间用它定悬停格
+	// （否则点完建造、鼠标不动，虚影要等再动一下才出来）。
+	h.scene.NotePointer(float64(ev.Position.X), float64(ev.Position.Y))
 	if !h.dragging {
 		// 不拖拽就当悬停（P4.7）：放置模式的虚影 / 覆盖圈跟指针走。
 		// 只在放置模式更新（TS scenePointer 的 isPlacing 门控）——平时每动一下都重铺描边没有意义。

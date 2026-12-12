@@ -109,6 +109,8 @@ type Scene struct {
 	fieldsDirty          bool                      // 田地变了重建合并流
 	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
 	hover                *sim.TileCoord            // 4.7 悬停格（放置模式的虚影 / 覆盖圈跟着它）
+	pointerX, pointerY   float64                   // 最后一次指针位置（画布坐标）
+	pointerKnown         bool                      // 指针进过画布：进放置态时用它立刻定悬停格
 	outlineDirty         bool                      // 4.7 描边 / 覆盖轮廓重建（选中 / 悬停 / 缩放变）
 	selectedVillager     *int                      // 4B.3 选中人（人圈跟着走；TS selectVillager）
 	fly                  *flyRun                   // 4B.3 镜头飞行（TS Fly；手动拖拽即让位）
@@ -381,8 +383,11 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 	if s.lakeFill.colors.dirty {
 		s.renderer.writeColors(s.dev, s.lakeFill.colors, s.renderer.lakeColors)
 	}
-	// P4.3 物件层批次：分节脏了才重建（数据没变不重建不重建不上传）
-	if s.natureDirty || s.sitesDirty || s.roadsDirty || s.villagersDirty {
+	// P4.3 物件层批次：分节脏了才重建（数据没变不重建不上传）。
+	// 六个脏标记全要列上——漏一个就会出现「只置脏、永不重建」：
+	// P5.4 实测：漏了 fieldsDirty/outlineDirty，放置时覆盖圈要等别的层
+	// 恰好变脏（村民走动）才更新一次 → 范围不立刻出现、也不跟鼠标。
+	if s.natureDirty || s.sitesDirty || s.roadsDirty || s.villagersDirty || s.fieldsDirty || s.outlineDirty {
 		s.rebuildProps()
 	}
 	phaseLog("rebuild")
@@ -721,10 +726,11 @@ func (s *Scene) stepSmokes(realSeconds float64) {
 	}
 }
 
-// updateGhost 落放置虚影的状态（P4.4-3）：虚影挂在 selected 格（拾取归 P4.7，
-// 那时换成真正的悬停格），能落绿 / 不能落红（CanPlace 说了算）。
+// updateGhost 落放置虚影的状态（P4.4-3/P4.7）：虚影挂在**悬停格**上跟着鼠标走
+// （TS scenePlacement 的 setHover → ghost；P4.4-3 时挂 selected 是权宜，P4.7 拾取
+// 到位后已换成 hover），能落绿 / 不能落红（CanPlace 说了算）。
 func (s *Scene) updateGhost() {
-	mode, tile := s.buildMode, s.selected
+	mode, tile := s.buildMode, s.hover
 	if mode == nil || tile == nil || s.buildings == nil {
 		s.renderer.ghostVisible = false
 		return
@@ -836,6 +842,11 @@ func (s *Scene) SetHover(coord *sim.TileCoord) {
 // TileAtScreenPoint 屏幕点 → 地块（P4.7，TS tileAtPointer）：
 // 指针打到地平面（y = 0）再换算格子；背景与地块外返回 nil。
 func (s *Scene) TileAtScreenPoint(px, py float64) *sim.TileCoord {
+	// 场景先挂、地块数据（SetTiles）后到：这段窗口里鼠标一动就会走到这里——
+	// 没数据就当“什么都没点到”（P5.4 实机崩溃：启动即放置态 + 动鼠标）。
+	if s.disposed || s.tiles == nil || s.opts.Grid == nil {
+		return nil
+	}
 	x, z, ok := s.rig.groundAtScreenPoint(px, py, s.rectX, s.rectY, s.rectWidth, s.rectHeight)
 	if !ok {
 		return nil
@@ -1174,6 +1185,14 @@ func (s *Scene) SetBuildMode(mode *game.BuildMode) {
 		return
 	}
 	s.buildMode = mode
+	// 进出放置模式要重算描边：进了出覆盖圈、退了要收起（只改 buildMode 不置脏
+	// 会留一层陈旧的虚线，P5.4 实测）。
+	s.outlineDirty = true
+	// 指针已经在画布上时立刻定悬停格：点完建造、鼠标不动，虚影也该马上出来
+	// （TS 只靠 pointermove，这里补一步；出图/未进过画布不动）。
+	if mode != nil && s.pointerKnown {
+		s.SetHover(s.TileAtScreenPoint(s.pointerX, s.pointerY))
+	}
 }
 
 // Advance 推进树摆与云：scaledSeconds 跟倍率，realSeconds 给云影淡入淡出。
@@ -1404,7 +1423,16 @@ func (s *Scene) ClickAt(px, py float64) {
 
 // HoverAt 悬停派发（P4.7）：虚影 / 覆盖圈跟悬停格；出图收起。
 func (s *Scene) HoverAt(px, py float64) {
+	s.NotePointer(px, py)
 	s.SetHover(s.TileAtScreenPoint(px, py))
+}
+
+// NotePointer 记下新的指针位置（每次 mouse move 都调，不管在不在放置态）：
+// 进放置态时（SetBuildMode）用它立刻算出悬停格——否则要等用户再动一下鼠标，
+// 虚影与覆盖圈才出来（P5.4 实机反馈）。
+func (s *Scene) NotePointer(px, py float64) {
+	s.pointerX, s.pointerY = px, py
+	s.pointerKnown = true
 }
 
 // startPop 完工弹一下（P4.8）：0.25s 内站点单画缩放，播完并进合批（TS effects.pop）。

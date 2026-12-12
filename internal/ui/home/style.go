@@ -90,12 +90,11 @@ var xpDimColor = core.RGBA(0x8c6239, 0.16)
 // 白 0.92 + blur 6 + 描边 #d4d4d8 + 12 圆角 + 不选文字）。
 func barPanel() core.Style {
 	return core.Style{
-		Background:      core.RGBA(0xffffff, 0.92),
-		BackdropFilters: []core.Filter{core.Blur(6)},
-		BorderWidth:     1,
-		BorderColor:     core.RGB(tokens.Border),
-		CornerRadius:    tokens.Radius12,
-		UserSelect:      core.UserSelectNone,
+		Background:   core.RGBA(0xffffff, 0.92),
+		BorderWidth:  1,
+		BorderColor:  core.RGB(tokens.Border),
+		CornerRadius: tokens.Radius12,
+		UserSelect:   core.UserSelectNone,
 	}
 }
 
@@ -184,8 +183,10 @@ const (
 	// 到行距 = absolute bottom: calc(100% + 6) 的 6）。
 	buildPopupGap = 6
 	// buildHintPadY/buildHintPadX 是放置提示内距（.home_build-hint padding 4 10）。
+	// buildHintH 是定高（P5.4 实测：自适应高的文本盒会削字，定高锁死度量）。
 	buildHintPadY = 4
 	buildHintPadX = 10
+	buildHintH    = 34
 
 	// buildCardW 是建造卡宽（.home_build-card width 176）。
 	buildCardW = 176
@@ -257,20 +258,26 @@ const (
 // + 毛玻璃 + 描边）。
 func buildPanel(alpha float32) core.Style {
 	return core.Style{
-		Background:      core.RGBA(0xffffff, alpha),
-		BackdropFilters: []core.Filter{core.Blur(6)},
-		BorderWidth:     1,
-		BorderColor:     core.RGB(tokens.Border),
-		CornerRadius:    tokens.Radius12,
+		Background:   core.RGBA(0xffffff, alpha),
+		BorderWidth:  1,
+		BorderColor:  core.RGB(tokens.Border),
+		CornerRadius: tokens.Radius12,
 	}
 }
 
-// buildHintStyle 是放置提示胶囊（.home_build-hint：pill + 白底 0.9）。
+// buildHintStyle 是放置提示胶囊（.home_build-hint）：与按钮同一套面板视觉
+// （半透明白 + 毛玻璃 + 同描边/圆角），只是形是胶囊、高定死 34。
+//
+// 定高（有意偏差，P5.4 实测）：TS 是 padding 撑高的自适应胶囊，但实机里
+// 「高度交给内容」的文本盒会偶发削底/发灰（同屏定高按钮从不犯）——锁死盒高，
+// 视觉与按钮保持一致。
 func buildHintStyle() core.Style {
-	s := buildPanel(0.9)
+	s := buildPanel(0.92) // 与 .home_build-toolbar 同一个底
+	s.Height = core.Pt(buildHintH)
 	s.CornerRadius = tokens.RadiusPill
-	s.Padding = core.Symmetric(buildHintPadY, buildHintPadX)
+	s.Padding = core.Symmetric(0, buildHintPadX) // 竖向定高，交给居中对齐
 	s.AlignItems = core.AlignCenter
+	s.JustifyContent = core.JustifyCenter
 	s.PointerEvents = core.PointerEventsNone
 	return s
 }
@@ -342,6 +349,10 @@ func buildItemStyle(pressed, disabled bool) core.Style {
 		AlignItems:    core.AlignCenter,
 		Gap:           buildItemGap,
 		PointerEvents: core.PointerEventsOn,
+		// flex: 1 1 0（TS .home_build-item）：四张小画等宽平铺——不给 basis 0
+		// 就按内容分宽，读数多的那座会更宽（P5.4 实测）。
+		FlexGrow:  1,
+		FlexBasis: core.Pt(0),
 	}
 	if disabled {
 		// 点不动，也不跟着亮（CSS :disabled 只换光标）
@@ -374,6 +385,87 @@ func buildTabStyle(selected bool) core.Style {
 		s.Background = core.RGB(tokens.TextStrong)
 		s.Color = core.RGB(0xffffff)
 		s.Hover = &core.Style{Background: core.RGB(tokens.TextStrong)}
+	}
+	return s
+}
+
+// —— 气泡（P5.4，app.css .home_bubble 段）——
+
+const (
+	// bubbleMaxW/bubblePadY/bubblePadX/bubbleGap 是气泡胶囊（.home_bubble
+	// max-width 260 / padding 7 12 / gap 6）。
+	bubbleMaxW   = 260
+	bubblePadY   = 7
+	bubblePadX   = 12
+	bubbleGap    = 6
+	bubbleRadius = 10 // .home_bubble border-radius 10
+	// bubbleMiniPadY/bubbleMiniPadX/bubbleMiniGap 是人口/采集小号变体（gap 5 / padding 6 11）。
+	bubbleMiniPadY = 6
+	bubbleMiniPadX = 11
+	bubbleMiniGap  = 5
+	// bubbleIconSize 是气泡图标（TS size 15）。
+	bubbleIconSize = 15
+	// bubbleAnchorH 是落点盒高（胶囊约 34 + 余量；盒底对齐 y-6）。
+	bubbleAnchorH = 80
+)
+
+// bubbleAnchorStyle 是气泡的落点盒：宽 260（= 胶囊上限）居中对 x、
+// 高 80 底对 y-6——胶囊流内落盒底中点，就是 translate(-50%,-100%)-6px 的效果。
+// （TS .home_bubble 直接 absolute+transform 居中；NSGo 里「Absolute + 内容自适应
+// + Transform」的组合实测不出画，故拆成显式盒 + 流内胶囊，见 bubbleNode。）
+func bubbleAnchorStyle(x, y core.Points) core.Style {
+	return core.Style{
+		Position:       core.Absolute,
+		Left:           core.Pt(x - bubbleMaxW/2),
+		Top:            core.Pt(y - 6 - bubbleAnchorH),
+		Width:          core.Pt(bubbleMaxW),
+		Height:         core.Pt(bubbleAnchorH),
+		Direction:      core.Row,
+		AlignItems:     core.AlignEnd,
+		JustifyContent: core.JustifyCenter,
+		PointerEvents:  core.PointerEventsNone,
+	}
+}
+
+// bubbleStyle 是气泡胶囊（.home_bubble + -people/-wood/-shortage 变体）。
+func bubbleStyle(kind string) core.Style {
+	mini := kind == BubblePeople || kind == BubbleGather
+	padY, padX, gap := core.Points(bubblePadY), core.Points(bubblePadX), core.Points(bubbleGap)
+	if mini {
+		padY, padX, gap = bubbleMiniPadY, bubbleMiniPadX, bubbleMiniGap
+	}
+	s := core.Style{
+		Direction:     core.Row,
+		AlignItems:    core.AlignCenter,
+		Gap:           gap,
+		MaxWidth:      core.Pt(bubbleMaxW),
+		Padding:       core.Symmetric(padY, padX),
+		BorderWidth:   1,
+		BorderColor:   core.RGB(tokens.Border),
+		CornerRadius:  bubbleRadius,
+		Background:    core.RGBA(0xffffff, 0.96),
+		Shadows:       tokens.ShadowPanel,
+		Cursor:        core.CursorPointer,
+		PointerEvents: core.PointerEventsOn,
+	}
+	if kind == BubbleShortage {
+		// 缺粮/缺柴：淡红底红字（.home_bubble-shortage）
+		s.BorderColor = core.RGB(tokens.DangerSoft)
+		s.Background = core.RGBA(0xfff7f7, 0.96)
+	}
+	return s
+}
+
+// bubbleTextStyle 是气泡文字（15px；人口/采集 600 表格数字；缺粮红字）。
+func bubbleTextStyle(kind string) core.Style {
+	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextStrong))
+	s.WhiteSpace = core.WhiteSpaceNoWrap
+	if kind == BubblePeople || kind == BubbleGather {
+		s.FontWeight = tokens.WeightSemiBold
+		s.FontVariant = core.FontTabularNums
+	}
+	if kind == BubbleShortage {
+		s.Color = core.RGB(tokens.Danger)
 	}
 	return s
 }

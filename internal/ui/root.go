@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"os"
 	"reflect"
 	"time"
 
@@ -147,6 +148,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			curZoom := 1.0
 			var curStats *game.SceneStats
 			var lastHud home.HudData
+			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
+			var dockState home.DockState
 			lastClock, lastZoom := curClock, curZoom
 			var lastStats *game.SceneStats
 			commit := func() {
@@ -179,12 +182,15 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			}
 
 			drv = game.NewGameDriver(game.GameDriverOptions{
-				Frame:       sim.GridFrame,
-				Seed:        &seed,
-				Terrain:     round.Terrain,
-				Name:        round.Name,
-				Save:        save,
-				CreateScene: host.CreateScene,
+				Frame:   sim.GridFrame,
+				Seed:    &seed,
+				Terrain: round.Terrain,
+				Name:    round.Name,
+				Save:    save,
+				// 开局 08:00（TS HomeView 传 START_GAME_SECONDS；读档走存档里的秒数）。
+				// 缺省 0 是给对拍 harness 的合同，游戏壳必须显式传——漏了就从半夜开局。
+				StartSeconds: sim.StartGameSeconds,
+				CreateScene:  host.CreateScene,
 				// 帧同步（TS homeSnapshot.handleFrame）：天/时/资源/人口/经验随世界走。
 				OnFrame: func(view *world.WorldView, _ bool) {
 					next := cur
@@ -230,7 +236,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							break
 						}
 					}
-					next.CampBuilt = hasCamp
+					// 坞状态不进 HudData：坞是独立子树，不跟着本重建（P5.4-1 实测）
+					dockState.CampBuilt = hasCamp
+					dockState.Age = next.Exp.Age
+					hudHandle.SetDockState(dockState)
 					cur = next
 					commit()
 				},
@@ -262,16 +271,22 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					case game.BuildingPlacedEvent:
 						log.Printf("tiny-town/ui: 建筑落位 %s", e.Building)
 						// TS gameEvents：落位成功退出放置态（campBuilt 下一帧从快照对齐）
-						if cur.Placing != "" {
-							cur.Placing = ""
+						if dockState.Placing != "" {
+							dockState.Placing = ""
+							hudHandle.SetDockState(dockState)
 							drv.SetPlacing("")
-							commit()
 						}
 					case game.BuildBlockedEvent:
 						log.Printf("tiny-town/ui: 落位被拒 (%d,%d): %s", e.Coord.Col, e.Coord.Row, e.Reason)
-						// TS showBubble 挂工地头顶（5.8 siteMarkers）；先弹顶部提示（同文案）
+						// TS showBubble('blocked', …)：事发格头顶气泡（1.8s 自收、点掉提前收）
 						if reason := i18n.T().Build.Blocked[e.Reason]; reason != "" {
-							hudHandle.Toast(reason)
+							if anchor, ok := drv.AnchorOf(e.Coord); ok {
+								hudHandle.Bubble(home.BubbleBlocked, reason, reason, "wood", anchor.X, anchor.Y, false)
+							} else {
+								log.Printf("tiny-town/ui: 气泡锚点没拿到（场景未就绪？）coord=(%d,%d)", e.Coord.Col, e.Coord.Row)
+							}
+						} else {
+							log.Printf("tiny-town/ui: 落位原因缺文案：%q", e.Reason)
 						}
 					case game.ExperienceChangedEvent:
 						log.Printf("tiny-town/ui: 经验 %+.0f（%s）", e.Delta, e.Reason)
@@ -290,20 +305,24 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			log.Printf("tiny-town/ui: buildGame 完成")
 			// HUD 回调（TS HomeView 各 handler）：命令只进驱动层（AGENTS.md 2）。
 			// 建造区三件（TS HomeView 的 startPlacing/cancelPlacing/toggleBuild）。
-			startPlacing := func(id string) {
-				log.Printf("tiny-town/ui: 进放置 %s", id)
-				cur.Placing = id
+			startPlacing := func(id string, pageX, pageY float64) {
+				log.Printf("tiny-town/ui: 进放置 %s（点击点 %.0f,%.0f）", id, pageX, pageY)
+				dockState.Placing = id
+				hudHandle.SetDockState(dockState)
+				// 先把「点菜单那一下的根窗口坐标」记成指针位置：坞收起后那个位置就是
+				// 地图上的格子，进放置时拿它立刻算悬停格——否则虚影要等再动一下鼠标
+				// （P5.4 实机：在菜单上点选时画布收不到 move）。
+				drv.NotePointer(pageX, pageY)
 				drv.SetPlacing(id)
-				commit()
 			}
 			cancelPlacing := func() {
-				if cur.Placing == "" {
+				if dockState.Placing == "" {
 					return
 				}
 				log.Printf("tiny-town/ui: 退出放置")
-				cur.Placing = ""
+				dockState.Placing = ""
+				hudHandle.SetDockState(dockState)
 				drv.SetPlacing("")
-				commit()
 			}
 			hudActions := home.HudActions{
 				Save: func() {
@@ -392,17 +411,19 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					commit()
 				},
 				// —— 建造区（TS HomeView 的 toggleBuild/startPlacing/cancelPlacing）——
-				ToggleBuild: func() {
-					if cur.CampBuilt {
+				ToggleBuild: func(pageX, pageY float64) {
+					if dockState.CampBuilt {
 						return // 有营地时这颗钮是菜单钮，卡片 toggle 不适用（TS 同款）
 					}
-					if cur.Placing == "base-camp" {
+					if dockState.Placing == "base-camp" {
 						cancelPlacing()
 					} else {
-						startPlacing("base-camp")
+						startPlacing("base-camp", pageX, pageY)
 					}
 				},
-				PickBuilding:  startPlacing,
+				PickBuilding: func(id string, pageX, pageY float64) {
+					startPlacing(id, pageX, pageY)
+				},
 				CancelPlacing: cancelPlacing,
 				BuildMenu: func(open bool) {
 					if open {
@@ -411,6 +432,11 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						hudHandle.SetDock("")
 					}
 				},
+			}
+
+			// 排障钩子：TINY_TOWN_PLACING=<建筑 id> 启动即进放置态（实机抓屏用）。
+			if id := os.Getenv("TINY_TOWN_PLACING"); id != "" {
+				startPlacing(id, -1, -1) // 没有点击点：悬停格留给鼠标 move
 			}
 
 			// 游戏子树占满整窗（TS HomeView 的 canvas 铺底）+ HUD 浮层。
@@ -422,6 +448,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						_ = i18n.T() // 订阅语言：切语种整树重建（fn 的读才被跟踪）
 						return hudHandle.View(cx, *hudSig.Get(), vols, hudActions)
 					}),
+					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
+					hudHandle.Dock(hudActions),
 				},
 			}
 		}

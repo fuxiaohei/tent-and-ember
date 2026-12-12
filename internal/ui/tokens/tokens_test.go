@@ -181,7 +181,7 @@ func TestShadows(t *testing.T) {
 func TestTextStyle(t *testing.T) {
 	s := TextStyle(SizeBody, WeightSemiBold, core.RGB(TextStrong))
 	if s.FontFamily != "Baloo 2" || s.FontSize != 15 || s.FontWeight != 600 ||
-		s.LineHeightMultiple != 1.3 || uint32(s.Color) != 0x3f3f46ff {
+		s.LineHeightMultiple != 1.5 || uint32(s.Color) != 0x3f3f46ff {
 		t.Errorf("TextStyle 形状不对：%+v", s)
 	}
 }

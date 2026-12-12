@@ -31,19 +31,14 @@ import (
 	"tiny-town-go/internal/ui/tokens"
 )
 
-// BuildDockData 是建造区的慢数据面（TS BuildDockProps）。
-type BuildDockData struct {
-	CampBuilt bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
-	Age       int    // AGE II 起多一页商业（business）
-	Placing   string // 正在放置的建筑 id；"" = 不在放置
-}
-
 // BuildDockActions 是建造区回调（TS BuildDockProps 的 on*）。
+// 点选动作带「点击点的根窗口坐标」：菜单/卡片收起后那个位置就是地图上的格子，
+// 用它立刻定悬停格——否则虚影要等鼠标再动一下才出来（P5.4 实机）。
 type BuildDockActions struct {
-	Toggle func()          // 建造卡：进 / 出营地放置
-	Pick   func(id string) // 菜单里点了一座（关菜单 + 进放置）
-	Menu   func(open bool) // 开 / 关建造菜单
-	Cancel func()          // 退出放置
+	Toggle func(pageX, pageY float64)            // 建造卡：进 / 出营地放置
+	Pick   func(id string, pageX, pageY float64) // 菜单里点了一座（关菜单 + 进放置）
+	Menu   func(open bool)                       // 开 / 关建造菜单
+	Cancel func()                                // 退出放置
 }
 
 // buildTabs 是分页顺序（TS TABS）：business 页 AGE II 才有。
@@ -55,11 +50,12 @@ func buildTabs(age int) []string {
 	return tabs
 }
 
-// BuildDock 建底部居中的建造区。openDock 是开合状态（「build」/空串）、
-// tab 是分页状态（初值 gathering）。
-func BuildDock(d BuildDockData, a BuildDockActions, openDock, tab *core.Signal[string]) core.Node {
+// BuildDock 建底部居中的建造区。dock 是坞状态信号（营地 / AGE / 放置）、
+// openDock 是开合状态（「build」/空串）、tab 是分页状态（初值 gathering）。
+func BuildDock(dock *core.Signal[DockState], openDock, tab *core.Signal[string], a BuildDockActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		t := i18n.T() // 订阅语言切换（fn 里读过才重建）
+		d := dock.Get()
 		open := openDock.Get() == "build"
 		current := tab.Get()
 
@@ -96,18 +92,27 @@ func buildHint(t i18n.Strings) core.Node {
 		Style:  buildHintStyle(),
 		Children: []core.Node{core.Text{
 			Content: t.Build.Hint + " · " + t.Build.Cancel,
-			Style:   mutedIconText(),
+			Style:   hintTextStyle(),
 		}},
 	}
 }
 
+// hintTextStyle 是提示胶囊文字（mutedIconText + 定高兜底）：自适应高的文本盒
+// 在实机偶发削底（P5.4 实测），给 MinHeight 保住字面——行高 1.5 已留余量，
+// 这里再加一层确定性。
+func hintTextStyle() core.Style {
+	s := mutedIconText()
+	s.MinHeight = core.Pt(bubbleIconSize + 10) // 25pt ≥ 1.5×15 的行盒
+	return s
+}
+
 // buildCard 建造卡（营地建成前的 Base camp 大卡，.home_build-card）。
-func buildCard(t i18n.Strings, d BuildDockData, a BuildDockActions) core.Node {
+func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
 	return core.View{
 		TestID: "hud-build-card",
 		Style:  buildCardStyle(d.Placing == "base-camp"),
-		OnPress: func(core.PressEvent) {
-			a.Toggle()
+		OnPress: func(ev core.PressEvent) {
+			a.Toggle(float64(ev.PagePosition.X), float64(ev.PagePosition.Y))
 		},
 		Children: []core.Node{
 			buildIconFrame(icons.Mark("base-camp", buildMarkSize)),
@@ -119,7 +124,7 @@ func buildCard(t i18n.Strings, d BuildDockData, a BuildDockActions) core.Node {
 }
 
 // buildToolbarRow 建好营地后的 Build 钮一行（放置中右侧接 Cancel）。
-func buildToolbarRow(t i18n.Strings, d BuildDockData, open bool, a BuildDockActions) core.Node {
+func buildToolbarRow(t i18n.Strings, d DockState, open bool, a BuildDockActions) core.Node {
 	build := core.View{
 		TestID: "hud-build-menu-toggle",
 		Style:  buildToolbarStyle(open),
@@ -128,7 +133,7 @@ func buildToolbarRow(t i18n.Strings, d BuildDockData, open bool, a BuildDockActi
 		},
 		Children: []core.Node{
 			icons.Icon("Hammer", 16),
-			core.Text{Content: t.Build.Label, Style: nameText()},
+			core.Text{Content: t.Build.Label, Style: buildLabel(buildOnDark(open, tokens.TextStrong))},
 		},
 	}
 	if d.Placing == "" {
@@ -153,7 +158,7 @@ func buildToolbarRow(t i18n.Strings, d BuildDockData, open bool, a BuildDockActi
 		},
 		Children: []core.Node{
 			icons.Icon("X", 16),
-			core.Text{Content: t.Build.CancelTab, Style: nameText()},
+			core.Text{Content: t.Build.CancelTab, Style: buildLabel(core.RGB(tokens.TextStrong))},
 		},
 	}
 	return core.View{
@@ -164,7 +169,7 @@ func buildToolbarRow(t i18n.Strings, d BuildDockData, open bool, a BuildDockActi
 }
 
 // buildMenu 建造选择框（.home_build-menu：小画排 + 分页条）。
-func buildMenu(t i18n.Strings, d BuildDockData, current string, tab *core.Signal[string], a BuildDockActions) core.Node {
+func buildMenu(t i18n.Strings, d DockState, current string, tab *core.Signal[string], a BuildDockActions) core.Node {
 	items := []core.Node{}
 	for index, id := range sim.BuildMenu[current] {
 		if index > 0 {
@@ -189,7 +194,7 @@ func buildMenu(t i18n.Strings, d BuildDockData, current string, tab *core.Signal
 			OnPress: func(core.PressEvent) {
 				tab.Set(id)
 			},
-			Children: []core.Node{core.Text{Content: t.Build.Menu.Tab[id], Style: nameText()}},
+			Children: []core.Node{core.Text{Content: t.Build.Menu.Tab[id], Style: buildLabel(buildOnDark(current == id, tokens.TextMuted))}},
 		})
 	}
 	return core.View{
@@ -231,18 +236,34 @@ func buildMenuItem(t i18n.Strings, id string, pressed bool, a BuildDockActions) 
 	return core.View{
 		TestID: "hud-build-item-" + id,
 		Style:  buildItemStyle(pressed, disabled),
-		OnPress: func(core.PressEvent) {
+		OnPress: func(ev core.PressEvent) {
 			if disabled {
 				return
 			}
 			a.Menu(false)
-			a.Pick(id)
+			a.Pick(id, float64(ev.PagePosition.X), float64(ev.PagePosition.Y))
 		},
 		Children: children,
 	}
 }
 
-// buildIconBox 72×72 图标框（.home_build-icon）。
+// buildLabel 坞按钮 / 分页键的文字（15px/600）。颜色必须显式给：文本节点自带
+// 颜色不吃容器 Color——深底忘了换白字就是黑底黑字（P5.4 实测）。
+func buildLabel(color core.Color) core.Style {
+	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, color)
+	s.WhiteSpace = core.WhiteSpaceNoWrap
+	return s
+}
+
+// buildOnDark 深底态换白字（选中分页 / 展开的 Build 钮）。
+func buildOnDark(onDark bool, normal uint32) core.Color {
+	if onDark {
+		return core.RGB(0xffffff)
+	}
+	return core.RGB(normal)
+}
+
+// buildIconFrame 72×72 图标框（.home_build-icon）。
 func buildIconFrame(mark core.Node) core.Node {
 	return core.View{
 		Style: core.Style{

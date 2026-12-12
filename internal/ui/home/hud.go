@@ -42,8 +42,6 @@ type HudData struct {
 	Trends      sim.TrendStates
 	Population  sim.PopulationCount
 	Exp         sim.ExperienceView
-	CampBuilt   bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
-	Placing     string // 正在放置的建筑 id；"" = 不在放置（壳侧状态）
 	SaveFlash   string // SaveFlash*
 	MusicOn     bool
 	SfxOn       bool
@@ -76,10 +74,10 @@ type HudActions struct {
 	PickSeason  func(season sim.SeasonKind)
 	PickWeather func(weather string)
 
-	ToggleBuild   func()          // 建造卡：进 / 出营地放置
-	PickBuilding  func(id string) // 菜单里点了一座（进放置）
-	BuildMenu     func(open bool) // 开 / 关建造菜单
-	CancelPlacing func()          // 退出放置
+	ToggleBuild   func(pageX, pageY float64)            // 建造卡：进 / 出营地放置
+	PickBuilding  func(id string, pageX, pageY float64) // 菜单里点了一座（进放置）
+	BuildMenu     func(open bool)                       // 开 / 关建造菜单
+	CancelPlacing func()                                // 退出放置
 }
 
 // Bar 是一栏（探针名字 + 节点）。
@@ -100,6 +98,12 @@ type Hud struct {
 	openDock *core.Signal[string]
 	// buildTab 是建造菜单的分页（gathering/home/business）。
 	buildTab *core.Signal[string]
+	// dock 是底部坞的展示状态（营地 / AGE / 放置）：**不进 HudData**——
+	// 坞是独立子树，不能跟着资源等慢状态每帧重建（见 Dock）。
+	dock *core.Signal[DockState]
+	// bubble 是屏上那条格子气泡（同一时间只留一条，见 bubble.go）。
+	bubble   *core.Signal[*hudBubble]
+	bubbleID int
 }
 
 // NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
@@ -112,6 +116,8 @@ func NewHud(cx *core.Scope) *Hud {
 		toast:       core.NewSignal[string](cx, ""),
 		openDock:    core.NewSignal[string](cx, ""),
 		buildTab:    core.NewSignal[string](cx, "gathering"),
+		dock:        core.NewSignal[DockState](cx, DockState{}),
+		bubble:      core.NewSignal[*hudBubble](cx, nil),
 	}
 }
 
@@ -136,6 +142,55 @@ func (h *Hud) Toast(text string) {
 // 的 setOpenDock）。开一个自动顶掉另一个——openDock 是单值信号，互斥天成。
 func (h *Hud) SetDock(name string) {
 	h.openDock.Set(name)
+}
+
+// DockState 是底部坞的展示状态（不随资源等慢状态变）。
+type DockState struct {
+	CampBuilt bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
+	Age       int    // AGE II 起多一页商业
+	Placing   string // 正在放置的建筑 id；"" = 不在放置
+}
+
+// SetDockState 推坞状态：只在真变了才写信号（避免无谓重建）。
+func (h *Hud) SetDockState(next DockState) {
+	if h.dock.GetUntracked() == next {
+		return
+	}
+	h.dock.Set(next)
+}
+
+// Dock 是底部居中的坞层（建造区；5.4-3/4 的 Town/Trade 也进这里）。
+//
+// **独立于 HUD 的慢 Dynamic**：坞只跟自己的信号走，不随资源等慢状态每帧重建——
+// 否则提示胶囊 / 按钮每帧重新挂载光栅化，实机偶发削字、整块发灰（P5.4 实测；
+// 气泡与 toast 各带小信号所以从不犯）。口子是 HUD 根里的独立子树，由壳并排挂。
+//
+// 坞层用显式撑满全屏的盒 + 内容流式底对齐：绝对定位节点的尺寸必须有确定来源，
+// 否则子节点拿到错的盒高预算（同气泡不出画的内因）。
+func (h *Hud) Dock(a HudActions) core.Node {
+	return core.View{
+		TestID: "hud-bottom",
+		Style: core.Style{
+			Position:       core.Absolute,
+			Top:            core.Pt(0),
+			Right:          core.Pt(0),
+			Bottom:         core.Pt(0),
+			Left:           core.Pt(0),
+			Direction:      core.Column,
+			JustifyContent: core.JustifyEnd,  // .home_bottom bottom: 16（行贴底）
+			AlignItems:     core.AlignCenter, // .home_bottom 居中
+			Padding:        core.Edges{Bottom: hudInset},
+			PointerEvents:  core.PointerEventsNone,
+		},
+		Children: []core.Node{
+			BuildDock(h.dock, h.openDock, h.buildTab, BuildDockActions{
+				Toggle: a.ToggleBuild,
+				Pick:   a.PickBuilding,
+				Menu:   a.BuildMenu,
+				Cancel: a.CancelPlacing,
+			}),
+		},
+	}
 }
 
 // anyOpen 是不是有下拉 / 坞开着。
@@ -200,31 +255,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		Photo:       a.Photo,
 	})
 
-	// 底部居中建造坞（TS .home_bottom：Town/Build/Trade 三坞一行，5.4-1 先落 Build）
-	buildDock := BuildDock(BuildDockData{
-		CampBuilt: d.CampBuilt,
-		Age:       d.Exp.Age,
-		Placing:   d.Placing,
-	}, BuildDockActions{
-		Toggle: a.ToggleBuild,
-		Pick:   a.PickBuilding,
-		Menu:   a.BuildMenu,
-		Cancel: a.CancelPlacing,
-	}, h.openDock, h.buildTab)
-	bottom := core.View{
-		TestID: "hud-bottom",
-		Style: core.Style{
-			Position:       core.Absolute,
-			Left:           core.Pt(0),
-			Right:          core.Pt(0),
-			Bottom:         core.Pt(hudInset),
-			Direction:      core.Row,
-			JustifyContent: core.JustifyCenter,
-			AlignItems:     core.AlignEnd, // .home_bottom align-items: flex-end（弹层往上叠、行贴底）
-			PointerEvents:  core.PointerEventsNone,
-		},
-		Children: []core.Node{buildDock},
-	}
+	// 底部坞不在这里：它走 Dock()，挂在 HUD 慢 Dynamic 之外（见 Dock 注释）。
 
 	topleft := HudColumn(core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
 	topright := HudColumn(core.AlignEnd, Bar{"popbar", popBar}, Bar{"debugbar", debugBar})
@@ -262,7 +293,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 			topleft,
 			topright,
 			HudToolbar(toolbar),
-			bottom,
+			h.bubbleNode(),
 			h.toastNode(),
 		},
 	}
@@ -288,13 +319,12 @@ func (h *Hud) toastNode() core.Node {
 			},
 			Children: []core.Node{core.View{
 				Style: core.Style{
-					Padding:         core.Symmetric(8, 16),
-					BorderWidth:     1,
-					BorderColor:     core.RGB(tokens.BorderSoft),
-					CornerRadius:    tokens.RadiusPill,
-					Background:      core.RGBA(0xffffff, 0.92),
-					BackdropFilters: []core.Filter{core.Blur(6)},
-					Shadows:         tokens.ShadowModal,
+					Padding:      core.Symmetric(8, 16),
+					BorderWidth:  1,
+					BorderColor:  core.RGB(tokens.BorderSoft),
+					CornerRadius: tokens.RadiusPill,
+					Background:   core.RGBA(0xffffff, 0.96),
+					Shadows:      tokens.ShadowModal,
 				},
 				Children: []core.Node{core.Text{
 					Content: msg,

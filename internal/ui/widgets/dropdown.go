@@ -84,16 +84,15 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 	list := core.View{
 		StyleFunc: func() core.Style {
 			s := core.Style{
-				Direction:       core.Column,
-				MinWidth:        core.Pt(listMinWidth),
-				Padding:         core.Symmetric(listPad, listPad),
-				BorderWidth:     1,
-				BorderColor:     core.RGB(tokens.Border),
-				CornerRadius:    listRadius,
-				Background:      core.RGBA(0xffffff, 0.98),
-				BackdropFilters: []core.Filter{core.Blur(6)},
-				Shadows:         tokens.ShadowFloat,
-				Position:        core.Absolute,
+				Direction:    core.Column,
+				MinWidth:     core.Pt(listMinWidth),
+				Padding:      core.Symmetric(listPad, listPad),
+				BorderWidth:  1,
+				BorderColor:  core.RGB(tokens.Border),
+				CornerRadius: listRadius,
+				Background:   core.RGBA(0xffffff, 0.98),
+				Shadows:      tokens.ShadowFloat,
+				Position:     core.Absolute,
 				// 紧贴按钮下方右对齐（.dropdown-list top calc(100% + 8px); right 0）
 				Top:    core.Pt(toggleH + listOffset),
 				Right:  core.Pt(0),

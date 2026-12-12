@@ -506,8 +506,9 @@ func TestPlacementGhostSmoke(t *testing.T) {
 	scene.fade.show("spring", "spring", 0)
 	scene.sceneTime = 0
 
-	// 能落的格：绿虚影
-	scene.SetSelected(&okTile)
+	// 能落的格：绿虚影——虚影跟**悬停格**（不跟 selected：P4.7 换锚的回归钉）
+	scene.SetSelected(&blockedTile) // 选中格故意放另一边：虚影不该跟它
+	scene.SetHover(&okTile)
 	settleFrames(t, app, scene)
 	if !scene.renderer.ghostVisible {
 		t.Fatal("虚影没显示")
@@ -519,7 +520,7 @@ func TestPlacementGhostSmoke(t *testing.T) {
 	writeShot(t, filepath.Join("out", "ghost-ok.png"), img)
 
 	// 不能落的格：红虚影
-	scene.SetSelected(&blockedTile)
+	scene.SetHover(&blockedTile)
 	settleFrames(t, app, scene)
 	tint := scene.renderer.ghostTint
 	if !(tint[0] > tint[1]) {
@@ -531,8 +532,16 @@ func TestPlacementGhostSmoke(t *testing.T) {
 	}
 	writeShot(t, filepath.Join("out", "ghost-blocked.png"), img)
 
+	// 悬停出图：虚影收起（TS scenePointer 的 clearHover 同款）
+	scene.SetHover(nil)
+	settleFrames(t, app, scene)
+	if scene.renderer.ghostVisible {
+		t.Error("悬停出图后虚影还在")
+	}
+
 	// 退出放置模式：虚影消失
 	scene.SetBuildMode(nil)
+	scene.SetHover(&okTile)
 	settleFrames(t, app, scene)
 	if scene.renderer.ghostVisible {
 		t.Error("退出放置模式后虚影还在")

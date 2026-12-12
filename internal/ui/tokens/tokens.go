@@ -19,19 +19,20 @@ import (
 // FontUI 是默认字体（TS --font-ui）。
 const FontUI = "Baloo 2"
 
-// TextStyle 是 UI 文本样式：Baloo 2 + 行高 1.3（TS 的「font-size: 15px;
+// TextStyle 是 UI 文本样式：Baloo 2 + 行高 1.5（TS 的「font-size: 15px;
 // font-weight: 600; line-height: 1」标签一族的公共部分——但行高不跟 1：
 // CSS 的 line-height:1 在浏览器不裁字面（溢出可见），NSGo 的文本盒会裁——
-// Baloo 2 + CJK 回退的字面 ≈ 1.2–1.4× 字号，行高 1 把纯 CJK 文本（「一款温馨…」）
-// 顶部削掉（P5.2 实测）。1.3 是 CJK 字面的安全线；TS 显式 line-height:1 的
-// 单行标签在 flex 行里居中，盒子高一点看不出来。
+// Baloo 2 + CJK 回退的字面 ≈ 1.2–1.4× 字号，行高 1 把纯 CJK 文本顶部削掉
+// （P5.2 实测）。首版抬到 1.3 仍贴着上缘，自适应高的文本盒在实机偶发削底
+// （P5.4 提示胶囊实测）——1.5 才有余量：行盒 ≥ 字面 1.4× 再富 7%。
+// TS 显式 line-height:1 的单行标签在 flex 行里居中，盒子高一点看不出来。
 func TextStyle(size core.Points, weight core.FontWeight, color core.Color) core.Style {
 	return core.Style{
 		FontFamily:         FontUI,
 		FontSize:           size,
 		FontWeight:         weight,
 		Color:              color,
-		LineHeightMultiple: 1.3,
+		LineHeightMultiple: 1.5,
 	}
 }
 
