@@ -99,6 +99,7 @@ func TestHudFlow(t *testing.T) {
 	}
 	app.Press("id:home-load-manual-load")
 	app.WaitFor("id:home-load-manual-confirm", 3*time.Second)
+	shotPage(t, app, "hud-loadconfirm.png")
 	app.Press("id:home-load-manual-confirm")
 	app.WaitForGone("id:home-load-modal", 3*time.Second)
 	if name := app.Find("id:hud-clock").Text; name == "" {
@@ -141,4 +142,28 @@ func TestHudFlow(t *testing.T) {
 	for _, s := range app.Texts() {
 		t.Logf("文本：%q", s)
 	}
+}
+
+// TestAutoRestart 直达开局（dev 的 TINY_TOWN_AUTO / --auto 路径）重开必须回启动页
+// ——此前直达分支的「同种子重局」被用户抓包：续档 Round.Seed=0（种子在存档里），
+// 丢存档重开直接开出全新地图。重开的语义 = 回启动页选地图/种子，无例外。
+func TestAutoRestart(t *testing.T) {
+	t.Setenv("TINY_TOWN_SAVE_DIR", t.TempDir())
+	if err := nsgotest.RegisterFont(fonts.Baloo2); err != nil {
+		t.Fatalf("注册字体：%v", err)
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return ui.Root(ui.Config{
+			Title:        "Tiny Town Auto",
+			Version:      "test",
+			SceneFactory: game.NullSceneFactory,
+			Auto:         &ui.AutoStart{Name: "Direct Run"},
+		})(cx)
+	}, nsgotest.Size(1280, 800))
+	app.WaitFor("id:hud-time", 3*time.Second)
+	app.Press("id:hud-menu")
+	app.WaitFor("id:home-restart-modal", 3*time.Second)
+	app.Press("id:home-restart-direct")
+	app.WaitForGone("id:home-restart-modal", 3*time.Second)
+	app.WaitFor("id:start-new-card", 3*time.Second) // 回启动页，不是直接开新局
 }

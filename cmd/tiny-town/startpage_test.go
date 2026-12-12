@@ -71,7 +71,7 @@ func TestStartPageFlow(t *testing.T) {
 				Position:   core.Relative,
 				Background: core.RGB(0xeaeaea),
 			},
-			Children: []core.Node{start.Page(cx, start.Hooks{
+			Children: []core.Node{start.Page(cx, nil, start.Hooks{
 				Build: func(cx *core.Scope, round start.Round, _ start.GameHooks) core.Node {
 					return core.View{
 						TestID:   "game-placeholder",

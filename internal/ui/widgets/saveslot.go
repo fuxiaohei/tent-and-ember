@@ -81,7 +81,7 @@ func SaveSlotRow(slot string, save *sim.GameSave, children ...core.Node) core.No
 			return s
 		},
 		Children: append([]core.Node{core.View{
-			Style:    core.Style{Direction: core.Column, Gap: slotInfoGap, MinWidth: core.Pt(0)},
+			Style:    core.Style{Direction: core.Column, Gap: slotInfoGap, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)},
 			Children: info,
 		}}, children...),
 	}
@@ -127,36 +127,37 @@ func SaveSlotBtn(id string, label func() string, icon string, enabled, primary b
 				onPress()
 			}
 		},
-		Children: []core.Node{
-			iconNode(icon, enabled),
-			core.Text{
-				ContentFunc: label,
-				StyleFunc: func() core.Style {
-					color := tokens.TextStrong
-					if !enabled {
-						color = tokens.TextFaint
-					}
-					if enabled && primary {
-						return tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(0xffffff))
-					}
-					return tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(color))
-				},
-			},
-		},
+		Children: buttonChildren(icon, label, enabled, primary),
 	}
 }
 
-func iconNode(name string, enabled bool) core.Node {
-	if name == "" {
-		return core.View{}
+// buttonChildren 按钮内容：可选图标 + 文案。图标空时**不挂空 View**——
+// 0×0 节点也吃 gap，把文案推离中心（5.5-2 实机对不齐的根因）。
+func buttonChildren(icon string, label func() string, enabled, primary bool) []core.Node {
+	children := []core.Node{}
+	if icon != "" {
+		children = append(children, core.View{
+			StyleFunc: func() core.Style {
+				if enabled {
+					return core.Style{}
+				}
+				return core.Style{Color: core.RGB(tokens.TextFaint)}
+			},
+			Children: []core.Node{icons.Icon(icon, 16)},
+		})
 	}
-	return core.View{
+	children = append(children, core.Text{
+		ContentFunc: label,
 		StyleFunc: func() core.Style {
-			if enabled {
-				return core.Style{}
+			color := tokens.TextStrong
+			if !enabled {
+				color = tokens.TextFaint
 			}
-			return core.Style{Color: core.RGB(tokens.TextFaint)}
+			if enabled && primary {
+				return tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(0xffffff))
+			}
+			return tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(color))
 		},
-		Children: []core.Node{icons.Icon(name, 16)},
-	}
+	})
+	return children
 }

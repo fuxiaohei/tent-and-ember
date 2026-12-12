@@ -195,10 +195,17 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 			Children: []core.Node{
 				optionChildren(opt),
 				// 选中勾（.dropdown-check：margin-left auto、#94a3b8 的 Check 14）
-				core.View{
-					Style:    core.Style{AutoMargin: core.SideLeft, Color: core.RGB(tokens.Focus)},
-					Children: []core.Node{icons.Icon("Check", checkSize)},
-				},
+				// **只给当前项**（TS Show when=option.value === props.value）；
+				// 未选中返 nil——空 View 也吃 gap（差异账本第 2 条）。
+				core.Dynamic(func(*core.Scope) core.Node {
+					if opt.Key != d.Current() {
+						return nil
+					}
+					return core.View{
+						Style:    core.Style{AutoMargin: core.SideLeft, Color: core.RGB(tokens.Focus)},
+						Children: []core.Node{icons.Icon("Check", checkSize)},
+					}
+				}),
 			},
 		}
 	}
@@ -380,9 +387,15 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 		}
 		return core.View{}
 	})}
+	root := core.Style{Position: core.Relative, Direction: core.Row, AlignItems: core.AlignCenter}
+	if d.Variant == VariantStart {
+		// .start_lang { width: 100% }——类打在根上（<Dropdown class="start_lang">），
+		// 不给根宽，toggle 的 100% 没有基准、整条收成内容宽。
+		root.Width = core.Pct(100)
+	}
 	return core.View{
 		TestID:   d.TestID,
-		Style:    core.Style{Position: core.Relative, Direction: core.Row, AlignItems: core.AlignCenter},
+		Style:    root,
 		Children: children,
 	}
 }

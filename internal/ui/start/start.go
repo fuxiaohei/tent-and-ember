@@ -82,13 +82,15 @@ func failedToast(failed *core.Signal[bool]) core.Node {
 
 // Page 是启动页（TS StartView）：未开局 = 左栏 + 配置区；定局后嵌游戏子树，
 // loading 揭幕盖在上面（至少 1 秒、且等场景就绪）。
+// first 非 nil = 启动直达（--auto/TINY_TOWN_AUTO）：开局即入局、不起揭幕；
+// **重开照样回启动页**（选地图/种子/载入，回程与正常同路）。
 //
 // 有意偏差：TS 的 `?seed=` / `?load=` 直达是 web 分享链接的入口，桌面端无 URL
 // query，不移植（需要时走载入面板）。
-func Page(cx *core.Scope, hooks Hooks) core.Node {
+func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 	panel := core.NewSignal[string](cx, "") // 右栏面板："" = 引导句 / "new" / "load"
 	nameError := core.NewSignal[bool](cx, false)
-	game := core.NewSignal[*Round](cx, nil)
+	game := core.NewSignal[*Round](cx, first) // first = 直达开局；nil = 走启动页
 	loading := core.NewSignal[bool](cx, false)
 	progress := core.NewSignal[float32](cx, 0)
 	tip := core.NewSignal[string](cx, "")
@@ -249,18 +251,24 @@ func Page(cx *core.Scope, hooks Hooks) core.Node {
 							case "load":
 								return loadGamePanel(cx, beginGame)
 							default:
-								return core.Text{
-									ContentFunc: func() string { return i18n.T().Start.Guide },
-									StyleFunc: func() core.Style {
-										s := tokens.TextStyle(18, tokens.WeightRegular, core.RGB(tokens.TextMuted))
-										s.Padding = core.Symmetric(tokens.Space8, tokens.Space16)
-										s.CornerRadius = tokens.RadiusPill
-										s.Background = core.RGBA(0xffffff, 0.9)
-										s.BackdropFilters = []core.Filter{core.Blur(6)}
-										s.BorderWidth = 1
-										s.BorderColor = core.RGB(tokens.BorderSoft)
-										return s
+								// 引导句（.start_guide）：白胶囊 + 灰字。胶囊样式必须挂
+								// **View 盒**——挂 core.Text 上背景/边框不成盒、实机不出画
+								//（差异账本：Text 只画字）；毛玻璃沿用 toast 的既有偏差
+								//（NSGo blur 圆角外漏白，0.96 实底代磨砂）。
+								return core.View{
+									Style: core.Style{
+										Direction:    core.Row,
+										Padding:      core.Symmetric(tokens.Space8, tokens.Space16),
+										BorderWidth:  1,
+										BorderColor:  core.RGB(tokens.BorderSoft),
+										CornerRadius: tokens.RadiusPill,
+										Background:   core.RGBA(0xffffff, 0.96),
+										Shadows:      tokens.ShadowModal,
 									},
+									Children: []core.Node{core.Text{
+										ContentFunc: func() string { return i18n.T().Start.Guide },
+										Style:       tokens.TextStyle(18, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
+									}},
 								}
 							}
 						}),

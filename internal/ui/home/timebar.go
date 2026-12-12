@@ -159,8 +159,16 @@ func TimeBar(d TimeBarData, v Volatiles, a TimeBarActions, langOpen *core.Signal
 	}
 
 	return core.View{
-		TestID:   "hud-time",
-		Style:    timeBarStyle(),
+		TestID: "hud-time",
+		StyleFunc: func() core.Style {
+			s := timeBarStyle()
+			// TS .home_time:has(.dropdown-list)：语种列表往下开，**抬整条栏**
+			// （z-hud+1）压过紧挨的资源栏——抬列表没用（困在栏的层叠上下文里）。
+			if langOpen.Get() {
+				s.ZIndex = tokens.ZHUD + 1
+			}
+			return s
+		},
 		Children: children,
 	}
 }

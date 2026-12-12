@@ -783,34 +783,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			}
 		})
 
-		// 启动直达（--auto 等）：跳过启动页直接建游戏子树，无揭幕。
-		// 重开 = 同种子重局（丢存档）；保存失败无启动页可提示，只记日志。
+		// 启动直达（--auto 等）= first 开局：开局即入局、无揭幕（loading 不起）；
+		// **重开照样回启动页**（TS 无直达，这是我们给 dev 的捷径，回程与正常同路）。
+		// 旧直达分支的「同种子重局」已删：续档的 Round.Seed 为 0（种子在存档里），
+		// 丢存档重开会开出全新地图——重开的语义就是回启动页选地图/种子。
+		var first *start.Round
 		if cfg.Auto != nil {
-			roundSig := core.NewSignal[start.Round](cx, cfg.Auto.round())
-			return core.View{
-				TestID: "app-root",
-				Style: core.Style{
-					FlexGrow:   1,
-					Position:   core.Relative,
-					Background: core.RGB(firstFrameBackground),
-				},
-				Children: []core.Node{
-					core.Dynamic(func(cx *core.Scope) core.Node {
-						return buildGame(cx, roundSig.Get(), start.GameHooks{
-							OnRestart: func(saveFailed bool) {
-								if saveFailed {
-									log.Printf("tiny-town/ui: 自动存档写失败（直达模式无启动页，只记日志）")
-								}
-								r := roundSig.GetUntracked()
-								log.Printf("tiny-town/ui: 重开（直达模式：同种子重局）name=%q seed=%d", r.Name, r.Seed)
-								roundSig.Set(start.Round{Seed: r.Seed, Name: r.Name, Terrain: r.Terrain})
-							},
-							Paused: func() bool { return false },
-						})
-					}),
-					debug.View(cx),
-				},
-			}
+			r := cfg.Auto.round()
+			first = &r
 		}
 
 		return core.View{
@@ -822,7 +802,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			},
 			Children: []core.Node{
 				// 启动页 ⇄ 游戏两态（P5.2）；调试层常驻
-				start.Page(cx, start.Hooks{
+				start.Page(cx, first, start.Hooks{
 					Build:   buildGame,
 					Settled: func() bool { return settled.GetUntracked() },
 				}),
