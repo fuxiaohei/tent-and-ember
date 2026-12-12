@@ -182,11 +182,12 @@ const (
 	// buildPopupGap 是弹层之间 / 弹层到建造行的间距（.home_build-popups gap 6；
 	// 到行距 = absolute bottom: calc(100% + 6) 的 6）。
 	buildPopupGap = 6
-	// buildHintPadY/buildHintPadX 是放置提示内距（.home_build-hint padding 4 10）。
+	// buildHintPadX 是放置提示左右内距（.home_build-hint padding 0 10）。
 	// buildHintH 是定高（P5.4 实测：自适应高的文本盒会削字，定高锁死度量）。
-	buildHintPadY = 4
 	buildHintPadX = 10
 	buildHintH    = 34
+	// hintTextMinH 是提示文字的盒高托底（15pt × 1.5 行盒 ≈ 22.5，取 25 留余量）。
+	hintTextMinH = 25
 
 	// buildCardW 是建造卡宽（.home_build-card width 176）。
 	buildCardW = 176
@@ -405,20 +406,22 @@ const (
 	bubbleMiniGap  = 5
 	// bubbleIconSize 是气泡图标（TS size 15）。
 	bubbleIconSize = 15
-	// bubbleAnchorH 是落点盒高（胶囊约 34 + 余量；盒底对齐 y-6）。
-	bubbleAnchorH = 80
+	// bubbleAnchorW/bubbleAnchorH 是气泡的落点盒（宽 320 容得下英文长句换行；
+	// 底对齐 y-6，多余的高度在胶囊上方不可见）。
+	bubbleAnchorW = 320
+	bubbleAnchorH = 120
 )
 
-// bubbleAnchorStyle 是气泡的落点盒：宽 260（= 胶囊上限）居中对 x、
-// 高 80 底对 y-6——胶囊流内落盒底中点，就是 translate(-50%,-100%)-6px 的效果。
+// bubbleAnchorStyle 是气泡的落点盒：宽 320 居中对 x、高 120 底对 y-6——
+// 胶囊流内落盒底中点，就是 translate(-50%,-100%)-6px 的效果。
 // （TS .home_bubble 直接 absolute+transform 居中；NSGo 里「Absolute + 内容自适应
 // + Transform」的组合实测不出画，故拆成显式盒 + 流内胶囊，见 bubbleNode。）
 func bubbleAnchorStyle(x, y core.Points) core.Style {
 	return core.Style{
 		Position:       core.Absolute,
-		Left:           core.Pt(x - bubbleMaxW/2),
+		Left:           core.Pt(x - bubbleAnchorW/2),
 		Top:            core.Pt(y - 6 - bubbleAnchorH),
-		Width:          core.Pt(bubbleMaxW),
+		Width:          core.Pt(bubbleAnchorW),
 		Height:         core.Pt(bubbleAnchorH),
 		Direction:      core.Row,
 		AlignItems:     core.AlignEnd,
@@ -456,13 +459,14 @@ func bubbleStyle(kind string) core.Style {
 	return s
 }
 
-// bubbleTextStyle 是气泡文字（15px；人口/采集 600 表格数字；缺粮红字）。
+// bubbleTextStyle 是气泡文字（15px；人口/采集 600 表格数字不换行；其余允许换行——
+// 英文长原因（"Needs a lumber camp next door"）超过 260 会裁，TS 是 max-width 换行）。
 func bubbleTextStyle(kind string) core.Style {
 	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextStrong))
-	s.WhiteSpace = core.WhiteSpaceNoWrap
 	if kind == BubblePeople || kind == BubbleGather {
 		s.FontWeight = tokens.WeightSemiBold
 		s.FontVariant = core.FontTabularNums
+		s.WhiteSpace = core.WhiteSpaceNoWrap
 	}
 	if kind == BubbleShortage {
 		s.Color = core.RGB(tokens.Danger)

@@ -90,6 +90,7 @@ func (h *Hud) bubbleNode() core.Node {
 			Style:  bubbleAnchorStyle(core.Points(b.X), core.Points(b.Y)),
 			Children: []core.Node{core.View{
 				Style: bubbleStyle(b.Kind),
+				Label: b.Aria, // 读屏名：图标 + 数字/原因读不成句子（TS aria-label）
 				OnPress: func(core.PressEvent) {
 					log.Printf("tiny-town/ui: 气泡点掉（%s）", b.Kind)
 					h.bubble.Set(nil)

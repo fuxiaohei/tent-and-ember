@@ -826,6 +826,13 @@ func (s *Scene) SetHover(coord *sim.TileCoord) {
 	if s.disposed {
 		return
 	}
+	// 同一格内移动不重建：鼠标在格上滑动是 60–120Hz，每次都重建描边就要连着
+	// 新建/销毁 GPU 缓冲（ring/coverage 顶点每帧重生成）——纯浪费（P5.4 review）。
+	same := (coord == nil && s.hover == nil) ||
+		(coord != nil && s.hover != nil && *coord == *s.hover)
+	if same {
+		return
+	}
 	s.hover = coord
 	s.outlineDirty = true
 	// 悬停到不能落的格子抖一小下：换格才抖，停在原格不重复（TS SHAKE_*）
@@ -1188,9 +1195,11 @@ func (s *Scene) SetBuildMode(mode *game.BuildMode) {
 	// 进出放置模式要重算描边：进了出覆盖圈、退了要收起（只改 buildMode 不置脏
 	// 会留一层陈旧的虚线，P5.4 实测）。
 	s.outlineDirty = true
+	s.shakeKey = "" // 换模式重新允许“悬停在不可落格子上抖一下”
 	// 指针已经在画布上时立刻定悬停格：点完建造、鼠标不动，虚影也该马上出来
 	// （TS 只靠 pointermove，这里补一步；出图/未进过画布不动）。
 	if mode != nil && s.pointerKnown {
+		s.hover = nil // 先清掉免得同格守卫拦住重算（进入新模式要重判 CanPlace）
 		s.SetHover(s.TileAtScreenPoint(s.pointerX, s.pointerY))
 	}
 }

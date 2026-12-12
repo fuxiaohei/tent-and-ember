@@ -17,6 +17,9 @@ package home
 // KeyframeAnimation 只有四个预设，抡动是「转角来回」无预设可配）；
 // Esc 取消是 5.6 输入映射的活，提示文案先按 TS 原文挂。
 //
+// 未接线（本阶段只落建造区）：buildprogress.go 的进度环挂在 5.8 头顶标记层、
+// cropselect.go 的作物下拉挂进 5.4-2 地块卡——两件先就位，暂无人引用。
+//
 // 重建口径：整坞包一棵 core.Dynamic，fn 里读 openDock / tab / i18n.T()——
 // 开合与切页只重建这一小棵，不牵整棵 HUD（P5.3 快慢信号分家同款）。
 
@@ -102,7 +105,7 @@ func buildHint(t i18n.Strings) core.Node {
 // 这里再加一层确定性。
 func hintTextStyle() core.Style {
 	s := mutedIconText()
-	s.MinHeight = core.Pt(bubbleIconSize + 10) // 25pt ≥ 1.5×15 的行盒
+	s.MinHeight = core.Pt(hintTextMinH)
 	return s
 }
 
@@ -118,7 +121,7 @@ func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
 			buildIconFrame(icons.Mark("base-camp", buildMarkSize)),
 			core.Text{Content: t.Assets.Buildings["base-camp"], Style: buildNameText()},
 			core.Text{Content: t.Build.Start, Style: buildMetaText()},
-			buildPeopleCount(sim.HousingOf("base-camp")),
+			buildPeopleCount(t, sim.HousingOf("base-camp")),
 		},
 	}
 }
@@ -220,13 +223,13 @@ func buildMenuItem(t i18n.Strings, id string, pressed bool, a BuildDockActions) 
 	disabled := !sim.IsPlaceable(id)
 	readings := []core.Node{}
 	if housing := sim.HousingOf(id); housing > 0 {
-		readings = append(readings, buildPeopleCount(housing))
+		readings = append(readings, buildPeopleCount(t, housing))
 	}
 	if slots := sim.JobSlotsOf(id); slots > 0 {
-		readings = append(readings, buildWorkCount(slots))
+		readings = append(readings, buildWorkCount(t, slots))
 	}
 	for _, cost := range sim.BuildCostOf(id) {
-		readings = append(readings, buildCostItem(cost))
+		readings = append(readings, buildCostItem(t, cost))
 	}
 	children := append([]core.Node{
 		buildIconFrame(icons.Mark(id, buildMarkSize)),
@@ -282,8 +285,10 @@ func buildIconFrame(mark core.Node) core.Node {
 }
 
 // buildPeopleCount 住房读数（.home_build-people：人图标 + 数）。
-func buildPeopleCount(count int) core.Node {
+// 读屏只念数字没有意义，整块给 Label（TS build.peopleAria）。
+func buildPeopleCount(t i18n.Strings, count int) core.Node {
 	return core.View{
+		Label: t.BuildPeopleAria(count),
 		Style: core.Style{
 			Direction:     core.Row,
 			AlignItems:    core.AlignCenter,
@@ -298,8 +303,9 @@ func buildPeopleCount(count int) core.Node {
 }
 
 // buildWorkCount 工位读数（锤图标 + 数）。
-func buildWorkCount(count int) core.Node {
+func buildWorkCount(t i18n.Strings, count int) core.Node {
 	return core.View{
+		Label: t.BuildWorkersAria(count),
 		Style: core.Style{
 			Direction:     core.Row,
 			AlignItems:    core.AlignCenter,
@@ -314,8 +320,9 @@ func buildWorkCount(count int) core.Node {
 }
 
 // buildCostItem 成本项（.home_build-cost：资源图标 + 数量）。
-func buildCostItem(cost sim.ResourceCost) core.Node {
+func buildCostItem(t i18n.Strings, cost sim.ResourceCost) core.Node {
 	return core.View{
+		Label: t.BuildCostAria(t.Resources.Name[cost.Kind], cost.Amount),
 		Style: core.Style{
 			Direction:     core.Row,
 			AlignItems:    core.AlignCenter,

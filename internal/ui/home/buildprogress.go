@@ -2,6 +2,9 @@ package home
 
 // buildprogress.go：工地头顶的建造进度（TS BuildProgress 57 行）。
 //
+// **未接线**（P5.4 只落建造区）：挂点是头顶标记层（siteMarkers，5.8）——
+// 那里收 x/y 与 progress 后直接调 BuildProgress，本阶段无人引用。
+//
 // 外圈一道圆环（浅灰底 + 苔绿弧），中间一把锤子；进度来自世界读模型
 // （view().sites[].progress），这里只负责画。锤子抡动动画归 5.7（CSS
 // keyframes 无对应预设，见 builddock.go 头注释）。
@@ -40,6 +43,7 @@ func progressRingSVG(progress float64) *core.SVG {
 func BuildProgress(progress float64, x, y float64) core.Node {
 	return core.View{
 		TestID: "hud-build-progress",
+		Label:  buildProgressAria(), // 读屏名（TS strings.build.building）
 		Style: core.Style{
 			Position:       core.Absolute,
 			Left:           core.Pt(core.Points(x) - progressSize/2),

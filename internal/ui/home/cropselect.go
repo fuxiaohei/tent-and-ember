@@ -2,6 +2,9 @@ package home
 
 // cropselect.go：作物下拉（TS CropSelect 39 行）。
 //
+// **未接线**（P5.4 只落建造区）：挂点是地块卡（TileInfoCard，5.4-2）——
+// 种植园选中时给作物切换，本阶段无人引用。
+//
 // 种植园能种哪几种，标签查 strings.tile.cropType、图标在这里配；
 // 底座复用 widgets.Dropdown（P5.3 的互斥 + 外点捕获口径）。挂进地块卡是 5.4-2 的活。
 

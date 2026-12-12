@@ -113,9 +113,9 @@ func TestBuildDockStyleConstants(t *testing.T) {
 	if buildTabsGap != 4 || buildTabsMarginT != 6 || buildTabH != 34 || buildTabRadius != 8 {
 		t.Errorf("分页条不对：gap=%v mt=%v h=%v radius=%v", buildTabsGap, buildTabsMarginT, buildTabH, buildTabRadius)
 	}
-	// .home_build-hint padding 4 10 / 弹层间距 6
-	if buildHintPadY != 4 || buildHintPadX != 10 || buildPopupGap != 6 {
-		t.Errorf("放置提示不对：padY=%v padX=%v popupGap=%v", buildHintPadY, buildHintPadX, buildPopupGap)
+	// .home_build-hint：左右内距 10、定高 34（自适应高的框实机会削字，P5.4）、弹层间距 6
+	if buildHintPadX != 10 || buildHintH != 34 || buildPopupGap != 6 {
+		t.Errorf("放置提示不对：padX=%v h=%v popupGap=%v", buildHintPadX, buildHintH, buildPopupGap)
 	}
 	// .home_progress 44×44 / 环 36（r15 描边 3 外沿落框内）
 	if progressSize != 44 || progressRing != 36 {
@@ -135,10 +135,10 @@ func TestBubbleStyleConstants(t *testing.T) {
 	}
 	// 落点盒：宽 260 居中对 x、高 80 底对 y-6（translate(-50%,-100%)-6px 的显式化）
 	anchor := bubbleAnchorStyle(833, 670)
-	if anchor.Width != core.Pt(260) || anchor.Height != core.Pt(80) {
+	if anchor.Width != core.Pt(bubbleAnchorW) || anchor.Height != core.Pt(bubbleAnchorH) {
 		t.Errorf("气泡落点盒不对：w=%v h=%v", anchor.Width, anchor.Height)
 	}
-	if anchor.Left != core.Pt(833-130) || anchor.Top != core.Pt(670-6-80) {
+	if anchor.Left != core.Pt(833-bubbleAnchorW/2) || anchor.Top != core.Pt(670-6-bubbleAnchorH) {
 		t.Errorf("气泡落点不对：left=%v top=%v", anchor.Left, anchor.Top)
 	}
 	// BUBBLE_MS 1800
