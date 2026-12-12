@@ -77,3 +77,46 @@ func TestBarPanel(t *testing.T) {
 		t.Errorf("圆角不对：%v", s.CornerRadius)
 	}
 }
+
+// TestBuildDockStyleConstants 钉 .home_build-* / .home_progress 段（P5.4-1）。
+func TestBuildDockStyleConstants(t *testing.T) {
+	// .home_build-card width 176 / padding 14 28 12 / gap 8
+	if buildCardW != 176 || buildCardPadT != 14 || buildCardPadX != 28 || buildCardPadB != 12 || buildCardGap != 8 {
+		t.Errorf("建造卡不对：w=%v pad=%v/%v/%v gap=%v", buildCardW, buildCardPadT, buildCardPadX, buildCardPadB, buildCardGap)
+	}
+	// .home_build-icon 72×72 / padding 11 / border-radius 16（mark 48）
+	if buildIconBox != 72 || buildIconPad != 11 || buildIconRadius != 16 || buildMarkSize != 48 {
+		t.Errorf("图标框不对：box=%v pad=%v radius=%v mark=%v", buildIconBox, buildIconPad, buildIconRadius, buildMarkSize)
+	}
+	// .home_build-toolbar height 44 / padding 0 16 / gap 6
+	if buildToolbarH != 44 || buildToolbarPadX != 16 || buildToolbarGap != 6 {
+		t.Errorf("Build 钮不对：h=%v padX=%v gap=%v", buildToolbarH, buildToolbarPadX, buildToolbarGap)
+	}
+	// .home_build-menu width 600 / padding 8；.home_build-items gap 4
+	if buildMenuW != 600 || buildMenuPad != 8 || buildItemsGap != 4 {
+		t.Errorf("选择框不对：w=%v pad=%v itemsGap=%v", buildMenuW, buildMenuPad, buildItemsGap)
+	}
+	// .home_build-item padding 16 16 18 / gap 6；分隔线 1 宽 14 边距
+	if buildItemPadT != 16 || buildItemPadX != 16 || buildItemPadB != 18 || buildItemGap != 6 {
+		t.Errorf("小画不对：pad=%v/%v/%v gap=%v", buildItemPadT, buildItemPadX, buildItemPadB, buildItemGap)
+	}
+	if buildDividerW != 1 || buildDividerMarginY != 14 || buildDividerColor != 0xececef {
+		t.Errorf("分隔线不对：w=%v my=%v color=%x", buildDividerW, buildDividerMarginY, buildDividerColor)
+	}
+	// .home_build-item-blurb min-height 38；读数网格 gap 8 10 / min-height 16
+	if buildBlurbMinH != 38 || buildWorkersRowGap != 8 || buildWorkersColGap != 10 || buildWorkersMinH != 16 {
+		t.Errorf("读数网格不对：blurbMinH=%v rowGap=%v colGap=%v minH=%v", buildBlurbMinH, buildWorkersRowGap, buildWorkersColGap, buildWorkersMinH)
+	}
+	// .home_build-tabs gap 4 / margin-top 6；tab 34 高 8 圆角
+	if buildTabsGap != 4 || buildTabsMarginT != 6 || buildTabH != 34 || buildTabRadius != 8 {
+		t.Errorf("分页条不对：gap=%v mt=%v h=%v radius=%v", buildTabsGap, buildTabsMarginT, buildTabH, buildTabRadius)
+	}
+	// .home_build-hint padding 4 10 / 弹层间距 6
+	if buildHintPadY != 4 || buildHintPadX != 10 || buildPopupGap != 6 {
+		t.Errorf("放置提示不对：padY=%v padX=%v popupGap=%v", buildHintPadY, buildHintPadX, buildPopupGap)
+	}
+	// .home_progress 44×44 / 环 36（r15 描边 3 外沿落框内）
+	if progressSize != 44 || progressRing != 36 {
+		t.Errorf("进度环不对：size=%v ring=%v", progressSize, progressRing)
+	}
+}

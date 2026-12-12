@@ -176,3 +176,204 @@ func toolActive(s core.Style) core.Style {
 	}
 	return s
 }
+
+// —— 建造区（P5.4-1，app.css .home_build-* / .home_progress 段）——
+
+const (
+	// buildPopupGap 是弹层之间 / 弹层到建造行的间距（.home_build-popups gap 6；
+	// 到行距 = absolute bottom: calc(100% + 6) 的 6）。
+	buildPopupGap = 6
+	// buildHintPadY/buildHintPadX 是放置提示内距（.home_build-hint padding 4 10）。
+	buildHintPadY = 4
+	buildHintPadX = 10
+
+	// buildCardW 是建造卡宽（.home_build-card width 176）。
+	buildCardW = 176
+	// buildCardPadT/buildCardPadX/buildCardPadB 是建造卡内距（padding 14 28 12）。
+	buildCardPadT = 14
+	buildCardPadX = 28
+	buildCardPadB = 12
+	// buildCardGap 是建造卡内容间距（flex gap 8）。
+	buildCardGap = 8
+
+	// buildIconBox/buildIconPad/buildIconRadius 是图标框（.home_build-icon
+	// 72×72 / padding 11 / border-radius 16；mark 48 + 11×2 + 1×2 = 72）。
+	buildIconBox    = 72
+	buildIconPad    = 11
+	buildIconRadius = 16
+	// buildMarkSize 是建筑小画（TS BUILDING_MARKS size 48）。
+	buildMarkSize = 48
+
+	// buildToolbarH/buildToolbarPadX 是 Build 钮（.home_build-toolbar height 44 / padding 0 16）。
+	buildToolbarH    = 44
+	buildToolbarPadX = 16
+	// buildToolbarGap 是 Build 钮内图标与字的间距（gap 6）。
+	buildToolbarGap = 6
+
+	// buildMenuW/buildMenuPad 是建造选择框（.home_build-menu width 600 / padding 8）。
+	buildMenuW   = 600
+	buildMenuPad = 8
+	// buildItemsGap 是一页小画的间距（.home_build-items gap 4）。
+	buildItemsGap = 4
+	// buildItemPadT/buildItemPadX/buildItemPadB 是小画内距（padding 16 16 18）。
+	buildItemPadT = 16
+	buildItemPadX = 16
+	buildItemPadB = 18
+	// buildItemGap 是小画内容间距（flex gap 6）。
+	buildItemGap = 6
+	// buildDividerW/buildDividerMarginY 是小画分隔线（width 1 / margin 14 0）。
+	buildDividerW       = 1
+	buildDividerMarginY = 14
+	// buildDividerColor 是分隔线色（.home_build-divider background #ececef；
+	// 令牌表无此色，页内自留）。
+	buildDividerColor = 0xececef
+	// buildBlurbMinH 是简介两行定高（.home_build-item-blurb min-height 38）。
+	buildBlurbMinH = 38
+
+	// buildWorkersRowGap/buildWorkersColGap 是读数网格的行列距（gap 8 10）。
+	buildWorkersRowGap = 8
+	buildWorkersColGap = 10
+	// buildWorkersMinH 是读数网格定高（min-height 16）。
+	buildWorkersMinH = 16
+	// buildPeopleGap 是住房/工位图标与数字的间距（.home_build-people gap 6）。
+	buildPeopleGap = 6
+	// buildCostGap 是成本项图标与数字的间距（.home_build-cost gap 4）。
+	buildCostGap = 4
+
+	// buildTabsGap/buildTabsMarginT 是分页条（gap 4 / margin-top 6）。
+	buildTabsGap     = 4
+	buildTabsMarginT = 6
+	// buildTabH/buildTabRadius 是分页键（height 34 / border-radius 8）。
+	buildTabH      = 34
+	buildTabRadius = 8
+
+	// progressSize 是工地头顶气泡（.home_progress 44×44）。
+	progressSize = 44
+	// progressRing 是进度环画框（.home_progress-ring 36×36；r15 描边 3 外沿正好落框内）。
+	progressRing = 36
+)
+
+// buildPanel 是建造区面板底（.home_build-card/-menu/-toolbar 共用：白底 0.92~0.94
+// + 毛玻璃 + 描边）。
+func buildPanel(alpha float32) core.Style {
+	return core.Style{
+		Background:      core.RGBA(0xffffff, alpha),
+		BackdropFilters: []core.Filter{core.Blur(6)},
+		BorderWidth:     1,
+		BorderColor:     core.RGB(tokens.Border),
+		CornerRadius:    tokens.Radius12,
+	}
+}
+
+// buildHintStyle 是放置提示胶囊（.home_build-hint：pill + 白底 0.9）。
+func buildHintStyle() core.Style {
+	s := buildPanel(0.9)
+	s.CornerRadius = tokens.RadiusPill
+	s.Padding = core.Symmetric(buildHintPadY, buildHintPadX)
+	s.AlignItems = core.AlignCenter
+	s.PointerEvents = core.PointerEventsNone
+	return s
+}
+
+// buildCardStyle 是建造卡（.home_build-card + hover + active）。
+func buildCardStyle(active bool) core.Style {
+	s := buildPanel(0.92)
+	s.Width = core.Pt(buildCardW)
+	s.Padding = core.Edges{Top: buildCardPadT, Right: buildCardPadX, Bottom: buildCardPadB, Left: buildCardPadX}
+	s.Direction = core.Column
+	s.AlignItems = core.AlignCenter
+	s.Gap = buildCardGap
+	s.Color = core.RGB(tokens.TextMuted)
+	s.Cursor = core.CursorPointer
+	s.PointerEvents = core.PointerEventsOn
+	s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint), Background: core.RGB(0xffffff)}
+	if active {
+		s.BorderColor = core.RGB(tokens.TextFaint)
+		s.Background = core.RGB(tokens.HoverBg)
+		s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint), Background: core.RGB(tokens.HoverBg)}
+	}
+	return s
+}
+
+// buildToolbarStyle 是 Build 钮（.home_build-toolbar + hover + aria-expanded）。
+func buildToolbarStyle(open bool) core.Style {
+	s := buildPanel(0.92)
+	s.Height = core.Pt(buildToolbarH)
+	s.Padding = core.Symmetric(0, buildToolbarPadX)
+	s.Direction = core.Row
+	s.AlignItems = core.AlignCenter
+	s.Gap = buildToolbarGap
+	s.Color = core.RGB(tokens.TextStrong)
+	s.Cursor = core.CursorPointer
+	s.PointerEvents = core.PointerEventsOn
+	s.Hover = &core.Style{Background: core.RGB(0xffffff)}
+	if open {
+		// 展开态：深底白字（aria-expanded='true'）
+		s.Background = core.RGB(tokens.TextStrong)
+		s.BorderColor = core.RGB(tokens.TextStrong)
+		s.Color = core.RGB(0xffffff)
+		s.Hover = &core.Style{Background: core.RGB(tokens.TextStrong)}
+	}
+	return s
+}
+
+// buildMenuStyle 是建造选择框（.home_build-menu）。
+func buildMenuStyle() core.Style {
+	s := buildPanel(0.94)
+	s.Width = core.Pt(buildMenuW)
+	s.Padding = core.Symmetric(buildMenuPad, buildMenuPad)
+	s.Direction = core.Column
+	s.Gap = buildTabsMarginT
+	s.Shadows = tokens.ShadowModal
+	s.PointerEvents = core.PointerEventsOn
+	return s
+}
+
+// buildItemStyle 是菜单小画（.home_build-item + hover/pressed/disabled）。
+func buildItemStyle(pressed, disabled bool) core.Style {
+	s := core.Style{
+		// 边框恒 1px 但透明（CSS border: 1px solid transparent）——
+		// BorderColor=0 是「用文字色」（P5.3 教训）。
+		BorderWidth:   1,
+		BorderColor:   core.RGBA(0xffffff, 0),
+		CornerRadius:  tokens.Radius12,
+		Padding:       core.Edges{Top: buildItemPadT, Right: buildItemPadX, Bottom: buildItemPadB, Left: buildItemPadX},
+		Direction:     core.Column,
+		AlignItems:    core.AlignCenter,
+		Gap:           buildItemGap,
+		PointerEvents: core.PointerEventsOn,
+	}
+	if disabled {
+		// 点不动，也不跟着亮（CSS :disabled 只换光标）
+		s.Cursor = core.CursorDefault
+		return s
+	}
+	s.Cursor = core.CursorPointer
+	s.Hover = &core.Style{BorderColor: core.RGB(tokens.Border), Background: core.RGB(0xffffff)}
+	if pressed {
+		s.BorderColor = core.RGB(tokens.TextFaint)
+		s.Background = core.RGB(tokens.HoverBg)
+		s.Hover = &core.Style{BorderColor: core.RGB(tokens.TextFaint), Background: core.RGB(tokens.HoverBg)}
+	}
+	return s
+}
+
+// buildTabStyle 是分页键（.home_build-tab + aria-selected）。
+func buildTabStyle(selected bool) core.Style {
+	s := core.Style{
+		Height:         core.Pt(buildTabH),
+		CornerRadius:   buildTabRadius,
+		Color:          core.RGB(tokens.TextMuted),
+		Cursor:         core.CursorPointer,
+		AlignItems:     core.AlignCenter,
+		JustifyContent: core.JustifyCenter,
+		PointerEvents:  core.PointerEventsOn,
+	}
+	s.Hover = &core.Style{Background: core.RGB(tokens.HoverBg)}
+	if selected {
+		s.Background = core.RGB(tokens.TextStrong)
+		s.Color = core.RGB(0xffffff)
+		s.Hover = &core.Style{Background: core.RGB(tokens.TextStrong)}
+	}
+	return s
+}

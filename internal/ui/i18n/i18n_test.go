@@ -95,3 +95,47 @@ func TestSwitch(t *testing.T) {
 		t.Error("开始按钮文案是空的")
 	}
 }
+
+// TestBuildStringsCoverage 钉建造文案的键覆盖（TS 的 satisfies Record 在 Go 侧
+// 用测试补：菜单九座 / 落位 17 因 / 建筑 15 座，两本字典同查）。
+func TestBuildStringsCoverage(t *testing.T) {
+	menu := []string{"lumber-camp", "quarry", "fishery", "plantation", "warehouse", "residence", "sawmill", "market", "smokehouse"}
+	blocked := []string{
+		"outside", "water", "trees", "stones", "occupied", "adjacent",
+		"no-trees", "no-stones", "not-lake", "no-shore", "no-lumber-camp",
+		"market-only", "unreachable", "resources", "field", "no-fields", "upgrade-only",
+	}
+	buildings := []string{
+		"base-camp", "grand-camp", "great-camp", "lumber-camp", "timber-camp",
+		"sawmill", "warehouse", "market", "caravan-post", "festival-center",
+		"quarry", "fishery", "smokehouse", "plantation", "residence",
+	}
+	for lang, dict := range map[string]Strings{"zh": zhCN, "en": en} {
+		for _, id := range menu {
+			if dict.Build.Menu.Blurb[id] == "" {
+				t.Errorf("[%s] 菜单简介缺 %q", lang, id)
+			}
+			if dict.Assets.Buildings[id] == "" {
+				t.Errorf("[%s] 建筑名缺 %q", lang, id)
+			}
+		}
+		for _, key := range blocked {
+			if dict.Build.Blocked[key] == "" {
+				t.Errorf("[%s] 落位原因缺 %q", lang, key)
+			}
+		}
+		for _, id := range buildings {
+			if dict.Assets.Buildings[id] == "" {
+				t.Errorf("[%s] 建筑名缺 %q", lang, id)
+			}
+		}
+		for _, tab := range []string{"gathering", "home", "business"} {
+			if dict.Build.Menu.Tab[tab] == "" {
+				t.Errorf("[%s] 分页名缺 %q", lang, tab)
+			}
+		}
+		if dict.Tile.Crop == "" || dict.Tile.CropType["berry"] == "" || dict.Tile.CropType["corn"] == "" {
+			t.Errorf("[%s] 作物文案不全", lang)
+		}
+	}
+}

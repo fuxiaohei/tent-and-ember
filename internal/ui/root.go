@@ -222,6 +222,15 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					next.Trends = view.ResourceTrends
 					next.Population = view.Population
 					next.Exp = view.Experience
+					// 营地建成 ⇄ 建造卡（TS syncSites 的 hasCamp；任一阶段都算）
+					hasCamp := false
+					for _, site := range view.Sites {
+						if sim.IsCampBuilding(site.Building) {
+							hasCamp = true
+							break
+						}
+					}
+					next.CampBuilt = hasCamp
 					cur = next
 					commit()
 				},
@@ -252,8 +261,18 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						}
 					case game.BuildingPlacedEvent:
 						log.Printf("tiny-town/ui: 建筑落位 %s", e.Building)
+						// TS gameEvents：落位成功退出放置态（campBuilt 下一帧从快照对齐）
+						if cur.Placing != "" {
+							cur.Placing = ""
+							drv.SetPlacing("")
+							commit()
+						}
 					case game.BuildBlockedEvent:
 						log.Printf("tiny-town/ui: 落位被拒 (%d,%d): %s", e.Coord.Col, e.Coord.Row, e.Reason)
+						// TS showBubble 挂工地头顶（5.8 siteMarkers）；先弹顶部提示（同文案）
+						if reason := i18n.T().Build.Blocked[e.Reason]; reason != "" {
+							hudHandle.Toast(reason)
+						}
 					case game.ExperienceChangedEvent:
 						log.Printf("tiny-town/ui: 经验 %+.0f（%s）", e.Delta, e.Reason)
 					case game.StatsChangedEvent:
@@ -270,6 +289,22 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			}
 			log.Printf("tiny-town/ui: buildGame 完成")
 			// HUD 回调（TS HomeView 各 handler）：命令只进驱动层（AGENTS.md 2）。
+			// 建造区三件（TS HomeView 的 startPlacing/cancelPlacing/toggleBuild）。
+			startPlacing := func(id string) {
+				log.Printf("tiny-town/ui: 进放置 %s", id)
+				cur.Placing = id
+				drv.SetPlacing(id)
+				commit()
+			}
+			cancelPlacing := func() {
+				if cur.Placing == "" {
+					return
+				}
+				log.Printf("tiny-town/ui: 退出放置")
+				cur.Placing = ""
+				drv.SetPlacing("")
+				commit()
+			}
 			hudActions := home.HudActions{
 				Save: func() {
 					ok := game.WriteSave(game.SlotManual, drv.SaveGame())
@@ -355,6 +390,26 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					cur.Weather = pick
 					cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
 					commit()
+				},
+				// —— 建造区（TS HomeView 的 toggleBuild/startPlacing/cancelPlacing）——
+				ToggleBuild: func() {
+					if cur.CampBuilt {
+						return // 有营地时这颗钮是菜单钮，卡片 toggle 不适用（TS 同款）
+					}
+					if cur.Placing == "base-camp" {
+						cancelPlacing()
+					} else {
+						startPlacing("base-camp")
+					}
+				},
+				PickBuilding:  startPlacing,
+				CancelPlacing: cancelPlacing,
+				BuildMenu: func(open bool) {
+					if open {
+						hudHandle.SetDock("build")
+					} else {
+						hudHandle.SetDock("")
+					}
 				},
 			}
 

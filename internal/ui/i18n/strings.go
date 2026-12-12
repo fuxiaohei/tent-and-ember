@@ -2,9 +2,10 @@ package i18n
 
 import (
 	"fmt"
+	"strconv"
 )
 
-// Strings 是一本字典（TS Strings 的 5.2–5.3 子集：启动页五段 + HUD 六段；5.7 补全整表）。
+// Strings 是一本字典（TS Strings 的 5.2–5.4 子集：启动页五段 + HUD 六段 + 建造区；5.7 补全整表）。
 type Strings struct {
 	Start      StartStrings
 	Save       SaveStrings
@@ -18,6 +19,9 @@ type Strings struct {
 	Debug      DebugStrings
 	Weather    WeatherStrings
 	Restart    RestartStrings
+	Build      BuildStrings
+	Assets     AssetsStrings
+	Tile       TileStrings
 }
 
 // StartStrings 是启动页文案（TS strings.start）。
@@ -190,6 +194,56 @@ func (s Strings) WeatherCountdown(left, name string) string {
 // RestartStrings 是重开菜单文案（TS strings.restart 的 5.3 子集）。
 type RestartStrings struct {
 	Menu string // 菜单按钮的 tooltip/读屏名
+}
+
+// BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；
+// 升级 / 落位原因等大段归 5.4-2 地块卡）。
+type BuildStrings struct {
+	Label      string // Build 钮（TS build.label）
+	Start      string // 建造卡第二行，兼按钮 tooltip（TS build.start）
+	Hint       string // 放置提示前半：点地图落位（TS build.hint）
+	Cancel     string // 放置提示后半：Esc 退出（TS build.cancel）
+	CancelTab  string // 放置取消钮（TS build.cancelTab）
+	Building   string // 工地头顶进度环的读屏名（TS build.building）
+	PeopleFmt  string // 住房读数的读屏名模板，如 "可住 %d 人"
+	WorkersFmt string // 工位读数的读屏名模板，如 "%d 个工人"
+	CostFmt    string // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
+	Menu       BuildMenuStrings
+	Blocked    map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+}
+
+// BuildMenuStrings 是建造选择框文案（TS strings.build.menu）。
+type BuildMenuStrings struct {
+	Label string            // 分页条的读屏名
+	Tab   map[string]string // 分页名，键 = sim.BuildMenuTab（gathering/home/business）
+	Blurb map[string]string // 每座简介，键 = 建筑 id（菜单里的九座）
+}
+
+// AssetsStrings 是资产名文案（TS strings.assets 的 5.4 子集）。
+type AssetsStrings struct {
+	Buildings map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
+}
+
+// TileStrings 是地块卡文案（TS strings.tile 的 5.4-1 子集：作物选择；
+// 其余读值归 5.4-2）。
+type TileStrings struct {
+	Crop     string            // 作物下拉的标签
+	CropType map[string]string // 作物名，键 = 作物 id（berry/corn）
+}
+
+// BuildPeopleAria 住房读数的读屏名（TS build.peopleAria）。
+func (s Strings) BuildPeopleAria(count int) string {
+	return fmt.Sprintf(s.Build.PeopleFmt, count)
+}
+
+// BuildWorkersAria 工位读数的读屏名（TS build.workersAria）。
+func (s Strings) BuildWorkersAria(count int) string {
+	return fmt.Sprintf(s.Build.WorkersFmt, count)
+}
+
+// BuildCostAria 成本项的读屏名（TS build.costAria，如 "木头 20"）。
+func (s Strings) BuildCostAria(name string, amount float64) string {
+	return fmt.Sprintf(s.Build.CostFmt, name, strconv.FormatFloat(amount, 'f', -1, 64))
 }
 
 // T 是当前语种的字典（TS strings）：订阅语言信号 —— 在 core.Dynamic 里读过

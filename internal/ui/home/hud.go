@@ -42,6 +42,8 @@ type HudData struct {
 	Trends      sim.TrendStates
 	Population  sim.PopulationCount
 	Exp         sim.ExperienceView
+	CampBuilt   bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
+	Placing     string // 正在放置的建筑 id；"" = 不在放置（壳侧状态）
 	SaveFlash   string // SaveFlash*
 	MusicOn     bool
 	SfxOn       bool
@@ -73,6 +75,11 @@ type HudActions struct {
 
 	PickSeason  func(season sim.SeasonKind)
 	PickWeather func(weather string)
+
+	ToggleBuild   func()          // 建造卡：进 / 出营地放置
+	PickBuilding  func(id string) // 菜单里点了一座（进放置）
+	BuildMenu     func(open bool) // 开 / 关建造菜单
+	CancelPlacing func()          // 退出放置
 }
 
 // Bar 是一栏（探针名字 + 节点）。
@@ -88,6 +95,11 @@ type Hud struct {
 	seasonOpen  *core.Signal[bool]
 	weatherOpen *core.Signal[bool]
 	toast       *core.Signal[string]
+	// openDock 是底部坞的开合状态（"build"/"town"/"trade"/"chronicle"/空串）：
+	// 与 TS HomeView 的 openDock 同口径，同一时刻只开一个（5.4-3/4 的 Town/Trade 也用它）。
+	openDock *core.Signal[string]
+	// buildTab 是建造菜单的分页（gathering/home/business）。
+	buildTab *core.Signal[string]
 }
 
 // NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
@@ -98,6 +110,8 @@ func NewHud(cx *core.Scope) *Hud {
 		seasonOpen:  core.NewSignal[bool](cx, false),
 		weatherOpen: core.NewSignal[bool](cx, false),
 		toast:       core.NewSignal[string](cx, ""),
+		openDock:    core.NewSignal[string](cx, ""),
+		buildTab:    core.NewSignal[string](cx, "gathering"),
 	}
 }
 
@@ -118,9 +132,15 @@ func (h *Hud) Toast(text string) {
 	})
 }
 
-// anyOpen 是不是有下拉开着。
+// SetDock 开 / 收底部坞（"build"/"town"/"trade"/"chronicle"/""；TS HomeView
+// 的 setOpenDock）。开一个自动顶掉另一个——openDock 是单值信号，互斥天成。
+func (h *Hud) SetDock(name string) {
+	h.openDock.Set(name)
+}
+
+// anyOpen 是不是有下拉 / 坞开着。
 func (h *Hud) anyOpen() bool {
-	return h.langOpen.Get() || h.seasonOpen.Get() || h.weatherOpen.Get()
+	return h.langOpen.Get() || h.seasonOpen.Get() || h.weatherOpen.Get() || h.openDock.Get() != ""
 }
 
 // closeAll 全收（TS document mousedown 同款）。
@@ -128,6 +148,7 @@ func (h *Hud) closeAll() {
 	h.langOpen.Set(false)
 	h.seasonOpen.Set(false)
 	h.weatherOpen.Set(false)
+	h.openDock.Set("")
 }
 
 // View 建整棵 HUD 子树（三块定位 + 外点捕获层）：壳在 core.Dynamic 里调它，
@@ -179,6 +200,32 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		Photo:       a.Photo,
 	})
 
+	// 底部居中建造坞（TS .home_bottom：Town/Build/Trade 三坞一行，5.4-1 先落 Build）
+	buildDock := BuildDock(BuildDockData{
+		CampBuilt: d.CampBuilt,
+		Age:       d.Exp.Age,
+		Placing:   d.Placing,
+	}, BuildDockActions{
+		Toggle: a.ToggleBuild,
+		Pick:   a.PickBuilding,
+		Menu:   a.BuildMenu,
+		Cancel: a.CancelPlacing,
+	}, h.openDock, h.buildTab)
+	bottom := core.View{
+		TestID: "hud-bottom",
+		Style: core.Style{
+			Position:       core.Absolute,
+			Left:           core.Pt(0),
+			Right:          core.Pt(0),
+			Bottom:         core.Pt(hudInset),
+			Direction:      core.Row,
+			JustifyContent: core.JustifyCenter,
+			AlignItems:     core.AlignEnd, // .home_bottom align-items: flex-end（弹层往上叠、行贴底）
+			PointerEvents:  core.PointerEventsNone,
+		},
+		Children: []core.Node{buildDock},
+	}
+
 	topleft := HudColumn(core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
 	topright := HudColumn(core.AlignEnd, Bar{"popbar", popBar}, Bar{"debugbar", debugBar})
 
@@ -215,6 +262,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 			topleft,
 			topright,
 			HudToolbar(toolbar),
+			bottom,
 			h.toastNode(),
 		},
 	}
