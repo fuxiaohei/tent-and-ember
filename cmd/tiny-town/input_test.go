@@ -137,6 +137,18 @@ func TestSpaceGate(t *testing.T) {
 		t.Fatalf("ctrl+space 抢了暂停（该不匹配裸 space 绑定）")
 	}
 
+	// —— 弹窗开着：空格让位（不暂停；载入弹窗不暂停游戏，时钟该照走）——
+	// 排在焦点段之前：焦点在按钮上时空格被 KeyAuto 吃去按按钮，弹窗 guard
+	// 就测不到了（假阳性）。
+	app.Press("id:hud-load")
+	app.WaitFor("id:home-load-modal", 3*time.Second)
+	app.Key("space")
+	if !clockTicks(t, app, 4*time.Second) {
+		t.Fatalf("弹窗开着时空格抢了暂停（该让位）")
+	}
+	app.Key("Escape")
+	app.WaitForGone("id:home-load-modal", 3*time.Second)
+
 	// —— 焦点在按钮上：空格按的是按钮、不抢暂停 ——
 	app.Focus("id:hud-save")
 	app.Key("space")
@@ -147,14 +159,4 @@ func TestSpaceGate(t *testing.T) {
 	if !clockTicks(t, app, 4*time.Second) {
 		t.Fatalf("焦点在按钮上时空格还抢了暂停")
 	}
-
-	// —— 弹窗开着：空格让位（不暂停；载入弹窗不暂停游戏，时钟该照走）——
-	app.Press("id:hud-load")
-	app.WaitFor("id:home-load-modal", 3*time.Second)
-	app.Key("space")
-	if !clockTicks(t, app, 4*time.Second) {
-		t.Fatalf("弹窗开着时空格抢了暂停（该让位）")
-	}
-	app.Key("Escape")
-	app.WaitForGone("id:home-load-modal", 3*time.Second)
 }

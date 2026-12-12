@@ -80,6 +80,38 @@ func TestBarPanel(t *testing.T) {
 	}
 }
 
+// TestStripEdgeStyles 钉坞钮联排的位置角（dockStrip 的 stripEdge/stripStyle）：
+// 首钮圆左角、末钮圆右角、中间全方角；除首钮外 -1px 共边。中间段曾四角全圆
+// （CornerRadii 全零回退 CornerRadius，实机抓包），这里钉死。
+func TestStripEdgeStyles(t *testing.T) {
+	must := func(name string, got, want core.Corners) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s 角 %v ≠ %v", name, got, want)
+		}
+	}
+	round := tokens.Radius12
+	first := stripEdge(true, false)
+	if first.Margin.Left != 0 {
+		t.Errorf("首钮不该有共边 margin：%v", first.Margin)
+	}
+	must("首钮", first.CornerRadii, core.Corners{TopLeft: round, BottomLeft: round})
+	mid := stripEdge(false, false)
+	if mid.Margin.Left != -1 {
+		t.Errorf("非首钮该 -1px 共边：%v", mid.Margin)
+	}
+	must("中段", mid.CornerRadii, core.Corners{})
+	last := stripEdge(false, true)
+	must("末钮", last.CornerRadii, core.Corners{TopRight: round, BottomRight: round})
+
+	// stripStyle 必须清全角（buildPanel 默认 CornerRadius 12 会盖住分角）
+	s := stripStyle(false, mid)
+	if s.CornerRadius != 0 {
+		t.Errorf("stripStyle 没清全角：%v", s.CornerRadius)
+	}
+	must("中段（stripStyle）", s.CornerRadii, core.Corners{})
+}
+
 // TestBuildDockStyleConstants 钉 .home_build-* / .home_progress 段（P5.4-1）。
 func TestBuildDockStyleConstants(t *testing.T) {
 	// .home_build-card width 176 / padding 14 28 12 / gap 8
