@@ -185,6 +185,7 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 		lineBoundary: lineQuads(segments.Boundary),
 	}
 	s.lineColors = lineColors{inner: hexLinear(gridLineColor), boundary: hexLinear(mapBoundaryColor)}
+	s.season = sim.DefaultSeason // 没人先调 SetSeason 时的兜底；setTerrain 按它铺底色
 	return s, nil
 }
 
@@ -194,15 +195,15 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 	s.palette = newTerrainPalette(g)
 	fillGround := fillColorsFunc(s.palette, s.terrainOf, s.landCells, s.seed)
 	fillLake := fillColorsFunc(s.palette, s.terrainOf, s.waterCells, s.seed)
-	s.groundFill = &fillLayer{fill: fillGround, colors: newColorPair(fillGround(sim.DefaultSeason))}
-	s.lakeFill = &fillLayer{fill: fillLake, colors: newColorPair(fillLake(sim.DefaultSeason))}
+	s.groundFill = &fillLayer{fill: fillGround, colors: newColorPair(fillGround(s.season))}
+	s.lakeFill = &fillLayer{fill: fillLake, colors: newColorPair(fillLake(s.season))}
 	s.geo.groundColors = s.groundFill.colors
 	s.geo.lakeColors = s.lakeFill.colors
 	layers := []seasonLayer{s.groundFill}
 	if s.lakeFill != nil {
 		layers = append(layers, s.lakeFill)
 	}
-	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, g.Constants.SeasonFadeSeconds)
+	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, g.Constants.SeasonFadeSeconds, s.season)
 }
 
 // setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
@@ -850,11 +851,16 @@ func (s *Scene) TileAtScreenPoint(px, py float64) *sim.TileCoord {
 }
 
 // SetSeason 切季节：地面与湖面按当季换色（换季状态机，TS startSeasonFade）。
+// 季节先记下再看 fade：色板是异步到货的，fade 可能还没建好——晚到的 setTerrain
+// 按 s.season 铺底色（启动即秋天时草地直接是秋色，不走春→秋的假淡入，TS 同款）。
 func (s *Scene) SetSeason(season sim.SeasonKind) {
-	if s.disposed || s.fade == nil {
+	if s.disposed {
 		return
 	}
 	s.season = season
+	if s.fade == nil {
+		return
+	}
 	s.fade.setSeason(season)
 }
 

@@ -177,7 +177,9 @@ func NewGameDriver(options GameDriverOptions) *GameDriver {
 	d.resumeSpeed = sim.DefaultSpeed
 	d.cameraMode = "pan"
 	d.weather = sim.DefaultWeather
-	d.season = sim.DefaultSeason
+	// 开局季节跟世界时钟（读档到秋天就直接铺秋色，不做春→秋的假淡入——
+	// TS 建场即当季；下面 Mount 会把它推给场景，晚到的色板按它铺底）。
+	d.season = sim.CalendarAt(d.lastView.Seconds).Season
 	return d
 }
 

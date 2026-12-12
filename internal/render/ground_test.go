@@ -110,3 +110,34 @@ func TestSceneGroundAssembly(t *testing.T) {
 		t.Error("换季后 fade 没动（advance 应按现实秒推）")
 	}
 }
+
+// TestSceneSeasonBeforePalette：季节先于色板到货（启动即秋天的实况）时，
+// setTerrain 必须按记住的季节铺底色——不走春→秋的假淡入（TS 建场即当季）。
+func TestSceneSeasonBeforePalette(t *testing.T) {
+	golden := loadTerrainGolden(t)
+	frame := sim.TileFrame{Cols: 8, Rows: 8}
+	shape := sim.ShapeMap(frame, 7)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 7, sim.TerrainProfiles[sim.DefaultTerrain])
+	covers := sim.BuildCovers(terrain, 7)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+
+	scene.SetSeason("autumn") // 色板还没到（fade == nil），季节必须被记住
+	if scene.season != "autumn" {
+		t.Fatalf("fade 未建时 SetSeason 没记住季节：%q", scene.season)
+	}
+	scene.setTerrain(golden)
+	if scene.fade.season != "autumn" || scene.fade.fading {
+		t.Errorf("色板晚到没按当季铺底：season=%v fading=%v（want autumn/不过渡）", scene.fade.season, scene.fade.fading)
+	}
+	want := scene.groundFill.colorsOf("autumn")
+	for i := range want {
+		if scene.groundFill.colors.now[i] != want[i] {
+			t.Fatalf("地面底色不是秋色（第 %d 通道 %v ≠ %v）", i, scene.groundFill.colors.now[i], want[i])
+		}
+	}
+}

@@ -32,7 +32,7 @@ func TestSeasonFadeStateMachine(t *testing.T) {
 		}
 		return [3]float64{0.5, 0.5, 0.5}
 	}
-	fade := newSeasonFade([]seasonLayer{ground, lake}, lakePair, sim.IsFrozenSeason, 1.0)
+	fade := newSeasonFade([]seasonLayer{ground, lake}, lakePair, sim.IsFrozenSeason, 1.0, sim.DefaultSeason)
 
 	if fade.blend != 0 || fade.fading || fade.frozen != 0 {
 		t.Fatalf("初始状态不对：blend=%v fading=%v frozen=%v", fade.blend, fade.fading, fade.frozen)
@@ -113,4 +113,56 @@ func maxAbsDiff32(got, want []float32) float64 {
 		}
 	}
 	return worst
+}
+
+// TestSeasonFadeAttachMidFadeJoinsRamp：树批次晚于色板到货时（启动即秋天的实况），
+// attach 必须跟着在跑的过渡走，不许 settle 整场——settle 会把草地钉死在半绿（P5.x 实测坑）。
+func TestSeasonFadeAttachMidFadeJoinsRamp(t *testing.T) {
+	seasons := map[sim.SeasonKind][]float32{
+		"spring": {0.1, 0.1, 0.1},
+		"autumn": {0.9, 0.9, 0.9},
+	}
+	ground := fakeFill(seasons)
+	lakePair := func(sim.SeasonKind) [3]float64 { return [3]float64{0.5, 0.5, 0.5} }
+	fade := newSeasonFade([]seasonLayer{ground}, lakePair, sim.IsFrozenSeason, 1.0, sim.DefaultSeason)
+
+	// 首帧：世界已经是秋天 → 换季启动（春 → 秋，1 秒）
+	fade.setSeason("autumn")
+	// 树还在加载（200ms 后才到货）
+	fade.advance(0.2)
+	trees := fakeFill(seasons)
+	fade.attach(trees)
+
+	if !fade.fading {
+		t.Fatal("attach 把在跑的过渡 settle 掉了（草地就会钉死在半绿）")
+	}
+	if trees.colors.now[0] != 0.1 || trees.colors.next[0] != 0.9 {
+		t.Errorf("新批次没跟上过渡：now=%v next=%v（want 春→秋）", trees.colors.now[0], trees.colors.next[0])
+	}
+	// 走完：地面与树都到秋天
+	fade.advance(1.0)
+	if ground.colors.now[0] != 0.9 {
+		t.Errorf("草地没到秋天：%v（半途钉死就是启动即秋的 bug）", ground.colors.now[0])
+	}
+	if trees.colors.now[0] != 0.9 {
+		t.Errorf("树没到秋天：%v", trees.colors.now[0])
+	}
+}
+
+// TestSeasonFadeAttachSettledIsInstant：不在过渡时 attach 直接摆当前季（TS 批次重建语义）。
+func TestSeasonFadeAttachSettledIsInstant(t *testing.T) {
+	seasons := map[sim.SeasonKind][]float32{
+		"spring": {0.1, 0.1, 0.1},
+		"autumn": {0.9, 0.9, 0.9},
+	}
+	ground := fakeFill(seasons)
+	lakePair := func(sim.SeasonKind) [3]float64 { return [3]float64{0.5, 0.5, 0.5} }
+	fade := newSeasonFade([]seasonLayer{ground}, lakePair, sim.IsFrozenSeason, 1.0, sim.DefaultSeason)
+	fade.setSeason("autumn")
+	fade.advance(1.0) // 落定
+	trees := fakeFill(seasons)
+	fade.attach(trees)
+	if trees.colors.now[0] != 0.9 || trees.colors.next[0] != 0.9 {
+		t.Errorf("落定后 attach 应直接铺秋天：now=%v next=%v", trees.colors.now[0], trees.colors.next[0])
+	}
 }

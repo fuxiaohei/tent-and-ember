@@ -74,6 +74,7 @@ func (l *fillLayer) pair() *colorPair                         { return l.colors 
 // seasonFade 是换季过渡的状态机。
 type seasonFade struct {
 	season      sim.SeasonKind // 这一次要去的季节（TS 的 season）
+	from        sim.SeasonKind // 换之前的季节（在跑的过渡里新批次跟着它；中途再换是混合色，见 attach）
 	fading      bool
 	blend       float64 // 0 = 换之前，1 = 换之后
 	frozen      float64 // 冰封程度：0 水 / 1 冰
@@ -87,15 +88,16 @@ type seasonFade struct {
 	isFrozen    func(sim.SeasonKind) bool
 }
 
-func newSeasonFade(layers []seasonLayer, lakePair func(sim.SeasonKind) [3]float64, isFrozen func(sim.SeasonKind) bool, fadeSeconds float64) *seasonFade {
+func newSeasonFade(layers []seasonLayer, lakePair func(sim.SeasonKind) [3]float64, isFrozen func(sim.SeasonKind) bool, fadeSeconds float64, initial sim.SeasonKind) *seasonFade {
 	return &seasonFade{
-		season:      sim.DefaultSeason,
+		season:      initial,
+		from:        initial,
 		fadeSeconds: fadeSeconds,
 		layers:      layers,
 		lakePair:    lakePair,
 		isFrozen:    isFrozen,
-		pairFrom:    lakePair(sim.DefaultSeason),
-		pairTo:      lakePair(sim.DefaultSeason),
+		pairFrom:    lakePair(initial),
+		pairTo:      lakePair(initial),
 	}
 }
 
@@ -105,6 +107,7 @@ func (f *seasonFade) setSeason(next sim.SeasonKind) {
 		return
 	}
 	f.settle()
+	f.from = f.season
 	f.season = next
 	f.fading = true
 	f.blend = 0
@@ -132,6 +135,7 @@ func (f *seasonFade) settle() {
 	f.frozen = f.frozenFrom + (f.frozenTo-f.frozenFrom)*t
 	f.fading = false
 	f.blend = 0
+	f.from = f.season
 }
 
 // advance 按现实秒推进过渡；返回这一帧是否在过渡（TS 用它决定要不要重画）。
@@ -151,6 +155,7 @@ func (f *seasonFade) advance(realSeconds float64) bool {
 // 与状态机走到 t 时画面等价（mix(now, next, t) 与 settle 后的 now 逐顶点相同）。
 func (f *seasonFade) show(from, to sim.SeasonKind, t float64) {
 	f.season = to
+	f.from = from
 	f.fading = false
 	f.blend = t
 	for _, layer := range f.layers {
@@ -169,12 +174,19 @@ func (f *seasonFade) show(from, to sim.SeasonKind, t float64) {
 	f.frozen = f.frozenFrom + (f.frozenTo-f.frozenFrom)*t
 }
 
-// attach 挂一份新层（树批次晚于色板到达）：先 settle 当前过渡，
-// 新层的颜色直接摆到当前季（与 TS 的批次重建一致，不做淡入）。
+// attach 挂一份新层（树批次晚于色板到达）：在跑的过渡就跟着走（now=换之前、next=换之后，
+// 与在场层同一根 blend），不过渡就直接摆到当前季（与 TS 的批次重建一致，不做淡入）。
+// **不能 settle**——settle 会把整场钉在半途：启动即秋天时树批次晚到几百毫秒，
+// 草地就永久停在半绿（P5.x 实测坑）。中途再换季时 from 是混合色，新批次按纯色起步，
+// 1 秒内轻微不同步，落定后一致（TS 无此路径，有意偏差）。
 func (f *seasonFade) attach(layer seasonLayer) {
-	f.settle()
-	layer.pair().setNow(layer.colorsOf(f.season))
-	layer.pair().setNext(layer.colorsOf(f.season))
+	if f.fading {
+		layer.pair().setNow(layer.colorsOf(f.from))
+		layer.pair().setNext(layer.colorsOf(f.season))
+	} else {
+		layer.pair().setNow(layer.colorsOf(f.season))
+		layer.pair().setNext(layer.colorsOf(f.season))
+	}
 	f.layers = append(f.layers, layer)
 }
 
