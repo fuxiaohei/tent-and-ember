@@ -217,22 +217,22 @@ func init() {
 	zhCN.Debug.MapPage = "地图页 —— 在新标签页打开"
 	en.Debug.MapPage = "Map preview — opens in a new tab"
 	// —— experience 散键 ——
-	zhCN.Experience.ToastCampFmt = "经验 ：放下营地"
-	zhCN.Experience.ToastDailyFmt = "经验 ：平安度过一天"
-	zhCN.Experience.ToastFestivalFmt = "经验 ：节庆"
-	zhCN.Experience.ToastMarketFmt = "经验 ：市场建成"
-	zhCN.Experience.ToastPetitionFmt = "经验 ：实现愿望"
-	zhCN.Experience.ToastStarveFmt = "经验 ：断粮"
-	zhCN.Experience.ToastTechFmt = "经验 ：解锁科技"
-	zhCN.Experience.ToastUpkeepFmt = "经验 ：欠维护费"
-	en.Experience.ToastCampFmt = "Experience  — base camp placed"
-	en.Experience.ToastDailyFmt = "Experience  — peaceful day"
-	en.Experience.ToastFestivalFmt = "Experience  — festival"
-	en.Experience.ToastMarketFmt = "Experience  — market built"
-	en.Experience.ToastPetitionFmt = "Experience  — wish granted"
-	en.Experience.ToastStarveFmt = "Experience  — starvation"
-	en.Experience.ToastTechFmt = "Experience  — technology unlocked"
-	en.Experience.ToastUpkeepFmt = "Experience  — unpaid upkeep"
+	zhCN.Experience.ToastCampFmt = "经验 %v：放下营地"
+	zhCN.Experience.ToastDailyFmt = "经验 %v：平安度过一天"
+	zhCN.Experience.ToastFestivalFmt = "经验 %v：节庆"
+	zhCN.Experience.ToastMarketFmt = "经验 %v：市场建成"
+	zhCN.Experience.ToastPetitionFmt = "经验 %v：实现愿望"
+	zhCN.Experience.ToastStarveFmt = "经验 %v：断粮"
+	zhCN.Experience.ToastTechFmt = "经验 %v：解锁科技"
+	zhCN.Experience.ToastUpkeepFmt = "经验 %v：欠维护费"
+	en.Experience.ToastCampFmt = "Experience %v — base camp placed"
+	en.Experience.ToastDailyFmt = "Experience %v — peaceful day"
+	en.Experience.ToastFestivalFmt = "Experience %v — festival"
+	en.Experience.ToastMarketFmt = "Experience %v — market built"
+	en.Experience.ToastPetitionFmt = "Experience %v — wish granted"
+	en.Experience.ToastStarveFmt = "Experience %v — starvation"
+	en.Experience.ToastTechFmt = "Experience %v — technology unlocked"
+	en.Experience.ToastUpkeepFmt = "Experience %v — unpaid upkeep"
 	// —— festival 散键 ——
 	zhCN.Festival.Missed = "今年的节就这么过了"
 	zhCN.Festival.OpenedFmt = "%v开席"
@@ -246,7 +246,7 @@ func init() {
 		Camp:      "选一格放下营地",
 		Founded:   "镇志",
 		Label:     "目标",
-		ToastFmt:  "目标达成：%v · 经验 ",
+		ToastFmt:  "目标达成：%v · 经验 %v",
 		Age1:      "经验攒满就能升级营地",
 		Age2:      "经验攒满就能建镇",
 		Age3Tasks: []string{"建造采土场", "研究拓土科技"},
@@ -260,7 +260,7 @@ func init() {
 		Camp:      "Place your camp",
 		Founded:   "Chronicle",
 		Label:     "Goal",
-		ToastFmt:  "Goal reached: %v · Experience ",
+		ToastFmt:  "Goal reached: %v · Experience %v",
 		Age1:      "Fill the experience bar to upgrade the camp",
 		Age2:      "Fill the experience bar to found the town",
 		Age3Tasks: []string{"Build the clay pit", "Research the land tech"},
@@ -306,14 +306,12 @@ func init() {
 	zhCN.Petition.LeftFmt = "%v 天"
 	zhCN.Petition.RaisedFmt = "%v 想要：%v"
 	zhCN.Petition.WantFmt = "%v 想要：%v · 还剩 %v"
-	zhCN.Petition.WishFmt = "想改种玉米"
 	en.Petition.BubbleAria = "A wish"
 	en.Petition.DoneFmt = "%v's wish came true"
 	en.Petition.FallFmt = "%v's wish went unfulfilled"
 	en.Petition.LeftFmt = "%v days"
 	en.Petition.RaisedFmt = "%v wants: %v"
 	en.Petition.WantFmt = "%v wants: %v · %v left"
-	en.Petition.WishFmt = "a corn field"
 	// —— photo ——
 	zhCN.Photo = PhotoStrings{
 		Capture:   "拍照",
@@ -398,11 +396,11 @@ func init() {
 	// —— trade 散键 ——
 	zhCN.Trade.LockedNoCaravan = "等商队来"
 	zhCN.Trade.LockedNoMarket = "先建一座市场"
-	zhCN.Trade.OrderToastFmt = "订单成交：%v · 经验 "
+	zhCN.Trade.OrderToastFmt = "订单成交：%v · 经验 %v"
 	zhCN.Trade.TechDev = "科技开发中"
 	en.Trade.LockedNoCaravan = "Wait for the caravan"
 	en.Trade.LockedNoMarket = "Build a market first"
-	en.Trade.OrderToastFmt = "Order filled: %v · Experience "
+	en.Trade.OrderToastFmt = "Order filled: %v · Experience %v"
 	en.Trade.TechDev = "In development"
 	// —— weather 散键 ——
 	zhCN.Weather.Paused = "暂停"

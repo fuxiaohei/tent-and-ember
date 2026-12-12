@@ -23,8 +23,8 @@ import (
 // 只重绘自己的文本——否则每秒整树重建，悬停态与毛玻璃闪边。三个下拉的开合信号
 // 由 Hud 持有、挂长命 scope，重建不丢开合（nsgo 资源生命周期坑同款）。
 //
-// 有意偏差：TS 的 @media 窄窗把右列下移（1040/900 断点）不移植——
-// 桌面窗口基本都比断点宽，断点重排归 5.7 打磨再议。
+// 有意偏差：TS 的 @media 1040/900 把右列下移（.home_topright 72/164px）随
+// GoalBar 归 5.8；.home_bottom 的 900 档（坞行抬高）已落 5.7-2。
 
 const (
 	// columnX/columnY 是两列贴角（.home_topleft top/left 16；.home_topright top/right 16）。

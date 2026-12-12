@@ -10,8 +10,9 @@ package home
 // （选中格读数，真变了才 Set）+ 语言 + 作物下拉开合——不挂 HUD 慢树，资源每帧
 // 微变不牵卡片重建。名字可点选人 / 建筑名可点选格，操作只发回调，命令进 driver。
 //
-// 有意偏差：①仓储折叠的箭头过渡（0.15s ease）是 CSS transition，归 5.7
-// 与锤子抡动同批；②「采集中」呼吸动画是 CSS keyframes，同批。
+// 动画口径（5.7-2）：仓储折叠箭头 = Style.Transition（transform .15s）；
+// 「采集中」呼吸 = core.Motion 关键帧（Motion 建在 TileCard 函数体长命作用域）；
+// hover 过渡去动画（账本 25）。
 //
 // 接线口径：data 由壳（root.go）逐帧从世界快照派生——residents/workers 按住户/
 // 工作地过滤村民名册，guests 是 phase=waiting 的门外客人，focus 是选中人名片。

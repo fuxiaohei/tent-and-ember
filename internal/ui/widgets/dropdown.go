@@ -413,14 +413,6 @@ func mustTransform(css string) []core.TransformStep {
 	return out
 }
 
-func mustBoxShadows(css string) []core.BoxShadow {
-	out, err := core.ParseBoxShadows(css)
-	if err != nil {
-		panic("widgets: box-shadow 解析失败：" + css + "：" + err.Error())
-	}
-	return out
-}
-
 func optionChildren(opt Option) core.Node {
 	kids := []core.Node{}
 	if opt.Icon != "" {

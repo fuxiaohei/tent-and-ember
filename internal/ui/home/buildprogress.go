@@ -6,8 +6,8 @@ package home
 // sites[].progress 与锚点，直接调 BuildProgress 画。
 //
 // 外圈一道圆环（浅灰底 + 苔绿弧），中间一把锤子；进度来自世界读模型
-// （view().sites[].progress），这里只负责画。锤子抡动动画归 5.7（CSS
-// keyframes 无对应预设，见 builddock.go 头注释）。
+// （view().sites[].progress），这里只负责画。锤子抡动 = core.Motion 关键帧
+//（5.7-2，Motion 建在 Hud 长命作用域防相位跳变）。
 //
 // 挂点是头顶标记层（siteMarkers，5.8）的活：本组件收 x/y 与 progress，
 // 画一张 44×44 的圆气泡（TS .home_progress absolute 定位 + translate 抬头）。

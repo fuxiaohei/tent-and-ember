@@ -505,7 +505,6 @@ type PetitionStrings struct {
 	LeftFmt    string            // petition.left
 	RaisedFmt  string            // petition.raised
 	WantFmt    string            // petition.want
-	WishFmt    string            // petition.wish
 }
 
 // HarvestStrings 是采集提示（TS strings.harvest 的 5.4-2 子集）。
