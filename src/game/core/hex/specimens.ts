@@ -83,6 +83,9 @@ export type PartId =
   | 'tent-living'
   | 'tent-home'
   | 'tent-mini'
+  | 'tent-tall'
+  | 'tent-round'
+  | 'tent-painted'
   | 'tent-work1'
   | 'tent-work2'
   | 'tent-work3'
@@ -92,6 +95,10 @@ export type PartId =
   | 'flagpole'
   | 'flagpole-site'
   | 'totem'
+  | 'totem-mask'
+  | 'totem-bird'
+  | 'totem-ribbons'
+  | 'totem-ring'
   | 'totem-rough'
   | 'campfire'
   | 'campfire-unlit'
@@ -101,12 +108,19 @@ export type PartId =
   | 'signpost'
   | 'signpost-rough'
   | 'fence'
+  | 'fence-2'
   | 'fence-site'
-  | 'sawmill'
-  | 'sawmill-rough'
+  | 'fence-site-2'
+  | 'sawhorse'
+  | 'sawhorse-2'
+  | 'sawhorse-rough'
+  | 'sawhorse-rough-2'
   | 'log-stack'
+  | 'log-stack-2'
   | 'plank-stack'
+  | 'plank-stack-2'
   | 'stump'
+  | 'stump-2'
   | 'barrel'
   | 'barrel-lying'
   | 'fish'
@@ -347,6 +361,9 @@ const PART_SHEET = {
   'tent-living': { family: 'tents' },
   'tent-home': { family: 'tents' },
   'tent-mini': { family: 'tents' },
+  'tent-tall': { family: 'tents' },
+  'tent-round': { family: 'tents' },
+  'tent-painted': { family: 'tents' },
   'tent-work1': { family: 'tents' },
   'tent-work2': { family: 'tents' },
   'tent-work3': { family: 'tents' },
@@ -356,6 +373,10 @@ const PART_SHEET = {
   flagpole: { family: 'marks' },
   'flagpole-site': { family: 'marks' },
   totem: { family: 'marks' },
+  'totem-mask': { family: 'marks' },
+  'totem-bird': { family: 'marks' },
+  'totem-ribbons': { family: 'marks' },
+  'totem-ring': { family: 'marks' },
   'totem-rough': { family: 'marks' },
   campfire: { family: 'fire' },
   'campfire-unlit': { family: 'fire' },
@@ -365,12 +386,19 @@ const PART_SHEET = {
   signpost: { family: 'camp' },
   'signpost-rough': { family: 'camp' },
   fence: { family: 'wood' },
+  'fence-2': { family: 'wood' },
   'fence-site': { family: 'wood' },
-  sawmill: { family: 'wood' },
-  'sawmill-rough': { family: 'wood' },
+  'fence-site-2': { family: 'wood' },
+  sawhorse: { family: 'wood' },
+  'sawhorse-2': { family: 'wood' },
+  'sawhorse-rough': { family: 'wood' },
+  'sawhorse-rough-2': { family: 'wood' },
   'log-stack': { family: 'wood' },
+  'log-stack-2': { family: 'wood' },
   'plank-stack': { family: 'wood' },
+  'plank-stack-2': { family: 'wood' },
   stump: { family: 'wood' },
+  'stump-2': { family: 'wood' },
   barrel: { family: 'goods' },
   'barrel-lying': { family: 'goods' },
   fish: { family: 'goods' },

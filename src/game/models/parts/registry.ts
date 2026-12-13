@@ -8,6 +8,7 @@
  * 「工地态」本身就是独立的构件（如 `tent-site`）。
  */
 import type { FinishedBuilding } from '@src/game/models/types'
+import { Color } from 'three/webgpu'
 import { BASE_Y, GLOW_Y } from '@src/game/models/kit/palette'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushBarrel } from '@src/game/models/kit/primitives'
@@ -29,6 +30,14 @@ import {
   pushStump,
 } from '@src/game/models/parts/lumberWood'
 import {
+  pushLogPile,
+  pushPicketFence,
+  pushSawbuck,
+  pushSawbuckRough,
+  pushStumpSprout,
+  pushTimberCrib,
+} from '@src/game/models/parts/woodwork'
+import {
   pushTent,
   pushTentCanvas,
   pushTentFrame,
@@ -38,7 +47,7 @@ import {
   type TentShape,
   type TentVariant,
 } from '@src/game/models/parts/tentModel'
-import type { TentFabric } from '@src/game/models/parts/tentPalette'
+import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 import { pushTotem, pushTotemRough } from '@src/game/models/parts/totemModel'
 import type { PartId } from '@src/game/core/hex/specimens'
 import {
@@ -214,13 +223,52 @@ function flagpolePiece(): FinishedBuilding {
 }
 
 /**
+ * 展出三档的形状与配色：不挂哪座建筑，只在素材页的构件里展出。
+ * 高帐瘦高（靛蓝灰）、圆帐矮胖（苔绿）、彩纹帐中庸（暖白 + 赭红腰带）。
+ */
+const TALL_TENT: TentShape = { x: 0, z: 0, radius: 0.27, height: 1, sides: 12, poles: 6 }
+const ROUND_TENT: TentShape = { x: 0, z: 0, radius: 0.42, height: 0.58, sides: 14, poles: 7 }
+const PAINTED_TENT: TentShape = { x: 0, z: 0, radius: 0.35, height: 0.82, sides: 12, poles: 6 }
+
+const TALL_FABRIC: TentFabric = tentFabricOf({
+  canvas: new Color('#c3ccd4'),
+  canvasShade: new Color('#a9b4bf'),
+  canvasDeep: new Color('#8b98a5'),
+  trim: new Color('#e9edf0'),
+  band: new Color('#62798f'),
+  rope: new Color('#8a7350'),
+  accent: [new Color('#9db0c0'), new Color('#e9edf0')],
+})
+const ROUND_FABRIC: TentFabric = tentFabricOf({
+  canvas: new Color('#bac4a4'),
+  canvasShade: new Color('#a3ae8b'),
+  canvasDeep: new Color('#87926e'),
+  trim: new Color('#dde1cd'),
+  band: new Color('#8a7350'),
+  rope: new Color('#8a7350'),
+  accent: [new Color('#c9cfae'), new Color('#dde1cd')],
+})
+const PAINTED_FABRIC: TentFabric = tentFabricOf({
+  canvas: new Color('#efdcc2'),
+  canvasShade: new Color('#dcc3a0'),
+  canvasDeep: new Color('#bfa27c'),
+  trim: new Color('#f7eeda'),
+  band: new Color('#c0553f'),
+  rope: new Color('#8a7350'),
+  accent: [new Color('#d98f5e'), new Color('#e8c9a0')],
+})
+
+/**
  * 构件表：每一件一格草地，位置都在格心。
- * 帐篷八档各取代表建筑的形状与配色；工地态是独立的件。
+ * 帐篷各取代表的形状与配色；工地态是独立的件。
  */
 export const PARTS: Record<PartId, () => FinishedBuilding> = {
   'tent-living': tentPiece('tent-living', { ...CAMP_TENT_SHAPE, x: 0, z: 0 }, 'living', CAMP_TENT),
   'tent-home': tentPiece('tent-home', { ...RESIDENCE_TENT_SHAPE, x: 0, z: 0 }, 'home', RESIDENCE_TENT),
   'tent-mini': tentPiece('tent-mini', { ...SMALL_TENT, x: 0, z: 0, yaw: 0 }, 'mini', RESIDENCE_TENT),
+  'tent-tall': tentPiece('tent-tall', TALL_TENT, 'tall', TALL_FABRIC),
+  'tent-round': tentPiece('tent-round', ROUND_TENT, 'round', ROUND_FABRIC),
+  'tent-painted': tentPiece('tent-painted', PAINTED_TENT, 'painted', PAINTED_FABRIC),
   'tent-work1': tentPiece('tent-work1', { ...LUMBER_TENT_SHAPE, x: 0, z: 0 }, 'work1', LUMBER_TENT),
   'tent-work2': tentPiece('tent-work2', { ...WAREHOUSE_TENT_SHAPE, x: 0, z: 0 }, 'work2', WAREHOUSE_TENT),
   'tent-work3': tentPiece('tent-work3', { ...QUARRY_TENT_SHAPE, x: 0, z: 0 }, 'work3', QUARRY_TENT),
@@ -236,6 +284,26 @@ export const PARTS: Record<PartId, () => FinishedBuilding> = {
   totem: piece(
     'totem',
     (positions, colors) => pushTotem(positions, colors, { ...CAMP_TOTEM, x: 0, z: 0 }),
+    [{ x: 0, z: 0, radius: 0.34 }],
+  ),
+  'totem-mask': piece(
+    'totem-mask',
+    (positions, colors) => pushTotem(positions, colors, { ...CAMP_TOTEM, x: 0, z: 0 }, 'mask'),
+    [{ x: 0, z: 0, radius: 0.34 }],
+  ),
+  'totem-bird': piece(
+    'totem-bird',
+    (positions, colors) => pushTotem(positions, colors, { ...CAMP_TOTEM, x: 0, z: 0 }, 'bird'),
+    [{ x: 0, z: 0, radius: 0.34 }],
+  ),
+  'totem-ribbons': piece(
+    'totem-ribbons',
+    (positions, colors) => pushTotem(positions, colors, { ...CAMP_TOTEM, x: 0, z: 0 }, 'ribbons'),
+    [{ x: 0, z: 0, radius: 0.34 }],
+  ),
+  'totem-ring': piece(
+    'totem-ring',
+    (positions, colors) => pushTotem(positions, colors, { ...CAMP_TOTEM, x: 0, z: 0 }, 'ring'),
     [{ x: 0, z: 0, radius: 0.34 }],
   ),
   'totem-rough': piece(
@@ -278,18 +346,36 @@ export const PARTS: Record<PartId, () => FinishedBuilding> = {
     { x: -0.55, z: -0.24, radius: 0.42 },
     { x: 0.55, z: 0.24, radius: 0.42 },
   ]),
+  'fence-2': piece('fence-2', (positions, colors) => pushPicketFence(positions, colors, FENCE), [
+    { x: -0.55, z: -0.24, radius: 0.42 },
+    { x: 0.55, z: 0.24, radius: 0.42 },
+  ]),
   'fence-site': piece('fence-site', (positions, colors) => pushFenceSite(positions, colors, FENCE, 5), [
     { x: -0.55, z: -0.24, radius: 0.42 },
     { x: 0.55, z: 0.24, radius: 0.42 },
   ]),
-  sawmill: piece(
-    'sawmill',
+  'fence-site-2': piece('fence-site-2', (positions, colors) => pushPicketFence(positions, colors, FENCE, 5), [
+    { x: -0.55, z: -0.24, radius: 0.42 },
+    { x: 0.55, z: 0.24, radius: 0.42 },
+  ]),
+  sawhorse: piece(
+    'sawhorse',
     (positions, colors) => pushSawmill(positions, colors, { ...SAWMILL, x: 0, z: 0 }),
     [{ x: 0, z: 0, radius: 0.36 }],
   ),
-  'sawmill-rough': piece(
-    'sawmill-rough',
+  'sawhorse-2': piece(
+    'sawhorse-2',
+    (positions, colors) => pushSawbuck(positions, colors, { x: 0, z: 0, yaw: 0.35 }),
+    [{ x: 0, z: 0, radius: 0.36 }],
+  ),
+  'sawhorse-rough': piece(
+    'sawhorse-rough',
     (positions, colors) => pushSawmillRough(positions, colors, { ...SAWMILL, x: 0, z: 0 }),
+    [{ x: 0, z: 0, radius: 0.36 }],
+  ),
+  'sawhorse-rough-2': piece(
+    'sawhorse-rough-2',
+    (positions, colors) => pushSawbuckRough(positions, colors, { x: 0, z: 0, yaw: 0.35 }),
     [{ x: 0, z: 0, radius: 0.36 }],
   ),
   'log-stack': piece(
@@ -297,10 +383,20 @@ export const PARTS: Record<PartId, () => FinishedBuilding> = {
     (positions, colors) => pushLogStack(positions, colors, { ...LOG_STACK, x: 0, z: 0 }),
     [{ x: 0, z: 0, radius: 0.3 }],
   ),
+  'log-stack-2': piece(
+    'log-stack-2',
+    (positions, colors) => pushLogPile(positions, colors, { x: 0, z: 0, yaw: 0.4 }),
+    [{ x: 0, z: 0, radius: 0.32 }],
+  ),
   'plank-stack': piece(
     'plank-stack',
     (positions, colors) => pushPlankStack(positions, colors, { ...PLANK_STACK, x: 0, z: 0 }),
     [{ x: 0, z: 0, radius: 0.24 }],
+  ),
+  'plank-stack-2': piece(
+    'plank-stack-2',
+    (positions, colors) => pushTimberCrib(positions, colors, { x: 0, z: 0, yaw: 0.3 }),
+    [{ x: 0, z: 0, radius: 0.28 }],
   ),
   stump: piece(
     'stump',
@@ -309,6 +405,12 @@ export const PARTS: Record<PartId, () => FinishedBuilding> = {
       pushStump(positions, colors, 0, 0, spot.radius, spot.height)
     },
     [{ x: 0, z: 0, radius: 0.16 }],
+  ),
+  'stump-2': piece(
+    'stump-2',
+    (positions, colors) =>
+      pushStumpSprout(positions, colors, { x: 0, z: 0, radius: 0.105, height: 0.075 }),
+    [{ x: 0, z: 0, radius: 0.24 }],
   ),
   barrel: piece(
     'barrel',

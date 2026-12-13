@@ -1,5 +1,5 @@
 /**
- * 帐篷的配方与剖面：帆布配色、形状与档位、八档做工表，以及锥面取点与吃风区间。
+ * 帐篷的配方与剖面：帆布配色、形状与档位、十一档做工表，以及锥面取点与吃风区间。
  */
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
@@ -27,19 +27,32 @@ export function tentDoorAngle(shape: TentShape): number {
   return Math.PI / 2 + (shape.yaw ?? 0)
 }
 
-/** 帐篷的档位：住人三档（精致 / 家常 / 小帐），干活五档 */
-export type TentVariant = 'living' | 'home' | 'mini' | 'work1' | 'work2' | 'work3' | 'work4' | 'work5'
+/**
+ * 帐篷的档位：住人三档（精致 / 家常 / 小帐）、展出三档（高帐 / 圆帐 / 彩纹帐）、干活五档
+ */
+export type TentVariant =
+  | 'living'
+  | 'home'
+  | 'mini'
+  | 'tall'
+  | 'round'
+  | 'painted'
+  | 'work1'
+  | 'work2'
+  | 'work3'
+  | 'work4'
+  | 'work5'
 
 /**
- * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 八档各一行数据，画法共用一份。
+ * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 十一档各一行数据，画法共用一份。
  * 加一档新帐篷只往 `TENT_RECIPES` 里添一行，`pushTent` 不用改。
  */
 interface TentRecipe {
   /** 剖面：从裙边到烟口的每一圈（t 与取调色板上的哪一档） */
   readonly rings: readonly { readonly t: number; readonly ink: TentInk }[]
-  /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1（住人的两档才有，越讲究铺得越多） */
+  /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1（住人三档与高帐有，越讲究铺得越多） */
   readonly valance?: readonly { readonly t0: number; readonly t1: number }[]
-  /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活的五档） */
+  /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活五档与圆帐、彩纹帐） */
   readonly trim?: 'strokes' | 'teeth' | 'rope'
   /** 纹饰挂在哪几道高度上（麻绳箍可以捆两道） */
   readonly trimTops?: readonly number[]
@@ -79,11 +92,12 @@ const LIVING_RINGS: readonly { readonly t: number; readonly ink: TentInk }[] = [
 ]
 
 /**
- * 八档帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
+ * 十一档帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
  *
  * 腰带位置是「剖面」（`rings`），花边与纹饰挂在腰带边上，门洞宽窄写在 `doorHalf`。
- * 住人两档带浅色花边（`valance`，绣上去的齿），干活五档是顺着腰带剪的纹饰（`trim`）——
- * 一眼就能分出「这是住的」还是「这是干活的」。精致档再多一枚赤陶圆牌（`emblem`）。
+ * 带浅色花边（`valance`，绣上去的齿）的是住人三档与高帐，顺着腰带剪纹饰（`trim`）的
+ * 是干活五档与圆帐、彩纹帐 —— 一眼就能分出「这是住的」还是「干活 / 展出的」。
+ * 精致档多一枚赤陶圆牌（`emblem`）。
  */
 export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   /** 精致档：三道腰带 + 两道花边 + 两根齐门高的门框杆 + 门旁一枚赤陶圆牌 —— 基础营地那顶 */
@@ -132,6 +146,77 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     door: 'plain',
     doorHalf: 0.21,
     doorPost: { radius: 0.005, top: 0.4 },
+  },
+  /**
+   * 高帐（展出档）：两道细腰带都提到肩上、腰下垂一道长花边 —— 瘦高的锥面把布拉得紧，
+   * 窄门洞配两根齐门高的门框杆，像一顶讲究的行帐。
+   */
+  tall: {
+    rings: [
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.055, ink: 'canvasShade' },
+      { t: 0.07, ink: 'canvas' },
+      { t: 0.52, ink: 'canvas' },
+      { t: 0.55, ink: 'band' },
+      { t: 0.58, ink: 'canvas' },
+      { t: 0.8, ink: 'canvas' },
+      { t: 0.83, ink: 'band' },
+      { t: 0.86, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
+    ],
+    valance: [{ t0: 0.3, t1: 0.52 }],
+    door: 'frame',
+    doorHalf: 0.14,
+    doorPost: { radius: 0.0055, top: 0.44 },
+  },
+  /**
+   * 圆帐（展出档）：两道麻绳箍束住整块布、没有腰带；宽门洞 + 一面圆窗、一块补丁 ——
+   * 矮胖的一顶，像帐篷改的窝棚。
+   */
+  round: {
+    cloth: 'work',
+    rings: [
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.1, ink: 'canvas' },
+      { t: 0.45, ink: 'canvas' },
+      { t: 0.48, ink: 'canvasShade' },
+      { t: 0.51, ink: 'canvas' },
+      { t: 0.8, ink: 'canvas' },
+      { t: 0.845, ink: 'canvasDeep' },
+      { t: 0.875, ink: 'canvas' },
+      { t: 0.9, ink: 'canvasShade' },
+    ],
+    trim: 'rope',
+    trimTops: [0.22, 0.6],
+    door: 'plain',
+    doorHalf: 0.3,
+    doorPost: { radius: 0.005, top: 0.36 },
+    window: 'round',
+    patch: true,
+  },
+  /**
+   * 彩纹帐（展出档）：两道宽腰带（比别的档宽一倍）+ 腰下一圈短竖纹，
+   * 门上一根门轴杆、一面方窗、一块补丁 —— 配暖色就是一顶彩帐。
+   */
+  painted: {
+    rings: [
+      { t: 0, ink: 'canvasShade' },
+      { t: 0.075, ink: 'canvas' },
+      { t: 0.3, ink: 'canvas' },
+      { t: 0.355, ink: 'band' },
+      { t: 0.415, ink: 'canvas' },
+      { t: 0.6, ink: 'canvas' },
+      { t: 0.655, ink: 'band' },
+      { t: 0.715, ink: 'canvas' },
+      { t: 0.88, ink: 'canvasShade' },
+    ],
+    trim: 'strokes',
+    trimTops: [0.355],
+    window: 'square',
+    door: 'hinge',
+    doorHalf: 0.22,
+    doorPost: { radius: 0.005, top: 0.38 },
+    patch: true,
   },
   /** work1：一道宽腰带、腰下一圈短竖纹、光门洞、拼布只用本色 —— 最素的那顶 */
   work1: {

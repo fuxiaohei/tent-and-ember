@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROCKS_PER_TILE, TREES_PER_TILE } from '@src/game/core/balance'
-import { buildGroundSpecimens, type GroundSpecimen } from '@src/game/core/hex/specimens'
+import { buildAssetGroups, buildGroundSpecimens, type GroundSpecimen } from '@src/game/core/hex/specimens'
 
 const byId = (specimens: readonly GroundSpecimen[], id: GroundSpecimen['id']): GroundSpecimen =>
   specimens.find((specimen) => specimen.id === id)!
@@ -60,5 +60,15 @@ describe('地面素材样张', () => {
 
     // 同一份样张每次生成完全一致
     expect(buildGroundSpecimens()).toEqual(buildGroundSpecimens())
+  })
+})
+
+describe('素材样张表', () => {
+  it('样张 id 全局唯一：地址栏按 id 认样张，撞了就分不清是谁', () => {
+    const ids = buildAssetGroups().flatMap((group) =>
+      group.specimens.map((specimen) => specimen.id),
+    )
+    expect(new Set(ids).size, [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].join())
+      .toBe(ids.length)
   })
 })
