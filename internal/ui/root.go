@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"strings"
 	"time"
 
 	"tiny-town-go/assets/fonts"
@@ -427,6 +428,42 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						}
 					case game.ExperienceChangedEvent:
 						log.Printf("tiny-town/ui: 经验 %+.0f（%s）", e.Delta, e.Reason)
+						// TS gameEvents：toast 三分支（milestone→目标达成 / order→订单成交 /
+						// 其余→经验八种；milestone 无 goal / order 无单在 driver 层就不发）
+						t := i18n.T()
+						text := ""
+						switch {
+						case e.Reason == "milestone" && e.Goal != "":
+							text = fmt.Sprintf(t.Goals.ToastFmt, t.Goals.Name[e.Goal], i18n.SignedDelta(int(e.Delta)))
+						case e.Reason == "order" && len(e.Order) > 0:
+							parts := make([]string, 0, len(e.Order))
+							for _, kind := range e.Order {
+								parts = append(parts, t.Resources.Name[kind])
+							}
+							text = fmt.Sprintf(t.Trade.OrderToastFmt, strings.Join(parts, " + "), i18n.SignedDelta(int(e.Delta)))
+						default:
+							text = experienceToast(t, e.Reason, e.Delta)
+						}
+						if text != "" {
+							hudHandle.Toast(text)
+						}
+					case game.ChronicleEntryEvent:
+						log.Printf("tiny-town/ui: 大事记 +%s（%s）", e.Entry.Name, e.Entry.Type)
+						t := i18n.T()
+						if e.Entry.Type == "departure" {
+							hudHandle.Toast(fmt.Sprintf(t.Mood.DepartToastFmt, e.Entry.Name))
+						} else {
+							hudHandle.Toast(fmt.Sprintf(t.Guests.JoinedFmt, e.Entry.Name))
+						}
+					case game.GuestsArrivedEvent:
+						log.Printf("tiny-town/ui: 门外来了 %d 人", e.Count)
+						hudHandle.Toast(fmt.Sprintf(i18n.T().Guests.ArrivedFmt, e.Count))
+					case game.GuestsExpiredEvent:
+						log.Printf("tiny-town/ui: 门外新人超时离开")
+						hudHandle.Toast(i18n.T().Guests.Gone)
+					case game.TownFoundedEvent:
+						log.Printf("tiny-town/ui: 建镇成功 at=%.0f（总结弹框归 5.9 ReportPanel）", e.At)
+						hudHandle.Toast(i18n.T().Goals.Founded)
 					case game.StatsChangedEvent:
 						// 每秒一次，量大不记（调试栏直接读）
 						curStats = &e.Stats // 快读数（调试统计）
@@ -852,4 +889,30 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			},
 		}
 	}
+}
+
+// experienceToast 是经验变动的 toast 文案（TS strings.experience.toast[reason]）：
+// camp / daily / starve / upkeep / market / tech / festival / petition 八种；
+// milestone / order 在调用处另有分支，未知 reason 不弹。
+func experienceToast(t i18n.Strings, reason string, delta float64) string {
+	d := i18n.SignedDelta(int(delta))
+	switch reason {
+	case "camp":
+		return fmt.Sprintf(t.Experience.ToastCampFmt, d)
+	case "daily":
+		return fmt.Sprintf(t.Experience.ToastDailyFmt, d)
+	case "starve":
+		return fmt.Sprintf(t.Experience.ToastStarveFmt, d)
+	case "upkeep":
+		return fmt.Sprintf(t.Experience.ToastUpkeepFmt, d)
+	case "market":
+		return fmt.Sprintf(t.Experience.ToastMarketFmt, d)
+	case "tech":
+		return fmt.Sprintf(t.Experience.ToastTechFmt, d)
+	case "festival":
+		return fmt.Sprintf(t.Experience.ToastFestivalFmt, d)
+	case "petition":
+		return fmt.Sprintf(t.Experience.ToastPetitionFmt, d)
+	}
+	return ""
 }

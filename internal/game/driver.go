@@ -106,12 +106,38 @@ type BuildBlockedEvent struct {
 func (BuildBlockedEvent) gameEvent() {}
 
 // ExperienceChangedEvent 是经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast。
+// Milestone 带 Goal、order 带 Order（TS 三种形态；milestone 没带 goal / order
+// 没带 order 时不发，与 TS 同款）。
 type ExperienceChangedEvent struct {
 	Reason string
 	Delta  float64
+	Goal   string
+	Order  []string
 }
 
 func (ExperienceChangedEvent) gameEvent() {}
+
+// TownFoundedEvent 是建镇成功（升级那一拍）：壳弹总结弹框（5.9 ReportPanel，
+// 未接线前 toast）。读档不补弹。
+type TownFoundedEvent struct{ At float64 }
+
+func (TownFoundedEvent) gameEvent() {}
+
+// ChronicleEntryEvent 是大事记新增一条（Entry.Type = departure / arrival）。
+// 逐条发一条；读档 / 首帧对齐那拍不补报。
+type ChronicleEntryEvent struct{ Entry sim.ChronicleEvent }
+
+func (ChronicleEntryEvent) gameEvent() {}
+
+// GuestsArrivedEvent 是门外新人走到中心（Count = 几个人）。
+type GuestsArrivedEvent struct{ Count int }
+
+func (GuestsArrivedEvent) gameEvent() {}
+
+// GuestsExpiredEvent 是门外新人没等到答复就走了（答复后消失不报）。
+type GuestsExpiredEvent struct{}
+
+func (GuestsExpiredEvent) gameEvent() {}
 
 // GameDriverOptions 是驱动层的开局配置与回调（TS GameDriverOptions）。
 type GameDriverOptions struct {
@@ -153,6 +179,17 @@ type GameDriver struct {
 	lastDayIndex int
 	// lastNoticeId 是上一次发过的经验变动 id：队列里只发没见过的。
 	lastNoticeId int
+	// reportedEntries 是已经报过的大事记条数：新增的逐条发 ChronicleEntryEvent，
+	// 读档 / 首帧那拍不补报（TS createGameDriver 同款）。
+	reportedEntries int
+	// lastFoundedAt 是上一次报过的建镇时刻：升级那一拍弹总结，读档不补弹。
+	lastFoundedAt *float64
+	// guestsPhase / guestsVanish / vanishWalkOut 是门外客人的边沿记账：走到中心
+	// 报到场、没答复消失报超时；答复后消失不报（TS 同款）。vanishWalkOut 归
+	// 场景层（5.9 sceneGuests）：收下的人不走回、请回 / 超时的走回。
+	guestsPhase   string
+	guestsVanish  string // "" / "answer"（收下）/ "leave"（请回）
+	vanishWalkOut bool
 	// reportedFailure 是 tick 失败已记过日（TS console.error 只报一次）。
 	reportedFailure bool
 	// resumeSpeed 是暂停前记一份倍率，继续时回到这里。
@@ -185,7 +222,17 @@ func NewGameDriver(options GameDriverOptions) *GameDriver {
 	})
 	d.lastView = d.world.View()
 	d.lastDayIndex = int(math.Floor(d.lastView.Seconds / sim.DayGameSeconds))
-	// lastNoticeId = 0 / reportedFailure = false 走零值
+	// lastNoticeId = 0 / reportedFailure = false 走零值；首帧对齐的三件不补报
+	d.reportedEntries = len(d.lastView.Chronicle.Events)
+	if d.lastView.Founded != nil {
+		at := d.lastView.Founded.At
+		d.lastFoundedAt = &at
+	}
+	d.guestsPhase = "none"
+	if g := d.lastView.Guests; g != nil {
+		d.guestsPhase = g.Phase
+	}
+	d.vanishWalkOut = true
 	d.resumeSpeed = sim.DefaultSpeed
 	d.cameraMode = "pan"
 	d.weather = sim.DefaultWeather
@@ -224,14 +271,57 @@ func (d *GameDriver) Step(realSeconds float64) {
 		d.lastDayIndex = dayIndex
 		d.emit(DayStartedEvent{})
 	}
-	// 经验变动：队列里没见过的各发一条事件，toast 按它报消息
+	// 经验变动：队列里没见过的各发一条事件，toast 按它报消息（TS 三分支）
 	for _, notice := range next.Experience.Notices {
 		if notice.ID <= d.lastNoticeId {
 			continue
 		}
 		d.lastNoticeId = notice.ID
-		d.emit(ExperienceChangedEvent{Reason: notice.Reason, Delta: notice.Delta})
+		switch {
+		case notice.Reason == "milestone" && notice.Goal != "":
+			d.emit(ExperienceChangedEvent{Reason: "milestone", Delta: notice.Delta, Goal: notice.Goal})
+		case notice.Reason == "order" && len(notice.Order) > 0:
+			d.emit(ExperienceChangedEvent{Reason: "order", Delta: notice.Delta, Order: notice.Order})
+		case notice.Reason != "milestone" && notice.Reason != "order":
+			d.emit(ExperienceChangedEvent{Reason: string(notice.Reason), Delta: notice.Delta})
+		}
 	}
+	// 建镇：升级那一拍立即弹总结弹框，读档不补弹
+	foundedAt := (*float64)(nil)
+	if next.Founded != nil {
+		foundedAt = &next.Founded.At
+	}
+	if foundedAt != nil && (d.lastFoundedAt == nil || *foundedAt != *d.lastFoundedAt) {
+		d.emit(TownFoundedEvent{At: *foundedAt})
+	}
+	d.lastFoundedAt = foundedAt
+	// 大事记：新增的条目逐条发一条，读档 / 首帧对齐那拍不报
+	if n := len(next.Chronicle.Events); n > d.reportedEntries {
+		for _, entry := range next.Chronicle.Events[d.reportedEntries:] {
+			d.emit(ChronicleEntryEvent{Entry: entry})
+		}
+		d.reportedEntries = n
+	}
+	// 门外客人：走到中心报一次到场；没答复就消失报一次超时
+	guestsNow := "none"
+	if next.Guests != nil {
+		guestsNow = next.Guests.Phase
+	}
+	if guestsNow == "waiting" && d.guestsPhase != "waiting" && next.Guests != nil {
+		d.emit(GuestsArrivedEvent{Count: len(next.Guests.People)})
+	}
+	if guestsNow == "none" && d.guestsPhase != "none" {
+		if d.guestsVanish == "" {
+			d.emit(GuestsExpiredEvent{})
+		}
+		d.vanishWalkOut = d.guestsVanish != "answer"
+		d.guestsVanish = ""
+	}
+	// 答复没生效（还在路上点的）：回卷记账，免得后面消失时被当成超时
+	if guestsNow != "none" {
+		d.guestsVanish = ""
+	}
+	d.guestsPhase = guestsNow
 	// 派工 / 采集会改选中格：不重新点也要把卡片刷到 1/2、2/2 或新的木头数
 	if d.selected != nil {
 		tile := d.tileOf(d.selected)
@@ -391,6 +481,19 @@ func (d *GameDriver) LoadGame(save sim.GameSave) {
 	d.lastDayIndex = int(math.Floor(save.Seconds / sim.DayGameSeconds))
 	// 新世界的变动队列从头排号，已发过的要清掉
 	d.lastNoticeId = 0
+	// 大事记同理：档里已有的不补报；建镇 / 客人边沿同理
+	d.reportedEntries = len(d.lastView.Chronicle.Events)
+	d.lastFoundedAt = nil
+	if d.lastView.Founded != nil {
+		at := d.lastView.Founded.At
+		d.lastFoundedAt = &at
+	}
+	d.guestsPhase = "none"
+	if g := d.lastView.Guests; g != nil {
+		d.guestsPhase = g.Phase
+	}
+	d.guestsVanish = ""
+	d.vanishWalkOut = true
 }
 
 // —— 命令：只填宿主输入 / 改驱动状态，结果等下一帧 View() 回来 ——
@@ -610,8 +713,13 @@ func (d *GameDriver) applyVillager(id *int, keepTile bool) {
 }
 
 // SettleGuests 答复门外的客人："accept" 都收下 / "reject" 都请回（TS settleGuests）。
-// 合法性在世界里再判一遍，不满足当没点。
+// 合法性在世界里再判一遍，不满足当没点。记 guestsVanish：之后消失时不报超时
+// （收下的不走回、请回的走回，5.9 sceneGuests 用）。
 func (d *GameDriver) SettleGuests(decision string) {
+	d.guestsVanish = "leave"
+	if decision == "accept" {
+		d.guestsVanish = "answer"
+	}
 	d.world.Input.Guests = &decision
 }
 
