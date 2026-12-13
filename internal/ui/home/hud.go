@@ -3,6 +3,7 @@ package home
 import (
 	"log"
 	"math"
+	"os"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -462,6 +463,11 @@ func (h *Hud) dockPopups(ba BuildDockActions, ta TradeDockActions, wa TownDockAc
 	})
 }
 
+// uiTraceOn 是 UI 高频重建日志开关（TINY_TOWN_UI_TRACE=1）：
+// 整树重建时子 Dynamic 一律重估，这些"重挂/铺开"日志会与重建次数同阶
+// 刷屏（实测 700 次重建 → 近 400 条）。默认静默，诊断时开。
+var uiTraceOn = os.Getenv("TINY_TOWN_UI_TRACE") != ""
+
 // anyOpen 是不是有下拉 / 坞开着。
 func (h *Hud) anyOpen() bool {
 	return h.langOpen.Get() || h.seasonOpen.Get() || h.weatherOpen.Get() || h.openDock.Get() != ""
@@ -555,7 +561,9 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		if !h.anyOpen() {
 			return core.View{}
 		}
-		log.Printf("tiny-town/ui: 下拉外点捕获层铺开（点任意处收起）")
+		if uiTraceOn {
+			log.Printf("tiny-town/ui: 下拉外点捕获层铺开（点任意处收起）")
+		}
 		return core.View{
 			TestID: "hud-dismiss",
 			Style: core.Style{

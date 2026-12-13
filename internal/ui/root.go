@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
 	"time"
 
@@ -262,6 +263,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			lastAmbKey := ""
 			lastFestivalOn := false
 			var lastStats *game.SceneStats
+			hudDiff := &hudDiffMeter{} // 慢表差异探针（每秒汇总一条）
 			commit := func() {
 				if curClock != lastClock {
 					lastClock = curClock
@@ -286,6 +288,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					if bad := cur.NaNFields(); len(bad) > 0 {
 						log.Printf("tiny-town/ui: 慢表出现 NaN/Inf 字段 %v——去抖会永久失效（每帧重建），先修源头比率计算", bad)
 					}
+					hudDiff.add(hudDiffPaths(lastHud, cur))
 					fps := 0.0
 					if curStats != nil {
 						fps = curStats.FPS
@@ -1213,4 +1216,73 @@ func experienceToast(t i18n.Strings, reason string, delta float64) string {
 		return fmt.Sprintf(t.Experience.ToastPetitionFmt, d)
 	}
 	return ""
+}
+
+// hudDiffPaths 返回两份慢表在「叶子」上的差异路径（HUD 重建诊断用）。
+// 结构体/指针递归展开，切片与映射只报整体（元素路径没有诊断价值）。
+func hudDiffPaths(a, b home.HudData) []string {
+	var out []string
+	var walk func(path string, va, vb reflect.Value)
+	walk = func(path string, va, vb reflect.Value) {
+		if va.Kind() == reflect.Pointer {
+			if va.IsNil() != vb.IsNil() {
+				out = append(out, path)
+				return
+			}
+			if va.IsNil() {
+				return
+			}
+			walk(path, va.Elem(), vb.Elem())
+			return
+		}
+		if va.Kind() == reflect.Struct && va.NumField() > 0 {
+			for i := 0; i < va.NumField(); i++ {
+				p := va.Type().Field(i).Name
+				if path != "" {
+					p = path + "." + p
+				}
+				walk(p, va.Field(i), vb.Field(i))
+			}
+			return
+		}
+		if !reflect.DeepEqual(va.Interface(), vb.Interface()) {
+			out = append(out, path)
+		}
+	}
+	walk("", reflect.ValueOf(a), reflect.ValueOf(b))
+	return out
+}
+
+// hudDiffMeter 汇总慢表差异：每秒打一条「哪些字段变了多少次」——
+// 慢表一有字段每帧变，HUD 就整树重建（fps 掉、文本重复 shaping），
+// 这条日志是找那个字段的唯一手段（逐次打印会刷屏，信息量更低）。
+type hudDiffMeter struct {
+	counts   map[string]int
+	rebuilds int
+	last     time.Time
+}
+
+func (m *hudDiffMeter) add(paths []string) {
+	if m.counts == nil {
+		m.counts = map[string]int{}
+		m.last = time.Now()
+	}
+	for _, p := range paths {
+		m.counts[p]++
+	}
+	m.rebuilds++
+	now := time.Now()
+	if now.Sub(m.last) < time.Second {
+		return
+	}
+	parts := make([]string, 0, len(m.counts))
+	for p, n := range m.counts {
+		parts = append(parts, fmt.Sprintf("%s×%d", p, n))
+	}
+	sort.Strings(parts)
+	log.Printf("tiny-town/ui: HUD 慢表差异（%.1fs 内重建 %d 次）：%s",
+		now.Sub(m.last).Seconds(), m.rebuilds, strings.Join(parts, " "))
+	m.counts = map[string]int{}
+	m.rebuilds = 0
+	m.last = now
 }

@@ -91,7 +91,11 @@ func (h *Hud) bubbleNode() core.Node {
 		if b == nil {
 			return core.View{}
 		}
-		log.Printf("tiny-town/ui: 气泡节点挂树 kind=%s at=(%.0f,%.0f)", b.Kind, b.X, b.Y)
+		if uiTraceOn {
+			// 注意：这条在 Dynamic 内部，父级（整棵 HUD）重建时也会重估——
+			// 打印次数 ≈ 气泡存活期间的重建次数，不是气泡数量。
+			log.Printf("tiny-town/ui: 气泡节点挂树 kind=%s at=(%.0f,%.0f)", b.Kind, b.X, b.Y)
+		}
 		return core.View{
 			TestID: "hud-bubble-" + b.Kind,
 			Role:   core.RoleStatus, // TS TileBubbleView role="status"
