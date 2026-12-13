@@ -780,6 +780,9 @@ export const SMOKEHOUSE_FETCH_AMOUNT = 10
 /** 一车装多少点：场子存够这么多就派车送去仓储（采集建筑共用） */
 export const CART_LOAD = 10
 
+/** 送仓的最远距离（路网格数）：超过就不送了，货留在场里按满处理；48 ≈ 单图直径 40 + 余量 */
+export const CART_DELIVERY_MAX_EDGES = 48
+
 /** 种植园一车装多少点：玉米 6 点/工作小时，一车 20 点约 3.3 个工作小时 */
 export const PLANTATION_CART_LOAD = 20
 

@@ -5,6 +5,7 @@
  * 所以暂停、倍率、切后台回来都不会和画面对不上。全是纯函数。
  */
 import {
+  CART_DELIVERY_MAX_EDGES,
   CART_DEPART_JITTER,
   CART_LOAD,
   VILLAGER_CART_WALK_MULTIPLIER,
@@ -45,8 +46,9 @@ export interface StoreOption {
 }
 
 /**
- * 挑这一车去哪座仓储：只要还装得下一车，取路网格数最少的那座；
- * 一样近保传入顺序（营地在前、仓库按建造先后）。都装不下返回 `null`。
+ * 挑这一车去哪座仓储：只要还装得下一车，取路网格数最少的那座；一样近保传入顺序
+ * （营地在前、仓库按建造先后）。超过 `CART_DELIVERY_MAX_EDGES` 格的不接（太远不送，
+ * 货留在场里按满处理）；都装不下或都太远交回 `null`。
  */
 export function pickStoreForCart(
   options: readonly StoreOption[],
@@ -58,6 +60,7 @@ export function pickStoreForCart(
   for (const option of options) {
     if (option.capacity - option.total < load) continue
     const edges = edgesTo(option.coord)
+    if (edges > CART_DELIVERY_MAX_EDGES) continue
     if (edges < best) {
       picked = option
       best = edges
@@ -68,7 +71,7 @@ export function pickStoreForCart(
 
 /**
  * 补料来源：该原料余额超过一车（`load`）的仓储里取最近的，并列按 row、再按 col。
- * 所有仓储都拿不出一车就交回 `null`。
+ * 超过 `CART_DELIVERY_MAX_EDGES` 格的不取（与送仓同一把尺）；都拿不出一车就交回 `null`。
  */
 export function pickStockSource(
   coord: TileCoord,
@@ -79,6 +82,7 @@ export function pickStockSource(
   let best: StockStore | null = null
   for (const store of stores) {
     if (store.stock[kind] <= load) continue
+    if (hexDistance(coord, store.coord) > CART_DELIVERY_MAX_EDGES) continue
     if (best === null) {
       best = store
       continue

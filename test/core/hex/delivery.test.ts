@@ -1,4 +1,4 @@
-import { CART_DEPART_JITTER, CART_LOAD } from '@src/game/core/balance'
+import { CART_DELIVERY_MAX_EDGES, CART_DEPART_JITTER, CART_LOAD } from '@src/game/core/balance'
 import { describe, expect, it } from 'vitest'
 import {
   VILLAGER_CART_WALK_MULTIPLIER,
@@ -146,6 +146,27 @@ describe('生产建筑送车', () => {
       ),
     ).toBeNull()
   })
+
+  it('太远的仓储不接：超过上限格数不送，近的满了也不改送远的', () => {
+    const near = { col: 8, row: 8 }
+    const far = { col: 9, row: 9 }
+    const edges = new Map([
+      [`${near.col},${near.row}`, CART_DELIVERY_MAX_EDGES],
+      [`${far.col},${far.row}`, CART_DELIVERY_MAX_EDGES + 1],
+    ])
+    const edgesTo = (coord: { col: number; row: number }): number =>
+      edges.get(`${coord.col},${coord.row}`) ?? 99
+    const store = (coord: { col: number; row: number }, total: number): StoreOption => ({
+      coord,
+      total,
+      capacity: 600,
+    })
+    // 卡在上限的送；多一格的不送，哪怕它是唯一有空位的
+    expect(pickStoreForCart([store(near, 0)], CART_LOAD, edgesTo)?.coord).toEqual(near)
+    expect(pickStoreForCart([store(far, 0)], CART_LOAD, edgesTo)).toBeNull()
+    // 近的满了也不改送远的：不送就是不送
+    expect(pickStoreForCart([store(near, 600), store(far, 0)], CART_LOAD, edgesTo)).toBeNull()
+  })
 })
 
 describe('补料来源', () => {
@@ -169,6 +190,15 @@ describe('补料来源', () => {
       pickStockSource(at(1, 1), stores.map((store) => ({ coord: store.coord, stock: stockOf('wood', 10) })), 'wood', 10),
     ).toBeNull()
     expect(pickStockSource(at(1, 1), [], 'wood', 10)).toBeNull()
+    // 太远的不取：卡上限的取，多一格的不当补料来源
+    const edge = at(1 + CART_DELIVERY_MAX_EDGES, 1)
+    const beyond = at(1 + CART_DELIVERY_MAX_EDGES + 1, 1)
+    expect(
+      pickStockSource(at(1, 1), [{ coord: edge, stock: stockOf('wood', 100) }], 'wood', 10),
+    ).toEqual(edge)
+    expect(
+      pickStockSource(at(1, 1), [{ coord: beyond, stock: stockOf('wood', 100) }], 'wood', 10),
+    ).toBeNull()
   })
 
   it('同距并列按 row、再按 col 挑；只看传入的那种原料', () => {
