@@ -2,7 +2,7 @@ package home
 
 import (
 	"log"
-	"reflect"
+	"math"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -53,6 +53,45 @@ type HudData struct {
 	MusicOn     bool
 	SfxOn       bool
 	CameraMode  string // "pan" | "rotate"
+}
+
+// NaNFields 列出慢表里是 NaN 的 float 字段（空 = 没问题）。
+//
+// 为什么要有这道检查：去抖比较用 DeepEqual / 手写 Equal，而 NaN != NaN——
+// 只要一个字段算出 NaN，快照就**永远判为变化**，整棵 HUD 每帧重建（症状与
+// 「字段每帧变」一模一样，但看日志看不出来）。只在「判不等」分支里调，成本为零。
+func (d HudData) NaNFields() []string {
+	var bad []string
+	check := func(name string, v float64) {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			bad = append(bad, name)
+		}
+	}
+	check("stock.wood", d.Stock.Wood)
+	check("stock.stone", d.Stock.Stone)
+	check("stock.food", d.Stock.Food)
+	check("stock.fish", d.Stock.Fish)
+	check("stock.plank", d.Stock.Plank)
+	check("stock.smokedFish", d.Stock.SmokedFish)
+	check("stock.coin", d.Stock.Coin)
+	check("exp.value", d.Exp.Value)
+	check("exp.cap", d.Exp.Cap)
+	check("exp.max", d.Exp.Max)
+	check("goal.xp", d.Goal.XP)
+	if p := d.Goal.Progress; p != nil {
+		check("goal.progress.current", p.Current)
+		check("goal.progress.target", p.Target)
+	}
+	if a := d.Goal.Age; a != nil {
+		check("goal.age.current", a.Current)
+		check("goal.age.target", a.Target)
+	}
+	if p := d.Petition; p != nil {
+		check("petition.raisedAt", p.RaisedAt)
+		check("petition.dueAt", p.DueAt)
+		check("petition.left", p.Left)
+	}
+	return bad
 }
 
 // Volatiles 是高频读数的取值口（时钟 / 缩放 / 调试统计）：各包小 Dynamic 只重绘
@@ -223,7 +262,7 @@ func (h *Hud) ChronicleOpen() bool {
 // 商队走了 / 状态变了：收起 dock、清空选择与提示（TS createEffect 同款）；
 // 库存变了：已选步数钳回新的整步上限（TS 另一条 createEffect）。
 func (h *Hud) SetTradeState(next *TradeDockState) {
-	if reflect.DeepEqual(next, h.trade.GetUntracked()) {
+	if next.Equal(h.trade.GetUntracked()) {
 		return
 	}
 	if next != nil && next.Reason != "" {
@@ -273,7 +312,7 @@ func (h *Hud) clampTradeLots(offer []world.TradeOfferView) {
 
 // SetTownState 推城镇坞读数：真变了才写信号（避免每帧重建）。
 func (h *Hud) SetTownState(next *TownDockState) {
-	if reflect.DeepEqual(next, h.town.GetUntracked()) {
+	if next.Equal(h.town.GetUntracked()) {
 		return
 	}
 	h.town.Set(next)

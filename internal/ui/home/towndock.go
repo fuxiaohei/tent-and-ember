@@ -14,6 +14,7 @@ package home
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -35,6 +36,52 @@ type TownDockState struct {
 	People   int
 	Homes    []world.HomeOccupancy
 	Stores   []world.StoreView
+}
+
+// Equal 判城镇坞读数是否相同（去抖用）。标量走 ==、切片走 slices.Equal；
+// HomeOccupancy.Serial 与 FestivalView.Result 是指针，按值比。
+func (s *TownDockState) Equal(o *TownDockState) bool {
+	if s == nil || o == nil {
+		return s == o
+	}
+	// TownView 与 OmenView 全标量，可直接比；FestivalView 带 *string 要逐字段。
+	if s.Stock != o.Stock || s.Town != o.Town || s.People != o.People || s.Omen != o.Omen {
+		return false
+	}
+	if s.Festival.ID != o.Festival.ID || s.Festival.At != o.Festival.At ||
+		s.Festival.Confirmed != o.Festival.Confirmed || s.Festival.Open != o.Festival.Open ||
+		s.Festival.Holding != o.Festival.Holding {
+		return false
+	}
+	if (s.Festival.Result == nil) != (o.Festival.Result == nil) {
+		return false
+	}
+	if s.Festival.Result != nil && *s.Festival.Result != *o.Festival.Result {
+		return false
+	}
+	if !slices.Equal(s.Choices, o.Choices) { // []string
+		return false
+	}
+	if !slices.Equal(s.Stores, o.Stores) { // StoreView 全标量
+		return false
+	}
+	if len(s.Homes) != len(o.Homes) {
+		return false
+	}
+	for i := range s.Homes {
+		a, b := s.Homes[i], o.Homes[i]
+		if a.Coord != b.Coord || a.Building != b.Building ||
+			a.Residents != b.Residents || a.Capacity != b.Capacity {
+			return false
+		}
+		if (a.Serial == nil) != (b.Serial == nil) {
+			return false
+		}
+		if a.Serial != nil && *a.Serial != *b.Serial {
+			return false
+		}
+	}
+	return true
 }
 
 // TownDockActions 是城镇坞回调（TS TownDockProps 的 on*）。

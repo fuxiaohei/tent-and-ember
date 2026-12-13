@@ -282,6 +282,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					statsSig.Set(curStats)
 				}
 				if !reflect.DeepEqual(lastHud, cur) {
+					// NaN 防线：NaN != NaN 会让这里**永远判不等**（整树每帧重建）。
+					if bad := cur.NaNFields(); len(bad) > 0 {
+						log.Printf("tiny-town/ui: 慢表出现 NaN/Inf 字段 %v——去抖会永久失效（每帧重建），先修源头比率计算", bad)
+					}
 					fps := 0.0
 					if curStats != nil {
 						fps = curStats.FPS
@@ -374,6 +378,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					next.Population = view.Population
 					next.Exp = view.Experience
 					next.Goal = view.Goal // 目标条 / 镇志 / 愿望（5.8-1）
+					// 浮点读数规整到显示精度：经验值是逐帧累加的浮点，原样进慢表
+					// 会让 reflect.DeepEqual 每帧为假 → 整棵 HUD 重建（fps 30 /
+					// CPU 125% 实测）。popbar 显示 int(Value)、目标条 SignedDelta(XP)、
+					// 里程碑显示 Current/Target——按显示精度取整即可，视觉无差。
+					next.Exp.Value = math.Round(next.Exp.Value)
+					next.Goal.XP = math.Round(next.Goal.XP)
+					if gp := next.Goal.Progress; gp != nil {
+						q := *gp
+						q.Current = math.Round(q.Current)
+						next.Goal.Progress = &q
+					}
 					next.Chronicle = view.Chronicle
 					// 请愿读数：Left 是「距到期还剩多少游戏秒」，每帧都变——
 					// 直接进慢表会让 reflect.DeepEqual 每帧为假、整棵 HUD 重建

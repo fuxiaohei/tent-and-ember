@@ -61,6 +61,59 @@ type PlantationFarm struct {
 	LastAt float64 `json:"lastAt"`
 }
 
+// Equal 判两座种植园状态是否相同。
+//
+// TS 的 advanceFarm / growPlantations 用**引用恒等**判断「这帧换没换对象」；
+// Go 值语义下降级为值相等（合同 §1）。这里是每帧每园的模拟热路径，手写比较
+// 比 reflect.DeepEqual 快约 30 倍且零分配（实测 1.4µs → ~50ns，见 2026-12-13
+// 的 DeepEqual 分析）。
+func (f PlantationFarm) Equal(g PlantationFarm) bool {
+	if f.Coord != g.Coord || f.NextIndex != g.NextIndex || f.PlantSeq != g.PlantSeq ||
+		f.Crop != g.Crop || f.Stored != g.Stored || f.PendingPlant != g.PendingPlant ||
+		f.LastAt != g.LastAt {
+		return false
+	}
+	if !equalFloatPtr(f.SendAt, g.SendAt) {
+		return false
+	}
+	if (f.Harvest == nil) != (g.Harvest == nil) {
+		return false
+	}
+	if f.Harvest != nil && *f.Harvest != *g.Harvest {
+		return false
+	}
+	if !slices.Equal(f.Order, g.Order) {
+		return false
+	}
+	if len(f.Fields) != len(g.Fields) {
+		return false
+	}
+	for i := range f.Fields {
+		if !f.Fields[i].Equal(g.Fields[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// Equal 判这一格田的状态是否相同（指针字段按值比，不按地址）。
+func (f FarmField) Equal(g FarmField) bool {
+	return f.Coord == g.Coord && f.Home == g.Home && f.Crop == g.Crop &&
+		f.Yield == g.Yield && f.GrownSeconds == g.GrownSeconds &&
+		f.Collected == g.Collected &&
+		equalFloatPtr(f.PlantedAt, g.PlantedAt) &&
+		equalFloatPtr(f.RipenedAt, g.RipenedAt) &&
+		equalFloatPtr(f.HarvestedAt, g.HarvestedAt)
+}
+
+// equalFloatPtr 是指针 float 的值比较（nil 与 nil 相等）。
+func equalFloatPtr(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 // CropChoicesOf 是这座种植园能选的作物：玉米要买下 Corn 科技（TS cropChoicesOf）。
 func CropChoicesOf(owned []string) []string {
 	if slices.Contains(owned, "corn") {

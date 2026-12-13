@@ -46,3 +46,13 @@ Go 1.27.4+。改动 `internal/sim` 后必须跑全量 golden 对拍（P2 起 `go
    （FlexShrink 默认 0、空 View 吃 Gap、BorderColor:0 不是透明、文本不吃容器色…），
    **照抄 TS 样式前先查 [docs/nsgo-样式与CSS差异账本.md](docs/nsgo-样式与CSS差异账本.md)**；
    自己撞到新差异**当场记一条**（坑 → 修法 → 出处）——账本是后续阶段照抄 TS 的第一道防线。
+6. **慢表（`HudData` 等快照）字段规约**（2026-12-13 实测：`Petition.Left` 倒计时每帧变
+   → `DeepEqual` 每帧为假 → 整棵 HUD 重建，fps 108→29、整机 CPU 7%→126%）：
+   - **禁止**放「每帧必变的派生量」——倒计时剩余秒、动画/生长进度插值、瞬时速度。
+     要显示就放 `Volatiles` 取值口或独立信号，**或在源头量化到显示粒度**（例：请愿
+     剩余时间只显示天 → 量化到天）。
+   - **禁止**让字段成为 `NaN`：`DeepEqual` 对 `NaN != NaN`，一个 NaN 字段会让去抖**永久
+     失效**（症状同"字段每帧变"，但更难查）。比率类计算先判分母。
+   - 去抖比较**手写 `Equal`**（标量 `==`、切片 `slices.Equal`、映射 `maps.Equal`），
+     不要用 `reflect.DeepEqual`：实测慢表 6.2µs/次、7 次分配；手写 20ns、零分配。
+     sim 侧同一规矩（`PlantationFarm.Equal` 1.4µs → ~50ns，每帧每园都跑）。

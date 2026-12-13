@@ -19,6 +19,7 @@ package home
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -40,6 +41,37 @@ type TradeDockState struct {
 	MarketDay bool
 	Stock     sim.ResourceStock
 	Tech      world.TechView
+}
+
+// Equal 判贸易坞读数是否相同（去抖用）。
+//
+// 手写：reflect.DeepEqual 在慢表每帧跑（含切片与指针），实测 ~1.5µs/次；
+// 这里标量走 ==、切片走 slices.Equal，零分配。**别用 DeepEqual 替回来**——
+// 慢表字段每帧比较，反射版会把小成本摊成大成本。
+func (s *TradeDockState) Equal(o *TradeDockState) bool {
+	if s == nil || o == nil {
+		return s == o
+	}
+	if s.Reason != o.Reason || s.FreeSpace != o.FreeSpace ||
+		s.MarketDay != o.MarketDay || s.Stock != o.Stock {
+		return false // ResourceStock 与 TechView 之外的字段都是标量
+	}
+	if !slices.Equal(s.Offer, o.Offer) { // TradeOfferView 全标量，可比较
+		return false
+	}
+	if !slices.Equal(s.Buy, o.Buy) { // BuyOffer 全标量
+		return false
+	}
+	if len(s.Orders) != len(o.Orders) {
+		return false
+	}
+	for i := range s.Orders {
+		if s.Orders[i].Coins != o.Orders[i].Coins || s.Orders[i].Done != o.Orders[i].Done ||
+			!slices.Equal(s.Orders[i].Items, o.Orders[i].Items) { // OrderItem 全标量
+			return false
+		}
+	}
+	return slices.Equal(s.Tech.Owned, o.Tech.Owned)
 }
 
 // TradeDockActions 是贸易坞回调（TS TradeDockProps 的 on*）。

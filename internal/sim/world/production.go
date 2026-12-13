@@ -5,7 +5,6 @@ package world
 
 import (
 	"math"
-	"reflect"
 	"slices"
 
 	sim "tiny-town-go/internal/sim"
@@ -15,8 +14,11 @@ import (
 // prodFarmEqual 判种植园状态「换没换对象」。TS advanceFarm / growPlantations 以引用恒等
 // 判 `advanced !== next[index]`；Go 值语义降级为值相等（合同 §1）——只影响 plantations
 // 资源换不换指针（view 缓存失效频率），不影响任何数值。
+//
+// 手写值比较在 sim.PlantationFarm.Equal（每帧每园都跑，反射版 1.4µs/次）；
+// 注意它**不能**换成 slices.Equal 直接比 Fields——FarmField 带 float 指针。
 func prodFarmEqual(a, b sim.PlantationFarm) bool {
-	return reflect.DeepEqual(a, b)
+	return a.Equal(b)
 }
 
 // prodFarmAt 是 TS next.findIndex((farm) => sameCoord(farm.coord, site.coord))。
