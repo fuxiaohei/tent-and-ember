@@ -52,7 +52,7 @@ describe('节庆的世界结算', () => {
           ...save.storage,
           camp: { ...save.storage.camp, food: 3 },
           warehouses: [
-            { coord: { col: 0, row: 0 }, stock: { ...EMPTY_RESOURCES, food: 50, wood: 50, coin: 50 } },
+            { building: 'warehouse', coord: { col: 0, row: 0 }, stock: { ...EMPTY_RESOURCES, food: 50, wood: 50, coin: 50 } },
           ],
         },
       },

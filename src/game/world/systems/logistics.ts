@@ -47,7 +47,8 @@ import {
 
 
 /**
- * 仓库登记：每座落下的仓库在仓储表里留一条空库存，建成后就能收货。
+ * 仓储登记：每座能收货的建筑（仓库 / 迁移者营地）在仓储表里留一条空库存，建成后就能收货。
+ * 营地那份在 `store.camp`，不进这张表。
  */
 export const registerWarehouses = System(
   'Game/RegisterWarehouses',
@@ -61,7 +62,7 @@ export const registerWarehouses = System(
     const store = resources.storage.get()
     const missing = resources.sites
       .get()
-      .filter((site) => site.building === 'warehouse')
+      .filter((site) => storageCapacityOf(site.building) !== null && !isCampBuilding(site.building))
       .filter(
         (site) =>
           !store.warehouses.some((warehouse) => sameCoord(warehouse.coord, site.coord)),
@@ -71,7 +72,11 @@ export const registerWarehouses = System(
       ...store,
       warehouses: [
         ...store.warehouses,
-        ...missing.map((site) => ({ coord: site.coord, stock: EMPTY_RESOURCES })),
+        ...missing.map((site) => ({
+          coord: site.coord,
+          building: site.building,
+          stock: EMPTY_RESOURCES,
+        })),
       ],
     })
   },
@@ -148,7 +153,7 @@ export const deliverResources = System(
         warehouses[index]!.stock,
         kind,
         amount,
-        storageCapacityOf('warehouse') ?? 0,
+        storageCapacityOf(warehouses[index]!.building) ?? 0,
       )
       warehouses = warehouses.map((warehouse, at) =>
         at === index ? { ...warehouse, stock: result.stock } : warehouse,
@@ -199,7 +204,7 @@ export const deliverResources = System(
       else cartsChanged = true
     }
 
-    // 收货候选：建成的营地与仓库，营地在前、仓库按建造先后
+    // 收货候选：建成的营地与各仓储节点，营地在前、其余按建造先后
     const options: StoreOption[] = []
     for (const site of sites) {
       if (stageAt(site, now) !== 'finished') continue

@@ -91,7 +91,7 @@ describe('商队交易（世界）', () => {
           storage: {
             ...save.storage,
             camp,
-            warehouses: [{ coord: save.sites[0]!.coord, stock: warehouse }],
+            warehouses: [{ building: 'warehouse', coord: save.sites[0]!.coord, stock: warehouse }],
           },
         },
       })
@@ -223,7 +223,7 @@ describe('商队买入（世界）', () => {
         storage: {
           ...save.storage,
           camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
-          warehouses: [{ coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES } }],
+          warehouses: [{ building: 'warehouse', coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES } }],
         },
       },
     })
@@ -277,6 +277,7 @@ describe('商队买入（世界）', () => {
             camp: { ...EMPTY_RESOURCES, wood: storageCapacityOf('base-camp')!, coin: 100 },
             warehouses: [
               {
+                building: 'warehouse',
                 coord: save.sites[0]!.coord,
                 stock: { ...EMPTY_RESOURCES, wood: storageCapacityOf('warehouse')! },
               },
@@ -376,7 +377,9 @@ describe('商队订单（世界）', () => {
         storage: {
           ...save.storage,
           camp: { ...EMPTY_RESOURCES, coin: 100, wood: 30, food: 100 },
-          warehouses: [{ coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES, wood: 80 } }],
+          warehouses: [
+            { building: 'warehouse', coord: save.sites[0]!.coord, stock: { ...EMPTY_RESOURCES, wood: 80 } },
+          ],
         },
         orders: {
           orders: [

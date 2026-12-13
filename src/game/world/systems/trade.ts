@@ -188,7 +188,7 @@ export const buyResources = System(
     const campSite = resources.sites.get().find((site) => isCampBuilding(site.building))
     const capacities = [
       campSite === undefined ? 0 : (storageCapacityOf(campSite.building) ?? 0),
-      ...store.warehouses.map(() => storageCapacityOf('warehouse') ?? 0),
+      ...store.warehouses.map((warehouse) => storageCapacityOf(warehouse.building) ?? 0),
     ]
     // 全城放不下整单就整单拒绝：不静默丢货
     const free = stocks.reduce(

@@ -6,7 +6,7 @@
 import { Resource, Service } from '@src/ecs'
 import type { MilestoneId, TechId } from '@src/game/core/balance'
 import type { TreeCover } from '@src/game/core/hex/trees'
-import type { BuildSite, PlaceRequest } from '@src/game/core/construction'
+import type { BuildSite, PlaceableBuilding, PlaceRequest } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TradeOrder, TradeRequest } from '@src/game/core/trade'
 import type { MealKind, MealTally } from '@src/game/core/consumption'
@@ -107,6 +107,8 @@ export const Smokehouses = Resource<readonly SmokehouseWork[]>()('Game/Smokehous
 /** 一座仓库的存量 */
 export interface WarehouseStore {
   readonly coord: TileCoord
+  /** 哪一座建筑在收货：仓库 / 迁移者营地，容量按它查；旧档没写按仓库读 */
+  readonly building: PlaceableBuilding
   readonly stock: ResourceStock
 }
 

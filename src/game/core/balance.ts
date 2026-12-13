@@ -114,6 +114,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   },
   'migrant-camp': {
     stageGameSeconds: 30 * 60,
+    /** 和 basecamp 一样的存储容量 */
+    storage: CAMP_BUILD_SPEC.storage,
     housing: VILLAGERS_PER_HOME,
     cost: { wood: 120 },
   },

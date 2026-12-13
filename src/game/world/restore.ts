@@ -127,6 +127,7 @@ export function restoreWorld({
           camp: { ...EMPTY_RESOURCES, ...saved.storage.camp },
           warehouses: saved.storage.warehouses.map((entry) => ({
             ...entry,
+            building: entry.building ?? 'warehouse',
             stock: { ...EMPTY_RESOURCES, ...entry.stock },
           })),
           past: { ...EMPTY_RESOURCES, ...saved.storage.past },

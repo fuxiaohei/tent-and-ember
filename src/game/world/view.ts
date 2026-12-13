@@ -15,6 +15,7 @@ import {
   housingOf,
   isCampBuilding,
   type BuildSite,
+  type PlaceableBuilding,
   type SiteStage,
   type UpgradeBlock,
 } from '@src/game/core/construction'
@@ -63,10 +64,10 @@ export interface HarvestView {
   readonly exhausted: boolean
 }
 
-/** 一座能收货的仓储：营地或仓库 */
+/** 一座能收货的仓储：营地、仓库或迁移者营地 */
 export interface StoreView {
   readonly coord: TileCoord
-  readonly building: 'base-camp' | 'grand-camp' | 'great-camp' | 'warehouse'
+  readonly building: PlaceableBuilding
   readonly stock: ResourceStock
   readonly capacity: number
   readonly total: number

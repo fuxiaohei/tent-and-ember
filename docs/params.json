@@ -117,6 +117,7 @@
         },
         "migrant-camp": {
           "stageGameSeconds": 1800,
+          "storage": 600,
           "housing": 4,
           "cost": {
             "wood": 120

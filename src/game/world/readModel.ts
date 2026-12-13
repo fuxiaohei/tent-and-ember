@@ -196,9 +196,9 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
     for (const warehouse of state.warehouses) {
       stores.push({
         coord: warehouse.coord,
-        building: 'warehouse',
+        building: warehouse.building,
         stock: warehouse.stock,
-        capacity: storageCapacityOf('warehouse') ?? 0,
+        capacity: storageCapacityOf(warehouse.building) ?? 0,
         total: storageTotal(warehouse.stock),
       })
     }
