@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { decodeLocalKey, neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
+import { GLOBAL_FRAME, parcelGeometry, patchCorridor } from '@src/game/core/hex/parcels'
+import type { GameSave } from '@src/game/core/save'
+import { createGameWorld } from '@src/game/world/gameWorld'
+import type { WorldView } from '@src/game/world/gameWorld'
+
+/** 用 seed 3：方向 cw（第二块右上），第二块上黏土 / 铁矿都有 */
+const SEED = 3
+
+function coinWorld(coin: number) {
+  return createGameWorld({
+    frame: GRID_FRAME,
+    seed: SEED,
+    resources: { ...EMPTY_RESOURCES, coin },
+  })
+}
+
+/** 当前世界的全部格子：拓土前 = 主岛，拓土后含新块与补丁（补丁允许伸进块 0 的地界，不能按 col 卡） */
+function allCells(view: WorldView): readonly TileCoord[] {
+  return view.grid.cells
+}
+
+/** 新块上走得通的一格 */
+function freshWalkable(view: WorldView): TileCoord | undefined {
+  return view.grid.cells.find((cell) => cell.col >= 32 && isWalkable(view.tiles.get(cell)))
+}
+
+/** 格子状态快照：坐标 → 地形 / 元素 */
+function snapshot(view: WorldView, cells: readonly TileCoord[]): Map<string, string> {
+  return new Map(
+    cells.map((cell) => {
+      const tile = view.tiles.get(cell)
+      return [`${cell.col},${cell.row}`, `${tile?.terrain}:${tile?.element ?? ''}`] as const
+    }),
+  )
+}
+
+/** 逐格对：旧清单里的每一格，拓土后状态一样 */
+function sameCells(before: Map<string, string>, after: Map<string, string>): boolean {
+  return [...before].every(([key, value]) => after.get(key) === value)
+}
+
+/** `'col,row'` → 格子 */
+function coordOfKey(key: string): TileCoord {
+  const [col, row] = key.split(',').map(Number)
+  return { col: col!, row: row! }
+}
+
+describe('拓土：买地与生效面', () => {
+  it('买下 land1 的那一帧第二块地生效：新格可走、补丁走廊压平连着两岸；买前新块一格都不可走', () => {
+    const world = coinWorld(400)
+    const walkableBefore = freshWalkable(world.view())
+    world.input.buyTech = 'land1'
+    world.tick()
+    const after = world.view()
+    const corridor = [...patchCorridor(parcelGeometry(SEED, 'cw'), [0, 1])].map((key) =>
+      decodeLocalKey(GLOBAL_FRAME, key),
+    )
+    const around = corridor.flatMap((cell) => neighbors(cell.col, cell.row))
+    const oldEnd = around.find((cell) => cell.col < 32 && isWalkable(after.tiles.get(cell)))
+    const freshEnd = around.find((cell) => cell.col >= 32 && isWalkable(after.tiles.get(cell)))
+    return expect({
+      walkableBefore,
+      parcels: after.parcels,
+      corridorFlat: corridor.every((cell) => isWalkable(after.tiles.get(cell))),
+      linked:
+        oldEnd !== undefined &&
+        freshEnd !== undefined &&
+        shortestWalk(oldEnd, [freshEnd], after.tiles).length > 0,
+    }).toEqual({
+      walkableBefore: undefined,
+      parcels: [0, 1],
+      corridorFlat: true,
+      linked: true,
+    })
+  })
+
+  it('扣费与拒单：400 扣对、399 整单拒且不动、已买不再扣', () => {
+    const poor = coinWorld(399)
+    poor.input.buyTech = 'land1'
+    poor.tick()
+    const rejected = { coin: coinOf(poor.save()), parcels: poor.view().parcels }
+
+    const rich = coinWorld(400)
+    rich.input.buyTech = 'land1'
+    rich.tick()
+    const paid = coinOf(rich.save())
+    rich.input.buyTech = 'land1'
+    rich.tick()
+    return expect({
+      rejected,
+      paid,
+      rebuy: coinOf(rich.save()),
+    }).toEqual({
+      rejected: { coin: 399, parcels: [0] },
+      paid: 0,
+      rebuy: 0,
+    })
+  })
+
+  it('主岛逐格不变、矿点只在新块：主岛没有黏土 / 铁矿元素', () => {
+    const world = coinWorld(400)
+    const before = snapshot(world.view(), allCells(world.view()))
+    world.input.buyTech = 'land1'
+    world.tick()
+    const view = world.view()
+    const deposits = view.props.deposits ?? []
+    return expect({
+      mainSame: sameCells(before, snapshot(view, [...before.keys()].map(coordOfKey))),
+      clayOnMain: [...before.keys()].map(coordOfKey).some((cell) => view.tiles.get(cell)?.element === 'clay'),
+      ironOnMain: [...before.keys()].map(coordOfKey).some((cell) => view.tiles.get(cell)?.element === 'iron-ore'),
+      clay: deposits.filter((deposit) => deposit.kind === 'clay').length,
+      iron: deposits.filter((deposit) => deposit.kind === 'iron-ore').length,
+      allFresh: deposits.every((deposit) => deposit.col >= 32),
+    }).toEqual({
+      mainSame: true,
+      clayOnMain: false,
+      ironOnMain: false,
+      clay: 9,
+      iron: 10,
+      allFresh: true,
+    })
+  })
+
+  it('存档回认拓土：frame / expansion / parcels 都在，读回来新块还在', () => {
+    const world = coinWorld(400)
+    world.input.buyTech = 'land1'
+    world.tick()
+    const saved = world.save()
+    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const view = restored.view()
+    return expect({
+      frame: saved.frame?.cols,
+      expansion: saved.expansion,
+      parcels: saved.parcels,
+      restoredParcels: view.parcels,
+      freshInside: view.grid.cells.some(
+        (cell) => cell.col >= 32 && view.tiles.get(cell)?.inside === true,
+      ),
+    }).toEqual({
+      frame: 64,
+      expansion: 'cw',
+      parcels: [0, 1],
+      restoredParcels: [0, 1],
+      freshInside: true,
+    })
+  })
+
+  it('旧档没有三个字段按单块读：不解锁、主岛逐格不变', () => {
+    const world = coinWorld(400)
+    const single = world.save()
+    const mainBefore = snapshot(world.view(), allCells(world.view()))
+    const { frame, expansion, parcels, ...legacy } = single
+    void frame
+    void expansion
+    void parcels
+    const restored = createGameWorld({ frame: GRID_FRAME, save: legacy as GameSave })
+    const view = restored.view()
+    return expect({
+      parcels: view.parcels,
+      onlyMain: view.grid.cells.every((cell) => cell.col < 32 && cell.row < 40),
+      mainSame: sameCells(mainBefore, snapshot(view, [...mainBefore.keys()].map(coordOfKey))),
+      expansion: view.expansion,
+    }).toEqual({ parcels: [0], onlyMain: true, mainSame: true, expansion: 'cw' })
+  })
+})
+
+/** 仓里的金币 */
+function coinOf(save: GameSave): number {
+  return save.storage.camp.coin
+}

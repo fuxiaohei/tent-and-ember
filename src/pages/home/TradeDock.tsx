@@ -436,6 +436,8 @@ export function TradeDock(props: TradeDockProps) {
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
+                    // land1（拓土）是 AGE III 里唯一真买的；其余卡只展示
+                    const buyable = tech.id === 'land1' || props.age < 3
                     const costLabel = tech.cost
                       .map((cost) =>
                         strings.build.costAria(strings.resources.name[cost.kind], cost.amount),
@@ -487,9 +489,9 @@ export function TradeDock(props: TradeDockProps) {
                             strings.trade.tech.name[tech.id],
                             costLabel,
                           )}
-                          disabled={props.age < 3 && !canAfford(props.stock, tech.cost)}
+                          disabled={buyable && !canAfford(props.stock, tech.cost)}
                           onClick={(event) => {
-                            if (props.age >= 3) {
+                            if (!buyable) {
                               // AGE III 只展示；别冒泡到文档把提示立刻收掉
                               event.stopPropagation()
                               setHint('dev')

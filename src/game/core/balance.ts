@@ -190,6 +190,9 @@ export const TECH_SPECS = [
   },
 ] as const satisfies readonly TechSpec[]
 
+/** 第二块地方向摇的盐值：改它等于重摇顺 / 逆时针 */
+export const EXPANSION_SALT = 0x243f6a88
+
 /** AGE III 的科技卡：只做展示 —— 点了给「科技开发中」，购买与效果都还没做 */
 export const AGE3_TECH_SPECS = [
   {

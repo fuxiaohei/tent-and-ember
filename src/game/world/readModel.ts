@@ -78,6 +78,7 @@ import {
   Consumption,
   Experience,
   Festival,
+  Expansion,
   Fish,
   Grid,
   Harvests,
@@ -201,6 +202,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
   return () => {
       const time = required(Time)
       const grid = required(Grid)
+      const expansionState = required(Expansion)
       const tiles = required(Tiles)
       const props = required(Props)
       const fish = required(Fish)
@@ -230,6 +232,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         time.seconds,
         time.speed,
         grid,
+        expansionState,
         tiles,
         props,
         fish,
@@ -380,6 +383,8 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         speed: time.speed,
         clock,
         grid,
+        expansion: expansionState.direction,
+        parcels: expansionState.parcels,
         tiles,
         props,
         fish,

@@ -6,11 +6,13 @@
  */
 import { Runtime, type FrameFailure, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
-import { MOOD_BASE, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { DEFAULT_MAP_SEED, MOOD_BASE, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
 } from '@src/game/core/gameTime'
 import { decodeLocalKey, localKey, type TileFrame } from '@src/game/core/hex/coords'
+import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { buildParcelLand, expansionOf } from '@src/game/core/hex/parcels'
 import { SAVE_VERSION, terrainKindOf, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
@@ -33,6 +35,7 @@ import {
   Chronicle,
   Consumption,
   Experience,
+  Expansion,
   Festival,
   Fish,
   Grid,
@@ -126,20 +129,43 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const input: HostInputState = { realSeconds: 0 }
   const saved = options.save
   const name = saved?.name ?? options.name ?? ''
-  const grid = shapeMap(options.frame, saved?.seed ?? options.seed)
   /** 地形档：存档优先（认不出回标准），新局看 `options.terrain` */
   const terrainKind = terrainKindOf(saved === undefined ? options.terrain : saved.terrain)
-  const terrain = buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES[terrainKind])
-  const covers = buildCovers(terrain, grid.seed)
+  /** 世界帧：存档优先（`cleared` 键按它编解码）；旧档没有按单块 32×40 读 */
+  const frame = saved?.frame ?? options.frame
+  const mapSeed = saved?.seed ?? options.seed
+  const direction = saved?.expansion ?? expansionOf(mapSeed ?? DEFAULT_MAP_SEED)
+  const parcels = saved?.parcels ?? [0]
+  /** 已拓土的档按 2×2 组装（块 0 仍在本地帧合成，主岛逐格不变）；单块档走原路径 */
+  const land =
+    parcels.length > 1
+      ? buildParcelLand({
+          seed: mapSeed ?? DEFAULT_MAP_SEED,
+          direction,
+          owned: parcels,
+          terrain: terrainKind,
+        })
+      : null
+  const grid = land === null ? shapeMap(frame, mapSeed) : land.grid
+  const terrain =
+    land === null
+      ? buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES[terrainKind])
+      : null
+  const covers = land === null ? buildCovers(terrain!, grid.seed) : null
   /** 种子生成的格子底表：存档的 `cleared` 与它对差 */
-  const baseTiles = buildTileMap(grid.frame, terrain, covers)
+  const baseTiles = land === null ? buildTileMap(grid.frame, terrain!, covers!) : land.tiles
   let tiles = baseTiles
   for (const key of saved?.cleared ?? []) {
-    tiles = tiles.withoutElement(decodeLocalKey(grid.frame, key))
+    tiles = tiles.withoutElement(decodeLocalKey(saved?.frame ?? GRID_FRAME, key))
   }
-  const props = saved?.props ?? buildMapProps(terrain, grid.seed, covers)
+  const props =
+    saved?.props ?? (land === null ? buildMapProps(terrain!, grid.seed, covers!) : land.props)
   const fish: ReadonlyMap<string, FishStock> =
-    saved === undefined ? buildFish(terrain, grid.seed) : new Map(saved.fish)
+    saved === undefined
+      ? land === null
+        ? buildFish(terrain!, grid.seed)
+        : land.fish
+      : new Map(saved.fish)
   const startSeconds = saved?.seconds ?? options.startSeconds ?? 0
   const {
     sites: restoredSites,
@@ -155,6 +181,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     resources: [
       [Grid, grid],
       [Tiles, tiles],
+      [Expansion, { direction, parcels, terrain: terrainKind, base: baseTiles }],
       [Props, props],
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED, lastAt: startSeconds }],
@@ -244,15 +271,17 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   }
   const readView = createWorldReader({ required, input })
 
-  /** 采掉元素的格：和种子底表对差，帧内局部键 */
+  /** 采掉元素的格：和种子底表对差，帧内局部键；拓土后跟着新帧重编 */
   const clearedKeys = (): number[] => {
     const current = required(Tiles)
+    const base = required(Expansion).base
+    const shape = required(Grid)
     const cleared: number[] = []
-    for (const cell of grid.cells) {
-      const base = baseTiles.get(cell)
+    for (const cell of shape.cells) {
+      const seedTile = base.get(cell)
       const now = current.get(cell)
-      if (base?.element !== undefined && now?.element === undefined) {
-        cleared.push(localKey(grid.frame, cell.col, cell.row))
+      if (seedTile?.element !== undefined && now?.element === undefined) {
+        cleared.push(localKey(shape.frame, cell.col, cell.row))
       }
     }
     return cleared
@@ -264,6 +293,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     seed: grid.seed,
     name,
     terrain: terrainKind,
+    frame: required(Grid).frame,
+    expansion: required(Expansion).direction,
+    parcels: required(Expansion).parcels,
     seconds: required(Time).seconds,
     props: required(Props),
     cleared: clearedKeys(),

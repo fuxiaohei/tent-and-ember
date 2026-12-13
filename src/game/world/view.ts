@@ -33,6 +33,7 @@ import {
 } from '@src/game/core/hex/harvest'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
+import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { BuildingId, CropId } from '@src/game/core/hex/specimens'
@@ -441,6 +442,10 @@ export interface WorldView {
   readonly clock: GameClock
   /** 地图形状 */
   readonly grid: MapShape
+  /** 第二块地的方向：seed 摇定，读档不重摇 */
+  readonly expansion: ExpansionDirection
+  /** 已解锁的地块号（0 = 主岛） */
+  readonly parcels: readonly number[]
   /** 坐标 → 格子信息 */
   readonly tiles: TileMap
   /** 树与石头的位置 */

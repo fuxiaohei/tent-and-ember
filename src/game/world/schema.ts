@@ -23,6 +23,8 @@ import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { ResourceStock, TrendStates } from '@src/game/core/resources'
+import type { TerrainKind } from '@src/game/core/balance'
+import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { Villager } from '@src/game/core/villagers'
 import type { Petition } from '@src/game/core/petition'
 
@@ -37,6 +39,19 @@ export const Props = Resource<MapProps>()('Game/Props')
 
 /** 每格鱼的储量：消耗写低、恢复写高（cap 不动） */
 export const Fish = Resource<ReadonlyMap<string, FishStock>>()('Game/Fish')
+
+/** 拓土状态：方向、已解锁块号、地形档与种子底表（存档的 `cleared` 与底表对差） */
+export interface ExpansionState {
+  readonly direction: ExpansionDirection
+  /** 已解锁的块号（0 = 主岛） */
+  readonly parcels: readonly number[]
+  /** 地形档：重建新块的土地合成要用 */
+  readonly terrain: TerrainKind
+  /** 种子生成的格子底表 */
+  readonly base: TileMap
+}
+
+export const Expansion = Resource<ExpansionState>()('Game/Expansion')
 
 /** 已经落下的建筑：每落一座 append 一条 */
 export const Sites = Resource<readonly BuildSite[]>()('Game/Sites')

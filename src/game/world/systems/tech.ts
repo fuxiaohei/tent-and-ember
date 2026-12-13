@@ -2,7 +2,12 @@
  * 科技与税收：买下科技扣一次费用、送经验并抬 AGE II 的上限，之后每天 12:00 把税收放进营地。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
-import { DAY_GAME_SECONDS, EXPERIENCE_UNLOCK_GAIN, TECH_SPECS } from '@src/game/core/balance'
+import {
+  AGE3_TECH_SPECS,
+  DAY_GAME_SECONDS,
+  EXPERIENCE_UNLOCK_GAIN,
+  TECH_SPECS,
+} from '@src/game/core/balance'
 import { grantExperience } from '@src/game/core/experience'
 import { spendResources } from '@src/game/core/resources'
 import { taxCoinsOf, taxGateAt } from '@src/game/core/tax'
@@ -18,8 +23,9 @@ import {
 } from '@src/game/world/schema'
 
 /**
- * 买科技：只认 `TECH_SPECS` 里列着的卡，已经买过 / 付不起都当没点。
- * 买 Taxation 时把结算起点设成最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
+ * 买科技：AGE II 三张与 AGE III 的 `land1`（拓土）能真买，其余 AGE III 卡只展示；
+ * 已经买过 / 付不起都当没点。买 Taxation 时把结算起点设成最近的 12:00 ——
+ * 当天正午前买，当天就能收到第一笔。
  */
 export const buyTech = System(
   'Game/BuyTech',
@@ -37,7 +43,9 @@ export const buyTech = System(
     const id = services.input.buyTech
     services.input.buyTech = undefined
     if (id === undefined) return
-    const spec = TECH_SPECS.find((entry) => entry.id === id)
+    const spec =
+      TECH_SPECS.find((entry) => entry.id === id) ??
+      (id === 'land1' ? AGE3_TECH_SPECS.find((entry) => entry.id === id) : undefined)
     if (spec === undefined) return
     const tech = resources.tech.get()
     const owned = tech?.owned ?? []

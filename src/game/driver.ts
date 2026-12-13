@@ -37,10 +37,17 @@ import { createGameWorld, type SelectedVillagerView, type WorldView } from '@src
 const MAX_FRAME_MS = 250
 
 import { selectionOf } from './driver/selection'
+import { parcelGeometry, unlockReveal } from '@src/game/core/hex/parcels'
+import { REVEAL_FULL } from '@src/game/render/reveal'
 import type { GameDriver, GameDriverOptions, GameEvent, TileSelection } from './driver/types'
 
 export type * from './driver/types'
 export { selectionOf }
+
+/** 买地显形动画时长（现实秒）：前快后慢，照 map 展示页的解锁动画 */
+const REVEAL_SECONDS = 6
+/** 没在放显形时的显形序：全常显（游戏路径） */
+const ALWAYS_SHOWN = (): number => -1
 
 export function createGameDriver(options: GameDriverOptions): GameDriver {
   let world = createGameWorld({
@@ -79,6 +86,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let reportedFailure = false
   /** 暂停前记一份倍率，继续时回到这里 */
   let resumeSpeed: GameSpeed = DEFAULT_SPEED
+  /** 买地显形动画已放时长（现实秒）；`-1` = 没在放，放着时空格输入不接 */
+  let revealElapsed = -1
+  /** 显形前的倍率：动画放完回到这里 */
+  let revealResume: GameSpeed = DEFAULT_SPEED
+  /** 上一次见到的地块数：变多就是拓土那一拍 */
+  let parcelsSeen = lastView.parcels.length
   let cameraMode: CameraMode = 'pan'
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
@@ -101,6 +114,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   const speedNow = (): GameSpeed => world.input.speed ?? world.view().speed
 
   const setSpeed = (speed: GameSpeed): void => {
+    // 买地飞镜期间不接受打断
+    if (revealElapsed >= 0) return
     if (speed !== 0) resumeSpeed = speed
     world.input.speed = speed
   }
@@ -333,6 +348,31 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       console.error('game world tick failed', result.error)
     }
     const next = world.view()
+    // 拓土那一拍：暂停 → 镜头飞新块 → 新格从接缝显形 → 放完恢复买入前倍率
+    if (next.parcels.length > parcelsSeen) {
+      parcelsSeen = next.parcels.length
+      const reveal = unlockReveal(
+        parcelGeometry(next.grid.seed, next.expansion),
+        next.parcels.length - 1,
+      )
+      revealResume = speedNow()
+      world.input.speed = 0
+      scene?.setRevealOf(reveal.revealOf)
+      scene?.flyToTile(reveal.center)
+      scene?.setMap(next.grid, next.tiles)
+      scene?.setProps(next.props)
+      scene?.setReveal(0)
+      revealElapsed = 0
+    }
+    if (revealElapsed >= 0) {
+      revealElapsed += realSeconds
+      const t = Math.min(revealElapsed / REVEAL_SECONDS, 1)
+      scene?.setReveal(REVEAL_FULL * (1 - (1 - t) * (1 - t)))
+      if (t >= 1) {
+        revealElapsed = -1
+        world.input.speed = revealResume
+      }
+    }
     const changed = next !== lastView
     if (changed) lastView = next
     const dayIndex = Math.floor(next.seconds / DAY_GAME_SECONDS)
@@ -451,6 +491,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       grid: initial.grid,
       tiles: initial.tiles,
       props: initial.props,
+      // 显形系统挂着（先全常显）：买地那拍才能放解锁显形
+      revealOf: ALWAYS_SHOWN,
       onTileClick: select,
       onVillagerClick: selectVillager,
       onPlace: placeBuilding,
@@ -511,7 +553,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world = createGameWorld({ frame: options.frame, save })
     world.input.speed = speed
     setPlacing(null)
+    revealElapsed = -1
     lastView = world.view()
+    parcelsSeen = lastView.parcels.length
     shownSignature = null
     lastDayIndex = Math.floor(save.seconds / DAY_GAME_SECONDS)
     // 新世界的变动队列从头排号，已发过的要清掉

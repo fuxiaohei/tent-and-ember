@@ -5,7 +5,8 @@
 import { DEFAULT_TERRAIN, isTerrainKind, type TerrainKind } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
-import type { TileCoord } from '@src/game/core/hex/coords'
+import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
+import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { CaravanPostSpot } from '@src/game/world/schema'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import type { ExperienceState } from '@src/game/core/experience'
@@ -98,6 +99,12 @@ export interface GameSave {
   readonly arrivals?: ArrivalsState | null
   /** 地形档：旧档没有 / 认不出都按标准读（`terrainKindOf` 归一） */
   readonly terrain?: TerrainKind
+  /** 世界帧：`cleared` 键按它编解码；旧档没有按单块 32×40 读 */
+  readonly frame?: TileFrame
+  /** 第二块地的方向：开局由 seed 摇定；旧档没有按 seed 现摇（结果一样） */
+  readonly expansion?: ExpansionDirection
+  /** 已解锁的地块号（0 = 主岛）：旧档没有按只有主岛读 */
+  readonly parcels?: readonly number[]
 }
 
 export const SAVE_VERSION = 1
