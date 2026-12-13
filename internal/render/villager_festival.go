@@ -83,7 +83,7 @@ func (s *Scene) stepFestivalWalker(w *villagerWalker, spot sim.FestivalSpot, cen
 			w.routeIndex++
 			s.beginFestivalLeg(w, spot, center)
 		}
-		w.x, w.z, w.yaw = w.toX, w.toZ, w.yaw
+		w.x, w.z = w.toX, w.toZ
 		return
 	}
 	// 到位 cheer：面向中心举手踊到散场

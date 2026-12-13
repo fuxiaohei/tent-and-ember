@@ -9,7 +9,6 @@ package render
 
 import (
 	"log"
-	"math"
 
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/sim"
@@ -79,10 +78,4 @@ func (s *Scene) festivalSite() []game.SiteOnIsland {
 		Building: "festival-center",
 		Stage:    "finished",
 	}}
-}
-
-// festivalSmoothstep 是 TS smoothstep（长出 / 缩回缓动；显隐偏差下留作对照）。
-func festivalSmoothstep(t float64) float64 {
-	t = math.Max(0, math.Min(1, t))
-	return t * t * (3 - 2*t)
 }
