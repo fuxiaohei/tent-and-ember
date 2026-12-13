@@ -354,6 +354,9 @@ func (d *GameDriver) Step(realSeconds float64) {
 		// 路先同步：分工那一帧居民层要按最新路网算上班路线
 		d.scene.SetRoads(next.Roads)
 		d.scene.SetVillagers(next.Villagers, next.VillageSpots, next.VillagersOut, next.Sites)
+		// 门外客人 / 节庆摊场（5.9-3，TS scene.setGuests/setFestival 同款）
+		d.scene.SetGuests(next.Guests, d.vanishWalkOut)
+		d.syncFestival(next)
 		d.scene.Advance(realSeconds*float64(next.Speed), realSeconds)
 	}
 	if d.options.OnFrame != nil {
@@ -755,6 +758,30 @@ func (d *GameDriver) SettleGuests(decision string) {
 		d.guestsVanish = "answer"
 	}
 	d.world.Input.Guests = &decision
+}
+
+// syncFestival 喂节庆摊场（TS driver 的 setFestival 段）：办成的那场画面按
+// 「时刻 + 结果」现算；散场 / 取消传 nil。
+func (d *GameDriver) syncFestival(next *world.WorldView) {
+	camp := (*world.SiteView)(nil)
+	for i := range next.Sites {
+		if b := next.Sites[i].Building; b == "base-camp" || b == "grand-camp" {
+			camp = &next.Sites[i]
+			break
+		}
+	}
+	if !next.Festival.Holding || camp == nil {
+		d.scene.SetFestival(nil, false, nil)
+		return
+	}
+	buildSites := make([]sim.BuildSite, 0, len(next.Sites))
+	for _, s := range next.Sites {
+		buildSites = append(buildSites, s.BuildSite)
+	}
+	at := sim.FestivalTileOf(camp.Coord, next.Tiles, buildSites, next.CaravanPost)
+	spots := sim.FestivalSpotsOf(at, next.Tiles, buildSites, next.CaravanPost)
+	grand := next.Festival.Result != nil && *next.Festival.Result == "grand"
+	d.scene.SetFestival(&at, grand, spots)
 }
 
 // sceneSetSelectedVillager 选中人圈跟这个人；nil 收起。

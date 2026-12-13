@@ -104,6 +104,12 @@ type Scene interface {
 	// SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，
 	// 分工的去工地。TS 的 WorkSite 是 SiteView 的结构化子类型，驱动层原样传世界快照 sites。
 	SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing, out bool, sites []world.SiteView)
+	// SetGuests 同步门外客人（5.9-3）：nil 时 leaving 为真沿路折返走回再拆、
+	// 为假就地拆（TS scene.setGuests(guests, vanishWalkOut)）。
+	SetGuests(guests *world.GuestView, leaving bool)
+	// SetFestival 节庆摊场（5.9-3）：开席 / 散场（at=nil = 散场）；spots 是围欢
+	// 站位表（驱动层按 sim.FestivalSpotsOf 算好）。
+	SetFestival(at *sim.TileCoord, grand bool, spots []sim.FestivalSpot)
 	// SetBuildMode 进出放置模式：虚影跟着悬停格画；nil = 不在放置。
 	SetBuildMode(mode *BuildMode)
 	// Advance 推进树摆与云：scaledSeconds 跟倍率，realSeconds 给云影淡入淡出。

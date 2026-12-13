@@ -89,6 +89,8 @@ func (w *villagerWalker) action() string {
 		return "idle"
 	case walkerCart:
 		return "cart"
+	case walkerFest:
+		return "cheer" // 围欢举手踊（5.9-3，TS 'cheer'）
 	case walkerStaff:
 		return "idle"
 	}

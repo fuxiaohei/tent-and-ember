@@ -108,6 +108,11 @@ type Scene struct {
 	fieldsAssets         *fieldsAssets             // P4.6 田地套件（作物 → 四茬几何）
 	fieldsDirty          bool                      // 田地变了重建合并流
 	confetti             *confettiLayer            // P4.6 纸屑：建成彩花 / 动工尘土
+	guests               []*guestState             // 5.9-3 门外客人（sceneguests.go）
+	festival             festivalState             // 5.9-3 节庆摊场（scenefestival.go）
+	festivalAssign       map[int]sim.FestivalSpot  // 围欢站位分配（先分先得）
+	festivalWalk         map[int]bool              // 在去站位的路上（festWalk）
+	festivalSpots        []sim.FestivalSpot        // 本场站位表（SetFestival 时算好）
 	hover                *sim.TileCoord            // 4.7 悬停格（放置模式的虚影 / 覆盖圈跟着它）
 	pointerX, pointerY   float64                   // 最后一次指针位置（画布坐标）
 	pointerKnown         bool                      // 指针进过画布：进放置态时用它立刻定悬停格
@@ -156,7 +161,8 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true, shakeT: -1}
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true, shakeT: -1,
+		festivalAssign: map[int]sim.FestivalSpot{}, festivalWalk: map[int]bool{}}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
 	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
@@ -535,16 +541,19 @@ func (s *Scene) rebuildProps() {
 	roads := s.roads
 	// —— 建筑节（P4.4）：三态 + 火光 + 烟柱；连带院树 / 院路要重铺 ——
 	if s.sitesDirty && s.buildings != nil {
+		festivalSites := s.festivalSite()
 		popSites := sites
-		if s.pop != nil {
-			// 弹跳里的站点不进合批（0.25s 单画缩放，播完再并进来，TS effects.pop 同款）
-			popSites = make([]game.SiteOnIsland, 0, len(sites))
+		if s.pop != nil || len(festivalSites) > 0 {
+			// 弹跳里的站点不进合批（0.25s 单画缩放，播完再并进来，TS effects.pop 同款）；
+			// 节庆摊场并进批（独立拼装：不写 sites 的共享底层数组）
+			popSites = make([]game.SiteOnIsland, 0, len(sites)+len(festivalSites))
 			for _, site := range sites {
-				if site.Coord == s.pop.coord && site.Stage == "finished" {
+				if s.pop != nil && site.Coord == s.pop.coord && site.Stage == "finished" {
 					continue
 				}
 				popSites = append(popSites, site)
 			}
+			popSites = append(popSites, festivalSites...)
 		}
 		bodyBatch, yardTrees, haloSpots, err := s.buildings.buildSiteBatch(popSites)
 		if err != nil {
@@ -638,7 +647,7 @@ func (s *Scene) rebuildProps() {
 		s.syncVillagers(false, false) // 无关同步（换工具等）不重置作息
 		// 村民批：全员按当前运行态烘一次（进屋隐藏见 stepWalkers）
 		if s.villagerAssets != nil && len(s.walkers) > 0 {
-			pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.walkers)
+			pos, colors, bones, ranges := s.villagerAssets.buildVillagerAnim(s.allWalkers())
 			geo.villagerPos = pos
 			geo.villagerColors = staticColorPair(colors)
 			geo.villagerBone = bones
@@ -1219,11 +1228,14 @@ func (s *Scene) Advance(scaledSeconds, realSeconds float64) {
 	if scaledSeconds > 0 {
 		s.ApplyViewYaw() // 砍树站树的哪一侧跟着镜头转（TS setViewYaw）
 		s.stepWalkers(scaledSeconds)
+		s.stepGuests(scaledSeconds)                       // 5.9-3：客人折返（跟倍率）
+		s.stepFestivalWalkers(scaledSeconds, s.sceneTime) // 5.9-3：围欢（跟倍率）
 		s.walkerClock += scaledSeconds
 		if s.caravanRun != nil {
 			s.caravanRun.step(s.walkerClock)
 		}
 	}
+	s.stepFestival(realSeconds) // 5.9-3：烟花按现实秒（暂停也放，TS advance 同款）
 	if s.fade != nil {
 		s.fade.advance(realSeconds) // 换季按现实秒淡：暂停时也要走完
 	}

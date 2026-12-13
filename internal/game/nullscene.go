@@ -26,11 +26,13 @@ func (NullScene) SetFields([]sim.FarmFieldView) {}
 func (NullScene) SetRoads([]sim.RoadLink)       {}
 func (NullScene) SetVillagers([]sim.Villager, []sim.HomeSpotRing, bool, []world.SiteView) {
 }
-func (NullScene) SetBuildMode(*BuildMode)       {}
-func (NullScene) Advance(float64, float64)      {}
-func (NullScene) AnchorOf(sim.TileCoord) Anchor { return Anchor{} }
-func (NullScene) ResetView()                    {}
-func (NullScene) Dispose()                      {}
+func (NullScene) SetGuests(*world.GuestView, bool)                     {}
+func (NullScene) SetFestival(*sim.TileCoord, bool, []sim.FestivalSpot) {}
+func (NullScene) SetBuildMode(*BuildMode)                              {}
+func (NullScene) Advance(float64, float64)                             {}
+func (NullScene) AnchorOf(sim.TileCoord) Anchor                        { return Anchor{} }
+func (NullScene) ResetView()                                           {}
+func (NullScene) Dispose()                                             {}
 
 // NullSceneFactory 建空场景：测试给 ui.Config.SceneFactory 用。
 func NullSceneFactory(SceneOptions) (Scene, error) { return NullScene{}, nil }

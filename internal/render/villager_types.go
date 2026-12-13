@@ -42,6 +42,7 @@ const (
 	walkerToGather                   // 采集路上（3b）
 	walkerGather                     // 站定采集：砍 / 采 / 钓（3b）
 	walkerCart                       // 推车往返：位置全按世界进度摆（3b）
+	walkerFest                       // 围欢：到位举手踊到散场（5.9-3）
 )
 
 // villagerWalker 一个村民的运行态（TS Walker 的 Go 面）。
