@@ -905,6 +905,28 @@ export function IconLand(props: IconProps) {
   )
 }
 
+/** 石院居所：红瓦坡顶的石砌小屋，砌缝拱门小窗，墙前一截石院墙（彩色，科技卡图标） */
+export function IconStoneResidence(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 红瓦坡顶 */}
+      <path
+        d="M3.4 11.6 11.2 5l7.8 6.6z"
+        fill="#c0654c"
+        stroke="#8f4c2f"
+        stroke-width="1.4"
+        stroke-linejoin="round"
+      />
+      {/* 石墙屋身与砌缝 */}
+      <rect x="5.4" y="11.4" width="11.6" height="8.2" rx="1.1" fill="#c4c8cc" stroke="#7d858c" stroke-width="1.4" />
+      <path d="M5.4 15.5h11.6M9.2 11.5v4M13.4 15.5v4" stroke="#7d858c" stroke-width="1.1" />
+      {/* 拱门与窗 */}
+      <path d="M9.6 19.6v-3.6a1.7 1.7 0 0 1 3.4 0v3.6z" fill="#a97c50" stroke="#8c6239" stroke-width="1.2" stroke-linejoin="round" />
+      <rect x="13.8" y="12.6" width="2.6" height="2.4" rx="0.6" fill="#e8cd9e" stroke="#8c6239" stroke-width="1.1" />
+    </IconBase>
+  )
+}
+
 /** 砖窑烧砖：两块砖坯顶上一簇火（彩色，科技卡图标） */
 export function IconBrickKiln(props: IconProps) {
   return (

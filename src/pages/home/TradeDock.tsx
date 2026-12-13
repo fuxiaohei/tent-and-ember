@@ -34,9 +34,9 @@ import {
   IconCorn,
   IconLand,
   IconLock,
-  IconMap,
   IconSapling,
   IconStonePit,
+  IconStoneResidence,
   IconTax,
   IconToolForge,
   IconWheatEar,
@@ -51,11 +51,11 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   tax: IconTax,
   CabbageHead: IconCabbageHead,
   WheatEar: IconWheatEar,
-  'stone-residence': IconLand,
+  'stone-residence': IconStoneResidence,
   bricks: IconBrickKiln,
   StonePit: IconStonePit,
   ToolForge: IconToolForge,
-  land1: IconMap,
+  land1: IconLand,
 }
 
 /** 玉米卡的产量加成：比莓果多几成，从数值表的倍率算 */
