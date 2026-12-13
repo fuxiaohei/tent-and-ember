@@ -53,21 +53,25 @@ func (h *Hud) siteProgressNode() core.Node {
 			return core.View{}
 		}
 		list := set.list
+		// 每个工地一枚自带小盒的锚（不铺全屏）：Dynamic 重建出的子树里
+		// PointerEvents 的继承不会重算（core.updatePointerEvents 只跟 t.pointersMoved），
+		// 全屏层会以 Auto 的 native 视图盖住地图，把鼠标事件全吞掉（施工中点 tile
+		// 无反应的真凶）。小盒最坏只吃掉气泡自己那 44×44。
 		children := make([]core.Node, 0, len(list))
 		for _, site := range list {
-			children = append(children, BuildProgress(site.Progress, site.X, site.Y, h.hammer))
+			children = append(children, core.View{
+				TestID: "hud-site-progress",
+				Style: core.Style{
+					Position:      core.Absolute,
+					Left:          core.Pt(core.Points(site.X) - progressSize/2),
+					Top:           core.Pt(core.Points(site.Y) - progressSize - 6),
+					Width:         core.Pt(progressSize),
+					Height:        core.Pt(progressSize),
+					PointerEvents: core.PointerEventsNone,
+				},
+				Children: []core.Node{BuildProgress(site.Progress, h.hammer)},
+			})
 		}
-		return core.View{
-			TestID: "hud-site-progress",
-			Style: core.Style{
-				Position:      core.Absolute,
-				Top:           core.Pt(0),
-				Right:         core.Pt(0),
-				Bottom:        core.Pt(0),
-				Left:          core.Pt(0),
-				PointerEvents: core.PointerEventsNone,
-			},
-			Children: children,
-		}
+		return core.View{Children: children}
 	})
 }

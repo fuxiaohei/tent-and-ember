@@ -58,15 +58,12 @@ func progressRingSVG(progress float64) *core.SVG {
 var progressRingCache = map[int]*core.SVG{}
 
 // BuildProgress 画工地头顶的进度气泡（TS .home_progress：44×44 白圆 +
-// 36×36 环 + 锤子）。x/y 是屏幕点位（头顶标记层给），progress 0~1。
-func BuildProgress(progress float64, x, y float64, hammer *core.Motion) core.Node {
+// 36×36 环 + 锤子）。自身不定位：外层锚盒（siteprogress.go）按 x/y 摆。
+func BuildProgress(progress float64, hammer *core.Motion) core.Node {
 	return core.View{
 		TestID: "hud-build-progress",
 		Label:  buildProgressAria(), // 读屏名（TS strings.build.building）
 		Style: core.Style{
-			Position:       core.Absolute,
-			Left:           core.Pt(core.Points(x) - progressSize/2),
-			Top:            core.Pt(core.Points(y) - progressSize - 6), // translate(-50%,-100%) translateY(-6)
 			Width:          core.Pt(progressSize),
 			Height:         core.Pt(progressSize),
 			BorderWidth:    1,
@@ -93,7 +90,6 @@ func BuildProgress(progress float64, x, y float64, hammer *core.Motion) core.Nod
 					Left:           core.Pt(0),
 					AlignItems:     core.AlignCenter,
 					JustifyContent: core.JustifyCenter,
-					Animated:       hammer.Style(),
 				},
 				Children: []core.Node{icons.Icon("Hammer", 18)},
 			},
