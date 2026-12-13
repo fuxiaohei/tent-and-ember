@@ -504,6 +504,25 @@ export function StoneResidenceMark(props: IconProps) {
   )
 }
 
+/** 迁移者营地：一顶小帐、一块指路牌、脚边两卷行囊 */
+export function MigrantCampMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e7e2cd">
+        <GroundShadow cx={24} cy={41} rx={16} />
+        <Tent x={19} baseY={41} scale={0.84} />
+        {/* 路标桩：斜杆上钉两块指向两边的板 */}
+        <path d="M36.2 41 38 17" stroke="#7b5533" stroke-width="2.6" stroke-linecap="round" fill="none" />
+        <path d="M32 20.5h8.6l-2.4 2.9H32z" fill="#c79a68" stroke="#8a6547" stroke-width="1.4" />
+        <path d="M33.4 27h7.2l-2 2.7h-5.2z" fill="#a97c50" stroke="#7b5533" stroke-width="1.4" />
+        {/* 行囊：两卷叠着的铺盖 */}
+        <rect x="27" y="35.6" width="13" height="5.2" rx="2.6" fill="#d5c7a4" stroke="#a1906c" stroke-width="1.4" transform="rotate(-7 33.5 38)" />
+        <rect x="29" y="31.6" width="10" height="4.6" rx="2.3" fill="#e8ddc0" stroke="#b3a37c" stroke-width="1.4" transform="rotate(5 34 34)" />
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
   'grand-camp': GrandCampMark,
@@ -514,6 +533,7 @@ export const BUILDING_MARKS = {
   warehouse: WarehouseMark,
   market: MarketMark,
   'caravan-post': CaravanPostMark,
+  'migrant-camp': MigrantCampMark,
   'festival-center': FestivalCenterMark,
   quarry: QuarryMark,
   'stone-pit': StonePitMark,

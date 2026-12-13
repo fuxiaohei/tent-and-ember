@@ -9,6 +9,8 @@ import type { TileCoord } from '@src/game/core/hex/coords'
 import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import { buildCampGeometry } from '@src/game/models/buildings/campModel'
 import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
+import { buildMigrantCampGeometry } from '@src/game/models/buildings/migrantCampModel'
+import { buildMigrantCampSiteGeometry } from '@src/game/models/buildings/migrantCampSiteModel'
 import { buildFisheryGeometry } from '@src/game/models/buildings/fisheryModel'
 import { buildFisheryFoundationGeometry } from '@src/game/models/buildings/fisheryFoundationModel'
 import { buildFisherySiteGeometry } from '@src/game/models/buildings/fisherySiteModel'
@@ -64,6 +66,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   'base-camp': {
     finished: buildCampGeometry,
     construction: buildCampSiteGeometry,
+  },
+  'migrant-camp': {
+    finished: buildMigrantCampGeometry,
+    construction: buildMigrantCampSiteGeometry,
   },
   'grand-camp': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],

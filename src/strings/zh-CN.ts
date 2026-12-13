@@ -660,6 +660,7 @@ export const zhCN = {
       warehouse: '仓库',
       market: '市场',
       'caravan-post': '商队驿站',
+      'migrant-camp': '迁移者营地',
       'festival-center': '节庆中心',
       quarry: '采石场',
       'stone-pit': '采石坑',

@@ -859,6 +859,7 @@ export const en = {
       warehouse: 'Warehouse',
       market: 'Market',
       'caravan-post': 'Caravan post',
+      'migrant-camp': 'Migrant camp',
       'festival-center': 'Festival center',
       quarry: 'Quarry',
       'stone-pit': 'Stone pit',
