@@ -328,6 +328,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					phase := string(sim.DayPhaseAt(view.Seconds).Phase)
 					ambKey := phase + "/" + string(cur.Season) + "/" + cur.Weather
 					if ambKey != lastAmbKey {
+						log.Printf("tiny-town/ui: 环境音输入变化 phase=%s season=%s weather=%q（原始串对照）", phase, cur.Season, cur.Weather)
 						lastAmbKey = ambKey
 						mixer.SetAmbience(phase, string(cur.Season), cur.Weather)
 					}

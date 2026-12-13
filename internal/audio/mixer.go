@@ -193,12 +193,14 @@ func (m *Mixer) playShortNoCooldown(key string, gain float64) {
 // PlayCue 是界面提示音（TS engine.play）：notice-warn/notice-bad/toast 三条，
 // 默认冷却 UI_COOLDOWN_MS=150。
 func (m *Mixer) PlayCue(cue string, cooldownMs int) {
+	log.Printf("tiny-town/audio: cue %s（冷却不走日志）", cue)
 	m.playShort(cue, cooldownMs)
 }
 
 // PlayBuilding 是选中建筑音（TS engine.playBuilding）：每种建筑一条，
 // 冷却按建筑分开 SELECT_COOLDOWN_MS=120。
 func (m *Mixer) PlayBuilding(building string) {
+	log.Printf("tiny-town/audio: 选中建筑音 %s", building)
 	m.playShort("select:"+building, 120)
 }
 

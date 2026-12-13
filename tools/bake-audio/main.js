@@ -341,9 +341,10 @@ async function renderCue(notes, label) {
   const frames = Math.ceil((last + 1.2) * SR) // 余量：释音 + 压缩器 release
   const ctx = new OfflineAudioContext(1, frames, SR)
   const { bus } = sfxGraph(ctx)
+  const sfxBoost = 1.2 // 用户 2026-12-13 音量 +20% 拍板（SFX 播放链已满幅，烘进 WAV）
   const start = 0.01 // sfx.ts:147 playNotes 的起点
   for (const note of notes) {
-    scheduleNote(ctx, bus, null, note.voice, note.midi, start + note.at, note.duration, note.velocity)
+    scheduleNote(ctx, bus, null, note.voice, note.midi, start + note.at, note.duration, note.velocity * sfxBoost)
   }
   const rendered = await ctx.startRendering()
   const data = rendered.getChannelData(0)
@@ -401,27 +402,53 @@ async function renderAmbienceBed(kind) {
   const noise = ctx.createBuffer(1, Math.floor(SR * 2), SR)
   const data = noise.getChannelData(0)
   const rng = mulberry32(mixSeed(0x9e3779b9, 1)) // ambience.ts noiseBufferFor 同款种子
-  for (let i = 0; i < data.length; i++) data[i] = rng() * 2 - 1
+  if (kind === 'wind') {
+    // 风床音色改良（P6 实机拍板，有意偏差）：白噪→粉噪（低频厚高频柔，更像风
+    // "呼"不像"沙"）+ 两节低通 24dB/oct 砍泄漏毛刺——TS 是白噪单节低通，安静环境显沙
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
+    for (let i = 0; i < data.length; i++) {
+      const white = rng() * 2 - 1
+      b0 = 0.99886 * b0 + white * 0.0555179
+      b1 = 0.99332 * b1 + white * 0.0750759
+      b2 = 0.969 * b2 + white * 0.153852
+      b3 = 0.8665 * b3 + white * 0.3104856
+      b4 = 0.55 * b4 + white * 0.5329522
+      b5 = -0.7616 * b5 - white * 0.016898
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11
+      b6 = white * 0.115926
+    }
+  } else {
+    for (let i = 0; i < data.length; i++) data[i] = rng() * 2 - 1 // 雨：白噪（TS 同款，A 拍板保持）
+  }
   const source = ctx.createBufferSource()
   source.buffer = noise
   source.loop = true
   const filter = ctx.createBiquadFilter()
+  const filter2 = ctx.createBiquadFilter()
   if (kind === 'rain') {
     filter.type = 'highpass'
-    filter.frequency.value = 800 // RAIN_HIGHPASS
+    filter.frequency.value = 800 // RAIN_HIGHPASS（单节，TS 同款）
   } else {
     filter.type = 'lowpass'
     filter.frequency.value = 420 // WIND_LOWPASS
+    filter2.type = 'lowpass'
+    filter2.frequency.value = 420 // 第二节：24dB/oct
     const wobble = ctx.createOscillator()
     wobble.frequency.value = 0.07 // WIND_WOBBLE_HZ
     const depth = ctx.createGain()
     depth.gain.value = 420 * 0.4 // WIND_LOWPASS * 0.4
     wobble.connect(depth)
     depth.connect(filter.frequency)
+    depth.connect(filter2.frequency)
     wobble.start()
   }
   source.connect(filter)
-  filter.connect(ctx.destination)
+  if (kind === 'rain') {
+    filter.connect(ctx.destination)
+  } else {
+    filter.connect(filter2)
+    filter2.connect(ctx.destination)
+  }
   source.start()
   const rendered = await ctx.startRendering()
   const out = rendered.getChannelData(0)

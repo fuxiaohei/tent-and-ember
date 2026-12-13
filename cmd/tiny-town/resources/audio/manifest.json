@@ -176,63 +176,6 @@
       "sha256": "c5c87bee7a8a107994d7eeb17d9ddf44affc4d92a44a78aead73289ee54455cf"
     },
     {
-      "name": "sfx.notice-warn",
-      "file": "sfx.notice-warn.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 13143,
-      "durationSeconds": 0.298027,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.129925,
-      "rms": 0.024676,
-      "score": {
-        "cue": "notice-warn",
-        "noteCount": 3
-      },
-      "bytes": 26330,
-      "sha256": "e81a68990b5989b79b010938a6f8f0cc2e1f5a317a0851c844cc772e1186a48e"
-    },
-    {
-      "name": "sfx.notice-bad",
-      "file": "sfx.notice-bad.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 26899,
-      "durationSeconds": 0.609955,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.168009,
-      "rms": 0.060308,
-      "score": {
-        "cue": "notice-bad",
-        "noteCount": 4
-      },
-      "bytes": 53842,
-      "sha256": "ea67230a32bc7ea39d7be87e7664e21b60fa530963c41f906261f40267d93cfa"
-    },
-    {
-      "name": "sfx.toast",
-      "file": "sfx.toast.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 27480,
-      "durationSeconds": 0.623129,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.102273,
-      "rms": 0.032636,
-      "score": {
-        "cue": "toast",
-        "noteCount": 3
-      },
-      "bytes": 55004,
-      "sha256": "f92779b835688987ad39917ae1b58c0ed9e3f29d14df8eb20675db266bb3902d"
-    },
-    {
       "name": "music.festival.autumn",
       "file": "music.festival.autumn.wav",
       "kind": "music",
@@ -311,291 +254,6 @@
       },
       "bytes": 8913008,
       "sha256": "54d504c241a001019de65b22d5309b0f184ff8413ac7561223c4b31509c284ad"
-    },
-    {
-      "name": "sfx.select.base-camp",
-      "file": "sfx.select.base-camp.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22186,
-      "durationSeconds": 0.503084,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.138644,
-      "rms": 0.031432,
-      "score": {
-        "cue": "select:base-camp",
-        "noteCount": 3
-      },
-      "bytes": 44416,
-      "sha256": "e10ff1376644895e15bfecc0f7d7000dd744a3ad4c416023d3585c287d065f00"
-    },
-    {
-      "name": "sfx.select.grand-camp",
-      "file": "sfx.select.grand-camp.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22113,
-      "durationSeconds": 0.501429,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.125099,
-      "rms": 0.03174,
-      "score": {
-        "cue": "select:grand-camp",
-        "noteCount": 3
-      },
-      "bytes": 44270,
-      "sha256": "e9fc8397792b14434c34f06b4eb62b23a3cff727c5efab6177088687e2294b63"
-    },
-    {
-      "name": "sfx.select.great-camp",
-      "file": "sfx.select.great-camp.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22236,
-      "durationSeconds": 0.504218,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.133611,
-      "rms": 0.0344,
-      "score": {
-        "cue": "select:great-camp",
-        "noteCount": 3
-      },
-      "bytes": 44516,
-      "sha256": "355b9af2db683eaa4044b5ef48939ef25ee06c856cf29cc23fbe8749dcd9d92a"
-    },
-    {
-      "name": "sfx.select.lumber-camp",
-      "file": "sfx.select.lumber-camp.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22144,
-      "durationSeconds": 0.502132,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.146558,
-      "rms": 0.031482,
-      "score": {
-        "cue": "select:lumber-camp",
-        "noteCount": 3
-      },
-      "bytes": 44332,
-      "sha256": "193b6b46fd5157b1e13c6006b0362d78f7233e54b7f356b550966fbabf6e6317"
-    },
-    {
-      "name": "sfx.select.timber-camp",
-      "file": "sfx.select.timber-camp.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22266,
-      "durationSeconds": 0.504898,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.15802,
-      "rms": 0.032003,
-      "score": {
-        "cue": "select:timber-camp",
-        "noteCount": 3
-      },
-      "bytes": 44576,
-      "sha256": "67af84aeb274e153ebad47395a4871d500790985ad335f76aa06d05eda08bcc9"
-    },
-    {
-      "name": "sfx.select.sawmill",
-      "file": "sfx.select.sawmill.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22023,
-      "durationSeconds": 0.499388,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.136406,
-      "rms": 0.0319,
-      "score": {
-        "cue": "select:sawmill",
-        "noteCount": 3
-      },
-      "bytes": 44090,
-      "sha256": "09e0c8bf8dc1f3360b7043c571e712bcf0db3c01f058d9c21b30a949b0610c30"
-    },
-    {
-      "name": "sfx.select.warehouse",
-      "file": "sfx.select.warehouse.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22497,
-      "durationSeconds": 0.510136,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.142136,
-      "rms": 0.031308,
-      "score": {
-        "cue": "select:warehouse",
-        "noteCount": 3
-      },
-      "bytes": 45038,
-      "sha256": "cc3a9d6f575b886c286e5ad1913d9d3d901fed18a09c7425af83d1981d4d77d8"
-    },
-    {
-      "name": "sfx.select.festival-center",
-      "file": "sfx.select.festival-center.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22410,
-      "durationSeconds": 0.508163,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.152855,
-      "rms": 0.033323,
-      "score": {
-        "cue": "select:festival-center",
-        "noteCount": 3
-      },
-      "bytes": 44864,
-      "sha256": "93e0851a157f4f8701f9922f4eb7c426b81a582baca9eb07373a3f803d199093"
-    },
-    {
-      "name": "sfx.select.market",
-      "file": "sfx.select.market.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22483,
-      "durationSeconds": 0.509819,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.145885,
-      "rms": 0.032475,
-      "score": {
-        "cue": "select:market",
-        "noteCount": 3
-      },
-      "bytes": 45010,
-      "sha256": "327a1f9f21dc71bec198e1f608d76cf66ca01e3d3ba3202a9c341d68c86996b2"
-    },
-    {
-      "name": "sfx.select.caravan-post",
-      "file": "sfx.select.caravan-post.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 25794,
-      "durationSeconds": 0.584898,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.155938,
-      "rms": 0.030678,
-      "score": {
-        "cue": "select:caravan-post",
-        "noteCount": 3
-      },
-      "bytes": 51632,
-      "sha256": "3d7eb9db41255456dea164bb98e9ca6d78e753b75d2b86874c84f95932414062"
-    },
-    {
-      "name": "sfx.select.quarry",
-      "file": "sfx.select.quarry.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22324,
-      "durationSeconds": 0.506213,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.13658,
-      "rms": 0.032925,
-      "score": {
-        "cue": "select:quarry",
-        "noteCount": 3
-      },
-      "bytes": 44692,
-      "sha256": "6cdb0d06a807cddea4c5a1daf0a322a796d2852a292ce99880da43a6db946dea"
-    },
-    {
-      "name": "sfx.select.fishery",
-      "file": "sfx.select.fishery.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 25621,
-      "durationSeconds": 0.580975,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.131707,
-      "rms": 0.03066,
-      "score": {
-        "cue": "select:fishery",
-        "noteCount": 3
-      },
-      "bytes": 51286,
-      "sha256": "28bd24fc25c47b7901ceb178191897bdfc7e49206de0dc1f1633b2e4806d4c78"
-    },
-    {
-      "name": "sfx.select.smokehouse",
-      "file": "sfx.select.smokehouse.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22224,
-      "durationSeconds": 0.503946,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.136516,
-      "rms": 0.031291,
-      "score": {
-        "cue": "select:smokehouse",
-        "noteCount": 3
-      },
-      "bytes": 44492,
-      "sha256": "9064f62b48c1856b8f2fe2b121ad8333d1e1b2bb2e5a1ab03d59bf59fdb6a520"
-    },
-    {
-      "name": "sfx.select.plantation",
-      "file": "sfx.select.plantation.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 39935,
-      "durationSeconds": 0.905556,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.148507,
-      "rms": 0.027116,
-      "score": {
-        "cue": "select:plantation",
-        "noteCount": 3
-      },
-      "bytes": 79914,
-      "sha256": "8bc812d9d12c87712b81822a0062cf941fd932c3fcbfc2667e617360ae23c8df"
-    },
-    {
-      "name": "sfx.select.residence",
-      "file": "sfx.select.residence.wav",
-      "kind": "sfx",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 22290,
-      "durationSeconds": 0.505442,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.138927,
-      "rms": 0.031317,
-      "score": {
-        "cue": "select:residence",
-        "noteCount": 3
-      },
-      "bytes": 44624,
-      "sha256": "ee62677b34e5b6ceef138aa515b99e76b169e28d5c3e7259fa2cd240afc9616b"
     },
     {
       "name": "music.festival.spring",
@@ -695,25 +353,6 @@
       },
       "bytes": 882044,
       "sha256": "46249cfa6af2c3da4928ba7adb913edbf30ee90ac084dabbfb5a48b42df3cb1e"
-    },
-    {
-      "name": "ambience.wind",
-      "file": "ambience.wind.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 441000,
-      "durationSeconds": 10,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.008401,
-      "rms": 0.002027,
-      "score": {
-        "kind": "wind",
-        "seconds": 10
-      },
-      "bytes": 882044,
-      "sha256": "44ef9bd640386fc2e521a0cb1246d40b3bf4490e9c96b2ecc06184fd3977bc97"
     },
     {
       "name": "ambience.bird.1",
@@ -834,6 +473,367 @@
       },
       "bytes": 17684,
       "sha256": "42c4b4b36979213c39b6d3fa7f6871d565a9f613dbebd201954fba0e9a7fdc37"
+    },
+    {
+      "name": "ambience.wind",
+      "file": "ambience.wind.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 441000,
+      "durationSeconds": 10,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.011131,
+      "rms": 0.002986,
+      "score": {
+        "kind": "wind",
+        "seconds": 10
+      },
+      "bytes": 882044,
+      "sha256": "9fa79cf57800069ff458f8a502c05322e07c65f23056c9ee068358358721f2f5"
+    },
+    {
+      "name": "sfx.notice-warn",
+      "file": "sfx.notice-warn.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 13143,
+      "durationSeconds": 0.298027,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.155854,
+      "rms": 0.029608,
+      "score": {
+        "cue": "notice-warn",
+        "noteCount": 3
+      },
+      "bytes": 26330,
+      "sha256": "b76c7e694c73560c6e30ca7deee8e3586c5121f7d7cb7cbe0a5e1e75e2d61b6f"
+    },
+    {
+      "name": "sfx.notice-bad",
+      "file": "sfx.notice-bad.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 26903,
+      "durationSeconds": 0.610045,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.201592,
+      "rms": 0.072386,
+      "score": {
+        "cue": "notice-bad",
+        "noteCount": 4
+      },
+      "bytes": 53850,
+      "sha256": "7ce92c881f78a97a8c088a335dd014fde5a8d10ee45802c0e66d33a3cd490190"
+    },
+    {
+      "name": "sfx.toast",
+      "file": "sfx.toast.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 27635,
+      "durationSeconds": 0.626644,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.122727,
+      "rms": 0.039054,
+      "score": {
+        "cue": "toast",
+        "noteCount": 3
+      },
+      "bytes": 55314,
+      "sha256": "4c29dc04911a7443e0f44fa65227e998ad6993582ff597c71398d034cc4f8b49"
+    },
+    {
+      "name": "sfx.select.base-camp",
+      "file": "sfx.select.base-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22337,
+      "durationSeconds": 0.506508,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.166359,
+      "rms": 0.037591,
+      "score": {
+        "cue": "select:base-camp",
+        "noteCount": 3
+      },
+      "bytes": 44718,
+      "sha256": "e3b6ebf5f6954f8fc2abc63293f6a9788460c368e3cf2f840e54b200dbf26851"
+    },
+    {
+      "name": "sfx.select.grand-camp",
+      "file": "sfx.select.grand-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22312,
+      "durationSeconds": 0.505941,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.150105,
+      "rms": 0.037918,
+      "score": {
+        "cue": "select:grand-camp",
+        "noteCount": 3
+      },
+      "bytes": 44668,
+      "sha256": "c40e955affb93ce9e6e2af24849368db6cea12f7ca9d6940eb4c290937767a62"
+    },
+    {
+      "name": "sfx.select.great-camp",
+      "file": "sfx.select.great-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22314,
+      "durationSeconds": 0.505986,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.160354,
+      "rms": 0.041208,
+      "score": {
+        "cue": "select:great-camp",
+        "noteCount": 3
+      },
+      "bytes": 44672,
+      "sha256": "f7cbf49964cfb390f56f2b023be579357bcf538a851d9845232883f9973a7708"
+    },
+    {
+      "name": "sfx.select.lumber-camp",
+      "file": "sfx.select.lumber-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22412,
+      "durationSeconds": 0.508209,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.175876,
+      "rms": 0.037552,
+      "score": {
+        "cue": "select:lumber-camp",
+        "noteCount": 3
+      },
+      "bytes": 44868,
+      "sha256": "903785712e8f26ca1b7fb67948eba137d0b7db1160c957e7dd22c7171d0d5417"
+    },
+    {
+      "name": "sfx.select.timber-camp",
+      "file": "sfx.select.timber-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22403,
+      "durationSeconds": 0.508005,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.189622,
+      "rms": 0.038285,
+      "score": {
+        "cue": "select:timber-camp",
+        "noteCount": 3
+      },
+      "bytes": 44850,
+      "sha256": "d8b4ab796a1b69d720d88f6177d4ffebf94582e483791cdd47233b0a55a07b6f"
+    },
+    {
+      "name": "sfx.select.sawmill",
+      "file": "sfx.select.sawmill.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22358,
+      "durationSeconds": 0.506984,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.163672,
+      "rms": 0.037992,
+      "score": {
+        "cue": "select:sawmill",
+        "noteCount": 3
+      },
+      "bytes": 44760,
+      "sha256": "c4e61f543e6580dadd7c899cb3fec8c722d331a3c6e6a83754ade7dc23e56183"
+    },
+    {
+      "name": "sfx.select.festival-center",
+      "file": "sfx.select.festival-center.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22678,
+      "durationSeconds": 0.51424,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.183427,
+      "rms": 0.03975,
+      "score": {
+        "cue": "select:festival-center",
+        "noteCount": 3
+      },
+      "bytes": 45400,
+      "sha256": "f9ef8dd643d0e264ed646a00f8ea1e886ab9f9476835c75d1018988f1b46b5ab"
+    },
+    {
+      "name": "sfx.select.warehouse",
+      "file": "sfx.select.warehouse.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22532,
+      "durationSeconds": 0.51093,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.170563,
+      "rms": 0.03754,
+      "score": {
+        "cue": "select:warehouse",
+        "noteCount": 3
+      },
+      "bytes": 45108,
+      "sha256": "9e8acbd61962cd6c13942182551d712f6ba4ff0b892835773142f853b86872ef"
+    },
+    {
+      "name": "sfx.select.market",
+      "file": "sfx.select.market.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22614,
+      "durationSeconds": 0.512789,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.175062,
+      "rms": 0.038857,
+      "score": {
+        "cue": "select:market",
+        "noteCount": 3
+      },
+      "bytes": 45272,
+      "sha256": "f70091377b61d3f4504041a15e722d4575a11928be1dd1948c056014eedef1f5"
+    },
+    {
+      "name": "sfx.select.caravan-post",
+      "file": "sfx.select.caravan-post.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 26132,
+      "durationSeconds": 0.592562,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.187125,
+      "rms": 0.036575,
+      "score": {
+        "cue": "select:caravan-post",
+        "noteCount": 3
+      },
+      "bytes": 52308,
+      "sha256": "d8cc5e0b2dfb0a6190fd98370f1473b9f54f40e1c0bab2afa693b49595040f61"
+    },
+    {
+      "name": "sfx.select.quarry",
+      "file": "sfx.select.quarry.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22326,
+      "durationSeconds": 0.506259,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.1639,
+      "rms": 0.039508,
+      "score": {
+        "cue": "select:quarry",
+        "noteCount": 3
+      },
+      "bytes": 44696,
+      "sha256": "6dcc2b217264f27229bd5dd712d19bb5ae3554484b3995357f05323d76f787e4"
+    },
+    {
+      "name": "sfx.select.fishery",
+      "file": "sfx.select.fishery.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 25955,
+      "durationSeconds": 0.588549,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.158049,
+      "rms": 0.036553,
+      "score": {
+        "cue": "select:fishery",
+        "noteCount": 3
+      },
+      "bytes": 51954,
+      "sha256": "cc55858797a7b40aee68d51f00bf0b44f8936fa8e62df04c0ac0cf6649fbda62"
+    },
+    {
+      "name": "sfx.select.smokehouse",
+      "file": "sfx.select.smokehouse.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22418,
+      "durationSeconds": 0.508345,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.163806,
+      "rms": 0.037387,
+      "score": {
+        "cue": "select:smokehouse",
+        "noteCount": 3
+      },
+      "bytes": 44880,
+      "sha256": "d755d3509efe832d7f5e4abdaff2ab36b4732372d4ce14d0b9d01c6b7b08be7d"
+    },
+    {
+      "name": "sfx.select.plantation",
+      "file": "sfx.select.plantation.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 40286,
+      "durationSeconds": 0.913515,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.178209,
+      "rms": 0.032396,
+      "score": {
+        "cue": "select:plantation",
+        "noteCount": 3
+      },
+      "bytes": 80616,
+      "sha256": "21872900944d170f55db7602bc7696e21ea091ab29a94c327c9a3da63be82c4c"
+    },
+    {
+      "name": "sfx.select.residence",
+      "file": "sfx.select.residence.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22292,
+      "durationSeconds": 0.505488,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.166727,
+      "rms": 0.037578,
+      "score": {
+        "cue": "select:residence",
+        "noteCount": 3
+      },
+      "bytes": 44628,
+      "sha256": "50533aeae11c94f12798d4cb5dd74bd36f5a3deb38927887155e299f34143213"
     }
   ]
 }

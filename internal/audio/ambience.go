@@ -11,6 +11,7 @@ package audio
 
 import (
 	"log"
+	"os"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/audio"
@@ -42,7 +43,11 @@ const ambienceBusGain = AmbienceGain * 0.85 * 0.9
 
 // ambienceListenTrim 是听感系数（用户实机定的 0.7）：TS 参考混音略响，
 // 整体环境音收一档（2026-12-13 实机拍板）。
-const ambienceListenTrim = 0.7
+const ambienceListenTrim = 0.84 // 0.7×1.2（用户 2026-12-13 音量 +20% 拍板）
+
+// windListenTrim 是风床的额外一档（实机再拍板）：风=白噪低通合成（TS 音色），
+// 安静环境里低频轰显"沙沙"，单独压到 0.45。
+const windListenTrim = 0.45
 
 // AmbienceLevelsOf 是目标音量表（TS ambienceLevels 1:1）：
 // 时段 × 季节 × 天气 → 四层系数。
@@ -144,16 +149,20 @@ type ambience struct {
 	wind             *audio.Player // 风床（常开循环）
 	birdOn, insectOn bool          // 排期在不在（每层只留一个待触发）
 	targets          AmbienceLevels
+	mutedShorts      bool // 调试开关：排期短声静音
 	disposed         bool
 }
 
 func newAmbience(m *Mixer) *ambience {
 	a := &ambience{m: m, rng: newAmbienceRng()}
-	a.rain = newLoopPlayer(m, "asset:audio/ambience.rain.wav")
-	a.wind = newLoopPlayer(m, "asset:audio/ambience.wind.wav")
-	setPlayerVolume(m, a.rain, 0)
-	setPlayerVolume(m, a.wind, 0)
-	log.Printf("tiny-town/audio: 环境音起（雨风循环床常开）")
+	// TINY_TOWN_AMBIENCE 调试开关（沙沙声二分定位）：off=全静 / rain=只雨床 /
+	// wind=只风床 / birds=只排期短声 / 全缺省=正常。
+	mode := os.Getenv("TINY_TOWN_AMBIENCE")
+	log.Printf("tiny-town/audio: 环境音起（mode=%q，雨风循环床常开）", mode)
+	// 床按需建（ensureBed）——这里只管调试开关的短声静音。
+	if mode == "off" || mode == "rain" || mode == "wind" {
+		a.mutedShorts = true // 排期短声一起关
+	}
 	return a
 }
 
@@ -163,8 +172,11 @@ func (a *ambience) setLevels(next AmbienceLevels) {
 		return
 	}
 	a.targets = next
-	rampPlayer(a.m, a.rain, next.Rain*ambienceListenTrim, AmbienceFadeSeconds) // TRIM×busGain 烘进 WAV，层系数×听感
-	rampPlayer(a.m, a.wind, next.Wind*ambienceListenTrim, AmbienceFadeSeconds)
+	// 按需建 / 拆床（P6 沙沙声根因绕法）：平台 AudioOpen 只存 volume 不设
+	// native、AudioSet 又判"值未变"不发命令 → 起播默认音量恒响。不需要的床
+	// 干脆不建 / 不播（rain=0 时没有雨床 = 没有沙沙），要响的床起播即正确音量。
+	a.ensureBed(&a.rain, "asset:audio/ambience.rain.wav", next.Rain*ambienceListenTrim)
+	a.ensureBed(&a.wind, "asset:audio/ambience.wind.wav", next.Wind*ambienceListenTrim*windListenTrim)
 	if next.Birds > 0 {
 		if !a.birdOn {
 			a.birdOn = true
@@ -216,6 +228,9 @@ func (a *ambience) schedule(lo, hi float64, bird bool) {
 
 // fire 响一声短鸣（bird=一串啁啾变体 / insect=单唧变体；固定盐随机选变体）。
 func (a *ambience) fire(bird bool) {
+	if a.mutedShorts {
+		return
+	}
 	variant := 1 + int(a.rng.next()*3)
 	if variant > 3 {
 		variant = 3
@@ -252,17 +267,42 @@ func (a *ambience) dispose() {
 
 // —— 播放器小工具（渐变 = 小步 SetVolume；Player 方法归引擎 goroutine）——
 
-func newLoopPlayer(m *Mixer, uri string) *audio.Player {
+func newLoopPlayer(m *Mixer, uri string, silent bool) *audio.Player {
 	p := audio.NewPlayer(m.cx, core.AudioSource{URI: uri}, core.AudioPlayerOptions{
 		OnError: func(err error) { log.Printf("tiny-town/audio: 循环床失败 %s：%v", uri, err) },
 	})
 	p.SetLoop(true)
+	p.SetVolume(0) // 先静音再起播：Play 默认音量 1.0，反了会开场全幅度沙沙（实机实证）
+	if silent {
+		log.Printf("tiny-town/audio: 床不 Play（实证档）%s", uri)
+		return p
+	}
 	p.Play(func(err error) {
 		if err != nil {
 			log.Printf("tiny-town/audio: 循环床播放失败 %s：%v", uri, err)
 		}
 	})
 	return p
+}
+
+// ensureBed 按需建 / 拆循环床：target>0 建床起播（渐入到目标音量）；
+// target=0 拆床（Pause+Close）——不建就不响，绕开平台静音坑。
+func (a *ambience) ensureBed(slot **audio.Player, uri string, target float64) {
+	if target <= 0.0001 {
+		if *slot != nil {
+			log.Printf("tiny-town/audio: 床拆 %s", uri)
+			p := *slot
+			*slot = nil
+			a.m.cx.Post(func() { p.Pause(); p.Close() })
+		}
+		return
+	}
+	if *slot == nil {
+		log.Printf("tiny-town/audio: 床起 %s（→%.3f）", uri, target)
+		*slot = newLoopPlayer(a.m, uri, false)
+		setPlayerVolume(a.m, *slot, 0)
+	}
+	rampPlayer(a.m, *slot, target, AmbienceFadeSeconds)
 }
 
 func setPlayerVolume(m *Mixer, p *audio.Player, v float64) {
@@ -287,5 +327,6 @@ func rampPlayer(m *Mixer, p *audio.Player, target, seconds float64) {
 				time.Sleep(time.Duration(seconds * float64(time.Second) / float64(steps)))
 			}
 		}
+		log.Printf("tiny-town/audio: 循环床渐变完 → %.3f", target)
 	}()
 }
