@@ -53,7 +53,7 @@
         "quantumAligned": 128
       },
       "bytes": 7362672,
-      "sha256": "e84080d6e0ddb76599e4d668b6211d845f580572761d1acfb4eb66010c0c03de"
+      "sha256": "7012239ee1666dcc18774030a21be260e18d41e73aa2097e322bf8bbc0c2479b"
     },
     {
       "name": "music.summer",
@@ -93,7 +93,7 @@
         "quantumAligned": 128
       },
       "bytes": 6048368,
-      "sha256": "cc0821746a6676b1d6bffedc664c9d5486d9359555aa131e9476462a49195df8"
+      "sha256": "669692d9ab787375fef222c72af6f32e40dd3ed0b30d1635346d433488f12d1a"
     },
     {
       "name": "music.autumn",
@@ -133,7 +133,7 @@
         "quantumAligned": 128
       },
       "bytes": 8913008,
-      "sha256": "3d7bba4c0ec710f312cdc2b4d6e58c84f1a5ea9ce9828b81200743a511c20081"
+      "sha256": "16ef3b0701b2b0744bcecf0817551d69b1b87c40d1a1bead6d738f03ed38a19d"
     },
     {
       "name": "music.winter",
@@ -173,7 +173,7 @@
         "quantumAligned": 128
       },
       "bytes": 10584176,
-      "sha256": "c5c87bee7a8a107994d7eeb17d9ddf44affc4d92a44a78aead73289ee54455cf"
+      "sha256": "52bebe8e8155ccedb60d0cbfd9fe8be2ed69c7efee2c0434123ab09426ad8e24"
     },
     {
       "name": "music.festival.autumn",

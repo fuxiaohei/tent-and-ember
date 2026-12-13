@@ -90,8 +90,13 @@ type SoundScore struct {
 	LoopFramesIdeal float64 `json:"loopFramesIdeal"`
 	QuantumAligned  int     `json:"quantumAligned"`
 	// sfx
-	Cue       string `json:"cue"`
-	NoteCount int    `json:"noteCount"`
+	Cue       string `json:"cue,omitempty"`
+	NoteCount int    `json:"noteCount,omitempty"`
+	// ambience（P6.1-0 环境音烘增量：床/变体的元数据）
+	Kind    string `json:"kind,omitempty"`
+	Variant int    `json:"variant,omitempty"`
+	Events  int    `json:"events,omitempty"`
+	Seconds int    `json:"seconds,omitempty"`
 }
 
 // SoundRef 指向 manifest.json 里的一条声音记录（含字段路径，报错定位用）。
@@ -163,8 +168,10 @@ func validateSoundSemantics(ref SoundRef) error {
 		if snd.Loop != nil {
 			return loaderr.Errorf(ref.Field, fixWAV, "%s 是 sfx 却记了循环（sfx 为单发）", snd.File)
 		}
+	case "ambience":
+		// 环境音（P6.1-0）：雨/风床整文件循环、鸟/虫变体单发——两种形态都合法
 	default:
-		return loaderr.Errorf(ref.Field, fixWAV, "%s 的 kind %q 不认得（music/sfx）", snd.File, snd.Kind)
+		return loaderr.Errorf(ref.Field, fixWAV, "%s 的 kind %q 不认得（music/sfx/ambience）", snd.File, snd.Kind)
 	}
 	if l := snd.Loop; l != nil {
 		if l.StartFrames < 0 || l.EndFrames > snd.Frames || l.StartFrames >= l.EndFrames {

@@ -28,12 +28,13 @@ func loadAudioManifest(t *testing.T) *AudioManifest {
 	return &m
 }
 
-// TestAudioManifest 全语料校验：清单 20 条声音的 WAV 都要能装载，
-// 且格式/循环点约定成立（music 立体声带 smpl 循环，sfx 单发单声道）。
+// TestAudioManifest 全语料校验：清单 34 条声音（P6.1-0 起）的 WAV 都要能装载，
+// 且格式/循环点约定成立（music 立体声带 smpl 循环，sfx 单发单声道，
+// ambience 床循环 / 变体单发）。
 func TestAudioManifest(t *testing.T) {
 	m := loadAudioManifest(t)
-	if len(m.Sounds) != 20 {
-		t.Errorf("声音条数 = %d，期望 20", len(m.Sounds))
+	if len(m.Sounds) != 34 {
+		t.Errorf("声音条数 = %d，期望 34", len(m.Sounds))
 	}
 	for _, ref := range m.Refs() {
 		snd := ref.Sound
@@ -45,6 +46,11 @@ func TestAudioManifest(t *testing.T) {
 		case "sfx":
 			if snd.Loop != nil || snd.Channels != 1 {
 				t.Errorf("%s: sfx 应单声道单发，得到 channels=%d loop=%v", snd.Name, snd.Channels, snd.Loop)
+			}
+		case "ambience":
+			// 环境音：雨/风床循环、鸟/虫变体单发（都单声道）
+			if snd.Channels != 1 {
+				t.Errorf("%s: ambience 应单声道，得到 channels=%d", snd.Name, snd.Channels)
 			}
 		default:
 			t.Errorf("%s: kind %q 不认得", snd.Name, snd.Kind)
