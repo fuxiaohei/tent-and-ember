@@ -145,6 +145,7 @@ type Scene struct {
 	props     *sim.MapProps       // 4.3 树石批次
 	tiles     *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
 	sites     []game.SiteOnIsland // 4.4 建筑三态
+	prevSites []game.SiteOnIsland // 上次置脏时的内容（SetSites 比较用，4.8 性能修）
 	caravan   *world.CaravanView  // 4.5 商队
 	fields    []sim.FarmFieldView // 4.6 田地
 	roads     []sim.RoadLink      // 4.3 土路
@@ -611,6 +612,7 @@ func (s *Scene) rebuildProps() {
 	}
 	// —— 树 / 石节（P4.3）：props 树 + 院内装饰树 ——
 	if s.natureDirty || s.sitesDirty {
+		log.Printf("tiny-town/render: 重建树批 natureDirty=%v sitesDirty=%v trees=%d", s.natureDirty, s.sitesDirty, len(treeItemsProbe(s)))
 		var treeItems []sim.TreePlacement
 		var rocks []sim.RockPlacement
 		if s.props != nil {
@@ -944,9 +946,18 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 		return
 	}
 	if s.props == nil || !slices.Equal(s.props.Trees, props.Trees) || !slices.Equal(s.props.Rocks, props.Rocks) {
+		log.Printf("tiny-town/render: SetProps 判定不等 → natureDirty（trees %d→%d rocks %d→%d）", len(s.props.Trees), len(props.Trees), len(s.props.Rocks), len(props.Rocks))
 		s.natureDirty = true
 	}
 	s.props = props
+}
+
+// treeItemsProbe 是日志用的树数（重建日志里对照）。
+func treeItemsProbe(s *Scene) []sim.TreePlacement {
+	if s.props == nil {
+		return nil
+	}
+	return s.props.Trees
 }
 
 // SetTiles 同步格子表：砍树 / 采石后可走范围会变，拾取与居民层兜底读新表。P4.7 起用，先收状态。
@@ -986,9 +997,36 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 	}
 	s.sites = sites
 	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）；建筑批次也跟着重建。
-	s.sitesDirty = true
-	s.natureDirty = true
-	s.roadsDirty = true
+	// 只在几何真变时置脏（4.8 性能修 round 2）：只比几何四字段——Working/Paused/WorkNow
+	// 是逐帧状态（工人出没/时段），变了不该重建几何批；此前整结构 DeepEqual 被状态帧
+	// 每帧打破 → 树批每帧重建（sample 两次采样实证 buildTreeBatch 35% CPU）。
+	if !equalSiteGeometry(s.prevSites, sites) {
+		s.prevSites = sites
+		s.sitesDirty = true
+		s.natureDirty = true
+		s.roadsDirty = true
+		log.Printf("tiny-town/render: 站点几何变 → 重建批（%d 座）", len(sites))
+	}
+}
+
+// equalSiteGeometry 只比几何四字段（Coord/Annex/Building/Stage）：
+// 状态字段（Working/Paused/WorkNow）是逐帧帧，不参与重建判定。
+func equalSiteGeometry(a, b []game.SiteOnIsland) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Coord != b[i].Coord || a[i].Building != b[i].Building || a[i].Stage != b[i].Stage {
+			return false
+		}
+		if (a[i].Annex == nil) != (b[i].Annex == nil) {
+			return false
+		}
+		if a[i].Annex != nil && *a[i].Annex != *b[i].Annex {
+			return false
+		}
+	}
+	return true
 }
 
 // SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。P4.5 实现，先收状态。

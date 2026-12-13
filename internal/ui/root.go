@@ -98,7 +98,6 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		desktop.SetTitle(cx, cfg.Title)
 		_ = cx.RegisterFont(fonts.Baloo2)
 		i18n.Bind(cx)
-		ProbeAudioFormats(cx) // 临时音频格式探测（P6.1，测完删）
 		// —— P6.3 设置持久化（core.Persisted 对应 TS localStorage 三键）——
 		musicPref := core.NewPersisted[bool](cx, "tiny-town/music", true, core.PersistOptions{})
 		sfxPref := core.NewPersisted[bool](cx, "tiny-town/sfx", true, core.PersistOptions{})
@@ -296,6 +295,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 揭幕期游戏暂停（TS paused={loading()} + createEffect 同款）：边沿触发，
 			// 只在 paused 翻转时动倍率，不跟用户后来的手动倍率打架。
 			pausedLatch := gh.Paused()
+			log.Printf("tiny-town/ui: loading 揭幕期开始（游戏暂停、音乐不起播）")
 			drv = game.NewGameDriver(game.GameDriverOptions{
 				Frame:   sim.GridFrame,
 				Seed:    &seed,
@@ -311,9 +311,12 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					if gh.Paused() != pausedLatch {
 						pausedLatch = gh.Paused()
 						if pausedLatch {
+							log.Printf("tiny-town/ui: loading 揭幕期开始（游戏暂停、音乐不起播）")
 							drv.SetSpeed(0)
 						} else {
+							log.Printf("tiny-town/ui: loading 揭幕结束 → 起播音乐 season=%s", cur.Season)
 							drv.SetSpeed(sim.DefaultSpeed)
+							mixer.SetSeason(string(cur.Season)) // P6.1：揭幕结束才起播（loading 中不播）
 						}
 					}
 					next := cur
@@ -453,7 +456,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						// TS setFailure(render.unsupported)：全屏兜底文案盖在空白页面上
 						failure.Set(i18n.T().Render.Unsupported)
 					case game.SceneReadyEvent:
-						log.Printf("tiny-town/ui: 场景就绪")
+						log.Printf("tiny-town/ui: 场景就绪（揭幕未完，音乐等揭幕结束）")
 						settled.Set(true)
 					case game.ZoomChangedEvent:
 						log.Printf("tiny-town/ui: 缩放事件 zoom=%.2f", e.Zoom)
@@ -1120,6 +1123,16 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				start.Page(cx, first, start.Hooks{
 					Build:   buildGame,
 					Settled: func() bool { return settled.GetUntracked() },
+					// 揭幕完事才恢复倍率与起播音乐（OnFrame 帧检测在揭幕期暂停时不会跑，会死锁）。
+					OnUnveiled: func() {
+						season := "spring"
+						if drv != nil {
+							drv.SetSpeed(sim.DefaultSpeed)
+							season = string(sim.CalendarAt(drv.View().Seconds).Season)
+						}
+						log.Printf("tiny-town/ui: loading 揭幕结束 → 恢复倍率 + 起播音乐 season=%s", season)
+						mixer.SetSeason(season)
+					},
 				}),
 				debug.View(cx), // release 构建下为 nil
 			},

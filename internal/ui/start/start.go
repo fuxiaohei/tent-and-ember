@@ -27,6 +27,9 @@ type Hooks struct {
 	Build func(cx *core.Scope, round Round, gh GameHooks) core.Node
 	// Settled 场景就绪 / 建失败都算完事（root 侧盯 SceneReady/SceneFailed）。
 	Settled func() bool
+	// OnUnveiled 是揭幕完事回调（TS HomeView 的 loading 翻转 effect）：
+	// 恢复倍率与音频起播挂这里（不能靠帧检测——揭幕期世界暂停、OnFrame 不跑）。
+	OnUnveiled func()
 }
 
 // GameHooks 是启动页 ⇄ 游戏子树的回接口（TS HomeViewProps 的 onRestart/paused）。
@@ -35,6 +38,8 @@ type GameHooks struct {
 	// 写失败，启动页顶部弹提示。
 	OnRestart func(saveFailed bool)
 	// Paused 是揭幕期的游戏暂停（TS paused={loading()}）：loading 中世界不走。
+	// 用 GetUntracked 读——在 Build 期订阅 loading 会让揭幕完事时 Dynamic 重建
+	// 重调 Build（双场景双渲染，fps 排查实证）。
 	Paused func() bool
 }
 
@@ -141,6 +146,9 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 				if !now.Before(finishAt) {
 					log.Printf("tiny-town/start: 揭幕完事（最小 %dms + 收尾 %dms）", loadingMinMS, loadingFillMS)
 					loading.Set(false)
+					if hooks.OnUnveiled != nil {
+						hooks.OnUnveiled()
+					}
 					return // 揭幕完事，链收摊
 				}
 			case minDone && hooks.Settled():
@@ -291,7 +299,7 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 							saveFailed.Set(failed)
 							game.Set(nil) // 游戏子树随 Dynamic 拆（cleanup 停帧循环 + dispose）
 						},
-						Paused: func() bool { return loading.Get() },
+						Paused: func() bool { return loading.GetUntracked() },
 					})
 				}
 				// TS <Show when={game() === null}>：回启动页后可带保存失败提示
