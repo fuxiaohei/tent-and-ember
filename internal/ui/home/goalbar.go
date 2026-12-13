@@ -47,7 +47,7 @@ type GoalBarData struct {
 // GoalBarActions 是目标条回调（TS onOpen / onOpenReport）。
 type GoalBarActions struct {
 	ToggleChronicle func(open bool) // 开 / 关镇志面板（开时让放置，root 接）
-	OpenReport      func()          // 镇志图标：建镇总结弹框（5.9 钩子）
+	OpenReport      func()          // 镇志图标：建镇总结弹框（5.9-2 已接 openReport）
 }
 
 // goalLabel 是主行标题：建镇后换成 AGE III 标题（TS label()）。

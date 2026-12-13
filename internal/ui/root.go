@@ -181,6 +181,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			photoWeather := core.NewSignal[string](cx, "")
 			photoCapturing := core.NewSignal[bool](cx, false)
 			photoHint := core.NewSignal[string](cx, "")
+			photoHintGen := 0                                  // 提示代数：旧定时器不清新提示（2 秒内两次失败的竞态）
 			photoSeasonOpen := core.NewSignal[bool](cx, false) // 三枚下拉开合（长命，重建不丢）
 			photoWeatherOpen := core.NewSignal[bool](cx, false)
 			photoPhaseOpen := core.NewSignal[bool](cx, false)
@@ -569,10 +570,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			modalOpen := func() bool {
 				return loadOpen.Get() || restartOpen.Get() || reportOpen.Get()
 			}
-			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8-1 已接)
-			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。
-			var photoActive func() bool // 5.9 接：photo() 判定（Esc photo 层与空格闸口共用）
-			var photoExit func()        // 5.9 接：exitPhoto()（Esc photo 层的动作）
+			// Esc 分层让位（TS 同序）：photo → placing → chronicle 坞 → 人物卡（全部已接）
+			// （收人不动格，TS focusVillager(null) 同款）。
+			var photoActive func() bool // photo() 判定（Esc photo 层与空格闸口共用）
+			var photoExit func()        // exitPhoto()（Esc photo 层的动作）
 			var escChronicle func() bool
 			cx.OnKey("escape", func() {
 				if modalOpen() {
@@ -684,9 +685,15 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						photoCapturing.Set(false)
 						if err != nil || len(png) == 0 {
 							log.Printf("tiny-town/ui: 截图失败：%v", err)
+							photoHintGen++
+							gen := photoHintGen
 							photoHint.Set(i18n.T().Photo.Failed)
 							cx.Run(func() {
-								cx.AfterFunc(2*time.Second, func() { photoHint.Set("") })
+								cx.AfterFunc(2*time.Second, func() {
+									if gen == photoHintGen { // 旧代不清新提示
+										photoHint.Set("")
+									}
+								})
 							})
 							return
 						}

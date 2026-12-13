@@ -17,7 +17,7 @@ import (
 // festivalSpotOf 这一场里他的站位：先分先得，池子空了没份（TS festivalSpotOf）。
 func (s *Scene) festivalSpotOf(w *villagerWalker, center sim.TileCoord, spots []sim.FestivalSpot) *sim.FestivalSpot {
 	if spot, ok := s.festivalAssign[w.villager.ID]; ok {
-		return &spot
+		return &spot // 按 ok 判（零值站位 Coord{0,0} 也是合法分配）
 	}
 	if len(s.festivalAssign) >= len(spots) {
 		return nil
@@ -34,8 +34,10 @@ func (s *Scene) stepFestivalWalkers(sceneSeconds, clock float64) {
 	if center == nil {
 		// 散场：fest 态的人送回家（TS setFestival(null) 另行处理同款）
 		for _, w := range s.walkers {
-			if w.mode == walkerFest || (w.mode == walkerWalk && s.festivalAssign[w.villager.ID] != sim.FestivalSpot{}) {
+			_, assigned := s.festivalAssign[w.villager.ID]
+			if w.mode == walkerFest || (w.mode == walkerWalk && assigned) {
 				delete(s.festivalAssign, w.villager.ID)
+				delete(s.festivalWalk, w.villager.ID)
 				if w.at != nil {
 					s.beginGoHome(w, *w.at)
 				} else {
