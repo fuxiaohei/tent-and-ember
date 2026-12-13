@@ -68,6 +68,7 @@ import {
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
 import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
@@ -423,6 +424,19 @@ export async function createAssetPanel(
       const parts = FIELDS[specimen.id](crop)
       group.add(new Mesh(adopt(parts.body), cropMaterial))
       group.add(new Mesh(adopt(parts.shadow), buildingMaterials.shadow))
+      animates = true
+      return
+    }
+
+    if (specimen.kind === 'part') {
+      // 构件就是一件建成的小件：旗照飘、火照烧、烟照冒，没有工地阶段
+      camp = mountFinishedBuilding(
+        group,
+        PARTS[specimen.id](),
+        buildingMaterials,
+        flagMaterial,
+        { track: adopt },
+      )
       animates = true
       return
     }

@@ -257,6 +257,53 @@
   gap: 4px;
 }
 
+/* 二级分类头：只在构件里分段，可点开 / 收起 —— 比分类头浅一档、缩进一点，字号守 15px 不缩 */
+.assets_group-sub-wrap {
+  margin: 6px 0 2px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.assets_group-sub-wrap:first-child {
+  margin-top: 0;
+}
+
+.assets_group-sub {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 2px 6px 2px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #a0a09c;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.assets_group-sub:hover {
+  background: #f7f7f5;
+  color: #666663;
+}
+
+/* 收起时箭头朝右，展开时朝下（与分类头同款） */
+.assets_group-sub svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.assets_group-sub-closed svg {
+  transform: rotate(-90deg);
+}
+
 .assets_item {
   display: flex;
   flex-direction: column;

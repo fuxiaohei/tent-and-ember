@@ -1,5 +1,6 @@
 /**
- * 素材页：左侧栏按 Resources / Buildings / Fields / Villagers 分组折叠（手风琴，一次展开一组），
+ * 素材页：左侧栏按 Resources / Buildings / Parts / Fields / Villagers 分组折叠（手风琴，一次展开一组；
+ * Parts 里的二级分类同款折叠，一次展开一类），
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
  *
@@ -20,6 +21,8 @@ import {
   type BuildingId,
   type CropStage,
   type GroundSpecimen,
+  type PartFamily,
+  type PartSpecimen,
 } from '@src/game/core/hex/specimens'
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
 import { type SeasonKind } from '@src/game/core/season'
@@ -108,6 +111,17 @@ export function AssetsView() {
   // 样张是纯数据、确定性的：组件建出来就有一份
   const groups = buildAssetGroups()
   const specimens = groups.flatMap((group) => group.specimens)
+  /** 构件的二级分类：类与类的顺序取样张表里的先后，件与件的顺序不动 */
+  const partSections: readonly { family: PartFamily; specimens: readonly PartSpecimen[] }[] = (() => {
+    const buckets = new Map<PartFamily, PartSpecimen[]>()
+    for (const specimen of specimens) {
+      if (specimen.kind !== 'part') continue
+      const bucket = buckets.get(specimen.family)
+      if (bucket === undefined) buckets.set(specimen.family, [specimen])
+      else bucket.push(specimen)
+    }
+    return [...buckets].map(([family, items]) => ({ family, specimens: items }))
+  })()
   /** 地址栏里的页面状态：认得出的用，认不出的落回缺省 */
   const initial = parseAssetView(window.location.search)
   /** 地址栏里指定的那一件：认得出就用它，认不出当作没给 */
@@ -115,7 +129,13 @@ export function AssetsView() {
     const raw = initial.asset
     return specimens.some((specimen) => specimen.id === raw) ? (raw as AssetId) : null
   })()
-  const [selected, setSelected] = createSignal<AssetId>(requested ?? specimens[0]!.id)
+  const initialId = requested ?? specimens[0]!.id
+  const initialSpecimen = specimens.find((specimen) => specimen.id === initialId)!
+  const [selected, setSelected] = createSignal<AssetId>(initialId)
+  /** 构件里展开的二级分类：手风琴式，一次展开一类 —— 先开当前件那一类 */
+  const [openFamily, setOpenFamily] = createSignal<PartFamily | null>(
+    initialSpecimen.kind === 'part' ? initialSpecimen.family : 'tents',
+  )
   /** 地址栏里点名的那一档图标：有心就落在图标墙上 */
   const initialIconGroup = parseIconGroup(initial.asset)
   /**
@@ -151,10 +171,10 @@ export function AssetsView() {
     const specimen = current()
     return specimen.kind === 'ground' && specimen.trees.length > 0
   }
-  /** 当前样张是不是有烟的建筑：烟的播 / 停开关只对它出现 */
+  /** 当前样张是不是有烟的样张：烟的播 / 停开关只对它出现（熏鱼坊的烧鱼堆、烟柱） */
   const smokes = (): boolean => {
     const specimen = current()
-    return specimen.kind === 'building' && specimen.smoke === true
+    return (specimen.kind === 'building' || specimen.kind === 'part') && specimen.smoke === true
   }
   /** 第一格是否铺满整块四宫格 */
   const [zoomed, setZoomed] = createSignal(false)
@@ -190,6 +210,7 @@ export function AssetsView() {
 
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
+    if (specimen.kind === 'part') return strings.assets.parts[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
     if (specimen.kind === 'villager' || specimen.kind === 'caravan') {
       return strings.assets.villagers[specimen.id]
@@ -237,6 +258,28 @@ export function AssetsView() {
     setSelected(id)
   }
 
+  /** 侧栏一条样张：建筑带图标；构件里外层再按二级分类分段 */
+  const specimenItem = (specimen: AssetSpecimen) => {
+    const Mark = specimen.kind === 'building' ? BUILDING_MARKS[specimen.id] : null
+    return (
+      <button
+        type="button"
+        class="assets_item"
+        classList={{
+          'assets_item-active': specimen.id === selected(),
+        }}
+        aria-pressed={specimen.id === selected() ? 'true' : 'false'}
+        onClick={() => pick(specimen.id)}
+      >
+        <span class="assets_item-name">
+          {Mark === null ? null : <Mark size={22} />}
+          {nameOf(specimen)}
+        </span>
+        <span class="assets_item-meta">{metaOf(specimen)}</span>
+      </button>
+    )
+  }
+
   /**
    * 手风琴式折叠：展开一组就自动收起其余组。
    * Icons 那一组没有样张：展开就落到一档图标上（已经选过就留在那一档），收起回样张。
@@ -250,6 +293,11 @@ export function AssetsView() {
       return next
     })
     setIconGroup(id === 'icons' && expanded ? (iconGroup() ?? ICON_GROUP_IDS[0]!) : null)
+  }
+
+  /** 二级分类同款手风琴：点开一类就收起其余类，点开着的那下就是收起 */
+  const toggleFamily = (family: PartFamily): void => {
+    setOpenFamily((value) => (value === family ? null : family))
   }
 
   onMount(() => {
@@ -528,28 +576,45 @@ export function AssetsView() {
                 </h2>
                 <Show when={open()[group.id]}>
                   <div class="assets_group-items">
-                    <For each={group.specimens}>
-                      {(specimen) => {
-                        const Mark = specimen.kind === 'building' ? BUILDING_MARKS[specimen.id] : null
-                        return (
-                          <button
-                            type="button"
-                            class="assets_item"
-                            classList={{
-                              'assets_item-active': specimen.id === selected(),
-                            }}
-                            aria-pressed={specimen.id === selected() ? 'true' : 'false'}
-                            onClick={() => pick(specimen.id)}
-                          >
-                            <span class="assets_item-name">
-                              {Mark === null ? null : <Mark size={22} />}
-                              {nameOf(specimen)}
-                            </span>
-                            <span class="assets_item-meta">{metaOf(specimen)}</span>
-                          </button>
-                        )
-                      }}
-                    </For>
+                    {/* 构件按二级分类分段，其余组是一张平表 */}
+                    <Show
+                      when={group.id === 'parts'}
+                      fallback={
+                        <For each={group.specimens}>
+                          {(specimen) => specimenItem(specimen)}
+                        </For>
+                      }
+                    >
+                      <For each={partSections}>
+                        {(section) => (
+                          <>
+                            <h3 class="assets_group-sub-wrap">
+                              <button
+                                type="button"
+                                class="assets_group-sub"
+                                classList={{
+                                  'assets_group-sub-closed': openFamily() !== section.family,
+                                }}
+                                aria-expanded={openFamily() === section.family}
+                                aria-label={strings.assets.group(
+                                  strings.assets.partFamilies[section.family],
+                                  section.specimens.length,
+                                )}
+                                onClick={() => toggleFamily(section.family)}
+                              >
+                                <IconChevron size={12} />
+                                <span>{strings.assets.partFamilies[section.family]}</span>
+                              </button>
+                            </h3>
+                            <Show when={openFamily() === section.family}>
+                              <For each={section.specimens}>
+                                {(specimen) => specimenItem(specimen)}
+                              </For>
+                            </Show>
+                          </>
+                        )}
+                      </For>
+                    </Show>
                   </div>
                 </Show>
               </section>

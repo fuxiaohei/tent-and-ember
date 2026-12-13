@@ -78,6 +78,54 @@ export type BuildingId =
   | 'plantation'
   | 'residence'
 
+/** 构件：每加一件新的建筑小件就往这个联合类型里加 */
+export type PartId =
+  | 'tent-living'
+  | 'tent-home'
+  | 'tent-mini'
+  | 'tent-work1'
+  | 'tent-work2'
+  | 'tent-work3'
+  | 'tent-work4'
+  | 'tent-work5'
+  | 'tent-site'
+  | 'flagpole'
+  | 'flagpole-site'
+  | 'totem'
+  | 'totem-rough'
+  | 'campfire'
+  | 'campfire-unlit'
+  | 'firewood'
+  | 'tripod-pot'
+  | 'bundles'
+  | 'signpost'
+  | 'signpost-rough'
+  | 'fence'
+  | 'fence-site'
+  | 'sawmill'
+  | 'sawmill-rough'
+  | 'log-stack'
+  | 'plank-stack'
+  | 'stump'
+  | 'barrel'
+  | 'barrel-lying'
+  | 'fish'
+  | 'smoke'
+
+/** 构件的二级分类：每加一类就往这个联合类型里加 */
+export type PartFamily = 'tents' | 'marks' | 'fire' | 'camp' | 'wood' | 'goods'
+
+/** 一张构件样张：手作小件，单独摆在一格草地上 */
+export interface PartSpecimen {
+  readonly kind: 'part'
+  readonly id: PartId
+  /** 归哪个二级分类：侧栏按它分段 */
+  readonly family: PartFamily
+  readonly terrain: Terrain
+  /** 有烟的样张：素材页给烟的播 / 停开关 */
+  readonly smoke?: true
+}
+
 /** 一张建筑样张：手作模型，只登记名字、脚下地形与展示哪几档 */
 export interface BuildingSpecimen {
   readonly kind: 'building'
@@ -152,17 +200,18 @@ export interface CaravanSpecimen {
   readonly setup: 'rest' | 'walk' | 'camp'
 }
 
-/** 素材页能展示的任何一件：地面元素、建筑、田地、村民与商队 */
+/** 素材页能展示的任何一件：地面元素、建筑、构件、田地、村民与商队 */
 export type AssetSpecimen =
   | GroundSpecimen
   | BuildingSpecimen
+  | PartSpecimen
   | FieldSpecimen
   | VillagerSpecimen
   | CaravanSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
-export type AssetGroupId = 'resources' | 'buildings' | 'fields' | 'villagers'
+export type AssetGroupId = 'resources' | 'buildings' | 'parts' | 'fields' | 'villagers'
 
 export interface AssetGroup {
   readonly id: AssetGroupId
@@ -238,6 +287,7 @@ export function buildAssetGroups(): AssetGroup[] {
   return [
     { id: 'resources', specimens: buildGroundSpecimens() },
     { id: 'buildings', specimens: buildBuildingSpecimens() },
+    { id: 'parts', specimens: buildPartSpecimens() },
     { id: 'fields', specimens: buildFieldSpecimens() },
     { id: 'villagers', specimens: buildVillagerSpecimens() },
   ]
@@ -285,6 +335,54 @@ export function buildBuildingSpecimens(): BuildingSpecimen[] {
     kind: 'building',
     id,
     ...BUILDING_SHEET[id],
+  }))
+}
+
+/**
+ * 构件样张表：造型在 `models/parts/registry.ts` 里，这里只登记归哪类、谁有烟。
+ * 键覆盖所有 `PartId`（漏一个编译就报错），键序就是素材页侧栏「构件」从上到下的顺序；
+ * 同一类连排 —— 侧栏的分段顺序就是各类头一次出现的先后。
+ */
+const PART_SHEET = {
+  'tent-living': { family: 'tents' },
+  'tent-home': { family: 'tents' },
+  'tent-mini': { family: 'tents' },
+  'tent-work1': { family: 'tents' },
+  'tent-work2': { family: 'tents' },
+  'tent-work3': { family: 'tents' },
+  'tent-work4': { family: 'tents' },
+  'tent-work5': { family: 'tents' },
+  'tent-site': { family: 'tents' },
+  flagpole: { family: 'marks' },
+  'flagpole-site': { family: 'marks' },
+  totem: { family: 'marks' },
+  'totem-rough': { family: 'marks' },
+  campfire: { family: 'fire' },
+  'campfire-unlit': { family: 'fire' },
+  firewood: { family: 'fire' },
+  'tripod-pot': { family: 'fire' },
+  bundles: { family: 'camp' },
+  signpost: { family: 'camp' },
+  'signpost-rough': { family: 'camp' },
+  fence: { family: 'wood' },
+  'fence-site': { family: 'wood' },
+  sawmill: { family: 'wood' },
+  'sawmill-rough': { family: 'wood' },
+  'log-stack': { family: 'wood' },
+  'plank-stack': { family: 'wood' },
+  stump: { family: 'wood' },
+  barrel: { family: 'goods' },
+  'barrel-lying': { family: 'goods' },
+  fish: { family: 'goods' },
+  smoke: { family: 'goods', smoke: true },
+} satisfies Record<PartId, { family: PartFamily; smoke?: true }>
+
+export function buildPartSpecimens(): PartSpecimen[] {
+  return (Object.keys(PART_SHEET) as PartId[]).map((id) => ({
+    kind: 'part',
+    id,
+    terrain: 'grass',
+    ...PART_SHEET[id],
   }))
 }
 
