@@ -56,6 +56,13 @@ func TestSignedDeltaGrowthInventory(t *testing.T) {
 	if got := SignedDelta(-3); got != "-3" {
 		t.Errorf("SignedDelta(-3)=%q", got)
 	}
+	// 小数照印（JS `${delta}` 直印；经验生效量可能被上限截出小数）
+	if got := SignedDelta(2.5); got != "+2.5" {
+		t.Errorf("SignedDelta(2.5)=%q", got)
+	}
+	if got := SignedDelta(-0.5); got != "-0.5" {
+		t.Errorf("SignedDelta(-0.5)=%q", got)
+	}
 	if got := GrowthValue(42); got != "42%" {
 		t.Errorf("GrowthValue(42)=%q", got)
 	}

@@ -106,6 +106,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 
 		// —— 场景就绪信号：loading 揭幕的条件之一（TS HomeView onSettled）——
 		settled := core.NewSignal[bool](cx, false)
+		// failure 是场景没起来的兜底文案（TS failure → .home_message 全屏居中）。
+		failure := core.NewSignal[string](cx, "")
 
 		// buildGame 定局后建游戏子树：驱动层管快照与命令，场景只读快照（AGENTS.md 2）。
 		// 启动页 ⇄ 游戏两态双向（5.5-3）：onRestart 回启动页时本子树随 Dynamic 拆，
@@ -369,6 +371,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					case game.SceneFailedEvent:
 						log.Printf("tiny-town/ui: 场景未起来：%s", e.Message)
 						settled.Set(true) // 建失败也算 loading 完事（TS 同款）
+						// TS setFailure(render.unsupported)：全屏兜底文案盖在空白页面上
+						failure.Set(i18n.T().Render.Unsupported)
 					case game.SceneReadyEvent:
 						log.Printf("tiny-town/ui: 场景就绪")
 						settled.Set(true)
@@ -419,7 +423,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						// TS showBubble('blocked', …)：事发格头顶气泡（1.8s 自收、点掉提前收）
 						if reason := i18n.T().Build.Blocked[e.Reason]; reason != "" {
 							if anchor, ok := drv.AnchorOf(e.Coord); ok {
-								hudHandle.Bubble(home.BubbleBlocked, reason, reason, "wood", anchor.X, anchor.Y, false)
+								hudHandle.Bubble(home.BubbleBlocked, reason, reason, "wood", e.Coord, anchor.X, anchor.Y, false)
 							} else {
 								log.Printf("tiny-town/ui: 气泡锚点没拿到（场景未就绪？）coord=(%d,%d)", e.Coord.Col, e.Coord.Row)
 							}
@@ -434,13 +438,13 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						text := ""
 						switch {
 						case e.Reason == "milestone" && e.Goal != "":
-							text = fmt.Sprintf(t.Goals.ToastFmt, t.Goals.Name[e.Goal], i18n.SignedDelta(int(e.Delta)))
+							text = fmt.Sprintf(t.Goals.ToastFmt, t.Goals.Name[e.Goal], i18n.SignedDelta(e.Delta))
 						case e.Reason == "order" && len(e.Order) > 0:
 							parts := make([]string, 0, len(e.Order))
 							for _, kind := range e.Order {
 								parts = append(parts, t.Resources.Name[kind])
 							}
-							text = fmt.Sprintf(t.Trade.OrderToastFmt, strings.Join(parts, " + "), i18n.SignedDelta(int(e.Delta)))
+							text = fmt.Sprintf(t.Trade.OrderToastFmt, strings.Join(parts, " + "), i18n.SignedDelta(e.Delta))
 						default:
 							text = experienceToast(t, e.Reason, e.Delta)
 						}
@@ -514,7 +518,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			modalOpen := func() bool {
 				return loadOpen.Get() || restartOpen.Get()
 			}
-			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8 钩子)
+			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8-1 已接)
 			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。
 			var photoActive func() bool // 5.9 接：photo() 判定（Esc photo 层与空格闸口共用）
 			var photoExit func()        // 5.9 接：exitPhoto()（Esc photo 层的动作）
@@ -777,6 +781,21 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					}),
 					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
 					hudHandle.Dock(hudActions),
+					// 场景没起来的兜底文案（TS .home_message：全屏居中）
+					core.Dynamic(func(*core.Scope) core.Node {
+						msg := failure.Get()
+						if msg == "" {
+							return core.View{}
+						}
+						return core.View{
+							TestID: "hud-scene-failure",
+							Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0),
+								Top: core.Pt(0), Bottom: core.Pt(0),
+								AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
+							Children: []core.Node{core.Text{Content: msg,
+								Style: tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0x8a8a8a))}},
+						}
+					}),
 					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
 					home.TileCard(cx, tileCardSig, cropOpenSig, storageOpenSig, tileActions),
 					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
@@ -895,7 +914,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 // camp / daily / starve / upkeep / market / tech / festival / petition 八种；
 // milestone / order 在调用处另有分支，未知 reason 不弹。
 func experienceToast(t i18n.Strings, reason string, delta float64) string {
-	d := i18n.SignedDelta(int(delta))
+	d := i18n.SignedDelta(delta)
 	switch reason {
 	case "camp":
 		return fmt.Sprintf(t.Experience.ToastCampFmt, d)

@@ -462,7 +462,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	})
 
 	// 目标条（5.8-1）：开合走 openDock="chronicle"（与底部坞互斥；开时让放置）。
-	goalBar := GoalBar(GoalBarData{
+	goalBar := GoalBar(h.cx, GoalBarData{
 		Goal:      d.Goal,
 		Age:       d.Exp.Age,
 		Chronicle: d.Chronicle,

@@ -101,26 +101,21 @@ func ChroniclePanel(c world.ChronicleView) core.Node {
 				BorderColor:  core.RGB(tokens.Border),
 				CornerRadius: 12,
 				Background:   core.RGBA(0xffffff, 0.96), // TS 0.94+blur（账本：实底代磨砂）
-				Shadows:      tokens.ShadowPanel,
+				Shadows:      tokens.ShadowLift,         // TS .home_chron 0 10px 24px
 			}
 		}(),
 		Children: children,
 	}
 }
 
-// chronicleAgeDone 是这一纪元的里程碑全达成没（TS ageDone）。
+// chronicleAgeDone 是这一纪元的里程碑全达成没（TS ageDone：空段 every 空真，恒 true）。
 func chronicleAgeDone(c world.ChronicleView, age int) bool {
-	found := false
 	for _, e := range c.Entries {
-		if e.Age != age {
-			continue
-		}
-		found = true
-		if e.At == nil {
+		if e.Age == age && e.At == nil {
 			return false
 		}
 	}
-	return found
+	return true
 }
 
 // chronicleDateText 是达成日期，如 "Spring D2/5 · Y1"（TS dateText）。
@@ -144,7 +139,7 @@ func chronicleColumn(t i18n.Strings, c world.ChronicleView, age int, label strin
 				BorderColor: core.RGB(tokens.Border),
 			},
 		})
-		value := i18n.SignedDelta(int(e.XP))
+		value := i18n.SignedDelta(e.XP)
 		state := t.Chronicle.Pending
 		if done {
 			marker = icons.Icon("Check", 14)

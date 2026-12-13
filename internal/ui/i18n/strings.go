@@ -467,7 +467,7 @@ type VillagerStrings struct {
 	Trait   string // "特质"
 }
 
-// MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集；toast 归 5.8）。
+// MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集 + 5.8-4 toast）。
 type MoodStrings struct {
 	Label           string            // "心情"
 	Band            map[string]string // cheerful/steady/low/leaving
@@ -477,7 +477,7 @@ type MoodStrings struct {
 	LeavingToastFmt string            // mood.leavingToast
 }
 
-// GuestStrings 是门外客人块（TS strings.guests 的 5.4-2 子集；toast 归 5.8）。
+// GuestStrings 是门外客人块（TS strings.guests 的 5.4-2 子集 + 5.8-4 toast）。
 type GuestStrings struct {
 	Title      string // "门外新人"
 	Accept     string // "都收下"

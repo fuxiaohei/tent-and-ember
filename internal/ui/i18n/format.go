@@ -3,6 +3,7 @@ package i18n
 import (
 	"fmt"
 	"math"
+	"strconv"
 )
 
 // 与语种无关的读数格式（TS strings/format.ts）：数字、单位符号与补零规则不随语言变。
@@ -16,11 +17,14 @@ func ClockValue(hours, minutes int) string {
 }
 
 // SignedDelta 是带符号差值（TS format.signedDelta）：正数带 +，零与负数照写。
-func SignedDelta(delta int) string {
+// SignedDelta 是带符号的变动读数（TS format.signedDelta：JS `${delta}` 直印数字）。
+// 小数照印（经验生效量可能被上限截出小数）：2.5 → "+2.5"，2 → "+2"。
+func SignedDelta(delta float64) string {
+	v := strconv.FormatFloat(delta, 'f', -1, 64)
 	if delta > 0 {
-		return fmt.Sprintf("+%d", delta)
+		return "+" + v
 	}
-	return fmt.Sprintf("%d", delta)
+	return v
 }
 
 // GrowthValue 是生长读数（TS format.growthValue），如 "42%"。

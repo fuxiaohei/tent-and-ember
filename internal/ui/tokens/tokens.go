@@ -160,6 +160,8 @@ const (
 const (
 	// ShadowPanelCSS 面板浮起（3 处，.home_tile 等）。
 	ShadowPanelCSS = "0 3px 10px rgba(0, 0, 0, 0.08)"
+	// ShadowLiftCSS 面板高一档浮起（.home_chron 镇志面板 0 10px 24px）。
+	ShadowLiftCSS = "0 10px 24px rgba(0, 0, 0, 0.08)"
 	// ShadowModalCSS 弹窗（2 处，.home_modal）。
 	ShadowModalCSS = "0 10px 24px rgba(0, 0, 0, 0.08)"
 	// ShadowFloatCSS 浮层（1 处）。
@@ -173,6 +175,7 @@ const (
 // 解析好的阴影（core.ParseBoxShadows，CSS 语法整句照抄不重写）。
 var (
 	ShadowPanel = mustShadows(ShadowPanelCSS)
+	ShadowLift  = mustShadows(ShadowLiftCSS)
 	ShadowModal = mustShadows(ShadowModalCSS)
 	ShadowFloat = mustShadows(ShadowFloatCSS)
 	ShadowBtn3  = mustShadows(ShadowBtn3CSS)

@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
+	"tiny-town-go/internal/sim"
 	"tiny-town-go/internal/ui/icons"
 	"tiny-town-go/internal/ui/tokens"
 )
@@ -45,24 +46,25 @@ type hudBubble struct {
 	Text     string
 	Aria     string // 读屏名：图标加数字读不成句子（TS aria）
 	Resource string // gather 那条拉的是什么资源：决定图标
+	Coord    sim.TileCoord
 	X, Y     float64
 }
 
 // Bubble 在某一格正上方弹一条提示（TS HomeView 的 showBubble；x/y = 锚点）。
 // 语义：异常不被普通提示盖掉；sticky 同条不重播；非 sticky 1.8 秒自收。
-func (h *Hud) Bubble(kind, text, aria, resource string, x, y float64, sticky bool) {
+func (h *Hud) Bubble(kind, text, aria, resource string, coord sim.TileCoord, x, y float64, sticky bool) {
 	if open := h.bubble.GetUntracked(); open != nil {
 		if !bubbleIsError(kind) && bubbleIsError(open.Kind) {
 			log.Printf("tiny-town/ui: 气泡被拦（异常优先）kind=%s", kind)
 			return // 异常优先：还挂着的异常提示不让普通提示盖掉
 		}
-		if sticky && open.Kind == kind && open.X == x && open.Y == y {
-			return // 同一条常驻异常已经在屏上：不重播、不重设定时器
+		if sticky && open.Kind == kind && open.Coord == coord {
+			return // 同一条常驻异常已经在屏上：不重播、不重设定时器（按格比：镜头移动改 x/y 不重弹）
 		}
 	}
 	h.bubbleID++
 	id := h.bubbleID
-	h.bubble.Set(&hudBubble{ID: id, Kind: kind, Text: text, Aria: aria, Resource: resource, X: x, Y: y})
+	h.bubble.Set(&hudBubble{ID: id, Kind: kind, Text: text, Aria: aria, Resource: resource, Coord: coord, X: x, Y: y})
 	log.Printf("tiny-town/ui: 气泡弹出 kind=%s 位置=(%.0f,%.0f) %q", kind, x, y, text)
 	if sticky {
 		return

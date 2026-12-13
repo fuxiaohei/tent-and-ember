@@ -93,7 +93,7 @@ func goalXPText(d GoalBarData) string {
 	if d.Goal.Kind != "milestone" {
 		return ""
 	}
-	return i18n.SignedDelta(int(d.Goal.XP))
+	return i18n.SignedDelta(d.Goal.XP)
 }
 
 // goalWishLine 是愿望第二行：只写还在等的那条（TS wishLine()）。
@@ -130,11 +130,13 @@ func goalAria(t i18n.Strings, d GoalBarData) string {
 
 // GoalBar 画目标条整条：pill 行 + 开着时的镇志面板（TS <div class="home_goal">）。
 // open 读 openDock（"chronicle" 开着是 true）——在小 Dynamic 里读才算被订阅。
-func GoalBar(d GoalBarData, open func() bool, a GoalBarActions) core.Node {
+// cx 供窄窗档（TS @media 1040：pill 收窄 360 + 目标文字换行）。
+func GoalBar(cx *core.Scope, d GoalBarData, open func() bool, a GoalBarActions) core.Node {
 	return core.Dynamic(func(*core.Scope) core.Node {
 		isOpen := open()
 		t := i18n.T()
-		children := []core.Node{goalPill(t, d, isOpen, a)}
+		narrow := cx.Env().Window().Width <= 1040
+		children := []core.Node{goalPill(t, d, isOpen, a, narrow)}
 		if isOpen {
 			children = append(children, core.View{
 				Style:    core.Style{Direction: core.Column, AlignItems: core.AlignEnd, Margin: core.Edges{Top: 6}},
@@ -158,15 +160,20 @@ func GoalBar(d GoalBarData, open func() bool, a GoalBarActions) core.Node {
 }
 
 // goalPill 是那条胶囊（TS .home_goal-pill：主钮 + 建镇后的镇志小钮）。
-func goalPill(t i18n.Strings, d GoalBarData, open bool, a GoalBarActions) core.Node {
+func goalPill(t i18n.Strings, d GoalBarData, open bool, a GoalBarActions, narrow bool) core.Node {
 	progressText := goalProgressText(d)
 	xpText := goalXPText(d)
 	wishLine := goalWishLine(t, d)
 
+	mainStyle := nameText() // .home_goal-text #3f3f46/600
+	if narrow {
+		mainStyle.WhiteSpace = 0 // TS @media 1040：white-space: normal（收窄后换行）
+	}
+
 	// 主钮里的目标行（TS .home_goal-row：标签/目标/进度/经验右对齐一排，按基线对齐）
 	rowKids := []core.Node{
 		core.Text{Content: goalLabel(t, d), Style: mutedIconText()}, // .home_goal-label #71717a
-		core.Text{Content: goalText(t, d), Style: nameText()},       // .home_goal-text #3f3f46/600
+		core.Text{Content: goalText(t, d), Style: mainStyle},
 	}
 	if progressText != "" {
 		rowKids = append(rowKids, core.Text{Content: progressText, Style: goalProgressStyle()})
@@ -256,6 +263,9 @@ func goalPill(t i18n.Strings, d GoalBarData, open bool, a GoalBarActions) core.N
 				BorderColor:  core.RGB(tokens.Border),
 				CornerRadius: 12,
 				Background:   core.RGBA(0xffffff, 0.96), // TS 0.92+blur（账本：实底代磨砂）
+			}
+			if narrow {
+				s.MaxWidth = core.Pt(360) // TS @media 1040 .home_goal{max-width:360}
 			}
 			s.Hover = &core.Style{Background: core.RGB(0xffffff)}
 			return s

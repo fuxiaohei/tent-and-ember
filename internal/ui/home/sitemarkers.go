@@ -44,8 +44,8 @@ func (h *Hud) SyncSiteMarkers(view *world.WorldView, anchorOf anchorFn) {
 	shown := h.bubble.GetUntracked()
 	if stalled != nil {
 		x, y := h.markerXY(anchorOf, view, stalled.Coord)
-		if shown == nil || shown.Kind != BubbleStalled || shown.X != x || shown.Y != y {
-			h.Bubble(BubbleStalled, t.Build.Stalled, t.Build.StalledAria, "", x, y, true)
+		if shown == nil || shown.Kind != BubbleStalled || shown.Coord != stalled.Coord {
+			h.Bubble(BubbleStalled, t.Build.Stalled, t.Build.StalledAria, "", stalled.Coord, x, y, true)
 		}
 	} else if shown != nil && shown.Kind == BubbleStalled {
 		h.bubble.Set(nil) // 工地有人了：收掉红提示
@@ -73,7 +73,7 @@ func (h *Hud) SyncSiteMarkers(view *world.WorldView, anchorOf anchorFn) {
 		amount := (level - shownLevel) * sim.GatherBubblePoints
 		x, y := h.markerXY(anchorOf, view, site.Coord)
 		aria := fmt.Sprintf(t.Harvest.GatheredAriaFmt, t.Resources.Name[harvest.Resource], amount)
-		h.Bubble(BubbleGather, fmt.Sprintf("+%d", amount), aria, harvest.Resource, x, y, false)
+		h.Bubble(BubbleGather, fmt.Sprintf("+%d", amount), aria, harvest.Resource, site.Coord, x, y, false)
 	}
 
 	// —— ③ 头顶小图标：paused > depleted > full，加 trade / leaving / wish / guest ——
