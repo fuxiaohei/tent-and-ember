@@ -54,7 +54,6 @@ describe('地形四档（世界）', () => {
     for (const kind of TERRAIN_KINDS) {
       for (const seed of GOLDEN_SEEDS) {
         const world = createGameWorld({
-          frame: GRID_FRAME,
           seed,
           terrain: kind,
           resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000 },

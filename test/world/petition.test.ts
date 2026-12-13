@@ -27,7 +27,6 @@ import { advanceTo, placeCamp } from './harness'
 /** 一局小镇：营地建成、AGE 按给的，时间停在开局日 08:00 */
 function townAt(age: 1 | 2 = 1): GameWorld {
   const base = createGameWorld({
-    frame: GRID_FRAME,
     seed: 77,
     startSeconds: gameSecondsOf(1, 'spring', 1, 8),
     resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
@@ -35,7 +34,6 @@ function townAt(age: 1 | 2 = 1): GameWorld {
   placeCamp(base)
   const save = base.save()
   return createGameWorld({
-    frame: GRID_FRAME,
     save: age === 2 ? { ...save, experience: { ...save.experience!, age: 2, value: 5 } } : save,
   })
 }
@@ -113,7 +111,6 @@ describe('请愿的世界结算', () => {
       dueAt: FIRST_RAISED_AT + 3 * DAY_GAME_SECONDS,
     }
     const crafted = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         // 有熏鱼存货、没勾进口粮：愿望成立，勾上就实现
@@ -159,7 +156,6 @@ describe('请愿的世界结算', () => {
       dueAt: raisedAt + 3 * DAY_GAME_SECONDS,
     }
     const crafted = createGameWorld({
-      frame: GRID_FRAME,
       // 开局就落在截止前一刻：愿望的窗口里
       save: {
         ...save,
@@ -203,7 +199,7 @@ describe('请愿的世界结算', () => {
   it('旧档没愿望照常开局：视图空、首条顺到下一个提出钟点', () => {
     const world = townAt(1)
     const { petition: _dropped, ...old } = world.save()
-    const legacy = createGameWorld({ frame: GRID_FRAME, save: old })
+    const legacy = createGameWorld({ save: old })
     const empty = legacy.view().petition
     // 营地建成次日 09:00 已经过去：顺到下一个 09:00，不补提
     const next = gameSecondsOf(1, 'spring', 3, 9)

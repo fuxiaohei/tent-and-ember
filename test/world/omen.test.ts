@@ -25,7 +25,6 @@ function seedPair(first: Omen, second: Omen): number {
 /** 冬天的一局：营地建成、资源管够 */
 function winterTown(seed: number, year: number): GameWorld {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     seed,
     startSeconds: gameSecondsOf(year, 'winter', 2, 8),
     resources: { ...EMPTY_RESOURCES, wood: 5000, stone: 5000, food: 5000, fish: 5000 },
@@ -37,7 +36,6 @@ function winterTown(seed: number, year: number): GameWorld {
 /** 秋天的一局：营地 + 建成的伐木场 */
 function lumberTown(seed: number, year: number): GameWorld {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     seed,
     startSeconds: gameSecondsOf(year, 'autumn', 2, 8),
     resources: { ...EMPTY_RESOURCES, wood: 2000, stone: 1000, food: 1000, fish: 1000, coin: 100 },
@@ -53,7 +51,7 @@ function lumberTown(seed: number, year: number): GameWorld {
 
 /** 鱼见底的一局：存档把每格鱼压到 0（`since` 钉在开局那一刻），不建营地，回补不靠它 */
 function drainedSave(seed: number, seconds: number): GameSave {
-  const base = createGameWorld({ frame: GRID_FRAME, seed, startSeconds: seconds })
+  const base = createGameWorld({ seed, startSeconds: seconds })
   const save = base.save()
   return {
     ...save,
@@ -99,7 +97,6 @@ describe('年景（世界）', () => {
     const recovered = (year: number): number => {
       const seconds = gameSecondsOf(year, 'summer', 2, 8)
       const world = createGameWorld({
-        frame: GRID_FRAME,
         save: { ...drainedSave(seed, seconds), seconds },
       })
       advanceTo(world, world.view().seconds + 6 * 3600)
@@ -119,7 +116,6 @@ describe('年景（世界）', () => {
       // 首点收成的时刻差才是生长差（熟在夜里会被开工时刻抹平）
       const start = gameSecondsOf(year, 'spring', 2, 14)
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed,
         startSeconds: start,
         resources: { ...EMPTY_RESOURCES, wood: 500, stone: 500, food: 500, fish: 500 },

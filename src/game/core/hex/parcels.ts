@@ -163,6 +163,8 @@ export interface ParcelGeometry {
 }
 
 const GEOMETRY_CACHE = new Map<string, ParcelGeometry>()
+/** 缓存上限：超了整表清掉（重算只是毫秒级 BFS），防长会话换图累积 */
+const GEOMETRY_CACHE_MAX = 8
 
 /**
  * 分块几何：四块 base + 链式补丁预计算一遍后缓存，买地只开开关。
@@ -209,11 +211,12 @@ export function parcelGeometry(
     for (const key of bases[order[step]]!) land.add(key)
   }
   const geometry: ParcelGeometry = { seed, direction, order, bases, patchSteps }
+  if (GEOMETRY_CACHE.size >= GEOMETRY_CACHE_MAX) GEOMETRY_CACHE.clear()
   GEOMETRY_CACHE.set(cacheKey, geometry)
   return geometry
 }
 
-/** 第 n 步（1 起）解锁的那块地：base + 它收下的补丁 */
+/** 解锁环第 n 块（下标从 0 算，0 = 主岛）：base + 它收下的补丁 */
 export function unlockCells(geometry: ParcelGeometry, step: number): Set<number> {
   const index = geometry.order[step]!
   const keys = new Set<number>(geometry.bases[index]!)
@@ -286,6 +289,29 @@ export function patchCorridor(geometry: ParcelGeometry, owned: readonly number[]
 }
 
 /** 解锁动画的数据：焦点块心（飞镜目标）与逐格显形序 */
+/** 已解锁块的全部格（帧内键）：块 0 的 base + 各步收下的 base 与补丁 */
+export function parcelCells(
+  geometry: ParcelGeometry,
+  parcels: readonly number[],
+): Set<number> {
+  const cells = new Set<number>()
+  geometry.order.forEach((id, step) => {
+    if (!parcels.includes(id)) return
+    for (const key of unlockCells(geometry, step)) cells.add(key)
+  })
+  return cells
+}
+
+/** 已解锁格 → 世界的地图形状 */
+export function parcelShape(seed: number, owned: ReadonlySet<number>): MapShape {
+  return {
+    seed,
+    frame: GLOBAL_FRAME,
+    inside: owned,
+    cells: [...owned].sort((a, b) => a - b).map((key) => decodeLocalKey(GLOBAL_FRAME, key)),
+  }
+}
+
 export interface UnlockReveal {
   readonly center: TileCoord
   /** 焦点新格的浮现顺序：从接缝（贴着已拥有陆地的格）往外一浪一浪 */
@@ -294,7 +320,7 @@ export interface UnlockReveal {
   readonly revealOf: (x: number, z: number) => number
 }
 
-/** 第 n 步（1 起）解锁的显形序：新格从接缝往里长，镜头飞 `center` */
+/** 解锁环第 n 块（下标从 0 算）的显形序：新格从接缝往里长，镜头飞 `center` */
 export function unlockReveal(geometry: ParcelGeometry, step: number): UnlockReveal {
   const focusKeys = unlockCells(geometry, step)
   const before = landBefore(geometry, step)

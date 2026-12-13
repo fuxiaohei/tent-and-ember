@@ -32,7 +32,7 @@ function makeDeps() {
 describe('首帧对齐与天气开关', () => {
   it('读档第一帧不弹人口气泡，人真的涨了才弹「+N」；换局重新对齐也不弹', () => {
     const { bubbles, deps } = makeDeps()
-    const world = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+    const world = createGameWorld({ save: fedSave(campSave().save) })
     const snapshot = createHomeSnapshot(deps)
     const view = world.view()
     snapshot.prime(view)
@@ -57,7 +57,7 @@ describe('首帧对齐与天气开关', () => {
 
   it('关天气 =暂停定住、预告收起；再开回自动档不算立刻变，到点才从下一个变档跟', () => {
     const { applied, deps } = makeDeps()
-    const world = createGameWorld({ frame: GRID_FRAME, save: campSave().save })
+    const world = createGameWorld({ save: campSave().save })
     const snapshot = createHomeSnapshot(deps)
     const view = world.view()
     snapshot.prime(view)

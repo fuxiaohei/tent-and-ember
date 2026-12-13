@@ -10,11 +10,10 @@ import { advanceTo, freeSpot, placeCamp } from './harness'
 
 describe('心情的世界结算', () => {
   it('断粮往下掉，吃饱往基准线走', () => {
-    const hungry = createGameWorld({ frame: GRID_FRAME, seed: 77, resources: EMPTY_RESOURCES })
+    const hungry = createGameWorld({ seed: 77, resources: EMPTY_RESOURCES })
     placeCamp(hungry)
     advanceTo(hungry, hungry.view().seconds + 4 * 3600)
     const fed = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       resources: { ...EMPTY_RESOURCES, food: 100, fish: 100 },
     })
@@ -34,7 +33,6 @@ describe('心情的世界结算', () => {
     /** 同一局、同一座伐木场，唯一差别是存档里的心情；交回建完后一小时的场内存量 */
     const storedAfterHour = (mood: number): number => {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed: 77,
         startSeconds: START_GAME_SECONDS,
       })
@@ -48,7 +46,7 @@ describe('心情的世界结算', () => {
         ...world.save(),
         villagers: world.save().villagers.map((villager) => ({ ...villager, mood })),
       }
-      const replay = createGameWorld({ frame: GRID_FRAME, save })
+      const replay = createGameWorld({ save })
       advanceTo(replay, replay.view().seconds + 3600)
       return replay.view().sites.find((each) => each.building === 'lumber-camp')!.harvest!.stored
     }
@@ -59,14 +57,14 @@ describe('心情的世界结算', () => {
   })
 
   it('旧档村民没心情字段：按基准线读', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const world = createGameWorld({ seed: 77 })
     placeCamp(world)
     const base = world.save()
     const legacy = {
       ...base,
       villagers: base.villagers.map(({ mood: _mood, ...rest }) => rest) as unknown as Villager[],
     }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: legacy })
+    const restored = createGameWorld({ save: legacy })
     expect({
       moods: restored.view().villagers.map((villager) => villager.mood),
       count: restored.view().villagers.length,

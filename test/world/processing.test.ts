@@ -31,7 +31,7 @@ describe('锯木厂', () => {
     startSeconds = 3000,
   ): { save: GameSave; coord: TileCoord } {
     const { save } = campSave(startSeconds)
-    const probe = createGameWorld({ frame: GRID_FRAME, save })
+    const probe = createGameWorld({ save })
     const view = probe.view()
     const camp = view.sites.find((site) => isCampBuilding(site.building))!
     const coord = view.grid.cells
@@ -64,7 +64,7 @@ describe('锯木厂', () => {
 
   it('原料低于 10 就从仓储搬一车：资源栏当场扣 10；来源拿不出一车就等', () => {
     const { save } = millSave(5, 50)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const world = createGameWorld({ save })
     world.input.realSeconds = 1
     world.tick()
     const view = world.view()
@@ -75,7 +75,7 @@ describe('锯木厂', () => {
 
     // 营地只剩一车：搬不动，资源栏与原料都不动
     const { save: poor } = millSave(5, SAWMILL_FETCH_AMOUNT)
-    const waiting = createGameWorld({ frame: GRID_FRAME, save: poor })
+    const waiting = createGameWorld({ save: poor })
     waiting.input.realSeconds = 1
     waiting.tick()
     expect(waiting.view().storage.wood).toBe(SAWMILL_FETCH_AMOUNT)
@@ -86,7 +86,6 @@ describe('锯木厂', () => {
     // 产品满仓 = 工作停了：也不补料
     const { save: full } = millSave(5, 50)
     const idle = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...full,
         sawmills: [{ ...full.sawmills![0]!, stored: GATHER_CAPACITY }],
@@ -102,7 +101,7 @@ describe('锯木厂', () => {
 
   it('锯木厂 3 小时一块板、每块吃 2 木；产品攒够一车送进资源栏', () => {
     const { save } = millSave(10, 50, START_GAME_SECONDS)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const world = createGameWorld({ save })
     world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
     const mill = world.view().sites.find((site) => site.building === 'sawmill')!.process!
@@ -112,7 +111,6 @@ describe('锯木厂', () => {
       // 原料与营地木头都给 0：只有这一车在路上，到货量精确可断言
       const { save, coord } = millSave(0, 0, START_GAME_SECONDS)
       const world = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           sawmills: [{ coord, raw: 0, stored: 15, progress: 0, lastAt: save.seconds }],
@@ -141,14 +139,14 @@ describe('锯木厂', () => {
 
   it('旧档没有 sawmills 字段读成空表；有工地就照工地重建一条', () => {
     const { save } = campSave()
-    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, sawmills: undefined } })
+    const empty = createGameWorld({ save: { ...save, sawmills: undefined } })
     empty.input.realSeconds = 1
     empty.tick()
     expect(empty.save().sawmills).toEqual([])
 
     // 有建成的锯木厂但字段没了：从 0 重建一条，当场补一车
     const { save: mill, coord } = millSave(5, 50)
-    const rebuilt = createGameWorld({ frame: GRID_FRAME, save: { ...mill, sawmills: undefined } })
+    const rebuilt = createGameWorld({ save: { ...mill, sawmills: undefined } })
     rebuilt.input.realSeconds = 1
     rebuilt.tick()
     expect(rebuilt.save().sawmills![0]).toMatchObject({ coord, raw: 10 })
@@ -164,7 +162,7 @@ describe('熏鱼坊', () => {
     startSeconds = 3000,
   ): { save: GameSave; coord: TileCoord } {
     const { save } = campSave(startSeconds)
-    const probe = createGameWorld({ frame: GRID_FRAME, save })
+    const probe = createGameWorld({ save })
     const view = probe.view()
     const camp = view.sites.find((site) => isCampBuilding(site.building))!
     const coord = view.grid.cells
@@ -208,7 +206,7 @@ describe('熏鱼坊', () => {
 
   it('熏鱼坊一趟只补一种、先补存量低的；来源拿不出一车就跳过', () => {
     const { save } = shopSave(5, 5)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const world = createGameWorld({ save })
     world.input.realSeconds = 1
     world.tick()
     // 平手先木：这一拍只到账木头，鱼与营地鱼都没动
@@ -230,14 +228,14 @@ describe('熏鱼坊', () => {
 
     {
       const { save } = shopSave(3, 8)
-      const world = createGameWorld({ frame: GRID_FRAME, save })
+      const world = createGameWorld({ save })
       world.input.realSeconds = 1
       world.tick()
       expect(rawsOf(world)).toEqual({ wood: 13, fish: 8 })
 
       // 木更低，但营地只剩一车（10）不够搬：改补鱼，营地木不动
       const { save: poor } = shopSave(3, 8, { wood: SMOKEHOUSE_FETCH_AMOUNT, fish: 50 })
-      const pick = createGameWorld({ frame: GRID_FRAME, save: poor })
+      const pick = createGameWorld({ save: poor })
       pick.input.realSeconds = 1
       pick.tick()
       expect({ raws: rawsOf(pick), wood: pick.view().storage.wood }).toEqual({
@@ -249,7 +247,7 @@ describe('熏鱼坊', () => {
 
   it('熏鱼坊 3 小时一条、每条吃 1 鱼 + 1 木；产品攒够一车送进资源栏', () => {
     const { save } = shopSave(10, 10, { wood: 50, fish: 50 }, START_GAME_SECONDS)
-    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const world = createGameWorld({ save })
     world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
     expect({ raws: rawsOf(world), stored: shopOf(world).stored }).toEqual({
@@ -261,7 +259,6 @@ describe('熏鱼坊', () => {
       // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
       const { save, coord } = shopSave(0, 0, { wood: 0, fish: 0 }, START_GAME_SECONDS)
       const world = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           smokehouses: [
@@ -290,7 +287,6 @@ describe('熏鱼坊', () => {
   it('熏鱼坊暂停或产品满仓都停下：不进料、原料与仓储不动', () => {
     const { save } = shopSave(5, 5)
     const world = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         sites: save.sites.map((site) =>
@@ -312,7 +308,7 @@ describe('熏鱼坊', () => {
 
     {
       const { save } = shopSave(9, 15)
-      const world = createGameWorld({ frame: GRID_FRAME, save })
+      const world = createGameWorld({ save })
       world.input.realSeconds = 1
       world.tick()
       expect({ raws: rawsOf(world), wood: world.view().storage.wood }).toEqual({
@@ -322,7 +318,6 @@ describe('熏鱼坊', () => {
 
       const { save: full, coord } = shopSave(5, 5)
       const idle = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...full,
           smokehouses: [
@@ -384,7 +379,7 @@ describe('熏鱼坊', () => {
       },
       consumption: { ...save.consumption, lastMealAt: at - (at % 3600) },
     }
-    const world = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const world = createGameWorld({ save: saved })
     world.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     world.tick()
     const after = world.view()
@@ -396,14 +391,13 @@ describe('熏鱼坊', () => {
 
   it('旧档没有 smokehouses 字段读成空表；有工地就从 0 重建，缺原料字段按 0 补', () => {
     const { save } = campSave()
-    const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, smokehouses: undefined } })
+    const empty = createGameWorld({ save: { ...save, smokehouses: undefined } })
     empty.tick()
     expect(empty.save().smokehouses).toEqual([])
 
     // 有建成的熏鱼坊但字段没了：从 0 重建一条，当场补一车木头
     const { save: shop, coord } = shopSave(5, 5)
     const rebuilt = createGameWorld({
-      frame: GRID_FRAME,
       save: { ...shop, smokehouses: undefined },
     })
     rebuilt.input.realSeconds = 1
@@ -416,7 +410,6 @@ describe('熏鱼坊', () => {
 
     // 条目缺原料字段：读成 0，不变成 NaN
     const partial = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...shop,
         smokehouses: [

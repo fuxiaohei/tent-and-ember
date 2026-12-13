@@ -284,7 +284,6 @@ describe('选中与卡片', () => {
     } as unknown as HexGridScene
     vi.stubGlobal('requestAnimationFrame', () => 0)
     const driver = createGameDriver({
-      frame: GRID_FRAME,
       createScene: async () => scene,
     })
     driver.mount({} as HTMLElement)

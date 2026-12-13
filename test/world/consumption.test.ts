@@ -27,7 +27,6 @@ import { campSave } from './fixtures'
 describe('口粮与消耗', () => {
   it('人口按 12 小时吃一餐：食物 / 鱼从仓储扣；冬天另扣柴火，仓储空时只记缺口不出负数', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
@@ -73,7 +72,6 @@ describe('口粮与消耗', () => {
       let seed = 1
       while (omenSeasonOf(omenOf(seed, 1)) === 'winter') seed += 1
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed,
         startSeconds: winter + START_GAME_SECONDS,
       })
@@ -92,7 +90,6 @@ describe('口粮与消耗', () => {
 
       // 仓储空时记缺口：扣到 0 为止，不出现负数
       const empty = createGameWorld({
-        frame: GRID_FRAME,
         seed: 77,
         startSeconds: START_GAME_SECONDS,
         resources: EMPTY_RESOURCES,
@@ -115,7 +112,6 @@ describe('口粮与消耗', () => {
   it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的；扣到 0 为止', () => {
     // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 600, stone: 200, food: 1000, fish: 0 },
     })
@@ -144,7 +140,6 @@ describe('口粮与消耗', () => {
 
     // 扣到 0 为止：石头只有 1 点，归 0 后不再往下扣
     const bare = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
       resources: { ...EMPTY_RESOURCES, wood: 10, stone: 1, food: 500, fish: 0 },
@@ -167,7 +162,6 @@ describe('口粮与消耗', () => {
     it('旧档没有 mealChoices、空数组或未知项都读默认，存回去带上字段', () => {
       const { save } = campSave()
       const world = createGameWorld({
-        frame: GRID_FRAME,
         save: { ...save, mealChoices: undefined },
       })
       expect(world.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
@@ -175,10 +169,9 @@ describe('口粮与消耗', () => {
 
       {
         const { save } = campSave()
-        const empty = createGameWorld({ frame: GRID_FRAME, save: { ...save, mealChoices: [] } })
+        const empty = createGameWorld({ save: { ...save, mealChoices: [] } })
         expect(empty.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
         const junk = createGameWorld({
-          frame: GRID_FRAME,
           save: { ...save, mealChoices: ['coin'] as unknown as MealKind[] },
         })
         expect(junk.view().mealChoices).toEqual(DEFAULT_MEAL_KINDS)
@@ -187,7 +180,7 @@ describe('口粮与消耗', () => {
 
     it('改选择当拍生效；只吃勾选的种类，只勾熏鱼按份扣、食物与鱼不动', () => {
       const { save } = campSave()
-      const world = createGameWorld({ frame: GRID_FRAME, save })
+      const world = createGameWorld({ save })
       world.input.mealChoices = ['smoked-fish']
       world.tick()
       expect(world.view().mealChoices).toEqual(['smoked-fish'])
@@ -210,7 +203,7 @@ describe('口粮与消耗', () => {
           },
         })
         const run = (choices: readonly MealKind[], stock: { food: number; fish: number }) => {
-          const world = createGameWorld({ frame: GRID_FRAME, save: fed(choices, stock) })
+          const world = createGameWorld({ save: fed(choices, stock) })
           world.input.realSeconds = 1
           world.tick()
           return world.view()
@@ -235,7 +228,6 @@ describe('口粮与消耗', () => {
         const at = 7200
         const { save } = campSave()
         const smoked = createGameWorld({
-          frame: GRID_FRAME,
           save: {
             ...save,
             seconds: at - 600,
@@ -262,7 +254,7 @@ describe('口粮与消耗', () => {
   describe('消耗预估', () => {
     it('消耗预估：营地 + 4 人的每天 / 过冬数字，冬天第三天按剩余天数，建筑加木', () => {
       const { save } = campSave()
-      const spring = createGameWorld({ frame: GRID_FRAME, save })
+      const spring = createGameWorld({ save })
       expect(spring.view().town).toEqual({
         daily: { meals: 8, wood: 1, stone: 1 },
         winterDays: 5,
@@ -270,14 +262,13 @@ describe('口粮与消耗', () => {
       })
 
       // 加一座建成的仓库：木 +1/天，石两座仍是 1
-      const probe = createGameWorld({ frame: GRID_FRAME, save })
+      const probe = createGameWorld({ save })
       const view = probe.view()
       const camp = view.sites.find((site) => isCampBuilding(site.building))!.coord
       const spot = view.grid.cells
         .filter((cell) => buildBlock('warehouse', cell, view.tiles, view.sites) === null)
         .sort((a, b) => hexDistance(a, camp) - hexDistance(b, camp))[0]!
       const two = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           sites: [
@@ -290,7 +281,6 @@ describe('口粮与消耗', () => {
 
       const { save: winterSave } = campSave()
       const winter = createGameWorld({
-        frame: GRID_FRAME,
         save: { ...winterSave, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
       })
       expect(winter.view().town).toEqual({

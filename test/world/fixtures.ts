@@ -16,7 +16,6 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 /** 建好营地的存档：升级测试拿它各自喂资源 / 经验。营地周围六格全是空地 */
 export function campSave(startSeconds = 3000): { save: GameSave; spot: TileCoord } {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     seed: 11,
     name: 'Test Hollow',
     startSeconds,
@@ -61,7 +60,7 @@ export function fedSave(save: GameSave): GameSave {
 /** 大营已建成、经验满格、资源正好够建镇：建镇测试的起点 */
 
 export function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileCoord } {
-  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  const upgraded = createGameWorld({ save: fedSave(campSave().save) })
   upgraded.input.upgradeCamp = true
   upgraded.tick()
   upgraded.input.realSeconds = totalGameSecondsOf('grand-camp') / GAME_SECONDS_PER_REAL_SECOND
@@ -96,7 +95,7 @@ export function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileC
 /** 进了 AGE II 的存档：营地升级走完（经验归零、age 2），资源给够建市场与买三张科技；`value` 是读回时的经验 */
 
 export function age2Save(value: number): GameSave {
-  const upgraded = createGameWorld({ frame: GRID_FRAME, save: fedSave(campSave().save) })
+  const upgraded = createGameWorld({ save: fedSave(campSave().save) })
   upgraded.input.upgradeCamp = true
   upgraded.tick()
   const save = upgraded.save()

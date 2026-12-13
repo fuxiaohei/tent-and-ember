@@ -23,7 +23,7 @@ import { freeSpot, placeCamp } from './harness'
 describe('建造与住址', () => {
   it('建筑要隔一格之后，营地选在最开阔的一格，每张图都还有伐木场可落', () => {
     for (const seed of [1, 2, 3, 12]) {
-      const world = createGameWorld({ frame: GRID_FRAME, seed, startSeconds: START_GAME_SECONDS })
+      const world = createGameWorld({ seed, startSeconds: START_GAME_SECONDS })
       const open = world.view()
       const freeAround = (cell: { col: number; row: number }): number =>
         neighbors(cell.col, cell.row).filter((next) => isWalkable(open.tiles.get(next))).length
@@ -43,7 +43,7 @@ describe('建造与住址', () => {
     }
   })
   it('落营地：只有第一次生效，阶段随游戏时间从地基走到建成', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
+    const world = createGameWorld({})
     const open = world
       .view()
       .grid.cells.filter((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)
@@ -73,7 +73,6 @@ describe('建造与住址', () => {
   })
   it('市场落下就定商队出现点：贴边那格不许再盖，存档带上、旧档按规则补算', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 200, stone: 100, food: 100 },
     })
     placeCamp(world)
@@ -93,11 +92,11 @@ describe('建造与住址', () => {
     const saved = world.save()
     const roundTripped = parseSave(serializeSave(saved))
     const { caravanPost: _dropped, ...oldSave } = saved
-    const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
-    const legacy = createGameWorld({ frame: GRID_FRAME, save: { ...oldSave, caravanPost: post } })
+    const restored = createGameWorld({ save: oldSave })
+    const legacy = createGameWorld({ save: { ...oldSave, caravanPost: post } })
     // 出现点到市场通一条土路；旧档把路段抹了，读档也会补回来
     const linked = post !== null && roadPath(post, market, world.view().roads).length > 0
-    const stripped = createGameWorld({ frame: GRID_FRAME, save: { ...oldSave, roads: [] } })
+    const stripped = createGameWorld({ save: { ...oldSave, roads: [] } })
     const backfilledRoad = post !== null && roadPath(post, market, stripped.view().roads).length > 0
     expect({
       picked: post !== null,
@@ -123,7 +122,6 @@ describe('建造与住址', () => {
   })
   it('旧档的出现点走不到市场：读档重挑一个走得到的，落成时刻不动', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 200, stone: 100, food: 100 },
     })
     placeCamp(world)
@@ -143,7 +141,7 @@ describe('建造与住址', () => {
       }
     }
     const saved = { ...world.save(), caravanPost: { coord: dead ?? market, placedAt: 987 } }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const restored = createGameWorld({ save: saved })
     const back = restored.view().caravanPost
     const spot = restored.save().caravanPost ?? null
     expect({
@@ -155,7 +153,6 @@ describe('建造与住址', () => {
   })
   it('建造从仓储扣费：不够就不落，两种都够就各扣', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
     })
@@ -183,7 +180,6 @@ describe('建造与住址', () => {
 
     // 费用两种都够才落地：仓库 50 木 + 10 石，各扣到 0
     const rich = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
       resources: { ...EMPTY_RESOURCES, wood: 50, stone: 10, food: 0, fish: 0 },
@@ -205,7 +201,6 @@ describe('建造与住址', () => {
   })
   it('第二座建筑落地时从营地铺一条土路过来，第一座不铺', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       // 这一条验铺路，给够伐木场 + 采石场的木头
       resources: { ...EMPTY_RESOURCES, wood: 200, stone: 0, food: 0, fish: 0 },
     })
@@ -248,7 +243,7 @@ describe('建造与住址', () => {
     expect(grown[roads.length]?.from).toEqual(next)
   })
   it('住址建成才长人：营地 4 个、居住营地再 4 个，各住自己那一格，不会重复长', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const world = createGameWorld({ seed: 77 })
     const camp = world
       .view()
       .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
@@ -302,7 +297,7 @@ describe('建造与住址', () => {
     expect(world.view().villagers).toHaveLength(8)
   })
   it('村民守着作息：白天在外面，18:00 之后回屋，第二天 08:00 又出来', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 91, startSeconds: START_GAME_SECONDS })
+    const world = createGameWorld({ seed: 91, startSeconds: START_GAME_SECONDS })
     const camp = world
       .view()
       .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!

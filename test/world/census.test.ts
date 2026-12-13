@@ -24,7 +24,6 @@ function checkInvariant(view: WorldView): void {
 function fedWorld(world: GameWorld): GameWorld {
   const save = world.save()
   return createGameWorld({
-    frame: GRID_FRAME,
     save: {
       ...save,
       experience: { ...save.experience!, value: EXPERIENCE_MAX },
@@ -38,7 +37,7 @@ function fedWorld(world: GameWorld): GameWorld {
 
 describe('住处占位读数', () => {
   it('营地一条 4/4；大营两格按主格一条、容量是两批之和；人数之和等于人口', () => {
-    const plain = createGameWorld({ frame: GRID_FRAME, seed: 1 })
+    const plain = createGameWorld({ seed: 1 })
     expect(plain.view().homes).toEqual([])
     checkInvariant(plain.view())
     // 营地挑空位多的格：大营升级要边上留得出附格
@@ -67,7 +66,7 @@ describe('住处占位读数', () => {
   })
 
   it('多住处按 (col, row) 升序各一条；读档后读数与恒等式照常', () => {
-    const world = fedWorld(createGameWorld({ frame: GRID_FRAME, seed: 1 }))
+    const world = fedWorld(createGameWorld({ seed: 1 }))
     placeCamp(world, openCamp(world.view()))
     placeResidence(world)
     const view = world.view()
@@ -80,12 +79,12 @@ describe('住处占位读数', () => {
     ])
     checkInvariant(view)
 
-    const reloaded = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    const reloaded = createGameWorld({ save: world.save() })
     checkInvariant(reloaded.view())
   })
 
   it('被走空的住处不补满一批；新住处落成才长人、id 不撞号', () => {
-    const world = fedWorld(createGameWorld({ frame: GRID_FRAME, seed: 1 }))
+    const world = fedWorld(createGameWorld({ seed: 1 }))
     placeCamp(world, openCamp(world.view()))
     placeResidence(world)
     placeResidence(world)
@@ -93,7 +92,6 @@ describe('住处占位读数', () => {
     const save = world.save()
     // 模拟第一座住处的人陆续走光：走空的住处不该被补满一批
     const emptied = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         villagers: save.villagers.filter((villager) => !sameCoord(villager.home, first.coord)),

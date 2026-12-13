@@ -40,7 +40,6 @@ describe('经验接线', () => {
     food: number,
   ): ReturnType<typeof createGameWorld> => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
       resources: { ...EMPTY_RESOURCES, wood, stone, food },
@@ -91,7 +90,6 @@ describe('经验接线', () => {
     const saved = world.save()
     expect(saved.experience?.value).toBe(EXPERIENCE_CAMP_GAIN)
     const restored = createGameWorld({
-      frame: GRID_FRAME,
       save: { ...saved, experience: undefined },
     })
     expect(restored.view().experience.value).toBe(0)
@@ -102,7 +100,7 @@ describe('经验接线', () => {
 describe('营地升级', () => {
   it('全兑现：扣资源、经验归零进 AGE II、+4 人，工地变 grand camp 带附属格；建完是建成态', () => {
     const { save, spot } = campSave()
-    const restored = createGameWorld({ frame: GRID_FRAME, save: fedSave(save) })
+    const restored = createGameWorld({ save: fedSave(save) })
     const before = restored.view()
     expect(before.campUpgrade).toBeNull()
     restored.input.upgradeCamp = true
@@ -134,7 +132,6 @@ describe('营地升级', () => {
     const rich = fedSave(save)
     // 经验没满
     const noXp = createGameWorld({
-      frame: GRID_FRAME,
       save: { ...rich, experience: save.experience },
     })
     noXp.input.upgradeCamp = true
@@ -143,7 +140,6 @@ describe('营地升级', () => {
     expect(noXp.view().campUpgrade).toBe('experience')
     // 资源差一档（木 99）
     const noWood = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...rich,
         storage: {
@@ -158,7 +154,6 @@ describe('营地升级', () => {
     expect(noWood.view().campUpgrade).toBe('wood')
     // 边上没空位：六个邻居全占
     const locked = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...rich,
         sites: [
@@ -182,7 +177,6 @@ describe('营地升级', () => {
   it('旧档兼容：经验没有 age 读回 AGE I、上限照旧，工地没有 annex 照常', () => {
     const { save } = campSave()
     const restored = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         experience: {
@@ -205,7 +199,7 @@ describe('营地升级', () => {
 describe('大营建镇', () => {
   it('一键建镇：扣费、进 AGE III、记 foundedAt、三格 12 床 +4 人，目标条改镇志', () => {
     const { save, spot, annex } = greatCampSave()
-    const world = createGameWorld({ frame: GRID_FRAME, save })
+    const world = createGameWorld({ save })
     const before = world.view()
     expect(before.greatCampUpgrade).toBeNull()
     expect(before.founded).toBeNull()
@@ -236,7 +230,7 @@ describe('大营建镇', () => {
       ...save,
       villagers: save.villagers.filter((villager) => villager.id !== 1),
     }
-    const world = createGameWorld({ frame: GRID_FRAME, save: without })
+    const world = createGameWorld({ save: without })
     world.input.upgradeGreatCamp = true
     world.tick()
     const villagers = world.view().villagers
@@ -296,7 +290,7 @@ describe('大营建镇', () => {
       },
     ]
     for (const entry of cases) {
-      const world = createGameWorld({ frame: GRID_FRAME, save: entry.save })
+      const world = createGameWorld({ save: entry.save })
       world.input.upgradeGreatCamp = true
       world.tick()
       expect({
@@ -315,7 +309,7 @@ describe('大营建镇', () => {
       ...save,
       sites: [{ ...rest, annex }],
     } as unknown as GameSave
-    const world = createGameWorld({ frame: GRID_FRAME, save: legacy })
+    const world = createGameWorld({ save: legacy })
     expect(world.view().sites[0]!.annexes).toEqual([annex])
     world.input.upgradeGreatCamp = true
     world.tick()
@@ -325,7 +319,7 @@ describe('大营建镇', () => {
 
 describe('AGE II 解锁', () => {
   it('建市场：经验 +10、上限 20 → 40，交出一条 market 变动；经验顶在 20 时再建读数是 30 / 40', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(0) })
+    const world = createGameWorld({ save: age2Save(0) })
     expect(world.view().experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
     world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
     world.tick()
@@ -338,7 +332,7 @@ describe('AGE II 解锁', () => {
     ])
 
     // 旧上限已经顶满：先抬上限再给，+10 不被 20 截断
-    const full = createGameWorld({ frame: GRID_FRAME, save: age2Save(EXPERIENCE_AGE2_MAX) })
+    const full = createGameWorld({ save: age2Save(EXPERIENCE_AGE2_MAX) })
     full.input.place = { building: 'market', coord: freeSpot(full.view(), 'market')! }
     full.tick()
     expect(full.view().experience).toMatchObject({
@@ -348,7 +342,7 @@ describe('AGE II 解锁', () => {
   })
 
   it('买科技：每张经验 +10、上限 +20，各交一条 tech 变动；三张买齐再建市场，上限到满格', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(0) })
+    const world = createGameWorld({ save: age2Save(0) })
     const caps: number[] = []
     for (const [index, id] of (['tree-planting', 'corn', 'tax'] as const).entries()) {
       world.input.buyTech = id
@@ -376,7 +370,7 @@ describe('AGE II 解锁', () => {
   })
 
   it('小时结算按派生上限封顶：顶在 20 时买一张科技，平安过 04:00 涨过 20；上限不入档，读回照解锁项算', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, save: age2Save(EXPERIENCE_AGE2_MAX) })
+    const world = createGameWorld({ save: age2Save(EXPERIENCE_AGE2_MAX) })
     world.input.buyTech = 'corn'
     world.tick()
     // 01:10 往后推 3 小时，跨过 04:00 的日奖励
@@ -386,7 +380,7 @@ describe('AGE II 解锁', () => {
       EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
     )
 
-    const restored = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    const restored = createGameWorld({ save: world.save() })
     expect(restored.view().experience).toMatchObject({
       value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
       cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,

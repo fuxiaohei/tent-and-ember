@@ -24,7 +24,6 @@ describe('种植园', () => {
   it('种植园：扣费、六邻长田，冬天枯萎 / 停产但存货照常发车，春天补种', () => {
     const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
     })
@@ -99,7 +98,6 @@ describe('种植园', () => {
 
     {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed: 77,
         resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
       })
@@ -136,7 +134,7 @@ describe('种植园', () => {
           plantations: base.plantations.map((farm) => ({ ...farm, stored, sendAt: 10 })),
           consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
         }
-        const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+        const restored = createGameWorld({ save: saved })
         restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
         restored.tick()
         return restored.view().sites.find((site) => site.building === 'plantation')!.cart

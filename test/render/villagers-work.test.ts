@@ -22,7 +22,6 @@ describe('sceneVillagers 渔场冬季', () => {
     const winter = 3 * season
     const spring = 4 * season
     const world = createGameWorld({
-      frame: GRID_FRAME,
       startSeconds: winter - 4 * 3600,
     })
     placeCamp(world)
@@ -78,7 +77,6 @@ describe('sceneVillagers 渔场冬季', () => {
 describe('sceneVillagers 种植园', () => {
   it('采摘工白天出门，站在田边用摘果动作', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20 },
     })
@@ -152,7 +150,6 @@ describe('sceneVillagers 种植园', () => {
 describe('sceneVillagers 工作时段', () => {
   it('工人进出看自己那座场的 workNow，不看全村作息', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       startSeconds: 8 * 3600,
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },

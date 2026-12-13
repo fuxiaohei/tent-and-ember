@@ -145,3 +145,44 @@ function tileMapOf(frame: TileFrame, cells: readonly TileInfo[]): TileMap {
     },
   }
 }
+
+/** 已解锁才认的格子表：锁着的格按帧外空地答（走 / 建 / 采集都过 `inside` 闸）；底表存着全部地 */
+export interface ScopedTileMap extends TileMap {
+  /** 底表：元素的砍 / 种状态都长在它身上 */
+  readonly base: TileMap
+  withoutElement(coord: TileCoord): ScopedTileMap
+  withElement(coord: TileCoord, element: GroundElement): ScopedTileMap
+  /** 换一批解锁格：底表不动，只换放行范围 */
+  rescope(owned: ReadonlySet<number>): ScopedTileMap
+}
+
+const OUTSIDE_TILE: TileInfo = { inside: false, terrain: 'flat' }
+
+/** 四块地的底表 + 一批解锁格键（帧内局部键）→ 只放行解锁格的表 */
+export function scopedTiles(
+  frame: TileFrame,
+  owned: ReadonlySet<number>,
+  base: TileMap,
+): ScopedTileMap {
+  return {
+    base,
+    get(coord: TileCoord): TileInfo | undefined {
+      if (!inFrame(frame, coord.col, coord.row)) return undefined
+      if (!owned.has(localKey(frame, coord.col, coord.row))) return OUTSIDE_TILE
+      return base.get(coord)
+    },
+    withoutElement(coord: TileCoord): ScopedTileMap {
+      if (!owned.has(localKey(frame, coord.col, coord.row))) return this
+      const next = base.withoutElement(coord)
+      return next === base ? this : scopedTiles(frame, owned, next)
+    },
+    withElement(coord: TileCoord, element: GroundElement): ScopedTileMap {
+      if (!owned.has(localKey(frame, coord.col, coord.row))) return this
+      const next = base.withElement(coord, element)
+      return next === base ? this : scopedTiles(frame, owned, next)
+    },
+    rescope(next: ReadonlySet<number>): ScopedTileMap {
+      return scopedTiles(frame, next, base)
+    },
+  }
+}

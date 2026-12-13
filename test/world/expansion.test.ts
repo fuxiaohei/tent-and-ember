@@ -3,7 +3,13 @@ import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { decodeLocalKey, neighbors, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
-import { GLOBAL_FRAME, parcelGeometry, patchCorridor } from '@src/game/core/hex/parcels'
+import { buildBlock } from '@src/game/core/construction'
+import {
+  GLOBAL_FRAME,
+  parcelGeometry,
+  patchCorridor,
+  unlockCells,
+} from '@src/game/core/hex/parcels'
 import type { GameSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import type { WorldView } from '@src/game/world/gameWorld'
@@ -13,7 +19,6 @@ const SEED = 3
 
 function coinWorld(coin: number) {
   return createGameWorld({
-    frame: GRID_FRAME,
     seed: SEED,
     resources: { ...EMPTY_RESOURCES, coin },
   })
@@ -126,12 +131,42 @@ describe('拓土：买地与生效面', () => {
     })
   })
 
+  it('锁着的地块不进玩法也不进画面：不可走不可建、树石不进快照；翻开才露', () => {
+    const world = coinWorld(400)
+    const view = world.view()
+    const second = [...unlockCells(parcelGeometry(SEED, 'cw'), 1)].map((key) =>
+      decodeLocalKey(GLOBAL_FRAME, key),
+    )
+    const lockedState = {
+      walkable: second.filter((cell) => isWalkable(view.tiles.get(cell))).length,
+      buildable: second.filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
+        .length,
+      propsShown:
+        view.props.trees.some((tree) => tree.col >= 32) ||
+        (view.props.deposits ?? []).some((deposit) => deposit.col >= 32),
+    }
+    world.input.buyTech = 'land1'
+    world.tick()
+    const after = world.view()
+    return expect({
+      lockedState,
+      walkableAfter: second.filter((cell) => isWalkable(after.tiles.get(cell))).length > 0,
+      propsAfter:
+        after.props.trees.some((tree) => tree.col >= 32) &&
+        (after.props.deposits ?? []).some((deposit) => deposit.col >= 32),
+    }).toEqual({
+      lockedState: { walkable: 0, buildable: 0, propsShown: false },
+      walkableAfter: true,
+      propsAfter: true,
+    })
+  })
+
   it('存档回认拓土：frame / expansion / parcels 都在，读回来新块还在', () => {
     const world = coinWorld(400)
     world.input.buyTech = 'land1'
     world.tick()
     const saved = world.save()
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const restored = createGameWorld({ save: saved })
     const view = restored.view()
     return expect({
       frame: saved.frame?.cols,
@@ -158,7 +193,7 @@ describe('拓土：买地与生效面', () => {
     void frame
     void expansion
     void parcels
-    const restored = createGameWorld({ frame: GRID_FRAME, save: legacy as GameSave })
+    const restored = createGameWorld({ save: legacy as GameSave })
     const view = restored.view()
     return expect({
       parcels: view.parcels,

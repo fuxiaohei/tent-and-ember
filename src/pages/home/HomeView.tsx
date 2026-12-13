@@ -280,7 +280,6 @@ export function HomeView(props: HomeViewProps) {
 
   onMount(() => {
     const created = createGameDriver({
-      frame: GRID_FRAME,
       seed: props.seed,
       name: mapName(),
       terrain: props.terrain,

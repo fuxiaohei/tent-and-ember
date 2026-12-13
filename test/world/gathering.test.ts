@@ -28,7 +28,6 @@ describe('采集与渔场', () => {
   it('伐木场只能落在林子边上；没有闲人时一直停在地基，也不占别的建筑', () => {
     // 木头给够：后面还要验采石场落不下是地形 / 岗位的原因，而不是钱
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 200, stone: 0, food: 100, fish: 0 },
     })
     const tiles = world.view().tiles
@@ -94,7 +93,7 @@ describe('采集与渔场', () => {
   })
 
   it('伐木场派两个闲人：到岗前停在地基，满员才动工，建成后两人成为工人', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const world = createGameWorld({ seed: 77 })
     placeCamp(world)
     expect(world.view().villagers).toHaveLength(4)
 
@@ -143,7 +142,6 @@ describe('采集与渔场', () => {
 
   it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满仓停', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
@@ -217,7 +215,7 @@ describe('采集与渔场', () => {
     expect(harvested.storage.wood - woodBefore).toBeGreaterThan(0)
   })
   it('渔场落在靠岸湖面：路段从岸上接进来；捞鱼攒满一车送进仓储', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
+    const world = createGameWorld({})
     const tiles = world.view().tiles
     const camp = world
       .view()
@@ -266,7 +264,6 @@ describe('采集与渔场', () => {
 
     {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         startSeconds: START_GAME_SECONDS,
       })
       placeCamp(world)
@@ -316,7 +313,7 @@ describe('采集与渔场', () => {
       const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
       const winter = 3 * season
       const spring = 4 * season
-      const cold = createGameWorld({ frame: GRID_FRAME, startSeconds: winter - 4 * 3600 })
+      const cold = createGameWorld({ startSeconds: winter - 4 * 3600 })
       const coldCamp = cold
         .view()
         .grid.cells.find((cell) => buildBlock('base-camp', cell, cold.view().tiles, []) === null)!

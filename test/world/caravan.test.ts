@@ -15,7 +15,6 @@ import { advanceTo, freeSpot, placeCamp } from './harness'
 /** 开一局并把市场落在第一块空地上（此刻还没商队） */
 function town(startSeconds: number): ReturnType<typeof createGameWorld> {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     startSeconds,
     resources: { ...EMPTY_RESOURCES, wood: 200, stone: 100, food: 100 },
   })
@@ -100,7 +99,7 @@ describe('商队来访（世界）', () => {
     advanceTo(world, Math.max(trip.startAt + walk, gameSecondsOf(1, 'spring', 2, 18)) + 60)
     const before = world.view().caravan
     const saved = parseSave(serializeSave(world.save()))!
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const restored = createGameWorld({ save: saved })
     const after = tripOf(restored)
     const afterView = restored.view().caravan
     expect({

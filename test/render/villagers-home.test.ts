@@ -27,7 +27,7 @@ interface WanderRun {
 
 /** 跑一局「营地建成后的闲逛」，按帧记录村民的走停时刻 */
 function wanderRun(mapSeed: number, seconds: number): WanderRun {
-  const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: mapSeed })
+  const world = createGameWorld({ startSeconds: 8 * 3600, seed: mapSeed })
   placeCamp(world, openCamp(world.view()))
   const scene = new Scene()
   const layer = createVillagerLayer({
@@ -107,7 +107,7 @@ function batches(times: readonly number[]): readonly (readonly number[])[] {
 
 describe('sceneVillagers 多座住址', () => {
   it('营地与居住营地各住各的：白天在自家附近，夜里都回屋', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77, startSeconds: 16 * 3600 })
+    const world = createGameWorld({ seed: 77, startSeconds: 16 * 3600 })
     const freeAround = (coord: { col: number; row: number }): number => {
       const view = world.view()
       return neighbors(coord.col, coord.row).filter(
@@ -203,7 +203,7 @@ describe('sceneVillagers 闲逛节奏', () => {
 
 describe('sceneVillagers 暂停回住址', () => {
   it('暂停后工人沿路走回自家，白天在家门口附近闲逛', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77, startSeconds: 8 * 3600 })
+    const world = createGameWorld({ seed: 77, startSeconds: 8 * 3600 })
     const view = (): ReturnType<typeof world.view> => world.view()
     const camp = placeCamp(world, openCamp(world.view()))
 
@@ -268,7 +268,7 @@ describe('sceneVillagers 暂停回住址', () => {
 
 describe('sceneVillagers 载入', () => {
   it('载入后工人直接站到工位，不从家重走通勤', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 8 * 3600, seed: 1 })
+    const world = createGameWorld({ startSeconds: 8 * 3600, seed: 1 })
     const camp = placeCamp(world)
 
     const tiles = world.view().tiles

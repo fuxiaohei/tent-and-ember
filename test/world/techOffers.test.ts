@@ -9,7 +9,6 @@ import { advanceTo, freeSpot, openCamp, placeCamp } from './harness'
 /** 市场 + 商队的世界：科技卡是商队摆的，没商队不摆 */
 function caravanWorld() {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     seed: 3,
     startSeconds: 0,
     resources: { ...EMPTY_RESOURCES, wood: 600, stone: 600, food: 600, coin: 600 },

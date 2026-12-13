@@ -6,26 +6,29 @@
  */
 import { Runtime, type FrameFailure, type Resource } from '@src/ecs'
 import type { Result } from '@src/ecs'
-import { DEFAULT_MAP_SEED, MOOD_BASE, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { DEFAULT_MAP_SEED, MOOD_BASE, type TerrainKind } from '@src/game/core/balance'
 import {
   DEFAULT_SPEED,
 } from '@src/game/core/gameTime'
-import { decodeLocalKey, localKey, type TileFrame } from '@src/game/core/hex/coords'
+import { decodeLocalKey, localKey, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { buildParcelLand, expansionOf } from '@src/game/core/hex/parcels'
+import {
+  GLOBAL_FRAME,
+  buildParcelLand,
+  expansionOf,
+  parcelCells,
+  parcelGeometry,
+  parcelShape,
+} from '@src/game/core/hex/parcels'
 import { SAVE_VERSION, terrainKindOf, type GameSave } from '@src/game/core/save'
 import {
   EMPTY_MEAL_TALLY,
   normalizeMealChoices,
 } from '@src/game/core/consumption'
 import { initialExperience } from '@src/game/core/experience'
-import { buildFish, type FishStock } from '@src/game/core/hex/fish'
+import type { FishStock } from '@src/game/core/hex/fish'
 
-import { shapeMap } from '@src/game/core/hex/mapShape'
-import { buildMapProps } from '@src/game/core/hex/props'
-import { buildTerrain } from '@src/game/core/hex/terrainBuild'
-import { buildTileMap } from '@src/game/core/hex/tiles'
-import { buildCovers } from '@src/game/core/hex/trees'
+import { scopedTiles, type TileMap } from '@src/game/core/hex/tiles'
 import type { ResourceStock } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 import {
@@ -93,13 +96,26 @@ const EMPTY_FESTIVAL: FestivalState = { confirmedFor: null, lastFestivalAt: null
 /** 没有请愿：旧档没愿望、没定节点、没了结过 */
 const EMPTY_PETITION: PetitionState = { current: null, nextAt: null, last: null }
 
+/** 只留这些格子里的条目 */
+const cellsInside = <T extends TileCoord>(
+  items: readonly T[],
+  cells: ReadonlySet<number>,
+): T[] => items.filter((item) => cells.has(localKey(GLOBAL_FRAME, item.col, item.row)))
+
+/** 只留这些格子外的条目（档里没盖到的格按静态全量补） */
+const cellsOutside = <T extends TileCoord>(
+  items: readonly T[],
+  cells: ReadonlySet<number> | null,
+): T[] =>
+  cells === null
+    ? []
+    : items.filter((item) => !cells.has(localKey(GLOBAL_FRAME, item.col, item.row)))
+
 /** 没有订单：本次来访还没摇过 / 不在来访 */
 export type * from './view'
 export { selectedVillagerOf } from './view'
 
 export interface GameWorldOptions {
-  /** 地图帧：形状在这个尺寸里生成 */
-  readonly frame: TileFrame
   /** 地图种子，缺省固定值 */
   readonly seed?: number
   /** 开局游戏秒数，缺省 0 */
@@ -131,41 +147,41 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   const name = saved?.name ?? options.name ?? ''
   /** 地形档：存档优先（认不出回标准），新局看 `options.terrain` */
   const terrainKind = terrainKindOf(saved === undefined ? options.terrain : saved.terrain)
-  /** 世界帧：存档优先（`cleared` 键按它编解码）；旧档没有按单块 32×40 读 */
-  const frame = saved?.frame ?? options.frame
-  const mapSeed = saved?.seed ?? options.seed
-  const direction = saved?.expansion ?? expansionOf(mapSeed ?? DEFAULT_MAP_SEED)
+  const seed = saved?.seed ?? options.seed ?? DEFAULT_MAP_SEED
+  const direction = saved?.expansion ?? expansionOf(seed)
   const parcels = saved?.parcels ?? [0]
-  /** 已拓土的档按 2×2 组装（块 0 仍在本地帧合成，主岛逐格不变）；单块档走原路径 */
-  const land =
-    parcels.length > 1
-      ? buildParcelLand({
-          seed: mapSeed ?? DEFAULT_MAP_SEED,
-          direction,
-          owned: parcels,
-          terrain: terrainKind,
-        })
-      : null
-  const grid = land === null ? shapeMap(frame, mapSeed) : land.grid
-  const terrain =
-    land === null
-      ? buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES[terrainKind])
-      : null
-  const covers = land === null ? buildCovers(terrain!, grid.seed) : null
+  /** 四块地开局一次算好（块 0 仍在本地帧合成，主岛逐格不变）：解锁只翻开关、不重算 */
+  const geometry = parcelGeometry(seed, direction)
+  const land = buildParcelLand({
+    seed,
+    direction,
+    owned: [...geometry.order],
+    terrain: terrainKind,
+  })
+  /** 解锁开关：`Tiles` 的壳按它放行，锁着的格按帧外空地答 */
+  const owned = parcelCells(geometry, parcels)
+  const grid = parcelShape(seed, owned)
   /** 种子生成的格子底表：存档的 `cleared` 与它对差 */
-  const baseTiles = land === null ? buildTileMap(grid.frame, terrain!, covers!) : land.tiles
-  let tiles = baseTiles
+  let liveTiles: TileMap = land.tiles
   for (const key of saved?.cleared ?? []) {
-    tiles = tiles.withoutElement(decodeLocalKey(saved?.frame ?? GRID_FRAME, key))
+    liveTiles = liveTiles.withoutElement(decodeLocalKey(saved?.frame ?? GRID_FRAME, key))
   }
+  const tiles = scopedTiles(GLOBAL_FRAME, owned, liveTiles)
+  /** 档里的树石只盖当时解锁的格：范围外按静态全量补；范围内的以档为准（砍掉的不复活） */
+  const savedScope = saved === undefined ? null : parcelCells(geometry, saved.parcels ?? [0])
   const props =
-    saved?.props ?? (land === null ? buildMapProps(terrain!, grid.seed, covers!) : land.props)
-  const fish: ReadonlyMap<string, FishStock> =
     saved === undefined
-      ? land === null
-        ? buildFish(terrain!, grid.seed)
-        : land.fish
-      : new Map(saved.fish)
+      ? land.props
+      : {
+          trees: [...saved.props.trees, ...cellsOutside(land.props.trees, savedScope)],
+          rocks: [...saved.props.rocks, ...cellsOutside(land.props.rocks, savedScope)],
+          deposits: [
+            ...(saved.props.deposits ?? []),
+            ...cellsOutside(land.props.deposits ?? [], savedScope),
+          ],
+        }
+  const fish: ReadonlyMap<string, FishStock> =
+    saved === undefined ? land.fish : new Map([...land.fish, ...saved.fish])
   const startSeconds = saved?.seconds ?? options.startSeconds ?? 0
   const {
     sites: restoredSites,
@@ -181,7 +197,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     resources: [
       [Grid, grid],
       [Tiles, tiles],
-      [Expansion, { direction, parcels, terrain: terrainKind, base: baseTiles }],
+      [Expansion, { direction, parcels }],
       [Props, props],
       [Fish, fish],
       [Time, { seconds: startSeconds, speed: DEFAULT_SPEED, lastAt: startSeconds }],
@@ -271,14 +287,13 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
   }
   const readView = createWorldReader({ required, input })
 
-  /** 采掉元素的格：和种子底表对差，帧内局部键；拓土后跟着新帧重编 */
+  /** 采掉元素的格：和种子底表对差，帧内局部键 */
   const clearedKeys = (): number[] => {
     const current = required(Tiles)
-    const base = required(Expansion).base
     const shape = required(Grid)
     const cleared: number[] = []
     for (const cell of shape.cells) {
-      const seedTile = base.get(cell)
+      const seedTile = land.tiles.get(cell)
       const now = current.get(cell)
       if (seedTile?.element !== undefined && now?.element === undefined) {
         cleared.push(localKey(shape.frame, cell.col, cell.row))
@@ -297,7 +312,12 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     expansion: required(Expansion).direction,
     parcels: required(Expansion).parcels,
     seconds: required(Time).seconds,
-    props: required(Props),
+    // 只存已解锁格的树石：锁着的格照种子重建，不必入档
+    props: {
+      trees: cellsInside(required(Props).trees, required(Grid).inside),
+      rocks: cellsInside(required(Props).rocks, required(Grid).inside),
+      deposits: cellsInside(required(Props).deposits ?? [], required(Grid).inside),
+    },
     cleared: clearedKeys(),
     fish: [...required(Fish).entries()],
     sites: required(Sites),

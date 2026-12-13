@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { localKey, sameCoord } from '@src/game/core/hex/coords'
 
-import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { GLOBAL_FRAME } from '@src/game/core/hex/parcels'
 
 import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'
@@ -12,7 +12,6 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 describe('存档与时钟', () => {
   it('存档恢复：时间 / 仓储 / 建筑 / 采掉的格照存档来，再存不丢', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 11,
       name: 'Test Hollow',
       startSeconds: 3000,
@@ -27,7 +26,7 @@ describe('存档与时钟', () => {
     expect(world.view().sites).toHaveLength(1)
 
     const tree = world.view().props.trees[0]!
-    const treeKey = localKey(GRID_FRAME, tree.col, tree.row)
+    const treeKey = localKey(GLOBAL_FRAME, tree.col, tree.row)
     const base = world.save()
     const saved = {
       ...base,
@@ -38,7 +37,7 @@ describe('存档与时钟', () => {
       },
       cleared: [treeKey],
     }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const restored = createGameWorld({ save: saved })
     const view2 = restored.view()
     expect(view2.seconds).toBe(200_000)
     expect(view2.storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
@@ -51,7 +50,7 @@ describe('存档与时钟', () => {
     expect(restored.save().seconds).toBe(200_000)
   })
   it('旧档的存量与趋势只有老四项：缺的键补 0 / 补平，存一次再读照旧', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 0 })
+    const world = createGameWorld({ startSeconds: 0 })
     const base = world.save()
     // 老格式是故意的：JSON 一趟回来就是磁盘上只有四项的旧档
     const oldSave = parseSave(
@@ -65,7 +64,7 @@ describe('存档与时钟', () => {
         },
       }),
     )!
-    const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
+    const restored = createGameWorld({ save: oldSave })
     const view = restored.view()
     expect(view.storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
     expect(view.resourceTrends.plank).toEqual(FLAT_TREND)
@@ -73,7 +72,6 @@ describe('存档与时钟', () => {
 
     // 存一次再读回：七项都在，数值照旧
     const again = createGameWorld({
-      frame: GRID_FRAME,
       save: parseSave(serializeSave(restored.save()))!,
     })
     expect(again.view().storage).toEqual({
@@ -86,7 +84,7 @@ describe('存档与时钟', () => {
     expect(again.view().resourceTrends.coin).toEqual(FLAT_TREND)
   })
   it('时间与倍率跟着宿主输入走，暂停与非法时长都不推进', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, startSeconds: 10 })
+    const world = createGameWorld({ startSeconds: 10 })
 
     world.input.realSeconds = 0.5
     world.tick()
@@ -131,7 +129,7 @@ describe('存档与时钟', () => {
     expect(world.view().seconds).toBe(settled)
   })
   it('世界没动时 view() 交回同一个对象，推进后换新的；形状与格子表原样带出', () => {
-    const world = createGameWorld({ frame: GRID_FRAME })
+    const world = createGameWorld({})
     const first = world.view()
     expect(world.view()).toBe(first)
 
@@ -142,7 +140,7 @@ describe('存档与时钟', () => {
     expect(next.grid).toBe(first.grid)
     expect(next.tiles).toBe(first.tiles)
     expect(next.props).toBe(first.props)
-    expect(next.grid.frame).toEqual(GRID_FRAME)
+    expect(next.grid.frame).toEqual(GLOBAL_FRAME)
     expect(next.tiles.get(next.grid.cells[0]!)?.inside).toBe(true)
     expect(world.view()).toBe(next)
   })

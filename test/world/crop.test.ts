@@ -9,7 +9,6 @@ import { advanceTo, placeCamp, placePlantation } from './harness'
 /** 一局：资源给足，营地里有人，建一座种植园并等到建成 */
 function town(): { world: GameWorld; plantation: TileCoord } {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     startSeconds: 8 * 3600,
     resources: { ...EMPTY_RESOURCES, wood: 200, stone: 200, food: 200, coin: 200 },
   })
@@ -71,7 +70,7 @@ describe('种植园的作物（世界）', () => {
     expect(fields.find((field) => sameCoord(field.coord, first.coord))?.crop).toBe('berry')
 
     // 存档带着作物：读回来园还是玉米、玉米田还是玉米
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    const loaded = createGameWorld({ save: world.save() })
     expect({
       farm: farmOf(loaded).crop,
       hasCorn: loaded.view().fields.some((field) => field.crop === 'corn'),
@@ -110,7 +109,7 @@ describe('种植园的作物（世界）', () => {
         fields: farm.fields.map((field) => ({ ...field, crop: undefined })),
       })),
     }
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: legacy })
+    const loaded = createGameWorld({ save: legacy })
     expect({
       crop: loaded.view().sites.find((site) => site.building === 'plantation')!.farm!.crop,
       field: loaded.view().fields[0]!.crop,

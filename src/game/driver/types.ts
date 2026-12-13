@@ -13,7 +13,7 @@ import type { TradeRequest } from '@src/game/core/trade'
 import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
-import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
+import type { TileCoord } from '@src/game/core/hex/coords'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -166,7 +166,6 @@ export type GameEvent =
   | { readonly type: 'guests-expired' }
 
 export interface GameDriverOptions {
-  readonly frame: TileFrame
   /** 地图种子，缺省用世界默认值 */
   readonly seed?: number
   /** 开局游戏秒数，缺省 0 */

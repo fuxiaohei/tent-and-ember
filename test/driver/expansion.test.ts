@@ -6,7 +6,6 @@ import { createGameDriver } from '@src/game/driver'
 describe('买地飞镜', () => {
   it('扣费成功即暂停，飞镜期间不接受打断、时钟不动，放完回到买入前倍率', () => {
     const driver = createGameDriver({
-      frame: GRID_FRAME,
       seed: 3,
       resources: { ...EMPTY_RESOURCES, coin: 400 },
     })

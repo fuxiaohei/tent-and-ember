@@ -22,7 +22,6 @@ import { advanceTo, placeCamp } from './harness'
 /** 一局小镇：营地建成、AGE 按给的，时间停在节前一天 08:00（只跨一个日奖励，经验不会先灌到上限） */
 function townAt(age: 1 | 2): GameWorld {
   const base = createGameWorld({
-    frame: GRID_FRAME,
     seed: 77,
     startSeconds: gameSecondsOf(1, festivalSeasonOfYear(1, 77), 3, 8),
     resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
@@ -30,7 +29,6 @@ function townAt(age: 1 | 2): GameWorld {
   placeCamp(base)
   const save = base.save()
   return createGameWorld({
-    frame: GRID_FRAME,
     save: age === 2 ? { ...save, experience: { ...save.experience!, age: 2, value: 5 } } : save,
   })
 }
@@ -48,7 +46,6 @@ describe('节庆的世界结算', () => {
     // 营地只剩 3 份口粮，仓库垫着口粮 / 柴 / 金币
     const save = world.save()
     const filled = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {
@@ -91,7 +88,6 @@ describe('节庆的世界结算', () => {
     const poorSave = poor.save()
     const poorCost = festivalCostOf(poor.view().villagers.length, 77, 1)
     const poorShort = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...poorSave,
         storage: {
@@ -144,7 +140,6 @@ describe('节庆的世界结算', () => {
   it('围欢只在节庆那天开席：别季的第 4 天不围欢', () => {
     // seed 77 第一年的节在夏；春天 D4 的晚上照样要安静
     const base = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: gameSecondsOf(1, 'spring', 4, 18),
       resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
@@ -152,7 +147,6 @@ describe('节庆的世界结算', () => {
     placeCamp(base)
     const save = base.save()
     const world = createGameWorld({
-      frame: GRID_FRAME,
       save: { ...save, experience: { ...save.experience!, age: 2, value: 5 } },
     })
     world.input.confirmFestival = true

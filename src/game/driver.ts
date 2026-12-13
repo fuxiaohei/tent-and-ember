@@ -51,7 +51,6 @@ const ALWAYS_SHOWN = (): number => -1
 
 export function createGameDriver(options: GameDriverOptions): GameDriver {
   let world = createGameWorld({
-    frame: options.frame,
     seed: options.seed,
     startSeconds: options.startSeconds,
     resources: options.resources,
@@ -92,6 +91,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let revealResume: GameSpeed = DEFAULT_SPEED
   /** 上一次见到的地块数：变多就是拓土那一拍 */
   let parcelsSeen = lastView.parcels.length
+  /** 地图整副要换（拓土 / 读档）：场景可能还没挂好，帧同步里补换 */
+  let mapDirty = false
   let cameraMode: CameraMode = 'pan'
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
@@ -359,9 +360,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       world.input.speed = 0
       scene?.setRevealOf(reveal.revealOf)
       scene?.flyToTile(reveal.center)
-      scene?.setMap(next.grid, next.tiles)
-      scene?.setProps(next.props)
       scene?.setReveal(0)
+      mapDirty = true
       revealElapsed = 0
     }
     if (revealElapsed >= 0) {
@@ -438,6 +438,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     }
     // 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
     // 昼夜色调看游戏总秒数（照片模式走时钟覆盖），同一时刻不重算；工地阶段由快照带出来
+    if (mapDirty && scene !== null) {
+      scene.setMap(next.grid, next.tiles)
+      mapDirty = false
+    }
     scene?.setTime(clockOverride ?? next.seconds)
     scene?.setProps(next.props)
     scene?.setTiles(next.tiles)
@@ -549,11 +553,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const loadGame = (save: GameSave): void => {
     if (disposed) return
-    const speed = speedNow()
-    world = createGameWorld({ frame: options.frame, save })
+    const speed = revealElapsed >= 0 ? revealResume : speedNow()
+    world = createGameWorld({ save })
     world.input.speed = speed
     setPlacing(null)
     revealElapsed = -1
+    mapDirty = true
     lastView = world.view()
     parcelsSeen = lastView.parcels.length
     shownSignature = null

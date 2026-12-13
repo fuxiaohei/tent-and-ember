@@ -15,7 +15,6 @@ const DAY = DAY_GAME_SECONDS
 /** 开一局：营地 + 伐木场，买下 Tree planting 再升成建成的 timber camp */
 function timberTown(): { readonly world: GameWorld; readonly camp: TileCoord } {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     resources: { ...EMPTY_RESOURCES, wood: 3000, stone: 1000, food: 1000, fish: 1000, coin: 100 },
   })
   placeCamp(world)
@@ -136,7 +135,7 @@ describe('植树（世界）', () => {
     const { world } = timberTown()
     advanceTo(world, world.view().seconds + 3 * DAY)
     const before = world.view()
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: world.save() }).view()
+    const loaded = createGameWorld({ save: world.save() }).view()
     expect(loaded.plantings).toEqual(before.plantings)
   })
 })

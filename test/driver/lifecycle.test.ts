@@ -91,7 +91,7 @@ describe('驱动生命周期', () => {
         return frames.length
       })
       vi.stubGlobal('cancelAnimationFrame', noop)
-      const driver = createGameDriver({ frame: GRID_FRAME, createScene: async () => scene })
+      const driver = createGameDriver({ createScene: async () => scene })
       // 场景没起来拍不出
       expect(await driver.capturePhoto()).toBeNull()
       driver.mount({} as HTMLElement)

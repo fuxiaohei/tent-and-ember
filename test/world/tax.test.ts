@@ -9,7 +9,6 @@ import { advanceTo, freeSpot, placeCamp } from './harness'
 /** 开一局：营地 + `homes - 1` 座居住营地（每座 4 人），金币按参数给 */
 function town(homes: number, coin = 100): GameWorld {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     startSeconds: gameSecondsOf(1, 'summer', 2, 8),
     resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000, coin },
   })
@@ -85,12 +84,11 @@ describe('税收（世界）', () => {
     buyAtEleven(world)
     advanceTo(world, gameSecondsOf(1, 'summer', 3, 12) + 60)
     const saved = world.save()
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const loaded = createGameWorld({ save: saved })
     advanceTo(loaded, saved.seconds + 30 * 60)
     const sameDay = loaded.view().storage.coin
     advanceTo(loaded, gameSecondsOf(1, 'summer', 4, 12) + 60)
     const legacy = createGameWorld({
-      frame: GRID_FRAME,
       save: { ...saved, tech: undefined, tax: { lastTaxAt: saved.tech!.lastTaxAt } },
     })
     expect({

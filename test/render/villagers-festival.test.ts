@@ -22,7 +22,7 @@ import { placeCamp } from '../world/harness'
 
 describe('sceneVillagers 节庆围欢', () => {
   it('开席沿路走到中心 1~3 圈的空格，不是瞬移；散场（夜里）全部回屋', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 23, startSeconds: 18 * 3600 })
+    const world = createGameWorld({ seed: 23, startSeconds: 18 * 3600 })
     const camp = placeCamp(world)
     const layer = createVillagerLayer({
       scene: new Scene(),
@@ -80,7 +80,6 @@ describe('sceneVillagers 节庆围欢', () => {
 
   it('散场：工人沿路走回自己的工作建筑进屋，闲人走回家', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       startSeconds: 8 * 3600,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 100 },

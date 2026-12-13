@@ -32,7 +32,6 @@ import { advanceTo, freeSpot, placeCamp } from './harness'
 describe('运输与仓储', () => {
   it('伐木场攒满一车送营地：到货 +10，门槛没到不发、攒过头立刻发并重抽', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
@@ -76,7 +75,6 @@ describe('运输与仓储', () => {
 
     {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed: 77,
         startSeconds: START_GAME_SECONDS,
       })
@@ -108,14 +106,14 @@ describe('运输与仓储', () => {
         view.sites.find((site) => site.building === 'lumber-camp')!
 
       // 门槛 12、存量 10：再走一小段也不发（白天每小时 1 点，攒不到 12）
-      const waiting = createGameWorld({ frame: GRID_FRAME, save: saved(10) })
+      const waiting = createGameWorld({ save: saved(10) })
       waiting.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       waiting.tick()
       expect(lumberOf(waiting.view()).cart).toBeUndefined()
       expect(lumberOf(waiting.view()).harvest!.stored).toBeLessThan(12)
 
       // 存量 15（攒过头）：立刻发一车 10 点、场里留 5，并重抽下一车门槛
-      const backlog = createGameWorld({ frame: GRID_FRAME, save: saved(15) })
+      const backlog = createGameWorld({ save: saved(15) })
       backlog.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       backlog.tick()
       expect(lumberOf(backlog.view()).cart?.load).toBe(CART_LOAD)
@@ -127,7 +125,7 @@ describe('运输与仓储', () => {
   })
 
   it('仓储只空出一车的位：两座场只发一辆；到货塞不下时剩下退回场里', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 1, startSeconds: START_GAME_SECONDS })
+    const world = createGameWorld({ seed: 1, startSeconds: START_GAME_SECONDS })
     placeCamp(world)
 
     // 连放两座伐木场（开局 50 木正好付两座 20）；间隔规则会自动隔开
@@ -167,7 +165,7 @@ describe('运输与仓储', () => {
       },
       consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
     }
-    const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const restored = createGameWorld({ save: saved })
     restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     restored.tick()
 
@@ -180,7 +178,6 @@ describe('运输与仓储', () => {
 
     {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed: 77,
         resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 0, fish: 0 },
       })
@@ -235,7 +232,7 @@ describe('运输与仓储', () => {
         },
         consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
       }
-      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+      const restored = createGameWorld({ save: saved })
       restored.input.realSeconds = 300 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       restored.tick()
       // 仓储进到满、退不下的半车回场存：合计和事故前一个点不差
@@ -254,7 +251,6 @@ describe('运输与仓储', () => {
     spec.workHours = { start: 20, end: 4 }
     try {
       const world = createGameWorld({
-        frame: GRID_FRAME,
         seed: 1,
         startSeconds: START_GAME_SECONDS,
       })
@@ -280,7 +276,7 @@ describe('运输与仓储', () => {
         harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
         consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
       }
-      const restored = createGameWorld({ frame: GRID_FRAME, save: saved })
+      const restored = createGameWorld({ save: saved })
       restored.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       restored.tick()
       expect(
@@ -294,7 +290,6 @@ describe('运输与仓储', () => {
   it('仓库：要 1 个工人，建成后成为最近的仓储，货卸进它自己那份', () => {
     // seed 7：营地离伐木场很远，挑离伐木场最近的可落点放仓库，它一定比营地近
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 7,
       startSeconds: START_GAME_SECONDS,
       // 这一条验仓库路线，先把伐木场 + 仓库的钱备好，多备木石付维护费
@@ -356,7 +351,6 @@ describe('运输与仓储', () => {
   it('采石场：派两个工人建成，采石头送进仓储的石头一栏', () => {
     // seed 1：营地建成之后还剩下放得下采石场的格子（77 这张图没有）
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       startSeconds: START_GAME_SECONDS,
     })
@@ -415,7 +409,7 @@ describe('运输与仓储', () => {
   })
 
   it('营地在建时放伐木场：营地建成的那一帧就派人，不用再操作', () => {
-    const world = createGameWorld({ frame: GRID_FRAME, seed: 77 })
+    const world = createGameWorld({ seed: 77 })
     const camp = world
       .view()
       .grid.cells.find((cell) => buildBlock('base-camp', cell, world.view().tiles, []) === null)!
@@ -440,7 +434,6 @@ describe('运输与仓储', () => {
   it('闲人不够就不开工：第三座伐木场一个工人也派不到，岗位照算', () => {
     // seed 1：这张图有三个互不贴邻的伐木位（77 那张只有两个），木头备足
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 1,
       resources: { ...EMPTY_RESOURCES, wood: 100, stone: 0, food: 100, fish: 0 },
     })
@@ -467,7 +460,6 @@ describe('运输与仓储', () => {
 
   it('发车时踩近道：路网绕远就顺带拉直，这一趟按拉直后的路算时长', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       seed: 77,
       startSeconds: START_GAME_SECONDS,
     })
@@ -514,7 +506,7 @@ describe('运输与仓储', () => {
       harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
       consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
     }
-    const next = createGameWorld({ frame: GRID_FRAME, save: saved })
+    const next = createGameWorld({ save: saved })
     next.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     next.tick()
 

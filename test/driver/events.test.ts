@@ -42,7 +42,6 @@ describe('事件流', () => {
   })
   it('经验变动按 notice 发 experience-changed：买科技带 tech、里程碑带 goal，同一条不重发', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, coin: 500, food: 500 },
     })
     placeCamp(world)
@@ -70,7 +69,6 @@ describe('事件流', () => {
     {
       // 木头留 120、金币留 90：付完费用后够买 Taxation，但不到 wood-stock / coin-purse 的门槛
       const world = createGameWorld({
-        frame: GRID_FRAME,
         resources: { ...EMPTY_RESOURCES, wood: 120, stone: 500, food: 500, coin: 90 },
       })
       placeCamp(world)
@@ -129,7 +127,6 @@ describe('事件流', () => {
   it('大事记：读档不补报旧条目，新条目逐条发 chronicle-entry', () => {
     // 断粮世界：一个居所村民挂上离乡计时，档里再塞两条旧大事记当存量
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 500, stone: 500 },
     })
     placeCamp(world)

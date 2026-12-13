@@ -10,7 +10,6 @@ import { advanceTo, openCamp, placeCamp } from './harness'
 
 function makeTown(seed = 77, resources = DEFAULT_RESOURCES) {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     seed,
     startSeconds: START_GAME_SECONDS,
     resources,
@@ -184,7 +183,7 @@ describe('生产建筑暂停', () => {
     world.tick()
 
     const save = world.save()
-    const restored = createGameWorld({ frame: GRID_FRAME, save })
+    const restored = createGameWorld({ save })
     expect(
       restored.view().sites.find((site) => site.building === 'lumber-camp')!.paused,
     ).toBe(true)
@@ -194,7 +193,7 @@ describe('生产建筑暂停', () => {
       sites: { paused?: boolean }[]
     }
     for (const site of legacy.sites) delete site.paused
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: legacy as never })
+    const loaded = createGameWorld({ save: legacy as never })
     expect(
       loaded.view().sites.find((site) => site.building === 'lumber-camp')!.paused,
     ).toBe(false)

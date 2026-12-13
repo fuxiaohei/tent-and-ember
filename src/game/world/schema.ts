@@ -23,7 +23,6 @@ import type { FishStock } from '@src/game/core/hex/fish'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { ResourceStock, TrendStates } from '@src/game/core/resources'
-import type { TerrainKind } from '@src/game/core/balance'
 import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { Villager } from '@src/game/core/villagers'
 import type { Petition } from '@src/game/core/petition'
@@ -31,7 +30,7 @@ import type { Petition } from '@src/game/core/petition'
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
 export const Grid = Resource<MapShape>()('Game/Grid')
 
-/** 坐标 → 格子信息：地形与以后加的建筑 / 资源都从这里查 */
+/** 坐标 → 格子信息：地形与以后加的建筑 / 资源都从这里查；世界用 `scopedTiles` 的壳，锁着的地块按帧外空地答 */
 export const Tiles = Resource<TileMap>()('Game/Tiles')
 
 /** 树与石头的位置：场景按它铺几何 */
@@ -40,15 +39,11 @@ export const Props = Resource<MapProps>()('Game/Props')
 /** 每格鱼的储量：消耗写低、恢复写高（cap 不动） */
 export const Fish = Resource<ReadonlyMap<string, FishStock>>()('Game/Fish')
 
-/** 拓土状态：方向、已解锁块号、地形档与种子底表（存档的 `cleared` 与底表对差） */
+/** 拓土状态：方向与已解锁块号；四块地的静态数据开局全量算好，解锁只翻开关 */
 export interface ExpansionState {
   readonly direction: ExpansionDirection
   /** 已解锁的块号（0 = 主岛） */
   readonly parcels: readonly number[]
-  /** 地形档：重建新块的土地合成要用 */
-  readonly terrain: TerrainKind
-  /** 种子生成的格子底表 */
-  readonly base: TileMap
 }
 
 export const Expansion = Resource<ExpansionState>()('Game/Expansion')

@@ -12,7 +12,6 @@ function lumberTown(sawmill: boolean, wood = 2000): {
   readonly lumber: TileCoord
 } {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     resources: { ...EMPTY_RESOURCES, wood, stone: 1000, food: 1000, fish: 1000, coin: 100 },
   })
   placeCamp(world)
@@ -148,7 +147,7 @@ describe('伐木场升级 timber camp（世界）', () => {
     const upgraded = world.view().sites.find((site) => sameCoord(site.coord, lumber))!
     advanceTo(world, upgraded.startedAt! + totalGameSecondsOf('timber-camp') / 2)
     const saved = world.save()
-    const loaded = createGameWorld({ frame: GRID_FRAME, save: saved }).view()
+    const loaded = createGameWorld({ save: saved }).view()
     const restored = loaded.sites.find((site) => sameCoord(site.coord, lumber))!
     expect({
       building: restored.building,

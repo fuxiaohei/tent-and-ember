@@ -190,7 +190,6 @@ describe('建筑读模型', () => {
   })
   it('换种植园作物同时走命令与地块卡：下一帧快照 / 卡片都是新作物与可选项', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       startSeconds: 8 * 3600,
       resources: { ...EMPTY_RESOURCES, wood: 200, stone: 200, food: 200, coin: 200 },
     })
@@ -199,7 +198,7 @@ describe('建筑读模型', () => {
     world.input.buyTech = 'corn'
     world.tick()
 
-    const driver = createGameDriver({ frame: GRID_FRAME, save: world.save() })
+    const driver = createGameDriver({ save: world.save() })
     driver.setPlantationCrop(plantation, 'corn')
     driver.step(1)
     const farm = driver.view().sites.find((site) => site.building === 'plantation')!.farm!

@@ -29,7 +29,6 @@ const NEXT_WINTER_D1 = NEXT_SPRING_D1 + WINTER_D1
 /** 基准局：营地建成的一份存档（口粮充足、没出过事） */
 function baseSave(): GameSave {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     resources: { ...EMPTY_RESOURCES, food: 500 },
   })
   placeCamp(world)
@@ -45,7 +44,6 @@ function snapshotWorld(food: number, seconds: number, incidentAt: number | null)
   const settledAt =
     Math.floor(seconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) * VILLAGER_MEAL_SETTLE_GAME_SECONDS
   return createGameWorld({
-    frame: GRID_FRAME,
     save: {
       ...save,
       seconds,
@@ -104,7 +102,6 @@ const settledIds = (world: GameWorld): readonly string[] =>
 describe('里程碑（世界）', () => {
   it('放下营地目标条换成 lumber-camp；伐木场建成那一帧送 +4 与一条带 goal 的变动、记进镇志，之后不再给', () => {
     const world = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 100, food: 500 },
     })
     const opening = world.view().goal
@@ -144,7 +141,6 @@ describe('里程碑（世界）', () => {
     advanceTo(short, WINTER_D1 + DAY + 8 * 3600)
     const saved = short.save()
     const nextYear = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...saved,
         seconds: NEXT_WINTER_D1 + 8 * 3600,
@@ -177,7 +173,6 @@ describe('里程碑（世界）', () => {
   it('经验顶格封顶：delta 0 不进变动队列，镇志照记；没有 chronicle 的旧档按空镇志读，第一帧把已满足的都达成', () => {
     const base = baseSave()
     const capped = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...base,
         experience: { ...base.experience!, age: 2, value: EXPERIENCE_AGE2_MAX },
@@ -202,7 +197,6 @@ describe('里程碑（世界）', () => {
     // 旧档（0.2.16 及更早没有 chronicle）：场上有两座建成建筑，读档后第一帧补记
     // 木头留 120：付完两座的费用后不到 wood-stock 的门槛，断言只看建筑那两张
     const played = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 120, stone: 500, food: 500 },
     })
     placeCamp(played)
@@ -210,7 +204,7 @@ describe('里程碑（世界）', () => {
     placeBuilding(played, 'quarry')
     // 过一遍序列化把 chronicle 字段整个丢掉，就是一份旧格式
     const oldSave = parseSave(serializeSave({ ...played.save(), chronicle: undefined }))!
-    const restored = createGameWorld({ frame: GRID_FRAME, save: oldSave })
+    const restored = createGameWorld({ save: oldSave })
     restored.tick()
     expect({
       cappedNotices: cappedView.experience.notices.filter(
@@ -234,7 +228,6 @@ describe('里程碑（世界）', () => {
     const base = baseSave()
     const campCoord = base.sites.find((site) => site.building === 'base-camp')!.coord
     const arrived = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...base,
         carts: [
@@ -269,7 +262,6 @@ describe('里程碑（世界）', () => {
 
     // 成交：商队驻扎时卖一单
     const town = createGameWorld({
-      frame: GRID_FRAME,
       startSeconds: gameSecondsOf(1, 'summer', 3, 15),
       resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000 },
     })
@@ -286,11 +278,10 @@ describe('里程碑（世界）', () => {
     town.tick()
 
     // 出事：没口粮的每一小时都记时刻；有柴有粮的不改
-    const starving = createGameWorld({ frame: GRID_FRAME, resources: EMPTY_RESOURCES })
+    const starving = createGameWorld({ resources: EMPTY_RESOURCES })
     placeCamp(starving)
     advanceTo(starving, 3600)
     const fed = createGameWorld({
-      frame: GRID_FRAME,
       resources: { ...EMPTY_RESOURCES, wood: 500, food: 500 },
     })
     placeCamp(fed)

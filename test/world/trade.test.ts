@@ -16,7 +16,6 @@ function town(
   coins = 0,
 ): ReturnType<typeof createGameWorld> {
   const world = createGameWorld({
-    frame: GRID_FRAME,
     startSeconds,
     resources: {
       ...EMPTY_RESOURCES,
@@ -87,7 +86,6 @@ describe('商队交易（世界）', () => {
         [fromWarehouse.kind]: fromWarehouse.lot * 2,
       }
       const restored = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           storage: {
@@ -163,7 +161,7 @@ describe('商队交易（世界）', () => {
     world.input.trade = { lots: { [row.kind]: 1 } }
     world.tick()
     const coins = world.view().storage.coin
-    const restored = createGameWorld({ frame: GRID_FRAME, save: world.save() })
+    const restored = createGameWorld({ save: world.save() })
     const roundTripped = parseSave(serializeSave(world.save()))
     expect({
       coins,
@@ -178,7 +176,6 @@ describe('商队买入（世界）', () => {
     const base = town(gameSecondsOf(1, 'summer', 3, 15), true)
     const save = base.save()
     const world = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {
@@ -221,7 +218,6 @@ describe('商队买入（世界）', () => {
     campedAt(base)
     const save = base.save()
     const world = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {
@@ -250,7 +246,6 @@ describe('商队买入（世界）', () => {
     campedAt(base)
     const save = base.save()
     const world = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {
@@ -275,7 +270,6 @@ describe('商队买入（世界）', () => {
       campedAt(base)
       const save = base.save()
       const world = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           storage: {
@@ -339,7 +333,6 @@ describe('商队订单（世界）', () => {
       campedAt(world)
       const save = world.save()
       const restored = createGameWorld({
-        frame: GRID_FRAME,
         save: {
           ...save,
           storage: {
@@ -362,9 +355,9 @@ describe('商队订单（世界）', () => {
         },
       })
       const mid = parseSave(serializeSave(restored.save()))!
-      const roundTripped = createGameWorld({ frame: GRID_FRAME, save: mid })
+      const roundTripped = createGameWorld({ save: mid })
       const { orders: _missing, ...stripped } = mid
-      const patched = createGameWorld({ frame: GRID_FRAME, save: stripped })
+      const patched = createGameWorld({ save: stripped })
       expect({
         kept: roundTripped.view().trade.orders.map((order) => order.done),
         patchedCount: patched.view().trade.orders.length,
@@ -378,7 +371,6 @@ describe('商队订单（世界）', () => {
     campedAt(world)
     const save = world.save()
     const restored = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {
@@ -442,7 +434,6 @@ describe('商队订单（世界）', () => {
     campedAt(world)
     const save = world.save()
     const restored = createGameWorld({
-      frame: GRID_FRAME,
       save: {
         ...save,
         storage: {

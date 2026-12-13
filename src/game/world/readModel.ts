@@ -40,6 +40,8 @@ import { festivalCostOf } from '@src/game/core/festival'
 import { fuelRateOf, omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { isFrozenSeason } from '@src/game/core/season'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import type { MapShape } from '@src/game/core/hex/mapShape'
+import type { MapProps } from '@src/game/core/hex/props'
 import { caravanVisitAt } from '@src/game/core/caravan'
 import { buyOfferOf, tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
 import { dailyConsumptionOf, winterConsumptionOf } from '@src/game/core/consumption'
@@ -150,6 +152,10 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
   let cachedFields: readonly FarmFieldView[] = []
   let cachedFieldSlots: readonly TileCoord[] = []
   let cachedSpotTiles: TileMap | null = null
+  /** 场景用的树石快照：按解锁格滤一层；props / 形状不变就交回同一份（场景按引用判同） */
+  let cachedPropsSource: MapProps | null = null
+  let cachedScopedGrid: MapShape | null = null
+  let cachedScopedProps: MapProps = { trees: [], rocks: [], deposits: [] }
   /** 空位按「人名单 + 建筑 + 格子表」算一次：三者不变就是同一份数组，场景层按引用判断要不要重新挑站 */
   let cachedSpots: readonly HomeSpots[] = NO_SPOTS
   let cachedStoreView: {
@@ -379,6 +385,17 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         festivalConfirmed &&
         time.seconds >= festivalAtNext &&
         time.seconds < festivalAtNext + (FESTIVAL_END_HOUR - FESTIVAL_HOUR) * 3600
+      // 场景只画已解锁的地：锁着地块的树 / 石 / 矿不进快照（数据还在，翻开就露）
+      if (props !== cachedPropsSource || grid !== cachedScopedGrid) {
+        cachedPropsSource = props
+        cachedScopedGrid = grid
+        const scope = new Set(grid.cells.map((cell) => tileKey(cell)))
+        cachedScopedProps = {
+          trees: props.trees.filter((tree) => scope.has(tileKey(tree))),
+          rocks: props.rocks.filter((rock) => scope.has(tileKey(rock))),
+          deposits: (props.deposits ?? []).filter((deposit) => scope.has(tileKey(deposit))),
+        }
+      }
       cached = {
         seconds: time.seconds,
         speed: time.speed,
@@ -387,7 +404,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         expansion: expansionState.direction,
         parcels: expansionState.parcels,
         tiles,
-        props,
+        props: cachedScopedProps,
         fish,
         caravanPost: post?.coord ?? null,
         caravan:

@@ -12,7 +12,6 @@ import { advanceTo, openCamp, placeCamp } from '../world/harness'
 export function makeDriver(startSeconds = 0) {
   const events: GameEvent[] = []
   const driver = createGameDriver({
-    frame: GRID_FRAME,
     startSeconds,
     onEvent: (event) => events.push(event),
   })
@@ -22,14 +21,12 @@ export function makeDriver(startSeconds = 0) {
 /** 大营已建成、经验满格、资源正好够建镇：验 `town-founded` 那一拍 */
 export function greatCampReady(): ReturnType<ReturnType<typeof createGameWorld>['save']> {
   const base = createGameWorld({
-    frame: GRID_FRAME,
     startSeconds: 3000,
     resources: { ...EMPTY_RESOURCES, wood: 100, stone: 20, food: 400 },
   })
   placeCamp(base, openCamp(base.view()))
   const beforeUpgrade = base.save()
   const world = createGameWorld({
-    frame: GRID_FRAME,
     save: {
       ...beforeUpgrade,
       experience: { ...beforeUpgrade.experience!, value: EXPERIENCE_MAX },
