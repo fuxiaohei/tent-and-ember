@@ -105,3 +105,36 @@ func BuildingValue(name string, serial *int) string {
 	}
 	return fmt.Sprintf("%s #%d", name, *serial)
 }
+
+// ResourceValue 是资源大数读数（TS resources.formatResource），如 "1.20K"。
+// ≤1000 只显示整数（向下取整）；>1000 按千进档 K/M/G/T/P、小数点前 1–3 位、
+// 不足补零；四舍五入后整数部分满 1000 换下一档（999999 → "1.00M"）。
+// 舍入对齐 JS toFixed（.5 远离零；ZoomValue 同款口径）。
+func ResourceValue(value float64) string {
+	if value <= 1000 {
+		return strconv.FormatFloat(math.Floor(value), 'f', -1, 64)
+	}
+	units := []string{"K", "M", "G", "T", "P"}
+	scaled := value / 1000
+	index := 0
+	for scaled >= 1000 && index < len(units)-1 {
+		scaled /= 1000
+		index++
+	}
+	toFixed := func(places int) string {
+		p := math.Pow(10, float64(places))
+		return strconv.FormatFloat(math.Round(scaled*p)/p, 'f', places, 64)
+	}
+	text := toFixed(2)
+	if len(text) > 4 {
+		text = toFixed(1)
+	}
+	if len(text) > 4 {
+		text = toFixed(0)
+	}
+	if text == "1000" && index < len(units)-1 {
+		text = "1.00"
+		index++
+	}
+	return text + units[index]
+}

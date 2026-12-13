@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"tiny-town-go/assets/fonts"
+	"tiny-town-go/assets/foundtown"
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/render"
 	"tiny-town-go/internal/sim"
@@ -191,6 +192,35 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			speedBeforePhoto := sim.DefaultSpeed
 			seasonBeforePhoto := sim.SeasonKind("spring")
 			weatherPickBeforePhoto := home.WeatherAuto
+			// 建镇总结弹框（5.9-2，TS ReportPanel）：升级立即弹、「继续」收起回原
+			// 倍率；纪念图建镇那拍随机抽定、重开沿用（载入清）。
+			reportOpen := core.NewSignal[bool](cx, false)
+			reportData := core.NewSignal[*world.FoundedView](cx, nil)
+			reportImageIdx := core.NewSignal[int](cx, -1) // 纪念图序号（Signal 要 comparable；-1 = 未抽）
+			reportMilestones := core.NewSignal[bool](cx, false)
+			speedBeforeReport := sim.DefaultSpeed
+			openReport := func() {
+				view := drv.View()
+				if view.Founded == nil {
+					return // 没建镇不开（TS 同款）
+				}
+				if reportImageIdx.GetUntracked() < 0 {
+					reportImageIdx.Set(foundtown.PickIndex())
+				}
+				reportData.Set(view.Founded)
+				speedBeforeReport = drv.Speed()
+				drv.SetSpeed(0)
+				cur.Speed = drv.Speed()
+				hudHandle.SetDock("")
+				reportOpen.Set(true)
+				log.Printf("tiny-town/ui: 建镇总结弹框开（第 %d 天）", view.Founded.Days)
+			}
+			closeReport := func() {
+				reportOpen.Set(false)
+				drv.SetSpeed(speedBeforeReport) // 「继续」回原倍率（TS closeReport）
+				cur.Speed = drv.Speed()         // 下一帧 commit 把倍率带出去
+				log.Printf("tiny-town/ui: 建镇总结收起（还原倍率 %d）", speedBeforeReport)
+			}
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
 			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
@@ -485,8 +515,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						log.Printf("tiny-town/ui: 门外新人超时离开")
 						hudHandle.Toast(i18n.T().Guests.Gone)
 					case game.TownFoundedEvent:
-						log.Printf("tiny-town/ui: 建镇成功 at=%.0f（总结弹框归 5.9 ReportPanel）", e.At)
-						hudHandle.Toast(i18n.T().Goals.Founded)
+						log.Printf("tiny-town/ui: 建镇成功 at=%.0f", e.At)
+						// TS onTownFounded：抽纪念图 + 弹总结（toast 占位退役）
+						reportImageIdx.Set(foundtown.PickIndex())
+						openReport()
 					case game.StatsChangedEvent:
 						// 每秒一次，量大不记（调试栏直接读）
 						curStats = &e.Stats // 快读数（调试统计）
@@ -535,7 +567,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 让位（弹窗的 Esc 后注册先匹配），但我们的弹窗是覆盖层不是 core.Modal，
 			// keymap 不休眠——空格没弹窗绑定可让。5.9 总结弹窗开窗时并进 modalOpen。
 			modalOpen := func() bool {
-				return loadOpen.Get() || restartOpen.Get()
+				return loadOpen.Get() || restartOpen.Get() || reportOpen.Get()
 			}
 			// Esc 分层让位（TS 同序）：photo(5.9 钩子) → placing → chronicle 坞(5.8-1 已接)
 			// → 人物卡（收人不动格，TS focusVillager(null) 同款）。
@@ -805,11 +837,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					log.Printf("tiny-town/ui: 确认节庆")
 					drv.ConfirmFestival()
 				},
-				// 建镇总结弹框（5.9 ReportPanel）未接线：先给 toast（未接线按钮口径）
-				OpenReport: func() {
-					log.Printf("tiny-town/ui: 镇志图标 → 建镇总结弹框（5.9 未接线）")
-					hudHandle.Toast(i18n.T().Goals.Founded)
-				},
+				// 建镇总结弹框（5.9-2）：goalbar 镇志图标（founded 后恒可开）
+				OpenReport: openReport,
 			}
 
 			// 排障钩子：TINY_TOWN_PLACING=<建筑 id> 启动即进放置态（实机抓屏用）。
@@ -925,6 +954,20 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					photoGate(home.TileCard(cx, tileCardSig, cropOpenSig, storageOpenSig, tileActions)),
 					// 照片模式浮条（photo 时显示；三下拉 + 拍照 / 退出）
 					photoBar,
+					// 建镇总结弹框（5.9-2）：开时暂停、继续回原倍率
+					core.Dynamic(func(*core.Scope) core.Node {
+						d := reportData.Get()
+						if !reportOpen.Get() || d == nil {
+							return core.View{}
+						}
+						return home.ReportPanel(cx, home.ReportPanelData{
+							Founded:    *d,
+							Chronicle:  cur.Chronicle,
+							Name:       cur.Name,
+							Image:      foundtown.Bytes(reportImageIdx.Get()),
+							Milestones: reportMilestones.Get(),
+						}, func() { reportMilestones.Set(!reportMilestones.Get()) }, closeReport)
+					}),
 					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
 					home.LoadModal(loadOpen, loadState, loadConfirm, home.LoadModalActions{
 						Load: func(slot string) {
@@ -935,8 +978,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 								return
 							}
 							// TS handleLoad：清旧世界弹幕 → 换局（不拆场景）→ 换地图名。
-							// TS 另有 audio.setSeed（P6 音频）与 reportImage 清空（5.9）。
+							// TS 另有 audio.setSeed（P6 音频）。
 							hudHandle.ClearToasts()
+							reportImageIdx.Set(-1) // 纪念图是上一局的（TS setReportImage(null)）
 							drv.LoadGame(save)
 							cur.Name = save.Name
 							commit()
