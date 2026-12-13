@@ -1,0 +1,279 @@
+// ambience.go（TS src/game/audio/ambience.ts 1:1）：鸟 / 虫 / 雨 / 风四层环境音。
+//
+// 目标音量是「时段 × 季节 × 天气」的纯表（AmbienceLevelsOf）；雨 / 风是循环床
+// （P6.1-0 烘的 ambience.rain/wind，常开播放、层增益控响度），鸟 / 虫按间隔
+// 排期短声（ambience.bird/insect 变体，固定盐 rng 排期、同局可复现），每层只留
+// 一个待触发。层增益改目标走 1.6 秒渐变（TS ramp 同款；NSGo 无渐变原语，小步
+// 逼近 + 提到引擎 goroutine 执行）。
+//
+// 总增益 AMBIENCE_GAIN=0.12 明显低于配乐（烘 WAV 时总线增益已含），不跟 bgm 抢。
+package audio
+
+import (
+	"log"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/audio"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// AmbienceLevels 是四层目标系数（0~1）。
+type AmbienceLevels struct {
+	Birds, Insects, Rain, Wind float64
+}
+
+// TS ambience.ts 常量逐字复刻。
+const (
+	AmbienceFadeSeconds = 1.6
+	AmbienceGain        = 0.12
+	ambienceWindTrim    = 0.2
+	ambienceRainTrim    = 0.15
+	birdStringMin       = 2.5 // BIRD_STRING_SECONDS[0]
+	birdStringMax       = 7   // BIRD_STRING_SECONDS[1]
+	insectMin           = 0.35
+	insectMax           = 1.1
+)
+
+// AmbienceLevelsOf 是目标音量表（TS ambienceLevels 1:1）：
+// 时段 × 季节 × 天气 → 四层系数。
+// phase: dawn/day/dusk/night；season: spring/summer/autumn/winter；weather: clear/rain/snow。
+func AmbienceLevelsOf(phase, season, weather string) AmbienceLevels {
+	rain := 0.0
+	if weather == "rain" {
+		rain = 0.75
+	}
+	return AmbienceLevels{
+		Birds:   birdsLevel(phase, season, weather),
+		Insects: insectsLevel(phase, season, weather),
+		Rain:    rain,
+		Wind:    windLevel(season, weather),
+	}
+}
+
+// birdsLevel：清晨 / 白天、非冬、非雪；雨里压小（TS birdsLevel）。
+func birdsLevel(phase, season, weather string) float64 {
+	if season == "winter" || weather == "snow" {
+		return 0
+	}
+	if phase != "dawn" && phase != "day" {
+		return 0
+	}
+	if weather == "rain" {
+		return 0.12
+	}
+	if phase == "dawn" {
+		return 0.9
+	}
+	return 0.55
+}
+
+// insectsLevel：黄昏 / 夜、非冬、非雨雪；黄昏是夜里的一半（TS insectsLevel）。
+func insectsLevel(phase, season, weather string) float64 {
+	if season == "winter" || weather == "rain" || weather == "snow" {
+		return 0
+	}
+	if phase != "dusk" && phase != "night" {
+		return 0
+	}
+	night := 0.4
+	if season == "summer" {
+		night = 0.8
+	} else if season == "spring" {
+		night = 0.55
+	}
+	if phase == "dusk" {
+		return night * 0.5
+	}
+	return night
+}
+
+// windLevel：风按天气排大小：雪 > 冬 > 雨 > 常年（TS ambienceLevels 的 wind）。
+func windLevel(season, weather string) float64 {
+	if weather == "snow" {
+		return 0.7
+	}
+	if season == "winter" {
+		return 0.55
+	}
+	if weather == "rain" {
+		return 0.35
+	}
+	return 0.25
+}
+
+// —— 排期 rng（TS mulberry32(mixSeed(0x9e3779b9, 2)) 1:1，固定盐同局可复现）——
+
+type ambienceRng struct{ state uint32 }
+
+func newAmbienceRng() *ambienceRng {
+	return &ambienceRng{state: mixSeed32(0x9e3779b9, 2)}
+}
+
+func (r *ambienceRng) next() float64 {
+	r.state += 0x6d2b79f5
+	t := r.state
+	t = (t ^ (t >> 15)) * (t | 1)
+	t ^= t + (t^(t>>7))*(t|61)
+	return float64((t^(t>>14))>>0) / 4294967296
+}
+
+func mixSeed32(a, b uint32) uint32 {
+	x := a*0x9e3779b9 + b*0x85ebca6b
+	x = (x ^ (x >> 16)) * 0x2545f491
+	x = (x ^ (x >> 13)) * 0x27d4eb2f
+	return x ^ (x >> 16)
+}
+
+// —— 运行态 ——
+
+// ambience 是四层环境音的运行态。
+type ambience struct {
+	m                *Mixer
+	rng              *ambienceRng
+	rain             *audio.Player // 雨床（常开循环）
+	wind             *audio.Player // 风床（常开循环）
+	birdOn, insectOn bool          // 排期在不在（每层只留一个待触发）
+	targets          AmbienceLevels
+	disposed         bool
+}
+
+func newAmbience(m *Mixer) *ambience {
+	a := &ambience{m: m, rng: newAmbienceRng()}
+	a.rain = newLoopPlayer(m, "asset:audio/ambience.rain.wav")
+	a.wind = newLoopPlayer(m, "asset:audio/ambience.wind.wav")
+	setPlayerVolume(m, a.rain, 0)
+	setPlayerVolume(m, a.wind, 0)
+	log.Printf("tiny-town/audio: 环境音起（雨风循环床常开）")
+	return a
+}
+
+// setLevels 改目标（TS setLevels）：层增益 1.6s 渐变 + 排期开 / 停。
+func (a *ambience) setLevels(next AmbienceLevels) {
+	if a.disposed {
+		return
+	}
+	a.targets = next
+	rampPlayer(a.m, a.rain, next.Rain*ambienceRainTrim, AmbienceFadeSeconds)
+	rampPlayer(a.m, a.wind, next.Wind*ambienceWindTrim, AmbienceFadeSeconds)
+	if next.Birds > 0 {
+		if !a.birdOn {
+			a.birdOn = true
+			a.schedule(birdStringMin, birdStringMax, true)
+		}
+	} else {
+		a.birdOn = false
+	}
+	if next.Insects > 0 {
+		if !a.insectOn {
+			a.insectOn = true
+			a.schedule(insectMin, insectMax, false)
+		}
+	} else {
+		a.insectOn = false
+	}
+	log.Printf("tiny-town/audio: 环境音 birds=%.2f insects=%.2f rain=%.2f wind=%.2f",
+		next.Birds, next.Insects, next.Rain, next.Wind)
+}
+
+// schedule 是鸟 / 虫排期（TS schedule 1:1）：随机间隔 → 响一声 → 再排下一次；
+// 每层只留一个待触发；目标为 0 就不响也不排。
+func (a *ambience) schedule(lo, hi float64, bird bool) {
+	wait := time.Duration((lo + a.rng.next()*(hi-lo)) * float64(time.Second))
+	a.m.cx.Run(func() {
+		a.m.cx.AfterFunc(wait, func() {
+			if a.disposed {
+				return
+			}
+			target := a.targets.Insects
+			if bird {
+				a.birdOn, target = false, a.targets.Birds
+			} else {
+				a.insectOn = false
+			}
+			if target <= 0 {
+				return
+			}
+			a.fire(bird)
+			if bird {
+				a.birdOn = true
+			} else {
+				a.insectOn = true
+			}
+			a.schedule(lo, hi, bird)
+		})
+	})
+}
+
+// fire 响一声短鸣（bird=一串啁啾变体 / insect=单唧变体；固定盐随机选变体）。
+func (a *ambience) fire(bird bool) {
+	variant := 1 + int(a.rng.next()*3)
+	if variant > 3 {
+		variant = 3
+	}
+	name := "insect"
+	if bird {
+		name = "bird"
+	}
+	a.m.playShortNoCooldown("ambience:"+name+string(rune('0'+variant)), AmbienceGain)
+}
+
+// silence 关音效时四层一起静（TS 同 sfxBus）。
+func (a *ambience) silence() {
+	setPlayerVolume(a.m, a.rain, 0)
+	setPlayerVolume(a.m, a.wind, 0)
+	a.birdOn, a.insectOn = false, false
+}
+
+// dispose 停床与排期（TS dispose）。
+func (a *ambience) dispose() {
+	a.disposed = true
+	a.birdOn, a.insectOn = false, false
+	if a.rain != nil {
+		a.rain.Pause()
+		a.rain.Close()
+	}
+	if a.wind != nil {
+		a.wind.Pause()
+		a.wind.Close()
+	}
+}
+
+// —— 播放器小工具（渐变 = 小步 SetVolume；Player 方法归引擎 goroutine）——
+
+func newLoopPlayer(m *Mixer, uri string) *audio.Player {
+	p := audio.NewPlayer(m.cx, core.AudioSource{URI: uri}, core.AudioPlayerOptions{
+		OnError: func(err error) { log.Printf("tiny-town/audio: 循环床失败 %s：%v", uri, err) },
+	})
+	p.SetLoop(true)
+	p.Play(func(err error) {
+		if err != nil {
+			log.Printf("tiny-town/audio: 循环床播放失败 %s：%v", uri, err)
+		}
+	})
+	return p
+}
+
+func setPlayerVolume(m *Mixer, p *audio.Player, v float64) {
+	if p == nil {
+		return
+	}
+	m.cx.Run(func() { p.SetVolume(float32(v)) })
+}
+
+// rampPlayer 是层增益线性渐变（TS ramp 的 linearRampToValueAtTime 等价）：
+// 20 步小步逼近，后台 goroutine 跑（不阻 UI）；Player 方法走引擎 goroutine。
+func rampPlayer(m *Mixer, p *audio.Player, target, seconds float64) {
+	if p == nil {
+		return
+	}
+	go func() {
+		steps := 20
+		for i := 1; i <= steps; i++ {
+			t := float64(i) / float64(steps)
+			setPlayerVolume(m, p, target*t)
+			if i < steps {
+				time.Sleep(time.Duration(seconds * float64(time.Second) / float64(steps)))
+			}
+		}
+	}()
+}

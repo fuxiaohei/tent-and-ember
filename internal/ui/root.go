@@ -259,6 +259,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			var lastCard *home.TileCardData
 			lastClock, lastZoom := curClock, curZoom
 			lastSeason := cur.Season
+			lastAmbKey := ""
+			lastFestivalOn := false
 			var lastStats *game.SceneStats
 			commit := func() {
 				if curClock != lastClock {
@@ -270,6 +272,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					lastSeason = cur.Season
 					mixer.SetSeason(string(cur.Season)) // P6.1：换季配乐
 				}
+
 				if curZoom != lastZoom {
 					lastZoom = curZoom
 					zoomSig.Set(curZoom)
@@ -320,6 +323,20 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							mixer.SetSeason(string(cur.Season)) // P6.1：揭幕结束才起播（loading 中不播）
 						}
 					}
+					// 音频编排（P6.1，TS deps.setAmbience + gameEvents 节庆）：
+					// 时段 × 季节 × 天气 → 环境音四层；节庆态 → 节庆版配乐。变化才调（日志不刷）。
+					phase := string(sim.DayPhaseAt(view.Seconds).Phase)
+					ambKey := phase + "/" + string(cur.Season) + "/" + cur.Weather
+					if ambKey != lastAmbKey {
+						lastAmbKey = ambKey
+						mixer.SetAmbience(phase, string(cur.Season), cur.Weather)
+					}
+					festivalOn := view.Festival.Holding
+					if festivalOn != lastFestivalOn {
+						lastFestivalOn = festivalOn
+						mixer.SetFestival(festivalOn)
+					}
+
 					next := cur
 					curClock = view.Clock // 快读数（时钟），不进慢表
 					cal := sim.CalendarAt(view.Seconds)
@@ -588,6 +605,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				if dockState.Placing == "" {
 					return
 				}
+
 				log.Printf("tiny-town/ui: 退出放置")
 				dockState.Placing = ""
 				hudHandle.SetDockState(dockState)
