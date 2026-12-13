@@ -15,6 +15,7 @@ import (
 
 	"tiny-town-go/assets/fonts"
 	"tiny-town-go/assets/foundtown"
+	"tiny-town-go/internal/audio"
 	"tiny-town-go/internal/game"
 	"tiny-town-go/internal/render"
 	"tiny-town-go/internal/sim"
@@ -105,6 +106,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		if sz := windowSizePref.GetUntracked(); sz.Width > 0 && sz.Height > 0 {
 			desktop.SetMainWindowFrame(cx, core.WindowFrame{Width: sz.Width, Height: sz.Height})
 		}
+		// 音频总控（P6.1）：季节配乐随季切；开关两线独立（TS engine.ts 同款）。
+		mixer := audio.NewMixer(cx)
 		// 窗口大小采样：30 秒一拍（位置不存——跨屏恢复易错乱，只记大小）。
 		// 周期定时器挂长命 scope（cx.Run 包臂，nsgo 资源生命周期坑）。
 		cx.Run(func() {
@@ -255,12 +258,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			var focusPerson *world.SelectedVillagerView
 			var lastCard *home.TileCardData
 			lastClock, lastZoom := curClock, curZoom
+			lastSeason := cur.Season
 			var lastStats *game.SceneStats
 			commit := func() {
 				if curClock != lastClock {
 					lastClock = curClock
 					log.Printf("tiny-town/ui: 时钟 %02d:%02d", curClock.Hours, curClock.Minutes)
 					clockSig.Set(curClock)
+				}
+				if cur.Season != lastSeason {
+					lastSeason = cur.Season
+					mixer.SetSeason(string(cur.Season)) // P6.1：换季配乐
 				}
 				if curZoom != lastZoom {
 					lastZoom = curZoom
@@ -781,6 +789,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				ToggleMusic: func() {
 					cur.MusicOn = !cur.MusicOn
 					musicPref.Set(cur.MusicOn) // P6.3 偏好落盘（TS audioStore writeAudioFlag）
+					mixer.SetMusicEnabled(cur.MusicOn)
 					commit()
 					log.Printf("tiny-town/ui: 音乐 %v（接音频归 P6）", cur.MusicOn)
 					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
@@ -788,6 +797,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				ToggleSfx: func() {
 					cur.SfxOn = !cur.SfxOn
 					sfxPref.Set(cur.SfxOn) // P6.3 偏好落盘
+					mixer.SetSfxEnabled(cur.SfxOn)
 					commit()
 					log.Printf("tiny-town/ui: 音效 %v（接音频归 P6）", cur.SfxOn)
 					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
