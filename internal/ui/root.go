@@ -98,6 +98,26 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		_ = cx.RegisterFont(fonts.Baloo2)
 		i18n.Bind(cx)
 		ProbeAudioFormats(cx) // 临时音频格式探测（P6.1，测完删）
+		// —— P6.3 设置持久化（core.Persisted 对应 TS localStorage 三键）——
+		musicPref := core.NewPersisted[bool](cx, "tiny-town/music", true, core.PersistOptions{})
+		sfxPref := core.NewPersisted[bool](cx, "tiny-town/sfx", true, core.PersistOptions{})
+		windowSizePref := core.NewPersisted[core.Size](cx, "window.size", core.Size{}, core.PersistOptions{})
+		if sz := windowSizePref.GetUntracked(); sz.Width > 0 && sz.Height > 0 {
+			desktop.SetMainWindowFrame(cx, core.WindowFrame{Width: sz.Width, Height: sz.Height})
+		}
+		// 窗口大小采样：30 秒一拍（位置不存——跨屏恢复易错乱，只记大小）。
+		// 周期定时器挂长命 scope（cx.Run 包臂，nsgo 资源生命周期坑）。
+		cx.Run(func() {
+			var sample func()
+			sample = func() {
+				cur := cx.Env().Window()
+				if cur.Width > 0 && cur.Height > 0 {
+					windowSizePref.Set(cur)
+				}
+				cx.AfterFunc(30*time.Second, sample)
+			}
+			cx.AfterFunc(30*time.Second, sample)
+		})
 		start.SetVersion(cfg.Version)
 
 		console := gamedebug.NewConsole()
@@ -148,8 +168,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				Season:      "spring",
 				Speed:       sim.DefaultSpeed,
 				CameraMode:  "pan",
-				MusicOn:     true,
-				SfxOn:       true,
+				MusicOn:     musicPref.GetUntracked(),
+				SfxOn:       sfxPref.GetUntracked(),
 				SaveFlash:   home.SaveFlashIdle,
 			}
 			// 信号只收不可变快照指针（Signal 要 comparable）；cur 是工作副本。
@@ -760,12 +780,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				Photo: enterPhoto, // 工具栏拍照钮：进照片模式（TS HomeToolbar photo 钮）
 				ToggleMusic: func() {
 					cur.MusicOn = !cur.MusicOn
+					musicPref.Set(cur.MusicOn) // P6.3 偏好落盘（TS audioStore writeAudioFlag）
 					commit()
 					log.Printf("tiny-town/ui: 音乐 %v（接音频归 P6）", cur.MusicOn)
 					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
 				},
 				ToggleSfx: func() {
 					cur.SfxOn = !cur.SfxOn
+					sfxPref.Set(cur.SfxOn) // P6.3 偏好落盘
 					commit()
 					log.Printf("tiny-town/ui: 音效 %v（接音频归 P6）", cur.SfxOn)
 					hudHandle.Toast("开发中：音频接入（P6），开关已生效")

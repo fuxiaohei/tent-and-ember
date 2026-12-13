@@ -7,6 +7,7 @@
 package i18n
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -62,17 +63,35 @@ func DefaultLang(languages []string) Lang {
 
 var (
 	langMu sync.RWMutex
-	// current 缺省 zh-CN：TS 读浏览器语言偏好（DefaultLang(navigator.languages)），
-	// NSGo 拿不到偏好表 —— P6.3 持久化设置时补系统语言。暂先钉开发侧语言。
-	current = LangZhCN
+	// current 缺省按系统语言（TS defaultLang 语义：zh*→zh-CN，其余→en）；
+	// Bind 时读持久化偏好覆盖（P6.3，core.Persisted 对应 TS localStorage 'tiny-town/lang'）。
+	current = LangEN
 	langSig *core.Signal[Lang]
+	// langPref 是持久化的语种偏好（空串=没存过，退系统语言）。
+	langPref *core.Persisted[string]
 )
 
+// defaultLangOf 是 TS defaultLang：zh*→zh-CN、其余→en（只认表里的两档）。
+func defaultLangOf(system string) Lang {
+	code := strings.ToLower(system)
+	if strings.HasPrefix(code, "zh") {
+		return LangZhCN
+	}
+	return LangEN
+}
+
 // Bind 把语言信号挂到 scope（应用根调一次）；重复调用忽略。
+// 语种优先级（TS readLang）：存过的偏好 → 系统语言 → en。
 func Bind(cx *core.Scope) {
 	langMu.Lock()
 	defer langMu.Unlock()
 	if langSig == nil {
+		langPref = core.NewPersisted[string](cx, "tiny-town/lang", "", core.PersistOptions{})
+		if stored, ok := ParseLang(langPref.GetUntracked()); ok {
+			current = stored
+		} else {
+			current = defaultLangOf(cx.Env().Language())
+		}
 		langSig = core.NewSignal[Lang](cx, current)
 	}
 }
@@ -84,7 +103,7 @@ func Current() Lang {
 	return current
 }
 
-// SetLang 切语种：界面立刻换（TS 同款；持久化归 P6.3）。
+// SetLang 切语种：界面立刻换（TS 同款）；偏好落盘（P6.3，TS writeLang）。
 func SetLang(next Lang) {
 	if _, ok := ParseLang(string(next)); !ok {
 		return
@@ -92,8 +111,12 @@ func SetLang(next Lang) {
 	langMu.Lock()
 	current = next
 	sig := langSig
+	pref := langPref
 	langMu.Unlock()
 	if sig != nil {
 		sig.Set(next)
+	}
+	if pref != nil {
+		pref.Set(string(next)) // 写失败（存储满）不拦本次切换，同 TS writeLang
 	}
 }
