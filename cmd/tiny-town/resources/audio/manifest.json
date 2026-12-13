@@ -3,8 +3,8 @@
   "generator": "tools/bake-audio/bake.mjs",
   "source": {
     "game": "tiny-town",
-    "tag": "v0.2.16",
-    "commit": "c77e189886ce4dd40bc57715711c692b8bb03525"
+    "tag": "v0.4.0",
+    "commit": "ff0bfb4364da59a772c4d85553f042756292c8f5"
   },
   "format": {
     "container": "wav",
@@ -12,7 +12,7 @@
     "sampleRate": 44100
   },
   "gain": "每个文件 gain:1.0 播放即复现 TS 参考混音（music 0.32×0.9 / sfx 0.85×0.9 的总线增益已烘进 WAV）；kind 决定走哪条音量总线（music/sfx），用户音量乘在 gain 之上。",
-  "loop": "music 文件 loop={startFrames,endFrames} 为整文件循环（半开区间 [start,end)），WAV 内嵌 smpl 循环点（RIFF 约定 dwEnd 含尾帧）；sfx 为单发（loop=null）。",
+  "loop": "music 文件 loop={startFrames,endFrames} 为整文件循环（半开区间 [start,end)），WAV 内嵌 smpl 循环点（RIFF 约定 dwEnd 含尾帧）；sfx 为单发（loop=null）；ambience.rain/wind 是环境音循环床（首尾 100ms 等功率交叉淡化缝合），Go 侧常开播放。",
   "chain": "engine.ts（v0.2.16 冻结）总线链逐节复刻：dry→bus→master(0.9)→lowpass(8k)→compressor(−10dB/4:1)；wet→send(0.32)→convolver(季节混响秒数)→return(0.45)→highpass(250)→lowpass(4500)→master。",
   "sounds": [
     {
@@ -233,6 +233,244 @@
       "sha256": "f92779b835688987ad39917ae1b58c0ed9e3f29d14df8eb20675db266bb3902d"
     },
     {
+      "name": "music.festival.autumn",
+      "file": "music.festival.autumn.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 1881600,
+      "durationSeconds": 42.666667,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 1881600
+      },
+      "gain": 1,
+      "peak": 0.206691,
+      "rms": 0.040464,
+      "seam": {
+        "maxAbs": 0.002756422385573387,
+        "rms": 0.000007284850618455093,
+        "dbfs": -51.193084634648365,
+        "wrapHead6s": 0.002756422385573387,
+        "wrapTail6s": 5.21540641784668e-8
+      },
+      "score": {
+        "season": "autumn",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 90,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 2.2,
+        "loopFrames": 1881600,
+        "loopFramesIdeal": 1881600,
+        "quantumAligned": 128
+      },
+      "bytes": 7526512,
+      "sha256": "8f2d7bada0422a466851c7aa42d5968f2bc3087d2cd5b0cb53b2f69d5d033e50"
+    },
+    {
+      "name": "music.festival.winter",
+      "file": "music.festival.winter.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 2228224,
+      "durationSeconds": 50.526621,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 2228224
+      },
+      "gain": 1,
+      "peak": 0.24924,
+      "rms": 0.049723,
+      "seam": {
+        "maxAbs": 5.960464477539063e-8,
+        "rms": 4.0697129267432915e-9,
+        "dbfs": -144.49439791871097,
+        "wrapHead6s": 4.470348358154297e-8,
+        "wrapTail6s": 4.470348358154297e-8
+      },
+      "score": {
+        "season": "winter",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 76,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 2.8,
+        "loopFrames": 2228224,
+        "loopFramesIdeal": 2228210.5263157897,
+        "quantumAligned": 128
+      },
+      "bytes": 8913008,
+      "sha256": "54d504c241a001019de65b22d5309b0f184ff8413ac7561223c4b31509c284ad"
+    },
+    {
+      "name": "ambience.rain",
+      "file": "ambience.rain.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 441000,
+      "durationSeconds": 10,
+      "loop": null,
+      "gain": 1,
+      "peak": 1.90906,
+      "rms": 0.580128,
+      "score": {
+        "kind": "rain",
+        "seconds": 10
+      },
+      "bytes": 882044,
+      "sha256": "8dffba98a23632caf814e65ce2d1197d845a4b664e3ae59de23a134419f9a60c"
+    },
+    {
+      "name": "ambience.wind",
+      "file": "ambience.wind.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 441000,
+      "durationSeconds": 10,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.457586,
+      "rms": 0.110401,
+      "score": {
+        "kind": "wind",
+        "seconds": 10
+      },
+      "bytes": 882044,
+      "sha256": "bee3ac1da4f772a5ae0f2f66a2b6dbc3a8a064caa7c8099128944126d1b699f1"
+    },
+    {
+      "name": "ambience.bird.1",
+      "file": "ambience.bird.1.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 19399,
+      "durationSeconds": 0.439887,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.376903,
+      "rms": 0.074345,
+      "score": {
+        "kind": "bird",
+        "variant": 1,
+        "events": 3
+      },
+      "bytes": 38842,
+      "sha256": "0bdc9d7cd2b5f445c57d81cf1f364f9a0063df1af664b4fb1f2a8ed7f491ef8a"
+    },
+    {
+      "name": "ambience.insect.1",
+      "file": "ambience.insect.1.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.13799,
+      "rms": 0.018264,
+      "score": {
+        "kind": "insect",
+        "variant": 1,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "a9ad37ef71babf2347399572bdc4564d24b6b64d5fcffbd2b87ae65293af909b"
+    },
+    {
+      "name": "ambience.bird.2",
+      "file": "ambience.bird.2.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 25111,
+      "durationSeconds": 0.56941,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.378774,
+      "rms": 0.076152,
+      "score": {
+        "kind": "bird",
+        "variant": 2,
+        "events": 4
+      },
+      "bytes": 50266,
+      "sha256": "844570c3da70824cb505e5aa5c92f0cee2a7b92cb988ca9e326a58a3641944b5"
+    },
+    {
+      "name": "ambience.insect.2",
+      "file": "ambience.insect.2.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.139156,
+      "rms": 0.018263,
+      "score": {
+        "kind": "insect",
+        "variant": 2,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "8d549f513acaebc5be8c9542d71e06a131248500dc7e5e61851afd082fc6fa16"
+    },
+    {
+      "name": "ambience.bird.3",
+      "file": "ambience.bird.3.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 19395,
+      "durationSeconds": 0.439796,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.374967,
+      "rms": 0.074346,
+      "score": {
+        "kind": "bird",
+        "variant": 3,
+        "events": 3
+      },
+      "bytes": 38834,
+      "sha256": "c44a03a92e15d4c8470491d4f1a1cc387309e59a2dcee78c9b5ef0d6908b8096"
+    },
+    {
+      "name": "ambience.insect.3",
+      "file": "ambience.insect.3.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.138222,
+      "rms": 0.018264,
+      "score": {
+        "kind": "insect",
+        "variant": 3,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "45e6075eee8d424c80a8ea5a2bedd8e9b7188ffe00d0987b8fb181f808a7f6e5"
+    },
+    {
       "name": "sfx.select.base-camp",
       "file": "sfx.select.base-camp.wav",
       "kind": "sfx",
@@ -269,6 +507,25 @@
       },
       "bytes": 44270,
       "sha256": "e9fc8397792b14434c34f06b4eb62b23a3cff727c5efab6177088687e2294b63"
+    },
+    {
+      "name": "sfx.select.great-camp",
+      "file": "sfx.select.great-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22236,
+      "durationSeconds": 0.504218,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.133611,
+      "rms": 0.0344,
+      "score": {
+        "cue": "select:great-camp",
+        "noteCount": 3
+      },
+      "bytes": 44516,
+      "sha256": "355b9af2db683eaa4044b5ef48939ef25ee06c856cf29cc23fbe8749dcd9d92a"
     },
     {
       "name": "sfx.select.lumber-camp",
@@ -344,7 +601,26 @@
         "noteCount": 3
       },
       "bytes": 45038,
-      "sha256": "2bf1558b31e94d3a1681ec16951dd162d881b5974a0b8cf6ff67f9427c0cfc89"
+      "sha256": "cc3a9d6f575b886c286e5ad1913d9d3d901fed18a09c7425af83d1981d4d77d8"
+    },
+    {
+      "name": "sfx.select.festival-center",
+      "file": "sfx.select.festival-center.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22410,
+      "durationSeconds": 0.508163,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.152855,
+      "rms": 0.033323,
+      "score": {
+        "cue": "select:festival-center",
+        "noteCount": 3
+      },
+      "bytes": 44864,
+      "sha256": "93e0851a157f4f8701f9922f4eb7c426b81a582baca9eb07373a3f803d199093"
     },
     {
       "name": "sfx.select.market",
@@ -420,7 +696,7 @@
         "noteCount": 3
       },
       "bytes": 51286,
-      "sha256": "5238f6c94b05bed09fd814d6e2d2904170587c9fe664bf09d38af66afc9f399e"
+      "sha256": "28bd24fc25c47b7901ceb178191897bdfc7e49206de0dc1f1633b2e4806d4c78"
     },
     {
       "name": "sfx.select.smokehouse",
@@ -458,7 +734,7 @@
         "noteCount": 3
       },
       "bytes": 79914,
-      "sha256": "b7ca25fd10bd5581ddb5b6721bd74c01bce56ebcab8add6e9931f3a766991254"
+      "sha256": "8bc812d9d12c87712b81822a0062cf941fd932c3fcbfc2667e617360ae23c8df"
     },
     {
       "name": "sfx.select.residence",
@@ -478,6 +754,86 @@
       },
       "bytes": 44624,
       "sha256": "ee62677b34e5b6ceef138aa515b99e76b169e28d5c3e7259fa2cd240afc9616b"
+    },
+    {
+      "name": "music.festival.spring",
+      "file": "music.festival.spring.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 1553664,
+      "durationSeconds": 35.230476,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 1553664
+      },
+      "gain": 1,
+      "peak": 0.220584,
+      "rms": 0.058935,
+      "seam": {
+        "maxAbs": 5.960464477539063e-8,
+        "rms": 5.1539859590990544e-9,
+        "dbfs": -144.49439791871097,
+        "wrapHead6s": 4.470348358154297e-8,
+        "wrapTail6s": 4.470348358154297e-8
+      },
+      "score": {
+        "season": "spring",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 109,
+        "loopBars": 16,
+        "windowBarStart": 8,
+        "pieceBars": 64,
+        "reverbSeconds": 1.8,
+        "loopFrames": 1553664,
+        "loopFramesIdeal": 1553614.6788990826,
+        "quantumAligned": 128
+      },
+      "bytes": 6214768,
+      "sha256": "cd441f2ef9b6b8a5c3a77d69da8bd3fe79fc4658fa8dad70c3103413538bd805"
+    },
+    {
+      "name": "music.festival.summer",
+      "file": "music.festival.summer.wav",
+      "kind": "music",
+      "channels": 2,
+      "sampleRate": 44100,
+      "frames": 1282944,
+      "durationSeconds": 29.091701,
+      "loop": {
+        "startFrames": 0,
+        "endFrames": 1282944
+      },
+      "gain": 1,
+      "peak": 0.310594,
+      "rms": 0.052206,
+      "seam": {
+        "maxAbs": 0.02004309557378292,
+        "rms": 0.0006753874010821814,
+        "dbfs": -33.960704052513904,
+        "wrapHead6s": 7.450580596923828e-8,
+        "wrapTail6s": 0.009024661965668201
+      },
+      "score": {
+        "season": "summer",
+        "seed": 42,
+        "year": 1,
+        "pieceIndex": 0,
+        "transposition": 0,
+        "bpm": 132,
+        "loopBars": 16,
+        "windowBarStart": 0,
+        "pieceBars": 64,
+        "reverbSeconds": 1.8,
+        "loopFrames": 1282944,
+        "loopFramesIdeal": 1282909.0909090908,
+        "quantumAligned": 128
+      },
+      "bytes": 5131888,
+      "sha256": "da595b1873df8aeee7ce1ae476080ad6ad053d14196c5aae2d2596e82b41ab16"
     }
   ]
 }

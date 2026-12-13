@@ -227,9 +227,10 @@ function maxOf(a, b, window, head) {
   return max
 }
 
-/** 16 小节循环窗口：取本季曲子第一段 role 'a' 的前 16 小节（四季都恰好整数个和弦周期） */
-function planWindow(season) {
-  const piece = planSeasonPiece(SEED, season, YEAR, PIECE_INDEX)
+/** 16 小节循环窗口：取本季曲子第一段 role 'a' 的前 16 小节（四季都恰好整数个和弦周期）；
+ * festival=true 是节庆版（更快、打击更密，music.ts setFestival 同款） */
+function planWindow(season, festival = false) {
+  const piece = planSeasonPiece(SEED, season, YEAR, PIECE_INDEX, festival)
   const style = SEASON_STYLES[season]
   const step = 60 / piece.bpm / 4 // 秒/步，同 music.ts secondsPerStep
   let barStart = 0
@@ -248,8 +249,8 @@ function planWindow(season) {
   return { piece, style, step, barStart, bars }
 }
 
-async function renderMusic(season) {
-  const { piece, style, step, barStart, bars } = planWindow(season)
+async function renderMusic(season, festival = false) {
+  const { piece, style, step, barStart, bars } = planWindow(season, festival)
   // 周期帧数对齐 128（渲染量子），音符保持乐谱精确时刻：
   // Chrome 的 pitchDrop 频率滑音按渲染块 ZOH 渲染、整数帧起点对块相位敏感（probe 实证：
   // 同块相位远距渲染逐位相同，错相位可达 -22dBFS）。周期 ≡0 (mod 128) 让各周期块相位恒定。
@@ -367,6 +368,16 @@ const jobs = []
 for (const season of ['spring', 'summer', 'autumn', 'winter']) {
   jobs.push({ name: `music.${season}`, kind: 'music', run: () => renderMusic(season) })
 }
+// P6.1 增量：节庆版配乐（engine setFestival）+ 环境音四层样本（ambience.ts 音色复刻）
+for (const season of ['spring', 'summer', 'autumn', 'winter']) {
+  jobs.push({ name: `music.festival.${season}`, kind: 'music', run: () => renderMusic(season, true) })
+}
+jobs.push({ name: 'ambience.rain', kind: 'ambience', loop: true, run: () => renderAmbienceBed('rain') })
+jobs.push({ name: 'ambience.wind', kind: 'ambience', loop: true, run: () => renderAmbienceBed('wind') })
+for (let variant = 1; variant <= 3; variant++) {
+  jobs.push({ name: `ambience.bird.${variant}`, kind: 'ambience', run: () => renderAmbienceChirp('bird', variant) })
+  jobs.push({ name: `ambience.insect.${variant}`, kind: 'ambience', run: () => renderAmbienceChirp('insect', variant) })
+}
 for (const [cue, notes] of Object.entries(UI_NOTES)) {
   jobs.push({ name: `sfx.${cue}`, kind: 'sfx', run: () => renderCue(notes, cue) })
 }
@@ -376,6 +387,108 @@ for (const [building, notes] of Object.entries(BUILDING_SELECT_CUES)) {
     kind: 'sfx',
     run: () => renderCue(notes, `select:${building}`),
   })
+}
+
+/**
+ * 环境音循环床（P6.1）：rain = 白噪 → 高通 800；wind = 白噪 → 低通 420（滤波
+ * 频率带 0.07Hz 慢摆）——ambience.ts 的噪声层链逐节复刻；首尾 100ms 等功率
+ * 交叉淡化缝合，循环无咔哒。总增益 0.12 与层增益不烘进样本（Go Mixer 侧乘）。
+ */
+async function renderAmbienceBed(kind) {
+  const seconds = 10
+  const frames = Math.ceil(seconds * SR)
+  const ctx = new OfflineAudioContext(1, frames, SR)
+  const noise = ctx.createBuffer(1, Math.floor(SR * 2), SR)
+  const data = noise.getChannelData(0)
+  const rng = mulberry32(mixSeed(0x9e3779b9, 1)) // ambience.ts noiseBufferFor 同款种子
+  for (let i = 0; i < data.length; i++) data[i] = rng() * 2 - 1
+  const source = ctx.createBufferSource()
+  source.buffer = noise
+  source.loop = true
+  const filter = ctx.createBiquadFilter()
+  if (kind === 'rain') {
+    filter.type = 'highpass'
+    filter.frequency.value = 800 // RAIN_HIGHPASS
+  } else {
+    filter.type = 'lowpass'
+    filter.frequency.value = 420 // WIND_LOWPASS
+    const wobble = ctx.createOscillator()
+    wobble.frequency.value = 0.07 // WIND_WOBBLE_HZ
+    const depth = ctx.createGain()
+    depth.gain.value = 420 * 0.4 // WIND_LOWPASS * 0.4
+    wobble.connect(depth)
+    depth.connect(filter.frequency)
+    wobble.start()
+  }
+  source.connect(filter)
+  filter.connect(ctx.destination)
+  source.start()
+  const rendered = await ctx.startRendering()
+  const out = rendered.getChannelData(0)
+  // 首尾 100ms 等功率 crossfade 缝合：头段 = 头×√t + 尾×√(1−t)，循环无咔哒
+  const fade = Math.round(0.1 * SR)
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade
+    out[i] = out[i] * Math.sqrt(t) + out[frames - fade + i] * Math.sqrt(1 - t)
+  }
+  return { channels: [out], levels: levels([out]), score: { kind, seconds } }
+}
+
+/**
+ * 环境音单声（P6.1）：bird = 正弦 2400→3400Hz 上滑啁啾串 2-4 啁（间隔 0.13s）；
+ * insect = 三角波 3300-3600Hz 短唧——ambience.ts chirpAt/insectChirp 音色复刻。
+ * variant 换 rng 盐出变体；裁尾同 renderCue（-60dBFS 静音、留 50ms、至少 200ms）。
+ */
+async function renderAmbienceChirp(kind, variant) {
+  const rng = mulberry32(mixSeed(0x9e3779b9, 100 + variant))
+  const events = []
+  if (kind === 'bird') {
+    const count = Math.floor(2 + rng() * 3) // BIRD_CHIRPS 2~4
+    for (let i = 0; i < count; i++) {
+      events.push({ at: 0.02 + i * 0.13, from: 2400 + rng() * 600, to: 3400 + rng() * 700 })
+    }
+  } else {
+    events.push({ at: 0.02, from: 3300 + rng() * 300, to: 0 })
+  }
+  const last = events[events.length - 1].at + 0.2
+  const frames = Math.ceil(last * SR)
+  const ctx = new OfflineAudioContext(1, frames, SR)
+  const gain0 = ctx.createGain()
+  gain0.connect(ctx.destination)
+  for (const ev of events) {
+    const osc = ctx.createOscillator()
+    osc.type = kind === 'bird' ? 'sine' : 'triangle'
+    const gain = ctx.createGain()
+    if (kind === 'bird') {
+      osc.frequency.setValueAtTime(ev.from, ev.at)
+      osc.frequency.exponentialRampToValueAtTime(ev.to, ev.at + 0.06)
+      gain.gain.setValueAtTime(0, ev.at)
+      gain.gain.linearRampToValueAtTime(0.38, ev.at + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.001, ev.at + 0.11)
+      osc.start(ev.at)
+      osc.stop(ev.at + 0.14)
+    } else {
+      osc.frequency.setValueAtTime(ev.from, ev.at)
+      gain.gain.setValueAtTime(0, ev.at)
+      gain.gain.linearRampToValueAtTime(0.15, ev.at + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.001, ev.at + 0.07)
+      osc.start(ev.at)
+      osc.stop(ev.at + 0.1)
+    }
+    osc.connect(gain)
+    gain.connect(gain0)
+  }
+  const rendered = await ctx.startRendering()
+  const data = rendered.getChannelData(0)
+  let lastLoud = 0
+  for (let i = data.length - 1; i >= 0; i--) {
+    if (Math.abs(data[i]) > 0.001) {
+      lastLoud = i
+      break
+    }
+  }
+  const end = Math.min(data.length, Math.max(Math.ceil(0.2 * SR), lastLoud + Math.round(0.05 * SR)))
+  return { channels: [data.slice(0, end)], levels: levels([data]), score: { kind, variant, events: events.length } }
 }
 
 const probeNotes = []

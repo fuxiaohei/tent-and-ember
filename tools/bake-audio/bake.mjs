@@ -40,10 +40,9 @@ const OUT_DIR = resolve(REPO_ROOT, flag('out') ?? join('cmd', 'tiny-town', 'reso
 const ONLY = flag('only') ?? ''
 
 if (ONLY && !flag('out') && !argv.includes('--manifest-only')) {
-  // --only 只烘子集，manifest.json 会被重写成子集（其余条目丢失）；
-  // 缺省目录是入库产物，子集调试一律搭配 --out。
-  console.error('[bake] --only 会把 manifest.json 重写成子集，必须搭配 --out（如 --out /tmp/audio-try）；要更新正式产物请全量烘焙（去掉 --only）')
-  process.exit(1)
+  // P6.1 起：--only 允许落正式目录——manifest 改为合并（旧条目剔除本次名单后 append 新条目），
+  // 分批烘焙不丢条目（此前是直接拒绝）
+  console.log('[bake] --only 落正式目录：manifest 将合并更新（只替换本次名单的条目）')
 }
 const PORT = Number(process.env.PORT ?? 5201)
 
@@ -250,6 +249,20 @@ async function verifyAndHash(soundsIn) {
 
 const sounds = await verifyAndHash(bake.sounds)
 
+// P6.1：--only 合并旧 manifest（剔除本次名单的旧条目，保留其余）
+if (ONLY !== '') {
+  const manifestPath = join(OUT_DIR, 'manifest.json')
+  try {
+    const old = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const fresh = new Set(sounds.map((s) => s.name))
+    const kept = (old.sounds ?? []).filter((s) => !fresh.has(s.name))
+    sounds.unshift(...kept)
+    console.log(`[bake] manifest 合并：保留 ${kept.length} 条旧条目 + ${fresh.size} 条新条目`)
+  } catch {
+    console.log('[bake] 旧 manifest 读取失败，按新条目写')
+  }
+}
+
 const manifest = {
   version: 1,
   generator: 'tools/bake-audio/bake.mjs',
@@ -268,7 +281,8 @@ const manifest = {
     'kind 决定走哪条音量总线（music/sfx），用户音量乘在 gain 之上。',
   loop:
     'music 文件 loop={startFrames,endFrames} 为整文件循环（半开区间 [start,end)），' +
-    'WAV 内嵌 smpl 循环点（RIFF 约定 dwEnd 含尾帧）；sfx 为单发（loop=null）。',
+    'WAV 内嵌 smpl 循环点（RIFF 约定 dwEnd 含尾帧）；sfx 为单发（loop=null）；' +
+    'ambience.rain/wind 是环境音循环床（首尾 100ms 等功率交叉淡化缝合），Go 侧常开播放。',
   chain:
     'engine.ts（v0.2.16 冻结）总线链逐节复刻：dry→bus→master(0.9)→lowpass(8k)→compressor(−10dB/4:1)；' +
     'wet→send(0.32)→convolver(季节混响秒数)→return(0.45)→highpass(250)→lowpass(4500)→master。',
