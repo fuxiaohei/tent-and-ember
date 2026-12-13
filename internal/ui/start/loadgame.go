@@ -19,7 +19,7 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 	badFile := core.NewSignal[bool](cx, false)
 
 	saves := map[game.SaveSlot]sim.GameSave{}
-	for _, slot := range []game.SaveSlot{game.SlotManual, game.SlotAuto} {
+	for _, slot := range []game.SaveSlot{game.SlotManual, game.SlotManual2, game.SlotAuto} {
 		if save, ok := game.ReadSave(slot); ok {
 			saves[slot] = save
 		}
@@ -104,6 +104,7 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 				Style:       tokens.TextStyle(tokens.SizeHead, tokens.WeightBold, core.RGB(tokens.TextStrong)),
 			},
 			row(game.SlotManual),
+			row(game.SlotManual2),
 			row(game.SlotAuto),
 			loadLocal,
 			core.Dynamic(func(cx *core.Scope) core.Node {

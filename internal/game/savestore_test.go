@@ -50,3 +50,49 @@ func TestSaveStoreRoundtrip(t *testing.T) {
 		t.Error("自动槽坏了不该影响手动槽")
 	}
 }
+
+// TestManualSlotFor 是归槽五分支（TS core/save manualSlotFor 1:1）：
+// 同 seed 覆盖同槽 → 无同 seed 补空槽 → 都占着覆盖时刻更早的。
+func TestManualSlotFor(t *testing.T) {
+	save := func(seed uint32, seconds float64) *sim.GameSave {
+		return &sim.GameSave{Version: 1, Seed: seed, Seconds: seconds}
+	}
+	cases := []struct {
+		name            string
+		cur, manual, m2 *sim.GameSave
+		want            SaveSlot
+	}{
+		{"同 seed 覆盖 manual", save(1, 100), save(1, 50), save(2, 50), SlotManual},
+		{"同 seed 覆盖 manual2", save(2, 100), save(1, 50), save(2, 50), SlotManual2},
+		{"manual 空补 manual", save(3, 100), nil, save(2, 50), SlotManual},
+		{"manual2 空补 manual2", save(3, 100), save(1, 50), nil, SlotManual2},
+		{"都占着覆盖更早：manual 早", save(3, 100), save(1, 50), save(2, 80), SlotManual},
+		{"都占着覆盖更早：manual2 早", save(3, 100), save(1, 80), save(2, 50), SlotManual2},
+	}
+	for _, c := range cases {
+		if got := ManualSlotFor(*c.cur, c.manual, c.m2); got != c.want {
+			t.Errorf("%s：归槽 %s，期望 %s", c.name, got, c.want)
+		}
+	}
+}
+
+// TestWriteManualSaveRoundtrip：归槽写 → 三槽读回（写 manual2 场景）。
+func TestWriteManualSaveRoundtrip(t *testing.T) {
+	t.Setenv("TINY_TOWN_SAVE_DIR", t.TempDir())
+	// 先占 manual（seed 1）
+	if slot, ok := WriteManualSave(sim.GameSave{Version: 1, Seed: 1, Seconds: 10}); !ok || slot != SlotManual {
+		t.Fatalf("首存归槽 %s ok=%v", slot, ok)
+	}
+	// 不同 seed 补 manual2
+	if slot, ok := WriteManualSave(sim.GameSave{Version: 1, Seed: 2, Seconds: 20}); !ok || slot != SlotManual2 {
+		t.Fatalf("次存归槽 %s ok=%v", slot, ok)
+	}
+	saves := ReadSaves()
+	if saves[SlotManual] == nil || saves[SlotManual].Seed != 1 || saves[SlotManual2] == nil || saves[SlotManual2].Seed != 2 {
+		t.Fatalf("三槽读回不符：%+v", saves)
+	}
+	// 同 seed 覆盖原槽（seed 2 仍回 manual2）
+	if slot, _ := WriteManualSave(sim.GameSave{Version: 1, Seed: 2, Seconds: 30}); slot != SlotManual2 {
+		t.Fatalf("同 seed 应覆盖 manual2，得到 %s", slot)
+	}
+}

@@ -1,5 +1,5 @@
-// savestore.go（TS src/game/saveStore 1:1 的槽位语义，5.2 最小可用）：
-// 存档两个槽 —— 手动槽被 Save 随时覆盖，自动槽只归每日自动存档。
+// savestore.go（TS src/game/saveStore 1:1 的槽位语义，5.2 最小可用 → 6.2 补全三槽）：
+// 存档三个槽 —— 两个手动槽跟着 seed 走（同 seed 覆盖同槽），自动槽只归每日自动存档。
 // 解析 / 序列化在 sim.ParseSave / sim.SerializeSave，这里只管读写；
 // 没有 / 坏了都当空槽。
 //
@@ -15,13 +15,17 @@ import (
 	"tiny-town-go/internal/sim"
 )
 
-// SaveSlot 是槽位 id（TS 'manual' | 'auto'）。
+// SaveSlot 是槽位 id（TS 'manual' | 'manual2' | 'auto'）。
 type SaveSlot string
 
 const (
-	SlotManual SaveSlot = "manual" // 手动存档：Save 覆盖
-	SlotAuto   SaveSlot = "auto"   // 自动存档：只归每日自动存档
+	SlotManual  SaveSlot = "manual"  // 手动存档 1：WriteManualSave 按 seed 归槽
+	SlotManual2 SaveSlot = "manual2" // 手动存档 2：同上
+	SlotAuto    SaveSlot = "auto"    // 自动存档：只归每日自动存档
 )
+
+// SaveSlots 是载入列表的行序（TS SAVE_SLOTS）。
+var SaveSlots = []SaveSlot{SlotManual, SlotManual2, SlotAuto}
 
 // saveDir 是存档目录；TINY_TOWN_SAVE_DIR 覆盖（测试）。
 func saveDir() string {
@@ -54,4 +58,45 @@ func WriteSave(slot SaveSlot, save sim.GameSave) bool {
 		return false
 	}
 	return os.WriteFile(savePath(slot), []byte(sim.SerializeSave(save)), 0o644) == nil
+}
+
+// ReadSaves 三个槽各读一份（载入列表用，TS readSaves）。
+func ReadSaves() map[SaveSlot]*sim.GameSave {
+	out := map[SaveSlot]*sim.GameSave{}
+	for _, slot := range SaveSlots {
+		if save, ok := ReadSave(slot); ok {
+			s := save
+			out[slot] = &s
+		}
+	}
+	return out
+}
+
+// ManualSlotFor 手动存档归哪个槽（TS core/save manualSlotFor 1:1）：
+// 槽跟着 seed 走 —— 同 seed 覆盖同槽；没有同 seed 就补空槽；
+// 两个手动槽都占着就覆盖游戏时刻更早的那个。
+func ManualSlotFor(save sim.GameSave, manual, manual2 *sim.GameSave) SaveSlot {
+	if manual != nil && manual.Seed == save.Seed {
+		return SlotManual
+	}
+	if manual2 != nil && manual2.Seed == save.Seed {
+		return SlotManual2
+	}
+	if manual == nil {
+		return SlotManual
+	}
+	if manual2 == nil {
+		return SlotManual2
+	}
+	if manual.Seconds <= manual2.Seconds {
+		return SlotManual
+	}
+	return SlotManual2
+}
+
+// WriteManualSave 手动存档：按 seed 归槽写（TS writeManualSave）。
+func WriteManualSave(save sim.GameSave) (SaveSlot, bool) {
+	saves := ReadSaves()
+	slot := ManualSlotFor(save, saves[SlotManual], saves[SlotManual2])
+	return slot, WriteSave(slot, save)
 }

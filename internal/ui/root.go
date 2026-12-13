@@ -60,7 +60,7 @@ func (a AutoStart) round() start.Round {
 		log.Printf("tiny-town/ui: 启动直达——槽 %s 没有存档，改开新局", a.Load)
 	} else {
 		// 续档优先：自动槽是翻日滚动档，比手动槽新。
-		for _, slot := range []game.SaveSlot{game.SlotAuto, game.SlotManual} {
+		for _, slot := range []game.SaveSlot{game.SlotAuto, game.SlotManual, game.SlotManual2} {
 			if save, ok := game.ReadSave(slot); ok {
 				log.Printf("tiny-town/ui: 启动直达——续档槽 %s（%s）", slot, save.Name)
 				return start.Round{Name: save.Name, Save: &save}
@@ -97,6 +97,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		desktop.SetTitle(cx, cfg.Title)
 		_ = cx.RegisterFont(fonts.Baloo2)
 		i18n.Bind(cx)
+		ProbeAudioFormats(cx) // 临时音频格式探测（P6.1，测完删）
 		start.SetVersion(cfg.Version)
 
 		console := gamedebug.NewConsole()
@@ -713,7 +714,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			photoExit = exitPhoto
 			hudActions := home.HudActions{
 				Save: func() {
-					ok := game.WriteSave(game.SlotManual, drv.SaveGame())
+					// 6.2 三槽归槽（TS writeManualSave）：同 seed 覆盖同槽、无同 seed 补空槽、
+					// 都占着覆盖游戏时刻更早的。
+					slot, ok := game.WriteManualSave(drv.SaveGame())
+					log.Printf("tiny-town/ui: 手动存档归槽 %s ok=%v", slot, ok)
 					if ok {
 						cur.SaveFlash = home.SaveFlashSaved
 					} else {
@@ -735,6 +739,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					st := home.LoadModalState{}
 					if save, ok := game.ReadSave(game.SlotManual); ok {
 						st.Manual = &save
+					}
+					if save, ok := game.ReadSave(game.SlotManual2); ok {
+						st.Manual2 = &save
 					}
 					if save, ok := game.ReadSave(game.SlotAuto); ok {
 						st.Auto = &save

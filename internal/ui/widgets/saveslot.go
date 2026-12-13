@@ -48,7 +48,10 @@ func SaveSlotRow(slot string, save *sim.GameSave, children ...core.Node) core.No
 			if slot == "auto" {
 				return i18n.T().Save.SlotAuto
 			}
-			return i18n.T().Save.SlotManual
+			if slot == "manual2" {
+				return i18n.T().Save.SlotManual2
+			}
+			return i18n.T().Save.SlotManual1
 		},
 		Style: tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(tokens.TextMuted)),
 	}}

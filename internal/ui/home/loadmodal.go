@@ -20,8 +20,9 @@ import (
 
 // LoadModalState 是弹窗的槽内容（打开时由壳读好）。
 type LoadModalState struct {
-	Manual *sim.GameSave
-	Auto   *sim.GameSave
+	Manual  *sim.GameSave
+	Manual2 *sim.GameSave
+	Auto    *sim.GameSave
 }
 
 // LoadModalActions 是载入弹窗的回调（壳层给）。
@@ -93,6 +94,7 @@ func LoadModal(open *core.Signal[bool], state *core.Signal[LoadModalState], conf
 			func() string { return i18n.T().Save.ModalTitle },
 			a.Close,
 			row("manual", st.Manual),
+			row("manual2", st.Manual2),
 			row("auto", st.Auto),
 		)
 	})
