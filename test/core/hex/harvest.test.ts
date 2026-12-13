@@ -19,6 +19,7 @@ import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 const FOREST: TileInfo = { inside: true, terrain: 'forest', element: 'dense-forest' }
 const STONY: TileInfo = { inside: true, terrain: 'rocky', element: 'many-stones' }
 const IRONY: TileInfo = { inside: true, terrain: 'rocky', element: 'iron-ore' }
+const CLAY_DEPOSIT: TileInfo = { inside: true, terrain: 'flat', element: 'clay' }
 const STONY_CLEARED: TileInfo = { inside: true, terrain: 'rocky' }
 const FOREST_CLEARED: TileInfo = { inside: true, terrain: 'forest' }
 const LAKE: TileInfo = { inside: true, terrain: 'lake' }
@@ -53,6 +54,7 @@ const forestMap = (cells: readonly TileCoord[]): TileMap => cellMap(cells, FORES
 const stoneMap = (cells: readonly TileCoord[]): TileMap => cellMap(cells, STONY, STONY_CLEARED)
 const lakeMap = (cells: readonly TileCoord[]): TileMap => cellMap(cells, LAKE, LAKE)
 const ironMap = (cells: readonly TileCoord[]): TileMap => cellMap(cells, IRONY, FLAT)
+const clayMap = (cells: readonly TileCoord[]): TileMap => cellMap(cells, CLAY_DEPOSIT, FLAT)
 
 /** 只造采集用得到的字段：位置与木头量 */
 function propsOf(
@@ -74,14 +76,18 @@ function stonesOf(
 }
 
 function depositsOf(
-  entries: readonly { readonly coord: TileCoord; readonly amount: number }[],
+  entries: readonly {
+    readonly coord: TileCoord
+    readonly amount: number
+    readonly kind?: 'clay' | 'iron-ore'
+  }[],
 ): MapProps {
   return {
     trees: [],
     rocks: [],
-    deposits: entries.map(({ coord, amount }) => ({
+    deposits: entries.map(({ coord, amount, kind }) => ({
       ...coord,
-      kind: 'iron-ore',
+      kind: kind ?? 'iron-ore',
       x: 0,
       z: 0,
       scale: 1,
@@ -113,6 +119,7 @@ const worldOf = (
 const WOOD = GATHER_SPECS['lumber-camp']!
 const STONE = GATHER_SPECS.quarry!
 const IRON = GATHER_SPECS['iron-mine']!
+const CLAY = GATHER_SPECS['clay-pit']!
 const FISH = GATHER_SPECS.fishery!
 
 function harvestOf(over: Partial<SiteHarvest> = {}): SiteHarvest {
@@ -391,6 +398,43 @@ describe('采矿场采集', () => {
       4,
     )
     // 白天 4 小时采 2 点正好采完：换下一格，这一格的元素与矿点都没了
+    expect(step.harvest.stored).toBeCloseTo(2)
+    expect(step.harvest.target).toEqual(NEXT)
+    expect(step.harvest.targetAmount).toBe(8)
+    expect(step.world.tiles.get(AT)?.element).toBeUndefined()
+    expect(tileDepositOf(step.world.props, AT)).toBeUndefined()
+    expect(tileDepositOf(step.world.props, NEXT)).toBeDefined()
+  })
+})
+
+describe('采土场采集', () => {
+  it('和伐木场同速：白天每小时 1 点，夜里每 2 小时 1 点', () => {
+    expect(gatherRateAt(CLAY, 7.9)).toBeCloseTo(1 / 7200)
+    expect(gatherRateAt(CLAY, 8)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(CLAY, 17.9)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(CLAY, 18)).toBeCloseTo(1 / 7200)
+    expect(gatherPointsBetween(CLAY, 8 * 3600, 12 * 3600)).toBeCloseTo(4)
+    expect(gatherPointsBetween(CLAY, 0, 24 * 3600)).toBeCloseTo(17)
+  })
+
+  it('只挑黏土格、矿量记在矿点上；采完元素与矿点一起消失', () => {
+    const tiles = clayMap([AT, NEXT])
+    const props = depositsOf([
+      { coord: AT, amount: 2, kind: 'clay' },
+      { coord: NEXT, amount: 8, kind: 'clay' },
+    ])
+    expect(nextGatherTile({ col: 0, row: 0 }, CLAY, worldOf(tiles, props), 4)).toEqual(AT)
+    // 石头格不算采土场的料
+    expect(nextGatherTile({ col: 0, row: 0 }, CLAY, worldOf(stoneMap([AT]), props), 4)).toBeNull()
+
+    const step = gatherResource(
+      harvestOf({ lastAt: 8 * 3600 }),
+      CLAY,
+      worldOf(tiles, props),
+      8 * 3600 + 2 * 3600,
+      4,
+    )
+    // 白天 2 小时采 2 点正好采完：换下一格，这一格的元素与矿点都没了
     expect(step.harvest.stored).toBeCloseTo(2)
     expect(step.harvest.target).toEqual(NEXT)
     expect(step.harvest.targetAmount).toBe(8)

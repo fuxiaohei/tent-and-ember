@@ -324,7 +324,7 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 5, row: 5 }, chopped, [camp])).toBeNull()
   })
 
-  it('采石场 / 采矿场 / 伐木场都要紧挨着目标地形，隔一格不算，料格自己不能盖', () => {
+  it('采石场 / 采矿场 / 采土场 / 伐木场都要紧挨着目标地形，隔一格不算，料格自己不能盖', () => {
     const rocky = { inside: true, terrain: 'rocky', element: 'many-stones' } as const
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-stones')
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBeNull()
@@ -355,6 +355,13 @@ describe('建造规则', () => {
     expect(buildBlock('warehouse', { col: 1, row: 1 }, tilesOf({ '1,1': clay }), [])).toBe(
       'deposits',
     )
+    // 采土场同款：六邻里得有一格黏土
+    expect(buildBlock('clay-pit', { col: 1, row: 1 }, tilesOf({}), [camp], [], built)).toBe(
+      'no-clay',
+    )
+    expect(
+      buildBlock('clay-pit', { col: 1, row: 1 }, tilesOf({ '2,1': clay }), [camp], [], built),
+    ).toBeNull()
 
     // 伐木场：六邻里得有一格林子，离得太远落不下去
     const far = tilesOf({ '1,1': FLAT })
@@ -366,7 +373,7 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, beside, [])).toBeNull()
   })
 
-  it('采矿场要等这片土地的迁移者营建成：没建 / 在建 / 别的土地都不行', () => {
+  it('采矿场 / 采土场要等这片土地的迁移者营建成：没建 / 在建 / 别的土地都不行', () => {
     const ore = { inside: true, terrain: 'rocky', element: 'iron-ore' } as const
     const at = { col: 1, row: 1 }
     const camp = site('migrant-camp', 0, { col: 1, row: 3 })
@@ -383,6 +390,10 @@ describe('建造规则', () => {
       '1,3': { inside: true, terrain: 'flat', parcel: 2 },
     })
     expect(buildBlock('iron-mine', at, other, [camp], [], built)).toBe('no-migrant-camp')
+    // 采土场同一条规则
+    const clayTiles = tilesOf({ '2,1': { inside: true, terrain: 'flat', element: 'clay' } })
+    expect(buildBlock('clay-pit', at, clayTiles, [], [], built)).toBe('no-migrant-camp')
+    expect(buildBlock('clay-pit', at, clayTiles, [camp], [], built)).toBeNull()
   })
 
   it('渔场落在靠岸的湖面，岸边还得走得到', () => {

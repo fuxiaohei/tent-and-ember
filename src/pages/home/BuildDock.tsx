@@ -4,14 +4,9 @@
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
- * AGE III 起采集页末尾追加一张只展示的卡（采土场），点了给「开发中」；
- * 居住页的迁移者营地与采集页的采矿场是真建筑（AGE III 解锁）。
+ * AGE III 解锁居住页的迁移者营地与采集页的采矿场 / 采土场。
  */
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
-import {
-  AGE3_BUILD_CARDS,
-  type Age3BuildCardId,
-} from '@src/game/core/balance'
 import {
   BUILD_MENU,
   buildCostOf,
@@ -32,7 +27,7 @@ import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
-  /** 当前纪元：AGE II 解锁生产页与市场，AGE III 解锁迁移者营地与采集页展示卡 */
+  /** 当前纪元：AGE II 解锁生产页与市场，AGE III 解锁迁移者营地与采矿场 / 采土场 */
   readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
@@ -51,20 +46,16 @@ interface BuildDockProps {
 /** 各页放哪几座：表在 `core/construction.ts`（请愿的池子共用） */
 const TABS: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
 
-/** 一张卡的统一读值：真建筑给人数 / 工人 / 费用，AGE III 展示卡只给工人 / 费用 */
+/** 一张卡的统一读值：人数 / 工人 / 费用 */
 interface BuildCardView {
-  readonly id: BuildMenuItem | Age3BuildCardId
+  readonly id: BuildMenuItem
   readonly people: number
   readonly workers: number
   readonly cost: readonly ResourceCost[]
-  /** AGE III 的展示卡：点了给「开发中」，不进放置 */
-  readonly dev: boolean
 }
 
 export function BuildDock(props: BuildDockProps) {
   const [tab, setTab] = createSignal<BuildMenuTab>('gathering')
-  /** 提示：只展示的卡点了给「开发中」 */
-  const [hint, setHint] = createSignal<'dev' | null>(null)
   /** 建造卡上的营地图标：与建造菜单同一份表 */
   const BaseCamp = BUILDING_MARKS['base-camp']
   const pick = (building: PlaceableBuilding): void => {
@@ -77,48 +68,17 @@ export function BuildDock(props: BuildDockProps) {
       (id) => (props.age >= 2 || !isAge2Building(id)) && (props.age >= 3 || !isAge3Building(id)),
     )
 
-  /** 采集页在 AGE III 追加两张只展示的卡，接在真建筑后面 */
-  const cards = (): readonly BuildCardView[] => {
-    const menu = menuItemsOf(tab()).map(
+  /** 页里各卡的读值 */
+  const cards = (): readonly BuildCardView[] =>
+    menuItemsOf(tab()).map(
       (id): BuildCardView => ({
         id,
         people: housingOf(id),
         workers: jobSlotsOf(id),
         cost: buildCostOf(id),
-        dev: false,
       }),
     )
-    if (tab() !== 'gathering' || props.age < 3) return menu
-    return [
-      ...menu,
-      ...AGE3_BUILD_CARDS.map(
-        (spec): BuildCardView => ({
-          id: spec.id,
-          people: 0,
-          workers: spec.workers,
-          cost: spec.cost,
-          dev: true,
-        }),
-      ),
-    ]
-  }
 
-  // 提示挂着时：点别处、Esc 都收起（卡片自己的点击已经停了冒泡，不会立刻收）
-  createEffect(() => {
-    if (hint() === null) return
-    const hide = (): void => {
-      setHint(null)
-    }
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') hide()
-    }
-    document.addEventListener('click', hide)
-    document.addEventListener('keydown', escape)
-    onCleanup(() => {
-      document.removeEventListener('click', hide)
-      document.removeEventListener('keydown', escape)
-    })
-  })
   return (
     <div class="home_build" role="group" aria-label={strings.build.label}>
       <div class="home_build-popups">
@@ -126,9 +86,6 @@ export function BuildDock(props: BuildDockProps) {
           <span class="home_build-hint">
             {strings.build.hint} · {strings.build.cancel}
           </span>
-        </Show>
-        <Show when={hint() !== null}>
-          <span class="home_build-hint">{strings.build.menu.dev}</span>
         </Show>
         <Show when={props.campBuilt && props.menuOpen}>
               <div class="home_build-menu">
@@ -149,15 +106,9 @@ export function BuildDock(props: BuildDockProps) {
                           <button
                             type="button"
                             class="home_build-item"
-                            disabled={!card.dev && !isPlaceable(card.id)}
+                            disabled={!isPlaceable(card.id)}
                             aria-pressed={props.placing === card.id}
-                            onClick={(event) => {
-                              if (card.dev) {
-                                // 只展示：别冒泡到文档把提示立刻收掉
-                                event.stopPropagation()
-                                setHint('dev')
-                                return
-                              }
+                            onClick={() => {
                               if (isPlaceable(card.id)) pick(card.id)
                             }}
                           >

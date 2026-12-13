@@ -27,6 +27,7 @@ import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
   isClayElement,
+  isDepositElement,
   isForestElement,
   isIronOreElement,
   isStoneElement,
@@ -52,6 +53,7 @@ export const PLACEABLE_BUILDINGS = [
   'sawmill',
   'quarry',
   'iron-mine',
+  'clay-pit',
   'fishery',
   'warehouse',
   'market',
@@ -111,7 +113,7 @@ export type BuildMenuItem = Exclude<
 export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
-  gathering: ['lumber-camp', 'quarry', 'iron-mine'],
+  gathering: ['lumber-camp', 'quarry', 'iron-mine', 'clay-pit'],
   food: ['fishery', 'plantation'],
   production: ['sawmill', 'smokehouse'],
   home: ['warehouse', 'residence', 'market', 'migrant-camp'],
@@ -125,8 +127,8 @@ export function isAge2Building(building: BuildMenuItem): boolean {
   return (AGE2_BUILDINGS as readonly BuildMenuItem[]).includes(building)
 }
 
-/** AGE III 才解锁的建筑：居住页的迁移者营地、采集页的采矿场 */
-export const AGE3_BUILDINGS = ['migrant-camp', 'iron-mine'] as const
+/** AGE III 才解锁的建筑：居住页的迁移者营地、采集页的采矿场与采土场 */
+export const AGE3_BUILDINGS = ['migrant-camp', 'iron-mine', 'clay-pit'] as const
 
 /** 这座建筑是不是 AGE III 才进菜单 */
 export function isAge3Building(building: BuildMenuItem): boolean {
@@ -220,9 +222,10 @@ export interface PlaceRequest {
  * 不能落地的原因（顺序即提示优先级：名额先看，再看地，再看地上有什么，再看占没占，
  * 再看够不够格，最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
  * `market-only` = 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，
- * `no-trees` / `no-stones` / `no-iron-ore` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场 /
- * 采矿场离料太远、渔场四周没有岸、锯木场没贴着伐木场，`no-migrant-camp` = 这片土地的
- * 迁移者营地还没建成，`unreachable` = 从营地走不过去，`deposits` = 黏土 / 铁矿石矿点上不能盖。
+ * `no-trees` / `no-stones` / `no-iron-ore` / `no-clay` / `no-shore` / `no-lumber-camp` =
+ * 伐木场 / 采石场 / 采矿场 / 采土场离料太远、渔场四周没有岸、锯木场没贴着伐木场，
+ * `no-migrant-camp` = 这片土地的迁移者营地还没建成，`unreachable` = 从营地走不过去，
+ * `deposits` = 黏土 / 铁矿石矿点上不能盖。
  * 迁移者营地另有三条：`new-land-only` / `one-per-parcel` = 只建在新开的土地上、每片土地一座，
  * `no-road` = 走不到最近的道路（它对路网验可达，不对营地）。
  */
@@ -237,6 +240,7 @@ export type BuildBlock =
   | 'no-trees'
   | 'no-stones'
   | 'no-iron-ore'
+  | 'no-clay'
   | 'no-migrant-camp'
   | 'not-lake'
   | 'no-shore'
@@ -299,7 +303,7 @@ export function buildBlock(
   if (isForestElement(tile.element)) return 'trees'
   if (isStoneElement(tile.element)) return 'stones'
   // 矿点上不能盖：黏土 / 铁矿石都算
-  if (isClayElement(tile.element) || isIronOreElement(tile.element)) return 'deposits'
+  if (isDepositElement(tile.element)) return 'deposits'
   if (siteCovers(sites, coord)) {
     return 'occupied'
   }
@@ -325,9 +329,10 @@ export function buildBlock(
   if (building === 'iron-mine' && !elementAround(coord, tiles, isIronOreElement)) {
     return 'no-iron-ore'
   }
-  // 采矿场要等这片土地的迁移者营建成（营地是新地的落脚点）
+  if (building === 'clay-pit' && !elementAround(coord, tiles, isClayElement)) return 'no-clay'
+  // 采矿场 / 采土场要等这片土地的迁移者营建成（营地是新地的落脚点）
   if (
-    building === 'iron-mine' &&
+    (building === 'iron-mine' || building === 'clay-pit') &&
     !sites.some(
       (site) =>
         site.building === 'migrant-camp' &&

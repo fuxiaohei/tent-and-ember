@@ -37,6 +37,7 @@ import {
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { isFrozenSeason } from '@src/game/core/season'
 import {
+  isClayElement,
   isForestElement,
   isIronOreElement,
   isStoneElement,
@@ -148,6 +149,22 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
     order: 'nearest',
     exhaustible: true,
     isTarget: (world, coord) => isIronOreElement(world.tiles.get(coord)?.element),
+    amountOf: (world, coord) => tileDepositOf(world.props, coord)?.amount ?? 0,
+    withoutTarget: (world, coord) => ({
+      ...world,
+      tiles: world.tiles.withoutElement(coord),
+      props: withoutDeposits(world.props, coord),
+    }),
+  },
+  /** 采土场：和伐木场同速同规矩，只是采黏土、矿量记在矿点上 */
+  'clay-pit': {
+    resource: 'clay',
+    workHours: workHoursOf('clay-pit'),
+    workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
+    order: 'nearest',
+    exhaustible: true,
+    isTarget: (world, coord) => isClayElement(world.tiles.get(coord)?.element),
     amountOf: (world, coord) => tileDepositOf(world.props, coord)?.amount ?? 0,
     withoutTarget: (world, coord) => ({
       ...world,

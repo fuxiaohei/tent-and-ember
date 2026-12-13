@@ -14,7 +14,13 @@ import {
   type TileCoord,
 } from '@src/game/core/hex/coords'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
-import { isForestElement, isStoneElement, type TileInfo, type TileMap } from '@src/game/core/hex/tiles'
+import {
+  isDepositElement,
+  isForestElement,
+  isStoneElement,
+  type TileInfo,
+  type TileMap,
+} from '@src/game/core/hex/tiles'
 
 /** 这一格走不走得过去：地块内的空地 */
 export function isWalkable(tile: TileInfo | undefined): boolean {
@@ -22,12 +28,13 @@ export function isWalkable(tile: TileInfo | undefined): boolean {
   if (isWaterTerrain(tile.terrain)) return false
   if (isForestElement(tile.element)) return false
   if (isStoneElement(tile.element)) return false
+  if (isDepositElement(tile.element)) return false
   return true
 }
 
 /**
  * 从 `from` 走到 `to` 有没有路：终点按空地算。
- * 终点是水面 / 林子 / 石滩时直接算走不到（渔场只从岸上看可达性）。
+ * 终点是水面 / 林子 / 石滩 / 矿点时直接算走不到（渔场只从岸上看可达性）。
  */
 export function hasPath(from: TileCoord, to: TileCoord, tiles: TileMap): boolean {
   if (sameCoord(from, to)) return true

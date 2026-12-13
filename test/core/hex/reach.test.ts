@@ -45,7 +45,7 @@ describe('可达性', () => {
     expect(hasPath({ col: 0, row: 0 }, { col: 6, row: 0 }, tilesBlockedAt(gap))).toBe(true)
   })
 
-  it('水面和石滩一样过不去；最短路线含起点与终点，走不到交回空', () => {
+  it('水面、石滩与矿点一样过不去；最短路线含起点与终点，走不到交回空', () => {
     const wall = Array.from({ length: 40 }, (_, index) => ({ col: 3, row: index - 20 }))
     expect(hasPath({ col: 0, row: 0 }, { col: 6, row: 0 }, tilesBlockedAt(wall, LAKE))).toBe(false)
     expect(
@@ -53,6 +53,21 @@ describe('可达性', () => {
         { col: 0, row: 0 },
         { col: 6, row: 0 },
         tilesBlockedAt(wall, { inside: true, terrain: 'rocky', element: 'many-stones' }),
+      ),
+    ).toBe(false)
+    // 矿点（黏土 / 铁矿石）与石头同待遇：路要绕
+    expect(
+      hasPath(
+        { col: 0, row: 0 },
+        { col: 6, row: 0 },
+        tilesBlockedAt(wall, { inside: true, terrain: 'flat', element: 'clay' }),
+      ),
+    ).toBe(false)
+    expect(
+      hasPath(
+        { col: 0, row: 0 },
+        { col: 6, row: 0 },
+        tilesBlockedAt(wall, { inside: true, terrain: 'rocky', element: 'iron-ore' }),
       ),
     ).toBe(false)
 
@@ -88,6 +103,8 @@ describe('可达性', () => {
     expect(isWalkable(FLAT)).toBe(true)
     expect(isWalkable(FOREST)).toBe(false)
     expect(isWalkable(LAKE)).toBe(false)
+    expect(isWalkable({ inside: true, terrain: 'flat', element: 'clay' })).toBe(false)
+    expect(isWalkable({ inside: true, terrain: 'rocky', element: 'iron-ore' })).toBe(false)
     expect(isWalkable({ inside: false, terrain: 'flat' })).toBe(false)
     expect(isWalkable(undefined)).toBe(false)
   })

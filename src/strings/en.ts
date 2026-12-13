@@ -6,7 +6,7 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type { Age3BuildCardId, MilestoneId, TechId, TraitId } from '@src/game/core/balance'
+import type { MilestoneId, TechId, TraitId } from '@src/game/core/balance'
 import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
@@ -182,12 +182,9 @@ export const en = {
         'iron-mine': 'Metal and ore',
         'migrant-camp': "Travelers' rest stop",
       } satisfies Record<
-        | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>
-        | Age3BuildCardId,
+        | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>,
         string
       >,
-      /** AGE III 的展示卡还没做：点了给这句 */
-      dev: 'In development',
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
@@ -225,6 +222,7 @@ export const en = {
       'no-trees': 'Needs trees next door',
       'no-stones': 'Needs stones next door',
       'no-iron-ore': 'Needs iron ore next door',
+      'no-clay': 'Needs clay next door',
       'no-migrant-camp': 'Needs a finished migrant camp',
       'not-lake': 'Needs lake water',
       'no-shore': 'Needs a shoreline',

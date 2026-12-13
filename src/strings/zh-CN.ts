@@ -107,8 +107,6 @@ export const zhCN = {
         'iron-mine': '金属与矿石',
         'migrant-camp': '路人的歇脚地',
       },
-      /** AGE III 的展示卡还没做：点了给这句 */
-      dev: '开发中',
     },
     /** 工地头顶进度环的读屏名 */
     building: '建造中',
@@ -144,6 +142,7 @@ export const zhCN = {
       'no-trees': '旁边要有树',
       'no-stones': '旁边要有石头',
       'no-iron-ore': '旁边要有铁矿石',
+      'no-clay': '旁边要有黏土',
       'no-migrant-camp': '先建好迁移者营地',
       'not-lake': '要建在湖上',
       'no-shore': '要挨着岸',

@@ -93,6 +93,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   sawmill: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 60, stone: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
   'iron-mine': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 100, stone: 20 } },
+  'clay-pit': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 80, stone: 20 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
   warehouse: {
     stageGameSeconds: 30 * 60,
@@ -123,27 +124,6 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
 
 /** 施工段数：地基、骨架（建成是第三态，不算一段） */
 export const BUILD_STAGE_COUNT = 2
-
-/** 一张只展示的建造卡：id、工人与费用 */
-export interface BuildCardSpec {
-  readonly id: BuildingId
-  readonly workers: number
-  readonly cost: readonly ResourceCost[]
-}
-
-/** AGE III 在采集页追加的建造卡：只做展示 —— 点了给「开发中」，建造与产出都还没做 */
-export const AGE3_BUILD_CARDS = [
-  {
-    id: 'clay-pit',
-    workers: 2,
-    cost: [
-      { kind: 'wood', amount: 80 },
-      { kind: 'stone', amount: 20 },
-    ],
-  },
-] as const satisfies readonly BuildCardSpec[]
-
-export type Age3BuildCardId = (typeof AGE3_BUILD_CARDS)[number]['id']
 
 /** 营地升级成 grand camp 的费用：升级条件与扣款都读这一份 */
 export const CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {

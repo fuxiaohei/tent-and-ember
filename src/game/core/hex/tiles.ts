@@ -57,6 +57,11 @@ export function isIronOreElement(element: GroundElement | undefined): boolean {
   return element === 'iron-ore'
 }
 
+/** 矿点元素：黏土 / 铁矿石 —— 和石头一样是障碍（不能盖、路要绕） */
+export function isDepositElement(element: GroundElement | undefined): boolean {
+  return isClayElement(element) || isIronOreElement(element)
+}
+
 export interface TileMap {
   /** 按坐标取这一格的数据；帧外返回 undefined */
   get(coord: TileCoord): TileInfo | undefined
