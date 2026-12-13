@@ -21,6 +21,9 @@ function depleteResources(
   const left = (value: number): number => clamp(value, 0, remaining)
   if (kind === 'wood') return { ...resources, wood: left(resources.wood) }
   if (kind === 'stone') return { ...resources, stone: left(resources.stone) }
+  // 采土场采黏土、采矿场采出金属：扣的是矿点余量
+  if (kind === 'clay') return { ...resources, clay: left(resources.clay) }
+  if (kind === 'metal') return { ...resources, iron: left(resources.iron) }
   return { ...resources, fish: { ...resources.fish, current: left(resources.fish.current) } }
 }
 

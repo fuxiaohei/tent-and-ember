@@ -68,6 +68,8 @@ describe('地图上的树与石头', () => {
     expect(tileResourcesOf(props, noFish, { col: 19, row: 1 })).toEqual({
       wood,
       stone: 0,
+      clay: 0,
+      iron: 0,
       fish: { current: 0, cap: 0 },
     })
 
@@ -78,6 +80,8 @@ describe('地图上的树与石头', () => {
     expect(tileResourcesOf(props, noFish, { col: 13, row: 6 })).toEqual({
       wood: 0,
       stone,
+      clay: 0,
+      iron: 0,
       fish: { current: 0, cap: 0 },
     })
 
@@ -87,6 +91,35 @@ describe('地图上的树与石头', () => {
     expect(tileResourcesOf(props, noFish, emptyTiles[0])).toEqual({
       wood: 0,
       stone: 0,
+      clay: 0,
+      iron: 0,
+      fish: { current: 0, cap: 0 },
+    })
+  })
+
+  it('矿点格的黏土 / 铁矿石计入合计，按矿点余量分列两项', () => {
+    const at: TileCoord = { col: 3, row: 4 }
+    const props: MapProps = {
+      trees: [],
+      rocks: [],
+      deposits: [
+        { ...at, kind: 'clay', amount: 230 },
+        { col: 5, row: 6, kind: 'iron-ore', amount: 540 },
+      ] as unknown as MapProps['deposits'],
+    }
+    const noFish = new Map()
+    expect(tileResourcesOf(props, noFish, at)).toEqual({
+      wood: 0,
+      stone: 0,
+      clay: 230,
+      iron: 0,
+      fish: { current: 0, cap: 0 },
+    })
+    expect(tileResourcesOf(props, noFish, { col: 5, row: 6 })).toEqual({
+      wood: 0,
+      stone: 0,
+      clay: 0,
+      iron: 540,
       fish: { current: 0, cap: 0 },
     })
   })

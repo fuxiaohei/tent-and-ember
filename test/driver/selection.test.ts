@@ -8,6 +8,7 @@ import type { TileMap } from '@src/game/core/hex/tiles'
 import {
   createGameDriver,
   selectionOf,
+  type GameEvent,
   type HexGridScene,
   type SelectionView,
 } from '@src/game/driver'
@@ -19,6 +20,8 @@ import {
   EMPTY_RESOURCES,
 } from '@src/game/core/resources'
 import type { SiteView } from '@src/game/world/gameWorld'
+import { createGameWorld } from '@src/game/world/gameWorld'
+import { advanceTo, freeSpot, openCamp, placeCamp } from '../world/harness'
 import { makeDriver } from './fixtures'
 
 describe('选中与卡片', () => {
@@ -172,6 +175,92 @@ describe('选中与卡片', () => {
     expect(fishPick.gathering).toBe('fish')
     expect(fishPick.resources.fish).toEqual({ current: 90, cap: 120 })
     expect(fishPick.resources.wood).toBe(0)
+
+    // 采土场的目标格：扣的是矿点里的黏土余量，鱼不动
+    const oreTiles: TileMap = {
+      ...tiles,
+      get: (coord) =>
+        sameCoord(coord, at)
+          ? { inside: true, terrain: 'meadow', element: 'clay' }
+          : { inside: true, terrain: 'flat' },
+    }
+    const clayProps: MapProps = {
+      trees: [],
+      rocks: [],
+      deposits: [{ ...at, kind: 'clay', amount: 230 }] as unknown as MapProps['deposits'],
+    }
+    const clayPit: SiteView = {
+      ...site,
+      building: 'clay-pit',
+      harvest: { ...site.harvest!, resource: 'clay', remaining: 40 },
+    }
+    const clayPick = selectionOf({ ...view, tiles: oreTiles, props: clayProps, sites: [clayPit] }, at)!
+    expect(clayPick.gathering).toBe('clay')
+    expect(clayPick.resources.clay).toBe(40)
+    expect(clayPick.resources.fish).toEqual({ current: 0, cap: 0 })
+
+    // 采矿场产出是金属，扣的是铁矿石余量
+    const ironProps: MapProps = {
+      trees: [],
+      rocks: [],
+      deposits: [{ ...at, kind: 'iron-ore', amount: 540 }] as unknown as MapProps['deposits'],
+    }
+    const mine: SiteView = {
+      ...site,
+      building: 'iron-mine',
+      harvest: { ...site.harvest!, resource: 'metal', remaining: 100 },
+    }
+    const ironPick = selectionOf({ ...view, tiles: oreTiles, props: ironProps, sites: [mine] }, at)!
+    expect(ironPick.gathering).toBe('metal')
+    expect(ironPick.resources.iron).toBe(100)
+  })
+  it('采矿场采着铁矿石：矿点余量实时下走，不重新点卡片也重发', () => {
+    // 世界层把场景搭到「采矿场正采一块铁矿石」，再整档喂给驱动（种子 3：新块上黏土 / 铁矿都有）
+    const world = createGameWorld({
+      seed: 3,
+      resources: { ...EMPTY_RESOURCES, coin: 400, wood: 600, stone: 200, food: 400 },
+    })
+    placeCamp(world, openCamp(world.view()))
+    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    world.tick()
+    world.input.buyTech = 'land1'
+    world.tick()
+    const built = (building: 'migrant-camp' | 'iron-mine'): void => {
+      world.input.place = { building, coord: freeSpot(world.view(), building)! }
+      world.tick()
+      for (let hour = 0; hour < 24; hour++) {
+        const site = world.view().sites.find((entry) => entry.building === building)
+        if (site?.stage === 'finished') return
+        advanceTo(world, world.view().seconds + 3600)
+      }
+    }
+    built('migrant-camp') // 采矿场要等这片新地的迁移者营建成
+    built('iron-mine')
+    // 推到真的采上一块铁矿石：夜里不开工就等到白天
+    for (let hour = 0; hour < 30; hour++) {
+      const site = world.view().sites.find((entry) => entry.building === 'iron-mine')
+      if (site?.harvest?.target != null) break
+      advanceTo(world, world.view().seconds + 3600)
+    }
+
+    const target = world.view().sites.find((entry) => entry.building === 'iron-mine')!.harvest!.target!
+    const events: GameEvent[] = []
+    const driver = createGameDriver({ save: world.save(), onEvent: (event) => events.push(event) })
+    driver.select(target)
+    const picked = events.at(-1) as Extract<GameEvent, { type: 'tile-selected' }>
+    // 只推帧不点格：余量每下走一格，卡片自己重发一次
+    for (let i = 0; i < 8; i++) driver.step(36)
+    const refreshes = events.filter(
+      (event): event is Extract<GameEvent, { type: 'tile-selected' }> =>
+        event.type === 'tile-selected',
+    )
+    expect({
+      hasIron: (picked.tile?.resources.iron ?? 0) > 0,
+      refreshed: refreshes.length > 1,
+      sameTile: refreshes.at(-1)?.changed === false,
+      tickedDown: refreshes.at(-1)!.tile!.resources.iron < picked.tile!.resources.iron,
+    }).toEqual({ hasIron: true, refreshed: true, sameTile: true, tickedDown: true })
+    driver.dispose()
   })
   it('选中营地与仓库：卡片各带这一份仓储的合计与上限', () => {
     const camp: TileCoord = { col: 0, row: 0 }

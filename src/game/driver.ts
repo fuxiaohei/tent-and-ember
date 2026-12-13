@@ -129,7 +129,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   const tileOf = (coord: TileCoord | null): TileSelection | null =>
     coord === null ? null : selectionOf(world.view(), coord)
 
-  /** 选中格的变化指纹：人数 / 木头 / 采集标记 / 元素变了才重发卡片 */
+  /** 选中格的变化指纹：人数 / 木头 / 矿点 / 采集标记 / 元素变了才重发卡片 */
   const signatureOf = (tile: TileSelection | null): string | null =>
     tile === null
       ? null
@@ -140,6 +140,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.building ?? '',
           tile.resources.wood,
           tile.resources.stone,
+          tile.resources.clay,
+          tile.resources.iron,
           tile.resources.fish.current,
           tile.gathering ?? '',
           // 田：茬口 / 进度百分比 / 剩余量 / 是否在采，任一变了卡片都要重发

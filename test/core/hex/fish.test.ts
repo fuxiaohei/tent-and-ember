@@ -75,6 +75,8 @@ describe('鱼', () => {
     expect(tileResourcesOf(emptyProps, fish, at)).toEqual({
       wood: 0,
       stone: 0,
+      clay: 0,
+      iron: 0,
       fish: { current: 140, cap: 200 },
     })
     expect(tileResourcesOf(emptyProps, fish, { col: 0, row: 0 }).fish).toEqual({ current: 0, cap: 0 })

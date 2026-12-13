@@ -18,7 +18,7 @@ import type { SelectedVillagerView, TileSelection } from '@src/game/driver'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { buildingValue } from '@src/strings/format'
-import { IconAlert, IconTrendDown } from '@src/ui/icons'
+import { IconAlert, IconIronOre, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { CropSelect } from './CropSelect'
 import { VillagerAvatar } from './VillagerAvatar'
@@ -383,12 +383,14 @@ export function TileInfoCard(props: TileInfoCardProps) {
           </div>
         )}
       </Show>
-      {/* 有资源才摆这一行：木 / 石为 0 不进来，鱼按 cap > 0（消耗到 0 也在恢复），
+      {/* 有资源才摆这一行：木 / 石 / 矿点为 0 不进来，鱼按 cap > 0（消耗到 0 也在恢复），
           田里的食物按剩余量算（成熟前就是这一茬的产量） */}
       <Show
         when={
           props.resources.wood > 0 ||
           props.resources.stone > 0 ||
+          props.resources.clay > 0 ||
+          props.resources.iron > 0 ||
           props.resources.fish.cap > 0 ||
           fieldRemaining() > 0
         }
@@ -418,6 +420,23 @@ export function TileInfoCard(props: TileInfoCardProps) {
                 value={props.resources.stone}
                 falling={props.gathering === 'stone'}
                 icon={<ResourceIcon kind="stone" size={16} />}
+              />
+            </Show>
+            {/* 矿点余量跟地表同名（黏土 / 铁矿石）；采矿场产出是金属，下降符号挂 metal */}
+            <Show when={props.resources.clay > 0}>
+              <ResourceItem
+                name={strings.tile.elementName.clay}
+                value={props.resources.clay}
+                falling={props.gathering === 'clay'}
+                icon={<ResourceIcon kind="clay" size={16} />}
+              />
+            </Show>
+            <Show when={props.resources.iron > 0}>
+              <ResourceItem
+                name={strings.tile.elementName['iron-ore']}
+                value={props.resources.iron}
+                falling={props.gathering === 'metal'}
+                icon={<IconIronOre size={16} />}
               />
             </Show>
             <Show when={props.resources.fish.cap > 0}>

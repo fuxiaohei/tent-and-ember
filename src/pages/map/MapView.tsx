@@ -11,7 +11,7 @@ import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
 import type { SceneStats } from '@src/game/driver'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
-import { tileStoneOf, tileWoodOf } from '@src/game/core/hex/props'
+import { tileResourcesOf } from '@src/game/core/hex/props'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
 import { ResourceIcon } from '@src/ui/resourceIcon'
@@ -56,23 +56,16 @@ export const MapView: Component = () => {
     if (coord === null) return null
     const info = map().tiles.get(coord)
     if (info === undefined || !info.inside) return null
-    const props = map().props
-    const deposits = (props.deposits ?? []).filter(
-      (deposit) => deposit.col === coord.col && deposit.row === coord.row,
-    )
+    const resources = tileResourcesOf(map().props, map().fish, coord)
     return {
       coord,
       parcel: info.parcel ?? 1,
       terrain: info.terrain,
       element: info.element,
-      wood: tileWoodOf(props, coord),
-      stone: tileStoneOf(props, coord),
-      clay: deposits
-        .filter((deposit) => deposit.kind === 'clay')
-        .reduce((sum, deposit) => sum + deposit.amount, 0),
-      iron: deposits
-        .filter((deposit) => deposit.kind === 'iron-ore')
-        .reduce((sum, deposit) => sum + deposit.amount, 0),
+      wood: resources.wood,
+      stone: resources.stone,
+      clay: resources.clay,
+      iron: resources.iron,
       fish: map().fish.get(tileKey(coord)),
     }
   })

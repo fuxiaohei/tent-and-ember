@@ -37,6 +37,9 @@ export function buildMapProps(
 export interface TileResources {
   readonly wood: number
   readonly stone: number
+  /** 黏土 / 铁矿石矿点的余量；没矿点是 0 */
+  readonly clay: number
+  readonly iron: number
   /** 鱼的现值 / 上限；没鱼两项都是 0 */
   readonly fish: { readonly current: number; readonly cap: number }
 }
@@ -98,16 +101,25 @@ export function withoutTrees(props: MapProps, coord: TileCoord): MapProps {
   return { ...props, trees }
 }
 
-/** 这一格的资源合计：树出木头、石头出石头、水面格有鱼，没有就是 0 */
+/** 这一格的资源合计：树出木头、石头出石头、矿点出黏土 / 铁矿石、水面格有鱼，没有就是 0 */
 export function tileResourcesOf(
   props: MapProps,
   fish: ReadonlyMap<string, FishStock>,
   coord: TileCoord,
 ): TileResources {
   const stock = fish.get(tileKey(coord))
+  let clay = 0
+  let iron = 0
+  for (const deposit of props.deposits ?? []) {
+    if (!sameCoord(deposit, coord)) continue
+    if (deposit.kind === 'clay') clay += deposit.amount
+    else iron += deposit.amount
+  }
   return {
     wood: tileWoodOf(props, coord),
     stone: tileStoneOf(props, coord),
+    clay,
+    iron,
     fish: { current: stock?.current ?? 0, cap: stock?.cap ?? 0 },
   }
 }
