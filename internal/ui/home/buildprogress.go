@@ -90,6 +90,7 @@ func BuildProgress(progress float64, hammer *core.Motion) core.Node {
 					Left:           core.Pt(0),
 					AlignItems:     core.AlignCenter,
 					JustifyContent: core.JustifyCenter,
+					Animated:       hammer.Style(), // 抡动（P5.7-2 Motion 关键帧）
 				},
 				Children: []core.Node{icons.Icon("Hammer", 18)},
 			},

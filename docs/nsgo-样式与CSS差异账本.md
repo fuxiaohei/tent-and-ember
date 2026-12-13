@@ -97,3 +97,11 @@
 - **坑**：TS `.home_goal-popups` 是 `position: absolute; top: calc(100% + 6px); right: 0`——相对**定位祖先**（.home_topright）伸出来、不占流（面板 400px 高也不推兄弟栏）。NSGo 无百分比定位（Top 是绝对点值），父盒高度动态（pill 随愿望行长高），显式盒锚（bubbleAnchorStyle 手法）需要预知 pill 底边 y。
 - **修法**：弹层流内挂在 pill 下方（Margin.Top 6 + 列 AlignEnd 右对齐）。生产环境（右列 PopulationBar+GoalBar 无 DebugBar）与 TS 几何等价；开发档 DebugBar 被推下而非被盖（TS 是挂在整列底边下、z 抬盖住）——仅 DEV 差异，记有意偏差。
 - **出处**：`.home_goal-popups`（app.css 342）↔ `goalbar.go` GoalBar 开合分支；抬栏语义照 TS（`z-index: calc(var(--z-dock) + 1)` = 31）。
+
+## 27. `Dynamic` 重建出的子树，`PointerEvents` 继承**不会重算** → 装饰层绝不能铺全屏（2026-12-13）
+- **现象**：建造中（工地头顶进度环显示）点地图格完全无反应，建完恢复；`input: down` 日志一条都没有（事件没进画布 handler）；把进度层隐藏即恢复。
+- **根因**：进度层是个 `Position: absolute` 全屏盒 + `PointerEvents: core.PointerEventsNone`。但 `core.updatePointerEvents()` 只在 `t.pointersMoved` 时跑（由 style diff / mount 路径置位），**Dynamic 每次重建产生的新子树，其 props 继承计算不会重跑**——那个全屏 native view 的 `props.PointerEvents` 停在 `Auto`。
+- **为什么 press 日志为空**：地图点击走 `OnMouseDown`（鼠标事件），macOS 原生 `hitTest:`（`internal/platform/macos/macos.go`）按 **native view 的 props** 判定，命中那个 Auto 全屏 view → 事件落到没挂 handler 的 view 上 → 丢掉。core 的 `hit`（press 用）根本不会被调用，所以按 press 模型加的所有探针都是 0 条。
+- **修法**：装饰层不要建"全屏容器"——**每个元件一枚自带小盒的绝对定位锚**（如 44×44），最坏只吃掉元件自己那块。即使 `PointerEvents` 失效，影响面也限于元件本身。
+- **排查手法**：给 `core.hitWith` 和 `nsgotest.viewAt` 打日志到文件（testhost 会吞 stderr，别用 `fmt.Fprintf(os.Stderr)`），看 `pe=` 值；`nsgotest.PressAt` 走的是**近似实现**（`viewAt`），会与生产 hit 结论不同，验证要紧的问题得走真路径。
+- **出处**：`siteprogress.go` ↔ `buildprogress.go`（2026-12-13 点击拦截案）。
