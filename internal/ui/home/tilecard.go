@@ -236,7 +236,7 @@ func tileInventoryRows(t i18n.Strings, sel game.TileSelection, cropOpen *core.Si
 				Margin:         core.Edges{Top: tileRowGap},
 				Padding:        core.Edges{Top: tileRowGap},
 				Borders:        core.Edges{Top: 1},
-				BorderColor:    core.RGB(tokens.BorderSoft),
+				BorderColor:    core.RGB(tokens.SepLine),
 			},
 			Children: []core.Node{core.Text{Content: t.Tile.Crop, Style: tileKeyText()}, value},
 		})
@@ -276,7 +276,7 @@ func tileStorageRows(t i18n.Strings, storage *game.StorageView, open *core.Signa
 			Margin:         core.Edges{Top: tileRowGap},
 			Padding:        core.Edges{Top: tileRowGap},
 			Borders:        core.Edges{Top: 1},
-			BorderColor:    core.RGB(tokens.BorderSoft),
+			BorderColor:    core.RGB(tokens.SepLine),
 			PointerEvents:  core.PointerEventsOn,
 		},
 		OnPress: func(core.PressEvent) {
@@ -437,7 +437,7 @@ func tileResourcesRow(t i18n.Strings, sel game.TileSelection) core.Node {
 			Margin:         core.Edges{Top: tileRowGap},
 			Padding:        core.Edges{Top: tileRowGap},
 			Borders:        core.Edges{Top: 1},
-			BorderColor:    core.RGB(tokens.BorderSoft),
+			BorderColor:    core.RGB(tokens.SepLine),
 		},
 		Children: []core.Node{
 			core.Text{Content: t.Tile.Resources, Style: tileKeyText()},
@@ -601,7 +601,7 @@ func tilePeopleBlock(t i18n.Strings, title string, people []PersonBrief, d *Tile
 				Margin:      core.Edges{Top: tileRowGap},
 				Padding:     core.Edges{Top: tileRowGap},
 				Borders:     core.Edges{Top: 1},
-				BorderColor: core.RGB(tokens.BorderSoft),
+				BorderColor: core.RGB(tokens.SepLine),
 			},
 			Children: []core.Node{villagerInfo(*d.Focus, a)},
 		})
@@ -613,7 +613,7 @@ func tilePeopleBlock(t i18n.Strings, title string, people []PersonBrief, d *Tile
 			Margin:      core.Edges{Top: tileRowGap},
 			Padding:     core.Edges{Top: tileRowGap},
 			Borders:     core.Edges{Top: 1},
-			BorderColor: core.RGB(tokens.BorderSoft),
+			BorderColor: core.RGB(tokens.SepLine),
 		},
 		Children: children,
 	}
@@ -721,7 +721,7 @@ func tileGuestsBlock(t i18n.Strings, d *TileCardData, a TileCardActions) core.No
 			Margin:      core.Edges{Top: tileRowGap},
 			Padding:     core.Edges{Top: tileRowGap},
 			Borders:     core.Edges{Top: 1},
-			BorderColor: core.RGB(tokens.BorderSoft),
+			BorderColor: core.RGB(tokens.SepLine),
 		},
 		Children: append(append([]core.Node{core.Text{Content: t.Guests.Title, Style: tileKeyText()}}, people...),
 			core.Text{Content: d.Guests.Note, Style: tileBlurbText()},
@@ -771,7 +771,7 @@ func tileRow(key string, value core.Node) core.Node {
 			Margin:         core.Edges{Top: tileRowGap},
 			Padding:        core.Edges{Top: tileRowGap},
 			Borders:        core.Edges{Top: 1},
-			BorderColor:    core.RGB(tokens.BorderSoft),
+			BorderColor:    core.RGB(tokens.SepLine),
 		},
 		Children: []core.Node{core.Text{Content: key, Style: tileKeyText()}, value},
 	}

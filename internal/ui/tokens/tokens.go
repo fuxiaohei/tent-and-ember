@@ -85,6 +85,7 @@ const (
 const (
 	Border     uint32 = 0xd4d4d8 // 面板描边（.home_time/.home_res…）
 	BorderSoft uint32 = 0xe4e4e7 // 分隔线 / 禁用描边（.home_sep/.save_slot-btn:disabled）
+	SepLine    uint32 = 0xececec // 地块卡条目隔线（.home_tile-sep/.home_tile-block/.home_villager-panel）
 	HoverBg    uint32 = 0xf4f4f5 // 悬停底（.home_time-btn:hover）
 	PageBg     uint32 = 0xeaeaea // 页面底色（:root --page-bg；画布透明浮其上）
 )

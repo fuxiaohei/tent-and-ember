@@ -22,6 +22,7 @@ func TestColorValues(t *testing.T) {
 		{"TextInk", core.RGB(TextInk), 0x18181bff},
 		{"Border", core.RGB(Border), 0xd4d4d8ff},
 		{"BorderSoft", core.RGB(BorderSoft), 0xe4e4e7ff},
+		{"SepLine", core.RGB(SepLine), 0xecececff},
 		{"HoverBg", core.RGB(HoverBg), 0xf4f4f5ff},
 		{"PageBg", core.RGB(PageBg), 0xeaeaeaff},
 		{"Accent", core.RGB(Accent), 0x44663dff},
