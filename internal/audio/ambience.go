@@ -34,6 +34,16 @@ const (
 	insectMax           = 1.1
 )
 
+// ambienceBusGain 是 TS 总线链增益（AMB_GAIN×SFX_GAIN×MASTER_GAIN =
+// 0.12×0.85×0.9）：sfx/music 的总线增益烘进了 WAV（manifest 口径），但
+// ambience 床 / 变体烘的是原始音色（未乘总线链）——Go 侧在这里补乘，
+// 否则沙沙声比 TS 响十倍（P6 实机实证）。
+const ambienceBusGain = AmbienceGain * 0.85 * 0.9
+
+// ambienceListenTrim 是听感系数（用户实机定的 0.7）：TS 参考混音略响，
+// 整体环境音收一档（2026-12-13 实机拍板）。
+const ambienceListenTrim = 0.7
+
 // AmbienceLevelsOf 是目标音量表（TS ambienceLevels 1:1）：
 // 时段 × 季节 × 天气 → 四层系数。
 // phase: dawn/day/dusk/night；season: spring/summer/autumn/winter；weather: clear/rain/snow。
@@ -153,8 +163,8 @@ func (a *ambience) setLevels(next AmbienceLevels) {
 		return
 	}
 	a.targets = next
-	rampPlayer(a.m, a.rain, next.Rain*ambienceRainTrim, AmbienceFadeSeconds)
-	rampPlayer(a.m, a.wind, next.Wind*ambienceWindTrim, AmbienceFadeSeconds)
+	rampPlayer(a.m, a.rain, next.Rain*ambienceListenTrim, AmbienceFadeSeconds) // TRIM×busGain 烘进 WAV，层系数×听感
+	rampPlayer(a.m, a.wind, next.Wind*ambienceListenTrim, AmbienceFadeSeconds)
 	if next.Birds > 0 {
 		if !a.birdOn {
 			a.birdOn = true
@@ -211,10 +221,12 @@ func (a *ambience) fire(bird bool) {
 		variant = 3
 	}
 	name := "insect"
+	level := a.targets.Insects
 	if bird {
 		name = "bird"
+		level = a.targets.Birds
 	}
-	a.m.playShortNoCooldown("ambience:"+name+string(rune('0'+variant)), AmbienceGain)
+	a.m.playShortNoCooldown("ambience:"+name+string(rune('0'+variant)), level*ambienceListenTrim) // busGain 烘进 WAV
 }
 
 // silence 关音效时四层一起静（TS 同 sfxBus）。
@@ -257,7 +269,7 @@ func setPlayerVolume(m *Mixer, p *audio.Player, v float64) {
 	if p == nil {
 		return
 	}
-	m.cx.Run(func() { p.SetVolume(float32(v)) })
+	m.cx.Post(func() { p.SetVolume(float32(v)) }) // Post：渐变 goroutine 跨线程调（Run 归 graph 线程）
 }
 
 // rampPlayer 是层增益线性渐变（TS ramp 的 linearRampToValueAtTime 等价）：

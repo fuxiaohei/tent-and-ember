@@ -313,164 +313,6 @@
       "sha256": "54d504c241a001019de65b22d5309b0f184ff8413ac7561223c4b31509c284ad"
     },
     {
-      "name": "ambience.rain",
-      "file": "ambience.rain.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 441000,
-      "durationSeconds": 10,
-      "loop": null,
-      "gain": 1,
-      "peak": 1.90906,
-      "rms": 0.580128,
-      "score": {
-        "kind": "rain",
-        "seconds": 10
-      },
-      "bytes": 882044,
-      "sha256": "8dffba98a23632caf814e65ce2d1197d845a4b664e3ae59de23a134419f9a60c"
-    },
-    {
-      "name": "ambience.wind",
-      "file": "ambience.wind.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 441000,
-      "durationSeconds": 10,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.457586,
-      "rms": 0.110401,
-      "score": {
-        "kind": "wind",
-        "seconds": 10
-      },
-      "bytes": 882044,
-      "sha256": "bee3ac1da4f772a5ae0f2f66a2b6dbc3a8a064caa7c8099128944126d1b699f1"
-    },
-    {
-      "name": "ambience.bird.1",
-      "file": "ambience.bird.1.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 19399,
-      "durationSeconds": 0.439887,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.376903,
-      "rms": 0.074345,
-      "score": {
-        "kind": "bird",
-        "variant": 1,
-        "events": 3
-      },
-      "bytes": 38842,
-      "sha256": "0bdc9d7cd2b5f445c57d81cf1f364f9a0063df1af664b4fb1f2a8ed7f491ef8a"
-    },
-    {
-      "name": "ambience.insect.1",
-      "file": "ambience.insect.1.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 8820,
-      "durationSeconds": 0.2,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.13799,
-      "rms": 0.018264,
-      "score": {
-        "kind": "insect",
-        "variant": 1,
-        "events": 1
-      },
-      "bytes": 17684,
-      "sha256": "a9ad37ef71babf2347399572bdc4564d24b6b64d5fcffbd2b87ae65293af909b"
-    },
-    {
-      "name": "ambience.bird.2",
-      "file": "ambience.bird.2.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 25111,
-      "durationSeconds": 0.56941,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.378774,
-      "rms": 0.076152,
-      "score": {
-        "kind": "bird",
-        "variant": 2,
-        "events": 4
-      },
-      "bytes": 50266,
-      "sha256": "844570c3da70824cb505e5aa5c92f0cee2a7b92cb988ca9e326a58a3641944b5"
-    },
-    {
-      "name": "ambience.insect.2",
-      "file": "ambience.insect.2.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 8820,
-      "durationSeconds": 0.2,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.139156,
-      "rms": 0.018263,
-      "score": {
-        "kind": "insect",
-        "variant": 2,
-        "events": 1
-      },
-      "bytes": 17684,
-      "sha256": "8d549f513acaebc5be8c9542d71e06a131248500dc7e5e61851afd082fc6fa16"
-    },
-    {
-      "name": "ambience.bird.3",
-      "file": "ambience.bird.3.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 19395,
-      "durationSeconds": 0.439796,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.374967,
-      "rms": 0.074346,
-      "score": {
-        "kind": "bird",
-        "variant": 3,
-        "events": 3
-      },
-      "bytes": 38834,
-      "sha256": "c44a03a92e15d4c8470491d4f1a1cc387309e59a2dcee78c9b5ef0d6908b8096"
-    },
-    {
-      "name": "ambience.insect.3",
-      "file": "ambience.insect.3.wav",
-      "kind": "ambience",
-      "channels": 1,
-      "sampleRate": 44100,
-      "frames": 8820,
-      "durationSeconds": 0.2,
-      "loop": null,
-      "gain": 1,
-      "peak": 0.138222,
-      "rms": 0.018264,
-      "score": {
-        "kind": "insect",
-        "variant": 3,
-        "events": 1
-      },
-      "bytes": 17684,
-      "sha256": "45e6075eee8d424c80a8ea5a2bedd8e9b7188ffe00d0987b8fb181f808a7f6e5"
-    },
-    {
       "name": "sfx.select.base-camp",
       "file": "sfx.select.base-camp.wav",
       "kind": "sfx",
@@ -834,6 +676,164 @@
       },
       "bytes": 5131888,
       "sha256": "da595b1873df8aeee7ce1ae476080ad6ad053d14196c5aae2d2596e82b41ab16"
+    },
+    {
+      "name": "ambience.rain",
+      "file": "ambience.rain.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 441000,
+      "durationSeconds": 10,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.026288,
+      "rms": 0.007988,
+      "score": {
+        "kind": "rain",
+        "seconds": 10
+      },
+      "bytes": 882044,
+      "sha256": "46249cfa6af2c3da4928ba7adb913edbf30ee90ac084dabbfb5a48b42df3cb1e"
+    },
+    {
+      "name": "ambience.wind",
+      "file": "ambience.wind.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 441000,
+      "durationSeconds": 10,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.008401,
+      "rms": 0.002027,
+      "score": {
+        "kind": "wind",
+        "seconds": 10
+      },
+      "bytes": 882044,
+      "sha256": "44ef9bd640386fc2e521a0cb1246d40b3bf4490e9c96b2ecc06184fd3977bc97"
+    },
+    {
+      "name": "ambience.bird.1",
+      "file": "ambience.bird.1.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 17665,
+      "durationSeconds": 0.400567,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.0346,
+      "rms": 0.006825,
+      "score": {
+        "kind": "bird",
+        "variant": 1,
+        "events": 3
+      },
+      "bytes": 35374,
+      "sha256": "7aeec28023f98a4fc4389114f65e2959edfebd3106dc0f82c7bb69b40e1fe198"
+    },
+    {
+      "name": "ambience.insect.1",
+      "file": "ambience.insect.1.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.012667,
+      "rms": 0.001677,
+      "score": {
+        "kind": "insect",
+        "variant": 1,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "b7364a6bb46986089f9a3c18115d7a1a0c08955a311e9b225a4bf2248e618b37"
+    },
+    {
+      "name": "ambience.bird.2",
+      "file": "ambience.bird.2.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 23393,
+      "durationSeconds": 0.530454,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.034771,
+      "rms": 0.006991,
+      "score": {
+        "kind": "bird",
+        "variant": 2,
+        "events": 4
+      },
+      "bytes": 46830,
+      "sha256": "741437c94d9b2c915f4099bed06e21eccdd398a34263712341a2d1c0bea7e516"
+    },
+    {
+      "name": "ambience.insect.2",
+      "file": "ambience.insect.2.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.012775,
+      "rms": 0.001677,
+      "score": {
+        "kind": "insect",
+        "variant": 2,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "fa0c1b708b691928c037212fe76becf0d2d453c2cca66d3089384fd4445f5366"
+    },
+    {
+      "name": "ambience.bird.3",
+      "file": "ambience.bird.3.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 17657,
+      "durationSeconds": 0.400385,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.034422,
+      "rms": 0.006825,
+      "score": {
+        "kind": "bird",
+        "variant": 3,
+        "events": 3
+      },
+      "bytes": 35358,
+      "sha256": "e314f730f11690263dd944a19870f95afd35d3b0cd11b0efb9c62acff4c6ac77"
+    },
+    {
+      "name": "ambience.insect.3",
+      "file": "ambience.insect.3.wav",
+      "kind": "ambience",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 8820,
+      "durationSeconds": 0.2,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.012689,
+      "rms": 0.001677,
+      "score": {
+        "kind": "insect",
+        "variant": 3,
+        "events": 1
+      },
+      "bytes": 17684,
+      "sha256": "42c4b4b36979213c39b6d3fa7f6871d565a9f613dbebd201954fba0e9a7fdc37"
     }
   ]
 }

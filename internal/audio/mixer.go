@@ -100,10 +100,10 @@ func (m *Mixer) restartMusic() {
 		go func() {
 			for i := 1; i <= 8; i++ {
 				v := float32(1 - float64(i)/8)
-				m.cx.Run(func() { old.SetVolume(v) })
+				m.cx.Post(func() { old.SetVolume(v) })
 				time.Sleep(50 * time.Millisecond) // 8×50ms ≈ 0.4s 渐弱
 			}
-			m.cx.Run(func() { old.Pause(); old.Close() })
+			m.cx.Post(func() { old.Pause(); old.Close() })
 		}()
 		m.music = nil
 	}
@@ -127,7 +127,7 @@ func (m *Mixer) restartMusic() {
 	go func() { // 0.8s 渐入
 		for i := 1; i <= 8; i++ {
 			v := float32(float64(i) / 8)
-			m.cx.Run(func() { m.music.SetVolume(v) })
+			m.cx.Post(func() { m.music.SetVolume(v) })
 			time.Sleep(100 * time.Millisecond)
 		}
 	}()

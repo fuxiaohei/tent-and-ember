@@ -425,6 +425,11 @@ async function renderAmbienceBed(kind) {
   source.start()
   const rendered = await ctx.startRendering()
   const out = rendered.getChannelData(0)
+  // P6 修：增益物理封顶烘进 WAV（TS 全链 TRIM × AMB_GAIN × SFX_GAIN × MASTER_GAIN），
+  // 播放侧只乘层系数——渐变失控也不会炸耳（实机沙沙声教训）
+  const trim = kind === 'rain' ? 0.15 : 0.2
+  const bakedGain = trim * 0.12 * 0.85 * 0.9
+  for (let i = 0; i < out.length; i++) out[i] *= bakedGain
   // 首尾 100ms 等功率 crossfade 缝合：头段 = 头×√t + 尾×√(1−t)，循环无咔哒
   const fade = Math.round(0.1 * SR)
   for (let i = 0; i < fade; i++) {
@@ -480,6 +485,8 @@ async function renderAmbienceChirp(kind, variant) {
   }
   const rendered = await ctx.startRendering()
   const data = rendered.getChannelData(0)
+  const bakedGain = 0.12 * 0.85 * 0.9 // TS 总线链（AMB_GAIN×SFX_GAIN×MASTER_GAIN）
+  for (let i = 0; i < data.length; i++) data[i] *= bakedGain
   let lastLoud = 0
   for (let i = data.length - 1; i >= 0; i--) {
     if (Math.abs(data[i]) > 0.001) {
