@@ -269,6 +269,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					next.Trends = view.ResourceTrends
 					next.Population = view.Population
 					next.Exp = view.Experience
+					next.Goal = view.Goal // 目标条 / 镇志 / 愿望（5.8-1）
+					next.Chronicle = view.Chronicle
+					next.Petition = view.Petition
 					// 营地建成 ⇄ 建造卡（TS syncSites 的 hasCamp；任一阶段都算）
 					hasCamp := false
 					for _, site := range view.Sites {
@@ -281,25 +284,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					dockState.CampBuilt = hasCamp
 					dockState.Age = next.Exp.Age
 					hudHandle.SetDockState(dockState)
-					// 工地头顶进度环（TS siteMarkers 的进度档）：锚点每帧跟镜头投影，
-					// 坐标/进度取整去抖——镜头不动时信号不写、层不重建。
-					var rings []home.SiteProgress
-					for _, site := range view.Sites {
-						if site.Stage == "finished" {
-							continue
-						}
-						anchor, ok := drv.AnchorOf(site.Coord)
-						if !ok {
-							continue
-						}
-						rings = append(rings, home.SiteProgress{
-							Key:      sim.TileKey(site.Coord),
-							X:        math.Round(anchor.X),
-							Y:        math.Round(anchor.Y),
-							Progress: math.Round(site.Progress*100) / 100,
-						})
-					}
-					hudHandle.SetSiteProgress(rings)
+					// 头顶读数编排（TS siteMarkers.syncSites，5.8-3）：stalled/采伐气泡、
+					// 七种头顶图标、工地进度环——每帧投影、去抖后才写信号。
+					hudHandle.SyncSiteMarkers(view, drv.AnchorOf)
 					// 贸易坞读数（TS homeSnapshot 的 trade/marketDay）：真变了才重建
 					hudHandle.SetTradeState(&home.TradeDockState{
 						Reason:    view.Trade.Reason,
@@ -684,6 +671,11 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				ConfirmFestival: func() {
 					log.Printf("tiny-town/ui: 确认节庆")
 					drv.ConfirmFestival()
+				},
+				// 建镇总结弹框（5.9 ReportPanel）未接线：先给 toast（未接线按钮口径）
+				OpenReport: func() {
+					log.Printf("tiny-town/ui: 镇志图标 → 建镇总结弹框（5.9 未接线）")
+					hudHandle.Toast(i18n.T().Goals.Founded)
 				},
 			}
 

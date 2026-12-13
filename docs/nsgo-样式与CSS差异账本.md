@@ -92,3 +92,8 @@
 - **RAF 帧循环要显示帧、喂时间有讲究**：见 `docs/p5.5-TestHudFlow出生红排查记录.md` §5 速查表。
 - **`app.Press` 两环境语义不同**：headless 直派 handler、target 真点元素中心
   （被遮挡就点不到）——测「点外面关闭」用 `PressAt` 按角落。
+
+## 26. 弹层锚定位：absolute「top:100%+6」无对应，流内挂法替代（5.8-1）
+- **坑**：TS `.home_goal-popups` 是 `position: absolute; top: calc(100% + 6px); right: 0`——相对**定位祖先**（.home_topright）伸出来、不占流（面板 400px 高也不推兄弟栏）。NSGo 无百分比定位（Top 是绝对点值），父盒高度动态（pill 随愿望行长高），显式盒锚（bubbleAnchorStyle 手法）需要预知 pill 底边 y。
+- **修法**：弹层流内挂在 pill 下方（Margin.Top 6 + 列 AlignEnd 右对齐）。生产环境（右列 PopulationBar+GoalBar 无 DebugBar）与 TS 几何等价；开发档 DebugBar 被推下而非被盖（TS 是挂在整列底边下、z 抬盖住）——仅 DEV 差异，记有意偏差。
+- **出处**：`.home_goal-popups`（app.css 342）↔ `goalbar.go` GoalBar 开合分支；抬栏语义照 TS（`z-index: calc(var(--z-dock) + 1)` = 31）。

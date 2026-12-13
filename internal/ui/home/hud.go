@@ -23,8 +23,8 @@ import (
 // 只重绘自己的文本——否则每秒整树重建，悬停态与毛玻璃闪边。三个下拉的开合信号
 // 由 Hud 持有、挂长命 scope，重建不丢开合（nsgo 资源生命周期坑同款）。
 //
-// 有意偏差：TS 的 @media 1040/900 把右列下移（.home_topright 72/164px）随
-// GoalBar 归 5.8；.home_bottom 的 900 档（坞行抬高）已落 5.7-2。
+// 有意偏差：TS 的 @media 1040/900 把右列下移（.home_topright 72/164px）已落
+//（5.8-1，HudColumn 右列分支按窗宽改 Top）；.home_bottom 的 900 档已落 5.7-2。
 
 const (
 	// columnX/columnY 是两列贴角（.home_topleft top/left 16；.home_topright top/right 16）。
@@ -46,7 +46,10 @@ type HudData struct {
 	Trends      sim.TrendStates
 	Population  sim.PopulationCount
 	Exp         sim.ExperienceView
-	SaveFlash   string // SaveFlash*
+	Goal        world.GoalView      // 目标条：camp / age / milestone / founded 四态（5.8-1）
+	Chronicle   world.ChronicleView // 镇志面板：全部里程碑 + 大事记（5.8-1）
+	Petition    *world.PetitionView // 愿望第二行：还在等的那条（5.8-1）
+	SaveFlash   string              // SaveFlash*
 	MusicOn     bool
 	SfxOn       bool
 	CameraMode  string // "pan" | "rotate"
@@ -91,6 +94,8 @@ type HudActions struct {
 	Center          func(coord sim.TileCoord) // 城镇坞：镜头飞到那一格（5.4-4）
 	ToggleMeal      func(kind string)         // 开 / 关一种口粮
 	ConfirmFestival func()                    // 确认今年的节
+
+	OpenReport func() // 目标条镇志图标：建镇总结弹框（5.9 ReportPanel 钩子）
 }
 
 // Bar 是一栏（探针名字 + 节点）。
@@ -127,6 +132,11 @@ type Hud struct {
 	// bubble 是屏上那条格子气泡（同一时间只留一条，见 bubble.go）。
 	bubble   *core.Signal[*hudBubble]
 	bubbleID int
+	// woodShown 是每座伐木场上次报到 UI 的「每 4 点」档位（采伐气泡去抖，
+	// 见 sitemarkers.go）。
+	woodShown map[string]int
+	// heads 是场地头顶小图标（七种，见 headmarkers.go）。
+	heads *core.Signal[*headMarkerSet]
 	// sites 是工地头顶进度环（见 siteprogress.go）。
 	sites *core.Signal[*siteProgressSet]
 }
@@ -149,6 +159,8 @@ func NewHud(cx *core.Scope) *Hud {
 		tradeHint:   core.NewSignal[string](cx, ""),
 		town:        core.NewSignal[*TownDockState](cx, nil),
 		bubble:      core.NewSignal[*hudBubble](cx, nil),
+		woodShown:   map[string]int{},
+		heads:       core.NewSignal[*headMarkerSet](cx, nil),
 		sites:       core.NewSignal[*siteProgressSet](cx, nil),
 	}
 	// 锤子抡动（CSS .home_progress-hammer home-hammer-knock 0.62s ease-in-out
@@ -195,6 +207,11 @@ func (h *Hud) SetDock(name string) {
 		h.tradeBuy.Set(tradeEmpty())
 	}
 	h.openDock.Set(name)
+}
+
+// ChronicleOpen 镇志面板开着吗（root 的 Esc 梯子用，5.8-1）。
+func (h *Hud) ChronicleOpen() bool {
+	return h.openDock.Get() == "chronicle"
 }
 
 // SetTradeState 推贸易坞读数：真变了才写信号（避免每帧重建）。
@@ -335,7 +352,7 @@ func (h *Hud) Dock(a HudActions) core.Node {
 				PointerEvents:  core.PointerEventsNone,
 			}
 			// 窄窗断点（TS @media (max-width: 900px) .home_bottom{bottom:72px}）：
-			// 窗口 ≤900 抬高坞行避让系统栏。1040 档的 .home_topright/.home_goal 归 5.8。
+			// 窗口 ≤900 抬高坞行避让系统栏。
 			if h.cx.Env().Window().Width <= 900 {
 				s.Padding = core.Edges{Bottom: 72}
 			}
@@ -444,6 +461,24 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		Exp:        d.Exp,
 	})
 
+	// 目标条（5.8-1）：开合走 openDock="chronicle"（与底部坞互斥；开时让放置）。
+	goalBar := GoalBar(GoalBarData{
+		Goal:      d.Goal,
+		Age:       d.Exp.Age,
+		Chronicle: d.Chronicle,
+		Petition:  d.Petition,
+	}, func() bool { return h.openDock.Get() == "chronicle" }, GoalBarActions{
+		ToggleChronicle: func(open bool) {
+			if open {
+				a.CancelPlacing() // TS onOpen：开面板先收放置
+				h.SetDock("chronicle")
+				return
+			}
+			h.SetDock("")
+		},
+		OpenReport: a.OpenReport,
+	})
+
 	debugBar := DebugBar(DebugBarData{
 		Season:      d.Season,
 		Weather:     d.WeatherPick,
@@ -466,8 +501,8 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// 底部坞不在这里：它走 Dock()，挂在 HUD 慢 Dynamic 之外（见 Dock 注释）。
 
-	topleft := HudColumn(core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
-	topright := HudColumn(core.AlignEnd, Bar{"popbar", popBar}, Bar{"debugbar", debugBar})
+	topleft := HudColumn(h.cx, core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
+	topright := HudColumn(h.cx, core.AlignEnd, Bar{"popbar", popBar}, Bar{"goalbar", goalBar}, Bar{"debugbar", debugBar})
 
 	// 外点捕获层：任一下拉开着时铺满窗口吃点击（TS document mousedown 同款收起）；
 	// 铺在三栏底下，按钮自己仍拿得到点击。有意偏差：TS 的外点点击会下钻到地图，
@@ -503,6 +538,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 			topright,
 			HudToolbar(toolbar),
 			h.siteProgressNode(),
+			h.headMarkersNode(),
 			h.bubbleNode(),
 			h.toastNode(),
 		},
@@ -547,7 +583,7 @@ func (h *Hud) toastNode() core.Node {
 }
 
 // HudColumn 是角上的一列（.home_topleft / .home_topright：不接鼠标，孩子自己接）。
-func HudColumn(side core.Align, bars ...Bar) core.Node {
+func HudColumn(cx *core.Scope, side core.Align, bars ...Bar) core.Node {
 	wrapped := make([]core.Node, 0, len(bars))
 	for _, b := range bars {
 		wrapped = append(wrapped, hudChild(b.Name, b.Node))
@@ -564,6 +600,13 @@ func HudColumn(side core.Align, bars ...Bar) core.Node {
 			}
 			if side == core.AlignEnd {
 				s.Right = core.Pt(columnX)
+				// 窄窗断点（TS @media 1040/900 .home_topright{top:72/164px}，5.8-1）：
+				// 右列（人口/目标/调试）随窗宽下移避让左列内容。
+				if w := cx.Env().Window().Width; w <= 900 {
+					s.Top = core.Pt(164)
+				} else if w <= 1040 {
+					s.Top = core.Pt(72)
+				}
 			} else {
 				s.Left = core.Pt(columnX)
 			}
