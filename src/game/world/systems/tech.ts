@@ -7,11 +7,13 @@ import {
   DAY_GAME_SECONDS,
   EXPERIENCE_UNLOCK_GAIN,
   TECH_SPECS,
+  techCardSlots,
 } from '@src/game/core/balance'
 import { grantExperience } from '@src/game/core/experience'
 import { spendResources } from '@src/game/core/resources'
 import { taxCoinsOf, taxGateAt } from '@src/game/core/tax'
 import {
+  Caravan,
   Experience,
   HostInput,
   Sites,
@@ -21,6 +23,39 @@ import {
   Villagers,
   type TechState,
 } from '@src/game/world/schema'
+
+/**
+ * 商队摆科技卡：每期行程（每年一趟）到点就从当年池子里抽 3 张（不够就全给）摆出来，
+ * 买走的空着不补；换行程 / 升纪元重抽。没商队的空窗不摆也不动上一期的。
+ */
+export const refreshOffer = System(
+  'Game/RefreshTechOffer',
+  {
+    resources: {
+      tech: writeResource(Tech),
+      caravan: readResource(Caravan),
+      experience: readResource(Experience),
+    },
+  },
+  ({ resources }) => {
+    const trip = resources.caravan.get()
+    if (trip === null) return
+    const age = resources.experience.get().state.age
+    const tech = resources.tech.get()
+    const offer = tech?.offer
+    if (offer !== undefined && offer.at === trip.startAt && offer.age === age) return
+    const owned = tech?.owned ?? []
+    resources.tech.set({
+      owned,
+      lastTaxAt: tech?.lastTaxAt ?? 0,
+      offer: {
+        at: trip.startAt,
+        age,
+        ids: techCardSlots(age, owned).map((card) => card.id),
+      },
+    })
+  },
+)
 
 /**
  * 买科技：AGE II 三张与 AGE III 的 `land1`（拓土）能真买，其余 AGE III 卡只展示；
@@ -68,6 +103,8 @@ export const buyTech = System(
     const next: TechState = {
       owned: [...owned, id],
       lastTaxAt: id === 'tax' ? taxGateAt(resources.time.get().seconds) : (tech?.lastTaxAt ?? 0),
+      // 本期摆的卡不跟着重摆：买走的那张就空着，下一期商队来了再抽
+      offer: tech?.offer,
     }
     resources.tech.set(next)
     // 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II 的解锁项，先记进 owned 再算上限

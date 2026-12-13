@@ -9,7 +9,6 @@ import {
   CORN_MULTIPLIER,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
-  techCardSlots,
   type TechCard,
   type TechId,
 } from '@src/game/core/balance'
@@ -172,17 +171,8 @@ export function TradeDock(props: TradeDockProps) {
     onCleanup(() => document.removeEventListener('keydown', escape))
   })
 
-  /** 买下的卡不再进池；没有卡剩下才整块收起。池内容（纪元 + 未买清单）变了才重抽，读视图对象变了不抽 */
-  let drawnKey = ''
-  let drawn: readonly TechCard[] = []
-  const shownTechs = (): readonly TechCard[] => {
-    const key = `${props.age}:${props.tech.owned.join(',')}`
-    if (key !== drawnKey) {
-      drawnKey = key
-      drawn = techCardSlots(props.age, props.tech.owned)
-    }
-    return drawn
-  }
+  /** 本期商队摆出来的卡（世界按行程抽好）：买走的不在这列，没有卡剩下才整块收起 */
+  const shownTechs = (): readonly TechCard[] => props.tech.offers
 
   /** 提示的一句文案：缺什么 / 放不下 */
   const hintText = (): string =>

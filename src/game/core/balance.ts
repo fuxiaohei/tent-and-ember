@@ -256,6 +256,14 @@ export type TechId = TechCard['id']
 /** 商店科技区的栏位数 */
 export const TECH_CARD_SLOTS = 3
 
+/** 按 id 取科技卡的规格：两批合起来找 */
+export function techSpecOf(id: TechId): TechCard | undefined {
+  return (
+    TECH_SPECS.find((entry) => entry.id === id) ??
+    AGE3_TECH_SPECS.find((entry) => entry.id === id)
+  )
+}
+
 /**
  * 商店科技卡的栏位：当前纪元那一批里还没买的随机抽，不够栏位数就全给。
  * AGE III 的 `land1`（第二片地图）没买就必占一栏。`rand` 可注入，测试用。

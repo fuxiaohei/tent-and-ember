@@ -709,7 +709,11 @@ export function HomeView(props: HomeViewProps) {
               onTrade={(request) => driver?.trade(request)}
               onBuy={(request) => driver?.buy(request)}
               onDeliverOrder={(index) => driver?.deliverOrder(index)}
-              onBuyTech={(tech) => driver?.buyTech(tech)}
+              onBuyTech={(tech) => {
+                // 拓土科技买下就飞地图：先把交易坞收了，别挡住镜头
+                if (tech === 'land1') setOpenDock(null)
+                driver?.buyTech(tech)
+              }}
             />
           </Show>
         </div>

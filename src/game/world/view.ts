@@ -34,6 +34,7 @@ import {
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { ExpansionDirection } from '@src/game/core/hex/parcels'
+import type { TechCard } from '@src/game/core/balance'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { BuildingId, CropId } from '@src/game/core/hex/specimens'
@@ -158,9 +159,11 @@ export interface OrderView {
   readonly done: boolean
 }
 
-/** 科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张 */
+/** 科技：已买下的 id 按买下顺序；本期商队摆的卡（买走的不在这列） */
 export interface TechView {
   readonly owned: readonly TechId[]
+  /** 本期商队摆出来的卡：按当年池子抽，买走的空着，来年重抽 */
+  readonly offers: readonly TechCard[]
 }
 
 /** 交易的读值：能不能卖 + 本次来访的可卖清单 */

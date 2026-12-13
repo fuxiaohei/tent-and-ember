@@ -200,7 +200,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     orders: [],
     buy: [],
     freeSpace: 0,
-    tech: { owned: [] },
+    tech: { owned: [], offers: [] },
   })
   let tradeSignature = ''
   /** 从暂停恢复不算立刻变：这轮过程到点后才从下一个变档起跟 */

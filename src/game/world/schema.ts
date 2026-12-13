@@ -216,12 +216,23 @@ export interface PlantingWork {
 
 export const Plantings = Resource<readonly PlantingWork[]>()('Game/Plantings')
 
-/** 科技状态：买下了哪些、Taxation 上一次结算在哪个正午 */
+/** 商队本期摆出来的科技卡：按当年池子抽 3，买走的空着，换行程 / 升代重抽 */
+export interface TechOffer {
+  /** 抽卡当时的行程出场时刻：来年换行程就重抽 */
+  readonly at: number
+  /** 抽卡当时的纪元：升代重抽 */
+  readonly age: number
+  readonly ids: readonly TechId[]
+}
+
+/** 科技状态：买下了哪些、Taxation 上一次结算在哪个正午、本期商队摆的卡 */
 export interface TechState {
   /** 已买下的科技，按买下顺序 */
   readonly owned: readonly TechId[]
   /** Taxation 上一次结算的正午；没买过时保持 0 */
   readonly lastTaxAt: number
+  /** 本期商队摆的卡；旧档没有按「还没摆出来」读 */
+  readonly offer?: TechOffer
 }
 
 export const Tech = Resource<TechState | null>()('Game/Tech')

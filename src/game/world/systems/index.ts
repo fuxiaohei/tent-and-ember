@@ -28,7 +28,7 @@ import { settlePetitions } from '@src/game/world/systems/petition'
 import { settleMood } from '@src/game/world/systems/mood'
 import { arriveVillagers, departVillagers, settleGuests } from '@src/game/world/systems/migration'
 import { growPlantings } from '@src/game/world/systems/planting'
-import { buyTech, settleTax } from '@src/game/world/systems/tech'
+import { buyTech, refreshOffer, settleTax } from '@src/game/world/systems/tech'
 import { unlockLand } from '@src/game/world/systems/expansion'
 import { settleMilestones } from '@src/game/world/systems/milestones'
 
@@ -44,6 +44,7 @@ export const gameSchedule = schedule(
   tradeResources,
   buyResources,
   deliverOrder,
+  refreshOffer,
   buyTech,
   unlockLand,
   growPopulation,

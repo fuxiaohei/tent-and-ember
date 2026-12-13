@@ -23,6 +23,7 @@ import {
   SAWMILL_RAW_CAPACITY,
   SMOKEHOUSE_RAW_CAPACITY,
   TRADE_SPECS,
+  techSpecOf,
   workHoursOf,
 } from '@src/game/core/balance'
 import {
@@ -408,7 +409,13 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           })),
           buy: buyOffer,
           freeSpace,
-          tech: { owned: tech?.owned ?? [] },
+          tech: {
+            owned: tech?.owned ?? [],
+            offers: (tech?.offer?.ids ?? [])
+              .filter((id) => !(tech?.owned ?? []).includes(id))
+              .map((id) => techSpecOf(id))
+              .filter((card): card is NonNullable<typeof card> => card !== undefined),
+          },
         },
         plantings: plantingState.flatMap((state) =>
           state.groves.map((grove) => ({
