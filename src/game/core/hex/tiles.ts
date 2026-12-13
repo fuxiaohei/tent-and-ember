@@ -34,6 +34,8 @@ export interface TileInfo {
   readonly terrain: Terrain
   /** 地面元素：空地 / 白地 / 湖面没有 */
   readonly element?: GroundElement
+  /** 地块序号：1 = 主岛，2 起是后续解锁的块（补丁跟着新块）；缺省按 1 算，纯记录 */
+  readonly parcel?: number
 }
 
 /** 树林元素：密林 / 疏林，格子上立着树 */
@@ -95,10 +97,13 @@ export function buildTileMap(
   terrain: TerrainMap,
   covers: ReadonlyMap<string, TreeCover>,
   elements?: ReadonlyMap<string, GroundElement>,
+  /** 格 → 地块序号（`tileKey`）：没列到的格都算 1（主岛） */
+  parcels?: ReadonlyMap<string, number>,
 ): TileMap {
   const tiles: TileInfo[] = Array.from({ length: frame.cols * frame.rows }, () => ({
     inside: false,
     terrain: 'flat',
+    parcel: 1,
   }))
 
   for (const tile of terrain.tiles) {
@@ -110,6 +115,7 @@ export function buildTileMap(
     tiles[key] = {
       inside: true,
       terrain: tile.terrain,
+      parcel: parcels?.get(tileKey(tile)) ?? 1,
       ...(element === undefined ? {} : { element }),
     }
   }
@@ -129,7 +135,11 @@ function tileMapOf(frame: TileFrame, cells: readonly TileInfo[]): TileMap {
       const tile = get(coord)
       if (tile === undefined || tile.element === undefined) return this
       const next = cells.slice()
-      next[localKey(frame, coord.col, coord.row)] = { inside: tile.inside, terrain: tile.terrain }
+      next[localKey(frame, coord.col, coord.row)] = {
+        inside: tile.inside,
+        terrain: tile.terrain,
+        parcel: tile.parcel,
+      }
       return tileMapOf(frame, next)
     },
     withElement(coord: TileCoord, element: GroundElement): TileMap {
@@ -139,6 +149,7 @@ function tileMapOf(frame: TileFrame, cells: readonly TileInfo[]): TileMap {
       next[localKey(frame, coord.col, coord.row)] = {
         inside: tile.inside,
         terrain: tile.terrain,
+        parcel: tile.parcel,
         element,
       }
       return tileMapOf(frame, next)
@@ -156,7 +167,7 @@ export interface ScopedTileMap extends TileMap {
   rescope(owned: ReadonlySet<number>): ScopedTileMap
 }
 
-const OUTSIDE_TILE: TileInfo = { inside: false, terrain: 'flat' }
+const OUTSIDE_TILE: TileInfo = { inside: false, terrain: 'flat', parcel: 1 }
 
 /** 四块地的底表 + 一批解锁格键（帧内局部键）→ 只放行解锁格的表 */
 export function scopedTiles(
@@ -164,12 +175,23 @@ export function scopedTiles(
   owned: ReadonlySet<number>,
   base: TileMap,
 ): ScopedTileMap {
+  /** 锁着的格：按帧外空地答，但地块序号照实记；每格缓存一份，别逐次现造 */
+  const locked = new Map<number, TileInfo>()
   return {
     base,
     get(coord: TileCoord): TileInfo | undefined {
       if (!inFrame(frame, coord.col, coord.row)) return undefined
-      if (!owned.has(localKey(frame, coord.col, coord.row))) return OUTSIDE_TILE
-      return base.get(coord)
+      const key = localKey(frame, coord.col, coord.row)
+      if (owned.has(key)) return base.get(coord)
+      const hit = locked.get(key)
+      if (hit !== undefined) return hit
+      const tile: TileInfo = {
+        inside: false,
+        terrain: 'flat',
+        parcel: base.get(coord)?.parcel ?? 1,
+      }
+      locked.set(key, tile)
+      return tile
     },
     withoutElement(coord: TileCoord): ScopedTileMap {
       if (!owned.has(localKey(frame, coord.col, coord.row))) return this

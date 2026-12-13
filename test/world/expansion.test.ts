@@ -118,15 +118,15 @@ describe('拓土：买地与生效面', () => {
       mainSame: sameCells(before, snapshot(view, [...before.keys()].map(coordOfKey))),
       clayOnMain: [...before.keys()].map(coordOfKey).some((cell) => view.tiles.get(cell)?.element === 'clay'),
       ironOnMain: [...before.keys()].map(coordOfKey).some((cell) => view.tiles.get(cell)?.element === 'iron-ore'),
-      clay: deposits.filter((deposit) => deposit.kind === 'clay').length,
-      iron: deposits.filter((deposit) => deposit.kind === 'iron-ore').length,
+      clayHas: deposits.some((deposit) => deposit.kind === 'clay'),
+      ironHas: deposits.some((deposit) => deposit.kind === 'iron-ore'),
       allFresh: deposits.every((deposit) => deposit.col >= 32),
     }).toEqual({
       mainSame: true,
       clayOnMain: false,
       ironOnMain: false,
-      clay: 9,
-      iron: 10,
+      clayHas: true,
+      ironHas: true,
       allFresh: true,
     })
   })

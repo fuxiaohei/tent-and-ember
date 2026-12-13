@@ -61,6 +61,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const planting = view.plantings.find((entry) => sameCoord(entry.coord, coord))
   return {
     coord,
+    parcel: info.parcel ?? 1,
     terrain: info.terrain,
     ...(info.element === undefined ? {} : { element: info.element }),
     ...(site === undefined ? {} : { building: site.building }),

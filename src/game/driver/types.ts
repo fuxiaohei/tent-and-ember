@@ -60,6 +60,8 @@ export type { TradeRequest } from '@src/game/core/trade'
 /** 选中格的数据：驱动层交给 UI 的纯数据，不含查询方法 */
 export interface TileSelection {
   readonly coord: TileCoord
+  /** 地块序号：1 = 主岛，2 起是后续解锁的块 */
+  readonly parcel: number
   readonly terrain: Terrain
   readonly element?: GroundElement
   /** 这一格上的建筑 */

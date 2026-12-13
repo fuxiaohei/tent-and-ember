@@ -62,6 +62,7 @@ export const MapView: Component = () => {
     )
     return {
       coord,
+      parcel: info.parcel ?? 1,
       terrain: info.terrain,
       element: info.element,
       wood: tileWoodOf(props, coord),
@@ -267,6 +268,8 @@ export const MapView: Component = () => {
             <div class="home_tile-title">
               <span>{strings.tile.label}</span>
               <span>
+                <span class="home_tile-coord">{info().parcel}</span>
+                <span class="home_tile-sep">{strings.tile.separator}</span>
                 <span class="home_tile-coord">{info().coord.col}</span>
                 <span class="home_tile-sep">{strings.tile.separator}</span>
                 <span class="home_tile-coord">{info().coord.row}</span>

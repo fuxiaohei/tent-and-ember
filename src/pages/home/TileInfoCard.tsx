@@ -173,6 +173,8 @@ export function TileInfoCard(props: TileInfoCardProps) {
       <div class="home_tile-title">
         <span>{strings.tile.label}</span>
         <span>
+          <span class="home_tile-coord">{props.parcel}</span>
+          <span class="home_tile-sep">{strings.tile.separator}</span>
           <span class="home_tile-coord">{props.coord.col}</span>
           <span class="home_tile-sep">{strings.tile.separator}</span>
           <span class="home_tile-coord">{props.coord.row}</span>

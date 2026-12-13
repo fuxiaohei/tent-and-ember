@@ -720,6 +720,7 @@ export function HomeView(props: HomeViewProps) {
           {(info) => (
             <TileInfoCard
               coord={info().coord}
+              parcel={info().parcel}
               terrain={info().terrain}
               element={info().element}
               frozen={frozen()}

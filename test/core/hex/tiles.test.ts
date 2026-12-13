@@ -41,7 +41,7 @@ describe('格子数据表', () => {
       }
     }
     expect(outside).not.toBeNull()
-    expect(tiles.get(outside!)).toEqual({ inside: false, terrain: 'flat' })
+    expect(tiles.get(outside!)).toEqual({ inside: false, terrain: 'flat', parcel: 1 })
 
     for (const [col, row] of [
       [-1, 0],
@@ -63,7 +63,11 @@ describe('格子数据表', () => {
 
     const cleared = tiles.withoutElement(forest)
     expect(cleared).not.toBe(tiles)
-    expect(cleared.get(forest)).toEqual({ inside: before.inside, terrain: before.terrain })
+    expect(cleared.get(forest)).toEqual({
+      inside: before.inside,
+      terrain: before.terrain,
+      parcel: before.parcel,
+    })
     expect(cleared.get(other)).toBe(tiles.get(other))
     // 原表还是原来那一格
     expect(tiles.get(forest)).toBe(before)

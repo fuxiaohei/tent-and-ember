@@ -440,8 +440,10 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
   const clearKeys = clearOn && patchOn ? patchCorridor(geometry, owned) : new Set<number>()
 
   // 主岛仍在 32×40 本地帧合成再平移；新块按「base + 补丁」合成
-  const regions: { tiles: TerrainTile[]; seed: number }[] = []
+  const regions: { tiles: TerrainTile[]; seed: number; parcel: number }[] = []
   for (const id of owned) {
+    // 地块序号 = 解锁环位次 + 1（1 = 主岛）；补丁跟着新块
+    const parcel = geometry.order.indexOf(id) + 1
     if (id === order[0]) {
       const local = shapeMap(GRID_FRAME, options.seed + id)
       const localTerrain = buildTerrain(
@@ -455,7 +457,7 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
       for (const tile of localTerrain.tiles) {
         region.push({ ...tile, col: tile.col + origin.col, row: tile.row + origin.row })
       }
-      regions.push({ tiles: region, seed: options.seed + id })
+      regions.push({ tiles: region, seed: options.seed + id, parcel })
       continue
     }
     const compose = new Set<number>(geometry.bases[id]!)
@@ -466,7 +468,7 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
       options.seed + id,
       TERRAIN_PROFILES[options.terrain],
     )
-    regions.push({ tiles: composed.tiles.slice(), seed: options.seed + id })
+    regions.push({ tiles: composed.tiles.slice(), seed: options.seed + id, parcel })
   }
 
   const tilesByKey = new Map<number, TerrainTile>()
@@ -529,10 +531,14 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
   for (const deposit of deposits) {
     depositElements.set(`${deposit.col},${deposit.row}`, deposit.kind)
   }
+  const parcelOf = new Map<string, number>()
+  for (const region of regions) {
+    for (const tile of region.tiles) parcelOf.set(`${tile.col},${tile.row}`, region.parcel)
+  }
   return {
     grid,
     terrain,
-    tiles: buildTileMap(GLOBAL_FRAME, terrain, covers, depositElements),
+    tiles: buildTileMap(GLOBAL_FRAME, terrain, covers, depositElements, parcelOf),
     props: {
       trees,
       rocks: buildRocks(terrain, options.seed).filter(
