@@ -62,6 +62,21 @@ export function withoutRocks(props: MapProps, coord: TileCoord): MapProps {
   return { ...props, rocks }
 }
 
+/** 这一格的矿点：没有就是 `undefined` */
+export function tileDepositOf(
+  props: MapProps,
+  coord: TileCoord,
+): DepositPlacement | undefined {
+  return (props.deposits ?? []).find((deposit) => sameCoord(deposit, coord))
+}
+
+/** 去掉某一格的矿点：交回新的一份，别的照旧；本来就没矿点时交回同一个对象 */
+export function withoutDeposits(props: MapProps, coord: TileCoord): MapProps {
+  const deposits = (props.deposits ?? []).filter((deposit) => !sameCoord(deposit, coord))
+  if (deposits.length === (props.deposits?.length ?? 0)) return props
+  return { ...props, deposits }
+}
+
 /**
  * 换掉某一格的树：先摘掉这一格原有的，再把新的接在后面。
  * 幼林长成时用 —— 树位由同一个种子函数生成，换完只是尺寸与木头变了。

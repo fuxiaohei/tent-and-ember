@@ -324,7 +324,7 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 5, row: 5 }, chopped, [camp])).toBeNull()
   })
 
-  it('采石场与伐木场都要紧挨着目标地形，隔一格不算', () => {
+  it('采石场 / 采矿场 / 伐木场都要紧挨着目标地形，隔一格不算，料格自己不能盖', () => {
     const rocky = { inside: true, terrain: 'rocky', element: 'many-stones' } as const
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-stones')
     expect(buildBlock('quarry', { col: 1, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBeNull()
@@ -334,6 +334,21 @@ describe('建造规则', () => {
     )
     // 有石头的那一格自己不能盖
     expect(buildBlock('quarry', { col: 2, row: 1 }, tilesOf({ '2,1': rocky }), [])).toBe('stones')
+
+    // 采矿场同款：六邻里得有一格铁矿石；矿点格自己不能盖，黏土也算
+    const ore = { inside: true, terrain: 'rocky', element: 'iron-ore' } as const
+    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-iron-ore')
+    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '2,1': ore }), [])).toBeNull()
+    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '3,1': ore }), [])).toBe(
+      'no-iron-ore',
+    )
+    expect(buildBlock('iron-mine', { col: 2, row: 1 }, tilesOf({ '2,1': ore }), [])).toBe(
+      'deposits',
+    )
+    const clay = { inside: true, terrain: 'flat', element: 'clay' } as const
+    expect(buildBlock('warehouse', { col: 1, row: 1 }, tilesOf({ '1,1': clay }), [])).toBe(
+      'deposits',
+    )
 
     // 伐木场：六邻里得有一格林子，离得太远落不下去
     const far = tilesOf({ '1,1': FLAT })

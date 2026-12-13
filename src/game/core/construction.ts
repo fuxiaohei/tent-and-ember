@@ -26,7 +26,9 @@ import { roadTilesOf, type RoadLink } from '@src/game/core/hex/roads'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
+  isClayElement,
   isForestElement,
+  isIronOreElement,
   isStoneElement,
   type GroundElement,
   type TileMap,
@@ -49,6 +51,7 @@ export const PLACEABLE_BUILDINGS = [
   'timber-camp',
   'sawmill',
   'quarry',
+  'iron-mine',
   'fishery',
   'warehouse',
   'market',
@@ -108,7 +111,7 @@ export type BuildMenuItem = Exclude<
 export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
-  gathering: ['lumber-camp', 'quarry'],
+  gathering: ['lumber-camp', 'quarry', 'iron-mine'],
   food: ['fishery', 'plantation'],
   production: ['sawmill', 'smokehouse'],
   home: ['warehouse', 'residence', 'market', 'migrant-camp'],
@@ -122,8 +125,8 @@ export function isAge2Building(building: BuildMenuItem): boolean {
   return (AGE2_BUILDINGS as readonly BuildMenuItem[]).includes(building)
 }
 
-/** AGE III 才解锁的建筑：居住页的迁移者营地 */
-export const AGE3_BUILDINGS = ['migrant-camp'] as const
+/** AGE III 才解锁的建筑：居住页的迁移者营地、采集页的采矿场 */
+export const AGE3_BUILDINGS = ['migrant-camp', 'iron-mine'] as const
 
 /** 这座建筑是不是 AGE III 才进菜单 */
 export function isAge3Building(building: BuildMenuItem): boolean {
@@ -217,8 +220,9 @@ export interface PlaceRequest {
  * 不能落地的原因（顺序即提示优先级：名额先看，再看地，再看地上有什么，再看占没占，
  * 再看够不够格，最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
  * `market-only` = 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，
- * `no-trees` / `no-stones` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场离料太远、
- * 渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去。
+ * `no-trees` / `no-stones` / `no-iron-ore` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场 /
+ * 采矿场离料太远、渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去，
+ * `deposits` = 黏土 / 铁矿石矿点上不能盖。
  * 迁移者营地另有三条：`new-land-only` / `one-per-parcel` = 只建在新开的土地上、每片土地一座，
  * `no-road` = 走不到最近的道路（它对路网验可达，不对营地）。
  */
@@ -227,10 +231,12 @@ export type BuildBlock =
   | 'water'
   | 'trees'
   | 'stones'
+  | 'deposits'
   | 'occupied'
   | 'adjacent'
   | 'no-trees'
   | 'no-stones'
+  | 'no-iron-ore'
   | 'not-lake'
   | 'no-shore'
   | 'no-lumber-camp'
@@ -290,6 +296,8 @@ export function buildBlock(
   }
   if (isForestElement(tile.element)) return 'trees'
   if (isStoneElement(tile.element)) return 'stones'
+  // 矿点上不能盖：黏土 / 铁矿石都算
+  if (isClayElement(tile.element) || isIronOreElement(tile.element)) return 'deposits'
   if (siteCovers(sites, coord)) {
     return 'occupied'
   }
@@ -312,6 +320,9 @@ export function buildBlock(
     return 'no-trees'
   }
   if (building === 'quarry' && !elementAround(coord, tiles, isStoneElement)) return 'no-stones'
+  if (building === 'iron-mine' && !elementAround(coord, tiles, isIronOreElement)) {
+    return 'no-iron-ore'
+  }
   if (building === 'fishery' && shoreTiles(coord, tiles).length === 0) return 'no-shore'
   if (
     building === 'sawmill' &&

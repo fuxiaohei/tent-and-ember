@@ -26,15 +26,22 @@ import { emptiedFish, type FishStock } from '@src/game/core/hex/fish'
 import { hexDistance, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { calendarAt, isWorkHour, workSecondsBetween } from '@src/game/core/gameTime'
 import {
+  tileDepositOf,
   tileStoneOf,
   tileWoodOf,
+  withoutDeposits,
   withoutRocks,
   withoutTrees,
   type MapProps,
 } from '@src/game/core/hex/props'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { isFrozenSeason } from '@src/game/core/season'
-import { isForestElement, isStoneElement, type TileMap } from '@src/game/core/hex/tiles'
+import {
+  isForestElement,
+  isIronOreElement,
+  isStoneElement,
+  type TileMap,
+} from '@src/game/core/hex/tiles'
 import type { ResourceKind } from '@src/game/core/resources'
 
 /** 一座生产建筑的采集状态：目标格、这一格已采多少、场里存了多少 */
@@ -130,6 +137,22 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
       ...world,
       tiles: world.tiles.withoutElement(coord),
       props: withoutRocks(world.props, coord),
+    }),
+  },
+  /** 采矿场：和采石场同速同规矩，只是采铁矿石、矿量记在矿点上 */
+  'iron-mine': {
+    resource: 'metal',
+    workHours: workHoursOf('iron-mine'),
+    workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE,
+    order: 'nearest',
+    exhaustible: true,
+    isTarget: (world, coord) => isIronOreElement(world.tiles.get(coord)?.element),
+    amountOf: (world, coord) => tileDepositOf(world.props, coord)?.amount ?? 0,
+    withoutTarget: (world, coord) => ({
+      ...world,
+      tiles: world.tiles.withoutElement(coord),
+      props: withoutDeposits(world.props, coord),
     }),
   },
   fishery: {

@@ -4,8 +4,8 @@
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
- * AGE III 起采集页末尾追加两张只展示的卡（采土场 / 采矿场），点了给「开发中」；
- * 居住页的迁移者营地是真建筑（AGE III 解锁、只建在新开的土地上）。
+ * AGE III 起采集页末尾追加一张只展示的卡（采土场），点了给「开发中」；
+ * 居住页的迁移者营地与采集页的采矿场是真建筑（AGE III 解锁）。
  */
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
 import {

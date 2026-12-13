@@ -92,6 +92,7 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'timber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   sawmill: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 60, stone: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
+  'iron-mine': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 100, stone: 20 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
   warehouse: {
     stageGameSeconds: 30 * 60,
@@ -135,14 +136,6 @@ export const AGE3_BUILD_CARDS = [
     workers: 2,
     cost: [
       { kind: 'wood', amount: 80 },
-      { kind: 'stone', amount: 20 },
-    ],
-  },
-  {
-    id: 'iron-mine',
-    workers: 2,
-    cost: [
-      { kind: 'wood', amount: 100 },
       { kind: 'stone', amount: 20 },
     ],
   },
