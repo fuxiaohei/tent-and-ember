@@ -76,6 +76,7 @@ export const placeBuilding = System(
         stock,
         fields,
         resources.caravanPost.get()?.coord ?? null,
+        resources.roads.get(),
       ) !== null
     ) {
       return

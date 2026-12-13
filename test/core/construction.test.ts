@@ -621,3 +621,38 @@ describe('伐木场升级条件', () => {
     )
   })
 })
+
+describe('迁移者营地', () => {
+  const LAND2: TileInfo = { inside: true, terrain: 'flat', parcel: 2 }
+  const LAND3: TileInfo = { inside: true, terrain: 'flat', parcel: 3 }
+  const stock = { ...EMPTY_RESOURCES, wood: 120 }
+
+  it('只建在新开的土地上、每片土地一座：序号 1 不许，同序号已有（含在建）不许，别的序号不拦', () => {
+    const tiles = tilesOf({
+      '3,1': LAND2,
+      '5,1': LAND2,
+      '3,3': LAND3,
+    })
+    const roads = [{ from: { col: 3, row: 0 }, to: { col: 3, row: 1 } }]
+    expect(placeBlock('migrant-camp', { col: 1, row: 1 }, tiles, [], stock, [], null, roads)).toBe(
+      'new-land-only',
+    )
+    const first = site('migrant-camp', null, { col: 5, row: 1 })
+    expect(
+      placeBlock('migrant-camp', { col: 3, row: 1 }, tiles, [first], stock, [], null, roads),
+    ).toBe('one-per-parcel')
+    expect(
+      placeBlock('migrant-camp', { col: 3, row: 3 }, tiles, [first], stock, [], null, roads),
+    ).toBeNull()
+  })
+
+  it('可达对路网：走不到不许，有路就许；路网还没铺就连最近的建筑', () => {
+    const tiles = tilesOf({ '3,1': LAND2 })
+    const at = { col: 3, row: 1 }
+    expect(placeBlock('migrant-camp', at, tiles, [], stock, [], null, [])).toBe('no-road')
+    const roads = [{ from: { col: 3, row: 0 }, to: { col: 3, row: 1 } }]
+    expect(placeBlock('migrant-camp', at, tiles, [], stock, [], null, roads)).toBeNull()
+    const neighbor = site('warehouse', 0, { col: 5, row: 1 })
+    expect(placeBlock('migrant-camp', at, tiles, [neighbor], stock, [], null, [])).toBeNull()
+  })
+})

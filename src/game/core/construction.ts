@@ -21,7 +21,8 @@ import {
   tileCenter,
   type TileCoord,
 } from '@src/game/core/hex/coords'
-import { hasPath, isWalkable } from '@src/game/core/hex/reach'
+import { hasPath, isWalkable, shortestWalk } from '@src/game/core/hex/reach'
+import { roadTilesOf, type RoadLink } from '@src/game/core/hex/roads'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import {
@@ -54,6 +55,7 @@ export const PLACEABLE_BUILDINGS = [
   'smokehouse',
   'plantation',
   'residence',
+  'migrant-camp',
 ] as const
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
@@ -109,7 +111,7 @@ export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>
   gathering: ['lumber-camp', 'quarry'],
   food: ['fishery', 'plantation'],
   production: ['sawmill', 'smokehouse'],
-  home: ['warehouse', 'residence', 'market'],
+  home: ['warehouse', 'residence', 'market', 'migrant-camp'],
 }
 
 /** AGE II 才解锁的建筑：生产页两座 + 市场 */
@@ -120,12 +122,23 @@ export function isAge2Building(building: BuildMenuItem): boolean {
   return (AGE2_BUILDINGS as readonly BuildMenuItem[]).includes(building)
 }
 
-/** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场 */
+/** AGE III 才解锁的建筑：居住页的迁移者营地 */
+export const AGE3_BUILDINGS = ['migrant-camp'] as const
+
+/** 这座建筑是不是 AGE III 才进菜单 */
+export function isAge3Building(building: BuildMenuItem): boolean {
+  return (AGE3_BUILDINGS as readonly BuildMenuItem[]).includes(building)
+}
+
+/** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场，AGE III 起多迁移者营地 */
 export function buildMenuOf(age: number): readonly BuildMenuItem[] {
   const tabs: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
   return tabs
     .flatMap((tab) => BUILD_MENU[tab])
-    .filter((building) => age >= 2 || !isAge2Building(building))
+    .filter(
+      (building) =>
+        (age >= 2 || !isAge2Building(building)) && (age >= 3 || !isAge3Building(building)),
+    )
 }
 
 /** 升级不换号：伐木场升成 timber camp 还是同一系 */
@@ -206,6 +219,8 @@ export interface PlaceRequest {
  * `market-only` = 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，
  * `no-trees` / `no-stones` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场离料太远、
  * 渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去。
+ * 迁移者营地另有三条：`new-land-only` / `one-per-parcel` = 只建在新开的土地上、每片土地一座，
+ * `no-road` = 走不到最近的道路（它对路网验可达，不对营地）。
  */
 export type BuildBlock =
   | 'outside'
@@ -220,6 +235,9 @@ export type BuildBlock =
   | 'no-shore'
   | 'no-lumber-camp'
   | 'market-only'
+  | 'new-land-only'
+  | 'one-per-parcel'
+  | 'no-road'
   | 'unreachable'
 
 /**
@@ -244,6 +262,7 @@ export function buildBlock(
   coord: TileCoord,
   tiles: TileMap,
   sites: readonly BuildSite[],
+  roads: readonly RoadLink[] = [],
 ): BuildBlock | null {
   // 名额用完：整张地图都拦，不用再看这一格
   if (building === 'market' && sites.some((site) => site.building === 'market')) {
@@ -251,6 +270,19 @@ export function buildBlock(
   }
   const tile = tiles.get(coord)
   if (tile === undefined || !tile.inside) return 'outside'
+  // 迁移者营地只建在新开的土地上，每片土地一座（含在建）
+  if (building === 'migrant-camp') {
+    const parcel = tile.parcel ?? 1
+    if (parcel === 1) return 'new-land-only'
+    if (
+      sites.some(
+        (site) =>
+          site.building === 'migrant-camp' && (tiles.get(site.coord)?.parcel ?? 1) === parcel,
+      )
+    ) {
+      return 'one-per-parcel'
+    }
+  }
   if (isWaterTerrain(tile.terrain)) {
     if (building !== 'fishery') return 'water'
   } else if (building === 'fishery') {
@@ -286,6 +318,12 @@ export function buildBlock(
     !sites.some((site) => isLumberBuilding(site.building) && hexDistance(coord, site.coord) === 1)
   ) {
     return 'no-lumber-camp'
+  }
+  // 可达：普通建筑走得到营地就够；迁移者营地对路网验，路网还没铺就连最近的建筑
+  if (building === 'migrant-camp') {
+    const paved = roadTilesOf(roads)
+    const goals = paved.length > 0 ? paved : sites.map((entry) => entry.coord)
+    return shortestWalk(coord, goals, tiles).length > 0 ? null : 'no-road'
   }
   if (!reachableFromCamp(building, coord, tiles, sites)) return 'unreachable'
   return null
@@ -323,6 +361,7 @@ export function placeBlock(
   stock: ResourceStock,
   fields: readonly TileCoord[] = [],
   post: TileCoord | null = null,
+  roads: readonly RoadLink[] = [],
 ): PlaceBlock | null {
   // grand camp / great camp / timber camp 只能从升级来，不走落位入口
   if (building === 'grand-camp' || building === 'great-camp' || building === 'timber-camp') {
@@ -332,7 +371,7 @@ export function placeBlock(
   if (fields.some((field) => sameCoord(field, coord))) return 'field'
   // 商队出现点那格立着旗标：同「占用」待遇
   if (post !== null && sameCoord(coord, post)) return 'occupied'
-  const reason = buildBlock(building, coord, tiles, sites)
+  const reason = buildBlock(building, coord, tiles, sites, roads)
   if (reason !== null) return reason
   if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields, post)) {
     return 'no-fields'

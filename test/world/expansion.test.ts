@@ -163,6 +163,27 @@ describe('拓土：买地与生效面', () => {
     })
   })
 
+  it('开新图后能在新土地上建迁移者营地（主岛不许，落位在序号 2 起的格子）', () => {
+    const world = createGameWorld({
+      seed: SEED,
+      resources: { ...EMPTY_RESOURCES, coin: 400, wood: 200, stone: 20 },
+    })
+    placeCamp(world, openCamp(world.view()))
+    // 先有市场才拓得了土，路网也从它那儿铺出来
+    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    world.tick()
+    world.input.buyTech = 'land1'
+    world.tick()
+    const spot = freeSpot(world.view(), 'migrant-camp')!
+    world.input.place = { building: 'migrant-camp', coord: spot }
+    world.tick()
+    const view = world.view()
+    return expect({
+      parcel: view.tiles.get(spot)?.parcel,
+      built: view.sites.some((entry) => entry.building === 'migrant-camp'),
+    }).toEqual({ parcel: 2, built: true })
+  })
+
   it('开新图后驿站跟着地图边缘走：旗挪到海岸边缘、补一条直通市场的路、落成时刻不动', () => {
     const world = createGameWorld({
       seed: SEED,

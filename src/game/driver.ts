@@ -249,6 +249,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       view.storage,
       view.fieldSlots,
       view.caravanPost,
+      view.roads,
     )
   }
 

@@ -105,6 +105,13 @@
           "cost": {
             "wood": 40
           }
+        },
+        "migrant-camp": {
+          "stageGameSeconds": 1800,
+          "housing": 4,
+          "cost": {
+            "wood": 120
+          }
         }
       },
       "BUILD_STAGE_COUNT": 2,
@@ -134,19 +141,6 @@
             {
               "kind": "stone",
               "amount": 20
-            }
-          ]
-        }
-      ],
-      "AGE3_HOME_BUILD_CARDS": [
-        {
-          "id": "migrant-camp",
-          "people": 4,
-          "workers": 0,
-          "cost": [
-            {
-              "kind": "wood",
-              "amount": 120
             }
           ]
         }
@@ -1134,7 +1128,8 @@
         "market",
         "smokehouse",
         "plantation",
-        "residence"
+        "residence",
+        "migrant-camp"
       ],
       "PAUSABLE_BUILDINGS": [
         "lumber-camp",
@@ -1161,13 +1156,17 @@
         "home": [
           "warehouse",
           "residence",
-          "market"
+          "market",
+          "migrant-camp"
         ]
       },
       "AGE2_BUILDINGS": [
         "sawmill",
         "market",
         "smokehouse"
+      ],
+      "AGE3_BUILDINGS": [
+        "migrant-camp"
       ],
       "SITE_STAGES": [
         "foundation",

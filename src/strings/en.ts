@@ -6,13 +6,7 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type {
-  Age3BuildCardId,
-  Age3HomeBuildCardId,
-  MilestoneId,
-  TechId,
-  TraitId,
-} from '@src/game/core/balance'
+import type { Age3BuildCardId, MilestoneId, TechId, TraitId } from '@src/game/core/balance'
 import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
@@ -189,8 +183,7 @@ export const en = {
         'migrant-camp': "Travelers' rest stop",
       } satisfies Record<
         | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>
-        | Age3BuildCardId
-        | Age3HomeBuildCardId,
+        | Age3BuildCardId,
         string
       >,
       /** AGE III 的展示卡还没做：点了给这句 */
@@ -234,6 +227,9 @@ export const en = {
       'no-shore': 'Needs a shoreline',
       'no-lumber-camp': 'Needs a lumber camp next door',
       'market-only': 'Only one market allowed',
+      'new-land-only': 'Only on newly opened land',
+      'one-per-parcel': 'This land already has a migrant camp',
+      'no-road': 'No path to the nearest road',
       unreachable: 'No path from the camp',
       resources: 'Not enough resources',
       field: 'Berry field in the way',
