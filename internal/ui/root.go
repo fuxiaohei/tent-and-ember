@@ -368,12 +368,15 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						nextCal := sim.CalendarAt(spell.End)
 						nxt := sim.WeatherAt(seed, spell.End, sim.OmenOf(seed, nextCal.Year))
 						left := spell.End - view.Seconds
-						var leftText string
-						if left >= 3600 {
-							leftText = fmt.Sprintf(i18n.T().Weather.HoursFmt, int(math.Ceil(left/3600)))
-						} else {
-							leftText = fmt.Sprintf(i18n.T().Weather.MinutesFmt, int(math.Max(1, math.Round(left/60))))
+						// 一律按小时显示、不足 1 小时也写 1 小时（用户 2026-12-13 拍板）：
+						// 分钟倒计时在高倍速下每帧跨分钟 → 文本每帧变 → 慢表 DeepEqual
+						// 每帧为假 → 整棵 HUD 每帧重建（实测 29-30 次/秒、fps 掉到 32）。
+						// 按小时量化后只在跨小时时变（4x 下约 1.2 秒一次），可接受。
+						hours := int(math.Ceil(left / 3600))
+						if hours < 1 {
+							hours = 1
 						}
+						leftText := fmt.Sprintf(i18n.T().Weather.HoursFmt, hours)
 						next.WeatherHint = i18n.T().WeatherCountdown(leftText, i18n.T().Weather.Name[nxt.Weather])
 					}
 					next.Speed = view.Speed
