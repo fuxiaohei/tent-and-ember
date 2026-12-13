@@ -12,6 +12,7 @@ package audio
 import (
 	"fmt"
 	"log"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/audio"
 	"github.com/nsgo-dev/nsgo/core"
@@ -25,11 +26,76 @@ type Mixer struct {
 	festival bool
 	musicOn  bool
 	sfxOn    bool
+	sounds   map[string]*audio.Sound // 短音池（预载：cue 三条 + 建筑音 15 条）
+	lastAt   map[string]time.Time    // 冷却表（key 分开：cue 名 / select:建筑）
 }
 
 // NewMixer 建总控；音乐默认开（TS audioStore 缺省都开）。
+// SFX 短音预载（LoadSound 异步，预载后首次点击才有声）。
 func NewMixer(cx *core.Scope) *Mixer {
-	return &Mixer{cx: cx, musicOn: true, sfxOn: true}
+	m := &Mixer{cx: cx, musicOn: true, sfxOn: true,
+		sounds: map[string]*audio.Sound{}, lastAt: map[string]time.Time{}}
+	for _, cue := range []string{"notice-warn", "notice-bad", "toast"} {
+		m.preload(cue, fmt.Sprintf("asset:audio/sfx.%s.wav", cue))
+	}
+	for _, b := range []string{"base-camp", "grand-camp", "great-camp", "festival-center",
+		"lumber-camp", "timber-camp", "sawmill", "warehouse", "market", "caravan-post",
+		"quarry", "fishery", "smokehouse", "plantation", "residence"} {
+		m.preload("select:"+b, fmt.Sprintf("asset:audio/sfx.select.%s.wav", b))
+	}
+	return m
+}
+
+func (m *Mixer) preload(key, uri string) {
+	audio.LoadSound(m.cx, core.AudioSource{URI: uri}, func(s *audio.Sound, err error) {
+		if err != nil {
+			log.Printf("tiny-town/audio: 短音加载失败 %s：%v", uri, err)
+			return
+		}
+		m.sounds[key] = s
+	})
+}
+
+// playShort 是短音播放（带冷却，TS shouldPlayCue 同款；sfx 关时不响）。
+func (m *Mixer) playShort(key string, cooldownMs int) {
+	if !m.sfxOn {
+		return
+	}
+	sound, ok := m.sounds[key]
+	if !ok || sound == nil {
+		return // 还没加载完（预载早期），静默跳过
+	}
+	now := time.Now()
+	if last, ok := m.lastAt[key]; ok && now.Sub(last) < time.Duration(cooldownMs)*time.Millisecond {
+		return
+	}
+	m.lastAt[key] = now
+	sound.Play(audio.Voice{})
+}
+
+// PlayCue 是界面提示音（TS engine.play）：notice-warn/notice-bad/toast 三条，
+// 默认冷却 UI_COOLDOWN_MS=150。
+func (m *Mixer) PlayCue(cue string, cooldownMs int) {
+	m.playShort(cue, cooldownMs)
+}
+
+// PlayBuilding 是选中建筑音（TS engine.playBuilding）：每种建筑一条，
+// 冷却按建筑分开 SELECT_COOLDOWN_MS=120。
+func (m *Mixer) PlayBuilding(building string) {
+	m.playShort("select:"+building, 120)
+}
+
+// CueForNotice 是气泡提示音映射（TS sfx.cueForNotice）：正常 + 气泡
+// （人口 / 采集）静音，异常气泡才给 cue。空串=不响。
+func CueForNotice(kind string) (cue string, cooldownMs int) {
+	switch kind {
+	case "blocked", "stalled":
+		return "notice-warn", 150
+	case "shortage":
+		return "notice-bad", 150
+	default:
+		return "", 0
+	}
 }
 
 // musicURI 是季节配乐的资源名（festival 是节庆版）。

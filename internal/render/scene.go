@@ -946,7 +946,11 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 		return
 	}
 	if s.props == nil || !slices.Equal(s.props.Trees, props.Trees) || !slices.Equal(s.props.Rocks, props.Rocks) {
-		log.Printf("tiny-town/render: SetProps 判定不等 → natureDirty（trees %d→%d rocks %d→%d）", len(s.props.Trees), len(props.Trees), len(s.props.Rocks), len(props.Rocks))
+		oldTrees, oldRocks := 0, 0
+		if s.props != nil {
+			oldTrees, oldRocks = len(s.props.Trees), len(s.props.Rocks)
+		}
+		log.Printf("tiny-town/render: SetProps 判定不等 → natureDirty（trees %d→%d rocks %d→%d）", oldTrees, len(props.Trees), oldRocks, len(props.Rocks))
 		s.natureDirty = true
 	}
 	s.props = props

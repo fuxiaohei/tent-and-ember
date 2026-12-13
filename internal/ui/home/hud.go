@@ -112,6 +112,8 @@ type Hud struct {
 	seasonOpen  *core.Signal[bool]
 	weatherOpen *core.Signal[bool]
 	toast       *core.Signal[string]
+	// OnSound 是音效钩子（6.1-2）：Toast/Bubble 里按 TS 音效触发面响。
+	OnSound func(cue string, cooldownMs int)
 	// openDock 是底部坞的开合状态（"build"/"town"/"trade"/"chronicle"/空串）：
 	// 与 TS HomeView 的 openDock 同口径，同一时刻只开一个（5.4-3/4 的 Town/Trade 也用它）。
 	openDock *core.Signal[string]
@@ -182,6 +184,9 @@ const toastKeep = 2 * time.Second
 // 2 秒自收；期间又弹新条则旧条让位。定时器挂长命 scope（cx.Run 包臂，
 // nsgo 资源生命周期坑）。
 func (h *Hud) Toast(text string) {
+	if h.OnSound != nil {
+		h.OnSound("toast", 150) // TS pumpToast 上屏响 toast 音
+	}
 	h.toast.Set(text)
 	h.cx.Run(func() {
 		h.cx.AfterFunc(toastKeep, func() {

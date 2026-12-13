@@ -32,9 +32,10 @@ type festivalState struct {
 // spots 是本场站位表（driver 按 FestivalSpotsOf 算好，渲染层零世界依赖）。
 func (s *Scene) SetFestival(at *sim.TileCoord, grand bool, spots []sim.FestivalSpot) {
 	if at == nil {
-		if s.festival.center != nil {
-			log.Printf("tiny-town/render: 节庆散场")
+		if s.festival.center == nil {
+			return // 本就散场态：driver 每帧推 nil，不重复置脏（CPU 排查实证元凶）
 		}
+		log.Printf("tiny-town/render: 节庆散场")
 		s.festival.center = nil
 		s.festival.grand = false
 		s.festival.fireworkTimer = 0

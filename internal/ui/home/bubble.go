@@ -17,10 +17,14 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 
+	"tiny-town-go/internal/audio"
 	"tiny-town-go/internal/sim"
 	"tiny-town-go/internal/ui/icons"
 	"tiny-town-go/internal/ui/tokens"
 )
+
+// audioCueForNotice 是 TS sfx.cueForNotice 的映射。
+func audioCueForNotice(kind string) (string, int) { return audio.CueForNotice(kind) }
 
 // 气泡种类（TS TileBubble['kind']）。
 const (

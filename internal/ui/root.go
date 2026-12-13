@@ -163,6 +163,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 调试统计是每秒级快读数，各推自己的信号、只触发文本级小 Dynamic——
 			// 否则每秒整树重建，悬停态与毛玻璃闪边（P5.3 实测）。
 			hudHandle := home.NewHud(cx)
+			hudHandle.OnSound = mixer.PlayCue // P6.1：toast/气泡提示音（TS audio.play）
 			initial := home.HudData{
 				Name:        round.Name,
 				Weather:     sim.DefaultWeather,
@@ -463,6 +464,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						curZoom = e.Zoom // 快读数（缩放）
 						commit()
 					case game.TileSelectedEvent:
+						if e.Changed && e.Tile != nil && e.Tile.Building != "" {
+							mixer.PlayBuilding(e.Tile.Building) // TS gameEvents：选中建筑音（冷却 120ms 按建筑）
+						}
 						if e.Tile == nil {
 							log.Printf("tiny-town/ui: 选中格收起")
 						} else {
