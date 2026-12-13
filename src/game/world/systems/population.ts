@@ -11,6 +11,7 @@ import { sameCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
 import {
   idleVillagers,
+  jobPickScore,
   nextVillagerId,
   traitMatches,
   traitOf,
@@ -64,7 +65,7 @@ export const growPopulation = System(
 )
 
 /**
- * 派工：先让暂停的场放人，再给有岗位的工地按空缺补人。
+ * 派工：先让暂停的场放人，再给有岗位的工地按空缺补人。挑人按距离 60% + 特质 40% 加权。
  *
  * 暂停的场在在途车回来之前先留着工人；车一没就清空 `workers`，村民回到闲人。
  * 到岗时间按路网算：营地 → 沿路 → 工地，每格 `VILLAGER_TILE_GAME_SECONDS`，
@@ -115,19 +116,26 @@ export const assignJobs = System(
       if (site.paused) continue
       const slots = jobSlotsOf(site.building)
       if (slots === 0 || site.workers.length >= slots) continue
-      const picked = idleVillagers(
-        nextVillagers.filter((villager) => !taken.has(villager.id)),
-        slots - site.workers.length,
-        // 对口这座的排前面：施工岗同序
-        (villager) => traitMatches(traitOf(villager.seed), site.building),
+      // 通勤距离先量好：挑人按「距离 60% + 特质 40%」加权，到岗时刻也用这一份
+      const pool = nextVillagers.filter((villager) => !taken.has(villager.id))
+      const edgesOf = new Map<number, number>()
+      for (const villager of pool) {
+        const route = routeBetween(villager.home, site.coord, roads, tiles, false)
+        edgesOf.set(villager.id, routeEdges(route, villager.home, site.coord))
+      }
+      const farthest = Math.max(1, ...edgesOf.values())
+      const picked = idleVillagers(pool, slots - site.workers.length, (villager) =>
+        jobPickScore(
+          edgesOf.get(villager.id)!,
+          farthest,
+          traitMatches(traitOf(villager.seed), site.building),
+        ),
       )
       if (picked.length === 0) continue
       for (const villager of picked) {
-        // 每个工人从自己的住址出发；再给「空位 → 住址」那一段算一格
-        const route = routeBetween(villager.home, site.coord, roads, tiles, false)
-        const edges = routeEdges(route, villager.home, site.coord)
+        // 再给「工位 → 住址」那一段算一格
         const arriveAt =
-          now + ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+          now + ((edgesOf.get(villager.id)! + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
         taken.add(villager.id)
         assigned.push({ id: villager.id, site: index, arriveAt })
       }

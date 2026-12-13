@@ -13,6 +13,8 @@ import {
   TRAIT_SPECS,
   VILLAGER_DAY_END_HOUR,
   VILLAGER_DAY_START_HOUR,
+  VILLAGER_PICK_DISTANCE_WEIGHT,
+  VILLAGER_PICK_TRAIT_WEIGHT,
   type TraitId,
 } from '@src/game/core/balance'
 import {
@@ -247,20 +249,32 @@ export function homeRingWalk(
 }
 
 /**
- * 还空着的人：`prefer` 为真的排前面（同组按 id 升序），
- * `count` 不是上限之外的补贴，取不到就少派几个。
+ * 还空着的人：按 `scoreOf` 的分升序取前 `count` 个（同分按 id 升序），
+ * `scoreOf` 不给就只按 id；`count` 不是上限之外的补贴，取不到就少派几个。
  */
 export function idleVillagers(
   villagers: readonly Villager[],
   count: number,
-  prefer?: (villager: Villager) => boolean,
+  scoreOf?: (villager: Villager) => number,
 ): readonly Villager[] {
   if (count <= 0) return []
-  const rank = (villager: Villager): number => (prefer?.(villager) === true ? 0 : 1)
   return villagers
     .filter((villager) => villager.workplace === null)
-    .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
+    .sort((a, b) => (scoreOf?.(a) ?? 0) - (scoreOf?.(b) ?? 0) || a.id - b.id)
     .slice(0, count)
+}
+
+/**
+ * 派工挑人的分数：距离 60% + 特质 40%，低者先上。
+ * 距离按候选群最远的一人归一到 0~1（分只在同一工地的候选之间排序，跨工地不可比）；
+ * 特质对口当 0、不对口当 1。
+ */
+export function jobPickScore(distance: number, maxDistance: number, matched: boolean): number {
+  const far = Math.max(1, maxDistance)
+  return (
+    VILLAGER_PICK_DISTANCE_WEIGHT * (distance / far) +
+    VILLAGER_PICK_TRAIT_WEIGHT * (matched ? 0 : 1)
+  )
 }
 
 /** 工地上的干活位置数：取所有建筑里最多的岗位数，工位圈不会重叠 */

@@ -519,6 +519,10 @@ export function workHoursOf(building: PlaceableBuilding): WorkHours {
  */
 export const VILLAGER_TILE_GAME_SECONDS = 15 * 60
 
+/** 派工挑人：通勤距离占 60%、特质对口占 40%（距离按候选群最远者归一，低分先上） */
+export const VILLAGER_PICK_DISTANCE_WEIGHT = 0.6
+export const VILLAGER_PICK_TRAIT_WEIGHT = 0.4
+
 /** 去工地上班赶路比闲逛快多少倍：到岗时间与走路的动作节奏都用它 */
 export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
