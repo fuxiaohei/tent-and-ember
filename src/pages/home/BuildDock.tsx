@@ -4,10 +4,15 @@
  *
  * 点一张小画就进放置模式；提示挂在卡片上方：点地图落位，Esc 退出。
  * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
- * AGE III 起采集页末尾追加两张只展示的卡（采土场 / 采矿场），点了给「开发中」。
+ * AGE III 起采集页末尾追加两张只展示的卡（采土场 / 采矿场）、居住页末尾追加一张（迁移者营地），点了给「开发中」。
  */
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
-import { AGE3_BUILD_CARDS, type Age3BuildCardId } from '@src/game/core/balance'
+import {
+  AGE3_BUILD_CARDS,
+  AGE3_HOME_BUILD_CARDS,
+  type Age3BuildCardId,
+  type Age3HomeBuildCardId,
+} from '@src/game/core/balance'
 import {
   BUILD_MENU,
   buildCostOf,
@@ -27,7 +32,7 @@ import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface BuildDockProps {
   readonly campBuilt: boolean
-  /** 当前纪元：AGE II 解锁生产页与市场，AGE III 采集页追加展示卡 */
+  /** 当前纪元：AGE II 解锁生产页与市场，AGE III 采集页与居住页追加展示卡 */
   readonly age: number
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
@@ -48,7 +53,7 @@ const TABS: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home'
 
 /** 一张卡的统一读值：真建筑给人数 / 工人 / 费用，AGE III 展示卡只给工人 / 费用 */
 interface BuildCardView {
-  readonly id: BuildMenuItem | Age3BuildCardId
+  readonly id: BuildMenuItem | Age3BuildCardId | Age3HomeBuildCardId
   readonly people: number
   readonly workers: number
   readonly cost: readonly ResourceCost[]
@@ -70,7 +75,7 @@ export function BuildDock(props: BuildDockProps) {
   const menuItemsOf = (tab: BuildMenuTab): readonly BuildMenuItem[] =>
     BUILD_MENU[tab].filter((id) => props.age >= 2 || !isAge2Building(id))
 
-  /** 采集页在 AGE III 追加两张只展示的卡，接在真建筑后面 */
+  /** 采集页 / 居住页在 AGE III 各追加只展示的卡，接在真建筑后面 */
   const cards = (): readonly BuildCardView[] => {
     const menu = menuItemsOf(tab()).map(
       (id): BuildCardView => ({
@@ -81,19 +86,36 @@ export function BuildDock(props: BuildDockProps) {
         dev: false,
       }),
     )
-    if (tab() !== 'gathering' || props.age < 3) return menu
-    return [
-      ...menu,
-      ...AGE3_BUILD_CARDS.map(
-        (spec): BuildCardView => ({
-          id: spec.id,
-          people: 0,
-          workers: spec.workers,
-          cost: spec.cost,
-          dev: true,
-        }),
-      ),
-    ]
+    if (props.age < 3) return menu
+    if (tab() === 'gathering') {
+      return [
+        ...menu,
+        ...AGE3_BUILD_CARDS.map(
+          (spec): BuildCardView => ({
+            id: spec.id,
+            people: 0,
+            workers: spec.workers,
+            cost: spec.cost,
+            dev: true,
+          }),
+        ),
+      ]
+    }
+    if (tab() === 'home') {
+      return [
+        ...menu,
+        ...AGE3_HOME_BUILD_CARDS.map(
+          (spec): BuildCardView => ({
+            id: spec.id,
+            people: spec.people ?? 0,
+            workers: spec.workers,
+            cost: spec.cost,
+            dev: true,
+          }),
+        ),
+      ]
+    }
+    return menu
   }
 
   // 提示挂着时：点别处、Esc 都收起（卡片自己的点击已经停了冒泡，不会立刻收）

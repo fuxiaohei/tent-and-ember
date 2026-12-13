@@ -138,6 +138,19 @@
           ]
         }
       ],
+      "AGE3_HOME_BUILD_CARDS": [
+        {
+          "id": "migrant-camp",
+          "people": 4,
+          "workers": 0,
+          "cost": [
+            {
+              "kind": "wood",
+              "amount": 120
+            }
+          ]
+        }
+      ],
       "CAMP_UPGRADE_COST": {
         "wood": 100,
         "stone": 20,

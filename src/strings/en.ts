@@ -6,7 +6,13 @@
  * - 带插值的文案是函数；其他语种在 zh-CN.ts 这样的字典里逐键对应，在 index.ts 按语种取；
  * - 与语种无关的读数（时钟 / 缩放 / 进位）在 format.ts，各份字典直接引用。
  */
-import type { Age3BuildCardId, MilestoneId, TechId, TraitId } from '@src/game/core/balance'
+import type {
+  Age3BuildCardId,
+  Age3HomeBuildCardId,
+  MilestoneId,
+  TechId,
+  TraitId,
+} from '@src/game/core/balance'
 import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
@@ -24,6 +30,8 @@ import type {
   CropId,
   CropStage,
   FieldId,
+  PartId,
+  PartFamily,
   VillagerId,
 } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
@@ -178,9 +186,11 @@ export const en = {
         residence: 'More tents to live in',
         'clay-pit': 'Clay and bricks',
         'iron-mine': 'Metal and ore',
+        'migrant-camp': "Travelers' rest stop",
       } satisfies Record<
         | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>
-        | Age3BuildCardId,
+        | Age3BuildCardId
+        | Age3HomeBuildCardId,
         string
       >,
       /** AGE III 的展示卡还没做：点了给这句 */
@@ -832,6 +842,7 @@ export const en = {
     groups: {
       resources: 'Resources',
       buildings: 'Buildings',
+      parts: 'Parts',
       fields: 'Fields',
       villagers: 'Villagers',
     } satisfies Record<AssetGroupId, string>,
@@ -873,6 +884,49 @@ export const en = {
       plantation: 'Plantation',
       residence: 'Residence',
     } satisfies Record<BuildingId, string>,
+    /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
+    parts: {
+      'tent-living': 'Refined tent',
+      'tent-home': 'Home tent',
+      'tent-mini': 'Mini tent',
+      'tent-work1': 'Work tent (wide band)',
+      'tent-work2': 'Work tent (square window)',
+      'tent-work3': 'Work tent (round window)',
+      'tent-work4': 'Work tent (high band)',
+      'tent-work5': 'Work tent (toothed band)',
+      'tent-site': 'Tent frame (site)',
+      flagpole: 'Flagpole',
+      'flagpole-site': 'Flagpole (furled)',
+      totem: 'Totem pole',
+      'totem-rough': 'Totem pole (rough)',
+      campfire: 'Campfire (lit)',
+      'campfire-unlit': 'Campfire (unlit)',
+      firewood: 'Firewood stack',
+      'tripod-pot': 'Tripod pot',
+      bundles: 'Travel bundles',
+      signpost: 'Signpost',
+      'signpost-rough': 'Signpost (boards off)',
+      fence: 'Wooden fence',
+      'fence-site': 'Wooden fence (site)',
+      sawmill: 'Sawhorse',
+      'sawmill-rough': 'Sawhorse (rough)',
+      'log-stack': 'Log stack',
+      'plank-stack': 'Plank stack',
+      stump: 'Stump',
+      barrel: 'Barrel',
+      'barrel-lying': 'Barrel (lying)',
+      fish: 'Fish',
+      smoke: 'Smoke column',
+    } satisfies Record<PartId, string>,
+    /** 构件的二级分类：键要覆盖所有 PartFamily，漏一个类型检查就报错 */
+    partFamilies: {
+      tents: 'Tents',
+      marks: 'Flags & totems',
+      fire: 'Fire',
+      camp: 'Camp gear',
+      wood: 'Woodwork',
+      goods: 'Goods & misc',
+    } satisfies Record<PartFamily, string>,
     /** 田地读值：键要覆盖所有 FieldId，漏一个类型检查就报错 */
     fields: {
       'berry-field': 'Berry field',
