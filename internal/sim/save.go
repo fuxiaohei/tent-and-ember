@@ -301,13 +301,24 @@ func normalizeSites(sites []BuildSite) []BuildSite {
 	return fixed
 }
 
-// normalizePlantations 补 PlantationFarm 内嵌的 Order / Fields 切片。
+// normalizePlantations 补 PlantationFarm 内嵌的 Order / Fields 切片；
+// crop 缺省补莓果（0.2.13-1 之前的旧档没有 crop，TS 读档时按莓果补——
+// P6.2 真档语料回归抓出的缺口，落 normalize 与 mood 补全同口径）。
 func normalizePlantations(plantations []PlantationFarm) []PlantationFarm {
 	out := emptyIfNil(plantations)
 	needs := false
 	for i := range out {
-		if out[i].Order == nil || out[i].Fields == nil {
+		if out[i].Order == nil || out[i].Fields == nil || out[i].Crop == "" {
 			needs = true
+			break
+		}
+		for j := range out[i].Fields {
+			if out[i].Fields[j].Crop == "" {
+				needs = true
+				break
+			}
+		}
+		if needs {
 			break
 		}
 	}
@@ -317,6 +328,14 @@ func normalizePlantations(plantations []PlantationFarm) []PlantationFarm {
 	fixed := make([]PlantationFarm, len(out))
 	copy(fixed, out)
 	for i := range fixed {
+		if fixed[i].Crop == "" {
+			fixed[i].Crop = "berry" // 旧档缺 crop 按莓果（TS 0.2.13-1 迁移）
+		}
+		for j := range fixed[i].Fields {
+			if fixed[i].Fields[j].Crop == "" {
+				fixed[i].Fields[j].Crop = "berry"
+			}
+		}
 		fixed[i].Order = emptyIfNil(fixed[i].Order)
 		fixed[i].Fields = emptyIfNil(fixed[i].Fields)
 	}
