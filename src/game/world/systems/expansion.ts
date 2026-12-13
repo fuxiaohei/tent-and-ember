@@ -4,14 +4,26 @@
  * 方向与补丁照 seed 预计算（`core/hex/parcels.ts`），不重算。
  */
 import { System, readResource, writeResource } from '@src/ecs'
+import { sameCoord } from '@src/game/core/hex/coords'
+import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import {
   expansionOrder,
   parcelCells,
   parcelGeometry,
   parcelShape,
 } from '@src/game/core/hex/parcels'
+import { roadTo, withLinks } from '@src/game/core/hex/roads'
 import type { ScopedTileMap } from '@src/game/core/hex/tiles'
-import { Expansion, Grid, Tech, Tiles } from '@src/game/world/schema'
+import {
+  CaravanPost,
+  Expansion,
+  Grid,
+  Plantations,
+  Roads,
+  Sites,
+  Tech,
+  Tiles,
+} from '@src/game/world/schema'
 
 /** 本版只开第二块（右上 / 左下按方向），第三、四块留给后续 */
 const UNLOCK_STEP = 1
@@ -24,6 +36,10 @@ export const unlockLand = System(
       tiles: writeResource(Tiles),
       tech: readResource(Tech),
       expansion: writeResource(Expansion),
+      sites: readResource(Sites),
+      post: writeResource(CaravanPost),
+      roads: writeResource(Roads),
+      plantations: readResource(Plantations),
     },
   },
   ({ resources }) => {
@@ -38,7 +54,29 @@ export const unlockLand = System(
     // 世界的格子表一定是「已解锁才认」的壳：换一批放行格
     const scoped = resources.tiles.get() as ScopedTileMap
     resources.tiles.set(scoped.rescope(owned))
-    resources.grid.set(parcelShape(seed, owned))
+    const grid = parcelShape(seed, owned)
+    resources.grid.set(grid)
     resources.expansion.set({ ...expansion, parcels })
+    // 驿站跟着地图边缘走：新图挑一格立旗，从那儿补一条直通市场的路（老路段照旧不动）
+    const market = resources.sites.get().find((site) => site.building === 'market')
+    const post = resources.post.get()
+    if (market !== undefined && post !== null) {
+      const spot = caravanPostOf(
+        grid.cells,
+        resources.tiles.get(),
+        resources.sites.get(),
+        market.coord,
+        resources.plantations.get().flatMap((farm) => farm.order),
+      )
+      if (spot !== null && !sameCoord(spot, post.coord)) {
+        resources.post.set({ coord: spot, placedAt: post.placedAt })
+        resources.roads.set(
+          withLinks(
+            resources.roads.get(),
+            roadTo(spot, { roads: [], sites: [market.coord] }, resources.tiles.get()),
+          ),
+        )
+      }
+    }
   },
 )

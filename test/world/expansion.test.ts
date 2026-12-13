@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
-import { decodeLocalKey, neighbors, type TileCoord } from '@src/game/core/hex/coords'
+import { decodeLocalKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { buildBlock } from '@src/game/core/construction'
+import { roadTilesOf } from '@src/game/core/hex/roads'
 import {
   GLOBAL_FRAME,
   parcelGeometry,
@@ -13,6 +14,7 @@ import {
 import type { GameSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import type { WorldView } from '@src/game/world/gameWorld'
+import { freeSpot, openCamp, placeCamp } from './harness'
 
 /** 用 seed 3：方向 cw（第二块右上），第二块上黏土 / 铁矿都有 */
 const SEED = 3
@@ -158,6 +160,45 @@ describe('拓土：买地与生效面', () => {
       lockedState: { walkable: 0, buildable: 0, propsShown: false },
       walkableAfter: true,
       propsAfter: true,
+    })
+  })
+
+  it('开新图后驿站跟着地图边缘走：旗挪到海岸边缘、补一条直通市场的路、落成时刻不动', () => {
+    const world = createGameWorld({
+      seed: SEED,
+      resources: { ...EMPTY_RESOURCES, wood: 600, stone: 600, food: 600, coin: 400 },
+    })
+    placeCamp(world, openCamp(world.view()))
+    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    world.tick()
+    const spot = world.save().caravanPost
+    const placedAt = spot != null && 'placedAt' in spot ? spot.placedAt : undefined
+    // 造一个「旗在内陆」的档：拓土后它就不再是边缘，必须重挑
+    const inner = world
+      .view()
+      .grid.cells.find((cell) =>
+        neighbors(cell.col, cell.row).every(
+          (near) => world.view().tiles.get(near)?.inside === true,
+        ),
+      )!
+    const loaded = createGameWorld({
+      save: { ...world.save(), caravanPost: { coord: inner, placedAt: placedAt ?? 0 } },
+    })
+    loaded.input.buyTech = 'land1'
+    loaded.tick()
+    const view = loaded.view()
+    const post = view.caravanPost!
+    const after = loaded.save().caravanPost
+    return expect({
+      moved: !sameCoord(post, inner),
+      onEdge: neighbors(post.col, post.row).some((near) => view.tiles.get(near)?.inside !== true),
+      roadFromPost: roadTilesOf(view.roads).some((cell) => sameCoord(cell, post)),
+      placedAtKept: after != null && 'placedAt' in after ? after.placedAt : undefined,
+    }).toEqual({
+      moved: true,
+      onEdge: true,
+      roadFromPost: true,
+      placedAtKept: placedAt,
     })
   })
 
