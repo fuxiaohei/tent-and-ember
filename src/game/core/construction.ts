@@ -221,8 +221,8 @@ export interface PlaceRequest {
  * 再看够不够格，最后看走不走得到）。`water` / `not-lake` = 陆上建筑落在水上 / 渔场不在湖上，
  * `market-only` = 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，
  * `no-trees` / `no-stones` / `no-iron-ore` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场 /
- * 采矿场离料太远、渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去，
- * `deposits` = 黏土 / 铁矿石矿点上不能盖。
+ * 采矿场离料太远、渔场四周没有岸、锯木场没贴着伐木场，`no-migrant-camp` = 这片土地的
+ * 迁移者营地还没建成，`unreachable` = 从营地走不过去，`deposits` = 黏土 / 铁矿石矿点上不能盖。
  * 迁移者营地另有三条：`new-land-only` / `one-per-parcel` = 只建在新开的土地上、每片土地一座，
  * `no-road` = 走不到最近的道路（它对路网验可达，不对营地）。
  */
@@ -237,6 +237,7 @@ export type BuildBlock =
   | 'no-trees'
   | 'no-stones'
   | 'no-iron-ore'
+  | 'no-migrant-camp'
   | 'not-lake'
   | 'no-shore'
   | 'no-lumber-camp'
@@ -269,6 +270,7 @@ export function buildBlock(
   tiles: TileMap,
   sites: readonly BuildSite[],
   roads: readonly RoadLink[] = [],
+  now = 0,
 ): BuildBlock | null {
   // 名额用完：整张地图都拦，不用再看这一格
   if (building === 'market' && sites.some((site) => site.building === 'market')) {
@@ -323,6 +325,18 @@ export function buildBlock(
   if (building === 'iron-mine' && !elementAround(coord, tiles, isIronOreElement)) {
     return 'no-iron-ore'
   }
+  // 采矿场要等这片土地的迁移者营建成（营地是新地的落脚点）
+  if (
+    building === 'iron-mine' &&
+    !sites.some(
+      (site) =>
+        site.building === 'migrant-camp' &&
+        (tiles.get(site.coord)?.parcel ?? 1) === (tile.parcel ?? 1) &&
+        stageAt(site, now) === 'finished',
+    )
+  ) {
+    return 'no-migrant-camp'
+  }
   if (building === 'fishery' && shoreTiles(coord, tiles).length === 0) return 'no-shore'
   if (
     building === 'sawmill' &&
@@ -373,6 +387,7 @@ export function placeBlock(
   fields: readonly TileCoord[] = [],
   post: TileCoord | null = null,
   roads: readonly RoadLink[] = [],
+  now = 0,
 ): PlaceBlock | null {
   // grand camp / great camp / timber camp 只能从升级来，不走落位入口
   if (building === 'grand-camp' || building === 'great-camp' || building === 'timber-camp') {
@@ -382,7 +397,7 @@ export function placeBlock(
   if (fields.some((field) => sameCoord(field, coord))) return 'field'
   // 商队出现点那格立着旗标：同「占用」待遇
   if (post !== null && sameCoord(coord, post)) return 'occupied'
-  const reason = buildBlock(building, coord, tiles, sites, roads)
+  const reason = buildBlock(building, coord, tiles, sites, roads, now)
   if (reason !== null) return reason
   if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields, post)) {
     return 'no-fields'

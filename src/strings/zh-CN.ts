@@ -144,6 +144,7 @@ export const zhCN = {
       'no-trees': '旁边要有树',
       'no-stones': '旁边要有石头',
       'no-iron-ore': '旁边要有铁矿石',
+      'no-migrant-camp': '先建好迁移者营地',
       'not-lake': '要建在湖上',
       'no-shore': '要挨着岸',
       'no-lumber-camp': '旁边要有伐木场',

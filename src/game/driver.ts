@@ -250,6 +250,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       view.fieldSlots,
       view.caravanPost,
       view.roads,
+      view.seconds,
     )
   }
 

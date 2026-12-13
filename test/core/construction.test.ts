@@ -337,14 +337,20 @@ describe('建造规则', () => {
 
     // 采矿场同款：六邻里得有一格铁矿石；矿点格自己不能盖，黏土也算
     const ore = { inside: true, terrain: 'rocky', element: 'iron-ore' } as const
-    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({}), [])).toBe('no-iron-ore')
-    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '2,1': ore }), [])).toBeNull()
-    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '3,1': ore }), [])).toBe(
+    const camp = site('migrant-camp', 0, { col: 1, row: 3 })
+    const built = totalGameSecondsOf('migrant-camp')
+    expect(buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({}), [camp], [], built)).toBe(
       'no-iron-ore',
     )
-    expect(buildBlock('iron-mine', { col: 2, row: 1 }, tilesOf({ '2,1': ore }), [])).toBe(
-      'deposits',
-    )
+    expect(
+      buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '2,1': ore }), [camp], [], built),
+    ).toBeNull()
+    expect(
+      buildBlock('iron-mine', { col: 1, row: 1 }, tilesOf({ '3,1': ore }), [camp], [], built),
+    ).toBe('no-iron-ore')
+    expect(
+      buildBlock('iron-mine', { col: 2, row: 1 }, tilesOf({ '2,1': ore }), [camp], [], built),
+    ).toBe('deposits')
     const clay = { inside: true, terrain: 'flat', element: 'clay' } as const
     expect(buildBlock('warehouse', { col: 1, row: 1 }, tilesOf({ '1,1': clay }), [])).toBe(
       'deposits',
@@ -358,6 +364,25 @@ describe('建造规则', () => {
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, near, [])).toBe('no-trees')
     const beside = tilesOf({ '1,1': FLAT, '2,1': FOREST })
     expect(buildBlock('lumber-camp', { col: 1, row: 1 }, beside, [])).toBeNull()
+  })
+
+  it('采矿场要等这片土地的迁移者营建成：没建 / 在建 / 别的土地都不行', () => {
+    const ore = { inside: true, terrain: 'rocky', element: 'iron-ore' } as const
+    const at = { col: 1, row: 1 }
+    const camp = site('migrant-camp', 0, { col: 1, row: 3 })
+    const built = totalGameSecondsOf('migrant-camp')
+    const tiles = tilesOf({ '2,1': ore })
+    expect(buildBlock('iron-mine', at, tiles, [], [], built)).toBe('no-migrant-camp')
+    // 营地在建（工期没满）不算
+    expect(buildBlock('iron-mine', at, tiles, [camp], [], built - 1)).toBe('no-migrant-camp')
+    // 同一片土地的营地建成了
+    expect(buildBlock('iron-mine', at, tiles, [camp], [], built)).toBeNull()
+    // 别的土地上的营地不算
+    const other = tilesOf({
+      '2,1': ore,
+      '1,3': { inside: true, terrain: 'flat', parcel: 2 },
+    })
+    expect(buildBlock('iron-mine', at, other, [camp], [], built)).toBe('no-migrant-camp')
   })
 
   it('渔场落在靠岸的湖面，岸边还得走得到', () => {

@@ -225,6 +225,7 @@ export const en = {
       'no-trees': 'Needs trees next door',
       'no-stones': 'Needs stones next door',
       'no-iron-ore': 'Needs iron ore next door',
+      'no-migrant-camp': 'Needs a finished migrant camp',
       'not-lake': 'Needs lake water',
       'no-shore': 'Needs a shoreline',
       'no-lumber-camp': 'Needs a lumber camp next door',

@@ -38,6 +38,7 @@ export function freeSpot(view: WorldView, building: PlaceableBuilding): TileCoor
       view.fields.map((field) => field.coord),
       view.caravanPost,
       view.roads,
+      view.seconds,
     )
     return reason === null || reason === 'resources'
   })
