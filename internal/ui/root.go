@@ -265,6 +265,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			var lastStats *game.SceneStats
 			hudDiff := &hudDiffMeter{} // 慢表差异探针（每秒汇总一条）
 			commit := func() {
+				hudDiff.maybeFlush() // 短爆发（<1s）在停止后补打汇总
 				if curClock != lastClock {
 					lastClock = curClock
 					log.Printf("tiny-town/ui: 时钟 %02d:%02d", curClock.Hours, curClock.Minutes)
@@ -1271,6 +1272,15 @@ func (m *hudDiffMeter) add(paths []string) {
 		m.counts[p]++
 	}
 	m.rebuilds++
+	m.maybeFlush()
+}
+
+// maybeFlush 距上次打印满 1 秒且有累计就打印。放在每帧的 commit 里调，
+// 爆发不足 1 秒时也能补打（只在 add 里判时间会丢掉短爆发——实测踩过）。
+func (m *hudDiffMeter) maybeFlush() {
+	if len(m.counts) == 0 {
+		return
+	}
 	now := time.Now()
 	if now.Sub(m.last) < time.Second {
 		return
