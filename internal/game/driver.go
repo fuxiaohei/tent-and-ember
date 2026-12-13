@@ -190,6 +190,9 @@ type GameDriver struct {
 	guestsPhase   string
 	guestsVanish  string // "" / "answer"（收下）/ "leave"（请回）
 	vanishWalkOut bool
+	// clockOverride 是照片模式的时钟覆盖（当天秒数）：只换场景色调、世界时钟
+	// 不动；nil = 不覆盖（TS clockOverride）。
+	clockOverride *float64
 	// reportedFailure 是 tick 失败已记过日（TS console.error 只报一次）。
 	reportedFailure bool
 	// resumeSpeed 是暂停前记一份倍率，继续时回到这里。
@@ -342,7 +345,7 @@ func (d *GameDriver) Step(realSeconds float64) {
 	// 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
 	// 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
 	if d.scene != nil {
-		d.scene.SetTime(next.Seconds)
+		d.scene.SetTime(d.sceneTime(next.Seconds))
 		d.scene.SetProps(next.Props)
 		d.scene.SetTiles(next.Tiles)
 		d.scene.SetSites(d.siteList(next))
@@ -425,7 +428,7 @@ func (d *GameDriver) Mount() error {
 	created.SetMode(d.cameraMode)
 	created.SetWeather(d.weather)
 	created.SetSeason(d.season)
-	created.SetTime(initial.Seconds)
+	created.SetTime(d.sceneTime(initial.Seconds))
 	created.SetProps(initial.Props)
 	created.SetSites(d.siteList(initial))
 	created.SetCaravan(initial.Caravan)
@@ -710,6 +713,37 @@ func (d *GameDriver) applyVillager(id *int, keepTile bool) {
 		}
 	}
 	d.emit(VillagerSelectedEvent{Villager: villager, Changed: true})
+}
+
+// SetClockOverride 是照片模式的时钟覆盖（当天秒数；nil = 不覆盖，TS
+// setClockOverride）：只换场景色调，世界时钟不动。入参按 TS 钳到
+// [0, DayGameSeconds-1] 并取整。
+func (d *GameDriver) SetClockOverride(seconds *float64) {
+	if seconds == nil {
+		d.clockOverride = nil
+		return
+	}
+	v := math.Min(sim.DayGameSeconds-1, math.Max(0, math.Floor(*seconds)))
+	d.clockOverride = &v
+}
+
+// sceneTime 是场景该上色的时刻：照片模式的时钟覆盖优先（TS
+// `scene.setTime(clockOverride ?? next.seconds)`）。
+func (d *GameDriver) sceneTime(seconds float64) float64 {
+	if d.clockOverride != nil {
+		return *d.clockOverride
+	}
+	return seconds
+}
+
+// CapturePhoto 截一帧画布出 PNG 字节（TS capturePhoto = scene.capture）。
+// 走匿名接口断言（NotePointer 先例）：Scene 接口不扩，渲染侧可选实现。
+func (d *GameDriver) CapturePhoto(done func([]byte, error)) {
+	if c, ok := d.scene.(interface{ Capture(func([]byte, error)) }); ok {
+		c.Capture(done)
+		return
+	}
+	done(nil, errors.New("scene 不支持截图"))
 }
 
 // SettleGuests 答复门外的客人："accept" 都收下 / "reject" 都请回（TS settleGuests）。

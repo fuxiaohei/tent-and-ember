@@ -51,3 +51,20 @@ func DayPhaseAt(totalGameSeconds float64) DayMoment {
 	}
 	return DayMoment{Phase: "night", Progress: 0}
 }
+
+// 取景用的代表时刻（当天秒数，TS PHASE_CLOCK_SECONDS）：
+// 清晨 05:30 / 白天 12:00 / 黄昏 17:30 / 夜晚 22:00。
+var phaseClockSeconds = map[DayPhase]float64{
+	"dawn":  5.5 * 3600,
+	"day":   12 * 3600,
+	"dusk":  17.5 * 3600,
+	"night": 22 * 3600,
+}
+
+// ClockSecondsOfPhase 是时段 → 取景代表时刻（TS clockSecondsOfPhase）；未知时段按白天。
+func ClockSecondsOfPhase(phase DayPhase) float64 {
+	if v, ok := phaseClockSeconds[phase]; ok {
+		return v
+	}
+	return phaseClockSeconds["day"]
+}

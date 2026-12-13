@@ -172,6 +172,25 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 重开弹窗（5.5-3）：开着游戏暂停；speedBeforeModal 记弹窗前倍率
 			restartOpen := core.NewSignal[bool](cx, false)
 			speedBeforeModal := sim.DefaultSpeed
+			// 照片模式（5.9-1，TS homePhotoMode）：藏 HUD、暂停世界、只留底部浮条。
+			// 进入记下倍率 / 季节 / 天气档，退出原样还原；取景时段只换场景色调。
+			photoSig := core.NewSignal[bool](cx, false)
+			photoPhase := core.NewSignal[string](cx, "day")
+			photoSeason := core.NewSignal[string](cx, "") // 浮条显示档（选中即走调试栏同款命令）
+			photoWeather := core.NewSignal[string](cx, "")
+			photoCapturing := core.NewSignal[bool](cx, false)
+			photoHint := core.NewSignal[string](cx, "")
+			photoSeasonOpen := core.NewSignal[bool](cx, false) // 三枚下拉开合（长命，重建不丢）
+			photoWeatherOpen := core.NewSignal[bool](cx, false)
+			photoPhaseOpen := core.NewSignal[bool](cx, false)
+			photoMutex := func() { // 下拉互斥（OnToggle 全关，Dropdown 自己再取反）
+				photoSeasonOpen.Set(false)
+				photoWeatherOpen.Set(false)
+				photoPhaseOpen.Set(false)
+			}
+			speedBeforePhoto := sim.DefaultSpeed
+			seasonBeforePhoto := sim.SeasonKind("spring")
+			weatherPickBeforePhoto := home.WeatherAuto
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
 			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
@@ -560,6 +579,99 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				log.Printf("tiny-town/ui: 空格暂停/恢复")
 				togglePause()
 			})
+			// 季节 / 天气切换：调试栏与照片浮条共用（TS deps.pickSeason/pickWeather）。
+			pickSeason := func(season sim.SeasonKind) {
+				log.Printf("tiny-town/ui: 季节切 %s", season)
+				drv.SetSeason(season)
+				cur.Season = season
+				cur.Calendar.Season = season
+				commit()
+			}
+			pickWeather := func(pick string) {
+				log.Printf("tiny-town/ui: 天气切 %s", pick)
+				cur.WeatherPick = pick
+				if pick == home.WeatherAuto {
+					commit() // 下一帧跟上过程序列
+					return
+				}
+				drv.SetWeather(pick)
+				cur.Weather = pick
+				cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
+				commit()
+			}
+			// 照片模式四动作（TS homePhotoMode）：进 / 退 / 取景时段 / 拍照。
+			enterPhoto := func() {
+				if photoSig.GetUntracked() {
+					return
+				}
+				speedBeforePhoto = drv.Speed()
+				seasonBeforePhoto = cur.Season
+				weatherPickBeforePhoto = cur.WeatherPick
+				drv.SetSpeed(0)
+				cur.Speed = drv.Speed()
+				drv.Select(nil)
+				drv.FocusVillager(nil)
+				cancelPlacing()
+				hudHandle.SetDock("")
+				phase := sim.DayPhaseAt(drv.View().Seconds).Phase
+				photoPhase.Set(phase)
+				photoSeason.Set(string(cur.Season))
+				photoWeather.Set(cur.Weather)
+				photoSig.Set(true)
+				log.Printf("tiny-town/ui: 进照片模式（世界暂停，起手时段 %s）", phase)
+			}
+			exitPhoto := func() {
+				if !photoSig.GetUntracked() {
+					return
+				}
+				photoSig.Set(false)
+				var noOverride *float64
+				drv.SetClockOverride(noOverride) // 清时钟覆盖（TS setClockOverride(null)）
+				pickSeason(seasonBeforePhoto)    // 季节 / 天气档原样还原（自动档当场重算）
+				pickWeather(weatherPickBeforePhoto)
+				drv.SetSpeed(speedBeforePhoto)
+				cur.Speed = drv.Speed()
+				photoMutex()
+				commit()
+				log.Printf("tiny-town/ui: 退照片模式（还原倍率 %d）", speedBeforePhoto)
+			}
+			pickPhotoPhase := func(phase string) {
+				photoPhase.Set(phase)
+				v := sim.ClockSecondsOfPhase(phase) // 取景代表时刻：只换场景色调，世界时钟不动
+				drv.SetClockOverride(&v)
+				log.Printf("tiny-town/ui: 取景时段 %s → 覆盖 %.0f 秒", phase, v)
+			}
+			takePhoto := func() {
+				if photoCapturing.GetUntracked() {
+					return
+				}
+				photoCapturing.Set(true)
+				log.Printf("tiny-town/ui: 拍照…")
+				drv.CapturePhoto(func(png []byte, err error) {
+					cx.Post(func() { // 回调在引擎 goroutine（cx.Capture 语义），回 UI 线程
+						photoCapturing.Set(false)
+						if err != nil || len(png) == 0 {
+							log.Printf("tiny-town/ui: 截图失败：%v", err)
+							photoHint.Set(i18n.T().Photo.Failed)
+							cx.Run(func() {
+								cx.AfterFunc(2*time.Second, func() { photoHint.Set("") })
+							})
+							return
+						}
+						cal := cur.Calendar
+						name := home.PhotoFileName(cur.Name, cal.Year, string(cal.Season), cal.Day)
+						log.Printf("tiny-town/ui: 照片 %d 字节 → %s", len(png), name)
+						// TS a[download] 直接下载；桌面走系统存盘框（有意偏差，用户取消不算失败）
+						cx.SaveFile(core.SaveOptions{Name: name, MIME: "image/png", Data: png},
+							func(saved bool, path string, err error) {
+								log.Printf("tiny-town/ui: 照片保存 saved=%v path=%s err=%v", saved, path, err)
+							})
+					})
+				})
+			}
+			// Esc 梯子的 photo 层与空格闸口共用（5.6 预留钩子，5.9-1 接上）。
+			photoActive = func() bool { return photoSig.GetUntracked() }
+			photoExit = exitPhoto
 			hudActions := home.HudActions{
 				Save: func() {
 					ok := game.WriteSave(game.SlotManual, drv.SaveGame())
@@ -599,10 +711,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					drv.SetSpeed(0)
 					restartOpen.Set(true)
 				},
-				Photo: func() {
-					log.Printf("tiny-town/ui: 照片模式归 5.9")
-					hudHandle.Toast("开发中：照片模式（P5.9）")
-				},
+				Photo: enterPhoto, // 工具栏拍照钮：进照片模式（TS HomeToolbar photo 钮）
 				ToggleMusic: func() {
 					cur.MusicOn = !cur.MusicOn
 					commit()
@@ -635,25 +744,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					cur.Speed = speed
 					commit()
 				},
-				PickSeason: func(season sim.SeasonKind) {
-					log.Printf("tiny-town/ui: 季节切 %s", season)
-					drv.SetSeason(season)
-					cur.Season = season
-					cur.Calendar.Season = season
-					commit()
-				},
-				PickWeather: func(pick string) {
-					log.Printf("tiny-town/ui: 天气切 %s", pick)
-					cur.WeatherPick = pick
-					if pick == home.WeatherAuto {
-						commit() // 下一帧跟上过程序列
-						return
-					}
-					drv.SetWeather(pick)
-					cur.Weather = pick
-					cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
-					commit()
-				},
+				PickSeason:  pickSeason,
+				PickWeather: pickWeather,
 				// —— 建造区（TS HomeView 的 toggleBuild/startPlacing/cancelPlacing）——
 				ToggleBuild: func(pageX, pageY float64) {
 					if dockState.CampBuilt {
@@ -771,16 +863,49 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			}
 
 			// 游戏子树占满整窗（TS HomeView 的 canvas 铺底）+ HUD 浮层。
+			// 照片模式显隐闸（TS <Show when={!photo()}>）：photo 时收起游戏 UI，只留浮条。
+			photoGate := func(node core.Node) core.Node {
+				return core.Dynamic(func(*core.Scope) core.Node {
+					if photoSig.Get() {
+						return core.View{}
+					}
+					return node
+				})
+			}
+			photoBar := core.Dynamic(func(*core.Scope) core.Node {
+				if !photoSig.Get() {
+					return core.View{}
+				}
+				return home.PhotoBar(home.PhotoBarData{
+					Phase:     photoPhase.Get(),
+					Season:    photoSeason.Get(),
+					Weather:   photoWeather.Get(),
+					Capturing: photoCapturing.Get(),
+					Hint:      photoHint.Get(),
+				}, home.PhotoBarActions{
+					PickPhase: pickPhotoPhase,
+					PickSeason: func(season string) {
+						photoSeason.Set(season)
+						pickSeason(sim.SeasonKind(season))
+					},
+					PickWeather: func(weather string) {
+						photoWeather.Set(weather)
+						pickWeather(weather)
+					},
+					Capture: takePhoto,
+					Exit:    exitPhoto,
+				}, photoSeasonOpen, photoWeatherOpen, photoPhaseOpen, photoMutex)
+			})
 			return core.View{
 				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
 				Children: []core.Node{
 					sceneNode,
-					core.Dynamic(func(*core.Scope) core.Node {
+					photoGate(core.Dynamic(func(*core.Scope) core.Node {
 						_ = i18n.T() // 订阅语言：切语种整树重建（fn 的读才被跟踪）
 						return hudHandle.View(cx, *hudSig.Get(), vols, hudActions)
-					}),
+					})),
 					// 底部坞独立挂：不随慢状态重建（坞自己读信号，见 home.Hud.Dock）
-					hudHandle.Dock(hudActions),
+					photoGate(hudHandle.Dock(hudActions)),
 					// 场景没起来的兜底文案（TS .home_message：全屏居中）
 					core.Dynamic(func(*core.Scope) core.Node {
 						msg := failure.Get()
@@ -797,7 +922,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						}
 					}),
 					// 地块卡独立挂：只跟自己的信号重建（选中格读数）
-					home.TileCard(cx, tileCardSig, cropOpenSig, storageOpenSig, tileActions),
+					photoGate(home.TileCard(cx, tileCardSig, cropOpenSig, storageOpenSig, tileActions)),
+					// 照片模式浮条（photo 时显示；三下拉 + 拍照 / 退出）
+					photoBar,
 					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
 					home.LoadModal(loadOpen, loadState, loadConfirm, home.LoadModalActions{
 						Load: func(slot string) {

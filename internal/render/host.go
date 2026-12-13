@@ -16,6 +16,7 @@ package render
 // ADR-004 的线性中间目标一起归 P4.2 / P4.6（首层几何落地时接）。
 
 import (
+	"errors"
 	"log"
 	"strconv"
 	"time"
@@ -38,6 +39,8 @@ type Host struct {
 	scene *Scene
 	// rect 是宿主的布局框（CreateScene 早于布局时由它兜底）。
 	rect core.Bounds
+	// captureRef 挂在画布节点上：Capture 截纯画布（TS scene.capture 同款，不含 UI）。
+	captureRef *core.Ref
 
 	cx        *core.Scope
 	dev       *gpu.Device
@@ -63,7 +66,17 @@ type Host struct {
 }
 
 // NewHost 建宿主。
-func NewHost() *Host { return &Host{} }
+func NewHost() *Host { return &Host{captureRef: &core.Ref{}} }
+
+// Capture 截一帧画布出 PNG 字节（TS scene.capture）：回调在引擎 goroutine。
+// 画布节点没挂上时回调错误（宿主没 Node 过）。
+func (h *Host) Capture(done func([]byte, error)) {
+	if h.cx == nil {
+		go done(nil, errors.New("render: 宿主还没挂画布节点"))
+		return
+	}
+	h.cx.Capture(h.captureRef, done)
+}
 
 // CreateScene 建场景（game.CreateSceneFunc）：驱动层 Mount 时调用，建好即绑定。
 func (h *Host) CreateScene(options game.SceneOptions) (game.Scene, error) {
@@ -246,6 +259,7 @@ func (h *Host) Node(cx *core.Scope) core.Node {
 		Children: []core.Node{
 			gpu.View(cx, gpu.ViewProps{
 				TestID:          "scene-gpu",
+				Ref:             h.captureRef,
 				DepthFormat:     gpu.FormatDepth24Plus,
 				RetainResources: true,
 				Style:           core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)},
