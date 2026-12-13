@@ -75,21 +75,15 @@ func (h *Hud) headMarkersNode() core.Node {
 		if set == nil || len(set.list) == 0 {
 			return core.View{}
 		}
+		// 不铺全屏：Dynamic 重建出的子树里 PointerEvents 的继承不会重算
+		// （core.updatePointerEvents 只跟 t.pointersMoved），全屏层会以 Auto 的
+		// native 视图盖住地图、把鼠标事件全吞掉。每枚标记自带 26×26 小盒即可
+		// （同 siteprogress 与账本第 27 条）。
 		children := make([]core.Node, 0, len(set.list))
 		for _, m := range set.list {
 			children = append(children, headMarkerNode(m))
 		}
-		return core.View{
-			Style: core.Style{
-				Position:      core.Absolute,
-				Left:          core.Pt(0),
-				Top:           core.Pt(0),
-				Right:         core.Pt(0),
-				Bottom:        core.Pt(0),
-				PointerEvents: core.PointerEventsNone,
-			},
-			Children: children,
-		}
+		return core.View{Children: children}
 	})
 }
 

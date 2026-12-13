@@ -375,7 +375,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					next.Exp = view.Experience
 					next.Goal = view.Goal // 目标条 / 镇志 / 愿望（5.8-1）
 					next.Chronicle = view.Chronicle
-					next.Petition = view.Petition
+					// 请愿读数：Left 是「距到期还剩多少游戏秒」，每帧都变——
+					// 直接进慢表会让 reflect.DeepEqual 每帧为假、整棵 HUD 重建
+					// （fps 29 / CPU 130% 实测）。显示口径只到天（goalbar 除以
+					// DayGameSeconds 取整），这里量化到天，跨天才换值。
+					if p := view.Petition; p != nil {
+						q := *p
+						q.Left = math.Ceil(q.Left/sim.DayGameSeconds) * sim.DayGameSeconds
+						next.Petition = &q
+					} else {
+						next.Petition = nil
+					}
 					// 营地建成 ⇄ 建造卡（TS syncSites 的 hasCamp；任一阶段都算）
 					hasCamp := false
 					for _, site := range view.Sites {
@@ -1017,7 +1027,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							TestID: "hud-scene-failure",
 							Style: core.Style{Position: core.Absolute, Left: core.Pt(0), Right: core.Pt(0),
 								Top: core.Pt(0), Bottom: core.Pt(0),
-								AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
+								AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter,
+								PointerEvents: core.PointerEventsNone},
 							Children: []core.Node{core.Text{Content: msg,
 								Style: tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0x8a8a8a))}},
 						}

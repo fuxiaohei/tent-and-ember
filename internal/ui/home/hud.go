@@ -552,24 +552,28 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 // toastNode 是顶部提示（.home_toast：顶部居中胶囊，2 秒自收）。
 func (h *Hud) toastNode() core.Node {
-	return core.Dynamic(func(*core.Scope) core.Node {
-		msg := h.toast.Get()
-		if msg == "" {
-			return core.View{}
-		}
-		return core.View{
-			TestID: "hud-toast",
-			Role:   core.RoleStatus, // TS .home_toast role="status"
-			Style: core.Style{
-				Position:       core.Absolute,
-				Top:            core.Pt(hudInset),
-				Left:           core.Pt(0),
-				Right:          core.Pt(0),
-				Direction:      core.Row,
-				JustifyContent: core.JustifyCenter,
-				PointerEvents:  core.PointerEventsNone,
-			},
-			Children: []core.Node{core.View{
+	// 静态壳 + Dynamic 内容：满宽层的 PointerEvents 必须在**非 Dynamic** 节点上
+	// （差异账本第 27 条：Dynamic 重建出的子树里指针继承不会重算，props 停在
+	// Auto，native 视图会把整条顶部吞掉）。壳建一次、props 正确 apply；内容
+	// 才是每帧重建的部分。
+	return core.View{
+		TestID: "hud-toast",
+		Role:   core.RoleStatus, // TS .home_toast role="status"
+		Style: core.Style{
+			Position:       core.Absolute,
+			Top:            core.Pt(hudInset),
+			Left:           core.Pt(0),
+			Right:          core.Pt(0),
+			Direction:      core.Row,
+			JustifyContent: core.JustifyCenter,
+			PointerEvents:  core.PointerEventsNone,
+		},
+		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			msg := h.toast.Get()
+			if msg == "" {
+				return core.View{}
+			}
+			return core.View{
 				Style: core.Style{
 					Padding:      core.Symmetric(8, 16),
 					BorderWidth:  1,
@@ -582,9 +586,9 @@ func (h *Hud) toastNode() core.Node {
 					Content: msg,
 					Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
 				}},
-			}},
-		}
-	})
+			}
+		})},
+	}
 }
 
 // HudColumn 是角上的一列（.home_topleft / .home_topright：不接鼠标，孩子自己接）。
