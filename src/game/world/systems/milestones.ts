@@ -52,6 +52,7 @@ export const settleMilestones = System(
       trades: chronicle.trades,
       festivals: chronicle.festivals,
       incidentAt: chronicle.incidentAt,
+      age: resources.experience.get().state.age,
     })
     const done = new Set(chronicle.milestones.map((entry) => entry.id))
     let next = chronicle

@@ -60,6 +60,7 @@ function facts(overrides: {
   trades?: number
   festivals?: number
   incidentAt?: number | null
+  age?: number
 } = {}): MilestoneFacts {
   return milestoneFactsOf({
     seconds: overrides.seconds ?? START,
@@ -71,6 +72,7 @@ function facts(overrides: {
     trades: overrides.trades ?? 0,
     festivals: overrides.festivals ?? 0,
     incidentAt: overrides.incidentAt ?? null,
+    age: overrides.age ?? 2,
   })
 }
 

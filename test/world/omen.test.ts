@@ -87,7 +87,7 @@ describe('年景（世界）', () => {
       burn(warmSeed, 2),
     ]
     for (const run of runs) expect(run.burned).toBeCloseTo(run.estimate, 4)
-    const upkeep = upkeepCostOf(1).wood
+    const upkeep = upkeepCostOf(1, 1).wood
     expect(runs[0]!.estimate - upkeep).toBeCloseTo((runs[1]!.estimate - upkeep) * 1.3, 4)
     expect(runs[2]!.estimate - upkeep).toBeCloseTo((runs[3]!.estimate - upkeep) * 0.7, 4)
   })

@@ -1,7 +1,8 @@
 /**
- * 营地 / 大营 / AGE II 的存档夹具：经验、升级与后续系统的测试共用。
+ * 营地 / 大营 / AGE II 的夹具：经验、升级与后续系统的测试共用。
  */
 import {
+  EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_MAX,
   GAME_SECONDS_PER_REAL_SECOND,
   GREAT_CAMP_UPGRADE_COST,
@@ -90,6 +91,22 @@ export function greatCampSave(): { save: GameSave; spot: TileCoord; annex: TileC
     spot: site.coord,
     annex: site.annexes![0]!,
   }
+}
+
+/** AGE II 小镇：大营已建成（1 座），经验留 20 看得见扣分，仓储的木石按参数给 */
+export function age2Town(wood = 500, stone = 200) {
+  const save = age2Save(EXPERIENCE_CAMP_GAIN)
+  const world = createGameWorld({
+    save: {
+      ...save,
+      storage: { ...save.storage, camp: { ...EMPTY_RESOURCES, wood, stone, food: 500 } },
+    },
+  })
+  world.input.realSeconds =
+    (save.sites[0]!.startedAt! + totalGameSecondsOf('grand-camp') - world.view().seconds) /
+    GAME_SECONDS_PER_REAL_SECOND
+  world.tick()
+  return world
 }
 
 /** 进了 AGE II 的存档：营地升级走完（经验归零、age 2），资源给够建市场与买三张科技；`value` 是读回时的经验 */

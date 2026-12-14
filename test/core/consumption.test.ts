@@ -112,14 +112,26 @@ describe('人口消耗', () => {
     expect(before).toEqual({ ...EMPTY_RESOURCES, food: 3, fish: 2, wood: 1 })
   })
 
-  it('维护费：木头每座 1 点，石头每两座向上取整 1 点', () => {
-    expect([0, 1, 2, 3, 5].map(upkeepCostOf)).toEqual([
-      { wood: 0, stone: 0 },
-      { wood: 1, stone: 1 },
-      { wood: 2, stone: 1 },
-      { wood: 3, stone: 2 },
-      { wood: 5, stone: 3 },
-    ])
+  it('维护费：木头每座 1 点不变；石头每两座向上取整 1 点、AGE2 起才收，AGE1 只吃木头', () => {
+    expect({
+      age1: [0, 1, 2, 3, 5].map((count) => upkeepCostOf(count, 1)),
+      age2: [0, 1, 2, 3, 5].map((count) => upkeepCostOf(count, 2)),
+    }).toEqual({
+      age1: [
+        { wood: 0, stone: 0 },
+        { wood: 1, stone: 0 },
+        { wood: 2, stone: 0 },
+        { wood: 3, stone: 0 },
+        { wood: 5, stone: 0 },
+      ],
+      age2: [
+        { wood: 0, stone: 0 },
+        { wood: 1, stone: 1 },
+        { wood: 2, stone: 1 },
+        { wood: 3, stone: 2 },
+        { wood: 5, stone: 3 },
+      ],
+    })
   })
 })
 
@@ -216,19 +228,23 @@ describe('口粮选择', () => {
 })
 
 describe('每天与过冬的消耗预估', () => {
-  it('平时与冬天每天：口粮 2 / 3 份每人、木 1 点每座，冬天加每人 3 点柴火', () => {
-    expect(dailyConsumptionOf(4, 3, false)).toEqual({ meals: 8, wood: 3, stone: 2 })
-    expect(dailyConsumptionOf(0, 0, false)).toEqual({ meals: 0, wood: 0, stone: 0 })
-    expect(dailyConsumptionOf(2, 1, false)).toEqual({ meals: 4, wood: 1, stone: 1 })
+  it('平时与冬天每天：口粮 2 / 3 份每人、木 1 点每座，冬天加每人 3 点柴火；石头 AGE2 起才收', () => {
+    expect(dailyConsumptionOf(4, 3, false, 2)).toEqual({ meals: 8, wood: 3, stone: 2 })
+    expect(dailyConsumptionOf(0, 0, false, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
+    expect(dailyConsumptionOf(2, 1, false, 2)).toEqual({ meals: 4, wood: 1, stone: 1 })
+    // AGE1 只吃木头：石头不收
+    expect(dailyConsumptionOf(4, 3, false, 1)).toEqual({ meals: 8, wood: 3, stone: 0 })
 
-    expect(dailyConsumptionOf(4, 3, true)).toEqual({ meals: 12, wood: 15, stone: 2 })
-    expect(dailyConsumptionOf(0, 2, true)).toEqual({ meals: 0, wood: 2, stone: 1 })
+    expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 12, wood: 15, stone: 2 })
+    expect(dailyConsumptionOf(0, 2, true, 2)).toEqual({ meals: 0, wood: 2, stone: 1 })
   })
 
   it('过冬总量 = 冬季每天 × 天数；0 天全 0', () => {
-    expect(winterConsumptionOf(4, 1, 5)).toEqual({ meals: 60, wood: 65, stone: 5 })
-    expect(winterConsumptionOf(4, 1, 0)).toEqual({ meals: 0, wood: 0, stone: 0 })
-    expect(winterConsumptionOf(2, 2, 3)).toEqual({ meals: 18, wood: 24, stone: 3 })
+    expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 60, wood: 65, stone: 5 })
+    expect(winterConsumptionOf(4, 1, 0, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
+    expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 18, wood: 24, stone: 3 })
+    // AGE1 不收石头：过冬的石全是 0
+    expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 60, wood: 65, stone: 0 })
   })
 })
 
@@ -259,25 +275,26 @@ describe('年景柴火倍率', () => {
     )
     expect(summer.tally.wood).toBe(0)
 
-    const daily = dailyConsumptionOf(4, 3, true)
-    const warm = dailyConsumptionOf(4, 3, true, 0.7)
+    const daily = dailyConsumptionOf(4, 3, true, 2)
+    const warm = dailyConsumptionOf(4, 3, true, 2, 0.7)
     expect(warm.meals).toBe(daily.meals)
     expect(warm.stone).toBe(daily.stone)
     // 没有维护时柴火整个 ×0.7
-    expect(dailyConsumptionOf(4, 0, true, 0.7).wood).toBeCloseTo(
-      dailyConsumptionOf(4, 0, true).wood * 0.7,
+    expect(dailyConsumptionOf(4, 0, true, 2, 0.7).wood).toBeCloseTo(
+      dailyConsumptionOf(4, 0, true, 2).wood * 0.7,
       6,
     )
     // 维护不吃乘数：带不带建筑，柴火的差额一样
     const fuelDelta = (buildings: number): number =>
-      dailyConsumptionOf(4, buildings, true, 0.7).wood - dailyConsumptionOf(4, buildings, true).wood
+      dailyConsumptionOf(4, buildings, true, 2, 0.7).wood -
+      dailyConsumptionOf(4, buildings, true, 2).wood
     expect(fuelDelta(3)).toBeCloseTo(fuelDelta(0), 6)
     // 过冬总量同档
-    const winter = winterConsumptionOf(4, 3, 5, 0.7)
+    const winter = winterConsumptionOf(4, 3, 5, 2, 0.7)
     expect(winter.meals).toBe(daily.meals * 5)
     expect(winter.wood).toBeCloseTo(warm.wood * 5, 6)
     expect(winter.stone).toBe(daily.stone * 5)
     // 不吃柴的季节：乘数无处可乘
-    expect(dailyConsumptionOf(4, 3, false, 0.7)).toEqual(dailyConsumptionOf(4, 3, false))
+    expect(dailyConsumptionOf(4, 3, false, 2, 0.7)).toEqual(dailyConsumptionOf(4, 3, false, 2))
   })
 })

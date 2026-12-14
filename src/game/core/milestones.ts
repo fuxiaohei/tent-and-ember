@@ -60,6 +60,7 @@ export function milestoneFactsOf(input: {
   readonly trades: number
   readonly festivals: number
   readonly incidentAt: number | null
+  readonly age: number
 }): MilestoneFacts {
   return {
     seconds: input.seconds,
@@ -70,7 +71,7 @@ export function milestoneFactsOf(input: {
     people: input.people,
     meals: mealStockOf(input.storage, input.mealChoices),
     // 口粮份数与建筑数无关（只影响木石），建筑数传 0
-    winterNeed: winterConsumptionOf(input.people, 0, DAYS_PER_SEASON).meals,
+    winterNeed: winterConsumptionOf(input.people, 0, DAYS_PER_SEASON, input.age).meals,
     winterClean: winterCleanOf(input.incidentAt, input.seconds),
     deliveries: input.deliveries,
     trades: input.trades,

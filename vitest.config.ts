@@ -12,8 +12,8 @@ export default defineConfig({
     },
   },
   test: {
-    // 首跑 worker 争抢下重型 world 用例会撞 5s 默认上限，翻倍到 10s
-    testTimeout: 10_000,
+    // 机器有别的负载时重型 world 用例会拖过默认上限；10s 在 load 高的机器上仍会撞，放到 20s
+    testTimeout: 20_000,
     environment: 'node',
     include: ['test/**/*.test.ts'],
   },

@@ -343,6 +343,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         trades: chronicleState.trades,
         festivals: chronicleState.festivals,
         incidentAt: chronicleState.incidentAt,
+        age: experience.state.age,
       })
       const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
       const nextMilestone = nextMilestoneOf(doneMilestones, experience.state.age)
@@ -655,12 +656,19 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         meal: consumption.last,
         mealChoices: mealPlan.choices,
         town: {
-          daily: dailyConsumptionOf(villagers.length, finishedBuildings, winterNow, omenFuelRate),
+          daily: dailyConsumptionOf(
+            villagers.length,
+            finishedBuildings,
+            winterNow,
+            experience.state.age,
+            omenFuelRate,
+          ),
           winterDays,
           winter: winterConsumptionOf(
             villagers.length,
             finishedBuildings,
             winterDays,
+            experience.state.age,
             omenFuelRate,
           ),
         },

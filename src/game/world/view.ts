@@ -216,7 +216,7 @@ export interface MealView extends MealTally {
 /** 世界快照：HUD / 场景只读这一份 */
 /** 小镇消耗预估：每天多少、过冬还要多少 */
 export interface TownView {
-  /** 当前季节一整天的消耗：口粮按份、木含维护与冬季柴火、石是维护 */
+  /** 当前季节一整天的消耗：口粮按份、木含维护与冬季柴火、石是 AGE2 起的维护 */
   readonly daily: DailyConsumption
   /** 从今天算起冬天还剩几天（不在冬天按整冬 5 天） */
   readonly winterDays: number

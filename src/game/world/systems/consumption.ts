@@ -62,7 +62,7 @@ export const setMealPlan = System(
  * 人口消耗：每小时结算一次，排在送货之后，同一 tick 到货的食物先入库。
  *
  * 食物 / 鱼按仓储余量加权抽：平时每人 1/12 份、冬天 1/8 份；冬天另按每人 1/8 份扣木材。
- * 建筑日常维护每座每天 1 点木柴、每两座向上取整 1 点石头，同节拍按小时摊扣，扣到 0 为止。
+ * 建筑日常维护每座每天 1 点木柴、AGE2 起加每两座向上取整 1 点石头，同节拍按小时摊扣，扣到 0 为止。
  * 库存不够就少扣、记缺口；经验按缺口记事（`core/experience.ts`），同一个小时节拍顺带结算。
  */
 export const consumeResources = System(
@@ -101,8 +101,9 @@ export const consumeResources = System(
     let last = state.last
     let lastAt = state.lastMealAt
     let experience = resources.experience.get()
-    // 这一趟里解锁项不变，上限算一次就够
-    const cap = experienceCapOf(experience.state.age, age2Unlocks(sites, resources.tech.get()))
+    // 这一趟里纪元与解锁项不变，上限算一次就够
+    const age = experience.state.age
+    const cap = experienceCapOf(age, age2Unlocks(sites, resources.tech.get()))
     let eatenFood = 0
     let eatenFish = 0
     let eatenSmokedFish = 0
@@ -159,6 +160,7 @@ export const consumeResources = System(
       // 建筑日常维护：每天的量摊到每小时，只数已经建成的
       const upkeep = upkeepCostOf(
         sites.filter((site) => stageAt(site, at) === 'finished').length,
+        age,
       )
       const payWood = Math.min(upkeep.wood * upkeepShare, aggregate.wood)
       const payStone = Math.min(upkeep.stone * upkeepShare, aggregate.stone)
@@ -166,7 +168,7 @@ export const consumeResources = System(
       upkeepWood += payWood
       upkeepStone += payStone
 
-      // 经验：断粮 = 饭没吃足；维护欠费 = 木柴与石头都拿不出（有木柴能扣就不算）；平安日得镇上有人才发
+      // 经验：断粮 = 饭没吃足；维护欠费 = 当纪元该收的都拿不出（AGE1 看木柴、AGE2 起木柴石头都拿不出，有木柴能扣就不算）；平安日得镇上有人才发
       const starved = result.tally.unfed > 1e-6
       const upkeepShort = upkeep.wood + upkeep.stone > 0 && payWood === 0 && payStone === 0
       if (starved || upkeepShort) incidentAt = at

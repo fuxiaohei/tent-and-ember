@@ -30,7 +30,7 @@ import { type GameSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 import { freeSpot } from './harness'
-import { age2Save, campSave, fedSave, greatCampSave } from './fixtures'
+import { age2Save, age2Town, campSave, fedSave, greatCampSave } from './fixtures'
 
 describe('经验接线', () => {
   /** 建好营地再说话：没村民没楼就没有断粮 / 欠费的事实 */
@@ -60,7 +60,7 @@ describe('经验接线', () => {
     world.tick()
   }
 
-  it('放下营地 +20 并交出一条 camp 变动；断粮满 6 小时、维护欠费满 12 小时各扣 1', () => {
+  it('放下营地 +20 并交出一条 camp 变动；断粮满 6 小时、维护欠费满 12 小时各扣 1（AGE1 看木柴、AGE2 要两样都拿不出）', () => {
     const world = openTown(100, 0, 0)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
     expect(world.view().experience.notices).toEqual([
@@ -69,14 +69,26 @@ describe('经验接线', () => {
     jump(world, 6)
     expect(world.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
 
-    // 木柴清光但石头还在不欠费；两样都清光满 12 小时扣 1
+    // AGE1 只看木柴：清光满 12 小时扣 1，石头在不在都一样
     const broke = openTown(0, 100, 1000)
     jump(broke, 12)
-    expect(broke.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN)
+    expect(broke.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
 
     const poor = openTown(0, 0, 1000)
     jump(poor, 12)
     expect(poor.view().experience.value).toBe(EXPERIENCE_CAMP_GAIN - 1)
+
+    // AGE2 起两样都拿不出才扣：木柴清光但石头付得出就不算
+    const half = age2Town(0, 100)
+    jump(half, 12)
+    const empty = age2Town(0, 0)
+    jump(empty, 12)
+    const upkeepOf = (world: ReturnType<typeof age2Town>): number =>
+      world.view().experience.notices.filter((notice) => notice.reason === 'upkeep').length
+    expect({ stoneLeft: upkeepOf(half), noneLeft: upkeepOf(empty) }).toEqual({
+      stoneLeft: 0,
+      noneLeft: 1,
+    })
   })
 
   it('平安日过凌晨 4 点 +3', () => {

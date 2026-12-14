@@ -1,5 +1,5 @@
 /**
- * 消耗：人口按勾选的口粮吃饭、冬天烧柴；建筑日常维护按天吃木石。
+ * 消耗：人口按勾选的口粮吃饭、冬天烧柴；建筑日常维护按天吃木柴，AGE2 起加石头。
  *
  * 只产数据，不碰仓储；世界按这里算出的数量统一从营地与仓库扣。
  * 熏鱼 1 条折 `SMOKED_FISH_MEAL_VALUE` 份口粮：抽取权重与实际扣账都按这个价值。
@@ -197,11 +197,14 @@ export function consumeCycle(
 
 /**
  * n 座建成建筑一天的维护费：木头 `n` 点、石头 `n/2` 向上取整（不算 0.5）。
- * 只数已经建成的（含营地），工地不算。
+ * AGE1 只收木头，AGE2 起加石头。只数已经建成的（含营地），工地不算。
  */
-export function upkeepCostOf(buildings: number): Pick<ResourceStock, 'wood' | 'stone'> {
+export function upkeepCostOf(
+  buildings: number,
+  age: number,
+): Pick<ResourceStock, 'wood' | 'stone'> {
   const count = Math.max(0, Math.floor(buildings))
-  return { wood: count, stone: Math.ceil(count / 2) }
+  return { wood: count, stone: age >= 2 ? Math.ceil(count / 2) : 0 }
 }
 
 /** 一整天的消耗：口粮按「份」算（1 份 = 1 食物 / 1 鱼），木含维护与冬季柴火 */
@@ -213,17 +216,18 @@ export interface DailyConsumption {
 
 /**
  * 当前季节一整天的消耗：口粮按人头摊（平时 12h 一份、冬天 8h 一份），
- * 木 = 维护 + 冬季柴火（每人 8h 一点，`fuelRate` 是年景柴火倍率），石 = 维护。
+ * 木 = 维护 + 冬季柴火（每人 8h 一点，`fuelRate` 是年景柴火倍率），石 = 维护（AGE2 起）。
  * 人数 / 建筑数先向下取整。
  */
 export function dailyConsumptionOf(
   people: number,
   buildings: number,
   winter: boolean,
+  age: number,
   fuelRate = 1,
 ): DailyConsumption {
   const count = Math.max(0, Math.floor(people))
-  const upkeep = upkeepCostOf(buildings)
+  const upkeep = upkeepCostOf(buildings, age)
   const mealSeconds = winter ? VILLAGER_WINTER_MEAL_GAME_SECONDS : VILLAGER_MEAL_GAME_SECONDS
   const meals = count * (DAY_GAME_SECONDS / mealSeconds)
   const fuel = winter ? count * (DAY_GAME_SECONDS / VILLAGER_FUEL_GAME_SECONDS) * fuelRate : 0
@@ -235,9 +239,10 @@ export function winterConsumptionOf(
   people: number,
   buildings: number,
   days: number,
+  age: number,
   fuelRate = 1,
 ): DailyConsumption {
-  const daily = dailyConsumptionOf(people, buildings, true, fuelRate)
+  const daily = dailyConsumptionOf(people, buildings, true, age, fuelRate)
   const span = Math.max(0, Math.floor(days))
   return { meals: daily.meals * span, wood: daily.wood * span, stone: daily.stone * span }
 }

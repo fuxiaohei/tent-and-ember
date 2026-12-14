@@ -22,7 +22,7 @@ import { DEFAULT_MEAL_KINDS, type MealKind } from '@src/game/core/consumption'
 import { createGameWorld } from '@src/game/world/gameWorld'
 
 import { advanceTo, freeSpot, placeCamp } from './harness'
-import { campSave } from './fixtures'
+import { age2Town, campSave } from './fixtures'
 
 describe('口粮与消耗', () => {
   it('人口按 12 小时吃一餐：食物 / 鱼从仓储扣；冬天另扣柴火，仓储空时只记缺口不出负数', () => {
@@ -109,7 +109,7 @@ describe('口粮与消耗', () => {
       expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
     }
   })
-  it('建筑日常维护：每座每天 1 点木柴、每两座向上取整 1 点石头，只算建成的；扣到 0 为止', () => {
+  it('AGE1 建筑日常维护只收木头：每座每天 1 点、只算建成的；扣到 0 为止', () => {
     // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
     const world = createGameWorld({
       seed: 1,
@@ -136,13 +136,14 @@ describe('口粮与消耗', () => {
     jumpTo(world.view().seconds + DAY_GAME_SECONDS)
     const after = world.view().storage
     expect(before.wood - after.wood).toBeCloseTo(5)
-    expect(before.stone - after.stone).toBeCloseTo(3)
+    // AGE1 不收石头
+    expect(before.stone - after.stone).toBeCloseTo(0)
 
-    // 扣到 0 为止：石头只有 1 点，归 0 后不再往下扣
+    // 扣到 0 为止：木头只有 1 点，付完归 0 后不再往下扣；石头整场不动
     const bare = createGameWorld({
       seed: 77,
       startSeconds: START_GAME_SECONDS,
-      resources: { ...EMPTY_RESOURCES, wood: 10, stone: 1, food: 500, fish: 0 },
+      resources: { ...EMPTY_RESOURCES, wood: 1, stone: 1, food: 500, fish: 0 },
     })
     const bareCamp = bare
       .view()
@@ -155,8 +156,40 @@ describe('口粮与消耗', () => {
     bare.input.realSeconds = (2 * DAY_GAME_SECONDS) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
     bare.tick()
     const bareAfter = bare.view().storage
-    expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(2)
+    expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(1)
+    expect(bareAfter.wood).toBeCloseTo(0)
+    expect(bareAfter.stone).toBeCloseTo(1)
+  })
+
+  it('AGE2 起维护加石头：木每座 1 点、石每两座向上取整 1 点；扣到 0 为止', () => {
+    // 大营 + 两座仓库 = 3 座：每天木 3、石 ⌈3/2⌉ = 2
+    const world = age2Town()
+    for (let at = 0; at < 2; at++) {
+      const spot = freeSpot(world.view(), 'warehouse')!
+      world.input.place = { building: 'warehouse', coord: spot }
+      world.tick()
+    }
+    const builds = world.view().sites.filter((site) => site.building === 'warehouse')
+    advanceTo(
+      world,
+      Math.max(...builds.map((site) => site.startedAt! + totalGameSecondsOf('warehouse'))),
+    )
+    expect(world.view().sites.filter((site) => site.stage !== 'finished')).toHaveLength(0)
+
+    const before = world.view().storage
+    advanceTo(world, world.view().seconds + DAY_GAME_SECONDS)
+    const after = world.view().storage
+    expect(before.wood - after.wood).toBeCloseTo(3)
+    expect(before.stone - after.stone).toBeCloseTo(2)
+
+    // 扣到 0 为止：石头只有 1 点，付完归 0 后不再往下扣，木头照付
+    const bare = age2Town(500, 1)
+    const bareBefore = bare.view().storage
+    advanceTo(bare, bare.view().seconds + 2 * DAY_GAME_SECONDS)
+    const bareAfter = bare.view().storage
+    expect(bareBefore.stone - bareAfter.stone).toBeCloseTo(1)
     expect(bareAfter.stone).toBeCloseTo(0)
+    expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(2)
   })
   describe('口粮选择', () => {
     it('旧档没有 mealChoices、空数组或未知项都读默认，存回去带上字段', () => {
@@ -252,13 +285,13 @@ describe('口粮与消耗', () => {
     })
   })
   describe('消耗预估', () => {
-    it('消耗预估：营地 + 4 人的每天 / 过冬数字，冬天第三天按剩余天数，建筑加木', () => {
+    it('消耗预估：营地 + 4 人的每天 / 过冬数字，冬天第三天按剩余天数，建筑加木；AGE1 不估石头', () => {
       const { save } = campSave()
       const spring = createGameWorld({ save })
       expect(spring.view().town).toEqual({
-        daily: { meals: 8, wood: 1, stone: 1 },
+        daily: { meals: 8, wood: 1, stone: 0 },
         winterDays: 5,
-        winter: { meals: 60, wood: 65, stone: 5 },
+        winter: { meals: 60, wood: 65, stone: 0 },
       })
 
       // 加一座建成的仓库：木 +1/天，石两座仍是 1
@@ -277,17 +310,21 @@ describe('口粮与消耗', () => {
           ],
         },
       })
-      expect(two.view().town.daily).toEqual({ meals: 8, wood: 2, stone: 1 })
+      expect(two.view().town.daily).toEqual({ meals: 8, wood: 2, stone: 0 })
 
       const { save: winterSave } = campSave()
       const winter = createGameWorld({
         save: { ...winterSave, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
       })
       expect(winter.view().town).toEqual({
-        daily: { meals: 12, wood: 13, stone: 1 },
+        daily: { meals: 12, wood: 13, stone: 0 },
         winterDays: 3,
-        winter: { meals: 36, wood: 39, stone: 3 },
+        winter: { meals: 36, wood: 39, stone: 0 },
       })
+
+      // AGE2 起预估里才有石头：大营 1 座，每天木 1 石 1
+      const grown = age2Town()
+      expect(grown.view().town.daily).toEqual({ meals: 16, wood: 1, stone: 1 })
     })
   })
 })
