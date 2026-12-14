@@ -74,7 +74,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 | 时间、季节、天气、昼夜 | `core/gameTime.ts`、`core/season.ts`、`core/weather.ts`、`core/dayPhase.ts`、`render/dayTint.ts` |
 | 资源、仓储、趋势 | `core/resources.ts`、`world/systems/logistics.ts`、`pages/home/ResourceBar.tsx` |
 | 建造、道路、升级 | `core/construction.ts`、`core/hex/{coverage,reach,roads}.ts`、`world/systems/build/`、`models/buildings/` |
-| 采集、种植园、锯木厂、熏鱼坊 | `core/hex/harvest.ts`、`core/farm.ts`、`core/sawmill.ts`、`core/smokehouse.ts`、`world/systems/production/` |
+| 采集、种植园、锯木厂、熏鱼坊、砖窑、工坊 | `core/hex/harvest.ts`、`core/farm.ts`、`core/sawmill.ts`、`core/smokehouse.ts`、`core/brickKiln.ts`、`core/workshop.ts`、`world/systems/production/` |
 | 居民、心情、离乡、迁入 | `core/villagers.ts`、`core/mood.ts`、`core/efficiency.ts`、`world/systems/{population,migration,mood}.ts`、`render/villager*.ts` |
 | 贸易、节庆、请愿、年景 | `core/{trade,festival,tax,petition,omen}.ts`、`world/systems/{trade,festival,tech}.ts`、`pages/home/{TradeDock,TownDock}.tsx` |
 | 界面、文案、图标 | `pages/home/`、`strings/`、`ui/` |
@@ -82,7 +82,8 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 | 声音 | `audio/`；配乐只产事件，不碰 AudioContext |
 
 加一座建筑：`PLACEABLE_BUILDINGS` + `BUILD_SPECS` + `ui/buildMarks.tsx`，地形条件加 `BuildBlock` 原因，收费写 `cost`。
-加一项科技：`TECH_SPECS` + `world/systems/tech.ts` + TradeDock 的科技区。
+科技解锁的加 `BUILDING_TECH`；只从升级来的两格版拦 `upgrade-only`、走 `world/systems/build/upgrade.ts`，从 `BuildMenuItem` 排除即可（`menu.blurb` 跟着它报缺键）。
+加一项科技：`TECH_SPECS` / `AGE3_TECH_SPECS` + `world/systems/tech.ts` + TradeDock 的科技区；带效果的建筑 / 作物同步登记 `BUILDING_TECH` / `CROP_BY_TECH`。
 
 ## 测试
 

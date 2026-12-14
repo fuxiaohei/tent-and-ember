@@ -23,7 +23,6 @@
 | `EXPANSION_SALT` | `608135816` |
 | `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
 | `TECH_CARD_SLOTS` | `3` |
-| `BUYABLE_AGE3_TECHS` | `["land1","cabbage-head","dig-stone","wheat-ear","stone-residence","bricks","tool-forge"]` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
 | `PLANTING_DENSE_GAME_DAYS` | `12` |
@@ -98,7 +97,7 @@
 | `CARAVAN_DEPART` | `{"season":"autumn","day":4,"hour":16}` |
 | `CARAVAN_CAMP_HOUR` | `18` |
 | `TRADE_OFFER_COUNT` | `6` |
-| `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]}]` |
+| `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]},{"kind":"brick","lot":10,"band":[5,8]},{"kind":"tools","lot":10,"band":[6,9]}]` |
 | `TRADE_BUY_RATE` | `2` |
 | `TRADE_BUY_MARKUP` | `1` |
 | `ORDER_ITEM_MIN` | `2` |
@@ -107,7 +106,7 @@
 | `ORDER_DAYS_MAX` | `15` |
 | `ORDER_PRICE_RATE` | `2` |
 | `ORDER_XP` | `5` |
-| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
+| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":0,"brick":3.8,"metal":0,"tools":3.8}` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |

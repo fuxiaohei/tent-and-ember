@@ -8,12 +8,9 @@
  */
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
 import {
-  BUILD_MENU,
   buildCostOf,
+  buildMenuTabOf,
   housingOf,
-  isAge2Building,
-  isAge3Building,
-  isBuildingLocked,
   isPlaceable,
   jobSlotsOf,
   type BuildMenuItem,
@@ -65,14 +62,9 @@ export function BuildDock(props: BuildDockProps) {
     props.onMenu(false)
     props.onPick(building)
   }
-  /** 页里点得动的几座：AGE II 前藏住 `AGE2_BUILDINGS`、AGE III 前藏住 `AGE3_BUILDINGS`、科技没买的藏住；空页整页不出 */
+  /** 页里点得动的几座：AGE 门与科技门都过才列（与请愿池共用 `buildMenuTabOf`）；空页整页不出 */
   const menuItemsOf = (tab: BuildMenuTab): readonly BuildMenuItem[] =>
-    BUILD_MENU[tab].filter(
-      (id) =>
-        (props.age >= 2 || !isAge2Building(id)) &&
-        (props.age >= 3 || !isAge3Building(id)) &&
-        !isBuildingLocked(id, props.techOwned),
-    )
+    buildMenuTabOf(tab, props.age, props.techOwned)
 
   /** 页里各卡的读值 */
   const cards = (): readonly BuildCardView[] =>

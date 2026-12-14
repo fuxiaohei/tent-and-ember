@@ -30,7 +30,9 @@ describe('商队卖单', () => {
   it('卖单生成：价在带内且低于一步的量；同种子同年稳定，池大才 6 选 n', () => {
     const offer = tradeOfferOf(TRADE_SPECS, 4242, 1)
     expect({
-      kinds: offer.map((row) => row.kind),
+      pickSix:
+        offer.length === TRADE_OFFER_COUNT &&
+        offer.every((row) => TRADE_SPECS.some((spec) => spec.kind === row.kind)),
       inBand: offer.every((row) => {
         const band = TRADE_SPECS.find((spec) => spec.kind === row.kind)!.band
         return (
@@ -44,7 +46,7 @@ describe('商队卖单', () => {
         TRADE_SPECS.some((spec) => spec.kind === row.kind && spec.lot === row.lot),
       ),
     }).toEqual({
-      kinds: TRADE_SPECS.map((spec) => spec.kind),
+      pickSix: true,
       inBand: true,
       lotsRight: true,
     })
@@ -61,7 +63,7 @@ describe('商队卖单', () => {
     }
 
     {
-      // 七种规格（多一种假 coin）：每次只开 6 种，落选的换年份可以换人
+      // 池大过栏位数（再补一种假 coin）：每次只开 6 种，落选的换年份可以换人
       const pool: readonly TradeSpec[] = [...TRADE_SPECS, { kind: 'coin', lot: 5, band: [1, 2] }]
       const pick = (year: number): string[] =>
         tradeOfferOf(pool, 4242, year)
@@ -126,7 +128,9 @@ describe('商队订单', () => {
       bare: orderPoolOf(TRADE_SPECS, [], EMPTY_RESOURCES, 100000),
       stocked: orderPoolOf(TRADE_SPECS, [], stock, 100000),
       built: orderPoolOf(TRADE_SPECS, [finished('sawmill')], EMPTY_RESOURCES, 100000),
-    }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'] })
+      kiln: orderPoolOf(TRADE_SPECS, [finished('brick-kiln')], EMPTY_RESOURCES, 100000),
+      forge: orderPoolOf(TRADE_SPECS, [finished('workshop')], EMPTY_RESOURCES, 100000),
+    }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'], kiln: ['brick'], forge: ['tools'] })
   })
 
   it('一张组合单：2~3 项货、量是整步且在日产 × 8~15 天的带内；同种子同池同结果', () => {

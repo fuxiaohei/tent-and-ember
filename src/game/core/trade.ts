@@ -121,6 +121,8 @@ const ORDER_PRODUCERS: Readonly<Partial<Record<ResourceKind, readonly PlaceableB
   fish: ['fishery'],
   plank: ['sawmill'],
   'smoked-fish': ['smokehouse'],
+  brick: ['brick-kiln'],
+  tools: ['workshop'],
 }
 
 /** 进池的货：产得出（有对应产线，只数建成的）或仓里有货 —— 产不出又没货的是死单 */

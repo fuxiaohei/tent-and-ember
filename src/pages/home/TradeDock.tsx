@@ -2,14 +2,13 @@
  * Trade 按钮与 Trade Dock：AGE II 才出现（Build 右侧），默认锁着 —— 点了给一句缺什么的提示；
  * 商队驻扎时解锁（与金币 bubble 同一段），点开面板分「卖出 / 买入」两页，各按整步选资源、一次确认。
  * 买入整单放不下就拒绝下单并提示「仓库满了」。卖单下方是科技区，3 个栏位从当前纪元
- * 没买的卡里随机抽；AGE III 那批只展示，点「购买」给「科技开发中」。
+ * 没买的卡里随机抽。
  */
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
 import {
   CORN_MULTIPLIER,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
-  isBuyableTech,
   type TechCard,
   type TechId,
 } from '@src/game/core/balance'
@@ -98,7 +97,7 @@ export interface TradeDockProps {
 
 export function TradeDock(props: TradeDockProps) {
   /** 提示：锁着缺什么 / 买入放不下 */
-  const [hint, setHint] = createSignal<'no-market' | 'no-caravan' | 'full' | 'dev' | null>(null)
+  const [hint, setHint] = createSignal<'no-market' | 'no-caravan' | 'full' | null>(null)
   /** 当前页签 */
   const [page, setPage] = createSignal<'sell' | 'buy'>('sell')
   /** 卖出页整单的选择：每种资源几个整步 */
@@ -175,13 +174,11 @@ export function TradeDock(props: TradeDockProps) {
 
   /** 提示的一句文案：缺什么 / 放不下 */
   const hintText = (): string =>
-    hint() === 'dev'
-      ? strings.trade.tech.dev
-      : hint() === 'full'
-        ? strings.trade.buyFull
-        : hint() === 'no-market'
-          ? strings.trade.locked.noMarket
-          : strings.trade.locked.noCaravan
+    hint() === 'full'
+      ? strings.trade.buyFull
+      : hint() === 'no-market'
+        ? strings.trade.locked.noMarket
+        : strings.trade.locked.noCaravan
 
   const countOf = (kind: ResourceKind): number => lots()[kind] ?? 0
   const setCount = (kind: ResourceKind, count: number): void => {
@@ -425,8 +422,6 @@ export function TradeDock(props: TradeDockProps) {
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
-                    // 没实装的 AGE III 卡只展示；点了给「科技开发中」
-                    const buyable = isBuyableTech(tech.id)
                     const costLabel = tech.cost
                       .map((cost) =>
                         strings.build.costAria(strings.resources.name[cost.kind], cost.amount),
@@ -478,16 +473,8 @@ export function TradeDock(props: TradeDockProps) {
                             strings.trade.tech.name[tech.id],
                             costLabel,
                           )}
-                          disabled={buyable && !canAfford(props.stock, tech.cost)}
-                          onClick={(event) => {
-                            if (!buyable) {
-                              // AGE III 只展示；别冒泡到文档把提示立刻收掉
-                              event.stopPropagation()
-                              setHint('dev')
-                              return
-                            }
-                            props.onBuyTech(tech.id)
-                          }}
+                          disabled={!canAfford(props.stock, tech.cost)}
+                          onClick={() => props.onBuyTech(tech.id)}
                         >
                           {body()}
                         </button>

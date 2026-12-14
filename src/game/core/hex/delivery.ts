@@ -71,7 +71,7 @@ export function pickStoreForCart(
 
 /**
  * 补料来源：该原料余额超过一车（`load`）的仓储里取最近的，并列按 row、再按 col。
- * 超过 `CART_DELIVERY_MAX_EDGES` 格的不取（与送仓同一把尺）；都拿不出一车就交回 `null`。
+ * 超过 `CART_DELIVERY_MAX_EDGES` 格的不取（按六邻距，送仓那把按路距）；都拿不出一车就交回 `null`。
  */
 export function pickStockSource(
   coord: TileCoord,

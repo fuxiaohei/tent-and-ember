@@ -52,6 +52,18 @@ describe('请愿的池子', () => {
     }).toEqual({ locked: false, unlocked: true })
   })
 
+  it('升级系归一：石造居所不再求居所、石料场不再求采石场，控制组照常进池', () => {
+    expect({
+      plain: has(petitionPoolOf(basePool), 'building:residence'),
+      stoneHome: has(
+        petitionPoolOf({ ...basePool, present: ['stone-residence'] }),
+        'building:residence',
+      ),
+      stoneYard: has(petitionPoolOf({ ...basePool, present: ['stone-yard'] }), 'building:quarry'),
+      timber: has(petitionPoolOf({ ...basePool, present: ['timber-camp'] }), 'building:lumber-camp'),
+    }).toEqual({ plain: true, stoneHome: false, stoneYard: false, timber: false })
+  })
+
   it('四类愿望的进池条件各一对：够格进、不够格不进', () => {
     return expect({
       // building：当前纪元可建、镇上还没有（含在建）的各一条
@@ -173,7 +185,7 @@ describe('请愿的摇号与了结', () => {
     })
   })
 
-  it('实现判定四条各一正一反', () => {
+  it('实现判定四条各一正一反，升级系建成算同族实现', () => {
     const wish = (kind: Petition['kind'], building?: Petition['building']): Petition => ({
       kind,
       ...(building === undefined ? {} : { building }),
@@ -190,9 +202,13 @@ describe('请愿的摇号与了结', () => {
       seed: 77,
     }
     return expect({
-      // building：那座建成 / 还没建成
+      // building：那座建成 / 还没建成；升级系算同族
       built: petitionFulfilled(wish('building', 'lumber-camp'), world),
       unbuilt: petitionFulfilled(wish('building', 'quarry'), world),
+      family: petitionFulfilled(wish('building', 'residence'), {
+        ...world,
+        built: ['stone-residence'],
+      }),
       // smoked-fish：勾进 / 没勾
       picked: petitionFulfilled(wish('smoked-fish'), { ...world, mealChoices: ['food', 'smoked-fish'] }),
       unpicked: petitionFulfilled(wish('smoked-fish'), world),
@@ -211,6 +227,7 @@ describe('请愿的摇号与了结', () => {
     }).toEqual({
       built: true,
       unbuilt: false,
+      family: true,
       picked: true,
       unpicked: false,
       held: true,

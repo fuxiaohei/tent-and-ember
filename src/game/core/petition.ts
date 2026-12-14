@@ -8,7 +8,11 @@ import {
   PETITION_HOUR,
   PETITION_LIFE_GAME_SECONDS,
 } from '@src/game/core/balance'
-import { buildMenuOf, type PlaceableBuilding } from '@src/game/core/construction'
+import {
+  buildMenuOf,
+  upgradeFamilyOf,
+  type PlaceableBuilding,
+} from '@src/game/core/construction'
 import type { MealKind } from '@src/game/core/consumption'
 import {
   calendarAt,
@@ -40,7 +44,7 @@ export interface PetitionPoolState {
   readonly age: number
   /** 已买下的科技卡：科技没解锁的建筑不进愿望池 */
   readonly techs: readonly string[]
-  /** 镇上已经有的建筑（含在建，伐木场系归一档）：有的不进池 */
+  /** 镇上已经有的建筑（含在建）：升级系归一后有的不进池 */
   readonly present: readonly PlaceableBuilding[]
   /** 小镇口粮勾选 */
   readonly mealChoices: readonly MealKind[]
@@ -63,8 +67,9 @@ export interface PetitionPoolState {
  * 摇不出就是空池（这一期空着，到下一个节点再试）。
  */
 export function petitionPoolOf(state: PetitionPoolState): readonly PetitionWish[] {
+  const present = state.present.map(upgradeFamilyOf)
   const pool: PetitionWish[] = buildMenuOf(state.age, state.techs)
-    .filter((building) => !state.present.includes(building))
+    .filter((building) => !present.includes(building))
     .map((building) => ({ kind: 'building', building }))
   if (!state.mealChoices.includes('smoked-fish') && state.smokedFish > 0) {
     pool.push({ kind: 'smoked-fish' })
@@ -104,7 +109,7 @@ export function petitionFestivalAt(petition: Petition, seed: number): number {
 
 /** 实现判定的世界读面 */
 export interface PetitionWorld {
-  /** 已经建成的建筑 */
+  /** 已经建成的建筑：升级系在判定里归一 */
   readonly built: readonly PlaceableBuilding[]
   /** 小镇口粮勾选 */
   readonly mealChoices: readonly MealKind[]
@@ -123,7 +128,10 @@ export interface PetitionWorld {
 export function petitionFulfilled(petition: Petition, world: PetitionWorld): boolean {
   switch (petition.kind) {
     case 'building':
-      return petition.building !== undefined && world.built.includes(petition.building)
+      return (
+        petition.building !== undefined &&
+        world.built.some((entry) => upgradeFamilyOf(entry) === petition.building)
+      )
     case 'smoked-fish':
       return world.mealChoices.includes('smoked-fish')
     case 'festival': {

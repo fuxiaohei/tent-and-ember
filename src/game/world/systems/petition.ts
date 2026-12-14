@@ -147,13 +147,7 @@ export const settlePetitions = System(
     const pool = petitionPoolOf({
       age,
       techs: resources.tech.get()?.owned ?? [],
-      present: sites.map((site) =>
-        site.building === 'timber-camp'
-          ? 'lumber-camp'
-          : site.building === 'stone-yard'
-            ? 'quarry'
-            : site.building,
-      ),
+      present: sites.map((site) => site.building),
       mealChoices: resources.mealPlan.get().choices,
       smokedFish,
       festival: {

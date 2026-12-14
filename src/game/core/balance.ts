@@ -162,7 +162,7 @@ export interface TechSpec {
   readonly cost: readonly ResourceCost[]
 }
 
-/** AGE II 的科技卡：商店里买得下（`buyTech` 只认这一批），顺序就是展示顺序 */
+/** AGE II 的科技卡：商店里买得下，顺序就是展示顺序 */
 export const TECH_SPECS = [
   {
     id: 'tree-planting',
@@ -187,7 +187,7 @@ export const TECH_SPECS = [
 /** 第二块地方向摇的盐值：改它等于重摇顺 / 逆时针 */
 export const EXPANSION_SALT = 0x243f6a88
 
-/** AGE III 的科技卡：进 `BUYABLE_AGE3_TECHS` 的能真买、有效果；其余只展示，点「购买」给「科技开发中」 */
+/** AGE III 的科技卡：七张都已实装、能真买、有效果，顺序就是展示顺序 */
 export const AGE3_TECH_SPECS = [
   {
     id: 'cabbage-head',
@@ -255,25 +255,6 @@ export function techSpecOf(id: TechId): TechCard | undefined {
   return (
     TECH_SPECS.find((entry) => entry.id === id) ??
     AGE3_TECH_SPECS.find((entry) => entry.id === id)
-  )
-}
-
-/** AGE III 里已经实装、能真买的科技卡；其余只展示，点了给「科技开发中」 */
-export const BUYABLE_AGE3_TECHS = [
-  'land1',
-  'cabbage-head',
-  'dig-stone',
-  'wheat-ear',
-  'stone-residence',
-  'bricks',
-  'tool-forge',
-] as const
-
-/** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
-export function isBuyableTech(id: TechId): boolean {
-  return (
-    (BUYABLE_AGE3_TECHS as readonly string[]).includes(id) ||
-    TECH_SPECS.some((entry) => entry.id === id)
   )
 }
 
@@ -597,6 +578,8 @@ export const TRADE_SPECS: readonly TradeSpec[] = [
   { kind: 'fish', lot: 20, band: [2, 3] },
   { kind: 'plank', lot: 10, band: [5, 8] },
   { kind: 'smoked-fish', lot: 10, band: [4, 6] },
+  { kind: 'brick', lot: 10, band: [5, 8] },
+  { kind: 'tools', lot: 10, band: [6, 9] },
 ]
 
 /** 买入价是卖价上限的倍数：价 = 卖价上限 × 2 + 1，恒高于卖价上限（买来转卖不赚） */
@@ -629,9 +612,9 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   'smoked-fish': 5.7,
   coin: 0,
   clay: 0,
-  brick: 0,
+  brick: 3.8,
   metal: 0,
-  tools: 0,
+  tools: 3.8,
 }
 
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */

@@ -11,9 +11,9 @@ import type { DayPhase } from '@src/game/core/dayPhase'
 import type { MoodBand } from '@src/game/core/mood'
 import type { Omen } from '@src/game/core/omen'
 import type {
+  BuildMenuItem,
   BuildMenuTab,
   PlaceBlock,
-  PlaceableBuilding,
   SiteStage,
 } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
@@ -184,18 +184,7 @@ export const en = {
         'clay-pit': 'Clay and bricks',
         'iron-mine': 'Metal and ore',
         'migrant-camp': "Travelers' rest stop",
-      } satisfies Record<
-        | Exclude<
-            PlaceableBuilding,
-            | 'base-camp'
-            | 'grand-camp'
-            | 'great-camp'
-            | 'timber-camp'
-            | 'stone-yard'
-            | 'stone-residence'
-          >,
-        string
-      >,
+      } satisfies Record<BuildMenuItem, string>,
     },
     /** 工地头顶进度环的读屏名 */
     building: 'Building',
@@ -637,7 +626,7 @@ export const en = {
         'wheat-ear': 'Wheat',
         'stone-residence': 'Stone residence',
         bricks: 'Bricks',
-        'dig-stone': 'Stone pit',
+        'dig-stone': 'Stone yard',
         'tool-forge': 'Tool forge',
         land1: 'New lands',
       } satisfies Record<TechId, string>,
@@ -645,10 +634,10 @@ export const en = {
         'tree-planting': 'Lumber camps can replant trees',
         'cabbage-head': 'Plantations can grow cabbage',
         'wheat-ear': 'Plantations can grow wheat',
-        'stone-residence': 'Unlocks the stone residence building',
-        bricks: 'Unlocks brick buildings',
-        'dig-stone': 'Unlocks the stone yard',
-        'tool-forge': 'Unlocks the tool forge',
+        'stone-residence': 'Residences can upgrade to stone residences',
+        bricks: 'Unlocks the brick kiln',
+        'dig-stone': 'Quarries can upgrade to stone yards',
+        'tool-forge': 'Unlocks the workshop',
         land1: 'Unlocks a second map',
       } satisfies Record<Exclude<TechId, 'tax' | 'corn'>, string>,
       /** 玉米卡的一句话：产量加成从数值表传入 */
@@ -656,8 +645,6 @@ export const en = {
         `Plantations can grow corn: ${percent}% more food per field`,
       /** 税收卡的一句话：人数与金币从数值表传入 */
       taxBlurb: (people: number, coins: number) => `${coins} coins a day per ${people} citizens`,
-      /** AGE III 的卡还没做：点 Buy 给这句 */
-      dev: 'In development',
       /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */
       buyAria: (name: string, cost: string) => `Buy ${name} for ${cost}`,
     },

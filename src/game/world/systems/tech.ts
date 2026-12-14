@@ -5,7 +5,6 @@ import { System, readResource, service, writeResource } from '@src/ecs'
 import {
   DAY_GAME_SECONDS,
   EXPERIENCE_UNLOCK_GAIN,
-  isBuyableTech,
   techCardSlots,
   techSpecOf,
 } from '@src/game/core/balance'
@@ -58,8 +57,7 @@ export const refreshOffer = System(
 )
 
 /**
- * 买科技：AGE II 三张与实装了的 AGE III 卡能真买，其余 AGE III 卡只展示；
- * 已经买过 / 付不起都当没点。买 Taxation 时把结算起点设成最近的 12:00 ——
+ * 买科技：两批卡都真买；已经买过 / 付不起都当没点。买 Taxation 时把结算起点设成最近的 12:00 ——
  * 当天正午前买，当天就能收到第一笔。
  */
 export const buyTech = System(
@@ -78,7 +76,7 @@ export const buyTech = System(
     const id = services.input.buyTech
     services.input.buyTech = undefined
     if (id === undefined) return
-    const spec = isBuyableTech(id) ? techSpecOf(id) : undefined
+    const spec = techSpecOf(id)
     if (spec === undefined) return
     const tech = resources.tech.get()
     const owned = tech?.owned ?? []

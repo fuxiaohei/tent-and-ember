@@ -122,7 +122,7 @@ const JUDGES: Record<MilestoneId, (facts: MilestoneFacts, spec: MilestoneRef) =>
   fishery: (facts) => built(facts, 'fishery'),
   plantation: (facts) => built(facts, 'plantation'),
   warehouse: (facts) => built(facts, 'warehouse'),
-  residence: (facts) => built(facts, 'residence'),
+  residence: (facts) => built(facts, 'residence') || built(facts, 'stone-residence'),
   'wood-stock': counted,
   // 冬 D1 一整天：份数够整冬就算（没人要喂不算）
   'winter-stock': (facts) =>

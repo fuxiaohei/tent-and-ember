@@ -157,21 +157,28 @@ export function isBuildingLocked(building: PlaceableBuilding, owned: readonly st
   return tech !== undefined && !owned.includes(tech)
 }
 
+/** 一页里当前能落的建筑：AGE 门与科技门都过才列；建造菜单与总清单共用这一份 */
+export function buildMenuTabOf(
+  tab: BuildMenuTab,
+  age: number,
+  owned: readonly string[] = [],
+): readonly BuildMenuItem[] {
+  return BUILD_MENU[tab].filter(
+    (building) =>
+      (age >= 2 || !isAge2Building(building)) &&
+      (age >= 3 || !isAge3Building(building)) &&
+      !isBuildingLocked(building, owned),
+  )
+}
+
 /** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场，AGE III 起多迁移者营地；科技没买的不列 */
 export function buildMenuOf(age: number, owned: readonly string[] = []): readonly BuildMenuItem[] {
   const tabs: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
-  return tabs
-    .flatMap((tab) => BUILD_MENU[tab])
-    .filter(
-      (building) =>
-        (age >= 2 || !isAge2Building(building)) &&
-        (age >= 3 || !isAge3Building(building)) &&
-        !isBuildingLocked(building, owned),
-    )
+  return tabs.flatMap((tab) => buildMenuTabOf(tab, age, owned))
 }
 
-/** 升级不换号：伐木场升成 timber camp 还是同一系 */
-function serialFamily(building: BuildingId): BuildingId {
+/** 升级不换号：升级来的建筑与原建筑归一族（伐木 / 采石 / 住人三系）；编号与请愿判定共用 */
+export function upgradeFamilyOf(building: BuildingId): BuildingId {
   return isLumberBuilding(building)
     ? 'lumber-camp'
     : isQuarryBuilding(building)
@@ -201,10 +208,10 @@ export function buildingSerialOf(
   if (at < 0) return null
   const building = sites[at]!.building
   if (isUniqueBuilding(building)) return null
-  const family = serialFamily(building)
+  const family = upgradeFamilyOf(building)
   let serial = 1
   for (let index = 0; index < at; index++) {
-    if (serialFamily(sites[index]!.building) === family) serial += 1
+    if (upgradeFamilyOf(sites[index]!.building) === family) serial += 1
   }
   return serial
 }
