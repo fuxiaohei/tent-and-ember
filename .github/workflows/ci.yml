@@ -74,7 +74,7 @@ jobs:
         run: |
           WASM=$(ls cmd/tiny-town/dist/*-web/app.*.wasm | head -1)
           echo "measuring $WASM"
-          go run github.com/nsgo-dev/game/cmd/game size \
+          go run github.com/nsgo-dev/game/cmd/game@v0.5.4 size \
             -wasm "$WASM" -budget benchmarks/web-budget.json -markdown | tee size-report.md
       - name: 上传体积报告
         uses: actions/upload-artifact@v7

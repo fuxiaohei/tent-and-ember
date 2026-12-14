@@ -78,6 +78,17 @@ func (h *Host) Capture(done func([]byte, error)) {
 	h.cx.Capture(h.captureRef, done)
 }
 
+// hostScene 把渲染场景与宿主的 Capture 接起来：驱动层 CapturePhoto 按
+// `interface{ Capture(func([]byte, error)) }` 断言场景（TS scene.capture），
+// 而 cx.Capture 与 captureRef 在 Host 上——不包一层照片快门永远落到
+// 「scene 不支持截图」。
+type hostScene struct {
+	game.Scene
+	host *Host
+}
+
+func (s *hostScene) Capture(done func([]byte, error)) { s.host.Capture(done) }
+
 // CreateScene 建场景（game.CreateSceneFunc）：驱动层 Mount 时调用，建好即绑定。
 func (h *Host) CreateScene(options game.SceneOptions) (game.Scene, error) {
 	s, err := newScene(options)
@@ -101,7 +112,7 @@ func (h *Host) CreateScene(options game.SceneOptions) (game.Scene, error) {
 		s.setVillagerAssets(h.villagers)
 	}
 	s.maybeBuild(h.cx, h.dev)
-	return s, nil
+	return &hostScene{Scene: s, host: h}, nil
 }
 
 // loadModels 装载物件层数据（P4.3/P4.4）：nature（树套件 / 影盘）与 buildings（三态）的

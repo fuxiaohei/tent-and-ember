@@ -33,6 +33,10 @@ func TestHostTransparentClear(t *testing.T) {
 		t.Fatalf("CreateScene：%v", err)
 	}
 	defer scene.Dispose()
+	// 驱动层 CapturePhoto 按匿名接口断言场景具备 Capture（照片快门）。
+	if _, ok := scene.(interface{ Capture(func([]byte, error)) }); !ok {
+		t.Fatal("CreateScene 返回场景未实现 Capture：照片快门会报「scene 不支持截图」")
+	}
 	select {
 	case zoom := <-zooms:
 		if zoom != 1 {

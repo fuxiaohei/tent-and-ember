@@ -11,7 +11,7 @@
 
 ## 环境
 
-- **Go 1.27.4+**（本机 go1.27.4 darwin/arm64；`go.mod` 要求 `go 1.27.4`）
+- **Go 1.27.5+**（本机 go1.27.5 darwin/arm64；`go.mod` 要求 `go 1.27.5`）
 - iOS/Android 出包另需 Xcode / NDK（v1 不做）
 - 网络：首次 `go build` 需要拉取第三方依赖（golang.org/x/sys 等）
 
@@ -19,13 +19,13 @@
 
 | 层 | 内容 | 用途 |
 | --- | --- | --- |
-| `go.mod` | `github.com/nsgo-dev/game v0.4.0-rc.3.0.20261205013953-cf5a36b751bc`、`github.com/nsgo-dev/nsgo v0.5.1-nightly.20261204.0.20261204145036-93838ced2df3` | 上游 starter 模板的**已验证组合**（[go.mod.tmpl](../repos/nsgo-game/template/template/go.mod.tmpl)），无 go.work 时的可复现基线 |
+| `go.mod` | `github.com/nsgo-dev/game v0.5.4`、`github.com/nsgo-dev/nsgo v0.6.0` | 上游 starter 模板的**已验证组合**（[go.mod.tmpl](../repos/nsgo-game/template/template/go.mod.tmpl)），无 go.work 时的可复现基线 |
 | `go.work` | `use ( . ../repos/nsgo-game ../repos/nsgo )` | 日常构建走本地固定克隆，不随上游漂移 |
 
 本地克隆当前固定在（`../repos/`，只读参考）：
 
-- `github.com/nsgo-dev/game` @ `901ad7fa139b25c8bf0f2e6e7080e9a29c9041f5`（2026-12-05）
-- `github.com/nsgo-dev/nsgo` @ `fc863c68ae1891182fc6e5a7f1ffdfa9833f98e9`（2026-12-05，含文档重写；比 game 的 go.mod 所需 `93838ced2df3` 新一天）
+- `github.com/nsgo-dev/game` @ `e7037814fac71ea00fcc41890dd6e89a4c25d098`（2026-12-12，v0.5.4）
+- `github.com/nsgo-dev/nsgo` @ `47d8f5b5b29c3214dbadea3cce437cf353d05f4c`（2026-12-10，v0.6.0）
 
 **升级规则**：只在阶段边界（计划 §8 风险表）升级；换 commit 时同步更新 ①`../repos` 克隆 ②本 README 的 SHA ③`go.mod` 的 require 版本（以上游模板 `go.mod.tmpl` 的组合为准），并在提交信息里注明。
 
@@ -72,13 +72,13 @@ go tool nsgo dev      # NSGo 本机运行（热重载）
 go tool nsgo build -target all -installers=false   # 四端出包到 dist/
 go tool nsgo check -target all                     # 全目标 vet（CI 同款）
 
-# game CLI 校验工程配置（-check 只读不改写；GOWORK=off 走 go.mod 固定版本）
-GOWORK=off go run github.com/nsgo-dev/game/cmd/game project -check sync ./cmd/tiny-town
+# game CLI 校验工程配置（-check 只读不改写；@v0.5.4 独立解析 game CLI 自身依赖）
+GOWORK=off go run github.com/nsgo-dev/game/cmd/game@v0.5.4 project -check sync ./cmd/tiny-town
 ```
 
 ## CI（P1.2）
 
-- `ci.yml`：push/PR 触发——`go vet`（ubuntu，兼 Linux 编译覆盖）、`go test`（macos，spike 的 nsgotest 需要）、`go tool nsgo check -target all`（macos）、web release 构建 + `game size` 体积预算（`benchmarks/web-budget.json`，P0.6 初拟 wasm gz ≤ 12MiB）；报告与 web 产物挂 artifact。
+- `ci.yml`：push/PR 触发——`go vet`（ubuntu，兼 Linux 编译覆盖）、`go test`（ubuntu；仅截图/G2 真窗口项走 `-target` 另跑）、`go tool nsgo check -target all`（ubuntu）、web release 构建 + `game size` 体积预算（`benchmarks/web-budget.json`，P0.6 初拟 wasm gz ≤ 12MiB）；报告与 web 产物挂 artifact。
 - `nightly-soak.yml`：**C4 soak 关门**——每晚 03:00（Asia/Shanghai）1h 无人值守跑 macOS 应用，门限「无崩溃 + RSS 增长 <10%」；`scripts/soak.sh` 可本地复用，`workflow_dispatch` 可手跑。
 - CI 统一 `GOWORK=off` 走 go.mod 钉版（本地开发走 go.work 固定克隆，两套环境都以 `go build ./...` 验证过）。
 

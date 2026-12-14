@@ -1005,17 +1005,18 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					return node
 				})
 			}
-			photoBar := core.Dynamic(func(*core.Scope) core.Node {
-				if !photoSig.Get() {
-					return core.View{}
-				}
-				return home.PhotoBar(home.PhotoBarData{
-					Phase:     photoPhase.Get(),
-					Season:    photoSeason.Get(),
-					Weather:   photoWeather.Get(),
-					Capturing: photoCapturing.Get(),
-					Hint:      photoHint.Get(),
-				}, home.PhotoBarActions{
+			photoBar := home.PhotoBar(
+				func() bool { return photoSig.Get() },
+				func() home.PhotoBarData {
+					return home.PhotoBarData{
+						Phase:     photoPhase.Get(),
+						Season:    photoSeason.Get(),
+						Weather:   photoWeather.Get(),
+						Capturing: photoCapturing.Get(),
+						Hint:      photoHint.Get(),
+					}
+				},
+				home.PhotoBarActions{
 					PickPhase: pickPhotoPhase,
 					PickSeason: func(season string) {
 						photoSeason.Set(season)
@@ -1028,7 +1029,6 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					Capture: takePhoto,
 					Exit:    exitPhoto,
 				}, photoSeasonOpen, photoWeatherOpen, photoPhaseOpen, photoMutex)
-			})
 			return core.View{
 				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0)},
 				Children: []core.Node{

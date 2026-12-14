@@ -56,93 +56,116 @@ type PhotoBarActions struct {
 
 // PhotoBar 画浮条（TS <div class="home_photo-bar" role="group">）。
 // 三枚下拉的开合信号由壳建在长命 scope（重建不丢）；mutex 是「开一个关其它」。
-func PhotoBar(d PhotoBarData, a PhotoBarActions, seasonOpen, weatherOpen, phaseOpen *core.Signal[bool], mutex func()) core.Node {
-	t := i18n.T()
-
-	seasonOpts := []widgets.Option{}
-	for _, s := range sim.SeasonOrder {
-		s := s
-		seasonOpts = append(seasonOpts, widgets.Option{
-			Key:   s,
-			Icon:  seasonIconName(s),
-			Title: func() string { return i18n.T().Season.Name[s] },
-		})
-	}
-	weatherOpts := make([]widgets.Option, 0, 4)
-	for _, w := range sim.Weathers {
-		w := w
-		weatherOpts = append(weatherOpts, widgets.Option{
-			Key:   w,
-			Icon:  photoWeatherIcon[w],
-			Title: func() string { return i18n.T().Weather.Name[w] },
-		})
-	}
-	phaseOpts := make([]widgets.Option, 0, 4)
-	for _, p := range photoPhases {
-		p := p
-		phaseOpts = append(phaseOpts, widgets.Option{
-			Key:   p,
-			Icon:  photoPhaseIcon[p],
-			Title: func() string { return i18n.T().Photo.PhaseName[p] },
-		})
-	}
-
-	kids := []core.Node{
-		widgets.Dropdown(widgets.DropdownData{
-			TestID:   "photo-season",
-			Label:    func() string { return i18n.T().Season.Label },
-			Options:  seasonOpts,
-			Current:  func() string { return d.Season },
-			Open:     seasonOpen,
-			OnToggle: mutex,
-		}, a.PickSeason),
-		widgets.Dropdown(widgets.DropdownData{
-			TestID:   "photo-weather",
-			Label:    func() string { return i18n.T().Weather.Label },
-			Options:  weatherOpts,
-			Current:  func() string { return d.Weather },
-			Open:     weatherOpen,
-			OnToggle: mutex,
-		}, a.PickWeather),
-		widgets.Dropdown(widgets.DropdownData{
-			TestID:   "photo-phase",
-			Label:    func() string { return i18n.T().Photo.Phase },
-			Options:  phaseOpts,
-			Current:  func() string { return d.Phase },
-			Open:     phaseOpen,
-			OnToggle: mutex,
-		}, a.PickPhase),
-		photoBarButton("photo-capture", t.Photo.Capture, "Camera", d.Capturing, a.Capture),
-		photoBarButton("photo-exit", t.Photo.Exit, "X", false, a.Exit),
-	}
-	if d.Hint != "" {
-		kids = append(kids, core.Text{ // .home_photo-hint：#b45309 15px（存不下 2 秒自收）
-			Content: d.Hint,
-			Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xb45309)),
-		})
-	}
-
+//
+// 静态壳 + Dynamic 内容（同 Hud.toastNode，差异账本第 27 条）：满宽层的
+// PointerEvents 必须在非 Dynamic 节点上——Dynamic 重建出的子树里指针继承
+// 不会重算、props 停在 Auto，照片模式时整条底部会吃掉画布点击。壳建一次、
+// StyleFunc 读 visible 切 Display；按钮组才是 Dynamic 子节点。
+func PhotoBar(visible func() bool, data func() PhotoBarData, a PhotoBarActions, seasonOpen, weatherOpen, phaseOpen *core.Signal[bool], mutex func()) core.Node {
 	return core.View{
-		TestID: "hud-photo-bar",
-		Role:   core.RoleGroup,
-		Label:  t.Photo.Label,
-		Style: core.Style{
-			Position:       core.Absolute,
-			Left:           core.Pt(0),
-			Right:          core.Pt(0),
-			Bottom:         core.Pt(16),
-			Direction:      core.Row,
-			AlignItems:     core.AlignCenter,
-			JustifyContent: core.JustifyCenter,
-			Gap:            8,
-			Padding:        core.Symmetric(6, 8),
-			BorderWidth:    1,
-			BorderColor:    core.RGB(tokens.Border),
-			CornerRadius:   12,
-			Background:     core.RGBA(0xffffff, 0.96), // TS 0.92+blur（账本：实底代磨砂）
-			PointerEvents:  core.PointerEventsNone,
+		TestID:    "hud-photo-bar",
+		Role:      core.RoleGroup,
+		LabelFunc: func() string { return i18n.T().Photo.Label },
+		StyleFunc: func() core.Style {
+			s := core.Style{
+				Position:       core.Absolute,
+				Left:           core.Pt(0),
+				Right:          core.Pt(0),
+				Bottom:         core.Pt(16),
+				Direction:      core.Row,
+				AlignItems:     core.AlignCenter,
+				JustifyContent: core.JustifyCenter,
+				Padding:        core.Symmetric(6, 8),
+				BorderWidth:    1,
+				BorderColor:    core.RGB(tokens.Border),
+				CornerRadius:   12,
+				Background:     core.RGBA(0xffffff, 0.96), // TS 0.92+blur（账本：实底代磨砂）
+				PointerEvents:  core.PointerEventsNone,
+			}
+			if !visible() {
+				s.Display = core.DisplayNone
+			}
+			return s
 		},
-		Children: kids,
+		Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
+			if !visible() {
+				return core.View{}
+			}
+			d := data()
+			t := i18n.T()
+
+			seasonOpts := []widgets.Option{}
+			for _, s := range sim.SeasonOrder {
+				s := s
+				seasonOpts = append(seasonOpts, widgets.Option{
+					Key:   s,
+					Icon:  seasonIconName(s),
+					Title: func() string { return i18n.T().Season.Name[s] },
+				})
+			}
+			weatherOpts := make([]widgets.Option, 0, 4)
+			for _, w := range sim.Weathers {
+				w := w
+				weatherOpts = append(weatherOpts, widgets.Option{
+					Key:   w,
+					Icon:  photoWeatherIcon[w],
+					Title: func() string { return i18n.T().Weather.Name[w] },
+				})
+			}
+			phaseOpts := make([]widgets.Option, 0, 4)
+			for _, p := range photoPhases {
+				p := p
+				phaseOpts = append(phaseOpts, widgets.Option{
+					Key:   p,
+					Icon:  photoPhaseIcon[p],
+					Title: func() string { return i18n.T().Photo.PhaseName[p] },
+				})
+			}
+
+			kids := []core.Node{
+				widgets.Dropdown(widgets.DropdownData{
+					TestID:   "photo-season",
+					Label:    func() string { return i18n.T().Season.Label },
+					Options:  seasonOpts,
+					Current:  func() string { return d.Season },
+					Open:     seasonOpen,
+					OnToggle: mutex,
+				}, a.PickSeason),
+				widgets.Dropdown(widgets.DropdownData{
+					TestID:   "photo-weather",
+					Label:    func() string { return i18n.T().Weather.Label },
+					Options:  weatherOpts,
+					Current:  func() string { return d.Weather },
+					Open:     weatherOpen,
+					OnToggle: mutex,
+				}, a.PickWeather),
+				widgets.Dropdown(widgets.DropdownData{
+					TestID:   "photo-phase",
+					Label:    func() string { return i18n.T().Photo.Phase },
+					Options:  phaseOpts,
+					Current:  func() string { return d.Phase },
+					Open:     phaseOpen,
+					OnToggle: mutex,
+				}, a.PickPhase),
+				photoBarButton("photo-capture", t.Photo.Capture, "Camera", d.Capturing, a.Capture),
+				photoBarButton("photo-exit", t.Photo.Exit, "X", false, a.Exit),
+			}
+			if d.Hint != "" {
+				kids = append(kids, core.Text{ // .home_photo-hint：#b45309 15px（存不下 2 秒自收）
+					Content: d.Hint,
+					Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xb45309)),
+				})
+			}
+			return core.View{
+				Style: core.Style{
+					Direction:      core.Row,
+					AlignItems:     core.AlignCenter,
+					JustifyContent: core.JustifyCenter,
+					Gap:            8,
+				},
+				Children: kids,
+			}
+		})},
 	}
 }
 
