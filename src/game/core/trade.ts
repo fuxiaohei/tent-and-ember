@@ -15,6 +15,7 @@ import {
   TRADE_BUY_MARKUP,
   TRADE_BUY_RATE,
   TRADE_OFFER_COUNT,
+  TRADE_SPECS,
   type TradeSpec,
 } from '@src/game/core/balance'
 import {
@@ -23,12 +24,23 @@ import {
   type PlaceableBuilding,
 } from '@src/game/core/construction'
 import {
+  AGE3_RESOURCE_KINDS,
   BASIC_RESOURCE_KINDS,
   RESOURCE_KINDS,
   type ResourceKind,
   type ResourceStock,
 } from '@src/game/core/resources'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
+
+/**
+ * 卖池按纪元分档：AGE3 起才卖黏土 / 砖 / 金属 / 工具，之前只有六种基础货。
+ * 每次来访在池里摇 `TRADE_OFFER_COUNT` 种，同一年同一批、一年一换。
+ */
+export function tradePoolOf(age: number): readonly TradeSpec[] {
+  return age >= 3
+    ? TRADE_SPECS
+    : TRADE_SPECS.filter((spec) => !AGE3_RESOURCE_KINDS.some((kind) => kind === spec.kind))
+}
 
 /** 一行卖单：这一步多少单位、换多少金币 */
 export interface TradeOffer {
@@ -121,7 +133,9 @@ const ORDER_PRODUCERS: Readonly<Partial<Record<ResourceKind, readonly PlaceableB
   fish: ['fishery'],
   plank: ['sawmill'],
   'smoked-fish': ['smokehouse'],
+  clay: ['clay-pit'],
   brick: ['brick-kiln'],
+  metal: ['iron-mine'],
   tools: ['workshop'],
 }
 

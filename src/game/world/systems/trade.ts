@@ -1,7 +1,7 @@
 /**
  * 交易：商队在场时把整单资源一次换成金币。
- * 清单与价目按「种子 + 年份」现摇（`core/trade.ts`）；扣货先营地后仓库，金币进营地 ——
- * 价永远比一步的量小，换完仓只会更空。不合法的单（商队不在场 / 余数 / 清单外 / 全零）当没点。
+ * 清单与价目按「种子 + 年份」现摇、池按纪元分档（`core/trade.ts`）；扣货先营地后仓库，金币进营地。
+ * 不合法的单（商队不在场 / 余数 / 清单外 / 全零）当没点。
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
 import { caravanVisitAt } from '@src/game/core/caravan'
@@ -9,7 +9,7 @@ import { ORDER_XP, TRADE_SPECS } from '@src/game/core/balance'
 import { isCampBuilding, storageCapacityOf } from '@src/game/core/construction'
 import { grantExperience } from '@src/game/core/experience'
 import { marketRateAt } from '@src/game/core/gameTime'
-import { buyOfferOf, tradeOfferOf } from '@src/game/core/trade'
+import { buyOfferOf, tradeOfferOf, tradePoolOf } from '@src/game/core/trade'
 import type { ResourceCost } from '@src/game/core/resources'
 import { spendResources, storageTotal, storeResource } from '@src/game/core/resources'
 import {
@@ -32,6 +32,7 @@ export const tradeResources = System(
       time: readResource(Time),
       grid: readResource(Grid),
       caravan: readResource(Caravan),
+      experience: readResource(Experience),
       storage: writeResource(Storage),
       chronicle: writeResource(Chronicle),
     },
@@ -49,7 +50,7 @@ export const tradeResources = System(
     // 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
     const seed = resources.grid.get().seed
     const offer = tradeOfferOf(
-      TRADE_SPECS,
+      tradePoolOf(resources.experience.get().state.age),
       seed,
       trip.year,
       marketRateAt(resources.time.get().seconds, seed),

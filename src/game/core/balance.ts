@@ -570,7 +570,10 @@ export interface TradeSpec {
   readonly band: readonly [number, number]
 }
 
-/** 能卖给商队的资源：价永远比一步的量小（换完仓只会更空） */
+/**
+ * 能卖给商队的资源：原料与板 / 熏鱼的价永远比一步的量小（换完仓只会更空）；
+ * 黏土 / 金属 = 石头带 × 1.2（取整），砖 / 工具 = 原料价值 × 1.6，两行准许价超过步长。
+ */
 export const TRADE_SPECS: readonly TradeSpec[] = [
   { kind: 'wood', lot: 20, band: [2, 4] },
   { kind: 'stone', lot: 20, band: [3, 5] },
@@ -578,8 +581,10 @@ export const TRADE_SPECS: readonly TradeSpec[] = [
   { kind: 'fish', lot: 20, band: [2, 3] },
   { kind: 'plank', lot: 10, band: [5, 8] },
   { kind: 'smoked-fish', lot: 10, band: [4, 6] },
-  { kind: 'brick', lot: 10, band: [5, 8] },
-  { kind: 'tools', lot: 10, band: [6, 9] },
+  { kind: 'clay', lot: 20, band: [4, 6] },
+  { kind: 'brick', lot: 10, band: [10, 16] },
+  { kind: 'metal', lot: 20, band: [4, 6] },
+  { kind: 'tools', lot: 10, band: [10, 16] },
 ]
 
 /** 买入价是卖价上限的倍数：价 = 卖价上限 × 2 + 1，恒高于卖价上限（买来转卖不赚） */
@@ -602,7 +607,7 @@ export const ORDER_PRICE_RATE = 2
 /** 交齐一张订单给多少经验 */
 export const ORDER_XP = 5
 
-/** 一条产线的日产量估算（订单估量用）：木 / 鱼 / 石各一座场、食一个种植园、加工品一座坊；没产线的货按 0 */
+/** 一条产线的日产量估算（订单估量用）：采集各一座场、食一个种植园、加工品一座坊；没产线的货按 0 */
 export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   wood: 17,
   stone: 8.5,
@@ -611,9 +616,9 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   plank: 5.7,
   'smoked-fish': 5.7,
   coin: 0,
-  clay: 0,
+  clay: 17,
   brick: 3.8,
-  metal: 0,
+  metal: 8.5,
   tools: 3.8,
 }
 

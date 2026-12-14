@@ -17,6 +17,7 @@ import {
   tradableLotsOf,
   tradeOfferOf,
   tradeOrdersOf,
+  tradePoolOf,
   type TradeOffer,
 } from '@src/game/core/trade'
 import {
@@ -27,7 +28,7 @@ import {
 } from '@src/game/core/resources'
 
 describe('商队卖单', () => {
-  it('卖单生成：价在带内且低于一步的量；同种子同年稳定，池大才 6 选 n', () => {
+  it('卖单生成：价在带内、原料行的价低于一步的量；同种子同年稳定，池大才 6 选 n、落选的换年份换人', () => {
     const offer = tradeOfferOf(TRADE_SPECS, 4242, 1)
     expect({
       pickSix:
@@ -35,19 +36,19 @@ describe('商队卖单', () => {
         offer.every((row) => TRADE_SPECS.some((spec) => spec.kind === row.kind)),
       inBand: offer.every((row) => {
         const band = TRADE_SPECS.find((spec) => spec.kind === row.kind)!.band
-        return (
-          Number.isInteger(row.price) &&
-          row.price >= band[0] &&
-          row.price <= band[1] &&
-          row.price < row.lot
-        )
+        return Number.isInteger(row.price) && row.price >= band[0] && row.price <= band[1]
       }),
+      // 换完仓只会更空：原料 / 板 / 熏鱼的价比一步的量小；砖 / 工具 1.6× 原料价，准许价过步长
+      rawUnderLot: offer
+        .filter((row) => row.kind !== 'brick' && row.kind !== 'tools')
+        .every((row) => row.price < row.lot),
       lotsRight: offer.every((row) =>
         TRADE_SPECS.some((spec) => spec.kind === row.kind && spec.lot === row.lot),
       ),
     }).toEqual({
       pickSix: true,
       inBand: true,
+      rawUnderLot: true,
       lotsRight: true,
     })
 
@@ -61,21 +62,40 @@ describe('商队卖单', () => {
         distinct: new Set(years).size > 1,
       }).toEqual({ stable: true, distinct: true })
     }
+  })
 
-    {
-      // 池大过栏位数（再补一种假 coin）：每次只开 6 种，落选的换年份可以换人
-      const pool: readonly TradeSpec[] = [...TRADE_SPECS, { kind: 'coin', lot: 5, band: [1, 2] }]
-      const pick = (year: number): string[] =>
-        tradeOfferOf(pool, 4242, year)
-          .map((row) => row.kind)
-          .sort()
-      const once = pick(1).join()
-      expect({
-        count: pick(1).length,
-        stable: once === pick(1).join(),
-        distinct: new Set([1, 2, 3, 4, 5, 6].map((year) => pick(year).join())).size > 1,
-      }).toEqual({ count: TRADE_OFFER_COUNT, stable: true, distinct: true })
+  it('卖池按纪元分档：AGE1 / AGE2 六种基础货，AGE3 十种（黏土 / 砖 / 金属 / 工具上桌）', () => {
+    const kindsOf = (age: number): string[] => tradePoolOf(age).map((spec) => spec.kind)
+    expect({
+      age1: kindsOf(1),
+      age2: kindsOf(2),
+      age3Count: kindsOf(3).length,
+      age3New: (['clay', 'brick', 'metal', 'tools'] as const).every((kind) =>
+        kindsOf(3).includes(kind),
+      ),
+    }).toEqual({
+      age1: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
+      age2: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
+      age3Count: 10,
+      age3New: true,
+    })
+  })
+
+  it('定价规则：黏土 / 金属 = 石头 1.2×、砖 / 工具 = 1.6× 原料价值（带内取整留 ±0.1）', () => {
+    const unit = (kind: ResourceKind): number => {
+      const { lot, band } = TRADE_SPECS.find((spec) => spec.kind === kind)!
+      return (band[0] + band[1]) / 2 / lot
     }
+    const near = (value: number, target: number): boolean => Math.abs(value - target) <= 0.1
+    // 1 砖 = 2 木 + 2 黏土；1 工具 = 2 木 + 2 金属
+    const brickCost = 2 * unit('wood') + 2 * unit('clay')
+    const toolsCost = 2 * unit('wood') + 2 * unit('metal')
+    expect({
+      clay: near(unit('clay') / unit('stone'), 1.2),
+      metal: near(unit('metal') / unit('stone'), 1.2),
+      brick: near(unit('brick') / brickCost, 1.6),
+      tools: near(unit('tools') / toolsCost, 1.6),
+    }).toEqual({ clay: true, metal: true, brick: true, tools: true })
   })
 
   it('可卖整步按库存凑：余数不算', () => {

@@ -45,7 +45,7 @@ import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { MapProps } from '@src/game/core/hex/props'
 import { caravanVisitAt } from '@src/game/core/caravan'
-import { buyOfferOf, tradeOfferOf, tradableLotsOf } from '@src/game/core/trade'
+import { buyOfferOf, tradeOfferOf, tradePoolOf, tradableLotsOf } from '@src/game/core/trade'
 import { dailyConsumptionOf, winterConsumptionOf } from '@src/game/core/consumption'
 import { age2Unlocks, experienceCapOf, experienceViewOf } from '@src/game/core/experience'
 import {
@@ -322,7 +322,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const visit = caravanState === null ? null : caravanVisitAt(time.seconds, caravanState)
       const marketSite = sites.find((site) => site.building === 'market')
       const tradeOffer = tradeOfferOf(
-        TRADE_SPECS,
+        tradePoolOf(experience.state.age),
         grid.seed,
         caravanState?.year ?? calendarAt(time.seconds).year,
         marketRateAt(time.seconds, grid.seed),

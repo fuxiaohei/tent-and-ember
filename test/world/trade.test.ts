@@ -8,6 +8,7 @@ import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'
+import { age2Town } from './fixtures'
 
 /** 开一局（有钱可卖），可选把市场落在第一块空地上 */
 function town(
@@ -44,6 +45,17 @@ function campedAt(world: ReturnType<typeof createGameWorld>): void {
 }
 
 describe('商队交易（世界）', () => {
+  it('卖单按纪元分档：AGE2 的小镇只开六种基础货，砖 / 工具 / 黏土 / 金属不上桌', () => {
+    expect(age2Town().view().trade.offer.map((row) => row.kind)).toEqual([
+      'wood',
+      'stone',
+      'food',
+      'fish',
+      'plank',
+      'smoked-fish',
+    ])
+  })
+
   it('卖出锁因与成交：没市场 / 没商队拦住；成交扣整步、金币按当次价进营地', () => {
     const idle = town(gameSecondsOf(1, 'summer', 3, 15), false).view().trade
     const world = town(gameSecondsOf(1, 'summer', 3, 15), true)
