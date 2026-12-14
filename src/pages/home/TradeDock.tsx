@@ -48,12 +48,12 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   'tree-planting': IconSapling,
   corn: IconCorn,
   tax: IconTax,
-  CabbageHead: IconCabbageHead,
-  WheatEar: IconWheatEar,
+  'cabbage-head': IconCabbageHead,
+  'wheat-ear': IconWheatEar,
   'stone-residence': IconStoneResidence,
   bricks: IconBrickKiln,
-  StonePit: IconStonePit,
-  ToolForge: IconToolForge,
+  'dig-stone': IconStonePit,
+  'tool-forge': IconToolForge,
   land1: IconLand,
 }
 

@@ -176,14 +176,14 @@ export const EXPANSION_SALT = 0x243f6a88
 /** AGE III 的科技卡：只做展示 —— 点了给「科技开发中」，购买与效果都还没做 */
 export const AGE3_TECH_SPECS = [
   {
-    id: 'CabbageHead',
+    id: 'cabbage-head',
     cost: [
       { kind: 'food', amount: 200 },
       { kind: 'coin', amount: 50 },
     ],
   },
   {
-    id: 'WheatEar',
+    id: 'wheat-ear',
     cost: [
       { kind: 'food', amount: 300 },
       { kind: 'coin', amount: 60 },
@@ -206,7 +206,7 @@ export const AGE3_TECH_SPECS = [
     ],
   },
   {
-    id: 'StonePit',
+    id: 'dig-stone',
     cost: [
       { kind: 'wood', amount: 200 },
       { kind: 'stone', amount: 100 },
@@ -214,7 +214,7 @@ export const AGE3_TECH_SPECS = [
     ],
   },
   {
-    id: 'ToolForge',
+    id: 'tool-forge',
     cost: [
       { kind: 'wood', amount: 300 },
       { kind: 'metal', amount: 100 },

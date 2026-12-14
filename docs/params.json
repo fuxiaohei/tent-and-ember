@@ -185,7 +185,7 @@
       "EXPANSION_SALT": 608135816,
       "AGE3_TECH_SPECS": [
         {
-          "id": "CabbageHead",
+          "id": "cabbage-head",
           "cost": [
             {
               "kind": "food",
@@ -198,7 +198,7 @@
           ]
         },
         {
-          "id": "WheatEar",
+          "id": "wheat-ear",
           "cost": [
             {
               "kind": "food",
@@ -245,7 +245,7 @@
           ]
         },
         {
-          "id": "StonePit",
+          "id": "dig-stone",
           "cost": [
             {
               "kind": "wood",
@@ -262,7 +262,7 @@
           ]
         },
         {
-          "id": "ToolForge",
+          "id": "tool-forge",
           "cost": [
             {
               "kind": "wood",

@@ -14,7 +14,7 @@ const ids = (cards: readonly { readonly id: TechId }[]): TechId[] => cards.map((
 describe('商店科技卡的栏位', () => {
   it('AGE III 从七张里抽 3 张不重复，land1 没买必占一栏，买下的不进池，池不满 3 全给', () => {
     const age3Ids: readonly string[] = AGE3_TECH_SPECS.map((tech) => tech.id)
-    const owned: TechId[] = ['CabbageHead', 'WheatEar', 'bricks']
+    const owned: TechId[] = ['cabbage-head', 'wheat-ear', 'bricks']
     const fresh = techCardSlots(3, [], RAND)
     const afterBuy = techCardSlots(3, owned, RAND)
     const landOwned = techCardSlots(3, ['land1'], RAND)
