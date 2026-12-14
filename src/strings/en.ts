@@ -628,7 +628,7 @@ export const en = {
         'wheat-ear': 'Plantations can grow wheat',
         'stone-residence': 'Unlocks the stone residence building',
         bricks: 'Unlocks brick buildings',
-        'dig-stone': 'Unlocks the stone pit',
+        'dig-stone': 'Unlocks the stone yard',
         'tool-forge': 'Unlocks the tool forge',
         land1: 'Unlocks a second map',
       } satisfies Record<Exclude<TechId, 'tax' | 'corn'>, string>,
@@ -683,6 +683,7 @@ export const en = {
     cropType: {
       berry: 'Berry',
       corn: 'Corn',
+      cabbage: 'Cabbage',
     } satisfies Record<CropId, string>,
     /** 田的作物与茬口，如 "Berry · Sown" */
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
@@ -870,7 +871,7 @@ export const en = {
       'migrant-camp': 'Migrant camp',
       'festival-center': 'Festival center',
       quarry: 'Quarry',
-      'stone-pit': 'Stone pit',
+      'stone-yard': 'Stone yard',
       'clay-pit': 'Clay pit',
       'brick-kiln': 'Brick kiln',
       workshop: 'Workshop',

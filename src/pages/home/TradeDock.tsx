@@ -9,6 +9,7 @@ import {
   CORN_MULTIPLIER,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
+  isBuyableTech,
   type TechCard,
   type TechId,
 } from '@src/game/core/balance'
@@ -70,8 +71,6 @@ function blurbOf(tech: TechCard): string {
 }
 
 export interface TradeDockProps {
-  /** 当前纪元：3 起科技区只展示 AGE III 那批 */
-  readonly age: number
   /** 锁因：`null` = 解锁 */
   readonly reason: 'no-market' | 'no-caravan' | null
   /** 本次来访的可卖清单 */
@@ -426,8 +425,8 @@ export function TradeDock(props: TradeDockProps) {
                 <For each={shownTechs()}>
                   {(tech, index) => {
                     const Icon = TECH_ICONS[tech.id]
-                    // land1（拓土）是 AGE III 里唯一真买的；其余卡只展示
-                    const buyable = tech.id === 'land1' || props.age < 3
+                    // 没实装的 AGE III 卡只展示；点了给「科技开发中」
+                    const buyable = isBuyableTech(tech.id)
                     const costLabel = tech.cost
                       .map((cost) =>
                         strings.build.costAria(strings.resources.name[cost.kind], cost.amount),

@@ -244,6 +244,17 @@ export function techSpecOf(id: TechId): TechCard | undefined {
   )
 }
 
+/** AGE III 里已经实装、能真买的科技卡；其余只展示，点了给「科技开发中」 */
+export const BUYABLE_AGE3_TECHS = ['land1', 'cabbage-head'] as const
+
+/** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
+export function isBuyableTech(id: TechId): boolean {
+  return (
+    (BUYABLE_AGE3_TECHS as readonly string[]).includes(id) ||
+    TECH_SPECS.some((entry) => entry.id === id)
+  )
+}
+
 /**
  * 商店科技卡的栏位：当前纪元那一批里还没买的随机抽，不够栏位数就全给。
  * AGE III 的 `land1`（第二片地图）没买就必占一栏。`rand` 可注入，测试用。
@@ -706,36 +717,62 @@ export const FISHERY_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
 
 // —— 种植园的田 ——
 
-/** 从种下到成熟要多少游戏小时：18 小时（所有作物一样） */
+/** 从种下到成熟要多少游戏秒：莓果 18 小时，别的作物按倍率从它派生 */
 export const CROP_GROW_GAME_SECONDS = 18 * 60 * 60
 
-/** 播种态到成长态的分界：6 小时 */
+/** 播种态到成长态的分界：莓果 6 小时 */
 export const CROP_SPROUT_GAME_SECONDS = 6 * 60 * 60
 
-/** 一种作物的规格：一茬产量区间与每小时采摘量 */
+/** 一种作物的规格：一茬产量区间、每小时采摘量与生长快慢 */
 export interface CropSpec {
   readonly yieldMin: number
   readonly yieldMax: number
   readonly harvestPerHour: number
+  /** 从种下到熟的游戏秒 */
+  readonly growGameSeconds: number
+  /** 播种态到成长态的分界 */
+  readonly sproutGameSeconds: number
 }
 
 /** 莓果的数值：所有作物的基准 */
-export const BERRY_SPEC: CropSpec = { yieldMin: 30, yieldMax: 60, harvestPerHour: 4 }
+export const BERRY_SPEC: CropSpec = {
+  yieldMin: 30,
+  yieldMax: 60,
+  harvestPerHour: 4,
+  growGameSeconds: CROP_GROW_GAME_SECONDS,
+  sproutGameSeconds: CROP_SPROUT_GAME_SECONDS,
+}
 
 /** 玉米的加成：产量与采摘速度都是莓果的 1.5 倍 */
 export const CORN_MULTIPLIER = 1.5
 
-/** 玉米的数值：按倍率从莓果派生 */
+/** 玉米的数值：按倍率从莓果派生，生长快慢与莓果一样 */
 export const CORN_SPEC: CropSpec = {
   yieldMin: Math.round(BERRY_SPEC.yieldMin * CORN_MULTIPLIER),
   yieldMax: Math.round(BERRY_SPEC.yieldMax * CORN_MULTIPLIER),
   harvestPerHour: BERRY_SPEC.harvestPerHour * CORN_MULTIPLIER,
+  growGameSeconds: BERRY_SPEC.growGameSeconds,
+  sproutGameSeconds: BERRY_SPEC.sproutGameSeconds,
+}
+
+/** 包菜的口径：产量 0.8 倍，生长与采摘都是 1.2 倍速 —— 快但不肥 */
+export const CABBAGE_YIELD_MULTIPLIER = 0.8
+export const CABBAGE_SPEED_MULTIPLIER = 1.2
+
+/** 包菜的数值：按两个倍率从莓果派生 */
+export const CABBAGE_SPEC: CropSpec = {
+  yieldMin: Math.round(BERRY_SPEC.yieldMin * CABBAGE_YIELD_MULTIPLIER),
+  yieldMax: Math.round(BERRY_SPEC.yieldMax * CABBAGE_YIELD_MULTIPLIER),
+  harvestPerHour: BERRY_SPEC.harvestPerHour * CABBAGE_SPEED_MULTIPLIER,
+  growGameSeconds: BERRY_SPEC.growGameSeconds / CABBAGE_SPEED_MULTIPLIER,
+  sproutGameSeconds: BERRY_SPEC.sproutGameSeconds / CABBAGE_SPEED_MULTIPLIER,
 }
 
 /** 每种作物的数值：结算按作物查这张表 */
 export const CROP_SPECS: Readonly<Record<CropId, CropSpec>> = {
   berry: BERRY_SPEC,
   corn: CORN_SPEC,
+  cabbage: CABBAGE_SPEC,
 }
 
 /** 新种植园默认种什么 */

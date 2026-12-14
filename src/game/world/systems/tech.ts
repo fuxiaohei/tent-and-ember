@@ -3,11 +3,11 @@
  */
 import { System, readResource, service, writeResource } from '@src/ecs'
 import {
-  AGE3_TECH_SPECS,
   DAY_GAME_SECONDS,
   EXPERIENCE_UNLOCK_GAIN,
-  TECH_SPECS,
+  isBuyableTech,
   techCardSlots,
+  techSpecOf,
 } from '@src/game/core/balance'
 import { grantExperience } from '@src/game/core/experience'
 import { spendResources } from '@src/game/core/resources'
@@ -58,7 +58,7 @@ export const refreshOffer = System(
 )
 
 /**
- * 买科技：AGE II 三张与 AGE III 的 `land1`（拓土）能真买，其余 AGE III 卡只展示；
+ * 买科技：AGE II 三张与实装了的 AGE III 卡能真买，其余 AGE III 卡只展示；
  * 已经买过 / 付不起都当没点。买 Taxation 时把结算起点设成最近的 12:00 ——
  * 当天正午前买，当天就能收到第一笔。
  */
@@ -78,9 +78,7 @@ export const buyTech = System(
     const id = services.input.buyTech
     services.input.buyTech = undefined
     if (id === undefined) return
-    const spec =
-      TECH_SPECS.find((entry) => entry.id === id) ??
-      (id === 'land1' ? AGE3_TECH_SPECS.find((entry) => entry.id === id) : undefined)
+    const spec = isBuyableTech(id) ? techSpecOf(id) : undefined
     if (spec === undefined) return
     const tech = resources.tech.get()
     const owned = tech?.owned ?? []

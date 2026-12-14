@@ -67,7 +67,7 @@ export type BuildingId =
   | 'migrant-camp'
   | 'festival-center'
   | 'quarry'
-  | 'stone-pit'
+  | 'stone-yard'
   | 'clay-pit'
   | 'brick-kiln'
   | 'iron-mine'
@@ -163,7 +163,7 @@ export type CropStage = (typeof CROP_STAGES)[number]
 export const DEFAULT_CROP_STAGE: CropStage = 'ripe'
 
 /** 田里种的是什么：莓果与玉米 */
-export type CropId = 'berry' | 'corn'
+export type CropId = 'berry' | 'corn' | 'cabbage'
 
 /** 田地：每加一种作物就往这个联合类型里加 */
 export type FieldId = 'berry-field' | 'corn-field' | 'wheat-field' | 'cabbage-field'
@@ -172,8 +172,8 @@ export type FieldId = 'berry-field' | 'corn-field' | 'wheat-field' | 'cabbage-fi
 export interface FieldSpecimen {
   readonly kind: 'field'
   readonly id: FieldId
-  /** 种的是什么：小麦与卷心菜还在素材阶段，没进玩法的 `CropId` */
-  readonly crop: CropId | 'wheat' | 'cabbage'
+  /** 种的是什么：小麦还在素材阶段，没进玩法的 `CropId` */
+  readonly crop: CropId | 'wheat'
   readonly terrain: Terrain
 }
 
@@ -329,7 +329,8 @@ const BUILDING_SHEET = {
   // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
   'festival-center': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },
-  'stone-pit': { terrain: 'gravel' },
+  // 采石场的两格升级：主格沿用采石场、隔壁那格是挖下去的石坑
+  'stone-yard': { terrain: 'gravel' },
   'clay-pit': { terrain: 'meadow' },
   'brick-kiln': { terrain: 'grass', smoke: true },
   'iron-mine': { terrain: 'gravel' },

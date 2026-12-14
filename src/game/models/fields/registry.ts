@@ -23,4 +23,5 @@ export const FIELDS: Record<FieldId, (stage: CropStage) => BuildingParts> = {
 export const FIELD_OF_CROP: Record<CropId, FieldId> = {
   berry: 'berry-field',
   corn: 'corn-field',
+  cabbage: 'cabbage-field',
 }

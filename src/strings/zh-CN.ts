@@ -492,7 +492,7 @@ export const zhCN = {
         'wheat-ear': '种植园支持小麦田',
         'stone-residence': '解锁石院居所建筑',
         bricks: '解锁砖头建筑',
-        'dig-stone': '解锁矿坑',
+        'dig-stone': '解锁石料场',
         'tool-forge': '解锁工具厂',
         land1: '解锁第二片地图',
       },
@@ -530,7 +530,7 @@ export const zhCN = {
     /** 商队在这一格的状态：白天来访 / 过夜 */
     caravanValue: { resting: '来访', camped: '扎营' },
     crop: '作物',
-    cropType: { berry: '浆果', corn: '玉米' },
+    cropType: { berry: '浆果', corn: '玉米', cabbage: '包菜' },
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
     /** 这一格是补种的幼林：写明是年轻的树，右边给长到几成 */
     youngTrees: '幼林',
@@ -669,7 +669,7 @@ export const zhCN = {
       'migrant-camp': '迁移者营地',
       'festival-center': '节庆中心',
       quarry: '采石场',
-      'stone-pit': '采石坑',
+      'stone-yard': '石料场',
       'clay-pit': '采土场',
       'brick-kiln': '砖窑',
       workshop: '工坊',

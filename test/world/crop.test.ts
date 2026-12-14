@@ -6,11 +6,11 @@ import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, placeCamp, placePlantation } from './harness'
 
-/** 一局：资源给足，营地里有人，建一座种植园并等到建成 */
+/** 一局：资源给足（买科技前还要够村民吃），营地里有人，建一座种植园并等到建成 */
 function town(): { world: GameWorld; plantation: TileCoord } {
   const world = createGameWorld({
     startSeconds: 8 * 3600,
-    resources: { ...EMPTY_RESOURCES, wood: 200, stone: 200, food: 200, coin: 200 },
+    resources: { ...EMPTY_RESOURCES, wood: 200, stone: 200, food: 500, coin: 500 },
   })
   placeCamp(world)
   const plantation = placePlantation(world)
@@ -51,6 +51,20 @@ describe('种植园的作物（世界）', () => {
     world.input.plantationCrop = { coord: plantation, crop: 'berry' }
     world.tick()
     expect(farmOf(world).crop).toBe('berry')
+  })
+
+  it('没买包菜科技换不成包菜；买下就能改种', () => {
+    const { world, plantation } = town()
+    world.input.plantationCrop = { coord: plantation, crop: 'cabbage' }
+    world.tick()
+    expect(farmOf(world).crop).toBe('berry')
+
+    world.input.buyTech = 'cabbage-head'
+    world.tick()
+    expect(world.view().trade.tech.owned).toContain('cabbage-head')
+    world.input.plantationCrop = { coord: plantation, crop: 'cabbage' }
+    world.tick()
+    expect(farmOf(world)).toEqual({ crop: 'cabbage', choices: ['berry', 'cabbage'] })
   })
 
   it('改作物只管以后新种的田：已种下的莓果田还是莓果，存档读回来也不变', () => {

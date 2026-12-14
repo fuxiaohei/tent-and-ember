@@ -691,7 +691,6 @@ export function HomeView(props: HomeViewProps) {
           {/* AGE II 才出现的一档：锁着点给提示，商队驻扎时解锁 */}
           <Show when={experience().age >= 2}>
             <TradeDock
-              age={experience().age}
               reason={trade().reason}
               offer={trade().offer}
               orders={trade().orders}

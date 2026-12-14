@@ -6,9 +6,7 @@
  * 改园里的作物只管以后新种的田。
  */
 import {
-  CROP_GROW_GAME_SECONDS,
   CROP_SPECS,
-  CROP_SPROUT_GAME_SECONDS,
   DAYS_PER_SEASON,
   DEFAULT_PLANTATION_CROP,
   GATHER_CAPACITY,
@@ -70,9 +68,19 @@ export interface PlantationFarm {
   readonly lastAt: number
 }
 
-/** 这座种植园能选的作物：玉米要买下 Corn 科技 */
+/** 每种作物是哪张科技卡解锁的：莓果不用卡 */
+const CROP_BY_TECH: readonly (readonly [TechId, CropId])[] = [
+  ['corn', 'corn'],
+  ['cabbage-head', 'cabbage'],
+]
+
+/** 这座种植园能选的作物：新作物要买下解锁它的科技卡 */
 export function cropChoicesOf(owned: readonly TechId[]): readonly CropId[] {
-  return owned.includes('corn') ? ['berry', 'corn'] : ['berry']
+  const choices: CropId[] = ['berry']
+  for (const [tech, crop] of CROP_BY_TECH) {
+    if (owned.includes(tech)) choices.push(crop)
+  }
+  return choices
 }
 
 /** 喂给场景 / 地块卡：只包含已经种下的田 */
@@ -99,8 +107,9 @@ const SEASON_SECONDS = DAYS_PER_SEASON * DAY_SECONDS
 export function fieldStageOf(field: FarmField): CropStage | null {
   if (field.plantedAt === null) return null
   if (field.harvestedAt !== null) return 'harvested'
-  if (field.grownSeconds < CROP_SPROUT_GAME_SECONDS) return 'sown'
-  if (field.grownSeconds < CROP_GROW_GAME_SECONDS) return 'growing'
+  const spec = CROP_SPECS[field.crop]
+  if (field.grownSeconds < spec.sproutGameSeconds) return 'sown'
+  if (field.grownSeconds < spec.growGameSeconds) return 'growing'
   return 'ripe'
 }
 
@@ -112,7 +121,7 @@ export function fieldRemainingOf(field: FarmField): number {
 
 /** 田长到熟的进度 0~1：从种下算起，熟了封顶 */
 export function fieldProgressOf(field: FarmField): number {
-  return Math.min(1, field.grownSeconds / CROP_GROW_GAME_SECONDS)
+  return Math.min(1, field.grownSeconds / CROP_SPECS[field.crop].growGameSeconds)
 }
 
 /** 一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田 */
@@ -317,9 +326,10 @@ export function advanceFarm(
     const preWinter = activeFarmSecondsBetween(farm.lastAt, now) / growTime
     const fields = farm.fields.map((field, index) => {
       if (field.plantedAt === null || field.harvestedAt !== null) return field
-      const grown = Math.min(CROP_GROW_GAME_SECONDS, field.grownSeconds + preWinter)
+      const spec = CROP_SPECS[field.crop]
+      const grown = Math.min(spec.growGameSeconds, field.grownSeconds + preWinter)
       const harvesting = farm.harvest?.field === index
-      if (!harvesting && grown < CROP_GROW_GAME_SECONDS) {
+      if (!harvesting && grown < spec.growGameSeconds) {
         return { ...field, grownSeconds: grown }
       }
       return {
@@ -345,9 +355,10 @@ export function advanceFarm(
   let pendingPlant = farm.pendingPlant
   let fields = farm.fields.map((field) => {
     if (field.plantedAt === null || field.harvestedAt !== null) return field
-    const grown = Math.min(CROP_GROW_GAME_SECONDS, field.grownSeconds + growSeconds)
+    const spec = CROP_SPECS[field.crop]
+    const grown = Math.min(spec.growGameSeconds, field.grownSeconds + growSeconds)
     if (grown === field.grownSeconds) return field
-    const justRipe = grown >= CROP_GROW_GAME_SECONDS && field.ripenedAt === null
+    const justRipe = grown >= spec.growGameSeconds && field.ripenedAt === null
     if (justRipe) pendingPlant = true
     return {
       ...field,

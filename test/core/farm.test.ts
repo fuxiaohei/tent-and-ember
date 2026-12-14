@@ -180,11 +180,51 @@ describe('玉米田', () => {
     expect(corn!.yield).toBeLessThanOrEqual(CROP_SPECS.corn.yieldMax)
   })
 
-  it('没买下 Corn 科技就只给莓果一种', () => {
-    expect({ before: cropChoicesOf([]), after: cropChoicesOf(['corn']) }).toEqual({
-      before: ['berry'],
-      after: ['berry', 'corn'],
+  it('没买下科技就只给莓果；玉米与包菜各要自己的卡，都买就三种', () => {
+    expect({
+      plain: cropChoicesOf([]),
+      corn: cropChoicesOf(['corn']),
+      cabbage: cropChoicesOf(['cabbage-head']),
+      both: cropChoicesOf(['cabbage-head', 'corn']),
+    }).toEqual({
+      plain: ['berry'],
+      corn: ['berry', 'corn'],
+      cabbage: ['berry', 'cabbage'],
+      both: ['berry', 'corn', 'cabbage'],
     })
+  })
+})
+
+describe('包菜田', () => {
+  it('包菜是莓果 0.8 倍产量，生长与采摘都是 1.2 倍速', () => {
+    const berry = CROP_SPECS.berry
+    const cabbage = CROP_SPECS.cabbage
+    expect({
+      yieldMin: cabbage.yieldMin / berry.yieldMin,
+      yieldMax: cabbage.yieldMax / berry.yieldMax,
+      harvestPerHour: cabbage.harvestPerHour / berry.harvestPerHour,
+      grow: berry.growGameSeconds / cabbage.growGameSeconds,
+    }).toEqual({ yieldMin: 0.8, yieldMax: 0.8, harvestPerHour: 1.2, grow: 1.2 })
+  })
+
+  it('包菜 15 小时就熟、莓果还在长；采一小时的量按 1.2 倍速算', () => {
+    const cabbageFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'cabbage')
+    const at = CROP_SPECS.cabbage.growGameSeconds
+    const cabbageGrown = advanceFarm(cabbageFarm, at, SEED, false)
+    const berryGrown = advanceFarm(freshFarm(), at, SEED, false)
+    const stageOf = (state: PlantationFarm) =>
+      fieldStageOf(state.fields.find((field) => field.plantedAt !== null)!)
+
+    // 第二天 08:00 起采，采一小时的量按包菜算
+    let farm = advanceFarm(cabbageGrown, 32 * 3600, SEED, false)
+    expect(farm.harvest).not.toBeNull()
+    const before = farm.stored
+    farm = advanceFarm(farm, 33 * 3600, SEED, false)
+    expect({
+      cabbageStage: stageOf(cabbageGrown),
+      berryStage: stageOf(berryGrown),
+    }).toEqual({ cabbageStage: 'ripe', berryStage: 'growing' })
+    expect(farm.stored - before).toBeCloseTo(CROP_SPECS.cabbage.harvestPerHour)
   })
 })
 

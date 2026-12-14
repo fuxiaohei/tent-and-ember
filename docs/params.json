@@ -289,6 +289,10 @@
         }
       ],
       "TECH_CARD_SLOTS": 3,
+      "BUYABLE_AGE3_TECHS": [
+        "land1",
+        "cabbage-head"
+      ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
       "PLANTING_DENSE_GAME_DAYS": 12,
@@ -729,24 +733,48 @@
       "BERRY_SPEC": {
         "yieldMin": 30,
         "yieldMax": 60,
-        "harvestPerHour": 4
+        "harvestPerHour": 4,
+        "growGameSeconds": 64800,
+        "sproutGameSeconds": 21600
       },
       "CORN_MULTIPLIER": 1.5,
       "CORN_SPEC": {
         "yieldMin": 45,
         "yieldMax": 90,
-        "harvestPerHour": 6
+        "harvestPerHour": 6,
+        "growGameSeconds": 64800,
+        "sproutGameSeconds": 21600
+      },
+      "CABBAGE_YIELD_MULTIPLIER": 0.8,
+      "CABBAGE_SPEED_MULTIPLIER": 1.2,
+      "CABBAGE_SPEC": {
+        "yieldMin": 24,
+        "yieldMax": 48,
+        "harvestPerHour": 4.8,
+        "growGameSeconds": 54000,
+        "sproutGameSeconds": 18000
       },
       "CROP_SPECS": {
         "berry": {
           "yieldMin": 30,
           "yieldMax": 60,
-          "harvestPerHour": 4
+          "harvestPerHour": 4,
+          "growGameSeconds": 64800,
+          "sproutGameSeconds": 21600
         },
         "corn": {
           "yieldMin": 45,
           "yieldMax": 90,
-          "harvestPerHour": 6
+          "harvestPerHour": 6,
+          "growGameSeconds": 64800,
+          "sproutGameSeconds": 21600
+        },
+        "cabbage": {
+          "yieldMin": 24,
+          "yieldMax": 48,
+          "harvestPerHour": 4.8,
+          "growGameSeconds": 54000,
+          "sproutGameSeconds": 18000
         }
       },
       "DEFAULT_PLANTATION_CROP": "berry",

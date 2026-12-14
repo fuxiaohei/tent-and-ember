@@ -22,6 +22,7 @@
 | `EXPANSION_SALT` | `608135816` |
 | `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
 | `TECH_CARD_SLOTS` | `3` |
+| `BUYABLE_AGE3_TECHS` | `["land1","cabbage-head"]` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
 | `PLANTING_DENSE_GAME_DAYS` | `12` |
@@ -131,10 +132,13 @@
 | `FISHERY_GATHER_GAME_SECONDS_IDLE` | `7200` |
 | `CROP_GROW_GAME_SECONDS` | `64800` |
 | `CROP_SPROUT_GAME_SECONDS` | `21600` |
-| `BERRY_SPEC` | `{"yieldMin":30,"yieldMax":60,"harvestPerHour":4}` |
+| `BERRY_SPEC` | `{"yieldMin":30,"yieldMax":60,"harvestPerHour":4,"growGameSeconds":64800,"sproutGameSeconds":21600}` |
 | `CORN_MULTIPLIER` | `1.5` |
-| `CORN_SPEC` | `{"yieldMin":45,"yieldMax":90,"harvestPerHour":6}` |
-| `CROP_SPECS` | `{"berry":{"yieldMin":30,"yieldMax":60,"harvestPerHour":4},"corn":{"yieldMin":45,"yieldMax":90,"harvestPerHour":6}}` |
+| `CORN_SPEC` | `{"yieldMin":45,"yieldMax":90,"harvestPerHour":6,"growGameSeconds":64800,"sproutGameSeconds":21600}` |
+| `CABBAGE_YIELD_MULTIPLIER` | `0.8` |
+| `CABBAGE_SPEED_MULTIPLIER` | `1.2` |
+| `CABBAGE_SPEC` | `{"yieldMin":24,"yieldMax":48,"harvestPerHour":4.8,"growGameSeconds":54000,"sproutGameSeconds":18000}` |
+| `CROP_SPECS` | `{"berry":{"yieldMin":30,"yieldMax":60,"harvestPerHour":4,"growGameSeconds":64800,"sproutGameSeconds":21600},"corn":{"yieldMin":45,"yieldMax":90,"harvestPerHour":6,"growGameSeconds":64800,"sproutGameSeconds":21600},"cabbage":{"yieldMin":24,"yieldMax":48,"harvestPerHour":4.8,"growGameSeconds":54000,"sproutGameSeconds":18000}}` |
 | `DEFAULT_PLANTATION_CROP` | `"berry"` |
 | `SAWMILL_PROCESS_GAME_SECONDS_WORK` | `10800` |
 | `SAWMILL_PROCESS_GAME_SECONDS_IDLE` | `21600` |
