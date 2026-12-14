@@ -9,7 +9,7 @@ import {
 } from '@src/game/core/balance'
 import { isCampBuilding, stageAt } from '@src/game/core/construction'
 
-import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { efficiencyOf, machineryRateOf, moodRateOf } from '@src/game/core/efficiency'
 import { homeSupplyBonusOf } from '@src/game/core/supplies'
 
 import { sameCoord } from '@src/game/core/hex/coords'
@@ -23,6 +23,7 @@ import {
   Sites,
   Storage,
   Supplies,
+  Tech,
   Time,
   Villagers,
   type BrickKilnWork,
@@ -45,6 +46,7 @@ export const processBrickKiln = System(
       time: readResource(Time),
       villagers: readResource(Villagers),
       supplies: readResource(Supplies),
+      tech: readResource(Tech),
     },
   },
   ({ resources }) => {
@@ -52,6 +54,7 @@ export const processBrickKiln = System(
     const sites = resources.sites.get()
     const states = resources.brickKilns.get()
     const supplies = resources.supplies.get()
+    const machinery = machineryRateOf(resources.tech.get()?.owned)
     const kilns = sites.filter(
       (site) => site.building === 'brick-kiln' && stageAt(site, now) === 'finished',
     )
@@ -119,7 +122,7 @@ export const processBrickKiln = System(
         (villager) => moodRateOf(villager.mood),
         (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
       )
-      next.push(stepBrick(work, now, rate))
+      next.push(stepBrick(work, now, rate * machinery))
     }
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])

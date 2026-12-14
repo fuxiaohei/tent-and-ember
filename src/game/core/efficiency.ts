@@ -3,7 +3,13 @@
  * 在岗 = `arriveAt <= now`；没到岗的不计入，全组在途 / 空岗都是 0（人到岗才开工）。
  * 每结算现算，补人 / 走人下一帧就换；只产数据，不依赖 three / DOM。
  */
-import { MOOD_RATE_CEIL, MOOD_RATE_FLOOR, MOOD_RATE_SPAN, TRAIT_MATCH_BONUS } from '@src/game/core/balance'
+import {
+  MACHINERY_PRODUCTION_MULTIPLIER,
+  MOOD_RATE_CEIL,
+  MOOD_RATE_FLOOR,
+  MOOD_RATE_SPAN,
+  TRAIT_MATCH_BONUS,
+} from '@src/game/core/balance'
 import { jobSlotsOf, type BuildWorker, type PlaceableBuilding } from '@src/game/core/construction'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
 
@@ -19,6 +25,11 @@ export function workerFactor(
     moodRate *
     homeBonus
   )
+}
+
+/** 机械科技的生产倍率：已买 machinery 是 1.1，没买是 1 */
+export function machineryRateOf(owned: readonly string[] | undefined): number {
+  return owned?.includes('machinery') ? MACHINERY_PRODUCTION_MULTIPLIER : 1
 }
 
 /** 心情系数：谷底 + 心情 ÷ 跨度，封顶天花板（0.5 ~ 1.25） */

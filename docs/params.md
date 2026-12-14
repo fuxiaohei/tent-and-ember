@@ -21,11 +21,12 @@
 | `RESIDENCE_UPGRADE_COST` | `{"wood":50,"stone":50}` |
 | `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
 | `EXPANSION_SALT` | `608135816` |
-| `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
+| `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"machinery","cost":[{"kind":"coin","amount":600}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
 | `TECH_CARD_SLOTS` | `3` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
 | `PLANTING_DENSE_GAME_DAYS` | `12` |
+| `MACHINERY_PRODUCTION_MULTIPLIER` | `1.1` |
 | `TAX_PEOPLE_PER_GROUP` | `5` |
 | `TAX_COINS_PER_GROUP` | `2` |
 | `TAX_SETTLE_HOUR` | `12` |

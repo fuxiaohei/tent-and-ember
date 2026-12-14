@@ -310,6 +310,15 @@
           ]
         },
         {
+          "id": "machinery",
+          "cost": [
+            {
+              "kind": "coin",
+              "amount": 600
+            }
+          ]
+        },
+        {
           "id": "land1",
           "cost": [
             {
@@ -323,6 +332,7 @@
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
       "PLANTING_DENSE_GAME_DAYS": 12,
+      "MACHINERY_PRODUCTION_MULTIPLIER": 1.1,
       "TAX_PEOPLE_PER_GROUP": 5,
       "TAX_COINS_PER_GROUP": 2,
       "TAX_SETTLE_HOUR": 12,

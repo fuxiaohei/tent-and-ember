@@ -269,9 +269,10 @@ export function stonePitGain(
   from: number,
   to: number,
   stored: number,
+  rate = 1,
 ): number {
   return Math.min(
-    gatherPointsBetween(STONE_PIT_TIMING, from, to, stonePitTiles(tiles, camp, radius)),
+    gatherPointsBetween(STONE_PIT_TIMING, from, to, stonePitTiles(tiles, camp, radius) * rate),
     GATHER_CAPACITY - stored,
   )
 }

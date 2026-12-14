@@ -1014,6 +1014,40 @@ export function IconToolForge(props: IconProps) {
   )
 }
 
+/** 机械：一大一小两个咬合的齿轮（彩色，科技卡图标） */
+export function IconMachinery(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 大齿轮 */}
+      <g fill="#9aa5b1" stroke="#55616e" stroke-width="1.2" stroke-linejoin="round">
+        <rect x="10.6" y="2.6" width="2.8" height="4" rx="0.7" />
+        <rect x="10.6" y="11.8" width="2.8" height="4" rx="0.7" />
+        <rect x="5.4" y="7.8" width="4" height="2.8" rx="0.7" />
+        <rect x="14.6" y="7.8" width="4" height="2.8" rx="0.7" />
+        <rect x="10.6" y="2.6" width="2.8" height="4" rx="0.7" transform="rotate(45 12 9.2)" />
+        <rect x="10.6" y="11.8" width="2.8" height="4" rx="0.7" transform="rotate(45 12 9.2)" />
+        <rect x="5.4" y="7.8" width="4" height="2.8" rx="0.7" transform="rotate(45 12 9.2)" />
+        <rect x="14.6" y="7.8" width="4" height="2.8" rx="0.7" transform="rotate(45 12 9.2)" />
+        <circle cx="12" cy="9.2" r="4.6" />
+        <circle cx="12" cy="9.2" r="1.7" fill="#e8eef4" stroke="#55616e" stroke-width="1.1" />
+      </g>
+      {/* 小齿轮 */}
+      <g fill="#c9a06b" stroke="#7b5533" stroke-width="1.1" stroke-linejoin="round">
+        <rect x="18.1" y="14" width="2" height="3" rx="0.5" />
+        <rect x="18.1" y="20.2" width="2" height="3" rx="0.5" />
+        <rect x="15.6" y="17.6" width="3" height="2" rx="0.5" />
+        <rect x="19.6" y="17.6" width="3" height="2" rx="0.5" />
+        <rect x="18.1" y="14" width="2" height="3" rx="0.5" transform="rotate(45 19.1 18.6)" />
+        <rect x="18.1" y="20.2" width="2" height="3" rx="0.5" transform="rotate(45 19.1 18.6)" />
+        <rect x="15.6" y="17.6" width="3" height="2" rx="0.5" transform="rotate(45 19.1 18.6)" />
+        <rect x="19.6" y="17.6" width="3" height="2" rx="0.5" transform="rotate(45 19.1 18.6)" />
+        <circle cx="19.1" cy="18.6" r="2.9" />
+        <circle cx="19.1" cy="18.6" r="1" fill="#f3e3c4" stroke="#7b5533" stroke-width="0.9" />
+      </g>
+    </IconBase>
+  )
+}
+
 /** 挖石坑：草皮下挖出阶梯石坑，台阶与坑底搁着石头（彩色，科技卡图标） */
 export function IconStonePit(props: IconProps) {
   return (

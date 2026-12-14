@@ -236,6 +236,10 @@ export const AGE3_TECH_SPECS = [
     ],
   },
   {
+    id: 'machinery',
+    cost: [{ kind: 'coin', amount: 600 }],
+  },
+  {
     // 效果计划：地图页那样解锁第二片地图，落点顺 / 逆时针随机
     id: 'land1',
     cost: [{ kind: 'coin', amount: 400 }],
@@ -287,6 +291,9 @@ export const PLANTING_INTERVAL_GAME_DAYS = 5
 /** 幼林长成要几个生长期日：疏林 8、密林 12 */
 export const PLANTING_SPARSE_GAME_DAYS = 8
 export const PLANTING_DENSE_GAME_DAYS = 12
+
+/** 机械科技：全部生产（采集 / 加工 / 种植园）效率倍率 */
+export const MACHINERY_PRODUCTION_MULTIPLIER = 1.1
 
 /** 税收：每 5 人每天 2 金币，12:00 结算 */
 export const TAX_PEOPLE_PER_GROUP = 5

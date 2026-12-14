@@ -628,6 +628,7 @@ export const en = {
         bricks: 'Bricks',
         'dig-stone': 'Stone yard',
         'tool-forge': 'Tool forge',
+        machinery: 'Machinery',
         land1: 'New lands',
       } satisfies Record<TechId, string>,
       blurb: {
@@ -639,12 +640,14 @@ export const en = {
         'dig-stone': 'Quarries can upgrade to stone yards',
         'tool-forge': 'Unlocks the workshop',
         land1: 'Unlocks a second map',
-      } satisfies Record<Exclude<TechId, 'tax' | 'corn'>, string>,
+      } satisfies Record<Exclude<TechId, 'tax' | 'corn' | 'machinery'>, string>,
       /** 玉米卡的一句话：产量加成从数值表传入 */
       cornBlurb: (percent: number) =>
         `Plantations can grow corn: ${percent}% more food per field`,
       /** 税收卡的一句话：人数与金币从数值表传入 */
       taxBlurb: (people: number, coins: number) => `${coins} coins a day per ${people} citizens`,
+      /** 机械卡的一句话：全部生产加成从数值表传入 */
+      machineryBlurb: (percent: number) => `All production efficiency +${percent}% (including gathering)`,
       /** 可买卡的读屏名：`Buy Tree planting for Wood 100 + Coins 30` */
       buyAria: (name: string, cost: string) => `Buy ${name} for ${cost}`,
     },

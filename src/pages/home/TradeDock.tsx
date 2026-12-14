@@ -7,6 +7,7 @@
 import { For, Show, createEffect, createSignal, onCleanup, type Component } from 'solid-js'
 import {
   CORN_MULTIPLIER,
+  MACHINERY_PRODUCTION_MULTIPLIER,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
   type TechCard,
@@ -33,6 +34,7 @@ import {
   IconCorn,
   IconLand,
   IconLock,
+  IconMachinery,
   IconSapling,
   IconStonePit,
   IconStoneResidence,
@@ -54,11 +56,15 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   bricks: IconBrickKiln,
   'dig-stone': IconStonePit,
   'tool-forge': IconToolForge,
+  machinery: IconMachinery,
   land1: IconLand,
 }
 
 /** 玉米卡的产量加成：比莓果多几成，从数值表的倍率算 */
 const CORN_PERCENT = Math.round((CORN_MULTIPLIER - 1) * 100)
+
+/** 机械卡的生产加成百分比：从数值表的倍率算 */
+const MACHINERY_PERCENT = Math.round((MACHINERY_PRODUCTION_MULTIPLIER - 1) * 100)
 
 /** 科技卡的一句话：带数字的两张（Corn / Taxation）从数值表插值 */
 function blurbOf(tech: TechCard): string {
@@ -66,6 +72,7 @@ function blurbOf(tech: TechCard): string {
   if (tech.id === 'tax') {
     return strings.trade.tech.taxBlurb(TAX_PEOPLE_PER_GROUP, TAX_COINS_PER_GROUP)
   }
+  if (tech.id === 'machinery') return strings.trade.tech.machineryBlurb(MACHINERY_PERCENT)
   return strings.trade.tech.blurb[tech.id]
 }
 

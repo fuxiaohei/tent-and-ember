@@ -10,7 +10,7 @@ import {
 } from '@src/game/core/balance'
 import { isCampBuilding, stageAt } from '@src/game/core/construction'
 
-import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { efficiencyOf, machineryRateOf, moodRateOf } from '@src/game/core/efficiency'
 import { homeSupplyBonusOf } from '@src/game/core/supplies'
 
 import { sameCoord } from '@src/game/core/hex/coords'
@@ -25,6 +25,7 @@ import {
   Sites,
   Storage,
   Supplies,
+  Tech,
   Time,
   Villagers,
   type SawmillWork,
@@ -49,6 +50,7 @@ export const processTimber = System(
       time: readResource(Time),
       villagers: readResource(Villagers),
       supplies: readResource(Supplies),
+      tech: readResource(Tech),
     },
   },
   ({ resources }) => {
@@ -56,6 +58,7 @@ export const processTimber = System(
     const sites = resources.sites.get()
     const states = resources.sawmills.get()
     const supplies = resources.supplies.get()
+    const machinery = machineryRateOf(resources.tech.get()?.owned)
     const timberRate =
       activeOmenOf(resources.grid.get().seed, now) === 'autumn-rain' ? OMEN_AUTUMN_RAIN_GATHER : 1
     const mills = sites.filter(
@@ -99,7 +102,7 @@ export const processTimber = System(
         (villager) => moodRateOf(villager.mood),
         (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
       )
-      next.push(stepTimber(work, now, rate * timberRate))
+      next.push(stepTimber(work, now, rate * timberRate * machinery))
     }
     const sameStates =
       next.length === states.length && next.every((state, index) => state === states[index])
