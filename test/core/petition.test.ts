@@ -45,15 +45,10 @@ const has = (pool: readonly PetitionWish[], kind: string): boolean =>
   kinds(pool).includes(kind)
 
 describe('请愿的池子', () => {
-  it('砖窑愿望看科技：没买 Bricks 不进池，买了进', () => {
+  it('砖窑愿望看科技；升级系归一：石造居所不再求居所、石料场不再求采石场，控制组照常进池', () => {
     expect({
       locked: has(petitionPoolOf(basePool), 'building:brick-kiln'),
       unlocked: has(petitionPoolOf({ ...basePool, techs: ['bricks'] }), 'building:brick-kiln'),
-    }).toEqual({ locked: false, unlocked: true })
-  })
-
-  it('升级系归一：石造居所不再求居所、石料场不再求采石场，控制组照常进池', () => {
-    expect({
       plain: has(petitionPoolOf(basePool), 'building:residence'),
       stoneHome: has(
         petitionPoolOf({ ...basePool, present: ['stone-residence'] }),
@@ -61,7 +56,14 @@ describe('请愿的池子', () => {
       ),
       stoneYard: has(petitionPoolOf({ ...basePool, present: ['stone-yard'] }), 'building:quarry'),
       timber: has(petitionPoolOf({ ...basePool, present: ['timber-camp'] }), 'building:lumber-camp'),
-    }).toEqual({ plain: true, stoneHome: false, stoneYard: false, timber: false })
+    }).toEqual({
+      locked: false,
+      unlocked: true,
+      plain: true,
+      stoneHome: false,
+      stoneYard: false,
+      timber: false,
+    })
   })
 
   it('四类愿望的进池条件各一对：够格进、不够格不进', () => {

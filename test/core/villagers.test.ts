@@ -158,7 +158,7 @@ describe('居民', () => {
     expect(villagersOutAt(23)).toBe(false)
   })
 
-  it('补岗按分数升序取前几个：已有工作地的不进候选，打平按 id 升序', () => {
+  it('补岗按分数升序取前几个：已有工作地的不进候选，打平按 id；派工分数=距离 60%+特质 40%', () => {
     const crew = villagersAt(CAMP, 4242)
     const busy = crew.map((villager, index) =>
       index === 0 ? { ...villager, workplace: { col: 2, row: 2 } } : villager,
@@ -191,18 +191,27 @@ describe('居民', () => {
         tie: idleVillagers(crew, 4, () => 0).map((villager) => villager.id),
       }).toEqual({ all: [1, 3, 0, 2], fill: [1, 3], tie: [0, 1, 2, 3] })
     }
-  })
 
-  it('派工分数：距离 60% + 特质 40%，低者先上；距离按最远的一人归一', () => {
-    // 近的不对口（0.6×0.1 + 0.4）压过远的对口（0.6×1）
-    expect(jobPickScore(1, 10, false)).toBeCloseTo(0.46)
-    expect(jobPickScore(10, 10, true)).toBeCloseTo(0.6)
-    // 差距不大时对口反超：九成远的不对口输给对口的
-    expect(jobPickScore(9, 10, false)).toBeGreaterThan(jobPickScore(10, 10, true))
-    // 全同距时特质定胜负；没人跑过远路时归一底保 1
-    expect(jobPickScore(5, 5, true)).toBeCloseTo(0.6)
-    expect(jobPickScore(5, 5, false)).toBeCloseTo(1)
-    expect(jobPickScore(0, 0, true)).toBeCloseTo(0)
+    const score = (distance: number, maxDistance: number, matched: boolean): number =>
+      Number(jobPickScore(distance, maxDistance, matched).toFixed(6))
+    expect({
+      // 近的不对口（0.6×0.1 + 0.4）压过远的对口（0.6×1）
+      nearUnmatched: score(1, 10, false),
+      farMatched: score(10, 10, true),
+      // 差距不大时对口反超：九成远的不对口输给对口的
+      matchedBeatsNearUnmatched: jobPickScore(9, 10, false) > jobPickScore(10, 10, true),
+      // 全同距时特质定胜负；没人跑过远路时归一底保 1
+      sameDistanceMatched: score(5, 5, true),
+      sameDistanceUnmatched: score(5, 5, false),
+      zeroDistance: score(0, 0, true),
+    }).toEqual({
+      nearUnmatched: 0.46,
+      farMatched: 0.6,
+      matchedBeatsNearUnmatched: true,
+      sameDistanceMatched: 0.6,
+      sameDistanceUnmatched: 1,
+      zeroDistance: 0,
+    })
   })
 
   it('特质同种子同结果，六种都摇得到；对口按建筑查，林场与伐木场同斧手', () => {

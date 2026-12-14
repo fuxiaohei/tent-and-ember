@@ -37,24 +37,29 @@ const headVertices = (stage: CropStage): number => {
 }
 
 describe('卷心菜田四茬', () => {
-  it('四茬都出本体与阴影，整株贴地、比莓果丛还矮', () => {
-    for (const stage of CROP_STAGES) {
-      const parts = buildCabbageFieldGeometry(stage)
-      expect(parts.body.getAttribute('position').count).toBeGreaterThan(0)
-      expect(parts.shadow.getAttribute('position').count).toBeGreaterThan(0)
-    }
-    expect(topOf('ripe')).toBeLessThan(berryTopOf('ripe'))
-  })
-
-  it('结果态最高，成长态矮一截，收获完只剩贴地的茬', () => {
-    expect(topOf('growing')).toBeLessThan(topOf('ripe'))
-    expect(topOf('harvested')).toBeLessThan(topOf('growing'))
-    expect(topOf('harvested')).toBeLessThan(0.3)
-  })
-
-  it('菜心只在结果态包出来', () => {
-    expect(headVertices('growing')).toBe(0)
-    expect(headVertices('harvested')).toBe(0)
-    expect(headVertices('ripe')).toBeGreaterThan(0)
+  it('四茬都有本体与阴影、结果态最高且比莓果矮，菜心只在结果态包出来', () => {
+    const parts = CROP_STAGES.map((stage) => buildCabbageFieldGeometry(stage))
+    expect({
+      filled: parts.every(
+        (part) =>
+          part.body.getAttribute('position').count > 0 &&
+          part.shadow.getAttribute('position').count > 0,
+      ),
+      shorterThanBerry: topOf('ripe') < berryTopOf('ripe'),
+      stageOrder:
+        topOf('growing') < topOf('ripe') &&
+        topOf('harvested') < topOf('growing') &&
+        topOf('harvested') < 0.3,
+      heads: {
+        growing: headVertices('growing'),
+        harvested: headVertices('harvested'),
+        ripe: headVertices('ripe') > 0,
+      },
+    }).toEqual({
+      filled: true,
+      shorterThanBerry: true,
+      stageOrder: true,
+      heads: { growing: 0, harvested: 0, ripe: true },
+    })
   })
 })

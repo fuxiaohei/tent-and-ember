@@ -155,23 +155,15 @@ describe('资源趋势持有量', () => {
     })
   })
 
-  it('砖窑的两种原料与产品都算持有：木头 / 黏土 / 砖分开记', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, clay: 5 }
+  it('砖窑 / 工坊的两种原料与产品都算持有：黏土归砖、金属归工具，木头合在一起', () => {
+    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, clay: 5, metal: 5 }
     const kiln = { coord: at(4, 0), rawWood: 7, rawClay: 2, stored: 4, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [kiln], [], [])).toEqual({
+    const forge = { coord: at(5, 0), rawWood: 7, rawMetal: 2, stored: 4, progress: 0, lastAt: 0 }
+    expect(totalHeldResources(storage, [], [], [], [], [], [kiln], [forge], [])).toEqual({
       ...EMPTY_RESOURCES,
-      wood: 17,
+      wood: 24,
       clay: 7,
       brick: 4,
-    })
-  })
-
-  it('工坊的两种原料与产品都算持有：木头 / 金属 / 工具分开记', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, metal: 5 }
-    const forge = { coord: at(4, 0), rawWood: 7, rawMetal: 2, stored: 4, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [], [forge], [])).toEqual({
-      ...EMPTY_RESOURCES,
-      wood: 17,
       metal: 7,
       tools: 4,
     })

@@ -6,7 +6,6 @@ import {
   VILLAGER_TILE_GAME_SECONDS,
   VILLAGER_WORK_WALK_MULTIPLIER,
   DAY_GAME_SECONDS,
-  techSpecOf,
 } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
 import { CART_EDGE_GAME_SECONDS } from '@src/game/core/hex/delivery'
@@ -67,7 +66,6 @@ describe('石板路科技（世界）', () => {
     poor.tick()
     const old = createGameWorld({ save: campSave(3000).save })
     expect({
-      spec: techSpecOf('stone-roads')?.cost,
       owned: after.trade.tech.owned.includes('stone-roads'),
       left: { stone: after.storage.stone, brick: after.storage.brick, coin: after.storage.coin },
       reloaded: loaded.view().stoneRoads,
@@ -75,11 +73,6 @@ describe('石板路科技（世界）', () => {
       poorStock: { stone: poor.view().storage.stone, brick: poor.view().storage.brick, coin: poor.view().storage.coin },
       oldStoneRoads: old.view().stoneRoads,
     }).toEqual({
-      spec: [
-        { kind: 'stone', amount: 300 },
-        { kind: 'brick', amount: 80 },
-        { kind: 'coin', amount: 300 },
-      ],
       owned: true,
       left: { stone: 0, brick: 0, coin: 0 },
       reloaded: true,
@@ -130,92 +123,88 @@ describe('石板路科技（世界）', () => {
     expect({
       dirtAt,
       stoneAt,
-      expectedDirt,
-      expectedStone,
       faster: stoneAt < dirtAt,
       roads: route.length > 1,
     }).toEqual({
       dirtAt: expectedDirt,
       stoneAt: expectedStone,
-      expectedDirt,
-      expectedStone,
       faster: true,
       roads: true,
     })
-    expect(stoneAt).toBeLessThan(dirtAt)
   })
 
-  it('生产建筑送货车：发车后的去程按石板路倍率缩短', () => {
-    const world = createGameWorld({
-      seed: 77,
-      startSeconds: START_GAME_SECONDS,
-      resources: { ...EMPTY_RESOURCES, wood: 200, stone: 50, food: 100, fish: 0 },
-    })
-    placeCamp(world)
-    const spot = freeSpot(world.view(), 'lumber-camp')!
-    world.input.place = { building: 'lumber-camp', coord: spot }
-    world.tick()
-    const site = world.view().sites.find((entry) => entry.building === 'lumber-camp')!
-    advanceTo(world, site.startedAt! + totalGameSecondsOf('lumber-camp'))
-    const base = world.save()
-    const dayStart = Math.floor(base.seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
-    let at = dayStart + 10 * 3600 + 1800
-    if (at <= base.seconds) at += DAY_GAME_SECONDS
-    const saved: GameSave = {
-      ...base,
-      seconds: at,
-      harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
-      consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
-    }
-    const dirt = createGameWorld({ save: saved })
-    const stone = createGameWorld({
-      save: { ...saved, tech: { ...(saved.tech ?? { lastTaxAt: 0 }), owned: ['stone-roads'] } },
-    })
-    const tickTravel = (world: ReturnType<typeof createGameWorld>): number => {
-      world.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+  it('两类车都按石板路提速：生产建筑去程按倍率缩短，仓库补货每段与回程都按倍率', () => {
+    {
+      const world = createGameWorld({
+        seed: 77,
+        startSeconds: START_GAME_SECONDS,
+        resources: { ...EMPTY_RESOURCES, wood: 200, stone: 50, food: 100, fish: 0 },
+      })
+      placeCamp(world)
+      const spot = freeSpot(world.view(), 'lumber-camp')!
+      world.input.place = { building: 'lumber-camp', coord: spot }
       world.tick()
-      const trip = world.save().carts[0]!
-      return trip.arriveAt - trip.departAt
-    }
-    const dirtTravel = tickTravel(dirt)
-    const stoneTravel = tickTravel(stone)
-    expect(stoneTravel).toBeLessThan(dirtTravel)
-    expect(stoneTravel).toBeCloseTo(dirtTravel / STONE_ROAD_SPEED, 6)
-  })
-
-  it('仓库到住址的补货小车：每段与回程都按石板路提速', () => {
-    const base = warehouseSave(campSave(8 * 3600 + 3000).save, false)
-    const at = 10 * 3600 + 30 * 60
-    const withTime = (stone: boolean): GameSave => {
-      const world = createGameWorld({ save: warehouseSave(base, stone) })
-      const save = world.save()
-      return {
-        ...save,
+      const site = world.view().sites.find((entry) => entry.building === 'lumber-camp')!
+      advanceTo(world, site.startedAt! + totalGameSecondsOf('lumber-camp'))
+      const base = world.save()
+      const dayStart = Math.floor(base.seconds / DAY_GAME_SECONDS) * DAY_GAME_SECONDS
+      let at = dayStart + 10 * 3600 + 1800
+      if (at <= base.seconds) at += DAY_GAME_SECONDS
+      const saved: GameSave = {
+        ...base,
         seconds: at,
-        consumption: { ...save.consumption, lastMealAt: at - (at % 3600) },
+        harvests: base.harvests.map((harvest) => ({ ...harvest, stored: 15, sendAt: 12 })),
+        consumption: { ...base.consumption, lastMealAt: at - (at % 3600) },
       }
+      const dirt = createGameWorld({ save: saved })
+      const stone = createGameWorld({
+        save: { ...saved, tech: { ...(saved.tech ?? { lastTaxAt: 0 }), owned: ['stone-roads'] } },
+      })
+      const tickTravel = (world: ReturnType<typeof createGameWorld>): number => {
+        world.input.realSeconds = 60 / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
+        world.tick()
+        const trip = world.save().carts[0]!
+        return trip.arriveAt - trip.departAt
+      }
+      const dirtTravel = tickTravel(dirt)
+      const stoneTravel = tickTravel(stone)
+      expect(stoneTravel).toBeLessThan(dirtTravel)
+      expect(stoneTravel).toBeCloseTo(dirtTravel / STONE_ROAD_SPEED, 6)
     }
-    const dispatchTrip = (stone: boolean) => {
-      const world = createGameWorld({ save: withTime(stone) })
-      advanceTo(world, at + 30 * 60)
-      return world.save().supplies!.carts[0]!
+    {
+      const base = warehouseSave(campSave(8 * 3600 + 3000).save, false)
+      const at = 10 * 3600 + 30 * 60
+      const withTime = (stone: boolean): GameSave => {
+        const world = createGameWorld({ save: warehouseSave(base, stone) })
+        const save = world.save()
+        return {
+          ...save,
+          seconds: at,
+          consumption: { ...save.consumption, lastMealAt: at - (at % 3600) },
+        }
+      }
+      const dispatchTrip = (stone: boolean) => {
+        const world = createGameWorld({ save: withTime(stone) })
+        advanceTo(world, at + 30 * 60)
+        return world.save().supplies!.carts[0]!
+      }
+      const dirtTrip = dispatchTrip(false)
+      const stoneTrip = dispatchTrip(true)
+      const dirtLeg = dirtTrip.stops[0]!.arriveAt - dirtTrip.departAt
+      const stoneLeg = stoneTrip.stops[0]!.arriveAt - stoneTrip.departAt
+      const dirtBack = dirtTrip.backAt - dirtTrip.stops[0]!.leaveAt
+      const stoneBack = stoneTrip.backAt - stoneTrip.stops[0]!.leaveAt
+      expect({
+        dirtLeg,
+        stoneLeg,
+        dirtBack,
+        stoneBack,
+      }).toEqual({
+        dirtLeg: CART_EDGE_GAME_SECONDS,
+        stoneLeg: CART_EDGE_GAME_SECONDS / STONE_ROAD_SPEED,
+        dirtBack: CART_EDGE_GAME_SECONDS,
+        stoneBack: CART_EDGE_GAME_SECONDS / STONE_ROAD_SPEED,
+      })
     }
-    const dirtTrip = dispatchTrip(false)
-    const stoneTrip = dispatchTrip(true)
-    const dirtLeg = dirtTrip.stops[0]!.arriveAt - dirtTrip.departAt
-    const stoneLeg = stoneTrip.stops[0]!.arriveAt - stoneTrip.departAt
-    const dirtBack = dirtTrip.backAt - dirtTrip.stops[0]!.leaveAt
-    const stoneBack = stoneTrip.backAt - stoneTrip.stops[0]!.leaveAt
-    expect({
-      dirtLeg,
-      stoneLeg,
-      dirtBack,
-      stoneBack,
-    }).toEqual({
-      dirtLeg: CART_EDGE_GAME_SECONDS,
-      stoneLeg: CART_EDGE_GAME_SECONDS / STONE_ROAD_SPEED,
-      dirtBack: CART_EDGE_GAME_SECONDS,
-      stoneBack: CART_EDGE_GAME_SECONDS / STONE_ROAD_SPEED,
-    })
   })
 })

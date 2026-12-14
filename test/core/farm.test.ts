@@ -198,7 +198,7 @@ describe('玉米田', () => {
 })
 
 describe('包菜田', () => {
-  it('包菜是莓果 0.8 倍产量，生长与采摘都是 1.2 倍速', () => {
+  it('包菜 0.8 倍产量、1.2 倍速：15 小时就熟、采一小时按 1.2 倍算', () => {
     const berry = CROP_SPECS.berry
     const cabbage = CROP_SPECS.cabbage
     expect({
@@ -207,9 +207,7 @@ describe('包菜田', () => {
       harvestPerHour: cabbage.harvestPerHour / berry.harvestPerHour,
       grow: berry.growGameSeconds / cabbage.growGameSeconds,
     }).toEqual({ yieldMin: 0.8, yieldMax: 0.8, harvestPerHour: 1.2, grow: 1.2 })
-  })
 
-  it('包菜 15 小时就熟、莓果还在长；采一小时的量按 1.2 倍速算', () => {
     const cabbageFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'cabbage')
     const at = CROP_SPECS.cabbage.growGameSeconds
     const cabbageGrown = advanceFarm(cabbageFarm, at, SEED, false)
@@ -231,7 +229,7 @@ describe('包菜田', () => {
 })
 
 describe('小麦田', () => {
-  it('小麦是莓果 2 倍产量、1.5 倍采摘，生长 0.8 倍速', () => {
+  it('小麦 2 倍产量、1.5 倍采摘、0.8 倍生长：比莓果晚熟 4.5 小时', () => {
     const berry = CROP_SPECS.berry
     const wheat = CROP_SPECS.wheat
     expect({
@@ -240,9 +238,7 @@ describe('小麦田', () => {
       harvestPerHour: wheat.harvestPerHour / berry.harvestPerHour,
       grow: berry.growGameSeconds / wheat.growGameSeconds,
     }).toEqual({ yieldMin: 2, yieldMax: 2, harvestPerHour: 1.5, grow: 0.8 })
-  })
 
-  it('小麦比莓果晚熟 4.5 小时；采一小时的量按 1.5 倍速算', () => {
     const wheatFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'wheat')
     const at = CROP_SPECS.berry.growGameSeconds
     const wheatGrown = advanceFarm(wheatFarm, at, SEED, false)

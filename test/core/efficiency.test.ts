@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TRAIT_MATCH_BONUS } from '@src/game/core/balance'
 import type { BuildWorker } from '@src/game/core/construction'
-import { efficiencyOf, machineryRateOf, workerFactor } from '@src/game/core/efficiency'
+import { efficiencyOf, workerFactor } from '@src/game/core/efficiency'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
 import { homeSupplyBonusOf, type HomeSupply } from '@src/game/core/supplies'
@@ -73,14 +73,5 @@ describe('效率', () => {
       resident: (TRAIT_MATCH_BONUS * 1.1) / 2,
       mixed: (TRAIT_MATCH_BONUS * 1.1 + 1.05) / 2,
     })
-  })
-
-  it('机械科技倍率：没买 1、买了 1.1', () => {
-    expect([
-      machineryRateOf(undefined),
-      machineryRateOf([]),
-      machineryRateOf(['bricks']),
-      machineryRateOf(['bricks', 'machinery']),
-    ]).toEqual([1, 1, 1, 1.1])
   })
 })

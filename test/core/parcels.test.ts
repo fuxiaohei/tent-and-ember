@@ -20,16 +20,16 @@ import { buildCovers } from '@src/game/core/hex/trees'
 const keyOf = (coord: TileCoord): number => localKey(GLOBAL_FRAME, coord.col, coord.row)
 
 describe('拓土几何', () => {
-  it('方向由 seed 定：同 seed 永远同向，一批 seed 里顺逆都有', () => {
-    const first = Array.from({ length: 20 }, (_, seed) => expansionOf(seed + 1))
-    const second = Array.from({ length: 20 }, (_, seed) => expansionOf(seed + 1))
-    return expect({
-      stable: first.every((direction, index) => direction === second[index]),
-      both: new Set(first).size,
-    }).toEqual({ stable: true, both: 2 })
-  })
+  it('方向由 seed 定；补丁只填空地、把两块地接上，解锁格 = base + 自己的补丁', () => {
+    {
+      const first = Array.from({ length: 20 }, (_, seed) => expansionOf(seed + 1))
+      const second = Array.from({ length: 20 }, (_, seed) => expansionOf(seed + 1))
+      expect({
+        stable: first.every((direction, index) => direction === second[index]),
+        both: new Set(first).size,
+      }).toEqual({ stable: true, both: 2 })
+    }
 
-  it('补丁只填空地：不碰任何 base，且把两块地接上；解锁格 = base + 自己的补丁', () => {
     const geometry = parcelGeometry(3, 'cw')
     const bases = new Set<number>()
     for (const base of geometry.bases) for (const key of base) bases.add(key)
@@ -38,13 +38,13 @@ describe('拓土几何', () => {
     const second = geometry.bases[expansionOrder('cw')[1]!]!
     return expect({
       patchHitsBase: [...patch].filter((key) => bases.has(key)).length,
-      patchSize: patch.size,
+      patchSize: patch.size > 0,
       focusCoversSecond: [...second].every((key) => focus.has(key)),
       focusHasPatch: [...patch].every((key) => focus.has(key)),
       focusSize: focus.size,
     }).toEqual({
       patchHitsBase: 0,
-      patchSize: patch.size,
+      patchSize: true,
       focusCoversSecond: true,
       focusHasPatch: true,
       focusSize: second.size + patch.size,

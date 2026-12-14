@@ -78,13 +78,16 @@ describe('首帧对齐与天气开关', () => {
     world.input.realSeconds =
       (spell.end - view.seconds) / (GAME_SECONDS_PER_REAL_SECOND * world.view().speed)
     world.tick()
+    const nextTime = world.view().seconds
+    const nextOmen = omenOf(view.grid.seed, calendarAt(nextTime).year)
+    const nextSpell = weatherAt(view.grid.seed, nextTime, nextOmen)
     snapshot.handleFrame(world.view())
     return expect({
       whileOff,
       hintOff,
       onReenable,
       hintOn,
-      atSpellEnd: applied.length > 0,
-    }).toEqual({ whileOff: [], hintOff: '', onReenable: [], hintOn: true, atSpellEnd: true })
+      atSpellEnd: applied.at(-1),
+    }).toEqual({ whileOff: [], hintOff: '', onReenable: [], hintOn: true, atSpellEnd: nextSpell.weather })
   })
 })

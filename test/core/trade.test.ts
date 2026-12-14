@@ -63,30 +63,25 @@ describe('商队卖单', () => {
     }
   })
 
-  it('卖池按纪元分档：AGE1 / AGE2 六种基础货，AGE3 十种（黏土 / 砖 / 金属 / 工具上桌）', () => {
+  it('卖池按纪元分档并保持定价：AGE3 补上四种新货；黏土 / 金属 1.2× 石头、砖 / 工具 1.6× 原料', () => {
     const kindsOf = (age: number): string[] => tradePoolOf(age).map((spec) => spec.kind)
+    const base = kindsOf(2)
+    const newKinds = ['clay', 'brick', 'metal', 'tools'] as const
     expect({
       age1: kindsOf(1),
-      age2: kindsOf(2),
-      age3Count: kindsOf(3).length,
-      age3New: (['clay', 'brick', 'metal', 'tools'] as const).every((kind) =>
-        kindsOf(3).includes(kind),
-      ),
+      age2: base,
+      age3: [...kindsOf(3)].sort(),
     }).toEqual({
       age1: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
       age2: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
-      age3Count: 10,
-      age3New: true,
+      age3: [...base, ...newKinds].sort(),
     })
-  })
 
-  it('定价规则：黏土 / 金属 = 石头 1.2×、砖 / 工具 = 1.6× 原料价值（带内取整留 ±0.1）', () => {
     const unit = (kind: ResourceKind): number => {
       const { lot, band } = TRADE_SPECS.find((spec) => spec.kind === kind)!
       return (band[0] + band[1]) / 2 / lot
     }
     const near = (value: number, target: number): boolean => Math.abs(value - target) <= 0.1
-    // 1 砖 = 2 木 + 2 黏土；1 工具 = 2 木 + 2 金属
     const brickCost = 2 * unit('wood') + 2 * unit('clay')
     const toolsCost = 2 * unit('wood') + 2 * unit('metal')
     expect({

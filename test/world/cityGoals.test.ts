@@ -90,23 +90,7 @@ describe('建城收尾（世界）', () => {
     })
   })
 
-  it('全条件达成当拍记一次建城时间，后续 tick 不改；读档保留并直接显示建城完成', () => {
-    const world = createGameWorld({ save: readySave() })
-    expect(world.view().cityGoal.met).toBe(true)
-    world.tick()
-    const completedAt = world.view().cityGoal.completedAt
-    expect(completedAt).toBe(world.view().seconds)
-    expect(world.view().goal).toEqual({ kind: 'founded' })
-    expect(world.save().chronicle?.cityCompletedAt).toBe(completedAt)
-
-    world.tick()
-    expect(world.view().cityGoal.completedAt).toBe(completedAt)
-    const reloaded = createGameWorld({ save: world.save() })
-    expect(reloaded.view().cityGoal).toMatchObject({ completedAt, met: true })
-    expect(reloaded.save().chronicle?.cityCompletedAt).toBe(completedAt)
-  })
-
-  it('目标条：AGE III 先逐条推里程碑，里程碑全完后显示经验收尾进度，建城完成后转完成', () => {
+  it('全条件达成：目标条先里程碑后经验收尾，达成当拍记一次建城时间；后续 tick 与读档不变', () => {
     const ready = readySave()
     const base = age3Save(0)
     const age3Pending: readonly MilestoneId[] = MILESTONE_SPECS.filter(
@@ -130,15 +114,35 @@ describe('建城收尾（世界）', () => {
         experience: { ...ready.experience!, value: 99 },
       },
     })
+    const world = createGameWorld({ save: ready })
     expect({
       firstPending: cleaned.view().goal,
       nearDone: notDone.view().goal,
+      met: world.view().cityGoal.met,
     }).toEqual({
       firstPending: { kind: 'milestone', id: 'new-land', xp: 4, progress: null },
       nearDone: {
         kind: 'age',
         progress: { current: 99, target: EXPERIENCE_MAX },
       },
+      met: true,
+    })
+
+    world.tick()
+    const completedAt = world.view().cityGoal.completedAt
+    expect(completedAt).toBe(world.view().seconds)
+    expect(world.view().goal).toEqual({ kind: 'founded' })
+    expect(world.save().chronicle?.cityCompletedAt).toBe(completedAt)
+
+    world.tick()
+    expect(world.view().cityGoal.completedAt).toBe(completedAt)
+    const reloaded = createGameWorld({ save: world.save() })
+    expect({
+      goal: reloaded.view().cityGoal,
+      saved: reloaded.save().chronicle?.cityCompletedAt,
+    }).toMatchObject({
+      goal: { completedAt, met: true },
+      saved: completedAt,
     })
   })
 })

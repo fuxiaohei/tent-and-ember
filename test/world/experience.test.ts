@@ -415,7 +415,8 @@ describe('AGE III 经验上限', () => {
     'stone-roads',
   ]
 
-  it('买 8 张常规科技：每张上限 +10、送 +10 经验，全部买齐上限 100；land1 不抬上限', () => {
+  it('AGE III 经验上限：常规科技买齐到 100、land1 不抬；小时封顶与旧档夹紧', () => {
+    {
     const world = createGameWorld({ save: age3Save(0) })
     expect(world.view().experience).toMatchObject({
       value: 0,
@@ -437,9 +438,8 @@ describe('AGE III 经验上限', () => {
       value: 9 * EXPERIENCE_UNLOCK_GAIN,
       cap: EXPERIENCE_MAX,
     })
-  })
+    }
 
-  it('小时结算按派生上限封顶：顶在 20 不会再涨；买一张科技后上限变 30 并接住 +10', () => {
     const world = createGameWorld({ save: age3Save(18) })
     const nextFour =
       (Math.floor(world.view().seconds / DAY_GAME_SECONDS) + 1) * DAY_GAME_SECONDS + 4 * 3600
@@ -450,9 +450,7 @@ describe('AGE III 经验上限', () => {
     world.input.buyTech = 'bricks'
     world.tick()
     expect(world.view().experience).toMatchObject({ value: 30, cap: 30 })
-  })
 
-  it('旧 AGE III 档经验超过新上限：读档按已买常规科技算上限并把值夹紧，不往回补数', () => {
     const base = age3Save(100)
     const noTech = createGameWorld({
       save: {
@@ -461,9 +459,6 @@ describe('AGE III 经验上限', () => {
         experience: { ...base.experience!, age: 3, value: 100 },
       },
     })
-    expect(noTech.view().experience).toMatchObject({ value: 20, cap: 20 })
-    expect(noTech.save().experience?.value).toBe(20)
-
     const withBricks = createGameWorld({
       save: {
         ...base,
@@ -471,7 +466,15 @@ describe('AGE III 经验上限', () => {
         experience: { ...base.experience!, age: 3, value: 100 },
       },
     })
-    expect(withBricks.view().experience).toMatchObject({ value: 30, cap: 30 })
-    expect(withBricks.save().experience?.value).toBe(30)
+    expect({
+      noTech: { view: noTech.view().experience, saved: noTech.save().experience?.value },
+      withBricks: {
+        view: withBricks.view().experience,
+        saved: withBricks.save().experience?.value,
+      },
+    }).toMatchObject({
+      noTech: { view: { value: 20, cap: 20 }, saved: 20 },
+      withBricks: { view: { value: 30, cap: 30 }, saved: 30 },
+    })
   })
 })

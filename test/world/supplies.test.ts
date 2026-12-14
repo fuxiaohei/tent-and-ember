@@ -143,7 +143,7 @@ function warehouseView(world: GameWorld, index: number) {
 }
 
 describe('住址工具架与仓库送货（世界）', () => {
-  it('9:00 整点按仓库自身库存给 48 格内住址补齐、当场扣货到户；小车未回仓不派下一趟', () => {
+  it('仓库小车按 9:00–18:00 小时表：9:00 补齐扣货并占车，18:00 最后检查、19:00 休息、次日恢复', () => {
     const { world, homeCoords } = makeTown({
       startSeconds: 8 * 3600,
       homes: 4,
@@ -174,9 +174,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       stock: { plank: later.plank, brick: later.brick, tools: later.tools },
       busy: warehouseView(world, 0).supplyCart !== undefined,
     }).toEqual({ stock: { plank: 6, brick: 1, tools: 1 }, busy: true })
-  })
 
-  it('18:00 是当天最后一次检查；19:00 休息不派，次日 9:00 恢复', () => {
     const evening = makeTown({
       startSeconds: 18 * 3600,
       homes: 1,

@@ -45,22 +45,20 @@ function untilDug(world: GameWorld, quarry: TileCoord): void {
 }
 
 describe('采石场升级石料场（世界）', () => {
-  it('科技没买时没有升级按钮，提交升级也不动', () => {
+  it('科技没买不升；买下且采完第一格才升，施工不挖石、建完继续采石', () => {
     const { world, quarry } = quarryTown()
     expect(siteAt(world, quarry).quarryUpgrade).toBeUndefined()
     world.input.upgradeQuarry = quarry
     world.tick()
     expect(siteAt(world, quarry).building).toBe('quarry')
-  })
 
-  it('石头没采完就升不了，采完放行；附属格落在采空的石头地形上，建完继续采石', () => {
-    const { world, quarry } = quarryTown()
     world.input.buyTech = 'dig-stone'
     world.tick()
     expect(siteAt(world, quarry).quarryUpgrade).toBe('no-annex')
 
     untilDug(world, quarry)
     expect(siteAt(world, quarry).quarryUpgrade).toBeNull()
+    const before = siteAt(world, quarry).harvest!.stored
 
     world.input.upgradeQuarry = quarry
     world.tick()
@@ -96,19 +94,7 @@ describe('采石场升级石料场（世界）', () => {
       harvest: done.harvest?.resource,
       workers: done.workers.length,
     }).toEqual({ building: 'stone-yard', stage: 'finished', harvest: 'stone', workers: 2 })
-  })
-
-  it('升级施工期间不挖石：建完那一拍不把工期补成产量', () => {
-    const { world, quarry } = quarryTown()
-    world.input.buyTech = 'dig-stone'
-    world.tick()
-    untilDug(world, quarry)
-    const before = siteAt(world, quarry).harvest!.stored
-    world.input.upgradeQuarry = quarry
-    world.tick()
-    const upgraded = siteAt(world, quarry)
-    advanceTo(world, upgraded.startedAt! + totalGameSecondsOf('stone-yard'))
-    expect(siteAt(world, quarry).harvest!.stored).toBeCloseTo(before)
+    expect(done.harvest!.stored).toBeCloseTo(before)
   })
 
   it('石头全采完后采石坑照旧按地形挖石', () => {

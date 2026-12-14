@@ -3,7 +3,7 @@ import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { decodeLocalKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { buildBlock } from '@src/game/core/construction'
-import { roadTilesOf } from '@src/game/core/hex/roads'
+import { roadPath } from '@src/game/core/hex/roads'
 import {
   GLOBAL_FRAME,
   parcelGeometry,
@@ -30,11 +30,6 @@ function allCells(view: WorldView): readonly TileCoord[] {
   return view.grid.cells
 }
 
-/** 新块上走得通的一格 */
-function freshWalkable(view: WorldView): TileCoord | undefined {
-  return view.grid.cells.find((cell) => cell.col >= 32 && isWalkable(view.tiles.get(cell)))
-}
-
 /** 格子状态快照：坐标 → 地形 / 元素 */
 function snapshot(view: WorldView, cells: readonly TileCoord[]): Map<string, string> {
   return new Map(
@@ -59,7 +54,10 @@ function coordOfKey(key: string): TileCoord {
 describe('拓土：买地与生效面', () => {
   it('买下 land1 的那一帧第二块地生效：新格可走、补丁走廊压平连着两岸；买前新块一格都不可走', () => {
     const world = coinWorld(400)
-    const walkableBefore = freshWalkable(world.view())
+    const second = [...unlockCells(parcelGeometry(SEED, 'cw'), 1)].map((key) =>
+      decodeLocalKey(GLOBAL_FRAME, key),
+    )
+    const walkableBefore = second.filter((cell) => isWalkable(world.view().tiles.get(cell))).length
     world.input.buyTech = 'land1'
     world.tick()
     const after = world.view()
@@ -69,7 +67,7 @@ describe('拓土：买地与生效面', () => {
     const around = corridor.flatMap((cell) => neighbors(cell.col, cell.row))
     const oldEnd = around.find((cell) => cell.col < 32 && isWalkable(after.tiles.get(cell)))
     const freshEnd = around.find((cell) => cell.col >= 32 && isWalkable(after.tiles.get(cell)))
-    return expect({
+    expect({
       walkableBefore,
       parcels: after.parcels,
       corridorFlat: corridor.every((cell) => isWalkable(after.tiles.get(cell))),
@@ -78,7 +76,7 @@ describe('拓土：买地与生效面', () => {
         freshEnd !== undefined &&
         shortestWalk(oldEnd, [freshEnd], after.tiles).length > 0,
     }).toEqual({
-      walkableBefore: undefined,
+      walkableBefore: 0,
       parcels: [0, 1],
       corridorFlat: true,
       linked: true,
@@ -189,7 +187,8 @@ describe('拓土：买地与生效面', () => {
       resources: { ...EMPTY_RESOURCES, wood: 600, stone: 600, food: 600, coin: 400 },
     })
     placeCamp(world, openCamp(world.view()))
-    world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
+    const market = freeSpot(world.view(), 'market')!
+    world.input.place = { building: 'market', coord: market }
     world.tick()
     const spot = world.save().caravanPost
     const placedAt = spot != null && 'placedAt' in spot ? spot.placedAt : undefined
@@ -212,7 +211,7 @@ describe('拓土：买地与生效面', () => {
     return expect({
       moved: !sameCoord(post, inner),
       onEdge: neighbors(post.col, post.row).some((near) => view.tiles.get(near)?.inside !== true),
-      roadFromPost: roadTilesOf(view.roads).some((cell) => sameCoord(cell, post)),
+      roadFromPost: roadPath(post, market, view.roads).length > 0,
       placedAtKept: after != null && 'placedAt' in after ? after.placedAt : undefined,
     }).toEqual({
       moved: true,
@@ -222,14 +221,14 @@ describe('拓土：买地与生效面', () => {
     })
   })
 
-  it('存档回认拓土：frame / expansion / parcels 都在，读回来新块还在', () => {
+  it('存读档：新档回认拓土 frame/expansion/parcels，旧档缺字段按单块读且主岛逐格不变', () => {
     const world = coinWorld(400)
     world.input.buyTech = 'land1'
     world.tick()
     const saved = world.save()
     const restored = createGameWorld({ save: saved })
     const view = restored.view()
-    return expect({
+    expect({
       frame: saved.frame?.cols,
       expansion: saved.expansion,
       parcels: saved.parcels,
@@ -244,21 +243,21 @@ describe('拓土：买地与生效面', () => {
       restoredParcels: [0, 1],
       freshInside: true,
     })
-  })
 
-  it('旧档没有三个字段按单块读：不解锁、主岛逐格不变', () => {
-    const world = coinWorld(400)
-    const single = world.save()
-    const mainBefore = snapshot(world.view(), allCells(world.view()))
-    const { frame: _frame, expansion: _expansion, parcels: _parcels, ...legacy } = single
-    const restored = createGameWorld({ save: legacy as GameSave })
-    const view = restored.view()
-    return expect({
-      parcels: view.parcels,
-      onlyMain: view.grid.cells.every((cell) => cell.col < 32 && cell.row < 40),
-      mainSame: sameCells(mainBefore, snapshot(view, [...mainBefore.keys()].map(coordOfKey))),
-      expansion: view.expansion,
-    }).toEqual({ parcels: [0], onlyMain: true, mainSame: true, expansion: 'cw' })
+    {
+      const world = coinWorld(400)
+      const single = world.save()
+      const mainBefore = snapshot(world.view(), allCells(world.view()))
+      const { frame: _frame, expansion: _expansion, parcels: _parcels, ...legacy } = single
+      const restored = createGameWorld({ save: legacy as GameSave })
+      const view = restored.view()
+      expect({
+        parcels: view.parcels,
+        onlyMain: view.grid.cells.every((cell) => cell.col < 32 && cell.row < 40),
+        mainSame: sameCells(mainBefore, snapshot(view, [...mainBefore.keys()].map(coordOfKey))),
+        expansion: view.expansion,
+      }).toEqual({ parcels: [0], onlyMain: true, mainSame: true, expansion: 'cw' })
+    }
   })
 })
 

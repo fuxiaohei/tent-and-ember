@@ -22,7 +22,7 @@ const WAREHOUSE = { col: 6, row: 3 }
 const FAR = { col: 9, row: 7 }
 
 describe('生产建筑送车', () => {
-  it('路程至少一格；发车把目的地与三个时刻记下来，去程回程等长', () => {
+  it('路程至少一格；发车记下目的地与三个时刻，可传入路面计时；去程回程等长', () => {
     const perEdge = VILLAGER_TILE_GAME_SECONDS / VILLAGER_CART_WALK_MULTIPLIER
     expect(cartTravelSeconds(3)).toBeCloseTo(perEdge * 3)
     expect(cartTravelSeconds(0)).toBeCloseTo(perEdge)
@@ -60,15 +60,9 @@ describe('生产建筑送车', () => {
     )
     expect(cartProgressAt(progressTrip, progressTrip.backAt - 1)?.returning).toBe(true)
     expect(cartProgressAt(progressTrip, progressTrip.backAt + 1)).toBeNull()
-  })
 
-
-  it('发车可传入按路面计时算好的去回程秒数', () => {
-    const trip = startCartTrip(CAMP, WAREHOUSE, 'wood', CART_LOAD, 1000, 2, 500)
-    expect({
-      arrive: trip.arriveAt,
-      back: trip.backAt,
-    }).toEqual({ arrive: 1500, back: 2000 })
+    const explicit = startCartTrip(CAMP, WAREHOUSE, 'wood', CART_LOAD, 1000, 2, 500)
+    expect({ arrive: explicit.arriveAt, back: explicit.backAt }).toEqual({ arrive: 1500, back: 2000 })
   })
 
   it('发车门槛在 CART_LOAD..+2 里随机挑：同一局同一场同一时刻同值，不同场各抽各的', () => {
@@ -154,27 +148,28 @@ describe('生产建筑送车', () => {
         edgesTo,
       ),
     ).toBeNull()
-  })
 
-  it('太远的仓储不接：超过上限格数不送，近的满了也不改送远的', () => {
-    const near = { col: 8, row: 8 }
-    const far = { col: 9, row: 9 }
-    const edges = new Map([
-      [`${near.col},${near.row}`, CART_DELIVERY_MAX_EDGES],
-      [`${far.col},${far.row}`, CART_DELIVERY_MAX_EDGES + 1],
-    ])
-    const edgesTo = (coord: { col: number; row: number }): number =>
-      edges.get(`${coord.col},${coord.row}`) ?? 99
-    const store = (coord: { col: number; row: number }, total: number): StoreOption => ({
-      coord,
-      total,
-      capacity: 600,
-    })
-    // 卡在上限的送；多一格的不送，哪怕它是唯一有空位的
-    expect(pickStoreForCart([store(near, 0)], CART_LOAD, edgesTo)?.coord).toEqual(near)
-    expect(pickStoreForCart([store(far, 0)], CART_LOAD, edgesTo)).toBeNull()
-    // 近的满了也不改送远的：不送就是不送
-    expect(pickStoreForCart([store(near, 600), store(far, 0)], CART_LOAD, edgesTo)).toBeNull()
+    {
+      const near = { col: 8, row: 8 }
+      const far = { col: 9, row: 9 }
+      const farEdges = new Map([
+        [`${near.col},${near.row}`, CART_DELIVERY_MAX_EDGES],
+        [`${far.col},${far.row}`, CART_DELIVERY_MAX_EDGES + 1],
+      ])
+      const farTo = (coord: { col: number; row: number }): number =>
+        farEdges.get(`${coord.col},${coord.row}`) ?? 99
+      const farStore = (coord: { col: number; row: number }, total: number): StoreOption => ({
+        coord,
+        total,
+        capacity: 600,
+      })
+      // 卡在上限的送；多一格的不送，哪怕它是唯一有空位的；近的满了也不改送远的
+      expect({
+        atLimit: pickStoreForCart([farStore(near, 0)], CART_LOAD, farTo)?.coord,
+        beyondLimit: pickStoreForCart([farStore(far, 0)], CART_LOAD, farTo),
+        nearFull: pickStoreForCart([farStore(near, 600), farStore(far, 0)], CART_LOAD, farTo),
+      }).toEqual({ atLimit: near, beyondLimit: null, nearFull: null })
+    }
   })
 })
 

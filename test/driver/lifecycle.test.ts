@@ -11,71 +11,73 @@ import { greatCampReady, makeDriver } from './fixtures'
 import { age3Save } from '../world/fixtures'
 
 describe('驱动生命周期', () => {
-  it('建镇那一拍只发一条 town-founded，后续帧与读档都不再补发', () => {
-    const { driver, events } = makeDriver()
-    driver.loadGame(greatCampReady())
-    driver.upgradeGreatCamp()
-    driver.step(0)
-    const foundedEvents = (): GameEvent[] => events.filter((event) => event.type === 'town-founded')
-    expect(foundedEvents()).toEqual([{ type: 'town-founded', at: driver.view().founded!.at }])
-    driver.step(0)
-    expect(foundedEvents()).toHaveLength(1)
+  it('建镇与建城各只发一条一次性事件，后续帧与读档都不再补发', () => {
+    {
+      const { driver, events } = makeDriver()
+      driver.loadGame(greatCampReady())
+      driver.upgradeGreatCamp()
+      driver.step(0)
+      const foundedEvents = (): GameEvent[] => events.filter((event) => event.type === 'town-founded')
+      expect(foundedEvents()).toEqual([{ type: 'town-founded', at: driver.view().founded!.at }])
+      driver.step(0)
+      expect(foundedEvents()).toHaveLength(1)
 
-    const reloaded = makeDriver()
-    reloaded.driver.loadGame(driver.saveGame())
-    reloaded.driver.step(0)
-    expect(reloaded.events.filter((event) => event.type === 'town-founded')).toEqual([])
-  })
-  it('建城达成那一拍只发一条 city-completed，后续帧与读档都不再补发', () => {
-    const base = age3Save(90)
-    const camp = base.sites[0]!.coord
-    const second = expansionOrder(base.expansion ?? expansionOf(base.seed))[1]!
-    const ready: readonly TechId[] = [
-      'cabbage-head',
-      'wheat-ear',
-      'stone-residence',
-      'bricks',
-      'dig-stone',
-      'tool-forge',
-      'stone-roads',
-      'land1',
-    ]
-    const save = {
-      ...base,
-      parcels: [0, second],
-      tech: { owned: ready, lastTaxAt: 0 },
-      villagers: villagersAt(camp, base.seed, 0, 30),
-      sites: [
-        ...base.sites,
-        {
-          building: 'stone-residence' as const,
-          coord: neighbors(camp.col, camp.row)[0]!,
-          startedAt: base.seconds - 100000,
-          workers: [],
-          paused: false,
-        },
-      ],
+      const reloaded = makeDriver()
+      reloaded.driver.loadGame(driver.saveGame())
+      reloaded.driver.step(0)
+      expect(reloaded.events.filter((event) => event.type === 'town-founded')).toEqual([])
     }
-    const { driver, events } = makeDriver()
-    driver.loadGame(save)
-    driver.step(0)
-    const completedEvents = (): GameEvent[] =>
-      events.filter((event) => event.type === 'city-completed')
-    expect(completedEvents()).toEqual([])
+    {
+      const base = age3Save(90)
+      const camp = base.sites[0]!.coord
+      const second = expansionOrder(base.expansion ?? expansionOf(base.seed))[1]!
+      const ready: readonly TechId[] = [
+        'cabbage-head',
+        'wheat-ear',
+        'stone-residence',
+        'bricks',
+        'dig-stone',
+        'tool-forge',
+        'stone-roads',
+        'land1',
+      ]
+      const save = {
+        ...base,
+        parcels: [0, second],
+        tech: { owned: ready, lastTaxAt: 0 },
+        villagers: villagersAt(camp, base.seed, 0, 30),
+        sites: [
+          ...base.sites,
+          {
+            building: 'stone-residence' as const,
+            coord: neighbors(camp.col, camp.row)[0]!,
+            startedAt: base.seconds - 100000,
+            workers: [],
+            paused: false,
+          },
+        ],
+      }
+      const { driver, events } = makeDriver()
+      driver.loadGame(save)
+      driver.step(0)
+      const completedEvents = (): GameEvent[] =>
+        events.filter((event) => event.type === 'city-completed')
+      expect(completedEvents()).toEqual([])
 
-    driver.buyTech('machinery')
-    driver.step(0)
-    expect(completedEvents()).toEqual([
-      { type: 'city-completed', at: driver.view().cityGoal.completedAt },
-    ])
-    expect(driver.view().cityGoal.completedAt).not.toBeNull()
-    driver.step(0)
-    expect(completedEvents()).toHaveLength(1)
+      driver.buyTech('machinery')
+      driver.step(0)
+      expect(completedEvents()).toEqual([
+        { type: 'city-completed', at: driver.view().cityGoal.completedAt },
+      ])
+      expect(driver.view().cityGoal.completedAt).not.toBeNull()
+      driver.step(0)
+      expect(completedEvents()).toHaveLength(1)
 
-    const reloaded = makeDriver()
-    reloaded.driver.loadGame(driver.saveGame())
-    reloaded.driver.step(0)
-    expect(reloaded.events.filter((event) => event.type === 'city-completed')).toEqual([])
+      const reloaded = makeDriver()
+      reloaded.driver.loadGame(driver.saveGame())
+      reloaded.driver.step(0)
+      expect(reloaded.events.filter((event) => event.type === 'city-completed')).toEqual([])
+    }
   })
   it('倍率与暂停只改宿主输入，step 后从快照读回；继续回到暂停前倍率', () => {
     const { driver } = makeDriver()

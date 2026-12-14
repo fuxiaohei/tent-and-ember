@@ -99,13 +99,20 @@ describe('地图上的树与石头', () => {
 
   it('矿点格的黏土 / 铁矿石计入合计，按矿点余量分列两项', () => {
     const at: TileCoord = { col: 3, row: 4 }
+    const deposit = (coord: TileCoord, kind: 'clay' | 'iron-ore', amount: number) => ({
+      ...coord,
+      kind,
+      amount,
+      x: 0,
+      z: 0,
+      scale: 1,
+      yaw: 0,
+      variant: 0,
+    })
     const props: MapProps = {
       trees: [],
       rocks: [],
-      deposits: [
-        { ...at, kind: 'clay', amount: 230 },
-        { col: 5, row: 6, kind: 'iron-ore', amount: 540 },
-      ] as unknown as MapProps['deposits'],
+      deposits: [deposit(at, 'clay', 230), deposit({ col: 5, row: 6 }, 'iron-ore', 540)],
     }
     const noFish = new Map()
     expect(tileResourcesOf(props, noFish, at)).toEqual({

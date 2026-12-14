@@ -46,25 +46,31 @@ const goldVertices = (stage: CropStage): number => {
 }
 
 describe('小麦田四茬', () => {
-  it('四茬都出本体与阴影，个头夹在莓果与玉米之间', () => {
-    for (const stage of CROP_STAGES) {
-      const parts = buildWheatFieldGeometry(stage)
-      expect(parts.body.getAttribute('position').count).toBeGreaterThan(0)
-      expect(parts.shadow.getAttribute('position').count).toBeGreaterThan(0)
-    }
-    expect(topOf('ripe')).toBeGreaterThan(berryTopOf('ripe'))
-    expect(topOf('ripe')).toBeLessThan(cornTopOf('ripe'))
-  })
-
-  it('结果态最高，成长态矮一截，收获完只剩茬子', () => {
-    expect(topOf('growing')).toBeLessThan(topOf('ripe'))
-    expect(topOf('harvested')).toBeLessThan(topOf('growing'))
-    expect(topOf('harvested')).toBeLessThan(0.3)
-  })
-
-  it('麦穗只在结果态抽出来', () => {
-    expect(goldVertices('growing')).toBe(0)
-    expect(goldVertices('harvested')).toBe(0)
-    expect(goldVertices('ripe')).toBeGreaterThan(0)
+  it('四茬都有本体与阴影、结果态夹在莓果与玉米之间且最高，麦穗只在结果态抽出来', () => {
+    const parts = CROP_STAGES.map((stage) => buildWheatFieldGeometry(stage))
+    expect({
+      filled: parts.every(
+        (part) =>
+          part.body.getAttribute('position').count > 0 &&
+          part.shadow.getAttribute('position').count > 0,
+      ),
+      height: {
+        aboveBerry: topOf('ripe') > berryTopOf('ripe'),
+        belowCorn: topOf('ripe') < cornTopOf('ripe'),
+        order:
+          topOf('growing') < topOf('ripe') &&
+          topOf('harvested') < topOf('growing') &&
+          topOf('harvested') < 0.3,
+      },
+      ears: {
+        growing: goldVertices('growing'),
+        harvested: goldVertices('harvested'),
+        ripe: goldVertices('ripe') > 0,
+      },
+    }).toEqual({
+      filled: true,
+      height: { aboveBerry: true, belowCorn: true, order: true },
+      ears: { growing: 0, harvested: 0, ripe: true },
+    })
   })
 })

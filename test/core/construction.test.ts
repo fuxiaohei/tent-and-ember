@@ -686,7 +686,7 @@ describe('采石场升级条件', () => {
   const DUG: TileInfo = { inside: true, terrain: 'rocky' }
   const GRAVEL_DUG: TileInfo = { inside: true, terrain: 'gravel' }
 
-  it('附属格只认石头地形上采完的空格：采到一半、非石头地形、被占的都不算', () => {
+  it('附属格只认采完的石头空格；采到一半挡 no-annex、建完前挡 not-finished，有一格采完放行', () => {
     const [half, dug, gravel, , forest] = neighbors(home.col, home.row)
     const tiles = tilesOf({
       [tileKey(half!)]: STONE,
@@ -699,37 +699,69 @@ describe('采石场升级条件', () => {
     expect(
       quarryAnnexCandidates(home, tiles, [quarry, site('warehouse', 0, dug!)], [gravel!], forest!),
     ).toEqual([])
-  })
 
-  it('采到一半就挡 no-annex，建完前挡 not-finished；有一格采完的就放行', () => {
-    const [half, dug] = neighbors(home.col, home.row)
-    const tiles = tilesOf({ [tileKey(half!)]: STONE, [tileKey(dug!)]: DUG })
-    expect(quarryUpgradeBlock(quarry, tiles, [quarry], [], null, 0)).toBe('not-finished')
-    expect(quarryUpgradeBlock(quarry, tiles, [quarry], [], null, built)).toBeNull()
-    expect(
-      quarryUpgradeBlock(quarry, tiles, [quarry, site('warehouse', 0, dug!)], [], null, built),
-    ).toBe('no-annex')
-  })
-
-  it('石料场只能从升级来，不走落位入口', () => {
-    expect(placeBlock('stone-yard', { col: 1, row: 1 }, tilesOf({}), [], EMPTY_RESOURCES)).toBe(
-      'upgrade-only',
-    )
-  })
-
-  it('采石场 #2 升石料场仍是 #2：号跟着建筑走，新落的接在后面', () => {
-    const sites = [
-      { building: 'quarry' as const, coord: { col: 1, row: 1 } },
-      { building: 'quarry' as const, coord: { col: 3, row: 3 } },
-    ]
-    const upgraded = sites.map((entry) =>
-      sameCoord(entry.coord, { col: 3, row: 3 }) ? { ...entry, building: 'stone-yard' as const } : entry,
-    )
-    const fresh = { col: 7, row: 7 }
+    const [half2, dug2] = neighbors(home.col, home.row)
+    const blockTiles = tilesOf({ [tileKey(half2!)]: STONE, [tileKey(dug2!)]: DUG })
     expect({
-      upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
-      appended: buildingSerialOf([...upgraded, { building: 'quarry', coord: fresh }], fresh),
-    }).toEqual({ upgraded: 2, appended: 3 })
+      unfinished: quarryUpgradeBlock(quarry, blockTiles, [quarry], [], null, 0),
+      ok: quarryUpgradeBlock(quarry, blockTiles, [quarry], [], null, built),
+      blocked: quarryUpgradeBlock(
+        quarry,
+        blockTiles,
+        [quarry, site('warehouse', 0, dug2!)],
+        [],
+        null,
+        built,
+      ),
+    }).toEqual({ unfinished: 'not-finished', ok: null, blocked: 'no-annex' })
+  })
+
+  it('石料场 / 石造住宅只能从升级来，不走落位入口', () => {
+    expect({
+      stoneYard: placeBlock('stone-yard', { col: 1, row: 1 }, tilesOf({}), [], EMPTY_RESOURCES),
+      stoneResidence: placeBlock(
+        'stone-residence',
+        { col: 1, row: 1 },
+        tilesOf({}),
+        [],
+        EMPTY_RESOURCES,
+      ),
+    }).toEqual({ stoneYard: 'upgrade-only', stoneResidence: 'upgrade-only' })
+  })
+
+  it('升级保号：采石场 #2 / 住宅 #2 升完仍是 #2，新落的接在后面', () => {
+    {
+      const sites = [
+        { building: 'quarry' as const, coord: { col: 1, row: 1 } },
+        { building: 'quarry' as const, coord: { col: 3, row: 3 } },
+      ]
+      const upgraded = sites.map((entry) =>
+        sameCoord(entry.coord, { col: 3, row: 3 })
+          ? { ...entry, building: 'stone-yard' as const }
+          : entry,
+      )
+      const fresh = { col: 7, row: 7 }
+      expect({
+        upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
+        appended: buildingSerialOf([...upgraded, { building: 'quarry', coord: fresh }], fresh),
+      }).toEqual({ upgraded: 2, appended: 3 })
+    }
+    {
+      const sites = [
+        { building: 'residence' as const, coord: { col: 1, row: 1 } },
+        { building: 'residence' as const, coord: { col: 3, row: 3 } },
+      ]
+      const upgraded = sites.map((entry) =>
+        sameCoord(entry.coord, { col: 3, row: 3 })
+          ? { ...entry, building: 'stone-residence' as const }
+          : entry,
+      )
+      const fresh = { col: 7, row: 7 }
+      expect({
+        upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
+        appended: buildingSerialOf([...upgraded, { building: 'residence', coord: fresh }], fresh),
+      }).toEqual({ upgraded: 2, appended: 3 })
+    }
   })
 })
 
@@ -765,29 +797,6 @@ describe('住宅升级条件', () => {
       ok: null,
     })
   })
-
-  it('石造住宅只能从升级来，不走落位入口', () => {
-    expect(placeBlock('stone-residence', { col: 1, row: 1 }, tilesOf({}), [], EMPTY_RESOURCES)).toBe(
-      'upgrade-only',
-    )
-  })
-
-  it('住宅 #2 升石造住宅仍是 #2：号跟着建筑走，新落的接在后面', () => {
-    const sites = [
-      { building: 'residence' as const, coord: { col: 1, row: 1 } },
-      { building: 'residence' as const, coord: { col: 3, row: 3 } },
-    ]
-    const upgraded = sites.map((entry) =>
-      sameCoord(entry.coord, { col: 3, row: 3 })
-        ? { ...entry, building: 'stone-residence' as const }
-        : entry,
-    )
-    const fresh = { col: 7, row: 7 }
-    expect({
-      upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
-      appended: buildingSerialOf([...upgraded, { building: 'residence', coord: fresh }], fresh),
-    }).toEqual({ upgraded: 2, appended: 3 })
-  })
 })
 
 describe('砖窑解锁', () => {
@@ -821,7 +830,7 @@ describe('迁移者营地', () => {
   const LAND3: TileInfo = { inside: true, terrain: 'flat', parcel: 3 }
   const stock = { ...EMPTY_RESOURCES, wood: 120 }
 
-  it('只建在新开的土地上、每片土地一座：序号 1 不许，同序号已有（含在建）不许，别的序号不拦', () => {
+  it('只建在新土地、每片一座；可达对路网，还没铺就连最近的建筑', () => {
     const tiles = tilesOf({
       '3,1': LAND2,
       '5,1': LAND2,
@@ -838,15 +847,14 @@ describe('迁移者营地', () => {
     expect(
       placeBlock('migrant-camp', { col: 3, row: 3 }, tiles, [first], stock, [], null, roads),
     ).toBeNull()
-  })
 
-  it('可达对路网：走不到不许，有路就许；路网还没铺就连最近的建筑', () => {
-    const tiles = tilesOf({ '3,1': LAND2 })
-    const at = { col: 3, row: 1 }
-    expect(placeBlock('migrant-camp', at, tiles, [], stock, [], null, [])).toBe('no-road')
-    const roads = [{ from: { col: 3, row: 0 }, to: { col: 3, row: 1 } }]
-    expect(placeBlock('migrant-camp', at, tiles, [], stock, [], null, roads)).toBeNull()
-    const neighbor = site('warehouse', 0, { col: 5, row: 1 })
-    expect(placeBlock('migrant-camp', at, tiles, [neighbor], stock, [], null, [])).toBeNull()
+    {
+      const at = { col: 3, row: 1 }
+      const one = tilesOf({ '3,1': LAND2 })
+      expect(placeBlock('migrant-camp', at, one, [], stock, [], null, [])).toBe('no-road')
+      expect(placeBlock('migrant-camp', at, one, [], stock, [], null, roads)).toBeNull()
+      const neighbor = site('warehouse', 0, { col: 5, row: 1 })
+      expect(placeBlock('migrant-camp', at, one, [neighbor], stock, [], null, [])).toBeNull()
+    }
   })
 })

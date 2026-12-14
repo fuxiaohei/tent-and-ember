@@ -374,16 +374,14 @@ describe('采石场采集', () => {
 })
 
 describe('采矿场采集', () => {
-  it('和采石场同速：白天每 2 小时 1 点，夜里每 4 小时 1 点', () => {
+  it('同采石场速率：白天每 2 小时 1 点、夜里每 4 小时 1 点；只挑铁矿格，采完元素与矿点一起消失', () => {
     expect(gatherRateAt(IRON, 7.9)).toBeCloseTo(1 / 14400)
     expect(gatherRateAt(IRON, 8)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(IRON, 17.9)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(IRON, 18)).toBeCloseTo(1 / 14400)
     expect(gatherPointsBetween(IRON, 8 * 3600, 10 * 3600)).toBeCloseTo(1)
     expect(gatherPointsBetween(IRON, 18 * 3600, 22 * 3600)).toBeCloseTo(1)
-  })
 
-  it('只挑铁矿石格、矿量记在矿点上；采完元素与矿点一起消失', () => {
     const tiles = ironMap([AT, NEXT])
     const props = depositsOf([
       { coord: AT, amount: 2 },
@@ -411,16 +409,14 @@ describe('采矿场采集', () => {
 })
 
 describe('采土场采集', () => {
-  it('和伐木场同速：白天每小时 1 点，夜里每 2 小时 1 点', () => {
+  it('同伐木场速率：白天每小时 1 点、夜里每 2 小时 1 点；只挑黏土格，采完元素与矿点一起消失', () => {
     expect(gatherRateAt(CLAY, 7.9)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(CLAY, 8)).toBeCloseTo(1 / 3600)
     expect(gatherRateAt(CLAY, 17.9)).toBeCloseTo(1 / 3600)
     expect(gatherRateAt(CLAY, 18)).toBeCloseTo(1 / 7200)
     expect(gatherPointsBetween(CLAY, 8 * 3600, 12 * 3600)).toBeCloseTo(4)
     expect(gatherPointsBetween(CLAY, 0, 24 * 3600)).toBeCloseTo(17)
-  })
 
-  it('只挑黏土格、矿量记在矿点上；采完元素与矿点一起消失', () => {
     const tiles = clayMap([AT, NEXT])
     const props = depositsOf([
       { coord: AT, amount: 2, kind: 'clay' },
@@ -463,7 +459,7 @@ describe('采石坑产石', () => {
     return map
   }
 
-  it('只按石头地形格数挖石：采完的格照算，平地 / 林子 / 范围外不算；每格是采石场的 1/15', () => {
+  it('按石头地形格数挖石：每格 1/15 采石场、平地 / 林子 / 范围外不算；满仓封顶，产速折每小时', () => {
     const tiles = tilesOf({
       '1,0': ROCKY,
       '-1,0': ROCKY_OUT,
@@ -487,17 +483,11 @@ describe('采石坑产石', () => {
       '-2,0': ROCKY,
     })
     expect(stonePitGain(more, camp, 4, from, to, 0)).toBeCloseTo(2 * (3 / 15) * quarry)
-  })
 
-  it('满仓封顶；产速读数把每格 1/15 折到每游戏小时', () => {
-    const tiles = tilesOf({ '1,0': ROCKY, '-1,0': GRAVEL })
-    expect(stonePitGain(tiles, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY - 1)).toBeCloseTo(
-      1,
-    )
-    expect(stonePitGain(tiles, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY)).toBe(0)
-    expect(stonePitPerHour(tiles, camp, 4)).toBeCloseTo(
-      (2 / 15) * (3600 / STONE.workSeconds),
-    )
+    const two = tilesOf({ '1,0': ROCKY, '-1,0': GRAVEL })
+    expect(stonePitGain(two, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY - 1)).toBeCloseTo(1)
+    expect(stonePitGain(two, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY)).toBe(0)
+    expect(stonePitPerHour(two, camp, 4)).toBeCloseTo((2 / 15) * (3600 / STONE.workSeconds))
   })
 })
 

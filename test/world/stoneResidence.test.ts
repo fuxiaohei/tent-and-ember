@@ -17,27 +17,23 @@ function residenceTown(): { readonly world: GameWorld; readonly home: TileCoord 
 }
 
 describe('住宅升级石造住宅（世界）', () => {
-  it('科技没买时没有升级按钮，提交升级也不动', () => {
+  it('科技没买不升；买下后扣 50 木 50 石、换两格工地，编号不变，建完按钮收走', () => {
     const { world, home } = residenceTown()
     const at = () => world.view().sites.find((site) => sameCoord(site.coord, home))!
     expect(at().residenceUpgrade).toBeUndefined()
     world.input.upgradeResidence = home
     world.tick()
     expect(at().building).toBe('residence')
-  })
 
-  it('买下科技后升级：扣 50 木 50 石、换两格工地，编号不随升级变，建完按钮收走', () => {
-    const { world, home } = residenceTown()
     world.input.buyTech = 'stone-residence'
     world.tick()
-    const before = world.view().sites.find((site) => sameCoord(site.coord, home))!
-    expect(before.residenceUpgrade).toBeNull()
+    expect(at().residenceUpgrade).toBeNull()
     const serial = buildingSerialOf(world.view().sites, home)
     const stock = world.view().storage
 
     world.input.upgradeResidence = home
     world.tick()
-    const upgraded = world.view().sites.find((site) => sameCoord(site.coord, home))!
+    const upgraded = at()
     const annex = upgraded.annexes![0]!
     expect({
       building: upgraded.building,
@@ -60,10 +56,9 @@ describe('住宅升级石造住宅（世界）', () => {
     // 再点一次不换附属格；建完按钮收走
     world.input.upgradeResidence = home
     world.tick()
-    const again = world.view().sites.find((site) => sameCoord(site.coord, home))!
-    expect(again.annexes?.[0]).toEqual(annex)
+    expect(at().annexes?.[0]).toEqual(annex)
     advanceTo(world, upgraded.startedAt! + totalGameSecondsOf('stone-residence'))
-    const done = world.view().sites.find((site) => sameCoord(site.coord, home))!
+    const done = at()
     expect({
       stage: done.stage,
       annexes: done.annexes?.length,

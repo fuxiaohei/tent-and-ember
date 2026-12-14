@@ -52,7 +52,7 @@ describe('种植园的作物（世界）', () => {
     expect(farmOf(world).crop).toBe('berry')
   })
 
-  it('没买包菜科技换不成包菜；买下就能改种', () => {
+  it('没买对应科技换不成；买下就能改种（包菜 / 小麦）', () => {
     const { world, plantation } = town()
     world.input.plantationCrop = { coord: plantation, crop: 'cabbage' }
     world.tick()
@@ -64,20 +64,16 @@ describe('种植园的作物（世界）', () => {
     world.input.plantationCrop = { coord: plantation, crop: 'cabbage' }
     world.tick()
     expect(farmOf(world)).toEqual({ crop: 'cabbage', choices: ['berry', 'cabbage'] })
-  })
 
-  it('没买小麦科技换不成小麦；买下就能改种', () => {
-    const { world, plantation } = town()
-    world.input.plantationCrop = { coord: plantation, crop: 'wheat' }
-    world.tick()
-    expect(farmOf(world).crop).toBe('berry')
-
-    world.input.buyTech = 'wheat-ear'
-    world.tick()
-    expect(world.view().trade.tech.owned).toContain('wheat-ear')
-    world.input.plantationCrop = { coord: plantation, crop: 'wheat' }
-    world.tick()
-    expect(farmOf(world)).toEqual({ crop: 'wheat', choices: ['berry', 'wheat'] })
+    const wheat = town()
+    wheat.world.input.plantationCrop = { coord: wheat.plantation, crop: 'wheat' }
+    wheat.world.tick()
+    expect(farmOf(wheat.world).crop).toBe('berry')
+    wheat.world.input.buyTech = 'wheat-ear'
+    wheat.world.tick()
+    wheat.world.input.plantationCrop = { coord: wheat.plantation, crop: 'wheat' }
+    wheat.world.tick()
+    expect(farmOf(wheat.world)).toEqual({ crop: 'wheat', choices: ['berry', 'wheat'] })
   })
 
   it('改作物只管以后新种的田：已种下的莓果田还是莓果，存档读回来也不变', () => {

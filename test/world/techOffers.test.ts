@@ -26,8 +26,13 @@ const shownIds = (world: ReturnType<typeof caravanWorld>): string[] =>
   world.view().trade.tech.offers.map((card) => card.id)
 
 describe('商队摆科技卡', () => {
-  it('本期摆 3 张、买走空着不补，来年从剩下的重抽', () => {
+  it('没商队空窗不摆卡；本期摆 3 张、买走空着不补，来年从剩下的重抽', () => {
     const world = caravanWorld()
+    advanceTo(world, gameSecondsOf(1, 'spring', 1, 12)) // 进场前一天
+    expect({
+      trip: world.view().caravan === null,
+      offer: offerIds(world.save()).length,
+    }).toEqual({ trip: true, offer: 0 })
     advanceTo(world, gameSecondsOf(1, 'spring', 2, 12)) // 第一趟商队进场（D2 10:00）
     const first = [...offerIds(world.save())]
     const firstAt = world.save().tech?.offer?.at
@@ -53,14 +58,5 @@ describe('商队摆科技卡', () => {
       secondIds: ['corn', 'tax'],
       secondShown: ['corn', 'tax'],
     })
-  })
-
-  it('没商队的空窗不摆卡', () => {
-    const world = caravanWorld()
-    advanceTo(world, gameSecondsOf(1, 'spring', 1, 12)) // 进场前一天
-    return expect({
-      trip: world.view().caravan === null,
-      offer: offerIds(world.save()).length,
-    }).toEqual({ trip: true, offer: 0 })
   })
 })

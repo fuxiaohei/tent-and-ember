@@ -108,7 +108,7 @@ describe('口粮与消耗', () => {
       expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
     }
   })
-  it('AGE1 建筑日常维护只收木头：每座每天 1 点、只算建成的；扣到 0 为止', () => {
+  it('建筑日常维护随纪元：AGE1 只收木头，AGE2 起加石头；木每座 1、石每两座 1，扣到 0 为止', () => {
     // seed 1：这张图放得下五座仓库（77 那张的营地口袋太小）
     const world = createGameWorld({
       seed: 1,
@@ -158,37 +158,36 @@ describe('口粮与消耗', () => {
     expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(1)
     expect(bareAfter.wood).toBeCloseTo(0)
     expect(bareAfter.stone).toBeCloseTo(1)
-  })
+    {
+      // 大营 + 两座仓库 = 3 座：每天木 3、石 ⌈3/2⌉ = 2
+      const world = age2Town()
+      for (let at = 0; at < 2; at++) {
+        const spot = freeSpot(world.view(), 'warehouse')!
+        world.input.place = { building: 'warehouse', coord: spot }
+        world.tick()
+      }
+      const builds = world.view().sites.filter((site) => site.building === 'warehouse')
+      advanceTo(
+        world,
+        Math.max(...builds.map((site) => site.startedAt! + totalGameSecondsOf('warehouse'))),
+      )
+      expect(world.view().sites.filter((site) => site.stage !== 'finished')).toHaveLength(0)
 
-  it('AGE2 起维护加石头：木每座 1 点、石每两座向上取整 1 点；扣到 0 为止', () => {
-    // 大营 + 两座仓库 = 3 座：每天木 3、石 ⌈3/2⌉ = 2
-    const world = age2Town()
-    for (let at = 0; at < 2; at++) {
-      const spot = freeSpot(world.view(), 'warehouse')!
-      world.input.place = { building: 'warehouse', coord: spot }
-      world.tick()
+      const before = world.view().storage
+      advanceTo(world, world.view().seconds + DAY_GAME_SECONDS)
+      const after = world.view().storage
+      expect(before.wood - after.wood).toBeCloseTo(3)
+      expect(before.stone - after.stone).toBeCloseTo(2)
+
+      // 扣到 0 为止：石头只有 1 点，付完归 0 后不再往下扣，木头照付
+      const bare = age2Town(500, 1)
+      const bareBefore = bare.view().storage
+      advanceTo(bare, bare.view().seconds + 2 * DAY_GAME_SECONDS)
+      const bareAfter = bare.view().storage
+      expect(bareBefore.stone - bareAfter.stone).toBeCloseTo(1)
+      expect(bareAfter.stone).toBeCloseTo(0)
+      expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(2)
     }
-    const builds = world.view().sites.filter((site) => site.building === 'warehouse')
-    advanceTo(
-      world,
-      Math.max(...builds.map((site) => site.startedAt! + totalGameSecondsOf('warehouse'))),
-    )
-    expect(world.view().sites.filter((site) => site.stage !== 'finished')).toHaveLength(0)
-
-    const before = world.view().storage
-    advanceTo(world, world.view().seconds + DAY_GAME_SECONDS)
-    const after = world.view().storage
-    expect(before.wood - after.wood).toBeCloseTo(3)
-    expect(before.stone - after.stone).toBeCloseTo(2)
-
-    // 扣到 0 为止：石头只有 1 点，付完归 0 后不再往下扣，木头照付
-    const bare = age2Town(500, 1)
-    const bareBefore = bare.view().storage
-    advanceTo(bare, bare.view().seconds + 2 * DAY_GAME_SECONDS)
-    const bareAfter = bare.view().storage
-    expect(bareBefore.stone - bareAfter.stone).toBeCloseTo(1)
-    expect(bareAfter.stone).toBeCloseTo(0)
-    expect(bareBefore.wood - bareAfter.wood).toBeCloseTo(2)
   })
   describe('口粮选择', () => {
     it('旧档没有 mealChoices、空数组或未知项都读默认，存回去带上字段', () => {

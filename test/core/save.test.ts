@@ -165,7 +165,7 @@ describe('存档格式', () => {
 })
 
 describe('存档槽', () => {
-  it('?load= 认得三个槽名，别的都当没有', () => {
+  it('?load= 认三个槽名，别的当没有；手动档按 seed 归槽，同 seed 覆盖、空槽优先、都占着覆盖更早的', () => {
     expect(['manual', 'manual2', 'auto', 'MANUAL', 'x', null].map(parseLoadSlot)).toEqual([
       'manual',
       'manual2',
@@ -174,9 +174,6 @@ describe('存档槽', () => {
       null,
       null,
     ])
-  })
-
-  it('手动存档按 seed 归槽：同 seed 覆盖同槽，空槽优先，都占着覆盖游戏时刻更早的', () => {
     const held = (seed: number, seconds: number) => ({ ...fixtureSave(), seed, seconds })
     expect({
       sameFirst: manualSlotFor(held(1, 5), held(1, 99), null),

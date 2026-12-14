@@ -29,7 +29,7 @@ import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, openCamp, placeCamp } from './harness'
 
 describe('运输与仓储', () => {
-  it('迁移者营地也收货：建成即登记仓储节点，容量与 basecamp 一样', () => {
+  it('仓储节点：迁移者营地建成即登记（容量同 basecamp）；旧档节点缺建筑字段按仓库读', () => {
     const world = createGameWorld({
       seed: 3,
       resources: { ...EMPTY_RESOURCES, coin: 400, wood: 200, stone: 20 },
@@ -43,30 +43,30 @@ describe('运输与仓储', () => {
     world.input.place = { building: 'migrant-camp', coord: spot }
     world.tick()
     const node = world.view().stores.find((entry) => entry.building === 'migrant-camp')
-    return expect({
+    expect({
       registered: node !== undefined && sameCoord(node.coord, spot),
       sameAsCamp: node?.capacity === storageCapacityOf('base-camp'),
     }).toEqual({ registered: true, sameAsCamp: true })
-  })
 
-  it('旧档的仓储节点没写建筑：按仓库读', () => {
-    const world = createGameWorld({ seed: 77, startSeconds: START_GAME_SECONDS })
-    placeCamp(world)
-    const save = world.save()
-    const loaded = createGameWorld({
-      save: {
-        ...save,
-        storage: {
-          ...save.storage,
-          // 旧档的节点只有格子与存量，没有建筑字段
-          warehouses: [
-            { coord: { col: 5, row: 5 }, stock: { ...EMPTY_RESOURCES, wood: 30 } },
-          ] as unknown as GameSave['storage']['warehouses'],
+    {
+      const world = createGameWorld({ seed: 77, startSeconds: START_GAME_SECONDS })
+      placeCamp(world)
+      const save = world.save()
+      const loaded = createGameWorld({
+        save: {
+          ...save,
+          storage: {
+            ...save.storage,
+            // 旧档的节点只有格子与存量，没有建筑字段
+            warehouses: [
+              { coord: { col: 5, row: 5 }, stock: { ...EMPTY_RESOURCES, wood: 30 } },
+            ] as unknown as GameSave['storage']['warehouses'],
+          },
         },
-      },
-    })
-    const node = loaded.view().stores.find((entry) => sameCoord(entry.coord, { col: 5, row: 5 }))
-    return expect(node?.building).toBe('warehouse')
+      })
+      const node = loaded.view().stores.find((entry) => sameCoord(entry.coord, { col: 5, row: 5 }))
+      expect(node?.building).toBe('warehouse')
+    }
   })
 
   it('伐木场攒满一车送营地：到货 +10，门槛没到不发、攒过头立刻发并重抽', () => {

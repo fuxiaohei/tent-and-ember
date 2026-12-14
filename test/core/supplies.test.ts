@@ -111,7 +111,7 @@ describe('仓库送货范围', () => {
 })
 
 describe('仓库送货小车', () => {
-  it('时刻表：逐站行进 + 每站停 30 分钟 + 回仓；进度在停靠时 waiting', () => {
+  it('时刻表：逐站行进 + 每站停 30 分钟 + 回仓，可传入路面计时；进度在停靠时 waiting', () => {
     const stopA: TileCoord = { col: 2, row: 1 }
     const stopB: TileCoord = { col: 3, row: 2 }
     const departAt = 10_000
@@ -177,26 +177,22 @@ describe('仓库送货小车', () => {
       phase: 0.5,
       waiting: false,
     })
-  })
 
-  it('时刻表可传入按路面计时算好的逐段与回程秒数', () => {
-    const stop: TileCoord = { col: 2, row: 1 }
-    const trip = scheduleHomeCartTrip(
+    const explicit = scheduleHomeCartTrip(
       WAREHOUSE,
-      [{ coord: stop, edges: 2, travelSeconds: 300 }],
+      [{ coord: stopA, edges: 2, travelSeconds: 300 }],
       4,
       1000,
       500,
     )
     expect({
-      arriveAt: trip.stops[0]!.arriveAt,
-      leaveAt: trip.stops[0]!.leaveAt,
-      backAt: trip.backAt,
+      arriveAt: explicit.stops[0]!.arriveAt,
+      leaveAt: explicit.stops[0]!.leaveAt,
+      backAt: explicit.backAt,
     }).toEqual({
       arriveAt: 1300,
       leaveAt: 1300 + WAREHOUSE_DELIVERY_STOP_GAME_SECONDS,
       backAt: 1300 + WAREHOUSE_DELIVERY_STOP_GAME_SECONDS + 500,
     })
   })
-
 })

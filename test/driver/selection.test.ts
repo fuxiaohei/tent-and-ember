@@ -183,10 +183,20 @@ describe('选中与卡片', () => {
           ? { inside: true, terrain: 'meadow', element: 'clay' }
           : { inside: true, terrain: 'flat' },
     }
+    const deposit = (kind: 'clay' | 'iron-ore', amount: number) => ({
+      ...at,
+      kind,
+      amount,
+      x: 0,
+      z: 0,
+      scale: 1,
+      yaw: 0,
+      variant: 0,
+    })
     const clayProps: MapProps = {
       trees: [],
       rocks: [],
-      deposits: [{ ...at, kind: 'clay', amount: 230 }] as unknown as MapProps['deposits'],
+      deposits: [deposit('clay', 230)],
     }
     const clayPit: SiteView = {
       ...site,
@@ -202,7 +212,7 @@ describe('选中与卡片', () => {
     const ironProps: MapProps = {
       trees: [],
       rocks: [],
-      deposits: [{ ...at, kind: 'iron-ore', amount: 540 }] as unknown as MapProps['deposits'],
+      deposits: [deposit('iron-ore', 540)],
     }
     const mine: SiteView = {
       ...site,

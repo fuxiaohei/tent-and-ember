@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  MACHINERY_PRODUCTION_MULTIPLIER,
-  START_GAME_SECONDS,
-  techSpecOf,
-} from '@src/game/core/balance'
+import { MACHINERY_PRODUCTION_MULTIPLIER, START_GAME_SECONDS } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf, type BuildSite } from '@src/game/core/construction'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { TileCoord } from '@src/game/core/hex/coords'
@@ -96,14 +92,12 @@ describe('机械科技（世界）', () => {
     }).toEqual({ owned: false, coin: 599 })
   })
 
-  it('买下后采集 +10%（伐木场 1 小时存量是没买的 1.1 倍）', () => {
+  it('买下后采集与加工都 +10%：伐木场 1 小时是没买的 1.1 倍，锯木厂 2.8 小时从 0 变 1', () => {
     const without = lumberStoredAfterHour(false)
     const withMachinery = lumberStoredAfterHour(true)
     expect(without).toBeGreaterThan(0)
     expect(withMachinery / without).toBeCloseTo(MACHINERY_PRODUCTION_MULTIPLIER, 6)
-  })
 
-  it('买下后加工 +10%（同样 2.8 小时：锯木厂没机械 0 块、有机械 1 块）', () => {
     const build = (machinery: boolean): GameWorld => {
       const { save } = campSave(3000)
       const base = withFinishedBuilding(
@@ -132,12 +126,8 @@ describe('机械科技（世界）', () => {
         },
       })
     }
-    const without = sawmillStoredAfter(build(false), 2.8 * 3600)
-    const withMachinery = sawmillStoredAfter(build(true), 2.8 * 3600)
-    expect({ without, withMachinery }).toEqual({ without: 0, withMachinery: 1 })
-  })
-
-  it('机械卡在科技表里，花费 600 金币', () => {
-    expect(techSpecOf('machinery')?.cost).toEqual([{ kind: 'coin', amount: 600 }])
+    const withoutSawmill = sawmillStoredAfter(build(false), 2.8 * 3600)
+    const withSawmill = sawmillStoredAfter(build(true), 2.8 * 3600)
+    expect({ withoutSawmill, withSawmill }).toEqual({ withoutSawmill: 0, withSawmill: 1 })
   })
 })

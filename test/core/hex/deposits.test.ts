@@ -79,22 +79,22 @@ describe('新土地矿点', () => {
     expect(buildDeposits(options)).toEqual(deposits)
   })
 
-  it('没有湖和石滩时仍各长一片，不互相重叠', () => {
+  it('没有湖和石滩时仍各长一片且不重叠；多个湖时每湖都分到黏土，且一大一小', () => {
     const { options } = fixture()
     const deposits = buildDeposits(options)
     expect(new Set(deposits.map((deposit) => deposit.kind))).toEqual(new Set(['clay', 'iron-ore']))
     expect(new Set(deposits.map((deposit) => `${deposit.col},${deposit.row}`)).size).toBe(
       deposits.length,
     )
-  })
 
-  it('有多个湖时每个湖都分到黏土，且一大一小', () => {
-    const { options } = fixture({ water: true, secondWater: true })
-    const clay = buildDeposits(options).filter((deposit) => deposit.kind === 'clay')
+    const lakes = fixture({ water: true, secondWater: true })
+    const clay = buildDeposits(lakes.options).filter((deposit) => deposit.kind === 'clay')
     const first = clay.filter((deposit) => deposit.col < 13 && deposit.row < 13).length
     const second = clay.filter((deposit) => deposit.col >= 13 && deposit.row >= 13).length
-    expect(first).toBeGreaterThan(0)
-    expect(second).toBeGreaterThan(0)
-    expect(first).not.toBe(second)
+    expect({ first: first > 0, second: second > 0, differ: first !== second }).toEqual({
+      first: true,
+      second: true,
+      differ: true,
+    })
   })
 })

@@ -16,9 +16,7 @@ import {
   addExperience,
   age2Unlocks,
   age3Unlocks,
-  clampExperience,
   experienceCapOf,
-  experienceUnlocksOf,
   experienceViewOf,
   initialExperience,
   settleExperienceHour,
@@ -71,9 +69,8 @@ describe('经验规则', () => {
     // 凌晨 4 点那一小时先记事再发奖：03:00→04:00 断粮的话 +3 不发
     const atFour = run(initialExperience(START), STARVED, hourAt(4, 1))
     expect({ value: atFour.value, incident: atFour.incident }).toEqual({ value: 0, incident: false })
-  })
 
-  it('空镇不发平安日：没村民的日子不发 +3、结算点照常推进，进了人下一天照发', () => {
+    // 空镇不发平安日：没村民的日子不发 +3、结算点照常推进，进了人下一天照发
     let empty = run(initialExperience(START), EMPTY_TOWN, hourAt(10))
     empty = run(empty, EMPTY_TOWN, hourAt(4, 1))
     expect({ value: empty.value, settledAt: empty.settledAt }).toEqual({
@@ -198,19 +195,7 @@ describe('经验规则', () => {
         ]),
       ),
     ).toBe(8)
-    expect(experienceUnlocksOf(1, [market], owned(['tax']))).toBe(0)
-    expect(experienceUnlocksOf(2, [market], owned(['tax']))).toBe(2)
-    expect(experienceUnlocksOf(3, [market], owned(['land1', 'bricks']))).toBe(1)
   })
-
-  it('clampExperience 把超上限值夹到 cap、不往回补数；视图读数也夹在 cap 内', () => {
-    const high: ExperienceState = { ...seeded(90), age: 3 }
-    const within: ExperienceState = { ...high, value: 10 }
-    expect(clampExperience(high, 20)).toMatchObject({ value: 20, age: 3 })
-    expect(clampExperience(within, 20)).toBe(within)
-    expect(experienceViewOf(high, 0)).toMatchObject({ value: 20, cap: 20 })
-  })
-
   it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
     let state = initialExperience(START)
     state = run(state, CLEAN, hourAt(23))

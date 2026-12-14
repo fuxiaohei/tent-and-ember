@@ -58,17 +58,14 @@ describe('地面素材样张', () => {
       }
     }
 
-    // 同一份样张每次生成完全一致
+    // 同一份样张每次生成完全一致；整张素材表的 id 全局唯一
     expect(buildGroundSpecimens()).toEqual(buildGroundSpecimens())
-  })
-})
-
-describe('素材样张表', () => {
-  it('样张 id 全局唯一：地址栏按 id 认样张，撞了就分不清是谁', () => {
     const ids = buildAssetGroups().flatMap((group) =>
       group.specimens.map((specimen) => specimen.id),
     )
-    expect(new Set(ids).size, [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].join())
-      .toBe(ids.length)
+    expect({
+      unique: new Set(ids).size === ids.length,
+      duplicates: [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))],
+    }).toEqual({ unique: true, duplicates: [] })
   })
 })
