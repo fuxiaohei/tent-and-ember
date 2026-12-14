@@ -105,10 +105,13 @@ export function pickStockSource(
 /** 资源趋势的采样间隔：每过一个游戏小时把持有量合计抄进 `past` */
 export const RESOURCE_TREND_GAME_SECONDS = 60 * 60
 
-/** 走一格要多少游戏秒：推车按闲逛的 1.5 倍速度走 */
+/** 推车每格的游戏秒：推车按闲逛的 1.5 倍速度走 */
+export const CART_EDGE_GAME_SECONDS = VILLAGER_TILE_GAME_SECONDS / VILLAGER_CART_WALK_MULTIPLIER
+
+/** 走一格要多少游戏秒 */
 export function cartTravelSeconds(edges: number): number {
   const steps = Math.max(1, edges)
-  return (steps * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_CART_WALK_MULTIPLIER
+  return steps * CART_EDGE_GAME_SECONDS
 }
 
 /** 发车门槛随机的盐：换一档不会和别的随机域撞在一起 */
@@ -173,8 +176,9 @@ export function startCartTrip(
   load: number,
   now: number,
   edges: number,
+  travelSeconds = cartTravelSeconds(edges),
 ): CartTrip {
-  const travel = cartTravelSeconds(edges)
+  const travel = travelSeconds
   const arriveAt = now + travel
   return {
     camp,

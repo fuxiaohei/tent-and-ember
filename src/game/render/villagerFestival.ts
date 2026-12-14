@@ -7,7 +7,7 @@ import type { TileMap } from '@src/game/core/hex/tiles'
 import { VILLAGER_WORK_WALK_MULTIPLIER } from '@src/game/core/balance'
 import type { FestivalSpot } from '@src/game/core/hex/festivalTile'
 import { advanceLane, centerOf, spotPoint } from '@src/game/render/villagerMotion'
-import { EDGE_SECONDS } from '@src/game/render/villagerRoutes'
+import { edgeSecondsOf } from '@src/game/render/villagerRoutes'
 import { placeWalker, type Walker } from '@src/game/render/villagerWalker'
 
 export interface FestivalDeps {
@@ -16,6 +16,7 @@ export interface FestivalDeps {
   assign: Map<number, FestivalSpot>
   clock(): number
   roads(): readonly RoadLink[]
+  stoneRoads(): boolean
   tiles(): TileMap
   swapTool(walker: Walker, action: 'build' | 'chop' | 'quarry' | 'fish' | 'harvest' | null): void
 }
@@ -50,7 +51,8 @@ export function createFestivalBehavior(deps: FestivalDeps) {
     }
     walker.mode = 'festWalk'
     walker.timer = 0
-    walker.duration = EDGE_SECONDS
+    const previous = walker.route[walker.routeIndex - 1] ?? tileAt(walker.x, walker.z)
+    walker.duration = edgeSecondsOf(previous, next, deps.roads(), deps.stoneRoads())
     walker.from = { x: walker.x, z: walker.z }
     walker.to = walker.routeIndex === walker.route.length - 1 ? point : centerOf(next)
     walker.group.visible = true

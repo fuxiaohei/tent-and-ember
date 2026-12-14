@@ -205,6 +205,8 @@ export interface HomeCartLegInput {
   readonly coord: TileCoord
   /** 从上一处（仓库或上一站）到这一站的路网格数 */
   readonly edges: number
+  /** 这一段已按路面计时算好的游戏秒；缺省按 edges 的普通速度算 */
+  readonly travelSeconds?: number
 }
 
 /** 按站序排时刻表：每站到达后停 30 分钟，最后一段回仓 */
@@ -213,16 +215,17 @@ export function scheduleHomeCartTrip(
   legs: readonly HomeCartLegInput[],
   returnEdges: number,
   now: number,
+  returnTravelSeconds?: number,
 ): HomeCartTrip {
   const stops: HomeCartStop[] = []
   let cursor = now
   for (const leg of legs) {
-    const arriveAt = cursor + cartTravelSeconds(leg.edges)
+    const arriveAt = cursor + (leg.travelSeconds ?? cartTravelSeconds(leg.edges))
     const leaveAt = arriveAt + WAREHOUSE_DELIVERY_STOP_GAME_SECONDS
     stops.push({ coord: leg.coord, arriveAt, leaveAt })
     cursor = leaveAt
   }
-  const backAt = cursor + cartTravelSeconds(returnEdges)
+  const backAt = cursor + (returnTravelSeconds ?? cartTravelSeconds(returnEdges))
   return { warehouse, stops, departAt: now, backAt }
 }
 

@@ -7,6 +7,7 @@ import { isCampBuilding, stageAt, storageCapacityOf } from '@src/game/core/const
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { clockAt, isWorkHour } from '@src/game/core/gameTime'
 import {
+  CART_EDGE_GAME_SECONDS,
   cartDepartThreshold,
   cartQueueOrder,
   pickStoreForCart,
@@ -18,7 +19,14 @@ import {
 } from '@src/game/core/hex/delivery'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { GATHER_SPECS } from '@src/game/core/hex/harvest'
-import { routeBetween, routeEdges, shortcutOf, withLinks } from '@src/game/core/hex/roads'
+import {
+  routeBetween,
+  routeEdges,
+  routeTravelSeconds,
+  shortcutOf,
+  stoneRoadsOf,
+  withLinks,
+} from '@src/game/core/hex/roads'
 import {
   addStock,
   EMPTY_RESOURCES,
@@ -42,6 +50,7 @@ import {
   Sites,
   Smokehouses,
   Storage,
+  Tech,
   Tiles,
   Time,
   Workshops,
@@ -107,11 +116,13 @@ export const deliverResources = System(
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       time: readResource(Time),
+      tech: readResource(Tech),
       chronicle: writeResource(Chronicle),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
+    const stoneRoads = stoneRoadsOf(resources.tech.get()?.owned)
     const sites = resources.sites.get()
     const store = resources.storage.get()
     const harvests = resources.harvests.get()
@@ -357,6 +368,14 @@ export const deliverResources = System(
         if (shortcut.length > 1) roads = withLinks(roads, shortcut)
         const route = routeBetween(candidate.from, dest.coord, roads, tiles, false)
         const edges = routeEdges(route, candidate.from, dest.coord)
+        const travel = routeTravelSeconds(
+          route,
+          candidate.from,
+          dest.coord,
+          roads,
+          CART_EDGE_GAME_SECONDS,
+          stoneRoads,
+        )
         nextCarts = [
           ...nextCarts,
           startCartTrip(
@@ -366,6 +385,7 @@ export const deliverResources = System(
             candidate.load,
             now,
             edges,
+            travel,
           ),
         ]
         // 场里扣一车、重抽下一车门槛（两族同构，按坐标各归各）

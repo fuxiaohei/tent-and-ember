@@ -8,7 +8,12 @@ import {
 } from '@src/game/core/balance'
 import { housingOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
 import { sameCoord } from '@src/game/core/hex/coords'
-import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import {
+  routeBetween,
+  routeEdges,
+  routeTravelSeconds,
+  stoneRoadsOf,
+} from '@src/game/core/hex/roads'
 import {
   idleVillagers,
   jobPickScore,
@@ -24,6 +29,7 @@ import {
   Harvests,
   Roads,
   Sites,
+  Tech,
   Tiles,
   Time,
   Villagers,
@@ -82,6 +88,7 @@ export const assignJobs = System(
       carts: readResource(Carts),
       roads: readResource(Roads),
       tiles: readResource(Tiles),
+      tech: readResource(Tech),
       time: readResource(Time),
     },
   },
@@ -92,6 +99,7 @@ export const assignJobs = System(
     const roads = resources.roads.get()
     const tiles = resources.tiles.get()
     const carts = resources.carts.get()
+    const stoneRoads = stoneRoadsOf(resources.tech.get()?.owned)
     const now = resources.time.get().seconds
 
     // 暂停的场：在途车都回来了就把工人退回闲人
@@ -119,9 +127,21 @@ export const assignJobs = System(
       // 通勤距离先量好：挑人按「距离 60% + 特质 40%」加权，到岗时刻也用这一份
       const pool = nextVillagers.filter((villager) => !taken.has(villager.id))
       const edgesOf = new Map<number, number>()
+      const travelOf = new Map<number, number>()
       for (const villager of pool) {
         const route = routeBetween(villager.home, site.coord, roads, tiles, false)
         edgesOf.set(villager.id, routeEdges(route, villager.home, site.coord))
+        travelOf.set(
+          villager.id,
+          routeTravelSeconds(
+            route,
+            villager.home,
+            site.coord,
+            roads,
+            VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER,
+            stoneRoads,
+          ),
+        )
       }
       const farthest = Math.max(1, ...edgesOf.values())
       const picked = idleVillagers(pool, slots - site.workers.length, (villager) =>
@@ -133,9 +153,11 @@ export const assignJobs = System(
       )
       if (picked.length === 0) continue
       for (const villager of picked) {
-        // 再给「工位 → 住址」那一段算一格
+        // 再给「工位 → 住址」那一段算一格；路面上按石板路倍率，额外这一格保持原速
         const arriveAt =
-          now + ((edgesOf.get(villager.id)! + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+          now +
+          travelOf.get(villager.id)! +
+          VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER
         taken.add(villager.id)
         assigned.push({ id: villager.id, site: index, arriveAt })
       }

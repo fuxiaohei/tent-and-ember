@@ -14,7 +14,13 @@ import {
 import { isHomeBuilding, stageAt } from '@src/game/core/construction'
 import { clockAt } from '@src/game/core/gameTime'
 import { hexDistance, sameCoord } from '@src/game/core/hex/coords'
-import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { CART_EDGE_GAME_SECONDS } from '@src/game/core/hex/delivery'
+import {
+  routeBetween,
+  routeEdges,
+  routeTravelSeconds,
+  stoneRoadsOf,
+} from '@src/game/core/hex/roads'
 import {
   decayHomeSupply,
   emptyHomeSupply,
@@ -28,7 +34,7 @@ import {
   type HomeSupplyKind,
   type SupplyState,
 } from '@src/game/core/supplies'
-import { Grid, Roads, Sites, Storage, Supplies, Tiles, Time } from '@src/game/world/schema'
+import { Grid, Roads, Sites, Storage, Supplies, Tech, Tiles, Time } from '@src/game/world/schema'
 
 const ZERO_TAKEN: Readonly<Record<HomeSupplyKind, number>> = { plank: 0, brick: 0, tools: 0 }
 
@@ -43,6 +49,7 @@ export const settleSupplies = System(
       sites: readResource(Sites),
       storage: writeResource(Storage),
       supplies: writeResource(Supplies),
+      tech: readResource(Tech),
     },
   },
   ({ resources }) => {
@@ -50,6 +57,7 @@ export const settleSupplies = System(
     const sites = resources.sites.get()
     const grid = resources.grid.get()
     const state = resources.supplies.get()
+    const stoneRoads = stoneRoadsOf(resources.tech.get()?.owned)
     let homes = state.homes
     let carts = state.carts
     let lastDecayDay = state.lastDecayDay
@@ -167,12 +175,34 @@ export const settleSupplies = System(
         let previous = site.coord
         for (const home of stops) {
           const route = routeBetween(previous, home.coord, roads, tiles, true)
-          legs.push({ coord: home.coord, edges: routeEdges(route, previous, home.coord) })
+          legs.push({
+            coord: home.coord,
+            edges: routeEdges(route, previous, home.coord),
+            travelSeconds: routeTravelSeconds(
+              route,
+              previous,
+              home.coord,
+              roads,
+              CART_EDGE_GAME_SECONDS,
+              stoneRoads,
+            ),
+          })
           previous = home.coord
         }
         const backRoute = routeBetween(previous, site.coord, roads, tiles, true)
         const returnEdges = routeEdges(backRoute, previous, site.coord)
-        carts = [...carts, scheduleHomeCartTrip(site.coord, legs, returnEdges, now)]
+        const returnTravelSeconds = routeTravelSeconds(
+          backRoute,
+          previous,
+          site.coord,
+          roads,
+          CART_EDGE_GAME_SECONDS,
+          stoneRoads,
+        )
+        carts = [
+          ...carts,
+          scheduleHomeCartTrip(site.coord, legs, returnEdges, now, returnTravelSeconds),
+        ]
       }
     }
 

@@ -21,7 +21,7 @@
 | `RESIDENCE_UPGRADE_COST` | `{"wood":50,"stone":50}` |
 | `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
 | `EXPANSION_SALT` | `608135816` |
-| `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"machinery","cost":[{"kind":"coin","amount":600}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
+| `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"machinery","cost":[{"kind":"coin","amount":600}]},{"id":"stone-roads","cost":[{"kind":"stone","amount":300},{"kind":"brick","amount":80},{"kind":"coin","amount":300}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
 | `TECH_CARD_SLOTS` | `3` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
@@ -164,6 +164,7 @@
 | `CART_DELIVERY_MAX_EDGES` | `48` |
 | `PLANTATION_CART_LOAD` | `20` |
 | `CART_DEPART_JITTER` | `2` |
+| `STONE_ROAD_SPEED` | `1.2` |
 | `ROAD_SHORTCUT_MIN_SAVED` | `3` |
 | `ROAD_SHORTCUT_RATIO` | `1.5` |
 | `ROAD_SHORTCUT_MAX_LENGTH` | `10` |
@@ -441,5 +442,6 @@
 | 参数 | 值 |
 | --- | --- |
 | `RESOURCE_TREND_GAME_SECONDS` | `3600` |
+| `CART_EDGE_GAME_SECONDS` | `600` |
 | `CART_DEPART_SEED_SALT` | `5291` |
 | `CART_QUEUE_SEED_SALT` | `7331` |

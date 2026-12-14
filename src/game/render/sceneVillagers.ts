@@ -61,6 +61,8 @@ export interface VillagerLayer {
   ): void
   /** 最新路网：分工时按它算上班路线 */
   setRoads(roads: readonly RoadLink[]): void
+  /** 石板路科技：路面上的路线走得更快 */
+  setStoneRoads(stone: boolean): void
   /** 最新格子表：砍树 / 采石会改可走范围，路线兜底按新表算 */
   setTiles(tiles: TileMap): void
   /** 最新树表：砍树的人要对着目标格里的某棵树站 */
@@ -111,6 +113,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     spotMap: () => spotMap,
     sites: () => sites,
     roads: () => roads,
+    stoneRoads: () => stoneRoads,
     tiles: () => tiles,
   })
   const {
@@ -130,6 +133,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     walkers,
     sites: () => sites,
     roads: () => roads,
+    stoneRoads: () => stoneRoads,
     tiles: () => tiles,
     props: () => props,
     viewYaw: () => viewYaw,
@@ -155,6 +159,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
   let spotMap = new Map<string, readonly TileCoord[]>()
   let sites: readonly WorkSite[] = []
   let roads: readonly RoadLink[] = []
+  let stoneRoads = false
   /** 树表：换样张 / 采完一格时换一份引用，这里只读坐标 */
   let props: MapProps = { trees: [], rocks: [] }
   /** 相机方位角：决定砍树时站在树的哪一侧 */
@@ -177,6 +182,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     assign: festivalAssign,
     clock: () => clock,
     roads: () => roads,
+    stoneRoads: () => stoneRoads,
     tiles: () => tiles,
     swapTool,
   })
@@ -293,6 +299,12 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     setRoads(next: readonly RoadLink[]): void {
       if (next === roads) return
       roads = next
+      clearPathCache()
+    },
+
+    setStoneRoads(next: boolean): void {
+      if (next === stoneRoads) return
+      stoneRoads = next
       clearPathCache()
     },
 

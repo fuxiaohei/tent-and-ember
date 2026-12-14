@@ -242,6 +242,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
       const digOwned = tech?.owned.includes('dig-stone') ?? false
       const stoneHomeOwned = tech?.owned.includes('stone-residence') ?? false
+      const stoneRoads = tech?.owned.includes('stone-roads') ?? false
       const plantingState = required(Plantings)
       const carts = required(Carts)
       const post = required(CaravanPost)
@@ -625,6 +626,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         fields: cachedFields,
         fieldSlots: cachedFieldSlots,
         roads,
+        stoneRoads,
         villagers,
         villageSpots: cachedSpots,
         homes: homesOf(sites, villagers),

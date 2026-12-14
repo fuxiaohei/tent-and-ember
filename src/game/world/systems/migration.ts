@@ -15,7 +15,7 @@ import {
 import { housingOf, isCampBuilding, stageAt, type BuildSite } from '@src/game/core/construction'
 import { calendarAt, gameSecondsOf } from '@src/game/core/gameTime'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
-import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { routeBetween, routeTravelSeconds, stoneRoadsOf } from '@src/game/core/hex/roads'
 import { mixSeed } from '@src/game/core/random'
 import { arrivalCountOf, guestOf, nextVillagerId, type Villager } from '@src/game/core/villagers'
 import {
@@ -26,6 +26,7 @@ import {
   HostInput,
   Roads,
   Sites,
+  Tech,
   Tiles,
   Time,
   Villagers,
@@ -140,6 +141,7 @@ export const arriveVillagers = System(
       tiles: readResource(Tiles),
       grid: readResource(Grid),
       post: readResource(CaravanPost),
+      tech: readResource(Tech),
       arrivals: writeResource(Arrivals),
     },
   },
@@ -170,9 +172,19 @@ export const arriveVillagers = System(
     const seed = resources.grid.get().seed
     const count = Math.min(arrivalCountOf(free, mixSeed(seed, calendarAt(wave).year, waveIndex)), free)
     if (count <= 0) return
-    const route = routeBetween(post.coord, camp.coord, resources.roads.get(), resources.tiles.get())
-    const edges = routeEdges(route, post.coord, camp.coord)
-    const walk = ((edges + 1) * VILLAGER_TILE_GAME_SECONDS) / VILLAGER_WORK_WALK_MULTIPLIER
+    const roads = resources.roads.get()
+    const route = routeBetween(post.coord, camp.coord, roads, resources.tiles.get())
+    const stoneRoads = stoneRoadsOf(resources.tech.get()?.owned)
+    const walk =
+      routeTravelSeconds(
+        route,
+        post.coord,
+        camp.coord,
+        roads,
+        VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER,
+        stoneRoads,
+      ) +
+      VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER
     const nextId = nextVillagerId(villagers)
     resources.arrivals.set({
       departAt: wave,

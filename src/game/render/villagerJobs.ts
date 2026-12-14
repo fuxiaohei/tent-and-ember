@@ -20,7 +20,7 @@ import {
 import { centerOf } from '@src/game/render/villagerMotion'
 import { placeWalker, type Walker } from '@src/game/render/villagerWalker'
 import {
-  EDGE_SECONDS,
+  edgeSecondsOf,
   gatherPoseOf,
   harvestRoute,
   leaveSitePoint,
@@ -36,6 +36,7 @@ export interface JobsDeps {
   readonly walkers: Map<number, Walker>
   sites(): readonly WorkSite[]
   roads(): readonly RoadLink[]
+  stoneRoads(): boolean
   tiles(): TileMap
   props(): MapProps
   viewYaw(): number
@@ -94,7 +95,8 @@ export function createJobsBehavior(deps: JobsDeps) {
     walker.at = null
     walker.toSpot = null
     walker.timer = 0
-    walker.duration = EDGE_SECONDS
+    const previous = walker.route[walker.routeIndex - 1] ?? tileAt(walker.x, walker.z)
+    walker.duration = edgeSecondsOf(previous, next, deps.roads(), deps.stoneRoads())
     walker.from = { x: walker.x, z: walker.z }
     if (last && site !== undefined) {
       const spot = workerSpot(walker.workSlot, standTileOf(site.coord), site.building)
@@ -219,7 +221,8 @@ export function createJobsBehavior(deps: JobsDeps) {
     walker.at = null
     walker.toSpot = null
     walker.timer = 0
-    walker.duration = EDGE_SECONDS
+    const previous = walker.route[walker.routeIndex - 1] ?? tileAt(walker.x, walker.z)
+    walker.duration = edgeSecondsOf(previous, next, deps.roads(), deps.stoneRoads())
     walker.from = { x: walker.x, z: walker.z }
     if (last && walker.harvest !== null) {
       const site = siteOf(walker.workplace)

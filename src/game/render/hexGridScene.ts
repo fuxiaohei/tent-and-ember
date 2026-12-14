@@ -170,6 +170,8 @@ export interface HexGridScene {
   setGuests(guests: GuestScene | null, leaving?: boolean): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
+  /** 同步石板路科技：切换路面样式 */
+  setStoneRoads(stone: boolean): void
   /** 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表 */
   setTiles(tiles: TileMap): void
   /** 整副换一张地图（扩展地图把格子一片片长出来）：地面 / 岸线原地重建，镜头不动 */
@@ -317,12 +319,13 @@ export async function createHexGridScene(
   roadMesh.visible = false
   scene.add(roadMesh)
   let shownRoads: readonly RoadLink[] | null = null
+  let shownStoneRoads = false
   /** 有建筑的格：路修到院子边上就停，不铺进院子里 */
   let roadYards: readonly TileCoord[] = []
 
   const rebuildRoads = (): void => {
     roadMesh.geometry.dispose()
-    roadMesh.geometry = buildRoadBatch(shownRoads ?? [], roadYards, grid.seed)
+    roadMesh.geometry = buildRoadBatch(shownRoads ?? [], roadYards, grid.seed, shownStoneRoads)
     roadMesh.visible = (shownRoads?.length ?? 0) > 0
   }
 
@@ -373,6 +376,7 @@ export async function createHexGridScene(
     setVillagers: applyVillagers,
     setGuests: applyGuests,
     setRoads: applyVillagerRoads,
+    setStoneRoads: applyVillagerStoneRoads,
     setTiles: applyVillagerTiles,
     setProps: applyVillagerProps,
     setViewYaw: applyVillagerViewYaw,
@@ -639,6 +643,13 @@ export async function createHexGridScene(
     setRoads(roads: readonly RoadLink[]): void {
       applyRoads(roads)
       applyVillagerRoads(roads)
+    },
+    setStoneRoads(stone: boolean): void {
+      if (stone === shownStoneRoads) return
+      shownStoneRoads = stone
+      rebuildRoads()
+      applyVillagerStoneRoads(stone)
+      render()
     },
     setTiles(next: TileMap): void {
       currentTiles = next

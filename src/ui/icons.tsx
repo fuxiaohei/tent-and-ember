@@ -942,6 +942,28 @@ export function IconLand(props: IconProps) {
   )
 }
 
+/** 石板路：向远处收窄的灰色石板路，路面分块砌缝（彩色，科技卡图标） */
+export function IconStoneRoad(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 路基 */}
+      <path
+        d="M4.4 20.6 8.6 4.4h6.8l4.2 16.2z"
+        fill="#b0a594"
+        stroke="#6f6659"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      {/* 两侧草沿 */}
+      <path d="M4.4 20.6 8.6 4.4 7.2 4.4 2.8 20.6zM19.6 20.6 15.4 4.4h1.4l4.4 16.2z" fill="#9cbd63" stroke="none" />
+      {/* 石板与砌缝 */}
+      <path d="M7.3 17.4h9.4M6.1 14.2h11.8M8.8 11h6.4M8.8 11 7.3 17.4M15.2 11l1.5 6.4M11.6 11v3.2M7.7 14.2l-.4 3.2M16.3 14.2l.4 3.2" stroke="#756b5c" stroke-width="1.1" stroke-linecap="round" />
+      <path d="M8.8 7.2h6.4M8.8 11V7.2M15.2 11V7.2" stroke="#756b5c" stroke-width="1.05" stroke-linecap="round" />
+      <path d="M8.4 18.1h1.8M13.2 14.8h2M10.3 11.7h1.4" stroke="#d6cbb2" stroke-width="1.2" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
 /** 石院居所：红瓦坡顶的石砌小屋，砌缝拱门小窗，墙前一截石院墙（彩色，科技卡图标） */
 export function IconStoneResidence(props: IconProps) {
   return (

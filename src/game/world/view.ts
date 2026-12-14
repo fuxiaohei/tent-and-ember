@@ -492,6 +492,8 @@ export interface WorldView {
   readonly fieldSlots: readonly TileCoord[]
   /** 已经铺出来的土路 */
   readonly roads: readonly RoadLink[]
+  /** 石板路科技已买下：自动路网按石板路渲染与计时 */
+  readonly stoneRoads: boolean
   /** 居民：营地建成后一次长齐，工作地以后由岗位系统改 */
   readonly villagers: readonly Villager[]
   /** 每座住址周围能站的空位；没人时为空 */

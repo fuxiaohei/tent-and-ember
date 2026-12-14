@@ -496,6 +496,7 @@ export const zhCN = {
         'dig-stone': '石料场',
         'tool-forge': '工具厂',
         machinery: '机械',
+        'stone-roads': '石板路',
         land1: '开拓土地',
       },
       blurb: {
@@ -512,6 +513,8 @@ export const zhCN = {
       taxBlurb: (people: number, coins: number) => `每 ${people} 人每天 ${coins} 金币`,
       /** 机械卡的一句话：全部生产加成从数值表传入 */
       machineryBlurb: (percent: number) => `所有生产效率提升 ${percent}%（含采集）`,
+      /** 石板路卡的一句话：路面提速从数值表传入 */
+      stoneRoadsBlurb: (percent: number) => `所有道路变成石板路：路面上的行人与推车速度 +${percent}%`,
       /** 读屏名：`购买 植树，花费 木头 100 + 金币 30` */
       buyAria: (name: string, cost: string) => `购买 ${name}，花费 ${cost}`,
     },

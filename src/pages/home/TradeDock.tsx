@@ -8,6 +8,7 @@ import { For, Show, createEffect, createSignal, onCleanup, type Component } from
 import {
   CORN_MULTIPLIER,
   MACHINERY_PRODUCTION_MULTIPLIER,
+  STONE_ROAD_SPEED,
   TAX_COINS_PER_GROUP,
   TAX_PEOPLE_PER_GROUP,
   type TechCard,
@@ -38,6 +39,7 @@ import {
   IconSapling,
   IconStonePit,
   IconStoneResidence,
+  IconStoneRoad,
   IconTax,
   IconToolForge,
   IconWheatEar,
@@ -57,6 +59,7 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   'dig-stone': IconStonePit,
   'tool-forge': IconToolForge,
   machinery: IconMachinery,
+  'stone-roads': IconStoneRoad,
   land1: IconLand,
 }
 
@@ -66,6 +69,9 @@ const CORN_PERCENT = Math.round((CORN_MULTIPLIER - 1) * 100)
 /** 机械卡的生产加成百分比：从数值表的倍率算 */
 const MACHINERY_PERCENT = Math.round((MACHINERY_PRODUCTION_MULTIPLIER - 1) * 100)
 
+/** 石板路卡的提速百分比：从数值表的倍率算 */
+const STONE_ROAD_PERCENT = Math.round((STONE_ROAD_SPEED - 1) * 100)
+
 /** 科技卡的一句话：带数字的两张（Corn / Taxation）从数值表插值 */
 function blurbOf(tech: TechCard): string {
   if (tech.id === 'corn') return strings.trade.tech.cornBlurb(CORN_PERCENT)
@@ -73,6 +79,7 @@ function blurbOf(tech: TechCard): string {
     return strings.trade.tech.taxBlurb(TAX_PEOPLE_PER_GROUP, TAX_COINS_PER_GROUP)
   }
   if (tech.id === 'machinery') return strings.trade.tech.machineryBlurb(MACHINERY_PERCENT)
+  if (tech.id === 'stone-roads') return strings.trade.tech.stoneRoadsBlurb(STONE_ROAD_PERCENT)
   return strings.trade.tech.blurb[tech.id]
 }
 

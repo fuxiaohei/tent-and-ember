@@ -469,6 +469,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setFields(next.fields)
     // 路先同步：分工那一帧居民层要按最新路网算上班路线
     scene?.setRoads(next.roads)
+    scene?.setStoneRoads(next.stoneRoads)
     scene?.setVillagers(next.villagers, next.villageSpots, next.villagersOut, next.sites)
     scene?.setGuests(next.guests, vanishWalkOut)
     // 节庆围火：办成的那场，画面按「时刻 + 结果」现算；散场 / 取消传 null
@@ -543,6 +544,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setCaravan(initial.caravan)
         created.setFields(initial.fields)
         created.setRoads(initial.roads)
+        created.setStoneRoads(initial.stoneRoads)
         created.setVillagers(initial.villagers, initial.villageSpots, initial.villagersOut, initial.sites)
         created.setGuests(initial.guests)
         created.setBuildMode(placing === null ? null : buildModeOf(placing))

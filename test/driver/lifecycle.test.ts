@@ -78,6 +78,7 @@ describe('驱动生命周期', () => {
         setVillagers: noop,
         setGuests: noop,
         setRoads: noop,
+        setStoneRoads: noop,
         setTiles: noop,
         setBuildMode: noop,
         advance: noop,

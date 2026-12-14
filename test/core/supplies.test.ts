@@ -178,4 +178,25 @@ describe('仓库送货小车', () => {
       waiting: false,
     })
   })
+
+  it('时刻表可传入按路面计时算好的逐段与回程秒数', () => {
+    const stop: TileCoord = { col: 2, row: 1 }
+    const trip = scheduleHomeCartTrip(
+      WAREHOUSE,
+      [{ coord: stop, edges: 2, travelSeconds: 300 }],
+      4,
+      1000,
+      500,
+    )
+    expect({
+      arriveAt: trip.stops[0]!.arriveAt,
+      leaveAt: trip.stops[0]!.leaveAt,
+      backAt: trip.backAt,
+    }).toEqual({
+      arriveAt: 1300,
+      leaveAt: 1300 + WAREHOUSE_DELIVERY_STOP_GAME_SECONDS,
+      backAt: 1300 + WAREHOUSE_DELIVERY_STOP_GAME_SECONDS + 500,
+    })
+  })
+
 })

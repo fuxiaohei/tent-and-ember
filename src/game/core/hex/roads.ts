@@ -15,9 +15,9 @@
 import { hexDistance, sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { shortestWalk, tracePath } from '@src/game/core/hex/reach'
 import {
-  ROAD_SHORTCUT_MAX_LENGTH,
   ROAD_SHORTCUT_MIN_SAVED,
   ROAD_SHORTCUT_RATIO,
+  STONE_ROAD_SPEED,
 } from '@src/game/core/balance'
 import type { TileMap } from '@src/game/core/hex/tiles'
 
@@ -169,6 +169,47 @@ export function routeEdges(
   to: TileCoord,
 ): number {
   return route.length > 1 ? route.length - 1 : hexDistance(from, to)
+}
+
+/** 科技 owned 里有没有石板路 */
+export function stoneRoadsOf(owned: readonly string[] | undefined): boolean {
+  return owned?.includes('stone-roads') === true
+}
+
+/** 两格之间是不是已记下的路段 */
+export function hasRoadLink(
+  a: TileCoord,
+  b: TileCoord,
+  roads: readonly RoadLink[],
+): boolean {
+  const target = linkKey({ from: a, to: b })
+  return roads.some((link) => linkKey(link) === target)
+}
+
+/**
+ * 沿一条路线走的总耗时秒数。
+ *
+ * 买下石板路时，路线中已在 `roads` 里的边按 `STONE_ROAD_SPEED` 提速；
+ * 其余边保持原速。路线缺省（长度 ≤ 1）时按六边距兜底，全部算非路面。
+ */
+export function routeTravelSeconds(
+  route: readonly TileCoord[],
+  from: TileCoord,
+  to: TileCoord,
+  roads: readonly RoadLink[],
+  perEdgeSeconds: number,
+  stoneRoads: boolean,
+): number {
+  const edges = routeEdges(route, from, to)
+  if (!stoneRoads || edges <= 0 || route.length <= 1) return edges * perEdgeSeconds
+  const roadKeys = new Set(roads.map(linkKey))
+  let roadEdges = 0
+  for (let index = 1; index < route.length; index++) {
+    const key = linkKey({ from: route[index - 1]!, to: route[index]! })
+    if (roadKeys.has(key)) roadEdges += 1
+  }
+  const offRoad = Math.max(0, edges - roadEdges)
+  return (offRoad + roadEdges / STONE_ROAD_SPEED) * perEdgeSeconds
 }
 
 /**

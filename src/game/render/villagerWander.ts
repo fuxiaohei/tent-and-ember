@@ -3,7 +3,7 @@
  *
  * 只改 Walker 的状态；层同步与工地行为在 `sceneVillagers` / `villagerJobs`。
  */
-import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { sameCoord, tileAt, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import {
@@ -15,7 +15,7 @@ import {
 } from '@src/game/core/villagers'
 import { centerOf, spotPoint } from '@src/game/render/villagerMotion'
 import { placeWalker } from '@src/game/render/villagerWalker'
-import { EDGE_SECONDS, homeRoute } from '@src/game/render/villagerRoutes'
+import { edgeSecondsOf, homeRoute } from '@src/game/render/villagerRoutes'
 import type { WorkSite } from '@src/game/render/villagerTypes'
 import type { Walker } from '@src/game/render/villagerWalker'
 
@@ -37,6 +37,7 @@ export interface WanderDeps {
   spotMap(): ReadonlyMap<string, readonly TileCoord[]>
   sites(): readonly WorkSite[]
   roads(): readonly RoadLink[]
+  stoneRoads(): boolean
   tiles(): TileMap
 }
 
@@ -149,7 +150,8 @@ export function createWanderBehavior(deps: WanderDeps) {
     }
     walker.mode = 'backHome'
     walker.timer = 0
-    walker.duration = EDGE_SECONDS
+    const previous = walker.route[walker.routeIndex - 1] ?? tileAt(walker.x, walker.z)
+    walker.duration = edgeSecondsOf(previous, next, deps.roads(), deps.stoneRoads())
     walker.from = { x: walker.x, z: walker.z }
     walker.to = centerOf(next)
     walker.group.visible = true

@@ -8,7 +8,7 @@
  *
  * 只产出几何，不碰材质与场景。
  */
-import { BufferGeometry, Float32BufferAttribute } from 'three/webgpu'
+import { BufferGeometry, Float32BufferAttribute, type Color } from 'three/webgpu'
 import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { linkKey, type RoadLink } from '@src/game/core/hex/roads'
 import { hashUnit, mixSeed } from '@src/game/core/random'
@@ -41,6 +41,9 @@ const DASH_SHADE: readonly [number, number] = [0.92, 1.06]
 /** 三岔口中间那块泥的大小 */
 const JUNCTION_LENGTH = 0.3
 const JUNCTION_WIDTH = 0.26
+/** 石板路三岔口中间那块石板的大小 */
+const STONE_JUNCTION_LENGTH = 0.42
+const STONE_JUNCTION_WIDTH = 0.38
 
 /** 路面落点：格心偏一点 */
 interface RoadNode {
@@ -73,6 +76,7 @@ function pushDash(
   halfLength: number,
   halfWidth: number,
   skew: number,
+  base: Color,
   shade: number,
   salt: number,
   jitter: number,
@@ -100,8 +104,30 @@ function pushDash(
   }
   for (let side = 0; side < DASH_SIDES; side++) {
     const next = rim[(side + 1) % DASH_SIDES]!
-    tri(positions, colors, center, rim[side]!, next, PALETTE.dirt, shade, [0, 1, 0])
+    tri(positions, colors, center, rim[side]!, next, base, shade, [0, 1, 0])
   }
+}
+
+/** 一片方形石板：沿路方向从 (x0,z0) 到 (x1,z1)，法线方向各铺 halfWidth */
+function pushQuad(
+  positions: number[],
+  colors: number[],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  nx: number,
+  nz: number,
+  halfWidth: number,
+  base: Color,
+  shade: number,
+): void {
+  const a: Vec3 = [x0 + nx * halfWidth, ROAD_Y, z0 + nz * halfWidth]
+  const b: Vec3 = [x1 + nx * halfWidth, ROAD_Y, z1 + nz * halfWidth]
+  const c: Vec3 = [x1 - nx * halfWidth, ROAD_Y, z1 - nz * halfWidth]
+  const d: Vec3 = [x0 - nx * halfWidth, ROAD_Y, z0 - nz * halfWidth]
+  tri(positions, colors, a, b, c, base, shade, [0, 1, 0])
+  tri(positions, colors, a, c, d, base, shade, [0, 1, 0])
 }
 
 /** 一段路：按两格间距定片数，两头的院子 / 三岔口收一截，每片的形状都各自掷 */
@@ -114,9 +140,10 @@ function pushLink(
     readonly degrees: ReadonlyMap<string, number>
     readonly fixedKeys: ReadonlySet<string>
     readonly seed: number
+    readonly stone: boolean
   },
 ): void {
-  const { yards, degrees, fixedKeys, seed } = context
+  const { yards, degrees, fixedKeys, seed, stone } = context
   const fromKey = tileKey(link.from)
   const toKey = tileKey(link.to)
   const a = nodeOf(link.from, fixedKeys, seed)
@@ -143,6 +170,41 @@ function pushLink(
   const span = end - start
   if (!(span > DASH_MIN_SPAN)) return
   const salt = mixSeed(seed, link.from.col, link.from.row, link.to.col, link.to.row)
+  if (stone) {
+    // 石板路：沿路线铺一条连续石带，外沿压深一档、内部切成一块块石板
+    const startX = a.x + ux * start
+    const startZ = a.z + uz * start
+    const endX = a.x + ux * end
+    const endZ = a.z + uz * end
+    pushQuad(positions, colors, startX, startZ, endX, endZ, nx, nz, 0.17, PALETTE.stoneDark, 0.94)
+    const count = Math.max(1, Math.round(span / 0.24))
+    const pitch = span / count
+    for (let index = 0; index < count; index++) {
+      const from = start + pitch * index + 0.015
+      const to = start + pitch * (index + 1) - 0.015
+      const toneRoll = hashUnit(salt, 71 + index * 7)
+      const base = toneRoll < 0.34 ? PALETTE.stoneCut : toneRoll < 0.68 ? PALETTE.stone : PALETTE.stoneDark
+      const shade = rangeAt([0.9, 1.08], hashUnit(salt, 72 + index * 7))
+      const x0 = a.x + ux * from
+      const z0 = a.z + uz * from
+      const x1 = a.x + ux * to
+      const z1 = a.z + uz * to
+      pushQuad(
+        positions,
+        colors,
+        x0,
+        z0,
+        x1,
+        z1,
+        nx,
+        nz,
+        0.125 - Math.abs(hashUnit(salt, 73 + index * 7) - 0.5) * 0.02,
+        base,
+        shade,
+      )
+    }
+    return
+  }
   const count = Math.max(1, Math.round(span / DASH_PITCH))
   const pitch = span / count
 
@@ -164,6 +226,7 @@ function pushLink(
       halfLength,
       rangeAt(DASH_WIDTH, hashUnit(salt, 13 + order)) / 2,
       (hashUnit(salt, 14 + order) - 0.5) * 2 * DASH_SKEW,
+      PALETTE.dirt,
       rangeAt(DASH_SHADE, hashUnit(salt, 15 + order)),
       salt,
       30 + order,
@@ -178,6 +241,7 @@ function pushJunction(
   coord: TileCoord,
   roads: readonly RoadLink[],
   seed: number,
+  stone: boolean,
 ): void {
   const key = tileKey(coord)
   const center = tileCenter(coord.col, coord.row)
@@ -195,6 +259,41 @@ function pushJunction(
   }
   const length = Math.hypot(dx, dz)
   const salt = mixSeed(seed, coord.col, coord.row)
+  if (stone) {
+    const ux = length > 0 ? dx / length : 1
+    const uz = length > 0 ? dz / length : 0
+    pushDash(
+      positions,
+      colors,
+      center.x,
+      center.z,
+      ux,
+      uz,
+      STONE_JUNCTION_LENGTH / 2,
+      STONE_JUNCTION_WIDTH / 2,
+      (hashUnit(salt, 7) - 0.5) * 2 * DASH_SKEW * 0.3,
+      PALETTE.stoneDark,
+      0.94,
+      salt,
+      60,
+    )
+    pushDash(
+      positions,
+      colors,
+      center.x,
+      center.z,
+      ux,
+      uz,
+      STONE_JUNCTION_LENGTH / 2 - 0.045,
+      STONE_JUNCTION_WIDTH / 2 - 0.045,
+      (hashUnit(salt, 7) - 0.5) * 2 * DASH_SKEW * 0.3,
+      hashUnit(salt, 9) < 0.5 ? PALETTE.stone : PALETTE.stoneCut,
+      rangeAt([0.92, 1.04], hashUnit(salt, 8)),
+      salt,
+      90,
+    )
+    return
+  }
   pushDash(
     positions,
     colors,
@@ -205,6 +304,7 @@ function pushJunction(
     JUNCTION_LENGTH / 2,
     JUNCTION_WIDTH / 2,
     (hashUnit(salt, 7) - 0.5) * 2 * DASH_SKEW,
+    PALETTE.dirt,
     rangeAt(DASH_SHADE, hashUnit(salt, 8)),
     salt,
     60,
@@ -232,6 +332,7 @@ export function buildRoadBatch(
   roads: readonly RoadLink[],
   yards: readonly TileCoord[],
   seed: number,
+  stone = false,
 ): BufferGeometry {
   const positions: number[] = []
   const colors: number[] = []
@@ -248,7 +349,7 @@ export function buildRoadBatch(
     const key = linkKey(link)
     if (drawn.has(key)) continue
     drawn.add(key)
-    pushLink(positions, colors, link, { yards: yardKeys, degrees, fixedKeys, seed })
+    pushLink(positions, colors, link, { yards: yardKeys, degrees, fixedKeys, seed, stone })
   }
 
   const tiles = new Map<string, TileCoord>()
@@ -259,7 +360,7 @@ export function buildRoadBatch(
   for (const [key, coord] of tiles) {
     const degree = degrees.get(key) ?? 0
     if (degree < 3 || yardKeys.has(key)) continue
-    pushJunction(positions, colors, coord, roads, seed)
+    pushJunction(positions, colors, coord, roads, seed, stone)
   }
 
   const geometry = new BufferGeometry()

@@ -187,7 +187,7 @@ export const TECH_SPECS = [
 /** 第二块地方向摇的盐值：改它等于重摇顺 / 逆时针 */
 export const EXPANSION_SALT = 0x243f6a88
 
-/** AGE III 的科技卡：七张都已实装、能真买、有效果，顺序就是展示顺序 */
+/** AGE III 的科技卡：八张常规卡 + land1，顺序就是展示顺序 */
 export const AGE3_TECH_SPECS = [
   {
     id: 'cabbage-head',
@@ -238,6 +238,14 @@ export const AGE3_TECH_SPECS = [
   {
     id: 'machinery',
     cost: [{ kind: 'coin', amount: 600 }],
+  },
+  {
+    id: 'stone-roads',
+    cost: [
+      { kind: 'stone', amount: 300 },
+      { kind: 'brick', amount: 80 },
+      { kind: 'coin', amount: 300 },
+    ],
   },
   {
     // 效果计划：地图页那样解锁第二片地图，落点顺 / 逆时针随机
@@ -883,6 +891,9 @@ export const PLANTATION_CART_LOAD = 20
 export const CART_DEPART_JITTER = 2
 
 /** 踩近道至少要省下几段：省得少就不加，免得路网长成蜘蛛网 */
+/** 石板路速度倍率：路面上每一格的耗时 = 原耗时 / STONE_ROAD_SPEED */
+export const STONE_ROAD_SPEED = 1.2
+
 export const ROAD_SHORTCUT_MIN_SAVED = 3
 
 /** 路网走线要比直走绕出一半以上（≥ 直走 × 这个倍数）才踩近道 */

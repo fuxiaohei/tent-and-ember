@@ -4,13 +4,16 @@ import { shortestWalk } from '@src/game/core/hex/reach'
 import {
   ROAD_SHORTCUT_MAX_LENGTH,
   ROAD_SHORTCUT_RATIO,
+  STONE_ROAD_SPEED,
 } from '@src/game/core/balance'
 import {
   linkKey,
+  routeTravelSeconds,
   roadPath,
   roadTilesOf,
   roadTo,
   shortcutOf,
+  stoneRoadsOf,
   withLinks,
   type RoadLink,
 } from '@src/game/core/hex/roads'
@@ -298,5 +301,31 @@ describe('路段', () => {
       { col: 1, row: 0 },
       { col: 1, row: 1 },
     ])
+  })
+})
+
+describe('石板路计时', () => {
+  it('只在石板路科技下对路面边提速；混合路径逐边累计，空地兜底保持原速', () => {
+    const from = { col: 0, row: 0 }
+    const mid = { col: 1, row: 0 }
+    const to = { col: 2, row: 0 }
+    const route = [from, mid, to]
+    const roads: RoadLink[] = [{ from, to: mid }]
+    const per = 600
+    expect({
+      dirt: routeTravelSeconds(route, from, to, roads, per, false),
+      stone: routeTravelSeconds(route, from, to, roads, per, true),
+      fallback: routeTravelSeconds([], from, { col: 4, row: 0 }, roads, per, true),
+      same: routeTravelSeconds([from], from, from, roads, per, true),
+      tech: [stoneRoadsOf(undefined), stoneRoadsOf(['bricks']), stoneRoadsOf(['stone-roads'])],
+      speed: STONE_ROAD_SPEED,
+    }).toEqual({
+      dirt: per * 2,
+      stone: per / STONE_ROAD_SPEED + per,
+      fallback: per * 4,
+      same: 0,
+      tech: [false, false, true],
+      speed: 1.2,
+    })
   })
 })

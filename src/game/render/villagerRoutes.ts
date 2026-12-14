@@ -3,11 +3,16 @@
  *
  * 全是纯函数；路网 / 格子表 / 树表由调用方传入，方便测试与复用。
  */
-import { GAME_SECONDS_PER_REAL_SECOND, VILLAGER_TILE_GAME_SECONDS, VILLAGER_WORK_WALK_MULTIPLIER } from '@src/game/core/balance'
+import {
+  GAME_SECONDS_PER_REAL_SECOND,
+  STONE_ROAD_SPEED,
+  VILLAGER_TILE_GAME_SECONDS,
+  VILLAGER_WORK_WALK_MULTIPLIER,
+} from '@src/game/core/balance'
 import { clamp01 } from '@src/game/core/math'
 import { hexDistance, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
-import { routeBetween, type RoadLink } from '@src/game/core/hex/roads'
+import { hasRoadLink, routeBetween, type RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { MapProps } from '@src/game/core/hex/props'
 import { isQuarryBuilding, type PlaceableBuilding } from '@src/game/core/construction'
@@ -17,6 +22,17 @@ import { centerOf } from '@src/game/render/villagerMotion'
 /** 上工路线每走一格用多少场景秒：跟世界的到岗时间同一个来源，赶路比闲逛快 */
 export const EDGE_SECONDS =
   VILLAGER_TILE_GAME_SECONDS / GAME_SECONDS_PER_REAL_SECOND / VILLAGER_WORK_WALK_MULTIPLIER
+
+/** 这一格走多少场景秒：石板路科技在路面边上按 STONE_ROAD_SPEED 缩短 */
+export function edgeSecondsOf(
+  from: TileCoord,
+  to: TileCoord,
+  roads: readonly RoadLink[],
+  stoneRoads: boolean,
+): number {
+  if (stoneRoads && hasRoadLink(from, to, roads)) return EDGE_SECONDS / STONE_ROAD_SPEED
+  return EDGE_SECONDS
+}
 
 /** 伐木场出门点：离场子格心多远（站在帐篷外、朝目标那一侧） */
 const SITE_EXIT_RADIUS = 0.6

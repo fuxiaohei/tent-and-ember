@@ -364,6 +364,7 @@ describe('选中与卡片', () => {
       setVillagers: noop,
       setGuests: noop,
       setRoads: noop,
+      setStoneRoads: noop,
       setTiles: noop,
       setBuildMode: noop,
       advance: noop,

@@ -62,6 +62,15 @@ describe('生产建筑送车', () => {
     expect(cartProgressAt(progressTrip, progressTrip.backAt + 1)).toBeNull()
   })
 
+
+  it('发车可传入按路面计时算好的去回程秒数', () => {
+    const trip = startCartTrip(CAMP, WAREHOUSE, 'wood', CART_LOAD, 1000, 2, 500)
+    expect({
+      arrive: trip.arriveAt,
+      back: trip.backAt,
+    }).toEqual({ arrive: 1500, back: 2000 })
+  })
+
   it('发车门槛在 CART_LOAD..+2 里随机挑：同一局同一场同一时刻同值，不同场各抽各的', () => {
     const at = 3600
     const first = cartDepartThreshold(20261113, at, CAMP)
