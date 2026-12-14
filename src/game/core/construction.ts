@@ -12,6 +12,7 @@ import {
   CAMP_UPGRADE_COST,
   EXPERIENCE_MAX,
   GREAT_CAMP_UPGRADE_COST,
+  RESIDENCE_UPGRADE_COST,
   isStoneTerrain,
 } from '@src/game/core/balance'
 import { experienceCapOf } from '@src/game/core/experience'
@@ -62,6 +63,7 @@ export const PLACEABLE_BUILDINGS = [
   'smokehouse',
   'plantation',
   'residence',
+  'stone-residence',
   'migrant-camp',
 ] as const
 
@@ -106,10 +108,10 @@ export function isUniqueBuilding(building: BuildingId): boolean {
   )
 }
 
-/** 建造菜单里的建筑：营地、大帐与升级来的 timber camp / 石料场不在菜单里 */
+/** 建造菜单里的建筑：营地、大帐与升级来的 timber camp / 石料场 / 石造住宅不在菜单里 */
 export type BuildMenuItem = Exclude<
   PlaceableBuilding,
-  'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp' | 'stone-yard'
+  'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp' | 'stone-yard' | 'stone-residence'
 >
 
 /** 建造菜单的分页：AGE II 起多生产页（BuildDock 与请愿的池子共用这一份表） */
@@ -155,7 +157,9 @@ function serialFamily(building: BuildingId): BuildingId {
     ? 'lumber-camp'
     : isQuarryBuilding(building)
       ? 'quarry'
-      : building
+      : isResidenceBuilding(building)
+        ? 'residence'
+        : building
 }
 
 /**
@@ -376,6 +380,11 @@ export function isQuarryBuilding(building: BuildingId): boolean {
   return building === 'quarry' || building === 'stone-yard'
 }
 
+/** 住人类建筑：住宅与它升级后的石造住宅共用同一套规则（编号同系） */
+export function isResidenceBuilding(building: BuildingId): boolean {
+  return building === 'residence' || building === 'stone-residence'
+}
+
 /** 锯木场必须贴着伐木类建筑：这一对互相不算「贴太近」，双向豁免 */
 function isSawmillLumberPair(a: PlaceableBuilding, b: PlaceableBuilding): boolean {
   return (a === 'sawmill' && isLumberBuilding(b)) || (isLumberBuilding(a) && b === 'sawmill')
@@ -406,12 +415,13 @@ export function placeBlock(
   roads: readonly RoadLink[] = [],
   now = 0,
 ): PlaceBlock | null {
-  // grand camp / great camp / timber camp / 石料场只能从升级来，不走落位入口
+  // grand camp / great camp / timber camp / 石料场 / 石造住宅只能从升级来，不走落位入口
   if (
     building === 'grand-camp' ||
     building === 'great-camp' ||
     building === 'timber-camp' ||
-    building === 'stone-yard'
+    building === 'stone-yard' ||
+    building === 'stone-residence'
   ) {
     return 'upgrade-only'
   }
@@ -533,6 +543,14 @@ export function campUpgradeCost(): readonly ResourceCost[] {
 export function greatCampUpgradeCost(): readonly ResourceCost[] {
   return RESOURCE_KINDS.flatMap((kind) => {
     const amount = GREAT_CAMP_UPGRADE_COST[kind]
+    return amount === undefined ? [] : [{ kind, amount }]
+  })
+}
+
+/** 住宅升级的费用清单（顺序即检查顺序） */
+export function residenceUpgradeCost(): readonly ResourceCost[] {
+  return RESOURCE_KINDS.flatMap((kind) => {
+    const amount = RESIDENCE_UPGRADE_COST[kind]
     return amount === undefined ? [] : [{ kind, amount }]
   })
 }
@@ -720,6 +738,23 @@ export function quarryUpgradeBlock(
 ): UpgradeBlock {
   if (stageAt(site, now) !== 'finished') return 'not-finished'
   return quarryAnnexCandidates(site.coord, tiles, sites, fields, post).length > 0 ? null : 'no-annex'
+}
+
+/** 住宅升级的条件：建成了、费用付得起、边上有一个空位做附属格（科技由调用方先判） */
+export function residenceUpgradeBlock(
+  site: BuildSite,
+  tiles: TileMap,
+  sites: readonly BuildSite[],
+  fields: readonly TileCoord[],
+  stock: ResourceStock,
+  post: TileCoord | null,
+  now: number,
+): UpgradeBlock {
+  if (stageAt(site, now) !== 'finished') return 'not-finished'
+  for (const cost of residenceUpgradeCost()) {
+    if (stock[cost.kind] < cost.amount) return cost.kind
+  }
+  return annexCandidates(site.coord, tiles, sites, fields, post).length > 0 ? null : 'no-annex'
 }
 
 /** 主格 → 附属格的方位角：双格建筑把模型的 +X 对准隔壁格心 */

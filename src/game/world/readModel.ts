@@ -9,6 +9,7 @@ import {
   jobSlotsOf,
   lumberUpgradeBlock,
   quarryUpgradeBlock,
+  residenceUpgradeBlock,
   progressAt,
   stageAt,
   storageCapacityOf,
@@ -233,6 +234,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
     const digOwned = tech?.owned.includes('dig-stone') ?? false
+    const stoneHomeOwned = tech?.owned.includes('stone-residence') ?? false
       const plantingState = required(Plantings)
       const carts = required(Carts)
       const post = required(CaravanPost)
@@ -480,6 +482,19 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
                     tiles,
                     sites,
                     cachedFieldSlots,
+                    post?.coord ?? null,
+                    time.seconds,
+                  ),
+                }
+              : {}),
+            ...(site.building === 'residence' && stoneHomeOwned
+              ? {
+                  residenceUpgrade: residenceUpgradeBlock(
+                    site,
+                    tiles,
+                    sites,
+                    cachedFieldSlots,
+                    derivedStore.storage,
                     post?.coord ?? null,
                     time.seconds,
                   ),

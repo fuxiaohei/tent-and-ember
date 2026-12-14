@@ -196,6 +196,8 @@ export interface SiteView extends BuildSite {
   readonly lumberUpgrade?: UpgradeBlock
   /** 采石场升级成石料场卡在哪一项：`null` = 可以升级；没解锁科技时不带这一项 */
   readonly quarryUpgrade?: UpgradeBlock
+  /** 住宅升级成石造住宅卡在哪一项：`null` = 可以升级；没解锁科技时不带这一项 */
+  readonly residenceUpgrade?: UpgradeBlock
   /** 建成的伐木场带采集读值；别的建筑没有 */
   readonly harvest?: HarvestView
   /** 建成的种植园带田与库存读值 */

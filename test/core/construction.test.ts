@@ -13,6 +13,7 @@ import {
   lumberUpgradeBlock,
   quarryAnnexCandidates,
   quarryUpgradeBlock,
+  residenceUpgradeBlock,
   placeBlock,
   progressAt,
   stageAt,
@@ -726,6 +727,63 @@ describe('采石场升级条件', () => {
     expect({
       upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
       appended: buildingSerialOf([...upgraded, { building: 'quarry', coord: fresh }], fresh),
+    }).toEqual({ upgraded: 2, appended: 3 })
+  })
+})
+
+describe('住宅升级条件', () => {
+  const home = { col: 2, row: 2 }
+  const built = totalGameSecondsOf('residence')
+  const house = site('residence', 0, home)
+  const stock = { ...EMPTY_RESOURCES, wood: 50, stone: 50 }
+
+  it('住宅要先建好，再看木头 / 石头：差一样就拦，恰好放行；树石围死就 no-annex', () => {
+    const ring = neighbors(home.col, home.row)
+    const tiles = tilesOf({})
+    const walled = tilesOf(Object.fromEntries(ring.map((next) => [tileKey(next), FOREST])))
+    expect({
+      fresh: residenceUpgradeBlock(site('residence', null, home), tiles, [], [], stock, null, built),
+      woodless: residenceUpgradeBlock(house, tiles, [house], [], EMPTY_RESOURCES, null, built),
+      stoneless: residenceUpgradeBlock(
+        house,
+        tiles,
+        [house],
+        [],
+        { ...EMPTY_RESOURCES, wood: 50, stone: 49 },
+        null,
+        built,
+      ),
+      walled: residenceUpgradeBlock(house, walled, [house], [], stock, null, built),
+      ok: residenceUpgradeBlock(house, tiles, [house], [], stock, null, built),
+    }).toEqual({
+      fresh: 'not-finished',
+      woodless: 'wood',
+      stoneless: 'stone',
+      walled: 'no-annex',
+      ok: null,
+    })
+  })
+
+  it('石造住宅只能从升级来，不走落位入口', () => {
+    expect(placeBlock('stone-residence', { col: 1, row: 1 }, tilesOf({}), [], EMPTY_RESOURCES)).toBe(
+      'upgrade-only',
+    )
+  })
+
+  it('住宅 #2 升石造住宅仍是 #2：号跟着建筑走，新落的接在后面', () => {
+    const sites = [
+      { building: 'residence' as const, coord: { col: 1, row: 1 } },
+      { building: 'residence' as const, coord: { col: 3, row: 3 } },
+    ]
+    const upgraded = sites.map((entry) =>
+      sameCoord(entry.coord, { col: 3, row: 3 })
+        ? { ...entry, building: 'stone-residence' as const }
+        : entry,
+    )
+    const fresh = { col: 7, row: 7 }
+    expect({
+      upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
+      appended: buildingSerialOf([...upgraded, { building: 'residence', coord: fresh }], fresh),
     }).toEqual({ upgraded: 2, appended: 3 })
   })
 })

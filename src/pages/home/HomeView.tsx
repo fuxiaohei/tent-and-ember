@@ -762,6 +762,7 @@ export function HomeView(props: HomeViewProps) {
                 if (tile === null) return
                 if (tile.building === 'lumber-camp') driver?.upgradeLumberCamp(tile.coord)
                 else if (tile.building === 'quarry') driver?.upgradeQuarry(tile.coord)
+                else if (tile.building === 'residence') driver?.upgradeResidence(tile.coord)
                 else if (tile.building === 'grand-camp') driver?.upgradeGreatCamp()
                 else driver?.upgradeCamp()
               }}

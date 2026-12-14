@@ -8,6 +8,7 @@ import {
   CAMP_UPGRADE_COST,
   EXPERIENCE_MAX,
   GREAT_CAMP_UPGRADE_COST,
+  RESIDENCE_UPGRADE_COST,
   type TraitId,
 } from '@src/game/core/balance'
 import type { UpgradeBlock } from '@src/game/core/construction'
@@ -89,7 +90,7 @@ interface TileInfoCardProps extends TileSelection {
 }
 
 /** 升级的四种：营地升大营 / 大营建镇 / 伐木场升林场 / 采石场升石料场 */
-type UpgradeKind = 'camp' | 'great' | 'lumber' | 'quarry'
+type UpgradeKind = 'camp' | 'great' | 'lumber' | 'quarry' | 'residence'
 
 /** 各座自己的两句话：还没建好 / 没有合格的附属格 */
 const NEED_TEXT: Readonly<Record<UpgradeKind, { 'not-finished': string; 'no-annex': string }>> = {
@@ -109,6 +110,10 @@ const NEED_TEXT: Readonly<Record<UpgradeKind, { 'not-finished': string; 'no-anne
     'not-finished': strings.build.upgradeNeed.quarryNotFinished,
     'no-annex': strings.build.upgradeNeed.quarryNoAnnex,
   },
+  residence: {
+    'not-finished': strings.build.upgradeNeed.residenceNotFinished,
+    'no-annex': strings.build.upgradeNeed.residenceNoAnnex,
+  },
 }
 
 /** 按钮上的名字：各座自己的升级名 */
@@ -117,6 +122,7 @@ const UPGRADE_LABEL: Readonly<Record<UpgradeKind, string>> = {
   great: strings.build.upgradeGreat,
   lumber: strings.build.upgradeLumber,
   quarry: strings.build.upgradeQuarry,
+  residence: strings.build.upgradeResidence,
 }
 
 /** 升级缺项一行：数字从数值表取，不手写第二遍；各座用自己那两句话 */
@@ -132,21 +138,29 @@ function upgradeNeedText(block: UpgradeBlock, kind: UpgradeKind): string {
 export function TileInfoCard(props: TileInfoCardProps) {
   /** 田里还剩多少能采：熟了之后随采摘往下走 */
   const fieldRemaining = (): number => props.field?.remaining ?? 0
-  /** 伐木场升林场、采石场升石料场、营地升大营、大营建镇，四套文案与费用 */
+  /** 伐木场升林场、采石场升石料场、住宅升石造住宅、营地升大营、大营建镇，五套文案与费用 */
   const upgradeKind = (): UpgradeKind =>
     props.building === 'lumber-camp'
       ? 'lumber'
       : props.building === 'quarry'
         ? 'quarry'
-        : props.building === 'grand-camp'
-          ? 'great'
-          : 'camp'
+        : props.building === 'residence'
+          ? 'residence'
+          : props.building === 'grand-camp'
+            ? 'great'
+            : 'camp'
   const upgradeCost = (): typeof CAMP_UPGRADE_COST =>
-    upgradeKind() === 'great' ? GREAT_CAMP_UPGRADE_COST : CAMP_UPGRADE_COST
-  const upgradeLabel = (): string => UPGRADE_LABEL[upgradeKind()]
-  /** 升级的条件一行：数字从数值表取，不手写第二遍；建镇多一项木板；伐木场 / 采石场升级免费，不摆这一行 */
-  const upgradeHint = (): string =>
     upgradeKind() === 'great'
+      ? GREAT_CAMP_UPGRADE_COST
+      : upgradeKind() === 'residence'
+        ? RESIDENCE_UPGRADE_COST
+        : CAMP_UPGRADE_COST
+  const upgradeLabel = (): string => UPGRADE_LABEL[upgradeKind()]
+  /** 升级的条件一行：数字从数值表取，不手写第二遍；建镇多一项木板；住宅只要木石；伐木场 / 采石场升级免费，不摆这一行 */
+  const upgradeHint = (): string =>
+    upgradeKind() === 'residence'
+      ? strings.build.upgradeResidenceHint(upgradeCost().wood ?? 0, upgradeCost().stone ?? 0)
+      : upgradeKind() === 'great'
       ? strings.build.upgradeGreatHint(
           EXPERIENCE_MAX,
           upgradeCost().wood ?? 0,

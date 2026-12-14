@@ -248,6 +248,8 @@ export interface GameDriver {
   upgradeLumberCamp(coord: TileCoord): void
   /** 把一座建成的采石场升级成石料场：科技、采完的石格在世界里再判一遍，不满足不动 */
   upgradeQuarry(coord: TileCoord): void
+  /** 把一座建成的住宅升级成石造住宅：科技、费用、空位在世界里再判一遍，不满足不动 */
+  upgradeResidence(coord: TileCoord): void
   /** 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认 */
   setMealChoices(choices: readonly MealKind[]): void
   /** 确认今年的节：条件与资源在世界里再判一遍，不满足当没点 */

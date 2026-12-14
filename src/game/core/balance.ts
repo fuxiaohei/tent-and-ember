@@ -115,6 +115,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
     housing: VILLAGERS_PER_HOME,
     cost: { wood: 40 },
   },
+  // 住宅升上来的两格版：只从升级来，不写建造费用；两格两批床位
+  'stone-residence': { stageGameSeconds: 30 * 60, housing: VILLAGERS_PER_HOME * 2 },
   'migrant-camp': {
     stageGameSeconds: 30 * 60,
     /** 和 basecamp 一样的存储容量 */
@@ -140,6 +142,12 @@ export const GREAT_CAMP_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, numb
   stone: 80,
   food: 400,
   plank: 80,
+}
+
+/** 住宅升级成石造住宅的费用：升级条件与扣款都读这一份 */
+export const RESIDENCE_UPGRADE_COST: Readonly<Partial<Record<ResourceKind, number>>> = {
+  wood: 50,
+  stone: 50,
 }
 
 // —— 科技 ——
@@ -175,7 +183,7 @@ export const TECH_SPECS = [
 /** 第二块地方向摇的盐值：改它等于重摇顺 / 逆时针 */
 export const EXPANSION_SALT = 0x243f6a88
 
-/** AGE III 的科技卡：只做展示 —— 点了给「科技开发中」，购买与效果都还没做 */
+/** AGE III 的科技卡：进 `BUYABLE_AGE3_TECHS` 的能真买、有效果；其余只展示，点「购买」给「科技开发中」 */
 export const AGE3_TECH_SPECS = [
   {
     id: 'cabbage-head',
@@ -247,7 +255,13 @@ export function techSpecOf(id: TechId): TechCard | undefined {
 }
 
 /** AGE III 里已经实装、能真买的科技卡；其余只展示，点了给「科技开发中」 */
-export const BUYABLE_AGE3_TECHS = ['land1', 'cabbage-head', 'dig-stone', 'wheat-ear'] as const
+export const BUYABLE_AGE3_TECHS = [
+  'land1',
+  'cabbage-head',
+  'dig-stone',
+  'wheat-ear',
+  'stone-residence',
+] as const
 
 /** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
 export function isBuyableTech(id: TechId): boolean {

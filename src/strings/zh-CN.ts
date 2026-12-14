@@ -117,8 +117,11 @@ export const zhCN = {
     /** 大营建镇的条件一行：比升营多一项木板 */
     upgradeGreatHint: (exp: number, wood: number, stone: number, food: number, plank: number) =>
       `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food} · 木板 ${plank}`,
+    /** 石造住宅升级的条件一行：只要木石 */
+    upgradeResidenceHint: (wood: number, stone: number) => `木头 ${wood} · 石头 ${stone}`,
     upgradeLumber: '升级为林场',
     upgradeQuarry: '升级为石料场',
+    upgradeResidence: '升级为石造住宅',
     /** 大营建镇的按钮 */
     upgradeGreat: '建镇',
     /** 升级按钮下方的缺项提示 */
@@ -127,11 +130,13 @@ export const zhCN = {
       lumberNotFinished: '伐木场还没建好',
       greatNotFinished: '大营还没建好',
       quarryNotFinished: '采石场还没建好',
+      residenceNotFinished: '住宅还没建好',
       experience: (exp: number) => `需要 ${exp} EXP`,
       'no-annex': '营地旁边要有一个空格',
       lumberNoAnnex: '伐木场旁边要有一个空格',
       greatNoAnnex: '大营旁边要有一个空格',
       quarryNoAnnex: '等采集完再升级',
+      residenceNoAnnex: '住宅旁边要有一个空格',
       resource: (amount: number, name: string) => `需要 ${amount} ${name}`,
     },
     /** 不能落地的原因 */

@@ -344,6 +344,8 @@ export interface HostInputState {
   upgradeLumberCamp?: TileCoord
   /** 这一帧要升级成石料场的那座采石场；消费后清空 */
   upgradeQuarry?: TileCoord
+  /** 这一帧要升级成石造住宅的那座住宅；消费后清空 */
+  upgradeResidence?: TileCoord
   /** 这一帧要把哪座种植园改成种什么；消费后清空 */
   plantationCrop?: { readonly coord: TileCoord; readonly crop: CropId }
   /** 这一帧对门外客人的答复；消费后清空 */

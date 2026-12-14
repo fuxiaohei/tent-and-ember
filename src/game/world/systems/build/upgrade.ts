@@ -16,6 +16,8 @@ import {
   lumberUpgradeBlock,
   quarryAnnexCandidates,
   quarryUpgradeBlock,
+  residenceUpgradeBlock,
+  residenceUpgradeCost,
 } from '@src/game/core/construction'
 
 import { withoutRocks, withoutTrees } from '@src/game/core/hex/props'
@@ -46,6 +48,7 @@ const CAMP_UPGRADE_SEED_SALT = 6199
 const TIMBER_UPGRADE_SEED_SALT = 6263
 const GREAT_CAMP_UPGRADE_SEED_SALT = 6301
 const QUARRY_UPGRADE_SEED_SALT = 6421
+const RESIDENCE_UPGRADE_SEED_SALT = 6481
 
 /**
  * 营地升级成 grand camp：条件齐了才动 —— 随机挑一个附属格、扣费用、
@@ -321,6 +324,76 @@ export const upgradeQuarry = System(
     resources.sites.set(
       sites.map((entry, at) =>
         at === index ? { ...entry, building: 'stone-yard', annexes: [pick], startedAt: now } : entry,
+      ),
+    )
+  },
+)
+
+/**
+ * 住宅升级成石造住宅：科技解锁、建成了、付得起、边上还有空位才动 ——
+ * 随机挑一个附属格（营地同款候选），主格工地换石造住宅、记下附属格、立即重走两段施工；
+ * 岗位与暂停状态照旧，产出等建完再恢复。
+ */
+export const upgradeResidence = System(
+  'Game/UpgradeResidence',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      storage: writeResource(Storage),
+      tech: readResource(Tech),
+      plantations: readResource(Plantations),
+      caravanPost: readResource(CaravanPost),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const coord = services.input.upgradeResidence
+    services.input.upgradeResidence = undefined
+    if (coord === undefined) return
+    const tech = resources.tech.get()
+    if (tech === null || !tech.owned.includes('stone-residence')) return
+    const sites = resources.sites.get()
+    const index = sites.findIndex(
+      (site) => site.building === 'residence' && sameCoord(site.coord, coord),
+    )
+    if (index < 0) return
+    const site = sites[index]!
+    const tiles = resources.tiles.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
+    const store = resources.storage.get()
+    const stock = store.warehouses.reduce(
+      (total, warehouse) => addStock(total, warehouse.stock),
+      store.camp,
+    )
+    const now = resources.time.get().seconds
+    const post = resources.caravanPost.get()?.coord ?? null
+    if (residenceUpgradeBlock(site, tiles, sites, fields, stock, post, now) !== null) return
+    const candidates = annexCandidates(site.coord, tiles, sites, fields, post)
+    const roll = mulberry32(
+      mixSeed(resources.grid.get().seed, Math.floor(now), RESIDENCE_UPGRADE_SEED_SALT),
+    )()
+    const pick = candidates[Math.floor(roll * candidates.length)]!
+    const paid = spendResources(
+      [store.camp, ...store.warehouses.map((warehouse) => warehouse.stock)],
+      residenceUpgradeCost(),
+    )
+    if (paid === null) return
+    resources.storage.set({
+      ...store,
+      camp: paid[0]!,
+      warehouses: store.warehouses.map((warehouse, index) => ({
+        ...warehouse,
+        stock: paid[index + 1]!,
+      })),
+    })
+    resources.sites.set(
+      sites.map((entry, at) =>
+        at === index
+          ? { ...entry, building: 'stone-residence', annexes: [pick], startedAt: now }
+          : entry,
       ),
     )
   },

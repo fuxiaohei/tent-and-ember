@@ -14,15 +14,16 @@
 | `VILLAGERS_PER_HOME` | `4` |
 | `CAMP_UPGRADE_POP` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"stone-yard":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"iron-mine":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":100,"stone":20}},"clay-pit":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":80,"stone":20}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1200,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}},"migrant-camp":{"stageGameSeconds":1800,"storage":600,"housing":4,"cost":{"wood":120}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"stone-yard":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"iron-mine":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":100,"stone":20}},"clay-pit":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":80,"stone":20}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1200,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}},"stone-residence":{"stageGameSeconds":1800,"housing":8},"migrant-camp":{"stageGameSeconds":1800,"storage":600,"housing":4,"cost":{"wood":120}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `GREAT_CAMP_UPGRADE_COST` | `{"wood":300,"stone":80,"food":400,"plank":80}` |
+| `RESIDENCE_UPGRADE_COST` | `{"wood":50,"stone":50}` |
 | `TECH_SPECS` | `[{"id":"tree-planting","cost":[{"kind":"wood","amount":100},{"kind":"coin","amount":30}]},{"id":"corn","cost":[{"kind":"food","amount":100},{"kind":"coin","amount":30}]},{"id":"tax","cost":[{"kind":"coin","amount":80}]}]` |
 | `EXPANSION_SALT` | `608135816` |
 | `AGE3_TECH_SPECS` | `[{"id":"cabbage-head","cost":[{"kind":"food","amount":200},{"kind":"coin","amount":50}]},{"id":"wheat-ear","cost":[{"kind":"food","amount":300},{"kind":"coin","amount":60}]},{"id":"stone-residence","cost":[{"kind":"wood","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"bricks","cost":[{"kind":"clay","amount":300},{"kind":"stone","amount":50},{"kind":"coin","amount":100}]},{"id":"dig-stone","cost":[{"kind":"wood","amount":200},{"kind":"stone","amount":100},{"kind":"coin","amount":100}]},{"id":"tool-forge","cost":[{"kind":"wood","amount":300},{"kind":"metal","amount":100},{"kind":"coin","amount":120}]},{"id":"land1","cost":[{"kind":"coin","amount":400}]}]` |
 | `TECH_CARD_SLOTS` | `3` |
-| `BUYABLE_AGE3_TECHS` | `["land1","cabbage-head","dig-stone","wheat-ear"]` |
+| `BUYABLE_AGE3_TECHS` | `["land1","cabbage-head","dig-stone","wheat-ear","stone-residence"]` |
 | `PLANTING_INTERVAL_GAME_DAYS` | `5` |
 | `PLANTING_SPARSE_GAME_DAYS` | `8` |
 | `PLANTING_DENSE_GAME_DAYS` | `12` |
@@ -260,7 +261,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","great-camp","lumber-camp","timber-camp","sawmill","quarry","stone-yard","iron-mine","clay-pit","fishery","warehouse","market","smokehouse","plantation","residence","migrant-camp"]` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","great-camp","lumber-camp","timber-camp","sawmill","quarry","stone-yard","iron-mine","clay-pit","fishery","warehouse","market","smokehouse","plantation","residence","stone-residence","migrant-camp"]` |
 | `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","stone-yard","fishery","plantation","sawmill","smokehouse"]` |
 | `BUILD_MENU` | `{"gathering":["lumber-camp","quarry","iron-mine","clay-pit"],"food":["fishery","plantation"],"production":["sawmill","smokehouse"],"home":["warehouse","residence","market","migrant-camp"]}` |
 | `AGE2_BUILDINGS` | `["sawmill","market","smokehouse"]` |

@@ -111,7 +111,9 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
           ? { upgrade: { block: site.lumberUpgrade } }
           : site?.quarryUpgrade !== undefined
             ? { upgrade: { block: site.quarryUpgrade } }
-            : {}),
+            : site?.residenceUpgrade !== undefined
+              ? { upgrade: { block: site.residenceUpgrade } }
+              : {}),
     ...(planting === undefined ? {} : { growth: { progress: planting.progress } }),
     ...(site?.harvest === undefined
       ? {}

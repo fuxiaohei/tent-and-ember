@@ -129,6 +129,10 @@
             "wood": 40
           }
         },
+        "stone-residence": {
+          "stageGameSeconds": 1800,
+          "housing": 8
+        },
         "migrant-camp": {
           "stageGameSeconds": 1800,
           "storage": 600,
@@ -149,6 +153,10 @@
         "stone": 80,
         "food": 400,
         "plank": 80
+      },
+      "RESIDENCE_UPGRADE_COST": {
+        "wood": 50,
+        "stone": 50
       },
       "TECH_SPECS": [
         {
@@ -298,7 +306,8 @@
         "land1",
         "cabbage-head",
         "dig-stone",
-        "wheat-ear"
+        "wheat-ear",
+        "stone-residence"
       ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
@@ -1178,6 +1187,7 @@
         "smokehouse",
         "plantation",
         "residence",
+        "stone-residence",
         "migrant-camp"
       ],
       "PAUSABLE_BUILDINGS": [

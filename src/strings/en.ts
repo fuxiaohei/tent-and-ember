@@ -185,7 +185,12 @@ export const en = {
       } satisfies Record<
         | Exclude<
             PlaceableBuilding,
-            'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp' | 'stone-yard'
+            | 'base-camp'
+            | 'grand-camp'
+            | 'great-camp'
+            | 'timber-camp'
+            | 'stone-yard'
+            | 'stone-residence'
           >,
         string
       >,
@@ -199,9 +204,12 @@ export const en = {
     /** 大营建镇的条件一行：比升营多一项 plank */
     upgradeGreatHint: (exp: number, wood: number, stone: number, food: number, plank: number) =>
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food} · Plank ${plank}`,
+    /** 石造住宅升级的条件一行：只要 wood / stone */
+    upgradeResidenceHint: (wood: number, stone: number) => `Wood ${wood} · Stone ${stone}`,
     /** 伐木场升级成 timber camp 的按钮 */
     upgradeLumber: 'Upgrade to Timber camp',
     upgradeQuarry: 'Upgrade to Stone yard',
+    upgradeResidence: 'Upgrade to Stone residence',
     /** 大营建镇的按钮 */
     upgradeGreat: 'Found the town',
     /** 升级按钮下方的缺项提示（橙色）：经验 / 费用的数字从数值表传进来 */
@@ -210,11 +218,13 @@ export const en = {
       lumberNotFinished: 'Lumber camp still under construction',
       greatNotFinished: 'Grand camp still under construction',
       quarryNotFinished: 'Quarry still under construction',
+      residenceNotFinished: 'Residence still under construction',
       experience: (exp: number) => `Requires ${exp} EXP`,
       'no-annex': 'Needs a free hex beside the camp',
       lumberNoAnnex: 'Needs a free hex beside the lumber camp',
       greatNoAnnex: 'Needs a free hex beside the grand camp',
       quarryNoAnnex: 'Wait until the stones are mined out',
+      residenceNoAnnex: 'Needs a free hex beside the residence',
       resource: (amount: number, name: string) => `Requires ${amount} ${name}`,
     },
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
