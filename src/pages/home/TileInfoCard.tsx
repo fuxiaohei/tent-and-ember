@@ -573,23 +573,31 @@ export function TileInfoCard(props: TileInfoCardProps) {
       <Show when={props.supply}>
         {(supply) => (
           <div class="home_tile-block">
-            <span class="home_tile-key">{strings.tile.supplies}</span>
-            <div class="home_tile-res">
-              <For each={HOME_SUPPLY_KINDS}>
-                {(kind) => (
-                  <ResourceItem
-                    name={strings.resources.name[kind]}
-                    value={supply()[kind]}
-                    icon={<ResourceIcon kind={kind} size={16} />}
-                  />
-                )}
-              </For>
-            </div>
-            <div class="home_tile-row">
-              <span class="home_tile-key">{strings.tile.supplyBonus}</span>
+            <div class="home_tile-supply-head">
+              <span class="home_tile-key">{strings.tile.supplies}</span>
               <span class="home_tile-value">
                 {strings.tile.supplyBonusValue(Math.round((supply().bonus - 1) * 100))}
               </span>
+            </div>
+            <div class="home_tile-supply-row">
+              <For each={HOME_SUPPLY_KINDS}>
+                {(kind) => (
+                  <span
+                    class="home_tile-supply-item"
+                    title={strings.tile.resourceItem(
+                      strings.resources.name[kind],
+                      formatResource(supply()[kind]),
+                    )}
+                    aria-label={strings.tile.resourceItem(
+                      strings.resources.name[kind],
+                      formatResource(supply()[kind]),
+                    )}
+                  >
+                    <ResourceIcon kind={kind} size={16} />
+                    <span class="home_tile-value">{formatResource(supply()[kind])}</span>
+                  </span>
+                )}
+              </For>
             </div>
           </div>
         )}

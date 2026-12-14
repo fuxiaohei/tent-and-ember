@@ -565,9 +565,8 @@ export const zhCN = {
     pauseAria: (building: string, action: string) => `${action}${building}`,
     /** 营地这一格住的人：头像 + 名字 */
     residentsValue: (residents, capacity) => `住户 ${residents} / ${capacity}`,
-    /** 居住建筑的工具架：三类资源数量与住民加成 */
-    supplies: '工具架',
-    supplyBonus: '住民加成',
+    /** 居住建筑的工具加成：三类资源数量与住民加成 */
+    supplies: '工具加成',
     supplyBonusValue: (percent) => `+${percent}%`,
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: '地表',
@@ -587,7 +586,7 @@ export const zhCN = {
     idle: '闲着',
     trait: '特质',
     /** 名片上的住址工具架加成来源 */
-    supply: '工具架',
+    supply: '工具加成',
     supplyValue: (percent) => `+${percent}%`,
   },
 
