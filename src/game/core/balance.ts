@@ -92,6 +92,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   'timber-camp': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   sawmill: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 60, stone: 20 } },
   quarry: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 40 } },
+  // 采石场升上来的两格版：只从升级来，不写建造费用
+  'stone-yard': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2 },
   'iron-mine': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 100, stone: 20 } },
   'clay-pit': { stageGameSeconds: 30 * 60, coverage: 4, jobs: 2, cost: { wood: 80, stone: 20 } },
   fishery: { stageGameSeconds: 30 * 60, coverage: 1, jobs: 2, cost: { wood: 20 } },
@@ -245,7 +247,7 @@ export function techSpecOf(id: TechId): TechCard | undefined {
 }
 
 /** AGE III 里已经实装、能真买的科技卡；其余只展示，点了给「科技开发中」 */
-export const BUYABLE_AGE3_TECHS = ['land1', 'cabbage-head'] as const
+export const BUYABLE_AGE3_TECHS = ['land1', 'cabbage-head', 'dig-stone', 'wheat-ear'] as const
 
 /** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
 export function isBuyableTech(id: TechId): boolean {
@@ -311,6 +313,11 @@ export const TREES_PER_TILE: Readonly<Record<TreeCover, readonly [number, number
 export const ROCKS_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
   rocky: [2, 4],
   gravel: [1, 2],
+}
+
+/** 石头地形：石堆只摆在这两种地形上，rocky / gravel 格子本来都有石头 */
+export function isStoneTerrain(terrain: Terrain): boolean {
+  return ROCKS_PER_TILE[terrain] !== undefined
 }
 
 // —— 林地 / 石滩 / 内湖的构成 ——
@@ -424,7 +431,7 @@ export interface TraitSpec {
 export const TRAIT_SPECS: readonly TraitSpec[] = [
   { id: 'fisher', buildings: ['fishery'], moodBase: 60 },
   { id: 'axer', buildings: ['lumber-camp', 'timber-camp'], moodBase: 60 },
-  { id: 'mason', buildings: ['quarry'], moodBase: 60 },
+  { id: 'mason', buildings: ['quarry', 'stone-yard'], moodBase: 60 },
   { id: 'green-thumb', buildings: ['plantation'], moodBase: 60 },
   { id: 'handy', buildings: ['sawmill', 'smokehouse'], moodBase: 60 },
   { id: 'optimist', buildings: [], moodBase: 70 },
@@ -768,11 +775,26 @@ export const CABBAGE_SPEC: CropSpec = {
   sproutGameSeconds: BERRY_SPEC.sproutGameSeconds / CABBAGE_SPEED_MULTIPLIER,
 }
 
+/** 小麦的口径：产量 2 倍、采摘 1.5 倍速、生长 0.8 倍速 —— 等得久、收得多、采得快 */
+export const WHEAT_YIELD_MULTIPLIER = 2
+export const WHEAT_HARVEST_MULTIPLIER = 1.5
+export const WHEAT_GROW_MULTIPLIER = 0.8
+
+/** 小麦的数值：按三个倍率从莓果派生 */
+export const WHEAT_SPEC: CropSpec = {
+  yieldMin: Math.round(BERRY_SPEC.yieldMin * WHEAT_YIELD_MULTIPLIER),
+  yieldMax: Math.round(BERRY_SPEC.yieldMax * WHEAT_YIELD_MULTIPLIER),
+  harvestPerHour: BERRY_SPEC.harvestPerHour * WHEAT_HARVEST_MULTIPLIER,
+  growGameSeconds: BERRY_SPEC.growGameSeconds / WHEAT_GROW_MULTIPLIER,
+  sproutGameSeconds: BERRY_SPEC.sproutGameSeconds / WHEAT_GROW_MULTIPLIER,
+}
+
 /** 每种作物的数值：结算按作物查这张表 */
 export const CROP_SPECS: Readonly<Record<CropId, CropSpec>> = {
   berry: BERRY_SPEC,
   corn: CORN_SPEC,
   cabbage: CABBAGE_SPEC,
+  wheat: WHEAT_SPEC,
 }
 
 /** 新种植园默认种什么 */

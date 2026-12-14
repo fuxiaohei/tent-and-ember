@@ -310,6 +310,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     world.input.upgradeLumberCamp = coord
   }
 
+  const upgradeQuarry = (coord: TileCoord): void => {
+    world.input.upgradeQuarry = coord
+  }
+
   /** 确认今年的节 */
   const confirmFestival = (): void => {
     world.input.confirmFestival = true
@@ -607,6 +611,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     deliverOrder,
     buyTech,
     upgradeLumberCamp,
+    upgradeQuarry,
     setMealChoices,
     confirmFestival,
     setPlantationCrop,

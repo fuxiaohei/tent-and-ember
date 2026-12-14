@@ -450,8 +450,8 @@ export function IronMineMark(props: IconProps) {
   )
 }
 
-/** 采石坑：一圈套一圈下挖的石坑，坑沿三块围石，坑底最暗 */
-export function StonePitMark(props: IconProps) {
+/** 石料场：一圈套一圈下挖的石坑，坑沿三块围石，坑底最暗 */
+export function StoneYardMark(props: IconProps) {
   return (
     <Mark size={props.size}>
       <Badge tint="#dcd7c9">
@@ -536,7 +536,7 @@ export const BUILDING_MARKS = {
   'migrant-camp': MigrantCampMark,
   'festival-center': FestivalCenterMark,
   quarry: QuarryMark,
-  'stone-pit': StonePitMark,
+  'stone-yard': StoneYardMark,
   'clay-pit': ClayPitMark,
   'brick-kiln': BrickKilnMark,
   workshop: WorkshopMark,

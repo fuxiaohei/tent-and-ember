@@ -1,5 +1,5 @@
 /**
- * 采石坑（建成态）：主格原样是采石场（构件从 `quarryModel` 借，帐篷换成压深一档的灰），
+ * 石料场（建成态）：主格原样是采石场（构件从 `quarryModel` 借，帐篷换成压深一档的灰），
  * 隔壁那格是一面挖下去的石坑 —— 坑沿一圈围石压边，坑里两圈切面台阶越挖越深，
  * 一块跳板从坑里搭到坑沿；劈石台在北（大平石上搁着锤与楔），凿好的方石码在西边
  * 院门旁等着运走，石渣撒了一路。
@@ -13,7 +13,7 @@
  */
 import { BASE_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushDisc, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
-import { buildingGeometryOf, wobble } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import type { FinishedBuilding } from '@src/game/models/types'
@@ -38,9 +38,9 @@ import {
   SPLIT,
   SPLIT_WEDGES,
   STACK,
-  STONE_PIT_TENT,
+  STONE_YARD_TENT,
   YARD_GROUND,
-} from '@src/game/models/buildings/stonePitStyle'
+} from '@src/game/models/buildings/stoneYardStyle'
 
 const C = PALETTE
 
@@ -146,7 +146,7 @@ function pushStoneYardGround(positions: number[], colors: number[]): void {
 }
 
 /** 石坑院子那格的家当：栏、地、坑、跳板、石料垛、劈石台 */
-function pushStonePitYard(positions: number[], colors: number[]): void {
+function pushStoneYardYard(positions: number[], colors: number[]): void {
   pushFenceLine(positions, colors, YARD_FENCE)
   pushStoneYardGround(positions, colors)
   pushPit(positions, colors)
@@ -160,7 +160,7 @@ function pushStonePitYard(positions: number[], colors: number[]): void {
  * 台阶还没下挖、跳板没搭；方石只搬来两块躺在院门旁；劈石台的案子立起来了，
  * 锤与楔还没上，石渣只倒了两堆。
  */
-export function pushStonePitYardSite(positions: number[], colors: number[]): void {
+export function pushStoneYardYardSite(positions: number[], colors: number[]): void {
   pushFenceLine(positions, colors, YARD_FENCE, 5)
   for (const patch of YARD_GROUND) {
     pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
@@ -178,7 +178,7 @@ export function pushStonePitYardSite(positions: number[], colors: number[]): voi
 }
 
 /** 院子的软阴影：石坑沿、跳板、石料垛、劈石台各一块（树影与主格的影子由各自那套画） */
-export function pushStonePitShadow(
+export function pushStoneYardShadow(
   positions: number[],
   options: { readonly stack?: boolean } = {},
 ): void {
@@ -194,12 +194,12 @@ export function pushStonePitShadow(
   ])
 }
 
-/** 建一座采石坑（建成态）：主格那一格原样是采石场，位置都以主格格心为原点 */
-export function buildStonePitGeometry(): FinishedBuilding {
+/** 建一座石料场（建成态）：主格那一格原样是采石场，位置都以主格格心为原点 */
+export function buildStoneYardGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushQuarry(bodyPositions, bodyColors, STONE_PIT_TENT)
-  pushStonePitYard(bodyPositions, bodyColors)
+  const tentSway = pushQuarry(bodyPositions, bodyColors, STONE_YARD_TENT)
+  pushStoneYardYard(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
@@ -207,15 +207,15 @@ export function buildStonePitGeometry(): FinishedBuilding {
 
   const shadowPositions: number[] = []
   pushQuarryShadow(shadowPositions)
-  pushStonePitShadow(shadowPositions)
+  pushStoneYardShadow(shadowPositions)
 
   return {
     parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'stone-pit-body', [
+      body: buildingGeometryOf(bodyPositions, bodyColors, 'stone-yard-body', [
         ...tentSwayRanges(tentSway, TENT),
       ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'stone-pit-shadow'),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'stone-pit-door-glow'),
+      shadow: buildingGeometryOf(shadowPositions, [], 'stone-yard-shadow'),
+      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'stone-yard-door-glow'),
     },
     flags: [],
     trees: [...QUARRY_TREES, ...PIT_TREES],

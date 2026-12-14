@@ -5,13 +5,14 @@ import type { Component } from 'solid-js'
 import type { CropId } from '@src/game/core/hex/specimens'
 import { strings } from '@src/strings'
 import { Dropdown, type DropdownOption } from '@src/ui/Dropdown'
-import { IconBerry, IconCabbage, IconCorn, type IconProps } from '@src/ui/icons'
+import { IconBerry, IconCabbage, IconCorn, IconWheat, type IconProps } from '@src/ui/icons'
 
 /** 每种作物一个图标：加作物时这里也要补 */
 const CROP_ICONS = {
   berry: IconBerry,
   corn: IconCorn,
   cabbage: IconCabbage,
+  wheat: IconWheat,
 } satisfies Record<CropId, Component<IconProps>>
 
 export interface CropSelectProps {

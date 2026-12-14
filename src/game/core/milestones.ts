@@ -118,7 +118,7 @@ const JUDGES: Record<MilestoneId, (facts: MilestoneFacts, spec: MilestoneRef) =>
   // timber camp 是伐木场升上来的，同算一座伐木场
   'lumber-camp': (facts) => built(facts, 'lumber-camp') || built(facts, 'timber-camp'),
   'first-delivery': (facts) => facts.deliveries >= 1,
-  quarry: (facts) => built(facts, 'quarry'),
+  quarry: (facts) => built(facts, 'quarry') || built(facts, 'stone-yard'),
   fishery: (facts) => built(facts, 'fishery'),
   plantation: (facts) => built(facts, 'plantation'),
   warehouse: (facts) => built(facts, 'warehouse'),

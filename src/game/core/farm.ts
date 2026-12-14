@@ -72,6 +72,7 @@ export interface PlantationFarm {
 const CROP_BY_TECH: readonly (readonly [TechId, CropId])[] = [
   ['corn', 'corn'],
   ['cabbage-head', 'cabbage'],
+  ['wheat-ear', 'wheat'],
 ]
 
 /** 这座种植园能选的作物：新作物要买下解锁它的科技卡 */

@@ -9,6 +9,7 @@ import {
   upgradeCamp,
   upgradeGreatCamp,
   upgradeLumberCamp,
+  upgradeQuarry,
 } from '@src/game/world/systems/build'
 import { updateCaravan } from '@src/game/world/systems/caravan'
 import { buyResources, deliverOrder, tradeResources } from '@src/game/world/systems/trade'
@@ -41,6 +42,7 @@ export const gameSchedule = schedule(
   upgradeCamp,
   upgradeGreatCamp,
   upgradeLumberCamp,
+  upgradeQuarry,
   tradeResources,
   buyResources,
   deliverOrder,

@@ -180,17 +180,19 @@ describe('玉米田', () => {
     expect(corn!.yield).toBeLessThanOrEqual(CROP_SPECS.corn.yieldMax)
   })
 
-  it('没买下科技就只给莓果；玉米与包菜各要自己的卡，都买就三种', () => {
+  it('没买下科技就只给莓果；每种新作物各要自己的卡，都买就四种', () => {
     expect({
       plain: cropChoicesOf([]),
       corn: cropChoicesOf(['corn']),
       cabbage: cropChoicesOf(['cabbage-head']),
-      both: cropChoicesOf(['cabbage-head', 'corn']),
+      wheat: cropChoicesOf(['wheat-ear']),
+      all: cropChoicesOf(['wheat-ear', 'cabbage-head', 'corn']),
     }).toEqual({
       plain: ['berry'],
       corn: ['berry', 'corn'],
       cabbage: ['berry', 'cabbage'],
-      both: ['berry', 'corn', 'cabbage'],
+      wheat: ['berry', 'wheat'],
+      all: ['berry', 'corn', 'cabbage', 'wheat'],
     })
   })
 })
@@ -225,6 +227,39 @@ describe('包菜田', () => {
       berryStage: stageOf(berryGrown),
     }).toEqual({ cabbageStage: 'ripe', berryStage: 'growing' })
     expect(farm.stored - before).toBeCloseTo(CROP_SPECS.cabbage.harvestPerHour)
+  })
+})
+
+describe('小麦田', () => {
+  it('小麦是莓果 2 倍产量、1.5 倍采摘，生长 0.8 倍速', () => {
+    const berry = CROP_SPECS.berry
+    const wheat = CROP_SPECS.wheat
+    expect({
+      yieldMin: wheat.yieldMin / berry.yieldMin,
+      yieldMax: wheat.yieldMax / berry.yieldMax,
+      harvestPerHour: wheat.harvestPerHour / berry.harvestPerHour,
+      grow: berry.growGameSeconds / wheat.growGameSeconds,
+    }).toEqual({ yieldMin: 2, yieldMax: 2, harvestPerHour: 1.5, grow: 0.8 })
+  })
+
+  it('小麦比莓果晚熟 4.5 小时；采一小时的量按 1.5 倍速算', () => {
+    const wheatFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'wheat')
+    const at = CROP_SPECS.berry.growGameSeconds
+    const wheatGrown = advanceFarm(wheatFarm, at, SEED, false)
+    const berryGrown = advanceFarm(freshFarm(), at, SEED, false)
+    const stageOf = (state: PlantationFarm) =>
+      fieldStageOf(state.fields.find((field) => field.plantedAt !== null)!)
+
+    // 熟在 22:30，那晚已下班；第二天 08:00 起采，采一小时的量按小麦算
+    let farm = advanceFarm(wheatGrown, 32 * 3600, SEED, false)
+    expect(farm.harvest).not.toBeNull()
+    const before = farm.stored
+    farm = advanceFarm(farm, 33 * 3600, SEED, false)
+    expect({
+      wheatStage: stageOf(wheatGrown),
+      berryStage: stageOf(berryGrown),
+    }).toEqual({ wheatStage: 'growing', berryStage: 'ripe' })
+    expect(farm.stored - before).toBeCloseTo(CROP_SPECS.wheat.harvestPerHour)
   })
 })
 

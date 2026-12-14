@@ -14,6 +14,8 @@ import {
   greatCampUpgradeCost,
   lumberAnnexCandidates,
   lumberUpgradeBlock,
+  quarryAnnexCandidates,
+  quarryUpgradeBlock,
 } from '@src/game/core/construction'
 
 import { withoutRocks, withoutTrees } from '@src/game/core/hex/props'
@@ -43,6 +45,7 @@ import {
 const CAMP_UPGRADE_SEED_SALT = 6199
 const TIMBER_UPGRADE_SEED_SALT = 6263
 const GREAT_CAMP_UPGRADE_SEED_SALT = 6301
+const QUARRY_UPGRADE_SEED_SALT = 6421
 
 /**
  * 营地升级成 grand camp：条件齐了才动 —— 随机挑一个附属格、扣费用、
@@ -269,6 +272,55 @@ export const upgradeLumberCamp = System(
         at === index
           ? { ...entry, building: 'timber-camp', annexes: [pick], startedAt: now }
           : entry,
+      ),
+    )
+  },
+)
+
+/**
+ * 采石场升级成石料场：科技解锁、建成了、边上有一格采完石头的空格才动 ——
+ * 随机挑一格，主格工地换石料场、记下附属格、立即重走两段施工；
+ * 岗位与暂停状态照旧，产出等建完再恢复。附属格是采空的石窝，没有树石要清。
+ */
+export const upgradeQuarry = System(
+  'Game/UpgradeQuarry',
+  {
+    resources: {
+      sites: writeResource(Sites),
+      tech: readResource(Tech),
+      plantations: readResource(Plantations),
+      caravanPost: readResource(CaravanPost),
+      tiles: readResource(Tiles),
+      grid: readResource(Grid),
+      time: readResource(Time),
+    },
+    services: { input: service(HostInput) },
+  },
+  ({ resources, services }) => {
+    const coord = services.input.upgradeQuarry
+    services.input.upgradeQuarry = undefined
+    if (coord === undefined) return
+    const tech = resources.tech.get()
+    if (tech === null || !tech.owned.includes('dig-stone')) return
+    const sites = resources.sites.get()
+    const index = sites.findIndex(
+      (site) => site.building === 'quarry' && sameCoord(site.coord, coord),
+    )
+    if (index < 0) return
+    const site = sites[index]!
+    const tiles = resources.tiles.get()
+    const fields = resources.plantations.get().flatMap((farm) => farm.order)
+    const post = resources.caravanPost.get()?.coord ?? null
+    const now = resources.time.get().seconds
+    if (quarryUpgradeBlock(site, tiles, sites, fields, post, now) !== null) return
+    const candidates = quarryAnnexCandidates(site.coord, tiles, sites, fields, post)
+    const roll = mulberry32(
+      mixSeed(resources.grid.get().seed, Math.floor(now), QUARRY_UPGRADE_SEED_SALT),
+    )()
+    const pick = candidates[Math.floor(roll * candidates.length)]!
+    resources.sites.set(
+      sites.map((entry, at) =>
+        at === index ? { ...entry, building: 'stone-yard', annexes: [pick], startedAt: now } : entry,
       ),
     )
   },

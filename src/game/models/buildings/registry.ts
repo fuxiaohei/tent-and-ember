@@ -30,8 +30,8 @@ import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteMo
 import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPostModel'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
-import { buildStonePitGeometry } from '@src/game/models/buildings/stonePitModel'
-import { buildStonePitSiteGeometry } from '@src/game/models/buildings/stonePitSiteModel'
+import { buildStoneYardGeometry } from '@src/game/models/buildings/stoneYardModel'
+import { buildStoneYardSiteGeometry } from '@src/game/models/buildings/stoneYardSiteModel'
 import { buildClayPitGeometry } from '@src/game/models/buildings/clayPitModel'
 import { buildClayPitSiteGeometry } from '@src/game/models/buildings/clayPitSiteModel'
 import { buildIronMineGeometry } from '@src/game/models/buildings/ironMineModel'
@@ -115,12 +115,12 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
     finished: buildQuarryGeometry,
     construction: buildQuarrySiteGeometry,
   },
-  'stone-pit': {
+  'stone-yard': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
     // 跳过夯土台：升级一动手就是建造中的两格外观
-    foundation: buildStonePitSiteGeometry,
-    finished: buildStonePitGeometry,
-    construction: buildStonePitSiteGeometry,
+    foundation: buildStoneYardSiteGeometry,
+    finished: buildStoneYardGeometry,
+    construction: buildStoneYardSiteGeometry,
   },
   'clay-pit': {
     finished: buildClayPitGeometry,

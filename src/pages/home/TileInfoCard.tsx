@@ -88,27 +88,43 @@ interface TileInfoCardProps extends TileSelection {
   readonly onUpgrade?: () => void
 }
 
-/** 升级的三种：营地升大营 / 大营建镇 / 伐木场升林场 */
-type UpgradeKind = 'camp' | 'great' | 'lumber'
+/** 升级的四种：营地升大营 / 大营建镇 / 伐木场升林场 / 采石场升石料场 */
+type UpgradeKind = 'camp' | 'great' | 'lumber' | 'quarry'
+
+/** 各座自己的两句话：还没建好 / 没有合格的附属格 */
+const NEED_TEXT: Readonly<Record<UpgradeKind, { 'not-finished': string; 'no-annex': string }>> = {
+  camp: {
+    'not-finished': strings.build.upgradeNeed['not-finished'],
+    'no-annex': strings.build.upgradeNeed['no-annex'],
+  },
+  great: {
+    'not-finished': strings.build.upgradeNeed.greatNotFinished,
+    'no-annex': strings.build.upgradeNeed.greatNoAnnex,
+  },
+  lumber: {
+    'not-finished': strings.build.upgradeNeed.lumberNotFinished,
+    'no-annex': strings.build.upgradeNeed.lumberNoAnnex,
+  },
+  quarry: {
+    'not-finished': strings.build.upgradeNeed.quarryNotFinished,
+    'no-annex': strings.build.upgradeNeed.quarryNoAnnex,
+  },
+}
+
+/** 按钮上的名字：各座自己的升级名 */
+const UPGRADE_LABEL: Readonly<Record<UpgradeKind, string>> = {
+  camp: strings.build.upgrade,
+  great: strings.build.upgradeGreat,
+  lumber: strings.build.upgradeLumber,
+  quarry: strings.build.upgradeQuarry,
+}
 
 /** 升级缺项一行：数字从数值表取，不手写第二遍；各座用自己那两句话 */
 function upgradeNeedText(block: UpgradeBlock, kind: UpgradeKind): string {
   if (block === null) return ''
-  if (block === 'not-finished') {
-    return kind === 'lumber'
-      ? strings.build.upgradeNeed.lumberNotFinished
-      : kind === 'great'
-        ? strings.build.upgradeNeed.greatNotFinished
-        : strings.build.upgradeNeed['not-finished']
-  }
+  if (block === 'not-finished') return NEED_TEXT[kind]['not-finished']
   if (block === 'experience') return strings.build.upgradeNeed.experience(EXPERIENCE_MAX)
-  if (block === 'no-annex') {
-    return kind === 'lumber'
-      ? strings.build.upgradeNeed.lumberNoAnnex
-      : kind === 'great'
-        ? strings.build.upgradeNeed.greatNoAnnex
-        : strings.build.upgradeNeed['no-annex']
-  }
+  if (block === 'no-annex') return NEED_TEXT[kind]['no-annex']
   const cost = kind === 'great' ? GREAT_CAMP_UPGRADE_COST : CAMP_UPGRADE_COST
   return strings.build.upgradeNeed.resource(cost[block] ?? 0, strings.resources.name[block])
 }
@@ -116,22 +132,19 @@ function upgradeNeedText(block: UpgradeBlock, kind: UpgradeKind): string {
 export function TileInfoCard(props: TileInfoCardProps) {
   /** 田里还剩多少能采：熟了之后随采摘往下走 */
   const fieldRemaining = (): number => props.field?.remaining ?? 0
-  /** 伐木场升林场、营地升大营、大营建镇，三套文案与费用 */
+  /** 伐木场升林场、采石场升石料场、营地升大营、大营建镇，四套文案与费用 */
   const upgradeKind = (): UpgradeKind =>
     props.building === 'lumber-camp'
       ? 'lumber'
-      : props.building === 'grand-camp'
-        ? 'great'
-        : 'camp'
+      : props.building === 'quarry'
+        ? 'quarry'
+        : props.building === 'grand-camp'
+          ? 'great'
+          : 'camp'
   const upgradeCost = (): typeof CAMP_UPGRADE_COST =>
     upgradeKind() === 'great' ? GREAT_CAMP_UPGRADE_COST : CAMP_UPGRADE_COST
-  const upgradeLabel = (): string =>
-    upgradeKind() === 'lumber'
-      ? strings.build.upgradeLumber
-      : upgradeKind() === 'great'
-        ? strings.build.upgradeGreat
-        : strings.build.upgrade
-  /** 升级的条件一行：数字从数值表取，不手写第二遍；建镇多一项木板；伐木场升级免费，不摆这一行 */
+  const upgradeLabel = (): string => UPGRADE_LABEL[upgradeKind()]
+  /** 升级的条件一行：数字从数值表取，不手写第二遍；建镇多一项木板；伐木场 / 采石场升级免费，不摆这一行 */
   const upgradeHint = (): string =>
     upgradeKind() === 'great'
       ? strings.build.upgradeGreatHint(
@@ -147,10 +160,11 @@ export function TileInfoCard(props: TileInfoCardProps) {
           upgradeCost().stone ?? 0,
           upgradeCost().food ?? 0,
         )
-  const upgradeTitle = (): string | undefined =>
-    upgradeKind() === 'lumber' ? undefined : upgradeHint()
+  /** 伐木场 / 采石场升级免费：没有条件一行，按钮就叫升级名 */
+  const upgradeFree = (): boolean => upgradeKind() === 'lumber' || upgradeKind() === 'quarry'
+  const upgradeTitle = (): string | undefined => (upgradeFree() ? undefined : upgradeHint())
   const upgradeAria = (): string =>
-    upgradeKind() === 'lumber' ? upgradeLabel() : `${upgradeLabel()} — ${upgradeHint()}`
+    upgradeFree() ? upgradeLabel() : `${upgradeLabel()} — ${upgradeHint()}`
   /** 这一格田正在被采：Status 行亮 Gathering，资源项带下降符号 */
   const fieldHarvesting = (): boolean => props.field?.harvesting === true
   /** 建成的生产建筑被暂停 */

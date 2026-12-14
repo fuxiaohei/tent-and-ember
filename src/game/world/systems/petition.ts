@@ -147,7 +147,11 @@ export const settlePetitions = System(
     const pool = petitionPoolOf({
       age,
       present: sites.map((site) =>
-        site.building === 'timber-camp' ? 'lumber-camp' : site.building,
+        site.building === 'timber-camp'
+          ? 'lumber-camp'
+          : site.building === 'stone-yard'
+            ? 'quarry'
+            : site.building,
       ),
       mealChoices: resources.mealPlan.get().choices,
       smokedFish,

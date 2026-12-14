@@ -163,7 +163,7 @@ export type CropStage = (typeof CROP_STAGES)[number]
 export const DEFAULT_CROP_STAGE: CropStage = 'ripe'
 
 /** 田里种的是什么：莓果与玉米 */
-export type CropId = 'berry' | 'corn' | 'cabbage'
+export type CropId = 'berry' | 'corn' | 'cabbage' | 'wheat'
 
 /** 田地：每加一种作物就往这个联合类型里加 */
 export type FieldId = 'berry-field' | 'corn-field' | 'wheat-field' | 'cabbage-field'
@@ -172,8 +172,8 @@ export type FieldId = 'berry-field' | 'corn-field' | 'wheat-field' | 'cabbage-fi
 export interface FieldSpecimen {
   readonly kind: 'field'
   readonly id: FieldId
-  /** 种的是什么：小麦还在素材阶段，没进玩法的 `CropId` */
-  readonly crop: CropId | 'wheat'
+  /** 种的是什么 */
+  readonly crop: CropId
   readonly terrain: Terrain
 }
 

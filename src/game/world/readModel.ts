@@ -8,6 +8,7 @@ import {
   isCampBuilding,
   jobSlotsOf,
   lumberUpgradeBlock,
+  quarryUpgradeBlock,
   progressAt,
   stageAt,
   storageCapacityOf,
@@ -231,6 +232,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const arrivalsState = required(Arrivals)
       const tech = required(Tech)
       const treeOwned = tech?.owned.includes('tree-planting') ?? false
+    const digOwned = tech?.owned.includes('dig-stone') ?? false
       const plantingState = required(Plantings)
       const carts = required(Carts)
       const post = required(CaravanPost)
@@ -462,6 +464,18 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
             ...(site.building === 'lumber-camp' && treeOwned
               ? {
                   lumberUpgrade: lumberUpgradeBlock(
+                    site,
+                    tiles,
+                    sites,
+                    cachedFieldSlots,
+                    post?.coord ?? null,
+                    time.seconds,
+                  ),
+                }
+              : {}),
+            ...(site.building === 'quarry' && digOwned
+              ? {
+                  quarryUpgrade: quarryUpgradeBlock(
                     site,
                     tiles,
                     sites,

@@ -182,7 +182,10 @@ export const en = {
         'iron-mine': 'Metal and ore',
         'migrant-camp': "Travelers' rest stop",
       } satisfies Record<
-        | Exclude<PlaceableBuilding, 'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp'>,
+        | Exclude<
+            PlaceableBuilding,
+            'base-camp' | 'grand-camp' | 'great-camp' | 'timber-camp' | 'stone-yard'
+          >,
         string
       >,
     },
@@ -197,6 +200,7 @@ export const en = {
       `EXP ${exp} · Wood ${wood} · Stone ${stone} · Food ${food} · Plank ${plank}`,
     /** 伐木场升级成 timber camp 的按钮 */
     upgradeLumber: 'Upgrade to Timber camp',
+    upgradeQuarry: 'Upgrade to Stone yard',
     /** 大营建镇的按钮 */
     upgradeGreat: 'Found the town',
     /** 升级按钮下方的缺项提示（橙色）：经验 / 费用的数字从数值表传进来 */
@@ -204,10 +208,12 @@ export const en = {
       'not-finished': 'Camp still under construction',
       lumberNotFinished: 'Lumber camp still under construction',
       greatNotFinished: 'Grand camp still under construction',
+      quarryNotFinished: 'Quarry still under construction',
       experience: (exp: number) => `Requires ${exp} EXP`,
       'no-annex': 'Needs a free hex beside the camp',
       lumberNoAnnex: 'Needs a free hex beside the lumber camp',
       greatNoAnnex: 'Needs a free hex beside the grand camp',
+      quarryNoAnnex: 'Wait until the stones are mined out',
       resource: (amount: number, name: string) => `Requires ${amount} ${name}`,
     },
     /** 不能落地的原因：键要覆盖所有 PlaceBlock，漏一个类型检查就报错 */
@@ -684,6 +690,7 @@ export const en = {
       berry: 'Berry',
       corn: 'Corn',
       cabbage: 'Cabbage',
+      wheat: 'Wheat',
     } satisfies Record<CropId, string>,
     /** 田的作物与茬口，如 "Berry · Sown" */
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,

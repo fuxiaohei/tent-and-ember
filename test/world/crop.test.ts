@@ -67,6 +67,20 @@ describe('种植园的作物（世界）', () => {
     expect(farmOf(world)).toEqual({ crop: 'cabbage', choices: ['berry', 'cabbage'] })
   })
 
+  it('没买小麦科技换不成小麦；买下就能改种', () => {
+    const { world, plantation } = town()
+    world.input.plantationCrop = { coord: plantation, crop: 'wheat' }
+    world.tick()
+    expect(farmOf(world).crop).toBe('berry')
+
+    world.input.buyTech = 'wheat-ear'
+    world.tick()
+    expect(world.view().trade.tech.owned).toContain('wheat-ear')
+    world.input.plantationCrop = { coord: plantation, crop: 'wheat' }
+    world.tick()
+    expect(farmOf(world)).toEqual({ crop: 'wheat', choices: ['berry', 'wheat'] })
+  })
+
   it('改作物只管以后新种的田：已种下的莓果田还是莓果，存档读回来也不变', () => {
     const { world, plantation } = town()
     const first = world.view().fields[0]!

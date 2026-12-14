@@ -1,5 +1,5 @@
 /**
- * 采石坑（采石场升级）的附属格布局：一面挖下去的石坑占住东半格 —— 坑沿一圈半埋的
+ * 石料场（采石场升级）的附属格布局：一面挖下去的石坑占住东半格 —— 坑沿一圈半埋的
  * 围石，坑里两圈切面台阶越挖越深；一块跳板从坑里搭到坑沿；劈石台在北，锤与楔还搁在
  * 石案上；凿好的方石码在西边院门旁等着运走；石渣撒了一路。木栏贴附属格的
  * 西北 → 东北 → 东沿 → 东南，围成朝主格敞口的院子（与植树的院子同一道栏）。
@@ -8,7 +8,7 @@
  * 尺寸按一格地（`HEX_SIZE = 1`）量：坑外沿半径 0.4，最高的劈石案 0.26，
  * 不到主帐（0.9）的三分之一。
  *
- * 数值只写一份；构件画法在 `stonePitModel.ts`，共用图元在 `kit/`。
+ * 数值只写一份；构件画法在 `stoneYardModel.ts`，共用图元在 `kit/`。
  */
 import { Color } from 'three/webgpu'
 import { PALETTE } from '@src/game/models/kit/palette'
@@ -24,7 +24,7 @@ export const ANNEX_X = TILE_STEP_X
  * 主格那顶帐篷的配色：跟采石场同一个做法（奶白帆布 + 石头灰裙边腰带），
  * 但灰压得更深一档 —— 两座挨着摆也认得出这一格是「已经开坑」的那座。
  */
-export const STONE_PIT_TENT: TentFabric = tentFabricOf({
+export const STONE_YARD_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
   canvasShade: new Color('#948c7c'),
   canvasDeep: PALETTE.canvasDeep,

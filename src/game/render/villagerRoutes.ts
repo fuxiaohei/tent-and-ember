@@ -10,7 +10,7 @@ import { isWalkable } from '@src/game/core/hex/reach'
 import { routeBetween, type RoadLink } from '@src/game/core/hex/roads'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import type { MapProps } from '@src/game/core/hex/props'
-import type { PlaceableBuilding } from '@src/game/core/construction'
+import { isQuarryBuilding, type PlaceableBuilding } from '@src/game/core/construction'
 import { homeRingWalk } from '@src/game/core/villagers'
 import { centerOf } from '@src/game/render/villagerMotion'
 
@@ -120,12 +120,14 @@ export function targetsOf(
 ): readonly { readonly x: number; readonly z: number }[] {
   return building === 'plantation'
     ? []
-    : (building === 'quarry' ? props.rocks : props.trees).filter((item) => sameCoord(item, coord))
+    : (isQuarryBuilding(building) ? props.rocks : props.trees).filter((item) =>
+        sameCoord(item, coord),
+      )
 }
 
 /** 采集动作与手里的家伙：伐木场是斧子、采石场是镐、种植园是莓篓 */
 export function gatherPoseOf(building: PlaceableBuilding): 'chop' | 'quarry' | 'harvest' {
-  return building === 'plantation' ? 'harvest' : building === 'quarry' ? 'quarry' : 'chop'
+  return building === 'plantation' ? 'harvest' : isQuarryBuilding(building) ? 'quarry' : 'chop'
 }
 
 /**

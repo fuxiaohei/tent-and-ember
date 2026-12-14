@@ -58,6 +58,11 @@
             "wood": 40
           }
         },
+        "stone-yard": {
+          "stageGameSeconds": 1800,
+          "coverage": 4,
+          "jobs": 2
+        },
         "iron-mine": {
           "stageGameSeconds": 1800,
           "coverage": 4,
@@ -291,7 +296,9 @@
       "TECH_CARD_SLOTS": 3,
       "BUYABLE_AGE3_TECHS": [
         "land1",
-        "cabbage-head"
+        "cabbage-head",
+        "dig-stone",
+        "wheat-ear"
       ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
@@ -444,7 +451,8 @@
         {
           "id": "mason",
           "buildings": [
-            "quarry"
+            "quarry",
+            "stone-yard"
           ],
           "moodBase": 60
         },
@@ -754,6 +762,16 @@
         "growGameSeconds": 54000,
         "sproutGameSeconds": 18000
       },
+      "WHEAT_YIELD_MULTIPLIER": 2,
+      "WHEAT_HARVEST_MULTIPLIER": 1.5,
+      "WHEAT_GROW_MULTIPLIER": 0.8,
+      "WHEAT_SPEC": {
+        "yieldMin": 60,
+        "yieldMax": 120,
+        "harvestPerHour": 6,
+        "growGameSeconds": 81000,
+        "sproutGameSeconds": 27000
+      },
       "CROP_SPECS": {
         "berry": {
           "yieldMin": 30,
@@ -775,6 +793,13 @@
           "harvestPerHour": 4.8,
           "growGameSeconds": 54000,
           "sproutGameSeconds": 18000
+        },
+        "wheat": {
+          "yieldMin": 60,
+          "yieldMax": 120,
+          "harvestPerHour": 6,
+          "growGameSeconds": 81000,
+          "sproutGameSeconds": 27000
         }
       },
       "DEFAULT_PLANTATION_CROP": "berry",
@@ -1143,6 +1168,7 @@
         "timber-camp",
         "sawmill",
         "quarry",
+        "stone-yard",
         "iron-mine",
         "clay-pit",
         "fishery",
@@ -1157,6 +1183,7 @@
         "lumber-camp",
         "timber-camp",
         "quarry",
+        "stone-yard",
         "fishery",
         "plantation",
         "sawmill",
@@ -1520,6 +1547,17 @@
         "order": "nearest",
         "exhaustible": true
       },
+      "QUARRY_GATHER": {
+        "resource": "stone",
+        "workHours": {
+          "start": 8,
+          "end": 18
+        },
+        "workSeconds": 7200,
+        "idleSeconds": 14400,
+        "order": "nearest",
+        "exhaustible": true
+      },
       "GATHER_SPECS": {
         "lumber-camp": {
           "resource": "wood",
@@ -1544,6 +1582,17 @@
           "exhaustible": true
         },
         "quarry": {
+          "resource": "stone",
+          "workHours": {
+            "start": 8,
+            "end": 18
+          },
+          "workSeconds": 7200,
+          "idleSeconds": 14400,
+          "order": "nearest",
+          "exhaustible": true
+        },
+        "stone-yard": {
           "resource": "stone",
           "workHours": {
             "start": 8,

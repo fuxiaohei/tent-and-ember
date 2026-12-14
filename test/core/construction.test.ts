@@ -11,6 +11,8 @@ import {
   greatCampAnnexCandidates,
   greatCampUpgradeBlock,
   lumberUpgradeBlock,
+  quarryAnnexCandidates,
+  quarryUpgradeBlock,
   placeBlock,
   progressAt,
   stageAt,
@@ -670,6 +672,61 @@ describe('伐木场升级条件', () => {
     expect(placeBlock('timber-camp', { col: 1, row: 1 }, tiles, [], EMPTY_RESOURCES)).toBe(
       'upgrade-only',
     )
+  })
+})
+
+describe('采石场升级条件', () => {
+  const home = { col: 2, row: 2 }
+  const built = 60 * 60
+  const quarry = site('quarry', 0, home)
+  const STONE: TileInfo = { inside: true, terrain: 'rocky', element: 'many-stones' }
+  const DUG: TileInfo = { inside: true, terrain: 'rocky' }
+  const GRAVEL_DUG: TileInfo = { inside: true, terrain: 'gravel' }
+
+  it('附属格只认石头地形上采完的空格：采到一半、非石头地形、被占的都不算', () => {
+    const [half, dug, gravel, , forest] = neighbors(home.col, home.row)
+    const tiles = tilesOf({
+      [tileKey(half!)]: STONE,
+      [tileKey(dug!)]: DUG,
+      [tileKey(gravel!)]: GRAVEL_DUG,
+      [tileKey(forest!)]: FOREST,
+    })
+    expect(quarryAnnexCandidates(home, tiles, [quarry], [])).toEqual([dug, gravel])
+    // 被建筑 / 田 / 旗标占掉的格子同样不算：占满就没有候选
+    expect(
+      quarryAnnexCandidates(home, tiles, [quarry, site('warehouse', 0, dug!)], [gravel!], forest!),
+    ).toEqual([])
+  })
+
+  it('采到一半就挡 no-annex，建完前挡 not-finished；有一格采完的就放行', () => {
+    const [half, dug] = neighbors(home.col, home.row)
+    const tiles = tilesOf({ [tileKey(half!)]: STONE, [tileKey(dug!)]: DUG })
+    expect(quarryUpgradeBlock(quarry, tiles, [quarry], [], null, 0)).toBe('not-finished')
+    expect(quarryUpgradeBlock(quarry, tiles, [quarry], [], null, built)).toBeNull()
+    expect(
+      quarryUpgradeBlock(quarry, tiles, [quarry, site('warehouse', 0, dug!)], [], null, built),
+    ).toBe('no-annex')
+  })
+
+  it('石料场只能从升级来，不走落位入口', () => {
+    expect(placeBlock('stone-yard', { col: 1, row: 1 }, tilesOf({}), [], EMPTY_RESOURCES)).toBe(
+      'upgrade-only',
+    )
+  })
+
+  it('采石场 #2 升石料场仍是 #2：号跟着建筑走，新落的接在后面', () => {
+    const sites = [
+      { building: 'quarry' as const, coord: { col: 1, row: 1 } },
+      { building: 'quarry' as const, coord: { col: 3, row: 3 } },
+    ]
+    const upgraded = sites.map((entry) =>
+      sameCoord(entry.coord, { col: 3, row: 3 }) ? { ...entry, building: 'stone-yard' as const } : entry,
+    )
+    const fresh = { col: 7, row: 7 }
+    expect({
+      upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
+      appended: buildingSerialOf([...upgraded, { building: 'quarry', coord: fresh }], fresh),
+    }).toEqual({ upgraded: 2, appended: 3 })
   })
 })
 

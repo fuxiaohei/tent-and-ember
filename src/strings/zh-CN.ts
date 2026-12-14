@@ -117,6 +117,7 @@ export const zhCN = {
     upgradeGreatHint: (exp: number, wood: number, stone: number, food: number, plank: number) =>
       `EXP ${exp} · 木头 ${wood} · 石头 ${stone} · 食物 ${food} · 木板 ${plank}`,
     upgradeLumber: '升级为林场',
+    upgradeQuarry: '升级为石料场',
     /** 大营建镇的按钮 */
     upgradeGreat: '建镇',
     /** 升级按钮下方的缺项提示 */
@@ -124,10 +125,12 @@ export const zhCN = {
       'not-finished': '营地还没建好',
       lumberNotFinished: '伐木场还没建好',
       greatNotFinished: '大营还没建好',
+      quarryNotFinished: '采石场还没建好',
       experience: (exp: number) => `需要 ${exp} EXP`,
       'no-annex': '营地旁边要有一个空格',
       lumberNoAnnex: '伐木场旁边要有一个空格',
       greatNoAnnex: '大营旁边要有一个空格',
+      quarryNoAnnex: '等采集完再升级',
       resource: (amount: number, name: string) => `需要 ${amount} ${name}`,
     },
     /** 不能落地的原因 */
@@ -530,7 +533,7 @@ export const zhCN = {
     /** 商队在这一格的状态：白天来访 / 过夜 */
     caravanValue: { resting: '来访', camped: '扎营' },
     crop: '作物',
-    cropType: { berry: '浆果', corn: '玉米', cabbage: '包菜' },
+    cropType: { berry: '浆果', corn: '玉米', cabbage: '包菜', wheat: '小麦' },
     cropValue: (crop: string, stage: string) => `${crop} · ${stage}`,
     /** 这一格是补种的幼林：写明是年轻的树，右边给长到几成 */
     youngTrees: '幼林',

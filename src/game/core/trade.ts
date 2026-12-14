@@ -116,7 +116,7 @@ export interface TradeOrder {
 /** 产得出这种货的建筑：订单进池判定用 */
 const ORDER_PRODUCERS: Readonly<Partial<Record<ResourceKind, readonly PlaceableBuilding[]>>> = {
   wood: ['lumber-camp', 'timber-camp'],
-  stone: ['quarry'],
+  stone: ['quarry', 'stone-yard'],
   food: ['plantation'],
   fish: ['fishery'],
   plank: ['sawmill'],

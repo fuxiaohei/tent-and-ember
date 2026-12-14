@@ -121,25 +121,29 @@ export const LUMBER_GATHER: GatherSpec = {
   }),
 }
 
+/** 采石场与它升级后的石料场共用一份采集规格 */
+export const QUARRY_GATHER: GatherSpec = {
+  resource: 'stone',
+  workHours: workHoursOf('quarry'),
+  workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK,
+  idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE,
+  order: 'nearest',
+  exhaustible: true,
+  isTarget: (world, coord) => isStoneElement(world.tiles.get(coord)?.element),
+  amountOf: (world, coord) => tileStoneOf(world.props, coord),
+  withoutTarget: (world, coord) => ({
+    ...world,
+    tiles: world.tiles.withoutElement(coord),
+    props: withoutRocks(world.props, coord),
+  }),
+}
+
 /** 按建筑查规格：营地、仓库、居住营地不采集 */
 export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec>>> = {
   'lumber-camp': LUMBER_GATHER,
   'timber-camp': LUMBER_GATHER,
-  quarry: {
-    resource: 'stone',
-    workHours: workHoursOf('quarry'),
-    workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK,
-    idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE,
-    order: 'nearest',
-    exhaustible: true,
-    isTarget: (world, coord) => isStoneElement(world.tiles.get(coord)?.element),
-    amountOf: (world, coord) => tileStoneOf(world.props, coord),
-    withoutTarget: (world, coord) => ({
-      ...world,
-      tiles: world.tiles.withoutElement(coord),
-      props: withoutRocks(world.props, coord),
-    }),
-  },
+  quarry: QUARRY_GATHER,
+  'stone-yard': QUARRY_GATHER,
   /** 采矿场：和采石场同速同规矩，只是采铁矿石、矿量记在矿点上 */
   'iron-mine': {
     resource: 'metal',
