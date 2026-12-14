@@ -146,6 +146,7 @@ export const settlePetitions = System(
     const age = resources.experience.get().state.age
     const pool = petitionPoolOf({
       age,
+      techs: resources.tech.get()?.owned ?? [],
       present: sites.map((site) =>
         site.building === 'timber-camp'
           ? 'lumber-camp'

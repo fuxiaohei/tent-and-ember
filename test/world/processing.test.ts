@@ -19,7 +19,7 @@ import { EMPTY_RESOURCES, storageTotal } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'
 
 import { createGameWorld } from '@src/game/world/gameWorld'
-import type { SmokehouseWork } from '@src/game/world/schema'
+import type { BrickKilnWork, SmokehouseWork } from '@src/game/world/schema'
 import { advanceTo } from './harness'
 import { campSave } from './fixtures'
 
@@ -418,5 +418,150 @@ describe('熏鱼坊', () => {
       },
     })
     expect(partial.save().smokehouses![0]).toMatchObject({ rawWood: 0, rawFish: 0, stored: 4 })
+  })
+})
+
+describe('砖窑', () => {
+  /** 营地存档上叠一座建成的砖窑：位置挑离营地最近的普通空地 */
+  function kilnSave(
+    rawWood: number,
+    rawClay: number,
+    campStock: { wood: number; clay: number } = { wood: 50, clay: 50 },
+    startSeconds = 3000,
+  ): { save: GameSave; coord: TileCoord } {
+    const { save } = campSave(startSeconds)
+    const probe = createGameWorld({ save })
+    const view = probe.view()
+    const camp = view.sites.find((site) => isCampBuilding(site.building))!
+    const coord = view.grid.cells
+      .filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
+      .sort((a, b) => hexDistance(a, camp.coord) - hexDistance(b, camp.coord))[0]!
+    return {
+      coord,
+      save: {
+        ...save,
+        sites: [
+          ...save.sites,
+          {
+            building: 'brick-kiln',
+            coord,
+            startedAt: 0,
+            // 满编 3 人：缺员减产之后时间断言只在满编时成立
+            workers: [
+              { id: 1, arriveAt: 0 },
+              { id: 2, arriveAt: 0 },
+              { id: 3, arriveAt: 0 },
+            ],
+            paused: false,
+          },
+        ],
+        brickKilns: [{ coord, rawWood, rawClay, stored: 0, progress: 0, lastAt: save.seconds }],
+        storage: {
+          ...save.storage,
+          camp: { ...save.storage.camp, wood: campStock.wood, clay: campStock.clay },
+        },
+      },
+    }
+  }
+
+  const kilnOf = (world: ReturnType<typeof createGameWorld>) =>
+    world.view().sites.find((site) => site.building === 'brick-kiln')!.process!
+
+  /** 场内原料两栏按木头 / 黏土读 */
+  const rawsOf = (world: ReturnType<typeof createGameWorld>): { wood: number; clay: number } => {
+    const process = kilnOf(world)
+    return { wood: process.raws[0]!.stored, clay: process.raws[1]!.stored }
+  }
+
+  it('砖窑一趟只补一种、先补存量低的；来源拿不出一车就跳过', () => {
+    const { save } = kilnSave(5, 5)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 1
+    world.tick()
+    // 平手先木：这一拍只到账木头，黏土与营地黏土都没动
+    expect({
+      raws: rawsOf(world),
+      wood: world.view().storage.wood,
+      clay: world.view().storage.clay,
+    }).toEqual({
+      raws: { wood: 15, clay: 5 },
+      wood: 40,
+      clay: 50,
+    })
+    world.input.realSeconds = 1
+    world.tick()
+    expect({ raws: rawsOf(world), clay: world.view().storage.clay }).toEqual({
+      raws: { wood: 15, clay: 15 },
+      clay: 40,
+    })
+
+    // 黏土更低，但营地只剩一车（10）不够搬：改补木，营地黏土不动
+    const { save: poor } = kilnSave(8, 3, { wood: 50, clay: SMOKEHOUSE_FETCH_AMOUNT })
+    const pick = createGameWorld({ save: poor })
+    pick.input.realSeconds = 1
+    pick.tick()
+    expect({ raws: rawsOf(pick), wood: pick.view().storage.wood, clay: pick.view().storage.clay })
+      .toEqual({
+        raws: { wood: 18, clay: 3 },
+        wood: 40,
+        clay: SMOKEHOUSE_FETCH_AMOUNT,
+      })
+  })
+
+  it('砖窑 4.5 小时一块、每块吃 2 木 + 2 黏土；产品攒够一车送进资源栏', () => {
+    const { save } = kilnSave(10, 10, { wood: 50, clay: 50 }, START_GAME_SECONDS)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 27 // 4.5 游戏小时，全在白天（工作时段 8~18）
+    world.tick()
+    expect({ raws: rawsOf(world), stored: kilnOf(world).stored }).toEqual({
+      raws: { wood: 8, clay: 8 },
+      stored: 1,
+    })
+
+    {
+      // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
+      const { save, coord } = kilnSave(0, 0, { wood: 0, clay: 0 }, START_GAME_SECONDS)
+      const world = createGameWorld({
+        save: {
+          ...save,
+          brickKilns: [
+            { coord, rawWood: 0, rawClay: 0, stored: 15, progress: 0, lastAt: save.seconds },
+          ],
+        },
+      })
+      const siteOf = () => world.view().sites.find((site) => site.building === 'brick-kiln')!
+      let dispatched = false
+      for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+        advanceTo(world, world.view().seconds + 600)
+        dispatched = siteOf().cart !== undefined && !siteOf().cart!.returning
+      }
+      expect(dispatched).toBe(true)
+      expect(kilnOf(world).stored).toBe(5)
+      let arrived = false
+      for (let step = 0; step < 120 && !arrived; step++) {
+        advanceTo(world, world.view().seconds + 60)
+        arrived = world.view().storage['brick'] > 0
+      }
+      expect(arrived).toBe(true)
+      expect(world.view().storage['brick']).toBe(CART_LOAD)
+    }
+  })
+
+  it('砖窑状态入档、旧档兼容：字段没了按空表读，条目缺原料字段按 0 补', () => {
+    const { save, coord } = kilnSave(5, 5)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.save().brickKilns![0]).toMatchObject({ coord, rawWood: 15, rawClay: 5 })
+
+    const partial = createGameWorld({
+      save: {
+        ...save,
+        brickKilns: [
+          { coord, stored: 4, progress: 0, lastAt: save.seconds } as unknown as BrickKilnWork,
+        ],
+      },
+    })
+    expect(partial.save().brickKilns![0]).toMatchObject({ rawWood: 0, rawClay: 0, stored: 4 })
   })
 })

@@ -4,6 +4,8 @@ import {
   SITE_STAGES,
   annexCandidates,
   buildBlock,
+  buildMenuOf,
+  isBuildingLocked,
   buildingSerialOf,
   lumberAnnexCandidates,
   campUpgradeBlock,
@@ -785,6 +787,18 @@ describe('住宅升级条件', () => {
       upgraded: buildingSerialOf(upgraded, { col: 3, row: 3 }),
       appended: buildingSerialOf([...upgraded, { building: 'residence', coord: fresh }], fresh),
     }).toEqual({ upgraded: 2, appended: 3 })
+  })
+})
+
+describe('砖窑解锁', () => {
+  it('砖窑要先买下 Bricks 科技才进菜单；没买的默认开放照旧', () => {
+    expect({
+      hidden: buildMenuOf(3).includes('brick-kiln'),
+      shown: buildMenuOf(3, ['bricks']).includes('brick-kiln'),
+      locked: isBuildingLocked('brick-kiln', []),
+      open: isBuildingLocked('brick-kiln', ['bricks']),
+      sawmill: isBuildingLocked('sawmill', []),
+    }).toEqual({ hidden: false, shown: true, locked: true, open: false, sawmill: false })
   })
 })
 

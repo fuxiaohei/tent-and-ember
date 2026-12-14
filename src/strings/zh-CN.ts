@@ -102,6 +102,7 @@ export const zhCN = {
         warehouse: '木箱与木桶',
         market: '买卖与金币',
         smokehouse: '柴火与熏鱼',
+        'brick-kiln': '窑火与砖坯',
         plantation: '莓果与幼苗',
         residence: '多几顶帐篷住人',
         'clay-pit': '黏土与砖坯',

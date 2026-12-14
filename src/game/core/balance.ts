@@ -105,6 +105,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   },
   market: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 80, stone: 20 } },
   smokehouse: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 60, stone: 10 } },
+  // 砖窑：Bricks 科技解锁才进菜单；2 木 + 2 黏土烧 1 砖
+  'brick-kiln': { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 100, clay: 50, stone: 50 } },
   plantation: {
     stageGameSeconds: 30 * 60,
     jobs: 2,
@@ -261,6 +263,7 @@ export const BUYABLE_AGE3_TECHS = [
   'dig-stone',
   'wheat-ear',
   'stone-residence',
+  'bricks',
 ] as const
 
 /** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
@@ -850,6 +853,14 @@ export const SMOKEHOUSE_FETCH_AT = 10
 
 /** 一次搬多少该原料；来源仓储的余额必须超过它才搬 */
 export const SMOKEHOUSE_FETCH_AMOUNT = 10
+
+// —— 砖窑加工 ——
+
+/** 工作时段里烧 1 块砖要多少游戏秒：熏鱼的 1.5 倍（4.5 游戏小时），每块吃 2 木头 + 2 黏土 */
+export const BRICK_KILN_PROCESS_GAME_SECONDS_WORK = SMOKEHOUSE_PROCESS_GAME_SECONDS_WORK * 1.5
+
+/** 非工作时段里烧 1 块砖要多少游戏秒：熏鱼的 1.5 倍（9 游戏小时） */
+export const BRICK_KILN_PROCESS_GAME_SECONDS_IDLE = SMOKEHOUSE_PROCESS_GAME_SECONDS_IDLE * 1.5
 
 // —— 上交 ——
 

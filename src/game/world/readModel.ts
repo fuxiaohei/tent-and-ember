@@ -96,6 +96,7 @@ import {
   Roads,
   Sawmills,
   Sites,
+  BrickKilns,
   Smokehouses,
   Storage,
   Tech,
@@ -222,6 +223,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const plantations = required(Plantations)
       const sawmills = required(Sawmills)
       const smokehouses = required(Smokehouses)
+      const brickKilns = required(BrickKilns)
       const store = required(Storage)
       const consumption = required(Consumption)
       const mealPlan = required(MealPlan)
@@ -254,6 +256,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         plantations,
         sawmills,
         smokehouses,
+        brickKilns,
         store,
         consumption,
         mealPlan,
@@ -450,6 +453,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           const farm = plantations.find((state) => sameCoord(state.coord, site.coord))
           const mill = sawmills.find((state) => sameCoord(state.coord, site.coord))
           const shop = smokehouses.find((state) => sameCoord(state.coord, site.coord))
+          const kiln = brickKilns.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
           const field = farm?.harvest === null || farm?.harvest === undefined
@@ -537,6 +541,28 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
                     stored: Math.floor(shop.stored),
                     capacity: GATHER_CAPACITY,
                     full: shop.stored >= GATHER_CAPACITY,
+                  },
+                }),
+            ...(kiln === undefined
+              ? {}
+              : {
+                  process: {
+                    product: 'brick' as const,
+                    raws: [
+                      {
+                        kind: 'wood' as const,
+                        stored: kiln.rawWood,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                      {
+                        kind: 'clay' as const,
+                        stored: kiln.rawClay,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                    ],
+                    stored: Math.floor(kiln.stored),
+                    capacity: GATHER_CAPACITY,
+                    full: kiln.stored >= GATHER_CAPACITY,
                   },
                 }),
             ...(farm === undefined

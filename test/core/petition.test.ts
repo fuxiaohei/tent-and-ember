@@ -28,6 +28,7 @@ import {
 
 const basePool: PetitionPoolState = {
   age: 2,
+  techs: [],
   present: [],
   mealChoices: ['food', 'fish'],
   smokedFish: 0,
@@ -44,6 +45,13 @@ const has = (pool: readonly PetitionWish[], kind: string): boolean =>
   kinds(pool).includes(kind)
 
 describe('请愿的池子', () => {
+  it('砖窑愿望看科技：没买 Bricks 不进池，买了进', () => {
+    expect({
+      locked: has(petitionPoolOf(basePool), 'building:brick-kiln'),
+      unlocked: has(petitionPoolOf({ ...basePool, techs: ['bricks'] }), 'building:brick-kiln'),
+    }).toEqual({ locked: false, unlocked: true })
+  })
+
   it('四类愿望的进池条件各一对：够格进、不够格不进', () => {
     return expect({
       // building：当前纪元可建、镇上还没有（含在建）的各一条

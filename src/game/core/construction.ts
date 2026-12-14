@@ -13,6 +13,7 @@ import {
   EXPERIENCE_MAX,
   GREAT_CAMP_UPGRADE_COST,
   RESIDENCE_UPGRADE_COST,
+  type TechId,
   isStoneTerrain,
 } from '@src/game/core/balance'
 import { experienceCapOf } from '@src/game/core/experience'
@@ -61,6 +62,7 @@ export const PLACEABLE_BUILDINGS = [
   'warehouse',
   'market',
   'smokehouse',
+  'brick-kiln',
   'plantation',
   'residence',
   'stone-residence',
@@ -69,7 +71,7 @@ export const PLACEABLE_BUILDINGS = [
 
 export type PlaceableBuilding = (typeof PLACEABLE_BUILDINGS)[number]
 
-/** 能暂停的生产建筑：伐木场 / timber camp / 采石场 / 石料场 / 渔场 / 种植园 / 锯木厂 / 熏鱼坊 */
+/** 能暂停的生产建筑：伐木场 / timber camp / 采石场 / 石料场 / 渔场 / 种植园 / 锯木厂 / 熏鱼坊 / 砖窑 */
 export const PAUSABLE_BUILDINGS = [
   'lumber-camp',
   'timber-camp',
@@ -79,6 +81,7 @@ export const PAUSABLE_BUILDINGS = [
   'plantation',
   'sawmill',
   'smokehouse',
+  'brick-kiln',
 ] as const
 
 /** 这类生产建筑有没有暂停开关（阶段由调用方判） */
@@ -120,7 +123,7 @@ export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
   gathering: ['lumber-camp', 'quarry', 'iron-mine', 'clay-pit'],
   food: ['fishery', 'plantation'],
-  production: ['sawmill', 'smokehouse'],
+  production: ['sawmill', 'smokehouse', 'brick-kiln'],
   home: ['warehouse', 'residence', 'market', 'migrant-camp'],
 }
 
@@ -140,14 +143,27 @@ export function isAge3Building(building: BuildMenuItem): boolean {
   return (AGE3_BUILDINGS as readonly BuildMenuItem[]).includes(building)
 }
 
-/** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场，AGE III 起多迁移者营地 */
-export function buildMenuOf(age: number): readonly BuildMenuItem[] {
+/** 这座建筑要先买下哪张科技卡才进菜单；没列的默认开放 */
+export const BUILDING_TECH: Readonly<Partial<Record<PlaceableBuilding, TechId>>> = {
+  'brick-kiln': 'bricks',
+}
+
+/** 这座建筑要的科技还没买：菜单藏着，落位也拦 */
+export function isBuildingLocked(building: PlaceableBuilding, owned: readonly string[]): boolean {
+  const tech = BUILDING_TECH[building]
+  return tech !== undefined && !owned.includes(tech)
+}
+
+/** 当前纪元能落的建筑清单：AGE II 起多生产页两座与市场，AGE III 起多迁移者营地；科技没买的不列 */
+export function buildMenuOf(age: number, owned: readonly string[] = []): readonly BuildMenuItem[] {
   const tabs: readonly BuildMenuTab[] = ['gathering', 'food', 'production', 'home']
   return tabs
     .flatMap((tab) => BUILD_MENU[tab])
     .filter(
       (building) =>
-        (age >= 2 || !isAge2Building(building)) && (age >= 3 || !isAge3Building(building)),
+        (age >= 2 || !isAge2Building(building)) &&
+        (age >= 3 || !isAge3Building(building)) &&
+        !isBuildingLocked(building, owned),
     )
 }
 

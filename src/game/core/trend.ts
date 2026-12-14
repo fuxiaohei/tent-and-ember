@@ -9,7 +9,7 @@ import type { BuildSite } from '@src/game/core/construction'
 import { fieldRemainingOf, fieldStageOf, type PlantationFarm } from '@src/game/core/farm'
 import type { CartTrip } from '@src/game/core/hex/delivery'
 import { GATHER_SPECS, type SiteHarvest } from '@src/game/core/hex/harvest'
-import type { SawmillWork, SmokehouseWork } from '@src/game/world/schema'
+import type { BrickKilnWork, SawmillWork, SmokehouseWork } from '@src/game/world/schema'
 import { sameCoord } from '@src/game/core/hex/coords'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 
@@ -26,6 +26,7 @@ export function totalHeldResources(
   farms: readonly PlantationFarm[],
   sawmills: readonly SawmillWork[],
   smokehouses: readonly SmokehouseWork[],
+  brickKilns: readonly BrickKilnWork[],
   carts: readonly CartTrip[],
 ): ResourceStock {
   let total = storage
@@ -43,6 +44,11 @@ export function totalHeldResources(
     total = addKind(total, 'wood', shop.rawWood)
     total = addKind(total, 'fish', shop.rawFish)
     total = addKind(total, 'smoked-fish', shop.stored)
+  }
+  for (const kiln of brickKilns) {
+    total = addKind(total, 'wood', kiln.rawWood)
+    total = addKind(total, 'clay', kiln.rawClay)
+    total = addKind(total, 'brick', kiln.stored)
   }
   for (const farm of farms) {
     total = addKind(total, 'food', farm.stored)

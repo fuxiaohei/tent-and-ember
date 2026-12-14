@@ -681,6 +681,7 @@ export function HomeView(props: HomeViewProps) {
           <BuildDock
             campBuilt={campBuilt()}
             age={experience().age}
+            techOwned={trade().tech.owned}
             placing={placing()}
             menuOpen={openDock() === 'build'}
             onToggle={toggleBuild}

@@ -3,6 +3,7 @@
  */
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import type { StockStore } from '@src/game/core/hex/delivery'
+import type { ResourceKind } from '@src/game/core/resources'
 import type { StoreState } from '@src/game/world/schema'
 
 /** 营地 + 各仓库的库存清单，补料来源从这里挑 */
@@ -21,7 +22,7 @@ export function takeFromStore(
   store: StoreState,
   campSite: { readonly coord: TileCoord } | undefined,
   source: TileCoord,
-  kind: 'wood' | 'fish',
+  kind: ResourceKind,
   amount: number,
 ): StoreState {
   const fromCamp = campSite !== undefined && sameCoord(source, campSite.coord)

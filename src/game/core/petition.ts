@@ -38,6 +38,8 @@ export interface Petition extends PetitionWish {
 export interface PetitionPoolState {
   /** 当前纪元：决定 `building` 愿望能提哪些建筑 */
   readonly age: number
+  /** 已买下的科技卡：科技没解锁的建筑不进愿望池 */
+  readonly techs: readonly string[]
   /** 镇上已经有的建筑（含在建，伐木场系归一档）：有的不进池 */
   readonly present: readonly PlaceableBuilding[]
   /** 小镇口粮勾选 */
@@ -61,7 +63,7 @@ export interface PetitionPoolState {
  * 摇不出就是空池（这一期空着，到下一个节点再试）。
  */
 export function petitionPoolOf(state: PetitionPoolState): readonly PetitionWish[] {
-  const pool: PetitionWish[] = buildMenuOf(state.age)
+  const pool: PetitionWish[] = buildMenuOf(state.age, state.techs)
     .filter((building) => !state.present.includes(building))
     .map((building) => ({ kind: 'building', building }))
   if (!state.mealChoices.includes('smoked-fish') && state.smokedFish > 0) {

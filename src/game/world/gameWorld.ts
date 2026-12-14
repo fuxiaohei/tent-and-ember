@@ -35,6 +35,7 @@ import {
   Carts,
   Caravan,
   CaravanPost,
+  BrickKilns,
   Chronicle,
   Consumption,
   Experience,
@@ -218,6 +219,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           rawFish: entry.rawFish ?? 0,
         })),
       ],
+      // 砖窑是后加的：旧档没带按空表读；条目里缺的原料字段按 0 补
+      [
+        BrickKilns,
+        (saved?.brickKilns ?? []).map((entry) => ({
+          ...entry,
+          rawWood: entry.rawWood ?? 0,
+          rawClay: entry.rawClay ?? 0,
+        })),
+      ],
       [
         Storage,
         restoredStorage,
@@ -326,6 +336,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     plantations: required(Plantations),
     sawmills: required(Sawmills),
     smokehouses: required(Smokehouses),
+    brickKilns: required(BrickKilns),
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),

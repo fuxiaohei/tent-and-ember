@@ -10,7 +10,7 @@ import {
 } from '@src/game/core/balance'
 
 import { grantExperience } from '@src/game/core/experience'
-import { buildCostOf, jobSlotsOf, placeBlock } from '@src/game/core/construction'
+import { buildCostOf, isBuildingLocked, jobSlotsOf, placeBlock } from '@src/game/core/construction'
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 
@@ -60,6 +60,8 @@ export const placeBuilding = System(
     const request = services.input.place
     if (request === undefined) return
     services.input.place = undefined
+    // 科技没解锁的建筑当没点
+    if (isBuildingLocked(request.building, resources.tech.get()?.owned ?? [])) return
     const sites = resources.sites.get()
     const store = resources.storage.get()
     const fields = resources.plantations.get().flatMap((farm) => farm.order)

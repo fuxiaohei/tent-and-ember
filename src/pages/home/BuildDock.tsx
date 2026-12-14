@@ -13,6 +13,7 @@ import {
   housingOf,
   isAge2Building,
   isAge3Building,
+  isBuildingLocked,
   isPlaceable,
   jobSlotsOf,
   type BuildMenuItem,
@@ -29,6 +30,8 @@ interface BuildDockProps {
   readonly campBuilt: boolean
   /** 当前纪元：AGE II 解锁生产页与市场，AGE III 解锁迁移者营地与采矿场 / 采土场 */
   readonly age: number
+  /** 已买下的科技卡：砖窑这类要先买科技才进菜单 */
+  readonly techOwned: readonly string[]
   /** 正在落哪一座；`null` = 不在放置模式 */
   readonly placing: PlaceableBuilding | null
   /** 建造菜单开没开：与 Town 面板 / Trade Dock 互斥，同一时刻只开一个（状态归 `HomeView`） */
@@ -62,10 +65,13 @@ export function BuildDock(props: BuildDockProps) {
     props.onMenu(false)
     props.onPick(building)
   }
-  /** 页里点得动的几座：AGE II 前藏住 `AGE2_BUILDINGS`、AGE III 前藏住 `AGE3_BUILDINGS`；空页整页不出 */
+  /** 页里点得动的几座：AGE II 前藏住 `AGE2_BUILDINGS`、AGE III 前藏住 `AGE3_BUILDINGS`、科技没买的藏住；空页整页不出 */
   const menuItemsOf = (tab: BuildMenuTab): readonly BuildMenuItem[] =>
     BUILD_MENU[tab].filter(
-      (id) => (props.age >= 2 || !isAge2Building(id)) && (props.age >= 3 || !isAge3Building(id)),
+      (id) =>
+        (props.age >= 2 || !isAge2Building(id)) &&
+        (props.age >= 3 || !isAge3Building(id)) &&
+        !isBuildingLocked(id, props.techOwned),
     )
 
   /** 页里各卡的读值 */

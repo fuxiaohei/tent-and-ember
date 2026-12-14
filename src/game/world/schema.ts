@@ -104,6 +104,23 @@ export interface SmokehouseWork {
 /** 每座建成的熏鱼坊一条生产状态 */
 export const Smokehouses = Resource<readonly SmokehouseWork[]>()('Game/Smokehouses')
 
+/**
+ * 砖窑一条生产记录：原料仓（木头 / 黏土）与产品仓（砖）分开记账，都不进资源栏。
+ * `progress` 是下一块砖攒到哪（0..1），停产时不动；`sendAt` / `lastAt` 语义同 `SiteHarvest`。
+ */
+export interface BrickKilnWork {
+  readonly coord: TileCoord
+  readonly rawWood: number
+  readonly rawClay: number
+  readonly stored: number
+  readonly progress: number
+  readonly sendAt?: number
+  readonly lastAt: number
+}
+
+/** 每座建成的砖窑一条生产状态 */
+export const BrickKilns = Resource<readonly BrickKilnWork[]>()('Game/BrickKilns')
+
 /** 一座仓库的存量 */
 export interface WarehouseStore {
   readonly coord: TileCoord
