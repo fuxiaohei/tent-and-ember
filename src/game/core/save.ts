@@ -19,6 +19,7 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
 import type { ArrivalsState, FestivalState, OrdersState, PetitionState } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
+import type { SupplyState } from '@src/game/core/supplies'
 import type {
   ChronicleState,
   BrickKilnWork,
@@ -79,6 +80,8 @@ export interface GameSave {
   readonly storage: StoreState
   /** 在途推车 */
   readonly carts: readonly CartTrip[]
+  /** 住址工具架与仓库送货小车：旧档没有这个字段，按空架 / 无在途车读 */
+  readonly supplies?: SupplyState
   /** 消耗结算进度 */
   readonly consumption: ConsumptionState
   /** 小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读 */
@@ -239,6 +242,10 @@ function isGameSave(data: unknown): data is GameSave {
         (data.brickKilns === undefined || isArray(data.brickKilns)) &&
         (data.workshops === undefined || isArray(data.workshops)) &&
         (data.mealChoices === undefined || isArray(data.mealChoices)) &&
+        (data.supplies === undefined ||
+          (isRecord(data.supplies) &&
+            isArray(data.supplies.homes) &&
+            isArray(data.supplies.carts))) &&
         (data.tax === undefined ||
           data.tax === null ||
           (isRecord(data.tax) && typeof data.tax.lastTaxAt === 'number')) &&

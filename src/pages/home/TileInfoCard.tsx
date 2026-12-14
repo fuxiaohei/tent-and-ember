@@ -17,6 +17,8 @@ import type { TileCoord } from '@src/game/core/hex/coords'
 import type { CropId } from '@src/game/core/hex/specimens'
 import type { SelectedVillagerView, TileSelection } from '@src/game/driver'
 import { formatResource } from '@src/game/core/resources'
+import { HOME_SUPPLY_KINDS } from '@src/game/core/balance'
+import type { SupplySummary } from '@src/game/core/supplies'
 import { strings } from '@src/strings'
 import { buildingValue, rateValue } from '@src/strings/format'
 import { IconAlert, IconIronOre, IconTrendDown } from '@src/ui/icons'
@@ -65,6 +67,8 @@ interface TileInfoCardProps extends TileSelection {
   readonly residents: readonly Villager[]
   /** 这格是住处：可住人数（不是住处不带） */
   readonly homeCapacity?: number
+  /** 居住建筑的工具架：三类资源数量与住民效率倍率（不是居住建筑不带） */
+  readonly supply?: SupplySummary
   /** 门外的客人：中心在等答复时列名单与剩时（不是中心不带） */
   readonly guests?: {
     readonly people: readonly { readonly name: string; readonly trait: TraitId }[]
@@ -563,6 +567,30 @@ export function TileInfoCard(props: TileInfoCardProps) {
                 </div>
               )}
             </Show>
+          </div>
+        )}
+      </Show>
+      <Show when={props.supply}>
+        {(supply) => (
+          <div class="home_tile-block">
+            <span class="home_tile-key">{strings.tile.supplies}</span>
+            <div class="home_tile-res">
+              <For each={HOME_SUPPLY_KINDS}>
+                {(kind) => (
+                  <ResourceItem
+                    name={strings.resources.name[kind]}
+                    value={supply()[kind]}
+                    icon={<ResourceIcon kind={kind} size={16} />}
+                  />
+                )}
+              </For>
+            </div>
+            <div class="home_tile-row">
+              <span class="home_tile-key">{strings.tile.supplyBonus}</span>
+              <span class="home_tile-value">
+                {strings.tile.supplyBonusValue(Math.round((supply().bonus - 1) * 100))}
+              </span>
+            </div>
           </div>
         )}
       </Show>

@@ -146,6 +146,8 @@ export function createJobsBehavior(deps: JobsDeps) {
 
   /** 推车路线：场子边缘 → 沿路 → 营地边缘，折线按格心连；路网 / 坐标变了才重算 */
   const cartPaths = new Map<string, readonly { readonly x: number; readonly z: number }[]>()
+  /** 仓库送货小车的分段路线：两格中心之间沿路连 */
+  const supplyPaths = new Map<string, readonly { readonly x: number; readonly z: number }[]>()
 
   const pathOf = (
     camp: TileCoord,
@@ -160,6 +162,20 @@ export function createJobsBehavior(deps: JobsDeps) {
     const middle = line.slice(1, -1).map((coord) => centerOf(coord))
     const points = [{ x: start.x, z: start.z }, ...middle, { x: end.x, z: end.z }]
     cartPaths.set(key, points)
+    return points
+  }
+
+  /** 仓库送货小车一段路：起点格心 → 沿路 → 终点格心 */
+  const supplyPathOf = (
+    from: TileCoord,
+    to: TileCoord,
+  ): readonly { readonly x: number; readonly z: number }[] => {
+    const key = `${from.col},${from.row}|${to.col},${to.row}`
+    const cached = supplyPaths.get(key)
+    if (cached !== undefined) return cached
+    const line = routeBetween(from, to, deps.roads(), deps.tiles())
+    const points = line.map((coord) => centerOf(coord))
+    supplyPaths.set(key, points)
     return points
   }
 
@@ -382,8 +398,17 @@ export function createJobsBehavior(deps: JobsDeps) {
       standFishing(walker, coord)
       return
     }
-    // 仓库没有采集：工作时段站在边上待机，收工进屋
+    // 仓库没有采集：送货小车在外时当车夫；空闲时工作时段站边上待机，收工进屋
     if (site !== undefined && site.stage === 'finished' && site.building === 'warehouse') {
+      if (site.supplyCart !== undefined) {
+        if (walker.mode !== 'cart') beginCart(walker)
+        return
+      }
+      if (walker.mode === 'cart') {
+        detachCart(walker)
+        walker.mode = 'hidden'
+        walker.group.visible = false
+      }
       if (!site.workNow) {
         if (walker.mode !== 'enter' && walker.mode !== 'gone') beginEnter(walker)
         return
@@ -459,7 +484,10 @@ export function createJobsBehavior(deps: JobsDeps) {
     }
   }
 
-  const clearPathCache = (): void => cartPaths.clear()
+  const clearPathCache = (): void => {
+    cartPaths.clear()
+    supplyPaths.clear()
+  }
 
   return {
     clearPathCache,
@@ -469,6 +497,7 @@ export function createJobsBehavior(deps: JobsDeps) {
     beginRoute,
     beginEnter,
     pathOf,
+    supplyPathOf,
     arriveAtHarvestPoint,
     beginHarvestLeg,
     beginHarvest,

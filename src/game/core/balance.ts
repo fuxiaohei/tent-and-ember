@@ -12,7 +12,7 @@
  * 只产出数据，不依赖 three / DOM。
  */
 import type { PlaceableBuilding } from '@src/game/core/construction'
-import type { BuildingId, CropId } from '@src/game/core/hex/specimens'
+import type { CropId } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -895,3 +895,32 @@ export const ROAD_SHORTCUT_SPUR_RATIO = 2
 export function cartLoadOf(building: PlaceableBuilding): number {
   return building === 'plantation' ? PLANTATION_CART_LOAD : CART_LOAD
 }
+
+// —— 住址工具架与仓库小车 ——
+
+/** 住址工具架支持的资源种类（顺序即补货优先顺序） */
+export const HOME_SUPPLY_KINDS = ['plank', 'brick', 'tools'] as const
+
+/** 住址工具架总容量（件，三类合计） */
+export const HOME_SUPPLY_CAPACITY = 3
+
+/** 每种在架资源给住民的效率加成 */
+export const HOME_SUPPLY_BONUS = 0.05
+
+/** 每天随机损耗件数 */
+export const HOME_SUPPLY_DECAY_PER_DAY = 2
+
+/** 每天损耗结算时刻（游戏小时）：错开 00:00 的整体结算 */
+export const HOME_SUPPLY_DECAY_HOUR = 3
+
+/** 仓库每天开始派车检查的整点（含） */
+export const WAREHOUSE_DISPATCH_START_HOUR = 9
+
+/** 仓库每天最后一次派车检查的整点（含）；之后休息到次日 9:00 */
+export const WAREHOUSE_DISPATCH_END_HOUR = 18
+
+/** 仓库到住址的最远六邻距离（格） */
+export const WAREHOUSE_DELIVERY_RADIUS = 48
+
+/** 小车在每个住址停靠的占位时长（游戏秒）：30 分钟 */
+export const WAREHOUSE_DELIVERY_STOP_GAME_SECONDS = 30 * 60

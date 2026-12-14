@@ -64,6 +64,16 @@ export function VillagerInfo(props: VillagerInfoProps) {
           )}
         </button>
       </div>
+      <Show when={props.villager.supply}>
+        {(supply) => (
+          <div class="home_tile-row">
+            <span class="home_tile-key">{strings.villager.supply}</span>
+            <span class="home_tile-value">
+              {strings.villager.supplyValue(Math.round((supply().bonus - 1) * 100))}
+            </span>
+          </div>
+        )}
+      </Show>
       <div class="home_tile-row">
         <span class="home_tile-key">{strings.villager.worksAt}</span>
         <Show

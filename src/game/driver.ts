@@ -162,6 +162,10 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           tile.upgrade === undefined ? '-' : (tile.upgrade.block ?? 'ready'),
           // 幼林进度按整百分点进指纹，涨一格就重发
           tile.growth === undefined ? '-' : Math.round(tile.growth.progress * 100),
+          // 住址工具架三件数：补齐 / 损耗后卡片立即刷新
+          tile.supply === undefined
+            ? '-'
+            : `${tile.supply.plank},${tile.supply.brick},${tile.supply.tools}`,
         ].join('|')
 
   const select = (coord: TileCoord | null): void => {
@@ -194,6 +198,9 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
           villager.workplace?.building ?? '',
           moodBandOf(villager.mood),
           Math.round(villager.mood),
+          villager.supply === undefined
+            ? '-'
+            : `${villager.supply.plank},${villager.supply.brick},${villager.supply.tools}`,
         ].join('|')
 
   /** 选人状态落定：两处入口共用，`keepTile` 决定收不收格 */

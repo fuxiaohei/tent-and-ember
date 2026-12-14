@@ -730,6 +730,10 @@ export const en = {
     /** 营地这一格住的人：头像 + 名字 */
     residentsValue: (residents: number, capacity: number) =>
       `Residents ${residents} / ${capacity}`,
+    /** 居住建筑的工具架：三类资源数量与住民加成 */
+    supplies: 'Tool rack',
+    supplyBonus: 'Resident bonus',
+    supplyBonusValue: (percent: number) => `+${percent}%`,
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {
@@ -752,6 +756,9 @@ export const en = {
     idle: 'Idle',
     /** 特质行的键名，右侧是特质名 */
     trait: 'Trait',
+    /** 名片上的住址工具架加成来源 */
+    supply: 'Tool rack',
+    supplyValue: (percent: number) => `+${percent}%`,
   },
 
   /** 名片心情行与「想走」提示 */

@@ -147,6 +147,7 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
     beginRouteLeg,
     beginEnter,
     pathOf,
+    supplyPathOf,
     beginHarvestLeg,
     syncWorker,
   } = jobs
@@ -377,19 +378,40 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
         if (walker.mode === 'cart') {
           const site = siteOf(walker.workplace)
           const cart = site?.cart
-          if (site === undefined || cart === undefined) {
+          const supply = site?.supplyCart
+          if (site === undefined || (cart === undefined && supply === undefined)) {
             detachCart(walker)
             walker.mode = 'hidden'
             walker.group.visible = false
             continue
           }
+          if (supply !== undefined) {
+            if (supply.waiting) {
+              const point = centerOf(supply.to)
+              walker.x = point.x
+              walker.z = point.z
+            } else {
+              const point = pathPointAt(
+                supplyPathOf(supply.from, supply.to),
+                supply.phase,
+              )
+              walker.x = point.x
+              walker.z = point.z
+              walker.yaw = point.yaw
+            }
+            placeWalker(walker)
+            walker.group.visible = true
+            visible = true
+            walker.mounted.pose(clock * VILLAGER_CART_WALK_MULTIPLIER + walker.phase)
+            continue
+          }
           const point = pathPointAt(
-            pathOf(standTileOf(site.coord), cart.dest),
-            cart.returning ? 1 - cart.phase : cart.phase,
+            pathOf(standTileOf(site.coord), cart!.dest),
+            cart!.returning ? 1 - cart!.phase : cart!.phase,
           )
           walker.x = point.x
           walker.z = point.z
-          walker.yaw = cart.returning ? point.yaw + Math.PI : point.yaw
+          walker.yaw = cart!.returning ? point.yaw + Math.PI : point.yaw
           placeWalker(walker)
           walker.group.visible = true
           visible = true

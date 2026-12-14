@@ -16,6 +16,7 @@ import {
   resourceRowsOf,
   type ResourceKind,
 } from '@src/game/core/resources'
+import { homeSupplyAt, supplySummaryOf } from '@src/game/core/supplies'
 import type { SelectionView, TileSelection } from './types'
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -50,6 +51,10 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
   const serial = site === undefined ? null : buildingSerialOf(view.sites, coord)
   const field = view.fields.find((next) => sameCoord(next.coord, coord))
   const store = view.stores.find((next) => sameCoord(next.coord, coord))
+  const homeSupply =
+    site === undefined || !sameCoord(site.coord, coord)
+      ? undefined
+      : homeSupplyAt(view.supplies ?? [], site.coord)
   const required = site === undefined ? 0 : jobSlotsOf(site.building)
   // 采集目标挂在伐木场那条工地上，选中的是目标格，不是伐木场本身
   const gatheringSite = view.sites.find(
@@ -158,6 +163,7 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             raws: site.process.raws,
           },
         }),
+    ...(homeSupply === undefined ? {} : { supply: supplySummaryOf(homeSupply) }),
     ...(store === undefined
       ? {}
       : {

@@ -19,6 +19,7 @@ import type { ExperienceReason } from '@src/game/core/experience'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { HomeSupply, SupplySummary } from '@src/game/core/supplies'
 import type {
   CameraMode,
   HexGridScene,
@@ -114,6 +115,8 @@ export interface TileSelection {
   }
   /** 这一格的资源合计 */
   readonly resources: TileResources
+  /** 居住建筑的工具架：三类资源数量与住民效率倍率 */
+  readonly supply?: SupplySummary
 }
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */
@@ -291,4 +294,4 @@ export type SelectionView = Pick<
   | 'greatCampUpgrade'
   | 'experience'
   | 'plantings'
->
+> & { readonly supplies?: readonly HomeSupply[] }

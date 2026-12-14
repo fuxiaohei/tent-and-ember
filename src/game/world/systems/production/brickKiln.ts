@@ -10,6 +10,7 @@ import {
 import { isCampBuilding, stageAt } from '@src/game/core/construction'
 
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { homeSupplyBonusOf } from '@src/game/core/supplies'
 
 import { sameCoord } from '@src/game/core/hex/coords'
 
@@ -21,6 +22,7 @@ import {
   BrickKilns,
   Sites,
   Storage,
+  Supplies,
   Time,
   Villagers,
   type BrickKilnWork,
@@ -42,12 +44,14 @@ export const processBrickKiln = System(
       storage: writeResource(Storage),
       time: readResource(Time),
       villagers: readResource(Villagers),
+      supplies: readResource(Supplies),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
     const sites = resources.sites.get()
     const states = resources.brickKilns.get()
+    const supplies = resources.supplies.get()
     const kilns = sites.filter(
       (site) => site.building === 'brick-kiln' && stageAt(site, now) === 'finished',
     )
@@ -113,6 +117,7 @@ export const processBrickKiln = System(
         resources.villagers.get(),
         now,
         (villager) => moodRateOf(villager.mood),
+        (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
       )
       next.push(stepBrick(work, now, rate))
     }

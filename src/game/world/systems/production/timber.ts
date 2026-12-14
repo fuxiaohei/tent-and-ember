@@ -11,6 +11,7 @@ import {
 import { isCampBuilding, stageAt } from '@src/game/core/construction'
 
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { homeSupplyBonusOf } from '@src/game/core/supplies'
 
 import { sameCoord } from '@src/game/core/hex/coords'
 
@@ -23,6 +24,7 @@ import {
   Sawmills,
   Sites,
   Storage,
+  Supplies,
   Time,
   Villagers,
   type SawmillWork,
@@ -46,12 +48,14 @@ export const processTimber = System(
       grid: readResource(Grid),
       time: readResource(Time),
       villagers: readResource(Villagers),
+      supplies: readResource(Supplies),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
     const sites = resources.sites.get()
     const states = resources.sawmills.get()
+    const supplies = resources.supplies.get()
     const timberRate =
       activeOmenOf(resources.grid.get().seed, now) === 'autumn-rain' ? OMEN_AUTUMN_RAIN_GATHER : 1
     const mills = sites.filter(
@@ -93,6 +97,7 @@ export const processTimber = System(
         resources.villagers.get(),
         now,
         (villager) => moodRateOf(villager.mood),
+        (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
       )
       next.push(stepTimber(work, now, rate * timberRate))
     }

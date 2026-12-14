@@ -10,6 +10,7 @@ import {
 import { isCampBuilding, stageAt } from '@src/game/core/construction'
 
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { homeSupplyBonusOf } from '@src/game/core/supplies'
 
 import { sameCoord } from '@src/game/core/hex/coords'
 
@@ -21,6 +22,7 @@ import {
   Sites,
   Smokehouses,
   Storage,
+  Supplies,
   Time,
   Villagers,
   type SmokehouseWork,
@@ -42,12 +44,14 @@ export const processSmokehouse = System(
       storage: writeResource(Storage),
       time: readResource(Time),
       villagers: readResource(Villagers),
+      supplies: readResource(Supplies),
     },
   },
   ({ resources }) => {
     const now = resources.time.get().seconds
     const sites = resources.sites.get()
     const states = resources.smokehouses.get()
+    const supplies = resources.supplies.get()
     const shops = sites.filter(
       (site) => site.building === 'smokehouse' && stageAt(site, now) === 'finished',
     )
@@ -113,6 +117,7 @@ export const processSmokehouse = System(
         resources.villagers.get(),
         now,
         (villager) => moodRateOf(villager.mood),
+        (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
       )
       next.push(stepSmoke(work, now, rate))
     }

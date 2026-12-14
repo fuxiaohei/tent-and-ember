@@ -12,7 +12,6 @@ import {
   type GameCalendar,
   type GameSpeed,
 } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { resourceStockOf, type ResourceKind } from '@src/game/core/resources'
 import { type SeasonKind } from '@src/game/core/season'
@@ -745,6 +744,7 @@ export function HomeView(props: HomeViewProps) {
               gathering={info().gathering}
               inventory={info().inventory}
               storage={info().storage}
+              supply={info().supply}
               growth={info().growth}
               pause={info().pause}
               onTogglePause={() => {

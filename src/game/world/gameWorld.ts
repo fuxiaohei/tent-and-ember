@@ -57,6 +57,7 @@ import {
   Sites,
   Smokehouses,
   Storage,
+  Supplies,
   Tech,
   Tiles,
   Time,
@@ -194,6 +195,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     lastMealAt,
     storage: restoredStorage,
     orders: restoredOrders,
+    supplies: restoredSupplies,
   } = restoreWorld({ saved, resources: options.resources, startSeconds, grid, tiles })
   const runtime = Runtime.make({
     resources: [
@@ -243,6 +245,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
         restoredStorage,
       ],
       [Carts, saved?.carts ?? []],
+      [Supplies, restoredSupplies],
       // 口粮选择是后加的：旧档按默认（食物 + 鱼）读；非法值 / 空数组也回到默认
       [MealPlan, { choices: normalizeMealChoices(saved?.mealChoices) }],
       // 心情节拍不入档：读档从空队列起步
@@ -350,6 +353,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     workshops: required(Workshops),
     storage: required(Storage),
     carts: required(Carts),
+    supplies: required(Supplies),
     consumption: required(Consumption),
     mealChoices: required(MealPlan).choices,
     experience: required(Experience).state,

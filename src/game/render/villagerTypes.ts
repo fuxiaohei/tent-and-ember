@@ -3,6 +3,7 @@
  */
 import type { PlaceableBuilding, SiteStage } from '@src/game/core/construction'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { HomeCartProgress } from '@src/game/core/supplies'
 
 /** 居民层要读的工地状态：世界快照里的 `sites` 直接传进来 */
 export interface WorkSite {
@@ -33,4 +34,6 @@ export interface WorkSite {
     readonly phase: number
     readonly returning: boolean
   }
+  /** 仓库送货小车当前路段：仓库小人推车逐户送货（货已结算，只是动画） */
+  readonly supplyCart?: HomeCartProgress
 }

@@ -54,6 +54,7 @@ import {
   nextMilestoneOf,
 } from '@src/game/core/milestones'
 import { cartProgressAt } from '@src/game/core/hex/delivery'
+import { homeCartProgressAt } from '@src/game/core/supplies'
 import {
   cropChoicesOf,
   farmFieldViews,
@@ -99,6 +100,7 @@ import {
   BrickKilns,
   Smokehouses,
   Storage,
+  Supplies,
   Tech,
   Tiles,
   Time,
@@ -227,6 +229,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const brickKilns = required(BrickKilns)
       const workshops = required(Workshops)
       const store = required(Storage)
+      const suppliesState = required(Supplies)
       const consumption = required(Consumption)
       const mealPlan = required(MealPlan)
       const experience = required(Experience)
@@ -261,6 +264,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         brickKilns,
         workshops,
         store,
+        suppliesState,
         consumption,
         mealPlan,
         experience,
@@ -461,6 +465,11 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           const forge = workshops.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
+          const supplyTrip = suppliesState.carts.find((entry) =>
+            sameCoord(entry.warehouse, site.coord),
+          )
+          const supplyProgress =
+            supplyTrip === undefined ? null : homeCartProgressAt(supplyTrip, time.seconds)
           const field = farm?.harvest === null || farm?.harvest === undefined
             ? null
             : farm.fields[farm.harvest.field] ?? null
@@ -608,6 +617,9 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
             ...(trip === undefined || progress === null
               ? {}
               : { cart: { load: trip.load, dest: trip.dest, ...progress } }),
+            ...(site.building === 'warehouse' && supplyProgress !== null
+              ? { supplyCart: supplyProgress }
+              : {}),
           }
         }),
         fields: cachedFields,
@@ -685,6 +697,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           sites,
           input.selectVillager ?? null,
           petitionState.current,
+          suppliesState.homes,
         ),
         campUpgrade: campUpgradeBlock(
           tiles,
@@ -707,6 +720,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         storage: derivedStore.storage,
         resourceTrends: store.trends,
         stores: derivedStore.stores,
+        supplies: suppliesState.homes,
       }
       cachedInputs = inputs
       return cached

@@ -26,6 +26,7 @@ import type { ResourceStock, TrendStates } from '@src/game/core/resources'
 import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { Villager } from '@src/game/core/villagers'
 import type { Petition } from '@src/game/core/petition'
+import type { SupplyState } from '@src/game/core/supplies'
 
 /** 地图形状：开局生成一次，场景与后续系统读同一份 */
 export const Grid = Resource<MapShape>()('Game/Grid')
@@ -163,6 +164,9 @@ export const Storage = Resource<StoreState>()('Game/Storage')
 
 /** 在途的运货推车：每座生产建筑同时最多一趟 */
 export const Carts = Resource<readonly CartTrip[]>()('Game/Carts')
+
+/** 住址工具架与仓库送货小车 */
+export const Supplies = Resource<SupplyState>()('Game/Supplies')
 
 /** 人口消耗：上一次结算的整点与那一餐的结果 */
 export interface ConsumptionState {

@@ -11,6 +11,8 @@ import {
 } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { PlantationFarm } from '@src/game/core/farm'
+import { isHomeBuilding, stageAt } from '@src/game/core/construction'
+import { restoreSupplyState, type SupplyState } from '@src/game/core/supplies'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import type { MapShape } from '@src/game/core/hex/mapShape'
@@ -49,6 +51,7 @@ export interface RestoredWorld {
   readonly storage: StoreState
   readonly stock: ResourceStock
   readonly orders: OrdersState
+  readonly supplies: SupplyState
 }
 
 export function restoreWorld({
@@ -153,6 +156,13 @@ export function restoreWorld({
             done: [],
           }
       : { ...EMPTY_ORDERS, ...saved.orders }
+  const state: SupplyState = restoreSupplyState(
+    saved?.supplies,
+    sites
+      .filter((site) => isHomeBuilding(site.building) && stageAt(site, startSeconds) === 'finished')
+      .map((site) => site.coord),
+    startSeconds,
+  )
   return {
     sites,
     market,
@@ -165,5 +175,6 @@ export function restoreWorld({
     storage,
     stock,
     orders,
+    supplies: state,
   }
 }

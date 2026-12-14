@@ -411,6 +411,17 @@ export function isResidenceBuilding(building: BuildingId): boolean {
   return building === 'residence' || building === 'stone-residence'
 }
 
+/** 居住建筑：六种带工具架与住民效率加成的住处（含营地族与迁移者营地） */
+export function isHomeBuilding(building: BuildingId): boolean {
+  return (
+    building === 'base-camp' ||
+    building === 'grand-camp' ||
+    building === 'great-camp' ||
+    building === 'migrant-camp' ||
+    isResidenceBuilding(building)
+  )
+}
+
 /** 锯木场必须贴着伐木类建筑：这一对互相不算「贴太近」，双向豁免 */
 function isSawmillLumberPair(a: PlaceableBuilding, b: PlaceableBuilding): boolean {
   return (a === 'sawmill' && isLumberBuilding(b)) || (isLumberBuilding(a) && b === 'sawmill')

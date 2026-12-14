@@ -4,6 +4,7 @@ import type { BuildWorker } from '@src/game/core/construction'
 import { efficiencyOf, workerFactor } from '@src/game/core/efficiency'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
+import { homeSupplyBonusOf, type HomeSupply } from '@src/game/core/supplies'
 
 const HOME: TileCoord = { col: 1, row: 1 }
 
@@ -44,6 +45,33 @@ describe('效率', () => {
       mixed: (1 + TRAIT_MATCH_BONUS) / 2,
       halfArrived: TRAIT_MATCH_BONUS / 2,
       factor: TRAIT_MATCH_BONUS,
+    })
+  })
+
+  it('住址工具架加成只作用于住在那座住址的工人，不改满编分母', () => {
+    const otherHome: TileCoord = { col: 9, row: 9 }
+    const axer = villager(1, matched[0]!)
+    const other = { ...villager(2, plain[0]!), home: otherHome }
+    const homes: readonly HomeSupply[] = [
+      { coord: HOME, plank: 1, brick: 1, tools: 0 },
+      { coord: otherHome, plank: 0, brick: 0, tools: 1 },
+    ]
+    const homeBonusOf = (target: Villager): number => homeSupplyBonusOf(homes, target.home)
+    expect({
+      empty: efficiencyOf('lumber-camp', [worker(2, 0)], [other], 0, undefined, () => 1),
+      resident: efficiencyOf('lumber-camp', [worker(1, 0)], [axer], 0, undefined, homeBonusOf),
+      mixed: efficiencyOf(
+        'lumber-camp',
+        [worker(1, 0), worker(2, 0)],
+        [axer, other],
+        0,
+        undefined,
+        homeBonusOf,
+      ),
+    }).toEqual({
+      empty: 0.5,
+      resident: (TRAIT_MATCH_BONUS * 1.1) / 2,
+      mixed: (TRAIT_MATCH_BONUS * 1.1 + 1.05) / 2,
     })
   })
 })

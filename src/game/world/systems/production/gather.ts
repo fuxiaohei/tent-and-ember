@@ -6,6 +6,7 @@ import { OMEN_AUTUMN_RAIN_GATHER } from '@src/game/core/balance'
 import { coverageRadiusOf, stageAt, totalGameSecondsOf } from '@src/game/core/construction'
 
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { homeSupplyBonusOf } from '@src/game/core/supplies'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey } from '@src/game/core/hex/coords'
 
@@ -18,7 +19,7 @@ import {
 } from '@src/game/core/hex/harvest'
 
 import { isFrozenSeason } from '@src/game/core/season'
-import { Fish, Grid, Harvests, Props, Sites, Tiles, Time, Villagers } from '@src/game/world/schema'
+import { Fish, Grid, Harvests, Props, Sites, Supplies, Tiles, Time, Villagers } from '@src/game/world/schema'
 
 import { activeOmenOf } from './omen'
 
@@ -41,6 +42,7 @@ export const gatherResources = System(
       grid: readResource(Grid),
       time: readResource(Time),
       villagers: readResource(Villagers),
+      supplies: readResource(Supplies),
     },
   },
   ({ resources }) => {
@@ -48,6 +50,7 @@ export const gatherResources = System(
     const states = resources.harvests.get()
     const now = resources.time.get().seconds
     const omen = activeOmenOf(resources.grid.get().seed, now)
+    const supplies = resources.supplies.get()
     const finished = sites.filter(
       (site) => GATHER_SPECS[site.building] !== undefined && stageAt(site, now) === 'finished',
     )
@@ -106,8 +109,13 @@ export const gatherResources = System(
         now,
         coverageRadiusOf(site.building) ?? 0,
         claimed,
-        efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
-          moodRateOf(villager.mood),
+        efficiencyOf(
+          site.building,
+          site.workers,
+          resources.villagers.get(),
+          now,
+          (villager) => moodRateOf(villager.mood),
+          (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
         ) * gatherRate,
       )
       // 采石坑凭空挖石：按覆盖里石头地形的格数进场上存货，不扣地形上的石头

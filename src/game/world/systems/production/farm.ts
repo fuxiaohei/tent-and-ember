@@ -6,6 +6,7 @@ import { OMEN_COLD_SPRING_GROW } from '@src/game/core/balance'
 import { stageAt } from '@src/game/core/construction'
 import { advanceFarm, createFarm, cropChoicesOf, farmSlots } from '@src/game/core/farm'
 import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
+import { homeSupplyBonusOf } from '@src/game/core/supplies'
 import { calendarAt } from '@src/game/core/gameTime'
 import { sameCoord, tileKey } from '@src/game/core/hex/coords'
 
@@ -17,6 +18,7 @@ import {
   HostInput,
   Plantations,
   Sites,
+  Supplies,
   Tech,
   Tiles,
   Time,
@@ -41,6 +43,7 @@ export const growPlantations = System(
       caravanPost: readResource(CaravanPost),
       villagers: readResource(Villagers),
       plantations: writeResource(Plantations),
+      supplies: readResource(Supplies),
     },
   },
   ({ resources }) => {
@@ -51,6 +54,7 @@ export const growPlantations = System(
     const seed = resources.grid.get().seed
     const frozen = isFrozenSeason(calendarAt(now).season)
     const growTime = activeOmenOf(seed, now) === 'cold-spring' ? OMEN_COLD_SPRING_GROW : 1
+    const supplies = resources.supplies.get()
     let next = farms
     let changed = false
     const claimed = new Set<string>()
@@ -71,8 +75,13 @@ export const growPlantations = System(
           frozen,
           site.paused,
           site.workers.length > 0,
-          efficiencyOf(site.building, site.workers, resources.villagers.get(), now, (villager) =>
-            moodRateOf(villager.mood),
+          efficiencyOf(
+            site.building,
+            site.workers,
+            resources.villagers.get(),
+            now,
+            (villager) => moodRateOf(villager.mood),
+            (villager) => homeSupplyBonusOf(supplies.homes, villager.home),
           ),
           growTime,
         )

@@ -47,6 +47,13 @@ import type { ResourceKind, ResourceStock, TrendStates } from '@src/game/core/re
 import type { SeasonKind } from '@src/game/core/season'
 import { homeDoor, traitOf, type HomeSpots, type Villager } from '@src/game/core/villagers'
 import type { ArrivalsState, ChronicleEvent } from '@src/game/world/schema'
+import {
+  homeSupplyAt,
+  supplySummaryOf,
+  type HomeCartProgress,
+  type HomeSupply,
+  type SupplySummary,
+} from '@src/game/core/supplies'
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
 export interface HarvestView {
@@ -206,6 +213,8 @@ export interface SiteView extends BuildSite {
   readonly process?: ProcessView
   /** 有车在路上的伐木场带这一项；场景按它摆推车的人 */
   readonly cart?: CartView
+  /** 仓库送货小车当前路段：场景按它摆仓库小人与车 */
+  readonly supplyCart?: HomeCartProgress
 }
 
 /** 人口消耗读值：最近一餐的时点与结果 */
@@ -355,6 +364,8 @@ export interface SelectedVillagerView {
   } | null
   /** 这个人提的愿望（还在等的那条）；没提是 `null` */
   readonly wish: PetitionWish | null
+  /** 住址工具架读数与住民加成；住址没有工具架时不带 */
+  readonly supply?: SupplySummary
 }
 
 /**
@@ -366,6 +377,7 @@ export function selectedVillagerOf(
   sites: readonly { readonly coord: TileCoord; readonly building: BuildingId }[],
   id: number | null,
   petition: Petition | null = null,
+  supplies: readonly HomeSupply[] = [],
 ): SelectedVillagerView | null {
   if (id === null) return null
   const villager = villagers.find((each) => each.id === id)
@@ -374,6 +386,8 @@ export function selectedVillagerOf(
   if (home === undefined) return null
   /** 愿望是他提的才带上 */
   const wish = petition !== null && petition.villagerId === villager.id ? petition : null
+  const supply = homeSupplyAt(supplies, villager.home)
+  const supplyView = supply === undefined ? {} : { supply: supplySummaryOf(supply) }
   /** 建筑读数：坐标、建筑与编号（唯一建筑不带） */
   const refOf = (
     coord: TileCoord,
@@ -391,6 +405,7 @@ export function selectedVillagerOf(
       home: refOf(villager.home, home.building),
       workplace: null,
       wish,
+      ...supplyView,
     }
   }
   const work = sites.find((site) => sameCoord(site.coord, villager.workplace))
@@ -403,6 +418,7 @@ export function selectedVillagerOf(
     home: refOf(villager.home, home.building),
     workplace: refOf(villager.workplace, work.building),
     wish,
+    ...supplyView,
   }
 }
 
@@ -519,5 +535,7 @@ export interface WorldView {
   readonly resourceTrends: TrendStates
   /** 营地带工地就有一条，仓库落下就有一条 */
   readonly stores: readonly StoreView[]
+  /** 各居住建筑的工具架状态 */
+  readonly supplies: readonly HomeSupply[]
 }
 

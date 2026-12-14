@@ -7,13 +7,18 @@ import { MOOD_RATE_CEIL, MOOD_RATE_FLOOR, MOOD_RATE_SPAN, TRAIT_MATCH_BONUS } fr
 import { jobSlotsOf, type BuildWorker, type PlaceableBuilding } from '@src/game/core/construction'
 import { traitMatches, traitOf, type Villager } from '@src/game/core/villagers'
 
-/** 每个工人的效率系数：对口 ×1.25 × 心情系数 */
+/** 每个工人的效率系数：对口 ×1.25 × 心情系数 × 住址工具架加成 */
 export function workerFactor(
   building: PlaceableBuilding,
   villager: Villager,
   moodRate = 1,
+  homeBonus = 1,
 ): number {
-  return (traitMatches(traitOf(villager.seed), building) ? TRAIT_MATCH_BONUS : 1) * moodRate
+  return (
+    (traitMatches(traitOf(villager.seed), building) ? TRAIT_MATCH_BONUS : 1) *
+    moodRate *
+    homeBonus
+  )
 }
 
 /** 心情系数：谷底 + 心情 ÷ 跨度，封顶天花板（0.5 ~ 1.25） */
@@ -28,6 +33,7 @@ export function efficiencyOf(
   villagers: readonly Villager[],
   now: number,
   moodRateOf?: (villager: Villager) => number,
+  homeBonusOf?: (villager: Villager) => number,
 ): number {
   let sum = 0
   let count = 0
@@ -35,7 +41,7 @@ export function efficiencyOf(
     if (worker.arriveAt > now) continue
     const villager = villagers.find((each) => each.id === worker.id)
     if (villager === undefined) continue
-    sum += workerFactor(building, villager, moodRateOf?.(villager) ?? 1)
+    sum += workerFactor(building, villager, moodRateOf?.(villager) ?? 1, homeBonusOf?.(villager) ?? 1)
     count += 1
   }
   return count === 0 ? 0 : sum / jobSlotsOf(building)
