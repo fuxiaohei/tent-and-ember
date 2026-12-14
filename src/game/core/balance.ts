@@ -107,6 +107,8 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   smokehouse: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 60, stone: 10 } },
   // 砖窑：Bricks 科技解锁才进菜单；2 木 + 2 黏土烧 1 砖
   'brick-kiln': { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 100, clay: 50, stone: 50 } },
+  // 工坊：Tool forge 科技解锁才进菜单；2 木 + 2 金属打 1 件工具
+  workshop: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 120, stone: 60, metal: 60 } },
   plantation: {
     stageGameSeconds: 30 * 60,
     jobs: 2,
@@ -264,6 +266,7 @@ export const BUYABLE_AGE3_TECHS = [
   'wheat-ear',
   'stone-residence',
   'bricks',
+  'tool-forge',
 ] as const
 
 /** 这张科技卡能不能真买：AGE II 三张与实装了的 AGE III 卡 */
@@ -861,6 +864,14 @@ export const BRICK_KILN_PROCESS_GAME_SECONDS_WORK = SMOKEHOUSE_PROCESS_GAME_SECO
 
 /** 非工作时段里烧 1 块砖要多少游戏秒：熏鱼的 1.5 倍（9 游戏小时） */
 export const BRICK_KILN_PROCESS_GAME_SECONDS_IDLE = SMOKEHOUSE_PROCESS_GAME_SECONDS_IDLE * 1.5
+
+// —— 工坊加工 ——
+
+/** 工作时段里打 1 件工具要多少游戏秒：与砖窑同速（4.5 游戏小时），每件吃 2 木头 + 2 金属 */
+export const WORKSHOP_PROCESS_GAME_SECONDS_WORK = BRICK_KILN_PROCESS_GAME_SECONDS_WORK
+
+/** 非工作时段里打 1 件工具要多少游戏秒：与砖窑同速（9 游戏小时） */
+export const WORKSHOP_PROCESS_GAME_SECONDS_IDLE = BRICK_KILN_PROCESS_GAME_SECONDS_IDLE
 
 // —— 上交 ——
 

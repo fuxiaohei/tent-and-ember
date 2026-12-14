@@ -28,6 +28,7 @@ import type {
   SmokehouseWork,
   StoreState,
   TechState,
+  WorkshopWork,
 } from '@src/game/world/schema'
 
 /**
@@ -72,6 +73,8 @@ export interface GameSave {
   readonly smokehouses?: readonly SmokehouseWork[]
   /** 砖窑生产状态：旧档没有这个字段，按空表读 */
   readonly brickKilns?: readonly BrickKilnWork[]
+  /** 工坊生产状态：旧档没有这个字段，按空表读 */
+  readonly workshops?: readonly WorkshopWork[]
   /** 仓储:营地 + 各仓库 + 趋势快照 */
   readonly storage: StoreState
   /** 在途推车 */
@@ -234,6 +237,7 @@ function isGameSave(data: unknown): data is GameSave {
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&
         (data.brickKilns === undefined || isArray(data.brickKilns)) &&
+        (data.workshops === undefined || isArray(data.workshops)) &&
         (data.mealChoices === undefined || isArray(data.mealChoices)) &&
         (data.tax === undefined ||
           data.tax === null ||

@@ -64,6 +64,7 @@ describe('资源趋势持有量', () => {
       [],
       [],
       [],
+      [],
       [
         cart('wood', 10, false),
         cart('stone', 2, true),
@@ -99,14 +100,15 @@ describe('资源趋势持有量', () => {
       [],
       [],
       [],
+      [],
     )
     expect(growing.food).toBe(0)
     // 熟了的剩余整份计入；采进种植园库存后改记库存，合计不动
-    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], [], [], [], []).food).toBe(
+    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], [], [], [], [], []).food).toBe(
       60,
     )
     expect(
-      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], [], [], [], [])
+      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], [], [], [], [], [])
         .food,
     ).toBe(60)
     // 采完的田不再算，产量都在库存里
@@ -120,6 +122,7 @@ describe('资源趋势持有量', () => {
         [],
         [],
         [],
+        [],
       ).food,
     ).toBe(60)
   })
@@ -127,7 +130,7 @@ describe('资源趋势持有量', () => {
   it('锯木厂的原料算木头持有、产品算木板持有', () => {
     const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10 }
     const mill = { coord: at(4, 0), raw: 10, stored: 3, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [mill], [], [], [])).toEqual({
+    expect(totalHeldResources(storage, [], [], [], [mill], [], [], [], [])).toEqual({
       ...EMPTY_RESOURCES,
       wood: 20,
       plank: 3,
@@ -144,7 +147,7 @@ describe('资源趋势持有量', () => {
       progress: 0,
       lastAt: 0,
     }
-    expect(totalHeldResources(storage, [], [], [], [], [shop], [], [])).toEqual({
+    expect(totalHeldResources(storage, [], [], [], [], [shop], [], [], [])).toEqual({
       ...EMPTY_RESOURCES,
       wood: 17,
       fish: 7,
@@ -155,7 +158,7 @@ describe('资源趋势持有量', () => {
   it('砖窑的两种原料与产品都算持有：木头 / 黏土 / 砖分开记', () => {
     const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, clay: 5 }
     const kiln = { coord: at(4, 0), rawWood: 7, rawClay: 2, stored: 4, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [kiln], [])).toEqual({
+    expect(totalHeldResources(storage, [], [], [], [], [], [kiln], [], [])).toEqual({
       ...EMPTY_RESOURCES,
       wood: 17,
       clay: 7,
@@ -163,8 +166,19 @@ describe('资源趋势持有量', () => {
     })
   })
 
+  it('工坊的两种原料与产品都算持有：木头 / 金属 / 工具分开记', () => {
+    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, metal: 5 }
+    const forge = { coord: at(4, 0), rawWood: 7, rawMetal: 2, stored: 4, progress: 0, lastAt: 0 }
+    expect(totalHeldResources(storage, [], [], [], [], [], [], [forge], [])).toEqual({
+      ...EMPTY_RESOURCES,
+      wood: 17,
+      metal: 7,
+      tools: 4,
+    })
+  })
+
   it('没有生产设施时与仓储合计一致', () => {
     const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [], [])).toEqual(storage)
+    expect(totalHeldResources(storage, [], [], [], [], [], [], [], [])).toEqual(storage)
   })
 })

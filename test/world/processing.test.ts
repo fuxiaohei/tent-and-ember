@@ -19,7 +19,7 @@ import { EMPTY_RESOURCES, storageTotal } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'
 
 import { createGameWorld } from '@src/game/world/gameWorld'
-import type { BrickKilnWork, SmokehouseWork } from '@src/game/world/schema'
+import type { BrickKilnWork, SmokehouseWork, WorkshopWork } from '@src/game/world/schema'
 import { advanceTo } from './harness'
 import { campSave } from './fixtures'
 
@@ -563,5 +563,150 @@ describe('砖窑', () => {
       },
     })
     expect(partial.save().brickKilns![0]).toMatchObject({ rawWood: 0, rawClay: 0, stored: 4 })
+  })
+})
+
+describe('工坊', () => {
+  /** 营地存档上叠一座建成的工坊：位置挑离营地最近的普通空地 */
+  function forgeSave(
+    rawWood: number,
+    rawMetal: number,
+    campStock: { wood: number; metal: number } = { wood: 50, metal: 50 },
+    startSeconds = 3000,
+  ): { save: GameSave; coord: TileCoord } {
+    const { save } = campSave(startSeconds)
+    const probe = createGameWorld({ save })
+    const view = probe.view()
+    const camp = view.sites.find((site) => isCampBuilding(site.building))!
+    const coord = view.grid.cells
+      .filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
+      .sort((a, b) => hexDistance(a, camp.coord) - hexDistance(b, camp.coord))[0]!
+    return {
+      coord,
+      save: {
+        ...save,
+        sites: [
+          ...save.sites,
+          {
+            building: 'workshop',
+            coord,
+            startedAt: 0,
+            // 满编 3 人：缺员减产之后时间断言只在满编时成立
+            workers: [
+              { id: 1, arriveAt: 0 },
+              { id: 2, arriveAt: 0 },
+              { id: 3, arriveAt: 0 },
+            ],
+            paused: false,
+          },
+        ],
+        workshops: [{ coord, rawWood, rawMetal, stored: 0, progress: 0, lastAt: save.seconds }],
+        storage: {
+          ...save.storage,
+          camp: { ...save.storage.camp, wood: campStock.wood, metal: campStock.metal },
+        },
+      },
+    }
+  }
+
+  const forgeOf = (world: ReturnType<typeof createGameWorld>) =>
+    world.view().sites.find((site) => site.building === 'workshop')!.process!
+
+  /** 场内原料两栏按木头 / 金属读 */
+  const rawsOf = (world: ReturnType<typeof createGameWorld>): { wood: number; metal: number } => {
+    const process = forgeOf(world)
+    return { wood: process.raws[0]!.stored, metal: process.raws[1]!.stored }
+  }
+
+  it('工坊一趟只补一种、先补存量低的；来源拿不出一车就跳过', () => {
+    const { save } = forgeSave(5, 5)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 1
+    world.tick()
+    // 平手先木：这一拍只到账木头，金属与营地金属都没动
+    expect({
+      raws: rawsOf(world),
+      wood: world.view().storage.wood,
+      metal: world.view().storage.metal,
+    }).toEqual({
+      raws: { wood: 15, metal: 5 },
+      wood: 40,
+      metal: 50,
+    })
+    world.input.realSeconds = 1
+    world.tick()
+    expect({ raws: rawsOf(world), metal: world.view().storage.metal }).toEqual({
+      raws: { wood: 15, metal: 15 },
+      metal: 40,
+    })
+
+    // 金属更低，但营地只剩一车（10）不够搬：改补木，营地金属不动
+    const { save: poor } = forgeSave(8, 3, { wood: 50, metal: SMOKEHOUSE_FETCH_AMOUNT })
+    const pick = createGameWorld({ save: poor })
+    pick.input.realSeconds = 1
+    pick.tick()
+    expect({ raws: rawsOf(pick), wood: pick.view().storage.wood, metal: pick.view().storage.metal })
+      .toEqual({
+        raws: { wood: 18, metal: 3 },
+        wood: 40,
+        metal: SMOKEHOUSE_FETCH_AMOUNT,
+      })
+  })
+
+  it('工坊 4.5 小时一件、每件吃 2 木 + 2 金属；产品攒够一车送进资源栏', () => {
+    const { save } = forgeSave(10, 10, { wood: 50, metal: 50 }, START_GAME_SECONDS)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 27 // 4.5 游戏小时，全在白天（工作时段 8~18）
+    world.tick()
+    expect({ raws: rawsOf(world), stored: forgeOf(world).stored }).toEqual({
+      raws: { wood: 8, metal: 8 },
+      stored: 1,
+    })
+
+    {
+      // 原料与营地都给 0：只有这一车在路上，到货量精确可断言
+      const { save, coord } = forgeSave(0, 0, { wood: 0, metal: 0 }, START_GAME_SECONDS)
+      const world = createGameWorld({
+        save: {
+          ...save,
+          workshops: [
+            { coord, rawWood: 0, rawMetal: 0, stored: 15, progress: 0, lastAt: save.seconds },
+          ],
+        },
+      })
+      const siteOf = () => world.view().sites.find((site) => site.building === 'workshop')!
+      let dispatched = false
+      for (let step = 0; step < 24 * 6 && !dispatched; step++) {
+        advanceTo(world, world.view().seconds + 600)
+        dispatched = siteOf().cart !== undefined && !siteOf().cart!.returning
+      }
+      expect(dispatched).toBe(true)
+      expect(forgeOf(world).stored).toBe(5)
+      let arrived = false
+      for (let step = 0; step < 120 && !arrived; step++) {
+        advanceTo(world, world.view().seconds + 60)
+        arrived = world.view().storage['tools'] > 0
+      }
+      expect(arrived).toBe(true)
+      expect(world.view().storage['tools']).toBe(CART_LOAD)
+    }
+  })
+
+  it('工坊状态入档、旧档兼容：字段没了按空表读，条目缺原料字段按 0 补', () => {
+    const { save, coord } = forgeSave(5, 5)
+    const world = createGameWorld({ save })
+    world.input.realSeconds = 1
+    world.tick()
+    expect(world.save().workshops![0]).toMatchObject({ coord, rawWood: 15, rawMetal: 5 })
+
+    const partial = createGameWorld({
+      save: {
+        ...save,
+        workshops: [
+          { coord, stored: 4, progress: 0, lastAt: save.seconds } as unknown as WorkshopWork,
+        ],
+      },
+    })
+    expect(partial.save().workshops![0]).toMatchObject({ rawWood: 0, rawMetal: 0, stored: 4 })
   })
 })

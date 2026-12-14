@@ -121,6 +121,23 @@ export interface BrickKilnWork {
 /** 每座建成的砖窑一条生产状态 */
 export const BrickKilns = Resource<readonly BrickKilnWork[]>()('Game/BrickKilns')
 
+/**
+ * 工坊一条生产记录：原料仓（木头 / 金属）与产品仓（工具）分开记账，都不进资源栏。
+ * `progress` 是下一件工具攒到哪（0..1），停产时不动；`sendAt` / `lastAt` 语义同 `SiteHarvest`。
+ */
+export interface WorkshopWork {
+  readonly coord: TileCoord
+  readonly rawWood: number
+  readonly rawMetal: number
+  readonly stored: number
+  readonly progress: number
+  readonly sendAt?: number
+  readonly lastAt: number
+}
+
+/** 每座建成的工坊一条生产状态 */
+export const Workshops = Resource<readonly WorkshopWork[]>()('Game/Workshops')
+
 /** 一座仓库的存量 */
 export interface WarehouseStore {
   readonly coord: TileCoord

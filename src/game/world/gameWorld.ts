@@ -61,6 +61,7 @@ import {
   Tiles,
   Time,
   Villagers,
+  Workshops,
   Arrivals,
   type ChronicleState,
   type ConsumptionState,
@@ -228,6 +229,15 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           rawClay: entry.rawClay ?? 0,
         })),
       ],
+      // 工坊是后加的：旧档没带按空表读；条目里缺的原料字段按 0 补
+      [
+        Workshops,
+        (saved?.workshops ?? []).map((entry) => ({
+          ...entry,
+          rawWood: entry.rawWood ?? 0,
+          rawMetal: entry.rawMetal ?? 0,
+        })),
+      ],
       [
         Storage,
         restoredStorage,
@@ -337,6 +347,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     sawmills: required(Sawmills),
     smokehouses: required(Smokehouses),
     brickKilns: required(BrickKilns),
+    workshops: required(Workshops),
     storage: required(Storage),
     carts: required(Carts),
     consumption: required(Consumption),

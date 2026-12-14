@@ -791,14 +791,28 @@ describe('住宅升级条件', () => {
 })
 
 describe('砖窑解锁', () => {
-  it('砖窑要先买下 Bricks 科技才进菜单；没买的默认开放照旧', () => {
+  it('砖窑 / 工坊要先买下各自的科技才进菜单；没买的默认开放照旧', () => {
     expect({
       hidden: buildMenuOf(3).includes('brick-kiln'),
       shown: buildMenuOf(3, ['bricks']).includes('brick-kiln'),
       locked: isBuildingLocked('brick-kiln', []),
       open: isBuildingLocked('brick-kiln', ['bricks']),
+      forgeHidden: buildMenuOf(3, ['bricks']).includes('workshop'),
+      forgeShown: buildMenuOf(3, ['tool-forge']).includes('workshop'),
+      forgeLocked: isBuildingLocked('workshop', ['bricks']),
+      forgeOpen: isBuildingLocked('workshop', ['tool-forge']),
       sawmill: isBuildingLocked('sawmill', []),
-    }).toEqual({ hidden: false, shown: true, locked: true, open: false, sawmill: false })
+    }).toEqual({
+      hidden: false,
+      shown: true,
+      locked: true,
+      open: false,
+      forgeHidden: false,
+      forgeShown: true,
+      forgeLocked: true,
+      forgeOpen: false,
+      sawmill: false,
+    })
   })
 })
 

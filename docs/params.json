@@ -123,6 +123,15 @@
             "stone": 50
           }
         },
+        "workshop": {
+          "stageGameSeconds": 1800,
+          "jobs": 3,
+          "cost": {
+            "wood": 120,
+            "stone": 60,
+            "metal": 60
+          }
+        },
         "plantation": {
           "stageGameSeconds": 1800,
           "jobs": 2,
@@ -317,7 +326,8 @@
         "dig-stone",
         "wheat-ear",
         "stone-residence",
-        "bricks"
+        "bricks",
+        "tool-forge"
       ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
@@ -835,6 +845,8 @@
       "SMOKEHOUSE_FETCH_AMOUNT": 10,
       "BRICK_KILN_PROCESS_GAME_SECONDS_WORK": 16200,
       "BRICK_KILN_PROCESS_GAME_SECONDS_IDLE": 32400,
+      "WORKSHOP_PROCESS_GAME_SECONDS_WORK": 16200,
+      "WORKSHOP_PROCESS_GAME_SECONDS_IDLE": 32400,
       "CART_LOAD": 10,
       "CART_DELIVERY_MAX_EDGES": 48,
       "PLANTATION_CART_LOAD": 20,
@@ -1198,6 +1210,7 @@
         "market",
         "smokehouse",
         "brick-kiln",
+        "workshop",
         "plantation",
         "residence",
         "stone-residence",
@@ -1212,7 +1225,8 @@
         "plantation",
         "sawmill",
         "smokehouse",
-        "brick-kiln"
+        "brick-kiln",
+        "workshop"
       ],
       "BUILD_MENU": {
         "gathering": [
@@ -1228,7 +1242,8 @@
         "production": [
           "sawmill",
           "smokehouse",
-          "brick-kiln"
+          "brick-kiln",
+          "workshop"
         ],
         "home": [
           "warehouse",
@@ -1248,7 +1263,8 @@
         "clay-pit"
       ],
       "BUILDING_TECH": {
-        "brick-kiln": "bricks"
+        "brick-kiln": "bricks",
+        "workshop": "tool-forge"
       },
       "SITE_STAGES": [
         "foundation",

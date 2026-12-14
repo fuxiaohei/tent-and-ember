@@ -44,6 +44,7 @@ import {
   Storage,
   Tiles,
   Time,
+  Workshops,
 } from '@src/game/world/schema'
 
 
@@ -99,6 +100,7 @@ export const deliverResources = System(
       sawmills: writeResource(Sawmills),
       smokehouses: writeResource(Smokehouses),
       brickKilns: writeResource(BrickKilns),
+      workshops: writeResource(Workshops),
       carts: writeResource(Carts),
       storage: writeResource(Storage),
       roads: writeResource(Roads),
@@ -117,6 +119,7 @@ export const deliverResources = System(
     const mills = resources.sawmills.get()
     const shops = resources.smokehouses.get()
     const kilns = resources.brickKilns.get()
+    const forges = resources.workshops.get()
     const carts = resources.carts.get()
     const campSite = sites.find((site) => isCampBuilding(site.building))
     let camp = store.camp
@@ -130,7 +133,7 @@ export const deliverResources = System(
       warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
     /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
     const held = (): ResourceStock =>
-      totalHeldResources(aggregate(), sites, harvests, farms, mills, shops, kilns, carts)
+      totalHeldResources(aggregate(), sites, harvests, farms, mills, shops, kilns, forges, carts)
     // 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
     if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
       const current = held()
@@ -169,6 +172,7 @@ export const deliverResources = System(
     let nextMills = mills
     let nextShops = shops
     let nextKilns = kilns
+    let nextForges = forges
     let nextCarts: CartTrip[] = []
     let cartsChanged = false
     /** 这一帧卸了车的趟数，记进镇志 */
@@ -204,6 +208,11 @@ export const deliverResources = System(
             sameCoord(kiln.coord, trip.camp)
               ? { ...kiln, stored: kiln.stored + leftover }
               : kiln,
+          )
+          nextForges = nextForges.map((forge) =>
+            sameCoord(forge.coord, trip.camp)
+              ? { ...forge, stored: forge.stored + leftover }
+              : forge,
           )
         }
         settled = { ...trip, delivered: true }
@@ -319,6 +328,20 @@ export const deliverResources = System(
           load,
         })
       }
+      for (const forge of nextForges) {
+        const site = sites.find((entry) => sameCoord(entry.coord, forge.coord))
+        if (site === undefined || site.paused || site.workers.length === 0) continue
+        if (!isWorkHour(hours, workHoursOf(site.building))) continue
+        const load = cartLoadOf(site.building)
+        if (forge.stored < Math.max(forge.sendAt ?? load, load)) continue
+        if (nextCarts.some((trip) => sameCoord(trip.camp, forge.coord))) continue
+        candidates.push({
+          camp: forge.coord,
+          kind: 'tools',
+          from: accessTileOf(forge.coord, 'workshop', tiles),
+          load,
+        })
+      }
       for (const candidate of cartQueueOrder(mapSeed, now, candidates)) {
         const dest = pickStoreForCart(
           storeOptionsWithInFlight(options, nextCarts),
@@ -391,6 +414,15 @@ export const deliverResources = System(
               }
             : state,
         )
+        nextForges = nextForges.map((state) =>
+          sameCoord(state.coord, candidate.camp)
+            ? {
+                ...state,
+                stored: state.stored - candidate.load,
+                sendAt: cartDepartThreshold(mapSeed, now, candidate.camp, candidate.load),
+              }
+            : state,
+        )
         cartsChanged = true
       }
     }
@@ -406,6 +438,7 @@ export const deliverResources = System(
     if (nextMills !== mills) resources.sawmills.set(nextMills)
     if (nextShops !== shops) resources.smokehouses.set(nextShops)
     if (nextKilns !== kilns) resources.brickKilns.set(nextKilns)
+    if (nextForges !== forges) resources.workshops.set(nextForges)
     if (
       camp !== store.camp ||
       warehouses !== store.warehouses ||

@@ -63,6 +63,7 @@ export const PLACEABLE_BUILDINGS = [
   'market',
   'smokehouse',
   'brick-kiln',
+  'workshop',
   'plantation',
   'residence',
   'stone-residence',
@@ -82,6 +83,7 @@ export const PAUSABLE_BUILDINGS = [
   'sawmill',
   'smokehouse',
   'brick-kiln',
+  'workshop',
 ] as const
 
 /** 这类生产建筑有没有暂停开关（阶段由调用方判） */
@@ -123,7 +125,7 @@ export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
   gathering: ['lumber-camp', 'quarry', 'iron-mine', 'clay-pit'],
   food: ['fishery', 'plantation'],
-  production: ['sawmill', 'smokehouse', 'brick-kiln'],
+  production: ['sawmill', 'smokehouse', 'brick-kiln', 'workshop'],
   home: ['warehouse', 'residence', 'market', 'migrant-camp'],
 }
 
@@ -146,6 +148,7 @@ export function isAge3Building(building: BuildMenuItem): boolean {
 /** 这座建筑要先买下哪张科技卡才进菜单；没列的默认开放 */
 export const BUILDING_TECH: Readonly<Partial<Record<PlaceableBuilding, TechId>>> = {
   'brick-kiln': 'bricks',
+  workshop: 'tool-forge',
 }
 
 /** 这座建筑要的科技还没买：菜单藏着，落位也拦 */

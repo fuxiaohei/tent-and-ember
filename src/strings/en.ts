@@ -178,6 +178,7 @@ export const en = {
         market: 'Trade and coins',
         smokehouse: 'Firewood and smoked fish',
         'brick-kiln': 'Kiln fire and clay bricks',
+        workshop: 'Anvil and tools',
         plantation: 'Berries and seedlings',
         residence: 'More tents to live in',
         'clay-pit': 'Clay and bricks',

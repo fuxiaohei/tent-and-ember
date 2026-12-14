@@ -103,6 +103,7 @@ import {
   Tiles,
   Time,
   Villagers,
+  Workshops,
   type HostInputState,
   type StoreState,
 } from '@src/game/world/schema'
@@ -224,6 +225,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const sawmills = required(Sawmills)
       const smokehouses = required(Smokehouses)
       const brickKilns = required(BrickKilns)
+      const workshops = required(Workshops)
       const store = required(Storage)
       const consumption = required(Consumption)
       const mealPlan = required(MealPlan)
@@ -257,6 +259,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         sawmills,
         smokehouses,
         brickKilns,
+        workshops,
         store,
         consumption,
         mealPlan,
@@ -454,6 +457,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           const mill = sawmills.find((state) => sameCoord(state.coord, site.coord))
           const shop = smokehouses.find((state) => sameCoord(state.coord, site.coord))
           const kiln = brickKilns.find((state) => sameCoord(state.coord, site.coord))
+          const forge = workshops.find((state) => sameCoord(state.coord, site.coord))
           const trip = carts.find((state) => sameCoord(state.camp, site.coord))
           const progress = trip === undefined ? null : cartProgressAt(trip, time.seconds)
           const field = farm?.harvest === null || farm?.harvest === undefined
@@ -563,6 +567,28 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
                     stored: Math.floor(kiln.stored),
                     capacity: GATHER_CAPACITY,
                     full: kiln.stored >= GATHER_CAPACITY,
+                  },
+                }),
+            ...(forge === undefined
+              ? {}
+              : {
+                  process: {
+                    product: 'tools' as const,
+                    raws: [
+                      {
+                        kind: 'wood' as const,
+                        stored: forge.rawWood,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                      {
+                        kind: 'metal' as const,
+                        stored: forge.rawMetal,
+                        capacity: SMOKEHOUSE_RAW_CAPACITY,
+                      },
+                    ],
+                    stored: Math.floor(forge.stored),
+                    capacity: GATHER_CAPACITY,
+                    full: forge.stored >= GATHER_CAPACITY,
                   },
                 }),
             ...(farm === undefined
