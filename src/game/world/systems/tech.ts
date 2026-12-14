@@ -103,7 +103,7 @@ export const buyTech = System(
       offer: tech?.offer,
     }
     resources.tech.set(next)
-    // 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II 的解锁项，先记进 owned 再算上限
+    // 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II / III 的解锁项，先记进 owned 再算上限
     resources.experience.set(
       grantExperience(resources.experience.get(), resources.sites.get(), next, {
         reason: 'tech',

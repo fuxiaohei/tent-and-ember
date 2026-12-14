@@ -16,7 +16,7 @@ import {
   normalizeMealChoices,
   upkeepCostOf,
 } from '@src/game/core/consumption'
-import { age2Unlocks, experienceCapOf, settleExperienceHour } from '@src/game/core/experience'
+import { experienceCapOf, experienceUnlocksOf, settleExperienceHour } from '@src/game/core/experience'
 import { stageAt } from '@src/game/core/construction'
 import { calendarAt } from '@src/game/core/gameTime'
 import { fuelRateOf, omenOf, omenSeasonOf } from '@src/game/core/omen'
@@ -103,7 +103,7 @@ export const consumeResources = System(
     let experience = resources.experience.get()
     // 这一趟里纪元与解锁项不变，上限算一次就够
     const age = experience.state.age
-    const cap = experienceCapOf(age, age2Unlocks(sites, resources.tech.get()))
+    const cap = experienceCapOf(age, experienceUnlocksOf(age, sites, resources.tech.get()))
     let eatenFood = 0
     let eatenFish = 0
     let eatenSmokedFish = 0

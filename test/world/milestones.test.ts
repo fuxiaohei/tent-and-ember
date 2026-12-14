@@ -4,8 +4,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   CARAVAN_TILE_GAME_SECONDS,
-  EXPERIENCE_AGE2_MAX,
+  EXPERIENCE_AGE_START_MAX,
   DAY_GAME_SECONDS,
+  MILESTONE_SPECS,
   VILLAGER_MEAL_SETTLE_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { gameSecondsOf } from '@src/game/core/gameTime'
@@ -14,11 +15,11 @@ import { EMPTY_MEAL_TALLY } from '@src/game/core/consumption'
 import { parseSave, serializeSave, type GameSave } from '@src/game/core/save'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { TileCoord } from '@src/game/core/hex/coords'
-import { sameCoord } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import type { ChronicleState } from '@src/game/world/schema'
 import { advanceTo, freeSpot, placeCamp } from './harness'
+import { age3Save } from './fixtures'
 
 const DAY = DAY_GAME_SECONDS
 /** 年 1 冬 D1 / 年 2 冬 D1 / 年 2 春 D1 的零点（一季 5 天、一年 4 季） */
@@ -175,7 +176,7 @@ describe('里程碑（世界）', () => {
     const capped = createGameWorld({
       save: {
         ...base,
-        experience: { ...base.experience!, age: 2, value: EXPERIENCE_AGE2_MAX },
+        experience: { ...base.experience!, age: 2, value: EXPERIENCE_AGE_START_MAX },
         chronicle: {
           milestones: [],
           deliveries: 1,
@@ -216,7 +217,7 @@ describe('里程碑（世界）', () => {
       oldAt: chronicleOf(restored).milestones.every((entry) => entry.at > 0),
     }).toEqual({
       cappedNotices: [],
-      cappedValue: EXPERIENCE_AGE2_MAX,
+      cappedValue: EXPERIENCE_AGE_START_MAX,
       cappedSettled: ['first-delivery'],
       oldSettled: ['lumber-camp', 'quarry'],
       oldAt: true,
@@ -302,5 +303,72 @@ describe('里程碑（世界）', () => {
       incident: 3600,
       clean: null,
     })
+  })
+})
+
+
+describe('AGE III 里程碑（世界）', () => {
+  it('七条 AGE III 里程碑逐条达成一次、送对应经验并记入镇志；后续帧不重复', () => {
+    const base = age3Save()
+    const camp = base.sites[0]!.coord
+    const prior = base.chronicle?.milestones ?? []
+    const world = createGameWorld({
+      save: {
+        ...base,
+        tech: {
+          owned: ['land1', 'bricks', 'tool-forge', 'machinery'],
+          lastTaxAt: 0,
+        },
+        sites: [
+          ...base.sites,
+          {
+            building: 'stone-residence',
+            coord: neighbors(camp.col, camp.row)[0]!,
+            startedAt: base.seconds - 100000,
+            workers: [],
+            paused: false,
+          },
+        ],
+        storage: {
+          ...base.storage,
+          camp: {
+            ...base.storage.camp,
+            brick: 40,
+            tools: 30,
+          },
+        },
+        chronicle: {
+          ...base.chronicle!,
+          milestones: prior.filter((entry) => {
+            const spec = MILESTONE_SPECS.find((item) => item.id === entry.id)
+            return spec !== undefined && spec.age < 3
+          }),
+        },
+      },
+    })
+    world.tick()
+    const after = world.view()
+    const ids = settledIds(world)
+    const age3Ids = MILESTONE_SPECS.filter((spec) => spec.age === 3).map((spec) => spec.id)
+    expect({
+      done: age3Ids.filter((id) => ids.includes(id)),
+      value: after.experience.value,
+      later: (() => {
+        world.tick()
+        return {
+          count: chronicleOf(world).milestones.length,
+          value: world.view().experience.value,
+        }
+      })(),
+    }).toEqual({
+      done: age3Ids,
+      value: 4 + 4 + 4 + 4 + 4 + 4 + 6,
+      later: { count: MILESTONE_SPECS.length, value: 30 },
+    })
+    expect(
+      after.experience.notices
+        .filter((notice) => notice.reason === 'milestone')
+        .map((notice) => notice.goal),
+    ).toEqual(age3Ids)
   })
 })

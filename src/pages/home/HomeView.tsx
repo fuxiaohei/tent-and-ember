@@ -60,6 +60,7 @@ import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
 import { RestartModal } from '@src/pages/home/RestartModal'
 import { ReportPanel, pickFoundTownImage } from '@src/pages/home/ReportPanel'
+import { CityReportPanel } from '@src/pages/home/CityReportPanel'
 import { LoadModal } from '@src/pages/home/LoadModal'
 import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
 
@@ -122,8 +123,18 @@ export function HomeView(props: HomeViewProps) {
   const [report, setReport] = createSignal<FoundedView | null>(null)
   /** 建镇纪念图：建镇那一拍抽定；读档后首次开镇志补抽，之后再开沿用 */
   const [reportImage, setReportImage] = createSignal<string | null>(null)
+  /** 建城总结弹框：达成当拍自动弹一次，之后可从镇志按钮再开 */
+  const [cityReportOpen, setCityReportOpen] = createSignal(false)
+  const [cityReportFounded, setCityReportFounded] = createSignal<FoundedView | null>(null)
+  const [cityReportAt, setCityReportAt] = createSignal<number | null>(null)
+  /** 这一局自动拍下的镇子照片（object URL）；读档清空，不写入存档 */
+  const [cityReportImage, setCityReportImage] = createSignal<string | null>(null)
+  let cityReportObjectUrl: string | null = null
+  let cityReportPhotoBusy = false
+  let cityPhotoRequest = 0
   /** 弹窗开着的统称：Esc / 空格全局闸口看它 */
-  const modalOpen = (): boolean => loadOpen() || restartOpen() || reportOpen()
+  const modalOpen = (): boolean =>
+    loadOpen() || restartOpen() || reportOpen() || cityReportOpen()
   /** 弹窗前的倍率：「放弃」回到这里 */
   let speedBeforeModal: GameSpeed = DEFAULT_SPEED
   /** 总结弹框前的倍率：「继续经营」回到这里 */
@@ -209,6 +220,7 @@ export function HomeView(props: HomeViewProps) {
     stores,
     experience,
     goal,
+    founded,
     chronicle,
     placing,
     campBuilt,
@@ -258,6 +270,9 @@ export function HomeView(props: HomeViewProps) {
     onTownFounded: () => {
       setReportImage(pickFoundTownImage())
       openReport()
+    },
+    onCityCompleted: () => {
+      openCityReport(true)
     },
     onSettled: (ok) => props.onSettled?.(ok),
   })
@@ -347,6 +362,7 @@ export function HomeView(props: HomeViewProps) {
       window.clearTimeout(bubbleTimer)
       window.clearTimeout(flashTimer)
       window.clearTimeout(toastTimer)
+      disposeCityPhoto()
       disposePhoto()
       created.dispose()
       audio?.dispose()
@@ -510,6 +526,11 @@ export function HomeView(props: HomeViewProps) {
     audio?.setSeed(save.seed, loadedCalendar.season, loadedCalendar.year)
     setMapName(save.name)
     setReportImage(null)
+    setCityReportOpen(false)
+    setCityReportFounded(null)
+    setCityReportAt(null)
+    disposeCityPhoto()
+    setCityReportImage(null)
     setLoadOpen(false)
   }
 
@@ -533,6 +554,63 @@ export function HomeView(props: HomeViewProps) {
     if (driver === null) return
     driver.setSpeed(speedBeforeReport)
     setSpeed(driver.speed())
+  }
+
+  /** 释放这一局的镇子照片 object URL，并让还在路上的拍照结果作废 */
+  const disposeCityPhoto = (): void => {
+    cityPhotoRequest += 1
+    if (cityReportObjectUrl !== null) {
+      URL.revokeObjectURL(cityReportObjectUrl)
+      cityReportObjectUrl = null
+    }
+    cityReportPhotoBusy = false
+  }
+
+  /** 自动拍一张镇子照片：成功换成 object URL 交给总结弹框，失败保持占位 */
+  const captureCityPhoto = (): void => {
+    if (driver === null || cityReportPhotoBusy) return
+    const request = ++cityPhotoRequest
+    cityReportPhotoBusy = true
+    void driver.capturePhoto().then((blob) => {
+      if (request !== cityPhotoRequest) return
+      cityReportPhotoBusy = false
+      if (blob === null) return
+      if (cityReportObjectUrl !== null) URL.revokeObjectURL(cityReportObjectUrl)
+      cityReportObjectUrl = URL.createObjectURL(blob)
+      setCityReportImage(cityReportObjectUrl)
+    })
+  }
+
+  /** 打开建城总结：暂停世界；`capture` 只在达成当拍自动拍一次，重开沿用或显示占位 */
+  const openCityReport = (capture: boolean): void => {
+    if (driver === null) return
+    const view = driver.view()
+    const founded = view.founded
+    const completedAt = view.cityGoal.completedAt
+    if (founded === null || completedAt === null) return
+    setCityReportFounded(founded)
+    setCityReportAt(completedAt)
+    if (capture && cityReportImage() === null) captureCityPhoto()
+    speedBeforeReport = driver.speed()
+    driver.setSpeed(0)
+    setSpeed(driver.speed())
+    setOpenDock(null)
+    setCityReportOpen(true)
+  }
+
+  /** 「继续经营」：收起建城总结，回到弹框前的倍率 */
+  const closeCityReport = (): void => {
+    setCityReportOpen(false)
+    if (driver === null) return
+    driver.setSpeed(speedBeforeReport)
+    setSpeed(driver.speed())
+  }
+
+  /** 镇志按钮：建城完成开建城总结，否则开建镇总结 */
+  const openChronicleReport = (): void => {
+    if (driver === null) return
+    if (driver.view().cityGoal.completedAt !== null) openCityReport(false)
+    else openReport()
   }
 
   /** 打开重新开始弹窗：游戏暂停，记下当前倍率 */
@@ -617,10 +695,11 @@ export function HomeView(props: HomeViewProps) {
           <GoalBar
             goal={goal()}
             age={experience().age}
+            founded={founded()}
             chronicle={chronicle()}
             petition={petition()}
             open={openDock() === 'chronicle'}
-            onOpenReport={openReport}
+            onOpenReport={openChronicleReport}
             onOpen={(open) => {
               if (open) cancelPlacing()
               setOpenDock(open ? 'chronicle' : null)
@@ -822,6 +901,22 @@ export function HomeView(props: HomeViewProps) {
           name={mapName()}
           image={reportImage()!}
           onClose={closeReport}
+        />
+      </Show>
+      <Show
+        when={
+          cityReportOpen() &&
+          cityReportFounded() !== null &&
+          cityReportAt() !== null
+        }
+      >
+        <CityReportPanel
+          founded={cityReportFounded()!}
+          completedAt={cityReportAt()!}
+          chronicle={chronicle()}
+          name={mapName()}
+          image={cityReportImage()}
+          onClose={closeCityReport}
         />
       </Show>
       <Show when={!photo() && toastText() !== null}>

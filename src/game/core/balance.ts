@@ -657,13 +657,16 @@ export const SMOKED_FISH_MEAL_VALUE = 3
 /** 经验的总最大值：条的满宽 */
 export const EXPERIENCE_MAX = 100
 
-/** AGE II 的起始经验上限：进 AGE II 时的上限，条的压暗区从这里开始 */
-export const EXPERIENCE_AGE2_MAX = 20
+/** AGE II / III 进入时的起始经验上限：条的压暗区从这里开始 */
+export const EXPERIENCE_AGE_START_MAX = 20
 
 /** AGE II 每解锁一项（市场 / 三张科技）抬的上限 */
-export const EXPERIENCE_UNLOCK_CAP = 20
+export const EXPERIENCE_AGE2_UNLOCK_CAP = 20
 
-/** AGE II 每解锁一项（市场 / 三张科技）给的经验 */
+/** AGE III 每买一张常规科技抬的上限 */
+export const EXPERIENCE_AGE3_UNLOCK_CAP = 10
+
+/** 解锁一项给的经验（AGE II / III 共用） */
 export const EXPERIENCE_UNLOCK_GAIN = 10
 
 /** 经验的每日结算时刻：凌晨 4 点（游戏小时） */
@@ -691,7 +694,10 @@ export interface MilestoneSpec {
   readonly target?: number
 }
 
-/** 十八张里程碑，顺序就是目标条的引导顺序 */
+/** 建城收尾要求的最低人口 */
+export const CITY_GOAL_POPULATION = 30
+
+/** 二十五张里程碑，顺序就是目标条的引导顺序 */
 export const MILESTONE_SPECS = [
   { id: 'lumber-camp', age: 1, xp: 4 },
   { id: 'first-delivery', age: 1, xp: 2 },
@@ -711,6 +717,13 @@ export const MILESTONE_SPECS = [
   { id: 'people-grown', age: 2, xp: 4, target: 16 },
   { id: 'coin-purse', age: 2, xp: 4, target: 100 },
   { id: 'grand-festival', age: 2, xp: 4, target: 1 },
+  { id: 'new-land', age: 3, xp: 4 },
+  { id: 'brick-stock', age: 3, xp: 4, target: 40 },
+  { id: 'tool-stock', age: 3, xp: 4, target: 30 },
+  { id: 'stone-residence', age: 3, xp: 4 },
+  { id: 'bricks', age: 3, xp: 4 },
+  { id: 'tool-forge', age: 3, xp: 4 },
+  { id: 'machinery', age: 3, xp: 6 },
 ] as const satisfies readonly MilestoneSpec[]
 
 export type MilestoneId = (typeof MILESTONE_SPECS)[number]['id']

@@ -701,14 +701,16 @@
       "VILLAGER_MEAL_SETTLE_GAME_SECONDS": 3600,
       "SMOKED_FISH_MEAL_VALUE": 3,
       "EXPERIENCE_MAX": 100,
-      "EXPERIENCE_AGE2_MAX": 20,
-      "EXPERIENCE_UNLOCK_CAP": 20,
+      "EXPERIENCE_AGE_START_MAX": 20,
+      "EXPERIENCE_AGE2_UNLOCK_CAP": 20,
+      "EXPERIENCE_AGE3_UNLOCK_CAP": 10,
       "EXPERIENCE_UNLOCK_GAIN": 10,
       "EXPERIENCE_SETTLE_HOUR": 4,
       "EXPERIENCE_DAILY_GAIN": 3,
       "EXPERIENCE_CAMP_GAIN": 20,
       "EXPERIENCE_STARVE_HOURS": 6,
       "EXPERIENCE_UPKEEP_HOURS": 12,
+      "CITY_GOAL_POPULATION": 30,
       "MILESTONE_SPECS": [
         {
           "id": "lumber-camp",
@@ -805,6 +807,43 @@
           "age": 2,
           "xp": 4,
           "target": 1
+        },
+        {
+          "id": "new-land",
+          "age": 3,
+          "xp": 4
+        },
+        {
+          "id": "brick-stock",
+          "age": 3,
+          "xp": 4,
+          "target": 40
+        },
+        {
+          "id": "tool-stock",
+          "age": 3,
+          "xp": 4,
+          "target": 30
+        },
+        {
+          "id": "stone-residence",
+          "age": 3,
+          "xp": 4
+        },
+        {
+          "id": "bricks",
+          "age": 3,
+          "xp": 4
+        },
+        {
+          "id": "tool-forge",
+          "age": 3,
+          "xp": 4
+        },
+        {
+          "id": "machinery",
+          "age": 3,
+          "xp": 6
         }
       ],
       "GATHER_CAPACITY": 100,

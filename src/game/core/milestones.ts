@@ -13,6 +13,7 @@ import {
   MILESTONE_SPECS,
   type MilestoneId,
   type MilestoneSpec,
+  type TechId,
 } from '@src/game/core/balance'
 import { stageAt, type BuildSite, type PlaceableBuilding } from '@src/game/core/construction'
 import { MEAL_VALUE, winterConsumptionOf, type MealKind } from '@src/game/core/consumption'
@@ -38,6 +39,10 @@ export interface MilestoneFacts {
   /** 办成的节庆场次 */
   readonly festivals: number
   readonly calendar: GameCalendar
+  /** 已买下的科技 id */
+  readonly techOwned: readonly TechId[]
+  /** 已解锁的地块号（0 = 主岛） */
+  readonly parcels: readonly number[]
 }
 
 /** 能数进度的目标：当前 / 目标 */
@@ -61,6 +66,8 @@ export function milestoneFactsOf(input: {
   readonly festivals: number
   readonly incidentAt: number | null
   readonly age: number
+  readonly techOwned: readonly TechId[]
+  readonly parcels: readonly number[]
 }): MilestoneFacts {
   return {
     seconds: input.seconds,
@@ -77,6 +84,8 @@ export function milestoneFactsOf(input: {
     trades: input.trades,
     festivals: input.festivals,
     calendar: calendarAt(input.seconds),
+    techOwned: input.techOwned,
+    parcels: input.parcels,
   }
 }
 
@@ -102,6 +111,8 @@ const COUNTERS: Partial<Record<MilestoneId, (facts: MilestoneFacts) => number>> 
   'people-grown': (facts) => facts.people,
   'coin-purse': (facts) => facts.storage.coin,
   'grand-festival': (facts) => facts.festivals,
+  'brick-stock': (facts) => facts.storage.brick,
+  'tool-stock': (facts) => facts.storage.tools,
 }
 
 /** 已建成里有这一种建筑 */
@@ -142,6 +153,13 @@ const JUDGES: Record<MilestoneId, (facts: MilestoneFacts, spec: MilestoneRef) =>
   'people-grown': counted,
   'coin-purse': counted,
   'grand-festival': counted,
+  'new-land': (facts) => facts.techOwned.includes('land1') && facts.parcels.length > 1,
+  'brick-stock': counted,
+  'tool-stock': counted,
+  'stone-residence': (facts) => built(facts, 'stone-residence'),
+  bricks: (facts) => facts.techOwned.includes('bricks'),
+  'tool-forge': (facts) => facts.techOwned.includes('tool-forge'),
+  machinery: (facts) => facts.techOwned.includes('machinery'),
 }
 
 /** 一条里程碑此刻达没达成 */

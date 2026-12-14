@@ -2,43 +2,73 @@
  * 经验：涨跌规则、读数与变动通知。
  *
  * 只做涨跌，不做消费：有人的平安日 +3（空镇没村民不发），断粮 / 维护欠费按小时扣，值域 [0, 当前上限]。
- * 上限跟着纪元与解锁项走（`experienceCapOf`）：AGE I 满格，AGE II 按解锁项（市场 / 科技）抬。
+ * 上限跟着纪元与解锁项走（`experienceCapOf`）：AGE I 满格，AGE II / III 从 20 起按解锁项抬。
  * 每小时跟着消耗的节拍结算一次（`settleExperienceHour`），凌晨 4 点发日奖励。
  * 每一次实际生效的涨跌都排进变动队列（`notices`），顶部 toast 按它报消息；队列瞬时，不入档。
  *
  * 只产出数据，不依赖 three / DOM。
  */
 import {
+  AGE3_TECH_SPECS,
   DAY_GAME_SECONDS,
-  EXPERIENCE_AGE2_MAX,
+  EXPERIENCE_AGE2_UNLOCK_CAP,
+  EXPERIENCE_AGE3_UNLOCK_CAP,
+  EXPERIENCE_AGE_START_MAX,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
   EXPERIENCE_SETTLE_HOUR,
   EXPERIENCE_STARVE_HOURS,
-  EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UPKEEP_HOURS,
+  TECH_SPECS,
   type MilestoneId,
+  type TechId,
 } from '@src/game/core/balance'
 import type { BuildSite } from '@src/game/core/construction'
 import type { ResourceKind } from '@src/game/core/resources'
 import type { TechState } from '@src/game/world/schema'
 
+const AGE2_TECH_IDS: ReadonlySet<TechId> = new Set(TECH_SPECS.map((entry) => entry.id))
+/** 8 张常规 AGE III 科技卡：`land1`（拓土）不计入经验上限 */
+const AGE3_REGULAR_TECH_IDS: ReadonlySet<TechId> = new Set(
+  AGE3_TECH_SPECS.filter((entry) => entry.id !== 'land1').map((entry) => entry.id),
+)
+
 /**
- * 当前纪元的经验上限：AGE I 是总最大值；AGE II 从 `EXPERIENCE_AGE2_MAX` 起，
- * 每解锁一项（`age2Unlocks`）抬 `EXPERIENCE_UNLOCK_CAP`，封在总最大值；
- * AGE III 起平推总最大值，不再看解锁项。
+ * 当前纪元的经验上限：AGE I 是总最大值；AGE II 从 20 起，
+ * 每解锁一项（`age2Unlocks`）抬 20；AGE III 同样从 20 起，
+ * 每买一张常规 AGE III 科技（`age3Unlocks`）抬 10，封在总最大值。
  * 这是上限的唯一来源：上限不入档，由世界状态派生，规则与 UI 都跟着走。
- * 新纪元的规则在这里加分支；没写到分支的纪元按 AGE II 的算法算。
  */
 export function experienceCapOf(age: number, unlocks: number): number {
   if (age < 2) return EXPERIENCE_MAX
-  if (age >= 3) return EXPERIENCE_MAX
-  return Math.min(EXPERIENCE_AGE2_MAX + unlocks * EXPERIENCE_UNLOCK_CAP, EXPERIENCE_MAX)
+  if (age >= 3) {
+    return Math.min(
+      EXPERIENCE_AGE_START_MAX + unlocks * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_MAX,
+    )
+  }
+  return Math.min(EXPERIENCE_AGE_START_MAX + unlocks * EXPERIENCE_AGE2_UNLOCK_CAP, EXPERIENCE_MAX)
 }
 
-/** AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的科技 */
+/** AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的 AGE II 科技 */
 export function age2Unlocks(sites: readonly BuildSite[], tech: TechState | null): number {
-  return (sites.some((site) => site.building === 'market') ? 1 : 0) + (tech?.owned.length ?? 0)
+  const techCount = new Set(tech?.owned.filter((id) => AGE2_TECH_IDS.has(id)) ?? []).size
+  return (sites.some((site) => site.building === 'market') ? 1 : 0) + techCount
+}
+
+/** AGE III 的解锁项数：已买下的 8 张常规 AGE III 科技（`land1` 不算） */
+export function age3Unlocks(tech: TechState | null): number {
+  return new Set(tech?.owned.filter((id) => AGE3_REGULAR_TECH_IDS.has(id)) ?? []).size
+}
+
+/** 当前纪元的解锁项数：AGE III 数常规科技，其余走 AGE II 口径（市场 + AGE II 科技） */
+export function experienceUnlocksOf(
+  age: number,
+  sites: readonly BuildSite[],
+  tech: TechState | null,
+): number {
+  if (age < 2) return 0
+  return age >= 3 ? age3Unlocks(tech) : age2Unlocks(sites, tech)
 }
 
 /** 经验条读数：当前值 / 当前上限 / 总最大值 / 当前纪元 + 还没被事件流取走的变动 */
@@ -110,15 +140,22 @@ function settleGateAt(at: number): number {
   return at >= gate ? gate : gate - DAY_GAME_SECONDS
 }
 
-/** 状态 → 条的读数；`unlocks` 见 `age2Unlocks`，上限按它算 */
+/** 把经验值夹进 [0, cap]：读旧档 / 视图用，不往回补数 */
+export function clampExperience(state: ExperienceState, cap: number): ExperienceState {
+  const value = Math.min(Math.max(state.value, 0), cap)
+  return value === state.value ? state : { ...state, value }
+}
+
+/** 状态 → 条的读数；`unlocks` 见 `experienceUnlocksOf`，上限按它算 */
 export function experienceViewOf(
   state: ExperienceState,
   unlocks: number,
   notices: readonly ExperienceNotice[] = [],
 ): ExperienceView {
+  const cap = experienceCapOf(state.age, unlocks)
   return {
-    value: state.value,
-    cap: experienceCapOf(state.age, unlocks),
+    value: Math.min(Math.max(state.value, 0), cap),
+    cap,
     max: EXPERIENCE_MAX,
     age: state.age,
     notices,
@@ -175,7 +212,7 @@ export function grantExperience(
     readonly order?: readonly ResourceKind[]
   },
 ): ExperienceRuntime {
-  const cap = experienceCapOf(runtime.state.age, age2Unlocks(sites, tech))
+  const cap = experienceCapOf(runtime.state.age, experienceUnlocksOf(runtime.state.age, sites, tech))
   const state = addExperience(runtime.state, change.amount, cap)
   return noticeExperience(runtime, state, [
     {

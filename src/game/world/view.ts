@@ -457,6 +457,12 @@ export interface PetitionView extends PetitionWish {
   readonly result: 'done' | 'fall' | null
 }
 
+/** 建城收尾读数：完成时刻与当前是否满足条件 */
+export interface CityGoalView {
+  readonly completedAt: number | null
+  readonly met: boolean
+}
+
 export interface WorldView {
   /** 游戏总秒数 */
   readonly seconds: number
@@ -525,6 +531,8 @@ export interface WorldView {
   readonly chronicle: ChronicleView
   /** 已建镇：总结弹框的数字；还没建镇是 `null` */
   readonly founded: FoundedView | null
+  /** 建城收尾：完成时刻与当前是否全满足 */
+  readonly cityGoal: CityGoalView
   /** 选中那个人的名片读数：没选中 / 人不在了是 `null` */
   readonly selectedVillager: SelectedVillagerView | null
   /** 营地升级成 grand camp 卡在哪一项：`null` = 条件齐了（经验到顶 + 付得起 + 有附属格空位） */

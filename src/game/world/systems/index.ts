@@ -36,6 +36,7 @@ import { growPlantings } from '@src/game/world/systems/planting'
 import { buyTech, refreshOffer, settleTax } from '@src/game/world/systems/tech'
 import { unlockLand } from '@src/game/world/systems/expansion'
 import { settleMilestones } from '@src/game/world/systems/milestones'
+import { settleCityGoals } from '@src/game/world/systems/cityGoals'
 
 export const gameSchedule = schedule(
   advanceTime,
@@ -78,4 +79,5 @@ export const gameSchedule = schedule(
   settlePetitions,
   settleTax,
   settleMilestones,
+  settleCityGoals,
 )

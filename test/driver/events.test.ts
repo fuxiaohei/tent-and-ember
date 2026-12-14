@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { sameCoord } from '@src/game/core/hex/coords'
 
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import { type GameEvent } from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp, placeResidence } from '../world/harness'
 
 import {
-  EXPERIENCE_AGE2_MAX,
-  EXPERIENCE_UNLOCK_CAP,
+  EXPERIENCE_AGE_START_MAX,
+  EXPERIENCE_AGE2_UNLOCK_CAP,
   EXPERIENCE_UNLOCK_GAIN,
 } from '@src/game/core/balance'
 
@@ -49,7 +48,7 @@ describe('事件流', () => {
     const { driver, events } = makeDriver()
     driver.loadGame({
       ...saved,
-      experience: { ...saved.experience!, age: 2, value: EXPERIENCE_AGE2_MAX },
+      experience: { ...saved.experience!, age: 2, value: EXPERIENCE_AGE_START_MAX },
     })
     const xpEvents = (): GameEvent[] =>
       events.filter((event) => event.type === 'experience-changed')
@@ -60,8 +59,8 @@ describe('事件流', () => {
       { type: 'experience-changed', reason: 'tech', delta: EXPERIENCE_UNLOCK_GAIN },
     ])
     expect(driver.view().experience).toMatchObject({
-      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN,
-      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      value: EXPERIENCE_AGE_START_MAX + EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
     })
     driver.step(0)
     expect(xpEvents()).toHaveLength(1)

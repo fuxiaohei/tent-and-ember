@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   CAMP_UPGRADE_POP,
-  EXPERIENCE_AGE2_MAX,
+  DAY_GAME_SECONDS,
+  EXPERIENCE_AGE_START_MAX,
+  EXPERIENCE_AGE2_UNLOCK_CAP,
+  EXPERIENCE_AGE3_UNLOCK_CAP,
   GREAT_CAMP_UPGRADE_COST,
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
-  EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UNLOCK_GAIN,
   GAME_SECONDS_PER_REAL_SECOND,
   START_GAME_SECONDS,
   VILLAGERS_PER_HOME,
+  type TechId,
 } from '@src/game/core/balance'
 import {
   buildBlock,
@@ -22,15 +25,14 @@ import type { ExperienceState } from '@src/game/core/experience'
 
 import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
 
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'
 
 import { createGameWorld } from '@src/game/world/gameWorld'
 
-import { freeSpot } from './harness'
-import { age2Save, age2Town, campSave, fedSave, greatCampSave } from './fixtures'
+import { advanceTo, freeSpot } from './harness'
+import { age2Save, age2Town, age3Save, campSave, fedSave, greatCampSave } from './fixtures'
 
 describe('经验接线', () => {
   /** 建好营地再说话：没村民没楼就没有断粮 / 欠费的事实 */
@@ -126,7 +128,7 @@ describe('营地升级', () => {
         (next) => site.annexes?.some((annex) => sameCoord(next, annex)) ?? false,
       ),
     ).toBe(true)
-    expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
+    expect(after.experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE_START_MAX })
     expect(after.storage).toEqual(EMPTY_RESOURCES)
     expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
     expect(after.campUpgrade).not.toBeNull()
@@ -227,13 +229,13 @@ describe('大营建镇', () => {
     expect(hexDistance(site.annexes![0]!, site.annexes![1]!)).toBe(1)
     expect(hexDistance(spot, site.annexes![0]!)).toBe(1)
     expect(hexDistance(spot, site.annexes![1]!)).toBe(1)
-    expect(after.experience).toMatchObject({ value: 0, age: 3, cap: EXPERIENCE_MAX })
+    expect(after.experience).toMatchObject({ value: 0, age: 3, cap: EXPERIENCE_AGE_START_MAX })
     expect(after.founded).toMatchObject({ at: after.seconds, days: 1 })
     expect(after.population.people).toBe(before.population.people + CAMP_UPGRADE_POP)
     expect(housingOf('great-camp')).toBe(VILLAGERS_PER_HOME * 3)
     expect(after.homes[0]).toMatchObject({ capacity: VILLAGERS_PER_HOME * 3 })
     expect(after.storage).toEqual(EMPTY_RESOURCES)
-    expect(after.goal.kind).toBe('founded')
+    expect(after.goal.kind).toBe('milestone')
   })
 
   it('补人从最大 id 续号：离乡后再建镇，id 与名字都不撞', () => {
@@ -332,24 +334,24 @@ describe('大营建镇', () => {
 describe('AGE II 解锁', () => {
   it('建市场：经验 +10、上限 20 → 40，交出一条 market 变动；经验顶在 20 时再建读数是 30 / 40', () => {
     const world = createGameWorld({ save: age2Save(0) })
-    expect(world.view().experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE2_MAX })
+    expect(world.view().experience).toMatchObject({ value: 0, age: 2, cap: EXPERIENCE_AGE_START_MAX })
     world.input.place = { building: 'market', coord: freeSpot(world.view(), 'market')! }
     world.tick()
     expect(world.view().experience).toMatchObject({
       value: EXPERIENCE_UNLOCK_GAIN,
-      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      cap: EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
     })
     expect(world.view().experience.notices).toEqual([
       expect.objectContaining({ reason: 'market', delta: EXPERIENCE_UNLOCK_GAIN }),
     ])
 
     // 旧上限已经顶满：先抬上限再给，+10 不被 20 截断
-    const full = createGameWorld({ save: age2Save(EXPERIENCE_AGE2_MAX) })
+    const full = createGameWorld({ save: age2Save(EXPERIENCE_AGE_START_MAX) })
     full.input.place = { building: 'market', coord: freeSpot(full.view(), 'market')! }
     full.tick()
     expect(full.view().experience).toMatchObject({
-      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN,
-      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      value: EXPERIENCE_AGE_START_MAX + EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
     })
   })
 
@@ -363,9 +365,9 @@ describe('AGE II 解锁', () => {
       caps.push(world.view().experience.cap)
     }
     expect(caps).toEqual([
-      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
-      EXPERIENCE_AGE2_MAX + 2 * EXPERIENCE_UNLOCK_CAP,
-      EXPERIENCE_AGE2_MAX + 3 * EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 2 * EXPERIENCE_AGE2_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 3 * EXPERIENCE_AGE2_UNLOCK_CAP,
     ])
     expect(world.view().experience.notices.map((notice) => notice.reason)).toEqual([
       'tech',
@@ -382,20 +384,94 @@ describe('AGE II 解锁', () => {
   })
 
   it('小时结算按派生上限封顶：顶在 20 时买一张科技，平安过 04:00 涨过 20；上限不入档，读回照解锁项算', () => {
-    const world = createGameWorld({ save: age2Save(EXPERIENCE_AGE2_MAX) })
+    const world = createGameWorld({ save: age2Save(EXPERIENCE_AGE_START_MAX) })
     world.input.buyTech = 'corn'
     world.tick()
     // 01:10 往后推 3 小时，跨过 04:00 的日奖励
     world.input.realSeconds = (3 * 3600) / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
     expect(world.view().experience.value).toBe(
-      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
+      EXPERIENCE_AGE_START_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
     )
 
     const restored = createGameWorld({ save: world.save() })
     expect(restored.view().experience).toMatchObject({
-      value: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
-      cap: EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
+      value: EXPERIENCE_AGE_START_MAX + EXPERIENCE_UNLOCK_GAIN + EXPERIENCE_DAILY_GAIN,
+      cap: EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
     })
+  })
+})
+
+
+describe('AGE III 经验上限', () => {
+  const AGE3_REGULAR: readonly TechId[] = [
+    'cabbage-head',
+    'wheat-ear',
+    'stone-residence',
+    'bricks',
+    'dig-stone',
+    'tool-forge',
+    'machinery',
+    'stone-roads',
+  ]
+
+  it('买 8 张常规科技：每张上限 +10、送 +10 经验，全部买齐上限 100；land1 不抬上限', () => {
+    const world = createGameWorld({ save: age3Save(0) })
+    expect(world.view().experience).toMatchObject({
+      value: 0,
+      age: 3,
+      cap: EXPERIENCE_AGE_START_MAX,
+    })
+    for (const [index, id] of AGE3_REGULAR.entries()) {
+      world.input.buyTech = id
+      world.tick()
+      expect(world.view().experience).toMatchObject({
+        value: (index + 1) * EXPERIENCE_UNLOCK_GAIN,
+        cap: EXPERIENCE_AGE_START_MAX + (index + 1) * EXPERIENCE_AGE3_UNLOCK_CAP,
+      })
+    }
+    expect(world.view().experience.cap).toBe(EXPERIENCE_MAX)
+    world.input.buyTech = 'land1'
+    world.tick()
+    expect(world.view().experience).toMatchObject({
+      value: 9 * EXPERIENCE_UNLOCK_GAIN,
+      cap: EXPERIENCE_MAX,
+    })
+  })
+
+  it('小时结算按派生上限封顶：顶在 20 不会再涨；买一张科技后上限变 30 并接住 +10', () => {
+    const world = createGameWorld({ save: age3Save(18) })
+    const nextFour =
+      (Math.floor(world.view().seconds / DAY_GAME_SECONDS) + 1) * DAY_GAME_SECONDS + 4 * 3600
+    advanceTo(world, nextFour + 2 * 3600)
+    expect(world.view().experience).toMatchObject({ value: 20, cap: 20 })
+    advanceTo(world, nextFour + DAY_GAME_SECONDS + 2 * 3600)
+    expect(world.view().experience).toMatchObject({ value: 20, cap: 20 })
+    world.input.buyTech = 'bricks'
+    world.tick()
+    expect(world.view().experience).toMatchObject({ value: 30, cap: 30 })
+  })
+
+  it('旧 AGE III 档经验超过新上限：读档按已买常规科技算上限并把值夹紧，不往回补数', () => {
+    const base = age3Save(100)
+    const noTech = createGameWorld({
+      save: {
+        ...base,
+        tech: null,
+        experience: { ...base.experience!, age: 3, value: 100 },
+      },
+    })
+    expect(noTech.view().experience).toMatchObject({ value: 20, cap: 20 })
+    expect(noTech.save().experience?.value).toBe(20)
+
+    const withBricks = createGameWorld({
+      save: {
+        ...base,
+        tech: { owned: ['bricks', 'land1'], lastTaxAt: 0 },
+        experience: { ...base.experience!, age: 3, value: 100 },
+      },
+    })
+    expect(withBricks.view().experience).toMatchObject({ value: 30, cap: 30 })
+    expect(withBricks.save().experience?.value).toBe(30)
   })
 })

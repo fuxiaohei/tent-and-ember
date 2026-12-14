@@ -33,6 +33,8 @@ export interface GameEventPort {
   readonly showBubble: ShowBubble
   /** 建镇成功：抽纪念图并弹总结（弹框状态留在壳里） */
   readonly onTownFounded: () => void
+  /** 建城收尾达成：自动拍镇子照片并弹建城总结（弹框状态留在壳里） */
+  readonly onCityCompleted: () => void
   readonly onSettled: (ok: boolean) => void
 }
 
@@ -102,6 +104,9 @@ export function createGameEventHandler(port: GameEventPort): (event: GameEvent) 
         break
       case 'town-founded':
         port.onTownFounded()
+        break
+      case 'city-completed':
+        port.onCityCompleted()
         break
       case 'build-blocked':
         port.showBubble(

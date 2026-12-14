@@ -25,7 +25,7 @@ import {
   EMPTY_MEAL_TALLY,
   normalizeMealChoices,
 } from '@src/game/core/consumption'
-import { initialExperience } from '@src/game/core/experience'
+import { clampExperience, experienceCapOf, experienceUnlocksOf, initialExperience } from '@src/game/core/experience'
 import type { FishStock } from '@src/game/core/hex/fish'
 
 import { scopedTiles, type TileMap } from '@src/game/core/hex/tiles'
@@ -89,6 +89,7 @@ const EMPTY_CHRONICLE: ChronicleState = {
   petitions: 0,
   orders: 0,
   foundedAt: null,
+  cityCompletedAt: null,
   events: [],
   departures: 0,
 }
@@ -197,6 +198,19 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     orders: restoredOrders,
     supplies: restoredSupplies,
   } = restoreWorld({ saved, resources: options.resources, startSeconds, grid, tiles })
+  /** 读档时旧 AGE III 经验可能高于新上限：按派生上限夹紧一次 */
+  const restoredExperience =
+    saved?.experience === undefined
+      ? initialExperience(startSeconds)
+      : (() => {
+          const state = { ...saved.experience, age: saved.experience.age ?? 1 }
+          if (state.age < 3) return state
+          const cap = experienceCapOf(
+            state.age,
+            experienceUnlocksOf(state.age, restoredSites, restoredTech),
+          )
+          return clampExperience(state, cap)
+        })()
   const runtime = Runtime.make({
     resources: [
       [Grid, grid],
@@ -270,15 +284,18 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
       // 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 `tax` 字段读成已买 Taxation
       [Tech, restoredTech],
       // 经验是后加的：旧档没有它，按初始态读，不往回补数；变动队列不入档
-      [Experience, {
-        state:
-          saved?.experience === undefined
-            ? initialExperience(startSeconds)
-            : { ...saved.experience, age: saved.experience.age ?? 1 },
-        notices: [],
-      }],
+      [Experience, { state: restoredExperience, notices: [] }],
       // 镇志是后加的：旧档没有它，按空镇志读；已满足的里程碑下一帧照常达成
-      [Chronicle, saved?.chronicle === undefined ? EMPTY_CHRONICLE : { ...EMPTY_CHRONICLE, ...saved.chronicle }],
+      [
+        Chronicle,
+        saved?.chronicle === undefined
+          ? EMPTY_CHRONICLE
+          : {
+              ...EMPTY_CHRONICLE,
+              ...saved.chronicle,
+              cityCompletedAt: saved.chronicle.cityCompletedAt ?? null,
+            },
+      ],
       // 节庆是后加的：旧档没这一项 / 只带旧字段，按没确认、没办过读
       [
         Festival,

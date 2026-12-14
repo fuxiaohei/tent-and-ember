@@ -1,7 +1,7 @@
 /**
  * 目标条：时间栏与资源栏之间的一条按钮，始终写着下一个目标。
  * 整条是一颗按钮，点开正下方的镇志面板（与底部面板互斥，Esc 收起）；
- * 建镇后主行是 AGE III 标题 + 两条占位任务，末尾多一颗镇志图标开总结弹框。
+ * 建镇后主行跟踪 AGE III 里程碑与建城进度，末尾镇志图标开建镇 / 建城总结弹框。
  */
 import { Show } from 'solid-js'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
@@ -16,6 +16,8 @@ interface GoalBarProps {
   readonly goal: GoalView
   /** 当前纪元：收尾句按它选 */
   readonly age: number
+  /** 已建镇：标题切 AGE III，末尾显示镇志 / 总结按钮 */
+  readonly founded: boolean
   readonly chronicle: ChronicleView
   /** 这条愿望（还在等的那条）：第二行按它写 */
   readonly petition: PetitionView | null
@@ -28,14 +30,15 @@ interface GoalBarProps {
 export function GoalBar(props: GoalBarProps) {
   /** 主行标题：建镇后换成 AGE III 标题 */
   const label = (): string =>
-    props.goal.kind === 'founded' ? strings.goals.age3.title : strings.goals.label
+    props.founded ? strings.goals.age3.title : strings.goals.label
 
   /** 一句目标文字 */
   const text = (): string => {
     const goal = props.goal
     if (goal.kind === 'camp') return strings.goals.camp
-    if (goal.kind === 'founded') return strings.goals.age3.tasks.join(' · ')
+    if (goal.kind === 'founded') return strings.goals.age3.done
     if (goal.kind === 'milestone') return strings.goals.name[goal.id]
+    if (props.age >= 3) return strings.goals.age[3]
     return props.age >= 2 ? strings.goals.age[2] : strings.goals.age[1]
   }
 
@@ -105,7 +108,7 @@ export function GoalBar(props: GoalBarProps) {
             </span>
           </Show>
         </button>
-        <Show when={props.goal.kind === 'founded'}>
+        <Show when={props.founded}>
           <button
             type="button"
             class="home_goal-report"
@@ -119,7 +122,11 @@ export function GoalBar(props: GoalBarProps) {
       </div>
       <Show when={props.open}>
         <div class="home_goal-popups">
-          <ChroniclePanel entries={props.chronicle.entries} events={props.chronicle.events} />
+          <ChroniclePanel
+            age={props.age}
+            entries={props.chronicle.entries}
+            events={props.chronicle.events}
+          />
         </div>
       </Show>
     </div>

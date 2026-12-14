@@ -39,6 +39,7 @@ import {
   winterDaysLeftAt,
 } from '@src/game/core/gameTime'
 import { festivalCostOf } from '@src/game/core/festival'
+import { cityGoalMet } from '@src/game/core/cityGoals'
 import { fuelRateOf, omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { isFrozenSeason } from '@src/game/core/season'
 import { sameCoord, tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -47,7 +48,7 @@ import type { MapProps } from '@src/game/core/hex/props'
 import { caravanVisitAt } from '@src/game/core/caravan'
 import { buyOfferOf, tradeOfferOf, tradePoolOf, tradableLotsOf } from '@src/game/core/trade'
 import { dailyConsumptionOf, winterConsumptionOf } from '@src/game/core/consumption'
-import { age2Unlocks, experienceCapOf, experienceViewOf } from '@src/game/core/experience'
+import { experienceCapOf, experienceUnlocksOf, experienceViewOf } from '@src/game/core/experience'
 import {
   milestoneFactsOf,
   milestoneProgressOf,
@@ -115,6 +116,7 @@ import {
   guestViewOf,
   homesOf,
   selectedVillagerOf,
+  type CityGoalView,
   type ChronicleView,
   type FoundedView,
   type GoalView,
@@ -338,6 +340,9 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         (sum, store) => sum + Math.max(0, store.capacity - store.total),
         0,
       )
+      const techOwned = tech?.owned ?? []
+      const experienceUnlocks = experienceUnlocksOf(experience.state.age, sites, tech)
+      const experienceCap = experienceCapOf(experience.state.age, experienceUnlocks)
       const facts = milestoneFactsOf({
         seconds: time.seconds,
         sites,
@@ -349,20 +354,39 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         festivals: chronicleState.festivals,
         incidentAt: chronicleState.incidentAt,
         age: experience.state.age,
+        techOwned,
+        parcels: expansionState.parcels,
       })
       const doneMilestones = new Set(chronicleState.milestones.map((entry) => entry.id))
       const nextMilestone = nextMilestoneOf(doneMilestones, experience.state.age)
+      const stoneResidences = sites.filter(
+        (site) =>
+          site.building === 'stone-residence' && stageAt(site, time.seconds) === 'finished',
+      ).length
+      const cityGoal: CityGoalView = {
+        completedAt: chronicleState.cityCompletedAt ?? null,
+        met:
+          chronicleState.foundedAt !== null &&
+          cityGoalMet({
+            value: experience.state.value,
+            cap: experienceCap,
+            people: villagers.length,
+            techOwned,
+            parcels: expansionState.parcels,
+            stoneResidences,
+          }),
+      }
       const goal: GoalView =
-        chronicleState.foundedAt !== null
-          ? { kind: 'founded' }
-          : !sites.some((site) => isCampBuilding(site.building))
-            ? { kind: 'camp' }
+        !sites.some((site) => isCampBuilding(site.building))
+          ? { kind: 'camp' }
+          : cityGoal.completedAt !== null
+            ? { kind: 'founded' }
             : nextMilestone === null
               ? {
                   kind: 'age',
                   progress: {
-                    current: experience.state.value,
-                    target: experienceCapOf(experience.state.age, age2Unlocks(sites, tech)),
+                    current: Math.min(experience.state.value, experienceCap),
+                    target: experienceCap,
                   },
                 }
               : {
@@ -686,14 +710,11 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
             omenFuelRate,
           ),
         },
-        experience: experienceViewOf(
-          experience.state,
-          age2Unlocks(sites, tech),
-          experience.notices,
-        ),
+        experience: experienceViewOf(experience.state, experienceUnlocks, experience.notices),
         goal,
         chronicle: chronicleView,
         founded,
+        cityGoal,
         selectedVillager: selectedVillagerOf(
           villagers,
           sites,

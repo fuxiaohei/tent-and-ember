@@ -12,6 +12,7 @@ import { addStock } from '@src/game/core/resources'
 import {
   Chronicle,
   Experience,
+  Expansion,
   MealPlan,
   Sites,
   Storage,
@@ -30,6 +31,7 @@ export const settleMilestones = System(
       storage: readResource(Storage),
       mealPlan: readResource(MealPlan),
       tech: readResource(Tech),
+      expansion: readResource(Expansion),
       chronicle: writeResource(Chronicle),
       experience: writeResource(Experience),
     },
@@ -53,6 +55,8 @@ export const settleMilestones = System(
       festivals: chronicle.festivals,
       incidentAt: chronicle.incidentAt,
       age: resources.experience.get().state.age,
+      techOwned: resources.tech.get()?.owned ?? [],
+      parcels: resources.expansion.get().parcels,
     })
     const done = new Set(chronicle.milestones.map((entry) => entry.id))
     let next = chronicle

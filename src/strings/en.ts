@@ -450,19 +450,16 @@ export const en = {
     age: {
       1: 'Fill the experience bar to upgrade the camp',
       2: 'Fill the experience bar to found the town',
-    } satisfies Record<1 | 2, string>,
+      3: 'Complete the AGE III goals to finish the town',
+    } satisfies Record<1 | 2 | 3, string>,
     /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
     founded: 'Chronicle',
-    /** AGE III goal bar after founding: a title and placeholder tasks (text only, no tracking); the Chronicle's AGE III / IV columns list them too */
+    /** AGE III 标题与收尾完成句 */
     age3: {
       title: 'AGE III',
-      tasks: ['Build the clay pit', 'Research the land tech'],
+      done: 'Town complete',
     },
-    age4: {
-      title: 'AGE IV',
-      tasks: ['Build the town hall', 'Research the machinery tech'],
-    },
-    /** 十八条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
+    /** 二十五条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
     name: {
       'lumber-camp': 'Build a lumber camp',
       'first-delivery': 'Receive the first cart delivery',
@@ -482,6 +479,13 @@ export const en = {
       'smoked-stock': 'Stockpile smoked fish',
       'people-grown': 'Grow the population',
       'coin-purse': 'Save up coins',
+      'new-land': 'Open the second parcel',
+      'brick-stock': 'Stockpile bricks',
+      'tool-stock': 'Stockpile tools',
+      'stone-residence': 'Build a stone residence',
+      bricks: 'Research the bricks tech',
+      'tool-forge': 'Research the tool forge tech',
+      machinery: 'Research the machinery tech',
     } satisfies Record<MilestoneId, string>,
     /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
     aria: (text: string, progress: string | null, xp: number | null) =>
@@ -512,11 +516,33 @@ export const en = {
     placeholder: 'Founding portrait',
   },
 
+  /** 建城总结弹框 */
+  cityReport: {
+    title: 'Town complete',
+    /** 日期与第几天 */
+    completed: (date: string, days: number) => `${date} · Day ${days}`,
+    population: 'Population',
+    populationValue: (people: number) => `${people} people`,
+    buildings: 'Buildings',
+    buildingCount: (name: string, count: number) => `${name} × ${count}`,
+    milestones: 'Milestones',
+    trade: 'Trade value',
+    tradeValue: (coins: string) => `${coins} coins`,
+    festivals: 'Festivals',
+    festivalsValue: (count: number) => `${count} held`,
+    departures: 'Departures',
+    departuresValue: (count: number) => `${count} left`,
+    continue: 'Keep going',
+    imageAlt: 'Town portrait',
+    placeholder: 'Town portrait',
+  },
+
   /** 目标条展开的镇志面板 */
   chronicle: {
     title: 'Chronicle',
     age1: 'AGE I',
     age2: 'AGE II',
+    age3: 'AGE III',
     /** 标题行的计数，如 "5 of 17" */
     count: (done: number, total: number) => `${done} of ${total}`,
     /** 每行的读屏名后缀 */

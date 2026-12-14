@@ -6,10 +6,10 @@ import {
   EXPERIENCE_MAX,
   GAME_SECONDS_PER_REAL_SECOND,
   GREAT_CAMP_UPGRADE_COST,
+  MILESTONE_SPECS,
 } from '@src/game/core/balance'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { totalGameSecondsOf } from '@src/game/core/construction'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
 import type { GameSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'
@@ -140,5 +140,39 @@ export function age2Save(value: number): GameSave {
       events: [],
       departures: 0,
     },
+  }
+}
+
+
+/** 进了 AGE III 的存档：大营建镇走完（经验归零、age 3），默认资源够买 AGE III 科技；
+ * 里程碑先全部记为已达成，避免首帧里程碑补送经验干扰上限用例。 */
+export function age3Save(value = 0): GameSave {
+  const { save } = greatCampSave()
+  const world = createGameWorld({ save })
+  world.input.upgradeGreatCamp = true
+  world.tick()
+  const founded = world.save()
+  return {
+    ...founded,
+    experience: { ...founded.experience!, value },
+    storage: {
+      ...founded.storage,
+      camp: {
+        ...EMPTY_RESOURCES,
+        wood: 3000,
+        stone: 3000,
+        food: 3000,
+        clay: 3000,
+        metal: 3000,
+        brick: 3000,
+        coin: 5000,
+      },
+      warehouses: [],
+    },
+    chronicle: {
+      ...founded.chronicle!,
+      milestones: MILESTONE_SPECS.map((spec) => ({ id: spec.id, at: 0 })),
+    },
+    consumption: { ...founded.consumption, lastMealAt: founded.seconds },
   }
 }

@@ -76,6 +76,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let reportedEntries = lastView.chronicle.events.length
   /** 上一次见到的建镇时刻：只在升级那一拍弹一次弹框，读档不补弹 */
   let lastFoundedAt = lastView.founded?.at ?? null
+  /** 上一次见到的建城完成时刻：只在达成那一拍弹一次总结，读档不补弹 */
+  let lastCityCompletedAt = lastView.cityGoal.completedAt
   /** 门外客人上一帧的阶段：到场 / 超时各报一次 */
   let guestsPhase: 'none' | 'walking' | 'waiting' = lastView.guests === null ? 'none' : lastView.guests.phase
   /** 客人这波怎么消失的：`null` = 还没答复（超时也算走回去） */
@@ -418,6 +420,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       emit({ type: 'town-founded', at: foundedAt })
     }
     lastFoundedAt = foundedAt
+    // 建城收尾：达成那一拍立即弹建城总结，读档不补弹
+    const cityCompletedAt = next.cityGoal.completedAt
+    if (cityCompletedAt !== null && cityCompletedAt !== lastCityCompletedAt) {
+      emit({ type: 'city-completed', at: cityCompletedAt })
+    }
+    lastCityCompletedAt = cityCompletedAt
     // 大事记：新增的条目逐条发一条，读档 / 首帧对齐那拍不报
     if (next.chronicle.events.length > reportedEntries) {
       for (const entry of next.chronicle.events.slice(reportedEntries)) {
@@ -589,6 +597,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     // 大事记同理：档里已有的不补报
     reportedEntries = lastView.chronicle.events.length
     lastFoundedAt = lastView.founded?.at ?? null
+    lastCityCompletedAt = lastView.cityGoal.completedAt
     // 门外客人同理：读档那拍不报到场 / 超时
     guestsPhase = lastView.guests === null ? 'none' : lastView.guests.phase
     guestsVanish = null

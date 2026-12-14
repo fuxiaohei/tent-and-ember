@@ -306,6 +306,8 @@ export interface ChronicleState {
   readonly orders: number
   /** 建镇的游戏秒；还没建镇是 null */
   readonly foundedAt: number | null
+  /** 建城收尾达成的游戏秒；还没达成是 null */
+  readonly cityCompletedAt?: number | null
   /** 大事记：离乡 / 迁入，时间正序 */
   readonly events: readonly ChronicleEvent[]
   /** 离乡的人数 */

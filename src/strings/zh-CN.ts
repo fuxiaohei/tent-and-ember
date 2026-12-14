@@ -337,19 +337,16 @@ export const zhCN = {
     age: {
       1: '经验攒满就能升级营地',
       2: '经验攒满就能建镇',
+      3: '完成 AGE III 目标就能建城',
     },
     /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
     founded: '镇志',
-    /** 建镇之后目标条：AGE III 标题 + 占位任务（纯文本，暂无判定）；镇志的 AGE III / IV 两栏也列它们 */
+    /** AGE III 标题与收尾完成句 */
     age3: {
       title: 'AGE III',
-      tasks: ['建造采土场', '研究拓土科技'],
+      done: '建城完成',
     },
-    age4: {
-      title: 'AGE IV',
-      tasks: ['建造镇公所', '研究机械科技'],
-    },
-    /** 十八条目标名 */
+    /** 二十五条目标名 */
     name: {
       'lumber-camp': '建一座伐木场',
       'first-delivery': '收到第一车货',
@@ -369,6 +366,13 @@ export const zhCN = {
       'smoked-stock': '囤够熏鱼',
       'people-grown': '让镇子多住些人',
       'coin-purse': '攒下金币',
+      'new-land': '开出第二块土地',
+      'brick-stock': '囤够石砖',
+      'tool-stock': '囤够工具',
+      'stone-residence': '建一座石院居所',
+      bricks: '研究石砖科技',
+      'tool-forge': '研究工作坊科技',
+      machinery: '研究机械科技',
     },
     /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
     aria: (text: string, progress: string | null, xp: number | null) =>
@@ -399,11 +403,33 @@ export const zhCN = {
     placeholder: '建镇纪念图',
   },
 
+  /** 建城总结弹框 */
+  cityReport: {
+    title: '建城总结',
+    /** 日期与第几天 */
+    completed: (date: string, days: number) => `${date} · 第 ${days} 天`,
+    population: '人口',
+    populationValue: (people: number) => `${people} 人`,
+    buildings: '建筑',
+    buildingCount: (name: string, count: number) => `${name} × ${count}`,
+    milestones: '里程碑',
+    trade: '贸易总额',
+    tradeValue: (coins: string) => `${coins} 金币`,
+    festivals: '节庆',
+    festivalsValue: (count: number) => `${count} 场`,
+    departures: '离乡',
+    departuresValue: (count: number) => `${count} 人`,
+    continue: '继续经营',
+    imageAlt: '镇子照片',
+    placeholder: '镇子照片',
+  },
+
   /** 目标条展开的镇志面板 */
   chronicle: {
     title: '镇志',
     age1: 'AGE I',
     age2: 'AGE II',
+    age3: 'AGE III',
     /** 标题行的计数，如 "5 / 17" */
     count: (done: number, total: number) => `${done} / ${total}`,
     /** 每行的读屏名后缀 */

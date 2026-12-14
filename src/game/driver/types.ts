@@ -46,6 +46,7 @@ export type {
 } from '@src/game/render/hexGridScene'
 
 export type {
+  CityGoalView,
   ChronicleView,
   FoundedView,
   GoalView,
@@ -137,6 +138,8 @@ export type GameEvent =
   | { readonly type: 'building-placed'; readonly building: PlaceableBuilding }
   /** 大营建镇成功：壳立即弹总结弹框（读档补办不弹） */
   | { readonly type: 'town-founded'; readonly at: number }
+  /** 建城收尾达成：壳自动弹一次建城总结（读档不补弹） */
+  | { readonly type: 'city-completed'; readonly at: number }
   /** 这一格落不下去：壳在格子上方弹一句原因 */
   | { readonly type: 'build-blocked'; readonly coord: TileCoord; readonly reason: PlaceBlock }
   /** 经验涨跌（实际生效的量）：壳在顶部居中弹一条 toast */

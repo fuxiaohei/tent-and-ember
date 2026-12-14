@@ -187,6 +187,8 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
   )
   /** 目标条：还没放营地 / 下一条里程碑 / 本纪元的收尾句 */
   const [goal, setGoal] = createSignal<GoalView>({ kind: 'camp' })
+  /** 已建镇：目标条标题切 AGE III、显示镇志 / 总结按钮 */
+  const [founded, setFounded] = createSignal(false)
   /** 镇志面板：全部里程碑按表序，没达成的 `at` 是 null */
   const [chronicle, setChronicle] = createSignal<ChronicleView>({ entries: [], events: [] })
   /** 正在放置哪一座；`null` = 不在放置模式 */
@@ -455,6 +457,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
   /** 目标条与镇志：指纹变了才刷信号 */
   const syncGoal = (view: WorldView): void => {
     if (goalSignature(view.goal) !== goalSignature(goal())) setGoal(view.goal)
+    if ((view.founded !== null) !== founded()) setFounded(view.founded !== null)
     if (chronicleSignature(view.chronicle) !== chronicleSignature(chronicle())) {
       setChronicle(view.chronicle)
     }
@@ -597,6 +600,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     setTrends(view.resourceTrends)
     setExperience(view.experience)
     setGoal(view.goal)
+    setFounded(view.founded !== null)
     setChronicle(view.chronicle)
     setMealChoices(view.mealChoices)
     setTown(view.town)
@@ -634,6 +638,7 @@ export function createHomeSnapshot(deps: HomeSnapshotDeps) {
     stores,
     experience,
     goal,
+    founded,
     chronicle,
     placing,
     campBuilt,

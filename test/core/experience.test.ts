@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   DAY_GAME_SECONDS,
-  EXPERIENCE_AGE2_MAX,
+  EXPERIENCE_AGE2_UNLOCK_CAP,
+  EXPERIENCE_AGE3_UNLOCK_CAP,
+  EXPERIENCE_AGE_START_MAX,
   EXPERIENCE_CAMP_GAIN,
   EXPERIENCE_DAILY_GAIN,
   EXPERIENCE_MAX,
   EXPERIENCE_STARVE_HOURS,
-  EXPERIENCE_UNLOCK_CAP,
   EXPERIENCE_UPKEEP_HOURS,
   type TechId,
 } from '@src/game/core/balance'
@@ -14,7 +15,10 @@ import type { BuildSite } from '@src/game/core/construction'
 import {
   addExperience,
   age2Unlocks,
+  age3Unlocks,
+  clampExperience,
   experienceCapOf,
+  experienceUnlocksOf,
   experienceViewOf,
   initialExperience,
   settleExperienceHour,
@@ -124,39 +128,46 @@ describe('经验规则', () => {
     expect(day.value).toBe(EXPERIENCE_MAX)
   })
 
-  it('上限跟着纪元与解锁项走：AGE I 不看解锁项恒 100；AGE II 从 20 起每项抬 20，四项到满格后不再涨；升级归零、age 进一位', () => {
+  it('上限跟着纪元与解锁项走：AGE I 恒 100；AGE II 从 20 起每项抬 20；AGE III 从 20 起每张常规科技抬 10 到 100；升级归零、age 进一位', () => {
     expect([0, 4].map((unlocks) => experienceCapOf(1, unlocks))).toEqual([
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
     ])
     expect([0, 1, 2, 3, 4, 9].map((unlocks) => experienceCapOf(2, unlocks))).toEqual([
-      EXPERIENCE_AGE2_MAX,
-      EXPERIENCE_AGE2_MAX + EXPERIENCE_UNLOCK_CAP,
-      EXPERIENCE_AGE2_MAX + 2 * EXPERIENCE_UNLOCK_CAP,
-      EXPERIENCE_AGE2_MAX + 3 * EXPERIENCE_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX,
+      EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE2_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 2 * EXPERIENCE_AGE2_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 3 * EXPERIENCE_AGE2_UNLOCK_CAP,
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
     ])
     const upgraded = upgradeExperience({ ...seeded(EXPERIENCE_MAX), age: 1 })
     expect(upgraded).toMatchObject({ value: 0, age: 2 })
     // 纪元不设终点：从 AGE II 再升一级就进下一个纪元
-    expect(upgradeExperience({ ...seeded(EXPERIENCE_AGE2_MAX), age: 2 })).toMatchObject({
+    expect(upgradeExperience({ ...seeded(EXPERIENCE_AGE_START_MAX), age: 2 })).toMatchObject({
       value: 0,
       age: 3,
     })
     // AGE II 什么都没解锁时封在 20
     expect(addExperience({ ...seeded(0), age: 2 }, 30, experienceCapOf(2, 0)).value).toBe(
-      EXPERIENCE_AGE2_MAX,
+      EXPERIENCE_AGE_START_MAX,
     )
-    // AGE III 起平推满格，不再看解锁项
-    expect([0, 1, 4].map((unlocks) => experienceCapOf(3, unlocks))).toEqual([
-      EXPERIENCE_MAX,
+    // AGE III 同样从 20 起，每张常规科技 +10，八张到 100，再多不涨
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((unlocks) => experienceCapOf(3, unlocks))).toEqual([
+      EXPERIENCE_AGE_START_MAX,
+      EXPERIENCE_AGE_START_MAX + EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 2 * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 3 * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 4 * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 5 * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 6 * EXPERIENCE_AGE3_UNLOCK_CAP,
+      EXPERIENCE_AGE_START_MAX + 7 * EXPERIENCE_AGE3_UNLOCK_CAP,
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
     ])
   })
 
-  it('解锁项数 = 已落位的市场 + 已买下的科技：没市场没科技是 0，别的建筑不算，tech 为 null 不炸', () => {
+  it('解锁项数：AGE II = 市场 + AGE II 三张科技；AGE III = 8 张常规科技（land1 不算、重复与未知 id 不算）；tech 为 null 不炸', () => {
     const market: BuildSite = {
       building: 'market',
       coord: { col: 0, row: 0 },
@@ -168,6 +179,36 @@ describe('经验规则', () => {
     expect(age2Unlocks([], null)).toBe(0)
     expect(age2Unlocks([{ ...market, building: 'lumber-camp' }], owned(['tax']))).toBe(1)
     expect(age2Unlocks([market], owned(['tree-planting', 'corn', 'tax']))).toBe(4)
+    expect(age3Unlocks(null)).toBe(0)
+    expect(age3Unlocks(owned(['land1']))).toBe(0)
+    expect(age3Unlocks(owned(['tree-planting', 'corn', 'tax']))).toBe(0)
+    expect(
+      age3Unlocks(
+        owned([
+          'cabbage-head',
+          'wheat-ear',
+          'stone-residence',
+          'bricks',
+          'dig-stone',
+          'tool-forge',
+          'machinery',
+          'stone-roads',
+          'land1',
+          'bricks',
+        ]),
+      ),
+    ).toBe(8)
+    expect(experienceUnlocksOf(1, [market], owned(['tax']))).toBe(0)
+    expect(experienceUnlocksOf(2, [market], owned(['tax']))).toBe(2)
+    expect(experienceUnlocksOf(3, [market], owned(['land1', 'bricks']))).toBe(1)
+  })
+
+  it('clampExperience 把超上限值夹到 cap、不往回补数；视图读数也夹在 cap 内', () => {
+    const high: ExperienceState = { ...seeded(90), age: 3 }
+    const within: ExperienceState = { ...high, value: 10 }
+    expect(clampExperience(high, 20)).toMatchObject({ value: 20, age: 3 })
+    expect(clampExperience(within, 20)).toBe(within)
+    expect(experienceViewOf(high, 0)).toMatchObject({ value: 20, cap: 20 })
   })
 
   it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {

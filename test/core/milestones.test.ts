@@ -8,6 +8,7 @@ import {
   MILESTONE_SPECS,
   SMOKED_FISH_MEAL_VALUE,
   type MilestoneId,
+  type TechId,
 } from '@src/game/core/balance'
 import {
   totalGameSecondsOf,
@@ -61,6 +62,8 @@ function facts(overrides: {
   festivals?: number
   incidentAt?: number | null
   age?: number
+  techOwned?: readonly TechId[]
+  parcels?: readonly number[]
 } = {}): MilestoneFacts {
   return milestoneFactsOf({
     seconds: overrides.seconds ?? START,
@@ -73,6 +76,8 @@ function facts(overrides: {
     festivals: overrides.festivals ?? 0,
     incidentAt: overrides.incidentAt ?? null,
     age: overrides.age ?? 2,
+    techOwned: overrides.techOwned ?? [],
+    parcels: overrides.parcels ?? [0],
   })
 }
 
@@ -201,6 +206,59 @@ describe('里程碑判定', () => {
     expect(milestoneProgressOf(spec, facts({ festivals: 1 }))).toEqual({
       current: 1,
       target: 1,
+    })
+  })
+
+  it('AGE III 里程碑：new-land 需 land1 且第二块；石砖 40 / 工具 30 数量；石院居所建成；三张科技已买', () => {
+    const at = 40 * DAY_GAME_SECONDS
+    const stock = (brick: number, tools: number): ResourceStock => ({
+      ...EMPTY_RESOURCES,
+      brick,
+      tools,
+    })
+    const stoneSite = siteOf('stone-residence', 0)
+    const underway = siteOf('stone-residence', at)
+    expect({
+      landOnly: milestoneMet(specOf('new-land'), facts({ techOwned: ['land1'] })),
+      parcelOnly: milestoneMet(specOf('new-land'), facts({ parcels: [0, 1] })),
+      landOpen: milestoneMet(
+        specOf('new-land'),
+        facts({ techOwned: ['land1'], parcels: [0, 1] }),
+      ),
+      brick39: milestoneMet(specOf('brick-stock'), facts({ storage: stock(39, 0) })),
+      brick40: milestoneMet(specOf('brick-stock'), facts({ storage: stock(40, 0) })),
+      tool29: milestoneMet(specOf('tool-stock'), facts({ storage: stock(0, 29) })),
+      tool30: milestoneMet(specOf('tool-stock'), facts({ storage: stock(0, 30) })),
+      brickProgress: milestoneProgressOf(
+        specOf('brick-stock'),
+        facts({ storage: stock(100, 0) }),
+      ),
+      toolProgress: milestoneProgressOf(
+        specOf('tool-stock'),
+        facts({ storage: stock(0, 12) }),
+      ),
+      stoneUnderway: milestoneMet(specOf('stone-residence'), facts({ seconds: at, sites: [underway] })),
+      stoneBuilt: milestoneMet(specOf('stone-residence'), facts({ seconds: at, sites: [stoneSite] })),
+      bricks: milestoneMet(specOf('bricks'), facts({ techOwned: ['bricks'] })),
+      toolForge: milestoneMet(specOf('tool-forge'), facts({ techOwned: ['tool-forge'] })),
+      machinery: milestoneMet(specOf('machinery'), facts({ techOwned: ['machinery'] })),
+      none: milestoneMet(specOf('machinery'), facts()),
+    }).toEqual({
+      landOnly: false,
+      parcelOnly: false,
+      landOpen: true,
+      brick39: false,
+      brick40: true,
+      tool29: false,
+      tool30: true,
+      brickProgress: { current: 40, target: 40 },
+      toolProgress: { current: 12, target: 30 },
+      stoneUnderway: false,
+      stoneBuilt: true,
+      bricks: true,
+      toolForge: true,
+      machinery: true,
+      none: false,
     })
   })
 
