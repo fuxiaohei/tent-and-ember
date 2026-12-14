@@ -1474,10 +1474,15 @@ button.home_villager-link:focus-visible {
   color: #ffffff;
 }
 
-/* 窗口窄到会碰到左下工具栏时，建造区退回工具栏上方一档 */
+/* 窗口窄到会碰到左下工具栏时，建造区退回工具栏上方一档；
+   交易 / 科技面板在 800×720 这样的窄屏里限高滚动，顶到 320px 以下不压顶栏（含调试栏） */
 @media (max-width: 900px) {
   .home_bottom {
     bottom: 72px;
+  }
+  .home_trade-menu {
+    max-height: calc(100vh - 442px);
+    overflow-y: auto;
   }
 }
 
