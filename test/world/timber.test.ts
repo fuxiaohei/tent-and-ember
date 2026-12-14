@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
 import { hexDistance, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'

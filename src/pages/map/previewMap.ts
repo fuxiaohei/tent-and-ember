@@ -10,7 +10,6 @@ import {
   decodeLocalKey,
   neighborCoord,
   type TileCoord,
-  type TileFrame,
 } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { TerrainMap } from '@src/game/core/hex/terrain'

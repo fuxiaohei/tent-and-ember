@@ -17,7 +17,6 @@ import {
   tileCenter,
   type TileCoord,
 } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { placeCamp } from '../world/harness'
 
 describe('sceneVillagers 节庆围欢', () => {

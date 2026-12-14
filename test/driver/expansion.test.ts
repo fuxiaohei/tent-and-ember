@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameDriver } from '@src/game/driver'
 

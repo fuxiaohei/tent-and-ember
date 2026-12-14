@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MOOD_JITTER, START_GAME_SECONDS } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { moodBaseOf } from '@src/game/core/mood'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { gameSecondsOf } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
 import { createGameWorld } from '@src/game/world/gameWorld'

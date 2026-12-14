@@ -13,7 +13,6 @@ import {
 } from '@src/game/core/balance'
 import { festivalCostOf } from '@src/game/core/festival'
 import { calendarAt, festivalDeadlineAt, festivalSeasonOfYear, gameSecondsOf } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { Villager } from '@src/game/core/villagers'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'

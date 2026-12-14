@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_RESOURCES, START_GAME_SECONDS } from '@src/game/core/balance'
 import { buildBlock, placeBlock, totalGameSecondsOf } from '@src/game/core/construction'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { neighbors, type TileCoord } from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { isWalkable } from '@src/game/core/hex/reach'

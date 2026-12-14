@@ -5,7 +5,6 @@ import {
 } from '@src/game/core/caravan'
 import { gameSecondsOf } from '@src/game/core/gameTime'
 import { CARAVAN_TILE_GAME_SECONDS } from '@src/game/core/balance'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { sameCoord } from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'

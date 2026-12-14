@@ -11,7 +11,6 @@ import { accessTileOf } from '@src/game/core/hex/coverage'
 
 import { workerSpot } from '@src/game/core/villagers'
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { openCamp, placeCamp } from '../world/harness'
 
 interface WanderRun {

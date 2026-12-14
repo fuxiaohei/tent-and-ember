@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { type TileCoord } from '@src/game/core/hex/coords'
 import type { CaravanView } from '@src/game/world/gameWorld'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { createGameDriver, selectionOf, type SelectionView } from '@src/game/driver'

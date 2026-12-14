@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { gameSecondsOf } from '@src/game/core/gameTime'
 import { totalGameSecondsOf } from '@src/game/core/construction'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, placeCamp } from './harness'

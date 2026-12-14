@@ -3,7 +3,6 @@
  */
 import { EXPERIENCE_MAX, GREAT_CAMP_UPGRADE_COST } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameDriver, type GameEvent } from '@src/game/driver'
 import { createGameWorld } from '@src/game/world/gameWorld'

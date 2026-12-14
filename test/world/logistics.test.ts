@@ -17,7 +17,6 @@ import { efficiencyOf, moodRateOf } from '@src/game/core/efficiency'
 import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
 
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { cartTravelSeconds } from '@src/game/core/hex/delivery'

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import {

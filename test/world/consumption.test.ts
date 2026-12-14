@@ -13,7 +13,6 @@ import { omenOf, omenSeasonOf } from '@src/game/core/omen'
 import { hexDistance } from '@src/game/core/hex/coords'
 
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'

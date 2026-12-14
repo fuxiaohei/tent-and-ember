@@ -14,7 +14,6 @@ import { hexDistance, neighbors, sameCoord } from '@src/game/core/hex/coords'
 
 import { accessTileOf } from '@src/game/core/hex/coverage'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { tileWoodOf } from '@src/game/core/hex/props'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'

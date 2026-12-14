@@ -8,7 +8,6 @@ import {
   VILLAGERS_PER_HOME,
 } from '@src/game/core/balance'
 import { sameCoord } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld, type WorldView } from '@src/game/world/gameWorld'
 import { advanceTo, openCamp, placeCamp, placeResidence } from './harness'

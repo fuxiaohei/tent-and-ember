@@ -172,7 +172,6 @@ export interface ScopedTileMap extends TileMap {
   rescope(owned: ReadonlySet<number>): ScopedTileMap
 }
 
-const OUTSIDE_TILE: TileInfo = { inside: false, terrain: 'flat', parcel: 1 }
 
 /** 四块地的底表 + 一批解锁格键（帧内局部键）→ 只放行解锁格的表 */
 export function scopedTiles(

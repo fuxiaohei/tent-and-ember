@@ -8,7 +8,6 @@ import {
   ORDER_ITEM_MIN,
   TRADE_OFFER_COUNT,
   TRADE_SPECS,
-  type TradeSpec,
 } from '@src/game/core/balance'
 import type { BuildSite, PlaceableBuilding } from '@src/game/core/construction'
 import {

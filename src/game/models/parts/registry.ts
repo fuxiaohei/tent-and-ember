@@ -69,10 +69,7 @@ import {
   TENT as CAMP_TENT_SHAPE,
   TOTEM as CAMP_TOTEM,
 } from '@src/game/models/buildings/campStyle'
-import {
-  MIGRANT_TENT,
-  SIGNPOST,
-} from '@src/game/models/buildings/migrantCampStyle'
+import { SIGNPOST } from '@src/game/models/buildings/migrantCampStyle'
 import {
   RESIDENCE_TENT,
   SMALL_TENT,

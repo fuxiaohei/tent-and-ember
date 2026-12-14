@@ -17,7 +17,6 @@ import {
   festivalSeasonOfYear,
   gameSecondsOf,
 } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { Petition } from '@src/game/core/petition'
 import type { Villager } from '@src/game/core/villagers'

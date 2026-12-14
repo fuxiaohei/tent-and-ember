@@ -13,7 +13,6 @@ import { buildBlock, isCampBuilding } from '@src/game/core/construction'
 import { hexDistance, type TileCoord } from '@src/game/core/hex/coords'
 
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 
 import { EMPTY_RESOURCES, storageTotal } from '@src/game/core/resources'
 import { type GameSave } from '@src/game/core/save'

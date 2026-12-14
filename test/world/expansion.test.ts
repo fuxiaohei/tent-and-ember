@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { decodeLocalKey, neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { isWalkable, shortestWalk } from '@src/game/core/hex/reach'
 import { buildBlock } from '@src/game/core/construction'
@@ -251,10 +250,7 @@ describe('拓土：买地与生效面', () => {
     const world = coinWorld(400)
     const single = world.save()
     const mainBefore = snapshot(world.view(), allCells(world.view()))
-    const { frame, expansion, parcels, ...legacy } = single
-    void frame
-    void expansion
-    void parcels
+    const { frame: _frame, expansion: _expansion, parcels: _parcels, ...legacy } = single
     const restored = createGameWorld({ save: legacy as GameSave })
     const view = restored.view()
     return expect({

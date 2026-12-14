@@ -6,7 +6,7 @@
  * 放置中 Build 钮后接一颗 Cancel 钮，点了退出放置，退出就收。
  * AGE III 解锁居住页的迁移者营地与采集页的采矿场 / 采土场。
  */
-import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js'
+import { For, Show, createSignal } from 'solid-js'
 import {
   buildCostOf,
   buildMenuTabOf,
