@@ -10,6 +10,9 @@ import {
   isHarvestExhausted,
   isHarvestFull,
   nextGatherTile,
+  stonePitGain,
+  stonePitPerHour,
+  stonePitTiles,
   type GatherWorld,
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
@@ -441,6 +444,60 @@ describe('采土场采集', () => {
     expect(step.world.tiles.get(AT)?.element).toBeUndefined()
     expect(tileDepositOf(step.world.props, AT)).toBeUndefined()
     expect(tileDepositOf(step.world.props, NEXT)).toBeDefined()
+  })
+})
+
+describe('采石坑产石', () => {
+  const camp: TileCoord = { col: 0, row: 0 }
+  const ROCKY: TileInfo = { inside: true, terrain: 'rocky', element: 'many-stones' }
+  const ROCKY_OUT: TileInfo = { inside: true, terrain: 'rocky' }
+  const GRAVEL: TileInfo = { inside: true, terrain: 'gravel', element: 'few-stones' }
+
+  /** 混着地形的小图：`cells` 里登记的格覆盖默认平地 */
+  function tilesOf(cells: Record<string, TileInfo>): TileMap {
+    const get = (coord: TileCoord): TileInfo | undefined =>
+      Math.abs(coord.col) > 20 || Math.abs(coord.row) > 20
+        ? undefined
+        : (cells[tileKey(coord)] ?? FLAT)
+    const map: TileMap = { get, withElement: () => map, withoutElement: () => map }
+    return map
+  }
+
+  it('只按石头地形格数挖石：采完的格照算，平地 / 林子 / 范围外不算；每格是采石场的 1/15', () => {
+    const tiles = tilesOf({
+      '1,0': ROCKY,
+      '-1,0': ROCKY_OUT,
+      '0,1': GRAVEL,
+      '0,-1': FOREST,
+      '2,0': FLAT,
+      '6,0': ROCKY,
+    })
+    expect(stonePitTiles(tiles, camp, 4)).toBe(3)
+    const from = 4 * 3600
+    const to = from + 5 * DAY_GAME_SECONDS
+    // 同窗口里一座采石场的产量当基准：每格 = 它的 1/15，格数翻倍产量翻倍
+    const quarry = gatherPointsBetween(STONE, from, to, 1)
+    expect(stonePitGain(tiles, camp, 4, from, to, 0)).toBeCloseTo((3 / 15) * quarry)
+    const more = tilesOf({
+      '1,0': ROCKY,
+      '-1,0': ROCKY_OUT,
+      '0,1': GRAVEL,
+      '0,-1': ROCKY,
+      '2,0': GRAVEL,
+      '-2,0': ROCKY,
+    })
+    expect(stonePitGain(more, camp, 4, from, to, 0)).toBeCloseTo(2 * (3 / 15) * quarry)
+  })
+
+  it('满仓封顶；产速读数把每格 1/15 折到每游戏小时', () => {
+    const tiles = tilesOf({ '1,0': ROCKY, '-1,0': GRAVEL })
+    expect(stonePitGain(tiles, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY - 1)).toBeCloseTo(
+      1,
+    )
+    expect(stonePitGain(tiles, camp, 4, 0, 100 * DAY_GAME_SECONDS, GATHER_CAPACITY)).toBe(0)
+    expect(stonePitPerHour(tiles, camp, 4)).toBeCloseTo(
+      (2 / 15) * (3600 / STONE.workSeconds),
+    )
   })
 })
 

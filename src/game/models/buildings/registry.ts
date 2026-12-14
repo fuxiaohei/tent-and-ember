@@ -50,6 +50,8 @@ import { buildStoneResidenceGeometry } from '@src/game/models/buildings/stoneRes
 import { buildStoneResidenceSiteGeometry } from '@src/game/models/buildings/stoneResidenceSiteModel'
 import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseModel'
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
+import { buildTavernGeometry } from '@src/game/models/buildings/tavernModel'
+import { buildTavernSiteGeometry } from '@src/game/models/buildings/tavernSiteModel'
 
 export interface BuildingModels {
   /** 院落铺几格地：缺省一格；双格建筑的几何跨到隔壁格（坐标就是格心） */
@@ -165,5 +167,9 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   plantation: {
     finished: buildPlantationGeometry,
     construction: buildPlantationSiteGeometry,
+  },
+  tavern: {
+    finished: buildTavernGeometry,
+    construction: buildTavernSiteGeometry,
   },
 }

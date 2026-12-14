@@ -82,6 +82,8 @@ export interface TileSelection {
     readonly full: boolean
     /** 木 / 石已经在范围里采空了：卡片与气泡据此给红色提示 */
     readonly exhausted?: boolean
+    /** 采石坑才有：按地形挖石的效率（每游戏小时，工作时段速率） */
+    readonly perHour?: number
     /** 种植园才有：这一片现在种什么、能选哪几种 */
     readonly crop?: CropId
     readonly cropChoices?: readonly CropId[]

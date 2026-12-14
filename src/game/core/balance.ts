@@ -714,6 +714,9 @@ export const QUARRY_GATHER_GAME_SECONDS_WORK = 2 * 60 * 60
 /** 非工作时段里采 1 点石头要多少游戏秒：4 游戏小时 */
 export const QUARRY_GATHER_GAME_SECONDS_IDLE = 4 * 60 * 60
 
+/** 采石坑：覆盖里一格石头地形的挖石效率 = 一般采石的 1/15，凭空挖、不扣地形上的石头 */
+export const STONE_PIT_FRACTION = 15
+
 // —— 渔场捕捞（鱼自己会恢复，速率与伐木场相同） ——
 
 /** 工作时段里捞 1 点鱼要多少游戏秒：1 游戏小时 */

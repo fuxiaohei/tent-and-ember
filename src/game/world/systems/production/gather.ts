@@ -12,6 +12,7 @@ import { sameCoord, tileKey } from '@src/game/core/hex/coords'
 import {
   GATHER_SPECS,
   gatherResource,
+  stonePitGain,
   type GatherWorld,
   type SiteHarvest,
 } from '@src/game/core/hex/harvest'
@@ -109,7 +110,19 @@ export const gatherResources = System(
           moodRateOf(villager.mood),
         ) * gatherRate,
       )
-      next.push(step.harvest)
+      // 采石坑凭空挖石：按覆盖里石头地形的格数进场上存货，不扣地形上的石头
+      const pit =
+        site.building === 'stone-yard'
+          ? stonePitGain(
+              originalTiles,
+              site.coord,
+              coverageRadiusOf(site.building) ?? 0,
+              Math.max(prev.lastAt, finishedAt),
+              now,
+              step.harvest.stored,
+            )
+          : 0
+      next.push(pit > 0 ? { ...step.harvest, stored: step.harvest.stored + pit } : step.harvest)
       if (step.harvest.target !== null) claimed.add(tileKey(step.harvest.target))
       world = step.world
     }

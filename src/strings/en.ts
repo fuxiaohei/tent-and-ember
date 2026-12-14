@@ -42,6 +42,7 @@ import {
   fpsValue,
   growthValue,
   inventoryValue,
+  rateValue,
   signedDelta,
   triangleValue,
   zoomValue,
@@ -705,6 +706,10 @@ export const en = {
     missingWorkers: (count: number) => `${count} more needed`,
     /** 库存读值，如 "12/100" */
     inventoryValue,
+    /** 产速一行的行名：采石坑按地形挖石的效率 */
+    rate: 'Rate',
+    /** 产速读值，如 "Stone 0.17/h" */
+    rateValue,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: 'Inventory',
     /** 仓储读值，如 "120/600" */
@@ -888,6 +893,7 @@ export const en = {
       smokehouse: 'Smokehouse',
       plantation: 'Plantation',
       residence: 'Residence',
+      tavern: 'Tavern',
     } satisfies Record<BuildingId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

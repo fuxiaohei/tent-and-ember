@@ -10,6 +10,7 @@ import {
   fpsValue,
   growthValue,
   inventoryValue,
+  rateValue,
   signedDelta,
   triangleValue,
   zoomValue,
@@ -542,6 +543,9 @@ export const zhCN = {
     noWorkers: '没有工人',
     missingWorkers: (count: number) => `还缺 ${count} 人`,
     inventoryValue,
+    /** 产速一行的行名：采石坑按地形挖石的效率 */
+    rate: '产速',
+    rateValue,
     /** 基础营地这一格的仓储：四种资源合计 / 上限，点开看明细 */
     storage: '库存',
     storageValue: (total: string, capacity: string) => `${total}/${capacity}`,
@@ -682,6 +686,7 @@ export const zhCN = {
       smokehouse: '熏鱼坊',
       plantation: '种植园',
       residence: '居所',
+      tavern: '酒馆',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

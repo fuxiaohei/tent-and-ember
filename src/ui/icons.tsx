@@ -812,6 +812,24 @@ export function IconCabbageHead(props: IconProps) {
   )
 }
 
+/** 酿酒：冒泡的木桶（彩色，科技卡图标） */
+export function IconBrewing(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 桶身 */}
+      <path d="M8 7.6c-1 2.2-1 8.6 0 10.8.4 1.2 1.2 1.8 4 1.8s3.6-.6 4-1.8c1-2.2 1-8.6 0-10.8-.4-1.2-1.2-1.8-4-1.8s-3.6.6-4 1.8z" fill="#c79a68" stroke="#7b5533" stroke-width="1.5" stroke-linejoin="round" />
+      {/* 箍与桶板缝 */}
+      <path d="M6.6 10c3.4 1.2 7.4 1.2 10.8 0M6.6 16c3.4-1.2 7.4-1.2 10.8 0" stroke="#7b5533" stroke-width="1.3" fill="none" stroke-linecap="round" />
+      {/* 桶盖 */}
+      <ellipse cx="12" cy="6.4" rx="4" ry="1.6" fill="#d9b98a" stroke="#7b5533" stroke-width="1.3" />
+      {/* 酒香气泡 */}
+      <circle cx="9.2" cy="3" r="1.3" fill="#f7eeda" stroke="#a1906c" stroke-width="1.1" />
+      <circle cx="13.6" cy="2.6" r="1" fill="#f7eeda" stroke="#a1906c" stroke-width="1.1" />
+      <circle cx="16.2" cy="4" r="0.8" fill="#f7eeda" stroke="#a1906c" stroke-width="1" />
+    </IconBase>
+  )
+}
+
 /** 鱼 */
 export function IconFish(props: IconProps) {
   return (
@@ -843,6 +861,25 @@ export function IconSmokedFish(props: IconProps) {
       <path d="M18.2 13.8 22 10.4v6.8z" fill="#d99a5b" stroke="#8c5a2b" stroke-width="1.5" stroke-linejoin="round" />
       <circle cx="7.5" cy="12.6" r="1" fill="#5c3a1e" stroke="none" />
       <path d="M9 7c1.6-1.2 1.6-2.4 0-3.6M13.5 6.5c1.6-1.2 1.6-2.4 0-3.6" stroke="#a1a1aa" stroke-width="1.4" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
+/** 酒：布封扎绳的陶酒壶 */
+export function IconAlcohol(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      {/* 壶身 */}
+      <path d="M7.8 11.4c0-2.6 1.7-4 4.2-4s4.2 1.4 4.2 4v3.6c0 2.7-1.8 4.4-4.2 4.4s-4.2-1.7-4.2-4.4z" fill="#dba86f" stroke="#8c5a2b" stroke-width="1.5" stroke-linejoin="round" />
+      {/* 壶颈与口沿 */}
+      <path d="M10.1 7.6V5.4h3.8v2.2" fill="#dba86f" stroke="#8c5a2b" stroke-width="1.5" stroke-linejoin="round" />
+      {/* 布封与扎绳 */}
+      <path d="M10.6 3.2h2.8v2.2h-2.8z" fill="#c9b069" stroke="#8c5a2b" stroke-width="1.3" stroke-linejoin="round" />
+      <path d="M9.8 5.4h4.4" stroke="#8c5a2b" stroke-width="1.5" stroke-linecap="round" />
+      {/* 提把 */}
+      <path d="M16.2 9.4c1.9.2 3 1.4 2.8 3-.2 1.5-1.2 2.4-2.9 2.6" fill="none" stroke="#8c5a2b" stroke-width="1.5" stroke-linecap="round" />
+      {/* 酒线 */}
+      <path d="M10 14c1.3.7 2.7.7 4 0" stroke="#b9713d" stroke-width="1.2" stroke-linecap="round" />
     </IconBase>
   )
 }

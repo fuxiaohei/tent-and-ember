@@ -13,10 +13,12 @@ import {
   FISHERY_GATHER_GAME_SECONDS_IDLE,
   FISHERY_GATHER_GAME_SECONDS_WORK,
   GATHER_CAPACITY,
+  isStoneTerrain,
   LUMBER_GATHER_GAME_SECONDS_IDLE,
   LUMBER_GATHER_GAME_SECONDS_WORK,
   QUARRY_GATHER_GAME_SECONDS_IDLE,
   QUARRY_GATHER_GAME_SECONDS_WORK,
+  STONE_PIT_FRACTION,
   workHoursOf,
   type WorkHours,
 } from '@src/game/core/balance'
@@ -236,6 +238,43 @@ export function gatherPointsBetween(spec: ProcessTiming, from: number, to: numbe
 
 /** 没有别座场子占格时的空集合 */
 export const NO_CLAIMS: ReadonlySet<string> = new Set()
+
+/** 采石坑的挖石节奏：一格石头地形按一般采石的 1/15 挖，跟着采石场同一批工作时段走 */
+export const STONE_PIT_TIMING: ProcessTiming = {
+  workHours: workHoursOf('quarry'),
+  workSeconds: QUARRY_GATHER_GAME_SECONDS_WORK * STONE_PIT_FRACTION,
+  idleSeconds: QUARRY_GATHER_GAME_SECONDS_IDLE * STONE_PIT_FRACTION,
+}
+
+/** 覆盖里的石头地形格数：采石坑按这个数挖石头，rocky / gravel 都算 */
+export function stonePitTiles(tiles: TileMap, camp: TileCoord, radius: number): number {
+  return coverageCells(camp, radius, tiles).filter((coord) =>
+    isStoneTerrain(tiles.get(coord)!.terrain),
+  ).length
+}
+
+/** 采石坑每游戏小时挖多少石头（工作时段的速率）：地形格数 × 每格 1/15 */
+export function stonePitPerHour(tiles: TileMap, camp: TileCoord, radius: number): number {
+  return (stonePitTiles(tiles, camp, radius) * 3600) / STONE_PIT_TIMING.workSeconds
+}
+
+/**
+ * 采石坑从 `from` 到 `to` 凭空挖出来的石头：地形格数 × 每格 1/15，满仓封顶。
+ * 只看地形 —— 地形上的石头余量不动，采没采完都照挖。
+ */
+export function stonePitGain(
+  tiles: TileMap,
+  camp: TileCoord,
+  radius: number,
+  from: number,
+  to: number,
+  stored: number,
+): number {
+  return Math.min(
+    gatherPointsBetween(STONE_PIT_TIMING, from, to, stonePitTiles(tiles, camp, radius)),
+    GATHER_CAPACITY - stored,
+  )
+}
 
 /**
  * 范围里该采的那一格：`nearest` 由近到远（同距按 row、再按 col），

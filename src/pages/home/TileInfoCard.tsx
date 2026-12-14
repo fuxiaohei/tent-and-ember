@@ -17,7 +17,7 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import type { SelectedVillagerView, TileSelection } from '@src/game/driver'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { buildingValue } from '@src/strings/format'
+import { buildingValue, rateValue } from '@src/strings/format'
 import { IconAlert, IconIronOre, IconTrendDown } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { CropSelect } from './CropSelect'
@@ -315,6 +315,18 @@ export function TileInfoCard(props: TileInfoCardProps) {
                 {strings.tile.inventoryValue(inventory().stored, inventory().capacity)}
               </span>
             </div>
+            {/* 采石坑：按地形被动挖石的效率，比如石头 0.17/h */}
+            <Show when={inventory().perHour !== undefined}>
+              <div class="home_tile-row">
+                <span class="home_tile-key">{strings.tile.rate}</span>
+                <span class="home_tile-value">
+                  {rateValue(
+                    strings.resources.name[inventory().resource],
+                    inventory().perHour ?? 0,
+                  )}
+                </span>
+              </div>
+            </Show>
           </>
         )}
       </Show>

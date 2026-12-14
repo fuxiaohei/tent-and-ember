@@ -128,6 +128,7 @@
 | `GATHER_BUBBLE_POINTS` | `4` |
 | `QUARRY_GATHER_GAME_SECONDS_WORK` | `7200` |
 | `QUARRY_GATHER_GAME_SECONDS_IDLE` | `14400` |
+| `STONE_PIT_FRACTION` | `15` |
 | `FISHERY_GATHER_GAME_SECONDS_WORK` | `3600` |
 | `FISHERY_GATHER_GAME_SECONDS_IDLE` | `7200` |
 | `CROP_GROW_GAME_SECONDS` | `64800` |
@@ -418,6 +419,7 @@
 | `QUARRY_GATHER` | `{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true}` |
 | `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"timber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"stone-yard":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"iron-mine":{"resource":"metal","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"clay-pit":{"resource":"clay","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
+| `STONE_PIT_TIMING` | `{"workHours":{"start":8,"end":18},"workSeconds":108000,"idleSeconds":216000}` |
 
 ## `core/hex/delivery`
 

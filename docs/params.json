@@ -734,6 +734,7 @@
       "GATHER_BUBBLE_POINTS": 4,
       "QUARRY_GATHER_GAME_SECONDS_WORK": 7200,
       "QUARRY_GATHER_GAME_SECONDS_IDLE": 14400,
+      "STONE_PIT_FRACTION": 15,
       "FISHERY_GATHER_GAME_SECONDS_WORK": 3600,
       "FISHERY_GATHER_GAME_SECONDS_IDLE": 7200,
       "CROP_GROW_GAME_SECONDS": 64800,
@@ -1637,7 +1638,15 @@
           "pausesWhenFrozen": true
         }
       },
-      "NO_CLAIMS": []
+      "NO_CLAIMS": [],
+      "STONE_PIT_TIMING": {
+        "workHours": {
+          "start": 8,
+          "end": 18
+        },
+        "workSeconds": 108000,
+        "idleSeconds": 216000
+      }
     },
     "core/hex/delivery": {
       "RESOURCE_TREND_GAME_SECONDS": 3600,

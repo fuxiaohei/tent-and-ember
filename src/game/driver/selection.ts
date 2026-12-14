@@ -1,10 +1,16 @@
 /**
  * 一格的选择数据：纯函数，驱动层与测试共用。
  */
-import { buildingSerialOf, isPausable, jobSlotsOf } from '@src/game/core/construction'
+import {
+  buildingSerialOf,
+  coverageRadiusOf,
+  isPausable,
+  jobSlotsOf,
+} from '@src/game/core/construction'
 import { clamp } from '@src/game/core/math'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
+import { stonePitPerHour } from '@src/game/core/hex/harvest'
 import {
   isStoredResourceKind,
   resourceRowsOf,
@@ -116,6 +122,15 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             capacity: site.harvest.capacity,
             full: site.harvest.full,
             exhausted: site.harvest.exhausted,
+            ...(site.building === 'stone-yard'
+              ? {
+                  perHour: stonePitPerHour(
+                    view.tiles,
+                    site.coord,
+                    coverageRadiusOf('stone-yard') ?? 0,
+                  ),
+                }
+              : {}),
           },
         }),
     ...(site?.farm === undefined

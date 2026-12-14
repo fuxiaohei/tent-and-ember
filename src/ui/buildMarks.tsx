@@ -299,6 +299,25 @@ export function ResidenceMark(props: IconProps) {
   )
 }
 
+/** 酒馆：一只立着的酒桶与一只布封酒坛（产出的酒当门面） */
+export function TavernMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e8d3b2">
+        <GroundShadow cx={24} cy={38.6} rx={15} />
+        {/* 酒桶：鼓身 + 两道箍 + 桶盖 */}
+        <path d="M13.6 16.4c-1.5 3.8-1.5 13 0 16.8.5 1.3 2 2 4.2 2s3.7-.7 4.2-2c1.5-3.8 1.5-13 0-16.8-.5-1.3-2-2-4.2-2s-3.7.7-4.2 2z" fill="#a97c50" stroke="#7b5533" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M12.6 21.4c3.4 1.3 8.2 1.3 11.6 0M12.6 28c3.4-1.3 8.2-1.3 11.6 0" stroke="#7b5533" stroke-width="1.4" fill="none" stroke-linecap="round" />
+        <ellipse cx="17.8" cy="16" rx="4.2" ry="1.9" fill="#c79a68" stroke="#7b5533" stroke-width="1.5" />
+        {/* 酒坛：赤陶鼓身 + 颈 + 布封 */}
+        <path d="M27.4 26.6c0-3.2 1.9-5 4.4-5s4.4 1.8 4.4 5c0 2.9-1.7 4.8-4.4 4.8s-4.4-1.9-4.4-4.8z" fill="#c07a5c" stroke="#8a5238" stroke-width="1.6" stroke-linejoin="round" />
+        <path d="M29.8 21.8v-2.6h4v2.6" fill="#c07a5c" stroke="#8a5238" stroke-width="1.5" stroke-linejoin="round" />
+        <rect x="29.2" y="17.6" width="5.2" height="2.4" rx="1.1" fill="#dcc79c" stroke="#a1906c" stroke-width="1.2" />
+      </Badge>
+    </Mark>
+  )
+}
+
 /**
  * 每座建筑一张小图：建造卡、建造菜单与素材页都从这里取；键序就是素材页 Icons · Buildings 的排列。
  * 还没有小图的（大营 / 植树伐木场 / 商队出现点）不在这张表里。
@@ -546,4 +565,5 @@ export const BUILDING_MARKS = {
   smokehouse: SmokehouseMark,
   plantation: PlantationMark,
   residence: ResidenceMark,
+  tavern: TavernMark,
 } satisfies Record<BuildingId, Component<IconProps>>

@@ -77,6 +77,7 @@ export type BuildingId =
   | 'smokehouse'
   | 'plantation'
   | 'residence'
+  | 'tavern'
 
 /** 构件：每加一件新的建筑小件就往这个联合类型里加 */
 export type PartId =
@@ -340,6 +341,7 @@ const BUILDING_SHEET = {
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },
   residence: { terrain: 'grass' },
+  tavern: { terrain: 'grass' },
 } satisfies Record<
   BuildingId,
   { terrain: Terrain; stages?: readonly SiteStage[]; smoke?: true }
