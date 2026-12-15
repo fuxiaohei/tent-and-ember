@@ -85,4 +85,32 @@ describe('正交相机', () => {
     rig.rotate(100, 0)
     expect(rig.view.azimuth).not.toBeCloseTo(DEFAULT_AZIMUTH)
   })
+
+  it('旋转按钮每次转 90°，转四次回到默认方位，俯仰与缩放不动', () => {
+    const rig = createRig()
+    rig.pan(100, 0)
+    rig.rotate(0, 100)
+    rig.zoomByWheel(-200)
+    const before = {
+      azimuth: rig.view.azimuth,
+      elevation: rig.view.elevation,
+      zoom: rig.view.zoom,
+      target: rig.targetPoint,
+    }
+    const azimuths = [before.azimuth]
+    for (let i = 0; i < 4; i++) {
+      rig.rotateQuarter()
+      azimuths.push(rig.view.azimuth)
+    }
+    const turn = Math.PI * 2
+    for (let i = 1; i < azimuths.length; i++) {
+      const step = (((azimuths[i] - azimuths[i - 1]) % turn) + turn) % turn
+      expect(step).toBeCloseTo(Math.PI * 1.5)
+    }
+    expect(new Set(azimuths.slice(0, 4).map((value) => value.toFixed(4))).size).toBe(4)
+    expect(rig.view.azimuth).toBeCloseTo(DEFAULT_AZIMUTH)
+    expect(rig.view.elevation).toBeCloseTo(before.elevation)
+    expect(rig.view.zoom).toBeCloseTo(before.zoom)
+    expect(rig.targetPoint).toEqual(before.target)
+  })
 })

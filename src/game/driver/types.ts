@@ -262,6 +262,8 @@ export interface GameDriver {
   setPlantationCrop(coord: TileCoord, crop: CropId): void
   /** 某一格在屏幕上的位置（气泡锚点）；场景没起来时没有 */
   anchorOf(coord: TileCoord): { readonly x: number; readonly y: number } | undefined
+  /** 旋转视角：方位角转 90°，循环四个对角朝向 */
+  rotateView(): void
   /** 回到默认视角 */
   resetView(): void
   /** 场景点选一格；同一格再点收起，点 `null` 保持原样。换格 / 收起会把选中的人一起收掉 */

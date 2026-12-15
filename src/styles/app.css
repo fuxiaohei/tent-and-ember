@@ -455,7 +455,7 @@ button {
   background: #e4e4e7;
 }
 
-/* 左下角视角工具栏：复原 + 缩放读数 + 照片 */
+/* 左下角视角工具栏：旋转 + 复原 + 缩放读数 + 照片 */
 .home_toolbar {
   position: absolute;
   left: 16px;

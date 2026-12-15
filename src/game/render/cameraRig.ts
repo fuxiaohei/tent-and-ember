@@ -134,6 +134,13 @@ export class CameraRig {
     this.apply()
   }
 
+  /** 旋转视角：方位角转 90°，循环四个对角朝向 */
+  rotateQuarter(): void {
+    const turn = Math.PI * 2
+    this.azimuth = (((this.azimuth - Math.PI / 2) % turn) + turn) % turn
+    this.apply()
+  }
+
   /** 滚轮缩放：向上滚（deltaY < 0）放大 */
   zoomByWheel(deltaY: number): void {
     this.zoom = clamp(this.zoom * Math.exp(-deltaY * WHEEL_ZOOM_SPEED), MIN_ZOOM, MAX_ZOOM)

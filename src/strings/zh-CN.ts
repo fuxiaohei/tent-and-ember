@@ -22,6 +22,7 @@ export const zhCN = {
   /** 左下角视角工具栏 */
   toolbar: {
     label: '视角控制',
+    rotate: '旋转 90°',
     reset: '复位视角',
     zoom: '缩放',
     zoomHint: '缩放（滚轮，0.5×–3×）',

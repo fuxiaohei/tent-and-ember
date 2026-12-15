@@ -53,6 +53,7 @@ export const en = {
   toolbar: {
     /** 整条工具条的读屏名 */
     label: 'View controls',
+    rotate: 'Rotate 90°',
     reset: 'Reset view',
     /** 缩放读数的 tooltip / 读屏名前缀 */
     zoom: 'Zoom',

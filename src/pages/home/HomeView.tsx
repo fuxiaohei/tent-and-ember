@@ -714,6 +714,7 @@ export function HomeView(props: HomeViewProps) {
         <HomeToolbar
           zoom={zoom()}
           speed={speed()}
+          onRotate={() => driver?.rotateView()}
           onReset={() => driver?.resetView()}
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}

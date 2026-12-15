@@ -190,6 +190,8 @@ export interface HexGridScene {
   setDayNight(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
+  /** 旋转视角：方位角转 90°，循环四个对角朝向 */
+  rotateView(): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
   resetView(): void
   dispose(): void
@@ -799,6 +801,12 @@ export async function createHexGridScene(
         render()
       }
       dayDirty = false
+    },
+    rotateView(): void {
+      selection.cancelFly()
+      rig.rotateQuarter()
+      applyVillagerViewYaw(rig.view.azimuth)
+      render()
     },
     resetView(): void {
       selection.cancelFly()

@@ -652,6 +652,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     capturePhoto(): Promise<Blob | null> {
       return scene === null ? Promise.resolve(null) : scene.capture()
     },
+    rotateView: () => scene?.rotateView(),
     resetView: () => scene?.resetView(),
     select,
     selectVillager,
