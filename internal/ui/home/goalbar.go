@@ -265,7 +265,7 @@ func goalPill(t i18n.Strings, d GoalBarData, open bool, a GoalBarActions, narrow
 				BorderWidth:  1,
 				BorderColor:  core.RGB(tokens.Border),
 				CornerRadius: 12,
-				Background:   core.RGBA(0xffffff, 0.96), // TS 0.92+blur（账本：实底代磨砂）
+				Background:   core.RGBA(0xffffff, 0.92), // TS 0.92+blur（账本：实底代磨砂）
 			}
 			if narrow {
 				s.MaxWidth = core.Pt(360) // TS @media 1040 .home_goal{max-width:360}

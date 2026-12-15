@@ -241,42 +241,49 @@ type RestartStrings struct {
 // BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；
 // 升级 / 落位原因等大段归 5.4-2 地块卡）。
 type BuildStrings struct {
-	Label               string             // Build 钮（TS build.label）
-	Start               string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
-	Hint                string             // 放置提示前半：点地图落位（TS build.hint）
-	Cancel              string             // 放置提示后半：Esc 退出（TS build.cancel）
-	CancelTab           string             // 放置取消钮（TS build.cancelTab）
-	Building            string             // 工地头顶进度环的读屏名（TS build.building）
-	Upgrade             string             // 升级按钮（营地升大营，TS build.upgrade）
-	UpgradeHintFmt      string             // 升级条件 tooltip 模板："EXP %d · 木头 %d · 石头 %d · 食物 %d"
-	UpgradeLumber       string             // 伐木场升级按钮（TS build.upgradeLumber）
-	UpgradeGreat        string             // 大营建镇按钮（TS build.upgradeGreat）
-	UpgradeNeed         UpgradeNeedStrings // 升级按钮下方的缺项提示
-	PeopleFmt           string             // 住房读数的读屏名模板，如 "可住 %d 人"
-	WorkersFmt          string             // 工位读数的读屏名模板，如 "%d 个工人"
-	CostFmt             string             // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
-	Menu                BuildMenuStrings
-	Blocked             map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
-	CostAriaFmt         string            // build.costAria
-	PausedAria          string            // build.pausedAria
-	PeopleAriaFmt       string            // build.peopleAria
-	Stalled             string            // build.stalled
-	StalledAria         string            // build.stalledAria
-	UpgradeGreatHintFmt string            // build.upgradeGreatHint
-	WorkersAriaFmt      string            // build.workersAria
-	MenuDev             string            // build.menu.dev
+	Label                   string             // Build 钮（TS build.label）
+	Start                   string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
+	Hint                    string             // 放置提示前半：点地图落位（TS build.hint）
+	Cancel                  string             // 放置提示后半：Esc 退出（TS build.cancel）
+	CancelTab               string             // 放置取消钮（TS build.cancelTab）
+	Building                string             // 工地头顶进度环的读屏名（TS build.building）
+	Upgrade                 string             // 升级按钮（营地升大营，TS build.upgrade）
+	UpgradeHintFmt          string             // 升级条件 tooltip 模板："EXP %d · 木头 %d · 石头 %d · 食物 %d"
+	UpgradeLumber           string             // 伐木场升级按钮（TS build.upgradeLumber）
+	UpgradeGreat            string             // 大营建镇按钮（TS build.upgradeGreat）
+	UpgradeNeed             UpgradeNeedStrings // 升级按钮下方的缺项提示
+	PeopleFmt               string             // 住房读数的读屏名模板，如 "可住 %d 人"
+	WorkersFmt              string             // 工位读数的读屏名模板，如 "%d 个工人"
+	CostFmt                 string             // 成本项的读屏名模板，如 "%s %s"（资源名 数量）
+	Menu                    BuildMenuStrings
+	Blocked                 map[string]string // 不能落地的原因，键 = sim.PlaceBlockReason（17 键全覆盖）
+	CostAriaFmt             string            // build.costAria
+	PausedAria              string            // build.pausedAria
+	PeopleAriaFmt           string            // build.peopleAria
+	Stalled                 string            // build.stalled
+	StalledAria             string            // build.stalledAria
+	UpgradeGreatHintFmt     string            // build.upgradeGreatHint
+	UpgradeResidenceHintFmt string            // build.upgradeResidenceHint
+	UpgradeQuarry           string            // build.upgradeQuarry
+	UpgradeResidence        string            // build.upgradeResidence
+	WorkersAriaFmt          string            // build.workersAria
+	MenuDev                 string            // build.menu.dev
 }
 
 // UpgradeNeedStrings 是升级缺项提示（TS strings.build.upgradeNeed）。
 type UpgradeNeedStrings struct {
-	NotFinished       string // "营地还没建好"
-	LumberNotFinished string // "伐木场还没建好"
-	GreatNotFinished  string // "大营还没建好"
-	ExperienceFmt     string // "需要 %d EXP"
-	NoAnnex           string // "营地旁边要有一个空格"
-	LumberNoAnnex     string // "伐木场旁边要有一个空格"
-	GreatNoAnnex      string // "大营旁边要有一个空格"
-	ResourceFmt       string // "需要 %d %s"（数量 资源名）
+	NotFinished          string // "营地还没建好"
+	LumberNotFinished    string // "伐木场还没建好"
+	GreatNotFinished     string // "大营还没建好"
+	QuarryNotFinished    string // "采石场还没建好"
+	ResidenceNotFinished string // "住宅还没建好"
+	ExperienceFmt        string // "需要 %d EXP"
+	NoAnnex              string // "营地旁边要有一个空格"
+	LumberNoAnnex        string // "伐木场旁边要有一个空格"
+	GreatNoAnnex         string // "大营旁边要有一个空格"
+	QuarryNoAnnex        string // "等采集完再升级"
+	ResidenceNoAnnex     string // "住宅旁边要有一个空格"
+	ResourceFmt          string // "需要 %d %s"（数量 资源名）
 }
 
 // BuildMenuStrings 是建造选择框文案（TS strings.build.menu）。
@@ -357,14 +364,16 @@ type TradeOrderStrings struct {
 
 // TradeTechStrings 是科技区文案（TS strings.trade.tech）。
 type TradeTechStrings struct {
-	Label        string            // 「科技」
-	Buy          string            // 卡上的「购买」
-	Aria         string            // 整区读屏名
-	Name         map[string]string // tree-planting/corn/tax
-	Blurb        map[string]string // 只有 tree-planting 一张走查表
-	CornBlurbFmt string            // 玉米卡："种植园可以种玉米：每块田多产 %d%% 食物"
-	TaxBlurbFmt  string            // 税收卡："每 %d 人每天 %d 金币"
-	BuyAriaFmt   string            // 读屏名："购买 %s，花费 %s"
+	Label              string            // 「科技」
+	Buy                string            // 卡上的「购买」
+	Aria               string            // 整区读屏名
+	Name               map[string]string // tree-planting/corn/tax
+	Blurb              map[string]string // 只有 tree-planting 一张走查表
+	CornBlurbFmt       string            // 玉米卡："种植园可以种玉米：每块田多产 %d%% 食物"
+	TaxBlurbFmt        string            // 税收卡："每 %d 人每天 %d 金币"
+	MachineryBlurbFmt  string            // 机械卡：全部生产加成
+	StoneRoadsBlurbFmt string            // 石板路卡：路面提速
+	BuyAriaFmt         string            // 读屏名："购买 %s，花费 %s"
 }
 
 // FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3/4 子集；赶集标两坞共用）。
@@ -427,45 +436,51 @@ type OmenStrings struct {
 
 // TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。
 type TileStrings struct {
-	Label             string            // "格"（坐标前缀，数值单独放大）
-	Separator         string            // ","
-	Resources         string            // "资源"
-	ResourceItemFmt   string            // "%s %s"（资源名 数值，tooltip / 读屏名）
-	Terrain           string            // "地形"
-	TerrainName       map[string]string // 键 = 地形 id（flat/meadow/grass/forest/rocky/gravel/lake/deeplake）
-	Frozen            string            // "结冰"：冬天冻住的湖面，地形值下一行淡蓝提示
-	Building          string            // "建筑"
-	Caravan           string            // "商队"
-	CaravanValue      map[string]string // resting/camped → 来访/扎营
-	Crop              string            // "作物"（作物下拉的标签）
-	CropType          map[string]string // 作物名，键 = 作物 id（berry/corn）
-	CropValueFmt      string            // "%s · %s"（作物 · 茬口）
-	YoungTrees        string            // "幼林"
-	GrowthFmt         string            // "%d%%"（长到几成）
-	Workers           string            // "工人"
-	NoWorkers         string            // "没有工人"
-	MissingWorkersFmt string            // "还缺 %d 人"
-	InventoryFmt      string            // "%s/%s"（库存读值）
-	Storage           string            // "库存"
-	StorageFmt        string            // "%s/%s"（合计/上限）
-	StorageAriaFmt    string            // "%s：%s"（资源名：数值）
-	Status            string            // "状态"
-	Gathering         string            // "采集中"
-	Paused            string            // "已暂停"
-	Pause             string            // "暂停"
-	Resume            string            // "继续"
-	PauseAriaFmt      string            // "%s%s"（动作 + 建筑名，如 "暂停伐木场"）
-	ResidentsFmt      string            // "住户 %d / %d"
-	Element           string            // "地表"
-	ElementName       map[string]string // dense-forest/sparse-forest/many-stones/few-stones
+	Label               string            // "格"（坐标前缀，数值单独放大）
+	Separator           string            // ","
+	Resources           string            // "资源"
+	ResourceItemFmt     string            // "%s %s"（资源名 数值，tooltip / 读屏名）
+	Terrain             string            // "地形"
+	TerrainName         map[string]string // 键 = 地形 id（flat/meadow/grass/forest/rocky/gravel/lake/deeplake）
+	Frozen              string            // "结冰"：冬天冻住的湖面，地形值下一行淡蓝提示
+	Building            string            // "建筑"
+	Caravan             string            // "商队"
+	CaravanValue        map[string]string // resting/camped → 来访/扎营
+	Crop                string            // "作物"（作物下拉的标签）
+	CropType            map[string]string // 作物名，键 = 作物 id（berry/corn）
+	CropValueFmt        string            // "%s · %s"（作物 · 茬口）
+	YoungTrees          string            // "幼林"
+	GrowthFmt           string            // "%d%%"（长到几成）
+	Workers             string            // "工人"
+	NoWorkers           string            // "没有工人"
+	MissingWorkersFmt   string            // "还缺 %d 人"
+	InventoryFmt        string            // "%s/%s"（库存读值）
+	Storage             string            // "库存"
+	StorageFmt          string            // "%s/%s"（合计/上限）
+	StorageAriaFmt      string            // "%s：%s"（资源名：数值）
+	Status              string            // "状态"
+	Gathering           string            // "采集中"
+	Paused              string            // "已暂停"
+	Pause               string            // "暂停"
+	Resume              string            // "继续"
+	PauseAriaFmt        string            // "%s%s"（动作 + 建筑名，如 "暂停伐木场"）
+	ResidentsFmt        string            // "住户 %d / %d"
+	Element             string            // "地表"
+	ElementName         map[string]string // dense-forest/sparse-forest/many-stones/few-stones/clay/iron-ore
+	Rate                string            // "产速"
+	RateValueFmt        string            // "石头 0.17/h"（参数：资源名、数值）
+	Supplies            string            // "工具加成"
+	SupplyBonusValueFmt string            // "+%d%%"
 }
 
 // VillagerStrings 是名片行标签（TS strings.villager）。
 type VillagerStrings struct {
-	LivesAt string // "住在"
-	WorksAt string // "工作"
-	Idle    string // "闲着"
-	Trait   string // "特质"
+	LivesAt        string // "住在"
+	WorksAt        string // "工作"
+	Idle           string // "闲着"
+	Trait          string // "特质"
+	Supply         string // "工具加成"
+	SupplyValueFmt string // "+%d%%"
 }
 
 // MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集 + 5.8-4 toast）。

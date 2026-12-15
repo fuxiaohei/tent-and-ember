@@ -71,7 +71,19 @@ func (s *TradeDockState) Equal(o *TradeDockState) bool {
 			return false
 		}
 	}
-	return slices.Equal(s.Tech.Owned, o.Tech.Owned)
+	if !slices.Equal(s.Tech.Owned, o.Tech.Owned) || len(s.Tech.Offers) != len(o.Tech.Offers) {
+		return false
+	}
+	for i := range s.Tech.Offers {
+		a, b := s.Tech.Offers[i], o.Tech.Offers[i]
+		if a.ID != b.ID || len(a.Cost) != len(b.Cost) {
+			return false
+		}
+		if !slices.Equal(a.Cost, b.Cost) {
+			return false
+		}
+	}
+	return true
 }
 
 // TradeDockActions 是贸易坞回调（TS TradeDockProps 的 on*）。
@@ -193,7 +205,8 @@ func iconNode(locked bool, t i18n.Strings) core.Node {
 
 // tradeMenu 是展开面板（.home_trade-menu 600px：页签 + 卖/买页 + 订单 + 科技）。
 func tradeMenu(t i18n.Strings, s *TradeDockState, open bool, page string, tab *core.Signal[string],
-	sell, buySel *tradeLotsSet, lots, buyLots *core.Signal[*tradeLotsSet], hint *core.Signal[string], a TradeDockActions) core.Node {
+	sell, buySel *tradeLotsSet, lots, buyLots *core.Signal[*tradeLotsSet], hint *core.Signal[string], a TradeDockActions,
+	narrow bool, maxHeight core.Points) core.Node {
 	children := []core.Node{
 		core.View{
 			Style:    core.Style{Direction: core.Row, Gap: buildTabsGap},
@@ -220,6 +233,11 @@ func tradeMenu(t i18n.Strings, s *TradeDockState, open bool, page string, tab *c
 			st.Direction = core.Column
 			st.Gap = 2
 			st.Shadows = tokens.ShadowModal
+			if narrow && maxHeight > 0 {
+				// @media (max-width: 900px) .home_trade-menu 限高滚动（800×720 不压顶栏）
+				st.MaxHeight = core.Pt(maxHeight)
+				st.OverflowY = core.OverflowScroll
+			}
 			return st
 		}(),
 		Children: children,
@@ -490,30 +508,33 @@ func tradeOrders(t i18n.Strings, s *TradeDockState, a TradeDockActions) core.Nod
 	}
 }
 
-// tradeShownTechs 还没买的科技卡（买下的移除；顺序即展示顺序）。
-func tradeShownTechs(s *TradeDockState) []sim.TechSpec {
-	shown := []sim.TechSpec{}
-	for _, spec := range sim.TechSpecs {
+// tradeShownTechs 本期商队摆出来的科技卡（世界按行程抽好、买走空位不补；v0.4.8）。
+func tradeShownTechs(s *TradeDockState) []world.TechOfferView {
+	if len(s.Tech.Offers) == 0 {
+		return nil
+	}
+	shown := make([]world.TechOfferView, 0, len(s.Tech.Offers))
+	for _, offer := range s.Tech.Offers {
 		owned := false
 		for _, id := range s.Tech.Owned {
-			if id == spec.ID {
+			if id == offer.ID {
 				owned = true
 				break
 			}
 		}
 		if !owned {
-			shown = append(shown, spec)
+			shown = append(shown, offer)
 		}
 	}
 	return shown
 }
 
-// tradeTech 是科技区（.home_trade-tech：几张卡横排，买下的移除）。
-func tradeTech(t i18n.Strings, s *TradeDockState, techs []sim.TechSpec, a TradeDockActions) core.Node {
+// tradeTech 是科技区（.home_trade-tech：几张卡横排，买走空位不补）。
+func tradeTech(t i18n.Strings, s *TradeDockState, techs []world.TechOfferView, a TradeDockActions) core.Node {
 	items := []core.Node{}
-	for _, spec := range techs {
-		spec := spec
-		items = append(items, tradeTechCard(t, s, spec, a))
+	for _, offer := range techs {
+		offer := offer
+		items = append(items, tradeTechCard(t, s, offer, a))
 	}
 	itemsStyle := core.Style{Direction: core.Row, AlignItems: core.AlignStretch, Gap: 4}
 	if len(items) == 1 {
@@ -538,26 +559,59 @@ func tradeTech(t i18n.Strings, s *TradeDockState, techs []sim.TechSpec, a TradeD
 	}
 }
 
+// techIconOf 科技卡图标（TS TECH_ICONS 全表）。
+func techIconOf(id string) string {
+	switch id {
+	case "tree-planting":
+		return "Sapling"
+	case "corn":
+		return "Corn"
+	case "tax":
+		return "Tax"
+	case "cabbage-head":
+		return "CabbageHead"
+	case "wheat-ear":
+		return "WheatEar"
+	case "stone-residence":
+		return "StoneResidence"
+	case "bricks":
+		return "BrickKiln"
+	case "dig-stone":
+		return "StonePit"
+	case "tool-forge":
+		return "ToolForge"
+	case "machinery":
+		return "Machinery"
+	case "stone-roads":
+		return "StoneRoad"
+	case "land1":
+		return "Land"
+	}
+	return "Lock"
+}
+
+// tradeTechBlurb 科技卡一句话（TS blurbOf）：带数字的四张从数值表插值。
+func tradeTechBlurb(t i18n.Strings, id string) string {
+	switch id {
+	case "corn":
+		return fmt.Sprintf(t.Trade.Tech.CornBlurbFmt, int(math.Round((sim.CornMultiplier-1)*100)))
+	case "tax":
+		return fmt.Sprintf(t.Trade.Tech.TaxBlurbFmt, sim.TaxPeoplePerGroup, sim.TaxCoinsPerGroup)
+	case "machinery":
+		return fmt.Sprintf(t.Trade.Tech.MachineryBlurbFmt, int(math.Round((sim.MachineryProductionMultiplier-1)*100)))
+	case "stone-roads":
+		return fmt.Sprintf(t.Trade.Tech.StoneRoadsBlurbFmt, int(math.Round((sim.STONE_ROAD_SPEED-1)*100)))
+	}
+	return t.Trade.Tech.Blurb[id]
+}
+
 // tradeTechCard 是一张科技卡（图标 + 名 + 一句话 + 费用 + 购买）。
-func tradeTechCard(t i18n.Strings, s *TradeDockState, spec sim.TechSpec, a TradeDockActions) core.Node {
-	icon := "Sapling"
-	switch spec.ID {
-	case "corn":
-		icon = "Corn"
-	case "tax":
-		icon = "Coin"
-	}
-	// 一句话：带数字的两张从数值表插值（TS blurbOf）
-	blurb := t.Trade.Tech.Blurb[spec.ID]
-	switch spec.ID {
-	case "corn":
-		blurb = fmt.Sprintf(t.Trade.Tech.CornBlurbFmt, int(math.Round((sim.CornMultiplier-1)*100)))
-	case "tax":
-		blurb = fmt.Sprintf(t.Trade.Tech.TaxBlurbFmt, sim.TaxPeoplePerGroup, sim.TaxCoinsPerGroup)
-	}
+func tradeTechCard(t i18n.Strings, s *TradeDockState, offer world.TechOfferView, a TradeDockActions) core.Node {
+	icon := techIconOf(offer.ID)
+	blurb := tradeTechBlurb(t, offer.ID)
 	costs := []core.Node{core.Text{Content: t.Trade.Tech.Buy, Style: tradeBuyLabelText()}}
 	costLabel := ""
-	for _, cost := range spec.Cost {
+	for _, cost := range offer.Cost {
 		label := fmt.Sprintf(t.Build.CostFmt, t.Resources.Name[cost.Kind], tradeNum(cost.Amount))
 		if costLabel != "" {
 			costLabel += " + "
@@ -565,21 +619,27 @@ func tradeTechCard(t i18n.Strings, s *TradeDockState, spec sim.TechSpec, a Trade
 		costLabel += label
 		costs = append(costs, buildCostItem(t, cost)) // .home_build-cost 同款（600 字重）
 	}
-	affordable := sim.CanAfford(s.Stock, spec.Cost)
+	affordable := sim.CanAfford(s.Stock, offer.Cost)
 	return core.View{
-		TestID: "hud-trade-tech-" + spec.ID,
+		TestID: "hud-trade-tech-" + offer.ID,
 		Style: func() core.Style {
 			st := tradeTechItemStyle()
-			if len(sim.TechSpecs)-len(s.Tech.Owned) == 1 {
+			if len(tradeShownTechs(s)) == 1 {
 				st.FlexBasis = core.Pt(200) // 只剩一张限宽（.home_trade-tech-items-single）
 				st.FlexGrow = 0             // flex: 0 1 200px
 			}
+			if affordable {
+				st.Cursor = core.CursorPointer
+				st.Hover = &core.Style{BorderColor: core.RGB(tokens.Border), Background: core.RGB(0xffffff)}
+			} else {
+				st.Cursor = core.CursorDefault
+			}
 			return st
 		}(),
-		Label: fmt.Sprintf(t.Trade.Tech.BuyAriaFmt, t.Trade.Tech.Name[spec.ID], costLabel),
+		Label: fmt.Sprintf(t.Trade.Tech.BuyAriaFmt, t.Trade.Tech.Name[offer.ID], costLabel),
 		OnPress: func(core.PressEvent) {
 			if affordable {
-				a.BuyTech(spec.ID)
+				a.BuyTech(offer.ID)
 			}
 		},
 		Children: []core.Node{
@@ -591,7 +651,7 @@ func tradeTechCard(t i18n.Strings, s *TradeDockState, spec sim.TechSpec, a Trade
 				},
 				Children: []core.Node{icons.Icon(icon, 44)},
 			},
-			core.Text{Content: t.Trade.Tech.Name[spec.ID], Style: buildNameText()},
+			core.Text{Content: t.Trade.Tech.Name[offer.ID], Style: buildNameText()},
 			core.Text{Content: blurb, Style: buildBlurbText()},
 			core.View{
 				Style:    tradeCostsStyle(),
@@ -725,6 +785,8 @@ func tradeBuyLabelText() core.Style {
 // tradeTechItemStyle 是科技卡（.home_trade-tech-item：列 + 居中 + 12 圆角）。
 func tradeTechItemStyle() core.Style {
 	return core.Style{
+		BorderWidth:   1,
+		BorderColor:   core.RGBA(0xffffff, 0),
 		FlexGrow:      1,
 		FlexBasis:     core.Pt(0),
 		Direction:     core.Column,

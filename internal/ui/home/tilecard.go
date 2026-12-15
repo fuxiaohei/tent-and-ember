@@ -100,7 +100,7 @@ func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storag
 			}
 		}
 		children := []core.Node{
-			tileTitleRow(t, sel.Coord),
+			tileTitleRow(t, sel.Parcel, sel.Coord),
 			tileTerrainRow(t, d),
 		}
 		if sel.Building != "" {
@@ -144,6 +144,9 @@ func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storag
 			children = append(children, tilePeopleBlock(t, t.Tile.Workers, d.Workers, d, a,
 				tileWorkersNote(t, sel.Job)))
 		}
+		if sel.Supply != nil {
+			children = append(children, tileSupplyBlock(t, *sel.Supply))
+		}
 		if d.HomeCapacity != nil {
 			note := fmt.Sprintf(t.Tile.ResidentsFmt, len(d.Residents), *d.HomeCapacity)
 			children = append(children, tilePeopleBlock(t, note, d.Residents, d, a, ""))
@@ -160,8 +163,11 @@ func TileCard(cx *core.Scope, data *core.Signal[*TileCardData], cropOpen, storag
 	})
 }
 
-// tileTitleRow 是坐标标题（「格 3,5」：数值 19px 加粗）。
-func tileTitleRow(t i18n.Strings, coord sim.TileCoord) core.Node {
+// tileTitleRow 是坐标标题（「格 地块号,列,行」：数值 19px 加粗；v0.4.8 加地块号前缀）。
+func tileTitleRow(t i18n.Strings, parcel int, coord sim.TileCoord) core.Node {
+	if parcel <= 0 {
+		parcel = 1
+	}
 	return core.View{
 		Style: core.Style{Direction: core.Row, JustifyContent: core.JustifySpaceBetween, AlignItems: core.AlignBaseline},
 		Children: []core.Node{
@@ -169,6 +175,8 @@ func tileTitleRow(t i18n.Strings, coord sim.TileCoord) core.Node {
 			core.View{
 				Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline},
 				Children: []core.Node{
+					core.Text{Content: strconv.Itoa(parcel), Style: tileCoordText()},
+					core.Text{Content: t.Tile.Separator, Style: tileCoordText()},
 					core.Text{Content: strconv.Itoa(coord.Col), Style: tileCoordText()},
 					core.Text{Content: t.Tile.Separator, Style: tileCoordText()},
 					core.Text{Content: strconv.Itoa(coord.Row), Style: tileCoordText()},
@@ -251,6 +259,11 @@ func tileInventoryRows(t i18n.Strings, sel game.TileSelection, cropOpen *core.Si
 		}
 	}
 	rows = append(rows, tileRow(t.Resources.Name[inventory.Resource], value))
+	// 采石坑：按地形被动挖石的产速（如 "石头 0.17/h"）
+	if inventory.PerHour != nil {
+		rows = append(rows, tileRow(t.Tile.Rate,
+			core.Text{Content: i18n.RateValue(t.Resources.Name[inventory.Resource], *inventory.PerHour), Style: tileValueText()}))
+	}
 	return rows
 }
 
@@ -364,69 +377,65 @@ func tileStatusRow(t i18n.Strings, sel game.TileSelection, gathering *core.Motio
 	return tileRow(t.Tile.Status, core.Text{Content: text, Style: style})
 }
 
-// tileResourcesRow 是资源合计行：木 / 石 / 鱼 / 田里剩的食物，为 0 的项不进来。
+// tileResourcesRow 是资源合计行：食物（田剩量）/ 木 / 石 / 黏土 / 铁矿石 / 鱼，
+// 为 0 的项不进来；矿点余量按地表同名、下降符号挂对应采集资源（v0.4.8）。
 func tileResourcesRow(t i18n.Strings, sel game.TileSelection) core.Node {
+	type resourceItem struct {
+		kind    string // 图标资源键
+		name    string
+		text    string
+		falling bool
+	}
+	items := []resourceItem{}
 	fieldRemaining := 0.0
 	fieldHarvesting := false
 	if sel.Field != nil {
 		fieldRemaining = sel.Field.Remaining
 		fieldHarvesting = sel.Field.Harvesting
 	}
-	items := []core.Node{}
-	add := func(kind string, value float64, falling bool) {
-		text := sim.FormatResource(value)
-		parts := []core.Node{core.Text{Content: text, Style: tileValueText()}}
-		if falling {
-			parts = append(parts, icons.Icon("TrendDown", 14))
-		}
-		items = append(items, core.View{
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
-			Children: parts,
-		})
-	}
 	if fieldRemaining > 0 {
-		add("food", fieldRemaining, fieldHarvesting)
+		items = append(items, resourceItem{kind: "food", name: t.Resources.Name["food"], text: sim.FormatResource(fieldRemaining), falling: fieldHarvesting})
 	}
 	if sel.Resources.Wood > 0 {
-		add("wood", float64(sel.Resources.Wood), sel.Gathering == "wood")
+		items = append(items, resourceItem{kind: "wood", name: t.Resources.Name["wood"], text: sim.FormatResource(float64(sel.Resources.Wood)), falling: sel.Gathering == "wood"})
 	}
 	if sel.Resources.Stone > 0 {
-		add("stone", float64(sel.Resources.Stone), sel.Gathering == "stone")
+		items = append(items, resourceItem{kind: "stone", name: t.Resources.Name["stone"], text: sim.FormatResource(float64(sel.Resources.Stone)), falling: sel.Gathering == "stone"})
+	}
+	if sel.Resources.Clay > 0 {
+		items = append(items, resourceItem{kind: "clay", name: t.Tile.ElementName["clay"], text: sim.FormatResource(float64(sel.Resources.Clay)), falling: sel.Gathering == "clay"})
+	}
+	if sel.Resources.Iron > 0 {
+		items = append(items, resourceItem{kind: "iron-ore", name: t.Tile.ElementName["iron-ore"], text: sim.FormatResource(float64(sel.Resources.Iron)), falling: sel.Gathering == "metal"})
 	}
 	if sel.Resources.Fish.Cap > 0 {
-		// 鱼带上限：`现值/上限`（TS ResourceItem 的 cap 分支）
 		text := sim.FormatResource(float64(sel.Resources.Fish.Current)) + "/" + sim.FormatResource(float64(sel.Resources.Fish.Cap))
-		parts := []core.Node{core.Text{Content: text, Style: tileValueText()}}
-		if sel.Gathering == "fish" {
-			parts = append(parts, icons.Icon("TrendDown", 14))
-		}
-		items = append(items, core.View{
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
-			Children: parts,
-		})
+		items = append(items, resourceItem{kind: "fish", name: t.Resources.Name["fish"], text: text, falling: sel.Gathering == "fish"})
 	}
 	if len(items) == 0 {
 		return nil
 	}
-	// 每项前面补资源图标（TS ResourceItem 的 icon）
 	full := make([]core.Node, 0, len(items))
-	kinds := []string{}
-	if fieldRemaining > 0 {
-		kinds = append(kinds, "food")
-	}
-	if sel.Resources.Wood > 0 {
-		kinds = append(kinds, "wood")
-	}
-	if sel.Resources.Stone > 0 {
-		kinds = append(kinds, "stone")
-	}
-	if sel.Resources.Fish.Cap > 0 {
-		kinds = append(kinds, "fish")
-	}
-	for i, kind := range kinds {
+	for _, item := range items {
+		var icon core.Node
+		if item.kind == "iron-ore" {
+			icon = icons.Icon("IronOre", 16)
+		} else {
+			icon = core.SVGView{SVG: icons.ResourceSVG(item.kind), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}}
+		}
+		parts := []core.Node{core.Text{Content: item.text, Style: tileValueText()}}
+		if item.falling {
+			parts = append(parts, icons.Icon("TrendDown", 14))
+		}
+		label := fmt.Sprintf(t.Tile.ResourceItemFmt, item.name, item.text)
 		full = append(full, core.View{
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
-			Children: []core.Node{core.SVGView{SVG: icons.ResourceSVG(kind), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}}, items[i]},
+			Label:   label,
+			Tooltip: core.Text{Content: label},
+			Style:   core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
+			Children: append([]core.Node{icon}, core.View{
+				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 4},
+				Children: parts,
+			}),
 		})
 	}
 	return core.View{
@@ -434,6 +443,7 @@ func tileResourcesRow(t i18n.Strings, sel game.TileSelection) core.Node {
 			Direction:      core.Row,
 			JustifyContent: core.JustifySpaceBetween,
 			AlignItems:     core.AlignCenter,
+			Gap:            16,
 			Margin:         core.Edges{Top: tileRowGap},
 			Padding:        core.Edges{Top: tileRowGap},
 			Borders:        core.Edges{Top: 1},
@@ -441,7 +451,7 @@ func tileResourcesRow(t i18n.Strings, sel game.TileSelection) core.Node {
 		},
 		Children: []core.Node{
 			core.Text{Content: t.Tile.Resources, Style: tileKeyText()},
-			core.View{Style: core.Style{Direction: core.Row, Gap: 12, AlignItems: core.AlignCenter}, Children: full},
+			core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 12, AlignItems: core.AlignCenter}, Children: full},
 		},
 	}
 }
@@ -455,17 +465,23 @@ func tilePauseButton(t i18n.Strings, sel game.TileSelection, a TileCardActions) 
 	}
 	return core.View{
 		TestID:   "hud-tile-pause",
+		Label:    fmt.Sprintf(t.Tile.PauseAriaFmt, label, i18n.BuildingValue(t.Assets.Buildings[sel.Building], sel.Serial)),
 		Style:    tileActionButtonStyle(false),
 		OnPress:  func(core.PressEvent) { a.TogglePause() },
 		Children: []core.Node{core.Text{Content: label, Style: tileValueText()}},
 	}
 }
 
-// upgradeKind 是升级的三种：营地升大营 / 大营建镇 / 伐木场升林场（TS UpgradeKind）。
+// upgradeKind 是升级的五种（TS UpgradeKind）：营地升大营 / 大营建镇 / 伐木场升林场 /
+// 采石场升石料场 / 居所升石院居所（v0.4.8）。
 func upgradeKind(building string) string {
 	switch building {
 	case "lumber-camp":
 		return "lumber"
+	case "quarry":
+		return "quarry"
+	case "residence":
+		return "residence"
 	case "grand-camp":
 		return "great"
 	default:
@@ -482,23 +498,40 @@ func tileUpgradeButton(t i18n.Strings, sel game.TileSelection, a TileCardActions
 	switch kind {
 	case "lumber":
 		label = t.Build.UpgradeLumber
+	case "quarry":
+		label = t.Build.UpgradeQuarry
+	case "residence":
+		label = t.Build.UpgradeResidence
 	case "great":
 		label = t.Build.UpgradeGreat
 	}
-	// 营地升级的条件一行：数字从数值表取，不手写第二遍（伐木场升级免费不带 tooltip）
+	// 条件一行：数字从数值表取（伐木场 / 采石场升级免费不带；住宅只木石；建镇多木板）
+	free := kind == "lumber" || kind == "quarry"
 	tooltip := ""
-	if kind != "lumber" {
-		cost := sim.CampUpgradeCost
-		if kind == "great" {
-			cost = sim.GreatCampUpgradeCost
+	if !free {
+		switch kind {
+		case "great":
+			cost := sim.GreatCampUpgradeCost
+			tooltip = fmt.Sprintf(t.Build.UpgradeGreatHintFmt, sim.ExperienceMax,
+				cost["wood"], cost["stone"], cost["food"], cost["plank"])
+		case "residence":
+			cost := sim.ResidenceUpgradeCost
+			tooltip = fmt.Sprintf(t.Build.UpgradeResidenceHintFmt, cost["wood"], cost["stone"])
+		default:
+			cost := sim.CampUpgradeCost
+			tooltip = fmt.Sprintf(t.Build.UpgradeHintFmt, sim.ExperienceMax,
+				cost["wood"], cost["stone"], cost["food"])
 		}
-		tooltip = fmt.Sprintf(t.Build.UpgradeHintFmt, sim.ExperienceMax,
-			cost["wood"], cost["stone"], cost["food"])
+	}
+	aria := label
+	if !free {
+		aria = label + " — " + tooltip
 	}
 	nodes := []core.Node{core.View{
-		TestID: "hud-tile-upgrade",
-		Label:  tooltip, // 条件一行进读屏（TS title + aria-label）
-		Style:  tileActionButtonStyle(disabled),
+		TestID:  "hud-tile-upgrade",
+		Label:   aria, // 条件一行进读屏（TS title + aria-label）
+		Tooltip: core.Text{Content: tooltip},
+		Style:   tileActionButtonStyle(disabled),
 		OnPress: func(core.PressEvent) {
 			if !disabled {
 				a.Upgrade()
@@ -521,6 +554,55 @@ func tileUpgradeButton(t i18n.Strings, sel game.TileSelection, a TileCardActions
 	return nodes
 }
 
+// tileSupplyBlock 是居住建筑的工具架：三类资源数量 + 住民效率加成（v0.4.8）。
+func tileSupplyBlock(t i18n.Strings, supply sim.SupplySummary) core.Node {
+	head := core.View{
+		Style: core.Style{Direction: core.Row, AlignItems: core.AlignBaseline, JustifyContent: core.JustifySpaceBetween, Gap: 16},
+		Children: []core.Node{
+			core.Text{Content: t.Tile.Supplies, Style: tileKeyText()},
+			core.Text{Content: fmt.Sprintf(t.Tile.SupplyBonusValueFmt, int(jsRoundLocal((supply.Bonus-1)*100))), Style: tileValueText()},
+		},
+	}
+	items := []core.Node{}
+	for _, kind := range sim.HomeSupplyKinds {
+		count := supply.Plank
+		if kind == "brick" {
+			count = supply.Brick
+		} else if kind == "tools" {
+			count = supply.Tools
+		}
+		text := sim.FormatResource(float64(count))
+		label := fmt.Sprintf(t.Tile.ResourceItemFmt, t.Resources.Name[kind], text)
+		items = append(items, core.View{
+			Label:   label,
+			Tooltip: core.Text{Content: label},
+			Style:   core.Style{Direction: core.Row, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 6},
+			Children: []core.Node{
+				core.SVGView{SVG: icons.ResourceSVG(kind), Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}},
+				core.Text{Content: text, Style: tileValueText()},
+			},
+		})
+	}
+	return core.View{
+		Style: core.Style{
+			Direction:   core.Column,
+			Gap:         tilePeopleGap,
+			Margin:      core.Edges{Top: tileRowGap},
+			Padding:     core.Edges{Top: tileRowGap},
+			Borders:     core.Edges{Top: 1},
+			BorderColor: core.RGB(tokens.SepLine),
+		},
+		Children: []core.Node{
+			head,
+			core.View{Style: core.Style{
+				Display:             core.DisplayGrid,
+				GridTemplateColumns: core.GridTracks("1fr 1fr 1fr"), // 3 列（tileSupplyColumns）
+				AlignItems:          core.AlignCenter,
+			}, Children: items},
+		},
+	}
+}
+
 // upgradeNeedText 是升级缺项一行：数字从数值表取，各座用自己那两句话
 // （TS upgradeNeedText）。
 func upgradeNeedText(t i18n.Strings, block sim.UpgradeBlock, kind string) string {
@@ -530,6 +612,10 @@ func upgradeNeedText(t i18n.Strings, block sim.UpgradeBlock, kind string) string
 		switch kind {
 		case "lumber":
 			return need.LumberNotFinished
+		case "quarry":
+			return need.QuarryNotFinished
+		case "residence":
+			return need.ResidenceNotFinished
 		case "great":
 			return need.GreatNotFinished
 		default:
@@ -541,6 +627,10 @@ func upgradeNeedText(t i18n.Strings, block sim.UpgradeBlock, kind string) string
 		switch kind {
 		case "lumber":
 			return need.LumberNoAnnex
+		case "quarry":
+			return need.QuarryNoAnnex
+		case "residence":
+			return need.ResidenceNoAnnex
 		case "great":
 			return need.GreatNoAnnex
 		default:
@@ -548,8 +638,11 @@ func upgradeNeedText(t i18n.Strings, block sim.UpgradeBlock, kind string) string
 		}
 	}
 	cost := sim.CampUpgradeCost
-	if kind == "great" {
+	switch kind {
+	case "great":
 		cost = sim.GreatCampUpgradeCost
+	case "residence":
+		cost = sim.ResidenceUpgradeCost
 	}
 	amount := cost[string(block)]
 	return fmt.Sprintf(need.ResourceFmt, amount, t.Resources.Name[string(block)])
@@ -647,6 +740,14 @@ func tilePersonButton(person PersonBrief, d *TileCardData, a TileCardActions) co
 	}
 }
 
+// villagerSupplyText 是名片上的住址工具加成读数（AGE III 起；没有工具架返回空串）。
+func villagerSupplyText(t i18n.Strings, v world.SelectedVillagerView) string {
+	if v.Supply == nil {
+		return ""
+	}
+	return fmt.Sprintf(t.Villager.SupplyValueFmt, int(jsRoundLocal((v.Supply.Bonus-1)*100)))
+}
+
 // villagerInfo 是名片块（TS VillagerInfo，5.8 VillagerCard 的内芯，地块卡就地展开用）：
 // 头像 + 名字 + 心情 + 特质 + 愿望 + 住处 / 工作两行（建筑名可点跳格）。
 func villagerInfo(v world.SelectedVillagerView, a TileCardActions) core.Node {
@@ -677,7 +778,11 @@ func villagerInfo(v world.SelectedVillagerView, a TileCardActions) core.Node {
 	children = append(children,
 		tileRow(t.Villager.LivesAt, tileLinkButton(
 			i18n.BuildingValue(t.Assets.Buildings[v.Home.Building], v.Home.Serial),
-			func() { a.ShowTile(v.Home.Coord) })),
+			func() { a.ShowTile(v.Home.Coord) })))
+	if text := villagerSupplyText(t, v); text != "" {
+		children = append(children, tileRow(t.Villager.Supply, core.Text{Content: text, Style: tileValueText()}))
+	}
+	children = append(children,
 		tileRow(t.Villager.WorksAt, func() core.Node {
 			if v.Workplace == nil {
 				return core.Text{Content: t.Villager.Idle, Style: tileValueText()}

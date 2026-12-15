@@ -12,6 +12,7 @@
       "Chronicle",
       "Clock",
       "Cloud",
+      "CloudOff",
       "Drawcall",
       "Expand",
       "Experience",
@@ -24,6 +25,7 @@
       "Leaf",
       "Load",
       "Lock",
+      "Map",
       "Menu",
       "Moon",
       "Music",
@@ -47,6 +49,7 @@
       "Sprout",
       "Sun",
       "Sunrise",
+      "SunriseOff",
       "Sunset",
       "Tree",
       "TrendDown",
@@ -62,16 +65,20 @@
   {
     "id": "resources",
     "names": [
+      "Alcohol",
       "Apple",
       "Brick",
+      "Cabbage",
       "Clay",
       "Coin",
       "Fish",
+      "IronOre",
       "Metal",
       "Plank",
       "SmokedFish",
       "Stone",
       "Tools",
+      "Wheat",
       "Wood"
     ]
   },
@@ -86,8 +93,19 @@
   {
     "id": "tech",
     "names": [
+      "Brewing",
+      "BrickKiln",
+      "CabbageHead",
       "Corn",
-      "Sapling"
+      "Land",
+      "Machinery",
+      "Sapling",
+      "StonePit",
+      "StoneResidence",
+      "StoneRoad",
+      "Tax",
+      "ToolForge",
+      "WheatEar"
     ]
   }
 ]

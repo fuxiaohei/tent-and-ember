@@ -36,25 +36,28 @@ const (
 // HudData 是 HUD 的慢数据面（TS homeSnapshot 的 5.3 子集，不含快读数）：
 // 纯展示值，来源 = 世界快照 + 壳的展示状态；组件只读不写（AGENTS 规则 2）。
 type HudData struct {
-	Name        string
-	Calendar    sim.GameCalendar // 展示用：季节 = 场景季节（调试栏可临时切）
-	Weather     string           // 场景实际天气
-	WeatherPick string           // "auto" 或钉住档
-	WeatherHint string           // 自动档预告；空串不显示
-	Season      sim.SeasonKind
-	Speed       int // 0 = 暂停
-	Stock       sim.ResourceStock
-	Trends      sim.TrendStates
-	Population  sim.PopulationCount
-	Exp         sim.ExperienceView
-	Founded     bool                // 已建镇（建城完成前也显示 AGE III 标题与镇志按钮）
-	Goal        world.GoalView      // 目标条：camp / age / milestone / founded 四态（5.8-1）
-	Chronicle   world.ChronicleView // 镇志面板：全部里程碑 + 大事记（5.8-1）
-	Petition    *world.PetitionView // 愿望第二行：还在等的那条（5.8-1）
-	SaveFlash   string              // SaveFlash*
-	MusicOn     bool
-	SfxOn       bool
-	CameraMode  string // "pan" | "rotate"
+	Name          string
+	Calendar      sim.GameCalendar // 展示用：季节 = 场景季节（调试栏可临时切）
+	Weather       string           // 场景实际天气
+	WeatherPick   string           // "auto" 或钉住档
+	WeatherHint   string           // 自动档预告；空串不显示
+	Season        sim.SeasonKind
+	Speed         int // 0 = 暂停
+	Stock         sim.ResourceStock
+	Trends        sim.TrendStates
+	Population    sim.PopulationCount
+	Exp           sim.ExperienceView
+	Founded       bool                // 已建镇（建城完成前也显示 AGE III 标题与镇志按钮）
+	Goal          world.GoalView      // 目标条：camp / age / milestone / founded 四态（5.8-1）
+	Chronicle     world.ChronicleView // 镇志面板：全部里程碑 + 大事记（5.8-1）
+	Petition      *world.PetitionView // 愿望第二行：还在等的那条（5.8-1）
+	SaveFlash     string              // SaveFlash*
+	MusicOn       bool
+	SfxOn         bool
+	DayNightOn    bool   // 日夜交替开关（v0.4.8）
+	WeatherFlowOn bool   // 天气变化开关（v0.4.8）：paused 时为假
+	Collapsed     bool   // 时间栏折叠态（v0.4.8）
+	CameraMode    string // "pan" | "rotate"
 }
 
 // NaNFields 列出慢表里是 NaN 的 float 字段（空 = 没问题）。
@@ -121,6 +124,10 @@ type HudActions struct {
 
 	PickSeason  func(season sim.SeasonKind)
 	PickWeather func(weather string)
+
+	ToggleDayNight    func() // 日夜交替开关
+	ToggleWeatherFlow func() // 天气变化开关（auto ⇄ paused）
+	ToggleCollapsed   func() // 时间栏折叠 / 展开
 
 	ToggleBuild   func(pageX, pageY float64)            // 建造卡：进 / 出营地放置
 	PickBuilding  func(id string, pageX, pageY float64) // 菜单里点了一座（进放置）
@@ -323,8 +330,35 @@ func (h *Hud) SetTownState(next *TownDockState) {
 // DockState 是底部坞的展示状态（不随资源等慢状态变）。
 type DockState struct {
 	CampBuilt bool   // 有营地（任一阶段）：建造卡 ⇄ Build 钮
-	Age       int    // AGE II 起多一页商业
+	Age       int    // AGE II 起多生产页，AGE III 解锁迁移者营地/矿场
 	Placing   string // 正在放置的建筑 id；"" = 不在放置
+	TechOwned string // 已买科技（逗号拼接的 key）：建造菜单按科技门控列建筑（v0.4.8）
+}
+
+// TechOwnedList 把逗号拼接的科技 key 还原成清单。
+func (d DockState) TechOwnedList() []string {
+	if d.TechOwned == "" {
+		return nil
+	}
+	out := []string{}
+	for _, id := range splitComma(d.TechOwned) {
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func splitComma(s string) []string {
+	out := []string{}
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i == len(s) || s[i] == ',' {
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return out
 }
 
 // SetDockState 推坞状态：只在真变了才写信号（避免无谓重建）。
@@ -332,7 +366,7 @@ func (h *Hud) SetDockState(next DockState) {
 	if h.dock.GetUntracked() == next {
 		return
 	}
-	log.Printf("tiny-town/ui: 坞状态 campBuilt=%v age=%d placing=%q → 整坞重建", next.CampBuilt, next.Age, next.Placing)
+	log.Printf("tiny-town/ui: 坞状态 campBuilt=%v age=%d placing=%q tech=%s → 整坞重建", next.CampBuilt, next.Age, next.Placing, next.TechOwned)
 	h.dock.Set(next)
 }
 
@@ -439,8 +473,10 @@ func (h *Hud) dockPopups(ba BuildDockActions, ta TradeDockActions, wa TownDockAc
 			}
 			if open == "trade" {
 				if s := h.trade.Get(); s != nil {
+					win := h.cx.Env().Window()
 					popups = append(popups, tradeMenu(t, s, true, h.tradeTab.Get(), h.tradeTab,
-						h.tradeLots.Get(), h.tradeBuy.Get(), h.tradeLots, h.tradeBuy, h.tradeHint, ta))
+						h.tradeLots.Get(), h.tradeBuy.Get(), h.tradeLots, h.tradeBuy, h.tradeHint, ta,
+						win.Width <= tradeNarrowBreakpoint, core.Points(win.Height-tradeNarrowReserved)))
 				}
 			}
 		}
@@ -487,18 +523,24 @@ func (h *Hud) closeAll() {
 // fn 里要读 i18n.T() 之类的信号订阅语言切换。
 func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.Node {
 	timeBar := TimeBar(TimeBarData{
-		Name:      d.Name,
-		Calendar:  d.Calendar,
-		Weather:   d.Weather,
-		SaveFlash: d.SaveFlash,
-		MusicOn:   d.MusicOn,
-		SfxOn:     d.SfxOn,
+		Name:          d.Name,
+		Calendar:      d.Calendar,
+		Weather:       d.Weather,
+		SaveFlash:     d.SaveFlash,
+		MusicOn:       d.MusicOn,
+		SfxOn:         d.SfxOn,
+		DayNightOn:    d.DayNightOn,
+		WeatherFlowOn: d.WeatherFlowOn,
+		Collapsed:     d.Collapsed,
 	}, v, TimeBarActions{
-		Save:        a.Save,
-		Load:        a.Load,
-		Restart:     a.Restart,
-		ToggleMusic: a.ToggleMusic,
-		ToggleSfx:   a.ToggleSfx,
+		Save:              a.Save,
+		Load:              a.Load,
+		Restart:           a.Restart,
+		ToggleMusic:       a.ToggleMusic,
+		ToggleSfx:         a.ToggleSfx,
+		ToggleDayNight:    a.ToggleDayNight,
+		ToggleWeatherFlow: a.ToggleWeatherFlow,
+		ToggleCollapsed:   a.ToggleCollapsed,
 	}, h.langOpen, h.closeAll)
 
 	resBar := ResourceBar(ResBarData{

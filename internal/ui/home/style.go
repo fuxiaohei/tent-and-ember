@@ -251,6 +251,13 @@ const (
 	buildTabH      = 34
 	buildTabRadius = 8
 
+	// tradeNarrowBreakpoint/tradeNarrowReserved 是窄窗贸易坞限高：
+	// @media (max-width: 900px) .home_trade-menu { max-height: calc(100vh - 442px); overflow-y: auto }
+	tradeNarrowBreakpoint = 900
+	tradeNarrowReserved   = 442
+	// tileSupplyColumns 是工具架三格的列数（.home_tile-supply-row grid 3 列）。
+	tileSupplyColumns = 3
+
 	// progressSize 是工地头顶气泡（.home_progress 44×44）。
 	progressSize = 44
 	// progressRing 是进度环画框（.home_progress-ring 36×36；r15 描边 3 外沿正好落框内）。

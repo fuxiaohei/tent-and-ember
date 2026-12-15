@@ -97,14 +97,19 @@ func SaveSlotBtn(id string, label func() string, icon string, enabled, primary b
 	return core.View{
 		TestID: id,
 		StyleFunc: func() core.Style {
+			padY := slotBtnPadY
 			s := core.Style{
 				Direction:    core.Row,
 				AlignItems:   core.AlignCenter,
 				Gap:          slotBtnGap,
-				Padding:      core.Symmetric(slotBtnPadY, slotBtnPadX),
+				Padding:      core.Symmetric(padY, slotBtnPadX),
 				BorderWidth:  1,
 				CornerRadius: slotBtnRad,
 				WhiteSpace:   core.WhiteSpaceNoWrap,
+			}
+			if i18n.Current() == i18n.LangZhCN {
+				// :lang(zh) .save_slot-btn：CJK 字面在 Baloo 2 行盒里偏上，上多下少 2px 才视觉居中
+				s.Padding = core.Edges{Top: 8, Right: slotBtnPadX, Bottom: 4, Left: slotBtnPadX}
 			}
 			if enabled {
 				s.BorderColor = core.RGB(tokens.Border)

@@ -166,15 +166,17 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			hudHandle := home.NewHud(cx)
 			hudHandle.OnSound = mixer.PlayCue // P6.1：toast/气泡提示音（TS audio.play）
 			initial := home.HudData{
-				Name:        round.Name,
-				Weather:     sim.DefaultWeather,
-				WeatherPick: home.WeatherAuto,
-				Season:      "spring",
-				Speed:       sim.DefaultSpeed,
-				CameraMode:  "pan",
-				MusicOn:     musicPref.GetUntracked(),
-				SfxOn:       sfxPref.GetUntracked(),
-				SaveFlash:   home.SaveFlashIdle,
+				Name:          round.Name,
+				Weather:       sim.DefaultWeather,
+				WeatherPick:   home.WeatherAuto,
+				Season:        "spring",
+				Speed:         sim.DefaultSpeed,
+				DayNightOn:    true,
+				WeatherFlowOn: true,
+				CameraMode:    "pan",
+				MusicOn:       musicPref.GetUntracked(),
+				SfxOn:         sfxPref.GetUntracked(),
+				SaveFlash:     home.SaveFlashIdle,
 			}
 			// 信号只收不可变快照指针（Signal 要 comparable）；cur 是工作副本。
 			hudSig := core.NewSignal[*home.HudData](cx, &initial)
@@ -191,6 +193,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			curZoom := 1.0
 			var curStats *game.SceneStats
 			var lastHud home.HudData
+			// 天气从暂停恢复：这轮过程到点后才从下一个变档起跟（v0.4.8）
+			weatherResuming := false
+			weatherHoldUntil := 0.0
 			// 载入弹窗（5.5-2）：打开时读好槽内容，确认流在弹窗里，壳只给命令
 			loadOpen := core.NewSignal[bool](cx, false)
 			loadState := core.NewSignal[home.LoadModalState](cx, home.LoadModalState{})
@@ -376,6 +381,47 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				}
 			}
 
+			// primeFromView 是读档首帧对齐（TS snapshot.prime）：把换局后的快照直接写进
+			// 展示状态，不等下一帧（避免旧局的日历/资源/目标闪一帧，也不触发首帧提示）。
+			primeFromView := func(v *world.WorldView) {
+				cal := sim.CalendarAt(v.Seconds)
+				curClock = v.Clock
+				cur.Season = cal.Season
+				cur.Calendar = sim.GameCalendar{Season: cal.Season, Day: cal.Day, Year: cal.Year}
+				cur.Speed = v.Speed
+				cur.Stock = v.Storage
+				cur.Trends = v.ResourceTrends
+				cur.Population = v.Population
+				cur.Exp = v.Experience
+				cur.Exp.Value = math.Round(cur.Exp.Value)
+				cur.Goal = v.Goal
+				cur.Goal.XP = math.Round(cur.Goal.XP)
+				if gp := cur.Goal.Progress; gp != nil {
+					q := *gp
+					q.Current = math.Round(q.Current)
+					cur.Goal.Progress = &q
+				}
+				cur.Founded = v.Founded != nil
+				cur.Chronicle = v.Chronicle
+				if p := v.Petition; p != nil {
+					q := *p
+					q.Left = math.Ceil(q.Left/sim.DayGameSeconds) * sim.DayGameSeconds
+					cur.Petition = &q
+				} else {
+					cur.Petition = nil
+				}
+				cur.WeatherPick = home.WeatherAuto
+				cur.WeatherFlowOn = true
+				cur.WeatherHint = ""
+				spell := sim.WeatherAt(v.Grid.Seed, v.Seconds, sim.OmenOf(v.Grid.Seed, cal.Year))
+				cur.Weather = spell.Weather
+				drv.SetWeather(spell.Weather)
+				drv.SetSeason(cal.Season)
+				weatherResuming = false
+				weatherHoldUntil = 0
+				commit()
+			}
+
 			// 揭幕期游戏暂停（TS paused={loading()} + createEffect 同款）：边沿触发，
 			// 只在 paused 翻转时动倍率，不跟用户后来的手动倍率打架。
 			pausedLatch := gh.Paused()
@@ -406,6 +452,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					// 音频编排（P6.1，TS deps.setAmbience + gameEvents 节庆）：
 					// 时段 × 季节 × 天气 → 环境音四层；节庆态 → 节庆版配乐。变化才调（日志不刷）。
 					phase := string(sim.DayPhaseAt(view.Seconds).Phase)
+					if !cur.DayNightOn {
+						phase = "day"
+					}
 					ambKey := phase + "/" + string(cur.Season) + "/" + cur.Weather
 					if ambKey != lastAmbKey {
 						log.Printf("tiny-town/ui: 环境音输入变化 phase=%s season=%s weather=%q（原始串对照）", phase, cur.Season, cur.Weather)
@@ -428,14 +477,25 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						drv.SetSeason(cal.Season)
 					}
 					next.Calendar = sim.GameCalendar{Season: next.Season, Day: cal.Day, Year: cal.Year}
+					if next.WeatherPick != home.WeatherAuto {
+						// 暂停 / 钉住：不跟过程，预告收掉；暂停记下「恢复后这轮不立刻换天」
+						weatherResuming = next.WeatherPick == home.WeatherPaused
+						next.WeatherHint = ""
+					}
 					if next.WeatherPick == home.WeatherAuto {
 						// 自动档：天气过程序列（TS syncWeather；seed+时间纯函数，不入档）。
 						omen := sim.OmenOf(seed, cal.Year)
 						spell := sim.WeatherAt(seed, view.Seconds, omen)
-						if spell.Weather != cur.Weather {
-							drv.SetWeather(spell.Weather)
+						if weatherResuming {
+							weatherResuming = false
+							weatherHoldUntil = spell.End
 						}
-						next.Weather = spell.Weather
+						if view.Seconds >= weatherHoldUntil {
+							if spell.Weather != cur.Weather {
+								drv.SetWeather(spell.Weather)
+							}
+							next.Weather = spell.Weather
+						}
 						// 预告：还要多久换、下一个是什么
 						nextCal := sim.CalendarAt(spell.End)
 						nxt := sim.WeatherAt(seed, spell.End, sim.OmenOf(seed, nextCal.Year))
@@ -451,6 +511,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						leftText := fmt.Sprintf(i18n.T().Weather.HoursFmt, hours)
 						next.WeatherHint = i18n.T().WeatherCountdown(leftText, i18n.T().Weather.Name[nxt.Weather])
 					}
+					next.WeatherFlowOn = next.WeatherPick != home.WeatherPaused
 					next.Speed = view.Speed
 					next.Stock = view.Storage
 					next.Trends = view.ResourceTrends
@@ -492,6 +553,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					// 坞状态不进 HudData：坞是独立子树，不跟着本重建（P5.4-1 实测）
 					dockState.CampBuilt = hasCamp
 					dockState.Age = next.Exp.Age
+					dockState.TechOwned = strings.Join(view.Trade.Tech.Owned, ",")
 					hudHandle.SetDockState(dockState)
 					// 头顶读数编排（TS siteMarkers.syncSites，5.8-3）：stalled/采伐气泡、
 					// 七种头顶图标、工地进度环——每帧投影、去抖后才写信号。
@@ -786,14 +848,27 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			pickWeather := func(pick string) {
 				log.Printf("tiny-town/ui: 天气切 %s", pick)
 				cur.WeatherPick = pick
-				if pick == home.WeatherAuto {
+				cur.WeatherFlowOn = pick != home.WeatherPaused
+				switch pick {
+				case home.WeatherAuto:
+					drv.SetWeatherPin(nil) // 回自动档：雪量跟天气过程
+					cur.WeatherHint = ""
 					commit() // 下一帧跟上过程序列
-					return
+				case home.WeatherPaused:
+					sunny := sim.Weather("sunny")
+					drv.SetWeatherPin(&sunny)
+					drv.SetWeather("sunny")
+					cur.Weather = "sunny"
+					cur.WeatherHint = "" // 暂停收起预告
+					commit()
+				default:
+					pin := sim.Weather(pick)
+					drv.SetWeatherPin(&pin)
+					drv.SetWeather(pick)
+					cur.Weather = pick
+					cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
+					commit()
 				}
-				drv.SetWeather(pick)
-				cur.Weather = pick
-				cur.WeatherHint = "" // 钉住时收起预告（TS 同款）
-				commit()
 			}
 			// 照片模式四动作（TS homePhotoMode）：进 / 退 / 取景时段 / 拍照。
 			enterPhoto := func() {
@@ -882,8 +957,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					log.Printf("tiny-town/ui: 手动存档归槽 %s ok=%v", slot, ok)
 					if ok {
 						cur.SaveFlash = home.SaveFlashSaved
+						hudHandle.Toast(i18n.T().Save.Saved)
 					} else {
 						cur.SaveFlash = home.SaveFlashFailed
+						hudHandle.Toast(i18n.T().Save.SaveFailed)
 					}
 					commit()
 					// 两秒后回平（TS flashTimer）。定时器挂长命 scope：
@@ -925,16 +1002,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					musicPref.Set(cur.MusicOn) // P6.3 偏好落盘（TS audioStore writeAudioFlag）
 					mixer.SetMusicEnabled(cur.MusicOn)
 					commit()
-					log.Printf("tiny-town/ui: 音乐 %v（接音频归 P6）", cur.MusicOn)
-					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
+					log.Printf("tiny-town/ui: 音乐 %v", cur.MusicOn)
 				},
 				ToggleSfx: func() {
 					cur.SfxOn = !cur.SfxOn
 					sfxPref.Set(cur.SfxOn) // P6.3 偏好落盘
 					mixer.SetSfxEnabled(cur.SfxOn)
 					commit()
-					log.Printf("tiny-town/ui: 音效 %v（接音频归 P6）", cur.SfxOn)
-					hudHandle.Toast("开发中：音频接入（P6），开关已生效")
+					log.Printf("tiny-town/ui: 音效 %v", cur.SfxOn)
 				},
 				PickMode: func(mode string) {
 					log.Printf("tiny-town/ui: 视角模式 %s", mode)
@@ -953,11 +1028,28 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					}
 					log.Printf("tiny-town/ui: 倍率 %d×", speed)
 					drv.SetSpeed(speed)
-					cur.Speed = speed
+					cur.Speed = drv.Speed() // 买地显形期间 SetSpeed 不收（TS 读回实际倍率）
 					commit()
 				},
 				PickSeason:  pickSeason,
 				PickWeather: pickWeather,
+				ToggleDayNight: func() {
+					cur.DayNightOn = !cur.DayNightOn
+					drv.SetDayNight(cur.DayNightOn)
+					log.Printf("tiny-town/ui: 日夜交替 %v", cur.DayNightOn)
+					commit()
+				},
+				ToggleWeatherFlow: func() {
+					if cur.WeatherPick == home.WeatherPaused {
+						pickWeather(home.WeatherAuto)
+					} else {
+						pickWeather(home.WeatherPaused)
+					}
+				},
+				ToggleCollapsed: func() {
+					cur.Collapsed = !cur.Collapsed
+					commit()
+				},
 				// —— 建造区（TS HomeView 的 toggleBuild/startPlacing/cancelPlacing）——
 				ToggleBuild: func(pageX, pageY float64) {
 					if dockState.CampBuilt {
@@ -995,6 +1087,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				},
 				BuyTech: func(id string) {
 					log.Printf("tiny-town/ui: 买科技 %s", id)
+					if id == "land1" {
+						// 拓土科技买下就飞地图：先把交易坞收了，别挡住镜头（TS HomeView）
+						hudHandle.SetDock("")
+					}
 					drv.BuyTech(id)
 				},
 				// —— 城镇坞（TS TownDock 的 on*）——
@@ -1044,6 +1140,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					switch selectedTile.Building {
 					case "lumber-camp":
 						drv.UpgradeLumberCamp(selectedTile.Coord)
+					case "quarry":
+						drv.UpgradeQuarry(selectedTile.Coord)
+					case "residence":
+						drv.UpgradeResidence(selectedTile.Coord)
 					case "grand-camp":
 						drv.UpgradeGreatCamp()
 					default:
@@ -1181,6 +1281,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							// TS handleLoad：清旧世界弹幕 → 换局（不拆场景）→ 换地图名。
 							// TS 另有 audio.setSeed（P6 音频）。
 							hudHandle.ClearToasts()
+							reportOpen.Set(false)
+							reportData.Set(nil)
+							reportMilestones.Set(false)
 							reportImageIdx.Set(-1) // 纪念图是上一局的（TS setReportImage(null)）
 							cityReportOpen.Set(false)
 							cityReportFounded.Set(nil)
@@ -1190,7 +1293,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							cityReportMilestones.Set(false)
 							drv.LoadGame(save)
 							cur.Name = save.Name
-							commit()
+							primeFromView(drv.View())
 							loadOpen.Set(false)
 							log.Printf("tiny-town/ui: 换局完成 name=%q seconds=%.0f", save.Name, save.Seconds)
 						},

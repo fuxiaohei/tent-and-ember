@@ -13,12 +13,6 @@ import (
 // 木板/熏鱼/金币；每段 图标 + 数值 + 趋势符号。数字是仓储合计，趋势由世界
 // 整点采样结算（sim.ResourceTrends），这里只读 view 快照。
 
-// basicKinds/age2Kinds 是资源行清单（TS BASIC_RESOURCE_KINDS / AGE2_RESOURCE_KINDS）。
-var (
-	basicKinds = []string{"wood", "stone", "food", "fish"}
-	age2Kinds  = []string{"plank", "smoked-fish", "coin"}
-)
-
 // ResBarData 是资源栏的数据面（TS ResourceBarProps）。
 type ResBarData struct {
 	Stock  sim.ResourceStock
@@ -47,8 +41,15 @@ func resCell(kind string, d ResBarData) core.Node {
 		}
 		return icons.Icon("TrendFlat", 14)
 	}
+	label := func() string {
+		t := i18n.T()
+		value := sim.FormatResource(d.Stock.At(kind))
+		return t.ItemAria(t.Resources.Name[kind], value, t.Resources.Trend[trend])
+	}
 	return core.View{
-		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: resGap},
+		LabelFunc: label,
+		Tooltip:   core.Text{ContentFunc: func() string { return i18n.T().Resources.Name[kind] }},
+		Style:     core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: resGap},
 		Children: []core.Node{
 			core.Icon{
 				SVG:   icons.ResourceSVG(kind),
@@ -85,9 +86,9 @@ func resRow(kinds []string, d ResBarData) core.Node {
 
 // ResourceBar 是时间栏下面的资源栏（TS ResourceBar）。
 func ResourceBar(d ResBarData) core.Node {
-	rows := []core.Node{resRow(basicKinds, d)}
-	if d.Age >= 2 {
-		rows = append(rows, resRow(age2Kinds, d))
+	rows := []core.Node{}
+	for _, kinds := range sim.ResourceRowsOf(d.Age) {
+		rows = append(rows, resRow(kinds, d))
 	}
 	return core.View{
 		TestID:   "hud-res",

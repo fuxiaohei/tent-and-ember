@@ -16,8 +16,10 @@ import (
 
 // cropIcons 每种作物一个图标（TS CROP_ICONS；加作物时这里也要补）。
 var cropIcons = map[string]string{
-	"berry": "Berry",
-	"corn":  "Corn",
+	"berry":   "Berry",
+	"corn":    "Corn",
+	"cabbage": "Cabbage",
+	"wheat":   "Wheat",
 }
 
 // CropSelect 作物下拉：choices 是这座种植园能选的作物，value 是当前。

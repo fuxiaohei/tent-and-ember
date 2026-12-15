@@ -99,16 +99,22 @@ func TestSwitch(t *testing.T) {
 // TestBuildStringsCoverage 钉建造文案的键覆盖（TS 的 satisfies Record 在 Go 侧
 // 用测试补：菜单九座 / 落位 17 因 / 建筑 15 座，两本字典同查）。
 func TestBuildStringsCoverage(t *testing.T) {
-	menu := []string{"lumber-camp", "quarry", "fishery", "plantation", "warehouse", "residence", "sawmill", "market", "smokehouse"}
+	menu := []string{
+		"lumber-camp", "quarry", "iron-mine", "clay-pit", "fishery", "plantation",
+		"warehouse", "residence", "sawmill", "market", "smokehouse", "brick-kiln",
+		"workshop", "migrant-camp",
+	}
 	blocked := []string{
-		"outside", "water", "trees", "stones", "occupied", "adjacent",
-		"no-trees", "no-stones", "not-lake", "no-shore", "no-lumber-camp",
-		"market-only", "unreachable", "resources", "field", "no-fields", "upgrade-only",
+		"outside", "water", "trees", "stones", "deposits", "occupied", "adjacent",
+		"no-trees", "no-stones", "no-iron-ore", "no-clay", "no-migrant-camp",
+		"not-lake", "no-shore", "no-lumber-camp", "market-only", "new-land-only",
+		"one-per-parcel", "no-road", "unreachable", "resources", "field", "no-fields", "upgrade-only",
 	}
 	buildings := []string{
 		"base-camp", "grand-camp", "great-camp", "lumber-camp", "timber-camp",
-		"sawmill", "warehouse", "market", "caravan-post", "festival-center",
-		"quarry", "fishery", "smokehouse", "plantation", "residence",
+		"sawmill", "warehouse", "market", "caravan-post", "migrant-camp", "festival-center",
+		"quarry", "stone-yard", "clay-pit", "brick-kiln", "workshop", "stone-residence",
+		"iron-mine", "fishery", "smokehouse", "plantation", "residence", "tavern",
 	}
 	for lang, dict := range map[string]Strings{"zh": zhCN, "en": en} {
 		for _, id := range menu {
@@ -129,13 +135,24 @@ func TestBuildStringsCoverage(t *testing.T) {
 				t.Errorf("[%s] 建筑名缺 %q", lang, id)
 			}
 		}
-		for _, tab := range []string{"gathering", "home", "business"} {
+		for _, tab := range []string{"gathering", "food", "production", "home"} {
 			if dict.Build.Menu.Tab[tab] == "" {
 				t.Errorf("[%s] 分页名缺 %q", lang, tab)
 			}
 		}
-		if dict.Tile.Crop == "" || dict.Tile.CropType["berry"] == "" || dict.Tile.CropType["corn"] == "" {
+		if dict.Tile.Crop == "" || dict.Tile.CropType["berry"] == "" || dict.Tile.CropType["corn"] == "" ||
+			dict.Tile.CropType["cabbage"] == "" || dict.Tile.CropType["wheat"] == "" {
 			t.Errorf("[%s] 作物文案不全", lang)
+		}
+		for _, kind := range []string{"wood", "stone", "food", "fish", "plank", "smoked-fish", "coin", "clay", "brick", "metal", "tools"} {
+			if dict.Resources.Name[kind] == "" {
+				t.Errorf("[%s] 资源名缺 %q", lang, kind)
+			}
+		}
+		for _, id := range []string{"cabbage-head", "wheat-ear", "stone-residence", "bricks", "dig-stone", "tool-forge", "machinery", "stone-roads", "land1", "tree-planting", "corn", "tax"} {
+			if dict.Trade.Tech.Name[id] == "" {
+				t.Errorf("[%s] 科技名缺 %q", lang, id)
+			}
 		}
 	}
 }

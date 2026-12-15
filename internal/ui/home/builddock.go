@@ -40,13 +40,15 @@ type BuildDockActions struct {
 	Cancel func()                                // 退出放置
 }
 
-// buildTabs 是分页顺序（TS TABS）：business 页 AGE II 才有。
-func buildTabs(age int) []string {
-	tabs := []string{"gathering", "home"}
-	if age >= 2 {
-		tabs = append(tabs, "business")
+// buildTabs 是分页顺序（TS TABS）：四页，当前 AGE+科技门下为空的页整页不显。
+func buildTabs(age int, techOwned []string) []string {
+	out := []string{}
+	for _, id := range []string{"gathering", "food", "production", "home"} {
+		if len(sim.BuildMenuTabOf(id, age, techOwned)) > 0 {
+			out = append(out, id)
+		}
 	}
-	return tabs
+	return out
 }
 
 // dockStrip 底部坞按钮条（TS .home_bottom-split）：**整条一组、状态变了整组重画**。
@@ -207,7 +209,15 @@ func buildCard(t i18n.Strings, d DockState, a BuildDockActions) core.Node {
 // buildMenu 建造选择框（.home_build-menu：小画排 + 分页条）。
 func buildMenu(t i18n.Strings, d DockState, current string, tab *core.Signal[string], a BuildDockActions) core.Node {
 	items := []core.Node{}
-	for index, id := range sim.BuildMenu[current] {
+	currentItems := sim.BuildMenuTabOf(current, d.Age, d.TechOwnedList())
+	if len(currentItems) == 0 {
+		tabs := buildTabs(d.Age, d.TechOwnedList())
+		if len(tabs) > 0 {
+			current = tabs[0]
+			currentItems = sim.BuildMenuTabOf(current, d.Age, d.TechOwnedList())
+		}
+	}
+	for index, id := range currentItems {
 		if index > 0 {
 			items = append(items, core.View{Style: core.Style{
 				Width:      core.Pt(buildDividerW),
@@ -218,7 +228,7 @@ func buildMenu(t i18n.Strings, d DockState, current string, tab *core.Signal[str
 		items = append(items, buildMenuItem(t, id, d.Placing == id, a))
 	}
 	tabs := []core.Node{}
-	for _, id := range buildTabs(d.Age) {
+	for _, id := range buildTabs(d.Age, d.TechOwnedList()) {
 		id := id
 		tabs = append(tabs, core.View{
 			TestID: "hud-build-tab-" + id,

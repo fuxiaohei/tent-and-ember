@@ -1,6 +1,8 @@
 package home
 
 import (
+	"fmt"
+
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/sim"
@@ -28,15 +30,21 @@ type TimeBarData struct {
 	Weather        sim.Weather
 	SaveFlash      string
 	MusicOn, SfxOn bool
+	DayNightOn     bool // 日夜交替开关
+	WeatherFlowOn  bool // 天气变化开关
+	Collapsed      bool // 折叠态：只留名字/时钟/天气/季节年份/保存/展开
 }
 
-// TimeBarActions 是时间栏的回调（TS onSave/onLoad/onRestart/onToggleMusic/onToggleSfx）。
+// TimeBarActions 是时间栏的回调（TS onSave/onLoad/onRestart/...）。
 type TimeBarActions struct {
-	Save        func()
-	Load        func()
-	Restart     func()
-	ToggleMusic func()
-	ToggleSfx   func()
+	Save              func()
+	Load              func()
+	Restart           func()
+	ToggleMusic       func()
+	ToggleSfx         func()
+	ToggleDayNight    func()
+	ToggleWeatherFlow func()
+	ToggleCollapsed   func()
 }
 
 // timeBarStyle 是时间栏卡片（.home_time：40 高 + 0 14 内距 + 通栏底）。
@@ -70,21 +78,29 @@ func TimeBar(d TimeBarData, v Volatiles, a TimeBarActions, langOpen *core.Signal
 	})
 	dateText := func() string {
 		t := i18n.T()
-		return t.CalendarValue(t.Season.Name[d.Calendar.Season], d.Calendar.Day, sim.DaysPerSeason, d.Calendar.Year)
+		seasonName := t.Season.Name[d.Calendar.Season]
+		if d.Collapsed {
+			return fmt.Sprintf(t.Timeline.CalendarShortFmt, seasonName, d.Calendar.Year)
+		}
+		return t.CalendarValue(seasonName, d.Calendar.Day, sim.DaysPerSeason, d.Calendar.Year)
 	}
 
-	timeBtn := func(id, icon string, press func()) core.Node {
+	timeBtn := func(id, icon, label string, press func()) core.Node {
 		return core.View{
 			TestID:   id,
+			Label:    label,
+			Tooltip:  core.Text{Content: label},
 			Style:    timeBtnStyle(),
 			OnPress:  func(core.PressEvent) { press() },
 			Children: []core.Node{icons.Icon(icon, 16)},
 		}
 	}
 	// 音乐 / 音效关掉时压暗一档（.home_time-btn-off）
-	toggleBtn := func(id, iconOn, iconOff string, on bool, press func()) core.Node {
+	toggleBtn := func(id, iconOn, iconOff, label string, on bool, press func()) core.Node {
 		return core.View{
-			TestID: id,
+			TestID:  id,
+			Label:   label,
+			Tooltip: core.Text{Content: label},
 			StyleFunc: func() core.Style {
 				s := timeBtnStyle()
 				if !on {
@@ -129,7 +145,7 @@ func TimeBar(d TimeBarData, v Volatiles, a TimeBarActions, langOpen *core.Signal
 	}
 
 	children := []core.Node{
-		core.Text{Content: d.Name, Style: nameText()},
+		core.Text{Content: d.Name, Label: d.Name, Style: nameText()},
 		sepNode(sepMarginX),
 		// 时钟（图标 + 读数）
 		core.View{
@@ -148,15 +164,50 @@ func TimeBar(d TimeBarData, v Volatiles, a TimeBarActions, langOpen *core.Signal
 		core.Text{TestID: "hud-date", ContentFunc: dateText, Style: tabularText()},
 		sepNode(sepMarginX),
 		saveBtn,
-		timeBtn("hud-load", "Load", a.Load),
-		sepNode(sepMarginX),
-		toggleBtn("hud-music", "Music", "MusicOff", d.MusicOn, a.ToggleMusic),
-		toggleBtn("hud-sfx", "Sound", "SoundOff", d.SfxOn, a.ToggleSfx),
-		sepNode(sepMarginX),
-		langDropdown(langOpen, mutex),
-		sepNode(sepMarginX),
-		timeBtn("hud-menu", "Menu", a.Restart),
 	}
+	if !d.Collapsed {
+		tt := i18n.T()
+		musicLabel := tt.Timeline.MusicOn
+		if !d.MusicOn {
+			musicLabel = tt.Timeline.MusicOff
+		}
+		sfxLabel := tt.Timeline.SoundOn
+		if !d.SfxOn {
+			sfxLabel = tt.Timeline.SoundOff
+		}
+		dayLabel := tt.Timeline.DayNightOn
+		if !d.DayNightOn {
+			dayLabel = tt.Timeline.DayNightOff
+		}
+		flowLabel := tt.Timeline.WeatherFlowOn
+		if !d.WeatherFlowOn {
+			flowLabel = tt.Timeline.WeatherFlowOff
+		}
+		children = append(children,
+			timeBtn("hud-load", "Load", tt.Save.Load, a.Load),
+			sepNode(sepMarginX),
+			toggleBtn("hud-music", "Music", "MusicOff", musicLabel, d.MusicOn, a.ToggleMusic),
+			toggleBtn("hud-sfx", "Sound", "SoundOff", sfxLabel, d.SfxOn, a.ToggleSfx),
+			sepNode(sepMarginX),
+			langDropdown(langOpen, mutex),
+			sepNode(sepMarginX),
+			toggleBtn("hud-daynight", "Sunrise", "SunriseOff", dayLabel, d.DayNightOn, a.ToggleDayNight),
+			toggleBtn("hud-weatherflow", "Cloud", "CloudOff", flowLabel, d.WeatherFlowOn, a.ToggleWeatherFlow),
+			sepNode(sepMarginX),
+			timeBtn("hud-menu", "Menu", tt.Restart.Menu, a.Restart),
+		)
+	}
+	tt := i18n.T()
+	toggleLabel := tt.Timeline.Collapse
+	toggleIcon := "Shrink"
+	if d.Collapsed {
+		toggleLabel = tt.Timeline.Expand
+		toggleIcon = "Expand"
+	}
+	children = append(children,
+		sepNode(sepMarginX),
+		timeBtn("hud-time-collapse", toggleIcon, toggleLabel, a.ToggleCollapsed),
+	)
 
 	return core.View{
 		TestID: "hud-time",

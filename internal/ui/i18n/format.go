@@ -97,6 +97,13 @@ func CountValue(value int) string {
 	return string(out)
 }
 
+// RateValue 是产速读数（TS format.rateValue），如 "石头 0.17/h"：
+// 两位小数、末尾 0 省掉（Math.round(perHour * 100) / 100）。
+func RateValue(name string, perHour float64) string {
+	v := math.Round(perHour*100) / 100
+	return fmt.Sprintf("%s %s/h", name, strconv.FormatFloat(v, 'f', -1, 64))
+}
+
 // BuildingValue 是建筑名带编号，如 "Residence #2"；唯一建筑不带编号，原样交回
 // （TS format.buildingValue）。
 func BuildingValue(name string, serial *int) string {

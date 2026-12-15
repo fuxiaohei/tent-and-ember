@@ -68,6 +68,8 @@ type InventoryView struct {
 	Exhausted *bool
 	// Raws 是锯木厂 / 熏鱼坊才有：原料仓各条；nil ⇔ TS undefined（空表 ⇔ 显式空）。
 	Raws []world.RawSlotView
+	// PerHour 是采石坑才有：按覆盖内石头地形算的被动采石产速；nil ⇔ TS undefined（v0.4.8）。
+	PerHour *float64
 }
 
 // StorageView 是营地 / 仓库的仓储（TS `storage`）。
@@ -86,7 +88,9 @@ type StorageView struct {
 // Upgrade/Inventory/Storage/Job/Caravan）→ 指针（nil = absent）；字符串可选
 // （Element/Building/Gathering）→ 空串 = absent。
 type TileSelection struct {
-	Coord   sim.TileCoord
+	Coord sim.TileCoord
+	// Parcel 是地块编号：1 = 主岛，2 起后续解锁块（v0.4.8 卡片坐标前缀）。
+	Parcel  int
 	Terrain sim.Terrain
 	// Element 是地面上立着的东西；"" ⇔ TS undefined。
 	Element sim.GroundElement
@@ -272,8 +276,13 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 		}
 	}
 
+	parcel := info.Parcel
+	if parcel == 0 {
+		parcel = 1
+	}
 	out := &TileSelection{
 		Coord:     coord,
+		Parcel:    parcel,
 		Terrain:   info.Terrain,
 		Element:   info.Element,
 		Serial:    serial,
@@ -319,6 +328,10 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 		out.Upgrade = &UpgradeView{Block: view.GreatCampUpgrade}
 	case site != nil && site.LumberUpgrade != nil:
 		out.Upgrade = &UpgradeView{Block: *site.LumberUpgrade}
+	case site != nil && site.QuarryUpgrade != nil:
+		out.Upgrade = &UpgradeView{Block: *site.QuarryUpgrade}
+	case site != nil && site.ResidenceUpgrade != nil:
+		out.Upgrade = &UpgradeView{Block: *site.ResidenceUpgrade}
 	}
 	if planting != nil {
 		out.Growth = &GrowthView{Progress: planting.Progress}
@@ -332,6 +345,15 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 			Capacity:  site.Harvest.Capacity,
 			Full:      site.Harvest.Full,
 			Exhausted: &exhausted,
+		}
+		// 采石坑：按覆盖里石头地形格数算被动采石产速（v0.4.8）
+		if site.Building == "stone-yard" {
+			if tm, ok := view.Tiles.(*sim.TileMap); ok {
+				if radius, ok := sim.CoverageRadiusOf("stone-yard"); ok {
+					perHour := sim.StonePitPerHour(tm, site.Coord, radius)
+					out.Inventory.PerHour = &perHour
+				}
+			}
 		}
 	}
 	if site != nil && site.Farm != nil {

@@ -153,6 +153,10 @@ func TestBuildDockStyleConstants(t *testing.T) {
 	if progressSize != 44 || progressRing != 36 {
 		t.Errorf("进度环不对：size=%v ring=%v", progressSize, progressRing)
 	}
+	// 窄窗贸易坞限高 / 工具架三列（v0.4.8）
+	if tradeNarrowBreakpoint != 900 || tradeNarrowReserved != 442 || tileSupplyColumns != 3 {
+		t.Errorf("v0.4.8 面板断点不对：%v/%v/%v", tradeNarrowBreakpoint, tradeNarrowReserved, tileSupplyColumns)
+	}
 }
 
 // TestBubbleStyleConstants 钉 .home_bubble 段（P5.4）。

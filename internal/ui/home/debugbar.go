@@ -18,6 +18,9 @@ import (
 // WeatherAuto 是天气下拉的自动档（TS weather === 'auto'）。
 const WeatherAuto = "auto"
 
+// WeatherPaused 是天气下拉的暂停档：定格晴天、预告收起（v0.4.8）。
+const WeatherPaused = "paused"
+
 // DebugBarData 是调试栏的数据面（TS DebugBarProps）。
 type DebugBarData struct {
 	Season      sim.SeasonKind
@@ -112,7 +115,8 @@ func DebugBar(d DebugBarData, v Volatiles, a DebugBarActions, seasonOpen, weathe
 		})
 	}
 	weatherOpts := []widgets.Option{
-		{Key: WeatherAuto, Icon: "Sunrise", Title: func() string { return i18n.T().Weather.Auto }},
+		{Key: WeatherAuto, Icon: "Rotate", Title: func() string { return i18n.T().Weather.Auto }},
+		{Key: WeatherPaused, Icon: "Pause", Title: func() string { return i18n.T().Weather.Paused }},
 	}
 	for _, w := range sim.Weathers {
 		w := w
