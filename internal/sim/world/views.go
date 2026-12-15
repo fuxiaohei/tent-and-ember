@@ -239,18 +239,19 @@ func spanOr1(span float64) float64 {
 // 整条 Petition）：形状 = {kind, building?, villagerId, raisedAt, dueAt}——
 // 不是 petition 面板那条 PetitionView（没有 name/left/result）。
 type SelectedVillagerView struct {
-	ID        int           `json:"id"`
-	Name      string        `json:"name"`
-	Seed      uint32        `json:"seed"`
-	Mood      float64       `json:"mood"`
-	Home      BuildingRef   `json:"home"`
-	Workplace *BuildingRef  `json:"workplace"` // 闲人是 nil
-	Wish      *sim.Petition `json:"wish"`      // 他提的愿望（原始形状）；没提是 nil
+	ID        int                `json:"id"`
+	Name      string             `json:"name"`
+	Seed      uint32             `json:"seed"`
+	Mood      float64            `json:"mood"`
+	Home      BuildingRef        `json:"home"`
+	Workplace *BuildingRef       `json:"workplace"`        // 闲人是 nil
+	Wish      *sim.Petition      `json:"wish"`             // 他提的愿望（原始形状）；没提是 nil
+	Supply    *sim.SupplySummary `json:"supply,omitempty"` // 住址工具架读数与加成；AGE I/II 或没住址不带
 }
 
 // SelectedVillagerOf 名片读数：id 是 HostInput.selectVillager；人不在了 / 没选中 /
 // 住处或工作地找不到建筑都交回 nil（TS selectedVillagerOf）。
-func SelectedVillagerOf(villagers []sim.Villager, sites []sim.BuildSite, id *int, petition *sim.Petition) *SelectedVillagerView {
+func SelectedVillagerOf(villagers []sim.Villager, sites []sim.BuildSite, id *int, petition *sim.Petition, supplies []sim.HomeSupply, age int) *SelectedVillagerView {
 	if id == nil {
 		return nil
 	}
@@ -279,13 +280,21 @@ func SelectedVillagerOf(villagers []sim.Villager, sites []sim.BuildSite, id *int
 	if petition != nil && petition.VillagerID == villager.ID {
 		wish = petition
 	}
+	var supplyView *sim.SupplySummary
+	if age >= 3 {
+		if supply := sim.HomeSupplyAt(supplies, villager.Home); supply != nil {
+			summary := sim.SupplySummaryOf(*supply)
+			supplyView = &summary
+		}
+	}
 	view := &SelectedVillagerView{
-		ID:   villager.ID,
-		Name: villager.Name,
-		Seed: villager.Seed,
-		Mood: villager.Mood,
-		Home: buildingRefOf(sites, villager.Home, homeBuilding),
-		Wish: wish,
+		ID:     villager.ID,
+		Name:   villager.Name,
+		Seed:   villager.Seed,
+		Mood:   villager.Mood,
+		Home:   buildingRefOf(sites, villager.Home, homeBuilding),
+		Wish:   wish,
+		Supply: supplyView,
 	}
 	if villager.Workplace == nil {
 		return view

@@ -216,6 +216,17 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	if saved != nil {
 		restoredSites = orEmpty(slices.Clone(saved.Sites))
 	}
+	var savedSupplies *sim.SupplyState
+	if saved != nil {
+		savedSupplies = saved.Supplies
+	}
+	finishedHomes := []sim.TileCoord{}
+	for _, site := range restoredSites {
+		if sim.IsHomeBuilding(site.Building) && sim.StageAt(site, startSeconds) == "finished" {
+			finishedHomes = append(finishedHomes, site.Coord)
+		}
+	}
+	suppliesState := sim.RestoreSupplyState(savedSupplies, finishedHomes, startSeconds)
 	var restoredMarket *sim.TileCoord
 	for i := range restoredSites {
 		if restoredSites[i].Building == "market" {
@@ -408,6 +419,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Workshops, &workshops),
 			ecs.EntryOf(Storage, store),
 			ecs.EntryOf(Carts, &carts),
+			ecs.EntryOf(Supplies, &suppliesState),
 			ecs.EntryOf(MealPlan, mealPlan),
 			ecs.EntryOf(Consumption, consumption),
 			ecs.EntryOf(Villagers, &villagers),
@@ -474,6 +486,7 @@ func (w *GameWorld) Save() sim.GameSave {
 	workshops := resValue(w.runtime, Workshops)
 	store := resValue(w.runtime, Storage)
 	carts := resValue(w.runtime, Carts)
+	supplies := resValue(w.runtime, Supplies)
 	consumption := resValue(w.runtime, Consumption)
 	mealPlan := resValue(w.runtime, MealPlan)
 	experience := resValue(w.runtime, Experience)
@@ -540,6 +553,7 @@ func (w *GameWorld) Save() sim.GameSave {
 		Workshops:   workshops,
 		Storage:     *store,
 		Carts:       *carts,
+		Supplies:    supplies,
 		Consumption: *consumption,
 		MealChoices: &choices,
 		Experience:  &experienceSaved,

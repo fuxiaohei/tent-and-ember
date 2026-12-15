@@ -882,6 +882,10 @@ func signatureOf(tile *TileSelection) string {
 		// 幼林进度按整百分点进指纹，涨一格就重发
 		growth = strconv.Itoa(int(jsRound(tile.Growth.Progress * 100)))
 	}
+	supply := "-"
+	if tile.Supply != nil {
+		supply = strconv.Itoa(tile.Supply.Plank) + "," + strconv.Itoa(tile.Supply.Brick) + "," + strconv.Itoa(tile.Supply.Tools)
+	}
 	return strings.Join([]string{
 		strconv.Itoa(tile.Coord.Col),
 		strconv.Itoa(tile.Coord.Row),
@@ -889,6 +893,8 @@ func signatureOf(tile *TileSelection) string {
 		tile.Building,        // ?? ''
 		strconv.Itoa(tile.Resources.Wood),
 		strconv.Itoa(tile.Resources.Stone),
+		strconv.Itoa(tile.Resources.Clay),
+		strconv.Itoa(tile.Resources.Iron),
 		strconv.Itoa(tile.Resources.Fish.Current),
 		tile.Gathering, // ?? ''
 		field,
@@ -902,6 +908,7 @@ func signatureOf(tile *TileSelection) string {
 		paused,
 		upgrade,
 		growth,
+		supply,
 	}, "|")
 }
 
@@ -925,6 +932,12 @@ func villagerSignatureOf(villager *world.SelectedVillagerView) string {
 		building,
 		string(sim.MoodBandOf(villager.Mood)),
 		strconv.Itoa(int(jsRound(villager.Mood))),
+		func() string {
+			if villager.Supply == nil {
+				return "-"
+			}
+			return strconv.Itoa(villager.Supply.Plank) + "," + strconv.Itoa(villager.Supply.Brick) + "," + strconv.Itoa(villager.Supply.Tools)
+		}(),
 	}, "|")
 }
 
@@ -941,7 +954,7 @@ func siteStatesOf(view *world.WorldView) []sim.BuildSite {
 // 空串 ⇔ TS null = 能落。
 func (d *GameDriver) blockAt(building string, coord sim.TileCoord) sim.PlaceBlockReason {
 	view := d.world.View()
-	return sim.PlaceBlock(building, coord, view.Tiles, siteStatesOf(view), view.Storage, view.FieldSlots, view.CaravanPost)
+	return sim.PlaceBlockAt(building, coord, view.Tiles, siteStatesOf(view), view.Storage, view.FieldSlots, view.CaravanPost, view.Roads, view.Seconds)
 }
 
 // siteList 是场景的工地流：商队出现点并成一座建成建筑一起画；居民层仍只收真工地

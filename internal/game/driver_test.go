@@ -573,7 +573,11 @@ func TestDriverStorageSelection(t *testing.T) {
 	// TS `{ ...view.experience, age: 2 }`：Experience 是值字段，改副本即可
 	age2 := view
 	age2.Experience.Age = 2
-	gdSliceEq(t, "AGE II kinds", SelectionOf(age2, camp).Storage.Kinds, sim.StoredResourceKinds)
+	gdSliceEq(t, "AGE II kinds", SelectionOf(age2, camp).Storage.Kinds,
+		[]string{"wood", "stone", "food", "fish", "plank", "smoked-fish"})
+	age3 := view
+	age3.Experience.Age = 3
+	gdSliceEq(t, "AGE III kinds", SelectionOf(age3, camp).Storage.Kinds, sim.StoredResourceKinds)
 }
 
 // it「换种植园的作物：命令走一圈，下一帧快照就换掉」（crop 用例 1）

@@ -26,11 +26,12 @@ import (
 //   - 已落（7B.1）：frame/expansion/parcels（旧档缺省 frame=32×40、expansion=seed 现摇、
 //     parcels=[0]；cleared 按 frame ?? 32×40 解码；新档 props 只存已解锁格树石矿；
 //     props.deposits 可选/缺省 []）；鱼表改成全图四块（主岛旧档按 land.fish + saved 合并）。
-//   - 待 7B.2/7B.3/7B.4/7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
-//     brickKilns/workshops 旧档空表、warehouses[].building 旧档按 warehouse、
-//     supplies（旧档空架/无在途车）、snowCover（旧档 0）、tech.offer（旧档未摆卡）、
-//     chronicle.cityCompletedAt（旧档 null）、storage.trends 换代（旧 past/sampledAt
-//     读时忽略、一律平起步——当前 Go 旧字段仍保留输出，7B.4 清掉）。
+//   - 已达（7B.2/7B.3）：brickKilns/workshops 旧档空表、warehouses[].building 旧档按
+//     warehouse、tech.offer（旧档未摆卡）、supplies（旧档补空架/无在途车、过 03:00 补当天
+//     损耗；AGE I/II 存量为空）。
+//   - 待 7B.4/7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
+//     snowCover（旧档 0）、chronicle.cityCompletedAt（旧档 null）、storage.trends 换代
+//     （旧 past/sampledAt 读时忽略、一律平起步——当前 Go 旧字段仍保留输出，7B.4 清掉）。
 //   - 槽位（已落于 game/savestore + ParseLoadSlot）：SaveSlot manual/manual2/auto，
 //     manualSlotFor 同 seed 覆同槽、空槽优先、都占着覆更早秒数。
 //   - 当前 `isGameSave` 已按 v0.4.8 放宽（storage 不再要求 past/sampledAt，并校验可选
@@ -213,6 +214,8 @@ type GameSave struct {
 	Storage StoreState `json:"storage"`
 	// Carts 是在途推车。
 	Carts []CartTrip `json:"carts"`
+	// Supplies 是住址工具架与仓库送货小车：旧档没有这个字段，按空架 / 无在途车读。
+	Supplies *SupplyState `json:"supplies,omitempty"`
 	// Consumption 是消耗结算进度。
 	Consumption ConsumptionState `json:"consumption"`
 	// MealChoices 是小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读。
@@ -406,6 +409,17 @@ func normalizeSave(save GameSave) GameSave {
 	out.Workshops = normalizeOptSlice(out.Workshops)
 	out.Storage.Warehouses = emptyIfNil(out.Storage.Warehouses)
 	out.Carts = emptyIfNil(out.Carts)
+	if out.Supplies != nil {
+		supplies := *out.Supplies
+		supplies.Homes = emptyIfNil(supplies.Homes)
+		carts := make([]HomeCartTrip, len(supplies.Carts))
+		copy(carts, supplies.Carts)
+		for i := range carts {
+			carts[i].Stops = emptyIfNil(carts[i].Stops)
+		}
+		supplies.Carts = carts
+		out.Supplies = &supplies
+	}
 	out.MealChoices = normalizeOptSlice(out.MealChoices)
 	if out.Parcels != nil {
 		parcels := emptyIfNil(*out.Parcels)

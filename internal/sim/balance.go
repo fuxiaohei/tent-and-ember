@@ -211,6 +211,21 @@ func containsString(items []string, target string) bool {
 // MachineryProductionMultiplier 是机械科技：全部生产（采集 / 加工 / 种植园）效率倍率。
 const MachineryProductionMultiplier = 1.1
 
+// 住址工具架与仓库小车（v0.4.8）
+const (
+	HomeSupplyCapacity               = 3
+	HomeSupplyBonus                  = 0.05
+	HomeSupplyDecayPerDay            = 2
+	HomeSupplyDecayHour              = 3
+	WarehouseDispatchStartHour       = 9
+	WarehouseDispatchEndHour         = 18
+	WarehouseDeliveryRadius          = 48
+	WarehouseDeliveryStopGameSeconds = 30 * 60
+)
+
+// HomeSupplyKinds 是住址工具架支持的资源种类（顺序即补货优先顺序）。
+var HomeSupplyKinds = []string{"plank", "brick", "tools"}
+
 // 植树与税收参数。
 const (
 	PlantingIntervalGameDays = 5

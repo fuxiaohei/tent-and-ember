@@ -63,6 +63,7 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 		"plantations": ecs.WriteResource(Plantations),
 		"villagers":   ecs.ReadResource(Villagers),
 		"tech":        ecs.ReadResource(Tech),
+		"supplies":    ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -74,6 +75,7 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 		caravanPost := ecs.ResR[*sim.CaravanPostSpot](ctx.Resources, "caravanPost")
 		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -106,7 +108,7 @@ var GrowPlantations = ecs.NewSystem("Game/GrowPlantations",
 					growTime = sim.OmenColdSpringGrow
 				}
 				advanced := sim.AdvanceFarm(next[index], now, seed, frozen, site.Paused, len(site.Workers) > 0,
-					sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now),
+					sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now, homeBonusOf(supplies)),
 					growTime)
 				if !prodFarmEqual(advanced, next[index]) {
 					// TS next = next.map(...) 换新数组；值语义下换新切片存新值
@@ -203,6 +205,7 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 		"time":      ecs.ReadResource(Time),
 		"villagers": ecs.ReadResource(Villagers),
 		"tech":      ecs.ReadResource(Tech),
+		"supplies":  ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		sites := ecs.ResR[*[]sim.BuildSite](ctx.Resources, "sites")
@@ -214,6 +217,7 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
 		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 		seed := grid.Get().Seed
 
 		allSites := *sites.Get()
@@ -318,7 +322,7 @@ var GatherResources = ecs.NewSystem("Game/GatherResources",
 				gatherRate = sim.OmenAutumnRainGather
 			}
 			step := sim.GatherResource(prev, spec, world, now, radius, claimed,
-				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)*gatherRate)
+				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now, homeBonusOf(supplies))*gatherRate)
 			harvest := step.Harvest
 			// 采石坑凭空挖石：按覆盖里石头地形的格数进场上存货，不扣地形上的石头
 			if site.Building == "stone-yard" {
@@ -378,6 +382,7 @@ var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 		"grid":      ecs.ReadResource(Grid),
 		"villagers": ecs.ReadResource(Villagers),
 		"tech":      ecs.ReadResource(Tech),
+		"supplies":  ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -387,6 +392,7 @@ var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
 		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -445,7 +451,7 @@ var ProcessTimber = ecs.NewSystem("Game/ProcessTimber",
 				timberRate = sim.OmenAutumnRainGather
 			}
 			next = append(next, sim.StepTimber(work, now,
-				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)*timberRate))
+				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now, homeBonusOf(supplies))*timberRate))
 		}
 		// TS state === states[index] 是引用恒等；SawmillWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)
@@ -511,6 +517,7 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 		"time":        ecs.ReadResource(Time),
 		"villagers":   ecs.ReadResource(Villagers),
 		"tech":        ecs.ReadResource(Tech),
+		"supplies":    ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -519,6 +526,7 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
 		villagers := ecs.ResR[*[]sim.Villager](ctx.Resources, "villagers")
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 
 		now := time.Get().Seconds
 		allSites := *sites.Get()
@@ -583,7 +591,7 @@ var ProcessSmokehouse = ecs.NewSystem("Game/ProcessSmokehouse",
 				}
 			}
 			next = append(next, sim.StepSmoke(work, now,
-				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now)))
+				sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, *villagers.Get(), now, homeBonusOf(supplies))))
 		}
 		// TS state === states[index] 是引用恒等；SmokehouseWork 全可比较，值相等同结果。
 		sameStates := len(next) == len(states)
@@ -613,4 +621,13 @@ func techOwnedOf(tech *sim.TechState) []string {
 		return []string{}
 	}
 	return tech.Owned
+}
+
+// homeBonusOf 是住址工具架对在岗工人的效率倍率（TS (villager) => homeSupplyBonusOf(supplies.homes, villager.home)）。
+func homeBonusOf(supplies *sim.SupplyState) func(sim.Villager) float64 {
+	homes := []sim.HomeSupply{}
+	if supplies != nil {
+		homes = supplies.Homes
+	}
+	return func(v sim.Villager) float64 { return sim.HomeSupplyBonusOf(homes, v.Home) }
 }

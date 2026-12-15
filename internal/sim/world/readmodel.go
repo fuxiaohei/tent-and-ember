@@ -152,6 +152,8 @@ type SiteView struct {
 	Process *ProcessView
 	// Cart 是有车在路上的伐木场带这一项；场景按它摆推车的人。
 	Cart *CartView
+	// SupplyCart 是仓库送货车的小车位置段（v0.4.8）。
+	SupplyCart *sim.HomeCartProgress
 }
 
 // MealView 是人口消耗读值：最近一餐的时点与结果（TS interface MealView extends MealTally）。
@@ -232,6 +234,8 @@ type WorldView struct {
 	ResourceTrends sim.TrendStates
 	// Stores 是营地带工地就有一条，仓库落下就有一条。
 	Stores []StoreView
+	// Supplies 是各住址的工具架（v0.4.8）。
+	Supplies []sim.HomeSupply
 	// Goal 是目标条：camp / age / milestone / founded 四态（v0.4.0）。
 	Goal GoalView
 	// Chronicle 是镇志面板：全部里程碑 + 大事记（v0.4.0）。
@@ -416,6 +420,7 @@ func (w *GameWorld) View() *WorldView {
 	brickKilns := resValue(w.runtime, BrickKilns)
 	workshops := resValue(w.runtime, Workshops)
 	store := resValue(w.runtime, Storage)
+	suppliesState := resValue(w.runtime, Supplies)
 	consumption := resValue(w.runtime, Consumption)
 	mealPlan := resValue(w.runtime, MealPlan)
 	experience := resValue(w.runtime, Experience)
@@ -451,6 +456,7 @@ func (w *GameWorld) View() *WorldView {
 		brickKilns,
 		workshops,
 		store,
+		suppliesState,
 		consumption,
 		mealPlan,
 		experience,
@@ -772,6 +778,19 @@ func (w *GameWorld) View() *WorldView {
 				break
 			}
 		}
+		var supplyTrip *sim.HomeCartTrip
+		for j := range suppliesState.Carts {
+			if sim.SameCoord(&suppliesState.Carts[j].Warehouse, &site.Coord) {
+				supplyTrip = &suppliesState.Carts[j]
+				break
+			}
+		}
+		var supplyProgress *sim.HomeCartProgress
+		if supplyTrip != nil {
+			if progress, ok := sim.HomeCartProgressAt(*supplyTrip, time.Seconds); ok {
+				supplyProgress = &progress
+			}
+		}
 		var cartPhase float64
 		var cartReturning bool
 		cartOK := false
@@ -884,6 +903,9 @@ func (w *GameWorld) View() *WorldView {
 				Returning: cartReturning,
 			}
 		}
+		if site.Building == "warehouse" && supplyProgress != nil {
+			siteView.SupplyCart = supplyProgress
+		}
 		siteViews = append(siteViews, siteView)
 	}
 
@@ -984,6 +1006,7 @@ func (w *GameWorld) View() *WorldView {
 		Storage:        derivedStorage,
 		ResourceTrends: store.Trends,
 		Stores:         derivedStores,
+		Supplies:       suppliesState.Homes,
 		Goal:           goalView,
 		Chronicle:      chronicleView,
 		Founded:        foundedView,
@@ -994,7 +1017,7 @@ func (w *GameWorld) View() *WorldView {
 		Guests:         GuestViewOf(arrivalsState, *sites, time.Seconds),
 		SelectedVillager: SelectedVillagerOf(
 			*villagers, *sites, inputState.SelectVillager,
-			petitionState.Current,
+			petitionState.Current, suppliesState.Homes, experience.State.Age,
 		),
 		GreatCampUpgrade: sim.GreatCampUpgradeBlock(
 			tiles, *sites, w.cachedFieldSlots, derivedStorage,

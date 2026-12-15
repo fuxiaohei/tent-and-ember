@@ -114,6 +114,8 @@ type TileSelection struct {
 	Upgrade *UpgradeView
 	// Storage 是营地 / 仓库的仓储。
 	Storage *StorageView
+	// Supply 是住址工具架读数与加成（AGE III 起，v0.4.8）。
+	Supply *sim.SupplySummary
 	// Resources 是这一格的资源合计（采集目标格已扣掉采走的部分）。
 	Resources sim.TileResources
 }
@@ -139,6 +141,8 @@ type SelectionView struct {
 	Fields      []sim.FarmFieldView
 	// CampUpgrade 是营地升级卡在哪一项："" ⇔ TS null = 可以升级。
 	CampUpgrade string
+	// Supplies 是住址工具架（v0.4.8）。
+	Supplies []sim.HomeSupply
 	// GreatCampUpgrade 是大营建镇卡在哪一项："" ⇔ TS null（v0.4.0）。
 	GreatCampUpgrade string
 	Experience       sim.ExperienceView
@@ -158,6 +162,7 @@ func selectionViewOf(view *world.WorldView) SelectionView {
 		Stores:           view.Stores,
 		Fields:           view.Fields,
 		CampUpgrade:      view.CampUpgrade,
+		Supplies:         view.Supplies,
 		GreatCampUpgrade: view.GreatCampUpgrade,
 		Experience:       view.Experience,
 		Plantings:        view.Plantings,
@@ -179,6 +184,14 @@ func DepleteResources(resources sim.TileResources, kind string, remaining float6
 	}
 	if kind == "stone" {
 		out.Stone = left(resources.Stone)
+		return out
+	}
+	if kind == "clay" {
+		out.Clay = left(resources.Clay)
+		return out
+	}
+	if kind == "metal" {
+		out.Iron = left(resources.Iron)
 		return out
 	}
 	out.Fish.Current = left(resources.Fish.Current)
@@ -340,10 +353,20 @@ func SelectionOf(view SelectionView, coord sim.TileCoord) *TileSelection {
 			Raws:     site.Process.Raws,
 		}
 	}
+	if site != nil && view.Supplies != nil && sim.SameCoord(&site.Coord, &coord) {
+		if supply := sim.HomeSupplyAt(view.Supplies, site.Coord); supply != nil && view.Experience.Age >= 3 {
+			summary := sim.SupplySummaryOf(*supply)
+			out.Supply = &summary
+		}
+	}
 	if store != nil {
-		kinds := sim.BasicResourceKinds
-		if view.Experience.Age >= 2 {
-			kinds = sim.StoredResourceKinds
+		kinds := []string{}
+		for _, row := range sim.ResourceRowsOf(view.Experience.Age) {
+			for _, kind := range row {
+				if sim.IsStoredResourceKind(kind) {
+					kinds = append(kinds, kind)
+				}
+			}
 		}
 		out.Storage = &StorageView{
 			Total:    store.Total,

@@ -20,6 +20,7 @@ var ProcessBrickKiln = ecs.NewSystem("Game/ProcessBrickKiln",
 		"time":       ecs.ReadResource(Time),
 		"villagers":  ecs.ReadResource(Villagers),
 		"tech":       ecs.ReadResource(Tech),
+		"supplies":   ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		now := ecs.ResR[*sim.WorldTime](ctx.Resources, "time").Get().Seconds
@@ -27,6 +28,7 @@ var ProcessBrickKiln = ecs.NewSystem("Game/ProcessBrickKiln",
 		statesCell := ecs.ResW[*[]sim.BrickKilnWork](ctx.Resources, "brickKilns")
 		states := *statesCell.Get()
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 		kilns := []sim.BuildSite{}
 		for _, site := range allSites {
 			if site.Building == "brick-kiln" && sim.StageAt(site, now) == "finished" {
@@ -86,7 +88,7 @@ var ProcessBrickKiln = ecs.NewSystem("Game/ProcessBrickKiln",
 					}
 				}
 			}
-			rate := sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, villagers, now)
+			rate := sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, villagers, now, homeBonusOf(supplies))
 			next = append(next, sim.StepBrick(work, now, rate))
 		}
 		sameStates := len(next) == len(states)
@@ -118,6 +120,7 @@ var ProcessWorkshop = ecs.NewSystem("Game/ProcessWorkshop",
 		"time":      ecs.ReadResource(Time),
 		"villagers": ecs.ReadResource(Villagers),
 		"tech":      ecs.ReadResource(Tech),
+		"supplies":  ecs.ReadResource(Supplies),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		now := ecs.ResR[*sim.WorldTime](ctx.Resources, "time").Get().Seconds
@@ -125,6 +128,7 @@ var ProcessWorkshop = ecs.NewSystem("Game/ProcessWorkshop",
 		statesCell := ecs.ResW[*[]sim.WorkshopWork](ctx.Resources, "workshops")
 		states := *statesCell.Get()
 		techOwned := techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get())
+		supplies := ecs.ResR[*sim.SupplyState](ctx.Resources, "supplies").Get()
 		forges := []sim.BuildSite{}
 		for _, site := range allSites {
 			if site.Building == "workshop" && sim.StageAt(site, now) == "finished" {
@@ -184,7 +188,7 @@ var ProcessWorkshop = ecs.NewSystem("Game/ProcessWorkshop",
 					}
 				}
 			}
-			rate := sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, villagers, now)
+			rate := sim.SiteEfficiencyOfWithTech(techOwned, sim.PlaceableBuilding(site.Building), site.Workers, villagers, now, homeBonusOf(supplies))
 			next = append(next, sim.StepTool(work, now, rate))
 		}
 		sameStates := len(next) == len(states)

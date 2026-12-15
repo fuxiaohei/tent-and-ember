@@ -26,6 +26,7 @@ var (
 	Workshops   = ecs.NewResource[*[]sim.WorkshopWork]("Game/Workshops")
 	Storage     = ecs.NewResource[*sim.StoreState]("Game/Storage")
 	Carts       = ecs.NewResource[*[]sim.CartTrip]("Game/Carts")
+	Supplies    = ecs.NewResource[*sim.SupplyState]("Game/Supplies")
 	Consumption = ecs.NewResource[*sim.ConsumptionState]("Game/Consumption")
 	MealPlan    = ecs.NewResource[*sim.MealPlanState]("Game/MealPlan")
 	Villagers   = ecs.NewResource[*[]sim.Villager]("Game/Villagers")

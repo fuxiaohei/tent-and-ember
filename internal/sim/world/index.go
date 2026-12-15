@@ -33,6 +33,7 @@ var GameSchedule = ecs.NewSchedule(
 	ProcessWorkshop,
 	RegisterWarehouses,
 	DeliverResources,
+	SettleSupplies,
 	SetMealPlan,
 	ConfirmFestival,
 	ConsumeResources,

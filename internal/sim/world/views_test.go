@@ -24,7 +24,7 @@ func TestSelectedVillagerWishShape(t *testing.T) {
 	villagers[0].Home = sim.TileCoord{Col: 1, Row: 1}
 	sites := []sim.BuildSite{{Building: "base-camp", Coord: sim.TileCoord{Col: 1, Row: 1}}}
 	id := 2
-	view := SelectedVillagerOf(villagers, sites, &id, petition)
+	view := SelectedVillagerOf(villagers, sites, &id, petition, nil, 1)
 	if view == nil {
 		t.Fatal("选中的人该有名片")
 	}
@@ -52,10 +52,10 @@ func TestSelectedVillagerWishShape(t *testing.T) {
 	}
 	// 别人的愿望不带；id 不在村民表里交 nil；没愿望时 wish 是 nil
 	other := 3
-	if view2 := SelectedVillagerOf(villagers, sites, &other, petition); view2 != nil {
+	if view2 := SelectedVillagerOf(villagers, sites, &other, petition, nil, 1); view2 != nil {
 		t.Error("id 3 不在村民表里该交 nil")
 	}
-	noWish := SelectedVillagerOf(villagers, sites, &id, nil)
+	noWish := SelectedVillagerOf(villagers, sites, &id, nil, nil, 1)
 	if noWish == nil || noWish.Wish != nil {
 		t.Errorf("没愿望时 wish 该 nil：%+v", noWish)
 	}

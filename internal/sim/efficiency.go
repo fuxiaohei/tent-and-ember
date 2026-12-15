@@ -9,12 +9,16 @@ import "math"
 
 // WorkerFactor 每个工人的效率系数：对口 ×1.25 × 心情系数（TS workerFactor；
 // moodRate 传 1 = 不计心情）。
-func WorkerFactor(building PlaceableBuilding, v Villager, moodRate float64) float64 {
+func WorkerFactor(building PlaceableBuilding, v Villager, moodRate float64, homeBonus ...float64) float64 {
 	factor := 1.0
 	if TraitMatches(TraitOf(v.Seed), building) {
 		factor = TraitMatchBonus
 	}
-	return factor * moodRate
+	bonus := 1.0
+	if len(homeBonus) > 0 {
+		bonus = homeBonus[0]
+	}
+	return factor * moodRate * bonus
 }
 
 // MoodRateOf 心情系数：谷底 + 心情 ÷ 跨度，封顶天花板（0.5 ~ 1.25；TS moodRateOf）。
@@ -25,7 +29,7 @@ func MoodRateOf(mood float64) float64 {
 // EfficiencyOf 一座场子的效率 = 在岗工人系数和 ÷ 满编（缺员减产：1 人干 2 人岗是半速）；
 // 没人到岗交 0。moodRate 为 nil 时系数恒 1（TS 可选 moodRateOf）。
 func EfficiencyOf(building PlaceableBuilding, workers []BuildWorker, villagers []Villager,
-	now float64, moodRate func(Villager) float64) float64 {
+	now float64, moodRate func(Villager) float64, homeBonusOf ...func(Villager) float64) float64 {
 	sum := 0.0
 	count := 0
 	for _, worker := range workers {
@@ -40,7 +44,11 @@ func EfficiencyOf(building PlaceableBuilding, workers []BuildWorker, villagers [
 			if moodRate != nil {
 				rate = moodRate(v)
 			}
-			sum += WorkerFactor(building, v, rate)
+			homeBonus := 1.0
+			if len(homeBonusOf) > 0 && homeBonusOf[0] != nil {
+				homeBonus = homeBonusOf[0](v)
+			}
+			sum += WorkerFactor(building, v, rate, homeBonus)
 			count++
 			break
 		}
@@ -67,7 +75,9 @@ func MachineryRateOf(owned []string) float64 {
 	return 1
 }
 
-// SiteEfficiencyOfWithTech 是带机械科技的生产效率（v0.4.8）：住址工具架加成归 7B.3。
-func SiteEfficiencyOfWithTech(owned []string, building PlaceableBuilding, workers []BuildWorker, villagers []Villager, now float64) float64 {
-	return SiteEfficiencyOf(building, workers, villagers, now) * MachineryRateOf(owned)
+// SiteEfficiencyOfWithTech 是带机械科技与（可选）住址工具架加成的生产效率（v0.4.8）。
+func SiteEfficiencyOfWithTech(owned []string, building PlaceableBuilding, workers []BuildWorker, villagers []Villager, now float64, homeBonusOf ...func(Villager) float64) float64 {
+	return EfficiencyOf(building, workers, villagers, now, func(v Villager) float64 {
+		return MoodRateOf(v.Mood)
+	}, homeBonusOf...) * MachineryRateOf(owned)
 }
