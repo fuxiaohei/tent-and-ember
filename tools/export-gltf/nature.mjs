@@ -236,6 +236,8 @@ export async function bakeNature({ load, baker, header, Color }) {
   const shadow = await load('/src/game/models/kit/shadow.ts')
   const rock = await load('/src/game/models/nature/rockModel.ts')
   const road = await load('/src/game/models/nature/roadModel.ts')
+  const deposit = await load('/src/game/models/nature/depositModel.ts')
+  const { PALETTE } = await load('/src/game/models/kit/palette.ts')
 
   // —— 树套件 ——
   const kits = new Map()
@@ -255,18 +257,24 @@ export async function bakeNature({ load, baker, header, Color }) {
       const flex = perSeason[0].geometry.getAttribute('swayFlex').array
       const bough = detectBough(tree.buildTreeBatch, TREE_SEASON_COLORS.spring, variant, tone, model)
       const colors = perSeason.map((batch) => batch.geometry.getAttribute('color').array)
+      // 雪盖顶点标：palette snow 0→1 时颜色变化的顶点（松树尖顶 / 圆冠顶），Go 侧按标 lerp 雪色
+      // 雪盖色（树冠顶往雪色 lerp 0.8，含各自 bias / 假光照）：Go 侧按实例雪标在普通色与雪盖色间 lerp 再乘光照比
+      const snowColors = SEASONS.map((season) =>
+        tree.buildTreeBatch([unitItem(variant, tone)], { ...TREE_SEASON_COLORS[season], snow: 1 })
+          .geometry.getAttribute('color').array)
       const part = partOf(
         'tree',
         `tree-${variant}-${tone}`,
         [
           { semantic: 'POSITION', itemSize: 3, array: model },
           ...SEASONS.map((season, index) => ({ semantic: `_COLOR_${season.toUpperCase()}`, itemSize: 3, array: colors[index] })),
+          ...SEASONS.map((season, index) => ({ semantic: `_COLOR_${season.toUpperCase()}_SNOW`, itemSize: 3, array: snowColors[index] })),
           { semantic: '_SWAYFLEX', itemSize: 1, array: flex },
           { semantic: '_BOUGH', itemSize: 1, array: bough },
         ],
         `tree.${variant}.${tone}`,
       )
-      kits.set(`${variant}/${tone}`, { model, flex, bough, colors })
+      kits.set(`${variant}/${tone}`, { model, flex, bough, colors, snowColors })
       kitEntries.push({ variant, tone, ...writeModel(baker, `tree.${variant}.${tone}.glb`, [part]) })
     }
   }
@@ -285,8 +293,10 @@ export async function bakeNature({ load, baker, header, Color }) {
   const template = rockTemplate()
   checkRockTemplate(template)
 
+  const snowColor = new Color('#e8eef2')
   const index = {
     ...header,
+    snow: { hex: hexOf(snowColor), rgb: rgbOf(snowColor) },
     trees: {
       variants: TREE_VARIANTS,
       tones: TREE_TONES,
@@ -371,11 +381,14 @@ export async function bakeNature({ load, baker, header, Color }) {
 
   /** 换季重算的顶点色：TS 写进 Float32Array 才是渲染用的值，golden 也取 float32 */
   const seasonColors = (season) => Array.from(new Float32Array(tree.collectTreeColors(treeItems, TREE_SEASON_COLORS[season])))
+  const snowItems = treeItems.map((item, index) => (index % 2 === 0 ? { ...item, snow: 1 } : item))
+  const snowColorArray = (season) =>
+    Array.from(new Float32Array(tree.collectTreeColors(snowItems, TREE_SEASON_COLORS[season])))
   const goldens = {
     'trees.json': {
       note:
         'buildTreeBatch(items, spring) 的几何 / 风摆 / 影 + collectTreeColors(items, 四季) 的顶点色（原样输出）；' +
-        'Go 侧按 nature.json 的树套件重摆放后逐 float 对拍（位置 / 颜色按套件近似容差，柔度逐位）',
+        'snowItems / snowColorsBySeason 为逐件雪盖用例；Go 侧按 nature.json 的树套件重摆放后逐 float 对拍',
       seasons: SEASONS,
       items: treeItems,
       positions: Array.from(geometry.getAttribute('position').array),
@@ -385,6 +398,8 @@ export async function bakeNature({ load, baker, header, Color }) {
       swayAmp: Array.from(geometry.getAttribute('swayAmp').array),
       swayRate: Array.from(geometry.getAttribute('swayRate').array),
       shadowPositions: Array.from(batch.shadowPositions),
+      snowItems,
+      snowColorsBySeason: Object.fromEntries(SEASONS.map((season) => [season, snowColorArray(season)])),
     },
   }
 
@@ -404,12 +419,17 @@ export async function bakeNature({ load, baker, header, Color }) {
     rock.pushRock(rockPositions, rockColors, placement)
     rock.pushRockShadow(rockShadows, placement.x, placement.z, layers.SHADOW_LAYER_Y, placement.scale)
   }
+  const rockSnowPositions = []
+  const rockSnowColors = []
+  for (const placement of rockPlacements) rock.pushRock(rockSnowPositions, rockSnowColors, placement, 1)
   goldens['rocks.json'] = {
-    note: 'pushRock + pushRockShadow 的原样输出；Go 侧照 rockModel.ts 移植（模板与常量见 nature.json）后逐 float 对拍',
+    note: 'pushRock + pushRockShadow 的原样输出（含 snow=1 颜色）；Go 侧照 rockModel.ts 移植（模板与常量见 nature.json）后逐 float 对拍',
     placements: rockPlacements,
     positions: rockPositions,
     colors: rockColors,
     shadowPositions: rockShadows,
+    snowPositions: rockSnowPositions,
+    snowColors: rockSnowColors,
   }
 
   // 路：直链 / 中间有院子 / 三岔口 / 混合四种路网
@@ -426,15 +446,52 @@ export async function bakeNature({ load, baker, header, Color }) {
     },
   ]
   goldens['roads.json'] = {
-    note: 'buildRoadBatch(roads, yards, seed) 的原样输出；Go 侧照 roadModel.ts 移植后逐 float 对拍',
-    cases: roadCases.map((one) => {
-      const geometryOfRoad = road.buildRoadBatch(one.roads, one.yards, one.seed)
-      return {
-        ...one,
-        positions: Array.from(geometryOfRoad.getAttribute('position').array),
-        colors: Array.from(geometryOfRoad.getAttribute('color').array),
-      }
-    }),
+    note: 'buildRoadBatch(roads, yards, seed, stone) 的原样输出（土路 + 石板路）；Go 侧照 roadModel.ts 移植后逐 float 对拍',
+    cases: roadCases.flatMap((one) =>
+      [false, true].map((stone) => {
+        const geometryOfRoad = road.buildRoadBatch(one.roads, one.yards, one.seed, stone)
+        return {
+          ...one,
+          name: stone ? `${one.name}-stone` : one.name,
+          stone,
+          positions: Array.from(geometryOfRoad.getAttribute('position').array),
+          colors: Array.from(geometryOfRoad.getAttribute('color').array),
+        }
+      }),
+    ),
+  }
+
+  // 矿点：黏土 / 铁矿各两种摆位、雪盖 0 / 1，本体 + 影
+  const depositPlacements = [
+    { col: 3, row: 5, kind: 'clay', x: 0.4, z: -0.3, scale: 0.42, yaw: 0.3, variant: 12345, amount: 314 },
+    { col: 4, row: 6, kind: 'clay', x: -0.6, z: 0.5, scale: 0.55, yaw: 2.1, variant: 987654321, amount: 280 },
+    { col: 5, row: 7, kind: 'iron-ore', x: 0.2, z: 0.4, scale: 0.48, yaw: 0.8, variant: 20261113, amount: 685 },
+    { col: 6, row: 8, kind: 'iron-ore', x: -0.3, z: -0.2, scale: 0.62, yaw: 4.2, variant: 42, amount: 512 },
+  ]
+  const depositColorsAt = (snow) => {
+    const positions = []
+    const colors = []
+    const shadows = []
+    for (const placement of depositPlacements) {
+      const item = { ...placement, x: placement.x, z: placement.z }
+      deposit.pushDeposit(positions, colors, item, placement.kind === 'iron-ore' ? snow : 0)
+      deposit.pushDepositShadow(shadows, item, layers.SHADOW_LAYER_Y)
+    }
+    return { positions, colors, shadows }
+  }
+  const depositDry = depositColorsAt(0)
+  const depositSnow = depositColorsAt(1)
+  goldens['deposits.json'] = {
+    note: 'pushDeposit / pushDepositShadow 的原样输出（黏土不参与雪盖，铁矿 snow=0/1）；Go 侧照 depositModel.ts 移植后逐 float 对拍',
+    placements: depositPlacements,
+    positions: depositDry.positions,
+    colors: depositDry.colors,
+    shadowPositions: depositDry.shadows,
+    snowColors: depositSnow.colors,
+    constants: {
+      snow: { hex: hexOf(snowColor), rgb: rgbOf(snowColor) },
+      shadow: { color: deposit.DEPOSIT_SHADOW_COLOR, opacity: deposit.DEPOSIT_SHADOW_OPACITY },
+    },
   }
 
   return { index, goldens }

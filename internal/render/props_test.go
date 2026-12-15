@@ -84,15 +84,17 @@ func loadNatureTestUncached(t *testing.T) *natureAssets {
 
 // treeGolden 是 testdata/golden/models/trees.json。
 type treeGolden struct {
-	Seasons         []string             `json:"seasons"`
-	Items           []treeGoldenItem     `json:"items"`
-	Positions       []float32            `json:"positions"`
-	ColorsBySeason  map[string][]float32 `json:"colorsBySeason"`
-	SwayFlex        []float32            `json:"swayFlex"`
-	SwayPhase       []float32            `json:"swayPhase"`
-	SwayAmp         []float32            `json:"swayAmp"`
-	SwayRate        []float32            `json:"swayRate"`
-	ShadowPositions []float32            `json:"shadowPositions"`
+	Seasons            []string             `json:"seasons"`
+	Items              []treeGoldenItem     `json:"items"`
+	Positions          []float32            `json:"positions"`
+	ColorsBySeason     map[string][]float32 `json:"colorsBySeason"`
+	SwayFlex           []float32            `json:"swayFlex"`
+	SwayPhase          []float32            `json:"swayPhase"`
+	SwayAmp            []float32            `json:"swayAmp"`
+	SwayRate           []float32            `json:"swayRate"`
+	ShadowPositions    []float32            `json:"shadowPositions"`
+	SnowItems          []treeGoldenItem     `json:"snowItems"`
+	SnowColorsBySeason map[string][]float32 `json:"snowColorsBySeason"`
 }
 
 // treeGoldenItem 是一棵树的摆位与表现参数（tone 是 TS 的浮点值，装载后四舍五入）。
@@ -108,6 +110,7 @@ type treeGoldenItem struct {
 	SwayPhase float64 `json:"swayPhase"`
 	SwayAmp   float64 `json:"swayAmp"`
 	SwayRate  float64 `json:"swayRate"`
+	Snow      float64 `json:"snow"`
 }
 
 func (item treeGoldenItem) placement() sim.TreePlacement {
@@ -117,6 +120,7 @@ func (item treeGoldenItem) placement() sim.TreePlacement {
 		Tone: tone, Variant: item.Variant,
 		BendX: item.BendX, BendZ: item.BendZ,
 		SwayPhase: item.SwayPhase, SwayAmp: item.SwayAmp, SwayRate: item.SwayRate,
+		Snow: item.Snow,
 	}
 }
 
@@ -176,6 +180,24 @@ func TestTreeBatchMatchesGolden(t *testing.T) {
 	} else {
 		t.Logf("影位置 ≤ %g（float32 圆盘的最后一位）", diff)
 	}
+	if len(golden.SnowItems) > 0 {
+		snowItems := make([]sim.TreePlacement, len(golden.SnowItems))
+		for index, item := range golden.SnowItems {
+			snowItems[index] = item.placement()
+		}
+		snowBatch, err := n.buildTreeBatch(snowItems)
+		if err != nil {
+			t.Fatalf("buildTreeBatch(snow)：%v", err)
+		}
+		for season, want := range golden.SnowColorsBySeason {
+			got := snowBatch.Colors[seasonIndex(n.seasons, season)]
+			if colorError := maxAbsDiff32(got, want); colorError > 0.06 {
+				t.Errorf("%s 季雪盖颜色偏差 %.4f > 0.06", season, colorError)
+			} else {
+				t.Logf("%s 季雪盖颜色 ≤ %.4f", season, colorError)
+			}
+		}
+	}
 }
 
 func seasonIndex(seasons []string, want string) int {
@@ -195,6 +217,8 @@ func TestRockBatchMatchesGolden(t *testing.T) {
 		Positions       []float32           `json:"positions"`
 		Colors          []float32           `json:"colors"`
 		ShadowPositions []float32           `json:"shadowPositions"`
+		SnowPositions   []float32           `json:"snowPositions"`
+		SnowColors      []float32           `json:"snowColors"`
 	}
 	loadGolden(t, "rocks.json", &golden)
 
@@ -215,6 +239,21 @@ func TestRockBatchMatchesGolden(t *testing.T) {
 	} else {
 		t.Logf("石影位置 ≤ %g", diff)
 	}
+	if len(golden.SnowColors) > 0 {
+		snows := make([]float64, len(golden.Placements))
+		for i := range snows {
+			snows[i] = 1
+		}
+		snowBatch := n.buildRockBatchWithSnow(golden.Placements, snows)
+		if diff := maxAbsDiff32(snowBatch.Positions, golden.SnowPositions); diff > 1e-5 {
+			t.Errorf("雪石位置偏差 %g > 1e-5", diff)
+		}
+		if diff := maxAbsDiff32(snowBatch.Colors, golden.SnowColors); diff > 1e-5 {
+			t.Errorf("雪石颜色偏差 %g > 1e-5", diff)
+		} else {
+			t.Logf("雪石颜色 ≤ %g", diff)
+		}
+	}
 }
 
 // TestRoadBatchMatchesGolden：buildRoadBatch 的移植对拍（四种路网情形）。
@@ -223,6 +262,7 @@ func TestRoadBatchMatchesGolden(t *testing.T) {
 		Cases []struct {
 			Name      string          `json:"name"`
 			Seed      uint32          `json:"seed"`
+			Stone     bool            `json:"stone"`
 			Roads     []sim.RoadLink  `json:"roads"`
 			Yards     []sim.TileCoord `json:"yards"`
 			Positions []float32       `json:"positions"`
@@ -232,7 +272,7 @@ func TestRoadBatchMatchesGolden(t *testing.T) {
 	loadGolden(t, "roads.json", &golden)
 
 	for _, c := range golden.Cases {
-		batch := buildRoadBatch(c.Roads, c.Yards, c.Seed)
+		batch := buildRoadBatch(c.Roads, c.Yards, c.Seed, c.Stone)
 		if diff := maxAbsDiff32(batch.Positions, c.Positions); diff > 1e-5 {
 			t.Errorf("[%s] 路位置偏差 %g > 1e-5", c.Name, diff)
 		} else {
@@ -380,7 +420,7 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	col, row := 14, 14
+	col, row := 4, 6
 	for _, name := range names {
 		for _, stage := range []string{"foundation", "construction", "finished"} {
 			sites = append(sites, game.SiteOnIsland{
@@ -388,9 +428,9 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 				Building: name,
 				Stage:    stage,
 			})
-			col += 3
-			if col > 32 {
-				col, row = 14, row+3
+			col += 2
+			if col > 30 {
+				col, row = 4, row+2
 			}
 		}
 	}
@@ -422,7 +462,7 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 	if p.bodyCount == 0 || p.bodyShadowCount == 0 {
 		t.Fatalf("建筑批次缺块：body %d 影 %d", p.bodyCount, p.bodyShadowCount)
 	}
-	// 39 个工地（含 1 个 fallback 地基）的本体都在同一份缓冲
+	// 69 个工地（23 座 × 三态，含 1 个 fallback 地基）的本体都在同一份缓冲
 	t.Logf("建筑批次：body %d 顶点、影 %d 顶点（%d 个工地合并，含 caravan-post fallback）",
 		p.bodyCount, p.bodyShadowCount, len(sites))
 	// 火光系统通道：旗 / 火苗 / 光池 / 门光都要成形（P4.4-2）
@@ -604,4 +644,38 @@ func TestFreshSceneIsPlainMap(t *testing.T) {
 		t.Fatalf("GPUReadPixels：%v", err)
 	}
 	writeShot(t, filepath.Join("out", "plain-map.png"), img)
+}
+
+func TestDepositBatchMatchesGolden(t *testing.T) {
+	n := loadNatureTest(t)
+	var golden struct {
+		Placements      []sim.DepositPlacement `json:"placements"`
+		Positions       []float32              `json:"positions"`
+		Colors          []float32              `json:"colors"`
+		ShadowPositions []float32              `json:"shadowPositions"`
+		SnowColors      []float32              `json:"snowColors"`
+	}
+	loadGolden(t, "deposits.json", &golden)
+	batch := n.buildDepositBatch(golden.Placements, nil)
+	if diff := maxAbsDiff32(batch.Positions, golden.Positions); diff > 1e-5 {
+		t.Errorf("矿点位置偏差 %g > 1e-5", diff)
+	}
+	if diff := maxAbsDiff32(batch.Colors, golden.Colors); diff > 1e-5 {
+		t.Errorf("矿点颜色偏差 %g > 1e-5", diff)
+	} else {
+		t.Logf("矿点颜色 ≤ %g", diff)
+	}
+	if diff := maxAbsDiff32(batch.Shadow, golden.ShadowPositions); diff > 1e-5 {
+		t.Errorf("矿点影偏差 %g > 1e-5", diff)
+	}
+	snows := make([]float64, len(golden.Placements))
+	for i := range snows {
+		snows[i] = 1
+	}
+	snowBatch := n.buildDepositBatch(golden.Placements, snows)
+	if diff := maxAbsDiff32(snowBatch.Colors, golden.SnowColors); diff > 1e-5 {
+		t.Errorf("雪盖矿点颜色偏差 %g > 1e-5", diff)
+	} else {
+		t.Logf("雪盖矿点颜色 ≤ %g", diff)
+	}
 }

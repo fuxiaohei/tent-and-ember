@@ -100,6 +100,13 @@ func (r *cameraRig) resize(width, height float64) {
 	r.apply()
 }
 
+// setExtent 更新地图范围（TS setExtent）：只改中心与平移边界，镜头不动。
+func (r *cameraRig) setExtent(bounds sim.GridBounds) {
+	r.centerX, r.centerY, r.centerZ = bounds.Center.X, 0, bounds.Center.Z
+	r.panLimit = math.Hypot(bounds.Width, bounds.Depth) / 2 * panLimitFactor
+	r.apply()
+}
+
 // pan 是拖拽平移：画面跟着指针走；目标点夹在网格附近，别把画面拖没（TS pan）。
 func (r *cameraRig) pan(dx, dy float64) {
 	right := r.camera.Right()

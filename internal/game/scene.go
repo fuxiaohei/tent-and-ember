@@ -57,6 +57,8 @@ type SceneOptions struct {
 	Tiles *sim.TileMap
 	// Props 是树与石头的位置：由世界快照给。
 	Props *sim.MapProps
+	// Snow 是积雪上下文（v0.4.8）：逐件盖雪按它挑。
+	Snow sim.SnowCoverStamp
 	// OnTileClick 是点击地块时回调；coord = nil 表示点到空白。
 	OnTileClick func(*sim.TileCoord)
 	// OnVillagerClick 是点到人时回调（v0.4.0：村民优先于地块）；id = 村民 id。
@@ -91,6 +93,16 @@ type Scene interface {
 	SetProps(props *sim.MapProps)
 	// SetTiles 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表。
 	SetTiles(tiles *sim.TileMap)
+	// SetMap 整副换一张地图（拓土解锁后）：地面 / 岸线 / 云影原地重建，镜头不动。
+	SetMap(grid *sim.MapShape, tiles *sim.TileMap)
+	// SetReveal 逐格显形进度：0 = 新格全透明，1 = 全显（TS setReveal）。
+	SetReveal(t float64)
+	// SetRevealOf 换一份显形序（解锁下一块时焦点变了）；nil = 全部常显。
+	SetRevealOf(revealOf func(x, z float64) float64)
+	// SetDayNight 日夜交替：false = 定格白天（TS setDayNight）。
+	SetDayNight(enabled bool)
+	// SetSnow 同步积雪上下文：树重算颜色、石/矿重画（v0.4.8）。
+	SetSnow(snow sim.SnowCoverStamp)
 	// SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。
 	SetSites(sites []SiteOnIsland)
 	// SetCaravan 同步行商队：不在场传 nil；位置逐帧跟，阶段一换重挂队形。

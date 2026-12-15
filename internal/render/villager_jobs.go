@@ -296,6 +296,25 @@ func (s *Scene) cartPathOf(camp, base sim.TileCoord) []sim.HexPoint {
 	return points
 }
 
+// supplyPathOf 仓库补货小车路线：沿线格心连成折线（TS supplyPathOf；独立缓存前缀避免与推车路串）。
+func (s *Scene) supplyPathOf(from, to sim.TileCoord) []sim.HexPoint {
+	key := fmt.Sprintf("supply:%d,%d|%d,%d", from.Col, from.Row, to.Col, to.Row)
+	if cached, ok := s.cartPaths[key]; ok {
+		return cached
+	}
+	if s.cartPaths == nil {
+		s.cartPaths = map[string][]sim.HexPoint{}
+	}
+	line := sim.RouteBetween(from, to, s.roads, s.tiles, true)
+	points := make([]sim.HexPoint, 0, len(line))
+	for _, coord := range line {
+		center := sim.TileCenter(coord.Col, coord.Row)
+		points = append(points, sim.HexPoint{X: center.X, Z: center.Z})
+	}
+	s.cartPaths[key] = points
+	return points
+}
+
 // pathPointAt 折线上 t 处的位置与朝向（0 = 场子，1 = 营地）。
 
 func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync bool) {
@@ -353,8 +372,19 @@ func (s *Scene) syncWorker(villager sim.Villager, crew []sim.Villager, firstSync
 		s.standFishing(w, *coord)
 		return
 	}
-	// 仓库没有采集：工作时段站在边上待机，收工进屋（TS warehouse 分支）
+	// 仓库没有采集：送货车在外时当车夫；空闲工作时段站边上待机，收工进屋
 	if site != nil && site.Stage == "finished" && site.Building == "warehouse" {
+		if site.SupplyCart != nil {
+			if w.mode != walkerCart {
+				s.beginCart(w)
+			}
+			return
+		}
+		if w.mode == walkerCart {
+			s.detachCart(w)
+			w.mode = walkerHidden
+			w.visible = false
+		}
 		if !site.WorkNow {
 			if w.mode != walkerEnter && w.mode != walkerGone {
 				s.beginEnter(w)

@@ -19,6 +19,7 @@ type treeKit struct {
 	flex          []float32 // _SWAYFLEX（每顶点一个）
 	bough         []float32 // _BOUGH（裙边标记 0/1）
 	colors        [][]float32
+	snowColors    [][]float32 // _COLOR_<季>_SNOW：雪盖顶点色
 }
 
 // natureAssets 是物件层的全部静态数据。
@@ -31,6 +32,7 @@ type natureAssets struct {
 	kits    map[[2]int]*treeKit
 	disc    []float32 // 树影圆盘（单位半径、y = 0；shadow.Segments 边）
 	rock    assets.RockConfig
+	snow    [3]float64 // 积雪色（线性 RGB，TS PALETTE.snow）
 }
 
 // buildNatureAssets 从清单 + 已装载的 GLB 组装物件层数据（装载器与测试共用）。
@@ -44,6 +46,10 @@ func buildNatureAssets(n *assets.NatureIndex, glbs map[string]*assets.GLB) (*nat
 		shadow:  n.Trees.Shadow,
 		kits:    make(map[[2]int]*treeKit, len(n.Trees.Kits)),
 		rock:    n.Rock,
+		snow:    n.Snow.RGB,
+	}
+	if out.snow == [3]float64{} {
+		out.snow = hexLinear("#e8eef2")
 	}
 	for _, entry := range n.Trees.Kits {
 		glb, ok := glbs[entry.File]
@@ -78,6 +84,13 @@ func buildNatureAssets(n *assets.NatureIndex, glbs map[string]*assets.GLB) (*nat
 				return nil, err
 			}
 			kit.colors = append(kit.colors, colors)
+		}
+		for _, season := range out.seasons {
+			snowColors, err := attr("_COLOR_" + strings.ToUpper(season) + "_SNOW")
+			if err != nil {
+				snowColors = kit.colors[len(kit.snowColors)]
+			}
+			kit.snowColors = append(kit.snowColors, snowColors)
 		}
 		if len(kit.model) != len(kit.flex)*3 || len(kit.model) != len(kit.bough)*3 {
 			return nil, fmt.Errorf("render: %s 属性顶点数不齐", entry.File)

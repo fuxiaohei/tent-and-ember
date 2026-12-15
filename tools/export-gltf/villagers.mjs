@@ -19,7 +19,7 @@ const SLOTS = [
 ]
 
 /** `buildVillagerTool` 的 switch 里有几何的五个动作（`VillagerAction` 只是类型，没有清单） */
-const TOOL_ACTIONS = ['build', 'chop', 'quarry', 'fish', 'harvest']
+const TOOL_ACTIONS = ['build', 'chop', 'quarry', 'fish', 'harvest', 'clay']
 
 /** 套件自检：拼装结果与 TS 整只村民的偏差上限（实测 ~6e-8，float32 舍入） */
 const KIT_TOLERANCE = 1e-6

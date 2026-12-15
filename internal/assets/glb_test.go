@@ -141,10 +141,10 @@ func TestModelsCorpus(t *testing.T) {
 		t.FailNow()
 	}
 	// 语料基线（有意变动资产时同步更新，防止悄悄缩水）：
-	// 104 条记录 = 94 个 GLB 文件（building.foundation.glb 等被多条记录共享）。
+	// 137 条记录 = 121 个 GLB 文件（v0.4.8；building.foundation.glb 等被多条记录共享）。
 	// v0.4.0 换代：+great-camp（三阶段）/ festival-center（建成态）——P4B.4 漏烘后补。
-	if len(files) != 104 || totalNodes != 230 || totalTris != 151094 {
-		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 104/230/151094）",
+	if len(files) != 137 || totalNodes != 313 || totalTris != 239083 {
+		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 137/313/239083）",
 			len(files), totalNodes, totalTris)
 	}
 	// v0.4.0 新建筑必须在清单里：建镇 / 节庆中心的模型缺一份，P5.9 一渲染就整层失败。

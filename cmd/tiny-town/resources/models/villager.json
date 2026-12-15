@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "ff0bfb4",
+  "tsRev": "354c5b9",
   "skeleton": {
     "bones": [
       {
@@ -1868,6 +1868,35 @@
                 0.03808579966425896,
                 -0.07458687573671341,
                 0.06800000369548798
+              ]
+            }
+          }
+        }
+      },
+      "clay": {
+        "file": "villager-tool.clay.glb",
+        "bytes": 7532,
+        "sha256": "040539bc2690fd495d8c362b11a54add217c0aaa7d7531c9074549e4b46065bf",
+        "parts": {
+          "tool": {
+            "node": "tool",
+            "name": "villager-tool-clay",
+            "vertices": 282,
+            "triangles": 94,
+            "attributes": {
+              "POSITION": "VEC3",
+              "COLOR_0": "VEC3"
+            },
+            "bbox": {
+              "min": [
+                -0.035999998450279236,
+                -0.2524999976158142,
+                0.002064741449430585
+              ],
+              "max": [
+                0.035999998450279236,
+                -0.059178270399570465,
+                0.050251297652721405
               ]
             }
           }

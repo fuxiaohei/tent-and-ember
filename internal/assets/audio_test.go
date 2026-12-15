@@ -28,13 +28,13 @@ func loadAudioManifest(t *testing.T) *AudioManifest {
 	return &m
 }
 
-// TestAudioManifest 全语料校验：清单 34 条声音（P6.1-0 起）的 WAV 都要能装载，
+// TestAudioManifest 全语料校验：清单 42 条声音（v0.4.8）的 WAV 都要能装载，
 // 且格式/循环点约定成立（music 立体声带 smpl 循环，sfx 单发单声道，
 // ambience 床循环 / 变体单发）。
 func TestAudioManifest(t *testing.T) {
 	m := loadAudioManifest(t)
-	if len(m.Sounds) != 34 {
-		t.Errorf("声音条数 = %d，期望 34", len(m.Sounds))
+	if len(m.Sounds) != 42 {
+		t.Errorf("声音条数 = %d，期望 42", len(m.Sounds))
 	}
 	for _, ref := range m.Refs() {
 		snd := ref.Sound

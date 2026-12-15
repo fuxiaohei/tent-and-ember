@@ -25,8 +25,8 @@ import (
 
 const (
 	// animSize 是 group(1) uniform 的字节数：time / season_blend / lake_frozen / lake_seed
-	// + pair_from(3+pad) + pair_to(3+pad) + day_tint(3+pad)（shaders.go 的 Anim）。
-	animSize = 64
+	// + pair_from(3+pad) + pair_to(3+pad) + day_tint(3+pad) + reveal/pad（shaders.go 的 Anim）。
+	animSize = 80
 	// drawSize 是 group(2) per-draw uniform 的字节数：model mat4 + tint vec4（地面 / 湖面）。
 	drawSize = 80
 	// lineUSize 是线的 group(2) uniform 字节数：tint vec4 + forward vec3 + half_width。
@@ -41,13 +41,17 @@ const (
 
 // groundGeometry 是地面层的静态几何（CPU 侧打包好，setup 时一次性上传）。
 type groundGeometry struct {
-	groundPos    []float32 // 地面填充位置（y = 0）
-	groundColors *colorPair
-	lakePos      []float32 // 湖面位置（与 groundPos 同式）
-	lakeAttrs    []float32 // 湖面逐顶点参数（shimmer/flip 相位与频率，lakeAttrStride）
-	lakeColors   *colorPair
-	lineInner    []float32 // 内部网格线面带（lineStride）
-	lineBoundary []float32 // 地图轮廓面带
+	groundPos          []float32 // 地面填充位置（y = 0）
+	groundColors       *colorPair
+	groundReveal       []float32 // 地面逐顶点显形序（-1 常显，0..1 淡入）
+	lakePos            []float32 // 湖面位置（与 groundPos 同式）
+	lakeAttrs          []float32 // 湖面逐顶点参数（shimmer/flip 相位与频率，lakeAttrStride）
+	lakeColors         *colorPair
+	lakeReveal         []float32
+	lineInner          []float32 // 内部网格线面带（lineStride）
+	lineBoundary       []float32 // 地图轮廓面带
+	lineInnerReveal    []float32
+	lineBoundaryReveal []float32
 }
 
 // animState 是每帧写进 group(1) 的动态值（场景状态的 GPU 面）。
@@ -59,6 +63,7 @@ type animState struct {
 	pairFrom    [3]float64
 	pairTo      [3]float64
 	dayTint     [3]float64 // 昼夜色调（线性；P4.6：吃色调的材质片元乘它）
+	reveal      float64    // 显形进度（-0.08 只有旧图，1.08 全显）
 	// 夜色 0~1 与昼夜火焰色（P4.6 接线；缺省白天纯白）：写 fireDrawU。
 	nightness float64
 	flameTint [3]float64
@@ -77,7 +82,7 @@ type sceneRenderer struct {
 	hdr        *render3d.HDRTarget
 	encodePass *render3d.ToneMapPass
 
-	groundPipeline, lakePipeline, linePipeline *gpu.Pipeline
+	groundPipeline, groundRevealPipeline, lakePipeline, linePipeline *gpu.Pipeline
 	// P4.3 物件层：树（风摆）/ 贴地影（alpha 混合）两条新管线；石 / 路复用地面管线。
 	treePipeline, shadowPipeline *gpu.Pipeline
 	// P4.4-2 火光系统：门帘 / 旗（swayWGSL 两档风）、火苗、光池、门洞暖光。
@@ -106,8 +111,9 @@ type sceneRenderer struct {
 	lineInnerU, lineBoundaryU         *gpu.Buffer
 	lineInnerGroup, lineBoundaryGroup *gpu.BindGroup
 
-	groundPos, groundColors, lakePos, lakeAttrs, lakeColors, lineInner, lineBoundary *gpu.Buffer
-	groundCount, lakeCount, lineInnerCount, lineBoundaryCount                        uint32
+	groundPos, groundColors, groundReveal, lakePos, lakeAttrs, lakeColors, lakeReveal *gpu.Buffer
+	lineInner, lineBoundary, lineInnerReveal, lineBoundaryReveal                      *gpu.Buffer
+	groundCount, lakeCount, lineInnerCount, lineBoundaryCount                         uint32
 
 	// fireDrawU 是火光三件套共用的 draw uniform：tint.rgb = 昼夜火焰色（P4.6 接线）、
 	// tint.a = 夜色 0~1（光池 / 门光的强度与摆幅都跟它）。
@@ -274,6 +280,14 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 			{Format: gpu.VertexFloat32, Offset: 24, Location: 2},
 		},
 	}
+	revealBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 3}},
+	}
+	revealLakeBuffer := gpu.VertexBufferLayout{
+		Stride:     4,
+		Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 7}},
+	}
 	// swayAttrBuffer 是树的风摆四件套（flex / phase / amp / rate，16B/顶点）。
 	swayAttrBuffer := gpu.VertexBufferLayout{
 		Stride: swayStride,
@@ -356,13 +370,17 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		[]gpu.VertexBufferLayout{posBuffer, colorBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
 		return nil, err
 	}
+	if r.groundRevealPipeline, err = build("ground.reveal", shaderWithDayEncode(groundRevealWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, revealBuffer}, layouts, true, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
 	if r.lakePipeline, err = build("lake", shaderWithDayEncode(lakeWGSL, encode),
-		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, lakeAttrBuffer}, layouts, true, gpu.BlendOpaque()); err != nil {
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, lakeAttrBuffer, revealLakeBuffer}, layouts, true, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// 线：屏幕恒定 1px 的面带，不写深度（TS LineBasicMaterial depthWrite 关掉，不与地面抢深度）
 	if r.linePipeline, err = build("line", shaderWithDayEncode(lineWGSL, encode),
-		[]gpu.VertexBufferLayout{lineAttrBuffer}, lineLayouts, false, gpu.BlendOpaque()); err != nil {
+		[]gpu.VertexBufferLayout{lineAttrBuffer, revealBuffer}, lineLayouts, false, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// 树：风摆 + 换季色；石 / 路复用地面管线（静态颜色对 now == next）
@@ -544,6 +562,9 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	if r.groundColors, err = newBuffer("tiny-town.render.ground.colors", packColors(geo.groundColors)); err != nil {
 		return nil, err
 	}
+	if r.groundReveal, err = newBuffer("tiny-town.render.ground.reveal", packReveal(geo.groundReveal, len(geo.groundPos)/3)); err != nil {
+		return nil, err
+	}
 	if r.lakePos, err = newBuffer("tiny-town.render.lake.pos", packFloats(geo.lakePos)); err != nil {
 		return nil, err
 	}
@@ -553,10 +574,19 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	if r.lakeColors, err = newBuffer("tiny-town.render.lake.colors", packColors(geo.lakeColors)); err != nil {
 		return nil, err
 	}
+	if r.lakeReveal, err = newBuffer("tiny-town.render.lake.reveal", packReveal(geo.lakeReveal, len(geo.lakePos)/3)); err != nil {
+		return nil, err
+	}
 	if r.lineInner, err = newBuffer("tiny-town.render.line.inner", packFloats(geo.lineInner)); err != nil {
 		return nil, err
 	}
+	if r.lineInnerReveal, err = newBuffer("tiny-town.render.line.inner.reveal", packReveal(geo.lineInnerReveal, len(geo.lineInner)/(lineStride/4))); err != nil {
+		return nil, err
+	}
 	if r.lineBoundary, err = newBuffer("tiny-town.render.line.boundary", packFloats(geo.lineBoundary)); err != nil {
+		return nil, err
+	}
+	if r.lineBoundaryReveal, err = newBuffer("tiny-town.render.line.boundary.reveal", packReveal(geo.lineBoundaryReveal, len(geo.lineBoundary)/(lineStride/4))); err != nil {
 		return nil, err
 	}
 	r.groundCount = uint32(len(geo.groundPos) / 3)
@@ -580,6 +610,80 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		return nil, err
 	}
 	return r, nil
+}
+
+// packReveal 把逐顶点显形序打包成 float32 缓冲；缺的按 -1 常显。
+func packReveal(orders []float32, count int) []byte {
+	if count <= 0 {
+		return nil
+	}
+	values := make([]float32, count)
+	for i := range values {
+		if i < len(orders) {
+			values[i] = orders[i]
+		} else {
+			values[i] = -1
+		}
+	}
+	return packFloats(values)
+}
+
+// replaceGround 整副换图时重建地面 / 湖 / 线缓冲（TS setMap 清旧层建新层同款）。
+func (r *sceneRenderer) replaceGround(dev *gpu.Device, geo *groundGeometry) error {
+	for _, buf := range []*gpu.Buffer{r.groundPos, r.groundColors, r.groundReveal,
+		r.lakePos, r.lakeAttrs, r.lakeColors, r.lakeReveal,
+		r.lineInner, r.lineBoundary, r.lineInnerReveal, r.lineBoundaryReveal} {
+		if buf != nil {
+			_ = buf.Close()
+		}
+	}
+	newBuffer := func(label string, data []byte) (*gpu.Buffer, error) {
+		if len(data) == 0 {
+			return nil, nil
+		}
+		return dev.CreateBuffer(r.cx, gpu.BufferDesc{
+			Label: label, Size: uint64(len(data)), Usage: gpu.UsageVertex | gpu.UsageCopyDst, Data: data, Retained: true,
+		})
+	}
+	var err error
+	if r.groundPos, err = newBuffer("tiny-town.render.ground.pos", packFloats(geo.groundPos)); err != nil {
+		return err
+	}
+	if r.groundColors, err = newBuffer("tiny-town.render.ground.colors", packColors(geo.groundColors)); err != nil {
+		return err
+	}
+	if r.groundReveal, err = newBuffer("tiny-town.render.ground.reveal", packReveal(geo.groundReveal, len(geo.groundPos)/3)); err != nil {
+		return err
+	}
+	if r.lakePos, err = newBuffer("tiny-town.render.lake.pos", packFloats(geo.lakePos)); err != nil {
+		return err
+	}
+	if r.lakeAttrs, err = newBuffer("tiny-town.render.lake.attrs", packFloats(geo.lakeAttrs)); err != nil {
+		return err
+	}
+	if r.lakeColors, err = newBuffer("tiny-town.render.lake.colors", packColors(geo.lakeColors)); err != nil {
+		return err
+	}
+	if r.lakeReveal, err = newBuffer("tiny-town.render.lake.reveal", packReveal(geo.lakeReveal, len(geo.lakePos)/3)); err != nil {
+		return err
+	}
+	if r.lineInner, err = newBuffer("tiny-town.render.line.inner", packFloats(geo.lineInner)); err != nil {
+		return err
+	}
+	if r.lineInnerReveal, err = newBuffer("tiny-town.render.line.inner.reveal", packReveal(geo.lineInnerReveal, len(geo.lineInner)/(lineStride/4))); err != nil {
+		return err
+	}
+	if r.lineBoundary, err = newBuffer("tiny-town.render.line.boundary", packFloats(geo.lineBoundary)); err != nil {
+		return err
+	}
+	if r.lineBoundaryReveal, err = newBuffer("tiny-town.render.line.boundary.reveal", packReveal(geo.lineBoundaryReveal, len(geo.lineBoundary)/(lineStride/4))); err != nil {
+		return err
+	}
+	r.groundCount = uint32(len(geo.groundPos) / 3)
+	r.lakeCount = uint32(len(geo.lakePos) / 3)
+	r.lineInnerCount = uint32(len(geo.lineInner) / (lineStride / 4))
+	r.lineBoundaryCount = uint32(len(geo.lineBoundary) / (lineStride / 4))
+	return nil
 }
 
 // setLineView 落两组线的 LineU：颜色（线性空间）、相机前向（正交下的屏幕垂直基准）与半宽
@@ -621,6 +725,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		putFloat32At(data[:], 32+channel*4, float32(anim.pairTo[channel]))
 		putFloat32At(data[:], 48+channel*4, float32(anim.dayTint[channel]))
 	}
+	putFloat32At(data[:], 64, float32(anim.reveal))
 	dev.WriteBuffer(r.animBuf, 0, data[:])
 	// 火光 uniform：tint.rgb = 昼夜火焰色、tint.a = 夜色（光池 / 门光跟它）
 	dev.WriteBuffer(r.fireDrawBuf, 0, encodeDraw(nil, identityMat4,
@@ -664,10 +769,11 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	pass.SetBindGroup(render3d.CameraGroup, r.cam.BindGroup())
 	pass.SetBindGroup(1, r.animGroup)
 
-	pass.SetPipeline(r.groundPipeline)
+	pass.SetPipeline(r.groundRevealPipeline)
 	pass.SetBindGroup(2, r.whiteDrawGroup)
 	pass.SetVertexBuffer(0, r.groundPos, 0)
 	pass.SetVertexBuffer(1, r.groundColors, 0)
+	pass.SetVertexBuffer(2, r.groundReveal, 0)
 	r.drawCounted(pass, r.groundCount, 0)
 
 	if r.lakeCount > 0 {
@@ -676,6 +782,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		pass.SetVertexBuffer(0, r.lakePos, 0)
 		pass.SetVertexBuffer(1, r.lakeColors, 0)
 		pass.SetVertexBuffer(2, r.lakeAttrs, 0)
+		pass.SetVertexBuffer(3, r.lakeReveal, 0)
 		r.drawCounted(pass, r.lakeCount, 0)
 	}
 
@@ -683,12 +790,14 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		pass.SetPipeline(r.linePipeline)
 		pass.SetBindGroup(2, r.lineInnerGroup)
 		pass.SetVertexBuffer(0, r.lineInner, 0)
+		pass.SetVertexBuffer(1, r.lineInnerReveal, 0)
 		r.drawCounted(pass, r.lineInnerCount, 0)
 	}
 	if r.lineBoundaryCount > 0 && r.lineBoundary != nil {
 		pass.SetPipeline(r.linePipeline)
 		pass.SetBindGroup(2, r.lineBoundaryGroup)
 		pass.SetVertexBuffer(0, r.lineBoundary, 0)
+		pass.SetVertexBuffer(1, r.lineBoundaryReveal, 0)
 		r.drawCounted(pass, r.lineBoundaryCount, 0)
 	}
 	if r.props != nil {

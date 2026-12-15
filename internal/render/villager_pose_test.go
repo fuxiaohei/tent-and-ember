@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// TestVillagerPoses 姿态对拍 TS 骨骼树关节世界坐标（216 case：6 种子 × 9 动作 × 4 秒，v0.4.0 含 cheer 节庆舞姿）。
+// TestVillagerPoses 姿态对拍 TS 骨骼树关节世界坐标（240 case：6 种子 × 10 动作 × 4 秒（v0.4.8 加 clay 挖黏土））。
 // 姿态表、欧拉 XYZ 组合、pivot 累积与体型缩放哪一环错都会在这里翻车。
 // 基准 = scripts/villager-poses.mjs（TS mountVillager 权威语义）。
 func TestVillagerPoses(t *testing.T) {
@@ -31,8 +31,8 @@ func TestVillagerPoses(t *testing.T) {
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatalf("解析 golden：%v", err)
 	}
-	if len(golden.Cases) != 216 {
-		t.Fatalf("golden case %d，期望 216（9 动作 × 6 种子 × 4 秒）", len(golden.Cases))
+	if len(golden.Cases) != 240 {
+		t.Fatalf("golden case %d，期望 240（10 动作 × 6 种子 × 4 秒）", len(golden.Cases))
 	}
 
 	const tol = 1e-5 // 世界单位（TS float64 → float32 烘焙链的 ulp 级误差远小于此）
@@ -62,5 +62,5 @@ func TestVillagerPoses(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("192 case 逐关节对拍，最大偏差 %.3g 世界单位", worst)
+	t.Logf("240 case 逐关节对拍，最大偏差 %.3g 世界单位", worst)
 }

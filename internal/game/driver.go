@@ -31,6 +31,12 @@ import (
 	"tiny-town-go/internal/sim/world"
 )
 
+// 买地显形动画时长（现实秒）与全显进度（TS driver REVEAL_SECONDS / reveal REVEAL_FULL）。
+const (
+	revealSeconds = 6
+	revealFull    = 1.08
+)
+
 // maxFrameMs 是单帧最多推进的现实毫秒数：切后台回来别让世界时钟跳一大段（TS MAX_FRAME_MS）。
 const maxFrameMs = 250
 
@@ -216,6 +222,13 @@ type GameDriver struct {
 	shownVillagerSignature string
 	// placing 是正在落哪一座；"" ⇔ TS null。场景建好之前点过也记着。
 	placing string
+	// parcelsSeen / mapDirty / revealElapsed / revealResume 是买地显形（v0.4.8）。
+	parcelsSeen   int
+	mapDirty      bool
+	revealElapsed float64
+	revealResume  int
+	// dayNight 是日夜交替开关：false = 定格白天。
+	dayNight bool
 }
 
 // NewGameDriver 建驱动层（TS createGameDriver）：世界立即建好，场景等 Mount()。
@@ -247,6 +260,10 @@ func NewGameDriver(options GameDriverOptions) *GameDriver {
 		d.guestsPhase = g.Phase
 	}
 	d.vanishWalkOut = true
+	d.parcelsSeen = len(d.lastView.Parcels)
+	d.revealElapsed = -1
+	d.revealResume = sim.DefaultSpeed
+	d.dayNight = true
 	d.resumeSpeed = sim.DefaultSpeed
 	d.cameraMode = "pan"
 	d.weather = sim.DefaultWeather
@@ -276,6 +293,31 @@ func (d *GameDriver) Step(realSeconds float64) {
 		log.Printf("tiny-town/game: world tick failed: %v", tickErr)
 	}
 	next := d.world.View()
+	// 拓土那一拍：暂停 → 镜头飞新块 → 新格从接缝显形 → 放完恢复买入前倍率
+	if len(next.Parcels) > d.parcelsSeen {
+		d.parcelsSeen = len(next.Parcels)
+		reveal := sim.UnlockRevealOf(sim.ParcelGeometryOf(next.Grid.Seed, next.Expansion), len(next.Parcels)-1)
+		d.revealResume = d.speedNow()
+		d.SetSpeed(0)
+		if d.scene != nil {
+			d.scene.SetRevealOf(reveal.RevealOf)
+			d.scene.SetReveal(0)
+			d.CenterOn(reveal.Center)
+		}
+		d.mapDirty = true
+		d.revealElapsed = 0
+	}
+	if d.revealElapsed >= 0 {
+		d.revealElapsed += realSeconds
+		t := math.Min(d.revealElapsed/revealSeconds, 1)
+		if d.scene != nil {
+			d.scene.SetReveal(revealFull * (1 - (1-t)*(1-t)))
+		}
+		if t >= 1 {
+			d.revealElapsed = -1
+			d.SetSpeed(d.revealResume)
+		}
+	}
 	changed := next != d.lastView
 	if changed {
 		d.lastView = next
@@ -362,8 +404,13 @@ func (d *GameDriver) Step(realSeconds float64) {
 	// 树摆与湖面波光走同一根时间轴：暂停（倍率 0）时一起停；云影过渡吃现实秒；
 	// 昼夜色调看游戏总秒数，同一时刻不重算；工地阶段由快照带出来
 	if d.scene != nil {
+		if d.mapDirty {
+			d.scene.SetMap(next.Grid, next.Tiles)
+			d.mapDirty = false
+		}
 		d.scene.SetTime(d.sceneTime(next.Seconds))
 		d.scene.SetProps(next.Props)
+		d.scene.SetSnow(next.Snow)
 		d.scene.SetTiles(next.Tiles)
 		d.scene.SetSites(d.siteList(next))
 		d.scene.SetCaravan(next.Caravan)
@@ -411,6 +458,7 @@ func (d *GameDriver) Mount() error {
 		Grid:  initial.Grid,
 		Tiles: initial.Tiles,
 		Props: initial.Props,
+		Snow:  initial.Snow,
 		// onTileClick / onPlace 直接挂命令入口（TS 同款）
 		OnTileClick: d.Select,
 		OnPlace:     d.placeBuilding,
@@ -449,8 +497,10 @@ func (d *GameDriver) Mount() error {
 	created.SetMode(d.cameraMode)
 	created.SetWeather(d.weather)
 	created.SetSeason(d.season)
+	created.SetDayNight(d.dayNight)
 	created.SetTime(d.sceneTime(initial.Seconds))
 	created.SetProps(initial.Props)
+	created.SetSnow(initial.Snow)
 	created.SetSites(d.siteList(initial))
 	created.SetCaravan(initial.Caravan)
 	created.SetFields(initial.Fields)
@@ -464,6 +514,7 @@ func (d *GameDriver) Mount() error {
 		created.SetBuildMode(&mode)
 	}
 	created.SetSelected(d.selected)
+	d.mapDirty = false
 	d.emit(SceneReadyEvent{})
 	return nil
 }
@@ -497,11 +548,17 @@ func (d *GameDriver) LoadGame(save sim.GameSave) {
 		return
 	}
 	speed := d.speedNow()
+	if d.revealElapsed >= 0 {
+		speed = d.revealResume
+	}
 	// TS `createGameWorld({ frame: options.frame, save })`：种子 / 时间 / 状态都以存档为准
 	d.world = world.CreateGameWorld(world.GameWorldOptions{Frame: d.options.Frame, Save: &save})
 	d.world.Input.Speed = &speed
 	d.SetPlacing("")
+	d.revealElapsed = -1
+	d.mapDirty = true
 	d.lastView = d.world.View()
+	d.parcelsSeen = len(d.lastView.Parcels)
 	d.shownSignature = ""
 	d.lastDayIndex = int(math.Floor(save.Seconds / sim.DayGameSeconds))
 	// 新世界的变动队列从头排号，已发过的要清掉
@@ -530,6 +587,10 @@ func (d *GameDriver) LoadGame(save sim.GameSave) {
 
 // SetSpeed 直接设倍率（0 = 暂停）；非 0 会记成下次继续的倍率。
 func (d *GameDriver) SetSpeed(speed int) {
+	// 买地飞镜期间不接受打断
+	if d.revealElapsed >= 0 {
+		return
+	}
 	if speed != 0 {
 		d.resumeSpeed = speed
 	}
@@ -567,6 +628,19 @@ func (d *GameDriver) SetSeason(season sim.SeasonKind) {
 	if d.scene != nil {
 		d.scene.SetSeason(season)
 	}
+}
+
+// SetDayNight 日夜交替：false = 场景定格白天（TS setDayNight）。
+func (d *GameDriver) SetDayNight(enabled bool) {
+	d.dayNight = enabled
+	if d.scene != nil {
+		d.scene.SetDayNight(enabled)
+	}
+}
+
+// SetWeatherPin 调试栏钉住的天气：钉住期间雪量直接到位；nil = 回自动档（TS setWeatherPin）。
+func (d *GameDriver) SetWeatherPin(pin *sim.Weather) {
+	d.world.Input.WeatherPin = pin
 }
 
 // NotePointer 记下最后指针位置（根窗口坐标，来自菜单点击等非画布来源）：
@@ -648,6 +722,16 @@ func (d *GameDriver) BuyTech(tech string) {
 // UpgradeLumberCamp 把一座建成的伐木场升级成 timber camp：科技、空位在世界里再判一遍。
 func (d *GameDriver) UpgradeLumberCamp(coord sim.TileCoord) {
 	d.world.Input.UpgradeLumberCamp = &coord
+}
+
+// UpgradeQuarry 把一座采石场升级成石料场（v0.4.8）。
+func (d *GameDriver) UpgradeQuarry(coord sim.TileCoord) {
+	d.world.Input.UpgradeQuarry = &coord
+}
+
+// UpgradeResidence 把一座住宅升级成石造住宅（v0.4.8）。
+func (d *GameDriver) UpgradeResidence(coord sim.TileCoord) {
+	d.world.Input.UpgradeResidence = &coord
 }
 
 // SetMealChoices 换小镇口粮选择：至少一种由世界再兜一遍，不满足回到默认。

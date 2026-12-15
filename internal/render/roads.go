@@ -37,7 +37,10 @@ const (
 	junctionWidth  = 0.26
 
 	// roadColor 是泥痕颜色（TS PALETTE.dirt '#c8b58d' 的线性 RGB）。
-	roadColorHex = "#c8b58d"
+	roadColorHex     = "#c8b58d"
+	roadStoneHex     = "#b0a594"
+	roadStoneCutHex  = "#d6cbb2"
+	roadStoneDarkHex = "#8a7f70"
 	// roadShadingAmbient / roadShadingDiffuse 是路那一档假光照
 	// （TS kit/light.ts 底部 export 的 makeShading(0.74, 0.36)）。
 	roadShadingAmbient = 0.74
@@ -67,6 +70,21 @@ type roadContext struct {
 	degrees   map[string]int
 	fixedKeys map[string]bool
 	seed      uint32
+	stone     bool
+}
+
+// roadBaseOf 一片泥痕的底色：土路用 dirt；石板路按 tone 分三档（TS roadModel.ts）。
+func roadBaseOf(stone bool, tone float64) [3]float64 {
+	if !stone {
+		return hexLinear(roadColorHex)
+	}
+	if tone < 0.36 {
+		return hexLinear(roadStoneCutHex)
+	}
+	if tone < 0.7 {
+		return hexLinear(roadStoneHex)
+	}
+	return hexLinear(roadStoneDarkHex)
 }
 
 func rangeAt(r [2]float64, unit float64) float64 {
@@ -87,7 +105,7 @@ func nodeOf(coord sim.TileCoord, ctx roadContext) roadNode {
 }
 
 // pushDash 一片泥痕：以 (cx, cz) 为心、ux/uz 为沿路方向的椭圆。
-func pushDash(positions, colors []float32, cx, cz, ux, uz, halfLength, halfWidth, skew, shade float64, salt uint32, jitter int) ([]float32, []float32) {
+func pushDash(positions, colors []float32, cx, cz, ux, uz, halfLength, halfWidth, skew, shade float64, base [3]float64, salt uint32, jitter int) ([]float32, []float32) {
 	cos, sin := math.Cos(skew), math.Sin(skew)
 	// 这一片自己的轴：沿路方向转一点，再铺开宽度
 	ax := ux*cos - uz*sin
@@ -107,7 +125,6 @@ func pushDash(positions, colors []float32, cx, cz, ux, uz, halfLength, halfWidth
 			cz + az*lengthSide + bz*widthSide,
 		}
 	}
-	base := hexLinear(roadColorHex)
 	up := [3]float64{0, 1, 0}
 	for side := 0; side < dashSides; side++ {
 		next := rim[(side+1)%dashSides]
@@ -150,6 +167,7 @@ func pushLink(positions, colors []float32, from, to sim.TileCoord, ctx roadConte
 		halfLength := math.Min(
 			rangeAt(dashLength, sim.HashUnit(salt, uint32(12+order)))/2,
 			pitch*0.42)
+		base := roadBaseOf(ctx.stone, sim.HashUnit(salt, uint32(16+order)))
 		positions, colors = pushDash(positions, colors,
 			a.x+ux*along+nx*across,
 			a.z+uz*along+nz*across,
@@ -158,6 +176,7 @@ func pushLink(positions, colors []float32, from, to sim.TileCoord, ctx roadConte
 			rangeAt(dashWidth, sim.HashUnit(salt, uint32(13+order)))/2,
 			(sim.HashUnit(salt, uint32(14+order))-0.5)*2*dashSkew,
 			rangeAt(dashShade, sim.HashUnit(salt, uint32(15+order))),
+			base,
 			salt,
 			30+order)
 	}
@@ -165,7 +184,7 @@ func pushLink(positions, colors []float32, from, to sim.TileCoord, ctx roadConte
 }
 
 // pushJunction 三岔口中间那一块：几条路都停这儿，只铺一次。
-func pushJunction(positions, colors []float32, coord sim.TileCoord, roads []sim.RoadLink, seed uint32) ([]float32, []float32) {
+func pushJunction(positions, colors []float32, coord sim.TileCoord, roads []sim.RoadLink, seed uint32, stone bool) ([]float32, []float32) {
 	key := sim.TileKey(coord)
 	center := sim.TileCenter(coord.Col, coord.Row)
 	// 朝向取连着它的几条路的平均方向
@@ -198,6 +217,7 @@ func pushJunction(positions, colors []float32, coord sim.TileCoord, roads []sim.
 		junctionLength/2, junctionWidth/2,
 		(sim.HashUnit(salt, 7)-0.5)*2*dashSkew,
 		rangeAt(dashShade, sim.HashUnit(salt, 8)),
+		roadBaseOf(stone, sim.HashUnit(salt, 9)),
 		salt,
 		60)
 }
@@ -205,13 +225,15 @@ func pushJunction(positions, colors []float32, coord sim.TileCoord, roads []sim.
 // buildRoadBatch 一组路段 → 一份贴地几何。
 // yards 是有建筑的格：泥痕在院子边界上停住，从建筑后面过去。
 // 同一段只画一次，重复的路段不会叠两层踩出 z-fighting。
-func buildRoadBatch(roads []sim.RoadLink, yards []sim.TileCoord, seed uint32) *roadBatch {
+func buildRoadBatch(roads []sim.RoadLink, yards []sim.TileCoord, seed uint32, stoneFlag ...bool) *roadBatch {
+	stone := len(stoneFlag) > 0 && stoneFlag[0]
 	batch := &roadBatch{}
 	ctx := roadContext{
 		yards:     make(map[string]bool, len(yards)),
 		degrees:   map[string]int{},
 		fixedKeys: map[string]bool{},
 		seed:      seed,
+		stone:     stone,
 	}
 	for _, yard := range yards {
 		ctx.yards[sim.TileKey(yard)] = true
@@ -265,7 +287,7 @@ func buildRoadBatch(roads []sim.RoadLink, yards []sim.TileCoord, seed uint32) *r
 		if degree < 3 || ctx.yards[tile.key] {
 			continue
 		}
-		batch.Positions, batch.Colors = pushJunction(batch.Positions, batch.Colors, tile.coord, roads, seed)
+		batch.Positions, batch.Colors = pushJunction(batch.Positions, batch.Colors, tile.coord, roads, seed, stone)
 	}
 	return batch
 }

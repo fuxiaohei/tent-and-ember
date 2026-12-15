@@ -122,8 +122,8 @@ func villagerPoseOf(action string, seconds float64) villagerPose {
 		pose.rot["legL"] = [3]float64{-0.07, 0, 0}
 		pose.rot["legR"] = [3]float64{0.07, 0, 0}
 
-	case "harvest":
-		// 右手拎着莓篓垂在身前，左手探进叶丛里一摘一放；头跟着看、上身微微前探
+	case "harvest", "clay":
+		// 右手拎着莓篓 / 铲子垂在身前，左手探进叶丛 / 土丘里一摘一放；头跟着看、上身微微前探
 		pick := beat(seconds, 1.9)
 		pose.rot["armR"] = [3]float64{-0.3, 0, -0.12}
 		pose.rot["foreArmR"] = [3]float64{-0.2, 0, 0}

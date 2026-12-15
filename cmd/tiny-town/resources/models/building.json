@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "ff0bfb4",
+  "tsRev": "354c5b9",
   "buildings": {
     "base-camp": {
       "tiles": [
@@ -65,7 +65,7 @@
         "construction": {
           "file": "building.base-camp.construction.glb",
           "bytes": 219432,
-          "sha256": "23bb1705983c48b4cd8e32e28ba65e32d21c46a56b5086b21a9859ea2a530f72",
+          "sha256": "2e6d513c4db117d33871e5e90118613112e81426fc3038671368d92d21a7d8e3",
           "parts": {
             "body": {
               "node": "body",
@@ -116,7 +116,7 @@
         "finished": {
           "file": "building.base-camp.finished.glb",
           "bytes": 225316,
-          "sha256": "f5a951ff3e3c4fa5a0412b9b3b7414a821968f3d75af3626c423c89d141c2c78",
+          "sha256": "a63435d86fbdf0d7eebc3b0d5501dccc0bb7a74b230108855ff5f44e2eed4fe2",
           "parts": {
             "body": {
               "node": "body",
@@ -309,6 +309,299 @@
         }
       }
     },
+    "migrant-camp": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.migrant-camp.construction.glb",
+          "bytes": 209228,
+          "sha256": "1b4d7c7bc0f13a068baa3498678902db6a56a16a78fddbed26c75fb53baf6520",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "migrant-camp-site-body",
+              "vertices": 7302,
+              "triangles": 2434,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7302107214927673,
+                  -0.006781723350286484,
+                  -0.6730238199234009
+                ],
+                "max": [
+                  0.8167870044708252,
+                  1.0299999713897705,
+                  0.7424134612083435
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "migrant-camp-site-shadow",
+              "vertices": 288,
+              "triangles": 96,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5979999899864197,
+                  0.006000000052154064,
+                  -0.7200000286102295
+                ],
+                "max": [
+                  0.696399986743927,
+                  0.006000000052154064,
+                  0.5964000225067139
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.migrant-camp.finished.glb",
+          "bytes": 205368,
+          "sha256": "cc53b5f6f06dffdd3ddf0e9ac744afa5875fd2a98bb7b1eb1bbd2d0e00238411",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "migrant-camp-body",
+              "vertices": 6396,
+              "triangles": 2132,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7977264523506165,
+                  -0.003926074132323265,
+                  -0.6730238199234009
+                ],
+                "max": [
+                  0.787120521068573,
+                  1.065000057220459,
+                  0.7424134612083435
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "migrant-camp-shadow",
+              "vertices": 288,
+              "triangles": 96,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5979999899864197,
+                  0.006000000052154064,
+                  -0.7200000286102295
+                ],
+                "max": [
+                  0.696399986743927,
+                  0.006000000052154064,
+                  0.5964000225067139
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "migrant-camp-door-glow",
+              "vertices": 102,
+              "triangles": 34,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3603479862213135,
+                  0.012000000104308128,
+                  -0.04435643553733826
+                ],
+                "max": [
+                  0.32034799456596375,
+                  0.3400000035762787,
+                  0.253432035446167
+                ]
+              }
+            },
+            "flame": {
+              "node": "flame",
+              "name": "migrant-camp-flame",
+              "vertices": 420,
+              "triangles": 140,
+              "attributes": {
+                "POSITION": "VEC3",
+                "_FLAMEH": "SCALAR",
+                "_FLAMECORE": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.08154891431331635,
+                  0,
+                  -0.09586649388074875
+                ],
+                "max": [
+                  0.10080000013113022,
+                  0.2800000011920929,
+                  0.09586649388074875
+                ]
+              },
+              "at": {
+                "x": 0.1,
+                "y": 0.06,
+                "z": 0.5
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "migrant-camp-glow",
+              "vertices": 252,
+              "triangles": 84,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  -0.5,
+                  0.012000000104308128,
+                  -0.10000000149011612
+                ],
+                "max": [
+                  0.699999988079071,
+                  0.012000000104308128,
+                  1.100000023841858
+                ]
+              }
+            }
+          },
+          "flags": [
+            {
+              "node": "flag-0",
+              "name": "flag",
+              "vertices": 48,
+              "triangles": 16,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  0,
+                  0.7088000178337097,
+                  0
+                ],
+                "max": [
+                  0.3400000035762787,
+                  0.9399999976158142,
+                  0
+                ]
+              },
+              "anchor": {
+                "x": -0.46,
+                "z": 0.36
+              },
+              "yaw": 0.78
+            }
+          ],
+          "trees": [
+            {
+              "x": -0.56,
+              "z": -0.52,
+              "scale": 0.44,
+              "yaw": 0.8,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.03,
+              "bendZ": -0.02,
+              "swayPhase": 0.6,
+              "swayAmp": 0.045,
+              "swayRate": 2.4
+            },
+            {
+              "x": 0.46,
+              "z": -0.58,
+              "scale": 0.36,
+              "yaw": 2.4,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.02,
+              "bendZ": 0.04,
+              "swayPhase": 2.1,
+              "swayAmp": 0.038,
+              "swayRate": 2.8
+            }
+          ]
+        }
+      }
+    },
     "grand-camp": {
       "tiles": [
         {
@@ -324,7 +617,7 @@
         "foundation": {
           "file": "building.grand-camp.foundation.glb",
           "bytes": 417280,
-          "sha256": "ec76a6e2944e24ecd6798fc9ba0a884afd84d009c33e196176e53148df993e1c",
+          "sha256": "adde415207d282e8f83330c098b1aed755d62a2838e92c2b765864592ebf80c7",
           "parts": {
             "body": {
               "node": "body",
@@ -375,7 +668,7 @@
         "construction": {
           "file": "building.grand-camp.construction.glb",
           "bytes": 417284,
-          "sha256": "05aa73a4cc45ac72336ed84e8c143f9e921a771497a0528d285ca41d16c0ae38",
+          "sha256": "539f00dce35e40fae800ea545d03a1924f1e2b9000137a93391d9d2a34ccc8be",
           "parts": {
             "body": {
               "node": "body",
@@ -426,7 +719,7 @@
         "finished": {
           "file": "building.grand-camp.finished.glb",
           "bytes": 400092,
-          "sha256": "6c93ca55499d4caafebb39f04130ff03c4073ade4afb69bb2c28da1ec033c2ef",
+          "sha256": "afee33bc63a22897651e0caf59df925f4fc3775ec4f3ea73026e26f388298150",
           "parts": {
             "body": {
               "node": "body",
@@ -677,7 +970,7 @@
         "foundation": {
           "file": "building.great-camp.foundation.glb",
           "bytes": 655196,
-          "sha256": "58674e3def2fe4d509e7e8c0acefbd165402966e2d5c302fc5db6f066b84f67d",
+          "sha256": "9049df8d6ada06030722434db212c1a9b1aec774b3f844341b2d0785922d1f63",
           "parts": {
             "body": {
               "node": "body",
@@ -728,7 +1021,7 @@
         "construction": {
           "file": "building.great-camp.construction.glb",
           "bytes": 655196,
-          "sha256": "1669fb62bbf5db864b49310cc65d85855347ba7163f01b586896abdbf40c19c4",
+          "sha256": "9a459b7ec2c7fc5d669823efcf65dd24c701745694bcd45ce20fd57bd0d2eabd",
           "parts": {
             "body": {
               "node": "body",
@@ -779,7 +1072,7 @@
         "finished": {
           "file": "building.great-camp.finished.glb",
           "bytes": 650984,
-          "sha256": "8b040ea44de212408e4db7380df5fdd73fa088e84b9cc763004045888f45770a",
+          "sha256": "d0309b5560f81add7c02ba3aa9ddc097f5fe39e49f6100cba5ce9680699e4cc5",
           "parts": {
             "body": {
               "node": "body",
@@ -1638,14 +1931,14 @@
         },
         "construction": {
           "file": "building.warehouse.construction.glb",
-          "bytes": 152792,
-          "sha256": "f89fb5d3d10f7a383ec092da34c647ff2d11d1e38f8145015deaf001a94e1c51",
+          "bytes": 157544,
+          "sha256": "4604e66da0b79e4faac6123113f856fc3f2750f8589cb005a94e47444a7a6f0f",
           "parts": {
             "body": {
               "node": "body",
               "name": "warehouse-site-body",
-              "vertices": 6174,
-              "triangles": 2058,
+              "vertices": 6336,
+              "triangles": 2112,
               "attributes": {
                 "POSITION": "VEC3",
                 "COLOR_0": "VEC3"
@@ -1658,7 +1951,7 @@
                 ],
                 "max": [
                   0.9435997605323792,
-                  0.9966705441474915,
+                  1.1497387886047363,
                   0.4977937638759613
                 ]
               }
@@ -1666,8 +1959,8 @@
             "shadow": {
               "node": "shadow",
               "name": "warehouse-site-shadow",
-              "vertices": 288,
-              "triangles": 96,
+              "vertices": 360,
+              "triangles": 120,
               "attributes": {
                 "POSITION": "VEC3"
               },
@@ -1688,14 +1981,14 @@
         },
         "finished": {
           "file": "building.warehouse.finished.glb",
-          "bytes": 212152,
-          "sha256": "fb7e0a1c7a89b33887e26547b1fe48fcd64ee41a2fcc086153bf21a843787baf",
+          "bytes": 221756,
+          "sha256": "479855ab3ad0d761b7440866c7557fdf6a031fc2ba6df301fd6974aec3c280d5",
           "parts": {
             "body": {
               "node": "body",
               "name": "warehouse-body",
-              "vertices": 6972,
-              "triangles": 2324,
+              "vertices": 7284,
+              "triangles": 2428,
               "attributes": {
                 "POSITION": "VEC3",
                 "COLOR_0": "VEC3",
@@ -1709,7 +2002,7 @@
                 ],
                 "max": [
                   0.8434714674949646,
-                  0.9966705441474915,
+                  1.1497387886047363,
                   0.7379999756813049
                 ]
               }
@@ -1717,8 +2010,8 @@
             "shadow": {
               "node": "shadow",
               "name": "warehouse-shadow",
-              "vertices": 936,
-              "triangles": 312,
+              "vertices": 1008,
+              "triangles": 336,
               "attributes": {
                 "POSITION": "VEC3"
               },
@@ -1865,7 +2158,7 @@
         "construction": {
           "file": "building.market.construction.glb",
           "bytes": 205344,
-          "sha256": "859f403227eb6a224f63e1c4ee20596b9479c49b5945b0dc16e0a2cb54ad96bf",
+          "sha256": "d5a14cfe37222f0a9361439bfe94368045c1414f25d4bf95e1d16b282c67ac8e",
           "parts": {
             "body": {
               "node": "body",
@@ -1884,7 +2177,7 @@
                 ],
                 "max": [
                   1.09551203250885,
-                  0.9542714357376099,
+                  1.0700000524520874,
                   0.7424134612083435
                 ]
               }
@@ -1915,7 +2208,7 @@
         "finished": {
           "file": "building.market.finished.glb",
           "bytes": 270776,
-          "sha256": "9db7d654e3d9df7a9e9c1805ee9e9a171183b3c4171ab10d0bc294e4ee57c4f1",
+          "sha256": "0d9eb022b4a838216389a4e055ac7c4efc3c89a73579e796854d3963defed483",
           "parts": {
             "body": {
               "node": "body",
@@ -1935,7 +2228,7 @@
                 ],
                 "max": [
                   0.8538447022438049,
-                  0.9542714357376099,
+                  1.1050000190734863,
                   0.767549991607666
                 ]
               }
@@ -2048,12 +2341,12 @@
               "bbox": {
                 "min": [
                   0,
-                  0.4023999869823456,
+                  0.7623999714851379,
                   0
                 ],
                 "max": [
                   0.3199999928474426,
-                  0.6200000047683716,
+                  0.9800000190734863,
                   0
                 ]
               },
@@ -2827,6 +3120,1297 @@
               "swayPhase": 4.2,
               "swayAmp": 0.05,
               "swayRate": 2.2
+            }
+          ]
+        }
+      }
+    },
+    "stone-yard": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.stone-yard.foundation.glb",
+          "bytes": 227976,
+          "sha256": "99d2a7faedb5330a985c1751fe5a7431b9c056e86717b11a07ca383ecc6fbd1a",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-yard-site-body",
+              "vertices": 7941,
+              "triangles": 2647,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  -0.004661940038204193,
+                  -0.9566409587860107
+                ],
+                "max": [
+                  2.558927059173584,
+                  0.9754260182380676,
+                  0.7627137303352356
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-yard-site-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5299999713897705,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  1.9500508308410645,
+                  0.006000000052154064,
+                  0.8180000185966492
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.stone-yard.construction.glb",
+          "bytes": 227976,
+          "sha256": "e39417363a241ca26de67ecea1124d90e1f0079c365f3c879e7800f31b7a0d66",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-yard-site-body",
+              "vertices": 7941,
+              "triangles": 2647,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  -0.004661940038204193,
+                  -0.9566409587860107
+                ],
+                "max": [
+                  2.558927059173584,
+                  0.9754260182380676,
+                  0.7627137303352356
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-yard-site-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5299999713897705,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  1.9500508308410645,
+                  0.006000000052154064,
+                  0.8180000185966492
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.stone-yard.finished.glb",
+          "bytes": 372564,
+          "sha256": "80cfcffc693a91c4cfa74cf84a2a118f5ee873c76864a54fd63d447f5ad94d3d",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-yard-body",
+              "vertices": 12783,
+              "triangles": 4261,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  0.003000000026077032,
+                  -0.9566409587860107
+                ],
+                "max": [
+                  2.6264376640319824,
+                  0.9754260182380676,
+                  0.9559942483901978
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-yard-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6747999787330627,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  1.9500508308410645,
+                  0.006000000052154064,
+                  0.8180000185966492
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "stone-yard-door-glow",
+              "vertices": 282,
+              "triangles": 94,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.17227055132389069,
+                  0.012000000104308128,
+                  -0.1788758933544159
+                ],
+                "max": [
+                  0.5433228611946106,
+                  0.3799999952316284,
+                  0.4007999002933502
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.56,
+              "z": -0.48,
+              "scale": 0.48,
+              "yaw": 0.8,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.02,
+              "bendZ": -0.015,
+              "swayPhase": 0.6,
+              "swayAmp": 0.04,
+              "swayRate": 2.3
+            },
+            {
+              "x": 0.54,
+              "z": -0.52,
+              "scale": 0.42,
+              "yaw": 2.3,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.018,
+              "bendZ": 0.012,
+              "swayPhase": 1.7,
+              "swayAmp": 0.035,
+              "swayRate": 2.6
+            },
+            {
+              "x": -0.68,
+              "z": 0.34,
+              "scale": 0.32,
+              "yaw": 3.7,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.03,
+              "bendZ": 0.02,
+              "swayPhase": 4.2,
+              "swayAmp": 0.05,
+              "swayRate": 2.2
+            },
+            {
+              "x": 2.4520508075688774,
+              "z": -0.5,
+              "scale": 0.44,
+              "yaw": 1.3,
+              "tone": 1,
+              "variant": 0,
+              "bendX": 0.018,
+              "bendZ": -0.012,
+              "swayPhase": 2.1,
+              "swayAmp": 0.038,
+              "swayRate": 2.4
+            },
+            {
+              "x": 1.1720508075688771,
+              "z": -0.66,
+              "scale": 0.3,
+              "yaw": 3.2,
+              "tone": 0,
+              "variant": 1,
+              "bendX": -0.022,
+              "bendZ": 0.018,
+              "swayPhase": 4.6,
+              "swayAmp": 0.05,
+              "swayRate": 2.7
+            }
+          ]
+        }
+      }
+    },
+    "clay-pit": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.clay-pit.construction.glb",
+          "bytes": 159700,
+          "sha256": "07f6e6fa133b4c82337424f5adb3c08a98c6d0d89bacfdfe7960e5cf18242719",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "clay-pit-site-body",
+              "vertices": 6534,
+              "triangles": 2178,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  -0.004643997643142939,
+                  -0.6558400392532349
+                ],
+                "max": [
+                  0.9272167682647705,
+                  0.9542714357376099,
+                  0.6907538771629333
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "clay-pit-site-shadow",
+              "vertices": 144,
+              "triangles": 48,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5332000255584717,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  0.46000000834465027,
+                  0.006000000052154064,
+                  0.6331999897956848
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.clay-pit.finished.glb",
+          "bytes": 228108,
+          "sha256": "52a29d60c0a5555a568a0a98430f3bc2b8369c29261c8787797626482c84b361",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "clay-pit-body",
+              "vertices": 7686,
+              "triangles": 2562,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  0.003000000026077032,
+                  -0.6558400392532349
+                ],
+                "max": [
+                  0.8238846659660339,
+                  0.9542714357376099,
+                  0.7481296062469482
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "clay-pit-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.671999990940094,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  0.7239999771118164,
+                  0.006000000052154064,
+                  0.6331999897956848
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "clay-pit-door-glow",
+              "vertices": 282,
+              "triangles": 94,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.1689814031124115,
+                  0.012000000104308128,
+                  -0.18018044531345367
+                ],
+                "max": [
+                  0.5329492688179016,
+                  0.3720000088214874,
+                  0.38971075415611267
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.66,
+              "z": -0.36,
+              "scale": 0.52,
+              "yaw": 1.1,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.022,
+              "bendZ": 0.015,
+              "swayPhase": 2.4,
+              "swayAmp": 0.035,
+              "swayRate": 2.5
+            },
+            {
+              "x": 0.38,
+              "z": -0.62,
+              "scale": 0.38,
+              "yaw": 2.7,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.025,
+              "bendZ": -0.01,
+              "swayPhase": 0.9,
+              "swayAmp": 0.045,
+              "swayRate": 2.1
+            },
+            {
+              "x": -0.72,
+              "z": -0.02,
+              "scale": 0.3,
+              "yaw": 4.1,
+              "tone": 1,
+              "variant": 1,
+              "bendX": -0.015,
+              "bendZ": 0.02,
+              "swayPhase": 3.3,
+              "swayAmp": 0.05,
+              "swayRate": 2.4
+            }
+          ]
+        }
+      }
+    },
+    "iron-mine": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.iron-mine.construction.glb",
+          "bytes": 159704,
+          "sha256": "9b5980ac6074b07f4fc95e5baabf8d2c0993bc7de501e4853a3838fc5a4a6238",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "iron-mine-site-body",
+              "vertices": 6534,
+              "triangles": 2178,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  -0.004643997643142939,
+                  -0.6558400392532349
+                ],
+                "max": [
+                  0.9272167682647705,
+                  0.9542714357376099,
+                  0.6907538771629333
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "iron-mine-site-shadow",
+              "vertices": 144,
+              "triangles": 48,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5332000255584717,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  0.46000000834465027,
+                  0.006000000052154064,
+                  0.6331999897956848
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.iron-mine.finished.glb",
+          "bytes": 229432,
+          "sha256": "d4339029d386f544cb063061f369a7d8d895f39c20efc9128e9ff82244b61783",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "iron-mine-body",
+              "vertices": 7764,
+              "triangles": 2588,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  0.003000000026077032,
+                  -0.6558400392532349
+                ],
+                "max": [
+                  0.8238846659660339,
+                  0.9542714357376099,
+                  0.7481296062469482
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "iron-mine-shadow",
+              "vertices": 288,
+              "triangles": 96,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.671999990940094,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  0.6547999978065491,
+                  0.006000000052154064,
+                  0.6331999897956848
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "iron-mine-door-glow",
+              "vertices": 282,
+              "triangles": 94,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.1689814031124115,
+                  0.012000000104308128,
+                  -0.18018044531345367
+                ],
+                "max": [
+                  0.5329492688179016,
+                  0.3720000088214874,
+                  0.38971075415611267
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.5,
+              "z": -0.58,
+              "scale": 0.34,
+              "yaw": 1.9,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.018,
+              "bendZ": -0.012,
+              "swayPhase": 1.2,
+              "swayAmp": 0.042,
+              "swayRate": 2.2
+            },
+            {
+              "x": 0.66,
+              "z": -0.42,
+              "scale": 0.5,
+              "yaw": 0.4,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.02,
+              "bendZ": 0.014,
+              "swayPhase": 3.8,
+              "swayAmp": 0.032,
+              "swayRate": 2.5
+            },
+            {
+              "x": -0.78,
+              "z": 0.02,
+              "scale": 0.42,
+              "yaw": 5.2,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.024,
+              "bendZ": 0.018,
+              "swayPhase": 5.1,
+              "swayAmp": 0.048,
+              "swayRate": 2.3
+            }
+          ]
+        }
+      }
+    },
+    "brick-kiln": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.brick-kiln.construction.glb",
+          "bytes": 183348,
+          "sha256": "b21316b246ac4e16e5a539fb741c0651d8035af7b376c95876c6ce7d22f0c705",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "brick-kiln-site-body",
+              "vertices": 6378,
+              "triangles": 2126,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  -0.004188563674688339,
+                  -0.6125178337097168
+                ],
+                "max": [
+                  0.9272167682647705,
+                  0.6161047220230103,
+                  0.7411167621612549
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "brick-kiln-site-shadow",
+              "vertices": 288,
+              "triangles": 96,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.7620000243186951,
+                  0.006000000052154064,
+                  -0.621999979019165
+                ],
+                "max": [
+                  0.6051999926567078,
+                  0.006000000052154064,
+                  0.7396000027656555
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.brick-kiln.finished.glb",
+          "bytes": 268976,
+          "sha256": "34fc46da29be1946a7f784959b38abb567e8621188573b0c4992b77455d7b43b",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "brick-kiln-body",
+              "vertices": 7626,
+              "triangles": 2542,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8263499736785889,
+                  0.003000000026077032,
+                  -0.6350798010826111
+                ],
+                "max": [
+                  0.9007331132888794,
+                  0.6309999823570251,
+                  0.8143631815910339
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "brick-kiln-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.7620000243186951,
+                  0.006000000052154064,
+                  -0.621999979019165
+                ],
+                "max": [
+                  0.819599986076355,
+                  0.006000000052154064,
+                  0.7396000027656555
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "brick-kiln-door-glow",
+              "vertices": 282,
+              "triangles": 94,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.7311415672302246,
+                  0.012000000104308128,
+                  -0.22880876064300537
+                ],
+                "max": [
+                  -0.1488584578037262,
+                  0.24400000274181366,
+                  0.12467076629400253
+                ]
+              }
+            },
+            "flame": {
+              "node": "flame",
+              "name": "brick-kiln-flame",
+              "vertices": 420,
+              "triangles": 140,
+              "attributes": {
+                "POSITION": "VEC3",
+                "_FLAMEH": "SCALAR",
+                "_FLAMECORE": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.08154891431331635,
+                  0,
+                  -0.09586649388074875
+                ],
+                "max": [
+                  0.10080000013113022,
+                  0.2800000011920929,
+                  0.09586649388074875
+                ]
+              },
+              "at": {
+                "x": 0.319998542472215,
+                "y": 0.065,
+                "z": 0.2367999999973231
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "brick-kiln-glow",
+              "vertices": 252,
+              "triangles": 84,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  -0.23000186681747437,
+                  0.012000000104308128,
+                  -0.20319999754428864
+                ],
+                "max": [
+                  0.8699981570243835,
+                  0.012000000104308128,
+                  0.8967999815940857
+                ]
+              }
+            },
+            "smoke": {
+              "node": "smoke",
+              "name": "smoke-column",
+              "vertices": 840,
+              "triangles": 280,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_SMOKET": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.11834046244621277,
+                  -0.012500000186264515,
+                  -0.1343543827533722
+                ],
+                "max": [
+                  0.12596581876277924,
+                  0.1574999988079071,
+                  0.1207209974527359
+                ]
+              },
+              "at": {
+                "x": 0.32,
+                "y": 0.8,
+                "z": -0.16
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.76,
+              "z": -0.56,
+              "scale": 0.42,
+              "yaw": 1.7,
+              "tone": 0,
+              "variant": 1,
+              "bendX": -0.02,
+              "bendZ": 0.014,
+              "swayPhase": 0.9,
+              "swayAmp": 0.042,
+              "swayRate": 2.2
+            },
+            {
+              "x": 0.28,
+              "z": -0.7,
+              "scale": 0.46,
+              "yaw": 0.3,
+              "tone": 1,
+              "variant": 0,
+              "bendX": 0.02,
+              "bendZ": -0.016,
+              "swayPhase": 3.1,
+              "swayAmp": 0.034,
+              "swayRate": 2.5
+            },
+            {
+              "x": -0.78,
+              "z": 0.24,
+              "scale": 0.3,
+              "yaw": 4.4,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.026,
+              "bendZ": 0.02,
+              "swayPhase": 5.2,
+              "swayAmp": 0.05,
+              "swayRate": 2.8
+            }
+          ]
+        }
+      }
+    },
+    "workshop": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.workshop.construction.glb",
+          "bytes": 169280,
+          "sha256": "23ce2ef653fc706bac73c6761dac6206fbc966bc94f8839fc99939d55306bace",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "workshop-site-body",
+              "vertices": 5814,
+              "triangles": 1938,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.704288899898529,
+                  -0.004467127379029989,
+                  -0.7278972864151001
+                ],
+                "max": [
+                  0.5998371839523315,
+                  0.7430473566055298,
+                  0.9215016961097717
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "workshop-site-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6535999774932861,
+                  0.006000000052154064,
+                  -0.6620000004768372
+                ],
+                "max": [
+                  0.5595999956130981,
+                  0.006000000052154064,
+                  0.4887999892234802
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.workshop.finished.glb",
+          "bytes": 211228,
+          "sha256": "9711df20954257aef7f9d0116f574c4a03d60e80386b9995a3d8c54e79dd2d8f",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "workshop-body",
+              "vertices": 6582,
+              "triangles": 2194,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7234873175621033,
+                  0.003000000026077032,
+                  -0.8213391304016113
+                ],
+                "max": [
+                  0.7363476753234863,
+                  0.7430473566055298,
+                  0.8238044381141663
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "workshop-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6535999774932861,
+                  0.006000000052154064,
+                  -0.6620000004768372
+                ],
+                "max": [
+                  0.6195999979972839,
+                  0.006000000052154064,
+                  0.4887999892234802
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "workshop-door-glow",
+              "vertices": 102,
+              "triangles": 34,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6256700754165649,
+                  0.012000000104308128,
+                  -0.13647061586380005
+                ],
+                "max": [
+                  0.025670088827610016,
+                  0.2919999957084656,
+                  0.1512896716594696
+                ]
+              }
+            },
+            "flame": {
+              "node": "flame",
+              "name": "workshop-flame",
+              "vertices": 420,
+              "triangles": 140,
+              "attributes": {
+                "POSITION": "VEC3",
+                "_FLAMEH": "SCALAR",
+                "_FLAMECORE": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.05708424001932144,
+                  0,
+                  -0.06710654497146606
+                ],
+                "max": [
+                  0.07056000083684921,
+                  0.19599999487400055,
+                  0.06710654497146606
+                ]
+              },
+              "at": {
+                "x": 0.46818118138542136,
+                "y": 0.13,
+                "z": -0.28971306577633643
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "workshop-glow",
+              "vertices": 252,
+              "triangles": 84,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  0.22090590000152588,
+                  0.012000000104308128,
+                  -0.6085653305053711
+                ],
+                "max": [
+                  0.9409059286117554,
+                  0.012000000104308128,
+                  0.11143466830253601
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.74,
+              "z": -0.42,
+              "scale": 0.46,
+              "yaw": 2.4,
+              "tone": 1,
+              "variant": 0,
+              "bendX": 0.018,
+              "bendZ": -0.012,
+              "swayPhase": 1.2,
+              "swayAmp": 0.036,
+              "swayRate": 2.3
+            },
+            {
+              "x": 0.12,
+              "z": -0.72,
+              "scale": 0.4,
+              "yaw": 5.1,
+              "tone": 0,
+              "variant": 1,
+              "bendX": -0.022,
+              "bendZ": 0.018,
+              "swayPhase": 3.9,
+              "swayAmp": 0.046,
+              "swayRate": 2.7
+            },
+            {
+              "x": 0.74,
+              "z": 0.06,
+              "scale": 0.32,
+              "yaw": 1.1,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.014,
+              "bendZ": 0.024,
+              "swayPhase": 0.4,
+              "swayAmp": 0.05,
+              "swayRate": 2.1
             }
           ]
         }
@@ -3864,6 +5448,313 @@
         }
       }
     },
+    "stone-residence": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        },
+        {
+          "col": 1,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.stone-residence.foundation.glb",
+          "bytes": 482264,
+          "sha256": "232eb98de6f4a07976c36a4aec48c00e48b2dd5808c50a960ae2bdfd0ca70e65",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-residence-site-body",
+              "vertices": 17022,
+              "triangles": 5674,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.813413143157959,
+                  -0.004624604247510433,
+                  -0.9624000787734985
+                ],
+                "max": [
+                  2.31245493888855,
+                  0.9331161975860596,
+                  0.6739826798439026
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-residence-site-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6431999802589417,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  2.2376508712768555,
+                  0.006000000052154064,
+                  0.6980000138282776
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.stone-residence.construction.glb",
+          "bytes": 482264,
+          "sha256": "b5276ed6b7a849587b217a98d0e6e4fe0916614d84a564e775538c773df673e0",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-residence-site-body",
+              "vertices": 17022,
+              "triangles": 5674,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.813413143157959,
+                  -0.004624604247510433,
+                  -0.9624000787734985
+                ],
+                "max": [
+                  2.31245493888855,
+                  0.9331161975860596,
+                  0.6739826798439026
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-residence-site-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6431999802589417,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  2.2376508712768555,
+                  0.006000000052154064,
+                  0.6980000138282776
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.stone-residence.finished.glb",
+          "bytes": 473928,
+          "sha256": "b17813fe38f22bc5aad54efb9d6d7fa21bf3cc0be85d2bd4153ff6c1c06297d3",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "stone-residence-body",
+              "vertices": 15546,
+              "triangles": 5182,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.813413143157959,
+                  0.003000000026077032,
+                  -0.9624000787734985
+                ],
+                "max": [
+                  2.566263437271118,
+                  0.9331161975860596,
+                  0.9615922570228577
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "stone-residence-shadow",
+              "vertices": 864,
+              "triangles": 288,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6431999802589417,
+                  0.006000000052154064,
+                  -0.6399999856948853
+                ],
+                "max": [
+                  2.361050844192505,
+                  0.006000000052154064,
+                  0.6980000138282776
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "stone-residence-door-glow",
+              "vertices": 408,
+              "triangles": 136,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.8089087009429932,
+                  0.012000000104308128,
+                  -0.21320457756519318
+                ],
+                "max": [
+                  2.3581206798553467,
+                  0.36399999260902405,
+                  0.6714605093002319
+                ]
+              }
+            },
+            "flame": {
+              "node": "flame",
+              "name": "stone-residence-flame",
+              "vertices": 420,
+              "triangles": 140,
+              "attributes": {
+                "POSITION": "VEC3",
+                "_FLAMEH": "SCALAR",
+                "_FLAMECORE": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.08154891431331635,
+                  0,
+                  -0.09586649388074875
+                ],
+                "max": [
+                  0.10080000013113022,
+                  0.2800000011920929,
+                  0.09586649388074875
+                ]
+              },
+              "at": {
+                "x": -0.12,
+                "y": 0.054000000000000006,
+                "z": 0.56
+              }
+            },
+            "glow": {
+              "node": "glow",
+              "name": "stone-residence-glow",
+              "vertices": 252,
+              "triangles": 84,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC4"
+              },
+              "bbox": {
+                "min": [
+                  -0.5400000214576721,
+                  0.012000000104308128,
+                  0.14000000059604645
+                ],
+                "max": [
+                  0.30000001192092896,
+                  0.012000000104308128,
+                  0.9800000190734863
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.56,
+              "z": -0.5,
+              "scale": 0.46,
+              "yaw": 0.7,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.02,
+              "bendZ": -0.015,
+              "swayPhase": 0.6,
+              "swayAmp": 0.04,
+              "swayRate": 2.3
+            },
+            {
+              "x": 0.56,
+              "z": -0.52,
+              "scale": 0.4,
+              "yaw": 2.1,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.018,
+              "bendZ": 0.012,
+              "swayPhase": 1.8,
+              "swayAmp": 0.035,
+              "swayRate": 2.6
+            },
+            {
+              "x": -0.18,
+              "z": -0.66,
+              "scale": 0.3,
+              "yaw": 3.8,
+              "tone": 1,
+              "variant": 1,
+              "bendX": 0.03,
+              "bendZ": 0.02,
+              "swayPhase": 4.2,
+              "swayAmp": 0.05,
+              "swayRate": 2.2
+            },
+            {
+              "x": 2.3520508075688773,
+              "z": -0.56,
+              "scale": 0.42,
+              "yaw": 3.6,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.02,
+              "bendZ": 0.012,
+              "swayPhase": 2.1,
+              "swayAmp": 0.04,
+              "swayRate": 2.4
+            },
+            {
+              "x": 2.4120508075688774,
+              "z": 0.52,
+              "scale": 0.32,
+              "yaw": 0.9,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.024,
+              "bendZ": -0.018,
+              "swayPhase": 4.7,
+              "swayAmp": 0.048,
+              "swayRate": 2.8
+            }
+          ]
+        }
+      }
+    },
     "plantation": {
       "tiles": [
         {
@@ -3925,14 +5816,14 @@
         },
         "construction": {
           "file": "building.plantation.construction.glb",
-          "bytes": 150924,
-          "sha256": "6b12bf271de0c5b2dd37fee70dd38c2ceac0c2131c42eb6d5fa91dfb6c721abf",
+          "bytes": 155244,
+          "sha256": "be00a3adfafb03f56b82562894d2a5dba4e962ee06f2448f9b7ac77c2d01df16",
           "parts": {
             "body": {
               "node": "body",
               "name": "plantation-site-body",
-              "vertices": 6132,
-              "triangles": 2044,
+              "vertices": 6276,
+              "triangles": 2092,
               "attributes": {
                 "POSITION": "VEC3",
                 "COLOR_0": "VEC3"
@@ -3945,7 +5836,7 @@
                 ],
                 "max": [
                   0.9272167682647705,
-                  0.9542714357376099,
+                  1.0399999618530273,
                   0.4863222539424896
                 ]
               }
@@ -3953,8 +5844,8 @@
             "shadow": {
               "node": "shadow",
               "name": "plantation-site-shadow",
-              "vertices": 216,
-              "triangles": 72,
+              "vertices": 288,
+              "triangles": 96,
               "attributes": {
                 "POSITION": "VEC3"
               },
@@ -3975,14 +5866,14 @@
         },
         "finished": {
           "file": "building.plantation.finished.glb",
-          "bytes": 227084,
-          "sha256": "dc60ef46801bcdd1c1e0384f626cbe8f4e0bd51f134864c94a2e522400bc0374",
+          "bytes": 263568,
+          "sha256": "c28a87e7e72310088512e1c7fc2d29f77bd57649bcf1297c21f429281c9bf239",
           "parts": {
             "body": {
               "node": "body",
               "name": "plantation-body",
-              "vertices": 7680,
-              "triangles": 2560,
+              "vertices": 8952,
+              "triangles": 2984,
               "attributes": {
                 "POSITION": "VEC3",
                 "COLOR_0": "VEC3",
@@ -3996,7 +5887,7 @@
                 ],
                 "max": [
                   0.8238846659660339,
-                  0.9542714357376099,
+                  1.0987999439239502,
                   0.7956027388572693
                 ]
               }
@@ -4004,8 +5895,8 @@
             "shadow": {
               "node": "shadow",
               "name": "plantation-shadow",
-              "vertices": 288,
-              "triangles": 96,
+              "vertices": 360,
+              "triangles": 120,
               "attributes": {
                 "POSITION": "VEC3"
               },
@@ -4083,6 +5974,232 @@
               "bendX": 0.03,
               "bendZ": 0.02,
               "swayPhase": 4.2,
+              "swayAmp": 0.05,
+              "swayRate": 2.2
+            }
+          ]
+        }
+      }
+    },
+    "tavern": {
+      "tiles": [
+        {
+          "col": 0,
+          "row": 0
+        }
+      ],
+      "stages": {
+        "foundation": {
+          "file": "building.foundation.glb",
+          "bytes": 150112,
+          "sha256": "54bf02af6d1d080e20ac6f03b6c197789a2b0cd5a405e6e0cd257dbae78594e8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "foundation-body",
+              "vertices": 5130,
+              "triangles": 1710,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7059640288352966,
+                  0.004999999888241291,
+                  -0.6980044841766357
+                ],
+                "max": [
+                  0.705915093421936,
+                  0.15531644225120544,
+                  0.7011749744415283
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "foundation-shadow",
+              "vertices": 432,
+              "triangles": 144,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.3889848589897156,
+                  0.006000000052154064,
+                  -0.3889848589897156
+                ],
+                "max": [
+                  0.5839999914169312,
+                  0.006000000052154064,
+                  0.5655999779701233
+                ]
+              }
+            }
+          }
+        },
+        "construction": {
+          "file": "building.tavern.construction.glb",
+          "bytes": 159188,
+          "sha256": "9f413833ea0957f6a0b396098c291f025a544513b40c6fd673a87c04f7a4fe1f",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "tavern-site-body",
+              "vertices": 6405,
+              "triangles": 2135,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.8032906651496887,
+                  -0.004624604247510433,
+                  -0.7232767939567566
+                ],
+                "max": [
+                  1.035512089729309,
+                  0.9399999976158142,
+                  1.015480875968933
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "tavern-site-shadow",
+              "vertices": 360,
+              "triangles": 120,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.4000000059604645,
+                  0.006000000052154064,
+                  -0.7200000286102295
+                ],
+                "max": [
+                  0.8579999804496765,
+                  0.006000000052154064,
+                  0.7396000027656555
+                ]
+              }
+            }
+          }
+        },
+        "finished": {
+          "file": "building.tavern.finished.glb",
+          "bytes": 242560,
+          "sha256": "1a48b001e8ab3a5eb1027a56701a102a966f119c0d445d45738136094d0f01f0",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "tavern-body",
+              "vertices": 8295,
+              "triangles": 2765,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8032906651496887,
+                  0.003000000026077032,
+                  -0.7232767939567566
+                ],
+                "max": [
+                  0.8204551935195923,
+                  0.9399999976158142,
+                  0.8092169761657715
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "tavern-shadow",
+              "vertices": 504,
+              "triangles": 168,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6330000162124634,
+                  0.006000000052154064,
+                  -0.7200000286102295
+                ],
+                "max": [
+                  0.8579999804496765,
+                  0.006000000052154064,
+                  0.7396000027656555
+                ]
+              }
+            },
+            "doorGlow": {
+              "node": "doorGlow",
+              "name": "tavern-door-glow",
+              "vertices": 102,
+              "triangles": 34,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.46257567405700684,
+                  0.012000000104308128,
+                  -0.11190670728683472
+                ],
+                "max": [
+                  0.17138992249965668,
+                  0.36399999260902405,
+                  0.300680011510849
+                ]
+              }
+            }
+          },
+          "flags": [],
+          "trees": [
+            {
+              "x": -0.56,
+              "z": -0.56,
+              "scale": 0.5,
+              "yaw": 0.7,
+              "tone": 0,
+              "variant": 1,
+              "bendX": 0.02,
+              "bendZ": -0.015,
+              "swayPhase": 0.5,
+              "swayAmp": 0.04,
+              "swayRate": 2.3
+            },
+            {
+              "x": 0.5,
+              "z": -0.6,
+              "scale": 0.44,
+              "yaw": 2.2,
+              "tone": 1,
+              "variant": 0,
+              "bendX": -0.018,
+              "bendZ": 0.012,
+              "swayPhase": 1.9,
+              "swayAmp": 0.035,
+              "swayRate": 2.6
+            },
+            {
+              "x": -0.12,
+              "z": -0.72,
+              "scale": 0.4,
+              "yaw": 3.9,
+              "tone": 0,
+              "variant": 2,
+              "bendX": 0.03,
+              "bendZ": 0.02,
+              "swayPhase": 4.1,
               "swayAmp": 0.05,
               "swayRate": 2.2
             }

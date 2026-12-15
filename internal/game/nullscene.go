@@ -13,18 +13,23 @@ import (
 // 场景相关的实机验收归 `nsgo test -target`（真窗口帧很快）与 dev。
 type NullScene struct{}
 
-func (NullScene) SetMode(CameraMode)            {}
-func (NullScene) SetSelected(*sim.TileCoord)    {}
-func (NullScene) SetSeason(sim.SeasonKind)      {}
-func (NullScene) SetWeather(sim.Weather)        {}
-func (NullScene) SetTime(float64)               {}
-func (NullScene) SetProps(*sim.MapProps)        {}
-func (NullScene) SetTiles(*sim.TileMap)         {}
-func (NullScene) SetSites([]SiteOnIsland)       {}
-func (NullScene) SetCaravan(*world.CaravanView) {}
-func (NullScene) SetFields([]sim.FarmFieldView) {}
-func (NullScene) SetRoads([]sim.RoadLink)       {}
-func (NullScene) SetStoneRoads(bool)            {}
+func (NullScene) SetMode(CameraMode)                     {}
+func (NullScene) SetSelected(*sim.TileCoord)             {}
+func (NullScene) SetSeason(sim.SeasonKind)               {}
+func (NullScene) SetWeather(sim.Weather)                 {}
+func (NullScene) SetTime(float64)                        {}
+func (NullScene) SetProps(*sim.MapProps)                 {}
+func (NullScene) SetTiles(*sim.TileMap)                  {}
+func (NullScene) SetMap(*sim.MapShape, *sim.TileMap)     {}
+func (NullScene) SetReveal(float64)                      {}
+func (NullScene) SetRevealOf(func(x, z float64) float64) {}
+func (NullScene) SetDayNight(bool)                       {}
+func (NullScene) SetSnow(sim.SnowCoverStamp)             {}
+func (NullScene) SetSites([]SiteOnIsland)                {}
+func (NullScene) SetCaravan(*world.CaravanView)          {}
+func (NullScene) SetFields([]sim.FarmFieldView)          {}
+func (NullScene) SetRoads([]sim.RoadLink)                {}
+func (NullScene) SetStoneRoads(bool)                     {}
 func (NullScene) SetVillagers([]sim.Villager, []sim.HomeSpotRing, bool, []world.SiteView) {
 }
 func (NullScene) SetGuests(*world.GuestView, bool)                     {}

@@ -2,7 +2,7 @@
 // 音乐（季节配乐流式循环）+ 音效（短音池）+ 环境音（四层）；开关两条独立
 // （TS engine 同款：音乐开关只停配乐，音效开关管界面音效与环境音）。
 //
-// 资产是 P6.1-0 烘的 34 条 WAV（resources/audio/，manifest.json 记元数据）——
+// 资产是 v0.4.8 烘的 42 条 WAV（resources/audio/，manifest.json 记元数据）——
 // 总线增益已烘进 WAV（TS MUSIC_GAIN/SFX_GAIN 复刻），播放 Volume 1.0 即 TS 同混音。
 //
 // 待补：切季 crossfade 2.5s（现硬切）、页面隐藏暂停（TS visibilitychange）。
@@ -40,7 +40,9 @@ func NewMixer(cx *core.Scope) *Mixer {
 	}
 	for _, b := range []string{"base-camp", "grand-camp", "great-camp", "festival-center",
 		"lumber-camp", "timber-camp", "sawmill", "warehouse", "market", "caravan-post",
-		"quarry", "fishery", "smokehouse", "plantation", "residence"} {
+		"quarry", "fishery", "smokehouse", "plantation", "residence",
+		"migrant-camp", "stone-yard", "clay-pit", "iron-mine", "brick-kiln", "workshop",
+		"stone-residence", "tavern"} {
 		m.preload("select:"+b, fmt.Sprintf("asset:audio/sfx.select.%s.wav", b))
 	}
 	for _, v := range []string{"1", "2", "3"} {

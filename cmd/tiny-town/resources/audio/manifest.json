@@ -3,8 +3,8 @@
   "generator": "tools/bake-audio/bake.mjs",
   "source": {
     "game": "tiny-town",
-    "tag": "v0.4.0",
-    "commit": "ff0bfb4364da59a772c4d85553f042756292c8f5"
+    "tag": null,
+    "commit": "354c5b987a96a464823a616635d0022c7a15ce77"
   },
   "format": {
     "container": "wav",
@@ -834,6 +834,158 @@
       },
       "bytes": 44628,
       "sha256": "50533aeae11c94f12798d4cb5dd74bd36f5a3deb38927887155e299f34143213"
+    },
+    {
+      "name": "sfx.select.migrant-camp",
+      "file": "sfx.select.migrant-camp.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22265,
+      "durationSeconds": 0.504875,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.167893,
+      "rms": 0.037294,
+      "score": {
+        "cue": "select:migrant-camp",
+        "noteCount": 3
+      },
+      "bytes": 44574,
+      "sha256": "ea879c8dbbf6157e77853bca675f41c04042ceb48206e2ce0ac29f78f45f8e1c"
+    },
+    {
+      "name": "sfx.select.stone-yard",
+      "file": "sfx.select.stone-yard.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22243,
+      "durationSeconds": 0.504376,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.171073,
+      "rms": 0.039641,
+      "score": {
+        "cue": "select:stone-yard",
+        "noteCount": 3
+      },
+      "bytes": 44530,
+      "sha256": "9de1e3d44324b91048c02a0dc723251207bf86330b55cb1df8964ee2fab7ca5f"
+    },
+    {
+      "name": "sfx.select.clay-pit",
+      "file": "sfx.select.clay-pit.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22371,
+      "durationSeconds": 0.507279,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.156393,
+      "rms": 0.039491,
+      "score": {
+        "cue": "select:clay-pit",
+        "noteCount": 3
+      },
+      "bytes": 44786,
+      "sha256": "08d3807efc66c1496c5cbd7f26ffc96a39984f63bfd3bfd0f4257f07996056fc"
+    },
+    {
+      "name": "sfx.select.iron-mine",
+      "file": "sfx.select.iron-mine.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22334,
+      "durationSeconds": 0.50644,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.17175,
+      "rms": 0.03999,
+      "score": {
+        "cue": "select:iron-mine",
+        "noteCount": 3
+      },
+      "bytes": 44712,
+      "sha256": "7d8509c556449001f9941484177af275bf06f9d60e28ffd05e57bfd5c0164b83"
+    },
+    {
+      "name": "sfx.select.brick-kiln",
+      "file": "sfx.select.brick-kiln.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22438,
+      "durationSeconds": 0.508798,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.165455,
+      "rms": 0.039623,
+      "score": {
+        "cue": "select:brick-kiln",
+        "noteCount": 3
+      },
+      "bytes": 44920,
+      "sha256": "2caf7ff4209b0ebb4cdd6fd3ad49a73181c0e9eada70833b91aabcd351647ddd"
+    },
+    {
+      "name": "sfx.select.workshop",
+      "file": "sfx.select.workshop.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 25729,
+      "durationSeconds": 0.583424,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.199669,
+      "rms": 0.04347,
+      "score": {
+        "cue": "select:workshop",
+        "noteCount": 3
+      },
+      "bytes": 51502,
+      "sha256": "c34702664d9a1da9b6351210a40d092fabc152866802ef0bbd989a365f152b5f"
+    },
+    {
+      "name": "sfx.select.stone-residence",
+      "file": "sfx.select.stone-residence.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 40286,
+      "durationSeconds": 0.913515,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.172492,
+      "rms": 0.032495,
+      "score": {
+        "cue": "select:stone-residence",
+        "noteCount": 3
+      },
+      "bytes": 80616,
+      "sha256": "f7a00bb69c11e4db46f5cae4db755c8cc866b04411f3111a37db78845cb0e99f"
+    },
+    {
+      "name": "sfx.select.tavern",
+      "file": "sfx.select.tavern.wav",
+      "kind": "sfx",
+      "channels": 1,
+      "sampleRate": 44100,
+      "frames": 22232,
+      "durationSeconds": 0.504127,
+      "loop": null,
+      "gain": 1,
+      "peak": 0.163803,
+      "rms": 0.037362,
+      "score": {
+        "cue": "select:tavern",
+        "noteCount": 3
+      },
+      "bytes": 44508,
+      "sha256": "39f42331d1cd858e11e1d55a8b5a222d07d8a2a895358a7e51f56c3971ed6b53"
     }
   ]
 }

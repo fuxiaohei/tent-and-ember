@@ -67,7 +67,6 @@ type Scene struct {
 	palette *terrainPalette
 	seed    uint32
 
-	terrainOf  func(sim.TileCoord) sim.Terrain
 	landCells  []sim.TileCoord
 	waterCells []sim.TileCoord
 	geo        *groundGeometry
@@ -136,25 +135,30 @@ type Scene struct {
 	buildTried int
 
 	// —— 层状态：Set* 每帧从驱动层灌进来，对应层落地时接管（TS 各层的 apply*）——
-	selected   *sim.TileCoord      // 4.7 选中格描边
-	season     sim.SeasonKind      // 4.6 昼夜色调等；换季已接（fade）
-	weather    sim.Weather         // 4.6 云影 / 雨雪
-	timeTotal  float64             // 4.6 昼夜色调
-	shownTime  float64             // 上次上色的时刻（变了才重算色调）
-	dayTint    [3]float64          // 昼夜色调（线性；吃色调的 shader 片元乘它）
-	props      *sim.MapProps       // 4.3 树石批次
-	tiles      *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
-	sites      []game.SiteOnIsland // 4.4 建筑三态
-	prevSites  []game.SiteOnIsland // 上次置脏时的内容（SetSites 比较用，4.8 性能修）
-	caravan    *world.CaravanView  // 4.5 商队
-	fields     []sim.FarmFieldView // 4.6 田地
-	roads      []sim.RoadLink      // 4.3 土路
-	stoneRoads bool                // 4.3 石板路科技（路面边提速）
-	villagers  []sim.Villager      // 4.5 居民走位
-	spots      []sim.HomeSpotRing  // 4.5 空位
-	villOut    bool                // 4.5 出门状态
-	workSites  []world.SiteView    // 4.5 工地状态
-	buildMode  *game.BuildMode     // 4.7 放置虚影
+	selected    *sim.TileCoord             // 4.7 选中格描边
+	season      sim.SeasonKind             // 4.6 昼夜色调等；换季已接（fade）
+	weather     sim.Weather                // 4.6 云影 / 雨雪
+	timeTotal   float64                    // 4.6 昼夜色调
+	shownTime   float64                    // 上次上色的时刻（变了才重算色调）
+	dayTint     [3]float64                 // 昼夜色调（线性；吃色调的 shader 片元乘它）
+	dayNight    bool                       // 日夜交替开关：false = 定格白天（TS dayNightOn）
+	reveal      float64                    // 逐格显形进度（TS reveal.progress）
+	revealOf    func(x, z float64) float64 // 显形序；nil = 全部常显
+	fadeSeconds float64                    // 换季过渡秒数（setMap 重建 fade 用）
+	props       *sim.MapProps              // 4.3 树石批次
+	snow        sim.SnowCoverStamp         // 4.3 积雪上下文（v0.4.8）
+	tiles       *sim.TileMap               // 4.7 拾取（tileAtFramePoint 的可走判定）
+	sites       []game.SiteOnIsland        // 4.4 建筑三态
+	prevSites   []game.SiteOnIsland        // 上次置脏时的内容（SetSites 比较用，4.8 性能修）
+	caravan     *world.CaravanView         // 4.5 商队
+	fields      []sim.FarmFieldView        // 4.6 田地
+	roads       []sim.RoadLink             // 4.3 土路
+	stoneRoads  bool                       // 4.3 石板路科技（路面边提速）
+	villagers   []sim.Villager             // 4.5 居民走位
+	spots       []sim.HomeSpotRing         // 4.5 空位
+	villOut     bool                       // 4.5 出门状态
+	workSites   []world.SiteView           // 4.5 工地状态
+	buildMode   *game.BuildMode            // 4.7 放置虚影
 }
 
 // newScene 建场景（TS createHexGridScene 的建场景段）：相机按地图包围盒取景，
@@ -163,40 +167,52 @@ func newScene(options game.SceneOptions) (*Scene, error) {
 	if options.Grid == nil {
 		return nil, errors.New("render: SceneOptions.Grid 必填（取景要地图包围盒）")
 	}
-	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, firstSync: true, shakeT: -1,
+	s := &Scene{opts: options, mode: "pan", seed: options.Grid.Seed, snow: options.Snow, flameTint: [3]float64{1, 1, 1}, dayTint: [3]float64{1, 1, 1}, dayNight: true, reveal: revealFull, firstSync: true, shakeT: -1,
 		festivalAssign: map[int]sim.FestivalSpot{}, festivalWalk: map[int]bool{}}
+	if s.snow.Seed == 0 {
+		s.snow.Seed = options.Grid.Seed
+	}
 	s.rig = newCameraRig(options.Grid.ShapeBounds(), pixelsPerUnit)
 
-	// 地形查询：TS `tiles.get(cell)?.terrain ?? 'flat'`（地面层闭包拿建场景时那份表）
-	tiles := options.Tiles
-	s.terrainOf = func(coord sim.TileCoord) sim.Terrain {
-		if tiles != nil {
-			if info, ok := tiles.Get(coord); ok {
-				return info.Terrain
-			}
+	s.tiles = options.Tiles
+	s.geo = s.buildGroundGeometry(options.Grid)
+	s.lineColors = lineColors{inner: hexLinear(gridLineColor), boundary: hexLinear(mapBoundaryColor)}
+	s.season = sim.DefaultSeason // 没人先调 SetSeason 时的兜底；setTerrain 按它铺底色
+	return s, nil
+}
+
+// terrainOf 是格子的地形查询（TS `tiles.get(cell)?.terrain ?? 'flat'`），随时读最新格子表。
+func (s *Scene) terrainOf(coord sim.TileCoord) sim.Terrain {
+	if s.tiles != nil {
+		if info, ok := s.tiles.Get(coord); ok {
+			return info.Terrain
 		}
-		return sim.TerrainFlat
 	}
-	for _, cell := range options.Grid.Cells {
+	return sim.TerrainFlat
+}
+
+// buildGroundGeometry 按当前地图与显形序重建地面 / 湖 / 网格线几何。
+func (s *Scene) buildGroundGeometry(grid *sim.MapShape) *groundGeometry {
+	s.landCells, s.waterCells = nil, nil
+	for _, cell := range grid.Cells {
 		if sim.IsWaterTerrain(s.terrainOf(cell)) {
 			s.waterCells = append(s.waterCells, cell)
 		} else {
 			s.landCells = append(s.landCells, cell)
 		}
 	}
-
-	// —— 几何（TS createGroundLayer 的几何段 + addLines）——
-	segments := sim.BuildEdgeSegments(options.Grid.Frame.Cols, options.Grid.Frame.Rows, options.Grid.InsideLookup())
-	s.geo = &groundGeometry{
-		groundPos:    fillPositions(s.landCells),
-		lakePos:      fillPositions(s.waterCells),
-		lakeAttrs:    packLakeAttrs(s.waterCells, s.seed, s.terrainOf),
-		lineInner:    lineQuads(segments.Inner),
-		lineBoundary: lineQuads(segments.Boundary),
+	segments := sim.BuildEdgeSegments(grid.Frame.Cols, grid.Frame.Rows, grid.InsideLookup())
+	return &groundGeometry{
+		groundPos:          fillPositions(s.landCells),
+		groundReveal:       fillRevealOrders(s.landCells, s.revealOf),
+		lakePos:            fillPositions(s.waterCells),
+		lakeAttrs:          packLakeAttrs(s.waterCells, grid.Seed, s.terrainOf),
+		lakeReveal:         fillRevealOrders(s.waterCells, s.revealOf),
+		lineInner:          lineQuads(segments.Inner),
+		lineInnerReveal:    lineRevealOrders(segments.Inner, s.revealOf),
+		lineBoundary:       lineQuads(segments.Boundary),
+		lineBoundaryReveal: lineRevealOrders(segments.Boundary, s.revealOf),
 	}
-	s.lineColors = lineColors{inner: hexLinear(gridLineColor), boundary: hexLinear(mapBoundaryColor)}
-	s.season = sim.DefaultSeason // 没人先调 SetSeason 时的兜底；setTerrain 按它铺底色
-	return s, nil
 }
 
 // setTerrain 色板装载完成（Host 从 resources/render/terrain-seasons.json 送来）：
@@ -213,7 +229,8 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 	if s.lakeFill != nil {
 		layers = append(layers, s.lakeFill)
 	}
-	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, g.Constants.SeasonFadeSeconds, s.season)
+	s.fadeSeconds = g.Constants.SeasonFadeSeconds
+	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, s.fadeSeconds, s.season)
 }
 
 // setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
@@ -491,6 +508,7 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 		pairFrom:    s.fade.pairFrom,
 		pairTo:      s.fade.pairTo,
 		dayTint:     s.dayTint,
+		reveal:      s.reveal,
 		nightness:   s.nightness,
 		flameTint:   s.flameTint,
 	})
@@ -533,6 +551,30 @@ func (s *Scene) logPipelineErrors() {
 // 各节只在自己的脏标记置位时重建（数据没变不重建不上传，CPU/GC 大头在此）；
 // CPU 侧批次缓存在 s.geo，上传分节只换脏的那几节缓冲。
 // 验收「森林一个 batch」：全部树实例进一份几何、一个 draw；石 / 路 / 影同理。
+// revealOrderAt 取某位置显形序：没有显形序就是 -1 常显。
+func (s *Scene) revealOrderAt(x, z float64) float64 {
+	if s.revealOf == nil {
+		return -1
+	}
+	return s.revealOf(x, z)
+}
+
+// visibleRoads 按显形序裁路段（两端格都显形才画；常显时原样返回）。
+func (s *Scene) visibleRoads() []sim.RoadLink {
+	if s.revealOf == nil || s.reveal >= revealFull {
+		return s.roads
+	}
+	out := make([]sim.RoadLink, 0, len(s.roads))
+	for _, link := range s.roads {
+		from := sim.TileCenter(link.From.Col, link.From.Row)
+		to := sim.TileCenter(link.To.Col, link.To.Row)
+		if s.revealOrderAt(from.X, from.Z) < s.reveal && s.revealOrderAt(to.X, to.Z) < s.reveal {
+			out = append(out, link)
+		}
+	}
+	return out
+}
+
 func (s *Scene) rebuildProps() {
 	if s.propGeo == nil {
 		s.propGeo = &propsGeometry{}
@@ -540,7 +582,7 @@ func (s *Scene) rebuildProps() {
 	geo := s.propGeo
 	which := 0
 	sites := s.sites
-	roads := s.roads
+	roads := s.visibleRoads()
 	// —— 建筑节（P4.4）：三态 + 火光 + 烟柱；连带院树 / 院路要重铺 ——
 	if s.sitesDirty && s.buildings != nil {
 		festivalSites := s.festivalSite()
@@ -616,12 +658,56 @@ func (s *Scene) rebuildProps() {
 		log.Printf("tiny-town/render: 重建树批 natureDirty=%v sitesDirty=%v trees=%d", s.natureDirty, s.sitesDirty, len(treeItemsProbe(s)))
 		var treeItems []sim.TreePlacement
 		var rocks []sim.RockPlacement
+		var deposits []sim.DepositPlacement
 		if s.props != nil {
-			treeItems, rocks = s.props.Trees, s.props.Rocks
+			treeItems, rocks, deposits = s.props.Trees, s.props.Rocks, s.props.Deposits
+			if s.revealOf != nil && s.reveal < revealFull {
+				filteredTrees := make([]sim.TreePlacement, 0, len(treeItems))
+				for _, item := range treeItems {
+					if s.revealOrderAt(item.X, item.Z) < s.reveal {
+						filteredTrees = append(filteredTrees, item)
+					}
+				}
+				treeItems = filteredTrees
+				filteredRocks := make([]sim.RockPlacement, 0, len(rocks))
+				for _, item := range rocks {
+					if s.revealOrderAt(item.X, item.Z) < s.reveal {
+						filteredRocks = append(filteredRocks, item)
+					}
+				}
+				rocks = filteredRocks
+				filteredDeposits := make([]sim.DepositPlacement, 0, len(deposits))
+				for _, item := range deposits {
+					if s.revealOrderAt(item.X, item.Z) < s.reveal {
+						filteredDeposits = append(filteredDeposits, item)
+					}
+				}
+				deposits = filteredDeposits
+			}
 		}
 		treeItems = append(append([]sim.TreePlacement(nil), treeItems...), s.cachedYardTrees...)
+		stampedTrees := make([]sim.TreePlacement, len(treeItems))
+		for index, item := range treeItems {
+			item.Snow = 0
+			if sim.SnowCoveredAt(s.snow, "tree", sim.SnowCoverItem{X: item.X, Z: item.Z, Young: item.Young}) {
+				item.Snow = 1
+			}
+			stampedTrees[index] = item
+		}
+		rockSnows := make([]float64, len(rocks))
+		for index, item := range rocks {
+			if sim.SnowCoveredAt(s.snow, "rock", sim.SnowCoverItem{X: item.X, Z: item.Z}) {
+				rockSnows[index] = 1
+			}
+		}
+		depositSnows := make([]float64, len(deposits))
+		for index, item := range deposits {
+			if item.Kind == "iron-ore" && sim.SnowCoveredAt(s.snow, "iron", sim.SnowCoverItem{X: item.X, Z: item.Z}) {
+				depositSnows[index] = 1
+			}
+		}
 		if s.nature != nil {
-			if batch, err := s.nature.buildTreeBatch(treeItems); err != nil {
+			if batch, err := s.nature.buildTreeBatch(stampedTrees); err != nil {
 				log.Printf("tiny-town/render: 树批次构建失败：%v", err)
 			} else {
 				geo.treePos = batch.Positions
@@ -630,7 +716,14 @@ func (s *Scene) rebuildProps() {
 				geo.treeShadow = batch.Shadow
 				geo.treeShadowTint = shadowTint(s.nature.shadow.Color, s.nature.shadow.Opacity)
 			}
-			rockBatch := s.nature.buildRockBatch(rocks)
+			rockBatch := s.nature.buildRockBatchWithSnow(rocks, rockSnows)
+			// 矿点并进石批（同一材质 / 管线，不增 draw call）
+			if len(deposits) > 0 {
+				depositBatch := s.nature.buildDepositBatch(deposits, depositSnows)
+				rockBatch.Positions = append(rockBatch.Positions, depositBatch.Positions...)
+				rockBatch.Colors = append(rockBatch.Colors, depositBatch.Colors...)
+				rockBatch.Shadow = append(rockBatch.Shadow, depositBatch.Shadow...)
+			}
 			geo.rockPos = rockBatch.Positions
 			geo.rockColors = staticColorPair(rockBatch.Colors)
 			geo.rockShadow = rockBatch.Shadow
@@ -640,7 +733,7 @@ func (s *Scene) rebuildProps() {
 	}
 	// —— 路节（P4.3，上传并入 nature 节）：路网 + 院子收边 ——
 	if s.roadsDirty || s.sitesDirty {
-		roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed)
+		roadBatch := buildRoadBatch(roads, s.yardTiles(), s.seed, s.stoneRoads)
 		geo.roadPos = roadBatch.Positions
 		geo.roadColors = staticColorPair(roadBatch.Colors)
 		which |= secNature
@@ -919,6 +1012,15 @@ func (s *Scene) applyWeather() {
 	}
 }
 
+// SetDayNight 日夜交替：false = 定格白天（TS dayNightOn）；切换后立刻重算当前时刻色调。
+func (s *Scene) SetDayNight(enabled bool) {
+	if s.disposed || s.dayNight == enabled {
+		return
+	}
+	s.dayNight = enabled
+	s.shownTime = math.NaN()
+}
+
 // SetTime 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色。P4.6 实现，先收状态。
 func (s *Scene) SetTime(totalGameSeconds float64) {
 	if s.disposed {
@@ -935,6 +1037,9 @@ func (s *Scene) applyTime() {
 	}
 	s.shownTime = s.timeTotal
 	moment := sim.DayPhaseAt(s.timeTotal)
+	if !s.dayNight {
+		moment = sim.DayMoment{Phase: "day", Progress: 0}
+	}
 	s.dayTint = linearTint(dayTintAt(moment.Phase, moment.Progress))
 	s.nightness = nightnessAt(moment.Phase, moment.Progress)
 	s.flameTint = lerp3(dayFlameColor, fireFlameTint, s.nightness) // 火焰白天纯白、夜里暖黄
@@ -946,7 +1051,7 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 	if s.disposed {
 		return
 	}
-	if s.props == nil || !slices.Equal(s.props.Trees, props.Trees) || !slices.Equal(s.props.Rocks, props.Rocks) {
+	if s.props == nil || !slices.Equal(s.props.Trees, props.Trees) || !slices.Equal(s.props.Rocks, props.Rocks) || !slices.Equal(s.props.Deposits, props.Deposits) {
 		oldTrees, oldRocks := 0, 0
 		if s.props != nil {
 			oldTrees, oldRocks = len(s.props.Trees), len(s.props.Rocks)
@@ -955,6 +1060,15 @@ func (s *Scene) SetProps(props *sim.MapProps) {
 		s.natureDirty = true
 	}
 	s.props = props
+}
+
+// SetSnow 同步积雪上下文：雪量 / 年份变了，树重算颜色、石 / 矿重画（布局与 draw 不变）。
+func (s *Scene) SetSnow(snow sim.SnowCoverStamp) {
+	if s.disposed || s.snow == snow {
+		return
+	}
+	s.snow = snow
+	s.natureDirty = true
 }
 
 // treeItemsProbe 是日志用的树数（重建日志里对照）。
@@ -972,6 +1086,64 @@ func (s *Scene) SetTiles(tiles *sim.TileMap) {
 	}
 	s.tiles = tiles
 	s.cartPaths = nil // 坐标表换了推车路线重算（TS cartPaths.clear）
+}
+
+// SetMap 整副换一张地图（TS setMap）：地面 / 湖 / 网格线 / 云影原地重建，镜头范围按新图。
+func (s *Scene) SetMap(grid *sim.MapShape, tiles *sim.TileMap) {
+	if s.disposed || grid == nil {
+		return
+	}
+	s.opts.Grid = grid
+	s.opts.Tiles = tiles
+	s.tiles = tiles
+	s.seed = grid.Seed
+	s.cartPaths = nil
+	s.rig.setExtent(grid.ShapeBounds())
+	s.geo = s.buildGroundGeometry(grid)
+	if s.palette != nil {
+		fillGround := fillColorsFunc(s.palette, s.terrainOf, s.landCells, s.seed)
+		fillLake := fillColorsFunc(s.palette, s.terrainOf, s.waterCells, s.seed)
+		s.groundFill = &fillLayer{fill: fillGround, colors: newColorPair(fillGround(s.season))}
+		s.lakeFill = &fillLayer{fill: fillLake, colors: newColorPair(fillLake(s.season))}
+		s.geo.groundColors = s.groundFill.colors
+		s.geo.lakeColors = s.lakeFill.colors
+		if s.fade != nil {
+			layers := []seasonLayer{s.groundFill, s.lakeFill}
+			s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, s.fadeSeconds, s.season)
+			if s.treeLayer != nil {
+				s.fade.attach(s.treeLayer)
+			}
+		}
+	}
+	if s.renderer != nil && s.dev != nil {
+		if err := s.renderer.replaceGround(s.dev, s.geo); err != nil {
+			log.Printf("tiny-town/render: 换图重建地面失败：%v", err)
+		}
+	}
+	s.weatherRun = nil
+	s.weatherGPUClouds = nil
+	s.shownTime = math.NaN()
+	s.natureDirty, s.sitesDirty, s.roadsDirty, s.fieldsDirty, s.outlineDirty = true, true, true, true, true
+}
+
+// SetReveal 逐格显形进度（TS setReveal）：只影响透明度与显形序内的树石路。
+func (s *Scene) SetReveal(t float64) {
+	if s.disposed || s.reveal == t {
+		return
+	}
+	s.reveal = t
+	if s.revealOf != nil && s.reveal < revealFull {
+		s.natureDirty = true
+		s.roadsDirty = true
+	}
+}
+
+// SetRevealOf 换一份显形序（解锁下一块时焦点变了）；下一次 SetMap 重建几何时生效。
+func (s *Scene) SetRevealOf(revealOf func(x, z float64) float64) {
+	if s.disposed {
+		return
+	}
+	s.revealOf = revealOf
 }
 
 // SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。P4.4 实现，先收状态。
@@ -1118,6 +1290,7 @@ func (s *Scene) SetStoneRoads(stoneRoads bool) {
 		return
 	}
 	s.stoneRoads = stoneRoads
+	s.roadsDirty = true
 	s.cartPaths = nil
 }
 

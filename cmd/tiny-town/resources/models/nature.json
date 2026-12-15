@@ -1,7 +1,15 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "ff0bfb4",
+  "tsRev": "354c5b9",
+  "snow": {
+    "hex": "#e8eef2",
+    "rgb": [
+      0.8069522576650873,
+      0.85499260812105,
+      0.8879231178794776
+    ]
+  },
   "trees": {
     "variants": [
       0,
@@ -17,8 +25,8 @@
         "variant": 0,
         "tone": 0,
         "file": "tree.0.0.glb",
-        "bytes": 23508,
-        "sha256": "00fb72532be55a262c29752a1e0d09b98f7d49cf57e7a39aa26f8b99db31fb25",
+        "bytes": 39668,
+        "sha256": "fc4d0075281205af4e0b1c6262dde42eaef62a29cf4eb3f1995ffc1856b40139",
         "parts": {
           "tree": {
             "node": "tree",
@@ -31,6 +39,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },
@@ -53,8 +65,8 @@
         "variant": 0,
         "tone": 1,
         "file": "tree.0.1.glb",
-        "bytes": 23508,
-        "sha256": "39db8c731701487346e4ee2573a1d72e64ed9d50da1ce1f4d1df89b509af3486",
+        "bytes": 39668,
+        "sha256": "044a63c90e817ee611f0a5faa77b3a9dbcb64f23639c03fa338b069941d9ca79",
         "parts": {
           "tree": {
             "node": "tree",
@@ -67,6 +79,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },
@@ -89,8 +105,8 @@
         "variant": 1,
         "tone": 0,
         "file": "tree.1.0.glb",
-        "bytes": 14936,
-        "sha256": "35a77fc9dd2227a7a36e4d339e29b44e2ac45e6d14c36c780124551a5a8a5f75",
+        "bytes": 25048,
+        "sha256": "c5bfc9f948687ac99237ca3c8bbe6242292b07ad2c1a97e8f373ed062625b167",
         "parts": {
           "tree": {
             "node": "tree",
@@ -103,6 +119,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },
@@ -125,8 +145,8 @@
         "variant": 1,
         "tone": 1,
         "file": "tree.1.1.glb",
-        "bytes": 14936,
-        "sha256": "7ef281f90ee970a3495949c63eb3c9b65b45cf52523f36dca03618207645778b",
+        "bytes": 25048,
+        "sha256": "824ea21efba7f640c6d99cb1a55ead960f7b086ae8bea6990a350dd4c293314e",
         "parts": {
           "tree": {
             "node": "tree",
@@ -139,6 +159,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },
@@ -161,8 +185,8 @@
         "variant": 2,
         "tone": 0,
         "file": "tree.2.0.glb",
-        "bytes": 28400,
-        "sha256": "30073dd2274a60ee5416d9277eff10e78ed4b8f6425679c210e0327eb124cc66",
+        "bytes": 48016,
+        "sha256": "e6a3ddf8958ef8c06ed4b4fb80960abf80eb7299950d0151438e2c03fb82d392",
         "parts": {
           "tree": {
             "node": "tree",
@@ -175,6 +199,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },
@@ -197,8 +225,8 @@
         "variant": 2,
         "tone": 1,
         "file": "tree.2.1.glb",
-        "bytes": 28400,
-        "sha256": "0f7540168df000c7aae9306d68c19053d6a0cb3e2bd00aea997a7a0619876f32",
+        "bytes": 48016,
+        "sha256": "0e97a04cdaf084697a23a24337066976cbe5f6d37e474fb33cb9b3bdc28b28e9",
         "parts": {
           "tree": {
             "node": "tree",
@@ -211,6 +239,10 @@
               "_COLOR_SUMMER": "VEC3",
               "_COLOR_AUTUMN": "VEC3",
               "_COLOR_WINTER": "VEC3",
+              "_COLOR_SPRING_SNOW": "VEC3",
+              "_COLOR_SUMMER_SNOW": "VEC3",
+              "_COLOR_AUTUMN_SNOW": "VEC3",
+              "_COLOR_WINTER_SNOW": "VEC3",
               "_SWAYFLEX": "SCALAR",
               "_BOUGH": "SCALAR"
             },

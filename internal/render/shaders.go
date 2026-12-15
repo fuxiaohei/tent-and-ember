@@ -33,7 +33,7 @@ struct Anim {
 	pair_to: vec3<f32>,
 	pad2: f32,
 	day_tint: vec3<f32>,
-	pad3: f32,
+	reveal: f32,
 }
 
 @group(1) @binding(0) var<uniform> anim: Anim;
@@ -158,6 +158,40 @@ fn mx_perlin_noise_float(p: vec3<f32>) -> f32 {
 }
 `
 
+// groundRevealWGSL：地面显形层（TS reveal：逐顶点显形序 + smoothstep 透明度）。
+const groundRevealWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
+struct GroundVIn {
+	@location(0) pos: vec3<f32>,
+	@location(1) color: vec3<f32>,
+	@location(2) color_next: vec3<f32>,
+	@location(3) reveal_order: f32,
+}
+
+struct VOut {
+	@builtin(position) clip: vec4<f32>,
+	@location(0) color: vec3<f32>,
+	@location(1) reveal_order: f32,
+}
+
+@vertex
+fn vs_main(in: GroundVIn) -> VOut {
+	var out: VOut;
+	out.clip = camera.view_proj * draw_u.model * vec4<f32>(in.pos, 1.0);
+	out.color = mix(in.color, in.color_next, anim.season_blend) * draw_u.tint.rgb;
+	out.reveal_order = in.reveal_order;
+	return out;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+	let alpha = smoothstep(in.reveal_order, in.reveal_order + 0.08, anim.reveal);
+	if (alpha <= 0.001) {
+		discard;
+	}
+	return vec4<f32>(__ENCODE__(in.color), alpha);
+}
+`
+
 // groundWGSL：地面填充 —— 逐顶点双季色按 blend 混，乘 tint（昼夜色调），不摆动。
 const groundWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + `
 struct GroundVIn {
@@ -196,6 +230,7 @@ struct LakeVIn {
 	@location(4) shimmer_rate: f32,
 	@location(5) flip_phase: f32,
 	@location(6) flip_rate: f32,
+	@location(7) reveal_order: f32,
 }
 
 struct VOut {
@@ -207,6 +242,7 @@ struct VOut {
 	@location(4) shimmer_rate: f32,
 	@location(5) flip_phase: f32,
 	@location(6) flip_rate: f32,
+	@location(7) reveal_order: f32,
 }
 
 @vertex
@@ -221,6 +257,7 @@ fn vs_main(in: LakeVIn) -> VOut {
 	out.shimmer_rate = in.shimmer_rate;
 	out.flip_phase = in.flip_phase;
 	out.flip_rate = in.flip_rate;
+	out.reveal_order = in.reveal_order;
 	return out;
 }
 
@@ -255,7 +292,11 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 	let out = (mix(base, swapped, flipped)
 		+ vec3<f32>(0.55, 0.9, 1.0) * glint_spot
 		+ vec3<f32>(0.96, 0.99, 1.0) * snow) * draw_u.tint.rgb;
-	return vec4<f32>(__ENCODE__(out), 1.0);
+	let alpha = smoothstep(in.reveal_order, in.reveal_order + 0.08, anim.reveal);
+	if (alpha <= 0.001) {
+		discard;
+	}
+	return vec4<f32>(__ENCODE__(out), alpha);
 }
 `
 
@@ -276,11 +317,13 @@ struct LineVIn {
 	@location(0) pos: vec3<f32>,
 	@location(1) dir: vec3<f32>,
 	@location(2) side: f32,
+	@location(3) reveal_order: f32,
 }
 
 struct VOut {
 	@builtin(position) clip: vec4<f32>,
 	@location(0) color: vec3<f32>,
+	@location(1) reveal_order: f32,
 }
 
 @vertex
@@ -291,12 +334,17 @@ fn vs_main(in: LineVIn) -> VOut {
 	let world = in.pos + perp * (in.side * line_u.half_width);
 	out.clip = camera.view_proj * vec4<f32>(world, 1.0);
 	out.color = line_u.tint.rgb;
+	out.reveal_order = in.reveal_order;
 	return out;
 }
 
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4<f32> {
-	return vec4<f32>(__ENCODE__(in.color), 1.0);
+	let alpha = smoothstep(in.reveal_order, in.reveal_order + 0.08, anim.reveal);
+	if (alpha <= 0.001) {
+		discard;
+	}
+	return vec4<f32>(__ENCODE__(in.color), alpha);
 }
 `
 

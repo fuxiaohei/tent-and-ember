@@ -161,10 +161,21 @@ func (s *Scene) stepWalkers(seconds float64) {
 		case walkerCart:
 			// 推车的人：位置与朝向全按世界给的进度摆，场景不自己计时
 			site := s.siteOf(w.workplace)
-			if site == nil || site.Cart == nil {
+			if site == nil || (site.Cart == nil && site.SupplyCart == nil) {
 				s.detachCart(w)
 				w.mode = walkerHidden
 				w.visible = false
+				continue
+			}
+			if supply := site.SupplyCart; supply != nil {
+				if supply.Waiting {
+					center := sim.TileCenter(supply.To.Col, supply.To.Row)
+					w.x, w.z = center.X, center.Z
+				} else {
+					x, z, yaw := pathPointAt(s.supplyPathOf(supply.From, supply.To), supply.Phase)
+					w.x, w.z, w.yaw = x, z, yaw
+				}
+				w.visible = true
 				continue
 			}
 			cart := site.Cart

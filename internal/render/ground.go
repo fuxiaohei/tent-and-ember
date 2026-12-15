@@ -14,6 +14,45 @@ import (
 // lineLayerY 是线层的 y：压在地面之上（TS models/layers.ts LINE_LAYER_Y）。
 const lineLayerY = 0.01
 
+// 显形参数（TS reveal.ts）：淡入带宽与全显进度。
+const (
+	revealFade = 0.08
+	revealFull = 1 + revealFade
+)
+
+// fillRevealOrders 给每格 18 个顶点算显形序（TS reveal.attach 按格心/顶点位置查）。
+func fillRevealOrders(cells []sim.TileCoord, revealOf func(x, z float64) float64) []float32 {
+	out := make([]float32, 0, len(cells)*sim.HexFillVertices)
+	for _, cell := range cells {
+		order := -1.0
+		if revealOf != nil {
+			center := sim.TileCenter(cell.Col, cell.Row)
+			order = revealOf(center.X, center.Z)
+		}
+		for vertex := 0; vertex < sim.HexFillVertices; vertex++ {
+			out = append(out, float32(order))
+		}
+	}
+	return out
+}
+
+// lineRevealOrders 给线段面带逐顶点算显形序（每段 6 顶点取线段中点）。
+func lineRevealOrders(segments []float64, revealOf func(x, z float64) float64) []float32 {
+	out := make([]float32, 0, len(segments)/4*6)
+	for index := 0; index+3 < len(segments); index += 4 {
+		order := -1.0
+		if revealOf != nil {
+			mx := (segments[index] + segments[index+2]) * 0.5
+			mz := (segments[index+1] + segments[index+3]) * 0.5
+			order = revealOf(mx, mz)
+		}
+		for vertex := 0; vertex < 6; vertex++ {
+			out = append(out, float32(order))
+		}
+	}
+	return out
+}
+
 // fillPositions 是格子的面片顶点（y = 0，TS buildFillPositions）。
 func fillPositions(cells []sim.TileCoord) []float32 {
 	values := sim.BuildFillPositions(cells, 0)

@@ -57,7 +57,7 @@ const { mountVillager } = await load('/src/game/render/villagerMount.ts')
 // 采样矩阵（Go 侧逐 case 重放，不做第二份定义）
 // ================================================================
 const SEEDS = [0, 1, 2, 7, 42, 0xdeadbeef]
-const ACTIONS = ['idle', 'walk', 'cart', 'chop', 'quarry', 'fish', 'harvest', 'build', 'cheer']
+const ACTIONS = ['idle', 'walk', 'cart', 'chop', 'quarry', 'fish', 'harvest', 'clay', 'build', 'cheer']
 const SECONDS = [0, 0.7, 1.3, 2.9]
 const YAW = 0.7 // 朝向不为零：根旋转参与关节世界坐标，藏不住转序错误
 

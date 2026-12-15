@@ -93,7 +93,7 @@ func (s *Scene) targetsOf(coord sim.TileCoord, building string) []sim.TreeSpot {
 		return nil
 	}
 	out := make([]sim.TreeSpot, 0, 4)
-	if building == "quarry" {
+	if isQuarryBuilding(building) {
 		for _, item := range s.props.Rocks {
 			if item.TileCoord == coord {
 				out = append(out, sim.TreeSpot{X: item.X, Z: item.Z})
@@ -116,10 +116,15 @@ func gatherPoseOf(building string) string {
 	if building == "plantation" {
 		return "harvest"
 	}
-	if building == "quarry" {
+	if isQuarryBuilding(building) {
 		return "quarry"
 	}
 	return "chop"
+}
+
+// isQuarryBuilding 是采石类建筑：采石场与它升级后的石料场共用同一套规则（TS isQuarryBuilding）。
+func isQuarryBuilding(building string) bool {
+	return building == "quarry" || building == "stone-yard"
 }
 
 // approachTile 采集目标格本身站不进去：路线先走到它旁边能站的一格。

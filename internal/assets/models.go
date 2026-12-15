@@ -142,6 +142,7 @@ type NatureIndex struct {
 	Version     int                  `json:"version"`
 	Generator   string               `json:"generator"`
 	TSRev       string               `json:"tsRev"`
+	Snow        HexRGB               `json:"snow"`
 	Trees       TreesConfig          `json:"trees"`
 	ShadowDiscs map[string]ModelFile `json:"shadowDiscs"`
 	Rock        RockConfig           `json:"rock"`

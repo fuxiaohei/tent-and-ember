@@ -72,15 +72,27 @@ func (n *natureAssets) buildTreeBatch(items []sim.TreePlacement) (*treeBatch, er
 			batch.Amp = append(batch.Amp, float32(item.SwayAmp*item.Scale))
 			batch.Rate = append(batch.Rate, float32(item.SwayRate))
 		}
+		cover := item.Snow
+		if cover < 0 {
+			cover = 0
+		}
+		if cover > 1 {
+			cover = 1
+		}
 		for first := 0; first < count; first += 3 {
 			now := treeShadingOf(shading, world[first], world[first+1], world[first+2])
 			was := treeShadingOf(shading, kitPoint(kit, first), kitPoint(kit, first+1), kitPoint(kit, first+2))
 			for corner := 0; corner < 3; corner++ {
+				vertex := first + corner
 				for channel := 0; channel < 3; channel++ {
 					ratio := now[channel] / was[channel]
 					for season := range batch.Colors {
-						value := float64(kit.colors[season][(first+corner)*3+channel]) * ratio
-						batch.Colors[season] = append(batch.Colors[season], float32(value))
+						base := float64(kit.colors[season][vertex*3+channel])
+						if cover > 0 && len(kit.snowColors) > season {
+							snowBase := float64(kit.snowColors[season][vertex*3+channel])
+							base = base + (snowBase-base)*cover
+						}
+						batch.Colors[season] = append(batch.Colors[season], float32(base*ratio))
 					}
 				}
 			}

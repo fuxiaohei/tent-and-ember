@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "tools/export-gltf/export.mjs",
-  "tsRev": "ff0bfb4",
+  "tsRev": "354c5b9",
   "fields": {
     "berry-field": {
       "crop": "berry",
@@ -414,6 +414,424 @@
                   0.5889999866485596,
                   0.006000000052154064,
                   0.5690000057220459
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "wheat-field": {
+      "crop": "wheat",
+      "stages": {
+        "sown": {
+          "file": "field.wheat-field.sown.glb",
+          "bytes": 186484,
+          "sha256": "4e2e9d3d8a3eaeeccc275b67ca48cf0fe7082c47b42fd560cb0cd08bc939dad8",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "wheat-field-sown",
+              "vertices": 6120,
+              "triangles": 2040,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.15049999952316284,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "wheat-field-sown-shadow",
+              "vertices": 1152,
+              "triangles": 384,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5659999847412109,
+                  0.006000000052154064,
+                  -0.5659999847412109
+                ],
+                "max": [
+                  0.5659999847412109,
+                  0.006000000052154064,
+                  0.5659999847412109
+                ]
+              }
+            }
+          }
+        },
+        "growing": {
+          "file": "field.wheat-field.growing.glb",
+          "bytes": 194556,
+          "sha256": "b0da20583840c496c0a9ccf330d9010c7e12070ef15701c41f2c1f52e026c83b",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "wheat-field-growing",
+              "vertices": 6408,
+              "triangles": 2136,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.32539984583854675,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "wheat-field-growing-shadow",
+              "vertices": 1152,
+              "triangles": 384,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5889999866485596,
+                  0.006000000052154064,
+                  -0.5889999866485596
+                ],
+                "max": [
+                  0.5889999866485596,
+                  0.006000000052154064,
+                  0.5889999866485596
+                ]
+              }
+            }
+          }
+        },
+        "ripe": {
+          "file": "field.wheat-field.ripe.glb",
+          "bytes": 339704,
+          "sha256": "28327d59d0d6bcdb0aecc45e030459978f0abbd8da21f3bb8e109e3b9aa5cb89",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "wheat-field-ripe",
+              "vertices": 11592,
+              "triangles": 3864,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.757688581943512,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "wheat-field-ripe-shadow",
+              "vertices": 1152,
+              "triangles": 384,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.5982000231742859,
+                  0.006000000052154064,
+                  -0.5982000231742859
+                ],
+                "max": [
+                  0.5982000231742859,
+                  0.006000000052154064,
+                  0.5982000231742859
+                ]
+              }
+            }
+          }
+        },
+        "harvested": {
+          "file": "field.wheat-field.harvested.glb",
+          "bytes": 81660,
+          "sha256": "e27271e640b5b63bf7ce6d72f25cf9af290c9381d72fcfdbbec0bf505bc15136",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "wheat-field-harvested",
+              "vertices": 2376,
+              "triangles": 792,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.16934417188167572,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "wheat-field-harvested-shadow",
+              "vertices": 1152,
+              "triangles": 384,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.579800009727478,
+                  0.006000000052154064,
+                  -0.579800009727478
+                ],
+                "max": [
+                  0.579800009727478,
+                  0.006000000052154064,
+                  0.579800009727478
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "cabbage-field": {
+      "crop": "cabbage",
+      "stages": {
+        "sown": {
+          "file": "field.cabbage-field.sown.glb",
+          "bytes": 68116,
+          "sha256": "bf156b12977a8c91649cfca188c8f6ccdcf0bc7bf3fcfe749739055bcba09a15",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "cabbage-field-sown",
+              "vertices": 2016,
+              "triangles": 672,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.16099999845027924,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "cabbage-field-sown-shadow",
+              "vertices": 864,
+              "triangles": 288,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6159999966621399,
+                  0.006000000052154064,
+                  -0.5460000038146973
+                ],
+                "max": [
+                  0.6159999966621399,
+                  0.006000000052154064,
+                  0.5460000038146973
+                ]
+              }
+            }
+          }
+        },
+        "growing": {
+          "file": "field.cabbage-field.growing.glb",
+          "bytes": 189088,
+          "sha256": "826b8f7997ac138b8a6f49ed3869db87e24d353115630188c7d07a12c7dd8d36",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "cabbage-field-growing",
+              "vertices": 6336,
+              "triangles": 2112,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.16200000047683716,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "cabbage-field-growing-shadow",
+              "vertices": 864,
+              "triangles": 288,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6481999754905701,
+                  0.006000000052154064,
+                  -0.5781999826431274
+                ],
+                "max": [
+                  0.6481999754905701,
+                  0.006000000052154064,
+                  0.5781999826431274
+                ]
+              }
+            }
+          }
+        },
+        "ripe": {
+          "file": "field.cabbage-field.ripe.glb",
+          "bytes": 283836,
+          "sha256": "67721694e74c05b5f3b58d094ba0ce450726690aff9383b2ff1b21eea4166452",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "cabbage-field-ripe",
+              "vertices": 9720,
+              "triangles": 3240,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.8199769854545593,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.8302620053291321,
+                  0.2747119963169098,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "cabbage-field-ripe-shadow",
+              "vertices": 864,
+              "triangles": 288,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.6620000004768372,
+                  0.006000000052154064,
+                  -0.5920000076293945
+                ],
+                "max": [
+                  0.6620000004768372,
+                  0.006000000052154064,
+                  0.5920000076293945
+                ]
+              }
+            }
+          }
+        },
+        "harvested": {
+          "file": "field.cabbage-field.harvested.glb",
+          "bytes": 56536,
+          "sha256": "16156fcebdd2556fb2c1d50250e6387d165eb97dbc018938350d86b3ca478e1c",
+          "parts": {
+            "body": {
+              "node": "body",
+              "name": "cabbage-field-harvested",
+              "vertices": 1602,
+              "triangles": 534,
+              "attributes": {
+                "POSITION": "VEC3",
+                "COLOR_0": "VEC3",
+                "_FLAGFLEX": "SCALAR"
+              },
+              "bbox": {
+                "min": [
+                  -0.7794228792190552,
+                  0.019999999552965164,
+                  -0.8999999761581421
+                ],
+                "max": [
+                  0.7794228792190552,
+                  0.10373260080814362,
+                  0.8999999761581421
+                ]
+              }
+            },
+            "shadow": {
+              "node": "shadow",
+              "name": "cabbage-field-harvested-shadow",
+              "vertices": 864,
+              "triangles": 288,
+              "attributes": {
+                "POSITION": "VEC3"
+              },
+              "bbox": {
+                "min": [
+                  -0.629800021648407,
+                  0.006000000052154064,
+                  -0.5598000288009644
+                ],
+                "max": [
+                  0.629800021648407,
+                  0.006000000052154064,
+                  0.5598000288009644
                 ]
               }
             }
