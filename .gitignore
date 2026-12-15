@@ -6,3 +6,4 @@ browser-screenshots/
 *.local
 .DS_Store
 tiny-town-manual-*.json
+.agents/
