@@ -58,7 +58,7 @@ export const settleSupplies = System(
     const sites = resources.sites.get()
     const grid = resources.grid.get()
     const state = resources.supplies.get()
-    // 工具架是 AGE III 机制：AGE I / II 不送货不损耗，存量也清零（加成恒 1.0）
+    // 工具架 AGE III 起开启：AGE I / II 不送货不损耗，存量也清零（加成恒 1.0）
     if (resources.experience.get().state.age < 3) {
       if (state.carts.length > 0 || state.homes.some((home) => homeSupplyTotal(home) > 0)) {
         resources.supplies.set({

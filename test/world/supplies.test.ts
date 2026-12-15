@@ -342,7 +342,7 @@ describe('住址工具架与仓库送货（世界）', () => {
     })
   })
 
-  it('工具架机制只在 AGE III：AGE I / II 不送货、存量清空、加成没有、卡片不带', () => {
+  it('AGE I / II 工具架机制不开启：不送货、存量清空、加成没有、卡片不带', () => {
     const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
     const { world, extraVillagerId } = makeTown({
       startSeconds: 8 * 3600,
@@ -367,6 +367,28 @@ describe('住址工具架与仓库送货（世界）', () => {
       card: undefined,
       rack: { coord: home, plank: 0, brick: 0, tools: 0 },
       bonus: 1,
+    })
+  })
+
+  it('AGE III 起一直开启：AGE IV 照常送货、加成与卡片展示', () => {
+    const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
+    const { world, extraVillagerId } = makeTown({
+      startSeconds: 8 * 3600,
+      age: 4,
+      homes: 1,
+      homeCoords: [home],
+      warehouses: [{ stock: { plank: 1, brick: 1, tools: 1 } }],
+      villagerHome: home,
+    })
+    advanceTo(world, 9 * 3600)
+    world.input.selectVillager = extraVillagerId
+    world.tick()
+    expect({
+      card: world.view().selectedVillager?.supply,
+      rack: homeSupplyAt(world.view().supplies, home),
+    }).toEqual({
+      card: { plank: 1, brick: 1, tools: 1, bonus: 1.15 },
+      rack: { coord: home, plank: 1, brick: 1, tools: 1 },
     })
   })
 })
