@@ -5,5 +5,5 @@ temp/
 browser-screenshots/
 *.local
 .DS_Store
-tiny-town-manual-*.json
+tent-and-ember-manual-*.json
 .agents/

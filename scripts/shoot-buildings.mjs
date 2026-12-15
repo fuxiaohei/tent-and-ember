@@ -4,7 +4,7 @@
  * 建筑清单不写在这儿：页面里现读 `buildBuildingSpecimens()`（Vite 现编译），加建筑不用改脚本。
  * 打开的是 headless Chrome，要 WebGPU：macOS 上走 Metal，缺了 `--enable-unsafe-webgpu` 只会截到空白格。
  *
- * 页面地址走 `TINY_TOWN_ASSETS_URL`（缺省本机 dev server），带什么查询参数就按什么截，
+ * 页面地址走 `TENT_AND_EMBER_ASSETS_URL`（缺省本机 dev server），带什么查询参数就按什么截，
  * 只把 `asset` 换成当前这一座。用法见 `scripts/README.md`。
  */
 import { spawn } from 'node:child_process'
@@ -28,7 +28,7 @@ const log = (message) =>
 const args = {
   out: 'public/images/buildings',
   edge: 1024,
-  url: process.env.TINY_TOWN_ASSETS_URL ?? 'http://localhost:5173/assets.html',
+  url: process.env.TENT_AND_EMBER_ASSETS_URL ?? 'http://localhost:5173/assets.html',
   only: [],
 }
 for (let i = 2; i < process.argv.length; i++) {
@@ -53,7 +53,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** 起一个自己的 Chrome 实例，端口与调试路径交给它自己挑（读 DevToolsActivePort 拿回来） */
 async function launchChrome() {
-  const profile = mkdtempSync(join(tmpdir(), 'tiny-town-shots-'))
+  const profile = mkdtempSync(join(tmpdir(), 'tent-and-ember-shots-'))
   const child = spawn(
     CHROME,
     [

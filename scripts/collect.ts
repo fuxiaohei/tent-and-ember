@@ -264,7 +264,7 @@ export function collectGolden(): Golden {
         const rng = mulberry32(seed)
         return { seed, values: Array.from({ length: 5 }, () => rng()) }
       }),
-      fnv1a: ['cove', '20261113', 'tiny-town'].map((input) => ({
+      fnv1a: ['cove', '20261113', 'tent-and-ember'].map((input) => ({
         input,
         value: fnv1a(input),
       })),

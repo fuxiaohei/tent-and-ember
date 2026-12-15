@@ -12,9 +12,9 @@ import {
 } from '@src/game/core/save'
 
 const SLOT_KEYS: Record<SaveSlot, string> = {
-  manual: 'tiny-town/save/manual',
-  manual2: 'tiny-town/save/manual2',
-  auto: 'tiny-town/save/auto',
+  manual: 'tent-and-ember/save/manual',
+  manual2: 'tent-and-ember/save/manual2',
+  auto: 'tent-and-ember/save/auto',
 }
 
 export function readSave(slot: SaveSlot): GameSave | null {
@@ -46,7 +46,7 @@ export function writeSave(slot: SaveSlot, save: GameSave): boolean {
   }
 }
 
-const AUTO_SAVE_KEY = 'tiny-town/autosave'
+const AUTO_SAVE_KEY = 'tent-and-ember/autosave'
 
 /** 自动保存开关：只认 `off`，缺省 / 坏值 / 读失败按开 */
 export function readAutoSaveEnabled(): boolean {

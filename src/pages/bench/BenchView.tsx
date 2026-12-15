@@ -26,7 +26,7 @@ const DRAW_CALL_TARGETS = [
 const PREVIEW_TRIANGLES = 524_288
 const PREVIEW_DRAW_CALLS = 1024
 const PREVIEW_MIX = { triangles: 1_000_000, calls: 500 }
-const LIMITS_KEY = 'tiny-town/bench-limits'
+const LIMITS_KEY = 'tent-and-ember/bench-limits'
 
 interface StepRow {
   readonly load: number

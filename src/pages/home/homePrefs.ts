@@ -1,7 +1,7 @@
 /**
  * 首页 HUD 偏好：显示 FPS card。localStorage 存 `on` / `off`，缺省关。
  */
-const SHOW_FPS_KEY = 'tiny-town/show-fps'
+const SHOW_FPS_KEY = 'tent-and-ember/show-fps'
 
 export function readShowFps(): boolean {
   try {

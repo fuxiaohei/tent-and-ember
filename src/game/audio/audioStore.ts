@@ -3,8 +3,8 @@
  *
  * 兼容旧值：`on` 当 100，`off` 当 0；坏值 / 隐私模式读失败都按 100。
  */
-const MUSIC_KEY = 'tiny-town/music'
-const SFX_KEY = 'tiny-town/sfx'
+const MUSIC_KEY = 'tent-and-ember/music'
+const SFX_KEY = 'tent-and-ember/sfx'
 
 /** 音量夹在 0–100 的整数 */
 export function clampVolume(value: number): number {

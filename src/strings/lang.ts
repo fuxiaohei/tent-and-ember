@@ -1,5 +1,5 @@
 /**
- * 语种表与偏好存取：语种存在浏览器（`tiny-town/lang`），不入存档 —— 换台电脑读档不跟着换语言。
+ * 语种表与偏好存取：语种存在浏览器（`tent-and-ember/lang`），不入存档 —— 换台电脑读档不跟着换语言。
  */
 
 /** 语种表：加语种 = 这里加一行 + 一份字典 */
@@ -13,7 +13,7 @@ export const LANG_NAMES: Readonly<Record<Lang, string>> = {
   'zh-CN': '简体中文',
 }
 
-const LANG_KEY = 'tiny-town/lang'
+const LANG_KEY = 'tent-and-ember/lang'
 
 /** 只认表里的值；缺省、坏值都是 null */
 export function parseLang(raw: string | null): Lang | null {

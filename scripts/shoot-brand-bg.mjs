@@ -37,7 +37,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, dev
 await send('Page.navigate', { url: 'http://localhost:6777/' })
 await sleep(4000)
 // 存档塞进手动槽，重载后走载入列表
-await evaluate(`localStorage.setItem('tiny-town/save/manual', ${JSON.stringify(save)})`)
+await evaluate(`localStorage.setItem('tent-and-ember/save/manual', ${JSON.stringify(save)})`)
 await send('Page.navigate', { url: 'http://localhost:6777/' })
 await sleep(4000)
 console.log('load btn:', await clickText('button', '/Load Game|载入游戏/'))

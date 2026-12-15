@@ -4,14 +4,14 @@
  */
 import { parseSave, type GameSave, type SaveSlot } from '@src/game/core/save'
 
-/** 下载这一槽的存档 JSON(缩进两格),文件名 `tiny-town-<槽名>-<地图名>.json` */
+/** 下载这一槽的存档 JSON(缩进两格),文件名 `tent-and-ember-<槽名>-<地图名>.json` */
 export function downloadSave(save: GameSave, slot: SaveSlot): void {
   const name = save.name.trim().replace(/[\\/:*?"<>|\s]+/g, '-') || 'save'
   const blob = new Blob([JSON.stringify(save, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `tiny-town-${slot}-${name}.json`
+  link.download = `tent-and-ember-${slot}-${name}.json`
   link.click()
   URL.revokeObjectURL(url)
 }

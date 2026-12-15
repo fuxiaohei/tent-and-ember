@@ -51,14 +51,14 @@ Buildings 的次序一致；`--only` 取子集时序号照旧。
 
 | 变量 | 缺省 | 说明 |
 |---|---|---|
-| `TINY_TOWN_ASSETS_URL` | `http://localhost:5173/assets.html` | 素材页地址；查询参数原样带上，只替换 `asset=<id>`，例如 `?season=winter&time=night&stage=construction` |
+| `TENT_AND_EMBER_ASSETS_URL` | `http://localhost:5173/assets.html` | 素材页地址；查询参数原样带上，只替换 `asset=<id>`，例如 `?season=winter&time=night&stage=construction` |
 | `CHROME_PATH` | macOS 的 Google Chrome | 浏览器可执行文件 |
 
 ### 参数
 
 | 参数 | 缺省 | 说明 |
 |---|---|---|
-| `--url` | 见 `TINY_TOWN_ASSETS_URL` | 同环境变量，命令行优先 |
+| `--url` | 见 `TENT_AND_EMBER_ASSETS_URL` | 同环境变量，命令行优先 |
 | `--out` | `public/images/buildings` | 输出目录 |
 | `--only` | 全部 | 逗号分隔的建筑 id |
 | `--edge` | `1024` | 图片短边像素 |

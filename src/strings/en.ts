@@ -1101,8 +1101,8 @@ export const en = {
     minimapAria: 'Map preview',
     /** 左栏底部的版权与仓库链接 */
     copyright: '© 2026 Tent & Ember',
-    github: 'fuxiaohei/tiny-town',
-    githubUrl: 'https://github.com/fuxiaohei/tiny-town',
+    github: 'fuxiaohei/tent-and-ember',
+    githubUrl: 'https://github.com/fuxiaohei/tent-and-ember',
     githubAria: 'Tent & Ember on GitHub',
   },
 
