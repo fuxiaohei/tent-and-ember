@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // 数值表（TS core/balance 1:1）：调平衡会改的数字都住这里。
 // 算法内部阈值/盐值/评分留在各自模块。单位写进名字：游戏秒 *GameSeconds，
 // 现实秒 *Seconds。只产出数据。
@@ -58,13 +60,32 @@ var BuildSpecs = map[string]BuildSpec{
 	"timber-camp": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2},
 	"sawmill":     {StageGameSeconds: 30 * 60, Jobs: 3, Cost: map[string]int{"wood": 60, "stone": 20}},
 	"quarry":      {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 40}},
-	"fishery":     {StageGameSeconds: 30 * 60, Coverage: 1, Jobs: 2, Cost: map[string]int{"wood": 20}},
-	"warehouse":   {StageGameSeconds: 30 * 60, Jobs: 1, Storage: 1000, Cost: map[string]int{"wood": 50, "stone": 10}},
-	"market":      {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 80, "stone": 20}},
-	"smokehouse":  {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 60, "stone": 10}},
-	"plantation":  {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 30, "stone": 10}},
-	"residence":   {StageGameSeconds: 30 * 60, Housing: VillagersPerHome, Cost: map[string]int{"wood": 40}},
+	// 采石场升上来的两格版：只从升级来，不写建造费用
+	"stone-yard": {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2},
+	"iron-mine":  {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 100, "stone": 20}},
+	"clay-pit":   {StageGameSeconds: 30 * 60, Coverage: 4, Jobs: 2, Cost: map[string]int{"wood": 80, "stone": 20}},
+	"fishery":    {StageGameSeconds: 30 * 60, Coverage: 1, Jobs: 2, Cost: map[string]int{"wood": 20}},
+	"warehouse":  {StageGameSeconds: 30 * 60, Jobs: 1, Storage: 1200, Cost: map[string]int{"wood": 50, "stone": 10}},
+	"market":     {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 80, "stone": 20}},
+	"smokehouse": {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 60, "stone": 10}},
+	// 砖窑：Bricks 科技解锁才进菜单；2 木 + 2 黏土烧 1 砖
+	"brick-kiln": {StageGameSeconds: 30 * 60, Jobs: 3, Cost: map[string]int{"wood": 100, "clay": 50, "stone": 50}},
+	// 工坊：Tool forge 科技解锁才进菜单；2 木 + 2 金属打 1 件工具
+	"workshop":   {StageGameSeconds: 30 * 60, Jobs: 3, Cost: map[string]int{"wood": 120, "stone": 60, "metal": 60}},
+	"plantation": {StageGameSeconds: 30 * 60, Jobs: 2, Cost: map[string]int{"wood": 30, "stone": 10}},
+	"residence":  {StageGameSeconds: 30 * 60, Housing: VillagersPerHome, Cost: map[string]int{"wood": 40}},
+	// 住宅升上来的两格版：只从升级来，不写建造费用；两格两批床位
+	"stone-residence": {StageGameSeconds: 30 * 60, Housing: VillagersPerHome * 2},
+	"migrant-camp": {
+		StageGameSeconds: 30 * 60,
+		Storage:          600,
+		Housing:          VillagersPerHome,
+		Cost:             map[string]int{"wood": 120},
+	},
 }
+
+// ResidenceUpgradeCost 是住宅升级成石造住宅的费用（TS RESIDENCE_UPGRADE_COST）。
+var ResidenceUpgradeCost = map[string]int{"wood": 50, "stone": 50}
 
 func withStage(spec BuildSpec, seconds int) BuildSpec {
 	spec.StageGameSeconds = seconds
@@ -92,6 +113,12 @@ type TechSpec struct {
 type ResourceCost struct {
 	Kind   string
 	Amount float64
+}
+
+// ProcessRecipe 是加工配方：出 1 件产品吃哪些原料各几份（TS ProcessRecipe）。
+type ProcessRecipe struct {
+	Output string
+	Inputs map[string]float64
 }
 
 // TechSpecs 是 Trade Dock 下方三张科技卡（顺序即展示顺序）。
@@ -130,6 +157,60 @@ func TechSpecOf(id string) *TechSpec {
 	return nil
 }
 
+// TechCardSlots 是商店科技区的栏位数（TS TECH_CARD_SLOTS）。
+const TechCardSlots = 3
+
+// TechCardSlotsOf 是商店科技卡的栏位：按当前纪元从还没买的卡里随机抽，
+// AGE III 的 land1 没买必占一栏；rand 可注入（TS techCardSlots）。
+func TechCardSlotsOf(age int, owned []string, rand func() float64) []*TechSpec {
+	pool := TechSpecs
+	if age >= 3 {
+		pool = Age3TechSpecs
+	}
+	cards := []*TechSpec{}
+	for i := range pool {
+		if !containsString(owned, pool[i].ID) {
+			cards = append(cards, &pool[i])
+		}
+	}
+	for i := len(cards) - 1; i > 0; i-- {
+		j := int(math.Floor(rand() * float64(i+1)))
+		cards[i], cards[j] = cards[j], cards[i]
+	}
+	var land *TechSpec
+	for _, card := range cards {
+		if card.ID == "land1" {
+			land = card
+			break
+		}
+	}
+	ordered := []*TechSpec{}
+	if land != nil {
+		ordered = append(ordered, land)
+	}
+	for _, card := range cards {
+		if card != land {
+			ordered = append(ordered, card)
+		}
+	}
+	if len(ordered) > TechCardSlots {
+		ordered = ordered[:TechCardSlots]
+	}
+	return ordered
+}
+
+func containsString(items []string, target string) bool {
+	for _, item := range items {
+		if item == target {
+			return true
+		}
+	}
+	return false
+}
+
+// MachineryProductionMultiplier 是机械科技：全部生产（采集 / 加工 / 种植园）效率倍率。
+const MachineryProductionMultiplier = 1.1
+
 // 植树与税收参数。
 const (
 	PlantingIntervalGameDays = 5
@@ -167,6 +248,12 @@ var TreesPerTile = map[TreeCover][2]int{
 var RocksPerTile = map[Terrain][2]int{
 	"rocky":  {2, 4},
 	"gravel": {1, 2},
+}
+
+// IsStoneTerrain 报告石头地形：rocky / gravel（TS isStoneTerrain）。
+func IsStoneTerrain(t Terrain) bool {
+	_, ok := RocksPerTile[t]
+	return ok
 }
 
 // —— 林地 / 石滩 / 内湖的构成 ——
@@ -208,8 +295,9 @@ const FishRecoverGameSeconds = 2 * 3600
 
 // DefaultResources 是开局存量。
 var DefaultResources = map[string]int{
-	"wood": 50, "stone": 0, "food": 100, "fish": 0,
+	"wood": 65, "stone": 0, "food": 120, "fish": 0,
 	"plank": 0, "smoked-fish": 0, "coin": 0,
+	"clay": 0, "brick": 0, "metal": 0, "tools": 0,
 }
 
 // DefaultPopulation 是人口栏默认值。
@@ -274,6 +362,10 @@ var TradeSpecs = []TradeSpec{
 	{"fish", 20, [2]int{2, 3}},
 	{"plank", 10, [2]int{5, 8}},
 	{"smoked-fish", 10, [2]int{4, 6}},
+	{"clay", 20, [2]int{4, 6}},
+	{"brick", 10, [2]int{10, 16}},
+	{"metal", 20, [2]int{4, 6}},
+	{"tools", 10, [2]int{10, 16}},
 }
 
 // DefaultWorkHours 是没单独配工时的建筑的作息。
@@ -335,37 +427,89 @@ const (
 	SmokehouseFetchAt                = 10
 	SmokehouseFetchAmount            = 10
 
-	CartLoad         = 10
-	CartDepartJitter = 2
+	CartLoad                = 10
+	CartDepartJitter        = 2
+	CART_DELIVERY_MAX_EDGES = 48
+	PLANTATION_CART_LOAD    = 20
+	STONE_PIT_FRACTION      = 15
+
+	BRICK_KILN_PROCESS_GAME_SECONDS_WORK = SmokehouseProcessGameSecondsWork * 1.5
+	BRICK_KILN_PROCESS_GAME_SECONDS_IDLE = SmokehouseProcessGameSecondsIdle * 1.5
+	WORKSHOP_PROCESS_GAME_SECONDS_WORK   = BRICK_KILN_PROCESS_GAME_SECONDS_WORK
+	WORKSHOP_PROCESS_GAME_SECONDS_IDLE   = BRICK_KILN_PROCESS_GAME_SECONDS_IDLE
 )
+
+// CartLoadOf 是这座产地一车装多少点：种植园 20、其余 10（TS cartLoadOf）。
+func CartLoadOf(building string) float64 {
+	if building == "plantation" {
+		return PLANTATION_CART_LOAD
+	}
+	return CartLoad
+}
 
 // —— 种植园的田（作物规格） ——
 
-// CropSpec 是一种作物的规格：一茬产量区间与每小时采摘量。
+// CropSpec 是一种作物的规格：一茬产量区间、每小时采摘量与生长快慢。
 type CropSpec struct {
 	YieldMin       float64
 	YieldMax       float64
 	HarvestPerHour float64
+	// GrowGameSeconds 是从种下到熟的游戏秒；SproutGameSeconds 是播种态到成长态的分界。
+	GrowGameSeconds   float64
+	SproutGameSeconds float64
 }
 
 // BerrySpec 是莓果的数值：所有作物的基准。
-var BerrySpec = CropSpec{YieldMin: 30, YieldMax: 60, HarvestPerHour: 4}
+var BerrySpec = CropSpec{
+	YieldMin: 30, YieldMax: 60, HarvestPerHour: 4,
+	GrowGameSeconds: CropGrowGameSeconds, SproutGameSeconds: CropSproutGameSeconds,
+}
 
 // CornMultiplier 是玉米的加成：产量与采摘速度都是莓果的 1.5 倍。
 const CornMultiplier float64 = 1.5
 
-// CornSpec 是玉米的数值：按倍率从莓果派生。
+// CornSpec 是玉米的数值：按倍率从莓果派生，生长快慢与莓果一样。
 // TS 用 Math.round（半数向 +∞）取整产量区间——45 / 90 恰为整数，仍照 JS 语义走 jsRound。
 var CornSpec = CropSpec{
-	YieldMin:       jsRound(BerrySpec.YieldMin * CornMultiplier),
-	YieldMax:       jsRound(BerrySpec.YieldMax * CornMultiplier),
-	HarvestPerHour: BerrySpec.HarvestPerHour * CornMultiplier,
+	YieldMin:          jsRound(BerrySpec.YieldMin * CornMultiplier),
+	YieldMax:          jsRound(BerrySpec.YieldMax * CornMultiplier),
+	HarvestPerHour:    BerrySpec.HarvestPerHour * CornMultiplier,
+	GrowGameSeconds:   BerrySpec.GrowGameSeconds,
+	SproutGameSeconds: BerrySpec.SproutGameSeconds,
+}
+
+const (
+	CabbageYieldMultiplier float64 = 0.8
+	CabbageSpeedMultiplier float64 = 1.2
+	WheatYieldMultiplier   float64 = 2
+	WheatHarvestMultiplier float64 = 1.5
+	WheatGrowMultiplier    float64 = 0.8
+)
+
+// CabbageSpec 是包菜的数值：产量 0.8 倍，生长与采摘都是 1.2 倍速。
+var CabbageSpec = CropSpec{
+	YieldMin:          jsRound(BerrySpec.YieldMin * CabbageYieldMultiplier),
+	YieldMax:          jsRound(BerrySpec.YieldMax * CabbageYieldMultiplier),
+	HarvestPerHour:    BerrySpec.HarvestPerHour * CabbageSpeedMultiplier,
+	GrowGameSeconds:   BerrySpec.GrowGameSeconds / CabbageSpeedMultiplier,
+	SproutGameSeconds: BerrySpec.SproutGameSeconds / CabbageSpeedMultiplier,
+}
+
+// WheatSpec 是小麦的数值：产量 2 倍、采摘 1.5 倍速、生长 0.8 倍速。
+var WheatSpec = CropSpec{
+	YieldMin:          jsRound(BerrySpec.YieldMin * WheatYieldMultiplier),
+	YieldMax:          jsRound(BerrySpec.YieldMax * WheatYieldMultiplier),
+	HarvestPerHour:    BerrySpec.HarvestPerHour * WheatHarvestMultiplier,
+	GrowGameSeconds:   BerrySpec.GrowGameSeconds / WheatGrowMultiplier,
+	SproutGameSeconds: BerrySpec.SproutGameSeconds / WheatGrowMultiplier,
 }
 
 // CropSpecs 是每种作物的数值：结算按作物查这张表。
 var CropSpecs = map[string]CropSpec{
-	"berry": BerrySpec,
-	"corn":  CornSpec,
+	"berry":   BerrySpec,
+	"corn":    CornSpec,
+	"cabbage": CabbageSpec,
+	"wheat":   WheatSpec,
 }
 
 // DefaultPlantationCrop 是新种植园默认种什么。
@@ -387,7 +531,7 @@ type TraitSpec struct {
 var TraitSpecs = []TraitSpec{
 	{ID: "fisher", Buildings: []PlaceableBuilding{"fishery"}, MoodBase: 60},
 	{ID: "axer", Buildings: []PlaceableBuilding{"lumber-camp", "timber-camp"}, MoodBase: 60},
-	{ID: "mason", Buildings: []PlaceableBuilding{"quarry"}, MoodBase: 60},
+	{ID: "mason", Buildings: []PlaceableBuilding{"quarry", "stone-yard"}, MoodBase: 60},
 	{ID: "green-thumb", Buildings: []PlaceableBuilding{"plantation"}, MoodBase: 60},
 	{ID: "handy", Buildings: []PlaceableBuilding{"sawmill", "smokehouse"}, MoodBase: 60},
 	{ID: "optimist", Buildings: []PlaceableBuilding{}, MoodBase: 70},
@@ -505,6 +649,10 @@ var DailyOutput = map[string]float64{
 	"plank":       5.7,
 	"smoked-fish": 5.7,
 	"coin":        0,
+	"clay":        17,
+	"brick":       3.8,
+	"metal":       8.5,
+	"tools":       3.8,
 }
 
 // —— 地形四档（v0.4.0，TS core/balance 的 TerrainKind/TERRAIN_PROFILES）——
@@ -554,7 +702,7 @@ const OmenAutumnRainGather = 0.8
 const OmenColdSpringGrow = 1.2
 
 // GreatCampUpgradeCost 是大营建镇成 3 格大帐的费用：比升营再大一档（v0.4.0）。
-var GreatCampUpgradeCost = map[string]int{"wood": 150, "stone": 40, "food": 300}
+var GreatCampUpgradeCost = map[string]int{"wood": 300, "stone": 80, "food": 400, "plank": 80}
 
 // GreatCampUpgradeSeedSalt 是建镇第三格摇号的盐（TS upgrade 的 GREAT_CAMP_UPGRADE_SEED_SALT）。
 const GreatCampUpgradeSeedSalt = 6301

@@ -18,12 +18,19 @@ var PlaceableBuildings = []string{
 	"timber-camp",
 	"sawmill",
 	"quarry",
+	"stone-yard",
+	"iron-mine",
+	"clay-pit",
 	"fishery",
 	"warehouse",
 	"market",
 	"smokehouse",
+	"brick-kiln",
+	"workshop",
 	"plantation",
 	"residence",
+	"stone-residence",
+	"migrant-camp",
 }
 
 // PlaceableBuilding 是能上格子的建筑名（TS 字符串联合类型）。
@@ -35,10 +42,13 @@ var PausableBuildings = []string{
 	"lumber-camp",
 	"timber-camp",
 	"quarry",
+	"stone-yard",
 	"fishery",
 	"plantation",
 	"sawmill",
 	"smokehouse",
+	"brick-kiln",
+	"workshop",
 }
 
 // IsPausable 报告这类生产建筑有没有暂停开关（阶段由调用方判）。
@@ -71,6 +81,41 @@ func IsCampBuilding(building string) bool {
 // 共用同一套规则。
 func IsLumberBuilding(building string) bool {
 	return building == "lumber-camp" || building == "timber-camp"
+}
+
+// IsQuarryBuilding 报告是不是采石类：采石场与升级后的石料场共用同一套规则。
+func IsQuarryBuilding(building string) bool {
+	return building == "quarry" || building == "stone-yard"
+}
+
+// IsResidenceBuilding 报告是不是住人类：住宅与升级后的石造住宅共用同一套规则。
+func IsResidenceBuilding(building string) bool {
+	return building == "residence" || building == "stone-residence"
+}
+
+// IsHomeBuilding 报告是不是带工具架的住处（营地族与住宅族）。
+func IsHomeBuilding(building string) bool {
+	return IsCampBuilding(building) || building == "migrant-camp" || IsResidenceBuilding(building)
+}
+
+// BuildingTech 是建造前要先买下的科技卡（TS BUILDING_TECH）。
+var BuildingTech = map[string]string{
+	"brick-kiln": "bricks",
+	"workshop":   "tool-forge",
+}
+
+// IsBuildingLocked 报告这座建筑要的科技还没买（TS isBuildingLocked）。
+func IsBuildingLocked(building string, owned []string) bool {
+	tech, ok := BuildingTech[building]
+	if !ok {
+		return false
+	}
+	for _, id := range owned {
+		if id == tech {
+			return false
+		}
+	}
+	return true
 }
 
 // SiteStage 是工地上的三态：地基 → 立骨架 → 建成。
@@ -144,6 +189,11 @@ type UpgradeBlock = string
 // 算——被水 / 林子 / 石滩围死的角落盖不了。仓库与居住营地跟营地一样只看地，
 // 没有邻接要求。
 func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildSite) BuildBlockReason {
+	return BuildBlockAt(building, coord, tiles, sites, nil, 0)
+}
+
+// BuildBlockAt 是带路网与当前时刻的落位判定（TS buildBlock 的 roads/now 可选项）。
+func BuildBlockAt(building string, coord TileCoord, tiles *TileMap, sites []BuildSite, roads []RoadLink, now float64) BuildBlockReason {
 	// 名额用完：整张地图都拦，不用再看这一格
 	if building == "market" {
 		for _, site := range sites {
@@ -155,6 +205,29 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 	tile, ok := tiles.Get(coord)
 	if !ok || !tile.Inside {
 		return "outside"
+	}
+	parcel := tile.Parcel
+	if parcel == 0 {
+		parcel = 1
+	}
+	// 迁移者营地只建在新开的土地上，每片土地一座（含在建）
+	if building == "migrant-camp" {
+		if parcel == 1 {
+			return "new-land-only"
+		}
+		for _, site := range sites {
+			if site.Building != "migrant-camp" {
+				continue
+			}
+			siteTile, _ := tiles.Get(site.Coord)
+			siteParcel := siteTile.Parcel
+			if siteParcel == 0 {
+				siteParcel = 1
+			}
+			if siteParcel == parcel {
+				return "one-per-parcel"
+			}
+		}
 	}
 	if IsWaterTerrain(tile.Terrain) {
 		if building != "fishery" {
@@ -169,6 +242,7 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 	if IsStoneElement(tile.Element) {
 		return "stones"
 	}
+	// 矿点上不能盖：黏土 / 铁矿石都算
 	if IsDepositElement(tile.Element) {
 		return "deposits"
 	}
@@ -198,6 +272,33 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 	if building == "quarry" && !elementAround(coord, tiles, IsStoneElement) {
 		return "no-stones"
 	}
+	if building == "iron-mine" && !elementAround(coord, tiles, IsIronOreElement) {
+		return "no-iron-ore"
+	}
+	if building == "clay-pit" && !elementAround(coord, tiles, IsClayElement) {
+		return "no-clay"
+	}
+	// 采矿场 / 采土场要等这片土地的迁移者营建成（营地是新地的落脚点）
+	if building == "iron-mine" || building == "clay-pit" {
+		hasCamp := false
+		for _, site := range sites {
+			if site.Building != "migrant-camp" {
+				continue
+			}
+			siteTile, _ := tiles.Get(site.Coord)
+			siteParcel := siteTile.Parcel
+			if siteParcel == 0 {
+				siteParcel = 1
+			}
+			if siteParcel == parcel && StageAt(site, now) == "finished" {
+				hasCamp = true
+				break
+			}
+		}
+		if !hasCamp {
+			return "no-migrant-camp"
+		}
+	}
 	if building == "fishery" && len(shoreTiles(coord, tiles)) == 0 {
 		return "no-shore"
 	}
@@ -212,6 +313,19 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 		if !nearLumber {
 			return "no-lumber-camp"
 		}
+	}
+	// 可达：普通建筑走得到营地就够；迁移者营地对路网验，路网还没铺就连最近的建筑
+	if building == "migrant-camp" {
+		goals := RoadTilesOf(roads)
+		if len(goals) == 0 {
+			for _, site := range sites {
+				goals = append(goals, site.Coord)
+			}
+		}
+		if len(ShortestWalk(coord, goals, tiles)) > 0 {
+			return ""
+		}
+		return "no-road"
 	}
 	if !reachableFromCamp(building, coord, tiles, sites) {
 		return "unreachable"
@@ -243,8 +357,14 @@ func BuildCostOf(building string) []ResourceCost {
 // 最后看库存够不够付费用。post 是商队出现点立旗标的那格：同「占用」待遇，
 // 不能再盖。能落返回空串。
 func PlaceBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildSite, stock ResourceStock, fields []TileCoord, post *TileCoord) PlaceBlockReason {
-	// grand camp / timber camp 只能从升级来，不走落位入口
-	if building == "grand-camp" || building == "timber-camp" {
+	return PlaceBlockAt(building, coord, tiles, sites, stock, fields, post, nil, 0)
+}
+
+// PlaceBlockAt 是带路网与当前时刻的落位判定（TS placeBlock 的 roads/now 可选项）。
+func PlaceBlockAt(building string, coord TileCoord, tiles *TileMap, sites []BuildSite, stock ResourceStock, fields []TileCoord, post *TileCoord, roads []RoadLink, now float64) PlaceBlockReason {
+	// grand camp / great camp / timber camp / 石料场 / 石造住宅只能从升级来，不走落位入口
+	switch building {
+	case "grand-camp", "great-camp", "timber-camp", "stone-yard", "stone-residence":
 		return "upgrade-only"
 	}
 	// 田格不能建先拦：田都长在种植园六邻里，放后面会被 `adjacent` 盖掉
@@ -257,7 +377,7 @@ func PlaceBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 	if post != nil && SameCoord(&coord, post) {
 		return "occupied"
 	}
-	if reason := BuildBlock(building, coord, tiles, sites); reason != "" {
+	if reason := BuildBlockAt(building, coord, tiles, sites, roads, now); reason != "" {
 		return reason
 	}
 	if building == "plantation" && !hasPlantableNeighbor(coord, tiles, sites, fields, post) {
@@ -507,6 +627,58 @@ func LumberUpgradeBlock(site BuildSite, tiles *TileMap, sites []BuildSite, field
 	return "no-annex"
 }
 
+// ResidenceUpgradeCostOf 是住宅升级的费用清单（顺序即检查顺序）。
+func ResidenceUpgradeCostOf() []ResourceCost {
+	out := []ResourceCost{}
+	for _, kind := range ResourceKinds {
+		amount, ok := ResidenceUpgradeCost[kind]
+		if !ok {
+			continue
+		}
+		out = append(out, ResourceCost{Kind: kind, Amount: float64(amount)})
+	}
+	return out
+}
+
+// QuarryAnnexCandidates 是采石场升级的附属格：石头地形上、石头已经采完的空格。
+func QuarryAnnexCandidates(main TileCoord, tiles *TileMap, sites []BuildSite, fields []TileCoord, post *TileCoord) []TileCoord {
+	out := []TileCoord{}
+	for _, next := range freeNeighbors(main, tiles, sites, fields, post) {
+		tile, _ := tiles.Get(next)
+		if IsStoneTerrain(tile.Terrain) && !IsStoneElement(tile.Element) {
+			out = append(out, next)
+		}
+	}
+	return out
+}
+
+// QuarryUpgradeBlock 是采石场升级的条件：建成了、边上有一格采完石头的空格。
+func QuarryUpgradeBlock(site BuildSite, tiles *TileMap, sites []BuildSite, fields []TileCoord, post *TileCoord, now float64) UpgradeBlock {
+	if StageAt(site, now) != "finished" {
+		return "not-finished"
+	}
+	if len(QuarryAnnexCandidates(site.Coord, tiles, sites, fields, post)) > 0 {
+		return ""
+	}
+	return "no-annex"
+}
+
+// ResidenceUpgradeBlock 是住宅升级的条件：建成了、费用付得起、边上有一个空位。
+func ResidenceUpgradeBlock(site BuildSite, tiles *TileMap, sites []BuildSite, fields []TileCoord, stock ResourceStock, post *TileCoord, now float64) UpgradeBlock {
+	if StageAt(site, now) != "finished" {
+		return "not-finished"
+	}
+	for _, cost := range ResidenceUpgradeCostOf() {
+		if stock.At(cost.Kind) < cost.Amount {
+			return cost.Kind
+		}
+	}
+	if len(AnnexCandidates(site.Coord, tiles, sites, fields, post)) > 0 {
+		return ""
+	}
+	return "no-annex"
+}
+
 // AnnexYawAt 是主格 → 附属格的方位角：双格建筑把模型的 +X 对准隔壁格心。
 func AnnexYawAt(main, annex TileCoord) float64 {
 	from := TileCenter(main.Col, main.Row)
@@ -564,20 +736,50 @@ type BuildMenuTab = string
 
 // BuildMenu 是建造菜单（TS BUILD_MENU）。
 var BuildMenu = map[BuildMenuTab][]BuildMenuItem{
-	"gathering": {"lumber-camp", "quarry", "fishery", "plantation"},
-	"home":      {"warehouse", "residence"},
-	"business":  {"sawmill", "market", "smokehouse"},
+	"gathering":  {"lumber-camp", "quarry", "iron-mine", "clay-pit"},
+	"food":       {"fishery", "plantation"},
+	"production": {"sawmill", "smokehouse", "brick-kiln", "workshop"},
+	"home":       {"warehouse", "residence", "market", "migrant-camp"},
 }
 
-// BuildMenuOf 当前纪元能落的建筑清单：AGE II 起多一页业务建筑（TS buildMenuOf）。
-func BuildMenuOf(age int) []BuildMenuItem {
-	tabs := []BuildMenuTab{"gathering", "home"}
-	if age >= 2 {
-		tabs = append(tabs, "business")
+// Age2Buildings / Age3Buildings 是 AGE II / III 才解锁的菜单建筑。
+var Age2Buildings = []string{"sawmill", "market", "smokehouse"}
+var Age3Buildings = []string{"migrant-camp", "iron-mine", "clay-pit"}
+
+// IsAge2Building 报告这座建筑是不是 AGE II 才进菜单。
+func IsAge2Building(building string) bool { return containsString(Age2Buildings, building) }
+
+// IsAge3Building 报告这座建筑是不是 AGE III 才进菜单。
+func IsAge3Building(building string) bool { return containsString(Age3Buildings, building) }
+
+// BuildMenuTabOf 是一页里当前能落的建筑：AGE 门与科技门都过才列。
+func BuildMenuTabOf(tab BuildMenuTab, age int, owned ...[]string) []BuildMenuItem {
+	techOwned := []string{}
+	if len(owned) > 0 {
+		techOwned = owned[0]
 	}
+	out := []BuildMenuItem{}
+	for _, building := range BuildMenu[tab] {
+		if age < 2 && IsAge2Building(building) {
+			continue
+		}
+		if age < 3 && IsAge3Building(building) {
+			continue
+		}
+		if IsBuildingLocked(building, techOwned) {
+			continue
+		}
+		out = append(out, building)
+	}
+	return out
+}
+
+// BuildMenuOf 当前纪元能落的建筑清单（TS buildMenuOf；owned 可选）。
+func BuildMenuOf(age int, owned ...[]string) []BuildMenuItem {
+	tabs := []BuildMenuTab{"gathering", "food", "production", "home"}
 	menu := []BuildMenuItem{}
 	for _, tab := range tabs {
-		menu = append(menu, BuildMenu[tab]...)
+		menu = append(menu, BuildMenuTabOf(tab, age, owned...)...)
 	}
 	return menu
 }
@@ -721,13 +923,21 @@ func IsUniqueBuilding(building string) bool {
 		building == "great-camp" || building == "market"
 }
 
-// SerialFamily 升级不换号：伐木场升成 timber camp 还是同一系。
-func SerialFamily(building string) string {
-	if IsLumberBuilding(building) {
+// UpgradeFamilyOf 升级不换号：升级来的建筑与原建筑归一族（伐木 / 采石 / 住人三系）。
+func UpgradeFamilyOf(building string) string {
+	switch {
+	case IsLumberBuilding(building):
 		return "lumber-camp"
+	case IsQuarryBuilding(building):
+		return "quarry"
+	case IsResidenceBuilding(building):
+		return "residence"
 	}
 	return building
 }
+
+// SerialFamily 是旧名兼容：交回升级族（TS serialFamily 已更名 upgradeFamilyOf）。
+func SerialFamily(building string) string { return UpgradeFamilyOf(building) }
 
 // BuildingSerialOf 建筑编号（1 起）：同系按落位顺序编，落位即定、升级不改
 // ——伐木场 #2 升成 timber camp 仍是 #2。唯一建筑与不在工地表里的格子交回 0（TS null）。
@@ -746,10 +956,10 @@ func BuildingSerialOf(sites []BuildSite, coord TileCoord) (int, bool) {
 	if IsUniqueBuilding(building) {
 		return 0, false
 	}
-	family := SerialFamily(building)
+	family := UpgradeFamilyOf(building)
 	serial := 1
 	for i := 0; i < at; i++ {
-		if SerialFamily(sites[i].Building) == family {
+		if UpgradeFamilyOf(sites[i].Building) == family {
 			serial++
 		}
 	}

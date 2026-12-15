@@ -305,6 +305,11 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	} else {
 		warehouses := make([]sim.WarehouseStore, len(saved.Storage.Warehouses))
 		copy(warehouses, saved.Storage.Warehouses)
+		for i := range warehouses {
+			if warehouses[i].Building == "" {
+				warehouses[i].Building = "warehouse"
+			}
+		}
 		store = &sim.StoreState{
 			Camp:       saved.Storage.Camp,
 			Warehouses: warehouses,
@@ -350,6 +355,14 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	if saved != nil && saved.Smokehouses != nil {
 		smokehouses = orEmpty(*saved.Smokehouses)
 	}
+	brickKilns := []sim.BrickKilnWork{}
+	if saved != nil && saved.BrickKilns != nil {
+		brickKilns = orEmpty(*saved.BrickKilns)
+	}
+	workshops := []sim.WorkshopWork{}
+	if saved != nil && saved.Workshops != nil {
+		workshops = orEmpty(*saved.Workshops)
+	}
 	sawmills := []sim.SawmillWork{}
 	if saved != nil && saved.Sawmills != nil {
 		sawmills = orEmpty(*saved.Sawmills)
@@ -391,6 +404,8 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Plantations, &restoredPlantations),
 			ecs.EntryOf(Sawmills, &sawmills),
 			ecs.EntryOf(Smokehouses, &smokehouses),
+			ecs.EntryOf(BrickKilns, &brickKilns),
+			ecs.EntryOf(Workshops, &workshops),
 			ecs.EntryOf(Storage, store),
 			ecs.EntryOf(Carts, &carts),
 			ecs.EntryOf(MealPlan, mealPlan),
@@ -455,6 +470,8 @@ func (w *GameWorld) Save() sim.GameSave {
 	plantations := resValue(w.runtime, Plantations)
 	sawmills := resValue(w.runtime, Sawmills)
 	smokehouses := resValue(w.runtime, Smokehouses)
+	brickKilns := resValue(w.runtime, BrickKilns)
+	workshops := resValue(w.runtime, Workshops)
 	store := resValue(w.runtime, Storage)
 	carts := resValue(w.runtime, Carts)
 	consumption := resValue(w.runtime, Consumption)
@@ -519,6 +536,8 @@ func (w *GameWorld) Save() sim.GameSave {
 		Plantations: *plantations,
 		Sawmills:    sawmills,
 		Smokehouses: smokehouses,
+		BrickKilns:  brickKilns,
+		Workshops:   workshops,
 		Storage:     *store,
 		Carts:       *carts,
 		Consumption: *consumption,

@@ -34,10 +34,12 @@ type SmokehouseWork struct {
 	LastAt   float64   `json:"lastAt"`
 }
 
-// WarehouseStore 是一座仓库的存量。
+// WarehouseStore 是一座仓储节点（仓库 / 迁移者营地）的存量。
 type WarehouseStore struct {
-	Coord TileCoord     `json:"coord"`
-	Stock ResourceStock `json:"stock"`
+	Coord TileCoord `json:"coord"`
+	// Building 是哪一座建筑在收货：仓库 / 迁移者营地，容量按它查；旧档没写按仓库读。
+	Building string        `json:"building,omitempty"`
+	Stock    ResourceStock `json:"stock"`
 }
 
 // StoreState 是镇上仓储：营地一份 + 每座仓库一份 + 合计的 1 游戏小时前那一份。
@@ -94,12 +96,45 @@ type PlantingWork struct {
 	LastAt  float64 `json:"lastAt"`
 }
 
-// TechState 是科技状态：买下了哪些、Taxation 上一次结算在哪个正午。
+// TechOffer 是商队本期摆出来的科技卡：按当年池子抽 3 张，买走的空着，换行程 / 升代重抽。
+type TechOffer struct {
+	// At 是抽卡当时的行程出场时刻：来年换行程就重抽。
+	At float64 `json:"at"`
+	// Age 是抽卡当时的纪元：升代重抽。
+	Age int      `json:"age"`
+	IDs []string `json:"ids"`
+}
+
+// TechState 是科技状态：买下了哪些、Taxation 上一次结算在哪个正午、本期商队摆的卡。
 type TechState struct {
 	// Owned 是已买下的科技，按买下顺序。
 	Owned []string `json:"owned"`
 	// LastTaxAt 是 Taxation 上一次结算的正午；没买过时保持 0。
 	LastTaxAt float64 `json:"lastTaxAt"`
+	// Offer 是本期商队摆的卡；旧档没有按「还没摆出来」读。
+	Offer *TechOffer `json:"offer,omitempty"`
+}
+
+// BrickKilnWork 是砖窑一条生产记录：原料仓（木头 / 黏土）与产品仓（砖）分开记账。
+type BrickKilnWork struct {
+	Coord    TileCoord `json:"coord"`
+	RawWood  float64   `json:"rawWood"`
+	RawClay  float64   `json:"rawClay"`
+	Stored   float64   `json:"stored"`
+	Progress float64   `json:"progress"`
+	SendAt   *float64  `json:"sendAt,omitempty"`
+	LastAt   float64   `json:"lastAt"`
+}
+
+// WorkshopWork 是工坊一条生产记录：原料仓（木头 / 金属）与产品仓（工具）分开记账。
+type WorkshopWork struct {
+	Coord    TileCoord `json:"coord"`
+	RawWood  float64   `json:"rawWood"`
+	RawMetal float64   `json:"rawMetal"`
+	Stored   float64   `json:"stored"`
+	Progress float64   `json:"progress"`
+	SendAt   *float64  `json:"sendAt,omitempty"`
+	LastAt   float64   `json:"lastAt"`
 }
 
 // WorldTime 是世界唯一的时间轴：游戏总秒数 + 倍率。

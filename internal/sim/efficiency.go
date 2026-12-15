@@ -58,3 +58,16 @@ func SiteEfficiencyOf(building PlaceableBuilding, workers []BuildWorker, village
 		return MoodRateOf(v.Mood)
 	})
 }
+
+// MachineryRateOf 是机械科技的生产倍率：已买 machinery 是 1.1，没买是 1（TS machineryRateOf）。
+func MachineryRateOf(owned []string) float64 {
+	if containsString(owned, "machinery") {
+		return MachineryProductionMultiplier
+	}
+	return 1
+}
+
+// SiteEfficiencyOfWithTech 是带机械科技的生产效率（v0.4.8）：住址工具架加成归 7B.3。
+func SiteEfficiencyOfWithTech(owned []string, building PlaceableBuilding, workers []BuildWorker, villagers []Villager, now float64) float64 {
+	return SiteEfficiencyOf(building, workers, villagers, now) * MachineryRateOf(owned)
+}

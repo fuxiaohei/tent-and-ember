@@ -205,6 +205,10 @@ type GameSave struct {
 	Sawmills *[]SawmillWork `json:"sawmills,omitempty"`
 	// Smokehouses 是熏鱼坊生产状态：旧档没有这个字段，按空表读。
 	Smokehouses *[]SmokehouseWork `json:"smokehouses,omitempty"`
+	// BrickKilns 是砖窑生产状态：旧档没有这个字段，按空表读。
+	BrickKilns *[]BrickKilnWork `json:"brickKilns,omitempty"`
+	// Workshops 是工坊生产状态：旧档没有这个字段，按空表读。
+	Workshops *[]WorkshopWork `json:"workshops,omitempty"`
 	// Storage 是仓储：营地 + 各仓库 + 趋势快照。
 	Storage StoreState `json:"storage"`
 	// Carts 是在途推车。
@@ -398,6 +402,8 @@ func normalizeSave(save GameSave) GameSave {
 	out.Plantations = normalizePlantations(out.Plantations)
 	out.Sawmills = normalizeOptSlice(out.Sawmills)
 	out.Smokehouses = normalizeOptSlice(out.Smokehouses)
+	out.BrickKilns = normalizeOptSlice(out.BrickKilns)
+	out.Workshops = normalizeOptSlice(out.Workshops)
 	out.Storage.Warehouses = emptyIfNil(out.Storage.Warehouses)
 	out.Carts = emptyIfNil(out.Carts)
 	out.MealChoices = normalizeOptSlice(out.MealChoices)
@@ -408,6 +414,11 @@ func normalizeSave(save GameSave) GameSave {
 	if out.Tech != nil {
 		tech := *out.Tech
 		tech.Owned = emptyIfNil(tech.Owned)
+		if tech.Offer != nil {
+			offer := *tech.Offer
+			offer.IDs = emptyIfNil(offer.IDs)
+			tech.Offer = &offer
+		}
 		out.Tech = &tech
 	}
 	out.Plantings = normalizeOptPlantings(out.Plantings)

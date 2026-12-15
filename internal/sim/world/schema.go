@@ -22,6 +22,8 @@ var (
 	Plantations = ecs.NewResource[*[]sim.PlantationFarm]("Game/Plantations")
 	Sawmills    = ecs.NewResource[*[]sim.SawmillWork]("Game/Sawmills")
 	Smokehouses = ecs.NewResource[*[]sim.SmokehouseWork]("Game/Smokehouses")
+	BrickKilns  = ecs.NewResource[*[]sim.BrickKilnWork]("Game/BrickKilns")
+	Workshops   = ecs.NewResource[*[]sim.WorkshopWork]("Game/Workshops")
 	Storage     = ecs.NewResource[*sim.StoreState]("Game/Storage")
 	Carts       = ecs.NewResource[*[]sim.CartTrip]("Game/Carts")
 	Consumption = ecs.NewResource[*sim.ConsumptionState]("Game/Consumption")
@@ -88,6 +90,10 @@ type HostInputState struct {
 	UpgradeGreatCamp *bool
 	// SelectVillager 是选中的村民 id（名片读数用，v0.4.0）；nil=没选。
 	SelectVillager *int
+	// UpgradeQuarry 是这一帧要升级成石料场的采石场（v0.4.8）；消费后清空。
+	UpgradeQuarry *sim.TileCoord
+	// UpgradeResidence 是这一帧要升级成石造住宅的住宅（v0.4.8）；消费后清空。
+	UpgradeResidence *sim.TileCoord
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。

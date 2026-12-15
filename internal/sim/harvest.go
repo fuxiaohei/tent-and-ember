@@ -24,7 +24,7 @@ type SiteHarvest struct {
 	Taken float64 `json:"taken"`
 	// Stored 是场里存了多少点（不交给资源栏）。
 	Stored float64 `json:"stored"`
-	// SendAt 是下一次发车的门槛（CartLoad..CartLoad+2 里挑）；旧档没有这个字段，按 CartLoad 读。
+	// SendAt 是下一次发车的门槛（一车..一车+2 里挑）；旧档没有这个字段，按一车量读。
 	SendAt *float64 `json:"sendAt,omitempty"`
 	// LastAt 是上次结算的游戏秒：满仓时也往前推，不把停采的时间补成产量。
 	LastAt float64 `json:"lastAt"`
@@ -102,25 +102,75 @@ var LumberGather = GatherSpec{
 	},
 }
 
+// QuarryGather 是采石场与它升级后的石料场共用的采集规格。
+var QuarryGather = GatherSpec{
+	Resource:    "stone",
+	WorkHours:   WorkHoursOf("quarry"),
+	WorkSeconds: QuarryGatherGameSecondsWork,
+	IdleSeconds: QuarryGatherGameSecondsIdle,
+	Order:       "nearest",
+	Exhaustible: true,
+	IsTarget: func(world GatherWorld, coord TileCoord) bool {
+		tile, _ := world.Tiles.Get(coord)
+		return IsStoneElement(tile.Element)
+	},
+	AmountOf: func(world GatherWorld, coord TileCoord) float64 { return float64(TileStoneOf(world.Props, coord)) },
+	WithoutTarget: func(world GatherWorld, coord TileCoord, now float64) GatherWorld {
+		world.Tiles = world.Tiles.WithoutElement(coord)
+		world.Props = WithoutRocks(world.Props, coord)
+		return world
+	},
+}
+
 // GatherSpecs 是按建筑查规格：营地、仓库、居住营地不采集。
 var GatherSpecs = map[string]GatherSpec{
 	"lumber-camp": LumberGather,
 	"timber-camp": LumberGather,
-	"quarry": {
-		Resource:    "stone",
-		WorkHours:   WorkHoursOf("quarry"),
+	"quarry":      QuarryGather,
+	"stone-yard":  QuarryGather,
+	"iron-mine": {
+		Resource:    "metal",
+		WorkHours:   WorkHoursOf("iron-mine"),
 		WorkSeconds: QuarryGatherGameSecondsWork,
 		IdleSeconds: QuarryGatherGameSecondsIdle,
 		Order:       "nearest",
 		Exhaustible: true,
 		IsTarget: func(world GatherWorld, coord TileCoord) bool {
 			tile, _ := world.Tiles.Get(coord)
-			return IsStoneElement(tile.Element)
+			return IsIronOreElement(tile.Element)
 		},
-		AmountOf: func(world GatherWorld, coord TileCoord) float64 { return float64(TileStoneOf(world.Props, coord)) },
+		AmountOf: func(world GatherWorld, coord TileCoord) float64 {
+			if deposit := TileDepositOf(world.Props, coord); deposit != nil {
+				return float64(deposit.Amount)
+			}
+			return 0
+		},
 		WithoutTarget: func(world GatherWorld, coord TileCoord, now float64) GatherWorld {
 			world.Tiles = world.Tiles.WithoutElement(coord)
-			world.Props = WithoutRocks(world.Props, coord)
+			world.Props = WithoutDeposits(world.Props, coord)
+			return world
+		},
+	},
+	"clay-pit": {
+		Resource:    "clay",
+		WorkHours:   WorkHoursOf("clay-pit"),
+		WorkSeconds: LumberGatherGameSecondsWork,
+		IdleSeconds: LumberGatherGameSecondsIdle,
+		Order:       "nearest",
+		Exhaustible: true,
+		IsTarget: func(world GatherWorld, coord TileCoord) bool {
+			tile, _ := world.Tiles.Get(coord)
+			return IsClayElement(tile.Element)
+		},
+		AmountOf: func(world GatherWorld, coord TileCoord) float64 {
+			if deposit := TileDepositOf(world.Props, coord); deposit != nil {
+				return float64(deposit.Amount)
+			}
+			return 0
+		},
+		WithoutTarget: func(world GatherWorld, coord TileCoord, now float64) GatherWorld {
+			world.Tiles = world.Tiles.WithoutElement(coord)
+			world.Props = WithoutDeposits(world.Props, coord)
 			return world
 		},
 	},
@@ -196,6 +246,38 @@ func GatherPointsBetween(spec ProcessTiming, from, to, rate float64) float64 {
 		cursor = end
 	}
 	return points * rate
+}
+
+// StonePitTiming 是采石坑的挖石节奏：一格石头地形按一般采石的 1/15 挖，跟采石场同一批工作时段。
+var StonePitTiming = ProcessTiming{
+	WorkHours:   WorkHoursOf("quarry"),
+	WorkSeconds: QuarryGatherGameSecondsWork * STONE_PIT_FRACTION,
+	IdleSeconds: QuarryGatherGameSecondsIdle * STONE_PIT_FRACTION,
+}
+
+// StonePitTiles 是覆盖里的石头地形格数：rocky / gravel 都算。
+func StonePitTiles(tiles *TileMap, camp TileCoord, radius int) int {
+	count := 0
+	for _, coord := range CoverageCells(camp, radius, tiles) {
+		tile, _ := tiles.Get(coord)
+		if IsStoneTerrain(tile.Terrain) {
+			count++
+		}
+	}
+	return count
+}
+
+// StonePitPerHour 是采石坑每游戏小时挖多少石头（工作时段的速率）。
+func StonePitPerHour(tiles *TileMap, camp TileCoord, radius int) float64 {
+	return float64(StonePitTiles(tiles, camp, radius)) * 3600 / StonePitTiming.WorkSeconds
+}
+
+// StonePitGain 是采石坑从 from 到 to 凭空挖出来的石头：按地形格数 × 每格 1/15，满仓封顶。
+func StonePitGain(tiles *TileMap, camp TileCoord, radius int, from, to, stored, rate float64) float64 {
+	return math.Min(
+		GatherPointsBetween(StonePitTiming, from, to, float64(StonePitTiles(tiles, camp, radius))*rate),
+		GatherCapacity-stored,
+	)
 }
 
 // NoClaims 是没有别座场子占格时的空集合。

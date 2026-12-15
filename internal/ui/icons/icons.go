@@ -109,6 +109,10 @@ var resourceIconMap = map[string]string{
 	"plank":       "Plank",
 	"smoked-fish": "SmokedFish",
 	"coin":        "Coin",
+	"clay":        "Clay",
+	"brick":       "Brick",
+	"metal":       "Metal",
+	"tools":       "Tools",
 }
 
 // omenIconMap 是年景 → 图标（TS omenIcon.tsx ICONS：贴着天气劲儿取）。

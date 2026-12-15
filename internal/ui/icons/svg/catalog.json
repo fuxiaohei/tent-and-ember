@@ -63,11 +63,15 @@
     "id": "resources",
     "names": [
       "Apple",
+      "Brick",
+      "Clay",
       "Coin",
       "Fish",
+      "Metal",
       "Plank",
       "SmokedFish",
       "Stone",
+      "Tools",
       "Wood"
     ]
   },

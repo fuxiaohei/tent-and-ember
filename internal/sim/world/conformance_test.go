@@ -379,12 +379,12 @@ func tsFieldMode(structName, fieldName string) fieldMode {
 	switch key {
 	// SiteView 的 T? 可选项：没解锁 / 没在跑就不带键（TS 条件展开）。
 	case "SiteView.Harvest", "SiteView.Farm", "SiteView.Process", "SiteView.Cart",
-		"SiteView.LumberUpgrade":
+		"SiteView.LumberUpgrade", "SiteView.QuarryUpgrade", "SiteView.ResidenceUpgrade":
 		mode |= modeOptional
 	}
 	switch key {
 	// UpgradeBlock / 锁因："" ⇔ TS null（条件齐了 / 可成交）。
-	case "SiteView.LumberUpgrade", "WorldView.CampUpgrade", "WorldView.GreatCampUpgrade", "TradeView.Reason":
+	case "SiteView.LumberUpgrade", "SiteView.QuarryUpgrade", "SiteView.ResidenceUpgrade", "WorldView.CampUpgrade", "WorldView.GreatCampUpgrade", "TradeView.Reason":
 		mode |= modeNullString
 	}
 	return mode

@@ -128,7 +128,7 @@ func (h *migHarnessLike) chronicleNow() *ChronicleState {
 
 // TestUpgradeGreatCamp 建镇：条件够 → 大帐三格、经验清零进 AGE III、记 foundedAt、扣费、+4 闲人。
 func TestUpgradeGreatCamp(t *testing.T) {
-	stock := sim.ResourceStock{Wood: 500, Stone: 500, Food: 500}
+	stock := sim.ResourceStock{Wood: 500, Stone: 500, Food: 500, Plank: 500}
 	h := newUpgradeHarness(t, 100000, sim.ExperienceMax, stock)
 	yes := true
 	h.input.UpgradeGreatCamp = &yes
@@ -151,7 +151,7 @@ func TestUpgradeGreatCamp(t *testing.T) {
 		t.Errorf("该清零进 AGE III：%+v", exp.State)
 	}
 	got := h.storageNow().Camp
-	if got.Wood != 500-150 || got.Stone != 500-40 || got.Food != 500-300 {
+	if got.Wood != 500-300 || got.Stone != 500-80 || got.Food != 500-400 || got.Plank != 500-80 {
 		t.Errorf("扣费不对：%+v", got)
 	}
 	if n := len(h.villagersNow()); n != 8+sim.CampUpgradePop {

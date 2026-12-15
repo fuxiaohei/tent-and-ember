@@ -22,9 +22,9 @@ func sameTrendState(a, b TrendState) bool {
 }
 
 func TestResourceStockOfDefaultAndOverride(t *testing.T) {
-	// TS DEFAULT_RESOURCES（balance 表：wood 50 / food 100，其余 0）。
+	// TS DEFAULT_RESOURCES（balance 表：wood 65 / food 120，其余 0）。
 	// TS resourceStockOf(null)；Go 字符串只有空串一态（null / undefined / '' 同路）。
-	wantDefault := ResourceStock{Wood: 50, Food: 100}
+	wantDefault := ResourceStock{Wood: 65, Food: 120}
 	if got := ResourceStockOf(""); got != wantDefault {
 		t.Fatalf("缺省回落默认表，得到 %+v", got)
 	}
@@ -33,6 +33,7 @@ func TestResourceStockOfDefaultAndOverride(t *testing.T) {
 	want1000 := ResourceStock{
 		Wood: 1000, Stone: 1000, Food: 1000, Fish: 1000,
 		Plank: 1000, SmokedFish: 1000, Coin: 1000,
+		Clay: 1000, Brick: 1000, Metal: 1000, Tools: 1000,
 	}
 	if got := ResourceStockOf("1000"); got != want1000 {
 		t.Fatalf("resourceStockOf('1000') = %+v，期望每项 1000", got)
@@ -232,6 +233,26 @@ func TestFormatResourceThousandsAndLength(t *testing.T) {
 		}
 		if strings.Count(text, ".") > 1 {
 			t.Fatalf("formatResource(%v) = %q 小数点超过一个", value, text)
+		}
+	}
+}
+
+func TestResourceRowsOf(t *testing.T) {
+	// 资源栏分档：AGE I 一行，AGE II 两行，AGE III 三行（v0.4.8）
+	want := [][][]string{
+		{{"wood", "stone", "food", "fish"}},
+		{{"wood", "stone", "food", "fish"}, {"plank", "smoked-fish", "coin"}},
+		{{"wood", "stone", "food", "fish"}, {"plank", "smoked-fish", "clay", "brick"}, {"metal", "tools", "coin"}},
+	}
+	for age := 1; age <= 3; age++ {
+		got := ResourceRowsOf(age)
+		if len(got) != len(want[age-1]) {
+			t.Fatalf("age %d rows = %v", age, got)
+		}
+		for i := range got {
+			if !equalStrings(got[i], want[age-1][i]) {
+				t.Fatalf("age %d row %d = %v want %v", age, i, got[i], want[age-1][i])
+			}
 		}
 	}
 }

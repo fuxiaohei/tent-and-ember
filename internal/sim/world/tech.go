@@ -9,7 +9,48 @@ import (
 	"tiny-town-go/internal/sim/ecs"
 )
 
-// BuyTech 是买科技：只认 `TECH_SPECS` 里列着的卡，已经买过 / 付不起都当没点。
+// RefreshOffer 是商队摆科技卡：每期行程到点就从当年池子里抽 3 张摆出来，
+// 买走的空着不补；换行程 / 升纪元重抽。没商队的空窗不摆也不动上一期的（v0.4.8）。
+var RefreshOffer = ecs.NewSystem("Game/RefreshTechOffer",
+	ecs.Spec{Resources: map[string]ecs.ResourceAccess{
+		"tech":       ecs.WriteResource(Tech),
+		"caravan":    ecs.ReadResource(Caravan),
+		"experience": ecs.ReadResource(Experience),
+	}},
+	func(ctx *ecs.SystemContext) error {
+		trip := ecs.ResR[*sim.CaravanTrip](ctx.Resources, "caravan").Get()
+		if trip == nil {
+			return nil
+		}
+		age := ecs.ResR[*sim.ExperienceRuntime](ctx.Resources, "experience").Get().State.Age
+		techCell := ecs.ResW[*sim.TechState](ctx.Resources, "tech")
+		current := techCell.Get()
+		if current != nil && current.Offer != nil && current.Offer.At == trip.StartAt && current.Offer.Age == age {
+			return nil
+		}
+		owned := []string{}
+		lastTaxAt := 0.0
+		if current != nil {
+			owned = current.Owned
+			lastTaxAt = current.LastTaxAt
+		}
+		// Go 侧用可回放随机（TS 默认 Math.random）：按本期行程与纪元播一个稳定流。
+		rng := sim.Mulberry32(sim.MixSeed(u32(int64(trip.StartAt)), u32(int64(age)), 7919))
+		cards := sim.TechCardSlotsOf(age, owned, rng)
+		ids := make([]string, 0, len(cards))
+		for _, card := range cards {
+			ids = append(ids, card.ID)
+		}
+		next := &sim.TechState{
+			Owned:     append([]string{}, owned...),
+			LastTaxAt: lastTaxAt,
+			Offer:     &sim.TechOffer{At: trip.StartAt, Age: age, IDs: ids},
+		}
+		techCell.Set(next)
+		return nil
+	})
+
+// BuyTech 是买科技：只认两批科技卡里列着的卡，已经买过 / 付不起都当没点。
 // 买 Taxation 时把结算起点设成最近的 12:00 —— 当天正午前买，当天就能收到第一笔。
 var BuyTech = ecs.NewSystem("Game/BuyTech",
 	ecs.Spec{
@@ -76,7 +117,11 @@ var BuyTech = ecs.NewSystem("Game/BuyTech",
 		nextOwned := make([]string, 0, len(owned)+1)
 		nextOwned = append(nextOwned, owned...)
 		nextOwned = append(nextOwned, *id)
-		nextTech := sim.TechState{Owned: nextOwned, LastTaxAt: lastTaxAt}
+		var offer *sim.TechOffer
+		if current != nil && current.Offer != nil {
+			offer = current.Offer
+		}
+		nextTech := sim.TechState{Owned: nextOwned, LastTaxAt: lastTaxAt, Offer: offer}
 		tech.Set(&nextTech)
 		// 买下送经验，变动排进队列给 toast 报；科技同时是 AGE II 的解锁项，先记进 owned 再算上限
 		granted := sim.GrantExperience(*experience.Get(), *sites.Get(), &nextTech,

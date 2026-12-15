@@ -29,16 +29,9 @@ func tradeKinds(offer []TradeOffer) []string {
 // 一步的量小」。
 func TestTradeOfferFullPool(t *testing.T) {
 	offer := TradeOfferOf(TradeSpecs, 4242, 1, 1)
-
-	// kinds：TS toEqual(TRADE_SPECS.map(spec => spec.kind)) → 逐项比较
-	want := make([]string, 0, len(TradeSpecs))
-	for _, spec := range TradeSpecs {
-		want = append(want, spec.Kind)
+	if len(offer) != TradeOfferCount {
+		t.Fatalf("offer len = %d want %d", len(offer), TradeOfferCount)
 	}
-	if got := tradeKinds(offer); !dtSameReasons(got, want) {
-		t.Errorf("kinds = %v, want %v", got, want)
-	}
-
 	for _, row := range offer {
 		var band [2]int
 		for _, spec := range TradeSpecs {
@@ -46,15 +39,15 @@ func TestTradeOfferFullPool(t *testing.T) {
 				band = spec.Band
 			}
 		}
-		// inBand：Number.isInteger(price) && band[0] <= price <= band[1] && price < lot
 		inBand := row.Price == math.Trunc(row.Price) &&
-			row.Price >= float64(band[0]) &&
-			row.Price <= float64(band[1]) &&
-			row.Price < row.Lot
+			row.Price >= float64(band[0]) && row.Price <= float64(band[1])
+		// 原料 / 板 / 熏鱼的价低于一步的量；砖 / 工具准许价过步长（v0.4.8）
+		if row.Kind != "brick" && row.Kind != "tools" && row.Price >= row.Lot {
+			inBand = false
+		}
 		if !inBand {
 			t.Errorf("%s price %v not in band %v (lot %v)", row.Kind, row.Price, band, row.Lot)
 		}
-		// lotsRight：TRADE_SPECS.some(spec => spec.kind === row.kind && spec.lot === row.lot)
 		lotsRight := false
 		for _, spec := range TradeSpecs {
 			if spec.Kind == row.Kind && float64(spec.Lot) == row.Lot {
@@ -64,6 +57,12 @@ func TestTradeOfferFullPool(t *testing.T) {
 		if !lotsRight {
 			t.Errorf("%s lot %v mismatch", row.Kind, row.Lot)
 		}
+	}
+	// 卖池按纪元分档：AGE3 才卖新四种
+	age2 := TradePoolOf(2)
+	age3 := TradePoolOf(3)
+	if len(age2) != 6 || len(age3) != 10 {
+		t.Fatalf("trade pools age2=%d age3=%d", len(age2), len(age3))
 	}
 }
 

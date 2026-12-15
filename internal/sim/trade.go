@@ -32,6 +32,21 @@ func tradeKindIndexOf(kind string) int {
 	return -1
 }
 
+// TradePoolOf 是卖池按纪元分档：AGE3 起才卖黏土 / 砖 / 金属 / 工具，之前只有六种基础货。
+func TradePoolOf(age int) []TradeSpec {
+	if age >= 3 {
+		return TradeSpecs
+	}
+	out := []TradeSpec{}
+	for _, spec := range TradeSpecs {
+		if spec.Kind == "clay" || spec.Kind == "brick" || spec.Kind == "metal" || spec.Kind == "tools" {
+			continue
+		}
+		out = append(out, spec)
+	}
+	return out
+}
+
 // TradeOfferOf 是本次来访的可卖清单：从 specs 里按「种子 + 年份」摇
 // TRADE_OFFER_COUNT 种（不够就全开），价在带内摇整数；同一年永远同一批，
 // 输出按资源栏顺序排。
@@ -129,11 +144,15 @@ type TradeOrder struct {
 // OrderProducers 是产得出这种货的建筑：订单进池判定用（TS ORDER_PRODUCERS）。
 var OrderProducers = map[string][]string{
 	"wood":        {"lumber-camp", "timber-camp"},
-	"stone":       {"quarry"},
+	"stone":       {"quarry", "stone-yard"},
 	"food":        {"plantation"},
 	"fish":        {"fishery"},
 	"plank":       {"sawmill"},
 	"smoked-fish": {"smokehouse"},
+	"clay":        {"clay-pit"},
+	"brick":       {"brick-kiln"},
+	"metal":       {"iron-mine"},
+	"tools":       {"workshop"},
 }
 
 // OrderPoolOf 进池的货：产得出（有对应产线，只数建成的）或仓里有货——

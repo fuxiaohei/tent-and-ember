@@ -47,6 +47,9 @@ func PickStoreForCart(options []StoreOption, load float64, edgesTo func(TileCoor
 			continue
 		}
 		edges := edgesTo(option.Coord)
+		if edges > CART_DELIVERY_MAX_EDGES {
+			continue
+		}
 		if float64(edges) < best {
 			picked = option
 			best = float64(edges)
@@ -65,6 +68,9 @@ func PickStockSource(coord TileCoord, stores []StockStore, kind string, load flo
 	for index := range stores {
 		store := &stores[index]
 		if store.Stock.At(kind) <= load {
+			continue
+		}
+		if HexDistance(coord, store.Coord) > CART_DELIVERY_MAX_EDGES {
 			continue
 		}
 		if best == nil {
@@ -110,11 +116,15 @@ const CartDepartSeedSalt = 5291
 // CartQueueSeedSalt 是发车顺序随机的盐：换一档不会和别的随机域撞在一起。
 const CartQueueSeedSalt = 7331
 
-// CartDepartThreshold 是下一次发车的门槛：CartLoad..CartLoad+2 里随机挑一个，一车仍装 CartLoad。
-// 同一局、同一场、同一时刻永远同值，方便回放与测试。
-func CartDepartThreshold(mapSeed uint32, at float64, camp TileCoord) float64 {
+// CartDepartThreshold 是下一次发车的门槛：一车量..一车量+2 里随机挑一个，一车仍装一车量。
+// 同一局、同一场、同一时刻永远同值，方便回放与测试；load 缺省为 CartLoad。
+func CartDepartThreshold(mapSeed uint32, at float64, camp TileCoord, loads ...float64) float64 {
+	load := float64(CartLoad)
+	if len(loads) > 0 {
+		load = loads[0]
+	}
 	random := Mulberry32(MixSeed(mapSeed, u32(int64(at)), u32(int64(camp.Col)), u32(int64(camp.Row)), CartDepartSeedSalt))
-	return CartLoad + math.Floor(random()*float64(CartDepartJitter+1))
+	return load + math.Floor(random()*float64(CartDepartJitter+1))
 }
 
 // CartQueueOrder 是发车候选的随机序：同一局同一刻永远同序，方便回放与测试。

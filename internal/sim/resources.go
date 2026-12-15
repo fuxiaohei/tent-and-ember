@@ -12,14 +12,38 @@ import (
 // BasicResourceKinds 是 AGE I 就有的基础资源，资源栏第一行。
 var BasicResourceKinds = []string{"wood", "stone", "food", "fish"}
 
-// Age2ResourceKinds 是 AGE II 的资源，资源栏第二行；数值恒 0，生产与消耗后续对接。
+// Age2ResourceKinds 是 AGE II 的资源，资源栏第二行。
 var Age2ResourceKinds = []string{"plank", "smoked-fish", "coin"}
 
+// Age3ResourceKinds 是 AGE III 的产物资源。
+var Age3ResourceKinds = []string{"clay", "brick", "metal", "tools"}
+
+// Age3Row2Kinds / Age3Row3Kinds 是 AGE III 资源栏第二 / 三行。
+var Age3Row2Kinds = []string{"plank", "smoked-fish", "clay", "brick"}
+var Age3Row3Kinds = []string{"metal", "tools", "coin"}
+
 // ResourceKinds 是资源种类，资源栏按这个顺序排。
-var ResourceKinds = []string{"wood", "stone", "food", "fish", "plank", "smoked-fish", "coin"}
+var ResourceKinds = []string{
+	"wood", "stone", "food", "fish",
+	"plank", "smoked-fish", "coin",
+	"clay", "brick", "metal", "tools",
+}
 
 // StoredResourceKinds 是占仓储容量的资源：金币是货币，不算仓储货物。
-var StoredResourceKinds = []string{"wood", "stone", "food", "fish", "plank", "smoked-fish"}
+var StoredResourceKinds = []string{"wood", "stone", "food", "fish", "plank", "smoked-fish", "clay", "brick", "metal", "tools"}
+
+// ResourceRowsOf 是资源栏的行：AGE I 一行、AGE II 两行、AGE III 三行（TS resourceRowsOf）。
+func ResourceRowsOf(age int) [][]string {
+	if age < 2 {
+		return [][]string{BASICResourceKindsCopy()}
+	}
+	if age >= 3 {
+		return [][]string{BASICResourceKindsCopy(), append([]string(nil), Age3Row2Kinds...), append([]string(nil), Age3Row3Kinds...)}
+	}
+	return [][]string{BASICResourceKindsCopy(), append([]string(nil), Age2ResourceKinds...)}
+}
+
+func BASICResourceKindsCopy() []string { return append([]string(nil), BasicResourceKinds...) }
 
 // IsStoredResourceKind 是这一种资源是否占仓储容量。
 func IsStoredResourceKind(kind string) bool {
@@ -35,6 +59,10 @@ type ResourceStock struct {
 	Plank      float64 `json:"plank"`
 	SmokedFish float64 `json:"smoked-fish"`
 	Coin       float64 `json:"coin"`
+	Clay       float64 `json:"clay"`
+	Brick      float64 `json:"brick"`
+	Metal      float64 `json:"metal"`
+	Tools      float64 `json:"tools"`
 }
 
 // At 动态读一种资源。
@@ -54,6 +82,14 @@ func (s ResourceStock) At(kind string) float64 {
 		return s.SmokedFish
 	case "coin":
 		return s.Coin
+	case "clay":
+		return s.Clay
+	case "brick":
+		return s.Brick
+	case "metal":
+		return s.Metal
+	case "tools":
+		return s.Tools
 	}
 	return 0
 }
@@ -75,6 +111,14 @@ func (s ResourceStock) With(kind string, amount float64) ResourceStock {
 		s.SmokedFish = amount
 	case "coin":
 		s.Coin = amount
+	case "clay":
+		s.Clay = amount
+	case "brick":
+		s.Brick = amount
+	case "metal":
+		s.Metal = amount
+	case "tools":
+		s.Tools = amount
 	}
 	return s
 }
@@ -100,6 +144,10 @@ type TrendStates struct {
 	Plank      TrendState `json:"plank"`
 	SmokedFish TrendState `json:"smoked-fish"`
 	Coin       TrendState `json:"coin"`
+	Clay       TrendState `json:"clay"`
+	Brick      TrendState `json:"brick"`
+	Metal      TrendState `json:"metal"`
+	Tools      TrendState `json:"tools"`
 }
 
 // At 动态读一种资源的趋势。
@@ -119,6 +167,14 @@ func (t TrendStates) At(kind string) TrendState {
 		return t.SmokedFish
 	case "coin":
 		return t.Coin
+	case "clay":
+		return t.Clay
+	case "brick":
+		return t.Brick
+	case "metal":
+		return t.Metal
+	case "tools":
+		return t.Tools
 	}
 	return TrendState{}
 }
@@ -140,6 +196,14 @@ func (t TrendStates) With(kind string, v TrendState) TrendStates {
 		t.SmokedFish = v
 	case "coin":
 		t.Coin = v
+	case "clay":
+		t.Clay = v
+	case "brick":
+		t.Brick = v
+	case "metal":
+		t.Metal = v
+	case "tools":
+		t.Tools = v
 	}
 	return t
 }
@@ -151,6 +215,7 @@ var FlatTrend = TrendState{Shown: "flat", Pending: nil}
 var FlatTrends = TrendStates{
 	Wood: FlatTrend, Stone: FlatTrend, Food: FlatTrend, Fish: FlatTrend,
 	Plank: FlatTrend, SmokedFish: FlatTrend, Coin: FlatTrend,
+	Clay: FlatTrend, Brick: FlatTrend, Metal: FlatTrend, Tools: FlatTrend,
 }
 
 // TrendDeadband 是趋势死区：差值绝对值不到半点就当平，产量的零头不算方向。

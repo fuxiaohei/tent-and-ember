@@ -41,8 +41,10 @@ type PetitionFestivalSlot struct {
 
 // PetitionPoolState 是愿望池的筛选用状态：四类愿望各自够不够格都从这里读。
 type PetitionPoolState struct {
-	Age         int
-	Present     []PlaceableBuilding // 镇上已经有的建筑（含在建，伐木场系归一档）：有的不进池
+	Age int
+	// Techs 是已买下的科技卡：科技没解锁的建筑不进愿望池（v0.4.8）。
+	Techs       []string
+	Present     []PlaceableBuilding // 镇上已经有的建筑（含在建）：升级系归一后有的不进池
 	MealChoices []MealKind          // 小镇口粮勾选
 	SmokedFish  float64             // 营地 + 仓库的熏鱼存货
 	Festival    PetitionFestivalSlot
@@ -53,9 +55,13 @@ type PetitionPoolState struct {
 // PetitionPoolOf 现在做得成的愿望池：building 每座缺的建筑各一条，其余三类够格各一条。
 // 摇不出就是空池（这一期空着，到下一个节点再试）。
 func PetitionPoolOf(state PetitionPoolState) []PetitionWish {
+	present := make([]PlaceableBuilding, 0, len(state.Present))
+	for _, building := range state.Present {
+		present = append(present, UpgradeFamilyOf(building))
+	}
 	pool := []PetitionWish{}
-	for _, building := range BuildMenuOf(state.Age) {
-		if containsBuilding(state.Present, building) {
+	for _, building := range BuildMenuOf(state.Age, state.Techs) {
+		if containsBuilding(present, building) {
 			continue
 		}
 		pool = append(pool, PetitionWish{Kind: PetitionBuilding, Building: building})
@@ -116,7 +122,15 @@ type PetitionWorld struct {
 func PetitionFulfilled(petition Petition, world PetitionWorld) bool {
 	switch petition.Kind {
 	case PetitionBuilding:
-		return petition.Building != "" && containsBuilding(world.Built, petition.Building)
+		if petition.Building == "" {
+			return false
+		}
+		for _, entry := range world.Built {
+			if UpgradeFamilyOf(entry) == petition.Building {
+				return true
+			}
+		}
+		return false
 	case PetitionSmokedFish:
 		return containsMeal(world.MealChoices, "smoked-fish")
 	case PetitionFestival:

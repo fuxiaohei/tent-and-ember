@@ -11,8 +11,10 @@ import (
 
 // 选附属格的随机盐：和吃饭 / 发车分开，换一档不会撞域（TS 模块内常量，未导出）。
 const (
-	campUpgradeSeedSalt   uint32 = 6199
-	timberUpgradeSeedSalt uint32 = 6263
+	campUpgradeSeedSalt      uint32 = 6199
+	timberUpgradeSeedSalt    uint32 = 6263
+	quarryUpgradeSeedSalt    uint32 = 6421
+	residenceUpgradeSeedSalt uint32 = 6481
 )
 
 // u32 是 JS ToUint32 的位模式转换（sim jscompat 的同款助手未导出）：
@@ -87,6 +89,14 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 			return nil
 		}
 		input.Place = nil
+		techOwned := []string{}
+		if current := tech.Get(); current != nil {
+			techOwned = current.Owned
+		}
+		// 科技没解锁的建筑当没点
+		if sim.IsBuildingLocked(request.Building, techOwned) {
+			return nil
+		}
 		siteList := *sites.Get()
 		store := storage.Get()
 		var fields []sim.TileCoord
@@ -101,7 +111,8 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 		if spot := caravanPost.Get(); spot != nil {
 			post = &spot.Coord
 		}
-		if sim.PlaceBlock(request.Building, request.Coord, tiles.Get(), siteList, stock, fields, post) != "" {
+		if sim.PlaceBlockAt(request.Building, request.Coord, tiles.Get(), siteList, stock, fields, post,
+			*roads.Get(), time.Get().Seconds) != "" {
 			return nil
 		}
 		cost := sim.BuildCostOf(request.Building)
@@ -429,6 +440,163 @@ var UpgradeLumberCamp = ecs.NewSystem("Game/UpgradeLumberCamp",
 		nextSites := make([]sim.BuildSite, len(siteList))
 		copy(nextSites, siteList)
 		nextSites[index].Building = "timber-camp"
+		nextSites[index].Annexes = []sim.TileCoord{pick}
+		nextSites[index].StartedAt = &now
+		sites.Set(&nextSites)
+		return nil
+	})
+
+// UpgradeQuarry 是采石场升级石料场：科技解锁、建成了、边上有一格采完石头的空格才动 ——
+// 随机挑一个附属格，主格工地换 stone-yard、记下附属格、立即重走两段施工；岗位照旧。
+var UpgradeQuarry = ecs.NewSystem("Game/UpgradeQuarry",
+	ecs.Spec{
+		Resources: map[string]ecs.ResourceAccess{
+			"sites":       ecs.WriteResource(Sites),
+			"tech":        ecs.ReadResource(Tech),
+			"plantations": ecs.ReadResource(Plantations),
+			"caravanPost": ecs.ReadResource(CaravanPost),
+			"tiles":       ecs.ReadResource(Tiles),
+			"grid":        ecs.ReadResource(Grid),
+			"time":        ecs.ReadResource(Time),
+		},
+		Services: map[string]ecs.ServiceAccess{"input": ecs.Use(HostInput)},
+	},
+	func(ctx *ecs.SystemContext) error {
+		input := ecs.ServiceAs[*HostInputState](ctx.Services, "input")
+		coord := input.UpgradeQuarry
+		input.UpgradeQuarry = nil
+		if coord == nil {
+			return nil
+		}
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()
+		if tech == nil || !slices.Contains(tech.Owned, "dig-stone") {
+			return nil
+		}
+		sites := ecs.ResW[*[]sim.BuildSite](ctx.Resources, "sites")
+		siteList := *sites.Get()
+		index := -1
+		for i := range siteList {
+			if siteList[i].Building == "quarry" && sim.SameCoord(&siteList[i].Coord, coord) {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return nil
+		}
+		site := siteList[index]
+		tileMap := ecs.ResR[*sim.TileMap](ctx.Resources, "tiles").Get()
+		fields := []sim.TileCoord{}
+		for _, farm := range *ecs.ResR[*[]sim.PlantationFarm](ctx.Resources, "plantations").Get() {
+			fields = append(fields, farm.Order...)
+		}
+		var post *sim.TileCoord
+		if spot := ecs.ResR[*sim.CaravanPostSpot](ctx.Resources, "caravanPost").Get(); spot != nil {
+			c := spot.Coord
+			post = &c
+		}
+		now := ecs.ResR[*sim.WorldTime](ctx.Resources, "time").Get().Seconds
+		if sim.QuarryUpgradeBlock(site, tileMap, siteList, fields, post, now) != "" {
+			return nil
+		}
+		candidates := sim.QuarryAnnexCandidates(site.Coord, tileMap, siteList, fields, post)
+		roll := sim.Mulberry32(sim.MixSeed(ecs.ResR[*sim.MapShape](ctx.Resources, "grid").Get().Seed,
+			u32(int64(math.Floor(now))), quarryUpgradeSeedSalt))()
+		pick := candidates[int(math.Floor(roll*float64(len(candidates))))]
+		nextSites := make([]sim.BuildSite, len(siteList))
+		copy(nextSites, siteList)
+		nextSites[index].Building = "stone-yard"
+		nextSites[index].Annexes = []sim.TileCoord{pick}
+		nextSites[index].StartedAt = &now
+		sites.Set(&nextSites)
+		return nil
+	})
+
+// UpgradeResidence 是住宅升级石造住宅：科技解锁、建成了、付得起、边上还有空位才动 ——
+// 随机挑一个附属格，扣 50 木 50 石，主格工地换 stone-residence 并立即重走两段施工。
+var UpgradeResidence = ecs.NewSystem("Game/UpgradeResidence",
+	ecs.Spec{
+		Resources: map[string]ecs.ResourceAccess{
+			"sites":       ecs.WriteResource(Sites),
+			"storage":     ecs.WriteResource(Storage),
+			"tech":        ecs.ReadResource(Tech),
+			"plantations": ecs.ReadResource(Plantations),
+			"caravanPost": ecs.ReadResource(CaravanPost),
+			"tiles":       ecs.ReadResource(Tiles),
+			"grid":        ecs.ReadResource(Grid),
+			"time":        ecs.ReadResource(Time),
+		},
+		Services: map[string]ecs.ServiceAccess{"input": ecs.Use(HostInput)},
+	},
+	func(ctx *ecs.SystemContext) error {
+		input := ecs.ServiceAs[*HostInputState](ctx.Services, "input")
+		coord := input.UpgradeResidence
+		input.UpgradeResidence = nil
+		if coord == nil {
+			return nil
+		}
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()
+		if tech == nil || !slices.Contains(tech.Owned, "stone-residence") {
+			return nil
+		}
+		sites := ecs.ResW[*[]sim.BuildSite](ctx.Resources, "sites")
+		siteList := *sites.Get()
+		index := -1
+		for i := range siteList {
+			if siteList[i].Building == "residence" && sim.SameCoord(&siteList[i].Coord, coord) {
+				index = i
+				break
+			}
+		}
+		if index < 0 {
+			return nil
+		}
+		site := siteList[index]
+		tileMap := ecs.ResR[*sim.TileMap](ctx.Resources, "tiles").Get()
+		fields := []sim.TileCoord{}
+		for _, farm := range *ecs.ResR[*[]sim.PlantationFarm](ctx.Resources, "plantations").Get() {
+			fields = append(fields, farm.Order...)
+		}
+		storageCell := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
+		store := storageCell.Get()
+		stock := store.Camp
+		for _, warehouse := range store.Warehouses {
+			stock = sim.AddStock(stock, warehouse.Stock)
+		}
+		now := ecs.ResR[*sim.WorldTime](ctx.Resources, "time").Get().Seconds
+		var post *sim.TileCoord
+		if spot := ecs.ResR[*sim.CaravanPostSpot](ctx.Resources, "caravanPost").Get(); spot != nil {
+			c := spot.Coord
+			post = &c
+		}
+		if sim.ResidenceUpgradeBlock(site, tileMap, siteList, fields, stock, post, now) != "" {
+			return nil
+		}
+		candidates := sim.AnnexCandidates(site.Coord, tileMap, siteList, fields, post)
+		roll := sim.Mulberry32(sim.MixSeed(ecs.ResR[*sim.MapShape](ctx.Resources, "grid").Get().Seed,
+			u32(int64(math.Floor(now))), residenceUpgradeSeedSalt))()
+		pick := candidates[int(math.Floor(roll*float64(len(candidates))))]
+		stocks := make([]sim.ResourceStock, 0, len(store.Warehouses)+1)
+		stocks = append(stocks, store.Camp)
+		for _, warehouse := range store.Warehouses {
+			stocks = append(stocks, warehouse.Stock)
+		}
+		paid, ok := sim.SpendResources(stocks, sim.ResidenceUpgradeCostOf())
+		if !ok {
+			return nil
+		}
+		nextStore := *store
+		nextStore.Camp = paid[0]
+		warehouses := make([]sim.WarehouseStore, len(store.Warehouses))
+		copy(warehouses, store.Warehouses)
+		for i := range warehouses {
+			warehouses[i].Stock = paid[i+1]
+		}
+		nextStore.Warehouses = warehouses
+		storageCell.Set(&nextStore)
+		nextSites := make([]sim.BuildSite, len(siteList))
+		copy(nextSites, siteList)
+		nextSites[index].Building = "stone-residence"
 		nextSites[index].Annexes = []sim.TileCoord{pick}
 		nextSites[index].StartedAt = &now
 		sites.Set(&nextSites)

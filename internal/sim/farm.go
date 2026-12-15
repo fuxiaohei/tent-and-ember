@@ -114,12 +114,26 @@ func equalFloatPtr(a, b *float64) bool {
 	return *a == *b
 }
 
-// CropChoicesOf 是这座种植园能选的作物：玉米要买下 Corn 科技（TS cropChoicesOf）。
+// CropChoicesOf 是这座种植园能选的作物：新作物要买下解锁它的科技卡（TS cropChoicesOf）。
 func CropChoicesOf(owned []string) []string {
+	choices := []string{"berry"}
 	if slices.Contains(owned, "corn") {
-		return []string{"berry", "corn"}
+		choices = append(choices, "corn")
 	}
-	return []string{"berry"}
+	if slices.Contains(owned, "cabbage-head") {
+		choices = append(choices, "cabbage")
+	}
+	if slices.Contains(owned, "wheat-ear") {
+		choices = append(choices, "wheat")
+	}
+	return choices
+}
+
+func cropSpecOf(crop string) CropSpec {
+	if spec, ok := CropSpecs[crop]; ok {
+		return spec
+	}
+	return BerrySpec
 }
 
 // FarmFieldView 是喂给场景 / 地块卡：只包含已经种下的田。
@@ -149,10 +163,11 @@ func FieldStageOf(field FarmField) (string, bool) {
 	if field.HarvestedAt != nil {
 		return "harvested", true
 	}
-	if field.GrownSeconds < CropSproutGameSeconds {
+	spec := cropSpecOf(field.Crop)
+	if field.GrownSeconds < spec.SproutGameSeconds {
 		return "sown", true
 	}
-	if field.GrownSeconds < CropGrowGameSeconds {
+	if field.GrownSeconds < spec.GrowGameSeconds {
 		return "growing", true
 	}
 	return "ripe", true
@@ -168,7 +183,7 @@ func FieldRemainingOf(field FarmField) float64 {
 
 // FieldProgressOf 是田长到熟的进度 0~1：从种下算起，熟了封顶。
 func FieldProgressOf(field FarmField) float64 {
-	return math.Min(1, field.GrownSeconds/CropGrowGameSeconds)
+	return math.Min(1, field.GrownSeconds/cropSpecOf(field.Crop).GrowGameSeconds)
 }
 
 // FarmSlots 是一座种植园能种的邻格：走得过、没树石、没建筑、没商队出现点、没别家田。
@@ -374,9 +389,10 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 				fields[index] = field
 				continue
 			}
-			grown := math.Min(CropGrowGameSeconds, field.GrownSeconds+preWinter)
+			spec := cropSpecOf(field.Crop)
+			grown := math.Min(spec.GrowGameSeconds, field.GrownSeconds+preWinter)
 			harvesting := farm.Harvest != nil && farm.Harvest.Field == index
-			if !harvesting && grown < CropGrowGameSeconds {
+			if !harvesting && grown < spec.GrowGameSeconds {
 				field.GrownSeconds = grown
 				fields[index] = field
 				continue
@@ -406,12 +422,13 @@ func AdvanceFarm(farm PlantationFarm, now float64, seed uint32, frozen, paused, 
 			fields[index] = field
 			continue
 		}
-		grown := math.Min(CropGrowGameSeconds, field.GrownSeconds+growSeconds)
+		spec := cropSpecOf(field.Crop)
+		grown := math.Min(spec.GrowGameSeconds, field.GrownSeconds+growSeconds)
 		if grown == field.GrownSeconds {
 			fields[index] = field
 			continue
 		}
-		justRipe := grown >= CropGrowGameSeconds && field.RipenedAt == nil
+		justRipe := grown >= spec.GrowGameSeconds && field.RipenedAt == nil
 		if justRipe {
 			pendingPlant = true
 		}

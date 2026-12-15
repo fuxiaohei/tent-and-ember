@@ -158,11 +158,7 @@ var SettlePetitions = ecs.NewSystem("Game/SettlePetitions",
 		age := ecs.ResR[*sim.ExperienceRuntime](ctx.Resources, "experience").Get().State.Age
 		present := []sim.PlaceableBuilding{}
 		for _, site := range sites {
-			if site.Building == "timber-camp" {
-				present = append(present, "lumber-camp")
-			} else {
-				present = append(present, site.Building)
-			}
+			present = append(present, site.Building)
 		}
 		berryFarms := 0
 		for _, farm := range *ecs.ResR[*[]sim.PlantationFarm](ctx.Resources, "plantations").Get() {
@@ -172,6 +168,7 @@ var SettlePetitions = ecs.NewSystem("Game/SettlePetitions",
 		}
 		pool := sim.PetitionPoolOf(sim.PetitionPoolState{
 			Age:         age,
+			Techs:       techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()),
 			Present:     present,
 			MealChoices: ecs.ResR[*sim.MealPlanState](ctx.Resources, "mealPlan").Get().Choices,
 			SmokedFish:  smokedFish,

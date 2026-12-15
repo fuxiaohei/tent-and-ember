@@ -7,6 +7,7 @@ import "testing"
 
 var petitionBasePool = PetitionPoolState{
 	Age:         2,
+	Techs:       nil,
 	Present:     nil,
 	MealChoices: []MealKind{"food", "fish"},
 	SmokedFish:  0,
@@ -66,8 +67,8 @@ func TestPetitionPoolOf(t *testing.T) {
 	})))
 	wantAge2 := []string{
 		"building:lumber-camp", "building:quarry", "building:fishery", "building:plantation",
-		"building:warehouse", "building:residence",
-		"building:sawmill", "building:market", "building:smokehouse",
+		"building:sawmill", "building:smokehouse",
+		"building:warehouse", "building:residence", "building:market",
 	}
 	wantAge1 := []string{
 		"building:lumber-camp", "building:quarry", "building:fishery", "building:plantation",
@@ -75,8 +76,7 @@ func TestPetitionPoolOf(t *testing.T) {
 	}
 	wantPresent := []string{
 		"building:quarry", "building:fishery", "building:plantation",
-		"building:warehouse", "building:residence",
-		"building:sawmill", "building:market",
+		"building:sawmill", "building:warehouse", "building:residence", "building:market",
 	}
 	if !equalStrings(age2, wantAge2) {
 		t.Errorf("age2 池 %v ≠ %v", age2, wantAge2)
@@ -265,5 +265,39 @@ func TestPetitionNodeAfter(t *testing.T) {
 	}
 	if got, want := PetitionNodeAfter(day+10*3600), day+float64(DayGameSeconds)+PetitionHour*3600; got != want {
 		t.Errorf("过点 %v ≠ %v", got, want)
+	}
+}
+
+func TestPetitionV048TechAndUpgradeFamily(t *testing.T) {
+	base := petitionBasePool
+	// 砖窑愿望看科技
+	if petitionHas(PetitionPoolOf(base), "building:brick-kiln") {
+		t.Fatal("没科技不该求砖窑")
+	}
+	withTech := base
+	withTech.Techs = []string{"bricks"}
+	if !petitionHas(PetitionPoolOf(withTech), "building:brick-kiln") {
+		t.Fatal("买了 bricks 该求砖窑")
+	}
+	// 升级系归一：石造居所不再求居所、石料场不再求采石场、timber-camp 不再求 lumber-camp
+	stoneHome := base
+	stoneHome.Present = []PlaceableBuilding{"stone-residence"}
+	if petitionHas(PetitionPoolOf(stoneHome), "building:residence") {
+		t.Fatal("石造住宅不该再求住宅")
+	}
+	stoneYard := base
+	stoneYard.Present = []PlaceableBuilding{"stone-yard"}
+	if petitionHas(PetitionPoolOf(stoneYard), "building:quarry") {
+		t.Fatal("石料场不该再求采石场")
+	}
+	timber := base
+	timber.Present = []PlaceableBuilding{"timber-camp"}
+	if petitionHas(PetitionPoolOf(timber), "building:lumber-camp") {
+		t.Fatal("timber camp 不该再求伐木场")
+	}
+	// 实现判定同样按升级系归一
+	wish := Petition{PetitionWish: PetitionWish{Kind: PetitionBuilding, Building: "residence"}}
+	if !PetitionFulfilled(wish, PetitionWorld{Built: []PlaceableBuilding{"stone-residence"}}) {
+		t.Fatal("石造住宅应满足住宅愿望")
 	}
 }

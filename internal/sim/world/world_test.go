@@ -1241,7 +1241,7 @@ func TestWorldWarehouse(t *testing.T) {
 	wtEq(t, "仓库建成", wtFindSite(t, w.View(), "warehouse").Stage, "finished")
 	warehouseStore := wtStoreAt(t, w.View(), warehouseSpot)
 	wtEq(t, "仓库 building", warehouseStore.Building, "warehouse")
-	wtEq(t, "仓库 capacity", warehouseStore.Capacity, 1000)
+	wtEq(t, "仓库 capacity", warehouseStore.Capacity, 1200)
 	wtEq(t, "仓库 total", warehouseStore.Total, 0)
 	wtEq(t, "营地 capacity", wtStoreAt(t, w.View(), camp).Capacity, 600)
 
@@ -1727,7 +1727,8 @@ func TestWorldCartOverflowReturned(t *testing.T) {
 func TestWorldBuildCost(t *testing.T) {
 	// 建造从仓储扣费：不够就不落，两种都够就各扣
 	seed := u32(1)
-	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Seed: &seed, StartSeconds: sim.StartGameSeconds})
+	stock55 := sim.ResourceStock{Wood: 55, Stone: 0, Food: 0, Fish: 0}
+	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Seed: &seed, StartSeconds: sim.StartGameSeconds, Resources: &stock55})
 	camp := wtFirstOK(t, w.View().Grid.Cells, w.View().Tiles, nil, "base-camp")
 	w.Input.Place = &sim.PlaceRequest{Building: "base-camp", Coord: camp}
 	w.Tick()
@@ -1735,16 +1736,16 @@ func TestWorldBuildCost(t *testing.T) {
 	lumberSpot := wtFree(t, w.View(), "lumber-camp")
 	w.Input.Place = &sim.PlaceRequest{Building: "lumber-camp", Coord: lumberSpot}
 	w.Tick()
-	// 默认 50 木，伐木场扣 20
+	// 55 木，伐木场扣 20
 	wtEq(t, "sites", len(w.View().Sites), 2)
-	wtEq(t, "storage.wood", w.View().Storage.Wood, 30.0)
+	wtEq(t, "storage.wood", w.View().Storage.Wood, 35.0)
 
 	// 采石场 40 木：不够就不落，资源原样
 	quarrySpot := wtFree(t, w.View(), "quarry")
 	w.Input.Place = &sim.PlaceRequest{Building: "quarry", Coord: quarrySpot}
 	w.Tick()
 	wtEq(t, "sites", len(w.View().Sites), 2)
-	wtEq(t, "storage.wood", w.View().Storage.Wood, 30.0)
+	wtEq(t, "storage.wood", w.View().Storage.Wood, 35.0)
 
 	// 费用两种都够才落地：仓库 50 木 + 10 石，各扣到 0
 	richSeed := u32(1)

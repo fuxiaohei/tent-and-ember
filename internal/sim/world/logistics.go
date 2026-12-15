@@ -68,7 +68,7 @@ var RegisterWarehouses = ecs.NewSystem("Game/RegisterWarehouses",
 		store := storage.Get()
 		missing := []sim.BuildSite{}
 		for _, site := range *sites.Get() {
-			if site.Building != "warehouse" {
+			if _, ok := sim.StorageCapacityOf(site.Building); !ok || sim.IsCampBuilding(site.Building) {
 				continue
 			}
 			registered := false
@@ -88,7 +88,7 @@ var RegisterWarehouses = ecs.NewSystem("Game/RegisterWarehouses",
 		warehouses := make([]sim.WarehouseStore, 0, len(store.Warehouses)+len(missing))
 		warehouses = append(warehouses, store.Warehouses...)
 		for _, site := range missing {
-			warehouses = append(warehouses, sim.WarehouseStore{Coord: site.Coord, Stock: sim.EmptyResources})
+			warehouses = append(warehouses, sim.WarehouseStore{Coord: site.Coord, Building: site.Building, Stock: sim.EmptyResources})
 		}
 		next := *store
 		next.Warehouses = warehouses
@@ -106,6 +106,8 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		"plantations": ecs.WriteResource(Plantations),
 		"sawmills":    ecs.WriteResource(Sawmills),
 		"smokehouses": ecs.WriteResource(Smokehouses),
+		"brickKilns":  ecs.WriteResource(BrickKilns),
+		"workshops":   ecs.WriteResource(Workshops),
 		"carts":       ecs.WriteResource(Carts),
 		"storage":     ecs.WriteResource(Storage),
 		"chronicle":   ecs.WriteResource(Chronicle),
@@ -121,6 +123,8 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		plantations := ecs.ResW[*[]sim.PlantationFarm](ctx.Resources, "plantations")
 		sawmills := ecs.ResW[*[]sim.SawmillWork](ctx.Resources, "sawmills")
 		smokehouses := ecs.ResW[*[]sim.SmokehouseWork](ctx.Resources, "smokehouses")
+		brickKilns := ecs.ResW[*[]sim.BrickKilnWork](ctx.Resources, "brickKilns")
+		workshops := ecs.ResW[*[]sim.WorkshopWork](ctx.Resources, "workshops")
 		carts := ecs.ResW[*[]sim.CartTrip](ctx.Resources, "carts")
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
 		roads := ecs.ResR[*[]sim.RoadLink](ctx.Resources, "roads")
@@ -134,6 +138,8 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		farmStates := *plantations.Get()
 		millStates := *sawmills.Get()
 		shopStates := *smokehouses.Get()
+		kilnStates := *brickKilns.Get()
+		forgeStates := *workshops.Get()
 		cartStates := *carts.Get()
 		var campSite *sim.BuildSite
 		for index := range allSites {
@@ -190,7 +196,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 			if index < 0 {
 				return amount
 			}
-			result := sim.StoreResource(warehouses[index].Stock, kind, amount, logiCapacity("warehouse"))
+			building := warehouses[index].Building
+			if building == "" {
+				building = "warehouse"
+			}
+			result := sim.StoreResource(warehouses[index].Stock, kind, amount, logiCapacity(building))
 			mapped := make([]sim.WarehouseStore, len(warehouses))
 			copy(mapped, warehouses)
 			mapped[index].Stock = result.Stock
@@ -203,6 +213,8 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		nextFarms := farmStates
 		nextMills := millStates
 		nextShops := shopStates
+		nextKilns := kilnStates
+		nextForges := forgeStates
 		nextCarts := []sim.CartTrip{}
 		cartsChanged := false
 		delivered := 0        // 这一趟到货几车（镇志 deliveries 计数）
@@ -232,6 +244,18 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 						return state
 					})
 					nextShops = logiMap(nextShops, func(state sim.SmokehouseWork) sim.SmokehouseWork {
+						if sim.SameCoord(&state.Coord, &trip.Camp) {
+							state.Stored += leftover
+						}
+						return state
+					})
+					nextKilns = logiMap(nextKilns, func(state sim.BrickKilnWork) sim.BrickKilnWork {
+						if sim.SameCoord(&state.Coord, &trip.Camp) {
+							state.Stored += leftover
+						}
+						return state
+					})
+					nextForges = logiMap(nextForges, func(state sim.WorkshopWork) sim.WorkshopWork {
 						if sim.SameCoord(&state.Coord, &trip.Camp) {
 							state.Stored += leftover
 						}
@@ -392,6 +416,54 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					From: sim.AccessTileOf(shop.Coord, "smokehouse", allTiles),
 				})
 			}
+			for _, kiln := range nextKilns {
+				site := logiFindSite(allSites, kiln.Coord)
+				if site == nil || site.Paused || len(site.Workers) == 0 {
+					continue
+				}
+				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
+					continue
+				}
+				sendAt := float64(sim.CartLoad)
+				if kiln.SendAt != nil {
+					sendAt = *kiln.SendAt
+				}
+				if kiln.Stored < sendAt {
+					continue
+				}
+				if logiCartAt(nextCarts, kiln.Coord) {
+					continue
+				}
+				candidates = append(candidates, logiCartCandidate{
+					Camp: kiln.Coord,
+					Kind: "brick",
+					From: sim.AccessTileOf(kiln.Coord, "brick-kiln", allTiles),
+				})
+			}
+			for _, forge := range nextForges {
+				site := logiFindSite(allSites, forge.Coord)
+				if site == nil || site.Paused || len(site.Workers) == 0 {
+					continue
+				}
+				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
+					continue
+				}
+				sendAt := float64(sim.CartLoad)
+				if forge.SendAt != nil {
+					sendAt = *forge.SendAt
+				}
+				if forge.Stored < sendAt {
+					continue
+				}
+				if logiCartAt(nextCarts, forge.Coord) {
+					continue
+				}
+				candidates = append(candidates, logiCartCandidate{
+					Camp: forge.Coord,
+					Kind: "tools",
+					From: sim.AccessTileOf(forge.Coord, "workshop", allTiles),
+				})
+			}
 			for _, candidate := range sim.CartQueueOrder(mapSeed, now, candidates) {
 				dest, ok := sim.PickStoreForCart(sim.StoreOptionsWithInFlight(options, nextCarts), sim.CartLoad, func(to sim.TileCoord) int {
 					route := sim.RouteBetween(candidate.From, to, allRoads, allTiles, false)
@@ -436,6 +508,22 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					}
 					return state
 				})
+				nextKilns = logiMap(nextKilns, func(state sim.BrickKilnWork) sim.BrickKilnWork {
+					if sim.SameCoord(&state.Coord, &candidate.Camp) {
+						state.Stored -= sim.CartLoad
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.SendAt = &sendAt
+					}
+					return state
+				})
+				nextForges = logiMap(nextForges, func(state sim.WorkshopWork) sim.WorkshopWork {
+					if sim.SameCoord(&state.Coord, &candidate.Camp) {
+						state.Stored -= sim.CartLoad
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.SendAt = &sendAt
+					}
+					return state
+				})
 				listsRebuilt = true
 				cartsChanged = true
 			}
@@ -460,6 +548,10 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 			sawmills.Set(&resultMills)
 			resultShops := nextShops
 			smokehouses.Set(&resultShops)
+			resultKilns := nextKilns
+			brickKilns.Set(&resultKilns)
+			resultForges := nextForges
+			workshops.Set(&resultForges)
 		}
 		// TS camp !== store.camp || warehouses !== store.warehouses || past !== store.past
 		//   || sampledAt !== store.sampledAt || trends !== store.trends

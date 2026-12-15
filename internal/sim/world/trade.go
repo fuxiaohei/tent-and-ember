@@ -20,11 +20,12 @@ func tradeIsWholeLots(lots float64) bool {
 var TradeResources = ecs.NewSystem("Game/TradeResources",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{
-			"time":      ecs.ReadResource(Time),
-			"grid":      ecs.ReadResource(Grid),
-			"caravan":   ecs.ReadResource(Caravan),
-			"storage":   ecs.WriteResource(Storage),
-			"chronicle": ecs.WriteResource(Chronicle),
+			"time":       ecs.ReadResource(Time),
+			"grid":       ecs.ReadResource(Grid),
+			"caravan":    ecs.ReadResource(Caravan),
+			"storage":    ecs.WriteResource(Storage),
+			"chronicle":  ecs.WriteResource(Chronicle),
+			"experience": ecs.ReadResource(Experience),
 		},
 		Services: map[string]ecs.ServiceAccess{"input": ecs.Use[*HostInputState](HostInput)},
 	},
@@ -50,7 +51,8 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 			return nil
 		}
 		// 只认本次清单里的整步：清单外的键不看，非整数 / 负数当没点
-		offer := sim.TradeOfferOf(sim.TradeSpecs, gridCell.Get().Seed, trip.Year,
+		age := ecs.ResR[*sim.ExperienceRuntime](ctx.Resources, "experience").Get().State.Age
+		offer := sim.TradeOfferOf(sim.TradePoolOf(age), gridCell.Get().Seed, trip.Year,
 			sim.MarketRateAt(timeCell.Get().Seconds, gridCell.Get().Seed))
 		var costs []sim.ResourceCost
 		coins := 0.0
@@ -258,8 +260,12 @@ var BuyResources = ecs.NewSystem("Game/BuyResources",
 			}
 		}
 		capacities = append(capacities, campCapacity)
-		for range store.Warehouses {
-			cap, _ := sim.StorageCapacityOf("warehouse")
+		for _, warehouse := range store.Warehouses {
+			building := warehouse.Building
+			if building == "" {
+				building = "warehouse"
+			}
+			cap, _ := sim.StorageCapacityOf(building)
 			capacities = append(capacities, cap)
 		}
 		// 全城放不下整单就整单拒绝：不静默丢货

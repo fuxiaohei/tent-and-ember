@@ -99,9 +99,16 @@ type TradeOfferView struct {
 	Max float64
 }
 
-// TechView 是科技：已买下的 id 按买下顺序；科技区只显示还没买的那几张。
+// TechOfferView 是科技区一张卡（TS TechCard：id + 费用）。
+type TechOfferView struct {
+	ID   string             `json:"id"`
+	Cost []sim.ResourceCost `json:"cost"`
+}
+
+// TechView 是科技：已买下的 id 按买下顺序；科技区显示本期商队摆出来还没买的卡。
 type TechView struct {
-	Owned []string
+	Owned  []string
+	Offers []TechOfferView
 }
 
 // TradeView 是交易的读值：能不能卖 + 本次来访的可卖清单。
@@ -133,6 +140,10 @@ type SiteView struct {
 	// LumberUpgrade 是伐木场升级成 timber camp 卡在哪一项：nil = 不带这一项（没解锁科技），
 	// 指向 "" ⇔ TS null = 可以升级。
 	LumberUpgrade *string
+	// QuarryUpgrade 是采石场升级石料场卡在哪一项（v0.4.8）。
+	QuarryUpgrade *string
+	// ResidenceUpgrade 是住宅升级石造住宅卡在哪一项（v0.4.8）。
+	ResidenceUpgrade *string
 	// Harvest 是建成的伐木场带采集读值；别的建筑没有。
 	Harvest *HarvestView
 	// Farm 是建成的种植园带田与库存读值。
@@ -354,13 +365,17 @@ func (w *GameWorld) storeViewOf(state *sim.StoreState, camp *sim.TileCoord, camp
 		})
 	}
 	for _, warehouse := range state.Warehouses {
-		capacity, ok := sim.StorageCapacityOf("warehouse")
+		building := warehouse.Building
+		if building == "" {
+			building = "warehouse"
+		}
+		capacity, ok := sim.StorageCapacityOf(building)
 		if !ok {
 			capacity = 0
 		}
 		stores = append(stores, StoreView{
 			Coord:    warehouse.Coord,
-			Building: "warehouse",
+			Building: building,
 			Stock:    warehouse.Stock,
 			Capacity: capacity,
 			Total:    sim.StorageTotal(warehouse.Stock),
@@ -398,6 +413,8 @@ func (w *GameWorld) View() *WorldView {
 	plantations := resValue(w.runtime, Plantations)
 	sawmills := resValue(w.runtime, Sawmills)
 	smokehouses := resValue(w.runtime, Smokehouses)
+	brickKilns := resValue(w.runtime, BrickKilns)
+	workshops := resValue(w.runtime, Workshops)
 	store := resValue(w.runtime, Storage)
 	consumption := resValue(w.runtime, Consumption)
 	mealPlan := resValue(w.runtime, MealPlan)
@@ -431,6 +448,8 @@ func (w *GameWorld) View() *WorldView {
 		plantations,
 		sawmills,
 		smokehouses,
+		brickKilns,
+		workshops,
 		store,
 		consumption,
 		mealPlan,
@@ -534,7 +553,7 @@ func (w *GameWorld) View() *WorldView {
 	if caravanState != nil {
 		tradeYear = caravanState.Year
 	}
-	tradeOffer := sim.TradeOfferOf(sim.TradeSpecs, grid.Seed, tradeYear, sim.MarketRateAt(time.Seconds, grid.Seed))
+	tradeOffer := sim.TradeOfferOf(sim.TradePoolOf(experience.State.Age), grid.Seed, tradeYear, sim.MarketRateAt(time.Seconds, grid.Seed))
 	tradeLots := sim.TradableLotsOf(tradeOffer, derivedStorage)
 
 	// TradeView.reason："" ⇔ TS null = 可成交。
@@ -674,8 +693,19 @@ func (w *GameWorld) View() *WorldView {
 		petitionView = petitionViewOf(wish, result, name, time.Seconds)
 	}
 	tradeOwned := []string{}
+	tradeOffers := []TechOfferView{}
 	if tech != nil {
 		tradeOwned = tech.Owned
+		if tech.Offer != nil {
+			for _, id := range tech.Offer.IDs {
+				if slices.Contains(tradeOwned, id) {
+					continue
+				}
+				if spec := sim.TechSpecOf(id); spec != nil {
+					tradeOffers = append(tradeOffers, TechOfferView{ID: spec.ID, Cost: spec.Cost})
+				}
+			}
+		}
 	}
 
 	plantingViews := []PlantingView{}
@@ -721,6 +751,20 @@ func (w *GameWorld) View() *WorldView {
 				break
 			}
 		}
+		var kiln *sim.BrickKilnWork
+		for j := range *brickKilns {
+			if sim.SameCoord(&(*brickKilns)[j].Coord, &site.Coord) {
+				kiln = &(*brickKilns)[j]
+				break
+			}
+		}
+		var forge *sim.WorkshopWork
+		for j := range *workshops {
+			if sim.SameCoord(&(*workshops)[j].Coord, &site.Coord) {
+				forge = &(*workshops)[j]
+				break
+			}
+		}
 		var trip *sim.CartTrip
 		for j := range *carts {
 			if sim.SameCoord(&(*carts)[j].Camp, &site.Coord) {
@@ -760,6 +804,14 @@ func (w *GameWorld) View() *WorldView {
 			block := sim.LumberUpgradeBlock(site, tiles, *sites, w.cachedFieldSlots, postCoord, time.Seconds)
 			siteView.LumberUpgrade = &block
 		}
+		if site.Building == "quarry" && tech != nil && slices.Contains(tech.Owned, "dig-stone") {
+			block := sim.QuarryUpgradeBlock(site, tiles, *sites, w.cachedFieldSlots, postCoord, time.Seconds)
+			siteView.QuarryUpgrade = &block
+		}
+		if site.Building == "residence" && tech != nil && slices.Contains(tech.Owned, "stone-residence") {
+			block := sim.ResidenceUpgradeBlock(site, tiles, *sites, w.cachedFieldSlots, derivedStorage, postCoord, time.Seconds)
+			siteView.ResidenceUpgrade = &block
+		}
 		if mill != nil {
 			siteView.Process = &ProcessView{
 				Product: "plank",
@@ -781,6 +833,30 @@ func (w *GameWorld) View() *WorldView {
 				Stored:   math.Floor(shop.Stored),
 				Capacity: float64(sim.GatherCapacity),
 				Full:     shop.Stored >= sim.GatherCapacity,
+			}
+		}
+		if kiln != nil {
+			siteView.Process = &ProcessView{
+				Product: "brick",
+				Raws: []RawSlotView{
+					{Kind: "wood", Stored: kiln.RawWood, Capacity: float64(sim.SmokehouseRawCapacity)},
+					{Kind: "clay", Stored: kiln.RawClay, Capacity: float64(sim.SmokehouseRawCapacity)},
+				},
+				Stored:   math.Floor(kiln.Stored),
+				Capacity: float64(sim.GatherCapacity),
+				Full:     kiln.Stored >= sim.GatherCapacity,
+			}
+		}
+		if forge != nil {
+			siteView.Process = &ProcessView{
+				Product: "tools",
+				Raws: []RawSlotView{
+					{Kind: "wood", Stored: forge.RawWood, Capacity: float64(sim.SmokehouseRawCapacity)},
+					{Kind: "metal", Stored: forge.RawMetal, Capacity: float64(sim.SmokehouseRawCapacity)},
+				},
+				Stored:   math.Floor(forge.Stored),
+				Capacity: float64(sim.GatherCapacity),
+				Full:     forge.Stored >= sim.GatherCapacity,
 			}
 		}
 		if farmState != nil {
@@ -878,7 +954,7 @@ func (w *GameWorld) View() *WorldView {
 			Orders:    orderViews,
 			Buy:       buyOffer,
 			FreeSpace: freeSpace,
-			Tech:      TechView{Owned: tradeOwned},
+			Tech:      TechView{Owned: tradeOwned, Offers: tradeOffers},
 		},
 		Plantings:    plantingViews,
 		Fields:       w.cachedFields,
