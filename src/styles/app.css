@@ -76,13 +76,6 @@ button {
   cursor: grabbing;
 }
 
-/* 右上角第一行：目标条 + 单独的设置按钮 */
-.home_toprow {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
 /* 设置按钮：与顶栏同款圆角卡片，单颗齿轮 */
 .home_settings {
   display: grid;
@@ -112,15 +105,28 @@ button {
   outline-offset: 1px;
 }
 
-/* 右上角一列：目标条 + 设置按钮，右缘对齐 */
+/* 左上角：目标条，与顶部 card 同一高度 */
+.home_topleft {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.home_topleft > * {
+  pointer-events: auto;
+}
+
+/* 右上角：设置按钮，与顶部 card 同一高度 */
 .home_topright {
   position: absolute;
-  top: 16px;
-  right: 16px;
+  top: 18px;
+  right: 18px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 16px;
   pointer-events: none;
 }
 
@@ -318,13 +324,13 @@ button {
   color: #a1a1aa;
 }
 
-/* 目标条：时间栏与资源栏之间的一条按钮，点开正下方的镇志面板 */
+/* 目标条：左上角的一条按钮，点开正下方的镇志面板 */
 .home_goal {
   position: relative;
   z-index: var(--z-hud);
 }
 
-/* 镇志开着时压住资源栏与调试栏；时间栏的语种下拉仍压得住目标条 */
+/* 镇志开着时压住顶部 card */
 .home_goal:has(.home_goal-popups) {
   z-index: calc(var(--z-dock) + 1);
 }
@@ -391,11 +397,11 @@ button {
   outline-offset: 1px;
 }
 
-/* 目标行：标签 / 目标 / 进度 / 经验右对齐一排；按基线对齐——数字是 Baloo 2、中文回落系统字体，两种字体在行盒里的基线高度不同 */
+/* 目标行：标签 / 目标 / 进度 / 经验左对齐一排；按基线对齐——数字是 Baloo 2、中文回落系统字体，两种字体在行盒里的基线高度不同 */
 .home_goal-row {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 10px;
 }
 
@@ -435,11 +441,11 @@ button {
   white-space: nowrap;
 }
 
-/* 愿望行：愿望泡 + 一句文案，与目标行之间一条横线，右缘与目标行齐；线上下各留 8px */
+/* 愿望行：愿望泡 + 一句文案，与目标行之间一条横线，左缘与目标行齐；线上下各留 8px */
 .home_goal-petition {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 6px;
   border-top: 1px solid #d4d4d8;
   padding-top: 8px;
@@ -449,11 +455,11 @@ button {
   white-space: nowrap;
 }
 
-/* 镇志面板挂在按钮正下方，右缘与按钮对齐 */
+/* 镇志面板挂在按钮正下方，左缘与按钮对齐 */
 .home_goal-popups {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 2;
 }
 
@@ -661,23 +667,16 @@ button {
   white-space: nowrap;
 }
 
-/* 窗口放不进「时间栏 + 人口栏」一行（最长约 1029px）：右列整体挪到第二行 */
-@media (max-width: 1040px) {
-  .home_topright {
-    top: 72px;
+/* 窄窗时目标条与居中 card 同排会相撞：目标条落到 card 下方 */
+@media (max-width: 1360px) {
+  .home_topleft {
+    top: 92px;
   }
   .home_goal {
     max-width: 360px;
   }
   .home_goal-text {
     white-space: normal;
-  }
-}
-
-/* 资源栏与人口栏也放不进一行（最长约 891px）：右列落到资源栏下面 */
-@media (max-width: 900px) {
-  .home_topright {
-    top: 164px;
   }
 }
 

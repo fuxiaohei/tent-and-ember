@@ -704,23 +704,23 @@ export function HomeView(props: HomeViewProps) {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null && !photo()}>
+        <div class="home_topleft">
+          <GoalBar
+            goal={goal()}
+            age={experience().age}
+            founded={founded()}
+            chronicle={chronicle()}
+            petition={petition()}
+            open={openDock() === 'chronicle'}
+            onOpenReport={openChronicleReport}
+            onOpen={(open) => {
+              if (open) cancelPlacing()
+              setOpenDock(open ? 'chronicle' : null)
+            }}
+          />
+        </div>
         <div class="home_topright">
-          <div class="home_toprow">
-            <GoalBar
-              goal={goal()}
-              age={experience().age}
-              founded={founded()}
-              chronicle={chronicle()}
-              petition={petition()}
-              open={openDock() === 'chronicle'}
-              onOpenReport={openChronicleReport}
-              onOpen={(open) => {
-                if (open) cancelPlacing()
-                setOpenDock(open ? 'chronicle' : null)
-              }}
-            />
-            <SettingsBar onOpen={openSettings} />
-          </div>
+          <SettingsBar onOpen={openSettings} />
         </div>
         {/* 顶部居中 HUD 卡片区：后续 card 往这里加 */}
         <div class="home_hub">
