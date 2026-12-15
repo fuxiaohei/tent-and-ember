@@ -1,9 +1,23 @@
 package sim
 
 import (
+	"encoding/json"
 	"math"
 	"testing"
 )
+
+func TestV048CampFamilyAndProgressJSON(t *testing.T) {
+	if !IsCampBuilding("great-camp") || !IsHomeBuilding("great-camp") {
+		t.Fatal("great-camp 必须算营地与住处（v0.4.8）")
+	}
+	if IsHomeBuilding("brick-kiln") {
+		t.Fatal("砖窑不是住处")
+	}
+	data, err := json.Marshal(MilestoneProgress{Current: 44, Target: 150})
+	if err != nil || string(data) != `{"current":44,"target":150}` {
+		t.Fatalf("MilestoneProgress JSON = %s, %v", data, err)
+	}
+}
 
 func TestTechCardSlotsV048(t *testing.T) {
 	rand := func() float64 { return 0.5 }

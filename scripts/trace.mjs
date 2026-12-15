@@ -28,8 +28,8 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-// —— 路径：生成器住在 tiny-town-go/scripts/，TS 参考实现是上两级的 ../tiny-town（0.2.16
-// tag 冻结拷贝，只读；不再追 live 仓的更新） ——
+// —— 路径：生成器住在 tiny-town-go/scripts/，TS 参考实现是上两级的 ../tiny-town（v0.4.8
+// rev 354c5b9 冻结拷贝，只读；不再追 live 仓的更新） ——
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '..')
 const TS_ROOT = process.env.TINY_TOWN_TS_ROOT
@@ -66,13 +66,25 @@ const {
   isPausable,
   jobSlotsOf,
   lumberUpgradeBlock,
+  siteCovers,
 } = await load('/src/game/core/construction.ts')
 const { GRID_FRAME } = await load('/src/game/core/hex/grid.ts')
 const { neighbors, hexDistance } = await load('/src/game/core/hex/coords.ts')
 const { isWalkable } = await load('/src/game/core/hex/reach.ts')
+const { isWaterTerrain } = await load('/src/game/core/hex/terrain.ts')
+const {
+  isForestElement,
+  isStoneElement,
+  isClayElement,
+  isIronOreElement,
+  isDepositElement,
+} = await load('/src/game/core/hex/tiles.ts')
 const { GAME_SECONDS_PER_REAL_SECOND, TECH_SPECS } = await load('/src/game/core/balance.ts')
 const { canAfford } = await load('/src/game/core/resources.ts')
 const { calendarAt } = await load('/src/game/core/gameTime.ts')
+const { routeBetween, routeEdges } = await load('/src/game/core/hex/roads.ts')
+const { mixSeed, mulberry32 } = await load('/src/game/core/random.ts')
+const { AGE3_TECH_SPECS } = await load('/src/game/core/balance.ts')
 
 // ================================================================
 // 2. 场景表（合同：12 个场景 = 30d 家族 ×10 seeds（其中 2 个变速） + fine ×2 seeds）
@@ -128,6 +140,8 @@ function computeSteps(spec) {
   if (spec.family === '30d') return 1800
   if (spec.family === '45d') return 2700
   if (spec.family === 'fine') return 4320
+  if (spec.family === 'age3') return 13200
+  if (spec.family === 'snow') return 1200
   for (let steps = 1800; steps <= 2400; steps += 60) {
     if (finalGameSecondsOf(steps, spec.realSecondsPerStep, spec.speedPlan) >= THIRTY_DAYS) {
       return steps
@@ -189,6 +203,36 @@ function buildSpecs() {
       note: NOTE_FINE,
     })
   }
+  // v0.4.8 AGE III 完整线长局：建镇→AGE III→拓土/新材/工具架/石板路/建城
+  specs.push({
+    family: 'age3',
+    name: 'seed-999-age3-220d',
+    seed: 999,
+    startSeconds: 0,
+    realSecondsPerStep: 2.4,
+    checkpointEvery: 300,
+    speedPlan: [],
+    age3Policy: true,
+    note: '220 游戏日 AGE III 完整线：建营→AGE II→建镇→AGE III→拓土/矿场/砖窑/工坊/工具架/石板路/建城收尾',
+  })
+  // 雪 + 趋势专攻：钉雪到 20% 再放开按整点融化（两轮），过程留趋势
+  specs.push({
+    family: 'snow',
+    name: 'seed-42-snow-20d',
+    seed: 42,
+    startSeconds: 0,
+    realSecondsPerStep: 2.4,
+    checkpointEvery: 20,
+    speedPlan: [],
+    age3Policy: true,
+    snowPlan: [
+      { at: 0, weather: 'snow' },
+      { at: 30, weather: null },
+      { at: 60, weather: 'snow' },
+      { at: 90, weather: null },
+    ],
+    note: '20 游戏日雪/趋势专攻：weatherPin 钉雪至满 20% 后放开按整点融化（两轮），采集中途趋势随净速率翻向',
+  })
   for (const spec of specs) spec.steps = computeSteps(spec)
   return specs
 }
@@ -245,8 +289,37 @@ function applyCommand(world, cmd) {
       // 不消费：一直有效直到换一个；null = 清选
       input.selectVillager = cmd.id
       break
+    case 'upgradeQuarry':
+      input.upgradeQuarry = cmd.tile
+      break
+    case 'upgradeResidence':
+      input.upgradeResidence = cmd.tile
+      break
+    case 'weatherPin':
+      // null / 未设 = 自动；'snow' 钉满雪，其它天气清零
+      input.weatherPin = cmd.weather
+      break
     default:
       throw new Error(`[trace] 未知命令 kind=${cmd.kind}`)
+  }
+}
+
+/**
+ * 把 TS 侧唯一的 Math.random 消费点（refreshOffer → techCardSlots）钉成与 Go 侧
+ * 同一口径：按「本期行程 startAt + 当前纪元」播出的 Mulberry32 流，每 tick 惰性
+ * 建流（refreshOffer 在 updateCaravan 之后，首次取数时行程已建好）。
+ * 这样语料不再依赖机器随机数，Go 侧 `sim.Mulberry32(sim.MixSeed(startAt, age, 7919))`
+ * 可与 TS 逐位对齐。
+ */
+function installDeterministicRandom(world) {
+  let rng = null
+  Math.random = () => {
+    if (rng === null) {
+      const trip = world.save().caravanTrip ?? null
+      const age = world.view().experience.age
+      rng = mulberry32(mixSeed(trip?.startAt ?? 0, age, 7919))
+    }
+    return rng()
   }
 }
 
@@ -254,6 +327,7 @@ function applyCommand(world, cmd) {
 function runStep(world, cmds, realSecondsPerStep) {
   for (const cmd of cmds) applyCommand(world, cmd)
   world.input.realSeconds = realSecondsPerStep
+  installDeterministicRandom(world)
   const result = world.tick()
   if (!result.ok) {
     throw new Error(`[trace] tick 失败：${JSON.stringify(result.error)}`)
@@ -880,6 +954,799 @@ function makePolicy(spec) {
   return { decide, st }
 }
 
+
+// ================================================================
+// 5B. v0.4.8 长局策略：AGE I→II→III 完整线 + 雪/趋势场景
+// ================================================================
+
+const AGE2_TECH_IDS = ['tree-planting', 'corn', 'tax']
+const AGE3_PRIORITY = [
+  'land1',
+  'dig-stone',
+  'stone-residence',
+  'bricks',
+  'tool-forge',
+  'cabbage-head',
+  'wheat-ear',
+  'machinery',
+  'stone-roads',
+]
+
+function techSpecById(id) {
+  return TECH_SPECS.find((entry) => entry.id === id) ?? AGE3_TECH_SPECS.find((entry) => entry.id === id)
+}
+
+/** 忽略库存的落位扫描（用富库存调 placeBlock，缓存 12 步） */
+function richStock(view) {
+  const out = {}
+  for (const key of Object.keys(view.storage)) out[key] = 999999
+  return out
+}
+
+function spotForV048(view, building, step, st) {
+  const cached = st.spotCache.get(building)
+  if (cached !== undefined && step - cached.step < SCAN_EVERY_STEPS) return cached.spot
+  let spot = null
+  if (building === 'base-camp' && view.sites.length === 0) {
+    spot = openCamp(view)
+  } else {
+    const rich = richStock(view)
+    const keyOf = (c) => `${c.col},${c.row}`
+    const roadSet = new Set()
+    for (const link of view.roads) {
+      roadSet.add(keyOf(link.from))
+      roadSet.add(keyOf(link.to))
+    }
+    const covered = new Set()
+    const nearSite = new Set()
+    for (const site of view.sites) {
+      const coords = [site.coord, ...(site.annexes ?? [])]
+      for (const coord of coords) {
+        covered.add(keyOf(coord))
+        for (const n of neighbors(coord.col, coord.row)) nearSite.add(keyOf(n))
+      }
+    }
+    const fieldSet = new Set(view.fieldSlots.map(keyOf))
+    const postKey = view.caravanPost === null ? null : keyOf(view.caravanPost)
+    const lumberCoords = new Set(
+      view.sites
+        .filter((s) => s.building === 'lumber-camp' || s.building === 'timber-camp')
+        .map((s) => keyOf(s.coord)),
+    )
+    const nonLumberCoords = view.sites.filter(
+      (s) => s.building !== 'lumber-camp' && s.building !== 'timber-camp',
+    )
+    const nearNonLumber = new Set()
+    for (const site of nonLumberCoords) {
+      const coords = [site.coord, ...(site.annexes ?? [])]
+      for (const coord of coords) {
+        for (const n of neighbors(coord.col, coord.row)) nearNonLumber.add(keyOf(n))
+      }
+    }
+    const campDone = view.sites.some((s) => s.building === 'migrant-camp' && s.stage === 'finished')
+    const migrantParcels = new Set(
+      view.sites
+        .filter((s) => s.building === 'migrant-camp')
+        .map((s) => {
+          const t = view.tiles.get(s.coord)
+          return t?.parcel ?? 1
+        }),
+    )
+    const canMigrantFinish = (parcel) =>
+      view.sites.some((s) => {
+        if (s.building !== 'migrant-camp' || s.stage !== 'finished') return false
+        const t = view.tiles.get(s.coord)
+        return (t?.parcel ?? 1) === parcel
+      })
+    const secondWarehouse = building === 'warehouse' && familyCount(view, 'warehouse') >= 2
+    const warehouseAnchors = secondWarehouse
+      ? view.sites
+          .filter((s) => ['brick-kiln', 'workshop'].includes(s.building))
+          .map((s) => s.coord)
+      : []
+    if (secondWarehouse) {
+      if (warehouseAnchors.length === 0) {
+        st.spotCache.set(building, { step, spot: null })
+        return null
+      }
+      const candidates = []
+      for (const cell of view.grid.cells) {
+        const tile = view.tiles.get(cell)
+        if (tile === undefined || !tile.inside) continue
+        if ((tile.parcel ?? 1) === 1) continue
+        if (isWaterTerrain(tile.terrain)) continue
+        if (
+          isForestElement(tile.element) ||
+          isStoneElement(tile.element) ||
+          isDepositElement(tile.element)
+        ) {
+          continue
+        }
+        const key = keyOf(cell)
+        if (covered.has(key) || postKey === key || fieldSet.has(key) || nearSite.has(key)) continue
+        const touchesRoad =
+          roadSet.has(key) || neighbors(cell.col, cell.row).some((next) => roadSet.has(keyOf(next)))
+        if (!touchesRoad) continue
+        const dist = Math.min(...warehouseAnchors.map((a) => hexDistance(cell, a)))
+        let routeDist = Infinity
+        for (const anchor of warehouseAnchors) {
+          const route = routeBetween(anchor, cell, view.roads, view.tiles, false)
+          const edges = routeEdges(route, anchor, cell)
+          if (edges > 0 && edges < routeDist) routeDist = edges
+        }
+        if (!Number.isFinite(routeDist)) routeDist = dist * 2
+        candidates.push({ cell, dist, score: routeDist * 100 + dist })
+      }
+      candidates.sort((a, b) => a.score - b.score || a.cell.row - b.cell.row || a.cell.col - b.cell.col)
+      for (const entry of candidates) {
+        const cell = entry.cell
+        if (
+          placeBlock(
+            building,
+            cell,
+            view.tiles,
+            view.sites,
+            rich,
+            view.fieldSlots,
+            view.caravanPost,
+            view.roads,
+            view.seconds,
+          ) === null
+        ) {
+          spot = { col: cell.col, row: cell.row }
+          break
+        }
+      }
+      st.spotCache.set(building, { step, spot })
+      return spot
+    }
+    for (const cell of view.grid.cells) {
+      const key = keyOf(cell)
+      const tile = view.tiles.get(cell)
+      if (tile === undefined || !tile.inside) continue
+      const water = isWaterTerrain(tile.terrain)
+      if (building === 'fishery') {
+        if (!water) continue
+        const shore = neighbors(cell.col, cell.row).some((next) => {
+          const near = view.tiles.get(next)
+          return near !== undefined && near.inside && !isWaterTerrain(near.terrain)
+        })
+        if (!shore) continue
+      } else {
+        if (water) continue
+        if (
+          isForestElement(tile.element) ||
+          isStoneElement(tile.element) ||
+          isDepositElement(tile.element)
+        ) {
+          continue
+        }
+        if (covered.has(key)) continue
+        if (postKey === key) continue
+        if (fieldSet.has(key)) continue
+        if (building === 'plantation') {
+          const camp = view.sites.find((s) =>
+            s.building === 'base-camp' || s.building === 'grand-camp' || s.building === 'great-camp',
+          )
+          if (camp !== undefined && hexDistance(cell, camp.coord) < 4) continue
+        }
+        if (building === 'lumber-camp') {
+          if (!neighbors(cell.col, cell.row).some((next) => isForestElement(view.tiles.get(next)?.element))) continue
+          if (nearSite.has(key)) continue
+        } else if (building === 'quarry') {
+          if (!neighbors(cell.col, cell.row).some((next) => isStoneElement(view.tiles.get(next)?.element))) continue
+          if (nearSite.has(key)) continue
+        } else if (building === 'iron-mine') {
+          if (!neighbors(cell.col, cell.row).some((next) => isIronOreElement(view.tiles.get(next)?.element))) continue
+          if (!campDone) continue
+          const parcel = tile.parcel ?? 1
+          if (!canMigrantFinish(parcel)) continue
+          if (nearSite.has(key)) continue
+        } else if (building === 'clay-pit') {
+          if (!neighbors(cell.col, cell.row).some((next) => isClayElement(view.tiles.get(next)?.element))) continue
+          if (!campDone) continue
+          const parcel = tile.parcel ?? 1
+          if (!canMigrantFinish(parcel)) continue
+          if (nearSite.has(key)) continue
+        } else if (building === 'sawmill') {
+          if (!neighbors(cell.col, cell.row).some((next) => lumberCoords.has(keyOf(next)))) continue
+          if (nearNonLumber.has(key)) continue
+        } else if (building === 'migrant-camp') {
+          const parcel = tile.parcel ?? 1
+          if (parcel === 1) continue
+          if (migrantParcels.has(parcel)) continue
+        } else {
+          if (nearSite.has(key)) continue
+        }
+      }
+      if (
+        placeBlock(
+          building,
+          cell,
+          view.tiles,
+          view.sites,
+          rich,
+          view.fieldSlots,
+          view.caravanPost,
+          view.roads,
+          view.seconds,
+        ) === null
+      ) {
+        spot = { col: cell.col, row: cell.row }
+        break
+      }
+    }
+  }
+  st.spotCache.set(building, { step, spot })
+  return spot
+}
+
+function familyOfBuilding(building) {
+  if (building === 'timber-camp') return 'lumber-camp'
+  if (building === 'stone-yard') return 'quarry'
+  if (building === 'stone-residence') return 'residence'
+  return building
+}
+
+function familyCount(view, family) {
+  return view.sites.filter((s) => familyOfBuilding(s.building) === family).length
+}
+
+/** 各纪元期望建筑的有序计划（含重复；已有建筑先消费同名项，缺的按序返回） */
+function buildPlan(age) {
+  if (age === 1) {
+    return [
+      'base-camp',
+      'lumber-camp',
+      'quarry',
+      'residence',
+      'lumber-camp',
+      'lumber-camp',
+      'warehouse',
+      'plantation',
+      'plantation',
+      'residence',
+      'residence',
+      'fishery',
+    ]
+  }
+  if (age === 2) {
+    return [
+      'market',
+      'sawmill',
+      'lumber-camp',
+      'lumber-camp',
+      'lumber-camp',
+      'lumber-camp',
+      'lumber-camp',
+      'quarry',
+      'quarry',
+      'residence',
+      'residence',
+      'residence',
+      'residence',
+      'residence',
+      'residence',
+      'residence',
+      'plantation',
+      'plantation',
+      'plantation',
+      'plantation',
+      'plantation',
+      'plantation',
+      'warehouse',
+      'warehouse',
+      'fishery',
+    ]
+  }
+  return [
+    'migrant-camp',
+    'clay-pit',
+    'iron-mine',
+    'brick-kiln',
+    'workshop',
+    'lumber-camp',
+    'lumber-camp',
+    'lumber-camp',
+    'lumber-camp',
+    'lumber-camp',
+    'lumber-camp',
+    'market',
+    'sawmill',
+    'warehouse',
+    'warehouse',
+    'warehouse',
+    'quarry',
+    'quarry',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'residence',
+    'plantation',
+    'plantation',
+    'plantation',
+    'plantation',
+    'plantation',
+    'plantation',
+    'fishery',
+  ]
+}
+
+function neededBuildings(view, age, owned) {
+  const existing = new Map()
+  for (const site of view.sites) {
+    const family = familyOfBuilding(site.building)
+    existing.set(family, (existing.get(family) ?? 0) + 1)
+  }
+  const missing = []
+  for (const building of buildPlan(age)) {
+    const family = familyOfBuilding(building)
+    const left = existing.get(family) ?? 0
+    if (left > 0) {
+      existing.set(family, left - 1)
+      continue
+    }
+    // 科技门控/AGE III 未拓土时的建筑先不放进去（避免空扫描）
+    if ((building === 'brick-kiln' || building === 'workshop') && false) continue
+    missing.push({ building })
+  }
+  return missing
+}
+
+function techReserveOk(view, cost, purpose) {
+  if (!canAfford(view.storage, cost)) return false
+  const stock = view.storage
+  const people = view.population.people
+  const costOf = (kind) => cost.find((c) => c.kind === kind)?.amount ?? 0
+  if (purpose === 'tech') {
+    if (stock.food - costOf('food') < Math.max(120, people * 5)) return false
+    if (stock.wood - costOf('wood') < 30) return false
+  }
+  if (purpose === 'build') {
+    return true
+  }
+  return true
+}
+
+function techPriorityList(age) {
+  if (age === 2) return ['tax', 'corn', 'tree-planting']
+  if (age >= 3) return AGE3_PRIORITY
+  return []
+}
+
+function tradeReservesV048(view, age, owned) {
+  const people = view.population.people
+  const greatDone = view.sites.some((s) => s.building === 'great-camp')
+  const pending = view.trade.orders.find((order) => !order.done)
+  const orderReserve = {}
+  if (pending !== undefined) {
+    for (const item of pending.items) {
+      orderReserve[item.kind] = Math.max(orderReserve[item.kind] ?? 0, item.units)
+    }
+  }
+  const age3Regular = [
+    'cabbage-head',
+    'wheat-ear',
+    'stone-residence',
+    'bricks',
+    'dig-stone',
+    'tool-forge',
+    'machinery',
+    'stone-roads',
+  ]
+  const age3All = age3Regular.every((id) => owned.includes(id))
+  const reserve = {
+    wood: age === 1 ? 110 : age === 2 && !greatDone ? 600 : age3All ? 220 : 460,
+    stone: age === 1 ? 20 : age === 2 && !greatDone ? 120 : age3All ? 100 : 360,
+    food: age === 2 && !greatDone ? 700 : Math.max(300, people * 8),
+    fish: 10,
+    plank: age === 2 && !greatDone ? 140 : 40,
+    'smoked-fish': 10,
+    clay: owned.includes('bricks') ? 20 : 350,
+    brick: owned.includes('stone-roads') ? 120 : 100,
+    metal: owned.includes('tool-forge') ? 160 : 165,
+    tools: 60,
+    coin: 0,
+  }
+  for (const [kind, amount] of Object.entries(orderReserve)) {
+    reserve[kind] = Math.max(reserve[kind] ?? 0, amount)
+  }
+  return reserve
+}
+
+function pickTradeLotsV048(view, age, owned) {
+  const reserves = tradeReservesV048(view, age, owned)
+  const lots = {}
+  let total = 0
+  for (const row of view.trade.offer) {
+    const surplus = view.storage[row.kind] - (reserves[row.kind] ?? 0)
+    const count = Math.min(row.max, Math.floor(Math.max(0, surplus) / row.lot))
+    if (count >= 1) {
+      lots[row.kind] = count
+      total += count
+    }
+  }
+  return total > 0 ? lots : null
+}
+
+function pickBuyLotsV048(view, age, owned) {
+  if (view.trade.reason !== null) return null
+  const people = view.population.people
+  const greatDone = view.sites.some((s) => s.building === 'great-camp')
+  const age3Regular = [
+    'cabbage-head',
+    'wheat-ear',
+    'stone-residence',
+    'bricks',
+    'dig-stone',
+    'tool-forge',
+    'machinery',
+    'stone-roads',
+  ]
+  const age3All = age3Regular.every((id) => owned.includes(id))
+  const targets = {
+    wood: age === 1 ? 140 : age === 2 && !greatDone ? 650 : age3All ? 500 : 800,
+    stone: age === 1 ? 50 : age === 2 && !greatDone ? 160 : age3All ? 250 : 500,
+    food: age === 2 && !greatDone ? 750 : Math.max(700, people * 12),
+  }
+  const offers = new Map(view.trade.buy.map((item) => [item.kind, item]))
+  // 留够当期摆出来的科技卡所需金币（买科技优先于囤基础货）
+  let reserveCoin = 0
+  for (const card of view.trade.tech.offers ?? []) {
+    if (owned.includes(card.id)) continue
+    const coinCost = card.cost.find((c) => c.kind === 'coin')?.amount ?? 0
+    reserveCoin = Math.max(reserveCoin, coinCost)
+  }
+  if (reserveCoin > 0) reserveCoin += 30
+  let coin = view.storage.coin - reserveCoin
+  let free = view.trade.freeSpace
+  if (coin <= 0 || free <= 0) return null
+  const lots = {}
+  let total = 0
+  for (const kind of ['wood', 'stone', 'food']) {
+    const item = offers.get(kind)
+    if (item === undefined) continue
+    const deficit = targets[kind] - view.storage[kind]
+    if (deficit <= 0) continue
+    let count = Math.max(1, Math.floor(deficit / item.lot))
+    count = Math.min(count, 20, Math.floor(free / item.lot), Math.floor(coin / item.price))
+    if (count <= 0) continue
+    lots[kind] = count
+    total += count * item.lot
+    free -= count * item.lot
+    coin -= count * item.price
+  }
+  return total > 0 ? lots : null
+}
+
+function makeAge3Policy(spec) {
+  const st = {
+    spotCache: new Map(),
+    guestReplied: new Set(),
+    festivalConfirmed: new Set(),
+    ordersKey: '',
+    orderSent: new Set(),
+    lastTradeStep: -1e9,
+    selectSteps: new Set([
+      Math.floor(spec.steps * 0.1),
+      Math.floor(spec.steps * 0.2),
+      Math.floor(spec.steps * 0.3),
+      Math.floor(spec.steps * 0.4),
+      Math.floor(spec.steps * 0.5),
+      Math.floor(spec.steps * 0.7),
+      Math.floor(spec.steps * 0.9),
+    ]),
+    snowPlan: new Map((spec.snowPlan ?? []).map((entry) => [entry.at, entry.weather])),
+    lastSnowAt: undefined,
+  }
+
+  function decide(world, step) {
+    const cmds = []
+    const view = world.view()
+    const save = world.save()
+    const owned = save.tech?.owned ?? []
+    const age = view.experience.age
+    const people = view.population.people
+    const fields = new Set()
+
+    const push = (cmd) => {
+      const field = {
+        speed: 'speed',
+        place: 'place',
+        trade: 'trade',
+        buy: 'buy',
+        buyTech: 'buyTech',
+        deliverOrder: 'deliverOrder',
+        confirmFestival: 'confirmFestival',
+        guests: 'guests',
+        selectVillager: 'selectVillager',
+        mealChoices: 'mealChoices',
+        upgradeCamp: 'upgradeCamp',
+        upgradeGreatCamp: 'upgradeGreatCamp',
+        upgradeLumberCamp: 'upgradeLumberCamp',
+        upgradeQuarry: 'upgradeQuarry',
+        upgradeResidence: 'upgradeResidence',
+        plantationCrop: 'plantationCrop',
+        sitePause: 'sitePause',
+        weatherPin: 'weatherPin',
+      }[cmd.kind]
+      if (field !== undefined && fields.has(field)) return false
+      if (field !== undefined) fields.add(field)
+      cmds.push(cmd)
+      return true
+    }
+
+    // 速度 / 天气计划
+    for (const entry of spec.speedPlan ?? []) {
+      if (entry.at === step - 1) push({ kind: 'speed', speed: entry.speed })
+    }
+    if (spec.snowPlan !== undefined) {
+      const at = step - 1
+      if (st.snowPlan.has(at)) {
+        const weather = st.snowPlan.get(at)
+        push({ kind: 'weatherPin', weather })
+        st.lastSnowAt = at
+      }
+    }
+
+    // 口粮：默认 food+fish；有熏鱼后加 smoked-fish（只改一次，覆盖命令）
+    if (step === Math.floor(spec.steps * 0.4) && age >= 2) {
+      push({ kind: 'mealChoices', choices: ['food', 'fish', 'smoked-fish'] })
+    }
+
+    // 选人读数
+    if (st.selectSteps.has(step - 1)) {
+      const person = view.villagers[0]
+      push({ kind: 'selectVillager', id: person?.id ?? null })
+    }
+
+    // 客人：都收下（补人口到 30）
+    if (view.guests !== null && !st.guestReplied.has(view.guests.deadline)) {
+      st.guestReplied.add(view.guests.deadline)
+      push({ kind: 'guests', reply: 'accept' })
+    }
+
+    // 节庆：有富余就确认一场
+    if (view.festival.open && !view.festival.confirmed && !st.festivalConfirmed.has(view.festival.at)) {
+      const cost = view.festival.cost
+      const foodAfter = view.storage.food - cost.food
+      const woodAfter = view.storage.wood - cost.wood
+      const coinAfter = view.storage.coin - cost.coins
+      const safe =
+        foodAfter >= Math.max(160, people * 4) && woodAfter >= 60 && coinAfter >= 50
+      if (safe) {
+        st.festivalConfirmed.add(view.festival.at)
+        push({ kind: 'confirmFestival' })
+      }
+    }
+
+    // 暂停 / 恢复：只停高耗木的加工场，保住木头给建镇/科技/冬天燃料
+    for (const site of view.sites) {
+      if (site.stage !== 'finished') continue
+      let target = null
+      if (site.building === 'sawmill') {
+        const great = view.sites.some((s) => s.building === 'great-camp')
+        if (!great && age === 2) {
+          if (site.paused) target = view.storage.plank < 40 ? false : true
+          else target = view.storage.plank >= 140 ? true : false
+        } else if (!great) {
+          target = site.paused
+          if (view.storage.plank >= 160 || view.storage.wood < 100) target = true
+          else if (view.storage.plank < 120 && view.storage.wood >= 200) target = false
+        } else {
+          // 建镇后木板够用就停锯木，木头优先保生产与升级
+          target = true
+        }
+      } else if (site.building === 'brick-kiln') {
+        if (site.paused) target = view.storage.brick < 140 ? false : true
+        else target = view.storage.brick >= 200 ? true : false
+      } else if (site.building === 'workshop') {
+        if (site.paused) target = view.storage.tools < 80 ? false : true
+        else target = view.storage.tools >= 140 ? true : false
+      }
+      if (target !== null && target !== site.paused) {
+        push({
+          kind: 'sitePause',
+          tile: { col: site.coord.col, row: site.coord.row },
+          paused: target,
+        })
+        break
+      }
+    }
+
+    // 免费升级类：伐木场 / 采石场（到条件就升，保持生产；不占花销帧）
+    if (owned.includes('tree-planting') && !view.sites.some((s) => s.building === 'timber-camp')) {
+      const lumber = view.sites.find(
+        (s) => s.building === 'lumber-camp' && s.lumberUpgrade === null,
+      )
+      if (lumber !== undefined) {
+        push({
+          kind: 'upgradeLumberCamp',
+          tile: { col: lumber.coord.col, row: lumber.coord.row },
+        })
+      }
+    }
+    if (owned.includes('dig-stone') && !view.sites.some((s) => s.building === 'stone-yard')) {
+      const quarry = view.sites.find((s) => s.building === 'quarry' && s.quarryUpgrade === null)
+      if (quarry !== undefined) {
+        push({
+          kind: 'upgradeQuarry',
+          tile: { col: quarry.coord.col, row: quarry.coord.row },
+        })
+      }
+    }
+
+    // 种植园换茬：有更高产作物就换
+    if (owned.includes('corn')) {
+      const targetCrop = owned.includes('wheat-ear')
+        ? 'wheat'
+        : owned.includes('cabbage-head')
+          ? 'cabbage'
+          : 'corn'
+      const farm = view.sites.find(
+        (s) =>
+          s.building === 'plantation' &&
+          s.stage === 'finished' &&
+          s.farm !== undefined &&
+          s.farm.crop !== targetCrop,
+      )
+      if (farm !== undefined) {
+        push({
+          kind: 'plantationCrop',
+          tile: { col: farm.coord.col, row: farm.coord.row },
+          crop: targetCrop,
+        })
+      }
+    }
+
+    // —— 花销类：一帧最多一条 ——
+    const hasGreat = view.sites.some((s) => s.building === 'great-camp')
+    const hasGrand = view.sites.some((s) => s.building === 'grand-camp' || s.building === 'great-camp')
+    const allAge2Techs = AGE2_TECH_IDS.every((id) => owned.includes(id))
+    const agePlanDone = neededBuildings(view, age, owned).length === 0
+    const hoardCamp =
+      age === 1 &&
+      view.experience.value >= 75 &&
+      !hasGrand &&
+      agePlanDone
+    const hoardGreat =
+      age === 2 &&
+      !hasGreat &&
+      allAge2Techs &&
+      agePlanDone &&
+      view.experience.value >= 80
+
+    const trySpend = () => {
+      // 1) 营地升大营 / 大营建镇
+      if (age === 1 && !hasGrand && view.campUpgrade === null) {
+        return { kind: 'upgradeCamp' }
+      }
+      if (
+        age === 2 &&
+        !hasGreat &&
+        view.greatCampUpgrade === null &&
+        view.storage.wood >= 600 &&
+        view.storage.food >= 700 &&
+        view.storage.stone >= 120 &&
+        view.storage.plank >= 140
+      ) {
+        return { kind: 'upgradeGreatCamp' }
+      }
+      if (hoardCamp) {
+        // 升 AGE II 前攒钱：只等升级条件，不再花任何资源
+        return null
+      }
+      if (hoardGreat) {
+        // 建镇前攒钱：金币换缺口基本货 + 卖余量腾仓，否则木头堆满仓库、粮食与木板进不来
+        const buyLots = pickBuyLotsV048(view, age, owned)
+        if (buyLots !== null) return { kind: 'buy', lots: buyLots }
+        if (view.trade.reason === null && step - st.lastTradeStep >= TRADE_INTERVAL_STEPS) {
+          const lots = pickTradeLotsV048(view, age, owned)
+          if (lots !== null) {
+            st.lastTradeStep = step
+            return { kind: 'trade', lots }
+          }
+        }
+        return null
+      }
+
+      // 2) 订单交割（一手交货一手给钱+经验）
+      if (view.trade.reason === null) {
+        const ordersKey = JSON.stringify(view.trade.orders)
+        if (st.ordersKey !== ordersKey) {
+          st.ordersKey = ordersKey
+          st.orderSent = new Set()
+        }
+        const index = view.trade.orders.findIndex((order, i) => {
+          if (order.done || st.orderSent.has(i)) return false
+          return order.items.every((item) => (view.storage[item.kind] ?? 0) >= item.units)
+        })
+        if (index >= 0) {
+          st.orderSent.add(index)
+          return { kind: 'deliverOrder', index }
+        }
+      }
+
+      // 3) 买科技：只买当期摆出来的卡；按优先级、库存够并留足口粮
+      const offered = new Map(
+        (view.trade.tech.offers ?? []).map((card) => [card.id, card]),
+      )
+      for (const id of techPriorityList(age)) {
+        const card = offered.get(id)
+        if (card === undefined || owned.includes(id)) continue
+        if (techReserveOk(view, card.cost, 'tech')) {
+          return { kind: 'buyTech', tech: id }
+        }
+      }
+
+      // 3.5) 金币买入：商队在场、金币够就补木头/石头/口粮缺口（也防冬天断粮断柴）
+      const buyLots = pickBuyLotsV048(view, age, owned)
+      if (buyLots !== null) return { kind: 'buy', lots: buyLots }
+
+      // 4) 住址升级石造住宅（AGE III；条件与费用由 view 判好）
+      if (
+        age >= 3 &&
+        owned.includes('stone-residence') &&
+        !view.sites.some((s) => s.building === 'stone-residence')
+      ) {
+        const home = view.sites.find(
+          (s) => s.building === 'residence' && s.residenceUpgrade === null,
+        )
+        if (home !== undefined) {
+          return {
+            kind: 'upgradeResidence',
+            tile: { col: home.coord.col, row: home.coord.row },
+          }
+        }
+      }
+
+      // 5) 建造队列
+      for (const wish of neededBuildings(view, age, owned)) {
+        const b = wish.building
+        if ((b === 'brick-kiln' && !owned.includes('bricks')) || (b === 'workshop' && !owned.includes('tool-forge'))) {
+          continue
+        }
+        if ((b === 'migrant-camp' || b === 'clay-pit' || b === 'iron-mine') && !owned.includes('land1')) {
+          continue
+        }
+        if ((b === 'clay-pit' || b === 'iron-mine') && !view.sites.some((s) => s.building === 'migrant-camp' && s.stage === 'finished')) {
+          continue
+        }
+        const cost = buildCostOf(b)
+        const spot = spotForV048(view, b, step, st)
+        if (spot === null) continue
+        if (!techReserveOk(view, cost, 'build')) break
+        st.spotCache.clear()
+        return { kind: 'place', building: b, tile: spot }
+      }
+
+      // 6) 卖余量换金币（商队在场，按节拍）
+      if (
+        view.trade.reason === null &&
+        step - st.lastTradeStep >= TRADE_INTERVAL_STEPS
+      ) {
+        const lots = pickTradeLotsV048(view, age, owned)
+        if (lots !== null) {
+          st.lastTradeStep = step
+          return { kind: 'trade', lots }
+        }
+      }
+      return null
+    }
+
+    const spend = trySpend()
+    if (spend !== null) push(spend)
+    return cmds
+  }
+
+  return { decide, st }
+}
+
 // ================================================================
 // 6. pass2：回放 + 采 checkpoint
 // ================================================================
@@ -905,14 +1772,21 @@ function checkpointSteps(spec) {
 /** pass1：跑一遍闭环策略，产出全部具体命令（at/tile 都已解析） */
 function planRun(spec) {
   const world = createWorld(spec)
-  const policy = makePolicy(spec)
+  const policy = spec.age3Policy ? makeAge3Policy(spec) : makePolicy(spec)
   const commands = []
   for (let step = 1; step <= spec.steps; step++) {
     const cmds = policy.decide(world, step)
     for (const cmd of cmds) commands.push({ at: step - 1, ...cmd })
     runStep(world, cmds, spec.realSecondsPerStep)
+    if (process.env.TRACE_PROGRESS && step % 1200 === 0) {
+      const v = world.view()
+      const owned = world.save().tech?.owned ?? []
+      const supplyTotal = v.supplies.reduce((sum, home) => sum + home.plank + home.brick + home.tools, 0)
+      const storeBrief = v.stores.map((store) => `${store.coord.col},${store.coord.row}:${Math.round(store.total)}/${store.capacity}(pl${Math.round(store.stock.plank)},br${Math.round(store.stock.brick)},to${Math.round(store.stock.tools)})`).join(' ')
+      console.error(`[progress] ${spec.name} plan step=${step} day=${(v.seconds / DAY_GAME_SECONDS).toFixed(1)} age=${v.experience.age} xp=${v.experience.value}/${v.experience.cap} pop=${v.population.people} jobs=${v.population.jobs} work=${v.population.working} sites=${v.sites.length} cmds=${commands.length} tech=${owned.join(',')} city=${JSON.stringify(v.cityGoal)} supply=${supplyTotal} wood=${Math.round(v.storage.wood)} food=${Math.round(v.storage.food)} stone=${Math.round(v.storage.stone)} stores=${storeBrief}`)
+    }
   }
-  return { commands, facts: policy.st, finalSeconds: world.view().seconds }
+  return { commands, facts: policy.st, finalSeconds: world.view().seconds, finalView: world.view() }
 }
 
 /**
@@ -1007,6 +1881,10 @@ function captureRun(spec, commands) {
       }
     }
     if (want.has(step)) checkpoints.push({ step, state: snapshotState(world, step) })
+    if (process.env.TRACE_PROGRESS && step % 1200 === 0) {
+      const v = world.view()
+      console.error(`[progress] ${spec.name} capture step=${step} day=${(v.seconds / DAY_GAME_SECONDS).toFixed(1)} age=${v.experience.age} sites=${v.sites.length}`)
+    }
   }
   return { checkpoints, facts, finalSeconds: world.view().seconds }
 }
@@ -1041,7 +1919,10 @@ const COMMAND_ARG_KEYS = {
   selectVillager: ['id'],
   mealChoices: ['choices'],
   upgradeLumberCamp: ['tile'],
+  upgradeQuarry: ['tile'],
+  upgradeResidence: ['tile'],
   plantationCrop: ['tile', 'crop'],
+  weatherPin: ['weather'],
 }
 
 function validateScenario(scenario) {
@@ -1073,6 +1954,13 @@ function validateScenario(scenario) {
     if (cmd.kind === 'speed' && ![0, 1, 2, 4].includes(cmd.speed)) {
       problems.push(`speed=${cmd.speed} 不合法`)
     }
+    if (
+      cmd.kind === 'weatherPin' &&
+      cmd.weather !== null &&
+      !['sunny', 'cloudy', 'rain', 'snow'].includes(cmd.weather)
+    ) {
+      problems.push(`weatherPin=${cmd.weather} 不合法`)
+    }
     // 同一步同字段不得冲突
   }
   const seen = new Map()
@@ -1082,11 +1970,20 @@ function validateScenario(scenario) {
       place: 'place',
       sitePause: 'sitePause',
       upgradeCamp: 'upgradeCamp',
+      upgradeGreatCamp: 'upgradeGreatCamp',
       trade: 'trade',
+      buy: 'buy',
       buyTech: 'buyTech',
+      deliverOrder: 'deliverOrder',
+      confirmFestival: 'confirmFestival',
+      guests: 'guests',
+      selectVillager: 'selectVillager',
       mealChoices: 'mealChoices',
       upgradeLumberCamp: 'upgradeLumberCamp',
+      upgradeQuarry: 'upgradeQuarry',
+      upgradeResidence: 'upgradeResidence',
       plantationCrop: 'plantationCrop',
+      weatherPin: 'weatherPin',
     }
     const key = `${cmd.at}:${fields[cmd.kind]}`
     if (seen.has(key)) problems.push(`第 ${cmd.at} 步同字段冲突：${cmd.kind}`)
@@ -1103,6 +2000,66 @@ function validateScenario(scenario) {
   if (first === undefined || first.step !== 0) problems.push('checkpoint 首步不是 0')
   if (last === undefined || last.step !== scenario.steps) problems.push('checkpoint 末步不是 steps')
   return problems
+}
+
+/** v0.4.8 新特性覆盖分析（跨 checkpoint/命令；用于语料级硬门） */
+function analyzeV048(scenario) {
+  const placed = new Set()
+  const sitesSeen = new Set()
+  const techs = new Set()
+  const kinds = new Map()
+  let cityCompleted = false
+  let suppliesFilled = false
+  let supplyCartSeen = false
+  let snowCovered = false
+  let snowMax = 0
+  let orderDelivered = false
+  const trendDirs = new Set()
+  const trendKinds = new Set()
+  const buildingsEver = new Set()
+  for (const cmd of scenario.commands) {
+    kinds.set(cmd.kind, (kinds.get(cmd.kind) ?? 0) + 1)
+    if (cmd.kind === 'place') placed.add(cmd.building)
+  }
+  for (const cp of scenario.checkpoints) {
+    const state = cp.state
+    const save = state.save ?? {}
+    const r = state.readings ?? {}
+    for (const site of save.sites ?? []) buildingsEver.add(site.building)
+    for (const site of r.sites ?? []) {
+      buildingsEver.add(site.building)
+      if (site.supplyCart !== undefined && site.supplyCart !== null) supplyCartSeen = true
+    }
+    for (const id of save.tech?.owned ?? []) techs.add(id)
+    if (r.cityGoal?.completedAt !== null && r.cityGoal?.completedAt !== undefined) cityCompleted = true
+    if ((save.chronicle?.cityCompletedAt ?? null) !== null) cityCompleted = true
+    if ((r.supplies ?? []).some((home) => home.plank + home.brick + home.tools > 0)) suppliesFilled = true
+    const level = r.snow?.level ?? save.snowCover?.level ?? 0
+    if (level > 0) snowCovered = true
+    if (level > snowMax) snowMax = level
+    if ((save.chronicle?.orders ?? 0) > 0) orderDelivered = true
+    for (const [kind, dir] of Object.entries(r.resourceTrends ?? {})) {
+      if (dir !== 'flat') {
+        trendKinds.add(kind)
+        trendDirs.add(dir)
+      }
+    }
+  }
+  for (const name of buildingsEver) sitesSeen.add(name)
+  return {
+    placed,
+    buildingsEver,
+    techs,
+    kinds,
+    cityCompleted,
+    suppliesFilled,
+    supplyCartSeen,
+    snowCovered,
+    snowMax,
+    orderDelivered,
+    trendKinds,
+    trendDirs,
+  }
 }
 
 /** 场景丰富度（30d 家族硬验收）：做不到的项如实列出 */
@@ -1168,7 +2125,9 @@ console.log(`[trace] TS 参考仓 ${TS_ROOT}`)
 console.log(`[trace] tsRev = ${tsRev}`)
 console.log(`[trace] 输出目录 ${OUT_DIR}`)
 
-const specs = buildSpecs()
+let specs = buildSpecs()
+const only = (process.env.TRACE_ONLY ?? '').split(',').map((v) => v.trim()).filter(Boolean)
+if (only.length > 0) specs = specs.filter((spec) => only.includes(spec.name) || only.includes(spec.family))
 const written = []
 const problems = []
 const gaps = []
@@ -1187,12 +2146,68 @@ const corpusCoverage = {
   buyOk: false,
   selectVillager: false,
 }
+const v048Coverage = {
+  placed: new Set(),
+  buildingsEver: new Set(),
+  techs: new Set(),
+  kinds: new Map(),
+  cityCompleted: false,
+  suppliesFilled: false,
+  supplyCartSeen: false,
+  snowCovered: false,
+  snowMax: 0,
+  trendKinds: new Set(),
+  trendDirs: new Set(),
+  scenarios: [],
+}
 
 try {
   for (const spec of specs) {
     const t0 = Date.now()
     // pass1：闭环试探拿到确定性事实与具体命令
+    if (process.env.TRACE_STEPS) {
+      spec.steps = Math.min(spec.steps, Number(process.env.TRACE_STEPS))
+    }
     const planned = planRun(spec)
+    if (process.env.TRACE_PLAN_ONLY) {
+      const v = planned.finalView
+      console.log(JSON.stringify({
+        name: spec.name, steps: spec.steps, commands: planned.commands.length,
+        seconds: v.seconds, age: v.experience.age, xp: v.experience.value, cap: v.experience.cap,
+        campUpgrade: v.campUpgrade, greatCampUpgrade: v.greatCampUpgrade,
+        tech: planned.finalView.trade.tech.owned,
+        cityGoal: v.cityGoal,
+        sites: v.sites.map((site) => ({ b: site.building, coord: site.coord, paused: site.paused, proc: site.process ?? null })),
+        commandStats: planned.commands.reduce((acc, cmd) => { acc[cmd.kind] = (acc[cmd.kind] ?? 0) + 1; return acc }, {}),
+        woodTrades: planned.commands.filter((cmd) => cmd.kind === 'trade' && cmd.lots.wood).slice(0, 12),
+        pauseCmds: planned.commands.filter((cmd) => cmd.kind === 'sitePause').slice(0, 20),
+        storage: v.storage,
+        supplies: v.supplies,
+        storesStock: v.stores.map((st) => ({ coord: st.coord, building: st.building, total: st.total, capacity: st.capacity, stock: st.stock })),
+        snow: v.snow,
+        diagnose: (() => {
+          const reasons = {}
+          let total = 0
+          const stocked = Object.fromEntries(Object.keys(v.storage).map((k) => [k, 999999]))
+          for (const cell of v.grid.cells) {
+            const tile = v.tiles.get(cell)
+            if (!tile || (tile.parcel ?? 1) === 1) continue
+            total += 1
+            const reason = placeBlock('migrant-camp', cell, v.tiles, v.sites, stocked, v.fieldSlots, v.caravanPost, v.roads, v.seconds)
+            const key = String(reason)
+            reasons[key] = (reasons[key] ?? 0) + 1
+            if (reason === null) break
+          }
+          const parcels = {}
+          for (const cell of v.grid.cells) {
+            const p = v.tiles.get(cell)?.parcel ?? 1
+            parcels[p] = (parcels[p] ?? 0) + 1
+          }
+          return { total, reasons, parcels, roads: v.roads.length, post: v.caravanPost, camps: v.sites.filter((s) => ['migrant-camp','clay-pit','iron-mine','brick-kiln','workshop'].includes(s.building)).map((s) => ({ b: s.building, coord: s.coord, parcel: v.tiles.get(s.coord)?.parcel ?? 1 })) }
+        })(),
+      }, null, 2))
+      continue
+    }
     // pass2：按命令回放采样（同 seed 同命令 = 同状态）
     const captured = captureRun(spec, planned.commands)
     const scenario = scenarioJSON(spec, tsRev, planned.commands, captured.checkpoints)
@@ -1212,7 +2227,20 @@ try {
     writeFileSync(file, text)
     written.push({ spec, file, text })
 
+    const v048 = analyzeV048(scenario)
+    for (const p of v048.placed) v048Coverage.placed.add(p)
+    for (const p of v048.buildingsEver) v048Coverage.buildingsEver.add(p)
+    for (const t of v048.techs) v048Coverage.techs.add(t)
+    for (const [k, n] of v048.kinds) v048Coverage.kinds.set(k, (v048Coverage.kinds.get(k) ?? 0) + n)
+    v048Coverage.cityCompleted ||= v048.cityCompleted
+    v048Coverage.suppliesFilled ||= v048.suppliesFilled
+    v048Coverage.supplyCartSeen ||= v048.supplyCartSeen
+    v048Coverage.snowCovered ||= v048.snowCovered
+    v048Coverage.snowMax = Math.max(v048Coverage.snowMax, v048.snowMax)
+    for (const k of v048.trendKinds) v048Coverage.trendKinds.add(k)
+    for (const d of v048.trendDirs) v048Coverage.trendDirs.add(d)
     const rich = richnessReport(spec, scenario, captured.facts)
+    v048Coverage.scenarios.push({ name: spec.name, ...v048 })
     corpusCoverage.campUpgraded ||= captured.facts.campUpgraded
     corpusCoverage.greatUpgraded ||= captured.facts.greatUpgraded
     corpusCoverage.festivalOk ||= captured.facts.festivalOk
@@ -1240,7 +2268,7 @@ try {
 // —— 丰富度日志（30d 家族硬验收；做不到的项如实列出） ——
 console.log('\n[trace] ===== 场景丰富度（30d/45d 家族） =====')
 for (const entry of report) {
-  if (entry.spec.family === 'fine') continue
+  if (entry.spec.family === 'fine' || entry.spec.family === 'age3' || entry.spec.family === 'snow') continue
   console.log(`- ${entry.spec.name}: ${entry.rich.items.join('；')}`)
   if (entry.rich.need.length > 0) {
     console.log(`  !! 未满足：${entry.rich.need.join('、')}`)
@@ -1248,6 +2276,11 @@ for (const entry of report) {
     gaps.push(`${entry.spec.name}: ${entry.rich.need.join('、')}`)
   }
 }
+console.log('\n[trace] ===== v0.4.8 新特性覆盖 =====')
+console.log(`- 新建筑/升级：${['migrant-camp','clay-pit','iron-mine','brick-kiln','workshop','stone-yard','stone-residence','great-camp'].map((b) => `${b}:${v048Coverage.buildingsEver.has(b) || v048Coverage.placed.has(b) ? '✓' : '✗'}`).join(' ')}`)
+console.log(`- AGE III 科技：${['land1','cabbage-head','wheat-ear','stone-residence','bricks','dig-stone','tool-forge','machinery','stone-roads'].map((t) => `${t}:${v048Coverage.techs.has(t) ? '✓' : '✗'}`).join(' ')}`)
+console.log(`- 建城收尾:${v048Coverage.cityCompleted ? '✓' : '✗'} 工具架:${v048Coverage.suppliesFilled ? '✓' : '✗'} 补货小车:${v048Coverage.supplyCartSeen ? '✓' : '✗'} 雪:${v048Coverage.snowCovered ? '✓' : '✗'}(max=${v048Coverage.snowMax}) 趋势:${[...v048Coverage.trendDirs].join('/')} 货:${[...v048Coverage.trendKinds].join(',')}`)
+console.log(`- 新命令：${['upgradeQuarry','upgradeResidence','weatherPin'].map((k) => `${k}:${(v048Coverage.kinds.get(k) ?? 0)}`).join(' ')}`)
 const unfinished = report.flatMap((entry) =>
   (entry.planFacts.queue ?? []).map((wish) => `${entry.spec.name}:${wish.building}`),
 )
@@ -1287,6 +2320,8 @@ readmeLines.push('- **realSecondsPerStep**：30d 家族 = 2.4（1440 游戏秒/�
 readmeLines.push('- **变速变体**（`-speed`，2 个 seed）含 speed 命令（含一段 speed=0 暂停），步数按变速段折算加大到最终游戏秒 ≥ 30 整天、取 60 的倍数步。fine 家族的变速段 2× 与暂停对冲，总游戏秒仍是 3 整天。')
 readmeLines.push('- **挑格规则**（镜像 TS `test/world/harness.ts`）：camp = 能落 base-camp 里「六邻空地最多」的一格；freeSpot = `grid.cells` 顺序第一个能落的格子（`placeBlock==null`，费用/田格/旗标一并放行）。')
 readmeLines.push('- **两遍法**：pass1 闭环试探拿确定性事实（挑格、商队在场窗口、科技买得起/建成的时刻），pass2 按解析后的命令回放采样。生成器跑两遍输出逐字节一致（确定性自证）。')
+readmeLines.push('- **v0.4.8 命令词表**：在 v0.4.0 基础上新增 `upgradeQuarry` / `upgradeResidence` / `weatherPin`（`weather` 为 `snow`/`sunny`/`cloudy`/`rain` 或 `null` 松开），并新增 AGE III 完整线与雪/趋势场景。')
+readmeLines.push('- **确定性随机**：TS 侧唯一 `Math.random` 消费点（`RefreshOffer → techCardSlots`）由生成器按「本期行程 `startAt` + 当前纪元」播种 `mulberry32(mixSeed(startAt, age, 7919))`；Go 侧 `RefreshOffer` 同式，语料不再依赖机器随机数。')
 readmeLines.push('- **拒绝路径也是语料**：商队不在场的 trade、买不起的 buyTech、条件不齐的 upgradeCamp/upgradeLumberCamp/plantationCrop 照发不误（合同允许空转），Go 侧必须同样「当没点」。')
 readmeLines.push('')
 readmeLines.push('## 场景一览')
@@ -1309,7 +2344,14 @@ for (const entry of report) {
   readmeLines.push(`- **${entry.spec.name}**：${entry.rich.items.join('；')}${entry.rich.need.length > 0 ? `；**未满足：${entry.rich.need.join('、')}**` : ''}`)
 }
 readmeLines.push('')
-readmeLines.push('checkpoint 节奏：30d 家族 step 0、每 60 步、末步；fine 家族每 720 步（含末步）。')
+readmeLines.push('## v0.4.8 新特性覆盖（跨场景）')
+readmeLines.push('')
+readmeLines.push(`- 新建筑/升级：${['migrant-camp','clay-pit','iron-mine','brick-kiln','workshop','stone-yard','stone-residence','great-camp'].map((b) => `\`${b}\``).join('、')} 全部出现`)
+readmeLines.push(`- AGE III 科技：${['land1','cabbage-head','wheat-ear','stone-residence','bricks','dig-stone','tool-forge','machinery','stone-roads'].map((t) => `\`${t}\``).join('、')} 全部买下`)
+readmeLines.push(`- 建城收尾 ${v048Coverage.cityCompleted ? '✓' : '✗'} · 工具架填货 ${v048Coverage.suppliesFilled ? '✓' : '✗'} · 雪覆盖峰值 ${v048Coverage.snowMax.toFixed(2)} · 趋势方向 ${[...v048Coverage.trendDirs].join('/')}`)
+readmeLines.push(`- 新命令：${['upgradeQuarry','upgradeResidence','weatherPin'].map((k) => `\`${k}\`×${v048Coverage.kinds.get(k) ?? 0}`).join(' · ')}`)
+readmeLines.push('')
+readmeLines.push('checkpoint 节奏：30d 家族 step 0、每 60 步、末步；fine 家族每 720 步（含末步）；AGE III 家族每 250 步；雪/趋势家族每 20 步。')
 readmeLines.push('')
 writeFileSync(join(OUT_DIR, 'README.md'), readmeLines.join('\n'))
 
@@ -1318,6 +2360,21 @@ console.log(`[trace] 共写出 ${written.length} 个场景 + README.md → ${OUT
 if (gaps.length > 0) {
   console.log('\n[trace] ===== 丰富度缺口（如实记录，不判生成失败） =====')
   for (const line of gaps) console.log(`  - ${line}`)
+}
+const needBuildings = ['migrant-camp', 'clay-pit', 'iron-mine', 'brick-kiln', 'workshop', 'stone-yard', 'stone-residence', 'great-camp']
+for (const b of needBuildings) {
+  if (!v048Coverage.buildingsEver.has(b) && !v048Coverage.placed.has(b)) problems.push(`语料级：v0.4.8 建筑 ${b} 未出现`)
+}
+const needTechs = ['land1', 'cabbage-head', 'wheat-ear', 'stone-residence', 'bricks', 'dig-stone', 'tool-forge', 'machinery', 'stone-roads']
+for (const t of needTechs) {
+  if (!v048Coverage.techs.has(t)) problems.push(`语料级：AGE III 科技 ${t} 未买下`)
+}
+if (!v048Coverage.cityCompleted) problems.push('语料级：建城收尾未完成 0 次')
+if (!v048Coverage.suppliesFilled) problems.push('语料级：工具架/补货车未填过货')
+if (!v048Coverage.snowCovered || v048Coverage.snowMax < 0.2) problems.push('语料级：雪覆盖未到 20%')
+if (v048Coverage.trendDirs.size === 0) problems.push('语料级：趋势无翻向')
+for (const k of ['upgradeQuarry', 'upgradeResidence', 'weatherPin']) {
+  if ((v048Coverage.kinds.get(k) ?? 0) < 1) problems.push(`语料级：命令 ${k} 0 条`)
 }
 if (!corpusCoverage.campUpgraded) problems.push('语料级：grand-camp 升级成功 0 次')
 if (!corpusCoverage.festivalOk) problems.push('语料级：节庆确认 0 次')

@@ -2,7 +2,7 @@ package world
 
 // views.go（TS world/view.ts + readModel 的 v0.4.0 视图段 1:1）：目标条 / 镇志 /
 // 建镇总结 / 节庆 / 年景 / 请愿 / 住户 / 门外客人 / 村民名片 九面读数。
-// 形状以 ff0bfb4 语料为准；条件键（serial / building / wish）走指针 +
+// 形状以 v0.4.8（354c5b9）语料为准；条件键（serial / building / wish）走指针 +
 // conformance 的 modeOptional，GoalView 变体键走自定义 MarshalJSON。
 
 import (

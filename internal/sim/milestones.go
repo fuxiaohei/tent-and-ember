@@ -26,8 +26,8 @@ type MilestoneFacts struct {
 
 // MilestoneProgress 是能数进度的目标：当前 / 目标。
 type MilestoneProgress struct {
-	Current float64
-	Target  float64
+	Current float64 `json:"current"`
+	Target  float64 `json:"target"`
 }
 
 // MilestoneRef 是一张里程碑的规格。

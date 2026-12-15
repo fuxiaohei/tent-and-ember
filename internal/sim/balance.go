@@ -103,7 +103,7 @@ const CampUpgradePop = 4
 
 // —— 科技 ——
 
-// TechSpec 是一张科技卡。（TS v0.2.16 起无 buyable 标志：列着的卡就可买。）
+// TechSpec 是一张科技卡。（TS v0.4.8 无 buyable 标志：列着的卡就可买。）
 type TechSpec struct {
 	ID   string
 	Cost []ResourceCost
@@ -754,6 +754,12 @@ const OmenAutumnRainGather = 0.8
 
 // OmenColdSpringGrow 是倒春寒的生长倍率（v0.4.0 OMEN_COLD_SPRING_GROW）。
 const OmenColdSpringGrow = 1.2
+
+// OmenFishBoomRate / OmenFishFamineRate 是鱼汛 / 鱼荒的鱼恢复倍率（v0.4.8 OMEN_FISH_*）。
+const (
+	OmenFishBoomRate   = 1.5
+	OmenFishFamineRate = 0.7
+)
 
 // GreatCampUpgradeCost 是大营建镇成 3 格大帐的费用：比升营再大一档（v0.4.0）。
 var GreatCampUpgradeCost = map[string]int{"wood": 300, "stone": 80, "food": 400, "plank": 80}

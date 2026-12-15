@@ -2,9 +2,9 @@
 
 从一顶帐篷，到一座灯塔。Tent & Ember（帐篷与篝火）是 [tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
 
-> TS 参考：`../tiny-town` 冻结在 **v0.4.8（rev `354c5b9`，2026-12-15 阶段边界；远端 tag 未推时以该发布提交为准）**；测试对拍语料的重生成见 P7B.9。
+> TS 参考：`../tiny-town` 冻结在 **v0.4.8（rev `354c5b9`，2026-12-15 阶段边界；远端 tag 未推时以该发布提交为准）**；对拍语料 16 场景已按该 rev 重生成并全绿（`testdata/golden/traces/README.md`）。
 
-**状态：P0（Spike）完成——Go（有条件）决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架完成；P2 模拟核心完成（P2.1 ECS → P2.6 对拍 12 场景零差异，P2 出口达成）；P3 资产烘焙完成（P3.1–P3.5，出口三条达成：全部模型可加载 / 三角面数 0 差异 / 静态帧评审——全量 5 组截图为 P4 出口；P3.1 建筑 + P3.2 树/石/路/田/村民/驴/车：90 个 GLB + 4 份索引，格式决策见 [ADR-002](docs/ADR-002-资产烘焙.md)、实例化资产见 [ADR-003](docs/ADR-003-实例化资产.md)；P3.3 换季方案：两份顶点色 + 一根 blend、透明层在线性中间目标里混合，Go/TS 截图对照 0.12%（G2 门限 2%），见 [ADR-004](docs/ADR-004-换季与透明层混合.md)；P3.4 音频烘焙：四季 16 小节无缝循环 + 16 条 SFX 烘成 WAV + loop/gain 元数据，环点衔接位级干净，见 [ADR-005](docs/ADR-005-音频烘焙.md)；P3.5 Go 加载器 + manifest：pkg/gltf 实证吃烘焙 GLB、99 条记录逐项对账（包围盒 0 容差精确）、audio manifest/WAV 校验同包，见 [ADR-006](docs/ADR-006-模型清单与加载器.md)）；P4 渲染进行中：**P4.1 渲染骨架完成**（gpu.View 透明清屏 / 正交相机 / 窗口缩放，相机与 TS 对拍同视角，见 [camera-anchors](testdata/golden/render/README.md)），余 P4.2–P4.9。** 任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向与依据见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)（路线 B：烘焙资产 + 核心移植 + 渲染/UI 重写）。
+**状态：P0–P7B 完成（v0.4.8 parity 基线）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8（parity 清单/RC/切换）待开工；v0.4.8 parity 清单重列见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
 
 ## 品牌边界（v0.4.8）
 

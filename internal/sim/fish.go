@@ -43,16 +43,22 @@ func EmptiedFish(stocks *ordMap[FishStock], frame TileFrame, coord TileCoord, no
 	return next
 }
 
-// RecoverFish 恢复一轮：每格低于 cap 的补 floor((now-since)/2 游戏小时) 点、
-// since 推进整段数、到 cap 封顶；无变化原样交回。
-func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64) *ordMap[FishStock] {
+// RecoverFish 恢复一轮：每格低于 cap 的补 floor((now-since)/步长) 点、
+// since 推进整段数、到 cap 封顶；步长 = 2 游戏小时 / rate（年景鱼恢复倍率，缺省 1）。
+// 无变化原样交回（TS core/hex/fish recoverFish 1:1）。
+func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64, rates ...float64) *ordMap[FishStock] {
+	rate := 1.0
+	if len(rates) > 0 && rates[0] > 0 {
+		rate = rates[0]
+	}
+	stepSeconds := float64(FishRecoverGameSeconds) / rate
 	var next *ordMap[FishStock]
 	for _, key := range stocks.iterKeys() {
 		stock, _ := stocks.get(key)
 		if stock.Current >= stock.Cap {
 			continue
 		}
-		steps := int(math.Floor((nowSeconds - stock.Since) / FishRecoverGameSeconds))
+		steps := int(math.Floor((nowSeconds - stock.Since) / stepSeconds))
 		if steps <= 0 {
 			continue
 		}
@@ -66,7 +72,7 @@ func RecoverFish(stocks *ordMap[FishStock], nowSeconds float64) *ordMap[FishStoc
 		next.set(key, FishStock{
 			Cap:     stock.Cap,
 			Current: current,
-			Since:   stock.Since + float64(steps*FishRecoverGameSeconds),
+			Since:   stock.Since + float64(steps)*stepSeconds,
 		})
 	}
 	if next == nil {

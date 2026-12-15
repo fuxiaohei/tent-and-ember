@@ -31,19 +31,30 @@ func prodFarmAt(farms []sim.PlantationFarm, coord sim.TileCoord) int {
 	return -1
 }
 
-// FishRecovery 是鱼回补：每 2 游戏小时 +1 到 cap。数学在 sim 的 RecoverFish，
-// 一轮没变化就原样交回、不写资源。
+// FishRecovery 是鱼回补：每 2 游戏小时 +1 到 cap；年景鱼汛 / 鱼荒改回补步长。
+// 数学在 sim 的 RecoverFish，一轮没变化就原样交回、不写资源。
 var FishRecovery = ecs.NewSystem("Game/FishRecovery",
 	ecs.Spec{Resources: map[string]ecs.ResourceAccess{
 		"fish": ecs.WriteResource(Fish),
+		"grid": ecs.ReadResource(Grid),
 		"time": ecs.ReadResource(Time),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		fish := ecs.ResW[*sim.FishMap](ctx.Resources, "fish")
+		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
+		now := time.Get().Seconds
+		rate := 1.0
+		if omen, ok := sim.ActiveOmenOf(grid.Get().Seed, now); ok {
+			if omen == sim.OmenFishBoom {
+				rate = sim.OmenFishBoomRate
+			} else if omen == sim.OmenFishFamine {
+				rate = sim.OmenFishFamineRate
+			}
+		}
 
 		stocks := fish.Get()
-		next := sim.RecoverFish(stocks, time.Get().Seconds)
+		next := sim.RecoverFish(stocks, now, rate)
 		if next != stocks {
 			fish.Set(next)
 		}

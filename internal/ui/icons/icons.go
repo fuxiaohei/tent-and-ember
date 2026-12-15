@@ -3,7 +3,7 @@
 // go:embed 打包——assets/fonts 同款惯例）+ 语义映射（资源 / 年景 / 天气 / 季节）
 // + 分桶（catalog.json，素材页 Icons 用）。
 //
-// 烘焙：node tools/bake-icons/bake.mjs（TS@ff0bfb4 冻结拷贝）。图标是纯静态
+// 烘焙：node tools/bake-icons/bake.mjs（TS v0.4.8 @354c5b9 冻结拷贝）。图标是纯静态
 // JSX，烘焙只做逐属性同源的序列化（根 svg 去 width/height + 补 xmlns），
 // 参考仓升级时重烘。产物是标准 .svg 文件：随处可开、可与 TS 侧直接 diff。
 //

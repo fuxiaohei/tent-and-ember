@@ -19,7 +19,7 @@ node tools/export-gltf/export.mjs [outdir]
 
 - 缺省写 `<tiny-town-go>/cmd/tiny-town/resources/models`，并同时写对拍基准 `testdata/golden/models/`
   与 `testdata/golden/render/`；给了 `outdir` 就是试烘，不动 testdata。
-- `TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓（缺省上两级 `../tiny-town`，v0.2.16 冻结拷贝）。
+- `TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓（缺省上两级 `../tiny-town`，v0.4.8 @354c5b9 冻结拷贝）。
 - 经 vite SSR 加载 TS 源码执行（同 `scripts/trace.mjs`），**不向 TS 仓写任何文件**。
 - 同一份 TS 源码重复烘焙逐字节一致；输出目录里本轮没写到的 `*.glb` / `*.json` 会被清掉。
 

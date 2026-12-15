@@ -24,7 +24,7 @@ import (
 
 // pinnedTSRev 是语料生成时 ../tiny-town 的 git rev（合同 §场景 JSON）。
 // 语料再生成时同步改这个常量。
-// 7B.0 参考口径重钉 v0.4.8（354c5b9）；旧 v0.4.0 语料 ff0bfb4 待 7B.9 统一重生成。
+// 7B.9 语料已按 v0.4.8（354c5b9）重生成（14 既有场景 + AGE III 完整线 + 雪/趋势）。
 const pinnedTSRev = "354c5b9"
 
 // tracesDir 是语料目录（相对本包）。
@@ -199,6 +199,32 @@ func applyCommand(in *HostInputState, c simtest.Command) error {
 			return err
 		}
 		in.SelectVillager = &id
+	case "upgradeQuarry": // {"tile": {col,row}} → Input.UpgradeQuarry（v0.4.8）
+		tile, err := argTile(c.Args)
+		if err != nil {
+			return err
+		}
+		in.UpgradeQuarry = &tile
+	case "upgradeResidence": // {"tile": {col,row}} → Input.UpgradeResidence（v0.4.8）
+		tile, err := argTile(c.Args)
+		if err != nil {
+			return err
+		}
+		in.UpgradeResidence = &tile
+	case "weatherPin": // {"weather": "snow"|"sunny"|"cloudy"|"rain"|null} → Input.WeatherPin（v0.4.8）
+		raw, ok := c.Args["weather"]
+		if !ok {
+			return fmt.Errorf("缺少参数 %q", "weather")
+		}
+		if raw == nil {
+			in.WeatherPin = nil
+			break
+		}
+		weather, ok := raw.(string)
+		if !ok {
+			return fmt.Errorf("参数 %q 不是字符串或 null（%T）", "weather", raw)
+		}
+		in.WeatherPin = &weather
 	default:
 		return fmt.Errorf("未知命令 kind %q", c.Kind)
 	}
@@ -581,8 +607,8 @@ func TestConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取语料失败: %v", err)
 	}
-	if len(list) != 14 {
-		t.Fatalf("语料应恰为 14 个场景（10×30d + 2×45d + 2×fine），实有 %d——被误删或生成不全", len(list))
+	if len(list) != 16 {
+		t.Fatalf("语料应恰为 16 个场景（10×30d + 2×45d + 2×fine + 1×AGE III 完整线 + 1×雪/趋势），实有 %d——被误删或生成不全", len(list))
 	}
 	for _, sc := range list {
 		t.Run(sc.Name, func(t *testing.T) {

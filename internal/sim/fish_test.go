@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // 镜像 TS test/core/hex/fish.test.ts（rev 5b450ca）。
 
@@ -73,6 +76,26 @@ func TestFishRecovery(t *testing.T) {
 	full.set(1, FishStock{Cap: 10, Current: 10, Since: 0})
 	if got := RecoverFish(full, 99999); got != full {
 		t.Fatal("满值应原样交回")
+	}
+}
+
+func TestFishRecoveryOmenRate(t *testing.T) {
+	stocks := newOrdMap[FishStock]()
+	stocks.set(1, FishStock{Cap: 10, Current: 7, Since: 1000})
+	// 鱼汛 1.5×：步长 2h/1.5 = 4800s
+	boomStep := float64(FishRecoverGameSeconds) / 1.5
+	boom := RecoverFish(stocks, 1000+boomStep, 1.5)
+	if s, _ := boom.get(1); s.Current != 8 || s.Since != 1000+boomStep {
+		t.Fatalf("鱼汛一段后 = %+v", s)
+	}
+	// 鱼荒 0.7×：步长 2h/0.7 ≈ 10285.7s，9600s 还不够一段
+	famineStep := float64(FishRecoverGameSeconds) / 0.7
+	if got := RecoverFish(stocks, 1000+9600, 0.7); got != stocks {
+		t.Fatal("鱼荒步长下 9600s 不该恢复")
+	}
+	famine := RecoverFish(stocks, 1000+famineStep, 0.7)
+	if s, _ := famine.get(1); s.Current != 8 || math.Abs(s.Since-(1000+famineStep)) > 1e-9 {
+		t.Fatalf("鱼荒一段后 = %+v", s)
 	}
 }
 

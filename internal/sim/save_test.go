@@ -276,7 +276,7 @@ func TestSaveSerializeShape(t *testing.T) {
 	exp := InitialExperience(0)
 	save.Experience = &exp
 
-	// v0.4.0 全键输出面（ff0bfb4 语料键序）：terrain 插 name 后、chronicle 插
+	// v0.4.0+ 全键输出面（v0.4.8/354c5b9 语料键序）：terrain 插 name 后、chronicle 插
 	// experience 后、festival/petition/orders/arrivals 收尾（arrivals 没人 = null）。
 	chronicle := ChronicleState{Milestones: []MilestoneEntry{}, Events: []ChronicleEvent{}}
 	save.Chronicle = &chronicle

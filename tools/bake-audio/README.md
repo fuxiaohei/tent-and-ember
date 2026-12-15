@@ -1,6 +1,6 @@
 # tools/bake-audio —— P3.4 音频烘焙
 
-把 tiny-town（TS，`v0.2.16` 冻结）的四季配乐循环与界面音效**离线渲染成 WAV**，
+把 tiny-town（TS，v0.4.8 冻结；音频 engine 总线链沿用 v0.2.16 迁移口径）的四季配乐循环与界面音效**离线渲染成 WAV**，
 落到 `cmd/tiny-town/resources/audio/`（+ `manifest.json` 循环 / 增益元数据）。
 设计与实测见 [ADR-005-音频烘焙](../../docs/ADR-005-音频烘焙.md)。
 

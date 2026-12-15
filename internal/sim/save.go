@@ -19,8 +19,7 @@ import (
 // 指针 nil ⇔ TS 缺省省略、arrivals 恒输出 null）；villagers +mood/leavingSince 入档
 //（旧档缺 mood 按 MoodBase 读——UnmarshalJSON 判缺键，显式 0 保留）。readings +10 键
 // （chronicle/festival/founded/goal/greatCampUpgrade/guests/homes/omen/petition/
-// selectedVillager）+ trade 扩 orders/buy/freeSpace。对拍语料 tsRev=ff0bfb4
-//（12 场景全绿，旧语料 c77e189 归档在 git 历史）。
+// selectedVillager）+ trade 扩 orders/buy/freeSpace。
 //
 // v0.4.8 合同（P7B.0 参考重钉 354c5b9，2026-12-15；SAVE_VERSION 仍为 1，新增字段全可选）：
 //   - 已落（7B.1）：frame/expansion/parcels（旧档缺省 frame=32×40、expansion=seed 现摇、
@@ -37,8 +36,8 @@ import (
 //     manualSlotFor 同 seed 覆同槽、空槽优先、都占着覆更早秒数。
 //   - 当前 `isGameSave` 已按 v0.4.8 放宽（storage 不再要求 past/sampledAt，并校验可选
 //     brickKilns/workshops/supplies 形状）；旧档 v0.2.16/v0.4.0 契约测试保持绿。
-//   - 语料：旧 v0.4.0 语料仍为 ff0bfb4；v0.4.8 语料重生成（含 AGE III/雪/趋势场景）依赖
-//     7B.2–7B.5 读数字段，统一挪 7B.9 收口（期间 TestConformance 预期红，不单侧改断言）。
+//   - 语料（7B.9 已收口）：已按 v0.4.8（354c5b9）重生成 **16 场景**（14 既有 + AGE III 完整线
+//     + 雪/趋势）并全场景零差；旧 v0.4.0 语料（ff0bfb4）归档在 git 历史。
 
 // SaveVersion 是存档格式版本。
 const SaveVersion = 1

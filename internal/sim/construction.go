@@ -71,10 +71,10 @@ func IsPlaceable(building string) bool {
 	return false
 }
 
-// IsCampBuilding 报告是不是营地类：basecamp 与 grand camp 同待遇，
-// 按 kind 分流的判定都用它。
+// IsCampBuilding 报告是不是营地类：basecamp / grand camp / 建镇后的大帐同待遇，
+// 按 kind 分流的判定都用它（v0.4.8 补 great-camp）。
 func IsCampBuilding(building string) bool {
-	return building == "base-camp" || building == "grand-camp"
+	return building == "base-camp" || building == "grand-camp" || building == "great-camp"
 }
 
 // IsLumberBuilding 报告是不是伐木类建筑：伐木场与它升级后的 timber camp
