@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import { buildBlock, type BuildSite } from '@src/game/core/construction'
+import { initialExperience } from '@src/game/core/experience'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import {
@@ -43,6 +44,8 @@ interface TownInput {
   readonly supplies?: Partial<SupplyState>
   /** 追加一个住在这座新住址的居民，返回 id */
   readonly villagerHome?: TileCoord
+  /** 当前纪元：工具加成只在 AGE III 展示 */
+  readonly age?: number
 }
 
 function makeTown(input: TownInput): {
@@ -122,6 +125,9 @@ function makeTown(input: TownInput): {
       })),
     },
     consumption: { ...BASE_SAVE.consumption, lastMealAt: input.startSeconds },
+    ...(input.age === undefined
+      ? {}
+      : { experience: { ...initialExperience(input.startSeconds), age: input.age } }),
     supplies,
   }
   return {
@@ -309,10 +315,11 @@ describe('住址工具架与仓库送货（世界）', () => {
     expect(old.save().supplies?.homes.length).toBe(2)
   })
 
-  it('地块卡与居民名片都带住址工具架数量与加成', () => {
+  it('地块卡与居民名片都带住址工具架数量与加成（AGE III）', () => {
     const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
     const { world, extraVillagerId } = makeTown({
       startSeconds: 8 * 3600,
+      age: 3,
       homes: 1,
       homeCoords: [home],
       warehouses: [{ stock: { plank: 1, brick: 1, tools: 1 } }],
@@ -333,6 +340,31 @@ describe('住址工具架与仓库送货（世界）', () => {
       brick: 1,
       tools: 1,
       bonus: 1.15,
+    })
+  })
+
+  it('工具加成只在 AGE III 展示：AGE I / II 地块卡与名片都不带，货照上架', () => {
+    const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
+    const { world, extraVillagerId } = makeTown({
+      startSeconds: 8 * 3600,
+      age: 2,
+      homes: 1,
+      homeCoords: [home],
+      warehouses: [{ stock: { plank: 1, brick: 1, tools: 1 } }],
+      villagerHome: home,
+    })
+    advanceTo(world, 9 * 3600)
+    const view = world.view()
+    world.input.selectVillager = extraVillagerId
+    world.tick()
+    expect({
+      tile: selectionOf(view, home)?.supply,
+      card: world.view().selectedVillager?.supply,
+      rack: homeSupplyAt(view.supplies, home),
+    }).toEqual({
+      tile: undefined,
+      card: undefined,
+      rack: { coord: home, plank: 1, brick: 1, tools: 1 },
     })
   })
 })

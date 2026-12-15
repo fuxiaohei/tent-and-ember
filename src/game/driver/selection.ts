@@ -163,7 +163,10 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
             raws: site.process.raws,
           },
         }),
-    ...(homeSupply === undefined ? {} : { supply: supplySummaryOf(homeSupply) }),
+    // 工具加成只在 AGE III 展示：AGE I / II 连工具素材都没有，不上卡
+    ...(homeSupply === undefined || view.experience.age < 3
+      ? {}
+      : { supply: supplySummaryOf(homeSupply) }),
     ...(store === undefined
       ? {}
       : {

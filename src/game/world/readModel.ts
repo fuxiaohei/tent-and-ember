@@ -724,6 +724,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
           input.selectVillager ?? null,
           petitionState.current,
           suppliesState.homes,
+          experience.state.age,
         ),
         campUpgrade: campUpgradeBlock(
           tiles,

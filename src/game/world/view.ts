@@ -379,6 +379,8 @@ export function selectedVillagerOf(
   id: number | null,
   petition: Petition | null = null,
   supplies: readonly HomeSupply[] = [],
+  /** 当前纪元：工具加成只在 AGE III 展示 */
+  age = 1,
 ): SelectedVillagerView | null {
   if (id === null) return null
   const villager = villagers.find((each) => each.id === id)
@@ -388,7 +390,8 @@ export function selectedVillagerOf(
   /** 愿望是他提的才带上 */
   const wish = petition !== null && petition.villagerId === villager.id ? petition : null
   const supply = homeSupplyAt(supplies, villager.home)
-  const supplyView = supply === undefined ? {} : { supply: supplySummaryOf(supply) }
+  // 工具加成只在 AGE III 展示：AGE I / II 连工具素材都没有，不上名片
+  const supplyView = supply === undefined || age < 3 ? {} : { supply: supplySummaryOf(supply) }
   /** 建筑读数：坐标、建筑与编号（唯一建筑不带） */
   const refOf = (
     coord: TileCoord,
