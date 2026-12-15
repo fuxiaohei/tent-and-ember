@@ -303,3 +303,118 @@ func linksEqual(a, b []RoadLink) bool {
 	}
 	return true
 }
+
+// TS it：近道只在绕得足够远时补：绕一半以上交回直走线，并进路网后更短；够直或只省一两段不补
+func TestRoadsShortcutThreshold(t *testing.T) {
+	tiles := roadsLakeMap(nil, 24)
+	walk := func(from, to TileCoord) []TileCoord {
+		return ShortestWalk(from, []TileCoord{to}, tiles)
+	}
+	via := func(from, waypoint, to TileCoord) []TileCoord {
+		first := walk(from, waypoint)
+		second := walk(waypoint, to)
+		return append(append([]TileCoord(nil), first...), second[1:]...)
+	}
+	straight := func(from, to TileCoord) []TileCoord {
+		out := make([]TileCoord, 0, to.Col-from.Col+1)
+		for col := from.Col; col <= to.Col; col++ {
+			out = append(out, mockShift(TileCoord{Col: col, Row: from.Row}))
+		}
+		return out
+	}
+	from := mockShift(TileCoord{Col: 0, Row: 0})
+	to := mockShift(TileCoord{Col: 8, Row: 0})
+	detour := roadsChain(via(from, mockShift(TileCoord{Col: 4, Row: 8}), to))
+	before := RoadPath(from, to, detour)
+	direct := straight(TileCoord{Col: 0, Row: 0}, TileCoord{Col: 8, Row: 0})
+	if len(before) <= len(direct) {
+		t.Fatal("绕路应长于直走")
+	}
+	shortcut := ShortcutOf(from, to, detour, tiles, ROAD_SHORTCUT_MAX_LENGTH)
+	if !coordsEqual(shortcut, direct) {
+		t.Fatalf("应补直走线，实得 %v want %v", shortcut, direct)
+	}
+	merged := WithLinks(detour, shortcut)
+	if got := RoadPath(from, to, merged); len(got) > len(direct) {
+		t.Fatalf("并进路网应不更长: %v", len(got))
+	}
+	// 路网就是直走本身；只绕一格也不够门槛
+	if got := ShortcutOf(from, to, roadsChain(straight(TileCoord{Col: 0, Row: 0}, TileCoord{Col: 8, Row: 0})), tiles, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("直走不该补")
+	}
+	nearly := roadsChain(via(from, mockShift(TileCoord{Col: 0, Row: 1}), to))
+	if got := ShortcutOf(from, to, nearly, tiles, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("只绕一格不该补")
+	}
+	// 超过上限不补，放宽才补；直走不通、不连通、同格或相邻都交回空
+	from2 := mockShift(TileCoord{Col: 0, Row: 0})
+	to2 := mockShift(TileCoord{Col: 13, Row: 0})
+	direct2 := straight(TileCoord{Col: 0, Row: 0}, TileCoord{Col: 13, Row: 0})
+	detour2 := roadsChain(via(from2, mockShift(TileCoord{Col: 6, Row: 12}), to2))
+	if len(direct2)-1 <= ROAD_SHORTCUT_MAX_LENGTH {
+		t.Fatal("前提不成立")
+	}
+	if got := ShortcutOf(from2, to2, detour2, tiles, len(direct2)-1); !coordsEqual(got, direct2) {
+		t.Fatalf("放宽上限应补，实得 %v", got)
+	}
+	if got := ShortcutOf(from2, to2, detour2, tiles, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("超过上限不该补")
+	}
+	nearTo := mockShift(TileCoord{Col: 8, Row: 0})
+	around := []TileCoord{}
+	near := Neighbors(0, 0)
+	for _, n := range mockShiftAll(near[:]) {
+		around = append(around, n)
+	}
+	around = append(around, mockShift(TileCoord{Col: 0, Row: 1}), mockShift(TileCoord{Col: 0, Row: -1}))
+	trapped := roadsLakeMap(around, 24)
+	if got := ShortcutOf(from, nearTo, roadsChain(via(from, mockShift(TileCoord{Col: 4, Row: 8}), nearTo)), trapped, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("直走不通应交回空")
+	}
+	broken := roadsLakeMap(nil, 24)
+	if got := ShortcutOf(from, nearTo, roadsChain(mockShiftAll([]TileCoord{{Col: 20, Row: 20}, {Col: 21, Row: 20}})), broken, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("路网不连通应交回空")
+	}
+	roads := roadsChain(via(from, mockShift(TileCoord{Col: 4, Row: 8}), nearTo))
+	if got := ShortcutOf(from, from, roads, broken, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("同格应交回空")
+	}
+	if got := ShortcutOf(from, mockShift(TileCoord{Col: 1, Row: 0}), roads, broken, ROAD_SHORTCUT_MAX_LENGTH); len(got) != 0 {
+		t.Fatal("相邻应交回空")
+	}
+}
+
+func coordsEqual(a, b []TileCoord) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestRoadsStoneTravelSeconds(t *testing.T) {
+	from := mockShift(TileCoord{Col: 0, Row: 0})
+	mid := mockShift(TileCoord{Col: 1, Row: 0})
+	to := mockShift(TileCoord{Col: 2, Row: 0})
+	route := []TileCoord{from, mid, to}
+	roads := []RoadLink{{From: from, To: mid}}
+	per := 600.0
+	dirt := RouteTravelSeconds(route, from, to, roads, per, false)
+	stone := RouteTravelSeconds(route, from, to, roads, per, true)
+	fallback := RouteTravelSeconds(nil, from, mockShift(TileCoord{Col: 4, Row: 0}), roads, per, true)
+	same := RouteTravelSeconds([]TileCoord{from}, from, from, roads, per, true)
+	if !closeTo(dirt, per*2, 9) || !closeTo(stone, per/STONE_ROAD_SPEED+per, 9) ||
+		!closeTo(fallback, per*4, 9) || same != 0 {
+		t.Fatalf("travel dirt=%v stone=%v fallback=%v same=%v", dirt, stone, fallback, same)
+	}
+	if StoneRoadsOf(nil) || StoneRoadsOf([]string{"bricks"}) || !StoneRoadsOf([]string{"stone-roads"}) {
+		t.Fatal("stoneRoadsOf 判定不对")
+	}
+	if !HasRoadLink(from, mid, roads) || !HasRoadLink(mid, from, roads) || HasRoadLink(mid, to, roads) {
+		t.Fatal("hasRoadLink 判定不对")
+	}
+}

@@ -29,9 +29,10 @@ import (
 //   - 已达（7B.2/7B.3）：brickKilns/workshops 旧档空表、warehouses[].building 旧档按
 //     warehouse、tech.offer（旧档未摆卡）、supplies（旧档补空架/无在途车、过 03:00 补当天
 //     损耗；AGE I/II 存量为空）。
-//   - 待 7B.4/7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
-//     snowCover（旧档 0）、chronicle.cityCompletedAt（旧档 null）、storage.trends 换代
-//     （旧 past/sampledAt 读时忽略、一律平起步——当前 Go 旧字段仍保留输出，7B.4 清掉）。
+//   - 已达（7B.4）：storage 只写 camp/warehouses/trends；旧档 past/sampledAt 与旧结构
+//     trends 读时忽略、一律平起步。
+//   - 待 7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
+//     snowCover（旧档 0）、chronicle.cityCompletedAt（旧档 null）。
 //   - 槽位（已落于 game/savestore + ParseLoadSlot）：SaveSlot manual/manual2/auto，
 //     manualSlotFor 同 seed 覆同槽、空槽优先、都占着覆更早秒数。
 //   - 当前 `isGameSave` 已按 v0.4.8 放宽（storage 不再要求 past/sampledAt，并校验可选

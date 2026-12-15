@@ -115,7 +115,7 @@ func (s *Scene) beginFestivalLeg(w *villagerWalker, spot sim.FestivalSpot, cente
 	w.fromX, w.fromZ = w.x, w.z
 	w.toX, w.toZ = toX, toZ
 	w.timer = 0
-	w.duration = edgeSeconds
+	w.duration = s.edgeSecondsForLeg(w)
 	w.mode = walkerWalk
 	s.festivalWalk[w.villager.ID] = true
 	w.visible = true

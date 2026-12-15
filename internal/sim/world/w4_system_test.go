@@ -139,16 +139,17 @@ func TestFestivalConfirm(t *testing.T) {
 	h.input.ConfirmFestival = &yes
 	h.rt.Tick(ecs.NewSchedule(ConfirmFestival))
 
-	// 3 人：food 3×2=6、wood 3×1=3、coin 10（只出营地）
+	want := sim.NextFestivalAt(sim.GameSecondsOf(1, "spring", 3, 12), 7)
+	cost := sim.FestivalCostOf(3, 7, sim.CalendarAt(want).Year)
+	// 3 人：口粮 / 柴按人头、金币按种子 + 年份摇（只出营地）
 	got := h.storageNow().Camp
-	if got.Food != 100-6 || got.Wood != 100-3 || got.Coin != 50-10 {
-		t.Errorf("扣账不对：%+v", got)
+	if got.Food != 100-cost.Food || got.Wood != 100-cost.Wood || got.Coin != 50-cost.Coins {
+		t.Errorf("扣账不对：%+v cost=%+v", got, cost)
 	}
 	festival := h.festivalNow()
 	if festival.ConfirmedFor == nil {
 		t.Fatal("该记下确认的那场")
 	}
-	want := sim.NextFestivalAt(sim.GameSecondsOf(1, "spring", 3, 12), 7)
 	if *festival.ConfirmedFor != want {
 		t.Errorf("确认的场 %v ≠ %v", *festival.ConfirmedFor, want)
 	}
@@ -156,13 +157,13 @@ func TestFestivalConfirm(t *testing.T) {
 	// 重复确认不重复扣
 	h.input.ConfirmFestival = &yes
 	h.rt.Tick(ecs.NewSchedule(ConfirmFestival))
-	if got := h.storageNow().Camp; got.Food != 100-6 {
+	if got := h.storageNow().Camp; got.Food != 100-cost.Food {
 		t.Errorf("重复确认不该重复扣：%+v", got)
 	}
 
 	// 不够确认不了
 	poor := newW4Harness(t, sim.GameSecondsOf(1, "spring", 3, 12), 3, 2,
-		sim.ResourceStock{Food: 100, Wood: 100, Coin: 5}) // 金币不够
+		sim.ResourceStock{Food: 100, Wood: 100, Coin: cost.Coins - 1}) // 差 1 个金币
 	poor.input.ConfirmFestival = &yes
 	poor.rt.Tick(ecs.NewSchedule(ConfirmFestival))
 	if poor.festivalNow().ConfirmedFor != nil {

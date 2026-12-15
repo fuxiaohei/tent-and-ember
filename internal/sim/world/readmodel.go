@@ -209,6 +209,8 @@ type WorldView struct {
 	FieldSlots []sim.TileCoord
 	// Roads 是已经铺出来的土路。
 	Roads []sim.RoadLink
+	// StoneRoads 是已买下石板路科技（路面边提速，v0.4.8）。
+	StoneRoads bool
 	// Villagers 是居民：营地建成后一次长齐，工作地以后由岗位系统改。
 	Villagers []sim.Villager
 	// VillageSpots 是每座住址周围能站的空位；没人时为空。
@@ -670,6 +672,7 @@ func (w *GameWorld) View() *WorldView {
 	festivalView := FestivalView{
 		ID:        sim.FestivalOf(sim.CalendarAt(festivalAtNext).Year, grid.Seed),
 		At:        festivalAtNext,
+		Cost:      sim.FestivalCostOf(len(*villagers), grid.Seed, sim.CalendarAt(festivalAtNext).Year),
 		Confirmed: festivalConfirmed,
 		Open: experience.State.Age >= 2 &&
 			time.Seconds < sim.FestivalDeadlineAt(sim.CalendarAt(festivalAtNext).Year, grid.Seed),
@@ -982,6 +985,7 @@ func (w *GameWorld) View() *WorldView {
 		Fields:       w.cachedFields,
 		FieldSlots:   w.cachedFieldSlots,
 		Roads:        *roads,
+		StoneRoads:   sim.StoneRoadsOf(tradeOwned),
 		Villagers:    *villagers,
 		VillageSpots: w.cachedSpots,
 		Population:   sim.PopulationCount{People: len(*villagers), Working: working, Jobs: jobs},
@@ -989,9 +993,9 @@ func (w *GameWorld) View() *WorldView {
 		Meal:         MealView{MealTally: consumption.Last.MealTally, At: consumption.Last.At},
 		MealChoices:  mealPlan.Choices,
 		Town: TownView{
-			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow, omenFuelRate),
+			Daily:      sim.DailyConsumptionOf(len(*villagers), finishedBuildings, winterNow, experience.State.Age, omenFuelRate),
 			WinterDays: winterDays,
-			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, omenFuelRate),
+			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, experience.State.Age, omenFuelRate),
 		},
 		Experience: sim.ExperienceViewOf(experience.State, sim.Age2Unlocks(*sites, tech), experience.Notices),
 		CampUpgrade: sim.CampUpgradeBlock(

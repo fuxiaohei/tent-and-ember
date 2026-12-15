@@ -15,6 +15,8 @@ type logiCartCandidate struct {
 	Camp sim.TileCoord
 	Kind string
 	From sim.TileCoord
+	// Load 是这一辆车装多少点：种植园的车比采集场大。
+	Load float64
 }
 
 // logiMap 是 TS Array.map：每项过一遍 update，交回新切片（TS 每次 map 都换新数组）。
@@ -111,10 +113,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		"carts":       ecs.WriteResource(Carts),
 		"storage":     ecs.WriteResource(Storage),
 		"chronicle":   ecs.WriteResource(Chronicle),
-		"roads":       ecs.ReadResource(Roads),
+		"roads":       ecs.WriteResource(Roads),
 		"tiles":       ecs.ReadResource(Tiles),
 		"grid":        ecs.ReadResource(Grid),
 		"time":        ecs.ReadResource(Time),
+		"tech":        ecs.ReadResource(Tech),
 	}},
 	func(ctx *ecs.SystemContext) error {
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
@@ -127,11 +130,13 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		workshops := ecs.ResW[*[]sim.WorkshopWork](ctx.Resources, "workshops")
 		carts := ecs.ResW[*[]sim.CartTrip](ctx.Resources, "carts")
 		storage := ecs.ResW[*sim.StoreState](ctx.Resources, "storage")
-		roads := ecs.ResR[*[]sim.RoadLink](ctx.Resources, "roads")
+		roads := ecs.ResW[*[]sim.RoadLink](ctx.Resources, "roads")
 		tiles := ecs.ResR[*sim.TileMap](ctx.Resources, "tiles")
 		grid := ecs.ResR[*sim.MapShape](ctx.Resources, "grid")
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech")
 
 		now := time.Get().Seconds
+		stoneRoads := sim.StoneRoadsOf(techOwnedOf(tech.Get()))
 		allSites := *sites.Get()
 		store := storage.Get()
 		harvestStates := *harvests.Get()
@@ -151,33 +156,6 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		camp := store.Camp
 		warehouses := store.Warehouses
 		warehousesRebuilt := false // TS warehouses !== store.warehouses（数组引用恒等）；map 必换新数组
-		past := store.Past
-		sampledAt := store.SampledAt
-		trends := store.Trends
-
-		// 现在所有仓储的合计
-		aggregate := func() sim.ResourceStock {
-			stock := camp
-			for _, warehouse := range warehouses {
-				stock = sim.AddStock(stock, warehouse.Stock)
-			}
-			return stock
-		}
-		// 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报
-		held := func() sim.ResourceStock {
-			return sim.TotalHeldResources(aggregate(), allSites, harvestStates, farmStates, millStates, shopStates, cartStates)
-		}
-		// 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
-		if now-sampledAt >= sim.ResourceTrendGameSeconds {
-			current := held()
-			stepped := trends
-			for _, kind := range sim.ResourceKinds {
-				stepped = stepped.With(kind, sim.TrendStep(trends.At(kind), past.At(kind), current.At(kind)))
-			}
-			trends = stepped
-			past = current
-			sampledAt = math.Floor(now/sim.ResourceTrendGameSeconds) * sim.ResourceTrendGameSeconds
-		}
 
 		// 把一车放进目的地；交回塞不下的部分（目的地找不到时原样交回）
 		deposit := func(dest sim.TileCoord, kind string, amount float64) float64 {
@@ -306,6 +284,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 		hours := sim.ClockAt(now).Hours
 		if len(options) > 0 {
 			allRoads := *roads.Get()
+			roadsBefore := *roads.Get()
 			allTiles := tiles.Get()
 			// 发车候选：两族混在一起按随机序先到先得；空位把在途车的货预留掉，
 			// 发车那一刻就扣、到货只是转成实账，多座场不会盯上同一格空位
@@ -326,10 +305,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				// 发车门槛在 CART_LOAD..CART_LOAD+2 里随机挑；存量攒过头就直接发
-				sendAt := float64(sim.CartLoad)
+				// 发车门槛在一车..一车+2 里随机挑；旧档 sendAt 按最大车容量抬回来
+				load := sim.CartLoadOf(site.Building)
+				sendAt := load
 				if harvest.SendAt != nil {
-					sendAt = *harvest.SendAt
+					sendAt = math.Max(*harvest.SendAt, load)
 				}
 				if harvest.Stored < sendAt {
 					continue
@@ -342,6 +322,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: harvest.Camp,
 					Kind: spec.Resource,
 					From: sim.AccessTileOf(harvest.Camp, site.Building, allTiles),
+					Load: load,
 				})
 			}
 			for _, farm := range nextFarms {
@@ -352,9 +333,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				sendAt := float64(sim.CartLoad)
+				load := sim.CartLoadOf(site.Building)
+				// 旧档 sendAt 按 10 点存，按现在的车容量抬回来（种植园 20）
+				sendAt := load
 				if farm.SendAt != nil {
-					sendAt = *farm.SendAt
+					sendAt = math.Max(*farm.SendAt, load)
 				}
 				if farm.Stored < sendAt {
 					continue
@@ -366,6 +349,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: farm.Coord,
 					Kind: "food",
 					From: sim.AccessTileOf(farm.Coord, "plantation", allTiles),
+					Load: load,
 				})
 			}
 			for _, mill := range nextMills {
@@ -376,9 +360,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				sendAt := float64(sim.CartLoad)
+				load := sim.CartLoadOf(site.Building)
+				// 旧档 sendAt 按 10 点存，按现在的车容量抬回来（种植园 20）
+				sendAt := load
 				if mill.SendAt != nil {
-					sendAt = *mill.SendAt
+					sendAt = math.Max(*mill.SendAt, load)
 				}
 				if mill.Stored < sendAt {
 					continue
@@ -390,6 +376,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: mill.Coord,
 					Kind: "plank",
 					From: sim.AccessTileOf(mill.Coord, "sawmill", allTiles),
+					Load: load,
 				})
 			}
 			for _, shop := range nextShops {
@@ -400,9 +387,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				sendAt := float64(sim.CartLoad)
+				load := sim.CartLoadOf(site.Building)
+				// 旧档 sendAt 按 10 点存，按现在的车容量抬回来（种植园 20）
+				sendAt := load
 				if shop.SendAt != nil {
-					sendAt = *shop.SendAt
+					sendAt = math.Max(*shop.SendAt, load)
 				}
 				if shop.Stored < sendAt {
 					continue
@@ -414,6 +403,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: shop.Coord,
 					Kind: "smoked-fish",
 					From: sim.AccessTileOf(shop.Coord, "smokehouse", allTiles),
+					Load: load,
 				})
 			}
 			for _, kiln := range nextKilns {
@@ -424,9 +414,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				sendAt := float64(sim.CartLoad)
+				load := sim.CartLoadOf(site.Building)
+				// 旧档 sendAt 按 10 点存，按现在的车容量抬回来（种植园 20）
+				sendAt := load
 				if kiln.SendAt != nil {
-					sendAt = *kiln.SendAt
+					sendAt = math.Max(*kiln.SendAt, load)
 				}
 				if kiln.Stored < sendAt {
 					continue
@@ -438,6 +430,7 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: kiln.Coord,
 					Kind: "brick",
 					From: sim.AccessTileOf(kiln.Coord, "brick-kiln", allTiles),
+					Load: load,
 				})
 			}
 			for _, forge := range nextForges {
@@ -448,9 +441,11 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 				if !sim.IsWorkHour(hours, sim.WorkHoursOf(site.Building)) {
 					continue
 				}
-				sendAt := float64(sim.CartLoad)
+				load := sim.CartLoadOf(site.Building)
+				// 旧档 sendAt 按 10 点存，按现在的车容量抬回来（种植园 20）
+				sendAt := load
 				if forge.SendAt != nil {
-					sendAt = *forge.SendAt
+					sendAt = math.Max(*forge.SendAt, load)
 				}
 				if forge.Stored < sendAt {
 					continue
@@ -462,70 +457,90 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 					Camp: forge.Coord,
 					Kind: "tools",
 					From: sim.AccessTileOf(forge.Coord, "workshop", allTiles),
+					Load: load,
 				})
 			}
 			for _, candidate := range sim.CartQueueOrder(mapSeed, now, candidates) {
-				dest, ok := sim.PickStoreForCart(sim.StoreOptionsWithInFlight(options, nextCarts), sim.CartLoad, func(to sim.TileCoord) int {
+				dest, ok := sim.PickStoreForCart(sim.StoreOptionsWithInFlight(options, nextCarts), candidate.Load, func(to sim.TileCoord) int {
 					route := sim.RouteBetween(candidate.From, to, allRoads, allTiles, false)
 					return sim.RouteEdges(route, candidate.From, to)
 				})
 				if !ok {
 					continue
 				}
+				// 这一次跑的路明显绕就顺带踩一段近道：本趟行程也跟着变短；近道超过 10 段就不铺
+				shortcut := sim.ShortcutOf(candidate.From, dest.Coord, allRoads, allTiles, sim.ROAD_SHORTCUT_MAX_LENGTH)
+				if len(shortcut) > 1 {
+					allRoads = sim.WithLinks(allRoads, shortcut)
+				}
 				route := sim.RouteBetween(candidate.From, dest.Coord, allRoads, allTiles, false)
 				edges := sim.RouteEdges(route, candidate.From, dest.Coord)
-				nextCarts = append(nextCarts, sim.StartCartTrip(candidate.Camp, dest.Coord, candidate.Kind, sim.CartLoad, now, edges))
+				travel := sim.RouteTravelSeconds(
+					route,
+					candidate.From,
+					dest.Coord,
+					allRoads,
+					sim.CART_EDGE_GAME_SECONDS,
+					stoneRoads,
+				)
+				nextCarts = append(nextCarts, sim.StartCartTrip(
+					candidate.Camp, dest.Coord, candidate.Kind, candidate.Load, now, edges, travel,
+				))
 				// 场里扣一车、重抽下一车门槛（两族同构，按坐标各归各）
 				nextHarvests = logiMap(nextHarvests, func(state sim.SiteHarvest) sim.SiteHarvest {
 					if sim.SameCoord(&state.Camp, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				nextFarms = logiMap(nextFarms, func(state sim.PlantationFarm) sim.PlantationFarm {
 					if sim.SameCoord(&state.Coord, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				nextMills = logiMap(nextMills, func(state sim.SawmillWork) sim.SawmillWork {
 					if sim.SameCoord(&state.Coord, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				nextShops = logiMap(nextShops, func(state sim.SmokehouseWork) sim.SmokehouseWork {
 					if sim.SameCoord(&state.Coord, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				nextKilns = logiMap(nextKilns, func(state sim.BrickKilnWork) sim.BrickKilnWork {
 					if sim.SameCoord(&state.Coord, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				nextForges = logiMap(nextForges, func(state sim.WorkshopWork) sim.WorkshopWork {
 					if sim.SameCoord(&state.Coord, &candidate.Camp) {
-						state.Stored -= sim.CartLoad
-						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp)
+						state.Stored -= candidate.Load
+						sendAt := sim.CartDepartThreshold(mapSeed, now, candidate.Camp, candidate.Load)
 						state.SendAt = &sendAt
 					}
 					return state
 				})
 				listsRebuilt = true
 				cartsChanged = true
+			}
+			if len(allRoads) != len(roadsBefore) {
+				result := allRoads
+				roads.Set(&result)
 			}
 		}
 
@@ -553,17 +568,12 @@ var DeliverResources = ecs.NewSystem("Game/DeliverResources",
 			resultForges := nextForges
 			workshops.Set(&resultForges)
 		}
-		// TS camp !== store.camp || warehouses !== store.warehouses || past !== store.past
-		//   || sampledAt !== store.sampledAt || trends !== store.trends
-		// warehouses 是数组引用恒等（map 必换新数组，用 warehousesRebuilt 记）；
-		// past / trends 的引用恒等降级为值相等（采样必改 sampledAt，写回不会漏）。
-		if camp != store.Camp || warehousesRebuilt || past != store.Past || sampledAt != store.SampledAt || trends != store.Trends {
+		// TS camp !== store.camp || warehouses !== store.warehouses
+		if camp != store.Camp || warehousesRebuilt {
 			storage.Set(&sim.StoreState{
 				Camp:       camp,
 				Warehouses: warehouses,
-				Past:       past,
-				SampledAt:  sampledAt,
-				Trends:     trends,
+				Trends:     store.Trends,
 			})
 		}
 		return nil

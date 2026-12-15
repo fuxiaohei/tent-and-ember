@@ -4,6 +4,12 @@ package sim
 // 节奏复用采集的计时口径（gatherPointsBetween），原料 / 产品各自封顶；
 // 补料来源在 delivery 的 pickStockSource，扣账在世界侧执行。
 
+// SawmillRecipe 是锯木配方：每块板吃 2 木。
+var SawmillRecipe = ProcessRecipe{
+	Output: "plank",
+	Inputs: map[string]float64{"wood": 2},
+}
+
 // SawmillTiming 是加工节奏：工作时段 3 小时一块板，其余 6 小时。
 var SawmillTiming = ProcessTiming{
 	WorkHours:   WorkHoursOf("sawmill"),

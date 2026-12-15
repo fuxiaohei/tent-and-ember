@@ -215,6 +215,47 @@ func TestVillagersIdleOrder(t *testing.T) {
 	if got := IdleVillagers(nil, 2, nil); len(got) != 0 {
 		t.Fatalf("空名单应交回空，得到 %+v", got)
 	}
+	// 按分数升序取前几个（同分按 id）；分数低者先上
+	scoreIDs := func(count int) []int {
+		ids := make([]int, 0, count)
+		for _, villager := range IdleVillagers(busy, count, func(v Villager) float64 {
+			return float64(3 - v.ID)
+		}) {
+			ids = append(ids, villager.ID)
+		}
+		return ids
+	}
+	if !slices.Equal(scoreIDs(2), []int{3, 2}) {
+		t.Fatalf("idleVillagers 按分数 = %v", scoreIDs(2))
+	}
+	if got := IdleVillagers(busy, 4, func(Villager) float64 { return 0 }); !slices.Equal([]int{got[0].ID, got[1].ID, got[2].ID}, []int{1, 2, 3}) {
+		t.Fatalf("同分按 id = %+v", got)
+	}
+}
+
+func TestJobPickScore(t *testing.T) {
+	score := func(distance, maxDistance float64, matched bool) float64 {
+		return math.Round(JobPickScore(distance, maxDistance, matched)*1e6) / 1e6
+	}
+	cases := []struct {
+		distance, max float64
+		matched       bool
+		want          float64
+	}{
+		{1, 10, false, 0.46},
+		{10, 10, true, 0.6},
+		{5, 5, true, 0.6},
+		{5, 5, false, 1},
+		{0, 0, true, 0},
+	}
+	for _, c := range cases {
+		if got := score(c.distance, c.max, c.matched); got != c.want {
+			t.Errorf("jobPickScore(%v,%v,%v) = %v want %v", c.distance, c.max, c.matched, got, c.want)
+		}
+	}
+	if !(JobPickScore(9, 10, false) > JobPickScore(10, 10, true)) {
+		t.Error("九成远的不对口该输给对口的")
+	}
 }
 
 func TestVillagersWorkerSpots(t *testing.T) {

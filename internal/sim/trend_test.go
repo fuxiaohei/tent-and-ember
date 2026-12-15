@@ -1,186 +1,228 @@
 package sim
 
-import "testing"
+import (
+	"testing"
+)
 
-// 镜像 TS test/core/trend.test.ts（rev acb1c08+corn/age2（工作区））。
-// 本文件不查地图，坐标照 TS 原样（trendAt 就是 TS 的 at）。
+// 镜像 TS test/core/trend.test.ts（v0.4.8）：资源趋势净速率。
 
-// trendAt 镜像 TS 测试的 at()。
-func trendAt(col, row int) TileCoord { return TileCoord{Col: col, Row: row} }
-
-// trendSite 镜像 TS 测试的 site()：工地（startedAt 0、无工人、未暂停）。
-func trendSite(building string, coord TileCoord) BuildSite {
-	return consSite(building, fp(0), coord)
+func trendStockOf(over func(*ResourceStock)) ResourceStock {
+	s := ResourceStock{Wood: 100, Stone: 100, Food: 100, Fish: 100}
+	if over != nil {
+		over(&s)
+	}
+	return s
 }
 
-// trendHarvest 镜像 TS 测试的 harvest()。
-func trendHarvest(camp TileCoord, stored float64) SiteHarvest {
-	return SiteHarvest{
-		Camp:         camp,
-		Target:       nil,
-		TargetAmount: 0,
-		Taken:        0,
-		Stored:       stored,
-		SendAt:       nil,
-		LastAt:       0,
+func trendFacts(over func(*TrendFacts)) TrendFacts {
+	f := TrendFacts{
+		Hours:       12,
+		Winter:      false,
+		People:      0,
+		Buildings:   0,
+		Age:         1,
+		FuelRate:    1,
+		Stock:       trendStockOf(nil),
+		MealChoices: []string{"food", "fish"},
+		Gather:      []GatherRateFact{},
+		Process:     []ProcessRateFact{},
+		Farms:       []FarmRateFact{},
 	}
+	if over != nil {
+		over(&f)
+	}
+	return f
 }
 
-// trendCart 镜像 TS 测试的 cart()。
-func trendCart(kind string, load float64, delivered bool) CartTrip {
-	return CartTrip{
-		Camp:      trendAt(0, 0),
-		Dest:      trendAt(1, 0),
-		Kind:      kind,
-		Load:      load,
-		DepartAt:  0,
-		ArriveAt:  1,
-		BackAt:    2,
-		Delivered: delivered,
+func trendGather(over func(*GatherRateFact)) GatherRateFact {
+	f := GatherRateFact{
+		Resource:   "wood",
+		Timing:     gatherTimingOf(LumberGather),
+		Efficiency: 1,
+		Ready:      true,
 	}
+	if over != nil {
+		over(&f)
+	}
+	return f
 }
 
-// trendFarm 镜像 TS 测试的 farm()。
-func trendFarm(stored float64, fields []FarmField) PlantationFarm {
-	if fields == nil {
-		fields = []FarmField{}
+func trendFishery(over func(*GatherRateFact)) GatherRateFact {
+	f := GatherRateFact{
+		Resource:   "fish",
+		Timing:     gatherTimingOf(GatherSpecs["fishery"]),
+		Efficiency: 1,
+		Ready:      true,
 	}
-	return PlantationFarm{
-		Coord:        trendAt(5, 5),
-		Order:        []TileCoord{},
-		Fields:       fields,
-		NextIndex:    0,
-		PlantSeq:     0,
-		Crop:         "berry",
-		Stored:       stored,
-		SendAt:       nil,
-		PendingPlant: false,
-		Harvest:      nil,
-		LastAt:       0,
+	if over != nil {
+		over(&f)
 	}
+	return f
 }
 
-// trendField 镜像 TS 测试的 field()：一格田的默认形态（熟透没采）。
-// TS 的 `{ ...field({}), ...over }` 局部覆盖在 Go 侧直接改字段。
-func trendField(coord TileCoord) FarmField {
-	return FarmField{
-		Coord:        coord,
-		Home:         trendAt(5, 5),
-		Crop:         "berry",
-		PlantedAt:    fp(0),
-		Yield:        60,
-		GrownSeconds: CropGrowGameSeconds,
-		RipenedAt:    nil,
-		HarvestedAt:  nil,
-		Collected:    0,
+func trendShop(recipe ProcessRecipe, timing ProcessTiming, over func(*ProcessRateFact)) ProcessRateFact {
+	f := ProcessRateFact{Recipe: recipe, Timing: timing, Efficiency: 1, Ready: true}
+	if over != nil {
+		over(&f)
 	}
+	return f
 }
 
-// TestTotalHeldStorageFieldAndCarts 镜像「把仓储、场内库存和未卸货的车加起来；
-// 已卸货返程的车不重复算」。
-func TestTotalHeldStorageFieldAndCarts(t *testing.T) {
-	storage := ResourceStock{Wood: 5, Stone: 1, Food: 2, Fish: 3}
-	sites := []BuildSite{
-		trendSite("lumber-camp", trendAt(0, 0)),
-		trendSite("quarry", trendAt(1, 0)),
-		trendSite("fishery", trendAt(2, 0)),
-		trendSite("plantation", trendAt(3, 0)),
+func trendFarm(crop string, over func(*FarmRateFact)) FarmRateFact {
+	f := FarmRateFact{Crop: crop, Efficiency: 1, Ready: true}
+	if over != nil {
+		over(&f)
 	}
-	total := TotalHeldResources(
-		storage,
-		sites,
-		[]SiteHarvest{
-			trendHarvest(trendAt(0, 0), 7),
-			trendHarvest(trendAt(1, 0), 4),
-			trendHarvest(trendAt(2, 0), 6),
-		},
-		[]PlantationFarm{trendFarm(8, nil)},
-		nil,
-		nil,
-		[]CartTrip{
-			trendCart("wood", 10, false),
-			trendCart("stone", 2, true),
-			trendCart("food", 3, false),
-			trendCart("fish", 4, false),
-		},
-	)
-	// TS toEqual({…EMPTY_RESOURCES, wood: 22, stone: 5, food: 13, fish: 13})
-	want := ResourceStock{Wood: 22, Stone: 5, Food: 13, Fish: 13}
-	if total != want {
-		t.Errorf("total = %+v, want %+v", total, want)
+	return f
+}
+
+func TestTrendGatherAndFisheryRates(t *testing.T) {
+	rate := func(hours int, over func(*GatherRateFact)) float64 {
+		return ResourceRates(trendFacts(func(f *TrendFacts) {
+			f.Hours = hours
+			f.Gather = []GatherRateFact{trendGather(over)}
+		})).Wood
+	}
+	if rate(12, nil) != 1 || rate(22, nil) != 0.5 || rate(12, func(g *GatherRateFact) { g.Efficiency = 0.5 }) != 0.5 || rate(12, func(g *GatherRateFact) { g.Ready = false }) != 0 {
+		t.Fatalf("gather rates day=%v night=%v half=%v idle=%v", rate(12, nil), rate(22, nil), rate(12, func(g *GatherRateFact) { g.Efficiency = 0.5 }), rate(12, func(g *GatherRateFact) { g.Ready = false }))
+	}
+	day := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.Gather = []GatherRateFact{trendFishery(nil)}
+	})).Fish
+	frozen := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.Winter = true
+		f.Gather = []GatherRateFact{trendFishery(nil)}
+	})).Fish
+	if day != 1 || frozen != 0 {
+		t.Fatalf("fishery day=%v frozen=%v", day, frozen)
 	}
 }
 
-// TestTotalHeldRipeFields 镜像「成熟田里没采的产量算进持有量；采进库存、采完都
-// 不重复算」。
-func TestTotalHeldRipeFields(t *testing.T) {
-	storage := EmptyResources
-	// 还在长的不计入
-	growingField := trendField(trendAt(6, 6))
-	growingField.GrownSeconds = 100
-	growing := TotalHeldResources(storage, nil, nil,
-		[]PlantationFarm{trendFarm(0, []FarmField{growingField})},
-		nil, nil, nil)
-	if growing.Food != 0 {
-		t.Errorf("growing food = %v, want 0", growing.Food)
+func TestTrendProcessRates(t *testing.T) {
+	mill := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.Process = []ProcessRateFact{trendShop(SawmillRecipe, SawmillTiming, nil)}
+	}))
+	if !closeTo(mill.Plank, 1.0/3, 9) || !closeTo(mill.Wood, -2.0/3, 9) {
+		t.Fatalf("sawmill plank=%v wood=%v", mill.Plank, mill.Wood)
 	}
-	// 熟了的剩余整份计入；采进种植园库存后改记库存，合计不动
-	ripe := TotalHeldResources(storage, nil, nil,
-		[]PlantationFarm{trendFarm(0, []FarmField{trendField(trendAt(6, 6))})},
-		nil, nil, nil)
-	if ripe.Food != 60 {
-		t.Errorf("ripe food = %v, want 60", ripe.Food)
+	kiln := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.Process = []ProcessRateFact{trendShop(BrickKilnRecipe, BrickKilnTiming, nil)}
+	}))
+	if !closeTo(kiln.Brick, 1.0/4.5, 9) || !closeTo(kiln.Wood, -2.0/4.5, 9) || !closeTo(kiln.Clay, -2.0/4.5, 9) {
+		t.Fatalf("kiln brick=%v wood=%v clay=%v", kiln.Brick, kiln.Wood, kiln.Clay)
 	}
-	partialField := trendField(trendAt(6, 6))
-	partialField.Collected = 25
-	partial := TotalHeldResources(storage, nil, nil,
-		[]PlantationFarm{trendFarm(25, []FarmField{partialField})},
-		nil, nil, nil)
-	if partial.Food != 60 {
-		t.Errorf("partial food = %v, want 60", partial.Food)
-	}
-	// 采完的田不再算，产量都在库存里
-	harvestedField := trendField(trendAt(6, 6))
-	harvestedField.Collected = 60
-	harvestedField.HarvestedAt = fp(3600)
-	harvested := TotalHeldResources(storage, nil, nil,
-		[]PlantationFarm{trendFarm(60, []FarmField{harvestedField})},
-		nil, nil, nil)
-	if harvested.Food != 60 {
-		t.Errorf("harvested food = %v, want 60", harvested.Food)
+	stopped := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.Process = []ProcessRateFact{trendShop(SawmillRecipe, SawmillTiming, func(p *ProcessRateFact) { p.Ready = false })}
+	}))
+	if stopped.Plank != 0 || stopped.Wood != 0 {
+		t.Fatalf("stopped plank=%v wood=%v", stopped.Plank, stopped.Wood)
 	}
 }
 
-// TestTotalHeldSawmill 镜像「锯木厂的原料算木头持有、产品算木板持有」。
-func TestTotalHeldSawmill(t *testing.T) {
-	storage := ResourceStock{Wood: 10}
-	mill := SawmillWork{Coord: trendAt(4, 0), Raw: 10, Stored: 3, Progress: 0, LastAt: 0}
-	got := TotalHeldResources(storage, nil, nil, nil, []SawmillWork{mill}, nil, nil)
-	// TS toEqual({…EMPTY_RESOURCES, wood: 20, plank: 3})
-	want := ResourceStock{Wood: 20, Plank: 3}
-	if got != want {
-		t.Errorf("total = %+v, want %+v", got, want)
+func TestTrendFarmRates(t *testing.T) {
+	at := func(hours int, winter bool, crop string, ready bool) float64 {
+		return ResourceRates(trendFacts(func(f *TrendFacts) {
+			f.Hours = hours
+			f.Winter = winter
+			f.Farms = []FarmRateFact{trendFarm(crop, func(farm *FarmRateFact) { farm.Ready = ready })}
+		})).Food
+	}
+	if at(12, false, "berry", true) != 4 || at(22, false, "berry", true) != 0 ||
+		at(12, true, "berry", true) != 0 || at(12, false, "berry", false) != 0 ||
+		at(12, false, "corn", true) != 6 {
+		t.Fatalf("farm rates day=%v night=%v winter=%v noRipe=%v corn=%v",
+			at(12, false, "berry", true), at(22, false, "berry", true),
+			at(12, true, "berry", true), at(12, false, "berry", false), at(12, false, "corn", true))
 	}
 }
 
-// TestTotalHeldSmokehouse 镜像「熏鱼坊的两种原料与产品都算持有：木头 / 鱼 / 熏鱼
-// 分开记」。
-func TestTotalHeldSmokehouse(t *testing.T) {
-	storage := ResourceStock{Wood: 10, Fish: 5}
-	shop := SmokehouseWork{Coord: trendAt(4, 0), RawWood: 7, RawFish: 2, Stored: 4, Progress: 0, LastAt: 0}
-	got := TotalHeldResources(storage, nil, nil, nil, nil, []SmokehouseWork{shop}, nil)
-	// TS toEqual({…EMPTY_RESOURCES, wood: 17, fish: 7, 'smoked-fish': 4})
-	want := ResourceStock{Wood: 17, Fish: 7, SmokedFish: 4}
-	if got != want {
-		t.Errorf("total = %+v, want %+v", got, want)
+func TestTrendMealWeightedRates(t *testing.T) {
+	even := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.People = 4
+		f.Stock = trendStockOf(func(s *ResourceStock) { s.Food = 50; s.Fish = 50 })
+		f.MealChoices = []string{"food", "fish"}
+	}))
+	if !closeTo(even.Food, -4.0/12/2, 9) || !closeTo(even.Fish, -4.0/12/2, 9) {
+		t.Fatalf("even food=%v fish=%v", even.Food, even.Fish)
+	}
+	empty := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.People = 4
+		f.Stock = trendStockOf(func(s *ResourceStock) { s.Food = 50; s.Fish = 0 })
+		f.MealChoices = []string{"food", "fish"}
+	}))
+	if empty.Fish != 0 || !closeTo(empty.Food, -4.0/12, 9) {
+		t.Fatalf("empty food=%v fish=%v", empty.Food, empty.Fish)
+	}
+	smoked := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.People = 4
+		f.Stock = trendStockOf(func(s *ResourceStock) { s.SmokedFish = 30 })
+		f.MealChoices = []string{"smoked-fish"}
+	}))
+	if smoked.Food != 0 || !closeTo(smoked.SmokedFish, -4.0/12/3, 9) {
+		t.Fatalf("smoked food=%v smoked=%v", smoked.Food, smoked.SmokedFish)
 	}
 }
 
-// TestTotalHeldMatchesStorageAlone 镜像「没有生产设施时与仓储合计一致」。
-func TestTotalHeldMatchesStorageAlone(t *testing.T) {
-	storage := ResourceStock{Wood: 5, Stone: 1, Food: 2, Fish: 3}
-	got := TotalHeldResources(storage, nil, nil, nil, nil, nil, nil)
-	if got != storage {
-		t.Errorf("total = %+v, want %+v", got, storage)
+func TestTrendFuelUpkeepAndDryStock(t *testing.T) {
+	winter := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.People = 4
+		f.Winter = true
+		f.FuelRate = 1.3
+		f.Stock = trendStockOf(func(s *ResourceStock) { s.Food = 100; s.Fish = 0 })
+	}))
+	if !closeTo(winter.Food, -4.0/8, 9) || !closeTo(winter.Wood, -(4.0/8)*1.3, 9) {
+		t.Fatalf("winter food=%v wood=%v", winter.Food, winter.Wood)
+	}
+	age1 := ResourceRates(trendFacts(func(f *TrendFacts) { f.Buildings = 5; f.Age = 1 }))
+	age2 := ResourceRates(trendFacts(func(f *TrendFacts) { f.Buildings = 5; f.Age = 2 }))
+	if !closeTo(age1.Wood, -5.0/24, 9) || age1.Stone != 0 || !closeTo(age2.Stone, -3.0/24, 9) {
+		t.Fatalf("upkeep age1 wood=%v stone=%v age2 stone=%v", age1.Wood, age1.Stone, age2.Stone)
+	}
+	dry := ResourceRates(trendFacts(func(f *TrendFacts) {
+		f.People = 4
+		f.Buildings = 5
+		f.Age = 2
+		f.Winter = true
+		f.Stock = EmptyResources
+	}))
+	if dry.Food != 0 || dry.Wood != 0 || dry.Stone != 0 {
+		t.Fatalf("dry food=%v wood=%v stone=%v", dry.Food, dry.Wood, dry.Stone)
+	}
+}
+
+func TestTrendCoinAndNetDirection(t *testing.T) {
+	if !closeTo(ResourceRates(trendFacts(func(f *TrendFacts) { f.People = 5 })).Coin, 2.0/24, 9) {
+		t.Fatal("5 人每时金币应 2/24")
+	}
+	if ResourceRates(trendFacts(func(f *TrendFacts) { f.People = 4 })).Coin != 0 {
+		t.Fatal("4 人金币应为 0")
+	}
+	five := ResourceTrends(trendFacts(func(f *TrendFacts) { f.People = 5 })).Coin
+	four := ResourceTrends(trendFacts(func(f *TrendFacts) { f.People = 4 })).Coin
+	if five != "up" || four != "flat" {
+		t.Fatalf("coin trends five=%q four=%q", five, four)
+	}
+	half := func(g *GatherRateFact) { g.Efficiency = 0.5 }
+	day := ResourceTrends(trendFacts(func(f *TrendFacts) {
+		f.Hours = 12
+		f.Buildings = 2
+		f.Gather = []GatherRateFact{trendGather(half)}
+	})).Wood
+	night := ResourceTrends(trendFacts(func(f *TrendFacts) {
+		f.Hours = 22
+		f.Buildings = 2
+		f.Gather = []GatherRateFact{trendGather(half)}
+	})).Wood
+	if day != "up" || night != "flat" {
+		t.Fatalf("wood trends day=%q night=%q", day, night)
+	}
+}
+
+func TestTrendSlotAt(t *testing.T) {
+	before := TrendSlotAt(18*3600 + 29*60)
+	at := TrendSlotAt(18*3600 + 30*60)
+	after := TrendSlotAt(18*3600 + 31*60)
+	if before != 17*3600+1800 || at != 18*3600+1800 || after != 18*3600+1800 {
+		t.Fatalf("slots = %v %v %v", before, at, after)
 	}
 }

@@ -47,7 +47,7 @@ func (s *Scene) beginRouteLeg(w *villagerWalker) bool {
 	w.at = nil
 	w.toSpot = nil
 	w.timer = 0
-	w.duration = edgeSeconds
+	w.duration = s.edgeSecondsForLeg(w)
 	w.fromX, w.fromZ = w.x, w.z
 	if last {
 		if site := s.siteOf(w.workplace); site != nil {
@@ -178,7 +178,7 @@ func (s *Scene) beginHarvestLeg(w *villagerWalker) bool {
 	w.at = nil
 	w.toSpot = nil
 	w.timer = 0
-	w.duration = edgeSeconds
+	w.duration = s.edgeSecondsForLeg(w)
 	w.fromX, w.fromZ = w.x, w.z
 	if last && w.harvest != nil {
 		site := s.siteOf(w.workplace)

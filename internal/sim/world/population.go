@@ -74,6 +74,7 @@ var AssignJobs = ecs.NewSystem("Game/AssignJobs",
 			"carts":     ecs.ReadResource(Carts),
 			"roads":     ecs.ReadResource(Roads),
 			"tiles":     ecs.ReadResource(Tiles),
+			"tech":      ecs.ReadResource(Tech),
 			"time":      ecs.ReadResource(Time),
 		},
 	},
@@ -84,6 +85,7 @@ var AssignJobs = ecs.NewSystem("Game/AssignJobs",
 		carts := ecs.ResR[*[]sim.CartTrip](ctx.Resources, "carts")
 		roads := ecs.ResR[*[]sim.RoadLink](ctx.Resources, "roads")
 		tiles := ecs.ResR[*sim.TileMap](ctx.Resources, "tiles")
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech")
 		time := ecs.ResR[*sim.WorldTime](ctx.Resources, "time")
 
 		people := *villagers.Get()
@@ -94,6 +96,7 @@ var AssignJobs = ecs.NewSystem("Game/AssignJobs",
 		roadList := *roads.Get()
 		tileMap := tiles.Get()
 		trips := *carts.Get()
+		stoneRoads := sim.StoneRoadsOf(techOwnedOf(tech.Get()))
 		now := time.Get().Seconds
 
 		// 暂停的场：在途车都回来了就把工人退回闲人
@@ -153,19 +156,36 @@ var AssignJobs = ecs.NewSystem("Game/AssignJobs",
 					idle = append(idle, person)
 				}
 			}
+			edgesOf := map[int]int{}
+			travelOf := map[int]float64{}
+			perEdge := float64(sim.VillagerTileGameSeconds) / float64(sim.VillagerWorkWalkMultiplier)
+			for _, person := range idle {
+				route := sim.RouteBetween(person.Home, site.Coord, roadList, tileMap, false)
+				edgesOf[person.ID] = sim.RouteEdges(route, person.Home, site.Coord)
+				travelOf[person.ID] = sim.RouteTravelSeconds(
+					route, person.Home, site.Coord, roadList, perEdge, stoneRoads,
+				)
+			}
+			farthest := 1
+			for _, edges := range edgesOf {
+				if edges > farthest {
+					farthest = edges
+				}
+			}
 			picked := sim.IdleVillagers(idle, slots-len(site.Workers),
-				// 对口这座的排前面：施工岗同序（v0.4.0）
-				func(v sim.Villager) bool {
-					return sim.TraitMatches(sim.TraitOf(v.Seed), sim.PlaceableBuilding(site.Building))
+				func(v sim.Villager) float64 {
+					return sim.JobPickScore(
+						float64(edgesOf[v.ID]),
+						float64(farthest),
+						sim.TraitMatches(sim.TraitOf(v.Seed), sim.PlaceableBuilding(site.Building)),
+					)
 				})
 			if len(picked) == 0 {
 				continue
 			}
 			for _, person := range picked {
-				// 每个工人从自己的住址出发；再给「空位 → 住址」那一段算一格
-				route := sim.RouteBetween(person.Home, site.Coord, roadList, tileMap, false)
-				edges := sim.RouteEdges(route, person.Home, site.Coord)
-				arriveAt := now + float64(edges+1)*float64(sim.VillagerTileGameSeconds)/float64(sim.VillagerWorkWalkMultiplier)
+				// 再给「工位 → 住址」那一段算一格；路面上按石板路倍率，额外这一格保持原速
+				arriveAt := now + travelOf[person.ID] + perEdge
 				taken[person.ID] = true
 				assigned = append(assigned, assignment{id: person.ID, site: index, arriveAt: arriveAt})
 			}

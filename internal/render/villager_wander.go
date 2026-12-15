@@ -149,7 +149,7 @@ func (s *Scene) beginGoHomeLeg(w *villagerWalker) bool {
 	next := w.route[w.routeIndex]
 	w.mode = walkerBackHome
 	w.timer = 0
-	w.duration = edgeSeconds
+	w.duration = s.edgeSecondsForLeg(w)
 	w.fromX, w.fromZ = w.x, w.z
 	center := sim.TileCenter(next.Col, next.Row)
 	w.toX, w.toZ = center.X, center.Z

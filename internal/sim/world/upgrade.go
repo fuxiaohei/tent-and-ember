@@ -94,8 +94,7 @@ var UpgradeGreatCamp = ecs.NewSystem("Game/UpgradeGreatCamp",
 			warehouses[i].Stock = charged[i+1]
 		}
 		ecs.ResW[*sim.StoreState](ctx.Resources, "storage").Set(&sim.StoreState{
-			Camp: charged[0], Warehouses: warehouses,
-			Past: store.Past, SampledAt: store.SampledAt, Trends: store.Trends,
+			Camp: charged[0], Warehouses: warehouses, Trends: store.Trends,
 		})
 		// 经验清零进 AGE III（TS upgradeExperience）
 		upgraded := sim.UpgradeExperience(experience.Get().State)

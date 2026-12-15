@@ -181,6 +181,7 @@ var ArriveVillagers = ecs.NewSystem("Game/ArriveVillagers",
 		"tiles":     ecs.ReadResource(Tiles),
 		"grid":      ecs.ReadResource(Grid),
 		"post":      ecs.ReadResource(CaravanPost),
+		"tech":      ecs.ReadResource(Tech),
 		"arrivals":  ecs.WriteResource(Arrivals),
 	}},
 	func(ctx *ecs.SystemContext) error {
@@ -237,9 +238,10 @@ var ArriveVillagers = ecs.NewSystem("Game/ArriveVillagers",
 		}
 		roads := *ecs.ResR[*[]sim.RoadLink](ctx.Resources, "roads").Get()
 		tiles := ecs.ResR[*sim.TileMap](ctx.Resources, "tiles").Get()
+		stoneRoads := sim.StoneRoadsOf(techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()))
 		route := sim.RouteBetween(post.Coord, *campCoord, roads, tiles, true)
-		edges := sim.RouteEdges(route, post.Coord, *campCoord)
-		walk := (float64(edges+1) * float64(sim.VillagerTileGameSeconds)) / float64(sim.VillagerWorkWalkMultiplier)
+		perEdge := float64(sim.VillagerTileGameSeconds) / float64(sim.VillagerWorkWalkMultiplier)
+		walk := sim.RouteTravelSeconds(route, post.Coord, *campCoord, roads, perEdge, stoneRoads) + perEdge
 		nextID := sim.NextVillagerID(villagers)
 		guests := sim.GuestOf(post.Coord, seed, nextID, count)
 		people := make([]ArrivalPerson, 0, len(guests))

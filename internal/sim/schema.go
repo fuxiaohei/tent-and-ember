@@ -1,5 +1,7 @@
 package sim
 
+import "encoding/json"
+
 // schema.go（TS world/schema 1:1）：世界状态的纯数据类型登记，不含逻辑。
 // ECS 描述符（Resource/Service）留给 P2.4；本文件只移植纯数据部分。
 // 字段序与 JSON 键名逐字照 TS（键序 = JSON.stringify 的输出序）。
@@ -42,18 +44,40 @@ type WarehouseStore struct {
 	Stock    ResourceStock `json:"stock"`
 }
 
-// StoreState 是镇上仓储：营地一份 + 每座仓库一份 + 合计的 1 游戏小时前那一份。
+// StoreState 是镇上仓储：营地一份 + 每座仓库一份 + 资源栏趋势方向。
 type StoreState struct {
 	// Camp 是基础营地那一份：开局就有。
 	Camp ResourceStock `json:"camp"`
 	// Warehouses 是每座仓库一条，落下即登记。
 	Warehouses []WarehouseStore `json:"warehouses"`
-	// Past 是 1 游戏小时前的持有合计（仓储 + 场内 + 在途，资源栏趋势）。
-	Past ResourceStock `json:"past"`
-	// SampledAt 是 Past 的采样时刻。
-	SampledAt float64 `json:"sampledAt"`
-	// Trends 是每种资源的趋势状态：整点采样结算，方向要连续两个采样才翻。
+	// Trends 是每种资源的趋势方向（v0.4.8 起按生产消费净速率算）。
 	Trends TrendStates `json:"trends"`
+}
+
+// UnmarshalJSON 读仓储：旧档的 past / sampledAt 与旧结构 trends 都忽略，读档一律平起步。
+func (s *StoreState) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Camp       ResourceStock    `json:"camp"`
+		Warehouses []WarehouseStore `json:"warehouses"`
+		Trends     json.RawMessage  `json:"trends"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	s.Camp = raw.Camp
+	s.Warehouses = raw.Warehouses
+	s.Trends = FlatTrends
+	if len(raw.Trends) > 0 && string(raw.Trends) != "null" {
+		var trends TrendStates
+		if err := json.Unmarshal(raw.Trends, &trends); err == nil {
+			for _, kind := range ResourceKinds {
+				if trends.At(kind) != "" {
+					s.Trends = s.Trends.With(kind, trends.At(kind))
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // ConsumptionLast 是最近一餐的结果 + 那一餐的结算时刻

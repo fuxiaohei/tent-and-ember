@@ -101,13 +101,10 @@ func PickStockSource(coord TileCoord, stores []StockStore, kind string, load flo
 	return best.Coord, true
 }
 
-// ResourceTrendGameSeconds 是资源趋势的采样间隔：每过一个游戏小时把持有量合计抄进 past。
-const ResourceTrendGameSeconds = 60 * 60
-
 // CartTravelSeconds 是走一格要多少游戏秒：推车按闲逛的 1.5 倍速度走。
 func CartTravelSeconds(edges int) float64 {
 	steps := max(1, edges)
-	return float64(steps) * VillagerTileGameSeconds / VillagerCartWalkMultiplier
+	return float64(steps) * CART_EDGE_GAME_SECONDS
 }
 
 // CartDepartSeedSalt 是发车门槛随机的盐：换一档不会和别的随机域撞在一起。
@@ -158,8 +155,12 @@ func StoreOptionsWithInFlight(options []StoreOption, carts []CartTrip) []StoreOp
 }
 
 // StartCartTrip 是发车：记下三个时刻，now 是发车那一刻的游戏秒。
-func StartCartTrip(camp, dest TileCoord, kind string, load, now float64, edges int) CartTrip {
+// travelSeconds 不传时按 edges 的普通车速算；传入时按路面计时。
+func StartCartTrip(camp, dest TileCoord, kind string, load, now float64, edges int, travelSeconds ...float64) CartTrip {
 	travel := CartTravelSeconds(edges)
+	if len(travelSeconds) > 0 {
+		travel = travelSeconds[0]
+	}
 	arriveAt := now + travel
 	return CartTrip{
 		Camp:      camp,

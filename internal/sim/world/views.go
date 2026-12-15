@@ -91,12 +91,13 @@ type FoundedView struct {
 
 // FestivalView 是节庆读数（TS FestivalView）。
 type FestivalView struct {
-	ID        sim.FestivalID `json:"id"`
-	At        float64        `json:"at"`
-	Confirmed bool           `json:"confirmed"`
-	Open      bool           `json:"open"`
-	Result    *string        `json:"result"` // nil / "grand" / "missed"
-	Holding   bool           `json:"holding"`
+	ID        sim.FestivalID   `json:"id"`
+	At        float64          `json:"at"`
+	Cost      sim.FestivalCost `json:"cost"`
+	Confirmed bool             `json:"confirmed"`
+	Open      bool             `json:"open"`
+	Result    *string          `json:"result"` // nil / "grand" / "missed"
+	Holding   bool             `json:"holding"`
 }
 
 // —— OmenView：年景读数——

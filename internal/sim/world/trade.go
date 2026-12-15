@@ -87,12 +87,10 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 			warehouses[index] = warehouse
 			warehouses[index].Stock = paid[index+1]
 		}
-		// 写资源换新指针（合同 §2）：Past / SampledAt / Trends 原样带过去（TS ...store）
+		// 写资源换新指针（合同 §2）：Trends 原样带过去（TS ...store）
 		storageCell.Set(&sim.StoreState{
 			Camp:       camp,
 			Warehouses: warehouses,
-			Past:       store.Past,
-			SampledAt:  store.SampledAt,
 			Trends:     store.Trends,
 		})
 		// 镇志记一笔成交：次数 + 成交额（v0.4.0）
@@ -169,8 +167,7 @@ var DeliverOrder = ecs.NewSystem("Game/DeliverOrder",
 			warehouses[i].Stock = paid[i+1]
 		}
 		ecs.ResW[*sim.StoreState](ctx.Resources, "storage").Set(&sim.StoreState{
-			Camp: paid[0], Warehouses: warehouses,
-			Past: store.Past, SampledAt: store.SampledAt, Trends: store.Trends,
+			Camp: paid[0], Warehouses: warehouses, Trends: store.Trends,
 		})
 		next := *ordersState
 		next.Done = append(append([]int(nil), ordersState.Done...), *index)
@@ -301,8 +298,7 @@ var BuyResources = ecs.NewSystem("Game/BuyResources",
 			warehouses[i].Stock = dests[i+1]
 		}
 		ecs.ResW[*sim.StoreState](ctx.Resources, "storage").Set(&sim.StoreState{
-			Camp: dests[0], Warehouses: warehouses,
-			Past: store.Past, SampledAt: store.SampledAt, Trends: store.Trends,
+			Camp: dests[0], Warehouses: warehouses, Trends: store.Trends,
 		})
 		chronicleCell := ecs.ResW[*ChronicleState](ctx.Resources, "chronicle")
 		chronicle := *chronicleCell.Get()

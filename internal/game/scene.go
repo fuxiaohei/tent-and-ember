@@ -101,6 +101,8 @@ type Scene interface {
 	SetFields(fields []sim.FarmFieldView)
 	// SetRoads 同步土路：路段换了数组才重铺泥痕。
 	SetRoads(roads []sim.RoadLink)
+	// SetStoneRoads 同步石板路科技：路面边按石板路倍率缩短行走耗时。
+	SetStoneRoads(stoneRoads bool)
 	// SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家，
 	// 分工的去工地。TS 的 WorkSite 是 SiteView 的结构化子类型，驱动层原样传世界快照 sites。
 	SetVillagers(villagers []sim.Villager, spots []sim.HomeSpotRing, out bool, sites []world.SiteView)

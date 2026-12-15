@@ -115,17 +115,23 @@ func TestConsumptionHourlyShares(t *testing.T) {
 }
 
 func TestConsumptionUpkeepCost(t *testing.T) {
-	// 维护费：木头每座 1 点，石头每两座向上取整 1 点
-	got := []ResourceStock{UpkeepCostOf(0), UpkeepCostOf(1), UpkeepCostOf(2), UpkeepCostOf(3), UpkeepCostOf(5)}
-	want := []ResourceStock{
-		{Wood: 0, Stone: 0},
-		{Wood: 1, Stone: 1},
-		{Wood: 2, Stone: 1},
-		{Wood: 3, Stone: 2},
-		{Wood: 5, Stone: 3},
+	// 维护费：木头每座 1 点不变；石头每两座向上取整 1 点、AGE2 起才收，AGE1 只吃木头
+	age1 := []ResourceStock{}
+	age2 := []ResourceStock{}
+	for _, count := range []int{0, 1, 2, 3, 5} {
+		age1 = append(age1, UpkeepCostOf(count, 1))
+		age2 = append(age2, UpkeepCostOf(count, 2))
 	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("upkeepCostOf = %+v，期望 %+v", got, want)
+	wantAge1 := []ResourceStock{
+		{Wood: 0, Stone: 0}, {Wood: 1, Stone: 0}, {Wood: 2, Stone: 0},
+		{Wood: 3, Stone: 0}, {Wood: 5, Stone: 0},
+	}
+	wantAge2 := []ResourceStock{
+		{Wood: 0, Stone: 0}, {Wood: 1, Stone: 1}, {Wood: 2, Stone: 1},
+		{Wood: 3, Stone: 2}, {Wood: 5, Stone: 3},
+	}
+	if !slices.Equal(age1, wantAge1) || !slices.Equal(age2, wantAge2) {
+		t.Fatalf("upkeepCostOf age1=%+v age2=%+v", age1, age2)
 	}
 }
 
@@ -290,37 +296,43 @@ func TestConsumptionThreeKindChoices(t *testing.T) {
 }
 
 func TestConsumptionDailyPeacetime(t *testing.T) {
-	// 平时每天：口粮 2 份/人、木 1 点/座、石每两座 1 点
-	if got := DailyConsumptionOf(4, 3, false, 1); got != (DailyConsumption{Meals: 8, Wood: 3, Stone: 2}) {
-		t.Fatalf("daily(4,3,false) = %+v", got)
+	// 平时每天：口粮 2 份/人、木 1 点/座、石每两座 1 点；AGE1 只吃木头
+	if got := DailyConsumptionOf(4, 3, false, 2, 1); got != (DailyConsumption{Meals: 8, Wood: 3, Stone: 2}) {
+		t.Fatalf("daily(4,3,false,2) = %+v", got)
 	}
-	if got := DailyConsumptionOf(0, 0, false, 1); got != (DailyConsumption{}) {
-		t.Fatalf("daily(0,0,false) = %+v", got)
+	if got := DailyConsumptionOf(0, 0, false, 2, 1); got != (DailyConsumption{}) {
+		t.Fatalf("daily(0,0,false,2) = %+v", got)
 	}
-	if got := DailyConsumptionOf(2, 1, false, 1); got != (DailyConsumption{Meals: 4, Wood: 1, Stone: 1}) {
-		t.Fatalf("daily(2,1,false) = %+v", got)
+	if got := DailyConsumptionOf(2, 1, false, 2, 1); got != (DailyConsumption{Meals: 4, Wood: 1, Stone: 1}) {
+		t.Fatalf("daily(2,1,false,2) = %+v", got)
+	}
+	if got := DailyConsumptionOf(4, 3, false, 1, 1); got != (DailyConsumption{Meals: 8, Wood: 3, Stone: 0}) {
+		t.Fatalf("daily(4,3,false,1) = %+v", got)
 	}
 }
 
 func TestConsumptionDailyWinter(t *testing.T) {
 	// 冬天每天：口粮 3 份/人，木里再加每人 3 点柴火
-	if got := DailyConsumptionOf(4, 3, true, 1); got != (DailyConsumption{Meals: 12, Wood: 15, Stone: 2}) {
-		t.Fatalf("daily(4,3,true) = %+v", got)
+	if got := DailyConsumptionOf(4, 3, true, 2, 1); got != (DailyConsumption{Meals: 12, Wood: 15, Stone: 2}) {
+		t.Fatalf("daily(4,3,true,2) = %+v", got)
 	}
-	if got := DailyConsumptionOf(0, 2, true, 1); got != (DailyConsumption{Meals: 0, Wood: 2, Stone: 1}) {
-		t.Fatalf("daily(0,2,true) = %+v", got)
+	if got := DailyConsumptionOf(0, 2, true, 2, 1); got != (DailyConsumption{Meals: 0, Wood: 2, Stone: 1}) {
+		t.Fatalf("daily(0,2,true,2) = %+v", got)
 	}
 }
 
 func TestConsumptionWinterTotal(t *testing.T) {
-	// 过冬总量 = 冬季每天 × 天数；0 天全 0
-	if got := WinterConsumptionOf(4, 1, 5, 1); got != (DailyConsumption{Meals: 60, Wood: 65, Stone: 5}) {
-		t.Fatalf("winter(4,1,5) = %+v", got)
+	// 过冬总量 = 冬季每天 × 天数；0 天全 0；AGE1 不收石头
+	if got := WinterConsumptionOf(4, 1, 5, 2, 1); got != (DailyConsumption{Meals: 60, Wood: 65, Stone: 5}) {
+		t.Fatalf("winter(4,1,5,2) = %+v", got)
 	}
-	if got := WinterConsumptionOf(4, 1, 0, 1); got != (DailyConsumption{}) {
-		t.Fatalf("winter(4,1,0) = %+v", got)
+	if got := WinterConsumptionOf(4, 1, 0, 2, 1); got != (DailyConsumption{}) {
+		t.Fatalf("winter(4,1,0,2) = %+v", got)
 	}
-	if got := WinterConsumptionOf(2, 2, 3, 1); got != (DailyConsumption{Meals: 18, Wood: 24, Stone: 3}) {
-		t.Fatalf("winter(2,2,3) = %+v", got)
+	if got := WinterConsumptionOf(2, 2, 3, 2, 1); got != (DailyConsumption{Meals: 18, Wood: 24, Stone: 3}) {
+		t.Fatalf("winter(2,2,3,2) = %+v", got)
+	}
+	if got := WinterConsumptionOf(4, 1, 5, 1, 1); got != (DailyConsumption{Meals: 60, Wood: 65, Stone: 0}) {
+		t.Fatalf("winter(4,1,5,1) = %+v", got)
 	}
 }

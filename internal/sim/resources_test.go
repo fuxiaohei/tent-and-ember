@@ -7,20 +7,6 @@ import (
 
 // 镜像 TS test/core/resources.test.ts（rev 5b450ca）。
 
-// trendPtr 把趋势名转成 *string（TrendState.Pending 的测试构造）。
-func trendPtr(v string) *string { return &v }
-
-// sameTrendState 是 TrendState 的值相等（含 nil 语义）。
-func sameTrendState(a, b TrendState) bool {
-	if a.Shown != b.Shown {
-		return false
-	}
-	if a.Pending == nil || b.Pending == nil {
-		return a.Pending == nil && b.Pending == nil
-	}
-	return *a.Pending == *b.Pending
-}
-
 func TestResourceStockOfDefaultAndOverride(t *testing.T) {
 	// TS DEFAULT_RESOURCES（balance 表：wood 65 / food 120，其余 0）。
 	// TS resourceStockOf(null)；Go 字符串只有空串一态（null / undefined / '' 同路）。
@@ -158,45 +144,26 @@ func TestStoreResourceCapacityClamp(t *testing.T) {
 	}
 }
 
-func TestTrendStepDirectionHysteresis(t *testing.T) {
-	if got := TrendStep(FlatTrend, 20, 20.4); !sameTrendState(got, FlatTrend) {
-		t.Fatalf("死区内归平，得到 %+v", got)
+func TestTrendFromRateDeadband(t *testing.T) {
+	band := 0.3
+	got := map[string]ResourceTrend{
+		"at":        TrendFromRate(band, band),
+		"above":     TrendFromRate(band+0.01, band),
+		"below":     TrendFromRate(band-0.01, band),
+		"middle":    TrendFromRate(0, band),
+		"downAt":    TrendFromRate(-band, band),
+		"downBelow": TrendFromRate(-band-0.01, band),
+		"coinAt":    TrendFromRate(COIN_TREND_DEADBAND, COIN_TREND_DEADBAND),
+		"coinBelow": TrendFromRate(COIN_TREND_DEADBAND-0.001, COIN_TREND_DEADBAND),
 	}
-	up := TrendState{Shown: "up", Pending: nil}
-	if got := TrendStep(up, 20, 19.7); !sameTrendState(got, FlatTrend) {
-		t.Fatalf("死区内归平，得到 %+v", got)
+	want := map[string]ResourceTrend{
+		"at": "up", "above": "up", "below": "flat", "middle": "flat",
+		"downAt": "down", "downBelow": "down", "coinAt": "up", "coinBelow": "flat",
 	}
-	// 死区把记着的反向也清了
-	upDown := TrendState{Shown: "up", Pending: trendPtr("down")}
-	if got := TrendStep(upDown, 20, 20); !sameTrendState(got, FlatTrend) {
-		t.Fatalf("死区清反向，得到 %+v", got)
-	}
-
-	// 平 → 涨：第一拍记着不动，第二拍才翻
-	first := TrendStep(FlatTrend, 20, 22)
-	if !sameTrendState(first, TrendState{Shown: "flat", Pending: trendPtr("up")}) {
-		t.Fatalf("第一拍记着 = %+v，期望 {flat up}", first)
-	}
-	if got := TrendStep(first, 22, 24); !sameTrendState(got, TrendState{Shown: "up", Pending: nil}) {
-		t.Fatalf("第二拍才翻 = %+v，期望 {up nil}", got)
-	}
-
-	// 涨 → 跌：同样先维持一拍再翻
-	turn := TrendStep(up, 24, 23)
-	if !sameTrendState(turn, TrendState{Shown: "up", Pending: trendPtr("down")}) {
-		t.Fatalf("反向第一拍 = %+v，期望 {up down}", turn)
-	}
-	if got := TrendStep(turn, 23, 22); !sameTrendState(got, TrendState{Shown: "down", Pending: nil}) {
-		t.Fatalf("反向第二拍翻转 = %+v，期望 {down nil}", got)
-	}
-
-	// 反向只来一拍就回原向：记着的反向作废，再来反向重新数两拍
-	wobble := TrendStep(upDown, 22, 23)
-	if !sameTrendState(wobble, TrendState{Shown: "up", Pending: nil}) {
-		t.Fatalf("回原向 = %+v，期望 {up nil}", wobble)
-	}
-	if got := TrendStep(wobble, 23, 22); !sameTrendState(got, TrendState{Shown: "up", Pending: trendPtr("down")}) {
-		t.Fatalf("重新数两拍 = %+v，期望 {up down}", got)
+	for key, wantVal := range want {
+		if got[key] != wantVal {
+			t.Errorf("%s = %q, want %q", key, got[key], wantVal)
+		}
 	}
 }
 

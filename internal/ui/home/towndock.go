@@ -45,7 +45,7 @@ func (s *TownDockState) Equal(o *TownDockState) bool {
 		return s == o
 	}
 	// TownView 与 OmenView 全标量，可直接比；FestivalView 带 *string 要逐字段。
-	if s.Stock != o.Stock || s.Town != o.Town || s.People != o.People || s.Omen != o.Omen {
+	if s.Stock != o.Stock || s.Town != o.Town || s.People != o.People || s.Omen != o.Omen || s.Festival.Cost != o.Festival.Cost {
 		return false
 	}
 	if s.Festival.ID != o.Festival.ID || s.Festival.At != o.Festival.At ||
@@ -500,10 +500,10 @@ func townStoresBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.N
 
 // townFestivalBlock 是节庆块（AGE II：下一个节 + 盛办花费 + 确认 / 已确认 / 缺额）。
 func townFestivalBlock(t i18n.Strings, s *TownDockState, a TownDockActions) core.Node {
-	// 盛办总花费与缺额（缺 0 = 够）：人头按现价（TS costOf/lackOf）
-	food := float64(s.People) * sim.FestivalFood
-	fuel := float64(s.People) * sim.FestivalFuel
-	coins := float64(sim.FestivalCoins)
+	// 盛办总花费与缺额（缺 0 = 够）：视图已按人头 + 种子 + 年份算好（TS costOf/lackOf）
+	food := s.Festival.Cost.Food
+	fuel := s.Festival.Cost.Wood
+	coins := s.Festival.Cost.Coins
 	lackFood := math.Max(0, food-s.Stock.At("food"))
 	lackFuel := math.Max(0, fuel-s.Stock.At("wood"))
 	lackCoins := math.Max(0, coins-s.Stock.At("coin"))

@@ -442,11 +442,24 @@ const (
 	SmokehouseFetchAt                = 10
 	SmokehouseFetchAmount            = 10
 
-	CartLoad                = 10
-	CartDepartJitter        = 2
-	CART_DELIVERY_MAX_EDGES = 48
-	PLANTATION_CART_LOAD    = 20
-	STONE_PIT_FRACTION      = 15
+	CartLoad                 = 10
+	CartDepartJitter         = 2
+	CART_DELIVERY_MAX_EDGES  = 48
+	PLANTATION_CART_LOAD     = 20
+	STONE_PIT_FRACTION       = 15
+	STONE_ROAD_SPEED         = 1.2
+	ROAD_SHORTCUT_MIN_SAVED  = 3
+	ROAD_SHORTCUT_RATIO      = 1.5
+	ROAD_SHORTCUT_MAX_LENGTH = 10
+	ROAD_SHORTCUT_SPUR_RATIO = 2
+	// 推车每格的游戏秒：推车按闲逛的 1.5 倍速度走。
+	CART_EDGE_GAME_SECONDS = float64(VillagerTileGameSeconds) / VillagerCartWalkMultiplier
+	// 派工挑人的分数：距离 60% + 特质 40%，低者先上。
+	VILLAGER_PICK_DISTANCE_WEIGHT = 0.6
+	VILLAGER_PICK_TRAIT_WEIGHT    = 0.4
+	// 资源趋势净速率死区（点/游戏小时）。
+	TREND_RATE_DEADBAND = 0.3
+	COIN_TREND_DEADBAND = 0.01
 
 	BRICK_KILN_PROCESS_GAME_SECONDS_WORK = SmokehouseProcessGameSecondsWork * 1.5
 	BRICK_KILN_PROCESS_GAME_SECONDS_IDLE = SmokehouseProcessGameSecondsIdle * 1.5
@@ -583,16 +596,18 @@ const (
 
 // —— 节庆（v0.4.0，TS core/balance 的 FESTIVAL_*）——
 const (
-	FestivalDay        = 4     // 每年过节的日子：夏 / 秋随机那一季的第 4 天
-	FestivalHour       = 18    // 开席钟点（也是确认截止的提前量）
-	FestivalEndHour    = 24    // 散场钟点
-	FestivalFood       = 2     // 盛办：每人这么多份口粮
-	FestivalFuel       = 1     // 盛办：每人这么多木柴
-	FestivalCoins      = 10    // 盛办：另加这么多金币（只出营地）
-	FestivalMood       = 40.0  // 开席那一刻全镇每人心情
-	FestivalMoodMissed = -10.0 // 该办没办：截止前没确认，全镇每人心情
-	FestivalXP         = 4     // 办成的经验
-	FestivalMarketRate = 1.5   // 赶集：商队在场的节当天，卖价 ×它（向上取整）
+	FestivalDay          = 4   // 每年过节的日子：夏 / 秋随机那一季的第 4 天
+	FestivalHour         = 18  // 开席钟点（也是确认截止的提前量）
+	FestivalEndHour      = 24  // 散场钟点
+	FestivalFood         = 3   // 盛办：每人这么多份口粮
+	FestivalFuel         = 2   // 盛办：每人这么多木柴
+	FestivalCoinRateLow  = 1.0 // 盛办人均金币费率带下限
+	FestivalCoinRateHigh = 1.5 // 盛办人均金币费率带上限
+	FestivalCoinSalt     = 7457
+	FestivalMood         = 40.0  // 开席那一刻全镇每人心情
+	FestivalMoodMissed   = -10.0 // 该办没办：截止前没确认，全镇每人心情
+	FestivalXP           = 4     // 办成的经验
+	FestivalMarketRate   = 1.5   // 赶集：商队在场的节当天，卖价 ×它（向上取整）
 )
 
 // —— 请愿（v0.4.0，TS core/balance 的 PETITION_*）——

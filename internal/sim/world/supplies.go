@@ -55,6 +55,7 @@ var SettleSupplies = ecs.NewSystem("Game/SettleSupplies",
 			}
 			return nil
 		}
+		stoneRoads := sim.StoneRoadsOf(techOwnedOf(ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()))
 		homes := state.Homes
 		carts := state.Carts
 		lastDecayDay := state.LastDecayDay
@@ -241,15 +242,22 @@ var SettleSupplies = ecs.NewSystem("Game/SettleSupplies",
 				previous := site.Coord
 				for _, home := range stops {
 					route := sim.RouteBetween(previous, home.Coord, roads, tiles, true)
+					travel := sim.RouteTravelSeconds(
+						route, previous, home.Coord, roads, sim.CART_EDGE_GAME_SECONDS, stoneRoads,
+					)
 					legs = append(legs, sim.HomeCartLegInput{
-						Coord: home.Coord,
-						Edges: sim.RouteEdges(route, previous, home.Coord),
+						Coord:         home.Coord,
+						Edges:         sim.RouteEdges(route, previous, home.Coord),
+						TravelSeconds: &travel,
 					})
 					previous = home.Coord
 				}
 				backRoute := sim.RouteBetween(previous, site.Coord, roads, tiles, true)
 				returnEdges := sim.RouteEdges(backRoute, previous, site.Coord)
-				carts = append(carts, sim.ScheduleHomeCartTrip(site.Coord, legs, returnEdges, now, nil))
+				returnTravel := sim.RouteTravelSeconds(
+					backRoute, previous, site.Coord, roads, sim.CART_EDGE_GAME_SECONDS, stoneRoads,
+				)
+				carts = append(carts, sim.ScheduleHomeCartTrip(site.Coord, legs, returnEdges, now, &returnTravel))
 				cartsChanged = true
 			}
 		}

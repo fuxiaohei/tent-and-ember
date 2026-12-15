@@ -353,6 +353,7 @@ func (d *GameDriver) Step(realSeconds float64) {
 		d.scene.SetFields(next.Fields)
 		// 路先同步：分工那一帧居民层要按最新路网算上班路线
 		d.scene.SetRoads(next.Roads)
+		d.scene.SetStoneRoads(next.StoneRoads)
 		d.scene.SetVillagers(next.Villagers, next.VillageSpots, next.VillagersOut, next.Sites)
 		// 门外客人 / 节庆摊场（5.9-3，TS scene.setGuests/setFestival 同款）
 		d.scene.SetGuests(next.Guests, d.vanishWalkOut)
@@ -437,6 +438,7 @@ func (d *GameDriver) Mount() error {
 	created.SetCaravan(initial.Caravan)
 	created.SetFields(initial.Fields)
 	created.SetRoads(initial.Roads)
+	created.SetStoneRoads(initial.StoneRoads)
 	created.SetVillagers(initial.Villagers, initial.VillageSpots, initial.VillagersOut, initial.Sites)
 	if d.placing == "" {
 		created.SetBuildMode(nil)

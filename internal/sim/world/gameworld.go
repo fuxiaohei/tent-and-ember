@@ -58,13 +58,11 @@ func defaultResourceStock() sim.ResourceStock {
 }
 
 // flatIfMissing 是 TS `{ ...FLAT_TRENDS, ...saved.storage.trends }` 的 Go 等价：
-// 旧档趋势快照只有老四项，JSON 缺键解出的零值 TrendState 当缺省补平
-// （Go 无法区分「JSON 缺键」与「显式零值」，按缺省处理，见交付报告）。
+// 缺键 / 旧结构趋势一律平起步（新档 11 项字符串原样读）。
 func flatIfMissing(trends sim.TrendStates) sim.TrendStates {
 	out := sim.FlatTrends
 	for _, kind := range sim.ResourceKinds {
-		value := trends.At(kind)
-		if value != (sim.TrendState{}) {
+		if value := trends.At(kind); value != "" {
 			out = out.With(kind, value)
 		}
 	}
@@ -309,8 +307,6 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		store = &sim.StoreState{
 			Camp:       base,
 			Warehouses: []sim.WarehouseStore{},
-			Past:       base,
-			SampledAt:  startSeconds,
 			Trends:     sim.FlatTrends,
 		}
 	} else {
@@ -324,8 +320,6 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		store = &sim.StoreState{
 			Camp:       saved.Storage.Camp,
 			Warehouses: warehouses,
-			Past:       saved.Storage.Past,
-			SampledAt:  saved.Storage.SampledAt,
 			Trends:     flatIfMissing(saved.Storage.Trends),
 		}
 	}

@@ -10,6 +10,23 @@ import (
 // edgeSeconds 上工路线每走一格的场景秒：跟世界的到岗时间同源（赶路比闲逛快）。
 var edgeSeconds = float64(sim.VillagerTileGameSeconds) / float64(sim.GameSecondsPerRealSecond) / float64(sim.VillagerWorkWalkMultiplier)
 
+// edgeSecondsOf 这一格走多少场景秒：石板路科技在路面边上按 STONE_ROAD_SPEED 缩短。
+func (s *Scene) edgeSecondsOf(from, to sim.TileCoord) float64 {
+	if s.stoneRoads && sim.HasRoadLink(from, to, s.roads) {
+		return edgeSeconds / sim.STONE_ROAD_SPEED
+	}
+	return edgeSeconds
+}
+
+// edgeSecondsForLeg 当前这一段路走多少场景秒：上一格取 route[routeIndex-1]，缺省脚下格。
+func (s *Scene) edgeSecondsForLeg(w *villagerWalker) float64 {
+	previous := sim.TileAt(w.x, w.z)
+	if w.routeIndex > 0 && w.routeIndex-1 < len(w.route) {
+		previous = w.route[w.routeIndex-1]
+	}
+	return s.edgeSecondsOf(previous, w.route[w.routeIndex])
+}
+
 // walkerMode 村民的当下状态（3a 子集；3b 补 toGather/gather/cart）。
 
 // homeRoute 收工回家走的路：沿路网从 start 回住址；路网断了就直连。

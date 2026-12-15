@@ -202,10 +202,14 @@ func ConsumeCycle(stock ResourceStock, people int, winter bool, rng func() float
 }
 
 // UpkeepCostOf 是 n 座建成建筑一天的维护费：木头 n 点、石头 n/2 向上取整（不算 0.5）。
-// 只数已经建成的（含营地），工地不算。
-func UpkeepCostOf(buildings int) ResourceStock {
+// AGE1 只收木头，AGE2 起加石头。只数已经建成的（含营地），工地不算。
+func UpkeepCostOf(buildings, age int) ResourceStock {
 	count := max(0, buildings)
-	return ResourceStock{Wood: float64(count), Stone: math.Ceil(float64(count) / 2)}
+	stone := 0.0
+	if age >= 2 {
+		stone = math.Ceil(float64(count) / 2)
+	}
+	return ResourceStock{Wood: float64(count), Stone: stone}
 }
 
 // DailyConsumption 是一整天的消耗：口粮按「份」算（1 份 = 1 食物 / 1 鱼），木含维护与冬季柴火。
@@ -216,10 +220,11 @@ type DailyConsumption struct {
 }
 
 // DailyConsumptionOf 是当前季节一整天的消耗：口粮按人头摊（平时 12h 一份、冬天 8h 一份），
-// 木 = 维护 + 冬季柴火（每人 8h 一点），石 = 维护。人数 / 建筑数先向下取整。
-func DailyConsumptionOf(people, buildings int, winter bool, fuelRate float64) DailyConsumption {
+// 木 = 维护 + 冬季柴火（每人 8h 一点，fuelRate 是年景柴火倍率），石 = 维护（AGE2 起）。
+// 人数 / 建筑数先向下取整。
+func DailyConsumptionOf(people, buildings int, winter bool, age int, fuelRate float64) DailyConsumption {
 	count := max(0, people)
-	upkeep := UpkeepCostOf(buildings)
+	upkeep := UpkeepCostOf(buildings, age)
 	mealSeconds := float64(VillagerMealGameSeconds)
 	if winter {
 		mealSeconds = VillagerWinterMealGameSeconds
@@ -233,8 +238,8 @@ func DailyConsumptionOf(people, buildings int, winter bool, fuelRate float64) Da
 }
 
 // WinterConsumptionOf 是过冬总量：days 天都按冬季速率算，0 天全 0。
-func WinterConsumptionOf(people, buildings, days int, fuelRate float64) DailyConsumption {
-	daily := DailyConsumptionOf(people, buildings, true, fuelRate)
+func WinterConsumptionOf(people, buildings, days, age int, fuelRate float64) DailyConsumption {
+	daily := DailyConsumptionOf(people, buildings, true, age, fuelRate)
 	span := max(0, days)
 	return DailyConsumption{Meals: daily.Meals * float64(span), Wood: daily.Wood * float64(span), Stone: daily.Stone * float64(span)}
 }

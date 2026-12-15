@@ -136,24 +136,25 @@ type Scene struct {
 	buildTried int
 
 	// —— 层状态：Set* 每帧从驱动层灌进来，对应层落地时接管（TS 各层的 apply*）——
-	selected  *sim.TileCoord      // 4.7 选中格描边
-	season    sim.SeasonKind      // 4.6 昼夜色调等；换季已接（fade）
-	weather   sim.Weather         // 4.6 云影 / 雨雪
-	timeTotal float64             // 4.6 昼夜色调
-	shownTime float64             // 上次上色的时刻（变了才重算色调）
-	dayTint   [3]float64          // 昼夜色调（线性；吃色调的 shader 片元乘它）
-	props     *sim.MapProps       // 4.3 树石批次
-	tiles     *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
-	sites     []game.SiteOnIsland // 4.4 建筑三态
-	prevSites []game.SiteOnIsland // 上次置脏时的内容（SetSites 比较用，4.8 性能修）
-	caravan   *world.CaravanView  // 4.5 商队
-	fields    []sim.FarmFieldView // 4.6 田地
-	roads     []sim.RoadLink      // 4.3 土路
-	villagers []sim.Villager      // 4.5 居民走位
-	spots     []sim.HomeSpotRing  // 4.5 空位
-	villOut   bool                // 4.5 出门状态
-	workSites []world.SiteView    // 4.5 工地状态
-	buildMode *game.BuildMode     // 4.7 放置虚影
+	selected   *sim.TileCoord      // 4.7 选中格描边
+	season     sim.SeasonKind      // 4.6 昼夜色调等；换季已接（fade）
+	weather    sim.Weather         // 4.6 云影 / 雨雪
+	timeTotal  float64             // 4.6 昼夜色调
+	shownTime  float64             // 上次上色的时刻（变了才重算色调）
+	dayTint    [3]float64          // 昼夜色调（线性；吃色调的 shader 片元乘它）
+	props      *sim.MapProps       // 4.3 树石批次
+	tiles      *sim.TileMap        // 4.7 拾取（tileAtFramePoint 的可走判定）
+	sites      []game.SiteOnIsland // 4.4 建筑三态
+	prevSites  []game.SiteOnIsland // 上次置脏时的内容（SetSites 比较用，4.8 性能修）
+	caravan    *world.CaravanView  // 4.5 商队
+	fields     []sim.FarmFieldView // 4.6 田地
+	roads      []sim.RoadLink      // 4.3 土路
+	stoneRoads bool                // 4.3 石板路科技（路面边提速）
+	villagers  []sim.Villager      // 4.5 居民走位
+	spots      []sim.HomeSpotRing  // 4.5 空位
+	villOut    bool                // 4.5 出门状态
+	workSites  []world.SiteView    // 4.5 工地状态
+	buildMode  *game.BuildMode     // 4.7 放置虚影
 }
 
 // newScene 建场景（TS createHexGridScene 的建场景段）：相机按地图包围盒取景，
@@ -1109,6 +1110,15 @@ func (s *Scene) SetRoads(roads []sim.RoadLink) {
 	s.roads = roads
 	s.roadsDirty = true
 	s.cartPaths = nil // 路网换了推车路线重算（TS cartPaths.clear）
+}
+
+// SetStoneRoads 同步石板路科技：路面边按倍率提速（走路耗时与路线缓存同源）。
+func (s *Scene) SetStoneRoads(stoneRoads bool) {
+	if s.disposed || s.stoneRoads == stoneRoads {
+		return
+	}
+	s.stoneRoads = stoneRoads
+	s.cartPaths = nil
 }
 
 // SetVillagers 同步居民、空位、作息与工地状态：人名单换了就增删，到点出门 / 回家。P4.5 实现，先收状态。

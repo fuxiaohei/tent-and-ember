@@ -4,6 +4,12 @@ package sim
 // 节奏复用采集的计时口径（gatherPointsBetween），原料 / 产品各自封顶；
 // 补料只回答「这一趟补哪种原料」，来源挑选在 delivery 的 pickStockSource，扣账在世界侧执行。
 
+// SmokehouseRecipe 是熏鱼配方：每条吃 1 木 + 1 鱼。
+var SmokehouseRecipe = ProcessRecipe{
+	Output: "smoked-fish",
+	Inputs: map[string]float64{"wood": 1, "fish": 1},
+}
+
 // SmokehouseTiming 是加工节奏：工作时段 3 小时一条熏鱼，其余 6 小时。
 var SmokehouseTiming = ProcessTiming{
 	WorkHours:   WorkHoursOf("smokehouse"),

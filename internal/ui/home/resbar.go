@@ -37,7 +37,7 @@ func resBarStyle() core.Style {
 
 // resCell 是一段资源（图标 + 定宽数值 + 趋势符号）。
 func resCell(kind string, d ResBarData) core.Node {
-	trend := d.Trends.At(kind).Shown
+	trend := d.Trends.At(kind)
 	trendIcon := func() core.Node {
 		switch trend {
 		case "up":

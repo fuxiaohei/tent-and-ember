@@ -182,7 +182,26 @@ var PlaceBuilding = ecs.NewSystem("Game/PlaceBuilding",
 			siteCoords = append(siteCoords, site.Coord)
 		}
 		network := sim.RoadNetwork{Roads: roadList, Sites: siteCoords}
-		laid := sim.WithLinks(roadList, sim.RoadTo(access, network, tileMap))
+		connection := sim.RoadTo(access, network, tileMap)
+		laid := sim.WithLinks(roadList, connection)
+		// 顺带踩近道：跟每座已有建筑比一条，绕得太远的拉一段直走进图。
+		// 但近道不比接驳段铺得远：不超过它的 2 倍、也不超过 10 段
+		shortcutMax := int(math.Min(
+			float64(sim.ROAD_SHORTCUT_MAX_LENGTH),
+			float64(max(len(connection)-1, 0))*sim.ROAD_SHORTCUT_SPUR_RATIO,
+		))
+		for _, site := range siteList {
+			path := sim.ShortcutOf(
+				access,
+				sim.AccessTileOf(site.Coord, site.Building, tileMap),
+				laid,
+				tileMap,
+				shortcutMax,
+			)
+			if len(path) > 1 {
+				laid = sim.WithLinks(laid, path)
+			}
+		}
 		// 市场这一趟再从商队出现点铺一条直通市场的路：商队进岛跑的就是这条道
 		nextRoads := laid
 		if request.Building == "market" {

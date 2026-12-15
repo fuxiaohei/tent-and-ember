@@ -24,6 +24,7 @@ func (NullScene) SetSites([]SiteOnIsland)       {}
 func (NullScene) SetCaravan(*world.CaravanView) {}
 func (NullScene) SetFields([]sim.FarmFieldView) {}
 func (NullScene) SetRoads([]sim.RoadLink)       {}
+func (NullScene) SetStoneRoads(bool)            {}
 func (NullScene) SetVillagers([]sim.Villager, []sim.HomeSpotRing, bool, []world.SiteView) {
 }
 func (NullScene) SetGuests(*world.GuestView, bool)                     {}

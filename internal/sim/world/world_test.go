@@ -526,7 +526,8 @@ func TestWorldUpkeepPerBuilding(t *testing.T) {
 	AdvanceTo(w, w.View().Seconds+sim.DayGameSeconds)
 	after := w.View().Storage
 	wtCloseTo(t, "一天的木柴", before.Wood-after.Wood, 5, 2)
-	wtCloseTo(t, "一天的石头", before.Stone-after.Stone, 3, 2)
+	// AGE1 不收石头
+	wtCloseTo(t, "一天的石头", before.Stone-after.Stone, 0, 2)
 
 	// 扣到 0 为止：石头只有 1 点，归 0 后不再往下扣
 	bareSeed := u32(77)
@@ -546,7 +547,7 @@ func TestWorldUpkeepPerBuilding(t *testing.T) {
 	bare.Tick()
 	bareAfter := bare.View().Storage
 	wtCloseTo(t, "两天的木柴", bareBefore.Wood-bareAfter.Wood, 2, 2)
-	wtCloseTo(t, "石头扣到 0", bareAfter.Stone, 0, 2)
+	wtCloseTo(t, "AGE1 石头不动", bareAfter.Stone, 1, 2)
 }
 
 func TestWorldCampSpacingLumberSpots(t *testing.T) {
@@ -945,7 +946,7 @@ func TestWorldLumberHarvest(t *testing.T) {
 	// 连着两个整点采样都是 +1，方向翻上来了
 	AdvanceTo(w, after.Seconds+3600)
 	sampled := w.View()
-	wtEq(t, "resourceTrends.wood.shown", sampled.ResourceTrends.Wood.Shown, "up")
+	wtEq(t, "resourceTrends.wood.shown", sampled.ResourceTrends.Wood, "up")
 	AdvanceTo(w, sampled.Seconds+600)
 	trending := w.View()
 	wtEq(t, "storage.wood 不动", trending.Storage.Wood, sampled.Storage.Wood)
@@ -1616,27 +1617,36 @@ func TestWorldPlantationWinterDelivery(t *testing.T) {
 	w.Tick()
 	AdvanceTo(w, *wtFindSite(t, w.View(), "plantation").StartedAt+sim.TotalGameSecondsOf("plantation"))
 
-	// 入冬后的白天 10:30：田停产了，场里存的 15 点照旧够门槛
+	// 入冬后的白天 10:30：田停产了，存货照常发车；旧档 sendAt 按 10 点存，要按一车量归一
 	season := float64(sim.DaysPerSeason * sim.DayGameSeconds)
 	at := 3*season + 10*3600 + 1800
 	AdvanceTo(w, at)
 	base := w.Save()
-	farms := make([]sim.PlantationFarm, len(base.Plantations))
-	copy(farms, base.Plantations)
-	for i := range farms {
-		farms[i].Stored = 15
+	cartAt := func(stored float64) *CartView {
+		saved := base
+		saved.Carts = []sim.CartTrip{}
+		farms := make([]sim.PlantationFarm, len(base.Plantations))
+		copy(farms, base.Plantations)
+		for i := range farms {
+			farms[i].Stored = stored
+			sendAt := 10.0
+			farms[i].SendAt = &sendAt
+		}
+		saved.Plantations = farms
+		saved.Consumption.LastMealAt = at - math.Mod(at, 3600)
+		restored := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &saved})
+		restored.Input.RealSeconds = 60.0 / (sim.GameSecondsPerRealSecond * sim.DefaultSpeed)
+		restored.Tick()
+		return wtFindSite(t, restored.View(), "plantation").Cart
 	}
-	saved := base
-	saved.Plantations = farms
-	saved.Consumption.LastMealAt = at - math.Mod(at, 3600)
-	restored := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &saved})
-	restored.Input.RealSeconds = 60.0 / (sim.GameSecondsPerRealSecond * sim.DefaultSpeed)
-	restored.Tick()
-	winterCart := wtFindSite(t, restored.View(), "plantation").Cart
+	if cartAt(15) != nil {
+		t.Fatal("种植园一车 20 点：存量 15 不够发")
+	}
+	winterCart := cartAt(25)
 	if winterCart == nil {
 		t.Fatal("冬天也应该把存货发车")
 	}
-	wtEq(t, "cart.load", winterCart.Load, float64(sim.CartLoad))
+	wtEq(t, "cart.load", winterCart.Load, float64(sim.PLANTATION_CART_LOAD))
 }
 
 func TestWorldCartOverflowReturned(t *testing.T) {
@@ -2010,10 +2020,10 @@ func TestWorldExperienceCampAndPenalties(t *testing.T) {
 	wtJumpHours(w, 6)
 	wtEq(t, "断粮 6 小时扣 1", w.View().Experience.Value, float64(sim.ExperienceCampGain)-1)
 
-	// 木柴清光但石头还在不欠费；两样都清光满 12 小时扣 1
+	// AGE1 只看木柴：清光满 12 小时扣 1，石头在不在都一样
 	broke := wtOpenTown(t, 0, 100, 1000)
 	wtJumpHours(broke, 12)
-	wtEq(t, "只缺木柴不欠费", broke.View().Experience.Value, float64(sim.ExperienceCampGain))
+	wtEq(t, "AGE1 只缺木柴也欠费", broke.View().Experience.Value, float64(sim.ExperienceCampGain)-1)
 
 	poor := wtOpenTown(t, 0, 0, 1000)
 	wtJumpHours(poor, 12)
@@ -2161,9 +2171,9 @@ func TestWorldTownConsumptionEstimate(t *testing.T) {
 	save, _ := wtCampSave(t, 3000)
 	spring := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &save})
 	wtEq(t, "town", spring.View().Town, TownView{
-		Daily:      sim.DailyConsumption{Meals: 8, Wood: 1, Stone: 1},
+		Daily:      sim.DailyConsumption{Meals: 8, Wood: 1, Stone: 0},
 		WinterDays: 5,
-		Winter:     sim.DailyConsumption{Meals: 60, Wood: 65, Stone: 5},
+		Winter:     sim.DailyConsumption{Meals: 60, Wood: 65, Stone: 0},
 	})
 
 	// 加一座建成的仓库：木 +1/天，石两座仍是 1
@@ -2186,7 +2196,16 @@ func TestWorldTownConsumptionEstimate(t *testing.T) {
 		Workers: []sim.BuildWorker{}, Paused: false,
 	})
 	twoWorld := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &two})
-	wtEq(t, "两座建筑的 daily", twoWorld.View().Town.Daily, sim.DailyConsumption{Meals: 8, Wood: 2, Stone: 1})
+	wtEq(t, "两座建筑的 daily", twoWorld.View().Town.Daily, sim.DailyConsumption{Meals: 8, Wood: 2, Stone: 0})
+	// AGE2 起预估里才有石头：营地 1 座，每天木 1 石 1
+	age2Save := save
+	exp := sim.InitialExperience(3000)
+	exp.Age = 2
+	age2Save.Experience = &exp
+	age2 := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &age2Save})
+	if got := age2.View().Town.Daily; got != (sim.DailyConsumption{Meals: 8, Wood: 1, Stone: 1}) {
+		t.Fatalf("AGE2 daily = %+v", got)
+	}
 }
 
 func TestWorldTownWinterEstimate(t *testing.T) {
@@ -2196,9 +2215,9 @@ func TestWorldTownWinterEstimate(t *testing.T) {
 	winter.Seconds = 17*sim.DayGameSeconds + 8*3600
 	w := CreateGameWorld(GameWorldOptions{Frame: sim.GridFrame, Save: &winter})
 	wtEq(t, "town", w.View().Town, TownView{
-		Daily:      sim.DailyConsumption{Meals: 12, Wood: 13, Stone: 1},
+		Daily:      sim.DailyConsumption{Meals: 12, Wood: 13, Stone: 0},
 		WinterDays: 3,
-		Winter:     sim.DailyConsumption{Meals: 36, Wood: 39, Stone: 3},
+		Winter:     sim.DailyConsumption{Meals: 36, Wood: 39, Stone: 0},
 	})
 }
 

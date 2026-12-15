@@ -81,6 +81,10 @@ func TestDeliveryTravelAndTripMoments(t *testing.T) {
 	if _, _, ok = CartProgressAt(progressTrip, progressTrip.BackAt+1); ok {
 		t.Fatal("回到场里后没有位置")
 	}
+	explicit := StartCartTrip(deliveryCamp, deliveryWarehouse, "wood", CartLoad, 1000, 2, 500)
+	if explicit.ArriveAt != 1500 || explicit.BackAt != 2000 {
+		t.Fatalf("显式 travelSeconds = %v/%v", explicit.ArriveAt, explicit.BackAt)
+	}
 }
 
 // TS it：发车门槛在 CART_LOAD..+2 里随机挑：同一局同一场同一时刻同值，不同场各抽各的
@@ -227,5 +231,44 @@ func TestDeliveryPickStockSourceTieBreak(t *testing.T) {
 	// 只有第二座有鱼：挑它
 	if got, ok := PickStockSource(deliveryAt(1, 1), stores, "fish", 10); !ok || got != deliveryAt(0, 1) {
 		t.Fatalf("应挑有鱼的那座，实得 %+v", got)
+	}
+}
+
+func TestDeliveryMaxEdgesBoundary(t *testing.T) {
+	near := deliveryAt(8, 8)
+	far := deliveryAt(9, 9)
+	edges := map[TileCoord]int{
+		near: CART_DELIVERY_MAX_EDGES,
+		far:  CART_DELIVERY_MAX_EDGES + 1,
+	}
+	edgesTo := func(coord TileCoord) int {
+		if value, ok := edges[coord]; ok {
+			return value
+		}
+		return 99
+	}
+	store := func(coord TileCoord, total float64) StoreOption {
+		return StoreOption{Coord: coord, Capacity: 600, Total: total}
+	}
+	picked, ok := PickStoreForCart([]StoreOption{store(near, 0)}, CartLoad, edgesTo)
+	if !ok || picked.Coord != near {
+		t.Fatalf("at limit should pick near: %+v/%v", picked, ok)
+	}
+	if _, ok := PickStoreForCart([]StoreOption{store(far, 0)}, CartLoad, edgesTo); ok {
+		t.Fatal("beyond limit should not pick")
+	}
+	if _, ok := PickStoreForCart([]StoreOption{store(near, 600), store(far, 0)}, CartLoad, edgesTo); ok {
+		t.Fatal("near full and far beyond limit should not pick")
+	}
+	stock := func(kind string, amount float64) ResourceStock {
+		return EmptyResources.With(kind, amount)
+	}
+	edge := deliveryAt(1+CART_DELIVERY_MAX_EDGES, 1)
+	beyond := deliveryAt(1+CART_DELIVERY_MAX_EDGES+1, 1)
+	if got, ok := PickStockSource(deliveryAt(1, 1), []StockStore{{Coord: edge, Stock: stock("wood", 100)}}, "wood", 10); !ok || got != edge {
+		t.Fatalf("stock at edge = %+v/%v", got, ok)
+	}
+	if _, ok := PickStockSource(deliveryAt(1, 1), []StockStore{{Coord: beyond, Stock: stock("wood", 100)}}, "wood", 10); ok {
+		t.Fatal("stock beyond edge should not pick")
 	}
 }

@@ -31,8 +31,6 @@ func svFixture() GameSave {
 		Storage: StoreState{
 			Camp:       EmptyResources,
 			Warehouses: []WarehouseStore{},
-			Past:       EmptyResources,
-			SampledAt:  0,
 			Trends:     FlatTrends,
 		},
 		Carts: []CartTrip{},

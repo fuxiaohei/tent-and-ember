@@ -52,10 +52,11 @@ var ConfirmFestival = ecs.NewSystem("Game/ConfirmFestival",
 		if len(villagers) == 0 {
 			return nil
 		}
-		people := float64(len(villagers))
+		people := len(villagers)
+		cost := sim.FestivalCostOf(people, seed, sim.CalendarAt(at).Year)
 		costs := []sim.ResourceCost{
-			{Kind: "food", Amount: people * sim.FestivalFood},
-			{Kind: "wood", Amount: people * sim.FestivalFuel},
+			{Kind: "food", Amount: cost.Food},
+			{Kind: "wood", Amount: cost.Wood},
 		}
 		store := ecs.ResW[*sim.StoreState](ctx.Resources, "storage").Get()
 		stores := make([]sim.ResourceStock, 0, len(store.Warehouses)+1)
@@ -64,18 +65,17 @@ var ConfirmFestival = ecs.NewSystem("Game/ConfirmFestival",
 			stores = append(stores, warehouse.Stock)
 		}
 		paid, ok := sim.SpendResources(stores, costs)
-		if !ok || paid[0].Coin < sim.FestivalCoins {
+		if !ok || paid[0].Coin < cost.Coins {
 			return nil
 		}
-		paid[0].Coin -= sim.FestivalCoins
+		paid[0].Coin -= cost.Coins
 		warehouses := make([]sim.WarehouseStore, len(store.Warehouses))
 		for index, warehouse := range store.Warehouses {
 			warehouses[index] = warehouse
 			warehouses[index].Stock = paid[index+1]
 		}
 		ecs.ResW[*sim.StoreState](ctx.Resources, "storage").Set(&sim.StoreState{
-			Camp: paid[0], Warehouses: warehouses,
-			Past: store.Past, SampledAt: store.SampledAt, Trends: store.Trends,
+			Camp: paid[0], Warehouses: warehouses, Trends: store.Trends,
 		})
 		next := *state
 		next.ConfirmedFor = &at

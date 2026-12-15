@@ -289,18 +289,23 @@ func HomeRingWalk(home TileCoord, from, to TileCoord, tiles *TileMap) []TileCoor
 	return []TileCoord{}
 }
 
-// IdleVillagers 是还空着的人，按 id 升序：分队系统按岗位缺口取前几个。
-// count 不是上限之外的补贴，取不到就少派几个。prefer 给排序权重
-// （v0.4.0：对口这座的排前面，施工岗同序）。
-func IdleVillagers(villagers []Villager, count int, prefer func(Villager) bool) []Villager {
+// JobPickScore 是派工挑人的分数：距离 60% + 特质 40%，低者先上。
+// 距离按候选群最远的一人归一到 0~1（分只在同一工地的候选之间排序，跨工地不可比）；
+// 特质对口当 0、不对口当 1。
+func JobPickScore(distance, maxDistance float64, matched bool) float64 {
+	far := math.Max(1, maxDistance)
+	trait := 1.0
+	if matched {
+		trait = 0
+	}
+	return VILLAGER_PICK_DISTANCE_WEIGHT*(distance/far) + VILLAGER_PICK_TRAIT_WEIGHT*trait
+}
+
+// IdleVillagers 是还空着的人：按 scoreOf 的分升序取前 count 个（同分按 id 升序），
+// scoreOf 不给就只按 id；count 不是上限之外的补贴，取不到就少派几个。
+func IdleVillagers(villagers []Villager, count int, scoreOf func(Villager) float64) []Villager {
 	if count <= 0 {
 		return []Villager{}
-	}
-	rank := func(v Villager) int {
-		if prefer != nil && prefer(v) {
-			return 0
-		}
-		return 1
 	}
 	idle := make([]Villager, 0, len(villagers))
 	for _, villager := range villagers {
@@ -308,9 +313,19 @@ func IdleVillagers(villagers []Villager, count int, prefer func(Villager) bool) 
 			idle = append(idle, villager)
 		}
 	}
+	score := func(v Villager) float64 {
+		if scoreOf == nil {
+			return 0
+		}
+		return scoreOf(v)
+	}
 	slices.SortStableFunc(idle, func(a, b Villager) int {
-		if rank(a) != rank(b) {
-			return rank(a) - rank(b)
+		sa, sb := score(a), score(b)
+		if sa < sb {
+			return -1
+		}
+		if sa > sb {
+			return 1
 		}
 		return a.ID - b.ID
 	})

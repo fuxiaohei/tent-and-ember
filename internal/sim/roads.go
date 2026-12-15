@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // 路（TS core/hex/roads 1:1）：建筑之间踩出来的土路。
 //
 // 数据是一段段的路（相邻两格之间的一段）。新建筑落地时，从它这一格往外接最近的一格路
@@ -177,4 +179,79 @@ func WithLinks(roads []RoadLink, path []TileCoord) []RoadLink {
 		return roads
 	}
 	return append(append([]RoadLink(nil), roads...), added...)
+}
+
+// ShortcutOf 从 from 到 to：路网走线比直走明显绕时，交回那条直走线；否则交回空。
+//
+// 阈值挡住小幅抖动：要同时省下 ROAD_SHORTCUT_MIN_SAVED 段、并且绕出一半以上
+// （路网 ≥ 直走 × ROAD_SHORTCUT_RATIO）。近道本身还要短：超过 maxSegments 段就不补。
+// 直走不通、路网不连通、起终点同格或相邻都交回空。交回的是要新踩的走线，并入用 WithLinks。
+func ShortcutOf(from, to TileCoord, roads []RoadLink, tiles *TileMap, maxSegments int) []TileCoord {
+	if SameCoord(&from, &to) || HexDistance(from, to) <= 1 {
+		return nil
+	}
+	walk := ShortestWalk(from, []TileCoord{to}, tiles)
+	if len(walk) <= 1 {
+		return nil
+	}
+	if len(walk)-1 > maxSegments {
+		return nil
+	}
+	routed := RoadPath(from, to, roads)
+	if len(routed) <= 1 {
+		return nil
+	}
+	saved := len(routed) - len(walk)
+	if saved < ROAD_SHORTCUT_MIN_SAVED {
+		return nil
+	}
+	if float64(len(routed)) >= float64(len(walk))*ROAD_SHORTCUT_RATIO {
+		return walk
+	}
+	return nil
+}
+
+// StoneRoadsOf 科技 owned 里有没有石板路。
+func StoneRoadsOf(owned []string) bool {
+	for _, id := range owned {
+		if id == "stone-roads" {
+			return true
+		}
+	}
+	return false
+}
+
+// HasRoadLink 两格之间是不是已记下的路段。
+func HasRoadLink(a, b TileCoord, roads []RoadLink) bool {
+	target := LinkKey(RoadLink{From: a, To: b})
+	for _, link := range roads {
+		if LinkKey(link) == target {
+			return true
+		}
+	}
+	return false
+}
+
+// RouteTravelSeconds 沿一条路线走的总耗时秒数。
+//
+// 买下石板路时，路线中已在 roads 里的边按 STONE_ROAD_SPEED 提速；
+// 其余边保持原速。路线缺省（长度 ≤ 1）时按六边距兜底，全部算非路面。
+func RouteTravelSeconds(route []TileCoord, from, to TileCoord, roads []RoadLink, perEdgeSeconds float64, stoneRoads bool) float64 {
+	edges := RouteEdges(route, from, to)
+	if !stoneRoads || edges <= 0 || len(route) <= 1 {
+		return float64(edges) * perEdgeSeconds
+	}
+	roadKeys := make(map[string]struct{}, len(roads))
+	for _, link := range roads {
+		roadKeys[LinkKey(link)] = struct{}{}
+	}
+	roadEdges := 0
+	for index := 1; index < len(route); index++ {
+		link := RoadLink{From: route[index-1], To: route[index]}
+		if _, ok := roadKeys[LinkKey(link)]; ok {
+			roadEdges++
+		}
+	}
+	offRoad := math.Max(0, float64(edges-roadEdges))
+	return (offRoad + float64(roadEdges)/STONE_ROAD_SPEED) * perEdgeSeconds
 }

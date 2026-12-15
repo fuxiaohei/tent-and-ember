@@ -129,29 +129,26 @@ var EmptyResources = ResourceStock{}
 // ResourceTrend 是趋势方向："up" | "down" | "flat"。
 type ResourceTrend = string
 
-// TrendState 是一项资源的趋势状态：显示的方向 + 正在等第二个采样确认的反向。
-type TrendState struct {
-	Shown   string  `json:"shown"`
-	Pending *string `json:"pending"` // ResourceTrend | null
-}
+// TrendState 是一项资源的趋势方向（TS ResourceTrend）："up" | "down" | "flat"。
+type TrendState = ResourceTrend
 
-// TrendStates 是全部资源的趋势状态表（字段序同 ResourceStock）。
+// TrendStates 是全部资源的趋势方向表（字段序同 ResourceStock）。
 type TrendStates struct {
-	Wood       TrendState `json:"wood"`
-	Stone      TrendState `json:"stone"`
-	Food       TrendState `json:"food"`
-	Fish       TrendState `json:"fish"`
-	Plank      TrendState `json:"plank"`
-	SmokedFish TrendState `json:"smoked-fish"`
-	Coin       TrendState `json:"coin"`
-	Clay       TrendState `json:"clay"`
-	Brick      TrendState `json:"brick"`
-	Metal      TrendState `json:"metal"`
-	Tools      TrendState `json:"tools"`
+	Wood       ResourceTrend `json:"wood"`
+	Stone      ResourceTrend `json:"stone"`
+	Food       ResourceTrend `json:"food"`
+	Fish       ResourceTrend `json:"fish"`
+	Plank      ResourceTrend `json:"plank"`
+	SmokedFish ResourceTrend `json:"smoked-fish"`
+	Coin       ResourceTrend `json:"coin"`
+	Clay       ResourceTrend `json:"clay"`
+	Brick      ResourceTrend `json:"brick"`
+	Metal      ResourceTrend `json:"metal"`
+	Tools      ResourceTrend `json:"tools"`
 }
 
 // At 动态读一种资源的趋势。
-func (t TrendStates) At(kind string) TrendState {
+func (t TrendStates) At(kind string) ResourceTrend {
 	switch kind {
 	case "wood":
 		return t.Wood
@@ -176,11 +173,11 @@ func (t TrendStates) At(kind string) TrendState {
 	case "tools":
 		return t.Tools
 	}
-	return TrendState{}
+	return ""
 }
 
 // With 写时复制（TS {...s, [k]: v}）：改一项交回新表。
-func (t TrendStates) With(kind string, v TrendState) TrendStates {
+func (t TrendStates) With(kind string, v ResourceTrend) TrendStates {
 	switch kind {
 	case "wood":
 		t.Wood = v
@@ -209,7 +206,7 @@ func (t TrendStates) With(kind string, v TrendState) TrendStates {
 }
 
 // FlatTrend 是平：开局与死区里都是它。
-var FlatTrend = TrendState{Shown: "flat", Pending: nil}
+var FlatTrend ResourceTrend = "flat"
 
 // FlatTrends 是全部资源的平趋势。
 var FlatTrends = TrendStates{
@@ -218,24 +215,15 @@ var FlatTrends = TrendStates{
 	Clay: FlatTrend, Brick: FlatTrend, Metal: FlatTrend, Tools: FlatTrend,
 }
 
-// TrendDeadband 是趋势死区：差值绝对值不到半点就当平，产量的零头不算方向。
-const TrendDeadband = 0.5
-
-// TrendStep 是趋势：按「1 游戏小时前 → 现在」的持有量差值判方向。
-// 差值进死区就归平；方向要连续两个采样同向才翻，一次反向先按兵不动。
-func TrendStep(state TrendState, before, after float64) TrendState {
-	delta := after - before
-	if math.Abs(delta) < TrendDeadband {
-		return FlatTrend
+// TrendFromRate 是净速率 → 趋势方向：≥ 死区算上升、≤ 负死区算下降，其余持平。
+func TrendFromRate(net, deadband float64) ResourceTrend {
+	if net >= deadband {
+		return "up"
 	}
-	candidate := "down"
-	if delta > 0 {
-		candidate = "up"
+	if net <= -deadband {
+		return "down"
 	}
-	if candidate == state.Shown || (state.Pending != nil && *state.Pending == candidate) {
-		return TrendState{Shown: candidate, Pending: nil}
-	}
-	return TrendState{Shown: state.Shown, Pending: &candidate}
+	return "flat"
 }
 
 // ResourceStockOf 把 `?resource=` 收成一份存量：非负整数把每项都设成它（0 算合法），

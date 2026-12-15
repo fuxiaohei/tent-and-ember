@@ -205,6 +205,11 @@ type HarvestStep struct {
 
 // gatherTimingOf 抽出采集规格里的计时三件套（TS 靠结构化子类型直接传 spec）。
 func gatherTimingOf(spec GatherSpec) ProcessTiming {
+	return GatherTimingOf(spec)
+}
+
+// GatherTimingOf 是 GatherSpec 计时三件套的导出入口（world 的趋势事实用）。
+func GatherTimingOf(spec GatherSpec) ProcessTiming {
 	return ProcessTiming{
 		WorkHours:        spec.WorkHours,
 		WorkSeconds:      spec.WorkSeconds,
