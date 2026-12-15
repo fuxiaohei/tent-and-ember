@@ -1,6 +1,6 @@
 {
   "note": "P4.1 相机对拍基准：TS CameraRig 按 steps[].calls 驱动后的状态与投影；Go 侧 internal/render/camera_test.go 重放同一脚本（禁止单侧修改）",
-  "tsRev": "c77e189",
+  "tsRev": "354c5b9",
   "pixelsPerUnit": 40.414518843273804,
   "anchorY": 1.25,
   "bounds": {

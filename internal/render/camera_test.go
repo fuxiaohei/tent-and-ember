@@ -156,8 +156,8 @@ func TestCameraRigMatchesTSGolden(t *testing.T) {
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatalf("解析 golden：%v", err)
 	}
-	if golden.TSRev != "c77e189" {
-		t.Errorf("golden 的 tsRev %q ≠ c77e189（冻结基准）", golden.TSRev)
+	if golden.TSRev != "354c5b9" {
+		t.Errorf("golden 的 tsRev %q ≠ 354c5b9（v0.4.8 冻结基准）", golden.TSRev)
 	}
 	// 像素刻度与生产常量必须同一份（场景取景靠它）
 	if math.Abs(golden.PixelsPerUnit-pixelsPerUnit) > 1e-12 {

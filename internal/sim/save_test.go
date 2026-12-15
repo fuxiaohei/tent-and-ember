@@ -180,18 +180,54 @@ func TestSaveMealChoicesField(t *testing.T) {
 	}
 }
 
-// TestParseLoadSlot 镜像「?load= 只认 manual / auto，别的值与空值当没传」。
+// TestParseLoadSlot 镜像「?load= 认 manual / manual2 / auto，别的值与空值当没传」。
 func TestParseLoadSlot(t *testing.T) {
-	if slot, ok := ParseLoadSlot("manual"); slot != "manual" || !ok {
-		t.Errorf("manual = %q/%v", slot, ok)
-	}
-	if slot, ok := ParseLoadSlot("auto"); slot != "auto" || !ok {
-		t.Errorf("auto = %q/%v", slot, ok)
+	for _, slot := range []string{"manual", "manual2", "auto"} {
+		if got, ok := ParseLoadSlot(slot); got != slot || !ok {
+			t.Errorf("%s = %q/%v", slot, got, ok)
+		}
 	}
 	// TS 另测 null / undefined：Go 字符串入参收敛为空串，同判不认识
 	for _, raw := range []string{"MANUAL", "x", ""} {
 		if slot, ok := ParseLoadSlot(raw); ok || slot != "" {
 			t.Errorf("parseLoadSlot(%q) = %q/%v, want null", raw, slot, ok)
+		}
+	}
+}
+
+// TestSaveV048OptionalContract 钉 v0.4.8 存档合同（7B.0）：
+// storage 不再要求 past/sampledAt；brickKilns/workshops/supplies 可选但形状要对。
+func TestSaveV048OptionalContract(t *testing.T) {
+	save := svFixture()
+	raw := SerializeSave(save)
+	var object map[string]any
+	if err := json.Unmarshal([]byte(raw), &object); err != nil {
+		t.Fatal(err)
+	}
+	storage := object["storage"].(map[string]any)
+	delete(storage, "past")
+	delete(storage, "sampledAt")
+	object["brickKilns"] = []any{}
+	object["workshops"] = []any{}
+	object["supplies"] = map[string]any{"homes": []any{}, "carts": []any{}}
+	cleaned, _ := json.Marshal(object)
+	if _, ok := ParseSave(string(cleaned)); !ok {
+		t.Fatal("v0.4.8 可选档（无 past/sampledAt、带新可选键）应可解析")
+	}
+	for _, patch := range []map[string]any{
+		{"brickKilns": "none"},
+		{"workshops": "none"},
+		{"supplies": map[string]any{"homes": []any{}}},
+		{"supplies": "none"},
+	} {
+		broken := map[string]any{}
+		_ = json.Unmarshal(cleaned, &broken)
+		for k, v := range patch {
+			broken[k] = v
+		}
+		text, _ := json.Marshal(broken)
+		if _, ok := ParseSave(string(text)); ok {
+			t.Errorf("坏可选字段应拒收: %v", patch)
 		}
 	}
 }

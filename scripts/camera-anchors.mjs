@@ -16,6 +16,7 @@
  *
  * Go 侧对拍：`internal/render/camera_test.go` 按 `steps[].calls` 重放同一脚本。
  */
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -151,9 +152,13 @@ for (const step of STEPS) {
 // 落盘
 // ================================================================
 
+const tsRev = execFileSync('git', ['-C', TS_ROOT, 'rev-parse', '--short', 'HEAD'], {
+  encoding: 'utf8',
+}).trim()
+
 const golden = {
   note: 'P4.1 相机对拍基准：TS CameraRig 按 steps[].calls 驱动后的状态与投影；Go 侧 internal/render/camera_test.go 重放同一脚本（禁止单侧修改）',
-  tsRev: 'c77e189',
+  tsRev,
   pixelsPerUnit: PIXELS_PER_UNIT,
   anchorY: ANCHOR_Y,
   bounds: { cols: 32, rows: 40 },

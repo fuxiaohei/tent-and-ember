@@ -21,6 +21,22 @@ import (
 // （chronicle/festival/founded/goal/greatCampUpgrade/guests/homes/omen/petition/
 // selectedVillager）+ trade 扩 orders/buy/freeSpace。对拍语料 tsRev=ff0bfb4
 //（12 场景全绿，旧语料 c77e189 归档在 git 历史）。
+//
+// v0.4.8 合同（P7B.0 参考重钉 354c5b9，2026-12-15；SAVE_VERSION 仍为 1，新增字段全可选）：
+//   - 已落（7B.1）：frame/expansion/parcels（旧档缺省 frame=32×40、expansion=seed 现摇、
+//     parcels=[0]；cleared 按 frame ?? 32×40 解码；新档 props 只存已解锁格树石矿；
+//     props.deposits 可选/缺省 []）；鱼表改成全图四块（主岛旧档按 land.fish + saved 合并）。
+//   - 待 7B.2/7B.3/7B.4/7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
+//     brickKilns/workshops 旧档空表、warehouses[].building 旧档按 warehouse、
+//     supplies（旧档空架/无在途车）、snowCover（旧档 0）、tech.offer（旧档未摆卡）、
+//     chronicle.cityCompletedAt（旧档 null）、storage.trends 换代（旧 past/sampledAt
+//     读时忽略、一律平起步——当前 Go 旧字段仍保留输出，7B.4 清掉）。
+//   - 槽位（已落于 game/savestore + ParseLoadSlot）：SaveSlot manual/manual2/auto，
+//     manualSlotFor 同 seed 覆同槽、空槽优先、都占着覆更早秒数。
+//   - 当前 `isGameSave` 已按 v0.4.8 放宽（storage 不再要求 past/sampledAt，并校验可选
+//     brickKilns/workshops/supplies 形状）；旧档 v0.2.16/v0.4.0 契约测试保持绿。
+//   - 语料：旧 v0.4.0 语料仍为 ff0bfb4；v0.4.8 语料重生成（含 AGE III/雪/趋势场景）依赖
+//     7B.2–7B.5 读数字段，统一挪 7B.9 收口（期间 TestConformance 预期红，不单侧改断言）。
 
 // SaveVersion 是存档格式版本。
 const SaveVersion = 1
@@ -230,10 +246,10 @@ type GameSave struct {
 	Arrivals *ArrivalsState `json:"arrivals"`
 }
 
-// ParseLoadSlot 是 `?load=` 的值 → 槽名；不认识交回 false（TS null）。
+// ParseLoadSlot 是 `?load=` 的值 → 槽名（manual/manual2/auto）；不认识交回 false（TS null）。
 // TS 的 null / undefined 入参在 Go 侧收敛为空串，同判不认识。
 func ParseLoadSlot(raw string) (string, bool) {
-	if raw == "manual" || raw == "auto" {
+	if raw == "manual" || raw == "manual2" || raw == "auto" {
 		return raw, true
 	}
 	return "", false
@@ -575,12 +591,6 @@ func isGameSave(data any) bool {
 	if warehouses, ok := saveProp(storage, "warehouses"); !ok || !isArray(warehouses) {
 		return false
 	}
-	if past, ok := saveProp(storage, "past"); !ok || !isRecord(past) {
-		return false
-	}
-	if sampledAt, ok := saveProp(storage, "sampledAt"); !ok || !isNumber(sampledAt) {
-		return false
-	}
 	consumption, ok := saveProp(data, "consumption")
 	if !ok || !isRecord(consumption) {
 		return false
@@ -602,8 +612,27 @@ func isGameSave(data any) bool {
 	if smokehouses, ok := saveProp(data, "smokehouses"); ok && !isArray(smokehouses) {
 		return false
 	}
+	if brickKilns, ok := saveProp(data, "brickKilns"); ok && !isArray(brickKilns) {
+		return false
+	}
+	if workshops, ok := saveProp(data, "workshops"); ok && !isArray(workshops) {
+		return false
+	}
 	if mealChoices, ok := saveProp(data, "mealChoices"); ok && !isArray(mealChoices) {
 		return false
+	}
+	if supplies, ok := saveProp(data, "supplies"); ok {
+		if !isRecord(supplies) {
+			return false
+		}
+		homes, ok := saveProp(supplies, "homes")
+		if !ok || !isArray(homes) {
+			return false
+		}
+		carts, ok := saveProp(supplies, "carts")
+		if !ok || !isArray(carts) {
+			return false
+		}
 	}
 	if tax, ok := saveProp(data, "tax"); ok && tax != nil {
 		lastTaxAt, ok := saveProp(tax, "lastTaxAt")

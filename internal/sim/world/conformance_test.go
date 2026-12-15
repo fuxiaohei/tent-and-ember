@@ -24,7 +24,8 @@ import (
 
 // pinnedTSRev 是语料生成时 ../tiny-town 的 git rev（合同 §场景 JSON）。
 // 语料再生成时同步改这个常量。
-const pinnedTSRev = "ff0bfb4"
+// 7B.0 参考口径重钉 v0.4.8（354c5b9）；旧 v0.4.0 语料 ff0bfb4 待 7B.9 统一重生成。
+const pinnedTSRev = "354c5b9"
 
 // tracesDir 是语料目录（相对本包）。
 const tracesDir = "../../../testdata/golden/traces"
