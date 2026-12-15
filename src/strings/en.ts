@@ -78,7 +78,6 @@ export const en = {
     triangleValue,
     /** 计数读数，如 "1,234"；统计未就绪时是 "--" */
     countValue,
-    mapPage: 'Map preview — opens in a new tab',
   },
 
   /** 季节下拉：素材页与首页调试栏共用；`winter-snow` 是素材页多出来的一档 */
@@ -269,23 +268,6 @@ export const en = {
     /** 日历读数，如 "Spring D1/5 · Y1" */
     calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
       `${season} D${day}/${daysPerSeason} · Y${year}`,
-    /** 折叠态的日历读数：季节 · 年份，不带天数 */
-    calendarShort: (season: string, year: number) => `${season} · Y${year}`,
-    /** 折叠 / 展开时间栏的按钮 */
-    collapse: 'Collapse',
-    expand: 'Expand',
-    /** 音乐开关的 tooltip / 读屏名 */
-    musicOn: 'Music: on',
-    musicOff: 'Music: off',
-    /** 音效开关的 tooltip / 读屏名 */
-    soundOn: 'Sound: on',
-    soundOff: 'Sound: off',
-    /** 日夜交替开关的 tooltip / 读屏名 */
-    dayNightOn: 'Day/night cycle: on',
-    dayNightOff: 'Day/night cycle: off (stays daylight)',
-    /** 天气变化开关的 tooltip / 读屏名 */
-    weatherFlowOn: 'Weather changes: on',
-    weatherFlowOff: 'Weather changes: off (stays sunny)',
     /** 暂停 / 继续（空格也能切） */
     pause: 'Pause (Space)',
     resume: 'Resume (Space)',
@@ -875,8 +857,6 @@ export const en = {
 
   /** 素材页：地面元素样张 */
   assets: {
-    /** 调试栏入口的 tooltip：点开的是另一个页面 */
-    open: 'Assets — opens in a new tab',
     /** 整页的读屏名 */
     label: 'Assets page',
     title: 'Assets',
@@ -1077,6 +1057,7 @@ export const en = {
     tagline: 'From one tent to a lighthouse.',
     newGame: 'New Game',
     loadGame: 'Load Game',
+    settings: 'Game settings',
     /** 右栏未选 New Game 时的引导句 */
     guide: 'Start a new game to pick your map.',
     seed: 'Seed',
@@ -1153,13 +1134,33 @@ export const en = {
 
   /** 重新开始 */
   restart: {
-    /** 时间栏末尾的菜单钮 */
-    menu: 'Menu',
-    /** 弹窗 */
-    title: 'Restart?',
     saveRestart: 'Save & restart',
     restart: 'Restart',
-    cancel: 'Cancel',
+  },
+
+  /** 设置 */
+  settings: {
+    /** 设置入口按钮的 tooltip / 读屏名 */
+    label: 'Settings',
+    title: 'Settings',
+    showFps: 'Show FPS',
+    seasonWeather: 'Season / Weather',
+    music: 'Music',
+    sfx: 'Sound effects',
+    audioOff: 'Mute',
+    audioOn: 'Unmute',
+    audioMax: 'Max',
+    weatherFlow: 'Weather changes',
+    dayNight: 'Day/night cycle',
+    autoSave: 'Auto-save',
+    save: 'Save game',
+    load: 'Load game',
+    sections: {
+      saves: 'Save game',
+      audio: 'Audio',
+      dev: 'Developer mode',
+    },
+    close: 'Close',
   },
 
   /** 语种下拉：时间栏与启动页共用 */

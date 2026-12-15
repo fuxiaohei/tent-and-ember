@@ -26,8 +26,8 @@ const ROTATE_SPEED = 0.005
 /** 滚轮缩放灵敏度 */
 const WHEEL_ZOOM_SPEED = 0.0026
 
-/** 平移范围：网格边界外再露出地图宽 / 高的 20% */
-const PAN_OVERSCROLL = 0.2
+/** 平移范围：网格边界外再露出地图宽 / 高的 60% */
+const PAN_OVERSCROLL = 0.6
 
 /** 当前视角 */
 export interface CameraView {
@@ -50,6 +50,10 @@ export class CameraRig {
 
   private readonly target = new Vector3()
   private readonly center: Vector3
+  /** 地图包围盒四边各外扩 60% 后的半宽 / 半深 */
+  private extentHalfX = 0
+  private extentHalfZ = 0
+  /** 当前缩放下目标点可移动的半宽 / 半深（可见画面四角不越过上面的范围） */
   private panLimitX = 0
   private panLimitZ = 0
   private readonly distance: number
@@ -65,11 +69,10 @@ export class CameraRig {
     private readonly pixelsPerUnit: number,
   ) {
     this.center = new Vector3(bounds.center.x, 0, bounds.center.z)
-    this.setExtent(bounds)
+    this.target.copy(this.center)
     // 正交投影下距离不影响画面大小，只决定 near / far
     this.distance = Math.max(bounds.width, bounds.depth) * 2
-    this.target.copy(this.center)
-    this.apply()
+    this.setExtent(bounds)
   }
 
   /** 当前视角快照 */
@@ -82,19 +85,23 @@ export class CameraRig {
     if (width <= 0 || height <= 0) return
     this.viewportWidth = width
     this.viewportHeight = height
+    this.refreshLimits()
+    this.clampTarget()
     this.apply()
   }
 
-  /** 拖拽平移：画面跟着指针走；目标点夹在网格附近，别把画面拖没 */
+  /** 拖拽平移：画面跟着指针走，目标点始终落在地面上 */
   pan(dx: number, dy: number): void {
-    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0)
-    const up = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1)
+    const sinAz = Math.sin(this.azimuth)
+    const cosAz = Math.cos(this.azimuth)
+    const sinE = Math.sin(this.elevation)
     // 屏幕上 1 像素对应多少世界单位
     const worldPerPixel =
       (this.camera.top - this.camera.bottom) / (this.zoom * this.viewportHeight)
-    this.target
-      .addScaledVector(right, -dx * worldPerPixel)
-      .addScaledVector(up, dy * worldPerPixel)
+    // 屏幕横向沿相机右向；纵向在地面上的投影被俯角压短，按 1/sin(俯角) 补回
+    const screenUp = (dy * worldPerPixel) / sinE
+    this.target.x += -dx * worldPerPixel * cosAz - screenUp * sinAz
+    this.target.z += dx * worldPerPixel * sinAz - screenUp * cosAz
     this.clampTarget()
     this.apply()
   }
@@ -114,20 +121,27 @@ export class CameraRig {
   /** 地图长大了（扩展地图长格子）：平移范围跟着长，不改缩放 / 角度 / 距离 */
   setExtent(bounds: GridBounds): void {
     this.center.set(bounds.center.x, 0, bounds.center.z)
-    this.panLimitX = bounds.width * (0.5 + PAN_OVERSCROLL)
-    this.panLimitZ = bounds.depth * (0.5 + PAN_OVERSCROLL)
+    this.extentHalfX = bounds.width * (0.5 + PAN_OVERSCROLL)
+    this.extentHalfZ = bounds.depth * (0.5 + PAN_OVERSCROLL)
+    this.refreshLimits()
+    this.clampTarget()
+    this.apply()
   }
 
   /** 拖拽旋转：左右改方位角，上下改俯角 */
   rotate(dx: number, dy: number): void {
     this.azimuth -= dx * ROTATE_SPEED
     this.elevation = clamp(this.elevation + dy * ROTATE_SPEED, MIN_ELEVATION, MAX_ELEVATION)
+    this.refreshLimits()
+    this.clampTarget()
     this.apply()
   }
 
   /** 滚轮缩放：向上滚（deltaY < 0）放大 */
   zoomByWheel(deltaY: number): void {
     this.zoom = clamp(this.zoom * Math.exp(-deltaY * WHEEL_ZOOM_SPEED), MIN_ZOOM, MAX_ZOOM)
+    this.refreshLimits()
+    this.clampTarget()
     this.apply()
   }
 
@@ -137,15 +151,29 @@ export class CameraRig {
     this.elevation = DEFAULT_ELEVATION
     this.zoom = 1
     this.target.copy(this.center)
+    this.refreshLimits()
     this.apply()
   }
 
-  /** 目标点最多超出网格边界 20%，别把画面拖没 */
+  /** 当前缩放下可见画面在网格上的半宽 / 半深，用来限制目标点别把锁着的地块露太多 */
+  private refreshLimits(): void {
+    const halfW = this.viewportWidth / (this.pixelsPerUnit * this.zoom) / 2
+    const halfH = this.viewportHeight / (this.pixelsPerUnit * this.zoom) / 2
+    const sinAz = Math.abs(Math.sin(this.azimuth))
+    const cosAz = Math.abs(Math.cos(this.azimuth))
+    // 俯角把屏幕纵向压短，地面上的纵向可见半高 = 屏幕半高 / sin(俯角)
+    const groundHalfH = halfH / Math.sin(this.elevation)
+    const viewHalfX = cosAz * halfW + sinAz * groundHalfH
+    const viewHalfZ = sinAz * halfW + cosAz * groundHalfH
+    this.panLimitX = Math.max(0, this.extentHalfX - viewHalfX)
+    this.panLimitZ = Math.max(0, this.extentHalfZ - viewHalfZ)
+  }
+
+  /** 目标点夹在可见画面不越过「当前网格外扩 60%」的范围内 */
   private clampTarget(): void {
     const center = this.center
-    const limitY = Math.max(this.panLimitX, this.panLimitZ)
     this.target.x = center.x + clamp(this.target.x - center.x, -this.panLimitX, this.panLimitX)
-    this.target.y = center.y + clamp(this.target.y - center.y, -limitY, limitY)
+    this.target.y = center.y
     this.target.z = center.z + clamp(this.target.z - center.z, -this.panLimitZ, this.panLimitZ)
   }
 

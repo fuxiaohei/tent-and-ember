@@ -12,7 +12,21 @@ import { LoadGamePanel } from '@src/pages/start/LoadGamePanel'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
 import { StartLogo } from '@src/pages/start/StartLogo'
 import { parseLoadSlot, terrainKindOf, type GameSave, type SaveSlot } from '@src/game/core/save'
-import { readSave, readSaves } from '@src/game/saveStore'
+import {
+  clampVolume,
+  readMusicVolume,
+  readSfxVolume,
+  writeMusicVolume,
+  writeSfxVolume,
+} from '@src/game/audio/audioStore'
+import {
+  readAutoSaveEnabled,
+  readSave,
+  readSaves,
+  writeAutoSaveEnabled,
+} from '@src/game/saveStore'
+import { readShowFps, writeShowFps } from '@src/pages/home/homePrefs'
+import { SettingsModal } from '@src/pages/home/SettingsModal'
 import {
   hasName,
   randomSeed,
@@ -21,8 +35,7 @@ import {
   type NewGameState,
 } from '@src/pages/start/startState'
 import { strings } from '@src/strings'
-import { IconGithub } from '@src/ui/icons'
-import { LangSelect } from '@src/ui/LangSelect'
+import { IconGithub, IconLoad, IconSettings, IconTent } from '@src/ui/icons'
 import { version } from '../../../package.json'
 
 /** loading 至少走这么久(毫秒):加载快也凑满它 */
@@ -69,6 +82,12 @@ export function StartView() {
   const [loading, setLoading] = createSignal(false)
   /** 重新开始回启动页时自动存档写失败的提示 */
   const [saveFailed, setSaveFailed] = createSignal(false)
+  /** 启动页设置弹窗 */
+  const [settingsOpen, setSettingsOpen] = createSignal(false)
+  const [musicVolume, setMusicVolume] = createSignal(readMusicVolume())
+  const [sfxVolume, setSfxVolume] = createSignal(readSfxVolume())
+  const [showFps, setShowFps] = createSignal(readShowFps())
+  const [autoSaveOn, setAutoSaveOn] = createSignal(readAutoSaveEnabled())
   /** loading 页的随机提示:每次开始抽一条 */
   const [tip, setTip] = createSignal('')
   /** 进度条:0 → 0.9 用满最小 1 秒,两件都齐才补到 1 */
@@ -173,6 +192,30 @@ export function StartView() {
     beginGame(save.seed, save.name, save)
   }
 
+  const pickMusicVolume = (value: number): void => {
+    const next = clampVolume(value)
+    setMusicVolume(next)
+    writeMusicVolume(next)
+  }
+
+  const pickSfxVolume = (value: number): void => {
+    const next = clampVolume(value)
+    setSfxVolume(next)
+    writeSfxVolume(next)
+  }
+
+  const toggleShowFps = (): void => {
+    const next = !showFps()
+    setShowFps(next)
+    writeShowFps(next)
+  }
+
+  const toggleAutoSave = (): void => {
+    const next = !autoSaveOn()
+    setAutoSaveOn(next)
+    writeAutoSaveEnabled(next)
+  }
+
   onCleanup(() => {
     window.clearTimeout(minTimer)
     window.clearTimeout(fillTimer)
@@ -217,7 +260,10 @@ export function StartView() {
               classList={{ 'start_card-active': panel() === 'new' }}
               onClick={openNewGame}
             >
-              <span>{strings.start.newGame}</span>
+              <span class="start_card-label">
+                <IconTent size={20} />
+                <span>{strings.start.newGame}</span>
+              </span>
             </button>
             <button
               type="button"
@@ -225,9 +271,21 @@ export function StartView() {
               classList={{ 'start_card-active': panel() === 'load' }}
               onClick={() => setPanel('load')}
             >
-              <span>{strings.start.loadGame}</span>
+              <span class="start_card-label">
+                <IconLoad size={20} />
+                <span>{strings.start.loadGame}</span>
+              </span>
             </button>
-            <LangSelect class="start_lang" />
+            <button
+              type="button"
+              class="start_card"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <span class="start_card-label">
+                <IconSettings size={20} />
+                <span>{strings.start.settings}</span>
+              </span>
+            </button>
             <div class="start_foot">
               <span>
                 {strings.start.copyright} · v{version}
@@ -268,6 +326,19 @@ export function StartView() {
             </Show>
           </main>
         </div>
+      </Show>
+      <Show when={game() === null && settingsOpen()}>
+        <SettingsModal
+          musicVolume={musicVolume()}
+          onPickMusicVolume={pickMusicVolume}
+          sfxVolume={sfxVolume()}
+          onPickSfxVolume={pickSfxVolume}
+          showFps={showFps()}
+          onToggleFps={toggleShowFps}
+          autoSaveOn={autoSaveOn()}
+          onToggleAutoSave={toggleAutoSave}
+          onClose={() => setSettingsOpen(false)}
+        />
       </Show>
       <Show when={loading()}>
         <div class="start_loading" role="status">

@@ -1,4 +1,4 @@
-/* map 展示页：满屏画布 + 左上开关排 + 右上 debug + 左下 minimap */
+/* map 展示页：满屏画布 + 左上开关排 + 右上季节天气 + 左下 minimap */
 .map_page {
   position: fixed;
   inset: 0;
@@ -50,6 +50,18 @@
   position: absolute;
   top: 12px;
   right: 12px;
+}
+
+.map_season-weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
 }
 .map_minimap {
   position: absolute;

@@ -5,10 +5,10 @@
  */
 import { DEFAULT_RESOURCES } from '@src/game/core/balance'
 
-/** AGE I 就有的基础资源，资源栏第一行 */
+/** 基础资源，资源卡第一行 */
 export const BASIC_RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
 
-/** AGE II 的资源，资源栏第二行 */
+/** 第二行资源（AGE I / II 都是这一行） */
 export const AGE2_RESOURCE_KINDS = ['plank', 'smoked-fish', 'coin'] as const
 
 /** AGE III 的产物资源：功能接入前恒 0 */
@@ -30,11 +30,10 @@ export const RESOURCE_KINDS = [
 export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 
 /**
- * 资源栏的行：AGE I 一行、AGE II 两行、AGE III 三行。
+ * 资源卡的行：AGE I / II 统一两行（开局即 AGE II 口径），AGE III 三行。
  * 地块卡的货行跟着同一份分档走。
  */
 export function resourceRowsOf(age: number): readonly (readonly ResourceKind[])[] {
-  if (age < 2) return [BASIC_RESOURCE_KINDS]
   if (age >= 3) return [BASIC_RESOURCE_KINDS, AGE3_ROW2_KINDS, AGE3_ROW3_KINDS]
   return [BASIC_RESOURCE_KINDS, AGE2_RESOURCE_KINDS]
 }

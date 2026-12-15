@@ -29,6 +29,7 @@ export interface GameEventPort {
   readonly dropAudio: () => void
   readonly musicOn: () => boolean
   readonly sfxOn: () => boolean
+  readonly autoSaveOn: () => boolean
   readonly showToast: (text: string) => void
   readonly showBubble: ShowBubble
   /** 建镇成功：抽纪念图并弹总结（弹框状态留在壳里） */
@@ -66,6 +67,7 @@ export function createGameEventHandler(port: GameEventPort): (event: GameEvent) 
         if (port.musicOn() || port.sfxOn()) void port.audio()?.unlock()
         break
       case 'day-started': {
+        if (!port.autoSaveOn()) break
         // 自动存档：只写自动槽，写完顶部弹一条提示
         const driver = port.driver()
         if (driver !== null && writeSave('auto', driver.saveGame())) {

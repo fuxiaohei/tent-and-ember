@@ -1,7 +1,7 @@
 /**
  * 存档槽:localStorage 三个槽 —— 手动槽跟着 seed 走(同 seed 覆盖同槽),
- * 自动槽只归每日自动存档。解析 / 归槽规则在 `core/save`,这里只管读写;
- * 没有 / 坏了都当空槽。
+ * 自动槽只归每日自动存档，另有自动保存开关偏好（缺省开）。
+ * 解析 / 归槽规则在 `core/save`,这里只管读写;没有 / 坏了都当空槽。
  */
 import {
   manualSlotFor,
@@ -43,5 +43,24 @@ export function writeSave(slot: SaveSlot, save: GameSave): boolean {
     return true
   } catch {
     return false
+  }
+}
+
+const AUTO_SAVE_KEY = 'tiny-town/autosave'
+
+/** 自动保存开关：只认 `off`，缺省 / 坏值 / 读失败按开 */
+export function readAutoSaveEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_SAVE_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function writeAutoSaveEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_SAVE_KEY, enabled ? 'on' : 'off')
+  } catch {
+    // 隐私模式 / 满：偏好不落盘，按当前会话的值继续
   }
 }

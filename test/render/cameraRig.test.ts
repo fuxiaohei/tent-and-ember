@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Plane, Raycaster, Vector2, Vector3 } from 'three/webgpu'
 import { gridBounds } from '@src/game/core/hex/coords'
 import {
   CameraRig,
@@ -16,6 +17,23 @@ function createRig(): CameraRig {
   const rig = new CameraRig(BOUNDS, PIXELS_PER_UNIT)
   rig.resize(1600, 1000)
   return rig
+}
+
+/** 当前画面四角打在地平面上的世界坐标 */
+function groundCorners(rig: CameraRig): { x: number; z: number }[] {
+  const raycaster = new Raycaster()
+  const plane = new Plane(new Vector3(0, 1, 0), 0)
+  const hit = new Vector3()
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([nx, ny]) => {
+    raycaster.setFromCamera(new Vector2(nx, ny), rig.camera)
+    raycaster.ray.intersectPlane(plane, hit)
+    return { x: hit.x, z: hit.z }
+  })
 }
 
 describe('正交相机', () => {
@@ -61,15 +79,24 @@ describe('正交相机', () => {
     })
   })
 
-  it('平移目标点最多超出网格边界 20% 的宽高', () => {
+  it('画面四角最多超出当前网格边界 60% 的宽高，缩小后平移范围收窄', () => {
     const rig = createRig()
-    const limitX = BOUNDS.width * 0.7
-    const limitZ = BOUNDS.depth * 0.7
     rig.moveTo(BOUNDS.center.x + 1e9, BOUNDS.center.z + 1e9)
-    expect(rig.targetPoint.x).toBeCloseTo(BOUNDS.center.x + limitX)
-    expect(rig.targetPoint.z).toBeCloseTo(BOUNDS.center.z + limitZ)
+    const far = groundCorners(rig)
+    expect(Math.max(...far.map((p) => p.x))).toBeCloseTo(BOUNDS.center.x + BOUNDS.width * 1.1)
+    expect(Math.max(...far.map((p) => p.z))).toBeCloseTo(BOUNDS.center.z + BOUNDS.depth * 1.1)
     rig.moveTo(BOUNDS.center.x - 1e9, BOUNDS.center.z - 1e9)
-    expect(rig.targetPoint.x).toBeCloseTo(BOUNDS.center.x - limitX)
-    expect(rig.targetPoint.z).toBeCloseTo(BOUNDS.center.z - limitZ)
+    const near = groundCorners(rig)
+    expect(Math.min(...near.map((p) => p.x))).toBeCloseTo(BOUNDS.center.x - BOUNDS.width * 1.1)
+    expect(Math.min(...near.map((p) => p.z))).toBeCloseTo(BOUNDS.center.z - BOUNDS.depth * 1.1)
+
+    // 缩小后画面变大，可平移的距离比 1× 时小
+    rig.moveTo(BOUNDS.center.x + 1e9, BOUNDS.center.z + 1e9)
+    const atOne = rig.targetPoint.x - BOUNDS.center.x
+    rig.zoomByWheel(100000)
+    rig.moveTo(BOUNDS.center.x + 1e9, BOUNDS.center.z + 1e9)
+    const atMin = rig.targetPoint.x - BOUNDS.center.x
+    expect(atMin).toBeGreaterThan(0)
+    expect(atMin).toBeLessThan(atOne)
   })
 })

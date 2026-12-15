@@ -31,13 +31,16 @@ describe('资源', () => {
     }
   })
 
-  it('资源栏分档：AGE I 一行，AGE II 金币跟在第二行，AGE III 黏土与砖挤进第二行、金属工具金币走第三行', () => {
+  it('资源卡分档：AGE I / II 都是两行，AGE III 黏土与砖挤进第二行、金属工具金币走第三行', () => {
     expect({
       age1: resourceRowsOf(1),
       age2: resourceRowsOf(2),
       age3: resourceRowsOf(3),
     }).toEqual({
-      age1: [['wood', 'stone', 'food', 'fish']],
+      age1: [
+        ['wood', 'stone', 'food', 'fish'],
+        ['plank', 'smoked-fish', 'coin'],
+      ],
       age2: [
         ['wood', 'stone', 'food', 'fish'],
         ['plank', 'smoked-fish', 'coin'],

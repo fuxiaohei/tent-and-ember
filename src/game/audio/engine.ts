@@ -35,8 +35,15 @@ const SFX_FADE = 0.1
 
 export interface AudioEngineOptions {
   readonly seed?: number
-  readonly musicEnabled?: boolean
-  readonly sfxEnabled?: boolean
+  /** 音乐音量 0–100 */
+  readonly musicVolume?: number
+  /** 音效 / 环境音音量 0–100 */
+  readonly sfxVolume?: number
+}
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return 100
+  return Math.min(100, Math.max(0, Math.round(value)))
 }
 
 export interface AudioEngine {
@@ -46,8 +53,8 @@ export interface AudioEngine {
   setFestival(on: boolean): void
   /** 载入存档：seed 与季节 / 年份一起换，只重排一次 */
   setSeed(seed: number, season?: SeasonKind, year?: number): void
-  setMusicEnabled(enabled: boolean): void
-  setSfxEnabled(enabled: boolean): void
+  setMusicVolume(volume: number): void
+  setSfxVolume(volume: number): void
   /** 环境音按「时段 × 季节 × 天气」喂；元组没变不重排 */
   setAmbience(phase: DayPhase, season: SeasonKind, weather: Weather): void
   play(cue: UiCue, cooldownMs?: number): void
@@ -78,8 +85,8 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   const retiring = new Set<{ readonly dry: GainNode; readonly wet: GainNode }>()
   let unlocked = false
   let disposed = false
-  let musicEnabled = options.musicEnabled ?? true
-  let sfxEnabled = options.sfxEnabled ?? true
+  let musicVolume = clampVolume(options.musicVolume ?? 100)
+  let sfxVolume = clampVolume(options.sfxVolume ?? 100)
   let season: SeasonKind = DEFAULT_SEASON
   let year = 1
   let festival = false
@@ -137,7 +144,12 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
 
   const applySfxGain = (fade: number): void => {
     if (sfxBus === null) return
-    ramp(sfxBus.gain, sfxEnabled ? SFX_GAIN : 0, fade)
+    ramp(sfxBus.gain, SFX_GAIN * (sfxVolume / 100), fade)
+  }
+
+  const applyMusicGain = (fade: number): void => {
+    if (musicBus === null) return
+    ramp(musicBus.gain, MUSIC_GAIN * (musicVolume / 100), fade)
   }
 
   const buildGraph = (): void => {
@@ -158,10 +170,10 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     compressor.connect(ctx.destination)
 
     musicBus = ctx.createGain()
-    musicBus.gain.value = MUSIC_GAIN
+    musicBus.gain.value = MUSIC_GAIN * (musicVolume / 100)
     musicBus.connect(master)
     sfxBus = ctx.createGain()
-    sfxBus.gain.value = sfxEnabled ? SFX_GAIN : 0
+    sfxBus.gain.value = SFX_GAIN * (sfxVolume / 100)
     sfxBus.connect(master)
     ambience = createAmbience(ctx, sfxBus)
 
@@ -219,7 +231,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   }
 
   const startTrack = (fade: number): void => {
-    if (ctx === null || musicBus === null || reverbSend === null || !musicEnabled) return
+    if (ctx === null || musicBus === null || reverbSend === null || musicVolume <= 0) return
     stopTrack(fade)
     setReverbTime(SEASON_STYLES[season].reverbSeconds)
     const dry = ctx.createGain()
@@ -261,7 +273,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     if (ambience !== null && ambienceTuple !== null) {
       ambience.setLevels(ambienceLevels(ambienceTuple[0], ambienceTuple[1], ambienceTuple[2]))
     }
-    if (musicEnabled && current === null) startTrack(MUSIC_ON_FADE)
+    if (musicVolume > 0 && current === null) startTrack(MUSIC_ON_FADE)
     return true
   }
 
@@ -272,13 +284,13 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       if (season === nextSeason && year === nextYear) return
       season = nextSeason
       year = Math.max(0, Math.floor(nextYear))
-      if (ctx !== null && musicEnabled) startTrack(SEASON_CROSSFADE)
+      if (ctx !== null && musicVolume > 0) startTrack(SEASON_CROSSFADE)
     },
 
     setFestival(on: boolean): void {
       if (festival === on) return
       festival = on
-      if (ctx !== null && musicEnabled) startTrack(SEASON_CROSSFADE)
+      if (ctx !== null && musicVolume > 0) startTrack(SEASON_CROSSFADE)
     },
 
     setSeed(nextSeed: number, nextSeason?: SeasonKind, nextYear?: number): void {
@@ -288,29 +300,35 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       seed = nextSeed
       season = targetSeason
       year = targetYear
-      if (ctx !== null && musicEnabled) startTrack(SEED_FADE)
+      if (ctx !== null && musicVolume > 0) startTrack(SEED_FADE)
     },
 
-    setMusicEnabled(enabled: boolean): void {
-      if (musicEnabled === enabled) return
-      musicEnabled = enabled
-      if (!enabled) {
-        stopTrack(MUSIC_OFF_FADE)
+    setMusicVolume(volume: number): void {
+      const next = clampVolume(volume)
+      if (musicVolume === next) return
+      const wasOn = musicVolume > 0
+      musicVolume = next
+      const isOn = musicVolume > 0
+      applyMusicGain(MUSIC_ON_FADE)
+      if (isOn) {
+        if (ctx === null) {
+          void unlock()
+          return
+        }
+        void ctx.resume()
+        if (!wasOn && current === null) startTrack(MUSIC_ON_FADE)
         return
       }
-      if (ctx === null) {
-        void unlock()
-        return
-      }
-      void ctx.resume()
-      startTrack(MUSIC_ON_FADE)
+      if (wasOn) stopTrack(MUSIC_OFF_FADE)
     },
 
-    setSfxEnabled(enabled: boolean): void {
-      if (sfxEnabled === enabled) return
-      sfxEnabled = enabled
+    setSfxVolume(volume: number): void {
+      const next = clampVolume(volume)
+      if (sfxVolume === next) return
+      const wasOn = sfxVolume > 0
+      sfxVolume = next
       applySfxGain(SFX_FADE)
-      if (!enabled) return
+      if (sfxVolume <= 0 || wasOn) return
       if (ctx === null) {
         void unlock()
         return
@@ -332,7 +350,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     },
 
     play(cue: UiCue, cooldownMs: number = UI_COOLDOWN_MS): void {
-      if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
+      if (sfxVolume <= 0 || !unlocked || ctx === null || sfxBus === null) return
       const now = ctx.currentTime
       if (!shouldPlayCue(now, lastCueAt.get(cue), cooldownMs)) return
       lastCueAt.set(cue, now)
@@ -340,7 +358,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     },
 
     playBuilding(building: BuildingId): void {
-      if (!sfxEnabled || !unlocked || ctx === null || sfxBus === null) return
+      if (sfxVolume <= 0 || !unlocked || ctx === null || sfxBus === null) return
       const now = ctx.currentTime
       const key = `select-building:${building}`
       if (!shouldPlayCue(now, lastCueAt.get(key), SELECT_COOLDOWN_MS)) return

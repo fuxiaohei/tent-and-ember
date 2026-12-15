@@ -1,43 +1,51 @@
 /**
- * 音乐 / 音效偏好：两个独立的 localStorage 键，缺省都开。
+ * 音乐 / 音效音量偏好：各自一个 localStorage 键，0–100，缺省 100。
  *
- * 解析只认 `off`；缺省、坏值、隐私模式读失败都按开。
+ * 兼容旧值：`on` 当 100，`off` 当 0；坏值 / 隐私模式读失败都按 100。
  */
 const MUSIC_KEY = 'tiny-town/music'
 const SFX_KEY = 'tiny-town/sfx'
 
-function parseAudioFlag(raw: string | null): boolean {
-  return raw !== 'off'
+/** 音量夹在 0–100 的整数 */
+export function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return 100
+  return Math.min(100, Math.max(0, Math.round(value)))
 }
 
-function readFlag(key: string): boolean {
+function parseAudioVolume(raw: string | null): number {
+  if (raw === null || raw === 'on') return 100
+  if (raw === 'off') return 0
+  return clampVolume(Number(raw))
+}
+
+function readVolume(key: string): number {
   try {
-    return parseAudioFlag(localStorage.getItem(key))
+    return parseAudioVolume(localStorage.getItem(key))
   } catch {
-    return true
+    return 100
   }
 }
 
-function writeFlag(key: string, enabled: boolean): void {
+function writeVolume(key: string, volume: number): void {
   try {
-    localStorage.setItem(key, enabled ? 'on' : 'off')
+    localStorage.setItem(key, String(clampVolume(volume)))
   } catch {
-    // 隐私模式 / 满：偏好不落盘，按当前会话的默认值继续
+    // 隐私模式 / 满：偏好不落盘，按当前会话的值继续
   }
 }
 
-export function readMusicEnabled(): boolean {
-  return readFlag(MUSIC_KEY)
+export function readMusicVolume(): number {
+  return readVolume(MUSIC_KEY)
 }
 
-export function readSfxEnabled(): boolean {
-  return readFlag(SFX_KEY)
+export function readSfxVolume(): number {
+  return readVolume(SFX_KEY)
 }
 
-export function writeMusicEnabled(enabled: boolean): void {
-  writeFlag(MUSIC_KEY, enabled)
+export function writeMusicVolume(volume: number): void {
+  writeVolume(MUSIC_KEY, volume)
 }
 
-export function writeSfxEnabled(enabled: boolean): void {
-  writeFlag(SFX_KEY, enabled)
+export function writeSfxVolume(volume: number): void {
+  writeVolume(SFX_KEY, volume)
 }

@@ -40,7 +40,6 @@ export const zhCN = {
     fpsValue,
     triangleValue,
     countValue,
-    mapPage: '地图页 —— 在新标签页打开',
   },
 
   /** 季节下拉：素材页与首页调试栏共用；`winter-snow` 是素材页多出来的一档 */
@@ -183,21 +182,6 @@ export const zhCN = {
     /** 如 "冬 第2/5天 · 第20年" */
     calendarValue: (season: string, day: number, daysPerSeason: number, year: number) =>
       `${season} 第${day}/${daysPerSeason}天 · 第${year}年`,
-    /** 折叠态的日历读数：季节 · 年份，不带天数 */
-    calendarShort: (season: string, year: number) => `${season} · 第${year}年`,
-    /** 折叠 / 展开时间栏的按钮 */
-    collapse: '收起',
-    expand: '展开',
-    musicOn: '音乐：开',
-    musicOff: '音乐：关',
-    soundOn: '音效：开',
-    soundOff: '音效：关',
-    /** 日夜交替开关的 tooltip / 读屏名 */
-    dayNightOn: '日夜交替：开',
-    dayNightOff: '日夜交替：关（定格白天）',
-    /** 天气变化开关的 tooltip / 读屏名 */
-    weatherFlowOn: '天气变化：开',
-    weatherFlowOff: '天气变化：关（定格晴天）',
     pause: '暂停（空格）',
     resume: '继续（空格）',
     speed: (value: number) => `速度 ${value}×`,
@@ -694,8 +678,6 @@ export const zhCN = {
 
   /** 素材页：地面元素样张 */
   assets: {
-    /** 调试栏入口的 tooltip：点开的是另一个页面 */
-    open: '素材页 —— 在新标签页打开',
     label: '素材页',
     title: '素材',
     back: '回到 Tent & Ember',
@@ -852,6 +834,7 @@ export const zhCN = {
     tagline: '从一顶帐篷，到一座灯塔。',
     newGame: '新游戏',
     loadGame: '载入游戏',
+    settings: '游戏设置',
     /** 右栏未选 New Game 时的引导句 */
     guide: '点「新游戏」挑一张地图。',
     seed: '种子',
@@ -926,13 +909,32 @@ export const zhCN = {
 
   /** 重新开始 */
   restart: {
-    /** 时间栏末尾的菜单钮 */
-    menu: '菜单',
-    /** 弹窗 */
-    title: '重新开始？',
     saveRestart: '保存并重开',
     restart: '直接重开',
-    cancel: '放弃',
+  },
+
+  /** 设置 */
+  settings: {
+    label: '设置',
+    title: '设置',
+    showFps: '显示 FPS',
+    seasonWeather: '季节 / 天气',
+    music: '音乐',
+    sfx: '音效',
+    audioOff: '关闭',
+    audioOn: '开启',
+    audioMax: '最大',
+    weatherFlow: '天气变化',
+    dayNight: '日夜交替',
+    autoSave: '自动保存',
+    save: '保存游戏',
+    load: '载入游戏',
+    sections: {
+      saves: '保存游戏',
+      audio: '声音',
+      dev: '开发者模式',
+    },
+    close: '关闭',
   },
 
   /** 语种下拉：时间栏与启动页共用 */

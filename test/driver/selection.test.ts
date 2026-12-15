@@ -14,10 +14,7 @@ import {
 
 import { experienceViewOf, initialExperience } from '@src/game/core/experience'
 
-import {
-  BASIC_RESOURCE_KINDS,
-  EMPTY_RESOURCES,
-} from '@src/game/core/resources'
+import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { SiteView } from '@src/game/world/gameWorld'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { advanceTo, freeSpot, openCamp, placeCamp } from '../world/harness'
@@ -325,23 +322,24 @@ describe('选中与卡片', () => {
       ],
     }
 
+    const age12Kinds = ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish']
     expect(selectionOf(view, camp)?.storage).toEqual({
       total: 120,
       capacity: 400,
       stock: campStock,
-      kinds: BASIC_RESOURCE_KINDS,
+      kinds: age12Kinds,
     })
     expect(selectionOf(view, store)?.storage).toEqual({
       total: 8,
       capacity: 600,
       stock: warehouseStock,
-      kinds: BASIC_RESOURCE_KINDS,
+      kinds: age12Kinds,
     })
 
-    // 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列六种仓储货物（金币在资源栏）
+    // 明细的种类随纪元：AGE I / II 都是六种仓储货物（金币在资源栏外）
     expect(
       selectionOf({ ...view, experience: { ...view.experience, age: 2 } }, camp)?.storage?.kinds,
-    ).toEqual(['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'])
+    ).toEqual(age12Kinds)
     // AGE III 再列黏土 / 砖 / 金属 / 工具（与资源栏第三行同一批，功能接入前恒 0）
     expect(
       selectionOf({ ...view, experience: { ...view.experience, age: 3 } }, camp)?.storage?.kinds,

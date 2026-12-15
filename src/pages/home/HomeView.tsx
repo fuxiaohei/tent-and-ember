@@ -18,7 +18,14 @@ import { type SeasonKind } from '@src/game/core/season'
 
 import type { GameSave, SaveSlot } from '@src/game/core/save'
 
-import { readSave, readSaves, writeManualSave, writeSave } from '@src/game/saveStore'
+import {
+  readAutoSaveEnabled,
+  readSave,
+  readSaves,
+  writeAutoSaveEnabled,
+  writeManualSave,
+  writeSave,
+} from '@src/game/saveStore'
 import { type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
@@ -29,10 +36,11 @@ import {
 } from '@src/game/driver'
 
 import {
-  readMusicEnabled,
-  readSfxEnabled,
-  writeMusicEnabled,
-  writeSfxEnabled,
+  clampVolume,
+  readMusicVolume,
+  readSfxVolume,
+  writeMusicVolume,
+  writeSfxVolume,
 } from '@src/game/audio/audioStore'
 import { createAudioEngine, type AudioEngine } from '@src/game/audio/engine'
 import { cueForNotice } from '@src/game/audio/sfx'
@@ -48,21 +56,23 @@ import { HeadMarkers } from '@src/pages/home/HeadMarkers'
 import { TileBubbleView, type TileBubble } from '@src/pages/home/TileBubbleView'
 import { createGameEventHandler } from '@src/pages/home/gameEvents'
 import { createHomeSnapshot } from '@src/pages/home/homeSnapshot'
+import { readShowFps, writeShowFps } from '@src/pages/home/homePrefs'
 import { createPhotoMode } from '@src/pages/home/homePhotoMode'
 import { createSiteMarkers } from '@src/pages/home/siteMarkers'
-import { DebugBar } from '@src/pages/home/DebugBar'
+import { FpsCard } from '@src/pages/home/FpsCard'
 import { HomeToolbar } from '@src/pages/home/HomeToolbar'
 import { PhotoBar } from '@src/pages/home/PhotoBar'
 
-import { PopulationBar } from '@src/pages/home/PopulationBar'
-import { ResourceBar } from '@src/pages/home/ResourceBar'
+import { PopulationCard } from '@src/pages/home/PopulationCard'
+import { SettingsBar } from '@src/pages/home/SettingsBar'
+import { SettingsModal } from '@src/pages/home/SettingsModal'
+import { ResourceCard } from '@src/pages/home/ResourceCard'
 import { TileInfoCard } from '@src/pages/home/TileInfoCard'
 import { VillagerCard } from '@src/pages/home/VillagerCard'
-import { RestartModal } from '@src/pages/home/RestartModal'
 import { ReportPanel, pickFoundTownImage } from '@src/pages/home/ReportPanel'
 import { CityReportPanel } from '@src/pages/home/CityReportPanel'
 import { LoadModal } from '@src/pages/home/LoadModal'
-import { TimeBar, type SaveFlash } from '@src/pages/home/TimeBar'
+import { TimeCard } from '@src/pages/home/TimeCard'
 
 /** 异常级气泡：普通提示（+4 之类）不把它们顶掉 */
 const ERROR_BUBBLES: ReadonlySet<TileBubble['kind']> = new Set(['blocked', 'stalled', 'shortage'])
@@ -106,18 +116,22 @@ export function HomeView(props: HomeViewProps) {
   /** 时间栏的地图名字：存档开局用存档的名字 */
   const [mapName, setMapName] = createSignal(entrySave?.name ?? props.name)
   /** Save 按钮的反馈：闪一下对勾 / 警告色 */
-  const [saveFlash, setSaveFlash] = createSignal<SaveFlash>('idle')
-  /** 音乐 / 音效两个开关：各自持久化，缺省都开 */
-  const [musicOn, setMusicOn] = createSignal(readMusicEnabled())
-  const [sfxOn, setSfxOn] = createSignal(readSfxEnabled())
+  const [saveFlash, setSaveFlash] = createSignal<'idle' | 'saved' | 'failed'>('idle')
+  /** 音乐 / 音效音量（0–100）：各自持久化，缺省 100 */
+  const [musicVolume, setMusicVolume] = createSignal(readMusicVolume())
+  const [sfxVolume, setSfxVolume] = createSignal(readSfxVolume())
+  const musicOn = (): boolean => musicVolume() > 0
+  const sfxOn = (): boolean => sfxVolume() > 0
   /** 顶部 toast：一条 2 秒自收，同刻多条依次弹 */
   const [toastText, setToastText] = createSignal<string | null>(null)
   const toastQueue: string[] = []
   const [loadOpen, setLoadOpen] = createSignal(false)
-  /** 时间栏折叠：折叠态只留名字 / 时钟 / 天气 / 季节年份 / 保存 / 展开钮 */
-  const [timeBarCollapsed, setTimeBarCollapsed] = createSignal(false)
-  /** 重新开始弹窗：开着游戏暂停，关掉回到原倍率 */
-  const [restartOpen, setRestartOpen] = createSignal(false)
+  /** 设置弹窗：开着游戏暂停，关掉回到原倍率 */
+  const [settingsOpen, setSettingsOpen] = createSignal(false)
+  /** 设置项：显示顶部 FPS card（持久化） */
+  const [showFps, setShowFps] = createSignal(readShowFps())
+  /** 设置项：每日自动保存是否开启 */
+  const [autoSaveOn, setAutoSaveOn] = createSignal(readAutoSaveEnabled())
   /** 建镇总结弹框：升级那一拍弹一次，目标条末尾的镇志图标可再开 */
   const [reportOpen, setReportOpen] = createSignal(false)
   const [report, setReport] = createSignal<FoundedView | null>(null)
@@ -134,11 +148,11 @@ export function HomeView(props: HomeViewProps) {
   let cityPhotoRequest = 0
   /** 弹窗开着的统称：Esc / 空格全局闸口看它 */
   const modalOpen = (): boolean =>
-    loadOpen() || restartOpen() || reportOpen() || cityReportOpen()
-  /** 弹窗前的倍率：「放弃」回到这里 */
-  let speedBeforeModal: GameSpeed = DEFAULT_SPEED
+    loadOpen() || settingsOpen() || reportOpen() || cityReportOpen()
   /** 总结弹框前的倍率：「继续经营」回到这里 */
   let speedBeforeReport: GameSpeed = DEFAULT_SPEED
+  /** 设置弹窗前的倍率：关闭后回到这里 */
+  let speedBeforeSettings: GameSpeed = DEFAULT_SPEED
   let flashTimer = 0
   let toastTimer = 0
   let bubbleId = 0
@@ -264,6 +278,7 @@ export function HomeView(props: HomeViewProps) {
     },
     musicOn,
     sfxOn,
+    autoSaveOn,
     // showToast 定义在后面：thunk 避开初始化顺序
     showToast: (text) => showToast(text),
     showBubble,
@@ -309,8 +324,8 @@ export function HomeView(props: HomeViewProps) {
     snapshot.prime(initial)
     audio = createAudioEngine({
       seed: entrySave?.seed ?? props.seed,
-      musicEnabled: musicOn(),
-      sfxEnabled: sfxOn(),
+      musicVolume: musicVolume(),
+      sfxVolume: sfxVolume(),
     })
     const initialCalendar = calendarAt(initial.seconds)
     audio.setSeason(initialCalendar.season, initialCalendar.year)
@@ -472,22 +487,42 @@ export function HomeView(props: HomeViewProps) {
     setOpenDock(null)
   }
 
-  /** 音乐开关：只停 / 起配乐，音效照常 */
-  const toggleMusic = (): void => {
-    const next = !musicOn()
-    setMusicOn(next)
-    writeMusicEnabled(next)
-    if (next) void audio?.unlock()
-    audio?.setMusicEnabled(next)
+  /** 音乐音量：只调配乐，音效照常 */
+  const pickMusicVolume = (value: number): void => {
+    const next = clampVolume(value)
+    setMusicVolume(next)
+    writeMusicVolume(next)
+    if (next > 0) void audio?.unlock()
+    audio?.setMusicVolume(next)
   }
 
-  /** 音效开关：只停 / 放界面音效，配乐照常 */
-  const toggleSfx = (): void => {
-    const next = !sfxOn()
-    setSfxOn(next)
-    writeSfxEnabled(next)
-    if (next) void audio?.unlock()
-    audio?.setSfxEnabled(next)
+  /** 音效音量：只调界面音效 / 环境音，配乐照常 */
+  const pickSfxVolume = (value: number): void => {
+    const next = clampVolume(value)
+    setSfxVolume(next)
+    writeSfxVolume(next)
+    if (next > 0) void audio?.unlock()
+    audio?.setSfxVolume(next)
+  }
+
+  /** 显示 FPS：偏好落盘 */
+  const toggleShowFps = (): void => {
+    const next = !showFps()
+    setShowFps(next)
+    writeShowFps(next)
+  }
+
+  /** 自动保存开关：开关只影响每日自动存档 */
+  const toggleAutoSave = (): void => {
+    const next = !autoSaveOn()
+    setAutoSaveOn(next)
+    writeAutoSaveEnabled(next)
+  }
+
+  /** 从设置里打开载入：先收设置回到原倍率，再开载入 modal（沿用时间栏的入口行为） */
+  const openLoadFromSettings = (): void => {
+    closeSettings()
+    setLoadOpen(true)
   }
 
   /** 手动存档:按 seed 归槽写(同 seed 覆盖同槽),图标打勾并顶部弹提示;写失败闪警告色 */
@@ -615,27 +650,27 @@ export function HomeView(props: HomeViewProps) {
     else openReport()
   }
 
-  /** 打开重新开始弹窗：游戏暂停，记下当前倍率 */
-  const openRestart = (): void => {
+  /** 打开设置弹窗：游戏暂停，记下当前倍率 */
+  const openSettings = (): void => {
     if (driver === null) return
-    speedBeforeModal = driver.speed()
+    speedBeforeSettings = driver.speed()
     driver.setSpeed(0)
     setSpeed(driver.speed())
-    setRestartOpen(true)
+    setSettingsOpen(true)
   }
 
-  /** 「放弃」/ Esc：关弹窗，回到原倍率 */
-  const closeRestart = (): void => {
-    setRestartOpen(false)
+  /** 关闭设置弹窗：恢复打开前的倍率 */
+  const closeSettings = (): void => {
+    setSettingsOpen(false)
     if (driver === null) return
-    driver.setSpeed(speedBeforeModal)
+    driver.setSpeed(speedBeforeSettings)
     setSpeed(driver.speed())
   }
 
-  /** 重新开始：「保存」那颗先写自动存档（失败照样走，提示归启动页）→ 拆场景 → 交给壳 */
+  /** 重新开始：「保存并重开」先写自动存档（失败照样走，提示归启动页）→ 拆场景 → 交给壳 */
   const confirmRestart = (save: boolean): void => {
     const ok = !save || (driver !== null && writeSave('auto', driver.saveGame()))
-    setRestartOpen(false)
+    setSettingsOpen(false)
     driver?.dispose()
     driver = null
     props.onRestart(save && !ok)
@@ -669,55 +704,32 @@ export function HomeView(props: HomeViewProps) {
     <div class="home" ref={container}>
       {/* 场景没起来时不摆工具栏：里面每个按钮都靠驱动层干活 */}
       <Show when={failure() === null && !photo()}>
-        <div class="home_topleft">
-          <TimeBar
-            name={mapName()}
-            clock={clock()}
-            calendar={date()}
-            weather={weather()}
-            saveFlash={saveFlash()}
-            musicOn={musicOn()}
-            sfxOn={sfxOn()}
-            dayNightOn={dayNightOn()}
-            weatherFlowOn={weatherPick() !== 'paused'}
-            collapsed={timeBarCollapsed()}
-            onSave={handleSave}
-            onLoad={() => setLoadOpen(true)}
-            onRestart={openRestart}
-            onToggleMusic={toggleMusic}
-            onToggleSfx={toggleSfx}
-            onToggleDayNight={toggleDayNight}
-            onToggleWeatherFlow={toggleWeatherFlow}
-            onToggleCollapsed={() => setTimeBarCollapsed((value) => !value)}
-          />
-          <ResourceBar stock={stock()} trends={trends()} age={experience().age} />
-        </div>
         <div class="home_topright">
-          <PopulationBar count={population()} experience={experience()} />
-          <GoalBar
-            goal={goal()}
-            age={experience().age}
-            founded={founded()}
-            chronicle={chronicle()}
-            petition={petition()}
-            open={openDock() === 'chronicle'}
-            onOpenReport={openChronicleReport}
-            onOpen={(open) => {
-              if (open) cancelPlacing()
-              setOpenDock(open ? 'chronicle' : null)
-            }}
-          />
-          {/* 调试栏：FPS / 三角形 / 渲染调用 + 季节天气切换，只在开发时出现 */}
-          {import.meta.env.DEV && (
-            <DebugBar
-              stats={stats()}
-              season={season()}
-              onPickSeason={pickSeason}
-              weather={weatherPick()}
-              weatherHint={weatherHint()}
-              onPickWeather={pickWeather}
+          <div class="home_toprow">
+            <GoalBar
+              goal={goal()}
+              age={experience().age}
+              founded={founded()}
+              chronicle={chronicle()}
+              petition={petition()}
+              open={openDock() === 'chronicle'}
+              onOpenReport={openChronicleReport}
+              onOpen={(open) => {
+                if (open) cancelPlacing()
+                setOpenDock(open ? 'chronicle' : null)
+              }}
             />
-          )}
+            <SettingsBar onOpen={openSettings} />
+          </div>
+        </div>
+        {/* 顶部居中 HUD 卡片区：后续 card 往这里加 */}
+        <div class="home_hub">
+          <TimeCard name={mapName()} clock={clock()} calendar={date()} weather={weather()} />
+          <ResourceCard stock={stock()} trends={trends()} age={experience().age} />
+          <PopulationCard count={population()} experience={experience()} />
+          <Show when={showFps()}>
+            <FpsCard stats={stats()} />
+          </Show>
         </div>
         <HomeToolbar
           mode={mode()}
@@ -889,11 +901,31 @@ export function HomeView(props: HomeViewProps) {
           onClose={() => setLoadOpen(false)}
         />
       </Show>
-      <Show when={restartOpen()}>
-        <RestartModal
+      <Show when={settingsOpen()}>
+        <SettingsModal
+          musicVolume={musicVolume()}
+          onPickMusicVolume={pickMusicVolume}
+          sfxVolume={sfxVolume()}
+          onPickSfxVolume={pickSfxVolume}
+          showFps={showFps()}
+          onToggleFps={toggleShowFps}
+          weatherFlowOn={weatherPick() !== 'paused'}
+          onToggleWeatherFlow={toggleWeatherFlow}
+          dayNightOn={dayNightOn()}
+          onToggleDayNight={toggleDayNight}
+          season={season()}
+          onPickSeason={pickSeason}
+          weather={weatherPick()}
+          onPickWeather={pickWeather}
+          weatherHint={weatherHint()}
+          autoSaveOn={autoSaveOn()}
+          onToggleAutoSave={toggleAutoSave}
+          saveFlash={saveFlash()}
+          onSave={handleSave}
+          onLoad={openLoadFromSettings}
           onSaveRestart={() => confirmRestart(true)}
           onRestart={() => confirmRestart(false)}
-          onClose={closeRestart}
+          onClose={closeSettings}
         />
       </Show>
       <Show when={reportOpen() && report() !== null && reportImage() !== null}>

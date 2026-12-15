@@ -537,10 +537,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       onVillagerClick: selectVillager,
       onPlace: placeBuilding,
       onZoomChange: (zoom) => emit({ type: 'zoom-changed', zoom }),
-      // 调试栏只在开发时挂，prod 不采样
-      onStatsChange: import.meta.env.DEV
-        ? (stats) => emit({ type: 'stats-changed', stats })
-        : undefined,
+      // 每秒采样一次：设置里的「显示 FPS」开关控制顶部 card 显隐
+      onStatsChange: (stats) => emit({ type: 'stats-changed', stats }),
     })
       .then((created) => {
         mounting = false

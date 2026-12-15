@@ -9,16 +9,17 @@ import { Show, createMemo, createSignal, onCleanup, onMount, type Component } fr
 import { TERRAIN_KINDS, type TerrainKind } from '@src/game/core/balance'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
-import type { SceneStats } from '@src/game/driver'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf } from '@src/game/core/hex/props'
 import { formatResource } from '@src/game/core/resources'
 import { strings } from '@src/strings'
+import { Dropdown } from '@src/ui/Dropdown'
+import { seasonOptions } from '@src/ui/seasonOptions'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconClay, IconIronOre } from '@src/ui/icons'
 import { createHexGridScene, type HexGridScene } from '@src/game/render/hexGridScene'
 import { REVEAL_FULL } from '@src/game/render/reveal'
-import { DebugBar } from '@src/pages/home/DebugBar'
+import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { MiniMap } from '@src/pages/start/MiniMap'
 import { buildPreviewMap } from '@src/pages/map/previewMap'
 
@@ -37,7 +38,6 @@ export const MapView: Component = () => {
   const [unlocked, setUnlocked] = createSignal(1)
   const [patch, setPatch] = createSignal(true)
   const [clearPath, setClearPath] = createSignal(true)
-  const [stats, setStats] = createSignal<SceneStats | null>(null)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
   const [weather, setWeather] = createSignal<Weather | 'auto' | 'paused'>('auto')
   const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null)
@@ -92,7 +92,6 @@ export const MapView: Component = () => {
       tiles: data.tiles,
       props: data.props,
       revealOf: data.revealOf,
-      onStatsChange: setStats,
       onTileClick: (coord) => {
         setSelectedTile(coord)
         scene?.setSelected(coord)
@@ -333,15 +332,15 @@ export const MapView: Component = () => {
         )}
       </Show>
       <div class="map_debug">
-        <DebugBar
-          stats={stats()}
-          season={season()}
-          onPickSeason={pickSeason}
-          weather={weather()}
-          onPickWeather={pickWeather}
-          weatherHint=""
-          hideMapLink
-        />
+        <div class="map_season-weather">
+          <Dropdown
+            options={seasonOptions()}
+            value={season()}
+            label={strings.season.label}
+            onChange={pickSeason}
+          />
+          <WeatherSelect value={weather()} onChange={pickWeather} />
+        </div>
       </div>
       <div class="map_minimap">
         <MiniMap

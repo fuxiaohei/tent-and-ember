@@ -1211,6 +1211,27 @@ export function IconLoad(props: IconProps) {
   )
 }
 
+/** 设置：齿轮 */
+export function IconSettings(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    </IconBase>
+  )
+}
+
+/** 最大：向上箭头到顶线 */
+export function IconMax(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <line x1="5" y1="5" x2="19" y2="5" />
+      <line x1="12" y1="20" x2="12" y2="8" />
+      <polyline points="7 13 12 8 17 13" />
+    </IconBase>
+  )
+}
+
 /** 菜单：横线 */
 export function IconMenu(props: IconProps) {
   return (
