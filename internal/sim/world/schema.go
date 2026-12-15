@@ -7,10 +7,12 @@ import (
 )
 
 var (
-	Grid        = ecs.NewResource[*sim.MapShape]("Game/Grid")
-	Tiles       = ecs.NewResource[*sim.TileMap]("Game/Tiles")
-	Props       = ecs.NewResource[*sim.MapProps]("Game/Props")
-	Fish        = ecs.NewResource[*sim.FishMap]("Game/Fish")
+	Grid  = ecs.NewResource[*sim.MapShape]("Game/Grid")
+	Tiles = ecs.NewResource[*sim.TileMap]("Game/Tiles")
+	Props = ecs.NewResource[*sim.MapProps]("Game/Props")
+	Fish  = ecs.NewResource[*sim.FishMap]("Game/Fish")
+	// Expansion 是拓土状态：方向与已解锁块号；四块地的静态数据开局全量算好，解锁只翻开关（v0.4.8）。
+	Expansion   = ecs.NewResource[*ExpansionState]("Game/Expansion")
 	Time        = ecs.NewResource[*sim.WorldTime]("Game/Time")
 	Sites       = ecs.NewResource[*[]sim.BuildSite]("Game/Sites")
 	CaravanPost = ecs.NewResource[*sim.CaravanPostSpot]("Game/CaravanPost") // nil = 没旗标
@@ -36,6 +38,13 @@ var (
 	Orders      = ecs.NewResource[*OrdersState]("Game/Orders")
 	HostInput   = ecs.NewService[*HostInputState]("Game/HostInput")
 )
+
+// ExpansionState 是拓土状态（TS world/schema.ExpansionState）。
+type ExpansionState struct {
+	Direction sim.ExpansionDirection
+	// Parcels 是已解锁的块号（0 = 主岛）。
+	Parcels []int
+}
 
 // SitePauseRequest 是暂停 / 恢复一座生产建筑（TS world/schema.SitePauseRequest）。
 // ⚠ 合同 §3 逐字块写 `sim.SitePauseRequest`，但 sim 无此类型；TS 就定义在

@@ -297,7 +297,7 @@ func TestWorldSaveRestore(t *testing.T) {
 	wtEq(t, "sites", len(w.View().Sites), 1)
 
 	tree := w.View().Props.Trees[0]
-	treeKey := sim.LocalKey(sim.GridFrame, tree.Col, tree.Row)
+	treeKey := sim.LocalKey(sim.GlobalFrame, tree.Col, tree.Row)
 	base := w.Save()
 	saved := base
 	saved.Seconds = 200_000
@@ -1854,7 +1854,7 @@ func TestWorldViewCacheIdentity(t *testing.T) {
 	if next.Props != first.Props {
 		t.Fatal("props 应是同一份资源")
 	}
-	wtEq(t, "grid.frame", next.Grid.Frame, sim.GridFrame)
+	wtEq(t, "grid.frame", next.Grid.Frame, sim.GlobalFrame)
 	firstTile, _ := next.Tiles.Get(next.Grid.Cells[0])
 	wtEq(t, "cells[0].inside", firstTile.Inside, true)
 	if w.View() != next {

@@ -17,6 +17,7 @@ var GameSchedule = ecs.NewSchedule(
 	BuyResources,
 	DeliverOrder,
 	BuyTech,
+	UnlockLand,
 	GrowPopulation,
 	AssignJobs,
 	SetPlantationCrop,

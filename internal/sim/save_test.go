@@ -20,7 +20,7 @@ func svFixture() GameSave {
 		Seed:        20261113,
 		Name:        "Test Hollow",
 		Seconds:     3600,
-		Props:       MapProps{Trees: []TreePlacement{}, Rocks: []RockPlacement{}},
+		Props:       MapProps{Trees: []TreePlacement{}, Rocks: []RockPlacement{}, Deposits: []DepositPlacement{}},
 		Cleared:     []int32{7, 42},
 		Fish:        []FishSaveEntry{{Key: "3,4", Stock: FishStock{Cap: 100, Current: 80, Since: 0}}},
 		Sites:       []BuildSite{},

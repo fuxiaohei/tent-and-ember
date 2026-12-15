@@ -12,7 +12,7 @@ const RockTierCount = 4
 
 // 石头调参区。
 const (
-	RockScaleMin    = 0.38
+	RockScaleMin    = 0.45
 	RockScaleSpread = 0.1
 )
 
@@ -89,7 +89,7 @@ func BuildRocks(terrain *TerrainMap, seed uint32) []RockPlacement {
 				Z:          center.Z + math.Sin(angle)*distance,
 				Scale:      RockScaleMin + rng()*RockScaleSpread,
 				Yaw:        rng() * math.Pi * 2,
-				ColorIndex: clampInt(tier+shift, 0, RockTierCount-1),
+				ColorIndex: clampInt(tier+shift, 1, RockTierCount-1),
 				Variant:    int(math.Floor(rng() * 0x7fffffff)),
 				Stone:      stoneOf(seed, tile.TileCoord, index),
 			})

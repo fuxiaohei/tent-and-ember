@@ -88,6 +88,8 @@ type TreePlacement struct {
 	SwayAmp   float64   `json:"swayAmp"`
 	SwayRate  float64   `json:"swayRate"`
 	Wood      int       `json:"wood"`
+	// Young 是幼林标：种下未长成的小树（缩放版、木头 0），不参与盖雪（v0.4.8）。
+	Young bool `json:"young,omitempty"`
 }
 
 // woodOf 是一棵树的木头量（只看 seed 与格子/序号，闭区间）。

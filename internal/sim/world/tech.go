@@ -35,13 +35,7 @@ var BuyTech = ecs.NewSystem("Game/BuyTech",
 		if id == nil {
 			return nil
 		}
-		var spec *sim.TechSpec
-		for i := range sim.TechSpecs {
-			if sim.TechSpecs[i].ID == *id {
-				spec = &sim.TechSpecs[i]
-				break
-			}
-		}
+		spec := sim.TechSpecOf(*id)
 		if spec == nil {
 			return nil
 		}

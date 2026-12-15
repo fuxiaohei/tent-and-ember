@@ -170,6 +170,10 @@ type WorldView struct {
 	Clock sim.GameClock
 	// Grid 是地图形状。
 	Grid *sim.MapShape
+	// Expansion 是第二块地的方向（v0.4.8）。
+	Expansion sim.ExpansionDirection
+	// Parcels 是已解锁块号（v0.4.8）。
+	Parcels []int
 	// Tiles 是坐标 → 格子信息。
 	Tiles *sim.TileMap
 	// Props 是树与石头的位置。
@@ -263,7 +267,6 @@ type GameWorld struct {
 	Input *HostInputState
 
 	name       string
-	grid       sim.MapShape
 	baseTiles  *sim.TileMap
 	terrainKey sim.TerrainKind // 地形档（v0.4.0）：存档优先，认不出按标准
 	runtime    *ecs.Runtime
@@ -279,6 +282,10 @@ type GameWorld struct {
 	cachedSpotTiles   *sim.TileMap
 	cachedSpots       []sim.HomeSpotRing
 	cachedStoreView   *storeViewCache
+	// 场景用的树石快照：按解锁格滤一层；props / 形状不变就交回同一份。
+	cachedPropsSource *sim.MapProps
+	cachedScopedGrid  *sim.MapShape
+	cachedScopedProps *sim.MapProps
 }
 
 // storeViewCache 是 storeViewOf 的失效缓存（TS cachedStoreView）。
@@ -380,6 +387,7 @@ func sameInputs(inputs, cached []any) bool {
 func (w *GameWorld) View() *WorldView {
 	time := resValue(w.runtime, Time)
 	grid := resValue(w.runtime, Grid)
+	expansionState := resValue(w.runtime, Expansion)
 	tiles := resValue(w.runtime, Tiles)
 	props := resValue(w.runtime, Props)
 	fish := resValue(w.runtime, Fish)
@@ -412,6 +420,7 @@ func (w *GameWorld) View() *WorldView {
 		time.Seconds,
 		time.Speed,
 		grid,
+		expansionState,
 		tiles,
 		props,
 		fish,
@@ -823,13 +832,42 @@ func (w *GameWorld) View() *WorldView {
 		}
 	}
 
+	// 场景只画已解锁的地：锁着地块的树 / 石 / 矿不进快照（数据还在，翻开就露）
+	if props != w.cachedPropsSource || grid != w.cachedScopedGrid {
+		w.cachedPropsSource = props
+		w.cachedScopedGrid = grid
+		scope := scopeOf(grid)
+		scoped := &sim.MapProps{
+			Trees:    []sim.TreePlacement{},
+			Rocks:    []sim.RockPlacement{},
+			Deposits: []sim.DepositPlacement{},
+		}
+		for _, tree := range props.Trees {
+			if scope[sim.TileKey(tree.TileCoord)] {
+				scoped.Trees = append(scoped.Trees, tree)
+			}
+		}
+		for _, rock := range props.Rocks {
+			if scope[sim.TileKey(rock.TileCoord)] {
+				scoped.Rocks = append(scoped.Rocks, rock)
+			}
+		}
+		for _, deposit := range props.Deposits {
+			if scope[sim.TileKey(deposit.TileCoord)] {
+				scoped.Deposits = append(scoped.Deposits, deposit)
+			}
+		}
+		w.cachedScopedProps = scoped
+	}
 	w.cached = &WorldView{
 		Seconds:     time.Seconds,
 		Speed:       time.Speed,
 		Clock:       clock,
 		Grid:        grid,
+		Expansion:   expansionState.Direction,
+		Parcels:     expansionState.Parcels,
 		Tiles:       tiles,
-		Props:       props,
+		Props:       w.cachedScopedProps,
 		Fish:        fish,
 		Sites:       siteViews,
 		CaravanPost: postCoord,

@@ -23,6 +23,9 @@ func IsWalkable(tile TileInfo) bool {
 	if IsStoneElement(tile.Element) {
 		return false
 	}
+	if IsDepositElement(tile.Element) {
+		return false
+	}
 	return true
 }
 

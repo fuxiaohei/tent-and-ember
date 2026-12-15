@@ -27,6 +27,9 @@ func jsRound(x float64) float64 { return math.Floor(x + 0.5) }
 
 // —— 插入序集合（JS Set 语义：迭代按插入序，delete 后 re-add 排到尾部） ——
 
+// CellSet 是插入序键集合的导出别名（world 层做范围过滤 / 传拓土格集合用）。
+type CellSet = ordSet
+
 type ordSet struct {
 	order []int32
 	has   map[int32]struct{}
@@ -61,6 +64,12 @@ func (s *ordSet) has2(k int32) bool {
 }
 
 func (s *ordSet) len() int { return len(s.order) }
+
+// Contains 报告集合里有没有这个键（world 层做存档范围过滤用）。
+func (s *ordSet) Contains(k int32) bool { return s.has2(k) }
+
+// Keys 按插入序交回一份键快照（world 层做范围过滤用）。
+func (s *ordSet) Keys() []int32 { return s.iter() }
 
 // iter 按插入序遍历（快照式，遍历中可修改）。
 func (s *ordSet) iter() []int32 { return append([]int32(nil), s.order...) }
@@ -103,6 +112,19 @@ func (m *ordMap[V]) has(k int32) bool {
 }
 
 func (m *ordMap[V]) len() int { return len(m.keys) }
+
+func (m *ordMap[V]) delete(k int32) {
+	if _, ok := m.vals[k]; !ok {
+		return
+	}
+	delete(m.vals, k)
+	for i, key := range m.keys {
+		if key == k {
+			m.keys = append(m.keys[:i], m.keys[i+1:]...)
+			break
+		}
+	}
+}
 
 // iter 按插入序遍历键。
 func (m *ordMap[V]) iterKeys() []int32 { return append([]int32(nil), m.keys...) }

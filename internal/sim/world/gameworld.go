@@ -71,15 +71,25 @@ func flatIfMissing(trends sim.TrendStates) sim.TrendStates {
 	return out
 }
 
-// harvestViewOf 是采集状态 → 读模型：剩多少、满没满、这一带有没采空。
+// scopeOf 把已解锁格（MapShape.Cells）编成坐标键表：存档只留这些格。
+func scopeOf(grid *sim.MapShape) map[string]bool {
+	scope := map[string]bool{}
+	for _, cell := range grid.Cells {
+		scope[sim.TileKey(cell)] = true
+	}
+	return scope
+}
+
+// clearedKeys 是采掉元素的格：和种子底表对差，帧内局部键（TS clearedKeys）。
 func (w *GameWorld) clearedKeys() []int32 {
+	grid := resValue(w.runtime, Grid)
 	current := resValue(w.runtime, Tiles)
-	cleared := make([]int32, 0, len(w.grid.Cells))
-	for _, cell := range w.grid.Cells {
+	cleared := make([]int32, 0, len(grid.Cells))
+	for _, cell := range grid.Cells {
 		base, baseOK := w.baseTiles.Get(cell)
 		now, nowOK := current.Get(cell)
 		if baseOK && base.Element != "" && (!nowOK || now.Element == "") {
-			cleared = append(cleared, sim.LocalKey(w.grid.Frame, cell.Col, cell.Row))
+			cleared = append(cleared, sim.LocalKey(grid.Frame, cell.Col, cell.Row))
 		}
 	}
 	return cleared
@@ -118,7 +128,6 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	} else if options.Seed != nil {
 		seed = *options.Seed
 	}
-	grid := sim.ShapeMap(options.Frame, seed)
 	// 地形档：存档优先（认不出回标准），新局看 options.Terrain（TS terrainKindOf 归一）。
 	terrainKind := options.Terrain
 	if saved != nil && saved.Terrain != nil {
@@ -127,29 +136,74 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 	if !sim.IsTerrainKind(terrainKind) {
 		terrainKind = sim.DefaultTerrain
 	}
-	terrain := sim.BuildTerrain(grid.Frame, grid.Inside, grid.Seed, sim.TerrainProfiles[terrainKind])
-	covers := sim.BuildCovers(terrain, grid.Seed)
+	direction := sim.ExpansionOf(seed)
+	if saved != nil && saved.Expansion != nil {
+		direction = *saved.Expansion
+	}
+	parcels := []int{0}
+	if saved != nil && saved.Parcels != nil {
+		parcels = append([]int(nil), (*saved.Parcels)...)
+	}
+	geometry := sim.ParcelGeometryOf(seed, direction)
+	// 四块地开局一次算好（块 0 仍在本地帧合成，主岛逐格不变）：解锁只翻开关、不重算。
+	land := sim.BuildParcelLand(sim.ParcelLandOptions{
+		Seed:      seed,
+		Direction: direction,
+		Owned:     geometry.Order,
+		Terrain:   terrainKind,
+	})
+	owned := sim.ParcelCells(geometry, parcels)
+	grid := sim.ParcelShape(seed, owned)
 	// 种子生成的格子底表：存档的 cleared 与它对差。
-	baseTiles := sim.BuildTileMap(grid.Frame, terrain, covers)
-	tiles := baseTiles
+	baseTiles := land.Tiles
+	liveTiles := land.Tiles
 	if saved != nil {
+		clearedFrame := sim.GridFrame
+		if saved.Frame != nil {
+			clearedFrame = *saved.Frame
+		}
 		for _, key := range saved.Cleared {
-			tiles = tiles.WithoutElement(sim.DecodeLocalKey(grid.Frame, key))
+			liveTiles = liveTiles.WithoutElement(sim.DecodeLocalKey(clearedFrame, key))
 		}
 	}
+	tiles := sim.ScopedTiles(sim.GlobalFrame, owned, liveTiles)
 
 	var props sim.MapProps
-	if saved != nil {
-		props = saved.Props
+	if saved == nil {
+		props = land.Props
 	} else {
-		props = sim.BuildMapProps(terrain, grid.Seed, covers)
+		savedParcels := []int{0}
+		if saved.Parcels != nil {
+			savedParcels = *saved.Parcels
+		}
+		savedScope := sim.ParcelCells(geometry, savedParcels)
+		props = sim.MapProps{
+			Trees:    append([]sim.TreePlacement{}, saved.Props.Trees...),
+			Rocks:    append([]sim.RockPlacement{}, saved.Props.Rocks...),
+			Deposits: append([]sim.DepositPlacement{}, saved.Props.Deposits...),
+		}
+		for _, tree := range land.Props.Trees {
+			if !savedScope.Contains(sim.LocalKey(sim.GlobalFrame, tree.Col, tree.Row)) {
+				props.Trees = append(props.Trees, tree)
+			}
+		}
+		for _, rock := range land.Props.Rocks {
+			if !savedScope.Contains(sim.LocalKey(sim.GlobalFrame, rock.Col, rock.Row)) {
+				props.Rocks = append(props.Rocks, rock)
+			}
+		}
+		for _, deposit := range land.Props.Deposits {
+			if !savedScope.Contains(sim.LocalKey(sim.GlobalFrame, deposit.Col, deposit.Row)) {
+				props.Deposits = append(props.Deposits, deposit)
+			}
+		}
 	}
 
 	var fish *sim.FishMap
 	if saved == nil {
-		fish = sim.BuildFish(terrain, grid.Seed)
+		fish = land.Fish
 	} else {
-		fish = sim.FishMapOf(grid.Frame, saved.Fish)
+		fish = sim.MergeFishEntries(land.Fish, sim.GlobalFrame, saved.Fish)
 	}
 
 	startSeconds := options.StartSeconds
@@ -326,6 +380,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Tiles, tiles),
 			ecs.EntryOf(Props, &props),
 			ecs.EntryOf(Fish, fish),
+			ecs.EntryOf(Expansion, &ExpansionState{Direction: direction, Parcels: parcels}),
 			ecs.EntryOf(Time, &sim.WorldTime{Seconds: startSeconds, Speed: sim.DefaultSpeed, LastAt: startSeconds}),
 			ecs.EntryOf(Sites, &restoredSites),
 			ecs.EntryOf(CaravanPost, restoredPost),
@@ -366,7 +421,6 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		Input:            input,
 		terrainKey:       terrainKind,
 		name:             name,
-		grid:             grid,
 		baseTiles:        baseTiles,
 		runtime:          runtime,
 		cachedFields:     []sim.FarmFieldView{},
@@ -392,6 +446,7 @@ func (w *GameWorld) Tick() (ecs.FrameSummary, *ecs.FrameError) {
 // Save 是持久化快照：静态地形不进存档，照种子重建（TS save()）。
 func (w *GameWorld) Save() sim.GameSave {
 	time := resValue(w.runtime, Time)
+	grid := resValue(w.runtime, Grid)
 	props := resValue(w.runtime, Props)
 	fish := resValue(w.runtime, Fish)
 	sites := resValue(w.runtime, Sites)
@@ -419,15 +474,43 @@ func (w *GameWorld) Save() sim.GameSave {
 	orders := resValue(w.runtime, Orders)
 	arrivals := resValue(w.runtime, Arrivals)
 	terrainSaved := w.terrainKey
+	expansionState := resValue(w.runtime, Expansion)
+	frame := grid.Frame
+	direction := expansionState.Direction
+	parcels := append([]int(nil), expansionState.Parcels...)
+	scope := scopeOf(grid)
+	savedProps := sim.MapProps{
+		Trees:    []sim.TreePlacement{},
+		Rocks:    []sim.RockPlacement{},
+		Deposits: []sim.DepositPlacement{},
+	}
+	for _, tree := range props.Trees {
+		if scope[sim.TileKey(tree.TileCoord)] {
+			savedProps.Trees = append(savedProps.Trees, tree)
+		}
+	}
+	for _, rock := range props.Rocks {
+		if scope[sim.TileKey(rock.TileCoord)] {
+			savedProps.Rocks = append(savedProps.Rocks, rock)
+		}
+	}
+	for _, deposit := range props.Deposits {
+		if scope[sim.TileKey(deposit.TileCoord)] {
+			savedProps.Deposits = append(savedProps.Deposits, deposit)
+		}
+	}
 	return sim.GameSave{
 		Version:     sim.SaveVersion,
-		Seed:        w.grid.Seed,
+		Seed:        grid.Seed,
 		Name:        w.name,
 		Terrain:     &terrainSaved,
+		Frame:       &frame,
+		Expansion:   &direction,
+		Parcels:     &parcels,
 		Seconds:     time.Seconds,
-		Props:       *props,
+		Props:       savedProps,
 		Cleared:     w.clearedKeys(),
-		Fish:        sim.FishSaveEntriesOf(w.grid.Frame, fish),
+		Fish:        sim.FishSaveEntriesOf(grid.Frame, fish),
 		Sites:       *sites,
 		CaravanPost: caravanPostValueOf(post),
 		CaravanTrip: caravan,

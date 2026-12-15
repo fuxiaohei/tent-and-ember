@@ -98,6 +98,29 @@ func FishMapOf(frame TileFrame, entries []FishSaveEntry) *FishMap {
 	return stocks
 }
 
+// MergeFishEntries 在 base 鱼表上叠存档条目（TS `new Map([...land.fish, ...saved.fish])`）：
+// 已有键更新值不换位，新键追加；帧外 / 坏键条目丢弃（同 FishMapOf 口径）。
+func MergeFishEntries(base *FishMap, frame TileFrame, entries []FishSaveEntry) *FishMap {
+	stocks := newOrdMap[FishStock]()
+	if base != nil {
+		for _, key := range base.iterKeys() {
+			stock, _ := base.get(key)
+			stocks.set(key, stock)
+		}
+	}
+	for _, entry := range entries {
+		coord, ok := tileCoordOfKey(entry.Key)
+		if !ok {
+			continue
+		}
+		if coord.Col < 0 || coord.Col >= frame.Cols || coord.Row < 0 || coord.Row >= frame.Rows {
+			continue
+		}
+		stocks.set(LocalKey(frame, coord.Col, coord.Row), entry.Stock)
+	}
+	return stocks
+}
+
 // FishSaveEntriesOf 鱼表 → 存档条目（TS `[...fish.entries()]`，插入序）。
 func FishSaveEntriesOf(frame TileFrame, stocks *FishMap) []FishSaveEntry {
 	keys := stocks.iterKeys()

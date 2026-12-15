@@ -169,6 +169,9 @@ func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildS
 	if IsStoneElement(tile.Element) {
 		return "stones"
 	}
+	if IsDepositElement(tile.Element) {
+		return "deposits"
+	}
 	if SiteCovers(sites, coord) {
 		return "occupied"
 	}

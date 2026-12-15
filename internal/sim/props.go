@@ -2,17 +2,19 @@ package sim
 
 // 地图上的活物（TS core/hex/props 1:1）：树与石头的位置 + 格子资源合计。
 
-// MapProps 是地图活物：树与石头。
+// MapProps 是地图活物：树、石头与新土地矿点。
 type MapProps struct {
-	Trees []TreePlacement `json:"trees"`
-	Rocks []RockPlacement `json:"rocks"`
+	Trees    []TreePlacement    `json:"trees"`
+	Rocks    []RockPlacement    `json:"rocks"`
+	Deposits []DepositPlacement `json:"deposits"`
 }
 
 // BuildMapProps 树按覆盖长，石头按地形摆。
 func BuildMapProps(terrain *TerrainMap, seed uint32, covers *ordMap[TreeCover]) MapProps {
 	return MapProps{
-		Trees: BuildTrees(terrain, seed, covers),
-		Rocks: BuildRocks(terrain, seed),
+		Trees:    BuildTrees(terrain, seed, covers),
+		Rocks:    BuildRocks(terrain, seed),
+		Deposits: []DepositPlacement{},
 	}
 }
 
@@ -20,7 +22,10 @@ func BuildMapProps(terrain *TerrainMap, seed uint32, covers *ordMap[TreeCover]) 
 type TileResources struct {
 	Wood  int
 	Stone int
-	Fish  struct{ Current, Cap int }
+	// Clay / Iron 是黏土 / 铁矿石矿点的余量；没矿点是 0。
+	Clay int
+	Iron int
+	Fish struct{ Current, Cap int }
 }
 
 // TileWoodOf 是这一格的木头总量。
@@ -53,7 +58,32 @@ func WithoutRocks(props *MapProps, coord TileCoord) *MapProps {
 	if len(kept) == len(props.Rocks) {
 		return props
 	}
-	return &MapProps{Trees: props.Trees, Rocks: kept}
+	return &MapProps{Trees: props.Trees, Rocks: kept, Deposits: props.Deposits}
+}
+
+// TileDepositOf 是这一格的矿点；没有就是 nil。
+func TileDepositOf(props *MapProps, coord TileCoord) *DepositPlacement {
+	for i := range props.Deposits {
+		if SameCoord(&props.Deposits[i].TileCoord, &coord) {
+			return &props.Deposits[i]
+		}
+	}
+	return nil
+}
+
+// WithoutDeposits 去掉某一格的矿点（交回新的一份；本来没矿点时交回同一份）。
+func WithoutDeposits(props *MapProps, coord TileCoord) *MapProps {
+	kept := make([]DepositPlacement, 0, len(props.Deposits))
+	for _, deposit := range props.Deposits {
+		if SameCoord(&deposit.TileCoord, &coord) {
+			continue
+		}
+		kept = append(kept, deposit)
+	}
+	if len(kept) == len(props.Deposits) {
+		return props
+	}
+	return &MapProps{Trees: props.Trees, Rocks: props.Rocks, Deposits: kept}
 }
 
 // WithTrees 换掉某一格的树（幼林长成时用）。
@@ -64,7 +94,7 @@ func WithTrees(props *MapProps, coord TileCoord, trees []TreePlacement) *MapProp
 	if len(trees) == 0 && len(rest) == len(props.Trees) {
 		return props
 	}
-	return &MapProps{Trees: append(rest, trees...), Rocks: props.Rocks}
+	return &MapProps{Trees: append(rest, trees...), Rocks: props.Rocks, Deposits: props.Deposits}
 }
 
 // WithoutTrees 去掉某一格的树。
@@ -75,15 +105,25 @@ func WithoutTrees(props *MapProps, coord TileCoord) *MapProps {
 	if len(kept) == len(props.Trees) {
 		return props
 	}
-	return &MapProps{Trees: kept, Rocks: props.Rocks}
+	return &MapProps{Trees: kept, Rocks: props.Rocks, Deposits: props.Deposits}
 }
 
-// TileResourcesOf 是这一格的资源合计（树出木头、石头出石头、水面格有鱼）。
+// TileResourcesOf 是这一格的资源合计（树出木头、石头出石头、矿点出黏土/铁矿石、水面格有鱼）。
 func TileResourcesOf(props *MapProps, fish *ordMap[FishStock], frame TileFrame, coord TileCoord) TileResources {
 	stock, ok := fish.get(LocalKey(frame, coord.Col, coord.Row))
 	res := TileResources{
 		Wood:  TileWoodOf(props, coord),
 		Stone: TileStoneOf(props, coord),
+	}
+	for _, deposit := range props.Deposits {
+		if !SameCoord(&deposit.TileCoord, &coord) {
+			continue
+		}
+		if deposit.Kind == DepositClay {
+			res.Clay += deposit.Amount
+		} else {
+			res.Iron += deposit.Amount
+		}
 	}
 	if ok {
 		res.Fish.Current = stock.Current

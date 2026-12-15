@@ -101,6 +101,35 @@ var TechSpecs = []TechSpec{
 	{ID: "tax", Cost: []ResourceCost{{"coin", 80}}},
 }
 
+// Age3TechSpecs 是 AGE III 的科技卡（v0.4.8 数值表）：八张常规卡 + land1。
+// 7B.1 先落表供 land1 拓土试用，商队抽卡与经验上限在 7B.2 接上。
+var Age3TechSpecs = []TechSpec{
+	{ID: "cabbage-head", Cost: []ResourceCost{{"food", 200}, {"coin", 50}}},
+	{ID: "wheat-ear", Cost: []ResourceCost{{"food", 300}, {"coin", 60}}},
+	{ID: "stone-residence", Cost: []ResourceCost{{"wood", 300}, {"stone", 50}, {"coin", 100}}},
+	{ID: "bricks", Cost: []ResourceCost{{"clay", 300}, {"stone", 50}, {"coin", 100}}},
+	{ID: "dig-stone", Cost: []ResourceCost{{"wood", 200}, {"stone", 100}, {"coin", 100}}},
+	{ID: "tool-forge", Cost: []ResourceCost{{"wood", 300}, {"metal", 100}, {"coin", 120}}},
+	{ID: "machinery", Cost: []ResourceCost{{"coin", 600}}},
+	{ID: "stone-roads", Cost: []ResourceCost{{"stone", 300}, {"brick", 80}, {"coin", 300}}},
+	{ID: "land1", Cost: []ResourceCost{{"coin", 400}}},
+}
+
+// TechSpecOf 按 id 找科技卡（两批合起来找，v0.4.8）。
+func TechSpecOf(id string) *TechSpec {
+	for i := range TechSpecs {
+		if TechSpecs[i].ID == id {
+			return &TechSpecs[i]
+		}
+	}
+	for i := range Age3TechSpecs {
+		if Age3TechSpecs[i].ID == id {
+			return &Age3TechSpecs[i]
+		}
+	}
+	return nil
+}
+
 // 植树与税收参数。
 const (
 	PlantingIntervalGameDays = 5
@@ -122,6 +151,9 @@ const (
 
 // DefaultMapSeed 是缺省地图种子（打开永远同一张图）。
 const DefaultMapSeed = 20261113
+
+// ExpansionSalt 是第二块地方向摇的盐值（v0.4.8，TS core/balance.EXPANSION_SALT）。
+const ExpansionSalt uint32 = 0x243f6a88
 
 // —— 密度 ——
 
@@ -160,6 +192,10 @@ var WoodPerTree = [2]int{60, 80}
 
 // StonePerRock 是每块石头的石头量区间。
 var StonePerRock = [2]int{200, 240}
+
+// ClayPerDeposit / IronOrePerDeposit 是每格矿点的可采量区间（闭区间，v0.4.8）。
+var ClayPerDeposit = [2]int{144, 320}
+var IronOrePerDeposit = [2]int{320, 768}
 
 // FishPerTile 是一格鱼的上限区间（deeplake 翻两倍体现在区间表里）。
 var FishPerTile = map[Terrain][2]int{

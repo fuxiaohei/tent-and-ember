@@ -161,6 +161,12 @@ type GameSave struct {
 	// Terrain 是地形档（v0.4.0）：旧档没有 / 认不出都按标准读（terrainKindOf 归一）。
 	// 指针 + omitempty：Save() 恒设（TS saveGame() 恒输出本键），旧档解析保持省略。
 	Terrain *TerrainKind `json:"terrain,omitempty"`
+	// Frame 是世界帧（v0.4.8）：cleared 键按它编解码；旧档没有按单块 32×40 读。
+	Frame *TileFrame `json:"frame,omitempty"`
+	// Expansion 是第二块地的方向：开局由 seed 摇定；旧档没有按 seed 现摇。
+	Expansion *ExpansionDirection `json:"expansion,omitempty"`
+	// Parcels 是已解锁的地块号（0 = 主岛）：旧档没有按只有主岛读。
+	Parcels *[]int `json:"parcels,omitempty"`
 	// Seconds 是游戏总秒数：时间 / 季节 / 日历全由它推。
 	Seconds float64 `json:"seconds"`
 	// Props 是树与石头的余量（被采过的痕迹）。
@@ -362,6 +368,7 @@ func normalizeSave(save GameSave) GameSave {
 	out := save
 	out.Props.Trees = emptyIfNil(out.Props.Trees)
 	out.Props.Rocks = emptyIfNil(out.Props.Rocks)
+	out.Props.Deposits = emptyIfNil(out.Props.Deposits)
 	out.Cleared = emptyIfNil(out.Cleared)
 	out.Fish = emptyIfNil(out.Fish)
 	out.Sites = normalizeSites(out.Sites)
@@ -378,6 +385,10 @@ func normalizeSave(save GameSave) GameSave {
 	out.Storage.Warehouses = emptyIfNil(out.Storage.Warehouses)
 	out.Carts = emptyIfNil(out.Carts)
 	out.MealChoices = normalizeOptSlice(out.MealChoices)
+	if out.Parcels != nil {
+		parcels := emptyIfNil(*out.Parcels)
+		out.Parcels = &parcels
+	}
 	if out.Tech != nil {
 		tech := *out.Tech
 		tech.Owned = emptyIfNil(tech.Owned)

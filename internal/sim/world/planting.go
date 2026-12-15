@@ -177,6 +177,7 @@ var GrowPlantings = ecs.NewSystem("Game/GrowPlantings",
 					for _, tree := range sim.PlantedTreesAt(picked, cover, seed) {
 						tree.Scale = tree.Scale * sim.YoungTreeScale
 						tree.Wood = 0
+						tree.Young = true
 						young = append(young, tree)
 					}
 					allProps = sim.WithTrees(allProps, picked, young)

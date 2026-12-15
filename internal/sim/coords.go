@@ -24,8 +24,8 @@ type TileCoord struct {
 
 // TileFrame 是矩形网格尺寸（局部坐标 0..Cols-1 / 0..Rows-1）。
 type TileFrame struct {
-	Cols int
-	Rows int
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
 }
 
 // SameCoord 判断两个坐标是不是同一格（nil 视为空）。
