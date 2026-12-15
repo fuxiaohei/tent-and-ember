@@ -38,6 +38,8 @@ export const PALETTE = {
   /** 鱼：暖木头堆里唯一的冷色，压在台面上才一眼认得出是渔获 */
   fish: new Color('#5f93ab'),
   smoke: new Color('#ab9f92'),
+  /** 积雪：树冠顶 / 石顶 / 矿石顶的雪盖共用一色 */
+  snow: new Color('#e8eef2'),
   /** 鱼背 / 鱼尾：比鱼身深两档 */
   fishDark: new Color('#3f6d85'),
   /** 苗盘里的嫩芽：浅浅的黄绿，只给刚出苗的那一茬 */

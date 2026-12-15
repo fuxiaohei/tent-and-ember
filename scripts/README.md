@@ -5,6 +5,17 @@
 | `collect.ts` | 参数表与世界生成的黄金值，由 `npm run params` 调用 |
 | `export.mjs` | 把 `collect.ts` 的结果写成 `docs/params.json` / `docs/params.md` / `test/fixtures/golden.json` |
 | `shoot-buildings.mjs` | 素材页逐座建筑截四视角图到 `public/images/buildings/` |
+| `shot-page.mjs` | 验收模板：连调试端口 Chrome，开页、截图、列控件、抓控制台 |
+
+## 验收模板
+
+```bash
+# Chrome 要带调试端口启动：--remote-debugging-port=9568
+node scripts/shot-page.mjs 'http://[::1]:5173/' temp/shot.png
+```
+
+连已在跑的 Chrome（端口走 `CHROME_DEBUG_PORT`，缺省 9568），截图存 `temp/`；
+「两张截图逐像素比」的片段在文件末尾注释里，验动效前后变化时解注释。
 
 ## 建筑截图
 

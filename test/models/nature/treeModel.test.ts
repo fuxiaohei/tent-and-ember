@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { Matrix4, Vector3 } from 'three/webgpu'
-import { worldTreesOf } from '@src/game/models/nature/treeModel'
+import { Float32BufferAttribute, Matrix4, Vector3 } from 'three/webgpu'
+import {
+  TREE_COLORS,
+  buildTreeBatch,
+  collectTreeColors,
+  worldTreesOf,
+} from '@src/game/models/nature/treeModel'
 import type { TreeItem } from '@src/game/models/types'
 
 function treeAt(x: number, z: number, yaw = 0): TreeItem {
@@ -41,3 +46,35 @@ describe('院树摆到世界', () => {
     expect(source[0]).toMatchObject({ x: 1, z: 2, yaw: 0.4 })
   })
 })
+
+describe('树的雪盖', () => {
+  it('雪只动色不动形：位置一字不差，树冠顶盖白、树干不挂雪', () => {
+    const trees = [treeAt(0, 0, 0.2), { ...treeAt(0.6, -0.2, 1.1), variant: 2 }]
+    const snowy = { ...TREE_COLORS, snow: 1 }
+    const bareBatch = buildTreeBatch(trees, TREE_COLORS)
+    const snowyBatch = buildTreeBatch(trees, snowy)
+    const bareColors = collectTreeColors(trees, TREE_COLORS)
+    const snowyColors = collectTreeColors(trees, snowy)
+
+    // 雪不添几何：两份批几何的顶点位置一字不差
+    expect(
+      Array.from((snowyBatch.geometry.getAttribute('position') as Float32BufferAttribute).array),
+    ).toEqual(
+      Array.from((bareBatch.geometry.getAttribute('position') as Float32BufferAttribute).array),
+    )
+    // 树冠顶（最亮的那档）盖白一截
+    expect(maxLuminance(snowyColors)).toBeGreaterThan(maxLuminance(bareColors) + 0.15)
+    // 树干不挂雪：每棵树最先烘的那几个顶点（树干色）一字不差
+    expect(snowyColors.slice(0, 9)).toEqual(bareColors.slice(0, 9))
+  })
+})
+
+/** 顶点色里最亮的一档亮度：看雪盖盖到多白 */
+function maxLuminance(colors: readonly number[]): number {
+  let max = 0
+  for (let index = 0; index < colors.length; index += 3) {
+    const lum = colors[index]! * 0.2126 + colors[index + 1]! * 0.7152 + colors[index + 2]! * 0.0722
+    if (lum > max) max = lum
+  }
+  return max
+}

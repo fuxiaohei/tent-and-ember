@@ -1,10 +1,11 @@
 /**
  * 树木几何：从 little-hometown 的 `models/nature/treeModel.ts` 搬入，
- * 只保留单棵树的本体（雪盖、按格区间那些玩法层的东西这里不需要）；
+ * 只保留单棵树的本体（按格区间那些玩法层的东西这里不需要）；
  * 风摆只在这里按高度算好每个顶点的「柔度」，位移交给材质（见 `hexGridScene.ts`）。
  *
  * 树 = 外撇的细树干 + 四层下垂的锯齿枝叶（暗裙边 + 亮尖顶）；
  * 明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光，也不需要法线属性。
+ * 雪盖不加几何：枝叶顶面往雪色烘一点（`TreeColors.snow` 给强度，素材页的「冬雪」档提 1）。
  *
  * 对外只有 `buildTreeBatch`：一批树进去，一份能直接挂树材质的几何 + 一份阴影位置出来 ——
  * 整片林子合成一个 geometry，一个 draw call。
@@ -13,6 +14,7 @@ import { BufferGeometry, Color, Float32BufferAttribute } from 'three/webgpu'
 import { clamp, clamp01 } from '@src/game/core/math'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { makeShading } from '@src/game/models/kit/light'
+import { PALETTE } from '@src/game/models/kit/palette'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
 import type { Vec3 } from '@src/game/models/kit/geometry'
 import type { TreeItem } from '@src/game/models/types'
@@ -48,6 +50,8 @@ export interface TreeColors {
   readonly tiers: readonly Color[]
   readonly trunk: Color
   readonly tip: Color
+  /** 雪盖强度 0~1：枝叶顶面往雪色（`PALETTE.snow`）描的份额 */
+  readonly snow: number
 }
 
 /** 春季树色，取自 little-hometown `models/nature/seasonPalette.ts` 的 spring.tree */
@@ -55,6 +59,7 @@ export const TREE_COLORS: TreeColors = {
   tiers: ['#3f6b45', '#4a7b4e', '#568a54', '#63965c', '#6f9f63'].map((hex) => new Color(hex)),
   trunk: new Color('#6b5942'),
   tip: new Color('#a8c983'),
+  snow: 0,
 }
 
 /** 树干根部的高度（模型坐标）：树长在地里，这一截不参与风摆 */
@@ -115,6 +120,8 @@ function pushBough(
   yTop: number,
   sides: number,
   color: Color,
+  /** 尖顶那圈锥面用的色：雪盖就是给它换个雪色，几何不变 */
+  capColor: Color,
   shadeBias: number,
   serration: number,
   yJitter: number,
@@ -142,7 +149,7 @@ function pushBough(
     const w1 = waist(i + 1)
     tri(positions, colors, r0, w0, w1, color, shadeBias * 0.92)
     tri(positions, colors, r0, w1, r1, color, shadeBias * 0.92)
-    tri(positions, colors, apex, w1, w0, color, shadeBias * 1.08)
+    tri(positions, colors, apex, w1, w0, capColor, shadeBias * 1.08)
   }
 }
 
@@ -206,12 +213,14 @@ function pushBlob(
   radius: number,
   height: number,
   color: Color,
+  /** 顶段那圈锥面用的色：雪盖的雪帽就烘在它上 */
+  capColor: Color,
   bias: number,
 ): void {
   const at = (x: number, y: number, z: number): Vec3 => place(cx + x, cy + y, cz + z)
   pushTapered(positions, colors, at, radius * 0.62, radius, 0, height * 0.38, 8, color, bias * 0.92)
   pushTapered(positions, colors, at, radius, radius * 0.86, height * 0.38, height * 0.74, 8, color, bias)
-  pushTapered(positions, colors, at, radius * 0.86, 0, height * 0.74, height, 8, color, bias * 1.08)
+  pushTapered(positions, colors, at, radius * 0.86, 0, height * 0.74, height, 8, capColor, bias * 1.08)
 }
 
 /** 圆冠：`ROUND_CANOPY` 的球逐团画出，色阶与松树同一套 */
@@ -220,6 +229,7 @@ function pushRoundCanopy(
   colors: number[],
   place: (x: number, y: number, z: number) => Vec3,
   tierColor: (tier: number) => Color,
+  capColor: (tier: number) => Color,
 ): void {
   for (const blob of ROUND_CANOPY) {
     pushBlob(
@@ -232,6 +242,7 @@ function pushRoundCanopy(
       blob.radius,
       blob.height,
       tierColor(blob.tier),
+      capColor(blob.tier),
       blob.bias,
     )
   }
@@ -273,11 +284,14 @@ function pushTree(
   // 层间比原模型拉得更开（0.10 → 0.46）：几层枝叶在素材页尺寸上才分得出来
   const tierColor = (tier: number): Color =>
     palette.tiers[base + tier]!.clone().lerp(palette.tip, 0.1 + tier * 0.12)
+  // 雪盖：尖顶那圈锥面往雪色描（松树每层枝叶、圆冠每团的顶），裙边照旧是树色
+  const capColor = (tier: number): Color =>
+    palette.snow > 0 ? tierColor(tier).lerp(PALETTE.snow, palette.snow * 0.8) : tierColor(tier)
 
   // 圆冠树：高干 + 两三团圆球，不走松树的层叠枝叶
   if (variant === 2) {
     pushTapered(positions, colors, place, 0.075, 0.04, 0, 0.46, 6, palette.trunk, 0.9)
-    pushRoundCanopy(positions, colors, place, tierColor)
+    pushRoundCanopy(positions, colors, place, tierColor, capColor)
     return
   }
   // 树干一整根锥（不再分两段）：分段接口的顶面在地面以上会露成一块平躺的褐色
@@ -294,6 +308,7 @@ function pushTree(
       bough.yTop,
       bough.sides,
       tierColor(bough.tier),
+      capColor(bough.tier),
       bough.bias,
       bough.serration,
       bough.jitter,

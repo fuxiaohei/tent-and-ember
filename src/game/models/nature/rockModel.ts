@@ -2,8 +2,9 @@
  * 石头几何：从 little-hometown 的 `models/nature/rockMeshes.ts` 搬入，
  * 只保留石头本体（巨石 + 脚边碎石）与软阴影。
  *
- * 雪盖、采空区间、石面底板都不要 —— 底板已经由地形色（`rocky` / `gravel`）承担，
- * 再铺一层会把格子压暗两次。
+ * 采空区间、石面底板都不要 —— 底板已经由地形色（`rocky` / `gravel`）承担，
+ * 再铺一层会把格子压暗两次。雪盖不单独出几何：`snow`（0~1）把顶面往雪色烘一点，
+ * 三角形数与 draw call 都不变（素材页的「冬雪」档用它，游戏四季都不带雪）。
  *
  * 石头 = 细分一次的二十面体（42 顶点 / 80 面）：原十二面体的角大幅扰动定轮廓、
  * 棱中点小幅扰动凿出小面；底部压平嵌进地面、约一半削出平顶；朝上的面提亮。
@@ -14,6 +15,7 @@ import { Color } from 'three/webgpu'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { mulberry32 } from '@src/game/core/random'
 import { makeShading } from '@src/game/models/kit/light'
+import { PALETTE } from '@src/game/models/kit/palette'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
 import type { Vec3 } from '@src/game/models/kit/geometry'
 
@@ -119,12 +121,13 @@ interface RockShape {
   readonly flatTop: boolean
 }
 
-/** 一块低多边形石头：底部压平嵌进地面，朝上面提亮、朝下面压暗，棱角清楚 */
+/** 一块低多边形石头：底部压平嵌进地面，朝上面提亮、朝下面压暗，棱角清楚；`snow` 把顶面往雪色烘 */
 function pushBoulder(
   positions: number[],
   colors: number[],
   shape: RockShape,
   color: Color,
+  snow: number,
 ): void {
   const rng = mulberry32(shape.seed)
   const sx = shape.scale * (0.72 + rng() * 0.24)
@@ -165,6 +168,8 @@ function pushBoulder(
       Math.min(1, ((va[1] + vb[1] + vc[1]) / 3 - ROCK_BASE_Y) / Math.max(1e-4, top - ROCK_BASE_Y)),
     )
     shaded.copy(color).lerp(ROCK_TOP_TINT, height * height * 0.32)
+    // 雪盖：越靠顶盖得越满，下面留出原石色
+    if (snow > 0) shaded.lerp(PALETTE.snow, height * height * 0.8 * snow)
     // 每个面一点确定性的明暗抖动，背光的几个面也能分出棱
     const facet = (rng() - 0.5) * 0.16
     tri(positions, colors, va, vb, vc, shaded, 0.86 + height * 0.18 + facet)
@@ -177,6 +182,7 @@ export function pushTintedRock(
   colors: number[],
   rock: { readonly x: number; readonly z: number; readonly scale: number; readonly yaw: number; readonly variant: number },
   color: Color,
+  snow: number,
   pebbles = 1,
 ): void {
   const rng = mulberry32(rock.variant ^ 0x5bd1e995)
@@ -192,6 +198,7 @@ export function pushTintedRock(
       flatTop: rng() < 0.5,
     },
     color,
+    snow,
   )
 
   for (let index = 0; index < pebbles; index++) {
@@ -209,14 +216,31 @@ export function pushTintedRock(
         flatTop: false,
       },
       color,
+      snow,
     )
   }
 }
 
 /** 一块普通石头 + 脚边 1 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
-export function pushRock(positions: number[], colors: number[], rock: RockPlacement): void {
+export function pushRock(
+  positions: number[],
+  colors: number[],
+  rock: RockPlacement,
+  snow = 0,
+): void {
   // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
-  pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, 1)
+  pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, snow)
+}
+
+/**
+ * 一片石头的顶点色：换季重算用（与 `collectTreeColors` 同一用法）。
+ * 位置照旧写进临时数组丢掉 —— 同一批石头、同一摆位，顶点布局确定不变。
+ */
+export function collectRockColors(rocks: readonly RockPlacement[], snow: number): number[] {
+  const positions: number[] = []
+  const colors: number[] = []
+  for (const rock of rocks) pushRock(positions, colors, rock, snow)
+  return colors
 }
 
 /** 石头脚下的软阴影：两层同色圆盘叠出渐隐的边（大小随石头缩放） */

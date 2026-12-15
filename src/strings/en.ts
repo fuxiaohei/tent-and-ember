@@ -81,7 +81,7 @@ export const en = {
     mapPage: 'Map preview — opens in a new tab',
   },
 
-  /** 季节下拉：素材页与首页调试栏共用 */
+  /** 季节下拉：素材页与首页调试栏共用；`winter-snow` 是素材页多出来的一档 */
   season: {
     /** 整条的读屏名 */
     label: 'Season',
@@ -91,7 +91,8 @@ export const en = {
       summer: 'Summer',
       autumn: 'Autumn',
       winter: 'Winter',
-    } satisfies Record<SeasonKind, string>,
+      'winter-snow': 'Winter Snow',
+    } satisfies Record<SeasonKind | 'winter-snow', string>,
   },
 
   /** 右上角调试栏里的天气下拉 */

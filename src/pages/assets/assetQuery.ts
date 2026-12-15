@@ -2,13 +2,34 @@
  * 素材页的地址栏状态：看得见的开关全写在 query 里 ——
  * 刷新、分享、收藏都回到同一屏。
  *
- * 参数：`asset` 哪一件（`icons-<档>` 是图标墙，不对应样张）、`season` 哪一季、`time` 白天还是夜里、`stage` 建造到哪一步、
+ * 参数：`asset` 哪一件（`icons-<档>` 是图标墙，不对应样张）、`season` 哪一季（多一档只在素材页有的 `winter-snow`）、
+ * `time` 白天还是夜里、`stage` 建造到哪一步、
  * `crop` 田里长到哪一茬、`young` 树林是不是看幼林。认不出的值当作没给，落回缺省。
  */
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
 import { CROP_STAGES, DEFAULT_CROP_STAGE, type CropStage } from '@src/game/core/hex/specimens'
-import { DEFAULT_SEASON, SEASON_ORDER, type SeasonKind } from '@src/game/core/season'
+import {
+  DEFAULT_SEASON,
+  SEASON_ORDER,
+  type SeasonKind,
+} from '@src/game/core/season'
 import { ICON_GROUP_IDS, type IconGroupId } from '@src/ui/iconCatalog'
+
+/** 素材页的季节档：游戏的四季 + 只在素材页有的「冬雪」（冬季 + 雪盖） */
+export type AssetSeason = SeasonKind | 'winter-snow'
+
+/** 素材页的季节档顺序：游戏四季之后是「冬雪」 */
+export const ASSET_SEASON_ORDER: readonly AssetSeason[] = [...SEASON_ORDER, 'winter-snow']
+
+/** 季节档对应的游戏季节：「冬雪」落在冬季上（地面与树色同冬季） */
+export function assetSeasonKind(season: AssetSeason): SeasonKind {
+  return season === 'winter-snow' ? 'winter' : season
+}
+
+/** 季节档带不带雪盖：只有「冬雪」带 */
+export function assetSeasonSnow(season: AssetSeason): boolean {
+  return season === 'winter-snow'
+}
 
 /** 昼夜在 query 里的写法 */
 export type TimeOfDay = 'day' | 'night'
@@ -19,7 +40,7 @@ export type SmokeMode = 'play' | 'stop'
 export interface AssetView {
   /** 哪一件素材：id 认不认得出由调用方判（样张表与 `icons-<档>` 都在页面里） */
   readonly asset: string | null
-  readonly season: SeasonKind
+  readonly season: AssetSeason
   readonly time: TimeOfDay
   readonly stage: SiteStage
   readonly crop: CropStage
@@ -53,7 +74,7 @@ export function parseAssetView(search: string): AssetView {
   return {
     // 空串跟没给一样
     asset: asset !== null && asset !== '' ? asset : null,
-    season: SEASON_ORDER.find((value) => value === season) ?? DEFAULT_ASSET_VIEW.season,
+    season: ASSET_SEASON_ORDER.find((value) => value === season) ?? DEFAULT_ASSET_VIEW.season,
     time: time === 'night' ? 'night' : 'day',
     stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
     crop: CROP_STAGES.find((value) => value === crop) ?? DEFAULT_ASSET_VIEW.crop,

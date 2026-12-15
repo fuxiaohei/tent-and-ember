@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_ASSET_VIEW,
+  assetSeasonKind,
+  assetSeasonSnow,
   buildAssetSearch,
   parseAssetView,
   parseIconGroup,
@@ -23,6 +25,13 @@ describe('素材页地址栏', () => {
       crop: 'harvested',
       young: true,
     })
+    // 「冬雪」是素材页多出来的一档：落冬季、带雪盖
+    expect(parseAssetView('?season=winter-snow')).toMatchObject({ season: 'winter-snow' })
+    expect({
+      kind: assetSeasonKind('winter-snow'),
+      snow: assetSeasonSnow('winter-snow'),
+      winterSnow: assetSeasonSnow('winter'),
+    }).toEqual({ kind: 'winter', snow: true, winterSnow: false })
     expect(
       parseAssetView('?asset=&season=monsoon&time=dawn&stage=ruined&crop=burnt'),
     ).toEqual(DEFAULT_ASSET_VIEW)

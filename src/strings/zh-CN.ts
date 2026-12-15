@@ -43,10 +43,10 @@ export const zhCN = {
     mapPage: '地图页 —— 在新标签页打开',
   },
 
-  /** 季节下拉：素材页与首页调试栏共用 */
+  /** 季节下拉：素材页与首页调试栏共用；`winter-snow` 是素材页多出来的一档 */
   season: {
     label: '季节',
-    name: { spring: '春', summer: '夏', autumn: '秋', winter: '冬' },
+    name: { spring: '春', summer: '夏', autumn: '秋', winter: '冬', 'winter-snow': '冬雪' },
   },
 
   /** 右上角调试栏里的天气下拉 */

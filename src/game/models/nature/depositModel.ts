@@ -87,10 +87,15 @@ function pushClayMound(
 }
 
 /** 一格矿点的本体几何：坐标已是世界坐标 */
+/**
+ * 一格矿点的本体几何：坐标已是世界坐标。
+ * `snow` 是雪盖强度（0~1），只盖铁矿的矿石顶 —— 黏土是湿泥，不积雪。
+ */
 export function pushDeposit(
   positions: number[],
   colors: number[],
   deposit: DepositPlacement,
+  snow = 0,
 ): void {
   const rng = mulberry32(deposit.variant)
   if (deposit.kind === 'clay') {
@@ -196,6 +201,7 @@ export function pushDeposit(
         },
         CLAY_CRACK,
         0,
+        0,
       )
     }
     return
@@ -253,10 +259,21 @@ export function pushDeposit(
         variant: Math.floor(rng() * 0x7fffffff),
       },
       piece.metal ? piece.color.clone().lerp(IRON_TOP, 0.18) : piece.color,
+      snow,
       0,
     )
   }
 
+}
+
+/**
+ * 一格矿点的顶点色：换季重算用（与 `collectRockColors` 同一用法），位置照旧写进临时数组丢掉。
+ */
+export function collectDepositColors(deposits: readonly DepositPlacement[], snow: number): number[] {
+  const positions: number[] = []
+  const colors: number[] = []
+  for (const deposit of deposits) pushDeposit(positions, colors, deposit, snow)
+  return colors
 }
 
 /** 矿点脚下的一层软阴影，与石头同一套 */

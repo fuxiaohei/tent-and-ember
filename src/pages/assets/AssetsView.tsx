@@ -25,10 +25,9 @@ import {
   type PartSpecimen,
 } from '@src/game/core/hex/specimens'
 import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
-import { type SeasonKind } from '@src/game/core/season'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
-import { Dropdown } from '@src/ui/Dropdown'
+import { Dropdown, type DropdownOption } from '@src/ui/Dropdown'
 import { BUILDING_MARKS } from '@src/ui/buildMarks'
 import {
   ICON_ENTRIES,
@@ -38,9 +37,12 @@ import {
 } from '@src/ui/iconCatalog'
 import {
   ICONS_ASSET_PREFIX,
+  assetSeasonKind,
+  assetSeasonSnow,
   buildAssetSearch,
   parseAssetView,
   parseIconGroup,
+  type AssetSeason,
   type SmokeMode,
 } from '@src/pages/assets/assetQuery'
 import { seasonOptions } from '@src/ui/seasonOptions'
@@ -56,6 +58,7 @@ import {
   IconPlay,
   IconSeed,
   IconShrink,
+  IconSnow,
   IconSprout,
   IconStake,
   IconSun,
@@ -67,6 +70,14 @@ import {
 
 /** 单帧最多推进的现实毫秒数：切后台回来别让树摆跳一大段 */
 const MAX_FRAME_MS = 250
+
+/** 素材页的季节下拉：游戏四季之后多一档「冬雪」（冬季 + 雪盖，只在素材页有） */
+function assetSeasonOptions(): readonly DropdownOption<AssetSeason>[] {
+  return [
+    ...seasonOptions(),
+    { value: 'winter-snow', label: strings.season.name['winter-snow'], icon: IconSnow },
+  ]
+}
 
 /** 侧栏里的分区：四类样张 + 没有样张的 Icons */
 type SidebarSection = AssetGroupId | 'icons'
@@ -152,8 +163,8 @@ export function AssetsView() {
     ) as Record<AssetGroupId, boolean>),
     icons: initialIconGroup !== null,
   })
-  /** 季节：树冠与地面按当季重建 */
-  const [season, setSeason] = createSignal<SeasonKind>(initial.season)
+  /** 季节：树冠与地面按当季重建；「冬雪」额外带雪盖 */
+  const [season, setSeason] = createSignal<AssetSeason>(initial.season)
   /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
   const [night, setNight] = createSignal(initial.time === 'night')
   /** 建造阶段：地基 / 建造中 / 建成；只对建筑样张有意义 */
@@ -334,7 +345,7 @@ export function AssetsView() {
       created.forEach((handle, index) => {
         handles[index] = handle
         handle.setSpecimen(current())
-        handle.setSeason(season())
+        handle.setSeason(assetSeasonKind(season()), assetSeasonSnow(season()))
         handle.setStage(stage())
         handle.setCropStage(crop())
         handle.setYoung(young())
@@ -396,7 +407,9 @@ export function AssetsView() {
   // 季节：四个格子一起换（地面与树色重建）
   createEffect(() => {
     const value = season()
-    for (const handle of handles) handle?.setSeason(value)
+    for (const handle of handles) {
+      handle?.setSeason(assetSeasonKind(value), assetSeasonSnow(value))
+    }
   })
 
   // 昼夜：四个格子一起切（底色、色偏与火光一起换）
@@ -446,7 +459,7 @@ export function AssetsView() {
         <Show when={iconGroup() === null}>
           <div class="assets_tools">
             <Dropdown
-              options={seasonOptions()}
+              options={assetSeasonOptions()}
               value={season()}
               label={strings.season.label}
               onChange={setSeason}

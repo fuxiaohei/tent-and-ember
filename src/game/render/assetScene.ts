@@ -75,10 +75,15 @@ import { LINE_LAYER_Y, SHADOW_LAYER_Y } from '@src/game/models/layers'
 import {
   ROCK_SHADOW_COLOR,
   ROCK_SHADOW_OPACITY,
+  collectRockColors,
   pushRock,
   pushRockShadow,
 } from '@src/game/models/nature/rockModel'
-import { pushDeposit, pushDepositShadow } from '@src/game/models/nature/depositModel'
+import {
+  collectDepositColors,
+  pushDeposit,
+  pushDepositShadow,
+} from '@src/game/models/nature/depositModel'
 import { createShadowMaterial } from '@src/game/render/shadow'
 import { colorOf, groundJitter } from '@src/game/render/terrainPalette'
 import {
@@ -94,6 +99,7 @@ import {
   buildTreeBatch,
   collectTreeColors,
   type TreeBatch,
+  type TreeColors,
 } from '@src/game/models/nature/treeModel'
 import type { TreeItem } from '@src/game/models/types'
 
@@ -130,8 +136,8 @@ export interface AssetPanelHandle {
   setSpecimen(specimen: AssetSpecimen): void
   /** 切白天 / 夜晚（底色、色偏与火光强度一起换） */
   setNight(isNight: boolean): void
-  /** 换季节（地面与树色重建） */
-  setSeason(season: SeasonKind): void
+  /** 换季节（地面与树色重建；`snow` 是雪盖档 —— 素材页的「冬雪」用，四季都不带雪） */
+  setSeason(season: SeasonKind, snow: boolean): void
   /** 换建造阶段（只对建筑样张有意义：地基 / 建造中 / 建成） */
   setStage(stage: SiteStage): void
   /** 换田地这一茬（只对田地样张有意义：播种 / 成长 / 结果 / 收获完） */
@@ -294,6 +300,8 @@ export async function createAssetPanel(
   let night = false
   /** 当前季节：地面与树色烘进顶点色，换季按 `seasonBlend` 淡过去 */
   let season: SeasonKind = DEFAULT_SEASON
+  /** 雪盖档：只在「冬雪」开，给冬季色板提雪、石与矿点盖顶 */
+  let snowed = false
   /** 当前建造阶段：只对建筑样张有意义 */
   let stage: SiteStage = 'finished'
   /** 当前这一茬：只对田地样张有意义 */
@@ -304,6 +312,9 @@ export async function createAssetPanel(
   /** 换色用的两份顶点色：淡完把「后」落成「前」 */
   let fillColorAttribute: Float32BufferAttribute | null = null
   let fillColorNextAttribute: Float32BufferAttribute | null = null
+  /** 石与矿点的一份顶点色：它们没有淡化缓冲，换季同帧整份换掉 */
+  let rockColorAttribute: Float32BufferAttribute | null = null
+  let depositColorAttribute: Float32BufferAttribute | null = null
   /** 这一格画的那批树（样张的林子或营地边的幼树）：换季要按它重算「后」那一份色 */
   let treeBatch: TreeBatch | null = null
   /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
@@ -357,6 +368,8 @@ export async function createAssetPanel(
     donkeys = []
     fillColorAttribute = null
     fillColorNextAttribute = null
+    rockColorAttribute = null
+    depositColorAttribute = null
     treeBatch = null
     if (content === null) return
     scene.remove(content)
@@ -371,14 +384,19 @@ export async function createAssetPanel(
     tiers: colors.tiers.map((tier) => tier.clone().lerp(colors.tip, YOUNG_TINT)),
     trunk: colors.trunk,
     tip: colors.tip,
+    snow: colors.snow,
   })
+
+  /** 当季树色：「冬雪」档给当季色板提上雪盖，其余档原样 */
+  const treeColorsOf = (kind: SeasonKind, snow: boolean): TreeColors =>
+    snow ? { ...TREE_SEASON_COLORS[kind], snow: 1 } : TREE_SEASON_COLORS[kind]
 
   /**
    * 画一批树：本体走树材质（会摆、会换季），脚下补一层同形软阴影。
    * `young` 是幼林预览：同一个摆位上的树整体缩小、色阶往嫩处提一档 —— 长起来就是同一片林子。
    */
   const drawTrees = (group: Group, trees: readonly TreeItem[], young = false): void => {
-    const palette = TREE_SEASON_COLORS[season]
+    const palette = treeColorsOf(season, snowed)
     const batch = buildTreeBatch(
       young ? trees.map((tree) => ({ ...tree, scale: tree.scale * YOUNG_TREE_SCALE })) : trees,
       young ? youngPalette(palette) : palette,
@@ -579,11 +597,12 @@ export async function createAssetPanel(
       const rockColors: number[] = []
       const shadows: number[] = []
       for (const rock of specimen.rocks) {
-        pushRock(positions, rockColors, rock)
+        pushRock(positions, rockColors, rock, snowed ? 1 : 0)
         pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
       }
       const rockGeometry = geometryOf(positions)
-      rockGeometry.setAttribute('color', new Float32BufferAttribute(rockColors, 3))
+      rockColorAttribute = new Float32BufferAttribute(rockColors, 3)
+      rockGeometry.setAttribute('color', rockColorAttribute)
       group.add(new Mesh(rockGeometry, rockMaterial))
       group.add(new Mesh(geometryOf(shadows), rockShadowMaterial))
     }
@@ -593,11 +612,12 @@ export async function createAssetPanel(
       const colors: number[] = []
       const shadows: number[] = []
       for (const deposit of specimen.deposits) {
-        pushDeposit(positions, colors, deposit)
+        pushDeposit(positions, colors, deposit, snowed ? 1 : 0)
         pushDepositShadow(shadows, deposit, SHADOW_LAYER_Y)
       }
       const depositGeometry = geometryOf(positions)
-      depositGeometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+      depositColorAttribute = new Float32BufferAttribute(colors, 3)
+      depositGeometry.setAttribute('color', depositColorAttribute)
       group.add(new Mesh(depositGeometry, rockMaterial))
       group.add(new Mesh(geometryOf(shadows), rockShadowMaterial))
     }
@@ -665,10 +685,11 @@ export async function createAssetPanel(
   }
 
   /** 换季：只重算「换之后」的顶点色，颜色按 `seasonBlend` 淡过去 */
-  const startSeasonFade = (next: SeasonKind): void => {
+  const startSeasonFade = (next: SeasonKind, snow: boolean): void => {
     settleSeasonFade()
     if (currentSpecimen === null) return
     season = next
+    snowed = snow
     fading = true
     seasonBlend.value = 0
     if (fillColorNextAttribute !== null) {
@@ -677,9 +698,20 @@ export async function createAssetPanel(
     }
     if (treeBatch !== null) {
       treeBatch.colorsNext.array.set(
-        collectTreeColors(treeBatch.items, TREE_SEASON_COLORS[next]),
+        collectTreeColors(treeBatch.items, treeColorsOf(next, snow)),
       )
       treeBatch.colorsNext.needsUpdate = true
+    }
+    // 石与矿点没有淡化缓冲：同帧整份换掉（雪只改顶点色，三角形数不变）
+    const cover = snow ? 1 : 0
+    const ground = currentSpecimen?.kind === 'ground' ? currentSpecimen : null
+    if (ground !== null && rockColorAttribute !== null) {
+      rockColorAttribute.array.set(collectRockColors(ground.rocks, cover))
+      rockColorAttribute.needsUpdate = true
+    }
+    if (ground !== null && depositColorAttribute !== null) {
+      depositColorAttribute.array.set(collectDepositColors(ground.deposits, cover))
+      depositColorAttribute.needsUpdate = true
     }
     render()
   }
@@ -709,9 +741,9 @@ export async function createAssetPanel(
       if (isNight === night) return
       applyNight(isNight)
     },
-    setSeason(next: SeasonKind): void {
-      if (next === season && !fading) return
-      startSeasonFade(next)
+    setSeason(next: SeasonKind, snow: boolean): void {
+      if (next === season && snow === snowed && !fading) return
+      startSeasonFade(next, snow)
     },
     setStage(next: SiteStage): void {
       if (next === stage) return
