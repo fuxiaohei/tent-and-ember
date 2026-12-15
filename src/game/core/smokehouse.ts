@@ -16,7 +16,17 @@ import {
   gatherPointsBetween,
   type ProcessTiming,
 } from '@src/game/core/hex/harvest'
+import type { ProcessRecipe } from '@src/game/core/resources'
 import type { SmokehouseWork } from '@src/game/world/schema'
+
+/** 熏鱼配方：每条吃 1 鱼 + 1 木 */
+export const SMOKEHOUSE_RECIPE: ProcessRecipe = {
+  output: 'smoked-fish',
+  inputs: { wood: 1, fish: 1 },
+}
+
+const WOOD_PER_SMOKE = SMOKEHOUSE_RECIPE.inputs.wood ?? 0
+const FISH_PER_SMOKE = SMOKEHOUSE_RECIPE.inputs.fish ?? 0
 
 /** 加工节奏：工作时段 3 小时一条熏鱼，其余 6 小时 */
 export const SMOKEHOUSE_TIMING: ProcessTiming = {
@@ -32,20 +42,25 @@ export const SMOKEHOUSE_TIMING: ProcessTiming = {
  */
 export function stepSmoke(work: SmokehouseWork, now: number, rate = 1): SmokehouseWork {
   if (now === work.lastAt) return work
-  if (work.rawWood < 1 || work.rawFish < 1 || work.stored >= GATHER_CAPACITY) {
+  if (work.rawWood < WOOD_PER_SMOKE || work.rawFish < FISH_PER_SMOKE || work.stored >= GATHER_CAPACITY) {
     return { ...work, lastAt: now }
   }
   let progress = work.progress + gatherPointsBetween(SMOKEHOUSE_TIMING, work.lastAt, now, rate)
   let rawWood = work.rawWood
   let rawFish = work.rawFish
   let stored = work.stored
-  while (progress >= 1 && rawWood >= 1 && rawFish >= 1 && stored < GATHER_CAPACITY) {
+  while (
+    progress >= 1 &&
+    rawWood >= WOOD_PER_SMOKE &&
+    rawFish >= FISH_PER_SMOKE &&
+    stored < GATHER_CAPACITY
+  ) {
     progress -= 1
-    rawWood -= 1
-    rawFish -= 1
+    rawWood -= WOOD_PER_SMOKE
+    rawFish -= FISH_PER_SMOKE
     stored += 1
   }
-  if (rawWood < 1 || rawFish < 1 || stored >= GATHER_CAPACITY) progress = 0
+  if (rawWood < WOOD_PER_SMOKE || rawFish < FISH_PER_SMOKE || stored >= GATHER_CAPACITY) progress = 0
   return { ...work, rawWood, rawFish, stored, progress, lastAt: now }
 }
 

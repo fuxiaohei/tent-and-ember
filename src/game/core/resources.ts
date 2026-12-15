@@ -56,7 +56,7 @@ export function isStoredResourceKind(kind: ResourceKind): kind is StoredResource
 export type ResourceStock = Readonly<Record<ResourceKind, number>>
 
 /** 每种资源按同一规则取一份值，拼一张表 */
-function kindsTable<V>(fill: (kind: ResourceKind) => V): Readonly<Record<ResourceKind, V>> {
+export function kindsTable<V>(fill: (kind: ResourceKind) => V): Readonly<Record<ResourceKind, V>> {
   return Object.fromEntries(RESOURCE_KINDS.map((kind) => [kind, fill(kind)] as const)) as Readonly<
     Record<ResourceKind, V>
   >
@@ -68,36 +68,17 @@ export const EMPTY_RESOURCES: ResourceStock = kindsTable(() => 0)
 /** 趋势方向 */
 export type ResourceTrend = 'up' | 'down' | 'flat'
 
-/** 一项资源的趋势状态:显示的方向 + 正在等第二个采样确认的反向 */
-export interface TrendState {
-  readonly shown: ResourceTrend
-  readonly pending: ResourceTrend | null
-}
-
-/** 全部资源的趋势状态表 */
-export type TrendStates = Readonly<Record<ResourceKind, TrendState>>
-
-/** 平:开局与死区里都是它 */
-export const FLAT_TREND: TrendState = { shown: 'flat', pending: null }
+/** 全部资源的趋势方向表 */
+export type TrendStates = Readonly<Record<ResourceKind, ResourceTrend>>
 
 /** 全部资源的平趋势 */
-export const FLAT_TRENDS: TrendStates = kindsTable(() => FLAT_TREND)
+export const FLAT_TRENDS: TrendStates = kindsTable(() => 'flat')
 
-/** 趋势死区:差值绝对值不到半点就当平,产量的零头不算方向 */
-export const TREND_DEADBAND = 0.5
-
-/**
- * 趋势:按「1 游戏小时前 → 现在」的持有量差值判方向。
- * 差值进死区就归平;方向要连续两个采样同向才翻,一次反向先按兵不动。
- */
-export function trendStep(state: TrendState, before: number, after: number): TrendState {
-  const delta = after - before
-  if (Math.abs(delta) < TREND_DEADBAND) return FLAT_TREND
-  const candidate: ResourceTrend = delta > 0 ? 'up' : 'down'
-  if (candidate === state.shown || state.pending === candidate) {
-    return { shown: candidate, pending: null }
-  }
-  return { shown: state.shown, pending: candidate }
+/** 净速率 → 趋势方向：≥ 死区算上升、≤ 负死区算下降，其余持平 */
+export function trendFromRate(net: number, deadband: number): ResourceTrend {
+  if (net >= deadband) return 'up'
+  if (net <= -deadband) return 'down'
+  return 'flat'
 }
 
 /**
@@ -129,6 +110,12 @@ export function addStock(a: ResourceStock, b: ResourceStock): ResourceStock {
 export interface ResourceCost {
   readonly kind: ResourceKind
   readonly amount: number
+}
+
+/** 加工配方：出 1 件产品吃哪些原料各几份 */
+export interface ProcessRecipe {
+  readonly output: ResourceKind
+  readonly inputs: Readonly<Partial<Record<ResourceKind, number>>>
 }
 
 /** 这份库存够不够付这份费用 */

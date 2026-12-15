@@ -113,6 +113,8 @@
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `SMOKED_FISH_MEAL_VALUE` | `3` |
+| `TREND_RATE_DEADBAND` | `0.3` |
+| `COIN_TREND_DEADBAND` | `0.01` |
 | `EXPERIENCE_MAX` | `100` |
 | `EXPERIENCE_AGE_START_MAX` | `20` |
 | `EXPERIENCE_AGE2_UNLOCK_CAP` | `20` |
@@ -242,9 +244,7 @@
 | `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin","clay","brick","metal","tools"]` |
 | `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","clay","brick","metal","tools"]` |
 | `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
-| `FLAT_TREND` | `{"shown":"flat","pending":null}` |
-| `FLAT_TRENDS` | `{"wood":{"shown":"flat","pending":null},"stone":{"shown":"flat","pending":null},"food":{"shown":"flat","pending":null},"fish":{"shown":"flat","pending":null},"plank":{"shown":"flat","pending":null},"smoked-fish":{"shown":"flat","pending":null},"coin":{"shown":"flat","pending":null},"clay":{"shown":"flat","pending":null},"brick":{"shown":"flat","pending":null},"metal":{"shown":"flat","pending":null},"tools":{"shown":"flat","pending":null}}` |
-| `TREND_DEADBAND` | `0.5` |
+| `FLAT_TRENDS` | `{"wood":"flat","stone":"flat","food":"flat","fish":"flat","plank":"flat","smoked-fish":"flat","coin":"flat","clay":"flat","brick":"flat","metal":"flat","tools":"flat"}` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 
 ## `core/villagers`
@@ -443,7 +443,6 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `RESOURCE_TREND_GAME_SECONDS` | `3600` |
 | `CART_EDGE_GAME_SECONDS` | `600` |
 | `CART_DEPART_SEED_SALT` | `5291` |
 | `CART_QUEUE_SEED_SALT` | `7331` |

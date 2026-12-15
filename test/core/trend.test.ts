@@ -1,176 +1,203 @@
 import { describe, expect, it } from 'vitest'
-import { CROP_GROW_GAME_SECONDS } from '@src/game/core/balance'
-import type { BuildSite } from '@src/game/core/construction'
-import type { FarmField, PlantationFarm } from '@src/game/core/farm'
-import type { CartTrip } from '@src/game/core/hex/delivery'
-import type { TileCoord } from '@src/game/core/hex/coords'
-import type { SiteHarvest } from '@src/game/core/hex/harvest'
-import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
-import { totalHeldResources } from '@src/game/core/trend'
+import { BRICK_KILN_RECIPE, BRICK_KILN_TIMING } from '@src/game/core/brickKiln'
+import { GATHER_SPECS, LUMBER_GATHER, type ProcessTiming } from '@src/game/core/hex/harvest'
+import type { CropId } from '@src/game/core/hex/specimens'
+import { EMPTY_RESOURCES, type ProcessRecipe, type ResourceStock } from '@src/game/core/resources'
+import { SAWMILL_RECIPE, SAWMILL_TIMING } from '@src/game/core/sawmill'
+import {
+  resourceRates,
+  resourceTrends,
+  trendSlotAt,
+  type FarmRateFact,
+  type GatherRateFact,
+  type ProcessRateFact,
+  type TrendFacts,
+} from '@src/game/core/trend'
 
-const at = (col: number, row: number): TileCoord => ({ col, row })
-const site = (building: BuildSite['building'], coord: TileCoord): BuildSite => ({
-  building,
-  coord,
-  startedAt: 0,
-  workers: [],
-  paused: false,
-})
-const harvest = (camp: TileCoord, stored: number): SiteHarvest => ({
-  camp,
-  target: null,
-  targetAmount: 0,
-  taken: 0,
-  stored,
-  lastAt: 0,
-})
-const cart = (kind: CartTrip['kind'], load: number, delivered: boolean): CartTrip => ({
-  camp: at(0, 0),
-  dest: at(1, 0),
-  kind,
-  load,
-  departAt: 0,
-  arriveAt: 1,
-  backAt: 2,
-  delivered,
-})
-const farm = (stored: number, fields: readonly FarmField[] = []): PlantationFarm => ({
-  coord: at(5, 5),
-  order: [],
-  fields,
-  nextIndex: 0,
-  plantSeq: 0,
-  crop: 'berry',
-  stored,
-  pendingPlant: false,
-  harvest: null,
-  lastAt: 0,
+const stockOf = (over: Partial<ResourceStock> = {}): ResourceStock => ({
+  ...EMPTY_RESOURCES,
+  wood: 100,
+  stone: 100,
+  food: 100,
+  fish: 100,
+  ...over,
 })
 
-describe('资源趋势持有量', () => {
-  it('把仓储、场内库存和未卸货的车加起来；已卸货返程的车不重复算', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
-    const sites = [
-      site('lumber-camp', at(0, 0)),
-      site('quarry', at(1, 0)),
-      site('fishery', at(2, 0)),
-      site('plantation', at(3, 0)),
-    ]
-    const total = totalHeldResources(
-      storage,
-      sites,
-      [harvest(at(0, 0), 7), harvest(at(1, 0), 4), harvest(at(2, 0), 6)],
-      [farm(8)],
-      [],
-      [],
-      [],
-      [],
-      [
-        cart('wood', 10, false),
-        cart('stone', 2, true),
-        cart('food', 3, false),
-        cart('fish', 4, false),
-      ],
+const facts = (over: Partial<TrendFacts>): TrendFacts => ({
+  hours: 12,
+  winter: false,
+  people: 0,
+  buildings: 0,
+  age: 1,
+  fuelRate: 1,
+  stock: stockOf(),
+  mealChoices: ['food', 'fish'],
+  gather: [],
+  process: [],
+  farms: [],
+  ...over,
+})
+
+const gather = (over: Partial<GatherRateFact> = {}): GatherRateFact => ({
+  resource: 'wood',
+  timing: LUMBER_GATHER,
+  efficiency: 1,
+  ready: true,
+  ...over,
+})
+
+const fishery = (over: Partial<GatherRateFact> = {}): GatherRateFact => ({
+  resource: 'fish',
+  timing: GATHER_SPECS['fishery']!,
+  efficiency: 1,
+  ready: true,
+  ...over,
+})
+
+const shop = (
+  recipe: ProcessRecipe,
+  timing: ProcessTiming,
+  over: Partial<ProcessRateFact> = {},
+): ProcessRateFact => ({ recipe, timing, efficiency: 1, ready: true, ...over })
+
+const farm = (crop: CropId, over: Partial<FarmRateFact> = {}): FarmRateFact => ({
+  crop,
+  efficiency: 1,
+  ready: true,
+  ...over,
+})
+
+describe('资源趋势净速率', () => {
+  it('采集跟昼夜两档节奏走，效率乘进去；没活不计，渔场冬季归 0', () => {
+    const at = (hours: number, over: Partial<GatherRateFact> = {}): number =>
+      resourceRates(facts({ hours, gather: [gather(over)] })).wood
+    expect({
+      day: at(12),
+      night: at(22),
+      half: at(12, { efficiency: 0.5 }),
+      idle: at(12, { ready: false }),
+    }).toEqual({ day: 1, night: 0.5, half: 0.5, idle: 0 })
+
+    expect({
+      day: resourceRates(facts({ hours: 12, gather: [fishery()] })).fish,
+      frozen: resourceRates(facts({ hours: 12, winter: true, gather: [fishery()] })).fish,
+    }).toEqual({ day: 1, frozen: 0 })
+  })
+
+  it('加工按配方比出正负项；断料 / 满仓时正负一起归 0', () => {
+    // 锯木厂白天 3 小时一块板、每块吃 2 木
+    const mill = resourceRates(facts({ hours: 12, process: [shop(SAWMILL_RECIPE, SAWMILL_TIMING)] }))
+    expect(mill.plank).toBeCloseTo(1 / 3)
+    expect(mill.wood).toBeCloseTo(-2 / 3)
+
+    // 砖窑白天 4.5 小时一块砖、每块吃 2 木 + 2 黏土
+    const kiln = resourceRates(
+      facts({ hours: 12, process: [shop(BRICK_KILN_RECIPE, BRICK_KILN_TIMING)] }),
     )
+    expect(kiln.brick).toBeCloseTo(1 / 4.5)
+    expect(kiln.wood).toBeCloseTo(-2 / 4.5)
+    expect(kiln.clay).toBeCloseTo(-2 / 4.5)
 
-    expect(total).toEqual({ ...EMPTY_RESOURCES, wood: 22, stone: 5, food: 13, fish: 13 })
-  })
-
-  it('成熟田里没采的产量算进持有量；采进库存、采完都不重复算', () => {
-    const storage: ResourceStock = EMPTY_RESOURCES
-    const field = (over: Partial<FarmField>): FarmField => ({
-      coord: at(6, 6),
-      home: at(5, 5),
-      crop: 'berry',
-      plantedAt: 0,
-      yield: 60,
-      grownSeconds: CROP_GROW_GAME_SECONDS,
-      ripenedAt: null,
-      harvestedAt: null,
-      collected: 0,
-      ...over,
-    })
-    // 还在长的不计入
-    const growing = totalHeldResources(
-      storage,
-      [],
-      [],
-      [farm(0, [field({ grownSeconds: 100 })])],
-      [],
-      [],
-      [],
-      [],
-      [],
+    const stopped = resourceRates(
+      facts({ hours: 12, process: [shop(SAWMILL_RECIPE, SAWMILL_TIMING, { ready: false })] }),
     )
-    expect(growing.food).toBe(0)
-    // 熟了的剩余整份计入；采进种植园库存后改记库存，合计不动
-    expect(totalHeldResources(storage, [], [], [farm(0, [field({})])], [], [], [], [], []).food).toBe(
-      60,
+    expect({ plank: stopped.plank, wood: stopped.wood }).toEqual({ plank: 0, wood: 0 })
+  })
+
+  it('种植园熟田按采摘速率计食物，只算工作时段，冬季停', () => {
+    const at = (hours: number, winter = false, crop: CropId = 'berry', ready = true): number =>
+      resourceRates(facts({ hours, winter, farms: [farm(crop, { ready })] })).food
+    expect({
+      day: at(12),
+      night: at(22),
+      winter: at(12, true),
+      noRipe: at(12, false, 'berry', false),
+      corn: at(12, false, 'corn'),
+    }).toEqual({ day: 4, night: 0, winter: 0, noRipe: 0, corn: 6 })
+  })
+
+  it('口粮按勾选货的存量加权拆分；熏鱼按 3 份折，某货存量 0 就不担份额', () => {
+    // 4 人平时每人 1/12 份；食物与鱼各半存量 → 各担一半
+    const even = resourceRates(
+      facts({ people: 4, stock: stockOf({ food: 50, fish: 50 }), mealChoices: ['food', 'fish'] }),
     )
-    expect(
-      totalHeldResources(storage, [], [], [farm(25, [field({ collected: 25 })])], [], [], [], [], [])
-        .food,
-    ).toBe(60)
-    // 采完的田不再算，产量都在库存里
-    expect(
-      totalHeldResources(
-        storage,
-        [],
-        [],
-        [farm(60, [field({ collected: 60, harvestedAt: 3600 })])],
-        [],
-        [],
-        [],
-        [],
-        [],
-      ).food,
-    ).toBe(60)
+    expect(even.food).toBeCloseTo(-4 / 12 / 2)
+    expect(even.fish).toBeCloseTo(-4 / 12 / 2)
+
+    // 鱼仓空了：全落在食物上
+    const empty = resourceRates(
+      facts({ people: 4, stock: stockOf({ food: 50, fish: 0 }), mealChoices: ['food', 'fish'] }),
+    )
+    expect({ food: empty.food, fish: empty.fish }).toEqual({ food: empty.food, fish: 0 })
+    expect(empty.food).toBeCloseTo(-4 / 12)
+
+    // 熏鱼 1 条顶 3 份：只吃熏鱼时扣账按条数是份额的 1/3
+    const smoked = resourceRates(
+      facts({
+        people: 4,
+        stock: stockOf({ 'smoked-fish': 30 }),
+        mealChoices: ['smoked-fish'],
+      }),
+    )
+    // 没勾的食物 100 存量也不担份额
+    expect(smoked.food).toBe(0)
+    expect(smoked['smoked-fish']).toBeCloseTo(-4 / 12 / 3)
   })
 
-  it('锯木厂的原料算木头持有、产品算木板持有', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10 }
-    const mill = { coord: at(4, 0), raw: 10, stored: 3, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [mill], [], [], [], [])).toEqual({
-      ...EMPTY_RESOURCES,
-      wood: 20,
-      plank: 3,
+  it('柴火与维护按人 / 座数摊；冬天吃 1/8 烧 1/8，AGE1 不收石头，存量 0 停计', () => {
+    // 冬天 4 人：吃 4/8、烧 4/8 × 年景倍率
+    const winter = resourceRates(
+      facts({ people: 4, winter: true, fuelRate: 1.3, stock: stockOf({ food: 100, fish: 0 }) }),
+    )
+    expect(winter.food).toBeCloseTo(-4 / 8)
+    expect(winter.wood).toBeCloseTo(-(4 / 8) * 1.3)
+
+    // 5 座建筑：AGE1 只收木 5/24；AGE2 起加石 3/24
+    const age1 = resourceRates(facts({ buildings: 5, age: 1 }))
+    const age2 = resourceRates(facts({ buildings: 5, age: 2 }))
+    expect(age1.wood).toBeCloseTo(-5 / 24)
+    expect(age1.stone).toBe(0)
+    expect(age2.stone).toBeCloseTo(-3 / 24)
+
+    // 存量归 0 后消耗停计，缺口不表现为向下
+    const dry = resourceRates(
+      facts({ people: 4, buildings: 5, age: 2, winter: true, stock: EMPTY_RESOURCES }),
+    )
+    expect({ food: dry.food, wood: dry.wood, stone: dry.stone }).toEqual({
+      food: 0,
+      wood: 0,
+      stone: 0,
     })
   })
 
-  it('熏鱼坊的两种原料与产品都算持有：木头 / 鱼 / 熏鱼分开记', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, fish: 5 }
-    const shop = {
-      coord: at(4, 0),
-      rawWood: 7,
-      rawFish: 2,
-      stored: 4,
-      progress: 0,
-      lastAt: 0,
-    }
-    expect(totalHeldResources(storage, [], [], [], [], [shop], [], [], [])).toEqual({
-      ...EMPTY_RESOURCES,
-      wood: 17,
-      fish: 7,
-      'smoked-fish': 4,
-    })
+  it('coin 只有税收摊到小时；趋势按小死区分段', () => {
+    // 5 人 1 组：每天 2 金币 → 2/24 每小时
+    expect(resourceRates(facts({ people: 5 })).coin).toBeCloseTo(2 / 24)
+    expect(resourceRates(facts({ people: 4 })).coin).toBe(0)
+    expect({
+      five: resourceTrends(facts({ people: 5 })).coin,
+      four: resourceTrends(facts({ people: 4 })).coin,
+    }).toEqual({ five: 'up', four: 'flat' })
   })
 
-  it('砖窑 / 工坊的两种原料与产品都算持有：黏土归砖、金属归工具，木头合在一起', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 10, clay: 5, metal: 5 }
-    const kiln = { coord: at(4, 0), rawWood: 7, rawClay: 2, stored: 4, progress: 0, lastAt: 0 }
-    const forge = { coord: at(5, 0), rawWood: 7, rawMetal: 2, stored: 4, progress: 0, lastAt: 0 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [kiln], [forge], [])).toEqual({
-      ...EMPTY_RESOURCES,
-      wood: 24,
-      clay: 7,
-      brick: 4,
-      metal: 7,
-      tools: 4,
-    })
+  it('净速率按 0.3 分向：白天伐木扣维护向上，夜里同一阵持平', () => {
+    // 1 座伐木场 + 1 座营地维护 2/24；效率 0.5（单人干双人岗）
+    const half = { efficiency: 0.5 }
+    expect({
+      day: resourceTrends(facts({ hours: 12, buildings: 2, gather: [gather(half)] })).wood,
+      night: resourceTrends(facts({ hours: 22, buildings: 2, gather: [gather(half)] })).wood,
+    }).toEqual({ day: 'up', night: 'flat' })
   })
 
-  it('没有生产设施时与仓储合计一致', () => {
-    const storage: ResourceStock = { ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 }
-    expect(totalHeldResources(storage, [], [], [], [], [], [], [], [])).toEqual(storage)
+  it('评估时刻量化到整半点：每小时 30 分一格，跟整点错开', () => {
+    expect({
+      before: trendSlotAt(18 * 3600 + 29 * 60),
+      at: trendSlotAt(18 * 3600 + 30 * 60),
+      after: trendSlotAt(18 * 3600 + 31 * 60),
+    }).toEqual({
+      before: 17 * 3600 + 1800,
+      at: 18 * 3600 + 1800,
+      after: 18 * 3600 + 1800,
+    })
   })
 })

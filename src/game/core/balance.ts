@@ -652,6 +652,12 @@ export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
 /** 1 条熏鱼折几份普通口粮：吃的时候权重与扣账都按这个价值算 */
 export const SMOKED_FISH_MEAL_VALUE = 3
 
+/** 资源趋势的净速率死区（点/游戏小时）：净 ≥ 它算上升、≤ 负它算下降，其余持平 */
+export const TREND_RATE_DEADBAND = 0.3
+
+/** coin 趋势单独的小死区：税收摊到每小时只有零点零几 */
+export const COIN_TREND_DEADBAND = 0.01
+
 // —— 经验 ——
 
 /** 经验的总最大值：条的满宽 */

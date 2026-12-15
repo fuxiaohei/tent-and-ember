@@ -13,7 +13,17 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { gatherPointsBetween, type ProcessTiming } from '@src/game/core/hex/harvest'
+import type { ProcessRecipe } from '@src/game/core/resources'
 import type { BrickKilnWork } from '@src/game/world/schema'
+
+/** 砖窑配方：每块砖吃 2 木头 + 2 黏土 */
+export const BRICK_KILN_RECIPE: ProcessRecipe = {
+  output: 'brick',
+  inputs: { wood: 2, clay: 2 },
+}
+
+const WOOD_PER_BRICK = BRICK_KILN_RECIPE.inputs.wood ?? 0
+const CLAY_PER_BRICK = BRICK_KILN_RECIPE.inputs.clay ?? 0
 
 /** 加工节奏：工作时段 4.5 小时一块砖，其余 9 小时 */
 export const BRICK_KILN_TIMING: ProcessTiming = {
@@ -29,20 +39,31 @@ export const BRICK_KILN_TIMING: ProcessTiming = {
  */
 export function stepBrick(work: BrickKilnWork, now: number, rate = 1): BrickKilnWork {
   if (now === work.lastAt) return work
-  if (work.rawWood < 2 || work.rawClay < 2 || work.stored >= GATHER_CAPACITY) {
+  if (
+    work.rawWood < WOOD_PER_BRICK ||
+    work.rawClay < CLAY_PER_BRICK ||
+    work.stored >= GATHER_CAPACITY
+  ) {
     return { ...work, lastAt: now }
   }
   let progress = work.progress + gatherPointsBetween(BRICK_KILN_TIMING, work.lastAt, now, rate)
   let rawWood = work.rawWood
   let rawClay = work.rawClay
   let stored = work.stored
-  while (progress >= 1 && rawWood >= 2 && rawClay >= 2 && stored < GATHER_CAPACITY) {
+  while (
+    progress >= 1 &&
+    rawWood >= WOOD_PER_BRICK &&
+    rawClay >= CLAY_PER_BRICK &&
+    stored < GATHER_CAPACITY
+  ) {
     progress -= 1
-    rawWood -= 2
-    rawClay -= 2
+    rawWood -= WOOD_PER_BRICK
+    rawClay -= CLAY_PER_BRICK
     stored += 1
   }
-  if (rawWood < 2 || rawClay < 2 || stored >= GATHER_CAPACITY) progress = 0
+  if (rawWood < WOOD_PER_BRICK || rawClay < CLAY_PER_BRICK || stored >= GATHER_CAPACITY) {
+    progress = 0
+  }
   return { ...work, rawWood, rawClay, stored, progress, lastAt: now }
 }
 

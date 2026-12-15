@@ -4,7 +4,7 @@ import { localKey, sameCoord } from '@src/game/core/hex/coords'
 
 import { GLOBAL_FRAME } from '@src/game/core/hex/parcels'
 
-import { EMPTY_RESOURCES, FLAT_TREND, storageTotal } from '@src/game/core/resources'
+import { EMPTY_RESOURCES, storageTotal } from '@src/game/core/resources'
 import { parseSave, serializeSave } from '@src/game/core/save'
 
 import { createGameWorld } from '@src/game/world/gameWorld'
@@ -49,10 +49,10 @@ describe('存档与时钟', () => {
     expect(restored.save().cleared).toContain(treeKey)
     expect(restored.save().seconds).toBe(200_000)
   })
-  it('旧档的存量与趋势只有老四项：缺的键补 0 / 补平，存一次再读照旧', () => {
+  it('旧档的存量只有老四项、趋势是旧结构：缺的键补 0，趋势一律平起步', () => {
     const world = createGameWorld({ startSeconds: 0 })
     const base = world.save()
-    // 老格式是故意的：JSON 一趟回来就是磁盘上只有四项的旧档
+    // 老格式是故意的：JSON 一趟回来就是磁盘上只有四项的旧档，趋势还是旧结构
     const oldSave = parseSave(
       JSON.stringify({
         ...base,
@@ -60,14 +60,18 @@ describe('存档与时钟', () => {
           ...base.storage,
           camp: { wood: 5, stone: 1, food: 2, fish: 3 },
           past: { wood: 5, stone: 1, food: 2, fish: 3 },
-          trends: { wood: FLAT_TREND, stone: FLAT_TREND, food: FLAT_TREND, fish: FLAT_TREND },
+          trends: { wood: { shown: 'up', pending: 'down' } },
         },
       }),
     )!
     const restored = createGameWorld({ save: oldSave })
     const view = restored.view()
     expect(view.storage).toEqual({ ...EMPTY_RESOURCES, wood: 5, stone: 1, food: 2, fish: 3 })
-    expect(view.resourceTrends.plank).toEqual(FLAT_TREND)
+    // 旧结构的趋势不迲：一律平起步，第一帧按当前状态判真
+    expect({ plank: view.resourceTrends.plank, wood: view.resourceTrends.wood }).toEqual({
+      plank: 'flat',
+      wood: 'flat',
+    })
     expect(storageTotal(view.storage)).toBe(11)
 
     // 存一次再读回：七项都在，数值照旧
@@ -81,7 +85,7 @@ describe('存档与时钟', () => {
       food: 2,
       fish: 3,
     })
-    expect(again.view().resourceTrends.coin).toEqual(FLAT_TREND)
+    expect(again.view().resourceTrends.coin).toBe('flat')
   })
   it('时间与倍率跟着宿主输入走，暂停与非法时长都不推进', () => {
     const world = createGameWorld({ startSeconds: 10 })

@@ -2,10 +2,8 @@
  * 时间栏下面的资源栏：AGE I 一行、AGE II 两行、AGE III 三行（分档在 `resourceRowsOf`），
  * 每段 图标 + 数值 + 趋势符号。
  *
- * 数字是仓储合计：生产建筑场里的存量、在途车、成熟田都不算，车送到仓储才涨。
- * 趋势看的是持有量（仓储 + 生产场存量 + 未卸货车 + 种植园库存 + 成熟田未采量），
- * 所以生产一起步箭头就动，不用等车到；方向由世界在整点采样结算，进死区算平，
- * 连续两个采样同向才翻。
+ * 数字是仓储合计；趋势箭头是生产减消费的净速率方向（`core/trend.ts`），
+ * 评估时刻量化到整半点（每小时 30 分，和整点扣粮错开），方向变了就翻。
  */
 import { For, type JSX } from 'solid-js'
 import type {
@@ -49,7 +47,7 @@ function ResourceCell(props: {
 }) {
   const name = strings.resources.name[props.kind]
   const value = (): string => formatResource(props.stock[props.kind])
-  const trend = (): ResourceTrend => props.trends[props.kind].shown
+  const trend = (): ResourceTrend => props.trends[props.kind]
   return (
     <span
       class="home_res-item"

@@ -147,16 +147,13 @@ export interface WarehouseStore {
   readonly stock: ResourceStock
 }
 
-/** 镇上仓储：营地一份 + 每座仓库一份 + 合计的 1 游戏小时前那一份 */
+/** 镇上仓储：营地一份 + 每座仓库一份 */
 export interface StoreState {
   /** 基础营地那一份：开局就有 */
   readonly camp: ResourceStock
   /** 每座仓库一条，落下即登记 */
   readonly warehouses: readonly WarehouseStore[]
-  /** 1 游戏小时前的持有合计(仓储 + 场内 + 在途,资源栏趋势) */
-  readonly past: ResourceStock
-  readonly sampledAt: number
-  /** 每种资源的趋势状态:整点采样结算,方向要连续两个采样才翻 */
+  /** 每种资源的趋势方向：按生产消费净速率判向（评估时刻量化到整半点） */
   readonly trends: TrendStates
 }
 
@@ -170,7 +167,7 @@ export const Supplies = Resource<SupplyState>()('Game/Supplies')
 
 /** 人口消耗：上一次结算的整点与那一餐的结果 */
 export interface ConsumptionState {
-  /** 上一次已经结算过的 6 小时整点（游戏秒） */
+  /** 上一次已经结算过的整点（游戏秒） */
   readonly lastMealAt: number
   /** 最近一餐的结果，给界面提示 */
   readonly last: MealTally & { readonly at: number }

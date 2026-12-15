@@ -13,7 +13,17 @@ import {
   workHoursOf,
 } from '@src/game/core/balance'
 import { gatherPointsBetween, type ProcessTiming } from '@src/game/core/hex/harvest'
+import type { ProcessRecipe } from '@src/game/core/resources'
 import type { WorkshopWork } from '@src/game/world/schema'
+
+/** 工坊配方：每件工具吃 2 木头 + 2 金属 */
+export const WORKSHOP_RECIPE: ProcessRecipe = {
+  output: 'tools',
+  inputs: { wood: 2, metal: 2 },
+}
+
+const WOOD_PER_TOOL = WORKSHOP_RECIPE.inputs.wood ?? 0
+const METAL_PER_TOOL = WORKSHOP_RECIPE.inputs.metal ?? 0
 
 /** 加工节奏：与砖窑同速，工作时段 4.5 小时一件工具，其余 9 小时 */
 export const WORKSHOP_TIMING: ProcessTiming = {
@@ -29,20 +39,25 @@ export const WORKSHOP_TIMING: ProcessTiming = {
  */
 export function stepTool(work: WorkshopWork, now: number, rate = 1): WorkshopWork {
   if (now === work.lastAt) return work
-  if (work.rawWood < 2 || work.rawMetal < 2 || work.stored >= GATHER_CAPACITY) {
+  if (work.rawWood < WOOD_PER_TOOL || work.rawMetal < METAL_PER_TOOL || work.stored >= GATHER_CAPACITY) {
     return { ...work, lastAt: now }
   }
   let progress = work.progress + gatherPointsBetween(WORKSHOP_TIMING, work.lastAt, now, rate)
   let rawWood = work.rawWood
   let rawMetal = work.rawMetal
   let stored = work.stored
-  while (progress >= 1 && rawWood >= 2 && rawMetal >= 2 && stored < GATHER_CAPACITY) {
+  while (
+    progress >= 1 &&
+    rawWood >= WOOD_PER_TOOL &&
+    rawMetal >= METAL_PER_TOOL &&
+    stored < GATHER_CAPACITY
+  ) {
     progress -= 1
-    rawWood -= 2
-    rawMetal -= 2
+    rawWood -= WOOD_PER_TOOL
+    rawMetal -= METAL_PER_TOOL
     stored += 1
   }
-  if (rawWood < 2 || rawMetal < 2 || stored >= GATHER_CAPACITY) progress = 0
+  if (rawWood < WOOD_PER_TOOL || rawMetal < METAL_PER_TOOL || stored >= GATHER_CAPACITY) progress = 0
   return { ...work, rawWood, rawMetal, stored, progress, lastAt: now }
 }
 

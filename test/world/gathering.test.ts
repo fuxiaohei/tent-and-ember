@@ -187,12 +187,12 @@ describe('采集与渔场', () => {
     expect(lumberOf(after).harvest?.remaining).toBe(Math.floor(targetWood - rate))
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
-    // 趋势把场里还没送走的木头算进来：仓储数字不动，持有量在涨；
-    // 连着两个整点采样都在涨，方向翻上来了
+    // 趋势按净速率判向：伐木在产木头就向上，不用等车送进仓储；
+    // 仓储数字要等送货车到，场里的存量先涨
     const storedOf = (view: ReturnType<typeof world.view>): number => lumberOf(view).harvest!.stored
     jumpTo(after.seconds + 3600)
     const sampled = world.view()
-    expect(sampled.resourceTrends.wood.shown).toBe('up')
+    expect(sampled.resourceTrends.wood).toBe('up')
     jumpTo(sampled.seconds + 600)
     const trending = world.view()
     expect(trending.storage.wood).toBe(sampled.storage.wood)

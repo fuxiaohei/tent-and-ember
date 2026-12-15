@@ -24,7 +24,7 @@ function fixtureSave(): GameSave {
     harvests: [],
     plantations: [],
     smokehouses: [{ coord: { col: 1, row: 2 }, rawWood: 3, rawFish: 4, stored: 5, progress: 0.25, lastAt: 120 }],
-    storage: { camp: EMPTY_RESOURCES, warehouses: [], past: EMPTY_RESOURCES, sampledAt: 0, trends: FLAT_TRENDS },
+    storage: { camp: EMPTY_RESOURCES, warehouses: [], trends: FLAT_TRENDS },
     carts: [],
     consumption: {
       lastMealAt: 0,

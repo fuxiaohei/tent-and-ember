@@ -1,69 +1,151 @@
 /**
- * 资源趋势的「持有量」：仓储里 + 生产建筑场里 + 还没卸货的车里 + 成熟田里没采的。
+ * 资源趋势：按「生产速率 − 消费速率」的净速率判方向，不看仓储搬运。
  *
- * 只看仓储会让趋势卡在送货车到达的那一刻；把场里的存量和在途车算进来，
- * 生产一开始就能看到上升，装车 / 到货只是换了存放位置，不会误报成涨落。
- * 成熟田的产量同理：熟了就该看得见，采进种植园库存后改记在库存上，不重复。
+ * 速率按评估时刻的游戏小时算：采集与加工跟昼夜两档节奏走，渔场与种植园冬季停；
+ * 消耗是口粮 / 柴火 / 维护的常态项，建造、买科技、商队这些一次性事件流不进来；
+ * coin 只有税收摊进来，用单独的小死区。
  */
-import type { BuildSite } from '@src/game/core/construction'
-import { fieldRemainingOf, fieldStageOf, type PlantationFarm } from '@src/game/core/farm'
-import type { CartTrip } from '@src/game/core/hex/delivery'
-import { GATHER_SPECS, type SiteHarvest } from '@src/game/core/hex/harvest'
-import type { BrickKilnWork, SawmillWork, SmokehouseWork, WorkshopWork } from '@src/game/world/schema'
-import { sameCoord } from '@src/game/core/hex/coords'
-import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
+import {
+  COIN_TREND_DEADBAND,
+  CROP_SPECS,
+  DAY_GAME_SECONDS,
+  TREND_RATE_DEADBAND,
+  VILLAGER_FUEL_GAME_SECONDS,
+  VILLAGER_MEAL_GAME_SECONDS,
+  VILLAGER_WINTER_MEAL_GAME_SECONDS,
+  workHoursOf,
+} from '@src/game/core/balance'
+import { MEAL_VALUE, upkeepCostOf, type MealKind } from '@src/game/core/consumption'
+import { isWorkHour } from '@src/game/core/gameTime'
+import { gatherRateAt, type ProcessTiming } from '@src/game/core/hex/harvest'
+import type { CropId } from '@src/game/core/hex/specimens'
+import {
+  EMPTY_RESOURCES,
+  kindsTable,
+  RESOURCE_KINDS,
+  trendFromRate,
+  type ProcessRecipe,
+  type ResourceKind,
+  type ResourceStock,
+  type TrendStates,
+} from '@src/game/core/resources'
+import { taxCoinsOf } from '@src/game/core/tax'
 
-function addKind(stock: ResourceStock, kind: ResourceKind, amount: number): ResourceStock {
-  if (!(amount > 0)) return stock
-  return { ...stock, [kind]: stock[kind] + amount }
+/** 一游戏小时的秒数 */
+const HOUR_SECONDS = 3600
+
+/**
+ * 评估时刻的整半点量化：速率参数按所在半点取（每小时 30 分，和整点的扣粮错开）；
+ * 翻向是大体的，不卡换季 / 黄昏的瞬间。
+ */
+export function trendSlotAt(now: number): number {
+  return Math.floor((now - HOUR_SECONDS / 2) / HOUR_SECONDS) * HOUR_SECONDS + HOUR_SECONDS / 2
 }
 
-/** 仓储合计 + 每座生产建筑场里的存量 + 锯木厂与熏鱼坊的原料与产品 + 未卸货的车 + 成熟田未采的产量；已卸货返程的车不重复算 */
-export function totalHeldResources(
-  storage: ResourceStock,
-  sites: readonly BuildSite[],
-  harvests: readonly SiteHarvest[],
-  farms: readonly PlantationFarm[],
-  sawmills: readonly SawmillWork[],
-  smokehouses: readonly SmokehouseWork[],
-  brickKilns: readonly BrickKilnWork[],
-  workshops: readonly WorkshopWork[],
-  carts: readonly CartTrip[],
-): ResourceStock {
-  let total = storage
+/** 一座采集场的速率事实：`efficiency` 是效率 × 机械倍率 */
+export interface GatherRateFact {
+  readonly resource: ResourceKind
+  readonly timing: ProcessTiming
+  readonly efficiency: number
+  /** 有活可干：有采集目标、场里不满仓 */
+  readonly ready: boolean
+}
 
-  for (const harvest of harvests) {
-    const site = sites.find((candidate) => sameCoord(candidate.coord, harvest.camp))
-    const resource = site === undefined ? undefined : GATHER_SPECS[site.building]?.resource
-    if (resource !== undefined) total = addKind(total, resource, harvest.stored)
+/** 一座加工坊的速率事实 */
+export interface ProcessRateFact {
+  readonly recipe: ProcessRecipe
+  readonly timing: ProcessTiming
+  readonly efficiency: number
+  /** 能开工：原料各够一件、产品不满仓 */
+  readonly ready: boolean
+}
+
+/** 一座种植园的速率事实 */
+export interface FarmRateFact {
+  readonly crop: CropId
+  readonly efficiency: number
+  /** 有熟田可采、场里不满仓 */
+  readonly ready: boolean
+}
+
+/** 算净速率要的全部事实：时刻按游戏小时给 */
+export interface TrendFacts {
+  /** 评估时刻的当天小时数 */
+  readonly hours: number
+  readonly winter: boolean
+  readonly people: number
+  /** 已建成的建筑数（含营地），维护费按它收 */
+  readonly buildings: number
+  readonly age: number
+  /** 年景柴火倍率 */
+  readonly fuelRate: number
+  /** 全城仓储合计：口粮拆分权重与「存量归 0 停计」的门 */
+  readonly stock: ResourceStock
+  readonly mealChoices: readonly MealKind[]
+  readonly gather: readonly GatherRateFact[]
+  readonly process: readonly ProcessRateFact[]
+  readonly farms: readonly FarmRateFact[]
+}
+
+/** 每种资源的净速率（点/游戏小时），形状复用存量表 */
+export function resourceRates(facts: TrendFacts): ResourceStock {
+  const rates: Record<ResourceKind, number> = { ...EMPTY_RESOURCES }
+  const add = (kind: ResourceKind, amount: number): void => {
+    if (amount !== 0) rates[kind] += amount
   }
-  for (const mill of sawmills) {
-    total = addKind(total, 'wood', mill.raw)
-    total = addKind(total, 'plank', mill.stored)
+
+  for (const site of facts.gather) {
+    if (!site.ready || (site.timing.pausesWhenFrozen === true && facts.winter)) continue
+    add(site.resource, gatherRateAt(site.timing, facts.hours) * HOUR_SECONDS * site.efficiency)
   }
-  for (const shop of smokehouses) {
-    total = addKind(total, 'wood', shop.rawWood)
-    total = addKind(total, 'fish', shop.rawFish)
-    total = addKind(total, 'smoked-fish', shop.stored)
-  }
-  for (const kiln of brickKilns) {
-    total = addKind(total, 'wood', kiln.rawWood)
-    total = addKind(total, 'clay', kiln.rawClay)
-    total = addKind(total, 'brick', kiln.stored)
-  }
-  for (const forge of workshops) {
-    total = addKind(total, 'wood', forge.rawWood)
-    total = addKind(total, 'metal', forge.rawMetal)
-    total = addKind(total, 'tools', forge.stored)
-  }
-  for (const farm of farms) {
-    total = addKind(total, 'food', farm.stored)
-    for (const field of farm.fields) {
-      if (fieldStageOf(field) === 'ripe') total = addKind(total, 'food', fieldRemainingOf(field))
+  for (const shop of facts.process) {
+    if (!shop.ready) continue
+    const output = gatherRateAt(shop.timing, facts.hours) * HOUR_SECONDS * shop.efficiency
+    add(shop.recipe.output, output)
+    for (const kind of RESOURCE_KINDS) {
+      const amount = shop.recipe.inputs[kind] ?? 0
+      if (amount > 0) add(kind, -output * amount)
     }
   }
-  for (const trip of carts) {
-    if (!trip.delivered) total = addKind(total, trip.kind, trip.load)
+  for (const farm of facts.farms) {
+    if (!farm.ready || facts.winter) continue
+    if (!isWorkHour(facts.hours, workHoursOf('plantation'))) continue
+    add('food', CROP_SPECS[farm.crop].harvestPerHour * farm.efficiency)
   }
-  return total
+
+  // 口粮：按勾选口粮的存量加权拆到各货（权重同 `pickMealKind`）；某货存量 0 就不担份额
+  const mealShare =
+    (HOUR_SECONDS / (facts.winter ? VILLAGER_WINTER_MEAL_GAME_SECONDS : VILLAGER_MEAL_GAME_SECONDS)) *
+    facts.people
+  let mealWeight = 0
+  for (const kind of facts.mealChoices) mealWeight += facts.stock[kind] * MEAL_VALUE[kind]
+  if (mealWeight > 0) {
+    for (const kind of facts.mealChoices) {
+      add(kind, -(mealShare * facts.stock[kind]) / mealWeight)
+    }
+  }
+
+  // 冬季柴火：每人 8 小时 1 点 × 年景倍率
+  if (facts.winter && facts.stock.wood > 0) {
+    add('wood', -((HOUR_SECONDS / VILLAGER_FUEL_GAME_SECONDS) * facts.people * facts.fuelRate))
+  }
+
+  // 建筑维护：每座每天 1 木、AGE2 起每两座向上取整 1 石，摊到小时
+  const upkeep = upkeepCostOf(facts.buildings, facts.age)
+  const upkeepShare = HOUR_SECONDS / DAY_GAME_SECONDS
+  if (facts.stock.wood > 0) add('wood', -upkeep.wood * upkeepShare)
+  if (facts.stock.stone > 0) add('stone', -upkeep.stone * upkeepShare)
+
+  // coin：税收摊到 24 小时，唯一常态增长
+  add('coin', (taxCoinsOf(facts.people) / DAY_GAME_SECONDS) * HOUR_SECONDS)
+
+  return { ...rates }
+}
+
+/** 净速率 → 全部资源的趋势方向；coin 用单独的小死区 */
+export function resourceTrends(facts: TrendFacts): TrendStates {
+  const rates = resourceRates(facts)
+  return kindsTable((kind) =>
+    trendFromRate(rates[kind], kind === 'coin' ? COIN_TREND_DEADBAND : TREND_RATE_DEADBAND),
+  )
 }

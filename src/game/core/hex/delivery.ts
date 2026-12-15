@@ -102,9 +102,6 @@ export function pickStockSource(
   return best === null ? null : best.coord
 }
 
-/** 资源趋势的采样间隔：每过一个游戏小时把持有量合计抄进 `past` */
-export const RESOURCE_TREND_GAME_SECONDS = 60 * 60
-
 /** 推车每格的游戏秒：推车按闲逛的 1.5 倍速度走 */
 export const CART_EDGE_GAME_SECONDS = VILLAGER_TILE_GAME_SECONDS / VILLAGER_CART_WALK_MULTIPLIER
 

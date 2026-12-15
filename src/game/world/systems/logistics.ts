@@ -11,7 +11,6 @@ import {
   cartDepartThreshold,
   cartQueueOrder,
   pickStoreForCart,
-  RESOURCE_TREND_GAME_SECONDS,
   startCartTrip,
   storeOptionsWithInFlight,
   type CartTrip,
@@ -28,16 +27,11 @@ import {
   withLinks,
 } from '@src/game/core/hex/roads'
 import {
-  addStock,
   EMPTY_RESOURCES,
-  RESOURCE_KINDS,
   storageTotal,
   storeResource,
-  trendStep,
   type ResourceKind,
-  type ResourceStock,
 } from '@src/game/core/resources'
-import { totalHeldResources } from '@src/game/core/trend'
 import {
   BrickKilns,
   Carts,
@@ -135,27 +129,6 @@ export const deliverResources = System(
     const campSite = sites.find((site) => isCampBuilding(site.building))
     let camp = store.camp
     let warehouses = store.warehouses
-
-    let past = store.past
-    let sampledAt = store.sampledAt
-    let trends = store.trends
-    /** 现在所有仓储的合计 */
-    const aggregate = (): ResourceStock =>
-      warehouses.reduce((stock, warehouse) => addStock(stock, warehouse.stock), camp)
-    /** 仓储 + 场内 + 在途：趋势看这一份，送车 / 卸货不会误报 */
-    const held = (): ResourceStock =>
-      totalHeldResources(aggregate(), sites, harvests, farms, mills, shops, kilns, forges, carts)
-    // 趋势:整点栅格上采样(和吃粮结算同拍),每过一个游戏小时判一次向
-    if (now - sampledAt >= RESOURCE_TREND_GAME_SECONDS) {
-      const current = held()
-      const stepped = { ...trends }
-      for (const kind of RESOURCE_KINDS) {
-        stepped[kind] = trendStep(trends[kind], past[kind], current[kind])
-      }
-      trends = stepped
-      past = current
-      sampledAt = Math.floor(now / RESOURCE_TREND_GAME_SECONDS) * RESOURCE_TREND_GAME_SECONDS
-    }
 
     /** 把一车放进目的地；交回塞不下的部分（目的地找不到时原样交回） */
     const deposit = (dest: TileCoord, kind: ResourceKind, amount: number): number => {
@@ -459,14 +432,8 @@ export const deliverResources = System(
     if (nextShops !== shops) resources.smokehouses.set(nextShops)
     if (nextKilns !== kilns) resources.brickKilns.set(nextKilns)
     if (nextForges !== forges) resources.workshops.set(nextForges)
-    if (
-      camp !== store.camp ||
-      warehouses !== store.warehouses ||
-      past !== store.past ||
-      sampledAt !== store.sampledAt ||
-      trends !== store.trends
-    ) {
-      resources.storage.set({ camp, warehouses, past, sampledAt, trends })
+    if (camp !== store.camp || warehouses !== store.warehouses) {
+      resources.storage.set({ camp, warehouses, trends: store.trends })
     }
   },
 )

@@ -1108,7 +1108,7 @@ export const en = {
       'Winter freezes the lake; fish recover under the ice.',
       'Buildings cost wood and stone — the card shows the price.',
       'Click a tile to inspect its terrain and resources.',
-      'Trend arrows show whether stock is rising or falling.',
+      'Trend arrows show whether production is outpacing consumption.',
       'Quarries dig stone near the rocks around them.',
       'Lumberjacks follow the harvest — one tile at a time.',
     ],

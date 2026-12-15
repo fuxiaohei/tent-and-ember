@@ -115,26 +115,22 @@ export function restoreWorld({
   const lastMealAt =
     Math.floor(startSeconds / VILLAGER_MEAL_SETTLE_GAME_SECONDS) *
     VILLAGER_MEAL_SETTLE_GAME_SECONDS
-  /** 载入的仓储：趋势快照是后加的，旧档补一份平的；存量缺的资源键补 0 */
+  /** 载入的仓储：趋势是纯读数，读档一律平起步、下个整点翻真；存量缺的资源键补 0 */
   const storage: StoreState =
     saved === undefined
       ? {
           camp: resources ?? DEFAULT_RESOURCES,
           warehouses: [],
-          past: resources ?? DEFAULT_RESOURCES,
-          sampledAt: startSeconds,
           trends: FLAT_TRENDS,
         }
       : {
-          ...saved.storage,
           camp: { ...EMPTY_RESOURCES, ...saved.storage.camp },
           warehouses: saved.storage.warehouses.map((entry) => ({
             ...entry,
             building: entry.building ?? 'warehouse',
             stock: { ...EMPTY_RESOURCES, ...entry.stock },
           })),
-          past: { ...EMPTY_RESOURCES, ...saved.storage.past },
-          trends: { ...FLAT_TRENDS, ...saved.storage.trends },
+          trends: FLAT_TRENDS,
         }
   /** 镇上仓储合计：订单进池判定用 */
   const stock = storage.warehouses.reduce(

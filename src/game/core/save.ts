@@ -19,6 +19,7 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import type { Villager } from '@src/game/core/villagers'
 import type { ArrivalsState, FestivalState, OrdersState, PetitionState } from '@src/game/world/schema'
 import type { MealKind } from '@src/game/core/consumption'
+import type { ResourceStock } from '@src/game/core/resources'
 import type { SupplyState } from '@src/game/core/supplies'
 import type {
   ChronicleState,
@@ -39,6 +40,16 @@ import type {
 export interface SavedPlantation extends Omit<PlantationFarm, 'crop' | 'fields'> {
   readonly crop?: CropId
   readonly fields: readonly (Omit<FarmField, 'crop'> & { readonly crop?: CropId })[]
+}
+
+/**
+ * 存档里的仓储：0.4.7-1 趋势改按生产消费速率算、不再存快照；旧档多出的
+ * `past` / `sampledAt` 与旧结构的 `trends` 都忽略，读档一律平起步。
+ */
+export type SavedStore = Omit<StoreState, 'trends'> & {
+  readonly past?: ResourceStock
+  readonly sampledAt?: number
+  readonly trends?: unknown
 }
 
 export interface GameSave {
@@ -76,8 +87,8 @@ export interface GameSave {
   readonly brickKilns?: readonly BrickKilnWork[]
   /** 工坊生产状态：旧档没有这个字段，按空表读 */
   readonly workshops?: readonly WorkshopWork[]
-  /** 仓储:营地 + 各仓库 + 趋势快照 */
-  readonly storage: StoreState
+  /** 仓储:营地 + 各仓库 + 趋势方向 */
+  readonly storage: SavedStore
   /** 在途推车 */
   readonly carts: readonly CartTrip[]
   /** 住址工具架与仓库送货小车：旧档没有这个字段，按空架 / 无在途车读 */
@@ -217,9 +228,7 @@ function isGameSave(data: unknown): data is GameSave {
   if (
     !isRecord(data.storage) ||
     !isRecord(data.storage.camp) ||
-    !isArray(data.storage.warehouses) ||
-    !isRecord(data.storage.past) ||
-    typeof data.storage.sampledAt !== 'number'
+    !isArray(data.storage.warehouses)
   ) {
     return false
   }
