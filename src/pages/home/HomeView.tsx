@@ -22,6 +22,7 @@ import { readSave, readSaves, writeManualSave, writeSave } from '@src/game/saveS
 import { type Weather } from '@src/game/core/weather'
 import {
   createGameDriver,
+  type CameraMode,
   type FoundedView,
   type GameDriver,
   type WorldView,
@@ -90,6 +91,7 @@ export interface HomeViewProps {
 
 export function HomeView(props: HomeViewProps) {
   let container!: HTMLDivElement
+  const [mode, setMode] = createSignal<CameraMode>('pan')
   /** 不能建造 / 人口增长的提示气泡；同一时间只留一条 */
   const [bubble, setBubble] = createSignal<TileBubble | null>(null)
   /** 底部哪一颗钮的弹层开着：Town 面板 / 建造菜单 / Trade Dock / 镇志互斥，同一时刻只开一个 */
@@ -376,6 +378,12 @@ export function HomeView(props: HomeViewProps) {
     driver.setSpeed(paused ? 0 : DEFAULT_SPEED)
     setSpeed(driver.speed())
   })
+
+  /** 切拖拽模式：驱动层拿它决定左键拖拽是平移还是旋转 */
+  const pickMode = (next: CameraMode): void => {
+    setMode(next)
+    driver?.setCameraMode(next)
+  }
 
   /** 切倍率：先亮按钮，下一帧世界把它写进时间资源 */
   const pickSpeed = (next: GameSpeed): void => {
@@ -712,8 +720,10 @@ export function HomeView(props: HomeViewProps) {
           )}
         </div>
         <HomeToolbar
+          mode={mode()}
           zoom={zoom()}
           speed={speed()}
+          onPickMode={pickMode}
           onReset={() => driver?.resetView()}
           onTogglePause={togglePause}
           onPickSpeed={pickSpeed}

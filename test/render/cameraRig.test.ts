@@ -60,29 +60,4 @@ describe('正交相机', () => {
       zoom: 1,
     })
   })
-
-  it('默认拖拽横向平移、纵向俯仰且方位不动；自由平移能走竖直，旋转仍改方位', () => {
-    const rig = createRig()
-    const start = rig.targetPoint
-    rig.panTilt(100, 0)
-    expect(rig.view.azimuth).toBeCloseTo(DEFAULT_AZIMUTH)
-    expect(rig.view.elevation).toBeCloseTo(DEFAULT_ELEVATION)
-    expect(Math.hypot(rig.targetPoint.x - start.x, rig.targetPoint.z - start.z)).toBeCloseTo(2.5)
-
-    const afterPan = rig.targetPoint
-    rig.panTilt(0, 100)
-    expect(rig.targetPoint).toEqual(afterPan)
-    expect(rig.view.elevation).toBeGreaterThan(DEFAULT_ELEVATION)
-    rig.panTilt(0, 100000)
-    expect(rig.view.elevation).toBeCloseTo((Math.PI / 180) * 85)
-    rig.panTilt(0, -100000)
-    expect(rig.view.elevation).toBeCloseTo((Math.PI / 180) * 15)
-
-    const beforeFreePan = rig.targetPoint
-    rig.pan(0, 100)
-    expect(rig.targetPoint.z).not.toBeCloseTo(beforeFreePan.z)
-
-    rig.rotate(100, 0)
-    expect(rig.view.azimuth).not.toBeCloseTo(DEFAULT_AZIMUTH)
-  })
 })

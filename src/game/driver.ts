@@ -27,6 +27,7 @@ import { nextSelectedTile } from '@src/game/core/hex/tileSelection'
 import {
   createHexGridScene,
   type BuildMode,
+  type CameraMode,
   type HexGridScene,
   type SiteOnIsland,
 } from '@src/game/render/hexGridScene'
@@ -94,6 +95,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let parcelsSeen = lastView.parcels.length
   /** 地图整副要换（拓土 / 读档）：场景可能还没挂好，帧同步里补换 */
   let mapDirty = false
+  let cameraMode: CameraMode = 'pan'
   let weather: Weather = DEFAULT_WEATHER
   let season: SeasonKind = DEFAULT_SEASON
   /** 日夜交替开关：关 = 场景定格白天 */
@@ -226,6 +228,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
 
   const selectVillager = (id: number | null): void => applyVillager(id, false)
   const focusVillager = (id: number | null): void => applyVillager(id, true)
+
+  const setCameraMode = (mode: CameraMode): void => {
+    cameraMode = mode
+    scene?.setMode(mode)
+  }
 
   const setWeather = (next: Weather): void => {
     weather = next
@@ -542,6 +549,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         }
         scene = created
         // 建场景期间可能已经点过工具栏：按当前状态补一次
+        created.setMode(cameraMode)
         created.setWeather(weather)
         created.setSeason(season)
         created.setDayNight(dayNight)
@@ -619,6 +627,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     loadGame,
     setSpeed,
     togglePause,
+    setCameraMode,
     setWeather,
     setWeatherPin,
     setSeason,

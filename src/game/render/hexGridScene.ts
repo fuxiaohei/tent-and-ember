@@ -82,6 +82,9 @@ const TILE_WIDTH_PX = 70
 /** 1× 时一个世界单位占多少 CSS 像素 */
 const PIXELS_PER_UNIT = TILE_WIDTH_PX / TILE_WIDTH
 
+export type { CameraMode } from '@src/game/render/scenePointer'
+import type { CameraMode } from '@src/game/render/scenePointer'
+
 /** 放置模式：场景只拿判定给虚影上色、按 id 取几何与范围，规则一行都不在这儿 */
 export interface BuildMode {
   /** 正在落哪一座：虚影取它的几何与朝向，覆盖范围按它的半径 */
@@ -130,6 +133,8 @@ export interface HexGridSceneOptions {
 }
 
 export interface HexGridScene {
+  /** 切拖拽模式：平移或旋转 */
+  setMode(mode: CameraMode): void
   /** 选中格描边；`null` 收起 */
   setSelected(coord: TileCoord | null): void
   /** 选中小人：人圈摆到他脚底、逐帧跟着走；`null` 收起。与选中格并存 */
@@ -527,11 +532,13 @@ export async function createHexGridScene(
   }
 
   const canvas = renderer.domElement
+  let mode: CameraMode = 'pan'
   const pointer = createPointerController({
     canvas,
     rig,
     grid,
     tiles: liveTiles,
+    mode: () => mode,
     isPlacing,
     setHover,
     clearHover,
@@ -555,6 +562,9 @@ export async function createHexGridScene(
   const stats = options.onStatsChange ? createStatsTicker(renderer, options.onStatsChange) : null
 
   return {
+    setMode(next: CameraMode): void {
+      mode = next
+    },
     setSelected(coord: TileCoord | null): void {
       selection.place(coord)
       refreshCoverage()

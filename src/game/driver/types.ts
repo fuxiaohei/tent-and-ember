@@ -21,6 +21,7 @@ import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { HomeSupply, SupplySummary } from '@src/game/core/supplies'
 import type {
+  CameraMode,
   HexGridScene,
   HexGridSceneOptions,
   SceneStats,
@@ -38,6 +39,7 @@ export type {
 
 export type {
   BuildMode,
+  CameraMode,
   HexGridScene,
   HexGridSceneOptions,
   SceneStats,
@@ -224,6 +226,8 @@ export interface GameDriver {
   setSpeed(speed: GameSpeed): void
   /** 暂停 ↔ 继续：继续时回到暂停前的倍率 */
   togglePause(): void
+  /** 镜头拖拽行为：平移 / 旋转 */
+  setCameraMode(mode: CameraMode): void
   /** 天气：多云铺云影，雨天再下雨 */
   setWeather(weather: Weather): void
   /** 调试栏钉住的天气：钉住期间雪量直接按它到位；`null` = 回自动档按天气过程走 */

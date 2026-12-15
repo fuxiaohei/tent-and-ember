@@ -1,6 +1,5 @@
 /**
- * 网格场景的指针交互：左键拖拽横向平移 + 纵向俯仰，Shift 自由平移，右键旋转；
- * 滚轮缩放、点击选中地块或小人。
+ * 网格场景的指针交互：拖拽平移 / 旋转、滚轮缩放、点击选中地块或小人。
  */
 import { Plane, Raycaster, Vector2, Vector3 } from 'three/webgpu'
 import { tileAtFramePoint, type TileCoord } from '@src/game/core/hex/coords'
@@ -8,6 +7,8 @@ import type { MapShape } from '@src/game/core/hex/mapShape'
 import type { TileMap } from '@src/game/core/hex/tiles'
 import { pickVillagerAt } from '@src/game/core/villagers'
 import type { CameraRig } from '@src/game/render/cameraRig'
+
+export type CameraMode = 'pan' | 'rotate'
 
 /** 指针移动不超过这个像素数仍算点击 */
 const DRAG_THRESHOLD_PX = 4
@@ -19,6 +20,7 @@ export interface PointerDeps {
   rig: CameraRig
   grid: MapShape
   tiles: TileMap
+  mode(): CameraMode
   isPlacing(): boolean
   setHover(coord: TileCoord | null): void
   clearHover(): void
@@ -36,16 +38,7 @@ export interface PointerDeps {
 
 export function createPointerController(deps: PointerDeps) {
   const { canvas, rig, grid, tiles } = deps
-  type DragKind = 'mixed' | 'freePan' | 'orbit'
-  let drag: {
-    x: number
-    y: number
-    startX: number
-    startY: number
-    moved: boolean
-    button: number
-    kind: DragKind
-  } | null = null
+  let drag: { x: number; y: number; startX: number; startY: number; moved: boolean } | null = null
 
   const raycaster = new Raycaster()
   const pointerNdc = new Vector2()
@@ -86,8 +79,8 @@ export function createPointerController(deps: PointerDeps) {
   }
 
   const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 && event.button !== 2) return
-    // 手动接管镜头：飞行让位；手势类型按下时锁定
+    if (event.button !== 0) return
+    // 手动接管镜头：飞行让位
     deps.cancelFly()
     drag = {
       x: event.clientX,
@@ -95,8 +88,6 @@ export function createPointerController(deps: PointerDeps) {
       startX: event.clientX,
       startY: event.clientY,
       moved: false,
-      button: event.button,
-      kind: event.button === 2 ? 'orbit' : event.shiftKey ? 'freePan' : 'mixed',
     }
     canvas.setPointerCapture(event.pointerId)
   }
@@ -122,20 +113,19 @@ export function createPointerController(deps: PointerDeps) {
     }
     drag.x = event.clientX
     drag.y = event.clientY
-    if (drag.kind === 'orbit') {
+    if (deps.mode() === 'rotate') {
       rig.rotate(dx, dy)
       deps.applyViewYaw(rig.view.azimuth)
-    } else if (drag.kind === 'freePan') rig.pan(dx, dy)
-    else rig.panTilt(dx, dy)
+    } else rig.pan(dx, dy)
     deps.render()
   }
 
   const onPointerUp = (event: PointerEvent): void => {
     if (drag === null) return
-    const { moved, startX, startY, button } = drag
+    const { moved, startX, startY } = drag
     drag = null
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
-    if (button !== 0 || moved) return
+    if (moved) return
     if (deps.isPlacing()) {
       const coord = tileAtPointer(startX, startY)
       if (coord !== null) deps.onPlace?.(coord)
@@ -160,10 +150,6 @@ export function createPointerController(deps: PointerDeps) {
     deps.clearHover()
   }
 
-  const onContextMenu = (event: MouseEvent): void => {
-    event.preventDefault()
-  }
-
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault()
     deps.cancelFly()
@@ -180,7 +166,6 @@ export function createPointerController(deps: PointerDeps) {
   canvas.addEventListener('pointercancel', onPointerCancel)
   canvas.addEventListener('pointerleave', onPointerLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
-  canvas.addEventListener('contextmenu', onContextMenu)
 
   const dispose = (): void => {
     canvas.removeEventListener('pointerdown', onPointerDown)
@@ -189,7 +174,6 @@ export function createPointerController(deps: PointerDeps) {
     canvas.removeEventListener('pointercancel', onPointerCancel)
     canvas.removeEventListener('pointerleave', onPointerLeave)
     canvas.removeEventListener('wheel', onWheel)
-    canvas.removeEventListener('contextmenu', onContextMenu)
   }
 
   return { dispose }

@@ -98,17 +98,6 @@ export class CameraRig {
     this.apply()
   }
 
-  /** 默认拖拽：横向沿屏幕平移、纵向改俯角，一次更新视角 */
-  panTilt(dx: number, dy: number): void {
-    const right = new Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0)
-    const worldPerPixel =
-      (this.camera.top - this.camera.bottom) / (this.zoom * this.viewportHeight)
-    this.target.addScaledVector(right, -dx * worldPerPixel)
-    this.clampTarget()
-    this.elevation = clamp(this.elevation + dy * ROTATE_SPEED, MIN_ELEVATION, MAX_ELEVATION)
-    this.apply()
-  }
-
   /** 目标点的世界坐标（lookAt 点） */
   get targetPoint(): { readonly x: number; readonly z: number } {
     return { x: this.target.x, z: this.target.z }

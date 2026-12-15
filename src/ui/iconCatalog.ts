@@ -55,6 +55,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'Moon',
     'Music',
     'MusicOff',
+    'Pan',
     'Pause',
     'PauseMark',
     'People',
