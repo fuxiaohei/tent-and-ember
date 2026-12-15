@@ -4,7 +4,7 @@
  * `?seed=` 直达游戏,不走启动页。
  */
 import { Show, createSignal, onCleanup } from 'solid-js'
-import { mapNameOf } from '@src/game/core/mapName'
+import { mapNameOf, randomMapName } from '@src/game/core/mapName'
 import { DEFAULT_TERRAIN, type TerrainKind } from '@src/game/core/balance'
 import { parseSeed, parseTerrain } from '@src/game/core/seed'
 import { HomeView } from '@src/pages/home/HomeView'
@@ -145,6 +145,12 @@ export function StartView() {
     setNameError(false)
   }
 
+  /** 随机地名：只换名字，种子与地形档不动 */
+  const handleRandomName = (): void => {
+    setState((current) => rename(current, randomMapName(current.name)))
+    setNameError(false)
+  }
+
   /** 开始:名字必填,trim 后为空只弹提示 */
   const handleStart = (): void => {
     const current = state()
@@ -245,6 +251,7 @@ export function StartView() {
                 nameError={nameError()}
                 onRefresh={handleRefresh}
                 onRename={handleRename}
+                onRandomName={handleRandomName}
                 onTerrain={(terrain) => setState({ ...state(), terrain })}
                 onStart={handleStart}
               />

@@ -1803,7 +1803,8 @@ button.home_villager-link:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.start_seed-refresh {
+.start_seed-refresh,
+.start_name-refresh {
   padding: 6px 14px;
   border: 1px solid #d4d4d8;
   border-radius: 999px;
@@ -1816,7 +1817,8 @@ button.home_villager-link:focus-visible {
   transition: border-color 0.15s ease;
 }
 
-.start_seed-refresh:hover {
+.start_seed-refresh:hover,
+.start_name-refresh:hover {
   border-color: #a1a1aa;
 }
 
@@ -1836,6 +1838,13 @@ button.home_villager-link:focus-visible {
   max-height: calc(100vh - 340px);
   height: auto;
   align-self: center;
+}
+
+.start_name-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .start_name-label {

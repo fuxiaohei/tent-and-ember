@@ -23,6 +23,7 @@ export interface NewGamePanelProps {
   readonly nameError: boolean
   readonly onRefresh: () => void
   readonly onRename: (name: string) => void
+  readonly onRandomName: () => void
   readonly onTerrain: (terrain: TerrainKind) => void
   readonly onStart: () => void
 }
@@ -70,9 +71,19 @@ export function NewGamePanel(props: NewGamePanelProps) {
       <div class="start_mapcard">
         <MiniMap seed={props.state.seed} terrain={props.state.terrain} />
       </div>
-      <label class="start_name-label" for="start-map-name">
-        {strings.start.mapName}
-      </label>
+      <div class="start_name-head">
+        <label class="start_name-label" for="start-map-name">
+          {strings.start.mapName}
+        </label>
+        <button
+          type="button"
+          class="start_name-refresh"
+          title={strings.start.randomNameHint}
+          onClick={() => props.onRandomName()}
+        >
+          {strings.start.randomName}
+        </button>
+      </div>
       <input
         id="start-map-name"
         ref={nameInput}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAP_NAME_WORDS, mapNameOf } from '@src/game/core/mapName'
+import { MAP_NAME_WORDS, mapNameOf, randomMapName } from '@src/game/core/mapName'
 import { DEFAULT_SEED } from '@src/game/core/seed'
 
 describe('地图名字', () => {
@@ -11,5 +11,13 @@ describe('地图名字', () => {
       expect(mapNameOf(seed)).toBe(mapNameOf(seed))
       expect(MAP_NAME_WORDS).toContain(mapNameOf(seed))
     }
+  })
+
+  it('随机地名来自词表，且不会连续抽到同一个名字', () => {
+    const words: readonly string[] = MAP_NAME_WORDS
+    const current = words[0]
+    const picks = Array.from({ length: 100 }, () => randomMapName(current))
+    expect(picks.every((name) => name !== current && words.includes(name))).toBe(true)
+    expect(words.includes(randomMapName())).toBe(true)
   })
 })

@@ -1084,6 +1084,8 @@ export const en = {
     refresh: 'New map',
     refreshHint: 'Reroll the map (keeps the name)',
     mapName: 'Map name',
+    randomName: 'Random name',
+    randomNameHint: 'Pick a random name (keeps the seed)',
     /** 名字为空、点开始时的红字提示 */
     nameError: 'Please enter a name',
     /** 地形四选一 */

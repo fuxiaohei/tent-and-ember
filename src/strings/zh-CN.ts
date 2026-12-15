@@ -859,6 +859,8 @@ export const zhCN = {
     refresh: '换一张图',
     refreshHint: '重新生成地图（名字不变）',
     mapName: '地图名',
+    randomName: '随机地名',
+    randomNameHint: '随机换一个地名（不影响种子）',
     /** 名字为空、点开始时的红字提示 */
     nameError: '请输入名字',
     /** 地形四选一 */
