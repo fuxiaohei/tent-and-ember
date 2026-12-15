@@ -43,6 +43,7 @@ import { lakePairSum } from '@src/game/render/terrainPalette'
 import { NIGHT_SKY, dayTintAt, nightnessAt } from '@src/game/render/dayTint'
 import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMaterial'
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
+import type { SnowCoverStamp } from '@src/game/core/snowCover'
 import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
 import { createGroundLayer } from '@src/game/render/sceneGround'
 import { createSceneReveal } from '@src/game/render/reveal'
@@ -115,6 +116,8 @@ export interface HexGridSceneOptions {
   readonly tiles: TileMap
   /** 树与石头的位置：由世界快照给 */
   readonly props: MapProps
+  /** 积雪上下文：缺省无雪（地图预览这类不带雪量的页面） */
+  readonly snow?: SnowCoverStamp
   /** 点击地块时回调；`null` 表示点到空白 */
   onTileClick?: (coord: TileCoord | null) => void
   /** 点到小人身上（拾取优先于地块）时回调 */
@@ -170,6 +173,8 @@ export interface HexGridScene {
   setGuests(guests: GuestScene | null, leaving?: boolean): void
   /** 同步土路：路段换了数组才重铺泥痕 */
   setRoads(roads: readonly RoadLink[]): void
+  /** 同步积雪上下文：雪量变了逐件重上色（直切，布局与 draw call 不变） */
+  setSnow(next: SnowCoverStamp): void
   /** 同步石板路科技：切换路面样式 */
   setStoneRoads(stone: boolean): void
   /** 同步格子表：砍树 / 采石后可走范围会变，居民层的路线兜底读新表 */
@@ -223,6 +228,8 @@ export async function createHexGridScene(
   let currentProps = options.props
   /** 地图会整体换（扩展地图长格子）：各层手里那张格子表是委托的，换表只换这一处 */
   let mapGrid = options.grid
+  /** 当前积雪上下文：场景按它逐件挑盖雪的件 */
+  let currentSnow: SnowCoverStamp = options.snow ?? { seed: mapGrid.seed, year: 0, level: 0 }
   let currentTiles = options.tiles
   const liveTiles: TileMap = {
     get: (coord) => currentTiles.get(coord),
@@ -298,6 +305,7 @@ export async function createHexGridScene(
     setTrees,
     setRocks,
     setDeposits,
+    recolorSnow,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,
@@ -310,6 +318,7 @@ export async function createHexGridScene(
     sceneTint,
     seasonBlend,
     season: () => season,
+    snow: () => currentSnow,
     reveal,
   })
 
@@ -627,6 +636,18 @@ export async function createHexGridScene(
       setTrees(props.trees)
       setRocks(props.rocks)
       setDeposits(props.deposits ?? [])
+      render()
+    },
+    setSnow(next: SnowCoverStamp): void {
+      if (
+        next.level === currentSnow.level &&
+        next.year === currentSnow.year &&
+        next.seed === currentSnow.seed
+      ) {
+        return
+      }
+      currentSnow = next
+      recolorSnow()
       render()
     },
     setVillagers(

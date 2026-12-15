@@ -961,3 +961,14 @@ export const WAREHOUSE_DELIVERY_RADIUS = 48
 
 /** 小车在每个住址停靠的占位时长（游戏秒）：30 分钟 */
 export const WAREHOUSE_DELIVERY_STOP_GAME_SECONDS = 30 * 60
+
+// —— 积雪覆盖 ——
+
+/** 下雪时每游戏小时的积雪速度（盖雪件数占总数的比例） */
+export const SNOW_ACCUM_PER_HOUR = 0.01
+
+/** 积雪封顶：最多盖到总件数的两成 */
+export const SNOW_MAX = 0.2
+
+/** 不下雪时每游戏小时的化雪速度（盖雪件数占总数的比例） */
+export const SNOW_MELT_PER_HOUR = 0.03

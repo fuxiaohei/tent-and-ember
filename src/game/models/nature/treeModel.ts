@@ -267,6 +267,8 @@ function pushTree(
   bendZ: number,
   variant = 0,
   palette: TreeColors = TREE_COLORS,
+  /** 这棵树自己的雪盖 0/1：世界按雪量逐件打；与色板的雪取更满的那份 */
+  treeSnow = 0,
 ): void {
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
@@ -285,8 +287,9 @@ function pushTree(
   const tierColor = (tier: number): Color =>
     palette.tiers[base + tier]!.clone().lerp(palette.tip, 0.1 + tier * 0.12)
   // 雪盖：尖顶那圈锥面往雪色描（松树每层枝叶、圆冠每团的顶），裙边照旧是树色
+  const cover = Math.max(palette.snow, treeSnow)
   const capColor = (tier: number): Color =>
-    palette.snow > 0 ? tierColor(tier).lerp(PALETTE.snow, palette.snow * 0.8) : tierColor(tier)
+    cover > 0 ? tierColor(tier).lerp(PALETTE.snow, cover * 0.8) : tierColor(tier)
 
   // 圆冠树：高干 + 两三团圆球，不走松树的层叠枝叶
   if (variant === 2) {
@@ -354,6 +357,7 @@ export function buildTreeBatch(trees: readonly TreeItem[], palette: TreeColors):
       tree.bendZ,
       tree.variant,
       palette,
+      tree.snow ?? 0,
     )
     pushTreeSway(sway, positions, firstVertex, {
       scale: tree.scale,
@@ -406,6 +410,7 @@ export function collectTreeColors(
       tree.bendZ,
       tree.variant,
       palette,
+      tree.snow ?? 0,
     )
   }
   return colors

@@ -136,6 +136,7 @@ export const growPlantings = System(
             ...tree,
             scale: tree.scale * YOUNG_TREE_SCALE,
             wood: 0,
+            young: true,
           }))
           props = withTrees(props, pick, young)
           groves.push({ coord: pick, cover, grown: 0 })

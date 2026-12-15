@@ -26,6 +26,7 @@ import {
   type MealTally,
 } from '@src/game/core/consumption'
 import type { ExperienceView } from '@src/game/core/experience'
+import type { SnowCoverStamp } from '@src/game/core/snowCover'
 import type { FarmFieldView } from '@src/game/core/farm'
 import type { FestivalCost } from '@src/game/core/festival'
 import type { FishStock } from '@src/game/core/hex/fish'
@@ -472,6 +473,8 @@ export interface WorldView {
   readonly clock: GameClock
   /** 地图形状 */
   readonly grid: MapShape
+  /** 积雪上下文：渲染按它逐件挑盖雪的件 */
+  readonly snow: SnowCoverStamp
   /** 第二块地的方向：seed 摇定，读档不重摇 */
   readonly expansion: ExpansionDirection
   /** 已解锁的地块号（0 = 主岛） */

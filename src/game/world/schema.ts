@@ -175,6 +175,16 @@ export interface ConsumptionState {
 
 export const Consumption = Resource<ConsumptionState>()('Game/Consumption')
 
+/** 积雪覆盖：盖雪件数占总数的比例与上一次雪量结算的整点 */
+export interface SnowCoverState {
+  /** 盖雪件数占总数的比例（0~`SNOW_MAX`） */
+  readonly level: number
+  /** 上一次雪量结算的整点（游戏秒） */
+  readonly hourAt: number
+}
+
+export const SnowCover = Resource<SnowCoverState>()('Game/SnowCover')
+
 /** 小镇口粮选择：只吃勾选的种类，至少一种（读档时由 `normalizeMealChoices` 兜底） */
 export interface MealPlanState {
   readonly choices: readonly MealKind[]

@@ -471,6 +471,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     }
     scene?.setTime(clockOverride ?? next.seconds)
     scene?.setProps(next.props)
+    scene?.setSnow(next.snow)
     scene?.setTiles(next.tiles)
     scene?.setSites(siteList(next))
     scene?.setCaravan(next.caravan)
@@ -523,6 +524,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       grid: initial.grid,
       tiles: initial.tiles,
       props: initial.props,
+      snow: initial.snow,
       // 显形系统挂着（先全常显）：买地那拍才能放解锁显形
       revealOf: ALWAYS_SHOWN,
       onTileClick: select,

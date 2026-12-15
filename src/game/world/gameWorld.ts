@@ -38,6 +38,7 @@ import {
   BrickKilns,
   Chronicle,
   Consumption,
+  SnowCover,
   Experience,
   Expansion,
   Festival,
@@ -66,6 +67,7 @@ import {
   Arrivals,
   type ChronicleState,
   type ConsumptionState,
+  type SnowCoverState,
   type FestivalState,
   type HostInputState,
   type PetitionState,
@@ -273,6 +275,14 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
               last: { ...EMPTY_MEAL_TALLY, ...saved.consumption.last },
             }) satisfies ConsumptionState,
       ],
+      // 积雪是后加的：旧档没有这个字段，从无雪起步；整点刻度对齐开局那一拍
+      [
+        SnowCover,
+        {
+          level: saved?.snowCover?.level ?? 0,
+          hourAt: saved?.snowCover?.hourAt ?? lastMealAt,
+        } satisfies SnowCoverState,
+      ],
       // 心情是后加的：旧档村民没这个字段，按基准线读
       [
         Villagers,
@@ -372,6 +382,7 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     carts: required(Carts),
     supplies: required(Supplies),
     consumption: required(Consumption),
+    snowCover: required(SnowCover),
     mealChoices: required(MealPlan).choices,
     experience: required(Experience).state,
     chronicle: required(Chronicle),

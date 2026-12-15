@@ -131,6 +131,8 @@ export interface TreePlacement extends TileCoord {
   readonly swayRate: number
   /** 这棵树的木头量（`WOOD_PER_TREE` 闭区间） */
   readonly wood: number
+  /** 幼林标：种下未长成的小树（缩小版、木头 0），不参与盖雪 */
+  readonly young?: boolean
 }
 
 /** 一棵树的木头量：只看 seed 与格子 / 序号，[下限, 上限] 闭区间 */

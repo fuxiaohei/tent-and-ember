@@ -71,7 +71,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 |---|---|
 | 地图形状、地形、树石鱼 | `core/balance.ts`、`core/hex/`、`render/terrainPalette.ts` |
 | 扩展地图、补丁、新土地矿点 | `core/hex/{mapShape,parcels,deposits}.ts`、`world/systems/expansion.ts`、`pages/map/`、`render/sceneProps.ts` |
-| 时间、季节、天气、昼夜 | `core/gameTime.ts`、`core/season.ts`、`core/weather.ts`、`core/dayPhase.ts`、`render/dayTint.ts` |
+| 时间、季节、天气、昼夜 | `core/gameTime.ts`、`core/season.ts`、`core/weather.ts`、`core/dayPhase.ts`、`core/snowCover.ts`、`world/systems/snowCover.ts`、`render/dayTint.ts` |
 | 资源、仓储、趋势 | `core/{resources,trend}.ts`、`world/systems/{logistics,consumption}.ts`、`pages/home/ResourceBar.tsx` |
 | 住址工具架、仓库送货小车 | `core/supplies.ts`、`world/systems/supplies.ts`、`render/villagerJobs.ts` |
 | 建造、道路、升级 | `core/construction.ts`、`core/hex/{coverage,reach,roads}.ts`、`world/systems/build/`、`models/buildings/` |

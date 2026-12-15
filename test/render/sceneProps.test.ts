@@ -46,6 +46,7 @@ describe('树石层', () => {
       sceneTint: createSceneTint(),
       seasonBlend: createSeasonBlend(),
       season: () => 'spring',
+      snow: () => ({ seed: 7, year: 1, level: 0 }),
     })
 
     const yard = layer.drawYardTrees([treeAt(0), treeAt(2)])
@@ -66,6 +67,7 @@ describe('树石层', () => {
       sceneTint: createSceneTint(),
       seasonBlend: createSeasonBlend(),
       season: () => 'spring',
+      snow: () => ({ seed: 7, year: 1, level: 0 }),
     })
 
     layer.setRocks([rockAt(0)])
@@ -75,5 +77,39 @@ describe('树石层', () => {
 
     layer.setRocks([])
     expect(scene.children).toHaveLength(0)
+  })
+
+  it('雪量变了重上色：树顶盖雪、幼林豁免，布局与 draw call 不变', () => {
+    const scene = new Scene()
+    let snow = { seed: 7, year: 1, level: 0 }
+    const layer = createPropLayer({
+      scene,
+      props: { trees: [], rocks: [] },
+      sceneTime: uniform(0),
+      sceneTint: createSceneTint(),
+      seasonBlend: createSeasonBlend(),
+      season: () => 'spring',
+      snow: () => snow,
+    })
+    const yard = layer.drawYardTrees([treeAt(0), { ...treeAt(2), young: true }])
+    const bare = Array.from(yard.batch.colors.array)
+    snow = { seed: 7, year: 1, level: 1 }
+    layer.recolorSnow()
+    const covered = Array.from(yard.batch.colors.array)
+    const half = bare.length / 2
+    expect({
+      // 成树那段（前半）顶面盖白、幼林那段（后半）一字不差
+      grownWhiter: covered.slice(0, half).some((value, index) => value > bare[index]!),
+      youngUntouched: covered.slice(half).every((value, index) => value === bare[index + half]!),
+      sameLength: covered.length === bare.length,
+      children: scene.children.length,
+      batches: layer.treeBatches.length,
+    }).toEqual({
+      grownWhiter: true,
+      youngUntouched: true,
+      sameLength: true,
+      children: 2,
+      batches: 1,
+    })
   })
 })

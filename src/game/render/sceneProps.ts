@@ -40,9 +40,15 @@ import {
   TREE_SHADOW_COLOR,
   TREE_SHADOW_OPACITY,
   buildTreeBatch,
+  collectTreeColors,
   type TreeBatch,
 } from '@src/game/models/nature/treeModel'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
+import {
+  snowCoveredAt,
+  type SnowCoverKind,
+  type SnowCoverStamp,
+} from '@src/game/core/snowCover'
 import type { TreeItem } from '@src/game/models/types'
 import type { SceneReveal } from '@src/game/render/reveal'
 
@@ -61,6 +67,8 @@ export interface PropLayerDeps {
   readonly seasonBlend: SeasonBlend
   /** 当前季节：每次画树都按它取树色 */
   readonly season: () => SeasonKind
+  /** 积雪上下文：逐件挑盖雪的件都从这里取数 */
+  readonly snow: () => SnowCoverStamp
   /** 逐格显形：给了就给树石与影挂显形序、透明度走淡入 */
   readonly reveal?: SceneReveal
 }
@@ -76,6 +84,8 @@ export interface PropLayer {
   setRocks(rocks: readonly RockPlacement[]): void
   /** 新土地矿点换一份（目前只在 map 预览 / 素材页用） */
   setDeposits(deposits: readonly DepositPlacement[]): void
+  /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
+  recolorSnow(): void
   readonly treeBatches: TreeBatch[]
   readonly treeShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
   readonly rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
@@ -84,7 +94,7 @@ export interface PropLayer {
 }
 
 export function createPropLayer(deps: PropLayerDeps): PropLayer {
-  const { scene, props, sceneTime, sceneTint, seasonBlend, season, reveal } = deps
+  const { scene, props, sceneTime, sceneTint, seasonBlend, season, snow, reveal } = deps
 
   const propMaterials: Material[] = []
   const propMaterialOf = <T extends Material>(material: T): T => {
@@ -127,11 +137,21 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
    */
   const treeBatches: TreeBatch[] = []
 
+  /** 逐件盖雪标：幼林不参与，其余按雪量的哈希阈值挑（`core/snowCover.ts`） */
+  const snowOf = (
+    kind: SnowCoverKind,
+    item: { readonly x: number; readonly z: number; readonly young?: boolean },
+  ): number => (snowCoveredAt(snow(), kind, item) ? 1 : 0)
+
+  /** 一批树逐件打雪标：只盖色，摆位不动 */
+  const stampTrees = (trees: readonly TreeItem[]): TreeItem[] =>
+    trees.map((tree) => ({ ...tree, snow: snowOf('tree', tree) }))
+
   /** 一批树的两张 Mesh：本体走树材质（会摆、会换季），脚下补一层同形软阴影 */
   const treeMeshesOf = (
     trees: readonly TreeItem[],
   ): { readonly batch: TreeBatch; readonly body: Mesh; readonly shadow: Mesh } => {
-    const batch = buildTreeBatch(trees, TREE_SEASON_COLORS[season()])
+    const batch = buildTreeBatch(stampTrees(trees), TREE_SEASON_COLORS[season()])
     const shadows = new BufferGeometry().setAttribute(
       'position',
       new Float32BufferAttribute(batch.shadowPositions, 3),
@@ -190,6 +210,9 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   /** 世界的整片石头单独记一组：采完一格整批重画，旧几何在这儿放掉 */
   const worldRockMeshes: Mesh[] = []
+  /** 当前这片石头 / 矿点：雪量变了重上色还要按它们重画 */
+  let currentRocks: readonly RockPlacement[] = []
+  let currentDeposits: readonly DepositPlacement[] = []
   const clearWorldRocks = (): void => {
     for (const mesh of worldRockMeshes) {
       scene.remove(mesh)
@@ -198,13 +221,14 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     worldRockMeshes.length = 0
   }
   const setRocks = (rocks: readonly RockPlacement[]): void => {
+    currentRocks = rocks
     clearWorldRocks()
     if (rocks.length === 0) return
     const positions: number[] = []
     const rockColors: number[] = []
     const shadows: number[] = []
     for (const rock of rocks) {
-      pushRock(positions, rockColors, rock)
+      pushRock(positions, rockColors, rock, snowOf('rock', rock))
       pushRockShadow(shadows, rock.x, rock.z, SHADOW_LAYER_Y, rock.scale)
     }
     const body = new BufferGeometry().setAttribute(
@@ -236,13 +260,19 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     worldDepositMeshes.length = 0
   }
   const setDeposits = (deposits: readonly DepositPlacement[]): void => {
+    currentDeposits = deposits
     clearWorldDeposits()
     if (deposits.length === 0) return
     const positions: number[] = []
     const colors: number[] = []
     const shadows: number[] = []
     for (const deposit of deposits) {
-      pushDeposit(positions, colors, deposit)
+      pushDeposit(
+        positions,
+        colors,
+        deposit,
+        deposit.kind === 'iron-ore' ? snowOf('iron', deposit) : 0,
+      )
       pushDepositShadow(shadows, deposit, SHADOW_LAYER_Y)
     }
     const body = new BufferGeometry().setAttribute(
@@ -265,12 +295,25 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
 
   setDeposits(props.deposits ?? [])
 
+  /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
+  const recolorSnow = (): void => {
+    for (const batch of treeBatches) {
+      batch.colors.array.set(
+        collectTreeColors(stampTrees(batch.items), TREE_SEASON_COLORS[season()]),
+      )
+      batch.colors.needsUpdate = true
+    }
+    setRocks(currentRocks)
+    setDeposits(currentDeposits)
+  }
+
   return {
     drawYardTrees,
     dropYardTrees,
     setTrees,
     setRocks,
     setDeposits,
+    recolorSnow,
     treeBatches,
     treeShadowMaterial,
     rockMaterial,

@@ -28,6 +28,7 @@ import type {
   PlantingWork,
   SawmillWork,
   SmokehouseWork,
+  SnowCoverState,
   StoreState,
   TechState,
   WorkshopWork,
@@ -95,6 +96,8 @@ export interface GameSave {
   readonly supplies?: SupplyState
   /** 消耗结算进度 */
   readonly consumption: ConsumptionState
+  /** 积雪覆盖：旧档没有这个字段，按无雪读 */
+  readonly snowCover?: SnowCoverState
   /** 小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读 */
   readonly mealChoices?: readonly MealKind[]
   /** 经验：旧档没有这个字段，按初始态读 */

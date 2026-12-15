@@ -28,6 +28,7 @@ import {
 import { deliverResources, registerWarehouses } from '@src/game/world/systems/logistics'
 import { settleSupplies } from '@src/game/world/systems/supplies'
 import { consumeResources, setMealPlan } from '@src/game/world/systems/consumption'
+import { updateSnowCover } from '@src/game/world/systems/snowCover'
 import { confirmFestival, holdFestival } from '@src/game/world/systems/festival'
 import { settlePetitions } from '@src/game/world/systems/petition'
 import { settleMood } from '@src/game/world/systems/mood'
@@ -40,6 +41,7 @@ import { settleCityGoals } from '@src/game/world/systems/cityGoals'
 
 export const gameSchedule = schedule(
   advanceTime,
+  updateSnowCover,
   updateCaravan,
   fishRecovery,
   placeBuilding,

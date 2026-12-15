@@ -20,6 +20,10 @@ export interface TreeItem {
   readonly swayPhase: number
   readonly swayAmp: number
   readonly swayRate: number
+  /** 雪盖 0/1：世界按雪量逐件打；没给跟色板的 `snow`（素材页「冬雪」档） */
+  readonly snow?: number
+  /** 幼林标：生长中的小树不参与盖雪 */
+  readonly young?: boolean
 }
 
 /** 一面旗：几何以旗杆为原点，场景按 `anchor` / `yaw` 摆出去 */

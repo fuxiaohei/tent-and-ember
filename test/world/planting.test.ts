@@ -47,6 +47,7 @@ describe('植树（世界）', () => {
       trees: trees.length >= 2,
       woodless: trees.every((tree) => tree.wood === 0),
       young: trees.every((tree) => tree.scale < TREE_SCALE_MAX * YOUNG_TREE_SCALE + 1e-6),
+      youngMarked: trees.every((tree) => tree.young === true),
       growth: selectionOf(view, planting.coord)?.growth,
     }).toEqual({
       groves: 1,
@@ -57,6 +58,7 @@ describe('植树（世界）', () => {
       trees: true,
       woodless: true,
       young: true,
+      youngMarked: true,
       growth: { progress: 0 },
     })
   })

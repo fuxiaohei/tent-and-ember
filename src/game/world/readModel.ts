@@ -101,6 +101,7 @@ import {
   BrickKilns,
   Smokehouses,
   Storage,
+  SnowCover,
   Supplies,
   Tech,
   Tiles,
@@ -232,6 +233,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
       const workshops = required(Workshops)
       const store = required(Storage)
       const suppliesState = required(Supplies)
+      const snowCover = required(SnowCover)
       const consumption = required(Consumption)
       const mealPlan = required(MealPlan)
       const experience = required(Experience)
@@ -269,6 +271,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         store,
         suppliesState,
         consumption,
+        snowCover,
         mealPlan,
         experience,
         tech,
@@ -744,6 +747,7 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         resourceTrends: store.trends,
         stores: derivedStore.stores,
         supplies: suppliesState.homes,
+        snow: { seed: grid.seed, year: viewCal.year, level: snowCover.level },
       }
       cachedInputs = inputs
       return cached
