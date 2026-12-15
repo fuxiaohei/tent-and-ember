@@ -19,7 +19,6 @@ package home
 import (
 	"fmt"
 	"math"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -40,6 +39,7 @@ const (
 type GoalBarData struct {
 	Goal      world.GoalView
 	Age       int
+	Founded   bool // 已建镇：标题切 AGE III，末尾显示镇志 / 总结按钮
 	Chronicle world.ChronicleView
 	Petition  *world.PetitionView
 }
@@ -52,7 +52,7 @@ type GoalBarActions struct {
 
 // goalLabel 是主行标题：建镇后换成 AGE III 标题（TS label()）。
 func goalLabel(t i18n.Strings, d GoalBarData) string {
-	if d.Goal.Kind == "founded" {
+	if d.Founded {
 		return t.Goals.Age3Title
 	}
 	return t.Goals.Label
@@ -64,10 +64,13 @@ func goalText(t i18n.Strings, d GoalBarData) string {
 	case "camp":
 		return t.Goals.Camp
 	case "founded":
-		return strings.Join(t.Goals.Age3Tasks, " · ")
+		return t.Goals.Age3Done
 	case "milestone":
 		return t.Goals.Name[d.Goal.ID]
 	default: // "age"
+		if d.Age >= 3 {
+			return t.Goals.Age3
+		}
 		if d.Age >= 2 {
 			return t.Goals.Age2
 		}
@@ -140,7 +143,7 @@ func GoalBar(cx *core.Scope, d GoalBarData, open func() bool, a GoalBarActions) 
 		if isOpen {
 			children = append(children, core.View{
 				Style:    core.Style{Direction: core.Column, AlignItems: core.AlignEnd, Margin: core.Edges{Top: 6}},
-				Children: []core.Node{ChroniclePanel(d.Chronicle)},
+				Children: []core.Node{ChroniclePanel(d.Age, d.Chronicle)},
 			})
 		}
 		z := goalZHUD
@@ -225,7 +228,7 @@ func goalPill(t i18n.Strings, d GoalBarData, open bool, a GoalBarActions, narrow
 	}
 
 	kids := []core.Node{btn}
-	if d.Goal.Kind == "founded" {
+	if d.Founded {
 		kids = append(kids, core.View{
 			TestID: "hud-goal-report",
 			Style: func() core.Style {

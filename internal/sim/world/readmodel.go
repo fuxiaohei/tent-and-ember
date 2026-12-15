@@ -238,6 +238,10 @@ type WorldView struct {
 	Stores []StoreView
 	// Supplies 是各住址的工具架（v0.4.8）。
 	Supplies []sim.HomeSupply
+	// Snow 是积雪上下文：渲染按它逐件挑盖雪的件（v0.4.8）。
+	Snow sim.SnowCoverStamp
+	// CityGoal 是建城收尾读数（v0.4.8）。
+	CityGoal CityGoalView
 	// Goal 是目标条：camp / age / milestone / founded 四态（v0.4.0）。
 	Goal GoalView
 	// Chronicle 是镇志面板：全部里程碑 + 大事记（v0.4.0）。
@@ -424,9 +428,14 @@ func (w *GameWorld) View() *WorldView {
 	store := resValue(w.runtime, Storage)
 	suppliesState := resValue(w.runtime, Supplies)
 	consumption := resValue(w.runtime, Consumption)
+	snowCoverState := resValue(w.runtime, SnowCover)
 	mealPlan := resValue(w.runtime, MealPlan)
 	experience := resValue(w.runtime, Experience)
 	tech := resValue(w.runtime, Tech)
+	techOwned := []string{}
+	if tech != nil {
+		techOwned = tech.Owned
+	}
 	treeOwned := tech != nil && slices.Contains(tech.Owned, "tree-planting")
 	plantingState := resValue(w.runtime, Plantings)
 	carts := resValue(w.runtime, Carts)
@@ -460,6 +469,7 @@ func (w *GameWorld) View() *WorldView {
 		store,
 		suppliesState,
 		consumption,
+		snowCoverState,
 		mealPlan,
 		experience,
 		tech,
@@ -600,7 +610,7 @@ func (w *GameWorld) View() *WorldView {
 		}
 		orderViews = append(orderViews, TradeOrderView{Items: order.Items, Coins: order.Coins, Done: done})
 	}
-	// 目标条 / 镇志 / 建镇总结
+	// 目标条 / 镇志 / 建镇总结 / 建城收尾
 	milestoneFacts := sim.MilestoneFactsOf(sim.MilestoneFactsInput{
 		Seconds:     time.Seconds,
 		Sites:       *sites,
@@ -611,22 +621,44 @@ func (w *GameWorld) View() *WorldView {
 		Trades:      chronicleState.Trades,
 		Festivals:   chronicleState.Festivals,
 		IncidentAt:  chronicleState.IncidentAt,
+		Age:         experience.State.Age,
+		TechOwned:   techOwned,
+		Parcels:     expansionState.Parcels,
 	})
 	doneMilestones := map[sim.MilestoneID]bool{}
 	for _, entry := range chronicleState.Milestones {
 		doneMilestones[entry.ID] = true
 	}
+	experienceUnlocks := sim.ExperienceUnlocksOf(experience.State.Age, *sites, tech)
+	experienceCap := sim.ExperienceCapOf(experience.State.Age, experienceUnlocks)
+	stoneResidences := 0
+	for i := range *sites {
+		if (*sites)[i].Building == "stone-residence" && sim.StageAt((*sites)[i], time.Seconds) == "finished" {
+			stoneResidences++
+		}
+	}
+	cityGoal := CityGoalView{
+		CompletedAt: chronicleState.CityCompletedAt,
+		Met: chronicleState.FoundedAt != nil && sim.CityGoalMet(sim.CityGoalFacts{
+			Value:           experience.State.Value,
+			Cap:             experienceCap,
+			People:          len(*villagers),
+			TechOwned:       techOwned,
+			Parcels:         expansionState.Parcels,
+			StoneResidences: stoneResidences,
+		}),
+	}
 	nextMilestone, hasMilestone := sim.NextMilestoneOf(doneMilestones, experience.State.Age)
 	var goalView GoalView
 	switch {
-	case chronicleState.FoundedAt != nil:
-		goalView = GoalView{Kind: "founded"}
 	case campSite == nil:
 		goalView = GoalView{Kind: "camp"}
+	case cityGoal.CompletedAt != nil:
+		goalView = GoalView{Kind: "founded"}
 	case !hasMilestone:
 		goalView = GoalView{Kind: "age", Age: &GoalAgeProgress{
-			Current: experience.State.Value,
-			Target:  sim.ExperienceCapOf(experience.State.Age, sim.Age2Unlocks(*sites, tech)),
+			Current: math.Min(experience.State.Value, experienceCap),
+			Target:  experienceCap,
 		}}
 	default:
 		var progress *sim.MilestoneProgress
@@ -701,10 +733,9 @@ func (w *GameWorld) View() *WorldView {
 		}
 		petitionView = petitionViewOf(wish, result, name, time.Seconds)
 	}
-	tradeOwned := []string{}
+	tradeOwned := techOwned
 	tradeOffers := []TechOfferView{}
 	if tech != nil {
-		tradeOwned = tech.Owned
 		if tech.Offer != nil {
 			for _, id := range tech.Offer.IDs {
 				if slices.Contains(tradeOwned, id) {
@@ -997,7 +1028,7 @@ func (w *GameWorld) View() *WorldView {
 			WinterDays: winterDays,
 			Winter:     sim.WinterConsumptionOf(len(*villagers), finishedBuildings, winterDays, experience.State.Age, omenFuelRate),
 		},
-		Experience: sim.ExperienceViewOf(experience.State, sim.Age2Unlocks(*sites, tech), experience.Notices),
+		Experience: sim.ExperienceViewOf(experience.State, experienceUnlocks, experience.Notices),
 		CampUpgrade: sim.CampUpgradeBlock(
 			tiles,
 			*sites,
@@ -1011,6 +1042,8 @@ func (w *GameWorld) View() *WorldView {
 		ResourceTrends: store.Trends,
 		Stores:         derivedStores,
 		Supplies:       suppliesState.Homes,
+		Snow:           sim.SnowCoverStamp{Seed: grid.Seed, Year: viewCal.Year, Level: snowCoverState.Level},
+		CityGoal:       cityGoal,
 		Goal:           goalView,
 		Chronicle:      chronicleView,
 		Founded:        foundedView,

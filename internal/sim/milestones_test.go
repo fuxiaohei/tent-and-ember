@@ -216,3 +216,54 @@ func TestNextMilestoneOf(t *testing.T) {
 	}
 	_ = msFactsDefault()
 }
+
+func TestMilestoneAge3(t *testing.T) {
+	at := float64(40 * DayGameSeconds)
+	stock := ResourceStock{Brick: 40, Tools: 30}
+	started := float64(0)
+	stoneSite := BuildSite{Building: "stone-residence", Coord: TileCoord{}, StartedAt: &started, Workers: []BuildWorker{}}
+	factsFor := func(over func(*MilestoneFactsInput)) MilestoneFacts {
+		input := MilestoneFactsInput{
+			Seconds: at, Sites: []BuildSite{stoneSite}, Storage: stock, MealChoices: msAllMeals,
+			Age: 3, TechOwned: []string{"land1", "bricks", "tool-forge", "machinery"},
+			Parcels: []int{0, 1},
+		}
+		if over != nil {
+			over(&input)
+		}
+		return MilestoneFactsOf(input)
+	}
+	landOnly := factsFor(func(f *MilestoneFactsInput) { f.TechOwned = []string{"land1"}; f.Parcels = []int{0} })
+	parcelOnly := factsFor(func(f *MilestoneFactsInput) { f.TechOwned = []string{} })
+	landOpen := factsFor(func(f *MilestoneFactsInput) { f.TechOwned = []string{"land1"} })
+	brick39 := factsFor(func(f *MilestoneFactsInput) { f.Storage = ResourceStock{Brick: 39} })
+	toolless := factsFor(func(f *MilestoneFactsInput) { f.Storage = ResourceStock{Tools: 29} })
+	stoneUnderway := factsFor(func(f *MilestoneFactsInput) {
+		f.Seconds = 0
+		f.Sites = []BuildSite{{Building: "stone-residence", Coord: TileCoord{}, StartedAt: &started, Workers: []BuildWorker{}}}
+	})
+	if MilestoneMet(msSpecOf(t, "new-land"), landOnly) || MilestoneMet(msSpecOf(t, "new-land"), parcelOnly) ||
+		!MilestoneMet(msSpecOf(t, "new-land"), landOpen) {
+		t.Fatal("new-land 判定不对")
+	}
+	if MilestoneMet(msSpecOf(t, "brick-stock"), brick39) || !MilestoneMet(msSpecOf(t, "brick-stock"), factsFor(nil)) ||
+		MilestoneMet(msSpecOf(t, "tool-stock"), toolless) || !MilestoneMet(msSpecOf(t, "stone-residence"), factsFor(nil)) {
+		t.Fatal("AGE3 数量 / 建筑判定不对")
+	}
+	if MilestoneMet(msSpecOf(t, "stone-residence"), stoneUnderway) {
+		t.Fatal("在建石院居所不该算")
+	}
+	if !MilestoneMet(msSpecOf(t, "bricks"), factsFor(nil)) || !MilestoneMet(msSpecOf(t, "tool-forge"), factsFor(nil)) ||
+		!MilestoneMet(msSpecOf(t, "machinery"), factsFor(nil)) {
+		t.Fatal("AGE3 科技判定不对")
+	}
+	if got, ok := MilestoneProgressOf(msSpecOf(t, "brick-stock"), factsFor(nil)); !ok || got.Current != 40 || got.Target != 40 {
+		t.Fatalf("brick progress = %+v/%v", got, ok)
+	}
+	if got, ok := MilestoneProgressOf(msSpecOf(t, "tool-stock"), factsFor(func(f *MilestoneFactsInput) { f.Storage = ResourceStock{Tools: 12} })); !ok || got.Current != 12 || got.Target != 30 {
+		t.Fatalf("tool progress = %+v/%v", got, ok)
+	}
+	if len(MilestoneSpecs) != 25 {
+		t.Fatalf("milestone specs = %d want 25", len(MilestoneSpecs))
+	}
+}

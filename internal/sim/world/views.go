@@ -58,6 +58,12 @@ func (g GoalView) MarshalJSON() ([]byte, error) {
 	}
 }
 
+// CityGoalView 是建城收尾读数：完成时刻与当前是否满足条件。
+type CityGoalView struct {
+	CompletedAt *float64 `json:"completedAt"`
+	Met         bool     `json:"met"`
+}
+
 // —— ChronicleView：镇志面板（全部里程碑 + 大事记）——
 
 // ChronicleEntryView 是镇志面板一行：规格 + 达成时刻（没达成是 nil ⇔ TS null）。

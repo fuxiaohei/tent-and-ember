@@ -31,8 +31,8 @@ import (
 //     损耗；AGE I/II 存量为空）。
 //   - 已达（7B.4）：storage 只写 camp/warehouses/trends；旧档 past/sampledAt 与旧结构
 //     trends 读时忽略、一律平起步。
-//   - 待 7B.5（Go 侧当前尚未落 struct 字段，旧档解析忽略这些可选键）：
-//     snowCover（旧档 0）、chronicle.cityCompletedAt（旧档 null）。
+//   - 已达（7B.5）：snowCover（旧档 level 0 / hourAt 对齐 lastMealAt）、
+//     chronicle.cityCompletedAt（旧档 null）、AGE III 经验上限与夹紧。
 //   - 槽位（已落于 game/savestore + ParseLoadSlot）：SaveSlot manual/manual2/auto，
 //     manualSlotFor 同 seed 覆同槽、空槽优先、都占着覆更早秒数。
 //   - 当前 `isGameSave` 已按 v0.4.8 放宽（storage 不再要求 past/sampledAt，并校验可选
@@ -219,6 +219,8 @@ type GameSave struct {
 	Supplies *SupplyState `json:"supplies,omitempty"`
 	// Consumption 是消耗结算进度。
 	Consumption ConsumptionState `json:"consumption"`
+	// SnowCover 是积雪覆盖：旧档没有这个字段，按无雪读。
+	SnowCover *SnowCoverState `json:"snowCover,omitempty"`
 	// MealChoices 是小镇口粮选择：旧档没有这个字段，按默认（食物 + 鱼）读。
 	MealChoices *[]string `json:"mealChoices,omitempty"`
 	// Experience 是经验：旧档没有这个字段，按初始态读。

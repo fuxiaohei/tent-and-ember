@@ -112,7 +112,7 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 		experience := experienceCell.Get()
 		// 这一趟里纪元与解锁项不变，上限算一次就够
 		age := experience.State.Age
-		cap := sim.ExperienceCapOf(age, sim.Age2Unlocks(sites, techCell.Get()))
+		cap := sim.ExperienceCapOf(age, sim.ExperienceUnlocksOf(age, sites, techCell.Get()))
 		var eatenFood, eatenFish, eatenSmokedFish, eatenWood, upkeepWood, upkeepStone float64
 		// 这一趟各拍的心情节拍：谁缺多少，交给 Game/SettleMood 逐拍结算（v0.4.0）
 		var beats []MoodBeat
@@ -340,7 +340,9 @@ var ConsumeResources = ecs.NewSystem("Game/ConsumeResources",
 				incidentAt = &at
 			}
 			// TS：experience = settleExperienceHour(experience, …)——没变就还是原来那个对象
-			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{Starved: starved, UpkeepShort: upkeepShort}, at, cap)
+			next := sim.SettleExperienceHour(*experience, sim.ExperienceEvents{
+				Starved: starved, UpkeepShort: upkeepShort, Inhabited: people > 0,
+			}, at, cap)
 			if !consExperienceEqual(next, *experience) {
 				experience = &next
 			}

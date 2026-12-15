@@ -60,20 +60,23 @@ type ExperienceView struct {
 type ExperienceEvents struct {
 	Starved     bool `json:"starved"`
 	UpkeepShort bool `json:"upkeepShort"`
+	Inhabited   bool `json:"inhabited"`
 }
 
-// ExperienceCapOf 是当前纪元的经验上限：AGE I 是总最大值；AGE II 从 ExperienceAge2Max 起，
-// 每解锁一项（Age2Unlocks）抬 ExperienceUnlockCap，封在总最大值。
-// 这是上限的唯一来源：上限不入档，由世界状态派生，规则与 UI 都跟着走。
-// 新纪元的规则在这里加分支；没写到分支的纪元按 AGE II 的算法算。
+// ExperienceCapOf 是当前纪元的经验上限：AGE I 是总最大值；AGE II 从 20 起，
+// 每解锁一项（Age2Unlocks）抬 20；AGE III 同样从 20 起，每买一张常规 AGE III 科技
+// （Age3Unlocks）抬 10，封在总最大值。这是上限的唯一来源。
 func ExperienceCapOf(age, unlocks int) float64 {
 	if age < 2 {
 		return ExperienceMax
 	}
-	return math.Min(ExperienceAge2Max+float64(unlocks)*ExperienceUnlockCap, ExperienceMax)
+	if age >= 3 {
+		return math.Min(ExperienceAgeStartMax+float64(unlocks)*ExperienceAge3UnlockCap, ExperienceMax)
+	}
+	return math.Min(ExperienceAgeStartMax+float64(unlocks)*ExperienceAge2UnlockCap, ExperienceMax)
 }
 
-// Age2Unlocks 是 AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的科技。
+// Age2Unlocks 是 AGE II 的解锁项数：已落位的市场（全场至多一座）+ 已买下的 AGE II 科技。
 func Age2Unlocks(sites []BuildSite, tech *TechState) int {
 	unlocks := 0
 	for _, site := range sites {
@@ -83,9 +86,70 @@ func Age2Unlocks(sites []BuildSite, tech *TechState) int {
 		}
 	}
 	if tech != nil {
-		unlocks += len(tech.Owned)
+		ids := map[string]struct{}{}
+		for _, spec := range TechSpecs {
+			ids[spec.ID] = struct{}{}
+		}
+		seen := map[string]struct{}{}
+		for _, id := range tech.Owned {
+			if _, ok := ids[id]; !ok {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			unlocks++
+		}
 	}
 	return unlocks
+}
+
+// Age3Unlocks 是 AGE III 的解锁项数：已买下的 8 张常规 AGE III 科技（land1 不算）。
+func Age3Unlocks(tech *TechState) int {
+	if tech == nil {
+		return 0
+	}
+	ids := map[string]struct{}{}
+	for _, spec := range Age3TechSpecs {
+		if spec.ID != "land1" {
+			ids[spec.ID] = struct{}{}
+		}
+	}
+	seen := map[string]struct{}{}
+	for _, id := range tech.Owned {
+		if _, ok := ids[id]; !ok {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+	}
+	return len(seen)
+}
+
+// ExperienceUnlocksOf 是当前纪元的解锁项数：AGE III 数常规科技，其余走 AGE II 口径
+// （市场 + AGE II 科技）；AGE I 恒 0。
+func ExperienceUnlocksOf(age int, sites []BuildSite, tech *TechState) int {
+	if age < 2 {
+		return 0
+	}
+	if age >= 3 {
+		return Age3Unlocks(tech)
+	}
+	return Age2Unlocks(sites, tech)
+}
+
+// ClampExperience 把经验值夹进 [0, cap]：读旧档 / 视图用，不往回补数。
+func ClampExperience(state ExperienceState, cap float64) ExperienceState {
+	value := math.Min(math.Max(state.Value, 0), cap)
+	if value == state.Value {
+		return state
+	}
+	next := state
+	next.Value = value
+	return next
 }
 
 // InitialExperience 是初始状态：AGE I、值 0、无事、两个计数 0；
@@ -106,9 +170,10 @@ func settleGateAt(at float64) float64 {
 
 // ExperienceViewOf 是状态 → 条的读数；unlocks 见 Age2Unlocks，上限按它算。
 func ExperienceViewOf(state ExperienceState, unlocks int, notices []ExperienceNotice) ExperienceView {
+	cap := ExperienceCapOf(state.Age, unlocks)
 	return ExperienceView{
-		Value:   state.Value,
-		Cap:     ExperienceCapOf(state.Age, unlocks),
+		Value:   math.Min(math.Max(state.Value, 0), cap),
+		Cap:     cap,
 		Max:     ExperienceMax,
 		Age:     state.Age,
 		Notices: notices,
@@ -170,7 +235,7 @@ type ExperienceGrant struct {
 // GrantExperience 是送一笔经验（营地 / 市场 / 科技的赠送）并排进变动队列：上限按此刻的解锁项现算，
 // 调用方先把解锁项写进世界（市场落位、科技进 owned）再调，抬过的上限才接得住这一笔。
 func GrantExperience(runtime ExperienceRuntime, sites []BuildSite, tech *TechState, change ExperienceGrant) ExperienceRuntime {
-	cap := ExperienceCapOf(runtime.State.Age, Age2Unlocks(sites, tech))
+	cap := ExperienceCapOf(runtime.State.Age, ExperienceUnlocksOf(runtime.State.Age, sites, tech))
 	state := AddExperience(runtime.State, change.Amount, cap)
 	return NoticeExperience(runtime, state, []ExperienceChange{
 		{Reason: change.Reason, Delta: state.Value - runtime.State.Value, Goal: change.Goal, Order: change.Order},
@@ -224,7 +289,7 @@ func SettleExperienceHour(runtime ExperienceRuntime, events ExperienceEvents, at
 	gate := settleGateAt(at)
 	if gate > state.SettledAt {
 		daily := 0.0
-		if !state.Incident {
+		if !state.Incident && events.Inhabited {
 			daily = ExperienceDailyGain
 		}
 		next := state

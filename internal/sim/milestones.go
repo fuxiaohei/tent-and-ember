@@ -19,6 +19,9 @@ type MilestoneFacts struct {
 	Trades      int
 	Festivals   int // 办成的节庆场次
 	Calendar    GameCalendar
+	TechOwned   []string
+	Parcels     []int
+	Age         int
 }
 
 // MilestoneProgress 是能数进度的目标：当前 / 目标。
@@ -41,6 +44,9 @@ type MilestoneFactsInput struct {
 	Trades      int
 	Festivals   int
 	IncidentAt  *float64 // nil = 这一局没出过事
+	Age         int
+	TechOwned   []string
+	Parcels     []int
 }
 
 // MilestoneFactsOf 收一份判定读数（TS milestoneFactsOf）。
@@ -58,12 +64,15 @@ func MilestoneFactsOf(input MilestoneFactsInput) MilestoneFacts {
 		People:   input.People,
 		Meals:    MealStockOf(input.Storage, input.MealChoices),
 		// 口粮份数与建筑数无关（只影响木石），建筑数传 0
-		WinterNeed:  WinterConsumptionOf(input.People, 0, DaysPerSeason, 1, 1).Meals,
+		WinterNeed:  WinterConsumptionOf(input.People, 0, DaysPerSeason, input.Age, 1).Meals,
 		WinterClean: WinterCleanOf(input.IncidentAt, input.Seconds),
 		Deliveries:  input.Deliveries,
 		Trades:      input.Trades,
 		Festivals:   input.Festivals,
 		Calendar:    CalendarAt(input.Seconds),
+		TechOwned:   input.TechOwned,
+		Parcels:     input.Parcels,
+		Age:         input.Age,
 	}
 }
 
@@ -99,6 +108,8 @@ var milestoneCounters = map[MilestoneID]func(MilestoneFacts) float64{
 	"people-grown":   func(f MilestoneFacts) float64 { return float64(f.People) },
 	"coin-purse":     func(f MilestoneFacts) float64 { return f.Storage.Coin },
 	"grand-festival": func(f MilestoneFacts) float64 { return float64(f.Festivals) },
+	"brick-stock":    func(f MilestoneFacts) float64 { return f.Storage.Brick },
+	"tool-stock":     func(f MilestoneFacts) float64 { return f.Storage.Tools },
 }
 
 // milestoneBuilt 已建成里有这一种建筑。
@@ -119,12 +130,16 @@ var milestoneJudges = map[MilestoneID]func(MilestoneFacts, MilestoneRef) bool{
 		return milestoneBuilt(f, "lumber-camp") || milestoneBuilt(f, "timber-camp")
 	},
 	"first-delivery": func(f MilestoneFacts, _ MilestoneRef) bool { return f.Deliveries >= 1 },
-	"quarry":         func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "quarry") },
-	"fishery":        func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "fishery") },
-	"plantation":     func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "plantation") },
-	"warehouse":      func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "warehouse") },
-	"residence":      func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "residence") },
-	"wood-stock":     milestoneCounted,
+	"quarry": func(f MilestoneFacts, _ MilestoneRef) bool {
+		return milestoneBuilt(f, "quarry") || milestoneBuilt(f, "stone-yard")
+	},
+	"fishery":    func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "fishery") },
+	"plantation": func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "plantation") },
+	"warehouse":  func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "warehouse") },
+	"residence": func(f MilestoneFacts, _ MilestoneRef) bool {
+		return milestoneBuilt(f, "residence") || milestoneBuilt(f, "stone-residence")
+	},
+	"wood-stock": milestoneCounted,
 	// 冬 D1 一整天：份数够整冬就算（没人要喂不算）
 	"winter-stock": func(f MilestoneFacts, _ MilestoneRef) bool {
 		return f.Calendar.Season == "winter" && f.Calendar.Day == 1 &&
@@ -142,6 +157,15 @@ var milestoneJudges = map[MilestoneID]func(MilestoneFacts, MilestoneRef) bool{
 	"people-grown":   milestoneCounted,
 	"coin-purse":     milestoneCounted,
 	"grand-festival": milestoneCounted,
+	"new-land": func(f MilestoneFacts, _ MilestoneRef) bool {
+		return containsString(f.TechOwned, "land1") && len(f.Parcels) > 1
+	},
+	"brick-stock":     milestoneCounted,
+	"tool-stock":      milestoneCounted,
+	"stone-residence": func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "stone-residence") },
+	"bricks":          func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "bricks") },
+	"tool-forge":      func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "tool-forge") },
+	"machinery":       func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "machinery") },
 }
 
 // MilestoneMet 一条里程碑此刻达没达成（TS milestoneMet）。

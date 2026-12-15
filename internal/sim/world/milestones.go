@@ -19,6 +19,7 @@ var SettleMilestones = ecs.NewSystem("Game/SettleMilestones",
 			"storage":    ecs.ReadResource(Storage),
 			"mealPlan":   ecs.ReadResource(MealPlan),
 			"tech":       ecs.ReadResource(Tech),
+			"expansion":  ecs.ReadResource(Expansion),
 			"chronicle":  ecs.WriteResource(Chronicle),
 			"experience": ecs.WriteResource(Experience),
 		},
@@ -35,6 +36,8 @@ var SettleMilestones = ecs.NewSystem("Game/SettleMilestones",
 		for _, warehouse := range store.Warehouses {
 			stock = sim.AddStock(stock, warehouse.Stock)
 		}
+		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()
+		expansion := ecs.ResR[*ExpansionState](ctx.Resources, "expansion").Get()
 		facts := sim.MilestoneFactsOf(sim.MilestoneFactsInput{
 			Seconds:     ecs.ResR[*sim.WorldTime](ctx.Resources, "time").Get().Seconds,
 			Sites:       sites,
@@ -45,6 +48,9 @@ var SettleMilestones = ecs.NewSystem("Game/SettleMilestones",
 			Trades:      chronicle.Trades,
 			Festivals:   chronicle.Festivals,
 			IncidentAt:  chronicle.IncidentAt,
+			Age:         ecs.ResR[*sim.ExperienceRuntime](ctx.Resources, "experience").Get().State.Age,
+			TechOwned:   techOwnedOf(tech),
+			Parcels:     expansion.Parcels,
 		})
 		done := map[sim.MilestoneID]bool{}
 		for _, entry := range chronicle.Milestones {
@@ -54,7 +60,6 @@ var SettleMilestones = ecs.NewSystem("Game/SettleMilestones",
 		experienceCell := ecs.ResW[*sim.ExperienceRuntime](ctx.Resources, "experience")
 		runtime := *experienceCell.Get()
 		changed := false
-		tech := ecs.ResR[*sim.TechState](ctx.Resources, "tech").Get()
 		for _, spec := range sim.MilestoneSpecs {
 			if done[spec.ID] || !sim.MilestoneMet(spec, facts) {
 				continue

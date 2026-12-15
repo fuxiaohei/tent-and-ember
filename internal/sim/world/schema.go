@@ -28,6 +28,7 @@ var (
 	Carts       = ecs.NewResource[*[]sim.CartTrip]("Game/Carts")
 	Supplies    = ecs.NewResource[*sim.SupplyState]("Game/Supplies")
 	Consumption = ecs.NewResource[*sim.ConsumptionState]("Game/Consumption")
+	SnowCover   = ecs.NewResource[*sim.SnowCoverState]("Game/SnowCover")
 	MealPlan    = ecs.NewResource[*sim.MealPlanState]("Game/MealPlan")
 	Villagers   = ecs.NewResource[*[]sim.Villager]("Game/Villagers")
 	Plantings   = ecs.NewResource[*[]sim.PlantingWork]("Game/Plantings")
@@ -95,6 +96,8 @@ type HostInputState struct {
 	UpgradeQuarry *sim.TileCoord
 	// UpgradeResidence 是这一帧要升级成石造住宅的住宅（v0.4.8）；消费后清空。
 	UpgradeResidence *sim.TileCoord
+	// WeatherPin 是调试栏钉住的天气（"snow" 满雪 / 其它清零 / nil 自动），不是一次性输入。
+	WeatherPin *string
 }
 
 // MoodMiss 是一拍一个人的缺额（TS world/schema.MoodMiss）。

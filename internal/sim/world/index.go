@@ -6,6 +6,7 @@ import "tiny-town-go/internal/sim/ecs"
 
 var GameSchedule = ecs.NewSchedule(
 	AdvanceTime,
+	UpdateSnowCover,
 	UpdateCaravan,
 	FishRecovery,
 	PlaceBuilding,
@@ -45,4 +46,5 @@ var GameSchedule = ecs.NewSchedule(
 	SettlePetitions,
 	SettleTax,
 	SettleMilestones,
+	SettleCityGoals,
 )

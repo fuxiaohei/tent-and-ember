@@ -400,9 +400,15 @@ const (
 	ExperienceMax = 100
 	// ExperienceAge2Max 是 AGE II 的起始经验上限：进 AGE II 时的上限，条的压暗区从这里开始。
 	ExperienceAge2Max = 20
-	// ExperienceUnlockCap 是 AGE II 每解锁一项（市场 / 三张科技）抬的上限。
+	// ExperienceAgeStartMax 是 AGE II / III 进入时的起始经验上限（v0.4.8 对齐 TS 名称）。
+	ExperienceAgeStartMax = 20
+	// ExperienceAge2UnlockCap 是 AGE II 每解锁一项（市场 / 三张科技）抬的上限。
+	ExperienceAge2UnlockCap = 20
+	// ExperienceUnlockCap 是 AGE II 每解锁一项抬的上限（旧名保留）。
 	ExperienceUnlockCap = 20
-	// ExperienceUnlockGain 是 AGE II 每解锁一项（市场 / 三张科技）给的经验。
+	// ExperienceAge3UnlockCap 是 AGE III 每买一张常规科技抬的上限。
+	ExperienceAge3UnlockCap = 10
+	// ExperienceUnlockGain 是 AGE II / III 每解锁一项给的经验。
 	ExperienceUnlockGain = 10
 
 	ExperienceSettleHour  = 4
@@ -655,7 +661,25 @@ var MilestoneSpecs = []MilestoneSpec{
 	{ID: "people-grown", Age: 2, XP: 4, Target: 16, HasTarget: true},
 	{ID: "coin-purse", Age: 2, XP: 4, Target: 100, HasTarget: true},
 	{ID: "grand-festival", Age: 2, XP: 4, Target: 1, HasTarget: true},
+	{ID: "new-land", Age: 3, XP: 4},
+	{ID: "brick-stock", Age: 3, XP: 4, Target: 40, HasTarget: true},
+	{ID: "tool-stock", Age: 3, XP: 4, Target: 30, HasTarget: true},
+	{ID: "stone-residence", Age: 3, XP: 4},
+	{ID: "bricks", Age: 3, XP: 4},
+	{ID: "tool-forge", Age: 3, XP: 4},
+	{ID: "machinery", Age: 3, XP: 6},
 }
+
+// CityGoalPopulation 是建城收尾要求的最低人口。
+const CityGoalPopulation = 30
+
+// —— 积雪 ——
+
+const (
+	SnowMax          = 0.2
+	SnowAccumPerHour = 0.01
+	SnowMeltPerHour  = 0.03
+)
 
 // —— 商队买入与订单（v0.4.0，TS core/balance 的 TRADE_BUY_*/ORDER_*）——
 const (

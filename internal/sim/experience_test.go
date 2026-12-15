@@ -6,9 +6,9 @@ import "testing"
 
 // TS 测试的 CLEAN / STARVED / SHORT_UPKEEP 三种小时事件。
 var (
-	expClean       = ExperienceEvents{}
-	expStarved     = ExperienceEvents{Starved: true}
-	expShortUpkeep = ExperienceEvents{UpkeepShort: true}
+	expClean       = ExperienceEvents{Inhabited: true}
+	expStarved     = ExperienceEvents{Starved: true, Inhabited: true}
+	expShortUpkeep = ExperienceEvents{UpkeepShort: true, Inhabited: true}
 )
 
 // expHourAt 是某天某点的游戏秒：0 点起的第 day 天 + hour 点（TS 测试的 hourAt）。
@@ -70,6 +70,17 @@ func TestExperienceDailyGainAtFourAndIncidents(t *testing.T) {
 	if atFour.Value != 0 || atFour.Incident {
 		t.Fatalf("atFour = {%v %v}，期望 {0 false}", atFour.Value, atFour.Incident)
 	}
+
+	// 空镇不发平安日：没村民的日子不发 +3、结算点照常推进，进了人下一天照发
+	empty := InitialExperience(expStart)
+	empty = expRun(empty, ExperienceEvents{}, expHourAt(10, 0))
+	empty = expRun(empty, ExperienceEvents{}, expHourAt(4, 1))
+	if empty.Value != 0 || empty.SettledAt != expHourAt(4, 1) {
+		t.Fatalf("空镇 = {%v %v}，期望 {0 ...}", empty.Value, empty.SettledAt)
+	}
+	if got := expRun(empty, expClean, expHourAt(4, 2)); got.Value != ExperienceDailyGain {
+		t.Fatalf("进人后下一天 = %v，期望 %v", got.Value, ExperienceDailyGain)
+	}
 }
 
 func TestExperienceStarveDeductsEverySixHours(t *testing.T) {
@@ -115,7 +126,7 @@ func TestExperienceUpkeepDeductsEveryTwelveHours(t *testing.T) {
 
 	// 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
 	state = expSeeded(10)
-	both := ExperienceEvents{Starved: true, UpkeepShort: true}
+	both := ExperienceEvents{Starved: true, UpkeepShort: true, Inhabited: true}
 	for hour := 0.0; hour < ExperienceUpkeepHours; hour++ {
 		state = expRun(state, both, expHourAt(1, 0))
 	}
@@ -183,6 +194,20 @@ func TestExperienceCapFollowsAgeUnlocksAndUpgrade(t *testing.T) {
 	if got := AddExperience(age2, 30, ExperienceCapOf(2, 0)); got.Value != ExperienceAge2Max {
 		t.Fatalf("AGE II 封顶 = %v，期望 %v", got.Value, ExperienceAge2Max)
 	}
+	// AGE III 同样从 20 起，每张常规科技 +10，八张到 100，再多不涨
+	wantAge3 := []float64{20, 30, 40, 50, 60, 70, 80, 90, 100, 100}
+	for unlocks, wantCap := range wantAge3 {
+		if got := ExperienceCapOf(3, unlocks); got != wantCap {
+			t.Fatalf("AGE III unlocks=%d cap=%v want %v", unlocks, got, wantCap)
+		}
+	}
+	clamped := ClampExperience(ExperienceState{Value: 100, Age: 3}, 30)
+	if clamped.Value != 30 {
+		t.Fatalf("clamp = %v want 30", clamped.Value)
+	}
+	if view := ExperienceViewOf(ExperienceState{Value: 100, Age: 3}, 1, nil); view.Value != 30 || view.Cap != 30 {
+		t.Fatalf("view clamp = %+v", view)
+	}
 }
 
 // it「解锁项数 = 已落位的市场 + 已买下的科技：没市场没科技是 0，别的建筑不算，tech 为 null 不炸」
@@ -209,6 +234,25 @@ func TestAge2UnlocksCountsMarketAndTech(t *testing.T) {
 	}
 	if got := Age2Unlocks([]BuildSite{market}, owned("tree-planting", "corn", "tax")); got != 4 {
 		t.Fatalf("市场 + 三张科技 = %d，期望 4", got)
+	}
+	if got := Age3Unlocks(nil); got != 0 {
+		t.Fatalf("AGE3Unlocks(nil) = %d", got)
+	}
+	if got := Age3Unlocks(owned("land1")); got != 0 {
+		t.Fatalf("land1 不抬 = %d", got)
+	}
+	if got := Age3Unlocks(owned("tree-planting", "corn", "tax")); got != 0 {
+		t.Fatalf("AGE2 科技不算 AGE3 = %d", got)
+	}
+	allAge3 := owned("cabbage-head", "wheat-ear", "stone-residence", "bricks", "dig-stone", "tool-forge", "machinery", "stone-roads", "land1", "bricks")
+	if got := Age3Unlocks(allAge3); got != 8 {
+		t.Fatalf("AGE3 八张 = %d", got)
+	}
+	if got := ExperienceUnlocksOf(3, []BuildSite{market}, allAge3); got != 8 {
+		t.Fatalf("ExperienceUnlocksOf AGE3 = %d", got)
+	}
+	if got := ExperienceUnlocksOf(2, []BuildSite{market}, owned("tree-planting", "corn", "tax")); got != 4 {
+		t.Fatalf("ExperienceUnlocksOf AGE2 = %d", got)
 	}
 }
 
@@ -245,7 +289,7 @@ func TestExperienceNoticesInOrder(t *testing.T) {
 	ready.UpkeepHours = ExperienceUpkeepHours - 1
 	both := SettleExperienceHour(
 		ExperienceRuntime{State: ready},
-		ExperienceEvents{Starved: true, UpkeepShort: true},
+		ExperienceEvents{Starved: true, UpkeepShort: true, Inhabited: true},
 		expHourAt(1, 0),
 		ExperienceMax,
 	)

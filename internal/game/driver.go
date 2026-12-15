@@ -123,6 +123,11 @@ type TownFoundedEvent struct{ At float64 }
 
 func (TownFoundedEvent) gameEvent() {}
 
+// CityCompletedEvent 是建城收尾达成（那一拍立即弹建城总结，读档不补弹）。
+type CityCompletedEvent struct{ At float64 }
+
+func (CityCompletedEvent) gameEvent() {}
+
 // ChronicleEntryEvent 是大事记新增一条（Entry.Type = departure / arrival）。
 // 逐条发一条；读档 / 首帧对齐那拍不补报。
 type ChronicleEntryEvent struct{ Entry sim.ChronicleEvent }
@@ -184,6 +189,8 @@ type GameDriver struct {
 	reportedEntries int
 	// lastFoundedAt 是上一次报过的建镇时刻：升级那一拍弹总结，读档不补弹。
 	lastFoundedAt *float64
+	// lastCityCompletedAt 是上一次报过的建城完成时刻：达成那一拍弹建城总结，读档不补弹。
+	lastCityCompletedAt *float64
 	// guestsPhase / guestsVanish / vanishWalkOut 是门外客人的边沿记账：走到中心
 	// 报到场、没答复消失报超时；答复后消失不报（TS 同款）。vanishWalkOut 归
 	// 场景层（5.9 sceneGuests）：收下的人不走回、请回 / 超时的走回。
@@ -230,6 +237,10 @@ func NewGameDriver(options GameDriverOptions) *GameDriver {
 	if d.lastView.Founded != nil {
 		at := d.lastView.Founded.At
 		d.lastFoundedAt = &at
+	}
+	if d.lastView.CityGoal.CompletedAt != nil {
+		at := *d.lastView.CityGoal.CompletedAt
+		d.lastCityCompletedAt = &at
 	}
 	d.guestsPhase = "none"
 	if g := d.lastView.Guests; g != nil {
@@ -298,6 +309,12 @@ func (d *GameDriver) Step(realSeconds float64) {
 		d.emit(TownFoundedEvent{At: *foundedAt})
 	}
 	d.lastFoundedAt = foundedAt
+	// 建城收尾：达成那一拍立即弹建城总结，读档不补弹
+	cityCompletedAt := next.CityGoal.CompletedAt
+	if cityCompletedAt != nil && (d.lastCityCompletedAt == nil || *cityCompletedAt != *d.lastCityCompletedAt) {
+		d.emit(CityCompletedEvent{At: *cityCompletedAt})
+	}
+	d.lastCityCompletedAt = cityCompletedAt
 	// 大事记：新增的条目逐条发一条，读档 / 首帧对齐那拍不报
 	if n := len(next.Chronicle.Events); n > d.reportedEntries {
 		for _, entry := range next.Chronicle.Events[d.reportedEntries:] {
@@ -495,6 +512,11 @@ func (d *GameDriver) LoadGame(save sim.GameSave) {
 	if d.lastView.Founded != nil {
 		at := d.lastView.Founded.At
 		d.lastFoundedAt = &at
+	}
+	d.lastCityCompletedAt = nil
+	if d.lastView.CityGoal.CompletedAt != nil {
+		at := *d.lastView.CityGoal.CompletedAt
+		d.lastCityCompletedAt = &at
 	}
 	d.guestsPhase = "none"
 	if g := d.lastView.Guests; g != nil {

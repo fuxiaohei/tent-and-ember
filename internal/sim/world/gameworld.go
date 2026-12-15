@@ -389,8 +389,18 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 		if experienceState.Age == 0 {
 			experienceState.Age = 1
 		}
+		// 读档时旧 AGE III 经验可能高于新上限：按派生上限夹紧一次
+		if experienceState.Age >= 3 {
+			cap := sim.ExperienceCapOf(experienceState.Age,
+				sim.ExperienceUnlocksOf(experienceState.Age, restoredSites, restoredTech))
+			experienceState = sim.ClampExperience(experienceState, cap)
+		}
 	}
 	experience := &sim.ExperienceRuntime{State: experienceState, Notices: []sim.ExperienceNotice{}}
+	snowState := sim.SnowCoverState{Level: 0, HourAt: lastMealAt}
+	if saved != nil && saved.SnowCover != nil {
+		snowState = *saved.SnowCover
+	}
 
 	runtime, err := ecs.NewRuntime(ecs.RuntimeOptions{
 		Resources: []ecs.Entry{
@@ -416,6 +426,7 @@ func CreateGameWorld(options GameWorldOptions) *GameWorld {
 			ecs.EntryOf(Supplies, &suppliesState),
 			ecs.EntryOf(MealPlan, mealPlan),
 			ecs.EntryOf(Consumption, consumption),
+			ecs.EntryOf(SnowCover, &snowState),
 			ecs.EntryOf(Villagers, &villagers),
 			ecs.EntryOf(Plantings, &plantings),
 			// 科技是后加的：旧档没有它按什么都没买；0.2.10-2 的 tax 字段读成已买 Taxation。
@@ -482,6 +493,7 @@ func (w *GameWorld) Save() sim.GameSave {
 	carts := resValue(w.runtime, Carts)
 	supplies := resValue(w.runtime, Supplies)
 	consumption := resValue(w.runtime, Consumption)
+	snowState := resValue(w.runtime, SnowCover)
 	mealPlan := resValue(w.runtime, MealPlan)
 	experience := resValue(w.runtime, Experience)
 	tech := resValue(w.runtime, Tech)
@@ -549,6 +561,7 @@ func (w *GameWorld) Save() sim.GameSave {
 		Carts:       *carts,
 		Supplies:    supplies,
 		Consumption: *consumption,
+		SnowCover:   &sim.SnowCoverState{Level: snowState.Level, HourAt: snowState.HourAt},
 		MealChoices: &choices,
 		Experience:  &experienceSaved,
 		Chronicle:   chronicle,

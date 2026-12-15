@@ -47,6 +47,7 @@ type HudData struct {
 	Trends      sim.TrendStates
 	Population  sim.PopulationCount
 	Exp         sim.ExperienceView
+	Founded     bool                // 已建镇（建城完成前也显示 AGE III 标题与镇志按钮）
 	Goal        world.GoalView      // 目标条：camp / age / milestone / founded 四态（5.8-1）
 	Chronicle   world.ChronicleView // 镇志面板：全部里程碑 + 大事记（5.8-1）
 	Petition    *world.PetitionView // 愿望第二行：还在等的那条（5.8-1）
@@ -515,6 +516,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	goalBar := GoalBar(h.cx, GoalBarData{
 		Goal:      d.Goal,
 		Age:       d.Exp.Age,
+		Founded:   d.Founded,
 		Chronicle: d.Chronicle,
 		Petition:  d.Petition,
 	}, func() bool { return h.openDock.Get() == "chronicle" }, GoalBarActions{

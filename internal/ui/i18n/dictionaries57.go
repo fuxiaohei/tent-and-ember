@@ -16,6 +16,7 @@ type CartStrings struct {
 type ChronicleStrings struct {
 	Age1         string // chronicle.age1
 	Age2         string // chronicle.age2
+	Age3         string // chronicle.age3
 	ArrivalFmt   string // chronicle.arrival
 	CountFmt     string // chronicle.count
 	DepartureFmt string // chronicle.departure
@@ -41,11 +42,33 @@ type GoalsStrings struct {
 	ToastFmt  string            // goals.toast
 	Age1      string            // goals.age.1
 	Age2      string            // goals.age.2
-	Age3Tasks []string          // goals.age3.tasks
+	Age3      string            // goals.age.3
+	Age3Done  string            // goals.age3.done
+	Age3Tasks []string          // goals.age3.tasks（旧占位保留）
 	Age3Title string            // goals.age3.title
 	Age4Tasks []string          // goals.age4.tasks
 	Age4Title string            // goals.age4.title
-	Name      map[string]string // 18 键：goals
+	Name      map[string]string // 25 键：goals
+}
+
+// CityReportStrings 是建城总结弹框文案（TS strings.cityReport）。
+type CityReportStrings struct {
+	Title              string // cityReport.title
+	CompletedFmt       string // cityReport.completed
+	Population         string
+	PopulationValueFmt string
+	Buildings          string
+	BuildingCountFmt   string
+	Milestones         string
+	Trade              string
+	TradeValueFmt      string
+	Festivals          string
+	FestivalsValueFmt  string
+	Departures         string
+	DeparturesValueFmt string
+	Continue           string
+	ImageAlt           string
+	Placeholder        string
 }
 
 // PhotoStrings 是 photo 段（TS strings.photo）。
@@ -183,6 +206,7 @@ func init() {
 	zhCN.Chronicle = ChronicleStrings{
 		Age1:         "AGE I",
 		Age2:         "AGE II",
+		Age3:         "AGE III",
 		ArrivalFmt:   "%v 迁入了",
 		CountFmt:     "%v / %v",
 		DepartureFmt: "%v 离乡了",
@@ -194,6 +218,7 @@ func init() {
 	en.Chronicle = ChronicleStrings{
 		Age1:         "AGE I",
 		Age2:         "AGE II",
+		Age3:         "AGE III",
 		ArrivalFmt:   "%v moved in",
 		CountFmt:     "%v of %v",
 		DepartureFmt: "%v departed",
@@ -249,11 +274,23 @@ func init() {
 		ToastFmt:  "目标达成：%v · 经验 %v",
 		Age1:      "经验攒满就能升级营地",
 		Age2:      "经验攒满就能建镇",
+		Age3:      "完成 AGE III 目标就能建城",
+		Age3Done:  "建城完成",
 		Age3Tasks: []string{"建造采土场", "研究拓土科技"},
 		Age3Title: "AGE III",
 		Age4Tasks: []string{"建造镇公所", "研究机械科技"},
 		Age4Title: "AGE IV",
-		Name:      map[string]string{"coin-purse": "攒下金币", "first-delivery": "收到第一车货", "first-trade": "做成第一笔交易", "fishery": "建一座渔场", "grand-festival": "一年一节", "lumber-camp": "建一座伐木场", "people-grown": "让镇子多住些人", "plank-stock": "囤够木板", "plantation": "建一座种植园", "quarry": "建一座采石场", "residence": "建一座居住营地", "sawmill": "建一座锯木厂", "smoked-stock": "囤够熏鱼", "smokehouse": "建一座熏鱼坊", "warehouse": "建一座仓库", "winter-clean": "平安过冬", "winter-stock": "备齐过冬的口粮", "wood-stock": "囤够木头"},
+		Name: map[string]string{
+			"coin-purse": "攒下金币", "first-delivery": "收到第一车货", "first-trade": "做成第一笔交易",
+			"fishery": "建一座渔场", "grand-festival": "一年一节", "lumber-camp": "建一座伐木场",
+			"people-grown": "让镇子多住些人", "plank-stock": "囤够木板", "plantation": "建一座种植园",
+			"quarry": "建一座采石场", "residence": "建一座居住营地", "sawmill": "建一座锯木厂",
+			"smoked-stock": "囤够熏鱼", "smokehouse": "建一座熏鱼坊", "warehouse": "建一座仓库",
+			"winter-clean": "平安过冬", "winter-stock": "备齐过冬的口粮", "wood-stock": "囤够木头",
+			"new-land": "开出第二块土地", "brick-stock": "囤够石砖", "tool-stock": "囤够工具",
+			"stone-residence": "建一座石院居所", "bricks": "研究石砖科技",
+			"tool-forge": "研究工作坊科技", "machinery": "研究机械科技",
+		},
 	}
 	en.Goals = GoalsStrings{
 		AriaFmt:   "Goal: %v, %v, +%v experience",
@@ -263,11 +300,27 @@ func init() {
 		ToastFmt:  "Goal reached: %v · Experience %v",
 		Age1:      "Fill the experience bar to upgrade the camp",
 		Age2:      "Fill the experience bar to found the town",
+		Age3:      "Complete the AGE III goals to finish the town",
+		Age3Done:  "Town complete",
 		Age3Tasks: []string{"Build the clay pit", "Research the land tech"},
 		Age3Title: "AGE III",
 		Age4Tasks: []string{"Build the town hall", "Research the machinery tech"},
 		Age4Title: "AGE IV",
-		Name:      map[string]string{"coin-purse": "Save up coins", "first-delivery": "Receive the first cart delivery", "first-trade": "Make your first trade", "fishery": "Build a fishery", "grand-festival": "One festival a year", "lumber-camp": "Build a lumber camp", "people-grown": "Grow the population", "plank-stock": "Stockpile planks", "plantation": "Build a plantation", "quarry": "Build a quarry", "residence": "Build a residence", "sawmill": "Build a sawmill", "smoked-stock": "Stockpile smoked fish", "smokehouse": "Build a smokehouse", "warehouse": "Build a warehouse", "winter-clean": "Get through winter without shortage", "winter-stock": "Stock enough food for winter", "wood-stock": "Stockpile wood"},
+		Name: map[string]string{
+			"coin-purse": "Save up coins", "first-delivery": "Receive the first cart delivery",
+			"first-trade": "Make your first trade", "fishery": "Build a fishery",
+			"grand-festival": "One festival a year", "lumber-camp": "Build a lumber camp",
+			"people-grown": "Grow the population", "plank-stock": "Stockpile planks",
+			"plantation": "Build a plantation", "quarry": "Build a quarry",
+			"residence": "Build a residence", "sawmill": "Build a sawmill",
+			"smoked-stock": "Stockpile smoked fish", "smokehouse": "Build a smokehouse",
+			"warehouse": "Build a warehouse", "winter-clean": "Get through winter without shortage",
+			"winter-stock": "Stock enough food for winter", "wood-stock": "Stockpile wood",
+			"new-land": "Open the second parcel", "brick-stock": "Stockpile bricks",
+			"tool-stock": "Stockpile tools", "stone-residence": "Build a stone residence",
+			"bricks": "Research the bricks tech", "tool-forge": "Research the tool forge tech",
+			"machinery": "Research the machinery tech",
+		},
 	}
 	// —— guests 散键 ——
 	zhCN.Guests.ArrivedFmt = "门口来了 %v 个人"
@@ -378,6 +431,27 @@ func init() {
 	zhCN.Save.SlotManual2 = "手动存档 2"
 	en.Save.SlotManual1 = "Manual save 1"
 	en.Save.SlotManual2 = "Manual save 2"
+	// —— cityReport ——
+	zhCN.CityReport = CityReportStrings{
+		Title: "建城总结", CompletedFmt: "%v · 第 %v 天",
+		Population: "人口", PopulationValueFmt: "%v 人",
+		Buildings: "建筑", BuildingCountFmt: "%v × %v",
+		Milestones: "里程碑",
+		Trade:      "贸易总额", TradeValueFmt: "%v 金币",
+		Festivals: "节庆", FestivalsValueFmt: "%v 场",
+		Departures: "离乡", DeparturesValueFmt: "%v 人",
+		Continue: "继续经营", ImageAlt: "镇子照片", Placeholder: "镇子照片",
+	}
+	en.CityReport = CityReportStrings{
+		Title: "Town complete", CompletedFmt: "%v · Day %v",
+		Population: "Population", PopulationValueFmt: "%v people",
+		Buildings: "Buildings", BuildingCountFmt: "%v × %v",
+		Milestones: "Milestones",
+		Trade:      "Trade value", TradeValueFmt: "%v coins",
+		Festivals: "Festivals", FestivalsValueFmt: "%v held",
+		Departures: "Departures", DeparturesValueFmt: "%v left",
+		Continue: "Keep going", ImageAlt: "Town portrait", Placeholder: "Town portrait",
+	}
 	// —— timeline 散键 ——
 	zhCN.Timeline.CalendarShortFmt = "%v · 第%v年"
 	zhCN.Timeline.Collapse = "收起"

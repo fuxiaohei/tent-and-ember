@@ -40,6 +40,7 @@ type Strings struct {
 	Photo       PhotoStrings
 	Render      RenderStrings
 	Report      ReportStrings
+	CityReport  CityReportStrings
 }
 
 // StartStrings 是启动页文案（TS strings.start）。

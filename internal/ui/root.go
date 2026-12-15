@@ -247,6 +247,78 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				cur.Speed = drv.Speed()         // 下一帧 commit 把倍率带出去
 				log.Printf("tiny-town/ui: 建镇总结收起（还原倍率 %d）", speedBeforeReport)
 			}
+			// 建城总结弹框（v0.4.8）：达成当拍自动拍一张镇子照片，读档清空、不写档。
+			cityReportOpen := core.NewSignal[bool](cx, false)
+			cityReportFounded := core.NewSignal[*world.FoundedView](cx, nil)
+			cityReportAt := core.NewSignal[*float64](cx, nil)
+			cityReportImage := core.NewSignal[*[]byte](cx, nil)
+			cityReportMilestones := core.NewSignal[bool](cx, false)
+			speedBeforeCityReport := sim.DefaultSpeed
+			cityPhotoRequest := 0
+			cityPhotoBusy := false
+			disposeCityPhoto := func() {
+				cityPhotoRequest++
+				cityPhotoBusy = false
+			}
+			captureCityPhoto := func() {
+				if drv == nil || cityPhotoBusy {
+					return
+				}
+				cityPhotoRequest++
+				request := cityPhotoRequest
+				cityPhotoBusy = true
+				drv.CapturePhoto(func(png []byte, err error) {
+					cx.Post(func() {
+						if request != cityPhotoRequest {
+							return
+						}
+						cityPhotoBusy = false
+						if err != nil || len(png) == 0 {
+							log.Printf("tiny-town/ui: 建城照片失败：%v", err)
+							return
+						}
+						data := append([]byte(nil), png...)
+						cityReportImage.Set(&data)
+					})
+				})
+			}
+			openCityReport := func(capture bool) {
+				if drv == nil {
+					return
+				}
+				view := drv.View()
+				if view.Founded == nil || view.CityGoal.CompletedAt == nil {
+					return
+				}
+				cityReportFounded.Set(view.Founded)
+				at := *view.CityGoal.CompletedAt
+				cityReportAt.Set(&at)
+				if capture && cityReportImage.GetUntracked() == nil {
+					captureCityPhoto()
+				}
+				speedBeforeCityReport = drv.Speed()
+				drv.SetSpeed(0)
+				cur.Speed = drv.Speed()
+				hudHandle.SetDock("")
+				cityReportOpen.Set(true)
+				log.Printf("tiny-town/ui: 建城总结弹框开（第 %d 天）", int(at/sim.DayGameSeconds)+1)
+			}
+			closeCityReport := func() {
+				cityReportOpen.Set(false)
+				drv.SetSpeed(speedBeforeCityReport)
+				cur.Speed = drv.Speed()
+				log.Printf("tiny-town/ui: 建城总结收起（还原倍率 %d）", speedBeforeCityReport)
+			}
+			openChronicleReport := func() {
+				if drv == nil {
+					return
+				}
+				if drv.View().CityGoal.CompletedAt != nil {
+					openCityReport(false)
+				} else {
+					openReport()
+				}
+			}
 			// dockState 是底部坞的展示状态（不进慢表：坞是独立子树，见 home.Hud.Dock）
 			var dockState home.DockState
 			// —— 地块卡（5.4-2）：独立信号，读数真变了才重建这一棵 ——
@@ -396,6 +468,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						q.Current = math.Round(q.Current)
 						next.Goal.Progress = &q
 					}
+					next.Founded = view.Founded != nil
 					next.Chronicle = view.Chronicle
 					// 请愿读数：Left 是「距到期还剩多少游戏秒」，每帧都变——
 					// 直接进慢表会让 reflect.DeepEqual 每帧为假、整棵 HUD 重建
@@ -606,6 +679,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 						// TS onTownFounded：抽纪念图 + 弹总结（toast 占位退役）
 						reportImageIdx.Set(foundtown.PickIndex())
 						openReport()
+					case game.CityCompletedEvent:
+						log.Printf("tiny-town/ui: 建城完成 at=%.0f", e.At)
+						openCityReport(true)
 					case game.StatsChangedEvent:
 						// 每秒一次，量大不记（调试栏直接读）
 						curStats = &e.Stats // 快读数（调试统计）
@@ -655,7 +731,7 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 让位（弹窗的 Esc 后注册先匹配），但我们的弹窗是覆盖层不是 core.Modal，
 			// keymap 不休眠——空格没弹窗绑定可让。5.9 总结弹窗开窗时并进 modalOpen。
 			modalOpen := func() bool {
-				return loadOpen.Get() || restartOpen.Get() || reportOpen.Get()
+				return loadOpen.Get() || restartOpen.Get() || reportOpen.Get() || cityReportOpen.Get()
 			}
 			// Esc 分层让位（TS 同序）：photo → placing → chronicle 坞 → 人物卡（全部已接）
 			// （收人不动格，TS focusVillager(null) 同款）。
@@ -941,8 +1017,8 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					log.Printf("tiny-town/ui: 确认节庆")
 					drv.ConfirmFestival()
 				},
-				// 建镇总结弹框（5.9-2）：goalbar 镇志图标（founded 后恒可开）
-				OpenReport: openReport,
+				// 镇志图标：建城完成开建城总结，否则开建镇总结（TS openChronicleReport）
+				OpenReport: openChronicleReport,
 			}
 
 			// 排障钩子：TINY_TOWN_PLACING=<建筑 id> 启动即进放置态（实机抓屏用）。
@@ -1073,6 +1149,26 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							Milestones: reportMilestones.Get(),
 						}, func() { reportMilestones.Set(!reportMilestones.Get()) }, closeReport)
 					}),
+					// 建城总结弹框（v0.4.8）：自动照片 + 镇况 + 里程碑
+					core.Dynamic(func(*core.Scope) core.Node {
+						founded := cityReportFounded.Get()
+						at := cityReportAt.Get()
+						if !cityReportOpen.Get() || founded == nil || at == nil {
+							return core.View{}
+						}
+						var image []byte
+						if data := cityReportImage.Get(); data != nil {
+							image = *data
+						}
+						return home.CityReportPanel(cx, home.CityReportData{
+							Founded:     *founded,
+							CompletedAt: *at,
+							Chronicle:   cur.Chronicle,
+							Name:        cur.Name,
+							Image:       image,
+							Milestones:  cityReportMilestones.Get(),
+						}, func() { cityReportMilestones.Set(!cityReportMilestones.Get()) }, closeCityReport)
+					}),
 					// 载入弹窗独立挂：只跟自己的信号重建（5.5-2）
 					home.LoadModal(loadOpen, loadState, loadConfirm, home.LoadModalActions{
 						Load: func(slot string) {
@@ -1086,6 +1182,12 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							// TS 另有 audio.setSeed（P6 音频）。
 							hudHandle.ClearToasts()
 							reportImageIdx.Set(-1) // 纪念图是上一局的（TS setReportImage(null)）
+							cityReportOpen.Set(false)
+							cityReportFounded.Set(nil)
+							cityReportAt.Set(nil)
+							disposeCityPhoto()
+							cityReportImage.Set(nil)
+							cityReportMilestones.Set(false)
 							drv.LoadGame(save)
 							cur.Name = save.Name
 							commit()

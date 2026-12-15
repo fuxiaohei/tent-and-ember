@@ -27,10 +27,17 @@ const (
 )
 
 // ChroniclePanel 画镇志面板整块（TS <div class="home_chron" role="group">）。
-func ChroniclePanel(c world.ChronicleView) core.Node {
+func ChroniclePanel(age int, c world.ChronicleView) core.Node {
 	t := i18n.T()
+	archived := chronicleAgeDone(c, 1) && chronicleAgeDone(c, 2)
+	visible := []world.ChronicleEntryView{}
+	for _, entry := range c.Entries {
+		if entry.Age <= min(age, 3) || (entry.Age == 3 && (age >= 3 || archived)) {
+			visible = append(visible, entry)
+		}
+	}
 	done := 0
-	for _, e := range c.Entries {
+	for _, e := range visible {
 		if e.At != nil {
 			done++
 		}
@@ -43,16 +50,13 @@ func ChroniclePanel(c world.ChronicleView) core.Node {
 	if !chronicleAgeDone(c, 2) {
 		cols = append(cols, chronicleColumn(t, c, 2, t.Chronicle.Age2))
 	}
-	if chronicleAgeDone(c, 1) && chronicleAgeDone(c, 2) {
-		// 归档进标题计数后：清单换成 AGE III / IV 的预告任务（纯文本）
-		cols = append(cols,
-			chronicleFutureColumn(t.Goals.Age3Title, t.Goals.Age3Tasks),
-			chronicleFutureColumn(t.Goals.Age4Title, t.Goals.Age4Tasks))
+	if (age >= 3 || archived) && !chronicleAgeDone(c, 3) {
+		cols = append(cols, chronicleColumn(t, c, 3, t.Chronicle.Age3))
 	}
 
 	children := []core.Node{
 		core.Text{ // .home_chron-title
-			Content: fmt.Sprintf("%s · %s", t.Chronicle.Title, fmt.Sprintf(t.Chronicle.CountFmt, done, len(c.Entries))),
+			Content: fmt.Sprintf("%s · %s", t.Chronicle.Title, fmt.Sprintf(t.Chronicle.CountFmt, done, len(visible))),
 			Style:   chronicleTitleStyle(),
 		},
 	}

@@ -22,17 +22,18 @@ type ChronicleEvent struct {
 
 // ChronicleState 是镇志：已达成的里程碑与几件会数的事（TS world/schema.ChronicleState）。
 type ChronicleState struct {
-	Milestones []MilestoneEntry `json:"milestones"`
-	Deliveries int              `json:"deliveries"`
-	Trades     int              `json:"trades"`
-	TradeValue float64          `json:"tradeValue"`
-	IncidentAt *float64         `json:"incidentAt"`
-	Festivals  int              `json:"festivals"`
-	Petitions  int              `json:"petitions"`
-	Orders     int              `json:"orders"`
-	FoundedAt  *float64         `json:"foundedAt"`
-	Events     []ChronicleEvent `json:"events"`
-	Departures int              `json:"departures"`
+	Milestones      []MilestoneEntry `json:"milestones"`
+	Deliveries      int              `json:"deliveries"`
+	Trades          int              `json:"trades"`
+	TradeValue      float64          `json:"tradeValue"`
+	IncidentAt      *float64         `json:"incidentAt"`
+	Festivals       int              `json:"festivals"`
+	Petitions       int              `json:"petitions"`
+	Orders          int              `json:"orders"`
+	FoundedAt       *float64         `json:"foundedAt"`
+	CityCompletedAt *float64         `json:"cityCompletedAt"`
+	Events          []ChronicleEvent `json:"events"`
+	Departures      int              `json:"departures"`
 }
 
 // ArrivalPerson 是门外客人一个：名字与外貌种子（id / 住址在收下那刻才定）。
