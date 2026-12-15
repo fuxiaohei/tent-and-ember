@@ -8,6 +8,7 @@ import {
   DAY_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
+import { initialExperience } from '@src/game/core/experience'
 import { CART_EDGE_GAME_SECONDS } from '@src/game/core/hex/delivery'
 import { neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
@@ -32,6 +33,8 @@ function warehouseSave(base: GameSave, stone: boolean): GameSave {
   const roads: RoadLink[] = [{ from: camp.coord, to: coord }]
   return {
     ...base,
+    // 工具架机制 AGE III 才有：仓库补货测试开到 AGE3
+    experience: { ...initialExperience(base.seconds), age: 3 },
     sites: [
       ...base.sites,
       { building: 'warehouse', coord, startedAt: 0, workers: [], paused: false },

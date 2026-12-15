@@ -115,6 +115,8 @@ function makeTown(input: TownInput): {
     seconds: input.startSeconds,
     sites,
     villagers,
+    // 工具架机制 AGE III 才有：夹具默认开到 AGE3，纪元门测试显式传小值
+    experience: { ...initialExperience(input.startSeconds), age: input.age ?? 3 },
     storage: {
       ...BASE_SAVE.storage,
       camp: campStock,
@@ -125,9 +127,6 @@ function makeTown(input: TownInput): {
       })),
     },
     consumption: { ...BASE_SAVE.consumption, lastMealAt: input.startSeconds },
-    ...(input.age === undefined
-      ? {}
-      : { experience: { ...initialExperience(input.startSeconds), age: input.age } }),
     supplies,
   }
   return {
@@ -343,13 +342,14 @@ describe('住址工具架与仓库送货（世界）', () => {
     })
   })
 
-  it('工具加成只在 AGE III 展示：AGE I / II 地块卡与名片都不带，货照上架', () => {
+  it('工具架机制只在 AGE III：AGE I / II 不送货、存量清空、加成没有、卡片不带', () => {
     const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
     const { world, extraVillagerId } = makeTown({
       startSeconds: 8 * 3600,
       age: 2,
       homes: 1,
       homeCoords: [home],
+      homeRack: { plank: 1, brick: 1, tools: 1 },
       warehouses: [{ stock: { plank: 1, brick: 1, tools: 1 } }],
       villagerHome: home,
     })
@@ -361,10 +361,12 @@ describe('住址工具架与仓库送货（世界）', () => {
       tile: selectionOf(view, home)?.supply,
       card: world.view().selectedVillager?.supply,
       rack: homeSupplyAt(view.supplies, home),
+      bonus: supplyBonusOf(homeSupplyAt(view.supplies, home)),
     }).toEqual({
       tile: undefined,
       card: undefined,
-      rack: { coord: home, plank: 1, brick: 1, tools: 1 },
+      rack: { coord: home, plank: 0, brick: 0, tools: 0 },
+      bonus: 1,
     })
   })
 })

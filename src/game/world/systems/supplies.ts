@@ -34,7 +34,7 @@ import {
   type HomeSupplyKind,
   type SupplyState,
 } from '@src/game/core/supplies'
-import { Grid, Roads, Sites, Storage, Supplies, Tech, Tiles, Time } from '@src/game/world/schema'
+import { Grid, Experience, Roads, Sites, Storage, Supplies, Tech, Tiles, Time } from '@src/game/world/schema'
 
 const ZERO_TAKEN: Readonly<Record<HomeSupplyKind, number>> = { plank: 0, brick: 0, tools: 0 }
 
@@ -50,6 +50,7 @@ export const settleSupplies = System(
       storage: writeResource(Storage),
       supplies: writeResource(Supplies),
       tech: readResource(Tech),
+      experience: readResource(Experience),
     },
   },
   ({ resources }) => {
@@ -57,6 +58,17 @@ export const settleSupplies = System(
     const sites = resources.sites.get()
     const grid = resources.grid.get()
     const state = resources.supplies.get()
+    // 工具架是 AGE III 机制：AGE I / II 不送货不损耗，存量也清零（加成恒 1.0）
+    if (resources.experience.get().state.age < 3) {
+      if (state.carts.length > 0 || state.homes.some((home) => homeSupplyTotal(home) > 0)) {
+        resources.supplies.set({
+          ...state,
+          homes: state.homes.map((home) => emptyHomeSupply(home.coord)),
+          carts: [],
+        })
+      }
+      return
+    }
     const stoneRoads = stoneRoadsOf(resources.tech.get()?.owned)
     let homes = state.homes
     let carts = state.carts
