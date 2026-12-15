@@ -881,7 +881,7 @@ export const en = {
     label: 'Assets page',
     title: 'Assets',
     /** 返回首页的读屏名 / tooltip（页头只留图标） */
-    back: 'Back to Tiny Town',
+    back: 'Back to Tent & Ember',
     /** 侧栏的读屏名 */
     gallery: 'Asset list',
     /** 分组头的读屏名，如 "Resources (4)" */
@@ -1070,9 +1070,11 @@ export const en = {
   /** 启动页 */
   start: {
     /** logo 的读屏名 */
-    logoAria: 'Tiny Town',
+    logoAria: 'Tent & Ember',
+    /** 中文副标题：品牌固定件，两语同值 */
+    subtitle: '帐篷与篝火',
     /** logo 下面的一句标语 */
-    tagline: 'A cozy little town builder',
+    tagline: 'From one tent to a lighthouse.',
     newGame: 'New Game',
     loadGame: 'Load Game',
     /** 右栏未选 New Game 时的引导句 */
@@ -1115,10 +1117,10 @@ export const en = {
     ],
     minimapAria: 'Map preview',
     /** 左栏底部的版权与仓库链接 */
-    copyright: '© 2026 Tiny Town',
+    copyright: '© 2026 Tent & Ember',
     github: 'fuxiaohei/tiny-town',
     githubUrl: 'https://github.com/fuxiaohei/tiny-town',
-    githubAria: 'Tiny Town on GitHub',
+    githubAria: 'Tent & Ember on GitHub',
   },
 
   /** 存档 */

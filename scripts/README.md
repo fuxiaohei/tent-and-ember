@@ -6,6 +6,21 @@
 | `export.mjs` | 把 `collect.ts` 的结果写成 `docs/params.json` / `docs/params.md` / `test/fixtures/golden.json` |
 | `shoot-buildings.mjs` | 素材页逐座建筑截四视角图到 `public/images/buildings/` |
 | `shot-page.mjs` | 验收模板：连调试端口 Chrome，开页、截图、列控件、抓控制台 |
+| `make-brand-save.mjs` | 品牌取景①：vite SSR 造「夏日黄昏湖边小镇」存档到 `temp/start-save.json` |
+| `shoot-brand-bg.mjs` | 品牌取景②：9568 硬件 GPU 载入存档、照片模式钉黄昏、拖镇推近，截 `temp/start-bg-raw.png` |
+| `grade-brand-bg.mjs` | 品牌取景③：天空平色键出换黄昏渐变，出 `temp/start-bg-graded.png`（再 `cwebp` 进 `public/`） |
+| `og-card.html` | og 分享卡排版源（1200×630：左纸面栏 + 旗串 + 锁口，右实景）；`shot-page.mjs` 截图后 `cwebp` 进 `public/og-card.webp` |
+
+## 品牌取景（start-bg / 宣传图）
+
+```bash
+node scripts/make-brand-save.mjs     # 造档（seed 自动挑到凑齐湖边小镇）
+node scripts/shoot-brand-bg.mjs     # 真机取景（端口 9568 要是硬件 GPU，headless 判色不可信）
+node scripts/grade-brand-bg.mjs     # 天空换黄昏渐变
+cwebp -q 82 temp/start-bg-graded.png -o public/start-bg.webp
+```
+
+三步产物都落 `temp/`；取景脚本里的拖拽 / 推近坐标按 2560×1440 写死，换画幅要同步改。
 
 ## 验收模板
 

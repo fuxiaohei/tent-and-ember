@@ -698,7 +698,7 @@ export const zhCN = {
     open: '素材页 —— 在新标签页打开',
     label: '素材页',
     title: '素材',
-    back: '回到 Tiny Town',
+    back: '回到 Tent & Ember',
     gallery: '素材列表',
     group: (name: string, count: number) => `${name}（${count}）`,
     groups: { resources: '资源', buildings: '建筑', parts: '构件', fields: '田地', villagers: '村民' },
@@ -846,8 +846,10 @@ export const zhCN = {
 
   /** 启动页 */
   start: {
-    logoAria: 'Tiny Town',
-    tagline: '一款温馨的小镇建造游戏',
+    logoAria: 'Tent & Ember',
+    /** 中文副标题：品牌固定件，两语同值 */
+    subtitle: '帐篷与篝火',
+    tagline: '从一顶帐篷，到一座灯塔。',
     newGame: '新游戏',
     loadGame: '载入游戏',
     /** 右栏未选 New Game 时的引导句 */
@@ -890,10 +892,10 @@ export const zhCN = {
     ],
     minimapAria: '地图预览',
     /** 左栏底部的版权与仓库链接 */
-    copyright: '© 2026 Tiny Town',
+    copyright: '© 2026 Tent & Ember',
     github: 'fuxiaohei/tiny-town',
     githubUrl: 'https://github.com/fuxiaohei/tiny-town',
-    githubAria: 'Tiny Town 的 GitHub',
+    githubAria: 'Tent & Ember 的 GitHub',
   },
 
   /** 存档 */

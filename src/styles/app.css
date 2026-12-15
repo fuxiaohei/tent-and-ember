@@ -10,6 +10,16 @@
 :root {
   /* 页面底色：画布透明，网格就浮在这块底色上 —— 全站只有这一处定义 */
   --page-bg: #eaeaea;
+  /* 品牌色：只管启动页 / 品牌物料；地图渲染色另立（models/kit/palette.ts），不混用 */
+  --brand-canvas: #dbd3bf; /* 帆布奶白（01-base-camp 受光面取样） */
+  --brand-paper: #f6f5f2; /* 纸面米白 */
+  --brand-grass: #cad89f; /* 草地浅绿 */
+  --brand-pine: #526f46; /* 松针绿 */
+  --brand-wood: #9c704f; /* 木杆棕 */
+  --brand-ember: #e0894c; /* 篝火橙 */
+  --brand-flag: #bf563c; /* 三角旗红 */
+  --brand-ink: #3f4a36; /* 深绿墨色 */
+  --brand-gold: #d1a547; /* 篷彩姜黄 */
   /* 默认字体：圆润 Baloo 2 + 中文回落 */
   --font-ui: 'Baloo 2', ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   color-scheme: light;
@@ -1554,8 +1564,8 @@ button.home_villager-link:focus-visible {
   gap: 16px;
   width: 380px;
   padding: 56px 32px 40px;
-  border-right: 1px solid #d4d4d8;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(240, 247, 230, 0.55));
+  border-right: 1px solid color-mix(in srgb, var(--brand-wood) 25%, transparent);
+  background: linear-gradient(180deg, var(--brand-paper), color-mix(in srgb, var(--brand-grass) 22%, var(--brand-paper)));
 }
 
 /* logo 与标语占满整行、内部居中 */
@@ -1572,13 +1582,13 @@ button.home_villager-link:focus-visible {
   margin: 0 auto;
 }
 
-/* 标题字:深绿一色,不描边 */
+/* 标题字:墨色一色,不描边 */
 .start_logo-text {
   font-family: 'Baloo 2', ui-rounded, sans-serif;
-  font-size: 46px;
+  font-size: 40px;
   font-weight: 800;
-  letter-spacing: 1px;
-  fill: #3f5141;
+  letter-spacing: 0.5px;
+  fill: var(--brand-ink);
 }
 
 /* 整枚 logo 轻轻浮动 */
@@ -1595,9 +1605,19 @@ button.home_villager-link:focus-visible {
   }
 }
 
+/* 中文副标题：品牌固定件，不随语种翻译；字距单独调 */
+.start_subtitle {
+  margin: 0 0 6px;
+  color: var(--brand-wood);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 6px;
+  text-align: center;
+}
+
 .start_tagline {
   margin: 0 0 8px;
-  color: #71717a;
+  color: var(--brand-wood);
   font-size: 17px;
   text-align: center;
 }
@@ -1609,10 +1629,10 @@ button.home_villager-link:focus-visible {
   gap: 10px;
   width: 100%;
   padding: 18px 22px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid color-mix(in srgb, var(--brand-wood) 30%, transparent);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #3f3f46;
+  background: color-mix(in srgb, var(--brand-paper) 92%, transparent);
+  color: var(--brand-ink);
   font: inherit;
   font-size: 20px;
   font-weight: 600;
@@ -1626,23 +1646,23 @@ button.home_villager-link:focus-visible {
 }
 
 .start_card:hover {
-  border-color: #a1a1aa;
-  background: #ffffff;
+  border-color: color-mix(in srgb, var(--brand-wood) 55%, transparent);
+  background: var(--brand-paper);
 }
 
 /* 主按钮：绿色果冻底 + 底边厚度，按下去陷一下 */
 .start_card-primary,
 .start_card-primary:hover {
-  border-color: #4a7043;
-  background: linear-gradient(180deg, #74a76c, #5c8f56);
-  color: #ffffff;
+  border-color: var(--brand-ink);
+  background: var(--brand-pine);
+  color: var(--brand-paper);
   box-shadow:
-    0 4px 0 #44663d,
-    0 10px 18px rgba(74, 112, 67, 0.22);
+    0 4px 0 var(--brand-ink),
+    0 10px 18px color-mix(in srgb, var(--brand-pine) 22%, transparent);
 }
 
 .start_card-primary:hover {
-  background: linear-gradient(180deg, #7caf74, #62965c);
+  background: color-mix(in srgb, var(--brand-pine) 86%, var(--brand-paper));
 }
 
 .start_card-primary:active {
@@ -1655,17 +1675,17 @@ button.home_villager-link:focus-visible {
 /* 选中（配置区开着）：一道绿圈 */
 .start_card-active,
 .start_card-active:hover {
-  border-color: #44663d;
+  border-color: var(--brand-ink);
   box-shadow:
-    0 4px 0 #44663d,
-    0 0 0 3px rgba(74, 112, 67, 0.3);
+    0 4px 0 var(--brand-ink),
+    0 0 0 3px color-mix(in srgb, var(--brand-pine) 30%, transparent);
 }
 
 .start_card-primary:active.start_card-active {
   transform: translateY(3px);
   box-shadow:
-    0 1px 0 #44663d,
-    0 0 0 3px rgba(74, 112, 67, 0.3);
+    0 1px 0 var(--brand-ink),
+    0 0 0 3px color-mix(in srgb, var(--brand-pine) 30%, transparent);
 }
 
 /* 左栏的语种下拉：与上面两张卡同宽同圆角，字轻一档；箭头靠右 */
@@ -1677,10 +1697,10 @@ button.home_villager-link:focus-visible {
   width: 100%;
   height: 52px;
   padding: 0 18px;
-  border-color: #d4d4d8;
+  border-color: color-mix(in srgb, var(--brand-wood) 30%, transparent);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #3f3f46;
+  background: color-mix(in srgb, var(--brand-paper) 92%, transparent);
+  color: var(--brand-ink);
   font-size: 17px;
   font-weight: 600;
 }
@@ -1691,8 +1711,8 @@ button.home_villager-link:focus-visible {
 
 .start_lang .dropdown-toggle:hover,
 .start_lang .dropdown-toggle[aria-expanded='true'] {
-  border-color: #a1a1aa;
-  background: #ffffff;
+  border-color: color-mix(in srgb, var(--brand-wood) 55%, transparent);
+  background: var(--brand-paper);
 }
 
 .start_lang .dropdown-list {
@@ -1714,11 +1734,11 @@ button.home_villager-link:focus-visible {
 .start_guide {
   margin: 0;
   padding: 8px 16px;
-  border: 1px solid #e4e4e7;
+  border: 1px solid color-mix(in srgb, var(--brand-wood) 25%, transparent);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--brand-paper) 90%, transparent);
   backdrop-filter: blur(6px);
-  color: #71717a;
+  color: var(--brand-wood);
   font-size: 18px;
 }
 
@@ -1729,9 +1749,9 @@ button.home_villager-link:focus-visible {
   gap: 16px;
   width: 460px;
   padding: 24px;
-  border: 1px solid rgba(212, 212, 216, 0.8);
+  border: 1px solid color-mix(in srgb, var(--brand-wood) 30%, transparent);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--brand-paper) 82%, transparent);
   backdrop-filter: blur(8px);
 }
 

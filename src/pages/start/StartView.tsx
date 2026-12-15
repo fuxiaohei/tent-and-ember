@@ -203,6 +203,7 @@ export function StartView() {
             <h1 class="start_logo-title">
               <StartLogo />
             </h1>
+            <p class="start_subtitle">{strings.start.subtitle}</p>
             <p class="start_tagline">{strings.start.tagline}</p>
             <button
               type="button"

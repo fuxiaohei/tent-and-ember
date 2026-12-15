@@ -62,6 +62,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 - **界面文案只住 `strings/`**：`en.ts` 定类型，`zh-CN.ts` 逐键对应；组件只 `import { strings }`，不写字面量。模块顶层不要读文案，要在 JSX 里读。
 - **表现层不进世界**：季节、天气、昼夜、配乐都是表现层；世界只存游戏时间。声音只在 `audio/` 里碰 Web Audio。
 - **页面底色**：`#EAEAEA` 只在 `app.css` 定义，画布透明清屏；桌面优先，`body { min-width: 800px }`。
+- **品牌色**：`app.css` `:root` 的 `--brand-*` 九个 token（帆布 / 纸面 / 草地 / 松针 / 木杆 / 篝火 / 旗红 / 墨色 / 篷彩黄），只管启动页 / 品牌物料；地图渲染色在 `models/kit/palette.ts`，两套不混用。
 - **透明材质**：贴地平面与加色混合的材质保持 `forceSinglePass`；双遍不会多出像素，只会多一次 draw。
 - **调试栏**：FPS / 三角形 / 渲染调用与季节天气切换挂在 `import.meta.env.DEV` 下，prod 不渲染，也不数帧。
 

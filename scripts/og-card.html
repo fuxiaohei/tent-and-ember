@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>og card</title>
+<link rel="stylesheet" href="/src/styles/app.css" />
+<style>
+  html, body { height: 100%; }
+  body { min-width: 0; margin: 0; display: flex; background: var(--brand-paper); }
+  .side { width: 400px; padding: 48px 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; position: relative; }
+  .side svg.mark { width: 220px; height: auto; }
+  .pennants { position: absolute; top: 36px; left: 40px; right: 40px; }
+  .word { font-family: 'Baloo 2', ui-rounded, sans-serif; font-size: 44px; font-weight: 800; color: var(--brand-ink); letter-spacing: 0.5px; }
+  .sub { color: var(--brand-wood); font-size: 17px; font-weight: 600; letter-spacing: 6px; }
+  .tag { color: var(--brand-pine); font-size: 17px; margin-top: 8px; }
+  .scene { flex: 1; background: url('/start-bg.webp') center / cover no-repeat; }
+</style>
+</head>
+<body>
+  <div class="side">
+    <!-- 三角旗串：品牌图形语言，绳 + 五面小旗 -->
+    <svg class="pennants" viewBox="0 0 320 26" aria-hidden="true">
+      <path d="M0,4 Q160,14 320,4" fill="none" stroke="var(--brand-wood)" stroke-width="1.5" />
+      <polygon points="40,7 52,8 46,20" fill="var(--brand-flag)" />
+      <polygon points="100,10 112,10.5 106,22" fill="var(--brand-gold)" />
+      <polygon points="160,11 172,11 166,23" fill="var(--brand-pine)" />
+      <polygon points="220,10 232,9.5 226,21" fill="var(--brand-flag)" />
+      <polygon points="278,7 290,6 284,18" fill="var(--brand-gold)" />
+    </svg>
+    <svg class="mark" viewBox="0 0 320 100" role="img" aria-label="Tent & Ember">
+      <polygon points="160,10 197,31 197,73 160,94 123,73 123,31" fill="var(--brand-grass)" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" />
+      <polygon points="154,22 136,76 174,76" fill="var(--brand-canvas)" />
+      <polygon points="154,22 141,76 150,76" fill="var(--brand-gold)" />
+      <polygon points="154,22 158,76 167,76" fill="var(--brand-gold)" />
+      <polygon points="141,60 167,60 169,66 139,66" fill="var(--brand-flag)" />
+      <polygon points="154,58 147,76 161,76" fill="var(--brand-wood)" />
+      <line x1="148" y1="10" x2="158" y2="26" stroke="var(--brand-wood)" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="160" y1="10" x2="150" y2="26" stroke="var(--brand-wood)" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="190" y1="74" x2="190" y2="16" stroke="var(--brand-wood)" stroke-width="3" stroke-linecap="round" />
+      <polygon points="190,16 214,19 206,25 214,31 190,34" fill="var(--brand-flag)" />
+      <circle cx="144" cy="84" r="2" fill="#a1a1aa" />
+      <circle cx="150" cy="86" r="2" fill="#a1a1aa" />
+      <circle cx="156" cy="84" r="2" fill="#a1a1aa" />
+      <polygon points="150,72 145,83 155,83" fill="var(--brand-ember)" />
+      <polygon points="150,76 147.5,83 152.5,83" fill="var(--brand-gold)" />
+    </svg>
+    <div class="word">Tent &amp; Ember</div>
+    <div class="sub">帐篷与篝火</div>
+    <div class="tag">从一顶帐篷，到一座灯塔。</div>
+  </div>
+  <div class="scene"></div>
+</body>
+</html>
