@@ -26,8 +26,8 @@ const ROTATE_SPEED = 0.005
 /** 滚轮缩放灵敏度 */
 const WHEEL_ZOOM_SPEED = 0.0026
 
-/** 平移边界（网格半对角线的倍数） */
-const PAN_LIMIT_FACTOR = 1.5
+/** 平移范围：网格边界外再露出地图宽 / 高的 20% */
+const PAN_OVERSCROLL = 0.2
 
 /** 当前视角 */
 export interface CameraView {
@@ -50,7 +50,8 @@ export class CameraRig {
 
   private readonly target = new Vector3()
   private readonly center: Vector3
-  private panLimit: number
+  private panLimitX = 0
+  private panLimitZ = 0
   private readonly distance: number
   private azimuth = DEFAULT_AZIMUTH
   private elevation = DEFAULT_ELEVATION
@@ -64,7 +65,7 @@ export class CameraRig {
     private readonly pixelsPerUnit: number,
   ) {
     this.center = new Vector3(bounds.center.x, 0, bounds.center.z)
-    this.panLimit = (Math.hypot(bounds.width, bounds.depth) / 2) * PAN_LIMIT_FACTOR
+    this.setExtent(bounds)
     // 正交投影下距离不影响画面大小，只决定 near / far
     this.distance = Math.max(bounds.width, bounds.depth) * 2
     this.target.copy(this.center)
@@ -113,7 +114,8 @@ export class CameraRig {
   /** 地图长大了（扩展地图长格子）：平移范围跟着长，不改缩放 / 角度 / 距离 */
   setExtent(bounds: GridBounds): void {
     this.center.set(bounds.center.x, 0, bounds.center.z)
-    this.panLimit = (Math.hypot(bounds.width, bounds.depth) / 2) * PAN_LIMIT_FACTOR
+    this.panLimitX = bounds.width * (0.5 + PAN_OVERSCROLL)
+    this.panLimitZ = bounds.depth * (0.5 + PAN_OVERSCROLL)
   }
 
   /** 拖拽旋转：左右改方位角，上下改俯角 */
@@ -138,13 +140,13 @@ export class CameraRig {
     this.apply()
   }
 
-  /** 目标点夹在网格附近，别把画面拖没 */
+  /** 目标点最多超出网格边界 20%，别把画面拖没 */
   private clampTarget(): void {
     const center = this.center
-    const limit = this.panLimit
-    this.target.x = center.x + clamp(this.target.x - center.x, -limit, limit)
-    this.target.y = center.y + clamp(this.target.y - center.y, -limit, limit)
-    this.target.z = center.z + clamp(this.target.z - center.z, -limit, limit)
+    const limitY = Math.max(this.panLimitX, this.panLimitZ)
+    this.target.x = center.x + clamp(this.target.x - center.x, -this.panLimitX, this.panLimitX)
+    this.target.y = center.y + clamp(this.target.y - center.y, -limitY, limitY)
+    this.target.z = center.z + clamp(this.target.z - center.z, -this.panLimitZ, this.panLimitZ)
   }
 
   private apply(): void {

@@ -532,6 +532,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       snow: initial.snow,
       // 显形系统挂着（先全常显）：买地那拍才能放解锁显形
       revealOf: ALWAYS_SHOWN,
+      edgePan: true,
       onTileClick: select,
       onVillagerClick: selectVillager,
       onPlace: placeBuilding,

@@ -14,12 +14,53 @@ export type CameraMode = 'pan' | 'rotate'
 const DRAG_THRESHOLD_PX = 4
 /** 点小人的命中半径（像素）：脚底投影点离指针这么近才算点中 */
 const VILLAGER_PICK_PX = 18
+/** 贴边平移触发距离：指针贴近画布四边这么多像素就滚屏 */
+export const EDGE_SCROLL_PX = 24
+/** 贴边平移速度（屏幕像素 / 秒） */
+export const EDGE_PAN_SPEED = 900
+
+export interface EdgePanRect {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+
+/** 指针贴近画布四边时的平移方向（-1..1，对角归一）；画面外或中间回 0 */
+export function edgePanDirection(
+  clientX: number,
+  clientY: number,
+  rect: EdgePanRect,
+): { readonly x: number; readonly y: number } {
+  if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 }
+  if (
+    clientX < rect.left ||
+    clientX > rect.left + rect.width ||
+    clientY < rect.top ||
+    clientY > rect.top + rect.height
+  ) {
+    return { x: 0, y: 0 }
+  }
+  let x = 0
+  let y = 0
+  if (clientX - rect.left <= EDGE_SCROLL_PX) x = 1
+  else if (rect.left + rect.width - clientX <= EDGE_SCROLL_PX) x = -1
+  if (clientY - rect.top <= EDGE_SCROLL_PX) y = 1
+  else if (rect.top + rect.height - clientY <= EDGE_SCROLL_PX) y = -1
+  if (x !== 0 && y !== 0) {
+    x *= Math.SQRT1_2
+    y *= Math.SQRT1_2
+  }
+  return { x, y }
+}
 
 export interface PointerDeps {
   canvas: HTMLCanvasElement
   rig: CameraRig
   grid: MapShape
   tiles: TileMap
+  /** 贴边平移：首页开，地图展示页不开 */
+  edgePan: boolean
   mode(): CameraMode
   isPlacing(): boolean
   setHover(coord: TileCoord | null): void
@@ -39,6 +80,8 @@ export interface PointerDeps {
 export function createPointerController(deps: PointerDeps) {
   const { canvas, rig, grid, tiles } = deps
   let drag: { x: number; y: number; startX: number; startY: number; moved: boolean } | null = null
+  /** 指针在画布内的最后位置；移到界面控件上或离开画布时清空 */
+  let pointerAt: { readonly x: number; readonly y: number } | null = null
 
   const raycaster = new Raycaster()
   const pointerNdc = new Vector2()
@@ -80,6 +123,7 @@ export function createPointerController(deps: PointerDeps) {
 
   const onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return
+    pointerAt = { x: event.clientX, y: event.clientY }
     // 手动接管镜头：飞行让位
     deps.cancelFly()
     drag = {
@@ -93,6 +137,7 @@ export function createPointerController(deps: PointerDeps) {
   }
 
   const onPointerMove = (event: PointerEvent): void => {
+    pointerAt = { x: event.clientX, y: event.clientY }
     // 放置模式：不按键也跟着鼠标画虚影与覆盖范围
     if (deps.isPlacing() && drag === null) {
       deps.setHover(tileAtPointer(event.clientX, event.clientY))
@@ -147,7 +192,26 @@ export function createPointerController(deps: PointerDeps) {
   }
 
   const onPointerLeave = (): void => {
+    pointerAt = null
     deps.clearHover()
+  }
+
+  const onWindowBlur = (): void => {
+    pointerAt = null
+  }
+
+  /** 指针贴近画布四边时逐帧平移镜头；返回这一帧是否动了画面 */
+  const advance = (realSeconds: number): boolean => {
+    if (!deps.edgePan || realSeconds <= 0 || drag !== null || pointerAt === null) return false
+    const direction = edgePanDirection(pointerAt.x, pointerAt.y, canvas.getBoundingClientRect())
+    if (direction.x === 0 && direction.y === 0) return false
+    deps.cancelFly()
+    rig.pan(
+      direction.x * EDGE_PAN_SPEED * realSeconds,
+      direction.y * EDGE_PAN_SPEED * realSeconds,
+    )
+    if (deps.isPlacing()) deps.setHover(tileAtPointer(pointerAt.x, pointerAt.y))
+    return true
   }
 
   const onWheel = (event: WheelEvent): void => {
@@ -166,6 +230,7 @@ export function createPointerController(deps: PointerDeps) {
   canvas.addEventListener('pointercancel', onPointerCancel)
   canvas.addEventListener('pointerleave', onPointerLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
+  window.addEventListener('blur', onWindowBlur)
 
   const dispose = (): void => {
     canvas.removeEventListener('pointerdown', onPointerDown)
@@ -174,7 +239,8 @@ export function createPointerController(deps: PointerDeps) {
     canvas.removeEventListener('pointercancel', onPointerCancel)
     canvas.removeEventListener('pointerleave', onPointerLeave)
     canvas.removeEventListener('wheel', onWheel)
+    window.removeEventListener('blur', onWindowBlur)
   }
 
-  return { dispose }
+  return { dispose, advance }
 }

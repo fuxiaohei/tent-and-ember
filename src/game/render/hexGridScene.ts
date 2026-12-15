@@ -130,6 +130,8 @@ export interface HexGridSceneOptions {
   onStatsChange?: (stats: SceneStats) => void
   /** 逐格显形：世界点 → 显形序（-1 = 常显）；给了才开淡入 */
   revealOf?: (x: number, z: number) => number
+  /** 鼠标贴近画布四边时逐帧平移镜头；地图展示页不开 */
+  readonly edgePan?: boolean
 }
 
 export interface HexGridScene {
@@ -538,6 +540,7 @@ export async function createHexGridScene(
     rig,
     grid,
     tiles: liveTiles,
+    edgePan: options.edgePan === true,
     mode: () => mode,
     isPlacing,
     setHover,
@@ -790,8 +793,10 @@ export async function createHexGridScene(
         seasonActive = true
         if (seasonBlend.value >= 1) settleSeasonFade()
       }
+      const edgePanned = pointer.advance(realSeconds)
       const flying = selection.advance(realSeconds)
       if (
+        edgePanned ||
         propsActive ||
         campsActive ||
         villagersActive ||

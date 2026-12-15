@@ -60,4 +60,16 @@ describe('正交相机', () => {
       zoom: 1,
     })
   })
+
+  it('平移目标点最多超出网格边界 20% 的宽高', () => {
+    const rig = createRig()
+    const limitX = BOUNDS.width * 0.7
+    const limitZ = BOUNDS.depth * 0.7
+    rig.moveTo(BOUNDS.center.x + 1e9, BOUNDS.center.z + 1e9)
+    expect(rig.targetPoint.x).toBeCloseTo(BOUNDS.center.x + limitX)
+    expect(rig.targetPoint.z).toBeCloseTo(BOUNDS.center.z + limitZ)
+    rig.moveTo(BOUNDS.center.x - 1e9, BOUNDS.center.z - 1e9)
+    expect(rig.targetPoint.x).toBeCloseTo(BOUNDS.center.x - limitX)
+    expect(rig.targetPoint.z).toBeCloseTo(BOUNDS.center.z - limitZ)
+  })
 })
