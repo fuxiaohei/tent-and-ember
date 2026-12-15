@@ -45,4 +45,22 @@ describe('积雪（世界）', () => {
       melted: world.view().snow.level,
     }).toEqual({ initial: 0, accumulating: true, revived: covered, melted: 0 })
   })
+
+  it('调试栏钉住天气：钉雪雪量直接到位、钉晴清零，松开回自动按规则', () => {
+    const { save } = campSave(START_GAME_SECONDS)
+    const world = createGameWorld({ save })
+    world.input.weatherPin = 'snow'
+    world.tick()
+    const pinned = world.view().snow.level
+    world.input.weatherPin = 'sunny'
+    world.tick()
+    const cleared = world.view().snow.level
+    world.input.weatherPin = null
+    world.tick()
+    expect({ pinned, cleared, auto: world.view().snow.level }).toEqual({
+      pinned: 0.2,
+      cleared: 0,
+      auto: 0,
+    })
+  })
 })

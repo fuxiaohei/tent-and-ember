@@ -239,6 +239,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     scene?.setWeather(next)
   }
 
+  /** 调试栏钉住的天气：钉住期间雪量直接按它到位；`null` = 回自动档按天气过程走 */
+  const setWeatherPin = (pin: Weather | null): void => {
+    world.input.weatherPin = pin
+  }
+
   const setSeason = (next: SeasonKind): void => {
     season = next
     scene?.setSeason(next)
@@ -624,6 +629,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     togglePause,
     setCameraMode,
     setWeather,
+    setWeatherPin,
     setSeason,
     setDayNight,
     setPlacing,

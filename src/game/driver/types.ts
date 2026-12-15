@@ -230,6 +230,8 @@ export interface GameDriver {
   setCameraMode(mode: CameraMode): void
   /** 天气：多云铺云影，雨天再下雨 */
   setWeather(weather: Weather): void
+  /** 调试栏钉住的天气：钉住期间雪量直接按它到位；`null` = 回自动档按天气过程走 */
+  setWeatherPin(pin: Weather | null): void
   /** 季节：地面与森林按当季换色 */
   setSeason(season: SeasonKind): void
   /** 日夜交替：关 = 场景定格白天 */

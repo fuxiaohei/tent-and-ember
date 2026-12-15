@@ -406,6 +406,8 @@ export function HomeView(props: HomeViewProps) {
   /** 切天气：暂停 = 定格晴天，钉住选的那档；回自动档跟上过程序列 */
   const pickWeather = (next: Weather | 'auto' | 'paused'): void => {
     setWeatherPick(next)
+    // 钉住的天气同时喂给世界：雪量直接跟着到位（调试预览）；auto = 跟程序化过程
+    driver?.setWeatherPin(next === 'auto' ? null : next === 'paused' ? 'sunny' : next)
     if (next === 'paused') {
       applyWeather('sunny')
       return

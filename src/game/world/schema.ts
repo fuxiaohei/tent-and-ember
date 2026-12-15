@@ -12,6 +12,7 @@ import type { TradeOrder, TradeRequest } from '@src/game/core/trade'
 import type { MealKind, MealTally } from '@src/game/core/consumption'
 import type { ExperienceRuntime } from '@src/game/core/experience'
 import type { GameSpeed } from '@src/game/core/gameTime'
+import type { Weather } from '@src/game/core/weather'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import type { CropId } from '@src/game/core/hex/specimens'
 import type { MapShape } from '@src/game/core/hex/mapShape'
@@ -399,6 +400,8 @@ export interface HostInputState {
   guests?: 'accept' | 'reject'
   /** 选中的村民；不消费，一直有效直到换一个（`null` = 没选中） */
   selectVillager?: number | null
+  /** 调试栏钉住的天气：钉住期间雪量直接按它到位；`null` / 未设 = 跟程序化过程走 */
+  weatherPin?: Weather | null
 }
 
 export const HostInput = Service<HostInputState>()('Game/HostInput')

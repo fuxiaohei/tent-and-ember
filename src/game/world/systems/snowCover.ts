@@ -5,12 +5,13 @@
  *
  * 雪量只管「盖几件」；盖哪件由渲染按哈希挑（`snowCoveredAt`），不落名单。
  */
-import { System, readResource, writeResource } from '@src/ecs'
+import { System, readResource, service, writeResource } from '@src/ecs'
+import { SNOW_MAX } from '@src/game/core/balance'
 import { calendarAt } from '@src/game/core/gameTime'
 import { omenOf } from '@src/game/core/omen'
 import { stepSnowLevel } from '@src/game/core/snowCover'
 import { weatherAt } from '@src/game/core/weather'
-import { Grid, SnowCover, Time } from '@src/game/world/schema'
+import { Grid, HostInput, SnowCover, Time } from '@src/game/world/schema'
 
 /** 一游戏小时的秒数 */
 const HOUR_SECONDS = 3600
@@ -23,11 +24,21 @@ export const updateSnowCover = System(
       grid: readResource(Grid),
       snowCover: writeResource(SnowCover),
     },
+    services: { input: service(HostInput) },
   },
-  ({ resources }) => {
+  ({ resources, services }) => {
     const now = resources.time.get().seconds
     const state = resources.snowCover.get()
     const hourNow = Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS
+    // 调试栏钉住天气 = 雪量直接到位（预览用）；松开回自动档再按天气过程走规则
+    const pin = services.input.weatherPin ?? null
+    if (pin !== null) {
+      const level = pin === 'snow' ? SNOW_MAX : 0
+      if (level !== state.level || hourNow !== state.hourAt) {
+        resources.snowCover.set({ level, hourAt: hourNow })
+      }
+      return
+    }
     if (hourNow <= state.hourAt) return
     const seed = resources.grid.get().seed
     let level = state.level
