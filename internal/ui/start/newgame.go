@@ -143,8 +143,9 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 				return core.SVGView{
 					SVG: svg,
 					Style: core.Style{
-						Width:  core.Pt(minimapWidth),
-						Height: core.Pt(minimapWidth * h / w),
+						Width:    core.Pt(minimapWidth),
+						MaxWidth: core.Pct(100),
+						Height:   core.Pt(minimapWidth * h / w),
 					},
 				}
 			}),

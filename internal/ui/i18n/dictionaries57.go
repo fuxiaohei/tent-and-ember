@@ -108,7 +108,7 @@ type ReportStrings struct {
 
 func init() {
 	// —— assets 散键 ——
-	zhCN.Assets.Back = "回到 Tiny Town"
+	zhCN.Assets.Back = "回到 Tent & Ember"
 	zhCN.Assets.CaravanCampCrew = "1 顶帐篷、1 处篝火、2 头驮驴"
 	zhCN.Assets.CaravanCrew = "2 头驮驴、2 个村民"
 	zhCN.Assets.DepositsFmt = "%v 处矿点"
@@ -143,7 +143,7 @@ func init() {
 	zhCN.Assets.StageLabel = "建造阶段"
 	zhCN.Assets.StageName = map[string]string{"construction": "建造中", "finished": "建成", "foundation": "地基"}
 	zhCN.Assets.Villagers = map[string]string{"villagers": "村民", "villagers-build": "建造", "villagers-caravan-camp": "商队扎营", "villagers-caravan-rest": "商队歇脚", "villagers-caravan-walk": "商队赶路", "villagers-cart": "推车", "villagers-chop": "伐木", "villagers-clay": "挖黏土", "villagers-fish": "钓鱼", "villagers-harvest": "摘果", "villagers-quarry": "采石", "villagers-walk": "走路"}
-	en.Assets.Back = "Back to Tiny Town"
+	en.Assets.Back = "Back to Tent & Ember"
 	en.Assets.CaravanCampCrew = "1 tent, 1 campfire, 2 donkeys"
 	en.Assets.CaravanCrew = "2 donkeys, 2 villagers"
 	en.Assets.DepositsFmt = "%v deposits"

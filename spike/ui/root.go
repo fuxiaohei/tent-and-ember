@@ -72,7 +72,7 @@ func Root(cx *core.Scope) core.Node {
 		TestID: "ui-panel",
 		Style:  core.Style{Position: core.Absolute, Top: core.Pt(0), Left: core.Pt(0), Width: core.Pt(330), Bottom: core.Pt(0), Background: core.RGB(0xffffff), Overflow: core.Hidden},
 		Children: []core.Node{
-			core.Text{TestID: "ui-title", Content: "Tiny Town · 小小城镇",
+			core.Text{TestID: "ui-title", Content: "Tent & Ember · 帐篷与篝火",
 				Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(18), Left: core.Pt(16), Width: core.Pt(300)}, baloo(22, core.FontWeightBold, core.RGB(0x1b2433)))},
 			core.Text{TestID: "ui-font-status", ContentFunc: func() string { return fontStatus.Get() },
 				Style: withStyle(core.Style{Position: core.Absolute, Top: core.Pt(52), Left: core.Pt(16), Width: core.Pt(300)}, baloo(12, core.FontWeightNormal, core.RGB(0x6b7280)))},

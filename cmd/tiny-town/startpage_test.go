@@ -82,10 +82,13 @@ func TestStartPageFlow(t *testing.T) {
 				Settled: func() bool { return true },
 			})},
 		}
-	}, nsgotest.Size(1280, 800))
+	}, nsgotest.Size(1440, 900))
 
-	// ① 引导态（右栏引导句）
+	// ① 引导态（右栏引导句；桌面 1440 + 窄窗 800 各一张）
 	shotPage(t, app, "start-guide.png")
+	app.Resize(800, 800)
+	shotPage(t, app, "start-guide-800.png")
+	app.Resize(1440, 900)
 
 	// ② New Game 配置区（种子行 / 地形四选 / minimap / 名字 / 开始）
 	app.Press("id:start-new-card")
@@ -96,7 +99,7 @@ func TestStartPageFlow(t *testing.T) {
 	app.Press("id:start-go")
 	shotPage(t, app, "start-name-error.png")
 
-	// ④ Load 面板（两槽 + 载入本地；无存档 = 空槽置灰）
+	// ④ Load 面板（三槽 + 载入本地；无存档 = 空槽置灰）
 	app.Press("id:start-load-card")
 	shotPage(t, app, "start-load.png")
 

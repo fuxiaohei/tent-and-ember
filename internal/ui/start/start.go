@@ -47,6 +47,10 @@ type GameHooks struct {
 const (
 	loadingMinMS  = 1000
 	loadingFillMS = 180
+	// 启动页 logo 显示宽：左栏内容宽 380−32×2=316（TS .start_logo width:100% max-width:320）；
+	// loading 覆盖层全宽居中，取 max-width 320（TS .start_loading 里同一枚）。
+	startLogoWidth   = 316
+	loadingLogoWidth = 320
 )
 
 // failedToast 是回启动页后的存档失败提示（TS .home_toast + strings.save.saveFailed；
@@ -192,24 +196,26 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 						Width:       core.Pt(380),
 						Padding:     core.Edges{Top: 56, Right: 32, Bottom: 40, Left: 32},
 						Borders:     core.Edges{Right: 1},
-						BorderColor: core.RGB(tokens.Border),
-						Gradients:   []core.Gradient{core.LinearGradient(180, core.RGBA(0xffffff, 0.75), core.RGBA(0xf0f7e6, 0.55))},
+						BorderColor: brandWoodBorder(0.25),
+						Gradients:   []core.Gradient{core.LinearGradient(180, core.RGB(tokens.BrandPaper), brandSideEnd)},
 					},
 					Children: []core.Node{
-						// logo（.start_logo-title：logo 占满整行、内部居中）
+						// logo（.start_logo-title：logo 占满整行、内部居中；左栏内容宽 380-64=316）
 						core.View{
 							Style:    core.Style{Width: core.Pct(100), AlignItems: core.AlignCenter},
-							Children: []core.Node{LogoNode(cx, 320)},
+							Children: []core.Node{LogoNode(cx, startLogoWidth)},
 						},
-						// 标语（.start_tagline）
+						// 中文副标题（品牌固定件，不随语种翻译；.start_subtitle）
 						core.Text{
+							TestID:      "start-subtitle",
+							ContentFunc: func() string { return i18n.T().Start.Subtitle },
+							Style:       startSubtitleStyle(),
+						},
+						// 宣传语（.start_tagline）
+						core.Text{
+							TestID:      "start-tagline",
 							ContentFunc: func() string { return i18n.T().Start.Tagline },
-							StyleFunc: func() core.Style {
-								s := tokens.TextStyle(tokens.SizeName, tokens.WeightRegular, core.RGB(tokens.TextMuted))
-								s.TextAlign = core.TextAlignCenter
-								s.Margin = core.Edges{Bottom: tokens.Space8}
-								return s
-							},
+							Style:       startTaglineStyle(),
 						},
 						// 新游戏卡（.start_card-primary）/ 载入游戏卡（.start_card）
 						menuCard(cx, menuCardOptions{
@@ -259,23 +265,14 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 							case "load":
 								return loadGamePanel(cx, beginGame)
 							default:
-								// 引导句（.start_guide）：白胶囊 + 灰字。胶囊样式必须挂
-								// **View 盒**——挂 core.Text 上背景/边框不成盒、实机不出画
-								//（差异账本：Text 只画字）；毛玻璃沿用 toast 的既有偏差
-								//（NSGo blur 圆角外漏白，0.96 实底代磨砂）。
+								// 引导句（v0.4.8 .start_guide）：paper 90% + wood 低透边 + 木杆棕字。
+								// 胶囊样式必须挂 **View 盒**——挂 core.Text 上背景/边框不成盒、实机不出画
+								//（差异账本：Text 只画字）。
 								return core.View{
-									Style: core.Style{
-										Direction:    core.Row,
-										Padding:      core.Symmetric(tokens.Space8, tokens.Space16),
-										BorderWidth:  1,
-										BorderColor:  core.RGB(tokens.BorderSoft),
-										CornerRadius: tokens.RadiusPill,
-										Background:   core.RGBA(0xffffff, 0.96),
-										Shadows:      tokens.ShadowModal,
-									},
+									Style: startGuideStyle(),
 									Children: []core.Node{core.Text{
 										ContentFunc: func() string { return i18n.T().Start.Guide },
-										Style:       tokens.TextStyle(18, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
+										Style:       startGuideTextStyle(),
 									}},
 								}
 							}
@@ -329,7 +326,7 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 						Background:     core.RGB(0xfafafa),
 					},
 					Children: []core.Node{
-						LogoNode(cx, 280),
+						LogoNode(cx, loadingLogoWidth),
 						// 进度条（.start_loading-track / -fill）
 						core.View{
 							Style: core.Style{
@@ -392,12 +389,13 @@ func menuCard(cx *core.Scope, opt menuCardOptions) core.Node {
 	base.Padding = core.Symmetric(18, 22)
 	base.FontSize = 20
 	base.FontWeight = tokens.WeightSemiBold
-	base.Color = core.RGB(tokens.TextStrong)
+	base.Color = core.RGB(tokens.BrandInk)
 	base.Cursor = core.CursorPointer
 	if opt.primary {
-		base.BorderColor = core.RGB(tokens.AccentDeep)
-		base.Gradients = []core.Gradient{goGradient}
-		base.Color = core.RGB(0xffffff)
+		// v0.4.8 .start_card-primary：松针绿实底 + 墨色压边 + 纸面白字
+		base.BorderColor = core.RGB(tokens.BrandInk)
+		base.Background = core.RGB(tokens.BrandPine)
+		base.Color = core.RGB(tokens.BrandPaper)
 		base.Shadows = shadowCardPrimary
 	}
 	return core.View{
@@ -406,13 +404,13 @@ func menuCard(cx *core.Scope, opt menuCardOptions) core.Node {
 			s := base
 			active := opt.active()
 			if opt.primary {
-				s.Hover = &core.Style{Gradients: []core.Gradient{goGradientHover}}
+				s.Hover = &core.Style{Background: brandPineHover}
 				s.Active = &core.Style{
 					Transforms: mustTransform("translateY(3px)"),
 					Shadows:    shadowCardPrimaryDown,
 				}
 				if active {
-					s.BorderColor = core.RGB(tokens.Accent)
+					s.BorderColor = core.RGB(tokens.BrandInk)
 					s.Shadows = shadowCardActive
 					s.Active = &core.Style{
 						Transforms: mustTransform("translateY(3px)"),
@@ -421,11 +419,11 @@ func menuCard(cx *core.Scope, opt menuCardOptions) core.Node {
 				}
 			} else {
 				s.Hover = &core.Style{
-					BorderColor: core.RGB(tokens.TextFaint),
-					Background:  core.RGB(0xffffff),
+					BorderColor: brandWoodBorder(0.55),
+					Background:  core.RGB(tokens.BrandPaper),
 				}
 				if active {
-					s.BorderColor = core.RGB(tokens.Accent)
+					s.BorderColor = core.RGB(tokens.BrandInk)
 					s.Shadows = shadowCardActive
 				}
 			}
@@ -433,7 +431,13 @@ func menuCard(cx *core.Scope, opt menuCardOptions) core.Node {
 		},
 		OnPress: func(core.PressEvent) { opt.onPress() },
 		Children: []core.Node{
-			core.Text{ContentFunc: opt.label},
+			core.Text{ContentFunc: opt.label, Style: func() core.Style {
+				color := tokens.BrandInk
+				if opt.primary {
+					color = tokens.BrandPaper
+				}
+				return tokens.TextStyle(20, tokens.WeightSemiBold, core.RGB(color))
+			}()},
 		},
 	}
 }

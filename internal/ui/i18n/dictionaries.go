@@ -5,8 +5,9 @@ package i18n
 
 var zhCN = Strings{
 	Start: StartStrings{
-		LogoAria:        "Tiny Town",
-		Tagline:         "一款温馨的小镇建造游戏",
+		LogoAria:        "Tent & Ember",
+		Subtitle:        "帐篷与篝火",
+		Tagline:         "从一顶帐篷，到一座灯塔。",
 		NewGame:         "新游戏",
 		LoadGame:        "载入游戏",
 		Guide:           "点「新游戏」挑一张地图。",
@@ -41,10 +42,10 @@ var zhCN = Strings{
 			"伐木工跟着采伐走，一次一格。",
 		},
 		MinimapAria: "地图预览",
-		Copyright:   "© 2026 Tiny Town",
+		Copyright:   "© 2026 Tent & Ember",
 		Github:      "fuxiaohei/tiny-town",
 		GithubURL:   "https://github.com/fuxiaohei/tiny-town",
-		GithubAria:  "Tiny Town 的 GitHub",
+		GithubAria:  "Tent & Ember 的 GitHub",
 	},
 	Save: SaveStrings{
 		Save:        "保存",
@@ -386,8 +387,9 @@ var zhCN = Strings{
 
 var en = Strings{
 	Start: StartStrings{
-		LogoAria:        "Tiny Town",
-		Tagline:         "A cozy little town builder",
+		LogoAria:        "Tent & Ember",
+		Subtitle:        "帐篷与篝火",
+		Tagline:         "From one tent to a lighthouse.",
 		NewGame:         "New Game",
 		LoadGame:        "Load Game",
 		Guide:           "Start a new game to pick your map.",
@@ -422,10 +424,10 @@ var en = Strings{
 			"Lumberjacks follow the harvest — one tile at a time.",
 		},
 		MinimapAria: "Map preview",
-		Copyright:   "© 2026 Tiny Town",
+		Copyright:   "© 2026 Tent & Ember",
 		Github:      "fuxiaohei/tiny-town",
 		GithubURL:   "https://github.com/fuxiaohei/tiny-town",
-		GithubAria:  "Tiny Town on GitHub",
+		GithubAria:  "Tent & Ember on GitHub",
 	},
 	Save: SaveStrings{
 		Save:        "Save",

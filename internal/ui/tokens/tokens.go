@@ -90,6 +90,20 @@ const (
 	PageBg     uint32 = 0xeaeaea // 页面底色（:root --page-bg；画布透明浮其上）
 )
 
+// 品牌色（TS --brand-*，v0.4.8）：只管启动页 / 品牌物料；页面底色 PageBg 与
+// 地图渲染色（models/kit/palette.ts）口径不变，游戏内 UI 不换装。
+const (
+	BrandCanvas uint32 = 0xdbd3bf // 帆布奶白
+	BrandPaper  uint32 = 0xf6f5f2 // 纸面米白
+	BrandGrass  uint32 = 0xcad89f // 草地浅绿
+	BrandPine   uint32 = 0x526f46 // 松针绿
+	BrandWood   uint32 = 0x9c704f // 木杆棕
+	BrandEmber  uint32 = 0xe0894c // 篝火橙
+	BrandFlag   uint32 = 0xbf563c // 三角旗红
+	BrandInk    uint32 = 0x3f4a36 // 深绿墨色
+	BrandGold   uint32 = 0xd1a547 // 篷彩姜黄
+)
+
 // 主行动绿（.home_modal-btn-go / .start_go / .start_card-active 一族）
 const (
 	Accent      uint32 = 0x44663d // 主绿（按钮边 / 底缘 3D 影）

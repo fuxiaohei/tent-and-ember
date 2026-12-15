@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- 应用图标（源）：启动页徽标（六边形地块 + 帐篷 + 旗）放大到 1024²，
-       圆角方底沿 TS public/favicon.svg 的 7/32 圆角率（224/1024）。
-       徽标几何 1:1 取自 TS src/pages/start/StartLogo.tsx（六边形/帐篷/门帘/旗三色）。
+  <!-- 应用图标（源）：Tent & Ember 品牌 favicon（六边形底座 + 锥形帐篷 + 高杆红燕尾旗），
+       几何按 TS public/favicon.svg 1:1 放大到 1024²；圆角方底沿 favicon 的 7/32 圆角率（224/1024）。
+       品牌色只用 --brand-* 同值字面量（独立 SVG 吃不到 CSS 变量）：paper #f6f5f2 / grass #cad89f /
+       canvas #dbd3bf / gold #d1a547 / wood #9c704f / flag #bf563c。
 
        烘焙成 assets/Icon.png（nsgo.yaml `icon.png` 用它，macOS .icns 构建时从 PNG 生成）：
          TINY_TOWN_BAKE_ICON=1 go tool nsgo test -target macos -run TestBakeAppIcon ./cmd/tiny-town
        改本文件后必须重烘；直接改 Icon.png 会被下次烘焙覆盖。 -->
-  <rect width="1024" height="1024" rx="224" fill="#eaeaea" />
-  <!-- 徽标自 StartLogo 画框（x:129–191 / y:16–88）等比放大：六边形 672×780 居中（≈画布 2/3，对齐 Dock 图标的填充率） -->
-  <g transform="translate(176,122) scale(10.84,10.83) translate(-129,-16)">
+  <rect width="1024" height="1024" rx="224" fill="#f6f5f2" />
+  <g transform="scale(32)">
     <polygon
-      points="160,16 191,34 191,70 160,88 129,70 129,34"
-      fill="#b8d083"
+      points="16,3 27,9.5 27,22.5 16,29 5,22.5 5,9.5"
+      fill="#cad89f"
       stroke="#ffffff"
-      stroke-width="3"
+      stroke-width="1.5"
       stroke-linejoin="round"
     />
-    <line x1="160" y1="34" x2="160" y2="46" stroke="#7b5533" stroke-width="2.5" stroke-linecap="round" />
-    <polygon points="162,35 172,38 162,41" fill="#e0894c" />
-    <polygon points="160,44 141,76 179,76" fill="#d9c9a3" />
-    <polygon points="160,58 151,76 169,76" fill="#b39a6f" />
+    <polygon points="14,6 8,23 20,23" fill="#dbd3bf" />
+    <polygon points="14,6 10,23 13,23" fill="#d1a547" />
+    <line x1="24" y1="22" x2="24" y2="5" stroke="#9c704f" stroke-width="1.8" stroke-linecap="round" />
+    <polygon points="24,5 30,6.5 28,9 30,11.5 24,13" fill="#bf563c" />
   </g>
 </svg>

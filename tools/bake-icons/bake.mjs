@@ -157,9 +157,16 @@ console.log(
 // 标题字的 class 样式在 app.css（.start_logo-text），烘焙时注入 <style>；
 // .start_logo-float 的浮动动画不进文档（P5.7 动画预算）。
 const logoRoot = mod.logo.StartLogo({})
-const logoDoc = svgDoc(logoRoot).replace(
+// 品牌 SVG 源码用 CSS 变量取 --brand-*；独立 SVG 文档吃不到 CSS 变量，烘进字面量
+const BRAND_HEX = {
+  canvas: '#dbd3bf', paper: '#f6f5f2', grass: '#cad89f', pine: '#526f46',
+  wood: '#9c704f', ember: '#e0894c', flag: '#bf563c', ink: '#3f4a36', gold: '#d1a547',
+}
+const resolveBrand = (doc) => doc.replace(/var\(--brand-([a-z]+)\)/g, (_, key) => BRAND_HEX[key] ?? '')
+// 标题字样式：TS app.css .start_logo-text（v0.4.8 起 40px/800/0.5px 字距/ink 墨色）
+const logoDoc = resolveBrand(svgDoc(logoRoot)).replace(
   '>',
-  `><style>.start_logo-text{font-family:'Baloo 2',ui-rounded,sans-serif;font-size:46px;font-weight:800;letter-spacing:1px;fill:#3f5141}</style>`,
+  `><style>.start_logo-text{font-family:'Baloo 2',ui-rounded,sans-serif;font-size:40px;font-weight:800;letter-spacing:0.5px;fill:#3f4a36}</style>`,
 )
 const LOGO_OUT = join(REPO_ROOT, 'internal', 'ui', 'start', 'logo.svg')
 mkdirSync(dirname(LOGO_OUT), { recursive: true })

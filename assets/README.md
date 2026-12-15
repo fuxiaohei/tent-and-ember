@@ -40,7 +40,10 @@ P0.5 实证的通路），不走 `resources/`。
 | 资产 | 来源 | 许可 | 备注 |
 | --- | --- | --- | --- |
 | `assets/fonts/Baloo2.ttf` | Google Fonts（Baloo 2，Ek Type） | SIL OFL 1.1（TS 仓 `public/fonts/OFL.txt` 同源） | TS 侧原为 woff2；NSGo 只收 TTF/OTF，用 TTF 源 |
-| `assets/Icon.png` | 自产（几何复刻 TS `public/favicon.svg`） | 项目自有，无第三方 | 1024² |
+| `assets/Icon.png` | 自产（几何复刻 TS `public/favicon.svg`，Tent & Ember 品牌） | 项目自有，无第三方 | 1024²；由 `assets/Icon.svg` 烘焙 |
+| `assets/favicon.svg` | TS `public/favicon.svg`（v0.4.8） | 项目自有，无第三方 | 32×32，16/32px 可辨帐篷与旗 |
+| `assets/start-bg.webp` | TS `public/start-bg.webp`（v0.4.8 黄昏营地实景） | 项目自有，无第三方 | 2560×1440；拷贝到 `cmd/tiny-town/resources/start-bg.webp` |
+| `assets/og-card.webp` | TS `public/og-card.webp`（v0.4.8 分享卡） | 项目自有，无第三方 | 1200×630；nsgo.yaml `web.image` |
 | `testdata/golden/golden.json` | TS `scripts/collect.ts` 产出 | 项目自有 | 测试夹具，非运行时 |
 
 规则：

@@ -1,8 +1,7 @@
-name: Tiny Town
+name: Tent & Ember
 id: dev.tinytown.app
 version: 0.1.0
 game: true
-appearance: light
 
 # 与首帧背景（internal/ui 的 #eaeaea，同 TS --page-bg）一致，冷启动不闪色。
 launch_screen:
@@ -26,3 +25,8 @@ build:
   targets: [macos_arm64, windows_x64, linux_x64, linux_arm64, web]
   # nsgo build -release（及商店/Steam 构建）用它编译掉 pkg/mcp、gamedebug、hotreload。
   release_tags: [release]
+
+web:
+  # v0.4.8 品牌适配：title / og:title / og:site_name 取 name；分享卡 1200×630 归 Web。
+  description: "Pitch tents, light campfires, wait for caravans — grow a tiny camp into a town. A cozy town builder."
+  image: ../../assets/og-card.webp

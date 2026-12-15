@@ -1,6 +1,6 @@
 # resources/audio —— P3.4 烘焙音频
 
-tiny-town（TS，`v0.2.16` 冻结）的四季配乐循环与界面音效，用 Chrome `OfflineAudioContext`
+Tent & Ember（TS 参考，`v0.4.8` 冻结）的四季配乐循环与界面音效，用 Chrome `OfflineAudioContext`
 离线渲染而成。工具与设计实证见 [tools/bake-audio](../../../../tools/bake-audio/README.md)、
 [ADR-005-音频烘焙](../../../../docs/ADR-005-音频烘焙.md)。
 
@@ -13,7 +13,7 @@ tiny-town（TS，`v0.2.16` 冻结）的四季配乐循环与界面音效，用 C
 | `music.autumn.wav` | 秋 D 多利亚，76bpm，marimba 主奏 | 2 | 50.53s |
 | `music.winter.wav` | 冬 C 大调空五度，64bpm，vibes 主奏 | 2 | 60.00s |
 | `sfx.notice-warn.wav` / `sfx.notice-bad.wav` / `sfx.toast.wav` | 界面提示音（`UI_NOTES`） | 1 | ≤0.62s |
-| `sfx.select.<building>.wav` ×13 | 建筑选中双音（`BUILDING_SELECT_CUES`） | 1 | ≤0.91s |
+| `sfx.select.<building>.wav` ×23 | 建筑选中双音（`BUILDING_SELECT_CUES`） | 1 | ≤0.91s |
 | `manifest.json` | loop / gain / sha256 / 排曲出处 | — | — |
 
 全部 44100 Hz / 16-bit PCM。music 带 `smpl` 循环点（整文件正向无限循环），可直接用系统

@@ -30,7 +30,7 @@ func startGameApp(t *testing.T, factory func(game.SceneOptions) (game.Scene, err
 		t.Fatalf("注册字体：%v", err)
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return ui.Root(ui.Config{Title: "Tiny Town input", Version: "test", SceneFactory: factory})(cx)
+		return ui.Root(ui.Config{Title: "Tent & Ember input", Version: "test", SceneFactory: factory})(cx)
 	}, nsgotest.Size(1280, 800),
 		// 桌面环境：无环境时只有文本框吃焦点，按钮 Focus 不动（TestSpaceGate 要验
 		// KeyAuto：焦点在按钮上空格按按钮不抢暂停）。

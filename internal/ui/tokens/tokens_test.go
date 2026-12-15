@@ -36,6 +36,16 @@ func TestColorValues(t *testing.T) {
 		{"WarnDeep", core.RGB(WarnDeep), 0xa16207ff},
 		{"Gold", core.RGB(Gold), 0xefb64eff},
 		{"Focus", core.RGB(Focus), 0x94a3b8ff},
+		// v0.4.8 品牌色（只管启动页 / 品牌物料）
+		{"BrandCanvas", core.RGB(BrandCanvas), 0xdbd3bfff},
+		{"BrandPaper", core.RGB(BrandPaper), 0xf6f5f2ff},
+		{"BrandGrass", core.RGB(BrandGrass), 0xcad89fff},
+		{"BrandPine", core.RGB(BrandPine), 0x526f46ff},
+		{"BrandWood", core.RGB(BrandWood), 0x9c704fff},
+		{"BrandEmber", core.RGB(BrandEmber), 0xe0894cff},
+		{"BrandFlag", core.RGB(BrandFlag), 0xbf563cff},
+		{"BrandInk", core.RGB(BrandInk), 0x3f4a36ff},
+		{"BrandGold", core.RGB(BrandGold), 0xd1a547ff},
 	}
 	for _, c := range colors {
 		if uint32(c.got) != c.want {

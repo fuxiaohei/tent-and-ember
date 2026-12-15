@@ -41,7 +41,7 @@ func TestHudFlow(t *testing.T) {
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		// SceneFactory 空桩：行为测试不要 3D 像素——headless 软件光栅化一帧秒级，
 		// 真场景会把测试拖爆（见 docs/p5.5-TestHudFlow出生红排查记录.md）。
-		return ui.Root(ui.Config{Title: "Tiny Town HUD", Version: "test", SceneFactory: game.NullSceneFactory})(cx)
+		return ui.Root(ui.Config{Title: "Tent & Ember HUD", Version: "test", SceneFactory: game.NullSceneFactory})(cx)
 	}, nsgotest.Size(1280, 800))
 
 	// —— 进游戏（名字必填）——
@@ -154,7 +154,7 @@ func TestAutoRestart(t *testing.T) {
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return ui.Root(ui.Config{
-			Title:        "Tiny Town Auto",
+			Title:        "Tent & Ember Auto",
 			Version:      "test",
 			SceneFactory: game.NullSceneFactory,
 			Auto:         &ui.AutoStart{Name: "Direct Run"},

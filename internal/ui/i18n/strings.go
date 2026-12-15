@@ -46,6 +46,7 @@ type Strings struct {
 // StartStrings 是启动页文案（TS strings.start）。
 type StartStrings struct {
 	LogoAria        string   // logo 的读屏名
+	Subtitle        string   // 中文副标题（品牌固定件，两语同值）
 	Tagline         string   // logo 下面的一句标语
 	NewGame         string   // 左栏卡：新游戏
 	LoadGame        string   // 左栏卡：载入游戏

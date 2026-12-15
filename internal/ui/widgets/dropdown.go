@@ -270,22 +270,23 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 				s.Gap = compactGap
 				s.Padding = core.Edges{}
 				s.JustifyContent = core.JustifyCenter
-			case VariantStart: // .start_lang：撑卡片同宽
+			case VariantStart: // .start_lang：撑卡片同宽 + v0.4.8 品牌色（paper/wood/ink）
 				s.Width = core.Pct(100)
 				s.Padding = core.Symmetric(0, startPadX)
-				s.BorderColor = core.RGB(tokens.Border)
+				s.BorderColor = core.RGBA(tokens.BrandWood, 0.30)
 				s.CornerRadius = startRadius
-				s.Background = core.RGBA(0xffffff, 0.92)
-				s.Color = core.RGB(tokens.TextStrong)
+				s.Background = core.RGBA(tokens.BrandPaper, 0.92)
+				s.Color = core.RGB(tokens.BrandInk)
 			}
 			if open.Get() {
 				s.BorderColor = core.RGB(tokens.BorderSoft)
 				s.Background = core.RGB(0xfafafa)
 				s.Color = core.RGB(tokens.TextStrong)
 				if d.Variant == VariantStart {
-					// .start_lang:hover / [aria-expanded='true']：#a1a1aa / #fff
-					s.BorderColor = core.RGB(tokens.TextFaint)
-					s.Background = core.RGB(0xffffff)
+					// .start_lang:hover / [aria-expanded='true']：wood 55% 边 / paper
+					s.BorderColor = core.RGBA(tokens.BrandWood, 0.55)
+					s.Background = core.RGB(tokens.BrandPaper)
+					s.Color = core.RGB(tokens.BrandInk)
 				}
 			} else {
 				// 边框恒 1px 透明（.dropdown-toggle border: 1px solid transparent）——
@@ -305,11 +306,11 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 						Background:  core.RGB(tokens.HoverBg),
 						Color:       core.RGB(tokens.TextStrong),
 					}
-				case VariantStart: // .start_lang:hover：#a1a1aa / #fff
+				case VariantStart: // .start_lang:hover：wood 55% 边 / paper / ink
 					s.Hover = &core.Style{
-						BorderColor: core.RGB(tokens.TextFaint),
-						Background:  core.RGB(0xffffff),
-						Color:       core.RGB(tokens.TextStrong),
+						BorderColor: core.RGBA(tokens.BrandWood, 0.55),
+						Background:  core.RGB(tokens.BrandPaper),
+						Color:       core.RGB(tokens.BrandInk),
 					}
 				}
 			}
@@ -344,7 +345,7 @@ func Dropdown(d DropdownData, onPick func(key string)) core.Node {
 					color := tokens.TextMuted
 					weight := tokens.WeightRegular
 					if d.Variant == VariantStart {
-						color = tokens.TextStrong
+						color = tokens.BrandInk
 						weight = tokens.WeightSemiBold
 					}
 					if d.TextColor != 0 {

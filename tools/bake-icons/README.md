@@ -13,7 +13,7 @@ TS `src/ui/icons.tsx`（24×24 线性图标 66 枚）+ `src/ui/buildMarks.tsx`�
 
 ```sh
 npm install
-npm run bake            # 默认读上两级 ../tiny-town（v0.4.0 冻结拷贝）
+npm run bake            # 默认读上两级 ../tiny-town（v0.4.8 冻结拷贝）
 TINY_TOWN_TS_ROOT=/path/to/tiny-town npm run bake   # 覆盖 TS 参考仓
 node bake.mjs /tmp/svg                              # 自定义输出（试烘不写正式产物）
 ```
