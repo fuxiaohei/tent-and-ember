@@ -885,7 +885,7 @@ export const en = {
       'forest-tile': 'Forest floor',
       'rocky-tile': 'Stone ground',
       'gravel-tile': 'Gravel ground',
-      'flat-tile': 'Dirt ground',
+      'flat-tile': 'Flat ground',
     } satisfies Record<TerrainTileId, string>,
     /** 侧栏最后一个分类：图标墙没有样张，底下按用途分档 */
     icons: 'Icons',
@@ -1165,6 +1165,8 @@ export const en = {
     audioMax: 'Max',
     weatherFlow: 'Weather changes',
     dayNight: 'Day/night cycle',
+    /** 开发者模式：地表素材（关 = 回平色填色） */
+    terrainSurface: 'Ground surface',
     autoSave: 'Auto-save',
     save: 'Save game',
     load: 'Load game',

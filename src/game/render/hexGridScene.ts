@@ -46,6 +46,7 @@ import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import type { SnowCoverStamp } from '@src/game/core/snowCover'
 import { TREE_SHADOW_COLOR, collectTreeColors } from '@src/game/models/nature/treeModel'
 import { createGroundLayer } from '@src/game/render/sceneGround'
+import { blockedKeysOf, createTerrainLayer } from '@src/game/render/sceneTerrain'
 import { createSceneReveal } from '@src/game/render/reveal'
 import {
   createGridLines,
@@ -195,6 +196,8 @@ export interface HexGridScene {
   setWeather(weather: Weather): void
   /** 日夜交替：关 = 定格白天；开立刻回到当前时刻该有的日夜 */
   setDayNight(enabled: boolean): void
+  /** 地形素材：关 = 地表回平色填色；开 = 草叶小花的地表（镜头 LOD 照旧） */
+  setTerrainSurface(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
@@ -293,6 +296,22 @@ export async function createHexGridScene(
     sceneTint,
     sceneTime,
   })
+  // —— 地形素材：平铺地表 + 草叶花头，压在填色之上；镜头 LOD 两道（缩放阈值 + 带剔除）——
+  let terrainLayer = createTerrainLayer({
+    scene,
+    grid: mapGrid,
+    tiles: liveTiles,
+    landCells,
+    seasonBlend,
+    sceneTint,
+    sceneTime,
+  })
+  terrainLayer.recolorNow(season, currentSnow.level)
+  /** 挡草的格：建筑 / 田地占的格，变了只重建受影响的带 */
+  let shownSites: readonly SiteOnIsland[] = []
+  let shownFields: readonly FarmFieldView[] = []
+  const refreshBlocked = (): void =>
+    terrainLayer.setBlocked(blockedKeysOf(shownSites, shownFields))
   let gridLines = createGridLines({
     scene,
     segments: buildEdgeSegments(mapGrid.frame.cols, mapGrid.frame.rows, insideLookup(mapGrid)),
@@ -464,7 +483,10 @@ export async function createHexGridScene(
   let shownWeather: Weather = DEFAULT_WEATHER
   let weatherLayer = createWeatherLayer({ scene, frame: grid.frame, tiles: liveTiles, cells, seed: grid.seed })
 
-  const notifyZoom = (): void => options.onZoomChange?.(rig.view.zoom)
+  const notifyZoom = (): void => {
+    terrainLayer.setZoom(rig.view.zoom)
+    options.onZoomChange?.(rig.view.zoom)
+  }
 
   /** 把当前显示的颜色落成新起点：过渡走完（t=1）或中途换季（t<1）都走这里 */
   const settleSeasonFade = (): void => {
@@ -485,6 +507,7 @@ export async function createHexGridScene(
     for (const batch of treeBatches) {
       settleColors(batch.colors, batch.colorsNext)
     }
+    terrainLayer.settle(t)
     if (ground.lakeGeometry !== null) {
       settleColors(
         ground.lakeGeometry.getAttribute('color') as Float32BufferAttribute,
@@ -509,6 +532,7 @@ export async function createHexGridScene(
       batch.colorsNext.array.set(collectTreeColors(batch.items, TREE_SEASON_COLORS[next]))
       batch.colorsNext.needsUpdate = true
     }
+    terrainLayer.recolorNext(next)
     if (ground.lakeGeometry !== null) {
       const lakeColorNext = ground.lakeGeometry.getAttribute('colorNext') as Float32BufferAttribute
       lakeColorNext.array.set(ground.fillColors(waterCells, next))
@@ -617,6 +641,8 @@ export async function createHexGridScene(
     },
     setSites(sites: readonly SiteOnIsland[]): void {
       if (applySites(sites)) {
+        shownSites = sites
+        refreshBlocked()
         roadYards = sites.map((site) => site.coord)
         rebuildRoads()
         animateCamps()
@@ -629,7 +655,11 @@ export async function createHexGridScene(
       if (applyCaravan(view)) render()
     },
     setFields(fields: readonly FarmFieldView[]): void {
-      if (applyFields(fields)) render()
+      if (applyFields(fields)) {
+        shownFields = fields
+        refreshBlocked()
+        render()
+      }
     },
     setProps(props: MapProps): void {
       // 居民层也要树表：砍树的人对着目标格里那棵树站
@@ -651,6 +681,7 @@ export async function createHexGridScene(
       }
       currentSnow = next
       recolorSnow()
+      terrainLayer.recolorNow(season, next.level)
       render()
     },
     setVillagers(
@@ -709,6 +740,20 @@ export async function createHexGridScene(
         ),
         reveal,
       })
+      // 地形素材跟地面一起换一副：新带按当前季 / 雪量补色，LOD 阈值原样
+      terrainLayer.dispose()
+      terrainLayer = createTerrainLayer({
+        scene,
+        grid: mapGrid,
+        tiles: liveTiles,
+        landCells,
+        seasonBlend,
+        sceneTint,
+        sceneTime,
+      })
+      terrainLayer.recolorNow(season, currentSnow.level)
+      terrainLayer.setZoom(rig.view.zoom)
+      refreshBlocked()
       // 云影遮罩 / 降水铺格都钉在建层那张图上：换图就重建天气层，天气原样回放
       weatherLayer.dispose()
       weatherLayer = createWeatherLayer({
@@ -768,6 +813,10 @@ export async function createHexGridScene(
       applyTime(lastTotalSeconds)
       render()
     },
+    setTerrainSurface(enabled: boolean): void {
+      terrainLayer.setEnabled(enabled)
+      render()
+    },
     advance(scaledSeconds: number, realSeconds: number): void {
       const { cloudActive, rainActive, snowActive } = weatherLayer.advance(scaledSeconds, realSeconds)
       const propsActive =
@@ -776,7 +825,9 @@ export async function createHexGridScene(
       const villagersActive = advanceVillagers(scaledSeconds)
       const fieldsActive = fieldsActiveOf() && scaledSeconds > 0
       const caravanActive = caravanVisible && scaledSeconds > 0
-      if (propsActive || campsActive || fieldsActive || caravanActive)
+      const terrainActive = terrainLayer.visible && scaledSeconds > 0
+      const terrainFadeActive = terrainLayer.advance(realSeconds)
+      if (propsActive || campsActive || fieldsActive || caravanActive || terrainActive)
         sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps(realSeconds)
       if (caravanVisible) stepCaravan()
@@ -802,6 +853,8 @@ export async function createHexGridScene(
         villagersActive ||
         fieldsActive ||
         caravanActive ||
+        terrainActive ||
+        terrainFadeActive ||
         cloudActive ||
         rainActive ||
         snowActive ||
@@ -839,6 +892,7 @@ export async function createHexGridScene(
       gridLines.dispose()
       selection.dispose()
       ground.dispose()
+      terrainLayer.dispose()
       disposeProps()
       disposeCaravan()
       weatherLayer.dispose()

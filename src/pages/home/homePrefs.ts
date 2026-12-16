@@ -18,3 +18,22 @@ export function writeShowFps(enabled: boolean): void {
     // 隐私模式 / 满：偏好不落盘，按当前会话的值继续
   }
 }
+
+/** 地形素材：开 = 地表长草叶小花，关 = 回平色填色。缺省开 */
+const TERRAIN_SURFACE_KEY = 'tent-and-ember/terrain-surface'
+
+export function readTerrainSurface(): boolean {
+  try {
+    return localStorage.getItem(TERRAIN_SURFACE_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function writeTerrainSurface(enabled: boolean): void {
+  try {
+    localStorage.setItem(TERRAIN_SURFACE_KEY, enabled ? 'on' : 'off')
+  } catch {
+    // 隐私模式 / 满：偏好不落盘，按当前会话的值继续
+  }
+}

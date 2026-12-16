@@ -56,7 +56,12 @@ import { HeadMarkers } from '@src/pages/home/HeadMarkers'
 import { TileBubbleView, type TileBubble } from '@src/pages/home/TileBubbleView'
 import { createGameEventHandler } from '@src/pages/home/gameEvents'
 import { createHomeSnapshot } from '@src/pages/home/homeSnapshot'
-import { readShowFps, writeShowFps } from '@src/pages/home/homePrefs'
+import {
+  readShowFps,
+  readTerrainSurface,
+  writeShowFps,
+  writeTerrainSurface,
+} from '@src/pages/home/homePrefs'
 import { createPhotoMode } from '@src/pages/home/homePhotoMode'
 import { createSiteMarkers } from '@src/pages/home/siteMarkers'
 import { FpsCard } from '@src/pages/home/FpsCard'
@@ -130,6 +135,8 @@ export function HomeView(props: HomeViewProps) {
   const [settingsOpen, setSettingsOpen] = createSignal(false)
   /** 设置项：显示顶部 FPS card（持久化） */
   const [showFps, setShowFps] = createSignal(readShowFps())
+  /** 设置项：地表素材（持久化，缺省开）——关了地表回平色填色 */
+  const [terrainSurface, setTerrainSurface] = createSignal(readTerrainSurface())
   /** 设置项：每日自动保存是否开启 */
   const [autoSaveOn, setAutoSaveOn] = createSignal(readAutoSaveEnabled())
   /** 建镇总结弹框：升级那一拍弹一次，目标条末尾的镇志图标可再开 */
@@ -319,6 +326,7 @@ export function HomeView(props: HomeViewProps) {
       resources: initialStock,
     })
     driver = created
+    created.setTerrainSurface(terrainSurface())
     if (props.paused === true) created.setSpeed(0)
     const initial = created.view()
     snapshot.prime(initial)
@@ -439,6 +447,14 @@ export function HomeView(props: HomeViewProps) {
     const on = !dayNightOn()
     setDayNightOn(on)
     driver?.setDayNight(on)
+  }
+
+  /** 地表素材：关 = 回平色填色；开 = 草叶小花的地表 */
+  const toggleTerrainSurface = (): void => {
+    const on = !terrainSurface()
+    setTerrainSurface(on)
+    writeTerrainSurface(on)
+    driver?.setTerrainSurface(on)
   }
 
   /** 天气变化开关：关 = 暂停定格晴天；再开回自动档，不算立刻换天 */
@@ -913,6 +929,8 @@ export function HomeView(props: HomeViewProps) {
           onToggleWeatherFlow={toggleWeatherFlow}
           dayNightOn={dayNightOn()}
           onToggleDayNight={toggleDayNight}
+          terrainSurfaceOn={terrainSurface()}
+          onToggleTerrainSurface={toggleTerrainSurface}
           season={season()}
           onPickSeason={pickSeason}
           weather={weatherPick()}

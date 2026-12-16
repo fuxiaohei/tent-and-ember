@@ -100,6 +100,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let season: SeasonKind = DEFAULT_SEASON
   /** 日夜交替开关：关 = 场景定格白天 */
   let dayNight = true
+  /** 地形素材开关：关 = 地表回平色填色 */
+  let terrainSurface = true
   let selected: TileCoord | null = null
   /** 取景时钟覆盖：照片模式用；null = 跟世界时钟 */
   let clockOverride: number | null = null
@@ -252,6 +254,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   const setDayNight = (enabled: boolean): void => {
     dayNight = enabled
     scene?.setDayNight(enabled)
+  }
+
+  const setTerrainSurface = (enabled: boolean): void => {
+    terrainSurface = enabled
+    scene?.setTerrainSurface(enabled)
   }
 
   /** 放置模式的判定只读当前快照：规则全在 `core/construction.ts` */
@@ -552,6 +559,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setWeather(weather)
         created.setSeason(season)
         created.setDayNight(dayNight)
+        created.setTerrainSurface(terrainSurface)
         created.setTime(clockOverride ?? initial.seconds)
         created.setProps(initial.props)
         created.setSites(siteList(initial))
@@ -631,6 +639,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setWeatherPin,
     setSeason,
     setDayNight,
+    setTerrainSurface,
     setPlacing,
     setSitePaused,
     upgradeCamp,

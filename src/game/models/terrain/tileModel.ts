@@ -7,9 +7,9 @@
  * 换季 / 雪盖只重算颜色（`collectTerrainTileColors`），位置与顶点数不变。
  * 只产出 `BufferGeometry`，材质与场景在 `render/`。
  */
-import { BufferGeometry, Float32BufferAttribute } from 'three/webgpu'
+import { BufferGeometry, Float32BufferAttribute, type Color } from 'three/webgpu'
 import type { TerrainSpecimen, TerrainTileId } from '@src/game/core/hex/specimens'
-import { TAU, wobble } from '@src/game/models/kit/geometry'
+import { wobble } from '@src/game/models/kit/geometry'
 import type { TerrainTileColors } from '@src/game/models/terrain/tilePalette'
 import {
   packBlades,
@@ -22,13 +22,15 @@ import {
   createTileSway,
   pushBlade,
   pushChip,
-  pushClod,
+  pushChipScatter,
   pushFlower,
+  pushGravelDetail,
   pushMushroom,
   pushPatch,
-  pushPlate,
+  pushRockyDetail,
   pushTuft,
   pushTurfSlab,
+  spots,
   type TileCtx,
   type TileSway,
 } from '@src/game/models/terrain/tileParts'
@@ -40,26 +42,6 @@ interface Composed {
   readonly sway: TileSway
   readonly blades: BladeInstance[]
   readonly heads: HeadInstance[]
-}
-
-/** 一格里撒 `count` 个落点：确定性随机流，都落在台面内切圆里 */
-function spots(
-  seed: number,
-  count: number,
-  radius: number,
-  offset: number,
-): { x: number; z: number; yaw: number }[] {
-  const out: { x: number; z: number; yaw: number }[] = []
-  for (let index = 0; index < count; index++) {
-    const angle = wobble(index * 3 + offset, seed) * TAU
-    const reach = Math.sqrt(wobble(index * 3 + offset + 1, seed)) * radius
-    out.push({
-      x: Math.cos(angle) * reach,
-      z: Math.sin(angle) * reach,
-      yaw: wobble(index * 3 + offset + 2, seed) * TAU,
-    })
-  }
-  return out
 }
 
 /** 草叶：高矮、倒幅、摆速各自抖开，一片草才不齐步走 */
@@ -95,7 +77,14 @@ function scatterFlowers(
   height: number,
   offset: number,
 ): void {
-  for (const [index, spot] of spots(ctx.seed, count, 0.72, offset).entries()) {
+  // 按花期随机序排：前面的花开得早，换季只改 count 就能控开几成
+  const ranked = spots(ctx.seed, count, 0.72, offset)
+    .map((spot) => ({
+      spot,
+      rank: wobble(Math.round((spot.x + 3) * 97 + (spot.z + 3) * 31) + 53, ctx.seed),
+    }))
+    .sort((a, b) => a.rank - b.rank)
+  for (const [index, { spot }] of ranked.entries()) {
     pushFlower(
       ctx,
       spot.x,
@@ -111,53 +100,31 @@ function scatterFlowers(
   }
 }
 
-/** 碎石散粒：大小、深浅两色轮着来 */
-function scatterChips(
-  ctx: TileCtx,
-  count: number,
-  radius: number,
-  height: number,
-  offset: number,
-): void {
-  for (const [index, spot] of spots(ctx.seed, count, 0.68, offset).entries()) {
-    const dark = index % 2 === 1
-    pushChip(
-      ctx,
-      spot.x,
-      spot.z,
-      radius * (0.55 + wobble(index + 111, ctx.seed) * 0.9),
-      height * (0.5 + wobble(index + 211, ctx.seed) * 1),
-      dark ? ctx.palette.stoneDark : ctx.palette.stone,
-      dark ? ctx.palette.stone : ctx.palette.stoneDark,
-    )
-  }
-}
-
 /** 草地：厚草皮，草叶密、小花疏，几块深色草斑破匀 */
 function composeGrass(ctx: TileCtx): void {
-  pushTurfSlab(ctx, ctx.palette.ground, ctx.palette.groundDeep)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
   for (const [index, spot] of spots(ctx.seed, 3, 0.55, 40).entries()) {
-    pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.palette.groundDeep)
+    pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.surface[1])
   }
-  scatterBlades(ctx, 260, 0.17, 0.7, 0.022)
-  scatterFlowers(ctx, 16, 0.19, 60)
-  scatterChips(ctx, 8, 0.045, 0.03, 80)
+  scatterBlades(ctx, 173, 0.17, 0.7, 0.022)
+  scatterFlowers(ctx, 11, 0.19, 60)
+  pushChipScatter(ctx, 8, 0.045, 0.03, 80)
 }
 
 /** 野花草甸：草短花密，四色花瓣轮着开 */
 function composeMeadow(ctx: TileCtx): void {
-  pushTurfSlab(ctx, ctx.palette.ground, ctx.palette.groundDeep)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
   for (const [index, spot] of spots(ctx.seed, 3, 0.55, 40).entries()) {
-    pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.palette.groundDeep)
+    pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.surface[1])
   }
-  scatterBlades(ctx, 180, 0.11, 0.7, 0.018)
-  scatterFlowers(ctx, 32, 0.13, 60)
-  scatterChips(ctx, 6, 0.04, 0.026, 80)
+  scatterBlades(ctx, 120, 0.11, 0.7, 0.018)
+  scatterFlowers(ctx, 21, 0.13, 60)
+  pushChipScatter(ctx, 6, 0.04, 0.026, 80)
 }
 
-/** 林间地：落叶层的泥底，苔、蘑菇、松果、枯针与几根草 */
+/** 林间地：老地板的深绿打底，苔、蘑菇、松果、枯针与几根草 */
 function composeForest(ctx: TileCtx): void {
-  pushTurfSlab(ctx, ctx.palette.soil, ctx.palette.soilDark)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
   for (const [index, spot] of spots(ctx.seed, 6, 0.55, 40).entries()) {
     pushPatch(ctx, spot.x, spot.z, 0.12 + wobble(index + 131, ctx.seed) * 0.1, ctx.palette.moss)
   }
@@ -184,47 +151,15 @@ function composeForest(ctx: TileCtx): void {
 
 /** 石板地：石缝里露着深色台面，板面一块块凸起，缝里长苔与草 */
 function composeRocky(ctx: TileCtx): void {
-  // 石缝是深灰的台面，别混成泥色
-  pushTurfSlab(ctx, ctx.palette.stoneDark, ctx.palette.stoneDark.clone().multiplyScalar(0.76))
-  pushPlate(ctx, 0.02, -0.03, 0.3, 7, 0.2, 0.016, ctx.palette.stone, ctx.palette.stoneDark)
-  for (const [index, spot] of spots(ctx.seed, 6, 0.52, 40).entries()) {
-    pushPlate(
-      ctx,
-      spot.x,
-      spot.z,
-      0.2 + wobble(index + 171, ctx.seed) * 0.06,
-      6 + (index % 3),
-      spot.yaw,
-      0.005 + wobble(index + 181, ctx.seed) * 0.012,
-      ctx.palette.stone,
-      ctx.palette.stoneDark,
-    )
-  }
-  // 外圈补一圈小石板，石板地才铺得满
-  for (const [index, spot] of spots(ctx.seed, 6, 0.66, 50).entries()) {
-    pushPlate(
-      ctx,
-      spot.x,
-      spot.z,
-      0.1 + wobble(index + 175, ctx.seed) * 0.05,
-      6 + (index % 2),
-      spot.yaw,
-      0.003 + wobble(index + 185, ctx.seed) * 0.006,
-      ctx.palette.stone,
-      ctx.palette.stoneDark,
-    )
-  }
-  for (const [index, spot] of spots(ctx.seed, 5, 0.68, 60).entries()) {
-    pushPatch(ctx, spot.x, spot.z, 0.07 + wobble(index + 191, ctx.seed) * 0.07, ctx.palette.moss)
-  }
-  scatterChips(ctx, 10, 0.04, 0.028, 80)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
+  pushRockyDetail(ctx)
   scatterBlades(ctx, 22, 0.08, 0.6, 0.012)
 }
 
-/** 碎石地：沙尘底上一层碎石，三块大岩压场，干草点缀 */
+/** 碎石地：老地板的沙尘底上一层碎石，三块大岩压场，干草点缀 */
 function composeGravel(ctx: TileCtx): void {
-  pushTurfSlab(ctx, ctx.palette.dust, ctx.palette.stoneDark)
-  scatterChips(ctx, 56, 0.075, 0.05, 40)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
+  pushGravelDetail(ctx)
   for (const [index, spot] of spots(ctx.seed, 3, 0.55, 60).entries()) {
     pushChip(
       ctx,
@@ -241,25 +176,14 @@ function composeGravel(ctx: TileCtx): void {
   }
 }
 
-/** 泥土地：踩实的泥面，土块、碎石、干草与几撮新苗 */
+/** 平地：老地板的极淡绿打底，草稀、干草与碎石点缀，不铺泥 */
 function composeFlat(ctx: TileCtx): void {
-  pushTurfSlab(ctx, ctx.palette.soil, ctx.palette.soilDark)
-  // 土块是圆滚的土蛋，不是碎石那种带断面的块
-  for (const [index, spot] of spots(ctx.seed, 14, 0.62, 40).entries()) {
-    pushClod(
-      ctx,
-      spot.x,
-      spot.z,
-      0.06 + wobble(index + 241, ctx.seed) * 0.07,
-      0.035 + wobble(index + 251, ctx.seed) * 0.04,
-      ctx.palette.soil,
-    )
-  }
-  scatterChips(ctx, 12, 0.05, 0.034, 60)
+  pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
+  pushChipScatter(ctx, 12, 0.05, 0.034, 60)
   for (const spot of spots(ctx.seed, 10, 0.72, 80)) {
     pushTuft(ctx, spot.x, spot.z, 3, 0.06, ctx.palette.straw, ctx.palette.straw, 0.01)
   }
-  scatterBlades(ctx, 22, 0.07, 0.6, 0.012)
+  scatterBlades(ctx, 15, 0.07, 0.6, 0.012)
 }
 
 /** 每种地形素材的摆法：加一种就是这里多一行 + 一份画法 */
@@ -273,7 +197,11 @@ const TERRAIN_TILE_COMPOSERS: Record<TerrainTileId, (ctx: TileCtx) => void> = {
 }
 
 /** 画一份样张：静态件的顶点与吃风件的实例记录一起出来（换季重算时位置丢掉） */
-function compose(specimen: TerrainSpecimen, palette: TerrainTileColors): Composed {
+function compose(
+  specimen: TerrainSpecimen,
+  palette: TerrainTileColors,
+  surface: readonly [Color, Color],
+): Composed {
   const ctx: TileCtx = {
     positions: [],
     colors: [],
@@ -281,6 +209,7 @@ function compose(specimen: TerrainSpecimen, palette: TerrainTileColors): Compose
     blades: [],
     heads: [],
     palette,
+    surface,
     seed: specimen.seed,
   }
   TERRAIN_TILE_COMPOSERS[specimen.id](ctx)
@@ -296,13 +225,17 @@ export interface TerrainTileBatch {
   /** 草叶 / 干草 / 花茎与花头：单件几何 × N 实例 */
   readonly blades: TerrainInstances
   readonly heads: TerrainInstances
+  /** 非花草叶条数：花茎排在最后，调花期只改 InstancedMesh.count */
+  readonly bladeBase: number
+  readonly flowerCount: number
 }
 
 export function buildTerrainTile(
   specimen: TerrainSpecimen,
   palette: TerrainTileColors,
+  surface: readonly [Color, Color],
 ): TerrainTileBatch {
-  const { positions, colors, sway, blades, heads } = compose(specimen, palette)
+  const { positions, colors, sway, blades, heads } = compose(specimen, palette, surface)
   const geometry = new BufferGeometry().setAttribute(
     'position',
     new Float32BufferAttribute(positions, 3),
@@ -321,6 +254,8 @@ export function buildTerrainTile(
     colorsNext: colorsNextAttribute,
     blades: packBlades(blades),
     heads: packHeads(heads),
+    bladeBase: blades.length - heads.length,
+    flowerCount: heads.length,
   }
 }
 
@@ -335,8 +270,9 @@ export interface TerrainTileColorSets {
 export function collectTerrainTileColors(
   specimen: TerrainSpecimen,
   palette: TerrainTileColors,
+  surface: readonly [Color, Color],
 ): TerrainTileColorSets {
-  const { colors, blades, heads } = compose(specimen, palette)
+  const { colors, blades, heads } = compose(specimen, palette, surface)
   return {
     surface: colors,
     blades: blades.flatMap((blade) => [blade.root.r, blade.root.g, blade.root.b, blade.tip.r, blade.tip.g, blade.tip.b]),

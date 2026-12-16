@@ -38,6 +38,8 @@ export interface TileCtx {
   readonly blades: BladeInstance[]
   readonly heads: HeadInstance[]
   readonly palette: TerrainTileColors
+  /** 地表主体色（老纯色地板的配色）：[浅，深] 两档出斑驳，由调用方按地形 / 季节给 */
+  readonly surface: readonly [Color, Color]
   readonly seed: number
 }
 
@@ -214,6 +216,132 @@ export function pushFlower(
     petal: tint(palette, petal, 0.5),
     core: tint(palette, core, 0.5),
   })
+}
+
+/** 一格里撒 `count` 个落点：确定性随机流，都落在台面内切圆里 */
+export function spots(
+  seed: number,
+  count: number,
+  radius: number,
+  offset: number,
+): { x: number; z: number; yaw: number }[] {
+  const out: { x: number; z: number; yaw: number }[] = []
+  for (let index = 0; index < count; index++) {
+    const angle = wobble(index * 3 + offset, seed) * TAU
+    const reach = Math.sqrt(wobble(index * 3 + offset + 1, seed)) * radius
+    out.push({
+      x: Math.cos(angle) * reach,
+      z: Math.sin(angle) * reach,
+      yaw: wobble(index * 3 + offset + 2, seed) * TAU,
+    })
+  }
+  return out
+}
+
+/** 碎石散粒：大小、深浅两色轮着来 */
+export function pushChipScatter(
+  ctx: TileCtx,
+  count: number,
+  radius: number,
+  height: number,
+  offset: number,
+): void {
+  for (const [index, spot] of spots(ctx.seed, count, 0.68, offset).entries()) {
+    const dark = index % 2 === 1
+    pushChip(
+      ctx,
+      spot.x,
+      spot.z,
+      radius * (0.55 + wobble(index + 111, ctx.seed) * 0.9),
+      height * (0.5 + wobble(index + 211, ctx.seed) * 1),
+      dark ? ctx.palette.stoneDark : ctx.palette.stone,
+      dark ? ctx.palette.stone : ctx.palette.stoneDark,
+    )
+  }
+}
+
+/**
+ * 碎石地的碎石面：两三滩碎石滩 —— 滩心石大、滩边渐小渐稀，滩间留空地。
+ * 均匀撒满会成「每格一圈」的甜甜圈，铺开全是噪点；碎石压扁嵌地，不摆成骰子块。
+ */
+export function pushGravelDetail(ctx: TileCtx): void {
+  const { seed } = ctx
+  // 滩往格子一侧聚：碎石场是一片滩，不是绕着格心的环（道具石碓就坐在格心）
+  const base = wobble(305, seed) * TAU
+  const patches = 2 + Math.round(wobble(11, seed) * 1.2) // 2~3 滩，格格不一样
+  for (let patch = 0; patch < patches; patch++) {
+    const angle = base + (wobble(patch * 7 + 301, seed) - 0.5) * 1.3
+    const reach = 0.18 + wobble(patch * 7 + 302, seed) * 0.28
+    const px = Math.cos(angle) * reach
+    const pz = Math.sin(angle) * reach
+    const spread = 0.12 + wobble(patch * 7 + 303, seed) * 0.1
+    const count = 7 + Math.round(wobble(patch * 7 + 304, seed) * 5)
+    for (const [index, chip] of spots(seed, count, spread, 320 + patch * 60).entries()) {
+      // 滩心石大、滩边石小：一颗滩心当锚，边上碎砾渐收
+      const tide = Math.min(Math.hypot(chip.x, chip.z) / spread, 1)
+      const size = (0.085 - tide * 0.05) * (0.65 + wobble(index + 331, seed) * 0.7)
+      const dark = (index + patch) % 2 === 1
+      pushChip(
+        ctx,
+        px + chip.x,
+        pz + chip.z,
+        size,
+        size * 0.42,
+        dark ? ctx.palette.stoneDark : ctx.palette.stone,
+        dark ? ctx.palette.stone : ctx.palette.stoneDark,
+      )
+    }
+  }
+  // 滩外孤砾破边：滩与滩之间的空地不空得死板
+  for (const [index, spot] of spots(seed, 4, 0.62, 380).entries()) {
+    pushChip(
+      ctx,
+      spot.x,
+      spot.z,
+      0.022 + wobble(index + 341, seed) * 0.018,
+      0.012,
+      ctx.palette.stoneDark,
+      ctx.palette.stone,
+    )
+  }
+}
+
+/** 石板地的石面：中心一块 + 一圈 + 外圈小石板 + 缝里苔与碎石（样张「石板地」的整体配方） */
+/**
+ * 石板地的石面：两三摊石板滩 —— 滩心大板当锚、滩边小板渐散，缝里苔与碎石。
+ * 不摆同心花环（中心板 + 环 + 外环）：单格好看，铺开全是同一个图案。
+ */
+export function pushRockyDetail(ctx: TileCtx): void {
+  const { seed } = ctx
+  const patches = 2 + Math.round(wobble(21, seed) * 1.2)
+  for (let patch = 0; patch < patches; patch++) {
+    const angle = wobble(patch * 7 + 401, seed) * TAU
+    const reach = 0.12 + wobble(patch * 7 + 402, seed) * 0.26
+    const px = Math.cos(angle) * reach
+    const pz = Math.sin(angle) * reach
+    const spread = 0.14 + wobble(patch * 7 + 403, seed) * 0.1
+    const count = 3 + Math.round(wobble(patch * 7 + 404, seed) * 2)
+    for (const [index, plate] of spots(seed, count, spread, 420 + patch * 60).entries()) {
+      // 滩心大板、滩边小板：石板滩的骨架，不摆环
+      const tide = Math.min(Math.hypot(plate.x, plate.z) / spread, 1)
+      const size = (0.3 - tide * 0.16) * (0.7 + wobble(index + 431, seed) * 0.6)
+      pushPlate(
+        ctx,
+        px + plate.x,
+        pz + plate.z,
+        size,
+        6 + (index % 3),
+        plate.yaw,
+        0.006 + wobble(index + 441, seed) * 0.012,
+        ctx.palette.stone,
+        ctx.palette.stoneDark,
+      )
+    }
+  }
+  for (const [index, spot] of spots(seed, 4, 0.62, 460).entries()) {
+    pushPatch(ctx, spot.x, spot.z, 0.07 + wobble(index + 451, seed) * 0.07, ctx.palette.moss)
+  }
+  pushChipScatter(ctx, 6, 0.04, 0.028, 80)
 }
 
 /**

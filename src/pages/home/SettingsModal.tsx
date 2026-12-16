@@ -1,5 +1,5 @@
 /** 设置 modal：按保存游戏 / 声音 / 开发者模式分组；开着时游戏暂停 */
-import { Show, onCleanup, onMount, type Component } from 'solid-js'
+import { For, Show, onCleanup, onMount, type Component, type JSX } from 'solid-js'
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
@@ -23,6 +23,7 @@ import {
   IconSound,
   IconSoundOff,
   IconSunrise,
+  IconSprout,
   IconX,
   type IconProps,
 } from '@src/ui/icons'
@@ -45,6 +46,8 @@ interface SettingsModalProps {
   readonly onToggleWeatherFlow?: () => void
   readonly dayNightOn?: boolean
   readonly onToggleDayNight?: () => void
+  readonly terrainSurfaceOn?: boolean
+  readonly onToggleTerrainSurface?: () => void
   readonly season?: SeasonKind
   readonly onPickSeason?: (season: SeasonKind) => void
   readonly weather?: Weather | 'auto' | 'paused'
@@ -137,6 +140,66 @@ export function SettingsModal(props: SettingsModalProps) {
     card.focus()
   })
   onCleanup(() => window.removeEventListener('keydown', onKeyDown))
+
+  /**
+   * 开发者模式的行：按钮一行两个，行与行之间一条横线；不够一行的换行自成一行。
+   * 数组顺序就是排列顺序：天气变化 / 日夜交替 / 地表 / 显示 FPS / 语言。
+   */
+  const devRows = (): JSX.Element[][] => {
+    const cell = (icon: JSX.Element, label: string, control: JSX.Element): JSX.Element => (
+      <div class="home_settings-row">
+        <span class="home_settings-label">
+          <span class="home_settings-icon">{icon}</span>
+          {label}
+        </span>
+        {control}
+      </div>
+    )
+    const switchOf = (label: string, checked: boolean, onToggle: () => void): JSX.Element => (
+      <SettingsSwitch checked={checked} label={label} onToggle={onToggle} />
+    )
+    const cells: JSX.Element[] = []
+    if (props.onToggleWeatherFlow !== undefined && props.onToggleDayNight !== undefined) {
+      cells.push(
+        cell(
+          <IconCloud size={16} />,
+          strings.settings.weatherFlow,
+          switchOf(strings.settings.weatherFlow, props.weatherFlowOn ?? false, () =>
+            props.onToggleWeatherFlow?.(),
+          ),
+        ),
+        cell(
+          <IconSunrise size={16} />,
+          strings.settings.dayNight,
+          switchOf(strings.settings.dayNight, props.dayNightOn ?? false, () =>
+            props.onToggleDayNight?.(),
+          ),
+        ),
+      )
+    }
+    if (props.onToggleTerrainSurface !== undefined) {
+      cells.push(
+        cell(
+          <IconSprout size={16} />,
+          strings.settings.terrainSurface,
+          switchOf(strings.settings.terrainSurface, props.terrainSurfaceOn ?? false, () =>
+            props.onToggleTerrainSurface?.(),
+          ),
+        ),
+      )
+    }
+    cells.push(
+      cell(
+        <IconFps size={16} />,
+        strings.settings.showFps,
+        switchOf(strings.settings.showFps, props.showFps, props.onToggleFps),
+      ),
+      cell(<IconGlobe size={16} />, strings.lang.label, <LangSelect />),
+    )
+    const rows: JSX.Element[][] = []
+    for (let index = 0; index < cells.length; index += 2) rows.push(cells.slice(index, index + 2))
+    return rows
+  }
 
   return (
     <div
@@ -301,61 +364,15 @@ export function SettingsModal(props: SettingsModalProps) {
 
         <section class="home_settings-section">
           <h3 class="home_settings-section-title">{strings.settings.sections.dev}</h3>
-          <Show when={props.onToggleWeatherFlow !== undefined && props.onToggleDayNight !== undefined}>
-            <div class="home_settings-grid">
-              <div class="home_settings-row">
-                <span class="home_settings-label">
-                  <span class="home_settings-icon">
-                    <IconCloud size={16} />
-                  </span>
-                  {strings.settings.weatherFlow}
-                </span>
-                <SettingsSwitch
-                  checked={props.weatherFlowOn ?? false}
-                  label={strings.settings.weatherFlow}
-                  onToggle={() => props.onToggleWeatherFlow?.()}
-                />
-              </div>
-              <div class="home_settings-row">
-                <span class="home_settings-label">
-                  <span class="home_settings-icon">
-                    <IconSunrise size={16} />
-                  </span>
-                  {strings.settings.dayNight}
-                </span>
-                <SettingsSwitch
-                  checked={props.dayNightOn ?? false}
-                  label={strings.settings.dayNight}
-                  onToggle={() => props.onToggleDayNight?.()}
-                />
-              </div>
-            </div>
-            <span class="home_settings-sep" aria-hidden="true" />
-          </Show>
-          <div class="home_settings-grid">
-            <div class="home_settings-row">
-              <span class="home_settings-label">
-                <span class="home_settings-icon">
-                  <IconFps size={16} />
-                </span>
-                {strings.settings.showFps}
-              </span>
-              <SettingsSwitch
-                checked={props.showFps}
-                label={strings.settings.showFps}
-                onToggle={props.onToggleFps}
-              />
-            </div>
-            <div class="home_settings-row">
-              <span class="home_settings-label">
-                <span class="home_settings-icon">
-                  <IconGlobe size={16} />
-                </span>
-                {strings.lang.label}
-              </span>
-              <LangSelect />
-            </div>
-          </div>
+          {/* 一行两个、行间横线；不够一行的换行自成一行（见 `devRows`） */}
+          <For each={devRows()}>
+            {(row, index) => (
+              <>
+                {index() > 0 ? <span class="home_settings-sep" aria-hidden="true" /> : null}
+                {row.length === 2 ? <div class="home_settings-grid">{row}</div> : row[0]}
+              </>
+            )}
+          </For>
           <Show when={props.season !== undefined && props.weather !== undefined}>
             <span class="home_settings-sep" aria-hidden="true" />
             <div class="home_settings-row">

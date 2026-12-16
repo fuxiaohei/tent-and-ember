@@ -178,6 +178,16 @@ function villagerSpot(crew: number, index: number): { x: number; z: number; yaw:
   }
 }
 
+/**
+ * 地表主体色：老纯色地板的配色（两档斑驳与季节变换都在 `terrainPalette` 里），
+ * 深档就是它自己压暗一档 —— 台面斑驳的深浅变化从这来。
+ */
+function surfaceOf(specimen: AssetSpecimen, season: SeasonKind): [Color, Color] {
+  const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, season)
+  const base = new Color(r, g, b)
+  return [base, base.clone().multiplyScalar(0.93)]
+}
+
 /** 一格的外框：六边形六条边，闭合成圈 */
 function hexOutlinePositions(center: HexPoint, y: number): number[] {
   const positions: number[] = []
@@ -335,6 +345,8 @@ export async function createAssetPanel(
   let treeBatch: TreeBatch | null = null
   /** 地形素材的草皮台：换季同样只重算「后」那一份色 */
   let terrainBatch: TerrainTileBatch | null = null
+  /** 样张的花实例：按季节改 count 控开几成 */
+  let terrainFlowers: { blades: InstancedMesh; heads: InstancedMesh | null; base: number; flowers: number } | null = null
   /** 草叶 / 花头的实例网格：换样张时整批释放 */
   let instanceMeshes: InstancedMesh[] = []
   /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
@@ -400,6 +412,7 @@ export async function createAssetPanel(
     depositColorAttribute = null
     treeBatch = null
     terrainBatch = null
+    terrainFlowers = null
     if (content === null) return
     scene.remove(content)
     for (const geometry of geometries) geometry.dispose()
@@ -460,8 +473,13 @@ export async function createAssetPanel(
     // 地形素材自带一块草皮台：不铺平地填色、不描格线，台沿就是边界；
     // 草叶 / 花头是实例：一份单件几何画 N 遍，弯、摆与颜色在材质里按实例属性走
     if (specimen.kind === 'terrain') {
-      const batch = buildTerrainTile(specimen, terrainTileColorsOf(season, snowed))
+      const batch = buildTerrainTile(
+        specimen,
+        terrainTileColorsOf(season, snowed),
+        surfaceOf(specimen, season),
+      )
       terrainBatch = batch
+      terrainFlowers = null
       group.add(new Mesh(adopt(batch.geometry), treeMaterial))
       for (const pack of [batch.blades, batch.heads]) {
         if (pack.count === 0) continue
@@ -472,7 +490,18 @@ export async function createAssetPanel(
         mesh.frustumCulled = false
         instanceMeshes.push(mesh)
         group.add(mesh)
+        if (pack === batch.blades) {
+          terrainFlowers = {
+            blades: mesh,
+            heads: null,
+            base: batch.bladeBase,
+            flowers: batch.flowerCount,
+          }
+        } else if (terrainFlowers !== null) {
+          terrainFlowers.heads = mesh
+        }
       }
+      applyTerrainBloom(season)
       animates = true
       return
     }
@@ -743,6 +772,15 @@ export async function createAssetPanel(
   }
 
   /** 换季：只重算「换之后」的顶点色，颜色按 `seasonBlend` 淡过去 */
+  /** 花季：春天五成、夏天全开、秋冬不开 */
+  function applyTerrainBloom(season: SeasonKind): void {
+    if (terrainFlowers === null) return
+    const bloom = { spring: 0.5, summer: 1, autumn: 0, winter: 0 }[season]
+    const open = Math.round(terrainFlowers.flowers * bloom)
+    terrainFlowers.blades.count = terrainFlowers.base + open
+    if (terrainFlowers.heads !== null) terrainFlowers.heads.count = open
+  }
+
   const startSeasonFade = (next: SeasonKind, snow: boolean): void => {
     settleSeasonFade()
     if (currentSpecimen === null) return
@@ -761,13 +799,18 @@ export async function createAssetPanel(
       treeBatch.colorsNext.needsUpdate = true
     }
     if (terrainBatch !== null && currentSpecimen.kind === 'terrain') {
-      const sets = collectTerrainTileColors(currentSpecimen, terrainTileColorsOf(next, snow))
+      const sets = collectTerrainTileColors(
+        currentSpecimen,
+        terrainTileColorsOf(next, snow),
+        surfaceOf(currentSpecimen, next),
+      )
       terrainBatch.colorsNext.array.set(sets.surface)
       terrainBatch.blades.colorsNext.array.set(sets.blades)
       terrainBatch.heads.colorsNext.array.set(sets.heads)
       terrainBatch.colorsNext.needsUpdate = true
       terrainBatch.blades.colorsNext.needsUpdate = true
       terrainBatch.heads.colorsNext.needsUpdate = true
+      applyTerrainBloom(next)
     }
     // 石与矿点没有淡化缓冲：同帧整份换掉（雪只改顶点色，三角形数不变）
     const cover = snow ? 1 : 0

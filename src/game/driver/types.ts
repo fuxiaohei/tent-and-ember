@@ -236,6 +236,8 @@ export interface GameDriver {
   setSeason(season: SeasonKind): void
   /** 日夜交替：关 = 场景定格白天 */
   setDayNight(enabled: boolean): void
+  /** 地形素材：关 = 地表回平色填色，开 = 草叶小花的地表（镜头 LOD 照旧） */
+  setTerrainSurface(enabled: boolean): void
   /** 进出放置模式：场景里跟着鼠标画这一座的虚影与覆盖范围 */
   setPlacing(building: PlaceableBuilding | null): void
   /** 暂停 / 恢复一座建成的生产建筑；结果等下一帧 `view()` 回来 */

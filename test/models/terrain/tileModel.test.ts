@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest'
+import { Color } from 'three/webgpu'
 import { buildTerrainSpecimens, type TerrainSpecimen } from '@src/game/core/hex/specimens'
 import { SEASON_ORDER } from '@src/game/core/season'
 import { HEX_CORNERS } from '@src/game/core/hex/coords'
@@ -15,12 +16,15 @@ import {
 
 const SPECIMENS = buildTerrainSpecimens()
 
+/** 地表主体色：老纯色地板的绿阶（测试用一对真的中绿两档） */
+const SURFACE: readonly [Color, Color] = [new Color('#d1e3a7'), new Color('#c2d694')]
+
 /** 单件几何的三角面数：实例画 N 遍就算 N 次 */
 const BLADE_TRIS = buildBladeGeometry().getAttribute('position').count / 3
 const HEAD_TRIS = buildFlowerHeadGeometry().getAttribute('position').count / 3
 
 function build(specimen: TerrainSpecimen, snow = false): TerrainTileBatch {
-  return buildTerrainTile(specimen, terrainTileColorsOf('spring', snow))
+  return buildTerrainTile(specimen, terrainTileColorsOf('spring', snow), SURFACE)
 }
 
 /** 静态件的顶点色 */
@@ -194,7 +198,7 @@ it('换季只重算颜色：四季 × 雪盖的颜色长度都和几何 / 实例
     const heads = (batch.heads.colorsNow.array as Float32Array).length
     for (const season of SEASON_ORDER) {
       for (const snow of [false, true]) {
-        const sets = collectTerrainTileColors(specimen, terrainTileColorsOf(season, snow))
+        const sets = collectTerrainTileColors(specimen, terrainTileColorsOf(season, snow), SURFACE)
         expect({
           id: specimen.id,
           season,

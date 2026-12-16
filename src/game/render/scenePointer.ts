@@ -220,8 +220,8 @@ export function createPointerController(deps: PointerDeps) {
     rig.zoomByWheel(event.deltaY)
     deps.rebuildRings()
     deps.refreshCoverage()
-    deps.render()
     deps.notifyZoom()
+    deps.render()
   }
 
   canvas.addEventListener('pointerdown', onPointerDown)
