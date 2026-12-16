@@ -20,13 +20,13 @@ import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalett
 export const ANNEX_X = TILE_STEP_X
 
 /**
- * 三顶帐篷的配色：跟居住营地同一个做法（灰黑帆布 + 赤陶腰带），
- * 但灰压得更深一档 —— 两座挨着摆也认得出这一格是「住得下更多人」的那座。
+ * 石院的麻布偏石灰，拼片和赤陶织带比居住营地深一档。
  */
 export const STONE_RESIDENCE_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#8f8b87'),
-  canvasShade: new Color('#77736f'),
-  canvasDeep: new Color('#5e5b58'),
+  canvas: new Color('#b4afa0'),
+  canvasShade: new Color('#90897b'),
+  canvasDeep: new Color('#726557'),
+  accent: [new Color('#c7a583'), new Color('#829789')],
   trim: new Color('#e6ddc9'),
   band: new Color('#a55d45'),
   rope: PALETTE.rope,

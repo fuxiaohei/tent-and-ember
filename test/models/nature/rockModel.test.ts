@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { RockPlacement } from '@src/game/core/hex/rocks'
+import { SCALE_MIN, SCALE_SPREAD, type RockPlacement } from '@src/game/core/hex/rocks'
+import { tileAt } from '@src/game/core/hex/coords'
 import { pushRock } from '@src/game/models/nature/rockModel'
 
 const rock: RockPlacement = {
@@ -23,6 +24,24 @@ function maxLuminance(colors: readonly number[]): number {
   }
   return max
 }
+
+it('最大号岩块在石堆最外侧旋转，石肩与脚边碎片都留在本格', () => {
+  const outside: number[] = []
+  for (let variant = 0; variant < 48; variant++) {
+    const positions: number[] = []
+    pushRock(positions, [], {
+      ...rock, col: 0, row: 0, x: 0.506, scale: SCALE_MIN + SCALE_SPREAD, yaw: variant * Math.PI / 12, variant,
+    })
+    for (let i = 0; i < positions.length; i += 3) {
+      const { col, row } = tileAt(positions[i]!, positions[i + 2]!)
+      if (col !== 0 || row !== 0) {
+        outside.push(variant)
+        break
+      }
+    }
+  }
+  expect(outside).toEqual([])
+})
 
 describe('石头雪盖', () => {
   it('雪只换色不添几何：同一石头雪前雪后位置一字不差，顶面盖白一截', () => {

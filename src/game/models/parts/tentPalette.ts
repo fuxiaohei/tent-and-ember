@@ -31,21 +31,10 @@ export interface TentInks {
 export function tentFabricOf(inks: TentInks): TentFabric {
   const { canvas, canvasShade, canvasDeep, trim, band, rope } = inks
   const accent = inks.accent ?? [new Color('#e6bfa0'), new Color('#ced2c3')]
-  const cloth = [
-    canvas,
-    accent[0],
-    canvasShade,
-    trim,
-    accent[1],
-    canvas,
-    canvasShade,
-    accent[0],
-    trim,
-    canvasShade,
-    accent[1],
-    canvas,
-  ]
-  const workCloth = [canvas, canvasShade, trim, canvas, canvasShade, trim, canvas, canvasShade, trim, canvas, canvasShade, trim]
+  const linen = canvas.clone().lerp(trim, 0.32)
+  const fold = canvas.clone().lerp(canvasShade, 0.55)
+  const cloth = [canvas, accent[0], fold, linen, accent[1], canvas, fold, accent[0], linen, fold, accent[1], canvas]
+  const workCloth = [canvas, canvasShade, linen]
   return { canvas, canvasShade, canvasDeep, trim, band, rope, accent, cloth, workCloth }
 }
 

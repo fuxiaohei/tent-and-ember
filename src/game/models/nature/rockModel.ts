@@ -1,40 +1,34 @@
-/**
- * 石头几何：从 little-hometown 的 `models/nature/rockMeshes.ts` 搬入，
- * 只保留石头本体（巨石 + 脚边碎石）与软阴影。
- *
- * 采空区间、石面底板都不要 —— 底板已经由地形色（`rocky` / `gravel`）承担，
- * 再铺一层会把格子压暗两次。雪盖不单独出几何：`snow`（0~1）把顶面往雪色烘一点，
- * 三角形数与 draw call 都不变（素材页的「冬雪」档用它，游戏四季都不带雪）。
- *
- * 石头 = 细分一次的二十面体（42 顶点 / 80 面）：原十二面体的角大幅扰动定轮廓、
- * 棱中点小幅扰动凿出小面；底部压平嵌进地面、约一半削出平顶；朝上的面提亮。
- * 明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光，也不需要法线属性。
- * 整片石滩合成两张几何：石头 + 阴影，只多 2 个 draw call。
- */
+/** 岩床与砾石：灰岩切面、石肩地衣、脚边碎片。雪盖只改变顶点色。 */
 import { Color } from 'three/webgpu'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { mulberry32 } from '@src/game/core/random'
 import { makeShading } from '@src/game/models/kit/light'
 import { PALETTE } from '@src/game/models/kit/palette'
+import { pushPebble } from '@src/game/models/kit/primitives'
+import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
-import type { Vec3 } from '@src/game/models/kit/geometry'
+import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 
 /** 四档石头色（深 → 浅）：冷石板灰，比地面深一档，压得住 */
 export const ROCK_COLORS: readonly Color[] = [
-  '#55606b',
-  '#65707c',
-  '#76818d',
-  '#88939f',
+  '#555e68',
+  '#69727b',
+  '#818789',
+  '#959993',
 ].map((hex) => new Color(hex))
 
-/** 朝上的面向这个冷浅灰靠拢，读出受光的石顶 */
-const ROCK_TOP_TINT = new Color('#b4bec8')
+/** 浅灰暖石皮与冷灰石根。 */
+const ROCK_TOP_TINT = new Color('#c3c8c2')
+const LICHEN = new Color('#99a26c')
+const ROCK_FOOT = new Color('#494857')
 
 /** 石头比树更平：环境光高一点、直射弱一点 */
 const { tri } = makeShading(0.7, 0.4)
 
 /** 石头离地高度（世界单位）：底面压在格子面片之上、网格线附近，避免 z-fighting */
-const ROCK_BASE_Y = 0.022
+const ROCK_BASE_Y = SHADOW_LAYER_Y + 0.002
+/** 石心最远离格心 0.506，最大缩放下主石与碎片仍收在六边形内切圆里。 */
+const ROCK_REACH = 0.65
 /** 石影颜色与透明度（中性冷灰，不是树影的绿） */
 export const ROCK_SHADOW_COLOR = '#444248'
 export const ROCK_SHADOW_OPACITY = 0.16
@@ -117,8 +111,8 @@ interface RockShape {
   readonly scale: number
   readonly yaw: number
   readonly seed: number
-  /** 约一半石头削出平顶，另一半保持尖棱 */
   readonly flatTop: boolean
+  readonly lichen: boolean
 }
 
 /** 一块低多边形石头：底部压平嵌进地面，朝上面提亮、朝下面压暗，棱角清楚；`snow` 把顶面往雪色烘 */
@@ -130,34 +124,35 @@ function pushBoulder(
   snow: number,
 ): void {
   const rng = mulberry32(shape.seed)
-  const sx = shape.scale * (0.72 + rng() * 0.24)
-  const sy = shape.scale * (0.42 + rng() * 0.12)
-  const sz = shape.scale * (0.72 + rng() * 0.24)
-  const cos = Math.cos(shape.yaw)
-  const sin = Math.sin(shape.yaw)
+  const sx = shape.scale * (0.58 + rng() * 0.1)
+  const sy = shape.scale * (0.3 + rng() * 0.29)
+  const sz = shape.scale * (0.46 + rng() * 0.13)
+  const frame = localFrame(shape.x, shape.z, shape.yaw)
   // 二十面体的角大幅扰动定轮廓，棱中点小幅扰动凿出小面
   const jitter = ROCK_MESH.vertices.map((_, index) =>
-    index < ROCK_MESH.cornerCount ? 0.8 + rng() * 0.4 : 0.88 + rng() * 0.14,
+    index < ROCK_MESH.cornerCount ? 0.9 + rng() * 0.18 : 0.92 + rng() * 0.09,
   )
   const lean: [number, number] = [(rng() - 0.5) * 0.25, (rng() - 0.5) * 0.25]
-  const floorY = -sy * 0.62
-  const roofY = shape.flatTop ? sy * 0.72 : Infinity
-  const vertices = ROCK_MESH.vertices.map((vertex, index) => {
-    const x = vertex[0] * jitter[index]! * sx
-    const y = Math.min(roofY, Math.max(floorY, vertex[1] * jitter[index]! * sy))
-    const z = vertex[2] * jitter[index]! * sz
-    // 越高越往一侧歪一点，石头不再正襟危坐
+  const floorY = -sy * 0.55
+  const roofY = shape.flatTop ? sy * 0.6 : sy
+  const roofAt = (x: number) => roofY + x * 0.13
+  const place = (x: number, y: number, z: number): Vec3 => {
     const h = y - floorY
     const lx = x + lean[0] * h
     const lz = z + lean[1] * h
-    return [
-      shape.x + lx * cos - lz * sin,
-      ROCK_BASE_Y + h,
-      shape.z + lx * sin + lz * cos,
-    ] as Vec3
+    const k = Math.min(1, shape.scale * ROCK_REACH / Math.max(1e-6, Math.hypot(lx, lz)))
+    const [px, pz] = frame(lx * k, lz * k)
+    return [px, ROCK_BASE_Y + h, pz]
+  }
+  const vertices = ROCK_MESH.vertices.map((vertex, index) => {
+    // 一侧沿断口削平，上缘留一点斜度。
+    const x = Math.min(vertex[0] * jitter[index]!, 0.69 - vertex[1] * 0.17) * sx
+    const y = Math.min(roofAt(x), Math.max(floorY, vertex[1] * jitter[index]! * sy))
+    const z = vertex[2] * jitter[index]! * sz
+    return place(x, y, z)
   })
 
-  const top = ROCK_BASE_Y + (Math.min(roofY, sy) - floorY)
+  const top = ROCK_BASE_Y + roofY - floorY
   const shaded = new Color()
   for (const [a, b, c] of ROCK_MESH.faces) {
     const va = vertices[a]!
@@ -167,12 +162,22 @@ function pushBoulder(
       0,
       Math.min(1, ((va[1] + vb[1] + vc[1]) / 3 - ROCK_BASE_Y) / Math.max(1e-4, top - ROCK_BASE_Y)),
     )
-    shaded.copy(color).lerp(ROCK_TOP_TINT, height * height * 0.32)
+    shaded.copy(ROCK_FOOT).lerp(color, Math.min(1, height * 1.7)).lerp(ROCK_TOP_TINT, height ** 3 * 0.4)
     // 雪盖：越靠顶盖得越满，下面留出原石色
     if (snow > 0) shaded.lerp(PALETTE.snow, height * height * 0.8 * snow)
     // 每个面一点确定性的明暗抖动，背光的几个面也能分出棱
-    const facet = (rng() - 0.5) * 0.16
-    tri(positions, colors, va, vb, vc, shaded, 0.86 + height * 0.18 + facet)
+    const facet = (rng() - 0.5) * 0.1
+    tri(positions, colors, va, vb, vc, shaded, 0.77 + height * 0.28 + facet)
+  }
+  if (shape.flatTop && shape.lichen) {
+    // 地衣贴着削平的斜面，一大两小聚在石肩上。
+    const moss = LICHEN.clone().lerp(PALETTE.snow, snow * 0.86)
+    const surface = (u: number, v: number) => place(u * sx, roofAt(u * sx) + 0.002, v * sz)
+    for (const [u, v, size] of [[-0.27, 0.15, 0.19], [-0.09, 0.37, 0.095], [0.04, 0.16, 0.06]] as const) {
+      const center = surface(u, v)
+      const edge = (i: number) => surface(u + Math.cos(i * Math.PI / 3) * size, v + Math.sin(i * Math.PI / 3) * size * 0.85)
+      for (let i = 0; i < 6; i++) tri(positions, colors, center, edge(i), edge(i + 1), moss, 1 - size, [0, 1, 0])
+    }
   }
 }
 
@@ -183,7 +188,7 @@ export function pushTintedRock(
   rock: { readonly x: number; readonly z: number; readonly scale: number; readonly yaw: number; readonly variant: number },
   color: Color,
   snow: number,
-  pebbles = 1,
+  kind: 'stone' | 'ore',
 ): void {
   const rng = mulberry32(rock.variant ^ 0x5bd1e995)
   pushBoulder(
@@ -196,32 +201,27 @@ export function pushTintedRock(
       yaw: rock.yaw,
       seed: rock.variant,
       flatTop: rng() < 0.5,
+      lichen: kind === 'stone',
     },
     color,
     snow,
   )
 
+  // 碎片落在主石短轴一侧，大小错开。
+  const bearing = rock.yaw + Math.PI / 2 + (rng() < 0.5 ? 0 : Math.PI)
+  const pebbles = kind === 'stone' ? 2 : 1
   for (let index = 0; index < pebbles; index++) {
-    const angle = rock.yaw + (index / pebbles) * Math.PI * 2 + rng() * 0.8
-    const distance = rock.scale * (0.5 + rng() * 0.2)
-    pushBoulder(
-      positions,
-      colors,
-      {
-        x: rock.x + Math.cos(angle) * distance,
-        z: rock.z + Math.sin(angle) * distance,
-        scale: rock.scale * (0.16 + rng() * 0.1),
-        yaw: rng() * Math.PI * 2,
-        seed: Math.floor(rng() * 0x7fffffff),
-        flatTop: false,
-      },
-      color,
-      snow,
-    )
+    const angle = bearing + index * 0.42 + rng() * 0.1
+    const radius = rock.scale * (index === 0 ? 0.125 : 0.075)
+    const distance = rock.scale * ROCK_REACH - radius * 1.1
+    const chip = color.clone().lerp(ROCK_TOP_TINT, index * 0.35).lerp(PALETTE.snow, snow * 0.55)
+    const x = rock.x + Math.cos(angle) * distance
+    const z = rock.z + Math.sin(angle) * distance
+    pushPebble(positions, colors, x, z, radius, radius * 0.95, chip, ROCK_BASE_Y)
   }
 }
 
-/** 一块普通石头 + 脚边 1 颗碎石；碎石跟着主石的 `variant` 走，结果确定 */
+/** 碎石跟着主石的 `variant` 走。 */
 export function pushRock(
   positions: number[],
   colors: number[],
@@ -229,7 +229,7 @@ export function pushRock(
   snow = 0,
 ): void {
   // 色档已经由 `buildRocks` 夹在 0~3，这里直接取
-  pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, snow)
+  pushTintedRock(positions, colors, rock, ROCK_COLORS[rock.colorIndex]!, snow, 'stone')
 }
 
 /**
@@ -251,7 +251,6 @@ export function pushRockShadow(
   y: number,
   scale: number,
 ): void {
-  for (const radius of [0.34, 0.23].map((r) => r * scale)) {
-    pushShadowDisc(positions, ox, oz, y, radius)
-  }
+  pushShadowDisc(positions, ox + 0.06 * scale, oz + 0.04 * scale, y, scale * 0.8, 12)
+  pushShadowDisc(positions, ox, oz, y, scale * 0.61)
 }

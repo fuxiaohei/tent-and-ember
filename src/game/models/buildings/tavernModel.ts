@@ -26,7 +26,6 @@ import {
   A_FRAME,
   BARREL,
   BARREL_LYING,
-  BARREL_MUG,
   FENCE,
   JAR,
   JAR_SMALL,
@@ -265,7 +264,7 @@ export function buildTavernGeometry(): FinishedBuilding {
   pushBeam(bodyPositions, bodyColors, [BARREL.x + 0.09, tapY, BARREL.z], [BARREL.x + 0.15, tapY, BARREL.z], 0.012, C.woodDark, 6, C.door)
   pushMug(bodyPositions, bodyColors, TAP_MUG.x, TAP_MUG.z, BASE_Y, 2.6)
   pushBarrel(bodyPositions, bodyColors, BARREL_LYING)
-  pushMug(bodyPositions, bodyColors, BARREL_MUG.x, BARREL_MUG.z, BASE_Y + BARREL_LYING.radius + 0.003, 1.4)
+  pushMug(bodyPositions, bodyColors, BARREL_LYING.x, BARREL_LYING.z, BASE_Y + 2 * BARREL_LYING.radius, 1.4)
   pushWineJar(bodyPositions, bodyColors, JAR)
   pushWineJar(bodyPositions, bodyColors, JAR_SMALL, 0.62)
   pushTable(bodyPositions, bodyColors, TABLE)

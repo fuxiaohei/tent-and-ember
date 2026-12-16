@@ -49,13 +49,19 @@ describe('院树摆到世界', () => {
 
 describe('树的雪盖', () => {
   it('雪只动色不动形：位置一字不差，树冠顶盖白、树干不挂雪', () => {
-    const trees = [treeAt(0, 0, 0.2), { ...treeAt(0.6, -0.2, 1.1), variant: 2 }]
+    const trees: TreeItem[] = [
+      { ...treeAt(0, 0, 0.2), cover: 'dense' },
+      { ...treeAt(-0.5, 0.1, 2), cover: 'sparse', variant: 1 },
+      { ...treeAt(0.6, -0.2, 1.1), variant: 2 },
+    ]
     const snowy = { ...TREE_COLORS, snow: 1 }
     const bareBatch = buildTreeBatch(trees, TREE_COLORS)
     const snowyBatch = buildTreeBatch(trees, snowy)
     const bareColors = collectTreeColors(trees, TREE_COLORS)
     const snowyColors = collectTreeColors(trees, snowy)
 
+    // 换季原地替换颜色，林下草与院树的顶点顺序都要与整批重建一致。
+    expect(new Float32Array(snowyColors)).toEqual(snowyBatch.colors.array)
     // 雪不添几何：两份批几何的顶点位置一字不差
     expect(
       Array.from((snowyBatch.geometry.getAttribute('position') as Float32BufferAttribute).array),

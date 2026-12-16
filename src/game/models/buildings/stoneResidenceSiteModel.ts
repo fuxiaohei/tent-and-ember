@@ -27,7 +27,7 @@ export function buildStoneResidenceSiteGeometry(): BuildingParts {
   pushStoneResidenceYardSite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []
-  pushResidenceShadow(shadowPositions, false, false, false)
+  pushResidenceShadow(shadowPositions, false)
   pushStoneResidenceShadow(shadowPositions, { yard: false })
 
   return {

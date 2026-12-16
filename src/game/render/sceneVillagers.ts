@@ -397,37 +397,27 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
             walker.group.visible = false
             continue
           }
-          if (supply !== undefined) {
-            if (supply.waiting) {
-              const point = centerOf(supply.to)
-              walker.x = point.x
-              walker.z = point.z
-            } else {
-              const point = pathPointAt(
-                supplyPathOf(supply.from, supply.to),
-                supply.phase,
-              )
-              walker.x = point.x
-              walker.z = point.z
-              walker.yaw = point.yaw
-            }
-            placeWalker(walker)
-            walker.group.visible = true
-            visible = true
-            walker.mounted.pose(clock * VILLAGER_CART_WALK_MULTIPLIER + walker.phase)
-            continue
+          const phase = supply?.phase ?? cart!.phase
+          const returning = supply === undefined && cart!.returning
+          let distance = 0
+          if (supply?.waiting) {
+            const point = centerOf(supply.to)
+            walker.x = point.x
+            walker.z = point.z
+          } else {
+            const route = supply !== undefined
+              ? supplyPathOf(supply.from, supply.to)
+              : pathOf(standTileOf(site.coord), cart!.dest)
+            const point = pathPointAt(route, returning ? 1 - phase : phase)
+            walker.x = point.x
+            walker.z = point.z
+            walker.yaw = returning ? point.yaw + Math.PI : point.yaw
+            distance = point.length * (returning ? 1 + phase : phase)
           }
-          const point = pathPointAt(
-            pathOf(standTileOf(site.coord), cart!.dest),
-            cart!.returning ? 1 - cart!.phase : cart!.phase,
-          )
-          walker.x = point.x
-          walker.z = point.z
-          walker.yaw = cart!.returning ? point.yaw + Math.PI : point.yaw
           placeWalker(walker)
           walker.group.visible = true
           visible = true
-          walker.mounted.pose(clock * VILLAGER_CART_WALK_MULTIPLIER + walker.phase)
+          walker.mounted.pose(supply?.waiting ? 0 : clock * VILLAGER_CART_WALK_MULTIPLIER + walker.phase, distance)
           continue
         }
 

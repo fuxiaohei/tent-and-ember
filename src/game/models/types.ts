@@ -3,12 +3,15 @@
  * 只收跨文件的组合类型；单件自己的类型跟单件走（如 `TreeBatch` 在 `treeModel.ts`）。
  */
 import type { BufferGeometry } from 'three/webgpu'
+import type { TreeCover } from '@src/game/core/hex/trees'
 
 /**
  * 一棵树要摆起来的那几个数：地图生成的 `TreePlacement` 与建筑旁手摆的树都满足它。
  * 位置以「所占那格的中心」为原点。
  */
 export interface TreeItem {
+  /** 只有林地长林下草，院树脚边留给建筑。 */
+  readonly cover?: TreeCover
   readonly x: number
   readonly z: number
   readonly scale: number

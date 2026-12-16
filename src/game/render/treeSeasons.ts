@@ -7,15 +7,10 @@
  */
 import { Color } from 'three/webgpu'
 import type { SeasonKind } from '@src/game/core/season'
-import type { TreeColors } from '@src/game/models/nature/treeModel'
+import { TREE_COLORS, type TreeColors } from '@src/game/models/nature/treeModel'
 
 export const TREE_SEASON_COLORS: Record<SeasonKind, TreeColors> = {
-  spring: {
-    tiers: ['#3f6b45', '#4a7b4e', '#568a54', '#63965c', '#6f9f63'].map((hex) => new Color(hex)),
-    trunk: new Color('#6b5942'),
-    tip: new Color('#a8c983'),
-    snow: 0,
-  },
+  spring: TREE_COLORS,
   summer: {
     tiers: ['#2f5b3d', '#386a44', '#42794b', '#4d8552', '#5a9160'].map((hex) => new Color(hex)),
     trunk: new Color('#64533d'),

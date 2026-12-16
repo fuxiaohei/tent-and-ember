@@ -11,7 +11,6 @@ import {
   type Material,
   type Scene,
 } from 'three/webgpu'
-import { float } from 'three/tsl'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { MapProps } from '@src/game/core/hex/props'
@@ -87,9 +86,9 @@ export interface PropLayer {
   /** 雪量变了重上色：树批量重算顶点色，石 / 矿整批重画；布局与 draw call 都不变 */
   recolorSnow(): void
   readonly treeBatches: TreeBatch[]
-  readonly treeShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
+  readonly treeShadowMaterial: MeshBasicNodeMaterial
   readonly rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
-  readonly rockShadowMaterial: MeshBasicMaterial | MeshBasicNodeMaterial
+  readonly rockShadowMaterial: MeshBasicNodeMaterial
   dispose(): void
 }
 
@@ -103,19 +102,8 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   }
 
   const treeMaterial = propMaterialOf(createTreeMaterial(sceneTime, sceneTint, seasonBlend, reveal?.alpha()))
-  /** 显形模式下影与石走节点材质：普通材质挂不上逐顶点淡入 */
-  const shadowMaterialOf = (
-    color: string,
-    opacity: number,
-  ): MeshBasicMaterial | MeshBasicNodeMaterial => {
-    if (reveal === undefined) return propMaterialOf(createShadowMaterial(color, opacity))
-    const material = propMaterialOf(new MeshBasicNodeMaterial({ transparent: true }))
-    material.color.setStyle(color)
-    material.opacityNode = float(opacity).mul(reveal.alpha())
-    material.depthWrite = false
-    material.forceSinglePass = true
-    return material
-  }
+  const shadowMaterialOf = (color: string, opacity: number): MeshBasicNodeMaterial =>
+    propMaterialOf(createShadowMaterial(color, opacity, reveal?.alpha()))
   const treeShadowMaterial = shadowMaterialOf(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY)
   // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线
   const rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial = propMaterialOf(

@@ -46,7 +46,7 @@ export const STALL = {
 } as const
 
 /** 货摊：左前一座，台面朝右前亮给正面的镜头 */
-export const STALLS: readonly StallSpot[] = [{ x: -0.48, z: 0.3, yaw: 0.55 }]
+export const STALLS: readonly StallSpot[] = [{ x: -0.48, z: 0.3, yaw: -0.55 }]
 
 /** 火堆：右前，与左前的货摊一左一右拱着帐篷门口 */
 export const FIRE: CampFireSpot = { x: 0.36, z: 0.5, baseY: 0.06 }
@@ -56,14 +56,14 @@ export const SIGNPOLE: FlagpoleShape = { x: 0.7, z: -0.34, height: 1.02, length:
 
 /** 果箱：右侧边两只，箱顶摆着果 */
 export const CRATES: readonly CrateSpot[] = [
-  { x: 0.68, z: 0.26, size: 0.19, yaw: 0.45, y: 0 },
-  { x: 0.56, z: 0.1, size: 0.16, yaw: -0.25, y: 0 },
+  { x: 0.59, z: 0.285, size: 0.19, yaw: 0.3, y: 0 },
+  { x: 0.56, z: 0.06, size: 0.16, yaw: -0.25, y: 0 },
 ]
 
 /** 藤筐：正面一只、左边一只，把摊与火之间的空位填开 */
 export const BASKETS: readonly BasketSpot[] = [
   { x: -0.06, z: 0.68, radius: 0.085, height: 0.095, produce: 3 },
-  { x: -0.76, z: -0.02, radius: 0.078, height: 0.086, produce: 2 },
+  { x: -0.69, z: -0.05, radius: 0.078, height: 0.086, produce: 2 },
 ]
 
 /** 木栏：左右各一段，正面与背面开口 —— 顾客进出的口子要留出来 */

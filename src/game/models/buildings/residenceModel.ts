@@ -10,10 +10,10 @@
  */
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBarrel, pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
-import { TAU, polarPoint, wobble } from '@src/game/models/kit/geometry'
+import { TAU, buildingGeometryOf, localFrame, polarPoint, wobble, type Vec3 } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
 import { pushFence, type FenceTone, WOOD_FENCE } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges, type TentSway } from '@src/game/models/parts/tentModel'
 import type { TentFabric } from '@src/game/models/parts/tentPalette'
@@ -32,20 +32,7 @@ import {
 
 const C = PALETTE
 
-/** 一块布的颜色：奶白 / 米白 / 赤陶，正好用上配色里那点赤陶 */
-const CLOTH_TONES = [C.canvas, C.trim, C.band] as const
-
-/** 晾衣绳：两根 T 形柱、一根微微下垂的绳，三块布挂在绳上 */
-function pushClothesline(
-  positions: number[],
-  colors: number[],
-  line: {
-    readonly from: { readonly x: number; readonly z: number }
-    readonly to: { readonly x: number; readonly z: number }
-    readonly height: number
-    readonly cloths: readonly { readonly t: number; readonly tone: number }[]
-  },
-): void {
+function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
   const from: Vec3 = [line.from.x, BASE_Y, line.from.z]
   const to: Vec3 = [line.to.x, BASE_Y, line.to.z]
   const dx = to[0] - from[0]
@@ -69,25 +56,25 @@ function pushClothesline(
     )
   }
 
-  // 绳：中点下垂一点，两段折线
-  const mid: Vec3 = [from[0] + dx * 0.5, top - 0.035, from[2] + dz * 0.5]
-  pushBeam(positions, colors, [from[0], top, from[2]], mid, 0.005, C.rope, 4)
-  pushBeam(positions, colors, mid, [to[0], top, to[2]], 0.005, C.rope, 4)
-
-  // 三块布：顺着绳挂下来，布宽顺着绳的方向 —— 布面与绳同一个立面
-  const yaw = Math.atan2(dz, dx)
+  // 夹子与毛巾上沿都落在同一根折线上。
+  const onLine = (t: number, drop = 0, fold = 0): Vec3 => [
+    from[0] + dx * t - uz * fold,
+    top - 0.07 * Math.min(t, 1 - t) - drop,
+    from[2] + dz * t + ux * fold,
+  ]
+  pushBeam(positions, colors, onLine(0), onLine(0.5), 0.005, C.rope, 4)
+  pushBeam(positions, colors, onLine(0.5), onLine(1), 0.005, C.rope, 4)
+  const hint: Vec3 = [-uz, 0, ux]
   for (const cloth of line.cloths) {
-    const sag = Math.sin(Math.PI * cloth.t) * 0.035
-    const x = from[0] + dx * cloth.t
-    const z = from[2] + dz * cloth.t
-    pushSlab(
-      positions,
-      colors,
-      [x, top - sag - 0.065, z],
-      [0.11, 0.16, 0.006],
-      yaw,
-      CLOTH_TONES[cloth.tone]!,
-    )
+    for (const side of [-1, 1]) {
+      const edge = cloth.t + side * 0.115
+      const clip = cloth.t + side * 0.08
+      pushSlab(positions, colors, onLine(clip), [0.012, 0.031, 0.015], Math.atan2(dz, dx), C.wood)
+      const middle = (d: number) => onLine(cloth.t, d, d * 0.13)
+      const hem = cloth.length - 0.016
+      quadSide(positions, colors, onLine(edge, hem), middle(hem), middle(0), onLine(edge), cloth.color, 1, hint)
+      quadSide(positions, colors, onLine(edge, cloth.length), middle(cloth.length), middle(hem), onLine(edge, hem), cloth.stripe, 1, hint)
+    }
   }
 }
 
@@ -107,12 +94,10 @@ function pushBench(
   pushSlab(positions, colors, [spot.x, BASE_Y + 0.075, spot.z], [spot.width, 0.02, 0.1], spot.yaw, C.wood)
   for (const side of [-1, 1]) {
     const [x, z] = at(side * (half - 0.02), 0)
-    pushBeam(positions, colors, [x, BASE_Y, z], [x, BASE_Y + 0.075, z], 0.012, C.wood, 5, C.endGrain)
+    pushSlab(positions, colors, [x, BASE_Y + 0.03, z], [0.023, 0.07, 0.083], spot.yaw, C.woodDark)
   }
-  // 背后的横档：凳子有靠背，读得出是给人坐的
-  const [leftX, leftZ] = at(-half * 0.8, 0.045)
-  const [rightX, rightZ] = at(half * 0.8, 0.045)
-  pushBeam(positions, colors, [leftX, BASE_Y + 0.16, leftZ], [rightX, BASE_Y + 0.16, rightZ], 0.009, C.woodLight, 5)
+  const [backX, backZ] = at(0, 0.05)
+  pushSlab(positions, colors, [backX, BASE_Y + 0.15, backZ], [spot.width, 0.052, 0.014], spot.yaw, C.woodLight, 0.12)
   for (const side of [-1, 1]) {
     const [x, z] = at(side * (half - 0.02), 0.045)
     pushBeam(positions, colors, [x, BASE_Y + 0.075, z], [x, BASE_Y + 0.16, z], 0.009, C.woodLight, 5)
@@ -122,8 +107,8 @@ function pushBench(
 /** 火塘：一圈泥地、八块围石、三根搭成小堆的柴 —— 住家的灶，不点也认得出 */
 function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH): void {
   pushDisc(positions, colors, spot.x, spot.z, spot.radius + 0.06, 12, PATCH_Y, C.dirt, 1, 2)
-  for (let index = 0; index < 4; index++) {
-    const angle = (index / 4) * TAU + 0.2
+  for (let index = 0; index < 8; index++) {
+    const angle = (index / 8) * TAU + 0.2
     const size = 0.034 + wobble(index, 17) * 0.012
     const [x, , z] = polarPoint(spot.x, spot.z, spot.radius, angle, 0)
     pushPebble(positions, colors, x, z, size, size * 0.9, index % 3 === 0 ? C.stoneDark : C.stone, PATCH_Y + 0.002)
@@ -143,16 +128,21 @@ function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH):
   }
 }
 
-/** 两顶帐篷、晾衣绳、水桶、长凳各自的软阴影 */
-export function pushResidenceShadow(positions: number[], line = true, barrel = true, bench = true): void {
+/** 工地上只有两顶帐篷，家当与火塘在完工后一起落地。 */
+export function pushResidenceShadow(positions: number[], finished = true): void {
   const discs = [
     { x: TENT.x, z: TENT.z, radius: 1 },
     { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.42 },
   ]
-  if (line) discs.push({ x: (LINE.from.x + LINE.to.x) / 2, z: (LINE.from.z + LINE.to.z) / 2, radius: 0.34 })
-  if (barrel) discs.push({ x: BARREL.x, z: BARREL.z, radius: 0.26 })
-  if (bench) discs.push({ x: BENCH.x, z: BENCH.z, radius: 0.24 })
-  discs.push({ x: HEARTH.x, z: HEARTH.z, radius: 0.3 })
+  if (finished) {
+    discs.push(
+      { ...LINE.from, radius: 0.12 },
+      { ...LINE.to, radius: 0.12 },
+      { x: BARREL.x, z: BARREL.z, radius: 0.26 },
+      { x: BENCH.x, z: BENCH.z, radius: 0.24 },
+      { x: HEARTH.x, z: HEARTH.z, radius: 0.3 },
+    )
+  }
   pushSoftShadow(positions, discs)
 }
 

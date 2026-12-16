@@ -56,6 +56,25 @@ describe('建成建筑合批', () => {
     expect(box.min.y).toBeCloseTo(single.boundingBox!.min.y, 5)
   })
 
+  it('合批旋转后阴影仍从圆心淡向外沿：每个无索引三角形从首点到另两点等距', () => {
+    const scene = new Scene()
+    const batch = createBuildingBatch(scene, dummyMaterials(), new MeshBasicMaterial())
+    batch.rebuild([
+      { finished: BUILDINGS.market.finished(), x: 2, z: -3, yaw: Math.PI / 3, region: 0 },
+      { finished: BUILDINGS.residence.finished(), x: -1, z: 1, yaw: 0, region: 0 },
+    ])
+    const { geometry } = scene.getObjectByName('batch-0-shadow') as Mesh
+    const points = geometry.getAttribute('position')
+    const point = (i: number) => new Vector3().fromBufferAttribute(points, i)
+    let radial = points.count > 0
+    for (let i = 0; i < points.count; i += 3) {
+      const center = point(i)
+      const r = center.distanceTo(point(i + 1))
+      if (!(r > 0 && Math.abs(r - center.distanceTo(point(i + 2))) < 1e-6)) radial = false
+    }
+    expect({ index: geometry.index, radial }).toEqual({ index: null, radial: true })
+  })
+
   it('空通道不建 mesh；rebuild([]) 收干净，再重建不重复占场景', () => {
     const building = BUILDINGS.warehouse.finished()
     const scene = new Scene()

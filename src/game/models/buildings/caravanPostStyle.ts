@@ -7,7 +7,10 @@
 import type { FlagpoleShape } from '@src/game/models/parts/flagModel'
 
 /** 旗杆：立在格心，旗面绕杆转开，不正对格边 */
-export const POLE: FlagpoleShape = { x: 0.04, z: -0.04, height: 0.95, length: 0.44, yaw: -0.85 }
+export const POLE: FlagpoleShape = { x: 0.04, z: -0.04, height: 0.95, length: 0.44, yaw: -0.24 }
+
+/** 旗面下方的双面货车木牌 */
+export const SIGN = { yaw: -0.18, armY: 0.56, center: 0.21, width: 0.29, height: 0.17 } as const
 
 /** 小石堆：三块石头摞在旗杆侧前 */
 export const CAIRN = { x: -0.36, z: 0.3 } as const

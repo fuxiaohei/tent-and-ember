@@ -104,7 +104,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   living: {
     rings: LIVING_RINGS,
     valance: [
-      { t0: 0.105, t1: 0.33 },
+      { t0: 0.105, t1: 0.19 },
       { t0: 0.685, t1: 0.72 },
     ],
     door: 'frame',
@@ -126,7 +126,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
       { t: 0.725, ink: 'canvas' },
       { t: 0.9, ink: 'canvasShade' },
     ],
-    valance: [{ t0: 0.415, t1: 0.585 }],
+    valance: [{ t0: 0.415, t1: 0.48 }],
     door: 'frame',
     doorHalf: 0.17,
     doorPost: { radius: 0.0055, top: 0.44 },
@@ -142,7 +142,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
       { t: 0.78, ink: 'canvas' },
       { t: 0.9, ink: 'canvasShade' },
     ],
-    valance: [{ t0: 0.42, t1: 0.62 }],
+    valance: [{ t0: 0.42, t1: 0.51 }],
     door: 'plain',
     doorHalf: 0.21,
     doorPost: { radius: 0.005, top: 0.4 },

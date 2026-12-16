@@ -1,5 +1,5 @@
 /**
- * 驮驴：商队的牲口 —— 方块化的驴身 + 按骨头分组的部件 + 背上的驮货。
+ * 驮驴：长耳、白鼻、深鬃，驮货与鞍毯随躯干起伏。
  *
  * 部件画在**骨头局部坐标**（原点 = 关节），与 `villagerModel.ts` 同一套假光照；
  * 运动骨架的另一半（关节树与动作）在 `render/donkeyMount.ts`。
@@ -11,12 +11,13 @@ import { Color, type BufferGeometry } from 'three/webgpu'
 import { mulberry32 } from '@src/game/core/random'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import { PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushSlab } from '@src/game/models/kit/primitives'
+import { cap, oval, pushBeam, wrap } from '@src/game/models/kit/primitives'
+import { tri } from '@src/game/models/kit/light'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import {
   DONKEY_LOADS,
-  pushLoad,
   pushPennant,
+  pushSaddle,
   type DonkeyLoad,
 } from '@src/game/models/villager/donkeyLoad'
 
@@ -170,7 +171,7 @@ export interface DonkeyFigure {
 
 type Draw = (positions: number[], colors: number[]) => void
 
-/** 腿：圆腿两节 + 一块方蹄（蹄本来就方） */
+/** 小腿收细，蹄尖略向前探。 */
 function pushLeg(
   positions: number[],
   colors: number[],
@@ -179,34 +180,35 @@ function pushLeg(
   upper: boolean,
 ): void {
   if (upper) {
-    pushBeam(positions, colors, [0, 0.012, -0.01], [0, -0.14, 0.012], 0.05, body, 8)
+    pushBeam(positions, colors, [0, 0.018, -0.01], [0, -0.143, 0.012], 0.05, body, 6, body)
     return
   }
-  pushBeam(positions, colors, [0, -0.004, 0], [0, -0.125, 0.008], 0.037, body, 8)
-  pushSlab(positions, colors, [0, -0.14, 0.016], [0.07, 0.03, 0.082], 0, hoof)
+  pushBeam(positions, colors, [0, 0.009, 0], [0, -0.128, 0.008], 0.032, body, 6)
+  const sole = oval(-0.155, 0.037, 0.042, 0.016)
+  wrap(positions, colors, sole, oval(-0.115, 0.032, 0.031, 0.008), hoof)
+  cap(positions, colors, sole, [0, -0.155, 0.016], hoof, [0, -1, 0])
 }
 
 /** 笼头：鼻梁上一圈粗带 + 两条颊带 + 一条颌带，牵绳就拴在下颌前 */
 function pushHalter(positions: number[], colors: number[]): void {
-  pushBeam(positions, colors, [0, -0.018, 0.1], [0, -0.021, 0.135], 0.063, PALETTE.rope, 10)
+  pushBeam(positions, colors, [0, -0.019, 0.092], [0, -0.024, 0.115], 0.067, PALETTE.woodDark, 10)
   for (const side of [-1, 1] as const) {
     pushBeam(
       positions,
       colors,
-      [side * 0.05, -0.012, 0.112],
-      [side * 0.056, 0.058, -0.002],
-      0.011,
-      PALETTE.rope,
+      [side * 0.063, -0.02, 0.104],
+      [side * 0.082, 0.015, -0.032],
+      0.008,
+      PALETTE.woodDark,
       5,
     )
   }
-  pushBeam(positions, colors, [0, -0.072, 0.068], [0, -0.032, -0.03], 0.01, PALETTE.rope, 5)
+  pushBeam(positions, colors, [0, -0.082, 0.1], HALTER_LOCAL, 0.009, PALETTE.rope, 5)
 }
 
-/**
- * 一头驮驴的几何。`pennant` 只给领队那头：货里插一面琥珀黄小旗。
- */
-export function buildDonkeyGeometry(recipe: DonkeyRecipe, pennant = false): DonkeyFigure {
+export type DonkeyGear = 'leader' | 'pack' | 'camp'
+
+export function buildDonkeyGeometry(recipe: DonkeyRecipe, gear: DonkeyGear = 'pack'): DonkeyFigure {
   const coat = DONKEY_COAT_COLORS[recipe.coat]
   const buffers = new Map<DonkeyBoneName, { positions: number[]; colors: number[] }>()
   const into = (bone: DonkeyBoneName, draw: Draw): void => {
@@ -215,62 +217,78 @@ export function buildDonkeyGeometry(recipe: DonkeyRecipe, pennant = false): Donk
     draw(buffer.positions, buffer.colors)
   }
 
-  // 躯干：圆筒拼的胸 / 腹 / 臀，肚皮一块浅色贴在圆肚下，背上是货
   into('body', (positions, colors) => {
-    pushBeam(positions, colors, [0, 0.015, -0.225], [0, 0.015, 0.185], 0.115, coat.body, 12, coat.body)
-    pushBeam(positions, colors, [0, 0.012, -0.245], [0, 0.012, -0.13], 0.125, coat.body, 12)
-    pushBeam(positions, colors, [0, 0.02, 0.12], [0, 0.025, 0.225], 0.108, coat.body, 12)
-    pushSlab(positions, colors, [0, -0.092, -0.01], [0.19, 0.022, 0.33], 0, coat.belly)
-    // 肚带：一圈勒在货底下的粗带
-    pushBeam(positions, colors, [0, 0.015, -0.035], [0, 0.015, 0.005], 0.12, PALETTE.bark, 12)
-    pushLoad(positions, colors, recipe.load)
-    if (pennant) pushPennant(positions, colors)
+    const belly = oval(-0.085, 0.103, 0.2, -0.008)
+    const ribs = oval(-0.018, 0.135, 0.248, -0.008)
+    const shoulder = oval(0.071, 0.13, 0.237, -0.008)
+    const back = oval(0.119, 0.094, 0.193, -0.018)
+    cap(positions, colors, belly, [0, -0.114, 0], coat.belly, [0, -1, 0])
+    wrap(positions, colors, belly, ribs, coat.belly)
+    wrap(positions, colors, ribs, shoulder, coat.body)
+    wrap(positions, colors, shoulder, back, coat.body)
+    cap(positions, colors, back, [0, 0.129, -0.018], coat.body)
+    if (gear !== 'camp') {
+      pushBeam(positions, colors, [0, 0.012, -0.033], [0, 0.012, 0.002], 0.136, PALETTE.bark, 10)
+      pushSaddle(positions, colors, recipe.load)
+      if (gear === 'leader') pushPennant(positions, colors)
+    }
   })
 
-  // 颈：圆棍斜上 + 背侧一溜深色鬃毛
+  // 鬃毛沿颈背连到两耳之间。
   into('neck', (positions, colors) => {
     pushBeam(positions, colors, [0, -0.01, -0.02], [0, 0.115, 0.085], 0.08, coat.body, 10)
-    pushBeam(positions, colors, [0, 0.05, -0.005], [0, 0.155, 0.075], 0.038, coat.mane, 6)
+    pushBeam(positions, colors, [0, 0.037, -0.07], [0, 0.162, 0.038], 0.027, coat.mane, 6, coat.mane)
     pushBeam(positions, colors, [0, 0.02, 0.05], [0, -0.02, 0.1], 0.055, coat.belly, 8)
   })
 
-  // 头：圆颅 + 渐细的长鼻（白鼻梁一直伸到脑门）+ 下颌；笼头拴绳；耳朵单挂两根骨头才会自己扇
   into('head', (positions, colors) => {
-    pushBeam(positions, colors, [0, 0.012, -0.05], [0, 0.012, 0.055], 0.075, coat.body, 10)
-    pushBeam(positions, colors, [0, -0.015, 0.02], [0, -0.022, 0.115], 0.058, DONKEY_MUZZLE, 10)
-    pushBeam(positions, colors, [0, -0.022, 0.115], [0, -0.03, 0.168], 0.048, DONKEY_MUZZLE, 10)
-    pushBeam(positions, colors, [0, -0.058, 0.005], [0, -0.062, 0.085], 0.042, DONKEY_MUZZLE, 8)
-    for (const side of [-1, 1] as const) {
-      pushSlab(positions, colors, [side * 0.07, 0.035, 0.045], [0.016, 0.03, 0.024], 0, DONKEY_HOOF)
-      pushSlab(positions, colors, [side * 0.02, -0.028, 0.172], [0.015, 0.013, 0.016], 0, DONKEY_HOOF)
+    const jaw = oval(-0.063, 0.062, 0.06, 0.027)
+    const cheeks = oval(0.025, 0.087, 0.081, 0.014)
+    const brow = oval(0.082, 0.064, 0.064, 0.002)
+    cap(positions, colors, jaw, [0, -0.076, 0.035], coat.belly, [0, -1, 0])
+    wrap(positions, colors, jaw, cheeks, coat.body)
+    wrap(positions, colors, cheeks, brow, coat.body)
+    cap(positions, colors, brow, [0, 0.093, 0], coat.mane)
+    const lip = oval(-0.072, 0.049, 0.049, 0.118)
+    const nose = oval(-0.021, 0.065, 0.058, 0.121)
+    cap(positions, colors, lip, [0, -0.083, 0.117], DONKEY_MUZZLE, [0, -1, 0])
+    wrap(positions, colors, lip, nose, DONKEY_MUZZLE)
+    cap(positions, colors, nose, [0, 0.039, 0.069], DONKEY_MUZZLE)
+    for (const side of [-1, 1]) {
+      const face: Vec3 = [side, 0, 1]
+      const eye = (u: number, y: number, lift = 0): Vec3 => [side * (0.064 + u + lift), y, 0.075 - u + lift]
+      const lid = [eye(-0.012, 0.035), eye(-0.008, 0.051), eye(0.007, 0.054), eye(0.013, 0.036), eye(0, 0.02)]
+      cap(positions, colors, lid, eye(0, 0.038, 0.003), DONKEY_HOOF, face)
+      tri(positions, colors, eye(-0.006, 0.048, 0.005), eye(0.002, 0.048, 0.005), eye(-0.002, 0.038, 0.005), PALETTE.trim, 1, face, true)
+      const x = side * 0.025
+      cap(positions, colors, [[x - 0.01, -0.022, 0.181], [x, -0.012, 0.167], [x + 0.01, -0.022, 0.181], [x, -0.033, 0.179]],
+        [x, -0.022, 0.183], DONKEY_HOOF, [0, 0, 1])
     }
     pushHalter(positions, colors)
   })
 
-  // 耳：两节渐细的圆锥棍 + 耳内一条浅色
+  // 耳根随骨头转，耳尖向外分开。
   for (const side of [
     { bone: 'earL', sign: 1 },
     { bone: 'earR', sign: -1 },
   ] as const) {
     into(side.bone, (positions, colors) => {
-      pushBeam(positions, colors, [0, -0.005, 0], [side.sign * 0.008, 0.05, -0.01], 0.028, coat.body, 6)
-      pushBeam(
-        positions,
-        colors,
-        [side.sign * 0.008, 0.05, -0.01],
-        [side.sign * 0.014, 0.088, -0.017],
-        0.017,
-        coat.body,
-        6,
-      )
-      pushSlab(positions, colors, [side.sign * 0.01, 0.05, 0.012], [0.022, 0.07, 0.012], 0, DONKEY_EAR)
+      const x = side.sign * 0.023
+      const ear = oval(0.056, 0.029, 0.019, -0.009, x)
+      wrap(positions, colors, oval(-0.012, 0.018, 0.014), ear, coat.body)
+      cap(positions, colors, ear, [x * 1.8, 0.132, -0.021], coat.mane)
+      const pad: Vec3[] = [[x * 0.4, 0.013, 0.016], [x - 0.016, 0.058, 0.013],
+        [x * 1.6, 0.112, -0.009], [x + 0.016, 0.058, 0.013]]
+      cap(positions, colors, pad, [x, 0.056, 0.017], DONKEY_EAR, [0, 0, 1])
     })
   }
 
   // 尾：细棍 + 一撮圆尾穗
   into('tail', (positions, colors) => {
     pushBeam(positions, colors, [0, 0.005, 0], [0, -0.15, -0.032], 0.018, coat.body, 6)
-    pushBeam(positions, colors, [0, -0.15, -0.032], [0, -0.195, -0.042], 0.028, coat.mane, 6)
+    const tuft = oval(-0.17, 0.029, 0.023, -0.038)
+    cap(positions, colors, tuft, [0, -0.119, -0.023], coat.mane)
+    cap(positions, colors, tuft, [0, -0.218, -0.055], coat.mane, [0, -1, 0])
   })
 
   for (const leg of ['legFL', 'legFR', 'legBL', 'legBR'] as const) {
@@ -286,8 +304,8 @@ export function buildDonkeyGeometry(recipe: DonkeyRecipe, pennant = false): Donk
 
   const shadowPositions: number[] = []
   pushSoftShadow(shadowPositions, [
-    { x: 0, z: 0.06, radius: 0.42 },
-    { x: 0, z: -0.2, radius: 0.34 },
+    { x: 0, z: 0.12, radius: 0.54 },
+    { x: 0, z: -0.14, radius: 0.53 },
   ])
 
   return {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Scene } from 'three/webgpu'
-import { createVillagerLayer } from '@src/game/render/sceneVillagers'
+import { Mesh, Scene } from 'three/webgpu'
+import { createVillagerLayer, type WorkSite } from '@src/game/render/sceneVillagers'
+import { CART_RADIUS } from '@src/game/models/villager/villagerCart'
+import type { TileMap } from '@src/game/core/hex/tiles'
 import { createSceneTint } from '@src/game/render/treeMaterial'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
@@ -14,6 +16,40 @@ import { EMPTY_RESOURCES } from '@src/game/core/resources'
 
 import { neighbors, sameCoord, tileCenter } from '@src/game/core/hex/coords'
 import { placeCamp } from '../world/harness'
+
+it('送货车轮随路程滚动，停靠时不空转，收车时连车轴一起摘掉', () => {
+  const tiles: TileMap = {
+    get: () => ({ inside: true, terrain: 'flat' }),
+    withoutElement: () => tiles,
+    withElement: () => tiles,
+  }
+  const scene = new Scene()
+  const layer = createVillagerLayer({ scene, tiles, sceneTint: createSceneTint() })
+  const from = { col: 0, row: 0 }
+  const to = { col: 1, row: 0 }
+  const crew = [{ id: 1, seed: 21, name: 'Joe', home: to, workplace: from, mood: 80 }]
+  const warehouse: WorkSite = { building: 'warehouse', coord: from, stage: 'finished', working: true, paused: false, workNow: true }
+  const step = (phase: number, waiting = false) => {
+    layer.setVillagers(crew, [], true, [{ ...warehouse, supplyCart: { from, to, phase, waiting } }])
+    layer.advance(0.1)
+  }
+  const wheels = () => scene.getObjectsByProperty('isMesh', true).find(
+    (object) => object instanceof Mesh && object.geometry.name === 'villager-cart-wheels',
+  )
+  step(0.25)
+  const start = wheels()!.rotation.x
+  step(0.75)
+  const travel = (wheels()!.rotation.x - start) * CART_RADIUS
+  step(1, true)
+  const stopped = wheels()!.rotation.x
+  layer.advance(1)
+  const rolled = wheels()!.rotation.x - stopped
+  layer.setVillagers(crew, [], true, [warehouse])
+  expect({ travel, rolled, detached: !wheels() }).toEqual({
+    travel: expect.closeTo(tileCenter(to.col, to.row).x / 2), rolled: 0, detached: true,
+  })
+  layer.dispose()
+})
 
 describe('sceneVillagers 渔场冬季', () => {
   it('湖冻住时渔场工人收竿，春天解冻再上栈桥', () => {

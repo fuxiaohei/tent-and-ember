@@ -94,10 +94,10 @@ export function leaveSitePoint(
 export function pathPointAt(
   points: readonly { readonly x: number; readonly z: number }[],
   t: number,
-): { readonly x: number; readonly z: number; readonly yaw: number } {
+): { readonly x: number; readonly z: number; readonly yaw: number; readonly length: number } {
   if (points.length < 2) {
     const only = points[0] ?? { x: 0, z: 0 }
-    return { x: only.x, z: only.z, yaw: 0 }
+    return { x: only.x, z: only.z, yaw: 0, length: 0 }
   }
   const lengths: number[] = []
   let total = 0
@@ -120,12 +120,13 @@ export function pathPointAt(
         x: a.x + (b.x - a.x) * ratio,
         z: a.z + (b.z - a.z) * ratio,
         yaw: Math.atan2(b.x - a.x, b.z - a.z),
+        length: total,
       }
     }
     remaining -= length
   }
   const last = points[points.length - 1]!
-  return { x: last.x, z: last.z, yaw: 0 }
+  return { x: last.x, z: last.z, yaw: 0, length: total }
 }
 
 /** 这一格里的树 / 石头：砍树对着树、采石对着石头 */

@@ -30,7 +30,7 @@ import {
   type TentSway,
   type TentVariant,
 } from './tentRecipe'
-import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt } from './tentCanvas'
+import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt, shadeCanvas } from './tentCanvas'
 import { pushEmblem, pushPatch, pushTrim, pushValance } from './tentDecor'
 import { pushWorkWindow } from './tentGlow'
 import { TENT_FABRIC, type TentFabric } from './tentPalette'
@@ -116,6 +116,7 @@ export function pushTent(
 
   // 裙边：帆布落地时堆出来的一圈褶（两态共用，画法在 `pushTentSkirt`）
   pushTentSkirt(positions, colors, shape, fabric)
+  shadeCanvas(positions, colors, canvasStart, shape)
 
   // 烟口：一圈往里收的帆布领 + 内侧压一块深色，读出「开口」
   const top = rings[rings.length - 1]!
@@ -190,7 +191,7 @@ export function pushTent(
     [0, 0.2, 1],
   )
 
-  // 门框杆：住人的两档两根齐门高，其余各档各差一档 —— 光口 / 一根门轴 / 两根短框
+  // 门框两侧的帘布收在半腰，绑带贴着折脊。
   const doorPost = (side: number): void => {
     pushBeam(
       positions,
@@ -201,6 +202,20 @@ export function pushTent(
       C.woodDark,
       6,
     )
+    const hint: Vec3 = [Math.cos(doorAngle), 0.35, Math.sin(doorAngle)]
+    const fold = (t: number, spread: number) => [
+      surface(side * half, t, 0.014),
+      surface(side * (half + spread * 0.45), t, 0.027),
+      surface(side * (half + spread), t, 0.012),
+    ] as const
+    const hem = fold(0, 0.16)
+    const waist = fold(0.18, 0.065)
+    const head = fold(0.404, 0.22)
+    for (const [a, b] of [[hem, waist], [waist, head]] as const) {
+      quadSide(positions, colors, a[0], a[1], b[1], b[0], fabric.canvasShade, 0.85, hint)
+      quadSide(positions, colors, a[1], a[2], b[2], b[1], fabric.trim, 1, hint)
+    }
+    pushBeam(positions, colors, waist[0], waist[2], 0.008, fabric.band, 5)
   }
   if (recipe.door === 'frame') {
     for (const side of [1, -1]) doorPost(side)
@@ -214,9 +229,9 @@ export function pushTent(
   pushBeam(
     positions,
     colors,
-    surface(-0.28, rollY, 0.004),
-    surface(0.28, rollY, 0.004),
-    0.011,
+    surface(-0.28, rollY, 0.019),
+    surface(0.28, rollY, 0.019),
+    0.015,
     fabric.canvasDeep,
     6,
     fabric.canvasShade,
@@ -226,9 +241,9 @@ export function pushTent(
     pushBeam(
       positions,
       colors,
-      surface(side, rollY - 0.018, 0.008),
-      surface(side, rollY + 0.022, 0.008),
-      0.0035,
+      surface(side, rollY - 0.018, 0.027),
+      surface(side, rollY + 0.022, 0.027),
+      0.005,
       fabric.rope,
       4,
     )

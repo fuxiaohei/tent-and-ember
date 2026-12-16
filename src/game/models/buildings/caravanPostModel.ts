@@ -6,20 +6,44 @@
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
 import { PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushPebble } from '@src/game/models/kit/primitives'
+import { pushBeam, pushDisc, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { CAIRN, MARKERS, POLE } from '@src/game/models/buildings/caravanPostStyle'
+import { CAIRN, MARKERS, POLE, SIGN } from '@src/game/models/buildings/caravanPostStyle'
 
 const C = PALETTE
+
+/** 车厢和两只轮子贯穿木牌，两面都能认出驿站。 */
+function pushCartSign(positions: number[], colors: number[]): void {
+  const { yaw, armY, center, width, height } = SIGN
+  const frame = localFrame(POLE.x, POLE.z, yaw)
+  const at = (u: number, y: number, v = 0): Vec3 => {
+    const [x, z] = frame(center + u, v)
+    return [x, y, z]
+  }
+  const top = armY - 0.075
+  const y = top - height / 2
+  pushBeam(positions, colors, at(-center - 0.06, armY), at(width / 2 + 0.02, armY), 0.019, C.wood, 6, C.endGrain)
+  pushSlab(positions, colors, at(0, y), [width, height, 0.025], yaw, C.woodDark)
+  pushSlab(positions, colors, at(0, y + 0.015), [0.15, 0.054, 0.03], yaw, C.trim)
+  pushSlab(positions, colors, at(0, y + 0.05), [0.18, 0.016, 0.03], yaw, C.pennant)
+  for (const side of [-1, 1]) {
+    const tie = side * width * 0.33
+    pushBeam(positions, colors, at(tie, top), at(tie, armY), 0.008, C.rope, 5)
+    const wheel = (v: number) => at(side * 0.05, y - 0.04, v)
+    pushBeam(positions, colors, wheel(-0.016), wheel(0.016), 0.023, C.wood, 8, C.pennant)
+  }
+}
 
 /** 建一座商队出现点：位置都以格心为原点 */
 export function buildCaravanPostGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
+  pushDisc(bodyPositions, bodyColors, POLE.x, POLE.z, 0.21, 10, PATCH_Y, C.dirt)
   pushFlagpoleBase(bodyPositions, bodyColors, POLE)
+  pushCartSign(bodyPositions, bodyColors)
   pushFlagpoleCap(bodyPositions, bodyColors, POLE)
   // 小石堆：三块石头逐块收小摞着，颜色一块比一块新（石皮 → 石肉）
   pushPebble(bodyPositions, bodyColors, CAIRN.x, CAIRN.z, 0.088, 0.078, C.stone, PATCH_Y + 0.002)

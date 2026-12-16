@@ -23,7 +23,7 @@ import {
 import { attribute } from 'three/tsl'
 import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
-import type { VillagerCart } from '@src/game/models/villager/villagerCart'
+import { CART_AXLE_Z, CART_RADIUS, type VillagerCart } from '@src/game/models/villager/villagerCart'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 import type { SceneTint } from '@src/game/render/treeMaterial'
 
@@ -51,7 +51,7 @@ export interface VillagerMountOptions {
 
 export interface MountedVillager {
   /** 每帧喂现实秒：把当前动作的姿态写到关节上 */
-  pose(seconds: number): void
+  pose(seconds: number, cartDistance?: number): void
   /** 换动作：摆姿表下一帧就换，不留上一套的残留 */
   setAction(action: VillagerAction): void
   /** 换手里的家伙；几何归调用方管（摘下来的由调用方释放），null = 空手 */
@@ -99,11 +99,15 @@ export function mountVillager(
   skin.bind(new Skeleton(bones))
   // 推车：几何归调用方管，`setCart(null)` 只是摘下来，不释放
   let cartMeshes: Mesh[] = []
+  let wheels: Mesh | null = null
   const setCart = (cart: VillagerCart | null): void => {
     for (const mesh of cartMeshes) mesh.removeFromParent()
     cartMeshes = []
+    wheels = null
     if (cart === null) return
-    cartMeshes = [new Mesh(cart.body, body), new Mesh(cart.shadow, shadow)]
+    wheels = new Mesh(cart.wheels, body)
+    wheels.position.set(0, CART_RADIUS, CART_AXLE_Z)
+    cartMeshes = [new Mesh(cart.body, body), wheels, new Mesh(cart.shadow, shadow)]
     root.add(...cartMeshes)
   }
   setCart(options.cart ?? null)
@@ -142,7 +146,7 @@ export function mountVillager(
     },
     setTool,
     setCart,
-    pose(seconds: number): void {
+    pose(seconds: number, cartDistance?: number): void {
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)
       hips.position.y = hipsY
@@ -193,6 +197,8 @@ export function mountVillager(
       }
 
       if (action === 'cart') {
+        // 素材页原地踏步，岛上按实际路程滚动。
+        if (wheels) wheels.rotation.x = (cartDistance ?? seconds * 0.32) / CART_RADIUS
         // 双手搭在把手上推着走：身子前倾、步子放缓，头抬起来看路
         const stride = Math.sin(seconds * 3.6)
         armL.rotation.x = -1.16

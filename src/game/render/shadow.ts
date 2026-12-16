@@ -1,19 +1,19 @@
-/**
- * 贴地软阴影材质：树影与石影只有颜色 / 透明度不同，其余参数完全一样 —— 别再各写一遍。
- *
- * 透明、不写深度（免得挡住同一层里先后画上的圆盘）、双面（阴影是平铺的圆盘，
- * 俯角再低也不会翻面）。岛图与素材页共用。
- */
-import { DoubleSide, MeshBasicMaterial } from 'three/webgpu'
+/** 贴地圆盘：圆心到边缘的距离由顶点插值，树石显形时整片再跟着地块淡入。 */
+import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu'
+import { select, smoothstep, uint, varying, vertexIndex } from 'three/tsl'
+import type { RevealAlpha } from './reveal'
 
-export function createShadowMaterial(color: string, opacity: number): MeshBasicMaterial {
-  return new MeshBasicMaterial({
+export function createShadowMaterial(color: string, opacity: number, reveal?: RevealAlpha): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
     color,
     transparent: true,
-    opacity,
     depthWrite: false,
     side: DoubleSide,
-    // 贴地圆盘：透明双面默认分两遍画，背面那遍一个像素都落不上，单遍即可
     forceSinglePass: true,
   })
+  // pushShadowDisc 是无索引扇面，每个三角形的第一个顶点都是圆心。
+  const center = varying(select(vertexIndex.mod(uint(3)).equal(uint(0)), 1.0, 0.0))
+  const alpha = smoothstep(0, 0.46, center).mul(opacity * 1.45)
+  material.opacityNode = reveal ? alpha.mul(reveal) : alpha
+  return material
 }

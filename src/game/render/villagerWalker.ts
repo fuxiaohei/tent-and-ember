@@ -192,7 +192,7 @@ export function createWalkerKit({ root, bodyMaterial, shadowMaterial }: WalkerKi
     if (walker.cart !== null) return
     const cart = buildVillagerCart()
     walker.cart = cart
-    walker.geometries.push(cart.body, cart.shadow)
+    walker.geometries.push(...Object.values(cart))
     walker.mounted.setCart(cart)
     walker.mounted.setAction('cart')
   }
@@ -211,7 +211,7 @@ export function createWalkerKit({ root, bodyMaterial, shadowMaterial }: WalkerKi
   const detachCart = (walker: Walker): void => {
     if (walker.cart === null) return
     walker.mounted.setCart(null)
-    for (const geometry of [walker.cart.body, walker.cart.shadow]) {
+    for (const geometry of Object.values(walker.cart)) {
       const index = walker.geometries.indexOf(geometry)
       if (index >= 0) walker.geometries.splice(index, 1)
       geometry.dispose()

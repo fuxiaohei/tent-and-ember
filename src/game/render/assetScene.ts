@@ -499,10 +499,7 @@ export async function createAssetPanel(
     if (specimen.kind === 'villager') {
       // 手上的家伙一群人共用一份（同一动作同一件），换样张时随其它几何一起释放
       const cart = specimen.action === 'cart' ? buildVillagerCart() : null
-      if (cart !== null) {
-        adopt(cart.body)
-        adopt(cart.shadow)
-      }
+      if (cart !== null) for (const geometry of Object.values(cart)) adopt(geometry)
       const tool = cart === null ? buildVillagerTool(specimen.action) : null
       const sharedTool = tool === null ? null : adopt(tool)
       villagers = specimen.seeds.map((seed, index) => {
@@ -541,7 +538,7 @@ export async function createAssetPanel(
         donkeys = site.donkeys.map((donkey) =>
           mountDonkey(
             group,
-            buildDonkeyGeometry(donkey.recipe, donkey.pennant),
+            buildDonkeyGeometry(donkey.recipe, donkey.gear),
             villagerBodyMaterial,
             buildingMaterials.shadow,
             { track: adopt, x: donkey.spot.x, z: donkey.spot.z, yaw: donkey.spot.yaw, lying: true, scale: donkey.scale },
@@ -571,7 +568,7 @@ export async function createAssetPanel(
       donkeys = caravan.donkeys.map((donkey) =>
         mountDonkey(
           group,
-          buildDonkeyGeometry(donkey.recipe, donkey.pennant),
+          buildDonkeyGeometry(donkey.recipe, donkey.gear),
           villagerBodyMaterial,
           buildingMaterials.shadow,
           {

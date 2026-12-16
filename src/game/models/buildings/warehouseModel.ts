@@ -22,12 +22,14 @@ import {
 } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import {
   BARRELS,
+  CRATE,
   CRATES,
+  crateTop,
   FENCE,
   HOIST,
   PALLET,
@@ -42,39 +44,27 @@ import {
 
 const C = PALETTE
 
-/** 一只货箱：六面箱体 + 四面各两道压条，箱盖朝上 */
+/** 货箱：侧帮两道木箍，盖板与两端的压条相接。 */
 function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void {
-  const height = spot.size * 0.82
-  const centerY = BASE_Y + 0.003 + spot.y + height / 2
+  const height = spot.size * CRATE.heightRatio
+  const centerY = crateTop(spot) - height / 2
   const center: readonly [number, number, number] = [spot.x, centerY, spot.z]
   pushSlab(positions, colors, center, [spot.size, height, spot.size], spot.yaw, C.woodLight)
 
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  const offset = spot.size / 2 + 0.004
-  // 正面与背面各两道横压条
-  for (const side of [1, -1]) {
-    for (const level of [-0.26, 0.26]) {
-      pushSlab(
-        positions,
-        colors,
-        [center[0] - sin * offset * side, centerY + height * level, center[2] + cos * offset * side],
-        [spot.size * 1.02, 0.012, 0.009],
-        spot.yaw,
-        C.woodDark,
-      )
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  const width = spot.size * 0.1
+  for (const side of [-1, 1]) {
+    const offset = side * spot.size * CRATE.strapOffset
+    const [x, z] = at(offset, 0)
+    pushSlab(positions, colors, [x, centerY + height / 2, z], [width, 0.009, spot.size + 0.01], spot.yaw, C.woodDark)
+    for (const end of [-1, 1]) {
+      const [sx, sz] = at(offset, end * spot.size / 2)
+      pushSlab(positions, colors, [sx, centerY, sz], [width, height, 0.01], spot.yaw, C.woodDark)
     }
-  }
-  // 左右两面各一道竖压条
-  for (const side of [1, -1]) {
-    pushSlab(
-      positions,
-      colors,
-      [center[0] + cos * offset * side, centerY, center[2] + sin * offset * side],
-      [0.009, height * 0.92, spot.size * 1.02],
-      spot.yaw,
-      C.woodDark,
-    )
+    const [ex, ez] = at(side * spot.size / 2, 0)
+    for (const level of [-0.35, 0.35]) {
+      pushSlab(positions, colors, [ex, centerY + height * level, ez], [0.01, width, spot.size], spot.yaw, C.wood)
+    }
   }
 }
 
@@ -140,20 +130,18 @@ export function pushCargoHoist(positions: number[], colors: number[], loaded = t
   const armMid: Vec3 = [(arm[0] + tip[0]) / 2, (arm[1] + tip[1]) / 2, (arm[2] + tip[2]) / 2]
   pushBeam(positions, colors, [HOIST.x, BASE_Y + HOIST.height * 0.52, HOIST.z], armMid, 0.009, C.woodDark, 5)
   if (!loaded) return
-  // 滑轮与绳：绳头正好搭在吊箱顶上
+  // 吊索分两股扣到箱盖的两道压条上。
   pushPebble(positions, colors, tip[0], tip[2], 0.021, 0.03, C.woodDark, tip[1] - 0.03)
-  const loadTop = BASE_Y + HOIST.load.y + (HOIST.load.size * 0.82) / 2
-  pushBeam(positions, colors, tip, [tip[0], loadTop, tip[2]], 0.005, C.rope, 4)
-  // 吊箱：略斜一点，像刚吊起来还没摆正
-  pushSlab(
-    positions,
-    colors,
-    [tip[0], BASE_Y + HOIST.load.y, tip[2]],
-    [HOIST.load.size, HOIST.load.size * 0.82, HOIST.load.size],
-    0.32,
-    C.woodLight,
-    0.08,
-  )
+  const load = { ...HOIST.load, x: tip[0], z: tip[2] }
+  const topY = crateTop(load)
+  const knot: Vec3 = [load.x, topY + 0.08, load.z]
+  const at = localFrame(load.x, load.z, load.yaw)
+  pushBeam(positions, colors, tip, knot, 0.005, C.rope, 4)
+  for (const side of [-1, 1]) {
+    const [x, z] = at(side * load.size * CRATE.strapOffset, 0)
+    pushBeam(positions, colors, knot, [x, topY, z], 0.005, C.rope, 4)
+  }
+  pushCrate(positions, colors, load)
 }
 
 /** 场上的货：货箱、木桶、麻袋都由调用方挑 —— 建造中只搬来一部分 */

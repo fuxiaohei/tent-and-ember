@@ -14,6 +14,31 @@ import {
   type Vec3,
 } from '@src/game/models/kit/geometry'
 
+/** 正面朝 +z，前两点之间留一块平面放五官和衣饰。 */
+export function oval(y: number, rx: number, rz: number, z = 0, x = 0): Vec3[] {
+  return [
+    [x + rx * 0.54, y, z + rz], [x - rx * 0.54, y, z + rz],
+    [x - rx, y, z + rz * 0.44], [x - rx, y, z - rz * 0.44],
+    [x - rx * 0.54, y, z - rz], [x + rx * 0.54, y, z - rz],
+    [x + rx, y, z - rz * 0.44], [x + rx, y, z + rz * 0.44],
+  ]
+}
+
+export function wrap(positions: number[], colors: number[], bottom: Vec3[], top: Vec3[], color: Color): void {
+  for (let i = 0; i < bottom.length; i++) {
+    const j = (i + 1) % bottom.length
+    const a = bottom[i]!
+    const b = bottom[j]!
+    quadSide(positions, colors, a, b, top[j]!, top[i]!, color, 1, [b[2] - a[2], 0, a[0] - b[0]])
+  }
+}
+
+export function cap(positions: number[], colors: number[], ring: Vec3[], tip: Vec3, color: Color, hint: Vec3 = [0, 1, 0]): void {
+  for (let i = 0; i < ring.length; i++) {
+    tri(positions, colors, ring[i]!, ring[(i + 1) % ring.length]!, tip, color, 1, hint)
+  }
+}
+
 /** 贴地圆盘：朝上的扇面（泥地、灰烬、光池共用） */
 export function pushDisc(
   positions: number[],
@@ -362,7 +387,7 @@ export function pushSlab(
 }
 
 /**
- * 一只木桶：立着是圆柱桶身 + 两道箍，`top` 决定桶口是木盖 / 水面 / 空着；
+ * 一只木桶：鼓腹拼板 + 两道箍，`top` 决定桶口是木盖 / 水面 / 空着；
  * `lying` 时横过来、端面朝着路上。仓库的货桶、渔场的鱼桶、住家的水桶都走这一份。
  */
 export interface BarrelSpot {
@@ -374,36 +399,37 @@ export interface BarrelSpot {
   readonly top?: 'lid' | 'water' | 'none'
 }
 
-export function pushBarrel(positions: number[], colors: number[], barrel: BarrelSpot): void {
+export function pushBarrel(positions: number[], colors: number[], barrel: BarrelSpot, bottom = BASE_Y + 0.003): void {
   const { x, z, radius, height } = barrel
-  if (barrel.lying) {
-    const y = BASE_Y + radius + 0.003
-    const half = height / 2
-    pushBeam(positions, colors, [x - half, y, z], [x + half, y, z], radius, PALETTE.wood, 10, PALETTE.endGrain)
-    for (const level of [-0.3, 0.3]) {
-      const cx = x + half * level * 2
-      pushBeam(positions, colors, [cx - 0.011, y, z], [cx + 0.011, y, z], radius * 1.06, PALETTE.woodDark, 10)
+  const sides = 10
+  const at = (i: number, t: number, scale: number): Vec3 => {
+    const angle = TAU * i / sides
+    const u = Math.cos(angle) * radius * scale
+    const v = Math.sin(angle) * radius * scale
+    return barrel.lying
+      ? [x + (t - 0.5) * height, bottom + radius + u, z + v]
+      : [x + u, bottom + height * t, z + v]
+  }
+  for (let i = 0; i < sides; i++) {
+    const angle = TAU * (i + 0.5) / sides
+    const hint: Vec3 = barrel.lying ? [0, Math.cos(angle), Math.sin(angle)] : [Math.cos(angle), 0, Math.sin(angle)]
+    const strip = (a: number, ra: number, b: number, rb: number, tone: Color, bias: number) => {
+      quadSide(positions, colors, at(i, a, ra), at(i + 1, a, ra), at(i + 1, b, rb), at(i, b, rb), tone, bias, hint)
     }
-    return
+    const stave = i % 2 === 0 ? PALETTE.wood : PALETTE.woodLight
+    strip(0, 0.86, 0.5, 1, stave, 0.88)
+    strip(0.5, 1, 1, 0.86, stave, 1)
+    strip(0.15, 0.94, 0.24, 0.97, PALETTE.door, 1)
+    strip(0.76, 0.97, 0.85, 0.94, PALETTE.door, 1)
+    if (barrel.lying) {
+      for (const t of [0, 1]) {
+        tri(positions, colors, at(i, t, 0), at(i, t, 0.86), at(i + 1, t, 0.86), PALETTE.endGrain, 1, [t * 2 - 1, 0, 0])
+      }
+    }
   }
-  const y0 = BASE_Y + 0.003
-  const top = y0 + height
-  pushBeam(positions, colors, [x, y0, z], [x, top, z], radius, PALETTE.wood, 10, PALETTE.endGrain)
-  for (const level of [0.24, 0.72]) {
-    pushBeam(
-      positions,
-      colors,
-      [x, y0 + height * level, z],
-      [x, y0 + height * (level + 0.08), z],
-      radius * 1.05,
-      PALETTE.woodDark,
-      10,
-    )
-  }
-  if (barrel.top === 'lid') {
-    pushDisc(positions, colors, x, z, radius * 0.9, 10, top + 0.002, PALETTE.woodLight, 1.05)
-  }
-  if (barrel.top === 'water') {
-    pushDisc(positions, colors, x, z, radius * 0.82, 10, top + 0.002, PALETTE.water, 1.05)
-  }
+  if (barrel.lying) return
+  const top = bottom + height
+  pushRingBand(positions, colors, x, z, radius * 0.72, radius * 0.86, top, sides, PALETTE.endGrain)
+  const fill = barrel.top === 'water' ? PALETTE.water : barrel.top === 'lid' ? PALETTE.woodLight : PALETTE.endGrain
+  pushDisc(positions, colors, x, z, radius * 0.81, sides, top - 0.004, fill)
 }

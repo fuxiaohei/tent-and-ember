@@ -35,7 +35,7 @@ export function buildResidenceSiteGeometry(): BuildingParts {
   pushResidenceSite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []
-  pushResidenceShadow(shadowPositions, false, false, false)
+  pushResidenceShadow(shadowPositions, false)
 
   return {
     body: buildingGeometryOf(bodyPositions, bodyColors, 'residence-site-body'),

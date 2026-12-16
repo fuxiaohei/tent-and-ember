@@ -1,111 +1,85 @@
-/**
- * 送货的推车：两个轮子、一块车板、两根把手（伸到村民手边），车板上码三只货箱。
- *
- * 坐标以**村民脚下**为原点、+z 是村民面朝的方向 —— 车在身前，把手正好落在他手里。
- * 车身单独一块几何（不挂骨头），换样张时与身体部件一起释放。
- */
+/** 村民脚下为原点，车向 +z 走。两轮共用车轴局部坐标，车板和握把跟人走。 */
 import type { BufferGeometry } from 'three/webgpu'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { PALETTE } from '@src/game/models/kit/palette'
+import { buildingGeometryOf, TAU, type Vec3 } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
+import { PALETTE as C } from '@src/game/models/kit/palette'
 import { pushBeam, pushSlab } from '@src/game/models/kit/primitives'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { pushBedroll, pushTravelCrate } from './donkeyLoad'
 
 export interface VillagerCart {
   readonly body: BufferGeometry
-  /** 贴地的一片影：车身底盘离地一掌高，没这片影会像浮着 */
+  readonly wheels: BufferGeometry
   readonly shadow: BufferGeometry
+}
+
+export const CART_RADIUS = 0.116
+export const CART_AXLE_Z = 0.49
+const TRACK = 0.185
+
+function buildWheels(): BufferGeometry {
+  const positions: number[] = []
+  const colors: number[] = []
+  const inner = CART_RADIUS - 0.023
+  for (const side of [-1, 1]) {
+    const x = side * TRACK
+    const rim = (angle: number, radius: number, dx: number): Vec3 => [
+      x + dx, Math.cos(angle) * radius, Math.sin(angle) * radius,
+    ]
+    const half = 0.019
+    for (let i = 0; i < 12; i++) {
+      const a = TAU * i / 12
+      const b = TAU * (i + 1) / 12
+      const at = (angle: number, dx: number) => rim(angle, CART_RADIUS, dx)
+      const hint: Vec3 = [0, Math.cos(a), Math.sin(a)]
+      quadSide(positions, colors, at(a, -half), at(b, -half), at(b, half), at(a, half), C.door, 1, hint)
+      quadSide(positions, colors, rim(a, inner, -half), rim(b, inner, -half), rim(b, inner, half), rim(a, inner, half), C.woodDark, 1, hint)
+      for (const dx of [-half, half]) {
+        quadSide(positions, colors, rim(a, inner, dx), rim(b, inner, dx), at(b, dx), at(a, dx), C.wood, 1, [dx, 0, 0])
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3
+      pushBeam(positions, colors, rim(a, inner + 0.003, 0), rim(a + Math.PI, inner + 0.003, 0), 0.01, C.woodLight, 5)
+    }
+    pushBeam(positions, colors, [x - 0.03, 0, 0], [x + 0.03, 0, 0], 0.029, C.woodDark, 8, C.endGrain)
+  }
+  return buildingGeometryOf(positions, colors, 'villager-cart-wheels')
 }
 
 export function buildVillagerCart(): VillagerCart {
   const positions: number[] = []
   const colors: number[] = []
-
-  // 车轮：轴沿 x，圆面朝两侧（暗轮面 + 浅木轮心 + 一根轴）
-  for (const side of [-1, 1] as const) {
-    const x = side * 0.19
-    pushBeam(
-      positions,
-      colors,
-      [x - 0.03, 0.085, 0.40],
-      [x + 0.03, 0.085, 0.40],
-      0.085,
-      PALETTE.woodDark,
-      10,
-      PALETTE.woodLight,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [x - side * 0.045, 0.085, 0.40],
-      [x - side * 0.015, 0.085, 0.40],
-      0.022,
-      PALETTE.wood,
-      8,
-    )
+  const deck = 0.19
+  pushBeam(positions, colors, [-TRACK, CART_RADIUS, CART_AXLE_Z], [TRACK, CART_RADIUS, CART_AXLE_Z], 0.017, C.woodDark, 6)
+  for (let i = -2; i <= 2; i++) {
+    pushSlab(positions, colors, [i * 0.06, deck - 0.012, CART_AXLE_Z], [0.058, 0.024, 0.34], 0, i % 2 ? C.woodLight : C.wood)
   }
-  pushBeam(positions, colors, [-0.19, 0.085, 0.40], [0.19, 0.085, 0.40], 0.012, PALETTE.woodDark, 6)
-
-  // 车板与三面矮栏：后沿留空给把手和人的手
-  pushSlab(positions, colors, [0, 0.175, 0.50], [0.3, 0.028, 0.3], 0, PALETTE.wood)
-  for (const side of [-1, 1] as const) {
-    pushBeam(
-      positions,
-      colors,
-      [side * 0.145, 0.205, 0.37],
-      [side * 0.145, 0.205, 0.63],
-      0.01,
-      PALETTE.woodLight,
-      6,
-    )
-    // 栏柱：把矮栏和车板连起来，别让栏像浮在板上
-    for (const z of [0.39, 0.62]) {
-      pushBeam(positions, colors, [side * 0.145, 0.185, z], [side * 0.145, 0.208, z], 0.008, PALETTE.woodDark, 5)
+  for (const side of [-1, 1]) {
+    const x = side * 0.145
+    pushSlab(positions, colors, [side * 0.11, 0.144, CART_AXLE_Z], [0.037, 0.052, 0.32], 0, C.bark)
+    for (const z of [0.34, 0.64]) {
+      pushBeam(positions, colors, [x, 0.17, z], [x, 0.276, z], 0.012, C.woodDark, 5, C.endGrain)
     }
+    pushSlab(positions, colors, [x, 0.235, CART_AXLE_Z], [0.014, 0.042, 0.32], 0, C.woodLight)
+    const grip: Vec3 = [side * 0.129, 0.294, 0.217]
+    pushBeam(positions, colors, grip, [side * 0.11, 0.145, 0.37], 0.014, C.wood, 6)
+    pushBeam(positions, colors, [side * 0.129, 0.308, 0.148], grip, 0.016, C.woodDark, 6, C.endGrain)
+    pushTravelCrate(positions, colors, [side * 0.066, deck, 0.424], [0.124, 0.108, 0.163])
   }
-  pushBeam(positions, colors, [-0.145, 0.205, 0.635], [0.145, 0.205, 0.635], 0.01, PALETTE.woodLight, 6)
+  pushSlab(positions, colors, [0, 0.235, 0.646], [0.29, 0.043, 0.014], 0, C.wood)
+  pushTravelCrate(positions, colors, [0, deck + 0.108, 0.424], [0.15, 0.086, 0.126])
+  pushBedroll(positions, colors, [0, deck, 0.573], 0.24, 0.056)
 
-  // 把手：从村民手里的握把（两手之间）斜插回车板两侧
-  for (const side of [-1, 1] as const) {
-    pushBeam(
-      positions,
-      colors,
-      [side * 0.1, 0.325, 0.2],
-      [side * 0.145, 0.205, 0.375],
-      0.011,
-      PALETTE.wood,
-      6,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [side * 0.1, 0.33, 0.155],
-      [side * 0.1, 0.322, 0.215],
-      0.013,
-      PALETTE.rope,
-      6,
-    )
-  }
-
-  // 货：三只用不同朝向码起来的箱子，箱盖一圈深色捆带
-  const crates: readonly [number, number, number, number, number, number, number][] = [
-    [-0.06, 0.255, 0.47, 0.12, 0.12, 0.13, 0.08],
-    [0.085, 0.245, 0.55, 0.1, 0.1, 0.11, -0.14],
-    [0.0, 0.34, 0.51, 0.11, 0.08, 0.11, 0.22],
-  ]
-  for (const [x, y, z, sx, sy, sz, yaw] of crates) {
-    // 箱身比车板深一档、箱盖提亮：整堆货才从车板上分得出来
-    pushSlab(positions, colors, [x, y, z], [sx, sy, sz], yaw, PALETTE.wood)
-    pushSlab(positions, colors, [x, y + sy / 2 + 0.003, z], [sx, 0.008, sz], yaw, PALETTE.woodLight)
-    pushSlab(positions, colors, [x, y, z], [sx * 0.2, sy * 1.02, sz * 1.03], yaw, PALETTE.bark)
-  }
   const shadowPositions: number[] = []
   pushSoftShadow(shadowPositions, [
-    { x: 0, z: 0.5, radius: 0.9 },
-    { x: 0, z: 0.22, radius: 0.42 },
+    { x: 0, z: CART_AXLE_Z, radius: 0.66 },
+    { x: TRACK, z: CART_AXLE_Z, radius: 0.18 },
+    { x: -TRACK, z: CART_AXLE_Z, radius: 0.18 },
   ])
-
   return {
     body: buildingGeometryOf(positions, colors, 'villager-cart'),
+    wheels: buildWheels(),
     shadow: buildingGeometryOf(shadowPositions, [], 'villager-cart-shadow'),
   }
 }

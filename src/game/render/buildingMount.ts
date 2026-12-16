@@ -21,7 +21,7 @@ import {
   type BufferGeometry,
   type Group,
   type Material,
-  type MeshBasicMaterial,
+  type MeshBasicNodeMaterial,
   type Object3D,
 } from 'three/webgpu'
 import { BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY } from '@src/game/models/kit/palette'
@@ -97,7 +97,7 @@ export function createFireHaloMaterial(dim = 1): SpriteMaterial {
 /** 一座建筑的几份材质：每个场景各建一套，`clock` 是本场景的那个时间 uniform */
 export interface BuildingMaterials {
   readonly body: Material
-  readonly shadow: MeshBasicMaterial
+  readonly shadow: MeshBasicNodeMaterial
   readonly doorGlow: Material
   readonly flame: Material
   readonly pool: Material
@@ -115,7 +115,7 @@ export interface BuildingMaterials {
 }
 
 /** 建筑与村民共用的柔和投影：同一档颜色 / 透明度 */
-export function createBuildingShadowMaterial(): MeshBasicMaterial {
+export function createBuildingShadowMaterial(): MeshBasicNodeMaterial {
   return createShadowMaterial(BUILDING_SHADOW_COLOR, BUILDING_SHADOW_OPACITY)
 }
 

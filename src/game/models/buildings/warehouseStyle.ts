@@ -7,7 +7,7 @@
  * 家当按四宫格视线沿轴摆：门前的 45° 楔形留空，箱在 (+x, −z)、桶与袋在 (−x, +z)，四角看过去都不叠。
  */
 import { Color } from 'three/webgpu'
-import { PALETTE } from '@src/game/models/kit/palette'
+import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import type { FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
@@ -54,6 +54,12 @@ export interface CrateSpot {
   readonly size: number
   readonly yaw: number
   readonly y: number
+}
+
+export const CRATE = { base: BASE_Y + 0.003, heightRatio: 0.82, strapOffset: 0.34 } as const
+
+export function crateTop(spot: CrateSpot): number {
+  return CRATE.base + spot.y + spot.size * CRATE.heightRatio
 }
 
 /** 货箱：两只并排、一只压在中间 —— 卸下来的货还没来得及入库 */
@@ -110,8 +116,8 @@ export const HOIST = {
   height: 1.04,
   /** 臂尖：探进货堆上空，比柱顶再高一点 */
   tip: { x: 0.54, z: -0.12, y: 1.12 },
-  /** 吊着的箱子：中心离地高、边长 */
-  load: { y: 0.66, size: 0.12 },
+  /** 吊箱的底面高度与摆位沿用地上货箱的口径。 */
+  load: { y: 0.61, size: 0.12, yaw: 0.32 },
 } as const
 
 /**

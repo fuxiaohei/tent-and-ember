@@ -7,6 +7,18 @@ import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
 import type { TentFabric } from './tentPalette'
 import { tentRadius, type TentShape } from './tentRecipe'
 
+/** 布脚吃地面暖反光，向上过渡到日光；同一高度的花边、拼片与缝线一起着色。 */
+export function shadeCanvas(positions: number[], colors: number[], start: number, shape: TentShape): void {
+  for (let i = start * 3; i < positions.length; i += 3) {
+    const t = Math.max(0, (positions[i + 1]! - BASE_Y) / shape.height)
+    const foot = Math.max(0, 1 - t / 0.4)
+    const light = 1.08 - 0.12 * (positions[i]! - shape.x) / shape.radius
+    colors[i] = colors[i]! * (light - 0.29 * foot)
+    colors[i + 1] = colors[i + 1]! * (light - 0.36 * foot)
+    colors[i + 2] = colors[i + 2]! * (light - 0.42 * foot)
+  }
+}
+
 /** 帆布竖缝的分段高度：从裙边到烟口，一段一段压上去 */
 export const SEAM_RINGS = [0.03, 0.22, 0.42, 0.62, 0.8, 0.92] as const
 
@@ -72,7 +84,7 @@ export function pushCanvasSeams(
   fabric: TentFabric,
 ): void {
   const sides = shape.sides
-  const half = (TAU / sides) * 0.075
+  const half = (TAU / sides) * 0.045
   for (let index = 0; index < sides; index++) {
     const angle = (index / sides) * TAU
     const hint: Vec3 = [Math.cos(angle), 0.28, Math.sin(angle)]

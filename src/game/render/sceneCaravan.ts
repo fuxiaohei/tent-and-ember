@@ -120,7 +120,7 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
         track,
       })
       donkeys = site.donkeys.map((donkey) =>
-        mountDonkey(holder, buildDonkeyGeometry(donkey.recipe, donkey.pennant), bodyMaterial, shadowMaterial, {
+        mountDonkey(holder, buildDonkeyGeometry(donkey.recipe, donkey.gear), bodyMaterial, shadowMaterial, {
           track,
           x: donkey.spot.x,
           z: donkey.spot.z,
@@ -145,7 +145,7 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
       }),
     )
     donkeys = caravan.donkeys.map((donkey) =>
-      mountDonkey(holder, buildDonkeyGeometry(donkey.recipe, donkey.pennant), bodyMaterial, shadowMaterial, {
+      mountDonkey(holder, buildDonkeyGeometry(donkey.recipe, donkey.gear), bodyMaterial, shadowMaterial, {
         track,
         x: donkey.spot.x,
         z: donkey.spot.z,

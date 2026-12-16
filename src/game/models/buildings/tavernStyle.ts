@@ -54,9 +54,6 @@ export const JAR_SMALL = { x: 0.34, z: 0.44 }
 /** 接酒的木杯：立桶的出酒嘴底下 */
 export const TAP_MUG = { x: 0.68, z: 0.12 }
 
-/** 半杯酒：搁在横倒的桶面上，像是刚有人放下 */
-export const BARREL_MUG = { x: 0.48, z: 0.38 }
-
 /** 院口的酒牌：两块板架成 A 字，立在进院的口子上 */
 export const A_FRAME = { x: -0.02, z: 0.62, yaw: 0.3 }
 

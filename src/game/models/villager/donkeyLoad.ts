@@ -1,106 +1,105 @@
-/**
- * 驮驴背上的货：鞍毯 + 三档货搭配 + 绳捆，领队那头再插一面琥珀黄小旗。
- *
- * 画在 **body 骨头局部坐标**（背顶 y ≈ 0.12），随驴身一起挂在 body 骨头上；
- * 抽哪档货在 `donkeyModel.ts` 的 `donkeyRecipe`。
- */
+/** 驮货以底面为原点，行进时在鞍上，扎营后卸到行帐旁。 */
 import type { Vec3 } from '@src/game/models/kit/geometry'
-import { tri } from '@src/game/models/kit/light'
-import { PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushSlab } from '@src/game/models/kit/primitives'
+import { quadSide, tri } from '@src/game/models/kit/light'
+import { PALETTE as C } from '@src/game/models/kit/palette'
+import { cap, oval, pushBarrel, pushBeam, pushSlab, wrap } from '@src/game/models/kit/primitives'
 
-/** 三档货：木箱 + 红布包 / 铺盖卷 + 木箱 / 木桶 + 侧挂麻袋 */
 export type DonkeyLoad = 'crate' | 'bedroll' | 'barrel'
-
 export const DONKEY_LOADS: readonly DonkeyLoad[] = ['crate', 'bedroll', 'barrel']
 
-/** 绳捆：两道横跨驮子的绳，垂到两侧才像捆住了 */
-function pushLoadRopes(positions: number[], colors: number[], top: number): void {
-  for (const z of [-0.17, 0.02]) {
-    pushBeam(positions, colors, [-0.19, top, z], [0.19, top, z], 0.011, PALETTE.rope, 5)
-    pushBeam(positions, colors, [-0.19, top - 0.07, z], [-0.19, top, z], 0.011, PALETTE.rope, 5)
-    pushBeam(positions, colors, [0.19, top - 0.07, z], [0.19, top, z], 0.011, PALETTE.rope, 5)
+/** 两道深色捆带绕过箱盖。 */
+export function pushTravelCrate(positions: number[], colors: number[], base: Vec3, size: Vec3): void {
+  const [x, y, z] = base
+  const [w, h, d] = size
+  pushSlab(positions, colors, [x, y + (h - 0.012) / 2, z], [w, h - 0.012, d], 0, C.wood)
+  pushSlab(positions, colors, [x, y + h - 0.006, z], [w + 0.004, 0.012, d + 0.004], 0, C.endGrain)
+  for (const side of [-1, 1]) {
+    pushSlab(positions, colors, [x + side * w * 0.29, y + h / 2 + 0.002, z], [w * 0.105, h + 0.004, d + 0.009], 0, C.woodDark)
   }
 }
-/** 一只木箱：箱身 + 提亮的箱盖 + 一道深色捆带（沿用推车货箱的画法） */
-function pushCrate(
-  positions: number[],
-  colors: number[],
-  center: Vec3,
-  size: readonly [number, number, number],
-): void {
-  pushSlab(positions, colors, center, size, 0, PALETTE.wood)
-  pushSlab(
-    positions,
-    colors,
-    [center[0], center[1] + size[1] / 2 + 0.003, center[2]],
-    [size[0] + 0.01, 0.008, size[2] + 0.01],
-    0,
-    PALETTE.woodLight,
-  )
-  pushSlab(positions, colors, center, [size[0] * 0.2, size[1] * 1.02, size[2] * 1.03], 0, PALETTE.bark)
+
+export function pushBedroll(positions: number[], colors: number[], base: Vec3, width: number, radius: number): void {
+  const [x, y, z] = base
+  const at = (dx: number): Vec3 => [x + dx, y + radius, z]
+  pushBeam(positions, colors, at(-width / 2), at(width / 2), radius, C.band, 8, C.canvas)
+  for (const side of [-1, 1]) {
+    const tie = side * width * 0.29
+    pushBeam(positions, colors, at(tie - 0.009), at(tie + 0.009), radius * 1.06, C.woodDark, 8)
+  }
 }
 
-/** 一挂侧袋：袋身 + 一条扎口带 */
-function pushSideSack(positions: number[], colors: number[], side: number, z: number): void {
-  pushSlab(positions, colors, [side * 0.172, 0.044, z], [0.055, 0.14, 0.18], 0, PALETTE.canvas)
-  pushSlab(positions, colors, [side * 0.172, 0.117, z], [0.075, 0.012, 0.1], 0, PALETTE.bark)
+const SADDLE_TOP = 0.14
+
+/** 鞍毯顺着背脊披下去，织边和行帐的三角纹同色。 */
+export function pushSaddle(positions: number[], colors: number[], load: DonkeyLoad): void {
+  pushSlab(positions, colors, [0, SADDLE_TOP - 0.009, -0.028], [0.224, 0.018, 0.35], 0, C.canvasDeep)
+  for (const side of [-1, 1]) {
+    const hint: Vec3 = [side, 0, 0]
+    const edge = (x: number, y: number, length: number): [Vec3, Vec3] => [
+      [x * side, y, -0.028 - length], [x * side, y, -0.028 + length],
+    ]
+    const back = edge(0.112, SADDLE_TOP, 0.175)
+    const bend = edge(0.139, 0.078, 0.163)
+    const hem = edge(0.144, 0.004, 0.143)
+    const rim = edge(0.145, -0.014, 0.138)
+    quadSide(positions, colors, ...bend, back[1], back[0], C.band, 1, hint)
+    quadSide(positions, colors, ...hem, bend[1], bend[0], C.band, 1, hint)
+    quadSide(positions, colors, ...rim, hem[1], hem[0], C.trim, 1, hint)
+    for (const z of [-0.092, -0.028, 0.036]) {
+      tri(positions, colors, [side * 0.146, 0.004, z - 0.026], [side * 0.146, 0.004, z + 0.026],
+        [side * 0.144, 0.041, z], C.pennantLight, 1, hint)
+    }
+  }
+  // 皮带从腹带经两侧扣到货顶，沿货物的外缘收紧。
+  const [width, height, z] = pushLoad(positions, colors, load, SADDLE_TOP)
+  for (const side of [-1, 1]) {
+    const buckle: Vec3 = [side * 0.15, 0.04, -0.016]
+    pushBeam(positions, colors, [side * 0.125, -0.046, -0.016], buckle, 0.011, C.bark, 5)
+    pushBeam(positions, colors, buckle, [side * width, height, z], 0.01, C.bark, 5)
+  }
+  pushBeam(positions, colors, [-width, height, z], [width, height, z], 0.01, C.bark, 5)
 }
 
-/** 背上的货：底下一床鞍毯，毯上按搭配码货，最后上绳捆 */
-export function pushLoad(positions: number[], colors: number[], load: DonkeyLoad): void {
-  pushSlab(positions, colors, [0, 0.117, -0.02], [0.3, 0.018, 0.42], 0, PALETTE.canvasDeep)
+/** 顶部外缘的系带点，左侧沿 x 镜像。 */
+export function pushLoad(positions: number[], colors: number[], load: DonkeyLoad, y: number): Vec3 {
   if (load === 'crate') {
-    pushCrate(positions, colors, [0, 0.214, -0.1], [0.25, 0.17, 0.24])
-    // 红布包：鼓起的包袱 + 脑袋大的结扣
-    pushSlab(positions, colors, [0, 0.204, 0.14], [0.22, 0.15, 0.17], 0, PALETTE.fruit)
-    pushSlab(positions, colors, [0, 0.289, 0.14], [0.075, 0.05, 0.065], 0, PALETTE.fruitDark)
-    pushLoadRopes(positions, colors, 0.314)
-    return
+    const size: Vec3 = [0.23, 0.137, 0.166]
+    const z = -0.114
+    pushTravelCrate(positions, colors, [0, y, z], size)
+    const base = oval(y, 0.084, 0.058, 0.06)
+    const middle = oval(y + 0.046, 0.112, 0.077, 0.06)
+    const fold = oval(y + 0.099, 0.076, 0.055, 0.06)
+    wrap(positions, colors, base, middle, C.fruitDark)
+    wrap(positions, colors, middle, fold, C.fruit)
+    cap(positions, colors, fold, [0, y + 0.135, 0.06], C.fruit)
+    pushBeam(positions, colors, [0, y + 0.113, 0.06], [0, y + 0.147, 0.06], 0.026, C.rope, 6, C.fruitDark)
+    return [size[0] / 2, y + size[1], z]
   }
   if (load === 'bedroll') {
-    // 铺盖卷：横卷在外的铺盖，端面露浅色卷心
-    pushBeam(
-      positions,
-      colors,
-      [-0.15, 0.254, -0.14],
-      [0.15, 0.254, -0.14],
-      0.08,
-      PALETTE.canvasShade,
-      10,
-      PALETTE.endGrain,
-    )
-    pushBeam(positions, colors, [-0.055, 0.254, -0.14], [0.055, 0.254, -0.14], 0.084, PALETTE.rope, 10)
-    pushCrate(positions, colors, [0, 0.209, 0.13], [0.23, 0.16, 0.2])
-    pushLoadRopes(positions, colors, 0.309)
-    return
+    const width = 0.29
+    const radius = 0.08
+    const z = -0.115
+    pushBedroll(positions, colors, [0, y, z], width, radius)
+    pushTravelCrate(positions, colors, [0, y, 0.055], [0.215, 0.133, 0.154])
+    return [width / 2, y + 2 * radius, z]
   }
-  // barrel：木桶横放 + 两侧挂麻袋
-  pushBeam(
-    positions,
-    colors,
-    [-0.15, 0.229, -0.06],
-    [0.15, 0.229, -0.06],
-    0.088,
-    PALETTE.wood,
-    10,
-    PALETTE.endGrain,
-  )
-  for (const x of [-0.09, 0.09]) {
-    pushBeam(positions, colors, [x - 0.012, 0.229, -0.06], [x + 0.012, 0.229, -0.06], 0.093, PALETTE.woodDark, 10)
+  const barrel = { x: 0, z: -0.07, radius: 0.085, height: 0.296, lying: true }
+  pushBarrel(positions, colors, barrel, y)
+  for (const side of [-1, 1]) {
+    const bag = oval(y + 0.041, 0.059, 0.055, 0.08, side * 0.068)
+    wrap(positions, colors, oval(y, 0.05, 0.044, 0.08, side * 0.068), bag, C.canvasShade)
+    cap(positions, colors, bag, [side * 0.068, y + 0.12, 0.08], C.canvas)
+    pushBeam(positions, colors, [side * 0.068, y + 0.093, 0.08], [side * 0.068, y + 0.11, 0.08], 0.02, C.rope, 5)
   }
-  pushSideSack(positions, colors, -1, 0.12)
-  pushSideSack(positions, colors, 1, 0.12)
-  pushLoadRopes(positions, colors, 0.324)
+  return [barrel.height / 2, y + 2 * barrel.radius, barrel.z]
 }
 
-/**
- * 领队货里插的小旗：杆 + 两面成直角的三角旗面（四个机位都看得见面）。
- * 旗面用琥珀黄 `pennant`，不与默认旗红同源。
- */
+/** 领队驮架上的琥珀色三角旗。 */
 export function pushPennant(positions: number[], colors: number[]): void {
-  pushBeam(positions, colors, [0.115, 0.269, -0.16], [0.115, 0.449, -0.16], 0.011, PALETTE.woodDark, 5)
-  const top: Vec3 = [0.115, 0.444, -0.16]
-  tri(positions, colors, top, [0.255, 0.399, -0.16], [0.115, 0.354, -0.16], PALETTE.pennant, 1, [0, 0.25, 1])
-  tri(positions, colors, top, [0.115, 0.399, -0.015], [0.115, 0.354, -0.16], PALETTE.pennant, 1, [1, 0.25, 0])
+  pushBeam(positions, colors, [0.12, 0.105, -0.16], [0.12, 0.43, -0.16], 0.01, C.woodDark, 5)
+  const top: Vec3 = [0.12, 0.425, -0.16]
+  const fold: Vec3 = [0.194, 0.402, -0.14]
+  const bottom: Vec3 = [0.12, 0.335, -0.16]
+  tri(positions, colors, top, fold, bottom, C.pennant, 1, [0, 0, 1])
+  tri(positions, colors, fold, [0.266, 0.382, -0.173], bottom, C.pennantLight, 1, [0, 0, 1])
 }

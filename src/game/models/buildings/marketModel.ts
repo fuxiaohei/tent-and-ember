@@ -10,8 +10,9 @@
  * 拆成六份几何 —— 本体、阴影、门洞暖光、火焰、地面光池，旗面单挂一件。
  * 全部只产出 `BufferGeometry`，不含材质与场景。
  */
-import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { pushBeam, pushDisc, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
+import { quadSide, tri } from '@src/game/models/kit/light'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
@@ -23,7 +24,7 @@ import { pushBaskets } from '@src/game/models/buildings/plantationModel'
 import { pushWarehouseGoods } from '@src/game/models/buildings/warehouseModel'
 import type { FinishedBuilding } from '@src/game/models/types'
 import type { BasketSpot } from '@src/game/models/buildings/plantationStyle'
-import type { CrateSpot } from '@src/game/models/buildings/warehouseStyle'
+import { crateTop, type CrateSpot } from '@src/game/models/buildings/warehouseStyle'
 import {
   BASKETS,
   CRATES,
@@ -60,6 +61,7 @@ export function pushStall(
 ): void {
   const halfW = STALL.width / 2
   const halfD = STALL.depth / 2
+  pushDisc(positions, colors, spot.x, spot.z, Math.hypot(halfW, halfD), 10, PATCH_Y, C.dirt)
   // 柱：四根一样高，棚子罩得住摆台
   for (const [lx, lz] of [
     [-halfW, -halfD],
@@ -118,40 +120,41 @@ export function pushStall(
     )
   }
   if (!built) return
-  // 双坡布棚：两块布在棚脊上合龙，前檐探出摆台；脊梁压在接缝上
-  const ridgeY = top + 0.045
-  pushSlab(positions, colors, stallPoint(spot, 0, ridgeY - 0.04, 0.08), [STALL.width + 0.06, 0.014, 0.2], spot.yaw, C.canvasDeep, 0.36)
-  pushSlab(positions, colors, stallPoint(spot, 0, ridgeY - 0.025, -0.07), [STALL.width + 0.06, 0.014, 0.18], spot.yaw, C.canvasShade, -0.32)
-  beam(-halfW - 0.03, ridgeY + 0.004, 0, halfW + 0.03, ridgeY + 0.004, 0)
-  // 前檐的布边 + 棚沿挂的干货：三条短垂布，深浅相间
-  pushSlab(positions, colors, stallPoint(spot, 0, 0.335, 0.175), [STALL.width + 0.06, 0.04, 0.012], spot.yaw, C.canvasDeep)
-  for (let index = 0; index < 3; index++) {
-    pushSlab(
-      positions,
-      colors,
-      stallPoint(spot, (index - 1) * 0.09, 0.285, 0.15),
-      [0.013, 0.065, 0.011],
-      spot.yaw,
-      index % 2 === 0 ? C.fruit : C.fruitDark,
-    )
+  // 棚脊、柱顶与檐口共用一条坡线，前檐的五瓣垂边顺着拼布落下。
+  const ridge = top + 0.065
+  const edge = halfD + 0.045
+  const eave = ridge - (ridge - top - STALL.postRadius) * edge / halfD
+  const span = halfW + 0.03
+  const at = (x: number, y: number, z: number) => stallPoint(spot, x, y, z)
+  const front: Vec3 = [-Math.sin(spot.yaw), 0, Math.cos(spot.yaw)]
+  beam(-span, ridge, 0, span, ridge, 0)
+  for (const side of [-1, 1]) beam(side * halfW, top, 0, side * halfW, ridge, 0)
+  for (let i = 0; i < 5; i++) {
+    const left = span * (2 * i / 5 - 1)
+    const right = span * (2 * (i + 1) / 5 - 1)
+    const tone = i % 2 === 0 ? C.flag : C.trim
+    for (const z of [-edge, edge]) {
+      quadSide(positions, colors, at(left, eave, z), at(right, eave, z), at(right, ridge, 0), at(left, ridge, 0), tone, 1, [0, 1, 0])
+    }
+    const a = at(left, eave - 0.04, edge)
+    const b = at(right, eave - 0.04, edge)
+    quadSide(positions, colors, a, b, at(right, eave, edge), at(left, eave, edge), tone, 1, front)
+    tri(positions, colors, a, b, at((left + right) / 2, eave - 0.059, edge), tone, 1, front)
   }
-  // 台面与货架上各一排果：红绿相间，只露头
-  for (let index = 0; index < 3; index++) {
-    const [x, z] = stallFruit(spot, index, 3, counterZ)
-    pushPebble(positions, colors, x, z, 0.015, 0.018, index === 1 ? C.sprout : C.fruit, STALL.counterY + 0.008)
+  for (const x of [-0.09, 0, 0.09]) {
+    pushBeam(positions, colors, at(x, top, halfD), at(x, top - 0.115, halfD), 0.009, C.wheatEar, 5, C.wheatEarDark)
   }
-  for (let index = 0; index < 2; index++) {
-    const [x, z] = stallFruit(spot, index, 2, counterZ)
-    pushPebble(positions, colors, x, z, 0.014, 0.017, index === 0 ? C.fruitDark : C.fruit, 0.107)
+  // 台前挡板拦住果子，红、黄、绿三堆货分开摆。
+  pushSlab(positions, colors, at(0, STALL.counterY + 0.014, halfD - 0.01), [STALL.width - 0.05, 0.03, 0.01], spot.yaw, C.wood)
+  for (const [i, tone] of [C.fruit, C.pennant, C.sprout].entries()) {
+    const cx = (i - 1) * 0.1
+    for (const [dx, dz] of [[-0.023, 0.018], [0.023, 0.018], [0, -0.022]] as const) {
+      const [x, y, z] = at(cx + dx, STALL.counterY + 0.01, counterZ + dz)
+      pushPebble(positions, colors, x, z, 0.024, 0.042, tone, y)
+    }
+    const [x, y, z] = at(cx, 0.099, counterZ)
+    pushPebble(positions, colors, x, z, 0.033, 0.045, C.fruitDark, y)
   }
-}
-
-/** 摆台上一颗果的世界坐标：沿台面横排，`count` 颗均分 */
-function stallFruit(spot: StallSpot, index: number, count: number, z: number): [number, number] {
-  const lx = (index - (count - 1) / 2) * 0.1
-  const cos = Math.cos(spot.yaw)
-  const sin = Math.sin(spot.yaw)
-  return [spot.x + lx * cos - z * sin, spot.z + lx * sin + z * cos]
 }
 
 /** 场上的货：藤筐与果箱都由调用方挑 —— 建造中只搬来一部分 */
@@ -169,7 +172,7 @@ export function pushMarketGoods(
   pushBaskets(positions, colors, goods.baskets)
   pushWarehouseGoods(positions, colors, { crates: goods.crates, barrels: [], sacks: [] })
   goods.crates.forEach((crate, crateIndex) => {
-    const top = BASE_Y + 0.003 + crate.y + crate.size * 0.82
+    const top = crateTop(crate)
     for (let index = 0; index < 2; index++) {
       const angle = index * Math.PI + crateIndex * 1.7
       pushPebble(

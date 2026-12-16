@@ -45,17 +45,16 @@ export const FENCE = {
 } satisfies FenceShape
 
 /**
- * 晾衣绳：两根 T 形木柱、一根绳，绳上挂着三块布（`tone` 0 奶白 / 1 米白 / 2 赤陶）。
- * 绳顺着 45° 画面的横向走（屏幕右 = +x, −z），端头不朝镜头 —— 侧着看才铺得开三块布。
+ * 晾衣绳：三条毛巾沿右栏晾，靠门的一条短些。
  */
 export const LINE = {
-  from: { x: 0.34, z: 0.36 },
-  to: { x: 0.7, z: 0 },
-  height: 0.36,
+  from: { x: 0.45, z: 0.3 },
+  to: { x: 0.68, z: -0.12 },
+  height: 0.34,
   cloths: [
-    { t: 0.2, tone: 0 },
-    { t: 0.5, tone: 2 },
-    { t: 0.8, tone: 1 },
+    { t: 0.19, length: 0.115, color: PALETTE.trim, stripe: PALETTE.band },
+    { t: 0.5, length: 0.18, color: PALETTE.band, stripe: PALETTE.trim },
+    { t: 0.81, length: 0.145, color: PALETTE.water, stripe: PALETTE.trim },
   ],
 } as const
 
@@ -63,9 +62,9 @@ export const LINE = {
 export const BARREL = { x: 0.58, z: 0.48, radius: 0.07, height: 0.19 } as const
 
 /** 长凳：灶边一张矮凳，正对火塘 */
-export const BENCH = { x: 0.24, z: 0.52, yaw: -0.35, width: 0.24 } as const
+export const BENCH = { x: 0.24, z: 0.52, yaw: -1.68, width: 0.24 } as const
 
-/** 火塘：八块围石、一圈泥地、三根柴 —— 还没点着，晚上回来看情况 */
+/** 火塘：围石、一圈泥地、三根柴 */
 export const HEARTH = { x: -0.12, z: 0.56, radius: 0.17 } as const
 
 /**
@@ -115,13 +114,13 @@ export const TREES: readonly TreeItem[] = [
 ]
 
 /**
- * 居住营地这两顶帐篷：主帐与小帐同色 —— 帆布换成淡灰黑（住家的布旧了、洗过多少遍），
- * 腰带与门框杆留赤陶，花边留米白。灰黑压住整格，暖色只作点缀。
+ * 主帐与小帐共用洗旧的暖灰麻布、灰绿拼片和赤陶织带。
  */
 export const RESIDENCE_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#a8a4a1'),
-  canvasShade: new Color('#8d8986'),
-  canvasDeep: new Color('#716d6a'),
+  canvas: new Color('#d4c5ab'),
+  canvasShade: new Color('#ae9c82'),
+  canvasDeep: new Color('#8a735c'),
+  accent: [new Color('#e6c49f'), new Color('#9fae97')],
   trim: PALETTE.trim,
   band: PALETTE.band,
   rope: PALETTE.rope,

@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest'
+import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/caravanModel'
 import { buildDonkeyGeometry, donkeyRecipe } from '@src/game/models/villager/donkeyModel'
-import type { DonkeyLoad } from '@src/game/models/villager/donkeyLoad'
+import { DONKEY_LOADS } from '@src/game/models/villager/donkeyLoad'
 
 describe('驮驴造型', () => {
-  it('每头驴（含货）的三角面都在 700–900 的预算内（三种货搭配拉平）', () => {
-    const loads = new Set<DonkeyLoad>()
-    const counts = Array.from({ length: 30 }, (_, index) => {
-      const recipe = donkeyRecipe(index + 1)
-      loads.add(recipe.load)
-      return buildDonkeyGeometry(recipe).parts.reduce(
-        (sum, part) => sum + part.geometry.getAttribute('position').count / 3,
-        0,
-      )
-    })
-    // 三十个种子里三种货都得出现，预算才是三档拉平出来的
-    expect(loads.size).toBe(3)
-    expect(Math.min(...counts)).toBeGreaterThanOrEqual(700)
-    expect(Math.max(...counts)).toBeLessThanOrEqual(900)
+  it('三种驮货搭配，无论是否带旗都在每驴 700–900 三角面以内', () => {
+    const counts = DONKEY_LOADS.flatMap((load) => (['leader', 'pack'] as const).map((gear) => {
+      const figure = buildDonkeyGeometry({ ...donkeyRecipe(1), load }, gear)
+      return figure.parts.reduce((sum, part) => sum + part.geometry.getAttribute('position').count / 3, 0)
+    }))
+    expect(counts.every((count) => count >= 700 && count <= 900)).toBe(true)
+  })
+
+  it('扎营时卸下驮货，领队旗改立在帐旁，两头驴的毛色与行路时一致', () => {
+    const road = buildCaravan('walk')
+    const camp = buildCaravanCamp()
+    const backHeight = (donkey: typeof road.donkeys[number]) => {
+      const body = buildDonkeyGeometry(donkey.recipe, donkey.gear).parts.find((part) => part.bone === 'body')!
+      body.geometry.computeBoundingBox()
+      return body.geometry.boundingBox!.max.y
+    }
+    expect({
+      coats: camp.donkeys.map((d) => d.recipe.coat),
+      unloaded: camp.donkeys.every((d, i) => backHeight(d) < backHeight(road.donkeys[i]!) / 2),
+      flags: camp.site.flags.length,
+    }).toEqual({ coats: road.donkeys.map((d) => d.recipe.coat), unloaded: true, flags: 1 })
   })
 })

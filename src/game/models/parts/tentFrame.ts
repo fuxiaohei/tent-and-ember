@@ -7,7 +7,7 @@ import { pushBeam, pushCone, pushPebble } from '@src/game/models/kit/primitives'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { C, tentDoorAngle, tentRadius, tentVertex, type TentShape } from './tentRecipe'
 import { TENT_FABRIC, type TentFabric } from './tentPalette'
-import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt } from './tentCanvas'
+import { SEAM_RINGS, pushCanvasSeams, pushTentSkirt, shadeCanvas } from './tentCanvas'
 
 /** 骨架的三圈环杆高度（帐篷高度 t 处） */
 const HOOPS = [0.2, 0.45, 0.7] as const
@@ -139,7 +139,7 @@ export function pushTentCanvas(
 ): void {
   const sides = shape.sides
 
-  // 蒙布：沿着骨架的锥面铺下来，每一面明暗差一点点
+  const canvasStart = positions.length / 3
   for (let level = 0; level < CANVAS_RINGS.length - 1; level++) {
     const t = CANVAS_RINGS[level]!
     const next = CANVAS_RINGS[level + 1]!
@@ -175,6 +175,7 @@ export function pushTentCanvas(
 
   // 裙边：帆布落地时堆出来的一圈褶（两态共用，画法在 `pushTentSkirt`）
   pushTentSkirt(positions, colors, shape, fabric)
+  shadeCanvas(positions, colors, canvasStart, shape)
 
   // 翻边：蒙布的上沿折过最高的那圈环杆，布边看得见厚度 —— 还没绷紧的那一段
   const t = CANVAS_RINGS[CANVAS_RINGS.length - 1]!
