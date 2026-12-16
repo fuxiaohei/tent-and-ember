@@ -120,7 +120,7 @@ func VillagerSwatchOf(seed uint32) VillagerSwatch {
 var villagerKitCache *assets.VillagerIndex
 
 // setVillagerKit 注入装载好的 villager.json（场景初始化时一次）。
-func setVillagerKit(index *assets.VillagerIndex) {
+func SetVillagerKit(index *assets.VillagerIndex) {
 	villagerKitCache = index
 }
 

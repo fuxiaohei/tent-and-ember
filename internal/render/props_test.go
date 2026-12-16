@@ -478,6 +478,10 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 		t.Error("没有烟柱（smokehouse 的烟没挂上）")
 	}
 	t.Logf("P4.4-4：抖动批 %d 顶点、烟柱 %d 串", p.shakeCount, len(p.smokeDraws))
+	if scene.renderer != nil {
+		t.Logf("全建筑三态场景帧统计：draw=%d tris=%d（%d 座工地）",
+			scene.renderer.frameDraws, scene.renderer.frameTris, len(sites))
+	}
 
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {

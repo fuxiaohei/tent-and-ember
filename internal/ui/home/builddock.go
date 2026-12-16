@@ -425,6 +425,11 @@ func buildBlurbText() core.Style {
 	s := mutedIconText()
 	s.TextAlign = core.TextAlignCenter
 	s.MinHeight = core.Pt(buildBlurbMinH)
+	// mutedIconText 带 NoWrap（图标旁短标签用）；简介是 TS 默认可换行文本。
+	// 且 flex 列居中子项要显式占满卡片内宽，否则 NSGo 按 max-content 量宽
+	// 不折行（trade 科技卡长说明横向叠字，P8.2 #27 真窗口截图抓到）。
+	s.WhiteSpace = core.WhiteSpaceNormal
+	s.Width = core.Pct(100)
 	return s
 }
 

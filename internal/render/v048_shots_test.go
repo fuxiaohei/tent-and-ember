@@ -105,6 +105,10 @@ func TestV048ExpandedMapNewBuildingsSmoke(t *testing.T) {
 	if p == nil || p.bodyCount == 0 || p.rockCount == 0 {
 		t.Fatalf("2×2 场景批次没成形：%+v", p)
 	}
+	if scene.renderer != nil {
+		t.Logf("2×2 新建筑场景帧统计：draw=%d tris=%d（%d 座工地）",
+			scene.renderer.frameDraws, scene.renderer.frameTris, len(sites))
+	}
 	img, err := app.GPUReadPixels("id:scene-gpu")
 	if err != nil {
 		t.Fatalf("GPUReadPixels：%v", err)

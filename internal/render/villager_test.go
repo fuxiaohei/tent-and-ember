@@ -37,7 +37,7 @@ func loadVillagerTestUncached(t *testing.T) *villagerAssets {
 	if err := assets.DecodeJSON("villager.json", raw, &index); err != nil {
 		t.Fatalf("解析 villager.json：%v", err)
 	}
-	setVillagerKit(&index)
+	SetVillagerKit(&index)
 	glbs := map[string]*assets.GLB{}
 	for _, ref := range index.Files() {
 		if _, ok := glbs[ref.File]; ok {

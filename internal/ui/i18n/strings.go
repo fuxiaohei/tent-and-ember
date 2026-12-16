@@ -519,7 +519,8 @@ type PetitionStrings struct {
 	BubbleAria string            // petition.bubbleAria
 	DoneFmt    string            // petition.done
 	FallFmt    string            // petition.fall
-	LeftFmt    string            // petition.left
+	LeftFmt    string            // petition.left（复数/通用）
+	LeftOneFmt string            // petition.left 单数（en 1 day；zh 同 %v 天）
 	RaisedFmt  string            // petition.raised
 	WantFmt    string            // petition.want
 }
@@ -545,6 +546,14 @@ func (s Strings) BuildWorkersAria(count int) string {
 // BuildCostAria 成本项的读屏名（TS build.costAria，如 "木头 20"）。
 func (s Strings) BuildCostAria(name string, amount float64) string {
 	return fmt.Sprintf(s.Build.CostFmt, name, strconv.FormatFloat(amount, 'f', -1, 64))
+}
+
+// PetitionLeft 愿望剩余天数的读法（TS petition.left 的 days === 1 分支）。
+func (s Strings) PetitionLeft(days int) string {
+	if days == 1 && s.Petition.LeftOneFmt != "" {
+		return fmt.Sprintf(s.Petition.LeftOneFmt, days)
+	}
+	return fmt.Sprintf(s.Petition.LeftFmt, days)
 }
 
 // PetitionWishText 愿望的短文案：building 那条直接用建筑名，其余查表

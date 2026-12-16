@@ -105,3 +105,9 @@
 - **修法**：装饰层不要建"全屏容器"——**每个元件一枚自带小盒的绝对定位锚**（如 44×44），最坏只吃掉元件自己那块。即使 `PointerEvents` 失效，影响面也限于元件本身。
 - **排查手法**：给 `core.hitWith` 和 `nsgotest.viewAt` 打日志到文件（testhost 会吞 stderr，别用 `fmt.Fprintf(os.Stderr)`），看 `pe=` 值；`nsgotest.PressAt` 走的是**近似实现**（`viewAt`），会与生产 hit 结论不同，验证要紧的问题得走真路径。
 - **出处**：`siteprogress.go` ↔ `buildprogress.go`（2026-12-13 点击拦截案）。
+
+## 28. 长文本折行：NoWrap 样式继承 + 列内居中子项按 max-content 量宽（2026-12-16）
+- **坑**：贸易坞科技卡 / 建造卡简介横向叠字、越出卡片（P8.2 #27 真窗口截图抓到）。`buildBlurbText` 原来复用 `mutedIconText`（带 `WhiteSpaceNoWrap`）；去掉 NoWrap 后，flex 列 `align-items:center` 的子项仍按 max-content 量宽不折行，桌面宽度下文字被卡片宽裁掉。
+- **修法**：长文本显式 `WhiteSpace = core.WhiteSpaceNormal` + `Width = core.Pct(100)`（占满父内容宽，在盒内居中折行）；卡片按钮保留 `FlexGrow:1 / FlexShrink:1 / FlexBasis:0`（TS `flex:1 1 0`）。短标签用的 `mutedIconText` 不要拿来当多行简介样式。
+- **出处**：`builddock.go` `buildBlurbText` / `tradedock.go` `tradeTechItemStyle` ↔ TS `.home_build-item-blurb`（app.css 1450）/ `.home_trade-tech-item`（2928）；`cmd/v048_shots_test.go` TradeDock 截图。
+

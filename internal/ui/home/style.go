@@ -361,8 +361,9 @@ func buildItemStyle(pressed, disabled bool) core.Style {
 		PointerEvents: core.PointerEventsOn,
 		// flex: 1 1 0（TS .home_build-item）：四张小画等宽平铺——不给 basis 0
 		// 就按内容分宽，读数多的那座会更宽（P5.4 实测）。
-		FlexGrow:  1,
-		FlexBasis: core.Pt(0),
+		FlexGrow:   1,
+		FlexShrink: core.Shrink(1), // TS flex: 1 1 0（NSGo 默认 FlexShrink=0，缺了会被简介长文撑宽）
+		FlexBasis:  core.Pt(0),
 	}
 	if disabled {
 		// 点不动，也不跟着亮（CSS :disabled 只换光标）

@@ -2,7 +2,7 @@ package world
 
 // w4_system_test.go（TS test/world/festival.test.ts + petition.test.ts + omen.test.ts
 // 的系统行为翻译；omen 的四个效果例是 ⑩ 开关批、旧档例归 ⑩）。
-// 节庆/请愿系统暂不进调度——迷你运行时直跑，同 W3 范式。
+// 节庆/请愿系统用迷你运行时隔离直跑，同 W3 范式。
 
 import (
 	"testing"

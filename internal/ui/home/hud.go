@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/game"
@@ -573,14 +574,20 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		OpenReport: a.OpenReport,
 	})
 
-	debugBar := DebugBar(DebugBarData{
-		Season:      d.Season,
-		Weather:     d.WeatherPick,
-		WeatherHint: d.WeatherHint,
-	}, v, DebugBarActions{
-		PickSeason:  a.PickSeason,
-		PickWeather: a.PickWeather,
-	}, h.seasonOpen, h.weatherOpen, h.closeAll)
+	// 调试栏只在 DEV 展示（TS HomeView 的 import.meta.env.DEV 门控）：
+	// release 构建下 gamedebug.Enabled() 恒 false，整栏不进 HUD。
+	rightBars := []Bar{{"popbar", popBar}, {"goalbar", goalBar}}
+	if gamedebug.Enabled() {
+		debugBar := DebugBar(DebugBarData{
+			Season:      d.Season,
+			Weather:     d.WeatherPick,
+			WeatherHint: d.WeatherHint,
+		}, v, DebugBarActions{
+			PickSeason:  a.PickSeason,
+			PickWeather: a.PickWeather,
+		}, h.seasonOpen, h.weatherOpen, h.closeAll)
+		rightBars = append(rightBars, Bar{"debugbar", debugBar})
+	}
 
 	toolbar := Toolbar(ToolbarData{
 		Mode:  d.CameraMode,
@@ -596,7 +603,13 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	// 底部坞不在这里：它走 Dock()，挂在 HUD 慢 Dynamic 之外（见 Dock 注释）。
 
 	topleft := HudColumn(h.cx, core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
-	topright := HudColumn(h.cx, core.AlignEnd, Bar{"popbar", popBar}, Bar{"goalbar", goalBar}, Bar{"debugbar", debugBar})
+	// ≤900 窄窗右列顶：TS 固定 164 适配两行资源栏；AGE III 三行栏底 178，
+	// 固定 164 会压住资源栏左下角 14pt（v0.4.8 新增三行档）——AGE III 取 190 留 12pt。
+	narrowRightTop := core.Points(164)
+	if d.Exp.Age >= 3 {
+		narrowRightTop = core.Points(190)
+	}
+	topright := hudColumn(h.cx, core.AlignEnd, narrowRightTop, rightBars...)
 
 	// 外点捕获层：任一下拉开着时铺满窗口吃点击（TS document mousedown 同款收起）；
 	// 铺在三栏底下，按钮自己仍拿得到点击。有意偏差：TS 的外点点击会下钻到地图，
@@ -684,6 +697,11 @@ func (h *Hud) toastNode() core.Node {
 
 // HudColumn 是角上的一列（.home_topleft / .home_topright：不接鼠标，孩子自己接）。
 func HudColumn(cx *core.Scope, side core.Align, bars ...Bar) core.Node {
+	return hudColumn(cx, side, 164, bars...)
+}
+
+// hudColumn 带窄窗右列顶偏移（AGE III 三行资源栏需比 TS 固定 164 再下移）。
+func hudColumn(cx *core.Scope, side core.Align, narrowRightTop core.Points, bars ...Bar) core.Node {
 	wrapped := make([]core.Node, 0, len(bars))
 	for _, b := range bars {
 		wrapped = append(wrapped, hudChild(b.Name, b.Node))
@@ -701,9 +719,9 @@ func HudColumn(cx *core.Scope, side core.Align, bars ...Bar) core.Node {
 			if side == core.AlignEnd {
 				s.Right = core.Pt(columnX)
 				// 窄窗断点（TS @media 1040/900 .home_topright{top:72/164px}，5.8-1）：
-				// 右列（人口/目标/调试）随窗宽下移避让左列内容。
+				// 右列（人口/目标/调试）随窗宽下移避让左列内容；900 档按 AGE III 三行栏修正。
 				if w := cx.Env().Window().Width; w <= 900 {
-					s.Top = core.Pt(164)
+					s.Top = core.Pt(narrowRightTop)
 				} else if w <= 1040 {
 					s.Top = core.Pt(72)
 				}

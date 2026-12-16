@@ -57,12 +57,13 @@ func resCell(kind string, d ResBarData) core.Node {
 			},
 			core.Text{
 				ContentFunc: func() string { return sim.FormatResource(d.Stock.At(kind)) },
-				StyleFunc: func() core.Style {
+				Style: func() core.Style {
 					s := tabularText()
+					s.LineHeightMultiple = 1 // .home_res-value line-height:1（数字行高，窄窗高度对齐 TS）
 					s.MinWidth = core.Pt(resValueMinW)
 					s.TextAlign = core.TextAlignRight
 					return s
-				},
+				}(),
 			},
 			core.View{
 				Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Color: core.RGB(tokens.TextFaint)},

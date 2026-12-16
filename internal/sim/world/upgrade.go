@@ -4,7 +4,7 @@ package world
 // 大营建镇成 3 格大帐——复核条件 → 保住已有的第一附格、摇第三格落哪边 → 扣费 →
 // 经验清零进 AGE III、记 foundedAt、主格换 great-camp、进 3 格工地、+4 闲人。
 //
-// ⚠ 暂不进 index.go 调度（行为换代归 ⑩）；功能测试走迷你运行时直跑。
+// 已进 index.go / GameSchedule 调度；功能测试走迷你运行时直跑。
 // 另：grand-camp 的 housing 4→8 是 v0.4.0 行为换代（⑩ 开关），此处不带。
 
 import (

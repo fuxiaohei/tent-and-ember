@@ -66,6 +66,19 @@ func TestV048BuildDockFourTabsAndTechGates(t *testing.T) {
 	}
 }
 
+func TestV048CardFlexShrink(t *testing.T) {
+	// 建造卡 / 科技卡都是 TS flex: 1 1 0；NSGo 默认 FlexShrink=0，不写 shrink
+	// 会被长简介撑宽（P8.2 #27 真窗口截图：贸易坞科技说明横向叠字）。
+	for name, st := range map[string]core.Style{
+		"build": buildItemStyle(false, false),
+		"trade": tradeTechItemStyle(),
+	} {
+		if st.FlexGrow != 1 || st.FlexShrink != core.Shrink(1) || st.FlexBasis != core.Pt(0) {
+			t.Errorf("%s 卡 flex = %v/%v/%v（应 1/1/0）", name, st.FlexGrow, st.FlexShrink, st.FlexBasis)
+		}
+	}
+}
+
 func TestV048TradeDockOffers(t *testing.T) {
 	offers := []world.TechOfferView{
 		{ID: "land1", Cost: []sim.ResourceCost{{Kind: "coin", Amount: 400}}},

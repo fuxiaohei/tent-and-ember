@@ -4,7 +4,7 @@
 
 > TS 参考：`../tiny-town` 冻结在 **v0.4.8（rev `354c5b9`，2026-12-15 阶段边界；远端 tag 未推时以该发布提交为准）**；对拍语料 16 场景已按该 rev 重生成并全绿（`testdata/golden/traces/README.md`）。
 
-**状态：P0–P7B 完成（v0.4.8 parity 基线）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8（parity 清单/RC/切换）待开工；v0.4.8 parity 清单重列见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
+**状态：P0–P7B、P8.1、P8.2 完成（v0.4.8 parity 基线，进入 RC 前）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成；P8.1 清单复核已签字，P8.2 已收口全部 P0/P1/P2 缺口（macOS plist 临时护栏、音频切季 crossfade/后台暂停+单测、DebugBar DEV 门控、新面板中文截图补全与 i18n 对差修正、文档清理）。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8.3（RC：版本号/发布说明/回滚方案）待开工；v0.4.8 parity 清单见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
 
 ## 品牌边界（v0.4.8）
 
@@ -77,6 +77,7 @@ cd cmd/tiny-town
 go tool nsgo dev      # NSGo 本机运行（热重载）
 go tool nsgo build -target all -installers=false   # 四端出包到 dist/
 go tool nsgo check -target all                     # 全目标 vet（CI 同款）
+node ../../scripts/package-macos.mjs               # macOS 发布包（修补 NSGo v0.6.0 Info.plist & 未转义并重签/复验 plist，重打 dmg）
 
 # game CLI 校验工程配置（-check 只读不改写；@v0.5.4 独立解析 game CLI 自身依赖）
 GOWORK=off go run github.com/nsgo-dev/game/cmd/game@v0.5.4 project -check sync ./cmd/tiny-town

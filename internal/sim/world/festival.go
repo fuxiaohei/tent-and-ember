@@ -4,7 +4,7 @@ package world
 // D3 24:00 前在 Town 面板确认，确认即扣账、单向不退；到截止没确认就当不办
 //（AGE II 起罚心情、AGE I 只留痕），确认过的 D4 18:00 开席。
 //
-// ⚠ 暂不进 index.go 调度（行为换代归 ⑩）；功能测试走迷你运行时直跑。
+// 已进 index.go / GameSchedule 调度（ConfirmFestival/HoldFestival）；功能测试走迷你运行时直跑。
 
 import (
 	sim "tiny-town-go/internal/sim"

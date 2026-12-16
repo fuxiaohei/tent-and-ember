@@ -27,6 +27,8 @@ node scripts/trace.mjs <outdir>   # 也可指定输出目录
 
 ## 场景一览
 
+> 场景定位（v0.4.8）：`seed-999-45d` / `seed-7777-45d-hoard` 是 45 游戏日 AGE I/II 长局，覆盖交易/买科技/客人/换茬与拒绝路径；建镇（great-camp）、节庆确认、订单交割、AGE III 完整线由 `seed-999-age3-220d` 覆盖，雪/趋势由 `seed-42-snow-20d` 覆盖。
+
 | 场景 | seed | realSecondsPerStep | steps | commands | checkpoints | 末游戏秒数 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `seed-999-45d.json` | 999 | 2.4 | 2700 | 110 | 31 | 3888000 |
@@ -66,4 +68,4 @@ node scripts/trace.mjs <outdir>   # 也可指定输出目录
 - 建城收尾 ✓ · 工具架填货 ✓ · 雪覆盖峰值 0.20 · 趋势方向 up/down
 - 新命令：`upgradeQuarry`×1 · `upgradeResidence`×1 · `weatherPin`×4
 
-checkpoint 节奏：30d 家族 step 0、每 60 步、末步；fine 家族每 720 步（含末步）；AGE III 家族每 250 步；雪/趋势家族每 20 步。
+checkpoint 节奏：30d 家族 step 0、每 60 步、末步；fine 家族每 720 步（含末步）；AGE III 家族每 300 步；雪/趋势家族每 20 步。

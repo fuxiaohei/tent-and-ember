@@ -35,20 +35,21 @@ type ConsumptionStrings struct {
 
 // GoalsStrings 是 goals 段（TS strings.goals）。
 type GoalsStrings struct {
-	AriaFmt   string            // goals.aria
-	Camp      string            // goals.camp
-	Founded   string            // goals.founded
-	Label     string            // goals.label
-	ToastFmt  string            // goals.toast
-	Age1      string            // goals.age.1
-	Age2      string            // goals.age.2
-	Age3      string            // goals.age.3
-	Age3Done  string            // goals.age3.done
-	Age3Tasks []string          // goals.age3.tasks（旧占位保留）
-	Age3Title string            // goals.age3.title
-	Age4Tasks []string          // goals.age4.tasks
-	Age4Title string            // goals.age4.title
-	Name      map[string]string // 25 键：goals
+	AriaPrefix string            // goals.aria 前缀："目标："/"Goal: "
+	AriaXP     string            // goals.aria 经验后缀：" 经验"/" experience"
+	Camp       string            // goals.camp
+	Founded    string            // goals.founded
+	Label      string            // goals.label
+	ToastFmt   string            // goals.toast
+	Age1       string            // goals.age.1
+	Age2       string            // goals.age.2
+	Age3       string            // goals.age.3
+	Age3Done   string            // goals.age3.done
+	Age3Tasks  []string          // goals.age3.tasks（旧占位保留）
+	Age3Title  string            // goals.age3.title
+	Age4Tasks  []string          // goals.age4.tasks
+	Age4Title  string            // goals.age4.title
+	Name       map[string]string // 25 键：goals
 }
 
 // CityReportStrings 是建城总结弹框文案（TS strings.cityReport）。
@@ -267,19 +268,20 @@ func init() {
 	en.Festival.TomorrowFmt = "Tomorrow is the %v — there is still time to confirm"
 	// —— goals ——
 	zhCN.Goals = GoalsStrings{
-		AriaFmt:   "目标：%v, %v, +%v 经验",
-		Camp:      "选一格放下营地",
-		Founded:   "镇志",
-		Label:     "目标",
-		ToastFmt:  "目标达成：%v · 经验 %v",
-		Age1:      "经验攒满就能升级营地",
-		Age2:      "经验攒满就能建镇",
-		Age3:      "完成 AGE III 目标就能建城",
-		Age3Done:  "建城完成",
-		Age3Tasks: []string{"建造采土场", "研究拓土科技"},
-		Age3Title: "AGE III",
-		Age4Tasks: []string{"建造镇公所", "研究机械科技"},
-		Age4Title: "AGE IV",
+		AriaPrefix: "目标：",
+		AriaXP:     " 经验",
+		Camp:       "选一格放下营地",
+		Founded:    "镇志",
+		Label:      "目标",
+		ToastFmt:   "目标达成：%v · 经验 %v",
+		Age1:       "经验攒满就能升级营地",
+		Age2:       "经验攒满就能建镇",
+		Age3:       "完成 AGE III 目标就能建城",
+		Age3Done:   "建城完成",
+		Age3Tasks:  []string{"建造采土场", "研究拓土科技"},
+		Age3Title:  "AGE III",
+		Age4Tasks:  []string{"建造镇公所", "研究机械科技"},
+		Age4Title:  "AGE IV",
 		Name: map[string]string{
 			"coin-purse": "攒下金币", "first-delivery": "收到第一车货", "first-trade": "做成第一笔交易",
 			"fishery": "建一座渔场", "grand-festival": "一年一节", "lumber-camp": "建一座伐木场",
@@ -293,19 +295,20 @@ func init() {
 		},
 	}
 	en.Goals = GoalsStrings{
-		AriaFmt:   "Goal: %v, %v, +%v experience",
-		Camp:      "Place your camp",
-		Founded:   "Chronicle",
-		Label:     "Goal",
-		ToastFmt:  "Goal reached: %v · Experience %v",
-		Age1:      "Fill the experience bar to upgrade the camp",
-		Age2:      "Fill the experience bar to found the town",
-		Age3:      "Complete the AGE III goals to finish the town",
-		Age3Done:  "Town complete",
-		Age3Tasks: []string{"Build the clay pit", "Research the land tech"},
-		Age3Title: "AGE III",
-		Age4Tasks: []string{"Build the town hall", "Research the machinery tech"},
-		Age4Title: "AGE IV",
+		AriaPrefix: "Goal: ",
+		AriaXP:     " experience",
+		Camp:       "Place your camp",
+		Founded:    "Chronicle",
+		Label:      "Goal",
+		ToastFmt:   "Goal reached: %v · Experience %v",
+		Age1:       "Fill the experience bar to upgrade the camp",
+		Age2:       "Fill the experience bar to found the town",
+		Age3:       "Complete the AGE III goals to finish the town",
+		Age3Done:   "Town complete",
+		Age3Tasks:  []string{"Build the clay pit", "Research the land tech"},
+		Age3Title:  "AGE III",
+		Age4Tasks:  []string{"Build the town hall", "Research the machinery tech"},
+		Age4Title:  "AGE IV",
 		Name: map[string]string{
 			"coin-purse": "Save up coins", "first-delivery": "Receive the first cart delivery",
 			"first-trade": "Make your first trade", "fishery": "Build a fishery",
@@ -357,12 +360,16 @@ func init() {
 	zhCN.Petition.DoneFmt = "%v 的愿望实现了"
 	zhCN.Petition.FallFmt = "%v 的愿望落空了"
 	zhCN.Petition.LeftFmt = "%v 天"
+	zhCN.Petition.LeftOneFmt = "%v 天"
 	zhCN.Petition.RaisedFmt = "%v 想要：%v"
 	zhCN.Petition.WantFmt = "%v 想要：%v · 还剩 %v"
 	en.Petition.BubbleAria = "A wish"
 	en.Petition.DoneFmt = "%v's wish came true"
 	en.Petition.FallFmt = "%v's wish went unfulfilled"
 	en.Petition.LeftFmt = "%v days"
+	en.Petition.LeftOneFmt = "%v day"
+	en.Petition.LeftOneFmt = "%v day"
+	zhCN.Petition.LeftOneFmt = "%v 天"
 	en.Petition.RaisedFmt = "%v wants: %v"
 	en.Petition.WantFmt = "%v wants: %v · %v left"
 	// —— photo ——

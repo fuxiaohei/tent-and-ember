@@ -3,7 +3,7 @@ package world
 // migration_system_test.go（TS test/world/migration.test.ts 的系统行为 1:1 翻译，
 // save 打补丁的机械换成迷你运行时直喂资源——语义照抄、读档类两例归 ⑩）。
 //
-// 迷你运行时：只挂被测系统的调度，资源手配——新系统暂不进 GameWorld 调度，
+// 迷你运行时：只挂被测系统的调度，资源手配（生产调度已进 GameSchedule，本文件隔离测试），
 // 这里就是它们的行为护栏。
 
 import (

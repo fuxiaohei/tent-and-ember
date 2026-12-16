@@ -788,6 +788,7 @@ func tradeTechItemStyle() core.Style {
 		BorderWidth:   1,
 		BorderColor:   core.RGBA(0xffffff, 0),
 		FlexGrow:      1,
+		FlexShrink:    core.Shrink(1), // TS flex: 1 1 0（缺 shrink 会被科技说明撑宽）
 		FlexBasis:     core.Pt(0),
 		Direction:     core.Column,
 		AlignItems:    core.AlignCenter,

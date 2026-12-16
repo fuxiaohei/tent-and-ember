@@ -105,7 +105,7 @@ var TradeResources = ecs.NewSystem("Game/TradeResources",
 // DeliverOrder 是交割订单：一次把整组货从仓储扣走、一口价金币当场面清——
 // 一手交货一手给钱。货不够 / 已交割 / 商队不在场都当没点（TS Game/DeliverOrder）。
 //
-// ⚠ 暂不进 index.go 调度（行为换代归 ⑩）；功能测试走迷你运行时直跑。
+// 已进 index.go / GameSchedule 调度；功能测试走迷你运行时直跑。
 var DeliverOrder = ecs.NewSystem("Game/DeliverOrder",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{
@@ -194,7 +194,7 @@ var DeliverOrder = ecs.NewSystem("Game/DeliverOrder",
 // 金币先营地后仓库扣，货按「营地 → 各仓库」放。金币不够 / 全城放不下整单都当没点，
 // 账不动（TS Game/BuyResources）。
 //
-// ⚠ 暂不进 index.go 调度（行为换代归 ⑩）。
+// 已进 index.go / GameSchedule 调度。
 var BuyResources = ecs.NewSystem("Game/BuyResources",
 	ecs.Spec{
 		Resources: map[string]ecs.ResourceAccess{

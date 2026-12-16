@@ -242,7 +242,7 @@ func (s *Scene) setNature(n *natureAssets) {
 // setVillagerAssets 村民套件装载完成（P4.5）：批次待重建。
 func (s *Scene) setVillagerAssets(v *villagerAssets) {
 	s.villagerAssets = v
-	setVillagerKit(v.kit) // 配方 / 色板查询共用一份
+	SetVillagerKit(v.kit) // 配方 / 色板查询共用一份
 	s.villagersDirty = true
 	s.syncCaravan() // 资产到了才能拼商队人 / 驴
 }

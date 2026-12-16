@@ -2,7 +2,7 @@ package world
 
 // upgrade_great_test.go（TS test/world/experience.test.ts 的建镇段语义翻译）：
 // 大营建镇——条件复核、摇第三格、扣费、经验清零进 AGE III、记 foundedAt、+4 闲人。
-// 系统暂不进调度——迷你运行时直跑。
+// 迷你运行时隔离直跑。
 
 import (
 	"testing"

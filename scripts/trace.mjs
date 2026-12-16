@@ -163,7 +163,7 @@ function buildSpecs() {
     checkpointEvery: 90,
     speedPlan: [],
     extraFarms: true,
-    note: '45 游戏日长局对拍：建镇（great-camp）/节庆的成功路径，checkpoint 每 90 步',
+    note: '45 游戏日 AGE I/II 长局：建造/交易/科技/客人/换茬与拒绝路径；建镇/节庆/订单成功路径见 seed-999-age3-220d，checkpoint 每 90 步',
   })
   // 囤货专攻档：订单量 = 日产 × 8~15 天（成熟镇量级），只囤不卖才交得割
   specs.push({
@@ -176,7 +176,7 @@ function buildSpecs() {
     speedPlan: [],
     hoardOrders: true,
     extraFarms: true,
-    note: '45 游戏日囤货档对拍：订单交割（deliverOrder）的成功路径，checkpoint 每 90 步',
+    note: '45 游戏日囤货/应价长局（含订单请求与拒绝路径）；订单交割成功路径见 seed-999-age3-220d，checkpoint 每 90 步',
   })
   for (const seed of SEEDS_30D) {
     const speed = SPEED_SEEDS.has(seed)
@@ -674,16 +674,6 @@ function makePolicy(spec) {
     // 1) 建造队列
     const now = view.seconds
     const marketIndex = st.queue.findIndex((wish) => wish.building === 'market')
-    if (process.env.TRACE_DEBUG === spec.name && step % 60 === 0) {
-      const wish = st.queue
-        .map((w) => {
-          const aff =
-            w.building === 'base-camp' || canAfford(view.storage, buildCostOf(w.building))
-          return `${w.building}${aff ? '(有)' : '(无)'}${w.spotBlocked ? '[无格]' : ''}`
-        })
-        .join(' ')
-      console.log(`[dbg] step=${step} day=${(now / DAY_GAME_SECONDS).toFixed(2)} 木=${view.storage.wood.toFixed(0)} 石=${view.storage.stone.toFixed(0)} 食=${view.storage.food.toFixed(0)} 币=${view.storage.coin.toFixed(0)} 队列: ${wish}`)
-    }
     for (let index = 0; index < st.queue.length; index++) {
       const wish = st.queue[index]
       const cost = wish.building === 'base-camp' ? [] : buildCostOf(wish.building)
@@ -1778,13 +1768,6 @@ function planRun(spec) {
     const cmds = policy.decide(world, step)
     for (const cmd of cmds) commands.push({ at: step - 1, ...cmd })
     runStep(world, cmds, spec.realSecondsPerStep)
-    if (process.env.TRACE_PROGRESS && step % 1200 === 0) {
-      const v = world.view()
-      const owned = world.save().tech?.owned ?? []
-      const supplyTotal = v.supplies.reduce((sum, home) => sum + home.plank + home.brick + home.tools, 0)
-      const storeBrief = v.stores.map((store) => `${store.coord.col},${store.coord.row}:${Math.round(store.total)}/${store.capacity}(pl${Math.round(store.stock.plank)},br${Math.round(store.stock.brick)},to${Math.round(store.stock.tools)})`).join(' ')
-      console.error(`[progress] ${spec.name} plan step=${step} day=${(v.seconds / DAY_GAME_SECONDS).toFixed(1)} age=${v.experience.age} xp=${v.experience.value}/${v.experience.cap} pop=${v.population.people} jobs=${v.population.jobs} work=${v.population.working} sites=${v.sites.length} cmds=${commands.length} tech=${owned.join(',')} city=${JSON.stringify(v.cityGoal)} supply=${supplyTotal} wood=${Math.round(v.storage.wood)} food=${Math.round(v.storage.food)} stone=${Math.round(v.storage.stone)} stores=${storeBrief}`)
-    }
   }
   return { commands, facts: policy.st, finalSeconds: world.view().seconds, finalView: world.view() }
 }
@@ -1881,10 +1864,6 @@ function captureRun(spec, commands) {
       }
     }
     if (want.has(step)) checkpoints.push({ step, state: snapshotState(world, step) })
-    if (process.env.TRACE_PROGRESS && step % 1200 === 0) {
-      const v = world.view()
-      console.error(`[progress] ${spec.name} capture step=${step} day=${(v.seconds / DAY_GAME_SECONDS).toFixed(1)} age=${v.experience.age} sites=${v.sites.length}`)
-    }
   }
   return { checkpoints, facts, finalSeconds: world.view().seconds }
 }
@@ -2169,45 +2148,6 @@ try {
       spec.steps = Math.min(spec.steps, Number(process.env.TRACE_STEPS))
     }
     const planned = planRun(spec)
-    if (process.env.TRACE_PLAN_ONLY) {
-      const v = planned.finalView
-      console.log(JSON.stringify({
-        name: spec.name, steps: spec.steps, commands: planned.commands.length,
-        seconds: v.seconds, age: v.experience.age, xp: v.experience.value, cap: v.experience.cap,
-        campUpgrade: v.campUpgrade, greatCampUpgrade: v.greatCampUpgrade,
-        tech: planned.finalView.trade.tech.owned,
-        cityGoal: v.cityGoal,
-        sites: v.sites.map((site) => ({ b: site.building, coord: site.coord, paused: site.paused, proc: site.process ?? null })),
-        commandStats: planned.commands.reduce((acc, cmd) => { acc[cmd.kind] = (acc[cmd.kind] ?? 0) + 1; return acc }, {}),
-        woodTrades: planned.commands.filter((cmd) => cmd.kind === 'trade' && cmd.lots.wood).slice(0, 12),
-        pauseCmds: planned.commands.filter((cmd) => cmd.kind === 'sitePause').slice(0, 20),
-        storage: v.storage,
-        supplies: v.supplies,
-        storesStock: v.stores.map((st) => ({ coord: st.coord, building: st.building, total: st.total, capacity: st.capacity, stock: st.stock })),
-        snow: v.snow,
-        diagnose: (() => {
-          const reasons = {}
-          let total = 0
-          const stocked = Object.fromEntries(Object.keys(v.storage).map((k) => [k, 999999]))
-          for (const cell of v.grid.cells) {
-            const tile = v.tiles.get(cell)
-            if (!tile || (tile.parcel ?? 1) === 1) continue
-            total += 1
-            const reason = placeBlock('migrant-camp', cell, v.tiles, v.sites, stocked, v.fieldSlots, v.caravanPost, v.roads, v.seconds)
-            const key = String(reason)
-            reasons[key] = (reasons[key] ?? 0) + 1
-            if (reason === null) break
-          }
-          const parcels = {}
-          for (const cell of v.grid.cells) {
-            const p = v.tiles.get(cell)?.parcel ?? 1
-            parcels[p] = (parcels[p] ?? 0) + 1
-          }
-          return { total, reasons, parcels, roads: v.roads.length, post: v.caravanPost, camps: v.sites.filter((s) => ['migrant-camp','clay-pit','iron-mine','brick-kiln','workshop'].includes(s.building)).map((s) => ({ b: s.building, coord: s.coord, parcel: v.tiles.get(s.coord)?.parcel ?? 1 })) }
-        })(),
-      }, null, 2))
-      continue
-    }
     // pass2：按命令回放采样（同 seed 同命令 = 同状态）
     const captured = captureRun(spec, planned.commands)
     const scenario = scenarioJSON(spec, tsRev, planned.commands, captured.checkpoints)

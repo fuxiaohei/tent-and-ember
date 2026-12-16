@@ -106,9 +106,9 @@ func init() {
 	// —— 贸易科技：v0.4.8 全部科技名/说明 + 数字卡模板 ——
 	zhTech := map[string]string{
 		"tree-planting": "植树", "corn": "玉米", "tax": "税收",
-		"cabbage-head": "包菜", "wheat-ear": "小麦", "stone-residence": "石造住宅",
-		"bricks": "砖窑", "dig-stone": "石料场", "tool-forge": "工坊",
-		"machinery": "机械", "stone-roads": "石板路", "land1": "新土地",
+		"cabbage-head": "包菜", "wheat-ear": "小麦", "stone-residence": "石院居所",
+		"bricks": "砖头", "dig-stone": "石料场", "tool-forge": "工具厂",
+		"machinery": "机械", "stone-roads": "石板路", "land1": "开拓土地",
 	}
 	enTech := map[string]string{
 		"tree-planting": "Tree planting", "corn": "Corn", "tax": "Taxation",
@@ -118,13 +118,13 @@ func init() {
 	}
 	zhBlurb := map[string]string{
 		"tree-planting":   "伐木场可以补种树",
-		"cabbage-head":    "种植园可以种包菜",
-		"wheat-ear":       "种植园可以种小麦",
+		"cabbage-head":    "种植园支持包菜田",
+		"wheat-ear":       "种植园支持小麦田",
 		"stone-residence": "居所可以升级成石院居所",
 		"bricks":          "解锁砖窑",
 		"dig-stone":       "采石场可以升级成石料场",
 		"tool-forge":      "解锁工坊",
-		"land1":           "解锁第二块土地",
+		"land1":           "解锁第二片地图",
 	}
 	enBlurb := map[string]string{
 		"tree-planting":   "Lumber camps can replant trees",
@@ -152,8 +152,8 @@ func init() {
 	en.Trade.Tech.CornBlurbFmt = "Plantations can grow corn: %v%% more food per field"
 	zhCN.Trade.Tech.TaxBlurbFmt = "每 %v 人每天 %v 金币"
 	en.Trade.Tech.TaxBlurbFmt = "%[2]v coins a day per %[1]v citizens"
-	zhCN.Trade.Tech.MachineryBlurbFmt = "全部生产效率 +%v%%（含采集）"
+	zhCN.Trade.Tech.MachineryBlurbFmt = "所有生产效率提升 %v%%（含采集）"
 	en.Trade.Tech.MachineryBlurbFmt = "All production efficiency +%v%% (including gathering)"
-	zhCN.Trade.Tech.StoneRoadsBlurbFmt = "所有道路变成石板路：行人和推车在路上快 %v%%"
+	zhCN.Trade.Tech.StoneRoadsBlurbFmt = "所有道路变成石板路：路面上的行人与推车速度 +%v%%"
 	en.Trade.Tech.StoneRoadsBlurbFmt = "All roads become stone roads: walkers and carts %v%% faster on them"
 }

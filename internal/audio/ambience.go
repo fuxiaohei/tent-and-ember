@@ -151,6 +151,10 @@ type ambience struct {
 	targets          AmbienceLevels
 	mutedShorts      bool // 调试开关：排期短声静音
 	disposed         bool
+	paused           bool // 应用后台（LifecycleBackground）：床暂停、排期停
+	silenced         bool // 音效开关关闭（sfxBus=0）：静音但保留目标，重开恢复
+	birdStop         func() bool
+	insectStop       func() bool
 }
 
 func newAmbience(m *Mixer) *ambience {
@@ -172,6 +176,15 @@ func (a *ambience) setLevels(next AmbienceLevels) {
 		return
 	}
 	a.targets = next
+	a.applyLevels()
+}
+
+// applyLevels 把当前 targets 落到床与排期；后台 / 音效关闭时只记目标不启声。
+func (a *ambience) applyLevels() {
+	if a.disposed || a.paused || a.silenced {
+		return
+	}
+	next := a.targets
 	// 按需建 / 拆床（P6 沙沙声根因绕法）：平台 AudioOpen 只存 volume 不设
 	// native、AudioSet 又判"值未变"不发命令 → 起播默认音量恒响。不需要的床
 	// 干脆不建 / 不播（rain=0 时没有雨床 = 没有沙沙），要响的床起播即正确音量。
@@ -202,8 +215,13 @@ func (a *ambience) setLevels(next AmbienceLevels) {
 func (a *ambience) schedule(lo, hi float64, bird bool) {
 	wait := time.Duration((lo + a.rng.next()*(hi-lo)) * float64(time.Second))
 	a.m.cx.Run(func() {
-		a.m.cx.AfterFunc(wait, func() {
-			if a.disposed {
+		stop := a.m.cx.AfterFunc(wait, func() {
+			if bird {
+				a.birdStop = nil
+			} else {
+				a.insectStop = nil
+			}
+			if a.disposed || a.paused || a.silenced {
 				return
 			}
 			target := a.targets.Insects
@@ -223,7 +241,49 @@ func (a *ambience) schedule(lo, hi float64, bird bool) {
 			}
 			a.schedule(lo, hi, bird)
 		})
+		if bird {
+			a.birdStop = stop
+		} else {
+			a.insectStop = stop
+		}
 	})
+}
+
+// cancelSchedules 停掉鸟 / 虫排期（静音 / 后台 / dispose 用）。
+func (a *ambience) cancelSchedules() {
+	if a.birdStop != nil {
+		a.birdStop()
+		a.birdStop = nil
+	}
+	if a.insectStop != nil {
+		a.insectStop()
+		a.insectStop = nil
+	}
+	a.birdOn, a.insectOn = false, false
+}
+
+// pause 应用后台：暂停循环床并停排期（回前台 resume 继续）。
+func (a *ambience) pause() {
+	if a.disposed || a.paused {
+		return
+	}
+	a.paused = true
+	a.cancelSchedules()
+	if a.rain != nil {
+		a.rain.Pause()
+	}
+	if a.wind != nil {
+		a.wind.Pause()
+	}
+}
+
+// resume 应用回前台：恢复循环床与排期（若音效已关则保持静音，等 restore）。
+func (a *ambience) resume() {
+	if a.disposed || !a.paused {
+		return
+	}
+	a.paused = false
+	a.applyLevels()
 }
 
 // fire 响一声短鸣（bird=一串啁啾变体 / insect=单唧变体；固定盐随机选变体）。
@@ -244,17 +304,27 @@ func (a *ambience) fire(bird bool) {
 	a.m.playShortNoCooldown("ambience:"+name+string(rune('0'+variant)), level*ambienceListenTrim) // busGain 烘进 WAV
 }
 
-// silence 关音效时四层一起静（TS 同 sfxBus）。
+// silence 关音效时四层一起静（TS 同 sfxBus）：停排期、床音量归零，目标保留。
 func (a *ambience) silence() {
+	a.silenced = true
+	a.cancelSchedules()
 	setPlayerVolume(a.m, a.rain, 0)
 	setPlayerVolume(a.m, a.wind, 0)
-	a.birdOn, a.insectOn = false, false
+}
+
+// restore 重开音效：按当前 targets 恢复床与排期（后台中则由 resume 接管）。
+func (a *ambience) restore() {
+	if a.disposed || !a.silenced {
+		return
+	}
+	a.silenced = false
+	a.applyLevels()
 }
 
 // dispose 停床与排期（TS dispose）。
 func (a *ambience) dispose() {
 	a.disposed = true
-	a.birdOn, a.insectOn = false, false
+	a.cancelSchedules()
 	if a.rain != nil {
 		a.rain.Pause()
 		a.rain.Close()
@@ -301,6 +371,8 @@ func (a *ambience) ensureBed(slot **audio.Player, uri string, target float64) {
 		log.Printf("tiny-town/audio: 床起 %s（→%.3f）", uri, target)
 		*slot = newLoopPlayer(a.m, uri, false)
 		setPlayerVolume(a.m, *slot, 0)
+	} else if (*slot).State() == audio.PlayerPaused {
+		(*slot).Play(nil)
 	}
 	rampPlayer(a.m, *slot, target, AmbienceFadeSeconds)
 }

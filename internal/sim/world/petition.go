@@ -4,7 +4,7 @@ package world
 // 愿望了结——实现有奖、落空罚心情。一条且只有一条；festival 愿望在那场节没办成时
 // 当场落空，不等 dueAt。
 //
-// ⚠ 暂不进 index.go 调度（行为换代归 ⑩）；功能测试走迷你运行时直跑。
+// 已进 index.go / GameSchedule 调度（SettlePetitions）；功能测试走迷你运行时直跑。
 
 import (
 	sim "tiny-town-go/internal/sim"

@@ -109,7 +109,7 @@ func goalWishLine(t i18n.Strings, d GoalBarData) string {
 	if info.Building != nil {
 		building = t.Assets.Buildings[*info.Building]
 	}
-	left := fmt.Sprintf(t.Petition.LeftFmt, int(math.Ceil(info.Left/sim.DayGameSeconds)))
+	left := t.PetitionLeft(int(math.Ceil(info.Left / sim.DayGameSeconds)))
 	return fmt.Sprintf(t.Petition.WantFmt, info.Name, t.PetitionWishText(info.Kind, building), left)
 }
 
@@ -118,12 +118,12 @@ func goalWishLine(t i18n.Strings, d GoalBarData) string {
 // goals.aria 是分支模板，这里按 TS 分支手拼（AriaFmt 全带形态只作对照）。
 func goalAria(t i18n.Strings, d GoalBarData) string {
 	text := goalText(t, d)
-	aria := t.Goals.Label + "：" + text
+	aria := t.Goals.AriaPrefix + text
 	if p := goalProgressText(d); p != "" {
 		aria += ", " + p
 	}
 	if xp := goalXPText(d); xp != "" {
-		aria += ", " + xp + " 经验"
+		aria += ", " + xp + t.Goals.AriaXP
 	}
 	if wish := goalWishLine(t, d); wish != "" {
 		aria += " · " + wish

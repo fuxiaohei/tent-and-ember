@@ -1,6 +1,6 @@
 {
   "name": "seed-7777-45d-hoard",
-  "note": "45 游戏日囤货档对拍：订单交割（deliverOrder）的成功路径，checkpoint 每 90 步",
+  "note": "45 游戏日囤货/应价长局（含订单请求与拒绝路径）；订单交割成功路径见 seed-999-age3-220d，checkpoint 每 90 步",
   "tsRev": "354c5b9",
   "frame": {
     "cols": 32,
