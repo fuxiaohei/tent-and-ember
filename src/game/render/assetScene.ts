@@ -15,12 +15,14 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshBasicNodeMaterial,
   type Material,
+  type TypedArray,
   OrthographicCamera,
   Scene,
   Vector3,
@@ -37,6 +39,13 @@ import {
 } from '@src/game/core/hex/specimens'
 import { FIELDS } from '@src/game/models/fields/registry'
 import { CROP_WIND, createSwayMaterial } from '@src/game/render/swayMaterial'
+import {
+  buildTerrainTile,
+  collectTerrainTileColors,
+  type TerrainTileBatch,
+} from '@src/game/models/terrain/tileModel'
+import { terrainTileColorsOf } from '@src/game/models/terrain/tilePalette'
+import { createBladeMaterial } from '@src/game/render/bladeMaterial'
 import { villagerRecipe } from '@src/game/models/villager/villagerRecipe'
 import { buildVillagerCart } from '@src/game/models/villager/villagerCart'
 import { buildVillagerGeometry } from '@src/game/models/villager/villagerModel'
@@ -116,6 +125,8 @@ const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 const VERTICAL_MARGIN = 0.2
 /** 幼林预览：色阶往亮尖顶那边提多少（越小越接近成林） */
 const YOUNG_TINT = 0.35
+/** 地形素材的内容高度：草叶最高的那档，取景的上边缘按它算 */
+const TILE_TOP = 0.3
 /** 单格描边 */
 const OUTLINE_COLOR = '#c5c0b6'
 /** 夜空：底色、顶点色冷调与描边；白天用纯白与透明清屏 */
@@ -183,6 +194,9 @@ interface ContentExtent {
   readonly x: number
   readonly z: number
   readonly halfWidth: number
+  /** 内容高度与进深：上留白按它算（树是树顶 / 树冠摊开，地形样张是草高 / 格子进深） */
+  readonly top: number
+  readonly depth: number
 }
 
 /**
@@ -199,8 +213,8 @@ function frame(
   extent: ContentExtent,
 ): void {
   const above =
-    TREE_TOP * Math.cos(DEFAULT_ELEVATION) +
-    TREE_SPREAD * Math.sin(DEFAULT_ELEVATION) +
+    extent.top * Math.cos(DEFAULT_ELEVATION) +
+    extent.depth * Math.sin(DEFAULT_ELEVATION) +
     VERTICAL_MARGIN
   const below = HEX_SIZE * Math.sin(DEFAULT_ELEVATION) + VERTICAL_MARGIN
   const pixelsPerUnit = Math.min(
@@ -290,6 +304,8 @@ export async function createAssetPanel(
   }
   const flagMaterial = materialOf(createFlagMaterial(time, sceneTint))
   const villagerBodyMaterial = materialOf(createVillagerBodyMaterial(sceneTint))
+  // 草叶 / 花头的实例材质：弯、摆与颜色都按实例属性走
+  const bladeMaterial = materialOf(createBladeMaterial(time, sceneTint, seasonBlend))
 
   /** 当前这一格的几何：换样张时整组丢掉 */
   let content: Group | null = null
@@ -317,6 +333,10 @@ export async function createAssetPanel(
   let depositColorAttribute: Float32BufferAttribute | null = null
   /** 这一格画的那批树（样张的林子或营地边的幼树）：换季要按它重算「后」那一份色 */
   let treeBatch: TreeBatch | null = null
+  /** 地形素材的草皮台：换季同样只重算「后」那一份色 */
+  let terrainBatch: TerrainTileBatch | null = null
+  /** 草叶 / 花头的实例网格：换样张时整批释放 */
+  let instanceMeshes: InstancedMesh[] = []
   /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
   let camp: MountedBuilding | null = null
   /** 村民：一格里每个人各一副骨架，每帧把待机姿态写上去（相位错开，不齐步走） */
@@ -329,7 +349,13 @@ export async function createAssetPanel(
   let young = false
 
   /** 当前样张铺几格的取景范围：双格建筑围着两格的中心转 */
-  let extent: ContentExtent = { x: 0, z: 0, halfWidth: HEX_SIZE + CONTENT_MARGIN }
+  let extent: ContentExtent = {
+    x: 0,
+    z: 0,
+    halfWidth: HEX_SIZE + CONTENT_MARGIN,
+    top: TREE_TOP,
+    depth: TREE_SPREAD,
+  }
 
   const geometryOf = (positions: number[]): BufferGeometry => {
     const geometry = new BufferGeometry().setAttribute(
@@ -366,11 +392,14 @@ export async function createAssetPanel(
     camp = null
     villagers = []
     donkeys = []
+    for (const mesh of instanceMeshes) mesh.dispose()
+    instanceMeshes = []
     fillColorAttribute = null
     fillColorNextAttribute = null
     rockColorAttribute = null
     depositColorAttribute = null
     treeBatch = null
+    terrainBatch = null
     if (content === null) return
     scene.remove(content)
     for (const geometry of geometries) geometry.dispose()
@@ -419,7 +448,34 @@ export async function createAssetPanel(
     const centerX = centers.reduce((sum, center) => sum + center.x, 0) / centers.length
     const centerZ = centers.reduce((sum, center) => sum + center.z, 0) / centers.length
     const spread = Math.max(...centers.map((center) => Math.hypot(center.x - centerX, center.z - centerZ)))
-    extent = { x: centerX, z: centerZ, halfWidth: HEX_SIZE + CONTENT_MARGIN + spread }
+    extent = {
+      x: centerX,
+      z: centerZ,
+      halfWidth: HEX_SIZE + CONTENT_MARGIN + spread,
+      // 地形素材只有一点草高：取景跟平铺的树 / 建筑分开算，样张才不掉在画面底上
+      top: specimen.kind === 'terrain' ? TILE_TOP : TREE_TOP,
+      depth: specimen.kind === 'terrain' ? HEX_SIZE : TREE_SPREAD,
+    }
+
+    // 地形素材自带一块草皮台：不铺平地填色、不描格线，台沿就是边界；
+    // 草叶 / 花头是实例：一份单件几何画 N 遍，弯、摆与颜色在材质里按实例属性走
+    if (specimen.kind === 'terrain') {
+      const batch = buildTerrainTile(specimen, terrainTileColorsOf(season, snowed))
+      terrainBatch = batch
+      group.add(new Mesh(adopt(batch.geometry), treeMaterial))
+      for (const pack of [batch.blades, batch.heads]) {
+        if (pack.count === 0) continue
+        adopt(pack.geometry)
+        const mesh = new InstancedMesh(pack.geometry, bladeMaterial, pack.count)
+        mesh.instanceMatrix.array.set(pack.matrices)
+        // 单件几何在原点、实例散布整格：包围球算不出实例范围，不裁
+        mesh.frustumCulled = false
+        instanceMeshes.push(mesh)
+        group.add(mesh)
+      }
+      animates = true
+      return
+    }
 
     // 地面：每格的顶点色就是它自己的地形色；样张固定取第 0 格的花样
     const fill = geometryOf(buildFillPositions(tiles))
@@ -667,10 +723,15 @@ export async function createAssetPanel(
   const settleSeasonFade = (): void => {
     if (!fading) return
     const t = seasonBlend.value
+    /** 两份颜色数组：淡完把「后」落成「前」（顶点色与实例色同一套接） */
+    type Fadeable = { readonly array: TypedArray; needsUpdate: boolean }
     for (const [now, next] of [
       [fillColorAttribute, fillColorNextAttribute],
       [treeBatch?.colors ?? null, treeBatch?.colorsNext ?? null],
-    ] as const) {
+      [terrainBatch?.colors ?? null, terrainBatch?.colorsNext ?? null],
+      [terrainBatch?.blades.colorsNow ?? null, terrainBatch?.blades.colorsNext ?? null],
+      [terrainBatch?.heads.colorsNow ?? null, terrainBatch?.heads.colorsNext ?? null],
+    ] as (readonly [Fadeable | null, Fadeable | null])[]) {
       if (now === null || next === null) continue
       for (let index = 0; index < now.array.length; index++) {
         now.array[index] += (next.array[index]! - now.array[index]!) * t
@@ -698,6 +759,15 @@ export async function createAssetPanel(
         collectTreeColors(treeBatch.items, treeColorsOf(next, snow)),
       )
       treeBatch.colorsNext.needsUpdate = true
+    }
+    if (terrainBatch !== null && currentSpecimen.kind === 'terrain') {
+      const sets = collectTerrainTileColors(currentSpecimen, terrainTileColorsOf(next, snow))
+      terrainBatch.colorsNext.array.set(sets.surface)
+      terrainBatch.blades.colorsNext.array.set(sets.blades)
+      terrainBatch.heads.colorsNext.array.set(sets.heads)
+      terrainBatch.colorsNext.needsUpdate = true
+      terrainBatch.blades.colorsNext.needsUpdate = true
+      terrainBatch.heads.colorsNext.needsUpdate = true
     }
     // 石与矿点没有淡化缓冲：同帧整份换掉（雪只改顶点色，三角形数不变）
     const cover = snow ? 1 : 0

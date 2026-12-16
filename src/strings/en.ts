@@ -26,6 +26,7 @@ import type {
   FieldId,
   PartId,
   PartFamily,
+  TerrainTileId,
   VillagerId,
 } from '@src/game/core/hex/specimens'
 import type { Terrain } from '@src/game/core/hex/terrain'
@@ -870,12 +871,22 @@ export const en = {
     group: (name: string, count: number) => `${name} (${count})`,
     /** 侧栏分组名：键要覆盖所有 AssetGroupId，漏一个类型检查就报错 */
     groups: {
+      terrain: 'Terrain',
       resources: 'Resources',
       buildings: 'Buildings',
       parts: 'Parts',
       fields: 'Fields',
       villagers: 'Villagers',
     } satisfies Record<AssetGroupId, string>,
+    /** 地形素材读值：键要覆盖所有 TerrainTileId，漏一个类型检查就报错 */
+    terrain: {
+      'grass-tile': 'Grass ground',
+      'meadow-tile': 'Flower meadow',
+      'forest-tile': 'Forest floor',
+      'rocky-tile': 'Stone ground',
+      'gravel-tile': 'Gravel ground',
+      'flat-tile': 'Dirt ground',
+    } satisfies Record<TerrainTileId, string>,
     /** 侧栏最后一个分类：图标墙没有样张，底下按用途分档 */
     icons: 'Icons',
     /** Icons 下的三档：键要覆盖所有 IconGroupId，漏一个类型检查就报错 */

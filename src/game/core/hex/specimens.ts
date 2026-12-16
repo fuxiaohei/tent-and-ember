@@ -53,6 +53,27 @@ export interface GroundSpecimen {
   readonly deposits: readonly DepositPlacement[]
 }
 
+/** 地形素材样张 id：六种「一格地表」素材，每种一种画法 */
+export type TerrainTileId =
+  | 'grass-tile'
+  | 'meadow-tile'
+  | 'forest-tile'
+  | 'rocky-tile'
+  | 'gravel-tile'
+  | 'flat-tile'
+
+/**
+ * 一张地形素材样张：一格带细节的地表（草叶 / 小花 / 石板 / 碎石…），自己铺满整格。
+ * 造型在 `game/models/terrain/`，这里只登记叫什么、对应哪种地形与摆位随机流的种子。
+ */
+export interface TerrainSpecimen {
+  readonly kind: 'terrain'
+  readonly id: TerrainTileId
+  readonly terrain: Terrain
+  /** 摆位随机流：同一份种子永远同一张样张 */
+  readonly seed: number
+}
+
 /** 建筑：每加一座新建筑就往这个联合类型里加 */
 export type BuildingId =
   | 'base-camp'
@@ -217,6 +238,7 @@ export interface CaravanSpecimen {
 
 /** 素材页能展示的任何一件：地面元素、建筑、构件、田地、村民与商队 */
 export type AssetSpecimen =
+  | TerrainSpecimen
   | GroundSpecimen
   | BuildingSpecimen
   | PartSpecimen
@@ -226,7 +248,7 @@ export type AssetSpecimen =
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
-export type AssetGroupId = 'resources' | 'buildings' | 'parts' | 'fields' | 'villagers'
+export type AssetGroupId = 'terrain' | 'resources' | 'buildings' | 'parts' | 'fields' | 'villagers'
 
 export interface AssetGroup {
   readonly id: AssetGroupId
@@ -300,6 +322,7 @@ function centerItems<T extends TileCoord & { readonly x: number; readonly z: num
  */
 export function buildAssetGroups(): AssetGroup[] {
   return [
+    { id: 'terrain', specimens: buildTerrainSpecimens() },
     { id: 'resources', specimens: buildGroundSpecimens() },
     { id: 'buildings', specimens: buildBuildingSpecimens() },
     { id: 'parts', specimens: buildPartSpecimens() },
@@ -460,6 +483,27 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
     { kind: 'caravan', id: 'villagers-caravan-walk', terrain: 'grass', setup: 'walk' },
     { kind: 'caravan', id: 'villagers-caravan-camp', terrain: 'grass', setup: 'camp' },
   ]
+}
+
+/**
+ * 地形素材样张表：造型在 `models/terrain/` 里，这里只登记叫什么、对应哪种地形。
+ * 键覆盖所有 `TerrainTileId`（漏一个编译就报错），键序就是素材页侧栏「地标」从上到下的顺序。
+ */
+const TERRAIN_SHEET = {
+  'grass-tile': { terrain: 'grass', seed: 11 },
+  'meadow-tile': { terrain: 'meadow', seed: 23 },
+  'forest-tile': { terrain: 'forest', seed: 37 },
+  'rocky-tile': { terrain: 'rocky', seed: 51 },
+  'gravel-tile': { terrain: 'gravel', seed: 68 },
+  'flat-tile': { terrain: 'flat', seed: 84 },
+} satisfies Record<TerrainTileId, { terrain: Terrain; seed: number }>
+
+export function buildTerrainSpecimens(): TerrainSpecimen[] {
+  return (Object.keys(TERRAIN_SHEET) as TerrainTileId[]).map((id) => ({
+    kind: 'terrain',
+    id,
+    ...TERRAIN_SHEET[id],
+  }))
 }
 
 /** 生成四张地面样张（每次调用都自重算，结果确定） */

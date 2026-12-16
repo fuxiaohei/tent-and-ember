@@ -1,5 +1,5 @@
 /**
- * 素材页：左侧栏按 Resources / Buildings / Parts / Fields / Villagers 分组折叠（手风琴，一次展开一组；
+ * 素材页：左侧栏按 Terrain / Resources / Buildings / Parts / Fields / Villagers 分组折叠（手风琴，一次展开一组；
  * Parts 里的二级分类同款折叠，一次展开一类），
  * 右侧四宫格按 45° / 135° / 225° / 315° 展示选中的那一件；
  * 第一格右上角的放大按钮可以把它铺满整块四宫格。
@@ -221,6 +221,7 @@ export function AssetsView() {
 
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
+    if (specimen.kind === 'terrain') return strings.assets.terrain[specimen.id]
     if (specimen.kind === 'part') return strings.assets.parts[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
     if (specimen.kind === 'villager' || specimen.kind === 'caravan') {
