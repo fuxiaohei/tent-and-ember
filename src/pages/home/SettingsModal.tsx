@@ -38,6 +38,8 @@ interface SettingsModalProps {
   readonly autoSaveOn: boolean
   readonly onToggleAutoSave: () => void
   readonly onClose: () => void
+  /** 启动页：弹窗中心对齐右侧配置区（左栏 380px 之外） */
+  readonly startAligned?: boolean
   /** 以下只在局内设置里有：开局页没有局内存档 / 季节天气预览 */
   readonly weatherFlowOn?: boolean
   readonly onToggleWeatherFlow?: () => void
@@ -137,7 +139,13 @@ export function SettingsModal(props: SettingsModalProps) {
   onCleanup(() => window.removeEventListener('keydown', onKeyDown))
 
   return (
-    <div class="home_modal" role="dialog" aria-modal="true" aria-label={strings.settings.title}>
+    <div
+      class="home_modal"
+      classList={{ 'home_modal-start': props.startAligned === true }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={strings.settings.title}
+    >
       <div class="home_modal-backdrop" onClick={() => props.onClose()} />
       <div class="home_modal-card home_settings-modal" ref={card} tabIndex={-1}>
         <div class="home_settings-head">

@@ -2420,6 +2420,13 @@ button.home_villager-link:focus-visible {
   backdrop-filter: blur(2px);
 }
 
+/* 启动页设置弹窗：内容区中心与右侧配置面板对齐（左栏 380px） */
+@media (min-width: 1080px) {
+  .home_modal-start {
+    padding-left: 380px;
+  }
+}
+
 .home_modal-card {
   position: relative;
   display: flex;

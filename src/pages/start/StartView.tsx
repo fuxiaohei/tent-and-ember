@@ -117,6 +117,7 @@ export function StartView() {
 
   /** 点 New Game:展开配置区,首次进入才掷种子,名字从种子派生 */
   const openNewGame = (): void => {
+    setSettingsOpen(false)
     if (panel() === 'new') return
     if (!pickedOnce) {
       pickedOnce = true
@@ -125,6 +126,18 @@ export function StartView() {
       setNameError(false)
     }
     setPanel('new')
+  }
+
+  /** 点 Load Game:只保留右侧配置面板,关掉设置弹窗 */
+  const openLoadGame = (): void => {
+    setSettingsOpen(false)
+    setPanel('load')
+  }
+
+  /** 点游戏设置:关掉右侧配置面板,只保留设置弹窗 */
+  const openSettings = (): void => {
+    setPanel(null)
+    setSettingsOpen(true)
   }
 
   /** 进入 loading 并定局:New Game 的 Start 与载入存档走同一条；地形档存档优先 */
@@ -269,7 +282,7 @@ export function StartView() {
               type="button"
               class="start_card"
               classList={{ 'start_card-active': panel() === 'load' }}
-              onClick={() => setPanel('load')}
+              onClick={openLoadGame}
             >
               <span class="start_card-label">
                 <IconLoad size={20} />
@@ -279,7 +292,7 @@ export function StartView() {
             <button
               type="button"
               class="start_card"
-              onClick={() => setSettingsOpen(true)}
+              onClick={openSettings}
             >
               <span class="start_card-label">
                 <IconSettings size={20} />
@@ -329,6 +342,7 @@ export function StartView() {
       </Show>
       <Show when={game() === null && settingsOpen()}>
         <SettingsModal
+          startAligned
           musicVolume={musicVolume()}
           onPickMusicVolume={pickMusicVolume}
           sfxVolume={sfxVolume()}
