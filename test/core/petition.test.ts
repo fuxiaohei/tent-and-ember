@@ -45,7 +45,7 @@ const has = (pool: readonly PetitionWish[], kind: string): boolean =>
   kinds(pool).includes(kind)
 
 describe('请愿的池子', () => {
-  it('砖窑愿望看科技；升级系归一：石造居所不再求居所、石料场不再求采石场，控制组照常进池', () => {
+  it('请愿池：升级系归一与四类愿望进池条件（够格进、不够格不进）', () => {
     expect({
       locked: has(petitionPoolOf(basePool), 'building:brick-kiln'),
       unlocked: has(petitionPoolOf({ ...basePool, techs: ['bricks'] }), 'building:brick-kiln'),
@@ -64,10 +64,7 @@ describe('请愿的池子', () => {
       stoneYard: false,
       timber: false,
     })
-  })
-
-  it('四类愿望的进池条件各一对：够格进、不够格不进', () => {
-    return expect({
+    expect({
       // building：当前纪元可建、镇上还没有（含在建）的各一条
       age2: kinds(petitionPoolOf(basePool)),
       age1: kinds(petitionPoolOf({ ...basePool, age: 1 })),
@@ -162,6 +159,7 @@ describe('请愿的池子', () => {
       cornNotBought: false,
     })
   })
+
 })
 
 describe('请愿的摇号与了结', () => {
@@ -187,84 +185,85 @@ describe('请愿的摇号与了结', () => {
     })
   })
 
-  it('实现判定四条各一正一反，升级系建成算同族实现', () => {
-    const wish = (kind: Petition['kind'], building?: Petition['building']): Petition => ({
-      kind,
-      ...(building === undefined ? {} : { building }),
-      villagerId: 0,
-      raisedAt: at,
-      dueAt: at + PETITION_LIFE_GAME_SECONDS,
-    })
-    const target = festivalAt(1, 77)
-    const world: PetitionWorld = {
-      built: ['lumber-camp'],
-      mealChoices: ['food', 'fish'],
-      crops: ['berry'],
-      festival: { lastFestivalAt: null, lastResult: null },
-      seed: 77,
+  it('请愿了结：实现判定四条正反与升级系同族，普通愿望到 dueAt、festival 当场落空', () => {
+    {
+      const wish = (kind: Petition['kind'], building?: Petition['building']): Petition => ({
+        kind,
+        ...(building === undefined ? {} : { building }),
+        villagerId: 0,
+        raisedAt: at,
+        dueAt: at + PETITION_LIFE_GAME_SECONDS,
+      })
+      const target = festivalAt(1, 77)
+      const world: PetitionWorld = {
+        built: ['lumber-camp'],
+        mealChoices: ['food', 'fish'],
+        crops: ['berry'],
+        festival: { lastFestivalAt: null, lastResult: null },
+        seed: 77,
+      }
+      expect({
+        // building：那座建成 / 还没建成；升级系算同族
+        built: petitionFulfilled(wish('building', 'lumber-camp'), world),
+        unbuilt: petitionFulfilled(wish('building', 'quarry'), world),
+        family: petitionFulfilled(wish('building', 'residence'), {
+          ...world,
+          built: ['stone-residence'],
+        }),
+        // smoked-fish：勾进 / 没勾
+        picked: petitionFulfilled(wish('smoked-fish'), { ...world, mealChoices: ['food', 'smoked-fish'] }),
+        unpicked: petitionFulfilled(wish('smoked-fish'), world),
+        // festival：那场办成 / 没办
+        held: petitionFulfilled(wish('festival'), {
+          ...world,
+          festival: { lastFestivalAt: target, lastResult: 'grand' },
+        }),
+        missed: petitionFulfilled(wish('festival'), {
+          ...world,
+          festival: { lastFestivalAt: target, lastResult: 'missed' },
+        }),
+        // corn：有园改种 / 还都种着莓果
+        corn: petitionFulfilled(wish('corn'), { ...world, crops: ['berry', 'corn'] }),
+        berries: petitionFulfilled(wish('corn'), world),
+      }).toEqual({
+        built: true,
+        unbuilt: false,
+        family: true,
+        picked: true,
+        unpicked: false,
+        held: true,
+        missed: false,
+        corn: true,
+        berries: false,
+      })
     }
-    return expect({
-      // building：那座建成 / 还没建成；升级系算同族
-      built: petitionFulfilled(wish('building', 'lumber-camp'), world),
-      unbuilt: petitionFulfilled(wish('building', 'quarry'), world),
-      family: petitionFulfilled(wish('building', 'residence'), {
-        ...world,
-        built: ['stone-residence'],
-      }),
-      // smoked-fish：勾进 / 没勾
-      picked: petitionFulfilled(wish('smoked-fish'), { ...world, mealChoices: ['food', 'smoked-fish'] }),
-      unpicked: petitionFulfilled(wish('smoked-fish'), world),
-      // festival：那场办成 / 没办
-      held: petitionFulfilled(wish('festival'), {
-        ...world,
-        festival: { lastFestivalAt: target, lastResult: 'grand' },
-      }),
-      missed: petitionFulfilled(wish('festival'), {
-        ...world,
-        festival: { lastFestivalAt: target, lastResult: 'missed' },
-      }),
-      // corn：有园改种 / 还都种着莓果
-      corn: petitionFulfilled(wish('corn'), { ...world, crops: ['berry', 'corn'] }),
-      berries: petitionFulfilled(wish('corn'), world),
-    }).toEqual({
-      built: true,
-      unbuilt: false,
-      family: true,
-      picked: true,
-      unpicked: false,
-      held: true,
-      missed: false,
-      corn: true,
-      berries: false,
-    })
-  })
-
-  it('落空时机：普通愿望到 dueAt；festival 愿望那场没确认就当场落空', () => {
-    // 愿望在节前两天提出（进池条件保证的窗口）：截止先于 3 天到期
-    const raised = gameSecondsOf(1, festivalSeasonOfYear(1, 77), 2, 9)
-    const plain: Petition = {
-      kind: 'corn',
-      villagerId: 0,
-      raisedAt: raised,
-      dueAt: raised + PETITION_LIFE_GAME_SECONDS,
+    {
+      // 愿望在节前两天提出（进池条件保证的窗口）：截止先于 3 天到期
+      const raised = gameSecondsOf(1, festivalSeasonOfYear(1, 77), 2, 9)
+      const plain: Petition = {
+        kind: 'corn',
+        villagerId: 0,
+        raisedAt: raised,
+        dueAt: raised + PETITION_LIFE_GAME_SECONDS,
+      }
+      const festival: Petition = { ...plain, kind: 'festival' }
+      const target = festivalAt(1, 77)
+      expect({
+        // 指向的确实是提出后的第一场
+        target: petitionFestivalAt(festival, 77) === target,
+        plain: petitionFallAt(plain, 77, null) - plain.dueAt,
+        unconfirmed: petitionFallAt(festival, 77, null) === festivalDeadlineAt(1, 77),
+        confirmed: petitionFallAt(festival, 77, target) === festival.dueAt,
+        // 当场落空的那一刻早于 3 天到期
+        early: festivalDeadlineAt(1, 77) < festival.dueAt,
+      }).toEqual({
+        target: true,
+        plain: 0,
+        unconfirmed: true,
+        confirmed: true,
+        early: true,
+      })
     }
-    const festival: Petition = { ...plain, kind: 'festival' }
-    const target = festivalAt(1, 77)
-    return expect({
-      // 指向的确实是提出后的第一场
-      target: petitionFestivalAt(festival, 77) === target,
-      plain: petitionFallAt(plain, 77, null) - plain.dueAt,
-      unconfirmed: petitionFallAt(festival, 77, null) === festivalDeadlineAt(1, 77),
-      confirmed: petitionFallAt(festival, 77, target) === festival.dueAt,
-      // 当场落空的那一刻早于 3 天到期
-      early: festivalDeadlineAt(1, 77) < festival.dueAt,
-    }).toEqual({
-      target: true,
-      plain: 0,
-      unconfirmed: true,
-      confirmed: true,
-      early: true,
-    })
   })
 
   it('提出节点卡在 09:00：没过就今天、过了（含正好卡点）就明天', () => {

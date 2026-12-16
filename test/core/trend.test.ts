@@ -116,7 +116,7 @@ describe('资源趋势净速率', () => {
     }).toEqual({ day: 4, night: 0, winter: 0, noRipe: 0, corn: 6 })
   })
 
-  it('口粮按勾选货的存量加权拆分；熏鱼按 3 份折，某货存量 0 就不担份额', () => {
+  it('消耗趋势：口粮按勾选存量加权（熏鱼 3 份），柴火 / 维护按人座摊、冬天与 AGE 门槛生效', () => {
     // 4 人平时每人 1/12 份；食物与鱼各半存量 → 各担一半
     const even = resourceRates(
       facts({ people: 4, stock: stockOf({ food: 50, fish: 50 }), mealChoices: ['food', 'fish'] }),
@@ -142,9 +142,6 @@ describe('资源趋势净速率', () => {
     // 没勾的食物 100 存量也不担份额
     expect(smoked.food).toBe(0)
     expect(smoked['smoked-fish']).toBeCloseTo(-4 / 12 / 3)
-  })
-
-  it('柴火与维护按人 / 座数摊；冬天吃 1/8 烧 1/8，AGE1 不收石头，存量 0 停计', () => {
     // 冬天 4 人：吃 4/8、烧 4/8 × 年景倍率
     const winter = resourceRates(
       facts({ people: 4, winter: true, fuelRate: 1.3, stock: stockOf({ food: 100, fish: 0 }) }),
@@ -170,7 +167,7 @@ describe('资源趋势净速率', () => {
     })
   })
 
-  it('coin 只有税收摊到小时；趋势按小死区分段', () => {
+  it('趋势方向：coin 仅税收摊小时，净速率按 ±0.3（coin ±0.01）分向', () => {
     // 5 人 1 组：每天 2 金币 → 2/24 每小时
     expect(resourceRates(facts({ people: 5 })).coin).toBeCloseTo(2 / 24)
     expect(resourceRates(facts({ people: 4 })).coin).toBe(0)
@@ -178,9 +175,6 @@ describe('资源趋势净速率', () => {
       five: resourceTrends(facts({ people: 5 })).coin,
       four: resourceTrends(facts({ people: 4 })).coin,
     }).toEqual({ five: 'up', four: 'flat' })
-  })
-
-  it('净速率按 0.3 分向：白天伐木扣维护向上，夜里同一阵持平', () => {
     // 1 座伐木场 + 1 座营地维护 2/24；效率 0.5（单人干双人岗）
     const half = { efficiency: 0.5 }
     expect({

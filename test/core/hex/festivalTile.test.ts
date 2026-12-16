@@ -36,78 +36,79 @@ function disk(
 }
 
 describe('节庆站位', () => {
-  it('中心 1~3 圈、每格 3 人，先近后远', () => {
-    const center: TileCoord = { col: 3, row: 3 }
-    const spots = festivalSpotsOf(center, disk(center, 4), [])
-    const perTile = new Map<string, number[]>()
-    for (const spot of spots) {
-      const key = tileKey(spot.coord)
-      perTile.set(key, [...(perTile.get(key) ?? []), spot.slot])
+  it('节庆站位：中心 1~3 圈每格 3 人先近后远，建筑 / 树石 / 水 / 旗标不站，无空地交空表', () => {
+    {
+      const center: TileCoord = { col: 3, row: 3 }
+      const spots = festivalSpotsOf(center, disk(center, 4), [])
+      const perTile = new Map<string, number[]>()
+      for (const spot of spots) {
+        const key = tileKey(spot.coord)
+        perTile.set(key, [...(perTile.get(key) ?? []), spot.slot])
+      }
+      expect({
+        // 一圈 6 / 12 / 18 格，每格 3 人
+        total: spots.length,
+        byDistance: [1, 2, 3].map(
+          (distance) => spots.filter((spot) => hexDistance(center, spot.coord) === distance).length,
+        ),
+        threePerTile: [...perTile.values()].every((slots) => slots.join() === '0,1,2'),
+        nearestFirst: spots.every(
+          (spot, index) =>
+            index === 0 ||
+            hexDistance(center, spots[index - 1]!.coord) <= hexDistance(center, spot.coord),
+        ),
+      }).toEqual({
+        total: 108,
+        byDistance: [18, 36, 54],
+        threePerTile: true,
+        nearestFirst: true,
+      })
     }
-    return expect({
-      // 一圈 6 / 12 / 18 格，每格 3 人
-      total: spots.length,
-      byDistance: [1, 2, 3].map(
-        (distance) => spots.filter((spot) => hexDistance(center, spot.coord) === distance).length,
-      ),
-      threePerTile: [...perTile.values()].every((slots) => slots.join() === '0,1,2'),
-      nearestFirst: spots.every(
-        (spot, index) =>
-          index === 0 ||
-          hexDistance(center, spots[index - 1]!.coord) <= hexDistance(center, spot.coord),
-      ),
-    }).toEqual({
-      total: 108,
-      byDistance: [18, 36, 54],
-      threePerTile: true,
-      nearestFirst: true,
-    })
+    {
+      const center: TileCoord = { col: 3, row: 3 }
+      const ring = neighbors(center.col, center.row)
+      const building = ring[0]!
+      const annex = ring[1]!
+      const forest = ring[2]!
+      const stone = ring[3]!
+      const lake = ring[4]!
+      const post = ring[5]!
+      const spots = festivalSpotsOf(
+        center,
+        disk(center, 4, [
+          [forest, { inside: true, terrain: 'flat', element: 'dense-forest' }],
+          [stone, { inside: true, terrain: 'flat', element: 'many-stones' }],
+          [lake, LAKE],
+        ]),
+        [{ coord: building, annexes: [annex] }],
+        post,
+      )
+      const used = new Set(spots.map((spot) => tileKey(spot.coord)))
+      expect({
+        building: used.has(tileKey(building)),
+        annex: used.has(tileKey(annex)),
+        forest: used.has(tileKey(forest)),
+        stone: used.has(tileKey(stone)),
+        lake: used.has(tileKey(lake)),
+        post: used.has(tileKey(post)),
+        // 一圈六格全废，一圈没人；人都在外圈
+        ringOne: spots.filter((spot) => hexDistance(center, spot.coord) === 1).length,
+      }).toEqual({
+        building: false,
+        annex: false,
+        forest: false,
+        stone: false,
+        lake: false,
+        post: false,
+        ringOne: 0,
+      })
+    }
+    {
+      const center: TileCoord = { col: 3, row: 3 }
+      expect(festivalSpotsOf(center, aroundCamp([[center, FLAT]]), [])).toEqual([])
+    }
   })
 
-  it('建筑格（含附属格）、树石格、水里、商队旗标格不站人', () => {
-    const center: TileCoord = { col: 3, row: 3 }
-    const ring = neighbors(center.col, center.row)
-    const building = ring[0]!
-    const annex = ring[1]!
-    const forest = ring[2]!
-    const stone = ring[3]!
-    const lake = ring[4]!
-    const post = ring[5]!
-    const spots = festivalSpotsOf(
-      center,
-      disk(center, 4, [
-        [forest, { inside: true, terrain: 'flat', element: 'dense-forest' }],
-        [stone, { inside: true, terrain: 'flat', element: 'many-stones' }],
-        [lake, LAKE],
-      ]),
-      [{ coord: building, annexes: [annex] }],
-      post,
-    )
-    const used = new Set(spots.map((spot) => tileKey(spot.coord)))
-    return expect({
-      building: used.has(tileKey(building)),
-      annex: used.has(tileKey(annex)),
-      forest: used.has(tileKey(forest)),
-      stone: used.has(tileKey(stone)),
-      lake: used.has(tileKey(lake)),
-      post: used.has(tileKey(post)),
-      // 一圈六格全废，一圈没人；人都在外圈
-      ringOne: spots.filter((spot) => hexDistance(center, spot.coord) === 1).length,
-    }).toEqual({
-      building: false,
-      annex: false,
-      forest: false,
-      stone: false,
-      lake: false,
-      post: false,
-      ringOne: 0,
-    })
-  })
-
-  it('周围没空地就交空表', () => {
-    const center: TileCoord = { col: 3, row: 3 }
-    expect(festivalSpotsOf(center, aroundCamp([[center, FLAT]]), [])).toEqual([])
-  })
 })
 
 describe('节庆中心落格', () => {

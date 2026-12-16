@@ -65,19 +65,27 @@ describe('生产建筑送车', () => {
     expect({ arrive: explicit.arriveAt, back: explicit.backAt }).toEqual({ arrive: 1500, back: 2000 })
   })
 
-  it('发车门槛在 CART_LOAD..+2 里随机挑：同一局同一场同一时刻同值，不同场各抽各的', () => {
-    const at = 3600
-    const first = cartDepartThreshold(20261113, at, CAMP)
-    expect(first).toBeGreaterThanOrEqual(CART_LOAD)
-    expect(first).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
-    expect(cartDepartThreshold(20261113, at, CAMP)).toBe(first)
-    // 不同场 / 不同时刻各自抽，不会全场锁成同一个门槛
-    const rolls = new Set<number>()
-    for (let i = 0; i < 50; i++) {
-      rolls.add(cartDepartThreshold(20261113, at + i, CAMP))
-      rolls.add(cartDepartThreshold(20261113, at, { col: CAMP.col + i, row: CAMP.row }))
+  it('发车随机：门槛在 CART_LOAD..+2 内抽样，同一局同一时刻同序且为原表排列', () => {
+    {
+      const at = 3600
+      const first = cartDepartThreshold(20261113, at, CAMP)
+      expect(first).toBeGreaterThanOrEqual(CART_LOAD)
+      expect(first).toBeLessThanOrEqual(CART_LOAD + CART_DEPART_JITTER)
+      expect(cartDepartThreshold(20261113, at, CAMP)).toBe(first)
+      // 不同场 / 不同时刻各自抽，不会全场锁成同一个门槛
+      const rolls = new Set<number>()
+      for (let i = 0; i < 50; i++) {
+        rolls.add(cartDepartThreshold(20261113, at + i, CAMP))
+        rolls.add(cartDepartThreshold(20261113, at, { col: CAMP.col + i, row: CAMP.row }))
+      }
+      expect(rolls.size).toBeGreaterThan(1)
     }
-    expect(rolls.size).toBeGreaterThan(1)
+    {
+      const items = [1, 2, 3, 4, 5, 6, 7, 8]
+      const first = cartQueueOrder(20261113, 3600, items)
+      expect(cartQueueOrder(20261113, 3600, items)).toEqual(first)
+      expect([...first].sort((a, b) => a - b)).toEqual(items)
+    }
   })
 
   it('空位把在途车的货预留掉：同格空位只让一座场发车，已送达 / 送别处的不占', () => {
@@ -91,13 +99,6 @@ describe('生产建筑送车', () => {
     expect(
       pickStoreForCart(storeOptionsWithInFlight(options, [done, elsewhere]), CART_LOAD, () => 1),
     ).not.toBeNull()
-  })
-
-  it('发车随机序：同一局同一刻永远同序，且是原表的一个排列', () => {
-    const items = [1, 2, 3, 4, 5, 6, 7, 8]
-    const first = cartQueueOrder(20261113, 3600, items)
-    expect(cartQueueOrder(20261113, 3600, items)).toEqual(first)
-    expect([...first].sort((a, b) => a - b)).toEqual(items)
   })
 
   it('挑仓储：最近的且还装得下一车；一样近按传入顺序，全满不发车', () => {
@@ -180,38 +181,40 @@ describe('补料来源', () => {
     [kind]: amount,
   })
 
-  it('只搬得出手一车的仓储，取最近的；正好一车不搬', () => {
-    // 最近的只有 10（= 一车）：搬不动，退而找远一点的
-    const stores = [
-      { coord: at(2, 1), stock: stockOf('wood', 10) },
-      { coord: at(3, 1), stock: stockOf('wood', 20) },
-    ]
-    expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(3, 1))
-    // 最近的有 11：就搬它
-    expect(pickStockSource(at(1, 1), [{ coord: at(2, 1), stock: stockOf('wood', 11) }], 'wood', 10)).toEqual(at(2, 1))
-    // 所有仓储都拿不出一车：等
-    expect(
-      pickStockSource(at(1, 1), stores.map((store) => ({ coord: store.coord, stock: stockOf('wood', 10) })), 'wood', 10),
-    ).toBeNull()
-    expect(pickStockSource(at(1, 1), [], 'wood', 10)).toBeNull()
-    // 太远的不取：卡上限的取，多一格的不当补料来源
-    const edge = at(1 + CART_DELIVERY_MAX_EDGES, 1)
-    const beyond = at(1 + CART_DELIVERY_MAX_EDGES + 1, 1)
-    expect(
-      pickStockSource(at(1, 1), [{ coord: edge, stock: stockOf('wood', 100) }], 'wood', 10),
-    ).toEqual(edge)
-    expect(
-      pickStockSource(at(1, 1), [{ coord: beyond, stock: stockOf('wood', 100) }], 'wood', 10),
-    ).toBeNull()
+  it('补料来源：只取拿得出一车且最近的仓储，同距按 row / col 挑', () => {
+    {
+      // 最近的只有 10（= 一车）：搬不动，退而找远一点的
+      const stores = [
+        { coord: at(2, 1), stock: stockOf('wood', 10) },
+        { coord: at(3, 1), stock: stockOf('wood', 20) },
+      ]
+      expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(3, 1))
+      // 最近的有 11：就搬它
+      expect(pickStockSource(at(1, 1), [{ coord: at(2, 1), stock: stockOf('wood', 11) }], 'wood', 10)).toEqual(at(2, 1))
+      // 所有仓储都拿不出一车：等
+      expect(
+        pickStockSource(at(1, 1), stores.map((store) => ({ coord: store.coord, stock: stockOf('wood', 10) })), 'wood', 10),
+      ).toBeNull()
+      expect(pickStockSource(at(1, 1), [], 'wood', 10)).toBeNull()
+      // 太远的不取：卡上限的取，多一格的不当补料来源
+      const edge = at(1 + CART_DELIVERY_MAX_EDGES, 1)
+      const beyond = at(1 + CART_DELIVERY_MAX_EDGES + 1, 1)
+      expect(
+        pickStockSource(at(1, 1), [{ coord: edge, stock: stockOf('wood', 100) }], 'wood', 10),
+      ).toEqual(edge)
+      expect(
+        pickStockSource(at(1, 1), [{ coord: beyond, stock: stockOf('wood', 100) }], 'wood', 10),
+      ).toBeNull()
+    }
+    {
+      const stores = [
+        { coord: at(2, 1), stock: stockOf('wood', 20) },
+        { coord: at(0, 1), stock: { ...stockOf('wood', 20), fish: 20 } },
+      ]
+      expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(0, 1))
+      // 只有第二座有鱼：挑它
+      expect(pickStockSource(at(1, 1), stores, 'fish', 10)).toEqual(at(0, 1))
+    }
   })
 
-  it('同距并列按 row、再按 col 挑；只看传入的那种原料', () => {
-    const stores = [
-      { coord: at(2, 1), stock: stockOf('wood', 20) },
-      { coord: at(0, 1), stock: { ...stockOf('wood', 20), fish: 20 } },
-    ]
-    expect(pickStockSource(at(1, 1), stores, 'wood', 10)).toEqual(at(0, 1))
-    // 只有第二座有鱼：挑它
-    expect(pickStockSource(at(1, 1), stores, 'fish', 10)).toEqual(at(0, 1))
-  })
 })

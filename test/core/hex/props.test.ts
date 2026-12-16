@@ -52,83 +52,83 @@ describe('地图上的树与石头', () => {
     expect(props.rocks.length).toBeGreaterThan(0)
   })
 
-  it('每棵树 / 每块石头的资源量落在 balance 的闭区间里', () => {
-    const { props } = propsOf(7)
-    expect(props.trees.every((tree) => tree.wood >= WOOD_PER_TREE[0] && tree.wood <= WOOD_PER_TREE[1])).toBe(true)
-    expect(props.rocks.every((rock) => rock.stone >= STONE_PER_ROCK[0] && rock.stone <= STONE_PER_ROCK[1])).toBe(true)
-  })
-
-  it('格子资源合计 = 该格单体量之和；石头按块相加，空格是 0', () => {
-    const { terrain, props } = propsOf(7)
-    const noFish = new Map()
-    const wood = props.trees
-      .filter((tree) => tree.col === 19 && tree.row === 1)
-      .reduce((sum, tree) => sum + tree.wood, 0)
-    expect(wood).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, noFish, { col: 19, row: 1 })).toEqual({
-      wood,
-      stone: 0,
-      clay: 0,
-      iron: 0,
-      fish: { current: 0, cap: 0 },
-    })
-
-    const stone = props.rocks
-      .filter((rock) => rock.col === 13 && rock.row === 6)
-      .reduce((sum, rock) => sum + rock.stone, 0)
-    expect(stone).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, noFish, { col: 13, row: 6 })).toEqual({
-      wood: 0,
-      stone,
-      clay: 0,
-      iron: 0,
-      fish: { current: 0, cap: 0 },
-    })
-
-    const busy = new Set([...props.trees, ...props.rocks].map(tileKey))
-    const emptyTiles = terrain.tiles.filter((tile) => !busy.has(tileKey(tile)))
-    expect(emptyTiles.length).toBeGreaterThan(0)
-    expect(tileResourcesOf(props, noFish, emptyTiles[0])).toEqual({
-      wood: 0,
-      stone: 0,
-      clay: 0,
-      iron: 0,
-      fish: { current: 0, cap: 0 },
-    })
-  })
-
-  it('矿点格的黏土 / 铁矿石计入合计，按矿点余量分列两项', () => {
-    const at: TileCoord = { col: 3, row: 4 }
-    const deposit = (coord: TileCoord, kind: 'clay' | 'iron-ore', amount: number) => ({
-      ...coord,
-      kind,
-      amount,
-      x: 0,
-      z: 0,
-      scale: 1,
-      yaw: 0,
-      variant: 0,
-    })
-    const props: MapProps = {
-      trees: [],
-      rocks: [],
-      deposits: [deposit(at, 'clay', 230), deposit({ col: 5, row: 6 }, 'iron-ore', 540)],
+  it('格子资源量：单体量落 balance 区间，合计等于单体量之和并单列矿点黏土 / 铁矿石', () => {
+    {
+      const { props } = propsOf(7)
+      expect(props.trees.every((tree) => tree.wood >= WOOD_PER_TREE[0] && tree.wood <= WOOD_PER_TREE[1])).toBe(true)
+      expect(props.rocks.every((rock) => rock.stone >= STONE_PER_ROCK[0] && rock.stone <= STONE_PER_ROCK[1])).toBe(true)
     }
-    const noFish = new Map()
-    expect(tileResourcesOf(props, noFish, at)).toEqual({
-      wood: 0,
-      stone: 0,
-      clay: 230,
-      iron: 0,
-      fish: { current: 0, cap: 0 },
-    })
-    expect(tileResourcesOf(props, noFish, { col: 5, row: 6 })).toEqual({
-      wood: 0,
-      stone: 0,
-      clay: 0,
-      iron: 540,
-      fish: { current: 0, cap: 0 },
-    })
+    {
+      const { terrain, props } = propsOf(7)
+      const noFish = new Map()
+      const wood = props.trees
+        .filter((tree) => tree.col === 19 && tree.row === 1)
+        .reduce((sum, tree) => sum + tree.wood, 0)
+      expect(wood).toBeGreaterThan(0)
+      expect(tileResourcesOf(props, noFish, { col: 19, row: 1 })).toEqual({
+        wood,
+        stone: 0,
+        clay: 0,
+        iron: 0,
+        fish: { current: 0, cap: 0 },
+      })
+
+      const stone = props.rocks
+        .filter((rock) => rock.col === 13 && rock.row === 6)
+        .reduce((sum, rock) => sum + rock.stone, 0)
+      expect(stone).toBeGreaterThan(0)
+      expect(tileResourcesOf(props, noFish, { col: 13, row: 6 })).toEqual({
+        wood: 0,
+        stone,
+        clay: 0,
+        iron: 0,
+        fish: { current: 0, cap: 0 },
+      })
+
+      const busy = new Set([...props.trees, ...props.rocks].map(tileKey))
+      const emptyTiles = terrain.tiles.filter((tile) => !busy.has(tileKey(tile)))
+      expect(emptyTiles.length).toBeGreaterThan(0)
+      expect(tileResourcesOf(props, noFish, emptyTiles[0])).toEqual({
+        wood: 0,
+        stone: 0,
+        clay: 0,
+        iron: 0,
+        fish: { current: 0, cap: 0 },
+      })
+    }
+    {
+      const at: TileCoord = { col: 3, row: 4 }
+      const deposit = (coord: TileCoord, kind: 'clay' | 'iron-ore', amount: number) => ({
+        ...coord,
+        kind,
+        amount,
+        x: 0,
+        z: 0,
+        scale: 1,
+        yaw: 0,
+        variant: 0,
+      })
+      const props: MapProps = {
+        trees: [],
+        rocks: [],
+        deposits: [deposit(at, 'clay', 230), deposit({ col: 5, row: 6 }, 'iron-ore', 540)],
+      }
+      const noFish = new Map()
+      expect(tileResourcesOf(props, noFish, at)).toEqual({
+        wood: 0,
+        stone: 0,
+        clay: 230,
+        iron: 0,
+        fish: { current: 0, cap: 0 },
+      })
+      expect(tileResourcesOf(props, noFish, { col: 5, row: 6 })).toEqual({
+        wood: 0,
+        stone: 0,
+        clay: 0,
+        iron: 540,
+        fish: { current: 0, cap: 0 },
+      })
+    }
   })
 
   it('砍掉一格：只去掉这一格的树、石头不动；没树时交回同一个对象', () => {

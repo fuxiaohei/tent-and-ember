@@ -77,15 +77,12 @@ describe('资源', () => {
     expect(warehouse).toEqual({ ...EMPTY_RESOURCES, wood: 100, stone: 25 })
   })
 
-  it('新三种算进存量与相加；金币不计入仓储容量', () => {
+  it('仓储：新三种计入存量与合计，金币不占容量，放入撞上限只收剩余量并交回实收', () => {
     const held = { ...EMPTY_RESOURCES, wood: 100, food: 100, plank: 5, 'smoked-fish': 3, coin: 2 }
     expect(storageTotal(held)).toBe(208)
     expect(storageTotal({ ...EMPTY_RESOURCES, coin: 100 })).toBe(0)
     expect(storageTotal({ ...EMPTY_RESOURCES, wood: 100, food: 100 })).toBe(200)
     expect(addStock(held, { ...EMPTY_RESOURCES, coin: 8 })).toEqual({ ...held, coin: 10 })
-  })
-
-  it('仓储合计只算货物；放资源撞上容量只放进剩下的，交回真正放进去的量', () => {
     const stock = { ...EMPTY_RESOURCES, wood: 100, food: 100 }
     expect(storageTotal(stock)).toBe(200)
 

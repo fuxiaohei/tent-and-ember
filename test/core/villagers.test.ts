@@ -119,7 +119,7 @@ describe('居民', () => {
     expect(walkTargets([], { col: 0, row: 0 })).toEqual([])
   })
 
-  it('站位两两分开：同格四人 / 两个工位都不重叠，工位朝格心且在本格内', () => {
+  it('居民站位与走动：同格工位不重叠且朝格心，闲逛只绕住址邻格', () => {
     const points = Array.from({ length: VILLAGER_SPOT_SLOTS }, (_, slot) => slotOffset(slot, 8128))
     expect(new Set(points.map((point) => `${point.x.toFixed(3)},${point.z.toFixed(3)}`)).size).toBe(
       VILLAGER_SPOT_SLOTS,
@@ -147,6 +147,30 @@ describe('居民', () => {
         expect(facing).toBeCloseTo(Math.hypot(center.x - spot.x, center.z - spot.z))
       }
     }
+    const from: TileCoord = { col: -1, row: 0 }
+    const to: TileCoord = { col: 1, row: 0 }
+    const flat = tilesBlockedAt([])
+    const path = homeRingWalk(CAMP, from, to, flat)
+    expect(path[0]).toEqual(from)
+    expect(path.at(-1)).toEqual(to)
+    expect(path.some((coord) => sameCoord(coord, CAMP))).toBe(false)
+    for (let index = 1; index < path.length; index++) {
+      expect(neighbors(path[index - 1]!.col, path[index - 1]!.row)).toContainEqual(path[index])
+    }
+
+    // 同格交回一格；两端有一个不在营地邻位上就交回空
+    expect(homeRingWalk(CAMP, from, from, flat)).toEqual([from])
+    expect(homeRingWalk(CAMP, { col: 3, row: 3 }, to, flat)).toEqual([])
+
+    // 近的那一边被水挡住就绕远的一边；两边都挡住才交回空
+    const next = path[1]!
+    const oneSide = homeRingWalk(CAMP, from, to, tilesBlockedAt([next], LAKE, FLAT))
+    expect(oneSide.at(-1)).toEqual(to)
+    expect(oneSide.some((coord) => sameCoord(coord, next))).toBe(false)
+    const ringBlocked = neighbors(CAMP.col, CAMP.row).filter(
+      (coord) => !sameCoord(coord, from) && !sameCoord(coord, to),
+    )
+    expect(homeRingWalk(CAMP, from, to, tilesBlockedAt(ringBlocked, LAKE, FLAT))).toEqual([])
   })
 
   it('作息窗口：08:00 出来，17:50 还在外面，18:00 整进屋', () => {
@@ -232,132 +256,107 @@ describe('居民', () => {
     })
   })
 
-  it('绕住址外圈走：只走住址邻格，几步都相邻，不经过住址那一格', () => {
-    const from: TileCoord = { col: -1, row: 0 }
-    const to: TileCoord = { col: 1, row: 0 }
-    const flat = tilesBlockedAt([])
-    const path = homeRingWalk(CAMP, from, to, flat)
-    expect(path[0]).toEqual(from)
-    expect(path.at(-1)).toEqual(to)
-    expect(path.some((coord) => sameCoord(coord, CAMP))).toBe(false)
-    for (let index = 1; index < path.length; index++) {
-      expect(neighbors(path[index - 1]!.col, path[index - 1]!.row)).toContainEqual(path[index])
+  it('居民门口与伐木工站位：门口在帐篷反侧，伐木工只留一个在来路侧面向格心', () => {
+    {
+      const camp: TileCoord = { col: 3, row: 2 }
+      const center = tileCenter(camp.col, camp.row)
+      const door = homeDoor(camp, 'base-camp')
+      const dx = door.x - center.x
+      const dz = door.z - center.z
+      expect(Math.hypot(dx, dz)).toBeCloseTo(0.7)
+      expect(
+        Math.hypot(
+          homeDoor(camp, 'residence').x - center.x,
+          homeDoor(camp, 'residence').z - center.z,
+        ),
+      ).toBeCloseTo(0.7)
+
+      // 帐篷在模型空间里偏后（-z）；门必须落在它的反侧
+      const yaw = facingYaw(facingAt(camp, 'base-camp'))
+      const tent = { x: -0.04, z: -0.26 }
+      const tentX = tent.x * Math.cos(yaw) + tent.z * Math.sin(yaw)
+      const tentZ = -tent.x * Math.sin(yaw) + tent.z * Math.cos(yaw)
+      expect(dx * tentX + dz * tentZ).toBeLessThan(0)
+
+      // 大营是双格建筑：模型按主 → 附方位摆，门跟着转，永远在隔壁格的侧面
+      const annex: TileCoord = { col: 4, row: 2 }
+      const annexDoor = homeDoor(camp, 'grand-camp', [annex])
+      const annexCenter = tileCenter(annex.col, annex.row)
+      expect(
+        (annexDoor.x - center.x) * (annexCenter.x - center.x) +
+          (annexDoor.z - center.z) * (annexCenter.z - center.z),
+      ).toBeCloseTo(0)
+      expect(Math.hypot(annexDoor.x - center.x, annexDoor.z - center.z)).toBeCloseTo(0.7)
     }
+    {
+      const crew = villagersAt(CAMP, 4242)
+      const camp: TileCoord = { col: 2, row: 1 }
+      const other: TileCoord = { col: 5, row: 5 }
+      const assigned = crew.map((villager, index) => ({
+        ...villager,
+        workplace: index < 2 ? camp : index === 2 ? other : null,
+      }))
 
-    // 同格交回一格；两端有一个不在营地邻位上就交回空
-    expect(homeRingWalk(CAMP, from, from, flat)).toEqual([from])
-    expect(homeRingWalk(CAMP, { col: 3, row: 3 }, to, flat)).toEqual([])
+      expect(harvestVillager(assigned, camp)?.id).toBe(0)
+      expect(harvestVillager(assigned, other)?.id).toBe(2)
+      expect(harvestVillager(assigned, { col: 9, row: 9 })).toBeNull()
+      expect(harvestVillager([], camp)).toBeNull()
 
-    // 近的那一边被水挡住就绕远的一边；两边都挡住才交回空
-    const next = path[1]!
-    const oneSide = homeRingWalk(CAMP, from, to, tilesBlockedAt([next], LAKE, FLAT))
-    expect(oneSide.at(-1)).toEqual(to)
-    expect(oneSide.some((coord) => sameCoord(coord, next))).toBe(false)
-    const ringBlocked = neighbors(CAMP.col, CAMP.row).filter(
-      (coord) => !sameCoord(coord, from) && !sameCoord(coord, to),
-    )
-    expect(homeRingWalk(CAMP, from, to, tilesBlockedAt(ringBlocked, LAKE, FLAT))).toEqual([])
+      // 砍树站位在来路那一侧、离格心一臂、面朝格心
+      const coord: TileCoord = { col: 3, row: 2 }
+      const center = tileCenter(coord.col, coord.row)
+      const from = { x: center.x + 0.9, z: center.z - 0.4 }
+      const spot = harvestSpot(coord, from)
+
+      expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeCloseTo(HARVEST_STAND_RADIUS)
+      // 站在来路那一侧：与 from 相对格心的方向同向
+      const inward =
+        (spot.x - center.x) * (from.x - center.x) + (spot.z - center.z) * (from.z - center.z)
+      expect(inward).toBeGreaterThan(0)
+      // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
+      const facing =
+        Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
+      expect(facing).toBeCloseTo(HARVEST_STAND_RADIUS)
+
+      // 正好站在格心（走位不会发生）：仍交出格内一点和确定朝向
+      const fallback = harvestSpot(coord, center)
+      expect(Math.hypot(fallback.x - center.x, fallback.z - center.z)).toBeCloseTo(
+        HARVEST_STAND_RADIUS,
+      )
+      expect(Number.isFinite(fallback.yaw)).toBe(true)
+
+      // 砍树的人对着树：站在树朝镜头那一侧、离树干一臂，朝向树干
+      const treeCoord: TileCoord = { col: 3, row: 2 }
+      const treeCenter = tileCenter(treeCoord.col, treeCoord.row)
+      const nearTree = { x: treeCenter.x + 0.42, z: treeCenter.z - 0.3 }
+      const farTree = { x: treeCenter.x - 0.7, z: treeCenter.z + 0.2 }
+      const fromFar = { x: treeCenter.x + 6, z: treeCenter.z + 6 }
+      // 镜头在 (sin, cos) 方向：人站到树与镜头之间，树就不会挡住人
+      const viewYaw = Math.PI / 4
+      const treeSpot = harvestSpot(treeCoord, fromFar, [farTree, nearTree], viewYaw)
+
+      // 挑最靠镜头的那棵：站位就在它旁边一臂远
+      const treeGap = Math.hypot(treeSpot.x - nearTree.x, treeSpot.z - nearTree.z)
+      expect(treeGap).toBeCloseTo(HARVEST_STAND_GAP)
+      // 站在树朝镜头那一侧（再偏一点，不正对镜头）
+      const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
+      const towardCamera = (treeSpot.x - nearTree.x) * camera.x + (treeSpot.z - nearTree.z) * camera.z
+      expect(towardCamera).toBeGreaterThan(HARVEST_STAND_GAP * 0.5)
+      expect(towardCamera).toBeLessThan(HARVEST_STAND_GAP)
+      // 朝向树干：朝前的方向是 (sin yaw, cos yaw)
+      const treeFacing =
+        Math.sin(treeSpot.yaw) * (nearTree.x - treeSpot.x) +
+        Math.cos(treeSpot.yaw) * (nearTree.z - treeSpot.z)
+      expect(treeFacing).toBeCloseTo(treeGap)
+      // 树贴在格边时不追到隔壁格去：站位仍在格内
+      const rim = { x: treeCenter.x + 0.8, z: treeCenter.z }
+      const clamped = harvestSpot(treeCoord, fromFar, [rim], viewYaw)
+      expect(Math.hypot(clamped.x - treeCenter.x, clamped.z - treeCenter.z)).toBeLessThanOrEqual(
+        0.72 + 1e-9,
+      )
+    }
   })
 
-  it('营地与居住营地的门口都离格心 0.7，在帐篷的反侧 —— 出门不会从帐篷里穿出来', () => {
-    const camp: TileCoord = { col: 3, row: 2 }
-    const center = tileCenter(camp.col, camp.row)
-    const door = homeDoor(camp, 'base-camp')
-    const dx = door.x - center.x
-    const dz = door.z - center.z
-    expect(Math.hypot(dx, dz)).toBeCloseTo(0.7)
-    expect(
-      Math.hypot(
-        homeDoor(camp, 'residence').x - center.x,
-        homeDoor(camp, 'residence').z - center.z,
-      ),
-    ).toBeCloseTo(0.7)
-
-    // 帐篷在模型空间里偏后（-z）；门必须落在它的反侧
-    const yaw = facingYaw(facingAt(camp, 'base-camp'))
-    const tent = { x: -0.04, z: -0.26 }
-    const tentX = tent.x * Math.cos(yaw) + tent.z * Math.sin(yaw)
-    const tentZ = -tent.x * Math.sin(yaw) + tent.z * Math.cos(yaw)
-    expect(dx * tentX + dz * tentZ).toBeLessThan(0)
-
-    // 大营是双格建筑：模型按主 → 附方位摆，门跟着转，永远在隔壁格的侧面
-    const annex: TileCoord = { col: 4, row: 2 }
-    const annexDoor = homeDoor(camp, 'grand-camp', [annex])
-    const annexCenter = tileCenter(annex.col, annex.row)
-    expect(
-      (annexDoor.x - center.x) * (annexCenter.x - center.x) +
-        (annexDoor.z - center.z) * (annexCenter.z - center.z),
-    ).toBeCloseTo(0)
-    expect(Math.hypot(annexDoor.x - center.x, annexDoor.z - center.z)).toBeCloseTo(0.7)
-  })
-
-  it('伐木工只留一个在岗；站位在来路一侧、面朝格心', () => {
-    const crew = villagersAt(CAMP, 4242)
-    const camp: TileCoord = { col: 2, row: 1 }
-    const other: TileCoord = { col: 5, row: 5 }
-    const assigned = crew.map((villager, index) => ({
-      ...villager,
-      workplace: index < 2 ? camp : index === 2 ? other : null,
-    }))
-
-    expect(harvestVillager(assigned, camp)?.id).toBe(0)
-    expect(harvestVillager(assigned, other)?.id).toBe(2)
-    expect(harvestVillager(assigned, { col: 9, row: 9 })).toBeNull()
-    expect(harvestVillager([], camp)).toBeNull()
-
-    // 砍树站位在来路那一侧、离格心一臂、面朝格心
-    const coord: TileCoord = { col: 3, row: 2 }
-    const center = tileCenter(coord.col, coord.row)
-    const from = { x: center.x + 0.9, z: center.z - 0.4 }
-    const spot = harvestSpot(coord, from)
-
-    expect(Math.hypot(spot.x - center.x, spot.z - center.z)).toBeCloseTo(HARVEST_STAND_RADIUS)
-    // 站在来路那一侧：与 from 相对格心的方向同向
-    const inward =
-      (spot.x - center.x) * (from.x - center.x) + (spot.z - center.z) * (from.z - center.z)
-    expect(inward).toBeGreaterThan(0)
-    // 朝向格心：朝前的方向是 (sin yaw, cos yaw)
-    const facing =
-      Math.sin(spot.yaw) * (center.x - spot.x) + Math.cos(spot.yaw) * (center.z - spot.z)
-    expect(facing).toBeCloseTo(HARVEST_STAND_RADIUS)
-
-    // 正好站在格心（走位不会发生）：仍交出格内一点和确定朝向
-    const fallback = harvestSpot(coord, center)
-    expect(Math.hypot(fallback.x - center.x, fallback.z - center.z)).toBeCloseTo(
-      HARVEST_STAND_RADIUS,
-    )
-    expect(Number.isFinite(fallback.yaw)).toBe(true)
-
-    // 砍树的人对着树：站在树朝镜头那一侧、离树干一臂，朝向树干
-    const treeCoord: TileCoord = { col: 3, row: 2 }
-    const treeCenter = tileCenter(treeCoord.col, treeCoord.row)
-    const nearTree = { x: treeCenter.x + 0.42, z: treeCenter.z - 0.3 }
-    const farTree = { x: treeCenter.x - 0.7, z: treeCenter.z + 0.2 }
-    const fromFar = { x: treeCenter.x + 6, z: treeCenter.z + 6 }
-    // 镜头在 (sin, cos) 方向：人站到树与镜头之间，树就不会挡住人
-    const viewYaw = Math.PI / 4
-    const treeSpot = harvestSpot(treeCoord, fromFar, [farTree, nearTree], viewYaw)
-
-    // 挑最靠镜头的那棵：站位就在它旁边一臂远
-    const treeGap = Math.hypot(treeSpot.x - nearTree.x, treeSpot.z - nearTree.z)
-    expect(treeGap).toBeCloseTo(HARVEST_STAND_GAP)
-    // 站在树朝镜头那一侧（再偏一点，不正对镜头）
-    const camera = { x: Math.sin(viewYaw), z: Math.cos(viewYaw) }
-    const towardCamera = (treeSpot.x - nearTree.x) * camera.x + (treeSpot.z - nearTree.z) * camera.z
-    expect(towardCamera).toBeGreaterThan(HARVEST_STAND_GAP * 0.5)
-    expect(towardCamera).toBeLessThan(HARVEST_STAND_GAP)
-    // 朝向树干：朝前的方向是 (sin yaw, cos yaw)
-    const treeFacing =
-      Math.sin(treeSpot.yaw) * (nearTree.x - treeSpot.x) +
-      Math.cos(treeSpot.yaw) * (nearTree.z - treeSpot.z)
-    expect(treeFacing).toBeCloseTo(treeGap)
-    // 树贴在格边时不追到隔壁格去：站位仍在格内
-    const rim = { x: treeCenter.x + 0.8, z: treeCenter.z }
-    const clamped = harvestSpot(treeCoord, fromFar, [rim], viewYaw)
-    expect(Math.hypot(clamped.x - treeCenter.x, clamped.z - treeCenter.z)).toBeLessThanOrEqual(
-      0.72 + 1e-9,
-    )
-  })
 })
 
 describe('找人', () => {
@@ -373,13 +372,10 @@ describe('找人', () => {
       radius,
     )
 
-  it('半径内取最近的，看不见的不进候选', () => {
+  it('找人：半径内取最近且可见，超距 / 空候选 / 不可见交 null，并列取 id 小', () => {
     expect(pick(11, 11)).toBe(7)
     // 9 离得最近但不在场，落到次近的 3
     expect(pick(10.5, 10.5)).toBe(3)
-  })
-
-  it('找人边界：超距 / 空候选 / 看不见都交 null，并列取 id 小', () => {
     expect(pick(100, 100)).toBeNull()
     expect(pickVillagerAt([], 0, 0, 18)).toBeNull()
 
@@ -397,6 +393,7 @@ describe('找人', () => {
       ).toBe(2)
     }
   })
+
 })
 
 describe('缺人摇号', () => {

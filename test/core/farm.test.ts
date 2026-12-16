@@ -128,7 +128,7 @@ describe('种植园的田', () => {
 })
 
 describe('玉米田', () => {
-  it('玉米比莓果多一半：产量区间与采摘速度都放大 1.5 倍', () => {
+  it('玉米田：产量与采摘速度为莓果 1.5 倍，成熟时间相同', () => {
     const berry = CROP_SPECS.berry
     const corn = CROP_SPECS.corn
     expect({
@@ -136,9 +136,6 @@ describe('玉米田', () => {
       yieldMax: corn.yieldMax / berry.yieldMax,
       harvestPerHour: corn.harvestPerHour / berry.harvestPerHour,
     }).toEqual({ yieldMin: 1.5, yieldMax: 1.5, harvestPerHour: 1.5 })
-  })
-
-  it('玉米田的产量与采摘速度都按玉米算，成熟时间与莓果一样', () => {
     let farm = createFarm(HOME, SLOTS, 0, SEED, false, 'corn')
     const first = farm.fields.find((field) => field.plantedAt !== null)!
     expect(first.crop).toBe('corn')
@@ -156,7 +153,7 @@ describe('玉米田', () => {
     expect(farm.stored - before).toBeCloseTo(CROP_SPECS.corn.harvestPerHour)
   })
 
-  it('改成玉米只管以后新种的田：已种下的莓果田作物、产量、采摘速度都不动', () => {
+  it('作物解锁与改种：每种新作物需对应科技，改种只影响以后新种的田', () => {
     let farm = freshFarm()
     farm = advanceFarm(farm, CROP_GROW_GAME_SECONDS, SEED, false)
     const berry = farm.fields.find((field) => field.plantedAt !== null)!
@@ -178,9 +175,6 @@ describe('玉米田', () => {
     expect(corn).toBeDefined()
     expect(corn!.yield).toBeGreaterThanOrEqual(CROP_SPECS.corn.yieldMin)
     expect(corn!.yield).toBeLessThanOrEqual(CROP_SPECS.corn.yieldMax)
-  })
-
-  it('没买下科技就只给莓果；每种新作物各要自己的卡，都买就四种', () => {
     expect({
       plain: cropChoicesOf([]),
       corn: cropChoicesOf(['corn']),
@@ -195,6 +189,7 @@ describe('玉米田', () => {
       all: ['berry', 'corn', 'cabbage', 'wheat'],
     })
   })
+
 })
 
 describe('包菜田', () => {

@@ -29,7 +29,7 @@ const rack = (plank: number, brick: number, tools: number): HomeSupply => ({
 })
 
 describe('住址工具架', () => {
-  it('空架 1.00，一种 +5%、两种 +10%、三种 +15%；同种多件只算一种', () => {
+  it('住址工具架：加成按种类 1.00~1.15、每日固定损 2 件，补货优先缺类容量 3 只扣现有', () => {
     expect({
       empty: supplyBonusOf(undefined),
       zero: supplyBonusOf(emptyHomeSupply(HOME)),
@@ -49,9 +49,6 @@ describe('住址工具架', () => {
       lookup: 1.1,
       missing: 1,
     })
-  })
-
-  it('每日损耗 2 件且确定性固定：3 件损 2 件剩 1 件，2 件 / 1 件全损，空架不变', () => {
     const start = rack(1, 1, 1)
     const first = decayHomeSupply(start, 77, 3)
     const again = decayHomeSupply(start, 77, 3)
@@ -64,9 +61,6 @@ describe('住址工具架', () => {
     }
     const empty = emptyHomeSupply(HOME)
     expect(decayHomeSupply(empty, 77, 3)).toBe(empty)
-  })
-
-  it('补货：优先补缺少的种类、容量 3 封顶、仓库没有的跳过、只扣现有量', () => {
     const fresh = fillHomeSupply(emptyHomeSupply(HOME), { plank: 5, brick: 5, tools: 5 })
     expect(fresh).toEqual({
       supply: { coord: HOME, plank: 1, brick: 1, tools: 1 },
@@ -97,6 +91,7 @@ describe('住址工具架', () => {
       taken: { plank: 0, brick: 0, tools: 0 },
     })
   })
+
 })
 
 describe('仓库送货范围', () => {

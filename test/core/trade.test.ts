@@ -63,7 +63,7 @@ describe('商队卖单', () => {
     }
   })
 
-  it('卖池按纪元分档并保持定价：AGE3 补上四种新货；黏土 / 金属 1.2× 石头、砖 / 工具 1.6× 原料', () => {
+  it('商队卖单：卖池按纪元分档并保持定价，整步按库存凑，priceRate 向上取整且 1 不改价', () => {
     const kindsOf = (age: number): string[] => tradePoolOf(age).map((spec) => spec.kind)
     const base = kindsOf(2)
     const newKinds = ['clay', 'brick', 'metal', 'tools'] as const
@@ -90,15 +90,9 @@ describe('商队卖单', () => {
       brick: near(unit('brick') / brickCost, 1.6),
       tools: near(unit('tools') / toolsCost, 1.6),
     }).toEqual({ clay: true, metal: true, brick: true, tools: true })
-  })
-
-  it('可卖整步按库存凑：余数不算', () => {
     const offer: readonly TradeOffer[] = [{ kind: 'wood', lot: 20, price: 3 }]
     const stock: ResourceStock = { ...EMPTY_RESOURCES, wood: 45 }
     expect(tradableLotsOf(offer, stock)).toEqual([2])
-  })
-
-  it('priceRate 把价乘完向上取整；缺省与传 1 都不动价', () => {
     const plain = tradeOfferOf(TRADE_SPECS, 4242, 1)
     const fair = tradeOfferOf(TRADE_SPECS, 4242, 1, 1.5)
     expect({
@@ -111,6 +105,7 @@ describe('商队卖单', () => {
       defaultUnchanged: plain.map((row) => row.price),
     })
   })
+
 })
 
 describe('商队买入', () => {
@@ -147,61 +142,62 @@ describe('商队订单', () => {
     }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'], kiln: ['brick'], forge: ['tools'] })
   })
 
-  it('一张组合单：2~3 项货、量是整步且在日产 × 8~15 天的带内；同种子同池同结果', () => {
-    const pool: readonly ResourceKind[] = ['wood', 'stone', 'food', 'fish']
-    const orders = tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)
-    const items = orders.flatMap((order) => order.items)
-    const bandsOk = items.every((item) => {
-      const spec = TRADE_SPECS.find((entry) => entry.kind === item.kind)!
-      const daily = DAILY_OUTPUT[item.kind]
-      return (
-        item.units % spec.lot === 0 &&
-        item.units >= Math.round((daily * ORDER_DAYS_MIN) / spec.lot) * spec.lot &&
-        item.units <= Math.round((daily * ORDER_DAYS_MAX) / spec.lot) * spec.lot
-      )
-    })
-    const coinsOk = orders.every((order) => {
-      const sum = order.items.reduce((total, item) => {
+  it('商队订单：2~3 项整步组合单且可复现，池不足两种不成单，一口价恒低于买入交单本钱', () => {
+    {
+      const pool: readonly ResourceKind[] = ['wood', 'stone', 'food', 'fish']
+      const orders = tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)
+      const items = orders.flatMap((order) => order.items)
+      const bandsOk = items.every((item) => {
         const spec = TRADE_SPECS.find((entry) => entry.kind === item.kind)!
-        return total + (item.units / spec.lot) * spec.band[1] * ORDER_PRICE_RATE
-      }, 0)
-      return order.coins === Math.round(sum)
-    })
-    expect({
-      count: orders.length,
-      sizeOk: items.length >= ORDER_ITEM_MIN && items.length <= ORDER_ITEM_MAX,
-      distinct: new Set(items.map((item) => item.kind)).size,
-      stable: JSON.stringify(orders) === JSON.stringify(tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)),
-      bandsOk,
-      coinsOk,
-    }).toEqual({
-      count: 1,
-      sizeOk: true,
-      distinct: items.length,
-      stable: true,
-      bandsOk: true,
-      coinsOk: true,
-    })
-  })
-
-  it('池不足两种不成单', () => {
-    expect({
-      one: tradeOrdersOf(['wood'], TRADE_SPECS, 4242, 1).length,
-      empty: tradeOrdersOf([], TRADE_SPECS, 4242, 1).length,
-    }).toEqual({ one: 0, empty: 0 })
-  })
-
-  it('一口价恒低于买来交单的本钱（买来交单不赚）', () => {
-    const buy = buyOfferOf(TRADE_SPECS)
-    const orders = tradeOrdersOf(['wood', 'stone', 'food', 'fish'], TRADE_SPECS, 4242, 1)
-    expect(
-      orders.every((order) => {
-        const cost = order.items.reduce((sum, item) => {
-          const row = buy.find((entry) => entry.kind === item.kind)!
-          return sum + (item.units / row.lot) * row.price
+        const daily = DAILY_OUTPUT[item.kind]
+        return (
+          item.units % spec.lot === 0 &&
+          item.units >= Math.round((daily * ORDER_DAYS_MIN) / spec.lot) * spec.lot &&
+          item.units <= Math.round((daily * ORDER_DAYS_MAX) / spec.lot) * spec.lot
+        )
+      })
+      const coinsOk = orders.every((order) => {
+        const sum = order.items.reduce((total, item) => {
+          const spec = TRADE_SPECS.find((entry) => entry.kind === item.kind)!
+          return total + (item.units / spec.lot) * spec.band[1] * ORDER_PRICE_RATE
         }, 0)
-        return order.coins < cost
-      }),
-    ).toBe(true)
+        return order.coins === Math.round(sum)
+      })
+      expect({
+        count: orders.length,
+        sizeOk: items.length >= ORDER_ITEM_MIN && items.length <= ORDER_ITEM_MAX,
+        distinct: new Set(items.map((item) => item.kind)).size,
+        stable: JSON.stringify(orders) === JSON.stringify(tradeOrdersOf(pool, TRADE_SPECS, 4242, 1)),
+        bandsOk,
+        coinsOk,
+      }).toEqual({
+        count: 1,
+        sizeOk: true,
+        distinct: items.length,
+        stable: true,
+        bandsOk: true,
+        coinsOk: true,
+      })
+    }
+    {
+      expect({
+        one: tradeOrdersOf(['wood'], TRADE_SPECS, 4242, 1).length,
+        empty: tradeOrdersOf([], TRADE_SPECS, 4242, 1).length,
+      }).toEqual({ one: 0, empty: 0 })
+    }
+    {
+      const buy = buyOfferOf(TRADE_SPECS)
+      const orders = tradeOrdersOf(['wood', 'stone', 'food', 'fish'], TRADE_SPECS, 4242, 1)
+      expect(
+        orders.every((order) => {
+          const cost = order.items.reduce((sum, item) => {
+            const row = buy.find((entry) => entry.kind === item.kind)!
+            return sum + (item.units / row.lot) * row.price
+          }, 0)
+          return order.coins < cost
+        }),
+      ).toBe(true)
+    }
   })
+
 })

@@ -318,21 +318,19 @@ describe('伐木场采集', () => {
     }
   })
 
-  it('采空判定：木 / 石挑不到目标算采空，鱼会回补不算', () => {
+  it('采集边界：木石采空判定与同一时刻重复结算幂等（暂停不刷快照）', () => {
     expect(isHarvestExhausted(WOOD, harvestOf({ target: null }))).toBe(true)
     expect(isHarvestExhausted(STONE, harvestOf({ target: null }))).toBe(true)
     expect(isHarvestExhausted(WOOD, harvestOf({ target: AT, targetAmount: 10 }))).toBe(false)
     // 冬天湖面冻住时渔场也没有目标，但只是停捞，不算采空
     expect(isHarvestExhausted(FISH, harvestOf({ target: null }))).toBe(false)
-  })
-
-  it('同一时刻重复结算：状态与世界原样交回同一份，暂停时不刷快照', () => {
     const world = worldOf(forestMap([AT]), propsOf([{ coord: AT, wood: 10 }]))
     const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, world, 9 * 3600, 4)
     const again = gatherResource(first.harvest, WOOD, first.world, 9 * 3600, 4)
     expect(again.harvest).toBe(first.harvest)
     expect(again.world).toBe(first.world)
   })
+
 })
 
 describe('采石场采集', () => {
@@ -492,153 +490,154 @@ describe('采石坑产石', () => {
 })
 
 describe('渔场捕捞', () => {
-  it('速率与伐木场相同：白天每小时 1 点，夜里每 2 小时 1 点', () => {
-    expect(gatherRateAt(FISH, 7.9)).toBeCloseTo(1 / 7200)
-    expect(gatherRateAt(FISH, 8)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(FISH, 17.9)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(FISH, 18)).toBeCloseTo(1 / 7200)
-    expect(gatherPointsBetween(FISH, 8 * 3600, 12 * 3600)).toBeCloseTo(4)
-    // 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
-    expect(gatherPointsBetween(FISH, 0, 24 * 3600)).toBeCloseTo(17)
-  })
-
-  it('只挑水格、含渔场自己那一格；按鱼多到少挑，并列按距离', () => {
-    const tiles = lakeMap([
-      { col: 0, row: 0 },
-      { col: 1, row: 0 },
-      { col: 0, row: 1 },
-    ])
-    const world = worldOf(
-      tiles,
-      EMPTY_PROPS,
-      fishOf([
-        { coord: { col: 0, row: 0 }, current: 12 },
-        { coord: { col: 1, row: 0 }, current: 80 },
-        { coord: { col: 0, row: 1 }, current: 12 },
-      ]),
-    )
-    // 自己那一格也在候选里（不像木石那样只看周围）
-    expect(nextGatherTile({ col: 0, row: 0 }, FISH, world, 1)).toEqual({ col: 1, row: 0 })
-
-    // 鱼一样多时按距离、再按 row / col
-    const even = worldOf(
-      tiles,
-      EMPTY_PROPS,
-      fishOf([
-        { coord: { col: 0, row: 0 }, current: 5 },
-        { coord: { col: 1, row: 0 }, current: 5 },
-      ]),
-    )
-    expect(nextGatherTile({ col: 0, row: 0 }, FISH, even, 1)).toEqual({ col: 0, row: 0 })
-    // 陆地格不是渔场的料
-    expect(nextGatherTile({ col: 0, row: 0 }, FISH, worldOf(forestMap([AT])), 1)).toBeNull()
-  })
-
-  it('渔场冬天冻住、春天重挑；捞空一格写 0 并恢复，满后会被重新选中', () => {
-    const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
-    const winter = 3 * season
-    const spring = 4 * season
-    const tiles = lakeMap([
-      { col: 0, row: 0 },
-      { col: 1, row: 0 },
-    ])
-    const fish = fishOf([
-      { coord: { col: 0, row: 0 }, current: 20 },
-      { coord: { col: 1, row: 0 }, current: 10 },
-    ])
-    const frozen = worldOf(tiles, EMPTY_PROPS, fish, true)
-    const winterStep = gatherResource(
-      harvestOf({
-        target: { col: 1, row: 0 },
-        targetAmount: 10,
-        taken: 2,
-        stored: 5,
-        lastAt: winter,
-      }),
-      FISH,
-      frozen,
-      winter + 8 * 3600,
-      1,
-    )
-    expect(winterStep.harvest.stored).toBe(5)
-    expect(winterStep.harvest.target).toBeNull()
-    expect(winterStep.harvest.taken).toBe(0)
-    expect(winterStep.world).toBe(frozen)
-
-    // 冬天整段过去不涨；春天一解冻就重新有目标，夜里两小时涨 1 点
-    const springWorld = worldOf(tiles, EMPTY_PROPS, fish)
-    const thawed = gatherResource(winterStep.harvest, FISH, springWorld, spring, 1)
-    expect(thawed.harvest.target).not.toBeNull()
-    expect(thawed.harvest.stored).toBe(5)
-    const later = gatherResource(thawed.harvest, FISH, springWorld, spring + 2 * 3600, 1)
-    expect(later.harvest.stored).toBeCloseTo(6)
-
-    // 冻住只停渔场：伐木场照常出木头
-    const woodWorld = worldOf(
-      forestMap([{ col: 1, row: 0 }]),
-      propsOf([{ coord: { col: 1, row: 0 }, wood: 10 }]),
-      new Map(),
-      true,
-    )
-    const woodStep = gatherResource(
-      harvestOf({ lastAt: winter + 8 * 3600 }),
-      WOOD,
-      woodWorld,
-      winter + 9 * 3600,
-      4,
-    )
-    expect(woodStep.harvest.stored).toBeCloseTo(1)
-
-    // 跨冬结算只算解冻后的时间：冬天那几段不补成产量
-    expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
-    expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
-    expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)
-    // 伐木场不受影响
-    expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(1)
-
+  it('渔场捕捞：按工作时段出鱼、选最稠水格（含自身、并列按距离），冬季冻住春季重挑', () => {
+    {
+      expect(gatherRateAt(FISH, 7.9)).toBeCloseTo(1 / 7200)
+      expect(gatherRateAt(FISH, 8)).toBeCloseTo(1 / 3600)
+      expect(gatherRateAt(FISH, 17.9)).toBeCloseTo(1 / 3600)
+      expect(gatherRateAt(FISH, 18)).toBeCloseTo(1 / 7200)
+      expect(gatherPointsBetween(FISH, 8 * 3600, 12 * 3600)).toBeCloseTo(4)
+      // 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
+      expect(gatherPointsBetween(FISH, 0, 24 * 3600)).toBeCloseTo(17)
+    }
     {
       const tiles = lakeMap([
         { col: 0, row: 0 },
         { col: 1, row: 0 },
+        { col: 0, row: 1 },
       ])
-      // 先挑鱼最多的那一格（自己脚下 2 条），白天两小时绰绰有余
-      const fish = fishOf([
-        { coord: { col: 0, row: 0 }, current: 2 },
-        { coord: { col: 1, row: 0 }, current: 1 },
-      ])
-      const now = 10 * 3600
-      const step = gatherResource(
-        harvestOf({ lastAt: 8 * 3600 }),
-        FISH,
-        worldOf(tiles, EMPTY_PROPS, fish),
-        now,
-        1,
-      )
-      expect(step.harvest.stored).toBeCloseTo(2)
-      // 换到还剩 1 条的那一格
-      expect(step.harvest.target).toEqual({ col: 1, row: 0 })
-      expect(step.harvest.targetAmount).toBe(1)
-      expect(step.world.fish.get(tileKey({ col: 0, row: 0 }))).toEqual({
-        cap: 200,
-        current: 0,
-        since: now,
-      })
-      // 别的湖不动
-      expect(step.world.fish.get(tileKey({ col: 1, row: 0 }))?.current).toBe(1)
-      // 湖本身还在（地形不变）
-      expect(step.world.tiles.get({ col: 0, row: 0 })?.terrain).toBe('lake')
-
-      // 恢复成最多以后，重新被选中
-      const restocked: TileCoord = { col: 0, row: 0 }
-      const restockWorld = worldOf(
-        lakeMap([restocked, { col: 1, row: 0 }]),
+      const world = worldOf(
+        tiles,
         EMPTY_PROPS,
         fishOf([
-          { coord: restocked, current: 30 },
-          { coord: { col: 1, row: 0 }, current: 4 },
+          { coord: { col: 0, row: 0 }, current: 12 },
+          { coord: { col: 1, row: 0 }, current: 80 },
+          { coord: { col: 0, row: 1 }, current: 12 },
         ]),
       )
-      expect(nextGatherTile({ col: 0, row: 0 }, FISH, restockWorld, 1)).toEqual(restocked)
+      // 自己那一格也在候选里（不像木石那样只看周围）
+      expect(nextGatherTile({ col: 0, row: 0 }, FISH, world, 1)).toEqual({ col: 1, row: 0 })
+
+      // 鱼一样多时按距离、再按 row / col
+      const even = worldOf(
+        tiles,
+        EMPTY_PROPS,
+        fishOf([
+          { coord: { col: 0, row: 0 }, current: 5 },
+          { coord: { col: 1, row: 0 }, current: 5 },
+        ]),
+      )
+      expect(nextGatherTile({ col: 0, row: 0 }, FISH, even, 1)).toEqual({ col: 0, row: 0 })
+      // 陆地格不是渔场的料
+      expect(nextGatherTile({ col: 0, row: 0 }, FISH, worldOf(forestMap([AT])), 1)).toBeNull()
+    }
+    {
+      const season = DAYS_PER_SEASON * DAY_GAME_SECONDS
+      const winter = 3 * season
+      const spring = 4 * season
+      const tiles = lakeMap([
+        { col: 0, row: 0 },
+        { col: 1, row: 0 },
+      ])
+      const fish = fishOf([
+        { coord: { col: 0, row: 0 }, current: 20 },
+        { coord: { col: 1, row: 0 }, current: 10 },
+      ])
+      const frozen = worldOf(tiles, EMPTY_PROPS, fish, true)
+      const winterStep = gatherResource(
+        harvestOf({
+          target: { col: 1, row: 0 },
+          targetAmount: 10,
+          taken: 2,
+          stored: 5,
+          lastAt: winter,
+        }),
+        FISH,
+        frozen,
+        winter + 8 * 3600,
+        1,
+      )
+      expect(winterStep.harvest.stored).toBe(5)
+      expect(winterStep.harvest.target).toBeNull()
+      expect(winterStep.harvest.taken).toBe(0)
+      expect(winterStep.world).toBe(frozen)
+
+      // 冬天整段过去不涨；春天一解冻就重新有目标，夜里两小时涨 1 点
+      const springWorld = worldOf(tiles, EMPTY_PROPS, fish)
+      const thawed = gatherResource(winterStep.harvest, FISH, springWorld, spring, 1)
+      expect(thawed.harvest.target).not.toBeNull()
+      expect(thawed.harvest.stored).toBe(5)
+      const later = gatherResource(thawed.harvest, FISH, springWorld, spring + 2 * 3600, 1)
+      expect(later.harvest.stored).toBeCloseTo(6)
+
+      // 冻住只停渔场：伐木场照常出木头
+      const woodWorld = worldOf(
+        forestMap([{ col: 1, row: 0 }]),
+        propsOf([{ coord: { col: 1, row: 0 }, wood: 10 }]),
+        new Map(),
+        true,
+      )
+      const woodStep = gatherResource(
+        harvestOf({ lastAt: winter + 8 * 3600 }),
+        WOOD,
+        woodWorld,
+        winter + 9 * 3600,
+        4,
+      )
+      expect(woodStep.harvest.stored).toBeCloseTo(1)
+
+      // 跨冬结算只算解冻后的时间：冬天那几段不补成产量
+      expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
+      expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
+      expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)
+      // 伐木场不受影响
+      expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(1)
+
+      {
+        const tiles = lakeMap([
+          { col: 0, row: 0 },
+          { col: 1, row: 0 },
+        ])
+        // 先挑鱼最多的那一格（自己脚下 2 条），白天两小时绰绰有余
+        const fish = fishOf([
+          { coord: { col: 0, row: 0 }, current: 2 },
+          { coord: { col: 1, row: 0 }, current: 1 },
+        ])
+        const now = 10 * 3600
+        const step = gatherResource(
+          harvestOf({ lastAt: 8 * 3600 }),
+          FISH,
+          worldOf(tiles, EMPTY_PROPS, fish),
+          now,
+          1,
+        )
+        expect(step.harvest.stored).toBeCloseTo(2)
+        // 换到还剩 1 条的那一格
+        expect(step.harvest.target).toEqual({ col: 1, row: 0 })
+        expect(step.harvest.targetAmount).toBe(1)
+        expect(step.world.fish.get(tileKey({ col: 0, row: 0 }))).toEqual({
+          cap: 200,
+          current: 0,
+          since: now,
+        })
+        // 别的湖不动
+        expect(step.world.fish.get(tileKey({ col: 1, row: 0 }))?.current).toBe(1)
+        // 湖本身还在（地形不变）
+        expect(step.world.tiles.get({ col: 0, row: 0 })?.terrain).toBe('lake')
+
+        // 恢复成最多以后，重新被选中
+        const restocked: TileCoord = { col: 0, row: 0 }
+        const restockWorld = worldOf(
+          lakeMap([restocked, { col: 1, row: 0 }]),
+          EMPTY_PROPS,
+          fishOf([
+            { coord: restocked, current: 30 },
+            { coord: { col: 1, row: 0 }, current: 4 },
+          ]),
+        )
+        expect(nextGatherTile({ col: 0, row: 0 }, FISH, restockWorld, 1)).toEqual(restocked)
+      }
     }
   })
+
 })

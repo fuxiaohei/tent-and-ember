@@ -34,38 +34,39 @@ describe('鱼', () => {
     expect(fishOf(7).fish).toEqual(fishOf(7).fish)
   })
 
-  it('恢复每 7200 游戏秒 +1、到 cap 封顶；不足一段不补、满值原样交回', () => {
-    const stocks = new Map([['a', { cap: 10, current: 7, since: 1000 }]])
+  it('鱼恢复：每 7200 游戏秒 +1 到 cap，捞空重算、不足一段不补', () => {
+    {
+      const stocks = new Map([['a', { cap: 10, current: 7, since: 1000 }]])
 
-    // 不足一段不补（引用不变 = 系统不写资源）
-    expect(recoverFish(stocks, 1000 + FISH_RECOVER_GAME_SECONDS - 1)).toBe(stocks)
-    // 整一段 +1，since 推进整段
-    const once = recoverFish(stocks, 1000 + FISH_RECOVER_GAME_SECONDS)
-    expect(once.get('a')).toEqual({ cap: 10, current: 8, since: 1000 + FISH_RECOVER_GAME_SECONDS })
-    // 余数留给下一轮：再过不满一段不补，再满一段才 +1
-    expect(recoverFish(once, 1000 + FISH_RECOVER_GAME_SECONDS * 2 - 1).get('a')?.current).toBe(8)
-    expect(recoverFish(once, 1000 + FISH_RECOVER_GAME_SECONDS * 2).get('a')?.current).toBe(9)
-    // 一次跨多段补到 cap 封顶
-    expect(recoverFish(stocks, 1000 + 100 * FISH_RECOVER_GAME_SECONDS).get('a')?.current).toBe(10)
-    // 满值一轮没变化：引用不变 = 系统不写资源
-    const full = new Map([['a', { cap: 10, current: 10, since: 0 }]])
-    expect(recoverFish(full, 99999)).toBe(full)
-  })
-
-  it('捞空一格：只写这一格，现值 0 且恢复从这一刻重新算', () => {
-    const at: TileCoord = { col: 3, row: 4 }
-    const other: TileCoord = { col: 4, row: 4 }
-    const stocks = new Map([
-      [tileKey(at), { cap: 200, current: 60, since: 0 }],
-      [tileKey(other), { cap: 150, current: 150, since: 0 }],
-    ])
-    const emptied = emptiedFish(stocks, at, 50_000)
-    expect(emptied.get(tileKey(at))).toEqual({ cap: 200, current: 0, since: 50_000 })
-    // 别的湖原样（引用同一个对象）
-    expect(emptied.get(tileKey(other))).toBe(stocks.get(tileKey(other)))
-    // 已经空了的 / 没这一格的：原样交回同一份
-    expect(emptiedFish(emptied, at, 90_000)).toBe(emptied)
-    expect(emptiedFish(stocks, { col: 9, row: 9 }, 1)).toBe(stocks)
+      // 不足一段不补（引用不变 = 系统不写资源）
+      expect(recoverFish(stocks, 1000 + FISH_RECOVER_GAME_SECONDS - 1)).toBe(stocks)
+      // 整一段 +1，since 推进整段
+      const once = recoverFish(stocks, 1000 + FISH_RECOVER_GAME_SECONDS)
+      expect(once.get('a')).toEqual({ cap: 10, current: 8, since: 1000 + FISH_RECOVER_GAME_SECONDS })
+      // 余数留给下一轮：再过不满一段不补，再满一段才 +1
+      expect(recoverFish(once, 1000 + FISH_RECOVER_GAME_SECONDS * 2 - 1).get('a')?.current).toBe(8)
+      expect(recoverFish(once, 1000 + FISH_RECOVER_GAME_SECONDS * 2).get('a')?.current).toBe(9)
+      // 一次跨多段补到 cap 封顶
+      expect(recoverFish(stocks, 1000 + 100 * FISH_RECOVER_GAME_SECONDS).get('a')?.current).toBe(10)
+      // 满值一轮没变化：引用不变 = 系统不写资源
+      const full = new Map([['a', { cap: 10, current: 10, since: 0 }]])
+      expect(recoverFish(full, 99999)).toBe(full)
+    }
+    {
+      const at: TileCoord = { col: 3, row: 4 }
+      const other: TileCoord = { col: 4, row: 4 }
+      const stocks = new Map([
+        [tileKey(at), { cap: 200, current: 60, since: 0 }],
+        [tileKey(other), { cap: 150, current: 150, since: 0 }],
+      ])
+      const emptied = emptiedFish(stocks, at, 50_000)
+      expect(emptied.get(tileKey(at))).toEqual({ cap: 200, current: 0, since: 50_000 })
+      // 别的湖原样（引用同一个对象）
+      expect(emptied.get(tileKey(other))).toBe(stocks.get(tileKey(other)))
+      // 已经空了的 / 没这一格的：原样交回同一份
+      expect(emptiedFish(emptied, at, 90_000)).toBe(emptied)
+      expect(emptiedFish(stocks, { col: 9, row: 9 }, 1)).toBe(stocks)
+    }
   })
 
   it('格子合计里的鱼 = 现值 / 上限，没鱼是 0/0', () => {

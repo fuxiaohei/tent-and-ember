@@ -56,14 +56,11 @@ describe('六边形坐标', () => {
     expect(mismatches).toEqual([])
   })
 
-  it('odd-r 布局：同一行隔一个格宽，奇数行错半格，行与行纵向隔 1.5 个半径', () => {
+  it('odd-r 坐标换算：行列间距正确，世界坐标回到自身格、格内偏移不串格、帧外 null', () => {
     const tileWidth = Math.sqrt(3) * HEX_SIZE
     expect(tileCenter(1, 0).x - tileCenter(0, 0).x).toBeCloseTo(tileWidth)
     expect(tileCenter(0, 1).x - tileCenter(0, 0).x).toBeCloseTo(tileWidth / 2)
     expect(tileCenter(0, 1).z - tileCenter(0, 0).z).toBeCloseTo(1.5 * HEX_SIZE)
-  })
-
-  it('世界坐标 → 格子：格心回到自己，格内偏移不串格，帧外返回 null', () => {
     const samples = [
       { col: 0, row: 0 },
       { col: 5, row: 3 },

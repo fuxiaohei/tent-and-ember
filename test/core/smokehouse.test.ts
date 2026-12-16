@@ -39,7 +39,7 @@ describe('熏鱼坊加工', () => {
     )
   })
 
-  it('断料停产不补：任一原料不足 1 时只推时间；满仓同理', () => {
+  it('熏鱼坊边界：断料 / 满仓只推时间，同一时刻重复结算原样交回', () => {
     // 鱼断了就不产，木头也别扣
     const noFish = stepSmoke(work({ rawFish: 0, lastAt: 8 * HOUR }), 14 * HOUR)
     expect({
@@ -55,24 +55,19 @@ describe('熏鱼坊加工', () => {
     const full = stepSmoke(work({ stored: GATHER_CAPACITY, lastAt: 8 * HOUR }), 14 * HOUR)
     expect(full.stored).toBe(GATHER_CAPACITY)
     expect(full.lastAt).toBe(14 * HOUR)
-  })
-
-  it('同一时刻重复结算原样交回，不新建对象', () => {
     const state = work({ lastAt: 5 })
     expect(stepSmoke(state, 5)).toBe(state)
   })
+
 })
 
 describe('熏鱼坊补料挑哪种', () => {
-  it('两种都缺时先补存量低的；平手先木后鱼', () => {
+  it('熏鱼坊补料：先补低存量（平手先木后鱼），够门槛 / 拿不出一车不参与，挑不出交 null', () => {
     const both = work({ rawWood: 5, rawFish: 3 })
     expect(pickFetchKind(both, { wood: true, fish: true })).toBe('fish')
     // 平手：木头先走
     const tie = work({ rawWood: 5, rawFish: 5 })
     expect(pickFetchKind(tie, { wood: true, fish: true })).toBe('wood')
-  })
-
-  it('够门槛的不挑、拿不出一车的不参与挑选；都挑不出交回 null', () => {
     // 木头虽少但已过门槛：补鱼
     const woodOk = work({ rawWood: SMOKEHOUSE_FETCH_AT, rawFish: 4 })
     expect(pickFetchKind(woodOk, { wood: true, fish: true })).toBe('fish')
@@ -83,4 +78,5 @@ describe('熏鱼坊补料挑哪种', () => {
     expect(pickFetchKind(woodOk, { wood: true, fish: false })).toBeNull()
     expect(pickFetchKind(work(), { wood: true, fish: true })).toBeNull()
   })
+
 })

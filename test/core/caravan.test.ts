@@ -56,49 +56,50 @@ function tripOf(overrides: Partial<CaravanTrip> = {}): CaravanTrip {
 const stageOf = (seconds: number, trip: CaravanTrip) => caravanVisitAt(seconds, trip)
 
 describe('商队年度行程', () => {
-  it('出场 → 走去程 → 歇脚 → 扎营 → 收摊回程 → 消失，次年同一时刻再来', () => {
-    const trip = tripOf()
-    const startAt = trip.startAt
-    const walk = 2 * CARAVAN_TILE_GAME_SECONDS
-    const campAt = gameSecondsOf(1, 'spring', 2, 18)
-    const departAt = gameSecondsOf(1, 'autumn', 4, 16)
-    expect({
-      before: stageOf(startAt - 1, trip),
-      onRoad: stageOf(startAt + walk / 2, trip),
-      arrived: stageOf(startAt + walk, trip),
-      rested: stageOf(campAt - 1, trip),
-      camped: stageOf(campAt, trip),
-      packing: stageOf(departAt, trip),
-      goingBack: stageOf(departAt + walk / 2, trip),
-      gone: stageOf(caravanEndAt(trip), trip),
-    }).toEqual({
-      before: null,
-      onRoad: { stage: 'walking', progress: 0.5 },
-      arrived: { stage: 'resting', progress: 1 },
-      rested: { stage: 'resting', progress: 1 },
-      camped: { stage: 'camped', progress: 1 },
-      packing: { stage: 'returning', progress: 1 },
-      goingBack: { stage: 'returning', progress: 0.5 },
-      gone: null,
-    })
-    // 次年还是春 D2 10:00 出场
-    expect(caravanStartAt(2, gameSecondsOf(1, 'spring', 1, 8))).toBe(
-      gameSecondsOf(2, 'spring', 2, 10),
-    )
-  })
-
-  it('18:00 还在路上就走到再扎营：路上仍是 walking，到了直接 camped', () => {
-    // 30 格的路要走 11 个多小时，18:00 肯定还在路上
-    const long = Array.from({ length: 31 }, (_, index) => ({ col: index, row: 0 }))
-    const trip = tripOf({ route: long, target: long[30]! })
-    const campAt = gameSecondsOf(1, 'spring', 2, 18)
-    expect({
-      atDusk: stageOf(campAt + 1, trip),
-      arrivedAtNight: stageOf(trip.startAt + 30 * CARAVAN_TILE_GAME_SECONDS + 1, trip),
-    }).toEqual({
-      atDusk: { stage: 'walking', progress: expect.closeTo((8 * 3600 + 1) / (30 * 1350), 5) },
-      arrivedAtNight: { stage: 'camped', progress: 1 },
-    })
+  it('商队行程：按年度时刻出场 / 扎营 / 收摊 / 回程 / 消失，18:00 仍在路上则走到再扎营，次年再来', () => {
+    {
+      const trip = tripOf()
+      const startAt = trip.startAt
+      const walk = 2 * CARAVAN_TILE_GAME_SECONDS
+      const campAt = gameSecondsOf(1, 'spring', 2, 18)
+      const departAt = gameSecondsOf(1, 'autumn', 4, 16)
+      expect({
+        before: stageOf(startAt - 1, trip),
+        onRoad: stageOf(startAt + walk / 2, trip),
+        arrived: stageOf(startAt + walk, trip),
+        rested: stageOf(campAt - 1, trip),
+        camped: stageOf(campAt, trip),
+        packing: stageOf(departAt, trip),
+        goingBack: stageOf(departAt + walk / 2, trip),
+        gone: stageOf(caravanEndAt(trip), trip),
+      }).toEqual({
+        before: null,
+        onRoad: { stage: 'walking', progress: 0.5 },
+        arrived: { stage: 'resting', progress: 1 },
+        rested: { stage: 'resting', progress: 1 },
+        camped: { stage: 'camped', progress: 1 },
+        packing: { stage: 'returning', progress: 1 },
+        goingBack: { stage: 'returning', progress: 0.5 },
+        gone: null,
+      })
+      // 次年还是春 D2 10:00 出场
+      expect(caravanStartAt(2, gameSecondsOf(1, 'spring', 1, 8))).toBe(
+        gameSecondsOf(2, 'spring', 2, 10),
+      )
+    }
+    {
+      // 30 格的路要走 11 个多小时，18:00 肯定还在路上
+      const long = Array.from({ length: 31 }, (_, index) => ({ col: index, row: 0 }))
+      const trip = tripOf({ route: long, target: long[30]! })
+      const campAt = gameSecondsOf(1, 'spring', 2, 18)
+      expect({
+        atDusk: stageOf(campAt + 1, trip),
+        arrivedAtNight: stageOf(trip.startAt + 30 * CARAVAN_TILE_GAME_SECONDS + 1, trip),
+      }).toEqual({
+        atDusk: { stage: 'walking', progress: expect.closeTo((8 * 3600 + 1) / (30 * 1350), 5) },
+        arrivedAtNight: { stage: 'camped', progress: 1 },
+      })
+    }
   })
 
   it('补场：春 / 夏落成的市场次日 10:00 来一场，次日入秋不补，秋 / 冬落成今年不来', () => {
@@ -137,76 +138,76 @@ describe('商队年度行程', () => {
     })
   })
 
-  it('落脚格：市场六邻里挑走得过、没被占的；同一年定死，年年可以不同', () => {
-    const { tiles } = marketMap()
-    const seen = new Set<string>()
-    let first = ''
-    for (let year = 1; year <= 8; year++) {
-      const spot = caravanRestTileOf(MARKET, tiles, 4242, year)!
-      const key = `${spot.col},${spot.row}`
-      seen.add(key)
-      if (year === 1) first = key
-      // 挑出来的一定是市场六邻
-      expect(Math.max(Math.abs(spot.col), Math.abs(spot.row))).toBe(1)
-      // 同一年再问一遍同一格
-      expect(caravanRestTileOf(MARKET, tiles, 4242, year)).toEqual(spot)
+  it('商队落脚格：六邻优先走得过未占的格，田 / 水 / 工地 / 附属格 / 旗标不落，同一年定死', () => {
+    {
+      const { tiles } = marketMap()
+      const seen = new Set<string>()
+      let first = ''
+      for (let year = 1; year <= 8; year++) {
+        const spot = caravanRestTileOf(MARKET, tiles, 4242, year)!
+        const key = `${spot.col},${spot.row}`
+        seen.add(key)
+        if (year === 1) first = key
+        // 挑出来的一定是市场六邻
+        expect(Math.max(Math.abs(spot.col), Math.abs(spot.row))).toBe(1)
+        // 同一年再问一遍同一格
+        expect(caravanRestTileOf(MARKET, tiles, 4242, year)).toEqual(spot)
+      }
+      expect({ firstYearPinned: first, distinct: seen.size > 1 }).toEqual({
+        firstYearPinned: first,
+        distinct: true,
+      })
     }
-    expect({ firstYearPinned: first, distinct: seen.size > 1 }).toEqual({
-      firstYearPinned: first,
-      distinct: true,
-    })
-  })
-
-  it('落脚格：田格不落、六邻全淹退二环', () => {
-    const { tiles } = marketMap()
-    // (1,0) 是田：永远挑不到它
-    for (let year = 1; year <= 8; year++) {
-      const spot = caravanRestTileOf(MARKET, tiles, 4242, year, [{ col: 1, row: 0 }])!
-      expect(spot).not.toEqual({ col: 1, row: 0 })
+    {
+      const { tiles } = marketMap()
+      // (1,0) 是田：永远挑不到它
+      for (let year = 1; year <= 8; year++) {
+        const spot = caravanRestTileOf(MARKET, tiles, 4242, year, [{ col: 1, row: 0 }])!
+        expect(spot).not.toEqual({ col: 1, row: 0 })
+      }
+      // 六邻全淹：退二环
+      const flooded = mapOf([
+        [{ col: 0, row: 0 }, FLAT],
+        [{ col: 1, row: 0 }, LAKE],
+        [{ col: -1, row: 0 }, LAKE],
+        [{ col: 0, row: 1 }, LAKE],
+        [{ col: 0, row: -1 }, LAKE],
+        [{ col: 1, row: -1 }, LAKE],
+        [{ col: -1, row: 1 }, LAKE],
+        [{ col: 2, row: 0 }, FLAT],
+        [{ col: -2, row: 0 }, FLAT],
+        [{ col: 0, row: 2 }, FLAT],
+        [{ col: 0, row: -2 }, FLAT],
+      ])
+      const spot = caravanRestTileOf(MARKET, flooded.tiles, 4242, 1)!
+      expect(Math.max(Math.abs(spot.col), Math.abs(spot.row))).toBe(2)
     }
-    // 六邻全淹：退二环
-    const flooded = mapOf([
-      [{ col: 0, row: 0 }, FLAT],
-      [{ col: 1, row: 0 }, LAKE],
-      [{ col: -1, row: 0 }, LAKE],
-      [{ col: 0, row: 1 }, LAKE],
-      [{ col: 0, row: -1 }, LAKE],
-      [{ col: 1, row: -1 }, LAKE],
-      [{ col: -1, row: 1 }, LAKE],
-      [{ col: 2, row: 0 }, FLAT],
-      [{ col: -2, row: 0 }, FLAT],
-      [{ col: 0, row: 2 }, FLAT],
-      [{ col: 0, row: -2 }, FLAT],
-    ])
-    const spot = caravanRestTileOf(MARKET, flooded.tiles, 4242, 1)!
-    expect(Math.max(Math.abs(spot.col), Math.abs(spot.row))).toBe(2)
-  })
-
-  it('落脚格：二环的工地 / 附属格与旗标也不落', () => {
-    const flooded = mapOf([
-      [{ col: 0, row: 0 }, FLAT],
-      [{ col: 1, row: 0 }, LAKE],
-      [{ col: -1, row: 0 }, LAKE],
-      [{ col: 0, row: 1 }, LAKE],
-      [{ col: 0, row: -1 }, LAKE],
-      [{ col: 1, row: -1 }, LAKE],
-      [{ col: -1, row: 1 }, LAKE],
-      [{ col: 2, row: 0 }, FLAT],
-      [{ col: -2, row: 0 }, FLAT],
-    ])
-    // 二环两个候选是同座工地的两格：都跳过
-    expect(
-      caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [], [
-        { coord: { col: 2, row: 0 }, annexes: [{ col: -2, row: 0 }] },
-      ]),
-    ).toBeNull()
-    // 二环只有两格，都被旗标 / 田占着：没有落脚格
-    expect(
-      caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [
-        { col: 2, row: 0 },
-        { col: -2, row: 0 },
-      ]),
-    ).toBeNull()
+    {
+      const flooded = mapOf([
+        [{ col: 0, row: 0 }, FLAT],
+        [{ col: 1, row: 0 }, LAKE],
+        [{ col: -1, row: 0 }, LAKE],
+        [{ col: 0, row: 1 }, LAKE],
+        [{ col: 0, row: -1 }, LAKE],
+        [{ col: 1, row: -1 }, LAKE],
+        [{ col: -1, row: 1 }, LAKE],
+        [{ col: 2, row: 0 }, FLAT],
+        [{ col: -2, row: 0 }, FLAT],
+      ])
+      // 二环两个候选是同座工地的两格：都跳过
+      expect(
+        caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [], [
+          { coord: { col: 2, row: 0 }, annexes: [{ col: -2, row: 0 }] },
+        ]),
+      ).toBeNull()
+      // 二环只有两格，都被旗标 / 田占着：没有落脚格
+      expect(
+        caravanRestTileOf(MARKET, flooded.tiles, 4242, 1, [
+          { col: 2, row: 0 },
+          { col: -2, row: 0 },
+        ]),
+      ).toBeNull()
+    }
   })
 
   it('位置插值：沿格心连线走，回程反着走', () => {

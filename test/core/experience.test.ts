@@ -51,7 +51,7 @@ const run = (
 ): ExperienceState => settleExperienceHour({ state, notices: [] }, events, at, cap).state
 
 describe('经验规则', () => {
-  it('平安日到凌晨 4 点发 +3，同一个结算点不重发；出过事的那天不发，标记在结算后清零', () => {
+  it('平安日结算：凌晨 4 点 +3、不重发、出事日不发，开局第一个窗口同样按一天算', () => {
     let clean = run(initialExperience(START), CLEAN, hourAt(10))
     clean = run(clean, CLEAN, hourAt(4, 1))
     expect(clean.value).toBe(EXPERIENCE_DAILY_GAIN)
@@ -78,42 +78,92 @@ describe('经验规则', () => {
       settledAt: hourAt(4, 1),
     })
     expect(run(empty, CLEAN, hourAt(4, 2)).value).toBe(EXPERIENCE_DAILY_GAIN)
+    let state = initialExperience(START)
+    state = run(state, CLEAN, hourAt(23))
+    state = run(state, CLEAN, hourAt(4, 1))
+    expect(state.value).toBe(EXPERIENCE_DAILY_GAIN)
+    expect(experienceViewOf(state, 0)).toEqual({
+      value: EXPERIENCE_DAILY_GAIN,
+      cap: EXPERIENCE_MAX,
+      max: EXPERIENCE_MAX,
+      age: 1,
+      notices: [],
+    })
   })
 
-  it('断粮每满 6 小时扣 1 并清零；夹着没事的小时不清计数，值 0 再扣停在 0', () => {
-    let state = seeded(10)
-    for (let hour = 1; hour <= EXPERIENCE_STARVE_HOURS; hour++) {
-      state = run(state, STARVED, hourAt(4 + hour))
-    }
-    expect(state).toMatchObject({ value: 9, starveHours: 0 })
+  it('经验惩罚：断粮每 6 小时 / 欠费每 12 小时各扣 1，各自计数并同步产出变动通知', () => {
+    {
+      let state = seeded(10)
+      for (let hour = 1; hour <= EXPERIENCE_STARVE_HOURS; hour++) {
+        state = run(state, STARVED, hourAt(4 + hour))
+      }
+      expect(state).toMatchObject({ value: 9, starveHours: 0 })
 
-    // 五次断粮夹三次没事，再断一次：计数不清空，满 6 照样扣
-    state = seeded(10)
-    for (const events of [STARVED, STARVED, STARVED, STARVED, STARVED, CLEAN, CLEAN, CLEAN, STARVED]) {
-      state = run(state, events, hourAt(1))
-    }
-    expect(state).toMatchObject({ value: 9, starveHours: 0 })
+      // 五次断粮夹三次没事，再断一次：计数不清空，满 6 照样扣
+      state = seeded(10)
+      for (const events of [STARVED, STARVED, STARVED, STARVED, STARVED, CLEAN, CLEAN, CLEAN, STARVED]) {
+        state = run(state, events, hourAt(1))
+      }
+      expect(state).toMatchObject({ value: 9, starveHours: 0 })
 
-    state = initialExperience(START)
-    for (let hour = 0; hour < EXPERIENCE_STARVE_HOURS * 2; hour++) {
-      state = run(state, STARVED, hourAt(1))
+      state = initialExperience(START)
+      for (let hour = 0; hour < EXPERIENCE_STARVE_HOURS * 2; hour++) {
+        state = run(state, STARVED, hourAt(1))
+      }
+      expect(state.value).toBe(0)
     }
-    expect(state.value).toBe(0)
-  })
+    {
+      let state = seeded(10)
+      for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
+        state = run(state, SHORT_UPKEEP, hourAt(1))
+      }
+      expect(state).toMatchObject({ value: 9, upkeepHours: 0, starveHours: 0 })
 
-  it('维护欠费每满 12 小时扣 1 并清零；断粮与欠费同时跑各自计数、各自扣', () => {
-    let state = seeded(10)
-    for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
-      state = run(state, SHORT_UPKEEP, hourAt(1))
+      // 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
+      state = seeded(10)
+      for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
+        state = run(state, { starved: true, upkeepShort: true, inhabited: true }, hourAt(1))
+      }
+      expect(state).toMatchObject({ value: 7, starveHours: 0, upkeepHours: 0 })
     }
-    expect(state).toMatchObject({ value: 9, upkeepHours: 0, starveHours: 0 })
+    {
+      // 封顶：39 / 40 发 +3 只真涨 1，通知也只报 1
+      const day = settleExperienceHour(
+        { state: { ...seeded(39), incident: false }, notices: [] },
+        CLEAN,
+        hourAt(4, 1),
+        40,
+      )
+      expect(day.notices.map((notice) => [notice.reason, notice.delta])).toEqual([['daily', 1]])
 
-    // 12 小时双事发：断粮扣两次（满 6、满 12 各一），欠费满 12 扣一次
-    state = seeded(10)
-    for (let hour = 0; hour < EXPERIENCE_UPKEEP_HOURS; hour++) {
-      state = run(state, { starved: true, upkeepShort: true, inhabited: true }, hourAt(1))
+      // 同一小时断粮满 6 与欠费满 12：两条，按发生顺序、id 自增
+      const both = settleExperienceHour(
+        {
+          state: {
+            ...seeded(10),
+            starveHours: EXPERIENCE_STARVE_HOURS - 1,
+            upkeepHours: EXPERIENCE_UPKEEP_HOURS - 1,
+          },
+          notices: [],
+        },
+        { starved: true, upkeepShort: true, inhabited: true },
+        hourAt(1),
+        EXPERIENCE_MAX,
+      )
+      expect(both.notices.map((notice) => [notice.id, notice.reason, notice.delta])).toEqual([
+        [1, 'starve', -1],
+        [2, 'upkeep', -1],
+      ])
+
+      // 触底：值 0 再扣没真变，不报变动
+      const floor = settleExperienceHour(
+        { state: { ...seeded(0), starveHours: EXPERIENCE_STARVE_HOURS - 1 }, notices: [] },
+        STARVED,
+        hourAt(1),
+        EXPERIENCE_MAX,
+      )
+      expect(floor.notices).toEqual([])
     }
-    expect(state).toMatchObject({ value: 7, starveHours: 0, upkeepHours: 0 })
   })
 
   it('涨到传入的上限就停、不攒：cap 40 时 +20 只到 40，日奖励也封在 40', () => {
@@ -125,7 +175,7 @@ describe('经验规则', () => {
     expect(day.value).toBe(EXPERIENCE_MAX)
   })
 
-  it('上限跟着纪元与解锁项走：AGE I 恒 100；AGE II 从 20 起每项抬 20；AGE III 从 20 起每张常规科技抬 10 到 100；升级归零、age 进一位', () => {
+  it('经验上限与新纪元：按纪元和解锁项抬高，升级归零、age 进一位', () => {
     expect([0, 4].map((unlocks) => experienceCapOf(1, unlocks))).toEqual([
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
@@ -162,9 +212,6 @@ describe('经验规则', () => {
       EXPERIENCE_MAX,
       EXPERIENCE_MAX,
     ])
-  })
-
-  it('解锁项数：AGE II = 市场 + AGE II 三张科技；AGE III = 8 张常规科技（land1 不算、重复与未知 id 不算）；tech 为 null 不炸', () => {
     const market: BuildSite = {
       building: 'market',
       coord: { col: 0, row: 0 },
@@ -196,56 +243,5 @@ describe('经验规则', () => {
       ),
     ).toBe(8)
   })
-  it('开局第一个窗口也是一天：08:00 开局到次日 04:00 平安就 +3', () => {
-    let state = initialExperience(START)
-    state = run(state, CLEAN, hourAt(23))
-    state = run(state, CLEAN, hourAt(4, 1))
-    expect(state.value).toBe(EXPERIENCE_DAILY_GAIN)
-    expect(experienceViewOf(state, 0)).toEqual({
-      value: EXPERIENCE_DAILY_GAIN,
-      cap: EXPERIENCE_MAX,
-      max: EXPERIENCE_MAX,
-      age: 1,
-      notices: [],
-    })
-  })
 
-  it('变动通知按发生顺序交回，量是实际生效值；同一小时断粮满 6 与欠费满 12 交回两条', () => {
-    // 封顶：39 / 40 发 +3 只真涨 1，通知也只报 1
-    const day = settleExperienceHour(
-      { state: { ...seeded(39), incident: false }, notices: [] },
-      CLEAN,
-      hourAt(4, 1),
-      40,
-    )
-    expect(day.notices.map((notice) => [notice.reason, notice.delta])).toEqual([['daily', 1]])
-
-    // 同一小时断粮满 6 与欠费满 12：两条，按发生顺序、id 自增
-    const both = settleExperienceHour(
-      {
-        state: {
-          ...seeded(10),
-          starveHours: EXPERIENCE_STARVE_HOURS - 1,
-          upkeepHours: EXPERIENCE_UPKEEP_HOURS - 1,
-        },
-        notices: [],
-      },
-      { starved: true, upkeepShort: true, inhabited: true },
-      hourAt(1),
-      EXPERIENCE_MAX,
-    )
-    expect(both.notices.map((notice) => [notice.id, notice.reason, notice.delta])).toEqual([
-      [1, 'starve', -1],
-      [2, 'upkeep', -1],
-    ])
-
-    // 触底：值 0 再扣没真变，不报变动
-    const floor = settleExperienceHour(
-      { state: { ...seeded(0), starveHours: EXPERIENCE_STARVE_HOURS - 1 }, notices: [] },
-      STARVED,
-      hourAt(1),
-      EXPERIENCE_MAX,
-    )
-    expect(floor.notices).toEqual([])
-  })
 })

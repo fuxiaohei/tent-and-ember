@@ -21,7 +21,7 @@ function spellsOf(seed: number, year: number, season: SeasonKind, omen: Omen): W
 }
 
 describe('天气过程', () => {
-  it('同种子同一条过程链；首尾相接、收在季尾', () => {
+  it('天气过程链：同种子可复现且首尾相接收在季尾，时长 0.5~2 天（仅季尾截短），换季必换', () => {
     const a = spellsOf(77, 1, 'autumn', 'autumn-rain')
     expect(a).toEqual(spellsOf(77, 1, 'autumn', 'autumn-rain'))
     expect(a[0]!.start).toBe(gameSecondsOf(1, 'autumn', 1, 0))
@@ -30,9 +30,6 @@ describe('天气过程', () => {
       if (index > 0) expect(spell.start).toBe(a[index - 1]!.end)
     }
     expect(a.at(-1)!.end).toBe(SEASON_END(1, 'autumn'))
-  })
-
-  it('过程时长 0.5~2 游戏天，只有季尾那一刀会截短', () => {
     for (const spell of spellsOf(77, 1, 'winter', 'harsh-winter')) {
       const span = spell.end - spell.start
       expect(span).toBeLessThanOrEqual(2 * DAY_GAME_SECONDS)
@@ -40,9 +37,6 @@ describe('天气过程', () => {
         expect(span).toBeGreaterThanOrEqual(0.5 * DAY_GAME_SECONDS - 1)
       }
     }
-  })
-
-  it('换季那一拍必然换过程', () => {
     const last = weatherAt(77, gameSecondsOf(1, 'winter', DAYS_PER_SEASON, 23), 'warm-winter')
     expect(last.end).toBe(SEASON_END(1, 'winter'))
     const fresh = weatherAt(77, gameSecondsOf(2, 'spring', 1, 0), 'cold-spring')

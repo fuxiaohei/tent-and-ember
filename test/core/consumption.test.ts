@@ -27,16 +27,13 @@ const fixedRng =
     value
 
 describe('人口消耗', () => {
-  it('按食物 / 鱼余量加权抽，单边为 0 时必选另一边，两边都空返回 null', () => {
+  it('人口一餐：按余量加权抽食物 / 鱼，逐人扣到 0 并记缺口，随机序列可复现', () => {
     const balanced = stock({ food: 90, fish: 10 })
     expect(pickMealKind(balanced, 0.5)).toBe('food')
     expect(pickMealKind(balanced, 0.95)).toBe('fish')
     expect(pickMealKind(stock({ food: 1 }), 0.999)).toBe('food')
     expect(pickMealKind(stock({ fish: 1 }), 0)).toBe('fish')
     expect(pickMealKind(stock(), 0.5)).toBeNull()
-  })
-
-  it('按人头逐个扣食物 / 鱼，不够只扣到 0 并记缺口；冬天扣柴、非冬天不动', () => {
     const mixed = consumeCycle(stock({ food: 2, fish: 2 }), 4, false, fixedRng(0))
     expect(mixed.tally).toEqual({ food: 2, fish: 2, smokedFish: 0, wood: 0, unfed: 0, cold: 0 })
     expect(mixed.stock).toMatchObject({ food: 0, fish: 0 })
@@ -52,9 +49,6 @@ describe('人口消耗', () => {
     const spring = consumeCycle(stock({ food: 4, wood: 3 }), 4, false, fixedRng(0.5))
     expect(spring.tally).toMatchObject({ wood: 0, cold: 0 })
     expect(spring.stock.wood).toBe(3)
-  })
-
-  it('同一局同一餐随机序列可复现；缺额按人头逐个记，合计恒等于 tally', () => {
     const first = mealRng(123, 7)
     const second = mealRng(123, 7)
     expect([first(), first(), first()]).toEqual([second(), second(), second()])
@@ -136,7 +130,7 @@ describe('人口消耗', () => {
 })
 
 describe('口粮选择', () => {
-  it('收回合法集合；开 / 关一种，关最后一种原样交回', () => {
+  it('口粮选择：合法集合收回归一，只在勾选里按价值抽（熏鱼 3 份），不足一份吃光补足', () => {
     expect(normalizeMealChoices()).toEqual(DEFAULT_MEAL_KINDS)
     expect(normalizeMealChoices([])).toEqual(DEFAULT_MEAL_KINDS)
     expect(normalizeMealChoices(['coin'] as unknown as MealKind[])).toEqual(DEFAULT_MEAL_KINDS)
@@ -157,9 +151,6 @@ describe('口粮选择', () => {
     expect(toggleMealChoice(['fish'], 'smoked-fish')).toEqual(['fish', 'smoked-fish'])
     const last = ['food'] as const
     expect(toggleMealChoice(last, 'food')).toBe(last)
-  })
-
-  it('只在勾选里按价值抽：熏鱼 1 条顶 3 份；没勾的堆成山也不抽，全空交 null', () => {
     // 食物 10、熏鱼 10：价值 10 : 30，过半就抽熏鱼
     const rich = stock({ food: 10, 'smoked-fish': 10 })
     expect(pickMealKind(rich, 0.2, ['food', 'smoked-fish'])).toBe('food')
@@ -173,9 +164,6 @@ describe('口粮选择', () => {
     expect(pickMealKind(loaded, 0.99, ['food'])).toBe('food')
     expect(pickMealKind(stock({ fish: 10 }), 0.5, ['food'])).toBeNull()
     expect(pickMealKind(stock({ fish: 10 }), 0.5, [])).toBeNull()
-  })
-
-  it('只勾一种时另一种一口不动；只勾熏鱼 1 条顶 3 份，吃光后记缺口', () => {
     const onlyFish = stock({ food: 5, fish: 1 })
     const fed = consumeCycle(onlyFish, 1, false, fixedRng(0), 1, 1, ['fish'])
     expect({ stock: fed.stock, tally: fed.tally }).toEqual({
@@ -199,9 +187,6 @@ describe('口粮选择', () => {
     expect(four.stock['smoked-fish']).toBeCloseTo(0)
     expect(four.tally.smokedFish).toBeCloseTo(1)
     expect(four.tally.unfed).toBeCloseTo(1)
-  })
-
-  it('抽中的不够一份就吃光它，剩下的按口粮序补；三种全勾时抽中熏鱼仍补其余', () => {
     // 食物只剩半份：先吃它，再用鱼补剩下半份
     const split = consumeCycle(stock({ food: 0.5, fish: 5 }), 1, false, fixedRng(0), 1, 1, [
       'food',
@@ -225,10 +210,11 @@ describe('口粮选择', () => {
     expect(mixed.tally.food).toBeCloseTo(0.7)
     expect(mixed.tally.unfed).toBe(0)
   })
+
 })
 
 describe('每天与过冬的消耗预估', () => {
-  it('平时与冬天每天：口粮 2 / 3 份每人、木 1 点每座，冬天加每人 3 点柴火；石头 AGE2 起才收', () => {
+  it('消耗预估：每天与冬天口粮 / 木 / 柴 / 石（AGE2 起）及过冬总量', () => {
     expect(dailyConsumptionOf(4, 3, false, 2)).toEqual({ meals: 8, wood: 3, stone: 2 })
     expect(dailyConsumptionOf(0, 0, false, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
     expect(dailyConsumptionOf(2, 1, false, 2)).toEqual({ meals: 4, wood: 1, stone: 1 })
@@ -237,15 +223,13 @@ describe('每天与过冬的消耗预估', () => {
 
     expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 12, wood: 15, stone: 2 })
     expect(dailyConsumptionOf(0, 2, true, 2)).toEqual({ meals: 0, wood: 2, stone: 1 })
-  })
-
-  it('过冬总量 = 冬季每天 × 天数；0 天全 0', () => {
     expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 60, wood: 65, stone: 5 })
     expect(winterConsumptionOf(4, 1, 0, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
     expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 18, wood: 24, stone: 3 })
     // AGE1 不收石头：过冬的石全是 0
     expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 60, wood: 65, stone: 0 })
   })
+
 })
 
 describe('年景柴火倍率', () => {

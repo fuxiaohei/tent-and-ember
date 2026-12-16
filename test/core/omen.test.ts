@@ -3,12 +3,9 @@ import { OMEN_FUEL_HARSH, OMEN_FUEL_WARM } from '@src/game/core/balance'
 import { fuelRateOf, omenOf, omenSeasonOf, type Omen } from '@src/game/core/omen'
 
 describe('年景', () => {
-  it('同种子同年永远同一条；不同年各摇各的', () => {
+  it('年景抽样：同种子同年稳定、不同年各摇，每条只落自己那一季', () => {
     for (let year = 1; year <= 10; year++) expect(omenOf(77, year)).toBe(omenOf(77, year))
     expect(new Set(Array.from({ length: 12 }, (_, i) => omenOf(77, i + 1))).size).toBeGreaterThan(1)
-  })
-
-  it('每条年景只落在自己那一季', () => {
     expect({
       'cold-spring': omenSeasonOf('cold-spring'),
       'fish-boom': omenSeasonOf('fish-boom'),

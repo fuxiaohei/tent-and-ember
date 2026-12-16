@@ -82,52 +82,53 @@ function facts(overrides: {
 }
 
 describe('里程碑判定', () => {
-  it('建筑类建成算、在建不算（升上来的 timber camp 同算伐木场）；第一车 / 第一笔交易到 1 就算；数量类差 1 不算、刚到算', () => {
-    const site = siteOf('lumber-camp', START)
-    const at = START + totalGameSecondsOf('lumber-camp')
-    const wood = (amount: number): ResourceStock => ({ ...EMPTY_RESOURCES, wood: amount })
-    expect({
-      built: milestoneMet(specOf('lumber-camp'), facts({ seconds: at, sites: [site] })),
-      upgraded: milestoneMet(
-        specOf('lumber-camp'),
-        facts({ seconds: at, sites: [siteOf('timber-camp', START)] }),
-      ),
-      underway: milestoneMet(specOf('lumber-camp'), facts({ seconds: at - 1, sites: [site] })),
-      delivered0: milestoneMet(specOf('first-delivery'), facts({ seconds: at })),
-      delivered1: milestoneMet(specOf('first-delivery'), facts({ seconds: at, deliveries: 1 })),
-      traded1: milestoneMet(specOf('first-trade'), facts({ seconds: at, trades: 1 })),
-      wood149: milestoneMet(specOf('wood-stock'), facts({ seconds: at, storage: wood(149) })),
-      wood150: milestoneMet(specOf('wood-stock'), facts({ seconds: at, storage: wood(150) })),
-    }).toEqual({
-      built: true,
-      upgraded: true,
-      underway: false,
-      delivered0: false,
-      delivered1: true,
-      traded1: true,
-      wood149: false,
-      wood150: true,
-    })
+  it('里程碑判定与进度：建筑建成才算、数量类差 1 不算刚到算，进度夹在目标上', () => {
+    {
+      const site = siteOf('lumber-camp', START)
+      const at = START + totalGameSecondsOf('lumber-camp')
+      const wood = (amount: number): ResourceStock => ({ ...EMPTY_RESOURCES, wood: amount })
+      expect({
+        built: milestoneMet(specOf('lumber-camp'), facts({ seconds: at, sites: [site] })),
+        upgraded: milestoneMet(
+          specOf('lumber-camp'),
+          facts({ seconds: at, sites: [siteOf('timber-camp', START)] }),
+        ),
+        underway: milestoneMet(specOf('lumber-camp'), facts({ seconds: at - 1, sites: [site] })),
+        delivered0: milestoneMet(specOf('first-delivery'), facts({ seconds: at })),
+        delivered1: milestoneMet(specOf('first-delivery'), facts({ seconds: at, deliveries: 1 })),
+        traded1: milestoneMet(specOf('first-trade'), facts({ seconds: at, trades: 1 })),
+        wood149: milestoneMet(specOf('wood-stock'), facts({ seconds: at, storage: wood(149) })),
+        wood150: milestoneMet(specOf('wood-stock'), facts({ seconds: at, storage: wood(150) })),
+      }).toEqual({
+        built: true,
+        upgraded: true,
+        underway: false,
+        delivered0: false,
+        delivered1: true,
+        traded1: true,
+        wood149: false,
+        wood150: true,
+      })
+    }
+    {
+      const at = START
+      expect({
+        under: milestoneProgressOf(specOf('wood-stock'), facts({ storage: { ...EMPTY_RESOURCES, wood: 40 } })),
+        capped: milestoneProgressOf(specOf('wood-stock'), facts({ storage: { ...EMPTY_RESOURCES, wood: 200 } })),
+        people: milestoneProgressOf(specOf('people-grown'), facts({ people: 5 })),
+        building: milestoneProgressOf(specOf('lumber-camp'), facts()),
+        delivery: milestoneProgressOf(specOf('first-delivery'), facts({ seconds: at })),
+      }).toEqual({
+        under: { current: 40, target: 150 },
+        capped: { current: 150, target: 150 },
+        people: { current: 5, target: 16 },
+        building: null,
+        delivery: null,
+      })
+    }
   })
 
-  it('数量类进度夹在目标上；建筑类与计数类是 null', () => {
-    const at = START
-    expect({
-      under: milestoneProgressOf(specOf('wood-stock'), facts({ storage: { ...EMPTY_RESOURCES, wood: 40 } })),
-      capped: milestoneProgressOf(specOf('wood-stock'), facts({ storage: { ...EMPTY_RESOURCES, wood: 200 } })),
-      people: milestoneProgressOf(specOf('people-grown'), facts({ people: 5 })),
-      building: milestoneProgressOf(specOf('lumber-camp'), facts()),
-      delivery: milestoneProgressOf(specOf('first-delivery'), facts({ seconds: at })),
-    }).toEqual({
-      under: { current: 40, target: 150 },
-      capped: { current: 150, target: 150 },
-      people: { current: 5, target: 16 },
-      building: null,
-      delivery: null,
-    })
-  })
-
-  it('winter-stock 只在冬 D1 判：份数够整冬算、差 1 不算、冬 D2 够也不算；份数只数勾选的口粮，熏鱼按 3 折', () => {
+  it('冬季里程碑：winter-stock 冬 D1 判且按勾选口粮折算，winter-clean 春 D1 判冬天未断粮', () => {
     const stock = (food: number, fish: number, smoked: number): ResourceStock => ({
       ...EMPTY_RESOURCES,
       food,
@@ -171,9 +172,6 @@ describe('里程碑判定', () => {
       progress: { current: 59, target: 60 },
       stockParts: 1 + 2 + 2 * SMOKED_FISH_MEAL_VALUE,
     })
-  })
-
-  it('winter-clean 只在春 D1 判：冬天断过粮不算过，出事在入冬前 / 开春后不算事，开局第一天前面没有冬天不算过', () => {
     const met = (incidentAt: number | null, seconds: number): boolean =>
       milestoneMet(specOf('winter-clean'), facts({ seconds, incidentAt }))
     expect({

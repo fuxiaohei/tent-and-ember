@@ -85,7 +85,7 @@ function lakeRings(map: TerrainMap): Map<string, number> {
 }
 
 describe('地表地形分布', () => {
-  it('同一 seed 结果全等、与输入顺序无关；空地块 / 单格地块 / 地块外各有结果', () => {
+  it('地表地形：同 seed 结果全等且与输入顺序无关，绿阶 / 石头 / 空地分布落在约束内', () => {
     const shape = shapeMap(GRID_FRAME, 7)
     const first = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
     const second = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
@@ -114,9 +114,6 @@ describe('地表地形分布', () => {
     ] as const) {
       expect(single.terrainAt(col, row)).toBeUndefined()
     }
-  })
-
-  it('三种绿与两档石头都长出来，白色空地落在 balance 区间；绿阶相邻差不超过 2', () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { shape, map } = terrainOf(seed)
       const counts = countOf(map)
