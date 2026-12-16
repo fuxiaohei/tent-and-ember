@@ -108,8 +108,8 @@ button {
 /* 左上角：目标条，与顶部 card 同一高度 */
 .home_topleft {
   position: absolute;
-  top: 18px;
-  left: 18px;
+  top: 24px;
+  left: 24px;
   display: flex;
   align-items: flex-start;
   pointer-events: none;
@@ -122,8 +122,8 @@ button {
 /* 右上角：设置按钮，与顶部 card 同一高度 */
 .home_topright {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  top: 24px;
+  right: 24px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -133,8 +133,7 @@ button {
 /* 顶部居中的 HUD 卡片区：圆角 card 横向间隔排开，后续 card 往这里加 */
 .home_hub {
   position: absolute;
-  /* 与贴边滚屏触发距离（EDGE_SCROLL_PX）保持一致 */
-  top: 18px;
+  top: 24px;
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-hud);
@@ -279,13 +278,68 @@ button {
   white-space: nowrap;
 }
 
-/* 资源 card：每段 图标 + 数值 + 趋势，两行（AGE III 三行）之间一条分隔线 */
+/* 资源 card：左栏资源行，右栏固定金币 + 折叠钮，两栏一条竖分隔 */
 .home_rescard {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 9px 14px;
+}
+
+.home_rescard-main {
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 6px;
-  padding: 9px 14px;
+}
+
+.home_rescard-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid #e4e4e7;
+}
+
+/* 右栏只金币一段，间隙比左栏资源段紧一点；行高对齐左栏（竖分隔撑出的 24px） */
+.home_rescard-side .home_res-item {
+  gap: 4px;
+  min-height: 24px;
+}
+
+/* 金币与更多钮之间的横线：右栏 align-items 收紧，分隔线自己撑满 */
+.home_rescard-side-sep {
+  align-self: stretch;
+}
+
+.home_rescard-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #71717a;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.home_rescard-more:hover {
+  color: #3f3f46;
+}
+
+.home_rescard-more-caret {
+  display: inline-flex;
+  transition: transform 0.15s ease;
+}
+
+.home_rescard-more-caret-open {
+  transform: rotate(180deg);
 }
 
 .home_rescard-sep {
@@ -565,8 +619,8 @@ button {
 /* 左下角视角工具栏：平移 / 旋转 / 复原 + 缩放读数 */
 .home_toolbar {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  left: 24px;
+  bottom: 24px;
   z-index: var(--z-hud);
   display: flex;
   align-items: center;
@@ -670,7 +724,7 @@ button {
 /* 窄窗时目标条与居中 card 同排会相撞：目标条落到 card 下方 */
 @media (max-width: 1360px) {
   .home_topleft {
-    top: 92px;
+    top: 117px;
   }
   .home_goal {
     max-width: 360px;
@@ -844,8 +898,8 @@ button {
 /* 右下角地块信息卡：坐标 + 地形；只读卡片，点击它不会落到地图上 */
 .home_tile {
   position: absolute;
-  right: 16px;
-  bottom: 16px;
+  right: 24px;
+  bottom: 24px;
   z-index: var(--z-hud);
   min-width: 220px;
   padding: 9px 14px;
@@ -1194,7 +1248,7 @@ button.home_villager-link:focus-visible {
 .home_bottom {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 24px;
   z-index: var(--z-dock);
   display: flex;
   align-items: flex-end;
@@ -1525,7 +1579,7 @@ button.home_villager-link:focus-visible {
    交易 / 科技面板在 800×720 这样的窄屏里限高滚动，顶到 320px 以下不压顶栏（含调试栏） */
 @media (max-width: 900px) {
   .home_bottom {
-    bottom: 72px;
+    bottom: 80px;
   }
   .home_trade-menu {
     max-height: calc(100vh - 442px);
@@ -3326,7 +3380,7 @@ button.home_villager-link:focus-visible {
 .home_photo-bar {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  bottom: 24px;
   transform: translateX(-50%);
   width: max-content;
   z-index: var(--z-hud);

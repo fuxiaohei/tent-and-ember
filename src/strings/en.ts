@@ -301,6 +301,8 @@ export const en = {
     },
     /** 每段的读屏名，如 "Wood 1.20K, steady" */
     itemAria: (name: string, value: string, trend: string) => `${name} ${value}, ${trend}`,
+    more: 'More',
+    less: 'Less',
   },
 
   /** 调试栏上方的人口栏：经验 / 人口 / 工作 */

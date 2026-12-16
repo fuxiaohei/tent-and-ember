@@ -38,6 +38,17 @@ export function resourceRowsOf(age: number): readonly (readonly ResourceKind[])[
   return [BASIC_RESOURCE_KINDS, AGE2_RESOURCE_KINDS]
 }
 
+/** 资源卡左右分栏：左栏资源行（金币固定右栏，不进资源行）；AGE I/II 一行 3 个，AGE III 末行默认折叠 */
+export function resourceCardRowsOf(age: number): {
+  readonly rows: readonly (readonly ResourceKind[])[]
+  readonly extra: readonly ResourceKind[]
+} {
+  const rows = resourceRowsOf(age).map((row) => row.filter((kind) => kind !== 'coin'))
+  if (age >= 3) return { rows: rows.slice(0, -1), extra: rows[rows.length - 1]! }
+  const kinds = rows.flat()
+  return { rows: [kinds.slice(0, 3), kinds.slice(3)], extra: [] }
+}
+
 /** 占仓储容量的资源：金币是货币，不算仓储货物 */
 export type StoredResourceKind = Exclude<ResourceKind, 'coin'>
 

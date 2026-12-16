@@ -4,6 +4,7 @@ import {
   addStock,
   canAfford,
   formatResource,
+  resourceCardRowsOf,
   resourceRowsOf,
   resourceStockOf,
   spendResources,
@@ -50,6 +51,23 @@ describe('资源', () => {
         ['plank', 'smoked-fish', 'clay', 'brick'],
         ['metal', 'tools', 'coin'],
       ],
+    })
+  })
+
+  it('资源卡左右分栏：金币不进资源行，AGE I/II 一行 3 个，AGE III 金属 / 工具走折叠行', () => {
+    expect(resourceCardRowsOf(2)).toEqual({
+      rows: [
+        ['wood', 'stone', 'food'],
+        ['fish', 'plank', 'smoked-fish'],
+      ],
+      extra: [],
+    })
+    expect(resourceCardRowsOf(3)).toEqual({
+      rows: [
+        ['wood', 'stone', 'food', 'fish'],
+        ['plank', 'smoked-fish', 'clay', 'brick'],
+      ],
+      extra: ['metal', 'tools'],
     })
   })
 

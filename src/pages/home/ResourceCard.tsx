@@ -1,11 +1,11 @@
 /**
- * 顶部居中 HUD 的资源 card：默认按 AGE II 两行展示（AGE I / II 不区分），
- * 每段 图标 + 数值 + 趋势符号。`resourceRowsOf` 到了 AGE III 再换三行。
+ * 顶部居中 HUD 的资源 card：左栏资源行（AGE I/II 一行 3 个），右栏固定金币。
+ * AGE III 多一行（金属 / 工具）默认折叠，右栏「更多」展开；AGE I/II 没有更多钮。
  *
  * 数字是仓储合计；趋势箭头是生产减消费的净速率方向（`core/trend.ts`），
  * 评估时刻量化到整半点（每小时 30 分，和整点扣粮错开），方向变了就翻。
  */
-import { For, type JSX } from 'solid-js'
+import { For, Show, createSignal, type JSX } from 'solid-js'
 import type {
   ResourceKind,
   ResourceStock,
@@ -14,10 +14,10 @@ import type {
 } from '@src/game/core/resources'
 import {
   formatResource,
-  resourceRowsOf,
+  resourceCardRowsOf,
 } from '@src/game/core/resources'
 import { strings } from '@src/strings'
-import { IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
+import { IconChevron, IconTrendDown, IconTrendFlat, IconTrendUp } from '@src/ui/icons'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 
 interface ResourceCardProps {
@@ -25,7 +25,7 @@ interface ResourceCardProps {
   readonly stock: ResourceStock
   /** 每种资源的趋势方向：整点采样结算好传进来 */
   readonly trends: TrendStates
-  /** 当前纪元：AGE III 起换成三行 */
+  /** 当前纪元：AGE III 多一行可折叠资源 */
   readonly age: number
 }
 
@@ -85,19 +85,49 @@ function ResourceCells(props: {
 }
 
 export function ResourceCard(props: ResourceCardProps) {
-  const rows = (): readonly (readonly ResourceKind[])[] => resourceRowsOf(props.age)
+  const [open, setOpen] = createSignal(false)
+  const layout = (): ReturnType<typeof resourceCardRowsOf> => resourceCardRowsOf(props.age)
   return (
     <div class="home_hub-card home_rescard" role="group" aria-label={strings.resources.label}>
-      <For each={rows()}>
-        {(kinds, index) => (
-          <>
-            {index() > 0 ? <span class="home_rescard-sep" aria-hidden="true" /> : null}
-            <div class="home_rescard-row">
-              <ResourceCells kinds={kinds} stock={props.stock} trends={props.trends} />
-            </div>
-          </>
-        )}
-      </For>
+      <div class="home_rescard-main">
+        <For each={layout().rows}>
+          {(kinds, index) => (
+            <>
+              {index() > 0 ? <span class="home_rescard-sep" aria-hidden="true" /> : null}
+              <div class="home_rescard-row">
+                <ResourceCells kinds={kinds} stock={props.stock} trends={props.trends} />
+              </div>
+            </>
+          )}
+        </For>
+        <Show when={open() && layout().extra.length > 0}>
+          <span class="home_rescard-sep" aria-hidden="true" />
+          <div class="home_rescard-row">
+            <ResourceCells kinds={layout().extra} stock={props.stock} trends={props.trends} />
+          </div>
+        </Show>
+      </div>
+      <div class="home_rescard-side">
+        <ResourceCell kind="coin" stock={props.stock} trends={props.trends} />
+        <Show when={layout().extra.length > 0}>
+          <span class="home_rescard-sep home_rescard-side-sep" aria-hidden="true" />
+          <button
+            type="button"
+            class="home_rescard-more"
+            aria-expanded={open()}
+            title={open() ? strings.resources.less : strings.resources.more}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <span
+              class="home_rescard-more-caret"
+              classList={{ 'home_rescard-more-caret-open': open() }}
+            >
+              <IconChevron size={14} />
+            </span>
+            {open() ? strings.resources.less : strings.resources.more}
+          </button>
+        </Show>
+      </div>
     </div>
   )
 }

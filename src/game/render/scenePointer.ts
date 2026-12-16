@@ -14,8 +14,8 @@ export type CameraMode = 'pan' | 'rotate'
 const DRAG_THRESHOLD_PX = 4
 /** 点小人的命中半径（像素）：脚底投影点离指针这么近才算点中 */
 const VILLAGER_PICK_PX = 18
-/** 贴边平移触发距离：指针贴近画布四边这么多像素就滚屏（同顶部 HUD 卡片上边距） */
-export const EDGE_SCROLL_PX = 18
+/** 贴边平移触发距离：指针贴近画布四边这么多像素就滚屏 */
+export const EDGE_SCROLL_PX = 12
 /** 贴边平移速度（屏幕像素 / 秒） */
 export const EDGE_PAN_SPEED = 900
 

@@ -14,7 +14,7 @@ npm run params     # 重新导出参数表与世界生成的黄金值
 npm run shots      # 素材页逐座建筑截四视角图到 public/images/buildings/
 ```
 
-验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`，压测页是 `/bench.html`，地图展示页是 `/map.html`。
+验收三条：`typecheck` / `test` / `build`。开发时首页是 `/`，素材页是 `/assets.html`，压测页是 `/bench.html`，地图展示页是 `/map.html`，资源卡展示页是 `/rescard.html`。
 CI（`.github/workflows/ci.yml`）在 push（`main` / `dev`）与 PR 上依次跑 `lint` / `typecheck` / `test` / `build`。
 
 ## 目录
@@ -26,7 +26,7 @@ src/
 ├── ecs/                     资源 / 服务 / 系统 / 调度（零游戏耦合）
 ├── strings/                 中英文字典、读数格式、语种存取
 ├── ui/                      图标、资源 / 建筑图标、下拉与存档槽行
-├── pages/                   start（启动）/ home（首页）/ assets（素材）/ bench（压测）/ map（地图展示）
+├── pages/                   start（启动）/ home（首页）/ assets（素材）/ bench（压测）/ map（地图展示）/ rescard（资源卡展示）
 └── game/
     ├── core/                规则与数值：balance / 时间 / 季节天气 / 资源 / 建造 /
     │                        村民 / 经济 / 存档；core/hex/ 是六边形地图
@@ -45,6 +45,7 @@ src/
 assets.html                  素材页入口
 bench.html                   压测页入口
 map.html                     地图展示页入口（2×2 预览，不进游戏世界）
+rescard.html                 资源卡展示页入口（AGE I/II 与 AGE III 对照，不进游戏世界）
 public/                      favicon、字体、启动页背景、建镇纪念图与建筑素材图
 scripts/                     params 收集与导出、素材页截图（见 scripts/README.md）
 test/                        按 src 分层；跨层守卫在根目录

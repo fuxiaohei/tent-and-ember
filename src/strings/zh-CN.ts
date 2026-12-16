@@ -206,6 +206,8 @@ export const zhCN = {
     trend: { up: '上升', down: '下降', flat: '持平' },
     /** 如 "木头 1.20K，持平" */
     itemAria: (name: string, value: string, trend: string) => `${name} ${value}，${trend}`,
+    more: '更多',
+    less: '收起',
   },
 
   /** 调试栏上方的人口栏：经验 / 人口 / 工作 */
