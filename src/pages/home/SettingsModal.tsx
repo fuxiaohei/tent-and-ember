@@ -194,7 +194,7 @@ export function SettingsModal(props: SettingsModalProps) {
         strings.settings.showFps,
         switchOf(strings.settings.showFps, props.showFps, props.onToggleFps),
       ),
-      cell(<IconGlobe size={16} />, strings.lang.label, <LangSelect />),
+      cell(<IconGlobe size={16} />, strings.lang.label, <LangSelect class="dropdown-up" />),
     )
     const rows: JSX.Element[][] = []
     for (let index = 0; index < cells.length; index += 2) rows.push(cells.slice(index, index + 2))
@@ -387,10 +387,12 @@ export function SettingsModal(props: SettingsModalProps) {
                   options={seasonOptions()}
                   value={props.season ?? 'spring'}
                   label={strings.season.label}
+                  class="dropdown-up"
                   onChange={(next) => props.onPickSeason?.(next)}
                 />
                 <WeatherSelect
                   value={props.weather ?? 'auto'}
+                  class="dropdown-up"
                   onChange={(next) => props.onPickWeather?.(next)}
                 />
                 <Show when={props.weather === 'auto' && (props.weatherHint ?? '') !== ''}>
