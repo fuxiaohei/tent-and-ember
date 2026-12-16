@@ -94,8 +94,9 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
 
   /** 挡草的格：`buildTerrainField` 拿取值函数读它，重建一带时读的都是当前这份 */
   let blocked: ReadonlySet<string> = new Set()
-  /** 当前的季与雪量：重建一带后按它们补色 */
+  /** 当前 / 换之后的季与雪量：重建一带后按它们补色 */
   let shownSeason: SeasonKind = 'spring'
+  let nextSeason: SeasonKind = shownSeason
   let shownSnow = 0
   let field: TerrainField = buildTerrainField(
     landCells,
@@ -223,23 +224,24 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
       for (const key of blocked) if (!next.has(key)) affected.add(bandOfKey(key))
       if (affected.size === 0) return
       blocked = next
-      const palette = terrainTileColorsOf(shownSeason, false)
       for (const index of affected) {
         if (index < 0 || index >= meshes.length) continue
         unmountBand(meshes[index]!)
         meshes[index] = mountBand(field.rebuildBand(index))
       }
-      // 新带的颜色是占位色：两份都按当前季 / 雪量补上
-      field.recolor('now', palette, shownSnow, surfaceOf(shownSeason))
-      field.recolor('next', palette, shownSnow, surfaceOf(shownSeason))
-      applyBloom(shownSeason)
+      // 新带的颜色是占位色：两份各按当前 / 换之后的季与雪量补上
+      field.recolor('now', terrainTileColorsOf(shownSeason, false), shownSnow, surfaceOf(shownSeason))
+      field.recolor('next', terrainTileColorsOf(nextSeason, false), shownSnow, surfaceOf(nextSeason))
+      applyBloom(nextSeason)
     },
     recolorNext(season: SeasonKind): void {
+      nextSeason = season
       field.recolor('next', terrainTileColorsOf(season, false), shownSnow, surfaceOf(season))
       applyBloom(season)
     },
     recolorNow(season: SeasonKind, snow: number): void {
       shownSeason = season
+      nextSeason = season
       shownSnow = snow
       const palette = terrainTileColorsOf(season, false)
       field.recolor('now', palette, snow, surfaceOf(season))
@@ -263,6 +265,7 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
         settlePair(band.blades.colorsNow, band.blades.colorsNext)
         settlePair(band.heads.colorsNow, band.heads.colorsNext)
       }
+      if (t >= 1) shownSeason = nextSeason
     },
     dispose(): void {
       for (const band of meshes) unmountBand(band)
