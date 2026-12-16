@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { Scene } from 'three/webgpu'
+import { Mesh, MeshBasicMaterial, Scene } from 'three/webgpu'
 import { uniform } from 'three/tsl'
+import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { createPropLayer } from '@src/game/render/sceneProps'
+import { createSceneReveal } from '@src/game/render/reveal'
 import { createSceneTint, createSeasonBlend } from '@src/game/render/treeMaterial'
 import type { TreeItem } from '@src/game/models/types'
 
@@ -22,6 +24,20 @@ function treeAt(x: number): TreeItem {
   }
 }
 
+function clayAt(coord: number): DepositPlacement {
+  return {
+    kind: 'clay',
+    col: coord,
+    row: 0,
+    x: 0,
+    z: 0,
+    scale: 0.4,
+    yaw: 0,
+    variant: 1,
+    amount: 100,
+  }
+}
+
 function rockAt(x: number): RockPlacement {
   return {
     col: 0,
@@ -37,6 +53,39 @@ function rockAt(x: number): RockPlacement {
 }
 
 describe('树石层', () => {
+  it('显形时石矿先写深度、树后排，黏土不盖住前方的树冠', () => {
+    const scene = new Scene()
+    const layer = createPropLayer({
+      scene,
+      props: { trees: [], rocks: [] },
+      sceneTime: uniform(0),
+      sceneTint: createSceneTint(),
+      seasonBlend: createSeasonBlend(),
+      season: () => 'spring',
+      snow: () => ({ seed: 7, year: 1, level: 0 }),
+      reveal: createSceneReveal(() => -1),
+    })
+    layer.setTrees([treeAt(0)])
+    layer.setRocks([rockAt(0)])
+    layer.setDeposits([clayAt(4)])
+    const [tree, , rock, , clay] = scene.children as Mesh[]
+    const materialOf = (mesh: Mesh) => mesh.material as MeshBasicMaterial
+    expect({
+      rockTransparent: materialOf(rock!).transparent,
+      rockWritesDepth: materialOf(rock!).depthWrite,
+      rockBeforeTree: rock!.renderOrder < tree!.renderOrder,
+      clayBeforeTree: clay!.renderOrder < tree!.renderOrder,
+      treeLeavesDepthToRock: materialOf(tree!).depthWrite === false,
+    }).toEqual({
+      rockTransparent: true,
+      rockWritesDepth: true,
+      rockBeforeTree: true,
+      clayBeforeTree: true,
+      treeLeavesDepthToRock: true,
+    })
+    layer.dispose()
+  })
+
   it('院树画成一批、拆掉后场景与换季名单都收干净', () => {
     const scene = new Scene()
     const layer = createPropLayer({

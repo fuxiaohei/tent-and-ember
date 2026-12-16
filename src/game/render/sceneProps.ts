@@ -51,6 +51,10 @@ import {
 import type { TreeItem } from '@src/game/models/types'
 import type { SceneReveal } from '@src/game/render/reveal'
 
+/** 显形时透明队列的分层：石矿写深度在前，树随后按它做深度测试 */
+const ROCK_RENDER_ORDER = 0
+const TREE_RENDER_ORDER = 1
+
 /** 院子里的一批树：整场一块，换季名单里也记着 */
 export interface YardTrees {
   readonly batch: TreeBatch
@@ -105,11 +109,17 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
   const shadowMaterialOf = (color: string, opacity: number): MeshBasicNodeMaterial =>
     propMaterialOf(createShadowMaterial(color, opacity, reveal?.alpha()))
   const treeShadowMaterial = shadowMaterialOf(TREE_SHADOW_COLOR, TREE_SHADOW_OPACITY)
-  // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线
+  // 石色走游戏同款 vertexColors；淡入只挂 opacityNode，不碰颜色管线。
+  // 显形时石 / 矿走透明队列但写深度，树在本层画完后再做深度测试。
   const rockMaterial: MeshBasicMaterial | MeshBasicNodeMaterial = propMaterialOf(
     reveal === undefined
       ? new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-      : new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true }),
+      : new MeshBasicMaterial({
+          vertexColors: true,
+          side: DoubleSide,
+          transparent: true,
+          depthWrite: true,
+        }),
   )
   if (reveal !== undefined) {
     const fading = rockMaterial as unknown as MeshBasicNodeMaterial
@@ -146,11 +156,10 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     )
     reveal?.attach(batch.geometry)
     reveal?.attach(shadows)
-    return {
-      batch,
-      body: new Mesh(batch.geometry, treeMaterial),
-      shadow: new Mesh(shadows, treeShadowMaterial),
-    }
+    const body = new Mesh(batch.geometry, treeMaterial)
+    body.renderOrder = TREE_RENDER_ORDER
+    const shadow = new Mesh(shadows, treeShadowMaterial)
+    return { batch, body, shadow }
   }
 
   const drawYardTrees = (trees: readonly TreeItem[]): YardTrees => {
@@ -231,6 +240,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     reveal?.attach(body)
     reveal?.attach(shadow)
     const bodyMesh = new Mesh(body, rockMaterial)
+    bodyMesh.renderOrder = ROCK_RENDER_ORDER
     const shadowMesh = new Mesh(shadow, rockShadowMaterial)
     scene.add(bodyMesh)
     scene.add(shadowMesh)
@@ -275,6 +285,7 @@ export function createPropLayer(deps: PropLayerDeps): PropLayer {
     reveal?.attach(body)
     reveal?.attach(shadow)
     const bodyMesh = new Mesh(body, rockMaterial)
+    bodyMesh.renderOrder = ROCK_RENDER_ORDER
     const shadowMesh = new Mesh(shadow, depositShadowMaterial)
     scene.add(bodyMesh)
     scene.add(shadowMesh)
