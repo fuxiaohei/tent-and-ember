@@ -1781,7 +1781,10 @@ button.home_villager-link:focus-visible {
 
 .start_terrain-btn {
   display: inline-flex;
+  /* 从自然宽撑满一排、内容居中；basis 保自然宽，英文 Standard 最长不被挤缩 */
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 6px 12px;
   border: 1px solid #d4d4d8;
@@ -1846,8 +1849,8 @@ button.home_villager-link:focus-visible {
   display: block;
   width: 100%;
   max-width: 420px;
-  /* 矮窗口按视口高度收，整张配置卡不被裁掉 */
-  max-height: calc(100vh - 340px);
+  /* 矮窗口按视口高度收；高窗口封顶 360：全图竖构图，不封卡片会过高 */
+  max-height: min(calc(100vh - 340px), 360px);
   height: auto;
   align-self: center;
 }
@@ -2372,7 +2375,7 @@ button.home_villager-link:focus-visible {
   padding: 24px;
   border: 1px solid #d4d4d8;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.85);
 }
 
 /* 确认载入:红字提示占一行,按钮靠右 */
