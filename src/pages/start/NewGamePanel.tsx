@@ -69,7 +69,7 @@ export function NewGamePanel(props: NewGamePanelProps) {
         </For>
       </div>
       <div class="start_mapcard">
-        <MiniMap seed={props.state.seed} terrain={props.state.terrain} />
+        <MiniMap seed={props.state.seed} terrain={props.state.terrain} full />
       </div>
       <div class="start_name-head">
         <label class="start_name-label" for="start-map-name">
