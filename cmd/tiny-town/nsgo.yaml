@@ -1,6 +1,6 @@
 name: Tent & Ember
 id: dev.tinytown.app
-version: 0.1.0
+version: 0.1.0-rc.1
 game: true
 
 # 与首帧背景（internal/ui 的 #eaeaea，同 TS --page-bg）一致，冷启动不闪色。
@@ -25,6 +25,10 @@ build:
   targets: [macos_arm64, windows_x64, linux_x64, linux_arm64, web]
   # nsgo build -release（及商店/Steam 构建）用它编译掉 pkg/mcp、gamedebug、hotreload。
   release_tags: [release]
+
+# 发布仓库：install.sh/install.ps1 与 appcast 的下载地址（产品 Id/仓库保持 tiny-town）。
+release:
+  github: fuxiaohei/tiny-town
 
 web:
   # v0.4.8 品牌适配：title / og:title / og:site_name 取 name；分享卡 1200×630 归 Web。

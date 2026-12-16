@@ -46,20 +46,27 @@ const buildArgs = [
 console.log('[package-macos] go ' + buildArgs.join(' '))
 execFileSync('go', buildArgs, { cwd: projectDir, stdio: 'inherit' })
 
-const projectName = readFileSync(join(projectDir, 'nsgo.yaml'), 'utf8')
-  .split('\n')
-  .map((line) => line.match(/^name:\s*(.+?)\s*$/))
-  .find((match) => match !== null)?.[1]
+const nsgoYAML = readFileSync(join(projectDir, 'nsgo.yaml'), 'utf8')
+const projectValue = (key) => {
+  const match = nsgoYAML.split('\n').map((line) => line.match(new RegExp(`^${key}:\\s*(.+?)\\s*$`))).find((m) => m !== null)
+  return match?.[1]
+}
+const projectName = projectValue('name')
+const projectVersion = projectValue('version')
 if (!projectName) throw new Error('[package-macos] nsgo.yaml 缺 name')
+if (!projectVersion) throw new Error('[package-macos] nsgo.yaml 缺 version')
 const distDir = join(projectDir, 'dist')
 const apps = []
 for (const entry of readdirSync(distDir, { withFileTypes: true })) {
-  if (!entry.isDirectory() || !entry.name.startsWith(`${projectName}-`)) continue
-  if (!/-\d+\.\d+\.\d+-macos_(arm64|x64)$/.test(entry.name)) continue
+  if (!entry.isDirectory()) continue
+  const prefix = `${projectName}-${projectVersion}-macos_`
+  if (!entry.name.startsWith(prefix)) continue
+  const platform = entry.name.slice(prefix.length)
+  if (platform !== 'arm64' && platform !== 'x64') continue
   const dir = join(distDir, entry.name)
   for (const appName of readdirSync(dir)) {
     if (!appName.endsWith('.app')) continue
-    apps.push({ dir: entry.name, appName, appPath: join(dir, appName) })
+    apps.push({ dir: entry.name, appName, appPath: join(dir, appName), platform: `macos_${platform}` })
   }
 }
 if (apps.length === 0) {
@@ -92,11 +99,8 @@ if (wantDmg) {
   }
   const releasesDir = join(distDir, 'releases')
   mkdirSync(releasesDir, { recursive: true })
-  for (const { dir, appName, appPath } of apps) {
-    const match = dir.match(/^.+?-(\d+\.\d+\.\d+)-(macos_(?:arm64|x64))$/)
-    if (match === null) throw new Error(`[package-macos] 无法解析产物名 ${dir}`)
-    const [, version, platform] = match
-    const dmgPath = join(releasesDir, `tent-ember-${version}-${platform.replace('_', '-')}.dmg`)
+  for (const { appName, appPath, platform } of apps) {
+    const dmgPath = join(releasesDir, `tent-ember-${projectVersion}-${platform.replace('_', '-')}.dmg`)
     const shaPath = `${dmgPath}.sha256`
     const staging = mkdtempSync(join(tmpdir(), 'tent-ember-dmg-'))
     try {

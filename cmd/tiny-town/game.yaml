@@ -1,7 +1,7 @@
 version: 2
 name: Tent & Ember
 id: dev.tinytown.app
-appVersion: 0.1.0
+appVersion: 0.1.0-rc.1
 window:
   # 1440×900：落在 TS 桌面布局区间（断点 @1280 紧凑布局的边界外），避开临界值抖动。
   width: 1440
