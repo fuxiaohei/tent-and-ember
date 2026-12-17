@@ -100,6 +100,8 @@ export interface SiteOnIsland {
   readonly annexes?: readonly TileCoord[]
   readonly building: BuildingId
   readonly stage: SiteStage
+  /** 建造进度 0~1（两段合起来算）：base-camp 的施工骨架按它摆姿态 */
+  readonly progress: number
   /** 已在动工：岗位满员且到岗时刻已到 */
   readonly working: boolean
   /** 生产建筑暂停 */

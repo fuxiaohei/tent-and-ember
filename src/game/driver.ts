@@ -287,6 +287,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
             coord: view.caravanPost,
             building: 'caravan-post',
             stage: 'finished',
+            progress: 1,
             working: false,
             paused: false,
             workNow: true,

@@ -1,17 +1,21 @@
 /**
  * 建筑工地：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法。
- * 夜里的火苗色与火堆明灭也住这一层。
+ * base-camp 的建造过程接施工动画（骨架逐帧摆姿态）；夜里的火苗色与火堆明灭也住这一层。
  */
 import {
+  ClippingGroup,
   Group,
+  Mesh,
+  Plane,
   Vector3,
   type Object3D,
   type Scene,
 } from 'three/webgpu'
 import { tileCenter, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { clamp } from '@src/game/core/math'
+import { bonePoseAt, type BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildingId } from '@src/game/core/hex/specimens'
-import type { BuildingParts, FinishedBuilding } from '@src/game/models/types'
+import type { BuildBone, BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
   annexYawAt,
   facingAt,
@@ -25,6 +29,7 @@ import {
   createBuildingMaterials,
   fireHaloOpacity,
   mountBuildingParts,
+  mountFireHalo,
   mountFinishedAnchor,
   mountFinishedBuilding,
 } from '@src/game/render/buildingMount'
@@ -33,6 +38,7 @@ import { createBuildingBatch, type BatchPlacement } from '@src/game/render/build
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke, type MountedSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -70,6 +76,64 @@ export function shakePose(
 const BURST_TOP_Y = 1.2
 const BURST_DUST_Y = 0.18
 
+/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点；树骨多一份院树批 */
+interface MountedBuildBone {
+  readonly node: Group
+  readonly enter: BuildEnter
+  readonly anchor: { readonly x: number; readonly z: number }
+  readonly yard: YardTrees | null
+}
+
+/** 一座工地的施工骨架：骨各自一个节点，姿态按施工进度摆；揭开线一对平面共用一个高度 */
+interface BuildRig {
+  readonly bones: MountedBuildBone[]
+  /** 当前施工进度：世界同步写进来，姿态按它摆 */
+  progress: number
+  readonly revealEnter: BuildEnter | null
+  readonly revealTop: number
+  readonly revealBelow: Plane
+  readonly revealAbove: Plane
+}
+
+/** 进场的缩放锚点：`enter.from` 点名了就用它（布从帆布卷那儿铺开），没点名是件自己的中心 */
+function anchorOf(bone: BuildBone): { x: number; z: number } {
+  const from = bone.enter.from
+  if (from !== undefined) return { x: from.x, z: from.z }
+  if (bone.kind !== 'parts') return { x: 0, z: 0 }
+  bone.parts.body.computeBoundingBox()
+  const box = bone.parts.body.boundingBox
+  if (box === null) return { x: 0, z: 0 }
+  return { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 }
+}
+
+/**
+ * 把骨架摆到 `rig.progress` 那一刻（与素材页 `assetScene` 同一套写法）：
+ * 缩放与倾斜都绕进场锚点走，位置反向补偿 —— 件不往锚点滑、也不绕格心转；
+ * 揭开线按铺布骨的进度往上升，帆布在线下、骨架在线上。
+ */
+function poseBuildRig(rig: BuildRig): void {
+  for (const bone of rig.bones) {
+    const pose = bonePoseAt(bone.enter, rig.progress)
+    bone.node.visible = pose.visible
+    if (!pose.visible) continue
+    const s = pose.scale
+    const cos = Math.cos(pose.tilt)
+    const sin = Math.sin(pose.tilt)
+    bone.node.rotation.x = pose.tilt
+    bone.node.position.set(
+      bone.anchor.x * (1 - s),
+      s * bone.anchor.z * sin + pose.lift,
+      bone.anchor.z * (1 - s * cos),
+    )
+    bone.node.scale.set(s, pose.scaleY, s)
+  }
+  if (rig.revealEnter !== null) {
+    const y = bonePoseAt(rig.revealEnter, rig.progress).reveal * rig.revealTop
+    rig.revealBelow.constant = y
+    rig.revealAbove.constant = -y
+  }
+}
+
 export interface SiteLayerDeps {
   readonly scene: Scene
   readonly sceneTime: SceneClock
@@ -97,10 +161,12 @@ export interface SiteMount {
   batched: boolean
   /** 还在弹跳期的建筑件（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）：播完从组里摘掉 */
   readonly pieces: Object3D[]
+  /** base-camp 建造过程的施工骨架：`null` = 三档静态件（其余建筑） */
+  readonly rig: BuildRig | null
 }
 
 export interface SiteLayer {
-  /** 工地同步：按格 diff，阶段一变就重挂这一格；返回这一趟有没有变 */
+  /** 工地同步：按格 diff，阶段一变就重挂这一格；返回这一趟有没有变（挂 / 拆 / 施工姿态） */
   applySites(sites: readonly SiteOnIsland[]): boolean
   /** 夜色：火苗色跟着夜深换暖白 */
   setNightness(nightness: number): void
@@ -151,6 +217,57 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     parts.flame?.dispose()
     parts.glow?.dispose()
     parts.smoke?.geometry.dispose()
+  }
+
+  /** base-camp 的施工骨架：全实例共享一份几何，层销毁时统一放 */
+  const sharedBones = buildCampBuildSkeleton()
+
+  /**
+   * 挂一座工地的施工骨架：每根骨一个节点，揭开线上的骨套进裁剪组（帆布在线下、骨架在线上），
+   * 揭线推进者是铺布骨，线顶按帆布的包围盒顶算。树骨走院树批（换季 / 雪盖照常），
+   * 点位是格心坐标，几何挂在骨节点里跟着骨一起长。
+   */
+  const mountBuildRig = (group: Group, progress: number): BuildRig => {
+    const revealBelow = new Plane(new Vector3(0, -1, 0), 0)
+    const revealAbove = new Plane(new Vector3(0, 1, 0), 0)
+    let revealEnter: BuildEnter | null = null
+    let revealTop = 1
+    const bones = sharedBones.map((bone): MountedBuildBone => {
+      const node = new Group()
+      let yard: YardTrees | null = null
+      if (bone.kind === 'parts') {
+        let host: Group = node
+        if (bone.enter.reveal !== undefined) {
+          const clip = new ClippingGroup()
+          clip.clippingPlanes = [bone.enter.reveal === 'below' ? revealBelow : revealAbove]
+          node.add(clip)
+          host = clip
+        }
+        mountBuildingParts(host, bone.parts, buildingMaterials)
+        mountFireHalo(host, bone.parts, buildingMaterials)
+        if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
+        if (bone.enter.reveal !== undefined) {
+          bone.parts.body.computeBoundingBox()
+          revealTop = Math.max(revealTop, (bone.parts.body.boundingBox?.max.y ?? 1) * 1.03)
+        }
+      } else if (bone.kind === 'flag') {
+        const mesh = new Mesh(bone.flag.geometry, campFlagMaterial)
+        mesh.position.set(bone.flag.anchor.x, 0, bone.flag.anchor.z)
+        mesh.rotation.y = bone.flag.yaw
+        node.add(mesh)
+      } else {
+        // 画好的院树挂在场景里：摘下来挂进骨节点，坐标不用换
+        yard = drawYardTrees(bone.trees)
+        yard.body.removeFromParent()
+        yard.shadow.removeFromParent()
+        node.add(yard.body, yard.shadow)
+      }
+      group.add(node)
+      return { node, enter: bone.enter, anchor: anchorOf(bone), yard }
+    })
+    const rig: BuildRig = { bones, progress, revealEnter, revealTop, revealBelow, revealAbove }
+    poseBuildRig(rig)
+    return rig
   }
 
   const siteViews = new Map<string, SiteMount>()
@@ -220,12 +337,23 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     return true
   }
 
+  /** 拆施工骨架的院树批：几何挂在骨节点里，先摘下来再放 */
+  const dropRigTrees = (rig: BuildRig): void => {
+    for (const bone of rig.bones) {
+      if (bone.yard === null) continue
+      bone.yard.body.removeFromParent()
+      bone.yard.shadow.removeFromParent()
+      dropYardTrees(bone.yard)
+    }
+  }
+
   /** 拆一座工地；区域数由调用方给（`siteViews` 里还夹着没拆的旧工地） */
   const dropSite = (key: string, count: number): void => {
     const view = siteViews.get(key)
     if (view === undefined) return
     scene.remove(view.group)
     view.smoke?.material.dispose()
+    if (view.rig !== null) dropRigTrees(view.rig)
     if (view.batched) batchDirty = true
     if (view.stage === 'finished') yardDirty.add(regionOf(view.coord, frame, count))
     siteViews.delete(key)
@@ -246,6 +374,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         : annexYawAt(site.coord, firstAnnex)
     let smoke: MountedSmoke | null = null
     const pieces: Object3D[] = []
+    let rig: BuildRig | null = null
     if (site.stage === 'finished') {
       const finished = finishedOf(site.building)
       if (popping) {
@@ -262,6 +391,9 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         batchDirty = true
       }
       yardDirty.add(regionOf(site.coord, frame, count))
+    } else if (site.building === 'base-camp') {
+      // base-camp 落位即开工：建造过程接施工动画，工地两档静态件不挂
+      rig = mountBuildRig(group, site.progress)
     } else if (site.stage === 'construction') {
       mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
@@ -279,6 +411,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         hashUnit(mixSeed(site.coord.col, site.coord.row), fnv1a(site.building)) * Math.PI * 2,
       batched: site.stage === 'finished' && !popping,
       pieces,
+      rig,
     }
     siteViews.set(tileKey(site.coord), view)
     return view
@@ -328,11 +461,18 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         const current = siteViews.get(key)
         if (
           current !== undefined &&
-          current.stage === site.stage &&
-          current.building === site.building
+          current.building === site.building &&
+          // 施工动画的工地不跟着阶段换挂：地基段 / 建造段是同一副骨架的两个半程
+          (current.stage === site.stage ||
+            (current.rig !== null && site.stage !== 'finished'))
         ) {
-          // 没重挂也要跟：生产的停 / 放直接改烟的开关
+          // 没重挂也要跟：生产的停 / 放直接改烟的开关，骨架按世界进度摆到这一刻
           current.smokePlaying = !site.paused
+          if (current.rig !== null && current.rig.progress !== site.progress) {
+            current.rig.progress = site.progress
+            poseBuildRig(current.rig)
+            changed = true
+          }
           continue
         }
         // 瞬时效果：进页面不喷；动工扬尘，建成喷彩花 + 弹一下
@@ -387,6 +527,10 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       sharedFinished.clear()
       for (const parts of sharedParts.values()) disposeBuildingParts(parts)
       sharedParts.clear()
+      for (const bone of sharedBones) {
+        if (bone.kind === 'parts') disposeBuildingParts(bone.parts)
+        else if (bone.kind === 'flag') bone.flag.geometry.dispose()
+      }
       buildingMaterials.body.dispose()
       buildingMaterials.shadow.dispose()
       buildingMaterials.doorGlow.dispose()

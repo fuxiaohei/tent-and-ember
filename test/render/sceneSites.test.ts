@@ -41,6 +41,7 @@ function sitesAt(coords: readonly TileCoord[]): SiteOnIsland[] {
     coord,
     building: 'residence',
     stage: 'finished',
+    progress: 1,
     working: false,
     paused: false,
     workNow: false,
