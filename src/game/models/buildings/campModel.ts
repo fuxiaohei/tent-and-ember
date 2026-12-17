@@ -57,22 +57,35 @@ const C = PALETTE
  * 位置由调用方给。
  */
 export function pushFireRing(positions: number[], colors: number[], fire: CampFireSpot): void {
+  pushFireDirt(positions, colors, fire)
+  for (let index = 0; index < 8; index++) pushFireStone(positions, colors, fire, index)
+}
+
+/** 火塘的泥地：围石搬来之前先铺好的那一圈 */
+export function pushFireDirt(positions: number[], colors: number[], fire: CampFireSpot): void {
   pushDisc(positions, colors, fire.x, fire.z, 0.24, 12, PATCH_Y, C.dirt, 1, 2)
-  for (let index = 0; index < 8; index++) {
-    const angle = (index / 8) * TAU + 0.2
-    const size = 0.04 + wobble(index, 17) * 0.014
-    const [x, , z] = polarPoint(fire.x, fire.z, 0.176, angle, 0)
-    pushPebble(
-      positions,
-      colors,
-      x,
-      z,
-      size,
-      size * 0.9,
-      index % 3 === 0 ? C.stoneDark : C.stone,
-      PATCH_Y + 0.002,
-    )
-  }
+}
+
+/** 火塘的一块围石：`index` 定它在圈上的位置、大小与深浅 —— 施工动画一块块搬时用 */
+export function pushFireStone(
+  positions: number[],
+  colors: number[],
+  fire: CampFireSpot,
+  index: number,
+): void {
+  const angle = (index / 8) * TAU + 0.2
+  const size = 0.04 + wobble(index, 17) * 0.014
+  const [x, , z] = polarPoint(fire.x, fire.z, 0.176, angle, 0)
+  pushPebble(
+    positions,
+    colors,
+    x,
+    z,
+    size,
+    size * 0.9,
+    index % 3 === 0 ? C.stoneDark : C.stone,
+    PATCH_Y + 0.002,
+  )
 }
 
 /** 营地脚下的一片软阴影：帐篷、旗杆、图腾柱各一块圆盘（两种状态共用） */

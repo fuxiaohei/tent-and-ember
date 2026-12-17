@@ -11,6 +11,7 @@
  */
 import {
   BufferGeometry,
+  ClippingGroup,
   Color,
   DoubleSide,
   Float32BufferAttribute,
@@ -24,6 +25,7 @@ import {
   type Material,
   type TypedArray,
   OrthographicCamera,
+  Plane,
   Scene,
   Vector3,
   WebGPURenderer,
@@ -330,6 +332,12 @@ export async function createAssetPanel(
     materialOf(material)
   }
   const flagMaterial = materialOf(createFlagMaterial(time, sceneTint))
+  /**
+   * 施工动画的揭开线：帆布在线下才画（`revealBelow`）、骨架在线上才画（`revealAbove`）——
+   * 两个裁剪组共用一个高度，布扫上去、骨架让位。WebGPU 的裁剪挂在 `ClippingGroup` 节点上。
+   */
+  const revealBelow = new Plane(new Vector3(0, -1, 0), 0)
+  const revealAbove = new Plane(new Vector3(0, 1, 0), 0)
   const villagerBodyMaterial = materialOf(createVillagerBodyMaterial(sceneTint))
   // 草叶 / 花头的实例材质：弯、摆与颜色都按实例属性走
   const bladeMaterial = materialOf(createBladeMaterial(time, sceneTint, seasonBlend))
@@ -372,6 +380,9 @@ export async function createAssetPanel(
   let buildBones: MountedBuildBone[] | null = null
   /** 施工动画走过的现实秒：换样张时归零 */
   let buildElapsed = 0
+  /** 揭开线的推进者（铺布那根骨）与线顶高度：骨架与帆布共用这条线 */
+  let revealEnter: BuildEnter | null = null
+  let revealTop = 1
   /** 村民：一格里每个人各一副骨架，每帧把待机姿态写上去（相位错开，不齐步走） */
   let villagers: MountedVillager[] = []
   /** 商队的驮驴：同样每头一副骨架，步态相位各自错开 */
@@ -424,6 +435,7 @@ export async function createAssetPanel(
     camp?.smoke?.material.dispose()
     camp = null
     buildBones = null
+    revealEnter = null
     villagers = []
     donkeys = []
     for (const mesh of instanceMeshes) mesh.dispose()
@@ -617,11 +629,26 @@ export async function createAssetPanel(
     if (specimen.kind === 'build') {
       // 施工动画：骨架逐块挂进各自的节点，姿态每帧按施工进度摆
       buildElapsed = 0
+      revealEnter = null
+      revealTop = 1
       buildBones = buildCampBuildSkeleton().map((bone) => {
         const node = new Group()
         if (bone.kind === 'parts') {
-          mountBuildingParts(node, bone.parts, buildingMaterials, { track: adopt })
-          mountFireHalo(node, bone.parts, buildingMaterials)
+          // 揭开线上的骨套进裁剪组：帆布在线下、骨架在线上
+          let host: Group = node
+          if (bone.enter.reveal !== undefined) {
+            const clip = new ClippingGroup()
+            clip.clippingPlanes = [bone.enter.reveal === 'below' ? revealBelow : revealAbove]
+            node.add(clip)
+            host = clip
+          }
+          mountBuildingParts(host, bone.parts, buildingMaterials, { track: adopt })
+          mountFireHalo(host, bone.parts, buildingMaterials)
+          if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
+          if (bone.enter.reveal !== undefined) {
+            bone.parts.body.computeBoundingBox()
+            revealTop = Math.max(revealTop, (bone.parts.body.boundingBox?.max.y ?? 1) * 1.03)
+          }
         } else if (bone.kind === 'flag') {
           const mesh = new Mesh(adopt(bone.flag.geometry), flagMaterial)
           mesh.position.set(bone.flag.anchor.x, 0, bone.flag.anchor.z)
@@ -774,11 +801,23 @@ export async function createAssetPanel(
         const pose = bonePoseAt(bone.enter, progress)
         bone.node.visible = pose.visible
         if (!pose.visible) continue
-        bone.node.position.y = pose.lift
-        // 缩放绕进场锚点走：位置按缩放反向补偿，件不往锚点滑
-        bone.node.position.x = bone.anchor.x * (1 - pose.scale)
-        bone.node.position.z = bone.anchor.z * (1 - pose.scale)
-        bone.node.scale.set(pose.scale, pose.scaleY, pose.scale)
+        // 缩放与倾斜都绕进场锚点走：位置反向补偿，件不往锚点滑、也不绕格心转
+        const s = pose.scale
+        const cos = Math.cos(pose.tilt)
+        const sin = Math.sin(pose.tilt)
+        bone.node.rotation.x = pose.tilt
+        bone.node.position.set(
+          bone.anchor.x * (1 - s),
+          s * bone.anchor.z * sin + pose.lift,
+          bone.anchor.z * (1 - s * cos),
+        )
+        bone.node.scale.set(s, pose.scaleY, s)
+      }
+      // 揭开线按铺布骨的进度往上升：帆布在线下、骨架在线上
+      if (revealEnter !== null) {
+        const y = bonePoseAt(revealEnter, progress).reveal * revealTop
+        revealBelow.constant = y
+        revealAbove.constant = -y
       }
     }
     if (camp === null) return

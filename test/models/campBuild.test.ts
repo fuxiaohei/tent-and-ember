@@ -3,6 +3,7 @@
  * 每根静件骨都得有本体，空几何那根骨就是白挂的。
  */
 import { describe, expect, it } from 'vitest'
+import { TEAR_DOWN } from '@src/game/core/buildMotion'
 import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 
 describe('营地施工骨架', () => {
@@ -16,7 +17,8 @@ describe('营地施工骨架', () => {
       expect(at + span).toBeLessThanOrEqual(1)
       if (until !== undefined) {
         expect(until).toBeGreaterThan(at)
-        expect(until).toBeLessThanOrEqual(1)
+        // 拆场段的退场窗在 1 之后，但不许越过拆场段
+        expect(until).toBeLessThanOrEqual(1 + TEAR_DOWN)
       }
       if (bone.kind !== 'parts') continue
       expect(bone.parts.body.getAttribute('position').count).toBeGreaterThan(0)

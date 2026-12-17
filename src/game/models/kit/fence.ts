@@ -247,6 +247,19 @@ export function pushFencePosts(
   fencePosts(shape).forEach((post, index) => pushFencePost(positions, colors, post, index, tone))
 }
 
+/** 一根桩：按段摊平后的第 `index` 根 —— 施工动画一根根插桩时用 */
+export function pushFencePostAt(
+  positions: number[],
+  colors: number[],
+  shape: FenceShape,
+  index: number,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const post = fencePosts(shape)[index]
+  if (post === undefined) return
+  pushFencePost(positions, colors, post, index, tone)
+}
+
 /** 上横杆：桩已经插好的那一段，相邻两根桩之间架两道横杆 */
 export function pushFenceRails(
   positions: number[],
