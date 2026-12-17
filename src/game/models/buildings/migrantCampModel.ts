@@ -140,11 +140,8 @@ export function pushBundles(
   pushPebble(positions, colors, s2x, s2z, 0.028, 0.024, C.stoneDark, PATCH_Y + 0.002)
 }
 
-/**
- * 路标桩：一根往斜里长的木桩、两块指向两边的指路板（一块翘头、一块平头）、
- * 桩脚压一圈石头。板是浅色的木面 —— 远看是「钉在桩上的两条路」。
- */
-export function pushSignpost(
+/** 路标桩的桩身与桩脚一圈石头：两根指路板还没钉 */
+export function pushSignpostPost(
   positions: number[],
   colors: number[],
   sign: SignpostShape,
@@ -157,14 +154,42 @@ export function pushSignpost(
   ]
   pushBeam(positions, colors, [sign.x, BASE_Y * 0.6, sign.z], top, 0.028, C.woodDark, 6, C.woodLight)
   pushStoneFoot(positions, colors, sign.x, sign.z, 0.075, 0.045, 4, 0.6)
+}
+
+/** 一块指路板：`index` 为 0 是翘头那块浅板，1 是平头那块深板 */
+export function pushSignpostBoard(
+  positions: number[],
+  colors: number[],
+  sign: SignpostShape,
+  index: number,
+): void {
+  if (index < 0 || index > 1) return
+  const lean = 0.05
   // 两块指路板：一块朝左前翘、一块朝右后平，长短不一（沿桩身取位）
   const toward = (along: number, yaw: number, dy: number): [number, number, number] => [
     sign.x + Math.cos(sign.yaw) * lean * along + Math.cos(yaw) * 0.13,
     BASE_Y + sign.height * dy,
     sign.z + Math.sin(sign.yaw) * lean * along + Math.sin(yaw) * 0.13,
   ]
-  pushSlab(positions, colors, toward(0.8, sign.yaw + 1.15, 0.78), [0.3, 0.05, 0.09], sign.yaw + 1.15, C.woodLight, -0.14)
+  if (index === 0) {
+    pushSlab(positions, colors, toward(0.8, sign.yaw + 1.15, 0.78), [0.3, 0.05, 0.09], sign.yaw + 1.15, C.woodLight, -0.14)
+    return
+  }
   pushSlab(positions, colors, toward(0.55, sign.yaw - 1.5, 0.58), [0.24, 0.05, 0.08], sign.yaw - 1.5, C.wood, 0.1)
+}
+
+/**
+ * 路标桩：一根往斜里长的木桩、两块指向两边的指路板（一块翘头、一块平头）、
+ * 桩脚压一圈石头。板是浅色的木面 —— 远看是「钉在桩上的两条路」。
+ */
+export function pushSignpost(
+  positions: number[],
+  colors: number[],
+  sign: SignpostShape,
+): void {
+  pushSignpostPost(positions, colors, sign)
+  pushSignpostBoard(positions, colors, sign, 0)
+  pushSignpostBoard(positions, colors, sign, 1)
 }
 
 /** 路标桩的施工态：桩立好了、石头压上了，两块指路板还没钉 */
@@ -186,13 +211,21 @@ export function pushSignpostRough(
   pushSlab(positions, colors, [sign.x - 0.1, BASE_Y + 0.12, sign.z + 0.06], [0.24, 0.05, 0.08], sign.yaw - 1.5, C.wood, 0.9)
 }
 
+/** 营地脚下各件的软阴影点：帐篷、旗杆、路标桩、行囊堆各一块圆盘 */
+export const MIGRANT_CAMP_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  flagpole: { x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 },
+  signpost: { x: SIGNPOST.x, z: SIGNPOST.z, radius: 0.32 },
+  bundles: { x: BUNDLES.x, z: BUNDLES.z, radius: 0.34 },
+} as const
+
 /** 营地脚下的一片软阴影：帐篷、旗杆、路标桩、行囊堆各一块圆盘（两种状态共用） */
 export function pushMigrantCampShadow(positions: number[]): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 },
-    { x: SIGNPOST.x, z: SIGNPOST.z, radius: 0.32 },
-    { x: BUNDLES.x, z: BUNDLES.z, radius: 0.34 },
+    MIGRANT_CAMP_SHADOW.tent,
+    MIGRANT_CAMP_SHADOW.flagpole,
+    MIGRANT_CAMP_SHADOW.signpost,
+    MIGRANT_CAMP_SHADOW.bundles,
   ])
 }
 

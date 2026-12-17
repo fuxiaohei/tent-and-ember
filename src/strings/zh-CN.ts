@@ -739,6 +739,10 @@ export const zhCN = {
       'great-camp-build': '大帐扩建',
       'lumber-camp-build': '伐木场施工',
       'timber-camp-build': '林场扩建',
+      'sawmill-build': '锯木厂施工',
+      'warehouse-build': '仓库施工',
+      'market-build': '市场施工',
+      'migrant-camp-build': '迁移者营地施工',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

@@ -182,8 +182,8 @@ export function pushTrough(positions: number[], colors: number[]): void {
   )
 }
 
-/** 一只藤筐：下窄上宽的编筐、口沿一圈压边、腰上一道编箍，里面露出几颗红果 */
-function pushBasket(positions: number[], colors: number[], spot: BasketSpot, seed: number): void {
+/** 一只藤筐：下窄上宽的编筐、口沿一圈压边、腰上一道编箍，里面露出几颗红果。`seed` 定筐里果的摆法 */
+export function pushBasketAt(positions: number[], colors: number[], spot: BasketSpot, seed: number): void {
   const { x, z, radius, height, produce } = spot
   const y0 = BASE_Y + 0.002
   const top = y0 + height
@@ -241,7 +241,7 @@ function pushBasket(positions: number[], colors: number[], spot: BasketSpot, see
 
 /** 藤筐一摞 */
 export function pushBaskets(positions: number[], colors: number[], spots: readonly BasketSpot[] = BASKETS): void {
-  spots.forEach((spot, index) => pushBasket(positions, colors, spot, index))
+  spots.forEach((spot, index) => pushBasketAt(positions, colors, spot, index))
 }
 
 /** 筐边摊着的红果：一层在地上、一两颗压在缝里 —— 收下来的先晾在这儿 */

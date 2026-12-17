@@ -45,7 +45,7 @@ import {
 const C = PALETTE
 
 /** 货箱：侧帮两道木箍，盖板与两端的压条相接。 */
-function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void {
+export function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void {
   const height = spot.size * CRATE.heightRatio
   const centerY = crateTop(spot) - height / 2
   const center: readonly [number, number, number] = [spot.x, centerY, spot.z]
@@ -69,7 +69,7 @@ function pushCrate(positions: number[], colors: number[], spot: CrateSpot): void
 }
 
 /** 货箱底下垫的木托：两根底条 + 三块面板，货不直接压在土上 */
-function pushPallet(positions: number[], colors: number[], x: number, z: number, width: number, depth: number): void {
+export function pushPallet(positions: number[], colors: number[], x: number, z: number, width: number, depth: number): void {
   const y = BASE_Y + 0.012
   for (const side of [-1, 1]) {
     pushBeam(
@@ -88,7 +88,7 @@ function pushPallet(positions: number[], colors: number[], x: number, z: number,
 }
 
 /** 一只麻袋：底下鼓、腰上一道绳、顶上收口，口上再扎一截 */
-function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
+export function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
   const y = BASE_Y + 0.003
   pushPebble(positions, colors, spot.x, spot.z, spot.radius, spot.height, C.canvasDeep, y)
   pushRingBand(
@@ -115,11 +115,8 @@ function pushSack(positions: number[], colors: number[], spot: SackSpot): void {
   )
 }
 
-/**
- * 吊臂：一根立柱、一根斜探出去的臂、一根撑杆；臂尖的小滑轮下垂著绳，绳头吊着一只待入库的箱子。
- * `loaded` 为 false 只立柱与臂 —— 工地上的吊臂还没吊货。
- */
-export function pushCargoHoist(positions: number[], colors: number[], loaded = true): void {
+/** 吊臂的架子：一根立柱、一根斜探出去的臂、一根撑杆 */
+export function pushCargoHoistFrame(positions: number[], colors: number[]): void {
   const foot: Vec3 = [HOIST.x, BASE_Y, HOIST.z]
   const top: Vec3 = [HOIST.x, BASE_Y + HOIST.height, HOIST.z]
   pushBeam(positions, colors, foot, top, 0.019, C.woodDark, 6, C.woodLight)
@@ -129,7 +126,11 @@ export function pushCargoHoist(positions: number[], colors: number[], loaded = t
   pushBeam(positions, colors, arm, tip, 0.013, C.wood, 5, C.woodDark)
   const armMid: Vec3 = [(arm[0] + tip[0]) / 2, (arm[1] + tip[1]) / 2, (arm[2] + tip[2]) / 2]
   pushBeam(positions, colors, [HOIST.x, BASE_Y + HOIST.height * 0.52, HOIST.z], armMid, 0.009, C.woodDark, 5)
-  if (!loaded) return
+}
+
+/** 吊臂上挂着的一整副吊货：滑轮、两股吊索与一只待入库的箱子 */
+export function pushCargoHoistLoad(positions: number[], colors: number[]): void {
+  const tip: Vec3 = [HOIST.tip.x, BASE_Y + HOIST.tip.y, HOIST.tip.z]
   // 吊索分两股扣到箱盖的两道压条上。
   pushPebble(positions, colors, tip[0], tip[2], 0.021, 0.03, C.woodDark, tip[1] - 0.03)
   const load = { ...HOIST.load, x: tip[0], z: tip[2] }
@@ -144,6 +145,21 @@ export function pushCargoHoist(positions: number[], colors: number[], loaded = t
   pushCrate(positions, colors, load)
 }
 
+/**
+ * 吊臂：一根立柱、一根斜探出去的臂、一根撑杆；臂尖的小滑轮下垂著绳，绳头吊着一只待入库的箱子。
+ * `loaded` 为 false 只立柱与臂 —— 工地上的吊臂还没吊货。
+ */
+export function pushCargoHoist(positions: number[], colors: number[], loaded = true): void {
+  pushCargoHoistFrame(positions, colors)
+  if (!loaded) return
+  pushCargoHoistLoad(positions, colors)
+}
+
+/** 一只带盖的木桶：仓库的桶口盖着盖 */
+export function pushWarehouseBarrel(positions: number[], colors: number[], barrel: BarrelSpot): void {
+  pushBarrel(positions, colors, { ...barrel, top: 'lid' })
+}
+
 /** 场上的货：货箱、木桶、麻袋都由调用方挑 —— 建造中只搬来一部分 */
 export function pushWarehouseGoods(
   positions: number[],
@@ -155,9 +171,36 @@ export function pushWarehouseGoods(
   },
 ): void {
   for (const crate of goods.crates) pushCrate(positions, colors, crate)
-  for (const barrel of goods.barrels) pushBarrel(positions, colors, { ...barrel, top: 'lid' })
+  for (const barrel of goods.barrels) pushWarehouseBarrel(positions, colors, barrel)
   for (const sack of goods.sacks) pushSack(positions, colors, sack)
 }
+
+/** 帐篷与吊臂的静态阴影点 */
+export const WAREHOUSE_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  hoist: { x: HOIST.x, z: HOIST.z, radius: 0.24 },
+} as const
+
+/** 一只货箱的软阴影点 */
+export const crateShadowSpot = (crate: CrateSpot): { x: number; z: number; radius: number } => ({
+  x: crate.x,
+  z: crate.z,
+  radius: 0.52,
+})
+
+/** 一只木桶的软阴影点 */
+export const barrelShadowSpot = (barrel: BarrelSpot): { x: number; z: number; radius: number } => ({
+  x: barrel.x,
+  z: barrel.z,
+  radius: 0.3,
+})
+
+/** 一只麻袋的软阴影点 */
+export const sackShadowSpot = (sack: SackSpot): { x: number; z: number; radius: number } => ({
+  x: sack.x,
+  z: sack.z,
+  radius: 0.26,
+})
 
 /** 帐篷与场上每件货各自的软阴影（树影由树那套自己画） */
 export function pushWarehouseShadow(
@@ -169,11 +212,11 @@ export function pushWarehouseShadow(
   } = { crates: CRATES, barrels: BARRELS, sacks: SACKS },
 ): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: HOIST.x, z: HOIST.z, radius: 0.24 },
-    ...goods.crates.map((crate) => ({ x: crate.x, z: crate.z, radius: 0.52 })),
-    ...goods.barrels.map((barrel) => ({ x: barrel.x, z: barrel.z, radius: 0.3 })),
-    ...goods.sacks.map((sack) => ({ x: sack.x, z: sack.z, radius: 0.26 })),
+    WAREHOUSE_SHADOW.tent,
+    WAREHOUSE_SHADOW.hoist,
+    ...goods.crates.map(crateShadowSpot),
+    ...goods.barrels.map(barrelShadowSpot),
+    ...goods.sacks.map(sackShadowSpot),
   ])
 }
 

@@ -21,7 +21,7 @@ import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fir
 import { pushFireplace } from '@src/game/models/buildings/campModel'
 import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import { pushBaskets } from '@src/game/models/buildings/plantationModel'
-import { pushWarehouseGoods } from '@src/game/models/buildings/warehouseModel'
+import { pushCrate } from '@src/game/models/buildings/warehouseModel'
 import type { FinishedBuilding } from '@src/game/models/types'
 import type { BasketSpot } from '@src/game/models/buildings/plantationStyle'
 import { crateTop, type CrateSpot } from '@src/game/models/buildings/warehouseStyle'
@@ -53,15 +53,17 @@ function stallPoint(spot: StallSpot, lx: number, ly: number, lz: number): Vec3 {
  * 棚沿挂的干货与台面 / 货架上的果。
  * 建造中的摊子只立到台面（`built` 为 false），位置与尺寸和建成态共用一份数据。
  */
-export function pushStall(
-  positions: number[],
-  colors: number[],
-  spot: StallSpot,
-  built = true,
-): void {
+/** 货摊脚下的泥地：一块踩实的土 */
+export function pushStallGround(positions: number[], colors: number[], spot: StallSpot): void {
   const halfW = STALL.width / 2
   const halfD = STALL.depth / 2
   pushDisc(positions, colors, spot.x, spot.z, Math.hypot(halfW, halfD), 10, PATCH_Y, C.dirt)
+}
+
+/** 货摊的架子：四柱、四根顶梁、方台与下层货架、两条台腿 */
+export function pushStallFrame(positions: number[], colors: number[], spot: StallSpot): void {
+  const halfW = STALL.width / 2
+  const halfD = STALL.depth / 2
   // 柱：四根一样高，棚子罩得住摆台
   for (const [lx, lz] of [
     [-halfW, -halfD],
@@ -119,7 +121,16 @@ export function pushStall(
       C.woodDark,
     )
   }
-  if (!built) return
+}
+
+/** 货摊的双坡布棚：棚脊与斜梁、五瓣拼布垂边、檐下挂的三束干货 */
+export function pushStallRoof(positions: number[], colors: number[], spot: StallSpot): void {
+  const halfW = STALL.width / 2
+  const halfD = STALL.depth / 2
+  const top = BASE_Y + STALL.postHeight
+  const beam = (ax: number, ay: number, az: number, bx: number, by: number, bz: number): void => {
+    pushBeam(positions, colors, stallPoint(spot, ax, ay, az), stallPoint(spot, bx, by, bz), 0.01, C.wood, 5, C.woodDark)
+  }
   // 棚脊、柱顶与檐口共用一条坡线，前檐的五瓣垂边顺着拼布落下。
   const ridge = top + 0.065
   const edge = halfD + 0.045
@@ -144,7 +155,13 @@ export function pushStall(
   for (const x of [-0.09, 0, 0.09]) {
     pushBeam(positions, colors, at(x, top, halfD), at(x, top - 0.115, halfD), 0.009, C.wheatEar, 5, C.wheatEarDark)
   }
-  // 台前挡板拦住果子，红、黄、绿三堆货分开摆。
+}
+
+/** 货摊台面上的挡板与红、黄、绿三堆果，下层货架各压一颗 */
+export function pushStallFront(positions: number[], colors: number[], spot: StallSpot): void {
+  const halfD = STALL.depth / 2
+  const counterZ = halfD - STALL.counterDepth / 2 - 0.01
+  const at = (x: number, y: number, z: number) => stallPoint(spot, x, y, z)
   pushSlab(positions, colors, at(0, STALL.counterY + 0.014, halfD - 0.01), [STALL.width - 0.05, 0.03, 0.01], spot.yaw, C.wood)
   for (const [i, tone] of [C.fruit, C.pennant, C.sprout].entries()) {
     const cx = (i - 1) * 0.1
@@ -157,10 +174,52 @@ export function pushStall(
   }
 }
 
+/**
+ * 一座货摊：四柱 + 四根顶梁 + 方台与下层货架；`built` 为 true 再加双坡布棚、
+ * 棚沿挂的干货与台面 / 货架上的果。
+ * 建造中的摊子只立到台面（`built` 为 false），位置与尺寸和建成态共用一份数据。
+ */
+export function pushStall(
+  positions: number[],
+  colors: number[],
+  spot: StallSpot,
+  built = true,
+): void {
+  pushStallGround(positions, colors, spot)
+  pushStallFrame(positions, colors, spot)
+  if (!built) return
+  pushStallRoof(positions, colors, spot)
+  pushStallFront(positions, colors, spot)
+}
+
 /** 场上的货：藤筐与果箱都由调用方挑 —— 建造中只搬来一部分 */
 export interface MarketGoods {
   readonly baskets: readonly BasketSpot[]
   readonly crates: readonly CrateSpot[]
+}
+
+/** 一只果箱：箱体加箱顶摆的两颗果 */
+export function pushMarketCrate(
+  positions: number[],
+  colors: number[],
+  crate: CrateSpot,
+  crateIndex: number,
+): void {
+  pushCrate(positions, colors, crate)
+  const top = crateTop(crate)
+  for (let index = 0; index < 2; index++) {
+    const angle = index * Math.PI + crateIndex * 1.7
+    pushPebble(
+      positions,
+      colors,
+      crate.x + Math.cos(angle) * crate.size * 0.24,
+      crate.z + Math.sin(angle) * crate.size * 0.24,
+      0.016,
+      0.018,
+      index % 2 === 0 ? C.fruit : C.fruitDark,
+      top - 0.005,
+    )
+  }
 }
 
 /** 藤筐 + 果箱：箱顶再摆几颗果，货都是能吃的 */
@@ -170,24 +229,35 @@ export function pushMarketGoods(
   goods: MarketGoods,
 ): void {
   pushBaskets(positions, colors, goods.baskets)
-  pushWarehouseGoods(positions, colors, { crates: goods.crates, barrels: [], sacks: [] })
-  goods.crates.forEach((crate, crateIndex) => {
-    const top = crateTop(crate)
-    for (let index = 0; index < 2; index++) {
-      const angle = index * Math.PI + crateIndex * 1.7
-      pushPebble(
-        positions,
-        colors,
-        crate.x + Math.cos(angle) * crate.size * 0.24,
-        crate.z + Math.sin(angle) * crate.size * 0.24,
-        0.016,
-        0.018,
-        index % 2 === 0 ? C.fruit : C.fruitDark,
-        top - 0.005,
-      )
-    }
-  })
+  goods.crates.forEach((crate, crateIndex) => pushMarketCrate(positions, colors, crate, crateIndex))
 }
+
+/** 帐篷与招牌杆的静态阴影点 */
+export const MARKET_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  signpole: { x: SIGNPOLE.x, z: SIGNPOLE.z, radius: 0.3 },
+} as const
+
+/** 一座货摊的软阴影点 */
+export const stallShadowSpot = (stall: StallSpot): { x: number; z: number; radius: number } => ({
+  x: stall.x,
+  z: stall.z,
+  radius: 0.5,
+})
+
+/** 一只果箱的软阴影点 */
+export const marketCrateShadowSpot = (crate: CrateSpot): { x: number; z: number; radius: number } => ({
+  x: crate.x,
+  z: crate.z,
+  radius: 0.5,
+})
+
+/** 一只藤筐的软阴影点 */
+export const marketBasketShadowSpot = (basket: BasketSpot): { x: number; z: number; radius: number } => ({
+  x: basket.x,
+  z: basket.z,
+  radius: 0.26,
+})
 
 /** 每件立着的货各自的软阴影（树影由树那套自己画） */
 export function pushMarketShadow(
@@ -195,11 +265,11 @@ export function pushMarketShadow(
   goods: MarketGoods = { baskets: BASKETS, crates: CRATES },
 ): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    ...STALLS.map((stall) => ({ x: stall.x, z: stall.z, radius: 0.5 })),
-    { x: SIGNPOLE.x, z: SIGNPOLE.z, radius: 0.3 },
-    ...goods.crates.map((crate) => ({ x: crate.x, z: crate.z, radius: 0.5 })),
-    ...goods.baskets.map((basket) => ({ x: basket.x, z: basket.z, radius: 0.26 })),
+    MARKET_SHADOW.tent,
+    ...STALLS.map(stallShadowSpot),
+    MARKET_SHADOW.signpole,
+    ...goods.crates.map(marketCrateShadowSpot),
+    ...goods.baskets.map(marketBasketShadowSpot),
   ])
 }
 

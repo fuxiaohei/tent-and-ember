@@ -936,6 +936,10 @@ export const en = {
       'great-camp-build': 'Great camp expansion',
       'lumber-camp-build': 'Lumber camp construction',
       'timber-camp-build': 'Timber camp expansion',
+      'sawmill-build': 'Sawmill construction',
+      'warehouse-build': 'Warehouse construction',
+      'market-build': 'Market construction',
+      'migrant-camp-build': 'Migrant camp construction',
     } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

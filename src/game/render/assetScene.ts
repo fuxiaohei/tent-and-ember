@@ -89,6 +89,10 @@ import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCam
 import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
 import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberCampBuildModel'
 import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
+import { buildSawmillBuildSkeleton } from '@src/game/models/buildings/sawmillBuildModel'
+import { buildWarehouseBuildSkeleton } from '@src/game/models/buildings/warehouseBuildModel'
+import { buildMarketBuildSkeleton } from '@src/game/models/buildings/marketBuildModel'
+import { buildMigrantCampBuildSkeleton } from '@src/game/models/buildings/migrantCampBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -161,6 +165,10 @@ const BUILD_SKELETONS = {
   'great-camp-build': buildGreatCampBuildSkeleton,
   'lumber-camp-build': buildLumberCampBuildSkeleton,
   'timber-camp-build': buildTimberCampBuildSkeleton,
+  'sawmill-build': buildSawmillBuildSkeleton,
+  'warehouse-build': buildWarehouseBuildSkeleton,
+  'market-build': buildMarketBuildSkeleton,
+  'migrant-camp-build': buildMigrantCampBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {

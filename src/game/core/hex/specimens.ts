@@ -171,6 +171,10 @@ export type BuildId =
   | 'great-camp-build'
   | 'lumber-camp-build'
   | 'timber-camp-build'
+  | 'sawmill-build'
+  | 'warehouse-build'
+  | 'market-build'
+  | 'migrant-camp-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -358,13 +362,13 @@ const BUILDING_SHEET = {
   'lumber-camp': { terrain: 'meadow', animation: 'lumber-camp-build' },
   // 伐木场的两格升级：主格沿用伐木场、隔壁那格是补种的院子
   'timber-camp': { terrain: 'meadow', stages: ['construction', 'finished'], animation: 'timber-camp-build' },
-  sawmill: { terrain: 'meadow' },
-  warehouse: { terrain: 'meadow' },
-  market: { terrain: 'grass' },
+  sawmill: { terrain: 'meadow', animation: 'sawmill-build' },
+  warehouse: { terrain: 'meadow', animation: 'warehouse-build' },
+  market: { terrain: 'grass', animation: 'market-build' },
   // 商队出现点只有建成态：一杆旗立在那儿，没有工地阶段
   'caravan-post': { terrain: 'grass', stages: ['finished'] },
   // 迁移者营地：路人的歇脚地，与营地同构（小帐、短栏、吊锅、路标桩、行囊堆）
-  'migrant-camp': { terrain: 'grass' },
+  'migrant-camp': { terrain: 'grass', animation: 'migrant-camp-build' },
   // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
   'festival-center': { terrain: 'grass', stages: ['finished'] },
   quarry: { terrain: 'gravel' },

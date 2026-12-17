@@ -53,16 +53,11 @@ function frameOf(spot: { readonly x: number; readonly z: number; readonly yaw: n
   }
 }
 
-/**
- * 锯木台：四腿一方台，圆锯片从台面立起来、轴心一枚深色轮毂，
- * 一块待锯的板斜搭在台上、正好从锯口里过去（后两样是装上去的，`built` 为 false 只立台）。
- * 台面的长向是局部 x，锯片顺着它立（薄片沿局部 z）。
- */
-export function pushSawTable(
+/** 锯木台的台面与四条腿（含侧横撑）：只立台时用 */
+export function pushSawTableBase(
   positions: number[],
   colors: number[],
   spot: SawTableSpot,
-  built = true,
 ): void {
   const at = frameOf(spot)
   // 台面与四条腿
@@ -74,12 +69,75 @@ export function pushSawTable(
     // 侧横撑：两头各一根，把四条腿箍住
     pushBeam(positions, colors, at(lx, 0.1, -0.09), at(lx, 0.1, 0.09), 0.011, C.woodDark, 5)
   }
-  if (!built) return
-  // 圆锯片：立着的薄圆片 + 轮毂，从台面的缝里探出头
+}
+
+/** 锯木台上的圆锯片与轮毂：从台面的缝里探出头 */
+export function pushSawBlade(
+  positions: number[],
+  colors: number[],
+  spot: SawTableSpot,
+): void {
+  const at = frameOf(spot)
   pushBeam(positions, colors, at(-0.03, 0.305, -0.006), at(-0.03, 0.305, 0.006), 0.075, C.stoneDark, 14, C.stone)
   pushBeam(positions, colors, at(-0.03, 0.305, -0.012), at(-0.03, 0.305, 0.012), 0.02, C.door, 8)
-  // 待锯的板：斜搭在台面上，一头探出台边、正好压着锯口
+}
+
+/** 斜搭在锯木台上的待锯板：一头探出台边、正好压着锯口 */
+export function pushSawBoard(
+  positions: number[],
+  colors: number[],
+  spot: SawTableSpot,
+): void {
+  const at = frameOf(spot)
   pushSlab(positions, colors, at(0.07, 0.262, 0.03), [0.36, 0.016, 0.09], spot.yaw + 0.08, C.endGrain)
+}
+
+/**
+ * 锯木台：四腿一方台，圆锯片从台面立起来、轴心一枚深色轮毂，
+ * 一块待锯的板斜搭在台上、正好从锯口里过去（后两样是装上去的，`built` 为 false 只立台）。
+ * 台面的长向是局部 x，锯片顺着它立（薄片沿局部 z）。
+ */
+export function pushSawTable(
+  positions: number[],
+  colors: number[],
+  spot: SawTableSpot,
+  built = true,
+): void {
+  pushSawTableBase(positions, colors, spot)
+  if (!built) return
+  pushSawBlade(positions, colors, spot)
+  pushSawBoard(positions, colors, spot)
+}
+
+/** 木牌的那根粗桩与桩脚四块石头 */
+export function pushLogSignPost(
+  positions: number[],
+  colors: number[],
+  spot: LogSignSpot,
+): void {
+  const at = frameOf(spot)
+  pushBeam(positions, colors, at(0, BASE_Y * 0.6, 0), at(0, BASE_Y + 0.44, 0), 0.03, C.woodDark, 7, C.woodLight)
+  pushStoneFoot(positions, colors, spot.x, spot.z, 0.085, 0.05, 4, 0.6)
+}
+
+/** 木牌桩顶的那截横原木（年轮端面朝着镜头） */
+export function pushLogSignLog(
+  positions: number[],
+  colors: number[],
+  spot: LogSignSpot,
+): void {
+  const at = frameOf(spot)
+  pushLog(positions, colors, at(-0.13, 0.42, 0), at(0.13, 0.42, 0), 0.055, 8, C.bark, true)
+}
+
+/** 木牌横木下挂着的小布招 */
+export function pushLogSignFlag(
+  positions: number[],
+  colors: number[],
+  spot: LogSignSpot,
+): void {
+  const at = frameOf(spot)
+  pushSlab(positions, colors, at(0.02, 0.335, 0.06), [0.15, 0.11, 0.008], spot.yaw, C.flag)
 }
 
 /**
@@ -93,21 +151,36 @@ export function pushLogSign(
   spot: LogSignSpot,
   built = true,
 ): void {
-  const at = frameOf(spot)
-  pushBeam(positions, colors, at(0, BASE_Y * 0.6, 0), at(0, BASE_Y + 0.44, 0), 0.03, C.woodDark, 7, C.woodLight)
-  pushStoneFoot(positions, colors, spot.x, spot.z, 0.085, 0.05, 4, 0.6)
+  pushLogSignPost(positions, colors, spot)
   if (!built) return
-  pushLog(positions, colors, at(-0.13, 0.42, 0), at(0.13, 0.42, 0), 0.055, 8, C.bark, true)
-  pushSlab(positions, colors, at(0.02, 0.335, 0.06), [0.15, 0.11, 0.008], spot.yaw, C.flag)
+  pushLogSignLog(positions, colors, spot)
+  pushLogSignFlag(positions, colors, spot)
 }
 
 /** 躺在地上的一根原木：梢头朝外，等着上台 */
-function pushLooseLog(positions: number[], colors: number[]): void {
+export function pushLooseLog(positions: number[], colors: number[]): void {
   const at = frameOf(LOOSE_LOG)
   const half = LOOSE_LOG.length / 2
   const [fx, fy, fz] = at(-half, BASE_Y + LOOSE_LOG.radius, 0)
   const [tx, , tz] = at(half, BASE_Y + LOOSE_LOG.radius, 0)
   pushLog(positions, colors, [fx, fy, fz], [tx, fy, tz], LOOSE_LOG.radius, 7, C.wood, false)
+}
+
+/** 建成态各件的软阴影点：帐篷、锯木台、原木堆、木牌、板堆、躺地原木 */
+export const SAWMILL_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  table: { x: SAW_TABLE.x, z: SAW_TABLE.z, radius: 0.7 },
+  logStack: { x: LOG_STACK.x, z: LOG_STACK.z, radius: 0.55 },
+  sign: { x: LOG_SIGN.x, z: LOG_SIGN.z, radius: 0.35 },
+  plankStack: { x: PLANK_STACK.x, z: PLANK_STACK.z, radius: 0.5 },
+  looseLog: { x: LOOSE_LOG.x, z: LOOSE_LOG.z, radius: 0.3 },
+} as const
+
+/** 树桩的软阴影点：一只一块 */
+export function sawmillStumpShadowSpots(
+  stumps: readonly StumpSpot[],
+): readonly { readonly x: number; readonly z: number; readonly radius: number }[] {
+  return stumps.map((stump) => ({ x: stump.x, z: stump.z, radius: 0.26 }))
 }
 
 /**
@@ -122,13 +195,13 @@ export function pushSawmillShadow(
   } = { stumps: STUMPS, looseLog: true },
 ): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: SAW_TABLE.x, z: SAW_TABLE.z, radius: 0.7 },
-    { x: LOG_STACK.x, z: LOG_STACK.z, radius: 0.55 },
-    { x: LOG_SIGN.x, z: LOG_SIGN.z, radius: 0.35 },
-    { x: PLANK_STACK.x, z: PLANK_STACK.z, radius: 0.5 },
-    ...items.stumps.map((stump) => ({ x: stump.x, z: stump.z, radius: 0.26 })),
-    ...(items.looseLog ? [{ x: LOOSE_LOG.x, z: LOOSE_LOG.z, radius: 0.3 }] : []),
+    SAWMILL_SHADOW.tent,
+    SAWMILL_SHADOW.table,
+    SAWMILL_SHADOW.logStack,
+    SAWMILL_SHADOW.sign,
+    SAWMILL_SHADOW.plankStack,
+    ...sawmillStumpShadowSpots(items.stumps),
+    ...(items.looseLog ? [SAWMILL_SHADOW.looseLog] : []),
   ])
 }
 
