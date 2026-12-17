@@ -686,7 +686,7 @@ export const zhCN = {
     gallery: '素材列表',
     group: (name: string, count: number) => `${name}（${count}）`,
     groups: {
-      terrain: '地标',
+      terrain: '地表',
       resources: '资源',
       buildings: '建筑',
       parts: '构件',

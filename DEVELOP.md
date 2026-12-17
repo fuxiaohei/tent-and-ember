@@ -83,7 +83,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 | 经验、里程碑、建城收尾 | `core/{experience,milestones,cityGoals}.ts`、`world/systems/{consumption,milestones,cityGoals,tech}.ts`、`pages/home/{PopulationCard,GoalBar,ChroniclePanel,CityReportPanel}.tsx` |
 | 界面、文案、图标 | `pages/home/`、`strings/`、`ui/` |
 | 建筑 / 村民 / 田地素材 | `models/` 与素材页；建筑造型原则见 `game/models/README.md` |
-| 地形素材（素材页「地标」样张；游戏地表的草皮 / 草叶 / 小花与镜头 LOD） | `models/terrain/`、`render/{sceneTerrain,bladeMaterial}.ts`；样张登记在 `core/hex/specimens.ts` |
+| 地形素材（素材页「地表」样张；游戏地表的草皮 / 草叶 / 小花与镜头 LOD） | `models/terrain/`、`render/{sceneTerrain,bladeMaterial}.ts`；样张登记在 `core/hex/specimens.ts` |
 | 声音 | `audio/`；配乐只产事件，不碰 AudioContext |
 
 加一座建筑：`PLACEABLE_BUILDINGS` + `BUILD_SPECS` + `ui/buildMarks.tsx`，地形条件加 `BuildBlock` 原因，收费写 `cost`。

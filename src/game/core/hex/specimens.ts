@@ -487,7 +487,7 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
 
 /**
  * 地形素材样张表：造型在 `models/terrain/` 里，这里只登记叫什么、对应哪种地形。
- * 键覆盖所有 `TerrainTileId`（漏一个编译就报错），键序就是素材页侧栏「地标」从上到下的顺序。
+ * 键覆盖所有 `TerrainTileId`（漏一个编译就报错），键序就是素材页侧栏「地表」从上到下的顺序。
  */
 const TERRAIN_SHEET = {
   'grass-tile': { terrain: 'grass', seed: 11 },
