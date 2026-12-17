@@ -14,6 +14,7 @@ import {
 import { tileCenter, tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { clamp } from '@src/game/core/math'
 import { bonePoseAt, type BuildEnter } from '@src/game/core/buildMotion'
+import { needsGroundShadow, poseBuildBone } from '@src/game/render/buildPose'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildBone, BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
@@ -76,9 +77,10 @@ export function shakePose(
 const BURST_TOP_Y = 1.2
 const BURST_DUST_Y = 0.18
 
-/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点；树骨多一份院树批 */
+/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点；落 / 升的件影子另挂一份在地面，树骨多一份院树批 */
 interface MountedBuildBone {
   readonly node: Group
+  readonly shadowNode: Group | null
   readonly enter: BuildEnter
   readonly anchor: { readonly x: number; readonly z: number }
   readonly yard: YardTrees | null
@@ -113,19 +115,7 @@ function anchorOf(bone: BuildBone): { x: number; z: number } {
  */
 function poseBuildRig(rig: BuildRig): void {
   for (const bone of rig.bones) {
-    const pose = bonePoseAt(bone.enter, rig.progress)
-    bone.node.visible = pose.visible
-    if (!pose.visible) continue
-    const s = pose.scale
-    const cos = Math.cos(pose.tilt)
-    const sin = Math.sin(pose.tilt)
-    bone.node.rotation.x = pose.tilt
-    bone.node.position.set(
-      bone.anchor.x * (1 - s),
-      s * bone.anchor.z * sin + pose.lift,
-      bone.anchor.z * (1 - s * cos),
-    )
-    bone.node.scale.set(s, pose.scaleY, s)
+    poseBuildBone(bone.node, bone.shadowNode, bone.anchor, bone.enter, rig.progress)
   }
   if (rig.revealEnter !== null) {
     const y = bonePoseAt(rig.revealEnter, rig.progress).reveal * rig.revealTop
@@ -234,6 +224,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     let revealTop = 1
     const bones = sharedBones.map((bone): MountedBuildBone => {
       const node = new Group()
+      let shadowNode: Group | null = null
       let yard: YardTrees | null = null
       if (bone.kind === 'parts') {
         let host: Group = node
@@ -243,7 +234,13 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
           node.add(clip)
           host = clip
         }
-        mountBuildingParts(host, bone.parts, buildingMaterials)
+        if (needsGroundShadow(bone)) {
+          shadowNode = new Group()
+          group.add(shadowNode)
+        }
+        mountBuildingParts(host, bone.parts, buildingMaterials, {
+          shadowHost: shadowNode ?? undefined,
+        })
         mountFireHalo(host, bone.parts, buildingMaterials)
         if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
         if (bone.enter.reveal !== undefined) {
@@ -263,7 +260,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         node.add(yard.body, yard.shadow)
       }
       group.add(node)
-      return { node, enter: bone.enter, anchor: anchorOf(bone), yard }
+      return { node, shadowNode, enter: bone.enter, anchor: anchorOf(bone), yard }
     })
     const rig: BuildRig = { bones, progress, revealEnter, revealTop, revealBelow, revealAbove }
     poseBuildRig(rig)

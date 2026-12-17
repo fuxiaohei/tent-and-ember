@@ -144,6 +144,8 @@ export function createBuildingMaterials(
 export interface BuildingMountOptions {
   /** 建好的几何登记到哪（换阶段 / 拆工地时统一释放） */
   readonly track?: <T extends BufferGeometry>(geometry: T) => T
+  /** 贴地影挂到别的节点：施工骨架把本体抬起 / 倾斜时影子留在地面 */
+  readonly shadowHost?: Group
 }
 
 /** 一份建筑几何挂完顺手交出的动件 */
@@ -161,7 +163,8 @@ export function mountBuildingParts(
 ): MountedParts {
   const track = options.track ?? (<T extends BufferGeometry>(geometry: T): T => geometry)
   group.add(new Mesh(track(parts.body), materials.body))
-  group.add(new Mesh(track(parts.shadow), materials.shadow))
+  const shadowHost = options.shadowHost ?? group
+  shadowHost.add(new Mesh(track(parts.shadow), materials.shadow))
   if (parts.doorGlow) group.add(new Mesh(track(parts.doorGlow), materials.doorGlow))
   if (parts.flame && parts.flameAt) {
     const flame = new Mesh(track(parts.flame), materials.flame)

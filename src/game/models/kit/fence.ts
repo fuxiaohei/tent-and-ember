@@ -179,10 +179,6 @@ function pushFenceRail(
   )
 }
 
-/**
- * 沿折线拉的一条栏：桩插在转折点与每段中间，转折桩两段共用、高一点（标出转折）。
- * `built` 是插到第几根桩（缺省全插）—— 建造态只插前半条，剩下的横杆靠在桩边。
- */
 /** 折线栏的桩位表：转折桩两段共用、高一点；施工动画按它一根根插 */
 export function fenceLinePosts(line: FenceLineShape): FencePost[] {
   const posts: FencePost[] = []
@@ -204,6 +200,11 @@ export function fenceLinePosts(line: FenceLineShape): FencePost[] {
   return posts
 }
 
+/**
+ * 沿折线拉的一条栏：桩插在转折点与每段中间，转折桩两段共用、高一点（标出转折）。
+ * 横杆逐跨连成整条，跨过转折桩不留空；`built` 是插到第几根桩（缺省全插）——
+ * 建造态只插前半条，剩下的横杆靠在桩边。
+ */
 export function pushFenceLine(
   positions: number[],
   colors: number[],

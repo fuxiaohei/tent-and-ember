@@ -26,11 +26,14 @@ import {
   pushFencePostAt,
   pushFenceRails,
   fenceLinePosts,
-  type FenceShape,
 } from '@src/game/models/kit/fence'
 import { pushBeam, pushCone, pushLog } from '@src/game/models/kit/primitives'
-import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, localFrame, polarPoint } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
+import {
+  skeletonBoneFactory,
+  shadowGeometryOf,
+  type ShadowSpot,
+} from '@src/game/models/buildings/buildSkeletonKit'
 import { pushFireRing, pushFireplace, pushFirewood } from '@src/game/models/buildings/campModel'
 import {
   CAMP_TENT,
@@ -94,17 +97,28 @@ const LINES = [BACK_FENCE, FRONT_FENCE, STUB_FENCE] as const
 const LINE_POSTS = LINES.map((line) => fenceLinePosts(line))
 const POST_TOTAL = LINE_POSTS.reduce((total, posts) => total + posts.length, 0)
 
-/** 旧圆栏八根桩的角度（度）：与营地施工的插桩同序，拆场按它的倒序拔 */
-const POST_ANGLES = FENCE.sections.flatMap((section) =>
-  Array.from({ length: section.posts }, (_, index) =>
-    section.from + ((section.to - section.from) * index) / (section.posts - 1),
-  ),
-)
+/** 旧圆栏的桩数：拆旧栏按后插的先拔 */
+const POST_COUNT = FENCE.sections.reduce((total, section) => total + section.posts, 0)
+
+/** 栏桩与横杆的错帧：一根 / 一排隔多久 */
+const POST_STAGGER = 0.009
+const RAIL_STAGGER = 0.02
+/** 拔旧栏的错帧：横杆先落、桩再一根根拔 */
+const TEAR_RAIL_STAGGER = 0.015
+const TEAR_POST_STAGGER = 0.011
+/** 拆场拔折线栏的错帧：桩比横杆细碎 */
+const TEAR_LINE_POST_STAGGER = 0.0008
+const TEAR_LINE_RAIL_STAGGER = 0.004
+/** 折线栏最后一根桩拔掉的时刻：旧圆栏等它清完再长回来 */
+const LINE_POSTS_TEAR_END = 1.102 + (POST_TOTAL - 1) * TEAR_LINE_POST_STAGGER
+/** 旧圆栏回补：让过最后一根折线栏桩，在拆场段内落定 */
+const RESTORE_AT = LINE_POSTS_TEAR_END + 0.004
+const RESTORE_SPAN = 0.015
 
 /**
- * 时间窗（施工进度 0~1，拆场段越过 1）：拍与拍之间留 0.02~0.03 的空当，一拍一个主意。
+ * 时间窗（施工进度 0~1，拆场段越过 1）：五拍之间各留 0.02 空当，一拍一个主意。
  * 拆场段（1 之后）的 `until` 按进场**倒序**排 —— 建完停一拍，扩建按进场倒序收回，
- * 旧圆栏在最后长回来，循环正好接回建成的营地。
+ * 旧圆栏在最后一根折线栏桩拔掉后长回来，循环正好接回建成的营地。
  */
 const TIMELINE = {
   // ① 拆栏放线：旧圆栏横杆先落、桩后拔（错帧见下），放线与木料进场
@@ -115,74 +129,22 @@ const TIMELINE = {
   stall: { kind: 'fall', at: 0.42, span: 0.05, drop: 0.2, until: 1.094 },
   hearth: { kind: 'fall', at: 0.45, span: 0.045, drop: 0.15, until: 1.09 },
   // ③ 上件：折线栏上横杆（错帧见下），干草堆、火塘的柴、货摊棚板落下
-  hay: { kind: 'fall', at: 0.54, span: 0.05, drop: 0.25, tilt: 0.1, until: 1.07 },
-  hearthLogs: { kind: 'fall', at: 0.57, span: 0.045, drop: 0.15, tilt: 0.1, until: 1.062 },
-  stallRoof: { kind: 'fall', at: 0.6, span: 0.05, drop: 0.25, tilt: 0.12, until: 1.052 },
+  hay: { kind: 'fall', at: 0.56, span: 0.05, drop: 0.25, tilt: 0.1, until: 1.07 },
+  hearthLogs: { kind: 'fall', at: 0.58, span: 0.045, drop: 0.15, tilt: 0.1, until: 1.062 },
+  stallRoof: { kind: 'fall', at: 0.61, span: 0.05, drop: 0.25, tilt: 0.12, until: 1.052 },
   // ④ 铺布：帆布卷送到，布从卷的落点铺开、沿揭开线撑上骨架
-  roll: { kind: 'fall', at: 0.63, span: 0.045, drop: 0.3, tilt: 0.12, until: 0.78 },
-  tent: { kind: 'unfurl', at: 0.67, span: 0.17, from: ROLL_SPOT, reveal: 'below', until: 1.04 },
+  roll: { kind: 'fall', at: 0.68, span: 0.045, drop: 0.3, tilt: 0.12, until: 0.8 },
+  tent: { kind: 'unfurl', at: 0.7, span: 0.17, from: ROLL_SPOT, reveal: 'below', until: 1.04 },
   // ⑤ 落成：散石落下、小松种下；放线与木料的 `until` 在上面，落成前清走
-  pebbles: { kind: 'fall', at: 0.87, span: 0.04, drop: 0.15, until: 1.026 },
+  pebbles: { kind: 'fall', at: 0.89, span: 0.04, drop: 0.15, until: 1.026 },
   trees: { kind: 'grow', at: 0.91, span: 0.05, until: 1.012 },
   // 拆场收尾：旧圆栏长回来，循环闭合回到建成的营地
-  fenceBack: { kind: 'grow', at: 1.105, span: 0.03 },
+  fenceBack: { kind: 'grow', at: RESTORE_AT, span: RESTORE_SPAN },
 } as const satisfies Record<string, BuildEnter>
 
-/** 栏桩与横杆的错帧：一根 / 一排隔多久 */
-const POST_STAGGER = 0.009
-const RAIL_STAGGER = 0.02
-/** 拔旧栏的错帧：横杆先落、桩再一根根拔 */
-const TEAR_RAIL_STAGGER = 0.015
-const TEAR_POST_STAGGER = 0.011
-/** 拆场拔折线栏的错帧：桩比横杆细碎 */
-const TEAR_LINE_POST_STAGGER = 0.0012
-const TEAR_LINE_RAIL_STAGGER = 0.004
-
-interface ShadowSpot {
-  readonly x: number
-  readonly z: number
-  readonly radius: number
-}
-
-/** 一份软阴影几何：按影点撒；没影子的件给空表（BuildingParts 的 shadow 必填） */
-function shadowGeometry(name: string, spots: readonly ShadowSpot[]): ReturnType<typeof buildingGeometryOf> {
-  const positions: number[] = []
-  pushSoftShadow(positions, spots)
-  return buildingGeometryOf(positions, [], `grand-camp-build-${name}-shadow`)
-}
-
-/** 一份静件骨：本体一份、脚下软阴影一份；没有影子的件给空阴影 */
-function boneOf(
-  enter: BuildEnter,
-  name: string,
-  push: (positions: number[], colors: number[]) => void,
-  shadows: readonly ShadowSpot[],
-): BuildBone {
-  const positions: number[] = []
-  const colors: number[] = []
-  push(positions, colors)
-  return {
-    kind: 'parts',
-    parts: {
-      body: buildingGeometryOf(positions, colors, `grand-camp-build-${name}`, []),
-      shadow: shadowGeometry(name, shadows),
-    },
-    enter,
-  }
-}
-
-/** 旧圆栏一根桩的影点 */
-function postSpot(angle: number): ShadowSpot {
-  const [x, , z] = polarPoint(0, 0, FENCE.radius, (angle * Math.PI) / 180, 0)
-  return { x, z, radius: 0.09 }
-}
-
-/** 旧圆栏一段的影点：贴着栏线撒三小团 */
-function fenceSpots(section: FenceShape['sections'][number]): readonly ShadowSpot[] {
-  return [0, 1, 2].map((step) =>
-    postSpot(section.from + ((section.to - section.from) * step) / 2),
-  )
-}
+const boneOf = skeletonBoneFactory('grand-camp-build')
+const shadowGeometry = (name: string, spots: readonly ShadowSpot[]) =>
+  shadowGeometryOf(`grand-camp-build-${name}-shadow`, spots)
 
 /**
  * 放线：新栏线的转折点各插一根小木桩、桩间拉一道细绳 ——
@@ -286,10 +248,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
       kind: 'parts',
       parts: {
         body: buildingGeometryOf(positions, colors, 'grand-camp-build-camp-fire', []),
-        shadow: shadowGeometry('camp-fire', [
-          { x: FIRE.x, z: FIRE.z, radius: 0.24 },
-          { x: FIRE.x - 0.28, z: FIRE.z + 0.13, radius: 0.18 },
-        ]),
+        shadow: shadowGeometry('camp-fire', []),
         flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'grand-camp-build-flame'),
         flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
         glow: buildingGeometryOf(glowPositions, glowColors, 'grand-camp-build-camp-glow'),
@@ -323,45 +282,45 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
         { kind: 'grow', at: 0, span: 0, until: 0.1 + index * TEAR_RAIL_STAGGER },
         `fence-rails-${section.from}`,
         (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }),
-        fenceSpots(section),
+        [],
       ),
     )
   })
-  POST_ANGLES.forEach((angle, index) => {
+  for (let index = 0; index < POST_COUNT; index++) {
     bones.push(
       boneOf(
         {
           kind: 'grow',
           at: 0,
           span: 0,
-          until: 0.13 + (POST_ANGLES.length - 1 - index) * TEAR_POST_STAGGER,
+          until: 0.13 + (POST_COUNT - 1 - index) * TEAR_POST_STAGGER,
         },
         `fence-post-${index}`,
         (positions, colors) => pushFencePostAt(positions, colors, FENCE, index),
-        [postSpot(angle)],
+        [],
       ),
     )
-  })
+  }
   bones.push(boneOf(TIMELINE.layout, 'layout', pushLayoutStakes, []))
   bones.push(boneOf(TIMELINE.kit, 'kit', pushTimberStack, [{ ...KIT_SPOT, radius: 0.35 }]))
 
   // —— ② 立架：折线栏的桩沿两格外沿一根根插，从主格那头长出去 ——
   let postIndex = 0
   LINE_POSTS.forEach((posts, lineIndex) => {
-    posts.forEach((post, at) => {
+    posts.forEach((_, at) => {
       const index = postIndex++
       bones.push(
         boneOf(
           {
             kind: 'grow',
-            at: 0.22 + index * POST_STAGGER,
+            at: 0.227 + index * POST_STAGGER,
             span: 0.05,
             // 拆场按插桩的倒序：后插的先拔
             until: 1.102 + (POST_TOTAL - 1 - index) * TEAR_LINE_POST_STAGGER,
           },
           `fence-line-post-${index}`,
           (positions, colors) => pushFenceLinePost(positions, colors, LINES[lineIndex]!, at),
-          [{ x: post.x, z: post.z, radius: 0.07 }],
+          [],
         ),
       )
     })
@@ -387,7 +346,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         {
           kind: 'fall',
-          at: 0.48 + index * RAIL_STAGGER,
+          at: 0.515 + index * RAIL_STAGGER,
           span: 0.05,
           drop: 0.2,
           tilt: 0.12,
@@ -444,10 +403,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
 
   // —— 拆场收尾：旧圆栏长回来，循环闭合回到建成的营地 ——
   bones.push(
-    boneOf(TIMELINE.fenceBack, 'fence-back', (positions, colors) => pushFence(positions, colors, FENCE), [
-      ...POST_ANGLES.map(postSpot),
-      ...FENCE.sections.flatMap(fenceSpots),
-    ]),
+    boneOf(TIMELINE.fenceBack, 'fence-back', (positions, colors) => pushFence(positions, colors, FENCE), []),
   )
   return bones
 }

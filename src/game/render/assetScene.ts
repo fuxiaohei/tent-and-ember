@@ -34,6 +34,7 @@ import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE, tileCenter, type HexPoint, type TileCoord } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
 import { bonePoseAt, buildProgressOf, type BuildEnter } from '@src/game/core/buildMotion'
+import { needsGroundShadow, poseBuildBone } from '@src/game/render/buildPose'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import {
   DEFAULT_CROP_STAGE,
@@ -221,9 +222,10 @@ function hexOutlinePositions(center: HexPoint, y: number): number[] {
   return positions
 }
 
-/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点 */
+/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点；落 / 升的件影子另挂一份在地面 */
 interface MountedBuildBone {
   readonly node: Group
+  readonly shadowNode: Group | null
   readonly enter: BuildEnter
   readonly anchor: { readonly x: number; readonly z: number }
 }
@@ -645,6 +647,7 @@ export async function createAssetPanel(
       revealTop = 1
       buildBones = BUILD_SKELETONS[specimen.id]().map((bone) => {
         const node = new Group()
+        let shadowNode: Group | null = null
         if (bone.kind === 'parts') {
           // 揭开线上的骨套进裁剪组：帆布在线下、骨架在线上
           let host: Group = node
@@ -654,7 +657,14 @@ export async function createAssetPanel(
             node.add(clip)
             host = clip
           }
-          mountBuildingParts(host, bone.parts, buildingMaterials, { track: adopt })
+          if (needsGroundShadow(bone)) {
+            shadowNode = new Group()
+            group.add(shadowNode)
+          }
+          mountBuildingParts(host, bone.parts, buildingMaterials, {
+            track: adopt,
+            shadowHost: shadowNode ?? undefined,
+          })
           mountFireHalo(host, bone.parts, buildingMaterials)
           if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
           if (bone.enter.reveal !== undefined) {
@@ -671,7 +681,7 @@ export async function createAssetPanel(
           drawTrees(node, bone.trees)
         }
         group.add(node)
-        return { node, enter: bone.enter, anchor: anchorOf(bone) }
+        return { node, shadowNode, enter: bone.enter, anchor: anchorOf(bone) }
       })
       animates = true
       return
@@ -810,20 +820,7 @@ export async function createAssetPanel(
       buildElapsed += realSeconds
       const progress = buildProgressOf(buildElapsed)
       for (const bone of buildBones) {
-        const pose = bonePoseAt(bone.enter, progress)
-        bone.node.visible = pose.visible
-        if (!pose.visible) continue
-        // 缩放与倾斜都绕进场锚点走：位置反向补偿，件不往锚点滑、也不绕格心转
-        const s = pose.scale
-        const cos = Math.cos(pose.tilt)
-        const sin = Math.sin(pose.tilt)
-        bone.node.rotation.x = pose.tilt
-        bone.node.position.set(
-          bone.anchor.x * (1 - s),
-          s * bone.anchor.z * sin + pose.lift,
-          bone.anchor.z * (1 - s * cos),
-        )
-        bone.node.scale.set(s, pose.scaleY, s)
+        poseBuildBone(bone.node, bone.shadowNode, bone.anchor, bone.enter, progress)
       }
       // 揭开线按铺布骨的进度往上升：帆布在线下、骨架在线上
       if (revealEnter !== null) {

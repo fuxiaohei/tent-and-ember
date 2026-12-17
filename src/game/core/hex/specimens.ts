@@ -408,6 +408,7 @@ export function buildBuildingSpecimens(): (BuildingSpecimen | BuildSpecimen)[] {
   }))
   for (const { after, specimen } of BUILD_ANIMATIONS) {
     const at = sheet.findIndex((shown) => shown.id === after)
+    if (at < 0) throw new Error(`施工动画样张的宿主建筑不存在：${after}`)
     sheet = [...sheet.slice(0, at + 1), specimen, ...sheet.slice(at + 1)]
   }
   return sheet

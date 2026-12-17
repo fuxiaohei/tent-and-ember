@@ -19,14 +19,14 @@ import type { BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
-import {
-  pushFencePostAt,
-  pushFenceRails,
-  type FenceShape,
-} from '@src/game/models/kit/fence'
+import { pushFencePostAt, pushFenceRails } from '@src/game/models/kit/fence'
 import { pushBeam, pushLog } from '@src/game/models/kit/primitives'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf, polarPoint } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import {
+  skeletonBoneFactory,
+  shadowGeometryOf,
+} from '@src/game/models/buildings/buildSkeletonKit'
 import { buildFoundationStages } from '@src/game/models/buildings/foundationModel'
 import {
   pushFireDirt,
@@ -68,12 +68,8 @@ const ROLL_SPOT = {
   x: TENT.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
   z: TENT.z + Math.sin(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
 }
-/** 八根栏桩的角度（度）：两段摊平，与 `fencePosts` 同一顺序 */
-const POST_ANGLES = FENCE.sections.flatMap((section) =>
-  Array.from({ length: section.posts }, (_, index) =>
-    section.from + ((section.to - section.from) * index) / (section.posts - 1),
-  ),
-)
+/** 圆栏的桩数：插桩与拆场按这个顺序排队 */
+const POST_COUNT = FENCE.sections.reduce((total, section) => total + section.posts, 0)
 
 /**
  * 时间窗（施工进度 0~1，拆场段越过 1）：拍与拍之间留 0.02~0.03 的空当，一拍一个主意。
@@ -112,51 +108,12 @@ const TIMELINE = {
 const POST_STAGGER = 0.015
 const STONE_STAGGER = 0.011
 
-interface ShadowSpot {
-  readonly x: number
-  readonly z: number
-  readonly radius: number
-}
-
 /** 没有影子的件给一份空阴影：BuildingParts 的 shadow 必填 */
 function emptyShadow(name: string): ReturnType<typeof buildingGeometryOf> {
-  return buildingGeometryOf([], [], `camp-build-${name}-shadow`)
+  return shadowGeometryOf(`camp-build-${name}-shadow`, [])
 }
 
-/** 一份静件骨：本体一份、脚下软阴影一份；没有影子的件给空阴影 */
-function boneOf(
-  enter: BuildEnter,
-  name: string,
-  push: (positions: number[], colors: number[]) => void,
-  shadows: readonly ShadowSpot[],
-): BuildBone {
-  const positions: number[] = []
-  const colors: number[] = []
-  push(positions, colors)
-  const shadowPositions: number[] = []
-  pushSoftShadow(shadowPositions, shadows)
-  return {
-    kind: 'parts',
-    parts: {
-      body: buildingGeometryOf(positions, colors, `camp-build-${name}`, []),
-      shadow: buildingGeometryOf(shadowPositions, [], `camp-build-${name}-shadow`),
-    },
-    enter,
-  }
-}
-
-/** 一根栏桩的影点 */
-function postSpot(angle: number): ShadowSpot {
-  const [x, , z] = polarPoint(0, 0, FENCE.radius, (angle * Math.PI) / 180, 0)
-  return { x, z, radius: 0.09 }
-}
-
-/** 木栏一段的影点：贴着栏线撒三小团（上横杆落下来时用） */
-function fenceSpots(section: FenceShape['sections'][number]): readonly ShadowSpot[] {
-  return [0, 1, 2].map((step) =>
-    postSpot(section.from + ((section.to - section.from) * step) / 2),
-  )
-}
+const boneOf = skeletonBoneFactory('camp-build')
 
 /** 施工踏架的马凳：两条 A 字腿顶一根横杠 —— 铺布时垫脚，布撑完拆走 */
 function pushScaffoldTrestle(positions: number[], colors: number[]): void {
@@ -241,7 +198,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
       [{ x: TENT.x, z: TENT.z, radius: 0.7 }],
     ),
   )
-  POST_ANGLES.forEach((angle, index) => {
+  for (let index = 0; index < POST_COUNT; index++) {
     bones.push(
       boneOf(
         {
@@ -249,14 +206,14 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
           at: 0.22 + index * POST_STAGGER,
           span: 0.05,
           // 拆场按插桩的倒序：后插的先拔
-          until: 1.112 + (POST_ANGLES.length - 1 - index) * 0.0025,
+          until: 1.112 + (POST_COUNT - 1 - index) * 0.0025,
         },
         `fence-post-${index}`,
         (positions, colors) => pushFencePostAt(positions, colors, FENCE, index),
-        [postSpot(angle)],
+        [],
       ),
     )
-  })
+  }
   bones.push(
     boneOf(
       TIMELINE.pole,
@@ -284,7 +241,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
         enter,
         `fence-rails-${section.from}`,
         (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }),
-        fenceSpots(section),
+        [],
       ),
     )
   }
@@ -293,7 +250,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
       TIMELINE.fireDirt,
       'fire-dirt',
       (positions, colors) => pushFireDirt(positions, colors, FIRE),
-      [{ x: FIRE.x, z: FIRE.z, radius: 0.24 }],
+      [],
     ),
   )
   for (let index = 0; index < 8; index++) {
@@ -372,7 +329,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
       TIMELINE.firewood,
       'firewood',
       (positions, colors) => pushFirewood(positions, colors, FIRE),
-      [{ x: FIRE.x - 0.28, z: FIRE.z + 0.13, radius: 0.18 }],
+      [],
     ),
   )
   const firePositions: number[] = []
@@ -385,13 +342,11 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
   const glowPositions: number[] = []
   const glowColors: number[] = []
   pushGlow(glowPositions, glowColors, FIRE.x, FIRE.z, 0.6, GLOW_Y)
-  const fireShadow: number[] = []
-  pushSoftShadow(fireShadow, [{ x: FIRE.x, z: FIRE.z, radius: 0.24 }])
   bones.push({
     kind: 'parts',
     parts: {
       body: buildingGeometryOf(firePositions, fireColors, 'camp-build-fire', []),
-      shadow: buildingGeometryOf(fireShadow, [], 'camp-build-fire-shadow'),
+      shadow: emptyShadow('fire'),
       flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'camp-build-flame'),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'camp-build-glow'),
