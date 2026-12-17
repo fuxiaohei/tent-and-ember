@@ -237,7 +237,18 @@ export function pushFenceLine(
   if (partial) pushLeaningRails(positions, colors, posts[upTo - 1]!, tone)
 }
 
-export function pushFence(
+/** 插桩：只把桩插上、不上横杆 —— 施工动画按「先桩后杆」分步来 */
+export function pushFencePosts(
+  positions: number[],
+  colors: number[],
+  shape: FenceShape,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  fencePosts(shape).forEach((post, index) => pushFencePost(positions, colors, post, index, tone))
+}
+
+/** 上横杆：桩已经插好的那一段，相邻两根桩之间架两道横杆 */
+export function pushFenceRails(
   positions: number[],
   colors: number[],
   shape: FenceShape,
@@ -245,7 +256,6 @@ export function pushFence(
 ): void {
   const girth = tone.girth ?? 1
   const posts = fencePosts(shape)
-  posts.forEach((post, index) => pushFencePost(positions, colors, post, index, tone))
   for (const [from, to] of fenceRailPairs(shape)) {
     for (const rail of FENCE_RAILS) {
       pushFenceRail(
@@ -259,6 +269,16 @@ export function pushFence(
       )
     }
   }
+}
+
+export function pushFence(
+  positions: number[],
+  colors: number[],
+  shape: FenceShape,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  pushFencePosts(positions, colors, shape, tone)
+  pushFenceRails(positions, colors, shape, tone)
 }
 
 /** 木围栏施工到一半：插了一半的桩 + 上了一部分的横杆 + 还没上架的横杆斜靠在桩边 */

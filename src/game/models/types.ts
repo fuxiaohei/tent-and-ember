@@ -3,6 +3,7 @@
  * 只收跨文件的组合类型；单件自己的类型跟单件走（如 `TreeBatch` 在 `treeModel.ts`）。
  */
 import type { BufferGeometry } from 'three/webgpu'
+import type { BuildEnter } from '@src/game/core/buildMotion'
 import type { TreeCover } from '@src/game/core/hex/trees'
 
 /**
@@ -69,3 +70,12 @@ export interface FinishedBuilding {
   readonly flags: readonly FlagGeometry[]
   readonly trees: readonly TreeItem[]
 }
+
+/**
+ * 施工骨架的一根骨：一块进场的件 —— 建筑件、一面旗或一片树。
+ * 骨按 `enter` 在施工进度轴上进场 / 退场，顺序与时间窗在 `campBuildModel.ts` 里排。
+ */
+export type BuildBone =
+  | { readonly kind: 'parts'; readonly parts: BuildingParts; readonly enter: BuildEnter }
+  | { readonly kind: 'flag'; readonly flag: FlagGeometry; readonly enter: BuildEnter }
+  | { readonly kind: 'trees'; readonly trees: readonly TreeItem[]; readonly enter: BuildEnter }

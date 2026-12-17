@@ -189,7 +189,7 @@ export interface MountedBuilding {
 const HALO_LIFT = 0.16
 
 /** 火堆上的两圈光晕（假 bloom）：跟火苗同位，内层亮、外层大而淡 */
-function mountFireHalo(
+export function mountFireHalo(
   group: Group,
   parts: BuildingParts,
   materials: BuildingMaterials,

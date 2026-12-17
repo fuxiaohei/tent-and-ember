@@ -175,6 +175,19 @@ export interface BuildingSpecimen {
   readonly smoke?: true
 }
 
+/** 施工动画样张 id：一座建筑从地基到建好的施工过程 */
+export type BuildId = 'base-camp-build'
+
+/**
+ * 一张施工动画样张：一座建筑从地基到建好、循环播放的施工过程。
+ * 施工骨架在 `models/buildings/campBuildModel.ts`，这里只登记叫什么、落在哪种地形上。
+ */
+export interface BuildSpecimen {
+  readonly kind: 'build'
+  readonly id: BuildId
+  readonly terrain: Terrain
+}
+
 /**
  * 一茬田的生长阶段：播种 → 成长 → 结果 → 收获完。
  * 素材页拿它当田地样张的第四档开关（与建筑的 `SiteStage` 各管各的）。
@@ -243,6 +256,7 @@ export type AssetSpecimen =
   | TerrainSpecimen
   | GroundSpecimen
   | BuildingSpecimen
+  | BuildSpecimen
   | PartSpecimen
   | FieldSpecimen
   | VillagerSpecimen
@@ -372,12 +386,17 @@ const BUILDING_SHEET = {
   { terrain: Terrain; stages?: readonly SiteStage[]; smoke?: true }
 >
 
-export function buildBuildingSpecimens(): BuildingSpecimen[] {
-  return (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
-    kind: 'building',
+/** 施工动画样张：一座建筑从地基到建好的循环动画，紧跟在它的建成态后面 */
+const BUILD_ANIMATION: BuildSpecimen = { kind: 'build', id: 'base-camp-build', terrain: 'grass' }
+
+export function buildBuildingSpecimens(): (BuildingSpecimen | BuildSpecimen)[] {
+  const sheet = (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
+    kind: 'building' as const,
     id,
     ...BUILDING_SHEET[id],
   }))
+  const at = sheet.findIndex((specimen) => specimen.id === 'base-camp')
+  return [...sheet.slice(0, at + 1), BUILD_ANIMATION, ...sheet.slice(at + 1)]
 }
 
 /**

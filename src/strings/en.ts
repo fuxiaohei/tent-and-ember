@@ -19,6 +19,7 @@ import type {
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
   AssetGroupId,
+  BuildId,
   BuildingId,
   CaravanId,
   CropId,
@@ -928,6 +929,10 @@ export const en = {
       residence: 'Residence',
       tavern: 'Tavern',
     } satisfies Record<BuildingId, string>,
+    /** 施工动画读值：键要覆盖所有 BuildId，漏一个类型检查就报错 */
+    builds: {
+      'base-camp-build': 'Base camp construction',
+    } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {
       'tent-living': 'Refined tent',

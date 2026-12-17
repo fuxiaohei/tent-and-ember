@@ -31,6 +31,7 @@ import {
 import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE, tileCenter, type HexPoint, type TileCoord } from '@src/game/core/hex/coords'
 import type { SiteStage } from '@src/game/core/construction'
+import { bonePoseAt, buildProgressOf, type BuildEnter } from '@src/game/core/buildMotion'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import {
   DEFAULT_CROP_STAGE,
@@ -73,11 +74,13 @@ import {
   fireHaloOpacity,
   mountBuildingParts,
   mountFinishedBuilding,
+  mountFireHalo,
   type MountedBuilding,
 } from '@src/game/render/buildingMount'
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
+import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -112,7 +115,7 @@ import {
   type TreeBatch,
   type TreeColors,
 } from '@src/game/models/nature/treeModel'
-import type { TreeItem } from '@src/game/models/types'
+import type { BuildBone, TreeItem } from '@src/game/models/types'
 
 /** 四宫格的方位角（度）：相邻两格差 90°，同屏就是四个面 */
 export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
@@ -199,6 +202,13 @@ function hexOutlinePositions(center: HexPoint, y: number): number[] {
     positions.push(center.x + a.x, y, center.z + a.z, center.x + b.x, y, center.z + b.z)
   }
   return positions
+}
+
+/** 施工骨架挂好的一根骨：节点 + 进场 + 弹出的缩放锚点 */
+interface MountedBuildBone {
+  readonly node: Group
+  readonly enter: BuildEnter
+  readonly anchor: { readonly x: number; readonly z: number }
 }
 
 /** 取景范围：内容围着 (`x`, `z`) 转，`halfWidth` 之内都装得下 */
@@ -358,6 +368,10 @@ export async function createAssetPanel(
   let instanceMeshes: InstancedMesh[] = []
   /** 建成建筑每帧要动的件：火焰与光晕（伐木场没火，这份就是空的） */
   let camp: MountedBuilding | null = null
+  /** 施工动画的骨：每帧按施工进度摆姿态（只对施工动画样张有意义） */
+  let buildBones: MountedBuildBone[] | null = null
+  /** 施工动画走过的现实秒：换样张时归零 */
+  let buildElapsed = 0
   /** 村民：一格里每个人各一副骨架，每帧把待机姿态写上去（相位错开，不齐步走） */
   let villagers: MountedVillager[] = []
   /** 商队的驮驴：同样每头一副骨架，步态相位各自错开 */
@@ -409,6 +423,7 @@ export async function createAssetPanel(
   const clearContent = (): void => {
     camp?.smoke?.material.dispose()
     camp = null
+    buildBones = null
     villagers = []
     donkeys = []
     for (const mesh of instanceMeshes) mesh.dispose()
@@ -454,6 +469,17 @@ export async function createAssetPanel(
     group.add(new Mesh(geometryOf(batch.shadowPositions), treeShadowMaterial))
     treeBatch = batch
     animates = true
+  }
+
+  /** 进场的缩放锚点：`enter.from` 点名了就用它（布从帆布卷那儿铺开），没点名是件自己的中心 */
+  const anchorOf = (bone: BuildBone): { x: number; z: number } => {
+    const from = bone.enter.from
+    if (from !== undefined) return { x: from.x, z: from.z }
+    if (bone.kind !== 'parts') return { x: 0, z: 0 }
+    bone.parts.body.computeBoundingBox()
+    const box = bone.parts.body.boundingBox
+    if (box === null) return { x: 0, z: 0 }
+    return { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 }
   }
 
   const buildContent = (specimen: AssetSpecimen): void => {
@@ -588,6 +614,30 @@ export async function createAssetPanel(
       return
     }
 
+    if (specimen.kind === 'build') {
+      // 施工动画：骨架逐块挂进各自的节点，姿态每帧按施工进度摆
+      buildElapsed = 0
+      buildBones = buildCampBuildSkeleton().map((bone) => {
+        const node = new Group()
+        if (bone.kind === 'parts') {
+          mountBuildingParts(node, bone.parts, buildingMaterials, { track: adopt })
+          mountFireHalo(node, bone.parts, buildingMaterials)
+        } else if (bone.kind === 'flag') {
+          const mesh = new Mesh(adopt(bone.flag.geometry), flagMaterial)
+          mesh.position.set(bone.flag.anchor.x, 0, bone.flag.anchor.z)
+          mesh.rotation.y = bone.flag.yaw
+          node.add(mesh)
+        } else {
+          // 树是树：走树材质，跟着季节变色
+          drawTrees(node, bone.trees)
+        }
+        group.add(node)
+        return { node, enter: bone.enter, anchor: anchorOf(bone) }
+      })
+      animates = true
+      return
+    }
+
     if (specimen.kind === 'villager') {
       // 手上的家伙一群人共用一份（同一动作同一件），换样张时随其它几何一起释放
       const cart = specimen.action === 'cart' ? buildVillagerCart() : null
@@ -712,11 +762,25 @@ export async function createAssetPanel(
     }
   }
 
-  /** 每帧的动件：烟的浓淡爬升与村民待机；火苗 / 光晕的明灭在 shader 里走 */
+  /** 每帧的动件：施工骨架的进场、烟的浓淡爬升与村民待机；火苗 / 光晕的明灭在 shader 里走 */
   const animateContent = (realSeconds = 1 / 60): void => {
     const seconds = Number(time.value)
     villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     donkeys.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
+    if (buildBones !== null) {
+      buildElapsed += realSeconds
+      const progress = buildProgressOf(buildElapsed)
+      for (const bone of buildBones) {
+        const pose = bonePoseAt(bone.enter, progress)
+        bone.node.visible = pose.visible
+        if (!pose.visible) continue
+        bone.node.position.y = pose.lift
+        // 缩放绕进场锚点走：位置按缩放反向补偿，件不往锚点滑
+        bone.node.position.x = bone.anchor.x * (1 - pose.scale)
+        bone.node.position.z = bone.anchor.z * (1 - pose.scale)
+        bone.node.scale.set(pose.scale, pose.scaleY, pose.scale)
+      }
+    }
     if (camp === null) return
     if (camp.smoke !== null) stepSmoke(camp.smoke, realSeconds, smokePlaying)
   }

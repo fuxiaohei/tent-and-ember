@@ -117,12 +117,8 @@ export function pushFireplace(positions: number[], colors: number[], fire: CampF
   }
 }
 
-/**
- * 还没点着的火堆：石头围好了、柴平码在圈里（交叉两层），没有灰烬也没有炭。
- * 位置由调用方给。
- */
-export function pushFireplaceUnlit(positions: number[], colors: number[], fire: CampFireSpot): void {
-  pushFireRing(positions, colors, fire)
+/** 火塘里平码的柴：圈好围石之后才码上去的那几根（交叉两层） */
+export function pushFireplaceLogs(positions: number[], colors: number[], fire: CampFireSpot): void {
   for (let index = 0; index < 6; index++) {
     const layer = index % 2
     const along = (index < 3 ? -1 : 1) * 0.05
@@ -139,6 +135,15 @@ export function pushFireplaceUnlit(positions: number[], colors: number[], fire: 
       C.endGrain,
     )
   }
+}
+
+/**
+ * 还没点着的火堆：石头围好了、柴平码在圈里（交叉两层），没有灰烬也没有炭。
+ * 位置由调用方给。
+ */
+export function pushFireplaceUnlit(positions: number[], colors: number[], fire: CampFireSpot): void {
+  pushFireRing(positions, colors, fire)
+  pushFireplaceLogs(positions, colors, fire)
 }
 
 /**

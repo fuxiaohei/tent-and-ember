@@ -221,6 +221,7 @@ export function AssetsView() {
 
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
+    if (specimen.kind === 'build') return strings.assets.builds[specimen.id]
     if (specimen.kind === 'terrain') return strings.assets.terrain[specimen.id]
     if (specimen.kind === 'part') return strings.assets.parts[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]

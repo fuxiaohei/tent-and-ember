@@ -348,6 +348,64 @@ function pushRopeCoil(positions: number[], colors: number[]): void {
   )
 }
 
+/** 地基整体的贴地阴影：四角定位石、土堆、木料各一片 */
+function pushFoundationShadow(positions: number[]): void {
+  pushSoftShadow(positions, [
+    ...Array.from({ length: FOUNDATION.stones }, (_, index) => {
+      const angle = (index / FOUNDATION.stones) * TAU + Math.PI / 4
+      return {
+        x: Math.cos(angle) * FOUNDATION.stoneRing,
+        z: Math.sin(angle) * FOUNDATION.stoneRing,
+        radius: 0.2,
+      }
+    }),
+    { x: FOUNDATION.soilPile.x, z: FOUNDATION.soilPile.z, radius: 0.36 },
+    { x: FOUNDATION.timber.x, z: FOUNDATION.timber.z, radius: 0.4 },
+  ])
+}
+
+/**
+ * 地基分步（素材页施工动画用）：先放线桩与绳，再夯土场坪与基槽，最后摆定位石、土堆、木料、绳圈。
+ * 三步合起来就是一块地基；阴影只有整体那一份。
+ */
+export interface FoundationStages {
+  /** 放线桩与绳 */
+  readonly layout: BufferGeometry
+  /** 夯土场地 + 基槽 */
+  readonly pad: BufferGeometry
+  /** 四角定位石 + 土堆 + 木料 + 绳圈 */
+  readonly kit: BufferGeometry
+  /** 整体的贴地阴影 */
+  readonly shadow: BufferGeometry
+}
+
+export function buildFoundationStages(): FoundationStages {
+  const layoutPositions: number[] = []
+  const layoutColors: number[] = []
+  pushLayoutStakes(layoutPositions, layoutColors)
+
+  const padPositions: number[] = []
+  const padColors: number[] = []
+  pushPad(padPositions, padColors)
+
+  const kitPositions: number[] = []
+  const kitColors: number[] = []
+  pushCornerStones(kitPositions, kitColors)
+  pushSoilPile(kitPositions, kitColors)
+  pushTimber(kitPositions, kitColors)
+  pushRopeCoil(kitPositions, kitColors)
+
+  const shadowPositions: number[] = []
+  pushFoundationShadow(shadowPositions)
+
+  return {
+    layout: buildingGeometryOf(layoutPositions, layoutColors, 'foundation-layout', []),
+    pad: buildingGeometryOf(padPositions, padColors, 'foundation-pad', []),
+    kit: buildingGeometryOf(kitPositions, kitColors, 'foundation-kit', []),
+    shadow: buildingGeometryOf(shadowPositions, [], 'foundation-shadow'),
+  }
+}
+
 export interface FoundationGeometry {
   /** 场地 + 基槽 + 放线桩与绳 + 四角定位石 + 土堆 + 木料：一份静态几何 */
   readonly body: BufferGeometry
@@ -367,18 +425,7 @@ export function buildFoundationGeometry(): FoundationGeometry {
   pushRopeCoil(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []
-  pushSoftShadow(shadowPositions, [
-    ...Array.from({ length: FOUNDATION.stones }, (_, index) => {
-      const angle = (index / FOUNDATION.stones) * TAU + Math.PI / 4
-      return {
-        x: Math.cos(angle) * FOUNDATION.stoneRing,
-        z: Math.sin(angle) * FOUNDATION.stoneRing,
-        radius: 0.2,
-      }
-    }),
-    { x: FOUNDATION.soilPile.x, z: FOUNDATION.soilPile.z, radius: 0.36 },
-    { x: FOUNDATION.timber.x, z: FOUNDATION.timber.z, radius: 0.4 },
-  ])
+  pushFoundationShadow(shadowPositions)
 
   return {
     // 地基不吹风：柔度全 0，但属性留着，好跟建成态共用同一份风摆材质

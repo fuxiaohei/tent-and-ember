@@ -401,3 +401,9 @@ export function pushTotemRough(positions: number[], colors: number[], shape: Tot
   pushTotemFoot(positions, colors, shape)
   pushPost(positions, colors, shape, POST.top)
 }
+
+/** 图腾柱的顶雕：桩立好之后挂上去的绑绳与兽骨（`pushTotem` 那一档） */
+export function pushTotemTop(positions: number[], colors: number[], shape: TotemShape): void {
+  pushBinding(positions, colors, shape)
+  pushSkull(positions, colors, shape)
+}
