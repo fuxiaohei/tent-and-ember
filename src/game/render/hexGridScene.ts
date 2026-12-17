@@ -301,10 +301,11 @@ export async function createHexGridScene(
     scene,
     grid: mapGrid,
     tiles: liveTiles,
-    landCells,
+    cells,
     seasonBlend,
     sceneTint,
     sceneTime,
+    frozen: ground.lakeFrozen,
   })
   terrainLayer.recolorNow(season, currentSnow.level)
   /** 挡草的格：建筑 / 田地占的格，变了只重建受影响的带 */
@@ -746,10 +747,11 @@ export async function createHexGridScene(
         scene,
         grid: mapGrid,
         tiles: liveTiles,
-        landCells,
+        cells,
         seasonBlend,
         sceneTint,
         sceneTime,
+        frozen: ground.lakeFrozen,
       })
       terrainLayer.recolorNow(season, currentSnow.level)
       terrainLayer.setZoom(rig.view.zoom)

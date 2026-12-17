@@ -24,7 +24,7 @@ it('换季淡变中途重建带：当前 / 换之后两份色都按各自季节�
     scene,
     grid: { seed: 7 } as MapShape,
     tiles,
-    landCells: cells,
+    cells,
     seasonBlend: createSeasonBlend(),
     sceneTint: createSceneTint(),
     sceneTime: uniform(0),

@@ -700,6 +700,8 @@ export const zhCN = {
       'rocky-tile': '石板地',
       'gravel-tile': '砾石地',
       'flat-tile': '平地',
+      'lake-tile': '浅水',
+      'deeplake-tile': '深水',
     },
     icons: '图标',
     iconGroups: { general: '一般', resources: '资源', buildings: '建筑', tech: '科技' },

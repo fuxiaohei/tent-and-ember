@@ -1,5 +1,5 @@
 /**
- * 地形素材几何：一格带细节的地表（草叶 / 小花 / 石板 / 碎石 / 苔 / 土块）。
+ * 地形素材几何：一格带细节的地表（草叶 / 小花 / 石板 / 碎石 / 苔 / 土块 / 水面）。
  *
  * 一格一块草皮台（`tileParts`），细节立在台面上，按样张 id 各有一份摆法；
  * 随机全部走样张的 `seed`（`wobble` 流），同一份种子永远同一张样张。
@@ -28,8 +28,10 @@ import {
   pushMushroom,
   pushPatch,
   pushRockyDetail,
+  pushLakeStones,
   pushTuft,
   pushTurfSlab,
+  pushWaterSlab,
   spots,
   type TileCtx,
   type TileSway,
@@ -40,6 +42,8 @@ interface Composed {
   readonly positions: number[]
   readonly colors: number[]
   readonly sway: TileSway
+  /** 波光标记：与顶点同序，1 = 水面 */
+  readonly waterMix: number[]
   readonly blades: BladeInstance[]
   readonly heads: HeadInstance[]
 }
@@ -186,6 +190,19 @@ function composeFlat(ctx: TileCtx): void {
   scatterBlades(ctx, 15, 0.07, 0.6, 0.012)
 }
 
+/** 浅水：水面铺满、贴岸泛白，石头碎石落在浅水里，两丛芦苇吃风 */
+function composeLake(ctx: TileCtx): void {
+  pushWaterSlab(ctx, ctx.surface[0], ctx.surface[1])
+  pushLakeStones(ctx)
+  pushTuft(ctx, 0.42, -0.3, 5, 0.15, ctx.palette.blade, ctx.palette.bladeTip, 0.02)
+  pushTuft(ctx, -0.36, 0.34, 4, 0.12, ctx.palette.blade, ctx.palette.bladeTip, 0.02)
+}
+
+/** 深水：一整片深水面，什么细节都不放 */
+function composeDeeplake(ctx: TileCtx): void {
+  pushWaterSlab(ctx, ctx.surface[0], ctx.surface[1])
+}
+
 /** 每种地形素材的摆法：加一种就是这里多一行 + 一份画法 */
 const TERRAIN_TILE_COMPOSERS: Record<TerrainTileId, (ctx: TileCtx) => void> = {
   'grass-tile': composeGrass,
@@ -194,6 +211,8 @@ const TERRAIN_TILE_COMPOSERS: Record<TerrainTileId, (ctx: TileCtx) => void> = {
   'rocky-tile': composeRocky,
   'gravel-tile': composeGravel,
   'flat-tile': composeFlat,
+  'lake-tile': composeLake,
+  'deeplake-tile': composeDeeplake,
 }
 
 /** 画一份样张：静态件的顶点与吃风件的实例记录一起出来（换季重算时位置丢掉） */
@@ -206,6 +225,7 @@ function compose(
     positions: [],
     colors: [],
     sway: createTileSway(),
+    waterMix: [],
     blades: [],
     heads: [],
     palette,
@@ -235,7 +255,7 @@ export function buildTerrainTile(
   palette: TerrainTileColors,
   surface: readonly [Color, Color],
 ): TerrainTileBatch {
-  const { positions, colors, sway, blades, heads } = compose(specimen, palette, surface)
+  const { positions, colors, sway, waterMix, blades, heads } = compose(specimen, palette, surface)
   const geometry = new BufferGeometry().setAttribute(
     'position',
     new Float32BufferAttribute(positions, 3),
@@ -248,6 +268,7 @@ export function buildTerrainTile(
   geometry.setAttribute('swayPhase', new Float32BufferAttribute(sway.phase, 1))
   geometry.setAttribute('swayAmp', new Float32BufferAttribute(sway.amp, 1))
   geometry.setAttribute('swayRate', new Float32BufferAttribute(sway.rate, 1))
+  geometry.setAttribute('waterMix', new Float32BufferAttribute(waterMix, 1))
   return {
     geometry,
     colors: colorsAttribute,

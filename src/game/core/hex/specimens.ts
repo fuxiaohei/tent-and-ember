@@ -53,7 +53,7 @@ export interface GroundSpecimen {
   readonly deposits: readonly DepositPlacement[]
 }
 
-/** 地形素材样张 id：六种「一格地表」素材，每种一种画法 */
+/** 地形素材样张 id：八种「一格地表」素材，每种一种画法 */
 export type TerrainTileId =
   | 'grass-tile'
   | 'meadow-tile'
@@ -61,6 +61,8 @@ export type TerrainTileId =
   | 'rocky-tile'
   | 'gravel-tile'
   | 'flat-tile'
+  | 'lake-tile'
+  | 'deeplake-tile'
 
 /**
  * 一张地形素材样张：一格带细节的地表（草叶 / 小花 / 石板 / 碎石…），自己铺满整格。
@@ -496,6 +498,8 @@ const TERRAIN_SHEET = {
   'rocky-tile': { terrain: 'rocky', seed: 51 },
   'gravel-tile': { terrain: 'gravel', seed: 68 },
   'flat-tile': { terrain: 'flat', seed: 84 },
+  'lake-tile': { terrain: 'lake', seed: 97 },
+  'deeplake-tile': { terrain: 'deeplake', seed: 113 },
 } satisfies Record<TerrainTileId, { terrain: Terrain; seed: number }>
 
 export function buildTerrainSpecimens(): TerrainSpecimen[] {

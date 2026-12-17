@@ -1,7 +1,8 @@
 /**
- * 地形素材的零件画法：草叶、小花、石板、碎石、苔、蘑菇、土块 —— 都是贴在一格地表上的小件。
+ * 地形素材的零件画法：草叶、小花、石板、碎石、苔、蘑菇、土块、水面 —— 都是贴在一格地表上的小件。
  *
- * 一格 = 一块切出来的草皮台（`pushTurfSlab`，顶面斑驳、侧壁是泥），细节立在台面上。
+ * 一格 = 一块切出来的草皮台（`pushTurfSlab`，顶面斑驳、侧壁是泥）或水面台（`pushWaterSlab`），
+ * 细节立在台面上。
  * 吃风的件（草叶 / 干草 / 花茎 / 花头）不烘顶点，记成实例（`bladeModel` 的记录）——
  * 单件几何画 N 遍，弯、摆与颜色在材质里走实例属性；不动的件（石板 / 碎石 / 土块 / 苔）
  * 照旧烘顶点、风摆属性整段 0。雪盖不加几何，只把颜色往雪色描（`tint`）。
@@ -17,6 +18,26 @@ import type { BladeInstance, HeadInstance } from '@src/game/models/terrain/blade
 
 /** 草皮台的台面高度：细节都立在它上面，侧壁从它落到 y=0 */
 export const TERRAIN_TOP_Y = 0.022
+
+/** 水面沉在台面下的份额：0 = 与台面平，1 = 沉到台底 */
+const WATER_CUT = 0.545
+
+/** 一份台面高度对应的水面高度 */
+export function waterLevelOf(top: number): number {
+  return top * (1 - WATER_CUT)
+}
+
+/** 素材页样张的水面高度 */
+export const WATER_TOP_Y = waterLevelOf(TERRAIN_TOP_Y)
+
+/** 水面色：底色混一点深档、明度微抖，逐面一份，破大平面的死平 */
+function waterMottle(surface: Color, surfaceDeep: Color, seed: number) {
+  return (bias: number): Color =>
+    surface
+      .clone()
+      .lerp(surfaceDeep, wobble(bias, seed) * 0.35)
+      .multiplyScalar(0.99 + wobble(bias + 9, seed) * 0.03)
+}
 
 /** 吃风的那几段顶点：柔度 0 钉死、1 摆最开，逐顶点一份 */
 export interface TileSway {
@@ -35,6 +56,8 @@ export interface TileCtx {
   readonly positions: number[]
   readonly colors: number[]
   readonly sway: TileSway
+  /** 波光标记：1 = 这个顶点是水面（波光只打在水上），不是水面的整段 0 */
+  readonly waterMix: number[]
   readonly blades: BladeInstance[]
   readonly heads: HeadInstance[]
   readonly palette: TerrainTileColors
@@ -49,13 +72,14 @@ function tint(palette: TerrainTileColors, color: Color, weight: number): Color {
   return color.clone().lerp(PALETTE.snow, palette.snow * weight)
 }
 
-/** 一段不动的顶点：柔度整段 0，跟吃风件共用同一份材质 */
-function pushStill(ctx: TileCtx, from: number, to = ctx.positions.length / 3): void {
+/** 一段不动的顶点：柔度整段 0，跟吃风件共用同一份材质；`water` 是波光标记 */
+function pushStill(ctx: TileCtx, from: number, to = ctx.positions.length / 3, water = 0): void {
   for (let vertex = from; vertex < to; vertex++) {
     ctx.sway.flex.push(0)
     ctx.sway.phase.push(0)
     ctx.sway.amp.push(0)
     ctx.sway.rate.push(0)
+    ctx.waterMix.push(water)
   }
 }
 
@@ -118,6 +142,190 @@ export function pushTurfSlab(ctx: TileCtx, surface: Color, surfaceDeep: Color): 
     )
   }
   pushStill(ctx, from)
+}
+
+/**
+ * 水面台：台沿一圈湿泥坡围着一片沉下去的水面，水色两环斑驳、贴岸一环泛白当浪沫。
+ * 水面顶点打波光标记（`waterMix` 1），岸沿 / 侧壁同草皮台的泥色、标记 0。
+ */
+export function pushWaterSlab(
+  ctx: TileCtx,
+  surface: Color,
+  surfaceDeep: Color,
+  top = TERRAIN_TOP_Y,
+): void {
+  const from = ctx.positions.length / 3
+  const { positions, colors, palette, seed } = ctx
+  const edge = top * 0.5
+  const waterY = waterLevelOf(top)
+  const mid: Vec3[] = []
+  const water: Vec3[] = []
+  const rim: Vec3[] = []
+  const bevel: Vec3[] = []
+  const foot: Vec3[] = []
+  for (let index = 0; index < 6; index++) {
+    const corner = HEX_CORNERS[index]!
+    mid.push([corner.x * 0.5, waterY, corner.z * 0.5])
+    water.push([corner.x * 0.82, waterY, corner.z * 0.82])
+    rim.push([corner.x * 0.93, top, corner.z * 0.93])
+    bevel.push([corner.x, edge, corner.z])
+    foot.push([corner.x, 0, corner.z])
+  }
+  const mottle = waterMottle(surface, surfaceDeep, seed)
+  /** 贴岸浪沫：同一片水色往雪白提一小截，逐块抖开 */
+  const foam = surface.clone().lerp(PALETTE.snow, 0.4)
+  const wash = (bias: number): Color => mottle(bias).lerp(foam, 0.1 + wobble(bias + 3, seed) * 0.16)
+  const center: Vec3 = [0, waterY, 0]
+  for (let index = 0; index < 6; index++) {
+    const next = (index + 1) % 6
+    const face = tint(palette, mottle(index), 0.55)
+    tri(positions, colors, center, mid[next]!, mid[index]!, face, 1, [0, 1, 0])
+    const face2 = tint(palette, wash(index + 3), 0.45)
+    tri(positions, colors, mid[index]!, mid[next]!, water[next]!, face2, 1, [0, 1, 0])
+    tri(positions, colors, mid[index]!, water[next]!, water[index]!, face2, 1, [0, 1, 0])
+  }
+  pushStill(ctx, from, ctx.positions.length / 3, 1)
+  const shoreFrom = ctx.positions.length / 3
+  for (let index = 0; index < 6; index++) {
+    const next = (index + 1) % 6
+    // 水缘到台沿的湿泥坡，台沿斜面与泥脚同草皮台
+    quadSide(
+      positions,
+      colors,
+      water[index]!,
+      water[next]!,
+      rim[next]!,
+      rim[index]!,
+      tint(palette, palette.soilDark, 0.3),
+      1,
+      [0, 0.5, 0],
+    )
+    quadSide(
+      positions,
+      colors,
+      rim[index]!,
+      rim[next]!,
+      bevel[next]!,
+      bevel[index]!,
+      tint(palette, palette.soil, 0.35),
+      1,
+      [0, 0.5, 0],
+    )
+    quadSide(
+      positions,
+      colors,
+      bevel[index]!,
+      bevel[next]!,
+      foot[next]!,
+      foot[index]!,
+      palette.soilDark,
+      1,
+      [0, 0.2, 0],
+    )
+  }
+  pushStill(ctx, shoreFrom)
+}
+
+/**
+ * 整格水面：铺满六边形的两环斑驳水面，顶点全打波光标记（`waterMix` 1）。
+ * 相邻水格同高无缝连成一片；岸线由 `pushShoreBand` 单独画。
+ */
+export function pushWaterTop(ctx: TileCtx, surface: Color, surfaceDeep: Color, top: number): void {
+  const from = ctx.positions.length / 3
+  const { positions, colors, palette, seed } = ctx
+  const waterY = waterLevelOf(top)
+  const mid: Vec3[] = []
+  const outer: Vec3[] = []
+  for (let index = 0; index < 6; index++) {
+    const corner = HEX_CORNERS[index]!
+    mid.push([corner.x * 0.5, waterY, corner.z * 0.5])
+    outer.push([corner.x, waterY, corner.z])
+  }
+  const mottle = waterMottle(surface, surfaceDeep, seed)
+  const center: Vec3 = [0, waterY, 0]
+  for (let index = 0; index < 6; index++) {
+    const next = (index + 1) % 6
+    tri(positions, colors, center, mid[next]!, mid[index]!, tint(palette, mottle(index), 0.55), 1, [0, 1, 0])
+    const face = tint(palette, mottle(index + 3), 0.55)
+    tri(positions, colors, mid[index]!, mid[next]!, outer[next]!, face, 1, [0, 1, 0])
+    tri(positions, colors, mid[index]!, outer[next]!, outer[index]!, face, 1, [0, 1, 0])
+  }
+  pushStill(ctx, from, ctx.positions.length / 3, 1)
+}
+
+/**
+ * 岸边土岸：只在贴岸的边（`shore[edge]`）向内长一条土带，内缘起伏、不走直线。
+ * 角上定宽：同格拐弯与跨格续上的两条岸线在交界处对齐成一条，不打结不缺口；
+ * 水格之间的边不画，相邻水面连成一片。
+ */
+export function pushShoreBand(ctx: TileCtx, shore: readonly boolean[], top: number): void {
+  const from = ctx.positions.length / 3
+  const { positions, colors, palette, seed } = ctx
+  const waterY = waterLevelOf(top)
+  /** 每条边分几段：内缘按段插值起伏，段间不折锯齿 */
+  const SUB = 6
+  /** 角上的宽度：定宽，跨格续上的两条岸线靠它对齐 */
+  const CORNER_W = 0.08
+  const topColor = tint(palette, palette.soil, 0.35)
+  const slopeColor = tint(palette, palette.soilDark, 0.3)
+  for (let edge = 0; edge < 6; edge++) {
+    if (!shore[edge]) continue
+    const a = HEX_CORNERS[edge]!
+    const b = HEX_CORNERS[(edge + 1) % 6]!
+    /** 两股缓坡的鼓包：逐边抖开，内缘逐段插值成一条缓线 */
+    const swell = [
+      (wobble(edge * 7 + 1, seed) - 0.5) * 0.05,
+      (wobble(edge * 7 + 2, seed) - 0.5) * 0.04,
+    ]
+    const outer: Vec3[] = []
+    const inner: Vec3[] = []
+    for (let step = 0; step <= SUB; step++) {
+      const t = step / SUB
+      const x = a.x + (b.x - a.x) * t
+      const z = a.z + (b.z - a.z) * t
+      const width =
+        step === 0 || step === SUB
+          ? CORNER_W
+          : CORNER_W + Math.sin(t * Math.PI) * swell[0]! + Math.sin(t * Math.PI * 2) * swell[1]!
+      const reach = Math.hypot(x, z) || 1
+      outer.push([x, top, z])
+      inner.push([(x / reach) * (reach - width), top, (z / reach) * (reach - width)])
+    }
+    for (let step = 0; step < SUB; step++) {
+      const o0 = outer[step]!
+      const o1 = outer[step + 1]!
+      const i0 = inner[step]!
+      const i1 = inner[step + 1]!
+      // 带顶：外沿贴着格边（与陆地台面平），内缘起伏
+      quadSide(positions, colors, o0, o1, i1, i0, topColor, 1, [0, 0.5, 0])
+      // 岸坡：内缘落到水面，湿泥色
+      const d0: Vec3 = [i0[0], waterY, i0[2]]
+      const d1: Vec3 = [i1[0], waterY, i1[2]]
+      quadSide(positions, colors, i0, i1, d1, d0, slopeColor, 1, [0, 0.5, 0])
+    }
+  }
+  pushStill(ctx, from)
+}
+
+/**
+ * 浅水的石头碎石：两块石头冒头、几颗碎石落浅，坐在 `top` 对应的水面上。
+ * 深水一块不放；素材页样张与游戏地表共用这一份摆法。
+ */
+export function pushLakeStones(ctx: TileCtx, top = TERRAIN_TOP_Y): void {
+  const y = waterLevelOf(top)
+  for (const [index, spot] of spots(ctx.seed, 2, 0.52, 20).entries()) {
+    pushChip(
+      ctx,
+      spot.x,
+      spot.z,
+      0.08 + wobble(index + 241, ctx.seed) * 0.05,
+      0.05 + wobble(index + 251, ctx.seed) * 0.03,
+      ctx.palette.stoneDark,
+      ctx.palette.stone,
+      y,
+    )
+  }
+  pushChipScatter(ctx, 4, 0.045, 0.026, 60, y)
 }
 
 /**
@@ -245,6 +453,7 @@ export function pushChipScatter(
   radius: number,
   height: number,
   offset: number,
+  y: number = TERRAIN_TOP_Y,
 ): void {
   for (const [index, spot] of spots(ctx.seed, count, 0.68, offset).entries()) {
     const dark = index % 2 === 1
@@ -256,6 +465,7 @@ export function pushChipScatter(
       height * (0.5 + wobble(index + 211, ctx.seed) * 1),
       dark ? ctx.palette.stoneDark : ctx.palette.stone,
       dark ? ctx.palette.stone : ctx.palette.stoneDark,
+      y,
     )
   }
 }

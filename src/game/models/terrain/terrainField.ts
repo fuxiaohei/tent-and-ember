@@ -1,5 +1,7 @@
 /**
  * 游戏地图的地形素材场：每格一层平铺地表 + lite 草叶 / 小花，替代平色填色的「地板感」。
+ * 水格（lake / deeplake）铺整格水面，相邻水格连成一片；土岸只长在贴岸的边、
+ * 内缘起伏不走直线，三成的浅水格再加石头碎石与两丛水草；水面顶点带波光标记（`waterMix`），不撒草花。
  *
  * 与素材页样张的分工：样张是带台沿的展示块（`tileModel`），这里是平铺的地表 ——
  * 台面压在 y≈0，不挡泥痕 / 地基 / 网格线的层高；草叶花头是 lite 密度，
@@ -11,8 +13,8 @@
  * 每根的明度抖动与花瓣色号烤在记录里，石面细节按同一份配方重画颜色，不做几何。
  */
 import { BufferGeometry, Color, Float32BufferAttribute, Sphere, Vector3 } from 'three/webgpu'
-import type { Terrain } from '@src/game/core/hex/terrain'
-import { HEX_CORNERS, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { isWaterTerrain, type Terrain } from '@src/game/core/hex/terrain'
+import { HEX_CORNERS, tileAt, tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { hash2 } from '@src/game/core/random'
 import {
@@ -25,7 +27,10 @@ import {
 import {
   createTileSway,
   pushGravelDetail,
+  pushLakeStones,
   pushRockyDetail,
+  pushShoreBand,
+  pushWaterTop,
   type TileCtx,
 } from '@src/game/models/terrain/tileParts'
 import type { TerrainTileColors } from '@src/game/models/terrain/tilePalette'
@@ -68,6 +73,12 @@ const FIELD_SCATTER: Record<Terrain, FieldScatter> = {
 /** 一格的摆位随机流：同一格永远同一片草 */
 function tileSeed(seed: number, col: number, row: number): number {
   return Math.floor(hash2(col, row, seed) * 0x7fffffff)
+}
+
+/** 浅水的点缀（石头水草）开不开张：按格哈希三成开张，其余纯水面；同 seed 永远同一格同一种 */
+const LAKE_DECOR_SALT = 0x9f3a7c15
+function lakeDecorOf(cell: TileCoord, seed: number): boolean {
+  return hash2(cell.col, cell.row, seed ^ LAKE_DECOR_SALT) < 0.3
 }
 
 /** 撒点：格内确定性随机，`index` 分股 */
@@ -145,6 +156,41 @@ interface DetailRecipe {
   readonly from: number
   readonly terrain: Terrain
   readonly seed: number
+  /** 水面配方按格取水色（石面只吃色板） */
+  readonly cell: TileCoord
+  /** 六条边贴不贴岸：土岸按它长 */
+  readonly shore: readonly boolean[]
+  /** 浅水点缀开不开张：石头水草按它摆 */
+  readonly decor: boolean
+}
+
+/** 一格六条边贴不贴岸：邻格不是水（含图外）就算岸 */
+function shoreFlagsOf(
+  cell: TileCoord,
+  terrainOf: (coord: TileCoord) => Terrain | undefined,
+): boolean[] {
+  const at = tileCenter(cell.col, cell.row)
+  const flags: boolean[] = []
+  for (let edge = 0; edge < 6; edge++) {
+    const a = HEX_CORNERS[edge]!
+    const b = HEX_CORNERS[(edge + 1) % 6]!
+    // 边中点往外一点，落进邻格
+    const neighbor = tileAt(at.x + ((a.x + b.x) / 2) * 1.1, at.z + ((a.z + b.z) / 2) * 1.1)
+    flags.push(!isWaterTerrain(terrainOf(neighbor)))
+  }
+  return flags
+}
+
+/** 一格水面的整体配方：整格水面 + 沿岸土岸 + 开张的浅水石头；建几何与重算颜色走同一份 */
+function pushWaterRecipe(
+  ctx: TileCtx,
+  shore: readonly boolean[],
+  pair: readonly [Color, Color],
+  decor: boolean,
+): void {
+  pushWaterTop(ctx, pair[0], pair[1], FIELD_TOP_Y)
+  pushShoreBand(ctx, shore, FIELD_TOP_Y)
+  if (decor) pushLakeStones(ctx, FIELD_TOP_Y)
 }
 
 interface BandRecipes {
@@ -174,7 +220,7 @@ function tintRgb(out: number[], r: number, g: number, b: number, snow: number, w
 /** 一格的地表扇面：中心 + 六角，逐顶点记斑驳与抖动（颜色重算时才写） */
 function pushSurface(
   positions: number[],
-  recipes: { mottle: number[]; jitter: number[]; tiles: number[] },
+  recipes: { mottle: number[]; jitter: number[]; tiles: number[]; water: number[] },
   center: { x: number; z: number },
   seed: number,
   tileIndex: number,
@@ -190,6 +236,7 @@ function pushSurface(
     recipes.mottle.push(wobble(index + 11, seed))
     recipes.jitter.push(0.97 + wobble(index + 29, seed) * 0.06)
     recipes.tiles.push(tileIndex)
+    recipes.water.push(0)
   }
   for (let corner = 0; corner < 6; corner++) {
     const next = (corner + 1) % 6
@@ -226,6 +273,32 @@ function bladeRecord(
   }
 }
 
+/** 浅水的水草：两小丛立在水里，同草叶一色、同一条吃风通道 */
+function pushReeds(
+  at: { x: number; z: number },
+  seed: number,
+  records: BladeInstance[],
+  recipes: BladeRecipe[],
+): void {
+  for (const [t, center] of scatter(seed, 2, 20, 0.5).entries()) {
+    const height = t === 0 ? 0.15 : 0.12
+    const count = t === 0 ? 5 : 4
+    for (let blade = 0; blade < count; blade++) {
+      const index = t * 5 + blade
+      const angle = wobble(index + 311, seed) * TAU
+      const reach = wobble(index + 312, seed) * 0.05
+      const spot = {
+        x: center.x + Math.cos(angle) * reach,
+        z: center.z + Math.sin(angle) * reach,
+        yaw: angle,
+      }
+      const h = height * (0.7 + wobble(index + 321, seed) * 0.6)
+      records.push(bladeRecord(at, spot, h, wobble(index + 411, seed), BLADE_ROLE.Green, seed, index))
+      recipes.push({ role: BLADE_ROLE.Green, jitter: 0.94 + wobble(index + 511, seed) * 0.12 })
+    }
+  }
+}
+
 /** 一朵花的风参数：茎与头同一份，摆起来是一体 */
 function flowerWind(seed: number, index: number): { phase: number; amp: number; rate: number } {
   return {
@@ -256,6 +329,7 @@ function buildBand(
   const mottle: number[] = []
   const jitter: number[] = []
   const tiles: number[] = []
+  const water: number[] = []
   const surfaceTiles: { cell: TileCoord; terrain: Terrain }[] = []
   const tileSlot = new Map<string, number>()
   const bladeRecords: BladeInstance[] = []
@@ -273,9 +347,16 @@ function buildBand(
   }[] = []
   for (const cell of cells) {
     const terrain = terrainOf(cell)
-    if (terrain === undefined || terrain === 'lake' || terrain === 'deeplake') continue
+    if (terrain === undefined) continue
     const at = tileCenter(cell.col, cell.row)
     const seed = tileSeed(options.seed, cell.col, cell.row)
+    // 水格不铺平色面、不撒草花：水面走样张整体配方（下面的细节段），开张的浅水格立两丛水草
+    if (isWaterTerrain(terrain)) {
+      if (terrain === 'lake' && lakeDecorOf(cell, seed)) {
+        pushReeds(at, seed, bladeRecords, bladeRecipes)
+      }
+      continue
+    }
     const key = tileKey(cell)
     let slot = tileSlot.get(key)
     if (slot === undefined) {
@@ -283,7 +364,7 @@ function buildBand(
       tileSlot.set(key, slot)
       surfaceTiles.push({ cell, terrain })
     }
-    pushSurface(positions, { mottle, jitter, tiles }, at, seed, slot)
+    pushSurface(positions, { mottle, jitter, tiles, water }, at, seed, slot)
     if (options.blocked().has(tileKey(cell))) continue
     const recipe = FIELD_SCATTER[terrain]
     const density = options.density
@@ -354,16 +435,18 @@ function buildBand(
     headRecords.push(flower.head)
     headRecipes.push(flower.headRecipe)
   }
-  // 石地的碎石 / 石板面：样张的整体配方直接铺（换季 / 积雪按同一份配方重画颜色）
+  // 石地的碎石 / 石板面与水面：样张的整体配方直接铺（换季 / 积雪按同一份配方重画颜色）
   for (const cell of cells) {
     const terrain = terrainOf(cell)
-    if (terrain !== 'gravel' && terrain !== 'rocky') continue
+    if (terrain === undefined) continue
+    if (terrain !== 'gravel' && terrain !== 'rocky' && !isWaterTerrain(terrain)) continue
     if (options.blocked().has(tileKey(cell))) continue
     const seed = tileSeed(options.seed, cell.col, cell.row)
     const ctx: TileCtx = {
       positions,
       colors: [],
       sway: createTileSway(),
+      waterMix: [],
       blades: [],
       heads: [],
       palette: options.palette,
@@ -371,15 +454,20 @@ function buildBand(
       seed,
     }
     const from = positions.length / 3
+    const shore = isWaterTerrain(terrain) ? shoreFlagsOf(cell, terrainOf) : []
+    const decor = terrain === 'lake' && lakeDecorOf(cell, seed)
     if (terrain === 'gravel') pushGravelDetail(ctx)
-    else pushRockyDetail(ctx)
+    else if (terrain === 'rocky') pushRockyDetail(ctx)
+    else pushWaterRecipe(ctx, shore, [DUMMY, DUMMY], decor)
     // 配方以格心为原点画，这里按格心平移进世界坐标
     const at = tileCenter(cell.col, cell.row)
     for (let vertex = from; vertex < positions.length / 3; vertex++) {
       positions[vertex * 3] += at.x
       positions[vertex * 3 + 2] += at.z
     }
-    details.push({ from, terrain, seed })
+    details.push({ from, terrain, seed, cell, shore, decor })
+    // 水面配方自带波光标记（水面 1、岸与石头 0），石面整段 0 —— 与顶点同序
+    water.push(...ctx.waterMix)
   }
   const blades = packBlades(bladeRecords)
   const heads = packHeads(headRecords)
@@ -393,6 +481,7 @@ function buildBand(
   for (const name of ['swayFlex', 'swayPhase', 'swayAmp', 'swayRate'] as const) {
     geometry.setAttribute(name, new Float32BufferAttribute(new Float32Array(count), 1))
   }
+  geometry.setAttribute('waterMix', new Float32BufferAttribute(water, 1))
   // 包围球：一带的格心铺开 + 草高余量。实例网格的包围球共用它 ——
   // 单件几何在原点，不算整带会被镜头整批剔掉
   let cx = 0
@@ -534,13 +623,14 @@ function writeSurface(
     out[vertex * 3 + 1] = scratch[1]!
     out[vertex * 3 + 2] = scratch[2]!
   }
-  // 石面细节：按同一份样张配方重画颜色（雪盖走色板自己的 `snow`）
+  // 石面细节与水面：按同一份样张配方重画颜色（雪盖走色板自己的 `snow`）
   const detailColors: number[] = []
   for (const detail of recipe.details) {
     const ctx: TileCtx = {
       positions: [],
       colors: detailColors,
       sway: createTileSway(),
+      waterMix: [],
       blades: [],
       heads: [],
       palette: { ...palette, snow },
@@ -548,7 +638,15 @@ function writeSurface(
       seed: detail.seed,
     }
     if (detail.terrain === 'gravel') pushGravelDetail(ctx)
-    else pushRockyDetail(ctx)
+    else if (detail.terrain === 'rocky') pushRockyDetail(ctx)
+    else {
+      const [r, g, b] = surfaceOf(detail.cell, detail.terrain)
+      // 水面两档斑驳：主体色 + 压暗一档，与素材页样张同一口径
+      pushWaterRecipe(ctx, detail.shore, [
+        new Color(r, g, b),
+        new Color(r * 0.93, g * 0.93, b * 0.93),
+      ], detail.decor)
+    }
     out.set(detailColors.splice(0), detail.from * 3)
   }
   attribute.needsUpdate = true

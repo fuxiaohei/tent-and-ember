@@ -13,6 +13,7 @@ import {
   buildBladeGeometry,
   buildFlowerHeadGeometry,
 } from '@src/game/models/terrain/bladeModel'
+import { WATER_TOP_Y } from '@src/game/models/terrain/tileParts'
 
 const SPECIMENS = buildTerrainSpecimens()
 
@@ -65,6 +66,11 @@ function outsideHex(x: number, z: number): boolean {
 /** 交错缓冲的整份数组（倒幅 / 风摆实例属性都在交错缓冲里） */
 function interleaved(attr: unknown): Float32Array {
   return (attr as { data: { array: Float32Array } }).data.array
+}
+
+/** 水面样张：细节天然稀，预算带与波光规则按它分家 */
+function isWater(specimen: TerrainSpecimen): boolean {
+  return specimen.terrain === 'lake' || specimen.terrain === 'deeplake'
 }
 
 /** 一批实例的落点与尖端（矩阵平移 + 倒幅）：摆位不能跑出本格 */
@@ -210,14 +216,36 @@ it('换季只重算颜色：四季 × 雪盖的颜色长度都和几何 / 实例
   }
 })
 
-it('三角面落在预算带里：细节铺得开又不爆面', () => {
+it('三角面落在预算带里：草地细节铺得开又不爆面，水面只留台体与零星石头', () => {
   for (const specimen of SPECIMENS) {
     const batch = build(specimen)
     const surfaceTris = (batch.geometry.getAttribute('position').count ?? 0) / 3
     const triangles = surfaceTris + batch.blades.count * BLADE_TRIS + batch.heads.count * HEAD_TRIS
-    expect({ id: specimen.id, band: triangles >= 300 && triangles <= 1200 }).toEqual({
+    // 水面没细节可铺：地板只守「别是空样张」，上限不变
+    const floor = isWater(specimen) ? 40 : 300
+    expect({ id: specimen.id, band: triangles >= floor && triangles <= 1200 }).toEqual({
       id: specimen.id,
       band: true,
     })
+  }
+})
+
+it('波光只落在水面：标了波光的顶点贴着水面高度，干地一张都不标', () => {
+  for (const specimen of SPECIMENS) {
+    const batch = build(specimen)
+    const positions = batch.geometry.getAttribute('position')
+    const waterMix = batch.geometry.getAttribute('waterMix')
+    let marked = 0
+    let offSurface = 0
+    for (let index = 0; index < positions.count; index++) {
+      if (!(waterMix.array[index]! > 0)) continue
+      marked++
+      if (Math.abs(positions.getY(index) - WATER_TOP_Y) > 1e-9) offSurface++
+    }
+    expect({
+      id: specimen.id,
+      marked: isWater(specimen) ? marked > 0 : marked === 0,
+      offSurface,
+    }).toEqual({ id: specimen.id, marked: true, offSurface: 0 })
   }
 })

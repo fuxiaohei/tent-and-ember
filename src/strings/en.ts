@@ -886,6 +886,8 @@ export const en = {
       'rocky-tile': 'Stone ground',
       'gravel-tile': 'Gravel ground',
       'flat-tile': 'Flat ground',
+      'lake-tile': 'Shallow water',
+      'deeplake-tile': 'Deep water',
     } satisfies Record<TerrainTileId, string>,
     /** 侧栏最后一个分类：图标墙没有样张，底下按用途分档 */
     icons: 'Icons',

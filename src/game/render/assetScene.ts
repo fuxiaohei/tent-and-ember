@@ -63,6 +63,7 @@ import { TREE_SCALE_MAX, TREE_SPREAD, YOUNG_TREE_SCALE } from '@src/game/core/he
 import {
   DEFAULT_SEASON,
   SEASON_FADE_SECONDS,
+  isFrozenSeason,
   type SeasonKind,
 } from '@src/game/core/season'
 import { DEFAULT_ELEVATION } from '@src/game/render/cameraRig'
@@ -100,6 +101,7 @@ import {
   createSeasonBlend,
   createTreeMaterial,
 } from '@src/game/render/treeMaterial'
+import { createTerrainSurfaceMaterial } from '@src/game/render/terrainSurfaceMaterial'
 import { TREE_SEASON_COLORS } from '@src/game/render/treeSeasons'
 import {
   TREE_SHADOW_COLOR,
@@ -299,6 +301,11 @@ export async function createAssetPanel(
     attribute('colorNext', 'vec3'),
     seasonBlend,
   ).mul(sceneTint)
+  // 地形样张：地面那套换季 / 昼夜之上，水面顶点（`waterMix` 1）多一层波光；冬天冰封就停
+  const terrainFrozen = uniform(0)
+  const terrainMaterial = materialOf(
+    createTerrainSurfaceMaterial(time, sceneTint, seasonBlend, terrainFrozen),
+  )
   // 建筑：本体 / 阴影 / 门洞暖光 / 火苗 / 光池，与旗面、光晕同一个时钟
   const buildingMaterials = createBuildingMaterials(time, sceneTint)
   for (const material of [
@@ -480,7 +487,7 @@ export async function createAssetPanel(
       )
       terrainBatch = batch
       terrainFlowers = null
-      group.add(new Mesh(adopt(batch.geometry), treeMaterial))
+      group.add(new Mesh(adopt(batch.geometry), terrainMaterial))
       for (const pack of [batch.blades, batch.heads]) {
         if (pack.count === 0) continue
         adopt(pack.geometry)
@@ -786,6 +793,7 @@ export async function createAssetPanel(
     if (currentSpecimen === null) return
     season = next
     snowed = snow
+    terrainFrozen.value = isFrozenSeason(next) ? 1 : 0
     fading = true
     seasonBlend.value = 0
     if (fillColorNextAttribute !== null) {

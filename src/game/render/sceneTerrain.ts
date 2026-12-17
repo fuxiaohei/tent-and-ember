@@ -1,12 +1,12 @@
 /**
  * 地形素材层：把 `terrainField` 的分带几何挂进游戏场景，接上换季 / 昼夜 / 积雪与镜头 LOD。
  *
- * 细节分三类网格：地表（树材质：换季淡变 + 昼夜色调）、草叶 / 花头（实例材质：吃风）。
+ * 细节分三类网格：地表（表面材质：换季淡变 + 昼夜色调 + 水面波光）、草叶 / 花头（实例材质：吃风）。
  * 镜头 LOD 是两道：缩放低于阈值整层收起（露出底下的平色填色），转镜头按带的包围球剔除。
  * 换季 / 积雪走「当前 / 换之后」两份颜色淡变，与地面 / 树同一条 settle 接；
  * 建筑 / 田地的格不撒草（`setBlocked`），变了只重建受影响的带。
  */
-import { InstancedMesh, Mesh, type Scene } from 'three/webgpu'
+import { InstancedMesh, Mesh, type Node, type Scene } from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import type { MapShape } from '@src/game/core/hex/mapShape'
@@ -21,12 +21,8 @@ import {
 import { terrainTileColorsOf } from '@src/game/models/terrain/tilePalette'
 import { colorOf } from '@src/game/render/terrainPalette'
 import { createBladeMaterial } from '@src/game/render/bladeMaterial'
-import {
-  createTreeMaterial,
-  type SceneClock,
-  type SceneTint,
-  type SeasonBlend,
-} from '@src/game/render/treeMaterial'
+import { createTerrainSurfaceMaterial } from '@src/game/render/terrainSurfaceMaterial'
+import type { SceneClock, SceneTint, SeasonBlend } from '@src/game/render/treeMaterial'
 
 /** 镜头缩放的淡入淡出区间：低于 START 全隐，高于 END 全显（默认 1× 是开的） */
 export const TERRAIN_LOD_FADE_START = 0.78
@@ -48,10 +44,13 @@ export interface TerrainLayerDeps {
   readonly scene: Scene
   readonly grid: MapShape
   readonly tiles: TileMap
-  readonly landCells: readonly TileCoord[]
+  /** 全部地表格（含水格）：水格铺水面，陆格铺草皮与细节 */
+  readonly cells: readonly TileCoord[]
   readonly seasonBlend: SeasonBlend
   readonly sceneTint: SceneTint
   readonly sceneTime: SceneClock
+  /** 湖面冰封程度（0 = 水、1 = 冰）：冻上水面波光就停，与地面层共用同一份 uniform */
+  readonly frozen?: Node<'float'>
 }
 
 export interface TerrainLayer {
@@ -81,10 +80,10 @@ interface ColorPair {
 }
 
 export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
-  const { scene, grid, tiles, landCells, seasonBlend, sceneTint, sceneTime } = deps
+  const { scene, grid, tiles, cells, seasonBlend, sceneTint, sceneTime } = deps
   const fade = uniform(1)
   const grow = uniform(1)
-  const surfaceMaterial = createTreeMaterial(sceneTime, sceneTint, seasonBlend)
+  const surfaceMaterial = createTerrainSurfaceMaterial(sceneTime, sceneTint, seasonBlend, deps.frozen)
   // 地表走透明淡入（与地面填色同色系，淡过去不跳）；画在透明队列最前，云影 / 烟再叠上去
   surfaceMaterial.opacityNode = fade
   surfaceMaterial.transparent = true
@@ -99,7 +98,7 @@ export function createTerrainLayer(deps: TerrainLayerDeps): TerrainLayer {
   let nextSeason: SeasonKind = shownSeason
   let shownSnow = 0
   let field: TerrainField = buildTerrainField(
-    landCells,
+    cells,
     (coord) => tiles.get(coord)?.terrain,
     {
       seed: grid.seed,
