@@ -27,6 +27,8 @@ export interface BuildEnter {
   readonly drop?: number
   /** 落下时的倾角（弧度）：落地前歪着、落定时摆正 —— 长条的件才给 */
   readonly tilt?: number
+  /** 落地回弹的幅度（0~1，缺省 1）：0 是落地即停不回弹 —— 轻的装饰件用，别像重料那样砸一下 */
+  readonly settle?: number
   /** 进场锚点（格心坐标）：铺开从哪儿起、弹出绕哪儿缩；没给就是件自己的中心 */
   readonly from?: { readonly x: number; readonly z: number }
   /**
@@ -115,9 +117,9 @@ export function bonePoseAt(enter: BuildEnter, progress: number): BonePose {
           reveal,
         }
       }
-      // 落地回弹：压扁 → 弹起一点 → 落定
+      // 落地回弹：压扁 → 弹起一点 → 落定；`settle` 调回弹幅度，轻件调小就柔落不弹
       const v = (u - FALL_PORTION) / (1 - FALL_PORTION)
-      const squash = SETTLE_SQUASH * (1 - v) ** 2 * Math.cos(v * 3 * Math.PI)
+      const squash = (enter.settle ?? 1) * SETTLE_SQUASH * (1 - v) ** 2 * Math.cos(v * 3 * Math.PI)
       return { visible: true, lift: 0, scale: 1, scaleY: 1 - squash, tilt: 0, reveal }
     }
     case 'lift':

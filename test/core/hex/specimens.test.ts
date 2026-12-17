@@ -71,7 +71,7 @@ describe('地面素材样张', () => {
 })
 
 describe('建筑样张的施工动画档', () => {
-  it('三座营地与伐木场、林场、锯木厂、仓库、市场、迁移者营地、采石场、石料场、居所、石院居所各带一条施工动画，动画不再单列成样张', () => {
+  it('三座营地与伐木场、林场、锯木厂、仓库、市场、迁移者营地、节庆中心、采石场、石料场、居所、石院居所各带一条施工动画，动画不再单列成样张', () => {
     const buildings = buildAssetGroups().find((group) => group.id === 'buildings')!.specimens
     const animated = buildings.flatMap((specimen) =>
       specimen.kind === 'building' && specimen.animation !== undefined
@@ -88,6 +88,7 @@ describe('建筑样张的施工动画档', () => {
       ['warehouse', 'warehouse-build'],
       ['market', 'market-build'],
       ['migrant-camp', 'migrant-camp-build'],
+      ['festival-center', 'festival-center-build'],
       ['quarry', 'quarry-build'],
       ['stone-yard', 'stone-yard-build'],
       ['residence', 'residence-build'],

@@ -747,6 +747,7 @@ export const zhCN = {
       'stone-yard-build': '石料场扩建',
       'residence-build': '居所施工',
       'stone-residence-build': '石院居所扩建',
+      'festival-center-build': '节庆布场',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

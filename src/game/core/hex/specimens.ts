@@ -179,6 +179,7 @@ export type BuildId =
   | 'stone-yard-build'
   | 'residence-build'
   | 'stone-residence-build'
+  | 'festival-center-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -374,7 +375,7 @@ const BUILDING_SHEET = {
   // 迁移者营地：路人的歇脚地，与营地同构（小帐、短栏、吊锅、路标桩、行囊堆）
   'migrant-camp': { terrain: 'grass', animation: 'migrant-camp-build' },
   // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
-  'festival-center': { terrain: 'grass', stages: ['finished'] },
+  'festival-center': { terrain: 'grass', stages: ['finished'], animation: 'festival-center-build' },
   quarry: { terrain: 'gravel', animation: 'quarry-build' },
   // 采石场的两格升级：主格沿用采石场、隔壁那格是挖下去的石坑
   'stone-yard': { terrain: 'gravel', animation: 'stone-yard-build' },

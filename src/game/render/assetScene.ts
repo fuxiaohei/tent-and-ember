@@ -97,6 +97,7 @@ import { buildQuarryBuildSkeleton } from '@src/game/models/buildings/quarryBuild
 import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYardBuildModel'
 import { buildResidenceBuildSkeleton } from '@src/game/models/buildings/residenceBuildModel'
 import { buildStoneResidenceBuildSkeleton } from '@src/game/models/buildings/stoneResidenceBuildModel'
+import { buildFestivalCenterBuildSkeleton } from '@src/game/models/buildings/festivalCenterBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -177,6 +178,7 @@ const BUILD_SKELETONS = {
   'stone-yard-build': buildStoneYardBuildSkeleton,
   'residence-build': buildResidenceBuildSkeleton,
   'stone-residence-build': buildStoneResidenceBuildSkeleton,
+  'festival-center-build': buildFestivalCenterBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {
