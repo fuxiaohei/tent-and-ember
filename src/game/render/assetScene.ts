@@ -98,6 +98,14 @@ import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYar
 import { buildResidenceBuildSkeleton } from '@src/game/models/buildings/residenceBuildModel'
 import { buildStoneResidenceBuildSkeleton } from '@src/game/models/buildings/stoneResidenceBuildModel'
 import { buildFestivalCenterBuildSkeleton } from '@src/game/models/buildings/festivalCenterBuildModel'
+import { buildClayPitBuildSkeleton } from '@src/game/models/buildings/clayPitBuildModel'
+import { buildBrickKilnBuildSkeleton } from '@src/game/models/buildings/brickKilnBuildModel'
+import { buildIronMineBuildSkeleton } from '@src/game/models/buildings/ironMineBuildModel'
+import { buildWorkshopBuildSkeleton } from '@src/game/models/buildings/workshopBuildModel'
+import { buildFisheryBuildSkeleton } from '@src/game/models/buildings/fisheryBuildModel'
+import { buildSmokehouseBuildSkeleton } from '@src/game/models/buildings/smokehouseBuildModel'
+import { buildPlantationBuildSkeleton } from '@src/game/models/buildings/plantationBuildModel'
+import { buildTavernBuildSkeleton } from '@src/game/models/buildings/tavernBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -179,6 +187,14 @@ const BUILD_SKELETONS = {
   'residence-build': buildResidenceBuildSkeleton,
   'stone-residence-build': buildStoneResidenceBuildSkeleton,
   'festival-center-build': buildFestivalCenterBuildSkeleton,
+  'clay-pit-build': buildClayPitBuildSkeleton,
+  'brick-kiln-build': buildBrickKilnBuildSkeleton,
+  'iron-mine-build': buildIronMineBuildSkeleton,
+  'workshop-build': buildWorkshopBuildSkeleton,
+  'fishery-build': buildFisheryBuildSkeleton,
+  'smokehouse-build': buildSmokehouseBuildSkeleton,
+  'plantation-build': buildPlantationBuildSkeleton,
+  'tavern-build': buildTavernBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {

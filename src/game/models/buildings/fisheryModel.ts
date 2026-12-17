@@ -26,7 +26,7 @@ import { HEX_CORNERS } from '@src/game/core/hex/coords'
 import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { pushFish } from '@src/game/models/parts/fishModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { pushTent, pushTentGlow, tentSwayRanges, type TentSway } from '@src/game/models/parts/tentModel'
 import {
   BARREL,
   BOLLARDS,
@@ -44,7 +44,8 @@ const C = PALETTE
 const R = DECK.radius
 /** 台面抬离水面多高：底下要站得下八根墩子；地基 / 建造中 / 建成态共用 */
 export const DECK_LIFT = 0.2
-const DECK_TOP = BASE_Y + DECK_LIFT
+/** 台面高度（地面 + 抬升）：台上的家当与阴影都压在这一层 */
+export const DECK_TOP = BASE_Y + DECK_LIFT
 
 /** 台面的六个角（按格子的六边形方向，尖角朝 ±z） */
 const CORNERS: readonly { readonly x: number; readonly z: number }[] = HEX_CORNERS.map((point) => ({
@@ -77,33 +78,38 @@ export function pushWaterShadow(positions: number[], colors: number[]): void {
   }
 }
 
-/** 墩子：八根木桩从水里撑到台面底下，桩腰拉一道横撑 —— 台子是架空的，不是浮着的 */
-export function pushPilings(positions: number[], colors: number[]): void {
+/** 八根墩子的落点：按圆周均分，尖角错开半格 */
+const PILING_COUNT = 8
+const PILING_SPOTS = Array.from({ length: PILING_COUNT }, (_, index) => {
+  const angle = Math.PI / 8 + (index / PILING_COUNT) * Math.PI * 2
+  return { x: Math.cos(angle) * R * 0.99, z: Math.sin(angle) * R * 0.99, angle }
+})
+
+/** 一根墩子：木桩从水里撑到台面底下，桩顶一圈垫木 —— 施工动画一根根打桩时用 */
+export function pushPilingAt(positions: number[], colors: number[], index: number): void {
+  const spot = PILING_SPOTS[index]
+  if (spot === undefined) return
   const bottom = 0.004
   const top = DECK_TOP - DECK.thickness + 0.02
-  const count = 8
-  const spots = Array.from({ length: count }, (_, index) => {
-    const angle = Math.PI / 8 + (index / count) * Math.PI * 2
-    return { x: Math.cos(angle) * R * 0.99, z: Math.sin(angle) * R * 0.99, angle }
-  })
-  for (const [index, spot] of spots.entries()) {
-    pushBeam(
-      positions,
-      colors,
-      [spot.x, bottom, spot.z],
-      [spot.x, top + 0.02, spot.z],
-      0.038,
-      index % 2 === 0 ? C.woodDark : C.wood,
-      6,
-      C.endGrain,
-    )
-    // 桩顶的一圈垫木：台面压在它上面
-    pushDisc(positions, colors, spot.x, spot.z, 0.05, 6, top, C.wood, 1.02)
-  }
-  // 横撑：相邻两根桩之间一道，离水一掌高
-  for (let index = 0; index < count; index++) {
-    const a = spots[index]!
-    const b = spots[(index + 1) % count]!
+  pushBeam(
+    positions,
+    colors,
+    [spot.x, bottom, spot.z],
+    [spot.x, top + 0.02, spot.z],
+    0.038,
+    index % 2 === 0 ? C.woodDark : C.wood,
+    6,
+    C.endGrain,
+  )
+  // 桩顶的一圈垫木：台面压在它上面
+  pushDisc(positions, colors, spot.x, spot.z, 0.05, 6, top, C.wood, 1.02)
+}
+
+/** 墩子的横撑：相邻两根桩之间一道，离水一掌高 */
+export function pushPilingBraces(positions: number[], colors: number[]): void {
+  for (let index = 0; index < PILING_COUNT; index++) {
+    const a = PILING_SPOTS[index]!
+    const b = PILING_SPOTS[(index + 1) % PILING_COUNT]!
     pushBeam(
       positions,
       colors,
@@ -114,6 +120,12 @@ export function pushPilings(positions: number[], colors: number[]): void {
       5,
     )
   }
+}
+
+/** 墩子：八根木桩从水里撑到台面底下，桩腰拉一道横撑 —— 台子是架空的，不是浮着的 */
+export function pushPilings(positions: number[], colors: number[]): void {
+  for (let index = 0; index < PILING_COUNT; index++) pushPilingAt(positions, colors, index)
+  pushPilingBraces(positions, colors)
 }
 
 /** 爬梯：挂在台子前右那条边上，两轨三档 —— 一眼就看出台面离水有多高 */
@@ -210,8 +222,8 @@ export function pushDeck(positions: number[], colors: number[]): void {
   }
 }
 
-/** 晾网架：两根立柱、一根横梁，网挂在梁下，脚上缀着两个浮子 */
-function pushNetRack(
+/** 晾网架的架身：两根立柱、一根横梁 */
+export function pushNetRackFrame(
   positions: number[],
   colors: number[],
   spot: typeof NET,
@@ -228,6 +240,17 @@ function pushNetRack(
   const [bx0, bz0] = at(-half - 0.02, 0)
   const [bx1, bz1] = at(half + 0.02, 0)
   pushBeam(positions, colors, [bx0, top, bz0], [bx1, top, bz1], 0.011, C.woodDark, 6)
+}
+
+/** 晾网架上挂的网：五根竖线、三根横线，脚上缀着两个浮子 */
+export function pushNetRackNet(
+  positions: number[],
+  colors: number[],
+  spot: typeof NET,
+): void {
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  const half = spot.width / 2
+  const top = BASE_Y + spot.height
 
   // 网：五根竖线、三根横线，绳色比木头浅一点
   for (let index = 0; index < 6; index++) {
@@ -246,8 +269,8 @@ function pushNetRack(
   pushPebble(positions, colors, at(half - 0.02, 0)[0], at(half - 0.02, 0)[1], 0.02, 0.016, C.woodLight, BASE_Y + 0.004)
 }
 
-/** 晒鱼架：两根矮柱、一根绳，三条鱼倒挂在绳上晾着 */
-function pushDryRack(
+/** 晒鱼架的架身：两根矮柱拉一根微微下垂的绳 */
+export function pushDryRackFrame(
   positions: number[],
   colors: number[],
   spot: typeof DRY,
@@ -265,22 +288,32 @@ function pushDryRack(
   const [bx, bz] = at(half, 0)
   pushBeam(positions, colors, [ax, top, az], [cx, top - 0.02, cz], 0.004, C.rope, 4)
   pushBeam(positions, colors, [cx, top - 0.02, cz], [bx, top, bz], 0.004, C.rope, 4)
-  // 三条鱼倒挂着：尾巴挂在绳上，头朝下
-  for (const [index, side] of [-1, 0, 1].entries()) {
-    const [x, z] = at((side * spot.width) / 2.6, 0)
-    const ropeY = top - 0.02 - (index === 1 ? 0.012 : 0)
-    const length = 0.12
-    pushFish(positions, colors, {
-      x,
-      z,
-      y: ropeY - length * 0.62,
-      yaw: spot.yaw + Math.PI / 2,
-      length,
-      width: 0.05,
-      tone: index === 1 ? 1 : 0,
-      vertical: true,
-    })
-  }
+}
+
+/** 晒鱼架上倒挂的一条鱼：尾巴挂在绳上，头朝下；`index` 按左中右 */
+export function pushDryRackFish(
+  positions: number[],
+  colors: number[],
+  spot: typeof DRY,
+  index: number,
+): void {
+  const side = ([-1, 0, 1] as const)[index]
+  if (side === undefined) return
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  const top = BASE_Y + spot.height
+  const [x, z] = at((side * spot.width) / 2.6, 0)
+  const ropeY = top - 0.02 - (index === 1 ? 0.012 : 0)
+  const length = 0.12
+  pushFish(positions, colors, {
+    x,
+    z,
+    y: ropeY - length * 0.62,
+    yaw: spot.yaw + Math.PI / 2,
+    length,
+    width: 0.05,
+    tone: index === 1 ? 1 : 0,
+    vertical: true,
+  })
 }
 
 /** 鱼箱：敞口的矮木箱，里头两条鱼只露出尾巴 */
@@ -317,27 +350,23 @@ export function pushFishBox(
   }
 }
 
-/** 渔获：几条鱼摊在台面上，身子是一个扁圆、尾巴翘起来 */
-function pushCatch(
-  positions: number[],
-  colors: number[],
-  spots: typeof CATCH,
-): void {
-  for (const spot of spots) {
-    pushFish(positions, colors, {
-      x: spot.x,
-      z: spot.z,
-      y: BASE_Y + 0.014,
-      yaw: spot.yaw,
-      length: 0.11,
-      width: 0.05,
-      tone: spot.tone,
-    })
-  }
+/** 摊在台面上的一条渔获：身子是一个扁圆、尾巴翘起来；`index` 按 `CATCH` 表 */
+export function pushCatchAt(positions: number[], colors: number[], index: number): void {
+  const spot = CATCH[index]
+  if (spot === undefined) return
+  pushFish(positions, colors, {
+    x: spot.x,
+    z: spot.z,
+    y: BASE_Y + 0.014,
+    yaw: spot.yaw,
+    length: 0.11,
+    width: 0.05,
+    tone: spot.tone,
+  })
 }
 
 /** 鱼桶：木桶里插着两条鱼，桶腰两道箍 */
-function pushFishBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
+export function pushFishBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
   pushBarrel(positions, colors, { ...spot, top: 'none' })
   // 桶口的鱼：横在桶沿上，尾巴搭在外头
   pushFish(positions, colors, {
@@ -351,35 +380,44 @@ function pushFishBarrel(positions: number[], colors: number[], spot: typeof BARR
   })
 }
 
-/** 系缆桩：一根矮桩、顶上削圆，绳绕两圈在桩腰 */
-function pushBollards(
-  positions: number[],
-  colors: number[],
-  spots: typeof BOLLARDS,
-): void {
-  for (const spot of spots) {
-    const top = BASE_Y + 0.1
-    pushBeam(positions, colors, [spot.x, BASE_Y, spot.z], [spot.x, top, spot.z], 0.016, C.wood, 6, C.endGrain)
-    pushCone(positions, colors, spot.x, spot.z, 0.019, top - 0.002, 0.022, 6, C.woodLight)
-    for (const level of [0.03, 0.05]) {
-      pushRingBand(positions, colors, spot.x, spot.z, 0.016, 0.028, BASE_Y + level, 8, C.rope)
-    }
+/** 一根系缆桩：矮桩顶上削圆，绳绕两圈在桩腰 */
+export function pushBollardAt(positions: number[], colors: number[], index: number): void {
+  const spot = BOLLARDS[index]
+  if (spot === undefined) return
+  const top = BASE_Y + 0.1
+  pushBeam(positions, colors, [spot.x, BASE_Y, spot.z], [spot.x, top, spot.z], 0.016, C.wood, 6, C.endGrain)
+  pushCone(positions, colors, spot.x, spot.z, 0.019, top - 0.002, 0.022, 6, C.woodLight)
+  for (const level of [0.03, 0.05]) {
+    pushRingBand(positions, colors, spot.x, spot.z, 0.016, 0.028, BASE_Y + level, 8, C.rope)
   }
 }
 
 /** 台面上的软阴影：帐篷、网架、鱼箱各一小片，压在台面往上一点 */
+export const FISHERY_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 0.8 },
+  net: { x: NET.x, z: NET.z, radius: 0.3 },
+  boxes: { x: -0.4, z: 0.22, radius: 0.3 },
+} as const
+
 export function pushFisheryShadow(positions: number[], scope: { net?: boolean; boxes?: boolean } = {}): void {
-  const spots = [{ x: TENT.x, z: TENT.z, radius: 0.8 }]
-  if (scope.net !== false) spots.push({ x: NET.x, z: NET.z, radius: 0.3 })
-  if (scope.boxes !== false) spots.push({ x: -0.4, z: 0.22, radius: 0.3 })
+  const spots: readonly { readonly x: number; readonly z: number; readonly radius: number }[] = [
+    FISHERY_SHADOW.tent,
+    ...(scope.net === false ? [] : [FISHERY_SHADOW.net]),
+    ...(scope.boxes === false ? [] : [FISHERY_SHADOW.boxes]),
+  ]
   pushSoftShadow(positions, spots, DECK_TOP + 0.002)
 }
 
 /** 把一段顶点的 y 整体抬高：台面及其上的家当都按 BASE_Y 画，最后一起抬到墩子上 */
-function liftVertices(positions: number[], fromVertex: number, lift: number): void {
+export function liftVertices(positions: number[], fromVertex: number, lift: number): void {
   for (let index = fromVertex * 3 + 1; index < positions.length; index += 3) {
     positions[index]! += lift
   }
+}
+
+/** 门洞暖光：跟着帐篷的摆动顶点走，整块抬到台面上 */
+export function pushFisheryGlow(positions: number[], colors: number[], tentSway: TentSway): void {
+  pushTentGlow(positions, colors, TENT, tentSway, { lift: DECK_LIFT, floorY: DECK_TOP - 0.006 })
 }
 
 /** 建一座渔场（建成态）：位置都以格心为原点 */
@@ -395,17 +433,19 @@ export function buildFisheryGeometry(): FinishedBuilding {
   pushDeck(bodyPositions, bodyColors)
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work4', FISHERY_TENT)
   pushFence(bodyPositions, bodyColors, RAIL)
-  pushNetRack(bodyPositions, bodyColors, NET)
-  pushDryRack(bodyPositions, bodyColors, DRY)
+  pushNetRackFrame(bodyPositions, bodyColors, NET)
+  pushNetRackNet(bodyPositions, bodyColors, NET)
+  pushDryRackFrame(bodyPositions, bodyColors, DRY)
+  for (let index = 0; index < 3; index++) pushDryRackFish(bodyPositions, bodyColors, DRY, index)
   for (const box of BOXES) pushFishBox(bodyPositions, bodyColors, box)
-  pushCatch(bodyPositions, bodyColors, CATCH)
+  for (let index = 0; index < CATCH.length; index++) pushCatchAt(bodyPositions, bodyColors, index)
   pushFishBarrel(bodyPositions, bodyColors, BARREL)
-  pushBollards(bodyPositions, bodyColors, BOLLARDS)
+  for (let index = 0; index < BOLLARDS.length; index++) pushBollardAt(bodyPositions, bodyColors, index)
   liftVertices(bodyPositions, deckStart, DECK_LIFT)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
-  pushTentGlow(glowPositions, glowColors, TENT, tentSway, { lift: DECK_LIFT, floorY: DECK_TOP - 0.006 })
+  pushFisheryGlow(glowPositions, glowColors, tentSway)
 
   const shadowPositions: number[] = []
   pushFisheryShadow(shadowPositions)

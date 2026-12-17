@@ -10,6 +10,9 @@
  * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
  * 拆成三份几何 —— 本体、阴影、门洞暖光。
  * 全部只产出 `BufferGeometry`，不含材质与场景。
+ *
+ * 件都拆成一把把 push 函数（土坷垃、藤筐、晒泥架、泥板、铲、脚下土斑），
+ * 建成态与施工骨架（`clayPitBuildModel.ts`）共用同一份画法，不另画一套。
  */
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushDisc, pushPebble, pushRingBand, pushSlab } from '@src/game/models/kit/primitives'
@@ -32,9 +35,13 @@ import {
   TREES,
   type BasketSpot,
   type ClayLumpSpot,
+  type SlabSpot,
 } from '@src/game/models/buildings/clayPitStyle'
 
 const C = PALETTE
+
+/** 土垛脚下那片湿泥与影子的落点：垛码在它上面 */
+const PILE = { x: -0.34, z: 0.44 } as const
 
 /** 一块挖出来的黏土坷垃：土丘同款圆团，深浅按档位错开 */
 export function pushClayLump(positions: number[], colors: number[], spot: ClayLumpSpot): void {
@@ -96,8 +103,8 @@ export function pushBasket(positions: number[], colors: number[], spot: BasketSp
   )
 }
 
-/** 晒泥架：两根立柱撑着上下两根横杆，泥板摊在杆上晾 */
-function pushRack(positions: number[], colors: number[]): void {
+/** 晒泥架的立柱与横杆：两根立柱撑着上下两根横杆（泥板另由 `pushRackSlab` 摊上去） */
+export function pushRackFrame(positions: number[], colors: number[]): void {
   const y = BASE_Y + 0.003
   const dx = (Math.cos(RACK.yaw) * RACK.width) / 2
   const dz = (Math.sin(RACK.yaw) * RACK.width) / 2
@@ -123,22 +130,25 @@ function pushRack(positions: number[], colors: number[]): void {
       6,
     )
   }
-  for (const slab of SLABS) {
-    // 上杆摊得高一点、下杆矮一点；泥板是晾干的浅土色
-    const tierY = slab.tier === 1 ? RACK.height : RACK.height * 0.55
-    pushSlab(
-      positions,
-      colors,
-      [slab.x, y + tierY + 0.012 + slab.h / 2, slab.z],
-      [slab.w, slab.h, slab.d],
-      slab.yaw,
-      CLAY_COLORS[3]!,
-    )
-  }
+}
+
+/** 架上的一块泥板：摊在上杆或下杆上晾（`slab.tier` 定哪根杆），晾干的浅土色 */
+export function pushRackSlab(positions: number[], colors: number[], slab: SlabSpot): void {
+  const y = BASE_Y + 0.003
+  // 上杆摊得高一点、下杆矮一点
+  const tierY = slab.tier === 1 ? RACK.height : RACK.height * 0.55
+  pushSlab(
+    positions,
+    colors,
+    [slab.x, y + tierY + 0.012 + slab.h / 2, slab.z],
+    [slab.w, slab.h, slab.d],
+    slab.yaw,
+    CLAY_COLORS[3]!,
+  )
 }
 
 /** 铲：木柄斜靠在土垛上，宽石铲头插进坷垃缝里 */
-function pushShovel(positions: number[], colors: number[]): void {
+export function pushShovel(positions: number[], colors: number[]): void {
   const [fx, fz] = SHOVEL.from
   const [tx, tz] = SHOVEL.to
   pushBeam(
@@ -160,18 +170,38 @@ function pushShovel(positions: number[], colors: number[]): void {
   )
 }
 
-/** 帐篷、土垛、晒泥架、藤筐各自的软阴影（树影由树那套自己画） */
+/** 家当脚下各垫一片踩实的土：土垛下是湿泥，其余是干土 */
+export const GROUND_PATCHES = [
+  { x: PILE.x, z: PILE.z, radius: 0.3, sides: 12, seed: 3, color: CLAY_WET },
+  { x: RACK.x, z: RACK.z, radius: 0.26, sides: 10, seed: 5, color: C.dirt },
+  { x: BASKETS[0]!.x, z: BASKETS[0]!.z, radius: 0.16, sides: 10, seed: 7, color: C.dirt },
+  { x: BASKETS[1]!.x, z: BASKETS[1]!.z, radius: 0.16, sides: 10, seed: 9, color: C.dirt },
+] as const
+
+/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
+export function pushClayPitGroundPatch(positions: number[], colors: number[], index: number): void {
+  const patch = GROUND_PATCHES[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, patch.color, 1, patch.seed)
+}
+
+/** 帐篷、土垛、晒泥架、藤筐各自的软阴影落点（树影由树那套自己画） */
+export const CLAY_PIT_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  pile: { x: PILE.x, z: PILE.z, radius: 0.42 },
+  rack: { x: RACK.x, z: RACK.z, radius: 0.4 },
+  /** 两只藤筐各一片，与 `BASKETS` 一一对应 */
+  baskets: [
+    { x: BASKETS[0]!.x, z: BASKETS[0]!.z, radius: 0.2 },
+    { x: BASKETS[1]!.x, z: BASKETS[1]!.z, radius: 0.2 },
+  ],
+} as const
+
 export function pushClayPitShadow(positions: number[], finished = true): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: -0.34, z: 0.44, radius: 0.42 },
-    ...(finished
-      ? [
-          { x: RACK.x, z: RACK.z, radius: 0.4 },
-          { x: BASKETS[0]!.x, z: BASKETS[0]!.z, radius: 0.2 },
-          { x: BASKETS[1]!.x, z: BASKETS[1]!.z, radius: 0.2 },
-        ]
-      : []),
+    CLAY_PIT_SHADOW.tent,
+    CLAY_PIT_SHADOW.pile,
+    ...(finished ? [CLAY_PIT_SHADOW.rack, ...CLAY_PIT_SHADOW.baskets] : []),
   ])
 }
 
@@ -181,15 +211,14 @@ export function buildClayPitGeometry(): FinishedBuilding {
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', CLAY_PIT_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
-  // 家当脚下各垫一片踩实的土：土垛下是湿泥，其余是干土
-  pushDisc(bodyPositions, bodyColors, -0.34, 0.44, 0.3, 12, PATCH_Y, CLAY_WET, 1, 3)
-  pushDisc(bodyPositions, bodyColors, RACK.x, RACK.z, 0.26, 10, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(bodyPositions, bodyColors, BASKETS[0]!.x, BASKETS[0]!.z, 0.16, 10, PATCH_Y, C.dirt, 1, 7)
-  pushDisc(bodyPositions, bodyColors, BASKETS[1]!.x, BASKETS[1]!.z, 0.16, 10, PATCH_Y, C.dirt, 1, 9)
+  for (let index = 0; index < GROUND_PATCHES.length; index++) {
+    pushClayPitGroundPatch(bodyPositions, bodyColors, index)
+  }
   for (const lump of CLAY_LUMPS) pushClayLump(bodyPositions, bodyColors, lump)
   for (const crumb of CRUMBS) pushClayLump(bodyPositions, bodyColors, crumb)
   pushShovel(bodyPositions, bodyColors)
-  pushRack(bodyPositions, bodyColors)
+  pushRackFrame(bodyPositions, bodyColors)
+  for (const slab of SLABS) pushRackSlab(bodyPositions, bodyColors, slab)
   for (const basket of BASKETS) pushBasket(bodyPositions, bodyColors, basket)
 
   const glowPositions: number[] = []

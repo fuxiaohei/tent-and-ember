@@ -180,6 +180,14 @@ export type BuildId =
   | 'residence-build'
   | 'stone-residence-build'
   | 'festival-center-build'
+  | 'clay-pit-build'
+  | 'brick-kiln-build'
+  | 'iron-mine-build'
+  | 'workshop-build'
+  | 'fishery-build'
+  | 'smokehouse-build'
+  | 'plantation-build'
+  | 'tavern-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -379,17 +387,17 @@ const BUILDING_SHEET = {
   quarry: { terrain: 'gravel', animation: 'quarry-build' },
   // 采石场的两格升级：主格沿用采石场、隔壁那格是挖下去的石坑
   'stone-yard': { terrain: 'gravel', animation: 'stone-yard-build' },
-  'clay-pit': { terrain: 'meadow' },
-  'brick-kiln': { terrain: 'grass', smoke: true },
-  'iron-mine': { terrain: 'gravel' },
-  workshop: { terrain: 'grass' },
-  fishery: { terrain: 'lake' },
-  smokehouse: { terrain: 'grass', smoke: true },
-  plantation: { terrain: 'meadow' },
+  'clay-pit': { terrain: 'meadow', animation: 'clay-pit-build' },
+  'brick-kiln': { terrain: 'grass', animation: 'brick-kiln-build', smoke: true },
+  'iron-mine': { terrain: 'gravel', animation: 'iron-mine-build' },
+  workshop: { terrain: 'grass', animation: 'workshop-build' },
+  fishery: { terrain: 'lake', animation: 'fishery-build' },
+  smokehouse: { terrain: 'grass', animation: 'smokehouse-build', smoke: true },
+  plantation: { terrain: 'meadow', animation: 'plantation-build' },
   residence: { terrain: 'grass', animation: 'residence-build' },
   // 居所的两格升级：主格沿用居所（只换石栏），隔壁那格是住人的院子
   'stone-residence': { terrain: 'grass', animation: 'stone-residence-build' },
-  tavern: { terrain: 'grass' },
+  tavern: { terrain: 'grass', animation: 'tavern-build' },
 } satisfies Record<
   BuildingId,
   { terrain: Terrain; stages?: readonly SiteStage[]; animation?: BuildId; smoke?: true }

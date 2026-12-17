@@ -945,6 +945,14 @@ export const en = {
       'residence-build': 'Residence construction',
       'stone-residence-build': 'Courtyard residence expansion',
       'festival-center-build': 'Festival setup',
+      'clay-pit-build': 'Clay pit construction',
+      'brick-kiln-build': 'Brick kiln construction',
+      'iron-mine-build': 'Mine construction',
+      'workshop-build': 'Workshop construction',
+      'fishery-build': 'Fishery construction',
+      'smokehouse-build': 'Smokehouse construction',
+      'plantation-build': 'Plantation construction',
+      'tavern-build': 'Tavern construction',
     } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

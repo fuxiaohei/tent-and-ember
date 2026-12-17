@@ -77,8 +77,30 @@ export function pushWineJar(
   pushDisc(positions, colors, spot.x, spot.z, 0.034 * scale, 8, BASE_Y + 0.146 * scale, C.canvasDeep, 1.05)
 }
 
+/** 立桶上的出酒嘴：桶腰伸出来一截深色木塞 */
+export function pushTapSpout(positions: number[], colors: number[]): void {
+  const tapY = BASE_Y + 0.1
+  pushBeam(
+    positions,
+    colors,
+    [BARREL.x + 0.09, tapY, BARREL.z],
+    [BARREL.x + 0.15, tapY, BARREL.z],
+    0.012,
+    C.woodDark,
+    6,
+    C.door,
+  )
+}
+
+/** 一块填空位的小石头：`index` 按 `PEBBLES` 表 —— 施工动画一块块落位时用 */
+export function pushTavernPebble(positions: number[], colors: number[], index: number): void {
+  const pebble = PEBBLES[index]
+  if (pebble === undefined) return
+  pushPebble(positions, colors, pebble.x, pebble.z, pebble.radius, pebble.radius * 0.8, C.stone, BASE_Y)
+}
+
 /** 一只木杯：杯身、口沿一圈、杯把，杯里一点酒沫 */
-function pushMug(
+export function pushMug(
   positions: number[],
   colors: number[],
   x: number,
@@ -96,30 +118,39 @@ function pushMug(
   pushBeam(positions, colors, [x + hx * 0.04, y + 0.03, z + hz * 0.04], [x + hx * 0.022, y + 0.014, z + hz * 0.022], 0.005, C.woodDark, 4)
 }
 
-/** 桌凳：桌面三块厚板拼成 + 横撑 + 两条长凳；桌上三只木杯、一只小壶、一碟小食 */
-function pushTable(positions: number[], colors: number[], spot: TableSpot): void {
+/** 桌腿与横撑：先把架子立起来，桌面与凳子后上 */
+export function pushTableFrame(positions: number[], colors: number[], spot: TableSpot): void {
   const at = frameOf(spot)
-  // 桌面三块厚板，缝里看得出是拼的
-  for (const off of [-0.062, 0, 0.062]) {
-    const [x, , z] = at(0, 0, off)
-    pushSlab(positions, colors, [x, BASE_Y + 0.155, z], [0.32, 0.022, 0.058], spot.yaw, C.woodLight)
-  }
-  // 桌腿与横撑
   for (const side of [-1, 1]) {
     const [x, , z] = at(side * 0.12, 0, 0)
     pushBeam(positions, colors, [x, BASE_Y, z], [x, BASE_Y + 0.15, z], 0.018, C.wood, 5, C.woodDark)
   }
   pushBeam(positions, colors, at(-0.12, BASE_Y + 0.05, 0), at(0.12, BASE_Y + 0.05, 0), 0.011, C.woodDark, 5)
-  // 两条长凳：沿桌长边摆在两侧，各垫两条凳腿
-  for (const side of [-1, 1]) {
-    const [x, , z] = at(0, 0, side * 0.19)
-    pushSlab(positions, colors, [x, BASE_Y + 0.085, z], [0.28, 0.02, 0.06], spot.yaw, C.wood)
-    for (const lx of [-0.1, 0.1]) {
-      const [fx, , fz] = at(lx, 0, side * 0.19)
-      pushBeam(positions, colors, [fx, BASE_Y, fz], [fx, BASE_Y + 0.08, fz], 0.014, C.woodDark, 5)
-    }
+}
+
+/** 桌面三块厚板拼成：缝里看得出是拼的 */
+export function pushTableTop(positions: number[], colors: number[], spot: TableSpot): void {
+  const at = frameOf(spot)
+  for (const off of [-0.062, 0, 0.062]) {
+    const [x, , z] = at(0, 0, off)
+    pushSlab(positions, colors, [x, BASE_Y + 0.155, z], [0.32, 0.022, 0.058], spot.yaw, C.woodLight)
   }
-  // 桌上的酒局：三只木杯、一只小壶、一碟小食
+}
+
+/** 一条长凳：沿桌长边摆在一侧，垫两条凳腿 */
+export function pushTableBench(positions: number[], colors: number[], spot: TableSpot, side: -1 | 1): void {
+  const at = frameOf(spot)
+  const [x, , z] = at(0, 0, side * 0.19)
+  pushSlab(positions, colors, [x, BASE_Y + 0.085, z], [0.28, 0.02, 0.06], spot.yaw, C.wood)
+  for (const lx of [-0.1, 0.1]) {
+    const [fx, , fz] = at(lx, 0, side * 0.19)
+    pushBeam(positions, colors, [fx, BASE_Y, fz], [fx, BASE_Y + 0.08, fz], 0.014, C.woodDark, 5)
+  }
+}
+
+/** 桌上的酒局：三只木杯、一只小壶、一碟小食 */
+export function pushTableware(positions: number[], colors: number[], spot: TableSpot): void {
+  const at = frameOf(spot)
   const top = BASE_Y + 0.166
   for (const [lx, lz, yaw] of [
     [-0.11, -0.03, 0.6],
@@ -136,6 +167,15 @@ function pushTable(positions: number[], colors: number[], spot: TableSpot): void
   pushPebble(positions, colors, px - 0.012, pz, 0.014, 0.012, C.fruit, top + 0.002)
   pushPebble(positions, colors, px + 0.014, pz + 0.008, 0.013, 0.011, C.fruitDark, top + 0.002)
   pushPebble(positions, colors, px, pz - 0.016, 0.013, 0.011, C.sprout, top + 0.002)
+}
+
+/** 桌凳：桌面三块厚板拼成 + 横撑 + 两条长凳；桌上三只木杯、一只小壶、一碟小食 */
+export function pushTable(positions: number[], colors: number[], spot: TableSpot): void {
+  pushTableFrame(positions, colors, spot)
+  pushTableTop(positions, colors, spot)
+  pushTableBench(positions, colors, spot, -1)
+  pushTableBench(positions, colors, spot, 1)
+  pushTableware(positions, colors, spot)
 }
 
 /** 一面桶底招牌：圆板 + 一圈桶箍浮雕，`normal` 是牌面朝向 */
@@ -167,16 +207,38 @@ function pushSignBoard(positions: number[], colors: number[], center: Vec3, norm
   )
 }
 
+/** 招牌杆：一根杆挑一条短臂 */
+export function pushSignPost(positions: number[], colors: number[], spot: SignSpot): void {
+  const at = frameOf(spot)
+  const top = BASE_Y + spot.height
+  pushBeam(positions, colors, [spot.x, BASE_Y * 0.6, spot.z], [spot.x, top, spot.z], 0.022, C.woodDark, 6, C.endGrain)
+  const [ax, , az] = at(spot.arm, 0, 0)
+  pushBeam(positions, colors, [spot.x, top - 0.02, spot.z], [ax, top - 0.02, az], 0.014, C.woodDark, 6)
+}
+
+/** 挂上臂下的桶底招牌：两根吊绳把牌吊住，绳头各打一个结 */
+export function pushSignBoardHanging(positions: number[], colors: number[], spot: SignSpot): void {
+  const at = frameOf(spot)
+  const top = BASE_Y + spot.height
+  const [ax, , az] = at(spot.arm, 0, 0)
+  const boardY = top - 0.28
+  const board: Vec3 = [ax, boardY, az]
+  const normal: Vec3 = [-Math.sin(spot.yaw), 0, Math.cos(spot.yaw)]
+  for (const side of [-1, 1]) {
+    const [rx, , rz] = at(spot.arm - 0.02, top - 0.02, side * 0.07)
+    pushBeam(positions, colors, [rx, top - 0.02, rz], [ax + normal[0] * side * 0.001, boardY + 0.085, az], 0.005, C.rope, 4)
+    pushPebble(positions, colors, rx, rz, 0.013, 0.012, C.rope, top - 0.02)
+  }
+  pushSignBoard(positions, colors, board, normal)
+}
+
 /**
  * 招牌：一根杆挑一条短臂，一面桶底招牌用两根吊绳挂在臂下，牌面朝着来路。
  * `built` 为 false 牌还没挂，斜靠在杆脚。
  */
 export function pushSign(positions: number[], colors: number[], spot: SignSpot, built = true): void {
   const at = frameOf(spot)
-  const top = BASE_Y + spot.height
-  pushBeam(positions, colors, [spot.x, BASE_Y * 0.6, spot.z], [spot.x, top, spot.z], 0.022, C.woodDark, 6, C.endGrain)
-  const [ax, , az] = at(spot.arm, 0, 0)
-  pushBeam(positions, colors, [spot.x, top - 0.02, spot.z], [ax, top - 0.02, az], 0.014, C.woodDark, 6)
+  pushSignPost(positions, colors, spot)
   if (!built) {
     // 牌还没挂：斜靠在杆脚
     const [bx, , bz] = at(0.16, 0, 0.12)
@@ -190,16 +252,29 @@ export function pushSign(positions: number[], colors: number[], spot: SignSpot, 
     )
     return
   }
-  // 两根吊绳把牌吊在臂下，绳头各打一个结
-  const boardY = top - 0.28
-  const board: Vec3 = [ax, boardY, az]
-  const normal: Vec3 = [-Math.sin(spot.yaw), 0, Math.cos(spot.yaw)]
-  for (const side of [-1, 1]) {
-    const [rx, , rz] = at(spot.arm - 0.02, top - 0.02, side * 0.07)
-    pushBeam(positions, colors, [rx, top - 0.02, rz], [ax + normal[0] * side * 0.001, boardY + 0.085, az], 0.005, C.rope, 4)
-    pushPebble(positions, colors, rx, rz, 0.013, 0.012, C.rope, top - 0.02)
-  }
-  pushSignBoard(positions, colors, board, normal)
+  pushSignBoardHanging(positions, colors, spot)
+}
+
+/** A 字酒牌的一面板：斜立着，板面朝着来路 */
+export function pushAFramePanel(
+  positions: number[],
+  colors: number[],
+  spot: { readonly x: number; readonly z: number; readonly yaw: number },
+  side: -1 | 1,
+): void {
+  const at = frameOf(spot)
+  const [x, , z] = at(0, 0, side * 0.08)
+  pushSlab(positions, colors, [x, BASE_Y + 0.12, z], [0.2, 0.014, 0.28], spot.yaw, C.woodLight, side * 0.95)
+}
+
+/** A 字酒牌的横档：把两面板拴住 */
+export function pushAFrameBrace(
+  positions: number[],
+  colors: number[],
+  spot: { readonly x: number; readonly z: number; readonly yaw: number },
+): void {
+  const at = frameOf(spot)
+  pushBeam(positions, colors, at(-0.1, BASE_Y + 0.05, 0.05), at(-0.1, BASE_Y + 0.05, -0.05), 0.008, C.woodDark, 4)
 }
 
 /**
@@ -213,43 +288,73 @@ export function pushAFrameSign(
   built = true,
 ): void {
   const at = frameOf(spot)
-  const panels: readonly number[] = built ? [-1, 1] : [-1]
-  for (const side of panels) {
-    const [x, , z] = at(0, 0, side * 0.08)
-    pushSlab(positions, colors, [x, BASE_Y + 0.12, z], [0.2, 0.014, 0.28], spot.yaw, C.woodLight, side * 0.95)
-  }
+  pushAFramePanel(positions, colors, spot, -1)
   if (!built) {
     // 第二块板还平躺在旁边
     const [x, , z] = at(0.14, 0, 0.22)
     pushSlab(positions, colors, [x, BASE_Y + 0.01, z], [0.2, 0.014, 0.28], spot.yaw + 0.9, C.woodLight)
     return
   }
-  // 横档把两面板拴住
-  pushBeam(positions, colors, at(-0.1, BASE_Y + 0.05, 0.05), at(-0.1, BASE_Y + 0.05, -0.05), 0.008, C.woodDark, 4)
+  pushAFramePanel(positions, colors, spot, 1)
+  pushAFrameBrace(positions, colors, spot)
+}
+
+/** 家当脚下的踩实的土：只压在物件脚边，空地留草；`needs` 是这块土等哪件家当到场 */
+export const TAVERN_PATCHES: readonly {
+  readonly x: number
+  readonly z: number
+  readonly radius: number
+  readonly sides: number
+  readonly seed: number
+  readonly needs?: 'table' | 'jar' | 'sign'
+}[] = [
+  { x: -0.36, z: 0.26, radius: 0.3, sides: 12, seed: 3, needs: 'table' },
+  { x: 0.52, z: 0.2, radius: 0.2, sides: 12, seed: 5 },
+  { x: 0.66, z: 0.12, radius: 0.12, sides: 10, seed: 11 },
+  { x: 0.3, z: 0.52, radius: 0.17, sides: 10, seed: 7, needs: 'jar' },
+  { x: SIGN.x - 0.08, z: SIGN.z + 0.06, radius: 0.13, sides: 10, seed: 9, needs: 'sign' },
+]
+
+/** 一片踩实的土：`index` 按 `TAVERN_PATCHES` 表 —— 施工动画一片片踩出时用 */
+export function pushTavernPatch(positions: number[], colors: number[], index: number): void {
+  const patch = TAVERN_PATCHES[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, C.dirt, 1, patch.seed)
 }
 
 /** 家当脚下的踩实的土：只压在物件脚边，空地留草；建造态只垫已到场的那几件 */
 export function pushTavernDirt(positions: number[], colors: number[], items: TavernItems): void {
-  if (items.table) pushDisc(positions, colors, -0.36, 0.26, 0.3, 12, PATCH_Y, C.dirt, 1, 3)
-  pushDisc(positions, colors, 0.52, 0.2, 0.2, 12, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(positions, colors, 0.66, 0.12, 0.12, 10, PATCH_Y, C.dirt, 1, 11)
-  if (items.jar) pushDisc(positions, colors, 0.3, 0.52, 0.17, 10, PATCH_Y, C.dirt, 1, 7)
-  if (items.sign) pushDisc(positions, colors, SIGN.x - 0.08, SIGN.z + 0.06, 0.13, 10, PATCH_Y, C.dirt, 1, 9)
+  TAVERN_PATCHES.forEach((patch, index) => {
+    if (patch.needs === 'table' && !items.table) return
+    if (patch.needs === 'jar' && !items.jar) return
+    if (patch.needs === 'sign' && !items.sign) return
+    pushTavernPatch(positions, colors, index)
+  })
 }
 
+/** 脚下每件立着的家当各自的软阴影（树影由树那套自己画），位置与建成态共用 */
+export const TAVERN_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  barrel: { x: BARREL.x, z: BARREL.z, radius: 0.32 },
+  lying: { x: BARREL_LYING.x, z: BARREL_LYING.z, radius: 0.3 },
+  table: { x: TABLE.x, z: TABLE.z, radius: 0.55 },
+  sign: { x: SIGN.x, z: SIGN.z, radius: 0.3 },
+  aframe: { x: A_FRAME.x, z: A_FRAME.z, radius: 0.26 },
+  jar: { x: JAR.x, z: JAR.z, radius: 0.24 },
+} as const
+
 /**
- * 脚下每件立着的家当各自的软阴影（树影由树那套自己画）。
  * 建造态只给工地上已经有的那几件，位置与建成态共用。
  */
 export function pushTavernShadow(positions: number[], items: TavernItems = ALL_ITEMS): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: BARREL.x, z: BARREL.z, radius: 0.32 },
-    ...(items.lying ? [{ x: BARREL_LYING.x, z: BARREL_LYING.z, radius: 0.3 }] : []),
-    ...(items.table ? [{ x: TABLE.x, z: TABLE.z, radius: 0.55 }] : []),
-    ...(items.sign ? [{ x: SIGN.x, z: SIGN.z, radius: 0.3 }] : []),
-    { x: A_FRAME.x, z: A_FRAME.z, radius: 0.26 },
-    ...(items.jar ? [{ x: JAR.x, z: JAR.z, radius: 0.24 }] : []),
+    TAVERN_SHADOW.tent,
+    TAVERN_SHADOW.barrel,
+    ...(items.lying ? [TAVERN_SHADOW.lying] : []),
+    ...(items.table ? [TAVERN_SHADOW.table] : []),
+    ...(items.sign ? [TAVERN_SHADOW.sign] : []),
+    TAVERN_SHADOW.aframe,
+    ...(items.jar ? [TAVERN_SHADOW.jar] : []),
   ])
 }
 
@@ -258,11 +363,11 @@ export function buildTavernGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living')
+  // 立桶开着出酒嘴，木杯接着新酒
   pushBarrel(bodyPositions, bodyColors, BARREL)
-  // 出酒嘴与接着新酒的木杯
-  const tapY = BASE_Y + 0.1
-  pushBeam(bodyPositions, bodyColors, [BARREL.x + 0.09, tapY, BARREL.z], [BARREL.x + 0.15, tapY, BARREL.z], 0.012, C.woodDark, 6, C.door)
+  pushTapSpout(bodyPositions, bodyColors)
   pushMug(bodyPositions, bodyColors, TAP_MUG.x, TAP_MUG.z, BASE_Y, 2.6)
+  // 横倒的酒桶，杯搁在桶腰上
   pushBarrel(bodyPositions, bodyColors, BARREL_LYING)
   pushMug(bodyPositions, bodyColors, BARREL_LYING.x, BARREL_LYING.z, BASE_Y + 2 * BARREL_LYING.radius, 1.4)
   pushWineJar(bodyPositions, bodyColors, JAR)
@@ -270,9 +375,7 @@ export function buildTavernGeometry(): FinishedBuilding {
   pushTable(bodyPositions, bodyColors, TABLE)
   pushSign(bodyPositions, bodyColors, SIGN)
   pushAFrameSign(bodyPositions, bodyColors, A_FRAME)
-  for (const pebble of PEBBLES) {
-    pushPebble(bodyPositions, bodyColors, pebble.x, pebble.z, pebble.radius, pebble.radius * 0.8, C.stone, BASE_Y)
-  }
+  for (let index = 0; index < PEBBLES.length; index++) pushTavernPebble(bodyPositions, bodyColors, index)
   pushTavernDirt(bodyPositions, bodyColors, ALL_ITEMS)
   pushFence(bodyPositions, bodyColors, FENCE)
 

@@ -10,6 +10,9 @@
  * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
  * 拆成三份几何 —— 本体、阴影、门洞暖光。
  * 全部只产出 `BufferGeometry`，不含材质与场景。
+ *
+ * 件都拆成一把把 push 函数（矿石、藤筐、木矿架、吊桶、鹤嘴锄、脚下土斑），
+ * 建成态与施工骨架（`ironMineBuildModel.ts`）共用同一份画法，不另画一套。
  */
 import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushDisc, pushPebble, pushRingBand, pushSlab } from '@src/game/models/kit/primitives'
@@ -34,6 +37,9 @@ import {
 } from '@src/game/models/buildings/ironMineStyle'
 
 const C = PALETTE
+
+/** 矿垛脚下那片土与影子的落点：垛码在它上面 */
+const PILE = { x: -0.34, z: 0.44 } as const
 
 /** 一块挖出来的铁矿石：矿石同款圆团，灰 / 铜金属按档位交错 */
 export function pushOreLump(positions: number[], colors: number[], spot: OreLumpSpot): void {
@@ -95,8 +101,8 @@ export function pushOreBasket(positions: number[], colors: number[], spot: Baske
   )
 }
 
-/** 木矿架：两根斜腿撑一根顶梁，一道横撑，吊绳挂着一只矿桶 */
-function pushGantry(positions: number[], colors: number[]): void {
+/** 木矿架的梁腿：两根斜腿撑一根顶梁，中间一道横撑（吊绳与矿桶另由 `pushGantryHoist` 挂上） */
+export function pushGantryFrame(positions: number[], colors: number[]): void {
   const y = BASE_Y + 0.003
   const dx = (Math.cos(GANTRY.yaw) * GANTRY.width) / 2
   const dz = (Math.sin(GANTRY.yaw) * GANTRY.width) / 2
@@ -129,7 +135,11 @@ function pushGantry(positions: number[], colors: number[]): void {
     C.wood,
     6,
   )
-  // 吊绳与矿桶：绳头收在顶梁正中，桶口露一块矿石
+}
+
+/** 吊绳与矿桶：绳头收在顶梁正中，桶口露一块矿石 */
+export function pushGantryHoist(positions: number[], colors: number[]): void {
+  const y = BASE_Y + 0.003
   pushBeam(
     positions,
     colors,
@@ -160,7 +170,7 @@ function pushGantry(positions: number[], colors: number[]): void {
 }
 
 /** 鹤嘴锄：木柄斜靠在矿垛上，石镐头横插进矿石缝里 */
-function pushPick(positions: number[], colors: number[]): void {
+export function pushPick(positions: number[], colors: number[]): void {
   const [fx, fz] = PICK.from
   const [tx, tz] = PICK.to
   pushBeam(
@@ -182,17 +192,33 @@ function pushPick(positions: number[], colors: number[]): void {
   )
 }
 
-/** 帐篷、矿垛、木矿架、藤筐各自的软阴影（树影由树那套自己画） */
+/** 家当脚下各垫一片踩实的土 */
+export const GROUND_PATCHES = [
+  { x: PILE.x, z: PILE.z, radius: 0.3, sides: 12, seed: 3, color: C.dirt },
+  { x: GANTRY.x, z: GANTRY.z, radius: 0.24, sides: 10, seed: 5, color: C.dirt },
+  { x: BASKET.x, z: BASKET.z, radius: 0.16, sides: 10, seed: 7, color: C.dirt },
+] as const
+
+/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
+export function pushIronMineGroundPatch(positions: number[], colors: number[], index: number): void {
+  const patch = GROUND_PATCHES[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, patch.color, 1, patch.seed)
+}
+
+/** 帐篷、矿垛、木矿架、藤筐各自的软阴影落点（树影由树那套自己画） */
+export const IRON_MINE_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  pile: { x: PILE.x, z: PILE.z, radius: 0.42 },
+  gantry: { x: GANTRY.x, z: GANTRY.z, radius: 0.38 },
+  basket: { x: BASKET.x, z: BASKET.z, radius: 0.2 },
+} as const
+
 export function pushIronMineShadow(positions: number[], finished = true): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: -0.34, z: 0.44, radius: 0.42 },
-    ...(finished
-      ? [
-          { x: GANTRY.x, z: GANTRY.z, radius: 0.38 },
-          { x: BASKET.x, z: BASKET.z, radius: 0.2 },
-        ]
-      : []),
+    IRON_MINE_SHADOW.tent,
+    IRON_MINE_SHADOW.pile,
+    ...(finished ? [IRON_MINE_SHADOW.gantry, IRON_MINE_SHADOW.basket] : []),
   ])
 }
 
@@ -202,14 +228,14 @@ export function buildIronMineGeometry(): FinishedBuilding {
   const bodyColors: number[] = []
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', IRON_MINE_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
-  // 家当脚下各垫一片踩实的土
-  pushDisc(bodyPositions, bodyColors, -0.34, 0.44, 0.3, 12, PATCH_Y, C.dirt, 1, 3)
-  pushDisc(bodyPositions, bodyColors, GANTRY.x, GANTRY.z, 0.24, 10, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(bodyPositions, bodyColors, BASKET.x, BASKET.z, 0.16, 10, PATCH_Y, C.dirt, 1, 7)
+  for (let index = 0; index < GROUND_PATCHES.length; index++) {
+    pushIronMineGroundPatch(bodyPositions, bodyColors, index)
+  }
   for (const lump of ORE_LUMPS) pushOreLump(bodyPositions, bodyColors, lump)
   for (const crumb of CRUMBS) pushOreLump(bodyPositions, bodyColors, crumb)
   pushPick(bodyPositions, bodyColors)
-  pushGantry(bodyPositions, bodyColors)
+  pushGantryFrame(bodyPositions, bodyColors)
+  pushGantryHoist(bodyPositions, bodyColors)
   pushOreBasket(bodyPositions, bodyColors, BASKET)
 
   const glowPositions: number[] = []

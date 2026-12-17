@@ -70,11 +70,9 @@ function pushTray(positions: number[], colors: number[], cx: number, cz: number,
   }
 }
 
-/** 育苗架：四条腿、两块层板；`full = false` 是建造中（只有腿与底下一块板） */
-export function pushSeedlingBench(positions: number[], colors: number[], full = true): void {
+/** 育苗架的腿与层板：`legHeight` 是腿收到多高，`shelves` 是铺哪几块板 */
+function pushBenchFrame(positions: number[], colors: number[], legHeight: number, shelves: readonly number[]): void {
   const frame = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
-  const topShelf = full ? BENCH.shelves[1]! : BENCH.shelves[0]!
-  const legHeight = topShelf + 0.03
 
   for (const [lx, lz] of [
     [-1, -1],
@@ -95,7 +93,7 @@ export function pushSeedlingBench(positions: number[], colors: number[], full = 
     )
   }
 
-  for (const y of full ? BENCH.shelves : [BENCH.shelves[0]!]) {
+  for (const y of shelves) {
     pushSlab(
       positions,
       colors,
@@ -105,17 +103,26 @@ export function pushSeedlingBench(positions: number[], colors: number[], full = 
       C.woodLight,
     )
   }
-  if (!full) return
+}
 
-  TRAYS.forEach((trays, level) => {
-    const y = BASE_Y + BENCH.shelves[level]! + 0.008
-    for (const tray of trays as readonly TraySpot[]) {
-      const [wx, wz] = frame(tray.along, tray.across)
-      pushTray(positions, colors, wx, wz, BENCH.yaw, y)
-    }
-  })
+/** 育苗架的完整架身：四条腿收到上层板、两块层板都铺好（苗盘与空盘摞另算） */
+export function pushSeedlingBenchFrame(positions: number[], colors: number[]): void {
+  pushBenchFrame(positions, colors, BENCH.shelves[1]! + 0.03, BENCH.shelves)
+}
 
-  // 架脚边一摞空苗盘：每只偏一点，叠齐了就像一整块木头
+/** 一只苗盘：`level` 是哪层板（0 下 / 1 上），`index` 是这层第几只 */
+export function pushSeedlingTray(positions: number[], colors: number[], level: number, index: number): void {
+  const tray = TRAYS[level]?.[index] as TraySpot | undefined
+  if (tray === undefined) return
+  const frame = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
+  const [wx, wz] = frame(tray.along, tray.across)
+  const y = BASE_Y + BENCH.shelves[level]! + 0.008
+  pushTray(positions, colors, wx, wz, BENCH.yaw, y)
+}
+
+/** 架脚边一摞空苗盘：每只偏一点，叠齐了就像一整块木头 */
+export function pushSeedlingTrayStack(positions: number[], colors: number[]): void {
+  const frame = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
   const [stackX, stackZ] = frame(TRAY_STACK.x, TRAY_STACK.z)
   for (let index = 0; index < TRAY_STACK.count; index++) {
     const y = BASE_Y + 0.003 + index * TRAY_STACK.thickness
@@ -128,6 +135,20 @@ export function pushSeedlingBench(positions: number[], colors: number[], full = 
       C.woodDark,
     )
   }
+}
+
+/** 育苗架：四条腿、两块层板；`full = false` 是建造中（只有腿与底下一块板） */
+export function pushSeedlingBench(positions: number[], colors: number[], full = true): void {
+  const topShelf = full ? BENCH.shelves[1]! : BENCH.shelves[0]!
+  pushBenchFrame(positions, colors, topShelf + 0.03, full ? BENCH.shelves : [BENCH.shelves[0]!])
+  if (!full) return
+
+  for (let level = 0; level < TRAYS.length; level++) {
+    for (let index = 0; index < (TRAYS[level]?.length ?? 0); index++) {
+      pushSeedlingTray(positions, colors, level, index)
+    }
+  }
+  pushSeedlingTrayStack(positions, colors)
 }
 
 /** 水槽：槽帮四块板、槽底一块、两条腿，水离口沿两指 */
@@ -244,30 +265,30 @@ export function pushBaskets(positions: number[], colors: number[], spots: readon
   spots.forEach((spot, index) => pushBasketAt(positions, colors, spot, index))
 }
 
-/** 筐边摊着的红果：一层在地上、一两颗压在缝里 —— 收下来的先晾在这儿 */
-export function pushFruitPile(positions: number[], colors: number[]): void {
-  for (const fruit of FRUIT_PILE) {
-    const y = BASE_Y + 0.002 + (fruit.level === 1 ? fruit.radius * 1.5 : 0)
-    pushPebble(
-      positions,
-      colors,
-      fruit.x,
-      fruit.z,
-      fruit.radius,
-      fruit.radius * 0.86,
-      fruit.level === 1 ? C.fruit : C.fruitDark,
-      y,
-    )
-  }
+/** 筐边摊着的一颗红果：`index` 按 `FRUIT_PILE` 表 —— 施工动画一颗颗摊开时用 */
+export function pushFruitAt(positions: number[], colors: number[], index: number): void {
+  const fruit = FRUIT_PILE[index]
+  if (fruit === undefined) return
+  const y = BASE_Y + 0.002 + (fruit.level === 1 ? fruit.radius * 1.5 : 0)
+  pushPebble(
+    positions,
+    colors,
+    fruit.x,
+    fruit.z,
+    fruit.radius,
+    fruit.radius * 0.86,
+    fruit.level === 1 ? C.fruit : C.fruitDark,
+    y,
+  )
 }
 
-/**
- * 晾架：两根立柱、一根横梁；`built` 为 false 只立两根柱（梁还没上）。
- * 梁上爬着藤叶，梁下挂着果串 —— 收下来的果先挂在架上风干。
- * 返回果串的风摆段：挂点柔度 0、串底最大，两串幅度错开相位才不齐步晃。
- */
-export function pushDryingRack(positions: number[], colors: number[], built = true): SwayRange[] {
-  const [a, b] = RACK.posts
+/** 筐边摊着的红果：一层在地上、一两颗压在缝里 —— 收下来的先晾在这儿 */
+export function pushFruitPile(positions: number[], colors: number[]): void {
+  for (let index = 0; index < FRUIT_PILE.length; index++) pushFruitAt(positions, colors, index)
+}
+
+/** 晾架的两根立柱 */
+export function pushDryingRackPosts(positions: number[], colors: number[]): void {
   const topOf = (post: { readonly x: number; readonly z: number }): Vec3 => [
     post.x,
     BASE_Y + RACK.height,
@@ -285,9 +306,13 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
       C.woodLight,
     )
   }
-  if (!built) return []
-  pushBeam(positions, colors, topOf(a), topOf(b), RACK.beamRadius, C.wood, 5, C.woodDark)
-  // 梁上的藤叶：一撮撮压在梁顶，两色错开才不像一排绿球
+}
+
+/** 晾架的横梁与梁上的藤叶：一撮撮压在梁顶，两色错开才不像一排绿球 */
+export function pushDryingRackBeam(positions: number[], colors: number[]): void {
+  const [a, b] = RACK.posts
+  const topY = BASE_Y + RACK.height
+  pushBeam(positions, colors, [a.x, topY, a.z], [b.x, topY, b.z], RACK.beamRadius, C.wood, 5, C.woodDark)
   RACK.vines.forEach((vine, index) => {
     pushPebble(
       positions,
@@ -300,7 +325,14 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
       BASE_Y + RACK.height + 0.006,
     )
   })
-  // 梁下挂的果串：细绳垂下来，串上几颗果，顶上搭一片叶盖住绳头
+}
+
+/**
+ * 晾架梁下挂的果串：细绳垂下来，串上几颗果，顶上搭一片叶盖住绳头。
+ * 返回果串的风摆段：挂点柔度 0、串底最大，两串幅度错开相位才不齐步晃。
+ */
+export function pushDryingRackBunches(positions: number[], colors: number[]): SwayRange[] {
+  const [a, b] = RACK.posts
   const sway: SwayRange[] = []
   RACK.bunches.forEach((bunch, index) => {
     const x = a.x + (b.x - a.x) * bunch.t
@@ -336,30 +368,68 @@ export function pushDryingRack(positions: number[], colors: number[], built = tr
   return sway
 }
 
-/** 育苗架、水槽、藤筐脚下各垫一片踩实的土：木头压青草，靠这圈土才分得开 */
+/**
+ * 晾架：两根立柱、一根横梁；`built` 为 false 只立两根柱（梁还没上）。
+ * 梁上爬着藤叶，梁下挂着果串 —— 收下来的果先挂在架上风干。
+ */
+export function pushDryingRack(positions: number[], colors: number[], built = true): SwayRange[] {
+  pushDryingRackPosts(positions, colors)
+  if (!built) return []
+  pushDryingRackBeam(positions, colors)
+  return pushDryingRackBunches(positions, colors)
+}
+
+/** 育苗架、水槽、藤筐、晾架脚下各垫一片踩实的土：木头压青草，靠这圈土才分得开 */
+export const PLANTATION_PATCHES = [
+  { x: BENCH.x, z: BENCH.z, radius: 0.21, sides: 12, seed: 3 },
+  { x: TROUGH.x, z: TROUGH.z, radius: 0.16, sides: 10, seed: 5 },
+  { x: -0.18, z: 0.61, radius: 0.19, sides: 10, seed: 7 },
+  {
+    x: (RACK.posts[0].x + RACK.posts[1].x) / 2,
+    z: (RACK.posts[0].z + RACK.posts[1].z) / 2,
+    radius: 0.17,
+    sides: 10,
+    seed: 2,
+  },
+] as const
+
+/** 一片踩实的土：`index` 按 `PLANTATION_PATCHES` 表 —— 施工动画一片片踩出时用 */
+export function pushPlantationPatch(positions: number[], colors: number[], index: number): void {
+  const patch = PLANTATION_PATCHES[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, C.dirt, 1, patch.seed)
+}
+
 export function pushPlantationPatches(positions: number[], colors: number[]): void {
-  pushDisc(positions, colors, BENCH.x, BENCH.z, 0.21, 12, PATCH_Y, C.dirt, 1, 3)
-  pushDisc(positions, colors, TROUGH.x, TROUGH.z, 0.16, 10, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(positions, colors, -0.18, 0.61, 0.19, 10, PATCH_Y, C.dirt, 1, 7)
-  pushDisc(positions, colors, (RACK.posts[0].x + RACK.posts[1].x) / 2, (RACK.posts[0].z + RACK.posts[1].z) / 2, 0.17, 10, PATCH_Y, C.dirt, 1, 2)
+  for (let index = 0; index < PLANTATION_PATCHES.length; index++) {
+    pushPlantationPatch(positions, colors, index)
+  }
 }
 
 /** 帐篷、育苗架、水槽、藤筐、晾架各自的软阴影（树影由树那套自己画） */
+export const PLANTATION_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  bench: { x: BENCH.x, z: BENCH.z, radius: 0.44 },
+  trough: { x: TROUGH.x, z: TROUGH.z, radius: 0.34 },
+  baskets: { x: -0.17, z: 0.63, radius: 0.32 },
+  rack: {
+    x: (RACK.posts[0].x + RACK.posts[1].x) / 2,
+    z: (RACK.posts[0].z + RACK.posts[1].z) / 2,
+    radius: 0.32,
+  },
+} as const
+
 export function pushPlantationShadow(
   positions: number[],
   options: { readonly bench?: boolean; readonly trough?: boolean; readonly baskets?: boolean } = {},
 ): void {
   const { bench = true, trough = true, baskets = true } = options
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    ...(bench ? [{ x: BENCH.x, z: BENCH.z, radius: 0.44 }] : []),
-    ...(trough ? [{ x: TROUGH.x, z: TROUGH.z, radius: 0.34 }] : []),
-    ...(baskets ? [{ x: -0.17, z: 0.63, radius: 0.32 }] : []),
-    {
-      x: (RACK.posts[0].x + RACK.posts[1].x) / 2,
-      z: (RACK.posts[0].z + RACK.posts[1].z) / 2,
-      radius: 0.32,
-    },
+    PLANTATION_SHADOW.tent,
+    ...(bench ? [PLANTATION_SHADOW.bench] : []),
+    ...(trough ? [PLANTATION_SHADOW.trough] : []),
+    ...(baskets ? [PLANTATION_SHADOW.baskets] : []),
+    PLANTATION_SHADOW.rack,
   ])
 }
 
@@ -370,11 +440,19 @@ export function buildPlantationGeometry(): FinishedBuilding {
   const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work5', PLANTATION_TENT)
   pushFence(bodyPositions, bodyColors, FENCE)
   pushPlantationPatches(bodyPositions, bodyColors)
-  pushSeedlingBench(bodyPositions, bodyColors)
+  pushSeedlingBenchFrame(bodyPositions, bodyColors)
+  for (let level = 0; level < TRAYS.length; level++) {
+    for (let index = 0; index < (TRAYS[level]?.length ?? 0); index++) {
+      pushSeedlingTray(bodyPositions, bodyColors, level, index)
+    }
+  }
+  pushSeedlingTrayStack(bodyPositions, bodyColors)
   pushTrough(bodyPositions, bodyColors)
   pushBaskets(bodyPositions, bodyColors)
   pushFruitPile(bodyPositions, bodyColors)
-  const rackSway = pushDryingRack(bodyPositions, bodyColors)
+  pushDryingRackPosts(bodyPositions, bodyColors)
+  pushDryingRackBeam(bodyPositions, bodyColors)
+  const rackSway = pushDryingRackBunches(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
