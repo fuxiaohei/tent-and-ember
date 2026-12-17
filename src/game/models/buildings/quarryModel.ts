@@ -60,7 +60,7 @@ export function pushHewnBlock(positions: number[], colors: number[], spot: Block
 }
 
 /** 撬棍斜靠在石垛上：一截深色铁杆，杆头压着一块小石垫着 */
-function pushCrowbar(positions: number[], colors: number[]): void {
+export function pushCrowbar(positions: number[], colors: number[]): void {
   pushBeam(
     positions,
     colors,
@@ -73,8 +73,8 @@ function pushCrowbar(positions: number[], colors: number[]): void {
   )
 }
 
-/** 待劈的岩块：一整块石头、顶上两道新裂面、三枚楔子，旁边靠着一把锤子 */
-function pushBoulder(positions: number[], colors: number[]): void {
+/** 待劈的岩块本体：一整块石头 + 顶上两道新裂面 */
+export function pushQuarryBoulderRock(positions: number[], colors: number[]): void {
   pushPebble(positions, colors, BOULDER.x, BOULDER.z, BOULDER.radius, BOULDER.height, C.stone, BASE_Y + 0.002)
 
   // 新裂面：朝镜头的两面凿平了，石肉比石皮浅两档
@@ -97,8 +97,10 @@ function pushBoulder(positions: number[], colors: number[]): void {
     6,
     C.stoneCut,
   )
+}
 
-  // 楔子：三片深色铁楔顺着裂缝排开，最后一下还没敲进去
+/** 岩缝里三枚铁楔：顺着裂缝排开，最后一下还没敲进去 */
+export function pushQuarryBoulderWedges(positions: number[], colors: number[]): void {
   for (const wedge of WEDGES) {
     pushSlab(
       positions,
@@ -110,8 +112,10 @@ function pushBoulder(positions: number[], colors: number[]): void {
       -0.35,
     )
   }
+}
 
-  // 锤子：柄搭在岩块上，锤头压在裂面边上
+/** 搭在岩块上的锤子：柄斜搭、锤头压在裂面边上 */
+export function pushQuarryBoulderHammer(positions: number[], colors: number[]): void {
   pushBeam(
     positions,
     colors,
@@ -131,8 +135,10 @@ function pushBoulder(positions: number[], colors: number[]): void {
     C.stoneDark,
     0.35,
   )
+}
 
-  // 敲下来的石屑：岩块脚边散着两粒
+/** 岩块脚边敲下来的两粒石屑 */
+export function pushQuarryBoulderChips(positions: number[], colors: number[]): void {
   pushPebble(
     positions,
     colors,
@@ -155,52 +161,98 @@ function pushBoulder(positions: number[], colors: number[]): void {
   )
 }
 
-/** 碎石堆：边角料一块块倒在一起，中间夹两块裂开的薄石片 */
-export function pushRubble(positions: number[], colors: number[], rubble: readonly RubbleSpot[]): void {
-  for (const spot of rubble) {
-    pushPebble(
-      positions,
-      colors,
-      spot.x,
-      spot.z,
-      spot.radius,
-      spot.height,
-      RUBBLE_TONES[spot.tone]!,
-      BASE_Y + 0.002,
-    )
-  }
+/** 待劈的岩块：一整块石头、两道裂面、三枚楔子、锤子与脚边石屑 */
+function pushBoulder(positions: number[], colors: number[]): void {
+  pushQuarryBoulderRock(positions, colors)
+  pushQuarryBoulderWedges(positions, colors)
+  pushQuarryBoulderHammer(positions, colors)
+  pushQuarryBoulderChips(positions, colors)
+}
+
+/** 一块碎石：三档灰的圆团，只做剪影 */
+export function pushRubblePebble(positions: number[], colors: number[], spot: RubbleSpot): void {
+  pushPebble(
+    positions,
+    colors,
+    spot.x,
+    spot.z,
+    spot.radius,
+    spot.height,
+    RUBBLE_TONES[spot.tone]!,
+    BASE_Y + 0.002,
+  )
+}
+
+/** 碎石堆里夹着的三片裂开薄石片 */
+export function pushRubbleSlabs(positions: number[], colors: number[]): void {
   pushSlab(positions, colors, [-0.02, BASE_Y + 0.058, 0.69], [0.07, 0.012, 0.05], 0.6, C.stoneCut, 0.35)
   pushSlab(positions, colors, [0.05, BASE_Y + 0.04, 0.69], [0.06, 0.01, 0.045], -0.4, C.stone, 0.2)
   pushSlab(positions, colors, [-0.12, BASE_Y + 0.032, 0.72], [0.058, 0.009, 0.042], 1.1, C.stoneCut, 0.15)
 }
 
+/** 碎石堆：边角料一块块倒在一起，中间夹两块裂开的薄石片 */
+export function pushRubble(positions: number[], colors: number[], rubble: readonly RubbleSpot[]): void {
+  for (const spot of rubble) pushRubblePebble(positions, colors, spot)
+  pushRubbleSlabs(positions, colors)
+}
+
 /** 帐篷、石垛、岩块、碎石各自的软阴影（树影由树那套自己画） */
+export const QUARRY_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  stack: { x: -0.3, z: 0.5, radius: 0.5 },
+  boulder: { x: BOULDER.x, z: BOULDER.z, radius: 0.38 },
+  rubble: { x: -0.02, z: 0.68, radius: 0.3 },
+} as const
+
 export function pushQuarryShadow(positions: number[], boulder = true): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: -0.3, z: 0.5, radius: 0.5 },
-    ...(boulder ? [{ x: BOULDER.x, z: BOULDER.z, radius: 0.38 }] : []),
-    { x: -0.02, z: 0.68, radius: 0.3 },
+    QUARRY_SHADOW.tent,
+    QUARRY_SHADOW.stack,
+    ...(boulder ? [QUARRY_SHADOW.boulder] : []),
+    QUARRY_SHADOW.rubble,
   ])
 }
 
-/** 采石场那格的家当：帐篷、木栏、石垛、撬棍、跳板、岩块与碎石（升级建筑整体借走） */
+/** 石料、岩块、碎石脚下三片踩实的土：灰石头压在灰石地，靠这圈土才分得开 */
+const GROUND_PATCHES = [
+  { x: -0.3, z: 0.5, radius: 0.26, sides: 12, seed: 3 },
+  { x: BOULDER.x, z: BOULDER.z, radius: 0.22, sides: 10, seed: 5 },
+  { x: -0.02, z: 0.68, radius: 0.2, sides: 10, seed: 7 },
+] as const
+
+/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
+export function pushQuarryGroundPatch(positions: number[], colors: number[], index: number): void {
+  const patch = GROUND_PATCHES[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, C.dirt, 1, patch.seed)
+}
+
+/** 斜靠在石垛边的石板 */
+export function pushQuarrySlab(positions: number[], colors: number[]): void {
+  pushSlab(positions, colors, [-0.55, BASE_Y + 0.07, 0.45], [0.16, 0.012, 0.1], 0.95, C.stoneCut, -0.85)
+}
+
+/** 采石场那格除帐篷外的家当：木栏、石垛、撬棍、石板、岩块与碎石（升级建筑整体借走） */
+export function pushQuarryYard(positions: number[], colors: number[]): void {
+  pushFence(positions, colors, FENCE)
+  for (let index = 0; index < GROUND_PATCHES.length; index++) {
+    pushQuarryGroundPatch(positions, colors, index)
+  }
+  for (const [index, block] of BLOCKS.entries()) pushHewnBlock(positions, colors, block, index)
+  pushCrowbar(positions, colors)
+  pushQuarrySlab(positions, colors)
+  pushBoulder(positions, colors)
+  pushRubble(positions, colors, RUBBLE)
+}
+
+/** 采石场那格的家当：帐篷 + 木栏、石垛、岩块与碎石（升级建筑整体借走帐篷之外的部分） */
 export function pushQuarry(
   positions: number[],
   colors: number[],
   tent: TentFabric = QUARRY_TENT,
 ): TentSway {
   const tentSway = pushTent(positions, colors, TENT, 'work3', tent)
-  pushFence(positions, colors, FENCE)
-  // 石料、岩块、碎石脚下各垫一片踩实的土：灰石头压在灰石地，靠这圈土才分得开
-  pushDisc(positions, colors, -0.3, 0.5, 0.26, 12, PATCH_Y, C.dirt, 1, 3)
-  pushDisc(positions, colors, BOULDER.x, BOULDER.z, 0.22, 10, PATCH_Y, C.dirt, 1, 5)
-  pushDisc(positions, colors, -0.02, 0.68, 0.2, 10, PATCH_Y, C.dirt, 1, 7)
-  for (const [index, block] of BLOCKS.entries()) pushHewnBlock(positions, colors, block, index)
-  pushCrowbar(positions, colors)
-  pushSlab(positions, colors, [-0.55, BASE_Y + 0.07, 0.45], [0.16, 0.012, 0.1], 0.95, C.stoneCut, -0.85)
-  pushBoulder(positions, colors)
-  pushRubble(positions, colors, RUBBLE)
+  pushQuarryYard(positions, colors)
   return tentSway
 }
 

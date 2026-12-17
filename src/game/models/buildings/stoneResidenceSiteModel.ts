@@ -13,7 +13,7 @@ import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import { pushResidenceSite } from '@src/game/models/buildings/residenceSiteModel'
 import { pushResidenceShadow } from '@src/game/models/buildings/residenceModel'
 import { STONE_FENCE } from '@src/game/models/buildings/greatCampStyle'
-import { STONE_RESIDENCE_TENT } from '@src/game/models/buildings/stoneResidenceStyle'
+import { RESIDENCE_TENT } from '@src/game/models/buildings/residenceStyle'
 import {
   pushStoneResidenceShadow,
   pushStoneResidenceYardSite,
@@ -23,7 +23,7 @@ import {
 export function buildStoneResidenceSiteGeometry(): BuildingParts {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  pushResidenceSite(bodyPositions, bodyColors, STONE_RESIDENCE_TENT, STONE_FENCE)
+  pushResidenceSite(bodyPositions, bodyColors, RESIDENCE_TENT, STONE_FENCE)
   pushStoneResidenceYardSite(bodyPositions, bodyColors)
 
   const shadowPositions: number[] = []

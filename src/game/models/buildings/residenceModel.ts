@@ -32,7 +32,8 @@ import {
 
 const C = PALETTE
 
-function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
+/** 晾衣绳的架子：两根 T 柱之间拉一道绳 */
+export function pushClotheslineFrame(positions: number[], colors: number[], line: typeof LINE): void {
   const from: Vec3 = [line.from.x, BASE_Y, line.from.z]
   const to: Vec3 = [line.to.x, BASE_Y, line.to.z]
   const dx = to[0] - from[0]
@@ -64,6 +65,23 @@ function pushClothesline(positions: number[], colors: number[], line: typeof LIN
   ]
   pushBeam(positions, colors, onLine(0), onLine(0.5), 0.005, C.rope, 4)
   pushBeam(positions, colors, onLine(0.5), onLine(1), 0.005, C.rope, 4)
+}
+
+/** 晾衣绳上的夹子与三条毛巾 */
+export function pushClotheslineCloths(positions: number[], colors: number[], line: typeof LINE): void {
+  const from: Vec3 = [line.from.x, BASE_Y, line.from.z]
+  const to: Vec3 = [line.to.x, BASE_Y, line.to.z]
+  const dx = to[0] - from[0]
+  const dz = to[2] - from[2]
+  const length = Math.hypot(dx, dz)
+  const ux = dx / length
+  const uz = dz / length
+  const top = BASE_Y + line.height
+  const onLine = (t: number, drop = 0, fold = 0): Vec3 => [
+    from[0] + dx * t - uz * fold,
+    top - 0.07 * Math.min(t, 1 - t) - drop,
+    from[2] + dz * t + ux * fold,
+  ]
   const hint: Vec3 = [-uz, 0, ux]
   for (const cloth of line.cloths) {
     for (const side of [-1, 1]) {
@@ -78,13 +96,18 @@ function pushClothesline(positions: number[], colors: number[], line: typeof LIN
   }
 }
 
+function pushClothesline(positions: number[], colors: number[], line: typeof LINE): void {
+  pushClotheslineFrame(positions, colors, line)
+  pushClotheslineCloths(positions, colors, line)
+}
+
 /** 水桶：木桶里盛着水，桶腰两道箍、桶口一圈水面 */
-function pushWaterBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
+export function pushWaterBarrel(positions: number[], colors: number[], spot: typeof BARREL): void {
   pushBarrel(positions, colors, { ...spot, top: 'water' })
 }
 
 /** 长凳：一张矮凳，座板下两条腿，背后一道横档 */
-function pushBench(
+export function pushBench(
   positions: number[],
   colors: number[],
   spot: { readonly x: number; readonly z: number; readonly yaw: number; readonly width: number },
@@ -104,15 +127,21 @@ function pushBench(
   }
 }
 
-/** 火塘：一圈泥地、八块围石、三根搭成小堆的柴 —— 住家的灶，不点也认得出 */
-function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH): void {
+/** 火塘的泥地：一圈踩实的土 */
+export function pushHearthDirt(positions: number[], colors: number[], spot: typeof HEARTH): void {
   pushDisc(positions, colors, spot.x, spot.z, spot.radius + 0.06, 12, PATCH_Y, C.dirt, 1, 2)
-  for (let index = 0; index < 8; index++) {
-    const angle = (index / 8) * TAU + 0.2
-    const size = 0.034 + wobble(index, 17) * 0.012
-    const [x, , z] = polarPoint(spot.x, spot.z, spot.radius, angle, 0)
-    pushPebble(positions, colors, x, z, size, size * 0.9, index % 3 === 0 ? C.stoneDark : C.stone, PATCH_Y + 0.002)
-  }
+}
+
+/** 火塘的一块围石：`index` 为八块之一 */
+export function pushHearthStone(positions: number[], colors: number[], spot: typeof HEARTH, index: number): void {
+  const angle = (index / 8) * TAU + 0.2
+  const size = 0.034 + wobble(index, 17) * 0.012
+  const [x, , z] = polarPoint(spot.x, spot.z, spot.radius, angle, 0)
+  pushPebble(positions, colors, x, z, size, size * 0.9, index % 3 === 0 ? C.stoneDark : C.stone, PATCH_Y + 0.002)
+}
+
+/** 火塘的三根柴：搭成小堆 */
+export function pushHearthLogs(positions: number[], colors: number[], spot: typeof HEARTH): void {
   for (let index = 0; index < 3; index++) {
     const angle = (index / 3) * TAU + 0.6
     pushLog(
@@ -128,25 +157,51 @@ function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH):
   }
 }
 
+/** 火塘：一圈泥地、八块围石、三根搭成小堆的柴 —— 住家的灶，不点也认得出 */
+export function pushHearth(positions: number[], colors: number[], spot: typeof HEARTH): void {
+  pushHearthDirt(positions, colors, spot)
+  for (let index = 0; index < 8; index++) pushHearthStone(positions, colors, spot, index)
+  pushHearthLogs(positions, colors, spot)
+}
+
+/** 两顶帐篷、晾衣绳两柱、水桶、长凳、火塘各自的软阴影（树影由树那套自己画） */
+export const RESIDENCE_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 1 },
+  smallTent: { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.42 },
+  lineFrom: { x: LINE.from.x, z: LINE.from.z, radius: 0.12 },
+  lineTo: { x: LINE.to.x, z: LINE.to.z, radius: 0.12 },
+  barrel: { x: BARREL.x, z: BARREL.z, radius: 0.26 },
+  bench: { x: BENCH.x, z: BENCH.z, radius: 0.24 },
+  hearth: { x: HEARTH.x, z: HEARTH.z, radius: 0.3 },
+} as const
+
 /** 工地上只有两顶帐篷，家当与火塘在完工后一起落地。 */
 export function pushResidenceShadow(positions: number[], finished = true): void {
-  const discs = [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.42 },
+  const discs: { x: number; z: number; radius: number }[] = [
+    RESIDENCE_SHADOW.tent,
+    RESIDENCE_SHADOW.smallTent,
   ]
   if (finished) {
     discs.push(
-      { ...LINE.from, radius: 0.12 },
-      { ...LINE.to, radius: 0.12 },
-      { x: BARREL.x, z: BARREL.z, radius: 0.26 },
-      { x: BENCH.x, z: BENCH.z, radius: 0.24 },
-      { x: HEARTH.x, z: HEARTH.z, radius: 0.3 },
+      RESIDENCE_SHADOW.lineFrom,
+      RESIDENCE_SHADOW.lineTo,
+      RESIDENCE_SHADOW.barrel,
+      RESIDENCE_SHADOW.bench,
+      RESIDENCE_SHADOW.hearth,
     )
   }
   pushSoftShadow(positions, discs)
 }
 
-/** 居住营地的主格家当：两顶帐篷、晾衣绳、水桶、长凳、火塘（两格升级的主格原样复用这套） */
+/** 主格除两顶帐篷与木栏外的家当：晾衣绳、水桶、长凳、火塘 */
+export function pushResidenceYard(positions: number[], colors: number[]): void {
+  pushClothesline(positions, colors, LINE)
+  pushWaterBarrel(positions, colors, BARREL)
+  pushBench(positions, colors, BENCH)
+  pushHearth(positions, colors, HEARTH)
+}
+
+/** 居住营地的主格家当：两顶帐篷、衣绳、水桶、长凳、火塘（两格升级的主格原样复用这套） */
 export function pushResidence(
   positions: number[],
   colors: number[],
@@ -156,10 +211,7 @@ export function pushResidence(
   const main = pushTent(positions, colors, TENT, 'home', tent)
   const small = pushTent(positions, colors, SMALL_TENT, 'mini', tent)
   pushFence(positions, colors, FENCE, fenceTone)
-  pushClothesline(positions, colors, LINE)
-  pushWaterBarrel(positions, colors, BARREL)
-  pushBench(positions, colors, BENCH)
-  pushHearth(positions, colors, HEARTH)
+  pushResidenceYard(positions, colors)
   return { main, small }
 }
 

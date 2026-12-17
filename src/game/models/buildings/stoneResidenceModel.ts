@@ -1,6 +1,6 @@
 /**
- * 石院居所的构件画法：主格原样是居住营地（`pushResidence` 借来，帐篷布压深一档），
- * 附属格是住人的院子 —— 一中一小两顶帐篷、菜圃、晾衣绳、长凳、水桶、坐木。
+ * 石院居所的构件画法：主格原样是居住营地（`pushResidence` 借来，只把围栏换成石矮栏），
+ * 附属格是住人的院子 —— 一中一小两顶帐篷（偏石灰的麻布）、菜圃、晾衣绳、长凳、水桶、坐木。
  * 「石」落在围栏上：主格与院子的围栏都走大帐建镇那套石矮栏（`greatCampStyle.STONE_FENCE`）。
  *
  * 建造中（`buildStoneResidenceSiteGeometry`，在 `stoneResidenceSiteModel.ts`）：
@@ -37,6 +37,7 @@ import {
 } from '@src/game/models/buildings/residenceModel'
 import {
   HEARTH,
+  RESIDENCE_TENT,
   SMALL_TENT as MAIN_SMALL_TENT,
   TENT,
   TREES,
@@ -58,7 +59,7 @@ import {
 const C = PALETTE
 
 /** 陶水缸：大肚收口 —— 缸身三段（收底、鼓肚、收口）+ 麻绳箍 + 满满一缸水 */
-function pushWaterJar(
+export function pushWaterJar(
   positions: number[],
   colors: number[],
   spot: { readonly x: number; readonly z: number; readonly radius: number; readonly height: number },
@@ -75,7 +76,7 @@ function pushWaterJar(
 }
 
 /** 折角石凳：两段石面拼个直角，石腿垫底 —— 石栏一脉的坐具，不是主格的木长凳 */
-function pushCornerBench(
+export function pushCornerBench(
   positions: number[],
   colors: number[],
   spot: { readonly x: number; readonly z: number; readonly yaw: number },
@@ -100,7 +101,7 @@ function pushCornerBench(
  * 晾架：两副 X 撑挑一根晾杆，两件布搭在杆上（杆两侧各垂一片，读成一整件）——
  * 跟主格的 T 柱晾衣绳不是一样活。
  */
-function pushDryingRack(
+export function pushDryingRack(
   positions: number[],
   colors: number[],
   spot: { readonly x: number; readonly z: number; readonly yaw: number; readonly width: number },
@@ -136,8 +137,8 @@ function pushDryingRack(
   }
 }
 
-/** 菜圃：矮木框里一畦翻过的土，两行菜 */
-function pushPlot(positions: number[], colors: number[]): void {
+/** 菜圃的木框：四块矮板围一畦 */
+export function pushPlotFrame(positions: number[], colors: number[]): void {
   const y = BASE_Y + 0.003
   const at = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
   for (const side of [-1, 1]) {
@@ -148,7 +149,18 @@ function pushPlot(positions: number[], colors: number[]): void {
     const [lx, lz] = at(side * PLOT.w * 0.5, 0)
     pushSlab(positions, colors, [lx, y + 0.03, lz], [0.035, 0.06, PLOT.d], PLOT.yaw, C.woodDark)
   }
+}
+
+/** 菜圃里翻过的土 */
+export function pushPlotSoil(positions: number[], colors: number[]): void {
+  const y = BASE_Y + 0.003
   pushDisc(positions, colors, PLOT.x, PLOT.z, PLOT.w * 0.46, 10, y + 0.045, C.soilDark, 1, 5)
+}
+
+/** 菜圃里两行八棵菜 */
+export function pushPlotCrops(positions: number[], colors: number[]): void {
+  const y = BASE_Y + 0.003
+  const at = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
   for (let row = 0; row < 2; row++) {
     for (let index = 0; index < 4; index++) {
       const [cx, cz] = at(-PLOT.w * 0.32 + index * PLOT.w * 0.21, (row - 0.5) * PLOT.d * 0.42)
@@ -167,24 +179,51 @@ function pushPlot(positions: number[], colors: number[]): void {
   }
 }
 
-/** 院子的软阴影：两顶帐篷、菜圃、长凳、水桶各一块（树影与主格的影子由各自那套画） */
+/** 菜圃：矮木框里一畦翻过的土，两行菜 */
+function pushPlot(positions: number[], colors: number[]): void {
+  pushPlotFrame(positions, colors)
+  pushPlotSoil(positions, colors)
+  pushPlotCrops(positions, colors)
+}
+
+/** 院子的软阴影：两顶帐篷、菜圃、晾架、石凳、水缸各一块（树影与主格的影子由各自那套画） */
+export const STONE_RESIDENCE_SHADOW = {
+  mid: { x: MID_TENT.x, z: MID_TENT.z, radius: 0.56 },
+  small: { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.36 },
+  plot: { x: PLOT.x, z: PLOT.z, radius: 0.26 },
+  rack: { x: ANNEX_RACK.x, z: ANNEX_RACK.z, radius: 0.21 },
+  bench: { x: ANNEX_BENCH.x, z: ANNEX_BENCH.z, radius: 0.18 },
+  jar: { x: ANNEX_JAR.x, z: ANNEX_JAR.z, radius: 0.15 },
+} as const
+
 export function pushStoneResidenceShadow(
   positions: number[],
   options: { readonly yard?: boolean } = {},
 ): void {
   const { yard = true } = options
   pushSoftShadow(positions, [
-    { x: MID_TENT.x, z: MID_TENT.z, radius: 0.56 },
-    { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.36 },
+    STONE_RESIDENCE_SHADOW.mid,
+    STONE_RESIDENCE_SHADOW.small,
     ...(yard
       ? [
-          { x: PLOT.x, z: PLOT.z, radius: 0.26 },
-          { x: ANNEX_RACK.x, z: ANNEX_RACK.z, radius: 0.21 },
-          { x: ANNEX_BENCH.x, z: ANNEX_BENCH.z, radius: 0.18 },
-          { x: ANNEX_JAR.x, z: ANNEX_JAR.z, radius: 0.15 },
+          STONE_RESIDENCE_SHADOW.plot,
+          STONE_RESIDENCE_SHADOW.rack,
+          STONE_RESIDENCE_SHADOW.bench,
+          STONE_RESIDENCE_SHADOW.jar,
         ]
       : []),
   ])
+}
+
+/** 院里的泥地斑：`index` 按 `YARD_GROUND` 表 */
+export function pushStoneResidenceGroundPatch(
+  positions: number[],
+  colors: number[],
+  index: number,
+): void {
+  const patch = YARD_GROUND[index]
+  if (patch === undefined) return
+  pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
 }
 
 /** 院子那格的家当：石栏、地、两顶帐篷、菜圃、晾衣绳、长凳、水桶、坐木 */
@@ -193,8 +232,8 @@ function pushStoneResidenceYard(
   colors: number[],
 ): { readonly mid: TentSway; readonly small: TentSway } {
   pushFenceLine(positions, colors, YARD_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  for (const patch of YARD_GROUND) {
-    pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
+  for (let index = 0; index < YARD_GROUND.length; index++) {
+    pushStoneResidenceGroundPatch(positions, colors, index)
   }
   const mid = pushTent(positions, colors, MID_TENT, 'mini', STONE_RESIDENCE_TENT)
   const small = pushTent(positions, colors, SMALL_TENT, 'mini', STONE_RESIDENCE_TENT)
@@ -232,7 +271,7 @@ export function pushStoneResidenceYardSite(positions: number[], colors: number[]
 export function buildStoneResidenceGeometry(): FinishedBuilding {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const sway = pushResidence(bodyPositions, bodyColors, STONE_RESIDENCE_TENT, STONE_FENCE)
+  const sway = pushResidence(bodyPositions, bodyColors, RESIDENCE_TENT, STONE_FENCE)
   const yardSway = pushStoneResidenceYard(bodyPositions, bodyColors)
 
   const glowPositions: number[] = []

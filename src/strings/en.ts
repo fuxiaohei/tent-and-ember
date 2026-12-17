@@ -940,6 +940,10 @@ export const en = {
       'warehouse-build': 'Warehouse construction',
       'market-build': 'Market construction',
       'migrant-camp-build': 'Migrant camp construction',
+      'quarry-build': 'Quarry construction',
+      'stone-yard-build': 'Stone yard expansion',
+      'residence-build': 'Residence construction',
+      'stone-residence-build': 'Courtyard residence expansion',
     } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

@@ -175,6 +175,10 @@ export type BuildId =
   | 'warehouse-build'
   | 'market-build'
   | 'migrant-camp-build'
+  | 'quarry-build'
+  | 'stone-yard-build'
+  | 'residence-build'
+  | 'stone-residence-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -371,18 +375,19 @@ const BUILDING_SHEET = {
   'migrant-camp': { terrain: 'grass', animation: 'migrant-camp-build' },
   // 节庆中心只有建成态：礼物塔、灯串与烟花架的装饰摊场
   'festival-center': { terrain: 'grass', stages: ['finished'] },
-  quarry: { terrain: 'gravel' },
+  quarry: { terrain: 'gravel', animation: 'quarry-build' },
   // 采石场的两格升级：主格沿用采石场、隔壁那格是挖下去的石坑
-  'stone-yard': { terrain: 'gravel' },
+  'stone-yard': { terrain: 'gravel', animation: 'stone-yard-build' },
   'clay-pit': { terrain: 'meadow' },
   'brick-kiln': { terrain: 'grass', smoke: true },
   'iron-mine': { terrain: 'gravel' },
   workshop: { terrain: 'grass' },
-  'stone-residence': { terrain: 'grass' },
   fishery: { terrain: 'lake' },
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },
-  residence: { terrain: 'grass' },
+  residence: { terrain: 'grass', animation: 'residence-build' },
+  // 居所的两格升级：主格沿用居所（换石栏与深一档帆布），隔壁那格是住人的院子
+  'stone-residence': { terrain: 'grass', animation: 'stone-residence-build' },
   tavern: { terrain: 'grass' },
 } satisfies Record<
   BuildingId,

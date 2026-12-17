@@ -93,6 +93,10 @@ import { buildSawmillBuildSkeleton } from '@src/game/models/buildings/sawmillBui
 import { buildWarehouseBuildSkeleton } from '@src/game/models/buildings/warehouseBuildModel'
 import { buildMarketBuildSkeleton } from '@src/game/models/buildings/marketBuildModel'
 import { buildMigrantCampBuildSkeleton } from '@src/game/models/buildings/migrantCampBuildModel'
+import { buildQuarryBuildSkeleton } from '@src/game/models/buildings/quarryBuildModel'
+import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYardBuildModel'
+import { buildResidenceBuildSkeleton } from '@src/game/models/buildings/residenceBuildModel'
+import { buildStoneResidenceBuildSkeleton } from '@src/game/models/buildings/stoneResidenceBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -169,6 +173,10 @@ const BUILD_SKELETONS = {
   'warehouse-build': buildWarehouseBuildSkeleton,
   'market-build': buildMarketBuildSkeleton,
   'migrant-camp-build': buildMigrantCampBuildSkeleton,
+  'quarry-build': buildQuarryBuildSkeleton,
+  'stone-yard-build': buildStoneYardBuildSkeleton,
+  'residence-build': buildResidenceBuildSkeleton,
+  'stone-residence-build': buildStoneResidenceBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {

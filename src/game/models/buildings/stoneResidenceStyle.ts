@@ -3,7 +3,8 @@
  * 菜圃、晾衣绳、长凳、水桶、坐木这些过日子的家当摆满一格。
  * 「石」落在围栏上：主格与院子的围栏都换大帐建镇那套石矮栏（暖中深石，不垒石块）。
  *
- * 主格原样是居住营地（构件从 `residenceModel` 借），帐篷布色的灰压深一档。
+ * 主格原样是居住营地（构件从 `residenceModel` 借），只把围栏换成石矮栏；
+ * 帐篷布色不换，院中两顶帐篷才用偏石灰的麻布。
  * 尺寸按一格地（`HEX_SIZE = 1`）量：中帐 0.25 / 0.6、小帐 0.17 / 0.42，
  * 都比主帐（0.86）矮一截，主次一眼分得出。
  *
@@ -20,7 +21,7 @@ import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalett
 export const ANNEX_X = TILE_STEP_X
 
 /**
- * 石院的麻布偏石灰，拼片和赤陶织带比居住营地深一档。
+ * 院中两顶帐篷的麻布偏石灰，拼片和赤陶织带比居住营地深一档。
  */
 export const STONE_RESIDENCE_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#b4afa0'),
