@@ -71,7 +71,7 @@ describe('地面素材样张', () => {
 })
 
 describe('建筑样张的施工动画档', () => {
-  it('三座营地各带一条施工动画，动画不再单列成样张', () => {
+  it('三座营地与伐木场、林场各带一条施工动画，动画不再单列成样张', () => {
     const buildings = buildAssetGroups().find((group) => group.id === 'buildings')!.specimens
     const animated = buildings.flatMap((specimen) =>
       specimen.kind === 'building' && specimen.animation !== undefined
@@ -82,6 +82,8 @@ describe('建筑样张的施工动画档', () => {
       ['base-camp', 'base-camp-build'],
       ['grand-camp', 'grand-camp-build'],
       ['great-camp', 'great-camp-build'],
+      ['lumber-camp', 'lumber-camp-build'],
+      ['timber-camp', 'timber-camp-build'],
     ])
   })
 })

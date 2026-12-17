@@ -165,7 +165,12 @@ export interface PartSpecimen {
 }
 
 /** 施工动画 id：一座建筑的施工过程 */
-export type BuildId = 'base-camp-build' | 'grand-camp-build' | 'great-camp-build'
+export type BuildId =
+  | 'base-camp-build'
+  | 'grand-camp-build'
+  | 'great-camp-build'
+  | 'lumber-camp-build'
+  | 'timber-camp-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -350,9 +355,9 @@ const BUILDING_SHEET = {
   'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'], animation: 'grand-camp-build' },
   // 大营的三格升级：主格居中，东翼火塘院、西翼帐篷圈
   'great-camp': { terrain: 'grass', stages: ['construction', 'finished'], animation: 'great-camp-build' },
-  'lumber-camp': { terrain: 'meadow' },
+  'lumber-camp': { terrain: 'meadow', animation: 'lumber-camp-build' },
   // 伐木场的两格升级：主格沿用伐木场、隔壁那格是补种的院子
-  'timber-camp': { terrain: 'meadow', stages: ['construction', 'finished'] },
+  'timber-camp': { terrain: 'meadow', stages: ['construction', 'finished'], animation: 'timber-camp-build' },
   sawmill: { terrain: 'meadow' },
   warehouse: { terrain: 'meadow' },
   market: { terrain: 'grass' },

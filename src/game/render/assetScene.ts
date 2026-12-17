@@ -87,6 +87,8 @@ import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
 import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
+import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberCampBuildModel'
+import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -157,6 +159,8 @@ const BUILD_SKELETONS = {
   'base-camp-build': buildCampBuildSkeleton,
   'grand-camp-build': buildGrandCampBuildSkeleton,
   'great-camp-build': buildGreatCampBuildSkeleton,
+  'lumber-camp-build': buildLumberCampBuildSkeleton,
+  'timber-camp-build': buildTimberCampBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {

@@ -66,32 +66,15 @@ function pushSeedling(
   pushCone(positions, colors, x, z, 0.02 * scale, y + 0.06 * scale, 0.05 * scale, 4, C.sprout)
 }
 
-/**
- * 育苗床：一圈矮木框压着翻过的土，土上两行苗（行内等分，高矮错开）。
- * `filled = false` 是建造中：框钉好了，土还没填。
- */
-function pushSeedBed(
+/** 育苗床的木框床身：一圈矮木框，框里是土 —— 抬高一点，才有侧面可以吃光 */
+export function pushSeedBedBox(
   positions: number[],
   colors: number[],
   bed: SeedBedSpot,
-  filled = true,
 ): void {
   const at = localFrame(bed.x, bed.z, bed.yaw)
   const halfLength = bed.length / 2
   const halfWidth = bed.width / 2
-  // 建造中：只有钉在地上的四条框，土还没填
-  if (!filled) {
-    for (const side of [-1, 1]) {
-      const [longFromX, longFromZ] = at(-halfLength, side * halfWidth)
-      const [longToX, longToZ] = at(halfLength, side * halfWidth)
-      pushBeam(positions, colors, [longFromX, BASE_Y + 0.01, longFromZ], [longToX, BASE_Y + 0.01, longToZ], 0.012, C.wood, 5)
-      const [shortFromX, shortFromZ] = at(side * halfLength, -halfWidth)
-      const [shortToX, shortToZ] = at(side * halfLength, halfWidth)
-      pushBeam(positions, colors, [shortFromX, BASE_Y + 0.01, shortFromZ], [shortToX, BASE_Y + 0.01, shortToZ], 0.012, C.woodLight, 5)
-    }
-    return
-  }
-  // 床身：一圈木框，框里是土 —— 抬高一点，才有侧面可以吃光
   pushSlab(
     positions,
     colors,
@@ -99,14 +82,6 @@ function pushSeedBed(
     [bed.length, 0.05, bed.width],
     bed.yaw,
     C.wood,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [bed.x, BASE_Y + 0.05, bed.z],
-    [bed.length - 0.05, 0.008, bed.width - 0.05],
-    bed.yaw,
-    C.soilDark,
   )
   // 框口两道亮一档的压边：35° 看下去才分得出「框」与「土」
   for (const side of [-1, 1]) {
@@ -122,6 +97,31 @@ function pushSeedBed(
       5,
     )
   }
+}
+
+/** 育苗床里翻过的土：压在木框口里面 */
+export function pushSeedBedSoil(
+  positions: number[],
+  colors: number[],
+  bed: SeedBedSpot,
+): void {
+  pushSlab(
+    positions,
+    colors,
+    [bed.x, BASE_Y + 0.05, bed.z],
+    [bed.length - 0.05, 0.008, bed.width - 0.05],
+    bed.yaw,
+    C.soilDark,
+  )
+}
+
+/** 苗床里两行六株苗：行内等分、高矮错开 */
+export function pushSeedBedSeedlings(
+  positions: number[],
+  colors: number[],
+  bed: SeedBedSpot,
+): void {
+  const at = localFrame(bed.x, bed.z, bed.yaw)
   const columns = 3
   for (const row of [-1, 1]) {
     for (let column = 0; column < columns; column++) {
@@ -133,14 +133,40 @@ function pushSeedBed(
 }
 
 /**
- * 拌土的案子：四条腿扛一块台面，台面上一盘湿土插着三株苗，另一头一只装土的木箱。
- * `full = false` 是建造中：腿与台面搭好了，台面上的家什还没摆。
+ * 育苗床：一圈矮木框压着翻过的土，土上两行苗（行内等分，高矮错开）。
+ * `filled = false` 是建造中：框钉好了，土还没填。
  */
-function pushPottingBench(
+function pushSeedBed(
+  positions: number[],
+  colors: number[],
+  bed: SeedBedSpot,
+  filled = true,
+): void {
+  if (filled) {
+    pushSeedBedBox(positions, colors, bed)
+    pushSeedBedSoil(positions, colors, bed)
+    pushSeedBedSeedlings(positions, colors, bed)
+    return
+  }
+  // 建造中：只有钉在地上的四条框，土还没填
+  const at = localFrame(bed.x, bed.z, bed.yaw)
+  const halfLength = bed.length / 2
+  const halfWidth = bed.width / 2
+  for (const side of [-1, 1]) {
+    const [longFromX, longFromZ] = at(-halfLength, side * halfWidth)
+    const [longToX, longToZ] = at(halfLength, side * halfWidth)
+    pushBeam(positions, colors, [longFromX, BASE_Y + 0.01, longFromZ], [longToX, BASE_Y + 0.01, longToZ], 0.012, C.wood, 5)
+    const [shortFromX, shortFromZ] = at(side * halfLength, -halfWidth)
+    const [shortToX, shortToZ] = at(side * halfLength, halfWidth)
+    pushBeam(positions, colors, [shortFromX, BASE_Y + 0.01, shortFromZ], [shortToX, BASE_Y + 0.01, shortToZ], 0.012, C.woodLight, 5)
+  }
+}
+
+/** 拌土案子的架子：四条腿扛一块台面 */
+export function pushPottingBenchFrame(
   positions: number[],
   colors: number[],
   spot: BenchSpot,
-  full = true,
 ): void {
   const at = localFrame(spot.x, spot.z, spot.yaw)
   const top = BASE_Y + spot.height
@@ -161,8 +187,16 @@ function pushPottingBench(
     spot.yaw,
     C.woodLight,
   )
-  if (!full) return
-  // 台上一只木盘：盘里是刚拌好的湿土
+}
+
+/** 案子台面上那盘湿土与三株苗 */
+export function pushPottingBenchTray(
+  positions: number[],
+  colors: number[],
+  spot: BenchSpot,
+): void {
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  const top = BASE_Y + spot.height
   const [trayX, trayZ] = at(-0.08, 0)
   pushSlab(positions, colors, [trayX, top + 0.025, trayZ], [0.17, 0.018, 0.15], spot.yaw, C.woodDark)
   pushSlab(positions, colors, [trayX, top + 0.036, trayZ], [0.15, 0.006, 0.13], spot.yaw, C.soilDark)
@@ -170,14 +204,39 @@ function pushPottingBench(
     const [x, z] = at(-0.08 + (index - 1) * 0.05, 0)
     pushSeedling(positions, colors, x, z, top + 0.039, 0.85)
   }
-  // 台面另一头一只装土的木箱，箱口抹平
+}
+
+/** 案子台面另一头那只装土的木箱，箱口抹平 */
+export function pushPottingBenchCrate(
+  positions: number[],
+  colors: number[],
+  spot: BenchSpot,
+): void {
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  const top = BASE_Y + spot.height
   const [crateX, crateZ] = at(0.1, 0.04)
   pushSlab(positions, colors, [crateX, top + 0.033, crateZ], [0.13, 0.05, 0.11], spot.yaw, C.wood)
   pushSlab(positions, colors, [crateX, top + 0.06, crateZ], [0.11, 0.006, 0.09], spot.yaw, C.soilDark)
 }
 
+/**
+ * 拌土的案子：四条腿扛一块台面，台面上一盘湿土插着三株苗，另一头一只装土的木箱。
+ * `full = false` 是建造中：腿与台面搭好了，台面上的家什还没摆。
+ */
+function pushPottingBench(
+  positions: number[],
+  colors: number[],
+  spot: BenchSpot,
+  full = true,
+): void {
+  pushPottingBenchFrame(positions, colors, spot)
+  if (!full) return
+  pushPottingBenchTray(positions, colors, spot)
+  pushPottingBenchCrate(positions, colors, spot)
+}
+
 /** 一捆光杆苗：根部扎着、梢头朝后栏靠过去，脚下一片湿土 */
-function pushSaplingBundle(
+export function pushSaplingBundle(
   positions: number[],
   colors: number[],
   spot: SaplingBundleSpot,
@@ -207,7 +266,7 @@ function pushSaplingBundle(
 }
 
 /** 定植坑：坑外一圈踩实的土、坑里压深一档，挖出来的土堆在坑边 */
-function pushPlantingPit(
+export function pushPlantingPit(
   positions: number[],
   colors: number[],
   spot: PlantingPitSpot,
@@ -237,7 +296,7 @@ function pushPlantingPit(
 }
 
 /** 定植坑边的三根桩：脚外撇、头往里收，离地三分之二处一道麻绳圈住 */
-function pushSaplingStakes(
+export function pushSaplingStakes(
   positions: number[],
   colors: number[],
   spot: PlantingPitSpot,
@@ -269,7 +328,7 @@ function pushSaplingStakes(
 }
 
 /** 插在坑边的铲子：铲头立着进了土，木柄斜着翘起来、顶上一条横把 */
-function pushSpade(positions: number[], colors: number[], spot: SpadeSpot): void {
+export function pushSpade(positions: number[], colors: number[], spot: SpadeSpot): void {
   pushSlab(
     positions,
     colors,
@@ -296,32 +355,51 @@ function pushSpade(positions: number[], colors: number[], spot: SpadeSpot): void
   pushBeam(positions, colors, [fromX, tipY, fromZ], [toX, tipY + 0.012, toZ], 0.009, C.woodDark, 4)
 }
 
-/** 院里的地：家当脚下的土、床边翻出来的土块，边上散几块石头 */
-function pushYardGround(positions: number[], colors: number[]): void {
-  for (const patch of YARD_GROUND) {
-    pushDisc(
-      positions,
-      colors,
-      patch.x,
-      patch.z,
-      patch.radius,
-      10,
-      PATCH_Y,
-      C.dirt,
-      patch.bias,
-      patch.seed,
-    )
-  }
+/** 院里的泥地斑：`index` 按 `YARD_GROUND` 表 —— 施工动画一块块铺时用 */
+export function pushYardDirtPatch(positions: number[], colors: number[], index: number): void {
+  const patch = YARD_GROUND[index]
+  if (patch === undefined) return
+  pushDisc(
+    positions,
+    colors,
+    patch.x,
+    patch.z,
+    patch.radius,
+    10,
+    PATCH_Y,
+    C.dirt,
+    patch.bias,
+    patch.seed,
+  )
+}
+
+/** 床边翻出来的土块：土没拍碎，堆在床沿 */
+export function pushTimberClods(positions: number[], colors: number[]): void {
   for (const clod of CLODS) {
     pushPebble(positions, colors, clod.x, clod.z, clod.size, clod.size * 0.7, C.soilDark, PATCH_Y + 0.003)
   }
-  for (const pebble of PEBBLES) {
-    pushPebble(positions, colors, pebble.x, pebble.z, pebble.size, pebble.size * 0.8, C.stone, PATCH_Y + 0.002)
+}
+
+/** 院里散着的一块石头：`index` 按 `PEBBLES` 表 —— 施工动画一块块放时用 */
+export function pushTimberPebble(positions: number[], colors: number[], index: number): void {
+  const pebble = PEBBLES[index]
+  if (pebble === undefined) return
+  pushPebble(positions, colors, pebble.x, pebble.z, pebble.size, pebble.size * 0.8, C.stone, PATCH_Y + 0.002)
+}
+
+/** 院里的地：家当脚下的土、床边翻出来的土块，边上散几块石头 */
+function pushYardGround(positions: number[], colors: number[]): void {
+  for (let index = 0; index < YARD_GROUND.length; index++) {
+    pushYardDirtPatch(positions, colors, index)
+  }
+  pushTimberClods(positions, colors)
+  for (let index = 0; index < PEBBLES.length; index++) {
+    pushTimberPebble(positions, colors, index)
   }
 }
 
 /** 院子里那只水桶：定植完要浇的那一桶，摆在案子与定植坑之间 */
-function pushYardBarrel(positions: number[], colors: number[]): void {
+export function pushYardBarrel(positions: number[], colors: number[]): void {
   pushBarrel(positions, colors, {
     x: BARREL.x,
     z: BARREL.z,
@@ -332,16 +410,23 @@ function pushYardBarrel(positions: number[], colors: number[]): void {
 }
 
 /** 院子的软阴影：苗床、案子、苗捆、水桶各一块（树影与主格的影子由各自那套画） */
+export const TIMBER_SHADOW = {
+  bed: { x: BED.x, z: BED.z, radius: 0.55 },
+  bench: { x: BENCH.x, z: BENCH.z, radius: 0.62 },
+  bundle: { x: BUNDLE.x, z: BUNDLE.z, radius: 0.42 },
+  barrel: { x: BARREL.x, z: BARREL.z, radius: 0.3 },
+} as const
+
 export function pushTimberShadow(
   positions: number[],
   options: { readonly bed?: boolean } = {},
 ): void {
   const { bed = true } = options
   pushSoftShadow(positions, [
-    ...(bed ? [{ x: BED.x, z: BED.z, radius: 0.55 }] : []),
-    { x: BENCH.x, z: BENCH.z, radius: 0.62 },
-    { x: BUNDLE.x, z: BUNDLE.z, radius: 0.42 },
-    { x: BARREL.x, z: BARREL.z, radius: 0.3 },
+    ...(bed ? [TIMBER_SHADOW.bed] : []),
+    TIMBER_SHADOW.bench,
+    TIMBER_SHADOW.bundle,
+    TIMBER_SHADOW.barrel,
   ])
 }
 

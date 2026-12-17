@@ -28,7 +28,7 @@ import {
   TENT,
   TREES,
 } from '@src/game/models/buildings/lumberCampStyle'
-import { pushLogStack, pushStump } from '@src/game/models/parts/lumberWood'
+import { pushLogStack, pushLogStackRow, pushStump } from '@src/game/models/parts/lumberWood'
 import {
   pushSawmill,
   sawmillDustSpot,
@@ -43,7 +43,7 @@ import {
 import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 树桩上插着的斧头：一截木柄、一块楔形斧头，斧刃朝着要劈的那面 */
-function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
+export function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
   pushBeam(
     positions,
     colors,
@@ -66,7 +66,7 @@ function pushAxe(positions: number[], colors: number[], x: number, z: number, to
 }
 
 /** 斧头桩边劈好的一小垛柴：三根底、两根中、一根顶 —— 都是短柴，不带年轮芯 */
-function pushSplitWood(positions: number[], colors: number[]): void {
+export function pushSplitWood(positions: number[], colors: number[]): void {
   const y = BASE_Y + 0.022
   const rows: readonly { readonly z: number; readonly lift: number; readonly count: number }[] = [
     { z: 0.42, lift: 0, count: 3 },
@@ -92,7 +92,7 @@ function pushSplitWood(positions: number[], colors: number[]): void {
 }
 
 /** 刚锯下来的一截原木：端面朝着镜头，年轮还新 */
-function pushCutLog(positions: number[], colors: number[]): void {
+export function pushCutLog(positions: number[], colors: number[]): void {
   pushLog(
     positions,
     colors,
@@ -105,55 +105,85 @@ function pushCutLog(positions: number[], colors: number[]): void {
   )
 }
 
+/** 原木垛的落位：整垛与逐排码用的是同一份 */
+const LOG_STACK_SPOT = {
+  x: LOG_STACK.x,
+  z: LOG_STACK.z,
+  yaw: LOG_STACK.yaw,
+  rows: LOG_STACK.rows,
+  length: LOG_STACK.length,
+  radius: LOG_STACK.radius,
+} as const
+
+/** 原木垛的一排：`row` 从落地那排往上数 —— 施工动画一排一排码时用 */
+export function pushLumberStackRow(positions: number[], colors: number[], row: number): void {
+  pushLogStackRow(positions, colors, LOG_STACK_SPOT, row)
+}
+
+/** 一个树桩：`index` 按 `STUMPS` 表 —— 施工动画分开摆时用 */
+export function pushLumberStump(positions: number[], colors: number[], index: number): void {
+  const stump = STUMPS[index]
+  if (stump === undefined) return
+  pushStump(positions, colors, stump.x, stump.z, stump.radius, stump.height)
+}
+
+/** 一块石头：`index` 按 `ROCKS` 表 —— 施工动画一块块搬时用 */
+export function pushLumberRock(positions: number[], colors: number[], index: number): void {
+  const rock = ROCKS[index]
+  if (rock === undefined) return
+  pushPebble(positions, colors, rock.x, rock.z, rock.radius, rock.radius * 0.8, PALETTE.stone, BASE_Y * 0.6)
+}
+
 /** 地上的零头：原木垛、树桩、石头 */
 export function pushLumberGoods(
   positions: number[],
   colors: number[],
   stackRows: readonly number[],
 ): void {
-  pushLogStack(positions, colors, {
-    x: LOG_STACK.x,
-    z: LOG_STACK.z,
-    yaw: LOG_STACK.yaw,
-    rows: stackRows,
-    length: LOG_STACK.length,
-    radius: LOG_STACK.radius,
-  })
-  for (const stump of STUMPS) pushStump(positions, colors, stump.x, stump.z, stump.radius, stump.height)
-  for (const rock of ROCKS) {
-    pushPebble(positions, colors, rock.x, rock.z, rock.radius, rock.radius * 0.8, PALETTE.stone, BASE_Y * 0.6)
-  }
+  pushLogStack(positions, colors, { ...LOG_STACK_SPOT, rows: stackRows })
+  for (let index = 0; index < STUMPS.length; index++) pushLumberStump(positions, colors, index)
+  for (let index = 0; index < ROCKS.length; index++) pushLumberRock(positions, colors, index)
 }
+
+/** 建成态的软阴影：帐篷、锯棚、原木垛各一块（树影由树那套自己画） */
+export const LUMBER_SHADOW = {
+  tent: { x: TENT.x, z: TENT.z, radius: 0.9 },
+  sawmill: sawmillShadowSpots(SAWMILL),
+  logStack: { x: LOG_STACK.x, z: LOG_STACK.z, radius: 0.55 },
+} as const
 
 /** 场子的软阴影：帐篷、锯棚、原木垛各一块（树影由树那套自己画） */
 export function pushLumberShadow(positions: number[]): void {
-  pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 0.9 },
-    ...sawmillShadowSpots(SAWMILL),
-    { x: LOG_STACK.x, z: LOG_STACK.z, radius: 0.55 },
-  ])
+  pushSoftShadow(positions, [LUMBER_SHADOW.tent, ...LUMBER_SHADOW.sawmill, LUMBER_SHADOW.logStack])
 }
 
-/** 院子里的地：脚下的土、锯口下面那摊锯末、散着的木屑 */
-function pushYardGround(positions: number[], colors: number[]): void {
-  for (const patch of GROUND) {
-    pushDisc(
-      positions,
-      colors,
-      patch.x,
-      patch.z,
-      patch.radius,
-      12,
-      PATCH_Y,
-      PALETTE.dirt,
-      patch.bias,
-      patch.seed,
-    )
-  }
-  // 锯末：锯片脚下淌出去的一摊浅色碎末，比土亮一档
+/** 院子里的一块泥地斑：`index` 按 `GROUND` 表 —— 施工动画一块块铺时用 */
+export function pushYardDirt(positions: number[], colors: number[], index: number): void {
+  const patch = GROUND[index]
+  if (patch === undefined) return
+  pushDisc(
+    positions,
+    colors,
+    patch.x,
+    patch.z,
+    patch.radius,
+    12,
+    PATCH_Y,
+    PALETTE.dirt,
+    patch.bias,
+    patch.seed,
+  )
+}
+
+/** 锯末：锯片脚下淌出去的一摊浅色碎末，比土亮一档 */
+export function pushSawmillDust(positions: number[], colors: number[]): void {
   const dust = sawmillDustSpot(SAWMILL)
   pushDisc(positions, colors, dust.x, dust.z, 0.15, 9, PATCH_Y + 0.0008, PALETTE.endGrain, 1.02, 4)
   pushDisc(positions, colors, dust.x - 0.07, dust.z + 0.05, 0.09, 7, PATCH_Y + 0.0008, PALETTE.endGrain, 0.98, 8)
+}
+
+/** 地上的木屑：锯口、桩边散着的几片薄木片 */
+export function pushChips(positions: number[], colors: number[]): void {
   for (const [index, chip] of CHIPS.entries()) {
     pushSlab(
       positions,
@@ -166,8 +196,15 @@ function pushYardGround(positions: number[], colors: number[]): void {
   }
 }
 
+/** 院子里的地：脚下的土、锯口下面那摊锯末、散着的木屑 */
+function pushYardGround(positions: number[], colors: number[]): void {
+  for (let index = 0; index < GROUND.length; index++) pushYardDirt(positions, colors, index)
+  pushSawmillDust(positions, colors)
+  pushChips(positions, colors)
+}
+
 /** 栏柱上系的一条赤陶布：一块垂下去的布 + 一个翘起来的角，全场就这一点赤陶 */
-function pushFenceRag(positions: number[], colors: number[]): void {
+export function pushFenceRag(positions: number[], colors: number[]): void {
   pushSlab(
     positions,
     colors,
@@ -188,16 +225,10 @@ function pushFenceRag(positions: number[], colors: number[]): void {
 }
 
 /**
- * 伐木场那一格的家当：帐篷、木栏、锯棚、木料、斧头桩、劈好的柴与刚锯下的一截。
- * 帐篷排在最前 —— 风摆按顶点区间记，后面的件别插到它前面。
- * 伐木场与它的两格升级共用这一份，格子里的摆法一处改两处一起变。
+ * 伐木场那一格除帐篷外的家当：地面、木栏、锯棚、木料、斧头桩、劈好的柴与刚锯下的一截。
+ * 升级施工动画里主格保持不动时，直接用这一份当静件。
  */
-export function pushLumberCamp(
-  positions: number[],
-  colors: number[],
-  tent: TentFabric = LUMBER_TENT,
-): TentSway {
-  const tentSway = pushTent(positions, colors, TENT, 'work1', tent)
+export function pushLumberCampYard(positions: number[], colors: number[]): void {
   pushYardGround(positions, colors)
   pushFence(positions, colors, FENCE)
   pushFenceRag(positions, colors)
@@ -208,6 +239,20 @@ export function pushLumberCamp(
   pushAxe(positions, colors, axeStump.x, axeStump.z, BASE_Y + axeStump.height)
   pushSplitWood(positions, colors)
   pushCutLog(positions, colors)
+}
+
+/**
+ * 伐木场那一格的家当：帐篷、木栏、锯棚、木料、斧头桩、劈好的柴与刚锯下的一截。
+ * 帐篷排在最前 —— 风摆按顶点区间记，后面的件别插到它前面。
+ * 伐木场与它的两格升级共用这一份，格子里的摆法一处改两处一起变。
+ */
+export function pushLumberCamp(
+  positions: number[],
+  colors: number[],
+  tent: TentFabric = LUMBER_TENT,
+): TentSway {
+  const tentSway = pushTent(positions, colors, TENT, 'work1', tent)
+  pushLumberCampYard(positions, colors)
   return tentSway
 }
 
