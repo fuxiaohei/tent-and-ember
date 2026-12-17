@@ -32,14 +32,14 @@ import {
 } from 'three/webgpu'
 import { attribute, mix, uniform } from 'three/tsl'
 import { HEX_CORNERS, HEX_SIZE, tileCenter, type HexPoint, type TileCoord } from '@src/game/core/hex/coords'
-import type { SiteStage } from '@src/game/core/construction'
 import { bonePoseAt, buildProgressOf, type BuildEnter } from '@src/game/core/buildMotion'
 import { needsGroundShadow, poseBuildBone } from '@src/game/render/buildPose'
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import {
   DEFAULT_CROP_STAGE,
-  type BuildId,
   type AssetSpecimen,
+  type AssetStage,
+  type BuildId,
   type CropStage,
 } from '@src/game/core/hex/specimens'
 import { FIELDS } from '@src/game/models/fields/registry'
@@ -86,6 +86,7 @@ import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
+import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -133,7 +134,6 @@ const ONE_TILE: readonly TileCoord[] = [{ col: 0, row: 0 }]
 /** 这件样张铺几格地：双格的几何跨到隔壁格，地面、描边与取景都跟着铺开 */
 function tilesOf(specimen: AssetSpecimen): readonly TileCoord[] {
   if (specimen.kind === 'building') return BUILDINGS[specimen.id].tiles ?? ONE_TILE
-  if (specimen.kind === 'build') return BUILDINGS[specimen.building].tiles ?? ONE_TILE
   return ONE_TILE
 }
 /** 树冠顶端：树模型高度 × 最大缩放；素材页取景的上边缘按它算 */
@@ -156,6 +156,7 @@ const DAY_TINT = new Color('#ffffff')
 const BUILD_SKELETONS = {
   'base-camp-build': buildCampBuildSkeleton,
   'grand-camp-build': buildGrandCampBuildSkeleton,
+  'great-camp-build': buildGreatCampBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {
@@ -172,8 +173,8 @@ export interface AssetPanelHandle {
   setNight(isNight: boolean): void
   /** 换季节（地面与树色重建；`snow` 是雪盖档 —— 素材页的「冬雪」用，四季都不带雪） */
   setSeason(season: SeasonKind, snow: boolean): void
-  /** 换建造阶段（只对建筑样张有意义：地基 / 建造中 / 建成） */
-  setStage(stage: SiteStage): void
+  /** 换建造阶段（只对建筑样张有意义：地基 / 建造中 / 建成 / 施工动画） */
+  setStage(stage: AssetStage): void
   /** 换田地这一茬（只对田地样张有意义：播种 / 成长 / 结果 / 收获完） */
   setCropStage(stage: CropStage): void
   /** 烟的播 / 停（只对有烟的样张有意义：如熏鱼坊的烧鱼堆） */
@@ -370,8 +371,8 @@ export async function createAssetPanel(
   let season: SeasonKind = DEFAULT_SEASON
   /** 雪盖档：只在「冬雪」开，给冬季色板提雪、石与矿点盖顶 */
   let snowed = false
-  /** 当前建造阶段：只对建筑样张有意义 */
-  let stage: SiteStage = 'finished'
+  /** 当前建造阶段与动画档：只对建筑样张有意义 */
+  let stage: AssetStage = 'finished'
   /** 当前这一茬：只对田地样张有意义 */
   let crop: CropStage = DEFAULT_CROP_STAGE
   let fading = false
@@ -605,6 +606,52 @@ export async function createAssetPanel(
 
     if (specimen.kind === 'building') {
       const models = BUILDINGS[specimen.id]
+      if (stage === 'animation' && specimen.animation !== undefined) {
+        // 施工动画：骨架逐块挂进各自的节点，姿态每帧按施工进度摆
+        buildElapsed = 0
+        revealEnter = null
+        revealTop = 1
+        buildBones = BUILD_SKELETONS[specimen.animation]().map((bone) => {
+          const node = new Group()
+          let shadowNode: Group | null = null
+          if (bone.kind === 'parts') {
+            // 揭开线上的骨套进裁剪组：帆布在线下、骨架在线上
+            let host: Group = node
+            if (bone.enter.reveal !== undefined) {
+              const clip = new ClippingGroup()
+              clip.clippingPlanes = [bone.enter.reveal === 'below' ? revealBelow : revealAbove]
+              node.add(clip)
+              host = clip
+            }
+            if (needsGroundShadow(bone)) {
+              shadowNode = new Group()
+              group.add(shadowNode)
+            }
+            mountBuildingParts(host, bone.parts, buildingMaterials, {
+              track: adopt,
+              shadowHost: shadowNode ?? undefined,
+            })
+            mountFireHalo(host, bone.parts, buildingMaterials)
+            if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
+            if (bone.enter.reveal !== undefined) {
+              bone.parts.body.computeBoundingBox()
+              revealTop = Math.max(revealTop, (bone.parts.body.boundingBox?.max.y ?? 1) * 1.03)
+            }
+          } else if (bone.kind === 'flag') {
+            const mesh = new Mesh(adopt(bone.flag.geometry), flagMaterial)
+            mesh.position.set(bone.flag.anchor.x, 0, bone.flag.anchor.z)
+            mesh.rotation.y = bone.flag.yaw
+            node.add(mesh)
+          } else {
+            // 树是树：走树材质，跟着季节变色
+            drawTrees(node, bone.trees)
+          }
+          group.add(node)
+          return { node, shadowNode, enter: bone.enter, anchor: anchorOf(bone) }
+        })
+        animates = true
+        return
+      }
       // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光；
       // 没有建造态的建筑（商队出现点）落去画地基那档
       if (stage === 'construction' && models.construction !== undefined) {
@@ -637,53 +684,6 @@ export async function createAssetPanel(
       animates = true
       // 栏内那几棵树不在建筑几何里：它们是树，跟着季节变色
       drawTrees(group, finished.trees)
-      return
-    }
-
-    if (specimen.kind === 'build') {
-      // 施工动画：骨架逐块挂进各自的节点，姿态每帧按施工进度摆
-      buildElapsed = 0
-      revealEnter = null
-      revealTop = 1
-      buildBones = BUILD_SKELETONS[specimen.id]().map((bone) => {
-        const node = new Group()
-        let shadowNode: Group | null = null
-        if (bone.kind === 'parts') {
-          // 揭开线上的骨套进裁剪组：帆布在线下、骨架在线上
-          let host: Group = node
-          if (bone.enter.reveal !== undefined) {
-            const clip = new ClippingGroup()
-            clip.clippingPlanes = [bone.enter.reveal === 'below' ? revealBelow : revealAbove]
-            node.add(clip)
-            host = clip
-          }
-          if (needsGroundShadow(bone)) {
-            shadowNode = new Group()
-            group.add(shadowNode)
-          }
-          mountBuildingParts(host, bone.parts, buildingMaterials, {
-            track: adopt,
-            shadowHost: shadowNode ?? undefined,
-          })
-          mountFireHalo(host, bone.parts, buildingMaterials)
-          if (bone.enter.kind === 'unfurl') revealEnter = bone.enter
-          if (bone.enter.reveal !== undefined) {
-            bone.parts.body.computeBoundingBox()
-            revealTop = Math.max(revealTop, (bone.parts.body.boundingBox?.max.y ?? 1) * 1.03)
-          }
-        } else if (bone.kind === 'flag') {
-          const mesh = new Mesh(adopt(bone.flag.geometry), flagMaterial)
-          mesh.position.set(bone.flag.anchor.x, 0, bone.flag.anchor.z)
-          mesh.rotation.y = bone.flag.yaw
-          node.add(mesh)
-        } else {
-          // 树是树：走树材质，跟着季节变色
-          drawTrees(node, bone.trees)
-        }
-        group.add(node)
-        return { node, shadowNode, enter: bone.enter, anchor: anchorOf(bone) }
-      })
-      animates = true
       return
     }
 
@@ -975,7 +975,7 @@ export async function createAssetPanel(
       if (next === season && snow === snowed && !fading) return
       startSeasonFade(next, snow)
     },
-    setStage(next: SiteStage): void {
+    setStage(next: AssetStage): void {
       if (next === stage) return
       stage = next
       if (currentSpecimen === null || currentSpecimen.kind !== 'building') return

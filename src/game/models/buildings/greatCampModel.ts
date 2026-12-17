@@ -81,9 +81,8 @@ import { pushTotem } from '@src/game/models/parts/totemModel'
 
 const C = PALETTE
 
-/** 门廊：两根撑杆撑一块带垂感的帆布天幕，檐口垂红腰带幔边，两根拉绳牵到地钉 */
-export function pushPorch(positions: number[], colors: number[]): void {
-  // 撑杆与地钉：建镇后撑杆是石柱；柱头戳出布面一点点（帐篷的杆都压在布上）
+/** 门廊的撑杆：两根石柱，柱头戳出布面一点点（帐篷的杆都压在布上） */
+export function pushPorchPosts(positions: number[], colors: number[]): void {
   for (const side of [-1, 1]) {
     const x = PORCH.x + side * PORCH.postX
     pushBeam(
@@ -96,7 +95,13 @@ export function pushPorch(positions: number[], colors: number[]): void {
       6,
       STONE_TONE.top,
     )
-    // 拉绳：从杆顶斜牵到地钉，绳绷直才像布棚
+  }
+}
+
+/** 门廊的拉绳与地钉：从杆顶斜牵到地钉，绳绷直才像布棚 */
+export function pushPorchRigging(positions: number[], colors: number[]): void {
+  for (const side of [-1, 1]) {
+    const x = PORCH.x + side * PORCH.postX
     const stakeX = PORCH.x + side * 0.46
     const stakeZ = 0.5
     pushBeam(
@@ -118,9 +123,10 @@ export function pushPorch(positions: number[], colors: number[]): void {
       5,
     )
   }
-  // 天幕：沿一条下垂的弧铺四片，随弧取坡 —— 中段比直线再垂一截，
-  // 平着铺一块就成了板；用深一档的帆布，别抢主帐的亮；
-  // 正中压一条红腰带竖纹，跟主帐正中的红条纹呼应 —— 这是帐篷自家的布
+}
+
+/** 门廊的天幕与檐口幔边：沿一条下垂的弧铺四片，红腰带竖纹对着主帐 */
+export function pushPorchCanopy(positions: number[], colors: number[]): void {
   const span = PORCH.frontZ - PORCH.backZ
   const drop = PORCH.backY - PORCH.frontY
   for (let index = 0; index < 4; index++) {
@@ -160,6 +166,13 @@ export function pushPorch(positions: number[], colors: number[]): void {
   )
 }
 
+/** 门廊：两根撑杆撑一块带垂感的帆布天幕，檐口垂红腰带幔边，两根拉绳牵到地钉 */
+export function pushPorch(positions: number[], colors: number[]): void {
+  pushPorchPosts(positions, colors)
+  pushPorchRigging(positions, colors)
+  pushPorchCanopy(positions, colors)
+}
+
 /** 柴垛：劈好的柴两根一叠，平码在塘边（火塘边、篝火边各一处） */
 export function pushLogPile(
   positions: number[],
@@ -186,30 +199,36 @@ export function pushLogPile(
   }
 }
 
-/**
- * 大篝火：一圈大围石 + 七根架成垛的柴 + 灰床 —— 火焰是单独一簇几何
- * （放大 2.2 倍、`flameAt` 落塘心），这里只画不会动的部分。
- */
-export function pushBonfire(positions: number[], colors: number[]): void {
+/** 大篝火的泥地床 */
+export function pushBonfireBed(positions: number[], colors: number[]): void {
   pushDisc(positions, colors, BONFIRE.x, BONFIRE.z, 0.36, 14, PATCH_Y, C.dirt, 1, 3)
+}
+
+/** 大篝火的灰床：点火那一下随火焰一起铺开 */
+export function pushBonfireAsh(positions: number[], colors: number[]): void {
   pushDisc(positions, colors, BONFIRE.x, BONFIRE.z, 0.25, 12, PATCH_Y + 0.001, C.ash, 1, 5)
-  for (let index = 0; index < 10; index++) {
-    const angle = (index / 10) * TAU + 0.2
-    const size = 0.048 + wobble(index, 23) * 0.018
-    const x = BONFIRE.x + Math.cos(angle) * 0.3
-    const z = BONFIRE.z + Math.sin(angle) * 0.3
-    pushPebble(
-      positions,
-      colors,
-      x,
-      z,
-      size,
-      size * 0.85,
-      index % 2 === 0 ? C.stone : C.stoneDark,
-      PATCH_Y + 0.002,
-    )
-  }
-  // 柴垛：七根柴架成一圈，粗头朝外、细头在顶上聚拢
+}
+
+/** 大篝火的一块围石：`index` 定它在圈上的位置、大小与深浅 —— 施工动画一块块搬时用 */
+export function pushBonfireStone(positions: number[], colors: number[], index: number): void {
+  const angle = (index / 10) * TAU + 0.2
+  const size = 0.048 + wobble(index, 23) * 0.018
+  const x = BONFIRE.x + Math.cos(angle) * 0.3
+  const z = BONFIRE.z + Math.sin(angle) * 0.3
+  pushPebble(
+    positions,
+    colors,
+    x,
+    z,
+    size,
+    size * 0.85,
+    index % 2 === 0 ? C.stone : C.stoneDark,
+    PATCH_Y + 0.002,
+  )
+}
+
+/** 大篝火的柴垛：七根柴架成一圈，粗头朝外、细头在顶上聚拢 */
+export function pushBonfireLogs(positions: number[], colors: number[]): void {
   for (let index = 0; index < 7; index++) {
     const angle = (index / 7) * TAU + 0.5
     const fromX = BONFIRE.x + Math.cos(angle) * 0.27
@@ -225,6 +244,17 @@ export function pushBonfire(positions: number[], colors: number[]): void {
       false,
     )
   }
+}
+
+/**
+ * 大篝火：一圈大围石 + 七根架成垛的柴 + 灰床 —— 火焰是单独一簇几何
+ * （放大 2.2 倍、`flameAt` 落塘心），这里只画不会动的部分。
+ */
+export function pushBonfire(positions: number[], colors: number[]): void {
+  pushBonfireBed(positions, colors)
+  pushBonfireAsh(positions, colors)
+  for (let index = 0; index < 10; index++) pushBonfireStone(positions, colors, index)
+  pushBonfireLogs(positions, colors)
 }
 
 /** 坐木：一截立着的短圆木墩，端面是劈开的木色 */
@@ -280,16 +310,8 @@ export function pushRack(positions: number[], colors: number[]): void {
   }
 }
 
-/**
- * 晾衣绳：两根木桩拉一道绳，绳上挂三条布 —— 布条吃风，柔度按垂点离绳的高度给
- * （绳头钉死、下摆摆最开），返回的区间接在帐篷风摆区间后面。
- * `hung = false` 只立桩拉绳 —— 工地态布还没挂。
- */
-export function pushClothesline(
-  positions: number[],
-  colors: number[],
-  hung = true,
-): readonly SwayRange[] {
+/** 晾衣绳的桩与绳：两根木桩拉一道绳 */
+export function pushClotheslineFrame(positions: number[], colors: number[]): void {
   const ax = CLOTHESLINE.ax
   const az = CLOTHESLINE.az
   const bx = CLOTHESLINE.bx
@@ -302,8 +324,19 @@ export function pushClothesline(
     pushBeam(positions, colors, [x, BASE_Y * 0.6, z], [x, top, z], 0.03, STONE_TONE.dark, 6, STONE_TONE.top)
   }
   pushBeam(positions, colors, [ax, top, az], [bx, top, bz], 0.008, C.rope, 5)
+}
+
+/**
+ * 晾衣绳的三条布：挂在绳上，柔度按垂点离绳的高度给（绳头钉死、下摆摆最开）。
+ * 返回的吃风区间以本次 push 的起点为 0。
+ */
+export function pushClotheslineCloths(positions: number[], colors: number[]): readonly SwayRange[] {
+  const ax = CLOTHESLINE.ax
+  const az = CLOTHESLINE.az
+  const bx = CLOTHESLINE.bx
+  const bz = CLOTHESLINE.bz
+  const top = BASE_Y + CLOTHESLINE.height
   const ranges: SwayRange[] = []
-  if (!hung) return ranges
   for (const [index, t] of CLOTHESLINE.strips.entries()) {
     const x = ax + (bx - ax) * t
     const z = az + (bz - az) * t
@@ -324,6 +357,26 @@ export function pushClothesline(
     })
   }
   return ranges
+}
+
+/**
+ * 晾衣绳：两根木桩拉一道绳，绳上挂三条布 —— 布条吃风，柔度按垂点离绳的高度给
+ * （绳头钉死、下摆摆最开），返回的区间接在帐篷风摆区间后面。
+ * `hung = false` 只立桩拉绳 —— 工地态布还没挂。
+ */
+export function pushClothesline(
+  positions: number[],
+  colors: number[],
+  hung = true,
+): readonly SwayRange[] {
+  pushClotheslineFrame(positions, colors)
+  if (!hung) return []
+  const offset = positions.length / 3
+  return pushClotheslineCloths(positions, colors).map((range) => ({
+    ...range,
+    start: range.start + offset,
+    end: range.end + offset,
+  }))
 }
 
 /** 长凳：两条石腿一板石面，朝着院心 —— 建镇后坐的石凳 */
@@ -386,6 +439,32 @@ function pushScaledFlame(
   cores.push(...baseCores)
 }
 
+/** 大篝火的火焰：只有这一处点着，放大 2.2 倍 */
+export function pushBonfireFlame(positions: number[], heights: number[], cores: number[]): void {
+  pushScaledFlame(positions, heights, cores, 2.2)
+}
+
+/** 大篝火的地面光池 */
+export function pushBonfireGlow(positions: number[], colors: number[]): void {
+  pushGlow(positions, colors, BONFIRE.x, BONFIRE.z, 1, GLOW_Y)
+}
+
+/** 主帐专属的金箍：贴在布面剖面上（比营地多一道，讲究一号） */
+export function pushHoop(positions: number[], colors: number[]): void {
+  const hoopRadius = tentRadius(TENT, HOOP_T)
+  pushRingBand(
+    positions,
+    colors,
+    TENT.x,
+    TENT.z,
+    hoopRadius - 0.004,
+    hoopRadius + 0.022,
+    BASE_Y + HOOP_T * TENT.height,
+    TENT.sides,
+    CAMP_TENT.trim,
+  )
+}
+
 /**
  * 大帐脚下的一片软阴影：四顶帐篷、篝火、晾衣绳与两翼的家当各一块
  * （两种状态共用；树影由树那套自己带）。
@@ -433,19 +512,7 @@ export function buildGreatCampGeometry(): FinishedBuilding {
   pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
   pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
   pushTotem(bodyPositions, bodyColors, TOTEM)
-  // 主帐专属的金箍：贴在布面剖面上（比营地多一道，讲究一号）
-  const hoopRadius = tentRadius(TENT, HOOP_T)
-  pushRingBand(
-    bodyPositions,
-    bodyColors,
-    TENT.x,
-    TENT.z,
-    hoopRadius - 0.004,
-    hoopRadius + 0.022,
-    BASE_Y + HOOP_T * TENT.height,
-    TENT.sides,
-    CAMP_TENT.trim,
-  )
+  pushHoop(bodyPositions, bodyColors)
   pushBonfire(bodyPositions, bodyColors)
   for (const stump of STUMPS) pushStump(bodyPositions, bodyColors, stump)
   pushDrum(bodyPositions, bodyColors)
@@ -468,11 +535,11 @@ export function buildGreatCampGeometry(): FinishedBuilding {
   const flamePositions: number[] = []
   const flameHeights: number[] = []
   const flameCores: number[] = []
-  pushScaledFlame(flamePositions, flameHeights, flameCores, 2.2)
+  pushBonfireFlame(flamePositions, flameHeights, flameCores)
 
   const glowPositions: number[] = []
   const glowColors: number[] = []
-  pushGlow(glowPositions, glowColors, BONFIRE.x, BONFIRE.z, 1, GLOW_Y)
+  pushBonfireGlow(glowPositions, glowColors)
 
   const doorGlowPositions: number[] = []
   const doorGlowColors: number[] = []

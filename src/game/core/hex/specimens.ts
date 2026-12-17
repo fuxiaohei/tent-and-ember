@@ -164,30 +164,23 @@ export interface PartSpecimen {
   readonly smoke?: true
 }
 
-/** 一张建筑样张：手作模型，只登记名字、脚下地形与展示哪几档 */
+/** 施工动画 id：一座建筑的施工过程 */
+export type BuildId = 'base-camp-build' | 'grand-camp-build' | 'great-camp-build'
+
+/** 素材页建筑展示档：三档工地阶段 + 施工动画 */
+export type AssetStage = SiteStage | 'animation'
+
+/** 一张建筑样张：手作模型，登记名字、脚下地形、展示哪几档与有没有施工动画 */
 export interface BuildingSpecimen {
   readonly kind: 'building'
   readonly id: BuildingId
   readonly terrain: Terrain
   /** 展示哪几档工地阶段：没给就是三档全出（大营两格一体起，没有地基那档） */
   readonly stages?: readonly SiteStage[]
+  /** 施工动画：有动画的建筑给 BuildId，素材页在建造阶段旁多一档「动画」 */
+  readonly animation?: BuildId
   /** 有烟的建筑：素材页给烟的播 / 停开关 */
   readonly smoke?: true
-}
-
-/** 施工动画样张 id：一座建筑的施工过程 */
-export type BuildId = 'base-camp-build' | 'grand-camp-build'
-
-/**
- * 一张施工动画样张：一座建筑的施工过程循环动画。
- * 施工骨架在 `models/buildings/` 里按建筑各一份，这里只登记叫什么、演哪座建筑、落在哪种地形上。
- */
-export interface BuildSpecimen {
-  readonly kind: 'build'
-  readonly id: BuildId
-  /** 演的是哪座建筑：占地按它取（扩建动画起手是它的前身） */
-  readonly building: BuildingId
-  readonly terrain: Terrain
 }
 
 /**
@@ -258,7 +251,6 @@ export type AssetSpecimen =
   | TerrainSpecimen
   | GroundSpecimen
   | BuildingSpecimen
-  | BuildSpecimen
   | PartSpecimen
   | FieldSpecimen
   | VillagerSpecimen
@@ -354,10 +346,10 @@ export function buildAssetGroups(): AssetGroup[] {
  * 键覆盖所有 `BuildingId`（漏一个编译就报错），键序就是素材页侧栏「Buildings」从上到下的顺序。
  */
 const BUILDING_SHEET = {
-  'base-camp': { terrain: 'grass' },
-  'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
+  'base-camp': { terrain: 'grass', animation: 'base-camp-build' },
+  'grand-camp': { terrain: 'grass', stages: ['construction', 'finished'], animation: 'grand-camp-build' },
   // 大营的三格升级：主格居中，东翼火塘院、西翼帐篷圈
-  'great-camp': { terrain: 'grass', stages: ['construction', 'finished'] },
+  'great-camp': { terrain: 'grass', stages: ['construction', 'finished'], animation: 'great-camp-build' },
   'lumber-camp': { terrain: 'meadow' },
   // 伐木场的两格升级：主格沿用伐木场、隔壁那格是补种的院子
   'timber-camp': { terrain: 'meadow', stages: ['construction', 'finished'] },
@@ -385,33 +377,15 @@ const BUILDING_SHEET = {
   tavern: { terrain: 'grass' },
 } satisfies Record<
   BuildingId,
-  { terrain: Terrain; stages?: readonly SiteStage[]; smoke?: true }
+  { terrain: Terrain; stages?: readonly SiteStage[]; animation?: BuildId; smoke?: true }
 >
 
-/** 施工动画样张：循环动画，紧跟在它演的那座建筑的建成态后面 */
-const BUILD_ANIMATIONS: readonly { readonly after: BuildingId; readonly specimen: BuildSpecimen }[] = [
-  {
-    after: 'base-camp',
-    specimen: { kind: 'build', id: 'base-camp-build', building: 'base-camp', terrain: 'grass' },
-  },
-  {
-    after: 'grand-camp',
-    specimen: { kind: 'build', id: 'grand-camp-build', building: 'grand-camp', terrain: 'grass' },
-  },
-]
-
-export function buildBuildingSpecimens(): (BuildingSpecimen | BuildSpecimen)[] {
-  let sheet: (BuildingSpecimen | BuildSpecimen)[] = (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
+export function buildBuildingSpecimens(): BuildingSpecimen[] {
+  return (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
     kind: 'building' as const,
     id,
     ...BUILDING_SHEET[id],
   }))
-  for (const { after, specimen } of BUILD_ANIMATIONS) {
-    const at = sheet.findIndex((shown) => shown.id === after)
-    if (at < 0) throw new Error(`施工动画样张的宿主建筑不存在：${after}`)
-    sheet = [...sheet.slice(0, at + 1), specimen, ...sheet.slice(at + 1)]
-  }
-  return sheet
 }
 
 /**

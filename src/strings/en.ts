@@ -14,11 +14,11 @@ import type {
   BuildMenuItem,
   BuildMenuTab,
   PlaceBlock,
-  SiteStage,
 } from '@src/game/core/construction'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type {
   AssetGroupId,
+  AssetStage,
   BuildId,
   BuildingId,
   CaravanId,
@@ -933,6 +933,7 @@ export const en = {
     builds: {
       'base-camp-build': 'Base camp construction',
       'grand-camp-build': 'Grand camp expansion',
+      'great-camp-build': 'Great camp expansion',
     } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {
@@ -1034,16 +1035,17 @@ export const en = {
     /** 放大 / 还原 */
     zoom: 'Expand',
     restore: 'Restore',
-    /** 建造阶段切换：只对建筑样张出现 */
+    /** 建造阶段与施工动画切换：只对建筑样张出现 */
     stage: {
       /** 整组的读屏名 */
-      label: 'Build stage',
-      /** 三态的名字 */
+      label: 'Build stages and animation',
+      /** 三档工地阶段 + 施工动画 */
       name: {
         foundation: 'Foundation',
         construction: 'Under construction',
         finished: 'Finished',
-      } satisfies Record<SiteStage, string>,
+        animation: 'Construction animation',
+      } satisfies Record<AssetStage, string>,
     },
     /** 田地四茬：只对田地样张出现 */
     crop: {

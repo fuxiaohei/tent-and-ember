@@ -736,6 +736,7 @@ export const zhCN = {
     builds: {
       'base-camp-build': '营地施工',
       'grand-camp-build': '大营扩建',
+      'great-camp-build': '大帐扩建',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {
@@ -831,10 +832,10 @@ export const zhCN = {
     views: '四个角度：45°、135°、225°、315°',
     zoom: '放大',
     restore: '还原',
-    /** 建造阶段切换：只对建筑样张出现 */
+    /** 建造阶段与施工动画切换：只对建筑样张出现 */
     stage: {
-      label: '建造阶段',
-      name: { foundation: '地基', construction: '建造中', finished: '建成' },
+      label: '建造阶段与动画',
+      name: { foundation: '地基', construction: '建造中', finished: '建成', animation: '施工动画' },
     },
     /** 田地四茬：只对田地样张出现 */
     crop: {

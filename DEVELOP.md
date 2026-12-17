@@ -83,7 +83,7 @@ tech-preview/                技术预览页（不参与构建 / 测试）
 | 经验、里程碑、建城收尾 | `core/{experience,milestones,cityGoals}.ts`、`world/systems/{consumption,milestones,cityGoals,tech}.ts`、`pages/home/{PopulationCard,GoalBar,ChroniclePanel,CityReportPanel}.tsx` |
 | 界面、文案、图标 | `pages/home/`、`strings/`、`ui/` |
 | 建筑 / 村民 / 田地素材 | `models/` 与素材页；建筑造型原则见 `game/models/README.md` |
-| 施工动画素材（素材页「营地施工」「大营扩建」样张） | `core/buildMotion.ts`（时间轴）、`models/buildings/{campBuildModel,grandCampBuildModel}.ts`（施工骨架，共用件 `models/buildings/buildSkeletonKit.ts`）、`render/{assetScene,buildPose}.ts`（挂骨与逐帧姿态）；样张登记在 `core/hex/specimens.ts`；规则与风格见 `docs/20261217-施工动画设计规则.md` |
+| 施工动画素材（素材页建筑样张的动画档：营地施工 / 大营扩建 / 大帐扩建） | `core/buildMotion.ts`（时间轴）、`models/buildings/{campBuildModel,grandCampBuildModel,greatCampBuildModel}.ts`（施工骨架，共用件 `models/buildings/buildSkeletonKit.ts`）、`render/{assetScene,buildPose}.ts`（挂骨与逐帧姿态）；样张登记在 `core/hex/specimens.ts`；规则与风格见 `docs/20261217-施工动画设计规则.md` |
 | 地形素材（素材页「地表」样张；游戏地表的草皮 / 水面 / 草叶 / 小花与镜头 LOD） | `models/terrain/`、`render/{sceneTerrain,terrainSurfaceMaterial,bladeMaterial}.ts`；样张登记在 `core/hex/specimens.ts` |
 | 声音 | `audio/`；配乐只产事件，不碰 AudioContext |
 

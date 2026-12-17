@@ -69,3 +69,19 @@ describe('地面素材样张', () => {
     }).toEqual({ unique: true, duplicates: [] })
   })
 })
+
+describe('建筑样张的施工动画档', () => {
+  it('三座营地各带一条施工动画，动画不再单列成样张', () => {
+    const buildings = buildAssetGroups().find((group) => group.id === 'buildings')!.specimens
+    const animated = buildings.flatMap((specimen) =>
+      specimen.kind === 'building' && specimen.animation !== undefined
+        ? [[specimen.id, specimen.animation] as const]
+        : [],
+    )
+    expect(animated).toEqual([
+      ['base-camp', 'base-camp-build'],
+      ['grand-camp', 'grand-camp-build'],
+      ['great-camp', 'great-camp-build'],
+    ])
+  })
+})

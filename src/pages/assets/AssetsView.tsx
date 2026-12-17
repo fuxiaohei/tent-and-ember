@@ -18,13 +18,14 @@ import {
   type AssetGroupId,
   type AssetId,
   type AssetSpecimen,
+  type AssetStage,
   type BuildingId,
   type CropStage,
   type GroundSpecimen,
   type PartFamily,
   type PartSpecimen,
 } from '@src/game/core/hex/specimens'
-import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
+import { SITE_STAGES } from '@src/game/core/construction'
 import { PANEL_AZIMUTHS, createAssetPanel, type AssetPanelHandle } from '@src/game/render/assetScene'
 import { strings } from '@src/strings'
 import { Dropdown, type DropdownOption } from '@src/ui/Dropdown'
@@ -167,8 +168,8 @@ export function AssetsView() {
   const [season, setSeason] = createSignal<AssetSeason>(initial.season)
   /** 白天 / 夜晚：夜里底色压暗，火堆的光才看得出来 */
   const [night, setNight] = createSignal(initial.time === 'night')
-  /** 建造阶段：地基 / 建造中 / 建成；只对建筑样张有意义 */
-  const [stage, setStage] = createSignal<SiteStage>(initial.stage)
+  /** 建造阶段与施工动画：只对建筑样张有意义 */
+  const [stage, setStage] = createSignal<AssetStage>(initial.stage)
   /** 这一茬：播种 / 成长 / 结果 / 收获完；只对田地样张有意义 */
   const [crop, setCrop] = createSignal<CropStage>(initial.crop)
   /** 烟的播 / 停；只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
@@ -193,17 +194,30 @@ export function AssetsView() {
   /** 当前样张在一格里画了多少三角形（四格一样，只取第一格报的数） */
   const [triangles, setTriangles] = createSignal<number | null>(null)
 
-  /** 每个建造阶段一个图标 */
-  const STAGE_ICONS: Record<SiteStage, Component<IconProps>> = {
+  /** 每个建造阶段与动画档一个图标 */
+  const STAGE_ICONS: Record<AssetStage, Component<IconProps>> = {
     foundation: IconStake,
     construction: IconHammer,
     finished: IconTent,
+    animation: IconPlay,
   }
 
-  /** 当前样张展示哪几档工地阶段：没登记的建筑三档全出 */
-  const stageList = (): readonly SiteStage[] => {
+  /** 当前样张展示哪几档：没登记阶段档的建筑三档全出；有施工动画的末尾接一档动画 */
+  const stageList = (): readonly AssetStage[] => {
     const specimen = current()
-    return specimen.kind === 'building' ? (specimen.stages ?? SITE_STAGES) : SITE_STAGES
+    if (specimen.kind !== 'building') return SITE_STAGES
+    const stages: readonly AssetStage[] = specimen.stages ?? SITE_STAGES
+    return specimen.animation === undefined ? stages : [...stages, 'animation']
+  }
+
+  /** 阶段按钮的提示：动画档点名这一座的施工动画（营地施工 / 大营扩建 / 大帐扩建） */
+  const stageName = (value: AssetStage): string => {
+    if (value === 'animation') {
+      const specimen = current()
+      const animation = specimen.kind === 'building' ? specimen.animation : undefined
+      if (animation !== undefined) return strings.assets.builds[animation]
+    }
+    return strings.assets.stage.name[value]
   }
 
   /** 田地的四茬各一个图标 */
@@ -221,7 +235,6 @@ export function AssetsView() {
 
   const nameOf = (specimen: AssetSpecimen): string => {
     if (specimen.kind === 'building') return strings.assets.buildings[specimen.id]
-    if (specimen.kind === 'build') return strings.assets.builds[specimen.id]
     if (specimen.kind === 'terrain') return strings.assets.terrain[specimen.id]
     if (specimen.kind === 'part') return strings.assets.parts[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
@@ -487,8 +500,8 @@ export function AssetsView() {
                         type="button"
                         class="assets_stage-button"
                         classList={{ 'assets_stage-button-on': stage() === value }}
-                        title={strings.assets.stage.name[value]}
-                        aria-label={strings.assets.stage.name[value]}
+                        title={stageName(value)}
+                        aria-label={stageName(value)}
                         aria-pressed={stage() === value ? 'true' : 'false'}
                         onClick={() => setStage(value)}
                       >

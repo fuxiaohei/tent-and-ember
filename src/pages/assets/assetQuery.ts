@@ -3,11 +3,16 @@
  * 刷新、分享、收藏都回到同一屏。
  *
  * 参数：`asset` 哪一件（`icons-<档>` 是图标墙，不对应样张）、`season` 哪一季（多一档只在素材页有的 `winter-snow`）、
- * `time` 白天还是夜里、`stage` 建造到哪一步、
+ * `time` 白天还是夜里、`stage` 建造到哪一步或 `animation` 施工动画、
  * `crop` 田里长到哪一茬、`young` 树林是不是看幼林。认不出的值当作没给，落回缺省。
  */
-import { SITE_STAGES, type SiteStage } from '@src/game/core/construction'
-import { CROP_STAGES, DEFAULT_CROP_STAGE, type CropStage } from '@src/game/core/hex/specimens'
+import { SITE_STAGES } from '@src/game/core/construction'
+import {
+  CROP_STAGES,
+  DEFAULT_CROP_STAGE,
+  type AssetStage,
+  type CropStage,
+} from '@src/game/core/hex/specimens'
 import {
   DEFAULT_SEASON,
   SEASON_ORDER,
@@ -42,7 +47,7 @@ export interface AssetView {
   readonly asset: string | null
   readonly season: AssetSeason
   readonly time: TimeOfDay
-  readonly stage: SiteStage
+  readonly stage: AssetStage
   readonly crop: CropStage
   /** 烟的播 / 停：只对有烟的样张有意义 */
   readonly smoke: SmokeMode
@@ -76,7 +81,10 @@ export function parseAssetView(search: string): AssetView {
     asset: asset !== null && asset !== '' ? asset : null,
     season: ASSET_SEASON_ORDER.find((value) => value === season) ?? DEFAULT_ASSET_VIEW.season,
     time: time === 'night' ? 'night' : 'day',
-    stage: SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage,
+    stage:
+      stage === 'animation'
+        ? 'animation'
+        : (SITE_STAGES.find((value) => value === stage) ?? DEFAULT_ASSET_VIEW.stage),
     crop: CROP_STAGES.find((value) => value === crop) ?? DEFAULT_ASSET_VIEW.crop,
     smoke: smoke === 'stop' ? 'stop' : 'play',
     young: young === '1',

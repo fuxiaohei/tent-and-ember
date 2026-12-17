@@ -110,7 +110,7 @@
   background: #f7f7f5;
 }
 
-/* 建造阶段：白框里三个小图标，当前阶段压深 */
+/* 建造阶段与施工动画：白框里一排小图标，当前档压深 */
 .assets_stage {
   display: inline-flex;
   align-items: stretch;
