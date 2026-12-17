@@ -4,7 +4,7 @@
 
 > TS 参考：`../tiny-town` 冻结在 **v0.4.8（rev `354c5b9`，2026-12-15 阶段边界；远端 tag 未推时以该发布提交为准）**；对拍语料 16 场景已按该 rev 重生成并全绿（`testdata/golden/traces/README.md`）。
 
-**状态：P0–P7B、P8.1、P8.2、P8.3 完成（v0.4.8 parity 基线，**RC `0.1.0-rc.1`** 四端包已产出）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成；P8.1 清单复核已签字，P8.2 已收口全部 P0/P1/P2 缺口（macOS plist 临时护栏、音频切季 crossfade/后台暂停+单测、DebugBar DEV 门控、新面板中文截图补全与 i18n 对差修正、文档清理）。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8.3 RC 已完成：版本 `0.1.0-rc.1`、发布说明与回滚方案见 [RELEASE.md](RELEASE.md)（四端包在 `cmd/tiny-town/dist/releases/`，Web 回滚包保留在 `cmd/tiny-town/dist/rollback/0.1.0/`）；v0.4.8 parity 清单见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。P8.4（并行/切换观察）待安排。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
+**状态：P0–P7B、P8.1、P8.2、P8.3 完成（v0.4.8 parity 基线，**RC `0.1.0-rc.1`** 四端包已产出）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成；P8.1 清单复核已签字，P8.2 已收口全部 P0/P1/P2 缺口（macOS plist 临时护栏、音频切季 crossfade/后台暂停+单测、DebugBar DEV 门控、新面板中文截图补全与 i18n 对差修正、文档清理）。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8.3 RC 已完成：版本 `0.1.0-rc.1`、发布说明与回滚方案见 [RELEASE.md](RELEASE.md)（四端包在 `cmd/tiny-town/dist/releases/`，Web 回滚包保留在 `cmd/tiny-town/dist/rollback/0.1.0/`）；v0.4.8 parity 清单见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。P8.4 并行/切换观察方案与工具已就绪：见 [docs/p8.4-parallel-rollout.md](docs/p8.4-parallel-rollout.md)（监控矩阵/巡检节奏/反馈分诊/旧 Web 保留一个版本周期/退出标准）、`scripts/verify-release.mjs` 自检与 `.github/ISSUE_TEMPLATE/bug_report.md` 反馈模板；真实线上观察窗口待发布执行并回填记录。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
 
 ## 品牌边界（v0.4.8）
 
@@ -55,6 +55,7 @@
 | `testdata/golden` | 跨语言对拍基准（`models/` 模型层、`render/` 按季现算的颜色、`traces/` 场景） |
 | `spike/` | P0 各 spike 与 P3.3 换季 spike（`spike/season`：可直接搬进 P4 的树批次 / 地面色板 / 换季状态机） |
 | `RELEASE.md` | RC 发布说明、产物/校验和、已接受限制与回滚方案（保留 Web 版） |
+| `docs/p8.4-parallel-rollout.md` | P8.4 并行运行/切换观察手册：旧 Web 保留一个版本周期、监控/反馈/退出标准 |
 
 ## 常用命令
 

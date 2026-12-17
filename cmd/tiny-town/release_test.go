@@ -49,4 +49,15 @@ func TestReleaseVersionAndMetadata(t *testing.T) {
 	if !strings.Contains(release, "回滚") {
 		t.Error("RELEASE.md 缺回滚方案")
 	}
+	rollout := read("docs/p8.4-parallel-rollout.md")
+	for _, need := range []string{"旧 Web", "一个版本周期", "监控", "反馈", "回滚", "退出标准", "scripts/verify-release.mjs"} {
+		if !strings.Contains(rollout, need) {
+			t.Errorf("docs/p8.4-parallel-rollout.md 缺 %q", need)
+		}
+	}
+	for _, rel := range []string{".github/ISSUE_TEMPLATE/bug_report.md", "scripts/verify-release.mjs"} {
+		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
+			t.Errorf("缺 P8.4 交付物 %s：%v", rel, err)
+		}
+	}
 }

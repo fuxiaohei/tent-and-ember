@@ -71,6 +71,8 @@ node ../../scripts/package-macos.mjs -release-notes "$PWD/../../RELEASE.md"
 
 **回滚后动作**：保留故障包与日志（`~/Library/Logs`/应用日志/浏览器 console）；在 `docs/parity-v0.4.8.md` 或下一 RC 发布说明记录原因与修复；确认数据未丢后再恢复新版本发布。
 
+**并行观察期**：切换后的监控矩阵、巡检节奏、反馈分诊（`.github/ISSUE_TEMPLATE/bug_report.md`）、旧 Web 保留一个版本周期的退出标准与记录表见 [`docs/p8.4-parallel-rollout.md`](docs/p8.4-parallel-rollout.md)；每周用 `node scripts/verify-release.mjs` 复核 RC/回滚归档完整性。
+
 ### RC 校验和（`cmd/tiny-town/dist/releases/`，2026-12-16）
 
 | 文件 | 字节 | SHA-256 |
