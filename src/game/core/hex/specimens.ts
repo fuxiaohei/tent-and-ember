@@ -386,7 +386,7 @@ const BUILDING_SHEET = {
   smokehouse: { terrain: 'grass', smoke: true },
   plantation: { terrain: 'meadow' },
   residence: { terrain: 'grass', animation: 'residence-build' },
-  // 居所的两格升级：主格沿用居所（换石栏与深一档帆布），隔壁那格是住人的院子
+  // 居所的两格升级：主格沿用居所（只换石栏），隔壁那格是住人的院子
   'stone-residence': { terrain: 'grass', animation: 'stone-residence-build' },
   tavern: { terrain: 'grass' },
 } satisfies Record<

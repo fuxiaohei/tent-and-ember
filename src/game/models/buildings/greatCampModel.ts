@@ -42,7 +42,7 @@ import {
   type SwayRange,
 } from '@src/game/models/kit/geometry'
 import { pushFireRing, pushFireplaceUnlit } from '@src/game/models/buildings/campModel'
-import { CAMP_TENT, TOTEM } from '@src/game/models/buildings/campStyle'
+import { CAMP_TENT } from '@src/game/models/buildings/campStyle'
 import {
   BACK_FENCE,
   BENCH,
@@ -67,6 +67,7 @@ import {
   STUB_WEST_FENCE,
   STUMPS,
   TENT,
+  TOTEM,
   WING_TREES,
   WOOD_PILE,
   YARD_HEARTH,

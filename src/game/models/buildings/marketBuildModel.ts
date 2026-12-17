@@ -15,15 +15,18 @@
  * 位置、比例、配色与建成态同一份（`marketStyle.ts`），件的画法在各自的模型文件里 ——
  * 这里只排顺序与时间窗；姿态插值在 `core/buildMotion.ts`，挂节点在 `render/assetScene.ts`。
  */
-import type { BuildEnter } from '@src/game/core/buildMotion'
+import { shifted, type BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
-import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushLog } from '@src/game/models/kit/primitives'
+import { GLOW_Y } from '@src/game/models/kit/palette'
 import { pushFencePostAt, pushFenceRails } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import {
+  pushScaffoldPlank,
+  pushScaffoldTrestle,
   skeletonBoneFactory,
   shadowGeometryOf,
+  tentCanvasBoneFactory,
+  withUntil,
   type ShadowSpot,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import { buildFoundationStages } from '@src/game/models/buildings/foundationModel'
@@ -64,14 +67,9 @@ import {
 import { pushBasketAt } from '@src/game/models/buildings/plantationModel'
 import {
   pushCanvasRoll,
-  pushTent,
   pushTentFrame,
-  pushTentGlow,
   tentRadius,
-  tentSwayRanges,
 } from '@src/game/models/parts/tentModel'
-
-const C = PALETTE
 
 /** 帆布卷搁在帐篷脚边的角度（弧度）：与工地态同一处 */
 const ROLL_ANGLE = 0.35
@@ -100,18 +98,6 @@ const BASKET_SPAN = 0.04
 const TEAR_FIRST = 1.012
 const TEAR_LAST = 1.128
 
-/** 给错帧排队的骨：在基准时间窗上往后挪 `offset` */
-function shifted(enter: BuildEnter, offset: number): BuildEnter {
-  return offset === 0 ? enter : { ...enter, at: enter.at + offset }
-}
-
-/** 给已经存在、要退场的骨补上拆场时刻 */
-function withUntil(bone: BuildBone, until: number): BuildBone {
-  const enter = { ...bone.enter, until }
-  if (bone.kind === 'parts') return { ...bone, enter }
-  if (bone.kind === 'flag') return { ...bone, enter }
-  return { ...bone, enter }
-}
 
 /**
  * 时间窗（施工进度 0~1，拆场段越过 1）：五拍之间各留 0.02~0.03 空当，一拍一个主意。
@@ -150,63 +136,13 @@ const TIMELINE = {
   tree: { kind: 'grow', at: 0.9, span: 0.05 },
 } as const satisfies Record<string, BuildEnter>
 
-/** 施工踏架的马凳：两条 A 字腿顶一根横杠 —— 铺布时垫脚，布撑完拆走 */
-function pushScaffoldTrestle(positions: number[], colors: number[]): void {
-  const { x, z } = SCAFFOLD
-  for (const side of [-1, 1]) {
-    pushBeam(
-      positions,
-      colors,
-      [x - 0.06, BASE_Y * 0.6, z + side * 0.15],
-      [x, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.wood : C.bark,
-      6,
-      C.endGrain,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [x + 0.1, BASE_Y * 0.6, z + side * 0.15],
-      [x + 0.03, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.bark : C.wood,
-      6,
-      C.endGrain,
-    )
-  }
-  pushBeam(
-    positions,
-    colors,
-    [x, BASE_Y + 0.27, z - 0.1],
-    [x + 0.03, BASE_Y + 0.27, z + 0.1],
-    0.014,
-    C.woodLight,
-    6,
-    C.endGrain,
-  )
-}
-
-/** 跳板：从马凳顶斜靠到帐篷的裙边上，人踩着够得着布 */
-function pushScaffoldPlank(positions: number[], colors: number[]): void {
-  pushLog(
-    positions,
-    colors,
-    [SCAFFOLD.x, BASE_Y + 0.28, SCAFFOLD.z],
-    [TENT.x + 0.1, BASE_Y + 0.44, TENT.z + 0.19],
-    0.026,
-    4,
-    C.woodLight,
-    false,
-  )
-}
-
 /** 建一座市场的施工骨架：骨按施工顺序排，位置都以格心为原点 */
 export function buildMarketBuildSkeleton(): readonly BuildBone[] {
   const bones: BuildBone[] = []
   const boneOf = skeletonBoneFactory('market-build')
   const shadowGeometry = (name: string, spots: readonly ShadowSpot[]) =>
     shadowGeometryOf(`market-build-${name}-shadow`, spots)
+  const tentBone = tentCanvasBoneFactory('market-build')
 
   // ① 场地：先放线，再夯场坪，最后落定位石与料堆；货摊脚下先踩出一块泥地
   const foundation = buildFoundationStages()
@@ -364,35 +300,26 @@ export function buildMarketBuildSkeleton(): readonly BuildBone[] {
     ),
   )
   bones.push(
-    boneOf(TIMELINE.scaffold, 'scaffold', pushScaffoldTrestle, [
-      { x: SCAFFOLD.x, z: SCAFFOLD.z, radius: 0.22 },
-    ]),
+    boneOf(
+      TIMELINE.scaffold,
+      'scaffold',
+      (positions, colors) => pushScaffoldTrestle(positions, colors, SCAFFOLD),
+      [{ x: SCAFFOLD.x, z: SCAFFOLD.z, radius: 0.22 }],
+    ),
   )
-  bones.push(boneOf(TIMELINE.scaffoldPlank, 'scaffold-plank', pushScaffoldPlank, []))
+  bones.push(
+    boneOf(
+      TIMELINE.scaffoldPlank,
+      'scaffold-plank',
+      (positions, colors) => pushScaffoldPlank(positions, colors, SCAFFOLD, { x: TENT.x + 0.1, z: TENT.z + 0.19 }),
+      [],
+    ),
+  )
 
   // ④ 铺布：帆布卷摊开到帐篷脚下，再沿揭开线撑上骨架（骨架在线上让位）
-  {
-    const positions: number[] = []
-    const colors: number[] = []
-    const sway = pushTent(positions, colors, TENT, 'living', MARKET_TENT)
-    const glowPositions: number[] = []
-    const glowColors: number[] = []
-    pushTentGlow(glowPositions, glowColors, TENT, sway, { floorY: GLOW_Y })
-    bones.push({
-      kind: 'parts',
-      parts: {
-        body: buildingGeometryOf(
-          positions,
-          colors,
-          'market-build-tent',
-          tentSwayRanges(sway, TENT),
-        ),
-        shadow: shadowGeometry('tent', [MARKET_SHADOW.tent]),
-        doorGlow: buildingGeometryOf(glowPositions, glowColors, 'market-build-door-glow'),
-      },
-      enter: TIMELINE.tent,
-    })
-  }
+  bones.push(
+    tentBone(TIMELINE.tent, 'tent', TENT, 'living', MARKET_TENT, [MARKET_SHADOW.tent]),
+  )
 
   // ⑤ 落成：旗杆扣帽、招牌旗升起；火塘点着（旧围石与柴同时让位）；三棵松错开种下
   bones.push(

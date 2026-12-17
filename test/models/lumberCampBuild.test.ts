@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
+import { partsGeometryOf, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberCampBuildModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 
@@ -34,39 +35,12 @@ describe('伐木场施工骨架', () => {
 
   it('落定帧的可见件与建成态同形：本体 / 阴影 / 门洞暖光与树一致', () => {
     const bones = buildLumberCampBuildSkeleton()
-    const settled = bones.filter(
-      (bone) =>
-        bone.kind === 'parts' &&
-        bonePoseAt(bone.enter, 1).visible &&
-        // 骨架由揭开线裁掉，不算落定帧的可见件
-        bone.enter.reveal !== 'above',
-    )
-    const bodyCount = settled.reduce(
-      (total, bone) => total + (bone.kind === 'parts' ? bone.parts.body.getAttribute('position').count : 0),
-      0,
-    )
-    const shadowCount = settled.reduce(
-      (total, bone) => total + (bone.kind === 'parts' ? bone.parts.shadow.getAttribute('position').count : 0),
-      0,
-    )
-    const doorGlowCount = settled.reduce(
-      (total, bone) =>
-        total + (bone.kind === 'parts' ? (bone.parts.doorGlow?.getAttribute('position').count ?? 0) : 0),
-      0,
-    )
-    const trees = bones
-      .filter((bone) => bone.kind === 'trees' && bonePoseAt(bone.enter, 1).visible)
-      .flatMap((bone) => (bone.kind === 'trees' ? bone.trees : []))
     const finished = buildLumberCampGeometry()
     expect({
-      body: bodyCount,
-      shadow: shadowCount,
-      doorGlow: doorGlowCount,
-      trees: trees.map((tree) => [tree.x, tree.z]),
+      geometry: visibleGeometry(bones, 1),
+      trees: visibleTrees(bones, 1).map((tree) => [tree.x, tree.z]),
     }).toEqual({
-      body: finished.parts.body.getAttribute('position').count,
-      shadow: finished.parts.shadow.getAttribute('position').count,
-      doorGlow: finished.parts.doorGlow!.getAttribute('position').count,
+      geometry: partsGeometryOf(finished.parts),
       trees: finished.trees.map((tree) => [tree.x, tree.z]),
     })
   })

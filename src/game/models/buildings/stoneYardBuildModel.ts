@@ -18,16 +18,20 @@
  * 位置、比例、配色与建成态同一份（`stoneYardStyle.ts` / `quarryStyle.ts`），
  * 件的画法在各自的模型文件里 —— 这里只排顺序与时间窗。
  */
-import type { BuildEnter } from '@src/game/core/buildMotion'
+import { shifted, type BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
-import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushCone, pushLog } from '@src/game/models/kit/primitives'
 import { fenceLinePosts, pushFenceLinePost, pushFenceLineRails } from '@src/game/models/kit/fence'
-import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
+
 import {
+  oldPresentEnter,
+  pushPlanStakes,
+  pushScaffoldPlank,
+  pushScaffoldTrestle,
+  pushTimberKit,
   skeletonBoneFactory,
-  shadowGeometryOf,
-  type ShadowSpot,
+  STATIC_ENTER,
+  tentCanvasBoneFactory,
+  withUntil,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import {
   QUARRY_SHADOW,
@@ -66,19 +70,11 @@ import {
 } from '@src/game/models/buildings/stoneYardModel'
 import {
   pushCanvasRoll,
-  pushTent,
   pushTentFrame,
   tentRadius,
-  tentSwayRanges,
 } from '@src/game/models/parts/tentModel'
 import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
-const C = PALETTE
-
-/** 起手就在、扩建全程不动的件：窗开在 0、零时长落定 */
-const STATIC: BuildEnter = { kind: 'grow', at: 0, span: 0 }
-/** 起手就有、开工后换走的旧件：零时长落定，到 `until` 硬切退场 */
-const OLD_PRESENT = (until: number): BuildEnter => ({ kind: 'grow', at: 0, span: 0, until })
 
 /** 帆布卷搁在帐篷脚边的角度（弧度）：与采石场施工同一处 */
 const ROLL_ANGLE = 0.35
@@ -113,21 +109,6 @@ const RESTORE_AT = 1.116
 const RESTORE_SPAN = 0.015
 
 const boneOf = skeletonBoneFactory('stone-yard-build')
-const shadowGeometry = (name: string, spots: readonly ShadowSpot[]) =>
-  shadowGeometryOf(`stone-yard-build-${name}-shadow`, spots)
-
-/** 给错帧排队的骨：在基准时间窗上往后挪 `offset` */
-function shifted(enter: BuildEnter, offset: number): BuildEnter {
-  return offset === 0 ? enter : { ...enter, at: enter.at + offset }
-}
-
-/** 给已经存在、要退场的骨补上拆场时刻 */
-function withUntil(bone: BuildBone, until: number): BuildBone {
-  const enter = { ...bone.enter, until }
-  if (bone.kind === 'parts') return { ...bone, enter }
-  if (bone.kind === 'flag') return { ...bone, enter }
-  return { ...bone, enter }
-}
 
 /**
  * 时间窗（施工进度 0~1，拆场段越过 1）：五拍之间各留 0.02~0.03 空当，一拍一个主意。
@@ -162,132 +143,13 @@ const TIMELINE = {
   tree: { kind: 'grow', at: 0.91, span: 0.05 },
 } as const satisfies Record<string, BuildEnter>
 
-/** 放线：新院栏线转折点各插一根小木桩、桩间拉一道细绳 */
-function pushLayoutStakes(positions: number[], colors: number[]): void {
-  for (const [index, peg] of YARD_FENCE.points.entries()) {
-    pushBeam(
-      positions,
-      colors,
-      [peg.x, BASE_Y * 0.5, peg.z],
-      [peg.x, BASE_Y + 0.14, peg.z],
-      0.012,
-      index % 2 === 0 ? C.wood : C.woodLight,
-      5,
-      C.endGrain,
-    )
-    pushCone(positions, colors, peg.x, peg.z, 0.014, BASE_Y + 0.135, 0.018, 5, C.endGrain)
-  }
-  for (let index = 0; index < YARD_FENCE.points.length - 1; index++) {
-    const from = YARD_FENCE.points[index]!
-    const to = YARD_FENCE.points[index + 1]!
-    pushBeam(
-      positions,
-      colors,
-      [from.x, BASE_Y + 0.1, from.z],
-      [to.x, BASE_Y + 0.1, to.z],
-      0.005,
-      C.rope,
-      4,
-    )
-  }
-}
-
-/** 修栏与搭跳板的木料：三根原木码成两层，搁在院子入口内侧 */
-function pushTimberStack(positions: number[], colors: number[]): void {
-  const at = localFrame(KIT_SPOT.x, KIT_SPOT.z, KIT_SPOT.yaw)
-  for (const [across, lift] of [
-    [-0.045, 0],
-    [0.045, 0],
-    [0, 0.048],
-  ] as const) {
-    const [fromX, fromZ] = at(-0.18, across)
-    const [toX, toZ] = at(0.18, across)
-    pushLog(
-      positions,
-      colors,
-      [fromX, BASE_Y + 0.026 + lift, fromZ],
-      [toX, BASE_Y + 0.026 + lift, toZ],
-      0.026,
-      7,
-      across === 0 ? C.bark : C.woodLight,
-      false,
-    )
-  }
-}
-
-/** 施工踏架的马凳：两条 A 字腿顶一根横杠 —— 换布时垫脚，布撑完拆走 */
-function pushScaffoldTrestle(positions: number[], colors: number[]): void {
-  const { x, z } = SCAFFOLD
-  for (const side of [-1, 1]) {
-    pushBeam(
-      positions,
-      colors,
-      [x - 0.06, BASE_Y * 0.6, z + side * 0.15],
-      [x, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.wood : C.bark,
-      6,
-      C.endGrain,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [x + 0.1, BASE_Y * 0.6, z + side * 0.15],
-      [x + 0.03, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.bark : C.wood,
-      6,
-      C.endGrain,
-    )
-  }
-  pushBeam(
-    positions,
-    colors,
-    [x, BASE_Y + 0.27, z - 0.1],
-    [x + 0.03, BASE_Y + 0.27, z + 0.1],
-    0.014,
-    C.woodLight,
-    6,
-    C.endGrain,
-  )
-}
-
-/** 跳板：从马凳顶斜靠到帐篷的裙边上，人踩着够得着布 */
-function pushScaffoldPlank(positions: number[], colors: number[]): void {
-  pushLog(
-    positions,
-    colors,
-    [SCAFFOLD.x, BASE_Y + 0.28, SCAFFOLD.z],
-    [SCAFFOLD.x + 0.12, BASE_Y + 0.44, SCAFFOLD.z - 0.18],
-    0.026,
-    4,
-    C.woodLight,
-    false,
-  )
-}
+const tentBone = tentCanvasBoneFactory('stone-yard-build')
 
 /** 主帐的整顶帆布骨：本体（吃风区间）、脚下软阴影与门洞暖光 */
 function tentPartsBone(enter: BuildEnter, name: string, fabric: TentFabric): BuildBone {
-  const positions: number[] = []
-  const colors: number[] = []
-  const sway = pushTent(positions, colors, TENT, 'work3', fabric)
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushQuarryGlow(glowPositions, glowColors, sway)
-  return {
-    kind: 'parts',
-    parts: {
-      body: buildingGeometryOf(
-        positions,
-        colors,
-        `stone-yard-build-${name}`,
-        tentSwayRanges(sway, TENT),
-      ),
-      shadow: shadowGeometry(name, [QUARRY_SHADOW.tent]),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, `stone-yard-build-${name}-door-glow`),
-    },
-    enter,
-  }
+  return tentBone(enter, name, TENT, 'work3', fabric, [QUARRY_SHADOW.tent], {
+    glow: pushQuarryGlow,
+  })
 }
 
 /** 建石料场的扩建骨架：骨按扩建顺序排，位置都以主格格心为原点（新院在 ANNEX_X） */
@@ -296,18 +158,32 @@ export function buildStoneYardBuildSkeleton(): readonly BuildBone[] {
 
   // —— 起手就有的建成采石场：主格除帐篷外的家当、旧灰白主帐、三棵主格松树，全程不动 ——
   bones.push(
-    boneOf(STATIC, 'main-quarry', pushQuarryYard, [
+    boneOf(STATIC_ENTER, 'main-quarry', pushQuarryYard, [
       QUARRY_SHADOW.stack,
       QUARRY_SHADOW.boulder,
       QUARRY_SHADOW.rubble,
     ]),
   )
-  bones.push(tentPartsBone(OLD_PRESENT(TIMELINE.tent.at), 'old-tent', QUARRY_TENT))
-  bones.push({ kind: 'trees', trees: QUARRY_TREES, enter: STATIC })
+  bones.push(tentPartsBone(oldPresentEnter(TIMELINE.tent.at), 'old-tent', QUARRY_TENT))
+  bones.push({ kind: 'trees', trees: QUARRY_TREES, enter: STATIC_ENTER })
 
   // ① 放线备料：新院沿栏线放线桩拉绳、木料送到，院里的泥地斑一块块铺开
-  bones.push(boneOf(TIMELINE.layout, 'layout', pushLayoutStakes, []))
-  bones.push(boneOf(TIMELINE.kit, 'kit', pushTimberStack, [{ ...KIT_SPOT, radius: 0.28 }]))
+  bones.push(
+    boneOf(
+      TIMELINE.layout,
+      'layout',
+      (positions, colors) => pushPlanStakes(positions, colors, [YARD_FENCE]),
+      [],
+    ),
+  )
+  bones.push(
+    boneOf(
+      TIMELINE.kit,
+      'kit',
+      (positions, colors) => pushTimberKit(positions, colors, KIT_SPOT, 'small'),
+      [{ ...KIT_SPOT, radius: 0.28 }],
+    ),
+  )
   for (let index = 0; index < YARD_GROUND.length; index++) {
     bones.push(
       boneOf(
@@ -397,11 +273,22 @@ export function buildStoneYardBuildSkeleton(): readonly BuildBone[] {
     ),
   )
   bones.push(
-    boneOf(TIMELINE.scaffold, 'scaffold', pushScaffoldTrestle, [
-      { x: SCAFFOLD.x, z: SCAFFOLD.z, radius: 0.22 },
-    ]),
+    boneOf(
+      TIMELINE.scaffold,
+      'scaffold',
+      (positions, colors) => pushScaffoldTrestle(positions, colors, SCAFFOLD),
+      [{ x: SCAFFOLD.x, z: SCAFFOLD.z, radius: 0.22 }],
+    ),
   )
-  bones.push(boneOf(TIMELINE.scaffoldPlank, 'scaffold-plank', pushScaffoldPlank, []))
+  bones.push(
+    boneOf(
+      TIMELINE.scaffoldPlank,
+      'scaffold-plank',
+      (positions, colors) =>
+        pushScaffoldPlank(positions, colors, SCAFFOLD, { x: SCAFFOLD.x + 0.12, z: SCAFFOLD.z - 0.18 }),
+      [],
+    ),
+  )
 
   // ④ 铺布：旧帐退场；新主帐骨架立起，深色帆布从卷布落点铺开、沿揭开线撑上骨架
   bones.push(

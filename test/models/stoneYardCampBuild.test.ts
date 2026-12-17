@@ -4,30 +4,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
-import type { BuildBone } from '@src/game/models/types'
+import { partsGeometryOf, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYardBuildModel'
 import { buildStoneYardGeometry } from '@src/game/models/buildings/stoneYardModel'
-
-/** 进度那一刻可见的件（揭开线裁掉的骨架不计）合出的几何量 */
-function visibleGeometry(bones: readonly BuildBone[], progress: number) {
-  const counts = { body: 0, shadow: 0, doorGlow: 0 }
-  for (const bone of bones) {
-    if (bone.kind !== 'parts') continue
-    if (!bonePoseAt(bone.enter, progress).visible) continue
-    if (bone.enter.reveal === 'above') continue
-    counts.body += bone.parts.body.getAttribute('position').count
-    counts.shadow += bone.parts.shadow.getAttribute('position').count
-    counts.doorGlow += bone.parts.doorGlow?.getAttribute('position').count ?? 0
-  }
-  return counts
-}
-
-function visibleTrees(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'trees' && bonePoseAt(bone.enter, progress).visible)
-    .flatMap((bone) => (bone.kind === 'trees' ? bone.trees : []))
-}
 
 describe('石料场扩建骨架', () => {
   it('时间窗都在进度轴内，退场落在进场之后，骨都有本体', () => {
@@ -59,11 +39,7 @@ describe('石料场扩建骨架', () => {
   it('起手就是建成的采石场：可见件、门洞暖光与树和采石场建成态一致', () => {
     const bones = buildStoneYardBuildSkeleton()
     const quarry = buildQuarryGeometry()
-    expect(visibleGeometry(bones, 0)).toEqual({
-      body: quarry.parts.body.getAttribute('position').count,
-      shadow: quarry.parts.shadow.getAttribute('position').count,
-      doorGlow: quarry.parts.doorGlow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, 0)).toEqual(partsGeometryOf(quarry.parts))
     const trees = visibleTrees(bones, 0)
     expect(trees).toHaveLength(quarry.trees.length)
     for (const [index, tree] of trees.entries()) {
@@ -75,11 +51,7 @@ describe('石料场扩建骨架', () => {
   it('落定帧就是建成的石料场：可见件、门洞暖光与树和建成态一致', () => {
     const bones = buildStoneYardBuildSkeleton()
     const finished = buildStoneYardGeometry()
-    expect(visibleGeometry(bones, 1)).toEqual({
-      body: finished.parts.body.getAttribute('position').count,
-      shadow: finished.parts.shadow.getAttribute('position').count,
-      doorGlow: finished.parts.doorGlow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
     const trees = visibleTrees(bones, 1)
     expect(trees).toHaveLength(finished.trees.length)
     for (const [index, tree] of trees.entries()) {
@@ -110,11 +82,7 @@ describe('石料场扩建骨架', () => {
     const bones = buildStoneYardBuildSkeleton()
     const quarry = buildQuarryGeometry()
     const seam = 1 + TEAR_DOWN
-    expect(visibleGeometry(bones, seam)).toEqual({
-      body: quarry.parts.body.getAttribute('position').count,
-      shadow: quarry.parts.shadow.getAttribute('position').count,
-      doorGlow: quarry.parts.doorGlow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, seam)).toEqual(partsGeometryOf(quarry.parts))
     expect(visibleTrees(bones, seam)).toHaveLength(quarry.trees.length)
   })
 

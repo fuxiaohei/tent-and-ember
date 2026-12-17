@@ -18,14 +18,15 @@
 import type { BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
+import { GLOW_Y } from '@src/game/models/kit/palette'
 import { pushFencePostAt, pushFenceRails } from '@src/game/models/kit/fence'
-import { pushBeam, pushLog } from '@src/game/models/kit/primitives'
-import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import {
-  skeletonBoneFactory,
+  pushScaffoldPlank,
+  pushScaffoldTrestle,
   shadowGeometryOf,
+  skeletonBoneFactory,
+  tentCanvasBoneFactory,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import { buildFoundationStages } from '@src/game/models/buildings/foundationModel'
 import {
@@ -51,15 +52,10 @@ import {
 } from '@src/game/models/parts/flagModel'
 import {
   pushCanvasRoll,
-  pushTent,
   pushTentFrame,
-  pushTentGlow,
   tentRadius,
-  tentSwayRanges,
 } from '@src/game/models/parts/tentModel'
 import { pushTotemRough, pushTotemTop } from '@src/game/models/parts/totemModel'
-
-const C = PALETTE
 
 /** 帆布卷搁在帐篷脚边的角度（弧度）：与工地态同一处 */
 const ROLL_ANGLE = 0.35
@@ -68,6 +64,11 @@ const ROLL_SPOT = {
   x: TENT.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
   z: TENT.z + Math.sin(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
 }
+/** 施工踏架（马凳 + 跳板）搁在帐篷左前：铺布时垫脚，布撑完拆走 */
+const SCAFFOLD = { x: TENT.x - 0.52, z: TENT.z + 0.2 } as const
+/** 跳板两头的落点：从马凳顶斜靠到帐篷裙边 */
+const PLANK_FROM = { x: TENT.x - 0.5, z: TENT.z + 0.2 } as const
+const PLANK_TO = { x: TENT.x - 0.28, z: TENT.z + 0.02 } as const
 /** 圆栏的桩数：插桩与拆场按这个顺序排队 */
 const POST_COUNT = FENCE.sections.reduce((total, section) => total + section.posts, 0)
 
@@ -114,58 +115,7 @@ function emptyShadow(name: string): ReturnType<typeof buildingGeometryOf> {
 }
 
 const boneOf = skeletonBoneFactory('camp-build')
-
-/** 施工踏架的马凳：两条 A 字腿顶一根横杠 —— 铺布时垫脚，布撑完拆走 */
-function pushScaffoldTrestle(positions: number[], colors: number[]): void {
-  const x = TENT.x - 0.52
-  const z = TENT.z + 0.2
-  for (const side of [-1, 1]) {
-    pushBeam(
-      positions,
-      colors,
-      [x - 0.06, BASE_Y * 0.6, z + side * 0.15],
-      [x, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.wood : C.bark,
-      6,
-      C.endGrain,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [x + 0.1, BASE_Y * 0.6, z + side * 0.15],
-      [x + 0.03, BASE_Y + 0.26, z + side * 0.05],
-      0.016,
-      side < 0 ? C.bark : C.wood,
-      6,
-      C.endGrain,
-    )
-  }
-  pushBeam(
-    positions,
-    colors,
-    [x, BASE_Y + 0.27, z - 0.1],
-    [x + 0.03, BASE_Y + 0.27, z + 0.1],
-    0.014,
-    C.woodLight,
-    6,
-    C.endGrain,
-  )
-}
-
-/** 跳板：从马凳顶斜靠到帐篷的裙边上，人踩着够得着布 */
-function pushScaffoldPlank(positions: number[], colors: number[]): void {
-  pushLog(
-    positions,
-    colors,
-    [TENT.x - 0.5, BASE_Y + 0.28, TENT.z + 0.2],
-    [TENT.x - 0.28, BASE_Y + 0.44, TENT.z + 0.02],
-    0.026,
-    4,
-    C.woodLight,
-    false,
-  )
-}
+const tentBone = tentCanvasBoneFactory('camp-build')
 
 /** 建一座营地的施工骨架：骨按施工顺序排，位置都以格心为原点 */
 export function buildCampBuildSkeleton(): readonly BuildBone[] {
@@ -287,35 +237,26 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
     ),
   )
   bones.push(
-    boneOf(TIMELINE.scaffold, 'scaffold', pushScaffoldTrestle, [
-      { x: TENT.x - 0.5, z: TENT.z + 0.2, radius: 0.22 },
-    ]),
+    boneOf(
+      TIMELINE.scaffold,
+      'scaffold',
+      (positions, colors) => pushScaffoldTrestle(positions, colors, SCAFFOLD),
+      [{ x: TENT.x - 0.5, z: TENT.z + 0.2, radius: 0.22 }],
+    ),
   )
-  bones.push(boneOf(TIMELINE.scaffoldPlank, 'scaffold-plank', pushScaffoldPlank, []))
+  bones.push(
+    boneOf(
+      TIMELINE.scaffoldPlank,
+      'scaffold-plank',
+      (positions, colors) => pushScaffoldPlank(positions, colors, PLANK_FROM, PLANK_TO),
+      [],
+    ),
+  )
 
   // ④ 铺布：帆布卷摊开到帐篷脚下，再沿揭开线撑上骨架（骨架在线上让位）
-  const tentPositions: number[] = []
-  const tentColors: number[] = []
-  const tentSway = pushTent(tentPositions, tentColors, TENT, 'living', CAMP_TENT)
-  const doorPositions: number[] = []
-  const doorColors: number[] = []
-  pushTentGlow(doorPositions, doorColors, TENT, tentSway, { floorY: GLOW_Y })
-  const tentShadow: number[] = []
-  pushSoftShadow(tentShadow, [{ x: TENT.x, z: TENT.z, radius: 1 }])
-  bones.push({
-    kind: 'parts',
-    parts: {
-      body: buildingGeometryOf(
-        tentPositions,
-        tentColors,
-        'camp-build-tent',
-        tentSwayRanges(tentSway, TENT),
-      ),
-      shadow: buildingGeometryOf(tentShadow, [], 'camp-build-tent-shadow'),
-      doorGlow: buildingGeometryOf(doorPositions, doorColors, 'camp-build-door-glow'),
-    },
-    enter: TIMELINE.tent,
-  })
+  bones.push(tentBone(TIMELINE.tent, 'tent', TENT, 'living', CAMP_TENT, [
+    { x: TENT.x, z: TENT.z, radius: 1 },
+  ]))
 
   // ⑤ 落成：杆帽、兽骨、柴垛落下，火点着，旗升起，幼树种下
   bones.push(

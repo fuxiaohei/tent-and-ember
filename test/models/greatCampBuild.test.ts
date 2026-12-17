@@ -3,39 +3,11 @@
  * 守卫重点：时间窗与拆场顺序、起手 / 落定帧与建成态同形、循环接缝不叠件。
  */
 import { describe, expect, it } from 'vitest'
-import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
-import type { BuildBone } from '@src/game/models/types'
+import { TEAR_DOWN } from '@src/game/core/buildMotion'
+import { partsGeometryOf, visibleFlags, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
 import { buildGreatCampGeometry } from '@src/game/models/buildings/greatCampModel'
-
-/** 进度那一刻可见的件（揭开线裁掉的骨架不计）合出的几何量 */
-function visibleGeometry(bones: readonly BuildBone[], progress: number) {
-  const counts = { body: 0, shadow: 0, doorGlow: 0, flame: 0, glow: 0 }
-  for (const bone of bones) {
-    if (bone.kind !== 'parts') continue
-    if (!bonePoseAt(bone.enter, progress).visible) continue
-    if (bone.enter.reveal === 'above') continue
-    counts.body += bone.parts.body.getAttribute('position').count
-    counts.shadow += bone.parts.shadow.getAttribute('position').count
-    counts.doorGlow += bone.parts.doorGlow?.getAttribute('position').count ?? 0
-    counts.flame += bone.parts.flame?.getAttribute('position').count ?? 0
-    counts.glow += bone.parts.glow?.getAttribute('position').count ?? 0
-  }
-  return counts
-}
-
-function visibleFlags(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'flag' && bonePoseAt(bone.enter, progress).visible)
-    .map((bone) => (bone.kind === 'flag' ? bone.flag : null)!)
-}
-
-function visibleTrees(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'trees' && bonePoseAt(bone.enter, progress).visible)
-    .flatMap((bone) => (bone.kind === 'trees' ? bone.trees : []))
-}
 
 describe('大帐扩建骨架', () => {
   it('时间窗都在进度轴内，退场落在进场之后，骨都有本体', () => {
@@ -85,12 +57,7 @@ describe('大帐扩建骨架', () => {
   it('起手就是建成的大营：可见件、旗与树和两格大营一致', () => {
     const bones = buildGreatCampBuildSkeleton()
     const grand = buildGrandCampGeometry()
-    const geometry = visibleGeometry(bones, 0)
-    expect(geometry.body).toBe(grand.parts.body.getAttribute('position').count)
-    expect(geometry.shadow).toBe(grand.parts.shadow.getAttribute('position').count)
-    expect(geometry.doorGlow).toBe(grand.parts.doorGlow!.getAttribute('position').count)
-    expect(geometry.flame).toBe(grand.parts.flame!.getAttribute('position').count)
-    expect(geometry.glow).toBe(grand.parts.glow!.getAttribute('position').count)
+    expect(visibleGeometry(bones, 0)).toEqual(partsGeometryOf(grand.parts))
 
     const flags = visibleFlags(bones, 0)
     expect(flags).toHaveLength(grand.flags.length)
@@ -109,12 +76,7 @@ describe('大帐扩建骨架', () => {
   it('落定帧就是建成的大帐：可见件、旗与树和三格建成态一致', () => {
     const bones = buildGreatCampBuildSkeleton()
     const great = buildGreatCampGeometry()
-    const geometry = visibleGeometry(bones, 1)
-    expect(geometry.body).toBe(great.parts.body.getAttribute('position').count)
-    expect(geometry.shadow).toBe(great.parts.shadow.getAttribute('position').count)
-    expect(geometry.doorGlow).toBe(great.parts.doorGlow!.getAttribute('position').count)
-    expect(geometry.flame).toBe(great.parts.flame!.getAttribute('position').count)
-    expect(geometry.glow).toBe(great.parts.glow!.getAttribute('position').count)
+    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(great.parts))
 
     const flags = visibleFlags(bones, 1)
     expect(flags).toHaveLength(great.flags.length)
@@ -134,22 +96,22 @@ describe('大帐扩建骨架', () => {
     const bones = buildGreatCampBuildSkeleton()
     const grand = buildGrandCampGeometry()
     const seam = 1 + TEAR_DOWN
-    const geometry = visibleGeometry(bones, seam)
-    expect(geometry.body).toBe(grand.parts.body.getAttribute('position').count)
-    expect(geometry.shadow).toBe(grand.parts.shadow.getAttribute('position').count)
-    expect(geometry.doorGlow).toBe(grand.parts.doorGlow!.getAttribute('position').count)
-    expect(geometry.flame).toBe(grand.parts.flame!.getAttribute('position').count)
-    expect(geometry.glow).toBe(grand.parts.glow!.getAttribute('position').count)
+    expect(visibleGeometry(bones, seam)).toEqual(partsGeometryOf(grand.parts))
     expect(visibleFlags(bones, seam)).toHaveLength(grand.flags.length)
-    expect(visibleTrees(bones, seam)).toHaveLength(grand.trees.length)
+    const seamTrees = visibleTrees(bones, seam)
+    expect(seamTrees).toHaveLength(grand.trees.length)
+    for (const [index, tree] of seamTrees.entries()) {
+      expect(tree.x).toBeCloseTo(grand.trees[index]!.x)
+      expect(tree.z).toBeCloseTo(grand.trees[index]!.z)
+    }
   })
 
   it('旧营火保留到大篝火接替：进度 0.5 还是旧火的火焰，落定帧只剩大篝火', () => {
     const bones = buildGreatCampBuildSkeleton()
     const grand = buildGrandCampGeometry()
     const great = buildGreatCampGeometry()
-    expect(visibleGeometry(bones, 0.5).flame).toBe(grand.parts.flame!.getAttribute('position').count)
-    expect(visibleGeometry(bones, 1).flame).toBe(great.parts.flame!.getAttribute('position').count)
+    expect(visibleGeometry(bones, 0.5).flame).toEqual(partsGeometryOf(grand.parts).flame)
+    expect(visibleGeometry(bones, 1).flame).toEqual(partsGeometryOf(great.parts).flame)
   })
 
   it('铺布骨的揭开线参数齐全：帆布在线下铺开，骨架在线上让位', () => {

@@ -18,10 +18,9 @@
  * 位置、比例、配色与建成态同一份（`stoneResidenceStyle.ts` / `residenceStyle.ts`），
  * 件的画法在各自的模型文件里 —— 这里只排顺序与时间窗。
  */
-import type { BuildEnter } from '@src/game/core/buildMotion'
+import { shifted, type BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushCone, pushLog } from '@src/game/models/kit/primitives'
+import { GLOW_Y, PATCH_Y } from '@src/game/models/kit/palette'
 import {
   fenceLinePosts,
   pushFence,
@@ -30,10 +29,16 @@ import {
   pushFencePostAt,
   pushFenceRails,
 } from '@src/game/models/kit/fence'
-import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import {
+  oldPresentEnter,
+  pushPlanStakes,
+  pushTimberKit,
   skeletonBoneFactory,
   shadowGeometryOf,
+  STATIC_ENTER,
+  tentCanvasBoneFactory,
+  withUntil,
   type ShadowSpot,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
@@ -73,22 +78,13 @@ import {
 import { YARD_FENCE } from '@src/game/models/buildings/timberCampStyle'
 import {
   pushCanvasRoll,
-  pushTent,
   pushTentFrame,
-  pushTentGlow,
   tentRadius,
-  tentSwayRanges,
   type TentShape,
   type TentVariant,
 } from '@src/game/models/parts/tentModel'
 import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
-const C = PALETTE
-
-/** 起手就在、扩建全程不动的件：窗开在 0、零时长落定 */
-const STATIC: BuildEnter = { kind: 'grow', at: 0, span: 0 }
-/** 起手就有、开工后换走的旧件：零时长落定，到 `until` 硬切退场 */
-const OLD_PRESENT = (until: number): BuildEnter => ({ kind: 'grow', at: 0, span: 0, until })
 
 /** 帆布卷的落点：离帐篷脚边多远、朝哪个方向 */
 function rollSpotOf(shape: TentShape, angle: number): { readonly x: number; readonly z: number } {
@@ -126,19 +122,6 @@ const boneOf = skeletonBoneFactory('stone-residence-build')
 const shadowGeometry = (name: string, spots: readonly ShadowSpot[]) =>
   shadowGeometryOf(`stone-residence-build-${name}-shadow`, spots)
 
-/** 给错帧排队的骨：在基准时间窗上往后挪 `offset` */
-function shifted(enter: BuildEnter, offset: number): BuildEnter {
-  return offset === 0 ? enter : { ...enter, at: enter.at + offset }
-}
-
-/** 给已经存在、要退场的骨补上拆场时刻 */
-function withUntil(bone: BuildBone, until: number): BuildBone {
-  const enter = { ...bone.enter, until }
-  if (bone.kind === 'parts') return { ...bone, enter }
-  if (bone.kind === 'flag') return { ...bone, enter }
-  return { ...bone, enter }
-}
-
 /**
  * 时间窗（施工进度 0~1，拆场段越过 1）：五拍之间各留 0.02~0.03 空当，一拍一个主意。
  * 工地件的 `until` 落在清场拍；拆场段（1 之后）的 `until` 在最后统一按进场倒序分配。
@@ -173,58 +156,7 @@ const TIMELINE = {
   tree: { kind: 'grow', at: 0.9, span: 0.05 },
 } as const satisfies Record<string, BuildEnter>
 
-/** 放线：新院栏线转折点各插一根小木桩、桩间拉一道细绳 */
-function pushLayoutStakes(positions: number[], colors: number[]): void {
-  for (const [index, peg] of YARD_FENCE.points.entries()) {
-    pushBeam(
-      positions,
-      colors,
-      [peg.x, BASE_Y * 0.5, peg.z],
-      [peg.x, BASE_Y + 0.14, peg.z],
-      0.012,
-      index % 2 === 0 ? C.wood : C.woodLight,
-      5,
-      C.endGrain,
-    )
-    pushCone(positions, colors, peg.x, peg.z, 0.014, BASE_Y + 0.135, 0.018, 5, C.endGrain)
-  }
-  for (let index = 0; index < YARD_FENCE.points.length - 1; index++) {
-    const from = YARD_FENCE.points[index]!
-    const to = YARD_FENCE.points[index + 1]!
-    pushBeam(
-      positions,
-      colors,
-      [from.x, BASE_Y + 0.1, from.z],
-      [to.x, BASE_Y + 0.1, to.z],
-      0.005,
-      C.rope,
-      4,
-    )
-  }
-}
-
-/** 修栏与搭菜圃的木料：三根原木码成两层，搁在院子入口内侧 */
-function pushTimberStack(positions: number[], colors: number[]): void {
-  const at = localFrame(KIT_SPOT.x, KIT_SPOT.z, KIT_SPOT.yaw)
-  for (const [across, lift] of [
-    [-0.045, 0],
-    [0.045, 0],
-    [0, 0.048],
-  ] as const) {
-    const [fromX, fromZ] = at(-0.18, across)
-    const [toX, toZ] = at(0.18, across)
-    pushLog(
-      positions,
-      colors,
-      [fromX, BASE_Y + 0.026 + lift, fromZ],
-      [toX, BASE_Y + 0.026 + lift, toZ],
-      0.026,
-      7,
-      across === 0 ? C.bark : C.woodLight,
-      false,
-    )
-  }
-}
+const tentBone = tentCanvasBoneFactory('stone-residence-build')
 
 /** 一顶帐篷的整顶帆布骨：本体（吃风区间）、脚下软阴影与门洞暖光 */
 function tentPartsBone(
@@ -235,26 +167,7 @@ function tentPartsBone(
   fabric: TentFabric,
   shadows: readonly ShadowSpot[],
 ): BuildBone {
-  const positions: number[] = []
-  const colors: number[] = []
-  const sway = pushTent(positions, colors, shape, variant, fabric)
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushTentGlow(glowPositions, glowColors, shape, sway, { floorY: GLOW_Y })
-  return {
-    kind: 'parts',
-    parts: {
-      body: buildingGeometryOf(
-        positions,
-        colors,
-        `stone-residence-build-${name}`,
-        tentSwayRanges(sway, shape),
-      ),
-      shadow: shadowGeometry(name, shadows),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, `stone-residence-build-${name}-door-glow`),
-    },
-    enter,
-  }
+  return tentBone(enter, name, shape, variant, fabric, shadows)
 }
 
 /** 主格原地不动的家当：晾衣绳、水桶、长凳与烧着的火塘（两顶主帐与木栏之外的全部） */
@@ -284,7 +197,7 @@ function mainYardBone(): BuildBone {
       flameAt: { x: HEARTH.x, y: PATCH_Y + 0.05, z: HEARTH.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'stone-residence-build-main-glow'),
     },
-    enter: STATIC,
+    enter: STATIC_ENTER,
   }
 }
 
@@ -295,11 +208,11 @@ export function buildStoneResidenceBuildSkeleton(): readonly BuildBone[] {
   // —— 起手就有的建成居所：主格家当与火塘、两顶主帐、旧木栏、三棵主格松树 ——
   bones.push(mainYardBone())
   bones.push(
-    tentPartsBone(STATIC, 'main-tent', TENT, 'home', RESIDENCE_TENT, [RESIDENCE_SHADOW.tent]),
+    tentPartsBone(STATIC_ENTER, 'main-tent', TENT, 'home', RESIDENCE_TENT, [RESIDENCE_SHADOW.tent]),
   )
   bones.push(
     tentPartsBone(
-      STATIC,
+      STATIC_ENTER,
       'main-tent-small',
       MAIN_SMALL_TENT,
       'mini',
@@ -308,15 +221,29 @@ export function buildStoneResidenceBuildSkeleton(): readonly BuildBone[] {
     ),
   )
   bones.push(
-    boneOf(OLD_PRESENT(TIMELINE.mainPost.at), 'old-main-fence', (positions, colors) => {
+    boneOf(oldPresentEnter(TIMELINE.mainPost.at), 'old-main-fence', (positions, colors) => {
       pushFence(positions, colors, FENCE)
     }, []),
   )
-  bones.push({ kind: 'trees', trees: MAIN_TREES, enter: STATIC })
+  bones.push({ kind: 'trees', trees: MAIN_TREES, enter: STATIC_ENTER })
 
   // ① 放线备料：新院沿栏线放线桩拉绳、木料送到，院里的泥地斑一块块铺开
-  bones.push(boneOf(TIMELINE.layout, 'layout', pushLayoutStakes, []))
-  bones.push(boneOf(TIMELINE.kit, 'kit', pushTimberStack, [{ ...KIT_SPOT, radius: 0.28 }]))
+  bones.push(
+    boneOf(
+      TIMELINE.layout,
+      'layout',
+      (positions, colors) => pushPlanStakes(positions, colors, [YARD_FENCE]),
+      [],
+    ),
+  )
+  bones.push(
+    boneOf(
+      TIMELINE.kit,
+      'kit',
+      (positions, colors) => pushTimberKit(positions, colors, KIT_SPOT, 'small'),
+      [{ ...KIT_SPOT, radius: 0.28 }],
+    ),
+  )
   for (let index = 0; index < YARD_GROUND.length; index++) {
     bones.push(
       boneOf(
@@ -366,7 +293,7 @@ export function buildStoneResidenceBuildSkeleton(): readonly BuildBone[] {
     ),
   )
 
-  // ③ 上件：主格与新院石栏横杆落上桩顶；菜圃木框与土、晾架、石凳、水缸、坐木落位；四卷帆布与踏架送到
+  // ③ 上件：主格与新院石栏横杆落上桩顶；菜圃木框与土、晾架、石凳、水缸、坐木落位；两卷帆布送到院中两顶帐篷脚边
   for (const [enter, section, name] of [
     [TIMELINE.railsMainLeft, FENCE.sections[0]!, 'main-rails-left'],
     [TIMELINE.railsMainRight, FENCE.sections[1]!, 'main-rails-right'],

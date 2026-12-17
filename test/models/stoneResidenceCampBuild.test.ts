@@ -1,35 +1,13 @@
 /**
- * 石院居所扩建骨架：从建成的居所拆旧扩成两格，再按拆场倒序收回、旧木栏与旧主帐长回来。
- * 守卫重点：时间窗与拆场顺序、起手 / 落定 / 接缝与建成态同形、旧主帐留到换布才退场。
+ * 石院居所扩建骨架：从建成的居所拆旧扩成两格，再按拆场倒序收回、旧木栏长回来。
+ * 守卫重点：时间窗与拆场顺序、起手 / 落定 / 接缝与建成态同形、主格两顶帐篷全程不动。
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
-import type { BuildBone } from '@src/game/models/types'
+import { partsGeometryOf, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildResidenceGeometry } from '@src/game/models/buildings/residenceModel'
 import { buildStoneResidenceBuildSkeleton } from '@src/game/models/buildings/stoneResidenceBuildModel'
 import { buildStoneResidenceGeometry } from '@src/game/models/buildings/stoneResidenceModel'
-
-/** 进度那一刻可见的件（揭开线裁掉的骨架不计）合出的几何量 */
-function visibleGeometry(bones: readonly BuildBone[], progress: number) {
-  const counts = { body: 0, shadow: 0, doorGlow: 0, flame: 0, glow: 0 }
-  for (const bone of bones) {
-    if (bone.kind !== 'parts') continue
-    if (!bonePoseAt(bone.enter, progress).visible) continue
-    if (bone.enter.reveal === 'above') continue
-    counts.body += bone.parts.body.getAttribute('position').count
-    counts.shadow += bone.parts.shadow.getAttribute('position').count
-    counts.doorGlow += bone.parts.doorGlow?.getAttribute('position').count ?? 0
-    counts.flame += bone.parts.flame?.getAttribute('position').count ?? 0
-    counts.glow += bone.parts.glow?.getAttribute('position').count ?? 0
-  }
-  return counts
-}
-
-function visibleTrees(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'trees' && bonePoseAt(bone.enter, progress).visible)
-    .flatMap((bone) => (bone.kind === 'trees' ? bone.trees : []))
-}
 
 function expectSameTrees(
   trees: ReturnType<typeof visibleTrees>,
@@ -72,30 +50,18 @@ describe('石院居所扩建骨架', () => {
   it('起手就是建成的居所：可见件、门洞暖光、火与树和居所建成态一致', () => {
     const bones = buildStoneResidenceBuildSkeleton()
     const residence = buildResidenceGeometry()
-    expect(visibleGeometry(bones, 0)).toEqual({
-      body: residence.parts.body.getAttribute('position').count,
-      shadow: residence.parts.shadow.getAttribute('position').count,
-      doorGlow: residence.parts.doorGlow!.getAttribute('position').count,
-      flame: residence.parts.flame!.getAttribute('position').count,
-      glow: residence.parts.glow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, 0)).toEqual(partsGeometryOf(residence.parts))
     expectSameTrees(visibleTrees(bones, 0), residence.trees)
   })
 
   it('落定帧就是建成的石院居所：可见件、门洞暖光、火与树和建成态一致', () => {
     const bones = buildStoneResidenceBuildSkeleton()
     const finished = buildStoneResidenceGeometry()
-    expect(visibleGeometry(bones, 1)).toEqual({
-      body: finished.parts.body.getAttribute('position').count,
-      shadow: finished.parts.shadow.getAttribute('position').count,
-      doorGlow: finished.parts.doorGlow!.getAttribute('position').count,
-      flame: finished.parts.flame!.getAttribute('position').count,
-      glow: finished.parts.glow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
     expectSameTrees(visibleTrees(bones, 1), finished.trees)
   })
 
-  it('拆场按进场倒序收回：until 沿骨序递减，旧木栏与旧主帐等新院清完再长回来', () => {
+  it('拆场按进场倒序收回：until 沿骨序递减，旧木栏等新院清完再长回来', () => {
     const bones = buildStoneResidenceBuildSkeleton()
     const teardown = bones
       .filter((bone) => bone.enter.until !== undefined && bone.enter.until > 1)
@@ -117,13 +83,7 @@ describe('石院居所扩建骨架', () => {
     const bones = buildStoneResidenceBuildSkeleton()
     const residence = buildResidenceGeometry()
     const seam = 1 + TEAR_DOWN
-    expect(visibleGeometry(bones, seam)).toEqual({
-      body: residence.parts.body.getAttribute('position').count,
-      shadow: residence.parts.shadow.getAttribute('position').count,
-      doorGlow: residence.parts.doorGlow!.getAttribute('position').count,
-      flame: residence.parts.flame!.getAttribute('position').count,
-      glow: residence.parts.glow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, seam)).toEqual(partsGeometryOf(residence.parts))
     expectSameTrees(visibleTrees(bones, seam), residence.trees)
   })
 

@@ -151,3 +151,8 @@ export function buildProgressOf(elapsedSeconds: number): number {
   if (t <= BUILD_SECONDS + HOLD_SECONDS) return 1
   return 1 + (t - BUILD_SECONDS - HOLD_SECONDS) / BUILD_SECONDS
 }
+
+/** 给错帧排队的骨：在基准时间窗上往后挪 `offset` */
+export function shifted(enter: BuildEnter, offset: number): BuildEnter {
+  return offset === 0 ? enter : { ...enter, at: enter.at + offset }
+}

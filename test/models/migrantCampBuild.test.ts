@@ -4,37 +4,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
-import type { BuildBone } from '@src/game/models/types'
+import { partsGeometryOf, visibleFlags, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildMigrantCampBuildSkeleton } from '@src/game/models/buildings/migrantCampBuildModel'
 import { buildMigrantCampGeometry } from '@src/game/models/buildings/migrantCampModel'
-
-/** 进度那一刻可见的件（揭开线裁掉的骨架不计）合出的几何量 */
-function visibleGeometry(bones: readonly BuildBone[], progress: number) {
-  const counts = { body: 0, shadow: 0, doorGlow: 0, flame: 0, glow: 0 }
-  for (const bone of bones) {
-    if (bone.kind !== 'parts') continue
-    if (!bonePoseAt(bone.enter, progress).visible) continue
-    if (bone.enter.reveal === 'above') continue
-    counts.body += bone.parts.body.getAttribute('position').count
-    counts.shadow += bone.parts.shadow.getAttribute('position').count
-    counts.doorGlow += bone.parts.doorGlow?.getAttribute('position').count ?? 0
-    counts.flame += bone.parts.flame?.getAttribute('position').count ?? 0
-    counts.glow += bone.parts.glow?.getAttribute('position').count ?? 0
-  }
-  return counts
-}
-
-function visibleFlags(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'flag' && bonePoseAt(bone.enter, progress).visible)
-    .map((bone) => (bone.kind === 'flag' ? bone.flag : null)!)
-}
-
-function visibleTrees(bones: readonly BuildBone[], progress: number) {
-  return bones
-    .filter((bone) => bone.kind === 'trees' && bonePoseAt(bone.enter, progress).visible)
-    .flatMap((bone) => (bone.kind === 'trees' ? bone.trees : []))
-}
 
 describe('迁移者营地施工骨架', () => {
   it('时间窗都在进度轴内，退场落在进场之后，静件骨都有本体', () => {
@@ -64,13 +36,7 @@ describe('迁移者营地施工骨架', () => {
   it('落定帧就是建成的营地：可见件、火、短旗与幼树和建成态一致', () => {
     const bones = buildMigrantCampBuildSkeleton()
     const finished = buildMigrantCampGeometry()
-    expect(visibleGeometry(bones, 1)).toEqual({
-      body: finished.parts.body.getAttribute('position').count,
-      shadow: finished.parts.shadow.getAttribute('position').count,
-      doorGlow: finished.parts.doorGlow!.getAttribute('position').count,
-      flame: finished.parts.flame!.getAttribute('position').count,
-      glow: finished.parts.glow!.getAttribute('position').count,
-    })
+    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
     const flags = visibleFlags(bones, 1)
     expect(flags).toHaveLength(finished.flags.length)
     for (const [index, flag] of flags.entries()) {

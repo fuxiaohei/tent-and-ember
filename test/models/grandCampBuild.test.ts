@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
+import { partsGeometryOf, visibleGeometry } from './buildSkeletonCheck'
 import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
 
@@ -37,14 +38,8 @@ describe('大营扩建骨架', () => {
 
   it('起手就是建成的营地：总有骨落在 0 且不退场，旧栏与拆场段长回来的栏配对闭合循环', () => {
     const bones = buildGrandCampBuildSkeleton()
-    const settled = bones.filter((bone) => bone.enter.at === 0 && bone.enter.until === undefined)
-    expect(settled.length).toBeGreaterThanOrEqual(6)
-    // 循环闭合：长回来的旧栏（进场落在拆场段）必须在拆场段内落定，接回起手的营地
-    const restored = bones.filter((bone) => bone.enter.at > 1)
-    expect(restored.length).toBeGreaterThan(0)
-    for (const bone of restored) {
-      expect(bone.enter.at + bone.enter.span).toBeLessThanOrEqual(1 + TEAR_DOWN)
-    }
+    const finished = buildGrandCampGeometry()
+    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
   })
 
   it('拆场按进场倒序收回：until 沿骨序递减，旧圆栏等扩建件清完再长回来', () => {

@@ -25,6 +25,7 @@ describe('素材页地址栏', () => {
       crop: 'harvested',
       young: true,
     })
+    expect(parseAssetView('?asset=quarry&stage=animation')).toMatchObject({ stage: 'animation' })
     // 「冬雪」是素材页多出来的一档：落冬季、带雪盖
     expect(parseAssetView('?season=winter-snow')).toMatchObject({ season: 'winter-snow' })
     expect({
@@ -50,6 +51,9 @@ describe('素材页地址栏', () => {
     ).toBe('asset=dense-forest&season=autumn&time=day&stage=finished&crop=ripe&smoke=play&young=1')
     expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW })).toBe(
       'season=spring&time=day&stage=finished&crop=ripe&smoke=play',
+    )
+    expect(buildAssetSearch({ ...DEFAULT_ASSET_VIEW, stage: 'animation' })).toBe(
+      'season=spring&time=day&stage=animation&crop=ripe&smoke=play',
     )
 
     expect({

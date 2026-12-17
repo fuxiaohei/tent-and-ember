@@ -210,7 +210,7 @@ export function AssetsView() {
     return specimen.animation === undefined ? stages : [...stages, 'animation']
   }
 
-  /** 阶段按钮的提示：动画档点名这一座的施工动画（营地施工 / 大营扩建 / 大帐扩建） */
+  /** 阶段按钮的提示：动画档点名这一座的施工动画 */
   const stageName = (value: AssetStage): string => {
     if (value === 'animation') {
       const specimen = current()
