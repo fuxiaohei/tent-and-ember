@@ -735,6 +735,7 @@ export const zhCN = {
     /** 施工动画读值：键要覆盖所有 BuildId，漏一个类型检查就报错 */
     builds: {
       'base-camp-build': '营地施工',
+      'grand-camp-build': '大营扩建',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

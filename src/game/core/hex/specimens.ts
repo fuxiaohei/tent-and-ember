@@ -175,16 +175,18 @@ export interface BuildingSpecimen {
   readonly smoke?: true
 }
 
-/** 施工动画样张 id：一座建筑从地基到建好的施工过程 */
-export type BuildId = 'base-camp-build'
+/** 施工动画样张 id：一座建筑的施工过程 */
+export type BuildId = 'base-camp-build' | 'grand-camp-build'
 
 /**
- * 一张施工动画样张：一座建筑从地基到建好、循环播放的施工过程。
- * 施工骨架在 `models/buildings/campBuildModel.ts`，这里只登记叫什么、落在哪种地形上。
+ * 一张施工动画样张：一座建筑的施工过程循环动画。
+ * 施工骨架在 `models/buildings/` 里按建筑各一份，这里只登记叫什么、演哪座建筑、落在哪种地形上。
  */
 export interface BuildSpecimen {
   readonly kind: 'build'
   readonly id: BuildId
+  /** 演的是哪座建筑：占地按它取（扩建动画起手是它的前身） */
+  readonly building: BuildingId
   readonly terrain: Terrain
 }
 
@@ -386,17 +388,29 @@ const BUILDING_SHEET = {
   { terrain: Terrain; stages?: readonly SiteStage[]; smoke?: true }
 >
 
-/** 施工动画样张：一座建筑从地基到建好的循环动画，紧跟在它的建成态后面 */
-const BUILD_ANIMATION: BuildSpecimen = { kind: 'build', id: 'base-camp-build', terrain: 'grass' }
+/** 施工动画样张：循环动画，紧跟在它演的那座建筑的建成态后面 */
+const BUILD_ANIMATIONS: readonly { readonly after: BuildingId; readonly specimen: BuildSpecimen }[] = [
+  {
+    after: 'base-camp',
+    specimen: { kind: 'build', id: 'base-camp-build', building: 'base-camp', terrain: 'grass' },
+  },
+  {
+    after: 'grand-camp',
+    specimen: { kind: 'build', id: 'grand-camp-build', building: 'grand-camp', terrain: 'grass' },
+  },
+]
 
 export function buildBuildingSpecimens(): (BuildingSpecimen | BuildSpecimen)[] {
-  const sheet = (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
+  let sheet: (BuildingSpecimen | BuildSpecimen)[] = (Object.keys(BUILDING_SHEET) as BuildingId[]).map((id) => ({
     kind: 'building' as const,
     id,
     ...BUILDING_SHEET[id],
   }))
-  const at = sheet.findIndex((specimen) => specimen.id === 'base-camp')
-  return [...sheet.slice(0, at + 1), BUILD_ANIMATION, ...sheet.slice(at + 1)]
+  for (const { after, specimen } of BUILD_ANIMATIONS) {
+    const at = sheet.findIndex((shown) => shown.id === after)
+    sheet = [...sheet.slice(0, at + 1), specimen, ...sheet.slice(at + 1)]
+  }
+  return sheet
 }
 
 /**

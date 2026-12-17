@@ -93,16 +93,8 @@ export interface StallSpot {
   readonly yaw: number
 }
 
-/**
- * 小货摊：四根短柱扛一块斜板当棚顶（前低后高），棚下一只木筐装着青果。
- * `roof = false` 只立柱与筐 —— 建造态棚板还没上。
- */
-export function pushStall(
-  positions: number[],
-  colors: number[],
-  spot: StallSpot,
-  roof = true,
-): void {
+/** 小货摊的柱与筐：四根短柱顶着棚口的木筐，筐里装着青果；棚板是后上的另一步 */
+export function pushStallFrame(positions: number[], colors: number[], spot: StallSpot): void {
   const at = localFrame(spot.x, spot.z, spot.yaw)
   for (const [lx, lz, height] of [
     [-0.15, 0.11, 0.18],
@@ -112,21 +104,6 @@ export function pushStall(
   ] as const) {
     const [x, z] = at(lx, lz)
     pushBeam(positions, colors, [x, BASE_Y * 0.6, z], [x, BASE_Y + height, z], 0.02, C.wood, 6, C.endGrain)
-  }
-  // 棚顶：三块顺着坡的板，深浅木色相间 —— 一块大平板会把棚下盖得死黑
-  if (roof) {
-    for (const [index, lx] of [-0.115, 0, 0.115].entries()) {
-      const [x, z] = at(lx, 0)
-      pushSlab(
-        positions,
-        colors,
-        [x, BASE_Y + 0.22, z],
-        [0.115, 0.018, 0.28],
-        spot.yaw,
-        index === 1 ? C.wood : C.woodLight,
-        0.26,
-      )
-    }
   }
   // 果筐摆在棚口，青果探出棚外才看得见
   const [crateX, crateZ] = at(0, 0.1)
@@ -141,8 +118,25 @@ export function pushStall(
   }
 }
 
+/** 货摊的棚顶：三块顺着坡的板，深浅木色相间 —— 一块大平板会把棚下盖得死黑 */
+export function pushStallRoof(positions: number[], colors: number[], spot: StallSpot): void {
+  const at = localFrame(spot.x, spot.z, spot.yaw)
+  for (const [index, lx] of [-0.115, 0, 0.115].entries()) {
+    const [x, z] = at(lx, 0)
+    pushSlab(
+      positions,
+      colors,
+      [x, BASE_Y + 0.22, z],
+      [0.115, 0.018, 0.28],
+      spot.yaw,
+      index === 1 ? C.wood : C.woodLight,
+      0.26,
+    )
+  }
+}
+
 /** 火塘边的两根柴：劈好的，平码在塘边，一根骑在另一根上 */
-function pushHearthLogs(positions: number[], colors: number[]): void {
+export function pushHearthLogs(positions: number[], colors: number[]): void {
   const at = localFrame(HEARTH2_LOGS.x, HEARTH2_LOGS.z, HEARTH2_LOGS.yaw)
   for (const [index, offset] of [-0.03, 0.03].entries()) {
     const lift = index === 1 ? 0.042 : 0
@@ -162,7 +156,7 @@ function pushHearthLogs(positions: number[], colors: number[]): void {
 }
 
 /** 附属院的两块散石 */
-function pushYardPebbles(positions: number[], colors: number[]): void {
+export function pushYardPebbles(positions: number[], colors: number[]): void {
   for (const pebble of PEBBLES) {
     pushPebble(positions, colors, pebble.x, pebble.z, pebble.size, pebble.size * 0.8, C.stone, PATCH_Y + 0.002)
   }
@@ -198,7 +192,8 @@ export function buildGrandCampGeometry(): FinishedBuilding {
   pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
   pushTotem(bodyPositions, bodyColors, TOTEM)
   pushHayStack(bodyPositions, bodyColors, HAY)
-  pushStall(bodyPositions, bodyColors, STALL)
+  pushStallFrame(bodyPositions, bodyColors, STALL)
+  pushStallRoof(bodyPositions, bodyColors, STALL)
   pushFireRing(bodyPositions, bodyColors, HEARTH2)
   pushHearthLogs(bodyPositions, bodyColors)
   pushYardPebbles(bodyPositions, bodyColors)

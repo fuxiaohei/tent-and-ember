@@ -37,6 +37,7 @@ import { bonePoseAt, buildProgressOf, type BuildEnter } from '@src/game/core/bui
 import { HEX_FILL_VERTICES, buildFillPositions } from '@src/game/core/hex/grid'
 import {
   DEFAULT_CROP_STAGE,
+  type BuildId,
   type AssetSpecimen,
   type CropStage,
 } from '@src/game/core/hex/specimens'
@@ -83,6 +84,7 @@ import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
+import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -126,6 +128,13 @@ export const PANEL_AZIMUTHS = [45, 135, 225, 315] as const
 const CONTENT_MARGIN = 0.15
 /** 缺省的样张占地：一格，格心在原点 */
 const ONE_TILE: readonly TileCoord[] = [{ col: 0, row: 0 }]
+
+/** 这件样张铺几格地：双格的几何跨到隔壁格，地面、描边与取景都跟着铺开 */
+function tilesOf(specimen: AssetSpecimen): readonly TileCoord[] {
+  if (specimen.kind === 'building') return BUILDINGS[specimen.id].tiles ?? ONE_TILE
+  if (specimen.kind === 'build') return BUILDINGS[specimen.building].tiles ?? ONE_TILE
+  return ONE_TILE
+}
 /** 树冠顶端：树模型高度 × 最大缩放；素材页取景的上边缘按它算 */
 const TREE_TOP = TREE_TOP_Y * TREE_SCALE_MAX
 /** 上下留白：树顶之上、格子前沿之下各留一点，别贴着格子边 */
@@ -141,6 +150,12 @@ const NIGHT_SKY = 0x1b2433
 const NIGHT_TINT = new Color('#aeb4c5')
 const NIGHT_OUTLINE = '#46506a'
 const DAY_TINT = new Color('#ffffff')
+
+/** 施工动画样张的施工骨架：按样张 id 取；漏一个样张类型检查就报错 */
+const BUILD_SKELETONS = {
+  'base-camp-build': buildCampBuildSkeleton,
+  'grand-camp-build': buildGrandCampBuildSkeleton,
+} satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {
   /** 这个格子的方位角（度） */
@@ -416,10 +431,9 @@ export async function createAssetPanel(
     return geometry
   }
 
-  /** 一格地面的顶点色：整格同色，每格 18 个顶点写满 */
+  /** 样张地面的顶点色：整格同色，每格 18 个顶点写满 */
   const fillColorsOf = (specimen: AssetSpecimen, target: SeasonKind): number[] => {
-    const tiles: readonly TileCoord[] =
-      specimen.kind === 'building' ? (BUILDINGS[specimen.id].tiles ?? ONE_TILE) : ONE_TILE
+    const tiles = tilesOf(specimen)
     const colors: number[] = []
     for (const cell of tiles) {
       const [r, g, b] = colorOf(specimen.terrain, 0, 0, 0, target)
@@ -499,9 +513,7 @@ export async function createAssetPanel(
     content = group
     scene.add(group)
 
-    // 这件样张铺几格地：双格建筑的几何跨到隔壁格，地面、描边与取景都跟着铺开
-    const tiles: readonly TileCoord[] =
-      specimen.kind === 'building' ? (BUILDINGS[specimen.id].tiles ?? ONE_TILE) : ONE_TILE
+    const tiles = tilesOf(specimen)
     const centers = tiles.map((tile) => tileCenter(tile.col, tile.row))
     const centerX = centers.reduce((sum, center) => sum + center.x, 0) / centers.length
     const centerZ = centers.reduce((sum, center) => sum + center.z, 0) / centers.length
@@ -631,7 +643,7 @@ export async function createAssetPanel(
       buildElapsed = 0
       revealEnter = null
       revealTop = 1
-      buildBones = buildCampBuildSkeleton().map((bone) => {
+      buildBones = BUILD_SKELETONS[specimen.id]().map((bone) => {
         const node = new Group()
         if (bone.kind === 'parts') {
           // 揭开线上的骨套进裁剪组：帆布在线下、骨架在线上

@@ -28,7 +28,7 @@ import {
 import {
   pushGrandCampShadow,
   pushHayStack,
-  pushStall,
+  pushStallFrame,
 } from '@src/game/models/buildings/grandCampModel'
 import { pushFlagpoleSite } from '@src/game/models/parts/flagModel'
 import { pushTotemRough } from '@src/game/models/parts/totemModel'
@@ -51,7 +51,7 @@ export function buildGrandCampSiteGeometry(): BuildingParts {
   pushFlagpoleSite(bodyPositions, bodyColors, FLAGPOLE)
   pushTotemRough(bodyPositions, bodyColors, TOTEM)
   pushHayStack(bodyPositions, bodyColors, HAY)
-  pushStall(bodyPositions, bodyColors, STALL, false)
+  pushStallFrame(bodyPositions, bodyColors, STALL)
   pushFireRing(bodyPositions, bodyColors, HEARTH2)
 
   const shadowPositions: number[] = []

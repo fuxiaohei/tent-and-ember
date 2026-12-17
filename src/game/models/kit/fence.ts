@@ -24,7 +24,7 @@ export interface FenceShape {
 }
 
 /** 围栏上的一根桩：位置与高度（每段头尾那两根高一点，标出栏到哪儿为止） */
-interface FencePost {
+export interface FencePost {
   readonly x: number
   readonly z: number
   readonly height: number
@@ -183,15 +183,9 @@ function pushFenceRail(
  * 沿折线拉的一条栏：桩插在转折点与每段中间，转折桩两段共用、高一点（标出转折）。
  * `built` 是插到第几根桩（缺省全插）—— 建造态只插前半条，剩下的横杆靠在桩边。
  */
-export function pushFenceLine(
-  positions: number[],
-  colors: number[],
-  line: FenceLineShape,
-  built = Number.POSITIVE_INFINITY,
-  tone: FenceTone = WOOD_FENCE,
-): void {
+/** 折线栏的桩位表：转折桩两段共用、高一点；施工动画按它一根根插 */
+export function fenceLinePosts(line: FenceLineShape): FencePost[] {
   const posts: FencePost[] = []
-  const segments: (readonly [number, number])[] = []
   const postAt = (point: { readonly x: number; readonly z: number }, end: boolean): FencePost => ({
     x: point.x,
     z: point.z,
@@ -200,41 +194,85 @@ export function pushFenceLine(
   for (let segment = 0; segment < line.points.length - 1; segment++) {
     const from = line.points[segment]!
     const to = line.points[segment + 1]!
-    const start = posts.length
     if (segment === 0) posts.push(postAt(from, true))
     for (let step = 1; step < line.posts - 1; step++) {
       const t = step / (line.posts - 1)
       posts.push(postAt({ x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t }, false))
     }
     posts.push(postAt(to, true))
-    segments.push([start, posts.length - 1])
   }
+  return posts
+}
+
+export function pushFenceLine(
+  positions: number[],
+  colors: number[],
+  line: FenceLineShape,
+  built = Number.POSITIVE_INFINITY,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const posts = fenceLinePosts(line)
 
   const upTo = Math.min(built, posts.length)
   const girth = tone.girth ?? 1
   for (let index = 0; index < upTo; index++) pushFencePost(positions, colors, posts[index]!, index, tone)
-  // 横杆：段内相邻两根桩之间才拉；施工态每道横杆先上到 `siteMax` 段为止
+  // 横杆：相邻两根桩之间才拉；施工态每道横杆先上到 `siteMax` 跨为止
   const partial = upTo < posts.length
   for (const rail of FENCE_RAILS) {
     let done = 0
-    for (const [start, end] of segments) {
-      for (let index = start; index < end; index++) {
-        if (index + 1 >= upTo) break
-        if (partial && done >= rail.siteMax) break
-        pushFenceRail(
-          positions,
-          colors,
-          posts[index]!,
-          posts[index + 1]!,
-          rail.y,
-          rail.top ? tone.railTop : tone.railBottom,
-          girth,
-        )
-        done++
-      }
+    for (let index = 0; index < posts.length - 1; index++) {
+      if (index + 1 >= upTo) break
+      if (partial && done >= rail.siteMax) break
+      pushFenceRail(
+        positions,
+        colors,
+        posts[index]!,
+        posts[index + 1]!,
+        rail.y,
+        rail.top ? tone.railTop : tone.railBottom,
+        girth,
+      )
+      done++
     }
   }
   if (partial) pushLeaningRails(positions, colors, posts[upTo - 1]!, tone)
+}
+
+/** 折线栏的一根桩：按桩位表的第 `index` 根 —— 施工动画一根根插桩时用 */
+export function pushFenceLinePost(
+  positions: number[],
+  colors: number[],
+  line: FenceLineShape,
+  index: number,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const post = fenceLinePosts(line)[index]
+  if (post === undefined) return
+  pushFencePost(positions, colors, post, index, tone)
+}
+
+/** 折线栏的全部横杆：桩插齐后一起上 —— 施工动画「先桩后杆」时用 */
+export function pushFenceLineRails(
+  positions: number[],
+  colors: number[],
+  line: FenceLineShape,
+  tone: FenceTone = WOOD_FENCE,
+): void {
+  const posts = fenceLinePosts(line)
+  const girth = tone.girth ?? 1
+  for (const rail of FENCE_RAILS) {
+    for (let index = 0; index < posts.length - 1; index++) {
+      pushFenceRail(
+        positions,
+        colors,
+        posts[index]!,
+        posts[index + 1]!,
+        rail.y,
+        rail.top ? tone.railTop : tone.railBottom,
+        girth,
+      )
+    }
+  }
 }
 
 /** 插桩：只把桩插上、不上横杆 —— 施工动画按「先桩后杆」分步来 */
