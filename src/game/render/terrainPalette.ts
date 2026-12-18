@@ -28,7 +28,7 @@ export const FLAT_EARTH_AUTUMN = '#fbf7e8'
 export const FLAT_WINTER = '#f6fbfc'
 export const FLAT_EARTH_WINTER = '#eef6f8'
 /** 浅水的第二种配色：比底色稍深一档，水面不至于一块死平 */
-export const LAKE_DEEPEN = '#a5e1f5'
+export const LAKE_DEEPEN = '#70daf2'
 
 /** 冬天的冰面：两档浅水各有冰色，深水一档更蓝 —— 冻上了仍看得见深浅 */
 export const LAKE_FROZEN = '#d8edf5'

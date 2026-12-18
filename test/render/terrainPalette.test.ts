@@ -68,6 +68,21 @@ describe('地形配色', () => {
     expect(luminance(shallow)).toBeGreaterThan(luminance(deepen))
     expect(luminance(deepen)).toBeGreaterThan(luminance(deep))
   })
+
+  it('绿阶与水面提饱和后仍守住明度阶梯：flat 最浅，草地与林地的色度不能退回灰淡', () => {
+    const lumaOf = (terrain: 'flat' | 'meadow' | 'grass' | 'forest'): number =>
+      luminance(colorOf(terrain, 2, 4, 9))
+    const satOf = (hex: string): number =>
+      new Color(hex).getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace).s
+
+    expect(lumaOf('flat')).toBeGreaterThan(lumaOf('meadow'))
+    expect(lumaOf('meadow')).toBeGreaterThan(lumaOf('grass'))
+    expect(lumaOf('grass')).toBeGreaterThan(lumaOf('forest'))
+    expect(satOf(TERRAIN_COLORS.grass)).toBeGreaterThanOrEqual(0.6)
+    expect(satOf(TERRAIN_COLORS.forest)).toBeGreaterThanOrEqual(0.5)
+    expect(satOf(TERRAIN_COLORS.lake)).toBeGreaterThanOrEqual(0.85)
+    expect(satOf(TERRAIN_COLORS.deeplake)).toBeGreaterThanOrEqual(0.6)
+  })
 })
 
 describe('地面换季', () => {

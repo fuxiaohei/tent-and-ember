@@ -11,27 +11,27 @@ import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 
 /** 四档石头色（深 → 浅）：冷石板灰，比地面深一档，压得住 */
 export const ROCK_COLORS: readonly Color[] = [
-  '#555e68',
-  '#69727b',
-  '#818789',
-  '#959993',
+  '#454f5a',
+  '#5d6771',
+  '#7a8285',
+  '#989c95',
 ].map((hex) => new Color(hex))
 
 /** 浅灰暖石皮与冷灰石根。 */
-const ROCK_TOP_TINT = new Color('#c3c8c2')
-const LICHEN = new Color('#99a26c')
-const ROCK_FOOT = new Color('#494857')
+const ROCK_TOP_TINT = new Color('#c6cbc4')
+const LICHEN = new Color('#8fa85f')
+const ROCK_FOOT = new Color('#3f3e4d')
 
-/** 石头比树更平：环境光高一点、直射弱一点 */
-const { tri } = makeShading(0.7, 0.4)
+/** 石头比树更平：环境光压低一档、直射略提，折面才读得出 */
+const { tri } = makeShading(0.6, 0.46)
 
 /** 石头离地高度（世界单位）：底面压在格子面片之上、网格线附近，避免 z-fighting */
 const ROCK_BASE_Y = SHADOW_LAYER_Y + 0.002
 /** 石心最远离格心 0.506，最大缩放下主石与碎片仍收在六边形内切圆里。 */
 const ROCK_REACH = 0.65
 /** 石影颜色与透明度（中性冷灰，不是树影的绿） */
-export const ROCK_SHADOW_COLOR = '#444248'
-export const ROCK_SHADOW_OPACITY = 0.16
+export const ROCK_SHADOW_COLOR = '#3c3e4a'
+export const ROCK_SHADOW_OPACITY = 0.22
 
 const PHI = (1 + Math.sqrt(5)) / 2
 const ROCK_BASE: Vec3[] = [

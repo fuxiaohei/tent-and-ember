@@ -89,7 +89,7 @@ export function createLakeMaterial(
     const pulse = sin(time.mul(rate).add(phase)).max(0).pow(3)
     const glintSpot = patch
       .mul(sparkle.pow(1.6))
-      .mul(0.52)
+      .mul(0.56)
       .mul(smoothstep(0.15, 0.8, pulse))
       .mul(waterness)
 

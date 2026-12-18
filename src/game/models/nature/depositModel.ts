@@ -10,28 +10,28 @@ import { pushShadowDisc } from '@src/game/models/kit/shadow'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { ROCK_SHADOW_OPACITY, pushTintedRock } from './rockModel'
 
-export const DEPOSIT_SHADOW_COLOR = '#5b4a3d'
+export const DEPOSIT_SHADOW_COLOR = '#523c2e'
 export const DEPOSIT_SHADOW_OPACITY = ROCK_SHADOW_OPACITY
 
 /** 采土场、砖窑与村民手中的土块共用。 */
-export const CLAY_COLORS: readonly Color[] = ['#b9784f', '#c98b5e', '#d49a69', '#dfad7f'].map(
+export const CLAY_COLORS: readonly Color[] = ['#c1703f', '#d2844c', '#db9759', '#e7ad72'].map(
   (hex) => new Color(hex),
 )
-export const CLAY_WET = new Color('#936345')
+export const CLAY_WET = new Color('#9a603f')
 export const CLAY_LUMP_COLORS: readonly [Color, Color] = [CLAY_COLORS[0]!, CLAY_WET]
-const CLAY_TOP = new Color('#e8bd8d')
-const CLAY_CRACK = new Color('#70503b')
-const SILT = new Color('#91aaa0')
+const CLAY_TOP = new Color('#f0c084')
+const CLAY_CRACK = new Color('#6b4430')
+const SILT = new Color('#84a89a')
 const GLINT = new Color('#d8ddbe')
 
 /** 采矿场、工坊与村民手里的矿石共用，灰铁和锈色交替。 */
-export const IRON_COLORS: readonly Color[] = ['#6b7480', '#9f5635', '#7a8490', '#b6673f'].map(
+export const IRON_COLORS: readonly Color[] = ['#6b7480', '#b04f28', '#7a8490', '#cf6a34'].map(
   (hex) => new Color(hex),
 )
-const HOST = new Color('#495160')
-const STEEL = new Color('#9cabb5')
-const OXIDE = new Color('#df9254')
-const { tri, quadSide } = makeShading(0.7, 0.4)
+const HOST = new Color('#434c5c')
+const STEEL = new Color('#9fb0bd')
+const OXIDE = new Color('#f09a4c')
+const { tri, quadSide } = makeShading(0.6, 0.46)
 const UP: Vec3 = [0, 1, 0]
 const BASE_Y = SHADOW_LAYER_Y + 0.002
 

@@ -56,9 +56,9 @@ export interface TreeColors {
 
 /** 春季树色：松针下层偏青，枝顶透黄绿。 */
 export const TREE_COLORS: TreeColors = {
-  tiers: ['#315e4b', '#3f7452', '#558a58', '#729f60', '#88ad66'].map((hex) => new Color(hex)),
+  tiers: ['#1a5c40', '#256d45', '#34814a', '#4b974c', '#6aad4e'].map((hex) => new Color(hex)),
   trunk: PALETTE.bark,
-  tip: new Color('#b8d47c'),
+  tip: new Color('#b8dc5e'),
   snow: 0,
 }
 
@@ -68,7 +68,7 @@ const TREE_BASE_Y = SHADOW_LAYER_Y + 0.002
 export const TREE_TOP_Y = 1.24
 
 /** 环境光下限 / 直射强度：松针的明暗跨度靠这两项定 */
-const { tri } = makeShading(0.62, 0.48)
+const { tri } = makeShading(0.54, 0.52)
 
 /** 圆台：radiusTop = 0 时收成圆锥（树干用） */
 function pushTapered(
@@ -421,9 +421,9 @@ function pushTreeSway(
   }
 }
 
-/** 树影颜色与透明度（little-hometown 的值）：地图与素材页共用 */
-export const TREE_SHADOW_COLOR = '#455742'
-export const TREE_SHADOW_OPACITY = 0.15
+/** 树影颜色与透明度（绿暗，压得住草地的暖绿）：地图与素材页共用 */
+export const TREE_SHADOW_COLOR = '#35523c'
+export const TREE_SHADOW_OPACITY = 0.2
 
 /**
  * 树底软阴影：偏光向的树冠影与贴住树根的接触影。

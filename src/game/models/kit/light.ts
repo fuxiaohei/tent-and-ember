@@ -10,9 +10,9 @@ import type { Vec3 } from '@src/game/models/kit/geometry'
 const MODEL_LIGHT = new Vector3(-0.45, 0.85, -0.3).normalize()
 
 /** 半球渐变的天光：朝上的面亮一点、偏冷白 */
-export const SKY_LIFT = { gain: 0.05, cool: 0.015 } as const
+export const SKY_LIFT = { gain: 0.05, cool: 0.035 } as const
 /** 半球渐变的地反：朝下的面暗一点、偏暖 */
-export const GROUND_DROP = { gain: 0.04, warm: 0.015 } as const
+export const GROUND_DROP = { gain: 0.04, warm: 0.035 } as const
 
 /**
  * 一个三角形：按法线算明暗，三个顶点写同一个颜色。
@@ -94,5 +94,5 @@ export function makeShading(ambient: number, diffuse: number): Shading {
   return { tri, quadSide }
 }
 
-/** 建筑一档：环境光高一点、直射弱一点，帆布才不会一半发黑 —— 帐篷 / 营地 / 地基 / 旗 / 图腾共用 */
-export const { tri, quadSide } = makeShading(0.74, 0.36)
+/** 建筑一档：环境光压低、直射提高，折面明暗拉得更开 —— 帐篷 / 营地 / 地基 / 旗 / 图腾共用 */
+export const { tri, quadSide } = makeShading(0.64, 0.42)

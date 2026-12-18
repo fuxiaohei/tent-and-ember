@@ -12,22 +12,22 @@ import { TREE_COLORS, type TreeColors } from '@src/game/models/nature/treeModel'
 export const TREE_SEASON_COLORS: Record<SeasonKind, TreeColors> = {
   spring: TREE_COLORS,
   summer: {
-    tiers: ['#2f5b3d', '#386a44', '#42794b', '#4d8552', '#5a9160'].map((hex) => new Color(hex)),
+    tiers: ['#155a36', '#1d6b3d', '#288044', '#3c9449', '#59a84f'].map((hex) => new Color(hex)),
     trunk: new Color('#64533d'),
-    tip: new Color('#93bd70'),
+    tip: new Color('#9fd060'),
     snow: 0,
   },
   autumn: {
-    tiers: ['#8a4a2a', '#a45a2f', '#b96b36', '#c97d3f', '#d6924b'].map((hex) => new Color(hex)),
+    tiers: ['#9a4a1f', '#b15922', '#c86b29', '#dc8032', '#eb9845'].map((hex) => new Color(hex)),
     trunk: new Color('#6b5942'),
-    tip: new Color('#e2b06a'),
+    tip: new Color('#f0bc66'),
     snow: 0,
   },
   // 冬：偏冷的青绿（不带雪，雪是素材页「冬雪」档的事）
   winter: {
-    tiers: ['#3c5a53', '#456660', '#4e7269', '#587d72', '#648a7d'].map((hex) => new Color(hex)),
+    tiers: ['#2f5a54', '#386862', '#447a70', '#528b7d', '#659c8a'].map((hex) => new Color(hex)),
     trunk: new Color('#4f4b43'),
-    tip: new Color('#a7c2b4'),
+    tip: new Color('#b4d3c6'),
     snow: 0,
   },
 }

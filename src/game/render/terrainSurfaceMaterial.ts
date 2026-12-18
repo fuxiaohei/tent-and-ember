@@ -33,7 +33,7 @@ export function createTerrainSurfaceMaterial(
     .add(0.5)
   const glint = smoothstep(0.48, 0.68, coarse)
     .mul(smoothstep(0.52, 0.78, detail))
-    .mul(0.26)
+    .mul(0.28)
     .mul(float(1).sub(frozen))
     .mul(attribute('waterMix', 'float'))
   material.colorNode = mix(

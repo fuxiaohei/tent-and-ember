@@ -8,11 +8,11 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 
 export const TERRAIN_COLORS: Record<Terrain, string> = {
   flat: '#f8fdf2',
-  meadow: '#e5eecb',
-  gravel: '#d0d4d6',
-  grass: '#d1e3a7',
-  forest: '#b8d083',
-  rocky: '#b7bdc0',
-  lake: '#c4eff9',
-  deeplake: '#68bddb',
+  meadow: '#dcefb8',
+  gravel: '#cfd3d4',
+  grass: '#aedf6a',
+  forest: '#78c34a',
+  rocky: '#b5bcc0',
+  lake: '#8fe6f8',
+  deeplake: '#2fa8d2',
 }

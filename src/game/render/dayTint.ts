@@ -9,17 +9,17 @@ import { Color } from 'three/webgpu'
 import { smoothstep } from '@src/game/core/math'
 import type { DayPhase } from '@src/game/core/dayPhase'
 
-/** 白天原色 */
-const DAY_TINT = new Color('#ffffff')
+/** 白天原色：轻微去蓝提暖，不压白墙 */
+const DAY_TINT = new Color('#fffaf0')
 /** 夜晚冷蓝：整体压暗，绿色偏青 */
-const NIGHT_TINT = new Color('#7b85a4')
+const NIGHT_TINT = new Color('#7080aa')
 /** 清晨暖粉：05:00–06:00 的中段 */
-const DAWN_TINT = new Color('#ffe2d3')
+const DAWN_TINT = new Color('#ffd5bd')
 /** 黄昏暖橙：17:00–18:00 的中段 */
-const DUSK_TINT = new Color('#ffd0b6')
+const DUSK_TINT = new Color('#ffbf93')
 
 /** 夜色：白天不透明度为 0，看不到 */
-export const NIGHT_SKY = new Color('#232b3d')
+export const NIGHT_SKY = new Color('#1e2a44')
 
 /** 当前色调写进 `target`：uniform 每帧复用同一个 Color，不新建对象 */
 export function dayTintAt(phase: DayPhase, progress: number, target: Color): Color {

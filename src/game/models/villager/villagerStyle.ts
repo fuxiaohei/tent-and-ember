@@ -46,13 +46,13 @@ export const HAIR_COLORS = [
 ] as const
 
 export const SHIRT_COLORS = [
-  new Color('#cf8055'),
-  new Color('#8fa478'),
-  new Color('#88a6b2'),
-  new Color('#e0bb6a'),
-  new Color('#c08a80'),
-  new Color('#a892ae'),
-  new Color('#d9cbb0'),
+  new Color('#d87845'),
+  new Color('#89a46c'),
+  new Color('#7ea8b8'),
+  new Color('#e8bd5c'),
+  new Color('#c98278'),
+  new Color('#a288b4'),
+  new Color('#dccfae'),
 ] as const
 
 export const PANTS_COLORS = [
@@ -69,7 +69,7 @@ export const SHOE_COLORS = [new Color('#8a6a48'), new Color('#6b5540')] as const
 export const HAT_COLORS: Record<VillagerHat, readonly Color[]> = {
   bare: [],
   straw: [new Color('#d9bd90'), new Color('#c9a878')],
-  cap: [new Color('#c2725a'), new Color('#7f9aa6'), new Color('#8fa478')],
+  cap: [new Color('#cc6a52'), new Color('#7699a8'), new Color('#89a46c')],
   // 红头巾赤陶红系、宽沿帽棕黄系，都按粗布的洗淡口径
   bandana: [new Color('#c0654e'), new Color('#a45543')],
   wide: [new Color('#b39062'), new Color('#8c7a5c')],

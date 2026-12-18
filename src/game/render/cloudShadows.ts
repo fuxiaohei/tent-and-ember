@@ -21,9 +21,9 @@ import { mixSeed, mulberry32 } from '@src/game/core/random'
 import type { ShadowField } from '@src/game/render/cloudLayout'
 import type { MapMask } from '@src/game/render/mapMask'
 
-/** 影子颜色与最深处的透明度 */
-const SHADOW_COLOR = '#3f3f46'
-const SHADOW_OPACITY = 0.2
+/** 影子颜色与最深处的透明度：冷蓝调，别把地面压成灰罩 */
+const SHADOW_COLOR = '#45526b'
+const SHADOW_OPACITY = 0.16
 /** 影子贴着地面；关深度测试后画在所有地面 / 树之上，不做抬高 */
 const SHADOW_Y = 0.03
 /** 压在其他透明物体之后画，云影连树影一起压暗 */

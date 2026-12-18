@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Float32BufferAttribute, Matrix4, Vector3 } from 'three/webgpu'
+import { Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3 } from 'three/webgpu'
 import {
   TREE_COLORS,
   buildTreeBatch,
@@ -72,6 +72,22 @@ describe('树的雪盖', () => {
     expect(maxLuminance(snowyColors)).toBeGreaterThan(maxLuminance(bareColors) + 0.15)
     // 树干不挂雪：每棵树最先烘的那几个顶点（树干色）一字不差
     expect(snowyColors.slice(0, 9)).toEqual(bareColors.slice(0, 9))
+  })
+})
+
+describe('树冠色阶', () => {
+  it('五档由深到浅、色度不退回灰绿，顶冠比最亮一档还亮', () => {
+    const lum = (color: Color): number => 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+    const sat = (color: Color): number =>
+      color.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace).s
+    const tiers = TREE_COLORS.tiers
+    expect(tiers.length).toBe(5)
+    for (let index = 1; index < tiers.length; index++) {
+      expect(lum(tiers[index]!)).toBeGreaterThan(lum(tiers[index - 1]!))
+    }
+    for (const tier of tiers) expect(sat(tier)).toBeGreaterThanOrEqual(0.32)
+    expect(sat(TREE_COLORS.tip)).toBeGreaterThanOrEqual(0.6)
+    expect(lum(TREE_COLORS.tip)).toBeGreaterThan(lum(tiers[4]!))
   })
 })
 
