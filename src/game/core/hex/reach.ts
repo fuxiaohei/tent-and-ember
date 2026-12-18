@@ -43,6 +43,28 @@ export function hasPath(from: TileCoord, to: TileCoord, tiles: TileMap): boolean
 }
 
 /**
+ * 从 `from` 出发走得到的全部格（含起点）：空地六邻连通，水 / 林 / 石 / 矿点都不过。
+ * 起点本身不要求是空地 —— 要问的是「落点往外走能到哪些格」。
+ */
+export function walkableRegion(from: TileCoord, tiles: TileMap): readonly TileCoord[] {
+  const seen = new Set<string>([tileKey(from)])
+  const region: TileCoord[] = [from]
+  const queue: TileCoord[] = [from]
+  for (let head = 0; head < queue.length; head++) {
+    const current = queue[head]!
+    for (const next of neighbors(current.col, current.row)) {
+      const key = tileKey(next)
+      if (seen.has(key)) continue
+      if (!isWalkable(tiles.get(next))) continue
+      seen.add(key)
+      region.push(next)
+      queue.push(next)
+    }
+  }
+  return region
+}
+
+/**
  * 从 `origin` 走到 `targets` 里最近的一格：多目标 BFS，交回整条路线（含起点）。
  * 起点就在目标里交回 `[origin]`；一格都走不到交回空。
  *

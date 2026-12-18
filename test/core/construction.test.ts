@@ -36,6 +36,7 @@ import type { TileInfo, TileMap } from '@src/game/core/hex/tiles'
 const FLAT: TileInfo = { inside: true, terrain: 'flat' }
 const FOREST: TileInfo = { inside: true, terrain: 'forest', element: 'dense-forest' }
 const LAKE: TileInfo = { inside: true, terrain: 'lake' }
+const STONE: TileInfo = { inside: true, terrain: 'rocky', element: 'many-stones' }
 
 /** 一张方方正正的空地小图，`cells` 里登记的格子覆盖默认值；图外当作不存在 */
 function tilesOf(cells: Record<string, TileInfo>, size = 8): TileMap {
@@ -109,7 +110,7 @@ describe('建筑编号', () => {
 
 describe('建造规则', () => {
   it('落位先看地形与费用：水 / 树 / 石 / 图外 / 占用各有原因，营地免费、居住营地要 40 木', () => {
-    const tiles = tilesOf({ '2,1': FOREST, '3,1': LAKE })
+    const tiles = tilesOf({ '2,1': FOREST, '3,1': LAKE, '4,3': STONE })
     const empty = EMPTY_RESOURCES
 
     // 地形原因优先于费用
@@ -180,6 +181,33 @@ describe('建造规则', () => {
         ]).toEqual([null, 'water', 'trees', 'stones', 'outside', 'occupied', null])
       }
     }
+  })
+
+  it('起手营地三条活路：缺哪样报哪样（渔场 / 伐木场 / 采石场同款提示），走不到不算', () => {
+    const spot = { col: 1, row: 1 }
+    // 三样全缺按 水 → 树 → 石 报第一条
+    expect(buildBlock('base-camp', spot, tilesOf({}), [])).toBe('no-shore')
+    // 三样齐（水岸 / 林缘 / 石缘都走得到）才落得下
+    expect(
+      buildBlock('base-camp', spot, tilesOf({ '3,1': LAKE, '5,1': FOREST, '7,1': STONE }), []),
+    ).toBeNull()
+    expect(buildBlock('base-camp', spot, tilesOf({ '5,1': FOREST, '7,1': STONE }), [])).toBe(
+      'no-shore',
+    )
+    expect(buildBlock('base-camp', spot, tilesOf({ '3,1': LAKE, '7,1': STONE }), [])).toBe(
+      'no-trees',
+    )
+    expect(buildBlock('base-camp', spot, tilesOf({ '3,1': LAKE, '5,1': FOREST }), [])).toBe(
+      'no-stones',
+    )
+
+    // 树在水墙外：地图上有树但走不到，照样报缺树
+    const wall = Object.fromEntries(
+      Array.from({ length: 15 }, (_, index) => [`4,${index - 7}`, LAKE]),
+    )
+    expect(
+      buildBlock('base-camp', spot, tilesOf({ ...wall, '2,1': STONE, '6,1': FOREST }), []),
+    ).toBe('no-trees')
   })
 
   it('落位约束：建筑隔一格、田格不建、唯一名额与商队出现点占用，种植园须有可种邻格', () => {

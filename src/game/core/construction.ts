@@ -24,7 +24,7 @@ import {
   tileCenter,
   type TileCoord,
 } from '@src/game/core/hex/coords'
-import { hasPath, isWalkable, shortestWalk } from '@src/game/core/hex/reach'
+import { hasPath, isWalkable, shortestWalk, walkableRegion } from '@src/game/core/hex/reach'
 import { roadTilesOf, type RoadLink } from '@src/game/core/hex/roads'
 import type { BuildingId } from '@src/game/core/hex/specimens'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
@@ -263,6 +263,7 @@ export interface PlaceRequest {
  * 伐木场 / 采石场 / 采矿场 / 采土场离料太远、渔场四周没有岸、锯木场没贴着伐木场，
  * `no-migrant-camp` = 这片土地的迁移者营地还没建成，`unreachable` = 从营地走不过去，
  * `deposits` = 黏土 / 铁矿石矿点上不能盖。
+ * 起手营地复用 `no-shore` / `no-trees` / `no-stones`：走得到的区域里缺水岸 / 林缘 / 石缘。
  * 迁移者营地另有三条：`new-land-only` / `one-per-parcel` = 只建在新开的土地上、每片土地一座，
  * `no-road` = 走不到最近的道路（它对路网验可达，不对营地）。
  */
@@ -303,6 +304,7 @@ export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields' | 'upg
  * 锯木场与伐木场这一对要贴着建是例外，田不算建筑）；伐木场六邻里得有一格是树林、采石场
  * 得有一格是石头、锯木场得有一格是伐木场（含在建）；营地建成之后，新的一座还得从营地
  * 走得到 —— 水上的渔场从岸上算 —— 被水 / 林子 / 石滩围死的角落盖不了。
+ * 起手营地反过来验三条活路：水岸（渔场位）、林缘（伐木位）、石缘（采石位）都得从落点走得到，缺哪样报哪样。
  * 仓库与居住营地跟营地一样只看地，没有邻接要求。
  */
 export function buildBlock(
@@ -392,6 +394,8 @@ export function buildBlock(
     const goals = paved.length > 0 ? paved : sites.map((entry) => entry.coord)
     return shortestWalk(coord, goals, tiles).length > 0 ? null : 'no-road'
   }
+  // 起手营地还没有营地可走：改验三条活路 —— 水岸（渔场位）、林缘（伐木位）、石缘（采石位）都得走得到
+  if (building === 'base-camp') return startResourceGap(coord, tiles)
   if (!reachableFromCamp(building, coord, tiles, sites)) return 'unreachable'
   return null
 }
@@ -502,6 +506,32 @@ function reachableFromCamp(
   if (camp === undefined) return true
   if (building !== 'fishery') return hasPath(camp.coord, coord, tiles)
   return shoreTiles(coord, tiles).some((shore) => hasPath(camp.coord, shore, tiles))
+}
+
+/**
+ * 起手营地的三条活路：走得到的区域里，水岸（渔场位）、林缘（伐木位）、石缘（采石位）缺哪样。
+ * 报缺顺序 水 → 树 → 石，提示复用渔场 / 伐木场 / 采石场那三条；齐了交 `null`。
+ */
+function startResourceGap(
+  coord: TileCoord,
+  tiles: TileMap,
+): 'no-shore' | 'no-trees' | 'no-stones' | null {
+  let shore = false
+  let trees = false
+  let stones = false
+  for (const spot of walkableRegion(coord, tiles)) {
+    for (const next of neighbors(spot.col, spot.row)) {
+      const tile = tiles.get(next)
+      if (tile === undefined) continue
+      if (isWaterTerrain(tile.terrain)) shore = true
+      if (isForestElement(tile.element)) trees = true
+      if (isStoneElement(tile.element)) stones = true
+    }
+    if (shore && trees && stones) return null
+  }
+  if (!shore) return 'no-shore'
+  if (!trees) return 'no-trees'
+  return 'no-stones'
 }
 
 /** 岸边：水格六邻里的陆地格；岸上走不走得到由可达性另判 */
