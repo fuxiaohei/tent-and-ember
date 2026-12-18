@@ -308,10 +308,19 @@ describe('里程碑（世界）', () => {
 
 
 describe('AGE III 里程碑（世界）', () => {
-  it('七条 AGE III 里程碑逐条达成一次、送对应经验并记入镇志；后续帧不重复', () => {
+  it('十条 AGE III 里程碑逐条达成一次、送对应经验并记入镇志；后续帧不重复', () => {
     const base = age3Save()
     const camp = base.sites[0]!.coord
     const prior = base.chronicle?.milestones ?? []
+    // 五座线路建筑与石院居所都已建成（动工时刻远在过去）
+    const built = [
+      'stone-residence',
+      'migrant-camp',
+      'clay-pit',
+      'iron-mine',
+      'brick-kiln',
+      'workshop',
+    ] as const
     const world = createGameWorld({
       save: {
         ...base,
@@ -321,13 +330,13 @@ describe('AGE III 里程碑（世界）', () => {
         },
         sites: [
           ...base.sites,
-          {
-            building: 'stone-residence',
-            coord: neighbors(camp.col, camp.row)[0]!,
+          ...built.map((building, index) => ({
+            building,
+            coord: neighbors(camp.col, camp.row)[index]!,
             startedAt: base.seconds - 100000,
             workers: [],
             paused: false,
-          },
+          })),
         ],
         storage: {
           ...base.storage,
@@ -350,6 +359,7 @@ describe('AGE III 里程碑（世界）', () => {
     const after = world.view()
     const ids = settledIds(world)
     const age3Ids = MILESTONE_SPECS.filter((spec) => spec.age === 3).map((spec) => spec.id)
+    const age3Xp = 4 + 3 + 3 + 3 + 4 + 4 + 4 + 4 + 4 + 6
     expect({
       done: age3Ids.filter((id) => ids.includes(id)),
       value: after.experience.value,
@@ -362,13 +372,14 @@ describe('AGE III 里程碑（世界）', () => {
       })(),
     }).toEqual({
       done: age3Ids,
-      value: 4 + 4 + 4 + 4 + 4 + 4 + 6,
-      later: { count: MILESTONE_SPECS.length, value: 30 },
+      value: age3Xp,
+      later: { count: MILESTONE_SPECS.length, value: age3Xp },
     })
+    // 变动队列只留 8 条：十条一帧结算，留住的是表序尾八条
     expect(
       after.experience.notices
         .filter((notice) => notice.reason === 'milestone')
         .map((notice) => notice.goal),
-    ).toEqual(age3Ids)
+    ).toEqual(age3Ids.slice(-8))
   })
 })

@@ -703,7 +703,7 @@ export interface MilestoneSpec {
 /** 建城收尾要求的最低人口 */
 export const CITY_GOAL_POPULATION = 30
 
-/** 二十五张里程碑，顺序就是目标条的引导顺序 */
+/** 二十八张里程碑，顺序就是目标条的引导顺序 */
 export const MILESTONE_SPECS = [
   { id: 'lumber-camp', age: 1, xp: 4 },
   { id: 'first-delivery', age: 1, xp: 2 },
@@ -724,11 +724,14 @@ export const MILESTONE_SPECS = [
   { id: 'coin-purse', age: 2, xp: 4, target: 100 },
   { id: 'grand-festival', age: 2, xp: 4, target: 1 },
   { id: 'new-land', age: 3, xp: 4 },
+  { id: 'migrant-camp', age: 3, xp: 3 },
+  { id: 'clay-pit', age: 3, xp: 3 },
+  { id: 'iron-mine', age: 3, xp: 3 },
+  { id: 'brick-kiln', age: 3, xp: 4 },
+  { id: 'workshop', age: 3, xp: 4 },
   { id: 'brick-stock', age: 3, xp: 4, target: 40 },
   { id: 'tool-stock', age: 3, xp: 4, target: 30 },
   { id: 'stone-residence', age: 3, xp: 4 },
-  { id: 'bricks', age: 3, xp: 4 },
-  { id: 'tool-forge', age: 3, xp: 4 },
   { id: 'machinery', age: 3, xp: 6 },
 ] as const satisfies readonly MilestoneSpec[]
 

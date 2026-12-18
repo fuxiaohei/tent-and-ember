@@ -154,11 +154,14 @@ const JUDGES: Record<MilestoneId, (facts: MilestoneFacts, spec: MilestoneRef) =>
   'coin-purse': counted,
   'grand-festival': counted,
   'new-land': (facts) => facts.techOwned.includes('land1') && facts.parcels.length > 1,
+  'migrant-camp': (facts) => built(facts, 'migrant-camp'),
+  'clay-pit': (facts) => built(facts, 'clay-pit'),
+  'iron-mine': (facts) => built(facts, 'iron-mine'),
+  'brick-kiln': (facts) => built(facts, 'brick-kiln'),
+  workshop: (facts) => built(facts, 'workshop'),
   'brick-stock': counted,
   'tool-stock': counted,
   'stone-residence': (facts) => built(facts, 'stone-residence'),
-  bricks: (facts) => facts.techOwned.includes('bricks'),
-  'tool-forge': (facts) => facts.techOwned.includes('tool-forge'),
   machinery: (facts) => facts.techOwned.includes('machinery'),
 }
 

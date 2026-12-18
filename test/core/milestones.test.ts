@@ -208,7 +208,7 @@ describe('里程碑判定', () => {
     })
   })
 
-  it('AGE III 里程碑：new-land 需 land1 且第二块；石砖 40 / 工具 30 数量；石院居所建成；三张科技已买', () => {
+  it('AGE III 里程碑：new-land 需 land1 且第二块；石砖 40 / 工具 30 数量；石院居所建成；机械科技已买', () => {
     const at = 40 * DAY_GAME_SECONDS
     const stock = (brick: number, tools: number): ResourceStock => ({
       ...EMPTY_RESOURCES,
@@ -238,8 +238,6 @@ describe('里程碑判定', () => {
       ),
       stoneUnderway: milestoneMet(specOf('stone-residence'), facts({ seconds: at, sites: [underway] })),
       stoneBuilt: milestoneMet(specOf('stone-residence'), facts({ seconds: at, sites: [stoneSite] })),
-      bricks: milestoneMet(specOf('bricks'), facts({ techOwned: ['bricks'] })),
-      toolForge: milestoneMet(specOf('tool-forge'), facts({ techOwned: ['tool-forge'] })),
       machinery: milestoneMet(specOf('machinery'), facts({ techOwned: ['machinery'] })),
       none: milestoneMet(specOf('machinery'), facts()),
     }).toEqual({
@@ -254,10 +252,29 @@ describe('里程碑判定', () => {
       toolProgress: { current: 12, target: 30 },
       stoneUnderway: false,
       stoneBuilt: true,
-      bricks: true,
-      toolForge: true,
       machinery: true,
       none: false,
+    })
+  })
+
+  it('AGE III 建成类目标：五座建成即达成，在建 / 没建不达成；表里不再有 bricks / tool-forge', () => {
+    const at = 40 * DAY_GAME_SECONDS
+    const built = ['migrant-camp', 'clay-pit', 'iron-mine', 'brick-kiln', 'workshop'] as const
+    const ids: readonly string[] = MILESTONE_SPECS.map((spec) => spec.id)
+    expect({
+      done: built.map((id) =>
+        milestoneMet(specOf(id), facts({ seconds: at, sites: [siteOf(id, 0)] })),
+      ),
+      underway: built.map((id) =>
+        milestoneMet(specOf(id), facts({ seconds: at, sites: [siteOf(id, at)] })),
+      ),
+      missing: built.map((id) => milestoneMet(specOf(id), facts({ seconds: at }))),
+      stale: ids.filter((id) => id === 'bricks' || id === 'tool-forge'),
+    }).toEqual({
+      done: built.map(() => true),
+      underway: built.map(() => false),
+      missing: built.map(() => false),
+      stale: [],
     })
   })
 

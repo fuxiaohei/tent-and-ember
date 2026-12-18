@@ -816,6 +816,31 @@
           "xp": 4
         },
         {
+          "id": "migrant-camp",
+          "age": 3,
+          "xp": 3
+        },
+        {
+          "id": "clay-pit",
+          "age": 3,
+          "xp": 3
+        },
+        {
+          "id": "iron-mine",
+          "age": 3,
+          "xp": 3
+        },
+        {
+          "id": "brick-kiln",
+          "age": 3,
+          "xp": 4
+        },
+        {
+          "id": "workshop",
+          "age": 3,
+          "xp": 4
+        },
+        {
           "id": "brick-stock",
           "age": 3,
           "xp": 4,
@@ -829,16 +854,6 @@
         },
         {
           "id": "stone-residence",
-          "age": 3,
-          "xp": 4
-        },
-        {
-          "id": "bricks",
-          "age": 3,
-          "xp": 4
-        },
-        {
-          "id": "tool-forge",
           "age": 3,
           "xp": 4
         },

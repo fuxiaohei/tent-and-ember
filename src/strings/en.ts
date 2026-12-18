@@ -452,7 +452,7 @@ export const en = {
       title: 'AGE III',
       done: 'Town complete',
     },
-    /** 二十五条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
+    /** 二十八条目标名：键要覆盖所有 MilestoneId，漏一个类型检查就报错 */
     name: {
       'lumber-camp': 'Build a lumber camp',
       'first-delivery': 'Receive the first cart delivery',
@@ -473,14 +473,17 @@ export const en = {
       'people-grown': 'Grow the population',
       'coin-purse': 'Save up coins',
       'new-land': 'Open the second parcel',
+      'migrant-camp': 'Build a migrant camp',
+      'clay-pit': 'Build a clay pit',
+      'iron-mine': 'Build an iron mine',
+      'brick-kiln': 'Build a brick kiln',
+      workshop: 'Build a workshop',
       'brick-stock': 'Stockpile bricks',
       'tool-stock': 'Stockpile tools',
       'stone-residence': 'Build a stone residence',
-      bricks: 'Research the bricks tech',
-      'tool-forge': 'Research the tool forge tech',
       machinery: 'Research the machinery tech',
     } satisfies Record<MilestoneId, string>,
-    /** 二十五条目标介绍：左栏逐行摆，1~3 行短句，只写事实 */
+    /** 二十八条目标介绍：左栏逐行摆，1~3 行短句，只写事实 */
     intro: {
       'lumber-camp': [
         'Open ground next to forest; 2 workers, 20 wood.',
@@ -556,20 +559,34 @@ export const en = {
         'Buy the land expansion tech to open a second parcel.',
         'Each parcel has its own terrain; pasture has no stone.',
       ],
-      'brick-stock': [
-        'Save up 40 bricks.',
-        'The brick kiln (3 workers) fires 2 wood + 2 clay into 1 brick; the bricks tech unlocks it first.',
+      'migrant-camp': [
+        'New parcels only, one per parcel: 4 beds, 600 storage, 120 wood, must link to the road network.',
+        'Clay pits and iron mines on that parcel need it built first.',
       ],
-      'tool-stock': [
-        'Save up 30 tools.',
-        'The workshop (3 workers) forges 2 wood + 2 metal into 1 tool; the tool forge tech unlocks it first.',
+      'clay-pit': [
+        'One tile, 2 workers, on a tile beside a clay deposit, 80 wood + 20 stone; the parcel needs a built migrant camp.',
+        'Gathers clay into storage until the deposit runs out; clay feeds the brick kiln.',
       ],
+      'iron-mine': [
+        'One tile, 2 workers, on a tile beside an iron deposit, 100 wood + 20 stone; the parcel needs a built migrant camp.',
+        'Gathers metal into storage until the deposit runs out; metal feeds the workshop.',
+      ],
+      'brick-kiln': [
+        'Needs the bricks tech first; one tile, 3 workers, 100 wood + 50 clay + 50 stone.',
+        'Fires 2 wood + 2 clay into 1 brick, one per 4.5 game hours by day.',
+        'Bricks go into building and trade, and the stone roads tech costs bricks.',
+      ],
+      workshop: [
+        'Needs the tool forge tech first; one tile, 3 workers, 120 wood + 60 stone + 60 metal.',
+        'Forges 2 wood + 2 metal into 1 tool, same pace as the brick kiln.',
+        'Tools go on home tool racks for efficiency and into caravan orders.',
+      ],
+      'brick-stock': ['Save up 40 bricks.', 'The brick kiln fires them — keep wood and clay coming.'],
+      'tool-stock': ['Save up 30 tools.', 'The workshop forges them — keep wood and metal coming.'],
       'stone-residence': [
         'Upgraded from a residence: 50 wood + 50 stone, 8 beds over two tiles.',
         'Needs the stone residence tech first.',
       ],
-      bricks: ['Unlocks the brick kiln: 2 wood + 2 clay into 1 brick.'],
-      'tool-forge': ['Unlocks the workshop: 2 wood + 2 metal into 1 tool.'],
       machinery: ['Boosts all production, gathering included; the closing tech of AGE III.'],
     } satisfies Record<MilestoneId, readonly string[]>,
     /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
