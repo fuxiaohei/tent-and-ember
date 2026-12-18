@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { Float32BufferAttribute } from 'three/webgpu'
 import { tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import type { RoadLink } from '@src/game/core/hex/roads'
+import { PATCH_Y } from '@src/game/models/kit/palette'
 import { buildRoadBatch } from '@src/game/models/nature/roadModel'
+import { FIELD_TOP_Y } from '@src/game/models/terrain/terrainField'
 
 /** 几何的顶点位置数组 */
 function positionsOf(
@@ -42,6 +44,14 @@ const link = (from: TileCoord, to: TileCoord): RoadLink => ({ from, to })
 describe('土路几何', () => {
   it('没有路段就不铺面', () => {
     expect(positionsOf([])).toHaveLength(0)
+  })
+
+  it('路面夹在地表草皮之上、泥地之下：与草皮共面会 z-fighting 闪烁', () => {
+    const positions = positionsOf([link({ col: 0, row: 0 }, { col: 1, row: 0 })])
+    const heights = positions.filter((_, index) => index % 3 === 1)
+    // 留半毫米余量：0.002 落成 float32 后两面同值，贴着比大小会被舍入骗过
+    expect(Math.min(...heights) - FIELD_TOP_Y).toBeGreaterThanOrEqual(0.0005)
+    expect(PATCH_Y - Math.max(...heights)).toBeGreaterThanOrEqual(0.0005)
   })
 
   it('一段路撒一串泥痕，整段贴着两格连线；修到院子边就停', () => {

@@ -13,11 +13,12 @@ import { tileCenter, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { linkKey, type RoadLink } from '@src/game/core/hex/roads'
 import { hashUnit, mixSeed } from '@src/game/core/random'
 import { tri } from '@src/game/models/kit/light'
-import { PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { PALETTE } from '@src/game/models/kit/palette'
 import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
+import { FIELD_TOP_Y } from '@src/game/models/terrain/terrainField'
 
-/** 路面层高：压在格子面片之上、院子里的泥地与树影之下 */
-const ROAD_Y = PATCH_Y - 0.002
+/** 路面层高：盖在地表草皮之上、院子里的泥地（`PATCH_Y`）与树影之下 */
+const ROAD_Y = FIELD_TOP_Y + 0.001
 /** 路格落点最多离格心多远：路线在这儿打弯，不贴着格心拉直线 */
 const NODE_OFFSET = 0.28
 /** 离建筑格心多远才开始铺：院子的边就在这一圈 */
