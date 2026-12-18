@@ -19,10 +19,10 @@ import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalett
  */
 export const WAREHOUSE_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#a06b3c'),
-  canvasDeep: new Color('#7d5738'),
-  trim: new Color('#f5e8cf'),
-  band: new Color('#8a5a35'),
+  canvasShade: new Color('#c9893f'),
+  canvasDeep: new Color('#99602c'),
+  trim: new Color('#ffe09a'),
+  band: new Color('#8f5220'),
   rope: PALETTE.rope,
 })
 

@@ -33,10 +33,10 @@ export const TENT: TentShape = {
  */
 export const WORKSHOP_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#b08d76'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#f5e8cf'),
-  band: new Color('#b4674e'),
+  canvasShade: new Color('#cc8352'),
+  canvasDeep: new Color('#9e5c36'),
+  trim: new Color('#ffdc8a'),
+  band: new Color('#a84c2c'),
   rope: PALETTE.rope,
 })
 
@@ -134,14 +134,14 @@ export const TREES: readonly TreeItem[] = [
 export const STUMP = { x: -0.3, z: -0.06 } as const
 
 /** 打好的铁料色：烧红的坯料是这座建筑的点缀色（从它加工的铁里取） */
-export const HOT_IRON = new Color('#d07a4e')
+export const HOT_IRON = new Color('#e8803e')
 
 /** 冷铁：工具头、砧面的深铁色（暖深灰，不发蓝） */
 export const IRON_DARK = new Color('#4e4a45')
 
 /** 木柄色：工具柄、台面、架杆的暖木 */
-export const WOOD = new Color('#a9805c')
-export const WOOD_DEEP = new Color('#8a6547')
+export const WOOD = new Color('#b58454')
+export const WOOD_DEEP = new Color('#8f623c')
 
 /** 灶膛的煤色 */
 export const COAL = new Color('#3c322c')

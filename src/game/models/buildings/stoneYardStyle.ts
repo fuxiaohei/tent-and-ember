@@ -26,10 +26,10 @@ export const ANNEX_X = TILE_STEP_X
  */
 export const STONE_YARD_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#948c7c'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#e9e6db'),
-  band: new Color('#5f5a4c'),
+  canvasShade: new Color('#b59c7c'),
+  canvasDeep: new Color('#8a7358'),
+  trim: new Color('#ffdc8a'),
+  band: new Color('#9a5a34'),
   rope: PALETTE.rope,
 })
 

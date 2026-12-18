@@ -156,10 +156,10 @@ export const TREES: readonly TreeItem[] = [
  * 蓝是鱼与水，红是炉膛，花边仍是原来的米白。
  */
 export const SMOKEHOUSE_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#d3dfe0'),
-  canvasShade: new Color('#b5c8ca'),
-  canvasDeep: new Color('#92aeb0'),
-  trim: PALETTE.trim,
-  band: new Color('#e08a6a'),
+  canvas: new Color('#d9e8e8'),
+  canvasShade: new Color('#98bec6'),
+  canvasDeep: new Color('#6f9aa4'),
+  trim: new Color('#ffe2a8'),
+  band: new Color('#e06a44'),
   rope: PALETTE.rope,
 })

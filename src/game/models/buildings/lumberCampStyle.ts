@@ -37,10 +37,10 @@ export const TENT: TentShape = {
  */
 export const LUMBER_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#a9b986'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#eff2dd'),
-  band: new Color('#78894f'),
+  canvasShade: new Color('#8db85e'),
+  canvasDeep: new Color('#618c42'),
+  trim: new Color('#ffe08a'),
+  band: new Color('#4a7a32'),
   rope: PALETTE.rope,
 })
 

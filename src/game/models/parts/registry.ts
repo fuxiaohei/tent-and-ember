@@ -228,31 +228,31 @@ const ROUND_TENT: TentShape = { x: 0, z: 0, radius: 0.42, height: 0.58, sides: 1
 const PAINTED_TENT: TentShape = { x: 0, z: 0, radius: 0.35, height: 0.82, sides: 12, poles: 6 }
 
 const TALL_FABRIC: TentFabric = tentFabricOf({
-  canvas: new Color('#c3ccd4'),
-  canvasShade: new Color('#a9b4bf'),
-  canvasDeep: new Color('#8b98a5'),
-  trim: new Color('#e9edf0'),
-  band: new Color('#62798f'),
+  canvas: new Color('#cfdcea'),
+  canvasShade: new Color('#9db6d4'),
+  canvasDeep: new Color('#7593b8'),
+  trim: new Color('#ffe4a0'),
+  band: new Color('#3f6aa0'),
   rope: new Color('#8a7350'),
-  accent: [new Color('#9db0c0'), new Color('#e9edf0')],
+  accent: [new Color('#a9c8e8'), new Color('#ffe4a0')],
 })
 const ROUND_FABRIC: TentFabric = tentFabricOf({
-  canvas: new Color('#bac4a4'),
-  canvasShade: new Color('#a3ae8b'),
-  canvasDeep: new Color('#87926e'),
-  trim: new Color('#dde1cd'),
-  band: new Color('#8a7350'),
+  canvas: new Color('#d8e0ae'),
+  canvasShade: new Color('#a8bc74'),
+  canvasDeep: new Color('#7f9552'),
+  trim: new Color('#ffe4a0'),
+  band: new Color('#b35a34'),
   rope: new Color('#8a7350'),
-  accent: [new Color('#c9cfae'), new Color('#dde1cd')],
+  accent: [new Color('#c3d391'), new Color('#ffe4a0')],
 })
 const PAINTED_FABRIC: TentFabric = tentFabricOf({
-  canvas: new Color('#efdcc2'),
-  canvasShade: new Color('#dcc3a0'),
-  canvasDeep: new Color('#bfa27c'),
-  trim: new Color('#f7eeda'),
-  band: new Color('#c0553f'),
+  canvas: new Color('#f6ead2'),
+  canvasShade: new Color('#e0c39a'),
+  canvasDeep: new Color('#bd996d'),
+  trim: new Color('#ffd166'),
+  band: new Color('#c0452c'),
   rope: new Color('#8a7350'),
-  accent: [new Color('#d98f5e'), new Color('#e8c9a0')],
+  accent: [new Color('#e06a3f'), new Color('#f2c14e')],
 })
 
 /**

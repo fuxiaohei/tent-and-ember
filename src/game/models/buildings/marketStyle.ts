@@ -127,11 +127,11 @@ export const TREES: readonly TreeItem[] = [
  * 金是招牌，铁黑是绑带，都是摊子上真会有的东西。
  */
 export const MARKET_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#e9c987'),
-  canvasShade: new Color('#d3ad67'),
-  canvasDeep: new Color('#b78f4c'),
-  trim: PALETTE.trim,
-  band: new Color('#3f3d3a'),
+  canvas: new Color('#f7cc62'),
+  canvasShade: new Color('#e3ad3c'),
+  canvasDeep: new Color('#c48820'),
+  trim: new Color('#fff2d4'),
+  band: new Color('#b93a24'),
   rope: PALETTE.rope,
-  accent: [PALETTE.band, PALETTE.trim],
+  accent: [new Color('#c53a24'), new Color('#fff2d4')],
 })

@@ -30,10 +30,10 @@ export const TENT: TentShape = {
  */
 export const IRON_MINE_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#a49d8f'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#f0eee6'),
-  band: new Color('#b6673f'),
+  canvasShade: new Color('#8fa2b4'),
+  canvasDeep: new Color('#647a8f'),
+  trim: new Color('#ffcf88'),
+  band: new Color('#b9542a'),
   rope: PALETTE.rope,
 })
 

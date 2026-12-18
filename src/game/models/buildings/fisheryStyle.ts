@@ -72,10 +72,10 @@ export const BOLLARDS: readonly { readonly x: number; readonly z: number }[] = [
  * 这座建筑整格泡在湖里，蓝是它的底色，暖色只当点缀。
  */
 export const FISHERY_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#cfe0e3'),
-  canvasShade: new Color('#b2c9cd'),
-  canvasDeep: new Color('#8fadb2'),
-  trim: PALETTE.trim,
-  band: PALETTE.band,
+  canvas: new Color('#d2edf3'),
+  canvasShade: new Color('#86cbdb'),
+  canvasDeep: new Color('#59a6bb'),
+  trim: new Color('#ffe6b0'),
+  band: new Color('#de6c44'),
   rope: PALETTE.rope,
 })

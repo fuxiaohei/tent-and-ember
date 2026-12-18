@@ -84,11 +84,11 @@ export const SAPLINGS: readonly TreeItem[] = [
  * 路上颠簸过的颜色；跳色也是晒褪的赭黄与灰绿，不亮眼。
  */
 export const MIGRANT_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#e8ddc0'),
-  canvasShade: new Color('#d5c7a4'),
-  canvasDeep: new Color('#b6a67e'),
-  trim: new Color('#f2e9d0'),
-  band: new Color('#c9853c'),
+  canvas: new Color('#f4e3bd'),
+  canvasShade: new Color('#e2bd7a'),
+  canvasDeep: new Color('#c08f4c'),
+  trim: new Color('#ffd97a'),
+  band: new Color('#d17a28'),
   rope: PALETTE.rope,
-  accent: [new Color('#d9b271'), new Color('#bcc0a6')],
+  accent: [new Color('#e2983f'), new Color('#a6b47e')],
 })

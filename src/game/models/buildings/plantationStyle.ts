@@ -201,10 +201,10 @@ export const TREES: readonly TreeItem[] = [
  * 腰带与花边留原来的赤陶与米白 —— 红是果子，绿是叶子，暖色是原来那套。
  */
 export const PLANTATION_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#e6aa9e'),
-  canvasShade: new Color('#d18e82'),
-  canvasDeep: new Color('#5f7a4a'),
-  trim: PALETTE.trim,
-  band: PALETTE.band,
+  canvas: new Color('#f3ada0'),
+  canvasShade: new Color('#e48374'),
+  canvasDeep: new Color('#b85a50'),
+  trim: new Color('#ffe4a8'),
+  band: new Color('#b5483a'),
   rope: PALETTE.rope,
 })

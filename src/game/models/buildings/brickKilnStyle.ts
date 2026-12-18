@@ -33,10 +33,10 @@ export const TENT: TentShape = {
  */
 export const BRICK_KILN_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#b08d76'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#f5e8cf'),
-  band: new Color('#c0654c'),
+  canvasShade: new Color('#d07a54'),
+  canvasDeep: new Color('#a65337'),
+  trim: new Color('#ffdc8a'),
+  band: new Color('#a83e22'),
   rope: PALETTE.rope,
 })
 
@@ -67,12 +67,12 @@ export const KILN = {
 } as const
 
 /** 窑体与窑口的配色：烧结的暖砖色，箍带压深、膛口近黑 */
-export const KILN_BODY = new Color('#b0765a')
-export const KILN_BAND = new Color('#8d5a42')
-export const KILN_MOUTH = new Color('#4a382e')
+export const KILN_BODY = new Color('#ca7550')
+export const KILN_BAND = new Color('#a15239')
+export const KILN_MOUTH = new Color('#48332a')
 
 /** 成品砖：烧出来的砖红（砖坯的泥色直接取矿点的黏土色档） */
-export const FIRED_BRICK = new Color('#c0654c')
+export const FIRED_BRICK = new Color('#d05e3d')
 
 /** 一块砖：中心、朝向（晾场按行摆、砖垛按层码） */
 export interface BrickSpot {

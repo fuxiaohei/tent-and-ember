@@ -29,10 +29,10 @@ export const TENT: TentShape = {
  */
 export const QUARRY_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#a49d8f'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#f0eee6'),
-  band: new Color('#736d60'),
+  canvasShade: new Color('#9aa8b6'),
+  canvasDeep: new Color('#6f7d8c'),
+  trim: new Color('#ffe0a0'),
+  band: new Color('#4d6378'),
   rope: PALETTE.rope,
 })
 

@@ -24,12 +24,12 @@ export const ANNEX_X = TILE_STEP_X
  * 院中两顶帐篷的麻布偏石灰，拼片和赤陶织带比居住营地深一档。
  */
 export const STONE_RESIDENCE_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#b4afa0'),
-  canvasShade: new Color('#90897b'),
-  canvasDeep: new Color('#726557'),
-  accent: [new Color('#c7a583'), new Color('#829789')],
-  trim: new Color('#e6ddc9'),
-  band: new Color('#a55d45'),
+  canvas: new Color('#e6d4b4'),
+  canvasShade: new Color('#c9a87e'),
+  canvasDeep: new Color('#a07a55'),
+  accent: [new Color('#d67846'), new Color('#6d9c8a')],
+  trim: new Color('#ffe0a0'),
+  band: new Color('#b55432'),
   rope: PALETTE.rope,
 })
 

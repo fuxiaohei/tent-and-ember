@@ -44,10 +44,10 @@ const C = PALETTE
 
 
 /** 夯实的土：比营地的泥地（`C.dirt`）深一档；基槽与挖出来的土堆是挖开的新土，再深一档 */
-const EARTH = new Color('#c2a578')
-const EARTH_DUG = new Color('#9a7b53')
+const EARTH = new Color('#cfa878')
+const EARTH_DUG = new Color('#a67e52')
 /** 刚翻上来的湿土：比基槽还深一点，土堆跟场地才分得开 */
-const EARTH_FRESH = new Color('#8a6a43')
+const EARTH_FRESH = new Color('#96693e')
 
 /** 场地边上的一点：`radius` 按十二边、带一点手工抖动的半径 */
 function padPoint(radius: number, index: number, y: number, seed: number): Vec3 {

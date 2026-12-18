@@ -26,10 +26,10 @@ import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalett
  */
 export const TIMBER_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#8d9f6f'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#e6edd2'),
-  band: new Color('#5c7444'),
+  canvasShade: new Color('#6f9f56'),
+  canvasDeep: new Color('#4f7d3d'),
+  trim: new Color('#ffdc7a'),
+  band: new Color('#3e6c30'),
   rope: PALETTE.rope,
 })
 

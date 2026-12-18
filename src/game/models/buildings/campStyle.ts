@@ -104,11 +104,11 @@ export const SAPLINGS: readonly TreeItem[] = [
  * 靠颜色最深的那圈腰带与黄铜读出「这是家」。
  */
 export const CAMP_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#f7eed8'),
-  canvasShade: new Color('#e9d7ae'),
-  canvasDeep: new Color('#cdb98f'),
-  trim: new Color('#e8b84e'),
-  band: new Color('#c0371f'),
+  canvas: new Color('#fff1d2'),
+  canvasShade: new Color('#f0d69a'),
+  canvasDeep: new Color('#d8b06a'),
+  trim: new Color('#ffc94a'),
+  band: new Color('#c8281a'),
   rope: PALETTE.rope,
-  accent: [new Color('#d4593f'), new Color('#f7eed8')],
+  accent: [new Color('#e0502c'), new Color('#fff1d2')],
 })

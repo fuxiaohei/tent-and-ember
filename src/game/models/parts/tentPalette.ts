@@ -30,9 +30,9 @@ export interface TentInks {
 /** 把几档色排成一张完整的调色板：拼布条按帆布 / 跳色 / 缝边轮换，远看还是一顶整色的帐篷 */
 export function tentFabricOf(inks: TentInks): TentFabric {
   const { canvas, canvasShade, canvasDeep, trim, band, rope } = inks
-  const accent = inks.accent ?? [new Color('#e6bfa0'), new Color('#ced2c3')]
-  const linen = canvas.clone().lerp(trim, 0.32)
-  const fold = canvas.clone().lerp(canvasShade, 0.55)
+  const accent = inks.accent ?? [new Color('#e4683c'), new Color('#ffd166')]
+  const linen = canvas.clone().lerp(trim, 0.42)
+  const fold = canvas.clone().lerp(canvasShade, 0.65)
   const cloth = [canvas, accent[0], fold, linen, accent[1], canvas, fold, accent[0], linen, fold, accent[1], canvas]
   const workCloth = [canvas, canvasShade, linen]
   return { canvas, canvasShade, canvasDeep, trim, band, rope, accent, cloth, workCloth }
@@ -40,10 +40,11 @@ export function tentFabricOf(inks: TentInks): TentFabric {
 
 /** 全场默认：奶白帆布 + 赤陶腰带 + 麻绳，赤陶色只作点缀 */
 export const TENT_FABRIC: TentFabric = tentFabricOf({
-  canvas: PALETTE.canvas,
-  canvasShade: PALETTE.canvasShade,
-  canvasDeep: PALETTE.canvasDeep,
-  trim: PALETTE.trim,
-  band: PALETTE.band,
+  canvas: new Color('#fbf0d6'),
+  canvasShade: new Color('#ecd09a'),
+  canvasDeep: new Color('#cfa86a'),
+  trim: new Color('#ffd166'),
+  band: new Color('#cc4a2a'),
   rope: PALETTE.rope,
+  accent: [new Color('#e4683c'), new Color('#ffd166')],
 })

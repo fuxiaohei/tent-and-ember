@@ -32,10 +32,10 @@ export const TENT: TentShape = {
  */
 export const SAWMILL_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#879a75'),
-  canvasDeep: PALETTE.canvasDeep,
-  trim: new Color('#eef0e1'),
-  band: new Color('#5a7550'),
+  canvasShade: new Color('#7fae94'),
+  canvasDeep: new Color('#5a8870'),
+  trim: new Color('#ffe08a'),
+  band: new Color('#2f6e5a'),
   rope: PALETTE.rope,
 })
 

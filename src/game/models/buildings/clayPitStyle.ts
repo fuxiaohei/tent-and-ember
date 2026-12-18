@@ -30,10 +30,10 @@ export const TENT: TentShape = {
  */
 export const CLAY_PIT_TENT: TentFabric = tentFabricOf({
   canvas: PALETTE.canvas,
-  canvasShade: new Color('#c08d68'),
-  canvasDeep: new Color('#a06b47'),
-  trim: new Color('#f5e8cf'),
-  band: new Color('#b9784f'),
+  canvasShade: new Color('#d88f56'),
+  canvasDeep: new Color('#ad693d'),
+  trim: new Color('#ffe2a0'),
+  band: new Color('#bd662f'),
   rope: PALETTE.rope,
 })
 

@@ -117,11 +117,11 @@ export const TREES: readonly TreeItem[] = [
  * 主帐与小帐共用洗旧的暖灰麻布、灰绿拼片和赤陶织带。
  */
 export const RESIDENCE_TENT: TentFabric = tentFabricOf({
-  canvas: new Color('#d4c5ab'),
-  canvasShade: new Color('#ae9c82'),
-  canvasDeep: new Color('#8a735c'),
-  accent: [new Color('#e6c49f'), new Color('#9fae97')],
-  trim: PALETTE.trim,
-  band: PALETTE.band,
+  canvas: new Color('#f7e6c4'),
+  canvasShade: new Color('#e8c894'),
+  canvasDeep: new Color('#cf9e6a'),
+  accent: [new Color('#e06a3f'), new Color('#68a8a0')],
+  trim: new Color('#ffe3a0'),
+  band: new Color('#bf4a2c'),
   rope: PALETTE.rope,
 })
