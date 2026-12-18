@@ -112,6 +112,21 @@ describe('拓土土地合成', () => {
     })
   })
 
+  it('后三块 base 按补丁量预缩：解锁地块总面积与主岛差在 ±5% 内', () => {
+    const seeds = [3, 42, 777, 999, 2026, 314159, 123456, 221745, 356368, 20261113]
+    let withinFivePercent = true
+    for (const seed of seeds) {
+      const geometry = parcelGeometry(seed, expansionOf(seed))
+      const areas = geometry.order.map((_, step) => unlockCells(geometry, step).size)
+      for (let step = 1; step < geometry.order.length; step++) {
+        if (20 * areas[step]! >= 21 * areas[0]! || 20 * areas[step]! <= 19 * areas[0]!) {
+          withinFivePercent = false
+        }
+      }
+    }
+    return expect({ withinFivePercent }).toEqual({ withinFivePercent: true })
+  })
+
   it('主岛与单块图逐格一致：地形 / 元素都一样（黄金值 / 旧档不变靠它）', () => {
     const expanded = buildParcelLand({ seed: 3, direction: 'cw', owned: [0], terrain: 'standard' })
     const grid = shapeMap(GRID_FRAME, 3)

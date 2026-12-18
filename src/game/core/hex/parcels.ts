@@ -166,31 +166,25 @@ const GEOMETRY_CACHE = new Map<string, ParcelGeometry>()
 /** 缓存上限：超了整表清掉（重算只是毫秒级 BFS），防长会话换图累积 */
 const GEOMETRY_CACHE_MAX = 8
 
-/**
- * 分块几何：四块 base + 链式补丁预计算一遍后缓存，买地只开开关。
- * 补丁逐块接链上家，末块再补一条封环接回块 0，四块接成一圈。
- */
-export function parcelGeometry(
-  seed: number,
-  direction: ExpansionDirection,
-): ParcelGeometry {
-  const cacheKey = `${seed}:${direction}`
-  const hit = GEOMETRY_CACHE.get(cacheKey)
-  if (hit !== undefined) return hit
-  const order = expansionOrder(direction)
-  const shapes = ORIGINS.map((_, index) => shapeMap(GRID_FRAME, seed + index))
-  const bases = shapes.map((local, index) => {
-    const origin = ORIGINS[index]!
+/** 四块 base（全局键） */
+function buildBases(seed: number): Set<number>[] {
+  return ORIGINS.map((origin, index) => {
+    const local = shapeMap(GRID_FRAME, seed + index)
     const set = new Set<number>()
     for (const cell of local.cells) {
       set.add(keyOf({ col: cell.col + origin.col, row: cell.row + origin.row }))
     }
     return set
   })
+}
+
+function buildPatchSteps(
+  order: readonly number[],
+  bases: readonly ReadonlySet<number>[],
+): Set<number>[] {
   const allBase = new Set<number>()
   for (const base of bases) for (const key of base) allBase.add(key)
   const patchSteps: Set<number>[] = []
-  const land = new Set<number>(bases[order[0]]!)
   const forbidden = new Set<number>(allBase)
   for (let step = 1; step < order.length; step++) {
     const prev = new Set<number>(bases[order[step - 1]]!)
@@ -204,11 +198,156 @@ export function parcelGeometry(
       for (const key of connect(bases[order[0]]!, bases[order[step]]!, skip)) patch.add(key)
     }
     patchSteps.push(patch)
-    for (const key of patch) {
-      land.add(key)
-      forbidden.add(key)
+    for (const key of patch) forbidden.add(key)
+  }
+  return patchSteps
+}
+
+const NEIGHBOR_EDGES = 6
+const CENTER_COL = GLOBAL_FRAME.cols / 2 - 0.5
+const CENTER_ROW = GLOBAL_FRAME.rows / 2 - 0.5
+
+/** 离四块中心的距离平方：越大越靠地图外沿 */
+function outerRadius(key: number): number {
+  const coord = coordOf(key)
+  return (coord.col - CENTER_COL) ** 2 + (coord.row - CENTER_ROW) ** 2
+}
+
+function connected(cells: ReadonlySet<number>): boolean {
+  if (cells.size <= 1) return true
+  const start = cells.values().next().value!
+  const seen = new Set<number>([start])
+  const queue = [start]
+  for (let head = 0; head < queue.length; head++) {
+    const coord = coordOf(queue[head]!)
+    for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
+      const near = neighborCoord(coord.col, coord.row, edge)
+      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
+      const key = keyOf(near)
+      if (!cells.has(key) || seen.has(key)) continue
+      seen.add(key)
+      queue.push(key)
     }
-    for (const key of bases[order[step]]!) land.add(key)
+  }
+  return seen.size === cells.size
+}
+
+/** 从外沿收掉 base 到不超过 `maxSize`：保留贴补丁的格与连通性 */
+function shrinkBase(
+  base: ReadonlySet<number>,
+  patchKeys: ReadonlySet<number>,
+  maxSize: number,
+): Set<number> {
+  if (base.size <= maxSize) return new Set(base)
+  const keep = new Set<number>()
+  for (const patchKey of patchKeys) {
+    const coord = coordOf(patchKey)
+    for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
+      const near = neighborCoord(coord.col, coord.row, edge)
+      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
+      const key = keyOf(near)
+      if (base.has(key)) keep.add(key)
+    }
+  }
+  const candidates = [...base]
+    .filter((key) => !keep.has(key))
+    .sort((a, b) => outerRadius(b) - outerRadius(a) || b - a)
+  const current = new Set(base)
+  const tryRemove = (maxNeighbors: number): void => {
+    let index = 0
+    while (current.size > maxSize && index < candidates.length) {
+      const batch: number[] = []
+      while (index < candidates.length && batch.length < 16 && current.size - batch.length > maxSize) {
+        const key = candidates[index++]!
+        if (!current.has(key)) continue
+        const coord = coordOf(key)
+        let neighbors = 0
+        for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
+          const near = neighborCoord(coord.col, coord.row, edge)
+          if (inFrame(GLOBAL_FRAME, near.col, near.row) && current.has(keyOf(near))) neighbors++
+        }
+        if (neighbors > maxNeighbors) continue
+        batch.push(key)
+      }
+      if (batch.length === 0) break
+      for (const key of batch) current.delete(key)
+      if (connected(current)) continue
+      for (const key of batch) current.add(key)
+      for (const key of batch) {
+        if (current.size <= maxSize) break
+        current.delete(key)
+        if (!connected(current)) current.add(key)
+      }
+    }
+  }
+  tryRemove(4)
+  if (current.size > maxSize) tryRemove(NEIGHBOR_EDGES)
+  return current
+}
+
+/** 从内沿补几格到 `minSize`：只补空地，优先离四块中心近的格 */
+function growBase(
+  base: ReadonlySet<number>,
+  blocked: ReadonlySet<number>,
+  minSize: number,
+): Set<number> {
+  if (base.size >= minSize) return new Set(base)
+  const current = new Set(base)
+  while (current.size < minSize) {
+    let best = -1
+    let bestRadius = Number.POSITIVE_INFINITY
+    for (const key of current) {
+      const coord = coordOf(key)
+      for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
+        const near = neighborCoord(coord.col, coord.row, edge)
+        if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
+        const nearKey = keyOf(near)
+        if (current.has(nearKey) || blocked.has(nearKey)) continue
+        const radius = outerRadius(nearKey)
+        if (radius < bestRadius || (radius === bestRadius && nearKey < best)) {
+          best = nearKey
+          bestRadius = radius
+        }
+      }
+    }
+    if (best < 0) break
+    current.add(best)
+  }
+  return current
+}
+
+/**
+ * 分块几何：四块 base + 链式补丁预计算一遍后缓存，买地只开开关。
+ * 补丁逐块接链上家，末块再补一条封环接回块 0，四块接成一圈。
+ * 补丁按原始四块算；后三块 base 收到「块 0 面积 − 自己补丁」，使四块总面积差控制在 5% 内。
+ */
+export function parcelGeometry(
+  seed: number,
+  direction: ExpansionDirection,
+): ParcelGeometry {
+  const cacheKey = `${seed}:${direction}`
+  const hit = GEOMETRY_CACHE.get(cacheKey)
+  if (hit !== undefined) return hit
+  const order = expansionOrder(direction)
+  const bases = buildBases(seed)
+  const patchSteps = buildPatchSteps(order, bases)
+  const targetTotal = bases[0]!.size
+  const allPatches = new Set<number>()
+  for (const patch of patchSteps) for (const key of patch) allPatches.add(key)
+  for (let step = 1; step < order.length; step++) {
+    const id = order[step]!
+    const base = bases[id]!
+    const targetBase = targetTotal - patchSteps[step - 1]!.size
+    if (base.size > targetBase) {
+      bases[id] = shrinkBase(base, allPatches, targetBase)
+    } else if (base.size < targetBase) {
+      const blocked = new Set<number>(allPatches)
+      for (let other = 0; other < ORIGINS.length; other++) {
+        if (other === id) continue
+        for (const key of bases[other]!) blocked.add(key)
+      }
+      bases[id] = growBase(base, blocked, targetBase)
+    }
   }
   const geometry: ParcelGeometry = { seed, direction, order, bases, patchSteps }
   if (GEOMETRY_CACHE.size >= GEOMETRY_CACHE_MAX) GEOMETRY_CACHE.clear()
