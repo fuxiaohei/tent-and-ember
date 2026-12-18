@@ -1,41 +1,14 @@
 /**
- * 石料场扩建骨架：从建成的采石场拆旧扩成两格，再按拆场倒序收回、旧主帐长回来。
- * 守卫重点：时间窗与拆场顺序、起手 / 落定 / 接缝与建成态同形、旧帐留到换布才退场。
+ * 石料场扩建骨架的特有节拍：起手 / 拆场接缝与采石场同形，旧主帐留到换布才退场。
+ * 共性时间窗 / 落定 / 拆场 / 揭开线见 buildSkeletons.test.ts。
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
 import { partsGeometryOf, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYardBuildModel'
-import { buildStoneYardGeometry } from '@src/game/models/buildings/stoneYardModel'
 
 describe('石料场扩建骨架', () => {
-  it('时间窗都在进度轴内，退场落在进场之后，骨都有本体', () => {
-    const bones = buildStoneYardBuildSkeleton()
-    expect(bones.length).toBeGreaterThan(55)
-    for (const bone of bones) {
-      const { at, span, until } = bone.enter
-      expect(at).toBeGreaterThanOrEqual(0)
-      expect(span).toBeGreaterThanOrEqual(0)
-      // 只有起手件可以零时长；施工中的骨不许是不出现的空窗
-      if (at > 0) expect(span).toBeGreaterThan(0)
-      expect(at + span).toBeLessThanOrEqual(1 + TEAR_DOWN)
-      if (until !== undefined) {
-        expect(until).toBeGreaterThan(at)
-        expect(until).toBeLessThanOrEqual(1 + TEAR_DOWN)
-      }
-      if (bone.kind !== 'parts') continue
-      expect(bone.parts.body.getAttribute('position').count).toBeGreaterThan(0)
-    }
-  })
-
-  it('骨按施工顺序排：起手时刻一路往后', () => {
-    const bones = buildStoneYardBuildSkeleton()
-    for (let index = 1; index < bones.length; index++) {
-      expect(bones[index]!.enter.at).toBeGreaterThanOrEqual(bones[index - 1]!.enter.at)
-    }
-  })
-
   it('起手就是建成的采石场：可见件、门洞暖光与树和采石场建成态一致', () => {
     const bones = buildStoneYardBuildSkeleton()
     const quarry = buildQuarryGeometry()
@@ -45,36 +18,6 @@ describe('石料场扩建骨架', () => {
     for (const [index, tree] of trees.entries()) {
       expect(tree.x).toBeCloseTo(quarry.trees[index]!.x)
       expect(tree.z).toBeCloseTo(quarry.trees[index]!.z)
-    }
-  })
-
-  it('落定帧就是建成的石料场：可见件、门洞暖光与树和建成态一致', () => {
-    const bones = buildStoneYardBuildSkeleton()
-    const finished = buildStoneYardGeometry()
-    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
-    const trees = visibleTrees(bones, 1)
-    expect(trees).toHaveLength(finished.trees.length)
-    for (const [index, tree] of trees.entries()) {
-      expect(tree.x).toBeCloseTo(finished.trees[index]!.x)
-      expect(tree.z).toBeCloseTo(finished.trees[index]!.z)
-    }
-  })
-
-  it('拆场按进场倒序收回：until 沿骨序递减，旧主帐等新院清完再长回来', () => {
-    const bones = buildStoneYardBuildSkeleton()
-    const teardown = bones
-      .filter((bone) => bone.enter.until !== undefined && bone.enter.until > 1)
-      .map((bone) => bone.enter.until!)
-    expect(teardown.length).toBeGreaterThan(55)
-    for (let index = 1; index < teardown.length; index++) {
-      expect(teardown[index]!).toBeLessThanOrEqual(teardown[index - 1]!)
-    }
-    const lastTear = Math.max(...teardown)
-    const restored = bones.filter((bone) => bone.enter.at > 1)
-    expect(restored.length).toBeGreaterThan(0)
-    for (const bone of restored) {
-      expect(bone.enter.at).toBeGreaterThan(lastTear)
-      expect(bone.enter.at + bone.enter.span).toBeLessThanOrEqual(1 + TEAR_DOWN)
     }
   })
 
@@ -97,14 +40,5 @@ describe('石料场扩建骨架', () => {
     expect(oldTent!.enter.until).toBe(unfurl!.enter.at)
     expect(bonePoseAt(oldTent!.enter, unfurl!.enter.at - 0.01).visible).toBe(true)
     expect(bonePoseAt(oldTent!.enter, unfurl!.enter.at).visible).toBe(false)
-  })
-
-  it('铺布骨的揭开线参数齐全：帆布在线下铺开，骨架在线上让位', () => {
-    const bones = buildStoneYardBuildSkeleton()
-    const unfurl = bones.filter((bone) => bone.enter.kind === 'unfurl')
-    expect(unfurl).toHaveLength(1)
-    expect(unfurl[0]!.enter.reveal).toBe('below')
-    expect(unfurl[0]!.enter.from).toBeDefined()
-    expect(bones.some((bone) => bone.enter.reveal === 'above')).toBe(true)
   })
 })
