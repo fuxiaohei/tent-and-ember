@@ -78,18 +78,18 @@ describe('语种', () => {
 })
 
 describe('镇志介绍', () => {
-  it('覆盖全部里程碑且每条 1~3 行非空短句，中英都齐', () => {
+  it('覆盖全部里程碑与放下营地，每条 1~3 行非空短句，中英都齐', () => {
     const ids = MILESTONE_SPECS.map((spec) => spec.id)
-    const report = (intro: Record<MilestoneId, readonly string[]>) => ({
-      missing: ids.filter((id) => !(id in intro)),
-      bad: ids.filter((id) => {
-        const lines = intro[id] ?? []
-        return lines.length < 1 || lines.length > 3 || lines.some((line) => line.trim() === '')
-      }),
+    const badLines = (lines: readonly string[]): boolean =>
+      lines.length < 1 || lines.length > 3 || lines.some((line) => line.trim() === '')
+    const report = (goals: { intro: Record<MilestoneId, readonly string[]>; campIntro: readonly string[] }) => ({
+      missing: ids.filter((id) => !(id in goals.intro)),
+      bad: ids.filter((id) => badLines(goals.intro[id] ?? [])),
+      camp: badLines(goals.campIntro),
     })
-    expect({ zh: report(zhCN.goals.intro), en: report(en.goals.intro) }).toEqual({
-      zh: { missing: [], bad: [] },
-      en: { missing: [], bad: [] },
+    expect({ zh: report(zhCN.goals), en: report(en.goals) }).toEqual({
+      zh: { missing: [], bad: [], camp: false },
+      en: { missing: [], bad: [], camp: false },
     })
   })
 })

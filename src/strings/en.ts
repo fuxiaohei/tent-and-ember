@@ -433,6 +433,12 @@ export const en = {
     label: 'Goal',
     /** 还没放营地 */
     camp: 'Place your camp',
+    /** 放下营地的任务介绍（左栏）：它不在清单里，只在目标条那一段出现 */
+    campIntro: [
+      'Four people and a tent to start out: pick an open tile to set up camp.',
+      'The spot must reach the shore, forest and stone — fishery, lumber camp and quarry all start from these three.',
+      'The camp receives goods and houses people: 600 storage, 4 beds.',
+    ],
     /** 本纪元的里程碑都达成后的收尾句 */
     age: {
       1: 'Fill the experience bar to upgrade the camp',
