@@ -19,7 +19,6 @@ export default defineConfig({
         assets: fileURLToPath(new URL('./assets.html', import.meta.url)),
         bench: fileURLToPath(new URL('./bench.html', import.meta.url)),
         map: fileURLToPath(new URL('./map.html', import.meta.url)),
-        rescard: fileURLToPath(new URL('./rescard.html', import.meta.url)),
       },
       output: {
         // 两个大依赖各自单独一块
