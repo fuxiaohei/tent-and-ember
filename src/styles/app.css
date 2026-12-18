@@ -382,6 +382,7 @@ button {
 .home_goal {
   position: relative;
   z-index: var(--z-hud);
+  max-width: 360px;
 }
 
 /* 镇志开着时压住顶部 card */
@@ -473,7 +474,7 @@ button {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 /* 进度读数，如 "12 / 16" */
@@ -779,16 +780,36 @@ button.home_chron-row-selected:hover {
   white-space: nowrap;
 }
 
-/* 窄窗时目标条与居中 card 同排会相撞：目标条落到 card 下方 */
-@media (max-width: 1360px) {
+/* 目标条与居中 hub 同排不撞需要约 1920+（hub 最宽 AGE III+FPS ≈1150，目标条右缘 ≤384）：以下落到 hub 下方 */
+@media (max-width: 1920px) {
   .home_topleft {
     top: 117px;
   }
-  .home_goal {
-    max-width: 360px;
+}
+
+/* 窄屏第一牺牲：FPS 卡，开关开着也藏（纯 CSS，不动开关状态） */
+@media (max-width: 1360px) {
+  .home_fpscard {
+    display: none;
   }
-  .home_goal-text {
-    white-space: normal;
+}
+
+/* 再窄：时间卡隐藏，给资源 / 状态 / 统计卡让位 */
+@media (max-width: 1100px) {
+  .home_timecard {
+    display: none;
+  }
+}
+
+/* 窄屏工具栏藏视角钮（平移 / 旋转 / 复原 / 拍照），缩放读数保留；时间控制与建造药丸不动 */
+@media (max-width: 900px) {
+  .home_toolbar-group:first-child .home_tool {
+    display: none;
+  }
+  /* 视角钮藏掉后缩放读数是 toolbar 排头：去掉它左侧的分隔线 */
+  .home_zoom {
+    border-left: none;
+    padding-left: 10px;
   }
 }
 
