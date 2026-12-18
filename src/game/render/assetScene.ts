@@ -39,7 +39,6 @@ import {
   DEFAULT_CROP_STAGE,
   type AssetSpecimen,
   type AssetStage,
-  type BuildId,
   type CropStage,
 } from '@src/game/core/hex/specimens'
 import { FIELDS } from '@src/game/models/fields/registry'
@@ -84,28 +83,7 @@ import {
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
-import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
-import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
-import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
-import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberCampBuildModel'
-import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
-import { buildSawmillBuildSkeleton } from '@src/game/models/buildings/sawmillBuildModel'
-import { buildWarehouseBuildSkeleton } from '@src/game/models/buildings/warehouseBuildModel'
-import { buildMarketBuildSkeleton } from '@src/game/models/buildings/marketBuildModel'
-import { buildMigrantCampBuildSkeleton } from '@src/game/models/buildings/migrantCampBuildModel'
-import { buildQuarryBuildSkeleton } from '@src/game/models/buildings/quarryBuildModel'
-import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYardBuildModel'
-import { buildResidenceBuildSkeleton } from '@src/game/models/buildings/residenceBuildModel'
-import { buildStoneResidenceBuildSkeleton } from '@src/game/models/buildings/stoneResidenceBuildModel'
-import { buildFestivalCenterBuildSkeleton } from '@src/game/models/buildings/festivalCenterBuildModel'
-import { buildClayPitBuildSkeleton } from '@src/game/models/buildings/clayPitBuildModel'
-import { buildBrickKilnBuildSkeleton } from '@src/game/models/buildings/brickKilnBuildModel'
-import { buildIronMineBuildSkeleton } from '@src/game/models/buildings/ironMineBuildModel'
-import { buildWorkshopBuildSkeleton } from '@src/game/models/buildings/workshopBuildModel'
-import { buildFisheryBuildSkeleton } from '@src/game/models/buildings/fisheryBuildModel'
-import { buildSmokehouseBuildSkeleton } from '@src/game/models/buildings/smokehouseBuildModel'
-import { buildPlantationBuildSkeleton } from '@src/game/models/buildings/plantationBuildModel'
-import { buildTavernBuildSkeleton } from '@src/game/models/buildings/tavernBuildModel'
+import { BUILD_SKELETONS } from '@src/game/models/buildings/buildSkeletons'
 import { PARTS } from '@src/game/models/parts/registry'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -170,32 +148,6 @@ const NIGHT_SKY = 0x1b2433
 const NIGHT_TINT = new Color('#aeb4c5')
 const NIGHT_OUTLINE = '#46506a'
 const DAY_TINT = new Color('#ffffff')
-
-/** 施工动画样张的施工骨架：按样张 id 取；漏一个样张类型检查就报错 */
-const BUILD_SKELETONS = {
-  'base-camp-build': buildCampBuildSkeleton,
-  'grand-camp-build': buildGrandCampBuildSkeleton,
-  'great-camp-build': buildGreatCampBuildSkeleton,
-  'lumber-camp-build': buildLumberCampBuildSkeleton,
-  'timber-camp-build': buildTimberCampBuildSkeleton,
-  'sawmill-build': buildSawmillBuildSkeleton,
-  'warehouse-build': buildWarehouseBuildSkeleton,
-  'market-build': buildMarketBuildSkeleton,
-  'migrant-camp-build': buildMigrantCampBuildSkeleton,
-  'quarry-build': buildQuarryBuildSkeleton,
-  'stone-yard-build': buildStoneYardBuildSkeleton,
-  'residence-build': buildResidenceBuildSkeleton,
-  'stone-residence-build': buildStoneResidenceBuildSkeleton,
-  'festival-center-build': buildFestivalCenterBuildSkeleton,
-  'clay-pit-build': buildClayPitBuildSkeleton,
-  'brick-kiln-build': buildBrickKilnBuildSkeleton,
-  'iron-mine-build': buildIronMineBuildSkeleton,
-  'workshop-build': buildWorkshopBuildSkeleton,
-  'fishery-build': buildFisheryBuildSkeleton,
-  'smokehouse-build': buildSmokehouseBuildSkeleton,
-  'plantation-build': buildPlantationBuildSkeleton,
-  'tavern-build': buildTavernBuildSkeleton,
-} satisfies Record<BuildId, () => readonly BuildBone[]>
 
 export interface AssetPanelOptions {
   /** 这个格子的方位角（度） */

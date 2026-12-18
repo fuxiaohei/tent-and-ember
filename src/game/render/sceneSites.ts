@@ -1,6 +1,6 @@
 /**
  * 建筑工地：地基 / 骨架 / 建成三态；营地与伐木场共用一套挂法。
- * base-camp 的建造过程接施工动画（骨架逐帧摆姿态）；夜里的火苗色与火堆明灭也住这一层。
+ * 有施工动画的建筑，建造过程接施工骨架（逐帧摆姿态）；夜里的火苗色与火堆明灭也住这一层。
  */
 import {
   ClippingGroup,
@@ -15,7 +15,7 @@ import { tileCenter, tileKey, type TileCoord, type TileFrame } from '@src/game/c
 import { clamp } from '@src/game/core/math'
 import { bonePoseAt, type BuildEnter } from '@src/game/core/buildMotion'
 import { needsGroundShadow, poseBuildBone } from '@src/game/render/buildPose'
-import type { BuildingId } from '@src/game/core/hex/specimens'
+import { buildBuildingSpecimens, type BuildId, type BuildingId } from '@src/game/core/hex/specimens'
 import type { BuildBone, BuildingParts, FinishedBuilding } from '@src/game/models/types'
 import {
   annexYawAt,
@@ -39,7 +39,7 @@ import { createBuildingBatch, type BatchPlacement } from '@src/game/render/build
 import { DAY_FLAME, FIRE_FLAME_TINT } from '@src/game/render/fireMaterial'
 import { stepSmoke, type MountedSmoke } from '@src/game/render/smokeMaterial'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
-import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
+import { BUILD_SKELETONS } from '@src/game/models/buildings/buildSkeletons'
 import { FOUNDATION } from '@src/game/models/buildings/foundationStyle'
 import { buildFoundationGeometry } from '@src/game/models/buildings/foundationModel'
 import { createFlagMaterial } from '@src/game/render/flagMaterial'
@@ -151,7 +151,7 @@ export interface SiteMount {
   batched: boolean
   /** 还在弹跳期的建筑件（本体 / 影 / 门洞光 / 火苗 / 光池 / 旗）：播完从组里摘掉 */
   readonly pieces: Object3D[]
-  /** base-camp 建造过程的施工骨架：`null` = 三档静态件（其余建筑） */
+  /** 建造过程的施工骨架：`null` = 三档静态件（没有施工动画的建筑） */
   readonly rig: BuildRig | null
 }
 
@@ -209,20 +209,35 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     parts.smoke?.geometry.dispose()
   }
 
-  /** base-camp 的施工骨架：全实例共享一份几何，层销毁时统一放 */
-  const sharedBones = buildCampBuildSkeleton()
+  /** 施工骨架：同一动画的全实例共享一份几何，层销毁时统一放 */
+  const sharedBones = new Map<BuildId, readonly BuildBone[]>()
+  /** 建筑 → 施工动画 id（样张登记的 `animation`）：没登记的建筑不接骨架 */
+  const animations = new Map<BuildingId, BuildId>()
+  for (const specimen of buildBuildingSpecimens()) {
+    if (specimen.animation !== undefined) animations.set(specimen.id, specimen.animation)
+  }
+  const bonesOf = (building: BuildingId): readonly BuildBone[] | null => {
+    const animation = animations.get(building)
+    if (animation === undefined) return null
+    let bones = sharedBones.get(animation)
+    if (bones === undefined) {
+      bones = BUILD_SKELETONS[animation]()
+      sharedBones.set(animation, bones)
+    }
+    return bones
+  }
 
   /**
    * 挂一座工地的施工骨架：每根骨一个节点，揭开线上的骨套进裁剪组（帆布在线下、骨架在线上），
    * 揭线推进者是铺布骨，线顶按帆布的包围盒顶算。树骨走院树批（换季 / 雪盖照常），
    * 点位是格心坐标，几何挂在骨节点里跟着骨一起长。
    */
-  const mountBuildRig = (group: Group, progress: number): BuildRig => {
+  const mountBuildRig = (group: Group, bones: readonly BuildBone[], progress: number): BuildRig => {
     const revealBelow = new Plane(new Vector3(0, -1, 0), 0)
     const revealAbove = new Plane(new Vector3(0, 1, 0), 0)
     let revealEnter: BuildEnter | null = null
     let revealTop = 1
-    const bones = sharedBones.map((bone): MountedBuildBone => {
+    const mounted = bones.map((bone): MountedBuildBone => {
       const node = new Group()
       let shadowNode: Group | null = null
       let yard: YardTrees | null = null
@@ -262,7 +277,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       group.add(node)
       return { node, shadowNode, enter: bone.enter, anchor: anchorOf(bone), yard }
     })
-    const rig: BuildRig = { bones, progress, revealEnter, revealTop, revealBelow, revealAbove }
+    const rig: BuildRig = { bones: mounted, progress, revealEnter, revealTop, revealBelow, revealAbove }
     poseBuildRig(rig)
     return rig
   }
@@ -388,13 +403,16 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
         batchDirty = true
       }
       yardDirty.add(regionOf(site.coord, frame, count))
-    } else if (site.building === 'base-camp') {
-      // base-camp 落位即开工：建造过程接施工动画，工地两档静态件不挂
-      rig = mountBuildRig(group, site.progress)
-    } else if (site.stage === 'construction') {
-      mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
     } else {
-      mountBuildingParts(group, partsOf(site.building, 'foundation'), buildingMaterials)
+      // 接施工骨架的工地不挂静态两档：地基段 / 建造段是同一副骨架的两个半程
+      const bones = bonesOf(site.building)
+      if (bones !== null) {
+        rig = mountBuildRig(group, bones, site.progress)
+      } else if (site.stage === 'construction') {
+        mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
+      } else {
+        mountBuildingParts(group, partsOf(site.building, 'foundation'), buildingMaterials)
+      }
     }
     scene.add(group)
     const view: SiteMount = {
@@ -524,10 +542,13 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       sharedFinished.clear()
       for (const parts of sharedParts.values()) disposeBuildingParts(parts)
       sharedParts.clear()
-      for (const bone of sharedBones) {
-        if (bone.kind === 'parts') disposeBuildingParts(bone.parts)
-        else if (bone.kind === 'flag') bone.flag.geometry.dispose()
+      for (const bones of sharedBones.values()) {
+        for (const bone of bones) {
+          if (bone.kind === 'parts') disposeBuildingParts(bone.parts)
+          else if (bone.kind === 'flag') bone.flag.geometry.dispose()
+        }
       }
+      sharedBones.clear()
       buildingMaterials.body.dispose()
       buildingMaterials.shadow.dispose()
       buildingMaterials.doorGlow.dispose()

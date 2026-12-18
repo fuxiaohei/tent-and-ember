@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Scene } from 'three/webgpu'
+import { Mesh, Scene } from 'three/webgpu'
 import { uniform } from 'three/tsl'
-import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
+import { tileKey, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import { BUILDINGS } from '@src/game/models/buildings/registry'
 import type { TreeItem } from '@src/game/models/types'
 import type { SiteOnIsland } from '@src/game/render/hexGridScene'
-import { createSiteLayer } from '@src/game/render/sceneSites'
+import { createSiteLayer, type SiteLayer } from '@src/game/render/sceneSites'
 import type { YardTrees } from '@src/game/render/sceneProps'
 import { createSceneTint } from '@src/game/render/treeMaterial'
 
@@ -48,6 +48,30 @@ function sitesAt(coords: readonly TileCoord[]): SiteOnIsland[] {
   }))
 }
 
+const SITE: TileCoord = { col: 3, row: 5 }
+
+/** 一座工地：格子固定，建筑 / 阶段 / 进度按参数给 */
+function siteAt(
+  building: SiteOnIsland['building'],
+  stage: SiteOnIsland['stage'],
+  progress: number,
+): SiteOnIsland[] {
+  return [{ coord: SITE, building, stage, progress, working: true, paused: false, workNow: true }]
+}
+
+/** 挂骨架的用例：院树桩只回一对空网格（树骨会摘挂 body / shadow） */
+function createRigTestLayer(scene: Scene): SiteLayer {
+  return createSiteLayer({
+    scene,
+    sceneTime: uniform(0),
+    sceneTint: createSceneTint(),
+    frame: FRAME,
+    pixelsPerUnit: () => 64,
+    drawYardTrees: () => ({ body: new Mesh(), shadow: new Mesh() }) as unknown as YardTrees,
+    dropYardTrees: () => undefined,
+  })
+}
+
 /**
  * 老存档 108 座在最右下、42 座在右上；新存档 138 座在右上、12 座在最右下。
  * 换存档时旧工地还挂着，座数临时翻一倍；区域号要按同步完的座数算，右下那片才不会既不被重建、旧批也不拆。
@@ -83,6 +107,30 @@ describe('工地层', () => {
 
     layer.applySites(newSites)
     expect(treeCount()).toBe(newSites.length * TREES_PER_SITE)
+    layer.dispose()
+  })
+
+  it('施工工地接施工骨架：进度跟世界走、阶段换了不重挂；进度变了这一趟算有变', () => {
+    const layer = createRigTestLayer(new Scene())
+    layer.applySites(siteAt('residence', 'foundation', 0.25))
+    const rig = layer.siteViews.get(tileKey(SITE))?.rig
+    expect(rig?.progress).toBe(0.25)
+
+    // 阶段换了不重挂：地基段 / 建造段是同一副骨架的两个半程，动画接着走
+    layer.applySites(siteAt('residence', 'construction', 0.6))
+    expect(layer.siteViews.get(tileKey(SITE))?.rig).toBe(rig)
+    expect(rig?.progress).toBe(0.6)
+
+    // 进度变了但几何没重挂：这一趟要算有变，场景才会重画
+    expect(layer.applySites(siteAt('residence', 'construction', 0.75))).toBe(true)
+    expect(rig?.progress).toBe(0.75)
+    layer.dispose()
+  })
+
+  it('没登记施工动画的建筑工地不接骨架，维持静态两档', () => {
+    const layer = createRigTestLayer(new Scene())
+    layer.applySites(siteAt('caravan-post', 'construction', 0.4))
+    expect(layer.siteViews.get(tileKey(SITE))?.rig).toBeNull()
     layer.dispose()
   })
 })
