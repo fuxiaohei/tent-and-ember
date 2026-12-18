@@ -92,6 +92,7 @@ export const MapView: Component = () => {
       tiles: data.tiles,
       props: data.props,
       revealOf: data.revealOf,
+      freePan: true,
       onTileClick: (coord) => {
         setSelectedTile(coord)
         scene?.setSelected(coord)

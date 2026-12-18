@@ -67,6 +67,8 @@ export class CameraRig {
     bounds: GridBounds,
     /** 1× 时一个世界单位占多少 CSS 像素 */
     private readonly pixelsPerUnit: number,
+    /** 平移不设边界（地图展示页用） */
+    private readonly freePan = false,
   ) {
     this.center = new Vector3(bounds.center.x, 0, bounds.center.z)
     this.target.copy(this.center)
@@ -169,8 +171,9 @@ export class CameraRig {
     this.panLimitZ = Math.max(0, this.extentHalfZ - viewHalfZ)
   }
 
-  /** 目标点夹在可见画面不越过「当前网格外扩 60%」的范围内 */
+  /** 目标点夹在可见画面不越过「当前网格外扩 60%」的范围内；自由平移不夹 */
   private clampTarget(): void {
+    if (this.freePan) return
     const center = this.center
     this.target.x = center.x + clamp(this.target.x - center.x, -this.panLimitX, this.panLimitX)
     this.target.y = center.y

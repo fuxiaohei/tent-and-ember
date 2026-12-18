@@ -99,4 +99,15 @@ describe('正交相机', () => {
     expect(atMin).toBeGreaterThan(0)
     expect(atMin).toBeLessThan(atOne)
   })
+
+  it('自由平移模式不受网格外扩 60% 限制；拖拽可离开地图任意距离，复位回中心', () => {
+    const rig = new CameraRig(BOUNDS, PIXELS_PER_UNIT, true)
+    rig.resize(1600, 1000)
+    rig.moveTo(BOUNDS.center.x + 1e9, BOUNDS.center.z - 1e9)
+    expect(rig.targetPoint.x).toBeCloseTo(BOUNDS.center.x + 1e9)
+    expect(rig.targetPoint.z).toBeCloseTo(BOUNDS.center.z - 1e9)
+    rig.reset()
+    rig.pan(-100000, 0)
+    expect(Math.abs(rig.targetPoint.x - BOUNDS.center.x)).toBeGreaterThan(BOUNDS.width * 10)
+  })
 })

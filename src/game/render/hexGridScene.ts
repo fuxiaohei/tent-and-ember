@@ -133,6 +133,8 @@ export interface HexGridSceneOptions {
   onStatsChange?: (stats: SceneStats) => void
   /** 逐格显形：世界点 → 显形序（-1 = 常显）；给了才开淡入 */
   revealOf?: (x: number, z: number) => number
+  /** 平移不设边界（地图展示页用） */
+  readonly freePan?: boolean
 }
 
 export interface HexGridScene {
@@ -251,7 +253,7 @@ export async function createHexGridScene(
   }
   /** 逐格显形：所有层共用一份序与进度；不给 `revealOf` 就是常显（游戏路径） */
   const reveal = options.revealOf === undefined ? undefined : createSceneReveal(options.revealOf)
-  const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT)
+  const rig = new CameraRig(shapeBounds(grid), PIXELS_PER_UNIT, options.freePan === true)
 
   /** 现在一个世界单位占多少 CSS 像素：粒径 / 描边按它换算，缩放变了就重算 */
   const pixelsPerUnit = (): number => PIXELS_PER_UNIT * rig.view.zoom
