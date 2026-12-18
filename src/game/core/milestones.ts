@@ -1,5 +1,5 @@
 /**
- * 里程碑：判定、进度与目标条的选条。
+ * 里程碑：判定、进度与目标条、镇志清单的选条。
  *
  * 判定是一张 `Record<MilestoneId, …>` 的表（`JUDGES`），表里加一条而没写判定，类型检查就报。
  * 数量类的读数住 `COUNTERS`，判定与进度共用一份。日历类的两条按「窗口」判：
@@ -188,4 +188,14 @@ export function milestoneProgressOf(
 /** 目标条该显示哪一条：没达成里 `age` 不超过当前纪元的头一条；没有是 null */
 export function nextMilestoneOf(done: ReadonlySet<MilestoneId>, age: number): MilestoneRef | null {
   return MILESTONE_SPECS.find((spec) => spec.age <= age && !done.has(spec.id)) ?? null
+}
+
+/**
+ * 镇志清单的选条：当前 age 全列 + 上一 age 没达成的顺延排头（表序即引导顺序），
+ * 达成的过去 age 归档不出。计数从返回的清单上数，与清单同源。
+ */
+export function chronicleListOf<
+  T extends { readonly age: number; readonly at: number | null },
+>(entries: readonly T[], age: number): T[] {
+  return entries.filter((entry) => entry.age === age || (entry.age < age && entry.at === null))
 }

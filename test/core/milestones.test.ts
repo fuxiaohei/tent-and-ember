@@ -1,5 +1,5 @@
 /**
- * 里程碑判定：达成条件、日历窗口与目标条的选条。
+ * 里程碑判定：达成条件、日历窗口与目标条、镇志清单的选条。
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -17,6 +17,7 @@ import {
 } from '@src/game/core/construction'
 import type { MealKind } from '@src/game/core/consumption'
 import {
+  chronicleListOf,
   mealStockOf,
   milestoneFactsOf,
   milestoneMet,
@@ -275,6 +276,29 @@ describe('里程碑判定', () => {
       ageIgnoresAgeII: null,
       ageTwoSeesRest: 'sawmill',
       allDone: null,
+    })
+  })
+
+  it('chronicleListOf：当前 age 全列 + 上一 age 漏网排头，达成的过去 age 归档不出、AGE III 不提前出', () => {
+    const doneLumber = { id: 'lumber-camp', age: 1, xp: 4, at: 10 }
+    const openWinter = { id: 'winter-clean', age: 1, xp: 6, at: null }
+    const doneSawmill = { id: 'sawmill', age: 2, xp: 4, at: 20 }
+    const openCoin = { id: 'coin-purse', age: 2, xp: 4, at: null }
+    const openMachine = { id: 'machinery', age: 3, xp: 6, at: null }
+    const entries = [doneLumber, openWinter, doneSawmill, openCoin, openMachine]
+    expect({
+      ageOne: chronicleListOf(entries, 1),
+      ageTwoSpillover: chronicleListOf(entries, 2),
+      ageThree: chronicleListOf(entries, 3),
+      allDoneStays: chronicleListOf([doneSawmill, { ...openCoin, at: 30 }], 2),
+      // 标题计数口径：清单里达成的个 / 清单条数，同源
+      countBasis: chronicleListOf(entries, 2).map((entry) => entry.at !== null),
+    }).toEqual({
+      ageOne: [doneLumber, openWinter],
+      ageTwoSpillover: [openWinter, doneSawmill, openCoin],
+      ageThree: [openWinter, openCoin, openMachine],
+      allDoneStays: [doneSawmill, { ...openCoin, at: 30 }],
+      countBasis: [false, true, false],
     })
   })
 })
