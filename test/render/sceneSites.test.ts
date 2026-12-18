@@ -50,13 +50,14 @@ function sitesAt(coords: readonly TileCoord[]): SiteOnIsland[] {
 
 const SITE: TileCoord = { col: 3, row: 5 }
 
-/** 一座工地：格子固定，建筑 / 阶段 / 进度按参数给 */
+/** 一座工地：格子固定，建筑 / 阶段 / 进度按参数给；`working` 是不是已动工 */
 function siteAt(
   building: SiteOnIsland['building'],
   stage: SiteOnIsland['stage'],
   progress: number,
+  working = true,
 ): SiteOnIsland[] {
-  return [{ coord: SITE, building, stage, progress, working: true, paused: false, workNow: true }]
+  return [{ coord: SITE, building, stage, progress, working, paused: false, workNow: true }]
 }
 
 /** 挂骨架的用例：院树桩只回一对空网格（树骨会摘挂 body / shadow） */
@@ -131,6 +132,19 @@ describe('工地层', () => {
     const layer = createRigTestLayer(new Scene())
     layer.applySites(siteAt('caravan-post', 'construction', 0.4))
     expect(layer.siteViews.get(tileKey(SITE))?.rig).toBeNull()
+    layer.dispose()
+  })
+
+  it('等人到岗的工地顶着静态地基（进度 0 的骨架是空的），动工后让位给动画', () => {
+    const layer = createRigTestLayer(new Scene())
+    layer.applySites(siteAt('residence', 'foundation', 0, false))
+    const view = layer.siteViews.get(tileKey(SITE))
+    expect(view?.rig).not.toBeNull()
+    expect(view?.fallback?.visible).toBe(true)
+
+    expect(layer.applySites(siteAt('residence', 'foundation', 0.1, true))).toBe(true)
+    expect(view?.fallback?.visible).toBe(false)
+    expect(view?.rig?.progress).toBe(0.1)
     layer.dispose()
   })
 })

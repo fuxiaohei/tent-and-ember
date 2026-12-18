@@ -153,6 +153,8 @@ export interface SiteMount {
   readonly pieces: Object3D[]
   /** 建造过程的施工骨架：`null` = 三档静态件（没有施工动画的建筑） */
   readonly rig: BuildRig | null
+  /** 等人到岗时顶着的静态地基（骨架在进度 0 是空的）：动工后隐藏 */
+  fallback: Group | null
 }
 
 export interface SiteLayer {
@@ -387,6 +389,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
     let smoke: MountedSmoke | null = null
     const pieces: Object3D[] = []
     let rig: BuildRig | null = null
+    let fallback: Group | null = null
     if (site.stage === 'finished') {
       const finished = finishedOf(site.building)
       if (popping) {
@@ -408,6 +411,12 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       const bones = bonesOf(site.building)
       if (bones !== null) {
         rig = mountBuildRig(group, bones, site.progress)
+        // 等人到岗的工地进度还是 0、骨架是空的：先顶静态地基，动工后让位给动画
+        if (!site.working) {
+          fallback = new Group()
+          mountBuildingParts(fallback, partsOf(site.building, 'foundation'), buildingMaterials)
+          group.add(fallback)
+        }
       } else if (site.stage === 'construction') {
         mountBuildingParts(group, partsOf(site.building, 'construction'), buildingMaterials)
       } else {
@@ -427,6 +436,7 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
       batched: site.stage === 'finished' && !popping,
       pieces,
       rig,
+      fallback,
     }
     siteViews.set(tileKey(site.coord), view)
     return view
@@ -486,6 +496,11 @@ export function createSiteLayer(deps: SiteLayerDeps): SiteLayer {
           if (current.rig !== null && current.rig.progress !== site.progress) {
             current.rig.progress = site.progress
             poseBuildRig(current.rig)
+            changed = true
+          }
+          // 动工了静态地基让位给骨架
+          if (current.fallback !== null && current.fallback.visible === site.working) {
+            current.fallback.visible = !site.working
             changed = true
           }
           continue
