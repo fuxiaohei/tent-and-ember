@@ -474,6 +474,98 @@ export const en = {
       'tool-forge': 'Research the tool forge tech',
       machinery: 'Research the machinery tech',
     } satisfies Record<MilestoneId, string>,
+    /** 二十五条目标介绍：左栏逐行摆，1~3 行短句，只写事实 */
+    intro: {
+      'lumber-camp': [
+        'Open ground next to forest; 2 workers, 20 wood.',
+        'Produces 1 wood per game hour by day, half at night.',
+        'Wood feeds building, the sawmill and winter fuel; upgrades to a timber camp, and the tree planting tech lets it replant.',
+      ],
+      'first-delivery': [
+        'Once a site gathers 10 goods, a cart hauls them back to storage.',
+        'Done when the first cart arrives.',
+      ],
+      quarry: [
+        'Open ground next to stone; 2 workers, 40 wood.',
+        'Produces 1 stone per 2 game hours by day — half the lumber camp pace.',
+        'Stone is the main building and upgrade material; the stone yard tech unlocks its upgrade.',
+      ],
+      fishery: [
+        'On the shore; 2 workers, 20 wood.',
+        'Produces 1 fish per game hour by day; fish stocks take time to recover and freeze over in winter.',
+        'Fish is food, and the smokehouse cures it into smoked fish.',
+      ],
+      plantation: [
+        '2 workers, 30 wood + 10 stone.',
+        'Grows berries, corn, cabbage and wheat by season; the last three need their techs.',
+        'Produces food.',
+      ],
+      warehouse: ['1 worker, 50 wood + 10 stone.', 'Adds 1200 storage, shared with the camp.'],
+      residence: [
+        '40 wood; houses 4.',
+        'With the stone residence tech it upgrades: 50 wood + 50 stone, 8 beds over two tiles.',
+      ],
+      'wood-stock': ['Save up 150 wood in storage.', 'Mostly from lumber camps and timber camps.'],
+      'winter-stock': [
+        'By winter day 1 (any time that day), rations must cover the whole winter.',
+        'Per person: food and fish count 1 each, smoked fish counts 3.',
+      ],
+      'winter-clean': [
+        'On spring day 1, looking back: no starvation and no incidents.',
+        'Stock fuel and rations before winter sets in.',
+      ],
+      sawmill: [
+        '3 workers, 60 wood + 20 stone.',
+        'Turns wood into planks; planks are prime goods for the great camp upgrade and for trade.',
+      ],
+      smokehouse: [
+        '2 workers, 60 wood + 10 stone.',
+        'Cures fish into smoked fish: 1 counts as 3 rations, the winter staple.',
+      ],
+      'first-trade': [
+        'Caravans visit by the year; one deal at the market completes this.',
+        'Market: 2 workers, 80 wood + 20 stone. Sell for coins, buy to cover gaps.',
+      ],
+      'plank-stock': [
+        'Save up 20 planks.',
+        'The sawmill makes them from wood — keep wood coming.',
+      ],
+      'smoked-stock': [
+        'Save up 20 smoked fish.',
+        'The smokehouse cures fish, 1 smoked fish counting as 3 rations.',
+      ],
+      'people-grown': [
+        'Reach 16 people.',
+        'Newcomers need free beds: the camp, residence and stone residence all provide beds.',
+      ],
+      'coin-purse': [
+        'Save up 100 coins.',
+        'Mostly from selling to caravans; the tax tech adds a daily tax.',
+      ],
+      'grand-festival': [
+        'Hold one festival.',
+        'Festivals spend food for mood, and happy townsfolk work faster.',
+      ],
+      'new-land': [
+        'Buy the land expansion tech to open a second parcel.',
+        'Each parcel has its own terrain; pasture has no stone.',
+      ],
+      'brick-stock': [
+        'Save up 40 bricks.',
+        'The brick kiln (3 workers) fires 2 wood + 2 clay into 1 brick; the bricks tech unlocks it first.',
+      ],
+      'tool-stock': [
+        'Save up 30 tools.',
+        'The workshop (3 workers) forges 2 wood + 2 metal into 1 tool; the tool forge tech unlocks it first.',
+      ],
+      'stone-residence': [
+        'Upgraded from a residence: 50 wood + 50 stone, 8 beds over two tiles.',
+        'Needs the stone residence tech first.',
+      ],
+      bricks: ['Unlocks the brick kiln: 2 wood + 2 clay into 1 brick.'],
+      'tool-forge': ['Unlocks the workshop: 2 wood + 2 metal into 1 tool.'],
+      machinery: ['Boosts all production, gathering included; the closing tech of AGE III.'],
+    } satisfies Record<MilestoneId, readonly string[]>,
     /** 目标条的读屏名：进度与经验各占一段，没有就不带 */
     aria: (text: string, progress: string | null, xp: number | null) =>
       `Goal: ${text}${progress === null ? '' : `, ${progress}`}${xp === null ? '' : `, +${xp} experience`}`,

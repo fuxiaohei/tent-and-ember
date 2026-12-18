@@ -124,6 +124,7 @@ export function GoalBar(props: GoalBarProps) {
         <div class="home_goal-popups">
           <ChroniclePanel
             age={props.age}
+            current={props.goal.kind === 'milestone' ? props.goal.id : null}
             entries={props.chronicle.entries}
             events={props.chronicle.events}
           />

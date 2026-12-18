@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { MILESTONE_SPECS, type MilestoneId } from '@src/game/core/balance'
 import { setLang, strings } from '@src/strings'
+import { en } from '@src/strings/en'
 import { defaultLang, parseLang } from '@src/strings/lang'
 import { zhCN } from '@src/strings/zh-CN'
 import { seasonOptions } from '@src/ui/seasonOptions'
@@ -72,5 +74,22 @@ describe('语种', () => {
       newGame: strings.start.newGame,
       seasonOptions: seasonOptions().map((option) => option.label),
     }).toEqual({ season: 'Winter', newGame: 'New Game', seasonOptions: ['Spring', 'Summer', 'Autumn', 'Winter'] })
+  })
+})
+
+describe('镇志介绍', () => {
+  it('覆盖全部里程碑且每条 1~3 行非空短句，中英都齐', () => {
+    const ids = MILESTONE_SPECS.map((spec) => spec.id)
+    const report = (intro: Record<MilestoneId, readonly string[]>) => ({
+      missing: ids.filter((id) => !(id in intro)),
+      bad: ids.filter((id) => {
+        const lines = intro[id] ?? []
+        return lines.length < 1 || lines.length > 3 || lines.some((line) => line.trim() === '')
+      }),
+    })
+    expect({ zh: report(zhCN.goals.intro), en: report(en.goals.intro) }).toEqual({
+      zh: { missing: [], bad: [] },
+      en: { missing: [], bad: [] },
+    })
   })
 })

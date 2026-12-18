@@ -517,7 +517,7 @@ button {
   z-index: 2;
 }
 
-/* 镇志面板：单列（当前 age 清单），最高 400px，超出纵向滚动 */
+/* 镇志面板：左介绍 / 右清单，最高 400px，超出纵向滚动 */
 .home_chron {
   display: flex;
   flex-direction: column;
@@ -542,8 +542,42 @@ button {
 
 .home_chron-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
   gap: 14px;
+}
+
+/* 左栏：选中任务的名字、状态与介绍 */
+.home_chron-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home_chron-detail-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.home_chron-detail-name {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.home_chron-detail-value {
+  flex: none;
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.home_chron-detail-line {
+  margin: 0;
+  color: #52525b;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 .home_chron-head {
@@ -576,6 +610,30 @@ button {
 
 .home_chron-row-done {
   color: #3f3f46;
+}
+
+/* 清单行是按钮：去 UA 皮、铺满，悬停与选中给底色；内缩 6px 抵掉内边距保持与大事记行对齐 */
+button.home_chron-row {
+  width: 100%;
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.home_chron-row:hover {
+  background: rgba(24, 24, 27, 0.05);
+}
+
+button.home_chron-row-selected,
+button.home_chron-row-selected:hover {
+  background: rgba(24, 24, 27, 0.08);
 }
 
 /* 未达成的圆点：与勾同一格宽 */
