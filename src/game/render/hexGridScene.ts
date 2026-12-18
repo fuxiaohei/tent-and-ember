@@ -133,8 +133,6 @@ export interface HexGridSceneOptions {
   onStatsChange?: (stats: SceneStats) => void
   /** 逐格显形：世界点 → 显形序（-1 = 常显）；给了才开淡入 */
   revealOf?: (x: number, z: number) => number
-  /** 鼠标贴近画布四边时逐帧平移镜头；地图展示页不开 */
-  readonly edgePan?: boolean
 }
 
 export interface HexGridScene {
@@ -200,6 +198,8 @@ export interface HexGridScene {
   setDayNight(enabled: boolean): void
   /** 地形素材：关 = 地表回平色填色；开 = 草叶小花的地表（镜头 LOD 照旧） */
   setTerrainSurface(enabled: boolean): void
+  /** 贴边滚屏：指针贴近画布四边时逐帧平移镜头（设置里可切）；地图展示页不开 */
+  setEdgePan(enabled: boolean): void
   /** 推进树摆与云；`scaledSeconds` 跟倍率，`realSeconds` 给云影淡入淡出 */
   advance(scaledSeconds: number, realSeconds: number): void
   /** 回到默认视角：地块中心、45° 方位、35° 俯角、1× */
@@ -562,12 +562,14 @@ export async function createHexGridScene(
 
   const canvas = renderer.domElement
   let mode: CameraMode = 'pan'
+  /** 贴边滚屏开关：指针逐帧照它判要不要贴边平移 */
+  let edgePanOn = false
   const pointer = createPointerController({
     canvas,
     rig,
     grid,
     tiles: liveTiles,
-    edgePan: options.edgePan === true,
+    edgePan: () => edgePanOn,
     mode: () => mode,
     isPlacing,
     setHover,
@@ -820,6 +822,9 @@ export async function createHexGridScene(
     setTerrainSurface(enabled: boolean): void {
       terrainLayer.setEnabled(enabled)
       render()
+    },
+    setEdgePan(enabled: boolean): void {
+      edgePanOn = enabled
     },
     advance(scaledSeconds: number, realSeconds: number): void {
       const { cloudActive, rainActive, snowActive } = weatherLayer.advance(scaledSeconds, realSeconds)

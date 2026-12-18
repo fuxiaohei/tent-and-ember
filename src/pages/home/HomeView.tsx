@@ -57,8 +57,10 @@ import { TileBubbleView, type TileBubble } from '@src/pages/home/TileBubbleView'
 import { createGameEventHandler } from '@src/pages/home/gameEvents'
 import { createHomeSnapshot } from '@src/pages/home/homeSnapshot'
 import {
+  readEdgePan,
   readShowFps,
   readTerrainSurface,
+  writeEdgePan,
   writeShowFps,
   writeTerrainSurface,
 } from '@src/pages/home/homePrefs'
@@ -137,6 +139,8 @@ export function HomeView(props: HomeViewProps) {
   const [showFps, setShowFps] = createSignal(readShowFps())
   /** 设置项：地表素材（持久化，缺省开）——关了地表回平色填色 */
   const [terrainSurface, setTerrainSurface] = createSignal(readTerrainSurface())
+  /** 设置项：贴边滚屏（持久化，缺省关）——开 = 指针贴近画布四边时镜头自动平移 */
+  const [edgePan, setEdgePan] = createSignal(readEdgePan())
   /** 设置项：每日自动保存是否开启 */
   const [autoSaveOn, setAutoSaveOn] = createSignal(readAutoSaveEnabled())
   /** 建镇总结弹框：升级那一拍弹一次，目标条末尾的镇志图标可再开 */
@@ -327,6 +331,7 @@ export function HomeView(props: HomeViewProps) {
     })
     driver = created
     created.setTerrainSurface(terrainSurface())
+    created.setEdgePan(edgePan())
     if (props.paused === true) created.setSpeed(0)
     const initial = created.view()
     snapshot.prime(initial)
@@ -455,6 +460,14 @@ export function HomeView(props: HomeViewProps) {
     setTerrainSurface(on)
     writeTerrainSurface(on)
     driver?.setTerrainSurface(on)
+  }
+
+  /** 贴边滚屏：开 = 指针贴近画布四边时镜头自动平移 */
+  const toggleEdgePan = (): void => {
+    const on = !edgePan()
+    setEdgePan(on)
+    writeEdgePan(on)
+    driver?.setEdgePan(on)
   }
 
   /** 天气变化开关：关 = 暂停定格晴天；再开回自动档，不算立刻换天 */
@@ -931,6 +944,8 @@ export function HomeView(props: HomeViewProps) {
           onToggleDayNight={toggleDayNight}
           terrainSurfaceOn={terrainSurface()}
           onToggleTerrainSurface={toggleTerrainSurface}
+          edgePanOn={edgePan()}
+          onToggleEdgePan={toggleEdgePan}
           season={season()}
           onPickSeason={pickSeason}
           weather={weatherPick()}

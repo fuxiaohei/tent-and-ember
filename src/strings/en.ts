@@ -1294,12 +1294,15 @@ export const en = {
     dayNight: 'Day/night cycle',
     /** 开发者模式：地表素材（关 = 回平色填色） */
     terrainSurface: 'Ground surface',
+    /** 贴边滚屏：指针贴近画布四边时镜头自动平移 */
+    edgePan: 'Edge scroll',
     autoSave: 'Auto-save',
     save: 'Save game',
     load: 'Load game',
     sections: {
       saves: 'Save game',
       audio: 'Audio',
+      controls: 'Controls',
       dev: 'Developer mode',
     },
     close: 'Close',

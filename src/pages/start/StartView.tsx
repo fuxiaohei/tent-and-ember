@@ -25,7 +25,7 @@ import {
   readSaves,
   writeAutoSaveEnabled,
 } from '@src/game/saveStore'
-import { readShowFps, writeShowFps } from '@src/pages/home/homePrefs'
+import { readEdgePan, readShowFps, writeEdgePan, writeShowFps } from '@src/pages/home/homePrefs'
 import { SettingsModal } from '@src/pages/home/SettingsModal'
 import {
   hasName,
@@ -87,6 +87,7 @@ export function StartView() {
   const [musicVolume, setMusicVolume] = createSignal(readMusicVolume())
   const [sfxVolume, setSfxVolume] = createSignal(readSfxVolume())
   const [showFps, setShowFps] = createSignal(readShowFps())
+  const [edgePan, setEdgePan] = createSignal(readEdgePan())
   const [autoSaveOn, setAutoSaveOn] = createSignal(readAutoSaveEnabled())
   /** loading 页的随机提示:每次开始抽一条 */
   const [tip, setTip] = createSignal('')
@@ -223,6 +224,12 @@ export function StartView() {
     writeShowFps(next)
   }
 
+  const toggleEdgePan = (): void => {
+    const next = !edgePan()
+    setEdgePan(next)
+    writeEdgePan(next)
+  }
+
   const toggleAutoSave = (): void => {
     const next = !autoSaveOn()
     setAutoSaveOn(next)
@@ -349,6 +356,8 @@ export function StartView() {
           onPickSfxVolume={pickSfxVolume}
           showFps={showFps()}
           onToggleFps={toggleShowFps}
+          edgePanOn={edgePan()}
+          onToggleEdgePan={toggleEdgePan}
           autoSaveOn={autoSaveOn()}
           onToggleAutoSave={toggleAutoSave}
           onClose={() => setSettingsOpen(false)}

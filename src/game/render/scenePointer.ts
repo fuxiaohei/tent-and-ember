@@ -59,8 +59,8 @@ export interface PointerDeps {
   rig: CameraRig
   grid: MapShape
   tiles: TileMap
-  /** 贴边平移：首页开，地图展示页不开 */
-  edgePan: boolean
+  /** 贴边平移开关：设置里可切；地图展示页恒关 */
+  edgePan(): boolean
   mode(): CameraMode
   isPlacing(): boolean
   setHover(coord: TileCoord | null): void
@@ -202,7 +202,7 @@ export function createPointerController(deps: PointerDeps) {
 
   /** 指针贴近画布四边时逐帧平移镜头；返回这一帧是否动了画面 */
   const advance = (realSeconds: number): boolean => {
-    if (!deps.edgePan || realSeconds <= 0 || drag !== null || pointerAt === null) return false
+    if (!deps.edgePan() || realSeconds <= 0 || drag !== null || pointerAt === null) return false
     const direction = edgePanDirection(pointerAt.x, pointerAt.y, canvas.getBoundingClientRect())
     if (direction.x === 0 && direction.y === 0) return false
     deps.cancelFly()

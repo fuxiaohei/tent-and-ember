@@ -102,6 +102,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let dayNight = true
   /** 地形素材开关：关 = 地表回平色填色 */
   let terrainSurface = true
+  /** 贴边滚屏开关：缺省关 */
+  let edgePan = false
   let selected: TileCoord | null = null
   /** 取景时钟覆盖：照片模式用；null = 跟世界时钟 */
   let clockOverride: number | null = null
@@ -259,6 +261,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   const setTerrainSurface = (enabled: boolean): void => {
     terrainSurface = enabled
     scene?.setTerrainSurface(enabled)
+  }
+
+  const setEdgePan = (enabled: boolean): void => {
+    edgePan = enabled
+    scene?.setEdgePan(enabled)
   }
 
   /** 放置模式的判定只读当前快照：规则全在 `core/construction.ts` */
@@ -540,7 +547,6 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       snow: initial.snow,
       // 显形系统挂着（先全常显）：买地那拍才能放解锁显形
       revealOf: ALWAYS_SHOWN,
-      edgePan: true,
       onTileClick: select,
       onVillagerClick: selectVillager,
       onPlace: placeBuilding,
@@ -561,6 +567,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         created.setSeason(season)
         created.setDayNight(dayNight)
         created.setTerrainSurface(terrainSurface)
+        created.setEdgePan(edgePan)
         created.setTime(clockOverride ?? initial.seconds)
         created.setProps(initial.props)
         created.setSites(siteList(initial))
@@ -641,6 +648,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     setSeason,
     setDayNight,
     setTerrainSurface,
+    setEdgePan,
     setPlacing,
     setSitePaused,
     upgradeCamp,

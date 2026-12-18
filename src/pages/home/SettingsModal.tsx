@@ -18,6 +18,7 @@ import {
   IconMax,
   IconMusic,
   IconMusicOff,
+  IconPan,
   IconRestart,
   IconSave,
   IconSound,
@@ -36,6 +37,9 @@ interface SettingsModalProps {
   readonly onPickSfxVolume: (volume: number) => void
   readonly showFps: boolean
   readonly onToggleFps: () => void
+  /** 贴边滚屏：指针贴近画布四边时镜头自动平移（持久化，缺省关） */
+  readonly edgePanOn: boolean
+  readonly onToggleEdgePan: () => void
   readonly autoSaveOn: boolean
   readonly onToggleAutoSave: () => void
   readonly onClose: () => void
@@ -358,6 +362,23 @@ export function SettingsModal(props: SettingsModalProps) {
               IconOn={IconSound}
               IconOff={IconSoundOff}
               onChange={props.onPickSfxVolume}
+            />
+          </div>
+        </section>
+
+        <section class="home_settings-section">
+          <h3 class="home_settings-section-title">{strings.settings.sections.controls}</h3>
+          <div class="home_settings-row">
+            <span class="home_settings-label">
+              <span class="home_settings-icon">
+                <IconPan size={16} />
+              </span>
+              {strings.settings.edgePan}
+            </span>
+            <SettingsSwitch
+              checked={props.edgePanOn}
+              label={strings.settings.edgePan}
+              onToggle={props.onToggleEdgePan}
             />
           </div>
         </section>
