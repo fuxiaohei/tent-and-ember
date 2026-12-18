@@ -88,7 +88,9 @@ export function weatherAt(mapSeed: number, seconds: number, omen: Omen): Weather
   let start = seasonStart
   for (let index = 0; ; index++) {
     const rng = mulberry32(mixSeed(mapSeed, SPELL_SALT, cal.year, seasonIndex, index))
-    const weather = pickWeather(weights, rng)
+    const picked = pickWeather(weights, rng)
+    // 开局那一拍固定晴天：新游戏从晴天起头，年景也不掀它
+    const weather = cal.year === 1 && cal.season === 'spring' && index === 0 ? 'sunny' : picked
     const span = (SPELL_DAYS_MIN + rng() * (SPELL_DAYS_MAX - SPELL_DAYS_MIN)) * DAY_GAME_SECONDS
     const end = Math.min(start + span, seasonEnd)
     if (seconds < end) return { weather, start, end }

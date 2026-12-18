@@ -67,6 +67,14 @@ describe('天气过程', () => {
     expect(springSnow.length).toBeGreaterThan(0)
   })
 
+  it('开局那一拍固定晴天：任何种子 / 年景，1 年春第一个过程都是晴天', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const omen of ['cold-spring', 'harsh-winter', 'autumn-rain'] as const) {
+        expect(spellsOf(seed, 1, 'spring', omen)[0]!.weather).toBe('sunny')
+      }
+    }
+  })
+
   it('配比跟着年景走：严冬多雪、暖冬少雪、秋雨连绵多雨', () => {
     const share = (season: SeasonKind, omen: Omen, weather: WeatherSpell['weather']): number => {
       const all = Array.from({ length: 12 }, (_, i) => spellsOf(i + 1, 1, season, omen)).flat()
