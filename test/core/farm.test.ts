@@ -48,7 +48,7 @@ describe('种植园的田', () => {
     }).toEqual({ plantedOnPost: false, slotsWithoutPost: 6 })
   })
 
-  it('开局先种一格、产量 30~60；18h 成熟时种下一格；生长进度从 0 长到 1 封顶', () => {
+  it('开局先种一格、产量 20~40；18h 成熟时种下一格；生长进度从 0 长到 1 封顶', () => {
     const farm = freshFarm()
     const planted = farm.fields.filter((field) => field.plantedAt !== null)
     expect(planted).toHaveLength(1)
@@ -193,15 +193,15 @@ describe('玉米田', () => {
 })
 
 describe('包菜田', () => {
-  it('包菜 0.8 倍产量、1.2 倍速：15 小时就熟、采一小时按 1.2 倍算', () => {
+  it('包菜单格产量 15~25、1.2 倍速：15 小时就熟、采一小时按 1.2 倍算', () => {
     const berry = CROP_SPECS.berry
     const cabbage = CROP_SPECS.cabbage
     expect({
-      yieldMin: cabbage.yieldMin / berry.yieldMin,
-      yieldMax: cabbage.yieldMax / berry.yieldMax,
+      yieldMin: cabbage.yieldMin,
+      yieldMax: cabbage.yieldMax,
       harvestPerHour: cabbage.harvestPerHour / berry.harvestPerHour,
       grow: berry.growGameSeconds / cabbage.growGameSeconds,
-    }).toEqual({ yieldMin: 0.8, yieldMax: 0.8, harvestPerHour: 1.2, grow: 1.2 })
+    }).toEqual({ yieldMin: 15, yieldMax: 25, harvestPerHour: 1.2, grow: 1.2 })
 
     const cabbageFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'cabbage')
     const at = CROP_SPECS.cabbage.growGameSeconds
@@ -224,15 +224,15 @@ describe('包菜田', () => {
 })
 
 describe('小麦田', () => {
-  it('小麦 2 倍产量、1.5 倍采摘、0.8 倍生长：比莓果晚熟 4.5 小时', () => {
+  it('小麦单格产量 45~90、1.5 倍采摘、0.8 倍生长：比莓果晚熟 4.5 小时', () => {
     const berry = CROP_SPECS.berry
     const wheat = CROP_SPECS.wheat
     expect({
-      yieldMin: wheat.yieldMin / berry.yieldMin,
-      yieldMax: wheat.yieldMax / berry.yieldMax,
+      yieldMin: wheat.yieldMin,
+      yieldMax: wheat.yieldMax,
       harvestPerHour: wheat.harvestPerHour / berry.harvestPerHour,
       grow: berry.growGameSeconds / wheat.growGameSeconds,
-    }).toEqual({ yieldMin: 2, yieldMax: 2, harvestPerHour: 1.5, grow: 0.8 })
+    }).toEqual({ yieldMin: 45, yieldMax: 90, harvestPerHour: 1.5, grow: 0.8 })
 
     const wheatFarm = createFarm(HOME, SLOTS, 0, SEED, false, 'wheat')
     const at = CROP_SPECS.berry.growGameSeconds
@@ -251,6 +251,17 @@ describe('小麦田', () => {
       berryStage: stageOf(berryGrown),
     }).toEqual({ wheatStage: 'growing', berryStage: 'ripe' })
     expect(farm.stored - before).toBeCloseTo(CROP_SPECS.wheat.harvestPerHour)
+  })
+})
+
+describe('作物产量区间', () => {
+  it('四种作物单格产量按口径：莓果 20~40、玉米 30~60、包菜 15~25、小麦 45~90', () => {
+    expect(Object.fromEntries(Object.entries(CROP_SPECS).map(([crop, spec]) => [crop, [spec.yieldMin, spec.yieldMax]]))).toEqual({
+      berry: [20, 40],
+      corn: [30, 60],
+      cabbage: [15, 25],
+      wheat: [45, 90],
+    })
   })
 })
 

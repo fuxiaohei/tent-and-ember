@@ -676,8 +676,8 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
 /** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
 export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
 
-/** 冬天每人吃 1 点食物的间隔：8 小时 */
-export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 8 * 3600
+/** 冬天每人每 8 小时吃 4 份食物，折合每 2 小时 1 份 */
+export const VILLAGER_WINTER_MEAL_GAME_SECONDS = (8 * 3600) / 4
 
 /** 冬天每人烧 1 点木柴的间隔：8 小时，与吃饭分开算，各自调 */
 export const VILLAGER_FUEL_GAME_SECONDS = 8 * 3600
@@ -827,14 +827,14 @@ export interface CropSpec {
 
 /** 莓果的数值：所有作物的基准 */
 export const BERRY_SPEC: CropSpec = {
-  yieldMin: 30,
-  yieldMax: 60,
+  yieldMin: 20,
+  yieldMax: 40,
   harvestPerHour: 4,
   growGameSeconds: CROP_GROW_GAME_SECONDS,
   sproutGameSeconds: CROP_SPROUT_GAME_SECONDS,
 }
 
-/** 玉米的加成：产量与采摘速度都是莓果的 1.5 倍 */
+/** 玉米的加成：产量区间与采摘速度都是莓果的 1.5 倍 */
 export const CORN_MULTIPLIER = 1.5
 
 /** 玉米的数值：按倍率从莓果派生，生长快慢与莓果一样 */
@@ -846,28 +846,26 @@ export const CORN_SPEC: CropSpec = {
   sproutGameSeconds: BERRY_SPEC.sproutGameSeconds,
 }
 
-/** 包菜的口径：产量 0.8 倍，生长与采摘都是 1.2 倍速 —— 快但不肥 */
-export const CABBAGE_YIELD_MULTIPLIER = 0.8
+/** 包菜的口径：生长与采摘都是 1.2 倍速 —— 快但不肥 */
 export const CABBAGE_SPEED_MULTIPLIER = 1.2
 
-/** 包菜的数值：按两个倍率从莓果派生 */
+/** 包菜的数值：产量单独定值，生长与采摘按倍率从莓果派生 */
 export const CABBAGE_SPEC: CropSpec = {
-  yieldMin: Math.round(BERRY_SPEC.yieldMin * CABBAGE_YIELD_MULTIPLIER),
-  yieldMax: Math.round(BERRY_SPEC.yieldMax * CABBAGE_YIELD_MULTIPLIER),
+  yieldMin: 15,
+  yieldMax: 25,
   harvestPerHour: BERRY_SPEC.harvestPerHour * CABBAGE_SPEED_MULTIPLIER,
   growGameSeconds: BERRY_SPEC.growGameSeconds / CABBAGE_SPEED_MULTIPLIER,
   sproutGameSeconds: BERRY_SPEC.sproutGameSeconds / CABBAGE_SPEED_MULTIPLIER,
 }
 
-/** 小麦的口径：产量 2 倍、采摘 1.5 倍速、生长 0.8 倍速 —— 等得久、收得多、采得快 */
-export const WHEAT_YIELD_MULTIPLIER = 2
+/** 小麦的口径：采摘 1.5 倍速、生长 0.8 倍速 —— 等得久、收得多、采得快 */
 export const WHEAT_HARVEST_MULTIPLIER = 1.5
 export const WHEAT_GROW_MULTIPLIER = 0.8
 
-/** 小麦的数值：按三个倍率从莓果派生 */
+/** 小麦的数值：产量单独定值，采摘与生长按倍率从莓果派生 */
 export const WHEAT_SPEC: CropSpec = {
-  yieldMin: Math.round(BERRY_SPEC.yieldMin * WHEAT_YIELD_MULTIPLIER),
-  yieldMax: Math.round(BERRY_SPEC.yieldMax * WHEAT_YIELD_MULTIPLIER),
+  yieldMin: 45,
+  yieldMax: 90,
   harvestPerHour: BERRY_SPEC.harvestPerHour * WHEAT_HARVEST_MULTIPLIER,
   growGameSeconds: BERRY_SPEC.growGameSeconds / WHEAT_GROW_MULTIPLIER,
   sproutGameSeconds: BERRY_SPEC.sproutGameSeconds / WHEAT_GROW_MULTIPLIER,

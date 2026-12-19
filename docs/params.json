@@ -822,7 +822,7 @@
         "tools": 3.8
       },
       "VILLAGER_MEAL_GAME_SECONDS": 43200,
-      "VILLAGER_WINTER_MEAL_GAME_SECONDS": 28800,
+      "VILLAGER_WINTER_MEAL_GAME_SECONDS": 7200,
       "VILLAGER_FUEL_GAME_SECONDS": 28800,
       "VILLAGER_MEAL_SETTLE_GAME_SECONDS": 3600,
       "SMOKED_FISH_MEAL_VALUE": 3,
@@ -1001,64 +1001,62 @@
       "CROP_GROW_GAME_SECONDS": 64800,
       "CROP_SPROUT_GAME_SECONDS": 21600,
       "BERRY_SPEC": {
-        "yieldMin": 30,
-        "yieldMax": 60,
+        "yieldMin": 20,
+        "yieldMax": 40,
         "harvestPerHour": 4,
         "growGameSeconds": 64800,
         "sproutGameSeconds": 21600
       },
       "CORN_MULTIPLIER": 1.5,
       "CORN_SPEC": {
-        "yieldMin": 45,
-        "yieldMax": 90,
+        "yieldMin": 30,
+        "yieldMax": 60,
         "harvestPerHour": 6,
         "growGameSeconds": 64800,
         "sproutGameSeconds": 21600
       },
-      "CABBAGE_YIELD_MULTIPLIER": 0.8,
       "CABBAGE_SPEED_MULTIPLIER": 1.2,
       "CABBAGE_SPEC": {
-        "yieldMin": 24,
-        "yieldMax": 48,
+        "yieldMin": 15,
+        "yieldMax": 25,
         "harvestPerHour": 4.8,
         "growGameSeconds": 54000,
         "sproutGameSeconds": 18000
       },
-      "WHEAT_YIELD_MULTIPLIER": 2,
       "WHEAT_HARVEST_MULTIPLIER": 1.5,
       "WHEAT_GROW_MULTIPLIER": 0.8,
       "WHEAT_SPEC": {
-        "yieldMin": 60,
-        "yieldMax": 120,
+        "yieldMin": 45,
+        "yieldMax": 90,
         "harvestPerHour": 6,
         "growGameSeconds": 81000,
         "sproutGameSeconds": 27000
       },
       "CROP_SPECS": {
         "berry": {
-          "yieldMin": 30,
-          "yieldMax": 60,
+          "yieldMin": 20,
+          "yieldMax": 40,
           "harvestPerHour": 4,
           "growGameSeconds": 64800,
           "sproutGameSeconds": 21600
         },
         "corn": {
-          "yieldMin": 45,
-          "yieldMax": 90,
+          "yieldMin": 30,
+          "yieldMax": 60,
           "harvestPerHour": 6,
           "growGameSeconds": 64800,
           "sproutGameSeconds": 21600
         },
         "cabbage": {
-          "yieldMin": 24,
-          "yieldMax": 48,
+          "yieldMin": 15,
+          "yieldMax": 25,
           "harvestPerHour": 4.8,
           "growGameSeconds": 54000,
           "sproutGameSeconds": 18000
         },
         "wheat": {
-          "yieldMin": 60,
-          "yieldMax": 120,
+          "yieldMin": 45,
+          "yieldMax": 90,
           "harvestPerHour": 6,
           "growGameSeconds": 81000,
           "sproutGameSeconds": 27000

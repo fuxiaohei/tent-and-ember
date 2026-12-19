@@ -136,10 +136,10 @@ describe('里程碑判定', () => {
       fish,
       'smoked-fish': smoked,
     })
-    // 4 人整冬要 60 份
-    const enough = facts({ seconds: WINTER_D1 + START, people: 4, storage: stock(60, 0, 0) })
-    const short = facts({ seconds: WINTER_D1 + START, people: 4, storage: stock(59, 0, 0) })
-    const wrongDay = facts({ seconds: WINTER_D2 + START, people: 4, storage: stock(60, 0, 0) })
+    // 4 人整冬要 240 份（每天 12 份 × 5 天）
+    const enough = facts({ seconds: WINTER_D1 + START, people: 4, storage: stock(240, 0, 0) })
+    const short = facts({ seconds: WINTER_D1 + START, people: 4, storage: stock(239, 0, 0) })
+    const wrongDay = facts({ seconds: WINTER_D2 + START, people: 4, storage: stock(240, 0, 0) })
     // 鱼不勾就不算；熏鱼 1 条折 3 份
     const fishIgnored = facts({
       seconds: WINTER_D1 + START,
@@ -150,7 +150,7 @@ describe('里程碑判定', () => {
     const smoked = facts({
       seconds: WINTER_D1 + START,
       people: 4,
-      storage: stock(0, 0, 20),
+      storage: stock(0, 0, 80),
       mealChoices: ['smoked-fish'],
     })
     expect({
@@ -158,7 +158,7 @@ describe('里程碑判定', () => {
       short: milestoneMet(specOf('winter-stock'), short),
       wrongDay: milestoneMet(specOf('winter-stock'), wrongDay),
       // 没人要喂（整冬的量是 0）不算备齐
-      nobody: milestoneMet(specOf('winter-stock'), facts({ seconds: WINTER_D1 + START, storage: stock(60, 0, 0) })),
+      nobody: milestoneMet(specOf('winter-stock'), facts({ seconds: WINTER_D1 + START, storage: stock(240, 0, 0) })),
       fishIgnored: milestoneMet(specOf('winter-stock'), fishIgnored),
       smoked: milestoneMet(specOf('winter-stock'), smoked),
       progress: milestoneProgressOf(specOf('winter-stock'), short),
@@ -170,7 +170,7 @@ describe('里程碑判定', () => {
       nobody: false,
       fishIgnored: false,
       smoked: true,
-      progress: { current: 59, target: 60 },
+      progress: { current: 239, target: 240 },
       stockParts: 1 + 2 + 2 * SMOKED_FISH_MEAL_VALUE,
     })
     const met = (incidentAt: number | null, seconds: number): boolean =>

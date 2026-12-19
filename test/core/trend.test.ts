@@ -142,11 +142,11 @@ describe('资源趋势净速率', () => {
     // 没勾的食物 100 存量也不担份额
     expect(smoked.food).toBe(0)
     expect(smoked['smoked-fish']).toBeCloseTo(-4 / 12 / 3)
-    // 冬天 4 人：吃 4/8、烧 4/8 × 年景倍率
+    // 冬天 4 人：每人每 8 小时 4 份（合每小时 1/2 份），烧 4/8 × 年景倍率
     const winter = resourceRates(
       facts({ people: 4, winter: true, fuelRate: 1.3, stock: stockOf({ food: 100, fish: 0 }) }),
     )
-    expect(winter.food).toBeCloseTo(-4 / 8)
+    expect(winter.food).toBeCloseTo(-4 / 2)
     expect(winter.wood).toBeCloseTo(-(4 / 8) * 1.3)
 
     // 5 座建筑：AGE1 只收木 5/24；AGE2 起加石 3/24
