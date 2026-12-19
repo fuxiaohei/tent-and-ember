@@ -19,6 +19,7 @@ import { dayPhaseAt, type DayPhase } from '@src/game/core/dayPhase'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
+import { DEFAULT_MAP_SIZE, isMapSize, type MapSize } from '@src/game/core/hex/mapSize'
 import { tileResourcesOf } from '@src/game/core/hex/props'
 import { formatResource } from '@src/game/core/resources'
 import { buildSheepPen, type SheepPen } from '@src/game/core/hex/sheepPen'
@@ -38,6 +39,8 @@ const DEFAULT_SEED = 20261113
 const SHEEP_PEN_PARCELS = [3, 4] as const
 
 export const MapView: Component = () => {
+  const querySize = new URLSearchParams(window.location.search).get('size')
+  const mapSize: MapSize = isMapSize(querySize) ? querySize : DEFAULT_MAP_SIZE
   const [seed, setSeed] = createSignal(DEFAULT_SEED)
   const [terrain, setTerrain] = createSignal<TerrainKind>('standard')
   const [season, setSeason] = createSignal<SeasonKind>('spring')
@@ -46,7 +49,9 @@ export const MapView: Component = () => {
   const [speed, setSpeed] = createSignal<GameSpeed>(1)
   let resumeSpeed: GameSpeed = 1
 
-  const map = createMemo(() => buildPreviewMap({ seed: seed(), terrain: terrain() }))
+  const map = createMemo(() =>
+    buildPreviewMap({ seed: seed(), terrain: terrain(), size: mapSize }),
+  )
   /** 第三、第四块地各一个羊圈 */
   const [sheepPens, setSheepPens] = createSignal<readonly SheepPen[]>([])
   const startClock = clockAt(START_GAME_SECONDS)
@@ -98,7 +103,7 @@ export const MapView: Component = () => {
   const penPlans = (): readonly SheepPen[] => {
     const plans: SheepPen[] = []
     for (const parcel of SHEEP_PEN_PARCELS) {
-      const plan = buildSheepPen(seed(), map().tiles, parcel)
+      const plan = buildSheepPen(seed(), map().tiles, parcel, map().shape.frame)
       if (plan !== null) plans.push(plan)
     }
     return plans

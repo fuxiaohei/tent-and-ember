@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
 import {
   HEX_SIZE,
   edgeEndpoints,
@@ -48,7 +47,7 @@ describe('网格几何', () => {
     const isInside = (col: number, row: number): boolean =>
       (col >= 3 && col <= 8 && row >= 2 && row <= 6) || (col >= 9 && col <= 10 && row >= 4 && row <= 5)
 
-    const segments = buildEdgeSegments(GRID_COLS, GRID_ROWS, isInside)
+    const segments = buildEdgeSegments(GRID_FRAME.cols, GRID_FRAME.rows, isInside)
     const innerEdges = segmentsOf(segments.inner).map(([a, b]) => edgeKey(a, b))
     const boundaryEdges = segmentsOf(segments.boundary).map(([a, b]) => edgeKey(a, b))
     const inner = new Set(innerEdges)
@@ -62,8 +61,8 @@ describe('网格几何', () => {
     // 从块内格子枚举应有的两类边
     const expectedInner = new Set<string>()
     const expectedBoundary = new Set<string>()
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
+    for (let row = 0; row < GRID_FRAME.rows; row++) {
+      for (let col = 0; col < GRID_FRAME.cols; col++) {
         if (!isInside(col, row)) continue
         const center = tileCenter(col, row)
         for (let edge = 0; edge < 6; edge++) {
@@ -87,7 +86,7 @@ describe('网格几何', () => {
   })
 
   it('填充面片铺满每一格：面积合计等于格子数 × 正六边形面积，且全部贴地', () => {
-    const cells = gridCells(GRID_COLS, GRID_ROWS)
+    const cells = gridCells(GRID_FRAME.cols, GRID_FRAME.rows)
     const positions = buildFillPositions(cells)
     expect(positions.length).toBe(cells.length * HEX_FILL_VERTICES * 3)
 

@@ -3,7 +3,6 @@ import { isStoneTerrain } from '@src/game/core/balance'
 import { totalGameSecondsOf } from '@src/game/core/construction'
 import { hexDistance, localKey, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { coverageCells } from '@src/game/core/hex/coverage'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { isStoneElement } from '@src/game/core/hex/tiles'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
@@ -112,7 +111,7 @@ describe('采石场升级石料场（世界）', () => {
     const view = world.view()
     const extra = coverageCells(quarry, 4, view.tiles)
       .filter((coord) => isStoneElement(view.tiles.get(coord)?.element))
-      .map((coord) => localKey(saved.frame ?? GRID_FRAME, coord.col, coord.row))
+      .map((coord) => localKey(saved.frame ?? view.grid.frame, coord.col, coord.row))
     const mined = createGameWorld({
       save: {
         ...saved,

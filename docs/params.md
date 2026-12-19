@@ -30,14 +30,12 @@
 | `TAX_PEOPLE_PER_GROUP` | `5` |
 | `TAX_COINS_PER_GROUP` | `2` |
 | `TAX_SETTLE_HOUR` | `12` |
-| `GRID_COLS` | `32` |
-| `GRID_ROWS` | `40` |
 | `DEFAULT_MAP_SEED` | `20261113` |
 | `TREES_PER_TILE` | `{"dense":[3,5],"sparse":[2,3]}` |
 | `ROCKS_PER_TILE` | `{"rocky":[2,4],"gravel":[1,2]}` |
 | `TERRAIN_KINDS` | `["standard","forest","lake","stone"]` |
 | `DEFAULT_TERRAIN` | `"standard"` |
-| `TERRAIN_PROFILES` | `{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[25,35]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[20,40],"stoneTiles":[25,35]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[28,56],"stoneTiles":[25,35]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[35,49]}}` |
+| `TERRAIN_PROFILES` | `{"small":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[12,24],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[12,24],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[16,32],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[12,24],"stoneTiles":[20,28],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]}},"medium":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[20,40],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[28,56],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[35,49],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]}}}` |
 | `FLAT_SHARE_MIN` | `0.25` |
 | `FLAT_SHARE_MAX` | `0.32` |
 | `WOOD_PER_TREE` | `[60,80]` |
@@ -337,7 +335,6 @@
 | --- | --- |
 | `STONE_PATCH_COUNT` | `3` |
 | `STONE_PATCH_MIN` | `3` |
-| `STONE_CENTER_DISTANCE_STEPS` | `[7,6,5,4]` |
 | `STONE_COUNT_SALT` | `1359893119` |
 | `STONE_CENTER_SALT` | `608135816` |
 | `STONE_GROW_SALT` | `3084996962` |
@@ -347,12 +344,9 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `LAKE_PATCH_MIN` | `8` |
-| `LAKE_TILES_PER_PIECE` | `14` |
 | `LAKE_PATCH_MIN_COUNT` | `2` |
 | `LAKE_PATCH_MAX` | `3` |
 | `LAKE_CENTER_ATTEMPTS` | `[24,16]` |
-| `LAKE_CENTER_DISTANCE` | `6` |
 | `LAKE_DEEP_STEP` | `[0.5,0.8]` |
 | `LAKE_COMPACT_MIN` | `2.5` |
 | `LAKE_COUNT_SALT` | `1160258022` |
@@ -384,6 +378,14 @@
 | `WIGGLE_SALT` | `668265263` |
 | `DETAIL_SALT` | `3266489909` |
 | `NOISE_FIELDS` | `{"lobe":{"freq":1.7,"offsetX":4.2,"offsetY":9.1,"salt":1374496523},"edge":{"freq":4.5,"offsetX":7.7,"offsetY":2.9,"salt":2246822507},"wiggle":{"freq":0.24,"offsetX":2.4,"offsetY":6.8,"salt":668265263},"detail":{"freq":0.41,"offsetX":11.3,"offsetY":3.1,"salt":3266489909}}` |
+
+## `core/hex/mapSize`
+
+| 参数 | 值 |
+| --- | --- |
+| `DEFAULT_MAP_SIZE` | `"small"` |
+| `MAP_SIZES` | `{"small":{"cols":24,"rows":30},"medium":{"cols":32,"rows":40}}` |
+| `MAP_SIZE_IDS` | `["small","medium"]` |
 
 ## `core/hex/trees`
 

@@ -14,6 +14,7 @@ import type { BuildingId, CropId, CropStage } from '@src/game/core/hex/specimens
 import type { SeasonKind } from '@src/game/core/season'
 import type { Weather } from '@src/game/core/weather'
 import type { TileCoord } from '@src/game/core/hex/coords'
+import type { MapSize } from '@src/game/core/hex/mapSize'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { ExperienceReason } from '@src/game/core/experience'
 import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -188,6 +189,8 @@ export interface GameDriverOptions {
   readonly save?: GameSave
   /** 地形档，缺省标准；存档开局以存档为准 */
   readonly terrain?: TerrainKind
+  /** 地图尺寸档，缺省 small；存档开局以存档为准 */
+  readonly mapSize?: MapSize
   /** 事件流：游戏 + 场景输入 */
   readonly onEvent?: (event: GameEvent) => void
   /**

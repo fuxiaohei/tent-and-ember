@@ -65,8 +65,9 @@ describe('拓土：买地与生效面', () => {
       decodeLocalKey(GLOBAL_FRAME, key),
     )
     const around = corridor.flatMap((cell) => neighbors(cell.col, cell.row))
-    const oldEnd = around.find((cell) => cell.col < 32 && isWalkable(after.tiles.get(cell)))
-    const freshEnd = around.find((cell) => cell.col >= 32 && isWalkable(after.tiles.get(cell)))
+    const blockCols = GLOBAL_FRAME.cols / 2
+    const oldEnd = around.find((cell) => cell.col < blockCols && isWalkable(after.tiles.get(cell)))
+    const freshEnd = around.find((cell) => cell.col >= blockCols && isWalkable(after.tiles.get(cell)))
     expect({
       walkableBefore,
       parcels: after.parcels,
@@ -119,7 +120,7 @@ describe('拓土：买地与生效面', () => {
       ironOnMain: [...before.keys()].map(coordOfKey).some((cell) => view.tiles.get(cell)?.element === 'iron-ore'),
       clayHas: deposits.some((deposit) => deposit.kind === 'clay'),
       ironHas: deposits.some((deposit) => deposit.kind === 'iron-ore'),
-      allFresh: deposits.every((deposit) => deposit.col >= 32),
+      allFresh: deposits.every((deposit) => deposit.col >= GLOBAL_FRAME.cols / 2),
     }).toEqual({
       mainSame: true,
       clayOnMain: false,
@@ -141,8 +142,8 @@ describe('拓土：买地与生效面', () => {
       buildable: second.filter((cell) => buildBlock('residence', cell, view.tiles, view.sites) === null)
         .length,
       propsShown:
-        view.props.trees.some((tree) => tree.col >= 32) ||
-        (view.props.deposits ?? []).some((deposit) => deposit.col >= 32),
+        view.props.trees.some((tree) => tree.col >= GLOBAL_FRAME.cols / 2) ||
+        (view.props.deposits ?? []).some((deposit) => deposit.col >= GLOBAL_FRAME.cols / 2),
     }
     world.input.buyTech = 'land1'
     world.tick()
@@ -151,8 +152,8 @@ describe('拓土：买地与生效面', () => {
       lockedState,
       walkableAfter: second.filter((cell) => isWalkable(after.tiles.get(cell))).length > 0,
       propsAfter:
-        after.props.trees.some((tree) => tree.col >= 32) &&
-        (after.props.deposits ?? []).some((deposit) => deposit.col >= 32),
+        after.props.trees.some((tree) => tree.col >= GLOBAL_FRAME.cols / 2) &&
+        (after.props.deposits ?? []).some((deposit) => deposit.col >= GLOBAL_FRAME.cols / 2),
     }).toEqual({
       lockedState: { walkable: 0, buildable: 0, propsShown: false },
       walkableAfter: true,
@@ -221,7 +222,7 @@ describe('拓土：买地与生效面', () => {
     })
   })
 
-  it('存读档：新档回认拓土 frame/expansion/parcels，旧档缺字段按单块读且主岛逐格不变', () => {
+  it('存读档：新档写 mapSize / expansion / parcels；旧档缺 mapSize 按 medium 单块读且主岛逐格不变', () => {
     const world = coinWorld(400)
     world.input.buyTech = 'land1'
     world.tick()
@@ -229,15 +230,15 @@ describe('拓土：买地与生效面', () => {
     const restored = createGameWorld({ save: saved })
     const view = restored.view()
     expect({
-      frame: saved.frame?.cols,
+      mapSize: saved.mapSize,
       expansion: saved.expansion,
       parcels: saved.parcels,
       restoredParcels: view.parcels,
       freshInside: view.grid.cells.some(
-        (cell) => cell.col >= 32 && view.tiles.get(cell)?.inside === true,
+        (cell) => cell.col >= GLOBAL_FRAME.cols / 2 && view.tiles.get(cell)?.inside === true,
       ),
     }).toEqual({
-      frame: 64,
+      mapSize: 'small',
       expansion: 'cw',
       parcels: [0, 1],
       restoredParcels: [0, 1],
@@ -245,10 +246,20 @@ describe('拓土：买地与生效面', () => {
     })
 
     {
-      const world = coinWorld(400)
-      const single = world.save()
-      const mainBefore = snapshot(world.view(), allCells(world.view()))
-      const { frame: _frame, expansion: _expansion, parcels: _parcels, ...legacy } = single
+      const medium = createGameWorld({
+        seed: SEED,
+        mapSize: 'medium',
+        resources: { ...EMPTY_RESOURCES, coin: 400 },
+      })
+      const single = medium.save()
+      const mainBefore = snapshot(medium.view(), allCells(medium.view()))
+      const {
+        mapSize: _mapSize,
+        frame: _frame,
+        expansion: _expansion,
+        parcels: _parcels,
+        ...legacy
+      } = single
       const restored = createGameWorld({ save: legacy as GameSave })
       const view = restored.view()
       expect({

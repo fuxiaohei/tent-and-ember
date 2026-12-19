@@ -20,8 +20,6 @@ import { isWaterTerrain, landNeighborCount, type Terrain } from '@src/game/core/
 export const STONE_PATCH_COUNT = 3
 /** 每片格数下限：片心占 1 格岩床，剩下至少 2 格才排得出砾石边 */
 export const STONE_PATCH_MIN = 3
-/** 片心之间的最小间距；凑不满时依次放宽（空格避免两片粘成一条石头带） */
-export const STONE_CENTER_DISTANCE_STEPS = [7, 6, 5, 4] as const
 
 export const STONE_COUNT_SALT = 0x510e527f
 export const STONE_CENTER_SALT = 0x243f6a88
@@ -135,7 +133,7 @@ export function carveStones(
 
     // 目标格数可以逐格下调到下限；间距逐级放宽 —— 都不行就少一片
     for (let size = target; size >= STONE_PATCH_MIN && placed === null; size--) {
-      for (const minDistance of STONE_CENTER_DISTANCE_STEPS) {
+      for (const minDistance of profile.stoneCenterDistanceSteps) {
         for (const center of candidates) {
           const centerKey = localKey(frame, center.col, center.row)
           if (blocked.has(centerKey)) continue

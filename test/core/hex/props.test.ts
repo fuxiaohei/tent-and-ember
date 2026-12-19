@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STONE_PER_ROCK, WOOD_PER_TREE } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
@@ -19,7 +20,7 @@ import { buildCovers } from '@src/game/core/hex/trees'
 
 function propsOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
   const covers = buildCovers(terrain, shape.seed)
   return { terrain, covers, props: buildMapProps(terrain, shape.seed, covers) }
 }
@@ -61,11 +62,12 @@ describe('地图上的树与石头', () => {
     {
       const { terrain, props } = propsOf(7)
       const noFish = new Map()
+      const treeCell = props.trees[0]!
       const wood = props.trees
-        .filter((tree) => tree.col === 19 && tree.row === 1)
+        .filter((tree) => tree.col === treeCell.col && tree.row === treeCell.row)
         .reduce((sum, tree) => sum + tree.wood, 0)
       expect(wood).toBeGreaterThan(0)
-      expect(tileResourcesOf(props, noFish, { col: 19, row: 1 })).toEqual({
+      expect(tileResourcesOf(props, noFish, treeCell)).toEqual({
         wood,
         stone: 0,
         clay: 0,
@@ -73,11 +75,12 @@ describe('地图上的树与石头', () => {
         fish: { current: 0, cap: 0 },
       })
 
+      const rockCell = props.rocks[0]!
       const stone = props.rocks
-        .filter((rock) => rock.col === 13 && rock.row === 6)
+        .filter((rock) => rock.col === rockCell.col && rock.row === rockCell.row)
         .reduce((sum, rock) => sum + rock.stone, 0)
       expect(stone).toBeGreaterThan(0)
-      expect(tileResourcesOf(props, noFish, { col: 13, row: 6 })).toEqual({
+      expect(tileResourcesOf(props, noFish, rockCell)).toEqual({
         wood: 0,
         stone,
         clay: 0,

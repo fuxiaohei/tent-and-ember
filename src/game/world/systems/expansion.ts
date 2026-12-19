@@ -5,6 +5,7 @@
  */
 import { System, readResource, writeResource } from '@src/ecs'
 import { sameCoord } from '@src/game/core/hex/coords'
+import { DEFAULT_MAP_SIZE, mapSizeOfFrame } from '@src/game/core/hex/mapSize'
 import { caravanPostOf } from '@src/game/core/hex/caravanPost'
 import {
   expansionOrder,
@@ -49,12 +50,14 @@ export const unlockLand = System(
     const nextId = expansionOrder(expansion.direction)[UNLOCK_STEP]!
     if (expansion.parcels.includes(nextId)) return
     const parcels = [...expansion.parcels, nextId]
-    const seed = resources.grid.get().seed
-    const owned = parcelCells(parcelGeometry(seed, expansion.direction), parcels)
+    const currentGrid = resources.grid.get()
+    const seed = currentGrid.seed
+    const size = mapSizeOfFrame(currentGrid.frame) ?? DEFAULT_MAP_SIZE
+    const owned = parcelCells(parcelGeometry(seed, expansion.direction, size), parcels)
     // 世界的格子表一定是「已解锁才认」的壳：换一批放行格
     const scoped = resources.tiles.get() as ScopedTileMap
     resources.tiles.set(scoped.rescope(owned))
-    const grid = parcelShape(seed, owned)
+    const grid = parcelShape(seed, owned, size)
     resources.grid.set(grid)
     resources.expansion.set({ ...expansion, parcels })
     // 驿站跟着地图边缘走：新图挑一格立旗，从那儿补一条直通市场的路（老路段照旧不动）

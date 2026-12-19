@@ -3,13 +3,14 @@ import { localKey, tileKey } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { TERRAIN_PROFILES } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap } from '@src/game/core/hex/tiles'
 import { buildCovers } from '@src/game/core/hex/trees'
 
 function mapOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
   const covers = buildCovers(terrain, shape.seed)
   return { shape, terrain, covers, tiles: buildTileMap(shape.frame, terrain, covers) }
 }

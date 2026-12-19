@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TERRAIN_PROFILES } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import {
   GLOBAL_FRAME,
   buildParcelLand,
@@ -9,9 +10,10 @@ import {
   unlockCells,
   unlockReveal,
 } from '@src/game/core/hex/parcels'
-import { decodeLocalKey, localKey, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
+import { decodeLocalKey, localKey, neighbors, tileCenter, type TileCoord } from '@src/game/core/hex/coords'
 import { scopedTiles } from '@src/game/core/hex/tiles'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { MAP_SIZE_IDS } from '@src/game/core/hex/mapSize'
 import { shapeMap } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { buildTileMap } from '@src/game/core/hex/tiles'
@@ -112,25 +114,45 @@ describe('拓土土地合成', () => {
     })
   })
 
-  it('后三块 base 按补丁量预缩：解锁地块总面积与主岛差在 ±5% 内', () => {
+  it('后三块 base 按补丁量预缩：两档尺寸下解锁地块总面积都与主岛差在 ±5% 内', () => {
     const seeds = [3, 42, 777, 999, 2026, 314159, 123456, 221745, 356368, 20261113]
-    let withinFivePercent = true
-    for (const seed of seeds) {
-      const geometry = parcelGeometry(seed, expansionOf(seed))
-      const areas = geometry.order.map((_, step) => unlockCells(geometry, step).size)
-      for (let step = 1; step < geometry.order.length; step++) {
-        if (20 * areas[step]! >= 21 * areas[0]! || 20 * areas[step]! <= 19 * areas[0]!) {
-          withinFivePercent = false
+    const bad: string[] = []
+    const disconnected: string[] = []
+    for (const size of MAP_SIZE_IDS) {
+      for (const seed of seeds) {
+        const geometry = parcelGeometry(seed, expansionOf(seed), size)
+        const areas = geometry.order.map((_, step) => unlockCells(geometry, step).size)
+        for (let step = 1; step < geometry.order.length; step++) {
+          if (20 * areas[step]! >= 21 * areas[0]! || 20 * areas[step]! <= 19 * areas[0]!) {
+            bad.push(`${size}:${seed}:${step}:${areas[step]}/${areas[0]}`)
+          }
         }
+        const all = new Set<number>()
+        for (let step = 0; step < geometry.order.length; step++) {
+          for (const key of unlockCells(geometry, step)) all.add(key)
+        }
+        const start = all.values().next().value!
+        const seen = new Set<number>([start])
+        const queue = [start]
+        for (let head = 0; head < queue.length; head++) {
+          const cell = decodeLocalKey(geometry.frame, queue[head]!)
+          for (const near of neighbors(cell.col, cell.row)) {
+            const key = localKey(geometry.frame, near.col, near.row)
+            if (!all.has(key) || seen.has(key)) continue
+            seen.add(key)
+            queue.push(key)
+          }
+        }
+        if (seen.size !== all.size) disconnected.push(`${size}:${seed}`)
       }
     }
-    return expect({ withinFivePercent }).toEqual({ withinFivePercent: true })
+    return expect({ bad, disconnected }).toEqual({ bad: [], disconnected: [] })
   })
 
   it('主岛与单块图逐格一致：地形 / 元素都一样（黄金值 / 旧档不变靠它）', () => {
     const expanded = buildParcelLand({ seed: 3, direction: 'cw', owned: [0], terrain: 'standard' })
     const grid = shapeMap(GRID_FRAME, 3)
-    const terrain = buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES.standard)
+    const terrain = buildTerrain(grid.frame, grid.inside, grid.seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
     const covers = buildCovers(terrain, grid.seed)
     const single = buildTileMap(grid.frame, terrain, covers)
     const same = grid.cells.every((cell) => {

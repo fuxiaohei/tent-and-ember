@@ -7,6 +7,7 @@ import { Show, createSignal, onCleanup } from 'solid-js'
 import { mapNameOf, randomMapName } from '@src/game/core/mapName'
 import { DEFAULT_TERRAIN, type TerrainKind } from '@src/game/core/balance'
 import { parseSeed, parseTerrain } from '@src/game/core/seed'
+import { isMapSize, type MapSize } from '@src/game/core/hex/mapSize'
 import { HomeView } from '@src/pages/home/HomeView'
 import { LoadGamePanel } from '@src/pages/start/LoadGamePanel'
 import { NewGamePanel } from '@src/pages/start/NewGamePanel'
@@ -47,6 +48,8 @@ export function StartView() {
   const query = new URLSearchParams(window.location.search)
   // `?seed=123` / `?seed=cove` 直达游戏(dev / 分享链接);`?load=` 有对应存档也算直达
   const direct = parseSeed(query.get('seed'))
+  const directSizeQuery = query.get('size')
+  const directSize: MapSize | undefined = isMapSize(directSizeQuery) ? directSizeQuery : undefined
   const loadSlot = parseLoadSlot(query.get('load'))
   const loadSave = loadSlot === null ? null : readSave(loadSlot)
   /** 这一局的开局参数:点开始时定下;直达时一开始就有,存档优先于种子 */
@@ -54,6 +57,7 @@ export function StartView() {
     readonly seed: number
     readonly name: string
     readonly terrain: TerrainKind
+    readonly mapSize?: MapSize
     readonly save?: GameSave
   } | null>(
     loadSave !== null
@@ -69,6 +73,7 @@ export function StartView() {
             seed: direct,
             name: mapNameOf(direct),
             terrain: parseTerrain(query.get('terrain')) ?? DEFAULT_TERRAIN,
+            mapSize: directSize,
           },
   )
   const [state, setState] = createSignal<NewGameState>({
@@ -251,6 +256,7 @@ export function StartView() {
             seed={started.seed}
             name={started.name}
             terrain={started.terrain}
+            mapSize={started.mapSize}
             save={started.save}
             paused={loading()}
             onSettled={handleSettled}

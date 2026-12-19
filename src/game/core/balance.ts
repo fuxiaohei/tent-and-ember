@@ -13,6 +13,7 @@
  */
 import type { PlaceableBuilding } from '@src/game/core/construction'
 import type { CropId } from '@src/game/core/hex/specimens'
+import type { MapSize } from '@src/game/core/hex/mapSize'
 import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
@@ -310,10 +311,6 @@ export const TAX_SETTLE_HOUR = 12
 
 // —— 地块 ——
 
-/** 网格尺寸：32 列 × 40 行 */
-export const GRID_COLS = 32
-export const GRID_ROWS = 40
-
 /** 缺省地图种子：打开永远是同一张图，`?seed=` 可覆盖 */
 export const DEFAULT_MAP_SEED = 20261113
 
@@ -351,33 +348,72 @@ export function isTerrainKind(value: unknown): value is TerrainKind {
   return TERRAIN_KINDS.includes(value as TerrainKind)
 }
 
-/** 一档地形的构成参数：林子 = 每片地块数 + 片数夹紧，湖 / 石 = 总格数区间 */
+/** 一档地形的构成参数：林子 = 每片地块数 + 片数夹紧，湖 / 石 = 总格数区间与片参数 */
 export interface TerrainProfile {
   /** 平均多少个陆地格长一片林子 */
   readonly forestPerPatch: number
   /** 林片数的下限 / 上限 */
   readonly forestPatchMin: number
   readonly forestPatchMax: number
-  /** 内湖总格数区间：陆地约 590 格时标准档占 3.4%~6.8%，按每片 14 格分片 */
+  /** 内湖总格数区间 */
   readonly lakeTiles: readonly [number, number]
-  /** 石滩总格数区间：陆地约 590 格时标准档占 4.2%~5.9%，3 片均分成每片 8~12 格 */
+  /** 石滩总格数区间 */
   readonly stoneTiles: readonly [number, number]
+  /** 单片湖的最小格数 */
+  readonly lakePatchMin: number
+  /** 每片湖的目标格数 */
+  readonly lakeTilesPerPiece: number
+  /** 多片湖心之间的最小间距 */
+  readonly lakeCenterDistance: number
+  /** 石片片心之间的最小间距，逐级放宽 */
+  readonly stoneCenterDistanceSteps: readonly number[]
 }
 
-/** 标准档就是现状；多林 / 多湖 / 多石把对应那组 ×1.4 写死 —— 森林动每片地块数（片数是 `clamp(地块数 / forestPerPatch, min, max)` 派生的，只动夹紧不生效） */
-const baseTerrain: TerrainProfile = {
+/** medium 标准档就是老现状；多林 / 多湖 / 多石把对应那组 ×1.4 写死 */
+const mediumBase: TerrainProfile = {
   forestPerPatch: 90,
   forestPatchMin: 5,
   forestPatchMax: 16,
   lakeTiles: [20, 40],
   stoneTiles: [25, 35],
+  lakePatchMin: 8,
+  lakeTilesPerPiece: 14,
+  lakeCenterDistance: 6,
+  stoneCenterDistanceSteps: [7, 6, 5, 4],
 }
 
-export const TERRAIN_PROFILES: Readonly<Record<TerrainKind, TerrainProfile>> = {
-  standard: baseTerrain,
-  forest: { ...baseTerrain, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
-  lake: { ...baseTerrain, lakeTiles: [28, 56] },
-  stone: { ...baseTerrain, stoneTiles: [35, 49] },
+/** small 按陆地约 0.56 倍缩放，湖 / 石 / 林的占比与 medium 对齐 */
+const smallBase: TerrainProfile = {
+  forestPerPatch: 90,
+  forestPatchMin: 5,
+  forestPatchMax: 16,
+  lakeTiles: [12, 24],
+  stoneTiles: [14, 20],
+  lakePatchMin: 5,
+  lakeTilesPerPiece: 8,
+  lakeCenterDistance: 4,
+  stoneCenterDistanceSteps: [5, 4, 4, 3],
+}
+
+const mediumProfiles: Readonly<Record<TerrainKind, TerrainProfile>> = {
+  standard: mediumBase,
+  forest: { ...mediumBase, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
+  lake: { ...mediumBase, lakeTiles: [28, 56] },
+  stone: { ...mediumBase, stoneTiles: [35, 49] },
+}
+
+const smallProfiles: Readonly<Record<TerrainKind, TerrainProfile>> = {
+  standard: smallBase,
+  forest: { ...smallBase, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
+  lake: { ...smallBase, lakeTiles: [16, 32] },
+  stone: { ...smallBase, stoneTiles: [20, 28] },
+}
+
+export const TERRAIN_PROFILES: Readonly<
+  Record<MapSize, Readonly<Record<TerrainKind, TerrainProfile>>>
+> = {
+  small: smallProfiles,
+  medium: mediumProfiles,
 }
 
 /** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */

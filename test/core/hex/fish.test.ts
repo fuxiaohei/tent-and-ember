@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FISH_PER_TILE, FISH_RECOVER_GAME_SECONDS } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { buildFish, emptiedFish, recoverFish } from '@src/game/core/hex/fish'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
@@ -10,7 +11,7 @@ import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 
 function fishOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard)
+  const terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
   return { terrain, fish: buildFish(terrain, shape.seed) }
 }
 

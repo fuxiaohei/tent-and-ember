@@ -37,6 +37,7 @@ function fixture(opts: { water?: boolean; stone?: boolean; secondWater?: boolean
     land,
     options: {
       frame: FRAME,
+      size: 'medium',
       terrain,
       covers: new Map(),
       land,
@@ -86,6 +87,17 @@ describe('新土地矿点', () => {
     expect(new Set(deposits.map((deposit) => `${deposit.col},${deposit.row}`)).size).toBe(
       deposits.length,
     )
+
+    const small = fixture({ water: true, stone: true }).options
+    const smallDeposits = buildDeposits({ ...small, size: 'small' })
+    expect({
+      clayInRange:
+        smallDeposits.filter((deposit) => deposit.kind === 'clay').length >= 7 &&
+        smallDeposits.filter((deposit) => deposit.kind === 'clay').length <= 12,
+      ironInRange:
+        smallDeposits.filter((deposit) => deposit.kind === 'iron-ore').length >= 6 &&
+        smallDeposits.filter((deposit) => deposit.kind === 'iron-ore').length <= 11,
+    }).toEqual({ clayInRange: true, ironInRange: true })
 
     const lakes = fixture({ water: true, secondWater: true })
     const clay = buildDeposits(lakes.options).filter((deposit) => deposit.kind === 'clay')

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SAVE_VERSION,
   manualSlotFor,
+  savedMapSizeOf,
   parseLoadSlot,
   parseSave,
   serializeSave,
@@ -104,6 +105,30 @@ describe('存档里的地形档', () => {
     expect(parseSave(JSON.stringify(without))?.terrain).toBe('standard')
     expect(parseSave(JSON.stringify({ ...save, terrain: 'bogus' }))?.terrain).toBe('standard')
     expect(parseSave(JSON.stringify({ ...save, terrain: 7 }))?.terrain).toBe('standard')
+  })
+})
+
+describe('存档里的地图尺寸', () => {
+  it('mapSize 可选且只认 small / medium；缺省时按旧 frame 识别，再缺省 medium', () => {
+    const save = fixtureSave()
+    const broken = (patch: Record<string, unknown>): string => JSON.stringify({ ...save, ...patch })
+    expect({
+      kept: parseSave(serializeSave({ ...save, mapSize: 'small' }))?.mapSize,
+      medium: parseSave(serializeSave({ ...save, mapSize: 'medium' }))?.mapSize,
+      bad: parseSave(broken({ mapSize: 'large' })),
+      missingDefaultsMedium: savedMapSizeOf(save),
+      legacyFrameMedium: savedMapSizeOf({ frame: { cols: 64, rows: 80 } }),
+      legacySmall: savedMapSizeOf({ frame: { cols: 48, rows: 60 } }),
+      explicitWins: savedMapSizeOf({ mapSize: 'small', frame: { cols: 64, rows: 80 } }),
+    }).toEqual({
+      kept: 'small',
+      medium: 'medium',
+      bad: null,
+      missingDefaultsMedium: 'medium',
+      legacyFrameMedium: 'medium',
+      legacySmall: 'small',
+      explicitWins: 'small',
+    })
   })
 })
 

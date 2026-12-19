@@ -4,6 +4,7 @@
  * 游戏世界与 map 展示页共用这一份，样例在 `pages/map/previewMap.ts`。
  */
 import { EXPANSION_SALT, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE, globalFrameOf, mapFrameOf, type MapSize } from '@src/game/core/hex/mapSize'
 import {
   inFrame,
   localKey,
@@ -13,7 +14,6 @@ import {
   type TileCoord,
   type TileFrame,
 } from '@src/game/core/hex/coords'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import type { TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
@@ -26,15 +26,18 @@ import type { GroundElement } from '@src/game/core/hex/tiles'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 
-/** 总图 2×2：左上 / 右上 / 右下 / 左下 */
-export const GLOBAL_FRAME: TileFrame = { cols: GRID_FRAME.cols * 2, rows: GRID_FRAME.rows * 2 }
+/** 默认尺寸（small）的 2×2 总图帧 */
+export const GLOBAL_FRAME: TileFrame = globalFrameOf(DEFAULT_MAP_SIZE)
 
-const ORIGINS: readonly TileCoord[] = [
-  { col: 0, row: 0 },
-  { col: GRID_FRAME.cols, row: 0 },
-  { col: GRID_FRAME.cols, row: GRID_FRAME.rows },
-  { col: 0, row: GRID_FRAME.rows },
-]
+/** 总图 2×2 四块原点：左上 / 右上 / 右下 / 左下 */
+function originsOf(gridFrame: TileFrame): readonly TileCoord[] {
+  return [
+    { col: 0, row: 0 },
+    { col: gridFrame.cols, row: 0 },
+    { col: gridFrame.cols, row: gridFrame.rows },
+    { col: 0, row: gridFrame.rows },
+  ]
+}
 
 /** 四块按顺 / 逆时针解锁；第二块 = cw 右上、ccw 左下 */
 export type ExpansionDirection = 'cw' | 'ccw'
@@ -49,32 +52,36 @@ export function expansionOf(seed: number): ExpansionDirection {
   return mulberry32(mixSeed(seed, EXPANSION_SALT))() < 0.5 ? 'cw' : 'ccw'
 }
 
-const keyOf = (coord: TileCoord): number => localKey(GLOBAL_FRAME, coord.col, coord.row)
-const coordOf = (key: number): TileCoord => decodeLocalKey(GLOBAL_FRAME, key)
+const keyOf = (frame: TileFrame, coord: TileCoord): number => localKey(frame, coord.col, coord.row)
+const coordOf = (frame: TileFrame, key: number): TileCoord => decodeLocalKey(frame, key)
 
 /**
  * 连接补丁：只填两块地之间的那条缝隙 —— 空地格到两块地的测地距离和
  * 不超过最优值 + `PATCH_SPAN` 的要，但只留与最优通道连通的部分（不碰走廊外的海）；
  * 闭运算只在走廊内补贴岸凹口。`land` = 已有陆地（全部 base + 已生效补丁）：BFS 不穿、永不填充。
  */
-const PATCH_SPAN = 5
-const CLOSE_SPAN = 7
+const PATCH_SPANS: Readonly<Record<MapSize, { readonly patch: number; readonly close: number }>> = {
+  medium: { patch: 5, close: 7 },
+  small: { patch: 3, close: 5 },
+}
 
 function connect(
   a: ReadonlySet<number>,
   b: ReadonlySet<number>,
   land: ReadonlySet<number>,
+  frame: TileFrame,
+  spans: { readonly patch: number; readonly close: number },
 ): Set<number> {
   /** 从一块地的岸线向空地 BFS：到这块地的测地距离（步数） */
   const distanceFrom = (base: ReadonlySet<number>): Map<number, number> => {
     const dist = new Map<number, number>()
     const queue: number[] = []
     for (const key of base) {
-      const coord = coordOf(key)
+      const coord = coordOf(frame, key)
       for (let edge = 0; edge < 6; edge++) {
         const near = neighborCoord(coord.col, coord.row, edge)
-        if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-        const nearKey = keyOf(near)
+        if (!inFrame(frame, near.col, near.row)) continue
+        const nearKey = keyOf(frame, near)
         if (land.has(nearKey) || dist.has(nearKey)) continue
         dist.set(nearKey, 1)
         queue.push(nearKey)
@@ -83,11 +90,11 @@ function connect(
     for (let head = 0; head < queue.length; head++) {
       const key = queue[head]!
       const step = dist.get(key)!
-      const coord = coordOf(key)
+      const coord = coordOf(frame, key)
       for (let edge = 0; edge < 6; edge++) {
         const near = neighborCoord(coord.col, coord.row, edge)
-        if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-        const nearKey = keyOf(near)
+        if (!inFrame(frame, near.col, near.row)) continue
+        const nearKey = keyOf(frame, near)
         if (land.has(nearKey) || dist.has(nearKey)) continue
         dist.set(nearKey, step + 1)
         queue.push(nearKey)
@@ -110,7 +117,7 @@ function connect(
     if (db === undefined) continue
     const total = da + db
     sum.set(key, total)
-    if (total <= best + PATCH_SPAN) patch.add(key)
+    if (total <= best + spans.patch) patch.add(key)
   }
   // 只留与最优通道连通的部分：海峡对岸、沙洲背后的散点不要
   const core = [...patch].filter((key) => sum.get(key) === best)
@@ -118,11 +125,11 @@ function connect(
   const queue = [...core]
   while (queue.length > 0) {
     const key = queue.pop()!
-    const coord = coordOf(key)
+    const coord = coordOf(frame, key)
     for (let edge = 0; edge < 6; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const nearKey = keyOf(near)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const nearKey = keyOf(frame, near)
       if (!patch.has(nearKey) || keep.has(nearKey)) continue
       keep.add(nearKey)
       queue.push(nearKey)
@@ -133,13 +140,13 @@ function connect(
   for (let round = 0; round < 2; round++) {
     const filler: number[] = []
     for (const [key, total] of sum) {
-      if (patch.has(key) || total > best + CLOSE_SPAN) continue
-      const coord = coordOf(key)
+      if (patch.has(key) || total > best + spans.close) continue
+      const coord = coordOf(frame, key)
       let near = 0
       for (let edge = 0; edge < 6; edge++) {
         const around = neighborCoord(coord.col, coord.row, edge)
-        if (!inFrame(GLOBAL_FRAME, around.col, around.row)) continue
-        const aroundKey = keyOf(around)
+        if (!inFrame(frame, around.col, around.row)) continue
+        const aroundKey = keyOf(frame, around)
         if (patch.has(aroundKey) || land.has(aroundKey)) near++
       }
       if (near >= 4) filler.push(key)
@@ -154,6 +161,11 @@ function connect(
 export interface ParcelGeometry {
   readonly seed: number
   readonly direction: ExpansionDirection
+  readonly size: MapSize
+  /** 2×2 总图帧 */
+  readonly frame: TileFrame
+  /** 单块底图帧 */
+  readonly gridFrame: TileFrame
   /** 解锁环（块号） */
   readonly order: readonly number[]
   /** 四块 base（全局键）：块 0 用原 seed，与单块图逐格一致 */
@@ -167,12 +179,12 @@ const GEOMETRY_CACHE = new Map<string, ParcelGeometry>()
 const GEOMETRY_CACHE_MAX = 8
 
 /** 四块 base（全局键） */
-function buildBases(seed: number): Set<number>[] {
-  return ORIGINS.map((origin, index) => {
-    const local = shapeMap(GRID_FRAME, seed + index)
+function buildBases(seed: number, gridFrame: TileFrame, frame: TileFrame): Set<number>[] {
+  return originsOf(gridFrame).map((origin, index) => {
+    const local = shapeMap(gridFrame, seed + index)
     const set = new Set<number>()
     for (const cell of local.cells) {
-      set.add(keyOf({ col: cell.col + origin.col, row: cell.row + origin.row }))
+      set.add(keyOf(frame, { col: cell.col + origin.col, row: cell.row + origin.row }))
     }
     return set
   })
@@ -181,6 +193,8 @@ function buildBases(seed: number): Set<number>[] {
 function buildPatchSteps(
   order: readonly number[],
   bases: readonly ReadonlySet<number>[],
+  frame: TileFrame,
+  spans: { readonly patch: number; readonly close: number },
 ): Set<number>[] {
   const allBase = new Set<number>()
   for (const base of bases) for (const key of base) allBase.add(key)
@@ -190,12 +204,12 @@ function buildPatchSteps(
     const prev = new Set<number>(bases[order[step - 1]]!)
     for (const key of patchSteps[step - 2] ?? []) prev.add(key)
     const patch = new Set<number>()
-    for (const key of connect(prev, bases[order[step]]!, forbidden)) patch.add(key)
+    for (const key of connect(prev, bases[order[step]]!, forbidden, frame, spans)) patch.add(key)
     if (step === order.length - 1) {
       // 封环那条避开第一条：把第一条临时算进「已有陆地」再量
       const skip = new Set(forbidden)
       for (const key of patch) skip.add(key)
-      for (const key of connect(bases[order[0]]!, bases[order[step]]!, skip)) patch.add(key)
+      for (const key of connect(bases[order[0]]!, bases[order[step]]!, skip, frame, spans)) patch.add(key)
     }
     patchSteps.push(patch)
     for (const key of patch) forbidden.add(key)
@@ -204,26 +218,26 @@ function buildPatchSteps(
 }
 
 const NEIGHBOR_EDGES = 6
-const CENTER_COL = GLOBAL_FRAME.cols / 2 - 0.5
-const CENTER_ROW = GLOBAL_FRAME.rows / 2 - 0.5
 
 /** 离四块中心的距离平方：越大越靠地图外沿 */
-function outerRadius(key: number): number {
-  const coord = coordOf(key)
-  return (coord.col - CENTER_COL) ** 2 + (coord.row - CENTER_ROW) ** 2
+function outerRadius(frame: TileFrame, key: number): number {
+  const coord = coordOf(frame, key)
+  const centerCol = frame.cols / 2 - 0.5
+  const centerRow = frame.rows / 2 - 0.5
+  return (coord.col - centerCol) ** 2 + (coord.row - centerRow) ** 2
 }
 
-function connected(cells: ReadonlySet<number>): boolean {
+function connected(cells: ReadonlySet<number>, frame: TileFrame): boolean {
   if (cells.size <= 1) return true
   const start = cells.values().next().value!
   const seen = new Set<number>([start])
   const queue = [start]
   for (let head = 0; head < queue.length; head++) {
-    const coord = coordOf(queue[head]!)
+    const coord = coordOf(frame, queue[head]!)
     for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const key = keyOf(near)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const key = keyOf(frame, near)
       if (!cells.has(key) || seen.has(key)) continue
       seen.add(key)
       queue.push(key)
@@ -237,21 +251,22 @@ function shrinkBase(
   base: ReadonlySet<number>,
   patchKeys: ReadonlySet<number>,
   maxSize: number,
+  frame: TileFrame,
 ): Set<number> {
   if (base.size <= maxSize) return new Set(base)
   const keep = new Set<number>()
   for (const patchKey of patchKeys) {
-    const coord = coordOf(patchKey)
+    const coord = coordOf(frame, patchKey)
     for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const key = keyOf(near)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const key = keyOf(frame, near)
       if (base.has(key)) keep.add(key)
     }
   }
   const candidates = [...base]
     .filter((key) => !keep.has(key))
-    .sort((a, b) => outerRadius(b) - outerRadius(a) || b - a)
+    .sort((a, b) => outerRadius(frame, b) - outerRadius(frame, a) || b - a)
   const current = new Set(base)
   const tryRemove = (maxNeighbors: number): void => {
     let index = 0
@@ -260,23 +275,23 @@ function shrinkBase(
       while (index < candidates.length && batch.length < 16 && current.size - batch.length > maxSize) {
         const key = candidates[index++]!
         if (!current.has(key)) continue
-        const coord = coordOf(key)
+        const coord = coordOf(frame, key)
         let neighbors = 0
         for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
           const near = neighborCoord(coord.col, coord.row, edge)
-          if (inFrame(GLOBAL_FRAME, near.col, near.row) && current.has(keyOf(near))) neighbors++
+          if (inFrame(frame, near.col, near.row) && current.has(keyOf(frame, near))) neighbors++
         }
         if (neighbors > maxNeighbors) continue
         batch.push(key)
       }
       if (batch.length === 0) break
       for (const key of batch) current.delete(key)
-      if (connected(current)) continue
+      if (connected(current, frame)) continue
       for (const key of batch) current.add(key)
       for (const key of batch) {
         if (current.size <= maxSize) break
         current.delete(key)
-        if (!connected(current)) current.add(key)
+        if (!connected(current, frame)) current.add(key)
       }
     }
   }
@@ -290,6 +305,7 @@ function growBase(
   base: ReadonlySet<number>,
   blocked: ReadonlySet<number>,
   minSize: number,
+  frame: TileFrame,
 ): Set<number> {
   if (base.size >= minSize) return new Set(base)
   const current = new Set(base)
@@ -297,13 +313,13 @@ function growBase(
     let best = -1
     let bestRadius = Number.POSITIVE_INFINITY
     for (const key of current) {
-      const coord = coordOf(key)
+      const coord = coordOf(frame, key)
       for (let edge = 0; edge < NEIGHBOR_EDGES; edge++) {
         const near = neighborCoord(coord.col, coord.row, edge)
-        if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-        const nearKey = keyOf(near)
+        if (!inFrame(frame, near.col, near.row)) continue
+        const nearKey = keyOf(frame, near)
         if (current.has(nearKey) || blocked.has(nearKey)) continue
-        const radius = outerRadius(nearKey)
+        const radius = outerRadius(frame, nearKey)
         if (radius < bestRadius || (radius === bestRadius && nearKey < best)) {
           best = nearKey
           bestRadius = radius
@@ -324,13 +340,17 @@ function growBase(
 export function parcelGeometry(
   seed: number,
   direction: ExpansionDirection,
+  size: MapSize = DEFAULT_MAP_SIZE,
 ): ParcelGeometry {
-  const cacheKey = `${seed}:${direction}`
+  const cacheKey = `${size}:${seed}:${direction}`
   const hit = GEOMETRY_CACHE.get(cacheKey)
   if (hit !== undefined) return hit
   const order = expansionOrder(direction)
-  const bases = buildBases(seed)
-  const patchSteps = buildPatchSteps(order, bases)
+  const frame = globalFrameOf(size)
+  const gridFrame = mapFrameOf(size)
+  const origins = originsOf(gridFrame)
+  const bases = buildBases(seed, gridFrame, frame)
+  const patchSteps = buildPatchSteps(order, bases, frame, PATCH_SPANS[size])
   const targetTotal = bases[0]!.size
   const allPatches = new Set<number>()
   for (const patch of patchSteps) for (const key of patch) allPatches.add(key)
@@ -339,17 +359,17 @@ export function parcelGeometry(
     const base = bases[id]!
     const targetBase = targetTotal - patchSteps[step - 1]!.size
     if (base.size > targetBase) {
-      bases[id] = shrinkBase(base, allPatches, targetBase)
+      bases[id] = shrinkBase(base, allPatches, targetBase, frame)
     } else if (base.size < targetBase) {
       const blocked = new Set<number>(allPatches)
-      for (let other = 0; other < ORIGINS.length; other++) {
+      for (let other = 0; other < origins.length; other++) {
         if (other === id) continue
         for (const key of bases[other]!) blocked.add(key)
       }
-      bases[id] = growBase(base, blocked, targetBase)
+      bases[id] = growBase(base, blocked, targetBase, frame)
     }
   }
-  const geometry: ParcelGeometry = { seed, direction, order, bases, patchSteps }
+  const geometry: ParcelGeometry = { seed, direction, size, frame, gridFrame, order, bases, patchSteps }
   if (GEOMETRY_CACHE.size >= GEOMETRY_CACHE_MAX) GEOMETRY_CACHE.clear()
   GEOMETRY_CACHE.set(cacheKey, geometry)
   return geometry
@@ -402,11 +422,11 @@ export function patchCorridor(geometry: ParcelGeometry, owned: readonly number[]
   let hit: number | null = null
   for (let head = 0; head < queue.length && hit === null; head++) {
     const key = queue[head]!
-    const coord = coordOf(key)
+    const coord = coordOf(geometry.frame, key)
     for (let edge = 0; edge < 6; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const nearKey = keyOf(near)
+      if (!inFrame(geometry.frame, near.col, near.row)) continue
+      const nearKey = keyOf(geometry.frame, near)
       if (!inside.has(nearKey) || parents.has(nearKey)) continue
       parents.set(nearKey, key)
       if (goals.has(nearKey)) {
@@ -442,12 +462,17 @@ export function parcelCells(
 }
 
 /** 已解锁格 → 世界的地图形状 */
-export function parcelShape(seed: number, owned: ReadonlySet<number>): MapShape {
+export function parcelShape(
+  seed: number,
+  owned: ReadonlySet<number>,
+  size: MapSize = DEFAULT_MAP_SIZE,
+): MapShape {
+  const frame = globalFrameOf(size)
   return {
     seed,
-    frame: GLOBAL_FRAME,
+    frame,
     inside: owned,
-    cells: [...owned].sort((a, b) => a - b).map((key) => decodeLocalKey(GLOBAL_FRAME, key)),
+    cells: [...owned].sort((a, b) => a - b).map((key) => decodeLocalKey(frame, key)),
   }
 }
 
@@ -461,14 +486,15 @@ export interface UnlockReveal {
 
 /** 解锁环第 n 块（下标从 0 算）的显形序：新格从接缝往里长，镜头飞 `center` */
 export function unlockReveal(geometry: ParcelGeometry, step: number): UnlockReveal {
+  const frame = geometry.frame
   const focusKeys = unlockCells(geometry, step)
   const before = landBefore(geometry, step)
   const seam: number[] = []
   for (const key of focusKeys) {
-    const coord = coordOf(key)
+    const coord = coordOf(frame, key)
     for (let edge = 0; edge < 6; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      const nearKey = inFrame(GLOBAL_FRAME, near.col, near.row) ? keyOf(near) : -1
+      const nearKey = inFrame(frame, near.col, near.row) ? keyOf(frame, near) : -1
       if (before.has(nearKey)) {
         seam.push(key)
         break
@@ -480,36 +506,36 @@ export function unlockReveal(geometry: ParcelGeometry, step: number): UnlockReve
   const newCells: TileCoord[] = []
   while (grow.length > 0) {
     const key = grow.shift()!
-    newCells.push(coordOf(key))
-    const coord = coordOf(key)
+    newCells.push(coordOf(frame, key))
+    const coord = coordOf(frame, key)
     for (let edge = 0; edge < 6; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const nearKey = keyOf(near)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const nearKey = keyOf(frame, near)
       if (!focusKeys.has(nearKey) || seen.has(nearKey)) continue
       seen.add(nearKey)
       grow.push(nearKey)
     }
   }
-  if (newCells.length === 0) newCells.push(...[...focusKeys].map(coordOf))
+  if (newCells.length === 0) newCells.push(...[...focusKeys].map((key) => coordOf(frame, key)))
   // 显形序：焦点新格按蔓延顺序归一到 0..1，其余（旧图）-1 常显。
   // 贴岸的顶点会落进图外的格（甚至出帧）：改按六邻里最早的新格算，
   // 否则海岸线那一圈三角形跟着图外的 -1 常显，动画没长就先画出最外一圈
   const orderOfKey = new Map<number, number>()
-  newCells.forEach((cell, index) => orderOfKey.set(keyOf(cell), (index + 1) / newCells.length))
+  newCells.forEach((cell, index) => orderOfKey.set(keyOf(frame, cell), (index + 1) / newCells.length))
   const known = new Set<number>(focusKeys)
   for (const key of before) known.add(key)
   const revealOf = (x: number, z: number): number => {
     const coord = tileAt(x, z)
-    const key = inFrame(GLOBAL_FRAME, coord.col, coord.row) ? keyOf(coord) : -1
+    const key = inFrame(frame, coord.col, coord.row) ? keyOf(frame, coord) : -1
     const order = orderOfKey.get(key)
     if (order !== undefined) return order
     if (key >= 0 && known.has(key)) return -1 // 旧图的格：常显
     let best = Number.POSITIVE_INFINITY
     for (let edge = 0; edge < 6; edge++) {
       const near = neighborCoord(coord.col, coord.row, edge)
-      if (!inFrame(GLOBAL_FRAME, near.col, near.row)) continue
-      const nearKey = keyOf(near)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const nearKey = keyOf(frame, near)
       const nearOrder = orderOfKey.get(nearKey)
       if (nearOrder !== undefined) best = Math.min(best, nearOrder)
       else if (known.has(nearKey)) return -1 // 六邻里有旧图的格：这段边是旧图的岸
@@ -517,11 +543,11 @@ export function unlockReveal(geometry: ParcelGeometry, step: number): UnlockReve
     return Number.isFinite(best) ? best : -1
   }
   const index = geometry.order[step]!
-  const origin = ORIGINS[index]!
+  const origin = originsOf(geometry.gridFrame)[index]!
   return {
     center: {
-      col: origin.col + Math.floor(GRID_FRAME.cols / 2),
-      row: origin.row + Math.floor(GRID_FRAME.rows / 2),
+      col: origin.col + Math.floor(geometry.gridFrame.cols / 2),
+      row: origin.row + Math.floor(geometry.gridFrame.rows / 2),
     },
     newCells,
     revealOf,
@@ -531,6 +557,8 @@ export function unlockReveal(geometry: ParcelGeometry, step: number): UnlockReve
 export interface ParcelLandOptions {
   readonly seed: number
   readonly direction: ExpansionDirection
+  /** 地图尺寸档，缺省 small */
+  readonly size?: MapSize
   /** 已解锁块号（必含 0；按解锁环前缀走） */
   readonly owned: readonly number[]
   readonly terrain: TerrainKind
@@ -552,11 +580,15 @@ export interface ParcelLand {
 
 /**
  * 组装已解锁块的土地：owned 块的 base + 生效补丁 → 全局 shape / terrain / tiles / props。
- * 块 0 在 32×40 本地帧合成再平移（黄金值 / 旧档逐格不变）；新块把「base + 自己那条补丁」
+ * 块 0 在单块本地帧合成再平移（黄金值 / 旧档逐格不变）；新块把「base + 自己那条补丁」
  * 合成一块再跑地形，湖 / 石 / 林会真的长进补丁。
  */
 export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
-  const geometry = parcelGeometry(options.seed, options.direction)
+  const size = options.size ?? DEFAULT_MAP_SIZE
+  const geometry = parcelGeometry(options.seed, options.direction, size)
+  const frame = geometry.frame
+  const gridFrame = geometry.gridFrame
+  const profile = TERRAIN_PROFILES[size][options.terrain]
   const order = geometry.order
   const owned = options.owned.length === 0 ? [order[0]!] : [...options.owned]
   const patchOn = options.patch !== false
@@ -578,20 +610,20 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
   }
   const clearKeys = clearOn && patchOn ? patchCorridor(geometry, owned) : new Set<number>()
 
-  // 主岛仍在 32×40 本地帧合成再平移；新块按「base + 补丁」合成
+  // 主岛在单块本地帧合成再平移；新块按「base + 补丁」合成
   const regions: { tiles: TerrainTile[]; seed: number; parcel: number }[] = []
   for (const id of owned) {
     // 地块序号 = 解锁环位次 + 1（1 = 主岛）；补丁跟着新块
     const parcel = geometry.order.indexOf(id) + 1
     if (id === order[0]) {
-      const local = shapeMap(GRID_FRAME, options.seed + id)
+      const local = shapeMap(gridFrame, options.seed + id)
       const localTerrain = buildTerrain(
-        GRID_FRAME,
+        gridFrame,
         local.inside,
         options.seed + id,
-        TERRAIN_PROFILES[options.terrain],
+        profile,
       )
-      const origin = ORIGINS[id]!
+      const origin = originsOf(gridFrame)[id]!
       const region: TerrainTile[] = []
       for (const tile of localTerrain.tiles) {
         region.push({ ...tile, col: tile.col + origin.col, row: tile.row + origin.row })
@@ -601,33 +633,28 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
     }
     const compose = new Set<number>(geometry.bases[id]!)
     if (patchOn) for (const key of patchByOwner.get(id) ?? []) compose.add(key)
-    const composed = buildTerrain(
-      GLOBAL_FRAME,
-      compose,
-      options.seed + id,
-      TERRAIN_PROFILES[options.terrain],
-    )
+    const composed = buildTerrain(frame, compose, options.seed + id, profile)
     regions.push({ tiles: composed.tiles.slice(), seed: options.seed + id, parcel })
   }
 
   const tilesByKey = new Map<number, TerrainTile>()
   for (const region of regions) {
     for (const tile of region.tiles) {
-      const key = keyOf(tile)
+      const key = keyOf(frame, tile)
       tilesByKey.set(key, clearKeys.has(key) ? { ...tile, terrain: 'meadow' } : tile)
     }
   }
   const merged = [...tilesByKey.values()].sort((a, b) => a.row - b.row || a.col - b.col)
-  const byKey = new Map(merged.map((tile) => [keyOf(tile), tile.terrain]))
+  const byKey = new Map(merged.map((tile) => [keyOf(frame, tile), tile.terrain]))
   const terrain: TerrainMap = {
     tiles: merged,
     terrainAt: (col, row) =>
-      inFrame(GLOBAL_FRAME, col, row) ? byKey.get(localKey(GLOBAL_FRAME, col, row)) : undefined,
+      inFrame(frame, col, row) ? byKey.get(localKey(frame, col, row)) : undefined,
   }
 
-  const cells = [...tilesByKey.keys()].sort((a, b) => a - b).map(coordOf)
+  const cells = [...tilesByKey.keys()].sort((a, b) => a - b).map((key) => coordOf(frame, key))
   const inside = new Set<number>(tilesByKey.keys())
-  const grid: MapShape = { seed: options.seed, frame: GLOBAL_FRAME, inside, cells }
+  const grid: MapShape = { seed: options.seed, frame, inside, cells }
 
   const covers = new Map<string, TreeCover>()
   const regionCoverSets: { terrain: TerrainMap; covers: Map<string, TreeCover>; seed: number }[] = []
@@ -635,7 +662,7 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
     const regionTerrain: TerrainMap = { tiles: region.tiles, terrainAt: terrain.terrainAt }
     const regionCovers = buildCovers(regionTerrain, region.seed)
     for (const key of clearKeys) {
-      const cell = coordOf(key)
+      const cell = coordOf(frame, key)
       regionCovers.delete(`${cell.col},${cell.row}`)
     }
     for (const [key, cover] of regionCovers) covers.set(key, cover)
@@ -648,10 +675,11 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
     index === 0
       ? []
       : buildDeposits({
-          frame: GLOBAL_FRAME,
+          frame,
+          size,
           terrain,
           covers,
-          land: new Set(region.tiles.map((tile) => keyOf(tile))),
+          land: new Set(region.tiles.map((tile) => keyOf(frame, tile))),
           forbidden: depositForbidden,
           seed: region.seed,
         }),
@@ -677,7 +705,7 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
   return {
     grid,
     terrain,
-    tiles: buildTileMap(GLOBAL_FRAME, terrain, covers, depositElements, parcelOf),
+    tiles: buildTileMap(frame, terrain, covers, depositElements, parcelOf),
     props: {
       trees,
       rocks: buildRocks(terrain, options.seed).filter(

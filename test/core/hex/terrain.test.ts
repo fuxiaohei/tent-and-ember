@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FLAT_SHARE_MAX, FLAT_SHARE_MIN, TERRAIN_PROFILES } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import {
   hexDistance,
   inFrame,
@@ -21,7 +22,7 @@ import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 /** 默认地图：先按 seed 生成地块，再交给地形分布 */
 function terrainOf(seed: number) {
   const shape = shapeMap(GRID_FRAME, seed)
-  return { shape, map: buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES.standard) }
+  return { shape, map: buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard) }
 }
 
 /** 按六边形相邻把格子分成连通块：石片、湖片都按它数「片」 */
@@ -87,20 +88,20 @@ function lakeRings(map: TerrainMap): Map<string, number> {
 describe('地表地形分布', () => {
   it('地表地形：同 seed 结果全等且与输入顺序无关，绿阶 / 石头 / 空地分布落在约束内', () => {
     const shape = shapeMap(GRID_FRAME, 7)
-    const first = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
-    const second = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES.standard)
+    const first = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
+    const second = buildTerrain(GRID_FRAME, shape.inside, 7, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
     expect(second.tiles).toEqual(first.tiles)
 
     const reversed = new Set([...shape.inside].reverse())
-    expect(buildTerrain(GRID_FRAME, reversed, 7, TERRAIN_PROFILES.standard).tiles).toEqual(first.tiles)
+    expect(buildTerrain(GRID_FRAME, reversed, 7, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard).tiles).toEqual(first.tiles)
 
     // 空地块没有地形；单格地块自己就是密林；地块外查不到
-    const empty = buildTerrain(GRID_FRAME, new Set(), 1, TERRAIN_PROFILES.standard)
+    const empty = buildTerrain(GRID_FRAME, new Set(), 1, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
     expect(empty.tiles).toEqual([])
     expect(empty.terrainAt(0, 0)).toBeUndefined()
 
     const key = localKey(GRID_FRAME, 10, 12)
-    const single = buildTerrain(GRID_FRAME, new Set([key]), 1, TERRAIN_PROFILES.standard)
+    const single = buildTerrain(GRID_FRAME, new Set([key]), 1, TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard)
     expect(single.tiles).toEqual([{ col: 10, row: 12, terrain: 'forest' }])
     expect(single.terrainAt(10, 12)).toBe('forest')
 
@@ -177,7 +178,8 @@ describe('地表地形分布', () => {
     expect(wrong).toEqual([])
   })
 
-  it('石滩固定 3 片：每片 8~12 格、只有片心一格岩床', () => {
+  it('石滩固定 3 片：每片段数落在尺寸档区间、只有片心一格岩床', () => {
+    const profile = TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard
     for (let seed = 1; seed <= 12; seed++) {
       const { map } = terrainOf(seed)
       const stone = map.tiles.filter(
@@ -186,14 +188,39 @@ describe('地表地形分布', () => {
       const patches = connectedPieces(stone)
 
       expect(patches.length).toBe(3)
-      expect(stone.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES.standard.stoneTiles[0])
-      expect(stone.length).toBeLessThanOrEqual(TERRAIN_PROFILES.standard.stoneTiles[1])
+      expect(stone.length).toBeGreaterThanOrEqual(profile.stoneTiles[0])
+      expect(stone.length).toBeLessThanOrEqual(profile.stoneTiles[1])
 
       for (const patch of patches) {
-        expect(patch.length).toBeGreaterThanOrEqual(8)
-        expect(patch.length).toBeLessThanOrEqual(12)
+        expect(patch.length).toBeGreaterThanOrEqual(Math.floor(profile.stoneTiles[0] / 3))
+        expect(patch.length).toBeLessThanOrEqual(Math.ceil(profile.stoneTiles[1] / 3))
         expect(patch.filter((tile) => tile.terrain === 'rocky').length).toBe(1)
         expect(patch.some((tile) => tile.terrain === 'gravel')).toBe(true)
+      }
+    }
+  })
+})
+
+describe('尺寸档地形配方（small 默认）', () => {
+  it('四档地形的湖 / 石总格数落在各自 profile 区间，不因缩小而翻出占比上限', () => {
+    const profiles = TERRAIN_PROFILES[DEFAULT_MAP_SIZE]
+    for (const seed of [1, 7, 42, 777, 20261113]) {
+      const shape = shapeMap(GRID_FRAME, seed)
+      for (const kind of ['standard', 'forest', 'lake', 'stone'] as const) {
+        const profile = profiles[kind]
+        const map = buildTerrain(GRID_FRAME, shape.inside, seed, profile)
+        const counts = countOf(map)
+        const water = (counts.get('lake') ?? 0) + (counts.get('deeplake') ?? 0)
+        const stone = (counts.get('rocky') ?? 0) + (counts.get('gravel') ?? 0)
+        expect({
+          seed,
+          kind,
+          lakeInRange: water >= profile.lakeTiles[0] && water <= profile.lakeTiles[1],
+          stoneInRange: stone >= profile.stoneTiles[0] && stone <= profile.stoneTiles[1],
+          flatShareOk:
+            (counts.get('flat') ?? 0) / shape.inside.size >= FLAT_SHARE_MIN &&
+            (counts.get('flat') ?? 0) / shape.inside.size <= FLAT_SHARE_MAX,
+        }).toEqual({ seed, kind, lakeInRange: true, stoneInRange: true, flatShareOk: true })
       }
     }
   })
@@ -208,9 +235,11 @@ describe('内湖', () => {
 
       expect(pieces.length).toBeGreaterThanOrEqual(2)
       expect(pieces.length).toBeLessThanOrEqual(3)
-      expect(water.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES.standard.lakeTiles[0])
-      expect(water.length).toBeLessThanOrEqual(TERRAIN_PROFILES.standard.lakeTiles[1])
-      for (const piece of pieces) expect(piece.length).toBeGreaterThanOrEqual(8)
+      expect(water.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard.lakeTiles[0])
+      expect(water.length).toBeLessThanOrEqual(TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard.lakeTiles[1])
+      for (const piece of pieces) {
+        expect(piece.length).toBeGreaterThanOrEqual(TERRAIN_PROFILES[DEFAULT_MAP_SIZE].standard.lakePatchMin)
+      }
 
       // 离地块边缘 ≥2：水格的邻居全都是块内陆地
       const nearEdge = water.filter((tile) =>
@@ -246,8 +275,8 @@ describe('内湖', () => {
     const ring1 = rings.get(1)!
     expect(ring1.deep / ring1.total).toBeGreaterThan(0.35)
     expect(ring1.deep / ring1.total).toBeLessThan(0.65)
-    const ring2 = rings.get(2)!
-    expect(ring2.deep / ring2.total).toBeGreaterThanOrEqual(0.6)
+    const ring2 = rings.get(2)
+    if (ring2 !== undefined) expect(ring2.deep / ring2.total).toBeGreaterThanOrEqual(0.6)
     for (const [ring, entry] of rings) {
       if (ring >= 3) expect(entry.deep).toBe(entry.total)
     }

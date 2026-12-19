@@ -70,8 +70,8 @@ tech-preview/                Technical preview pages (not part of build / tests)
 
 | Want to change | Start here |
 |---|---|
-| Map shape, terrain, trees / rocks / fish | `core/balance.ts`, `core/hex/`, `render/terrainPalette.ts` |
-| Expanded map, patches, new-land deposits | `core/hex/{mapShape,parcels,deposits}.ts`, `world/systems/expansion.ts`, `pages/map/`, `render/sceneProps.ts` |
+| Map shape, terrain, trees / rocks / fish | `core/balance.ts`, `core/hex/` (map size presets in `core/hex/mapSize.ts`; small 24×30 default, medium 32×40 legacy), `render/terrainPalette.ts` |
+| Expanded map, patches, new-land deposits | `core/hex/{mapShape,mapSize,parcels,deposits}.ts`, `world/systems/expansion.ts`, `pages/map/`, `render/sceneProps.ts` |
 | Time, seasons, weather, day/night | `core/gameTime.ts`, `core/season.ts`, `core/weather.ts`, `core/dayPhase.ts`, `core/snowCover.ts`, `world/systems/snowCover.ts`, `render/dayTint.ts` |
 | Resources, storage, trends | `core/{resources,trend}.ts`, `world/systems/{logistics,consumption}.ts`, `pages/home/ResourceCard.tsx` |
 | Home tool racks, warehouse delivery carts | `core/supplies.ts`, `world/systems/supplies.ts`, `render/villagerJobs.ts` |

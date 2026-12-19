@@ -5,6 +5,7 @@
  * 两块都不盖水面、不盖密林、不占连接主岛的补丁走廊。
  */
 import { CLAY_PER_DEPOSIT, IRON_ORE_PER_DEPOSIT } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE, type MapSize } from '@src/game/core/hex/mapSize'
 import { clamp } from '@src/game/core/math'
 import {
   decodeLocalKey,
@@ -36,6 +37,8 @@ export interface DepositPlacement extends TileCoord {
 
 export interface DepositBuildOptions {
   readonly frame: TileFrame
+  /** 地图尺寸档：矿点数量上下限按它取；缺省 small */
+  readonly size?: MapSize
   readonly terrain: TerrainMap
   readonly covers: ReadonlyMap<string, TreeCover>
   readonly land: ReadonlySet<number>
@@ -51,12 +54,24 @@ const IRON_PLACE_SALT = 0xa54ff53a
 const AMOUNT_SALT = 0x510e527f
 const CLAY_SHARE = 0.016
 const IRON_SHARE = 0.014
-const CLAY_MIN = 10
-const CLAY_MAX = 18
-const IRON_MIN = 8
-const IRON_MAX = 16
-const CLAY_LOCAL_RADIUS = 3
-const CLAY_PATCH_MIN = 4
+
+interface DepositTuning {
+  readonly clayMin: number
+  readonly clayMax: number
+  readonly ironMin: number
+  readonly ironMax: number
+  readonly clayPatchMin: number
+  readonly clayLocalRadius: number
+}
+
+const DEPOSIT_TUNING: Readonly<Record<MapSize, DepositTuning>> = {
+  medium: { clayMin: 10, clayMax: 18, ironMin: 8, ironMax: 16, clayPatchMin: 4, clayLocalRadius: 3 },
+  small: { clayMin: 7, clayMax: 12, ironMin: 6, ironMax: 11, clayPatchMin: 3, clayLocalRadius: 3 },
+}
+
+function tuningOf(options: DepositBuildOptions): DepositTuning {
+  return DEPOSIT_TUNING[options.size ?? DEFAULT_MAP_SIZE]
+}
 
 /** 一片连续矿区的目标格数：按新块陆地面积缩放，再夹到可读的上下限 */
 function targetOf(landSize: number, share: number, min: number, max: number): number {
@@ -189,7 +204,7 @@ function lakeComponents(options: DepositBuildOptions): number[][] {
 }
 
 /** 黏土总量分给几个湖：第一个湖多些，其余均分；太小的份额留空 */
-function clayShares(total: number, lakeCount: number): number[] {
+function clayShares(total: number, lakeCount: number, patchMin: number): number[] {
   if (lakeCount <= 1) return [total]
   const shares: number[] = []
   let remaining = total
@@ -200,8 +215,8 @@ function clayShares(total: number, lakeCount: number): number[] {
       break
     }
     const share = index === 0
-      ? Math.max(CLAY_PATCH_MIN, Math.round(total * 0.6))
-      : Math.max(CLAY_PATCH_MIN, Math.floor(remaining / left))
+      ? Math.max(patchMin, Math.round(total * 0.6))
+      : Math.max(patchMin, Math.floor(remaining / left))
     shares.push(Math.min(share, remaining))
     remaining -= shares[index]!
   }
@@ -210,7 +225,8 @@ function clayShares(total: number, lakeCount: number): number[] {
 
 /** 黏土：每个湖找一侧 1~2 层岸；多个湖时一个多一个少 */
 function clayZones(options: DepositBuildOptions): number[][] {
-  const total = targetOf(options.land.size, CLAY_SHARE, CLAY_MIN, CLAY_MAX)
+  const tuning = tuningOf(options)
+  const total = targetOf(options.land.size, CLAY_SHARE, tuning.clayMin, tuning.clayMax)
   const lakes = lakeComponents(options)
   const zones: number[][] = []
   const used = new Set<number>()
@@ -229,10 +245,10 @@ function clayZones(options: DepositBuildOptions): number[][] {
     .filter((entry) => entry.shore > 0)
     .sort((a, b) => b.shore - a.shore)
 
-  const shares = clayShares(total, sorted.length)
+  const shares = clayShares(total, sorted.length, tuning.clayPatchMin)
   sorted.forEach((entry, index) => {
     const share = shares[index] ?? 0
-    if (share < CLAY_PATCH_MIN) return
+    if (share < tuning.clayPatchMin) return
     const soft = new Set<number>()
     const shore = new Set<number>()
     for (const key of options.land) {
@@ -259,7 +275,7 @@ function clayZones(options: DepositBuildOptions): number[][] {
         hash2(coord.col, coord.row, options.seed ^ CLAY_PICK_SALT) * 1.8
       )
     }
-    const zone = pickLocalZone(options, allowed, share, CLAY_PATCH_MIN, CLAY_LOCAL_RADIUS, score)
+    const zone = pickLocalZone(options, allowed, share, tuning.clayPatchMin, tuning.clayLocalRadius, score)
     if (zone === null) return
     for (const key of zone) used.add(key)
     zones.push(zone)
@@ -270,7 +286,7 @@ function clayZones(options: DepositBuildOptions): number[][] {
   // 没有湖（或湖岸全是树）时，退到靠边的低地；仍然只在新块内
   const fallback = new Set<number>()
   for (const key of options.land) if (isOpenLand(options, key)) fallback.add(key)
-  const zone = pickLocalZone(options, fallback, total, CLAY_MIN, CLAY_LOCAL_RADIUS, (coord) =>
+  const zone = pickLocalZone(options, fallback, total, tuning.clayMin, tuning.clayLocalRadius, (coord) =>
     hash2(coord.col, coord.row, options.seed ^ CLAY_PICK_SALT) * 2 +
     (terrainAt(options, coord) === 'meadow' ? 0.6 : 0),
   )
@@ -300,7 +316,8 @@ function ironZone(options: DepositBuildOptions): number[] | null {
     })
   }
   components.sort((a, b) => b.score - a.score || b.keys.length - a.keys.length)
-  const target = targetOf(options.land.size, IRON_SHARE, IRON_MIN, IRON_MAX)
+  const tuning = tuningOf(options)
+  const target = targetOf(options.land.size, IRON_SHARE, tuning.ironMin, tuning.ironMax)
   for (const component of components) {
     if (component.keys.length < 4) continue
     const allowed = new Set(component.keys)
@@ -324,7 +341,7 @@ function ironZone(options: DepositBuildOptions): number[] | null {
   // 没有石滩：选离水最远、没有树的一块空地，做一条小铁脊
   const fallback = new Set<number>()
   for (const key of options.land) if (isOpenLand(options, key)) fallback.add(key)
-  return pickZone(options, fallback, target, IRON_MIN, (coord) =>
+  return pickZone(options, fallback, target, tuning.ironMin, (coord) =>
     (6 - Math.min(6, waterNeighbors(options, coord))) * 1.2 +
     hash2(coord.col, coord.row, options.seed ^ IRON_PICK_SALT) * 1.5,
   )

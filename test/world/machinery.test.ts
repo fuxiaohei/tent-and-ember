@@ -4,6 +4,7 @@ import { buildBlock, totalGameSecondsOf, type BuildSite } from '@src/game/core/c
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { TileCoord } from '@src/game/core/hex/coords'
 import { createGameWorld, type GameWorld } from '@src/game/world/gameWorld'
+import { traitOf } from '@src/game/core/villagers'
 import { campSave } from './fixtures'
 import { advanceTo, freeSpot, placeCamp } from './harness'
 
@@ -99,7 +100,15 @@ describe('机械科技（世界）', () => {
     expect(withMachinery / without).toBeCloseTo(MACHINERY_PRODUCTION_MULTIPLIER, 6)
 
     const build = (machinery: boolean): GameWorld => {
-      const { save } = campSave(3000)
+      const { save: raw } = campSave(3000)
+      // 工人特质固定成不对口：只验机械倍率，不受营地位置派出的种子影响
+      const plainSeed = Array.from({ length: 64 }, (_, seed) => seed).find(
+        (seed) => traitOf(seed) === 'fisher',
+      )!
+      const save = {
+        ...raw,
+        villagers: raw.villagers.map((villager) => ({ ...villager, seed: plainSeed })),
+      }
       const base = withFinishedBuilding(
         save,
         'sawmill',

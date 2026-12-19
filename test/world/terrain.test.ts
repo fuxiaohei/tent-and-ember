@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { TERRAIN_KINDS, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE } from '@src/game/core/hex/mapSize'
 import { neighbors } from '@src/game/core/hex/coords'
 import { GRID_FRAME } from '@src/game/core/hex/grid'
 import { shapeMap } from '@src/game/core/hex/mapShape'
@@ -12,7 +13,7 @@ import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import { GOLDEN_SEEDS } from '../../scripts/collect'
-import { freeSpot, placeCamp } from './harness'
+import { freeSpot, openCamp, placeCamp } from './harness'
 
 /** 按六边相邻数连通块 */
 function piecesOf(tiles: readonly { readonly col: number; readonly row: number }[]): number {
@@ -37,7 +38,7 @@ function piecesOf(tiles: readonly { readonly col: number; readonly row: number }
 /** 一档一种子的地形读数 */
 function countsOf(seed: number, kind: TerrainKind) {
   const shape = shapeMap(GRID_FRAME, seed)
-  const map = buildTerrain(shape.frame, shape.inside, seed, TERRAIN_PROFILES[kind])
+  const map = buildTerrain(shape.frame, shape.inside, seed, TERRAIN_PROFILES[DEFAULT_MAP_SIZE][kind])
   const forest = map.tiles.filter((tile) => tile.terrain === 'forest')
   return {
     landPieces: piecesOf(map.tiles.filter((tile) => !isWaterTerrain(tile.terrain))),
@@ -58,8 +59,8 @@ describe('地形四档（世界）', () => {
           terrain: kind,
           resources: { ...EMPTY_RESOURCES, wood: 1000, stone: 1000, food: 1000, fish: 1000 },
         })
-        const campSpot = freeSpot(world.view(), 'base-camp')
-        placeCamp(world)
+        const campSpot = openCamp(world.view())
+        placeCamp(world, campSpot)
         const marketSpot = freeSpot(world.view(), 'market')
         if (marketSpot !== undefined) {
           world.input.place = { building: 'market', coord: marketSpot }

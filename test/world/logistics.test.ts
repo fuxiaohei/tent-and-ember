@@ -501,6 +501,7 @@ describe('运输与仓储', () => {
     const world = createGameWorld({
       seed: 77,
       startSeconds: START_GAME_SECONDS,
+      mapSize: 'medium',
     })
     const camp = placeCamp(world)
     const spot = freeSpot(world.view(), 'lumber-camp')!

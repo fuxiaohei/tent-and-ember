@@ -8,7 +8,7 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { buildBlock, isCampBuilding, type BuildSite } from '@src/game/core/construction'
-import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
 import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
@@ -85,9 +85,6 @@ function withWorkSite(
   const probe = createGameWorld({ save: base })
   const view = probe.view()
   const work = cellOnParcel(view, 2, 'residence')
-  const mainWh = cellOnParcel(view, 1, 'warehouse', [
-    { building, coord: work, startedAt: 0, workers: [], paused: false },
-  ])
   const site: BuildSite = {
     building,
     coord: work,
@@ -95,6 +92,44 @@ function withWorkSite(
     workers: base.villagers.slice(0, 3).map((villager) => ({ id: villager.id, arriveAt: 0 })),
     paused: false,
   }
+  const mainCandidates = view.grid.cells.filter(
+    (cell) =>
+      view.tiles.get(cell)?.parcel === 1 &&
+      buildBlock('warehouse', cell, view.tiles, [...view.sites, site]) === null,
+  )
+  let newWh: TileCoord | null = null
+  if (options.newWarehouse === true) {
+    // 新地仓库挑离砖窑最近的落点：本测要验新地产物送最近的新地仓库
+    newWh = view.grid.cells
+      .filter(
+        (cell) =>
+          view.tiles.get(cell)?.parcel === 2 &&
+          buildBlock('warehouse', cell, view.tiles, [...view.sites, site]) === null,
+      )
+      .sort(
+        (a, b) =>
+          hexDistance(a, work) - hexDistance(b, work) ||
+          a.row - b.row ||
+          a.col - b.col,
+      )[0]!
+  }
+  // 主岛仓库放得比新地仓库远一些：让「最近仓储」明确落在新地，不靠并列顺序
+  const newDistance = newWh === null ? 0 : hexDistance(newWh, work)
+  const extras = newWh === null ? [site] : [site, { building: 'warehouse' as const, coord: newWh, startedAt: 0, workers: [], paused: false }]
+  const mainWh =
+    mainCandidates
+      .filter(
+        (cell) =>
+          buildBlock('warehouse', cell, view.tiles, [...view.sites, ...extras]) === null &&
+          hexDistance(cell, work) > newDistance,
+      )
+      .sort(
+        (a, b) =>
+          hexDistance(a, work) - hexDistance(b, work) ||
+          a.row - b.row ||
+          a.col - b.col,
+      )[0] ??
+    mainCandidates.sort((a, b) => hexDistance(a, work) - hexDistance(b, work))[0]!
   const sites: BuildSite[] = [
     ...base.sites.filter((entry) => isCampBuilding(entry.building)),
     site,
@@ -107,11 +142,7 @@ function withWorkSite(
       stock: { ...EMPTY_RESOURCES, ...mainStock },
     },
   ]
-  if (options.newWarehouse === true) {
-    const newWh = cellOnParcel(view, 2, 'warehouse', [
-      site,
-      { building: 'warehouse', coord: mainWh, startedAt: 0, workers: [], paused: false },
-    ])
+  if (newWh !== null) {
     sites.push({ building: 'warehouse', coord: newWh, startedAt: 0, workers: [], paused: false })
     warehouses.push({ coord: newWh, building: 'warehouse', stock: { ...EMPTY_RESOURCES } })
   }

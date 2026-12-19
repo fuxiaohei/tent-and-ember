@@ -4,6 +4,7 @@
 import type { Scene } from 'three/webgpu'
 import { frameRect, type TileCoord, type TileFrame } from '@src/game/core/hex/coords'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import { DEFAULT_MAP_SIZE, mapSizeOfFrame } from '@src/game/core/hex/mapSize'
 import { cloudCoverageOf, type Weather } from '@src/game/core/weather'
 import { layoutCloudShadows } from '@src/game/render/cloudLayout'
 import { createCloudShadows, type CloudShadows } from '@src/game/render/cloudShadows'
@@ -37,13 +38,14 @@ export function createWeatherLayer(deps: WeatherLayerDeps): WeatherLayer {
   // —— 云影：地块遮罩建一次；每次从晴天完整切到多云 / 雨天时重掷一套影子 ——
   const mask = buildMapMask(frame, tiles)
   const rect = frameRect(frame)
+  const mapSize = mapSizeOfFrame(frame) ?? DEFAULT_MAP_SIZE
   let cloudShadows: CloudShadows | null = null
   const rebuildShadows = (): void => {
     if (cloudShadows !== null) {
       scene.remove(cloudShadows.group)
       cloudShadows.dispose()
     }
-    const field = layoutCloudShadows(rect, Math.floor(Math.random() * 0x7fffffff))
+    const field = layoutCloudShadows(rect, Math.floor(Math.random() * 0x7fffffff), mapSize)
     cloudShadows = createCloudShadows({ field, mask })
     scene.add(cloudShadows.group)
   }

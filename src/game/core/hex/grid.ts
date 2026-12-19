@@ -2,7 +2,7 @@
  * 网格常量与几何构建：只产出坐标数组，不依赖 three / DOM。
  */
 
-import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE, mapFrameOf } from '@src/game/core/hex/mapSize'
 import {
   HEX_CORNERS,
   edgeEndpoints,
@@ -13,8 +13,8 @@ import {
   type TileFrame,
 } from '@src/game/core/hex/coords'
 
-/** 网格帧（生成期与测试共用的局部坐标空间） */
-export const GRID_FRAME: TileFrame = { cols: GRID_COLS, rows: GRID_ROWS }
+/** 默认尺寸（small）的单块网格帧 */
+export const GRID_FRAME: TileFrame = mapFrameOf(DEFAULT_MAP_SIZE)
 
 /** 帧内全部格子（行优先） */
 export function gridCells(cols: number, rows: number): TileCoord[] {

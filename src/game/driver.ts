@@ -38,6 +38,7 @@ const MAX_FRAME_MS = 250
 
 import { selectionOf } from './driver/selection'
 import { parcelGeometry, unlockReveal } from '@src/game/core/hex/parcels'
+import { DEFAULT_MAP_SIZE, mapSizeOfFrame } from '@src/game/core/hex/mapSize'
 import { REVEAL_FULL } from '@src/game/render/reveal'
 import type { GameDriver, GameDriverOptions, GameEvent, TileSelection } from './driver/types'
 
@@ -57,6 +58,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     name: options.name,
     save: options.save,
     terrain: options.terrain,
+    mapSize: options.mapSize,
   })
   const emit = (event: GameEvent): void => {
     options.onEvent?.(event)
@@ -394,7 +396,11 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
     if (next.parcels.length > parcelsSeen) {
       parcelsSeen = next.parcels.length
       const reveal = unlockReveal(
-        parcelGeometry(next.grid.seed, next.expansion),
+        parcelGeometry(
+          next.grid.seed,
+          next.expansion,
+          mapSizeOfFrame(next.grid.frame) ?? DEFAULT_MAP_SIZE,
+        ),
         next.parcels.length - 1,
       )
       revealResume = speedNow()

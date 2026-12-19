@@ -6,6 +6,7 @@ import { DEFAULT_TERRAIN, isTerrainKind, type TerrainKind } from '@src/game/core
 import type { BuildSite } from '@src/game/core/construction'
 import type { CaravanTrip } from '@src/game/core/caravan'
 import type { TileCoord, TileFrame } from '@src/game/core/hex/coords'
+import { isMapSize, mapSizeOfFrame, type MapSize } from '@src/game/core/hex/mapSize'
 import type { ExpansionDirection } from '@src/game/core/hex/parcels'
 import type { CaravanPostSpot } from '@src/game/world/schema'
 import type { CartTrip } from '@src/game/core/hex/delivery'
@@ -122,7 +123,9 @@ export interface GameSave {
   readonly arrivals?: ArrivalsState | null
   /** 地形档：旧档没有 / 认不出都按标准读（`terrainKindOf` 归一） */
   readonly terrain?: TerrainKind
-  /** 世界帧：`cleared` 键按它编解码；旧档没有按单块 32×40 读 */
+  /** 地图尺寸档：新档写入；旧档没有按 `frame` 或 medium 读 */
+  readonly mapSize?: MapSize
+  /** 旧档世界帧：`cleared` 键按它编解码；仅读入兼容，新档不写 */
   readonly frame?: TileFrame
   /** 第二块地的方向：开局由 seed 摇定；旧档没有按 seed 现摇（结果一样） */
   readonly expansion?: ExpansionDirection
@@ -131,6 +134,12 @@ export interface GameSave {
 }
 
 export const SAVE_VERSION = 1
+
+/** 读档认尺寸：先认 `mapSize`，旧档按 `frame` 识别，再缺省 medium */
+export function savedMapSizeOf(save: Pick<GameSave, 'mapSize' | 'frame'>): MapSize {
+  if (isMapSize(save.mapSize)) return save.mapSize
+  return mapSizeOfFrame(save.frame) ?? 'medium'
+}
 
 /** 存档槽:两个手动槽 + 一个自动槽 */
 export type SaveSlot = 'manual' | 'manual2' | 'auto'
@@ -248,6 +257,7 @@ function isGameSave(data: unknown): data is GameSave {
             (data.chronicle.foundedAt === undefined ||
               data.chronicle.foundedAt === null ||
               typeof data.chronicle.foundedAt === 'number'))) &&
+        (data.mapSize === undefined || isMapSize(data.mapSize)) &&
         (data.tech === undefined || data.tech === null || isTechState(data.tech)) &&
         (data.plantings === undefined || isArray(data.plantings)) &&
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&

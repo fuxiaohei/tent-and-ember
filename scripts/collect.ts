@@ -30,7 +30,8 @@ import * as terrainLakeModule from '@src/game/core/hex/terrainLake'
 import * as terrainStoneModule from '@src/game/core/hex/terrainStone'
 import * as treesModule from '@src/game/core/hex/trees'
 import { calendarAt, advanceGameSeconds, clockAt, type GameSpeed } from '@src/game/core/gameTime'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
+import { mapFrameOf, type MapSize } from '@src/game/core/hex/mapSize'
+import * as mapSizeModule from '@src/game/core/hex/mapSize'
 import { mapNameOf } from '@src/game/core/mapName'
 import { buildFish } from '@src/game/core/hex/fish'
 import { buildCovers } from '@src/game/core/hex/trees'
@@ -63,6 +64,7 @@ const PARAM_MODULES: Readonly<Record<string, () => Record<string, unknown>>> = {
   'core/hex/terrainStone': () => terrainStoneModule as unknown as Record<string, unknown>,
   'core/hex/terrainLake': () => terrainLakeModule as unknown as Record<string, unknown>,
   'core/hex/mapShape': () => mapShapeModule as unknown as Record<string, unknown>,
+  'core/hex/mapSize': () => mapSizeModule as unknown as Record<string, unknown>,
   'core/hex/trees': () => treesModule as unknown as Record<string, unknown>,
   'core/hex/rocks': () => rocksModule as unknown as Record<string, unknown>,
   'core/hex/fish': () => fishModule as unknown as Record<string, unknown>,
@@ -128,6 +130,8 @@ export function paramsMarkdown(params: ParamsExport): string {
 /** 逐项对照用的地图读数：全是整数或定长小数的哈希，换语言后能直接比 */
 export interface GoldenMap {
   readonly seed: number
+  /** 地图尺寸档 */
+  readonly size: MapSize
   /** 地形档 */
   readonly mapType: TerrainKind
   readonly name: string
@@ -173,6 +177,9 @@ export interface Golden {
 /** 黄金值取哪几个 seed：默认图 + 一个很小的 + 一个很大的 */
 export const GOLDEN_SEEDS: readonly number[] = [20261113, 1, 7777]
 
+/** 黄金值覆盖两档尺寸：medium 保旧图兼容，small 是新局默认 */
+export const GOLDEN_SIZES: readonly MapSize[] = ['medium', 'small']
+
 /** 村民营地固定在岛内偏中，换实现时用同一格 */
 const GOLDEN_CAMP = { col: 15, row: 20 } as const
 
@@ -187,9 +194,10 @@ const countBy = <T extends string>(values: Iterable<T>): Record<string, number> 
   return counts
 }
 
-function goldenMapOf(seed: number, mapType: TerrainKind): GoldenMap {
-  const shape = shapeMap(GRID_FRAME, seed)
-  const terrain = buildTerrain(GRID_FRAME, shape.inside, seed, TERRAIN_PROFILES[mapType])
+function goldenMapOf(seed: number, mapType: TerrainKind, size: MapSize): GoldenMap {
+  const frame = mapFrameOf(size)
+  const shape = shapeMap(frame, seed)
+  const terrain = buildTerrain(frame, shape.inside, seed, TERRAIN_PROFILES[size][mapType])
   const covers = buildCovers(terrain, seed)
   const props = buildMapProps(terrain, seed, covers)
   const fish = buildFish(terrain, seed)
@@ -216,6 +224,7 @@ function goldenMapOf(seed: number, mapType: TerrainKind): GoldenMap {
 
   return {
     seed,
+    size,
     mapType,
     name: mapNameOf(seed),
     cells: shape.cells.length,
@@ -291,7 +300,11 @@ export function collectGolden(): Golden {
         seconds: advanceGameSeconds(input[0]!, input[1]!, input[2]! as GameSpeed),
       })),
     },
-    maps: TERRAIN_KINDS.flatMap((kind) => GOLDEN_SEEDS.map((seed) => goldenMapOf(seed, kind))),
+    maps: GOLDEN_SIZES.flatMap((size) =>
+      TERRAIN_KINDS.flatMap((kind) =>
+        GOLDEN_SEEDS.map((seed) => goldenMapOf(seed, kind, size)),
+      ),
+    ),
     villagers: {
       camp: [GOLDEN_CAMP.col, GOLDEN_CAMP.row],
       mapSeed: 20261113,

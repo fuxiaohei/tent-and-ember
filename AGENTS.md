@@ -10,7 +10,7 @@
 ## 项目
 
 - three.js（WebGPU）+ SolidJS 1.x + Vite + TypeScript，桌面优先。
-- 首页：32 × 40 六边形网格，35° 正交视角；底色 `#EAEAEA`、flat 格子 `#f8fdf2` / `#f3fae8` 两档、网格线淡 zinc。
+- 首页：默认 small 24 × 30 六边形网格（2×2 总图 48 × 60）；medium 32 × 40 保留兼容，35° 正交视角；底色 `#EAEAEA`、flat 格子 `#f8fdf2` / `#f3fae8` 两档、网格线淡 zinc。
 
 ## UI
 

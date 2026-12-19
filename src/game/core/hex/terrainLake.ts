@@ -17,17 +17,11 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 
 // —— 内湖调参区：算法沿用 little-hometown 的 carveLakesInLand，只改参数 ——
 
-/** 单片最小格数：也是片数的容量上限（总量 / 单片下限） */
-export const LAKE_PATCH_MIN = 8
-/** 每片的目标格数：按它算片数（20~35 格两片、36~40 格三片） */
-export const LAKE_TILES_PER_PIECE = 14
 /** 片数区间：地块上至少两处水，最多三处 */
 export const LAKE_PATCH_MIN_COUNT = 2
 export const LAKE_PATCH_MAX = 3
 /** 湖心尝试次数：第一片 / 后续片 */
 export const LAKE_CENTER_ATTEMPTS = [24, 16] as const
-/** 湖心之间的最小间距；多片时不互相咬合 */
-export const LAKE_CENTER_DISTANCE = 6
 /** 深水概率：环 1 / 环 2（环 0 恒浅、环 ≥3 恒深） */
 export const LAKE_DEEP_STEP = [0.5, 0.8] as const
 /** 形状闸：每格平均要有这么多「水邻居」才算圆团（圆团 ≈3、一格宽的蛇形 ≈1.7） */
@@ -187,8 +181,8 @@ function keepsLandWhole(
   return largestComponent(remaining, frame).size === remaining.size
 }
 
-/** 总量按 0.4~0.6 的随机份额切给各片，剩余不足时保每片 ≥ LAKE_PATCH_MIN */
-function lakeSplitTargets(count: number, total: number, seed: number): number[] {
+/** 总量按 0.4~0.6 的随机份额切给各片，剩余不足时保每片 ≥ patchMin */
+function lakeSplitTargets(count: number, total: number, seed: number, patchMin: number): number[] {
   const targets: number[] = []
   let remaining = total
   for (let index = 0; index < count; index++) {
@@ -199,9 +193,9 @@ function lakeSplitTargets(count: number, total: number, seed: number): number[] 
     }
     const fraction = 0.4 + hashUnit(seed ^ Math.imul(index, 0x9e3779b9), LAKE_SPLIT_SALT) * 0.2
     const target = Math.max(
-      LAKE_PATCH_MIN,
+      patchMin,
       Math.min(
-        remaining - LAKE_PATCH_MIN * (left - 1),
+        remaining - patchMin * (left - 1),
         Math.round(remaining * fraction),
       ),
     )
@@ -237,13 +231,14 @@ export function carveLakes(
   profile: TerrainProfile,
 ): void {
   const [minTiles, maxTiles] = profile.lakeTiles
+  const patchMin = profile.lakePatchMin
   const total = minTiles + Math.floor(hashUnit(seed, LAKE_COUNT_SALT) * (maxTiles - minTiles + 1))
 
   const distances = shoreDistances(frame, land)
   const interior = [...land]
     .filter((key) => (distances.get(key) ?? 0) >= 2)
     .sort((a, b) => a - b)
-  if (interior.length < LAKE_PATCH_MIN) return
+  if (interior.length < patchMin) return
   const interiorSet = new Set(interior)
 
   let sumCol = 0
@@ -271,14 +266,14 @@ export function carveLakes(
     LAKE_PATCH_MIN_COUNT,
     Math.min(
       LAKE_PATCH_MAX,
-      Math.round(total / LAKE_TILES_PER_PIECE),
-      Math.floor(total / LAKE_PATCH_MIN),
+      Math.round(total / profile.lakeTilesPerPiece),
+      Math.floor(total / patchMin),
     ),
   )
 
   /** n 片布局；第一片换湖心重试（后面的片会被第一片的位置限制住） */
   const tryLayout = (pieces: number): Set<number>[] | null => {
-    const targets = lakeSplitTargets(pieces, total, seed)
+    const targets = lakeSplitTargets(pieces, total, seed, patchMin)
     for (const first of firstCandidates) {
       const placed: Set<number>[] = []
       let ok = true
@@ -313,7 +308,7 @@ export function carveLakes(
               (hash2(tile.col, tile.row, seed ^ LAKE_SECOND_CENTER_SALT) - 0.5) * 2
             return { tile, gap, score }
           })
-          .filter((candidate) => candidate.gap >= LAKE_CENTER_DISTANCE)
+          .filter((candidate) => candidate.gap >= profile.lakeCenterDistance)
           .sort((a, b) => b.score - a.score)
 
         let done: Set<number> | null = null

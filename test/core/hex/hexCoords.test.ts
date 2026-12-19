@@ -9,7 +9,6 @@ import {
   tileCenter,
   type HexPoint,
 } from '@src/game/core/hex/coords'
-import { GRID_COLS, GRID_ROWS } from '@src/game/core/balance'
 import { GRID_FRAME, gridCells } from '@src/game/core/hex/grid'
 
 /** 两条边是不是同一条（方向可以相反） */
@@ -88,7 +87,7 @@ describe('六边形坐标', () => {
   })
 
   it('包围盒把整块网格包住并贴着边：所有格心在盒内，最外圈离盒边不超过一个半径', () => {
-    const bounds = gridBounds(GRID_COLS, GRID_ROWS)
+    const bounds = gridBounds(GRID_FRAME.cols, GRID_FRAME.rows)
     const left = bounds.center.x - bounds.width / 2
     const right = bounds.center.x + bounds.width / 2
     const top = bounds.center.z - bounds.depth / 2
@@ -98,7 +97,7 @@ describe('六边形坐标', () => {
     let maxX = -Infinity
     let minZ = Infinity
     let maxZ = -Infinity
-    for (const cell of gridCells(GRID_COLS, GRID_ROWS)) {
+    for (const cell of gridCells(GRID_FRAME.cols, GRID_FRAME.rows)) {
       const center = tileCenter(cell.col, cell.row)
       minX = Math.min(minX, center.x)
       maxX = Math.max(maxX, center.x)

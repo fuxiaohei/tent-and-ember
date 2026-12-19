@@ -6,6 +6,7 @@
  * 只做纯数学，遮罩与材质在 `cloudShadows.ts`。
  */
 import type { FrameRect } from '@src/game/core/hex/coords'
+import { DEFAULT_MAP_SIZE, MAP_SIZES, type MapSize } from '@src/game/core/hex/mapSize'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 
 /** 影子铺开的矩形：地块四周各留这么多（大于最大半径），绕回时影子已经全在图外 */
@@ -52,18 +53,29 @@ export interface ShadowField {
   readonly blobs: readonly ShadowBlob[]
 }
 
-export function shadowArea(rect: FrameRect): ShadowArea {
+/** 地图尺寸对云影尺度的比值：medium 是基准，small 线性缩 0.75，覆盖占比才不随图缩而变密 */
+function layoutScaleOf(size: MapSize): number {
+  return MAP_SIZES[size].cols / MAP_SIZES.medium.cols
+}
+
+export function shadowArea(rect: FrameRect, size: MapSize = DEFAULT_MAP_SIZE): ShadowArea {
+  const margin = FIELD_MARGIN * layoutScaleOf(size)
   return {
-    minX: rect.minX - FIELD_MARGIN,
-    maxX: rect.maxX + FIELD_MARGIN,
-    minZ: rect.minZ - FIELD_MARGIN,
-    maxZ: rect.maxZ + FIELD_MARGIN,
+    minX: rect.minX - margin,
+    maxX: rect.maxX + margin,
+    minZ: rect.minZ - margin,
+    maxZ: rect.maxZ + margin,
   }
 }
 
 /** 按种子铺一套云影：方向、速度、每片的半径与形状都在这里定下来 */
-export function layoutCloudShadows(rect: FrameRect, seed: number): ShadowField {
-  const area = shadowArea(rect)
+export function layoutCloudShadows(
+  rect: FrameRect,
+  seed: number,
+  size: MapSize = DEFAULT_MAP_SIZE,
+): ShadowField {
+  const scale = layoutScaleOf(size)
+  const area = shadowArea(rect, size)
   const width = area.maxX - area.minX
   const depth = area.maxZ - area.minZ
   const placeRng = mulberry32(mixSeed(seed, PLACE_SALT))
@@ -76,7 +88,7 @@ export function layoutCloudShadows(rect: FrameRect, seed: number): ShadowField {
       blobs.push({
         x: area.minX + ((col + 0.5 + (placeRng() - 0.5) * X_JITTER) / SHADOW_COLS) * width,
         z: area.minZ + ((row + 0.5 + (placeRng() - 0.5) * Z_JITTER) / SHADOW_ROWS) * depth,
-        radius: RADIUS_MIN + placeRng() * RADIUS_SPREAD,
+        radius: (RADIUS_MIN + placeRng() * RADIUS_SPREAD) * scale,
         shape: Math.floor(shapeRng() * 0x7fffffff),
       })
     }
@@ -85,7 +97,7 @@ export function layoutCloudShadows(rect: FrameRect, seed: number): ShadowField {
   const angle = directionRng() * Math.PI * 2
   return {
     area,
-    speed: SPEED_MIN + directionRng() * SPEED_SPREAD,
+    speed: (SPEED_MIN + directionRng() * SPEED_SPREAD) * scale,
     direction: { x: Math.cos(angle), z: Math.sin(angle) },
     blobs,
   }

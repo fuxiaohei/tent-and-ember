@@ -15,13 +15,17 @@ import {
   type TileFrame,
 } from '@src/game/core/hex/coords'
 import { TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
-import { GRID_FRAME } from '@src/game/core/hex/grid'
+import {
+  DEFAULT_MAP_SIZE,
+  globalFrameOf,
+  mapFrameOf,
+  type MapSize,
+} from '@src/game/core/hex/mapSize'
 import { shapeMap, type MapShape } from '@src/game/core/hex/mapShape'
 import { buildTerrain } from '@src/game/core/hex/terrainBuild'
 import type { TerrainMap, TerrainTile } from '@src/game/core/hex/terrain'
 import { TERRAIN_COLORS } from '@src/game/core/hex/terrainColors'
 import {
-  GLOBAL_FRAME,
   buildParcelLand,
   expansionOf,
   expansionOrder,
@@ -77,11 +81,14 @@ interface MiniMapData {
 export function MiniMap(props: {
   readonly seed: number
   readonly terrain: TerrainKind
+  /** 地图尺寸档，缺省 small */
+  readonly size?: MapSize
   /** 展示页喂现成的 shape / terrain（如 2×2 总图）；不给就按 seed 自生成单块 */
   readonly override?: { readonly shape: MapShape; readonly terrain: TerrainMap }
   /** 完整 2×2 图:块 0 原色 + 外沿高亮,其余淡化;给了 override 时忽略 */
   readonly full?: boolean
 }) {
+  const size = (): MapSize => props.size ?? DEFAULT_MAP_SIZE
   const data = createMemo<MiniMapData>(() => {
     let shape: MapShape
     let terrain: TerrainMap
@@ -94,15 +101,21 @@ export function MiniMap(props: {
       const land = buildParcelLand({
         seed: props.seed,
         direction,
+        size: size(),
         owned: [...expansionOrder(direction)],
         terrain: props.terrain,
       })
       shape = land.grid
       terrain = land.terrain
-      focus = parcelGeometry(props.seed, direction).bases[0]!
+      focus = parcelGeometry(props.seed, direction, size()).bases[0]!
     } else {
-      shape = shapeMap(GRID_FRAME, props.seed)
-      terrain = buildTerrain(shape.frame, shape.inside, shape.seed, TERRAIN_PROFILES[props.terrain])
+      shape = shapeMap(mapFrameOf(size()), props.seed)
+      terrain = buildTerrain(
+        shape.frame,
+        shape.inside,
+        shape.seed,
+        TERRAIN_PROFILES[size()][props.terrain],
+      )
     }
     const tiles: MiniTile[] = []
     const dimTiles: MiniTile[] = []
@@ -131,7 +144,10 @@ export function MiniMap(props: {
   return (
     <svg
       class="start_minimap"
-      viewBox={viewBoxOf(props.override?.shape.frame ?? (props.full ? GLOBAL_FRAME : GRID_FRAME))}
+      viewBox={viewBoxOf(
+        props.override?.shape.frame ??
+          (props.full ? globalFrameOf(size()) : mapFrameOf(size())),
+      )}
       role="img"
       aria-label={strings.start.minimapAria}
     >

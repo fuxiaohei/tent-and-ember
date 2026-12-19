@@ -13,6 +13,7 @@ import {
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import type { MapSize } from '@src/game/core/hex/mapSize'
 import { resourceStockOf, type ResourceKind } from '@src/game/core/resources'
 import { type SeasonKind } from '@src/game/core/season'
 
@@ -98,6 +99,8 @@ export interface HomeViewProps {
   readonly save?: GameSave
   /** 地形档，缺省标准；存档开局以存档为准 */
   readonly terrain?: TerrainKind
+  /** 地图尺寸档，缺省 small；存档开局以存档为准 */
+  readonly mapSize?: MapSize
   /** 场景建好（true）/ 建失败（false）：loading 壳的揭幕信号 */
   readonly onSettled?: (ok: boolean) => void
   /** loading 期间按住世界时钟不走，揭幕后放开，开局仍是 08:00 */
@@ -323,6 +326,7 @@ export function HomeView(props: HomeViewProps) {
       seed: props.seed,
       name: mapName(),
       terrain: props.terrain,
+      mapSize: props.mapSize,
       save: entrySave ?? undefined,
       startSeconds: START_GAME_SECONDS,
       onEvent: handleEvent,
