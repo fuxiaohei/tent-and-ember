@@ -101,6 +101,8 @@ describe('建筑样张的施工动画档', () => {
       ['residence', 'residence-build'],
       ['stone-residence', 'stone-residence-build'],
       ['tavern', 'tavern-build'],
+      ['ranch', 'ranch-build'],
+      ['loom', 'loom-build'],
     ])
   })
 })

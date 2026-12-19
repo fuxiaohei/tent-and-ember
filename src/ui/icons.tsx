@@ -853,6 +853,38 @@ export function IconPlank(props: IconProps) {
   )
 }
 
+/** 羊毛：一团扎绳的奶白羊毛卷（绵羊毛色系，与牧场 / 织坊棚同源） */
+export function IconWool(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <path
+        d="M5.4 17.6c-1.5-.1-2.4-1-2.4-2.2 0-1.2.8-2 2-2.2-.3-1.5.5-2.8 1.9-3.4 1.4-.6 2.8-.2 3.6.9.8-1.4 2.3-2.2 3.9-2 1.5.2 2.6 1.2 3 2.6 1.5-.1 2.7.7 3.1 2 .4 1.3-.2 2.5-1.4 3 1.1.1 1.9.9 1.9 2 0 1.2-.9 2.1-2.3 2.1H5.4z"
+        fill="#fff7e6"
+        stroke="#a68a62"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+      />
+      <path d="M7.8 8.8c-.9 1.1-1.1 2.2-.6 3.3M11 7.4c-1 1-1.3 2.2-.9 3.4M15.4 8c-.9 1.1-1.1 2.3-.5 3.4" stroke="#d4b88a" stroke-width="1.1" stroke-linecap="round" fill="none" />
+      <path d="M9.4 6.8v12.6M14.6 6.8v12.6" stroke="#8a7350" stroke-width="1.5" stroke-linecap="round" />
+      <path d="M12 10.4c1.4-.9 2.8-.9 4.2 0-1.4.9-2.8.9-4.2 0z" fill="#f7ead2" stroke="#a68a62" stroke-width="1" />
+    </IconBase>
+  )
+}
+
+/** 织布：两匹叠好的靛青布，布边压一道亚麻色织纹 */
+export function IconCloth(props: IconProps) {
+  return (
+    <IconBase size={props.size}>
+      <rect x="3.2" y="11.2" width="17.6" height="8.2" rx="1.8" fill="#4f6f8f" stroke="#334b63" stroke-width="1.5" />
+      <path d="M3.8 14.4h16.4" stroke="#eadcba" stroke-width="1.4" />
+      <path d="M3.8 17h16.4" stroke="#3d5873" stroke-width="1.1" />
+      <rect x="5" y="5.2" width="14.6" height="6.4" rx="1.6" fill="#6485a8" stroke="#334b63" stroke-width="1.5" />
+      <path d="M5.6 8.4h13.4" stroke="#eadcba" stroke-width="1.4" />
+      <path d="M17.4 5.4c1.7.2 2.4 1.3 2.1 2.7-.2 1.1-1 1.9-2 2.2" fill="none" stroke="#334b63" stroke-width="1.4" stroke-linecap="round" />
+    </IconBase>
+  )
+}
+
 /** 熏鱼：熏成珀色的鱼，头顶一缕烟 */
 export function IconSmokedFish(props: IconProps) {
   return (

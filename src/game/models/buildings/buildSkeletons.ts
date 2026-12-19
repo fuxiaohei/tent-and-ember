@@ -26,6 +26,8 @@ import { buildFisheryBuildSkeleton } from '@src/game/models/buildings/fisheryBui
 import { buildSmokehouseBuildSkeleton } from '@src/game/models/buildings/smokehouseBuildModel'
 import { buildPlantationBuildSkeleton } from '@src/game/models/buildings/plantationBuildModel'
 import { buildTavernBuildSkeleton } from '@src/game/models/buildings/tavernBuildModel'
+import { buildRanchBuildSkeleton } from '@src/game/models/buildings/ranchBuildModel'
+import { buildLoomBuildSkeleton } from '@src/game/models/buildings/loomBuildModel'
 
 /** 按动画 id 取施工骨架：漏一个样张类型检查就报错 */
 export const BUILD_SKELETONS = {
@@ -51,4 +53,6 @@ export const BUILD_SKELETONS = {
   'smokehouse-build': buildSmokehouseBuildSkeleton,
   'plantation-build': buildPlantationBuildSkeleton,
   'tavern-build': buildTavernBuildSkeleton,
+  'ranch-build': buildRanchBuildSkeleton,
+  'loom-build': buildLoomBuildSkeleton,
 } satisfies Record<BuildId, () => readonly BuildBone[]>

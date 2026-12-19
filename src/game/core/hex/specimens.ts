@@ -102,6 +102,8 @@ export type BuildingId =
   | 'plantation'
   | 'residence'
   | 'tavern'
+  | 'ranch'
+  | 'loom'
 
 /** 构件：每加一件新的建筑小件就往这个联合类型里加 */
 export type PartId =
@@ -189,6 +191,8 @@ export type BuildId =
   | 'smokehouse-build'
   | 'plantation-build'
   | 'tavern-build'
+  | 'ranch-build'
+  | 'loom-build'
 
 /** 素材页建筑展示档：三档工地阶段 + 施工动画 */
 export type AssetStage = SiteStage | 'animation'
@@ -423,6 +427,8 @@ const BUILDING_SHEET = {
   // 居所的两格升级：主格沿用居所（只换石栏），隔壁那格是住人的院子
   'stone-residence': { terrain: 'grass', animation: 'stone-residence-build' },
   tavern: { terrain: 'grass', animation: 'tavern-build' },
+  ranch: { terrain: 'meadow', animation: 'ranch-build' },
+  loom: { terrain: 'meadow', animation: 'loom-build' },
 } satisfies Record<
   BuildingId,
   { terrain: Terrain; stages?: readonly SiteStage[]; animation?: BuildId; smoke?: true }

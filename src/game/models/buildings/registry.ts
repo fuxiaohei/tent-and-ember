@@ -52,6 +52,10 @@ import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseMode
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 import { buildTavernGeometry } from '@src/game/models/buildings/tavernModel'
 import { buildTavernSiteGeometry } from '@src/game/models/buildings/tavernSiteModel'
+import { buildRanchGeometry } from '@src/game/models/buildings/ranchModel'
+import { buildRanchSiteGeometry } from '@src/game/models/buildings/ranchSiteModel'
+import { buildLoomGeometry } from '@src/game/models/buildings/loomModel'
+import { buildLoomSiteGeometry } from '@src/game/models/buildings/loomSiteModel'
 
 export interface BuildingModels {
   /** 院落铺几格地：缺省一格；双格建筑的几何跨到隔壁格（坐标就是格心） */
@@ -171,5 +175,13 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   tavern: {
     finished: buildTavernGeometry,
     construction: buildTavernSiteGeometry,
+  },
+  ranch: {
+    finished: buildRanchGeometry,
+    construction: buildRanchSiteGeometry,
+  },
+  loom: {
+    finished: buildLoomGeometry,
+    construction: buildLoomSiteGeometry,
   },
 }

@@ -850,6 +850,8 @@ export const zhCN = {
       plantation: '种植园',
       residence: '居所',
       tavern: '酒馆',
+      ranch: '牧场',
+      loom: '织坊',
     },
     /** 施工动画读值：键要覆盖所有 BuildId，漏一个类型检查就报错 */
     builds: {
@@ -875,6 +877,8 @@ export const zhCN = {
       'smokehouse-build': '熏鱼坊施工',
       'plantation-build': '种植园施工',
       'tavern-build': '酒馆施工',
+      'ranch-build': '牧场施工',
+      'loom-build': '织坊施工',
     },
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {

@@ -42,6 +42,10 @@ import { buildStoneYardBuildSkeleton } from '@src/game/models/buildings/stoneYar
 import { buildStoneYardGeometry } from '@src/game/models/buildings/stoneYardModel'
 import { buildTavernBuildSkeleton } from '@src/game/models/buildings/tavernBuildModel'
 import { buildTavernGeometry } from '@src/game/models/buildings/tavernModel'
+import { buildRanchBuildSkeleton } from '@src/game/models/buildings/ranchBuildModel'
+import { buildRanchGeometry } from '@src/game/models/buildings/ranchModel'
+import { buildLoomBuildSkeleton } from '@src/game/models/buildings/loomBuildModel'
+import { buildLoomGeometry } from '@src/game/models/buildings/loomModel'
 import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
 import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
 import { buildWarehouseBuildSkeleton } from '@src/game/models/buildings/warehouseBuildModel'
@@ -224,6 +228,24 @@ const CASES: readonly SkeletonCase[] = [
     finished: buildTavernGeometry,
     minBones: 40,
     minTear: 35,
+    unfurls: 1,
+    revealAbove: 1,
+  },
+  {
+    name: '牧场',
+    build: buildRanchBuildSkeleton,
+    finished: buildRanchGeometry,
+    minBones: 45,
+    minTear: 35,
+    unfurls: 1,
+    revealAbove: 1,
+  },
+  {
+    name: '织坊',
+    build: buildLoomBuildSkeleton,
+    finished: buildLoomGeometry,
+    minBones: 35,
+    minTear: 30,
     unfurls: 1,
     revealAbove: 1,
   },

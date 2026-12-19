@@ -542,6 +542,45 @@ export function MigrantCampMark(props: IconProps) {
   )
 }
 
+/** 牧场：一头卷毛绵羊站在木栏前（羊毛是它的门面） */
+export function RanchMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#e5e8c4">
+        <GroundShadow cx={24} cy={38.6} rx={15} />
+        <path d="M8 31.4h5M8 34.4h5M36 31.4h4M36 34.4h4" stroke="#8a6547" stroke-width="1.8" stroke-linecap="round" fill="none" />
+        <path d="M10 33.6h11M27 33.6h11" stroke="#b98a5c" stroke-width="2" stroke-linecap="round" fill="none" />
+        <ellipse cx="23" cy="27" rx="11.4" ry="7.6" fill="#f2e7cc" stroke="#c9b990" stroke-width="1.6" />
+        <circle cx="18" cy="23.6" r="4.2" fill="#f7eeda" stroke="#c9b990" stroke-width="1.5" />
+        <circle cx="25.6" cy="22.8" r="4.6" fill="#f7eeda" stroke="#c9b990" stroke-width="1.5" />
+        <circle cx="29.4" cy="26.4" r="4" fill="#f2e7cc" stroke="#c9b990" stroke-width="1.5" />
+        <ellipse cx="14.6" cy="25.4" rx="4.2" ry="3.4" fill="#8a6a4a" stroke="#624a32" stroke-width="1.5" />
+        <circle cx="13.6" cy="25" r="0.9" fill="#2f241b" stroke="none" />
+        <path d="M17.4 35.2v3.4M22 36v3M28 35.6v3.2M31.4 34.6v3.2" stroke="#8a6a4a" stroke-width="2.2" stroke-linecap="round" />
+      </Badge>
+    </Mark>
+  )
+}
+
+/** 织坊：一架木织机挂着三幅布 */
+export function LoomMark(props: IconProps) {
+  return (
+    <Mark size={props.size}>
+      <Badge tint="#d9e0e8">
+        <GroundShadow cx={24} cy={39} rx={14} />
+        <rect x="11" y="10.4" width="3.2" height="28.2" rx="1.2" fill="#a97c50" stroke="#7b5533" stroke-width="1.5" />
+        <rect x="33.8" y="10.4" width="3.2" height="28.2" rx="1.2" fill="#a97c50" stroke="#7b5533" stroke-width="1.5" />
+        <rect x="9.4" y="10" width="29.2" height="3.6" rx="1.4" fill="#c79a68" stroke="#8f6238" stroke-width="1.5" />
+        <rect x="10.6" y="33.2" width="26.8" height="3.4" rx="1.3" fill="#b98a5c" stroke="#7b5533" stroke-width="1.5" />
+        <path d="M15 14v19M20 14v19M25 14v19M30 14v19" stroke="#eadcba" stroke-width="1.2" fill="none" />
+        <rect x="15" y="16.6" width="9.4" height="15.4" fill="#4f6f8f" stroke="#3d5873" stroke-width="1.5" />
+        <rect x="24.4" y="18" width="9.4" height="14" fill="#b8664a" stroke="#94503a" stroke-width="1.5" />
+        <path d="M15 29.4h9.4M24.4 29.4h9.4" stroke="#eadcba" stroke-width="1.8" fill="none" />
+      </Badge>
+    </Mark>
+  )
+}
+
 export const BUILDING_MARKS = {
   'base-camp': BaseCampMark,
   'grand-camp': GrandCampMark,
@@ -566,4 +605,6 @@ export const BUILDING_MARKS = {
   plantation: PlantationMark,
   residence: ResidenceMark,
   tavern: TavernMark,
+  ranch: RanchMark,
+  loom: LoomMark,
 } satisfies Record<BuildingId, Component<IconProps>>

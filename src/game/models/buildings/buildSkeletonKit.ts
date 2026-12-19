@@ -42,6 +42,24 @@ export function withUntil(bone: BuildBone, until: number): BuildBone {
   return { ...bone, enter: { ...bone.enter, until } }
 }
 
+const TEAR_FIRST = 1.012
+const TEAR_LAST = 1.128
+
+/** 普通施工按进场倒序拆场，起手静件和已指定退场时刻的临时件保持原窗。 */
+export function finishBuildSkeleton(bones: BuildBone[]): readonly BuildBone[] {
+  bones.sort((a, b) => a.enter.at - b.enter.at)
+  const builtIndices: number[] = []
+  bones.forEach(({ enter }, index) => {
+    if (enter.at > 0 && enter.at <= 1 && enter.until === undefined) builtIndices.push(index)
+  })
+  const span = Math.max(1, builtIndices.length - 1)
+  builtIndices.forEach((index, rank) => {
+    const until = TEAR_LAST - (rank / span) * (TEAR_LAST - TEAR_FIRST)
+    bones[index] = withUntil(bones[index]!, until)
+  })
+  return bones
+}
+
 /** 一份软阴影几何：按影点撒；没影子的件给空表（BuildingParts 的 shadow 必填） */
 export function shadowGeometryOf(
   name: string,

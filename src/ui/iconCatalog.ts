@@ -88,7 +88,7 @@ const ICON_NAMES: Readonly<Record<IconGroupId, readonly string[]>> = {
     'Work',
     'X',
   ],
-  resources: ['Alcohol', 'Apple', 'Brick', 'Cabbage', 'Clay', 'Coin', 'Fish', 'IronOre', 'Metal', 'Plank', 'SmokedFish', 'Stone', 'Tools', 'Wheat', 'Wood'],
+  resources: ['Alcohol', 'Apple', 'Brick', 'Cabbage', 'Clay', 'Cloth', 'Coin', 'Fish', 'IronOre', 'Metal', 'Plank', 'SmokedFish', 'Stone', 'Tools', 'Wheat', 'Wood', 'Wool'],
   buildings: ['Hammer', 'Stake', 'Tent'],
   tech: ['Brewing', 'BrickKiln', 'CabbageHead', 'Corn', 'Land', 'Machinery', 'Sapling', 'StonePit', 'StoneResidence', 'StoneRoad', 'Tax', 'ToolForge', 'WheatEar'],
 }

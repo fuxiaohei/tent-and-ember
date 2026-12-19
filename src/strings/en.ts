@@ -1045,6 +1045,8 @@ export const en = {
       plantation: 'Plantation',
       residence: 'Residence',
       tavern: 'Tavern',
+      ranch: 'Ranch',
+      loom: 'Weaving workshop',
     } satisfies Record<BuildingId, string>,
     /** 施工动画读值：键要覆盖所有 BuildId，漏一个类型检查就报错 */
     builds: {
@@ -1070,6 +1072,8 @@ export const en = {
       'smokehouse-build': 'Smokehouse construction',
       'plantation-build': 'Plantation construction',
       'tavern-build': 'Tavern construction',
+      'ranch-build': 'Ranch construction',
+      'loom-build': 'Weaving workshop construction',
     } satisfies Record<BuildId, string>,
     /** 构件读值：键要覆盖所有 PartId，漏一个类型检查就报错 */
     parts: {
