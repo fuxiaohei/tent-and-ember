@@ -1,16 +1,19 @@
 /**
  * 一格田的苗床：六边形床沿压深一档，往里是翻过的土。
- *
- * 莓果田与玉米田共用这一份床 —— 田是一格作物，不是院子，
- * 床以外的东西都归各自的植株去长。
+ * 播种到收获，根脚的土色与位置保持不变。
  */
-import type { Color } from 'three/webgpu'
+import { Color } from 'three/webgpu'
 import { HEX_CORNERS } from '@src/game/core/hex/coords'
 import { tri } from '@src/game/models/kit/light'
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
-import type { Vec3 } from '@src/game/models/kit/geometry'
+import { pushDisc } from '@src/game/models/kit/primitives'
+import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import type { BuildingParts } from '@src/game/models/types'
 
 const C = PALETTE
+const LOAM = new Color('#d5ac80')
+const ROOT_SOIL = new Color('#bc906a')
 
 export const BED = {
   /** 外沿半径：格子的外接圆是 1，留一圈草 */
@@ -67,10 +70,30 @@ function pushBedSides(
 }
 
 /** 苗床：外面一圈压深一档的床边，往里是翻过的土；床边带一圈薄薄的脸 */
-export function pushFieldBed(positions: number[], colors: number[]): void {
+export function buildField(
+  name: string,
+  spots: readonly { x: number; z: number; seed: number }[],
+  soilRadius: number,
+  shadowRadius: number,
+  flex: (y: number) => number,
+  plant: (positions: number[], colors: number[]) => void,
+): BuildingParts {
+  const positions: number[] = []
+  const colors: number[] = []
   pushHexTop(positions, colors, BED_CORNERS, BED_TOP, C.soilDark)
   for (let index = 0; index < BED_CORNERS.length; index++) {
     pushBedSides(positions, colors, BED_CORNERS[index]!, BED_CORNERS[(index + 1) % BED_CORNERS.length]!)
   }
-  pushHexTop(positions, colors, bedInsetCorners(BED.edge), BED_TOP + 0.002, C.dirt)
+  pushHexTop(positions, colors, bedInsetCorners(BED.edge), SEED_Y, LOAM)
+  for (const { x, z, seed } of spots) {
+    pushDisc(positions, colors, x, z, soilRadius, 9, SEED_Y + 0.001, ROOT_SOIL, 1, seed)
+  }
+  const start = positions.length / 3
+  plant(positions, colors)
+  const shadows: number[] = []
+  pushSoftShadow(shadows, spots.map(({ x, z }) => ({ x, z, radius: shadowRadius })))
+  return {
+    body: buildingGeometryOf(positions, colors, name, [{ start, end: positions.length / 3, flex }]),
+    shadow: buildingGeometryOf(shadows, [], `${name}-shadow`),
+  }
 }

@@ -26,11 +26,15 @@ import {
 } from '@src/game/models/terrain/bladeModel'
 import {
   createTileSway,
+  flowerAt,
+  grassBlades,
+  grassSpots,
   pushGravelDetail,
   pushLakeStones,
   pushRockyDetail,
   pushShoreBand,
   pushWaterTop,
+  spots,
   type TileCtx,
 } from '@src/game/models/terrain/tileParts'
 import type { TerrainTileColors } from '@src/game/models/terrain/tilePalette'
@@ -60,8 +64,8 @@ interface FieldScatter {
 
 /** 每种地形的 lite 摆法：绿格做「草飘动、草上有小花」，石地的碎石 / 石板走样张整体配方 */
 const FIELD_SCATTER: Record<Terrain, FieldScatter> = {
-  grass: { green: 47, straw: 0, flowers: 5, height: 0.17 },
-  meadow: { green: 30, straw: 0, flowers: 8, height: 0.13 },
+  grass: { green: 36, straw: 0, flowers: 5, height: 0.15 },
+  meadow: { green: 24, straw: 0, flowers: 8, height: 0.105 },
   forest: { green: 22, straw: 10, flowers: 0, height: 0.1 },
   rocky: { green: 10, straw: 4, flowers: 0, height: 0.08 },
   gravel: { green: 0, straw: 9, flowers: 0, height: 0.07 },
@@ -79,26 +83,6 @@ function tileSeed(seed: number, col: number, row: number): number {
 const LAKE_DECOR_SALT = 0x9f3a7c15
 function lakeDecorOf(cell: TileCoord, seed: number): boolean {
   return hash2(cell.col, cell.row, seed ^ LAKE_DECOR_SALT) < 0.3
-}
-
-/** 撒点：格内确定性随机，`index` 分股 */
-function scatter(
-  seed: number,
-  count: number,
-  offset: number,
-  radius = 0.72,
-): { x: number; z: number; yaw: number }[] {
-  const out: { x: number; z: number; yaw: number }[] = []
-  for (let index = 0; index < count; index++) {
-    const angle = wobble(index * 3 + offset, seed) * Math.PI * 2
-    const reach = Math.sqrt(wobble(index * 3 + offset + 1, seed)) * radius
-    out.push({
-      x: Math.cos(angle) * reach,
-      z: Math.sin(angle) * reach,
-      yaw: wobble(index * 3 + offset + 2, seed) * Math.PI * 2,
-    })
-  }
-  return out
 }
 
 /** 一带的几何与实例 */
@@ -251,18 +235,18 @@ function bladeRecord(
   at: { x: number; z: number },
   spot: { x: number; z: number; yaw: number },
   height: number,
-  widthRoll: number,
+  width: number,
   role: BladeRole,
   seed: number,
   index: number,
+  bend = 0.2 + wobble(index + 601, seed) * 0.35,
 ): BladeInstance {
-  const bend = 0.2 + wobble(index + 601, seed) * 0.35
   return {
     x: at.x + spot.x,
     y: FIELD_TOP_Y,
     z: at.z + spot.z,
     yaw: spot.yaw,
-    width: (role === BLADE_ROLE.Straw ? 0.012 : 0.014) + widthRoll * 0.008,
+    width,
     height,
     lean: bend * height,
     phase: spot.yaw,
@@ -280,7 +264,7 @@ function pushReeds(
   records: BladeInstance[],
   recipes: BladeRecipe[],
 ): void {
-  for (const [t, center] of scatter(seed, 2, 20, 0.5).entries()) {
+  for (const [t, center] of spots(seed, 2, 0.5, 20).entries()) {
     const height = t === 0 ? 0.15 : 0.12
     const count = t === 0 ? 5 : 4
     for (let blade = 0; blade < count; blade++) {
@@ -293,7 +277,7 @@ function pushReeds(
         yaw: angle,
       }
       const h = height * (0.7 + wobble(index + 321, seed) * 0.6)
-      records.push(bladeRecord(at, spot, h, wobble(index + 411, seed), BLADE_ROLE.Green, seed, index))
+      records.push(bladeRecord(at, spot, h, 0.02 + wobble(index + 411, seed) * 0.01, BLADE_ROLE.Green, seed, index))
       recipes.push({ role: BLADE_ROLE.Green, jitter: 0.94 + wobble(index + 511, seed) * 0.12 })
     }
   }
@@ -369,14 +353,13 @@ function buildBand(
     const recipe = FIELD_SCATTER[terrain]
     const density = options.density
     const height = recipe.height
-    for (const [index, spot] of scatter(seed, Math.round(recipe.green * density), 0).entries()) {
-      const h = height * (0.65 + wobble(index + 301, seed) * 0.7)
-      bladeRecords.push(bladeRecord(at, spot, h, wobble(index + 401, seed), BLADE_ROLE.Green, seed, index))
+    for (const [index, spot] of grassBlades(seed, Math.round(recipe.green * density), height).entries()) {
+      bladeRecords.push(bladeRecord(at, spot, spot.height, spot.width, BLADE_ROLE.Green, seed, index, spot.bend))
       bladeRecipes.push({ role: BLADE_ROLE.Green, jitter: 0.94 + wobble(index + 501, seed) * 0.12 })
     }
     // 干草：三根一丛、丛聚一处 —— 逐根均匀撒像撒了一把虚线
-    const tufts = Math.max(1, Math.round((recipe.straw * density) / 3))
-    for (const [t, center] of scatter(seed, tufts, 60, 0.5).entries()) {
+    const tufts = Math.round((recipe.straw * density) / 3)
+    for (const [t, center] of spots(seed, tufts, 0.5, 60).entries()) {
       for (let blade = 0; blade < 3; blade++) {
         const index = t * 3 + blade
         const angle = wobble(index + 311, seed) * TAU
@@ -387,43 +370,23 @@ function buildBand(
           yaw: angle,
         }
         const h = height * 0.6 * (0.7 + wobble(index + 321, seed) * 0.6)
-        bladeRecords.push(bladeRecord(at, spot, h, wobble(index + 411, seed), BLADE_ROLE.Straw, seed, index + 70))
+        bladeRecords.push(bladeRecord(at, spot, h, 0.016 + wobble(index + 411, seed) * 0.009, BLADE_ROLE.Straw, seed, index + 70))
         bladeRecipes.push({ role: BLADE_ROLE.Straw, jitter: 0.94 + wobble(index + 511, seed) * 0.12 })
       }
     }
-    for (const [index, spot] of scatter(seed, Math.round(recipe.flowers * density), 120, 0.66).entries()) {
-      const h = height * 1.1 * (0.75 + wobble(index + 321, seed) * 0.5)
-      const wind = flowerWind(seed, index)
+    for (const [index, spot] of grassSpots(seed, Math.round(recipe.flowers * density)).entries()) {
+      const h = (height + 0.036) * (0.86 + wobble(index + 321, seed) * 0.35)
+      const petal = index % options.palette.petals.length
+      const { stem, head } = flowerAt(
+        at.x + spot.x, FIELD_TOP_Y, at.z + spot.z, spot.yaw, h,
+        options.palette, options.palette.petals[petal]!, flowerWind(seed, index),
+      )
       flowerQueue.push({
         rank: wobble(index * 17 + 53, seed),
-        stem: {
-          x: at.x + spot.x,
-          y: FIELD_TOP_Y,
-          z: at.z + spot.z,
-          yaw: spot.yaw,
-          width: 0.008,
-          height: h,
-          lean: 0.1 * h,
-          phase: wind.phase,
-          amp: wind.amp,
-          rate: wind.rate,
-          root: DUMMY,
-          tip: DUMMY,
-        },
+        stem,
+        head,
         stemRecipe: { role: BLADE_ROLE.Stem, jitter: 0.96 + wobble(index + 521, seed) * 0.08 },
-        head: {
-          x: at.x + spot.x + Math.cos(spot.yaw) * 0.1 * h,
-          y: FIELD_TOP_Y + h,
-          z: at.z + spot.z + Math.sin(spot.yaw) * 0.1 * h,
-          yaw: spot.yaw,
-          size: 1,
-          phase: wind.phase,
-          amp: wind.amp,
-          rate: wind.rate,
-          petal: DUMMY,
-          core: DUMMY,
-        },
-        headRecipe: { petal: index % 4, jitter: 0.96 + wobble(index + 531, seed) * 0.08 },
+        headRecipe: { petal, jitter: 0.96 + wobble(index + 531, seed) * 0.08 },
       })
     }
   }
@@ -594,7 +557,7 @@ export function buildTerrainField(
 /** 草叶 / 花茎的角色色 */
 function bladePairOf(role: BladeRole, palette: TerrainTileColors): readonly [Color, Color] {
   if (role === BLADE_ROLE.Straw) return [palette.straw, palette.straw]
-  if (role === BLADE_ROLE.Stem) return [palette.stem, palette.stem]
+  if (role === BLADE_ROLE.Stem) return [palette.blade, palette.blade]
   return [palette.blade, palette.bladeTip]
 }
 

@@ -382,8 +382,8 @@ export function pushTuft(
       z + Math.sin(angle) * reach,
       angle + wobble(index * 3 + 3, ctx.seed) * 1.4,
       height * (0.7 + wobble(index + 41, ctx.seed) * 0.6),
-      0.014,
-      0.18 + wobble(index + 57, ctx.seed) * 0.5,
+      0.023,
+      0.22 + wobble(index + 57, ctx.seed) * 0.5,
       root,
       tip,
       wobble(index + 77, ctx.seed) * TAU,
@@ -397,33 +397,56 @@ export function pushTuft(
  * 一朵小花：细茎顶着一圈花瓣与花心，整朵一起吃风。
  * 茎是一根细草叶，花头一个实例：花瓣吃 A 色、花心吃 B 色，风参数与茎同一份。
  */
-export function pushFlower(
-  ctx: TileCtx,
-  x: number,
-  z: number,
-  yaw: number,
-  height: number,
-  petal: Color,
-  core: Color,
-  phase: number,
-  amp: number,
-  rate: number,
-): void {
-  const { palette } = ctx
+export function flowerAt(
+  x: number, y: number, z: number, yaw: number, height: number,
+  palette: TerrainTileColors, petal: Color,
+  wind: { phase: number; amp: number; rate: number },
+): { stem: BladeInstance; head: HeadInstance } {
   const lean = 0.1 * height
-  pushBlade(ctx, x, z, yaw, height, 0.008, 0.1, palette.stem, palette.stem, phase, amp, rate)
-  ctx.heads.push({
-    x: x + Math.cos(yaw) * lean,
-    y: TERRAIN_TOP_Y + height,
-    z: z + Math.sin(yaw) * lean,
-    yaw,
-    size: 1,
-    phase,
-    amp,
-    rate,
-    petal: tint(palette, petal, 0.5),
-    core: tint(palette, core, 0.5),
-  })
+  return {
+    stem: {
+      x, y, z, yaw, height, lean, width: 0.012, ...wind,
+      root: tint(palette, palette.blade, 0.25),
+      tip: tint(palette, palette.blade, 0.65),
+    },
+    head: {
+      x: x + Math.cos(yaw) * lean,
+      y: y + height,
+      z: z + Math.sin(yaw) * lean,
+      yaw,
+      size: 0.97 + 0.2 * Math.sin(yaw * 3),
+      ...wind,
+      petal: tint(palette, petal, 0.5),
+      core: tint(palette, palette.flowerCore, 0.5),
+    },
+  }
+}
+
+/** 花茎从草丛中心长出，花期只控制茎与花头。 */
+export function grassSpots(seed: number, count: number) {
+  return spots(seed, count, 0.69, 0)
+}
+
+/** 三片叶从同一处朝外舒展，中心叶高、两侧叶低。样张与地图只差丛数。 */
+export function grassBlades(seed: number, count: number, height: number) {
+  const blades = []
+  for (const [index, spot] of grassSpots(seed, Math.ceil(count / 3)).entries()) {
+    const h = height * (0.61 + wobble(index + 301, seed) * 0.64)
+    for (const side of [0, -1, 1]) {
+      if (blades.length >= count) break
+      const roll = wobble(blades.length + 401, seed)
+      const yaw = spot.yaw + Math.PI + side * (1.7 + roll * 0.8)
+      blades.push({
+        x: spot.x + Math.cos(yaw) * 0.012,
+        z: spot.z + Math.sin(yaw) * 0.012,
+        yaw,
+        height: side === 0 ? h : h * (0.58 + roll * 0.31),
+        width: (0.026 + roll * 0.019) * Math.min(1, height / 0.112),
+        bend: side === 0 ? 0.2 + roll * 0.24 : 0.54 + roll * 0.26,
+      })
+    }
+  }
+  return blades
 }
 
 /** 一格里撒 `count` 个落点：确定性随机流，都落在台面内切圆里 */

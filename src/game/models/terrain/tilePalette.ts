@@ -33,13 +33,13 @@ export interface TerrainTileColors {
   readonly snow: number
 }
 
-const PETALS_SPRING = ['#fff4e0', '#f5c83a', '#ee7f9a', '#a98fe8'].map((hex) => new Color(hex))
+const PETALS_SPRING = ['#fff9ed', '#ffd350', '#ff7392', '#a588f3'].map((hex) => new Color(hex))
 
 /** 四季的地形素材色板：春花、夏深、秋枯、冬冷；雪盖是「冬雪」档的事 */
 export const TERRAIN_TILE_SEASON_COLORS: Record<SeasonKind, TerrainTileColors> = {
   spring: {
-    blade: new Color('#6fae45'),
-    bladeTip: new Color('#c9e268'),
+    blade: new Color('#418e48'),
+    bladeTip: new Color('#d3ef66'),
     petals: PETALS_SPRING,
     flowerCore: new Color('#f0a32e'),
     soil: PALETTE.dirt,

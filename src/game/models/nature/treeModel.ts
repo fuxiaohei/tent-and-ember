@@ -3,7 +3,7 @@
  * 只保留单棵树的本体（按格区间那些玩法层的东西这里不需要）；
  * 风摆只在这里按高度算好每个顶点的「柔度」，位移交给材质（见 `hexGridScene.ts`）。
  *
- * 树 = 外撇的细树干 + 四层下垂的锯齿枝叶（暗裙边 + 亮尖顶）；
+ * 松树 = 外撇的细树干 + 三到四层下垂的扇形松枝（暗裙边 + 亮尖顶）；
  * 明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光，也不需要法线属性。
  * 雪盖不加几何：枝叶顶面往雪色烘一点（`TreeColors.snow` 给强度，素材页的「冬雪」档提 1）。
  *
@@ -56,9 +56,9 @@ export interface TreeColors {
 
 /** 春季树色：松针下层偏青，枝顶透黄绿。 */
 export const TREE_COLORS: TreeColors = {
-  tiers: ['#1a5c40', '#256d45', '#34814a', '#4b974c', '#6aad4e'].map((hex) => new Color(hex)),
+  tiers: ['#19634f', '#248159', '#429c56', '#65b747', '#8bcb4e'].map((hex) => new Color(hex)),
   trunk: PALETTE.bark,
-  tip: new Color('#b8dc5e'),
+  tip: new Color('#d2eb69'),
   snow: 0,
 }
 
@@ -108,8 +108,7 @@ function pushTapered(
 }
 
 /**
- * 一层枝叶：锯齿裙边 → 收腰环 → 尖顶。收腰环比直线圆锥更靠里，
- * 剖面是先陡后缓的下垂弧线；裙边比上半截暗一档，读出「背光的下沿 + 受光的上面」。
+ * 一枝从中脊向两侧折，末端展开成低垂的扇面。相邻两枝共用凹口，风摆时没有开缝。
  */
 function pushBough(
   positions: number[],
@@ -119,32 +118,50 @@ function pushBough(
   color: Color,
   capColor: Color,
   phase: number,
+  snow: number,
 ): void {
-  const { radius, yBottom, yTop, sides, bias: shadeBias, serration, jitter: yJitter } = bough
-  const step = (Math.PI * 2) / sides
-  const waistY = yBottom + (yTop - yBottom) * 0.4
-  const rim: Vec3[] = []
-  const waist: Vec3[] = []
-  for (let i = 0; i < sides; i++) {
-    const a = phase + i * step
-    const notch = i % 2 === 1
-    const wave = Math.sin(i * 2.3 + phase * 5.1)
-    const r = radius * (1 + wave * 0.07) * (notch ? 1 - serration : 1)
-    const y = yBottom + yJitter * ((notch ? 1 : 0) + wave * 0.28)
-    rim.push(place(Math.cos(a) * r, y, Math.sin(a) * r))
-    const neck = radius * (notch ? 0.48 : 0.59)
-    waist.push(place(Math.cos(a) * neck, waistY, Math.sin(a) * neck))
-  }
+  const from = positions.length
+  const { radius, yBottom, yTop, branches, bias, serration, jitter } = bough
+  const step = Math.PI * 2 / branches
+  const waist = yBottom + (yTop - yBottom) * 0.39
   const apex = place(0, yTop, 0)
-  // 每根枝条从同一条中脊向两侧折，环尾复用首点，风摆时没有开缝。
-  for (let i = 0; i < sides; i += 2) {
+  const polar = (angle: number, r: number, y: number): Vec3 =>
+    place(Math.cos(angle) * r, y, Math.sin(angle) * r)
+  const valleys = Array.from({ length: branches }, (_, i) => {
+    const a = phase + (i + 0.5) * step
+    return {
+      neck: polar(a, radius * 0.44, waist - 0.018),
+      edge: polar(a, radius * (1 - serration), yBottom + jitter),
+    }
+  })
+  for (let i = 0; i < branches; i++) {
+    const mid = phase + i * step
+    const wave = Math.sin(i * 4.6 + phase * 5.1)
+    const r = radius * (1 + wave * 0.068)
+    const y = yBottom + jitter * wave * 0.44
+    const ridge = polar(mid, r * 0.61, waist + 0.024)
+    const left = polar(mid - step * 0.13, r, y - wave * 0.018)
+    const right = polar(mid + step * 0.13, r, y + wave * 0.018)
+    tri(positions, colors, left, ridge, right, color, bias * 1.26, [Math.cos(mid), 0.6, Math.sin(mid)])
     for (const side of [-1, 1]) {
-      const next = (i + side + sides) % sides
-      const a = phase + (i + side * 0.5) * step
+      const end = side < 0 ? left : right
+      const valley = valleys[side < 0 ? (i + branches - 1) % branches : i]!
+      const a = mid + side * 0.25 * step
       const hint: Vec3 = [Math.cos(a), 0.6, Math.sin(a)]
-      tri(positions, colors, rim[i]!, waist[i]!, waist[next]!, color, shadeBias * 0.85, hint)
-      tri(positions, colors, rim[i]!, waist[next]!, rim[next]!, color, shadeBias * 1.12, hint)
-      tri(positions, colors, apex, waist[next]!, waist[i]!, capColor, shadeBias * 1.06, hint)
+      tri(positions, colors, end, ridge, valley.neck, color, bias * (1 + wave * 0.09), hint)
+      tri(positions, colors, end, valley.neck, valley.edge, color, bias * 0.76, hint)
+      tri(positions, colors, apex, valley.neck, ridge, capColor, bias * 1.08, hint)
+    }
+  }
+  // 每层的积雪沿枝面从亮顶渐退到露绿的梢头。
+  if (snow > 0) {
+    const low = place(0, yBottom + jitter * 0.5, 0)[1]
+    const span = place(0, waist, 0)[1] - low
+    for (let i = from; i < positions.length; i += 3) {
+      const amount = clamp01((positions[i + 1]! - low) / span) * snow * 0.8
+      colors[i] += (PALETTE.snow.r - colors[i]!) * amount
+      colors[i + 1] += (PALETTE.snow.g - colors[i + 1]!) * amount
+      colors[i + 2] += (PALETTE.snow.b - colors[i + 2]!) * amount
     }
   }
 }
@@ -154,8 +171,7 @@ interface BoughShape {
   readonly radius: number
   readonly yBottom: number
   readonly yTop: number
-  /** 一枝占两面，偶数闭合。 */
-  readonly sides: 6 | 8 | 10 | 12
+  readonly branches: number
   /** 锯齿缺口：外圈半径被咬掉的份额 */
   readonly serration: number
   /** 缺口比裙边抬高多少（锯齿才有前后，不是一个平面圆环） */
@@ -172,15 +188,15 @@ interface BoughShape {
  */
 const TREE_SHAPES: readonly (readonly BoughShape[])[] = [
   [
-    { radius: 0.39, yBottom: 0.15, yTop: 0.65, sides: 12, serration: 0.21, jitter: 0.042, tier: 0, bias: 0.9 },
-    { radius: 0.33, yBottom: 0.38, yTop: 0.86, sides: 10, serration: 0.24, jitter: 0.05, tier: 1, bias: 0.96 },
-    { radius: 0.255, yBottom: 0.6, yTop: 1.06, sides: 8, serration: 0.23, jitter: 0.047, tier: 2, bias: 1 },
-    { radius: 0.17, yBottom: 0.84, yTop: TREE_TOP_Y, sides: 8, serration: 0.2, jitter: 0.036, tier: 3, bias: 1.04 },
+    { radius: 0.402, yBottom: 0.096, yTop: 0.65, branches: 6, serration: 0.16, jitter: 0.055, tier: 0, bias: 0.96 },
+    { radius: 0.354, yBottom: 0.33, yTop: 0.86, branches: 5, serration: 0.22, jitter: 0.083, tier: 1, bias: 0.98 },
+    { radius: 0.283, yBottom: 0.562, yTop: 1.06, branches: 5, serration: 0.21, jitter: 0.078, tier: 2, bias: 1 },
+    { radius: 0.198, yBottom: 0.799, yTop: TREE_TOP_Y, branches: 4, serration: 0.19, jitter: 0.062, tier: 3, bias: 1.04 },
   ],
   [
-    { radius: 0.325, yBottom: 0.125, yTop: 0.64, sides: 10, serration: 0.2, jitter: 0.038, tier: 0, bias: 0.94 },
-    { radius: 0.25, yBottom: 0.41, yTop: 0.9, sides: 8, serration: 0.23, jitter: 0.046, tier: 2, bias: 0.98 },
-    { radius: 0.16, yBottom: 0.72, yTop: 1.12, sides: 8, serration: 0.19, jitter: 0.038, tier: 3, bias: 1.04 },
+    { radius: 0.34, yBottom: 0.078, yTop: 0.64, branches: 5, serration: 0.14, jitter: 0.041, tier: 0, bias: 1.04 },
+    { radius: 0.27, yBottom: 0.37, yTop: 0.9, branches: 4, serration: 0.2, jitter: 0.072, tier: 2, bias: 0.98 },
+    { radius: 0.18, yBottom: 0.675, yTop: 1.12, branches: 4, serration: 0.18, jitter: 0.058, tier: 3, bias: 1.04 },
   ],
 ]
 
@@ -272,25 +288,24 @@ function pushTree(
   }
   // 色阶起点：tone 0 从最深那档起、tone 1 整体浅一档（最多滑到最后一层仍取得到）
   const base = clamp(Math.round(tone), 0, TREE_TIER_COUNT - 4)
-  const growth = 0.06 + 0.05 * Math.sin(tree.swayPhase)
+  const growth = 0.035 + 0.03 * Math.sin(tree.swayPhase)
   const tierColor = (tier: number): Color =>
-    palette.tiers[base + tier]!.clone().lerp(palette.tip, growth + tier * 0.085)
+    palette.tiers[base + tier]!.clone().lerp(palette.tip, growth + tier * tier * 0.018)
   const cover = Math.max(palette.snow, tree.snow ?? 0)
-  const capColor = (tier: number): Color =>
-    cover > 0 ? tierColor(tier).lerp(PALETTE.snow, cover * 0.8) : tierColor(tier)
 
   // 圆冠树：高干 + 两三团圆球，不走松树的层叠枝叶
   if (variant === 2) {
     pushTapered(positions, colors, place, 0.075, 0.04, 0, 0.46, 6, palette.trunk, 0.9)
-    pushRoundCanopy(positions, colors, place, tierColor, capColor)
+    pushRoundCanopy(positions, colors, place, tierColor, (tier) => tierColor(tier).lerp(PALETTE.snow, cover * 0.8))
     return
   }
   pushTapered(positions, colors, place, 0.08, 0.043, 0, 0.45, 6, palette.trunk, 1)
+  const shape = TREE_SHAPES[variant] ?? TREE_SHAPES[0]!
   if (tree.cover) {
     const grass = tierColor(2).lerp(PALETTE.snow, cover * 0.6)
     for (const a of [0, 2.5]) {
-      const x = Math.cos(a) * 0.23
-      const z = Math.sin(a) * 0.23
+      const x = Math.cos(a) * shape[0]!.radius * 0.92
+      const z = Math.sin(a) * shape[0]!.radius * 0.92
       for (let i = 0; i < 5; i++) {
         const b = a + i * 2.4
         const dx = Math.cos(b)
@@ -302,17 +317,18 @@ function pushTree(
       }
     }
   }
-  const shape = TREE_SHAPES[variant] ?? TREE_SHAPES[0]!
   shape.forEach((bough, index) => {
     // 每层错开一点相位：缺口不对齐，剪影才不是一圈同心锯齿
+    const color = tierColor(bough.tier)
     pushBough(
       positions,
       colors,
       place,
       bough,
-      tierColor(bough.tier),
-      capColor(bough.tier),
+      color,
+      color.clone().lerp(palette.tip, bough.tier === 3 ? 0.32 : 0.075),
       index * 0.54 + tree.swayPhase * 0.2,
+      cover,
     )
   })
 }

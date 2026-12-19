@@ -1,7 +1,7 @@
 /**
  * 草叶 / 花头的单件几何与实例打包：一份小几何 × N 个实例，替代逐根烘进大几何。
  *
- * 单件只画一次形状（草叶两片、花头花瓣 + 花心），明暗烘进顶点色；
+ * 单件只画一次形状（草叶、花瓣 + 花心），明暗烘进顶点色；
  * 每根的位置 / 朝向 / 高宽走 `instanceMatrix`，倒幅 / 风摆 / 颜色走实例属性：
  * - `bladeMix`   单件逐顶点：x = 吃风柔度（也是弯的进度），y = 颜色渐变（0 = 根 / 花瓣，1 = 尖 / 花心）
  * - `bladeLean`  实例：尖端倒幅（世界 xz，弯由材质按柔度平方给）
@@ -20,8 +20,8 @@ import {
   Quaternion,
   Vector3,
 } from 'three/webgpu'
+import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
 import { tri } from '@src/game/models/kit/light'
-import type { Vec3 } from '@src/game/models/kit/geometry'
 
 /** 一根草叶（也当花茎用）的实例参数：颜色已混好雪盖 */
 export interface BladeInstance {
@@ -108,59 +108,53 @@ function shadeOf(a: Vec3, b: Vec3, c: Vec3, bias: number, hint: Vec3): Vec3 {
 }
 
 /**
- * 草叶单件：根对 → 腰点 → 尖的两片，直立在原点、沿 +x 倒。
- * 弯与摆都在材质里做，单件本身是直的；根宽 1、腰收窄、尖收成一点。
+ * 根部收窄、中段展开、尖端收成一点。叶宽沿局部 z 轴，沿局部 +x 弯。
  */
 export function buildBladeGeometry(): BufferGeometry {
-  const l0: Vec3 = [-0.5, 0, 0]
-  const r0: Vec3 = [0.5, 0, 0]
-  const r1: Vec3 = [0.3, 0.55, 0]
-  const p2: Vec3 = [0, 1, 0]
-  const shadeA = shadeOf(l0, r0, r1, 1.16, [0, 1, 0])
-  const shadeB = shadeOf(l0, r1, p2, 1.16, [0, 1, 0])
+  const root: Vec3 = [0.69, 0.73, 0.71]
+  const mid: Vec3 = [0.88, 0.94, 0.88]
+  const tip: Vec3 = [1.08, 1.08, 1]
   return unitGeometry(
     [
-      { x: l0[0], y: l0[1], z: l0[2], shade: shadeA, flex: 0, blend: 0 },
-      { x: r0[0], y: r0[1], z: r0[2], shade: shadeA, flex: 0, blend: 0 },
-      { x: r1[0], y: r1[1], z: r1[2], shade: shadeB, flex: 0.55, blend: 0.55 },
-      { x: p2[0], y: p2[1], z: p2[2], shade: shadeB, flex: 1, blend: 1 },
+      { x: 0, y: 0, z: -0.32, shade: root, flex: 0, blend: 0 },
+      { x: 0, y: 0, z: 0.32, shade: root, flex: 0, blend: 0 },
+      { x: 0, y: 0.44, z: 0.5, shade: mid, flex: 0.44, blend: 0.26 },
+      { x: 0, y: 0.44, z: -0.5, shade: mid, flex: 0.44, blend: 0.26 },
+      { x: 0, y: 1, z: 0, shade: tip, flex: 1, blend: 1 },
     ],
     [
       [0, 1, 2],
       [0, 2, 3],
+      [3, 2, 4],
     ],
   )
 }
 
 /**
- * 花头单件：五瓣摊开的小圆盘 + 花心小五边，落在原点。
+ * 花头单件：五片微翘的花瓣，围着隆起的金色花心。
  * 花瓣吃 `bladeColorA`、花心吃 `bladeColorB`（混色进度在 `bladeMix.y`）；
  * 整朵柔度 1 —— 花头跟着茎尖一起摆（茎的风参数与它同一份）。
  */
 export function buildFlowerHeadGeometry(): BufferGeometry {
   const vertices: UnitVertex[] = []
   const triangles: [number, number, number][] = []
-  const radius = 0.032
-  const center: Vec3 = [0, 0.006, 0]
-  const petalShade = shadeOf(center, [radius, 0.013, 0], [radius * 0.31, 0.013, radius * 0.95], 1, [0, 1, 0])
-  const coreShade = shadeOf(center, [0.01, 0.012, 0], [0.003, 0.012, 0.01], 1.12, [0, 1, 0])
-  for (let index = 0; index < 5; index++) {
-    const angle = (index / 5) * Math.PI * 2
-    const next = ((index + 1) / 5) * Math.PI * 2
-    const tip: Vec3 = [Math.cos(angle) * radius, 0.013, Math.sin(angle) * radius]
-    const tipNext: Vec3 = [Math.cos(next) * radius, 0.013, Math.sin(next) * radius]
-    const inner: Vec3 = [Math.cos(angle) * radius * 0.32, 0.012, Math.sin(angle) * radius * 0.32]
-    const innerNext: Vec3 = [Math.cos(next) * radius * 0.32, 0.012, Math.sin(next) * radius * 0.32]
+  const point = (angle: number, radius: number, y: number): Vec3 =>
+    [Math.cos(angle) * radius, y, Math.sin(angle) * radius]
+  const face = (a: Vec3, b: Vec3, c: Vec3, blend = 0): void => {
+    const shade = shadeOf(a, b, c, 1.06, [0, 1, 0])
     const base = vertices.length
-    vertices.push(
-      { x: center[0], y: center[1], z: center[2], shade: petalShade, flex: 1, blend: 0 },
-      { x: tipNext[0], y: tipNext[1], z: tipNext[2], shade: petalShade, flex: 1, blend: 0 },
-      { x: tip[0], y: tip[1], z: tip[2], shade: petalShade, flex: 1, blend: 0 },
-      { x: center[0], y: center[1], z: center[2], shade: coreShade, flex: 1, blend: 1 },
-      { x: innerNext[0], y: innerNext[1], z: innerNext[2], shade: coreShade, flex: 1, blend: 1 },
-      { x: inner[0], y: inner[1], z: inner[2], shade: coreShade, flex: 1, blend: 1 },
-    )
-    triangles.push([base, base + 1, base + 2], [base + 3, base + 4, base + 5])
+    for (const [x, y, z] of [a, b, c]) vertices.push({ x, y, z, shade, flex: 1, blend })
+    triangles.push([base, base + 1, base + 2])
+  }
+  for (let index = 0; index < 5; index++) {
+    const angle = index * TAU / 5
+    const left = point(angle - TAU / 10, 0.016, -0.007)
+    const right = point(angle + TAU / 10, 0.016, -0.007)
+    const tip = point(angle, 0.05, 0.004)
+    face(left, point(angle - 0.4, 0.044, 0.001), tip)
+    face(left, tip, right)
+    face(right, tip, point(angle + 0.4, 0.044, 0.001))
+    face(left, right, [0, 0, 0], 1)
   }
   return unitGeometry(vertices, triangles)
 }
@@ -223,8 +217,8 @@ export function packBlades(blades: readonly BladeInstance[]): TerrainInstances {
     buildBladeGeometry(),
     blades.map((blade) => ({
       position: [blade.x, blade.y, blade.z] as Vec3,
-      yaw: blade.yaw,
-      scale: [blade.width, blade.height, 1] as Vec3,
+      yaw: -blade.yaw,
+      scale: [1, blade.height, blade.width] as Vec3,
       leanX: Math.cos(blade.yaw) * blade.lean,
       leanZ: Math.sin(blade.yaw) * blade.lean,
       phase: blade.phase,

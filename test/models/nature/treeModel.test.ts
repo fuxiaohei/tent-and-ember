@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3 } from 'three/webgpu'
+import { Color, Float32BufferAttribute, Matrix4, Ray, SRGBColorSpace, Vector3 } from 'three/webgpu'
 import {
   TREE_COLORS,
   buildTreeBatch,
@@ -45,6 +45,33 @@ describe('院树摆到世界', () => {
     worldTreesOf(source, 10, 20, Math.PI)
     expect(source[0]).toMatchObject({ x: 1, z: 2, yaw: 0.4 })
   })
+})
+
+it('35° 俯视绕老松、幼松一周，低垂的松枝从各个方向遮住树干下段', () => {
+  const exposed: { variant: number; angle: number }[] = []
+  for (const variant of [0, 1] as const) {
+    const tree = { ...treeAt(0, 0), variant, bendX: 0.05, bendZ: -0.05, swayPhase: 1.2 }
+    const { geometry } = buildTreeBatch([tree], TREE_COLORS)
+    const position = geometry.getAttribute('position')
+    const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i))
+    for (let angle = 0; angle < 360; angle += 10) {
+      const yaw = angle * Math.PI / 180
+      const view = new Vector3(Math.cos(yaw), Math.tan(35 * Math.PI / 180), Math.sin(yaw)).normalize()
+      // 从树干下段朝镜头发射，忽略树皮本身的交点。
+      const ray = new Ray(new Vector3(0, 0.04, 0), view)
+      const hit = new Vector3()
+      let covered = false
+      for (let i = 0; i < points.length; i += 3) {
+        if (ray.intersectTriangle(points[i]!, points[i + 1]!, points[i + 2]!, false, hit) &&
+            Math.hypot(hit.x, hit.z) > 0.1) {
+          covered = true
+          break
+        }
+      }
+      if (!covered) exposed.push({ variant, angle })
+    }
+  }
+  expect(exposed).toEqual([])
 })
 
 describe('树的雪盖', () => {

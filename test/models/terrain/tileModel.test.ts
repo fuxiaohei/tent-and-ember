@@ -128,8 +128,10 @@ it('细节不出本格：静态顶点、草叶落点与尖端都在六边形内�
     for (let index = 0; index < batch.blades.count; index++) {
       top = Math.max(top, batch.blades.matrices[index * 16 + 13]! + batch.blades.matrices[index * 16 + 5]!)
     }
+    batch.heads.geometry.computeBoundingBox()
+    const headHeight = batch.heads.geometry.boundingBox!.max.y
     for (let index = 0; index < batch.heads.count; index++) {
-      top = Math.max(top, batch.heads.matrices[index * 16 + 13]! + 0.013 * batch.heads.matrices[index * 16 + 5]!)
+      top = Math.max(top, batch.heads.matrices[index * 16 + 13]! + headHeight * batch.heads.matrices[index * 16 + 5]!)
     }
     const outside = points.filter(([x, , z]) => outsideHex(x!, z!))
     expect({ id: specimen.id, outside, top: top <= 0.3 }).toEqual({
@@ -137,6 +139,32 @@ it('细节不出本格：静态顶点、草叶落点与尖端都在六边形内�
       outside: [],
       top: true,
     })
+  }
+})
+
+it('花从草丛中长出，花头贴住茎尖并同步摇摆', () => {
+  for (const specimen of SPECIMENS.filter(({ terrain }) => terrain === 'grass' || terrain === 'meadow')) {
+    const batch = build(specimen)
+    const { blades, heads, bladeBase } = batch
+    const reaches = instanceReaches(batch, 'blades')
+    const leaves = reaches.slice(0, bladeBase * 2).filter((_, j) => j % 2 === 0)
+    const stems = interleaved(blades.geometry.getAttribute('bladeLean'))
+    const flowers = interleaved(heads.geometry.getAttribute('bladeLean'))
+    const detached: number[] = []
+    for (let i = 0; i < heads.count; i++) {
+      const stem = bladeBase + i
+      const root = reaches[stem * 2]!
+      const tip = reaches[stem * 2 + 1]!
+      const rooted = leaves.some(({ x, z }) => Math.hypot(x - root.x, z - root.z) < 0.02)
+      const gap = Math.hypot(
+        tip.x - heads.matrices[i * 16 + 12]!,
+        blades.matrices[stem * 16 + 13]! + blades.matrices[stem * 16 + 5]! - heads.matrices[i * 16 + 13]!,
+        tip.z - heads.matrices[i * 16 + 14]!
+      )
+      const synced = [2, 3, 4].every((k) => stems[stem * 5 + k] === flowers[i * 5 + k])
+      if (!rooted || gap > 1e-6 || !synced) detached.push(i)
+    }
+    expect({ blooming: heads.count > 0, detached }).toEqual({ blooming: true, detached: [] })
   }
 })
 

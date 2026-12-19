@@ -19,11 +19,13 @@ import {
   type TerrainInstances,
 } from '@src/game/models/terrain/bladeModel'
 import {
+  TERRAIN_TOP_Y,
   createTileSway,
+  flowerAt,
+  grassBlades,
+  grassSpots,
   pushBlade,
   pushChip,
-  pushChipScatter,
-  pushFlower,
   pushGravelDetail,
   pushMushroom,
   pushPatch,
@@ -53,18 +55,17 @@ function scatterBlades(
   ctx: TileCtx,
   count: number,
   height: number,
-  spread: number,
   amp: number,
 ): void {
-  for (const [index, spot] of spots(ctx.seed, count, 0.72, 0).entries()) {
+  for (const [index, spot] of grassBlades(ctx.seed, count, height).entries()) {
     pushBlade(
       ctx,
       spot.x,
       spot.z,
       spot.yaw,
-      height * (0.65 + wobble(index + 301, ctx.seed) * spread),
-      0.014 + wobble(index + 401, ctx.seed) * 0.008,
-      0.2 + wobble(index + 501, ctx.seed) * 0.35,
+      spot.height,
+      spot.width,
+      spot.bend,
       ctx.palette.blade,
       ctx.palette.bladeTip,
       spot.yaw,
@@ -74,33 +75,32 @@ function scatterBlades(
   }
 }
 
-/** 小花：五色轮着开，高矮错开 */
+/** 小花：四色轮着开，高矮错开 */
 function scatterFlowers(
   ctx: TileCtx,
   count: number,
   height: number,
-  offset: number,
 ): void {
   // 按花期随机序排：前面的花开得早，换季只改 count 就能控开几成
-  const ranked = spots(ctx.seed, count, 0.72, offset)
+  const ranked = grassSpots(ctx.seed, count)
     .map((spot) => ({
       spot,
       rank: wobble(Math.round((spot.x + 3) * 97 + (spot.z + 3) * 31) + 53, ctx.seed),
     }))
     .sort((a, b) => a.rank - b.rank)
   for (const [index, { spot }] of ranked.entries()) {
-    pushFlower(
-      ctx,
-      spot.x,
-      spot.z,
-      spot.yaw,
-      height * (0.75 + wobble(index + 801, ctx.seed) * 0.5),
-      ctx.palette.petals[index % ctx.palette.petals.length]!,
-      ctx.palette.flowerCore,
-      spot.yaw,
-      0.012 + wobble(index + 901, ctx.seed) * 0.008,
-      1.7 + wobble(index + 101, ctx.seed) * 1.1,
+    const { stem, head } = flowerAt(
+      spot.x, TERRAIN_TOP_Y, spot.z, spot.yaw,
+      height * (0.86 + wobble(index + 801, ctx.seed) * 0.35),
+      ctx.palette, ctx.palette.petals[index % ctx.palette.petals.length]!,
+      {
+        phase: spot.yaw,
+        amp: 0.012 + wobble(index + 901, ctx.seed) * 0.008,
+        rate: 1.7 + wobble(index + 101, ctx.seed) * 1.1,
+      },
     )
+    ctx.blades.push(stem)
+    ctx.heads.push(head)
   }
 }
 
@@ -110,9 +110,8 @@ function composeGrass(ctx: TileCtx): void {
   for (const [index, spot] of spots(ctx.seed, 3, 0.55, 40).entries()) {
     pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.surface[1])
   }
-  scatterBlades(ctx, 173, 0.17, 0.7, 0.022)
-  scatterFlowers(ctx, 11, 0.19, 60)
-  pushChipScatter(ctx, 8, 0.045, 0.03, 80)
+  scatterBlades(ctx, 138, 0.15, 0.019)
+  scatterFlowers(ctx, 13, 0.188)
 }
 
 /** 野花草甸：草短花密，四色花瓣轮着开 */
@@ -121,9 +120,8 @@ function composeMeadow(ctx: TileCtx): void {
   for (const [index, spot] of spots(ctx.seed, 3, 0.55, 40).entries()) {
     pushPatch(ctx, spot.x, spot.z, 0.14 + wobble(index + 131, ctx.seed) * 0.12, ctx.surface[1])
   }
-  scatterBlades(ctx, 120, 0.11, 0.7, 0.018)
-  scatterFlowers(ctx, 21, 0.13, 60)
-  pushChipScatter(ctx, 6, 0.04, 0.026, 80)
+  scatterBlades(ctx, 99, 0.105, 0.015)
+  scatterFlowers(ctx, 24, 0.14)
 }
 
 /** 林间地：老地板的深绿打底，苔、蘑菇、松果、枯针与几根草 */
@@ -150,14 +148,14 @@ function composeForest(ctx: TileCtx): void {
   pushTuft(ctx, 0.32, -0.28, 4, 0.055, ctx.palette.straw, ctx.palette.straw, 0.01)
   pushTuft(ctx, -0.38, 0.24, 4, 0.05, ctx.palette.straw, ctx.palette.straw, 0.01)
   pushTuft(ctx, 0.1, 0.46, 3, 0.05, ctx.palette.straw, ctx.palette.straw, 0.01)
-  scatterBlades(ctx, 26, 0.09, 0.6, 0.014)
+  scatterBlades(ctx, 39, 0.095, 0.014)
 }
 
 /** 石板地：石缝里露着深色台面，板面一块块凸起，缝里长苔与草 */
 function composeRocky(ctx: TileCtx): void {
   pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
   pushRockyDetail(ctx)
-  scatterBlades(ctx, 22, 0.08, 0.6, 0.012)
+  scatterBlades(ctx, 22, 0.08, 0.012)
 }
 
 /** 碎石地：老地板的沙尘底上一层碎石，三块大岩压场，干草点缀 */
@@ -180,14 +178,16 @@ function composeGravel(ctx: TileCtx): void {
   }
 }
 
-/** 平地：老地板的极淡绿打底，草稀、干草与碎石点缀，不铺泥 */
+/** 平地：极淡绿打底，低矮草簇与干草点缀 */
 function composeFlat(ctx: TileCtx): void {
   pushTurfSlab(ctx, ctx.surface[0], ctx.surface[1])
-  pushChipScatter(ctx, 12, 0.05, 0.034, 60)
+  for (const spot of spots(ctx.seed, 4, 0.54, 60)) {
+    pushPatch(ctx, spot.x, spot.z, 0.14, ctx.surface[1])
+  }
   for (const spot of spots(ctx.seed, 10, 0.72, 80)) {
     pushTuft(ctx, spot.x, spot.z, 3, 0.06, ctx.palette.straw, ctx.palette.straw, 0.01)
   }
-  scatterBlades(ctx, 15, 0.07, 0.6, 0.012)
+  scatterBlades(ctx, 48, 0.07, 0.012)
 }
 
 /** 浅水：水面铺满、贴岸泛白，石头碎石落在浅水里，两丛芦苇吃风 */
