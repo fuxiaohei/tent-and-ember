@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 // milestones.go（TS core/milestones 1:1）：里程碑——判定、进度与目标条的选条。
 //
 // 判定是一张表（judges），数量类的读数住 counters，判定与进度共用一份。
@@ -195,11 +197,9 @@ func MilestoneProgressOf(spec MilestoneRef, facts MilestoneFacts) (MilestoneProg
 	return MilestoneProgress{}, false
 }
 
+// floorFloat = JS Math.floor（负数向下取整；原手写 int64(v)-1 对负整数会多减 1）。
 func floorFloat(v float64) float64 {
-	if v < 0 {
-		return float64(int64(v) - 1)
-	}
-	return float64(int64(v))
+	return math.Floor(v)
 }
 
 // NextMilestoneOf 目标条该显示哪一条：没达成里 age 不超过当前纪元的头一条；没有是 ok=false。
