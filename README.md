@@ -1,50 +1,52 @@
-# Tent & Ember（帐篷与篝火）
+# Tent & Ember
 
-**从一顶帐篷，到一座灯塔。**
+English | [简体中文](./README_ZH.md)
 
-在湖边选一块空地，搭起第一顶帐篷。砍树、采石、钓鱼、种莓果；篝火亮起来，推车沿着土路一趟趟把收成运回营地。
-人白天出门干活，天黑回家，商队春天来、秋天走。一个从帐篷开始的小镇，就这样慢慢长起来。
+**From one tent to a lighthouse.**
 
-![夏天的 Willowbrook：营地、伐木场、采石场、渔场、种植园与居住营地散在湖边](docs/screenshots/town.webp)
+Pick a clearing beside the lake and pitch your first tent. Chop wood, quarry stone, catch fish, grow berries; once the campfire is burning, carts roll down the dirt roads carrying the harvest back home.
+People head out to work by day and come home at night, caravans arrive in spring and leave in autumn, and a town slowly grows from a single tent.
 
-## 从四个人开始
+![Summer in Willowbrook: a camp, lumber camp, quarry, fishery, plantations and homes scattered around the lake](docs/screenshots/town.webp)
 
-开局只有一座营地和四位居民。安排人手去伐木场、采石场、渔场和种植园，给新来的住户盖起居所，让仓库和土路把整个小镇连起来。
+## Starting with Four People
 
-白天采集快、夜里慢；冬天湖面结冰，渔场收工，居民还要多烧些柴、多吃些粮。撑过冬天、攒够经验，就能把营地升级成两格大营，走进 AGE II。
+You begin with one camp and four settlers. Put them to work at lumber camps, quarries, fisheries and plantations, build homes for newcomers, and connect the town with roads and warehouses.
 
-![建造菜单：仓库、居所与市场，各自带着价格与用途](docs/screenshots/build-menu.webp)
+Gathering is faster by day and slower at night. In winter the lake freezes, the fishery closes, and villagers burn more firewood and eat more food. Survive the winter and earn enough experience to upgrade the camp into a two-cell Grand Camp and enter AGE II.
 
-## 等商队来
+![Build menu: warehouse, residence and market, each with its cost and purpose](docs/screenshots/build-menu.webp)
 
-AGE II 以后，小镇开始有了余粮之外的东西：木板、熏鱼和金币。春天商队牵着驮驴来到市场，秋天离开；把货卖出去，也把急用的东西买回来。
+## When the Caravan Comes
 
-市场旁的研究卡会带来新的作物、更快的产出和更高的税收，让这座小镇多几条过冬的底气。
+From AGE II onward, the town starts producing more than just food: planks, smoked fish and coins. A caravan arrives at the market each spring with a pack of donkeys and leaves in autumn. Sell your goods, and buy the supplies you urgently need.
 
-## 越过湖岸，去开新地
+Research cards beside the market bring new crops, faster production and better taxes, giving the town a few more ways to make it through winter.
 
-攒满经验、备齐资源，把大营建成三格大帐，就能进入 AGE III。市场科技区可以买下「开拓土地」，开出第二块地。
+## Across the Lake, New Land
 
-新土地上有黏土滩和铁矿脊。采土场、采矿场、砖窑和工坊在这里一条条搭起来，石砖与工具被送回主岛；迁移者营地让新地重新住上人，居所也能升成两格石院居所。石板路、机械科技和住址工具架，让越来越长的供应链慢慢走上正轨。
+Fill the experience bar and gather the resources to turn the Grand Camp into a three-cell Great Camp, entering AGE III. At the market's research desk you can buy New Lands and open a second parcel.
 
-## 镇子会记得你做过什么
+The new land has clay shores and iron ore ridges. Build clay pits, iron mines, brick kilns and workshops, and send stone bricks and tools back to the main island. Migrant camps bring people to the new land, residences can upgrade into two-cell Stone Residences, and stone roads, machinery and home tool racks help a longer supply chain find its rhythm.
 
-每一季都有一场节庆和村民的小愿望，每一年都有提前预告的年景。点开镇志，能看到当前纪元还在路上的目标、每条目标的来历，以及已经发生的大事记。
+## A Town That Remembers
 
-村民们有自己的名字、住处、活计和心情。对口的活干得快，挨饿会低落，住得不舒心会离开；但只要把日子过好，春秋两季总会有人愿意留下来。
+Every season brings a festival and a small wish from a villager; every year has an omen announced in advance. Open the chronicle to see the goals still ahead in the current age, the story behind each one, and the milestones you have already passed.
 
-## 四季与夜色
+Villagers have names, homes, jobs and moods. The right person works faster, hunger drags them down, and an unhappy resident may leave; but as long as life is good, someone always wants to stay when spring and autumn come around.
 
-天色从清晨到黄昏再到夜晚连续变化，四季轮转；草叶、野花、树冠与湖面跟着换色。夏天午后的湖面泛着波光，秋天草甸变暖，冬天雪落下来，夜里帐篷里的灯与篝火把小镇照得一格一格亮起来。
+## Seasons and Nightfall
 
-![夜晚的 Willowbrook：暖黄的火光、安静下来的小镇与泛蓝的湖面](docs/screenshots/night.webp)
+The light shifts continuously from dawn to day, dusk to night, and the seasons turn in a five-day cycle. Grass, wildflowers, treetops and the lake change color with the seasons. Summer afternoons shimmer on the water, autumn warms the meadows, winter brings snow, and at night campfires and lanterns light up the town tile by tile.
 
-## 现在能玩到什么
+![Willowbrook at night: warm firelight, a quiet town and a blue lake](docs/screenshots/night.webp)
 
-- 从一顶帐篷到三格大帐的营地成长，以及拓土后的第二块土地
-- 伐木、采石、钓鱼、种植、加工、交易与科技研究
-- 村民的性格、心情、请愿、节庆与年景
-- 四季、天气、昼夜，以及每一座建筑工地的施工过程
-- 简体中文与 English 界面，支持存档与读档
+## What You Can Play Today
 
-运行、目录与开发说明见 [DEVELOP.md](./DEVELOP.md)。
+- Grow a camp from a single tent to a three-cell Great Camp, then open a second parcel of land
+- Lumber, stone, fishing, farming, processing, trade and research
+- Villager traits, moods, petitions, festivals and yearly omens
+- Four seasons, weather, day and night, and construction on every building site
+- Simplified Chinese and English interface, with manual and auto saves
+
+See [DEVELOP.md](./DEVELOP.md) for running the project, repository layout and development notes.
