@@ -1,4 +1,5 @@
 /** 驮货以底面为原点，行进时在鞍上，扎营后卸到行帐旁。 */
+import { Color } from 'three/webgpu'
 import type { Vec3 } from '@src/game/models/kit/geometry'
 import { quadSide, tri } from '@src/game/models/kit/light'
 import { PALETTE as C } from '@src/game/models/kit/palette'
@@ -30,32 +31,41 @@ export function pushBedroll(positions: number[], colors: number[], base: Vec3, w
 
 const SADDLE_TOP = 0.14
 
-/** 鞍毯顺着背脊披下去，织边和行帐的三角纹同色。 */
+const SADDLE_TEAL = new Color('#358d8b')
+const SADDLE_CORAL = new Color('#da6044')
+
+/** 鞍毯顺着背脊披下去，奶白滚边上绣琥珀色菱纹。 */
 export function pushSaddle(positions: number[], colors: number[], load: DonkeyLoad): void {
-  pushSlab(positions, colors, [0, SADDLE_TOP - 0.009, -0.028], [0.224, 0.018, 0.35], 0, C.canvasDeep)
+  const cloth = load === 'barrel' ? SADDLE_CORAL : SADDLE_TEAL
+  pushSlab(positions, colors, [0, SADDLE_TOP - 0.009, -0.028], [0.224, 0.018, 0.35], 0, cloth)
   for (const side of [-1, 1]) {
     const hint: Vec3 = [side, 0, 0]
     const edge = (x: number, y: number, length: number): [Vec3, Vec3] => [
       [x * side, y, -0.028 - length], [x * side, y, -0.028 + length],
     ]
     const back = edge(0.112, SADDLE_TOP, 0.175)
-    const bend = edge(0.139, 0.078, 0.163)
-    const hem = edge(0.144, 0.004, 0.143)
-    const rim = edge(0.145, -0.014, 0.138)
-    quadSide(positions, colors, ...bend, back[1], back[0], C.band, 1, hint)
-    quadSide(positions, colors, ...hem, bend[1], bend[0], C.band, 1, hint)
+    const bend = edge(0.157, 0.067, 0.171)
+    const hem = edge(0.164, -0.035, 0.161)
+    const rim = edge(0.164, -0.055, 0.148)
+    quadSide(positions, colors, ...bend, back[1], back[0], cloth, 1, hint)
+    quadSide(positions, colors, ...hem, bend[1], bend[0], cloth, 1, hint)
     quadSide(positions, colors, ...rim, hem[1], hem[0], C.trim, 1, hint)
-    for (const z of [-0.092, -0.028, 0.036]) {
-      tri(positions, colors, [side * 0.146, 0.004, z - 0.026], [side * 0.146, 0.004, z + 0.026],
-        [side * 0.144, 0.041, z], C.pennantLight, 1, hint)
+    for (const z of [-0.117, 0.066]) {
+      const x = side * 0.167
+      quadSide(positions, colors, [x, -0.025, z], [x, 0.012, z + 0.033],
+        [x, 0.049, z], [x, 0.012, z - 0.033], C.pennantLight, 1, hint)
     }
   }
   // 皮带从腹带经两侧扣到货顶，沿货物的外缘收紧。
   const [width, height, z] = pushLoad(positions, colors, load, SADDLE_TOP)
   for (const side of [-1, 1]) {
-    const buckle: Vec3 = [side * 0.15, 0.04, -0.016]
-    pushBeam(positions, colors, [side * 0.125, -0.046, -0.016], buckle, 0.011, C.bark, 5)
-    pushBeam(positions, colors, buckle, [side * width, height, z], 0.01, C.bark, 5)
+    const buckle: Vec3 = [side * 0.166, 0.058, -0.016]
+    pushBeam(positions, colors, [side * 0.166, -0.054, -0.016], buckle, 0.013, C.woodDark, 4)
+    pushBeam(positions, colors, buckle, [side * width, height, z], 0.012, C.woodDark, 4)
+    const x = side * 0.178
+    cap(positions, colors, [
+      [x, 0.037, -0.038], [x, 0.037, 0.006], [x, 0.076, 0.006], [x, 0.076, -0.038],
+    ], [side * 0.186, 0.057, -0.016], C.pennant, [side, 0, 0])
   }
   pushBeam(positions, colors, [-width, height, z], [width, height, z], 0.01, C.bark, 5)
 }
@@ -96,10 +106,10 @@ export function pushLoad(positions: number[], colors: number[], load: DonkeyLoad
 
 /** 领队驮架上的琥珀色三角旗。 */
 export function pushPennant(positions: number[], colors: number[]): void {
-  pushBeam(positions, colors, [0.12, 0.105, -0.16], [0.12, 0.43, -0.16], 0.01, C.woodDark, 5)
-  const top: Vec3 = [0.12, 0.425, -0.16]
-  const fold: Vec3 = [0.194, 0.402, -0.14]
-  const bottom: Vec3 = [0.12, 0.335, -0.16]
+  pushBeam(positions, colors, [0.12, 0.105, -0.16], [0.12, 0.45, -0.16], 0.011, C.woodDark, 5)
+  const top: Vec3 = [0.12, 0.444, -0.16]
+  const fold: Vec3 = [0.205, 0.423, -0.124]
+  const bottom: Vec3 = [0.12, 0.33, -0.16]
   tri(positions, colors, top, fold, bottom, C.pennant, 1, [0, 0, 1])
-  tri(positions, colors, fold, [0.266, 0.382, -0.173], bottom, C.pennantLight, 1, [0, 0, 1])
+  tri(positions, colors, fold, [0.307, 0.39, -0.184], bottom, C.pennantLight, 1, [0, 0, 1])
 }

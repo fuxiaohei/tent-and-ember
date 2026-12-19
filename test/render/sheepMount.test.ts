@@ -46,6 +46,22 @@ describe('绵羊动作', () => {
     }).toEqual({ moving: true, lifted: true, diagonalApart: true, grazing: true })
   })
 
+  it('从吃草转到打盹再出发，抬颈、睁眼，不残留低头或闭眼的姿势', () => {
+    const sheep = mount('graze')
+    const neck = sheep.bone('neck')
+    const eyes = sheep.bone('eyes')
+    sheep.mounted.pose(0.5)
+    const low = neck.position.y
+    sheep.mounted.setAction('rest')
+    sheep.mounted.pose(0.5)
+    const resting = { raised: neck.position.y > low, closed: eyes.scale.y < 0.25 }
+    sheep.mounted.setAction('walk')
+    sheep.mounted.pose(0.5)
+    expect({ ...resting, awake: eyes.scale.y > 0.9 && neck.position.y > low }).toEqual({
+      raised: true, closed: true, awake: true,
+    })
+  })
+
   it('休息时身子贴地、四蹄折住，换回走路不残留趴姿', () => {
     const sheep = mount('rest')
     sheep.mounted.pose(0.5)

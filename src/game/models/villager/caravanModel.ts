@@ -78,10 +78,10 @@ const WALK: readonly CaravanSpot[] = [
 
 /** 休息：驴站成一小堆（领队低头啃草），两人站在旁边；间距拉开，四个机位都不叠 */
 const REST: readonly CaravanSpot[] = [
-  { x: -0.18, z: 0.62, yaw: 0.55 },
-  { x: 0.42, z: 0.28, yaw: -2.35 },
-  { x: -0.34, z: -0.34, yaw: 1.25 },
-  { x: 0.36, z: -0.62, yaw: 1.75 },
+  { x: -0.28, z: 0.59, yaw: 1.46 },
+  { x: 0.41, z: 0.025, yaw: -0.48 },
+  { x: -0.41, z: -0.34, yaw: 0.54 },
+  { x: 0.23, z: -0.64, yaw: -0.7 },
 ]
 
 /** 站位局部点 → 世界（绕 y 转朝向再平移） */
@@ -146,7 +146,7 @@ export function buildCaravan(setup: 'rest' | 'walk'): CaravanSetup {
   return {
     people,
     donkeys,
-    rope: ropeGeometry(hand, halter, setup === 'walk' ? 0.03 : 0.08),
+    rope: ropeGeometry(hand, halter, setup === 'walk' ? 0.03 : 0.052),
   }
 }
 
@@ -188,11 +188,11 @@ const CARGO_SPOTS: readonly CaravanSpot[] = [
   { x: 0.49, z: -0.4, yaw: -0.42 },
 ]
 
-/** 两头驴一头朝外、一头朝帐门，口鼻都避开火塘。 */
+/** 两头驴在火塘两旁相向趴下，口鼻避开锅架。 */
 const CAMP_DONKEY_SCALE = 0.8
 const CAMP_DONKEYS: readonly CaravanSpot[] = [
-  { x: -0.48, z: 0.205, yaw: 0.42 },
-  { x: 0.48, z: 0.25, yaw: -2.85 },
+  { x: -0.49, z: 0.19, yaw: 0.31 },
+  { x: 0.5, z: 0.16, yaw: -0.37 },
 ]
 
 /** 过夜的驻扎：一顶行帐 + 一堆火 + 两头趴着的驴，位置都以格心为原点 */

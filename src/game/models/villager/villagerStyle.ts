@@ -1,7 +1,7 @@
 /**
  * 村民的造型词表与比例：部件有哪几种、各几档颜色、运动骨架怎么摆。
  *
- * 村里的孩子和年轻人：头大、肩窄、手脚粗短（约四个头高），穿的是洗旧的粗布衣 ——
+ * 村里的孩子和年轻人：头大、肩窄、手脚粗短（约三个头高），穿的是洗旧的粗布衣 ——
  * 没有礼服大衣和正经包袋，只有补丁、围裙、竹篓。
  *
  * 配方（抽哪一套）在 `villagerRecipe.ts`，几何在 `villagerModel.ts`，
@@ -31,28 +31,28 @@ export const VILLAGER_PACKS: readonly VillagerPack[] = ['none', 'basket', 'pouch
 export const VILLAGER_FEET: readonly VillagerFoot[] = ['shoe', 'bare']
 /** 色板：配方存下标。粗布色都洗淡一档，别太浓 —— 浓色是衣裳新，淡色才是家常穿旧的 */
 export const SKIN_TONES = [
-  new Color('#f2cda8'),
-  new Color('#e6b58d'),
-  new Color('#cd9770'),
-  new Color('#a9744e'),
+  new Color('#ffdab3'),
+  new Color('#f3bc92'),
+  new Color('#dc9e74'),
+  new Color('#b77c59'),
 ] as const
 
 export const HAIR_COLORS = [
-  new Color('#4a3626'),
-  new Color('#6b4a2f'),
-  new Color('#2e2620'),
-  new Color('#c9a35c'),
-  new Color('#8f8578'),
+  new Color('#54372d'),
+  new Color('#804931'),
+  new Color('#392c32'),
+  new Color('#da9d50'),
+  new Color('#81757a'),
 ] as const
 
 export const SHIRT_COLORS = [
-  new Color('#d87845'),
-  new Color('#89a46c'),
-  new Color('#7ea8b8'),
-  new Color('#e8bd5c'),
-  new Color('#c98278'),
-  new Color('#a288b4'),
-  new Color('#dccfae'),
+  new Color('#e4804d'),
+  new Color('#71a779'),
+  new Color('#599fb5'),
+  new Color('#f3ba49'),
+  new Color('#de7c73'),
+  new Color('#aa89c9'),
+  new Color('#f0d9a8'),
 ] as const
 
 export const PANTS_COLORS = [
@@ -68,15 +68,17 @@ export const SHOE_COLORS = [new Color('#8a6a48'), new Color('#6b5540')] as const
 /** 帽子按帽种各有一档；bare 是空表（不戴帽子） */
 export const HAT_COLORS: Record<VillagerHat, readonly Color[]> = {
   bare: [],
-  straw: [new Color('#d9bd90'), new Color('#c9a878')],
-  cap: [new Color('#cc6a52'), new Color('#7699a8'), new Color('#89a46c')],
+  straw: [new Color('#f0c882'), new Color('#e3ad63')],
+  cap: [new Color('#d5644c'), new Color('#6699af'), new Color('#76a66a')],
   // 红头巾赤陶红系、宽沿帽棕黄系，都按粗布的洗淡口径
-  bandana: [new Color('#c0654e'), new Color('#a45543')],
-  wide: [new Color('#b39062'), new Color('#8c7a5c')],
+  bandana: [new Color('#e3644c'), new Color('#bd5042')],
+  wide: [new Color('#d2a16a'), new Color('#af885e')],
 }
 
-/** 腮红：四个人一块暖色，脸才不是一块木头 */
-export const BLUSH = new Color('#d98a6e')
+export const BLUSH = new Color('#fc907c')
+export const EYE_COLOR = new Color('#34232a')
+export const HEAD_WIDTH = 1.48
+export const HEAD_HEIGHT = 1.32
 
 /** 体型对几何的两档缩放：横向宽度与纵向高度 */
 export interface BuildShape {
@@ -94,12 +96,13 @@ export const BUILD_SHAPES: Record<VillagerBuild, BuildShape> = {
  * 运动骨架：每根骨头的名字、父骨与关节位置（父骨局部、绑定姿态）。
  * 部件几何按骨头分组（`villagerModel.ts`），渲染端把骨头摆成关节树再做动作。
  *
- * 比例：脚底 y = 0，髋 0.21、肩 0.375、头顶 0.53 —— 约四个头高。
+ * 比例：脚底 y = 0，髋 0.21、肩 0.375、露发时头顶约 0.59。
  */
 export type VillagerBoneName =
   | 'hips'
   | 'chest'
   | 'head'
+  | 'eyes'
   | 'armL'
   | 'foreArmL'
   | 'armR'
@@ -119,7 +122,8 @@ export interface VillagerBoneSpec {
 export const VILLAGER_BONES: readonly VillagerBoneSpec[] = [
   { name: 'hips', parent: null, pivot: [0, 0.21, 0] },
   { name: 'chest', parent: 'hips', pivot: [0, 0.05, 0] },
-  { name: 'head', parent: 'chest', pivot: [0, 0.145, 0] },
+  { name: 'head', parent: 'chest', pivot: [0, 0.126, 0] },
+  { name: 'eyes', parent: 'head', pivot: [0, 0.061 * HEAD_HEIGHT, 0] },
   { name: 'armL', parent: 'chest', pivot: [0.076, 0.115, 0] },
   { name: 'foreArmL', parent: 'armL', pivot: [0, -0.092, 0] },
   { name: 'armR', parent: 'chest', pivot: [-0.076, 0.115, 0] },

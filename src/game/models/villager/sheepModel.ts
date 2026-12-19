@@ -1,16 +1,17 @@
 /**
- * 绵羊：亮奶白的毛团、暖栗色的脸和细腿，尾端一小撮毛。
+ * 绵羊：云朵般的卷毛、栗色圆脸、桃色垂耳和短靴般的蹄子。
  *
  * 两种毛量：旺毛（身子蓬成一团，脖子围一圈毛）与剪毛后（只留贴身的短毛，肩背窄一圈、
- * 脖子和细腿都露出来）。亮眼白、粉耳内、腮红和浅口鼻固定，毛色跟种子走。
+ * 脖子和腿都露出来）。亮眼睛、粉耳内、腮红和浅口鼻固定，毛色跟种子走。
  * 部件画在**骨头局部坐标**（原点 = 关节），与 `donkeyModel.ts` 同一套假光照；
  * 运动骨架的另一半在 `render/sheepMount.ts`。
  *
- * 比例对齐小人：肩高约 0.35、旺毛背顶 ≈ 0.44、头顶 ≈ 0.49；
+ * 比例对齐小人：肩高约 0.35、旺毛背顶 ≈ 0.45、头顶 ≈ 0.53；
  * 面数按「旺毛 700–900、剪毛后 350–550 三角面」的预算铺（`test/models/villager/sheepModel.test.ts` 守）。
  */
 import { Color, type BufferGeometry } from 'three/webgpu'
 import { mulberry32 } from '@src/game/core/random'
+import { pushAnimalEyes } from './animalEyes'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import { cap, oval, pushBeam, wrap } from '@src/game/models/kit/primitives'
 import { tri } from '@src/game/models/kit/light'
@@ -54,15 +55,13 @@ const SHEEP_WOOL_COLORS: Record<SheepWoolTone, SheepWoolColors> = {
 }
 
 /** 脸、眼、耳、蹄：三种毛色共用 */
-const SHEEP_FACE = new Color('#6f4a31')
-const SHEEP_FACE_DARK = new Color('#52331f')
-const SHEEP_MUZZLE = new Color('#f7ddc8')
-const SHEEP_HOOF = new Color('#4d3324')
-const SHEEP_EAR_INNER = new Color('#f7a795')
-const SHEEP_BLUSH = new Color('#f39d8c')
-const SHEEP_EYE_WHITE = new Color('#fffaf1')
-const SHEEP_EYE = new Color('#342419')
-const SHEEP_HIGHLIGHT = new Color('#ffffff')
+const SHEEP_FACE = new Color('#a36a49')
+const SHEEP_FACE_DARK = new Color('#76452f')
+const SHEEP_MUZZLE = new Color('#ffe1be')
+const SHEEP_HOOF = new Color('#53362e')
+const SHEEP_EAR_INNER = new Color('#ffac9b')
+const SHEEP_BLUSH = new Color('#ff9989')
+const SHEEP_NOSE = new Color('#793f39')
 const DOWN: Vec3 = [0, -1, 0]
 
 /** 一头羊的毛色；同一种子永远同一头（`mulberry32` 的抽取顺序就是字段顺序） */
@@ -90,13 +89,14 @@ export interface SheepBone {
 }
 
 /**
- * 羊骨架：躯干一根主骨，颈 → 头 → 双耳，尾，四条腿各两节（大腿 + 小腿带蹄）。
+ * 羊骨架：躯干一根主骨，颈 → 头 → 双眼和双耳，尾，四条腿各两节（大腿 + 小腿带蹄）。
  * 比例：脚底 y = 0、髋 0.20、颈根 0.30、头关节 0.385。
  */
 export type SheepBoneName =
   | 'body'
   | 'neck'
   | 'head'
+  | 'eyes'
   | 'earL'
   | 'earR'
   | 'tail'
@@ -109,13 +109,16 @@ export type SheepBoneName =
   | 'legBR'
   | 'shinBR'
 
+const HEAD_PIVOT: Vec3 = [0, 0.085, 0.106]
+
 export const SHEEP_BONES: readonly SheepBone[] = [
   { name: 'body', parent: null, pivot: [0, 0.26, 0] },
   { name: 'neck', parent: 'body', pivot: [0, 0.04, 0.16] },
-  { name: 'head', parent: 'neck', pivot: [0, 0.085, 0.085] },
-  { name: 'earL', parent: 'head', pivot: [0.045, 0.03, 0] },
-  { name: 'earR', parent: 'head', pivot: [-0.045, 0.03, 0] },
-  { name: 'tail', parent: 'body', pivot: [0, 0.02, -0.2] },
+  { name: 'head', parent: 'neck', pivot: HEAD_PIVOT },
+  { name: 'eyes', parent: 'head', pivot: [0, 0.009, 0] },
+  { name: 'earL', parent: 'head', pivot: [0.08, 0.036, 0.005] },
+  { name: 'earR', parent: 'head', pivot: [-0.08, 0.036, 0.005] },
+  { name: 'tail', parent: 'body', pivot: [0, 0.018, -0.21] },
   { name: 'legFL', parent: 'body', pivot: [0.085, -0.06, 0.12] },
   { name: 'shinFL', parent: 'legFL', pivot: [0, -0.08, 0.006] },
   { name: 'legFR', parent: 'body', pivot: [-0.085, -0.06, 0.12] },
@@ -141,10 +144,7 @@ export interface SheepFigure {
 
 type Draw = (positions: number[], colors: number[]) => void
 
-/**
- * 一团羊毛：两圈收口、顶上一撮，像小云朵一样叠在身子上。
- * 每个毛团 32 个三角面，上面亮、侧面暖、底面深。
- */
+/** 毛团的中圈与上下圈错开半格，轮廓从腹面到背面逐渐收圆。 */
 function pushWoolTuft(
   positions: number[],
   colors: number[],
@@ -154,10 +154,17 @@ function pushWoolTuft(
 ): void {
   const [cx, cy, cz] = center
   const [rx, ry, rz] = radius
-  const belly = oval(cy - ry * 0.5, rx * 0.82, rz * 0.82, cz, cx)
-  const crown = oval(cy + ry * 0.25, rx * 0.92, rz * 0.92, cz, cx)
+  const ring = (height: number, width: number, offset: number): Vec3[] =>
+    Array.from({ length: 6 }, (_, index) => {
+      const angle = (index + offset) * Math.PI / 3
+      return [cx + Math.cos(angle) * rx * width, cy + height * ry, cz + Math.sin(angle) * rz * width]
+    })
+  const belly = ring(-0.65, 0.78, 0.5)
+  const middle = ring(0, 1, 0)
+  const crown = ring(0.68, 0.77, -0.5)
   cap(positions, colors, belly, [cx, cy - ry, cz], wool.deep, DOWN)
-  wrap(positions, colors, belly, crown, wool.shade)
+  wrap(positions, colors, belly, middle, wool.shade)
+  wrap(positions, colors, middle, crown, wool.light)
   cap(positions, colors, crown, [cx, cy + ry, cz], wool.light)
 }
 
@@ -169,75 +176,64 @@ function pushBody(
   shorn: boolean,
 ): void {
   if (shorn) {
-    const belly = oval(-0.06, 0.08, 0.15, -0.005)
-    const lower = oval(-0.015, 0.095, 0.18, -0.008)
-    const upper = oval(0.03, 0.087, 0.16, -0.012)
-    const back = oval(0.055, 0.072, 0.14, -0.016)
-    cap(positions, colors, belly, [0, -0.078, -0.005], wool.skinDark, DOWN)
+    const belly = oval(-0.073, 0.098, 0.161, -0.005)
+    const lower = oval(-0.025, 0.124, 0.196, -0.008)
+    const upper = oval(0.04, 0.122, 0.194, -0.012)
+    const back = oval(0.084, 0.086, 0.155, -0.016)
+    cap(positions, colors, belly, [0, -0.097, -0.005], wool.skinDark, DOWN)
     wrap(positions, colors, belly, lower, wool.skinDark)
-    wrap(positions, colors, lower, upper, wool.skinDark)
-    wrap(positions, colors, upper, back, wool.skin)
-    cap(positions, colors, back, [0, 0.078, -0.016], wool.skin)
+    wrap(positions, colors, lower, upper, wool.skin)
+    wrap(positions, colors, upper, back, wool.shade)
+    cap(positions, colors, back, [0, 0.106, -0.016], wool.shade)
     return
   }
-  const belly = oval(-0.07, 0.125, 0.18, -0.005)
-  const lower = oval(-0.015, 0.15, 0.22, -0.008)
-  const upper = oval(0.04, 0.14, 0.2, -0.012)
-  const back = oval(0.075, 0.115, 0.175, -0.018)
-  cap(positions, colors, belly, [0, -0.095, -0.005], wool.deep, DOWN)
-  wrap(positions, colors, belly, lower, wool.deep)
-  wrap(positions, colors, lower, upper, wool.shade)
-  wrap(positions, colors, upper, back, wool.light)
-  cap(positions, colors, back, [0, 0.1, -0.018], wool.light)
+  const belly = oval(-0.094, 0.128, 0.179, -0.005)
+  const back = oval(0.056, 0.149, 0.21, -0.012)
+  cap(positions, colors, belly, [0, -0.132, -0.005], wool.deep, DOWN)
+  wrap(positions, colors, belly, back, wool.shade)
+  cap(positions, colors, back, [0, 0.137, -0.018], wool.light)
 }
 
-/** 背上三团、两胁、肩侧、胸口和腚后各堆一团，轮廓才是一朵云 */
+/** 背毛和两胁的毛团错开，俯视时轮廓连在一起。 */
 function pushFleece(
   positions: number[],
   colors: number[],
   wool: SheepWoolColors,
 ): void {
-  const tufts: readonly [Vec3, Vec3][] = [
-    [[0, 0.112, -0.155], [0.08, 0.052, 0.072]],
-    [[0, 0.125, -0.045], [0.09, 0.056, 0.078]],
-    [[0, 0.11, 0.065], [0.08, 0.052, 0.07]],
-    [[0.13, 0.025, -0.075], [0.06, 0.07, 0.095]],
-    [[-0.13, 0.025, -0.075], [0.06, 0.07, 0.095]],
-    [[0.1, 0.04, 0.075], [0.05, 0.055, 0.065]],
-    [[-0.1, 0.04, 0.075], [0.05, 0.055, 0.065]],
-    [[0, 0.05, 0.195], [0.075, 0.065, 0.06]],
-    [[0, 0.045, -0.205], [0.07, 0.07, 0.05]],
-  ]
-  for (const [center, radius] of tufts) pushWoolTuft(positions, colors, center, radius, wool)
+  pushWoolTuft(positions, colors, [0.008, 0.07, -0.111], [0.163, 0.117, 0.171], wool)
+  pushWoolTuft(positions, colors, [-0.008, 0.077, 0.06], [0.166, 0.124, 0.174], wool)
+  for (const side of [-1, 1]) {
+    pushWoolTuft(positions, colors, [side * 0.098, 0.014, -0.141], [0.117, 0.14, 0.132], wool)
+    pushWoolTuft(positions, colors, [side * 0.126, 0.016, -0.009], [0.113, 0.153, 0.129], wool)
+    pushWoolTuft(positions, colors, [side * 0.103, 0.013, 0.128], [0.112, 0.14, 0.131], wool)
+  }
 }
 
 function pushLeg(positions: number[], colors: number[], upper: boolean): void {
   if (upper) {
-    pushBeam(positions, colors, [0, 0.01, -0.004], [0, -0.07, 0.006], 0.024, SHEEP_FACE, 6)
+    pushBeam(positions, colors, [0, 0.034, -0.004], [0, -0.08, 0.006], 0.035, SHEEP_FACE, 4, SHEEP_FACE)
     return
   }
-  pushBeam(positions, colors, [0, 0.008, 0], [0, -0.092, 0.004], 0.016, SHEEP_FACE, 6)
-  const sole = oval(-0.12, 0.023, 0.027, 0.007)
-  wrap(positions, colors, sole, oval(-0.09, 0.019, 0.023, 0.003), SHEEP_HOOF)
+  pushBeam(positions, colors, [0, 0.012, 0], [0, -0.086, 0.004], 0.026, SHEEP_FACE_DARK, 6)
+  const sole = oval(-0.12, 0.032, 0.039, 0.01)
+  wrap(positions, colors, sole, oval(-0.078, 0.027, 0.028, 0.004), SHEEP_HOOF)
   cap(positions, colors, sole, [0, -0.12, 0.015], SHEEP_HOOF, DOWN)
 }
 
 function pushEar(positions: number[], colors: number[], sign: 1 | -1): void {
-  const root: Vec3[] = [
-    [sign * 0.004, 0.026, 0.005],
-    [sign * 0.012, 0.004, 0.032],
-    [sign * 0.004, -0.02, 0.005],
-    [sign * 0.006, 0.006, -0.026],
+  const rim: Vec3[] = [
+    [0, 0, 0], [sign * 0.046, 0.018, -0.012], [sign * 0.09, 0.008, -0.019],
+    [sign * 0.126, -0.02, -0.009], [sign * 0.118, -0.041, 0.008],
+    [sign * 0.082, -0.051, 0.02], [sign * 0.037, -0.032, 0.018],
   ]
-  const tip: Vec3 = [sign * 0.105, -0.028, -0.012]
-  cap(positions, colors, root, tip, SHEEP_FACE, [sign * 0.3, 0.8, 0.4])
-  // 耳内：朝外的一小片浅色，长在耳的正面
+  const front: Vec3 = [0, 0.6, 1]
+  cap(positions, colors, rim, [sign * 0.059, 0.005, 0.022], SHEEP_FACE, front)
+  cap(positions, colors, rim, [sign * 0.056, -0.022, -0.022], SHEEP_FACE_DARK, [0, -0.6, -1])
   const inner: Vec3[] = [
-    [sign * 0.022, 0.017, 0.02],
-    [sign * 0.065, 0.004, 0.014],
-    [sign * 0.028, -0.006, 0.016],
+    [sign * 0.025, 0, 0.013], [sign * 0.062, 0.008, 0.017], [sign * 0.109, -0.021, 0.007],
+    [sign * 0.088, -0.036, 0.019], [sign * 0.052, -0.024, 0.022],
   ]
-  cap(positions, colors, inner, [sign * 0.052, 0.002, 0.027], SHEEP_EAR_INNER, [sign * 0.3, 0.8, 0.5])
+  cap(positions, colors, inner, [sign * 0.059, 0.005, 0.024], SHEEP_EAR_INNER, front)
 }
 
 function pushHead(
@@ -246,63 +242,44 @@ function pushHead(
   wool: SheepWoolColors,
   shorn: boolean,
 ): void {
-  const jaw = oval(-0.045, 0.045, 0.047, 0.025)
-  const cheeks = oval(0, 0.059, 0.059, 0.012)
-  const brow = oval(0.043, 0.047, 0.05, 0.002)
-  cap(positions, colors, jaw, [0, -0.06, 0.03], SHEEP_FACE_DARK, DOWN)
+  const jaw = oval(-0.072, 0.072, 0.063, 0.027)
+  const cheeks = oval(-0.031, 0.107, 0.084, 0.018)
+  const brow = oval(0.036, 0.107, 0.084, 0.018)
+  const crown = oval(0.075, 0.082, 0.072, 0.008)
+  cap(positions, colors, jaw, [0, -0.088, 0.028], SHEEP_FACE_DARK, DOWN)
   wrap(positions, colors, jaw, cheeks, SHEEP_FACE)
   wrap(positions, colors, cheeks, brow, SHEEP_FACE)
-  cap(positions, colors, brow, [0, 0.062, 0], SHEEP_FACE)
+  wrap(positions, colors, brow, crown, SHEEP_FACE)
+  cap(positions, colors, crown, [0, 0.087, 0], SHEEP_FACE)
 
-  // 浅口鼻：鼻子和嘴一圈比脸浅，远看也知道脸朝哪边
-  const lip = oval(-0.05, 0.033, 0.032, 0.082)
-  const nose = oval(-0.018, 0.042, 0.038, 0.093)
-  cap(positions, colors, lip, [0, -0.063, 0.085], SHEEP_MUZZLE, DOWN)
+  const lip = oval(-0.064, 0.052, 0.031, 0.104)
+  const nose = oval(-0.032, 0.06, 0.04, 0.102)
+  cap(positions, colors, lip, [0, -0.078, 0.104], SHEEP_MUZZLE, DOWN)
   wrap(positions, colors, lip, nose, SHEEP_MUZZLE)
-  cap(positions, colors, nose, [0, 0.028, 0.07], SHEEP_MUZZLE)
+  cap(positions, colors, nose, [0, -0.004, 0.099], SHEEP_MUZZLE)
+  const front: Vec3 = [0, 0.35, 1]
+  cap(positions, colors, [
+    [-0.02, -0.024, 0.134], [-0.011, -0.017, 0.126], [0.011, -0.017, 0.126],
+    [0.02, -0.024, 0.134], [0, -0.041, 0.143],
+  ], [0, -0.027, 0.15], SHEEP_NOSE, front)
   for (const side of [-1, 1]) {
-    const x = side * 0.018
+    const corner: Vec3 = [side * 0.014, -0.055, 0.14]
+    tri(positions, colors, [0, -0.038, 0.145], [0, -0.047, 0.141], corner, SHEEP_NOSE, 1, front)
+    tri(positions, colors, corner, [side * 0.009, -0.05, 0.142], [side * 0.028, -0.045, 0.141], SHEEP_NOSE, 1, front)
+
     cap(positions, colors, [
-      [x - 0.008, -0.028, 0.132],
-      [x, -0.016, 0.122],
-      [x + 0.008, -0.028, 0.132],
-      [x, -0.04, 0.13],
-    ], [x, -0.027, 0.135], SHEEP_FACE_DARK, [0, 0, 1])
-  }
-
-  for (const side of [-1, 1]) {
-    const face: Vec3 = [side, 0, 1]
-    const eye = (u: number, y: number, lift = 0): Vec3 => [side * (0.045 + u + lift), y, 0.057 - u + lift]
-    // 白眼球 + 深瞳 + 高光：深色脸上眼睛也能读出来
-    const white = [eye(-0.011, 0.014), eye(-0.0085, 0.0285), eye(0.0055, 0.0305), eye(0.012, 0.018), eye(0.002, 0.006)]
-    cap(positions, colors, white, eye(0, 0.019, 0.0025), SHEEP_EYE_WHITE, face)
-    const pupil = [
-      eye(-0.0055, 0.013, 0.004),
-      eye(-0.0035, 0.0235, 0.004),
-      eye(0.004, 0.025, 0.004),
-      eye(0.0065, 0.017, 0.004),
-      eye(0.001, 0.008, 0.004),
-    ]
-    cap(positions, colors, pupil, eye(0, 0.018, 0.007), SHEEP_EYE, face)
-    tri(positions, colors, eye(-0.003, 0.023, 0.007), eye(0.001, 0.0235, 0.007), eye(-0.001, 0.018, 0.007), SHEEP_HIGHLIGHT, 1, face, true)
-
-    // 腮红：一丁点暖粉，脸不至于全是深色
-    const blush: Vec3[] = [
-      [side * 0.053, -0.002, 0.039],
-      [side * 0.059, -0.01, 0.031],
-      [side * 0.051, -0.023, 0.036],
-      [side * 0.044, -0.014, 0.044],
-    ]
-    cap(positions, colors, blush, [side * 0.058, -0.012, 0.041], SHEEP_BLUSH, [side, 0, 0.7])
+      [side * 0.066, -0.024, 0.097], [side * 0.074, -0.016, 0.089], [side * 0.088, -0.016, 0.075],
+      [side * 0.095, -0.024, 0.068], [side * 0.088, -0.032, 0.075], [side * 0.074, -0.032, 0.089],
+    ], [side * 0.083, -0.024, 0.086], SHEEP_BLUSH, [side, 0, 1])
   }
 
   if (shorn) {
     // 剪毛后头顶还留一小撮短毛，轮廓上仍认得出是羊
-    pushWoolTuft(positions, colors, [0, 0.05, -0.004], [0.042, 0.028, 0.042], wool)
+    pushWoolTuft(positions, colors, [0, 0.077, 0.018], [0.084, 0.038, 0.078], wool)
   } else {
-    pushWoolTuft(positions, colors, [0, 0.058, -0.005], [0.07, 0.046, 0.062], wool)
-    // 额前一小撮刘海，正脸更亮、更像一只软乎乎的羊
-    pushWoolTuft(positions, colors, [0, 0.05, 0.045], [0.045, 0.03, 0.038], wool)
+    pushWoolTuft(positions, colors, [0, 0.076, -0.006], [0.135, 0.071, 0.116], wool)
+    pushWoolTuft(positions, colors, [-0.039, 0.089, 0.067], [0.084, 0.06, 0.069], wool)
+    pushWoolTuft(positions, colors, [0.056, 0.078, 0.067], [0.071, 0.048, 0.065], wool)
   }
 }
 
@@ -324,25 +301,21 @@ export function buildSheepGeometry(
   })
 
   into('neck', (positions, colors) => {
-    pushBeam(positions, colors, [0, -0.015, -0.015], [0, 0.085, 0.085], 0.033, wool.skin, 6)
-    if (!shorn) {
-      pushWoolTuft(positions, colors, [0, 0.005, 0.02], [0.085, 0.075, 0.075], wool)
-      pushWoolTuft(positions, colors, [0, 0.055, 0.055], [0.065, 0.055, 0.055], wool)
-    }
+    pushBeam(positions, colors, [0, -0.015, -0.015], HEAD_PIVOT, 0.058, wool.skin, 6)
+    if (!shorn) pushWoolTuft(positions, colors, [0, -0.007, 0.037], [0.134, 0.135, 0.114], wool)
   })
 
   into('head', (positions, colors) => pushHead(positions, colors, wool, shorn))
+  into('eyes', (positions, colors) => pushAnimalEyes(positions, colors, 0.065, 0.098))
   into('earL', (positions, colors) => pushEar(positions, colors, 1))
   into('earR', (positions, colors) => pushEar(positions, colors, -1))
 
   into('tail', (positions, colors) => {
     if (shorn) {
-      pushBeam(positions, colors, [0, 0.005, 0], [0, -0.065, -0.015], 0.014, wool.skinDark, 6)
-      const tip = oval(-0.073, 0.019, 0.019, -0.016)
-      cap(positions, colors, tip, [0, -0.1, -0.02], wool.light, DOWN)
+      pushWoolTuft(positions, colors, [0, -0.025, -0.014], [0.036, 0.053, 0.037], wool)
       return
     }
-    pushWoolTuft(positions, colors, [0, -0.035, -0.012], [0.045, 0.055, 0.05], wool)
+    pushWoolTuft(positions, colors, [0, 0.001, -0.05], [0.064, 0.071, 0.073], wool)
   })
 
   for (const leg of ['legFL', 'legFR', 'legBL', 'legBR'] as const) {

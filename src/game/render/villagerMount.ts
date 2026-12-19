@@ -22,6 +22,7 @@ import {
 } from 'three/webgpu'
 import { attribute } from 'three/tsl'
 import { buildSkinGeometry } from '@src/game/models/kit/skin'
+import { eyeOpenness } from '@src/game/render/quadrupedGait'
 import type { VillagerFigure } from '@src/game/models/villager/villagerModel'
 import { CART_AXLE_Z, CART_RADIUS, type VillagerCart } from '@src/game/models/villager/villagerCart'
 import type { VillagerAction } from '@src/game/core/villagerAction'
@@ -116,6 +117,7 @@ export function mountVillager(
   const hips = joint('hips')
   const chest = joint('chest')
   const head = joint('head')
+  const eyes = joint('eyes')
   const armL = joint('armL')
   const armR = joint('armR')
   const foreArmL = joint('foreArmL')
@@ -150,6 +152,7 @@ export function mountVillager(
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)
       hips.position.y = hipsY
+      eyes.scale.y = eyeOpenness(seconds, false)
 
       if (action === 'idle') {
         // 重心左右换脚 + 呼吸起伏
@@ -160,7 +163,8 @@ export function mountVillager(
         chest.rotation.y = Math.sin(seconds * 0.6) * 0.05
         // 东张西望
         head.rotation.y = Math.sin(seconds * 0.42 + 1.1) * 0.3
-        head.rotation.x = Math.sin(seconds * 0.55) * 0.07
+        head.rotation.x = -0.17 + Math.sin(seconds * 0.55) * 0.055
+        head.rotation.z = Math.sin(seconds * 0.67 + 0.4) * 0.065
         // 双臂交替轻摆，肘微屈
         armL.rotation.x = Math.sin(seconds * 1.1 + 0.5) * 0.12
         armR.rotation.x = Math.sin(seconds * 1.1 + 0.5 + Math.PI) * 0.12
@@ -192,7 +196,9 @@ export function mountVillager(
         hips.position.y = hipsY + Math.abs(Math.cos(seconds * 5.4)) * 0.012
         chest.rotation.x = 0.08
         chest.rotation.y = stride * 0.05
+        head.rotation.x = -0.23 + Math.sin(seconds * 10.8 + 0.5) * 0.025
         head.rotation.y = stride * 0.06
+        head.rotation.z = stride * 0.044
         return
       }
 
@@ -208,7 +214,7 @@ export function mountVillager(
         foreArmL.rotation.x = -0.3
         foreArmR.rotation.x = -0.3
         chest.rotation.x = 0.2 + stride * 0.012
-        head.rotation.x = -0.14
+        head.rotation.x = -0.29
         head.rotation.y = stride * 0.06
         legL.rotation.x = -stride * 0.42
         legR.rotation.x = stride * 0.42
@@ -240,7 +246,7 @@ export function mountVillager(
         // 斧头从脑后抡到木桩上：举起慢、落下快，靠 beat 的余弦曲线
         const strike = beat(seconds, 2.4)
         armR.rotation.x = -2.35 + strike * 2.7
-        armR.rotation.z = -0.12
+        armR.rotation.z = -0.33 + strike * 0.21
         foreArmR.rotation.x = -0.32 - strike * 0.18
         // 左手扶着木头
         armL.rotation.x = -0.55 + strike * 0.15
@@ -248,7 +254,7 @@ export function mountVillager(
         foreArmL.rotation.x = -0.85
         chest.rotation.x = 0.1 + strike * 0.26
         chest.rotation.y = 0.08
-        head.rotation.x = 0.18 + strike * 0.12
+        head.rotation.x = -0.12 + strike * 0.21
         hips.position.y = hipsY - strike * 0.012
         legL.rotation.x = -0.14
         legR.rotation.x = 0.14
@@ -259,14 +265,14 @@ export function mountVillager(
         // 双手抡镐：举得更高、砸得更沉，上身跟着带一点扭腰
         const strike = beat(seconds, 2)
         armR.rotation.x = -2.6 + strike * 2.95
-        armR.rotation.z = -0.26
+        armR.rotation.z = -0.42 + strike * 0.16
         foreArmR.rotation.x = -0.4 - strike * 0.15
         armL.rotation.x = -2.45 + strike * 2.75
-        armL.rotation.z = 0.26
+        armL.rotation.z = 0.42 - strike * 0.16
         foreArmL.rotation.x = -0.4 - strike * 0.15
         chest.rotation.x = 0.08 + strike * 0.3
         chest.rotation.y = -0.1 + strike * 0.06
-        head.rotation.x = 0.24 + strike * 0.14
+        head.rotation.x = -0.13 + strike * 0.25
         hips.position.y = hipsY - strike * 0.016
         legL.rotation.x = -0.2
         legR.rotation.x = 0.2
@@ -284,7 +290,7 @@ export function mountVillager(
         foreArmL.rotation.x = -0.55
         chest.rotation.x = 0.05 + breathe * 0.015
         chest.rotation.y = 0.04
-        head.rotation.x = 0.22
+        head.rotation.x = 0.045 + breathe * 0.03
         head.rotation.y = breathe * 0.12
         legL.rotation.x = -0.07
         legR.rotation.x = 0.07
@@ -302,7 +308,7 @@ export function mountVillager(
         foreArmL.rotation.x = -0.4 - pick * 0.28
         chest.rotation.x = 0.17 + pick * 0.05
         chest.rotation.y = -0.07 + pick * 0.1
-        head.rotation.x = 0.28
+        head.rotation.x = 0.04 + pick * 0.08
         head.rotation.y = -0.1 + pick * 0.05
         hips.position.y = hipsY - pick * 0.008
         legL.rotation.x = -0.09
@@ -319,7 +325,7 @@ export function mountVillager(
       armL.rotation.z = 0.24
       foreArmL.rotation.x = -0.72
       chest.rotation.x = 0.12 + strike * 0.06
-      head.rotation.x = 0.2 + strike * 0.06
+      head.rotation.x = 0.03 + strike * 0.08
       hips.position.y = hipsY - strike * 0.006
       legL.rotation.x = -0.1
       legR.rotation.x = 0.1

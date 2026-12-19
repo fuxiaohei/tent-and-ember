@@ -22,11 +22,13 @@ import {
 import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 import {
+  GRAZE_DROP,
   GRAZE_HEAD_X,
   GRAZE_NECK_X,
+  WALK_HEAD_X,
   type DonkeyFigure,
 } from '@src/game/models/villager/donkeyModel'
-import { flick, walkLeg, type QuadrupedLeg } from '@src/game/render/quadrupedGait'
+import { eyeOpenness, flick, walkLeg, type QuadrupedLeg } from '@src/game/render/quadrupedGait'
 
 export interface DonkeyMountOptions {
   /** 建好的几何登记到哪（换样张时统一释放） */
@@ -109,6 +111,7 @@ export function mountDonkey(
   const bodyJoint = joint('body')
   const neck = joint('neck')
   const head = joint('head')
+  const eyes = joint('eyes')
   const earL = joint('earL')
   const earR = joint('earR')
   const tail = joint('tail')
@@ -137,6 +140,7 @@ export function mountDonkey(
     shinBR,
   ]
   const bodyY = bindY.get('body')!
+  const neckY = bindY.get('neck')!
   let action = options.action ?? 'idle'
   const grazing = options.grazing ?? false
   const lying = options.lying ?? false
@@ -149,6 +153,8 @@ export function mountDonkey(
       // 先归零再摆：换动作、换相位都不会留着上一帧的残留
       for (const bone of swing) bone.rotation.set(0, 0, 0)
       bodyJoint.position.y = bodyY
+      neck.position.y = neckY
+      eyes.scale.y = eyeOpenness(seconds, lying && action !== 'walk')
 
       if (action === 'walk') {
         const step = (leg: QuadrupedLeg, thigh: Object3D, shin: Object3D): void => {
@@ -167,13 +173,16 @@ export function mountDonkey(
         bodyJoint.rotation.z = Math.sin(w + 0.4) * 0.016
         neck.rotation.x = -0.04 + Math.sin(w * 2 + 0.6) * 0.022
         neck.rotation.y = Math.sin(w + 0.2) * 0.02
-        head.rotation.x = 0.06 - Math.sin(w * 2 + 0.15) * 0.028
-        head.rotation.y = Math.sin(w + 1.1) * 0.03
+        head.rotation.x = WALK_HEAD_X - Math.sin(w * 2 + 0.15) * 0.044
+        head.rotation.y = Math.sin(w + 1.1) * 0.05
+        head.rotation.z = Math.sin(w - 0.3) * 0.04
         // 尾巴和耳朵慢半拍跟上
         tail.rotation.x = -0.3 + Math.sin(w - 0.5) * 0.1
         tail.rotation.z = Math.sin(w + 1.3) * 0.12
-        earL.rotation.x = -0.12 + Math.sin(w * 2 - 0.7) * 0.035
-        earR.rotation.x = -0.12 + Math.sin(w * 2 - 0.45) * 0.035
+        earL.rotation.x = Math.sin(w * 2 - 0.7) * 0.095
+        earR.rotation.x = Math.sin(w * 2 - 0.45) * 0.095
+        earL.rotation.z = -0.12 + flick(seconds, 1.7, 0.3) * 0.23
+        earR.rotation.z = 0.12 - flick(seconds, 1.3, 2.1) * 0.23
         return
       }
 
@@ -191,14 +200,15 @@ export function mountDonkey(
         shinBL.rotation.x = -2.85
         shinBR.rotation.x = -2.9
         neck.rotation.x = 0.06 + Math.sin(seconds * 0.32) * 0.035
-        head.rotation.x = 0.15 + Math.sin(seconds * 0.4) * 0.04
+        head.rotation.x = -0.1 + Math.sin(seconds * 0.4) * 0.055
+        head.rotation.z = Math.sin(seconds * 0.37 + 0.8) * 0.12
         head.rotation.y = Math.sin(seconds * 0.26 + 1.1) * 0.2
         tail.rotation.x = Math.sin(seconds * 0.5) * 0.12
         tail.rotation.z = Math.sin(seconds * 0.4 + 2) * 0.1
         earL.rotation.x = -0.3 + Math.sin(seconds * 0.42) * 0.08
         earR.rotation.x = -0.3 + Math.sin(seconds * 0.42 + 1.7) * 0.08
-        earL.rotation.z = 0.3
-        earR.rotation.z = -0.3
+        earL.rotation.z = -0.54 + flick(seconds, 1.1, 0.4) * 0.12
+        earR.rotation.z = 0.54 - flick(seconds, 0.8, 1.2) * 0.12
         return
       }
 
@@ -212,6 +222,7 @@ export function mountDonkey(
 
       if (grazing) {
         // 啃草：头转到底，嚼动带一点点头；转角与 `halterPoint` 同源
+        neck.position.y = neckY - GRAZE_DROP
         neck.rotation.x = GRAZE_NECK_X + Math.sin(seconds * 2.6) * 0.03
         head.rotation.x = GRAZE_HEAD_X + Math.sin(seconds * 2.6) * 0.05
         earL.rotation.x = 0.22 - flick(seconds, 1.1, 0.3) * 0.2
@@ -228,7 +239,8 @@ export function mountDonkey(
       earR.rotation.x -= flick(seconds, 1.3, 2.1) * 0.2
       // 站着的驴东张西望，四蹄交替承重
       head.rotation.y = Math.sin(seconds * 0.42 + 1.1) * 0.28
-      head.rotation.x = Math.sin(seconds * 0.55) * 0.06
+      head.rotation.x = -0.155 + Math.sin(seconds * 0.55) * 0.06
+      head.rotation.z = Math.sin(seconds * 0.65) * 0.08
       legFL.rotation.x = Math.sin(seconds * 0.9) * 0.02
       legBR.rotation.x = -Math.sin(seconds * 0.9) * 0.02
       legFR.rotation.x = -Math.sin(seconds * 0.9) * 0.02

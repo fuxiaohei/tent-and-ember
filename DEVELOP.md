@@ -78,7 +78,9 @@ tech-preview/                Technical preview pages (not part of build / tests)
 | Construction, roads, upgrades | `core/construction.ts`, `core/hex/{coverage,reach,roads}.ts`, `world/systems/build/`, `models/buildings/`; base camp construction uses the build animation (`render/sceneSites.ts` + `models/buildings/campBuildModel.ts`); base camp placement requires the three starting routes (reachable shore / forest edge / stone edge) |
 | Gathering, plantations, sawmill, smokehouse, brick kiln, workshop | `core/hex/harvest.ts`, `core/farm.ts`, `core/sawmill.ts`, `core/smokehouse.ts`, `core/brickKiln.ts`, `core/workshop.ts`, `world/systems/production/` |
 | Villagers, mood, leaving, arrivals | `core/villagers.ts`, `core/mood.ts`, `core/efficiency.ts`, `world/systems/{population,migration,mood}.ts`, `render/villager*.ts` |
-| Sheep asset (walk / graze / rest; full / shorn fleece) | `core/sheepAction.ts`, `models/villager/sheepModel.ts`, `render/sheepMount.ts`, `render/quadrupedGait.ts` |
+| Sheep asset (walk / graze / rest; full / shorn fleece) | `core/sheepAction.ts`, `models/villager/sheepModel.ts`, `render/sheepMount.ts` |
+| Caravan (walk / rest / camp) | `models/villager/{caravanModel,donkeyModel,donkeyLoad}.ts`, `render/{donkeyMount,sceneCaravan}.ts` |
+| Sheep and donkeys: eyes, blinking, ear flicks and gait | `models/villager/animalEyes.ts`, `render/quadrupedGait.ts` |
 | Map-preview sheep pens (third and fourth parcels: 4–6 pasture cells at a forest edge, fenced; 3–5 sheep each walk / graze by day and rest at night) | `core/hex/sheepPen.ts`, `models/nature/sheepPenModel.ts`, `render/{sheepHerd,sceneSheepPen}.ts`, `render/hexGridScene.ts`, `pages/map/previewMap.ts`, `pages/map/MapView.tsx` |
 | Trade, festivals, petitions, omens | `core/{trade,festival,tax,petition,omen}.ts`, `world/systems/{trade,festival,tech}.ts`, `pages/home/{TradeDock,TownDock}.tsx` |
 | Experience, milestones, town founding | `core/{experience,milestones,cityGoals}.ts`, `world/systems/{consumption,milestones,cityGoals,tech}.ts`, `pages/home/{PopulationCard,GoalBar,ChroniclePanel,CityReportPanel}.tsx` |

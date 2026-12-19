@@ -11,6 +11,7 @@ import { Color, type BufferGeometry } from 'three/webgpu'
 import { mulberry32 } from '@src/game/core/random'
 import { buildingGeometryOf, type Vec3 } from '@src/game/models/kit/geometry'
 import { PALETTE } from '@src/game/models/kit/palette'
+import { pushAnimalEyes } from './animalEyes'
 import { cap, oval, pushBeam, wrap } from '@src/game/models/kit/primitives'
 import { tri } from '@src/game/models/kit/light'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
@@ -34,26 +35,28 @@ interface DonkeyCoatColors {
 
 const DONKEY_COAT_COLORS: Record<DonkeyCoat, DonkeyCoatColors> = {
   dark: {
-    body: new Color('#5f4438'),
-    belly: new Color('#7a5c4c'),
-    mane: new Color('#3c2c23'),
+    body: new Color('#986247'),
+    belly: new Color('#d8a77a'),
+    mane: new Color('#4b3029'),
   },
   mid: {
-    body: new Color('#8a6752'),
-    belly: new Color('#a5836c'),
-    mane: new Color('#5f4438'),
+    body: new Color('#bd8756'),
+    belly: new Color('#edc894'),
+    mane: new Color('#694234'),
   },
   grey: {
-    body: new Color('#9a9086'),
-    belly: new Color('#b3aa9f'),
-    mane: new Color('#6b6259'),
+    body: new Color('#aaa19a'),
+    belly: new Color('#eadaca'),
+    mane: new Color('#574956'),
   },
 }
 
 /** 白鼻梁 / 蹄 / 耳内：三色驴共用 */
-const DONKEY_MUZZLE = new Color('#efe6d6')
-const DONKEY_HOOF = new Color('#4a3f38')
-const DONKEY_EAR = new Color('#c9a08e')
+const DONKEY_MUZZLE = new Color('#fff0d3')
+const DONKEY_HOOF = new Color('#51352e')
+const DONKEY_EAR = new Color('#ffa995')
+const DONKEY_BLUSH = new Color('#ff9989')
+const DONKEY_NOSE = new Color('#774641')
 
 /** 一头驴的毛色与货搭配；同一种子永远同一头（`mulberry32` 的抽取顺序就是字段顺序） */
 export interface DonkeyRecipe {
@@ -83,13 +86,13 @@ export interface DonkeyBone {
 }
 
 /**
- * 驴骨架：躯干一根主骨，颈 → 头 → 双耳，尾，四条腿各两节（大腿 + 小腿带蹄）。
- * 比例：脚底 y = 0、肩 0.27、背 0.45、头 0.54、耳尖 ≈ 0.70。
+ * 驴骨架：躯干一根主骨，颈 → 头 → 双眼和双耳，尾，四条腿各两节（大腿 + 小腿带蹄）。
  */
 export type DonkeyBoneName =
   | 'body'
   | 'neck'
   | 'head'
+  | 'eyes'
   | 'earL'
   | 'earR'
   | 'tail'
@@ -102,12 +105,15 @@ export type DonkeyBoneName =
   | 'legBR'
   | 'shinBR'
 
+const HEAD_PIVOT: Vec3 = [0, 0.099, 0.112]
+
 export const DONKEY_BONES: readonly DonkeyBone[] = [
   { name: 'body', parent: null, pivot: [0, 0.365, 0] },
   { name: 'neck', parent: 'body', pivot: [0, 0.09, 0.22] },
-  { name: 'head', parent: 'neck', pivot: [0, 0.11, 0.09] },
-  { name: 'earL', parent: 'head', pivot: [0.048, 0.075, -0.03] },
-  { name: 'earR', parent: 'head', pivot: [-0.048, 0.075, -0.03] },
+  { name: 'head', parent: 'neck', pivot: HEAD_PIVOT },
+  { name: 'eyes', parent: 'head', pivot: [0, 0.034, 0] },
+  { name: 'earL', parent: 'head', pivot: [0.064, 0.082, -0.018] },
+  { name: 'earR', parent: 'head', pivot: [-0.064, 0.082, -0.018] },
   { name: 'tail', parent: 'body', pivot: [0, 0.08, -0.245] },
   { name: 'legFL', parent: 'body', pivot: [0.105, -0.07, 0.15] },
   { name: 'shinFL', parent: 'legFL', pivot: [0, -0.14, 0.012] },
@@ -119,12 +125,14 @@ export const DONKEY_BONES: readonly DonkeyBone[] = [
   { name: 'shinBR', parent: 'legBR', pivot: [0, -0.14, 0.012] },
 ]
 
-/** 啃草姿态的两个转角：`donkeyMount` 的待机啃草与牵绳落点共用这一份 */
-export const GRAZE_NECK_X = 1.25
-export const GRAZE_HEAD_X = 0.75
+/** 牵绳按走路和啃草的基准姿态落在笼头上。 */
+export const WALK_HEAD_X = -0.12
+export const GRAZE_NECK_X = 1.39
+export const GRAZE_HEAD_X = 0.23
+export const GRAZE_DROP = 0.151
 
-/** 笼头系绳点（头骨局部）：下颌前 */
-export const HALTER_LOCAL: Vec3 = [0, -0.05, 0.15]
+/** 笼头系绳点（头骨局部）：朝牵驴人的左颊铜扣。 */
+export const HALTER_LOCAL: Vec3 = [-0.128, -0.043, 0.045]
 
 /**
  * 笼头点在驴脚下局部的位置：`grazing` 时按啃草转角把头转到底，
@@ -137,7 +145,7 @@ export function halterPoint(grazing: boolean): Vec3 {
     point[1] * Math.cos(angle) - point[2] * Math.sin(angle),
     point[1] * Math.sin(angle) + point[2] * Math.cos(angle),
   ]
-  const headAngle = grazing ? GRAZE_HEAD_X : 0
+  const headAngle = grazing ? GRAZE_HEAD_X : WALK_HEAD_X
   const neckAngle = grazing ? GRAZE_NECK_X : 0
   const headPivot = pivot('head')
   const headEnd = tilt(HALTER_LOCAL, headAngle)
@@ -151,7 +159,7 @@ export function halterPoint(grazing: boolean): Vec3 {
   const tilted = tilt(inNeck, neckAngle)
   return [
     bodyPivot[0] + neckPivot[0] + tilted[0],
-    bodyPivot[1] + neckPivot[1] + tilted[1],
+    bodyPivot[1] + neckPivot[1] + tilted[1] - (grazing ? GRAZE_DROP : 0),
     bodyPivot[2] + neckPivot[2] + tilted[2],
   ]
 }
@@ -180,30 +188,27 @@ function pushLeg(
   upper: boolean,
 ): void {
   if (upper) {
-    pushBeam(positions, colors, [0, 0.018, -0.01], [0, -0.143, 0.012], 0.05, body, 6, body)
+    pushBeam(positions, colors, [0, 0.018, -0.01], [0, -0.143, 0.012], 0.057, body, 4, body)
     return
   }
-  pushBeam(positions, colors, [0, 0.009, 0], [0, -0.128, 0.008], 0.032, body, 6)
-  const sole = oval(-0.155, 0.037, 0.042, 0.016)
-  wrap(positions, colors, sole, oval(-0.115, 0.032, 0.031, 0.008), hoof)
+  pushBeam(positions, colors, [0, 0.009, 0], [0, -0.118, 0.008], 0.037, body, 5)
+  const sole = oval(-0.155, 0.046, 0.053, 0.016)
+  wrap(positions, colors, sole, oval(-0.103, 0.038, 0.042, 0.008), hoof)
   cap(positions, colors, sole, [0, -0.155, 0.016], hoof, [0, -1, 0])
 }
 
-/** 笼头：鼻梁上一圈粗带 + 两条颊带 + 一条颌带，牵绳就拴在下颌前 */
+/** 两侧颊带系上铜扣，再绕过下颌。 */
 function pushHalter(positions: number[], colors: number[]): void {
-  pushBeam(positions, colors, [0, -0.019, 0.092], [0, -0.024, 0.115], 0.067, PALETTE.woodDark, 10)
-  for (const side of [-1, 1] as const) {
-    pushBeam(
-      positions,
-      colors,
-      [side * 0.063, -0.02, 0.104],
-      [side * 0.082, 0.015, -0.032],
-      0.008,
-      PALETTE.woodDark,
-      5,
-    )
+  for (const side of [-1, 1]) {
+    const [leftX, y, z] = HALTER_LOCAL
+    const cheek: Vec3 = [side * 0.111, y, z]
+    pushBeam(positions, colors, [side * 0.118, 0.038, -0.035], cheek, 0.012, PALETTE.woodDark, 4)
+    pushBeam(positions, colors, cheek, [0, -0.101, 0.122], 0.011, PALETTE.woodDark, 4)
+    const x = side * 0.119
+    cap(positions, colors, [
+      [x, y + 0.021, z], [x, y, z + 0.02], [x, y - 0.021, z], [x, y, z - 0.02],
+    ], [-side * leftX, y, z], PALETTE.pennant, [side, 0, 0])
   }
-  pushBeam(positions, colors, [0, -0.082, 0.1], HALTER_LOCAL, 0.009, PALETTE.rope, 5)
 }
 
 export type DonkeyGear = 'leader' | 'pack' | 'camp'
@@ -218,17 +223,17 @@ export function buildDonkeyGeometry(recipe: DonkeyRecipe, gear: DonkeyGear = 'pa
   }
 
   into('body', (positions, colors) => {
-    const belly = oval(-0.085, 0.103, 0.2, -0.008)
-    const ribs = oval(-0.018, 0.135, 0.248, -0.008)
-    const shoulder = oval(0.071, 0.13, 0.237, -0.008)
-    const back = oval(0.119, 0.094, 0.193, -0.018)
-    cap(positions, colors, belly, [0, -0.114, 0], coat.belly, [0, -1, 0])
+    const belly = oval(-0.111, 0.118, 0.206, -0.008)
+    const ribs = oval(-0.044, 0.155, 0.258, -0.008)
+    const shoulder = oval(0.052, 0.149, 0.25, -0.008)
+    const back = oval(0.113, 0.105, 0.199, -0.018)
+    cap(positions, colors, belly, [0, -0.139, 0], coat.belly, [0, -1, 0])
     wrap(positions, colors, belly, ribs, coat.belly)
     wrap(positions, colors, ribs, shoulder, coat.body)
     wrap(positions, colors, shoulder, back, coat.body)
     cap(positions, colors, back, [0, 0.129, -0.018], coat.body)
     if (gear !== 'camp') {
-      pushBeam(positions, colors, [0, 0.012, -0.033], [0, 0.012, 0.002], 0.136, PALETTE.bark, 10)
+      pushBeam(positions, colors, [0, -0.003, -0.033], [0, -0.003, 0.002], 0.157, PALETTE.bark, 8)
       pushSaddle(positions, colors, recipe.load)
       if (gear === 'leader') pushPennant(positions, colors)
     }
@@ -236,36 +241,52 @@ export function buildDonkeyGeometry(recipe: DonkeyRecipe, gear: DonkeyGear = 'pa
 
   // 鬃毛沿颈背连到两耳之间。
   into('neck', (positions, colors) => {
-    pushBeam(positions, colors, [0, -0.01, -0.02], [0, 0.115, 0.085], 0.08, coat.body, 10)
-    pushBeam(positions, colors, [0, 0.037, -0.07], [0, 0.162, 0.038], 0.027, coat.mane, 6, coat.mane)
-    pushBeam(positions, colors, [0, 0.02, 0.05], [0, -0.02, 0.1], 0.055, coat.belly, 8)
+    pushBeam(positions, colors, [0, -0.042, -0.025], HEAD_PIVOT, 0.096, coat.body, 8)
+    pushBeam(positions, colors, [0, 0.024, -0.056], [0, 0.162, 0.061], 0.042, coat.mane, 5, coat.mane)
+    const ruff = oval(0.008, 0.071, 0.056, 0.07)
+    cap(positions, colors, ruff, [0, -0.095, 0.045], coat.belly, [0, -1, 1])
+    cap(positions, colors, ruff, [0, 0.079, 0.089], coat.belly)
   })
 
   into('head', (positions, colors) => {
-    const jaw = oval(-0.063, 0.062, 0.06, 0.027)
-    const cheeks = oval(0.025, 0.087, 0.081, 0.014)
-    const brow = oval(0.082, 0.064, 0.064, 0.002)
-    cap(positions, colors, jaw, [0, -0.076, 0.035], coat.belly, [0, -1, 0])
+    const jaw = oval(-0.077, 0.082, 0.08, 0.038)
+    const cheeks = oval(-0.022, 0.123, 0.098, 0.02)
+    const brow = oval(0.064, 0.123, 0.098, 0.02)
+    const crown = oval(0.106, 0.092, 0.079, 0.006)
+    cap(positions, colors, jaw, [0, -0.097, 0.045], coat.belly, [0, -1, 0])
     wrap(positions, colors, jaw, cheeks, coat.body)
     wrap(positions, colors, cheeks, brow, coat.body)
-    cap(positions, colors, brow, [0, 0.093, 0], coat.mane)
-    const lip = oval(-0.072, 0.049, 0.049, 0.118)
-    const nose = oval(-0.021, 0.065, 0.058, 0.121)
-    cap(positions, colors, lip, [0, -0.083, 0.117], DONKEY_MUZZLE, [0, -1, 0])
-    wrap(positions, colors, lip, nose, DONKEY_MUZZLE)
-    cap(positions, colors, nose, [0, 0.039, 0.069], DONKEY_MUZZLE)
-    for (const side of [-1, 1]) {
-      const face: Vec3 = [side, 0, 1]
-      const eye = (u: number, y: number, lift = 0): Vec3 => [side * (0.064 + u + lift), y, 0.075 - u + lift]
-      const lid = [eye(-0.012, 0.035), eye(-0.008, 0.051), eye(0.007, 0.054), eye(0.013, 0.036), eye(0, 0.02)]
-      cap(positions, colors, lid, eye(0, 0.038, 0.003), DONKEY_HOOF, face)
-      tri(positions, colors, eye(-0.006, 0.048, 0.005), eye(0.002, 0.048, 0.005), eye(-0.002, 0.038, 0.005), PALETTE.trim, 1, face, true)
-      const x = side * 0.025
-      cap(positions, colors, [[x - 0.01, -0.022, 0.181], [x, -0.012, 0.167], [x + 0.01, -0.022, 0.181], [x, -0.033, 0.179]],
-        [x, -0.022, 0.183], DONKEY_HOOF, [0, 0, 1])
+    wrap(positions, colors, brow, crown, coat.body)
+    cap(positions, colors, crown, [0, 0.126, 0], coat.mane)
+    // 错开两撮鬃毛，发梢避开眼睛。
+    for (const [x, y, size] of [[-0.024, 0.122, 0.058], [0.046, 0.107, 0.04]] as const) {
+      const fringe = oval(y, size, 0.058, 0.072, x)
+      cap(positions, colors, fringe, [x - 0.028, y + size * 0.73, 0.05], coat.mane)
+      cap(positions, colors, fringe, [x + 0.026, y - size, 0.129], coat.mane, [0, 0, 1])
     }
-    pushHalter(positions, colors)
+
+    const lip = oval(-0.08, 0.074, 0.044, 0.133)
+    const nose = oval(-0.029, 0.088, 0.057, 0.134)
+    cap(positions, colors, lip, [0, -0.101, 0.123], DONKEY_MUZZLE, [0, -1, 0])
+    wrap(positions, colors, lip, nose, DONKEY_MUZZLE)
+    cap(positions, colors, nose, [0, 0.02, 0.09], DONKEY_MUZZLE)
+    for (const side of [-1, 1]) {
+      const x = side * 0.033
+      cap(positions, colors, [
+        [x - 0.013, -0.033, 0.193], [x - 0.008, -0.025, 0.187], [x + 0.008, -0.025, 0.187],
+        [x + 0.013, -0.033, 0.193], [x + 0.008, -0.044, 0.19], [x - 0.008, -0.044, 0.19],
+      ], [x, -0.034, 0.197], DONKEY_NOSE, [0, 0.4, 1])
+      tri(positions, colors, [0, -0.07, 0.183], [side * 0.035, -0.055, 0.187],
+        [0, -0.061, 0.186], DONKEY_NOSE, 1, [0, 0, 1])
+      cap(positions, colors, [
+        [side * 0.079, -0.008, 0.11], [side * 0.097, 0.002, 0.092],
+        [side * 0.115, -0.008, 0.074], [side * 0.097, -0.02, 0.092],
+      ], [side * 0.1, -0.008, 0.095], DONKEY_BLUSH, [side, 0, 1])
+    }
+    if (gear !== 'camp') pushHalter(positions, colors)
   })
+
+  into('eyes', (positions, colors) => pushAnimalEyes(positions, colors, 0.078, 0.112, 1.24))
 
   // 耳根随骨头转，耳尖向外分开。
   for (const side of [
@@ -273,20 +294,21 @@ export function buildDonkeyGeometry(recipe: DonkeyRecipe, gear: DonkeyGear = 'pa
     { bone: 'earR', sign: -1 },
   ] as const) {
     into(side.bone, (positions, colors) => {
-      const x = side.sign * 0.023
-      const ear = oval(0.056, 0.029, 0.019, -0.009, x)
-      wrap(positions, colors, oval(-0.012, 0.018, 0.014), ear, coat.body)
-      cap(positions, colors, ear, [x * 1.8, 0.132, -0.021], coat.mane)
-      const pad: Vec3[] = [[x * 0.4, 0.013, 0.016], [x - 0.016, 0.058, 0.013],
-        [x * 1.6, 0.112, -0.009], [x + 0.016, 0.058, 0.013]]
-      cap(positions, colors, pad, [x, 0.056, 0.017], DONKEY_EAR, [0, 0, 1])
+      const at = (x: number, y: number, z = 0): Vec3 => [side.sign * x, y, z - y * 0.15]
+      const rim = [at(-0.018, 0), at(-0.008, 0.081), at(0.028, 0.143), at(0.064, 0.16),
+        at(0.091, 0.145), at(0.096, 0.105), at(0.063, 0.034), at(0.016, -0.01)]
+      cap(positions, colors, rim, at(0.04, 0.083, -0.037), coat.mane, [0, 0, -1])
+      cap(positions, colors, rim, at(0.042, 0.079, 0.023), coat.body, [0, 0, 1])
+      const pad = [at(0.006, 0.024, 0.014), at(0.013, 0.088, 0.015), at(0.052, 0.135, 0.012),
+        at(0.073, 0.116, 0.013), at(0.061, 0.072, 0.017)]
+      cap(positions, colors, pad, at(0.042, 0.079, 0.026), DONKEY_EAR, [0, 0, 1])
     })
   }
 
   // 尾：细棍 + 一撮圆尾穗
   into('tail', (positions, colors) => {
     pushBeam(positions, colors, [0, 0.005, 0], [0, -0.15, -0.032], 0.018, coat.body, 6)
-    const tuft = oval(-0.17, 0.029, 0.023, -0.038)
+    const tuft = oval(-0.17, 0.041, 0.034, -0.038)
     cap(positions, colors, tuft, [0, -0.119, -0.023], coat.mane)
     cap(positions, colors, tuft, [0, -0.218, -0.055], coat.mane, [0, -1, 0])
   })

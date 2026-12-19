@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { Group, MeshBasicNodeMaterial, type Object3D } from 'three/webgpu'
-import { buildDonkeyGeometry, donkeyRecipe } from '@src/game/models/villager/donkeyModel'
+import { Group, MeshBasicNodeMaterial, Vector3, type Object3D } from 'three/webgpu'
+import { buildDonkeyGeometry, donkeyRecipe, HALTER_LOCAL, halterPoint } from '@src/game/models/villager/donkeyModel'
 import { mountDonkey } from '@src/game/render/donkeyMount'
 
 /** 挂一头驴，按动作在两个时刻各摆一帧，读腿骨转角 */
@@ -56,6 +56,38 @@ describe('驮驴动作', () => {
     // 啃草也是待机：腿不迈，头转到底
     const grazing = legAngles('idle', true)
     for (const angle of grazing) expect(Math.abs(angle)).toBeLessThan(0.1)
+  })
+
+  it('领队啃草时口鼻贴近地面，重新迈步后牵绳仍贴着颊扣', () => {
+    const group = new Group()
+    const material = new MeshBasicNodeMaterial()
+    const figure = buildDonkeyGeometry(donkeyRecipe(7), 'leader')
+    const positions = figure.parts.find((part) => part.bone === 'head')!.geometry.getAttribute('position')
+    const mounted = mountDonkey(group, figure, material, material, { grazing: true })
+    const head = group.getObjectByName('head')!
+    const point = new Vector3()
+    let maxGap = 0
+    let lowest = Infinity
+    let highest = -Infinity
+    for (const action of ['idle', 'walk'] as const) {
+      mounted.setAction(action)
+      const anchor = new Vector3(...halterPoint(action === 'idle'))
+      for (let frame = 0; frame < 90; frame++) {
+        mounted.pose(frame / 30)
+        head.updateWorldMatrix(true, false)
+        const buckle = point.set(...HALTER_LOCAL).applyMatrix4(head.matrixWorld)
+        maxGap = Math.max(maxGap, buckle.distanceTo(anchor))
+        if (action !== 'idle') continue
+        let bottom = Infinity
+        for (let i = 0; i < positions.count; i++) {
+          bottom = Math.min(bottom, point.fromBufferAttribute(positions, i).applyMatrix4(head.matrixWorld).y)
+        }
+        lowest = Math.min(lowest, bottom)
+        highest = Math.max(highest, bottom)
+      }
+    }
+    expect({ touching: lowest >= 0 && highest < 0.035, attached: maxGap < 0.02 })
+      .toEqual({ touching: true, attached: true })
   })
 
   it('趴着的驴身子贴地、四蹄折住且不迈步（趴姿接错会坏）', () => {

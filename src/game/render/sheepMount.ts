@@ -19,7 +19,7 @@ import {
 import { buildSkinGeometry } from '@src/game/models/kit/skin'
 import type { SheepAction } from '@src/game/core/sheepAction'
 import type { SheepFigure } from '@src/game/models/villager/sheepModel'
-import { flick, walkLeg, type QuadrupedLeg } from '@src/game/render/quadrupedGait'
+import { eyeOpenness, flick, walkLeg, type QuadrupedLeg } from '@src/game/render/quadrupedGait'
 
 export interface SheepMountOptions {
   /** 建好的几何登记到哪（换样张时统一释放） */
@@ -52,12 +52,12 @@ const LEG_GAIT = {
   BR: { swing: 0.34, knee: 0.46 },
 } as const satisfies Record<QuadrupedLeg, { swing: number; knee: number }>
 
-/** 趴着：身子从站着的 0.26 落到 0.13，肚子贴着地 */
-const LIE_DROP = 0.13
+/** 趴着时给腹毛留出呼吸起伏的余量。 */
+const LIE_DROP = 0.119
 
 /** 吃草时颈与头的转角：头低到前蹄前，鼻尖对着草面 */
-const GRAZE_NECK_X = 1.3
-const GRAZE_HEAD_X = 0.45
+const GRAZE_NECK_X = 1.36
+const GRAZE_HEAD_X = 0.27
 
 export function mountSheep(
   group: Group,
@@ -98,6 +98,7 @@ export function mountSheep(
   const bodyJoint = joint('body')
   const neck = joint('neck')
   const head = joint('head')
+  const eyes = joint('eyes')
   const earL = joint('earL')
   const earR = joint('earR')
   const tail = joint('tail')
@@ -126,6 +127,7 @@ export function mountSheep(
     shinBR,
   ]
   const bodyY = bindY.get('body')!
+  const neckY = bindY.get('neck')!
   let action = options.action ?? 'graze'
 
   return {
@@ -135,6 +137,8 @@ export function mountSheep(
     pose(seconds: number): void {
       for (const bone of animated) bone.rotation.set(0, 0, 0)
       bodyJoint.position.y = bodyY
+      neck.position.y = neckY
+      eyes.scale.y = eyeOpenness(seconds, action === 'rest')
 
       if (action === 'walk') {
         const step = (leg: QuadrupedLeg, thigh: Object3D, shin: Object3D): void => {
@@ -152,11 +156,12 @@ export function mountSheep(
         bodyJoint.rotation.z = Math.sin(w + 0.3) * 0.014
         neck.rotation.x = -0.04 + Math.sin(w * 2 + 0.5) * 0.035
         neck.rotation.y = Math.sin(w + 0.2) * 0.02
-        head.rotation.x = 0.05 - Math.sin(w * 2 + 0.1) * 0.04
-        head.rotation.y = Math.sin(w + 1.1) * 0.035
+        head.rotation.x = -0.19 - Math.sin(w * 2 + 0.1) * 0.065
+        head.rotation.y = Math.sin(w + 1.1) * 0.06
+        head.rotation.z = Math.sin(w - 0.4) * 0.045
         tail.rotation.x = -0.12 + Math.sin(w - 0.4) * 0.16
         tail.rotation.z = Math.sin(w + 1.2) * 0.22
-        const bounce = Math.sin(w * 2 - 0.6) * 0.06
+        const bounce = Math.sin(w * 2 - 0.6) * 0.13
         earL.rotation.z = -0.12 - bounce + flick(seconds, 1.7, 0.3) * 0.16
         earR.rotation.z = 0.12 + bounce - flick(seconds, 1.3, 2.1) * 0.16
         return
@@ -174,7 +179,8 @@ export function mountSheep(
         shinBL.rotation.x = -2.85
         shinBR.rotation.x = -2.9
         neck.rotation.x = 0.05 + Math.sin(seconds * 0.3) * 0.03
-        head.rotation.x = 0.02 + Math.sin(seconds * 0.42) * 0.03
+        head.rotation.x = -0.22 + Math.sin(seconds * 0.42) * 0.04
+        head.rotation.z = Math.sin(seconds * 0.5 + 0.6) * 0.1
         head.rotation.y = Math.sin(seconds * 0.24 + 1.1) * 0.18
         tail.rotation.x = Math.sin(seconds * 0.5) * 0.12
         tail.rotation.z = Math.sin(seconds * 0.4 + 2) * 0.1
@@ -185,6 +191,7 @@ export function mountSheep(
 
       // 吃草：低头、嚼草，四蹄交替承重；耳朵偶尔抖一下
       bodyJoint.position.y = bodyY + Math.sin(seconds * 1.6) * 0.003
+      neck.position.y -= 0.047
       neck.rotation.x = GRAZE_NECK_X + Math.sin(seconds * 2.8) * 0.025
       neck.rotation.y = Math.sin(seconds * 0.3) * 0.03
       head.rotation.x = GRAZE_HEAD_X + Math.sin(seconds * 2.8) * 0.05

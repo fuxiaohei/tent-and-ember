@@ -38,6 +38,12 @@ export function walkLeg(
   return strideLeg(fract(seconds * (rate / (2 * Math.PI)) + WALK_PHASE[leg]), swing, knee)
 }
 
+/** 眼骨沿竖向缩放，睡着时留一道细缝。 */
+export function eyeOpenness(seconds: number, asleep: boolean): number {
+  const blink = asleep ? 1 : Math.max(0, 1 - Math.abs((seconds % 3.7) - 2.4) / 0.11)
+  return 1 - 0.86 * blink
+}
+
 /** 待机时的短脉冲：每 2π/rate 秒鼓一下，其余时间贴近 0（耳朵偶尔一抖） */
 export const flick = (seconds: number, rate: number, phase: number): number =>
   Math.max(0, Math.sin(seconds * rate + phase)) ** 6
