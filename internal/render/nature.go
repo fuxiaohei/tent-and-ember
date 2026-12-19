@@ -30,7 +30,7 @@ type natureAssets struct {
 	shading assets.TreeShading
 	shadow  assets.TreeShadow
 	kits    map[[2]int]*treeKit
-	disc    []float32 // 树影圆盘（单位半径、y = 0；shadow.Segments 边）
+	discs   map[int][]float32 // 影圆盘（单位半径、y = 0；键 = 边数：树冠影 Trees.Shadow.Segments + 接触影 8）
 	rock    assets.RockConfig
 	snow    [3]float64 // 积雪色（线性 RGB，TS PALETTE.snow）
 }
@@ -98,18 +98,23 @@ func buildNatureAssets(n *assets.NatureIndex, glbs map[string]*assets.GLB) (*nat
 		out.kits[[2]int{entry.Variant, entry.Tone}] = kit
 	}
 
-	discEntry, ok := n.ShadowDiscs[fmt.Sprintf("%d", n.Trees.Shadow.Segments)]
-	if !ok {
-		return nil, fmt.Errorf("render: nature.json 没有 %d 边的影圆盘", n.Trees.Shadow.Segments)
+	// 影圆盘两片（TS pushTreeShadow）：树冠影（Trees.Shadow.Segments 边、半径 Trees.Shadow.Radius、
+	// 偏 Trees.Shadow.Offset）+ 接触影（8 边、半径 0.19，贴住树根）；键 = 边数。
+	out.discs = map[int][]float32{}
+	for _, segments := range []int{n.Trees.Shadow.Segments, 8} {
+		discEntry, ok := n.ShadowDiscs[fmt.Sprintf("%d", segments)]
+		if !ok {
+			return nil, fmt.Errorf("render: nature.json 没有 %d 边的影圆盘", segments)
+		}
+		discGlb, ok := glbs[discEntry.File]
+		if !ok {
+			return nil, fmt.Errorf("render: 影圆盘 %s 未装载", discEntry.File)
+		}
+		disc := discGlb.Nodes["disc"]
+		if disc == nil {
+			return nil, fmt.Errorf("render: %s 没有 disc 节点", discEntry.File)
+		}
+		out.discs[segments] = disc.Attributes["POSITION"].Values
 	}
-	discGlb, ok := glbs[discEntry.File]
-	if !ok {
-		return nil, fmt.Errorf("render: 影圆盘 %s 未装载", discEntry.File)
-	}
-	disc := discGlb.Nodes["disc"]
-	if disc == nil {
-		return nil, fmt.Errorf("render: %s 没有 disc 节点", discEntry.File)
-	}
-	out.disc = disc.Attributes["POSITION"].Values
 	return out, nil
 }

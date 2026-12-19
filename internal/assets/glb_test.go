@@ -94,9 +94,9 @@ func TestLoaderCapabilities(t *testing.T) {
 // loadManifests 从语料目录装载四份清单。
 func loadManifests(t *testing.T) *Models {
 	t.Helper()
-	names := [4]string{"building.json", "field.json", "nature.json", "villager.json"}
-	var paths [4]string
-	var data [4][]byte
+	names := [5]string{"building.json", "field.json", "nature.json", "villager.json", "build-skeletons.json"}
+	var paths [5]string
+	var data [5][]byte
 	for i, name := range names {
 		paths[i] = "models/" + name
 		b, err := os.ReadFile(filepath.Join(modelsDir, name))
@@ -141,11 +141,22 @@ func TestModelsCorpus(t *testing.T) {
 		t.FailNow()
 	}
 	// 语料基线（有意变动资产时同步更新，防止悄悄缩水）：
-	// 137 条记录 = 121 个 GLB 文件（v0.4.8；building.foundation.glb 等被多条记录共享）。
+	// 159 条记录 = 134 个 GLB 文件（v0.4.16；building.foundation.glb 等被多条记录共享）。
 	// v0.4.0 换代：+great-camp（三阶段）/ festival-center（建成态）——P4B.4 漏烘后补。
-	if len(files) != 137 || totalNodes != 313 || totalTris != 239083 {
-		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 137/313/239083）",
+	// P9.2 骨架换代：+build-skeletons.json（22 座施工骨架，每座一份 GLB：骨的部件各一个节点）；
+	// 树套件 v0.4.16 换代（细分枝叶）三角形数 +84。
+	if len(files) != 159 || totalNodes != 1678 || totalTris != 405490 {
+		t.Errorf("语料规模变了：records=%d nodes=%d triangles=%d（基线 159/1678/405490）",
 			len(files), totalNodes, totalTris)
+	}
+	// 施工骨架必须齐：22 座动画 + 建筑映射（buildSkeletons.ts 的 BUILD_SKELETONS 全表）。
+	if len(m.Skeletons.Skeletons) != 22 {
+		t.Errorf("骨架 = %d 座，期望 22（BUILD_SKELETONS 全表）", len(m.Skeletons.Skeletons))
+	}
+	for building, animation := range m.Skeletons.Animations {
+		if _, ok := m.Skeletons.Skeletons[animation]; !ok {
+			t.Errorf("建筑 %s 映射的骨架 %s 不在清单里", building, animation)
+		}
 	}
 	// v0.4.0 新建筑必须在清单里：建镇 / 节庆中心的模型缺一份，P5.9 一渲染就整层失败。
 	for _, want := range []string{"great-camp", "festival-center"} {

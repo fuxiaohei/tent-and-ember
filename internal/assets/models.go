@@ -116,6 +116,12 @@ type TreeItem struct {
 	SwayPhase float64 `json:"swayPhase"`
 	SwayAmp   float64 `json:"swayAmp"`
 	SwayRate  float64 `json:"swayRate"`
+	// Cover 是林下草（TS TreeItem.cover？：只有林地长林下草，院树脚边留给建筑）。
+	Cover string `json:"cover,omitempty"`
+	// Snow 是雪盖 0/1（TS snow？：世界按雪量逐件打；不给跟色板）。
+	Snow *float64 `json:"snow,omitempty"`
+	// Young 是幼林标（TS young？：生长中的小树不参与盖雪）。
+	Young bool `json:"young,omitempty"`
 }
 
 // ---- field.json ----
@@ -216,6 +222,8 @@ type RockConfig struct {
 	Constants struct {
 		BaseY        float64 `json:"baseY"`
 		TopTint      HexRGB  `json:"topTint"`
+		Foot         HexRGB  `json:"foot"`
+		Lichen       HexRGB  `json:"lichen"`
 		CornerJitter struct {
 			Base   float64 `json:"base"`
 			Spread float64 `json:"spread"`
@@ -445,15 +453,16 @@ type Spot struct {
 
 // ---- 装载 ----
 
-// Models 汇总四份模型清单（内存侧的 manifest；落盘不汇总，见文件头说明）。
+// Models 汇总五份模型清单（内存侧的 manifest；落盘不汇总，见文件头说明）。
 type Models struct {
 	Buildings *BuildingsIndex
 	Fields    *FieldsIndex
 	Nature    *NatureIndex
 	Villager  *VillagerIndex
+	Skeletons *BuildSkeletonsIndex
 }
 
-// LoadModels 经 core.Scope 依次装载四份模型清单并严格解码。
+// LoadModels 经 core.Scope 依次装载五份模型清单并严格解码。
 // 错误都是 *loaderr.Error（loaderr.As 可取），带文件名与出错字段行列。
 // done 恰好被调用一次。
 func LoadModels(cx *core.Scope, done func(*Models, error)) {
@@ -467,6 +476,7 @@ func LoadModels(cx *core.Scope, done func(*Models, error)) {
 		{"models/field.json", &m.Fields},
 		{"models/nature.json", &m.Nature},
 		{"models/villager.json", &m.Villager},
+		{"models/build-skeletons.json", &m.Skeletons},
 	}
 	var load func(int)
 	load = func(i int) {
@@ -486,12 +496,12 @@ func LoadModels(cx *core.Scope, done func(*Models, error)) {
 	load(0)
 }
 
-// DecodeModels 严格解码四份模型清单字节（测试与非异步路径用）。
-// paths 与 data 以 building/field/nature/villager.json 的顺序同槽给出；
+// DecodeModels 严格解码五份模型清单字节（测试与非异步路径用）。
+// paths 与 data 以 building/field/nature/villager/build-skeletons.json 的顺序同槽给出；
 // 错误是 *loaderr.Error，File 为对应清单路径。
-func DecodeModels(paths [4]string, data [4][]byte) (*Models, error) {
+func DecodeModels(paths [5]string, data [5][]byte) (*Models, error) {
 	m := &Models{}
-	targets := [4]any{&m.Buildings, &m.Fields, &m.Nature, &m.Villager}
+	targets := [5]any{&m.Buildings, &m.Fields, &m.Nature, &m.Villager, &m.Skeletons}
 	for i := range data {
 		if err := DecodeJSON(paths[i], data[i], targets[i]); err != nil {
 			return nil, err
@@ -500,13 +510,14 @@ func DecodeModels(paths [4]string, data [4][]byte) (*Models, error) {
 	return m, nil
 }
 
-// Files 返回四份清单里全部 GLB 文件记录（统一的审计/装载遍历入口）。
+// Files 返回五份清单里全部 GLB 文件记录（统一的审计/装载遍历入口）。
 func (m *Models) Files() []FileRef {
 	var out []FileRef
 	out = append(out, m.Buildings.Files()...)
 	out = append(out, m.Fields.Files()...)
 	out = append(out, m.Nature.Files()...)
 	out = append(out, m.Villager.Files()...)
+	out = append(out, m.Skeletons.Files()...)
 	return out
 }
 

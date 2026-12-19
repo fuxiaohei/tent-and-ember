@@ -24,8 +24,8 @@ var (
 		return [3]float64{-0.45 / length, 0.85 / length, -0.3 / length}
 	}()
 	// skyLift / groundDrop 是半球渐变（天光亮偏冷白 / 地反暗偏暖）。
-	skyLift    = struct{ gain, cool float64 }{0.05, 0.015}
-	groundDrop = struct{ gain, warm float64 }{0.04, 0.015}
+	skyLift    = struct{ gain, cool float64 }{0.05, 0.035}
+	groundDrop = struct{ gain, warm float64 }{0.04, 0.035}
 )
 
 // fakeTri 是 kit/light.ts makeShading 的 tri：按三角形法线算一次明暗，
@@ -105,29 +105,11 @@ func (n *natureAssets) buildRockBatchWithSnow(items []sim.RockPlacement, snows [
 		}
 		// 色档已经由 sim.BuildRocks 夹在 0~3，这里直接取
 		base := rock.Constants.Colors[item.ColorIndex].RGB
-		rng := sim.Mulberry32(uint32(item.Variant) ^ 0x5bd1e995)
-		batch.Positions, batch.Colors = pushBoulder(rock, batch.Positions, batch.Colors, boulderShape{
-			x: item.X, z: item.Z, scale: item.Scale, yaw: item.Yaw,
-			seed: uint32(item.Variant), flatTop: rng() < 0.5,
-		}, base, snow, n.snow)
-		// 素材页的石头只带一颗碎石：三角形预算压在原模型的 60%–70%
-		const pebbles = 1
-		for index := 0; index < pebbles; index++ {
-			angle := item.Yaw + (float64(index)/pebbles)*math.Pi*2 + rng()*0.8
-			distance := item.Scale * (0.5 + rng()*0.2)
-			batch.Positions, batch.Colors = pushBoulder(rock, batch.Positions, batch.Colors, boulderShape{
-				x:       item.X + math.Cos(angle)*distance,
-				z:       item.Z + math.Sin(angle)*distance,
-				scale:   item.Scale * (0.16 + rng()*0.1),
-				yaw:     rng() * math.Pi * 2,
-				seed:    uint32(math.Floor(rng() * 0x7fffffff)),
-				flatTop: false,
-			}, base, snow, n.snow)
-		}
-		// 石头脚下的软阴影：两层同色圆盘叠出渐隐的边（大小随石头缩放）
-		for _, radius := range rock.Constants.ShadowRadii {
-			batch.Shadow = pushShadowDisc(batch.Shadow, item.X, item.Z, rock.Constants.Shadow.Y, radius*item.Scale, rock.Constants.Shadow.Segments)
-		}
+		batch.Positions, batch.Colors = pushTintedRock(rock, batch.Positions, batch.Colors, tintedRock{
+			x: item.X, z: item.Z, scale: item.Scale, yaw: item.Yaw, variant: item.Variant,
+		}, base, snow, rockKindStone, n.snow)
+		// 石头脚下的软阴影（TS pushRockShadow）：树冠影大一圈、偏光向偏一点 + 接触影
+		batch.Shadow = pushRockShadow(batch.Shadow, item.X, item.Z, rock.Constants.Shadow.Y, item.Scale)
 	}
 	return batch
 }
@@ -139,67 +121,150 @@ type boulderShape struct {
 	flatTop          bool
 }
 
-// pushBoulder 一块低多边形石头：底部压平嵌进地面，朝上面提亮、朝下面压暗，棱角清楚。
-func pushBoulder(rock assets.RockConfig, positions, colors []float32, shape boulderShape, base [3]float64, snow float64, snowColor [3]float64) ([]float32, []float32) {
+// 碎石（pushPebble）走 TS kit/primitives 的 tri/quadSide（light.ts 导出的建筑档 0.64/0.42）；
+// 主石的岩石档在 rock.Constants.Shading。
+const (
+	cShadingAmbient = 0.64
+	cShadingDiffuse = 0.42
+)
+
+// wobble 一枚确定性抖动的随机数（TS kit/geometry wobble：几何要可复现）。
+func wobble(index, seed float64) float64 {
+	value := math.Sin(index*12.9898+seed*78.233) * 43758.5453
+	return value - math.Floor(value)
+}
+
+// pushPebble 一块扁圆碎石（TS kit/primitives pushPebble）：6 边三层环 + 尖顶。
+func pushPebble(positions, colors []float32, cx, cz, radius, height float64, base [3]float64, y float64) ([]float32, []float32) {
+	const sides = 6
+	ring := func(index int, level, r float64) [3]float64 {
+		angle := (float64(index) / sides) * 2 * math.Pi
+		wob := 0.88 + wobble(float64(index%sides)+level*7, 5)*0.22
+		return [3]float64{cx + math.Cos(angle)*r*wob, y + height*level, cz + math.Sin(angle)*r*wob}
+	}
+	levels := [3]struct {
+		level, scale float64
+	}{{0, 1}, {0.42, 0.95}, {0.74, 0.68}}
+	for l := 0; l < len(levels)-1; l++ {
+		lower, upper := levels[l], levels[l+1]
+		for index := 0; index < sides; index++ {
+			angle := ((float64(index) + 0.5) / sides) * 2 * math.Pi
+			hint := [3]float64{math.Cos(angle), 0.6, math.Sin(angle)}
+			// quadSide = 两个 tri（b0,t0,t1）(b0,t1,b1)（TS kit/light quadSide）
+			b0 := ring(index, lower.level, radius*lower.scale)
+			b1 := ring(index+1, lower.level, radius*lower.scale)
+			t0 := ring(index, upper.level, radius*upper.scale)
+			t1 := ring(index+1, upper.level, radius*upper.scale)
+			positions, colors = fakeTri(cShadingAmbient, cShadingDiffuse, positions, colors, b0, t0, t1, base, 1, &hint)
+			positions, colors = fakeTri(cShadingAmbient, cShadingDiffuse, positions, colors, b0, t1, b1, base, 1, &hint)
+		}
+	}
+	top := levels[len(levels)-1]
+	apex := [3]float64{cx, y + height, cz}
+	up := [3]float64{0, 1, 0}
+	for index := 0; index < sides; index++ {
+		positions, colors = fakeTri(cShadingAmbient, cShadingDiffuse,
+			positions, colors, ring(index, top.level, radius*top.scale), ring(index+1, top.level, radius*top.scale), apex,
+			base, 1.06, &up)
+	}
+	return positions, colors
+}
+
+// pushRockShadow 石头脚下的软阴影（TS pushRockShadow）：树冠影（12 边、半径 0.8、
+// 偏光向 0.06/0.04）+ 接触影（8 边、半径 0.61）。
+func pushRockShadow(positions []float32, ox, oz, y, scale float64) []float32 {
+	positions = pushShadowDisc(positions, ox+0.06*scale, oz+0.04*scale, y, scale*0.8, 12)
+	return pushShadowDisc(positions, ox, oz, y, scale*0.61, 8)
+}
+
+// rockKind 是石头的用途档：stone 带地衣与两颗碎石、ore（矿点）不带地衣一颗碎石。
+type rockKind int
+
+const (
+	rockKindStone rockKind = iota
+	rockKindOre
+)
+
+// pushBoulder 一块低多边形石头（TS rockModel pushBoulder，v0.4.16）：细分二十面体
+// 沿断口削平、斜顶压平嵌进地面，朝上面提亮、朝下面压暗；flatTop 且 kind=stone 时
+// 斜面上贴三片地衣。
+func pushBoulder(rock assets.RockConfig, positions, colors []float32, shape boulderShape, base [3]float64, snow float64, lichen bool, snowColor [3]float64) ([]float32, []float32) {
 	c := rock.Constants
 	rng := sim.Mulberry32(shape.seed)
-	sx := shape.scale * (0.72 + rng()*0.24)
-	sy := shape.scale * (0.42 + rng()*0.12)
-	sz := shape.scale * (0.72 + rng()*0.24)
-	cos, sin := math.Cos(shape.yaw), math.Sin(shape.yaw)
+	sx := shape.scale * (0.58 + rng()*0.1)
+	sy := shape.scale * (0.3 + rng()*0.29)
+	sz := shape.scale * (0.46 + rng()*0.13)
 	// 二十面体的角大幅扰动定轮廓，棱中点小幅扰动凿出小面
 	jitter := make([]float64, len(rock.Template.Vertices))
 	for index := range jitter {
 		if index < rock.Template.CornerCount {
-			jitter[index] = c.CornerJitter.Base + rng()*c.CornerJitter.Spread
+			jitter[index] = 0.9 + rng()*0.18
 		} else {
-			jitter[index] = c.MidJitter.Base + rng()*c.MidJitter.Spread
+			jitter[index] = 0.92 + rng()*0.09
 		}
 	}
-	lean := [2]float64{(rng() - 0.5) * c.Lean.Spread, (rng() - 0.5) * c.Lean.Spread}
-	floorY := -sy * c.FloorFactor
-	roofY := math.Inf(1)
+	lean := [2]float64{(rng() - 0.5) * 0.25, (rng() - 0.5) * 0.25}
+	floorY := -sy * 0.55
+	roofY := sy
 	if shape.flatTop {
-		roofY = sy * c.RoofFactor
+		roofY = sy * 0.6
 	}
-	vertices := make([][3]float64, len(rock.Template.Vertices))
-	for index, vertex := range rock.Template.Vertices {
-		x := vertex[0] * jitter[index] * sx
-		y := math.Min(roofY, math.Max(floorY, vertex[1]*jitter[index]*sy))
-		z := vertex[2] * jitter[index] * sz
-		// 越高越往一侧歪一点，石头不再正襟危坐
+	roofAt := func(x float64) float64 { return roofY + x*0.13 }
+	cos, sin := math.Cos(shape.yaw), math.Sin(shape.yaw)
+	place := func(x, y, z float64) [3]float64 {
 		h := y - floorY
 		lx := x + lean[0]*h
 		lz := z + lean[1]*h
-		vertices[index] = [3]float64{
-			shape.x + lx*cos - lz*sin,
+		k := math.Min(1, shape.scale*0.65/math.Max(1e-6, math.Hypot(lx, lz)))
+		return [3]float64{
+			shape.x + (lx*k)*cos - (lz*k)*sin,
 			c.BaseY + h,
-			shape.z + lx*sin + lz*cos,
+			shape.z + (lx*k)*sin + (lz*k)*cos,
 		}
 	}
+	vertices := make([][3]float64, len(rock.Template.Vertices))
+	for index, vertex := range rock.Template.Vertices {
+		// 一侧沿断口削平（x 上限随高度收），上缘留一点斜度（roofAt）
+		x := math.Min(vertex[0]*jitter[index], 0.69-vertex[1]*0.17) * sx
+		y := math.Min(roofAt(x), math.Max(floorY, vertex[1]*jitter[index]*sy))
+		z := vertex[2] * jitter[index] * sz
+		vertices[index] = place(x, y, z)
+	}
 
-	top := c.BaseY + (math.Min(roofY, sy) - floorY)
+	top := c.BaseY + roofY - floorY
+	foot := c.Foot.RGB
 	topTint := c.TopTint.RGB
 	for _, face := range rock.Template.Faces {
 		va, vb, vc := vertices[face[0]], vertices[face[1]], vertices[face[2]]
 		height := math.Max(0, math.Min(1,
 			((va[1]+vb[1]+vc[1])/3-c.BaseY)/math.Max(1e-4, top-c.BaseY)))
-		lerp := height * height * 0.32
-		shaded := [3]float64{
-			base[0] + (topTint[0]-base[0])*lerp,
-			base[1] + (topTint[1]-base[1])*lerp,
-			base[2] + (topTint[2]-base[2])*lerp,
-		}
+		// 石脚深灰 → 本色 → 顶面浅灰；雪盖越靠顶盖得越满
+		shaded := lerp3(foot, base, math.Min(1, height*1.7))
+		shaded = lerp3(shaded, topTint, height*height*height*0.4)
 		if snow > 0 {
-			snowLerp := height * height * 0.8 * snow
-			for c := 0; c < 3; c++ {
-				shaded[c] += (snowColor[c] - shaded[c]) * snowLerp
-			}
+			shaded = lerp3(shaded, snowColor, height*height*0.8*snow)
 		}
 		// 每个面一点确定性的明暗抖动，背光的几个面也能分出棱
-		facet := (rng() - 0.5) * c.Facet.Spread
+		facet := (rng() - 0.5) * 0.1
 		positions, colors = fakeTri(c.Shading.Ambient, c.Shading.Diffuse,
-			positions, colors, va, vb, vc, shaded, 0.86+height*0.18+facet, nil)
+			positions, colors, va, vb, vc, shaded, 0.77+height*0.28+facet, nil)
+	}
+	if shape.flatTop && lichen {
+		// 地衣贴着削平的斜面，一大两小聚在石肩上。
+		moss := lerp3(c.Lichen.RGB, snowColor, snow*0.86)
+		surface := func(u, v float64) [3]float64 { return place(u*sx, roofAt(u*sx)+0.002, v*sz) }
+		for _, spot := range [3][3]float64{{-0.27, 0.15, 0.19}, {-0.09, 0.37, 0.095}, {0.04, 0.16, 0.06}} {
+			u, v, size := spot[0], spot[1], spot[2]
+			center := surface(u, v)
+			edge := func(i float64) [3]float64 {
+				return surface(u+math.Cos(i*math.Pi/3)*size, v+math.Sin(i*math.Pi/3)*size*0.85)
+			}
+			up := [3]float64{0, 1, 0}
+			for i := 0; i < 6; i++ {
+				positions, colors = fakeTri(c.Shading.Ambient, c.Shading.Diffuse,
+					positions, colors, center, edge(float64(i)), edge(float64(i+1)), moss, 1-size, &up)
+			}
+		}
 	}
 	return positions, colors
 }
@@ -210,24 +275,39 @@ type tintedRock struct {
 	variant          int
 }
 
-// pushTintedRock 一块指定颜色的石头 + 脚边 pebbles 颗碎石（TS pushTintedRock）。
-func pushTintedRock(rock assets.RockConfig, positions, colors []float32, item tintedRock, color [3]float64, snow float64, pebbles int, snowColor [3]float64) ([]float32, []float32) {
+// pushTintedRock 一块指定颜色的石头 + 脚边碎石（TS pushTintedRock，v0.4.16）：
+// 碎片落在主石短轴一侧，stone 两颗（第二颗更小更亮）、ore 一颗。
+func pushTintedRock(rock assets.RockConfig, positions, colors []float32, item tintedRock, color [3]float64, snow float64, kind rockKind, snowColor [3]float64) ([]float32, []float32) {
+	c := rock.Constants
 	rng := sim.Mulberry32(uint32(item.variant) ^ 0x5bd1e995)
+	flatTop := rng() < 0.5
 	positions, colors = pushBoulder(rock, positions, colors, boulderShape{
 		x: item.x, z: item.z, scale: item.scale, yaw: item.yaw,
-		seed: uint32(item.variant), flatTop: rng() < 0.5,
-	}, color, snow, snowColor)
+		seed: uint32(item.variant), flatTop: flatTop,
+	}, color, snow, kind == rockKindStone, snowColor)
+
+	bearing := item.yaw + math.Pi/2
+	if rng() < 0.5 {
+		// TS: `bearing = yaw + π/2 + (rng() < 0.5 ? 0 : π)`
+	} else {
+		bearing += math.Pi
+	}
+	pebbles := 1
+	if kind == rockKindStone {
+		pebbles = 2
+	}
 	for index := 0; index < pebbles; index++ {
-		angle := item.yaw + (float64(index)/float64(pebbles))*math.Pi*2 + rng()*0.8
-		distance := item.scale * (0.5 + rng()*0.2)
-		positions, colors = pushBoulder(rock, positions, colors, boulderShape{
-			x:       item.x + math.Cos(angle)*distance,
-			z:       item.z + math.Sin(angle)*distance,
-			scale:   item.scale * (0.16 + rng()*0.1),
-			yaw:     rng() * math.Pi * 2,
-			seed:    uint32(math.Floor(rng() * 0x7fffffff)),
-			flatTop: false,
-		}, color, snow, snowColor)
+		angle := bearing + float64(index)*0.42 + rng()*0.1
+		radius := item.scale * 0.075
+		if index == 0 {
+			radius = item.scale * 0.125
+		}
+		distance := item.scale*0.65 - radius*1.1
+		chip := lerp3(color, c.TopTint.RGB, float64(index)*0.35)
+		chip = lerp3(chip, snowColor, snow*0.55)
+		x := item.x + math.Cos(angle)*distance
+		z := item.z + math.Sin(angle)*distance
+		positions, colors = pushPebble(positions, colors, x, z, radius, radius*0.95, chip, c.BaseY)
 	}
 	return positions, colors
 }

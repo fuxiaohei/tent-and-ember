@@ -51,9 +51,18 @@ type buildingStageGeo struct {
 	trees                                      []assets.TreeItem
 }
 
-// buildingAssets 是全部建筑 × 阶段的几何库。
+// buildingAssets 是全部建筑 × 阶段的几何库 + 施工骨架（P9.2）。
 type buildingAssets struct {
-	stages map[string]map[string]*buildingStageGeo // 建筑 → 阶段 → 几何
+	stages    map[string]map[string]*buildingStageGeo // 建筑 → 阶段 → 几何
+	skeletons *skeletonSet                            // 建筑 → 施工骨架（nil = 未装载）
+}
+
+// skeletonRigOf 建筑的施工骨架；没登记动画的返回 nil（仍走静态两档）。
+func (a *buildingAssets) skeletonRigOf(building string) *skeletonRig {
+	if a.skeletons == nil {
+		return nil
+	}
+	return a.skeletons.byBuilding[building]
 }
 
 // stage 返回一座建筑某一阶段的几何；没登记的一态退回夯土台（foundation）。
@@ -222,6 +231,10 @@ func (a *buildingAssets) buildSiteBatch(sites []game.SiteOnIsland) (*buildingBat
 		if site.Stage == "finished" {
 			place.append(&batch.bodyPos, &batch.bodyColors, &batch.bodyFlex, geo.body)
 			appendYaw(&batch.bodyYaw, yaw, geo.body)
+		} else if rig := a.skeletonRigOf(site.Building); rig != nil && site.Working {
+			// 施工骨架（P9.2）：动工后让位给动画，逐骨按进度姿态合批（TS sceneSites rig 路径）；
+			// 等人到岗（!Working）仍走下面的静态两档——进度 0 时骨架全隐形，静态地基顶着。
+			appendSkeleton(batch, rig, site, place, yaw, &yardTrees, &haloSpots)
 		} else {
 			// 未建成：合进抖动批次（相位按「格子 + 建筑」定值，不同建筑不同步）
 			place.append(&batch.shakePos, &batch.shakeColors, &batch.shakeFlex, geo.body)
@@ -322,6 +335,24 @@ func treeToWorld(tree assets.TreeItem, centerX, centerZ, yaw float64) sim.TreePl
 }
 
 // applyPart 把部件顶点摆到世界（颜色不动）。
+// applyFloats 把「转 yaw + 平移」应用到一串顶点（骨姿态后的世界摆位）。
+func (t siteTransform) applyFloats(verts []float32) []float32 {
+	out := make([]float32, len(verts))
+	for i := 0; i+2 < len(verts); i += 3 {
+		x := t.x + float64(verts[i])*t.cos - float64(verts[i+2])*t.sin
+		z := t.z + float64(verts[i])*t.sin + float64(verts[i+2])*t.cos
+		out[i] = float32(x)
+		out[i+1] = verts[i+1]
+		out[i+2] = float32(z)
+	}
+	return out
+}
+
+// applyPoint 把「转 yaw + 平移」应用到一个 x/z 点（flameAt / smokeAt / 树点）。
+func (t siteTransform) applyPoint(x, z float64) (float64, float64) {
+	return t.x + x*t.cos - z*t.sin, t.z + x*t.sin + z*t.cos
+}
+
 func (t siteTransform) applyPart(part *buildingPart) buildingPart {
 	moved := buildingPart{
 		colors:    part.colors,

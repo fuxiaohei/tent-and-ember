@@ -133,6 +133,9 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 	for _, ref := range m.Villager.Files() {
 		refs[ref.File] = ref
 	}
+	for _, ref := range m.Skeletons.Files() {
+		refs[ref.File] = ref
+	}
 	// 田地（P4.6）：一田四茬各一份，部件 = 本体 + 贴地影
 	for _, field := range m.Fields.Fields {
 		for _, rec := range field.Stages {
@@ -232,6 +235,11 @@ func buildBuildingAssetsWrap(n *assets.NatureIndex, m *assets.Models, glbs map[s
 	if err != nil {
 		return nil, err
 	}
+	skeletons, err := buildSkeletonSet(m.Skeletons, glbs)
+	if err != nil {
+		return nil, err
+	}
+	buildings.skeletons = skeletons
 	return &natureBundle{nature: nature, buildings: buildings}, nil
 }
 

@@ -179,10 +179,12 @@ export function createBaker(outDir) {
       writeFileSync(join(outDir, name), `${JSON.stringify(value, null, 2)}\n`)
       written.set(name, null)
     },
-    /** 清掉上一轮留下、本轮没写的产物（模型从注册表删掉时不留僵尸文件） */
-    clean() {
+    /** 清掉上一轮留下、本轮没写的产物（模型从注册表删掉时不留僵尸文件）。
+     * keep(name) 返回 false 的不动——分批烘焙（TINY_TOWN_BAKE_KINDS）时不碰别批的产物。 */
+    clean(keep = null) {
       for (const name of readdirSync(outDir).sort()) {
         if (written.has(name) || !/\.(glb|json)$/.test(name)) continue
+        if (keep !== null && !keep(name)) continue
         rmSync(join(outDir, name))
         console.log(`[bake] 清理陈旧产物 ${name}`)
       }

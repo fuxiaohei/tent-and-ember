@@ -76,10 +76,10 @@ func TestLoadJSONAsset(t *testing.T) {
 	}
 }
 
-// TestLoadModelsAsset：四份真清单经假宿主端到端装载。
+// TestLoadModelsAsset：五份真清单经假宿主端到端装载。
 func TestLoadModelsAsset(t *testing.T) {
 	files := map[string][]byte{}
-	for _, name := range []string{"building.json", "field.json", "nature.json", "villager.json"} {
+	for _, name := range []string{"building.json", "field.json", "nature.json", "villager.json", "build-skeletons.json"} {
 		data, err := os.ReadFile(filepath.Join(modelsDir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -95,10 +95,10 @@ func TestLoadModelsAsset(t *testing.T) {
 	LoadModels(h.root, func(mm *Models, e error) { m, err = mm, e; close(fired) })
 	h.wait(t, fired)
 	if err != nil {
-		t.Fatalf("四份清单应装载成功: %v", err)
+		t.Fatalf("五份清单应装载成功: %v", err)
 	}
-	if got := len(m.Files()); got != 137 {
-		t.Errorf("文件记录 = %d，期望 137（v0.4.8：+8 座建筑 / 2 种田 / 1 件工具）", got)
+	if got := len(m.Files()); got != 159 {
+		t.Errorf("文件记录 = %d，期望 159（v0.4.16：+8 座建筑 / 2 种田 / 1 件工具 / 22 座骨架）", got)
 	}
 }
 

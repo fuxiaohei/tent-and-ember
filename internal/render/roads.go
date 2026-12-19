@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	// roadY 是路面层高（TS ROAD_Y = PATCH_Y(0.004) − 0.002）：压在格子面片之上、
+	// roadY 是路面层高（TS ROAD_Y = FIELD_TOP_Y(0.002) + 0.001）：盖在地表草皮之上、
 	// 院子里的泥地与树影之下。
-	roadY = 0.002
+	roadY = 0.003
 	// nodeOffset 是路格落点最多离格心多远：路线在这儿打弯，不贴着格心拉直线。
 	nodeOffset = 0.28
 	// yardEdge 是离建筑格心多远才开始铺：院子的边就在这一圈。
@@ -42,9 +42,9 @@ const (
 	roadStoneCutHex  = "#d6cbb2"
 	roadStoneDarkHex = "#8a7f70"
 	// roadShadingAmbient / roadShadingDiffuse 是路那一档假光照
-	// （TS kit/light.ts 底部 export 的 makeShading(0.74, 0.36)）。
-	roadShadingAmbient = 0.74
-	roadShadingDiffuse = 0.36
+	// （TS kit/light.ts 底部 export 的 makeShading(0.64, 0.42)）。
+	roadShadingAmbient = 0.64
+	roadShadingDiffuse = 0.42
 )
 
 var (

@@ -34,6 +34,8 @@ type SiteOnIsland struct {
 	Building string
 	// Stage 是画到哪一步（"foundation" / "construction" / "finished"）。
 	Stage string
+	// Progress 是建造进度 0~1（两段工期合起来算）：施工骨架按它摆姿态（TS site.progress）。
+	Progress float64
 	// Working 是已经在动工：岗位满员且到岗时刻已到。
 	Working bool
 	// Paused 是生产建筑暂停。

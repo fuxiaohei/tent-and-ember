@@ -1,8 +1,9 @@
 package render
 
-// deposits.go：新土地矿点批次（TS models/nature/depositModel.ts 的移植）——
-// 黏土是低矮暖色土丘，铁矿石是灰 / 铜金属块配少量黑石。
-// 与普通石头用同一套假光照和软阴影，但颜色分得开；对拍 testdata/golden/models/deposits.json。
+// deposits.go：新土地矿点批次（TS models/nature/depositModel.ts 的移植，v0.4.16）——
+// 黏土是滩面 / 湿泥 / 水蚀断面土丘（分层断面 + 裂口 + 水光 + 草簇），铁矿是
+// 错开的断面沿同一方向倾斜（铁锈带嵌在岩体中间）+ 脚边矿石。
+// 与普通石头同一套假光照（0.6/0.46 岩石档）；对拍 testdata/golden/models/deposits.json。
 
 import (
 	"math"
@@ -10,195 +11,232 @@ import (
 	"tiny-town-go/internal/sim"
 )
 
-const depositBaseY = 0.024
+// depositBaseY 是矿点层高（TS BASE_Y = SHADOW_LAYER_Y(0.006) + 0.002）。
+const depositBaseY = 0.008
 
+// depositPatchY 是滩面层高（TS kit/palette PATCH_Y：院子泥地那一层）。
+const depositPatchY = 0.004
+
+// 矿点色表（TS depositModel 硬编码同值）。
 var (
-	clayColorsLinear = [][3]float64{
-		hexLinear("#b9784f"), hexLinear("#c98b5e"), hexLinear("#d49a69"), hexLinear("#dfad7f"),
-	}
-	copperColors = [][3]float64{
-		hexLinear("#9f5635"), hexLinear("#b6673f"), hexLinear("#c57a4d"), hexLinear("#8f4c2f"),
-	}
-	grayMetalColors = [][3]float64{
-		hexLinear("#6b7480"), hexLinear("#7a8490"), hexLinear("#89939f"),
-	}
-	blackStoneColors = [][3]float64{
-		hexLinear("#30353b"), hexLinear("#3d434b"),
-	}
-	clayTop    = hexLinear("#e8bd8d")
-	clayGround = hexLinear("#b9835d")
-	clayWet    = hexLinear("#936345")
-	clayCrack  = hexLinear("#70503b")
-	ironColors = [][3]float64{
-		grayMetalColors[0], copperColors[0], grayMetalColors[1], copperColors[1],
-	}
-	ironTop = hexLinear("#e0a374")
+	clayColors   = [4][3]float64{hexLinear("#c1703f"), hexLinear("#d2844c"), hexLinear("#db9759"), hexLinear("#e7ad72")}
+	clayWet      = hexLinear("#9a603f")
+	clayTop      = hexLinear("#f0c084")
+	clayCrack    = hexLinear("#6b4430")
+	siltColor    = hexLinear("#84a89a")
+	glintColor   = hexLinear("#d8ddbe")
+	ironColors   = [4][3]float64{hexLinear("#6b7480"), hexLinear("#b04f28"), hexLinear("#7a8490"), hexLinear("#cf6a34")}
+	hostColor    = hexLinear("#434c5c")
+	steelColor   = hexLinear("#9fb0bd")
+	oxideColor   = hexLinear("#f09a4c")
+	sproutDark   = hexLinear("#7da642")
+	cropColor    = hexLinear("#6a9b44")
+	depositShade = struct{ ambient, diffuse float64 }{0.6, 0.46}
 )
 
-func lerp3Color(a, b [3]float64, t float64) [3]float64 {
-	return [3]float64{
-		a[0] + (b[0]-a[0])*t,
-		a[1] + (b[1]-a[1])*t,
-		a[2] + (b[2]-a[2])*t,
-	}
+// pushDepositTri 矿点的一枚三角形（岩石档假光照）。
+func pushDepositTri(positions, colors []float32, a, b, c [3]float64, base [3]float64, bias float64, hint *[3]float64) ([]float32, []float32) {
+	return fakeTri(depositShade.ambient, depositShade.diffuse, positions, colors, a, b, c, base, bias, hint)
 }
 
-func pushClayMound(n *natureAssets, positions, colors []float32, x, z, radius, height float64, color [3]float64, seed uint32) ([]float32, []float32) {
-	rng := sim.Mulberry32(seed)
-	const segments = 7
-	rotation := rng() * 2 * math.Pi
-	base := make([][3]float64, segments)
-	shoulder := make([][3]float64, segments)
-	for index := 0; index < segments; index++ {
-		angle := rotation + (float64(index)/segments)*2*math.Pi
-		wobble := 0.82 + rng()*0.28
-		base[index] = [3]float64{x + math.Cos(angle)*radius*wobble, depositBaseY, z + math.Sin(angle)*radius*wobble}
-		shoulder[index] = [3]float64{
-			x + math.Cos(angle)*radius*0.55*wobble,
-			depositBaseY + height*(0.72+rng()*0.16),
-			z + math.Sin(angle)*radius*0.55*wobble,
-		}
-	}
-	top := [3]float64{x, depositBaseY + height, z}
-	topColor := lerp3Color(color, clayTop, 0.34)
-	up := [3]float64{0, 1, 0}
-	for index := 0; index < segments; index++ {
-		next := (index + 1) % segments
-		angle := rotation + ((float64(index)+0.5)/segments)*2*math.Pi
-		outward := [3]float64{math.Cos(angle), 0, math.Sin(angle)}
-		positions, colors = fakeTri(0.78, 0.32, positions, colors, base[index], base[next], shoulder[next], color, 0.92, &outward)
-		positions, colors = fakeTri(0.78, 0.32, positions, colors, base[index], shoulder[next], shoulder[index], color, 1, &outward)
-		positions, colors = fakeTri(0.78, 0.32, positions, colors, shoulder[index], shoulder[next], top, topColor, 1, &up)
+// pushDepositQuad 矿点的一枚四边（TS quadSide：(b0,b1,t1,t0) 拆对角线）。
+func pushDepositQuad(positions, colors []float32, b0, b1, t1, t0 [3]float64, base [3]float64, bias float64, hint *[3]float64) ([]float32, []float32) {
+	positions, colors = pushDepositTri(positions, colors, b0, t0, t1, base, bias, hint)
+	return pushDepositTri(positions, colors, b0, t1, b1, base, bias, hint)
+}
+
+// pushStrata 相邻两根棱之间的分层断面，从底向上逐层相接（TS pushStrata）。
+func pushStrata(positions, colors []float32, a, b [][3]float64, inks [][3]float64, cx, cz float64) ([]float32, []float32) {
+	x, z := a[0][0], a[0][2]
+	hint := [3]float64{x - cx, 0, z - cz}
+	for j, ink := range inks {
+		positions, colors = pushDepositQuad(positions, colors, a[j], b[j], b[j+1], a[j+1], ink, 1, &hint)
 	}
 	return positions, colors
 }
 
-// pushDeposit 一格矿点的本体几何：坐标已是世界坐标；snow 只盖铁矿矿石顶。
-func (n *natureAssets) pushDeposit(positions, colors []float32, deposit sim.DepositPlacement, snow float64) ([]float32, []float32) {
+// pushClay 滩面、湿泥与洼地各自闭合，边界上的两个扇面共用同一个起伏点（TS pushClay）。
+func pushClay(positions, colors []float32, deposit sim.DepositPlacement) ([]float32, []float32) {
+	x, z, scale, yaw := deposit.X, deposit.Z, deposit.Scale, deposit.Yaw
 	rng := sim.Mulberry32(uint32(deposit.Variant))
-	if deposit.Kind == "clay" {
-		color := clayColorsLinear[int(math.Floor(rng()*float64(len(clayColorsLinear))))]
-		patchRadius := deposit.Scale * (1.5 + rng()*0.16)
-		const segments = 10
-		up := [3]float64{0, 1, 0}
-		for index := 0; index < segments; index++ {
-			a0 := (float64(index) / segments) * 2 * math.Pi
-			a1 := (float64(index+1) / segments) * 2 * math.Pi
-			positions, colors = fakeTri(0.78, 0.32, positions, colors,
-				[3]float64{deposit.X, depositBaseY - 0.004, deposit.Z},
-				[3]float64{deposit.X + math.Cos(a1)*patchRadius, depositBaseY - 0.004, deposit.Z + math.Sin(a1)*patchRadius},
-				[3]float64{deposit.X + math.Cos(a0)*patchRadius, depositBaseY - 0.004, deposit.Z + math.Sin(a0)*patchRadius},
-				clayGround, 0.92, &up, true)
+	cos, sin := math.Cos(yaw), math.Sin(yaw)
+	frame := func(lx, lz float64) (float64, float64) {
+		return x + lx*cos - lz*sin, z + lx*sin + lz*cos
+	}
+	at := func(u, v, y float64) [3]float64 {
+		px, pz := frame(u*scale, v*scale)
+		return [3]float64{px, y, pz}
+	}
+	up := [3]float64{0, 1, 0}
+	patch := func(u, v, rx, rz, y float64, tone [3]float64) {
+		center := at(u, v, y)
+		rim := [][3]float64{}
+		for i := 0; i < 14; i++ {
+			a := 2 * math.Pi * float64(i) / 14
+			r := 0.79 + rng()*0.23
+			rim = append(rim, at(u+math.Cos(a)*rx*r, v+math.Sin(a)*rz*r, y))
 		}
-		for index := 0; index < segments; index++ {
-			a0 := (float64(index) / segments) * 2 * math.Pi
-			a1 := (float64(index+1) / segments) * 2 * math.Pi
-			inner := patchRadius * (0.66 + rng()*0.05)
-			positions, colors = fakeTri(0.78, 0.32, positions, colors,
-				[3]float64{deposit.X, depositBaseY - 0.002, deposit.Z},
-				[3]float64{deposit.X + math.Cos(a1)*inner, depositBaseY - 0.002, deposit.Z + math.Sin(a1)*inner},
-				[3]float64{deposit.X + math.Cos(a0)*inner, depositBaseY - 0.002, deposit.Z + math.Sin(a0)*inner},
-				clayWet, 0.95, &up, true)
+		for i := 0; i < len(rim); i++ {
+			positions, colors = pushDepositTri(positions, colors, center, rim[i], rim[(i+1)%len(rim)], tone, 0.97, &up)
 		}
-		for index := 0; index < 4; index++ {
-			angle := rng() * 2 * math.Pi
-			start := patchRadius * (0.15 + rng()*0.2)
-			end := patchRadius * (0.55 + rng()*0.3)
-			width := 0.012 + rng()*0.012
-			nx := math.Cos(angle+math.Pi/2) * width
-			nz := math.Sin(angle+math.Pi/2) * width
-			sx := deposit.X + math.Cos(angle)*start
-			sz := deposit.Z + math.Sin(angle)*start
-			ex := deposit.X + math.Cos(angle)*end
-			ez := deposit.Z + math.Sin(angle)*end
-			positions, colors = fakeTri(0.78, 0.32, positions, colors,
-				[3]float64{sx + nx, depositBaseY - 0.001, sz + nz},
-				[3]float64{ex + nx, depositBaseY - 0.001, ez + nz},
-				[3]float64{ex - nx, depositBaseY - 0.001, ez - nz},
-				clayCrack, 1, &up, true)
-			positions, colors = fakeTri(0.78, 0.32, positions, colors,
-				[3]float64{sx + nx, depositBaseY - 0.001, sz + nz},
-				[3]float64{ex - nx, depositBaseY - 0.001, ez - nz},
-				[3]float64{sx - nx, depositBaseY - 0.001, sz - nz},
-				clayCrack, 1, &up, true)
+	}
+	patch(0, 0, 1.57, 1.34, depositPatchY, clayColors[1])
+	patch(0.04, 0.03, 1.24, 1.08, depositPatchY+0.001, clayWet)
+	patch(0.61, 0.22, 0.48, 0.36, depositBaseY, siltColor)
+	for _, spot := range [2][3]float64{{0.6, 0.36, 0.24}, {0.82, 0.22, 0.16}} {
+		u, v, w := spot[0], spot[1], spot[2]
+		y := depositBaseY + 0.001
+		positions, colors = pushDepositTri(positions, colors,
+			at(u-w/2, v, y), at(u, v-0.035, y), at(u+w/2, v, y), glintColor, 1, &up)
+	}
+
+	// 裂口只留在干岸，三个尖头从同一个折点向外变细。
+	for _, a := range []float64{1.46, 2.72, 4.78, 5.76} {
+		y := depositBaseY - 0.001
+		point := func(angle, r float64) [3]float64 {
+			return at(math.Cos(angle)*r, math.Sin(angle)*r*0.85, y)
 		}
-		count := 3 + int(math.Floor(rng()*3))
-		for index := 0; index < count; index++ {
-			angle := rng() * 2 * math.Pi
-			distance := 0.0
-			if index != 0 {
-				distance = deposit.Scale * (0.28 + rng()*0.3)
+		l := point(a-0.023, 1.13)
+		r := point(a+0.023, 1.13)
+		for _, tip := range [][3]float64{point(a-0.1, 0.83), point(a-0.06, 1.38), point(a+0.16, 1.22)} {
+			positions, colors = pushDepositTri(positions, colors, l, r, tip, clayCrack, 1, &up)
+		}
+	}
+
+	// 水蚀的断面：暗湿的底脚、浅色夹层和晒干的平顶。
+	mound := func(u, v, radius, height float64, tone [3]float64) {
+		top := at(u, v, depositBaseY+height*scale)
+		ribs := [][][3]float64{}
+		for i := 0; i < 8; i++ {
+			a := float64(i) * 2 * math.Pi / 8
+			r := radius * (0.78 + rng()*0.31)
+			h := height * scale * (0.68 + 0.24*rng())
+			p := func(s, t float64) [3]float64 {
+				return at(u+s*r*math.Cos(a), v+s*r*math.Sin(a), depositBaseY+t*h)
 			}
-			radius := deposit.Scale * 0.72
-			if index != 0 {
-				radius = deposit.Scale * (0.28 + rng()*0.24)
+			layer := 0.43 + 0.16*math.Cos(a)
+			ribs = append(ribs, [][3]float64{p(1, 0), p(0.82, layer), p(0.78, layer+rng()*0.13), p(0.51, 1)})
+		}
+		strata := [][3]float64{clayColors[0], clayTop, tone}
+		for i := 0; i < len(ribs); i++ {
+			a, b := ribs[i], ribs[(i+1)%len(ribs)]
+			positions, colors = pushStrata(positions, colors, a, b, strata, top[0], top[2])
+			positions, colors = pushDepositTri(positions, colors, a[3], b[3], top, tone, 1.08, &up)
+		}
+	}
+	mound(-0.38, -0.1, 0.72, 0.55, clayColors[2])
+	mound(0.24, -0.52, 0.44, 0.31, clayColors[1])
+	mound(-0.13, 0.47, 0.41, 0.25, clayColors[3])
+	for _, spot := range [4][3]float64{{-1, 0.36, 0.16}, {-0.84, 0.58, 0.09}, {0.49, 0.75, 0.12}, {0.73, -0.57, 0.16}} {
+		u, v, r := spot[0], spot[1], spot[2]
+		spot := at(u, v, depositBaseY)
+		positions, colors = pushPebble(positions, colors, spot[0], spot[2], r*scale, r*scale*0.76, clayColors[1], spot[1])
+	}
+	for _, spot := range [2][2]float64{{0.97, -0.1}, {0.24, 0.74}} {
+		u, v := spot[0], spot[1]
+		for i := 0; i < 5; i++ {
+			a := float64(i) * 2.4
+			dx, dz := math.Cos(a), math.Sin(a)
+			tip := at(u+dx*0.16, v+dz*0.16, depositBaseY+scale*(0.15+rng()*0.18))
+			left := at(u-dz*0.06, v+dx*0.06, depositBaseY)
+			right := at(u+dz*0.06, v-dx*0.06, depositBaseY)
+			tone := cropColor
+			if i%2 != 0 {
+				tone = sproutDark
 			}
-			height := deposit.Scale * (0.28 + rng()*0.18)
-			seed := uint32(deposit.Variant) ^ (uint32(index+1) * 0x9e3779b9)
-			positions, colors = pushClayMound(n, positions, colors,
-				deposit.X+math.Cos(angle)*distance, deposit.Z+math.Sin(angle)*distance,
-				radius, height, color, seed)
+			positions, colors = pushDepositTri(positions, colors, left, right, tip, tone, 1, &up)
 		}
-		for index := 0; index < 3; index++ {
-			angle := rng() * 2 * math.Pi
-			distance := patchRadius * (0.88 + rng()*0.12)
-			positions, colors = pushTintedRock(n.rock, positions, colors, tintedRock{
-				x: deposit.X + math.Cos(angle)*distance, z: deposit.Z + math.Sin(angle)*distance,
-				scale: deposit.Scale * (0.06 + rng()*0.05), yaw: rng() * 2 * math.Pi,
-				variant: int(math.Floor(rng() * 0x7fffffff)),
-			}, clayCrack, 0, 0, n.snow)
-		}
-		return positions, colors
-	}
-	unit := deposit.Scale
-	type piece struct {
-		angle, distance, scale float64
-		color                  [3]float64
-		metal                  bool
-	}
-	pieces := []piece{}
-	for index := 0; index < 2; index++ {
-		pieces = append(pieces, piece{
-			angle:    deposit.Yaw + 0.8 + float64(index)*2.8 + rng()*0.4,
-			distance: unit * (0.38 + rng()*0.12),
-			scale:    unit * (0.23 + rng()*0.04),
-			color:    blackStoneColors[index%len(blackStoneColors)],
-		})
-	}
-	grayCount := 2 + int(math.Floor(rng()*3))
-	for index := 0; index < grayCount; index++ {
-		pieces = append(pieces, piece{
-			angle:    deposit.Yaw + 0.2 + (float64(index)/float64(grayCount))*2*math.Pi + rng()*0.3,
-			distance: unit * (0.34 + rng()*0.14),
-			scale:    unit * (0.30 + rng()*0.05),
-			color:    grayMetalColors[index%len(grayMetalColors)],
-			metal:    true,
-		})
-	}
-	copperCount := 2 + int(math.Floor(rng()*3))
-	for index := 0; index < copperCount; index++ {
-		pieces = append(pieces, piece{
-			angle:    deposit.Yaw + 1.4 + (float64(index)/float64(copperCount))*2*math.Pi + rng()*0.3,
-			distance: unit * (0.34 + rng()*0.14),
-			scale:    unit * (0.31 + rng()*0.05),
-			color:    copperColors[index%len(copperColors)],
-			metal:    true,
-		})
-	}
-	for _, part := range pieces {
-		color := part.color
-		if part.metal {
-			color = lerp3Color(part.color, ironTop, 0.18)
-		}
-		positions, colors = pushTintedRock(n.rock, positions, colors, tintedRock{
-			x: deposit.X + math.Cos(part.angle)*part.distance, z: deposit.Z + math.Sin(part.angle)*part.distance,
-			scale: part.scale, yaw: part.angle + rng()*0.6, variant: int(math.Floor(rng() * 0x7fffffff)),
-		}, color, snow, 0, n.snow)
 	}
 	return positions, colors
 }
 
-// depositBatch 是一片矿点的几何（本体 + 影）。
+// pushIron 铁矿的露头：错开的断面沿同一方向倾斜，铁锈带嵌在岩体中间（TS pushIron）。
+func (n *natureAssets) pushIron(positions, colors []float32, deposit sim.DepositPlacement, snow float64) ([]float32, []float32) {
+	x, z, scale, yaw := deposit.X, deposit.Z, deposit.Scale, deposit.Yaw
+	rng := sim.Mulberry32(uint32(deposit.Variant))
+	cos, sin := math.Cos(yaw), math.Sin(yaw)
+	frame := func(lx, lz float64) (float64, float64) {
+		return x + lx*cos - lz*sin, z + lx*sin + lz*cos
+	}
+	cap := lerp3(steelColor, n.snow, snow*0.9)
+	lip := lerp3(ironColors[2], n.snow, snow*0.55)
+	veins := [6][3]float64{oxideColor, ironColors[3], hostColor, hostColor, ironColors[1], oxideColor}
+	up := [3]float64{0, 1, 0}
+	slab := func(u, v, radius, height float64) {
+		cx, cz := frame(u*scale, v*scale)
+		phase := rng() * 2 * math.Pi
+		ribs := [][][3]float64{}
+		for i := 0; i < len(veins); i++ {
+			a := phase + float64(i)*2*math.Pi/float64(len(veins))
+			r := radius * (0.74 + rng()*0.34)
+			h := height * (0.72 + 0.24*math.Cos(a) + rng()*0.22)
+			p := func(s, t float64) [3]float64 {
+				px, pz := frame((u+r*s*math.Cos(a)+h*t*0.16)*scale, (v+r*s*math.Sin(a))*scale)
+				return [3]float64{px, depositBaseY + h*t*scale, pz}
+			}
+			seam := 0.3 + 0.21*math.Sin(a) + rng()*0.16
+			var width float64
+			if i%2 == 0 {
+				width = 0.16 + rng()*0.19
+			} else {
+				width = rng() * 0.045
+			}
+			ribs = append(ribs, [][3]float64{p(1, 0), p(0.88, seam), p(0.86, math.Min(0.78, seam+width)), p(0.69, 0.85), p(0.49, 1)})
+		}
+		for i := 0; i < len(ribs); i++ {
+			a, b := ribs[i], ribs[(i+1)%len(ribs)]
+			positions, colors = pushStrata(positions, colors, a, b, [][3]float64{hostColor, veins[i], ironColors[0], lip}, cx, cz)
+			if i > 0 && i < len(ribs)-1 {
+				positions, colors = pushDepositTri(positions, colors, ribs[0][4], a[4], b[4], cap, 1, &up)
+			}
+		}
+	}
+	slab(-0.14, -0.12, 0.4, 0.56)
+	slab(0.23, -0.17, 0.32, 0.36)
+	slab(0.13, 0.23, 0.34, 0.26)
+	slab(-0.31, 0.18, 0.24, 0.19)
+	for _, rock := range [4]struct {
+		u, v, size float64
+		tone       [3]float64
+	}{
+		{-0.48, -0.23, 0.27, hostColor}, {0.05, -0.47, 0.21, ironColors[1]},
+		{0.46, 0.12, 0.26, ironColors[3]}, {-0.19, 0.41, 0.18, ironColors[3]},
+	} {
+		u, v, size, tone := rock.u, rock.v, rock.size, rock.tone
+		px, pz := frame(u*scale, v*scale)
+		positions, colors = pushTintedRock(n.rock, positions, colors, tintedRock{
+			x: px, z: pz, scale: size * scale, yaw: yaw + rng()*2*math.Pi, variant: int(math.Floor(rng() * 0x7fffffff)),
+		}, tone, snow, rockKindOre, n.snow)
+	}
+	return positions, colors
+}
+
+// pushDeposit 一格矿点的本体几何：坐标已是世界坐标；snow 只盖铁矿矿石顶（湿泥不积雪）。
+func (n *natureAssets) pushDeposit(positions, colors []float32, deposit sim.DepositPlacement, snow float64) ([]float32, []float32) {
+	if deposit.Kind == "clay" {
+		return pushClay(positions, colors, deposit)
+	}
+	return n.pushIron(positions, colors, deposit, snow)
+}
+
+// pushDepositShadow 矿点脚下的软阴影（TS pushDepositShadow）：黏土一片偏心盘、铁矿两盘。
+func pushDepositShadow(positions []float32, deposit sim.DepositPlacement, y float64) []float32 {
+	if deposit.Kind == "clay" {
+		cx, cz := localFrameXZ(deposit.X, deposit.Z, deposit.Yaw)(-0.3*deposit.Scale, 0)
+		return pushShadowDisc(positions, cx, cz, y, deposit.Scale*0.97, 12)
+	}
+	positions = pushShadowDisc(positions, deposit.X, deposit.Z, y, deposit.Scale*0.78, 12)
+	return pushShadowDisc(positions, deposit.X, deposit.Z, y, deposit.Scale*0.6, 12)
+}
+
+// localFrameXZ 平移 + 偏航旋转的局部坐标系（TS kit/geometry localFrame）。
+func localFrameXZ(x, z, yaw float64) func(lx, lz float64) (float64, float64) {
+	cos, sin := math.Cos(yaw), math.Sin(yaw)
+	return func(lx, lz float64) (float64, float64) {
+		return x + lx*cos - lz*sin, z + lx*sin + lz*cos
+	}
+}
+
 type depositBatch struct {
 	Positions []float32
 	Colors    []float32
@@ -213,9 +251,7 @@ func (n *natureAssets) buildDepositBatch(deposits []sim.DepositPlacement, snows 
 			snow = snows[index]
 		}
 		batch.Positions, batch.Colors = n.pushDeposit(batch.Positions, batch.Colors, deposit, snow)
-		for _, factor := range []float64{0.42, 0.28} {
-			batch.Shadow = pushShadowDisc(batch.Shadow, deposit.X, deposit.Z, 0.006, deposit.Scale*factor, 8)
-		}
+		batch.Shadow = pushDepositShadow(batch.Shadow, deposit, 0.006)
 	}
 	return batch
 }

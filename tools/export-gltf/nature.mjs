@@ -16,7 +16,15 @@ const TREE_VARIANTS = [0, 1, 2]
 const TREE_TONES = [0, 1]
 
 /** treeModel.ts 的 TREE_BASE_Y（模块私有）：树根高度，树干这一截不参与风摆 */
-const TREE_BASE_Y = 0.03
+// TREE_SHAPES 的 sides 表（treeModel.ts）：裙边三角形的层分段与 hint 极角要用。
+// pushBough 的相位 = 层号 × 0.54 + swayPhase × 0.2（对拍 items 的 swayPhase 归 0）。
+const BOUGH_SIDES = [[12, 10, 8, 8], [10, 8, 8], []]
+
+// layers.ts 的 SHADOW_LAYER_Y 与 kit/light.ts 的 SKY_LIFT / GROUND_DROP（模块私有，与 TS 同值）
+const SHADOW_LAYER_Y = 0.006
+const SKY_LIFT = { gain: 0.05, cool: 0.035 }
+const GROUND_DROP = { gain: 0.04, warm: 0.035 }
+export const TREE_BASE_Y = SHADOW_LAYER_Y + 0.002
 /** kit/light.ts 的 MODEL_LIGHT（模块私有，已归一化）：假光照的定向光 */
 const MODEL_LIGHT = (() => {
   const raw = [-0.45, 0.85, -0.3]
@@ -24,7 +32,7 @@ const MODEL_LIGHT = (() => {
   return raw.map((value) => value / length)
 })()
 /** treeModel.ts 的 `makeShading(0.62, 0.48)`（模块私有） */
-const TREE_SHADING = { ambient: 0.62, diffuse: 0.48 }
+const TREE_SHADING = { ambient: 0.54, diffuse: 0.52 }
 /** treeModel.ts 的 pushTreeShadow：影心偏置（朝背光侧）、半径、边数 */
 const TREE_SHADOW = { offset: [0.06, 0.045], radius: 0.46, segments: 12 }
 /** 近似方案的位置 / 颜色偏差上限（实测 0.038 / 0.045；见 README「树套件的近似」）；超了说明套件或算法错了 */
@@ -34,18 +42,21 @@ const TREE_TOLERANCE = { position: 0.05, color: 0.06 }
  * rockModel.ts 的常量（多数模块私有，抄录于此；Go 侧移植读这份，不各抄一遍）。
  * 抖动都是 `base + rng() * spread`；lean / facet 是 `(rng() - 0.5) * spread`。
  */
+// v0.4.16 rockModel：断口削平 + 斜顶 + 地衣（rockModel.ts 的硬编码参数随表搬）
 const ROCK = {
-  baseY: 0.022,
-  topTint: '#b4bec8',
-  cornerJitter: { base: 0.8, spread: 0.4 },
-  midJitter: { base: 0.88, spread: 0.14 },
+  baseY: 0.008,
+  topTint: '#c6cbc4',
+  foot: '#3f3e4d',
+  lichen: '#8fa85f',
+  cornerJitter: { base: 0.9, spread: 0.18 },
+  midJitter: { base: 0.92, spread: 0.09 },
   lean: { spread: 0.25 },
-  floorFactor: 0.62,
-  roofFactor: 0.72,
-  facet: { spread: 0.16 },
-  shading: { ambient: 0.7, diffuse: 0.4 },
-  shadowRadii: [0.34, 0.23],
-  shadowSegments: 8,
+  floorFactor: 0.55,
+  roofFactor: 0.6,
+  facet: { spread: 0.1 },
+  shading: { ambient: 0.6, diffuse: 0.46 },
+  shadowRadii: [0.8, 0.61],
+  shadowSegments: 12,
 }
 
 /** rockModel.ts 的二十面体（模块私有）：12 角 + 20 面，细分一次得 42 顶点 / 80 面 */
@@ -114,7 +125,7 @@ const unitItem = (variant, tone, yaw = 0) => ({
 const rotateY = (x, z, angle) => [x * Math.cos(angle) - z * Math.sin(angle), x * Math.sin(angle) + z * Math.cos(angle)]
 
 /** 模型坐标 → 世界：TS `pushTree` 的 place（弯 → 转 → 缩 → 平移） */
-function placeTree(item, x, y, z) {
+export function placeTree(item, x, y, z) {
   const cos = Math.cos(item.yaw)
   const sin = Math.sin(item.yaw)
   const bx = x + item.bendX * y
@@ -126,7 +137,7 @@ function placeTree(item, x, y, z) {
  * 裙边标记：TS 的 `pushBough` 把相位写成 `yaw + 层号 * 0.4`，所以裙边顶点在模型空间里
  * 还要先跟着 yaw 转一次（树干与圆冠树没有这一层）。逐顶点用两个探测 yaw 判定「先转」还是「不转」。
  */
-function detectBough(buildBatch, palette, variant, tone, model) {
+export function detectBough(buildBatch, palette, variant, tone, model) {
   const flags = new Float32Array(model.length / 3)
   for (const yaw of [0.7, 2.3]) {
     const item = unitItem(variant, tone, yaw)
@@ -152,7 +163,7 @@ function detectBough(buildBatch, palette, variant, tone, model) {
 }
 
 /** 一批树 → 顶点 / 颜色 / 风摆：套件 + 实例参数的参考实现（Go 侧照此写） */
-function recomposeTrees(kits, items, season, nextSeason) {
+export function recomposeTrees(kits, items, season, nextSeason) {
   const positions = []
   const colors = []
   const colorsNext = []
@@ -179,14 +190,49 @@ function recomposeTrees(kits, items, season, nextSeason) {
       amp.push(item.swayAmp * item.scale)
       rate.push(item.swayRate)
     }
+    // 裙边三角形（pushBough）带 hint（tri 翻法线到枝条侧）：hint 的极角 a 精确按
+    // `phase + (i + side·0.5)·step`（i = 2·⌊j/6⌋、side = ⌊j/3⌋ 奇偶、j 层内三角形序）——
+    // 松树树干 pushTapered(6 边)=12 三角形在最前且无 hint；圆冠（variant 2）的
+    // pushRoundCanopy 无 hint。翻转是几何属性，实例 / 规范两次光照同翻。
+    const sidesTable = BOUGH_SIDES[item.variant] ?? []
+    const trunkTris = item.variant === 2 ? 0 : 12
+    // hint 极角（模型空间）：裙边三角形才有；TS `tri` 的翻转判定是「法线 · hint」——
+    // **hint 不随姿态变换**（place 后的世界法线 · 模型 hint），所以实例姿态（now）与
+    // 规范姿态（was）要各自判定翻转，不是同翻。
+    const hintOf = (t) => {
+      const tri = t / 3
+      if (tri < trunkTris || item.variant === 2) return null
+      let j = tri - trunkTris
+      for (let layer = 0; layer < sidesTable.length; layer++) {
+        const sides = sidesTable[layer]
+        const layerTris = sides * 3
+        if (j < layerTris) {
+          const step = (Math.PI * 2) / sides
+          const i = 2 * Math.floor(j / 6)
+          const side = Math.floor(j / 3) % 2 === 0 ? -1 : 1
+          // swayPhase=0：pushBough 相位 = 层号 × 0.54
+          const a = layer * 0.54 + (i + side * 0.5) * step
+          return [Math.cos(a), 0.6, Math.sin(a)]
+        }
+        j -= layerTris
+      }
+      return null
+    }
+    const flipOf = (a, b, c, hint) => {
+      if (hint === null) return false
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+      const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+      const nx = e1[1] * e2[2] - e1[2] * e2[1]
+      const ny = e1[2] * e2[0] - e1[0] * e2[2]
+      const nz = e1[0] * e2[1] - e1[1] * e2[0]
+      return nx * hint[0] + ny * hint[1] + nz * hint[2] < 0
+    }
     for (let t = 0; t < count; t += 3) {
       // 假光照按三角形法线算：实例姿态与规范姿态各算一次明暗，取比值乘到烘好的四季色上
-      const now = shadingOf(world[t], world[t + 1], world[t + 2])
-      const was = shadingOf(
-        [kit.model[t * 3], kit.model[t * 3 + 1], kit.model[t * 3 + 2]],
-        [kit.model[(t + 1) * 3], kit.model[(t + 1) * 3 + 1], kit.model[(t + 1) * 3 + 2]],
-        [kit.model[(t + 2) * 3], kit.model[(t + 2) * 3 + 1], kit.model[(t + 2) * 3 + 2]],
-      )
+      const modelTri = (i) => [kit.model[(t + i) * 3], kit.model[(t + i) * 3 + 1], kit.model[(t + i) * 3 + 2]]
+      const hint = hintOf(t)
+      const now = shadingOf(world[t], world[t + 1], world[t + 2], flipOf(world[t], world[t + 1], world[t + 2], hint))
+      const was = shadingOf(modelTri(0), modelTri(1), modelTri(2), flipOf(modelTri(0), modelTri(1), modelTri(2), hint))
       for (let corner = 0; corner < 3; corner++) {
         for (let channel = 0; channel < 3; channel++) {
           const ratio = now[channel] / was[channel]
@@ -199,8 +245,12 @@ function recomposeTrees(kits, items, season, nextSeason) {
   return { positions, colors, colorsNext, flex, phase, amp, rate }
 }
 
-/** 一档假光照的 RGB 乘子：与 `kit/light.ts` 的 makeShading 同式（树那一档） */
-function shadingOf(a, b, c) {
+/**
+ * 一档假光照的 RGB 乘子：与 `kit/light.ts` 的 makeShading 同式（树那一档）。
+ * flip = TS `tri` 的 hint 翻法线（把法线翻到枝条朝向那侧）：翻转是三角形的几何属性，
+ * 实例姿态与规范姿态要同翻，比值才对消。
+ */
+function shadingOf(a, b, c, flip = false) {
   const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
   const e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
   let nx = e1[1] * e2[2] - e1[2] * e2[1]
@@ -210,12 +260,21 @@ function shadingOf(a, b, c) {
   nx /= length
   ny /= length
   nz /= length
+  if (flip) {
+    nx = -nx
+    ny = -ny
+    nz = -nz
+  }
   const light = Math.max(0, nx * MODEL_LIGHT[0] + ny * MODEL_LIGHT[1] + nz * MODEL_LIGHT[2])
   const up = Math.max(0, ny)
   const down = Math.max(0, -ny)
   const shade = TREE_SHADING.ambient + TREE_SHADING.diffuse * light
-  const gain = 1 + 0.05 * up - 0.04 * down
-  return [shade * gain * (1 + 0.015 * down - 0.015 * up), shade * gain, shade * gain * (1 + 0.015 * up - 0.015 * down)]
+  const gain = 1 + SKY_LIFT.gain * up - GROUND_DROP.gain * down
+  return [
+    shade * gain * (1 + GROUND_DROP.warm * down - SKY_LIFT.cool * up),
+    shade * gain,
+    shade * gain * (1 + SKY_LIFT.cool * up - GROUND_DROP.warm * down),
+  ]
 }
 
 const worst = (a, b) => {
@@ -282,7 +341,8 @@ export async function bakeNature({ load, baker, header, Color }) {
 
   // —— 贴地影圆盘（单位半径、y = 0；树影 12 边、石影 8 边，Go 侧缩放平移） ——
   const discs = {}
-  for (const segments of [ROCK.shadowSegments, TREE_SHADOW.segments]) {
+  // 影圆盘两档（8 / 12 边）：树冠影与石影 12 边、接触影 8 边（TS pushTreeShadow / pushRockShadow）
+  for (const segments of [8, 12]) {
     const positions = []
     shadow.pushShadowDisc(positions, 0, 0, 0, 1, segments)
     const part = partOf('disc', `shadow-disc-${segments}`, [{ semantic: 'POSITION', itemSize: 3, array: new Float32Array(positions) }])
@@ -330,6 +390,8 @@ export async function bakeNature({ load, baker, header, Color }) {
       constants: {
         ...ROCK,
         topTint: { hex: ROCK.topTint, rgb: rgbOf(new Color(ROCK.topTint)) },
+        foot: { hex: ROCK.foot, rgb: rgbOf(new Color(ROCK.foot)) },
+        lichen: { hex: ROCK.lichen, rgb: rgbOf(new Color(ROCK.lichen)) },
         colors: rock.ROCK_COLORS.map((color) => ({ hex: hexOf(color), rgb: rgbOf(color) })),
         shadow: {
           color: rock.ROCK_SHADOW_COLOR,
@@ -343,15 +405,18 @@ export async function bakeNature({ load, baker, header, Color }) {
   }
 
   // —— 对拍基准 + 树套件自检 ——
+  // swayPhase 归 0：v0.4.16 起 pushBough 的锯齿相位含 `tree.swayPhase * 0.2`（裙边随风摆相位
+  // 错开），单位树套件是 swayPhase=0 烘的 —— 重组只搬套件顶点，忽略这一相位差（近似，见 README
+  // 「树套件的近似」）；对拍 items 归 0 才能逐位验「摆放 + 光照比」这层不变量。
   const treeItems = [
-    { x: 0.3, z: -0.2, scale: 0.44, yaw: 0.8, tone: 1, variant: 1, bendX: 0.03, bendZ: -0.02, swayPhase: 0.6, swayAmp: 0.045, swayRate: 2.4 },
-    { x: -1.7, z: 2.4, scale: 1.15, yaw: 2.9, tone: 0, variant: 0, bendX: -0.05, bendZ: 0.04, swayPhase: 2.1, swayAmp: 0.05, swayRate: 2.2 },
-    { x: 5.2, z: 1.1, scale: 0.9, yaw: -1.3, tone: 0.4, variant: 2, bendX: 0.02, bendZ: 0.01, swayPhase: 4.4, swayAmp: 0.03, swayRate: 2.8 },
-    { x: -3.3, z: -4.1, scale: 0.62, yaw: 5.5, tone: 1, variant: 0, bendX: 0, bendZ: 0, swayPhase: 1.2, swayAmp: 0.04, swayRate: 2.6 },
+    { x: 0.3, z: -0.2, scale: 0.44, yaw: 0.8, tone: 1, variant: 1, bendX: 0.03, bendZ: -0.02, swayPhase: 0, swayAmp: 0.045, swayRate: 2.4 },
+    { x: -1.7, z: 2.4, scale: 1.15, yaw: 2.9, tone: 0, variant: 0, bendX: -0.05, bendZ: 0.04, swayPhase: 0, swayAmp: 0.05, swayRate: 2.2 },
+    { x: 5.2, z: 1.1, scale: 0.9, yaw: -1.3, tone: 0.4, variant: 2, bendX: 0.02, bendZ: 0.01, swayPhase: 0, swayAmp: 0.03, swayRate: 2.8 },
+    { x: -3.3, z: -4.1, scale: 0.62, yaw: 5.5, tone: 1, variant: 0, bendX: 0, bendZ: 0, swayPhase: 0, swayAmp: 0.04, swayRate: 2.6 },
     { x: 0, z: 0, scale: 1, yaw: 0, tone: 0, variant: 0, bendX: 0, bendZ: 0, swayPhase: 0, swayAmp: 0.04, swayRate: 2.5 },
-    { x: 2.2, z: 3.7, scale: 0.5, yaw: 3.9, tone: 1, variant: 2, bendX: -0.03, bendZ: 0.05, swayPhase: 3.3, swayAmp: 0.035, swayRate: 2.7 },
-    { x: -6.1, z: 0.4, scale: 1.3, yaw: 1.1, tone: 0.6, variant: 1, bendX: 0.06, bendZ: -0.04, swayPhase: 5.1, swayAmp: 0.05, swayRate: 2.3 },
-    { x: 4.4, z: -2.8, scale: 0.75, yaw: 4.7, tone: 0, variant: 1, bendX: -0.01, bendZ: -0.02, swayPhase: 0.9, swayAmp: 0.04, swayRate: 2.6 },
+    { x: 2.2, z: 3.7, scale: 0.5, yaw: 3.9, tone: 1, variant: 2, bendX: -0.03, bendZ: 0.05, swayPhase: 0, swayAmp: 0.035, swayRate: 2.7 },
+    { x: -6.1, z: 0.4, scale: 1.3, yaw: 1.1, tone: 0.6, variant: 1, bendX: 0.06, bendZ: -0.04, swayPhase: 0, swayAmp: 0.05, swayRate: 2.3 },
+    { x: 4.4, z: -2.8, scale: 0.75, yaw: 4.7, tone: 0, variant: 1, bendX: -0.01, bendZ: -0.02, swayPhase: 0, swayAmp: 0.04, swayRate: 2.6 },
   ]
   const batch = tree.buildTreeBatch(treeItems, TREE_SEASON_COLORS.spring)
   const geometry = batch.geometry

@@ -70,11 +70,13 @@ func loadNatureTestUncached(t *testing.T) *natureAssets {
 	for _, kit := range n.Trees.Kits {
 		load(kit.File)
 	}
-	disc, ok := n.ShadowDiscs[strconv.Itoa(n.Trees.Shadow.Segments)]
-	if !ok {
-		t.Fatalf("nature.json 没有 %d 边的影圆盘", n.Trees.Shadow.Segments)
+	for _, segments := range []int{n.Trees.Shadow.Segments, 8} {
+		disc, ok := n.ShadowDiscs[strconv.Itoa(segments)]
+		if !ok {
+			t.Fatalf("nature.json 没有 %d 边的影圆盘", segments)
+		}
+		load(disc.File)
 	}
-	load(disc.File)
 	out, err := buildNatureAssets(&n, glbs)
 	if err != nil {
 		t.Fatalf("buildNatureAssets：%v", err)
@@ -502,6 +504,75 @@ func TestBuildingsRenderSmoke(t *testing.T) {
 		t.Fatalf("GPUReadPixels（夜）：%v", err)
 	}
 	writeShot(t, filepath.Join(out, "buildings-night.png"), img)
+}
+
+// TestBuildRigRenderSmoke：施工骨架的场景截图（P9.2 收尾验收）——
+// 三座施工中的工地（不同进度：起步 / 中段 / 落成前）+ 一座等人到岗的静态地基对照，
+// 骨架按进度姿态合批（抖动批），截图目检骨架可见性 / 揭开线 / 影子贴地。
+func TestBuildRigRenderSmoke(t *testing.T) {
+	frame := sim.GridFrame
+	shape := sim.ShapeMap(frame, 42)
+	terrain := sim.BuildTerrain(frame, shape.Inside, 42, sim.TerrainProfiles[sim.DefaultTerrain])
+	covers := sim.BuildCovers(terrain, 42)
+	tiles := sim.BuildTileMap(frame, terrain, covers)
+
+	buildings := loadBuildingsTest(t)
+	sites := []game.SiteOnIsland{
+		{Coord: sim.TileCoord{Col: 6, Row: 8}, Building: "base-camp", Stage: "construction", Working: true, Progress: 0.15},
+		{Coord: sim.TileCoord{Col: 12, Row: 8}, Building: "lumber-camp", Stage: "construction", Working: true, Progress: 0.45},
+		{Coord: sim.TileCoord{Col: 18, Row: 8}, Building: "warehouse", Stage: "construction", Working: true, Progress: 0.8},
+		{Coord: sim.TileCoord{Col: 24, Row: 8}, Building: "sawmill", Stage: "construction", Working: false, Progress: 0},
+	}
+
+	host := NewHost()
+	scene, err := newScene(game.SceneOptions{Grid: &shape, Tiles: tiles})
+	if err != nil {
+		t.Fatalf("newScene：%v", err)
+	}
+	defer scene.Dispose()
+	host.scene = scene
+	scene.setTerrain(loadTerrainGolden(t))
+	scene.setNature(loadNatureTest(t))
+	scene.setBuildings(buildings)
+	scene.SetSites(sites)
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return host.Node(cx)
+	}, nsgotest.Size(800, 500))
+	center := sim.TileCenter(15, 8)
+	scene.rig.moveTo(center.X, center.Z)
+	scene.rig.zoomTo(0.8)
+	scene.fade.show("spring", "spring", 0)
+	scene.sceneTime = 0
+	settleFrames(t, app, scene)
+
+	p := scene.renderer.props
+	if p == nil {
+		t.Fatal("物件层批次没成形")
+	}
+	// 三座动工工地的骨架 + 一座静态地基都进抖动批
+	if p.shakeCount == 0 {
+		t.Error("抖动批次是空的（施工骨架 / 静态地基应该都在里面）")
+	}
+	// 影子贴地：骨架的影通道在影批
+	if p.bodyShadowCount == 0 {
+		t.Error("影批是空的（施工骨架的影应该贴地）")
+	}
+	t.Logf("施工骨架批次：shake %d 顶点、影 %d 顶点（4 座工地：3 施工 + 1 等人到岗）",
+		p.shakeCount, p.bodyShadowCount)
+	if scene.renderer != nil {
+		t.Logf("施工骨架场景帧统计：draw=%d tris=%d", scene.renderer.frameDraws, scene.renderer.frameTris)
+	}
+
+	img, err := app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels：%v", err)
+	}
+	out := filepath.Join("out")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatalf("建输出目录：%v", err)
+	}
+	writeShot(t, filepath.Join(out, "build-rig.png"), img)
 }
 
 // writeShot 落一张截图。

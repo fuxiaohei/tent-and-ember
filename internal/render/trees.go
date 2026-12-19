@@ -80,8 +80,9 @@ func (n *natureAssets) buildTreeBatch(items []sim.TreePlacement) (*treeBatch, er
 			cover = 1
 		}
 		for first := 0; first < count; first += 3 {
-			now := treeShadingOf(shading, world[first], world[first+1], world[first+2])
-			was := treeShadingOf(shading, kitPoint(kit, first), kitPoint(kit, first+1), kitPoint(kit, first+2))
+			hint, hintOK := treeHintOf(item.Variant, first/3)
+			now := treeShadingOf(shading, world[first], world[first+1], world[first+2], treeFlipOf(world[first], world[first+1], world[first+2], hint, hintOK))
+			was := treeShadingOf(shading, kitPoint(kit, first), kitPoint(kit, first+1), kitPoint(kit, first+2), treeFlipOf(kitPoint(kit, first), kitPoint(kit, first+1), kitPoint(kit, first+2), hint, hintOK))
 			for corner := 0; corner < 3; corner++ {
 				vertex := first + corner
 				for channel := 0; channel < 3; channel++ {
@@ -97,16 +98,24 @@ func (n *natureAssets) buildTreeBatch(items []sim.TreePlacement) (*treeBatch, er
 				}
 			}
 		}
-		// 贴地影：单位圆盘按实例缩放平移（影心朝背光侧偏一点）
-		centerX := item.X + shadow.Offset[0]*item.Scale
-		centerZ := item.Z + shadow.Offset[1]*item.Scale
-		radius := shadow.Radius * item.Scale
-		for index := 0; index < len(n.disc); index += 3 {
-			batch.Shadow = append(batch.Shadow,
-				float32(centerX+float64(n.disc[index])*radius),
-				float32(shadow.Y+float64(n.disc[index+1])),
-				float32(centerZ+float64(n.disc[index+2])*radius),
-			)
+		// 贴地影（TS pushTreeShadow）：树冠影（偏光向偏一点、比最下层枝叶大一圈）+ 接触影
+		for _, disc := range []struct {
+			vertices            []float32
+			offsetX, offsetZ, r float64
+		}{
+			{n.discs[shadow.Segments], shadow.Offset[0], shadow.Offset[1], shadow.Radius},
+			{n.discs[8], 0, 0, 0.19},
+		} {
+			centerX := item.X + disc.offsetX*item.Scale
+			centerZ := item.Z + disc.offsetZ*item.Scale
+			radius := disc.r * item.Scale
+			for index := 0; index < len(disc.vertices); index += 3 {
+				batch.Shadow = append(batch.Shadow,
+					float32(centerX+float64(disc.vertices[index])*radius),
+					float32(shadow.Y+float64(disc.vertices[index+1])),
+					float32(centerZ+float64(disc.vertices[index+2])*radius),
+				)
+			}
 		}
 	}
 	return batch, nil
@@ -140,8 +149,58 @@ func kitPoint(kit *treeKit, vertex int) [3]float64 {
 	return [3]float64{float64(kit.model[vertex*3]), float64(kit.model[vertex*3+1]), float64(kit.model[vertex*3+2])}
 }
 
+// boughSides 是 TREE_SHAPES 的 sides 表（treeModel.ts）：裙边三角形的层分段与 hint 极角要用。
+// pushBough 的相位 = 层号 × 0.54 + swayPhase × 0.2（kit 是 swayPhase=0 烘的；相位差是已知近似，
+// 见 nature.mjs / README「树套件的近似」）。
+var boughSides = map[int][]int{0: {12, 10, 8, 8}, 1: {10, 8, 8}, 2: {}}
+
+// treeHintOf 裙边三角形（pushBough）的 hint（模型空间 [cos(a), 0.6, sin(a)]）；非裙边（树干/
+// 圆冠）返回 false。tri = 三角形序（0 起）；松树树干 pushTapered(6 边)=12 三角形在最前。
+func treeHintOf(variant, tri int) ([3]float64, bool) {
+	sidesTable := boughSides[variant]
+	if len(sidesTable) == 0 {
+		return [3]float64{}, false
+	}
+	trunkTris := 12
+	j := tri - trunkTris
+	if j < 0 {
+		return [3]float64{}, false
+	}
+	for layer, sides := range sidesTable {
+		layerTris := sides * 3
+		if j < layerTris {
+			step := 2 * math.Pi / float64(sides)
+			i := 2 * (j / 6)
+			side := -1.0
+			if (j/3)%2 != 0 {
+				side = 1
+			}
+			// swayPhase=0：pushBough 相位 = 层号 × 0.54
+			a := float64(layer)*0.54 + (float64(i)+side*0.5)*step
+			return [3]float64{math.Cos(a), 0.6, math.Sin(a)}, true
+		}
+		j -= layerTris
+	}
+	return [3]float64{}, false
+}
+
+// treeFlipOf 按「法线 · hint < 0」判翻转（TS tri 的 hint 翻法线）。
+func treeFlipOf(a, b, c [3]float64, hint [3]float64, ok bool) bool {
+	if !ok {
+		return false
+	}
+	e1x, e1y, e1z := b[0]-a[0], b[1]-a[1], b[2]-a[2]
+	e2x, e2y, e2z := c[0]-a[0], c[1]-a[1], c[2]-a[2]
+	nx := e1y*e2z - e1z*e2y
+	ny := e1z*e2x - e1x*e2z
+	nz := e1x*e2y - e1y*e2x
+	return nx*hint[0]+ny*hint[1]+nz*hint[2] < 0
+}
+
 // treeShadingOf 是树那一档假光照的 RGB 乘子（kit/light.ts makeShading 的树档）。
-func treeShadingOf(s assets.TreeShading, a, b, c [3]float64) [3]float64 {
+// flip = TS `tri` 的 hint 翻法线（翻到枝条侧）；实例姿态与规范姿态**各自判定**
+// （hint 不随姿态变换：世界法线 · 模型 hint），与 nature.mjs 同口径。
+func treeShadingOf(s assets.TreeShading, a, b, c [3]float64, flip bool) [3]float64 {
 	e1x, e1y, e1z := b[0]-a[0], b[1]-a[1], b[2]-a[2]
 	e2x, e2y, e2z := c[0]-a[0], c[1]-a[1], c[2]-a[2]
 	nx := e1y*e2z - e1z*e2y
@@ -153,6 +212,9 @@ func treeShadingOf(s assets.TreeShading, a, b, c [3]float64) [3]float64 {
 		length = 1
 	}
 	nx, ny, nz = nx/length, ny/length, nz/length
+	if flip {
+		nx, ny, nz = -nx, -ny, -nz
+	}
 	light := math.Max(0, nx*s.Light[0]+ny*s.Light[1]+nz*s.Light[2])
 	up := math.Max(0, ny)
 	down := math.Max(0, -ny)

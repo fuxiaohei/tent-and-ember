@@ -25,6 +25,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createBaker } from './bake.mjs'
 import { bakeBuildings } from './buildings.mjs'
+import { bakeBuildSkeletons } from './skeletons.mjs'
 import { bakeFields } from './fields.mjs'
 import { bakeNature } from './nature.mjs'
 import { bakeTerrain } from './terrain.mjs'
@@ -44,6 +45,26 @@ const RENDER_RESOURCES_DIR = join(REPO_ROOT, 'cmd', 'tiny-town', 'resources', 'r
 if (!existsSync(join(TS_ROOT, 'package.json'))) {
   throw new Error(`[bake] 找不到 TS 参考仓：${TS_ROOT}（可用环境变量 TINY_TOWN_TS_ROOT 覆盖）`)
 }
+
+// TINY_TOWN_BAKE_KINDS 限定本轮烘哪些 kind（逗号分隔，缺省全烘）：models 层分批换代时用——
+// P9.2 先烘建筑与施工骨架（骨架与静态几何同一套 kit/配色，必须同批），树/石/矿重组适配与
+// 田/村民换代归后续步；非本轮 kind 的产物不动（clean 只清本 kind 的僵尸）。
+const KINDS = process.env.TINY_TOWN_BAKE_KINDS
+  ? new Set(process.env.TINY_TOWN_BAKE_KINDS.split(',').filter(Boolean))
+  : new Set(['buildings', 'skeletons', 'fields', 'nature', 'villagers', 'terrain'])
+const hasKind = (kind) => KINDS.has(kind)
+/** kind → 产物文件前缀（clean 的归属判定；同 kind 的僵尸才清） */
+const KIND_PREFIXES = {
+  buildings: ['building.'],
+  skeletons: ['build.', 'build-skeletons.json'],
+  fields: ['field.'],
+  nature: ['tree.', 'shadow.', 'nature.json'],
+  villagers: ['villager', 'donkey.', 'caravan'],
+}
+const keepOf = (name) =>
+  Object.entries(KIND_PREFIXES).some(
+    ([kind, prefixes]) => hasKind(kind) && prefixes.some((prefix) => name.startsWith(prefix)),
+  )
 
 /** golden 的 JSON 文本：对象 / 嵌套数组缩进，纯数字数组压成一行（大片浮点数组一行一个才读得动） */
 function goldenText(value, indent = '') {
@@ -95,18 +116,27 @@ try {
   const modelGoldens = {}
   const renderGoldens = {}
 
-  baker.writeJson('building.json', await bakeBuildings(context))
-  baker.writeJson('field.json', await bakeFields(context))
-  const nature = await bakeNature(context)
-  baker.writeJson('nature.json', nature.index)
-  Object.assign(modelGoldens, nature.goldens)
-  const villagers = await bakeVillagers(context)
-  baker.writeJson('villager.json', villagers.index)
-  Object.assign(modelGoldens, villagers.goldens)
+  if (hasKind('buildings')) baker.writeJson('building.json', await bakeBuildings(context))
+  if (hasKind('skeletons')) {
+    const built = await bakeBuildSkeletons(context)
+    baker.writeJson('build-skeletons.json', built.index)
+    Object.assign(modelGoldens, built.goldens)
+  }
+  if (hasKind('fields')) baker.writeJson('field.json', await bakeFields(context))
+  if (hasKind('nature')) {
+    const nature = await bakeNature(context)
+    baker.writeJson('nature.json', nature.index)
+    Object.assign(modelGoldens, nature.goldens)
+  }
+  if (hasKind('villagers')) {
+    const villagers = await bakeVillagers(context)
+    baker.writeJson('villager.json', villagers.index)
+    Object.assign(modelGoldens, villagers.goldens)
+  }
   // 地面 / 湖面的换季色板没有可烘的网格，只落对拍基准
-  renderGoldens['terrain-seasons.json'] = (await bakeTerrain(context)).golden
+  if (hasKind('terrain')) renderGoldens['terrain-seasons.json'] = (await bakeTerrain(context)).golden
 
-  baker.clean()
+  baker.clean(keepOf)
 
   // 对拍基准跟着正式产物走：给了自定义 outdir 就是试烘，不动 testdata
   if (!process.argv[2]) {
@@ -129,7 +159,7 @@ try {
 
   const { count, bytes } = baker.summary()
   console.log(
-    `[bake] ${count} 个 GLB · ${(bytes / 1024 / 1024).toFixed(2)} MB · 索引 building/field/nature/villager.json` +
+    `[bake] ${count} 个 GLB · ${(bytes / 1024 / 1024).toFixed(2)} MB · 索引 building/field/nature/villager/build-skeletons.json` +
       (process.argv[2]
         ? ''
         : ` · golden ${Object.keys(modelGoldens).join(' / ')} + render/${Object.keys(renderGoldens).join(' / ')}`),
