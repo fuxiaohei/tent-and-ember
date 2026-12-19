@@ -5,8 +5,9 @@
  * 每解锁一块都是个小动画：镜头飞到新块中心，图一次铺满、新格从边缘往里
  * **淡入显形**（只调透明度，边缘线 / 树影都跟着自己那格的 alpha 走）。
  */
-import { Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
 import { TERRAIN_KINDS, type TerrainKind } from '@src/game/core/balance'
+import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
@@ -16,7 +17,8 @@ import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
 import { seasonOptions } from '@src/ui/seasonOptions'
 import { ResourceIcon } from '@src/ui/resourceIcon'
-import { IconClay, IconIronOre } from '@src/ui/icons'
+import { IconClay, IconIronOre, IconPause, IconPlay } from '@src/ui/icons'
+import { speedValue } from '@src/strings/format'
 import { createHexGridScene, type HexGridScene } from '@src/game/render/hexGridScene'
 import { REVEAL_FULL } from '@src/game/render/reveal'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
@@ -41,6 +43,8 @@ export const MapView: Component = () => {
   const [season, setSeason] = createSignal<SeasonKind>('spring')
   const [weather, setWeather] = createSignal<Weather | 'auto' | 'paused'>('auto')
   const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null)
+  const [speed, setSpeed] = createSignal<GameSpeed>(1)
+  let resumeSpeed: GameSpeed = 1
 
   const state = () => ({
     seed: seed(),
@@ -152,7 +156,7 @@ export const MapView: Component = () => {
       scene.setReveal(REVEAL_FULL * (1 - (1 - t) * (1 - t))) // 前快后慢
       if (t >= 1) revealStart = 0
     }
-    scene?.advance(0, delta)
+    scene?.advance(speed() * delta, delta)
     raf = requestAnimationFrame(tick)
   }
 
@@ -166,6 +170,14 @@ export const MapView: Component = () => {
     cancelAnimationFrame(raf)
     scene?.dispose()
   })
+
+  const pickSpeed = (next: GameSpeed): void => {
+    if (next !== 0) resumeSpeed = next
+    setSpeed(next)
+  }
+  const togglePause = (): void => {
+    pickSpeed(speed() === 0 ? resumeSpeed : 0)
+  }
 
   const pickSeason = (next: SeasonKind): void => {
     setSeason(next)
@@ -249,6 +261,30 @@ export const MapView: Component = () => {
         >
           {clearPath() ? '补丁清路' : '补丁原样'}
         </button>
+        <span class="map_timeline" role="group" aria-label={strings.timeline.label}>
+          <button
+            type="button"
+            title={speed() === 0 ? strings.timeline.resume : strings.timeline.pause}
+            aria-label={speed() === 0 ? strings.timeline.resume : strings.timeline.pause}
+            aria-pressed={speed() === 0}
+            onClick={togglePause}
+          >
+            {speed() === 0 ? <IconPlay size={16} /> : <IconPause size={16} />}
+          </button>
+          <For each={GAME_SPEEDS}>
+            {(value) => (
+              <button
+                type="button"
+                title={strings.timeline.speed(value)}
+                aria-label={strings.timeline.speed(value)}
+                aria-pressed={speed() === value}
+                onClick={() => pickSpeed(value)}
+              >
+                {speedValue(value)}
+              </button>
+            )}
+          </For>
+        </span>
         <span class="map_readout">
           owned {map().owned.length} · patch {map().patchCells.length} · clay{' '}
           {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'clay').length} · iron{' '}

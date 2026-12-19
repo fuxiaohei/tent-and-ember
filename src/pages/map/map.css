@@ -43,6 +43,18 @@
   border: 1px solid #d4d4d8;
   border-radius: 8px;
 }
+.map_timeline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.map_timeline button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
+}
 .map_readout {
   color: #52525b;
 }
