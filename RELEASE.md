@@ -3,7 +3,7 @@
 ## 0.1.0-rc.1（Release Candidate · 2026-12-16）
 
 > 首个原生 RC：NSGo 移植版 **Tent & Ember（帐篷与篝火）**，功能对齐 TypeScript 参考版 **tiny-town v0.4.8（rev `354c5b9`）**。
-> 产品 Id `dev.tinytown.app`、存储键 `tiny-town/*`、存档路径/导出文件名、Go 模块 `tiny-town-go` 与仓库地址 `fuxiaohei/tiny-town` 保持 tiny-town 不变。
+> 本 RC 产物为历史标识：Id `dev.tinytown.app`、存储键 `tiny-town/*`、导出名 `tiny-town-<槽>.json`、仓库 `fuxiaohei/tiny-town`。**P9.0 D1=A（2026-12-18）起标识随上游统一为 `tent-and-ember`**（Id `dev.tent-and-ember.app`、存储键/存档目录 `tent-and-ember/*`、导出名 `tent-and-ember-<槽>-<图>.json`、仓库 `fuxiaohei/tent-and-ember`）；旧键/旧目录不做迁移（游戏未发布），下个版本起生效。
 
 ### 亮点
 
@@ -54,17 +54,17 @@ node ../../scripts/package-macos.mjs -release-notes "$PWD/../../RELEASE.md"
 
 ### 回滚方案（保留 Web 版）
 
-**保留策略**：切换发布前保留上一版已上线 Web 站点（TS v0.4.8 原站/上一 RC 包）一个版本周期，并归档本 RC 的所有 `dist/releases/` 产物与 `.sha256` 到发布归档目录；Web 旧站不立即下线，作为原生端回滚兜底，P8.4 并行期结束后再评估下线。存档数据（键 `tiny-town/*`、`SAVE_VERSION=1`）与原生端共享格式，回滚不删除用户存档。本次构建已保留上一 RC 前 Web 包于 `cmd/tiny-town/dist/rollback/0.1.0/`（`tent-ember-0.1.0-web.zip` + `.sha256` + `install.sh`/`install.ps1`），作为回滚基线；本 RC 全量产物在 `cmd/tiny-town/dist/releases/`。
+**保留策略**：切换发布前保留上一版已上线 Web 站点（TS v0.4.8 原站/上一 RC 包）一个版本周期，并归档本 RC 的所有 `dist/releases/` 产物与 `.sha256` 到发布归档目录；Web 旧站不立即下线，作为原生端回滚兜底，P8.4 并行期结束后再评估下线。存档数据（`SAVE_VERSION=1`）与原生端共享格式，回滚不删除用户存档；注：本 RC 为 `tiny-town/*` 键，P9.0 后新版本为 `tent-and-ember/*`，**跨标识回滚不共享存档**（回滚包只保可构建复现）。本次构建已保留上一 RC 前 Web 包于 `cmd/tiny-town/dist/rollback/0.1.0/`（`tent-ember-0.1.0-web.zip` + `.sha256` + `install.sh`/`install.ps1`），作为回滚基线；本 RC 全量产物在 `cmd/tiny-town/dist/releases/`。
 
 **回滚触发**：启动崩溃/白屏、读档损坏或丢失、核心玩法数值/p0 级功能失效、严重音频/渲染故障；或发布说明/验收发现阻塞问题。
 
 **Web 回滚（保留 Web 版）**：
 1. 将站点/CDN 指回上一版归档的 Web 包（TS v0.4.8 站点或上一 RC 的 `*-web.zip`），恢复旧 `index.html`/`nsgo.json` 入口；内容寻址文件名（`app.<hash>.wasm`、资源 hash）不覆盖即可安全回滚，必要时清 CDN 缓存/Service Worker。
-2. 校验旧包 `.sha256` 与 `index.html` 中 title/theme-color/og 元信息；确认启动页与存档列表可读（`tiny-town/*` 键不变）。
+2. 校验旧包 `.sha256` 与 `index.html` 中 title/theme-color/og 元信息；确认启动页与存档列表可读（0.1.0-rc.1 产物键 `tiny-town/*`；P9.0 后新版本键 `tent-and-ember/*`，不与本包共享存档）。
 3. 保留本 RC Web 包不删，便于修复后重新切换。
 
 **原生端回滚**：
-- **macOS**：退出应用，替换 `/Applications/Tent & Ember.app` 为上一版 DMG 中的 app（或从归档重装）；本地存档在应用数据目录（键 tiny-town），版本兼容；`SAVE_VERSION=1` 下旧版可读。
+- **macOS**：退出应用，替换 `/Applications/Tent & Ember.app` 为上一版 DMG 中的 app（或从归档重装）；本地存档在应用数据目录（0.1.0-rc.1 键 `tiny-town/`；P9.0 后为 `tent-and-ember/`，跨标识不互读）；`SAVE_VERSION=1` 下同标识旧版可读。
 - **Windows**：运行上一版 `setup.exe` 覆盖安装（同目录升级逻辑依赖 `InstallLocation`，`/S` 可静默）；或卸载后安装归档包；保留 `%APPDATA%`/本地存档不删。
 - **Linux**：`apt install --allow-downgrades ./<上一版>.deb`（或 `pacman -U <上一版>.pkg.tar.gz`），或替换 AppImage 文件；桌面项与 `/opt` 数据不动。
 - **自动更新**：本轮未启用 appcast/签名自动更新，无强制升级；回滚只需重新分发上一版安装包并把旧 Web 入口置回。

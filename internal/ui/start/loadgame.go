@@ -36,9 +36,9 @@ func loadGamePanel(cx *core.Scope, begin func(Round)) core.Node {
 			widgets.SaveSlotBtn("start-load-"+string(slot)+"-export", func() string { return i18n.T().Save.Export }, "", ok, false, func() {
 				s := saves[slot]
 				cx.SaveFile(core.SaveOptions{
-					Name: "tiny-town-" + string(slot) + ".json",
+					Name: game.ExportFileName(slot, s.Name),
 					MIME: "application/json",
-					Data: []byte(sim.SerializeSave(s)),
+					Data: game.ExportJSON(s),
 				}, func(bool, string, error) {})
 			}),
 			widgets.SaveSlotBtn("start-load-"+string(slot)+"-load", func() string { return i18n.T().Save.LoadAction }, "", ok, false, func() {

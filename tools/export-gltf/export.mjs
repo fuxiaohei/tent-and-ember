@@ -4,7 +4,7 @@
  *
  * 用法：`node tools/export-gltf/export.mjs [outdir]`，缺省写
  * `<tiny-town-go>/cmd/tiny-town/resources/models`；`TINY_TOWN_TS_ROOT` 可覆盖 TS 参考仓
- * （缺省上两级 `../tiny-town`，v0.4.8 @354c5b9 冻结拷贝）。
+ * （缺省上两级 `../tiny-town`，v0.4.16 @a6b4819 冻结拷贝）。
  *
  * 机制同 `scripts/trace.mjs`：经 vite SSR 加载 TS 源码执行，**不向 TS 仓写任何文件**
  * （vite 至多写 `node_modules/.vite` 缓存）。几何是 TS 侧的权威数据，这里只搬字节 + 记元数据。

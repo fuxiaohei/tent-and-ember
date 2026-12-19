@@ -3,9 +3,11 @@
 // 解析 / 序列化在 sim.ParseSave / sim.SerializeSave，这里只管读写；
 // 没有 / 坏了都当空槽。
 //
-// 与 TS 的载体差：localStorage → 用户配置目录的 JSON 文件
-// （`os.UserConfigDir()/tiny-town/save-<slot>.json`，TINY_TOWN_SAVE_DIR 覆盖）。
-// 版本化 / 旧档迁移 / 导出语义归 P6.2。
+// 与 TS 的载体差：localStorage 'tent-and-ember/save/<slot>' → 用户配置目录的 JSON 文件
+// （`os.UserConfigDir()/tent-and-ember/save-<slot>.json`，TINY_TOWN_SAVE_DIR 覆盖）。
+// D1（P9.0，2026-12-18 A 跟随上游）：上游 0.4.15 起项目标识统一 tent-and-ember，
+// 旧 `tiny-town/*` 键与目录不再兼容、不做迁移（游戏未发布）。
+// 版本化 / 导出语义见 exportfile.go（P6.2 起）。
 package game
 
 import (
@@ -34,9 +36,9 @@ func saveDir() string {
 	}
 	base, err := os.UserConfigDir()
 	if err != nil {
-		return "tiny-town-save" // 没有用户目录时退当前目录（读写失败当空槽，不崩）
+		return "tent-and-ember-save" // 没有用户目录时退当前目录（读写失败当空槽，不崩）
 	}
-	return filepath.Join(base, "tiny-town")
+	return filepath.Join(base, "tent-and-ember")
 }
 
 func savePath(slot SaveSlot) string {

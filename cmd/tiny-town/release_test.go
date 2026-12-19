@@ -39,8 +39,11 @@ func TestReleaseVersionAndMetadata(t *testing.T) {
 	if got := field(gameYAML, "appVersion"); got != version {
 		t.Errorf("game.yaml appVersion=%q 与 nsgo.yaml version=%q 不同步", got, version)
 	}
-	if !strings.Contains(nsgoYAML, "github: fuxiaohei/tiny-town") {
-		t.Error("nsgo.yaml 缺 release.github: fuxiaohei/tiny-town")
+	if !strings.Contains(nsgoYAML, "github: fuxiaohei/tent-and-ember") {
+		t.Error("nsgo.yaml 缺 release.github: fuxiaohei/tent-and-ember（D1 P9.0 随上游）")
+	}
+	if !strings.Contains(nsgoYAML, "id: dev.tent-and-ember.app") {
+		t.Error("nsgo.yaml 产品 Id 未随 D1 改 dev.tent-and-ember.app")
 	}
 	release := read("RELEASE.md")
 	if !strings.Contains(release, version) {

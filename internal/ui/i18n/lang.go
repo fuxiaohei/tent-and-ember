@@ -64,7 +64,8 @@ func DefaultLang(languages []string) Lang {
 var (
 	langMu sync.RWMutex
 	// current 缺省按系统语言（TS defaultLang 语义：zh*→zh-CN，其余→en）；
-	// Bind 时读持久化偏好覆盖（P6.3，core.Persisted 对应 TS localStorage 'tiny-town/lang'）。
+	// Bind 时读持久化偏好覆盖（P6.3，core.Persisted 对应 TS localStorage 'tent-and-ember/lang'；
+	// D1 P9.0 起键前缀 tent-and-ember，旧 tiny-town/lang 不再读）。
 	current = LangEN
 	langSig *core.Signal[Lang]
 	// langPref 是持久化的语种偏好（空串=没存过，退系统语言）。
@@ -86,7 +87,7 @@ func Bind(cx *core.Scope) {
 	langMu.Lock()
 	defer langMu.Unlock()
 	if langSig == nil {
-		langPref = core.NewPersisted[string](cx, "tiny-town/lang", "", core.PersistOptions{})
+		langPref = core.NewPersisted[string](cx, "tent-and-ember/lang", "", core.PersistOptions{})
 		if stored, ok := ParseLang(langPref.GetUntracked()); ok {
 			current = stored
 		} else {

@@ -21,7 +21,9 @@ import (
 // （chronicle/festival/founded/goal/greatCampUpgrade/guests/homes/omen/petition/
 // selectedVillager）+ trade 扩 orders/buy/freeSpace。
 //
-// v0.4.8 合同（P7B.0 参考重钉 354c5b9，2026-12-15；SAVE_VERSION 仍为 1，新增字段全可选）：
+// v0.4.8 合同（P7B.0 参考重钉 354c5b9，2026-12-15；SAVE_VERSION 仍为 1，新增字段全可选）。
+// P9.0（2026-12-18，参考 v0.4.16 a6b4819）：core/save.ts 自 354c5b9 起**零改动**、存档形状不变；
+// 存储键/存档目录/导出文件名随 D1（A 跟随上游）改 tent-and-ember（见 game/savestore.go、game/exportfile.go）：
 //   - 已落（7B.1）：frame/expansion/parcels（旧档缺省 frame=32×40、expansion=seed 现摇、
 //     parcels=[0]；cleared 按 frame ?? 32×40 解码；新档 props 只存已解锁格树石矿；
 //     props.deposits 可选/缺省 []）；鱼表改成全图四块（主岛旧档按 land.fish + saved 合并）。

@@ -60,7 +60,7 @@ const gameYAML = readFileSync(join(projectDir, 'game.yaml'), 'utf8')
 const version = readYAMLValue(nsgoYAML, 'version')
 const appVersion = readYAMLValue(gameYAML, 'appVersion')
 ok(!!version && version === appVersion, '版本一致', `nsgo.yaml=${version} game.yaml=${appVersion}`)
-ok(nsgoYAML.includes('github: fuxiaohei/tiny-town'), 'release.github 已配置')
+ok(/github:\s*fuxiaohei\/(?:tiny-town|tent-and-ember)/.test(nsgoYAML), 'release.github 已配置')
 
 if (!existsSync(releasesDir)) {
   failures.push(`缺发布目录 ${releasesDir}（先按 RELEASE.md 构建四端包）`)
@@ -88,10 +88,13 @@ if (!existsSync(releasesDir)) {
   for (const name of readdirSync(releasesDir).filter((n) => n.endsWith('.sha256')).sort()) {
     checkShaFile(join(releasesDir, name))
   }
+  // 仓库名：D1（P9.0）后为 fuxiaohei/tent-and-ember；0.1.0-rc.1 产物仍是旧名 fuxiaohei/tiny-town
+  //（同一迁移中的合法历史标识，旧 URL 会 redirect），故两名皆收。
+  const repoOK = (text) => text.includes(`'${version}'`) && (text.includes('fuxiaohei/tiny-town') || text.includes('fuxiaohei/tent-and-ember'))
   const installSh = readFileSync(join(releasesDir, 'install.sh'), 'utf8')
   const installPs1 = readFileSync(join(releasesDir, 'install.ps1'), 'utf8')
-  ok(installSh.includes(`'${version}'`) && installSh.includes("fuxiaohei/tiny-town"), 'install.sh 版本/仓库')
-  ok(installPs1.includes(`'${version}'`) && installPs1.includes("fuxiaohei/tiny-town"), 'install.ps1 版本/仓库')
+  ok(repoOK(installSh), 'install.sh 版本/仓库')
+  ok(repoOK(installPs1), 'install.ps1 版本/仓库')
 
   const webDir = join(distDir, `Tent & Ember-${version}-web`)
   if (existsSync(webDir)) {

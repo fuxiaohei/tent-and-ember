@@ -14,7 +14,8 @@ func TestV048BrandStrings(t *testing.T) {
 		if d.Start.Copyright != "© 2026 Tent & Ember" {
 			t.Errorf("[%s] copyright = %q", lang, d.Start.Copyright)
 		}
-		if d.Start.Github != "fuxiaohei/tiny-town" || d.Start.GithubURL != "https://github.com/fuxiaohei/tiny-town" {
+		// D1（P9.0）：上游 0.4.15 起项目标识统一 tent-and-ember，仓库地址随改（与 TS strings 对齐）。
+		if d.Start.Github != "fuxiaohei/tent-and-ember" || d.Start.GithubURL != "https://github.com/fuxiaohei/tent-and-ember" {
 			t.Errorf("[%s] 仓库地址被改：%q / %q", lang, d.Start.Github, d.Start.GithubURL)
 		}
 		if d.Start.GithubAria == "Tiny Town on GitHub" || d.Start.GithubAria == "Tiny Town 的 GitHub" || d.Assets.Back == "回到 Tiny Town" || d.Assets.Back == "Back to Tiny Town" {

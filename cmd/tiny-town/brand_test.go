@@ -82,12 +82,12 @@ func TestV048FaviconAndBrandAssets(t *testing.T) {
 			t.Errorf("品牌资源缺失 %s：%v", rel, err)
 		}
 	}
-	// nsgo.yaml 展示名与 Web 分享卡配置；产品 Id 保持 dev.tinytown.app
+	// nsgo.yaml 展示名与 Web 分享卡配置；产品 Id dev.tent-and-ember.app（D1 P9.0 随上游 tent-and-ember）
 	nsgoYAML, err := os.ReadFile(filepath.Join(root, "cmd", "tiny-town", "nsgo.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, need := range []string{"name: Tent & Ember", "id: dev.tinytown.app", "image: ../../assets/og-card.webp", "description:"} {
+	for _, need := range []string{"name: Tent & Ember", "id: dev.tent-and-ember.app", "image: ../../assets/og-card.webp", "description:"} {
 		if !strings.Contains(string(nsgoYAML), need) {
 			t.Errorf("nsgo.yaml 缺 %q", need)
 		}
@@ -96,7 +96,7 @@ func TestV048FaviconAndBrandAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(gameYAML), "name: Tent & Ember") || !strings.Contains(string(gameYAML), "id: dev.tinytown.app") {
+	if !strings.Contains(string(gameYAML), "name: Tent & Ember") || !strings.Contains(string(gameYAML), "id: dev.tent-and-ember.app") {
 		t.Error("game.yaml 展示名/Id 不同步")
 	}
 }

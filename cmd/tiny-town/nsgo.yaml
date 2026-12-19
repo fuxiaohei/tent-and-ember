@@ -1,5 +1,5 @@
 name: Tent & Ember
-id: dev.tinytown.app
+id: dev.tent-and-ember.app
 version: 0.1.0-rc.1
 game: true
 
@@ -26,9 +26,9 @@ build:
   # nsgo build -release（及商店/Steam 构建）用它编译掉 pkg/mcp、gamedebug、hotreload。
   release_tags: [release]
 
-# 发布仓库：install.sh/install.ps1 与 appcast 的下载地址（产品 Id/仓库保持 tiny-town）。
+# 发布仓库：install.sh/install.ps1 与 appcast 的下载地址（D1 P9.0：产品 Id/仓库随上游 tent-and-ember）。
 release:
-  github: fuxiaohei/tiny-town
+  github: fuxiaohei/tent-and-ember
 
 web:
   # v0.4.8 品牌适配：title / og:title / og:site_name 取 name；分享卡 1200×630 归 Web。

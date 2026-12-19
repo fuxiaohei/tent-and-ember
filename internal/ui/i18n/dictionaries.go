@@ -43,8 +43,8 @@ var zhCN = Strings{
 		},
 		MinimapAria: "地图预览",
 		Copyright:   "© 2026 Tent & Ember",
-		Github:      "fuxiaohei/tiny-town",
-		GithubURL:   "https://github.com/fuxiaohei/tiny-town",
+		Github:      "fuxiaohei/tent-and-ember",
+		GithubURL:   "https://github.com/fuxiaohei/tent-and-ember",
 		GithubAria:  "Tent & Ember 的 GitHub",
 	},
 	Save: SaveStrings{
@@ -425,8 +425,8 @@ var en = Strings{
 		},
 		MinimapAria: "Map preview",
 		Copyright:   "© 2026 Tent & Ember",
-		Github:      "fuxiaohei/tiny-town",
-		GithubURL:   "https://github.com/fuxiaohei/tiny-town",
+		Github:      "fuxiaohei/tent-and-ember",
+		GithubURL:   "https://github.com/fuxiaohei/tent-and-ember",
 		GithubAria:  "Tent & Ember on GitHub",
 	},
 	Save: SaveStrings{

@@ -25,6 +25,7 @@ import (
 // pinnedTSRev 是语料生成时 ../tiny-town 的 git rev（合同 §场景 JSON）。
 // 语料再生成时同步改这个常量。
 // 7B.9 语料已按 v0.4.8（354c5b9）重生成（14 既有场景 + AGE III 完整线 + 雪/趋势）。
+// P9.0（2026-12-18）：参考已升 v0.4.16（a6b4819）；语料仍是 v0.4.8 行为面，P9.6 重生成时同步升此常量。
 const pinnedTSRev = "354c5b9"
 
 // tracesDir 是语料目录（相对本包）。

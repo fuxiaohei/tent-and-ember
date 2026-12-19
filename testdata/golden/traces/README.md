@@ -9,7 +9,7 @@ node scripts/trace.mjs <outdir>   # 也可指定输出目录
 ```
 
 - 生成器：`scripts/trace.mjs`（纯 Node ESM，经 vite SSR 加载 TS 源码执行；不向 `../tiny-town` 写任何文件）。
-- `tsRev` = 生成时 `git -C ../tiny-town rev-parse --short HEAD` = **354c5b9**。
+- `tsRev` = 生成时 `git -C ../tiny-town rev-parse --short HEAD` = **354c5b9**（P9.0 参考已升 v0.4.16 `a6b4819`；语料未重生成前本值保持 354c5b9，P9.6 换代）。
 - 网格帧 `frame` = `{"cols": 32, "rows": 40}`（GRID_COLS/GRID_ROWS）。
 
 ## 语义摘要（P26-CONTRACT 要点）

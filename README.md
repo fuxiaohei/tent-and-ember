@@ -2,17 +2,17 @@
 
 从一顶帐篷，到一座灯塔。Tent & Ember（帐篷与篝火）是 [tiny-town](../tiny-town)（TypeScript + three.js + SolidJS）的 NSGo 原生移植版，一套代码出 macOS / Windows / Linux / Web（v1），iOS/Android 为 v1.1 可选。
 
-> TS 参考：`../tiny-town` 冻结在 **v0.4.8（rev `354c5b9`，2026-12-15 阶段边界；远端 tag 未推时以该发布提交为准）**；对拍语料 16 场景已按该 rev 重生成并全绿（`testdata/golden/traces/README.md`）。
+> TS 参考：`../tiny-town` 冻结在 **v0.4.16（rev `a6b4819`，2026-12-18 阶段边界，tag `v0.4.16` 已推）**；对拍语料 16 场景仍生成自 v0.4.8（`354c5b9`）行为面并全绿，P9.6 按 v0.4.16 重生成（`testdata/golden/traces/README.md`）。
 
-**状态：P0–P7B、P8.1、P8.2、P8.3 完成（v0.4.8 parity 基线，**RC `0.1.0-rc.1`** 四端包已产出）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成；P8.1 清单复核已签字，P8.2 已收口全部 P0/P1/P2 缺口（macOS plist 临时护栏、音频切季 crossfade/后台暂停+单测、DebugBar DEV 门控、新面板中文截图补全与 i18n 对差修正、文档清理）。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8.3 RC 已完成：版本 `0.1.0-rc.1`、发布说明与回滚方案见 [RELEASE.md](RELEASE.md)（四端包在 `cmd/tiny-town/dist/releases/`，Web 回滚包保留在 `cmd/tiny-town/dist/rollback/0.1.0/`）；v0.4.8 parity 清单见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。P8.4 并行/切换观察方案与工具已就绪：见 [docs/p8.4-parallel-rollout.md](docs/p8.4-parallel-rollout.md)（监控矩阵/巡检节奏/反馈分诊/旧 Web 保留一个版本周期/退出标准）、`scripts/verify-release.mjs` 自检与 `.github/ISSUE_TEMPLATE/bug_report.md` 反馈模板；真实线上观察窗口待发布执行并回填记录。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
+**状态：P0–P7B、P8.1、P8.2、P8.3 完成（v0.4.8 parity 基线，**RC `0.1.0-rc.1`** 四端包已产出）**——P0 Spike 决策见 [spike/REPORT.md](spike/REPORT.md)；P1 工程骨架、P2 模拟核心、P3 资产烘焙、P4 渲染（G2 五组 + 换季门）、P5 UI/HUD、P6 音频/存档、P7 打包与 P7B（对齐 v0.4.8：拓土/新材产业链/工具架/路网与趋势/下雪/建城收尾/新 UI 与三槽/品牌 Tent & Ember）全部完成；P8.1 清单复核已签字，P8.2 已收口全部 P0/P1/P2 缺口（macOS plist 临时护栏、音频切季 crossfade/后台暂停+单测、DebugBar DEV 门控、新面板中文截图补全与 i18n 对差修正、文档清理）。当前资产 **137 records / 121 GLB / 313 nodes / 239083 tris · 音频 42 条**，对拍语料覆盖 14 既有场景 + AGE III 完整线（220 游戏日，建城收尾）+ 雪/趋势场景；跨语言对拍 `TestConformance` 16/16 零差。P8.3 RC 已完成：版本 `0.1.0-rc.1`、发布说明与回滚方案见 [RELEASE.md](RELEASE.md)（四端包在 `cmd/tiny-town/dist/releases/`，Web 回滚包保留在 `cmd/tiny-town/dist/rollback/0.1.0/`）；v0.4.8 parity 清单见 [docs/parity-v0.4.8.md](docs/parity-v0.4.8.md)。P8.4 并行/切换观察方案与工具已就绪：见 [docs/p8.4-parallel-rollout.md](docs/p8.4-parallel-rollout.md)（监控矩阵/巡检节奏/反馈分诊/旧 Web 保留一个版本周期/退出标准）、`scripts/verify-release.mjs` 自检与 `.github/ISSUE_TEMPLATE/bug_report.md` 反馈模板；真实线上观察窗口待发布执行并回填记录。**P9（追平 v0.4.16）已开工**：9.0 参考重钉 + 标识统一（D1=A，2026-12-18 拍板：存储键/存档目录/导出文件名/产品 Id/仓库随上游 `tent-and-ember`，旧键不迁移）已完成，9.1–9.6（core 规则/施工动画/地表水面/HUD 镇志/文案/语料重生成）待做。任务、人日与质量门以 [tiny-town-迁移实施计划.md](../tiny-town-迁移实施计划.md) 为唯一事实来源；方向见 [tiny-town-迁移NSGo-可行性评估.md](../tiny-town-迁移NSGo-可行性评估.md)。
 
-## 品牌边界（v0.4.8）
+## 品牌与标识边界（v0.4.8 起；P9.0 标识随 v0.4.16 统一）
 
-展示名为 **Tent & Ember（帐篷与篝火）**；品牌色 `--brand-*`（`tokens.Brand*`）只用于启动页与品牌物料，页面底色 `#eaeaea` 与游戏内/地图渲染色不变。产品 Id `dev.tinytown.app`、存储键 `tiny-town/*`、存档路径/导出文件名、Go 模块 `tiny-town-go` 与仓库地址 `fuxiaohei/tiny-town` 仍沿用 `tiny-town`，不随展示名迁移。
+展示名为 **Tent & Ember（帐篷与篝火）**；品牌色 `--brand-*`（`tokens.Brand*`）只用于启动页与品牌物料，页面底色 `#eaeaea` 与游戏内/地图渲染色不变。产品标识（P9.0 D1=A，2026-12-18 用户拍板跟随上游）：Id `dev.tent-and-ember.app`、存储键 `tent-and-ember/*`、存档目录 `tent-and-ember/`、导出文件名 `tent-and-ember-<槽>-<图>.json`、GitHub 仓库 `fuxiaohei/tent-and-ember`；旧 `tiny-town/*` 不再兼容、不做迁移（游戏未发布）。Go 模块 `tiny-town-go` 与日志前缀属内部标识不改。
 
 ## 远端与分支
 
-- 远端与 TS 原仓库同址：`https://github.com/fuxiaohei/tiny-town.git`（`origin`）。
+- 远端（P9.0 起）：`https://github.com/fuxiaohei/tent-and-ember.git`（`origin`；旧名 `fuxiaohei/tiny-town` 已由 GitHub 重定向）。
 - **本项目只在 `nsgo` 分支上工作和推送**（远端 `main`/`dev` 是 TS 代码，互不相干）；本地分支即 `nsgo`，`git push` 默认推 `origin/nsgo`。
 
 ## 环境

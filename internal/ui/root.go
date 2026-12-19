@@ -100,8 +100,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 		_ = cx.RegisterFont(fonts.Baloo2)
 		i18n.Bind(cx)
 		// —— P6.3 设置持久化（core.Persisted 对应 TS localStorage 三键）——
-		musicPref := core.NewPersisted[bool](cx, "tiny-town/music", true, core.PersistOptions{})
-		sfxPref := core.NewPersisted[bool](cx, "tiny-town/sfx", true, core.PersistOptions{})
+		musicPref := core.NewPersisted[bool](cx, "tent-and-ember/music", true, core.PersistOptions{})
+		sfxPref := core.NewPersisted[bool](cx, "tent-and-ember/sfx", true, core.PersistOptions{})
+		// 自动保存开关（TS saveStore readAutoSaveEnabled，缺省开；UI 开关归 9.4 设置面板）。
+		autoSavePref := core.NewPersisted[bool](cx, "tent-and-ember/autosave", true, core.PersistOptions{})
 		windowSizePref := core.NewPersisted[core.Size](cx, "window.size", core.Size{}, core.PersistOptions{})
 		if sz := windowSizePref.GetUntracked(); sz.Width > 0 && sz.Height > 0 {
 			desktop.SetMainWindowFrame(cx, core.WindowFrame{Width: sz.Width, Height: sz.Height})
@@ -674,6 +676,10 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 							tileCardSig.Set(nil)
 						}
 					case game.DayStartedEvent:
+						if !autoSavePref.GetUntracked() {
+							log.Printf("tiny-town/ui: 游戏日翻页（自动存档已关，跳过）")
+							break
+						}
 						log.Printf("tiny-town/ui: 游戏日翻页（自动存档点）")
 						if game.WriteSave(game.SlotAuto, drv.SaveGame()) {
 							// TS gameEvents：存盘成功顶部弹一条（失败只记日志）
@@ -1303,9 +1309,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 								return
 							}
 							cx.SaveFile(core.SaveOptions{
-								Name: "tiny-town-" + slot + ".json",
+								Name: game.ExportFileName(game.SaveSlot(slot), save.Name),
 								MIME: "application/json",
-								Data: []byte(sim.SerializeSave(save)),
+								Data: game.ExportJSON(save),
 							}, func(bool, string, error) {})
 						},
 						Close: func() {
