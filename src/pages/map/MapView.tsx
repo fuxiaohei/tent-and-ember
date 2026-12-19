@@ -1,60 +1,71 @@
 /**
- * map 展示页：只挂地图 + minimap + debug 工具栏，外加一排预览开关
- * （seed / 地形 / 顺逆时针 / 逐块解锁 / 补丁）。不进游戏世界、不读写存档。
- *
- * 每解锁一块都是个小动画：镜头飞到新块中心，图一次铺满、新格从边缘往里
- * **淡入显形**（只调透明度，边缘线 / 树影都跟着自己那格的 alpha 走）。
+ * map 展示页：四块地直接全开，只画每块地块的边界描边；不进游戏世界、不读写存档。
+ * 第三、第四块地的树林边各立着一个羊圈；时钟随倍率走，白天羊在圈里走 / 吃草，
+ * 夜里原地休息。
  */
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type Component } from 'solid-js'
-import { TERRAIN_KINDS, type TerrainKind } from '@src/game/core/balance'
-import { GAME_SPEEDS, type GameSpeed } from '@src/game/core/gameTime'
+import {
+  START_GAME_SECONDS,
+  TERRAIN_KINDS,
+  type TerrainKind,
+} from '@src/game/core/balance'
+import {
+  GAME_SPEEDS,
+  advanceGameSeconds,
+  clockAt,
+  type GameSpeed,
+} from '@src/game/core/gameTime'
+import { dayPhaseAt, type DayPhase } from '@src/game/core/dayPhase'
 import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
 import type { SeasonKind } from '@src/game/core/season'
 import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf } from '@src/game/core/hex/props'
 import { formatResource } from '@src/game/core/resources'
+import { buildSheepPen, type SheepPen } from '@src/game/core/hex/sheepPen'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
 import { seasonOptions } from '@src/ui/seasonOptions'
 import { ResourceIcon } from '@src/ui/resourceIcon'
 import { IconClay, IconIronOre, IconPause, IconPlay } from '@src/ui/icons'
-import { speedValue } from '@src/strings/format'
+import { clockValue, speedValue } from '@src/strings/format'
 import { createHexGridScene, type HexGridScene } from '@src/game/render/hexGridScene'
-import { REVEAL_FULL } from '@src/game/render/reveal'
 import { WeatherSelect } from '@src/pages/home/WeatherSelect'
 import { MiniMap } from '@src/pages/start/MiniMap'
 import { buildPreviewMap } from '@src/pages/map/previewMap'
 
 const DEFAULT_SEED = 20261113
-/** 显形动画时长：前快后慢（见 `tick` 里的缓动） */
-const REVEAL_MS = 6000
-const CN = ['一', '二', '三', '四'] as const
-/** 2×2 共四块 */
-const PARCEL_COUNT = CN.length
+/** 羊圈放在第三、第四块地 */
+const SHEEP_PEN_PARCELS = [3, 4] as const
 
 export const MapView: Component = () => {
   const [seed, setSeed] = createSignal(DEFAULT_SEED)
   const [terrain, setTerrain] = createSignal<TerrainKind>('standard')
-  const [direction, setDirection] = createSignal<'cw' | 'ccw'>('cw')
-  /** 已解锁块数 1–4 */
-  const [unlocked, setUnlocked] = createSignal(1)
-  const [patch, setPatch] = createSignal(true)
-  const [clearPath, setClearPath] = createSignal(true)
   const [season, setSeason] = createSignal<SeasonKind>('spring')
   const [weather, setWeather] = createSignal<Weather | 'auto' | 'paused'>('auto')
   const [selectedTile, setSelectedTile] = createSignal<TileCoord | null>(null)
   const [speed, setSpeed] = createSignal<GameSpeed>(1)
   let resumeSpeed: GameSpeed = 1
 
-  const state = () => ({
-    seed: seed(),
-    terrain: terrain(),
-    direction: direction(),
-    unlockedCount: unlocked(),
-    patch: patch(),
-    clearPath: clearPath(),
-  })
-  const map = createMemo(() => buildPreviewMap(state()))
+  const map = createMemo(() => buildPreviewMap({ seed: seed(), terrain: terrain() }))
+  /** 第三、第四块地各一个羊圈 */
+  const [sheepPens, setSheepPens] = createSignal<readonly SheepPen[]>([])
+  const startClock = clockAt(START_GAME_SECONDS)
+  const [clock, setClock] = createSignal<{
+    readonly hours: number
+    readonly minutes: number
+    readonly phase: DayPhase
+  }>({ ...startClock, phase: dayPhaseAt(START_GAME_SECONDS).phase })
+  let shownClock = ''
+  /** 游戏时刻：既给场景的日夜，也给羊群的作息；倍率 / 暂停一起管 */
+  let now = START_GAME_SECONDS
+  const syncClock = (): void => {
+    const at = clockAt(now)
+    const phase = dayPhaseAt(now).phase
+    const key = `${phase}:${at.hours}:${at.minutes}`
+    if (key === shownClock) return
+    shownClock = key
+    setClock({ ...at, phase })
+  }
   const tileInfo = createMemo(() => {
     const coord = selectedTile()
     if (coord === null) return null
@@ -77,17 +88,29 @@ export const MapView: Component = () => {
   let container!: HTMLDivElement
   let scene: HexGridScene | null = null
   let mountToken = 0
-  /** 显形扫描的起始时刻；0 = 没在放 */
-  let revealStart = 0
+  /** 「看羊圈」挨个看：0 = 第三块，1 = 第四块 */
+  let focusPen = 0
 
   const weatherNow = (): Weather =>
     weather() === 'auto' || weather() === 'paused' ? DEFAULT_WEATHER : (weather() as Weather)
 
-  /** 整副重挂（seed / 地形 / 方向变了、或收起一块）：幕后建好再一帧换掉，不闪白 */
+  /** 第三、第四块地各选一处羊圈 */
+  const penPlans = (): readonly SheepPen[] => {
+    const plans: SheepPen[] = []
+    for (const parcel of SHEEP_PEN_PARCELS) {
+      const plan = buildSheepPen(seed(), map().tiles, parcel)
+      if (plan !== null) plans.push(plan)
+    }
+    return plans
+  }
+
+  /** 整副重挂（seed / 地形变了）：幕后建好再一帧换掉，不闪白 */
   const rebuild = (): void => {
-    revealStart = 0
+    focusPen = 0
     setSelectedTile(null)
     const data = map()
+    const plans = penPlans()
+    setSheepPens(plans)
     const mine = ++mountToken
     const host = document.createElement('div')
     host.className = 'map_canvas'
@@ -95,7 +118,6 @@ export const MapView: Component = () => {
       grid: data.shape,
       tiles: data.tiles,
       props: data.props,
-      revealOf: data.revealOf,
       freePan: true,
       onTileClick: (coord) => {
         setSelectedTile(coord)
@@ -111,61 +133,33 @@ export const MapView: Component = () => {
       container.replaceChildren(host)
       created.setSeason(season())
       created.setWeather(weatherNow())
+      created.setTime(now)
+      created.setSheepPens(plans)
       created.setRoads(data.border)
-      created.setReveal(REVEAL_FULL)
-      created.setSelected(tileInfo() === null ? null : selectedTile())
+      created.setSelected(null)
       old?.dispose()
     })
   }
 
-  /** 解锁动画：先亮土路边界做展示，镜头飞新块中心，地形再从接缝往里长 */
-  const growUnlock = (): void => {
-    const here = scene
-    if (here === null) {
-      rebuild()
-      return
-    }
-    const full = map() // 一口气算好，动画只调透明度
-    here.setRevealOf(full.revealOf) // 焦点换了块：显形序跟到新块，重建几何时按它烘焙
-    here.flyToTile(full.center)
-    here.setMap(full.shape, full.tiles)
-    here.setProps(full.props)
-    here.setRoads(full.border) // 边界先亮，地形后长
-    here.setReveal(0)
-    revealStart = performance.now()
-  }
-
-  /** 原地换图（补丁开关）：镜头不动 */
-  const syncInPlace = (): void => {
-    const data = map()
-    scene?.setRevealOf(data.revealOf)
-    scene?.setMap(data.shape, data.tiles)
-    scene?.setProps(data.props)
-    scene?.setRoads(data.border)
-    scene?.setReveal(REVEAL_FULL)
-  }
-
-  // 帧循环：显形扫描、镜头 fly、云影与树摆都靠它逐帧推
+  // 帧循环：游戏时钟、云影与树摆都靠它逐帧推
   let raf = 0
   let last = performance.now()
-  const tick = (now: number): void => {
-    const delta = Math.min((now - last) / 1000, 0.1)
-    last = now
-    if (revealStart > 0 && scene !== null) {
-      const t = Math.min((now - revealStart) / REVEAL_MS, 1)
-      scene.setReveal(REVEAL_FULL * (1 - (1 - t) * (1 - t))) // 前快后慢
-      if (t >= 1) revealStart = 0
-    }
+  const tick = (frameTime: number): void => {
+    const delta = Math.min((frameTime - last) / 1000, 0.1)
+    last = frameTime
+    now = advanceGameSeconds(now, delta, speed())
+    scene?.setTime(now)
+    syncClock()
     scene?.advance(speed() * delta, delta)
     raf = requestAnimationFrame(tick)
   }
 
   onMount(() => {
     rebuild()
+    syncClock()
     raf = requestAnimationFrame(tick)
   })
   onCleanup(() => {
-    revealStart = 0
     mountToken++
     cancelAnimationFrame(raf)
     scene?.dispose()
@@ -186,28 +180,6 @@ export const MapView: Component = () => {
   const pickWeather = (next: Weather | 'auto' | 'paused'): void => {
     setWeather(next)
     scene?.setWeather(next === 'auto' || next === 'paused' ? DEFAULT_WEATHER : next)
-  }
-  const toggleDirection = (): void => {
-    setDirection(direction() === 'cw' ? 'ccw' : 'cw')
-    rebuild()
-  }
-  /** 解锁下一块：放小动画 */
-  const advance = (): void => {
-    if (unlocked() >= PARCEL_COUNT) return
-    setUnlocked(unlocked() + 1)
-    growUnlock()
-  }
-  /** 收起一块（退回上一档）：直接重建，不放动画 */
-  const stepBack = (): void => {
-    if (unlocked() <= 1) return
-    setUnlocked(unlocked() - 1)
-    rebuild()
-  }
-  const togglePatch = (): void => {
-    setPatch(!patch())
-    if (scene !== null && unlocked() > 1) syncInPlace()
-    else if (scene !== null) scene.setRoads(map().border)
-    else rebuild()
   }
 
   return (
@@ -234,32 +206,18 @@ export const MapView: Component = () => {
         >
           {terrain()}
         </button>
-        <button type="button" onClick={toggleDirection}>
-          {direction() === 'cw' ? '顺时针' : '逆时针'}
-        </button>
         <button
           type="button"
-          disabled={unlocked() >= PARCEL_COUNT}
-          onClick={advance}
-        >
-          {unlocked() >= PARCEL_COUNT ? '四块已全解锁' : `解锁第${CN[unlocked()]!}块`}
-        </button>
-        <button type="button" disabled={unlocked() <= 1} onClick={stepBack}>
-          收起一块
-        </button>
-        <button type="button" aria-pressed={patch()} onClick={togglePatch}>
-          {patch() ? '补丁开' : '补丁关'}
-        </button>
-        <button
-          type="button"
-          aria-pressed={clearPath()}
+          disabled={sheepPens().length === 0}
           onClick={() => {
-            setClearPath(!clearPath())
-            if (scene !== null) syncInPlace()
-            else rebuild()
+            const plans = sheepPens()
+            if (plans.length === 0) return
+            const plan = plans[focusPen % plans.length]!
+            focusPen = (focusPen + 1) % plans.length
+            scene?.flyToTile(plan.center)
           }}
         >
-          {clearPath() ? '补丁清路' : '补丁原样'}
+          看羊圈
         </button>
         <span class="map_timeline" role="group" aria-label={strings.timeline.label}>
           <button
@@ -286,8 +244,8 @@ export const MapView: Component = () => {
           </For>
         </span>
         <span class="map_readout">
-          owned {map().owned.length} · patch {map().patchCells.length} · clay{' '}
-          {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'clay').length} · iron{' '}
+          clay {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'clay').length} ·
+          iron{' '}
           {(map().props.deposits ?? []).filter((deposit) => deposit.kind === 'iron-ore').length}
         </span>
       </div>
@@ -370,6 +328,9 @@ export const MapView: Component = () => {
       </Show>
       <div class="map_debug">
         <div class="map_season-weather">
+          <span class="map_clock">
+            {strings.photo.phaseName[clock().phase]} {clockValue(clock().hours, clock().minutes)}
+          </span>
           <Dropdown
             options={seasonOptions()}
             value={season()}

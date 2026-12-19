@@ -27,6 +27,8 @@ import type {
   FieldId,
   PartId,
   PartFamily,
+  SheepId,
+  SheepWool,
   TerrainTileId,
   VillagerId,
 } from '@src/game/core/hex/specimens'
@@ -1147,7 +1149,18 @@ export const en = {
       'villagers-caravan-rest': 'Caravan resting',
       'villagers-caravan-walk': 'Caravan walking',
       'villagers-caravan-camp': 'Caravan camp',
-    } satisfies Record<VillagerId | CaravanId, string>,
+      'sheep-walk': 'Sheep · walking',
+      'sheep-graze': 'Sheep · grazing',
+      'sheep-rest': 'Sheep · resting',
+      'sheep-walk-shorn': 'Shorn sheep · walking',
+      'sheep-graze-shorn': 'Shorn sheep · grazing',
+      'sheep-rest-shorn': 'Shorn sheep · resting',
+    } satisfies Record<VillagerId | CaravanId | SheepId, string>,
+    /** 绵羊样张副行：羊毛旺 / 剪过毛 */
+    sheepFleece: {
+      full: 'Full fleece',
+      shorn: 'Shorn',
+    } satisfies Record<SheepWool, string>,
     /** 村民样张副行：一格里站了几个人 */
     villagerCrowd: (count: number) => (count === 1 ? '1 villager' : `${count} villagers`),
     /** 商队样张副行：几头驴、几个人 */

@@ -184,7 +184,8 @@ export function createCaravanLayer(deps: CaravanLayerDeps): CaravanLayer {
     step(): void {
       const seconds = Number(sceneTime.value)
       for (const villager of villagers) villager.pose(seconds)
-      for (const donkey of donkeys) donkey.pose(seconds)
+      // 两头驴的步子错开，不踩着同一个拍子
+      for (const [index, donkey] of donkeys.entries()) donkey.pose(seconds + index * 1.7)
     },
     setNightness(next: number): void {
       // 夜色一根 uniform 管火的三份材质，光晕是静态贴片只跟夜色两档

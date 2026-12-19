@@ -57,12 +57,14 @@ import { buildVillagerTool } from '@src/game/models/villager/villagerTool'
 import { buildCaravan, buildCaravanCamp } from '@src/game/models/villager/caravanModel'
 import type { VillagerAction } from '@src/game/core/villagerAction'
 import { buildDonkeyGeometry } from '@src/game/models/villager/donkeyModel'
+import { buildSheepGeometry, sheepRecipe } from '@src/game/models/villager/sheepModel'
 import {
   createVillagerBodyMaterial,
   mountVillager,
   type MountedVillager,
 } from '@src/game/render/villagerMount'
 import { mountDonkey, type MountedDonkey } from '@src/game/render/donkeyMount'
+import { mountSheep, type MountedSheep } from '@src/game/render/sheepMount'
 import { TREE_SCALE_MAX, TREE_SPREAD, YOUNG_TREE_SCALE } from '@src/game/core/hex/trees'
 import {
   DEFAULT_SEASON,
@@ -395,6 +397,8 @@ export async function createAssetPanel(
   let villagers: MountedVillager[] = []
   /** 商队的驮驴：同样每头一副骨架，步态相位各自错开 */
   let donkeys: MountedDonkey[] = []
+  /** 绵羊：一只羊一副骨架，走路 / 吃草 / 休息由样张定 */
+  let sheep: MountedSheep[] = []
   /** 烟在不在冒：只对有烟的样张有意义（如熏鱼坊的烧鱼堆） */
   let smokePlaying = true
   /** 幼林预览：只对地面样张的树有意义 */
@@ -445,6 +449,7 @@ export async function createAssetPanel(
     revealEnter = null
     villagers = []
     donkeys = []
+    sheep = []
     for (const mesh of instanceMeshes) mesh.dispose()
     instanceMeshes = []
     fillColorAttribute = null
@@ -768,6 +773,20 @@ export async function createAssetPanel(
       return
     }
 
+    if (specimen.kind === 'sheep') {
+      sheep = [
+        mountSheep(
+          group,
+          buildSheepGeometry(sheepRecipe(specimen.seed), specimen.wool === 'shorn'),
+          villagerBodyMaterial,
+          buildingMaterials.shadow,
+          { track: adopt, yaw: 0.35, action: specimen.action },
+        ),
+      ]
+      animates = true
+      return
+    }
+
     if (specimen.trees.length > 0) drawTrees(group, specimen.trees, young)
 
     if (specimen.rocks.length > 0) {
@@ -806,6 +825,7 @@ export async function createAssetPanel(
     const seconds = Number(time.value)
     villagers.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     donkeys.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
+    sheep.forEach((mounted, index) => mounted.pose(seconds + index * 2.3))
     if (buildBones !== null) {
       buildElapsed += realSeconds
       const progress = buildProgressOf(buildElapsed)

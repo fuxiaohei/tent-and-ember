@@ -26,6 +26,7 @@ import { type HomeSpots, type Villager } from '@src/game/core/villagers'
 import type { FarmFieldView } from '@src/game/core/farm'
 import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import type { TileMap } from '@src/game/core/hex/tiles'
+import type { SheepPen } from '@src/game/core/hex/sheepPen'
 import { dayPhaseAt } from '@src/game/core/dayPhase'
 import {
   DEFAULT_SEASON,
@@ -68,6 +69,7 @@ import {
   type WorkSite,
 } from '@src/game/render/sceneVillagers'
 import { createPlacementLayer } from '@src/game/render/scenePlacement'
+import { createSheepPenLayer, type SheepPenLayer } from '@src/game/render/sceneSheepPen'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
 /** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
@@ -154,6 +156,8 @@ export interface HexGridScene {
   setSeason(season: SeasonKind): void
   /** 同步游戏时刻：地面、湖面、线与天色按清晨 / 白天 / 黄昏 / 夜晚上色 */
   setTime(totalGameSeconds: number): void
+  /** 同步羊圈（第三、第四块各一个）：只换有变化的地块，别的圈不动 */
+  setSheepPens(pens: readonly SheepPen[]): void
   /** 拍照：先渲当帧，再把画布合进页面底色的 PNG；读不出回 `null` */
   capture(): Promise<Blob | null>
   /** 同步树与石头：树被砍掉后引用会变，重画整片林子 */
@@ -421,6 +425,10 @@ export async function createHexGridScene(
     dispose: disposeVillagers,
   } = createVillagerLayer({ scene, sceneTint, tiles: liveTiles })
   applyVillagerViewYaw(rig.view.azimuth)
+  const sheepPenLayers = new Map<
+    number,
+    { readonly pen: SheepPen; readonly layer: SheepPenLayer }
+  >()
 
   const selection = createSelection({
     scene,
@@ -634,6 +642,24 @@ export async function createHexGridScene(
     setTime(totalGameSeconds: number): void {
       applyTime(totalGameSeconds)
     },
+    setSheepPens(pens: readonly SheepPen[]): void {
+      const wanted = new Map(pens.map((pen) => [pen.parcel, pen]))
+      let changed = false
+      for (const [parcel, mounted] of [...sheepPenLayers]) {
+        if (wanted.get(parcel) === mounted.pen) continue
+        mounted.layer.dispose()
+        sheepPenLayers.delete(parcel)
+        changed = true
+      }
+      for (const [parcel, pen] of wanted) {
+        if (sheepPenLayers.has(parcel)) continue
+        const layer = createSheepPenLayer({ scene, sceneTint, pen })
+        layer.advance(0, dayPhaseAt(lastTotalSeconds).phase !== 'night')
+        sheepPenLayers.set(parcel, { pen, layer })
+        changed = true
+      }
+      if (changed) render()
+    },
     capture(): Promise<Blob | null> {
       render()
       const shot = document.createElement('canvas')
@@ -838,6 +864,11 @@ export async function createHexGridScene(
       const caravanActive = caravanVisible && scaledSeconds > 0
       const terrainActive = terrainLayer.visible && scaledSeconds > 0
       const terrainFadeActive = terrainLayer.advance(realSeconds)
+      const sheepAwake = dayPhaseAt(lastTotalSeconds).phase !== 'night'
+      let sheepActive = false
+      for (const mounted of sheepPenLayers.values()) {
+        if (mounted.layer.advance(scaledSeconds, sheepAwake)) sheepActive = true
+      }
       if (propsActive || campsActive || fieldsActive || caravanActive || terrainActive)
         sceneTime.value += scaledSeconds
       if (siteViews.size > 0) animateCamps(realSeconds)
@@ -862,6 +893,7 @@ export async function createHexGridScene(
         propsActive ||
         campsActive ||
         villagersActive ||
+        sheepActive ||
         fieldsActive ||
         caravanActive ||
         terrainActive ||
@@ -906,6 +938,8 @@ export async function createHexGridScene(
       terrainLayer.dispose()
       disposeProps()
       disposeCaravan()
+      for (const mounted of sheepPenLayers.values()) mounted.layer.dispose()
+      sheepPenLayers.clear()
       weatherLayer.dispose()
       void renderer.dispose()
     },

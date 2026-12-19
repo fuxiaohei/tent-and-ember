@@ -16,7 +16,8 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  max-width: 70vw;
+  /* 右侧还有季节 / 天气 / 时钟一条，窄窗口下左侧别伸进去 */
+  max-width: min(70vw, calc(100vw - 340px));
   font-size: 15px;
 }
 .map_controls button {
@@ -57,6 +58,11 @@
 }
 .map_readout {
   color: #52525b;
+}
+.map_clock {
+  color: #52525b;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .map_debug {
   position: absolute;

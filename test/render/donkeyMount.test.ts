@@ -67,4 +67,64 @@ describe('驮驴动作', () => {
       still: lying.legs.every((angle, index) => angle === lying.legsLater[index]),
     }).toEqual({ onGround: true, folded: true, still: true })
   })
+
+  it('走路的四拍步：对角腿错开落点，支撑相脚向后扫、摆动相才屈膝', () => {
+    const group = new Group()
+    const material = new MeshBasicNodeMaterial()
+    const mounted = mountDonkey(group, buildDonkeyGeometry(donkeyRecipe(1)), material, material, {
+      action: 'walk',
+    })
+    const legs = ['legFL', 'legFR', 'legBL', 'legBR'] as const
+    const legAngles = (leg: (typeof legs)[number]): [number, number] => {
+      const thigh = (group.getObjectByName(leg) as Object3D).rotation.x
+      const shin = (group.getObjectByName(leg.replace('leg', 'shin')) as Object3D).rotation.x
+      return [thigh, shin]
+    }
+    /** 一帧四条腿的 [大腿, 小腿] 转角，顺序同 `legs` */
+    const read = (): [number, number][] => {
+      mounted.pose(0.1)
+      return legs.map(legAngles)
+    }
+    // 先看同一时刻的对角腿（左前 + 右后、右前 + 左后）：迈步不再是两对轮流
+    const synced = read()
+    const diagonalApart =
+      Math.abs(synced[0]![0] - synced[3]![0]) > 0.2 &&
+      Math.abs(synced[1]![0] - synced[2]![0]) > 0.2
+
+    // 再采满两个周期：支撑相脚贴地匀速后扫（转角严格递增），摆动相才抬膝（转角递减、膝角 > 0）
+    const samples: [number, number][][] = []
+    for (let frame = 0; frame < 600; frame++) {
+      mounted.pose(frame * 0.005)
+      samples.push(legs.map(legAngles))
+    }
+    const gait = legs.map((_, leg) => {
+      let stanceSteps = 0
+      let swingSteps = 0
+      let stanceSweepsBack = true
+      let swingFolds = true
+      let kneeLifts = false
+      for (let frame = 1; frame < samples.length; frame++) {
+        const [thigh, shin] = samples[frame]![leg]!
+        const [prevThigh, prevShin] = samples[frame - 1]![leg]!
+        if (shin === 0 && prevShin === 0) {
+          stanceSteps++
+          if (!(thigh > prevThigh)) stanceSweepsBack = false
+        } else if (shin > 0 && prevShin > 0) {
+          swingSteps++
+          if (!(thigh < prevThigh)) swingFolds = false
+          if (shin > 0.3) kneeLifts = true
+        }
+      }
+      return { stanceSweepsBack, swingFolds, kneeLifts, moved: stanceSteps > 10 && swingSteps > 5 }
+    })
+    expect({ diagonalApart, gait }).toEqual({
+      diagonalApart: true,
+      gait: legs.map(() => ({
+        stanceSweepsBack: true,
+        swingFolds: true,
+        kneeLifts: true,
+        moved: true,
+      })),
+    })
+  })
 })

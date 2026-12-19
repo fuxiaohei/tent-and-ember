@@ -20,6 +20,7 @@ import type { Terrain, TerrainMap, TerrainTile } from '@src/game/core/hex/terrai
 import type { DepositPlacement } from '@src/game/core/hex/deposits'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { VillagerAction } from '@src/game/core/villagerAction'
+import type { SheepAction } from '@src/game/core/sheepAction'
 import {
   buildCovers,
   buildTrees,
@@ -268,7 +269,30 @@ export interface CaravanSpecimen {
   readonly setup: 'rest' | 'walk' | 'camp'
 }
 
-/** 素材页能展示的任何一件：地面元素、建筑、构件、田地、村民与商队 */
+/** 绵羊样张：走路 / 吃草 / 休息，旺毛与剪过毛各三张 */
+export type SheepId =
+  | 'sheep-walk'
+  | 'sheep-graze'
+  | 'sheep-rest'
+  | 'sheep-walk-shorn'
+  | 'sheep-graze-shorn'
+  | 'sheep-rest-shorn'
+
+export type SheepWool = 'full' | 'shorn'
+
+export interface SheepSpecimen {
+  readonly kind: 'sheep'
+  readonly id: SheepId
+  readonly terrain: Terrain
+  /** 这只羊在做什么（姿态表在 `render/sheepMount.ts`） */
+  readonly action: SheepAction
+  /** 羊毛旺不旺：旺毛 / 剪过毛（几何在 `buildSheepGeometry` 的 `shorn` 参数） */
+  readonly wool: SheepWool
+  /** 毛色种子：同一种子永远同一种毛色 */
+  readonly seed: number
+}
+
+/** 素材页能展示的任何一件：地面元素、建筑、构件、田地、村民、商队与绵羊 */
 export type AssetSpecimen =
   | TerrainSpecimen
   | GroundSpecimen
@@ -277,6 +301,7 @@ export type AssetSpecimen =
   | FieldSpecimen
   | VillagerSpecimen
   | CaravanSpecimen
+  | SheepSpecimen
 /** 素材的身份：侧栏按钮、页头说明都按它认 */
 export type AssetId = AssetSpecimen['id']
 
@@ -488,12 +513,15 @@ export function buildFieldSpecimens(): FieldSpecimen[] {
 
 /** 一群村民的六个种子：行头互不重样，动作样张沿用同一批人 */
 const VILLAGER_SEEDS = [1, 30, 79, 49, 4, 12] as const
+/** 绵羊样张共用的一只羊：旺毛 / 剪毛后、三种动作都看同一副毛色 */
+const SHEEP_SEED = 7
 
 /**
  * 村民样张：一格里站六个人，每人的行头由自己的种子随机抽（体型 / 发型 / 衣裤 / 帽子 / 随身物件）。
  * 待机之后每个动作一张，地形跟着活儿走：伐木在草甸、采石在砾石边、钓鱼在湖面、摘果与挖黏土在草甸、建造在草地。
+ * 商队和绵羊也挂在这一组：都在村民一格里看。
  */
-export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[] {
+export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen | SheepSpecimen)[] {
   return [
     { kind: 'villager', id: 'villagers', terrain: 'grass', action: 'idle', seeds: VILLAGER_SEEDS },
     { kind: 'villager', id: 'villagers-walk', terrain: 'grass', action: 'walk', seeds: VILLAGER_SEEDS },
@@ -515,6 +543,13 @@ export function buildVillagerSpecimens(): (VillagerSpecimen | CaravanSpecimen)[]
     { kind: 'caravan', id: 'villagers-caravan-rest', terrain: 'grass', setup: 'rest' },
     { kind: 'caravan', id: 'villagers-caravan-walk', terrain: 'grass', setup: 'walk' },
     { kind: 'caravan', id: 'villagers-caravan-camp', terrain: 'grass', setup: 'camp' },
+    // 绵羊：走路 / 吃草 / 休息，旺毛与剪过毛各一套（同一只羊，方便对比两种毛量）
+    { kind: 'sheep', id: 'sheep-walk', terrain: 'meadow', action: 'walk', wool: 'full', seed: SHEEP_SEED },
+    { kind: 'sheep', id: 'sheep-graze', terrain: 'meadow', action: 'graze', wool: 'full', seed: SHEEP_SEED },
+    { kind: 'sheep', id: 'sheep-rest', terrain: 'meadow', action: 'rest', wool: 'full', seed: SHEEP_SEED },
+    { kind: 'sheep', id: 'sheep-walk-shorn', terrain: 'meadow', action: 'walk', wool: 'shorn', seed: SHEEP_SEED },
+    { kind: 'sheep', id: 'sheep-graze-shorn', terrain: 'meadow', action: 'graze', wool: 'shorn', seed: SHEEP_SEED },
+    { kind: 'sheep', id: 'sheep-rest-shorn', terrain: 'meadow', action: 'rest', wool: 'shorn', seed: SHEEP_SEED },
   ]
 }
 

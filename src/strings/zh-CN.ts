@@ -952,6 +952,17 @@ export const zhCN = {
       'villagers-caravan-rest': '商队歇脚',
       'villagers-caravan-walk': '商队赶路',
       'villagers-caravan-camp': '商队扎营',
+      'sheep-walk': '绵羊 · 走路',
+      'sheep-graze': '绵羊 · 吃草',
+      'sheep-rest': '绵羊 · 休息',
+      'sheep-walk-shorn': '剪毛羊 · 走路',
+      'sheep-graze-shorn': '剪毛羊 · 吃草',
+      'sheep-rest-shorn': '剪毛羊 · 休息',
+    },
+    /** 绵羊样张副行：羊毛旺 / 剪过毛 */
+    sheepFleece: {
+      full: '羊毛旺盛',
+      shorn: '刚剪过毛',
     },
     /** 样张副行：一格里站了几个人 */
     villagerCrowd: (count: number) => `${count} 个村民`,

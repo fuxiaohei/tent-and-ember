@@ -5,7 +5,8 @@
  *
  * 三个姿态（待机 / 走路 / 趴着歇）每帧直接写在关节旋转上，不用动画剪辑；
  * 走 / 站用村民的词表（休息 = idle、走动 = walk），趴着是驴自己的（驻扎的驴），
- * 待机再分站姿与啃草（`grazing`）。
+ * 待机再分站姿与啃草（`grazing`）。走路是侧向序列四拍步：一脚落、下一脚错半拍，
+ * 支撑相脚贴地往后扫、摆动相才抬脚屈膝；身子两步一起伏，头颈点、尾耳慢半拍。
  * 啃草的转角与 `donkeyModel` 的 `halterPoint` 同源，牵绳的驴端才对得上。
  */
 import {
@@ -25,6 +26,7 @@ import {
   GRAZE_NECK_X,
   type DonkeyFigure,
 } from '@src/game/models/villager/donkeyModel'
+import { flick, walkLeg, type QuadrupedLeg } from '@src/game/render/quadrupedGait'
 
 export interface DonkeyMountOptions {
   /** 建好的几何登记到哪（换样张时统一释放） */
@@ -52,6 +54,17 @@ export interface MountedDonkey {
 
 /** 趴着：身子从站着的 0.365 贴到 0.14，四蹄折在身下 */
 const LIE_DROP = 0.225
+
+/** 驴驮着货缓步走的步频（弧度/秒） */
+const WALK_RATE = 4.2
+
+/** 四条腿的摆幅与屈膝：前腿摆幅小、后腿屈膝浅（相位走 `quadrupedGait` 的四拍） */
+const LEG_GAIT = {
+  FL: { swing: 0.34, knee: 0.62 },
+  FR: { swing: 0.34, knee: 0.62 },
+  BL: { swing: 0.4, knee: 0.52 },
+  BR: { swing: 0.4, knee: 0.52 },
+} as const satisfies Record<QuadrupedLeg, { swing: number; knee: number }>
 
 export function mountDonkey(
   group: Group,
@@ -138,25 +151,29 @@ export function mountDonkey(
       bodyJoint.position.y = bodyY
 
       if (action === 'walk') {
-        // 对角步态：左前 + 右后一拍，右前 + 左后反一拍；后摆的腿把膝折起来
-        const stride = Math.sin(seconds * 4.2)
-        legFL.rotation.x = -stride * 0.42
-        legBR.rotation.x = -stride * 0.42
-        legFR.rotation.x = stride * 0.42
-        legBL.rotation.x = stride * 0.42
-        shinFL.rotation.x = Math.max(0, stride) * 0.5
-        shinBR.rotation.x = Math.max(0, stride) * 0.5
-        shinFR.rotation.x = Math.max(0, -stride) * 0.5
-        shinBL.rotation.x = Math.max(0, -stride) * 0.5
-        // 一步一起一伏，头颈跟着点
-        bodyJoint.position.y = bodyY + Math.abs(Math.cos(seconds * 4.2)) * 0.012
-        bodyJoint.rotation.x = 0.02
-        neck.rotation.x = -0.06 + stride * 0.05
-        head.rotation.x = 0.05 + stride * 0.05
-        tail.rotation.x = -0.3 + Math.sin(seconds * 2.1) * 0.12
-        tail.rotation.z = Math.sin(seconds * 2.1 + 1) * 0.1
-        earL.rotation.x = -0.12 + stride * 0.05
-        earR.rotation.x = -0.12 + stride * 0.05
+        const step = (leg: QuadrupedLeg, thigh: Object3D, shin: Object3D): void => {
+          const angles = walkLeg(seconds, WALK_RATE, leg, LEG_GAIT[leg].swing, LEG_GAIT[leg].knee)
+          thigh.rotation.x = angles.thigh
+          shin.rotation.x = angles.shin
+        }
+        step('FL', legFL, shinFL)
+        step('FR', legFR, shinFR)
+        step('BL', legBL, shinBL)
+        step('BR', legBR, shinBR)
+        // 一个步周期身子起伏两下、左右轻摆一下；头颈跟着前腿落地点头
+        const w = seconds * WALK_RATE
+        bodyJoint.position.y = bodyY + Math.sin(w * 2 + 0.8) * 0.007
+        bodyJoint.rotation.x = 0.02 + Math.sin(w * 2 + 0.3) * 0.006
+        bodyJoint.rotation.z = Math.sin(w + 0.4) * 0.016
+        neck.rotation.x = -0.04 + Math.sin(w * 2 + 0.6) * 0.022
+        neck.rotation.y = Math.sin(w + 0.2) * 0.02
+        head.rotation.x = 0.06 - Math.sin(w * 2 + 0.15) * 0.028
+        head.rotation.y = Math.sin(w + 1.1) * 0.03
+        // 尾巴和耳朵慢半拍跟上
+        tail.rotation.x = -0.3 + Math.sin(w - 0.5) * 0.1
+        tail.rotation.z = Math.sin(w + 1.3) * 0.12
+        earL.rotation.x = -0.12 + Math.sin(w * 2 - 0.7) * 0.035
+        earR.rotation.x = -0.12 + Math.sin(w * 2 - 0.45) * 0.035
         return
       }
 
@@ -185,8 +202,9 @@ export function mountDonkey(
         return
       }
 
-      // 待机：呼吸起伏 + 耳尾微动
+      // 待机：呼吸起伏 + 耳尾微动 + 偶尔抖一下耳朵
       bodyJoint.position.y = bodyY + Math.sin(seconds * 1.8) * 0.004
+      bodyJoint.rotation.z = Math.sin(seconds * 0.45) * 0.01
       tail.rotation.x = Math.sin(seconds * 0.9) * 0.18
       tail.rotation.z = Math.sin(seconds * 0.7 + 2) * 0.12
       earL.rotation.x = Math.sin(seconds * 0.7) * 0.1
@@ -196,11 +214,18 @@ export function mountDonkey(
         // 啃草：头转到底，嚼动带一点点头；转角与 `halterPoint` 同源
         neck.rotation.x = GRAZE_NECK_X + Math.sin(seconds * 2.6) * 0.03
         head.rotation.x = GRAZE_HEAD_X + Math.sin(seconds * 2.6) * 0.05
-        earL.rotation.x += 0.22
-        earR.rotation.x += 0.22
+        earL.rotation.x = 0.22 - flick(seconds, 1.1, 0.3) * 0.2
+        earR.rotation.x = 0.22 - flick(seconds, 0.9, 2.1) * 0.2
+        // 站着低头吃草的四蹄也在交替承重
+        legFL.rotation.x = Math.sin(seconds * 0.9) * 0.02
+        legBR.rotation.x = -Math.sin(seconds * 0.9) * 0.02
+        legFR.rotation.x = -Math.sin(seconds * 0.9) * 0.02
+        legBL.rotation.x = Math.sin(seconds * 0.9) * 0.02
         return
       }
 
+      earL.rotation.x -= flick(seconds, 1.7, 0.3) * 0.2
+      earR.rotation.x -= flick(seconds, 1.3, 2.1) * 0.2
       // 站着的驴东张西望，四蹄交替承重
       head.rotation.y = Math.sin(seconds * 0.42 + 1.1) * 0.28
       head.rotation.x = Math.sin(seconds * 0.55) * 0.06

@@ -238,7 +238,7 @@ export function AssetsView() {
     if (specimen.kind === 'terrain') return strings.assets.terrain[specimen.id]
     if (specimen.kind === 'part') return strings.assets.parts[specimen.id]
     if (specimen.kind === 'field') return strings.assets.fields[specimen.id]
-    if (specimen.kind === 'villager' || specimen.kind === 'caravan') {
+    if (specimen.kind === 'villager' || specimen.kind === 'caravan' || specimen.kind === 'sheep') {
       return strings.assets.villagers[specimen.id]
     }
     return strings.tile.elementName[specimen.id]
@@ -257,6 +257,7 @@ export function AssetsView() {
     if (specimen.kind === 'caravan') {
       return specimen.setup === 'camp' ? strings.assets.caravanCampCrew : strings.assets.caravanCrew
     }
+    if (specimen.kind === 'sheep') return strings.assets.sheepFleece[specimen.wool]
     if (specimen.kind === 'villager') return strings.assets.villagerCrowd(specimen.seeds.length)
     return specimen.kind === 'ground'
       ? `${strings.tile.terrainName[specimen.terrain]} · ${countOf(specimen)}`
