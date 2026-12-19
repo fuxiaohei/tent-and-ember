@@ -49,7 +49,7 @@ type GoalsStrings struct {
 	Age3Title  string            // goals.age3.title
 	Age4Tasks  []string          // goals.age4.tasks
 	Age4Title  string            // goals.age4.title
-	Name       map[string]string // 25 键：goals
+	Name       map[string]string // 28 键：goals（v0.4.16 AGE III 按生产线路十条）
 }
 
 // CityReportStrings 是建城总结弹框文案（TS strings.cityReport）。
@@ -289,9 +289,11 @@ func init() {
 			"quarry": "建一座采石场", "residence": "建一座居住营地", "sawmill": "建一座锯木厂",
 			"smoked-stock": "囤够熏鱼", "smokehouse": "建一座熏鱼坊", "warehouse": "建一座仓库",
 			"winter-clean": "平安过冬", "winter-stock": "备齐过冬的口粮", "wood-stock": "囤够木头",
-			"new-land": "开出第二块土地", "brick-stock": "囤够石砖", "tool-stock": "囤够工具",
-			"stone-residence": "建一座石院居所", "bricks": "研究石砖科技",
-			"tool-forge": "研究工作坊科技", "machinery": "研究机械科技",
+			"new-land": "开出第二块土地", "migrant-camp": "建一座迁移者营地",
+			"clay-pit": "建一座采土场", "iron-mine": "建一座采矿场",
+			"brick-kiln": "建一座砖窑", "workshop": "建一座工坊",
+			"brick-stock": "囤够石砖", "tool-stock": "囤够工具",
+			"stone-residence": "建一座石院居所", "machinery": "研究机械科技",
 		},
 	}
 	en.Goals = GoalsStrings{
@@ -319,10 +321,11 @@ func init() {
 			"smoked-stock": "Stockpile smoked fish", "smokehouse": "Build a smokehouse",
 			"warehouse": "Build a warehouse", "winter-clean": "Get through winter without shortage",
 			"winter-stock": "Stock enough food for winter", "wood-stock": "Stockpile wood",
-			"new-land": "Open the second parcel", "brick-stock": "Stockpile bricks",
-			"tool-stock": "Stockpile tools", "stone-residence": "Build a stone residence",
-			"bricks": "Research the bricks tech", "tool-forge": "Research the tool forge tech",
-			"machinery": "Research the machinery tech",
+			"new-land": "Open the second parcel", "migrant-camp": "Build a migrant camp",
+			"clay-pit": "Build a clay pit", "iron-mine": "Build an iron mine",
+			"brick-kiln": "Build a brick kiln", "workshop": "Build a workshop",
+			"brick-stock": "Stockpile bricks", "tool-stock": "Stockpile tools",
+			"stone-residence": "Build a stone residence", "machinery": "Research the machinery tech",
 		},
 	}
 	// —— guests 散键 ——

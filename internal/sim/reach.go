@@ -42,6 +42,31 @@ func HasPath(from, to TileCoord, tiles *TileMap) bool {
 	return len(ShortestWalk(from, []TileCoord{to}, tiles)) > 0
 }
 
+// WalkableRegion 从 from 出发走得到的全部格（含起点）：空地六邻连通，水 / 林 / 石 / 矿点都不过。
+// 起点本身不要求是空地 —— 要问的是「落点往外走能到哪些格」（TS walkableRegion，v0.4.16）。
+func WalkableRegion(from TileCoord, tiles *TileMap) []TileCoord {
+	seen := map[string]struct{}{TileKey(from): {}}
+	region := []TileCoord{from}
+	queue := []TileCoord{from}
+	for head := 0; head < len(queue); head++ {
+		current := queue[head]
+		for _, next := range Neighbors(current.Col, current.Row) {
+			key := TileKey(next)
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			nextTile, _ := tiles.Get(next)
+			if !IsWalkable(nextTile) {
+				continue
+			}
+			seen[key] = struct{}{}
+			region = append(region, next)
+			queue = append(queue, next)
+		}
+	}
+	return region
+}
+
 // ShortestWalk 从 origin 走到 targets 里最近的一格：多目标 BFS，交回整条路线（含起点）。
 // 起点就在目标里交回 [origin]；一格都走不到交回空。
 //

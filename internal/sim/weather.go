@@ -94,7 +94,12 @@ func WeatherAt(mapSeed uint32, seconds float64, omen Omen) WeatherSpell {
 	start := seasonStart
 	for index := 0; ; index++ {
 		rng := Mulberry32(MixSeed(mapSeed, SpellSalt, uint32(cal.Year), uint32(seasonIndex), uint32(index)))
-		weather := pickWeather(weights, rng)
+		picked := pickWeather(weights, rng)
+		// 开局那一拍固定晴天：新游戏从晴天起头，年景也不掀它（TS v0.4.16）
+		weather := picked
+		if cal.Year == 1 && cal.Season == "spring" && index == 0 {
+			weather = "sunny"
+		}
 		span := (SpellDaysMin + rng()*(SpellDaysMax-SpellDaysMin)) * DayGameSeconds
 		end := start + span
 		if end > seasonEnd {

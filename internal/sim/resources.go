@@ -32,15 +32,35 @@ var ResourceKinds = []string{
 // StoredResourceKinds 是占仓储容量的资源：金币是货币，不算仓储货物。
 var StoredResourceKinds = []string{"wood", "stone", "food", "fish", "plank", "smoked-fish", "clay", "brick", "metal", "tools"}
 
-// ResourceRowsOf 是资源栏的行：AGE I 一行、AGE II 两行、AGE III 三行（TS resourceRowsOf）。
+// ResourceRowsOf 是资源栏的行：AGE I / II 统一两行（开局即 AGE II 口径，TS v0.4.16 起）、AGE III 三行（TS resourceRowsOf）。
 func ResourceRowsOf(age int) [][]string {
-	if age < 2 {
-		return [][]string{BASICResourceKindsCopy()}
-	}
 	if age >= 3 {
 		return [][]string{BASICResourceKindsCopy(), append([]string(nil), Age3Row2Kinds...), append([]string(nil), Age3Row3Kinds...)}
 	}
 	return [][]string{BASICResourceKindsCopy(), append([]string(nil), Age2ResourceKinds...)}
+}
+
+// ResourceCardRowsOf 是资源卡的行（TS resourceCardRowsOf，v0.4.16）：左栏资源行（金币固定右栏，
+// 不进资源行）；AGE I/II 一行 3 个拆两行，AGE III 末行默认折叠进 extra。
+func ResourceCardRowsOf(age int) (rows [][]string, extra []string) {
+	filtered := make([][]string, 0, 3)
+	for _, row := range ResourceRowsOf(age) {
+		out := []string{}
+		for _, kind := range row {
+			if kind != "coin" {
+				out = append(out, kind)
+			}
+		}
+		filtered = append(filtered, out)
+	}
+	if age >= 3 {
+		return filtered[:len(filtered)-1], filtered[len(filtered)-1]
+	}
+	kinds := []string{}
+	for _, row := range filtered {
+		kinds = append(kinds, row...)
+	}
+	return [][]string{kinds[:3], kinds[3:]}, []string{}
 }
 
 func BASICResourceKindsCopy() []string { return append([]string(nil), BasicResourceKinds...) }

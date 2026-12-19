@@ -62,7 +62,7 @@ func TestParcelsDirectionGeometry(t *testing.T) {
 		t.Fatalf("focus size=%d want=%d", focus.len(), secondBase.len()+patch.len())
 	}
 
-	// 黄金值：seed 3 / cw（TS v0.4.8 输出）
+	// 黄金值：seed 3 / cw（TS v0.4.16 输出，scripts/parcels-probe.mjs 取值；v0.4.16 起后三块 base 按补丁量预缩）
 	sortedHash := func(s *ordSet) uint32 {
 		keys := s.Keys()
 		for i := 1; i < len(keys); i++ {
@@ -80,8 +80,8 @@ func TestParcelsDirectionGeometry(t *testing.T) {
 		}
 		return h
 	}
-	wantBaseSizes := []int{802, 828, 809, 784}
-	wantBaseHashes := []uint32{3560231975, 1755268609, 1273276143, 1150626364}
+	wantBaseSizes := []int{802, 691, 709, 572}
+	wantBaseHashes := []uint32{3560231975, 4152690324, 1900825755, 1112976831}
 	wantPatchSizes := []int{111, 93, 230}
 	wantPatchHashes := []uint32{2537465821, 3416688032, 4172927508}
 	for i, base := range geometry.Bases {
@@ -94,8 +94,8 @@ func TestParcelsDirectionGeometry(t *testing.T) {
 			t.Fatalf("patch[%d] = size %d hash %d", i, step.len(), sortedHash(step))
 		}
 	}
-	if focus.len() != 939 {
-		t.Fatalf("focus size = %d want 939", focus.len())
+	if focus.len() != 802 {
+		t.Fatalf("focus size = %d want 802", focus.len())
 	}
 	corridor := PatchCorridor(geometry, []int{0, 1})
 	if corridor.len() != 3 || sortedHash(corridor) != 601791 {
@@ -133,15 +133,15 @@ func TestParcelsRevealOrder(t *testing.T) {
 	if !focus.has2(parcelKeyOfCoord(reveal.Center)) {
 		t.Fatalf("center 不在 focus: %+v", reveal.Center)
 	}
-	if len(reveal.NewCells) != 939 || reveal.Center != (TileCoord{Col: 48, Row: 20}) {
+	if len(reveal.NewCells) != 802 || reveal.Center != (TileCoord{Col: 48, Row: 20}) {
 		t.Fatalf("reveal = %d center %+v", len(reveal.NewCells), reveal.Center)
 	}
 	var h uint32
 	for _, c := range reveal.NewCells {
 		h = h*31 + uint32(c.Col*1009+c.Row)
 	}
-	if h != 179282675 {
-		t.Fatalf("reveal hash = %d want 179282675", h)
+	if h != 2355561328 {
+		t.Fatalf("reveal hash = %d want 2355561328", h)
 	}
 }
 
@@ -221,10 +221,10 @@ func TestParcelsLandCompose(t *testing.T) {
 
 func TestParcelsLandGoldenSeed3(t *testing.T) {
 	land := BuildParcelLand(ParcelLandOptions{Seed: 3, Direction: ExpansionCW, Owned: []int{0, 1}, Terrain: "standard"})
-	if len(land.Grid.Cells) != 1741 || len(land.Props.Trees) != 1440 || len(land.Props.Rocks) != 95 {
+	if len(land.Grid.Cells) != 1604 || len(land.Props.Trees) != 1257 || len(land.Props.Rocks) != 86 {
 		t.Fatalf("land counts cells=%d trees=%d rocks=%d", len(land.Grid.Cells), len(land.Props.Trees), len(land.Props.Rocks))
 	}
-	if len(land.Props.Deposits) != 19 || land.Fish.len() != 45 {
+	if len(land.Props.Deposits) != 23 || land.Fish.len() != 45 {
 		t.Fatalf("deposits=%d fish=%d", len(land.Props.Deposits), land.Fish.len())
 	}
 	counts := map[Terrain]int{}
@@ -241,19 +241,19 @@ func TestParcelsLandGoldenSeed3(t *testing.T) {
 		th = th*31 + uint32(parcel*7+len(tile.Terrain)+len(tile.Element))
 	}
 	wantCounts := map[Terrain]int{
-		TerrainDeepLake: 5, TerrainFlat: 537, TerrainForest: 149, TerrainGrass: 300,
-		TerrainGravel: 55, TerrainLake: 40, TerrainMeadow: 649, TerrainRocky: 6,
+		TerrainDeepLake: 6, TerrainFlat: 512, TerrainForest: 128, TerrainGrass: 258,
+		TerrainGravel: 52, TerrainLake: 39, TerrainMeadow: 603, TerrainRocky: 6,
 	}
 	for k, v := range wantCounts {
 		if counts[k] != v {
 			t.Fatalf("terrain %s = %d want %d", k, counts[k], v)
 		}
 	}
-	if parcelCounts[1] != 802 || parcelCounts[2] != 939 {
+	if parcelCounts[1] != 802 || parcelCounts[2] != 802 {
 		t.Fatalf("parcel counts = %+v", parcelCounts)
 	}
-	if th != 479798547 {
-		t.Fatalf("tiles hash = %d want 479798547", th)
+	if th != 3252246496 {
+		t.Fatalf("tiles hash = %d want 3252246496", th)
 	}
 	// 主岛不生成矿点
 	mainLand := BuildParcelLand(ParcelLandOptions{Seed: 3, Direction: ExpansionCW, Owned: []int{0}, Terrain: "standard"})
@@ -263,10 +263,32 @@ func TestParcelsLandGoldenSeed3(t *testing.T) {
 	// 第二块矿点种类、数量与 TS 一致
 	first := land.Props.Deposits[0]
 	last := land.Props.Deposits[len(land.Props.Deposits)-1]
-	if first.Kind != DepositClay || first.Col != 47 || first.Row != 12 || first.Amount != 314 || math.Abs(first.Scale-0.38687490227818494) > 1e-12 {
+	if first.Kind != DepositClay || first.Col != 34 || first.Row != 8 || first.Amount != 198 || math.Abs(first.Scale-0.3785909721553326) > 1e-12 {
 		t.Fatalf("first deposit = %+v", first)
 	}
-	if last.Kind != DepositIronOre || last.Col != 41 || last.Row != 23 || last.Amount != 685 {
+	if last.Kind != DepositIronOre || last.Col != 48 || last.Row != 24 || last.Amount != 756 {
 		t.Fatalf("last deposit = %+v", last)
+	}
+}
+
+// TestParcelsBasesBalance 镜像 TS「后三块 base 按补丁量预缩」（v0.4.16）：
+// 解锁地块总面积与主岛差在 ±5% 内。
+func TestParcelsBasesBalance(t *testing.T) {
+	seeds := []uint32{3, 42, 777, 999, 2026, 314159, 123456, 221745, 356368, 20261113}
+	withinFivePercent := true
+	for _, seed := range seeds {
+		geometry := ParcelGeometryOf(seed, ExpansionOf(seed))
+		areas := make([]int, len(geometry.Order))
+		for step := range geometry.Order {
+			areas[step] = UnlockCells(geometry, step).len()
+		}
+		for step := 1; step < len(geometry.Order); step++ {
+			if 20*areas[step] >= 21*areas[0] || 20*areas[step] <= 19*areas[0] {
+				withinFivePercent = false
+			}
+		}
+	}
+	if !withinFivePercent {
+		t.Fatal("解锁地块总面积超出主岛 ±5%")
 	}
 }

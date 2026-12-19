@@ -72,8 +72,10 @@ type GoldenAdvanceCase struct {
 }
 
 // GoldenMap 是一个 seed 的世界生成读数（地形计数/哈希/树石/鱼）。
+// MapType 是地形档（TS golden.json v0.4.16 起带上；Go 语料沿用「标准档 3 张」裁剪口径）。
 type GoldenMap struct {
 	Seed       int                `json:"seed"`
+	MapType    string             `json:"mapType"`
 	Name       string             `json:"name"`
 	Cells      int                `json:"cells"`
 	Terrain    map[string]int     `json:"terrain"`

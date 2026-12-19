@@ -108,8 +108,8 @@
         "value": 3624754893
       },
       {
-        "input": "tiny-town",
-        "value": 1911786234
+        "input": "tent-and-ember",
+        "value": 1947134130
       }
     ]
   },
@@ -196,7 +196,8 @@
   "maps": [
     {
       "seed": 20261113,
-      "name": "Misty Vale",
+      "mapType": "standard",
+      "name": "Snowbell",
       "cells": 882,
       "terrain": {
         "flat": 282,
@@ -232,7 +233,8 @@
     },
     {
       "seed": 1,
-      "name": "Pebblewick",
+      "mapType": "standard",
+      "name": "Starfall",
       "cells": 799,
       "terrain": {
         "meadow": 313,
@@ -268,7 +270,8 @@
     },
     {
       "seed": 7777,
-      "name": "Pinehaven",
+      "mapType": "standard",
+      "name": "Harveston",
       "cells": 879,
       "terrain": {
         "flat": 220,

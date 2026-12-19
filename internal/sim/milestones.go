@@ -160,11 +160,14 @@ var milestoneJudges = map[MilestoneID]func(MilestoneFacts, MilestoneRef) bool{
 	"new-land": func(f MilestoneFacts, _ MilestoneRef) bool {
 		return containsString(f.TechOwned, "land1") && len(f.Parcels) > 1
 	},
+	"migrant-camp":    func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "migrant-camp") },
+	"clay-pit":        func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "clay-pit") },
+	"iron-mine":       func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "iron-mine") },
+	"brick-kiln":      func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "brick-kiln") },
+	"workshop":        func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "workshop") },
 	"brick-stock":     milestoneCounted,
 	"tool-stock":      milestoneCounted,
 	"stone-residence": func(f MilestoneFacts, _ MilestoneRef) bool { return milestoneBuilt(f, "stone-residence") },
-	"bricks":          func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "bricks") },
-	"tool-forge":      func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "tool-forge") },
 	"machinery":       func(f MilestoneFacts, _ MilestoneRef) bool { return containsString(f.TechOwned, "machinery") },
 }
 
@@ -207,4 +210,18 @@ func NextMilestoneOf(done map[MilestoneID]bool, age int) (MilestoneRef, bool) {
 		}
 	}
 	return MilestoneRef{}, false
+}
+
+// ChroncleListOf 镇志清单的选条（TS chronicleListOf，v0.4.16，泛型 T ≈ {age, at}）：
+// 当前 age 全列 + 上一 age 没达成的顺延排头（表序即引导顺序），达成的过去 age 归档不出。
+// 计数从返回的清单上数，与清单同源。ageOf / atOf 取出行上的 age 与达成时刻（nil = 未达成）。
+func ChroncleListOf[T any](entries []T, age int, ageOf func(T) int, atOf func(T) *float64) []T {
+	out := make([]T, 0, len(entries))
+	for _, entry := range entries {
+		a := ageOf(entry)
+		if a == age || (a < age && atOf(entry) == nil) {
+			out = append(out, entry)
+		}
+	}
+	return out
 }

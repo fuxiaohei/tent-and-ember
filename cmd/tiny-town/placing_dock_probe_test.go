@@ -40,8 +40,11 @@ func TestPlacingDockProbe(t *testing.T) {
 	app.Settle()
 	var placed atomic.Bool
 	app.Post(func() {
-		for row := -12; row <= 12 && !placed.Load(); row++ {
-			for col := -12; col <= 12 && !placed.Load(); col++ {
+		// 全图扫（包内坐标）：v0.4.16 起 base-camp 要三条活路（P9.1），角落窗口
+		// 会偶发没有合法格——地图生成保证主岛三样俱全（TS 0.4.11-2 口径），
+		// 扫全图必有落点。
+		for row := 0; row < sim.GridFrame.Rows && !placed.Load(); row++ {
+			for col := 0; col < sim.GridFrame.Cols && !placed.Load(); col++ {
 				if scene.onPlace(sim.TileCoord{Col: col, Row: row}) {
 					placed.Store(true)
 				}

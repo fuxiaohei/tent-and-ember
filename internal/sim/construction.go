@@ -165,6 +165,7 @@ type PlaceRequest struct {
 // 市场已有第二座不许盖，`adjacent` = 六邻里贴着别的建筑，`no-trees` /
 // `no-stones` / `no-shore` / `no-lumber-camp` = 伐木场 / 采石场离料太远、
 // 渔场四周没有岸、锯木场没贴着伐木场，`unreachable` = 从营地走不过去。
+// 起手营地复用 `no-shore` / `no-trees` / `no-stones`：走得到的区域里缺水岸 / 林缘 / 石缘。
 // 空串 ⇔ TS null（能落）。TS type BuildBlock 改名避函数撞名（合同 §6）。
 type BuildBlockReason = string
 
@@ -187,7 +188,8 @@ type UpgradeBlock = string
 // 建筑）；伐木场六邻里得有一格是树林、采石场得有一格是石头、锯木场得有一格是
 // 伐木场（含在建）；营地建成之后，新的一座还得从营地走得到——水上的渔场从岸上
 // 算——被水 / 林子 / 石滩围死的角落盖不了。仓库与居住营地跟营地一样只看地，
-// 没有邻接要求。
+// 没有邻接要求。起手营地反过来验三条活路：水岸（渔场位）、林缘（伐木位）、
+// 石缘（采石位）都得从落点走得到，缺哪样报哪样（TS v0.4.16）。
 func BuildBlock(building string, coord TileCoord, tiles *TileMap, sites []BuildSite) BuildBlockReason {
 	return BuildBlockAt(building, coord, tiles, sites, nil, 0)
 }
@@ -327,6 +329,10 @@ func BuildBlockAt(building string, coord TileCoord, tiles *TileMap, sites []Buil
 		}
 		return "no-road"
 	}
+	// 起手营地还没有营地可走：改验三条活路 —— 水岸（渔场位）、林缘（伐木位）、石缘（采石位）都得走得到（TS v0.4.16）
+	if building == "base-camp" {
+		return startResourceGap(coord, tiles)
+	}
 	if !reachableFromCamp(building, coord, tiles, sites) {
 		return "unreachable"
 	}
@@ -440,6 +446,40 @@ func reachableFromCamp(building string, coord TileCoord, tiles *TileMap, sites [
 		}
 	}
 	return false
+}
+
+// startResourceGap 是起手营地的三条活路（TS startResourceGap，v0.4.16）：
+// 走得到的区域里，水岸（渔场位）、林缘（伐木位）、石缘（采石位）缺哪样。
+// 报缺顺序 水 → 树 → 石，提示复用渔场 / 伐木场 / 采石场那三条；齐了返回空串。
+func startResourceGap(coord TileCoord, tiles *TileMap) BuildBlockReason {
+	shore, trees, stones := false, false, false
+	for _, spot := range WalkableRegion(coord, tiles) {
+		for _, next := range Neighbors(spot.Col, spot.Row) {
+			tile, ok := tiles.Get(next)
+			if !ok {
+				continue
+			}
+			if IsWaterTerrain(tile.Terrain) {
+				shore = true
+			}
+			if IsForestElement(tile.Element) {
+				trees = true
+			}
+			if IsStoneElement(tile.Element) {
+				stones = true
+			}
+		}
+		if shore && trees && stones {
+			return ""
+		}
+	}
+	if !shore {
+		return "no-shore"
+	}
+	if !trees {
+		return "no-trees"
+	}
+	return "no-stones"
 }
 
 // shoreTiles 是岸边：水格六邻里的陆地格；岸上走不走得到由可达性另判。

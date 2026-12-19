@@ -550,7 +550,7 @@ func TestDriverStorageSelection(t *testing.T) {
 		{Coord: store, Building: "warehouse", Stock: warehouseStock, Capacity: 600, Total: 8},
 	}
 
-	// TS toEqual({ total: 120, capacity: 400, stock: campStock, kinds: BASIC_RESOURCE_KINDS })
+	// kinds = resourceRowsOf(age) 拍平滤 coin（TS selection.ts）；v0.4.16 AGE I/II 统一两行 → 六种
 	campStorage := SelectionOf(view, camp).Storage
 	if campStorage == nil {
 		t.Fatal("camp storage 不该是 nil")
@@ -558,7 +558,8 @@ func TestDriverStorageSelection(t *testing.T) {
 	gdEq(t, "camp total", campStorage.Total, 120.0)
 	gdEq(t, "camp capacity", campStorage.Capacity, 400.0)
 	gdEq(t, "camp stock", campStorage.Stock, campStock)
-	gdSliceEq(t, "camp kinds", campStorage.Kinds, sim.BasicResourceKinds)
+	gdSliceEq(t, "camp kinds", campStorage.Kinds,
+		[]string{"wood", "stone", "food", "fish", "plank", "smoked-fish"})
 
 	warehouseStorage := SelectionOf(view, store).Storage
 	if warehouseStorage == nil {
@@ -567,9 +568,10 @@ func TestDriverStorageSelection(t *testing.T) {
 	gdEq(t, "warehouse total", warehouseStorage.Total, 8.0)
 	gdEq(t, "warehouse capacity", warehouseStorage.Capacity, 600.0)
 	gdEq(t, "warehouse stock", warehouseStorage.Stock, warehouseStock)
-	gdSliceEq(t, "warehouse kinds", warehouseStorage.Kinds, sim.BasicResourceKinds)
+	gdSliceEq(t, "warehouse kinds", warehouseStorage.Kinds,
+		[]string{"wood", "stone", "food", "fish", "plank", "smoked-fish"})
 
-	// 明细的种类随纪元：AGE I 只列基础四种（上两条），AGE II 列六种仓储货物（金币在资源栏）
+	// 明细的种类随纪元（v0.4.16）：AGE I / II 六种（统一两行，金币在资源栏），AGE III 十种
 	// TS `{ ...view.experience, age: 2 }`：Experience 是值字段，改副本即可
 	age2 := view
 	age2.Experience.Age = 2

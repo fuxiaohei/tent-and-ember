@@ -191,6 +191,7 @@ func goldenMapOf(seed uint32) simtest.GoldenMap {
 
 	return simtest.GoldenMap{
 		Seed:       int(seed),
+		MapType:    "standard", // goldenMapOf 固定标准档（fixture mapType 同值）
 		Name:       MapNameOf(seed),
 		Cells:      len(shape.Cells),
 		Terrain:    terrainCount,

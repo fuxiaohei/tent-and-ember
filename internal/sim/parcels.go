@@ -3,6 +3,7 @@ package sim
 import (
 	"math"
 	"slices"
+	"sort"
 	"strconv"
 )
 
@@ -206,26 +207,22 @@ var parcelGeometryCache = map[string]*ParcelGeometry{}
 
 const parcelGeometryCacheMax = 8
 
-// ParcelGeometryOf 分块几何：四块 base + 链式补丁预计算一遍后缓存，买地只开开关。
-func ParcelGeometryOf(seed uint32, direction ExpansionDirection) *ParcelGeometry {
-	cacheKey := strconv.FormatUint(uint64(seed), 10) + ":" + string(direction)
-	if hit, ok := parcelGeometryCache[cacheKey]; ok {
-		return hit
-	}
-	order := ExpansionOrder(direction)
-	shapes := make([]MapShape, len(parcelOrigins))
-	for index := range parcelOrigins {
-		shapes[index] = ShapeMap(GridFrame, seed+uint32(index))
-	}
+// buildBases 是四块 base（全局键）（TS buildBases，v0.4.16 拆出）。
+func buildBases(seed uint32) []*ordSet {
 	bases := make([]*ordSet, len(parcelOrigins))
-	for index := range parcelOrigins {
-		origin := parcelOrigins[index]
+	for index, origin := range parcelOrigins {
+		shape := ShapeMap(GridFrame, seed+uint32(index))
 		set := newOrdSet()
-		for _, cell := range shapes[index].Cells {
+		for _, cell := range shape.Cells {
 			set.add(parcelKeyOf(TileCoord{Col: cell.Col + origin.Col, Row: cell.Row + origin.Row}))
 		}
 		bases[index] = set
 	}
+	return bases
+}
+
+// buildPatchSteps 是链式补丁：逐块接链上家，末块再补一条封环接回块 0（TS buildPatchSteps，v0.4.16 拆出）。
+func buildPatchSteps(order []int, bases []*ordSet) []*ordSet {
 	allBase := newOrdSet()
 	for _, base := range bases {
 		for _, key := range base.iter() {
@@ -233,7 +230,6 @@ func ParcelGeometryOf(seed uint32, direction ExpansionDirection) *ParcelGeometry
 		}
 	}
 	patchSteps := []*ordSet{}
-	land := bases[order[0]].clone()
 	forbidden := allBase.clone()
 	for step := 1; step < len(order); step++ {
 		prev := bases[order[step-1]].clone()
@@ -258,11 +254,210 @@ func ParcelGeometryOf(seed uint32, direction ExpansionDirection) *ParcelGeometry
 		}
 		patchSteps = append(patchSteps, patch)
 		for _, key := range patch.iter() {
-			land.add(key)
 			forbidden.add(key)
 		}
-		for _, key := range bases[order[step]].iter() {
-			land.add(key)
+	}
+	return patchSteps
+}
+
+// parcelCenterCol/Row 是四块中心（TS CENTER_COL/ROW = GLOBAL_FRAME / 2 - 0.5）。
+var (
+	parcelCenterCol = float64(GlobalFrame.Cols)/2 - 0.5
+	parcelCenterRow = float64(GlobalFrame.Rows)/2 - 0.5
+)
+
+// parcelOuterRadius 离四块中心的距离平方：越大越靠地图外沿（TS outerRadius）。
+func parcelOuterRadius(key int32) float64 {
+	coord := parcelCoordOf(key)
+	dc := float64(coord.Col) - parcelCenterCol
+	dr := float64(coord.Row) - parcelCenterRow
+	return dc*dc + dr*dr
+}
+
+// parcelConnected 这一集合六邻连不连通（TS connected）。
+func parcelConnected(cells *ordSet) bool {
+	if cells.len() <= 1 {
+		return true
+	}
+	start := cells.iter()[0]
+	seen := newOrdSet()
+	seen.add(start)
+	queue := []int32{start}
+	for head := 0; head < len(queue); head++ {
+		coord := parcelCoordOf(queue[head])
+		for edge := 0; edge < 6; edge++ {
+			near := NeighborCoord(coord.Col, coord.Row, edge)
+			if !InFrame(GlobalFrame, near.Col, near.Row) {
+				continue
+			}
+			nearKey := parcelKeyOf(near)
+			if !cells.has2(nearKey) || seen.has2(nearKey) {
+				continue
+			}
+			seen.add(nearKey)
+			queue = append(queue, nearKey)
+		}
+	}
+	return seen.len() == cells.len()
+}
+
+// shrinkBase 从外沿收掉 base 到不超过 maxSize：保留贴补丁的格与连通性（TS shrinkBase）。
+func shrinkBase(base, patchKeys *ordSet, maxSize int) *ordSet {
+	if base.len() <= maxSize {
+		return base.clone()
+	}
+	keep := newOrdSet()
+	for _, patchKey := range patchKeys.iter() {
+		coord := parcelCoordOf(patchKey)
+		for edge := 0; edge < 6; edge++ {
+			near := NeighborCoord(coord.Col, coord.Row, edge)
+			if !InFrame(GlobalFrame, near.Col, near.Row) {
+				continue
+			}
+			key := parcelKeyOf(near)
+			if base.has2(key) {
+				keep.add(key)
+			}
+		}
+	}
+	candidates := []int32{}
+	for _, key := range base.iter() {
+		if !keep.has2(key) {
+			candidates = append(candidates, key)
+		}
+	}
+	// TS: sort((a, b) => outerRadius(b) - outerRadius(a) || b - a)——外沿先收，同半径键大者先
+	sort.Slice(candidates, func(i, j int) bool {
+		ri, rj := parcelOuterRadius(candidates[i]), parcelOuterRadius(candidates[j])
+		if ri != rj {
+			return ri > rj
+		}
+		return candidates[i] > candidates[j]
+	})
+	current := base.clone()
+	tryRemove := func(maxNeighbors int) {
+		index := 0
+		for current.len() > maxSize && index < len(candidates) {
+			batch := []int32{}
+			for index < len(candidates) && len(batch) < 16 && current.len()-len(batch) > maxSize {
+				key := candidates[index]
+				index++
+				if !current.has2(key) {
+					continue
+				}
+				coord := parcelCoordOf(key)
+				nearby := 0
+				for edge := 0; edge < 6; edge++ {
+					near := NeighborCoord(coord.Col, coord.Row, edge)
+					if InFrame(GlobalFrame, near.Col, near.Row) && current.has2(parcelKeyOf(near)) {
+						nearby++
+					}
+				}
+				if nearby > maxNeighbors {
+					continue
+				}
+				batch = append(batch, key)
+			}
+			if len(batch) == 0 {
+				break
+			}
+			for _, key := range batch {
+				current.delete(key)
+			}
+			if parcelConnected(current) {
+				continue
+			}
+			for _, key := range batch {
+				current.add(key)
+			}
+			for _, key := range batch {
+				if current.len() <= maxSize {
+					break
+				}
+				current.delete(key)
+				if !parcelConnected(current) {
+					current.add(key)
+				}
+			}
+		}
+	}
+	tryRemove(4)
+	if current.len() > maxSize {
+		tryRemove(6)
+	}
+	return current
+}
+
+// growBase 从内沿补几格到 minSize：只补空地，优先离四块中心近的格（TS growBase）。
+func growBase(base, blocked *ordSet, minSize int) *ordSet {
+	if base.len() >= minSize {
+		return base.clone()
+	}
+	current := base.clone()
+	for current.len() < minSize {
+		best := int32(-1)
+		bestRadius := math.Inf(1)
+		for _, key := range current.iter() {
+			coord := parcelCoordOf(key)
+			for edge := 0; edge < 6; edge++ {
+				near := NeighborCoord(coord.Col, coord.Row, edge)
+				if !InFrame(GlobalFrame, near.Col, near.Row) {
+					continue
+				}
+				nearKey := parcelKeyOf(near)
+				if current.has2(nearKey) || blocked.has2(nearKey) {
+					continue
+				}
+				radius := parcelOuterRadius(nearKey)
+				if radius < bestRadius || (radius == bestRadius && (best < 0 || nearKey < best)) {
+					best = nearKey
+					bestRadius = radius
+				}
+			}
+		}
+		if best < 0 {
+			break
+		}
+		current.add(best)
+	}
+	return current
+}
+
+// ParcelGeometryOf 分块几何：四块 base + 链式补丁预计算一遍后缓存，买地只开开关。
+// 补丁逐块接链上家，末块再补一条封环接回块 0，四块接成一圈。
+// 补丁按原始四块算；后三块 base 收到「块 0 面积 − 自己补丁」，使四块总面积差控制在 5% 内（TS v0.4.16）。
+func ParcelGeometryOf(seed uint32, direction ExpansionDirection) *ParcelGeometry {
+	cacheKey := strconv.FormatUint(uint64(seed), 10) + ":" + string(direction)
+	if hit, ok := parcelGeometryCache[cacheKey]; ok {
+		return hit
+	}
+	order := ExpansionOrder(direction)
+	bases := buildBases(seed)
+	patchSteps := buildPatchSteps(order, bases)
+	targetTotal := bases[0].len()
+	allPatches := newOrdSet()
+	for _, patch := range patchSteps {
+		for _, key := range patch.iter() {
+			allPatches.add(key)
+		}
+	}
+	for step := 1; step < len(order); step++ {
+		id := order[step]
+		base := bases[id]
+		targetBase := targetTotal - patchSteps[step-1].len()
+		if base.len() > targetBase {
+			bases[id] = shrinkBase(base, allPatches, targetBase)
+		} else if base.len() < targetBase {
+			blocked := allPatches.clone()
+			for other := 0; other < len(parcelOrigins); other++ {
+				if other == id {
+					continue
+				}
+				for _, key := range bases[other].iter() {
+					blocked.add(key)
+				}
+			}
+			bases[id] = growBase(base, blocked, targetBase)
 		}
 	}
 	geometry := &ParcelGeometry{

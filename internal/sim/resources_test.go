@@ -205,9 +205,9 @@ func TestFormatResourceThousandsAndLength(t *testing.T) {
 }
 
 func TestResourceRowsOf(t *testing.T) {
-	// 资源栏分档：AGE I 一行，AGE II 两行，AGE III 三行（v0.4.8）
+	// 资源栏分档：AGE I / II 统一两行（开局即 AGE II 口径），AGE III 三行（v0.4.16）
 	want := [][][]string{
-		{{"wood", "stone", "food", "fish"}},
+		{{"wood", "stone", "food", "fish"}, {"plank", "smoked-fish", "coin"}},
 		{{"wood", "stone", "food", "fish"}, {"plank", "smoked-fish", "coin"}},
 		{{"wood", "stone", "food", "fish"}, {"plank", "smoked-fish", "clay", "brick"}, {"metal", "tools", "coin"}},
 	}
@@ -221,5 +221,25 @@ func TestResourceRowsOf(t *testing.T) {
 				t.Fatalf("age %d row %d = %v want %v", age, i, got[i], want[age-1][i])
 			}
 		}
+	}
+}
+
+// TestResourceCardRowsOf 镜像 TS resourceCardRowsOf（v0.4.16）：左栏去金币，
+// AGE I/II 一行 3 个拆两行，AGE III 末行折进 extra。
+func TestResourceCardRowsOf(t *testing.T) {
+	rows1, extra1 := ResourceCardRowsOf(1)
+	if !equalStrings(extra1, []string{}) || len(rows1) != 2 || !equalStrings(rows1[0], []string{"wood", "stone", "food"}) ||
+		!equalStrings(rows1[1], []string{"fish", "plank", "smoked-fish"}) {
+		t.Fatalf("age 1 card = %v extra %v", rows1, extra1)
+	}
+	rows2, extra2 := ResourceCardRowsOf(2)
+	if !equalStrings(extra2, []string{}) || len(rows2) != 2 || !equalStrings(rows2[0], rows1[0]) || !equalStrings(rows2[1], rows1[1]) {
+		t.Fatalf("age 2 card = %v extra %v", rows2, extra2)
+	}
+	rows3, extra3 := ResourceCardRowsOf(3)
+	if !equalStrings(extra3, []string{"metal", "tools"}) || len(rows3) != 2 ||
+		!equalStrings(rows3[0], []string{"wood", "stone", "food", "fish"}) ||
+		!equalStrings(rows3[1], []string{"plank", "smoked-fish", "clay", "brick"}) {
+		t.Fatalf("age 3 card = %v extra %v", rows3, extra3)
 	}
 }

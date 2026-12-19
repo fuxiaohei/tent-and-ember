@@ -641,7 +641,7 @@ type MilestoneSpec struct {
 // MilestoneID 是里程碑 id（TS MilestoneId = 表里 id 的字面量联合）。
 type MilestoneID = string
 
-// MilestoneSpecs 是十八张里程碑，顺序就是目标条的引导顺序（TS MILESTONE_SPECS）。
+// MilestoneSpecs 是二十八张里程碑，顺序就是目标条的引导顺序（TS MILESTONE_SPECS，v0.4.16 按生产线路重排 AGE III 十条）。
 var MilestoneSpecs = []MilestoneSpec{
 	{ID: "lumber-camp", Age: 1, XP: 4},
 	{ID: "first-delivery", Age: 1, XP: 2},
@@ -662,11 +662,14 @@ var MilestoneSpecs = []MilestoneSpec{
 	{ID: "coin-purse", Age: 2, XP: 4, Target: 100, HasTarget: true},
 	{ID: "grand-festival", Age: 2, XP: 4, Target: 1, HasTarget: true},
 	{ID: "new-land", Age: 3, XP: 4},
+	{ID: "migrant-camp", Age: 3, XP: 3},
+	{ID: "clay-pit", Age: 3, XP: 3},
+	{ID: "iron-mine", Age: 3, XP: 3},
+	{ID: "brick-kiln", Age: 3, XP: 4},
+	{ID: "workshop", Age: 3, XP: 4},
 	{ID: "brick-stock", Age: 3, XP: 4, Target: 40, HasTarget: true},
 	{ID: "tool-stock", Age: 3, XP: 4, Target: 30, HasTarget: true},
 	{ID: "stone-residence", Age: 3, XP: 4},
-	{ID: "bricks", Age: 3, XP: 4},
-	{ID: "tool-forge", Age: 3, XP: 4},
 	{ID: "machinery", Age: 3, XP: 6},
 }
 

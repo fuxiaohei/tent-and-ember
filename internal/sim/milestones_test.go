@@ -253,9 +253,22 @@ func TestMilestoneAge3(t *testing.T) {
 	if MilestoneMet(msSpecOf(t, "stone-residence"), stoneUnderway) {
 		t.Fatal("在建石院居所不该算")
 	}
-	if !MilestoneMet(msSpecOf(t, "bricks"), factsFor(nil)) || !MilestoneMet(msSpecOf(t, "tool-forge"), factsFor(nil)) ||
-		!MilestoneMet(msSpecOf(t, "machinery"), factsFor(nil)) {
+	if !MilestoneMet(msSpecOf(t, "machinery"), factsFor(nil)) {
 		t.Fatal("AGE3 科技判定不对")
+	}
+	// 五条线路建筑（v0.4.16 十条 AGE III）：建成算、在建不算
+	for _, building := range []string{"migrant-camp", "clay-pit", "iron-mine", "brick-kiln", "workshop"} {
+		b := building
+		built := factsFor(func(f *MilestoneFactsInput) {
+			f.Sites = []BuildSite{stoneSite, msSiteOf(PlaceableBuilding(b), 0)}
+		})
+		under := factsFor(func(f *MilestoneFactsInput) {
+			f.Seconds = 0
+			f.Sites = []BuildSite{stoneSite, msSiteOf(PlaceableBuilding(b), 0)}
+		})
+		if !MilestoneMet(msSpecOf(t, MilestoneID(b)), built) || MilestoneMet(msSpecOf(t, MilestoneID(b)), under) {
+			t.Fatalf("%s 建成/在建判定不对", b)
+		}
 	}
 	if got, ok := MilestoneProgressOf(msSpecOf(t, "brick-stock"), factsFor(nil)); !ok || got.Current != 40 || got.Target != 40 {
 		t.Fatalf("brick progress = %+v/%v", got, ok)
@@ -263,7 +276,57 @@ func TestMilestoneAge3(t *testing.T) {
 	if got, ok := MilestoneProgressOf(msSpecOf(t, "tool-stock"), factsFor(func(f *MilestoneFactsInput) { f.Storage = ResourceStock{Tools: 12} })); !ok || got.Current != 12 || got.Target != 30 {
 		t.Fatalf("tool progress = %+v/%v", got, ok)
 	}
-	if len(MilestoneSpecs) != 25 {
-		t.Fatalf("milestone specs = %d want 25", len(MilestoneSpecs))
+	if len(MilestoneSpecs) != 28 {
+		t.Fatalf("milestone specs = %d want 28", len(MilestoneSpecs))
+	}
+}
+
+// TestChroncleListOf 镜像 TS「chronicleListOf：当前 age 全列 + 上一 age 漏网排头，
+// 达成的过去 age 归档不出、AGE III 不提前出」（v0.4.16）。
+func TestChroncleListOf(t *testing.T) {
+	type line struct {
+		id  string
+		age int
+		at  *float64
+	}
+	at10, at20, at30 := 10.0, 20.0, 30.0
+	doneLumber := line{"lumber-camp", 1, &at10}
+	openWinter := line{"winter-clean", 1, nil}
+	doneSawmill := line{"sawmill", 2, &at20}
+	openCoin := line{"coin-purse", 2, nil}
+	openMachine := line{"machinery", 3, nil}
+	entries := []line{doneLumber, openWinter, doneSawmill, openCoin, openMachine}
+	pick := func(list []line, age int) []line {
+		return ChroncleListOf(list, age,
+			func(l line) int { return l.age },
+			func(l line) *float64 { return l.at })
+	}
+	ids := func(list []line) []string {
+		out := []string{}
+		for _, l := range list {
+			out = append(out, l.id)
+		}
+		return out
+	}
+	if got := ids(pick(entries, 1)); !equalStrings(got, []string{"lumber-camp", "winter-clean"}) {
+		t.Errorf("ageOne = %v", got)
+	}
+	if got := ids(pick(entries, 2)); !equalStrings(got, []string{"winter-clean", "sawmill", "coin-purse"}) {
+		t.Errorf("ageTwoSpillover = %v", got)
+	}
+	if got := ids(pick(entries, 3)); !equalStrings(got, []string{"winter-clean", "coin-purse", "machinery"}) {
+		t.Errorf("ageThree = %v", got)
+	}
+	allDone := pick([]line{doneSawmill, {"coin-purse", 2, &at30}}, 2)
+	if len(allDone) != 2 || allDone[0].id != "sawmill" || allDone[1].at == nil || *allDone[1].at != 30 {
+		t.Errorf("allDoneStays = %+v", allDone)
+	}
+	// 标题计数口径：清单里达成的个 / 清单条数，同源
+	basis := []bool{}
+	for _, l := range pick(entries, 2) {
+		basis = append(basis, l.at != nil)
+	}
+	if len(basis) != 3 || basis[0] || !basis[1] || basis[2] {
+		t.Errorf("countBasis = %v", basis)
 	}
 }

@@ -12,8 +12,7 @@ import (
 // 真 *TileMap 的帧内坐标非负，故测试坐标统一平移 +8（偶数行平移保住奇偶行邻接
 // 与六边距离），dtc 平移、duc 反平移（断言里照抄 TS 坐标公式时用）。
 // cells 的键沿用 TS 测试空间的 tileKey（如 "2,1"），与 TS 字面量一致。
-// 唯一偏差：TS 窗口边界 |col|/|row| = size 之外与 Go 帧 [0,16)² 在 TS 坐标 -8 一边
-// 不重合；本文件没有任何用例触到该边界。
+// 窗口严格镜像 TS tilesOf：|col|/|row| ≥ size 的格是图外（零值 TileInfo，不入图）。
 
 // dtc 是 TS 测试坐标 → 包内坐标（+8 平移）。
 func dtc(col, row int) TileCoord { return TileCoord{Col: col + 8, Row: row + 8} }
@@ -39,12 +38,19 @@ var (
 )
 
 // dtTilesOf 镜像 TS 测试的 tilesOf：窗口内未登记的格 = 空地（FLAT），
-// 窗外 = 图外。cells 的键是 TS 测试空间的 tileKey。
+// 窗外（|col|/|row| ≥ size）= 图外（零值，TS get 返回 undefined 的口径）。
+// cells 的键是 TS 测试空间的 tileKey。
 func dtTilesOf(cells map[string]TileInfo, size int) *TileMap {
 	frame := TileFrame{Cols: 2 * size, Rows: 2 * size}
 	tiles := make([]TileInfo, frame.Cols*frame.Rows)
-	for i := range tiles {
-		tiles[i] = dtFlat
+	for row := 0; row < frame.Rows; row++ {
+		for col := 0; col < frame.Cols; col++ {
+			tsCol, tsRow := duc(TileCoord{Col: col, Row: row}).Col, duc(TileCoord{Col: col, Row: row}).Row
+			if tsCol <= -size || tsCol >= size || tsRow <= -size || tsRow >= size {
+				continue // 图外留零值（Inside=false）
+			}
+			tiles[LocalKey(frame, col, row)] = dtFlat
+		}
 	}
 	for key, info := range cells {
 		parts := strings.Split(key, ",")
@@ -104,7 +110,7 @@ func dtSameReasons(got, want []string) bool {
 // TestPlaceBlockChecksTerrainBeforeCost 镜像「落位先看地形，再看库存：费用不够是
 // resources，营地免费、居住营地要 40 木」。
 func TestPlaceBlockChecksTerrainBeforeCost(t *testing.T) {
-	tiles := dtTilesOf(map[string]TileInfo{dtKeyAt(2, 1): dtForest, dtKeyAt(3, 1): dtLake}, 8)
+	tiles := dtTilesOf(map[string]TileInfo{dtKeyAt(2, 1): dtForest, dtKeyAt(3, 1): dtLake, dtKeyAt(4, 3): dtStone}, 8)
 	empty := EmptyResources
 
 	// 地形原因优先于费用
@@ -762,5 +768,42 @@ func TestSawmillAcceptsTimberCamp(t *testing.T) {
 	}
 	if got := PlaceBlock("timber-camp", dtc(1, 1), tiles, nil, EmptyResources, nil, nil); got != "upgrade-only" {
 		t.Errorf("timber camp direct = %q, want upgrade-only", got)
+	}
+}
+
+// TestStartResourceGap 镜像 TS「起手营地三条活路」（v0.4.16）：缺哪样报哪样
+// （渔场 / 伐木场 / 采石场同款提示），走不到不算。
+func TestStartResourceGap(t *testing.T) {
+	spot := dtc(1, 1)
+	// 三样全缺按 水 → 树 → 石 报第一条
+	if got := BuildBlock("base-camp", spot, dtTilesOf(map[string]TileInfo{}, 8), nil); got != "no-shore" {
+		t.Errorf("空图 = %q, want no-shore", got)
+	}
+	// 三样齐（水岸 / 林缘 / 石缘都走得到）才落得下
+	ok := dtTilesOf(map[string]TileInfo{dtKeyAt(3, 1): dtLake, dtKeyAt(5, 1): dtForest, dtKeyAt(7, 1): dtStone}, 8)
+	if got := BuildBlock("base-camp", spot, ok, nil); got != "" {
+		t.Errorf("三样齐 = %q, want 空", got)
+	}
+	noShore := dtTilesOf(map[string]TileInfo{dtKeyAt(5, 1): dtForest, dtKeyAt(7, 1): dtStone}, 8)
+	if got := BuildBlock("base-camp", spot, noShore, nil); got != "no-shore" {
+		t.Errorf("缺水岸 = %q, want no-shore", got)
+	}
+	noTrees := dtTilesOf(map[string]TileInfo{dtKeyAt(3, 1): dtLake, dtKeyAt(7, 1): dtStone}, 8)
+	if got := BuildBlock("base-camp", spot, noTrees, nil); got != "no-trees" {
+		t.Errorf("缺林缘 = %q, want no-trees", got)
+	}
+	noStones := dtTilesOf(map[string]TileInfo{dtKeyAt(3, 1): dtLake, dtKeyAt(5, 1): dtForest}, 8)
+	if got := BuildBlock("base-camp", spot, noStones, nil); got != "no-stones" {
+		t.Errorf("缺石缘 = %q, want no-stones", got)
+	}
+	// 树在水墙外：地图上有树但走不到，照样报缺树
+	wall := map[string]TileInfo{}
+	for index := 0; index < 15; index++ {
+		wall[dtKeyAt(4, index-7)] = dtLake
+	}
+	wall[dtKeyAt(2, 1)] = dtStone
+	wall[dtKeyAt(6, 1)] = dtForest
+	if got := BuildBlock("base-camp", spot, dtTilesOf(wall, 8), nil); got != "no-trees" {
+		t.Errorf("树在水墙外 = %q, want no-trees", got)
 	}
 }

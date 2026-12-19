@@ -158,10 +158,13 @@ func TestV048Age3MilestonesWorld(t *testing.T) {
 	camp := base.Sites[0].Coord
 	base.Tech = &sim.TechState{Owned: []string{"land1", "bricks", "tool-forge", "machinery"}}
 	base.Parcels = &[]int{0, 1}
-	nb := sim.Neighbors(camp.Col, camp.Row)[0]
-	base.Sites = append(base.Sites, sim.BuildSite{
-		Building: "stone-residence", Coord: nb, StartedAt: fp(0), Workers: []sim.BuildWorker{},
-	})
+	// 五座线路建筑与石院居所都已建成（动工时刻远在过去）（TS v0.4.16 十条 AGE III）
+	built := []string{"stone-residence", "migrant-camp", "clay-pit", "iron-mine", "brick-kiln", "workshop"}
+	for i, building := range built {
+		base.Sites = append(base.Sites, sim.BuildSite{
+			Building: building, Coord: sim.Neighbors(camp.Col, camp.Row)[i], StartedAt: fp(0), Workers: []sim.BuildWorker{},
+		})
+	}
 	stock := base.Storage.Camp
 	stock.Brick = 40
 	stock.Tools = 30
@@ -191,8 +194,9 @@ func TestV048Age3MilestonesWorld(t *testing.T) {
 			t.Fatalf("age3 milestone %s not done: %+v", id, world.Save().Chronicle.Milestones)
 		}
 	}
-	if after.Experience.Value != 30 {
-		t.Fatalf("age3 milestone xp = %v want 30", after.Experience.Value)
+	age3Xp := float64(4 + 3 + 3 + 3 + 4 + 4 + 4 + 4 + 4 + 6)
+	if after.Experience.Value != age3Xp {
+		t.Fatalf("age3 milestone xp = %v want %v", after.Experience.Value, age3Xp)
 	}
 	gotGoals := []string{}
 	for _, notice := range after.Experience.Notices {
@@ -200,16 +204,18 @@ func TestV048Age3MilestonesWorld(t *testing.T) {
 			gotGoals = append(gotGoals, notice.Goal)
 		}
 	}
-	if len(gotGoals) != len(age3IDs) {
-		t.Fatalf("milestone notices = %v want %v", gotGoals, age3IDs)
+	// 变动队列只留 8 条：十条一帧结算，留住的是表序尾八条（TS v0.4.16）
+	wantGoals := age3IDs[len(age3IDs)-8:]
+	if len(gotGoals) != len(wantGoals) {
+		t.Fatalf("milestone notices = %v want %v", gotGoals, wantGoals)
 	}
-	for i := range age3IDs {
-		if gotGoals[i] != age3IDs[i] {
-			t.Fatalf("milestone notices = %v want %v", gotGoals, age3IDs)
+	for i := range wantGoals {
+		if gotGoals[i] != wantGoals[i] {
+			t.Fatalf("milestone notices = %v want %v", gotGoals, wantGoals)
 		}
 	}
 	world.Tick()
-	if got := world.View().Experience.Value; got != 30 {
+	if got := world.View().Experience.Value; got != age3Xp {
 		t.Fatalf("repeat tick xp = %v", got)
 	}
 }
