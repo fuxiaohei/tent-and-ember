@@ -125,7 +125,7 @@ export function resourceRates(facts: TrendFacts): ResourceStock {
     }
   }
 
-  // 冬季柴火：每人 8 小时 1 点 × 年景倍率
+  // 冬季柴火：每人 6 小时 1 点 × 年景倍率
   if (facts.winter && facts.stock.wood > 0) {
     add('wood', -((HOUR_SECONDS / VILLAGER_FUEL_GAME_SECONDS) * facts.people * facts.fuelRate))
   }

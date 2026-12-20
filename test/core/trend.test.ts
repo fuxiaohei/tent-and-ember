@@ -76,7 +76,7 @@ describe('资源趋势净速率', () => {
       night: at(22),
       half: at(12, { efficiency: 0.5 }),
       idle: at(12, { ready: false }),
-    }).toEqual({ day: 1, night: 0.5, half: 0.5, idle: 0 })
+    }).toEqual({ day: 3, night: 0.5, half: 1.5, idle: 0 })
 
     expect({
       day: resourceRates(facts({ hours: 12, gather: [fishery()] })).fish,
@@ -142,12 +142,12 @@ describe('资源趋势净速率', () => {
     // 没勾的食物 100 存量也不担份额
     expect(smoked.food).toBe(0)
     expect(smoked['smoked-fish']).toBeCloseTo(-4 / 8 / 3)
-    // 冬天 4 人：每人每 6 小时 1 份（合每小时 1/6 份），烧 4/8 × 年景倍率
+    // 冬天 4 人：每人每 6 小时 1 份（合每小时 1/6 份），烧 4/6 × 年景倍率
     const winter = resourceRates(
       facts({ people: 4, winter: true, fuelRate: 1.3, stock: stockOf({ food: 100, fish: 0 }) }),
     )
     expect(winter.food).toBeCloseTo(-4 / 6)
-    expect(winter.wood).toBeCloseTo(-(4 / 8) * 1.3)
+    expect(winter.wood).toBeCloseTo(-(4 / 6) * 1.3)
 
     // 5 座建筑：AGE1 只收木 5/24；AGE2 起加石 3/24
     const age1 = resourceRates(facts({ buildings: 5, age: 1 }))

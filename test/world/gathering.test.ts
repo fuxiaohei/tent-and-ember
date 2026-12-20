@@ -5,6 +5,7 @@ import {
   DAYS_PER_SEASON,
   GAME_SECONDS_PER_REAL_SECOND,
   GATHER_CAPACITY,
+  LUMBER_GATHER_GAME_SECONDS_WORK,
   START_GAME_SECONDS,
 } from '@src/game/core/balance'
 import { buildBlock, totalGameSecondsOf } from '@src/game/core/construction'
@@ -139,7 +140,7 @@ describe('采集与渔场', () => {
     expect(done.population).toEqual({ people: 4, capacity: 4, working: 2, jobs: 2 })
   })
 
-  it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满仓停', () => {
+  it('建成的伐木场开始采伐：最近的林地格、满编白天 3 点（1.5 点/人·小时），满仓停', () => {
     const world = createGameWorld({
       seed: 77,
       startSeconds: START_GAME_SECONDS,
@@ -173,7 +174,7 @@ describe('采集与渔场', () => {
     world.tick()
     expect(world.view()).toBe(finished)
 
-    // 白天的下一个游戏小时 1 点 × 这座的效率（特质 × 心情，含在岗工人的特质均值），树还在
+    // 白天满编每小时 3 点 × 这座的效率（特质 × 心情，含在岗工人的特质均值），树还在
     const rate = efficiencyOf(
       'lumber-camp',
       lumberOf(finished).workers,
@@ -181,10 +182,11 @@ describe('采集与渔场', () => {
       finished.seconds,
       (villager) => moodRateOf(villager.mood),
     )
+    const perHour = 3600 / LUMBER_GATHER_GAME_SECONDS_WORK
     jumpTo(finished.seconds + 3600)
     const after = world.view()
-    expect(lumberOf(after).harvest?.stored).toBeCloseTo(rate)
-    expect(lumberOf(after).harvest?.remaining).toBe(Math.floor(targetWood - rate))
+    expect(lumberOf(after).harvest?.stored).toBeCloseTo(rate * perHour)
+    expect(lumberOf(after).harvest?.remaining).toBe(Math.floor(targetWood - rate * perHour))
     expect(after.props.trees.some((tree) => sameCoord(tree, target))).toBe(true)
 
     // 趋势按净速率判向：伐木在产木头就向上，不用等车送进仓储；

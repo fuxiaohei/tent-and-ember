@@ -547,8 +547,8 @@ export const OMEN_FISH_FAMINE = 0.7
 /** 秋雨连绵：木 / 石采集速率倍率 */
 export const OMEN_AUTUMN_RAIN_GATHER = 0.8
 /** 暖冬 / 严冬：柴火倍率 */
-export const OMEN_FUEL_WARM = 0.7
-export const OMEN_FUEL_HARSH = 1.3
+export const OMEN_FUEL_WARM = 0.8
+export const OMEN_FUEL_HARSH = 1.2
 
 // —— 请愿 ——
 
@@ -660,7 +660,7 @@ export const ORDER_XP = 5
 
 /** 一条产线的日产量估算（订单估量用）：采集各一座场、食一个种植园、加工品一座坊；没产线的货按 0 */
 export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
-  wood: 17,
+  wood: 37,
   stone: 8.5,
   food: 40,
   fish: 17,
@@ -679,8 +679,8 @@ export const VILLAGER_MEAL_GAME_SECONDS = 8 * 3600
 /** 冬天每人每 6 小时吃 1 份食物 */
 export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 6 * 3600
 
-/** 冬天每人烧 1 点木柴的间隔：8 小时，与吃饭分开算，各自调 */
-export const VILLAGER_FUEL_GAME_SECONDS = 8 * 3600
+/** 冬天每人烧 1 点木柴的间隔：6 小时，与吃饭分开算，各自调 */
+export const VILLAGER_FUEL_GAME_SECONDS = 6 * 3600
 
 /** 人口消耗的结算间隔：每一小时按份额扣，存量下降更连续；烧柴也按这个节拍 */
 export const VILLAGER_MEAL_SETTLE_GAME_SECONDS = 60 * 60
@@ -778,11 +778,17 @@ export type MilestoneId = (typeof MILESTONE_SPECS)[number]['id']
 /** 生产建筑自存上限：采到这么多就停（伐木场 / 采石场 / 渔场 / 种植园共用） */
 export const GATHER_CAPACITY = 100
 
-/** 工作时段里采 1 点木头要多少游戏秒：1 游戏小时 */
-export const LUMBER_GATHER_GAME_SECONDS_WORK = 60 * 60
+/** 工作时段里采 1 点木头要多少游戏秒：20 游戏分钟（满编基准 3 点/小时 = 1.5 点/人·小时） */
+export const LUMBER_GATHER_GAME_SECONDS_WORK = 20 * 60
 
 /** 非工作时段里采 1 点木头要多少游戏秒：2 游戏小时 */
 export const LUMBER_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
+
+/** 工作时段里采 1 点黏土要多少游戏秒：1 游戏小时 */
+export const CLAY_GATHER_GAME_SECONDS_WORK = 60 * 60
+
+/** 非工作时段里采 1 点黏土要多少游戏秒：2 游戏小时 */
+export const CLAY_GATHER_GAME_SECONDS_IDLE = 2 * 60 * 60
 
 /** 每采到这么多点弹一次「+4」 */
 export const GATHER_BUBBLE_POINTS = 4

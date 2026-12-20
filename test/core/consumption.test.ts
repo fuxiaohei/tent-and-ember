@@ -223,13 +223,13 @@ describe('每天与过冬的消耗预估', () => {
     expect(dailyConsumptionOf(4, 3, false, 1)).toEqual({ meals: 12, wood: 3, stone: 0 })
 
     // 冬天每人每 6 小时 1 份，合每天 4 份
-    expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 16, wood: 15, stone: 2 })
+    expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 16, wood: 19, stone: 2 })
     expect(dailyConsumptionOf(0, 2, true, 2)).toEqual({ meals: 0, wood: 2, stone: 1 })
-    expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 80, wood: 65, stone: 5 })
+    expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 80, wood: 85, stone: 5 })
     expect(winterConsumptionOf(4, 1, 0, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
-    expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 24, wood: 24, stone: 3 })
+    expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 24, wood: 30, stone: 3 })
     // AGE1 不收石头：过冬的石全是 0
-    expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 80, wood: 65, stone: 0 })
+    expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 80, wood: 85, stone: 0 })
   })
 
 })

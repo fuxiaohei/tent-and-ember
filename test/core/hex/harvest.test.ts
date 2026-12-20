@@ -143,34 +143,34 @@ const NEXT: TileCoord = { col: 2, row: 0 }
 describe('伐木场采集', () => {
   it('采集速率按工作时段分档；效率系数乘有效工时，rate 越大采得越多、0 不采', () => {
     expect(gatherRateAt(WOOD, 7.9)).toBeCloseTo(1 / 7200)
-    expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(WOOD, 8)).toBeCloseTo(1 / 1200)
+    expect(gatherRateAt(WOOD, 17.9)).toBeCloseTo(1 / 1200)
     expect(gatherRateAt(WOOD, 18)).toBeCloseTo(1 / 7200)
     expect(gatherRateAt(WOOD, 0)).toBeCloseTo(1 / 7200)
-    // 一整天：白天 10×1 + 夜里 14×0.5 = 17 点
-    expect(gatherPointsBetween(WOOD, 0, 24 * 3600)).toBeCloseTo(17)
-    // 跨 18:00：17:00 → 19:00 是 1 点 + 0.5 点
-    expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(1.5)
+    // 一整天：白天 10×3 + 夜里 14×0.5 = 37 点
+    expect(gatherPointsBetween(WOOD, 0, 24 * 3600)).toBeCloseTo(37)
+    // 跨 18:00：17:00 → 19:00 是 3 点 + 0.5 点
+    expect(gatherPointsBetween(WOOD, 17 * 3600, 19 * 3600)).toBeCloseTo(3.5)
     expect(gatherPointsBetween(WOOD, 100, 100)).toBe(0)
     expect(gatherPointsBetween(WOOD, 200, 100)).toBe(0)
 
     const night = { ...WOOD, workHours: { start: 20, end: 4 } }
-    expect(gatherRateAt(night, 22)).toBeCloseTo(1 / 3600)
-    expect(gatherRateAt(night, 3)).toBeCloseTo(1 / 3600)
+    expect(gatherRateAt(night, 22)).toBeCloseTo(1 / 1200)
+    expect(gatherRateAt(night, 3)).toBeCloseTo(1 / 1200)
     expect(gatherRateAt(night, 12)).toBeCloseTo(1 / 7200)
-    // 一天 8 小时工作 + 16 小时空闲 = 8 + 8 点
-    expect(gatherPointsBetween(night, 0, 24 * 3600)).toBeCloseTo(16)
-    // 19:00 → 次日 05:00：工作 20~24 + 0~4 共 8 点，前后各 1 小时空闲共 1 点
-    expect(gatherPointsBetween(night, 19 * 3600, 29 * 3600)).toBeCloseTo(9)
+    // 一天 8 小时工作 + 16 小时空闲 = 24 + 8 点
+    expect(gatherPointsBetween(night, 0, 24 * 3600)).toBeCloseTo(32)
+    // 19:00 → 次日 05:00：工作 20~24 + 0~4 共 24 点，前后各 1 小时空闲共 1 点
+    expect(gatherPointsBetween(night, 19 * 3600, 29 * 3600)).toBeCloseTo(25)
 
     {
       const world = worldOf(forestMap([AT]), propsOf([{ coord: AT, wood: 10 }]))
       const take = (rate: number) =>
         gatherResource(harvestOf(), WOOD, world, 9 * 3600, 4, new Set<string>(), rate).harvest.taken
-      // 0 → 9 小时：夜里 8 小时 4 点 + 早班 1 小时 1 点
+      // 0 → 9 小时：夜里 8 小时 4 点 + 早班 1 小时 3 点
       expect({ base: take(1), fast: take(1.25), stopped: take(0) }).toEqual({
-        base: 5,
-        fast: 6.25,
+        base: 7,
+        fast: 8.75,
         stopped: 0,
       })
     }
@@ -201,13 +201,13 @@ describe('伐木场采集', () => {
     const first = gatherResource(harvestOf({ lastAt: 8 * 3600 }), WOOD, world, 8 * 3600 + 900, 4)
     expect(first.harvest.target).toEqual(AT)
     expect(first.harvest.targetAmount).toBe(10)
-    expect(first.harvest.stored).toBeCloseTo(0.25)
+    expect(first.harvest.stored).toBeCloseTo(0.75)
     // 世界没变：交回同一份
     expect(first.world).toBe(world)
 
     const second = gatherResource(first.harvest, WOOD, first.world, 9 * 3600, 4)
-    expect(second.harvest.stored).toBeCloseTo(1)
-    expect(second.harvest.taken).toBeCloseTo(1)
+    expect(second.harvest.stored).toBeCloseTo(3)
+    expect(second.harvest.taken).toBeCloseTo(3)
     // 夜里两小时 = 1 点
     const night = gatherResource(harvestOf({ lastAt: 18 * 3600 }), WOOD, world, 20 * 3600, 4)
     expect(night.harvest.stored).toBeCloseTo(1)
@@ -313,7 +313,7 @@ describe('伐木场采集', () => {
         claimed,
       )
       expect(stolen.harvest.target).toEqual(NEXT)
-      expect(stolen.harvest.taken).toBeCloseTo(1)
+      expect(stolen.harvest.taken).toBeCloseTo(3)
       expect(stolen.world.tiles.get(AT)?.element).toBe('dense-forest')
     }
   })
@@ -584,14 +584,14 @@ describe('渔场捕捞', () => {
         winter + 9 * 3600,
         4,
       )
-      expect(woodStep.harvest.stored).toBeCloseTo(1)
+      expect(woodStep.harvest.stored).toBeCloseTo(3)
 
       // 跨冬结算只算解冻后的时间：冬天那几段不补成产量
       expect(gatherPointsBetween(FISH, winter + 8 * 3600, winter + 20 * 3600)).toBe(0)
       expect(gatherPointsBetween(FISH, winter - 3600, winter + 3600)).toBeCloseTo(0.5)
       expect(gatherPointsBetween(FISH, spring - 3600, spring + 3600)).toBeCloseTo(0.5)
       // 伐木场不受影响
-      expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(1)
+      expect(gatherPointsBetween(WOOD, winter + 8 * 3600, winter + 9 * 3600)).toBeCloseTo(3)
 
       {
         const tiles = lakeMap([

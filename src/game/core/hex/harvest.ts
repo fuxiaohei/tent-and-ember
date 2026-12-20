@@ -8,6 +8,8 @@
  * 再把变了的那几份写回去。时间按游戏时钟分档，跨档时分段累加。
  */
 import {
+  CLAY_GATHER_GAME_SECONDS_IDLE,
+  CLAY_GATHER_GAME_SECONDS_WORK,
   DAY_GAME_SECONDS,
   DAYS_PER_SEASON,
   FISHERY_GATHER_GAME_SECONDS_IDLE,
@@ -166,8 +168,8 @@ export const GATHER_SPECS: Readonly<Partial<Record<PlaceableBuilding, GatherSpec
   'clay-pit': {
     resource: 'clay',
     workHours: workHoursOf('clay-pit'),
-    workSeconds: LUMBER_GATHER_GAME_SECONDS_WORK,
-    idleSeconds: LUMBER_GATHER_GAME_SECONDS_IDLE,
+    workSeconds: CLAY_GATHER_GAME_SECONDS_WORK,
+    idleSeconds: CLAY_GATHER_GAME_SECONDS_IDLE,
     order: 'nearest',
     exhaustible: true,
     isTarget: (world, coord) => isClayElement(world.tiles.get(coord)?.element),

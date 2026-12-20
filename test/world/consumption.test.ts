@@ -80,9 +80,9 @@ describe('口粮与消耗', () => {
         (winter + 12 * 3600 - world.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       world.tick()
       expect(world.view().meal).toMatchObject({ at: winter + 12 * 3600, cold: 0 })
-      expect(world.view().meal.wood).toBeCloseTo(4 / 8)
-      // 柴火 4 人 × 4 小时 × 1/8 + 维护费 4×1/24
-      expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 2 - 4 / 24)
+      expect(world.view().meal.wood).toBeCloseTo(4 / 6)
+      // 柴火 4 人 × 4 小时 × 1/6 + 维护费 4×1/24
+      expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 16 / 6 - 4 / 24)
       // 冬天每 6 小时 1 份（每小时 1/6 份）：4 人 = 每小时 2/3 份，09~12 共 4 拍 8/3 份
       expect(world.view().meal.food).toBeCloseTo(2 / 3)
       expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
@@ -289,7 +289,7 @@ describe('口粮与消耗', () => {
       expect(spring.view().town).toEqual({
         daily: { meals: 12, wood: 1, stone: 0 },
         winterDays: 5,
-        winter: { meals: 80, wood: 65, stone: 0 },
+        winter: { meals: 80, wood: 85, stone: 0 },
       })
 
       // 加一座建成的仓库：木 +1/天，石两座仍是 1
@@ -315,9 +315,9 @@ describe('口粮与消耗', () => {
         save: { ...winterSave, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
       })
       expect(winter.view().town).toEqual({
-        daily: { meals: 16, wood: 13, stone: 0 },
+        daily: { meals: 16, wood: 17, stone: 0 },
         winterDays: 3,
-        winter: { meals: 48, wood: 39, stone: 0 },
+        winter: { meals: 48, wood: 51, stone: 0 },
       })
 
       // AGE2 起预估里才有石头：大营 1 座，每天木 1 石 1

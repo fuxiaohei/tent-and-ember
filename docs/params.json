@@ -680,8 +680,8 @@
       "OMEN_FISH_BOOM": 1.5,
       "OMEN_FISH_FAMINE": 0.7,
       "OMEN_AUTUMN_RAIN_GATHER": 0.8,
-      "OMEN_FUEL_WARM": 0.7,
-      "OMEN_FUEL_HARSH": 1.3,
+      "OMEN_FUEL_WARM": 0.8,
+      "OMEN_FUEL_HARSH": 1.2,
       "PETITION_HOUR": 9,
       "PETITION_FIRST_GAME_SECONDS": 86400,
       "PETITION_GAP_GAME_SECONDS": 518400,
@@ -810,7 +810,7 @@
       "ORDER_PRICE_RATE": 2,
       "ORDER_XP": 5,
       "DAILY_OUTPUT": {
-        "wood": 17,
+        "wood": 37,
         "stone": 8.5,
         "food": 40,
         "fish": 17,
@@ -824,7 +824,7 @@
       },
       "VILLAGER_MEAL_GAME_SECONDS": 28800,
       "VILLAGER_WINTER_MEAL_GAME_SECONDS": 21600,
-      "VILLAGER_FUEL_GAME_SECONDS": 28800,
+      "VILLAGER_FUEL_GAME_SECONDS": 21600,
       "VILLAGER_MEAL_SETTLE_GAME_SECONDS": 3600,
       "SMOKED_FISH_MEAL_VALUE": 3,
       "TREND_RATE_DEADBAND": 0.3,
@@ -991,8 +991,10 @@
         }
       ],
       "GATHER_CAPACITY": 100,
-      "LUMBER_GATHER_GAME_SECONDS_WORK": 3600,
+      "LUMBER_GATHER_GAME_SECONDS_WORK": 1200,
       "LUMBER_GATHER_GAME_SECONDS_IDLE": 7200,
+      "CLAY_GATHER_GAME_SECONDS_WORK": 3600,
+      "CLAY_GATHER_GAME_SECONDS_IDLE": 7200,
       "GATHER_BUBBLE_POINTS": 4,
       "QUARRY_GATHER_GAME_SECONDS_WORK": 7200,
       "QUARRY_GATHER_GAME_SECONDS_IDLE": 14400,
@@ -1855,7 +1857,7 @@
           "start": 8,
           "end": 18
         },
-        "workSeconds": 3600,
+        "workSeconds": 1200,
         "idleSeconds": 7200,
         "order": "nearest",
         "exhaustible": true
@@ -1878,7 +1880,7 @@
             "start": 8,
             "end": 18
           },
-          "workSeconds": 3600,
+          "workSeconds": 1200,
           "idleSeconds": 7200,
           "order": "nearest",
           "exhaustible": true
@@ -1889,7 +1891,7 @@
             "start": 8,
             "end": 18
           },
-          "workSeconds": 3600,
+          "workSeconds": 1200,
           "idleSeconds": 7200,
           "order": "nearest",
           "exhaustible": true

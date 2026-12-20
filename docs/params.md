@@ -73,8 +73,8 @@
 | `OMEN_FISH_BOOM` | `1.5` |
 | `OMEN_FISH_FAMINE` | `0.7` |
 | `OMEN_AUTUMN_RAIN_GATHER` | `0.8` |
-| `OMEN_FUEL_WARM` | `0.7` |
-| `OMEN_FUEL_HARSH` | `1.3` |
+| `OMEN_FUEL_WARM` | `0.8` |
+| `OMEN_FUEL_HARSH` | `1.2` |
 | `PETITION_HOUR` | `9` |
 | `PETITION_FIRST_GAME_SECONDS` | `86400` |
 | `PETITION_GAP_GAME_SECONDS` | `518400` |
@@ -105,10 +105,10 @@
 | `ORDER_DAYS_MAX` | `15` |
 | `ORDER_PRICE_RATE` | `2` |
 | `ORDER_XP` | `5` |
-| `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":17,"brick":3.8,"metal":8.5,"tools":3.8}` |
+| `DAILY_OUTPUT` | `{"wood":37,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":17,"brick":3.8,"metal":8.5,"tools":3.8}` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `21600` |
-| `VILLAGER_FUEL_GAME_SECONDS` | `28800` |
+| `VILLAGER_FUEL_GAME_SECONDS` | `21600` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `SMOKED_FISH_MEAL_VALUE` | `3` |
 | `TREND_RATE_DEADBAND` | `0.3` |
@@ -126,8 +126,10 @@
 | `CITY_GOAL_POPULATION` | `30` |
 | `MILESTONE_SPECS` | `[{"id":"lumber-camp","age":1,"xp":4},{"id":"first-delivery","age":1,"xp":2},{"id":"quarry","age":1,"xp":4},{"id":"fishery","age":1,"xp":4},{"id":"plantation","age":1,"xp":4},{"id":"warehouse","age":1,"xp":4},{"id":"residence","age":1,"xp":4},{"id":"wood-stock","age":1,"xp":4,"target":150},{"id":"winter-stock","age":1,"xp":6},{"id":"winter-clean","age":1,"xp":6},{"id":"sawmill","age":2,"xp":4},{"id":"smokehouse","age":2,"xp":4},{"id":"first-trade","age":2,"xp":4},{"id":"plank-stock","age":2,"xp":3,"target":20},{"id":"smoked-stock","age":2,"xp":3,"target":20},{"id":"people-grown","age":2,"xp":4,"target":16},{"id":"coin-purse","age":2,"xp":4,"target":100},{"id":"grand-festival","age":2,"xp":4,"target":1},{"id":"new-land","age":3,"xp":4},{"id":"migrant-camp","age":3,"xp":3},{"id":"clay-pit","age":3,"xp":3},{"id":"iron-mine","age":3,"xp":3},{"id":"brick-kiln","age":3,"xp":4},{"id":"workshop","age":3,"xp":4},{"id":"brick-stock","age":3,"xp":4,"target":40},{"id":"tool-stock","age":3,"xp":4,"target":30},{"id":"stone-residence","age":3,"xp":4},{"id":"machinery","age":3,"xp":6}]` |
 | `GATHER_CAPACITY` | `100` |
-| `LUMBER_GATHER_GAME_SECONDS_WORK` | `3600` |
+| `LUMBER_GATHER_GAME_SECONDS_WORK` | `1200` |
 | `LUMBER_GATHER_GAME_SECONDS_IDLE` | `7200` |
+| `CLAY_GATHER_GAME_SECONDS_WORK` | `3600` |
+| `CLAY_GATHER_GAME_SECONDS_IDLE` | `7200` |
 | `GATHER_BUBBLE_POINTS` | `4` |
 | `QUARRY_GATHER_GAME_SECONDS_WORK` | `7200` |
 | `QUARRY_GATHER_GAME_SECONDS_IDLE` | `14400` |
@@ -436,9 +438,9 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `LUMBER_GATHER` | `{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true}` |
+| `LUMBER_GATHER` | `{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":1200,"idleSeconds":7200,"order":"nearest","exhaustible":true}` |
 | `QUARRY_GATHER` | `{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true}` |
-| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"timber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"stone-yard":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"iron-mine":{"resource":"metal","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"clay-pit":{"resource":"clay","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
+| `GATHER_SPECS` | `{"lumber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":1200,"idleSeconds":7200,"order":"nearest","exhaustible":true},"timber-camp":{"resource":"wood","workHours":{"start":8,"end":18},"workSeconds":1200,"idleSeconds":7200,"order":"nearest","exhaustible":true},"quarry":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"stone-yard":{"resource":"stone","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"iron-mine":{"resource":"metal","workHours":{"start":8,"end":18},"workSeconds":7200,"idleSeconds":14400,"order":"nearest","exhaustible":true},"clay-pit":{"resource":"clay","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"nearest","exhaustible":true},"fishery":{"resource":"fish","workHours":{"start":8,"end":18},"workSeconds":3600,"idleSeconds":7200,"order":"fullest","pausesWhenFrozen":true}}` |
 | `NO_CLAIMS` | `[]` |
 | `STONE_PIT_TIMING` | `{"workHours":{"start":8,"end":18},"workSeconds":108000,"idleSeconds":216000}` |
 

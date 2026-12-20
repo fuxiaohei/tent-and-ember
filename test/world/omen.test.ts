@@ -68,7 +68,7 @@ const lumberStored = (world: GameWorld): number =>
   world.view().sites.reduce((sum, site) => sum + (site.harvest?.stored ?? 0), 0)
 
 describe('年景（世界）', () => {
-  it('严冬 / 暖冬的实际柴火是常年的 1.3 / 0.7 倍，预估与实扣同一个数', () => {
+  it('严冬 / 暖冬的实际柴火是常年的 1.2 / 0.8 倍，预估与实扣同一个数', () => {
     const burn = (seed: number, year: number): { estimate: number; burned: number } => {
       const world = winterTown(seed, year)
       const view = world.view()
@@ -87,8 +87,8 @@ describe('年景（世界）', () => {
     ]
     for (const run of runs) expect(run.burned).toBeCloseTo(run.estimate, 4)
     const upkeep = upkeepCostOf(1, 1).wood
-    expect(runs[0]!.estimate - upkeep).toBeCloseTo((runs[1]!.estimate - upkeep) * 1.3, 4)
-    expect(runs[2]!.estimate - upkeep).toBeCloseTo((runs[3]!.estimate - upkeep) * 0.7, 4)
+    expect(runs[0]!.estimate - upkeep).toBeCloseTo((runs[1]!.estimate - upkeep) * 1.2, 4)
+    expect(runs[2]!.estimate - upkeep).toBeCloseTo((runs[3]!.estimate - upkeep) * 0.8, 4)
   })
 
   it('鱼汛那季鱼回得快、鱼荒那季回得慢；年景不属当季一切照常', () => {
