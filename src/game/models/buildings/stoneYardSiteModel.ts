@@ -1,38 +1,28 @@
-/**
- * 建造中的石料场：两格同一批位置，每件主体各处在自己的前一道工序 ——
- *
- * 主格照采石场那套：帐篷立起骨架、帆布蒙了一半、卷布搁在脚边；石料只凿出底下一排、
- * 碎石才倒了两堆；木栏插了大半。
- * 隔壁那格刚圈起来：栏插了五根桩；石坑刚开口 —— 只有工作地面与三块围石，台阶还没下挖、
- * 跳板没搭；方石只搬来两块躺在院门旁；劈石台的案子立起来了，锤与楔还没上。
- *
- * 位置与比例全部取自 `stoneYardStyle.ts` / `quarryStyle.ts`（与建成态共用）。
- * 只产出两份几何 —— 本体与阴影（没有门洞暖光，夜里这座工地就是全暗的）。
- */
 import type { BuildingParts } from '@src/game/models/types'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import { pushQuarrySite } from '@src/game/models/buildings/quarrySiteModel'
-import { pushQuarryShadow } from '@src/game/models/buildings/quarryModel'
-import { STONE_YARD_TENT } from '@src/game/models/buildings/stoneYardStyle'
-import {
-  pushStoneYardShadow,
-  pushStoneYardYardSite,
-} from '@src/game/models/buildings/stoneYardModel'
+import { pushFenceLinePost } from '@src/game/models/kit/fence'
+import { buildExtensionLayout, shadowGeometryOf } from './buildSkeletonKit'
+import { FENCE_TONE } from './quarryStyle'
+import { pushHewnBlock } from './quarryModel'
+import { YARD_FENCE } from './timberCampStyle'
+import { BLOCKS, YARD_GROUND } from './stoneYardStyle'
+import { LEG_SHADOWS, YARD_SHADOW, pushGantryLeg, pushPitLayer, pushSplitBase, pushYardPatch } from './stoneYardModel'
 
-/** 建一座建造中的石料场：本体与阴影两份几何，位置都以主格格心为原点 */
+export function buildStoneYardFoundation(): BuildingParts {
+  return buildExtensionLayout('stone-yard', [YARD_FENCE])
+}
+
+/** 旧院由 existing 挂上，新院刚立好一对脚架。 */
 export function buildStoneYardSiteGeometry(): BuildingParts {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  pushQuarrySite(bodyPositions, bodyColors, STONE_YARD_TENT)
-  pushStoneYardYardSite(bodyPositions, bodyColors)
-
-  const shadowPositions: number[] = []
-  pushQuarryShadow(shadowPositions, false)
-  pushStoneYardShadow(shadowPositions, { stack: false })
-
+  const p: number[] = [], c: number[] = []
+  for (let i = 0; i < 5; i++) pushFenceLinePost(p, c, YARD_FENCE, i, FENCE_TONE)
+  YARD_GROUND.forEach((_, i) => pushYardPatch(p, c, i))
+  for (let layer = 0; layer < 3; layer++) pushPitLayer(p, c, layer)
+  for (const side of [-1, 1]) pushGantryLeg(p, c, side)
+  pushSplitBase(p, c)
+  BLOCKS.slice(0, 2).forEach((block, i) => pushHewnBlock(p, c, block, i))
   return {
-    body: // 建造态还没挂门帘，柔度全 0：留着属性，好跟建成态共用同一份风摆材质
-    buildingGeometryOf(bodyPositions, bodyColors, 'stone-yard-site-body', []),
-    shadow: buildingGeometryOf(shadowPositions, [], 'stone-yard-site-shadow'),
+    body: buildingGeometryOf(p, c, 'stone-yard-site-body', []),
+    shadow: shadowGeometryOf('stone-yard-site-shadow', [YARD_SHADOW.split, YARD_SHADOW.stack, ...LEG_SHADOWS]),
   }
 }

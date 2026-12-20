@@ -6,7 +6,7 @@ import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
 import { TAU, cross, normalize, type Vec3 } from '@src/game/models/kit/geometry'
 import type { TentFabric } from './tentPalette'
-import { tentDoorAngle, tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
+import { tentDoorAngle, tentPoint, tentRadius, tentVertex, type TentEmblem, type TentShape } from './tentRecipe'
 
 /**
  * 干活帐篷的纹饰：三种各一样，都挂在腰带下沿 ——
@@ -257,13 +257,13 @@ export function pushPatch(
   }
 }
 
-/** 缝在帆布上的赤陶圆牌：门旁的金心或门楣的四角星。 */
+/** 缝在帆布上的圆牌，图案沿锥面切平面绘制。 */
 export function pushEmblem(
   positions: number[],
   colors: number[],
   shape: TentShape,
   fabric: TentFabric,
-  emblem: 'disc' | 'star' | 'pine',
+  emblem: TentEmblem,
 ): void {
   const angle = emblem === 'disc' ? 0.6 + (shape.yaw ?? 0) : tentDoorAngle(shape)
   const t = emblem === 'disc' ? 0.44 : 0.54
@@ -278,7 +278,9 @@ export function pushEmblem(
     shape.radius,
     Math.sin(angle) * shape.height,
   ]
-  pushPlaneDisc(positions, colors, center, normal, emblem === 'pine' ? 0.089 : 0.072, 10, fabric.band)
+  const badge = emblem === 'flower' ? shape.radius * 0.216 : emblem === 'pine' || emblem === 'parcel' || emblem === 'peak' ? 0.089 : 0.072
+  const face = emblem === 'flower' ? normalize(normal) : normal
+  pushPlaneDisc(positions, colors, center, face, badge, 10, fabric.band)
   const inner: Vec3 = [
     center[0] + normal[0] * 0.004,
     center[1] + normal[1] * 0.004,
@@ -287,10 +289,33 @@ export function pushEmblem(
   if (emblem === 'disc') return pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, fabric.trim)
   const across: Vec3 = [-Math.sin(angle), 0, Math.cos(angle)]
   const up = normalize(cross(across, normal))
+  const at = (x: number, y: number): Vec3 => [
+    inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2],
+  ]
+  if (emblem === 'peak') {
+    tri(positions, colors, at(-0.07, -0.034), at(-0.039, 0.026), at(-0.026, -0.034), fabric.trim, 1.15, normal)
+    tri(positions, colors, at(-0.026, -0.034), at(0.019, 0.057), at(0.068, -0.034), fabric.canvas, 1.2, normal)
+    return
+  }
+  if (emblem === 'parcel') {
+    for (const side of [-1, 1]) {
+      const l = side * 0.009, r = side * 0.05
+      quadSide(positions, colors, at(l, -0.046), at(r, -0.046), at(r, 0.01), at(l, 0.01), fabric.trim, 1.2, normal)
+      quadSide(positions, colors, at(l, 0.018), at(r, 0.018), at(r, 0.041), at(l, 0.041), fabric.canvas, 1.2, normal)
+    }
+    return
+  }
+  if (emblem === 'flower') {
+    for (let i = 0; i < 5; i++) {
+      const a = TAU * i / 5
+      const x = Math.sin(a) * badge * 0.48
+      const y = Math.cos(a) * badge * 0.48
+      pushPlaneDisc(positions, colors, at(x, y), face, badge * 0.294, 6, fabric.canvas)
+    }
+    const heart: Vec3 = [inner[0] + face[0] * 0.002, inner[1] + face[1] * 0.002, inner[2] + face[2] * 0.002]
+    return pushPlaneDisc(positions, colors, heart, face, badge * 0.24, 8, fabric.trim)
+  }
   if (emblem === 'pine') {
-    const at = (x: number, y: number): Vec3 => [
-      inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2],
-    ]
     const crown = [[0, 0.07], [0.037, 0.012], [0.022, 0.012], [0.048, -0.014],
       [0.031, -0.014], [0.057, -0.042], [0, -0.042]] as const
     for (const side of [-1, 1]) {
@@ -305,9 +330,7 @@ export function pushEmblem(
   const corner = (index: number): Vec3 => {
     const a = index * Math.PI / 4
     const r = index % 2 === 0 ? 0.06 : 0.024
-    const x = r * Math.cos(a)
-    const y = r * Math.sin(a)
-    return [inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2]]
+    return at(r * Math.cos(a), r * Math.sin(a))
   }
   for (let i = 0; i < 8; i++) tri(positions, colors, inner, corner(i), corner(i + 1), fabric.trim, 1.25, normal)
 }

@@ -268,7 +268,7 @@ export const PARTS: Record<PartId, () => FinishedBuilding> = {
   'tent-painted': tentPiece('tent-painted', PAINTED_TENT, 'painted', PAINTED_FABRIC),
   'tent-work1': tentPiece('tent-work1', { ...LUMBER_TENT_SHAPE, x: 0, z: 0 }, 'work1', LUMBER_TENT),
   'tent-work2': tentPiece('tent-work2', { ...WAREHOUSE_TENT_SHAPE, x: 0, z: 0 }, 'work2', WAREHOUSE_TENT),
-  'tent-work3': tentPiece('tent-work3', { ...QUARRY_TENT_SHAPE, x: 0, z: 0 }, 'work3', QUARRY_TENT),
+  'tent-work3': tentPiece('tent-work3', { ...QUARRY_TENT_SHAPE, x: 0, z: 0 }, 'quarry', QUARRY_TENT),
   'tent-work4': tentPiece('tent-work4', { ...FISHERY_TENT_SHAPE, x: 0, z: 0 }, 'work4', FISHERY_TENT),
   'tent-work5': tentPiece('tent-work5', { ...PLANTATION_TENT_SHAPE, x: 0, z: 0 }, 'work5', PLANTATION_TENT),
   'tent-site': tentSitePiece,

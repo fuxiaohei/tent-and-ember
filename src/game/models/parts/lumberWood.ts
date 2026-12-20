@@ -66,6 +66,12 @@ export interface PlankStackSpot {
   readonly width: number
 }
 
+const PLANK_THICKNESS = 0.024
+
+export function plankStackHeight(layers: number): number {
+  return layers > 0 ? 0.002 + PLANK_THICKNESS * layers + 0.003 * (layers - 1) : 0
+}
+
 /** 板堆的一层：`layer` 从底往上数 —— 施工动画一层层码时用 */
 export function pushPlankStackLayer(
   positions: number[],
@@ -78,8 +84,8 @@ export function pushPlankStackLayer(
   pushSlab(
     positions,
     colors,
-    [spot.x + jitter, BASE_Y + 0.014 + layer * 0.027, spot.z - jitter],
-    [spot.length, 0.024, spot.width],
+    [spot.x + jitter, BASE_Y + plankStackHeight(layer + 1) - PLANK_THICKNESS / 2, spot.z - jitter],
+    [spot.length, PLANK_THICKNESS, spot.width],
     spot.yaw,
     layer % 2 === 0 ? C.woodLight : C.endGrain,
   )

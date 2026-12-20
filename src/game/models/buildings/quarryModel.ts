@@ -1,288 +1,162 @@
-/**
- * 采石场（建成态）：一顶 `work3` 档干活帐篷 —— 最宽的门洞，石料从这里进出；
- * 右前码着凿好的方石垛、左前一块待劈的岩块（楔子还嵌在缝里）、正前偏左堆着边角碎石。
- *
- * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.38、高 0.9；
- * 家当按四宫格视线沿轴摆，门前那条 45° 的路留空。
- *
- * 与其它建筑同一套做法：帐篷复用 `tentModel.ts`，木栏复用 `kit/fence.ts` 的围栏，
- * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
- * 拆成三份几何 —— 本体、阴影、门洞暖光。
- * 全部只产出 `BufferGeometry`，不含材质与场景。
- */
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushDisc, pushPebble, pushPlaneDisc, pushSlab } from '@src/game/models/kit/primitives'
-import { wobble } from '@src/game/models/kit/geometry'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { cap, pushBeam, pushDisc, pushPebble, pushSlab, wrap } from '@src/game/models/kit/primitives'
+import { buildingGeometryOf, localFrame, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges, type TentSway } from '@src/game/models/parts/tentModel'
-import type { TentFabric } from '@src/game/models/parts/tentPalette'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
 import {
-  BLOCKS,
-  BOULDER,
-  FENCE,
-  RUBBLE,
-  QUARRY_TENT,
-  TENT,
-  TREES,
-  WEDGES,
+  BLOCKS, BOULDER, CART, CHIPS, FENCE, FENCE_TONE, PATCHES, QUARRY_TENT, STACK, STONE as S, TENT, TREES,
   type BlockSpot,
-  type RubbleSpot,
-} from '@src/game/models/buildings/quarryStyle'
+} from './quarryStyle'
 
-const C = PALETTE
-
-/** 碎石的三档灰：石皮、新凿开的石肉、压深的石根（升级的石坑院子也用它） */
-export const RUBBLE_TONES = [C.stone, C.stoneCut, C.stoneDark] as const
-
-/**
- * 一块凿好的方石：六面体 + 顶上压一层更浅的新断面。
- * 每块各自歪一点、深浅错开 —— 块与块之间留的缝才看得出是哪一块到哪一块为止。
- */
-export function pushHewnBlock(positions: number[], colors: number[], spot: BlockSpot, index = 0): void {
-  const centerY = BASE_Y + 0.003 + spot.y + spot.h / 2
-  const dx = (wobble(index, 11) - 0.5) * 0.002
-  const dz = (wobble(index, 13) - 0.5) * 0.002
-  const yaw = spot.yaw + (wobble(index, 17) - 0.5) * 0.01
-  pushSlab(positions, colors, [spot.x + dx, centerY, spot.z + dz], [spot.w, spot.h, spot.d], yaw, C.stone)
-  // 每块都压一层浅色顶面：层与层的缝里透出这一线亮色，才看得出是一块块码的
-  if (spot.cap === false) return
-  pushSlab(
-    positions,
-    colors,
-    [spot.x + dx, centerY + spot.h / 2 + 0.002, spot.z + dz],
-    [spot.w * 0.92, 0.006, spot.d * 0.92],
-    yaw,
-    C.stoneCut,
-  )
-}
-
-/** 撬棍斜靠在石垛上：一截深色铁杆，杆头压着一块小石垫着 */
-export function pushCrowbar(positions: number[], colors: number[]): void {
-  pushBeam(
-    positions,
-    colors,
-    [-0.1, BASE_Y + 0.008, 0.38],
-    [-0.22, BASE_Y + 0.26, 0.47],
-    0.011,
-    C.stoneDark,
-    6,
-    C.stone,
-  )
-}
-
-/** 待劈的岩块本体：一整块石头 + 顶上两道新裂面 */
-export function pushQuarryBoulderRock(positions: number[], colors: number[]): void {
-  pushPebble(positions, colors, BOULDER.x, BOULDER.z, BOULDER.radius, BOULDER.height, C.stone, BASE_Y + 0.002)
-
-  // 新裂面：朝镜头的两面凿平了，石肉比石皮浅两档
-  const top = BASE_Y + BOULDER.height * 0.72
-  pushPlaneDisc(
-    positions,
-    colors,
-    [BOULDER.x + BOULDER.radius * 0.36, top, BOULDER.z + BOULDER.radius * 0.62],
-    [0.4, 0.25, 0.88],
-    BOULDER.radius * 0.52,
-    7,
-    C.stoneCut,
-  )
-  pushPlaneDisc(
-    positions,
-    colors,
-    [BOULDER.x + BOULDER.radius * 0.74, BASE_Y + BOULDER.height * 0.42, BOULDER.z + BOULDER.radius * 0.2],
-    [0.9, 0.1, 0.44],
-    BOULDER.radius * 0.42,
-    6,
-    C.stoneCut,
-  )
-}
-
-/** 岩缝里三枚铁楔：顺着裂缝排开，最后一下还没敲进去 */
-export function pushQuarryBoulderWedges(positions: number[], colors: number[]): void {
-  for (const wedge of WEDGES) {
-    pushSlab(
-      positions,
-      colors,
-      [wedge.x, BASE_Y + BOULDER.height * 0.86, wedge.z],
-      [0.028, 0.022, 0.008],
-      wedge.yaw,
-      C.stoneDark,
-      -0.35,
-    )
+export function stoneFrame(spot: { x: number; z: number; yaw: number }) {
+  const place = localFrame(spot.x, spot.z, spot.yaw)
+  return (u: number, y: number, v: number): Vec3 => {
+    const [x, z] = place(u, v)
+    return [x, BASE_Y + y, z]
   }
 }
 
-/** 搭在岩块上的锤子：柄斜搭、锤头压在裂面边上 */
-export function pushQuarryBoulderHammer(positions: number[], colors: number[]): void {
-  pushBeam(
-    positions,
-    colors,
-    [BOULDER.x - 0.02, BASE_Y + BOULDER.height * 0.62, BOULDER.z + 0.03],
-    [BOULDER.x + 0.12, BASE_Y + BOULDER.height * 0.98, BOULDER.z + 0.12],
-    0.008,
-    C.wood,
-    5,
-    C.endGrain,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [BOULDER.x + 0.13, BASE_Y + BOULDER.height * 0.99, BOULDER.z + 0.13],
-    [0.036, 0.03, 0.026],
-    0.9,
-    C.stoneDark,
-    0.35,
-  )
+/** 方石顶缘收一圈亮斜面，码紧后仍能分清层次。 */
+export function pushHewnBlock(p: number[], c: number[], block: BlockSpot, i: number): void {
+  const { w, d, h, y } = block
+  const at = stoneFrame({ ...block, yaw: block.yaw + (wobble(i, 17) - 0.5) * 0.026 })
+  const ring = (level: number, inset: number) => {
+    const a = w / 2 - inset, b = d / 2 - inset
+    return [at(a, level, b), at(-a, level, b), at(-a, level, -b), at(a, level, -b)]
+  }
+  const shoulder = ring(y + h - 0.015, 0), top = ring(y + h, 0.014)
+  wrap(p, c, ring(y, 0), shoulder, i % 3 === 1 ? S.shade : S.face)
+  wrap(p, c, shoulder, top, S.cut)
+  cap(p, c, top, at(0, y + h, 0), S.cut)
+  if (y > 0) cap(p, c, ring(y, 0), at(0, y, 0), S.root, [0, -1, 0])
 }
 
-/** 岩块脚边敲下来的两粒石屑 */
-export function pushQuarryBoulderChips(positions: number[], colors: number[]): void {
-  pushPebble(
-    positions,
-    colors,
-    BOULDER.x + 0.06,
-    BOULDER.z + 0.2,
-    0.03,
-    0.024,
-    C.stoneCut,
-    BASE_Y + 0.002,
-  )
-  pushPebble(
-    positions,
-    colors,
-    BOULDER.x - 0.14,
-    BOULDER.z + 0.16,
-    0.024,
-    0.018,
-    C.stoneDark,
-    BASE_Y + 0.002,
-  )
+const rock = stoneFrame(BOULDER)
+const H = BOULDER.height
+export function pushBoulder(p: number[], c: number[]): void {
+  for (const side of [-1, 1]) {
+    const outline = [[0.008, 0.13], [0.004, 0.025], [0.034, -0.04], [0.016, -0.15],
+      [0.15, -0.135], [0.228, -0.05], [0.216, 0.085], [0.127, 0.168]] as const
+    const ring = (scale: number, y: number) => outline.map(([u, v], i) =>
+      rock(side * (u * scale + (1 - scale) * 0.08), y * (i < 4 ? 1 : 0.91 + wobble(i, side) * 0.12), v * scale))
+    const top = ring(0.68, H), belt = ring(1, H * 0.56)
+    const base = ring(0.96, 0)
+    if (side < 0) { base.reverse(); belt.reverse(); top.reverse() }
+    wrap(p, c, base, belt, S.root)
+    wrap(p, c, belt, top, S.shade)
+    cap(p, c, top, rock(side * 0.09, H * 1.025, 0), side < 0 ? S.face : S.cut)
+  }
 }
 
-/** 待劈的岩块：一整块石头、两道裂面、三枚楔子、锤子与脚边石屑 */
-function pushBoulder(positions: number[], colors: number[]): void {
-  pushQuarryBoulderRock(positions, colors)
-  pushQuarryBoulderWedges(positions, colors)
-  pushQuarryBoulderHammer(positions, colors)
-  pushQuarryBoulderChips(positions, colors)
+export function pushWedges(p: number[], c: number[]): void {
+  for (const z of [-0.064, 0.058]) {
+    pushSlab(p, c, rock(0, H - 0.004, z), [0.043, 0.076, 0.025], BOULDER.yaw, S.iron, -0.15)
+    pushSlab(p, c, rock(0, H + 0.031, z), [0.05, 0.014, 0.035], BOULDER.yaw, C.pennant)
+  }
 }
 
-/** 一块碎石：三档灰的圆团，只做剪影 */
-export function pushRubblePebble(positions: number[], colors: number[], spot: RubbleSpot): void {
-  pushPebble(
-    positions,
-    colors,
-    spot.x,
-    spot.z,
-    spot.radius,
-    spot.height,
-    RUBBLE_TONES[spot.tone]!,
-    BASE_Y + 0.002,
-  )
+/** 镐尖吃进左半块岩石，镐背向上，柄末包红皮。 */
+export function pushPick(p: number[], c: number[]): void {
+  const handle = (t: number) => rock(-0.124 + 0.348 * t, H + 0.174 + 0.241 * t, 0)
+  pushBeam(p, c, handle(-0.08), handle(1), 0.026, C.woodLight, 7, C.endGrain)
+  pushBeam(p, c, handle(0.65), handle(1.02), 0.034, C.flag, 7, C.flagLight)
+  for (const t of [0.13, 0.65, 0.96]) pushBeam(p, c, handle(t), handle(t + 0.048), 0.036, C.pennantLight, 7)
+  const section = (x: number, y: number, r: number) => [
+    rock(x + r, H + y, r), rock(x - r, H + y, r), rock(x - r, H + y, -r), rock(x + r, H + y, -r),
+  ]
+  const edge = section(-0.09, -0.018, 0.008), neck = section(-0.14, 0.062, 0.03)
+  const eye = section(-0.124, 0.174, 0.046), back = section(-0.066, 0.264, 0.039)
+  wrap(p, c, edge, neck, S.cut)
+  wrap(p, c, neck, eye, S.iron)
+  wrap(p, c, eye, back, S.iron)
+  cap(p, c, back, rock(0.031, H + 0.311, 0), S.face)
+  pushBeam(p, c, rock(-0.124, H + 0.174, -0.05), rock(-0.124, H + 0.174, 0.05), 0.023, C.woodDark, 7, C.pennantLight)
 }
 
-/** 碎石堆里夹着的三片裂开薄石片 */
-export function pushRubbleSlabs(positions: number[], colors: number[]): void {
-  pushSlab(positions, colors, [-0.02, BASE_Y + 0.058, 0.69], [0.07, 0.012, 0.05], 0.6, C.stoneCut, 0.35)
-  pushSlab(positions, colors, [0.05, BASE_Y + 0.04, 0.69], [0.06, 0.01, 0.045], -0.4, C.stone, 0.2)
-  pushSlab(positions, colors, [-0.12, BASE_Y + 0.032, 0.72], [0.058, 0.009, 0.042], 1.1, C.stoneCut, 0.15)
+const cart = stoneFrame(CART)
+export function pushCartBase(p: number[], c: number[]): void {
+  for (const side of [-1, 1]) {
+    const v = side * 0.067
+    pushBeam(p, c, cart(-0.136, 0.101, v), cart(0.274, 0.12, v), 0.016, C.woodDark, 5, C.endGrain)
+    pushSlab(p, c, cart(0.09, 0.048, v), [0.03, 0.096, 0.03], CART.yaw, C.bark)
+    const wheel = (z: number) => cart(-0.072, 0.084, side * z)
+    pushBeam(p, c, wheel(0.103), wheel(0.141), 0.084, S.iron, 10, C.woodLight)
+    for (let i = 0; i < 5; i++) {
+      const angle = i * 2 * Math.PI / 5
+      const rim = cart(-0.072 + Math.cos(angle) * 0.071, 0.084 + Math.sin(angle) * 0.071, side * 0.142)
+      pushBeam(p, c, wheel(0.142), rim, 0.008, C.woodDark, 4)
+    }
+    pushBeam(p, c, wheel(0.141), wheel(0.154), 0.032, C.woodDark, 7, C.pennant)
+  }
+  pushBeam(p, c, cart(-0.072, 0.084, -0.11), cart(-0.072, 0.084, 0.11), 0.019, C.bark)
+  pushSlab(p, c, cart(0, 0.12, 0), [0.29, 0.028, 0.2], CART.yaw, C.woodDark)
 }
 
-/** 碎石堆：边角料一块块倒在一起，中间夹两块裂开的薄石片 */
-export function pushRubble(positions: number[], colors: number[], rubble: readonly RubbleSpot[]): void {
-  for (const spot of rubble) pushRubblePebble(positions, colors, spot)
-  pushRubbleSlabs(positions, colors)
+export function pushCartSides(p: number[], c: number[]): void {
+  for (const side of [-1, 1]) {
+    pushSlab(p, c, cart(0, 0.169, side * 0.096), [0.306, 0.09, 0.017], CART.yaw, C.woodLight, side * 0.15)
+    pushSlab(p, c, cart(side * 0.14, 0.169, 0), [0.018, 0.09, 0.196], CART.yaw, C.wood)
+    for (const u of [-0.115, 0.115]) {
+      pushSlab(p, c, cart(u, 0.17, side * 0.105), [0.025, 0.105, 0.014], CART.yaw, QUARRY_TENT.band, side * 0.15)
+      pushBeam(p, c, cart(u, 0.19, side * 0.11), cart(u, 0.19, side * 0.121), 0.009, C.woodDark, 5, C.pennantLight)
+    }
+  }
 }
 
-/** 帐篷、石垛、岩块、碎石各自的软阴影（树影由树那套自己画） */
+export const CART_ROCKS = [[-0.078, 0.165, 0.016, 0.08], [0.021, 0.176, -0.02, 0.074],
+  [0.084, 0.17, 0.03, 0.055], [-0.036, 0.216, 0.008, 0.059]] as const
+export function pushCartRock(p: number[], c: number[], i: number): void {
+  const [u, h, v, r] = CART_ROCKS[i]!
+  const [x, y, z] = cart(u, h, v)
+  pushPebble(p, c, x, z, r, r * 1.26, i % 2 ? S.cut : S.shade, y)
+}
+
+export function pushChip(p: number[], c: number[], chip: readonly [number, number, number], i: number): void {
+  const [x, z, r] = chip
+  pushPebble(p, c, x, z, r, r * 0.91, [S.face, S.root, S.cut][i % 3]!, PATCH_Y + 0.002)
+}
+export function pushQuarryPatch(p: number[], c: number[], i: number): void {
+  const { x, z, radius } = PATCHES[i]!
+  pushDisc(p, c, x, z, radius, 11, PATCH_Y + i * 0.0001, C.dirt, 1, i + 3)
+}
 export const QUARRY_SHADOW = {
-  tent: { x: TENT.x, z: TENT.z, radius: 1 },
-  stack: { x: -0.3, z: 0.5, radius: 0.5 },
-  boulder: { x: BOULDER.x, z: BOULDER.z, radius: 0.38 },
-  rubble: { x: -0.02, z: 0.68, radius: 0.3 },
-} as const
-
-export function pushQuarryShadow(positions: number[], boulder = true): void {
-  pushSoftShadow(positions, [
-    QUARRY_SHADOW.tent,
-    QUARRY_SHADOW.stack,
-    ...(boulder ? [QUARRY_SHADOW.boulder] : []),
-    QUARRY_SHADOW.rubble,
-  ])
+  tent: { ...TENT, radius: 0.97 }, stack: { ...STACK, radius: 0.44 },
+  boulder: { ...BOULDER, radius: 0.483 }, cart: { ...CART, radius: 0.36 },
 }
 
-/** 石料、岩块、碎石脚下三片踩实的土：灰石头压在灰石地，靠这圈土才分得开 */
-const GROUND_PATCHES = [
-  { x: -0.3, z: 0.5, radius: 0.26, sides: 12, seed: 3 },
-  { x: BOULDER.x, z: BOULDER.z, radius: 0.22, sides: 10, seed: 5 },
-  { x: -0.02, z: 0.68, radius: 0.2, sides: 10, seed: 7 },
-] as const
-
-/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
-export function pushQuarryGroundPatch(positions: number[], colors: number[], index: number): void {
-  const patch = GROUND_PATCHES[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, C.dirt, 1, patch.seed)
+export function pushQuarryYard(p: number[], c: number[]): void {
+  pushFence(p, c, FENCE, FENCE_TONE)
+  PATCHES.forEach((_, i) => pushQuarryPatch(p, c, i))
+  BLOCKS.forEach((block, i) => pushHewnBlock(p, c, block, i))
+  pushBoulder(p, c)
+  pushWedges(p, c)
+  pushPick(p, c)
+  pushCartBase(p, c)
+  pushCartSides(p, c)
+  CART_ROCKS.forEach((_, i) => pushCartRock(p, c, i))
+  CHIPS.forEach((chip, i) => pushChip(p, c, chip, i))
 }
 
-/** 斜靠在石垛边的石板 */
-export function pushQuarrySlab(positions: number[], colors: number[]): void {
-  pushSlab(positions, colors, [-0.55, BASE_Y + 0.07, 0.45], [0.16, 0.012, 0.1], 0.95, C.stoneCut, -0.85)
+export function quarryYard(fabric = QUARRY_TENT) {
+  const p: number[] = [], c: number[] = [], shadow: number[] = []
+  const tent = pushTent(p, c, TENT, 'quarry', fabric)
+  pushQuarryYard(p, c)
+  pushSoftShadow(shadow, Object.values(QUARRY_SHADOW))
+  return { p, c, shadow, tent }
 }
 
-/** 采石场那格除帐篷外的家当：木栏、石垛、撬棍、石板、岩块与碎石（升级建筑整体借走） */
-export function pushQuarryYard(positions: number[], colors: number[]): void {
-  pushFence(positions, colors, FENCE)
-  for (let index = 0; index < GROUND_PATCHES.length; index++) {
-    pushQuarryGroundPatch(positions, colors, index)
-  }
-  for (const [index, block] of BLOCKS.entries()) pushHewnBlock(positions, colors, block, index)
-  pushCrowbar(positions, colors)
-  pushQuarrySlab(positions, colors)
-  pushBoulder(positions, colors)
-  pushRubble(positions, colors, RUBBLE)
-}
-
-/** 采石场那格的家当：帐篷 + 木栏、石垛、岩块与碎石（升级建筑整体借走帐篷之外的部分） */
-export function pushQuarry(
-  positions: number[],
-  colors: number[],
-  tent: TentFabric = QUARRY_TENT,
-): TentSway {
-  const tentSway = pushTent(positions, colors, TENT, 'work3', tent)
-  pushQuarryYard(positions, colors)
-  return tentSway
-}
-
-/** 门洞暖光：跟着帐篷的摆动顶点走 */
-export function pushQuarryGlow(positions: number[], colors: number[], tentSway: TentSway): void {
-  pushTentGlow(positions, colors, TENT, tentSway, { floorY: GLOW_Y })
-}
-
-/** 建一座采石场（建成态）：位置都以格心为原点 */
-export function buildQuarryGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const tentSway = pushQuarry(bodyPositions, bodyColors)
-
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushQuarryGlow(glowPositions, glowColors, tentSway)
-
-  const shadowPositions: number[] = []
-  pushQuarryShadow(shadowPositions)
-
+export function finishQuarry(name: string, { p, c, shadow, tent }: ReturnType<typeof quarryYard>) {
+  const glow: number[] = [], light: number[] = []
+  pushTentGlow(glow, light, TENT, tent, { floorY: GLOW_Y })
   return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'quarry-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'quarry-shadow'),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'quarry-door-glow'),
-    },
-    flags: [],
-    trees: TREES,
+    body: buildingGeometryOf(p, c, `${name}-body`, tentSwayRanges(tent, TENT)),
+    shadow: buildingGeometryOf(shadow, [], `${name}-shadow`),
+    doorGlow: buildingGeometryOf(glow, light, `${name}-door-glow`),
   }
+}
+
+export function buildQuarryGeometry(): FinishedBuilding {
+  return { parts: finishQuarry('quarry', quarryYard()), flags: [], trees: TREES }
 }

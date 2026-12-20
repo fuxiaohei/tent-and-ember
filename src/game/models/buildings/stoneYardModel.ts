@@ -1,286 +1,198 @@
-/**
- * 石料场（建成态）：主格原样是采石场（构件从 `quarryModel` 借，帐篷换成压深一档的灰），
- * 隔壁那格是一面挖下去的石坑 —— 坑沿一圈围石压边，坑里两圈切面台阶越挖越深，
- * 一块跳板从坑里搭到坑沿；劈石台在北（大平石上搁着锤与楔），凿好的方石码在西边
- * 院门旁等着运走，石渣撒了一路。
- *
- * 院子里的活儿从坑排到垛：坑里凿台阶 → 跳板运出 → 案上劈楔 → 门口码料 ——
- * 从东到西就是采石这一套动作的顺序。
- *
- * 与其它建筑同一套做法：明暗按三角形法线烘进顶点色，不依赖灯光；
- * 树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。拆成三份几何 —— 本体、阴影、门洞暖光。
- * 全部只产出 `BufferGeometry`，不含材质与场景。
- */
-import { BASE_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushDisc, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { BASE_Y, PATCH_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { pushBeam, pushDisc, pushLog, pushSlab } from '@src/game/models/kit/primitives'
+import { TAU, cross, normalize, polarPoint, wobble, type Vec3 } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { buildFlagGeometry, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { finishQuarry, pushChip, pushHewnBlock, quarryYard, stoneFrame } from './quarryModel'
+import { FENCE_TONE, STONE as S, TREES } from './quarryStyle'
+import { YARD_FENCE } from './timberCampStyle'
 import {
-  RUBBLE_TONES,
-  pushHewnBlock,
-  pushQuarry,
-  pushQuarryGlow,
-  pushQuarryShadow,
-} from '@src/game/models/buildings/quarryModel'
-import { TENT, TREES as QUARRY_TREES, type RubbleSpot } from '@src/game/models/buildings/quarryStyle'
-import { YARD_FENCE } from '@src/game/models/buildings/timberCampStyle'
-import {
-  ANNEX_X,
-  DEBRIS,
-  LEDGES,
-  PIT,
-  PIT_RIM,
-  PIT_TREES,
-  RAMP,
-  SPLIT,
-  SPLIT_WEDGES,
-  STACK,
-  STONE_YARD_TENT,
-  YARD_GROUND,
-} from '@src/game/models/buildings/stoneYardStyle'
+  BLOCKS, CABLE, DEBRIS, GANTRY, LOAD, PENNANT, PIT, PIT_TREES, RAMP, SPLIT, STACK,
+  STONE_YARD_TENT as FABRIC, YARD_GROUND,
+} from './stoneYardStyle'
 
-const C = PALETTE
-
-/** 一块石渣：三档灰的圆团，只做剪影 */
-function pushDebris(positions: number[], colors: number[], spot: RubbleSpot): void {
-  pushPebble(
-    positions,
-    colors,
-    spot.x,
-    spot.z,
-    spot.radius,
-    spot.height,
-    RUBBLE_TONES[spot.tone]!,
-    BASE_Y + 0.002,
-  )
+export function pushYardPatch(p: number[], c: number[], i: number): void {
+  const { x, z, radius } = YARD_GROUND[i]!
+  pushDisc(p, c, x, z, radius, 12, PATCH_Y + i * 0.0001, C.dirt, 1, i + 6)
 }
 
-/**
- * 石坑的一圈：`0` 外圈踩实的工作地、`1` 第一圈切面、`2` 坑底 ——
- * 一圈比一圈暗、比一圈小，35° 看下去才读得出「挖进去了」。
- */
-export function pushPitLayer(positions: number[], colors: number[], layer: number): void {
+/** 地面不挖洞：坑底贴地，朝内的石壁和两级台阶从坑底抬到坑沿。 */
+export function pushPitLayer(p: number[], c: number[], layer: number): void {
+  const { x, z, radius } = PIT
   if (layer === 0) {
-    pushDisc(positions, colors, PIT.x, PIT.z, PIT.radius * 0.95, 14, PATCH_Y + 0.0008, C.stone, 0.97, 4)
-  } else if (layer === 1) {
-    pushDisc(positions, colors, PIT.x, PIT.z, PIT.radius * 0.62, 11, PATCH_Y + 0.0016, C.stoneDark, 0.94, 6)
-  } else if (layer === 2) {
-    pushDisc(positions, colors, PIT.x, PIT.z, PIT.radius * 0.34, 9, PATCH_Y + 0.0024, C.stoneDark, 0.86, 8)
+    pushDisc(p, c, x, z, radius, 14, PATCH_Y + 0.001, S.iron)
+    return
+  }
+  const outer = layer === 1
+  const base = outer ? BASE_Y + 0.052 : PATCH_Y + 0.002
+  const top = BASE_Y + (outer ? 0.091 : 0.052)
+  const r = radius * (outer ? 1 : 0.77)
+  const at = (i: number, scale: number, y: number) => polarPoint(x, z,
+    radius * scale * (0.96 + 0.08 * wobble(i % 14, 17)), i * TAU / 14, y)
+  for (let i = 0; i < 14; i++) {
+    const a = (i + 0.5) * TAU / 14
+    const inner = outer ? 0.79 : 0.51
+    const u = Math.cos(a), v = Math.sin(a)
+    quadSide(p, c, at(i, inner - 0.04, base), at(i + 1, inner - 0.04, base),
+      at(i + 1, inner, top), at(i, inner, top), outer ? S.root : S.iron, 1, [-u, 0, -v])
+    quadSide(p, c, at(i, inner, top), at(i + 1, inner, top), at(i + 1, r / radius, top), at(i, r / radius, top),
+      outer ? S.face : S.shade, 0.88 + wobble(i, 7) * 0.2, [0, 1, 0])
+    if (outer) quadSide(p, c, at(i, 1.07, PATCH_Y), at(i + 1, 1.07, PATCH_Y), at(i + 1, 1, top), at(i, 1, top), S.root, 1, [u, 0, v])
   }
 }
 
-/** 坑沿的一块围石：`index` 按 `PIT_RIM` 表 */
-export function pushPitRimStone(positions: number[], colors: number[], index: number): void {
-  const stone = PIT_RIM[index]
-  if (stone === undefined) return
-  pushDebris(positions, colors, stone)
+export const RIM_ANGLES = [-2.83, -2.36, -1.94, -1.53, -1.02, -0.58, 0.04, 0.46, 0.89, 1.83, 2.38]
+export function pushPitRim(p: number[], c: number[], i: number): void {
+  const angle = RIM_ANGLES[i]!
+  const [x, , z] = polarPoint(PIT.x, PIT.z, PIT.radius * 0.951, angle, 0)
+  pushHewnBlock(p, c, { x, z, y: 0.049, h: 0.057 + 0.038 * wobble(i, 12), w: 0.116, d: 0.084, yaw: angle + Math.PI / 2 }, i)
 }
 
-/** 嵌在坑壁的一台阶：`index` 按 `LEDGES` 表 */
-export function pushPitLedge(positions: number[], colors: number[], index: number): void {
-  const ledge = LEDGES[index]
-  if (ledge === undefined) return
-  pushHewnBlock(positions, colors, ledge, index + 3)
-}
-
-/** 石坑：踩实的工作地 → 第一圈切面 → 第二圈切面 → 坑底，坑沿一圈围石压边 */
-function pushPit(positions: number[], colors: number[]): void {
-  for (let layer = 0; layer < 3; layer++) pushPitLayer(positions, colors, layer)
-  for (let index = 0; index < PIT_RIM.length; index++) pushPitRimStone(positions, colors, index)
-  for (let index = 0; index < LEDGES.length; index++) pushPitLedge(positions, colors, index)
-}
-
-/** 跳板：一块长木板从坑里斜搭到坑沿，外脚垫一块小撑木 */
-export function pushRamp(positions: number[], colors: number[]): void {
-  pushSlab(
-    positions,
-    colors,
-    [RAMP.x, BASE_Y + 0.05, RAMP.z],
-    [RAMP.length, 0.014, RAMP.width],
-    RAMP.yaw,
-    C.wood,
-    RAMP.pitch,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [RAMP.x - Math.cos(RAMP.yaw) * 0.2, BASE_Y + 0.016, RAMP.z - Math.sin(RAMP.yaw) * 0.2],
-    [0.1, 0.02, 0.08],
-    RAMP.yaw,
-    C.woodDark,
-  )
-}
-
-/** 劈石台的案石：一块大平石，锤与楔后来才搁上去 */
-export function pushSplitBase(positions: number[], colors: number[]): void {
-  pushHewnBlock(
-    positions,
-    colors,
-    { x: SPLIT.x, z: SPLIT.z, w: SPLIT.w, h: SPLIT.h, d: SPLIT.d, yaw: SPLIT.yaw, y: 0 },
-    7,
-  )
-}
-
-/** 劈石台上的锤：柄斜搭在案上，锤头压着一枚楔子 */
-export function pushSplitHammer(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003 + SPLIT.h
-  pushBeam(
-    positions,
-    colors,
-    [SPLIT.x - 0.07, y + 0.01, SPLIT.z + 0.04],
-    [SPLIT.x + 0.07, y + 0.05, SPLIT.z + 0.1],
-    0.008,
-    C.wood,
-    5,
-    C.endGrain,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [SPLIT.x + 0.08, y + 0.052, SPLIT.z + 0.105],
-    [0.036, 0.03, 0.026],
-    0.75,
-    C.stoneDark,
-    0.35,
-  )
-}
-
-/** 案上两片深色铁楔：顺缝排开，最后一记还没敲下去 */
-export function pushSplitWedges(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003 + SPLIT.h
-  for (const wedge of SPLIT_WEDGES) {
-    pushSlab(
-      positions,
-      colors,
-      [wedge.x, y + 0.012, wedge.z],
-      [0.028, 0.022, 0.008],
-      wedge.yaw,
-      C.stoneDark,
-      -0.35,
-    )
+export function pushRamp(p: number[], c: number[]): void {
+  const at = stoneFrame(RAMP)
+  const half = RAMP.length / 2
+  const a = at(-half, RAMP.low, 0)
+  const b = at(half, RAMP.high, 0)
+  const along = normalize([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
+  const across: [number, number, number] = [-Math.sin(RAMP.yaw), 0, Math.cos(RAMP.yaw)]
+  const up = normalize(cross(across, along))
+  const w = RAMP.width / 2, t = 0.013
+  const corner = (center: Vec3, side: number, level: number): Vec3 => [
+    center[0] + across[0] * side + up[0] * level,
+    center[1] + up[1] * level,
+    center[2] + across[2] * side + up[2] * level,
+  ]
+  const face = (q0: Vec3, q1: Vec3, q2: Vec3, q3: Vec3, color: typeof C.wood, hint: Vec3) =>
+    quadSide(p, c, q0, q1, q2, q3, color, 1, hint)
+  const top = [-w, w].map(s => [corner(a, s, t), corner(b, s, t)] as const)
+  face(top[0]![0], top[0]![1], top[1]![1], top[1]![0], C.woodLight, up)
+  const under = [-w, w].map(s => [corner(a, s, -t), corner(b, s, -t)] as const)
+  face(under[1]![0], under[1]![1], under[0]![1], under[0]![0], C.bark, [-up[0], -up[1], -up[2]])
+  for (const [i, side] of [-1, 1].entries()) {
+    const upper = i === 0 ? top[0]! : top[1]!
+    const lower = i === 0 ? under[0]! : under[1]!
+    const hint: Vec3 = [across[0] * side, 0, across[2] * side]
+    if (side > 0) face(lower[0], lower[1], upper[1], upper[0], C.wood, hint)
+    else face(upper[0], upper[1], lower[1], lower[0], C.wood, hint)
+  }
+  face(top[0]![0], top[1]![0], under[1]![0], under[0]![0], C.wood, [-along[0], -along[1], -along[2]])
+  face(top[1]![1], top[0]![1], under[0]![1], under[1]![1], C.endGrain, along)
+  for (const f of [0.18, 0.5, 0.82]) {
+    const center = a.map((value, axis) => value + (b[axis]! - value) * f + up[axis] * (t + 0.004))
+    pushBeam(p, c,
+      [center[0]! - across[0] * (w + 0.006), center[1]!, center[2]! - across[2] * (w + 0.006)],
+      [center[0]! + across[0] * (w + 0.006), center[1]!, center[2]! + across[2] * (w + 0.006)],
+      0.011, C.woodDark, 5)
   }
 }
 
-/** 案边两片劈开的薄石，断面朝上 */
-export function pushSplitSlabs(positions: number[], colors: number[]): void {
-  pushSlab(positions, colors, [SPLIT.x + 0.18, BASE_Y + 0.012, SPLIT.z - 0.14], [0.07, 0.012, 0.05], 0.6, C.stoneCut, 0.35)
-  pushSlab(positions, colors, [SPLIT.x - 0.2, BASE_Y + 0.01, SPLIT.z + 0.18], [0.06, 0.01, 0.045], -0.4, C.stone, 0.2)
-}
-
-/** 劈石台：案石 + 锤 + 两枚楔 + 两片劈开的薄石 */
-function pushSplitStation(positions: number[], colors: number[]): void {
-  pushSplitBase(positions, colors)
-  pushSplitHammer(positions, colors)
-  pushSplitWedges(positions, colors)
-  pushSplitSlabs(positions, colors)
-}
-
-/** 院里的一块泥地斑：`index` 按 `YARD_GROUND` 表 */
-export function pushYardGroundPatch(positions: number[], colors: number[], index: number): void {
-  const patch = YARD_GROUND[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
-}
-
-/** 一粒石渣：`index` 按 `DEBRIS` 表 */
-export function pushYardDebris(positions: number[], colors: number[], index: number): void {
-  const spot = DEBRIS[index]
-  if (spot === undefined) return
-  pushDebris(positions, colors, spot)
-}
-
-/** 院里的地：坑、劈石台、石料垛各压一块踩实的土，石渣一路撒开 */
-function pushStoneYardGround(positions: number[], colors: number[]): void {
-  for (let index = 0; index < YARD_GROUND.length; index++) {
-    pushYardGroundPatch(positions, colors, index)
+const rig = stoneFrame(PIT)
+const { half, beam, spread } = GANTRY
+export function pushGantryLeg(p: number[], c: number[], side: number): void {
+  const u = side * half
+  for (const v of [-spread, spread]) {
+    pushLog(p, c, rig(u, 0, v), rig(u, beam, 0), 0.045, 7, C.wood, false)
+    pushBeam(p, c, rig(u, 0.056, v * (1 - 0.056 / beam)), rig(u, 0.122, v * (1 - 0.122 / beam)), 0.05, FABRIC.band, 7)
   }
-  for (let index = 0; index < DEBRIS.length; index++) pushYardDebris(positions, colors, index)
+  pushSlab(p, c, rig(u, 0.24, 0), [0.073, 0.067, 0.389], PIT.yaw, C.bark)
+  pushBeam(p, c, rig(u, 0.58, 0), rig(u * 0.5, beam, 0), 0.033, C.woodLight, 6)
+  pushBeam(p, c, rig(u, 0.69, -0.089), rig(u, 0.69, 0.089), 0.022, C.woodDark, 7, C.pennant)
 }
 
-/** 院里码好的一块方石：`index` 按 `STACK` 表 */
-export function pushStoneYardBlock(positions: number[], colors: number[], index: number): void {
-  const block = STACK[index]
-  if (block === undefined) return
-  pushHewnBlock(positions, colors, block, index)
-}
-
-/** 石坑院子那格的家当：栏、地、坑、跳板、石料垛、劈石台 */
-function pushStoneYardYard(positions: number[], colors: number[]): void {
-  pushFenceLine(positions, colors, YARD_FENCE)
-  pushStoneYardGround(positions, colors)
-  pushPit(positions, colors)
-  pushRamp(positions, colors)
-  for (let index = 0; index < STACK.length; index++) pushStoneYardBlock(positions, colors, index)
-  pushSplitStation(positions, colors)
-}
-
-/**
- * 院子那格的早期版本：栏插了五根桩；石坑刚开口 —— 只有工作地面与三块围石，
- * 台阶还没下挖、跳板没搭；方石只搬来两块躺在院门旁；劈石台的案子立起来了，
- * 锤与楔还没上，石渣只倒了两堆。
- */
-export function pushStoneYardYardSite(positions: number[], colors: number[]): void {
-  pushFenceLine(positions, colors, YARD_FENCE, 5)
-  for (const patch of YARD_GROUND) {
-    pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
+export function pushGantryBeam(p: number[], c: number[]): void {
+  pushLog(p, c, rig(-0.55, beam, 0), rig(0.55, beam, 0), 0.067, 9, C.woodDark)
+  for (const side of [-1, 1]) {
+    const band = (u: number) => rig(side * u, beam, 0)
+    pushBeam(p, c, band(0.355), band(0.509), 0.075, FABRIC.band, 9)
+    for (const u of [0.358, 0.475]) pushBeam(p, c, band(u), band(u + 0.026), 0.079, FABRIC.trim, 9)
   }
-  pushDisc(positions, colors, PIT.x, PIT.z, PIT.radius * 0.88, 13, PATCH_Y + 0.0008, C.stone, 0.97, 4)
-  PIT_RIM.slice(0, 3).forEach((stone) => pushDebris(positions, colors, stone))
-  STACK.slice(0, 2).forEach((block, index) => pushHewnBlock(positions, colors, block, index))
-  pushHewnBlock(
-    positions,
-    colors,
-    { x: SPLIT.x, z: SPLIT.z, w: SPLIT.w, h: SPLIT.h, d: SPLIT.d, yaw: SPLIT.yaw, y: 0 },
-    7,
-  )
-  DEBRIS.slice(0, 2).forEach((spot) => pushDebris(positions, colors, spot))
 }
 
-/** 院子的软阴影：跳板、石料垛、劈石台各一块（树影与主格的影子由各自那套画） */
-export const STONE_YARD_SHADOW = {
-  ramp: { x: RAMP.x, z: RAMP.z, radius: 0.3 },
-  stack: { x: ANNEX_X - 0.42, z: 0.45, radius: 0.32 },
-  split: { x: SPLIT.x, z: SPLIT.z, radius: 0.3 },
-} as const
-
-export function pushStoneYardShadow(
-  positions: number[],
-  options: { readonly stack?: boolean } = {},
-): void {
-  const { stack = true } = options
-  pushSoftShadow(positions, [
-    STONE_YARD_SHADOW.ramp,
-    ...(stack ? [STONE_YARD_SHADOW.stack, STONE_YARD_SHADOW.split] : [STONE_YARD_SHADOW.split]),
-  ])
+export function pushPulley(p: number[], c: number[]): void {
+  const hub = (v: number) => rig(0, CABLE.top - BASE_Y, v)
+  for (const v of [-0.053, 0.053]) pushSlab(p, c, rig(0, beam - 0.026, v), [0.088, 0.18, 0.021], PIT.yaw, S.iron)
+  pushBeam(p, c, hub(-0.047), hub(0.047), 0.094, C.pennant, 12, C.pennantLight)
+  pushBeam(p, c, hub(-0.071), hub(0.071), 0.045, C.woodDark, 9, C.flag)
+  pushBeam(p, c, hub(-0.076), hub(0.076), 0.019, C.pennant, 7, C.trim)
 }
 
-/** 建一座石料场（建成态）：主格那一格原样是采石场，位置都以主格格心为原点 */
+export function pushCable(p: number[], c: number[]): void {
+  pushBeam(p, c, rig(0, CABLE.bottom - BASE_Y, 0), rig(0, CABLE.top - BASE_Y, 0), 0.015, C.woodDark, 7)
+}
+
+export function pushLoad(p: number[], c: number[]): void {
+  pushHewnBlock(p, c, LOAD, 0)
+  const { y, d, h } = LOAD
+  const knot = rig(0, CABLE.bottom - BASE_Y, 0)
+  for (const u of [-0.084, 0.084]) {
+    pushSlab(p, c, rig(u, y, 0), [0.036, 0.022, d + 0.022], PIT.yaw, C.woodDark)
+    for (const v of [-d / 2, d / 2]) {
+      const corner = rig(u, y + h, v)
+      pushSlab(p, c, rig(u, y + h / 2, v), [0.039, h + 0.008, 0.02], PIT.yaw, C.band)
+      pushBeam(p, c, corner, knot, 0.011, C.woodDark, 6)
+    }
+  }
+  pushBeam(p, c, rig(0, CABLE.bottom - BASE_Y - 0.04, 0), knot, 0.032, C.pennant, 8, C.pennantLight)
+}
+
+export function pushSignalPost(p: number[], c: number[]): void {
+  pushBeam(p, c, rig(half, beam, 0), rig(half, PENNANT.height, 0), 0.02, C.woodDark, 7)
+  pushFlagpoleCap(p, c, PENNANT)
+}
+export const yardFlag = () => buildFlagGeometry(PENNANT, C.flag, C.flagLight)
+
+const table = stoneFrame(SPLIT)
+export function pushSplitBase(p: number[], c: number[]): void {
+  pushHewnBlock(p, c, SPLIT, 1)
+  for (const u of [-0.127, 0.127]) {
+    pushSlab(p, c, table(u, 0.063, 0), [0.043, 0.081, SPLIT.d + 0.014], SPLIT.yaw, C.bark)
+    pushBeam(p, c, table(u, 0.064, -0.133), table(u, 0.064, 0.133), 0.014, S.iron, 6, C.pennantLight)
+  }
+}
+export function pushSplitHammer(p: number[], c: number[]): void {
+  const y = SPLIT.h + 0.047
+  pushBeam(p, c, table(-0.126, y, 0.052), table(0.221, y, 0.052), 0.022, C.woodLight, 7, C.endGrain)
+  pushBeam(p, c, table(0.108, y, 0.052), table(0.209, y, 0.052), 0.027, C.flag, 7)
+  pushSlab(p, c, table(-0.089, y, 0.052), [0.092, 0.094, 0.2], SPLIT.yaw, S.iron)
+  for (const v of [-0.044, 0.148]) pushSlab(p, c, table(-0.089, y, v), [0.087, 0.088, 0.02], SPLIT.yaw, S.cut)
+}
+export function pushSplitWedges(p: number[], c: number[]): void {
+  for (const u of [-0.011, 0.056, 0.119]) {
+    pushSlab(p, c, table(u, SPLIT.h + 0.046, -0.055), [0.033, 0.112, 0.033], SPLIT.yaw, S.iron, -0.13)
+    pushSlab(p, c, table(u, SPLIT.h + 0.099, -0.062), [0.048, 0.022, 0.048], SPLIT.yaw, C.pennantLight)
+  }
+}
+
+export const YARD_SHADOW = {
+  ramp: { ...RAMP, radius: 0.308 }, stack: { ...STACK, radius: 0.475 }, split: { ...SPLIT, radius: 0.42 },
+}
+export const LEG_SHADOWS = [-half, half].map(u => {
+  const [x, , z] = rig(u, 0, 0)
+  return { x, z, radius: 0.357 }
+})
+
 export function buildStoneYardGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const tentSway = pushQuarry(bodyPositions, bodyColors, STONE_YARD_TENT)
-  pushStoneYardYard(bodyPositions, bodyColors)
-
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushQuarryGlow(glowPositions, glowColors, tentSway)
-
-  const shadowPositions: number[] = []
-  pushQuarryShadow(shadowPositions)
-  pushStoneYardShadow(shadowPositions)
-
-  return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'stone-yard-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'stone-yard-shadow'),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'stone-yard-door-glow'),
-    },
-    flags: [],
-    trees: [...QUARRY_TREES, ...PIT_TREES],
-  }
+  const yard = quarryYard(FABRIC)
+  const { p, c, shadow } = yard
+  pushFenceLine(p, c, YARD_FENCE, undefined, FENCE_TONE)
+  YARD_GROUND.forEach((_, i) => pushYardPatch(p, c, i))
+  for (let layer = 0; layer < 3; layer++) pushPitLayer(p, c, layer)
+  RIM_ANGLES.forEach((_, i) => pushPitRim(p, c, i))
+  pushRamp(p, c)
+  for (const side of [-1, 1]) pushGantryLeg(p, c, side)
+  pushGantryBeam(p, c)
+  pushPulley(p, c)
+  pushCable(p, c)
+  pushLoad(p, c)
+  pushSignalPost(p, c)
+  pushSplitBase(p, c)
+  pushSplitHammer(p, c)
+  pushSplitWedges(p, c)
+  BLOCKS.forEach((block, i) => pushHewnBlock(p, c, block, i))
+  DEBRIS.forEach((chip, i) => pushChip(p, c, chip, i))
+  pushSoftShadow(shadow, [...Object.values(YARD_SHADOW), ...LEG_SHADOWS])
+  return { parts: finishQuarry('stone-yard', yard), flags: [yardFlag()], trees: [...TREES, ...PIT_TREES] }
 }

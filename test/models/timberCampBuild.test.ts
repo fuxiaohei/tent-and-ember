@@ -12,9 +12,12 @@ import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberC
 import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
 import { buildTimberCampFoundation, buildTimberCampSiteGeometry } from '@src/game/models/buildings/timberCampSiteModel'
 import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
+import { buildSawmillGeometry } from '@src/game/models/buildings/sawmillModel'
+import { buildSawmillSiteGeometry } from '@src/game/models/buildings/sawmillSiteModel'
+import { buildSawmillBuildSkeleton } from '@src/game/models/buildings/sawmillBuildModel'
 
 describe('林场扩建骨架', () => {
-  it('伐木场、林场的成品、工地与施工件都不越出各自格位', () => {
+  it('伐木场、林场和木材厂的成品、工地与施工件都不越出各自格位', () => {
     const half = HEX_SIZE * Math.sqrt(3) / 2
     const centers = (two: boolean) => two ? [[0, 0], [2 * half, 0]] as const : [[0, 0]] as const
     const outside = (body: { getAttribute: (name: string) => { count: number; getX(i: number): number; getZ(i: number): number } }, two: boolean) => {
@@ -33,7 +36,9 @@ describe('林场扩建骨架', () => {
       bone.kind === 'parts' ? [bone.parts.body] : [])
     expect([
       ...[buildLumberCampGeometry().parts.body, buildLumberCampSiteGeometry().body,
-        ...partBodies(buildLumberCampBuildSkeleton())].filter(body => outside(body, false)).map(body => body.name),
+        ...partBodies(buildLumberCampBuildSkeleton()), buildSawmillGeometry().parts.body,
+        buildSawmillSiteGeometry().body, ...partBodies(buildSawmillBuildSkeleton())]
+        .filter(body => outside(body, false)).map(body => body.name),
       ...[buildTimberCampGeometry().parts.body, buildTimberCampFoundation().body,
         buildTimberCampSiteGeometry().body, ...partBodies(buildTimberCampBuildSkeleton())]
         .filter(body => outside(body, true)).map(body => body.name),

@@ -31,7 +31,7 @@ import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPost
 import { buildQuarryGeometry } from '@src/game/models/buildings/quarryModel'
 import { buildQuarrySiteGeometry } from '@src/game/models/buildings/quarrySiteModel'
 import { buildStoneYardGeometry } from '@src/game/models/buildings/stoneYardModel'
-import { buildStoneYardSiteGeometry } from '@src/game/models/buildings/stoneYardSiteModel'
+import { buildStoneYardFoundation, buildStoneYardSiteGeometry } from '@src/game/models/buildings/stoneYardSiteModel'
 import { buildClayPitGeometry } from '@src/game/models/buildings/clayPitModel'
 import { buildClayPitSiteGeometry } from '@src/game/models/buildings/clayPitSiteModel'
 import { buildIronMineGeometry } from '@src/game/models/buildings/ironMineModel'
@@ -47,7 +47,7 @@ import { buildPlantationSiteGeometry } from '@src/game/models/buildings/plantati
 import { buildResidenceGeometry } from '@src/game/models/buildings/residenceModel'
 import { buildResidenceSiteGeometry } from '@src/game/models/buildings/residenceSiteModel'
 import { buildStoneResidenceGeometry } from '@src/game/models/buildings/stoneResidenceModel'
-import { buildStoneResidenceSiteGeometry } from '@src/game/models/buildings/stoneResidenceSiteModel'
+import { buildStoneResidenceFoundation, buildStoneResidenceSiteGeometry } from '@src/game/models/buildings/stoneResidenceSiteModel'
 import { buildWarehouseGeometry } from '@src/game/models/buildings/warehouseModel'
 import { buildWarehouseSiteGeometry } from '@src/game/models/buildings/warehouseSiteModel'
 import { buildTavernGeometry } from '@src/game/models/buildings/tavernModel'
@@ -124,8 +124,8 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   },
   'stone-yard': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
-    // 跳过夯土台：升级一动手就是建造中的两格外观
-    foundation: buildStoneYardSiteGeometry,
+    foundation: buildStoneYardFoundation,
+    existing: buildQuarryGeometry,
     finished: buildStoneYardGeometry,
     construction: buildStoneYardSiteGeometry,
   },
@@ -164,8 +164,8 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   },
   'stone-residence': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
-    // 跳过夯土台：升级一动手就是建造中的两格外观
-    foundation: buildStoneResidenceSiteGeometry,
+    foundation: buildStoneResidenceFoundation,
+    existing: buildResidenceGeometry,
     finished: buildStoneResidenceGeometry,
     construction: buildStoneResidenceSiteGeometry,
   },

@@ -1,55 +1,28 @@
-/**
- * 建造中的木材厂：同一块地、同一批位置，主帐骨架立起、帆布蒙了一半、卷布搁在脚边；
- * 锯木台只立了台面没装锯片，原木堆只码了底排，木牌只有桩没上横木，
- * 板堆只码了底排，树桩只冒了一个，木栏插了大半。
- * 位置与比例全部取自 `sawmillStyle.ts`（与建成态共用）。
- * 只产出两份几何 —— 本体与阴影（没有门洞暖光，夜里这座工地就是全暗的）。
- */
 import type { BuildingParts } from '@src/game/models/types'
-import { pushFenceSite } from '@src/game/models/kit/fence'
+import { pushFence } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
-import {
-  pushCanvasRoll,
-  pushTentCanvas,
-  pushTentFrame,
-} from '@src/game/models/parts/tentModel'
-import { pushLogStack, pushPlankStack, pushStump } from '@src/game/models/parts/lumberWood'
-import {
-  pushLogSign,
-  pushSawTable,
-  pushSawmillShadow,
-} from '@src/game/models/buildings/sawmillModel'
-import {
-  FENCE,
-  LOG_SIGN,
-  LOG_STACK,
-  PLANK_STACK,
-  SAW_TABLE,
-  SAWMILL_TENT,
-  STUMPS,
-  TENT,
-} from '@src/game/models/buildings/sawmillStyle'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
+import { pushLogStackRow, pushPlankStack, pushStump } from '@src/game/models/parts/lumberWood'
+import { FENCE_TONE } from './lumberCampStyle'
+import { pushLogSignPost, pushSawTableBase, SAWMILL_SHADOW as S, STUMP_SHADOWS } from './sawmillModel'
+import { FENCE, LOG_STACK, PLANK_STACK, ROLL_ANGLE, ROLL_SPOT, SAWMILL_TENT, STUMPS, TENT } from './sawmillStyle'
 
-/** 建一座建造中的木材厂：本体与阴影，位置都以格心为原点 */
 export function buildSawmillSiteGeometry(): BuildingParts {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT, SAWMILL_TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, SAWMILL_TENT)
-  pushSawTable(bodyPositions, bodyColors, SAW_TABLE, false)
-  pushLogStack(bodyPositions, bodyColors, { ...LOG_STACK, rows: LOG_STACK.rows.slice(0, 1) })
-  pushLogSign(bodyPositions, bodyColors, LOG_SIGN, false)
-  pushPlankStack(bodyPositions, bodyColors, { ...PLANK_STACK, layers: 2 })
-  const stump = STUMPS[0]!
-  pushStump(bodyPositions, bodyColors, stump.x, stump.z, stump.radius, stump.height)
-  pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
-
-  const shadowPositions: number[] = []
-  pushSawmillShadow(shadowPositions, { stumps: STUMPS.slice(0, 1), looseLog: false })
-
+  const p: number[] = [], c: number[] = [], shadow: number[] = []
+  pushTentFrame(p, c, TENT)
+  pushTentCanvas(p, c, TENT, SAWMILL_TENT)
+  pushCanvasRoll(p, c, TENT, ROLL_ANGLE, SAWMILL_TENT)
+  pushSawTableBase(p, c)
+  pushLogStackRow(p, c, LOG_STACK, 0)
+  pushLogSignPost(p, c)
+  pushPlankStack(p, c, { ...PLANK_STACK, layers: 2 })
+  const stump = STUMPS[0]
+  pushStump(p, c, stump.x, stump.z, stump.radius, stump.height)
+  pushFence(p, c, { ...FENCE, sections: FENCE.sections.slice(0, 1) }, FENCE_TONE)
+  pushSoftShadow(shadow, [S.tent, S.table, S.logStack, S.sign, S.plankStack, STUMP_SHADOWS[0]!, { ...ROLL_SPOT, radius: 0.16 }])
   return {
-    body: buildingGeometryOf(bodyPositions, bodyColors, 'sawmill-site-body'),
-    shadow: buildingGeometryOf(shadowPositions, [], 'sawmill-site-shadow'),
+    body: buildingGeometryOf(p, c, 'sawmill-site-body'),
+    shadow: buildingGeometryOf(shadow, [], 'sawmill-site-shadow'),
   }
 }

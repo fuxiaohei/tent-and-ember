@@ -1,160 +1,69 @@
-/**
- * 采石场的布局：后方一顶干活帐篷，门朝 45° 镜头；码好的石料垛在右前、待劈的岩块在左前、
- * 碎石堆在正前偏左，木栏只拦左右两侧，三棵松贴着栏边站。
- *
- * 尺寸按一格地（`HEX_SIZE = 1`）量：帐篷半径 0.38、高 0.9；家当按四宫格视线沿轴摆，
- * 门前那条 45° 的路留空，四个方位看过去都不叠。
- */
 import { Color } from 'three/webgpu'
 import { PALETTE } from '@src/game/models/kit/palette'
-import type { FenceShape } from '@src/game/models/kit/fence'
-import type { TentShape } from '@src/game/models/parts/tentModel'
+import { WOOD_FENCE } from '@src/game/models/kit/fence'
+import { localFrame } from '@src/game/models/kit/geometry'
+import { canvasRollSpot } from '@src/game/models/parts/tentFrame'
+import { tentFabricOf } from '@src/game/models/parts/tentPalette'
 import type { TreeItem } from '@src/game/models/types'
-import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
 
-/** 帐篷：居中偏后，门朝 45° 镜头；`work3` 档 —— 最宽门洞，石料从这里进出 */
-export const TENT: TentShape = {
-  x: 0,
-  z: -0.18,
-  radius: 0.38,
-  height: 0.9,
-  sides: 12,
-  poles: 6,
-  yaw: -0.45,
+export const TENT = {
+  x: -0.114, z: -0.246, radius: 0.374, height: 0.92, sides: 12, poles: 6,
+  yaw: -0.73, windowAngle: 5 * Math.PI / 6,
+}
+export const QUARRY_TENT = tentFabricOf({
+  canvas: new Color('#fff8df'), canvasShade: new Color('#87d6f6'), canvasDeep: new Color('#335492'),
+  trim: new Color('#ffcf54'), band: new Color('#317fc1'), rope: PALETTE.rope,
+})
+export const ROLL_ANGLE = 0.99
+export const ROLL_SPOT = canvasRollSpot(TENT, ROLL_ANGLE)
+export const SCAFFOLD = { x: 0.323, z: -0.288 }
+export const FENCE_TONE = { ...WOOD_FENCE, girth: 1.45, cap: PALETTE.endGrain }
+export const FENCE = {
+  radius: 0.8, height: 0.19,
+  sections: [{ from: 151, to: 221, posts: 4 }, { from: -57, to: 20, posts: 4 }],
 }
 
-/**
- * 采石场这顶帐篷的配色：帆布仍是奶白，裙边与两道腰带换成石头灰 ——
- * 这座一格地上没有绿，点缀色就从它脚下的砾石里取。
- */
-export const QUARRY_TENT: TentFabric = tentFabricOf({
-  canvas: PALETTE.canvas,
-  canvasShade: new Color('#9aa8b6'),
-  canvasDeep: new Color('#6f7d8c'),
-  trim: new Color('#ffe0a0'),
-  band: new Color('#4d6378'),
-  rope: PALETTE.rope,
-})
+export const STONE = {
+  face: new Color('#b2c2d4'), cut: new Color('#e1ebee'), shade: new Color('#8797b2'),
+  root: new Color('#667694'), iron: new Color('#344663'),
+}
+export const BOULDER = { x: -0.306, z: 0.414, yaw: -0.67, height: 0.254 }
+export const STACK = { x: 0.522, z: -0.039, yaw: -1.04 }
+export const CART = { x: 0.206, z: 0.555, yaw: -0.59 }
 
-/** 木栏：左右各一段，正面与背面开口 */
-export const FENCE = {
-  radius: 0.82,
-  height: 0.18,
-  sections: [
-    { from: 145, to: 215, posts: 4 },
-    { from: -35, to: 35, posts: 4 },
-  ],
-} satisfies FenceShape
-
-/** 一块凿好的方石：中心、长宽高、绕 y 转多少、离地多高（叠上去的给 `y`） */
 export interface BlockSpot {
   readonly x: number
   readonly z: number
+  readonly y: number
+  readonly yaw: number
   readonly w: number
   readonly h: number
   readonly d: number
-  readonly yaw: number
-  readonly y: number
-  /** 顶面要不要压一层新断面：只有最上面那层看得见，中间层省掉 */
-  readonly cap?: boolean
 }
 
-/**
- * 石料垛：小方石一层层垒起来 —— 三块打底、两层三块、两块收窄、一块压顶。
- * 每块只有 0.12 宽，近看数得清是一块块码的，不是一整块石头凿出来的。
- */
-export const BLOCKS: readonly BlockSpot[] = [
-  { x: -0.422, z: 0.545, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0 },
-  { x: -0.3, z: 0.5, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0 },
-  { x: -0.178, z: 0.455, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0 },
-  { x: -0.422, z: 0.545, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.076 },
-  { x: -0.3, z: 0.5, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.076 },
-  { x: -0.178, z: 0.455, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.076 },
-  { x: -0.361, z: 0.522, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.152 },
-  { x: -0.239, z: 0.478, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.152 },
-  { x: -0.3, z: 0.5, w: 0.115, h: 0.07, d: 0.09, yaw: -0.35, y: 0.228 },
-  { x: 0.6, z: 0.08, w: 0.1, h: 0.06, d: 0.085, yaw: 0.75, y: 0 },
-  { x: 0.64, z: -0.1, w: 0.095, h: 0.055, d: 0.08, yaw: 0.2, y: 0 },
-]
-
-/** 待劈的岩块：左前一整块，顶上一个裂面、三枚楔子还嵌在缝里 */
-export const BOULDER = { x: -0.5, z: -0.15, radius: 0.135, height: 0.17 } as const
-
-/** 嵌在岩缝里的楔子：位置与朝向 */
-export const WEDGES: readonly { readonly x: number; readonly z: number; readonly yaw: number }[] = [
-  { x: -0.53, z: -0.17, yaw: 0.2 },
-  { x: -0.49, z: -0.13, yaw: 0.5 },
-  { x: -0.46, z: -0.1, yaw: 0.9 },
-]
-
-/** 碎石：中心、半径、高、色档（0 石皮 / 1 石肉 / 2 深石） */
-export interface RubbleSpot {
-  readonly x: number
-  readonly z: number
-  readonly radius: number
-  readonly height: number
-  readonly tone: 0 | 1 | 2
+export function stoneStack(spot: typeof STACK): BlockSpot[] {
+  const place = localFrame(spot.x, spot.z, spot.yaw)
+  const w = 0.145, h = 0.096, d = 0.172
+  return [3, 3, 2, 1].flatMap((count, row) => Array.from({ length: count }, (_, i) => {
+    const [x, z] = place((i - (count - 1) / 2) * (w + 0.006), 0)
+    return { x, z, y: row * h, w, h, d, yaw: spot.yaw }
+  }))
 }
+export const BLOCKS = stoneStack(STACK)
 
-/** 碎石堆：凿下来的边角料堆在正前偏左 */
-export const RUBBLE: readonly RubbleSpot[] = [
-  { x: -0.04, z: 0.68, radius: 0.055, height: 0.045, tone: 0 },
-  { x: 0.05, z: 0.7, radius: 0.04, height: 0.034, tone: 1 },
-  { x: -0.12, z: 0.7, radius: 0.038, height: 0.03, tone: 2 },
-  { x: -0.02, z: 0.74, radius: 0.032, height: 0.026, tone: 0 },
-  { x: -0.09, z: 0.74, radius: 0.028, height: 0.022, tone: 1 },
-  { x: 0.1, z: 0.65, radius: 0.026, height: 0.02, tone: 2 },
-  { x: -0.17, z: 0.64, radius: 0.024, height: 0.018, tone: 0 },
-  { x: 0.02, z: 0.62, radius: 0.03, height: 0.024, tone: 0 },
-  { x: -0.14, z: 0.62, radius: 0.028, height: 0.022, tone: 2 },
-  { x: 0.06, z: 0.6, radius: 0.03, height: 0.024, tone: 1 },
-  { x: -0.2, z: 0.68, radius: 0.026, height: 0.02, tone: 0 },
-  { x: 0.12, z: 0.68, radius: 0.028, height: 0.022, tone: 0 },
-  { x: -0.24, z: 0.62, radius: 0.024, height: 0.018, tone: 1 },
+export const PATCHES = [
+  { ...BOULDER, radius: 0.303 }, { ...STACK, radius: 0.259 }, { ...CART, radius: 0.216 },
 ]
-
-/**
- * 场边的三棵松：左后、右后、左前，只贴栏边站 —— 全部比帐篷矮一截。
- * 数据就是树的摆位，画法与地图的林子同一套（`treeModel.ts`），换季跟着变色。
- */
+export const CHIPS = [
+  [-0.55, 0.354, 0.042], [-0.5, 0.508, 0.051], [-0.424, 0.6, 0.034], [-0.301, 0.63, 0.055],
+  [-0.215, 0.666, 0.042], [-0.12, 0.55, 0.028], [-0.138, 0.59, 0.033], [-0.075, 0.46, 0.042],
+  [0.51, 0.239, 0.048], [0.478, 0.305, 0.028], [0.588, 0.174, 0.034],
+] as const
 export const TREES: readonly TreeItem[] = [
-  {
-    x: -0.56,
-    z: -0.48,
-    scale: 0.48,
-    yaw: 0.8,
-    tone: 0,
-    variant: 1,
-    bendX: 0.02,
-    bendZ: -0.015,
-    swayPhase: 0.6,
-    swayAmp: 0.04,
-    swayRate: 2.3,
-  },
-  {
-    x: 0.54,
-    z: -0.52,
-    scale: 0.42,
-    yaw: 2.3,
-    tone: 1,
-    variant: 0,
-    bendX: -0.018,
-    bendZ: 0.012,
-    swayPhase: 1.7,
-    swayAmp: 0.035,
-    swayRate: 2.6,
-  },
-  {
-    x: -0.68,
-    z: 0.34,
-    scale: 0.32,
-    yaw: 3.7,
-    tone: 1,
-    variant: 1,
-    bendX: 0.03,
-    bendZ: 0.02,
-    swayPhase: 4.2,
-    swayAmp: 0.05,
-    swayRate: 2.2,
-  },
+  { x: -0.511, z: -0.473, scale: 0.518, yaw: 0.8, tone: 0, variant: 1,
+    bendX: 0.02, bendZ: -0.015, swayPhase: 0.6, swayAmp: 0.04, swayRate: 2.3 },
+  { x: 0.285, z: -0.565, scale: 0.5, yaw: 2.3, tone: 1, variant: 0,
+    bendX: -0.018, bendZ: 0.012, swayPhase: 1.7, swayAmp: 0.035, swayRate: 2.6 },
+  { x: -0.63, z: -0.115, scale: 0.294, yaw: 3.7, tone: 1, variant: 1,
+    bendX: 0.03, bendZ: 0.02, swayPhase: 4.2, swayAmp: 0.05, swayRate: 2.2 },
 ]

@@ -1,313 +1,154 @@
-/**
- * 石院居所的构件画法：主格原样是居住营地（`pushResidence` 借来，只把围栏换成石矮栏），
- * 附属格是住人的院子 —— 一中一小两顶帐篷（偏石灰的麻布）、菜圃、晾衣绳、长凳、水桶、坐木。
- * 「石」落在围栏上：主格与院子的围栏都走大帐建镇那套石矮栏（`greatCampStyle.STONE_FENCE`）。
- *
- * 建造中（`buildStoneResidenceSiteGeometry`，在 `stoneResidenceSiteModel.ts`）：
- * 中帐蒙了半幅帆布、小帐只立骨架，菜圃翻了土还没种，晾衣绳与长凳没搬来。
- */
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import {
-  pushBeam,
-  pushCone,
-  pushDisc,
-  pushRingBand,
-  pushSlab,
-} from '@src/game/models/kit/primitives'
-import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { oval, wrap, pushBeam, pushDisc, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
+import { localFrame, TAU, type SwayRange, type Vec3 } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import type { FinishedBuilding } from '@src/game/models/types'
+import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { pushLeaf } from '@src/game/models/fields/leaf'
+import { YARD_FENCE } from './timberCampStyle'
+import { STONE_FENCE } from './greatCampStyle'
+import { pushStump } from './greatCampModel'
+import { finishResidence, residenceYard } from './residenceModel'
+import { CHILD_FABRIC, RESIDENCE_TENT, TREES } from './residenceStyle'
 import {
-  pushCanvasRoll,
-  pushTent,
-  pushTentCanvas,
-  pushTentFrame,
-  pushTentGlow,
-  tentSwayRanges,
-  type TentSway,
-} from '@src/game/models/parts/tentModel'
-import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { YARD_FENCE } from '@src/game/models/buildings/timberCampStyle'
-import { STONE_FENCE } from '@src/game/models/buildings/greatCampStyle'
-import {
-  pushResidence,
-  pushResidenceGlow,
-  pushResidenceShadow,
-} from '@src/game/models/buildings/residenceModel'
-import {
-  HEARTH,
-  RESIDENCE_TENT,
-  SMALL_TENT as MAIN_SMALL_TENT,
-  TENT,
-  TREES,
-} from '@src/game/models/buildings/residenceStyle'
-import { pushStump } from '@src/game/models/buildings/greatCampModel'
-import {
-  ANNEX_BENCH,
-  ANNEX_JAR,
-  ANNEX_RACK,
-  ANNEX_TREES,
-  MID_TENT,
-  PLOT,
-  SMALL_TENT,
-  STONE_RESIDENCE_TENT,
-  STUMP,
-  YARD_GROUND,
+  ANNEX_BENCH, ANNEX_JAR, ANNEX_RACK, ANNEX_TREES, MID_TENT, PLOT, SMALL_TENT,
+  STONE_RESIDENCE_TENT, STUMP, YARD_GROUND,
 } from './stoneResidenceStyle'
 
-const C = PALETTE
-
-/** 陶水缸：大肚收口 —— 缸身三段（收底、鼓肚、收口）+ 麻绳箍 + 满满一缸水 */
-export function pushWaterJar(
-  positions: number[],
-  colors: number[],
-  spot: { readonly x: number; readonly z: number; readonly radius: number; readonly height: number },
-): void {
-  const y = BASE_Y + 0.003
-  const r = spot.radius
-  const h = spot.height
-  pushBeam(positions, colors, [spot.x, y, spot.z], [spot.x, y + h * 0.3, spot.z], r * 0.72, C.stoneCut, 8, C.stone)
-  pushBeam(positions, colors, [spot.x, y + h * 0.3, spot.z], [spot.x, y + h * 0.78, spot.z], r, C.stoneCut, 8, C.stone)
-  pushBeam(positions, colors, [spot.x, y + h * 0.78, spot.z], [spot.x, y + h, spot.z], r * 0.66, C.stoneCut, 8, C.stone)
-  pushRingBand(positions, colors, spot.x, spot.z, r * 0.6, r * 0.78, y + h * 0.94, 8, C.rope)
-  // 水面贴着口沿（盖在缸口顶盖之上才看得见水）
-  pushDisc(positions, colors, spot.x, spot.z, r * 0.6, 8, y + h + 0.002, C.water)
+export function pushWaterJar(p: number[], c: number[]): void {
+  const { x, z, radius, height } = ANNEX_JAR
+  const ring = (t: number, r: number) => oval(BASE_Y + height * t, radius * r, radius * r, z, x)
+  const foot = ring(0, 0.64), belly = ring(0.48, 1), shoulder = ring(0.72, 0.95)
+  const neck = ring(0.88, 0.67), lip = ring(1, 0.76)
+  wrap(p, c, foot, belly, C.band)
+  wrap(p, c, belly, shoulder, C.canvas)
+  wrap(p, c, shoulder, neck, C.flagLight)
+  wrap(p, c, neck, lip, C.band)
+  wrap(p, c, lip, ring(0.96, 0.61), C.canvasShade)
+  pushDisc(p, c, x, z, radius * 0.71, 10, BASE_Y + height * 0.96, C.water)
 }
 
-/** 折角石凳：两段石面拼个直角，石腿垫底 —— 石栏一脉的坐具，不是主格的木长凳 */
-export function pushCornerBench(
-  positions: number[],
-  colors: number[],
-  spot: { readonly x: number; readonly z: number; readonly yaw: number },
-): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(spot.x, spot.z, spot.yaw)
-  pushSlab(positions, colors, [spot.x, y + 0.104, spot.z], [0.29, 0.028, 0.105], spot.yaw, C.stoneCut)
-  const [bx, bz] = at(0.092, 0.108)
-  pushSlab(positions, colors, [bx, y + 0.104, bz], [0.104, 0.028, 0.208], spot.yaw, C.stoneCut)
-  const legs = [
-    [-0.104, 0],
-    [0.104, 0],
-    [0.092, 0.176],
-  ] as const
-  for (const [lx, lz] of legs) {
-    const [x, z] = at(lx, lz)
-    pushSlab(positions, colors, [x, y + 0.044, z], [0.044, 0.088, 0.044], spot.yaw, C.stone)
+export function pushCornerBench(p: number[], c: number[]): void {
+  const { x, z, yaw } = ANNEX_BENCH
+  const at = localFrame(x, z, yaw)
+  const point = (u: number, h: number, v: number): Vec3 => {
+    const [px, pz] = at(u, v)
+    return [px, BASE_Y + h, pz]
   }
+  pushSlab(p, c, point(0, 0.118, 0), [0.338, 0.052, 0.128], yaw, C.stoneCut)
+  pushSlab(p, c, point(0.105, 0.118, 0.148), [0.128, 0.052, 0.168], yaw, C.stoneCut)
+  for (const [u, v] of [[-0.116, 0], [0.105, 0], [0.105, 0.18]] as const) {
+    pushSlab(p, c, point(u, 0.046, v), [0.073, 0.092, 0.095], yaw, C.stoneDark)
+  }
+  pushSlab(p, c, point(-0.067, 0.162, 0), [0.144, 0.036, 0.126], yaw - 0.1, C.pennant)
 }
 
-/**
- * 晾架：两副 X 撑挑一根晾杆，两件布搭在杆上（杆两侧各垂一片，读成一整件）——
- * 跟主格的 T 柱晾衣绳不是一样活。
- */
-export function pushDryingRack(
-  positions: number[],
-  colors: number[],
-  spot: { readonly x: number; readonly z: number; readonly yaw: number; readonly width: number },
-): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(spot.x, spot.z, spot.yaw)
-  const top = y + 0.336
-  for (const side of [-1, 1]) {
-    const [fx, fz] = at(side * spot.width * 0.5, 0)
-    pushBeam(positions, colors, [fx, y, fz - 0.088], [fx, top, fz + 0.016], 0.0112, C.wood, 6, C.endGrain)
-    pushBeam(positions, colors, [fx, y, fz + 0.088], [fx, top, fz - 0.016], 0.0112, C.wood, 6, C.endGrain)
-  }
-  const [l0x, l0z] = at(-spot.width * 0.5 - 0.04, 0)
-  const [l1x, l1z] = at(spot.width * 0.5 + 0.04, 0)
-  pushBeam(positions, colors, [l0x, top, l0z], [l1x, top, l1z], 0.0136, C.wood, 6, C.endGrain)
-  const perpX = -Math.sin(spot.yaw)
-  const perpZ = Math.cos(spot.yaw)
-  for (const [dx, tone] of [
-    [-0.128, C.canvas],
-    [0.112, C.band],
-  ] as const) {
-    const [cx, cz] = at(dx, 0)
+const rackFrame = localFrame(ANNEX_RACK.x, ANNEX_RACK.z, ANNEX_RACK.yaw)
+const rackTop = BASE_Y + 0.356
+function rackPoint(u: number, y: number, v: number): Vec3 {
+  const [x, z] = rackFrame(u, v)
+  return [x, y, z]
+}
+
+export function pushDryingRack(p: number[], c: number[]): void {
+  const half = ANNEX_RACK.width / 2
+  for (const u of [-half, half]) {
     for (const side of [-1, 1]) {
-      pushSlab(
-        positions,
-        colors,
-        [cx + perpX * side * 0.0112, top - 0.08, cz + perpZ * side * 0.0112],
-        [0.104, 0.152, 0.005],
-        spot.yaw,
-        tone,
-      )
+      pushBeam(p, c, rackPoint(u, BASE_Y, side * 0.098), rackPoint(u, rackTop + 0.037, -side * 0.032), 0.017, C.wood, 6, C.endGrain)
+    }
+  }
+  pushBeam(p, c, rackPoint(-half - 0.046, rackTop, 0), rackPoint(half + 0.046, rackTop, 0), 0.02, C.woodDark, 6)
+}
+
+/** 两床拼色被面跨过晾杆，前后两片在杆顶相接。 */
+export function pushQuilts(p: number[], c: number[]): SwayRange[] {
+  const ranges: SwayRange[] = []
+  for (const [u, tone, length] of [[-0.106, CHILD_FABRIC.band, 0.238], [0.106, RESIDENCE_TENT.band, 0.195]] as const) {
+    for (const side of [-1, 1]) {
+      const hint: Vec3 = [-Math.sin(ANNEX_RACK.yaw) * side, 0.25, Math.cos(ANNEX_RACK.yaw) * side]
+      const edge = (x: number, d: number) => rackPoint(u + x, rackTop + 0.029 - d, side * (Math.min(d, 0.03) + d * 0.114))
+      const start = p.length / 3
+      let prev = 0
+      for (const [d, ink] of [[0.03, tone], [length - 0.078, tone], [length - 0.049, C.trim], [length - 0.023, tone], [length, C.pennantLight]] as const) {
+        quadSide(p, c, edge(-0.09, prev), edge(0.09, prev), edge(0.09, d), edge(-0.09, d), ink, 1, hint)
+        prev = d
+      }
+      ranges.push({ start, end: p.length / 3, flex: y => Math.max(0, (rackTop - 0.01 - y) / length) })
+    }
+  }
+  return ranges
+}
+
+const plotFrame = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
+const soilY = BASE_Y + 0.063
+export function pushPlotFrame(p: number[], c: number[]): void {
+  for (const side of [-1, 1]) {
+    const [x, z] = plotFrame(0, side * PLOT.d / 2)
+    pushSlab(p, c, [x, BASE_Y + 0.042, z], [PLOT.w + 0.04, 0.084, 0.04], PLOT.yaw, C.wood)
+    const [u, v] = plotFrame(side * PLOT.w / 2, 0)
+    pushSlab(p, c, [u, BASE_Y + 0.042, v], [0.04, 0.084, PLOT.d - 0.04], PLOT.yaw, C.bark)
+  }
+}
+
+export function pushPlotSoil(p: number[], c: number[]): void {
+  pushSlab(p, c, [PLOT.x, soilY - 0.019, PLOT.z], [PLOT.w - 0.035, 0.038, PLOT.d - 0.035], PLOT.yaw, C.soilDark)
+}
+
+export function pushPlotCrops(p: number[], c: number[]): void {
+  for (const row of [-1, 1]) {
+    for (let i = -1; i <= 1; i++) {
+      const [x, z] = plotFrame(i * 0.144, row * 0.066)
+      const cabbage = row < 0
+      const y = soilY + (cabbage ? 0.009 : 0.043)
+      for (let j = 0; j < 4; j++) {
+        pushLeaf(p, c, x, y, z, j * TAU / 4 + i * 0.57, cabbage ? 0.083 : 0.05,
+          cabbage ? 0.089 : 0.048, cabbage ? 0.061 : 0.081, j % 2 ? C.cabbageLeaf : C.sprout)
+      }
+      pushPebble(p, c, x, z, cabbage ? 0.057 : 0.046, cabbage ? 0.092 : 0.068, cabbage ? C.cabbageHead : C.flame, soilY)
     }
   }
 }
 
-/** 菜圃的木框：四块矮板围一畦 */
-export function pushPlotFrame(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
-  for (const side of [-1, 1]) {
-    const [lx, lz] = at(0, side * PLOT.d * 0.5)
-    pushSlab(positions, colors, [lx, y + 0.03, lz], [PLOT.w, 0.06, 0.035], PLOT.yaw, C.woodDark)
-  }
-  for (const side of [-1, 1]) {
-    const [lx, lz] = at(side * PLOT.w * 0.5, 0)
-    pushSlab(positions, colors, [lx, y + 0.03, lz], [0.035, 0.06, PLOT.d], PLOT.yaw, C.woodDark)
-  }
+function rackShadow(u: number) {
+  const [x, z] = rackFrame(u, 0)
+  return { x, z, radius: 0.177 }
 }
 
-/** 菜圃里翻过的土 */
-export function pushPlotSoil(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushDisc(positions, colors, PLOT.x, PLOT.z, PLOT.w * 0.46, 10, y + 0.045, C.soilDark, 1, 5)
-}
-
-/** 菜圃里两行八棵菜 */
-export function pushPlotCrops(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
-  for (let row = 0; row < 2; row++) {
-    for (let index = 0; index < 4; index++) {
-      const [cx, cz] = at(-PLOT.w * 0.32 + index * PLOT.w * 0.21, (row - 0.5) * PLOT.d * 0.42)
-      pushCone(
-        positions,
-        colors,
-        cx,
-        cz,
-        0.026,
-        y + 0.045,
-        0.055 + (index % 2) * 0.015,
-        5,
-        row === 0 ? C.crop : C.cropDark,
-      )
-    }
-  }
-}
-
-/** 菜圃：矮木框里一畦翻过的土，两行菜 */
-function pushPlot(positions: number[], colors: number[]): void {
-  pushPlotFrame(positions, colors)
-  pushPlotSoil(positions, colors)
-  pushPlotCrops(positions, colors)
-}
-
-/** 院子的软阴影：两顶帐篷、菜圃、晾架、石凳、水缸各一块（树影与主格的影子由各自那套画） */
 export const STONE_RESIDENCE_SHADOW = {
-  mid: { x: MID_TENT.x, z: MID_TENT.z, radius: 0.56 },
-  small: { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.36 },
-  plot: { x: PLOT.x, z: PLOT.z, radius: 0.26 },
-  rack: { x: ANNEX_RACK.x, z: ANNEX_RACK.z, radius: 0.21 },
-  bench: { x: ANNEX_BENCH.x, z: ANNEX_BENCH.z, radius: 0.18 },
-  jar: { x: ANNEX_JAR.x, z: ANNEX_JAR.z, radius: 0.15 },
-} as const
-
-export function pushStoneResidenceShadow(
-  positions: number[],
-  options: { readonly yard?: boolean } = {},
-): void {
-  const { yard = true } = options
-  pushSoftShadow(positions, [
-    STONE_RESIDENCE_SHADOW.mid,
-    STONE_RESIDENCE_SHADOW.small,
-    ...(yard
-      ? [
-          STONE_RESIDENCE_SHADOW.plot,
-          STONE_RESIDENCE_SHADOW.rack,
-          STONE_RESIDENCE_SHADOW.bench,
-          STONE_RESIDENCE_SHADOW.jar,
-        ]
-      : []),
-  ])
+  mid: { x: MID_TENT.x, z: MID_TENT.z, radius: 0.63 },
+  small: { x: SMALL_TENT.x, z: SMALL_TENT.z, radius: 0.43 },
+  plot: { x: PLOT.x, z: PLOT.z, radius: 0.37 },
+  rackLeft: rackShadow(-ANNEX_RACK.width / 2),
+  rackRight: rackShadow(ANNEX_RACK.width / 2),
+  bench: { x: ANNEX_BENCH.x, z: ANNEX_BENCH.z, radius: 0.26 },
+  jar: { x: ANNEX_JAR.x, z: ANNEX_JAR.z, radius: 0.2 },
+  stump: { ...STUMP, radius: 0.17 },
 }
 
-/** 院里的泥地斑：`index` 按 `YARD_GROUND` 表 */
-export function pushStoneResidenceGroundPatch(
-  positions: number[],
-  colors: number[],
-  index: number,
-): void {
-  const patch = YARD_GROUND[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
+export function pushStoneResidenceGroundPatch(p: number[], c: number[], index: number): void {
+  const patch = YARD_GROUND[index]!
+  pushDisc(p, c, patch.x, patch.z, patch.radius, 10, PATCH_Y + index * 0.0002, C.dirt, 1, 3 + index * 2)
 }
 
-/** 院子那格的家当：石栏、地、两顶帐篷、菜圃、晾衣绳、长凳、水桶、坐木 */
-function pushStoneResidenceYard(
-  positions: number[],
-  colors: number[],
-): { readonly mid: TentSway; readonly small: TentSway } {
-  pushFenceLine(positions, colors, YARD_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  for (let index = 0; index < YARD_GROUND.length; index++) {
-    pushStoneResidenceGroundPatch(positions, colors, index)
-  }
-  const mid = pushTent(positions, colors, MID_TENT, 'mini', STONE_RESIDENCE_TENT)
-  const small = pushTent(positions, colors, SMALL_TENT, 'mini', STONE_RESIDENCE_TENT)
-  pushPlot(positions, colors)
-  pushDryingRack(positions, colors, ANNEX_RACK)
-  pushCornerBench(positions, colors, ANNEX_BENCH)
-  pushWaterJar(positions, colors, ANNEX_JAR)
-  pushStump(positions, colors, STUMP)
-  return { mid, small }
-}
-
-/**
- * 院子那格的早期版本：石栏插了五根桩；中帐立起骨架、帆布蒙了一半、卷布搁在脚边，
- * 小帐只立骨架还没蒙布；菜圃翻了土还没种，晾架、石凳、水缸都还没搬来。
- */
-export function pushStoneResidenceYardSite(positions: number[], colors: number[]): void {
-  pushFenceLine(positions, colors, YARD_FENCE, 5, STONE_FENCE)
-  for (const patch of YARD_GROUND) {
-    pushDisc(positions, colors, patch.x, patch.z, patch.radius, 10, PATCH_Y, C.dirt, patch.bias, patch.seed)
-  }
-  pushTentFrame(positions, colors, MID_TENT)
-  pushTentCanvas(positions, colors, MID_TENT, STONE_RESIDENCE_TENT)
-  pushCanvasRoll(positions, colors, MID_TENT, 0.35, STONE_RESIDENCE_TENT)
-  pushTentFrame(positions, colors, SMALL_TENT)
-  const plotY = BASE_Y + 0.003
-  const at = localFrame(PLOT.x, PLOT.z, PLOT.yaw)
-  for (const side of [-1, 1]) {
-    const [lx, lz] = at(0, side * PLOT.d * 0.5)
-    pushSlab(positions, colors, [lx, plotY + 0.03, lz], [PLOT.w, 0.06, 0.035], PLOT.yaw, C.woodDark)
-  }
-  pushDisc(positions, colors, PLOT.x, PLOT.z, PLOT.w * 0.46, 10, plotY + 0.045, C.soilDark, 1, 5)
-}
-
-/** 建一座石院居所（建成态）：主格那一格原样是居住营地，位置都以主格格心为原点 */
 export function buildStoneResidenceGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const sway = pushResidence(bodyPositions, bodyColors, RESIDENCE_TENT, STONE_FENCE)
-  const yardSway = pushStoneResidenceYard(bodyPositions, bodyColors)
-
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushResidenceGlow(glowPositions, glowColors, sway)
-  pushTentGlow(glowPositions, glowColors, MID_TENT, yardSway.mid, { floorY: GLOW_Y })
-  pushTentGlow(glowPositions, glowColors, SMALL_TENT, yardSway.small, { floorY: GLOW_Y })
-
-  // 火塘的火：与居住营地同一个火塘、同一处光晕
-  const flamePositions: number[] = []
-  const flameHeights: number[] = []
-  const flameCores: number[] = []
-  pushFlame(flamePositions, flameHeights, flameCores)
-  const poolPositions: number[] = []
-  const poolColors: number[] = []
-  pushGlow(poolPositions, poolColors, HEARTH.x, HEARTH.z, 0.42, GLOW_Y)
-
-  const shadowPositions: number[] = []
-  pushResidenceShadow(shadowPositions)
-  pushStoneResidenceShadow(shadowPositions)
-
-  return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'stone-residence-body', [
-        ...tentSwayRanges(sway.main, TENT),
-        ...tentSwayRanges(sway.small, MAIN_SMALL_TENT),
-        ...tentSwayRanges(yardSway.mid, MID_TENT),
-        ...tentSwayRanges(yardSway.small, SMALL_TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'stone-residence-shadow'),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'stone-residence-door-glow'),
-      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'stone-residence-flame'),
-      flameAt: { x: HEARTH.x, y: PATCH_Y + 0.05, z: HEARTH.z },
-      glow: buildingGeometryOf(poolPositions, poolColors, 'stone-residence-glow'),
-    },
-    flags: [],
-    trees: [...TREES, ...ANNEX_TREES],
-  }
+  const yard = residenceYard(STONE_FENCE)
+  const { p, c, ranges, glow, tint, shadow } = yard
+  pushFenceLine(p, c, YARD_FENCE, Infinity, STONE_FENCE)
+  YARD_GROUND.forEach((_, i) => pushStoneResidenceGroundPatch(p, c, i))
+  const mid = pushTent(p, c, MID_TENT, 'family', STONE_RESIDENCE_TENT)
+  const small = pushTent(p, c, SMALL_TENT, 'mini', RESIDENCE_TENT)
+  pushTentGlow(glow, tint, MID_TENT, mid, { floorY: GLOW_Y })
+  pushTentGlow(glow, tint, SMALL_TENT, small, { floorY: GLOW_Y })
+  pushPlotFrame(p, c)
+  pushPlotSoil(p, c)
+  pushPlotCrops(p, c)
+  pushDryingRack(p, c)
+  pushCornerBench(p, c)
+  pushWaterJar(p, c)
+  pushStump(p, c, STUMP)
+  ranges.push(...tentSwayRanges(mid, MID_TENT), ...tentSwayRanges(small, SMALL_TENT), ...pushQuilts(p, c))
+  pushSoftShadow(shadow, Object.values(STONE_RESIDENCE_SHADOW))
+  return finishResidence('stone-residence', yard, [...TREES, ...ANNEX_TREES])
 }

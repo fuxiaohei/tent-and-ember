@@ -6,6 +6,7 @@ import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import type { TentInk } from './tentPalette'
 
 export const C = PALETTE
+export type TentEmblem = 'disc' | 'star' | 'pine' | 'flower' | 'parcel' | 'peak'
 
 /** 一座帐篷的形状：位置、比例、圈数与支杆数 */
 export interface TentShape {
@@ -30,11 +31,13 @@ export function tentDoorAngle(shape: TentShape): number {
 }
 
 /**
- * 帐篷的档位：住人四档（基础营地 / 精致 / 家常 / 小帐）、展出三档、干活五档
+ * 帐篷的档位：住人、展出与干活。
  */
 export type TentVariant =
+  | 'family'
   | 'hearth'
   | 'forester'
+  | 'quarry'
   | 'living'
   | 'home'
   | 'mini'
@@ -69,10 +72,10 @@ interface TentRecipe {
   /** 帆布上那一面窗：没有 / 一方浅色窗布 / 一面深色圆窗 */
   readonly window?: 'square' | 'round'
   /** 门旁圆牌或门楣徽记 */
-  readonly emblem?: 'disc' | 'star' | 'pine'
+  readonly emblem?: TentEmblem
   /** 门帘的褶宽与卷布粗细倍率 */
   readonly drape?: number
-  /** 帆布上缝着的补丁（火星烫的洞）：干活的五顶都有 */
+  /** 帆布上缝着的补丁 */
   readonly patch?: boolean
   /** 拼布：缺省是带跳色的彩拼布；`'work'` 只用帆布本色 */
   readonly cloth?: 'work'
@@ -97,36 +100,56 @@ const LIVING_RINGS: readonly { readonly t: number; readonly ink: TentInk }[] = [
   { t: 0.9, ink: 'canvasShade' },
 ]
 
+const TRADES_TENT = {
+  cloth: 'work',
+  rings: [
+    { t: 0, ink: 'canvasDeep' },
+    { t: 0.055, ink: 'band' },
+    { t: 0.16, ink: 'trim' },
+    { t: 0.18, ink: 'canvas' },
+    { t: 0.465, ink: 'band' },
+    { t: 0.54, ink: 'trim' },
+    { t: 0.565, ink: 'canvas' },
+    { t: 0.79, ink: 'band' },
+    { t: 0.9, ink: 'canvasShade' },
+  ],
+  valance: [{ t0: 0.055, t1: 0.13 }],
+  door: 'frame',
+  doorHalf: 0.25,
+  doorPost: { radius: 0.011, top: 0.44 },
+  drape: 1.65,
+  window: 'round',
+} as const satisfies TentRecipe
+
 /**
  * 帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
  *
  * 腰带位置是「剖面」（`rings`），花边与纹饰挂在腰带边上，门洞宽窄写在 `doorHalf`。
- * 带浅色花边（`valance`，绣上去的齿）的是住人四档、高帐与 `forester`，顺着腰带剪纹饰（`trim`）的
- * 是干活五档与圆帐、彩纹帐 —— 一眼就能分出「这是住的」还是「干活 / 展出的」。
- * 门楣徽记由 `emblem` 指定：圆牌、四角星或松树。
+ * `valance` 是绣上去的花边，`trim` 是沿腰带剪的纹饰。
  */
 export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
-  forester: {
-    cloth: 'work',
+  family: {
     rings: [
       { t: 0, ink: 'canvasDeep' },
-      { t: 0.055, ink: 'band' },
+      { t: 0.06, ink: 'band' },
       { t: 0.16, ink: 'trim' },
-      { t: 0.18, ink: 'canvas' },
-      { t: 0.465, ink: 'band' },
-      { t: 0.54, ink: 'trim' },
+      { t: 0.186, ink: 'canvas' },
+      { t: 0.49, ink: 'band' },
       { t: 0.565, ink: 'canvas' },
-      { t: 0.79, ink: 'band' },
+      { t: 0.8, ink: 'trim' },
+      { t: 0.84, ink: 'band' },
       { t: 0.9, ink: 'canvasShade' },
     ],
-    valance: [{ t0: 0.055, t1: 0.13 }],
+    valance: [{ t0: 0.06, t1: 0.125 }],
     door: 'frame',
-    doorHalf: 0.25,
-    doorPost: { radius: 0.011, top: 0.44 },
-    drape: 1.65,
+    doorHalf: 0.24,
+    doorPost: { radius: 0.01, top: 0.435 },
+    drape: 1.6,
     window: 'round',
-    emblem: 'pine',
+    emblem: 'flower',
   },
+  forester: { ...TRADES_TENT, emblem: 'pine' },
+  quarry: { ...TRADES_TENT, doorHalf: 0.28, emblem: 'peak' },
   /** 基础营地：金边赤陶裙、肩带、宽门与圆窗。 */
   hearth: {
     rings: [
@@ -161,7 +184,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     doorPost: { radius: 0.006, top: 0.46 },
     emblem: 'disc',
   },
-  /** 家常档：两道腰带 + 一道花边 + 两根门框杆，没有徽记也没有补丁 —— 居住帐篷那顶 */
+  /** 家常档：两道腰带 + 一道花边 + 两根门框杆。 */
   home: {
     rings: [
       { t: 0, ink: 'canvasShade' },
@@ -291,29 +314,28 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     doorPost: { radius: 0.005, top: 0.42 },
     patch: true,
   },
-  /** work2：两道细腰带、下腰带剪一排齿、门上一根门轴杆 —— 做工细一点的那顶 */
   work2: {
     rings: [
-      { t: 0, ink: 'canvasShade' },
-      { t: 0.09, ink: 'canvas' },
-      { t: 0.335, ink: 'canvas' },
-      { t: 0.345, ink: 'band' },
-      { t: 0.365, ink: 'canvas' },
-      { t: 0.5, ink: 'canvas' },
-      { t: 0.51, ink: 'band' },
-      { t: 0.53, ink: 'canvas' },
-      { t: 0.78, ink: 'canvas' },
-      { t: 0.805, ink: 'canvasDeep' },
-      { t: 0.85, ink: 'canvas' },
-      { t: 0.9, ink: 'canvasShade' },
+      { t: 0, ink: 'canvasDeep' },
+      { t: 0.055, ink: 'band' },
+      { t: 0.145, ink: 'trim' },
+      { t: 0.17, ink: 'canvas' },
+      { t: 0.465, ink: 'band' },
+      { t: 0.545, ink: 'trim' },
+      { t: 0.57, ink: 'canvas' },
+      { t: 0.785, ink: 'band' },
+      { t: 0.855, ink: 'canvasShade' },
+      { t: 0.9, ink: 'canvasDeep' },
     ],
+    valance: [{ t0: 0.055, t1: 0.12 }],
     trim: 'teeth',
-    trimTops: [0.345],
+    trimTops: [0.465],
     window: 'square',
-    door: 'hinge',
-    doorHalf: 0.16,
-    doorPost: { radius: 0.005, top: 0.42 },
-    patch: true,
+    door: 'frame',
+    doorHalf: 0.275,
+    doorPost: { radius: 0.012, top: 0.44 },
+    drape: 1.55,
+    emblem: 'parcel',
   },
   /** work3：腰带下到裙边、顶上再加一道赤陶收口，腰下一圈麻绳箍，门是两根短门框 */
   work3: {

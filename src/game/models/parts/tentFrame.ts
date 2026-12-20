@@ -202,6 +202,11 @@ export function pushTentCanvas(
   }
 }
 
+export function canvasRollSpot(shape: TentShape, angle: number) {
+  const distance = tentRadius(shape, 0) * 1.05 + 0.12
+  return { x: shape.x + Math.cos(angle) * distance, z: shape.z + Math.sin(angle) * distance }
+}
+
 /**
  * 还没铺开的那幅布：卷成一捆搁在帐篷脚边（靠外一圈，看得见），
  * 两头用石头压住、中间捆一道绳。
@@ -213,16 +218,12 @@ export function pushCanvasRoll(
   shape: TentShape,
   angle: number,
   fabric: TentFabric = TENT_FABRIC,
+  half = 0.17,
 ): void {
-  const distance = tentRadius(shape, 0) * 1.05 + 0.12
-  const center: Vec3 = [
-    shape.x + Math.cos(angle) * distance,
-    BASE_Y + 0.05,
-    shape.z + Math.sin(angle) * distance,
-  ]
+  const { x, z } = canvasRollSpot(shape, angle)
+  const center: Vec3 = [x, BASE_Y + 0.05, z]
   const sides = 8
   const segments = 6
-  const half = 0.17
   // 卷布横搁在地上（沿切线方向），一头高一头低
   const at = (segment: number, index: number): Vec3 => {
     const along = -half + (segment / segments) * half * 2

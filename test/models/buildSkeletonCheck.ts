@@ -6,7 +6,36 @@
  */
 import type { BufferGeometry } from 'three/webgpu'
 import { bonePoseAt } from '@src/game/core/buildMotion'
+import { HEX_SIZE } from '@src/game/core/hex/coords'
 import type { BuildBone, BuildingParts, FlagGeometry, TreeItem } from '@src/game/models/types'
+
+export function outsideTiles(
+  parts: readonly BuildingParts[],
+  centers: readonly (readonly [number, number])[],
+): string[] {
+  const limit = HEX_SIZE * Math.sqrt(3) / 2
+  const outside: string[] = []
+  for (const item of parts) {
+    for (const geometry of [item.body, item.shadow]) {
+      const p = geometry.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i)
+        const inside = centers.some(([cx, cz]) => {
+          const dx = Math.abs(x - cx)
+          return Math.max(dx, (dx + Math.abs(z - cz) * Math.sqrt(3)) / 2) <= limit
+        })
+        if (inside) continue
+        outside.push(geometry.name)
+        break
+      }
+    }
+  }
+  return outside
+}
+
+export function outsideTile(parts: readonly BuildingParts[]): string[] {
+  return outsideTiles(parts, [[0, 0]])
+}
 
 export interface GeometryDigest {
   readonly vertices: number

@@ -25,6 +25,8 @@ export interface BuildEnter {
   readonly until?: number
   /** 落下的起点高度（世界单位）：fall 用，缺省 `FALL_HEIGHT` */
   readonly drop?: number
+  /** 吊货随 lift 升起时，吊索上端固定，下端跟着货物收起。 */
+  readonly cable?: { readonly top: number; readonly bottom: number }
   /** 落下时的倾角（弧度）：落地前歪着、落定时摆正 —— 长条的件才给 */
   readonly tilt?: number
   /** 落地回弹的幅度（0~1，缺省 1）：0 是落地即停不回弹 —— 轻的装饰件用，别像重料那样砸一下 */
@@ -122,8 +124,13 @@ export function bonePoseAt(enter: BuildEnter, progress: number): BonePose {
       const squash = (enter.settle ?? 1) * SETTLE_SQUASH * (1 - v) ** 2 * Math.cos(v * 3 * Math.PI)
       return { visible: true, lift: 0, scale: 1, scaleY: 1 - squash, tilt: 0, reveal }
     }
-    case 'lift':
-      return { visible: true, lift: -(1 - easeOut(u)) * LIFT_HEIGHT, scale: 1, scaleY: 1, tilt: 0, reveal }
+    case 'lift': {
+      const lift = -(1 - easeOut(u)) * LIFT_HEIGHT
+      if (!enter.cable || enter.cable.top <= enter.cable.bottom) return { ...SETTLED, lift }
+      const { top, bottom } = enter.cable
+      const scaleY = 1 - lift / (top - bottom)
+      return { ...SETTLED, lift: top * (1 - scaleY), scaleY }
+    }
     case 'pop': {
       const scale = easeBack(u)
       return { visible: true, lift: 0, scale, scaleY: scale, tilt: 0, reveal }

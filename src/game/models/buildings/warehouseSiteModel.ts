@@ -1,47 +1,28 @@
-/**
- * 建造中的仓库：同一块地、同一批位置，帐篷立在它自己的前一道工序上 ——
- * 骨架立起、帆布蒙了一半、卷布搁在脚边；货只搬来两箱一桶，吊臂只立起柱和臂、货还没吊上，
- * 木栏插了大半。
- *
- * 位置与比例全部取自 `warehouseStyle.ts`（与建成态共用）；帐篷复用 `tentModel.ts`。
- * 只产出两份几何 —— 本体与阴影（没有门洞暖光，夜里这座工地就是全暗的）。
- */
 import type { BuildingParts } from '@src/game/models/types'
-import { pushFenceSite } from '@src/game/models/kit/fence'
+import { pushFence } from '@src/game/models/kit/fence'
 import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { pushSoftShadow } from '@src/game/models/kit/shadow'
+import { pushCanvasRoll, pushTentCanvas, pushTentFrame } from '@src/game/models/parts/tentModel'
+import { BARRELS, CRATES, FENCE, FENCE_TONE, ROLL_ANGLE, ROLL_SPOT, TENT, WAREHOUSE_TENT } from './warehouseStyle'
 import {
-  pushCanvasRoll,
-  pushTentCanvas,
-  pushTentFrame,
-} from '@src/game/models/parts/tentModel'
-import { BARRELS, CRATES, FENCE, TENT, WAREHOUSE_TENT } from '@src/game/models/buildings/warehouseStyle'
-import {
-  pushCargoHoist,
-  pushWarehouseGoods,
-  pushWarehouseShadow,
-} from '@src/game/models/buildings/warehouseModel'
+  goodsShadow, pushCargoCrate, pushCargoHoistArm, pushCargoHoistPost, pushPallet,
+  pushWarehouseBarrel, WAREHOUSE_SHADOW,
+} from './warehouseModel'
 
-/** 建一座建造中的仓库：本体与阴影，位置都以格心为原点 */
 export function buildWarehouseSiteGeometry(): BuildingParts {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  pushTentFrame(bodyPositions, bodyColors, TENT)
-  pushTentCanvas(bodyPositions, bodyColors, TENT, WAREHOUSE_TENT)
-  pushCanvasRoll(bodyPositions, bodyColors, TENT, 0.35, WAREHOUSE_TENT)
-  pushFenceSite(bodyPositions, bodyColors, FENCE, 5)
-  const goods = {
-    crates: CRATES.slice(0, 2),
-    barrels: BARRELS.slice(0, 1),
-    sacks: [],
-  }
-  pushWarehouseGoods(bodyPositions, bodyColors, goods)
-  pushCargoHoist(bodyPositions, bodyColors, false)
-
-  const shadowPositions: number[] = []
-  pushWarehouseShadow(shadowPositions, goods)
-
+  const p: number[] = [], c: number[] = [], shadow: number[] = []
+  pushTentFrame(p, c, TENT)
+  pushTentCanvas(p, c, TENT, WAREHOUSE_TENT)
+  pushCanvasRoll(p, c, TENT, ROLL_ANGLE, WAREHOUSE_TENT)
+  pushFence(p, c, { ...FENCE, sections: FENCE.sections.slice(0, 1) }, FENCE_TONE)
+  pushPallet(p, c)
+  for (const crate of CRATES.slice(0, 2)) pushCargoCrate(p, c, crate)
+  pushWarehouseBarrel(p, c, BARRELS[0])
+  pushCargoHoistPost(p, c)
+  pushCargoHoistArm(p, c)
+  pushSoftShadow(shadow, [...Object.values(WAREHOUSE_SHADOW), goodsShadow(BARRELS[0]), { ...ROLL_SPOT, radius: 0.16 }])
   return {
-    body: buildingGeometryOf(bodyPositions, bodyColors, 'warehouse-site-body'),
-    shadow: buildingGeometryOf(shadowPositions, [], 'warehouse-site-shadow'),
+    body: buildingGeometryOf(p, c, 'warehouse-site-body'),
+    shadow: buildingGeometryOf(shadow, [], 'warehouse-site-shadow'),
   }
 }
