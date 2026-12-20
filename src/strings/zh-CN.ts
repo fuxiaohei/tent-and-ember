@@ -214,7 +214,7 @@ export const zhCN = {
   /** 调试栏上方的人口栏：经验 / 人口 / 工作 */
   population: {
     group: '小镇状态',
-    name: { people: '人口', jobs: '岗位' },
+    name: { people: '人口 / 居住容量', jobs: '岗位' },
     peopleAria: (value: string) => `人口 ${value}`,
     jobsAria: (working: string, jobs: string) => `岗位 ${working} / ${jobs}`,
   },

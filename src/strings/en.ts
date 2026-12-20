@@ -315,7 +315,7 @@ export const en = {
     group: 'Town status',
     /** 两段名字 */
     name: {
-      people: 'Population',
+      people: 'Population / Housing',
       jobs: 'Jobs',
     },
     /** 人口段的读屏名，如 "Population 0" */

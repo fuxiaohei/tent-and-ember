@@ -166,10 +166,10 @@ button {
   padding: 9px 14px;
 }
 
-/* 人口 card 给足宽度：经验读数与岗位 x/y 不折行 */
+/* 人口 card 给足宽度：经验读数与人口 / 岗位 x/y 不折行 */
 .home_popcard {
   flex-shrink: 0;
-  min-width: 180px;
+  min-width: 220px;
 }
 
 .home_fpscard-row,
@@ -769,9 +769,9 @@ button.home_chron-row-selected:hover {
   white-space: nowrap;
 }
 
-/* 工作段是 "x/y"，留出两位 / 两位的位置 */
+/* 人口 "x / y" 与岗位 "x/y" 留出足够宽度 */
 .home_pop-value-wide {
-  min-width: 5ch;
+  min-width: 7ch;
 }
 
 /* 经验段的读数：不给定宽，紧贴条与间隔线；位数变多时整条微微左伸 */

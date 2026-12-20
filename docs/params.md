@@ -82,7 +82,7 @@
 | `PETITION_XP` | `6` |
 | `PETITION_MOOD` | `5` |
 | `PETITION_FAIL_MOOD` | `-10` |
-| `DEFAULT_POPULATION` | `{"people":0,"working":0,"jobs":0}` |
+| `DEFAULT_POPULATION` | `{"people":0,"capacity":0,"working":0,"jobs":0}` |
 | `VILLAGER_DAY_START_HOUR` | `8` |
 | `VILLAGER_DAY_END_HOUR` | `18` |
 | `DEFAULT_WORK_HOURS` | `{"start":8,"end":18}` |

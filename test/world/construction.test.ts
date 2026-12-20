@@ -251,14 +251,14 @@ describe('建造与住址', () => {
     world.input.place = { building: 'base-camp', coord: camp }
     world.tick()
     expect(world.view().villagers).toHaveLength(0)
-    expect(world.view().population).toEqual({ people: 0, working: 0, jobs: 0 })
+    expect(world.view().population).toEqual({ people: 0, capacity: 0, working: 0, jobs: 0 })
 
     world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
     const grown = world.view()
     expect(grown.villagers).toHaveLength(4)
     for (const villager of grown.villagers) expect(villager.home).toEqual(camp)
-    expect(grown.population).toEqual({ people: 4, working: 0, jobs: 0 })
+    expect(grown.population).toEqual({ people: 4, capacity: 4, working: 0, jobs: 0 })
     // 营地周围站得下：空位圈挂在营地名下、不是营地自己
     expect(grown.villageSpots).toHaveLength(1)
     expect(grown.villageSpots[0]?.home).toEqual(camp)
@@ -286,7 +286,7 @@ describe('建造与住址', () => {
     expect(
       view.villagers.filter((villager) => sameCoord(villager.home, home)).map((v) => v.id),
     ).toEqual([4, 5, 6, 7])
-    expect(view.population).toEqual({ people: 8, working: 0, jobs: 0 })
+    expect(view.population).toEqual({ people: 8, capacity: 8, working: 0, jobs: 0 })
     expect(view.villageSpots).toHaveLength(2)
     expect(view.villageSpots.some((group) => sameCoord(group.home, home))).toBe(true)
     expect(new Set(view.villagers.map((villager) => villager.name)).size).toBe(8)

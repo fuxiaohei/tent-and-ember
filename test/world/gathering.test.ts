@@ -109,7 +109,7 @@ describe('采集与渔场', () => {
     expect(site.startedAt).toBeGreaterThan(placed.seconds)
     expect(site.stage).toBe('foundation')
     expect(site.working).toBe(false)
-    expect(placed.population).toEqual({ people: 4, working: 2, jobs: 2 })
+    expect(placed.population).toEqual({ people: 4, capacity: 4, working: 2, jobs: 2 })
     for (const worker of site.workers) {
       expect(placed.villagers.find((villager) => villager.id === worker.id)?.workplace).toEqual(
         spot,
@@ -136,7 +136,7 @@ describe('采集与渔场', () => {
     expect(done.sites[1]?.stage).toBe('finished')
     expect(done.sites[1]?.working).toBe(false)
     // 人还在岗位上（这一版没有下班），只是不再出来
-    expect(done.population).toEqual({ people: 4, working: 2, jobs: 2 })
+    expect(done.population).toEqual({ people: 4, capacity: 4, working: 2, jobs: 2 })
   })
 
   it('建成的伐木场开始采伐：最近的林地格、白天一小时 1 点，满仓停', () => {

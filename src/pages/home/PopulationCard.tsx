@@ -14,7 +14,7 @@ interface PopulationCardProps {
 }
 
 export function PopulationCard(props: PopulationCardProps) {
-  const people = (): string => String(props.count.people)
+  const people = (): string => `${props.count.people} / ${props.count.capacity}`
   const work = (): string => `${props.count.working}/${props.count.jobs}`
   const xp = (): string => `${props.experience.value} / ${props.experience.cap}`
   /** 条满宽 = 总最大值，刻度与压暗区按当前上限 */
@@ -66,7 +66,7 @@ export function PopulationCard(props: PopulationCardProps) {
           <span class="home_pop-icon">
             <IconPeople size={20} />
           </span>
-          <span class="home_pop-value">{people()}</span>
+          <span class="home_pop-value home_pop-value-wide">{people()}</span>
         </span>
         <span
           class="home_pop-item"

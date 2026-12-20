@@ -5,6 +5,7 @@ import type { Resource } from '@src/ecs'
 import {
   campUpgradeBlock,
   greatCampUpgradeBlock,
+  housingOf,
   isCampBuilding,
   jobSlotsOf,
   lumberUpgradeBlock,
@@ -660,6 +661,11 @@ export function createWorldReader({ required, input }: WorldReaderDeps): () => W
         guests: guestViewOf(arrivalsState, sites, time.seconds),
         population: {
           people: villagers.length,
+          capacity: sites.reduce(
+            (total, site) =>
+              total + (stageAt(site, time.seconds) === 'finished' ? housingOf(site.building) : 0),
+            0,
+          ),
           working: villagers.filter((villager) => villager.workplace !== null).length,
           jobs: sites.reduce((total, site) => total + jobSlotsOf(site.building), 0),
         },

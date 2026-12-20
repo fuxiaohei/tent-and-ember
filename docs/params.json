@@ -691,6 +691,7 @@
       "PETITION_FAIL_MOOD": -10,
       "DEFAULT_POPULATION": {
         "people": 0,
+        "capacity": 0,
         "working": 0,
         "jobs": 0
       },

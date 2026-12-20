@@ -460,14 +460,14 @@ describe('运输与仓储', () => {
     world.input.place = { building: 'lumber-camp', coord: spot }
     world.tick()
     expect(world.view().sites[1]).toMatchObject({ workers: [], startedAt: null })
-    expect(world.view().population).toEqual({ people: 0, working: 0, jobs: 2 })
+    expect(world.view().population).toEqual({ people: 0, capacity: 0, working: 0, jobs: 2 })
 
     world.input.realSeconds = totalGameSecondsOf('base-camp') / GAME_SECONDS_PER_REAL_SECOND
     world.tick()
     const view = world.view()
     expect(view.villagers).toHaveLength(4)
     expect(view.sites[1]?.workers).toHaveLength(2)
-    expect(view.population).toEqual({ people: 4, working: 2, jobs: 2 })
+    expect(view.population).toEqual({ people: 4, capacity: 4, working: 2, jobs: 2 })
   })
 
   it('闲人不够就不开工：第三座伐木场一个工人也派不到，岗位照算', () => {
@@ -490,7 +490,7 @@ describe('运输与仓储', () => {
     expect(lumber).toHaveLength(3)
     expect(lumber.map((site) => site.workers.length)).toEqual([2, 2, 0])
     expect(lumber[2]?.startedAt).toBeNull()
-    expect(view.population).toEqual({ people: 4, working: 4, jobs: 6 })
+    expect(view.population).toEqual({ people: 4, capacity: 4, working: 4, jobs: 6 })
 
     world.input.realSeconds = (24 * 3600) / GAME_SECONDS_PER_REAL_SECOND
     world.tick()

@@ -458,14 +458,14 @@ export const DEFAULT_RESOURCES: ResourceStock = {
   tools: 0,
 }
 
-/** 人口栏的三个数：人口 / 已上工 / 岗位 */
+/** 人口栏的数：人口 / 居住容量 / 已上工 / 岗位 */
 export interface PopulationCount {
   readonly people: number
+  readonly capacity: number
   readonly working: number
   readonly jobs: number
 }
 
-/** 人口栏默认值 */
 /**
  * 特质：每人一档，按外貌种子摇（`traitOf`），现算不入档。
  * 对口建筑干得快 ×1.25；`moodBase` 是 0.3.2-3 心情系统的基准线。
@@ -566,7 +566,7 @@ export const PETITION_MOOD = 5
 /** 落空：提的那个人心情 −这么多 */
 export const PETITION_FAIL_MOOD = -10
 
-export const DEFAULT_POPULATION: PopulationCount = { people: 0, working: 0, jobs: 0 }
+export const DEFAULT_POPULATION: PopulationCount = { people: 0, capacity: 0, working: 0, jobs: 0 }
 
 /** 村民一天在屋外的时段：08:00 出门、18:00 回屋 */
 export const VILLAGER_DAY_START_HOUR = 8
