@@ -573,6 +573,16 @@ func TestBuildRigRenderSmoke(t *testing.T) {
 		t.Fatalf("建输出目录：%v", err)
 	}
 	writeShot(t, filepath.Join(out, "build-rig.png"), img)
+
+	// P9.3 素材层近景：zoom≥0.96（LOD 全开）拍草叶花头与地表细节
+	scene.rig.moveTo(center.X, center.Z)
+	scene.rig.zoomTo(1.0)
+	settleFrames(t, app, scene)
+	img, err = app.GPUReadPixels("id:scene-gpu")
+	if err != nil {
+		t.Fatalf("GPUReadPixels（近景）：%v", err)
+	}
+	writeShot(t, filepath.Join(out, "terrain-layer-close.png"), img)
 }
 
 // writeShot 落一张截图。

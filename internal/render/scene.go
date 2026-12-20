@@ -67,13 +67,15 @@ type Scene struct {
 	palette *terrainPalette
 	seed    uint32
 
-	landCells  []sim.TileCoord
-	waterCells []sim.TileCoord
-	geo        *groundGeometry
-	groundFill *fillLayer
-	lakeFill   *fillLayer
-	fade       *seasonFade
-	lineColors lineColors
+	landCells       []sim.TileCoord
+	waterCells      []sim.TileCoord
+	geo             *groundGeometry
+	groundFill      *fillLayer
+	lakeFill        *fillLayer
+	fade            *seasonFade
+	terrain         *TerrainLayer // P9.3 地形素材层（分带几何 + LOD / 换季状态机）
+	terrainLastTime float64
+	lineColors      lineColors
 
 	// —— P4.3 物件层 ——
 	nature    *natureAssets   // 树套件 / 石模板 / 影盘（Host 装载后送来）
@@ -231,6 +233,24 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 	}
 	s.fadeSeconds = g.Constants.SeasonFadeSeconds
 	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, s.fadeSeconds, s.season)
+	// P9.3 地形素材层：色板 + tiles 就绪后建场挂载（surfaceOf = 老纯色地板的配色，按格与季取）
+	surfaceOf := func(col, row int, terrain string) [3]float64 {
+		return s.palette.colorOf(sim.Terrain(terrain), col, row, s.seed, s.season)
+	}
+	cells := make([]sim.TileCoord, 0, len(s.landCells)+len(s.waterCells))
+	cells = append(cells, s.landCells...)
+	cells = append(cells, s.waterCells...)
+	blocked := BlockedKeysOf(nil, nil)
+	terrainOf := func(col, row int) string {
+		if info, ok := s.tiles.Get(sim.TileCoord{Col: col, Row: row}); ok {
+			return string(info.Terrain)
+		}
+		return ""
+	}
+	layer := NewTerrainLayer(cells, terrainOf, s.seed, func() map[string]bool { return blocked }, 1, surfaceOf)
+	layer.SetZoom(s.rig.zoom)
+	s.terrain = layer
+	// GPU 上传在 maybeBuild（设备与色板都齐才建 GPU 资源）
 }
 
 // setNature 树 / 石 / 影数据装载完成（Host 从 models/ 送来）：批次待重建。
@@ -270,6 +290,11 @@ func (s *Scene) maybeBuild(cx *core.Scope, dev *gpu.Device) {
 	s.renderer = renderer
 	// 渲染器是新建的：GPU 缓冲全空，各节都要重新上传（CPU 侧批次缓存仍可复用，重跑一遍最省事）
 	s.natureDirty, s.sitesDirty, s.roadsDirty, s.villagersDirty = true, true, true, true
+	if s.terrain != nil {
+		if err := renderer.setTerrainLayer(dev, s.terrain); err != nil {
+			log.Printf("tiny-town/render: 地形素材层上传失败：%v", err)
+		}
+	}
 	log.Printf("tiny-town/render: 中间目标 %v · MSAA4x %v · 构建 %v", renderer.targetFormat, renderer.msaa, time.Since(buildStart))
 }
 
@@ -500,6 +525,13 @@ func (s *Scene) drawLocked(frame *gpu.Frame) {
 			writeHaloVertices(s.haloSpots, rightX, rightY, rightZ, upX, upY, upZ),
 			fireHaloOpacity(s.nightness, 1))
 	}
+	// 地形素材层：LOD 淡变缓动（sceneTime 差近似真实秒）+ 换季 settle（与树同一条 blend）
+	if s.terrain != nil {
+		s.terrain.SetZoom(s.rig.zoom)
+		s.terrain.Advance(s.sceneTime - s.terrainLastTime)
+		s.terrain.Settle(s.fade.blend)
+	}
+	s.terrainLastTime = s.sceneTime
 	err := s.renderer.draw(frame, s.camera(), animState{
 		time:        s.sceneTime,
 		seasonBlend: s.fade.blend,
@@ -981,6 +1013,9 @@ func (s *Scene) SetSeason(season sim.SeasonKind) {
 		return
 	}
 	s.season = season
+	if s.terrain != nil {
+		s.terrain.RecolorNext(string(season))
+	}
 	if s.fade == nil {
 		return
 	}
@@ -1146,6 +1181,35 @@ func (s *Scene) SetRevealOf(revealOf func(x, z float64) float64) {
 	s.revealOf = revealOf
 }
 
+// SetTerrainLayer 挂地形素材层（P9.3）：tiles/covers 就绪后调，整层上传 GPU 批次。
+func (s *Scene) SetTerrainLayer(dev *gpu.Device, layer *TerrainLayer) {
+	if s.disposed {
+		return
+	}
+	s.terrain = layer
+	if s.renderer != nil {
+		if err := s.renderer.setTerrainLayer(dev, layer); err != nil {
+			log.Printf("tiny-town/render: 地形素材层上传失败：%v", err)
+		}
+	}
+}
+
+// refreshTerrainBlocked 建筑 / 田地占的格变了：重建受影响的带。
+func (s *Scene) refreshTerrainBlocked(sites []game.SiteOnIsland, fields []sim.FarmFieldView) {
+	if s.terrain == nil {
+		return
+	}
+	siteKeys := make([]sim.TileCoord, 0, len(sites))
+	for _, site := range sites {
+		siteKeys = append(siteKeys, site.Coord)
+	}
+	fieldKeys := make([]sim.TileCoord, 0, len(fields))
+	for _, field := range fields {
+		fieldKeys = append(fieldKeys, field.Coord)
+	}
+	s.terrain.SetBlocked(BlockedKeysOf(siteKeys, fieldKeys))
+}
+
 // SetSites 同步工地：新落 / 换阶段时重挂这一格的几何，其余不动。P4.4 实现，先收状态。
 // 只在站点内容真变时置脏（连带院树→nature、院路→roads）。
 func (s *Scene) SetSites(sites []game.SiteOnIsland) {
@@ -1173,6 +1237,7 @@ func (s *Scene) SetSites(sites []game.SiteOnIsland) {
 		}
 	}
 	s.sites = sites
+	s.refreshTerrainBlocked(sites, s.fields)
 	// 院子变了路就重铺（泥痕在院子边界上停住，TS rebuildRoads）；建筑批次也跟着重建。
 	// 只在几何真变时置脏（4.8 性能修 round 2）：只比几何四字段——Working/Paused/WorkNow
 	// 是逐帧状态（工人出没/时段），变了不该重建几何批；此前整结构 DeepEqual 被状态帧
@@ -1249,6 +1314,7 @@ func (s *Scene) SetFields(fields []sim.FarmFieldView) {
 		return
 	}
 	s.fields = fields
+	s.refreshTerrainBlocked(s.sites, fields)
 	s.fieldsDirty = true
 }
 

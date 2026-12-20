@@ -43,7 +43,10 @@ func fakeTri(ambient, diffuse float64, positions, colors []float32, a, b, c [3]f
 		length = 1
 	}
 	nx, ny, nz = nx/length, ny/length, nz/length
-	if hint != nil && nx*hint[0]+ny*hint[1]+nz*hint[2] < 0 {
+	// hint 翻法线：法线与 hint 反向才翻。理论垂直（dot = 0）不翻——但竖直面的点积
+	// 在 ±1e-16 尺度上是浮点噪声（TS Math.hypot 与 Go 开方的归一 ulp 差会让符号分岔），
+	// 噪声级负值钉为不翻（P9.3 ③ 对拍差异的根因：quad 竖直面翻转分支分岔）。
+	if hint != nil && nx*hint[0]+ny*hint[1]+nz*hint[2] < -1e-12 {
 		nx, ny, nz = -nx, -ny, -nz
 	}
 	light := math.Max(0, nx*modelLight[0]+ny*modelLight[1]+nz*modelLight[2])

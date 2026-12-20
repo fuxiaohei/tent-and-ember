@@ -971,3 +971,103 @@ var (
 	donkeyWGSL         = figureWGSL(14)
 	donkeyShadowWGSL   = figureShadowWGSL(14)
 )
+
+// terrainSurfaceWGSL 是地形素材层的表面材质（TS render/terrainSurfaceMaterial.ts 逐项直译）：
+// 换季淡变（color/colorNext 按 blend）+ 昼夜色调（tint）+ 水面顶点（waterMix 1）的漂移波光。
+// 波光是世界坐标的两层 mx_noise_float（跨格连续），噪声尺度按一格大小定；
+// frozen 是冰封程度（0 = 水、1 = 冰）：冻上波光就停，与湖面（lakeWGSL）同一条口径。
+const terrainSurfaceWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + perlinWGSL + `
+struct SurfaceVIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) color: vec3<f32>,
+  @location(2) color_next: vec3<f32>,
+  @location(3) water_mix: f32,
+}
+struct VOut {
+  @builtin(position) clip: vec4<f32>,
+  @location(0) color: vec3<f32>,
+  @location(1) color_next: vec3<f32>,
+  @location(2) world: vec3<f32>,
+  @location(3) water_mix: f32,
+}
+@vertex
+fn vs_main(in: SurfaceVIn) -> VOut {
+  var out: VOut;
+  let world = draw_u.model * vec4<f32>(in.pos, 1.0);
+  out.clip = camera.view_proj * world;
+  out.color = in.color;
+  out.color_next = in.color_next;
+  out.world = world.xyz;
+  out.water_mix = in.water_mix;
+  return out;
+}
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+  let drift = vec3<f32>(anim.time * 0.12, anim.time * 0.07, 0.0);
+  let coarse = mx_perlin_noise_float(in.world * 5.5 + drift) * 0.5 + 0.5;
+  let detail = mx_perlin_noise_float(in.world * 12.0 + drift * -1.3 + vec3<f32>(11.2, 4.7, 0.0)) * 0.5 + 0.5;
+  let glint = smoothstep(0.48, 0.68, coarse) * smoothstep(0.52, 0.78, detail) * 0.28
+    * (1.0 - anim.lake_frozen) * in.water_mix;
+  let blended = mix(in.color, in.color_next, anim.season_blend);
+  let out_color = (blended + vec3<f32>(0.55, 0.9, 1.0) * glint) * draw_u.tint.rgb;
+  return vec4<f32>(out_color, draw_u.tint.a);
+}
+`
+
+// bladeWGSL 是草叶 / 花头的实例材质（TS render/bladeMaterial.ts 逐项直译）：
+// 单件几何画 N 遍，弯（bladeLean 按柔度平方）、摆（bladeWind 与树冠同一套通道）都在 shader 里走；
+// 颜色是根 / 尖（花瓣 / 花心）两档按 bladeMix.y 渐变，换季走「当前 / 换之后」两份实例色按 blend 淡；
+// 明暗烘在单件顶点色（color）里，昼夜色调乘 tint。实例属性经 slot1（StepInstance），
+// location 3-6 是模型矩阵、7 起是倒幅 / 风摆 / 四组实例色（bladeModel 的打包布局）。
+const bladeInstanceWGSL = `
+struct BladeInstance {
+  @location(3) model0: vec4<f32>,
+  @location(4) model1: vec4<f32>,
+  @location(5) model2: vec4<f32>,
+  @location(6) model3: vec4<f32>,
+  @location(7) lean: vec2<f32>,
+  @location(8) wind: vec3<f32>,
+  @location(9) color_a: vec3<f32>,
+  @location(10) color_b: vec3<f32>,
+  @location(11) color_a_next: vec3<f32>,
+  @location(12) color_b_next: vec3<f32>,
+}
+`
+const bladeWGSL = render3d.CameraWGSL + animWGSL + drawUWGSL + bladeInstanceWGSL + `
+struct BladeVIn {
+  @location(0) pos: vec3<f32>,
+  @location(1) color: vec3<f32>,
+  @location(2) blade_mix: vec2<f32>,
+}
+struct VOut {
+  @builtin(position) clip: vec4<f32>,
+  @location(0) color: vec3<f32>,
+}
+@vertex
+fn vs_main(in: BladeVIn, inst: BladeInstance) -> VOut {
+  var out: VOut;
+  let model = mat4x4<f32>(inst.model0, inst.model1, inst.model2, inst.model3);
+  let wave = anim.time * inst.wind.z + inst.wind.x;
+  let flex = in.blade_mix.x;
+  let bend = vec3<f32>(inst.lean.x, 0.0, inst.lean.y) * (flex * flex);
+  let sway_x = sin(wave) * inst.wind.y * flex;
+  let sway_z = sin(wave * 0.73 + 1.7) * (inst.wind.y * 0.55) * flex;
+  let offset = bend + vec3<f32>(sway_x, 0.0, sway_z);
+  // LOD 生长：grow = draw_u.tint.a（与 surface 的 fade 同源）——0 = 贴地不见，1 = 原高。
+  // instanceMatrix 已把位置转到世界（弯、摆都走世界轴，与树摆一致）。
+  // 注意：TS 是 positionLocal.add(offset)（offset 被 instanceMatrix 的 yaw 旋转），
+  // 这里在世界空间加（bladeLean 已预旋到世界 xz：leanX=cos(yaw)×lean）——语义待 G2 截图对照定夺。
+  let grow = draw_u.tint.a;
+  let local = in.pos * vec3<f32>(1.0, grow, 1.0);
+  let world = model * vec4<f32>(local, 1.0) + vec4<f32>(offset * grow, 0.0);
+  out.clip = camera.view_proj * world;
+  let a = mix(inst.color_a, inst.color_a_next, anim.season_blend);
+  let b = mix(inst.color_b, inst.color_b_next, anim.season_blend);
+  out.color = mix(a, b, in.blade_mix.y) * in.color * draw_u.tint.rgb;
+  return out;
+}
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4<f32> {
+  return vec4<f32>(in.color, draw_u.tint.a);
+}
+`

@@ -57,7 +57,7 @@ func tileTint(palette TerrainTileColors, color [3]float64, weight float64) [3]fl
 	if palette.Snow <= 0 {
 		return color
 	}
-	snow := hexLinear("#eef2f4") // kit/palette 的 PALETTE.snow
+	snow := hexLinear("#e8eef2") // kit/palette 的 PALETTE.snow
 	k := palette.Snow * weight
 	return [3]float64{
 		color[0] + (snow[0]-color[0])*k,
@@ -154,7 +154,7 @@ func PushWaterSlab(ctx *TileCtx, surface, surfaceDeep [3]float64, top float64) {
 	}
 	mottle := func(bias float64) [3]float64 { return waterMottleT(surface, surfaceDeep, ctx.Seed, bias) }
 	// 贴岸浪沫：同一片水色往雪白提一小截，逐块抖开
-	snow := hexLinear("#eef2f4")
+	snow := hexLinear("#e8eef2")
 	foam := [3]float64{
 		surface[0] + (snow[0]-surface[0])*0.4,
 		surface[1] + (snow[1]-surface[1])*0.4,

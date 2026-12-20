@@ -49,14 +49,17 @@ func itoa2(v int) string {
 }
 
 // HexCorners 是六边形的 6 个角（30° + 60°i；角 4 朝 -z，尖朝上）。
-var HexCorners = func() [6]HexPoint {
-	var corners [6]HexPoint
-	for i := 0; i < 6; i++ {
-		angle := math.Pi/6 + (math.Pi/3)*float64(i)
-		corners[i] = HexPoint{X: math.Cos(angle) * HexSize, Z: math.Sin(angle) * HexSize}
-	}
-	return corners
-}()
+// 值是 TS `core/hex/coords` 的 HEX_CORNERS 逐位字面（JS Math.cos/sin(π/6+π/3·i)）——
+// Go math.Cos 与 JS Math.cos 有 ulp 差，几何输入不逐位一致会让 fakeTri 的 hint 翻法线
+// 在「理论 dot=0」的竖直面上分支分岔（P9.3 ③ 对拍差异的根因），角点必须与 TS 同源逐位。
+var HexCorners = [6]HexPoint{
+	{X: 0.8660254037844387, Z: 0.49999999999999994},
+	{X: 6.123233995736766e-17, Z: 1},
+	{X: -0.8660254037844385, Z: 0.5000000000000003},
+	{X: -0.8660254037844388, Z: -0.4999999999999997},
+	{X: -1.8369701987210297e-16, Z: -1},
+	{X: 0.8660254037844384, Z: -0.5000000000000004},
+}
 
 // NeighborEven 是偶数行的邻居偏移：0=E, 1=SE, 2=SW, 3=W, 4=NW, 5=NE。
 var NeighborEven = [6][2]int{

@@ -83,6 +83,11 @@ type sceneRenderer struct {
 	encodePass *render3d.ToneMapPass
 
 	groundPipeline, groundRevealPipeline, lakePipeline, linePipeline *gpu.Pipeline
+	terrainSurfacePipeline, bladePipeline                            *gpu.Pipeline
+	terrainDrawBuf                                                   *gpu.Buffer
+	terrainDrawGroup                                                 *gpu.BindGroup
+	terrainBands                                                     []terrainBandGPU
+	terrainLayer                                                     *TerrainLayer
 	// P4.3 物件层：树（风摆）/ 贴地影（alpha 混合）两条新管线；石 / 路复用地面管线。
 	treePipeline, shadowPipeline *gpu.Pipeline
 	// P4.4-2 火光系统：门帘 / 旗（swayWGSL 两档风）、火苗、光池、门洞暖光。
@@ -205,6 +210,12 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	}
 	identity := identityMat4
 	if r.whiteDrawBuf, err = newUniform("tiny-town.render.draw.white", drawSize, encodeDraw(nil, identity, [4]float32{1, 1, 1, 1})); err != nil {
+		return nil, err
+	}
+	if r.terrainDrawBuf, err = newUniform("tiny-town.render.draw.terrain", drawSize, encodeDraw(nil, identity, [4]float32{1, 1, 1, 1})); err != nil {
+		return nil, err
+	}
+	if r.terrainDrawGroup, err = uniformGroup("tiny-town.render.draw.terrain.group", drawLayout, r.terrainDrawBuf, drawSize); err != nil {
 		return nil, err
 	}
 	if r.whiteDrawGroup, err = uniformGroup("tiny-town.render.draw.white.group", drawLayout, r.whiteDrawBuf, drawSize); err != nil {
@@ -391,6 +402,18 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 	// 贴地影：alpha 混合、不写深度（被树石挡住的部分靠深度测试裁）
 	if r.shadowPipeline, err = build("shadow", shaderWithDayEncode(shadowWGSL, encode),
 		[]gpu.VertexBufferLayout{posBuffer}, layouts, false, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	// 地形素材层：surface 批（换季淡变 + 昼夜 + 波光；alpha 淡入）+ 草叶花头实例批（弯摆吃风）
+	terrainColorNext := gpu.VertexBufferLayout{Stride: 12, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 2}}}
+	terrainWater := gpu.VertexBufferLayout{Stride: 4, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 3}}}
+	bladeMixBuffer := gpu.VertexBufferLayout{Stride: 8, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x2, Offset: 0, Location: 2}}}
+	if r.terrainSurfacePipeline, err = build("terrain.surface", shaderWithDayEncode(terrainSurfaceWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, terrainColorNext, terrainWater}, layouts, true, gpu.BlendAlpha()); err != nil {
+		return nil, err
+	}
+	if r.bladePipeline, err = build("blade", shaderWithDayEncode(bladeWGSL, encode),
+		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, bladeMixBuffer, bladeInstanceLayout()}, layouts, true, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// P4.4-2：门帘 / 旗吃风（swayWGSL 两档风常量，不透明双面）、火苗 / 光池 / 门光
@@ -800,6 +823,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 		pass.SetVertexBuffer(1, r.lineBoundaryReveal, 0)
 		r.drawCounted(pass, r.lineBoundaryCount, 0)
 	}
+	r.drawTerrainLayer(dev, pass, anim)
 	if r.props != nil {
 		r.drawProps(pass, r.props)
 	}
