@@ -1,386 +1,185 @@
-/**
- * 工坊的构件画法：帐篷 + 打铁的家当（矮灶、铁砧、工作台、工具架、矿石筐）。
- *
- * 建成态（`buildWorkshopGeometry`）：灶膛烧着（`pushWorkshopFlame` + 夜里的光池），
- * 铁砧上搁着一块烧红的坯料，架上挂着三件打好的工具 ——「工具」这种资源就是这么攒出来的。
- * 建造中（`buildWorkshopSiteGeometry`，在 `workshopSiteModel.ts`）：
- * 帐篷立起、灶只砌了台、砧还是木墩、台子只搭了一半，工具都还没打出来。
- *
- * 比例：家当都比帐篷小一档，件与件之间留出空地 —— 首版家当跟帐篷一样大、全挤在中间。
- *
- * 件都拆成一把把 push 函数（灶分台 / 后墙 / 两帮 / 煤 / 坯料，砧分墩 / 砧体 / 坯料 / 锤，
- * 台与架分架身 / 一件件工具），建成态与施工骨架（`workshopBuildModel.ts`）共用同一份画法，不另画一套。
- */
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import {
-  pushBeam,
-  pushDisc,
-  pushPebble,
-  pushRingBand,
-  pushSlab,
-} from '@src/game/models/kit/primitives'
-import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
-import { pushFence } from '@src/game/models/kit/fence'
-import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import type { FinishedBuilding } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { GLOW_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
+import { pushBeam, pushSlab, wrap } from '@src/game/models/kit/primitives'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { IRON_COLORS } from '@src/game/models/nature/depositModel'
-import { pushStump } from '@src/game/models/buildings/greatCampModel'
-import {
-  ANVIL,
-  BASKET,
-  BENCH,
-  COAL,
-  FENCE,
-  FORGE,
-  HOT_IRON,
-  IRON_DARK,
-  RACK,
-  STUMP,
-  TENT,
-  TREES,
-  WOOD,
-  WOOD_DEEP,
-  WORKSHOP_TENT,
-} from './workshopStyle'
+import type { FinishedBuilding } from '@src/game/models/types'
+import { tradeYardParts } from './tradeYard'
+import { ironFrame, IRON_TENT as F, METAL as M, pushOreBasket, pushPickHead } from './ironYard'
+import { ANVIL, BASKET, BENCH, COAL, FIREBRICK, FORGE, HEAT, TOOLS, YARD } from './workshopStyle'
 
-const C = PALETTE
+const forge = ironFrame(FORGE), anvil = ironFrame(ANVIL), bench = ironFrame(BENCH)
+const { bed, lintel } = FORGE
+const { top, rail } = BENCH
 
-/** 矮灶的石台：灶膛的底 */
-export function pushForgeBase(positions: number[], colors: number[]): void {
-  pushSlab(positions, colors, [FORGE.x, BASE_Y + 0.003 + 0.075, FORGE.z], [0.26, 0.05, 0.22], FORGE.yaw, C.stone)
-}
-
-/** 灶的后墙：下层一道、上头收窄压一层 */
-export function pushForgeBack(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  const [bx, bz] = at(-0.09, 0)
-  pushSlab(positions, colors, [bx, y + 0.155, bz], [0.11, 0.13, 0.28], FORGE.yaw, C.stone)
-  pushSlab(positions, colors, [bx, y + 0.255, bz], [0.085, 0.085, 0.23], FORGE.yaw, C.stoneDark)
-}
-
-/** 灶膛的两帮：把膛围出个口 */
-export function pushForgeWalls(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
+export function pushHearth(p: number[], c: number[]) {
+  pushSlab(p, c, forge(0, 0.042, 0), [0.443, 0.084, 0.365], FORGE.yaw, M.dark)
   for (const side of [-1, 1]) {
-    const [sx, sz] = at(0.025, side * 0.105)
-    pushSlab(positions, colors, [sx, y + 0.145, sz], [0.2, 0.11, 0.065], FORGE.yaw, C.stoneDark)
+    pushSlab(p, c, forge(side * 0.108, (bed + 0.084) / 2, 0), [0.209, bed - 0.084, 0.348], FORGE.yaw, FIREBRICK)
+  }
+  pushSlab(p, c, forge(0, bed, 0.025), [0.283, 0.012, 0.28], FORGE.yaw, COAL)
+}
+
+export function pushForgeBack(p: number[], c: number[]) {
+  pushSlab(p, c, forge(0, (bed + lintel) / 2, -0.133), [0.378, lintel - bed, 0.078], FORGE.yaw, FIREBRICK)
+}
+
+export function pushJamb(p: number[], c: number[], side: number) {
+  const h = (lintel - bed) / 3
+  for (let i = 0; i < 3; i++) {
+    pushSlab(p, c, forge(side * 0.165, bed + h * (i + 0.5), 0.032), [0.074, h - 0.002, 0.253],
+      FORGE.yaw, i === 1 ? M.copper : C.flag)
+  }
+  pushSlab(p, c, forge(side * 0.17, bed + 0.028, 0.036), [0.092, 0.06, 0.278], FORGE.yaw, M.steel)
+}
+
+/** 炉罩四片斜板向上收进烟道，顶口露出内衬。 */
+export function pushHood(p: number[], c: number[]) {
+  const ring = (y: number, w: number, d: number) => [forge(w, y, d), forge(-w, y, d), forge(-w, y, -d), forge(w, y, -d)]
+  const base = ring(lintel, 0.226, 0.189), band = ring(lintel + 0.056, 0.226, 0.189)
+  const neck = ring(0.603, 0.095, 0.086), cap = ring(0.695, 0.095, 0.086)
+  const opening = ring(lintel, 0.128, 0.094)
+  wrap(p, c, base, band, F.band)
+  wrap(p, c, band, neck, M.steel)
+  wrap(p, c, neck, cap, M.dark)
+  const rim = ring(0.695, 0.115, 0.104), lip = ring(0.746, 0.115, 0.104), hole = ring(0.746, 0.072, 0.062)
+  wrap(p, c, rim, lip, M.copper)
+  wrap(p, c, [...opening].reverse(), ring(0.603, 0.072, 0.062).reverse(), COAL)
+  wrap(p, c, ring(0.603, 0.072, 0.062).reverse(), [...hole].reverse(), COAL)
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4
+    quadSide(p, c, lip[i]!, lip[j]!, hole[j]!, hole[i]!, F.trim, 1, [0, 1, 0])
+    quadSide(p, c, rim[i]!, rim[j]!, cap[j]!, cap[i]!, M.dark, 1, [0, -1, 0])
+    quadSide(p, c, base[i]!, base[j]!, opening[j]!, opening[i]!, COAL, 1, [0, -1, 0])
+  }
+  for (const u of [-0.169, 0, 0.169]) {
+    pushBeam(p, c, forge(u, lintel + 0.028, 0.184), forge(u, lintel + 0.028, 0.201), 0.018, M.dark, 6, F.trim)
   }
 }
 
-/** 膛里的煤：三块压在灶底 */
-export function pushForgeCoal(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  for (const [dx, dz, r] of [
-    [0.02, -0.02, 0.042],
-    [0.05, 0.03, 0.036],
-    [-0.01, 0.028, 0.032],
-  ] as const) {
-    const [cx, cz] = at(dx, dz)
-    pushPebble(positions, colors, cx, cz, r, r * 0.75, COAL, y + 0.1)
+export function pushCoals(p: number[], c: number[]) {
+  for (let i = -1; i <= 1; i++) {
+    pushSlab(p, c, forge(i * 0.074, bed + 0.031, 0.063), [0.066, 0.05, 0.146], FORGE.yaw + i * 0.06, COAL)
   }
 }
-
-/** 膛里两块烧红的坯料：这座建筑的点缀色 */
-export function pushForgeBillet(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  for (const [dx, dz, r] of [
-    [0.038, 0, 0.03],
-    [0, -0.026, 0.024],
-  ] as const) {
-    const [cx, cz] = at(dx, dz)
-    pushPebble(positions, colors, cx, cz, r, r * 0.8, HOT_IRON, y + 0.105)
-  }
-}
-
-/** 铁砧的砧体：宽面 → 收腰 → 宽座 + 锤角，靠腰身的凹凸出轮廓，不靠色（墩与坯料另件） */
-export function pushAnvilBase(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(ANVIL.x, ANVIL.z, ANVIL.yaw)
-  pushSlab(positions, colors, [ANVIL.x, y + 0.17, ANVIL.z], [0.19, 0.04, 0.135], ANVIL.yaw, IRON_DARK)
-  pushSlab(positions, colors, [ANVIL.x, y + 0.22, ANVIL.z], [0.075, 0.065, 0.07], ANVIL.yaw, IRON_DARK)
-  pushSlab(positions, colors, [ANVIL.x, y + 0.275, ANVIL.z], [0.24, 0.04, 0.1], ANVIL.yaw, IRON_DARK)
-  const [hx, hz] = at(0.15, 0)
-  pushSlab(positions, colors, [hx, y + 0.28, hz], [0.105, 0.035, 0.052], ANVIL.yaw, IRON_DARK, -0.32)
-}
-
-/** 砧上一块烧红的坯料 */
-export function pushAnvilIron(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(ANVIL.x, ANVIL.z, ANVIL.yaw)
-  const [ix, iz] = at(-0.01, 0.012)
-  pushSlab(positions, colors, [ix, y + 0.31, iz], [0.09, 0.025, 0.048], ANVIL.yaw + 0.35, HOT_IRON)
-}
-
-/** 搁在墩边的锤：柄斜搭、锤头压在砧角旁 */
-export function pushAnvilHammer(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(ANVIL.x, ANVIL.z, ANVIL.yaw)
-  const [fx, fz] = at(-0.12, 0.085)
-  const [tx, tz] = at(-0.06, 0.05)
-  pushBeam(positions, colors, [fx, y + 0.01, fz], [tx, y + 0.2, tz], 0.013, WOOD, 6, C.endGrain)
-  pushSlab(positions, colors, [tx, y + 0.215, tz], [0.045, 0.055, 0.04], ANVIL.yaw + 1.2, IRON_DARK)
-}
-
-/** 工作台的架身：两条腿顶一块厚板台面 */
-export function pushWorkbenchFrame(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
+export function pushHotBars(p: number[], c: number[]) {
   for (const side of [-1, 1]) {
-    const [lx, lz] = at(side * 0.18, 0)
-    pushBeam(positions, colors, [lx, y, lz], [lx, y + 0.2, lz], 0.022, WOOD_DEEP, 6, C.endGrain)
+    pushSlab(p, c, forge(side * 0.051, bed + 0.075, 0.098), [0.053, 0.038, 0.191], FORGE.yaw, HEAT)
   }
-  pushSlab(positions, colors, [BENCH.x, y + 0.225, BENCH.z], [0.46, 0.045, 0.19], BENCH.yaw, WOOD)
+}
+export function forgeFire(name: string) {
+  const flame: number[] = [], heights: number[] = [], cores: number[] = []
+  pushFlame(flame, heights, cores)
+  for (let i = 0; i < flame.length; i++) flame[i]! *= 0.75
+  const [x, y, z] = forge(0, bed + 0.057, 0.089)
+  const glow: number[] = [], tint: number[] = []
+  pushGlow(glow, tint, x, z, 0.329, GLOW_Y)
+  return { flame: flameGeometryOf(flame, heights, cores, `${name}-flame`), flameAt: { x, y, z },
+    glow: buildingGeometryOf(glow, tint, `${name}-glow`) }
 }
 
-/** 台上的两件工具：装好柄的铁头工具与一把木槌（柄斜搁台面，头压在柄尾） */
-const BENCH_TOOLS = [
-  { from: [-0.09, -0.03], to: [0.06, -0.015], radius: 0.012, headY: 0.29, head: [0.042, 0.042, 0.07], headYaw: 0.1, headColor: IRON_DARK },
-  { from: [-0.12, 0.055], to: [0.015, 0.065], radius: 0.011, headY: 0.288, head: [0.05, 0.045, 0.05], headYaw: 1.35, headColor: WOOD_DEEP },
-] as const
-
-/** 台上工具的件数：施工动画按这个件数排队 */
-export const BENCH_TOOL_COUNT = BENCH_TOOLS.length
-
-/** 台上的一件工具：`index` 按 `BENCH_TOOLS` 表 —— 施工动画一件件搁时用 */
-export function pushWorkbenchTool(positions: number[], colors: number[], index: number): void {
-  const tool = BENCH_TOOLS[index]
-  if (tool === undefined) return
-  const y = BASE_Y + 0.003
-  const at = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
-  const [fx, fz] = at(tool.from[0], tool.from[1])
-  const [tx, tz] = at(tool.to[0], tool.to[1])
-  pushBeam(positions, colors, [fx, y + 0.27, fz], [tx, y + 0.27, tz], tool.radius, WOOD, 6, C.endGrain)
-  pushSlab(positions, colors, [tx, y + tool.headY, tz], tool.head, BENCH.yaw + tool.headYaw, tool.headColor)
+export function pushStump(p: number[], c: number[]) {
+  pushBeam(p, c, anvil(0, 0, 0), anvil(0, ANVIL.stump, 0), 0.134, C.bark, 9, C.endGrain)
+  for (const y of [0.025, 0.105]) pushBeam(p, c, anvil(0, y, 0), anvil(0, y + 0.024, 0), 0.138, M.dark, 9)
 }
-
-/** 工具架的架身：两根立杆挑一根横梁（挂着的工具另由 `pushToolRackTool` 一件件挂上） */
-export function pushToolRackFrame(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(RACK.x, RACK.z, RACK.yaw)
+export function pushAnvil(p: number[], c: number[]) {
+  const { face, stump, yaw } = ANVIL
+  const ring = (y: number, w: number, d: number) => [anvil(w, y, d), anvil(-w, y, d), anvil(-w, y, -d), anvil(w, y, -d)]
+  const foot = ring(stump + 0.033, 0.122, 0.086), waist = ring(stump + 0.082, 0.057, 0.047)
+  const shoulder = ring(face - 0.068, 0.142, 0.066)
+  wrap(p, c, foot, waist, M.steel)
+  wrap(p, c, waist, shoulder, M.dark)
+  pushSlab(p, c, anvil(0, stump + 0.0165, 0), [0.244, 0.033, 0.172], yaw, M.dark)
+  pushSlab(p, c, anvil(-0.01, face - 0.04, 0), [0.31, 0.056, 0.137], yaw, M.steel)
+  pushSlab(p, c, anvil(-0.01, face - 0.006, 0), [0.317, 0.012, 0.143], yaw, M.edge)
+  const horn = (u: number, d: number, h: number) => [anvil(u, face, d), anvil(u, face, -d),
+    anvil(u, face - h, -d), anvil(u, face - h, d)]
+  const tip = horn(0.267, 0.008, 0.011)
+  wrap(p, c, horn(0.144, 0.066, 0.066), tip, M.edge)
+  quadSide(p, c, tip[0]!, tip[1]!, tip[2]!, tip[3]!, M.steel, 1, [Math.cos(yaw), 0, Math.sin(yaw)])
+}
+export function pushBillet(p: number[], c: number[]) {
+  pushSlab(p, c, anvil(-0.012, ANVIL.face + 0.017, 0), [0.195, 0.034, 0.065], ANVIL.yaw + 0.21, HEAT)
+}
+export function pushHammer(p: number[], c: number[]) {
+  const y = ANVIL.face + 0.115
+  pushSlab(p, c, anvil(-0.067, y, 0), [0.115, 0.122, 0.108], ANVIL.yaw, M.dark)
   for (const side of [-1, 1]) {
-    const [px, pz] = at(side * 0.21, 0)
-    pushBeam(positions, colors, [px, y, pz], [px, y + 0.42, pz], 0.022, WOOD_DEEP, 6, C.endGrain)
+    pushSlab(p, c, anvil(-0.067, y + side * 0.071, 0), [0.125, 0.02, 0.118], ANVIL.yaw, M.edge)
   }
-  const [l0x, l0z] = at(-0.24, 0)
-  const [l1x, l1z] = at(0.24, 0)
-  pushBeam(positions, colors, [l0x, y + 0.415, l0z], [l1x, y + 0.415, l1z], 0.022, WOOD, 6, C.endGrain)
+  pushBeam(p, c, anvil(-0.067, y, -0.061), anvil(-0.067, y, 0.061), 0.024, C.woodDark, 7, F.trim)
+  const handle = (s: number) => anvil(-0.067 + s * 0.306, y + s * 0.139, 0)
+  pushBeam(p, c, handle(0), handle(1), 0.021, C.woodLight, 6)
+  pushBeam(p, c, handle(0.61), handle(1.02), 0.029, M.grip, 7, F.trim)
+  for (const t of [0.19, 0.62, 0.957]) pushBeam(p, c, handle(t), handle(t + 0.05), 0.033, F.trim, 6)
 }
 
-/** 架上挂着的三件工具：锤、斧、锯 —— 件件只是「工具」这种资源的一件，不分具体名目 */
-const RACK_TOOLS = [
-  // 锤：横头；斧：立刃、宽面朝着主视角；锯：薄板也朝主视角 —— 件件轮廓不同，远看才不是三个桶
-  { dx: -0.13, head: [0.085, 0.035, 0.042], yaw: 1.35 },
-  { dx: 0, head: [0.026, 0.1, 0.085], yaw: 1.29 },
-  { dx: 0.13, head: [0.1, 0.042, 0.012], yaw: 2.86 },
-] as const
-
-/** 架上工具的件数：施工动画按这个件数排队 */
-export const RACK_TOOL_COUNT = RACK_TOOLS.length
-
-/** 架上挂着的一件工具：`index` 按 `RACK_TOOLS` 表 —— 施工动画一件件挂时用 */
-export function pushToolRackTool(positions: number[], colors: number[], index: number): void {
-  const tool = RACK_TOOLS[index]
-  if (tool === undefined) return
-  const y = BASE_Y + 0.003
-  const at = localFrame(RACK.x, RACK.z, RACK.yaw)
-  const [gx, gz] = at(tool.dx, 0.012)
-  pushBeam(positions, colors, [gx, y + 0.405, gz], [gx, y + 0.25, gz], 0.011, WOOD, 6, C.endGrain)
-  pushSlab(positions, colors, [gx, y + 0.23, gz], tool.head, RACK.yaw + tool.yaw, IRON_DARK)
+export function pushBenchLeg(p: number[], c: number[], side: number) {
+  const x = side * 0.218
+  pushSlab(p, c, bench(x, 0.062, 0), [0.054, 0.124, 0.197], BENCH.yaw, C.woodDark)
+  pushBeam(p, c, bench(x, 0.1, -0.076), bench(x, rail + 0.062, -0.076), 0.024, C.wood, 6, C.endGrain)
 }
-
-/** 矿石筐：藤筐装着从采矿场运来的铁矿石，筐口一道麻绳箍（筐身与采土场同画法、内容不同） */
-export function pushOreBasket(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushBeam(
-    positions,
-    colors,
-    [BASKET.x, y, BASKET.z],
-    [BASKET.x, y + BASKET.height, BASKET.z],
-    BASKET.radius,
-    C.endGrain,
-    8,
-    C.woodLight,
-  )
-  pushRingBand(
-    positions,
-    colors,
-    BASKET.x,
-    BASKET.z,
-    BASKET.radius * 0.92,
-    BASKET.radius * 1.08,
-    y + BASKET.height * 0.86,
-    8,
-    C.rope,
-  )
-  const lumps = [
-    { dx: -0.026, dz: -0.018, r: 0.044, tone: 0 },
-    { dx: 0.03, dz: 0.013, r: 0.04, tone: 1 },
-    { dx: 0, dz: 0.04, r: 0.033, tone: 2 },
-  ] as const
-  for (const lump of lumps) {
-    pushPebble(
-      positions,
-      colors,
-      BASKET.x + lump.dx,
-      BASKET.z + lump.dz,
-      lump.r,
-      lump.r * 0.85,
-      IRON_COLORS[lump.tone]!,
-      y + BASKET.height * 0.82,
-    )
+export function pushBenchTop(p: number[], c: number[]) {
+  pushSlab(p, c, bench(0, top - 0.026, 0), [0.535, 0.052, 0.217], BENCH.yaw, C.woodLight)
+  pushSlab(p, c, bench(0, top - 0.029, 0.108), [0.54, 0.047, 0.019], BENCH.yaw, F.band)
+}
+export function pushRail(p: number[], c: number[]) {
+  pushSlab(p, c, bench(0, rail, -0.055), [0.539, 0.068, 0.044], BENCH.yaw, C.woodDark)
+  for (const x of [-0.22, 0.22]) pushSlab(p, c, bench(x, rail, -0.052), [0.046, 0.08, 0.056], BENCH.yaw, F.trim)
+}
+export function pushTool(p: number[], c: number[], i: number) {
+  const x = (i - 1) * 0.146
+  const at = (u: number, y: number, v: number) => bench(x + u, rail - 0.105 + y, 0.014 + v)
+  pushBeam(p, c, at(0, -0.185, 0), at(0, 0.033, 0), 0.016, C.woodLight, 6, C.endGrain)
+  pushBeam(p, c, at(0, -0.185, 0), at(0, -0.116, 0), 0.021, M.grip, 6, F.trim)
+  pushBeam(p, c, at(0, 0.105, -0.056), at(0, 0.105, 0.02), 0.017, M.dark, 6, F.trim)
+  pushBeam(p, c, at(0, 0.105, 0), at(0, 0.008, 0), 0.009, C.rope, 5)
+  switch (TOOLS[i]) {
+    case 'hammer':
+      pushSlab(p, c, at(0, 0, 0), [0.116, 0.064, 0.068], BENCH.yaw, M.steel)
+      for (const side of [-1, 1]) pushSlab(p, c, at(side * 0.054, 0, 0), [0.018, 0.072, 0.073], BENCH.yaw, M.edge)
+      break
+    case 'axe': {
+      const blade = (x: number, h: number) => [at(x, 0.024, 0.021), at(x, 0.024, -0.021), at(x, -h, -0.021), at(x, -h, 0.021)]
+      const eye = blade(-0.04, 0.028), edge = blade(0.067, 0.087), bevel = blade(0.05, 0.076)
+      wrap(p, c, eye, bevel, M.steel)
+      wrap(p, c, bevel, edge, M.edge)
+      const dx = Math.cos(BENCH.yaw), dz = Math.sin(BENCH.yaw)
+      quadSide(p, c, eye[0]!, eye[1]!, eye[2]!, eye[3]!, M.dark, 1, [-dx, 0, -dz])
+      quadSide(p, c, edge[0]!, edge[1]!, edge[2]!, edge[3]!, M.edge, 1, [dx, 0, dz])
+      break
+    }
+    case 'pick':
+      pushPickHead(p, c, (u, y, v) => at(u * 0.337, y * 0.38, v * 0.45))
+      break
   }
 }
-
-/**
- * 工坊那部分的早期版本：灶只砌了石台与后墙、膛还是空的，
- * 砧还是木墩、工作台只搭了一条腿 —— 工具架与工具都还没影。
- */
-export function pushWorkshopSite(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  pushSlab(positions, colors, [FORGE.x, y + 0.075, FORGE.z], [0.26, 0.05, 0.22], FORGE.yaw, C.stone)
-  const [bx, bz] = at(-0.09, 0)
-  pushSlab(positions, colors, [bx, y + 0.155, bz], [0.11, 0.13, 0.28], FORGE.yaw, C.stone)
-  pushStump(positions, colors, { x: ANVIL.x, z: ANVIL.z })
-  const atBench = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
-  const [lx, lz] = atBench(-0.18, 0)
-  pushBeam(positions, colors, [lx, y, lz], [lx, y + 0.2, lz], 0.022, WOOD_DEEP, 6, C.endGrain)
-  pushSlab(positions, colors, [BENCH.x, y + 0.225, BENCH.z], [0.46, 0.045, 0.19], BENCH.yaw, WOOD)
-  pushOreBasket(positions, colors)
+export function pushIngot(p: number[], c: number[], i: number) {
+  pushSlab(p, c, bench(-0.136 + 0.133 * i, top + 0.023, 0.04), [0.111, 0.046, 0.081], BENCH.yaw, i === 1 ? M.steel : M.edge)
 }
-
-/** 家当脚下各垫一片踩实的土 */
-export const GROUND_PATCHES = [
-  { x: FORGE.x, z: FORGE.z, radius: 0.25, sides: 12, seed: 3, color: C.dirt },
-  { x: ANVIL.x, z: ANVIL.z, radius: 0.2, sides: 10, seed: 5, color: C.dirt },
-  { x: BENCH.x, z: BENCH.z, radius: 0.26, sides: 10, seed: 7, color: C.dirt },
-  { x: RACK.x, z: RACK.z, radius: 0.23, sides: 10, seed: 9, color: C.dirt },
-  { x: BASKET.x, z: BASKET.z, radius: 0.14, sides: 8, seed: 11, color: C.dirt },
-  { x: STUMP.x, z: STUMP.z, radius: 0.12, sides: 8, seed: 13, color: C.dirt },
-] as const
-
-/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
-export function pushWorkshopGroundPatch(positions: number[], colors: number[], index: number): void {
-  const patch = GROUND_PATCHES[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, patch.color, 1, patch.seed)
-}
-
-/** 帐篷、灶、砧、台、架、筐、树墩各自的软阴影落点（树影由树那套自己画） */
 export const WORKSHOP_SHADOW = {
-  tent: { x: TENT.x, z: TENT.z, radius: 0.7 },
-  forge: { x: FORGE.x, z: FORGE.z, radius: 0.26 },
-  anvil: { x: ANVIL.x, z: ANVIL.z, radius: 0.22 },
-  bench: { x: BENCH.x, z: BENCH.z, radius: 0.28 },
-  rack: { x: RACK.x, z: RACK.z, radius: 0.26 },
-  basket: { x: BASKET.x, z: BASKET.z, radius: 0.16 },
-  stump: { x: STUMP.x, z: STUMP.z, radius: 0.13 },
-} as const
-
-/** 帐篷、灶、砧、台、架、筐、树墩各自的软阴影（工地态架还没立，不给架的影子） */
-export function pushWorkshopShadow(
-  positions: number[],
-  options: { readonly rack?: boolean } = {},
-): void {
-  const { rack = true } = options
-  pushSoftShadow(positions, [
-    WORKSHOP_SHADOW.tent,
-    WORKSHOP_SHADOW.forge,
-    WORKSHOP_SHADOW.anvil,
-    WORKSHOP_SHADOW.bench,
-    ...(rack ? [WORKSHOP_SHADOW.rack] : []),
-    WORKSHOP_SHADOW.basket,
-    WORKSHOP_SHADOW.stump,
-  ])
+  tent: { ...YARD.tent, radius: 0.858 }, forge: { ...FORGE, radius: 0.505 },
+  anvil: { ...ANVIL, radius: 0.334 }, bench: { ...BENCH, radius: 0.438 }, basket: { ...BASKET, radius: 0.278 },
 }
-
-/** 灶口的地面光池：贴着灶口铺开 */
-export function pushWorkshopGlow(glowPositions: number[], glowColors: number[]): void {
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  const [gx, gz] = at(0.15, 0)
-  pushGlow(glowPositions, glowColors, gx, gz, 0.36, GLOW_Y)
-}
-
-/** 灶火的火苗：整簇从根部缩到 0.7（`heights` 是 0~1 的归一高度，缩顶点不影响），挂点见 `workshopFlameAt` */
-export function pushWorkshopFlame(
-  flamePositions: number[],
-  flameHeights: number[],
-  flameCores: number[],
-): void {
-  pushFlame(flamePositions, flameHeights, flameCores)
-  for (let i = 0; i < flamePositions.length; i++) flamePositions[i] *= 0.7
-}
-
-/** 火苗挂点：灶膛口 */
-export function workshopFlameAt(): { readonly x: number; readonly y: number; readonly z: number } {
-  const at = localFrame(FORGE.x, FORGE.z, FORGE.yaw)
-  const [fx, fz] = at(0.03, 0)
-  return { x: fx, y: BASE_Y + 0.11, z: fz }
-}
-
-/** 建一座工坊（建成态）：位置都以格心为原点 */
 export function buildWorkshopGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work4', WORKSHOP_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
-  for (let index = 0; index < GROUND_PATCHES.length; index++) {
-    pushWorkshopGroundPatch(bodyPositions, bodyColors, index)
+  const { p, c, finish } = tradeYardParts(YARD, false)
+  pushHearth(p, c)
+  pushForgeBack(p, c)
+  for (const side of [-1, 1]) {
+    pushJamb(p, c, side)
+    pushBenchLeg(p, c, side)
   }
-  pushForgeBase(bodyPositions, bodyColors)
-  pushForgeBack(bodyPositions, bodyColors)
-  pushForgeWalls(bodyPositions, bodyColors)
-  pushForgeCoal(bodyPositions, bodyColors)
-  pushForgeBillet(bodyPositions, bodyColors)
-  pushStump(bodyPositions, bodyColors, { x: ANVIL.x, z: ANVIL.z })
-  pushAnvilBase(bodyPositions, bodyColors)
-  pushAnvilIron(bodyPositions, bodyColors)
-  pushAnvilHammer(bodyPositions, bodyColors)
-  pushWorkbenchFrame(bodyPositions, bodyColors)
-  for (let index = 0; index < BENCH_TOOLS.length; index++) {
-    pushWorkbenchTool(bodyPositions, bodyColors, index)
-  }
-  pushToolRackFrame(bodyPositions, bodyColors)
-  for (let index = 0; index < RACK_TOOLS.length; index++) {
-    pushToolRackTool(bodyPositions, bodyColors, index)
-  }
-  pushOreBasket(bodyPositions, bodyColors)
-  pushStump(bodyPositions, bodyColors, STUMP)
-
-  const doorGlowPositions: number[] = []
-  const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
-  // 灶火的光池：贴着灶口铺开
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushWorkshopGlow(glowPositions, glowColors)
-
-  const flamePositions: number[] = []
-  const flameHeights: number[] = []
-  const flameCores: number[] = []
-  pushWorkshopFlame(flamePositions, flameHeights, flameCores)
-
-  const shadowPositions: number[] = []
-  pushWorkshopShadow(shadowPositions)
-
-  return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'workshop-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'workshop-shadow'),
-      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'workshop-door-glow'),
-      glow: buildingGeometryOf(glowPositions, glowColors, 'workshop-glow'),
-      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'workshop-flame'),
-      flameAt: workshopFlameAt(),
-    },
-    flags: [],
-    trees: TREES,
-  }
+  pushHood(p, c)
+  pushCoals(p, c)
+  pushHotBars(p, c)
+  pushStump(p, c)
+  pushAnvil(p, c)
+  pushBillet(p, c)
+  pushHammer(p, c)
+  pushBenchTop(p, c)
+  pushRail(p, c)
+  TOOLS.forEach((_, i) => pushTool(p, c, i))
+  for (let i = 0; i < 3; i++) pushIngot(p, c, i)
+  pushOreBasket(p, c, BASKET)
+  return { parts: { ...finish(Object.values(WORKSHOP_SHADOW)), ...forgeFire(YARD.name) }, flags: [], trees: YARD.trees }
 }

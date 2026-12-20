@@ -4,10 +4,22 @@
  * 只比顶点数抓不到同形不同内容（配色、阴影落点 / 半径）的回归；
  * 校验和按顶点累加，与骨怎么拆、顶点先后无关。
  */
-import type { BufferGeometry } from 'three/webgpu'
+import { Vector3, type BufferGeometry, type Ray } from 'three/webgpu'
 import { bonePoseAt } from '@src/game/core/buildMotion'
 import { HEX_SIZE } from '@src/game/core/hex/coords'
 import type { BuildBone, BuildingParts, FlagGeometry, TreeItem } from '@src/game/models/types'
+
+export function hits(body: BufferGeometry, ray: Ray) {
+  const pos = body.getAttribute('position')
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), hit = new Vector3()
+  for (let i = 0; i < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i)
+    b.fromBufferAttribute(pos, i + 1)
+    c.fromBufferAttribute(pos, i + 2)
+    if (ray.intersectTriangle(a, b, c, false, hit)) return true
+  }
+  return false
+}
 
 export function outsideTiles(
   parts: readonly BuildingParts[],
@@ -21,8 +33,9 @@ export function outsideTiles(
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), z = p.getZ(i)
         const inside = centers.some(([cx, cz]) => {
-          const dx = Math.abs(x - cx)
-          return Math.max(dx, (dx + Math.abs(z - cz) * Math.sqrt(3)) / 2) <= limit
+          const dx = Math.abs(x - cx), dz = Math.abs(z - cz)
+          if (centers.length === 1) return Math.hypot(dx, dz) <= limit
+          return Math.max(dx, (dx + dz * Math.sqrt(3)) / 2) <= limit
         })
         if (inside) continue
         outside.push(geometry.name)

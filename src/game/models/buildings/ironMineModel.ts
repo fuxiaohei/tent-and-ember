@@ -1,259 +1,92 @@
-/**
- * 采矿场（建成态）：一顶 `work3` 档干活帐篷 —— 最宽的门洞，矿桶从这里进出；
- * 左前码着挖出来的铁矿石垛，右前立着木矿架（吊绳下挂着矿桶），一只藤筐在垛边
- * 装着矿石，一把鹤嘴锄斜靠在矿垛上。
- *
- * 比例按一格地（`HEX_SIZE = 1`）算：帐篷半径 0.37、高 0.88；
- * 家当按四宫格视线沿轴摆，门前那条 45° 的路留空。
- *
- * 与其它建筑同一套做法：帐篷复用 `tentModel.ts`，木栏复用 `kit/fence.ts` 的围栏，
- * 明暗按三角形法线烘进顶点色，不依赖灯光；树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。
- * 拆成三份几何 —— 本体、阴影、门洞暖光。
- * 全部只产出 `BufferGeometry`，不含材质与场景。
- *
- * 件都拆成一把把 push 函数（矿石、藤筐、木矿架、吊桶、鹤嘴锄、脚下土斑），
- * 建成态与施工骨架（`ironMineBuildModel.ts`）共用同一份画法，不另画一套。
- */
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import { pushBeam, pushDisc, pushPebble, pushRingBand, pushSlab } from '@src/game/models/kit/primitives'
-import { pushFence } from '@src/game/models/kit/fence'
-import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { BASE_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { pushBeam, pushSlab, wrap } from '@src/game/models/kit/primitives'
+import { pushIronVein } from '@src/game/models/nature/depositModel'
 import type { FinishedBuilding } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
-import { IRON_COLORS } from '@src/game/models/nature/depositModel'
-import {
-  BASKET,
-  CRUMBS,
-  FENCE,
-  GANTRY,
-  IRON_MINE_TENT,
-  ORE_LUMPS,
-  PICK,
-  TENT,
-  TREES,
-  type BasketSpot,
-  type OreLumpSpot,
-} from '@src/game/models/buildings/ironMineStyle'
+import { tradeYardParts } from './tradeYard'
+import { ironFrame, IRON_TENT as F, METAL as M, pushOre, pushOreBasket, pushPickHead } from './ironYard'
+import { BASKET, BUCKET_Y, CABLE, CHIPS, SHAFT, VEIN, YARD } from './ironMineStyle'
 
-const C = PALETTE
-
-/** 矿垛脚下那片土与影子的落点：垛码在它上面 */
-const PILE = { x: -0.34, z: 0.44 } as const
-
-/** 一块挖出来的铁矿石：矿石同款圆团，灰 / 铜金属按档位交错 */
-export function pushOreLump(positions: number[], colors: number[], spot: OreLumpSpot): void {
-  pushPebble(
-    positions,
-    colors,
-    spot.x,
-    spot.z,
-    spot.radius,
-    spot.height,
-    IRON_COLORS[spot.tone]!,
-    BASE_Y + 0.002,
-  )
+const rig = ironFrame(SHAFT)
+const { half, height, yaw } = SHAFT
+export function pushShaftFloor(p: number[], c: number[]) {
+  const wall = (y: number, r: number) => [rig(r, y, r), rig(r, y, -r), rig(-r, y, -r), rig(-r, y, r)]
+  const ledge = wall(0.039, 0.142)
+  pushSlab(p, c, rig(0, -0.01, 0), [0.31, 0.014, 0.31], yaw, M.dark)
+  wrap(p, c, wall(-0.003, 0.137), ledge, M.dark)
+  wrap(p, c, ledge, wall(0.078, 0.155), M.steel)
 }
-
-/** 一只藤筐：矮筒筐身 + 口沿一道麻绳箍，筐里露两块矿石 */
-export function pushOreBasket(positions: number[], colors: number[], spot: BasketSpot): void {
-  const y = BASE_Y + 0.003
-  pushBeam(
-    positions,
-    colors,
-    [spot.x, y, spot.z],
-    [spot.x, y + spot.height, spot.z],
-    spot.radius,
-    C.endGrain,
-    8,
-    C.woodLight,
-  )
-  pushRingBand(
-    positions,
-    colors,
-    spot.x,
-    spot.z,
-    spot.radius * 0.92,
-    spot.radius * 1.08,
-    y + spot.height * 0.86,
-    8,
-    C.rope,
-  )
-  pushPebble(
-    positions,
-    colors,
-    spot.x - 0.022,
-    spot.z + 0.012,
-    spot.radius * 0.52,
-    spot.height * 0.22,
-    IRON_COLORS[1]!,
-    y + spot.height * 0.92,
-  )
-  pushPebble(
-    positions,
-    colors,
-    spot.x + 0.03,
-    spot.z - 0.018,
-    spot.radius * 0.44,
-    spot.height * 0.18,
-    IRON_COLORS[0]!,
-    y + spot.height * 0.92,
-  )
+export function pushShaftCurb(p: number[], c: number[], side: number) {
+  pushSlab(p, c, rig(0, 0.042, side * 0.182), [0.445, 0.092, 0.054], yaw, C.woodDark)
+  pushSlab(p, c, rig(side * 0.18, 0.042, 0), [0.051, 0.092, 0.31], yaw, C.wood)
+  for (const u of [-half, half]) {
+    pushSlab(p, c, rig(u, 0.047, side * 0.182), [0.045, 0.096, 0.059], yaw, M.steel)
+  }
 }
-
-/** 木矿架的梁腿：两根斜腿撑一根顶梁，中间一道横撑（吊绳与矿桶另由 `pushGantryHoist` 挂上） */
-export function pushGantryFrame(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const dx = (Math.cos(GANTRY.yaw) * GANTRY.width) / 2
-  const dz = (Math.sin(GANTRY.yaw) * GANTRY.width) / 2
+export function pushLeg(p: number[], c: number[], side: number) {
+  const x = side * half
+  for (const v of [-0.116, 0.116]) {
+    pushBeam(p, c, rig(x, 0, v), rig(x, height, 0), 0.033, C.wood, 6)
+    pushBeam(p, c, rig(x, 0.102, v * (1 - 0.102 / height)), rig(x, 0.167, v * (1 - 0.167 / height)), 0.037, F.band, 6)
+  }
+  pushBeam(p, c, rig(x, 0.625, 0), rig(x * 0.46, height, 0), 0.025, C.woodLight, 6)
+  pushSlab(p, c, rig(x, 0.395, 0), [0.071, 0.046, 0.196], yaw, C.woodDark)
+}
+export function pushHeadBeam(p: number[], c: number[]) {
+  pushSlab(p, c, rig(0, height, 0), [0.514, 0.082, 0.085], yaw, C.woodDark)
   for (const side of [-1, 1]) {
-    pushBeam(
-      positions,
-      colors,
-      [GANTRY.x + dx * side, y, GANTRY.z + dz * side],
-      [GANTRY.x + dx * side * 0.6, y + GANTRY.height, GANTRY.z + dz * side * 0.6],
-      0.018,
-      C.wood,
-      6,
-    )
+    pushSlab(p, c, rig(side * half, height, 0), [0.086, 0.099, 0.098], yaw, F.band)
+    pushBeam(p, c, rig(side * half, height, -0.056), rig(side * half, height, 0.056), 0.02, M.dark, 6, F.trim)
   }
-  pushBeam(
-    positions,
-    colors,
-    [GANTRY.x - dx * 0.6, y + GANTRY.height, GANTRY.z - dz * 0.6],
-    [GANTRY.x + dx * 0.6, y + GANTRY.height, GANTRY.z + dz * 0.6],
-    0.015,
-    C.woodDark,
-    6,
-  )
-  pushBeam(
-    positions,
-    colors,
-    [GANTRY.x - dx * 0.8, y + GANTRY.height * 0.45, GANTRY.z - dz * 0.8],
-    [GANTRY.x + dx * 0.8, y + GANTRY.height * 0.45, GANTRY.z + dz * 0.8],
-    0.011,
-    C.wood,
-    6,
-  )
 }
-
-/** 吊绳与矿桶：绳头收在顶梁正中，桶口露一块矿石 */
-export function pushGantryHoist(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushBeam(
-    positions,
-    colors,
-    [GANTRY.x, y + GANTRY.height, GANTRY.z],
-    [GANTRY.x, y + GANTRY.height * 0.55, GANTRY.z],
-    0.005,
-    C.rope,
-    6,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [GANTRY.x, y + GANTRY.height * 0.46, GANTRY.z],
-    [0.075, 0.08, 0.075],
-    GANTRY.yaw,
-    C.woodDark,
-  )
-  pushPebble(
-    positions,
-    colors,
-    GANTRY.x,
-    GANTRY.z,
-    0.03,
-    0.014,
-    IRON_COLORS[1]!,
-    y + GANTRY.height * 0.46 + 0.04,
-  )
+export function pushPulley(p: number[], c: number[]) {
+  const hub = (v: number) => rig(0, CABLE.top - BASE_Y, v)
+  for (const v of [-0.045, 0.045]) pushSlab(p, c, rig(0, height - 0.045, v), [0.065, 0.162, 0.019], yaw, M.dark)
+  pushBeam(p, c, hub(-0.036), hub(0.036), 0.073, C.pennant, 10, F.trim)
+  pushBeam(p, c, hub(-0.061), hub(0.061), 0.039, M.dark, 8, M.grip)
+  pushBeam(p, c, hub(-0.066), hub(0.066), 0.016, F.trim, 6, C.trim)
 }
-
-/** 鹤嘴锄：木柄斜靠在矿垛上，石镐头横插进矿石缝里 */
-export function pushPick(positions: number[], colors: number[]): void {
-  const [fx, fz] = PICK.from
-  const [tx, tz] = PICK.to
-  pushBeam(
-    positions,
-    colors,
-    [fx, BASE_Y + PICK.topY, fz],
-    [tx, BASE_Y + PICK.bottomY + 0.06, tz],
-    0.011,
-    C.wood,
-    6,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [tx, BASE_Y + PICK.bottomY, tz],
-    [0.09, 0.026, 0.024],
-    Math.atan2(tz - fz, tx - fx) + Math.PI / 2,
-    C.stoneDark,
-  )
+export function pushCable(p: number[], c: number[]) {
+  pushBeam(p, c, rig(0, CABLE.bottom - BASE_Y, 0), rig(0, CABLE.top - BASE_Y, 0), 0.012, C.woodDark, 6)
 }
-
-/** 家当脚下各垫一片踩实的土 */
-export const GROUND_PATCHES = [
-  { x: PILE.x, z: PILE.z, radius: 0.3, sides: 12, seed: 3, color: C.dirt },
-  { x: GANTRY.x, z: GANTRY.z, radius: 0.24, sides: 10, seed: 5, color: C.dirt },
-  { x: BASKET.x, z: BASKET.z, radius: 0.16, sides: 10, seed: 7, color: C.dirt },
-] as const
-
-/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
-export function pushIronMineGroundPatch(positions: number[], colors: number[], index: number): void {
-  const patch = GROUND_PATCHES[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, patch.color, 1, patch.seed)
+export function pushBucket(p: number[], c: number[]) {
+  pushOreBasket(p, c, SHAFT, BUCKET_Y)
+  const knot = rig(0, CABLE.bottom - BASE_Y, 0)
+  for (const side of [-1, 1]) pushBeam(p, c, rig(side * 0.124, BUCKET_Y + 0.146, 0), knot, 0.011, M.dark, 6)
+  pushBeam(p, c, rig(0, CABLE.bottom - BASE_Y - 0.034, 0), knot, 0.025, C.pennant, 6, F.trim)
 }
-
-/** 帐篷、矿垛、木矿架、藤筐各自的软阴影落点（树影由树那套自己画） */
-export const IRON_MINE_SHADOW = {
-  tent: { x: TENT.x, z: TENT.z, radius: 1 },
-  pile: { x: PILE.x, z: PILE.z, radius: 0.42 },
-  gantry: { x: GANTRY.x, z: GANTRY.z, radius: 0.38 },
-  basket: { x: BASKET.x, z: BASKET.z, radius: 0.2 },
-} as const
-
-export function pushIronMineShadow(positions: number[], finished = true): void {
-  pushSoftShadow(positions, [
-    IRON_MINE_SHADOW.tent,
-    IRON_MINE_SHADOW.pile,
-    ...(finished ? [IRON_MINE_SHADOW.gantry, IRON_MINE_SHADOW.basket] : []),
-  ])
+export function pushVein(p: number[], c: number[]) {
+  pushIronVein(p, c, VEIN, 0)
 }
-
-/** 建一座采矿场（建成态）：位置都以格心为原点 */
+export function pushPick(p: number[], c: number[]) {
+  const rock = ironFrame(VEIN)
+  const at = (u: number, y: number, v: number) => rock(0.028 + 0.8 * u - 0.6 * y, 0.346 + 0.6 * u + 0.8 * y, v - 0.04)
+  pushBeam(p, c, at(0, -0.066, 0), at(0, 0.411, 0), 0.024, C.woodLight, 7, C.endGrain)
+  pushBeam(p, c, at(0, 0.253, 0), at(0, 0.421, 0), 0.032, M.grip, 7, M.copper)
+  for (const y of [0.057, 0.244, 0.389]) pushBeam(p, c, at(0, y, 0), at(0, y + 0.024, 0), 0.035, F.trim, 7)
+  pushPickHead(p, c, at)
+}
+export function pushChip(p: number[], c: number[], i: number) {
+  const [x, z, r] = CHIPS[i]!
+  pushOre(p, c, [x, BASE_Y, z], r, i)
+}
+export const MINE_SHADOW = {
+  tent: { ...YARD.tent, radius: 0.848 }, shaft: { ...SHAFT, radius: 0.524 },
+  vein: { ...VEIN, radius: 0.524 }, basket: { ...BASKET, radius: 0.305 },
+}
 export function buildIronMineGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', IRON_MINE_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
-  for (let index = 0; index < GROUND_PATCHES.length; index++) {
-    pushIronMineGroundPatch(bodyPositions, bodyColors, index)
+  const { p, c, finish } = tradeYardParts(YARD, false)
+  pushShaftFloor(p, c)
+  for (const side of [-1, 1]) {
+    pushShaftCurb(p, c, side)
+    pushLeg(p, c, side)
   }
-  for (const lump of ORE_LUMPS) pushOreLump(bodyPositions, bodyColors, lump)
-  for (const crumb of CRUMBS) pushOreLump(bodyPositions, bodyColors, crumb)
-  pushPick(bodyPositions, bodyColors)
-  pushGantryFrame(bodyPositions, bodyColors)
-  pushGantryHoist(bodyPositions, bodyColors)
-  pushOreBasket(bodyPositions, bodyColors, BASKET)
-
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushTentGlow(glowPositions, glowColors, TENT, tentSway, { floorY: GLOW_Y })
-
-  const shadowPositions: number[] = []
-  pushIronMineShadow(shadowPositions)
-
-  return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'iron-mine-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'iron-mine-shadow'),
-      doorGlow: buildingGeometryOf(glowPositions, glowColors, 'iron-mine-door-glow'),
-    },
-    flags: [],
-    trees: TREES,
-  }
+  pushHeadBeam(p, c)
+  pushPulley(p, c)
+  pushCable(p, c)
+  pushBucket(p, c)
+  pushVein(p, c)
+  pushPick(p, c)
+  pushOreBasket(p, c, BASKET)
+  CHIPS.forEach((_, i) => pushChip(p, c, i))
+  return { parts: finish(Object.values(MINE_SHADOW)), flags: [], trees: YARD.trees }
 }

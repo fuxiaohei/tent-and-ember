@@ -278,8 +278,10 @@ export function pushEmblem(
     shape.radius,
     Math.sin(angle) * shape.height,
   ]
-  const badge = emblem === 'flower' ? shape.radius * 0.216 : emblem === 'pine' || emblem === 'parcel' || emblem === 'peak' ? 0.089 : 0.072
-  const face = emblem === 'flower' ? normalize(normal) : normal
+  const tradeBadge = emblem === 'bricks' || emblem === 'hammer'
+  const badge = tradeBadge ? shape.radius * 0.255 : emblem === 'flower' ? shape.radius * 0.216
+    : emblem === 'disc' || emblem === 'star' ? 0.072 : 0.089
+  const face = emblem === 'flower' || tradeBadge ? normalize(normal) : normal
   pushPlaneDisc(positions, colors, center, face, badge, 10, fabric.band)
   const inner: Vec3 = [
     center[0] + normal[0] * 0.004,
@@ -292,6 +294,22 @@ export function pushEmblem(
   const at = (x: number, y: number): Vec3 => [
     inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2],
   ]
+  if (emblem === 'hammer') {
+    const point = (x: number, y: number) => at((0.87 * x - 0.5 * y) * badge, (0.5 * x + 0.87 * y) * badge)
+    quadSide(positions, colors, point(-0.13, -0.76), point(0.13, -0.76), point(0.13, 0.12), point(-0.13, 0.12), fabric.trim, 1.2, normal)
+    quadSide(positions, colors, point(-0.6, 0.12), point(0.6, 0.12), point(0.6, 0.55), point(-0.6, 0.55), fabric.canvas, 1.2, normal)
+    return
+  }
+  if (emblem === 'bricks') {
+    for (const x of [-0.38, 0.38, 0]) {
+      const y = x === 0 ? 0.05 : -0.44
+      const l = (x - 0.33) * badge, r = (x + 0.33) * badge
+      const bottom = y * badge, top = (y + 0.39) * badge
+      quadSide(positions, colors, at(l, bottom), at(r, bottom), at(r, top), at(l, top),
+        x === 0 ? fabric.trim : fabric.canvas, 1.2, normal)
+    }
+    return
+  }
   if (emblem === 'peak') {
     tri(positions, colors, at(-0.07, -0.034), at(-0.039, 0.026), at(-0.026, -0.034), fabric.trim, 1.15, normal)
     tri(positions, colors, at(-0.026, -0.034), at(0.019, 0.057), at(0.068, -0.034), fabric.canvas, 1.2, normal)

@@ -1,476 +1,196 @@
-/**
- * 砖窑（建成态）：一座鼓肚的圆窑是全场主角 —— 矮圆筒窑身、一肚穹顶、两道砖缝箍带，
- * 窑口朝 +z 开（暗膛 + 两块立砖 + 膛里的余烬，夜里膛口的火光会亮）；
- * 烧窑的烟从窑顶烟道口冒出去。干活帐篷缩到最小一档贴在左后，只当料具棚。
- *
- * 左前晾砖场：砖坯一行行摊在地上走水（泥色取矿点的黏土色档）；窑边码着烧好的
- * 砖垛，层与层十字交叉；右前码着烧窑的柴；中间是和好的泥堆（插着铲）与水桶 ——
- * 泥、水、柴、窑、砖，从左到右就是烧砖这一套动作的顺序。
- *
- * 与其它建筑同一套做法：明暗按三角形法线烘进顶点色，不依赖灯光；
- * 树不在建筑几何里（走 `treeModel.ts`，会摆、会换季）。拆成几份几何 ——
- * 本体、阴影、门洞暖光、火苗、膛口光池、烟。
- * 全部只产出 `BufferGeometry`，不含材质与场景。
- *
- * 件都拆成一把把 push 函数（窑身 / 穹顶 / 箍带 / 窑口 / 余烬 / 烟道口、砖坯与砖垛的砖、
- * 柴堆、泥堆、水桶），建成态与施工骨架（`brickKilnBuildModel.ts`）共用同一份画法，不另画一套。
- */
-import type { Color } from 'three/webgpu'
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
-import {
-  pushBarrel,
-  pushBeam,
-  pushDisc,
-  pushPebble,
-  pushRingBand,
-  pushSlab,
-} from '@src/game/models/kit/primitives'
-import { buildingGeometryOf, wobble } from '@src/game/models/kit/geometry'
-import { pushFence } from '@src/game/models/kit/fence'
-import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import type { FinishedBuilding, SmokeColumn } from '@src/game/models/types'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { BASE_Y, GLOW_Y, PALETTE as C } from '@src/game/models/kit/palette'
+import { buildingGeometryOf, localFrame, polarPoint, TAU, type Vec3 } from '@src/game/models/kit/geometry'
+import { cap, pushBarrel, pushPebble, pushSlab, wrap } from '@src/game/models/kit/primitives'
+import { quadSide, tri } from '@src/game/models/kit/light'
+import { CLAY_COLORS, CLAY_WET } from '@src/game/models/nature/depositModel'
+import { pushLogStack } from '@src/game/models/parts/lumberWood'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
 import { buildSmokeColumn } from '@src/game/models/parts/smokeModel'
-import { CLAY_COLORS, CLAY_WET } from '@src/game/models/nature/depositModel'
-import {
-  BARREL,
-  BRICK_KILN_TENT,
-  FENCE,
-  FIRED_BRICK,
-  KILN,
-  KILN_BAND,
-  KILN_BODY,
-  KILN_MOUTH,
-  LOGS,
-  MUD,
-  RAW_ROWS,
-  STACKS,
-  TENT,
-  TREES,
-  type BrickSpot,
-} from '@src/game/models/buildings/brickKilnStyle'
+import type { FinishedBuilding } from '@src/game/models/types'
+import { tradeYardParts } from './tradeYard'
+import { GLAZE, pushRawBrick } from './clayYard'
+import { BARREL, BRICK as B, COURSES, KILN as K, LOGS, MUD, RAW_ROWS, STACK, TRAY, YARD } from './brickKilnStyle'
 
-const C = PALETTE
-
-/** 一块砖：扁方块，各块歪一点 —— 块与块之间的缝才看得出是一块块的 */
-function pushBrick(
-  positions: number[],
-  colors: number[],
-  spot: BrickSpot,
-  y: number,
-  color: Color,
-  size: readonly [number, number, number],
-  index = 0,
-): void {
-  const jitter = (wobble(index, 29) - 0.5) * 0.012
-  pushSlab(
-    positions,
-    colors,
-    [spot.x, y + size[1] / 2, spot.z],
-    size,
-    spot.yaw + jitter,
-    color,
-  )
+const ring = (y: number, r: number) => Array.from({ length: 10 }, (_, i) =>
+  polarPoint(K.x, K.z, r, TAU * i / 10, BASE_Y + y))
+const MOUTH = { depth: K.radius + 0.016, spring: 0.162, radius: 0.132 }
+const BORE = 0.24
+const THROAT = 0.086
+const NECK_Y = 0.643
+const place = localFrame(K.x, K.z, K.yaw)
+const at = (u: number, y: number, v: number): Vec3 => {
+  const [x, z] = place(u, v)
+  return [x, BASE_Y + y, z]
 }
 
-/** 一块砖的落点：晾场按行摊、砖垛按层码 —— 施工骨架按它一块块摆 */
-export interface BrickPiece {
-  readonly spot: BrickSpot
-  /** 砖底的高度 */
-  readonly y: number
-  /** 错缝抖动的序号：晾场与砖垛各自连号 */
-  readonly index: number
-}
-
-/** 晾砖场的砖坯落点：一行行摊开，序号按行连号 */
-const RAW_BRICKS: readonly BrickPiece[] = RAW_ROWS.flatMap((row) => {
-  const dirX = Math.cos(row.yaw)
-  const dirZ = Math.sin(row.yaw)
-  return Array.from({ length: row.count }, (_, slot): BrickPiece => {
-    const along = (slot - (row.count - 1) / 2) * 0.105
+/** 内外弧都截在拱门两侧，端面沿窑口进深收边。 */
+export function pushKilnCourse(p: number[], c: number[], row: number) {
+  const h = K.shoulder / 3, y = h * row
+  const section = (slot: number) => {
+    const arc = (r: number, level: number, index = slot) => {
+      const start = Math.asin(MOUTH.radius / r)
+      const angle = start + (TAU - 2 * start) * index / 10
+      return at(r * Math.sin(angle), y + level * h, r * Math.cos(angle))
+    }
+    // 三层内壁共用十条直边。错缝层多出的一道接缝只平分第一条边。
+    const inner = (level: number): Vec3 => {
+      if (slot !== 0.5) return arc(BORE, level, Math.floor(slot))
+      const a = arc(BORE, level, 0), b = arc(BORE, level, 1)
+      return [(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2]
+    }
     return {
-      spot: { x: row.x + dirX * along, z: row.z + dirZ * along, yaw: row.yaw },
-      y: BASE_Y + 0.003,
-      index: 0,
-    }
-  })
-}).map((piece, index) => ({ ...piece, index }))
-
-/** 砖垛的成品砖落点：层与层错开半块，序号按垛连号 */
-export const STACK_BRICKS: readonly BrickPiece[] = (() => {
-  const pieces: BrickPiece[] = []
-  for (const stack of STACKS) {
-    const dirX = Math.cos(stack.yaw)
-    const dirZ = Math.sin(stack.yaw)
-    for (let course = 0; course < stack.courses; course++) {
-      const shift = (course % 2) * 0.039
-      for (let slot = 0; slot < 3; slot++) {
-        const along = (slot - 1) * 0.078 + shift
-        pieces.push({
-          spot: { x: stack.x + dirX * along, z: stack.z + dirZ * along, yaw: stack.yaw },
-          y: BASE_Y + 0.003 + course * 0.034,
-          index: pieces.length,
-        })
-      }
+      foot: arc(K.radius, 0), edge: arc(K.radius, 0.91), rim: arc(K.radius - 0.015, 1),
+      inside: inner(1), base: inner(0),
     }
   }
-  return pieces
-})()
-
-/** 一块砖坯：泥色按序号两档轮换，行内等分 */
-function pushRawBrick(positions: number[], colors: number[], piece: BrickPiece): void {
-  pushBrick(
-    positions,
-    colors,
-    piece.spot,
-    piece.y,
-    CLAY_COLORS[(piece.index % 2) + 2]!,
-    [0.085, 0.024, 0.055],
-    piece.index,
-  )
-}
-
-/** 一行砖坯：施工动画一行行摊开时用 */
-export function pushRawRow(positions: number[], colors: number[], row: number): void {
-  const start = RAW_ROWS.slice(0, row).reduce((total, past) => total + past.count, 0)
-  for (let slot = 0; slot < (RAW_ROWS[row]?.count ?? 0); slot++) {
-    pushRawBrick(positions, colors, RAW_BRICKS[start + slot]!)
+  if (row === 0) cap(p, c, ring(0, BORE + 0.015), at(0, 0, 0), B.soot)
+  const stagger = row % 2
+  let a = section(0)
+  for (let i = 0; i < 10 + stagger; i++) {
+    const b = section(Math.min(10, i + 1 - stagger / 2))
+    const normal: Vec3 = [a.foot[0] + b.foot[0] - 2 * K.x, 0, a.foot[2] + b.foot[2] - 2 * K.z]
+    const color = (i + row * 2) % 3 === 0 ? B.light : B.body
+    quadSide(p, c, a.foot, b.foot, b.edge, a.edge, color, 1, normal)
+    quadSide(p, c, a.edge, b.edge, b.rim, a.rim, color, 1.1, [0, 1, 0])
+    quadSide(p, c, a.rim, b.rim, b.inside, a.inside, i % 2 ? B.light : B.archShade, 1, [0, 1, 0])
+    quadSide(p, c, a.base, b.base, b.inside, a.inside, row === 0 ? B.soot : B.foot,
+      0.6 + row * 0.16, [-normal[0], 0, -normal[2]])
+    a = b
+  }
+  for (const t of [0, 10]) {
+    const end = section(t), side = t === 0 ? -1 : 1
+    const normal: Vec3 = [side * Math.cos(K.yaw), 0, side * Math.sin(K.yaw)]
+    quadSide(p, c, end.base, end.foot, end.rim, end.inside, B.joint, 1, normal)
+    tri(p, c, end.foot, end.edge, end.rim, B.joint, 1, normal)
   }
 }
 
-/** 晾砖场：砖坯一行行摊在地上走水 */
-function pushRawRows(positions: number[], colors: number[]): void {
-  for (let row = 0; row < RAW_ROWS.length; row++) pushRawRow(positions, colors, row)
-}
-
-/** 一块烧好的砖：层与层错开半块（跑砖式），缝才透气 */
-export function pushStackBrick(positions: number[], colors: number[], piece: BrickPiece): void {
-  pushBrick(positions, colors, piece.spot, piece.y, FIRED_BRICK, [0.075, 0.03, 0.05], piece.index)
-}
-
-/** 砖垛：烧好的砖一块块码上去 */
-function pushBrickStacks(positions: number[], colors: number[]): void {
-  for (const piece of STACK_BRICKS) pushStackBrick(positions, colors, piece)
-}
-
-/** 窑口的中心：贴着筒壁外沿（`1.02 × radius`），暗膛与砖才嵌在窑面上而不被筒身吃掉 */
-function mouthOf(): { readonly x: number; readonly z: number } {
-  return {
-    x: KILN.x + Math.cos(KILN.yaw) * KILN.radius * 1.02,
-    z: KILN.z + Math.sin(KILN.yaw) * KILN.radius * 1.02,
+function pushRim(p: number[], c: number[], outer: Vec3[], inner: Vec3[]) {
+  for (let i = 0; i < outer.length; i++) {
+    const j = (i + 1) % outer.length
+    quadSide(p, c, outer[i]!, outer[j]!, inner[j]!, inner[i]!, B.arch, 1, [0, 1, 0])
   }
 }
 
-/** 窑身：矮圆筒（穹顶坐在它上面） */
-export function pushKilnDrum(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushBeam(
-    positions,
-    colors,
-    [KILN.x, y, KILN.z],
-    [KILN.x, y + KILN.drum, KILN.z],
-    KILN.radius,
-    KILN_BODY,
-    12,
-    KILN_BODY,
-  )
+export function pushKilnDome(p: number[], c: number[]) {
+  const shoulder = ring(K.shoulder, K.radius + 0.009), belt = ring(0.42, K.radius + 0.009)
+  const belly = ring(0.506, 0.309), crown = ring(0.59, 0.238), neck = ring(NECK_Y, 0.123)
+  wrap(p, c, shoulder, belt, B.arch)
+  wrap(p, c, belt, belly, B.body)
+  wrap(p, c, belly, crown, B.light)
+  wrap(p, c, crown, neck, B.archShade)
+  const throat = ring(NECK_Y, THROAT)
+  pushRim(p, c, neck, throat)
+  wrap(p, c, ring(K.shoulder, BORE).reverse(), throat.reverse(), B.soot)
 }
 
-/** 窑顶的鼓肚穹顶 */
-export function pushKilnDome(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushPebble(positions, colors, KILN.x, KILN.z, KILN.radius * 1.02, KILN.dome, KILN_BODY, y + KILN.drum * 0.72)
+export function pushKilnFlue(p: number[], c: number[]) {
+  const foot = ring(NECK_Y - 0.006, 0.138), collar = ring(0.675, 0.126), neck = ring(K.top - 0.068, 0.099)
+  const rim = ring(K.top - 0.055, 0.134), lip = ring(K.top, 0.134), inside = ring(K.top, THROAT)
+  wrap(p, c, foot, collar, B.joint)
+  wrap(p, c, collar, neck, B.body)
+  wrap(p, c, neck, rim, B.arch)
+  wrap(p, c, rim, lip, GLAZE)
+  pushRim(p, c, lip, inside)
+  wrap(p, c, ring(NECK_Y, THROAT).reverse(), inside.reverse(), B.soot)
 }
 
-/** 一道砖缝箍带：`tier` 是箍带在窑身上的高度档 */
-export function pushKilnBand(positions: number[], colors: number[], tier: 0 | 1): void {
-  const y = BASE_Y + 0.003
-  pushRingBand(
-    positions,
-    colors,
-    KILN.x,
-    KILN.z,
-    KILN.radius * 0.98,
-    KILN.radius * 1.05,
-    y + KILN.drum * (tier === 0 ? 0.3 : 0.64),
-    12,
-    KILN_BAND,
-  )
-}
-
-/** 窑口：暗膛贴着窑身，口沿两块立砖护住门框 —— 上方不压砖，火苗不能被挡 */
-export function pushKilnMouth(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const { x: mx, z: mz } = mouthOf()
-  pushSlab(positions, colors, [mx, y + 0.105, mz], [0.06, 0.19, 0.18], KILN.yaw, KILN_MOUTH)
-  const px = -Math.sin(KILN.yaw)
-  const pz = Math.cos(KILN.yaw)
+export function pushKilnMouth(p: number[], c: number[]) {
+  const { depth, spring, radius } = MOUTH
   for (const side of [-1, 1]) {
-    pushSlab(
-      positions,
-      colors,
-      [mx + px * side * 0.115, y + 0.075, mz + pz * side * 0.115],
-      [0.055, 0.13, 0.075],
-      KILN.yaw,
-      FIRED_BRICK,
-    )
+    for (let i = 0; i < 2; i++) pushSlab(p, c, at(side * (radius + 0.035), spring * (0.25 + 0.5 * i), depth - 0.024),
+      [0.077, spring / 2 - 0.003, 0.14], K.yaw, i === 0 ? B.archShade : B.arch)
+  }
+  pushSlab(p, c, at(0, 0.017, depth - 0.021), [0.43, 0.04, 0.283], K.yaw, B.foot)
+}
+
+/** 拱券从两脚向上合龙，中间一枚金色拱心砖。 */
+export function pushArchBrick(p: number[], c: number[], i: number) {
+  const { depth, spring, radius } = MOUTH
+  const angle = (i + 0.5) * Math.PI / 7
+  const front: Vec3 = [-Math.sin(K.yaw), 0, Math.cos(K.yaw)]
+  const point = (n: number, r: number, v: number) => at(Math.cos(n * Math.PI / 7) * r, spring + Math.sin(n * Math.PI / 7) * r, v)
+  if (i === 3) {
+    const crown = spring + radius
+    pushSlab(p, c, at(0, (K.shoulder + crown) / 2, 0.252), [radius * 2, K.shoulder - crown, 0.118], K.yaw, B.body)
+  }
+  const outer = i === 3 ? 0.223 : 0.202
+  const face = (v: number) => [point(i, radius, v), point(i, outer, v), point(i + 1, outer, v), point(i + 1, radius, v)] as const
+  const a = face(depth + (i === 3 ? 0.067 : 0.048)), b = face(0.193)
+  const color = i === 3 ? C.pennant : i % 2 ? B.archShade : B.arch
+  quadSide(p, c, ...a, color, 1.1, front)
+  const normal: Vec3 = [Math.cos(angle) * Math.cos(K.yaw), Math.sin(angle), Math.cos(angle) * Math.sin(K.yaw)]
+  quadSide(p, c, a[1], a[2], b[2], b[1], color, 1, normal)
+  quadSide(p, c, a[0], a[3], b[3], b[0], B.foot, 1, [-normal[0], -normal[1], -normal[2]])
+  if (i === 3) for (const j of [0, 2]) quadSide(p, c, a[j]!, a[j + 1]!, b[j + 1]!, b[j]!, C.pennant, 1, [j - 1, 0, 0])
+}
+
+export function pushKilnEmbers(p: number[], c: number[]) {
+  for (const i of [-1, 0, 1]) {
+    const [x, z] = place(i * 0.068, MOUTH.depth + 0.055)
+    pushPebble(p, c, x, z, 0.044, 0.038, i === 0 ? C.flameLight : C.flame, BASE_Y + 0.035)
   }
 }
 
-/** 膛里的余烬：两粒半埋的火种 */
-export function pushKilnEmbers(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const { x: mx, z: mz } = mouthOf()
-  pushPebble(positions, colors, mx - 0.02, mz + 0.03, 0.032, 0.022, C.flame, y + 0.022)
-  pushPebble(positions, colors, mx + 0.035, mz - 0.018, 0.024, 0.018, C.flameLight, y + 0.022)
-}
-
-/** 窑顶烟道口 */
-export function pushKilnFlue(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushDisc(positions, colors, KILN.x, KILN.z, 0.065, 8, y + KILN.drum * 0.72 + KILN.dome * 0.86, KILN_MOUTH, 1, 5)
-}
-
-/**
- * 砖窑：矮圆筒窑身 + 鼓肚穹顶 + 两道砖缝箍带，正对镜头开窑口 ——
- * 暗膛、口沿两块立砖、膛里的余烬，顶上一个烟道口。
- */
-function pushKiln(positions: number[], colors: number[]): void {
-  pushKilnDrum(positions, colors)
-  pushKilnDome(positions, colors)
-  pushKilnBand(positions, colors, 0)
-  pushKilnBand(positions, colors, 1)
-  pushKilnMouth(positions, colors)
-  pushKilnEmbers(positions, colors)
-  pushKilnFlue(positions, colors)
-}
-
-/** 柴堆的底两根：短圆木码成一摞，断口朝着外头 */
-export function pushLogsBase(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const dirX = Math.cos(LOGS.yaw)
-  const dirZ = Math.sin(LOGS.yaw)
-  for (const [index, offset] of [-0.045, 0.045].entries()) {
-    pushBeam(
-      positions,
-      colors,
-      [LOGS.x - dirX * 0.13 + dirZ * offset, y + 0.035 + index * 0.006, LOGS.z - dirZ * 0.13 - dirX * offset],
-      [LOGS.x + dirX * 0.13 + dirZ * offset, y + 0.035 + index * 0.006, LOGS.z + dirZ * 0.13 - dirX * offset],
-      0.035,
-      C.woodDark,
-      7,
-      C.endGrain,
-    )
+export function kilnFire(name: string) {
+  const [x, z] = place(0, MOUTH.depth + 0.045)
+  const flame: number[] = [], heights: number[] = [], cores: number[] = []
+  pushFlame(flame, heights, cores)
+  const glow: number[] = [], tint: number[] = []
+  pushGlow(glow, tint, x, z, 0.291, GLOW_Y)
+  return {
+    flame: flameGeometryOf(flame, heights, cores, `${name}-flame`), flameAt: { x, y: BASE_Y + 0.052, z },
+    glow: buildingGeometryOf(glow, tint, `${name}-glow`),
   }
 }
 
-/** 柴堆的顶上一根 */
-export function pushLogsTop(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  const dirX = Math.cos(LOGS.yaw)
-  const dirZ = Math.sin(LOGS.yaw)
-  pushBeam(
-    positions,
-    colors,
-    [LOGS.x - dirX * 0.11, y + 0.105, LOGS.z - dirZ * 0.11],
-    [LOGS.x + dirX * 0.11, y + 0.105, LOGS.z + dirZ * 0.11],
-    0.035,
-    C.wood,
-    7,
-    C.endGrain,
-  )
+export const FIRED = COURSES.flatMap((count, row) => Array.from({ length: count }, (_, i) => {
+  const [x, z] = localFrame(STACK.x, STACK.z, STACK.yaw)((i - (count - 1) / 2) * 0.128 + (row % 2 ? 0.026 : -0.026), 0)
+  return { center: [x, BASE_Y + (row + 0.5) * 0.068, z] as Vec3, color: [B.body, B.light, B.joint][(i + row) % 3]! }
+}))
+export function pushStackBrick(p: number[], c: number[], i: number) {
+  const brick = FIRED[i]!
+  pushSlab(p, c, brick.center, [0.121, 0.068, 0.163], STACK.yaw, brick.color)
 }
-
-/** 柴堆：三根短圆木码成一摞 */
-function pushLogs(positions: number[], colors: number[]): void {
-  pushLogsBase(positions, colors)
-  pushLogsTop(positions, colors)
+export function pushTray(p: number[], c: number[]) {
+  for (const offset of RAW_ROWS) {
+    const [x, z] = localFrame(TRAY.x, TRAY.z, TRAY.yaw)(0, offset)
+    pushSlab(p, c, [x, BASE_Y + TRAY.height / 2, z], [0.404, TRAY.height, 0.109], TRAY.yaw, C.woodDark)
+  }
 }
-
-/** 泥料堆：两块和好的泥，铲子插在堆边 */
-export function pushMudHeap(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushPebble(positions, colors, MUD.x, MUD.z, MUD.radius, 0.09, CLAY_WET, y)
-  pushPebble(positions, colors, MUD.x + 0.09, MUD.z - 0.06, MUD.radius * 0.62, 0.055, CLAY_COLORS[1]!, y)
-  // 铲：木柄斜插进泥堆，宽石铲头插在泥缝里
-  pushBeam(positions, colors, [MUD.x - 0.02, y + 0.3, MUD.z - 0.1], [MUD.x - 0.12, y + 0.06, MUD.z - 0.16], 0.011, C.wood, 6)
-  pushSlab(positions, colors, [MUD.x - 0.13, y + 0.04, MUD.z - 0.17], [0.062, 0.075, 0.014], -0.55, C.stoneDark)
+export function pushRawRow(p: number[], c: number[], offset: number) {
+  for (let i = 0; i < 3; i++) pushRawBrick(p, c, TRAY, TRAY.height, i, offset)
 }
-
-/** 水桶：和泥用水，摆在泥堆与晾砖场之间 */
-export function pushWaterBarrel(positions: number[], colors: number[]): void {
-  pushBarrel(positions, colors, {
-    x: BARREL.x,
-    z: BARREL.z,
-    radius: BARREL.radius,
-    height: BARREL.height,
-    top: 'water',
-  })
+export function pushMudHeap(p: number[], c: number[]) {
+  pushPebble(p, c, MUD.x, MUD.z, 0.095, 0.093, CLAY_WET, BASE_Y)
+  pushPebble(p, c, MUD.x - 0.084, MUD.z - 0.02, 0.064, 0.073, CLAY_COLORS[2]!, BASE_Y)
 }
-
-/** 家当脚下各垫一片踩实的土 */
-const GROUND_PATCHES = [
-  { x: -0.46, z: 0.48, radius: 0.3, sides: 12, seed: 3 },
-  { x: STACKS[0]!.x, z: STACKS[0]!.z, radius: 0.22, sides: 10, seed: 5 },
-  { x: STACKS[1]!.x, z: STACKS[1]!.z, radius: 0.2, sides: 10, seed: 7 },
-  { x: MUD.x, z: MUD.z, radius: 0.22, sides: 10, seed: 9 },
-  { x: LOGS.x, z: LOGS.z, radius: 0.2, sides: 10, seed: 11 },
-  { x: BARREL.x, z: BARREL.z, radius: 0.15, sides: 10, seed: 13 },
-] as const
-
-/** 一片踩实的土：`index` 按 `GROUND_PATCHES` 表 —— 施工动画一片片铺时用 */
-export function pushBrickKilnGroundPatch(positions: number[], colors: number[], index: number): void {
-  const patch = GROUND_PATCHES[index]
-  if (patch === undefined) return
-  pushDisc(positions, colors, patch.x, patch.z, patch.radius, patch.sides, PATCH_Y, C.dirt, 1, patch.seed)
+export function pushWaterBarrel(p: number[], c: number[]) {
+  pushBarrel(p, c, BARREL)
 }
-
-/** 窑、帐篷、砖垛、泥堆、柴堆、水桶各自的软阴影点表（树影由树那套自己画） */
 export const BRICK_KILN_SHADOW = {
-  tent: { x: TENT.x, z: TENT.z, radius: 0.7 },
-  kiln: { x: KILN.x, z: KILN.z, radius: 0.62 },
-  mud: { x: MUD.x, z: MUD.z, radius: 0.26 },
-  logs: { x: LOGS.x, z: LOGS.z, radius: 0.26 },
-  stack0: { x: STACKS[0]!.x, z: STACKS[0]!.z, radius: 0.3 },
-  stack1: { x: STACKS[1]!.x, z: STACKS[1]!.z, radius: 0.26 },
-  barrel: { x: BARREL.x, z: BARREL.z, radius: 0.2 },
-} as const
-
-export function pushBrickKilnShadow(positions: number[], options: { readonly stacks?: boolean } = {}): void {
-  const { stacks = true } = options
-  pushSoftShadow(positions, [
-    BRICK_KILN_SHADOW.tent,
-    BRICK_KILN_SHADOW.kiln,
-    BRICK_KILN_SHADOW.mud,
-    BRICK_KILN_SHADOW.logs,
-    ...(stacks
-      ? [BRICK_KILN_SHADOW.stack0, BRICK_KILN_SHADOW.stack1, BRICK_KILN_SHADOW.barrel]
-      : []),
-  ])
+  tent: { ...YARD.tent, radius: 0.69 }, kiln: { ...K, radius: 0.756 },
+  tray: { ...TRAY, radius: 0.393 }, stack: { ...STACK, radius: 0.412 }, logs: { ...LOGS, radius: 0.342 },
+  barrel: { ...BARREL, radius: 0.217 }, mud: { ...MUD, radius: 0.238 },
 }
 
-/** 膛口的火苗根（几何在原点，渲染层靠它挪到火种上） */
-export function brickKilnFlameAt(): { readonly x: number; readonly y: number; readonly z: number } {
-  const mouth = mouthOf()
-  return {
-    x: mouth.x + Math.cos(KILN.yaw) * 0.05,
-    y: BASE_Y + 0.045,
-    z: mouth.z + Math.sin(KILN.yaw) * 0.05,
-  }
-}
-
-/** 膛口前的光池：中心压在窑口会被窑身吃掉大半，可见的光圈就退到火苗外面了 */
-export function pushBrickKilnGlow(positions: number[], colors: number[]): void {
-  const mouth = mouthOf()
-  pushGlow(
-    positions,
-    colors,
-    mouth.x + Math.cos(KILN.yaw) * 0.16,
-    mouth.z + Math.sin(KILN.yaw) * 0.16,
-    0.55,
-    GLOW_Y,
-  )
-}
-
-/** 窑顶冒的烟：五团一份几何，烟根交给渲染层 */
-export function buildBrickKilnSmoke(): SmokeColumn {
-  return buildSmokeColumn({ x: KILN.x, y: BASE_Y + 0.78, z: KILN.z })
-}
-
-/**
- * 窑那部分的早期版本：窑身只起到一半、箍带只有一道，窑口还没砌立砖、膛是空的；
- * 砖坯只晾了一排、柴只搬来两根，泥堆与水桶先到场。
- */
-export function pushBrickKilnSite(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.003
-  pushBeam(
-    positions,
-    colors,
-    [KILN.x, y, KILN.z],
-    [KILN.x, y + KILN.drum * 0.55, KILN.z],
-    KILN.radius,
-    KILN_BODY,
-    12,
-    KILN_BODY,
-  )
-  pushRingBand(
-    positions,
-    colors,
-    KILN.x,
-    KILN.z,
-    KILN.radius * 0.98,
-    KILN.radius * 1.05,
-    y + KILN.drum * 0.3,
-    12,
-    KILN_BAND,
-  )
-  const { x: mx, z: mz } = mouthOf()
-  pushSlab(positions, colors, [mx, y + 0.105, mz], [0.06, 0.19, 0.18], KILN.yaw, KILN_MOUTH)
-  const row = RAW_ROWS[0]!
-  const dirX = Math.cos(row.yaw)
-  const dirZ = Math.sin(row.yaw)
-  for (let i = 0; i < 3; i++) {
-    const along = (i - 1) * 0.105
-    pushBrick(
-      positions,
-      colors,
-      { x: row.x + dirX * along, z: row.z + dirZ * along, yaw: row.yaw },
-      BASE_Y + 0.003,
-      CLAY_COLORS[2]!,
-      [0.085, 0.024, 0.055],
-      i,
-    )
-  }
-  pushLogsBase(positions, colors)
-  pushMudHeap(positions, colors)
-  pushWaterBarrel(positions, colors)
-}
-
-/** 建一座砖窑（建成态）：位置都以格心为原点 */
 export function buildBrickKilnGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'work3', BRICK_KILN_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
-  for (let index = 0; index < GROUND_PATCHES.length; index++) {
-    pushBrickKilnGroundPatch(bodyPositions, bodyColors, index)
-  }
-  pushKiln(bodyPositions, bodyColors)
-  pushRawRows(bodyPositions, bodyColors)
-  pushBrickStacks(bodyPositions, bodyColors)
-  pushLogs(bodyPositions, bodyColors)
-  pushMudHeap(bodyPositions, bodyColors)
-  pushWaterBarrel(bodyPositions, bodyColors)
-
-  const doorGlowPositions: number[] = []
-  const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
-  const glowPositions: number[] = []
-  const glowColors: number[] = []
-  pushBrickKilnGlow(glowPositions, glowColors)
-
-  const flamePositions: number[] = []
-  const flameHeights: number[] = []
-  const flameCores: number[] = []
-  pushFlame(flamePositions, flameHeights, flameCores)
-
-  const shadowPositions: number[] = []
-  pushBrickKilnShadow(shadowPositions)
-
+  const { p, c, finish } = tradeYardParts(YARD, false)
+  for (let i = 0; i < 3; i++) pushKilnCourse(p, c, i)
+  pushKilnMouth(p, c)
+  for (let i = 0; i < 7; i++) pushArchBrick(p, c, i)
+  pushKilnDome(p, c)
+  pushKilnFlue(p, c)
+  pushKilnEmbers(p, c)
+  pushMudHeap(p, c)
+  pushWaterBarrel(p, c)
+  pushTray(p, c)
+  RAW_ROWS.forEach(offset => pushRawRow(p, c, offset))
+  FIRED.forEach((_, i) => pushStackBrick(p, c, i))
+  pushLogStack(p, c, LOGS)
   return {
-    parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'brick-kiln-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'brick-kiln-shadow'),
-      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'brick-kiln-door-glow'),
-      glow: buildingGeometryOf(glowPositions, glowColors, 'brick-kiln-glow'),
-      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'brick-kiln-flame'),
-      flameAt: brickKilnFlameAt(),
-      smoke: buildBrickKilnSmoke(),
-    },
-    flags: [],
-    trees: TREES,
+    parts: { ...finish(Object.values(BRICK_KILN_SHADOW)), ...kilnFire(YARD.name),
+      smoke: buildSmokeColumn({ x: K.x, y: BASE_Y + K.top, z: K.z }) },
+    flags: [], trees: YARD.trees,
   }
 }

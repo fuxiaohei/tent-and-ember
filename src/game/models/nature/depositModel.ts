@@ -128,7 +128,8 @@ function pushClay(positions: number[], colors: number[], deposit: DepositPlaceme
 }
 
 /** 铁矿的露头：错开的断面沿同一方向倾斜，铁锈带嵌在岩体中间。 */
-function pushIron(positions: number[], colors: number[], deposit: DepositPlacement, snow: number): void {
+export function pushIronVein(positions: number[], colors: number[],
+  deposit: Pick<DepositPlacement, 'x' | 'z' | 'scale' | 'yaw' | 'variant'>, snow: number): void {
   const { x, z, scale, yaw, variant } = deposit
   const rng = mulberry32(variant)
   const frame = localFrame(x, z, yaw)
@@ -176,7 +177,7 @@ function pushIron(positions: number[], colors: number[], deposit: DepositPlaceme
 /** 雪只改变铁矿石顶色，湿泥不积雪。 */
 export function pushDeposit(positions: number[], colors: number[], deposit: DepositPlacement, snow = 0): void {
   if (deposit.kind === 'clay') pushClay(positions, colors, deposit)
-  else pushIron(positions, colors, deposit, snow)
+  else pushIronVein(positions, colors, deposit, snow)
 }
 
 export function collectDepositColors(deposits: readonly DepositPlacement[], snow: number): number[] {

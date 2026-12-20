@@ -6,7 +6,7 @@ import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
 import type { TentInk } from './tentPalette'
 
 export const C = PALETTE
-export type TentEmblem = 'disc' | 'star' | 'pine' | 'flower' | 'parcel' | 'peak'
+export type TentEmblem = 'disc' | 'star' | 'pine' | 'flower' | 'parcel' | 'peak' | 'bricks' | 'hammer'
 
 /** 一座帐篷的形状：位置、比例、圈数与支杆数 */
 export interface TentShape {
@@ -38,6 +38,8 @@ export type TentVariant =
   | 'hearth'
   | 'forester'
   | 'quarry'
+  | 'clay'
+  | 'iron'
   | 'living'
   | 'home'
   | 'mini'
@@ -150,6 +152,8 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
   },
   forester: { ...TRADES_TENT, emblem: 'pine' },
   quarry: { ...TRADES_TENT, doorHalf: 0.28, emblem: 'peak' },
+  clay: { ...TRADES_TENT, doorHalf: 0.27, emblem: 'bricks' },
+  iron: { ...TRADES_TENT, doorHalf: 0.27, emblem: 'hammer' },
   /** 基础营地：金边赤陶裙、肩带、宽门与圆窗。 */
   hearth: {
     rings: [
