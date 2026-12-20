@@ -5,6 +5,7 @@ package i18n
 
 var zhCN = Strings{
 	Start: StartStrings{
+		RandomName:      "随机",
 		LogoAria:        "Tent & Ember",
 		Subtitle:        "帐篷与篝火",
 		Tagline:         "从一顶帐篷，到一座灯塔。",
@@ -64,6 +65,12 @@ var zhCN = Strings{
 		Saved:       "已保存",
 		SaveFailed:  "保存失败：浏览器存储不可用",
 		AutoSaved:   "已自动保存",
+	},
+	Settings: SettingsStrings{
+		Label: "设置", SectionsSaves: "保存游戏", SectionsAudio: "声音", SectionsControls: "控制",
+		SaveGame: "保存", LoadGame: "读取", ExportGame: "导出", ImportGame: "导入", RestartGame: "重新开始",
+		MusicLabel: "音乐", SfxLabel: "音效", DayNightLabel: "日夜交替", WeatherFlowLabel: "天气变化",
+		EdgeScrollLabel: "贴边滚屏", CloseLabel: "关闭", VolumeFmt: "%d",
 	},
 	Timeline: TimelineStrings{
 		CalendarFmt:  "%s 第%d/%d天 · 第%d年",
@@ -387,6 +394,7 @@ var zhCN = Strings{
 
 var en = Strings{
 	Start: StartStrings{
+		RandomName:      "Random",
 		LogoAria:        "Tent & Ember",
 		Subtitle:        "帐篷与篝火",
 		Tagline:         "From one tent to a lighthouse.",
@@ -446,6 +454,12 @@ var en = Strings{
 		Saved:       "Saved",
 		SaveFailed:  "Save failed — browser storage unavailable",
 		AutoSaved:   "Auto-saved",
+	},
+	Settings: SettingsStrings{
+		Label: "Settings", SectionsSaves: "Saves", SectionsAudio: "Audio", SectionsControls: "Controls",
+		SaveGame: "Save", LoadGame: "Load", ExportGame: "Export", ImportGame: "Import", RestartGame: "Restart",
+		MusicLabel: "Music", SfxLabel: "SFX", DayNightLabel: "Day/night", WeatherFlowLabel: "Weather flow",
+		EdgeScrollLabel: "Edge scroll", CloseLabel: "Close", VolumeFmt: "%d",
 	},
 	Timeline: TimelineStrings{
 		CalendarFmt:  "%s D%d/%d · Y%d",

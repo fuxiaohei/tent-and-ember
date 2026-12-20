@@ -157,6 +157,18 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 		ContentFunc: func() string { return i18n.T().Start.MapName },
 		Style:       fadeLabel(),
 	}
+	// 随机地名（TS StartView 的 randomMapName 按钮）
+	nameDice := core.View{
+		TestID:  "start-name-random",
+		Role:    core.RoleButton,
+		Tooltip: core.Text{ContentFunc: func() string { return i18n.T().Start.RandomName }},
+		OnPress: func(core.PressEvent) {
+			state := hooks.state.Get()
+			hooks.state.Set(NewGameState{Seed: state.Seed, Name: sim.RandomMapName(state.Name), Terrain: state.Terrain})
+		},
+		Style:    core.Style{Width: core.Pt(36), Height: core.Pt(36), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
+		Children: []core.Node{icons.Icon("Dice", 16)},
+	}
 	nameInput := core.Input{
 		TestID: "start-name-input",
 		Ref:    &nameRef,
@@ -251,6 +263,6 @@ func newGamePanel(cx *core.Scope, hooks newGamePanelHooks) core.Node {
 			s.Padding = core.All(tokens.Space24)
 			return s
 		},
-		Children: []core.Node{seedRow, terrainRow, mapCard, nameLabel, nameInput, nameHint, goButton},
+		Children: []core.Node{seedRow, terrainRow, mapCard, nameLabel, nameInput, nameDice, nameHint, goButton},
 	}
 }

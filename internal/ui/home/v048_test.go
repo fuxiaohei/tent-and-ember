@@ -61,7 +61,7 @@ func TestV048ChroniclePanelAge3Column(t *testing.T) {
 		{ID: "bricks", Age: 3, XP: 4, At: nil},
 	}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return ChroniclePanel(3, world.ChronicleView{Entries: entries, Events: []sim.ChronicleEvent{}})
+		return ChroniclePanel(cx, 3, world.GoalView{}, world.ChronicleView{Entries: entries, Events: []sim.ChronicleEvent{}})
 	}, nsgotest.Size(1280, 800))
 	app.Settle()
 	all := strings.Join(app.Texts(), "\n")

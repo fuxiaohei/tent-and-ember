@@ -3,6 +3,9 @@ package home
 import (
 	"github.com/nsgo-dev/nsgo/core"
 
+	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/widgets"
+
 	"tiny-town-go/internal/ui/tokens"
 )
 
@@ -483,3 +486,36 @@ func bubbleTextStyle(kind string) core.Style {
 	}
 	return s
 }
+
+// langDropdown 是语种下拉（从退役的 timebar.go 迁入，P9.4）。
+func langDropdown(open *core.Signal[bool], mutex func()) core.Node {
+	return widgets.LangSelect(widgets.DropdownData{
+		TestID:   "hud-lang",
+		Variant:  widgets.VariantCompact,
+		Open:     open,
+		OnToggle: mutex,
+	})
+}
+
+func seasonIconName(season sim.SeasonKind) string {
+	switch season {
+	case "spring":
+		return "Sprout"
+	case "summer":
+		return "Sun"
+	case "autumn":
+		return "Leaf"
+	case "winter":
+		return "Snow"
+	}
+	return "Hex"
+}
+
+// 保存反馈态与天气自动档（从退役的 timebar.go 迁入，P9.4）。
+const (
+	SaveFlashIdle   = "idle"
+	SaveFlashSaved  = "saved"
+	SaveFlashFailed = "failed"
+	WeatherAuto     = "auto"
+	WeatherPaused   = "paused"
+)

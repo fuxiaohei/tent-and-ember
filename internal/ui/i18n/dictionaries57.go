@@ -50,6 +50,8 @@ type GoalsStrings struct {
 	Age4Tasks  []string          // goals.age4.tasks
 	Age4Title  string            // goals.age4.title
 	Name       map[string]string // 28 键：goals（v0.4.16 AGE III 按生产线路十条）
+	Intro      map[string]string // 任务介绍行（P9.4 左栏）
+	CampIntro  []string          // 放下营地的介绍（P9.4，不是清单行）
 }
 
 // CityReportStrings 是建城总结弹框文案（TS strings.cityReport）。

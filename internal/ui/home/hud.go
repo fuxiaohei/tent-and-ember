@@ -6,7 +6,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/nsgo-dev/game/pkg/tooling/gamedebug"
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/game"
@@ -38,6 +37,7 @@ const (
 // 纯展示值，来源 = 世界快照 + 壳的展示状态；组件只读不写（AGENTS 规则 2）。
 type HudData struct {
 	Name          string
+	ShowFps       bool             // 性能卡开关（TS readShowFps 偏好，P9.4）
 	Calendar      sim.GameCalendar // 展示用：季节 = 场景季节（调试栏可临时切）
 	Weather       string           // 场景实际天气
 	WeatherPick   string           // "auto" 或钉住档
@@ -155,12 +155,13 @@ type Bar struct {
 
 // Hud 持有跨重建的 UI 状态（下拉开合 + 顶部 toast）；NewHud 建一次，View 随慢状态重建。
 type Hud struct {
-	cx          *core.Scope
-	hammer      *core.Motion // 工地锤子抡动（5.7-2，建在 NewHud 长命作用域）
-	langOpen    *core.Signal[bool]
-	seasonOpen  *core.Signal[bool]
-	weatherOpen *core.Signal[bool]
-	toast       *core.Signal[string]
+	cx           *core.Scope
+	hammer       *core.Motion // 工地锤子抡动（5.7-2，建在 NewHud 长命作用域）
+	langOpen     *core.Signal[bool]
+	settingsOpen *core.Signal[bool]
+	seasonOpen   *core.Signal[bool]
+	weatherOpen  *core.Signal[bool]
+	toast        *core.Signal[string]
 	// OnSound 是音效钩子（6.1-2）：Toast/Bubble 里按 TS 音效触发面响。
 	OnSound func(cue string, cooldownMs int)
 	// openDock 是底部坞的开合状态（"build"/"town"/"trade"/"chronicle"/空串）：
@@ -195,24 +196,25 @@ type Hud struct {
 // NewHud 建 HUD 句柄：开合/提示信号挂长命 scope（cx.Run 语义由调用方保证）。
 func NewHud(cx *core.Scope) *Hud {
 	h := &Hud{
-		cx:          cx,
-		langOpen:    core.NewSignal[bool](cx, false),
-		seasonOpen:  core.NewSignal[bool](cx, false),
-		weatherOpen: core.NewSignal[bool](cx, false),
-		toast:       core.NewSignal[string](cx, ""),
-		openDock:    core.NewSignal[string](cx, ""),
-		buildTab:    core.NewSignal[string](cx, "gathering"),
-		dock:        core.NewSignal[DockState](cx, DockState{}),
-		trade:       core.NewSignal[*TradeDockState](cx, nil),
-		tradeTab:    core.NewSignal[string](cx, "sell"),
-		tradeLots:   core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
-		tradeBuy:    core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
-		tradeHint:   core.NewSignal[string](cx, ""),
-		town:        core.NewSignal[*TownDockState](cx, nil),
-		bubble:      core.NewSignal[*hudBubble](cx, nil),
-		woodShown:   map[string]int{},
-		heads:       core.NewSignal[*headMarkerSet](cx, nil),
-		sites:       core.NewSignal[*siteProgressSet](cx, nil),
+		cx:           cx,
+		langOpen:     core.NewSignal[bool](cx, false),
+		settingsOpen: core.NewSignal[bool](cx, false),
+		seasonOpen:   core.NewSignal[bool](cx, false),
+		weatherOpen:  core.NewSignal[bool](cx, false),
+		toast:        core.NewSignal[string](cx, ""),
+		openDock:     core.NewSignal[string](cx, ""),
+		buildTab:     core.NewSignal[string](cx, "gathering"),
+		dock:         core.NewSignal[DockState](cx, DockState{}),
+		trade:        core.NewSignal[*TradeDockState](cx, nil),
+		tradeTab:     core.NewSignal[string](cx, "sell"),
+		tradeLots:    core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
+		tradeBuy:     core.NewSignal[*tradeLotsSet](cx, tradeEmpty()),
+		tradeHint:    core.NewSignal[string](cx, ""),
+		town:         core.NewSignal[*TownDockState](cx, nil),
+		bubble:       core.NewSignal[*hudBubble](cx, nil),
+		woodShown:    map[string]int{},
+		heads:        core.NewSignal[*headMarkerSet](cx, nil),
+		sites:        core.NewSignal[*siteProgressSet](cx, nil),
 	}
 	// 锤子抡动（CSS .home_progress-hammer home-hammer-knock 0.62s ease-in-out
 	// infinite alternate：rotate -22°→10°）——建在长命作用域：工地进度层每变就
@@ -523,32 +525,6 @@ func (h *Hud) closeAll() {
 // View 建整棵 HUD 子树（三块定位 + 外点捕获层）：壳在 core.Dynamic 里调它，
 // fn 里要读 i18n.T() 之类的信号订阅语言切换。
 func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.Node {
-	timeBar := TimeBar(TimeBarData{
-		Name:          d.Name,
-		Calendar:      d.Calendar,
-		Weather:       d.Weather,
-		SaveFlash:     d.SaveFlash,
-		MusicOn:       d.MusicOn,
-		SfxOn:         d.SfxOn,
-		DayNightOn:    d.DayNightOn,
-		WeatherFlowOn: d.WeatherFlowOn,
-		Collapsed:     d.Collapsed,
-	}, v, TimeBarActions{
-		Save:              a.Save,
-		Load:              a.Load,
-		Restart:           a.Restart,
-		ToggleMusic:       a.ToggleMusic,
-		ToggleSfx:         a.ToggleSfx,
-		ToggleDayNight:    a.ToggleDayNight,
-		ToggleWeatherFlow: a.ToggleWeatherFlow,
-		ToggleCollapsed:   a.ToggleCollapsed,
-	}, h.langOpen, h.closeAll)
-
-	resBar := ResourceBar(ResBarData{
-		Stock:  d.Stock,
-		Trends: d.Trends,
-		Age:    d.Exp.Age,
-	})
 
 	popBar := PopulationBar(PopBarData{
 		Population: d.Population,
@@ -576,18 +552,10 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// 调试栏只在 DEV 展示（TS HomeView 的 import.meta.env.DEV 门控）：
 	// release 构建下 gamedebug.Enabled() 恒 false，整栏不进 HUD。
-	rightBars := []Bar{{"popbar", popBar}, {"goalbar", goalBar}}
-	if gamedebug.Enabled() {
-		debugBar := DebugBar(DebugBarData{
-			Season:      d.Season,
-			Weather:     d.WeatherPick,
-			WeatherHint: d.WeatherHint,
-		}, v, DebugBarActions{
-			PickSeason:  a.PickSeason,
-			PickWeather: a.PickWeather,
-		}, h.seasonOpen, h.weatherOpen, h.closeAll)
-		rightBars = append(rightBars, Bar{"debugbar", debugBar})
-	}
+	settingsBtn := SettingsBar(func() { h.settingsOpen.Set(!h.settingsOpen.Get()) })
+	rightBars := []Bar{{"settings", settingsBtn}}
+	_ = popBar // 人口卡在 hub
+	// DebugBar 退役（TS v0.4.16 删）：调试切季/天气进 SettingsModal 开发者区（gamedebug.Enabled() 条件段）。
 
 	toolbar := Toolbar(ToolbarData{
 		Mode:  d.CameraMode,
@@ -602,7 +570,35 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// 底部坞不在这里：它走 Dock()，挂在 HUD 慢 Dynamic 之外（见 Dock 注释）。
 
-	topleft := HudColumn(h.cx, core.AlignStart, Bar{"timebar", timeBar}, Bar{"resbar", resBar})
+	// P9.4 v0.4.16 布局：目标条左上、齿轮右上、hub 居中卡区（TimeCard/ResCard/PopCard/FpsCard）
+	topleft := HudColumn(h.cx, core.AlignStart, Bar{"goalbar", goalBar})
+	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）
+	stats := v.Stats()
+	fps := FpsCardData{}
+	if stats != nil {
+		fps = FpsCardData{FPS: stats.FPS, DrawCalls: int(stats.DrawCalls), Triangles: int(stats.Triangles)}
+	}
+	hub := HubNode(h.cx, HubData{
+		Time:    TimeCardData{Name: d.Name, Clock: v.Clock(), Calendar: d.Calendar, Weather: d.Weather},
+		Res:     ResCardData{Stock: d.Stock, Trends: d.Trends, Age: d.Exp.Age},
+		Pop:     PopBarData{Population: d.Population, Exp: d.Exp},
+		FPS:     fps,
+		ShowFps: d.ShowFps,
+	})
+	settingsModal := core.Dynamic(func(*core.Scope) core.Node {
+		if !h.settingsOpen.Get() {
+			return nil
+		}
+		return SettingsModal(h.cx, SettingsModalData{
+			SaveFlash: d.SaveFlash, MusicOn: d.MusicOn, SfxOn: d.SfxOn,
+			DayNightOn: d.DayNightOn, WeatherFlowOn: d.WeatherFlowOn,
+		}, SettingsModalActions{
+			Save: a.Save, Load: a.Load, Restart: a.Restart,
+			ToggleMusic: a.ToggleMusic, ToggleSfx: a.ToggleSfx,
+			ToggleDayNight: a.ToggleDayNight, ToggleWeatherFlow: a.ToggleWeatherFlow,
+			Close: func() { h.settingsOpen.Set(false) },
+		})
+	})
 	// ≤900 窄窗右列顶：TS 固定 164 适配两行资源栏；AGE III 三行栏底 178，
 	// 固定 164 会压住资源栏左下角 14pt（v0.4.8 新增三行档）——AGE III 取 190 留 12pt。
 	narrowRightTop := core.Points(164)
@@ -643,6 +639,8 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 		Style:  core.Style{Position: core.Absolute, Top: core.Pt(0), Right: core.Pt(0), Bottom: core.Pt(0), Left: core.Pt(0), PointerEvents: core.PointerEventsNone},
 		Children: []core.Node{
 			catcher,
+			hub,
+			settingsModal,
 			topleft,
 			topright,
 			HudToolbar(toolbar),
@@ -681,14 +679,14 @@ func (h *Hud) toastNode() core.Node {
 				Style: core.Style{
 					Padding:      core.Symmetric(8, 16),
 					BorderWidth:  1,
-					BorderColor:  core.RGB(tokens.BorderSoft),
+					BorderColor:  core.RGB(0x3f3f46),
 					CornerRadius: tokens.RadiusPill,
-					Background:   core.RGBA(0xffffff, 0.96),
+					Background:   core.RGBA(0x3f3f46, 0.94),
 					Shadows:      tokens.ShadowModal,
 				},
 				Children: []core.Node{core.Text{
 					Content: msg,
-					Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(tokens.TextMuted)),
+					Style:   tokens.TextStyle(tokens.SizeBody, tokens.WeightRegular, core.RGB(0xffffff)),
 				}},
 			}
 		})},

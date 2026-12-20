@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"tiny-town-go/internal/sim"
+	"tiny-town-go/internal/ui/home"
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/icons"
 	"tiny-town-go/internal/ui/tokens"
@@ -105,11 +106,14 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 	tip := core.NewSignal[string](cx, "")
 	// 重新开始回启动页时自动存档写失败的提示（TS saveFailed）
 	saveFailed := core.NewSignal[bool](cx, false)
+	// 设置弹窗（P9.4，TS StartView settingsOpen）：与右栏面板互斥
+	settingsOpen := core.NewSignal[bool](cx, false)
 
 	// New Game 配置状态（TS state 信号；种子只在第一次打开配置区时掷）
 	newGame := core.NewSignal[NewGameState](cx, NewGameState{Terrain: sim.DefaultTerrain})
 	pickedOnce := false
 	openNew := func() {
+		settingsOpen.Set(false)
 		if panel.GetUntracked() == "new" {
 			return
 		}
@@ -304,6 +308,15 @@ func Page(cx *core.Scope, first *Round, hooks Hooks) core.Node {
 					Style:    core.Style{FlexGrow: 1, Position: core.Relative},
 					Children: []core.Node{startUI(), failedToast(saveFailed)},
 				}
+			}),
+			// 设置弹窗（P9.4）：与游戏内同一套 SettingsModal
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				if !settingsOpen.Get() {
+					return nil
+				}
+				return home.SettingsModal(cx, home.SettingsModalData{}, home.SettingsModalActions{
+					Close: func() { settingsOpen.Set(false) },
+				})
 			}),
 			// —— loading 揭幕（.start_loading：盖住底下已在建场景的游戏）——
 			core.Dynamic(func(cx *core.Scope) core.Node {

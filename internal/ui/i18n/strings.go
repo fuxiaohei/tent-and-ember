@@ -12,6 +12,7 @@ type Strings struct {
 	Save        SaveStrings
 	Timeline    TimelineStrings
 	Season      SeasonStrings
+	Settings    SettingsStrings
 	Lang        LangStrings
 	Resources   ResourceStrings
 	Population  PopulationStrings
@@ -45,6 +46,7 @@ type Strings struct {
 
 // StartStrings 是启动页文案（TS strings.start）。
 type StartStrings struct {
+	RandomName      string   // 随机地名按钮（P9.4）
 	LogoAria        string   // logo 的读屏名
 	Subtitle        string   // 中文副标题（品牌固定件，两语同值）
 	Tagline         string   // logo 下面的一句标语
@@ -91,6 +93,26 @@ type SaveStrings struct {
 	AutoSaved   string
 	SlotManual1 string // save.slotManual1
 	SlotManual2 string // save.slotManual2
+}
+
+// SettingsStrings 是设置弹窗文案（TS strings.settings，P9.4）。
+type SettingsStrings struct {
+	Label            string
+	SectionsSaves    string
+	SectionsAudio    string
+	SectionsControls string
+	SaveGame         string
+	LoadGame         string
+	ExportGame       string
+	ImportGame       string
+	RestartGame      string
+	MusicLabel       string
+	SfxLabel         string
+	DayNightLabel    string
+	WeatherFlowLabel string
+	EdgeScrollLabel  string
+	CloseLabel       string
+	VolumeFmt        string
 }
 
 // TimelineStrings 是时间栏文案（TS strings.timeline）。

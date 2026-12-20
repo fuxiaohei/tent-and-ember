@@ -143,7 +143,7 @@ func GoalBar(cx *core.Scope, d GoalBarData, open func() bool, a GoalBarActions) 
 		if isOpen {
 			children = append(children, core.View{
 				Style:    core.Style{Direction: core.Column, AlignItems: core.AlignEnd, Margin: core.Edges{Top: 6}},
-				Children: []core.Node{ChroniclePanel(d.Age, d.Chronicle)},
+				Children: []core.Node{ChroniclePanel(cx, d.Age, d.Goal, d.Chronicle)},
 			})
 		}
 		z := goalZHUD

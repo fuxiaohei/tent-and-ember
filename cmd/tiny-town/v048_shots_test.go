@@ -90,14 +90,14 @@ func TestV048NewPanelShots(t *testing.T) {
 
 	// 镇志 AGE III 列
 	app2 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return page(home.ChroniclePanel(3, chronicle))
+		return page(home.ChroniclePanel(cx, 3, world.GoalView{}, chronicle))
 	}, nsgotest.Size(1280, 900))
 	app2.Settle()
 	shotPage(t, app2, "v048-chronicle-age3-zh.png")
 
 	// 资源栏 AGE III 三行
 	app3 := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-		return page(home.ResourceBar(home.ResBarData{
+		return page(home.ResCard(cx, home.ResCardData{
 			Stock: sim.ResourceStock{
 				Wood: 720, Stone: 340, Food: 1280, Fish: 120,
 				Plank: 160, SmokedFish: 20, Coin: 480,
