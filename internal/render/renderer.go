@@ -405,15 +405,18 @@ func newSceneRenderer(cx *core.Scope, dev *gpu.Device, geo *groundGeometry) (*sc
 		return nil, err
 	}
 	// 地形素材层：surface 批（换季淡变 + 昼夜 + 波光；alpha 淡入）+ 草叶花头实例批（弯摆吃风）
+	// 素材层的颜色是两份独立缓冲（now/next 各 12 字节）——不能共用 ground 的 24 字节交错 colorBuffer
+	terrainColor := gpu.VertexBufferLayout{Stride: 12, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 1}}}
 	terrainColorNext := gpu.VertexBufferLayout{Stride: 12, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 2}}}
 	terrainWater := gpu.VertexBufferLayout{Stride: 4, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32, Offset: 0, Location: 3}}}
+	bladeColor := gpu.VertexBufferLayout{Stride: 12, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x3, Offset: 0, Location: 1}}}
 	bladeMixBuffer := gpu.VertexBufferLayout{Stride: 8, Attributes: []gpu.VertexAttribute{{Format: gpu.VertexFloat32x2, Offset: 0, Location: 2}}}
 	if r.terrainSurfacePipeline, err = build("terrain.surface", shaderWithDayEncode(terrainSurfaceWGSL, encode),
-		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, terrainColorNext, terrainWater}, layouts, true, gpu.BlendAlpha()); err != nil {
+		[]gpu.VertexBufferLayout{posBuffer, terrainColor, terrainColorNext, terrainWater}, layouts, true, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	if r.bladePipeline, err = build("blade", shaderWithDayEncode(bladeWGSL, encode),
-		[]gpu.VertexBufferLayout{posBuffer, colorBuffer, bladeMixBuffer, bladeInstanceLayout()}, layouts, true, gpu.BlendAlpha()); err != nil {
+		[]gpu.VertexBufferLayout{posBuffer, bladeColor, bladeMixBuffer, bladeInstanceLayout()}, layouts, true, gpu.BlendAlpha()); err != nil {
 		return nil, err
 	}
 	// P4.4-2：门帘 / 旗吃风（swayWGSL 两档风常量，不透明双面）、火苗 / 光池 / 门光
