@@ -18,7 +18,7 @@ package render
 import (
 	"errors"
 	"log"
-	"strconv"
+	"sort"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -143,31 +143,12 @@ func (h *Host) loadModels(m *assets.Models, err error) {
 			refs[one.File] = assets.FileRef{File: one.File, Rec: &one}
 		}
 	}
-	var files []string
-	for _, kit := range n.Trees.Kits {
-		files = append(files, kit.File)
+	// P9.6 根治「手动清单漏项」（影盘/骨架都漏过）：装载集 = refs 全集（清单收敛在 Files() 一处）
+	files := make([]string, 0, len(refs))
+	for name := range refs {
+		files = append(files, name)
 	}
-	disc, ok := n.ShadowDiscs[strconv.Itoa(n.Trees.Shadow.Segments)]
-	if !ok {
-		log.Printf("tiny-town/render: nature.json 没有 %d 边的影圆盘", n.Trees.Shadow.Segments)
-		return
-	}
-	files = append(files, disc.File)
-	for _, building := range m.Buildings.Buildings {
-		for _, stage := range building.Stages {
-			files = append(files, stage.File)
-		}
-	}
-	// 村民套件（P4.5）：部件 / 影 / 工具 / 车 / 驮驴 / 商队件全部逐个装载（走清单，别手列——
-	// 手工清单漏过驮驴件，构建失败把整个物件层都带没了）
-	for _, fileRef := range m.Villager.Files() {
-		files = append(files, fileRef.File)
-	}
-	for _, field := range m.Fields.Fields {
-		for _, rec := range field.Stages {
-			files = append(files, rec.File)
-		}
-	}
+	sort.Strings(files)
 
 	glbs := map[string]*assets.GLB{}
 	var load func(int)

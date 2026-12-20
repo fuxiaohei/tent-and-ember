@@ -17,8 +17,8 @@ import (
 // 统一走 tokens.TextStyle 的 1.3，见 AGENTS.md UI 经验 1。
 
 const (
-	// hudInset 是两列贴边距（.home_topleft/.home_topright top/left/right 16）。
-	hudInset = 16
+	// hudInset 是两列贴边距（TS .home_topleft/.home_topright top/left/right 24，P9.6 对齐）。
+	hudInset = 24
 	// columnGap 是同列两条栏的间距（gap 16）。
 	columnGap = 16
 

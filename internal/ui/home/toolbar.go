@@ -36,6 +36,8 @@ func toolbarStyle() core.Style {
 	s.AlignItems = core.AlignCenter
 	s.Gap = toolGap
 	s.Padding = core.Symmetric(toolbarPad, toolbarPad)
+	s.CornerRadius = 12 // TS .home_toolbar border-radius 12（P9.6 对齐）
+	s.Background = core.RGBA(0xffffff, 0.92)
 	return s
 }
 

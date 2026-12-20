@@ -47,7 +47,7 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 		}
 		rows = append(rows, cells(kinds))
 	}
-	main := core.View{Style: core.Style{Direction: core.Column, Gap: 4}, Children: rows}
+	main := core.View{Style: core.Style{Direction: core.Column, JustifyContent: core.JustifyCenter, Gap: 6}, Children: rows}
 	sideKids := []core.Node{cell("coin")}
 	if len(extra) > 0 {
 		sideKids = append(sideKids, cardSep(), core.Dynamic(func(*core.Scope) core.Node {
@@ -59,7 +59,7 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 			return core.Text{Content: label, Style: cardMutedStyle(), OnPress: func(core.PressEvent) { open.Set(!o) }}
 		}))
 	}
-	side := core.View{Style: core.Style{Direction: core.Column, Gap: 4}, Children: sideKids}
+	side := core.View{Style: core.Style{Direction: core.Column, AlignItems: core.AlignStart, JustifyContent: core.JustifyCenter, Gap: 6, Padding: core.Edges{Left: 10}, BorderWidth: 1, BorderColor: core.RGB(0xe4e4e7)}, Children: sideKids}
 	return core.View{
 		Style:    cardHubStyle(),
 		TestID:   "hud-rescard",

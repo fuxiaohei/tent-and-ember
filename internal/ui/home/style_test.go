@@ -11,8 +11,8 @@ import (
 // TestStyleConstants 钉 app.css 的 HUD 样式数值（「无截图的样式常量是移植盲区」——
 // 照抄进常量块 + 单测逐值钉，P4 review 教训）。对照文件：TS src/styles/app.css。
 func TestStyleConstants(t *testing.T) {
-	// .home_topleft/.home_topright：top/left/right 16，列内 gap 16
-	if hudInset != 16 || columnGap != 16 {
+	// .home_topleft/.home_topright：top/left/right 24（P9.6 对齐 TS），列内 gap 16
+	if hudInset != 24 || columnGap != 16 {
 		t.Errorf("角距/列距不对：hudInset=%v columnGap=%v", hudInset, columnGap)
 	}
 	// .home_time/.home_pop/.home_debug：height 40 / padding 0 14

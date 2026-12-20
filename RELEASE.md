@@ -1,5 +1,11 @@
 # Tent & Ember 发布说明与回滚方案
 
+## 0.4.16（v0.4.16 追平 · 2026-12-21）
+
+与 TS 版本号对齐（P9 收官）：core/render/models/UI/strings 全面追平 tiny-town v0.4.16（rev `a6b4819`）——
+施工动画系统、地形素材层、HUD 卡片化、SettingsModal 三区、ChroniclePanel、MiniMap 2×2、
+i18n 698 key 对账归零、语料 tsRev=a6b4819（TestConformance 零差）、G2 分层口径。
+
 ## 0.1.0-rc.1（Release Candidate · 2026-12-16）
 
 > 首个原生 RC：NSGo 移植版 **Tent & Ember（帐篷与篝火）**，功能对齐 TypeScript 参考版 **tiny-town v0.4.8（rev `354c5b9`）**。
