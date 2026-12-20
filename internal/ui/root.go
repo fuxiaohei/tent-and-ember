@@ -810,13 +810,16 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			var photoExit func()        // exitPhoto()（Esc photo 层的动作）
 			var escChronicle func() bool
 			cx.OnKey("escape", func() {
-				if modalOpen() {
-					return // Esc 归弹窗（它的 escape 绑定后注册先匹配；guard 兼容将来没绑 Esc 的弹层）
-				}
-				// P9.4 设置弹窗层（Esc 关它；开着时游戏暂停，关了恢复走 SetPaused）
+				// P9.4 设置弹窗层最先（modalOpen 含 settings，先关它再让位别的弹层）
 				if hudHandle != nil && hudHandle.SettingsOpen() {
 					hudHandle.CloseSettings()
+					if drv.Speed() == 0 {
+						drv.TogglePause() // 恢复（modal 关=游戏继续）
+					}
 					return
+				}
+				if modalOpen() {
+					return // Esc 归弹窗（它的 escape 绑定后注册先匹配；guard 兼容将来没绑 Esc 的弹层）
 				}
 				if photoActive != nil && photoActive() {
 					if photoExit != nil {
@@ -1009,6 +1012,13 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					speedBeforeModal = drv.Speed()
 					drv.SetSpeed(0)
 					restartOpen.Set(true)
+				},
+				SaveRestart: func() {
+					// P9.4 SettingsModal 的「保存并重开」（TS settings 的 saveRestart 行）：
+					// 先写自动存档，失败照样走、提示归启动页
+					ok := game.WriteSave(game.SlotAuto, drv.SaveGame())
+					hudHandle.CloseSettings()
+					gh.OnRestart(!ok)
 				},
 				Photo: enterPhoto, // 工具栏拍照钮：进照片模式（TS HomeToolbar photo 钮）
 				ToggleMusic: func() {

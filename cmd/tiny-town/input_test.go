@@ -162,7 +162,8 @@ func TestSpaceGate(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(os.Getenv("TINY_TOWN_SAVE_DIR"), "save-manual.json")); err != nil {
 		t.Fatalf("焦点在保存钮上时空格没按下按钮：%v", err)
 	}
-	if !clockTicks(t, app, 4*time.Second) {
-		t.Fatalf("焦点在按钮上时空格还抢了暂停")
+	// P9.4 modal 开着=游戏暂停（SetPaused）：时钟不走是正确态（空格只按按钮、不 toggle 暂停）
+	if clockTicks(t, app, 2*time.Second) {
+		t.Fatalf("焦点在按钮上空格抢了暂停（modal 开着该保持暂停）")
 	}
 }

@@ -30,6 +30,7 @@ type SettingsModalActions struct {
 	Export            func()
 	Import            func()
 	Restart           func()
+	SaveRestart       func() // 保存并重开（TS saveRestart 行）
 	ToggleMusic       func()
 	ToggleSfx         func()
 	SetMusicVolume    func(int)
@@ -92,7 +93,7 @@ func SettingsModal(cx *core.Scope, d SettingsModalData, a SettingsModalActions) 
 		actionBtnID("hud-load", t.Settings.LoadGame, a.Load),
 		actionBtn(t.Settings.ExportGame, a.Export),
 		actionBtn(t.Settings.ImportGame, a.Import),
-		actionBtnID("hud-restart-save", t.Settings.RestartGame, a.Restart),
+		actionBtnID("hud-restart-save", t.Settings.RestartGame, a.SaveRestart),
 	)
 	audio := section(t.Settings.Music,
 		switchRow(t.Settings.Music, d.MusicOn, a.ToggleMusic),

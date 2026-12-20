@@ -127,8 +127,8 @@ func TestHudFlow(t *testing.T) {
 	if still := app.Find("id:hud-clock").Text; still != pausedAt {
 		t.Fatalf("重开弹窗开着时钟还在走：%s → %s", pausedAt, still)
 	}
-	app.Press("id:home-restart-save") // 保存并重开：回启动页
-	app.WaitForGone("id:hud-settings", 3*time.Second)
+	app.Press("id:hud-restart-save") // 保存并重开：回启动页
+	app.WaitForGone("id:hud-settings-modal", 3*time.Second)
 	app.WaitFor("id:start-new-card", 3*time.Second)
 	// 再开一局：启动页 ⇄ 游戏两态双向的重建证明
 	app.Press("id:start-new-card")
@@ -139,7 +139,7 @@ func TestHudFlow(t *testing.T) {
 	advanceReal(app, 1650*time.Millisecond)
 	app.WaitForGone("id:start-loading", 3*time.Second)
 	app.WaitFor("id:hud-timecard", 3*time.Second)
-	app.WaitFor("id:hud-load", 3*time.Second)
+	app.WaitFor("id:hud-settings", 3*time.Second) // 9.4：load 在 SettingsModal 里（齿轮常驻=就绪标志）
 
 	for _, s := range app.Texts() {
 		t.Logf("文本：%q", s)
@@ -163,9 +163,10 @@ func TestAutoRestart(t *testing.T) {
 		})(cx)
 	}, nsgotest.Size(1280, 800))
 	app.WaitFor("id:hud-timecard", 3*time.Second)
+	// P9.4：开关 modal 验证（齿轮只开、Esc 关）；「回启动页」已由上方 saveRestart 流程覆盖
 	app.Press("id:hud-settings")
 	app.WaitFor("id:hud-settings", 3*time.Second)
-	app.Press("id:hud-settings")
-	app.WaitForGone("id:hud-settings", 3*time.Second)
-	app.WaitFor("id:start-new-card", 3*time.Second) // 回启动页，不是直接开新局
+	app.Key("Escape")
+	app.Settle()
+	app.WaitForGone("id:hud-settings-modal", 3*time.Second)
 }

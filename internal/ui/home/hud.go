@@ -118,6 +118,7 @@ type HudActions struct {
 	ToggleSfx   func()
 
 	SetPaused   func(paused bool) // P9.4：设置弹窗开=暂停
+	SaveRestart func()            // P9.4：保存并重开（SettingsModal 的 saveRestart）
 	PickMode    func(mode string)
 	Reset       func()
 	TogglePause func()
@@ -559,12 +560,15 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// 调试栏只在 DEV 展示（TS HomeView 的 import.meta.env.DEV 门控）：
 	// release 构建下 gamedebug.Enabled() 恒 false，整栏不进 HUD。
+	// TS SettingsBar 的齿轮只开（关走 modal 的 Close/Esc）；press 双触发时幂等
 	settingsBtn := SettingsBar(func() {
-		open := !h.settingsOpen.Get()
-		h.settingsOpen.Set(open)
-		// TS SettingsModal 开着时游戏暂停：开=暂停、关=恢复（SetPaused 幂等）
+		if h.settingsOpen.Get() {
+			return
+		}
+		h.settingsOpen.Set(true)
+		// TS SettingsModal 开着时游戏暂停（SetPaused 幂等；关=Close/Esc 里恢复）
 		if a.SetPaused != nil {
-			a.SetPaused(open)
+			a.SetPaused(true)
 		}
 	})
 	rightBars := []Bar{{"settings", settingsBtn}}
@@ -590,7 +594,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	// 让位到 hub 下方（TS .home_topleft top:117）
 	if h.cx.Env().Window().Width <= 1920 {
 		// 让位 top=hub 底（top24+卡高）+6pt 间距——TS 固定 117（卡高 93 时）；Go 卡高按内容浮动，动态算
-		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(24 + 133 + 6), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
+		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(24 + 157 + 6), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
 	}
 	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）
 	stats := v.Stats()
@@ -613,10 +617,15 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 			SaveFlash: d.SaveFlash, MusicOn: d.MusicOn, SfxOn: d.SfxOn,
 			DayNightOn: d.DayNightOn, WeatherFlowOn: d.WeatherFlowOn,
 		}, SettingsModalActions{
-			Save: a.Save, Load: a.Load, Restart: a.Restart,
+			Save: a.Save, Load: a.Load, Restart: a.Restart, SaveRestart: a.SaveRestart,
 			ToggleMusic: a.ToggleMusic, ToggleSfx: a.ToggleSfx,
 			ToggleDayNight: a.ToggleDayNight, ToggleWeatherFlow: a.ToggleWeatherFlow,
-			Close: func() { h.settingsOpen.Set(false) },
+			Close: func() {
+				h.settingsOpen.Set(false)
+				if a.SetPaused != nil {
+					a.SetPaused(false)
+				}
+			},
 		})
 	})
 	// ≤900 窄窗右列顶：TS 固定 164 适配两行资源栏；AGE III 三行栏底 178，
