@@ -140,10 +140,13 @@ func PopulationBar(d PopBarData) core.Node {
 		return fmt.Sprintf(i18n.T().Population.PeopleAria, strconv.Itoa(d.Population.People))
 	}, func() core.Node {
 		return core.Text{
-			ContentFunc: func() string { return strconv.Itoa(d.Population.People) },
+			ContentFunc: func() string {
+				return strconv.Itoa(d.Population.People) + "/" + strconv.Itoa(d.Population.Jobs) // TS 0/0 口径
+			},
 			StyleFunc: func() core.Style {
 				s := tabularText()
-				s.MinWidth = core.Pt(popValueMinW)
+				s.FontWeight = tokens.WeightSemiBold
+				s.MinWidth = core.Pt(popValueWideMinW)
 				s.TextAlign = core.TextAlignRight
 				return s
 			},
@@ -175,7 +178,7 @@ func PopulationBar(d PopBarData) core.Node {
 		Style:  cardHubStyle(),
 		Children: []core.Node{
 			core.View{Style: rowStyle, Children: children[:1]}, // 星 + 经验段（popItem 一项）
-			core.View{Style: rowStyle, Children: children[1:]}, // sep + 人 + sep + 工作
+			core.View{Style: rowStyle, Children: []core.Node{children[2], children[4]}}, // 人 + 工作（TS 两项并排无竖线）
 		},
 	}
 }
