@@ -9,6 +9,7 @@ import (
 	"tiny-town-go/internal/sim"
 	"tiny-town-go/internal/ui/i18n"
 	"tiny-town-go/internal/ui/icons"
+	"tiny-town-go/internal/ui/tokens"
 )
 
 // ResCardData 是资源卡的数据面（TS ResourceCardProps）。
@@ -24,23 +25,29 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 	open := core.NewSignal(cx, false)
 	rows_, extra := sim.ResourceCardRowsOf(data.Age)
 	cell := func(kind string) core.Node {
-		// TS 资源项裸行（无边框）：cardRowStyle 的 barPanel 带面板底——裸 Row
-		cellStyle := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}
-		return core.View{Style: cellStyle, Children: []core.Node{
+		// TS 资源项：图标 + 粗体数值 + 「−」减号（固定宽右对齐）
+		valStyle := cardValueStyle()
+		valStyle.FontWeight = tokens.WeightSemiBold
+		valStyle.MinWidth = core.Pt(36)
+		valStyle.TextAlign = core.TextAlignRight
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: []core.Node{
 			core.Icon{SVG: icons.ResourceSVG(kind), Style: core.Style{Width: core.Pt(20), Height: core.Pt(20)}},
-			core.Text{Content: sim.FormatResource(data.Stock.At(kind)), Style: cardValueStyle()},
+			core.Text{Content: sim.FormatResource(data.Stock.At(kind)), Style: valStyle},
 			trendIcon(data.Trends.At(kind)),
 		}}
+	}
+	vsep := func() core.Node {
+		return core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(18), Background: core.RGB(0xe4e4e7)}}
 	}
 	cells := func(kinds []string) core.Node {
 		var parts []core.Node
 		for i, kind := range kinds {
 			if i > 0 {
-				parts = append(parts, cardSep())
+				parts = append(parts, vsep())
 			}
 			parts = append(parts, cell(kind))
 		}
-		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: parts}
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10}, Children: parts}
 	}
 	var rows []core.Node
 	for i, kinds := range rows_ {
@@ -70,8 +77,13 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 	return core.View{
 		Style:    rootStyle,
 		TestID:   "hud-rescard",
-		Children: []core.Node{main, cardSep(), side},
+		Children: []core.Node{main, longVsep(), side},
 	}
+}
+
+// longVsep main/side 之间的长竖线（TS 撑满卡高）。
+func longVsep() core.Node {
+	return core.View{Style: core.Style{Width: core.Pt(1), Background: core.RGB(0xe4e4e7)}}
 }
 
 // trendIcon 趋势方向（TS 资源项的「−」减号口径：up ↑ / down ↓ / flat −）。
@@ -82,5 +94,8 @@ func trendIcon(trend string) core.Node {
 	} else if trend == "down" {
 		mark = "↓"
 	}
-	return core.Text{Content: mark, Style: cardMutedStyle()}
+	st := cardMutedStyle()
+	st.MinWidth = core.Pt(12)
+	st.TextAlign = core.TextAlignCenter
+	return core.Text{Content: mark, Style: st}
 }

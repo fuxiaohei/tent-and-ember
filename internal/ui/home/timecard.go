@@ -29,24 +29,22 @@ func TimeCard(data TimeCardData) core.Node {
 	clockText := i18n.ClockValue(data.Clock.Hours, data.Clock.Minutes)
 	dateText := fmt.Sprintf(t.Timeline.CalendarFmt, t.Season.Name[string(data.Calendar.Season)],
 		data.Calendar.Day, sim.DaysPerSeason, data.Calendar.Year)
-	// TS .home_timecard 两行紧凑：名字 + 时钟 pill / 日历 pill + 天气 pill（行内 pill 自适应）
-	pill := func(kids ...core.Node) core.Node {
-		return core.View{
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Symmetric(3, 8), BorderWidth: 1, BorderColor: core.RGB(0xd4d4d8), CornerRadius: 999},
-			Children: kids,
-		}
-	}
+	// TS .home_timecard 两行：名字 | 竖线 | 时钟图标+读数；日历 | 天气图标（裸排，行间横线）
+	vsep := core.View{Style: core.Style{Width: core.Pt(1), Height: core.Pt(18), Background: core.RGB(0xe4e4e7)}}
 	return core.View{
 		Style:  cardHubStyle(),
 		TestID: "hud-timecard",
 		Children: []core.Node{
 			core.View{Style: cardRowStyle(), Children: []core.Node{
 				core.View{Tooltip: core.Text{Content: t.Timeline.MapName}, Children: []core.Node{core.Text{Content: data.Name, Style: nameBoldStyle()}}},
-				pill(icons.Icon("Clock", 16), core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()}),
+				vsep,
+				icons.Icon("Clock", 16),
+				core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()},
 			}},
+			cardSep(),
 			core.View{Style: cardRowStyle(), Children: []core.Node{
-				pill(core.Text{Content: dateText, Style: cardMutedStyle()}),
-				pill(icons.Icon(weatherIconName(data.Weather), 16)),
+				core.Text{Content: dateText, Style: cardMutedStyle()},
+				icons.Icon(weatherIconName(data.Weather), 16),
 			}},
 		},
 	}
