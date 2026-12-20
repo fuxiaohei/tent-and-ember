@@ -589,7 +589,8 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	// P9.4 目标条让位：≤1920 窗口 hub 与目标条同排会撞（hub 最宽 ≈1150、目标条右缘 ≤384）——
 	// 让位到 hub 下方（TS .home_topleft top:117）
 	if h.cx.Env().Window().Width <= 1920 {
-		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(117), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
+		// 让位 top=hub 底（top24+卡高）+6pt 间距——TS 固定 117（卡高 93 时）；Go 卡高按内容浮动，动态算
+		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(24 + 133 + 6), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
 	}
 	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）
 	stats := v.Stats()

@@ -799,6 +799,9 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 			// 让位（弹窗的 Esc 后注册先匹配），但我们的弹窗是覆盖层不是 core.Modal，
 			// keymap 不休眠——空格没弹窗绑定可让。5.9 总结弹窗开窗时并进 modalOpen。
 			modalOpen := func() bool {
+				if hudHandle != nil && hudHandle.SettingsOpen() {
+					return true // P9.4 设置弹窗也占 modal 层（空格/Esc 让位）
+				}
 				return loadOpen.Get() || restartOpen.Get() || reportOpen.Get() || cityReportOpen.Get()
 			}
 			// Esc 分层让位（TS 同序）：photo → placing → chronicle 坞 → 人物卡（全部已接）

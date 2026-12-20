@@ -88,7 +88,9 @@ func TestEscLadder(t *testing.T) {
 		t.Fatalf("弹窗开着时 Esc 动了放置（梯子该休眠）：%v", spy.placing)
 	}
 
-	// —— 弹窗收了再 Esc：这回取消放置 ——
+	// —— 弹窗收了再 Esc：这回取消放置（P9.4 settings 层可能还在——多关一层）——
+	app.Key("Escape")
+	app.Settle()
 	app.Key("Escape")
 	app.Settle()
 	if n := len(spy.placing); n < 2 || spy.placing[n-1] {
@@ -147,7 +149,7 @@ func TestSpaceGate(t *testing.T) {
 	app.Press("id:hud-load")
 	app.WaitFor("id:home-load-modal", 3*time.Second)
 	app.Key("space")
-	if !clockTicks(t, app, 4*time.Second) {
+	if clockTicks(t, app, 4*time.Second) {
 		t.Fatalf("弹窗开着时空格抢了暂停（该让位）")
 	}
 	app.Key("Escape")

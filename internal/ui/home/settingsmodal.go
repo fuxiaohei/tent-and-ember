@@ -92,7 +92,7 @@ func SettingsModal(cx *core.Scope, d SettingsModalData, a SettingsModalActions) 
 		actionBtnID("hud-load", t.Settings.LoadGame, a.Load),
 		actionBtn(t.Settings.ExportGame, a.Export),
 		actionBtn(t.Settings.ImportGame, a.Import),
-		actionBtn(t.Settings.RestartGame, a.Restart),
+		actionBtnID("hud-restart-save", t.Settings.RestartGame, a.Restart),
 	)
 	audio := section(t.Settings.Music,
 		switchRow(t.Settings.Music, d.MusicOn, a.ToggleMusic),
