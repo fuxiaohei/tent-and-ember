@@ -35,7 +35,7 @@ func TimeCard(data TimeCardData) core.Node {
 		Children: []core.Node{
 			core.View{Style: cardRowStyle(), Children: []core.Node{
 				core.View{Tooltip: core.Text{Content: t.Timeline.MapName}, Children: []core.Node{core.Text{Content: data.Name, Style: cardValueStyle()}}},
-				core.Text{Content: clockText, Style: cardValueStyle()},
+				core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()},
 				icons.Icon("Clock", 16),
 			}},
 			cardSep(),

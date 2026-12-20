@@ -41,12 +41,12 @@ func TestPhotoBarToggleAndPointer(t *testing.T) {
 	// 按钮组仍在，且退出钮可点
 	app.Press("id:photo-exit")
 	app.WaitForGone("id:hud-photo-bar", 3*time.Second)
-	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
 
 	// —— Esc 退出同样生效 ——
 	app.Press("id:hud-photo")
 	app.WaitFor("id:hud-photo-bar", 3*time.Second)
 	app.Key("Escape")
 	app.WaitForGone("id:hud-photo-bar", 3*time.Second)
-	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
 }

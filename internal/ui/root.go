@@ -810,6 +810,11 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 				if modalOpen() {
 					return // Esc 归弹窗（它的 escape 绑定后注册先匹配；guard 兼容将来没绑 Esc 的弹层）
 				}
+				// P9.4 设置弹窗层（Esc 关它；开着时游戏暂停，关了恢复走 SetPaused）
+				if hudHandle != nil && hudHandle.SettingsOpen() {
+					hudHandle.CloseSettings()
+					return
+				}
 				if photoActive != nil && photoActive() {
 					if photoExit != nil {
 						photoExit()
@@ -1028,6 +1033,14 @@ func Root(cfg Config) func(cx *core.Scope) core.Node {
 					drv.ResetView()
 				},
 				TogglePause: togglePause,
+				SetPaused: func(paused bool) {
+					// P9.4：设置弹窗开=暂停、关=恢复（speed=0 判当前态，幂等）
+					if paused != (drv.Speed() == 0) {
+						drv.TogglePause()
+						cur.Speed = drv.Speed()
+						commit()
+					}
+				},
 				PickSpeed: func(speed int) {
 					if speed == 0 {
 						return // 暂停键单独一颗（TS pickSpeed）

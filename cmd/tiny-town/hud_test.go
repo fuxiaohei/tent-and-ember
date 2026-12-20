@@ -53,7 +53,7 @@ func TestHudFlow(t *testing.T) {
 	app.WaitFor("id:start-loading", 3*time.Second)
 	advanceReal(app, 1650*time.Millisecond) // 揭幕链 ≥1s + 收尾 180ms
 	app.WaitForGone("id:start-loading", 3*time.Second)
-	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
 
 	// —— 数值实时：1× 下时钟每现实秒跳一格（10 游戏分）——
 	before := app.Find("id:hud-clock").Text
@@ -81,7 +81,9 @@ func TestHudFlow(t *testing.T) {
 		t.Fatalf("续走后时钟没动：%s", resumed)
 	}
 
-	// —— 存档按钮落盘（SaveFlash 反馈）——
+	// —— 存档按钮落盘（SaveFlash 反馈；P9.4 起保存在 SettingsModal 三区）——
+	app.Press("id:hud-settings")
+	app.Settle()
 	app.Press("id:hud-save")
 	app.Settle()
 	if _, err := os.Stat(filepath.Join(os.Getenv("TINY_TOWN_SAVE_DIR"), "save-manual.json")); err != nil {
@@ -117,8 +119,8 @@ func TestHudFlow(t *testing.T) {
 	shotPage(t, app, "hud-overview.png")
 
 	// —— 重开弹窗（5.5-3）：开（游戏暂停）→ 保存并重开 → 回启动页 → 再开一局 ——
-	app.Press("id:hud-menu")
-	app.WaitFor("id:home-restart-modal", 3*time.Second)
+	app.Press("id:hud-settings")
+	app.WaitFor("id:hud-settings", 3*time.Second)
 	shotPage(t, app, "hud-restartmodal.png")
 	pausedAt := app.Find("id:hud-clock").Text
 	advanceReal(app, time.Second)
@@ -126,7 +128,7 @@ func TestHudFlow(t *testing.T) {
 		t.Fatalf("重开弹窗开着时钟还在走：%s → %s", pausedAt, still)
 	}
 	app.Press("id:home-restart-save") // 保存并重开：回启动页
-	app.WaitForGone("id:home-restart-modal", 3*time.Second)
+	app.WaitForGone("id:hud-settings", 3*time.Second)
 	app.WaitFor("id:start-new-card", 3*time.Second)
 	// 再开一局：启动页 ⇄ 游戏两态双向的重建证明
 	app.Press("id:start-new-card")
@@ -136,7 +138,7 @@ func TestHudFlow(t *testing.T) {
 	app.WaitFor("id:start-loading", 3*time.Second)
 	advanceReal(app, 1650*time.Millisecond)
 	app.WaitForGone("id:start-loading", 3*time.Second)
-	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
 	app.WaitFor("id:hud-load", 3*time.Second)
 
 	for _, s := range app.Texts() {
@@ -160,10 +162,10 @@ func TestAutoRestart(t *testing.T) {
 			Auto:         &ui.AutoStart{Name: "Direct Run"},
 		})(cx)
 	}, nsgotest.Size(1280, 800))
-	app.WaitFor("id:hud-time", 3*time.Second)
-	app.Press("id:hud-menu")
-	app.WaitFor("id:home-restart-modal", 3*time.Second)
-	app.Press("id:home-restart-direct")
-	app.WaitForGone("id:home-restart-modal", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
+	app.Press("id:hud-settings")
+	app.WaitFor("id:hud-settings", 3*time.Second)
+	app.Press("id:hud-settings")
+	app.WaitForGone("id:hud-settings", 3*time.Second)
 	app.WaitFor("id:start-new-card", 3*time.Second) // 回启动页，不是直接开新局
 }

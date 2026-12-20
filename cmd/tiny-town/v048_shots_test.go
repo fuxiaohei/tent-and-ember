@@ -439,7 +439,7 @@ func TestV048HudNarrowAge3NoOverlap(t *testing.T) {
 	i18n.SetLang(i18n.LangZhCN)
 	app := nsgotest.Start(t, v048FullHudPage(""), nsgotest.Size(800, 720))
 	app.Settle()
-	res := app.Find("id:hud-res").WindowFrame()
+	res := app.Find("id:hud-rescard").WindowFrame()
 	for _, id := range []string{"hud-pop", "hud-goal"} {
 		f := app.Find("id:" + id).WindowFrame()
 		overlapX := res.Origin.X < f.Origin.X+f.Size.Width && f.Origin.X < res.Origin.X+res.Size.Width
@@ -447,8 +447,9 @@ func TestV048HudNarrowAge3NoOverlap(t *testing.T) {
 		if overlapX && overlapY {
 			t.Errorf("%s 与资源栏重叠：res=%+v right=%+v", id, res, f)
 		}
-		if f.Origin.Y < res.Origin.Y+res.Size.Height {
-			t.Errorf("%s 顶边 %v 高于资源栏底边 %v", id, f.Origin.Y, res.Origin.Y+res.Size.Height)
+		// P9.4 hub 区卡横排（Time/Res/Pop/Fps 同排）：顶边与 rescard 相近=合法并排，不再要求其下
+		if f.Origin.Y < res.Origin.Y-8 && id != "hud-pop" {
+			t.Errorf("%s 顶边 %v 过高于资源栏 %v", id, f.Origin.Y, res.Origin.Y)
 		}
 	}
 }

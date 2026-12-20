@@ -203,6 +203,24 @@ function buildSpecs() {
       note: NOTE_FINE,
     })
   }
+  // P9.6 落位缺活路被拒：place 到无 shore/trees/stones 的格——camp 落位校验的拒绝路径
+  // （weather 开局晴/parcels 预缩/goals 十条/camp 校验/mapName 都改读数后，命令路径要钉）
+  specs.push({
+    family: 'reject',
+    name: 'camp-placement-rejection',
+    seed: 42,
+    startSeconds: 0,
+    realSecondsPerStep: 2.4,
+    checkpointEvery: 5,
+    speedPlan: [],
+    steps: 20,
+    commands: [
+      { at: 0, kind: 'place', building: 'base-camp', tile: { col: 24, row: 22 } },
+      { at: 1, kind: 'place', building: 'base-camp', tile: { col: 26, row: 24 } },
+      { at: 5, kind: 'place', building: 'base-camp', tile: { col: 4, row: 4 } },
+    ],
+    note: 'P9.6 camp 落位缺活路被拒（no-shore/no-trees/no-stones）：读数/命令路径对拍',
+  })
   // v0.4.8 AGE III 完整线长局：建镇→AGE III→拓土/新材/工具架/石板路/建城
   specs.push({
     family: 'age3',
@@ -1761,6 +1779,17 @@ function checkpointSteps(spec) {
 
 /** pass1：跑一遍闭环策略，产出全部具体命令（at/tile 都已解析） */
 function planRun(spec) {
+  // 固定命令表（P9.6 camp-placement-rejection 等）：跳过闭环策略，直接按表跑
+  if (spec.commands) {
+    const world = createWorld(spec)
+    const commands = []
+    for (let step = 1; step <= spec.steps; step++) {
+      const cmds = spec.commands.filter((c) => c.at === step - 1)
+      for (const cmd of cmds) commands.push(cmd)
+      runStep(world, cmds, spec.realSecondsPerStep)
+    }
+    return { commands, facts: {}, finalSeconds: world.view().seconds, finalView: world.view() }
+  }
   const world = createWorld(spec)
   const policy = spec.age3Policy ? makeAge3Policy(spec) : makePolicy(spec)
   const commands = []

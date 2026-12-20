@@ -117,6 +117,7 @@ type HudActions struct {
 	ToggleMusic func()
 	ToggleSfx   func()
 
+	SetPaused   func(paused bool) // P9.4：设置弹窗开=暂停
 	PickMode    func(mode string)
 	Reset       func()
 	TogglePause func()
@@ -264,6 +265,12 @@ func (h *Hud) SetDock(name string) {
 	}
 	h.openDock.Set(name)
 }
+
+// SettingsOpen 设置弹窗开着吗（root 的 Esc 梯子用，P9.4）。
+func (h *Hud) SettingsOpen() bool { return h.settingsOpen.Get() }
+
+// CloseSettings 关设置弹窗（root 的 Esc 梯子用）。
+func (h *Hud) CloseSettings() { h.settingsOpen.Set(false) }
 
 // ChronicleOpen 镇志面板开着吗（root 的 Esc 梯子用，5.8-1）。
 func (h *Hud) ChronicleOpen() bool {
@@ -552,7 +559,14 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// 调试栏只在 DEV 展示（TS HomeView 的 import.meta.env.DEV 门控）：
 	// release 构建下 gamedebug.Enabled() 恒 false，整栏不进 HUD。
-	settingsBtn := SettingsBar(func() { h.settingsOpen.Set(!h.settingsOpen.Get()) })
+	settingsBtn := SettingsBar(func() {
+		open := !h.settingsOpen.Get()
+		h.settingsOpen.Set(open)
+		// TS SettingsModal 开着时游戏暂停：开=暂停、关=恢复（SetPaused 幂等）
+		if a.SetPaused != nil {
+			a.SetPaused(open)
+		}
+	})
 	rightBars := []Bar{{"settings", settingsBtn}}
 	_ = popBar // 人口卡在 hub
 	// DebugBar 退役（TS v0.4.16 删）：调试切季/天气进 SettingsModal 开发者区（gamedebug.Enabled() 条件段）。
@@ -572,6 +586,11 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 
 	// P9.4 v0.4.16 布局：目标条左上、齿轮右上、hub 居中卡区（TimeCard/ResCard/PopCard/FpsCard）
 	topleft := HudColumn(h.cx, core.AlignStart, Bar{"goalbar", goalBar})
+	// P9.4 目标条让位：≤1920 窗口 hub 与目标条同排会撞（hub 最宽 ≈1150、目标条右缘 ≤384）——
+	// 让位到 hub 下方（TS .home_topleft top:117）
+	if h.cx.Env().Window().Width <= 1920 {
+		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(117), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
+	}
 	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）
 	stats := v.Stats()
 	fps := FpsCardData{}

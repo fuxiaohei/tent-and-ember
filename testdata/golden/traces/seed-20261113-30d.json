@@ -1,7 +1,7 @@
 {
   "name": "seed-20261113-30d",
   "note": "30 游戏日全链路：营地→伐木×2→采石→种植园→市场→商队交易→买科技→伐木场升级/玉米换茬",
-  "tsRev": "354c5b9",
+  "tsRev": "a6b4819",
   "frame": {
     "cols": 32,
     "rows": 40
@@ -13696,6 +13696,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -13728,6 +13744,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -13752,90 +13792,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -14393,6 +14393,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -14406,18 +14436,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -15007,6 +15025,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -15039,6 +15073,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -15063,90 +15121,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -16468,6 +16486,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -16481,18 +16529,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -17105,6 +17141,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -17137,6 +17189,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -17161,90 +17237,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -18587,6 +18623,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -18600,18 +18666,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -19224,6 +19278,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -19256,6 +19326,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -19280,90 +19374,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -20711,6 +20765,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -20724,18 +20808,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -21348,6 +21420,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -21380,6 +21468,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -21404,90 +21516,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -23039,6 +23111,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -23052,18 +23154,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -23703,6 +23793,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -23735,6 +23841,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -23759,90 +23889,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -25600,6 +25690,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -25613,18 +25733,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -26258,6 +26366,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -26290,6 +26414,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -26314,90 +26462,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -28240,6 +28348,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -28253,18 +28391,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -28898,6 +29024,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -28930,6 +29072,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -28954,90 +29120,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -31097,6 +31223,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -31110,18 +31266,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -31755,6 +31899,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -31787,6 +31947,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -31811,90 +31995,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -33988,6 +34132,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -34001,18 +34175,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -34648,6 +34810,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -34680,6 +34858,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -34704,90 +34906,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -37011,6 +37173,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -37024,18 +37216,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -37671,6 +37851,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -37703,6 +37899,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -37727,90 +37947,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -40159,6 +40339,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -40172,18 +40382,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -40819,6 +41017,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -40851,6 +41065,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -40875,90 +41113,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -43310,6 +43508,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -43323,18 +43551,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -43970,6 +44186,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -44002,6 +44234,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -44026,90 +44282,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -46728,6 +46944,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -46741,18 +46987,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -47388,6 +47622,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -47420,6 +47670,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -47444,90 +47718,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -50189,6 +50423,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -50202,18 +50466,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -50849,6 +51101,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -50881,6 +51149,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -50905,90 +51197,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -53698,6 +53950,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -53711,18 +53993,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -54380,6 +54650,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -54412,6 +54698,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -54436,90 +54746,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -57267,6 +57537,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -57280,18 +57580,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -57950,6 +58238,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -57982,6 +58286,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -58006,90 +58334,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -61160,6 +61448,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -61173,18 +61491,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -61843,6 +62149,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -61875,6 +62197,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -61899,90 +62245,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -65056,6 +65362,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -65069,18 +65405,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -65718,6 +66042,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -65750,6 +66090,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -65774,90 +66138,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -68931,6 +69255,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -68944,18 +69298,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -69593,6 +69935,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -69625,6 +69983,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -69649,90 +70031,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -72805,6 +73147,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -72818,18 +73190,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -73467,6 +73827,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -73499,6 +73875,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -73523,90 +73923,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -76689,6 +77049,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -76702,18 +77092,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -77351,6 +77729,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -77383,6 +77777,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -77407,90 +77825,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -80545,6 +80923,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -80558,18 +80966,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -81213,6 +81609,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -81245,6 +81657,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -81269,90 +81705,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -84574,6 +84970,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -84587,18 +85013,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -85242,6 +85656,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -85274,6 +85704,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -85298,90 +85752,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -88537,6 +88951,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -88550,18 +88994,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -89205,6 +89637,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -89237,6 +89685,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -89261,90 +89733,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -92500,6 +92932,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -92513,18 +92975,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -93168,6 +93618,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -93200,6 +93666,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -93224,90 +93714,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -96773,6 +97223,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -96786,18 +97266,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -97463,6 +97931,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -97495,6 +97979,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -97519,90 +98027,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -101068,6 +101536,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -101081,18 +101579,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -101758,6 +102244,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -101790,6 +102292,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -101814,90 +102340,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -105365,6 +105851,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -105378,18 +105894,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -106055,6 +106559,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -106087,6 +106607,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -106111,90 +106655,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -109663,6 +110167,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -109676,18 +110210,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -110354,6 +110876,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -110386,6 +110924,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -110410,90 +110972,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -113967,6 +114489,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -113980,18 +114532,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null
@@ -114658,6 +115198,22 @@
               }
             ],
             [
+              "13,57",
+              {
+                "cap": 161,
+                "current": 161,
+                "since": 0
+              }
+            ],
+            [
+              "14,57",
+              {
+                "cap": 159,
+                "current": 159,
+                "since": 0
+              }
+            ],
+            [
               "51,57",
               {
                 "cap": 118,
@@ -114690,6 +115246,30 @@
               }
             ],
             [
+              "13,58",
+              {
+                "cap": 137,
+                "current": 137,
+                "since": 0
+              }
+            ],
+            [
+              "14,58",
+              {
+                "cap": 314,
+                "current": 314,
+                "since": 0
+              }
+            ],
+            [
+              "15,58",
+              {
+                "cap": 182,
+                "current": 182,
+                "since": 0
+              }
+            ],
+            [
               "52,58",
               {
                 "cap": 144,
@@ -114714,90 +115294,50 @@
               }
             ],
             [
-              "14,61",
+              "12,59",
               {
-                "cap": 181,
-                "current": 181,
+                "cap": 158,
+                "current": 158,
                 "since": 0
               }
             ],
             [
-              "15,61",
+              "13,59",
               {
-                "cap": 126,
-                "current": 126,
+                "cap": 365,
+                "current": 365,
                 "since": 0
               }
             ],
             [
-              "14,62",
+              "14,59",
               {
-                "cap": 186,
-                "current": 186,
+                "cap": 105,
+                "current": 105,
                 "since": 0
               }
             ],
             [
-              "15,62",
+              "12,60",
               {
-                "cap": 108,
-                "current": 108,
+                "cap": 153,
+                "current": 153,
                 "since": 0
               }
             ],
             [
-              "16,62",
+              "13,60",
               {
-                "cap": 127,
-                "current": 127,
+                "cap": 138,
+                "current": 138,
                 "since": 0
               }
             ],
             [
-              "13,63",
+              "14,60",
               {
-                "cap": 159,
-                "current": 159,
-                "since": 0
-              }
-            ],
-            [
-              "14,63",
-              {
-                "cap": 315,
-                "current": 315,
-                "since": 0
-              }
-            ],
-            [
-              "15,63",
-              {
-                "cap": 182,
-                "current": 182,
-                "since": 0
-              }
-            ],
-            [
-              "13,64",
-              {
-                "cap": 113,
-                "current": 113,
-                "since": 0
-              }
-            ],
-            [
-              "14,64",
-              {
-                "cap": 116,
-                "current": 116,
-                "since": 0
-              }
-            ],
-            [
-              "15,64",
-              {
-                "cap": 116,
-                "current": 116,
+                "cap": 119,
+                "current": 119,
                 "since": 0
               }
             ],
@@ -118269,6 +118809,36 @@
                 "at": null
               },
               {
+                "id": "migrant-camp",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "clay-pit",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "iron-mine",
+                "age": 3,
+                "xp": 3,
+                "at": null
+              },
+              {
+                "id": "brick-kiln",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
+                "id": "workshop",
+                "age": 3,
+                "xp": 4,
+                "at": null
+              },
+              {
                 "id": "brick-stock",
                 "age": 3,
                 "xp": 4,
@@ -118282,18 +118852,6 @@
               },
               {
                 "id": "stone-residence",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "bricks",
-                "age": 3,
-                "xp": 4,
-                "at": null
-              },
-              {
-                "id": "tool-forge",
                 "age": 3,
                 "xp": 4,
                 "at": null

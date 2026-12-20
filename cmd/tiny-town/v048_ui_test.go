@@ -25,9 +25,9 @@ func TestV048HudTimeBarControls(t *testing.T) {
 	tr := i18n.T()
 
 	// 折叠：收起载入/声音/语种/日夜/天气/菜单，保留保存与展开
-	app.Press("id:hud-time-collapse")
+	app.Press("id:hud-timecard-collapse")
 	app.WaitForGone("id:hud-load", 3*time.Second)
-	if !app.Exists("id:hud-save") || !app.Exists("id:hud-time-collapse") {
+	if !app.Exists("id:hud-save") || !app.Exists("id:hud-timecard-collapse") {
 		t.Fatal("折叠态丢了保存/展开钮")
 	}
 	for _, id := range []string{"hud-music", "hud-sfx", "hud-lang", "hud-daynight", "hud-weatherflow", "hud-menu"} {
@@ -35,7 +35,7 @@ func TestV048HudTimeBarControls(t *testing.T) {
 			t.Errorf("折叠态仍有 %s", id)
 		}
 	}
-	app.Press("id:hud-time-collapse")
+	app.Press("id:hud-timecard-collapse")
 	app.WaitFor("id:hud-load", 3*time.Second)
 	for _, id := range []string{"hud-daynight", "hud-weatherflow", "hud-menu"} {
 		if !app.Exists("id:" + id) {

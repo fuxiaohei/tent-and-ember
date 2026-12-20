@@ -43,7 +43,7 @@ func startGameApp(t *testing.T, factory func(game.SceneOptions) (game.Scene, err
 	app.WaitFor("id:start-loading", 3*time.Second)
 	advanceReal(app, 1650*time.Millisecond)
 	app.WaitForGone("id:start-loading", 3*time.Second)
-	app.WaitFor("id:hud-time", 3*time.Second)
+	app.WaitFor("id:hud-timecard", 3*time.Second)
 	return app
 }
 
@@ -76,6 +76,8 @@ func TestEscLadder(t *testing.T) {
 
 	// —— 再进放置 + 开载入弹窗 → Esc 归弹窗（梯子休眠），放置不受影响 ——
 	app.Press("id:hud-build-card")
+	app.Settle()
+	app.Press("id:hud-settings")
 	app.Settle()
 	app.Press("id:hud-load")
 	app.WaitFor("id:home-load-modal", 3*time.Second)
@@ -140,6 +142,8 @@ func TestSpaceGate(t *testing.T) {
 	// —— 弹窗开着：空格让位（不暂停；载入弹窗不暂停游戏，时钟该照走）——
 	// 排在焦点段之前：焦点在按钮上时空格被 KeyAuto 吃去按按钮，弹窗 guard
 	// 就测不到了（假阳性）。
+	app.Press("id:hud-settings")
+	app.Settle()
 	app.Press("id:hud-load")
 	app.WaitFor("id:home-load-modal", 3*time.Second)
 	app.Key("space")

@@ -26,7 +26,7 @@ import (
 // 语料再生成时同步改这个常量。
 // 7B.9 语料已按 v0.4.8（354c5b9）重生成（14 既有场景 + AGE III 完整线 + 雪/趋势）。
 // P9.0（2026-12-18）：参考已升 v0.4.16（a6b4819）；语料仍是 v0.4.8 行为面，P9.6 重生成时同步升此常量。
-const pinnedTSRev = "354c5b9"
+const pinnedTSRev = "a6b4819"
 
 // tracesDir 是语料目录（相对本包）。
 const tracesDir = "../../../testdata/golden/traces"
@@ -608,8 +608,8 @@ func TestConformance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取语料失败: %v", err)
 	}
-	if len(list) != 16 {
-		t.Fatalf("语料应恰为 16 个场景（10×30d + 2×45d + 2×fine + 1×AGE III 完整线 + 1×雪/趋势），实有 %d——被误删或生成不全", len(list))
+	if len(list) != 17 {
+		t.Fatalf("语料应恰为 17 个场景（10×30d + 2×45d + 2×fine + 1×AGE III 完整线 + 1×雪/趋势 + 1×camp 落位拒绝），实有 %d——被误删或生成不全", len(list))
 	}
 	for _, sc := range list {
 		t.Run(sc.Name, func(t *testing.T) {

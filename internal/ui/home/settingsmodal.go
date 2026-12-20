@@ -75,8 +75,9 @@ func SettingsModal(cx *core.Scope, d SettingsModalData, a SettingsModalActions) 
 			},
 		}
 	}
-	actionBtn := func(label string, press func()) core.Node {
+	actionBtnID := func(id, label string, press func()) core.Node {
 		return core.View{
+			TestID:  id,
 			Role:    core.RoleButton,
 			OnPress: func(core.PressEvent) { press() },
 			Style:   core.Style{Padding: core.Symmetric(6, 12)},
@@ -85,9 +86,10 @@ func SettingsModal(cx *core.Scope, d SettingsModalData, a SettingsModalActions) 
 			},
 		}
 	}
+	actionBtn := func(label string, press func()) core.Node { return actionBtnID("", label, press) }
 	saves := section(t.Settings.Saves,
-		actionBtn(t.Settings.SaveGame, a.Save),
-		actionBtn(t.Settings.LoadGame, a.Load),
+		actionBtnID("hud-save", t.Settings.SaveGame, a.Save),
+		actionBtnID("hud-load", t.Settings.LoadGame, a.Load),
 		actionBtn(t.Settings.ExportGame, a.Export),
 		actionBtn(t.Settings.ImportGame, a.Import),
 		actionBtn(t.Settings.RestartGame, a.Restart),
