@@ -51,8 +51,10 @@ func TimeCard(data TimeCardData) core.Node {
 func cardHubStyle() core.Style {
 	s := barPanel()
 	s.Direction = core.Column
-	s.Padding = core.Symmetric(8, 12)
-	s.Gap = 4
+	s.JustifyContent = core.JustifyCenter
+	s.Padding = core.Edges{Top: 9, Bottom: 9, Left: 14, Right: 14}
+	s.Gap = 8
+	s.Color = core.RGB(0x71717a) // TS .home_hub-card color
 	return s
 }
 
@@ -61,6 +63,13 @@ func cardRowStyle() core.Style {
 	s.Direction = core.Row
 	s.AlignItems = core.AlignCenter
 	s.Gap = 8
+	return s
+}
+
+// popCardStyle 人口卡（.home_popcard：min-width 180 给足宽度，经验/岗位不折行）。
+func popCardStyle() core.Style {
+	s := cardHubStyle()
+	s.MinWidth = core.Pt(180)
 	return s
 }
 

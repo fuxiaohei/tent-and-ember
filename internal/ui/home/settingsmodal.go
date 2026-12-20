@@ -85,27 +85,27 @@ func SettingsModal(cx *core.Scope, d SettingsModalData, a SettingsModalActions) 
 			},
 		}
 	}
-	saves := section(t.Settings.SectionsSaves,
+	saves := section(t.Settings.Saves,
 		actionBtn(t.Settings.SaveGame, a.Save),
 		actionBtn(t.Settings.LoadGame, a.Load),
 		actionBtn(t.Settings.ExportGame, a.Export),
 		actionBtn(t.Settings.ImportGame, a.Import),
 		actionBtn(t.Settings.RestartGame, a.Restart),
 	)
-	audio := section(t.Settings.SectionsAudio,
-		switchRow(t.Settings.MusicLabel, d.MusicOn, a.ToggleMusic),
-		volumeRow(t.Settings.MusicLabel, d.MusicVolume, a.SetMusicVolume),
-		switchRow(t.Settings.SfxLabel, d.SfxOn, a.ToggleSfx),
-		volumeRow(t.Settings.SfxLabel, d.SfxVolume, a.SetSfxVolume),
+	audio := section(t.Settings.Music,
+		switchRow(t.Settings.Music, d.MusicOn, a.ToggleMusic),
+		volumeRow(t.Settings.Music, d.MusicVolume, a.SetMusicVolume),
+		switchRow(t.Settings.Sfx, d.SfxOn, a.ToggleSfx),
+		volumeRow(t.Settings.Sfx, d.SfxVolume, a.SetSfxVolume),
 	)
-	controls := section(t.Settings.SectionsControls,
+	controls := section(t.Settings.Controls,
 		langDropdown(core.NewSignal(cx, false), func() {}),
-		switchRow(t.Settings.DayNightLabel, d.DayNightOn, a.ToggleDayNight),
-		switchRow(t.Settings.WeatherFlowLabel, d.WeatherFlowOn, a.ToggleWeatherFlow),
-		switchRow(t.Settings.EdgeScrollLabel, d.EdgeScrollOn, a.ToggleEdgeScroll),
+		switchRow(t.Settings.DayNight, d.DayNightOn, a.ToggleDayNight),
+		switchRow(t.Settings.WeatherFlow, d.WeatherFlowOn, a.ToggleWeatherFlow),
+		switchRow(t.Settings.EdgePan, d.EdgeScrollOn, a.ToggleEdgeScroll),
 	)
 	return modalShell(cx, "hud-settings-modal", func() string { return t.Settings.Label }, a.Close,
-		saves, cardSep(), audio, cardSep(), controls, cardSep(), actionBtn(t.Settings.CloseLabel, a.Close))
+		saves, cardSep(), audio, cardSep(), controls, cardSep(), actionBtn(t.Settings.Close, a.Close))
 }
 
 func sectionTitleStyle() core.Style {

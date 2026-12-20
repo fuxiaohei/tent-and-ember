@@ -74,8 +74,7 @@ func ChroniclePanel(cx *core.Scope, age int, goal world.GoalView, c world.Chroni
 					} else {
 						value = signedDeltaText(e.XP)
 					}
-					intro := []string{t.Goals.Intro[id]}
-					return t.Goals.Name[id], value, intro
+					return t.Goals.Name[id], value, t.Goals.Intro[id]
 				}
 			}
 		}

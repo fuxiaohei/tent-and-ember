@@ -9,11 +9,15 @@ package i18n
 
 // CartStrings 是 cart 段（TS strings.cart）。
 type CartStrings struct {
+	DeliveredAria    string // cart.deliveredAria（P9.5）
 	DeliveredAriaFmt string // cart.deliveredAria
 }
 
 // ChronicleStrings 是 chronicle 段（TS strings.chronicle）。
 type ChronicleStrings struct {
+	Arrival      string // chronicle.arrival（P9.5）
+	Count        string // chronicle.count（P9.5）
+	Departure    string // chronicle.departure（P9.5）
 	Age1         string // chronicle.age1
 	Age2         string // chronicle.age2
 	Age3         string // chronicle.age3
@@ -35,27 +39,35 @@ type ConsumptionStrings struct {
 
 // GoalsStrings 是 goals 段（TS strings.goals）。
 type GoalsStrings struct {
-	AriaPrefix string            // goals.aria 前缀："目标："/"Goal: "
-	AriaXP     string            // goals.aria 经验后缀：" 经验"/" experience"
-	Camp       string            // goals.camp
-	Founded    string            // goals.founded
-	Label      string            // goals.label
-	ToastFmt   string            // goals.toast
-	Age1       string            // goals.age.1
-	Age2       string            // goals.age.2
-	Age3       string            // goals.age.3
-	Age3Done   string            // goals.age3.done
-	Age3Tasks  []string          // goals.age3.tasks（旧占位保留）
-	Age3Title  string            // goals.age3.title
-	Age4Tasks  []string          // goals.age4.tasks
-	Age4Title  string            // goals.age4.title
-	Name       map[string]string // 28 键：goals（v0.4.16 AGE III 按生产线路十条）
-	Intro      map[string]string // 任务介绍行（P9.4 左栏）
-	CampIntro  []string          // 放下营地的介绍（P9.4，不是清单行）
+	Aria       string              // goals.aria（P9.5）
+	Toast      string              // goals.toast（P9.5）
+	AriaPrefix string              // goals.aria 前缀："目标："/"Goal: "
+	AriaXP     string              // goals.aria 经验后缀：" 经验"/" experience"
+	Camp       string              // goals.camp
+	Founded    string              // goals.founded
+	Label      string              // goals.label
+	ToastFmt   string              // goals.toast
+	Age1       string              // goals.age.1
+	Age2       string              // goals.age.2
+	Age3       string              // goals.age.3
+	Age3Done   string              // goals.age3.done
+	Age3Tasks  []string            // goals.age3.tasks（旧占位保留）
+	Age3Title  string              // goals.age3.title
+	Age4Tasks  []string            // goals.age4.tasks
+	Age4Title  string              // goals.age4.title
+	Name       map[string]string   // 28 键：goals（v0.4.16 AGE III 按生产线路十条）
+	Intro      map[string][]string // 任务介绍行（P9.4 左栏，多行）
+	CampIntro  []string            // 放下营地的介绍（P9.4，不是清单行）
 }
 
 // CityReportStrings 是建城总结弹框文案（TS strings.cityReport）。
 type CityReportStrings struct {
+	Completed          string // cityReport.completed（P9.5）
+	PopulationValue    string // cityReport.populationValue（P9.5）
+	BuildingCount      string // cityReport.buildingCount（P9.5）
+	FestivalsValue     string // cityReport.festivalsValue（P9.5）
+	TradeValue         string // cityReport.tradeValue（P9.5）
+	DeparturesValue    string // cityReport.departuresValue（P9.5）
 	Title              string // cityReport.title
 	CompletedFmt       string // cityReport.completed
 	Population         string
@@ -91,6 +103,12 @@ type RenderStrings struct {
 
 // ReportStrings 是 report 段（TS strings.report）。
 type ReportStrings struct {
+	DeparturesValue    string // report.departuresValue（P9.5）
+	FestivalsValue     string // report.festivalsValue（P9.5）
+	PopulationValue    string // report.populationValue（P9.5）
+	Founded            string // report.founded（P9.5）
+	TradeValue         string // report.tradeValue（P9.5）
+	BuildingCount      string // report.buildingCount（P9.5）
 	BuildingCountFmt   string // report.buildingCount
 	Buildings          string // report.buildings
 	Continue           string // report.continue

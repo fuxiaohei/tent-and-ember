@@ -37,9 +37,9 @@ func TestV048StartBrandPage(t *testing.T) {
 	if app.Find("id:start-subtitle").Text != "帐篷与篝火" {
 		t.Errorf("副标题 = %q（应固定中文）", app.Find("id:start-subtitle").Text)
 	}
-	// 背景资源文件已换成 v0.4.8 黄昏实景（2560×1440，74KB 级；旧粉紫雾图 288KB）
+	// 背景资源文件是 v0.4.16 夜晚实景（297KB 级；v0.4.8 黄昏 74KB 已换）
 	bg, err := os.ReadFile(filepath.Join("..", "..", "..", "cmd", "tiny-town", "resources", "start-bg.webp"))
-	if err != nil || len(bg) == 0 || len(bg) > 120_000 {
+	if err != nil || len(bg) == 0 || len(bg) < 200_000 || len(bg) > 500_000 {
 		t.Errorf("start-bg.webp 不是新实景：err=%v size=%d", err, len(bg))
 	}
 	// Logo 文案与品牌色（SVG 烘焙产物）

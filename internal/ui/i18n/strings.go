@@ -46,31 +46,35 @@ type Strings struct {
 
 // StartStrings 是启动页文案（TS strings.start）。
 type StartStrings struct {
-	RandomName      string   // 随机地名按钮（P9.4）
-	LogoAria        string   // logo 的读屏名
-	Subtitle        string   // 中文副标题（品牌固定件，两语同值）
-	Tagline         string   // logo 下面的一句标语
-	NewGame         string   // 左栏卡：新游戏
-	LoadGame        string   // 左栏卡：载入游戏
-	Guide           string   // 右栏未选面板时的引导句
-	Seed            string   // 种子标签
-	Refresh         string   // 换种子按钮：只换地图，名字不动
-	RefreshHint     string   // 换种子按钮的 tooltip
-	MapName         string   // 地图名标签
-	NameError       string   // 名字为空、点开始时的红字提示
-	TerrainLabel    string   // 地形四选一的读屏名
-	TerrainStandard string   // 地形：标准
-	TerrainForest   string   // 地形：多林
-	TerrainLake     string   // 地形：多湖
-	TerrainStone    string   // 地形：多石
-	Start           string   // 开始按钮
-	Loading         string   // loading 文案
-	Tips            []string // loading 页的随机游戏提示
-	MinimapAria     string   // minimap 的读屏名
-	Copyright       string   // 左栏底部版权
-	Github          string   // 仓库链接文案
-	GithubURL       string   // 仓库地址
-	GithubAria      string   // 仓库链接的读屏名
+	Terrain         map[string]string // P9.5（start.terrain）
+	Settings        string            // P9.5 对差补（start）
+	GithubUrl       string            // P9.5 对差补（start）
+	RandomNameHint  string            // P9.5 对差补（start）
+	RandomName      string            // 随机地名按钮（P9.4）
+	LogoAria        string            // logo 的读屏名
+	Subtitle        string            // 中文副标题（品牌固定件，两语同值）
+	Tagline         string            // logo 下面的一句标语
+	NewGame         string            // 左栏卡：新游戏
+	LoadGame        string            // 左栏卡：载入游戏
+	Guide           string            // 右栏未选面板时的引导句
+	Seed            string            // 种子标签
+	Refresh         string            // 换种子按钮：只换地图，名字不动
+	RefreshHint     string            // 换种子按钮的 tooltip
+	MapName         string            // 地图名标签
+	NameError       string            // 名字为空、点开始时的红字提示
+	TerrainLabel    string            // 地形四选一的读屏名
+	TerrainStandard string            // 地形：标准
+	TerrainForest   string            // 地形：多林
+	TerrainLake     string            // 地形：多湖
+	TerrainStone    string            // 地形：多石
+	Start           string            // 开始按钮
+	Loading         string            // loading 文案
+	Tips            []string          // loading 页的随机游戏提示
+	MinimapAria     string            // minimap 的读屏名
+	Copyright       string            // 左栏底部版权
+	Github          string            // 仓库链接文案
+	GithubURL       string            // 仓库地址
+	GithubAria      string            // 仓库链接的读屏名
 }
 
 // SaveStrings 是存档相关文案（TS strings.save）。
@@ -97,26 +101,40 @@ type SaveStrings struct {
 
 // SettingsStrings 是设置弹窗文案（TS strings.settings，P9.4）。
 type SettingsStrings struct {
-	Label            string
-	SectionsSaves    string
-	SectionsAudio    string
-	SectionsControls string
-	SaveGame         string
-	LoadGame         string
-	ExportGame       string
-	ImportGame       string
-	RestartGame      string
-	MusicLabel       string
-	SfxLabel         string
-	DayNightLabel    string
-	WeatherFlowLabel string
-	EdgeScrollLabel  string
-	CloseLabel       string
-	VolumeFmt        string
+	Save           string // P9.5 对差补（settings）
+	AutoSave       string // P9.5 对差补（settings）
+	Load           string // P9.5 对差补（settings）
+	Label          string
+	Title          string
+	ShowFps        string
+	SeasonWeather  string
+	Music          string
+	Sfx            string
+	AudioOff       string
+	AudioOn        string
+	AudioMax       string
+	WeatherFlow    string
+	DayNight       string
+	TerrainSurface string
+	EdgePan        string
+	Saves          string
+	Controls       string
+	SaveGame       string
+	LoadGame       string
+	ExportGame     string
+	ImportGame     string
+	RestartGame    string
+	Close          string
+	RandomName     string
+	VolumeFmt      string
+	Sections       map[string]string // P9.5（settings.sections）
 }
 
 // TimelineStrings 是时间栏文案（TS strings.timeline）。
 type TimelineStrings struct {
+	CalendarValue string // timeline.calendarValue（P9.5）
+	Speed         string // timeline.speed（P9.5）
+	ClockValue    string // timeline.clockValue（P9.5）
 	// CalendarFmt 是日历读数模板，如 "冬 第2/5天 · 第20年"（TS calendarValue）。
 	CalendarFmt      string
 	Label            string // 整段的读屏名（TS timeline.label）
@@ -165,6 +183,9 @@ type LangStrings struct {
 
 // ResourceStrings 是资源栏文案（TS strings.resources）。
 type ResourceStrings struct {
+	ItemAria    string            // resources.itemAria（P9.5）
+	Less        string            // P9.5（resources.less）
+	More        string            // P9.5（resources.more）
 	Label       string            // 整段的读屏名
 	Name        map[string]string // 七项名字，键 = sim 资源种类
 	Trend       map[string]string // 趋势词：up/down/flat
@@ -178,6 +199,7 @@ func (s Strings) ItemAria(name, value, trend string) string {
 
 // PopulationStrings 是人口栏文案（TS strings.population）。
 type PopulationStrings struct {
+	JobsAria    string            // population.jobsAria（P9.5）
 	Group       string            // 整条的读屏名
 	Name        map[string]string // people/jobs 两段名字
 	PeopleAria  string            // 人口段的读屏名模板，如 "人口 %s"
@@ -191,19 +213,22 @@ func (s Strings) JobsAria(working, jobs string) string {
 
 // ExperienceStrings 是经验段文案（TS strings.experience）。
 type ExperienceStrings struct {
-	Label            string // 经验
-	Age2             string // 条旁的纪元标签：AGE II
-	Age3             string // AGE III
-	HintFmt          string // tooltip 读数模板，如 "%s / %s · 上限 %s"
-	AriaFmt          string // 读屏名模板，如 "经验 %s / %s，上限 %s"
-	ToastCampFmt     string // experience.toast.camp
-	ToastDailyFmt    string // experience.toast.daily
-	ToastFestivalFmt string // experience.toast.festival
-	ToastMarketFmt   string // experience.toast.market
-	ToastPetitionFmt string // experience.toast.petition
-	ToastStarveFmt   string // experience.toast.starve
-	ToastTechFmt     string // experience.toast.tech
-	ToastUpkeepFmt   string // experience.toast.upkeep
+	Toast            map[string]string // P9.5（experience.toast）
+	Hint             string            // experience.hint（P9.5）
+	Aria             string            // experience.aria（P9.5）
+	Label            string            // 经验
+	Age2             string            // 条旁的纪元标签：AGE II
+	Age3             string            // AGE III
+	HintFmt          string            // tooltip 读数模板，如 "%s / %s · 上限 %s"
+	AriaFmt          string            // 读屏名模板，如 "经验 %s / %s，上限 %s"
+	ToastCampFmt     string            // experience.toast.camp
+	ToastDailyFmt    string            // experience.toast.daily
+	ToastFestivalFmt string            // experience.toast.festival
+	ToastMarketFmt   string            // experience.toast.market
+	ToastPetitionFmt string            // experience.toast.petition
+	ToastStarveFmt   string            // experience.toast.starve
+	ToastTechFmt     string            // experience.toast.tech
+	ToastUpkeepFmt   string            // experience.toast.upkeep
 }
 
 // Hint 是经验条 tooltip（TS strings.experience.hint）。
@@ -218,26 +243,33 @@ func (s Strings) ExpAria(value, cap, max string) string {
 
 // ToolbarStrings 是工具栏文案（TS strings.toolbar）。
 type ToolbarStrings struct {
-	Label    string // 整条工具条的读屏名
-	Pan      string
-	Rotate   string
-	Reset    string
-	Zoom     string // 缩放读数的 tooltip / 读屏名前缀
-	ZoomHint string // 缩放读数的 tooltip
-	Photo    string // 照片模式入口
+	ZoomValue string // toolbar.zoomValue（P9.5）
+	Label     string // 整条工具条的读屏名
+	Pan       string
+	Rotate    string
+	Reset     string
+	Zoom      string // 缩放读数的 tooltip / 读屏名前缀
+	ZoomHint  string // 缩放读数的 tooltip
+	Photo     string // 照片模式入口
 }
 
 // DebugStrings 是调试栏文案（TS strings.debug）。
 type DebugStrings struct {
-	Label     string
-	FPS       string
-	Triangles string
-	Drawcall  string
-	MapPage   string // debug.mapPage
+	FPS           string // debug.fps（P9.5）
+	CountValue    string // debug.countValue（P9.5）
+	TriangleValue string // debug.triangleValue（P9.5）
+	FpsValue      string // debug.fpsValue（P9.5）
+	Label         string
+	Triangles     string
+	Drawcall      string
+	MapPage       string // debug.mapPage
 }
 
 // WeatherStrings 是天气文案（TS strings.weather）。
 type WeatherStrings struct {
+	Countdown    string            // weather.countdown（P9.5）
+	Hours        string            // weather.hours（P9.5）
+	Minutes      string            // weather.minutes（P9.5）
 	Label        string            // 整条的读屏名
 	Name         map[string]string // 四种天气名，键 = sim.Weather
 	Auto         string            // 自动档（默认）：天气自己滚
@@ -264,6 +296,12 @@ type RestartStrings struct {
 // BuildStrings 是建造区文案（TS strings.build 的 5.4-1 子集；
 // 升级 / 落位原因等大段归 5.4-2 地块卡）。
 type BuildStrings struct {
+	CostAria                string             // build.costAria（P9.5）
+	UpgradeResidenceHint    string             // build.upgradeResidenceHint（P9.5）
+	PeopleAria              string             // build.peopleAria（P9.5）
+	WorkersAria             string             // build.workersAria（P9.5）
+	UpgradeGreatHint        string             // build.upgradeGreatHint（P9.5）
+	UpgradeHint             string             // build.upgradeHint（P9.5）
 	Label                   string             // Build 钮（TS build.label）
 	Start                   string             // 建造卡第二行，兼按钮 tooltip（TS build.start）
 	Hint                    string             // 放置提示前半：点地图落位（TS build.hint）
@@ -318,6 +356,15 @@ type BuildMenuStrings struct {
 
 // AssetsStrings 是资产名文案（TS strings.assets 的 5.4 子集）。
 type AssetsStrings struct {
+	VillagerCrowd     string            // assets.villagerCrowd（P9.5）
+	Deposits          string            // assets.deposits（P9.5）
+	Stones            string            // assets.stones（P9.5）
+	IconCount         string            // assets.iconCount（P9.5）
+	Note              string            // assets.note（P9.5）
+	Group             string            // assets.group（P9.5）
+	IconSection       string            // assets.iconSection（P9.5）
+	Trees             string            // assets.trees（P9.5）
+	TrianglesValue    string            // assets.trianglesValue（P9.5）
 	Buildings         map[string]string // 建筑名，键 = 建筑 id（十五座全，地块卡也要用）
 	CropStages        map[string]string // 田的茬口名，键 = sown/growing/ripe/harvested
 	Back              string            // assets.back
@@ -355,22 +402,31 @@ type AssetsStrings struct {
 	IconGroups        map[string]string // 4 键：assets
 	StageName         map[string]string // 3 键：assets
 	Villagers         map[string]string // 12 键：assets
+	Parts             map[string]string // 部件名（P9.5 对差补）
+	Builds            map[string]string // 建造动画名（P9.5）
+	Terrain           map[string]string // 地形名（P9.5）
+	PartFamilies      map[string]string // 部件族名（P9.5）
+	Stage             map[string]string // 阶段名（P9.5）
 }
 
 // TradeStrings 是贸易坞文案（TS strings.trade，5.4-3）。
 type TradeStrings struct {
-	Aria            string // 解锁态按钮的读屏名「商队可以交易了」
-	Title           string // 按钮与面板标题「交易」
-	LockedNoMarket  string // 锁着点了的提示「先建一座市场」
-	LockedNoCaravan string // 「等商队来」
-	RateFmt         string // 每步换多少："%v → %v"
-	Add             string // 「加一批」
-	Remove          string // 「减一批」
-	TotalFmt        string // 卖出合计："+%v 金币"
-	Sell            string // 「卖出」
-	Buy             string // 「买入」
-	BuyTotalFmt     string // 买入合计："-%v 金币"
-	BuyFull         string // 「仓库满了」
+	Total           string            // trade.total（P9.5）
+	Rate            string            // trade.rate（P9.5）
+	BuyTotal        string            // trade.buyTotal（P9.5）
+	Locked          map[string]string // P9.5（trade.locked）
+	Aria            string            // 解锁态按钮的读屏名「商队可以交易了」
+	Title           string            // 按钮与面板标题「交易」
+	LockedNoMarket  string            // 锁着点了的提示「先建一座市场」
+	LockedNoCaravan string            // 「等商队来」
+	RateFmt         string            // 每步换多少："%v → %v"
+	Add             string            // 「加一批」
+	Remove          string            // 「减一批」
+	TotalFmt        string            // 卖出合计："+%v 金币"
+	Sell            string            // 「卖出」
+	Buy             string            // 「买入」
+	BuyTotalFmt     string            // 买入合计："-%v 金币"
+	BuyFull         string            // 「仓库满了」
 	Order           TradeOrderStrings
 	Tech            TradeTechStrings
 	OrderToastFmt   string // trade.order.toast
@@ -401,6 +457,11 @@ type TradeTechStrings struct {
 
 // FestivalStrings 是节庆文案（TS strings.festival 的 5.4-3/4 子集；赶集标两坞共用）。
 type FestivalStrings struct {
+	Cost        string            // festival.cost（P9.5）
+	Next        string            // festival.next（P9.5）
+	Tomorrow    string            // festival.tomorrow（P9.5）
+	Short       string            // festival.short（P9.5）
+	Opened      string            // festival.opened（P9.5）
 	Market      string            // 「赶集」
 	Name        map[string]string // lake/harvest 两个节的名字
 	Title       string            // 「节庆」
@@ -418,6 +479,10 @@ type FestivalStrings struct {
 
 // TownStrings 是城镇面板文案（TS strings.town，5.4-4）。
 type TownStrings struct {
+	PeopleRow    string // town.peopleRow（P9.5）
+	StoresRow    string // town.storesRow（P9.5）
+	StoresSum    string // town.storesSum（P9.5）
+	PeopleSum    string // town.peopleSum（P9.5）
 	Title        string
 	Food         TownFoodStrings
 	Consumption  TownConsumptionStrings
@@ -448,6 +513,11 @@ type TownConsumptionStrings struct {
 
 // OmenStrings 是年景文案（TS strings.omen 的 5.4-4 子集：Town 面板小字）。
 type OmenStrings struct {
+	TownLine       string            // omen.townLine（P9.5）
+	Opening        string            // omen.opening（P9.5）
+	Toast          string            // omen.toast（P9.5）
+	NextYear       string            // omen.nextYear（P9.5）
+	ThisYear       string            // omen.thisYear（P9.5）
 	Name           map[string]string // 六种年景
 	TownLineFmt    string            // 「今年年景：%s（%s）%s」（第三参是生效后缀或空串）
 	TownLineActive string            // 「 · 生效中」
@@ -459,6 +529,17 @@ type OmenStrings struct {
 
 // TileStrings 是地块卡文案（TS strings.tile 全段；5.4-2）。
 type TileStrings struct {
+	SupplyBonusValue    string            // tile.supplyBonusValue（P9.5）
+	PauseAria           string            // tile.pauseAria（P9.5）
+	StorageAria         string            // tile.storageAria（P9.5）
+	MissingWorkers      string            // tile.missingWorkers（P9.5）
+	ResidentsValue      string            // tile.residentsValue（P9.5）
+	StorageValue        string            // tile.storageValue（P9.5）
+	RateValue           string            // tile.rateValue（P9.5）
+	ResourceItem        string            // tile.resourceItem（P9.5）
+	GrowthValue         string            // tile.growthValue（P9.5）
+	InventoryValue      string            // tile.inventoryValue（P9.5）
+	CropValue           string            // tile.cropValue（P9.5）
 	Label               string            // "格"（坐标前缀，数值单独放大）
 	Separator           string            // ","
 	Resources           string            // "资源"
@@ -498,6 +579,7 @@ type TileStrings struct {
 
 // VillagerStrings 是名片行标签（TS strings.villager）。
 type VillagerStrings struct {
+	SupplyValue    string // villager.supplyValue（P9.5）
 	LivesAt        string // "住在"
 	WorksAt        string // "工作"
 	Idle           string // "闲着"
@@ -508,6 +590,8 @@ type VillagerStrings struct {
 
 // MoodStrings 是名片心情行（TS strings.mood 的 5.4-2 子集 + 5.8-4 toast）。
 type MoodStrings struct {
+	DepartToast     string            // mood.departToast（P9.5）
+	LeavingToast    string            // mood.leavingToast（P9.5）
 	Label           string            // "心情"
 	Band            map[string]string // cheerful/steady/low/leaving
 	LeavingNote     string            // "想离开了"
@@ -518,6 +602,9 @@ type MoodStrings struct {
 
 // GuestStrings 是门外客人块（TS strings.guests 的 5.4-2 子集 + 5.8-4 toast）。
 type GuestStrings struct {
+	Arrived    string // guests.arrived（P9.5）
+	Waiting    string // guests.waiting（P9.5）
+	Joined     string // guests.joined（P9.5）
 	Title      string // "门外新人"
 	Accept     string // "都收下"
 	Reject     string // "都请回"
@@ -536,6 +623,12 @@ type TraitStrings struct {
 
 // PetitionStrings 是愿望文案（TS strings.petition 的 5.4-2 子集：名片「想要」行）。
 type PetitionStrings struct {
+	Done       string            // petition.done（P9.5）
+	Wish       string            // petition.wish（P9.5）
+	Left       string            // petition.left（P9.5）
+	Fall       string            // petition.fall（P9.5）
+	Want       string            // petition.want（P9.5）
+	Raised     string            // petition.raised（P9.5）
 	Label      string            // "想要"
 	WishKind   map[string]string // smoked-fish/festival/corn 三种短文案；building 那条直接用建筑名
 	BubbleAria string            // petition.bubbleAria
@@ -549,6 +642,7 @@ type PetitionStrings struct {
 
 // HarvestStrings 是采集提示（TS strings.harvest 的 5.4-2 子集）。
 type HarvestStrings struct {
+	GatheredAria    string            // harvest.gatheredAria（P9.5）
 	FullAria        string            // "库存已满"
 	NoResource      map[string]string // wood/stone → 没有树/没有石头
 	DepletedAria    string            // harvest.depletedAria

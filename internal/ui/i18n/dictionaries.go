@@ -67,10 +67,12 @@ var zhCN = Strings{
 		AutoSaved:   "已自动保存",
 	},
 	Settings: SettingsStrings{
-		Label: "设置", SectionsSaves: "保存游戏", SectionsAudio: "声音", SectionsControls: "控制",
+		Label: "设置", Title: "设置", ShowFps: "显示 FPS", SeasonWeather: "季节 / 天气",
+		Music: "音乐", Sfx: "音效", AudioOff: "关闭", AudioOn: "开启", AudioMax: "最大",
+		WeatherFlow: "天气变化", DayNight: "日夜交替", TerrainSurface: "地表", EdgePan: "贴边滚屏",
+		Saves: "保存游戏", Controls: "控制",
 		SaveGame: "保存", LoadGame: "读取", ExportGame: "导出", ImportGame: "导入", RestartGame: "重新开始",
-		MusicLabel: "音乐", SfxLabel: "音效", DayNightLabel: "日夜交替", WeatherFlowLabel: "天气变化",
-		EdgeScrollLabel: "贴边滚屏", CloseLabel: "关闭", VolumeFmt: "%d",
+		Close: "关闭", RandomName: "随机", VolumeFmt: "%d",
 	},
 	Timeline: TimelineStrings{
 		CalendarFmt:  "%s 第%d/%d天 · 第%d年",
@@ -456,10 +458,12 @@ var en = Strings{
 		AutoSaved:   "Auto-saved",
 	},
 	Settings: SettingsStrings{
-		Label: "Settings", SectionsSaves: "Saves", SectionsAudio: "Audio", SectionsControls: "Controls",
+		Label: "Settings", Title: "Settings", ShowFps: "Show FPS", SeasonWeather: "Season / weather",
+		Music: "Music", Sfx: "SFX", AudioOff: "Off", AudioOn: "On", AudioMax: "Max",
+		WeatherFlow: "Weather flow", DayNight: "Day/night", TerrainSurface: "Terrain surface", EdgePan: "Edge scroll",
+		Saves: "Saves", Controls: "Controls",
 		SaveGame: "Save", LoadGame: "Load", ExportGame: "Export", ImportGame: "Import", RestartGame: "Restart",
-		MusicLabel: "Music", SfxLabel: "SFX", DayNightLabel: "Day/night", WeatherFlowLabel: "Weather flow",
-		EdgeScrollLabel: "Edge scroll", CloseLabel: "Close", VolumeFmt: "%d",
+		Close: "Close", RandomName: "Random", VolumeFmt: "%d",
 	},
 	Timeline: TimelineStrings{
 		CalendarFmt:  "%s D%d/%d · Y%d",
