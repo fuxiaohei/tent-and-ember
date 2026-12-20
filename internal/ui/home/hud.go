@@ -589,13 +589,13 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	// 底部坞不在这里：它走 Dock()，挂在 HUD 慢 Dynamic 之外（见 Dock 注释）。
 
 	// P9.4 v0.4.16 布局：目标条左上、齿轮右上、hub 居中卡区（TimeCard/ResCard/PopCard/FpsCard）
-	topleft := HudColumn(h.cx, core.AlignStart, Bar{"goalbar", goalBar})
-	// P9.4 目标条让位：≤1920 窗口 hub 与目标条同排会撞（hub 最宽 ≈1150、目标条右缘 ≤384）——
-	// 让位到 hub 下方（TS .home_topleft top:117）
+	// P9.4 目标条让位：≤1920 窗口 hub 与目标条同排会撞——让位到 hub 下方（TS .home_topleft top:117）
+	// NSGo 布局：不嵌套 Absolute（相对参考系会偏移）——直接调 hudColumn 的 top（TS @media 语义）
+	topleftTop := core.Points(columnY)
 	if h.cx.Env().Window().Width <= 1920 {
-		// 让位 top=hub 底（top24+卡高）+6pt 间距——TS 固定 117（卡高 93 时）；Go 卡高按内容浮动，动态算
-		topleft = core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(24 + 157 + 6), Left: core.Pt(hudInset)}, Children: []core.Node{topleft}}
+		topleftTop = core.Points(24 + 157 + 6) // hub 底 + 间距
 	}
+	topleft := hudColumnTop(h.cx, core.AlignStart, topleftTop, 0, Bar{"goalbar", goalBar})
 	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）
 	stats := v.Stats()
 	fps := FpsCardData{}
@@ -729,6 +729,10 @@ func HudColumn(cx *core.Scope, side core.Align, bars ...Bar) core.Node {
 
 // hudColumn 带窄窗右列顶偏移（AGE III 三行资源栏需比 TS 固定 164 再下移）。
 func hudColumn(cx *core.Scope, side core.Align, narrowRightTop core.Points, bars ...Bar) core.Node {
+	return hudColumnTop(cx, side, columnY, narrowRightTop, bars...)
+}
+
+func hudColumnTop(cx *core.Scope, side core.Align, top core.Points, narrowRightTop core.Points, bars ...Bar) core.Node {
 	wrapped := make([]core.Node, 0, len(bars))
 	for _, b := range bars {
 		wrapped = append(wrapped, hudChild(b.Name, b.Node))
@@ -737,7 +741,7 @@ func hudColumn(cx *core.Scope, side core.Align, narrowRightTop core.Points, bars
 		StyleFunc: func() core.Style {
 			s := core.Style{
 				Position:      core.Absolute,
-				Top:           core.Pt(columnY),
+				Top:           core.Pt(top),
 				Direction:     core.Column,
 				AlignItems:    side,
 				Gap:           columnGap,

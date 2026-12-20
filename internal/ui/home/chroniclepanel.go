@@ -118,7 +118,7 @@ func ChroniclePanel(cx *core.Scope, age int, goal world.GoalView, c world.Chroni
 		introKids = append(introKids, core.Text{Content: line, Style: cardMutedStyle()})
 	}
 	left := core.View{
-		Style: core.Style{Direction: core.Column, Gap: 6, Width: core.Pt(280)},
+		Style: core.Style{Direction: core.Column, AlignItems: core.AlignStart, Gap: 6, Width: core.Pt(280)},
 		Children: append([]core.Node{
 			core.View{Style: cardRowStyle(), Children: []core.Node{
 				core.Text{Content: detailName, Style: cardValueStyle()},
@@ -127,8 +127,8 @@ func ChroniclePanel(cx *core.Scope, age int, goal world.GoalView, c world.Chroni
 		}, introKids...),
 	}
 	right := core.View{
-		Style:    core.Style{Direction: core.Column, Gap: 4},
-		Children: append([]core.Node{core.Text{Content: label, Style: sectionTitleStyle()}}, rows...),
+		Style:    core.Style{Direction: core.Column, Gap: 2},
+		Children: append([]core.Node{core.Text{Content: label, Style: chronicleHeadStyle()}}, rows...),
 	}
 	kids := []core.Node{
 		core.Text{Content: fmt.Sprintf("%s · %s", t.Chronicle.Title, fmt.Sprintf(t.Chronicle.CountFmt, done, len(list))), Style: cardValueStyle()},
@@ -156,13 +156,25 @@ func ChroniclePanel(cx *core.Scope, age int, goal world.GoalView, c world.Chroni
 	}
 }
 
-// chronicleRowStyle 清单行（done 态 + selected 态）。
+// chronicleRowStyle 清单行（TS .home_chron-row：裸行 padding 3×0/gap 8——未达成 #a1a1aa、达成 #3f3f46）。
 func chronicleRowStyle(done bool) core.Style {
-	s := cardRowStyle()
-	s.Padding = core.Symmetric(4, 8)
+	s := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Edges{Top: 3, Bottom: 3}}
+	s.Color = core.RGB(0xa1a1aa) // 未达成浅灰
 	if done {
-		s.Color = core.RGB(tokens.TextMuted)
+		s.Color = core.RGB(0x3f3f46) // 达成黑
+		s.Padding = core.Edges{Top: 3, Bottom: 3, Left: 6, Right: 6}
 	}
+	return s
+}
+
+// chronicleDot 未达成圆圈标记（TS .home_chron-dot：空心圈）。
+func chronicleDot() core.Node {
+	return core.View{Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), BorderWidth: 1.5, BorderColor: core.RGB(0xa1a1aa), CornerRadius: 999}}
+}
+
+// chronicleHeadStyle 列标题（TS .home_chron-head：#71717a 15/600）。
+func chronicleHeadStyle() core.Style {
+	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(tokens.TextMuted))
 	return s
 }
 

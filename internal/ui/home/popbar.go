@@ -177,7 +177,7 @@ func PopulationBar(d PopBarData) core.Node {
 		Label:  i18n.T().Population.Group, // TS aria-label={strings.population.group}
 		Style:  cardHubStyle(),
 		Children: []core.Node{
-			core.View{Style: rowStyle, Children: children[:1]}, // 星 + 经验段（popItem 一项）
+			core.View{Style: rowStyle, Children: children[:1]},                          // 星 + 经验段（popItem 一项）
 			core.View{Style: rowStyle, Children: []core.Node{children[2], children[4]}}, // 人 + 工作（TS 两项并排无竖线）
 		},
 	}
