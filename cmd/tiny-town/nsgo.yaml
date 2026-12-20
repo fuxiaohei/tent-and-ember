@@ -1,6 +1,6 @@
 name: Tent & Ember
 id: dev.tent-and-ember.app
-version: 0.1.0-rc.1
+version: 0.4.16
 game: true
 
 # 与首帧背景（internal/ui 的 #eaeaea，同 TS --page-bg）一致，冷启动不闪色。
