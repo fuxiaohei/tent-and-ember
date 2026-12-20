@@ -59,15 +59,15 @@ func TestNightnessAt(t *testing.T) {
 }
 
 func TestLinearTint(t *testing.T) {
-	// 白色是恒等；#7b85a4 的线性值 = sRGB 逆变换（three 工作空间同式）
+	// 白色是恒等；#7080aa 的线性值 = sRGB 逆变换（three 工作空间同式）
 	got := linearTint(dayTintNight)
-	want := [3]float64{0.198069, 0.234551, 0.371238} // 123/133/164 逐通道 sRGB→linear（6 位）
+	want := [3]float64{0.162029, 0.215861, 0.401978} // 112/128/170 逐通道 sRGB→linear（6 位）
 	for i := range got {
 		if math.Abs(got[i]-want[i]) > 5e-4 {
 			t.Fatalf("通道 %d = %g，期望 %g", i, got[i], want[i])
 		}
 	}
-	if white := linearTint(dayTintDay); white != [3]float64{1, 1, 1} {
-		t.Fatalf("白天色调应恒等：%v", white)
+	if white := linearTint([3]float64{1, 1, 1}); white != [3]float64{1, 1, 1} {
+		t.Fatalf("纯白应恒等：%v", white)
 	}
 }

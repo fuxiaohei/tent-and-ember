@@ -10,14 +10,14 @@ import "math"
 
 // 昼夜四色板（sRGB 值，upload 时转线性）。
 var (
-	dayTintDay   = [3]float64{1, 1, 1}                                  // #ffffff 白天原色
-	dayTintNight = [3]float64{0x7b / 255.0, 0x85 / 255.0, 0xa4 / 255.0} // #7b85a4 夜晚冷蓝：整体压暗，绿色偏青
-	dayTintDawn  = [3]float64{0xff / 255.0, 0xe2 / 255.0, 0xd3 / 255.0} // #ffe2d3 清晨暖粉（05:00–06:00 中段）
-	dayTintDusk  = [3]float64{0xff / 255.0, 0xd0 / 255.0, 0xb6 / 255.0} // #ffd0b6 黄昏暖橙（17:00–18:00 中段）
+	dayTintDay   = [3]float64{1, 0xfa / 255.0, 0xf0 / 255.0}            // #fffaf0 白天原色：轻微去蓝提暖，不压白墙
+	dayTintNight = [3]float64{0x70 / 255.0, 0x80 / 255.0, 0xaa / 255.0} // #7080aa 夜晚冷蓝：整体压暗，绿色偏青
+	dayTintDawn  = [3]float64{0xff / 255.0, 0xd5 / 255.0, 0xbd / 255.0} // #ffd5bd 清晨暖粉（05:00–06:00 中段）
+	dayTintDusk  = [3]float64{0xff / 255.0, 0xbf / 255.0, 0x93 / 255.0} // #ffbf93 黄昏暖橙（17:00–18:00 中段）
 )
 
-// nightSkyColor 清屏色 #232b3d（白天不透明度为 0，看不到）。
-var nightSkyColor = [3]float64{0x23 / 255.0, 0x2b / 255.0, 0x3d / 255.0}
+// nightSkyColor 清屏色 #1e2a44（白天不透明度为 0，看不到）。
+var nightSkyColor = [3]float64{0x1e / 255.0, 0x2a / 255.0, 0x44 / 255.0}
 
 // dayFlameColor 火焰色白天档 #ffffff / 夜里档 #fff0d8（fireMaterial 的 DAY_FLAME / FIRE_FLAME_TINT）。
 var (

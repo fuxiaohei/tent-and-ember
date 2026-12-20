@@ -763,7 +763,7 @@ func (r *sceneRenderer) draw(frame *gpu.Frame, cam *scene3d.Camera, anim animSta
 	// 清屏：白天透明露页面底色；夜里 NIGHT_SKY 盖到 nightness 不透明（TS setClearColor）
 	clear := core.RGBA(0x000000, 0)
 	if anim.nightness > 0 {
-		clear = core.RGBA(0x232b3d, float32(anim.nightness))
+		clear = core.RGBA(0x1e2a44, float32(anim.nightness))
 	}
 	pass := frame.BeginRenderPass(r.hdr.RenderPassDesc(clear, 1))
 	pass.SetBindGroup(render3d.CameraGroup, r.cam.BindGroup())

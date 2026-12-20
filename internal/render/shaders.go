@@ -275,7 +275,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 	let sparkle = smoothstep(0.52, 0.78, detail);
 	// 每格一阵一阵地闪：波峰附近才亮，平常用 0 盖住
 	let pulse = pow(max(sin(anim.time * in.shimmer_rate + in.shimmer_phase), 0.0), 3.0);
-	let glint_spot = patch * pow(sparkle, 1.6) * 0.52 * smoothstep(0.15, 0.8, pulse) * waterness;
+	let glint_spot = patch * pow(sparkle, 1.6) * 0.56 * smoothstep(0.15, 0.8, pulse) * waterness;
 
 	// 深浅翻色：很慢的脉冲，波峰那一小段才整格换到另一档。
 	// 深水的频率是 0（构建属性时就写成 0），step 这一项把它们的翻色整个关掉。
@@ -784,7 +784,7 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
 		* (1.0 + mx_perlin_noise_float(vec3<f32>(in.world.x, 0.03, in.world.y) * 1.6) * 0.12); // y = SHADOW_Y（TS positionWorld 同款，噪声场不能蹲到 0）
 	let alpha = (1.0 - smoothstep(0.55, 1.0, radius / edge));
 	let mask = textureSample(mask_tex, mask_samp, (in.world - cloud_u.mask_min) / cloud_u.mask_size).r;
-	return vec4<f32>(vec3<f32>(0.247, 0.247, 0.275) * anim.day_tint, alpha * mask * 0.2 * cloud_u.fade);
+	return vec4<f32>(vec3<f32>(0.059511, 0.084376, 0.147027) * anim.day_tint, alpha * mask * 0.16 * cloud_u.fade);
 }
 `
 

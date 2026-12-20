@@ -19,3 +19,4 @@ __pycache__/
 /internal/render/out/
 /internal/ui/icons/out/
 /cmd/tiny-town/out/
+.vite/
