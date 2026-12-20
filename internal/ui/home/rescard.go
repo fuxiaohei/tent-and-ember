@@ -24,7 +24,9 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 	open := core.NewSignal(cx, false)
 	rows_, extra := sim.ResourceCardRowsOf(data.Age)
 	cell := func(kind string) core.Node {
-		return core.View{Style: cardRowStyle(), Children: []core.Node{
+		// TS 资源项裸行（无边框）：cardRowStyle 的 barPanel 带面板底——裸 Row
+		cellStyle := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}
+		return core.View{Style: cellStyle, Children: []core.Node{
 			core.Icon{SVG: icons.ResourceSVG(kind), Style: core.Style{Width: core.Pt(20), Height: core.Pt(20)}},
 			core.Text{Content: sim.FormatResource(data.Stock.At(kind)), Style: cardValueStyle()},
 			trendIcon(data.Trends.At(kind)),
@@ -38,7 +40,7 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 			}
 			parts = append(parts, cell(kind))
 		}
-		return core.View{Style: cardRowStyle(), Children: parts}
+		return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6}, Children: parts}
 	}
 	var rows []core.Node
 	for i, kinds := range rows_ {
@@ -59,21 +61,26 @@ func ResCard(cx *core.Scope, data ResCardData) core.Node {
 			return core.Text{Content: label, Style: cardMutedStyle(), OnPress: func(core.PressEvent) { open.Set(!o) }}
 		}))
 	}
-	side := core.View{Style: core.Style{Direction: core.Column, AlignItems: core.AlignStart, JustifyContent: core.JustifyCenter, Gap: 6, Padding: core.Edges{Left: 10}, BorderWidth: 1, BorderColor: core.RGB(0xe4e4e7)}, Children: sideKids}
+	side := core.View{Style: core.Style{Direction: core.Column, AlignItems: core.AlignStart, JustifyContent: core.JustifyCenter, Gap: 6, Padding: core.Edges{Left: 10}}, Children: sideKids}
+	rootStyle := cardHubStyle()
+	rootStyle.Direction = core.Row
+	rootStyle.Wrap = core.NoWrap
+	rootStyle.AlignItems = core.AlignStretch
+	rootStyle.Gap = 10
 	return core.View{
-		Style:    cardHubStyle(),
+		Style:    rootStyle,
 		TestID:   "hud-rescard",
 		Children: []core.Node{main, cardSep(), side},
 	}
 }
 
-// trendIcon 趋势方向图标（TS IconTrendUp/Down/Flat）。
+// trendIcon 趋势方向（TS 资源项的「−」减号口径：up ↑ / down ↓ / flat −）。
 func trendIcon(trend string) core.Node {
-	switch trend {
-	case "up":
-		return icons.Icon("TrendUp", 14)
-	case "down":
-		return icons.Icon("TrendDown", 14)
+	mark := "−"
+	if trend == "up" {
+		mark = "↑"
+	} else if trend == "down" {
+		mark = "↓"
 	}
-	return icons.Icon("TrendFlat", 14)
+	return core.Text{Content: mark, Style: cardMutedStyle()}
 }

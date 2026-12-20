@@ -29,22 +29,34 @@ func TimeCard(data TimeCardData) core.Node {
 	clockText := i18n.ClockValue(data.Clock.Hours, data.Clock.Minutes)
 	dateText := fmt.Sprintf(t.Timeline.CalendarFmt, t.Season.Name[string(data.Calendar.Season)],
 		data.Calendar.Day, sim.DaysPerSeason, data.Calendar.Year)
+	// TS .home_timecard 两行紧凑：名字 + 时钟 pill / 日历 pill + 天气 pill（行内 pill 自适应）
+	pill := func(kids ...core.Node) core.Node {
+		return core.View{
+			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Padding: core.Symmetric(3, 8), BorderWidth: 1, BorderColor: core.RGB(0xd4d4d8), CornerRadius: 999},
+			Children: kids,
+		}
+	}
 	return core.View{
 		Style:  cardHubStyle(),
 		TestID: "hud-timecard",
 		Children: []core.Node{
 			core.View{Style: cardRowStyle(), Children: []core.Node{
-				core.View{Tooltip: core.Text{Content: t.Timeline.MapName}, Children: []core.Node{core.Text{Content: data.Name, Style: cardValueStyle()}}},
-				core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()},
-				icons.Icon("Clock", 16),
+				core.View{Tooltip: core.Text{Content: t.Timeline.MapName}, Children: []core.Node{core.Text{Content: data.Name, Style: nameBoldStyle()}}},
+				pill(icons.Icon("Clock", 16), core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()}),
 			}},
-			cardSep(),
 			core.View{Style: cardRowStyle(), Children: []core.Node{
-				core.Text{Content: dateText, Style: cardMutedStyle()},
-				icons.Icon(weatherIconName(data.Weather), 16),
+				pill(core.Text{Content: dateText, Style: cardMutedStyle()}),
+				pill(icons.Icon(weatherIconName(data.Weather), 16)),
 			}},
 		},
 	}
+}
+
+// nameBoldStyle 地图名（TS .home_time-name 粗体）。
+func nameBoldStyle() core.Style {
+	s := cardValueStyle()
+	s.FontWeight = tokens.WeightSemiBold
+	return s
 }
 
 // cardHubStyle 是 .home_hub-card 的共用样式（圆角卡 + 内距 + 纵排）。

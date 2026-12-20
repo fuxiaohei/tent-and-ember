@@ -167,10 +167,15 @@ func PopulationBar(d PopBarData) core.Node {
 		}
 	}))
 
+	// TS .home_popcard 两行：第一行星标 + 经验条、第二行人 + 工作（children 已是横排段，分两 Row）
+	rowStyle := core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: resGap}
 	return core.View{
-		TestID:   "hud-pop",
-		Label:    i18n.T().Population.Group, // TS aria-label={strings.population.group}
-		Style:    popBarStyle(),
-		Children: children,
+		TestID: "hud-pop",
+		Label:  i18n.T().Population.Group, // TS aria-label={strings.population.group}
+		Style:  cardHubStyle(),
+		Children: []core.Node{
+			core.View{Style: rowStyle, Children: children[:len(children)-4]},   // 星 + 经验段
+			core.View{Style: rowStyle, Children: children[len(children)-4:]},   // 人 + 工作段
+		},
 	}
 }
