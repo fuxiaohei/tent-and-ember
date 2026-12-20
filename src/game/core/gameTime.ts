@@ -1,7 +1,7 @@
 /**
- * 游戏时间：现实 1 秒 = 游戏 10 分钟（1×）；这里只做换算与读数。
+ * 游戏时间：现实 1 秒 = 游戏 20 分钟（1×）；这里只做换算与读数。
  *
- * 时钟按 10 游戏分钟整点展示 —— 1× 下正好每秒跳一格。
+ * 时钟按 10 游戏分钟整点展示 —— 1× 下每半秒跳一格。
  * 流速 / 一天多长 / 一季几天 / 开局钟点的数值在 `core/balance.ts`。
  */
 import {
@@ -74,13 +74,18 @@ export function marketRateAt(seconds: number, seed: number): number {
     : 1
 }
 
-/** 倍率：0 = 暂停，1× / 2× / 4× */
-export type GameSpeed = 0 | 1 | 2 | 4
+/** 倍率：0 = 暂停，1× / 2× */
+export type GameSpeed = 0 | 1 | 2
 
 export const DEFAULT_SPEED: GameSpeed = 1
 
 /** 界面上可选的速度档（暂停按钮单独一颗） */
-export const GAME_SPEEDS = [1, 2, 4] as const satisfies readonly GameSpeed[]
+export const GAME_SPEEDS = [1, 2] as const satisfies readonly GameSpeed[]
+
+/** 场景动画时钟倍率：按现实 1 秒对应的 10 分钟格数折算，与旧 2× / 4× 动画速度一致 */
+export function sceneClockRateOf(speed: GameSpeed): number {
+  return (GAME_SECONDS_PER_REAL_SECOND / CLOCK_STEP_SECONDS) * speed
+}
 
 /** 时钟读数：0–23 时、0–50 分（10 分钟整点） */
 export interface GameClock {

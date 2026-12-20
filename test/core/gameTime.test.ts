@@ -12,17 +12,19 @@ import {
   isWorkHour,
   marketRateAt,
   nextFestivalAt,
+  sceneClockRateOf,
   winterDaysLeftAt,
   workSecondsBetween,
 } from '@src/game/core/gameTime'
 
 describe('游戏时间', () => {
   it('游戏时钟：按倍率推进并向下取到 10 分钟整点，跨天回绕', () => {
-    expect(advanceGameSeconds(0, 1, 1)).toBe(600)
-    expect(advanceGameSeconds(0, 1, 2)).toBe(1200)
-    expect(advanceGameSeconds(0, 0.5, 4)).toBe(1200)
+    expect(advanceGameSeconds(0, 1, 1)).toBe(1200)
+    expect(advanceGameSeconds(0, 1, 2)).toBe(2400)
+    expect([sceneClockRateOf(0), sceneClockRateOf(1), sceneClockRateOf(2)]).toEqual([0, 2, 4])
+    expect(advanceGameSeconds(0, 0.5, 2)).toBe(1200)
     expect(advanceGameSeconds(123, 0, 1)).toBe(123)
-    expect(advanceGameSeconds(123, -1, 4)).toBe(123)
+    expect(advanceGameSeconds(123, -1, 2)).toBe(123)
     expect(advanceGameSeconds(123, Number.NaN, 2)).toBe(123)
     // 0 = 暂停
     expect(advanceGameSeconds(123, 1, 0)).toBe(123)

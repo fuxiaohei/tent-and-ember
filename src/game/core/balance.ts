@@ -18,10 +18,10 @@ import type { Terrain } from '@src/game/core/hex/terrain'
 import type { TreeCover } from '@src/game/core/hex/trees'
 import type { ResourceCost, ResourceKind, ResourceStock } from '@src/game/core/resources'
 
-// —— 时间：1× 下现实 1 秒 = 游戏 10 分钟 ——
+// —— 时间：1× 下现实 1 秒 = 游戏 20 分钟 ——
 
 /** 1× 下现实 1 秒推进多少游戏秒 */
-export const GAME_SECONDS_PER_REAL_SECOND = 10 * 60
+export const GAME_SECONDS_PER_REAL_SECOND = 20 * 60
 
 /** 一天的秒数：时钟读数按它回绕 */
 export const DAY_GAME_SECONDS = 24 * 3600

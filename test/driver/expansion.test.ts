@@ -13,7 +13,7 @@ describe('买地飞镜', () => {
     driver.step(0.1)
     const paused = driver.speed()
     const at = driver.view().seconds
-    driver.setSpeed(4) // 动画中：不接受打断
+    driver.setSpeed(1) // 动画中：不接受打断
     driver.step(1)
     const during = { speed: driver.speed(), clockStill: driver.view().seconds === at }
     driver.step(6) // 显形放完（6 秒，前快后慢）

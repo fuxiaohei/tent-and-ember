@@ -101,7 +101,7 @@ describe('锯木厂', () => {
   it('锯木厂 3 小时一块板、每块吃 2 木；产品攒够一车送进资源栏', () => {
     const { save } = millSave(10, 50, START_GAME_SECONDS)
     const world = createGameWorld({ save })
-    world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
+    world.input.realSeconds = (3.5 * 3600) / GAME_SECONDS_PER_REAL_SECOND // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
     const mill = world.view().sites.find((site) => site.building === 'sawmill')!.process!
     expect({ raw: mill.raws[0]!.stored, stored: mill.stored }).toEqual({ raw: 8, stored: 1 })
@@ -247,7 +247,7 @@ describe('熏鱼坊', () => {
   it('熏鱼坊 3 小时一条、每条吃 1 鱼 + 1 木；产品攒够一车送进资源栏', () => {
     const { save } = shopSave(10, 10, { wood: 50, fish: 50 }, START_GAME_SECONDS)
     const world = createGameWorld({ save })
-    world.input.realSeconds = 21 // 3.5 游戏小时，全在白天（工作时段 8~18）
+    world.input.realSeconds = (3.5 * 3600) / GAME_SECONDS_PER_REAL_SECOND // 3.5 游戏小时，全在白天（工作时段 8~18）
     world.tick()
     expect({ raws: rawsOf(world), stored: shopOf(world).stored }).toEqual({
       raws: { wood: 9, fish: 9 },
@@ -510,7 +510,7 @@ describe('砖窑', () => {
     {
       const { save } = kilnSave(10, 10, { wood: 50, clay: 50 }, START_GAME_SECONDS)
       const world = createGameWorld({ save })
-      world.input.realSeconds = 27 // 4.5 游戏小时，全在白天（工作时段 8~18）
+      world.input.realSeconds = (4.5 * 3600) / GAME_SECONDS_PER_REAL_SECOND // 4.5 游戏小时，全在白天（工作时段 8~18）
       world.tick()
       expect({ raws: rawsOf(world), stored: kilnOf(world).stored }).toEqual({
         raws: { wood: 8, clay: 8 },
@@ -655,7 +655,7 @@ describe('工坊', () => {
     {
       const { save } = forgeSave(10, 10, { wood: 50, metal: 50 }, START_GAME_SECONDS)
       const world = createGameWorld({ save })
-      world.input.realSeconds = 27 // 4.5 游戏小时，全在白天（工作时段 8~18）
+      world.input.realSeconds = (4.5 * 3600) / GAME_SECONDS_PER_REAL_SECOND // 4.5 游戏小时，全在白天（工作时段 8~18）
       world.tick()
       expect({ raws: rawsOf(world), stored: forgeOf(world).stored }).toEqual({
         raws: { wood: 8, metal: 8 },

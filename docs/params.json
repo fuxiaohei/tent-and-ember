@@ -2,7 +2,7 @@
   "note": "自动生成：npm run params",
   "modules": {
     "core/balance": {
-      "GAME_SECONDS_PER_REAL_SECOND": 600,
+      "GAME_SECONDS_PER_REAL_SECOND": 1200,
       "DAY_GAME_SECONDS": 86400,
       "DAYS_PER_SEASON": 5,
       "START_GAME_SECONDS": 28800,
@@ -1112,8 +1112,7 @@
       "DEFAULT_SPEED": 1,
       "GAME_SPEEDS": [
         1,
-        2,
-        4
+        2
       ]
     },
     "core/omen": {

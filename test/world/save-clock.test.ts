@@ -92,25 +92,20 @@ describe('存档与时钟', () => {
 
     world.input.realSeconds = 0.5
     world.tick()
-    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 20 * 60)
     // realSeconds 读完清零：不再推进
     world.tick()
-    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 20 * 60)
 
-    // 倍率：2× / 4× 按倍率推进，输入应用后清空
+    // 倍率：2× 按倍率推进，输入应用后清空
     world.input.speed = 2
     world.input.realSeconds = 1
     world.tick()
     expect(world.view().speed).toBe(2)
-    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60 + 2 * 10 * 60)
+    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 20 * 60 + 2 * 20 * 60)
     // 视图里的时钟按 10 分钟整点向下取
-    expect(world.view().clock).toEqual({ hours: 0, minutes: 20 })
+    expect(world.view().clock).toEqual({ hours: 0, minutes: 50 })
     expect(world.input.speed).toBeUndefined()
-
-    world.input.speed = 4
-    world.tick()
-    expect(world.view().speed).toBe(4)
-    expect(world.view().seconds).toBeCloseTo(10 + 0.5 * 10 * 60 + 2 * 10 * 60)
 
     // 暂停（倍率 0）不推进时间，恢复倍率后继续走
     const paused = world.view().seconds
@@ -124,7 +119,7 @@ describe('存档与时钟', () => {
     world.input.realSeconds = 0.5
     world.tick()
     expect(world.view().speed).toBe(2)
-    expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 10 * 60 * 2)
+    expect(world.view().seconds).toBeCloseTo(paused + 0.5 * 20 * 60 * 2)
 
     // 非法的现实时长不推进时间
     const settled = world.view().seconds

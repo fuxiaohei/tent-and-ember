@@ -22,16 +22,16 @@ describe('事件流', () => {
     const days = (): number => events.filter((event) => event.type === 'day-started').length
 
     // 两步共 20 游戏小时：还在第一天
-    driver.step(60)
-    driver.step(60)
+    driver.step(30)
+    driver.step(30)
     expect(days()).toBe(0)
 
     // 跨过一次 0 点
-    driver.step(24)
+    driver.step(12)
     expect(days()).toBe(1)
 
     // 一次 tick 跨多天也只发一条
-    driver.step(360)
+    driver.step(180)
     expect(days()).toBe(2)
 
     // 暂停不推进、不发

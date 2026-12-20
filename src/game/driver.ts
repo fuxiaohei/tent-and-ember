@@ -11,7 +11,7 @@
  * 提示文案归壳。不调用 `mount()` 也能用 `step()` 与命令（测试 / 无渲染宿主）。
  */
 import { placeBlock, type PlaceableBuilding, type PlaceBlock } from '@src/game/core/construction'
-import { DEFAULT_SPEED, type GameSpeed } from '@src/game/core/gameTime'
+import { DEFAULT_SPEED, sceneClockRateOf, type GameSpeed } from '@src/game/core/gameTime'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
 import type { GameSave } from '@src/game/core/save'
 import type { MealKind } from '@src/game/core/consumption'
@@ -518,7 +518,7 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
       next.festival.result === 'grand',
       next.caravanPost,
     )
-    scene?.advance(realSeconds * next.speed, realSeconds)
+    scene?.advance(realSeconds * sceneClockRateOf(next.speed), realSeconds)
     options.onFrame?.(next, changed)
   }
 

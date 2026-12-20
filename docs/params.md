@@ -7,7 +7,7 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `GAME_SECONDS_PER_REAL_SECOND` | `600` |
+| `GAME_SECONDS_PER_REAL_SECOND` | `1200` |
 | `DAY_GAME_SECONDS` | `86400` |
 | `DAYS_PER_SEASON` | `5` |
 | `START_GAME_SECONDS` | `28800` |
@@ -191,7 +191,7 @@
 | `CLOCK_STEP_SECONDS` | `600` |
 | `FESTIVAL_SEASON_SALT` | `3167` |
 | `DEFAULT_SPEED` | `1` |
-| `GAME_SPEEDS` | `[1,2,4]` |
+| `GAME_SPEEDS` | `[1,2]` |
 
 ## `core/omen`
 

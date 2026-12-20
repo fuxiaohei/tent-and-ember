@@ -13,6 +13,7 @@ import {
   GAME_SPEEDS,
   advanceGameSeconds,
   clockAt,
+  sceneClockRateOf,
   type GameSpeed,
 } from '@src/game/core/gameTime'
 import { dayPhaseAt, type DayPhase } from '@src/game/core/dayPhase'
@@ -155,7 +156,7 @@ export const MapView: Component = () => {
     now = advanceGameSeconds(now, delta, speed())
     scene?.setTime(now)
     syncClock()
-    scene?.advance(speed() * delta, delta)
+    scene?.advance(sceneClockRateOf(speed()) * delta, delta)
     raf = requestAnimationFrame(tick)
   }
 

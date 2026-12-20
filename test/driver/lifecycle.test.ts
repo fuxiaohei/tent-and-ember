@@ -86,17 +86,17 @@ describe('驱动生命周期', () => {
     expect(driver.speed()).toBe(2)
     driver.step(1)
     expect(driver.view().speed).toBe(2)
-    expect(driver.view().seconds).toBeCloseTo(2 * 10 * 60)
+    expect(driver.view().seconds).toBeCloseTo(2 * 20 * 60)
 
     driver.togglePause()
     expect(driver.speed()).toBe(0)
     driver.step(1)
-    expect(driver.view().seconds).toBeCloseTo(2 * 10 * 60)
+    expect(driver.view().seconds).toBeCloseTo(2 * 20 * 60)
 
     driver.togglePause()
     expect(driver.speed()).toBe(2)
     driver.step(1)
-    expect(driver.view().seconds).toBeCloseTo(4 * 10 * 60)
+    expect(driver.view().seconds).toBeCloseTo(4 * 20 * 60)
   })
   it('loadGame 整局换到存档时刻，倍率保留，之后照常推进', () => {
     const source = makeDriver(5000)
@@ -110,7 +110,7 @@ describe('驱动生命周期', () => {
     expect(target.driver.speed()).toBe(2)
 
     target.driver.step(1)
-    expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 10 * 60)
+    expect(target.driver.view().seconds).toBeCloseTo(5000 + 2 * 20 * 60)
   })
   describe('照片模式', () => {
     it('时钟覆盖只换场景色调、清掉回世界秒数；capturePhoto 原样交回场景的 blob', async () => {

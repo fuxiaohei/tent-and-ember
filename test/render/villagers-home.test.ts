@@ -144,7 +144,7 @@ describe('sceneVillagers 多座住址', () => {
         layer.advance(dt * next.speed)
       }
     }
-    step(4)
+    step(2)
 
     const crew = [...view.villagers].sort((a, b) => a.id - b.id)
     const groups = layer.villagerGroups()
@@ -169,7 +169,7 @@ describe('sceneVillagers 多座住址', () => {
 describe('sceneVillagers 闲逛节奏', () => {
   it('出门不齐步涌出、走停按人错开：开局与天亮每批四人先后露面，白天没有三人同拍起步', () => {
     for (const mapSeed of [12345, 999]) {
-      const { exits } = wanderRun(mapSeed, 150)
+      const { exits } = wanderRun(mapSeed, 75)
       const outings = batches(exits)
       expect(outings.length).toBeGreaterThanOrEqual(2)
       for (const outing of outings) {
@@ -181,7 +181,7 @@ describe('sceneVillagers 闲逛节奏', () => {
     }
 
     for (const mapSeed of [12345, 999]) {
-      const { starts, hops } = wanderRun(mapSeed, 55)
+      const { starts, hops } = wanderRun(mapSeed, 27.5)
       // 没有三人同拍起步（两个挨着没关系）
       for (let i = 2; i < starts.length; i++) {
         expect(starts[i]! - starts[i - 2]!).toBeGreaterThan(0.2)
