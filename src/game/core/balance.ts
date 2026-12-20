@@ -423,21 +423,21 @@ export const FLAT_SHARE_MAX = 0.32
 // —— 资源 ——
 
 /** 每棵树出多少木头：[下限, 上限] 闭区间 */
-export const WOOD_PER_TREE: readonly [number, number] = [60, 80]
+export const WOOD_PER_TREE: readonly [number, number] = [30, 40]
 
 /** 每块石头出多少石头：[下限, 上限] 闭区间 */
-export const STONE_PER_ROCK: readonly [number, number] = [200, 240]
+export const STONE_PER_ROCK: readonly [number, number] = [120, 150]
 
-/** 一格黏土矿点出多少黏土：约等于密林木头格的 80% */
-export const CLAY_PER_DEPOSIT: readonly [number, number] = [144, 320]
+/** 一格黏土矿点出多少黏土：[下限, 上限] 闭区间 */
+export const CLAY_PER_DEPOSIT: readonly [number, number] = [100, 200]
 
-/** 一格铁矿点出多少铁矿石：岩床石头格的 80% */
-export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [320, 768]
+/** 一格铁矿点出多少铁矿石：[下限, 上限] 闭区间 */
+export const IRON_ORE_PER_DEPOSIT: readonly [number, number] = [120, 150]
 
-/** 一格鱼的上限：[下限, 上限] 闭区间；deeplake 翻两倍。没登记的地形没鱼 */
+/** 一格鱼的上限：[下限, 上限] 闭区间；没登记的地形没鱼 */
 export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
-  lake: [100, 200],
-  deeplake: [200, 400],
+  lake: [60, 120],
+  deeplake: [120, 180],
 }
 
 /** 鱼每恢复 1 点要多少游戏秒：2 小时 */
@@ -673,11 +673,11 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   tools: 3.8,
 }
 
-/** 每人吃 1 点食物要多少游戏小时：平时 12 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
-export const VILLAGER_MEAL_GAME_SECONDS = 12 * 3600
+/** 每人吃 1 点食物要多少游戏小时：平时 8 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
+export const VILLAGER_MEAL_GAME_SECONDS = 8 * 3600
 
-/** 冬天每人每 8 小时吃 4 份食物，折合每 2 小时 1 份 */
-export const VILLAGER_WINTER_MEAL_GAME_SECONDS = (8 * 3600) / 4
+/** 冬天每人每 6 小时吃 1 份食物 */
+export const VILLAGER_WINTER_MEAL_GAME_SECONDS = 6 * 3600
 
 /** 冬天每人烧 1 点木柴的间隔：8 小时，与吃饭分开算，各自调 */
 export const VILLAGER_FUEL_GAME_SECONDS = 8 * 3600

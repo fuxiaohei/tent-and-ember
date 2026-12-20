@@ -217,11 +217,11 @@
       },
       "trees": 721,
       "rocks": 44,
-      "propsHash": 1546577441,
-      "woodTotal": 50427,
-      "stoneTotal": 9623,
-      "fishTotal": 5434,
-      "fishHash": 287030818,
+      "propsHash": 365285565,
+      "woodTotal": 25206,
+      "stoneTotal": 5896,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
       "sampleTree": {
         "col": 10,
         "row": 2,
@@ -229,7 +229,7 @@
         "z": 2.896424968154516,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 64
+        "wood": 32
       }
     },
     {
@@ -255,11 +255,11 @@
       },
       "trees": 702,
       "rocks": 46,
-      "propsHash": 2381142552,
-      "woodTotal": 49360,
-      "stoneTotal": 10174,
-      "fishTotal": 5439,
-      "fishHash": 1328193980,
+      "propsHash": 1773540470,
+      "woodTotal": 24688,
+      "stoneTotal": 6249,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
       "sampleTree": {
         "col": 21,
         "row": 1,
@@ -267,7 +267,7 @@
         "z": 1.7426342515794329,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 63
+        "wood": 31
       }
     },
     {
@@ -293,11 +293,11 @@
       },
       "trees": 810,
       "rocks": 42,
-      "propsHash": 46805379,
-      "woodTotal": 56957,
-      "stoneTotal": 9231,
-      "fishTotal": 4080,
-      "fishHash": 1936316295,
+      "propsHash": 2606244013,
+      "woodTotal": 28483,
+      "stoneTotal": 5663,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
       "sampleTree": {
         "col": 10,
         "row": 1,
@@ -305,7 +305,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -331,11 +331,11 @@
       },
       "trees": 959,
       "rocks": 41,
-      "propsHash": 3505403739,
-      "woodTotal": 67241,
-      "stoneTotal": 8965,
-      "fishTotal": 5434,
-      "fishHash": 287030818,
+      "propsHash": 3170643577,
+      "woodTotal": 33618,
+      "stoneTotal": 5494,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
       "sampleTree": {
         "col": 15,
         "row": 1,
@@ -343,7 +343,7 @@
         "z": 1.3964249681545162,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 80
+        "wood": 40
       }
     },
     {
@@ -369,11 +369,11 @@
       },
       "trees": 851,
       "rocks": 50,
-      "propsHash": 1800214708,
-      "woodTotal": 59724,
-      "stoneTotal": 10925,
-      "fishTotal": 5439,
-      "fishHash": 1328193980,
+      "propsHash": 1464157786,
+      "woodTotal": 29865,
+      "stoneTotal": 6693,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
       "sampleTree": {
         "col": 21,
         "row": 1,
@@ -381,7 +381,7 @@
         "z": 1.7426342515794329,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 63
+        "wood": 31
       }
     },
     {
@@ -407,11 +407,11 @@
       },
       "trees": 963,
       "rocks": 47,
-      "propsHash": 2959844030,
-      "woodTotal": 67707,
-      "stoneTotal": 10255,
-      "fishTotal": 4080,
-      "fishHash": 1936316295,
+      "propsHash": 3564374910,
+      "woodTotal": 33862,
+      "stoneTotal": 6280,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
       "sampleTree": {
         "col": 10,
         "row": 1,
@@ -419,7 +419,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -445,11 +445,11 @@
       },
       "trees": 708,
       "rocks": 47,
-      "propsHash": 2721857571,
-      "woodTotal": 49707,
-      "stoneTotal": 10431,
-      "fishTotal": 7936,
-      "fishHash": 2845398320,
+      "propsHash": 3678247034,
+      "woodTotal": 24849,
+      "stoneTotal": 6413,
+      "fishTotal": 4525,
+      "fishHash": 2077024979,
       "sampleTree": {
         "col": 10,
         "row": 2,
@@ -457,7 +457,7 @@
         "z": 2.896424968154516,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 64
+        "wood": 32
       }
     },
     {
@@ -483,11 +483,11 @@
       },
       "trees": 671,
       "rocks": 43,
-      "propsHash": 1274900673,
-      "woodTotal": 47088,
-      "stoneTotal": 9608,
-      "fishTotal": 7551,
-      "fishHash": 1419283953,
+      "propsHash": 213690676,
+      "woodTotal": 23547,
+      "stoneTotal": 5920,
+      "fishTotal": 4376,
+      "fishHash": 416494099,
       "sampleTree": {
         "col": 21,
         "row": 1,
@@ -495,7 +495,7 @@
         "z": 1.7426342515794329,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 63
+        "wood": 31
       }
     },
     {
@@ -521,11 +521,11 @@
       },
       "trees": 809,
       "rocks": 41,
-      "propsHash": 3267013134,
-      "woodTotal": 56786,
-      "stoneTotal": 8994,
-      "fishTotal": 5926,
-      "fishHash": 3200242224,
+      "propsHash": 1367391817,
+      "woodTotal": 28389,
+      "stoneTotal": 5514,
+      "fishTotal": 3371,
+      "fishHash": 1600155994,
       "sampleTree": {
         "col": 8,
         "row": 1,
@@ -533,7 +533,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 63
+        "wood": 32
       }
     },
     {
@@ -559,11 +559,11 @@
       },
       "trees": 706,
       "rocks": 61,
-      "propsHash": 4159567893,
-      "woodTotal": 49309,
-      "stoneTotal": 13340,
-      "fishTotal": 5434,
-      "fishHash": 287030818,
+      "propsHash": 360479915,
+      "woodTotal": 24643,
+      "stoneTotal": 8175,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
       "sampleTree": {
         "col": 10,
         "row": 2,
@@ -571,7 +571,7 @@
         "z": 2.896424968154516,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 64
+        "wood": 32
       }
     },
     {
@@ -597,11 +597,11 @@
       },
       "trees": 718,
       "rocks": 65,
-      "propsHash": 693711765,
-      "woodTotal": 50446,
-      "stoneTotal": 14353,
-      "fishTotal": 5439,
-      "fishHash": 1328193980,
+      "propsHash": 3132186556,
+      "woodTotal": 25232,
+      "stoneTotal": 8811,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
       "sampleTree": {
         "col": 21,
         "row": 1,
@@ -609,7 +609,7 @@
         "z": 1.7426342515794329,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 63
+        "wood": 31
       }
     },
     {
@@ -635,11 +635,11 @@
       },
       "trees": 821,
       "rocks": 57,
-      "propsHash": 2334537636,
-      "woodTotal": 57638,
-      "stoneTotal": 12598,
-      "fishTotal": 4080,
-      "fishHash": 1936316295,
+      "propsHash": 394415321,
+      "woodTotal": 28820,
+      "stoneTotal": 7739,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
       "sampleTree": {
         "col": 10,
         "row": 1,
@@ -647,7 +647,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -673,11 +673,11 @@
       },
       "trees": 441,
       "rocks": 21,
-      "propsHash": 3902834622,
-      "woodTotal": 30789,
-      "stoneTotal": 4687,
-      "fishTotal": 3265,
-      "fishHash": 1060029511,
+      "propsHash": 2011701580,
+      "woodTotal": 15396,
+      "stoneTotal": 2887,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
       "sampleTree": {
         "col": 9,
         "row": 1,
@@ -685,7 +685,7 @@
         "z": 1.3964249681545162,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 80
+        "wood": 40
       }
     },
     {
@@ -711,11 +711,11 @@
       },
       "trees": 330,
       "rocks": 32,
-      "propsHash": 1834666908,
-      "woodTotal": 23259,
-      "stoneTotal": 7050,
-      "fishTotal": 2994,
-      "fishHash": 91803387,
+      "propsHash": 4241185808,
+      "woodTotal": 11636,
+      "stoneTotal": 4328,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
       "sampleTree": {
         "col": 19,
         "row": 4,
@@ -723,7 +723,7 @@
         "z": 6.242634251579433,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 71
+        "wood": 35
       }
     },
     {
@@ -749,11 +749,11 @@
       },
       "trees": 405,
       "rocks": 26,
-      "propsHash": 1202811771,
-      "woodTotal": 28287,
-      "stoneTotal": 5751,
-      "fishTotal": 2039,
-      "fishHash": 2079905448,
+      "propsHash": 436842412,
+      "woodTotal": 14151,
+      "stoneTotal": 3536,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
       "sampleTree": {
         "col": 5,
         "row": 1,
@@ -761,7 +761,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -787,11 +787,11 @@
       },
       "trees": 541,
       "rocks": 26,
-      "propsHash": 4038836121,
-      "woodTotal": 37843,
-      "stoneTotal": 5741,
-      "fishTotal": 3265,
-      "fishHash": 1060029511,
+      "propsHash": 407051452,
+      "woodTotal": 18927,
+      "stoneTotal": 3521,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
       "sampleTree": {
         "col": 9,
         "row": 1,
@@ -799,7 +799,7 @@
         "z": 1.3964249681545162,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 80
+        "wood": 40
       }
     },
     {
@@ -825,11 +825,11 @@
       },
       "trees": 442,
       "rocks": 27,
-      "propsHash": 863601053,
-      "woodTotal": 30967,
-      "stoneTotal": 5891,
-      "fishTotal": 2994,
-      "fishHash": 91803387,
+      "propsHash": 2921927730,
+      "woodTotal": 15485,
+      "stoneTotal": 3606,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
       "sampleTree": {
         "col": 2,
         "row": 4,
@@ -837,7 +837,7 @@
         "z": 6.242634251579433,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 72
+        "wood": 36
       }
     },
     {
@@ -863,11 +863,11 @@
       },
       "trees": 486,
       "rocks": 26,
-      "propsHash": 2220127154,
-      "woodTotal": 34223,
-      "stoneTotal": 5641,
-      "fishTotal": 2039,
-      "fishHash": 2079905448,
+      "propsHash": 3674165443,
+      "woodTotal": 17126,
+      "stoneTotal": 3450,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
       "sampleTree": {
         "col": 5,
         "row": 1,
@@ -875,7 +875,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -901,11 +901,11 @@
       },
       "trees": 445,
       "rocks": 20,
-      "propsHash": 3679173104,
-      "woodTotal": 31109,
-      "stoneTotal": 4389,
-      "fishTotal": 4205,
-      "fishHash": 3325852162,
+      "propsHash": 300310883,
+      "woodTotal": 15560,
+      "stoneTotal": 2691,
+      "fishTotal": 2454,
+      "fishHash": 2647639402,
       "sampleTree": {
         "col": 9,
         "row": 1,
@@ -913,7 +913,7 @@
         "z": 1.3964249681545162,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 80
+        "wood": 40
       }
     },
     {
@@ -939,11 +939,11 @@
       },
       "trees": 335,
       "rocks": 33,
-      "propsHash": 1915262473,
-      "woodTotal": 23488,
-      "stoneTotal": 7272,
-      "fishTotal": 3804,
-      "fishHash": 2022050531,
+      "propsHash": 3088315558,
+      "woodTotal": 11743,
+      "stoneTotal": 4464,
+      "fishTotal": 2234,
+      "fishHash": 1418194799,
       "sampleTree": {
         "col": 6,
         "row": 5,
@@ -951,7 +951,7 @@
         "z": 7.742634251579433,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 76
+        "wood": 38
       }
     },
     {
@@ -977,11 +977,11 @@
       },
       "trees": 375,
       "rocks": 25,
-      "propsHash": 3184023449,
-      "woodTotal": 26367,
-      "stoneTotal": 5469,
-      "fishTotal": 2698,
-      "fishHash": 197913446,
+      "propsHash": 1475875186,
+      "woodTotal": 13182,
+      "stoneTotal": 3351,
+      "fishTotal": 1600,
+      "fishHash": 2720089050,
       "sampleTree": {
         "col": 5,
         "row": 1,
@@ -989,7 +989,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     },
     {
@@ -1015,11 +1015,11 @@
       },
       "trees": 439,
       "rocks": 34,
-      "propsHash": 2163388963,
-      "woodTotal": 30664,
-      "stoneTotal": 7463,
-      "fishTotal": 3265,
-      "fishHash": 1060029511,
+      "propsHash": 763345328,
+      "woodTotal": 15335,
+      "stoneTotal": 4579,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
       "sampleTree": {
         "col": 9,
         "row": 1,
@@ -1027,7 +1027,7 @@
         "z": 1.3964249681545162,
         "scale": 0.8117364785540849,
         "yaw": 4.3868806815431975,
-        "wood": 80
+        "wood": 40
       }
     },
     {
@@ -1053,11 +1053,11 @@
       },
       "trees": 334,
       "rocks": 43,
-      "propsHash": 3863725986,
-      "woodTotal": 23387,
-      "stoneTotal": 9490,
-      "fishTotal": 2994,
-      "fishHash": 91803387,
+      "propsHash": 2173013897,
+      "woodTotal": 11690,
+      "stoneTotal": 5828,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
       "sampleTree": {
         "col": 6,
         "row": 5,
@@ -1065,7 +1065,7 @@
         "z": 7.742634251579433,
         "scale": 0.9402140398230404,
         "yaw": 0.012948333270054088,
-        "wood": 76
+        "wood": 38
       }
     },
     {
@@ -1091,11 +1091,11 @@
       },
       "trees": 382,
       "rocks": 33,
-      "propsHash": 3611116323,
-      "woodTotal": 26733,
-      "stoneTotal": 7328,
-      "fishTotal": 2039,
-      "fishHash": 2079905448,
+      "propsHash": 1253943965,
+      "woodTotal": 13378,
+      "stoneTotal": 4509,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
       "sampleTree": {
         "col": 5,
         "row": 1,
@@ -1103,7 +1103,7 @@
         "z": 1.3692207142073094,
         "scale": 0.9064863170962781,
         "yaw": 0.06522984650207612,
-        "wood": 79
+        "wood": 40
       }
     }
   ],

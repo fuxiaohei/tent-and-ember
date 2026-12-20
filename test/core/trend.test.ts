@@ -117,19 +117,19 @@ describe('资源趋势净速率', () => {
   })
 
   it('消耗趋势：口粮按勾选存量加权（熏鱼 3 份），柴火 / 维护按人座摊、冬天与 AGE 门槛生效', () => {
-    // 4 人平时每人 1/12 份；食物与鱼各半存量 → 各担一半
+    // 4 人平时每人 1/8 份；食物与鱼各半存量 → 各担一半
     const even = resourceRates(
       facts({ people: 4, stock: stockOf({ food: 50, fish: 50 }), mealChoices: ['food', 'fish'] }),
     )
-    expect(even.food).toBeCloseTo(-4 / 12 / 2)
-    expect(even.fish).toBeCloseTo(-4 / 12 / 2)
+    expect(even.food).toBeCloseTo(-4 / 8 / 2)
+    expect(even.fish).toBeCloseTo(-4 / 8 / 2)
 
     // 鱼仓空了：全落在食物上
     const empty = resourceRates(
       facts({ people: 4, stock: stockOf({ food: 50, fish: 0 }), mealChoices: ['food', 'fish'] }),
     )
     expect({ food: empty.food, fish: empty.fish }).toEqual({ food: empty.food, fish: 0 })
-    expect(empty.food).toBeCloseTo(-4 / 12)
+    expect(empty.food).toBeCloseTo(-4 / 8)
 
     // 熏鱼 1 条顶 3 份：只吃熏鱼时扣账按条数是份额的 1/3
     const smoked = resourceRates(
@@ -141,12 +141,12 @@ describe('资源趋势净速率', () => {
     )
     // 没勾的食物 100 存量也不担份额
     expect(smoked.food).toBe(0)
-    expect(smoked['smoked-fish']).toBeCloseTo(-4 / 12 / 3)
-    // 冬天 4 人：每人每 8 小时 4 份（合每小时 1/2 份），烧 4/8 × 年景倍率
+    expect(smoked['smoked-fish']).toBeCloseTo(-4 / 8 / 3)
+    // 冬天 4 人：每人每 6 小时 1 份（合每小时 1/6 份），烧 4/8 × 年景倍率
     const winter = resourceRates(
       facts({ people: 4, winter: true, fuelRate: 1.3, stock: stockOf({ food: 100, fish: 0 }) }),
     )
-    expect(winter.food).toBeCloseTo(-4 / 2)
+    expect(winter.food).toBeCloseTo(-4 / 6)
     expect(winter.wood).toBeCloseTo(-(4 / 8) * 1.3)
 
     // 5 座建筑：AGE1 只收木 5/24；AGE2 起加石 3/24

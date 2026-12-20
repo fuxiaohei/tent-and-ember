@@ -566,29 +566,29 @@
       "FLAT_SHARE_MIN": 0.25,
       "FLAT_SHARE_MAX": 0.32,
       "WOOD_PER_TREE": [
-        60,
-        80
+        30,
+        40
       ],
       "STONE_PER_ROCK": [
-        200,
-        240
+        120,
+        150
       ],
       "CLAY_PER_DEPOSIT": [
-        144,
-        320
+        100,
+        200
       ],
       "IRON_ORE_PER_DEPOSIT": [
-        320,
-        768
+        120,
+        150
       ],
       "FISH_PER_TILE": {
         "lake": [
-          100,
-          200
+          60,
+          120
         ],
         "deeplake": [
-          200,
-          400
+          120,
+          180
         ]
       },
       "FISH_RECOVER_GAME_SECONDS": 7200,
@@ -821,8 +821,8 @@
         "metal": 8.5,
         "tools": 3.8
       },
-      "VILLAGER_MEAL_GAME_SECONDS": 43200,
-      "VILLAGER_WINTER_MEAL_GAME_SECONDS": 7200,
+      "VILLAGER_MEAL_GAME_SECONDS": 28800,
+      "VILLAGER_WINTER_MEAL_GAME_SECONDS": 21600,
       "VILLAGER_FUEL_GAME_SECONDS": 28800,
       "VILLAGER_MEAL_SETTLE_GAME_SECONDS": 3600,
       "SMOKED_FISH_MEAL_VALUE": 3,

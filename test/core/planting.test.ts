@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_GAME_SECONDS, PLANTING_DENSE_GAME_DAYS, PLANTING_SPARSE_GAME_DAYS } from '@src/game/core/balance'
+import {
+  DAY_GAME_SECONDS,
+  PLANTING_DENSE_GAME_DAYS,
+  PLANTING_SPARSE_GAME_DAYS,
+  WOOD_PER_TREE,
+} from '@src/game/core/balance'
 import { tileKey } from '@src/game/core/hex/coords'
 import { plantedTreesAt, plantingCoverOf } from '@src/game/core/hex/trees'
 import {
@@ -63,7 +68,9 @@ describe('补种的覆盖与树', () => {
     expect(first.every((tree) => tileKey(tree) === tileKey(coord))).toBe(true)
     expect(first.length).toBeGreaterThanOrEqual(2)
     expect(first.length).toBeLessThanOrEqual(3)
-    expect(first.every((tree) => tree.wood >= 60 && tree.wood <= 80)).toBe(true)
+    expect(
+      first.every((tree) => tree.wood >= WOOD_PER_TREE[0] && tree.wood <= WOOD_PER_TREE[1]),
+    ).toBe(true)
     const dense = plantedTreesAt(coord, 'dense', 11)
     expect(dense.length).toBeGreaterThanOrEqual(3)
     expect(dense.length).toBeLessThanOrEqual(5)

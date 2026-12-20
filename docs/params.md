@@ -38,11 +38,11 @@
 | `TERRAIN_PROFILES` | `{"small":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[12,24],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[12,24],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[16,32],"stoneTiles":[14,20],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[12,24],"stoneTiles":[20,28],"lakePatchMin":5,"lakeTilesPerPiece":8,"lakeCenterDistance":4,"stoneCenterDistanceSteps":[5,4,4,3]}},"medium":{"standard":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"forest":{"forestPerPatch":64,"forestPatchMin":7,"forestPatchMax":22,"lakeTiles":[20,40],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"lake":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[28,56],"stoneTiles":[25,35],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]},"stone":{"forestPerPatch":90,"forestPatchMin":5,"forestPatchMax":16,"lakeTiles":[20,40],"stoneTiles":[35,49],"lakePatchMin":8,"lakeTilesPerPiece":14,"lakeCenterDistance":6,"stoneCenterDistanceSteps":[7,6,5,4]}}}` |
 | `FLAT_SHARE_MIN` | `0.25` |
 | `FLAT_SHARE_MAX` | `0.32` |
-| `WOOD_PER_TREE` | `[60,80]` |
-| `STONE_PER_ROCK` | `[200,240]` |
-| `CLAY_PER_DEPOSIT` | `[144,320]` |
-| `IRON_ORE_PER_DEPOSIT` | `[320,768]` |
-| `FISH_PER_TILE` | `{"lake":[100,200],"deeplake":[200,400]}` |
+| `WOOD_PER_TREE` | `[30,40]` |
+| `STONE_PER_ROCK` | `[120,150]` |
+| `CLAY_PER_DEPOSIT` | `[100,200]` |
+| `IRON_ORE_PER_DEPOSIT` | `[120,150]` |
+| `FISH_PER_TILE` | `{"lake":[60,120],"deeplake":[120,180]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
 | `DEFAULT_RESOURCES` | `{"wood":65,"stone":0,"food":120,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
 | `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry","stone-yard"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
@@ -106,8 +106,8 @@
 | `ORDER_PRICE_RATE` | `2` |
 | `ORDER_XP` | `5` |
 | `DAILY_OUTPUT` | `{"wood":17,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":17,"brick":3.8,"metal":8.5,"tools":3.8}` |
-| `VILLAGER_MEAL_GAME_SECONDS` | `43200` |
-| `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `7200` |
+| `VILLAGER_MEAL_GAME_SECONDS` | `28800` |
+| `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `21600` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `28800` |
 | `VILLAGER_MEAL_SETTLE_GAME_SECONDS` | `3600` |
 | `SMOKED_FISH_MEAL_VALUE` | `3` |

@@ -23,7 +23,7 @@ function townAt(age: 1 | 2): GameWorld {
   const base = createGameWorld({
     seed: 77,
     startSeconds: gameSecondsOf(1, festivalSeasonOfYear(1, 77), 3, 8),
-    resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
+    resources: { ...EMPTY_RESOURCES, food: 500, wood: 100, coin: 30 },
   })
   placeCamp(base)
   const save = base.save()
@@ -141,7 +141,7 @@ describe('节庆的世界结算', () => {
     const base = createGameWorld({
       seed: 77,
       startSeconds: gameSecondsOf(1, 'spring', 4, 18),
-      resources: { ...EMPTY_RESOURCES, food: 100, wood: 100, coin: 30 },
+      resources: { ...EMPTY_RESOURCES, food: 500, wood: 100, coin: 30 },
     })
     placeCamp(base)
     const save = base.save()

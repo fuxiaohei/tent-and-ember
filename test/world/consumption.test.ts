@@ -24,7 +24,7 @@ import { advanceTo, freeSpot, placeCamp } from './harness'
 import { age2Town, campSave } from './fixtures'
 
 describe('口粮与消耗', () => {
-  it('人口按 12 小时吃一餐：食物 / 鱼从仓储扣；冬天另扣柴火，仓储空时只记缺口不出负数', () => {
+  it('人口平时按 8 小时 1 份、冬天按 6 小时 1 份吃粮：食物 / 鱼从仓储扣；冬天另扣柴火，仓储空时只记缺口不出负数', () => {
     const world = createGameWorld({
       seed: 77,
       startSeconds: START_GAME_SECONDS,
@@ -33,27 +33,27 @@ describe('口粮与消耗', () => {
 
     const jumpTo = (target: number): void => advanceTo(world, target)
 
-    // 每小时按 4 人 × 1/12 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
+    // 每小时按 4 人 × 1/8 份扣，12:00 已结算 09 / 10 / 11 / 12 四次
     jumpTo(9 * 3600)
     expect(world.view().meal.at).toBe(9 * 3600)
-    expect(world.view().meal.food).toBeCloseTo(4 / 12)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 12)
+    expect(world.view().meal.food).toBeCloseTo(4 / 8)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 8)
 
     jumpTo(12 * 3600)
     const fed = world.view()
     expect(fed.meal.at).toBe(12 * 3600)
-    expect(fed.meal.food).toBeCloseTo(4 / 12)
-    expect(fed.storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 3)
+    expect(fed.meal.food).toBeCloseTo(4 / 8)
+    expect(fed.storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
     // 春天不烧柴：木头只走维护费，营地 1 座 × 1/24 每小时
     expect(fed.storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 4 / 24)
 
     // 同一时刻再 tick 不重复扣
     world.tick()
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 4 / 3)
-
-    // 到 14:00 共结算 6 次，4 人一共吃掉 2 点，速度仍是每人 12 小时 1 点
-    jumpTo(14 * 3600)
     expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 2)
+
+    // 到 14:00 共结算 6 次，4 人一共吃掉 3 点，速度仍是每人 8 小时 1 点
+    jumpTo(14 * 3600)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 3)
 
     // 一次跨过 18 个餐点推到次日 08:00：每餐各结算一次，不补扣
     jumpTo(START_GAME_SECONDS + DAY_GAME_SECONDS)
@@ -62,8 +62,8 @@ describe('口粮与消耗', () => {
       unfed: 0,
       cold: 0,
     })
-    expect(world.view().meal.food).toBeCloseTo(4 / 12)
-    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
+    expect(world.view().meal.food).toBeCloseTo(4 / 8)
+    expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 12)
 
     {
       const winter = 3 * DAYS_PER_SEASON * DAY_GAME_SECONDS
@@ -83,9 +83,9 @@ describe('口粮与消耗', () => {
       expect(world.view().meal.wood).toBeCloseTo(4 / 8)
       // 柴火 4 人 × 4 小时 × 1/8 + 维护费 4×1/24
       expect(world.view().storage.wood).toBeCloseTo(DEFAULT_RESOURCES.wood - 2 - 4 / 24)
-      // 冬天每 8 小时 4 份（每小时 1/2 份）：4 人 = 每小时 2 份，09~12 共 4 拍 8 份
-      expect(world.view().meal.food).toBeCloseTo(2)
-      expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8)
+      // 冬天每 6 小时 1 份（每小时 1/6 份）：4 人 = 每小时 2/3 份，09~12 共 4 拍 8/3 份
+      expect(world.view().meal.food).toBeCloseTo(2 / 3)
+      expect(world.view().storage.food).toBeCloseTo(DEFAULT_RESOURCES.food - 8 / 3)
 
       // 仓储空时记缺口：扣到 0 为止，不出现负数
       const empty = createGameWorld({
@@ -104,7 +104,7 @@ describe('口粮与消耗', () => {
         (12 * 3600 - empty.view().seconds) / (GAME_SECONDS_PER_REAL_SECOND * DEFAULT_SPEED)
       empty.tick()
       expect(empty.view().meal).toMatchObject({ food: 0, fish: 0 })
-      expect(empty.view().meal.unfed).toBeCloseTo(4 / 12)
+      expect(empty.view().meal.unfed).toBeCloseTo(4 / 8)
       expect(empty.view().storage).toMatchObject({ wood: 0, stone: 0, food: 0, fish: 0 })
     }
   })
@@ -239,20 +239,20 @@ describe('口粮与消耗', () => {
           world.tick()
           return world.view()
         }
-        // 只勾鱼、鱼是空的：食物 100 一点不动，这一餐记 4/12 份缺口
+        // 只勾鱼、鱼是空的：食物 100 一点不动，这一餐记 4/8 份缺口
         const fishOnly = run(['fish'], { food: 100, fish: 0 })
         expect(fishOnly.storage.food).toBe(100)
         expect(fishOnly.meal).toMatchObject({ food: 0, fish: 0 })
-        expect(fishOnly.meal.unfed).toBeCloseTo(4 / 12)
+        expect(fishOnly.meal.unfed).toBeCloseTo(4 / 8)
         // 只勾食物、食物是空的：鱼 50 一点不动
         const foodOnly = run(['food'], { food: 0, fish: 50 })
         expect(foodOnly.storage.fish).toBe(50)
         expect(foodOnly.meal).toMatchObject({ food: 0, fish: 0 })
-        expect(foodOnly.meal.unfed).toBeCloseTo(4 / 12)
-        // 默认两种都吃：4 人共扣 4/12 份，没缺口
+        expect(foodOnly.meal.unfed).toBeCloseTo(4 / 8)
+        // 默认两种都吃：4 人共扣 4/8 份，没缺口
         const both = run(DEFAULT_MEAL_KINDS, { food: 100, fish: 50 })
         expect(both.meal).toMatchObject({ unfed: 0 })
-        expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 12)
+        expect(both.storage.food + both.storage.fish).toBeCloseTo(150 - 4 / 8)
       }
 
       {
@@ -273,10 +273,10 @@ describe('口粮与消耗', () => {
         smoked.input.realSeconds = 1
         smoked.tick()
         const view = smoked.view()
-        // 4 人 × 1/12 份 = 1/3 份；1 条熏鱼顶 3 份 → 吃掉 1/9 条
-        expect(view.meal.smokedFish).toBeCloseTo(1 / 9)
+        // 4 人 × 1/8 份 = 1/2 份；1 条熏鱼顶 3 份 → 吃掉 1/6 条
+        expect(view.meal.smokedFish).toBeCloseTo(1 / 6)
         expect(view.meal.unfed).toBeCloseTo(0)
-        expect(view.storage['smoked-fish']).toBeCloseTo(10 - 1 / 9)
+        expect(view.storage['smoked-fish']).toBeCloseTo(10 - 1 / 6)
         expect(view.storage.food).toBe(100)
         expect(view.storage.fish).toBe(50)
       }
@@ -287,9 +287,9 @@ describe('口粮与消耗', () => {
       const { save } = campSave()
       const spring = createGameWorld({ save })
       expect(spring.view().town).toEqual({
-        daily: { meals: 8, wood: 1, stone: 0 },
+        daily: { meals: 12, wood: 1, stone: 0 },
         winterDays: 5,
-        winter: { meals: 240, wood: 65, stone: 0 },
+        winter: { meals: 80, wood: 65, stone: 0 },
       })
 
       // 加一座建成的仓库：木 +1/天，石两座仍是 1
@@ -308,21 +308,21 @@ describe('口粮与消耗', () => {
           ],
         },
       })
-      expect(two.view().town.daily).toEqual({ meals: 8, wood: 2, stone: 0 })
+      expect(two.view().town.daily).toEqual({ meals: 12, wood: 2, stone: 0 })
 
       const { save: winterSave } = campSave()
       const winter = createGameWorld({
         save: { ...winterSave, seconds: 17 * DAY_GAME_SECONDS + 8 * 3600 },
       })
       expect(winter.view().town).toEqual({
-        daily: { meals: 48, wood: 13, stone: 0 },
+        daily: { meals: 16, wood: 13, stone: 0 },
         winterDays: 3,
-        winter: { meals: 144, wood: 39, stone: 0 },
+        winter: { meals: 48, wood: 39, stone: 0 },
       })
 
       // AGE2 起预估里才有石头：大营 1 座，每天木 1 石 1
       const grown = age2Town()
-      expect(grown.view().town.daily).toEqual({ meals: 16, wood: 1, stone: 1 })
+      expect(grown.view().town.daily).toEqual({ meals: 24, wood: 1, stone: 1 })
     })
   })
 })

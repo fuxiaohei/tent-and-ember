@@ -84,19 +84,19 @@ describe('人口消耗', () => {
     })
   })
 
-  it('按小时只扣每人 1/12 份、柴火 1/8 份；不改入参，没有居民时什么都不扣', () => {
-    const hourly = consumeCycle(stock({ food: 10 }), 4, false, fixedRng(0), 1 / 12)
-    expect(hourly.tally.food).toBeCloseTo(4 / 12)
+  it('按小时只扣每人 1/8 份、柴火 1/8 份；不改入参，没有居民时什么都不扣', () => {
+    const hourly = consumeCycle(stock({ food: 10 }), 4, false, fixedRng(0), 1 / 8)
+    expect(hourly.tally.food).toBeCloseTo(4 / 8)
     expect(hourly.tally.unfed).toBe(0)
-    expect(hourly.stock.food).toBeCloseTo(10 - 4 / 12)
+    expect(hourly.stock.food).toBeCloseTo(10 - 4 / 8)
 
     // 不传 fuelShare 时柴火跟口粮同一份
-    const winterHourly = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 12)
-    expect(winterHourly.tally.wood).toBeCloseTo(4 / 12)
-    expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 12)
+    const winterHourly = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 8)
+    expect(winterHourly.tally.wood).toBeCloseTo(4 / 8)
+    expect(winterHourly.stock.wood).toBeCloseTo(10 - 4 / 8)
 
-    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 12, 1 / 8)
-    expect(winter.tally.food).toBeCloseTo(4 / 12)
+    const winter = consumeCycle(stock({ food: 10, wood: 10 }), 4, true, fixedRng(0), 1 / 8, 1 / 8)
+    expect(winter.tally.food).toBeCloseTo(4 / 8)
     expect(winter.tally.wood).toBeCloseTo(4 / 8)
 
     const before = stock({ food: 3, fish: 2, wood: 1 })
@@ -215,20 +215,21 @@ describe('口粮选择', () => {
 
 describe('每天与过冬的消耗预估', () => {
   it('消耗预估：每天与冬天口粮 / 木 / 柴 / 石（AGE2 起）及过冬总量', () => {
-    expect(dailyConsumptionOf(4, 3, false, 2)).toEqual({ meals: 8, wood: 3, stone: 2 })
+    // 平时每人每 8 小时 1 份，合每天 3 份
+    expect(dailyConsumptionOf(4, 3, false, 2)).toEqual({ meals: 12, wood: 3, stone: 2 })
     expect(dailyConsumptionOf(0, 0, false, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
-    expect(dailyConsumptionOf(2, 1, false, 2)).toEqual({ meals: 4, wood: 1, stone: 1 })
+    expect(dailyConsumptionOf(2, 1, false, 2)).toEqual({ meals: 6, wood: 1, stone: 1 })
     // AGE1 只吃木头：石头不收
-    expect(dailyConsumptionOf(4, 3, false, 1)).toEqual({ meals: 8, wood: 3, stone: 0 })
+    expect(dailyConsumptionOf(4, 3, false, 1)).toEqual({ meals: 12, wood: 3, stone: 0 })
 
-    // 冬天每人每 8 小时 4 份，合每天 12 份
-    expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 48, wood: 15, stone: 2 })
+    // 冬天每人每 6 小时 1 份，合每天 4 份
+    expect(dailyConsumptionOf(4, 3, true, 2)).toEqual({ meals: 16, wood: 15, stone: 2 })
     expect(dailyConsumptionOf(0, 2, true, 2)).toEqual({ meals: 0, wood: 2, stone: 1 })
-    expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 240, wood: 65, stone: 5 })
+    expect(winterConsumptionOf(4, 1, 5, 2)).toEqual({ meals: 80, wood: 65, stone: 5 })
     expect(winterConsumptionOf(4, 1, 0, 2)).toEqual({ meals: 0, wood: 0, stone: 0 })
-    expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 72, wood: 24, stone: 3 })
+    expect(winterConsumptionOf(2, 2, 3, 2)).toEqual({ meals: 24, wood: 24, stone: 3 })
     // AGE1 不收石头：过冬的石全是 0
-    expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 240, wood: 65, stone: 0 })
+    expect(winterConsumptionOf(4, 1, 5, 1)).toEqual({ meals: 80, wood: 65, stone: 0 })
   })
 
 })

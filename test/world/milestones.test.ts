@@ -135,9 +135,9 @@ describe('里程碑（世界）', () => {
   })
 
   it('winter-stock 只在冬 D1 判：差 1 不算、这一冬不再判，第二年够了才达成', () => {
-    const enough = snapshotWorld(240, WINTER_D1 + 8 * 3600, null)
+    const enough = snapshotWorld(80, WINTER_D1 + 8 * 3600, null)
     enough.tick()
-    const short = snapshotWorld(239, WINTER_D1 + 8 * 3600, null)
+    const short = snapshotWorld(79, WINTER_D1 + 8 * 3600, null)
     short.tick()
     advanceTo(short, WINTER_D1 + DAY + 8 * 3600)
     const saved = short.save()
@@ -145,7 +145,7 @@ describe('里程碑（世界）', () => {
       save: {
         ...saved,
         seconds: NEXT_WINTER_D1 + 8 * 3600,
-        storage: { ...saved.storage, camp: { ...EMPTY_RESOURCES, food: 240 }, warehouses: [] },
+        storage: { ...saved.storage, camp: { ...EMPTY_RESOURCES, food: 80 }, warehouses: [] },
         consumption: {
           lastMealAt: NEXT_WINTER_D1 + 8 * 3600,
           last: { at: NEXT_WINTER_D1 + 8 * 3600, ...EMPTY_MEAL_TALLY },
