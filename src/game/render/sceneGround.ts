@@ -136,6 +136,8 @@ export function createGroundLayer(deps: GroundLayerDeps): GroundLayer {
       deps.reveal?.alpha(),
     )
     lakeMesh = new Mesh(geometry, lakeMaterial)
+    // 湖面与地面填色同在最底层：显形路径下两者都在透明队列，湖面排在地表素材（-1）之前
+    lakeMesh.renderOrder = -2
     scene.add(lakeMesh)
   }
 

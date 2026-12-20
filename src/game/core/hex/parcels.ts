@@ -154,6 +154,22 @@ function connect(
     if (filler.length === 0) break
     for (const key of filler) patch.add(key)
   }
+  // 闭运算补的格可能只贴着外侧陆地、与通道本身断开；新块单独合成时这些格是孤岛，
+  // 地形连通性校验会把整块湖拦下 —— 只留与通道核心相连的格
+  const linked = new Set<number>(core)
+  const wave = [...core]
+  for (let head = 0; head < wave.length; head++) {
+    const coord = coordOf(frame, wave[head]!)
+    for (let edge = 0; edge < 6; edge++) {
+      const near = neighborCoord(coord.col, coord.row, edge)
+      if (!inFrame(frame, near.col, near.row)) continue
+      const nearKey = keyOf(frame, near)
+      if (!patch.has(nearKey) || linked.has(nearKey)) continue
+      linked.add(nearKey)
+      wave.push(nearKey)
+    }
+  }
+  for (const key of [...patch]) if (!linked.has(key)) patch.delete(key)
   return patch
 }
 
