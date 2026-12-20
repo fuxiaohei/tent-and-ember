@@ -35,19 +35,24 @@ func TimeCard(data TimeCardData) core.Node {
 		Style:  cardHubStyle(),
 		TestID: "hud-timecard",
 		Children: []core.Node{
-			core.View{Style: cardRowStyle(), Children: []core.Node{
+			core.View{Style: bareRowStyle(), Children: []core.Node{
 				core.View{Tooltip: core.Text{Content: t.Timeline.MapName}, Children: []core.Node{core.Text{Content: data.Name, Style: nameBoldStyle()}}},
 				vsep,
 				icons.Icon("Clock", 16),
 				core.Text{TestID: "hud-clock", Content: clockText, Style: cardValueStyle()},
 			}},
 			cardSep(),
-			core.View{Style: cardRowStyle(), Children: []core.Node{
+			core.View{Style: bareRowStyle(), Children: []core.Node{
 				core.Text{Content: dateText, Style: cardMutedStyle()},
 				icons.Icon(weatherIconName(data.Weather), 16),
 			}},
 		},
 	}
+}
+
+// bareRowStyle 裸行（无面板底/边框）——TS 卡内行的裸排。
+func bareRowStyle() core.Style {
+	return core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}
 }
 
 // nameBoldStyle 地图名（TS .home_time-name 粗体）。
