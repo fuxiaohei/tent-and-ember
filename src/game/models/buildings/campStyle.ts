@@ -14,7 +14,7 @@
  */
 import { Color } from 'three/webgpu'
 import { PALETTE } from '@src/game/models/kit/palette'
-import type { FenceShape } from '@src/game/models/kit/fence'
+import { WOOD_FENCE, type FenceShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
 import type { TreeItem } from '@src/game/models/types'
 import { tentFabricOf, type TentFabric } from '@src/game/models/parts/tentPalette'
@@ -100,8 +100,7 @@ export const SAPLINGS: readonly TreeItem[] = [
 ]
 
 /**
- * 营地的配色：象牙白帆布 + 深赤红腰带 + 黄铜花边 —— 中心这一格是全地图唯一不染色的帐篷，
- * 靠颜色最深的那圈腰带与黄铜读出「这是家」。
+ * 扩建后的大营与大帐：象牙白帆布、深赤红腰带与黄铜花边。
  */
 export const CAMP_TENT: TentFabric = tentFabricOf({
   canvas: new Color('#fff1d2'),
@@ -112,3 +111,27 @@ export const CAMP_TENT: TentFabric = tentFabricOf({
   rope: PALETTE.rope,
   accent: [new Color('#e0502c'), new Color('#fff1d2')],
 })
+
+/** 单格营地：门正对 45° 镜头，落在两道布缝正中。 */
+export const BASE_TENT = {
+  ...TENT, radius: 0.42, height: 0.92, yaw: -Math.PI / 4, windowAngle: 5 * Math.PI / 6,
+} satisfies TentShape
+export const BASE_FABRIC = tentFabricOf({
+  canvas: new Color('#fff6dc'),
+  canvasShade: new Color('#ffdf9e'),
+  canvasDeep: new Color('#d9995c'),
+  trim: new Color('#ffca4b'),
+  band: new Color('#e74933'),
+  rope: PALETTE.rope,
+  accent: [new Color('#ff8051'), new Color('#ffcd72')],
+})
+export const BASE_POLE = { ...FLAGPOLE, height: 1.03, length: 0.46, yaw: 0.06 }
+export const RAM_POST = { ...TOTEM, z: -0.285, height: 0.58, yaw: -0.57 }
+export const BASE_TREES: readonly TreeItem[] = [
+  { ...SAPLINGS[0]!, x: -0.5, z: -0.52, scale: 0.4 },
+  { ...SAPLINGS[1]!, x: 0.41, z: -0.55, scale: 0.42 },
+  { ...SAPLINGS[2]!, x: -0.53, z: 0.52, scale: 0.31 },
+]
+export const BASE_FENCE_TONE = { ...WOOD_FENCE, girth: 1.45, cap: PALETTE.endGrain, post: PALETTE.bark }
+export const TURQUOISE = new Color('#219b94')
+export const ROLL_ANGLE = 0.72

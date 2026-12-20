@@ -7,8 +7,8 @@
  *   ② 立架（院栏桩沿折线一根根插 → 育苗床的木框床身与拌土案的架子搭起来）
  *   ③ 上件（院栏横杆落下 → 苗床填土、苗一株株冒出来；案上摆湿土盘与木箱、苗捆与水桶落位 →
  *      主帐的帆布卷与踏架送到）
- *   ④ 铺布（旧帐在换布起手时退场 → 新主帐骨架立起，深一档苔绿的帆布从卷布落点铺开、
- *      沿揭开线撑上骨架）
+ *   ④ 铺布（旧帐在换布起手时退场 → 新主帐骨架立起，深青绿帆布从卷布落点铺开、
+ *      沿揭开线撑上骨架；拌土案斜棚落下）
  *   ⑤ 落成（踏架拆走、放线与木料清场 → 挖定植坑、插三根撑桩、铲子进土 → 散石落位，
  *      三棵院树按长势种下：两棵松、坑里那棵幼树）
  *
@@ -32,7 +32,7 @@ import {
   skeletonBoneFactory,
   STATIC_ENTER,
   tentCanvasBoneFactory,
-  withUntil,
+  finishBuildSkeleton,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import {
   LUMBER_SHADOW,
@@ -40,17 +40,16 @@ import {
 } from '@src/game/models/buildings/lumberCampModel'
 import {
   LUMBER_TENT,
+  FENCE_TONE,
+  ROLL_ANGLE,
+  ROLL_SPOT,
+  SCAFFOLD,
   TENT,
   TREES as CAMP_TREES,
 } from '@src/game/models/buildings/lumberCampStyle'
 import {
   ANNEX_X,
-  BED,
-  BENCH,
-  BUNDLE,
   PEBBLES,
-  PIT,
-  SPADE,
   TIMBER_TENT,
   YARD_FENCE,
   YARD_GROUND,
@@ -61,6 +60,7 @@ import {
   pushPlantingPit,
   pushPottingBenchCrate,
   pushPottingBenchFrame,
+  pushBenchAwning,
   pushPottingBenchTray,
   pushSaplingBundle,
   pushSaplingStakes,
@@ -76,22 +76,11 @@ import {
 import {
   pushCanvasRoll,
   pushTentFrame,
-  tentRadius,
 } from '@src/game/models/parts/tentModel'
 import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
-
-/** 帆布卷搁在帐篷脚边的角度（弧度）：与伐木场施工同一处 */
-const ROLL_ANGLE = 0.35
-/** 帆布卷的落点：铺开的布就从这儿往帐篷的位置展开 */
-const ROLL_SPOT = {
-  x: TENT.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
-  z: TENT.z + Math.sin(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
-}
-/** 施工踏架（马凳 + 跳板）搁在帐篷左前：换布时垫脚，布撑完拆走 */
-const SCAFFOLD = { x: TENT.x - 0.19, z: TENT.z + 0.39 } as const
 /** 修栏与搭床的木料码在院子入口内侧：开工送到，落成前清走 */
-const KIT_SPOT = { x: ANNEX_X - 0.56, z: -0.02, yaw: 0.25 } as const
+const KIT_SPOT = { x: ANNEX_X - 0.605, z: -0.065, yaw: 0.05 } as const
 
 /** 新院栏桩总数：插桩与拆场按这个顺序排队 */
 const YARD_POST_TOTAL = fenceLinePosts(YARD_FENCE).length
@@ -104,8 +93,6 @@ const TREE_STAGGER = 0.012
 const PEBBLE_SPAN = 0.04
 
 /** 拆场：新院与换上的主帐按进场倒序收回；旧浅绿主帐在最后长回来 */
-const TEAR_FIRST = 1.012
-const TEAR_LAST = 1.112
 const RESTORE_AT = 1.116
 const RESTORE_SPAN = 0.015
 
@@ -137,6 +124,7 @@ const TIMELINE = {
   // ④ 铺布：主帐原位换深一档的帆布（旧帐在换布起手时退场）
   frame: { kind: 'grow', at: 0.68, span: 0.08, reveal: 'above' },
   tent: { kind: 'unfurl', at: 0.68, span: 0.17, from: ROLL_SPOT, reveal: 'below' },
+  awning: { kind: 'fall', at: 0.76, span: 0.09, drop: 0.24, tilt: 0.13 },
   // ⑤ 落成
   pit: { kind: 'pop', at: 0.88, span: 0.04 },
   pebble: { kind: 'fall', at: 0.88, span: PEBBLE_SPAN, drop: 0.1 },
@@ -151,7 +139,7 @@ const tentBone = tentCanvasBoneFactory('timber-camp-build')
 
 /** 主帐的整顶帆布骨：本体（吃风区间）、脚下软阴影与门洞暖光 */
 function tentPartsBone(enter: BuildEnter, name: string, fabric: TentFabric): BuildBone {
-  return tentBone(enter, name, TENT, 'work1', fabric, [LUMBER_SHADOW.tent])
+  return tentBone(enter, name, TENT, 'forester', fabric, [LUMBER_SHADOW.tent])
 }
 
 /** 建林场的扩建骨架：骨按扩建顺序排，位置都以主格格心为原点（新院在 ANNEX_X） */
@@ -202,7 +190,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         shifted(TIMELINE.post, index * POST_STAGGER),
         `yard-post-${index}`,
-        (positions, colors) => pushFenceLinePost(positions, colors, YARD_FENCE, index),
+        (positions, colors) => pushFenceLinePost(positions, colors, YARD_FENCE, index, FENCE_TONE),
         [],
       ),
     )
@@ -211,7 +199,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.bedBox,
       'seed-bed-box',
-      (positions, colors) => pushSeedBedBox(positions, colors, BED),
+      pushSeedBedBox,
       [TIMBER_SHADOW.bed],
     ),
   )
@@ -219,7 +207,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.benchFrame,
       'bench-frame',
-      (positions, colors) => pushPottingBenchFrame(positions, colors, BENCH),
+      pushPottingBenchFrame,
       [TIMBER_SHADOW.bench],
     ),
   )
@@ -229,7 +217,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.rails,
       'yard-rails',
-      (positions, colors) => pushFenceLineRails(positions, colors, YARD_FENCE),
+      (positions, colors) => pushFenceLineRails(positions, colors, YARD_FENCE, FENCE_TONE),
       [],
     ),
   )
@@ -237,7 +225,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.bedSoil,
       'seed-bed-soil',
-      (positions, colors) => pushSeedBedSoil(positions, colors, BED),
+      pushSeedBedSoil,
       [],
     ),
   )
@@ -246,7 +234,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.bedSeedlings,
       'seed-bed-seedlings',
-      (positions, colors) => pushSeedBedSeedlings(positions, colors, BED),
+      pushSeedBedSeedlings,
       [],
     ),
   )
@@ -254,7 +242,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.benchTray,
       'bench-tray',
-      (positions, colors) => pushPottingBenchTray(positions, colors, BENCH),
+      pushPottingBenchTray,
       [],
     ),
   )
@@ -262,7 +250,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.benchCrate,
       'bench-crate',
-      (positions, colors) => pushPottingBenchCrate(positions, colors, BENCH),
+      pushPottingBenchCrate,
       [],
     ),
   )
@@ -270,7 +258,7 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.bundle,
       'sapling-bundle',
-      (positions, colors) => pushSaplingBundle(positions, colors, BUNDLE),
+      pushSaplingBundle,
       [TIMBER_SHADOW.bundle],
     ),
   )
@@ -311,10 +299,11 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     ),
   )
   bones.push(tentPartsBone(TIMELINE.tent, 'main-tent', TIMBER_TENT))
+  bones.push(boneOf(TIMELINE.awning, 'awning', pushBenchAwning, []))
 
   // ⑤ 落成：挖坑、插撑桩、铲子进土；散石落位；三棵院树按长势种下
   bones.push(
-    boneOf(TIMELINE.pit, 'pit', (positions, colors) => pushPlantingPit(positions, colors, PIT), []),
+    boneOf(TIMELINE.pit, 'pit', pushPlantingPit, []),
   )
   for (let index = 0; index < PEBBLES.length; index++) {
     bones.push(
@@ -330,12 +319,12 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.stakes,
       'sapling-stakes',
-      (positions, colors) => pushSaplingStakes(positions, colors, PIT),
+      pushSaplingStakes,
       [],
     ),
   )
   bones.push(
-    boneOf(TIMELINE.spade, 'spade', (positions, colors) => pushSpade(positions, colors, SPADE), []),
+    boneOf(TIMELINE.spade, 'spade', pushSpade, []),
   )
   for (let index = 0; index < YARD_TREES.length; index++) {
     bones.push({
@@ -349,18 +338,5 @@ export function buildTimberCampBuildSkeleton(): readonly BuildBone[] {
   const restore: BuildEnter = { kind: 'grow', at: RESTORE_AT, span: RESTORE_SPAN }
   bones.push(tentPartsBone(restore, 'old-tent-back', LUMBER_TENT))
 
-  // —— 骨按进场时刻排序（同刻保持先后）；新院与换上的主帐按进场倒序统一分配退场窗 ——
-  bones.sort((a, b) => a.enter.at - b.enter.at)
-  const builtIndices: number[] = []
-  bones.forEach((bone, index) => {
-    if (bone.enter.at > 0 && bone.enter.at <= 1 && bone.enter.until === undefined) {
-      builtIndices.push(index)
-    }
-  })
-  const span = Math.max(1, builtIndices.length - 1)
-  builtIndices.forEach((boneIndex, rank) => {
-    const until = TEAR_LAST - (rank / span) * (TEAR_LAST - TEAR_FIRST)
-    bones[boneIndex] = withUntil(bones[boneIndex]!, until)
-  })
-  return bones
+  return finishBuildSkeleton(bones, RESTORE_AT - 0.004)
 }

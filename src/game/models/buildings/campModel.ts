@@ -5,11 +5,9 @@
  * 帐篷居中偏后、图腾柱在正右、火堆在正前、旗杆在左前，
  * 四个方位角看过去每件都分得开。
  *
- * 三角形都花在五件主体上 —— 帐篷（十二面锥 + 三道彩绘腰带 + 一圈垂下的裙边 +
- * 六根支杆 + 挂饰）、木栏（两段共八根带帽的桩 + 双横杆）、火堆（八块围石 + 六根柴）、
- * 旗（八段旗面 + 杆顶尖帽）、图腾柱（短桩 + 一副带角的兽骨 + 一圈压脚石）。
+ * 宽门圆窗帐篷、双横杆木栏、火堆、星纹燕尾旗与木雕羊首。
  * 栏内那三棵幼树不在这里：它们是树，画法与地图的林子同一套，由场景自己挂
- * （数据在 `campStyle.ts` 的 `SAPLINGS`）。
+ * （数据在 `campStyle.ts` 的 `BASE_TREES`）。
  *
  * 与树 / 石头同一套做法：明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光。
  * 整座营地拆成六份几何 —— 本体、阴影、旗面、火焰、地面光池、门洞暖光：
@@ -37,17 +35,19 @@ import {
   wobble,
 } from '@src/game/models/kit/geometry'
 import {
-  CAMP_TENT,
+  BASE_FABRIC,
+  BASE_FENCE_TONE,
+  BASE_POLE,
+  BASE_TENT,
+  BASE_TREES,
   FIRE,
   FENCE,
-  FLAGPOLE,
-  SAPLINGS,
-  TENT,
-  TOTEM,
+  RAM_POST,
 } from '@src/game/models/buildings/campStyle'
-import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
+import { buildCampFlag, pushDoorMat, pushRam } from './campDetails'
+import { pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
 import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
-import { pushTotem } from '@src/game/models/parts/totemModel'
+import { pushTotemRough } from '@src/game/models/parts/totemModel'
 
 const C = PALETTE
 
@@ -91,9 +91,9 @@ export function pushFireStone(
 /** 营地脚下的一片软阴影：帐篷、旗杆、图腾柱各一块圆盘（两种状态共用） */
 export function pushCampShadow(positions: number[]): void {
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1 },
-    { x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 },
-    { x: TOTEM.x, z: TOTEM.z, radius: 0.34 },
+    { x: BASE_TENT.x, z: BASE_TENT.z, radius: 1 },
+    { x: BASE_POLE.x, z: BASE_POLE.z, radius: 0.3 },
+    { x: RAM_POST.x, z: RAM_POST.z, radius: 0.34 },
   ])
 }
 
@@ -194,21 +194,32 @@ export interface CampFireSpot {
   readonly baseY: number
 }
 
-/** 建一座基础营地：位置都以格心为原点 */
-export function buildCampGeometry(): FinishedBuilding {
+/** 单格营地和大营共用的主院。扩建时只换围栏，帐篷、灯火和家当留在原位。 */
+export function campYard() {
   const bodyPositions: number[] = []
   const bodyColors: number[] = []
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', CAMP_TENT)
-  pushFence(bodyPositions, bodyColors, FENCE)
+  const tentSway = pushTent(bodyPositions, bodyColors, BASE_TENT, 'hearth', BASE_FABRIC)
+  pushDoorMat(bodyPositions, bodyColors)
   pushFireplace(bodyPositions, bodyColors, FIRE)
   pushFirewood(bodyPositions, bodyColors, FIRE)
-  pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
-  pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
-  // 图腾柱排在帐篷之后：风摆的顶点区间是按「帐篷那一段」记的，别插到它前面
-  pushTotem(bodyPositions, bodyColors, TOTEM)
+  pushFlagpoleBase(bodyPositions, bodyColors, BASE_POLE)
+  pushFlagpoleCap(bodyPositions, bodyColors, BASE_POLE)
+  pushTotemRough(bodyPositions, bodyColors, RAM_POST)
+  pushRam(bodyPositions, bodyColors)
 
-  const flag = buildFlagGeometry(FLAGPOLE)
+  const doorGlowPositions: number[] = []
+  const doorGlowColors: number[] = []
+  pushTentGlow(doorGlowPositions, doorGlowColors, BASE_TENT, tentSway, { floorY: GLOW_Y })
+  const shadowPositions: number[] = []
+  pushCampShadow(shadowPositions)
+  return {
+    bodyPositions, bodyColors, shadowPositions, doorGlowPositions, doorGlowColors,
+    sway: tentSwayRanges(tentSway, BASE_TENT),
+  }
+}
 
+export function finishCampYard(yard: ReturnType<typeof campYard>, name: string, trees: FinishedBuilding['trees']): FinishedBuilding {
+  const { bodyPositions, bodyColors, shadowPositions, doorGlowPositions, doorGlowColors, sway } = yard
   const flamePositions: number[] = []
   const flameHeights: number[] = []
   const flameCores: number[] = []
@@ -218,25 +229,22 @@ export function buildCampGeometry(): FinishedBuilding {
   const glowColors: number[] = []
   pushGlow(glowPositions, glowColors, FIRE.x, FIRE.z, 0.6, GLOW_Y)
 
-  const doorGlowPositions: number[] = []
-  const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
-
-  const shadowPositions: number[] = []
-  pushCampShadow(shadowPositions)
-
   return {
     parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'camp-body', [
-        ...tentSwayRanges(tentSway, TENT),
-      ]),
-      shadow: buildingGeometryOf(shadowPositions, [], 'camp-shadow'),
-      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'camp-door-glow'),
-      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'camp-flame'),
+      body: buildingGeometryOf(bodyPositions, bodyColors, `${name}-body`, sway),
+      shadow: buildingGeometryOf(shadowPositions, [], `${name}-shadow`),
+      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, `${name}-door-glow`),
+      flame: flameGeometryOf(flamePositions, flameHeights, flameCores, `${name}-flame`),
       flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
-      glow: buildingGeometryOf(glowPositions, glowColors, 'camp-glow'),
+      glow: buildingGeometryOf(glowPositions, glowColors, `${name}-glow`),
     },
-    flags: [flag],
-    trees: SAPLINGS,
+    flags: [buildCampFlag()],
+    trees,
   }
+}
+
+export function buildCampGeometry(fenced = true): FinishedBuilding {
+  const yard = campYard()
+  if (fenced) pushFence(yard.bodyPositions, yard.bodyColors, FENCE, BASE_FENCE_TONE)
+  return finishCampYard(yard, 'camp', BASE_TREES)
 }

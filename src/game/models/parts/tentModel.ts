@@ -1,8 +1,9 @@
 /**
  * 帐篷件：营地用的那处帆布主体。
  *
- * 十一档帐篷画在同一处 —— 同一套做法：多面锥、帆布竖缝、双层垂裙、削细的支杆与拉绳、
- * 烟口领、同一份调色板。住人三档、展出三档、干活五档，各差一点：
+ * 各档帐篷画在同一处 —— 同一套做法：多面锥、帆布竖缝、双层垂裙、削细的支杆与拉绳、
+ * 烟口领、同一份调色板。基础营地 `hearth` 用宽门、圆窗、金边赤陶裙与星纹，
+ * 林场 `forester` 用绿金裙边与松徽；其余各档如下：
  *
  * | | 精致 `living` | 家常 `home` | 小帐 `mini` | 高帐 `tall` | 圆帐 `round` | 彩纹帐 `painted` | `work1` | `work2` | `work3` | `work4` | `work5` |
  * | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -192,6 +193,7 @@ export function pushTent(
   )
 
   // 门框两侧的帘布收在半腰，绑带贴着折脊。
+  const drape = recipe.drape ?? 1
   const doorPost = (side: number): void => {
     pushBeam(
       positions,
@@ -205,8 +207,8 @@ export function pushTent(
     const hint: Vec3 = [Math.cos(doorAngle), 0.35, Math.sin(doorAngle)]
     const fold = (t: number, spread: number) => [
       surface(side * half, t, 0.014),
-      surface(side * (half + spread * 0.45), t, 0.027),
-      surface(side * (half + spread), t, 0.012),
+      surface(side * (half + spread * 0.45 * drape), t, 0.027 * drape),
+      surface(side * (half + spread * drape), t, 0.012),
     ] as const
     const hem = fold(0, 0.16)
     const waist = fold(0.18, 0.065)
@@ -215,7 +217,13 @@ export function pushTent(
       quadSide(positions, colors, a[0], a[1], b[1], b[0], fabric.canvasShade, 0.85, hint)
       quadSide(positions, colors, a[1], a[2], b[2], b[1], fabric.trim, 1, hint)
     }
-    pushBeam(positions, colors, waist[0], waist[2], 0.008, fabric.band, 5)
+    if (recipe.drape) {
+      for (const end of [waist[0], waist[2]]) {
+        pushBeam(positions, colors, end, waist[1], 0.008 * drape, fabric.band, 5)
+      }
+    } else {
+      pushBeam(positions, colors, waist[0], waist[2], 0.008, fabric.band, 5)
+    }
   }
   if (recipe.door === 'frame') {
     for (const side of [1, -1]) doorPost(side)
@@ -229,9 +237,9 @@ export function pushTent(
   pushBeam(
     positions,
     colors,
-    surface(-0.28, rollY, 0.019),
-    surface(0.28, rollY, 0.019),
-    0.015,
+    surface(-0.28 * drape, rollY, 0.019 * drape),
+    surface(0.28 * drape, rollY, 0.019 * drape),
+    0.015 * drape,
     fabric.canvasDeep,
     6,
     fabric.canvasShade,
@@ -241,9 +249,9 @@ export function pushTent(
     pushBeam(
       positions,
       colors,
-      surface(side, rollY - 0.018, 0.027),
-      surface(side, rollY + 0.022, 0.027),
-      0.005,
+      surface(side * drape, rollY - 0.018 * drape, 0.027 * drape),
+      surface(side * drape, rollY + 0.022 * drape, 0.027 * drape),
+      0.005 * drape,
       fabric.rope,
       4,
     )
@@ -286,8 +294,7 @@ export function pushTent(
   if (recipe.trim) pushTrim(positions, colors, shape, recipe.trim, recipe.trimTops ?? [], fabric)
   if (recipe.patch) pushPatch(positions, colors, shape, fabric)
   if (recipe.window) pushWorkWindow(positions, colors, shape, recipe.window, fabric)
-  // 精致档：门旁一枚赤陶圆牌
-  if (recipe.emblem) pushEmblem(positions, colors, shape, fabric)
+  if (recipe.emblem) pushEmblem(positions, colors, shape, fabric, recipe.emblem)
   return {
     canvas: [canvasFaces, { start: decorStart, end: positions.length / 3 }],
     roll: { start: swayStart, end: swayEnd },

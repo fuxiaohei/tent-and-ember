@@ -4,9 +4,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import { TEAR_DOWN } from '@src/game/core/buildMotion'
-import { partsGeometryOf, visibleGeometry } from './buildSkeletonCheck'
+import { HEX_SIZE } from '@src/game/core/hex/coords'
+import { buildCampSiteGeometry } from '@src/game/models/buildings/campSiteModel'
+import { partsGeometryOf, visibleFlags, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildCampBuildSkeleton } from '@src/game/models/buildings/campBuildModel'
 import { buildCampGeometry } from '@src/game/models/buildings/campModel'
+import { buildGrandCampBuildSkeleton } from '@src/game/models/buildings/grandCampBuildModel'
+import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
+import { buildGrandCampFoundation, buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
+import { ANNEX_X } from '@src/game/models/buildings/grandCampStyle'
 
 describe('营地施工骨架', () => {
   it('时间窗都在 0~1 之内，退场落在进场之后，静件骨都有本体', () => {
@@ -34,9 +40,51 @@ describe('营地施工骨架', () => {
     }
   })
 
-  it('落定帧的可见件与建成态同形：本体与阴影顶点数一致', () => {
-    const bones = buildCampBuildSkeleton()
+  it('工地备料、施工各件与建成态本体都在一格内切圆里', () => {
+    const bodies = [buildCampSiteGeometry().body, buildCampGeometry().parts.body]
+    for (const bone of buildCampBuildSkeleton()) {
+      if (bone.kind === 'parts') bodies.push(bone.parts.body)
+    }
+    const outside = bodies.filter(body => {
+      const p = body.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        if (Math.hypot(p.getX(i), p.getZ(i)) > HEX_SIZE * Math.sqrt(3) / 2) return true
+      }
+      return false
+    })
+    expect(outside.map(body => body.name)).toEqual([])
+  })
+
+  it('基础营地落成、大营扩建起手和拆场还原时，帐篷、灯火、院树和旗都不跳变', () => {
+    const base = buildCampBuildSkeleton()
+    const upgrade = buildGrandCampBuildSkeleton()
     const finished = buildCampGeometry()
-    expect(visibleGeometry(bones, 1)).toEqual(partsGeometryOf(finished.parts))
+    const flags = (items: typeof finished.flags) => items.map(({ anchor, yaw, geometry }) => ({
+      anchor, yaw,
+      position: geometry.getAttribute('position').array,
+      color: geometry.getAttribute('color').array,
+      flex: geometry.getAttribute('flagFlex').array,
+    }))
+    for (const [bones, t] of [[base, 1], [upgrade, 0], [upgrade, 1 + TEAR_DOWN]] as const) {
+      expect([visibleGeometry(bones, t), visibleTrees(bones, t), flags(visibleFlags(bones, t))])
+        .toEqual([partsGeometryOf(finished.parts), finished.trees, flags(finished.flags)])
+    }
+  })
+
+  it('大营的备料、栏杆和两院家当不越出相邻两格', () => {
+    const bodies = [buildGrandCampFoundation().body, buildGrandCampSiteGeometry().body, buildGrandCampGeometry().parts.body]
+    for (const bone of buildGrandCampBuildSkeleton()) {
+      if (bone.kind === 'parts') bodies.push(bone.parts.body)
+    }
+    const outside = bodies.filter(body => {
+      const p = body.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const x = Math.min(Math.abs(p.getX(i)), Math.abs(p.getX(i) - ANNEX_X))
+        const z = Math.abs(p.getZ(i))
+        if (Math.max(x, (x + z * Math.sqrt(3)) / 2) > HEX_SIZE * Math.sqrt(3) / 2) return true
+      }
+      return false
+    })
+    expect(outside.map(body => body.name)).toEqual([])
   })
 })

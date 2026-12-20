@@ -4,9 +4,9 @@
 import { tri, quadSide } from '@src/game/models/kit/light'
 import { BASE_Y } from '@src/game/models/kit/palette'
 import { pushBeam, pushPlaneDisc } from '@src/game/models/kit/primitives'
-import { TAU, type Vec3 } from '@src/game/models/kit/geometry'
+import { TAU, cross, normalize, type Vec3 } from '@src/game/models/kit/geometry'
 import type { TentFabric } from './tentPalette'
-import { tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
+import { tentDoorAngle, tentPoint, tentRadius, tentVertex, type TentShape } from './tentRecipe'
 
 /**
  * 干活帐篷的纹饰：三种各一样，都挂在腰带下沿 ——
@@ -257,15 +257,16 @@ export function pushPatch(
   }
 }
 
-/** 帐篷上挂的徽记：赤陶圆牌 + 浅色牌心，门旁那一面朝外 */
+/** 缝在帆布上的赤陶圆牌：门旁的金心或门楣的四角星。 */
 export function pushEmblem(
   positions: number[],
   colors: number[],
   shape: TentShape,
   fabric: TentFabric,
+  emblem: 'disc' | 'star' | 'pine',
 ): void {
-  const angle = 0.6 + (shape.yaw ?? 0)
-  const t = 0.44
+  const angle = emblem === 'disc' ? 0.6 + (shape.yaw ?? 0) : tentDoorAngle(shape)
+  const t = emblem === 'disc' ? 0.44 : 0.54
   const radius = tentRadius(shape, t)
   const center: Vec3 = [
     shape.x + Math.cos(angle) * (radius + 0.008),
@@ -277,11 +278,36 @@ export function pushEmblem(
     shape.radius,
     Math.sin(angle) * shape.height,
   ]
-  pushPlaneDisc(positions, colors, center, normal, 0.072, 10, fabric.band)
+  pushPlaneDisc(positions, colors, center, normal, emblem === 'pine' ? 0.089 : 0.072, 10, fabric.band)
   const inner: Vec3 = [
     center[0] + normal[0] * 0.004,
     center[1] + normal[1] * 0.004,
     center[2] + normal[2] * 0.004,
   ]
-  pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, fabric.trim)
+  if (emblem === 'disc') return pushPlaneDisc(positions, colors, inner, normal, 0.042, 10, fabric.trim)
+  const across: Vec3 = [-Math.sin(angle), 0, Math.cos(angle)]
+  const up = normalize(cross(across, normal))
+  if (emblem === 'pine') {
+    const at = (x: number, y: number): Vec3 => [
+      inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2],
+    ]
+    const crown = [[0, 0.07], [0.037, 0.012], [0.022, 0.012], [0.048, -0.014],
+      [0.031, -0.014], [0.057, -0.042], [0, -0.042]] as const
+    for (const side of [-1, 1]) {
+      for (let i = 1; i < crown.length; i++) {
+        const [ax, ay] = crown[i - 1]!
+        const [bx, by] = crown[i]!
+        tri(positions, colors, inner, at(ax * side, ay), at(bx * side, by), fabric.trim, 1.2, normal)
+      }
+    }
+    return
+  }
+  const corner = (index: number): Vec3 => {
+    const a = index * Math.PI / 4
+    const r = index % 2 === 0 ? 0.06 : 0.024
+    const x = r * Math.cos(a)
+    const y = r * Math.sin(a)
+    return [inner[0] + x * across[0] + y * up[0], inner[1] + y * up[1], inner[2] + x * across[2] + y * up[2]]
+  }
+  for (let i = 0; i < 8; i++) tri(positions, colors, inner, corner(i), corner(i + 1), fabric.trim, 1.25, normal)
 }

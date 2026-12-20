@@ -13,11 +13,13 @@ import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushDisc, pushLog, pushPebble, pushSlab } from '@src/game/models/kit/primitives'
 import { pushFence } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
+import { buildingGeometryOf, localFrame, type Vec3 } from '@src/game/models/kit/geometry'
+import { quadSide } from '@src/game/models/kit/light'
 import type { FinishedBuilding } from '@src/game/models/types'
 import {
   CHIPS,
   FENCE,
+  FENCE_TONE,
   GROUND,
   LOG_STACK,
   LUMBER_TENT,
@@ -44,51 +46,34 @@ import type { TentFabric } from '@src/game/models/parts/tentPalette'
 
 /** 树桩上插着的斧头：一截木柄、一块楔形斧头，斧刃朝着要劈的那面 */
 export function pushAxe(positions: number[], colors: number[], x: number, z: number, top: number): void {
-  pushBeam(
-    positions,
-    colors,
-    [x - 0.02, top - 0.01, z + 0.02],
-    [x + 0.11, top + 0.11, z - 0.06],
-    0.008,
-    PALETTE.wood,
-    5,
-    PALETTE.endGrain,
-  )
-  pushSlab(
-    positions,
-    colors,
-    [x + 0.12, top + 0.11, z - 0.07],
-    [0.05, 0.036, 0.012],
-    0.55,
-    PALETTE.stoneDark,
-    0.3,
-  )
+  const yaw = -0.69
+  const frame = localFrame(x, z, yaw)
+  const at = (u: number, h: number, v = 0): Vec3 => {
+    const [px, pz] = frame(u, v)
+    return [px, top + h, pz]
+  }
+  const handle = (t: number) => at(-0.058 + t * 0.226, 0.055 + t * 0.181)
+  pushBeam(positions, colors, handle(0), handle(1), 0.019, PALETTE.wood, 6, PALETTE.endGrain)
+  pushBeam(positions, colors, handle(0.68), handle(1), 0.023, PALETTE.flag, 6, PALETTE.band)
+  pushSlab(positions, colors, at(-0.021, 0.069), [0.086, 0.059, 0.055], yaw, PALETTE.fishDark)
+  for (const side of [-1, 1]) {
+    const hint: Vec3 = [-side * Math.sin(yaw), 0, side * Math.cos(yaw)]
+    const a = at(-0.07, 0.019, side * 0.012)
+    const b = at(0.057, 0.019, side * 0.012)
+    quadSide(positions, colors, at(-0.064, 0.04, side * 0.027), at(0.022, 0.04, side * 0.027), b, a, PALETTE.fishDark, 1, hint)
+    quadSide(positions, colors, a, b, at(0.068, -0.006), at(-0.076, -0.006), PALETTE.snow, 1.3, hint)
+    const u = side < 0 ? -0.064 : 0.022
+    const edge = side < 0 ? -0.07 : 0.057
+    const end: Vec3 = [side * Math.cos(yaw), 0, side * Math.sin(yaw)]
+    quadSide(positions, colors, at(u, 0.04, 0.027), at(u, 0.04, -0.027), at(edge, 0.019, -0.012), at(edge, 0.019, 0.012), PALETTE.fishDark, 1, end)
+  }
 }
 
 /** 斧头桩边劈好的一小垛柴：三根底、两根中、一根顶 —— 都是短柴，不带年轮芯 */
 export function pushSplitWood(positions: number[], colors: number[]): void {
-  const y = BASE_Y + 0.022
-  const rows: readonly { readonly z: number; readonly lift: number; readonly count: number }[] = [
-    { z: 0.42, lift: 0, count: 3 },
-    { z: 0.445, lift: 0.036, count: 2 },
-    { z: 0.47, lift: 0.072, count: 1 },
-  ]
-  for (const row of rows) {
-    const spread = row.count > 1 ? 0.05 : 0
-    for (let index = 0; index < row.count; index++) {
-      const z = row.z + (index - (row.count - 1) / 2) * spread
-      pushLog(
-        positions,
-        colors,
-        [0.21, y + row.lift, z],
-        [0.39, y + row.lift, z],
-        0.02,
-        7,
-        index % 2 === 0 ? PALETTE.bark : PALETTE.wood,
-        false,
-      )
-    }
-  }
+  pushLogStack(positions, colors, {
+    x: 0.184, z: 0.387, yaw: -1.26, rows: [3, 2, 1], radius: 0.03, length: 0.188,
+  })
 }
 
 /** 刚锯下来的一截原木：端面朝着镜头，年轮还新 */
@@ -96,28 +81,18 @@ export function pushCutLog(positions: number[], colors: number[]): void {
   pushLog(
     positions,
     colors,
-    [-0.02, BASE_Y + 0.03, 0.64],
-    [0.06, BASE_Y + 0.03, 0.58],
-    0.028,
+    [-0.027, 0.046, 0.644],
+    [0.057, 0.046, 0.533],
+    0.043,
     7,
     PALETTE.bark,
     true,
   )
 }
 
-/** 原木垛的落位：整垛与逐排码用的是同一份 */
-const LOG_STACK_SPOT = {
-  x: LOG_STACK.x,
-  z: LOG_STACK.z,
-  yaw: LOG_STACK.yaw,
-  rows: LOG_STACK.rows,
-  length: LOG_STACK.length,
-  radius: LOG_STACK.radius,
-} as const
-
 /** 原木垛的一排：`row` 从落地那排往上数 —— 施工动画一排一排码时用 */
 export function pushLumberStackRow(positions: number[], colors: number[], row: number): void {
-  pushLogStackRow(positions, colors, LOG_STACK_SPOT, row)
+  pushLogStackRow(positions, colors, LOG_STACK, row)
 }
 
 /** 一个树桩：`index` 按 `STUMPS` 表 —— 施工动画分开摆时用 */
@@ -140,7 +115,7 @@ export function pushLumberGoods(
   colors: number[],
   stackRows: readonly number[],
 ): void {
-  pushLogStack(positions, colors, { ...LOG_STACK_SPOT, rows: stackRows })
+  pushLogStack(positions, colors, { ...LOG_STACK, rows: stackRows })
   for (let index = 0; index < STUMPS.length; index++) pushLumberStump(positions, colors, index)
   for (let index = 0; index < ROCKS.length; index++) pushLumberRock(positions, colors, index)
 }
@@ -168,7 +143,7 @@ export function pushYardDirt(positions: number[], colors: number[], index: numbe
     patch.z,
     patch.radius,
     12,
-    PATCH_Y,
+    PATCH_Y + index * 0.0001,
     PALETTE.dirt,
     patch.bias,
     patch.seed,
@@ -179,7 +154,7 @@ export function pushYardDirt(positions: number[], colors: number[], index: numbe
 export function pushSawmillDust(positions: number[], colors: number[]): void {
   const dust = sawmillDustSpot(SAWMILL)
   pushDisc(positions, colors, dust.x, dust.z, 0.15, 9, PATCH_Y + 0.0008, PALETTE.endGrain, 1.02, 4)
-  pushDisc(positions, colors, dust.x - 0.07, dust.z + 0.05, 0.09, 7, PATCH_Y + 0.0008, PALETTE.endGrain, 0.98, 8)
+  pushDisc(positions, colors, dust.x - 0.07, dust.z + 0.05, 0.09, 7, PATCH_Y + 0.001, PALETTE.endGrain, 0.98, 8)
 }
 
 /** 地上的木屑：锯口、桩边散着的几片薄木片 */
@@ -230,7 +205,7 @@ export function pushFenceRag(positions: number[], colors: number[]): void {
  */
 export function pushLumberCampYard(positions: number[], colors: number[]): void {
   pushYardGround(positions, colors)
-  pushFence(positions, colors, FENCE)
+  pushFence(positions, colors, FENCE, FENCE_TONE)
   pushFenceRag(positions, colors)
   pushSawmill(positions, colors, SAWMILL)
   pushLumberGoods(positions, colors, LOG_STACK.rows)
@@ -251,7 +226,7 @@ export function pushLumberCamp(
   colors: number[],
   tent: TentFabric = LUMBER_TENT,
 ): TentSway {
-  const tentSway = pushTent(positions, colors, TENT, 'work1', tent)
+  const tentSway = pushTent(positions, colors, TENT, 'forester', tent)
   pushLumberCampYard(positions, colors)
   return tentSway
 }

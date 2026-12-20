@@ -4,12 +4,60 @@
  */
 import { describe, expect, it } from 'vitest'
 import { TEAR_DOWN } from '@src/game/core/buildMotion'
+import { HEX_SIZE } from '@src/game/core/hex/coords'
+import { buildGreatCampFoundation, buildGreatCampSiteGeometry } from '@src/game/models/buildings/greatCampSiteModel'
+import { BASE_Y } from '@src/game/models/kit/palette'
+import { CLOTHESLINE } from '@src/game/models/buildings/greatCampStyle'
 import { partsGeometryOf, visibleFlags, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildGreatCampBuildSkeleton } from '@src/game/models/buildings/greatCampBuildModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
 import { buildGreatCampGeometry } from '@src/game/models/buildings/greatCampModel'
 
 describe('大帐扩建骨架', () => {
+  it('三格外沿收住放线桩、工地备料、施工各件与成品', () => {
+    const bodies = [buildGreatCampFoundation().body, buildGreatCampSiteGeometry().body, buildGreatCampGeometry().parts.body]
+    for (const bone of buildGreatCampBuildSkeleton()) {
+      if (bone.kind === 'parts') bodies.push(bone.parts.body)
+    }
+    const half = HEX_SIZE * Math.sqrt(3) / 2
+    const centers = [[0, 0], [2 * half, 0], [half, 1.5 * HEX_SIZE]] as const
+    const outside = bodies.filter(body => {
+      const p = body.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const inside = centers.some(([cx, cz]) => {
+          const x = Math.abs(p.getX(i) - cx)
+          const z = Math.abs(p.getZ(i) - cz)
+          return Math.max(x, (x + z * Math.sqrt(3)) / 2) <= half
+        })
+        if (!inside) return true
+      }
+      return false
+    })
+    expect(outside.map(body => body.name)).toEqual([])
+  })
+
+  it('三条织巾顶沿贴着斜绳，风只吹动下摆', () => {
+    const { ax, az, bx, bz, height, strips } = CLOTHESLINE
+    const body = buildGreatCampGeometry().parts.body
+    const p = body.getAttribute('position')
+    const flex = body.getAttribute('flagFlex')
+    for (const t of strips) {
+      const middle = ax + (bx - ax) * t
+      const half = (bx - ax) * (strips[1] - strips[0]) / 2
+      const pinned: number[] = []
+      let free = false
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i)
+        if (Math.abs(x - middle) >= half) continue
+        const lineZ = az + (bz - az) * (x - ax) / (bx - ax)
+        const gap = Math.abs(p.getZ(i) - lineZ)
+        if (gap < 1e-6 && Math.abs(p.getY(i) - BASE_Y - height) < 1e-6 && flex.getX(i) === 0) pinned.push(x)
+        if (gap < 0.05 && flex.getX(i) > 0.7) free = true
+      }
+      expect([Math.min(...pinned) < middle - 0.04, Math.max(...pinned) > middle + 0.04, free]).toEqual([true, true, true])
+    }
+  })
+
   it('起手就是建成的大营：可见件、旗与树和两格大营一致', () => {
     const bones = buildGreatCampBuildSkeleton()
     const grand = buildGrandCampGeometry()

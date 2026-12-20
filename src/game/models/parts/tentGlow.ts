@@ -209,7 +209,7 @@ function windowFrame(
   readonly outward: Vec3
   readonly at: (sx: number, sy: number, out: number) => Vec3
 } {
-  const angle = 0.62 + (shape.yaw ?? 0)
+  const angle = (shape.windowAngle ?? 0.62) + (shape.yaw ?? 0)
   const t = 0.25
   const radius = tentRadius(shape, t)
   const center: Vec3 = [

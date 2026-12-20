@@ -1,256 +1,118 @@
-/**
- * 大帐：三格紧贴成一团的一座大院 —— 主格是升级的大锥帐（门廊、双面幡、图腾柱、
- * 门前景塘），东邻火塘院（大篝火、坐木、鼓、晒肉架），东南邻帐院（一顶中帐、
- * 两顶小圆帐围出院心，晾衣绳、长凳、水桶、院心石塘过日子）。围栏是贴着三格团外沿的
- * 折线，在角上接成一条线（画法在 `kit/fence.ts`）。
- *
- * 比例按一格地（`HEX_SIZE = 1`）算：主帐 0.42 / 1.0，门廊顶 0.52、图腾柱 0.75、
- * 旗杆 1.32（细杆可以高过帐篷）；帐院的中帐 0.28 / 0.64、小圆帐 0.21 / 0.5，
- * 篝火圈 0.3 —— 主帐之外的家当都比它矮一大截，谁主谁辅一眼分得出。
- *
- * 三角形都花在主体上 —— 四顶帐篷、门廊、折线木栏、大篝火（围石 + 柴垛）、
- * 坐木、鼓、晒肉架、晾衣绳、长凳、水桶、院心石塘、踏石路、旗、图腾柱。树不在这里：它们是树，
- * 走 `treeModel.ts` 那一套，由场景自己挂（落位在 `greatCampStyle.ts`）。
- *
- * 与树 / 石头同一套做法：明暗按三角形法线做一次假光照烘进顶点色，不依赖灯光。
- * 整座大帐拆成六份几何 —— 本体、阴影、旗面、火焰、地面光池、门洞暖光（四顶帐篷都算）。
- * 火焰只有一簇（火塘院大篝火，放大 2.2 倍）：`flameBase` 单簇单根，摇曳绕它算，
- * 两口火共用一份几何会把摆动的枢轴带歪。门前景塘是码好柴的未点火塘。
- * 晾衣绳的布条也吃风（柔度按垂点离绳的高度给）。全部只产出 `BufferGeometry`，
- * 不含材质与场景。
- */
+/** 三格大帐：主帐门廊、火塘院与住帐院。各件由工地、扩建骨架和成品共用。 */
 import { clamp01 } from '@src/game/core/math'
 import type { FinishedBuilding } from '@src/game/models/types'
 import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE } from '@src/game/models/kit/palette'
+import { BASE_Y, GLOW_Y, PATCH_Y, PALETTE as C } from '@src/game/models/kit/palette'
 import {
-  pushBarrel,
-  pushBeam,
-  pushDisc,
-  pushLog,
-  pushPebble,
-  pushRingBand,
-  pushSlab,
+  pushBarrel, pushBeam, pushDisc, pushLog, pushPebble, pushRingBand, pushSlab,
 } from '@src/game/models/kit/primitives'
+import { quadSide, tri } from '@src/game/models/kit/light'
 import { pushFenceLine } from '@src/game/models/kit/fence'
 import { pushSoftShadow } from '@src/game/models/kit/shadow'
 import {
-  buildingGeometryOf,
-  localFrame,
-  TAU,
-  wobble,
-  type SwayRange,
+  buildingGeometryOf, localFrame, polarPoint, TAU, wobble, type SwayRange, type Vec3,
 } from '@src/game/models/kit/geometry'
-import { pushFireRing, pushFireplaceUnlit } from '@src/game/models/buildings/campModel'
-import { CAMP_TENT } from '@src/game/models/buildings/campStyle'
+import { pushFlagpoleBase, pushFlagpoleCap, buildFlagGeometry, type FlagpoleShape } from '@src/game/models/parts/flagModel'
+import { pushTent, pushTentGlow, tentRadius, tentSwayRanges } from '@src/game/models/parts/tentModel'
+import { pushTotemRough } from '@src/game/models/parts/totemModel'
+import { pushFireRing, pushFireplaceUnlit } from './campModel'
+import { BASE_FABRIC as F, TURQUOISE } from './campStyle'
+import { buildCampFlag, pushDoorMat, pushRam } from './campDetails'
 import {
-  BACK_FENCE,
-  BENCH,
-  BONFIRE,
-  BUCKET,
-  CLOTHESLINE,
-  DRUM,
-  FIRE_BUCKET,
-  FLAGPOLE,
-  HEARTH,
-  HEARTH_LOGS,
-  HOOP_T,
-  PENNANTS,
-  PORCH,
-  RACK,
-  SAPLINGS,
-  SOUTH_FENCE,
-  STONES,
-  STONE_FENCE,
-  STONE_TONE,
-  STUB_EAST_FENCE,
-  STUB_WEST_FENCE,
-  STUMPS,
-  TENT,
-  TOTEM,
-  WING_TREES,
-  WOOD_PILE,
-  YARD_HEARTH,
-  YARD_MINIS,
-  YARD_TENT,
-  YARD_TREES,
-} from '@src/game/models/buildings/greatCampStyle'
-import { buildFlagGeometry, pushFlagpoleBase, pushFlagpoleCap } from '@src/game/models/parts/flagModel'
-import { pushTent, pushTentGlow, tentSwayRanges } from '@src/game/models/parts/tentModel'
-import { tentRadius } from '@src/game/models/parts/tentRecipe'
-import { pushTotem } from '@src/game/models/parts/totemModel'
+  BACK_FENCE, BENCH, BONFIRE, BUCKET, CLOTHESLINE, DRUM, FIRE_BUCKET, FLAGPOLE,
+  HEARTH, HEARTH_LOGS, HOOP_T, LINE_SHADOWS, PENNANTS, PORCH, porchFrame, RACK, SAPLINGS,
+  SITE_TENTS, SOUTH_FENCE, STONES, STONE_FENCE, STONE_TONE, STUB_EAST_FENCE, STUB_WEST_FENCE,
+  STUMPS, STUMP_RADIUS, TENT, TENTS, TOTEM, WING_TREES, WOOD_PILE, YARD_HEARTH, YARD_LOGS, YARD_TREES,
+} from './greatCampStyle'
 
-const C = PALETTE
-
-/** 门廊的撑杆：两根石柱，柱头戳出布面一点点（帐篷的杆都压在布上） */
 export function pushPorchPosts(positions: number[], colors: number[]): void {
-  for (const side of [-1, 1]) {
-    const x = PORCH.x + side * PORCH.postX
-    pushBeam(
-      positions,
-      colors,
-      [x, BASE_Y * 0.6, PORCH.z],
-      [x, BASE_Y + PORCH.height, PORCH.z],
-      0.034,
-      STONE_TONE.dark,
-      6,
-      STONE_TONE.top,
-    )
+  for (const { x, z, height } of PENNANTS) {
+    pushBeam(positions, colors, [x, 0.007, z], [x, BASE_Y + height, z], 0.029, STONE_TONE.dark, 6, F.trim)
+    pushBeam(positions, colors, [x, 0.008, z], [x, 0.088, z], 0.048, C.stone, 6, C.stoneCut)
+    pushBeam(positions, colors, [x, PORCH.frontY, z], [x, PORCH.frontY + 0.08, z], 0.038, F.trim, 6, F.trim)
   }
 }
 
-/** 门廊的拉绳与地钉：从杆顶斜牵到地钉，绳绷直才像布棚 */
 export function pushPorchRigging(positions: number[], colors: number[]): void {
-  for (const side of [-1, 1]) {
-    const x = PORCH.x + side * PORCH.postX
-    const stakeX = PORCH.x + side * 0.46
-    const stakeZ = 0.5
-    pushBeam(
-      positions,
-      colors,
-      [x, BASE_Y + PORCH.height, PORCH.z],
-      [stakeX, BASE_Y + 0.04, stakeZ],
-      0.007,
-      C.rope,
-      5,
-    )
-    pushBeam(
-      positions,
-      colors,
-      [stakeX, BASE_Y + 0.09, stakeZ - 0.03],
-      [stakeX, BASE_Y * 0.4, stakeZ + 0.02],
-      0.016,
-      C.wood,
-      5,
-    )
+  for (const [i, { x, z }] of PENNANTS.entries()) {
+    const [sx, sz] = porchFrame(i ? 0.415 : -0.415, 0.86)
+    pushBeam(positions, colors, [x, BASE_Y + PORCH.frontY, z], [sx, 0.065, sz], 0.008, C.rope, 4)
+    pushBeam(positions, colors, [sx, 0.005, sz], [sx, 0.1, sz], 0.017, C.wood, 4, C.endGrain)
   }
 }
 
-/** 门廊的天幕与檐口幔边：沿一条下垂的弧铺四片，红腰带竖纹对着主帐 */
+/** 天幕随帐肩向外展开，金星与红布按同一组横截面拼合。 */
 export function pushPorchCanopy(positions: number[], colors: number[]): void {
-  const span = PORCH.frontZ - PORCH.backZ
-  const drop = PORCH.backY - PORCH.frontY
-  for (let index = 0; index < 4; index++) {
-    const t = (index + 0.5) / 4
-    const z = PORCH.backZ + span * t
-    const y = PORCH.backY - drop * t - PORCH.sag * Math.sin(Math.PI * t)
-    const slope = (-drop - PORCH.sag * Math.PI * Math.cos(Math.PI * t)) / span
-    const pitch = Math.atan(-slope)
-    pushSlab(
-      positions,
-      colors,
-      [PORCH.x, BASE_Y + y, z],
-      [0.6, 0.016, (span / 4) * 1.14],
-      0,
-      CAMP_TENT.canvasShade,
-      pitch,
-    )
-    pushSlab(
-      positions,
-      colors,
-      [PORCH.x, BASE_Y + y + 0.012, z],
-      [0.14, 0.008, (span / 4) * 1.14],
-      0,
-      CAMP_TENT.band,
-      pitch,
-    )
+  const { backZ, frontZ, backY, frontY, sag } = PORCH
+  const at = (u: number, t: number, drop = 0): Vec3 => {
+    const [x, z] = porchFrame(u * (0.14 + 0.18 * t), backZ + (frontZ - backZ) * t)
+    const y = backY + (frontY - backY) * t - sag * Math.sin(Math.PI * t)
+    return [x, BASE_Y + y - drop, z]
   }
-  // 檐口的幔边：帐篷的红腰带接着垂到棚沿下
-  pushSlab(
-    positions,
-    colors,
-    [PORCH.x, BASE_Y + PORCH.frontY - 0.045, PORCH.frontZ + 0.012],
-    [0.6, 0.08, 0.014],
-    0,
-    CAMP_TENT.band,
-    1.3,
-  )
+  const front: Vec3 = [-Math.sin(TENT.yaw), 0, Math.cos(TENT.yaw)]
+  // 每行是沿棚深的进度和该处星纹的半宽。
+  const rows = [[0, 0], [0.24, 0], [0.443, 0.127], [0.52, 0.415], [0.597, 0.127], [0.8, 0], [1, 0]] as const
+  for (const side of [-1, 1]) {
+    for (let j = 1; j < rows.length; j++) {
+      const [a, wa] = rows[j - 1]!
+      const [b, wb] = rows[j]!
+      const band = (lo: number, hi: number, tone: typeof F.band, end = lo) => {
+        quadSide(positions, colors, at(side * lo, a), at(side * hi, a), at(side * hi, b), at(side * end, b), tone, 1, [0, 1, 0])
+      }
+      if (wa) tri(positions, colors, at(0, a), at(side * wa, a), at(side * wb, b), F.trim, 1, [0, 1, 0])
+      if (wb) tri(positions, colors, at(0, a), at(side * wb, b), at(0, b), F.trim, 1, [0, 1, 0])
+      band(wa, 0.55, F.band, wb)
+      band(0.55, 0.9, F.canvas)
+      band(0.9, 1, F.trim)
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const edge = (k: number, hem = 0) => at(i * 0.4 - 1 + k * 0.1, 1, 0.027 + Math.sin(k * Math.PI / 4) * 0.048 + hem)
+    for (let j = 0; j < 4; j++) {
+      const a = i * 0.4 - 1 + j * 0.1
+      quadSide(positions, colors, at(a, 1), at(a + 0.1, 1), edge(j + 1), edge(j), F.band, 1, front)
+      quadSide(positions, colors, edge(j), edge(j + 1), edge(j + 1, 0.013), edge(j, 0.013), F.trim, 1, front)
+    }
+  }
 }
 
-/** 门廊：两根撑杆撑一块带垂感的帆布天幕，檐口垂红腰带幔边，两根拉绳牵到地钉 */
-export function pushPorch(positions: number[], colors: number[]): void {
-  pushPorchPosts(positions, colors)
-  pushPorchRigging(positions, colors)
-  pushPorchCanopy(positions, colors)
+export function buildPorchPennant(pole: FlagpoleShape) {
+  return buildFlagGeometry(pole, TURQUOISE, C.water)
 }
 
-/** 柴垛：劈好的柴两根一叠，平码在塘边（火塘边、篝火边各一处） */
-export function pushLogPile(
-  positions: number[],
-  colors: number[],
-  x: number,
-  z: number,
-  yaw: number,
-): void {
+export function pushLogPile(positions: number[], colors: number[], x: number, z: number, yaw: number): void {
   const at = localFrame(x, z, yaw)
-  for (const [index, offset] of [-0.03, 0.03].entries()) {
-    const lift = index === 1 ? 0.042 : 0
-    const [fromX, fromZ] = at(-0.15, offset)
-    const [toX, toZ] = at(0.15, offset)
-    pushLog(
-      positions,
-      colors,
-      [fromX, BASE_Y + 0.026 + lift, fromZ],
-      [toX, BASE_Y + 0.026 + lift, toZ],
-      0.024,
-      7,
-      index === 0 ? C.bark : C.wood,
-      true,
-    )
+  for (const offset of [-0.037, 0.037]) {
+    const [ax, az] = at(-0.135, offset)
+    const [bx, bz] = at(0.135, offset)
+    pushLog(positions, colors, [ax, 0.042, az], [bx, 0.042, bz], 0.036, 5, offset < 0 ? C.bark : C.wood, false)
   }
 }
 
-/** 大篝火的泥地床 */
 export function pushBonfireBed(positions: number[], colors: number[]): void {
-  pushDisc(positions, colors, BONFIRE.x, BONFIRE.z, 0.36, 14, PATCH_Y, C.dirt, 1, 3)
+  pushDisc(positions, colors, BONFIRE.x, BONFIRE.z, 0.365, 14, PATCH_Y, C.dirt, 1, 3)
 }
 
-/** 大篝火的灰床：点火那一下随火焰一起铺开 */
 export function pushBonfireAsh(positions: number[], colors: number[]): void {
   pushDisc(positions, colors, BONFIRE.x, BONFIRE.z, 0.25, 12, PATCH_Y + 0.001, C.ash, 1, 5)
 }
 
-/** 大篝火的一块围石：`index` 定它在圈上的位置、大小与深浅 —— 施工动画一块块搬时用 */
 export function pushBonfireStone(positions: number[], colors: number[], index: number): void {
   const angle = (index / 10) * TAU + 0.2
-  const size = 0.048 + wobble(index, 23) * 0.018
-  const x = BONFIRE.x + Math.cos(angle) * 0.3
-  const z = BONFIRE.z + Math.sin(angle) * 0.3
-  pushPebble(
-    positions,
-    colors,
-    x,
-    z,
-    size,
-    size * 0.85,
-    index % 2 === 0 ? C.stone : C.stoneDark,
-    PATCH_Y + 0.002,
-  )
+  const size = 0.078 + wobble(index, 23) * 0.018
+  const x = BONFIRE.x + Math.cos(angle) * 0.31
+  const z = BONFIRE.z + Math.sin(angle) * 0.31
+  pushPebble(positions, colors, x, z, size, size * 0.99, index % 2 ? C.stone : C.stoneCut, PATCH_Y + 0.002)
 }
 
-/** 大篝火的柴垛：七根柴架成一圈，粗头朝外、细头在顶上聚拢 */
 export function pushBonfireLogs(positions: number[], colors: number[]): void {
   for (let index = 0; index < 7; index++) {
     const angle = (index / 7) * TAU + 0.5
-    const fromX = BONFIRE.x + Math.cos(angle) * 0.27
-    const fromZ = BONFIRE.z + Math.sin(angle) * 0.27
-    pushLog(
-      positions,
-      colors,
-      [fromX, BASE_Y + 0.03, fromZ],
-      [BONFIRE.x + Math.cos(angle) * 0.05, BASE_Y + 0.36, BONFIRE.z + Math.sin(angle) * 0.05],
-      0.032,
-      7,
-      index % 2 === 0 ? C.bark : C.wood,
-      false,
-    )
+    const at = (r: number, y: number) => polarPoint(BONFIRE.x, BONFIRE.z, r, angle, y)
+    pushLog(positions, colors, at(0.268, 0.069), at(0.05, 0.34), 0.046, 5, index % 2 ? C.bark : C.wood, false)
   }
 }
 
-/**
- * 大篝火：一圈大围石 + 七根架成垛的柴 + 灰床 —— 火焰是单独一簇几何
- * （放大 2.2 倍、`flameAt` 落塘心），这里只画不会动的部分。
- */
 export function pushBonfire(positions: number[], colors: number[]): void {
   pushBonfireBed(positions, colors)
   pushBonfireAsh(positions, colors)
@@ -258,316 +120,205 @@ export function pushBonfire(positions: number[], colors: number[]): void {
   pushBonfireLogs(positions, colors)
 }
 
-/** 坐木：一截立着的短圆木墩，端面是劈开的木色 */
-export function pushStump(
-  positions: number[],
-  colors: number[],
-  spot: { readonly x: number; readonly z: number },
-): void {
-  pushLog(
-    positions,
-    colors,
-    [spot.x, BASE_Y + 0.006, spot.z],
-    [spot.x, BASE_Y + 0.15, spot.z],
-    0.072,
-    8,
-    C.bark,
-    true,
-  )
+export function pushStump(positions: number[], colors: number[], { x, z }: { x: number; z: number }, radius = 0.072): void {
+  pushLog(positions, colors, [x, BASE_Y + 0.006, z], [x, BASE_Y + 0.15, z], radius, 8, C.bark, true)
 }
 
-/** 鼓：立在火塘院的一只木桶当鼓身，两根鼓槌斜倚桶帮 */
+/** 鼓腰用相间的三角拼色，槌头朝上。 */
 export function pushDrum(positions: number[], colors: number[]): void {
-  pushBarrel(positions, colors, { x: DRUM.x, z: DRUM.z, radius: 0.115, height: 0.23, top: 'none' })
-  const at = localFrame(DRUM.x, DRUM.z, DRUM.yaw)
+  const { x, z, yaw } = DRUM
+  const edge = (i: number, y: number) => polarPoint(x, z, 0.144, i * TAU / 10, y)
+  for (let i = 0; i < 10; i++) {
+    const a = edge(i, 0.042)
+    const b = edge(i + 1, 0.042)
+    const c = edge(i + 1, 0.24)
+    const d = edge(i, 0.24)
+    const hint: Vec3 = [a[0] - x, 0, a[2] - z]
+    tri(positions, colors, a, b, c, F.band, 1, hint)
+    tri(positions, colors, a, c, d, F.trim, 1, hint)
+  }
+  for (const y of [0.01, 0.235]) {
+    pushBeam(positions, colors, [x, y, z], [x, y + 0.038, z], 0.15, TURQUOISE, 10, F.canvas)
+  }
+  const at = localFrame(x, z, yaw)
   for (const side of [-1, 1]) {
-    const [fromX, fromZ] = at(side * 0.2, 0.16)
-    const [toX, toZ] = at(side * 0.12, -0.11)
-    pushBeam(
-      positions,
-      colors,
-      [fromX, BASE_Y + 0.008, fromZ],
-      [toX, BASE_Y + 0.22, toZ],
-      0.012,
-      C.endGrain,
-      5,
-    )
+    const [ax, az] = at(side * 0.16, 0.155)
+    const [bx, bz] = at(side * 0.13, 0.09)
+    pushBeam(positions, colors, [ax, 0.01, az], [bx, 0.31, bz], 0.013, C.woodDark, 4)
+    pushPebble(positions, colors, bx, bz, 0.036, 0.06, F.band, 0.294)
   }
 }
 
-/** 晒肉架：两柱一横杆，杆下挂三条肉 */
 export function pushRack(positions: number[], colors: number[]): void {
-  const at = localFrame(RACK.x, RACK.z, RACK.yaw)
-  for (const side of [-1, 1]) {
-    const [x, z] = at(side * 0.34, 0)
-    pushBeam(positions, colors, [x, BASE_Y * 0.6, z], [x, BASE_Y + 0.52, z], 0.026, C.wood, 6, C.endGrain)
+  const frame = localFrame(RACK.x, RACK.z, RACK.yaw)
+  const at = (u: number, y: number): Vec3 => {
+    const [x, z] = frame(u, 0)
+    return [x, y, z]
   }
-  const [fromX, fromZ] = at(-0.38, 0)
-  const [toX, toZ] = at(0.38, 0)
-  pushBeam(positions, colors, [fromX, BASE_Y + 0.52, fromZ], [toX, BASE_Y + 0.52, toZ], 0.022, C.wood, 6)
-  for (const offset of [-0.2, 0, 0.2]) {
-    const [x, z] = at(offset, 0)
-    pushSlab(positions, colors, [x, BASE_Y + 0.42, z], [0.04, 0.17, 0.014], RACK.yaw, C.bark)
+  for (const u of [-0.32, 0.32]) {
+    pushBeam(positions, colors, at(u, 0.01), at(u, 0.55), 0.028, C.wood, 5, C.endGrain)
+  }
+  pushBeam(positions, colors, at(-0.38, 0.51), at(0.38, 0.51), 0.029, C.bark, 5, C.endGrain)
+  for (const offset of [-0.18, 0, 0.18]) {
+    const length = offset ? 0.19 : 0.25
+    pushBeam(positions, colors, at(offset, 0.425), at(offset, 0.51), 0.013, C.rope, 4)
+    pushSlab(positions, colors, at(offset, 0.44 - length / 2), [0.096, length, 0.05], RACK.yaw, C.fruitDark)
+    pushSlab(positions, colors, at(offset, 0.44 - length * 0.68), [0.1, 0.032, 0.055], RACK.yaw, C.canvasShade)
   }
 }
 
-/** 晾衣绳的桩与绳：两根木桩拉一道绳 */
+const lineTop = BASE_Y + CLOTHESLINE.height
+function lineAt(t: number, down = 0): Vec3 {
+  const { ax, az, bx, bz } = CLOTHESLINE
+  return [ax + (bx - ax) * t, lineTop - down, az + (bz - az) * t]
+}
+
 export function pushClotheslineFrame(positions: number[], colors: number[]): void {
-  const ax = CLOTHESLINE.ax
-  const az = CLOTHESLINE.az
-  const bx = CLOTHESLINE.bx
-  const bz = CLOTHESLINE.bz
-  const top = BASE_Y + CLOTHESLINE.height
-  for (const [x, z] of [
-    [ax, az],
-    [bx, bz],
-  ] as const) {
-    pushBeam(positions, colors, [x, BASE_Y * 0.6, z], [x, top, z], 0.03, STONE_TONE.dark, 6, STONE_TONE.top)
+  for (const end of [0, 1]) {
+    pushBeam(positions, colors, lineAt(end, lineTop - 0.01), lineAt(end, -0.035), 0.026, C.wood, 5, C.endGrain)
   }
-  pushBeam(positions, colors, [ax, top, az], [bx, top, bz], 0.008, C.rope, 5)
+  pushBeam(positions, colors, lineAt(0), lineAt(1), 0.009, C.rope, 4)
 }
 
-/**
- * 晾衣绳的三条布：挂在绳上，柔度按垂点离绳的高度给（绳头钉死、下摆摆最开）。
- * 返回的吃风区间以本次 push 的起点为 0。
- */
+/** 织巾上沿与晾绳共线，折面和织边共用同一高度的柔度。 */
 export function pushClotheslineCloths(positions: number[], colors: number[]): readonly SwayRange[] {
-  const ax = CLOTHESLINE.ax
-  const az = CLOTHESLINE.az
-  const bx = CLOTHESLINE.bx
-  const bz = CLOTHESLINE.bz
-  const top = BASE_Y + CLOTHESLINE.height
-  const ranges: SwayRange[] = []
-  for (const [index, t] of CLOTHESLINE.strips.entries()) {
-    const x = ax + (bx - ax) * t
-    const z = az + (bz - az) * t
-    const start = positions.length / 3
-    pushSlab(
-      positions,
-      colors,
-      [x, top - 0.135, z],
-      [0.17, 0.25, 0.012],
-      Math.atan2(bx - ax, bz - az),
-      [CAMP_TENT.canvas, CAMP_TENT.accent[0]!, CAMP_TENT.canvasShade][index]!,
-      0.06,
-    )
-    ranges.push({
-      start,
-      end: positions.length / 3,
-      flex: (y: number) => clamp01((top - y) * 3),
-    })
+  const start = positions.length / 3
+  for (const [i, t] of CLOTHESLINE.strips.entries()) {
+    const length = i === 1 ? 0.27 : 0.205
+    const tone = [TURQUOISE, F.band, F.trim][i]!
+    const at = (u: number, down: number): Vec3 => {
+      const [x, y, z] = lineAt(t + u * 0.112, down)
+      return [x, y, z + down * (u === 0 ? 0.15 : 0.03)]
+    }
+    for (const u of [-1, 0]) {
+      const hem = [0, length - 0.059, length - 0.035, length]
+      for (let j = 1; j < hem.length; j++) {
+        const a = hem[j - 1]!
+        const b = hem[j]!
+        quadSide(positions, colors, at(u, a), at(u + 1, a), at(u + 1, b), at(u, b), j === 2 ? F.canvas : tone, 1, [0, 0, 1])
+      }
+    }
   }
-  return ranges
+  return [{ start, end: positions.length / 3, flex: y => clamp01((lineTop - y) * 3.7) }]
 }
 
-/**
- * 晾衣绳：两根木桩拉一道绳，绳上挂三条布 —— 布条吃风，柔度按垂点离绳的高度给
- * （绳头钉死、下摆摆最开），返回的区间接在帐篷风摆区间后面。
- * `hung = false` 只立桩拉绳 —— 工地态布还没挂。
- */
-export function pushClothesline(
-  positions: number[],
-  colors: number[],
-  hung = true,
-): readonly SwayRange[] {
-  pushClotheslineFrame(positions, colors)
-  if (!hung) return []
-  const offset = positions.length / 3
-  return pushClotheslineCloths(positions, colors).map((range) => ({
-    ...range,
-    start: range.start + offset,
-    end: range.end + offset,
-  }))
-}
-
-/** 长凳：两条石腿一板石面，朝着院心 —— 建镇后坐的石凳 */
 export function pushBench(positions: number[], colors: number[]): void {
   const at = localFrame(BENCH.x, BENCH.z, BENCH.yaw)
   for (const side of [-1, 1]) {
-    const [x, z] = at(side * 0.2, 0)
-    pushBeam(positions, colors, [x, BASE_Y * 0.6, z], [x, BASE_Y + 0.16, z], 0.028, STONE_TONE.dark, 5, STONE_TONE.top)
+    const [x, z] = at(side * 0.15, 0)
+    pushBeam(positions, colors, [x, 0.01, z], [x, 0.14, z], 0.046, STONE_TONE.dark, 5)
   }
-  const [x, z] = at(0, 0)
-  pushSlab(positions, colors, [x, BASE_Y + 0.185, z], [0.52, 0.035, 0.14], BENCH.yaw, STONE_TONE.mid)
+  pushSlab(positions, colors, [BENCH.x, 0.155, BENCH.z], [0.43, 0.057, 0.16], BENCH.yaw, C.stoneCut)
 }
 
-/** 水桶：一只带水的木桶（帐院中帐门边、火塘院宴火旁各一只） */
-export function pushBucket(
-  positions: number[],
-  colors: number[],
-  spot: { readonly x: number; readonly z: number } = BUCKET,
-): void {
-  pushBarrel(positions, colors, {
-    x: spot.x,
-    z: spot.z,
-    radius: 0.085,
-    height: 0.15,
-    top: 'water',
-  })
+export function pushBucket(positions: number[], colors: number[], spot = BUCKET): void {
+  pushBarrel(positions, colors, { ...spot, radius: 0.102, height: 0.16, top: 'water' })
 }
 
-/** 格间踏石路：踩扁的散石，深浅两档相间 */
 export function pushStones(positions: number[], colors: number[]): void {
-  for (const [index, stone] of STONES.entries()) {
-    pushPebble(
-      positions,
-      colors,
-      stone.x,
-      stone.z,
-      stone.size,
-      0.014,
-      index % 2 === 0 ? C.stone : C.stoneDark,
-      PATCH_Y + 0.002,
-    )
+  for (const [i, { x, z, size }] of STONES.entries()) {
+    pushDisc(positions, colors, x, z, size, 7, 0.014, i % 2 ? C.stoneCut : C.canvasShade, 1, 17 + i)
   }
 }
 
-/** 火焰簇放大一份：推完再等比缩，`flameAt` 摆到塘心后缩放绕着火根算 */
-function pushScaledFlame(
-  positions: number[],
-  heights: number[],
-  cores: number[],
-  scale: number,
-): void {
-  const base: number[] = []
-  const baseHeights: number[] = []
-  const baseCores: number[] = []
-  pushFlame(base, baseHeights, baseCores)
-  for (let index = 0; index < base.length; index += 3) {
-    positions.push(base[index]! * scale, base[index + 1]! * scale, base[index + 2]! * scale)
-  }
-  heights.push(...baseHeights)
-  cores.push(...baseCores)
-}
-
-/** 大篝火的火焰：只有这一处点着，放大 2.2 倍 */
 export function pushBonfireFlame(positions: number[], heights: number[], cores: number[]): void {
-  pushScaledFlame(positions, heights, cores, 2.2)
+  const start = positions.length
+  pushFlame(positions, heights, cores)
+  for (let i = start; i < positions.length; i++) positions[i] = positions[i]! * 2.2
 }
 
-/** 大篝火的地面光池 */
 export function pushBonfireGlow(positions: number[], colors: number[]): void {
   pushGlow(positions, colors, BONFIRE.x, BONFIRE.z, 1, GLOW_Y)
 }
 
-/** 主帐专属的金箍：贴在布面剖面上（比营地多一道，讲究一号） */
 export function pushHoop(positions: number[], colors: number[]): void {
-  const hoopRadius = tentRadius(TENT, HOOP_T)
-  pushRingBand(
-    positions,
-    colors,
-    TENT.x,
-    TENT.z,
-    hoopRadius - 0.004,
-    hoopRadius + 0.022,
-    BASE_Y + HOOP_T * TENT.height,
-    TENT.sides,
-    CAMP_TENT.trim,
-  )
+  const r = tentRadius(TENT, HOOP_T)
+  pushRingBand(positions, colors, TENT.x, TENT.z, r - 0.009, r + 0.024, BASE_Y + HOOP_T * TENT.height, TENT.sides, F.trim)
 }
 
-/**
- * 大帐脚下的一片软阴影：四顶帐篷、篝火、晾衣绳与两翼的家当各一块
- * （两种状态共用；树影由树那套自己带）。
- */
-export function pushGreatCampShadow(positions: number[]): void {
+export function pushGreatCampShadow(positions: number[], site = false): void {
+  const tents = site ? SITE_TENTS : TENTS
   pushSoftShadow(positions, [
-    { x: TENT.x, z: TENT.z, radius: 1.15 },
-    { x: YARD_TENT.x, z: YARD_TENT.z, radius: 0.8 },
-    ...YARD_MINIS.map((tent) => ({ x: tent.x, z: tent.z, radius: 0.6 })),
+    ...tents.map(({ shape, shadow }) => ({ x: shape.x, z: shape.z, radius: shadow })),
     { x: BONFIRE.x, z: BONFIRE.z, radius: 0.5 },
     { x: HEARTH.x, z: HEARTH.z, radius: 0.32 },
     { x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 },
     { x: TOTEM.x, z: TOTEM.z, radius: 0.36 },
     { x: DRUM.x, z: DRUM.z, radius: 0.26 },
-    { x: RACK.x, z: RACK.z, radius: 0.34 },
-    {
-      x: (CLOTHESLINE.ax + CLOTHESLINE.bx) / 2,
-      z: (CLOTHESLINE.az + CLOTHESLINE.bz) / 2,
-      radius: 0.36,
-    },
+    { x: RACK.x, z: RACK.z, radius: 0.16 },
+    ...LINE_SHADOWS,
+    { x: FIRE_BUCKET.x, z: FIRE_BUCKET.z, radius: 0.2 },
+  ])
+  if (!site) pushSoftShadow(positions, [
     { x: BENCH.x, z: BENCH.z, radius: 0.26 },
     { x: BUCKET.x, z: BUCKET.z, radius: 0.2 },
-    { x: FIRE_BUCKET.x, z: FIRE_BUCKET.z, radius: 0.2 },
     { x: YARD_HEARTH.x, z: YARD_HEARTH.z, radius: 0.3 },
   ])
 }
 
-/** 建一座大帐：主格的大帐院 + 火塘院 + 帐院，位置都以主格格心为原点 */
-export function buildGreatCampGeometry(): FinishedBuilding {
-  const bodyPositions: number[] = []
-  const bodyColors: number[] = []
-  // 四顶帐篷都排在最前：风摆的顶点区间是按「帐篷那一段」记的，别插到它们前面
-  const tentSway = pushTent(bodyPositions, bodyColors, TENT, 'living', CAMP_TENT)
-  const yardSway = pushTent(bodyPositions, bodyColors, YARD_TENT, 'work1', CAMP_TENT)
-  const miniSways = YARD_MINIS.map((tent) =>
-    pushTent(bodyPositions, bodyColors, tent, 'mini', CAMP_TENT),
-  )
-  pushFenceLine(bodyPositions, bodyColors, BACK_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  pushFenceLine(bodyPositions, bodyColors, SOUTH_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  pushFenceLine(bodyPositions, bodyColors, STUB_EAST_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  pushFenceLine(bodyPositions, bodyColors, STUB_WEST_FENCE, Number.POSITIVE_INFINITY, STONE_FENCE)
-  pushPorch(bodyPositions, bodyColors)
-  pushFireplaceUnlit(bodyPositions, bodyColors, HEARTH)
-  pushLogPile(bodyPositions, bodyColors, HEARTH_LOGS.x, HEARTH_LOGS.z, HEARTH_LOGS.yaw)
-  pushFlagpoleBase(bodyPositions, bodyColors, FLAGPOLE)
-  pushFlagpoleCap(bodyPositions, bodyColors, FLAGPOLE)
-  pushTotem(bodyPositions, bodyColors, TOTEM)
-  pushHoop(bodyPositions, bodyColors)
-  pushBonfire(bodyPositions, bodyColors)
-  for (const stump of STUMPS) pushStump(bodyPositions, bodyColors, stump)
-  pushDrum(bodyPositions, bodyColors)
-  pushRack(bodyPositions, bodyColors)
-  pushLogPile(bodyPositions, bodyColors, WOOD_PILE.x, WOOD_PILE.z, WOOD_PILE.yaw)
-  pushBucket(bodyPositions, bodyColors, FIRE_BUCKET)
-  const clothSway = pushClothesline(bodyPositions, bodyColors)
-  pushBench(bodyPositions, bodyColors)
-  pushBucket(bodyPositions, bodyColors)
-  // 帐院院心：小石塘 + 塘边两根柴，三顶帐篷的门都朝着它
-  pushFireRing(bodyPositions, bodyColors, YARD_HEARTH)
-  pushLogPile(bodyPositions, bodyColors, YARD_HEARTH.x - 0.3, YARD_HEARTH.z + 0.16, 0.6)
-  pushStones(bodyPositions, bodyColors)
+/** 工地与成品里已搬到位的两院家当。 */
+export function pushYards(positions: number[], colors: number[]): void {
+  pushFireplaceUnlit(positions, colors, HEARTH)
+  pushLogPile(positions, colors, HEARTH_LOGS.x, HEARTH_LOGS.z, HEARTH_LOGS.yaw)
+  pushBonfire(positions, colors)
+  for (const stump of STUMPS) pushStump(positions, colors, stump, STUMP_RADIUS)
+  pushDrum(positions, colors)
+  pushRack(positions, colors)
+  pushLogPile(positions, colors, WOOD_PILE.x, WOOD_PILE.z, WOOD_PILE.yaw)
+  pushBucket(positions, colors, FIRE_BUCKET)
+  pushClotheslineFrame(positions, colors)
+}
 
-  const flags = [
-    buildFlagGeometry(FLAGPOLE),
-    ...PENNANTS.map((pennant) => buildFlagGeometry(pennant)),
-  ]
+export function buildGreatCampGeometry(): FinishedBuilding {
+  const positions: number[] = []
+  const colors: number[] = []
+  const doors: number[] = []
+  const lights: number[] = []
+  const ranges: SwayRange[] = []
+  for (const { shape: tent, variant, fabric } of TENTS) {
+    const sway = pushTent(positions, colors, tent, variant, fabric)
+    ranges.push(...tentSwayRanges(sway, tent))
+    pushTentGlow(doors, lights, tent, sway, { floorY: GLOW_Y })
+  }
+  for (const line of [BACK_FENCE, SOUTH_FENCE, STUB_EAST_FENCE, STUB_WEST_FENCE]) {
+    pushFenceLine(positions, colors, line, Infinity, STONE_FENCE)
+  }
+  pushPorchPosts(positions, colors)
+  pushPorchRigging(positions, colors)
+  pushPorchCanopy(positions, colors)
+  pushFlagpoleBase(positions, colors, FLAGPOLE)
+  pushFlagpoleCap(positions, colors, FLAGPOLE)
+  pushTotemRough(positions, colors, TOTEM)
+  pushRam(positions, colors, TOTEM)
+  pushDoorMat(positions, colors, TENT)
+  pushHoop(positions, colors)
+  pushYards(positions, colors)
+  pushBench(positions, colors)
+  pushBucket(positions, colors)
+  pushFireRing(positions, colors, YARD_HEARTH)
+  pushLogPile(positions, colors, YARD_LOGS.x, YARD_LOGS.z, YARD_LOGS.yaw)
+  pushStones(positions, colors)
+  ranges.push(...pushClotheslineCloths(positions, colors))
 
   const flamePositions: number[] = []
   const flameHeights: number[] = []
   const flameCores: number[] = []
   pushBonfireFlame(flamePositions, flameHeights, flameCores)
-
   const glowPositions: number[] = []
   const glowColors: number[] = []
   pushBonfireGlow(glowPositions, glowColors)
-
-  const doorGlowPositions: number[] = []
-  const doorGlowColors: number[] = []
-  pushTentGlow(doorGlowPositions, doorGlowColors, TENT, tentSway, { floorY: GLOW_Y })
-  pushTentGlow(doorGlowPositions, doorGlowColors, YARD_TENT, yardSway, { floorY: GLOW_Y })
-  for (const [index, tent] of YARD_MINIS.entries()) {
-    pushTentGlow(doorGlowPositions, doorGlowColors, tent, miniSways[index]!, { floorY: GLOW_Y })
-  }
-
   const shadowPositions: number[] = []
   pushGreatCampShadow(shadowPositions)
-
   return {
     parts: {
-      body: buildingGeometryOf(bodyPositions, bodyColors, 'great-camp-body', [
-        ...tentSwayRanges(tentSway, TENT),
-        ...tentSwayRanges(yardSway, YARD_TENT),
-        ...miniSways.flatMap((sway, index) => tentSwayRanges(sway, YARD_MINIS[index]!)),
-        ...clothSway,
-      ]),
+      body: buildingGeometryOf(positions, colors, 'great-camp-body', ranges),
       shadow: buildingGeometryOf(shadowPositions, [], 'great-camp-shadow'),
-      doorGlow: buildingGeometryOf(doorGlowPositions, doorGlowColors, 'great-camp-door-glow'),
+      doorGlow: buildingGeometryOf(doors, lights, 'great-camp-door-glow'),
       flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'great-camp-flame'),
       flameAt: { x: BONFIRE.x, y: BONFIRE.baseY, z: BONFIRE.z },
       glow: buildingGeometryOf(glowPositions, glowColors, 'great-camp-glow'),
     },
-    flags,
+    flags: [buildCampFlag(FLAGPOLE), ...PENNANTS.map(buildPorchPennant)],
     trees: [...SAPLINGS, ...WING_TREES, ...YARD_TREES],
   }
 }

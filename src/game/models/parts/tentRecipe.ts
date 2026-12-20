@@ -1,5 +1,5 @@
 /**
- * 帐篷的配方与剖面：帆布配色、形状与档位、十一档做工表，以及锥面取点与吃风区间。
+ * 帐篷的配方与剖面：帆布配色、形状与档位、做工表，以及锥面取点与吃风区间。
  */
 import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { TAU, wobble, type Vec3 } from '@src/game/models/kit/geometry'
@@ -20,6 +20,8 @@ export interface TentShape {
   readonly poles: number
   /** 整顶绕 y 轴转多少：门、窗、补丁、徽记跟着转；缺省 0 = 门朝 +z */
   readonly yaw?: number
+  /** 圆窗或方窗的方位角，随门一起转。 */
+  readonly windowAngle?: number
 }
 
 /** 门朝哪儿（弧度）：支杆拉绳也让开这一面 */
@@ -28,9 +30,11 @@ export function tentDoorAngle(shape: TentShape): number {
 }
 
 /**
- * 帐篷的档位：住人三档（精致 / 家常 / 小帐）、展出三档（高帐 / 圆帐 / 彩纹帐）、干活五档
+ * 帐篷的档位：住人四档（基础营地 / 精致 / 家常 / 小帐）、展出三档、干活五档
  */
 export type TentVariant =
+  | 'hearth'
+  | 'forester'
   | 'living'
   | 'home'
   | 'mini'
@@ -44,13 +48,13 @@ export type TentVariant =
   | 'work5'
 
 /**
- * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 十一档各一行数据，画法共用一份。
+ * 一顶帐篷的做工：剖面、花边 / 纹饰、门、窗 —— 每档一行数据，画法共用一份。
  * 加一档新帐篷只往 `TENT_RECIPES` 里添一行，`pushTent` 不用改。
  */
 interface TentRecipe {
   /** 剖面：从裙边到烟口的每一圈（t 与取调色板上的哪一档） */
   readonly rings: readonly { readonly t: number; readonly ink: TentInk }[]
-  /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1（住人三档与高帐有，越讲究铺得越多） */
+  /** 绣上去的浅色花边：一排三角齿从 t0 升到 t1 */
   readonly valance?: readonly { readonly t0: number; readonly t1: number }[]
   /** 腰带下沿的纹饰：短竖纹 / 剪齿 / 麻绳箍（干活五档与圆帐、彩纹帐） */
   readonly trim?: 'strokes' | 'teeth' | 'rope'
@@ -64,8 +68,10 @@ interface TentRecipe {
   readonly doorPost: { readonly radius: number; readonly top: number }
   /** 帆布上那一面窗：没有 / 一方浅色窗布 / 一面深色圆窗 */
   readonly window?: 'square' | 'round'
-  /** 门旁一枚赤陶圆牌：只有最精致的那顶有 */
-  readonly emblem?: boolean
+  /** 门旁圆牌或门楣徽记 */
+  readonly emblem?: 'disc' | 'star' | 'pine'
+  /** 门帘的褶宽与卷布粗细倍率 */
+  readonly drape?: number
   /** 帆布上缝着的补丁（火星烫的洞）：干活的五顶都有 */
   readonly patch?: boolean
   /** 拼布：缺省是带跳色的彩拼布；`'work'` 只用帆布本色 */
@@ -92,15 +98,58 @@ const LIVING_RINGS: readonly { readonly t: number; readonly ink: TentInk }[] = [
 ]
 
 /**
- * 十一档帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
+ * 帐篷的做工表：剖面 / 花边 / 纹饰 / 门 / 窗各写一行数据，画法全共用。
  *
  * 腰带位置是「剖面」（`rings`），花边与纹饰挂在腰带边上，门洞宽窄写在 `doorHalf`。
- * 带浅色花边（`valance`，绣上去的齿）的是住人三档与高帐，顺着腰带剪纹饰（`trim`）的
+ * 带浅色花边（`valance`，绣上去的齿）的是住人四档、高帐与 `forester`，顺着腰带剪纹饰（`trim`）的
  * 是干活五档与圆帐、彩纹帐 —— 一眼就能分出「这是住的」还是「干活 / 展出的」。
- * 精致档多一枚赤陶圆牌（`emblem`）。
+ * 门楣徽记由 `emblem` 指定：圆牌、四角星或松树。
  */
 export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
-  /** 精致档：三道腰带 + 两道花边 + 两根齐门高的门框杆 + 门旁一枚赤陶圆牌 —— 基础营地那顶 */
+  forester: {
+    cloth: 'work',
+    rings: [
+      { t: 0, ink: 'canvasDeep' },
+      { t: 0.055, ink: 'band' },
+      { t: 0.16, ink: 'trim' },
+      { t: 0.18, ink: 'canvas' },
+      { t: 0.465, ink: 'band' },
+      { t: 0.54, ink: 'trim' },
+      { t: 0.565, ink: 'canvas' },
+      { t: 0.79, ink: 'band' },
+      { t: 0.9, ink: 'canvasShade' },
+    ],
+    valance: [{ t0: 0.055, t1: 0.13 }],
+    door: 'frame',
+    doorHalf: 0.25,
+    doorPost: { radius: 0.011, top: 0.44 },
+    drape: 1.65,
+    window: 'round',
+    emblem: 'pine',
+  },
+  /** 基础营地：金边赤陶裙、肩带、宽门与圆窗。 */
+  hearth: {
+    rings: [
+      { t: 0, ink: 'canvasDeep' },
+      { t: 0.048, ink: 'trim' },
+      { t: 0.067, ink: 'band' },
+      { t: 0.163, ink: 'trim' },
+      { t: 0.18, ink: 'canvas' },
+      { t: 0.48, ink: 'band' },
+      { t: 0.55, ink: 'trim' },
+      { t: 0.575, ink: 'canvas' },
+      { t: 0.8, ink: 'band' },
+      { t: 0.9, ink: 'canvasShade' },
+    ],
+    valance: [{ t0: 0.067, t1: 0.14 }],
+    door: 'frame',
+    doorHalf: 0.245,
+    doorPost: { radius: 0.011, top: 0.44 },
+    drape: 1.85,
+    emblem: 'star',
+    window: 'round',
+  },
+  /** 精致档：三道腰带 + 两道花边 + 两根齐门高的门框杆 + 门旁一枚赤陶圆牌 */
   living: {
     rings: LIVING_RINGS,
     valance: [
@@ -110,7 +159,7 @@ export const TENT_RECIPES: Record<TentVariant, TentRecipe> = {
     door: 'frame',
     doorHalf: 0.15,
     doorPost: { radius: 0.006, top: 0.46 },
-    emblem: true,
+    emblem: 'disc',
   },
   /** 家常档：两道腰带 + 一道花边 + 两根门框杆，没有徽记也没有补丁 —— 居住帐篷那顶 */
   home: {

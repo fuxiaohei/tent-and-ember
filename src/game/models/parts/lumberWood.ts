@@ -24,6 +24,7 @@ export interface LogStackSpot {
   readonly rows: readonly number[]
   readonly length: number
   readonly radius: number
+  readonly core?: boolean
 }
 
 /** 原木堆的一排：`row` 从落地那排往上数 —— 施工动画一排一排码时用 */
@@ -43,7 +44,7 @@ export function pushLogStackRow(
     const lx = (index - (count - 1) / 2) * pitch
     const [fx, fz] = place(lx, -spot.length / 2)
     const [tx, tz] = place(lx, spot.length / 2)
-    pushLog(positions, colors, [fx, y, fz], [tx, y, tz], spot.radius, 7, (index + row) % 2 === 0 ? C.bark : C.wood, false)
+    pushLog(positions, colors, [fx, y, fz], [tx, y, tz], spot.radius, 7, (index + row) % 2 === 0 ? C.bark : C.wood, spot.core ?? false)
   }
 }
 

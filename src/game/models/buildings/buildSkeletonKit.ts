@@ -5,7 +5,7 @@
  * 只产几何数据，位置、比例、配色由各建筑的模型文件给。
  */
 import type { BuildEnter } from '@src/game/core/buildMotion'
-import type { BuildBone } from '@src/game/models/types'
+import type { BuildBone, BuildingParts } from '@src/game/models/types'
 import { BASE_Y, GLOW_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushCone, pushLog } from '@src/game/models/kit/primitives'
 import { buildingGeometryOf, localFrame } from '@src/game/models/kit/geometry'
@@ -43,10 +43,8 @@ export function withUntil(bone: BuildBone, until: number): BuildBone {
 }
 
 const TEAR_FIRST = 1.012
-const TEAR_LAST = 1.128
-
-/** 普通施工按进场倒序拆场，起手静件和已指定退场时刻的临时件保持原窗。 */
-export function finishBuildSkeleton(bones: BuildBone[]): readonly BuildBone[] {
+/** 按进场倒序拆场，扩建在旧院回补前拆完；静件和临时件保持原窗。 */
+export function finishBuildSkeleton(bones: BuildBone[], tearLast = 1.128): readonly BuildBone[] {
   bones.sort((a, b) => a.enter.at - b.enter.at)
   const builtIndices: number[] = []
   bones.forEach(({ enter }, index) => {
@@ -54,7 +52,7 @@ export function finishBuildSkeleton(bones: BuildBone[]): readonly BuildBone[] {
   })
   const span = Math.max(1, builtIndices.length - 1)
   builtIndices.forEach((index, rank) => {
-    const until = TEAR_LAST - (rank / span) * (TEAR_LAST - TEAR_FIRST)
+    const until = tearLast - (rank / span) * (tearLast - TEAR_FIRST)
     bones[index] = withUntil(bones[index]!, until)
   })
   return bones
@@ -139,6 +137,17 @@ export function tentCanvasBoneFactory(
       },
       enter,
     }
+  }
+}
+
+/** 等人到岗时骨架已显示旧院，地基只画新院的放线。 */
+export function buildExtensionLayout(name: string, lines: readonly FenceLineShape[]): BuildingParts {
+  const positions: number[] = []
+  const colors: number[] = []
+  pushPlanStakes(positions, colors, lines)
+  return {
+    body: buildingGeometryOf(positions, colors, `${name}-layout`, []),
+    shadow: shadowGeometryOf(`${name}-layout-shadow`, []),
   }
 }
 

@@ -647,13 +647,12 @@ export async function createAssetPanel(
         animates = true
         return
       }
-      // 建造中与地基只有本体与阴影：没有火、没有旗、没有门洞暖光；
-      // 没有建造态的建筑（商队出现点）落去画地基那档
+      let build = models.finished
       if (stage === 'construction' && models.construction !== undefined) {
         mountBuildingParts(group, models.construction(), buildingMaterials, { track: adopt })
-        return
-      }
-      if (stage !== 'finished') {
+        if (!models.existing) return
+        build = models.existing
+      } else if (stage !== 'finished') {
         // 地基一格一块：共用的夯土台（或这座建筑自己的地基），铺几格就摆几块
         for (const center of centers) {
           const at = new Group()
@@ -668,7 +667,7 @@ export async function createAssetPanel(
         }
         return
       }
-      const finished = models.finished()
+      const finished = build()
       camp = mountFinishedBuilding(
         group,
         finished,

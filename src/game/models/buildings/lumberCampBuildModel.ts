@@ -24,7 +24,7 @@ import {
   skeletonBoneFactory,
   shadowGeometryOf,
   tentCanvasBoneFactory,
-  withUntil,
+  finishBuildSkeleton,
   type ShadowSpot,
 } from '@src/game/models/buildings/buildSkeletonKit'
 import { buildFoundationStages } from '@src/game/models/buildings/foundationModel'
@@ -43,6 +43,10 @@ import {
 } from '@src/game/models/buildings/lumberCampModel'
 import {
   FENCE,
+  FENCE_TONE,
+  ROLL_ANGLE,
+  ROLL_SPOT,
+  SCAFFOLD,
   GROUND,
   LOG_STACK,
   LUMBER_TENT,
@@ -63,18 +67,8 @@ import {
 import {
   pushCanvasRoll,
   pushTentFrame,
-  tentRadius,
 } from '@src/game/models/parts/tentModel'
 
-/** 帆布卷搁在帐篷脚边的角度（弧度）：与工地态同一处 */
-const ROLL_ANGLE = 0.35
-/** 帆布卷的落点：铺开的布就从这儿往帐篷的位置展开 */
-const ROLL_SPOT = {
-  x: TENT.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
-  z: TENT.z + Math.sin(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
-}
-/** 施工踏架（马凳 + 跳板）搁在帐篷左前：铺布时垫脚，布撑完拆走 */
-const SCAFFOLD = { x: TENT.x - 0.19, z: TENT.z + 0.39 } as const
 /** 圆栏的桩数：插桩与拆场按这个顺序排队 */
 const POST_COUNT = FENCE.sections.reduce((total, section) => total + section.posts, 0)
 
@@ -90,11 +84,6 @@ const TREE_STAGGER = 0.007
 /** 栏桩进场与退场的错帧 */
 const POST_AT = 0.215
 const POST_SPAN = 0.05
-
-/** 拆场：按进场倒序逐件收回，全部落在 `1 + TEAR_DOWN` 内 */
-const TEAR_FIRST = 1.012
-const TEAR_LAST = 1.128
-
 
 /**
  * 时间窗（施工进度 0~1，拆场段越过 1）：五拍之间各留 0.02~0.03 空当，一拍一个主意。
@@ -183,7 +172,7 @@ export function buildLumberCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         { kind: 'grow', at: POST_AT + index * POST_STAGGER, span: POST_SPAN },
         `fence-post-${index}`,
-        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index),
+        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index, FENCE_TONE),
         [],
       ),
     )
@@ -208,7 +197,7 @@ export function buildLumberCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         enter,
         name,
-        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }),
+        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }, FENCE_TONE),
         [],
       ),
     )
@@ -276,7 +265,7 @@ export function buildLumberCampBuildSkeleton(): readonly BuildBone[] {
 
   // ④ 铺布：帆布卷摊开到帐篷脚下，再沿揭开线撑上骨架（骨架在线上让位）
   bones.push(
-    tentBone(TIMELINE.tent, 'tent', TENT, 'work1', LUMBER_TENT, [LUMBER_SHADOW.tent]),
+    tentBone(TIMELINE.tent, 'tent', TENT, 'forester', LUMBER_TENT, [LUMBER_SHADOW.tent]),
   )
 
   // ⑤ 落成：清场后铺上院里的泥地斑、锯末与木屑；石头、赤陶布、斧头、劈柴、刚锯下的一截落位；种下三棵松
@@ -322,18 +311,5 @@ export function buildLumberCampBuildSkeleton(): readonly BuildBone[] {
     })
   }
 
-  // 骨按进场时刻排序（同刻保持先后）；退场窗按进场倒序统一分配：建完停一拍，从最后进的件往回拆
-  bones.sort((a, b) => a.enter.at - b.enter.at)
-  const builtIndices: number[] = []
-  bones.forEach((bone, index) => {
-    if (bone.enter.at > 0 && bone.enter.at <= 1 && bone.enter.until === undefined) {
-      builtIndices.push(index)
-    }
-  })
-  const span = Math.max(1, builtIndices.length - 1)
-  builtIndices.forEach((boneIndex, rank) => {
-    const until = TEAR_LAST - (rank / span) * (TEAR_LAST - TEAR_FIRST)
-    bones[boneIndex] = withUntil(bones[boneIndex]!, until)
-  })
-  return bones
+  return finishBuildSkeleton(bones)
 }

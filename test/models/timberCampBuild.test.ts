@@ -4,11 +4,42 @@
  */
 import { describe, expect, it } from 'vitest'
 import { bonePoseAt, TEAR_DOWN } from '@src/game/core/buildMotion'
+import { HEX_SIZE } from '@src/game/core/hex/coords'
 import { partsGeometryOf, visibleGeometry, visibleTrees } from './buildSkeletonCheck'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
+import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
+import { buildLumberCampBuildSkeleton } from '@src/game/models/buildings/lumberCampBuildModel'
+import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
+import { buildTimberCampFoundation, buildTimberCampSiteGeometry } from '@src/game/models/buildings/timberCampSiteModel'
 import { buildTimberCampBuildSkeleton } from '@src/game/models/buildings/timberCampBuildModel'
 
 describe('林场扩建骨架', () => {
+  it('伐木场、林场的成品、工地与施工件都不越出各自格位', () => {
+    const half = HEX_SIZE * Math.sqrt(3) / 2
+    const centers = (two: boolean) => two ? [[0, 0], [2 * half, 0]] as const : [[0, 0]] as const
+    const outside = (body: { getAttribute: (name: string) => { count: number; getX(i: number): number; getZ(i: number): number } }, two: boolean) => {
+      const p = body.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const ok = centers(two).some(([cx, cz]) => {
+          const x = Math.abs(p.getX(i) - cx)
+          const z = Math.abs(p.getZ(i) - cz)
+          return Math.max(x, x / 2 + z * Math.sqrt(3) / 2) <= half
+        })
+        if (!ok) return true
+      }
+      return false
+    }
+    const partBodies = (bones: ReturnType<typeof buildLumberCampBuildSkeleton>) => bones.flatMap(bone =>
+      bone.kind === 'parts' ? [bone.parts.body] : [])
+    expect([
+      ...[buildLumberCampGeometry().parts.body, buildLumberCampSiteGeometry().body,
+        ...partBodies(buildLumberCampBuildSkeleton())].filter(body => outside(body, false)).map(body => body.name),
+      ...[buildTimberCampGeometry().parts.body, buildTimberCampFoundation().body,
+        buildTimberCampSiteGeometry().body, ...partBodies(buildTimberCampBuildSkeleton())]
+        .filter(body => outside(body, true)).map(body => body.name),
+    ]).toEqual([])
+  })
+
   it('起手就是建成的伐木场：可见件、门洞暖光与树和伐木场建成态一致', () => {
     const bones = buildTimberCampBuildSkeleton()
     const lumber = buildLumberCampGeometry()

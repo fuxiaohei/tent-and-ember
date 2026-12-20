@@ -5,9 +5,9 @@
  * （时间窗在 `TIMELINE`）：
  *   ① 拆栏放线（旧圆栏的横杆先落、桩一根根拔 → 新栏线插放线桩拉绳 → 木料送到）
  *   ② 立架（折线栏的桩沿两格外沿一根根插 → 附属帐立骨架 → 货摊的柱与筐、石火塘落位）
- *   ③ 上件（折线栏上横杆 → 干草堆、火塘的柴、货摊棚板落下）
+ *   ③ 上件（折线栏上横杆 → 干草堆、火塘的柴、果摊布棚落下）
  *   ④ 铺布（帆布卷送到附属帐脚边 → 布从卷的落点铺开，沿揭开线撑上骨架）
- *   ⑤ 落成（散石落下、小松种下，放线与木料清走）
+ *   ⑤ 落成（逐块铺踏石、小松种下，放线与木料清走）
  *
  * 建完停一拍，拆场把扩建按进场**倒序**收回，旧圆栏在最后长回来 —— 循环闭合回到建成的营地。
  * 揭开线（`BuildEnter.reveal`）与素材页同一机制：帆布在线下才画、骨架在线上才画。
@@ -17,8 +17,6 @@
  */
 import type { BuildEnter } from '@src/game/core/buildMotion'
 import type { BuildBone } from '@src/game/models/types'
-import { flameGeometryOf, pushFlame, pushGlow } from '@src/game/models/parts/fire'
-import { GLOW_Y } from '@src/game/models/kit/palette'
 import {
   pushFence,
   pushFenceLinePost,
@@ -27,33 +25,24 @@ import {
   pushFenceRails,
   fenceLinePosts,
 } from '@src/game/models/kit/fence'
-import { buildingGeometryOf } from '@src/game/models/kit/geometry'
 import {
   pushPlanStakes,
   pushTimberKit,
   skeletonBoneFactory,
-  shadowGeometryOf,
   STATIC_ENTER,
   tentCanvasBoneFactory,
-  type ShadowSpot,
 } from '@src/game/models/buildings/buildSkeletonKit'
-import { pushFireRing, pushFireplace, pushFirewood } from '@src/game/models/buildings/campModel'
+import { buildCampGeometry, pushFireRing } from './campModel'
+import { BASE_FENCE_TONE, FENCE } from './campStyle'
 import {
-  CAMP_TENT,
-  FENCE,
-  FIRE,
-  FLAGPOLE,
-  SAPLINGS,
-  TENT,
-  TOTEM,
-} from '@src/game/models/buildings/campStyle'
-import {
-  BACK_FENCE,
-  FRONT_FENCE,
+  ANNEX_FABRIC,
+  ANNEX_VARIANT,
   HAY,
   HEARTH2,
+  LINES,
+  PEBBLES,
+  ROLL_ANGLE,
   STALL,
-  STUB_FENCE,
   TENT2,
   TREES,
   ANNEX_X,
@@ -63,32 +52,23 @@ import {
   pushHearthLogs,
   pushStallFrame,
   pushStallRoof,
-  pushYardPebbles,
+  pushYardPebble,
 } from '@src/game/models/buildings/grandCampModel'
-import {
-  buildFlagGeometry,
-  pushFlagpoleBase,
-  pushFlagpoleCap,
-} from '@src/game/models/parts/flagModel'
 import {
   pushCanvasRoll,
   pushTentFrame,
   tentRadius,
 } from '@src/game/models/parts/tentModel'
-import { pushTotem } from '@src/game/models/parts/totemModel'
 
-/** 帆布卷搁在附属帐脚边的角度（弧度）：与工地态同一处 */
-const ROLL_ANGLE = 0.2
 /** 帆布卷的落点：铺开的布就从这儿往附属帐的位置展开 */
 const ROLL_SPOT = {
   x: TENT2.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT2, 0) * 1.05 + 0.12),
   z: TENT2.z + Math.sin(ROLL_ANGLE) * (tentRadius(TENT2, 0) * 1.05 + 0.12),
 }
-/** 修栏的木料码在附属院北沿（院外）：开工送到，落成前清走 */
-const KIT_SPOT = { x: ANNEX_X - 0.53, z: -0.85, yaw: 0.5 } as const
+/** 木料沿附属院的西边码放。 */
+const KIT_SPOT = { x: ANNEX_X - 0.66, z: -0.24, yaw: Math.PI / 2 } as const
 
 /** 新栏的三条折线与桩位：后线 → 前线 → 东沿短栏，扩建从主格那头长出去 */
-const LINES = [BACK_FENCE, FRONT_FENCE, STUB_FENCE] as const
 const LINE_POSTS = LINES.map((line) => fenceLinePosts(line))
 const POST_TOTAL = LINE_POSTS.reduce((total, posts) => total + posts.length, 0)
 
@@ -130,70 +110,24 @@ const TIMELINE = {
   // ④ 铺布：帆布卷送到，布从卷的落点铺开、沿揭开线撑上骨架
   roll: { kind: 'fall', at: 0.68, span: 0.045, drop: 0.3, tilt: 0.12, until: 0.8 },
   tent: { kind: 'unfurl', at: 0.7, span: 0.17, from: ROLL_SPOT, reveal: 'below', until: 1.04 },
-  // ⑤ 落成：散石落下、小松种下；放线与木料的 `until` 在上面，落成前清走
-  pebbles: { kind: 'fall', at: 0.89, span: 0.04, drop: 0.15, until: 1.026 },
-  trees: { kind: 'grow', at: 0.91, span: 0.05, until: 1.012 },
+  // ⑤ 落成：踏石由主院铺向附属院，最后栽树
+  pebble: { kind: 'fall', at: 0.88, span: 0.04, drop: 0.1, until: 1.026 },
+  trees: { kind: 'grow', at: 0.94, span: 0.06, until: 1.012 },
   // 拆场收尾：旧圆栏长回来，循环闭合回到建成的营地
   fenceBack: { kind: 'grow', at: RESTORE_AT, span: RESTORE_SPAN },
 } as const satisfies Record<string, BuildEnter>
 
 const boneOf = skeletonBoneFactory('grand-camp-build')
 const tentBone = tentCanvasBoneFactory('grand-camp-build')
-const shadowGeometry = (name: string, spots: readonly ShadowSpot[]) =>
-  shadowGeometryOf(`grand-camp-build-${name}-shadow`, spots)
 
 /** 建大营的扩建骨架：骨按扩建顺序排，位置都以主格格心为原点 */
 export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
-  const bones: BuildBone[] = []
-
-  // —— 起手就有的建成营地：帐篷 / 火堆 / 旗杆 / 图腾柱 / 旗 / 幼树，扩建全程不动 ——
-  bones.push(
-    tentBone(STATIC_ENTER, 'camp-tent', TENT, 'living', CAMP_TENT, [
-      { x: TENT.x, z: TENT.z, radius: 1 },
-    ]),
-  )
-  {
-    const positions: number[] = []
-    const colors: number[] = []
-    pushFireplace(positions, colors, FIRE)
-    pushFirewood(positions, colors, FIRE)
-    const flamePositions: number[] = []
-    const flameHeights: number[] = []
-    const flameCores: number[] = []
-    pushFlame(flamePositions, flameHeights, flameCores)
-    const glowPositions: number[] = []
-    const glowColors: number[] = []
-    pushGlow(glowPositions, glowColors, FIRE.x, FIRE.z, 0.6, GLOW_Y)
-    bones.push({
-      kind: 'parts',
-      parts: {
-        body: buildingGeometryOf(positions, colors, 'grand-camp-build-camp-fire', []),
-        shadow: shadowGeometry('camp-fire', []),
-        flame: flameGeometryOf(flamePositions, flameHeights, flameCores, 'grand-camp-build-flame'),
-        flameAt: { x: FIRE.x, y: FIRE.baseY, z: FIRE.z },
-        glow: buildingGeometryOf(glowPositions, glowColors, 'grand-camp-build-camp-glow'),
-      },
-      enter: STATIC_ENTER,
-    })
-  }
-  bones.push(
-    boneOf(
-      STATIC_ENTER,
-      'camp-pole',
-      (positions, colors) => {
-        pushFlagpoleBase(positions, colors, FLAGPOLE)
-        pushFlagpoleCap(positions, colors, FLAGPOLE)
-      },
-      [{ x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 }],
-    ),
-  )
-  bones.push(
-    boneOf(STATIC_ENTER, 'camp-totem', (positions, colors) => pushTotem(positions, colors, TOTEM), [
-      { x: TOTEM.x, z: TOTEM.z, radius: 0.34 },
-    ]),
-  )
-  bones.push({ kind: 'flag', flag: buildFlagGeometry(FLAGPOLE), enter: STATIC_ENTER })
-  bones.push({ kind: 'trees', trees: SAPLINGS, enter: STATIC_ENTER })
+  const camp = buildCampGeometry(false)
+  const bones: BuildBone[] = [
+    { kind: 'parts', parts: camp.parts, enter: STATIC_ENTER },
+    { kind: 'flag', flag: camp.flags[0]!, enter: STATIC_ENTER },
+    { kind: 'trees', trees: camp.trees, enter: STATIC_ENTER },
+  ]
 
   // —— ① 拆栏放线：旧圆栏横杆先落、桩一根根拔（后插的先拔）——
   FENCE.sections.forEach((section, index) => {
@@ -201,7 +135,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         { kind: 'grow', at: 0, span: 0, until: 0.1 + index * TEAR_RAIL_STAGGER },
         `fence-rails-${section.from}`,
-        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }),
+        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }, BASE_FENCE_TONE),
         [],
       ),
     )
@@ -216,7 +150,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
           until: 0.13 + (POST_COUNT - 1 - index) * TEAR_POST_STAGGER,
         },
         `fence-post-${index}`,
-        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index),
+        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index, BASE_FENCE_TONE),
         [],
       ),
     )
@@ -253,7 +187,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
             until: 1.102 + (POST_TOTAL - 1 - index) * TEAR_LINE_POST_STAGGER,
           },
           `fence-line-post-${index}`,
-          (positions, colors) => pushFenceLinePost(positions, colors, LINES[lineIndex]!, at),
+          (positions, colors) => pushFenceLinePost(positions, colors, LINES[lineIndex]!, at, BASE_FENCE_TONE),
           [],
         ),
       )
@@ -267,7 +201,7 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
       [{ x: TENT2.x, z: TENT2.z, radius: 0.85 }],
     ),
   )
-  bones.push(boneOf(TIMELINE.stall, 'stall', (positions, colors) => pushStallFrame(positions, colors, STALL), [
+  bones.push(boneOf(TIMELINE.stall, 'stall', pushStallFrame, [
     { x: STALL.x, z: STALL.z, radius: 0.5 },
   ]))
   bones.push(boneOf(TIMELINE.hearth, 'hearth', (positions, colors) => pushFireRing(positions, colors, HEARTH2), [
@@ -288,39 +222,44 @@ export function buildGrandCampBuildSkeleton(): readonly BuildBone[] {
           until: 1.078 + (LINES.length - 1 - index) * TEAR_LINE_RAIL_STAGGER,
         },
         `fence-line-rails-${index}`,
-        (positions, colors) => pushFenceLineRails(positions, colors, line),
+        (positions, colors) => pushFenceLineRails(positions, colors, line, BASE_FENCE_TONE),
         [],
       ),
     )
   })
-  bones.push(boneOf(TIMELINE.hay, 'hay', (positions, colors) => pushHayStack(positions, colors, HAY), [
+  bones.push(boneOf(TIMELINE.hay, 'hay', pushHayStack, [
     { x: HAY.x, z: HAY.z, radius: 0.3 },
   ]))
   bones.push(boneOf(TIMELINE.hearthLogs, 'hearth-logs', pushHearthLogs, []))
-  bones.push(boneOf(TIMELINE.stallRoof, 'stall-roof', (positions, colors) => pushStallRoof(positions, colors, STALL), []))
+  bones.push(boneOf(TIMELINE.stallRoof, 'stall-roof', pushStallRoof, []))
 
   // —— ④ 铺布：帆布卷送到附属帐脚边，布从卷的落点铺开、沿揭开线撑上骨架 ——
   bones.push(
     boneOf(
       TIMELINE.roll,
       'roll',
-      (positions, colors) => pushCanvasRoll(positions, colors, TENT2, ROLL_ANGLE, CAMP_TENT),
+      (positions, colors) => pushCanvasRoll(positions, colors, TENT2, ROLL_ANGLE, ANNEX_FABRIC),
       [{ ...ROLL_SPOT, radius: 0.16 }],
     ),
   )
   bones.push(
-    tentBone(TIMELINE.tent, 'tent', TENT2, 'work1', CAMP_TENT, [
+    tentBone(TIMELINE.tent, 'tent', TENT2, ANNEX_VARIANT, ANNEX_FABRIC, [
       { x: TENT2.x, z: TENT2.z, radius: 0.85 },
     ]),
   )
 
-  // —— ⑤ 落成：散石落下、小松种下；放线与木料在上面清走 ——
-  bones.push(boneOf(TIMELINE.pebbles, 'pebbles', pushYardPebbles, []))
+  PEBBLES.forEach((_, index) => {
+    const { at, until } = TIMELINE.pebble
+    bones.push(boneOf(
+      { ...TIMELINE.pebble, at: at + index * 0.014, until: until - index * 0.002 },
+      `stone-${index}`, (positions, colors) => pushYardPebble(positions, colors, index), [],
+    ))
+  })
   bones.push({ kind: 'trees', trees: TREES, enter: TIMELINE.trees })
 
   // —— 拆场收尾：旧圆栏长回来，循环闭合回到建成的营地 ——
   bones.push(
-    boneOf(TIMELINE.fenceBack, 'fence-back', (positions, colors) => pushFence(positions, colors, FENCE), []),
+    boneOf(TIMELINE.fenceBack, 'fence-back', (positions, colors) => pushFence(positions, colors, FENCE, BASE_FENCE_TONE), []),
   )
   return bones
 }

@@ -18,13 +18,13 @@ import { buildFestivalCenterGeometry } from '@src/game/models/buildings/festival
 import { buildSmokehouseGeometry } from '@src/game/models/buildings/smokehouseModel'
 import { buildSmokehouseSiteGeometry } from '@src/game/models/buildings/smokehouseSiteModel'
 import { buildGrandCampGeometry } from '@src/game/models/buildings/grandCampModel'
-import { buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
+import { buildGrandCampFoundation, buildGrandCampSiteGeometry } from '@src/game/models/buildings/grandCampSiteModel'
 import { buildGreatCampGeometry } from '@src/game/models/buildings/greatCampModel'
-import { buildGreatCampSiteGeometry } from '@src/game/models/buildings/greatCampSiteModel'
+import { buildGreatCampFoundation, buildGreatCampSiteGeometry } from '@src/game/models/buildings/greatCampSiteModel'
 import { buildLumberCampGeometry } from '@src/game/models/buildings/lumberCampModel'
 import { buildLumberCampSiteGeometry } from '@src/game/models/buildings/lumberCampSiteModel'
 import { buildTimberCampGeometry } from '@src/game/models/buildings/timberCampModel'
-import { buildTimberCampSiteGeometry } from '@src/game/models/buildings/timberCampSiteModel'
+import { buildTimberCampFoundation, buildTimberCampSiteGeometry } from '@src/game/models/buildings/timberCampSiteModel'
 import { buildMarketGeometry } from '@src/game/models/buildings/marketModel'
 import { buildMarketSiteGeometry } from '@src/game/models/buildings/marketSiteModel'
 import { buildCaravanPostGeometry } from '@src/game/models/buildings/caravanPostModel'
@@ -66,6 +66,8 @@ export interface BuildingModels {
   readonly finished: () => FinishedBuilding
   /** 建造中：只有本体与阴影（夜里这座工地就是全暗的）；只有建成态的建筑不登记（如商队出现点） */
   readonly construction?: () => BuildingParts
+  /** 静态扩建样张中仍在使用的旧院，游戏里由施工骨架保留。 */
+  readonly existing?: () => FinishedBuilding
 }
 
 export const BUILDINGS: Record<BuildingId, BuildingModels> = {
@@ -79,15 +81,14 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   },
   'grand-camp': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
-    // 跳过夯土台：升级一动手就是建造中的两格外观
-    foundation: buildGrandCampSiteGeometry,
+    foundation: buildGrandCampFoundation,
     finished: buildGrandCampGeometry,
     construction: buildGrandCampSiteGeometry,
+    existing: () => buildCampGeometry(false),
   },
   'great-camp': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }, { col: 0, row: 1 }],
-    // 跳过夯土台：升级一动手就是建造中的三格外观
-    foundation: buildGreatCampSiteGeometry,
+    foundation: buildGreatCampFoundation,
     finished: buildGreatCampGeometry,
     construction: buildGreatCampSiteGeometry,
   },
@@ -97,10 +98,10 @@ export const BUILDINGS: Record<BuildingId, BuildingModels> = {
   },
   'timber-camp': {
     tiles: [{ col: 0, row: 0 }, { col: 1, row: 0 }],
-    // 跳过夯土台：升级一动手就是建造中的两格外观
-    foundation: buildTimberCampSiteGeometry,
+    foundation: buildTimberCampFoundation,
     finished: buildTimberCampGeometry,
     construction: buildTimberCampSiteGeometry,
+    existing: buildLumberCampGeometry,
   },
   warehouse: {
     finished: buildWarehouseGeometry,

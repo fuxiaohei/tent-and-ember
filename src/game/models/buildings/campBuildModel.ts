@@ -1,12 +1,12 @@
 /**
  * 营地的施工动画：从地基到建好的施工骨架（素材页「营地施工」样张用）。
  *
- * 按每件东西真实的做法排工序，分四拍、拍与拍之间留一口气（时间窗在 `TIMELINE`）：
+ * 按每件东西真实的做法排工序，分五拍、拍与拍之间留一口气（时间窗在 `TIMELINE`）：
  *   ① 场地（放线桩与绳 → 夯土场坪 → 定位石与料堆）
  *   ② 立架（帐篷骨架 → 栏桩一根根插 → 旗杆、图腾桩）
  *   ③ 上件（两段横杆落上桩顶 → 火塘围石一块块搬 → 码柴 → 帆布卷与施工踏架送到）
  *   ④ 铺布（布从卷的落点铺到帐篷脚下 → 揭开线往上升，布沿骨架撑起来）
- *   ⑤ 落成（踏架拆走、工地清场 → 杆帽、兽骨、柴垛 → 点火 → 升旗 → 种树）
+ *   ⑤ 落成（踏架拆走、工地清场 → 铺毯、杆帽、羊首、柴垛 → 点火 → 升旗 → 种树）
  *
  * 帆布与骨架共用一条揭开线（`BuildEnter.reveal`）：帆布在线下才画、骨架在线上才画 ——
  * 布扫到哪儿、骨架让到哪儿，扫完骨架正好消失。料件都是「落下来放到地上」，
@@ -37,16 +37,18 @@ import {
   pushFirewood,
 } from '@src/game/models/buildings/campModel'
 import {
-  CAMP_TENT,
+  BASE_FABRIC,
+  BASE_FENCE_TONE,
+  BASE_POLE,
+  BASE_TENT as TENT,
+  BASE_TREES,
   FIRE,
   FENCE,
-  FLAGPOLE,
-  SAPLINGS,
-  TENT,
-  TOTEM,
+  RAM_POST,
+  ROLL_ANGLE,
 } from '@src/game/models/buildings/campStyle'
+import { buildCampFlag, pushDoorMat, pushRam } from './campDetails'
 import {
-  buildFlagGeometry,
   pushFlagpoleBase,
   pushFlagpoleCap,
 } from '@src/game/models/parts/flagModel'
@@ -55,10 +57,8 @@ import {
   pushTentFrame,
   tentRadius,
 } from '@src/game/models/parts/tentModel'
-import { pushTotemRough, pushTotemTop } from '@src/game/models/parts/totemModel'
+import { pushTotemRough } from '@src/game/models/parts/totemModel'
 
-/** 帆布卷搁在帐篷脚边的角度（弧度）：与工地态同一处 */
-const ROLL_ANGLE = 0.35
 /** 帆布卷的落点：铺开的布就从这儿往帐篷的位置展开 */
 const ROLL_SPOT = {
   x: TENT.x + Math.cos(ROLL_ANGLE) * (tentRadius(TENT, 0) * 1.05 + 0.12),
@@ -97,11 +97,12 @@ const TIMELINE = {
   // ④ 铺布：先摊平从帆布卷铺到帐篷的位置，再沿揭开线撑上去
   tent: { kind: 'unfurl', at: 0.68, span: 0.17, from: ROLL_SPOT, reveal: 'below', until: 1.084 },
   // ⑤ 落成（拆场从这里倒着往回拆）
-  cap: { kind: 'fall', at: 0.88, span: 0.04, drop: 0.2, until: 1.07 },
-  totemTop: { kind: 'fall', at: 0.89, span: 0.04, drop: 0.2, until: 1.06 },
+  mat: { kind: 'fall', at: 0.86, span: 0.055, drop: 0.12, tilt: 0.18, settle: 0, until: 1.078 },
+  cap: { kind: 'fall', at: 0.87, span: 0.04, drop: 0.2, until: 1.07 },
+  totemTop: { kind: 'fall', at: 0.88, span: 0.06, drop: 0.24, tilt: 0.18, settle: 0.5, until: 1.06 },
   firewood: { kind: 'fall', at: 0.9, span: 0.04, drop: 0.2, tilt: 0.1, until: 1.05 },
   fire: { kind: 'pop', at: 0.91, span: 0.05, until: 1.04 },
-  flag: { kind: 'lift', at: 0.93, span: 0.05, until: 1.026 },
+  flag: { kind: 'lift', at: 0.925, span: 0.075, until: 1.026 },
   trees: { kind: 'grow', at: 0.95, span: 0.05, until: 1.012 },
 } as const satisfies Record<string, BuildEnter>
 
@@ -159,7 +160,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
           until: 1.112 + (POST_COUNT - 1 - index) * 0.0025,
         },
         `fence-post-${index}`,
-        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index),
+        (positions, colors) => pushFencePostAt(positions, colors, FENCE, index, BASE_FENCE_TONE),
         [],
       ),
     )
@@ -168,16 +169,16 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.pole,
       'pole',
-      (positions, colors) => pushFlagpoleBase(positions, colors, FLAGPOLE),
-      [{ x: FLAGPOLE.x, z: FLAGPOLE.z, radius: 0.3 }],
+      (positions, colors) => pushFlagpoleBase(positions, colors, BASE_POLE),
+      [{ x: BASE_POLE.x, z: BASE_POLE.z, radius: 0.3 }],
     ),
   )
   bones.push(
     boneOf(
       TIMELINE.totemStake,
       'totem-stake',
-      (positions, colors) => pushTotemRough(positions, colors, TOTEM),
-      [{ x: TOTEM.x, z: TOTEM.z, radius: 0.34 }],
+      (positions, colors) => pushTotemRough(positions, colors, RAM_POST),
+      [{ x: RAM_POST.x, z: RAM_POST.z, radius: 0.34 }],
     ),
   )
 
@@ -190,7 +191,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
       boneOf(
         enter,
         `fence-rails-${section.from}`,
-        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }),
+        (positions, colors) => pushFenceRails(positions, colors, { ...FENCE, sections: [section] }, BASE_FENCE_TONE),
         [],
       ),
     )
@@ -232,7 +233,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
     boneOf(
       TIMELINE.roll,
       'roll',
-      (positions, colors) => pushCanvasRoll(positions, colors, TENT, ROLL_ANGLE, CAMP_TENT),
+      (positions, colors) => pushCanvasRoll(positions, colors, TENT, ROLL_ANGLE, BASE_FABRIC),
       [{ ...ROLL_SPOT, radius: 0.16 }],
     ),
   )
@@ -254,17 +255,16 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
   )
 
   // ④ 铺布：帆布卷摊开到帐篷脚下，再沿揭开线撑上骨架（骨架在线上让位）
-  bones.push(tentBone(TIMELINE.tent, 'tent', TENT, 'living', CAMP_TENT, [
+  bones.push(tentBone(TIMELINE.tent, 'tent', TENT, 'hearth', BASE_FABRIC, [
     { x: TENT.x, z: TENT.z, radius: 1 },
   ]))
 
-  // ⑤ 落成：杆帽、兽骨、柴垛落下，火点着，旗升起，幼树种下
+  // ⑤ 落成：铺毯、挂羊首、点火、升旗、种树
+  bones.push(boneOf(TIMELINE.mat, 'mat', pushDoorMat, []))
   bones.push(
-    boneOf(TIMELINE.cap, 'cap', (positions, colors) => pushFlagpoleCap(positions, colors, FLAGPOLE), []),
+    boneOf(TIMELINE.cap, 'cap', (positions, colors) => pushFlagpoleCap(positions, colors, BASE_POLE), []),
   )
-  bones.push(
-    boneOf(TIMELINE.totemTop, 'totem-top', (positions, colors) => pushTotemTop(positions, colors, TOTEM), []),
-  )
+  bones.push(boneOf(TIMELINE.totemTop, 'totem-top', pushRam, []))
   bones.push(
     boneOf(
       TIMELINE.firewood,
@@ -294,7 +294,7 @@ export function buildCampBuildSkeleton(): readonly BuildBone[] {
     },
     enter: TIMELINE.fire,
   })
-  bones.push({ kind: 'flag', flag: buildFlagGeometry(FLAGPOLE), enter: TIMELINE.flag })
-  bones.push({ kind: 'trees', trees: SAPLINGS, enter: TIMELINE.trees })
+  bones.push({ kind: 'flag', flag: buildCampFlag(), enter: TIMELINE.flag })
+  bones.push({ kind: 'trees', trees: BASE_TREES, enter: TIMELINE.trees })
   return bones
 }

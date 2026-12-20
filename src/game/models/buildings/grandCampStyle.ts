@@ -7,12 +7,13 @@
  * 附属格西北 + 东北四条边一直拉到东头；前线从主格东南经两格之间的角（B）拉到附属格西南 ——
  * 两格的栏在 B 角相接、在 A 角（后线中段）穿过，院门就是两格之间那条开着的边。
  *
- * 尺寸按一格地（`HEX_SIZE = 1`）量：主帐 0.36 / 0.88（基础营地原样），附属帐 0.28 / 0.64，
- * 不到主帐的四分之三；货摊、草筐、火塘都比附属帐矮。附属格的树比主格的幼树再小一号。
+ * 附属帐比主帐低一头，蓝绿腰带与主院的门毯同色。
  *
  * 数值只写一份；构件的画法（干草堆、货摊、院落阴影）在 `grandCampModel.ts` 里，
  * 共用的图元在 `kit/`，围栏的折线画法在 `kit/fence.ts`。
  */
+import { BASE_FABRIC, TURQUOISE } from './campStyle'
+import { tentFabricOf } from '@src/game/models/parts/tentPalette'
 import { TILE_STEP_X } from '@src/game/models/kit/geometry'
 import type { FenceLineShape } from '@src/game/models/kit/fence'
 import type { TentShape } from '@src/game/models/parts/tentModel'
@@ -61,28 +62,31 @@ export const STUB_FENCE = {
   height: 0.18,
 } satisfies FenceLineShape
 
-/** 附属帐：中等、素帆布（`mini` 档），门朝左前 —— 对着主格的院子 */
+export const LINES = [BACK_FENCE, FRONT_FENCE, STUB_FENCE] as const
+export const ANNEX_FABRIC = tentFabricOf({
+  ...BASE_FABRIC, band: TURQUOISE, accent: [BASE_FABRIC.canvasShade, BASE_FABRIC.canvas],
+})
+export const ANNEX_VARIANT = 'home'
+export const ROLL_ANGLE = 1.36
 export const TENT2: TentShape = {
-  x: ANNEX_X - 0.08,
-  z: -0.2,
-  radius: 0.28,
-  height: 0.64,
+  x: ANNEX_X - 0.15,
+  z: -0.235,
+  radius: 0.345,
+  height: 0.68,
   sides: 12,
   poles: 5,
-  yaw: 0.72,
+  yaw: -Math.PI / 12,
 }
 
-/** 干草堆：两团草垛堆成一堆，摆在附属院靠主格那一侧 */
-export const HAY = { x: ANNEX_X - 0.42, z: 0.34, yaw: 0.35 } as const
-
-/** 小货摊：四根短柱扛一块斜板，棚下一只木筐装着青果 */
-export const STALL = { x: ANNEX_X + 0.36, z: 0.26, yaw: -0.25 } as const
+/** 草垛在通道边，货摊朝向前侧开口。 */
+export const HAY = { x: ANNEX_X - 0.5, z: 0.24, yaw: 0.35 } as const
+export const STALL = { x: ANNEX_X + 0.435, z: 0.033, yaw: -0.71 } as const
 
 /** 石火塘：石头围好了、还没点 —— 与主格的火堆一唱一和（圈的大小由 `pushFireRing` 一处定） */
-export const HEARTH2 = { x: ANNEX_X - 0.12, z: 0.6, baseY: 0.06 } as const
+export const HEARTH2 = { x: ANNEX_X - 0.115, z: 0.53, baseY: 0.06 } as const
 
 /** 火塘边的两根柴：劈好的，平码在塘边 */
-export const HEARTH2_LOGS = { x: ANNEX_X + 0.2, z: 0.68, yaw: 0.15 } as const
+export const HEARTH2_LOGS = { x: ANNEX_X + 0.23, z: 0.57, yaw: 0.1 } as const
 
 /**
  * 附属格三棵小松：全在东半边（帐篷与草筐在西半边），比主格的幼树小一号。
@@ -90,9 +94,9 @@ export const HEARTH2_LOGS = { x: ANNEX_X + 0.2, z: 0.68, yaw: 0.15 } as const
  */
 export const TREES: readonly TreeItem[] = [
   {
-    x: ANNEX_X + 0.48,
-    z: -0.52,
-    scale: 0.42,
+    x: ANNEX_X + 0.36,
+    z: -0.51,
+    scale: 0.4,
     yaw: 0.8,
     tone: 1,
     variant: 1,
@@ -103,9 +107,9 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.4,
   },
   {
-    x: ANNEX_X + 0.7,
-    z: 0.06,
-    scale: 0.34,
+    x: ANNEX_X + 0.63,
+    z: -0.32,
+    scale: 0.29,
     yaw: 2.4,
     tone: 1,
     variant: 0,
@@ -116,9 +120,9 @@ export const TREES: readonly TreeItem[] = [
     swayRate: 2.8,
   },
   {
-    x: ANNEX_X + 0.5,
-    z: 0.66,
-    scale: 0.3,
+    x: ANNEX_X + 0.54,
+    z: 0.46,
+    scale: 0.28,
     yaw: 4.1,
     tone: 0,
     variant: 1,
@@ -130,8 +134,11 @@ export const TREES: readonly TreeItem[] = [
   },
 ]
 
-/** 附属院两块散石：火塘边一块、草筐旁一块 */
-export const PEBBLES: readonly { readonly x: number; readonly z: number; readonly size: number }[] = [
-  { x: ANNEX_X - 0.53, z: 0.02, size: 0.036 },
-  { x: ANNEX_X - 0.01, z: 0.86, size: 0.028 },
-]
+/** 从主帐门毯绕过草垛，踏石穿过两格之间的开口。 */
+export const PEBBLES = [
+  { x: 0.53, z: 0.23, size: 0.078 },
+  { x: 0.68, z: 0.155, size: 0.068 },
+  { x: 0.835, z: 0.09, size: 0.08 },
+  { x: 0.97, z: 0.014, size: 0.056 },
+  { x: 1.105, z: -0.034, size: 0.068 },
+] as const

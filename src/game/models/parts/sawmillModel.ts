@@ -10,6 +10,7 @@ import { BASE_Y, PALETTE } from '@src/game/models/kit/palette'
 import { pushBeam, pushLog, pushSlab } from '@src/game/models/kit/primitives'
 import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
 import { pushPlankStackLayer } from '@src/game/models/parts/lumberWood'
+import { tri } from '@src/game/models/kit/light'
 
 const C = PALETTE
 
@@ -21,14 +22,14 @@ export interface SawmillShape {
   readonly yaw: number
 }
 
-/** 锯木架：两组 X 架沿 x 排开，每组两根圆杆在 y≈0.12 交叉，上半的 V 扛住原木 */
-const BUCK = { x: -0.05, gap: 0.12, foot: 0.08, head: 0.05, height: 0.2, radius: 0.011 } as const
+/** 两组 X 架的 V 口托住原木。 */
+const BUCK = { x: -0.058, gap: 0.161, foot: 0.11, head: 0.078, height: 0.239, radius: 0.019 } as const
 /** 原木：沿 x 横在 X 架的 V 上，左端探出一截 */
-const LOG = { from: -0.24, to: 0.02, y: 0.176, radius: 0.03 } as const
+const LOG = { from: -0.268, to: 0.069, y: 0.217, radius: 0.05 } as const
 /** 框锯：斜搭在原木上 —— 两根立杆加一根横梁的方框，锯片从框底伸进原木的锯口里 */
-const SAW = { x: -0.17, half: 0.05, radius: 0.007, railFrom: [0.23, 0.048], railTo: [0.34, 0.125] } as const
+const SAW = { x: -0.192, half: 0.143, blade: LOG.y + 0.033, top: 0.403 } as const
 /** 板堆：锯好的板码在原木右端，板长沿 z 放 */
-const PLANKS = { x: 0.09, z: 0, layers: 8, length: 0.15, width: 0.1 } as const
+const PLANKS = { x: 0.164, z: 0.024, layers: 8, length: 0.227, width: 0.14 } as const
 
 /** 锯木架两组 X 架与板堆层数：施工动画按这个数一件件码 */
 export const SAWMILL_FRAME_COUNT = 2
@@ -37,9 +38,9 @@ export const SAWMILL_PLANK_LAYERS = PLANKS.layers
 /** 局部坐标 → 世界坐标（y 不变换） */
 function frameAt(shape: SawmillShape): (lx: number, ly: number, lz: number) => Vec3 {
   const place = localFrame(shape.x, shape.z, shape.yaw)
-  return (lx, number, lz) => {
+  return (lx, y, lz) => {
     const [x, z] = place(lx, lz)
-    return [x, number, z]
+    return [x, y, z]
   }
 }
 
@@ -49,11 +50,10 @@ export function pushSawbuckFrame(
   colors: number[],
   shape: SawmillShape,
   index: number,
-  frames: number = SAWMILL_FRAME_COUNT,
 ): void {
-  if (index < 0 || index >= frames) return
+  if (index < 0 || index >= SAWMILL_FRAME_COUNT) return
   const at = frameAt(shape)
-  const lx = BUCK.x + (index - (frames - 1) / 2) * BUCK.gap
+  const lx = BUCK.x + (index - (SAWMILL_FRAME_COUNT - 1) / 2) * BUCK.gap
   for (const side of [-1, 1]) {
     pushBeam(
       positions,
@@ -71,14 +71,14 @@ export function pushSawbuckFrame(
 /** 锯木架：`frames` 是立起来的组数（建造态只立一组） */
 function pushSawbuck(positions: number[], colors: number[], shape: SawmillShape, frames: number): void {
   for (let index = 0; index < frames; index++) {
-    pushSawbuckFrame(positions, colors, shape, index, frames)
+    pushSawbuckFrame(positions, colors, shape, index)
   }
 }
 
 /** 原木：横在 X 架的 V 上（建造态还躺在地上） */
 function pushBuckLog(positions: number[], colors: number[], shape: SawmillShape, y: number, lz: number): void {
   const at = frameAt(shape)
-  pushLog(positions, colors, at(LOG.from, y, lz), at(LOG.to, y, lz), LOG.radius, 7, C.bark, false)
+  pushLog(positions, colors, at(LOG.from, y, lz), at(LOG.to, y, lz), LOG.radius, 8, C.bark, true)
 }
 
 /** 架在锯木架 V 上的那根原木：施工动画把它抬上架子时用 */
@@ -86,39 +86,22 @@ export function pushSawmillLog(positions: number[], colors: number[], shape: Saw
   pushBuckLog(positions, colors, shape, LOG.y, 0)
 }
 
-/** 框锯：两根立杆加一根横梁的方框斜搭着，锯片顺同一个斜度插进原木的锯口里 */
+/** 框锯横跨原木，锯片落在第一组 X 架外侧的锯口。 */
 export function pushFrameSaw(positions: number[], colors: number[], shape: SawmillShape): void {
   const at = frameAt(shape)
+  const { x, half, blade, top } = SAW
   for (const side of [-1, 1]) {
-    pushBeam(
-      positions,
-      colors,
-      at(SAW.x + side * SAW.half, SAW.railFrom[0], SAW.railFrom[1]),
-      at(SAW.x + side * SAW.half, SAW.railTo[0], SAW.railTo[1]),
-      SAW.radius,
-      C.woodLight,
-      5,
-      C.endGrain,
-    )
+    const z = side * half
+    pushBeam(positions, colors, at(x, blade - 0.024, z), at(x, top + 0.03, z), 0.016, C.woodDark, 6, C.endGrain)
+    pushBeam(positions, colors, at(x, top - 0.042, z), at(x, top - 0.018, z), 0.02, C.pennant, 6)
   }
-  pushBeam(
-    positions,
-    colors,
-    at(SAW.x - SAW.half, SAW.railTo[0], SAW.railTo[1]),
-    at(SAW.x + SAW.half, SAW.railTo[0], SAW.railTo[1]),
-    SAW.radius,
-    C.wood,
-    5,
-  )
-  pushSlab(
-    positions,
-    colors,
-    at(SAW.x, 0.23, 0.04),
-    [SAW.half - 0.008, 0.075, 0.0025],
-    shape.yaw,
-    C.woodDark,
-    0.59,
-  )
+  pushBeam(positions, colors, at(x, top, -half), at(x, top, half), 0.019, C.woodLight, 5)
+  pushSlab(positions, colors, at(x, blade + 0.021, 0), [0.013, 0.042, half * 2], shape.yaw, C.fishDark)
+  const normal: Vec3 = [-Math.cos(shape.yaw), 0, -Math.sin(shape.yaw)]
+  for (let i = 0; i < 10; i++) {
+    const z = (i / 5 - 1) * half
+    tri(positions, colors, at(x, blade, z), at(x, blade, z + half / 5), at(x, blade - 0.021, z + 0.02), C.snow, 1, normal)
+  }
 }
 
 /** 板堆的一层：`layer` 从底往上数 —— 施工动画一层层码时用 */
@@ -155,7 +138,7 @@ function pushPlanks(positions: number[], colors: number[], shape: SawmillShape, 
 
 /** 整片干活区：锯木架与原木、框锯、板堆 */
 export function pushSawmill(positions: number[], colors: number[], shape: SawmillShape): void {
-  pushSawbuck(positions, colors, shape, 2)
+  pushSawbuck(positions, colors, shape, SAWMILL_FRAME_COUNT)
   pushBuckLog(positions, colors, shape, LOG.y, 0)
   pushFrameSaw(positions, colors, shape)
   pushPlanks(positions, colors, shape, PLANKS.layers)
@@ -164,7 +147,7 @@ export function pushSawmill(positions: number[], colors: number[], shape: Sawmil
 /** 建造中的干活区：锯木架只立了一组、原木还躺在地上，板堆只码了底排 */
 export function pushSawmillRough(positions: number[], colors: number[], shape: SawmillShape): void {
   pushSawbuck(positions, colors, shape, 1)
-  pushBuckLog(positions, colors, shape, LOG.radius, 0.16)
+  pushBuckLog(positions, colors, shape, LOG.radius, 0.18)
   pushPlanks(positions, colors, shape, 1)
 }
 
