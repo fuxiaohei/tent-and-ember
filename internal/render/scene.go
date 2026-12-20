@@ -234,8 +234,10 @@ func (s *Scene) setTerrain(g *terrainSeasons) {
 	s.fadeSeconds = g.Constants.SeasonFadeSeconds
 	s.fade = newSeasonFade(layers, s.palette.lakePairSum, sim.IsFrozenSeason, s.fadeSeconds, s.season)
 	// P9.3 地形素材层：色板 + tiles 就绪后建场挂载（surfaceOf = 老纯色地板的配色，按格与季取）
-	surfaceOf := func(col, row int, terrain string) [3]float64 {
-		return s.palette.colorOf(sim.Terrain(terrain), col, row, s.seed, s.season)
+	surfaceOf := func(season string) TerrainSurfaceOf {
+		return func(col, row int, terrain string) [3]float64 {
+			return s.palette.colorOf(sim.Terrain(terrain), col, row, s.seed, sim.SeasonKind(season))
+		}
 	}
 	cells := make([]sim.TileCoord, 0, len(s.landCells)+len(s.waterCells))
 	cells = append(cells, s.landCells...)

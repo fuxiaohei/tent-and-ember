@@ -20,7 +20,7 @@ import {
   Scene,
   WebGPURenderer,
 } from 'three/webgpu'
-import { attribute, mix, uniform } from 'three/tsl'
+import { attribute, float, mix, uniform } from 'three/tsl'
 import { createGameWorld } from '@src/game/world/gameWorld'
 import {
   buildEdgeSegments,
@@ -34,6 +34,8 @@ import { isWaterTerrain } from '@src/game/core/hex/terrain'
 import { LINE_LAYER_Y } from '@src/game/models/layers'
 import { CameraRig } from '@src/game/render/cameraRig'
 import { createLakeMaterial, createLakePairSum } from '@src/game/render/lakeMaterial'
+import { createTerrainLayer } from '@src/game/render/sceneTerrain'
+import { terrainTileColorsOf } from '@src/game/models/terrain/tilePalette'
 import {
   buildLakeFlipAttributes,
   buildLakeShimmerAttributes,
@@ -128,8 +130,22 @@ try {
     }
     renderer.setClearColor(NIGHT_SKY, nightness)
     fillMaterial.colorNode = mix(attribute('color', 'vec3'), attribute('colorNext', 'vec3'), seasonBlend).mul(sceneTint)
-    scene.add(new Mesh(fill, fillMaterial))
+    const fillMesh = new Mesh(fill, fillMaterial)
+    fillMesh.renderOrder = -2 // P9.6 素材层 renderOrder -1 要压在 fill 上
+    scene.add(fillMesh)
     disposables.push(fill, fillMaterial)
+
+    // P9.6 素材层（G2 基准含 terrainField）：草叶花头 + 地表细节，静止帧 full fade
+    const terrainLayer = createTerrainLayer({
+      scene, grid, tiles, cells: [...landCells, ...waterCells],
+      seasonBlend, sceneTint,
+      sceneTime: uniform(0), frozen: float(0),
+    })
+    terrainLayer.setZoom(2) // LOD 全开（>0.96）
+    terrainLayer.recolorNow(shot.season, shot.snow ?? 0)
+    for (let i = 0; i < 20; i++) terrainLayer.advance(0.1) // 缓动落定（fade→1）
+    console.error("[ground-ref] terrainLayer bands:", terrainLayer.field?.bands?.length ?? terrainLayer.bands?.length, "visible:", terrainLayer.visible, "fade:", terrainLayer.fade?.value ?? "?")
+    disposables.push({ dispose: () => terrainLayer.dispose() })
 
     // 湖面：波光 / 翻色 / 冰面薄雪全量（createGroundLayer 同款）
     if (waterCells.length > 0) {

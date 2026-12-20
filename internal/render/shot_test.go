@@ -48,6 +48,10 @@ func TestGroundStaticCompare(t *testing.T) {
 	defer scene.Dispose()
 	host.scene = scene // 同包直绑（CreateScene 返回接口，测试要具体类型）
 	scene.setTerrain(loadTerrainGolden(t))
+	// P9.6 G2 对照：素材层 LOD 全开（TS ground-ref 同款 setZoom(2)）
+	if scene.terrain != nil {
+		scene.terrain.SetZoom(2)
+	}
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		return host.Node(cx)
@@ -67,6 +71,9 @@ func TestGroundStaticCompare(t *testing.T) {
 	}
 	for _, shot := range shots {
 		scene.fade.show(shot.season, shot.season, 0)
+		if scene.terrain != nil {
+			scene.terrain.RecolorNow(shot.season, 0)
+		}
 		scene.sceneTime = 0
 		settleFrames(t, app, scene)
 		img, err := app.GPUReadPixels("id:scene-gpu")
@@ -243,6 +250,10 @@ func TestAtmosphereCompare(t *testing.T) {
 	defer scene.Dispose()
 	host.scene = scene
 	scene.setTerrain(loadTerrainGolden(t))
+	// P9.6 G2 对照：素材层 LOD 全开（TS ground-ref 同款 setZoom(2)）
+	if scene.terrain != nil {
+		scene.terrain.SetZoom(2)
+	}
 	scene.SetTiles(tiles)
 
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {

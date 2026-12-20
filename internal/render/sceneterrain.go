@@ -42,22 +42,23 @@ type TerrainBandMount struct {
 
 // TerrainLayer 地形素材层：分带挂载 + LOD / 换季 / 阻挡的状态机。
 type TerrainLayer struct {
-	Field      *TerrainField
-	Mounts     []TerrainBandMount
-	Season     string // 当前季
-	NextSeason string
-	Snow       float64
-	Fade       float64 // LOD 淡入（fade/grow uniform）
-	Enabled    bool
-	Visible    bool
-	zoom       float64
-	fadeReady  bool
-	targetFade float64
-	surfaceOf  TerrainSurfaceOf
+	Field       *TerrainField
+	Mounts      []TerrainBandMount
+	Season      string // 当前季
+	NextSeason  string
+	Snow        float64
+	Fade        float64 // LOD 淡入（fade/grow uniform）
+	ColorsDirty bool    // recolor/settle 后 GPU colors 要重传
+	Enabled     bool
+	Visible     bool
+	zoom        float64
+	fadeReady   bool
+	targetFade  float64
+	surfaceOf   func(season string) TerrainSurfaceOf
 }
 
 // NewTerrainLayer 建层（TS createTerrainLayer）：建场 + 两份颜色初写。
-func NewTerrainLayer(cells []sim.TileCoord, terrainOf func(col, row int) string, seed uint32, blocked func() map[string]bool, density float64, surfaceOf TerrainSurfaceOf) *TerrainLayer {
+func NewTerrainLayer(cells []sim.TileCoord, terrainOf func(col, row int) string, seed uint32, blocked func() map[string]bool, density float64, surfaceOf func(season string) TerrainSurfaceOf) *TerrainLayer {
 	season := "spring"
 	palette := TerrainTileColorsOf(season, false)
 	field := BuildTerrainField(cells, terrainOf, seed, blocked, density, palette)
@@ -78,8 +79,8 @@ func NewTerrainLayer(cells []sim.TileCoord, terrainOf func(col, row int) string,
 		})
 	}
 	layer.applyBloom(season)
-	layer.Field.Recolor("now", palette, 0, surfaceOf)
-	layer.Field.Recolor("next", palette, 0, surfaceOf)
+	layer.Field.Recolor("now", palette, 0, surfaceOf(season))
+	layer.Field.Recolor("next", palette, 0, surfaceOf(season))
 	layer.refreshTarget()
 	return layer
 }
@@ -187,33 +188,36 @@ func (l *TerrainLayer) SetBlocked(next map[string]bool) {
 	}
 	// 新带的颜色是占位色：两份各按当前 / 换之后的季与雪量补上
 	paletteNow := TerrainTileColorsOf(l.Season, false)
-	l.Field.Recolor("now", paletteNow, l.Snow, l.surfaceOf)
+	l.Field.Recolor("now", paletteNow, l.Snow, l.surfaceOf(l.Season))
 	paletteNext := TerrainTileColorsOf(l.NextSeason, false)
-	l.Field.Recolor("next", paletteNext, l.Snow, l.surfaceOf)
+	l.Field.Recolor("next", paletteNext, l.Snow, l.surfaceOf(l.NextSeason))
 	l.applyBloom(l.NextSeason)
 }
 
 // RecolorNext 换季：写「换之后」那份色，淡变走共享的 seasonBlend。
 func (l *TerrainLayer) RecolorNext(season string) {
+	l.ColorsDirty = true
 	l.NextSeason = season
 	palette := TerrainTileColorsOf(season, false)
-	l.Field.Recolor("next", palette, l.Snow, l.surfaceOf)
+	l.Field.Recolor("next", palette, l.Snow, l.surfaceOf(season))
 	l.applyBloom(season)
 }
 
 // RecolorNow 直切重上色（积雪逐小时变）：两份一起写当前色。
 func (l *TerrainLayer) RecolorNow(season string, snow float64) {
+	l.ColorsDirty = true
 	l.Season = season
 	l.NextSeason = season
 	l.Snow = snow
 	palette := TerrainTileColorsOf(season, false)
-	l.Field.Recolor("now", palette, snow, l.surfaceOf)
-	l.Field.Recolor("next", palette, snow, l.surfaceOf)
+	l.Field.Recolor("now", palette, snow, l.surfaceOf(season))
+	l.Field.Recolor("next", palette, snow, l.surfaceOf(season))
 	l.applyBloom(season)
 }
 
 // Settle 淡变收尾：把「后」按进度落成「前」（与地面 / 树同一条接）。
 func (l *TerrainLayer) Settle(t float64) {
+	l.ColorsDirty = true
 	settlePair := func(now, next []float32) {
 		for index := range now {
 			now[index] += (next[index] - now[index]) * float32(t)

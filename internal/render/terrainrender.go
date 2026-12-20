@@ -150,6 +150,16 @@ func (r *sceneRenderer) drawTerrainLayer(dev *gpu.Device, pass *gpu.RenderPass, 
 	if r.terrainLayer == nil || !r.terrainLayer.Visible {
 		return
 	}
+	// recolor/settle 后重传 colors/colorsNext（GPU 缓冲）
+	if r.terrainLayer.ColorsDirty {
+		r.terrainLayer.ColorsDirty = false
+		for i := range r.terrainBands {
+			band := &r.terrainBands[i]
+			src := &r.terrainLayer.Field.Bands[i]
+			dev.WriteBuffer(band.surface.colors, 0, packFloats(src.Colors))
+			dev.WriteBuffer(band.surface.colorsNext, 0, packFloats(src.ColorsNext))
+		}
+	}
 	fade := float32(r.terrainLayer.Fade)
 	tint := [4]float32{float32(anim.dayTint[0]), float32(anim.dayTint[1]), float32(anim.dayTint[2]), fade}
 	dev.WriteBuffer(r.terrainDrawBuf, 0, encodeDraw(nil, identityMat4, tint))

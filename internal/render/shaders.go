@@ -1058,8 +1058,10 @@ fn vs_main(in: BladeVIn, inst: BladeInstance) -> VOut {
   // 注意：TS 是 positionLocal.add(offset)（offset 被 instanceMatrix 的 yaw 旋转），
   // 这里在世界空间加（bladeLean 已预旋到世界 xz：leanX=cos(yaw)×lean）——语义待 G2 截图对照定夺。
   let grow = draw_u.tint.a;
-  let local = in.pos * vec3<f32>(1.0, grow, 1.0);
-  let world = model * vec4<f32>(local, 1.0) + vec4<f32>(offset * grow, 0.0);
+  // G2 定夺（P9.6）：TS 是 positionLocal.add(offset) 后经 instanceMatrix——offset 被 yaw 旋转
+  // （bladeLean 的 leanX/leanZ 预旋到世界，在 local 加会被转两次=TS 的真实视觉）。对齐 TS。
+  let local = in.pos * vec3<f32>(1.0, grow, 1.0) + offset * grow;
+  let world = model * vec4<f32>(local, 1.0);
   out.clip = camera.view_proj * world;
   let a = mix(inst.color_a, inst.color_a_next, anim.season_blend);
   let b = mix(inst.color_b, inst.color_b_next, anim.season_blend);
