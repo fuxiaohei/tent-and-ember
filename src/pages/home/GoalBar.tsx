@@ -1,7 +1,7 @@
 /**
  * 目标条：时间栏与资源栏之间的一条按钮，始终写着下一个目标。
- * 整条是一颗按钮，点开正下方的镇志面板（与底部面板互斥，Esc 收起）；
- * 建镇后主行跟踪 AGE III 里程碑与建城进度，末尾镇志图标开建镇 / 建城总结弹框。
+ * 整条是一颗按钮，点开正下方的日记面板（与底部面板互斥，Esc 收起）；
+ * 建镇后主行跟踪 AGE III 里程碑与建城进度，末尾日记图标开建镇 / 建城总结弹框。
  */
 import { Show } from 'solid-js'
 import { DAY_GAME_SECONDS } from '@src/game/core/balance'
@@ -16,14 +16,14 @@ interface GoalBarProps {
   readonly goal: GoalView
   /** 当前纪元：收尾句按它选 */
   readonly age: number
-  /** 已建镇：标题切 AGE III，末尾显示镇志 / 总结按钮 */
+  /** 已建镇：标题切 AGE III，末尾显示日记 / 总结按钮 */
   readonly founded: boolean
   readonly chronicle: ChronicleView
   /** 这条愿望（还在等的那条）：第二行按它写 */
   readonly petition: PetitionView | null
   readonly open: boolean
   readonly onOpen: (open: boolean) => void
-  /** 镇志图标：点开建镇总结弹框 */
+  /** 日记图标：点开建镇总结弹框 */
   readonly onOpenReport: () => void
 }
 
@@ -112,8 +112,8 @@ export function GoalBar(props: GoalBarProps) {
           <button
             type="button"
             class="home_goal-report"
-            aria-label={strings.goals.founded}
-            title={strings.goals.founded}
+            aria-label={strings.goals.founded(props.age)}
+            title={strings.goals.founded(props.age)}
             onClick={() => props.onOpenReport()}
           >
             <IconChronicle size={16} />

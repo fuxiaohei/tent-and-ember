@@ -1,5 +1,5 @@
 /**
- * 镇志面板：左栏是选中任务的介绍（默认当前任务；放下营地不是清单行，走 `campIntro`），右栏是
+ * 日记面板（小镇日记 / 小城日记，按 age 演进）：左栏是选中任务的介绍（默认当前任务；放下营地不是清单行，走 `campIntro`），右栏是
  * 当前纪元的任务清单 —— 上一 age 没达成的顺延排头，达成带日期、没达成带经验；标题计数与清单同源。
  * 挂在目标条正下方，由目标条开合。
  */
@@ -76,9 +76,9 @@ export function ChroniclePanel(props: ChroniclePanelProps) {
   }
 
   return (
-    <div class="home_chron" role="group" aria-label={strings.chronicle.title}>
+    <div class="home_chron" role="group" aria-label={strings.chronicle.title(props.age)}>
       <div class="home_chron-title">
-        {strings.chronicle.title} · {strings.chronicle.count(done(), list().length)}
+        {strings.chronicle.title(props.age)} · {strings.chronicle.count(done(), list().length)}
       </div>
       <div class="home_chron-cols">
         <div class="home_chron-detail">

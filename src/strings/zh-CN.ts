@@ -246,7 +246,7 @@ export const zhCN = {
     },
   },
 
-  /** 时间栏下面的目标条与它展开的镇志面板 */
+  /** 时间栏下面的目标条与它展开的日记面板 */
   /** 年度节庆 */
   festival: {
     name: {
@@ -337,8 +337,8 @@ export const zhCN = {
       2: '经验攒满就能建镇',
       3: '完成 AGE III 目标就能建城',
     },
-    /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
-    founded: '镇志',
+    /** 建镇之后目标条末尾的日记图标（点开总结弹框）；名字按 age 演进 */
+    founded: (age: number) => (age >= 3 ? '小城日记' : '小镇日记'),
     /** AGE III 标题与收尾完成句 */
     age3: {
       title: 'AGE III',
@@ -534,9 +534,9 @@ export const zhCN = {
     placeholder: '镇子照片',
   },
 
-  /** 目标条展开的镇志面板 */
+  /** 目标条展开的日记面板；名字按 age 演进（小镇→小城） */
   chronicle: {
-    title: '镇志',
+    title: (age: number) => (age >= 3 ? '小城日记' : '小镇日记'),
     age1: 'AGE I',
     age2: 'AGE II',
     age3: 'AGE III',

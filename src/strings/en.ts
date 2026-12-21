@@ -453,7 +453,7 @@ export const en = {
       3: 'Complete the AGE III goals to finish the town',
     } satisfies Record<1 | 2 | 3, string>,
     /** 建镇之后目标条末尾的镇志图标（点开总结弹框） */
-    founded: 'Chronicle',
+    founded: (age: number): string => (age >= 3 ? 'City Diary' : 'Town Diary'),
     /** AGE III 标题与收尾完成句 */
     age3: {
       title: 'AGE III',
@@ -648,7 +648,7 @@ export const en = {
 
   /** 目标条展开的镇志面板 */
   chronicle: {
-    title: 'Chronicle',
+    title: (age: number): string => (age >= 3 ? 'City Diary' : 'Town Diary'),
     age1: 'AGE I',
     age2: 'AGE II',
     age3: 'AGE III',
