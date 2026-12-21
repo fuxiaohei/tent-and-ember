@@ -19,6 +19,7 @@ import {
   EXPERIENCE_SETTLE_HOUR,
   EXPERIENCE_STARVE_HOURS,
   EXPERIENCE_UPKEEP_HOURS,
+  LAND_CARD_IDS,
   TECH_SPECS,
   type MilestoneId,
   type TechId,
@@ -28,9 +29,9 @@ import type { ResourceKind } from '@src/game/core/resources'
 import type { TechState } from '@src/game/world/schema'
 
 const AGE2_TECH_IDS: ReadonlySet<TechId> = new Set(TECH_SPECS.map((entry) => entry.id))
-/** 8 张常规 AGE III 科技卡：`land1`（拓土）不计入经验上限 */
+/** 8 张常规 AGE III 科技卡：拓土卡（land1 / land2）不计入经验上限 */
 const AGE3_REGULAR_TECH_IDS: ReadonlySet<TechId> = new Set(
-  AGE3_TECH_SPECS.filter((entry) => entry.id !== 'land1').map((entry) => entry.id),
+  AGE3_TECH_SPECS.filter((entry) => !LAND_CARD_IDS.includes(entry.id)).map((entry) => entry.id),
 )
 
 /**
@@ -56,7 +57,7 @@ export function age2Unlocks(sites: readonly BuildSite[], tech: TechState | null)
   return (sites.some((site) => site.building === 'market') ? 1 : 0) + techCount
 }
 
-/** AGE III 的解锁项数：已买下的 8 张常规 AGE III 科技（`land1` 不算） */
+/** AGE III 的解锁项数：已买下的 8 张常规 AGE III 科技（拓土卡不算） */
 export function age3Unlocks(tech: TechState | null): number {
   return new Set(tech?.owned.filter((id) => AGE3_REGULAR_TECH_IDS.has(id)) ?? []).size
 }

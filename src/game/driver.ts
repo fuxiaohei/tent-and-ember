@@ -38,6 +38,7 @@ const MAX_FRAME_MS = 250
 
 import { selectionOf } from './driver/selection'
 import { parcelGeometry, unlockReveal } from '@src/game/core/hex/parcels'
+import { sheepPensOf } from '@src/game/core/hex/sheepPen'
 import { DEFAULT_MAP_SIZE, mapSizeOfFrame } from '@src/game/core/hex/mapSize'
 import { REVEAL_FULL } from '@src/game/render/reveal'
 import type { GameDriver, GameDriverOptions, GameEvent, TileSelection } from './driver/types'
@@ -95,6 +96,8 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
   let revealResume: GameSpeed = DEFAULT_SPEED
   /** 上一次见到的地块数：变多就是拓土那一拍 */
   let parcelsSeen = lastView.parcels.length
+  /** 羊圈名单的钥匙：seed + 解锁名单 + 图幅，变了才重摆 */
+  let sheepPenKey = ''
   /** 地图整副要换（拓土 / 读档）：场景可能还没挂好，帧同步里补换 */
   let mapDirty = false
   let cameraMode: CameraMode = 'pan'
@@ -419,6 +422,12 @@ export function createGameDriver(options: GameDriverOptions): GameDriver {
         revealElapsed = -1
         world.input.speed = revealResume
       }
+    }
+    // 羊圈随解锁挂：显形演出期间不摆（羊会站在还没显形的格上），演完下一帧补
+    const penKey = `${next.grid.seed}|${next.parcels.join(',')}|${next.grid.frame.cols}`
+    if (penKey !== sheepPenKey && revealElapsed < 0) {
+      sheepPenKey = penKey
+      scene?.setSheepPens(sheepPensOf(next.grid.seed, next.tiles, next.parcels, next.grid.frame))
     }
     const changed = next !== lastView
     if (changed) lastView = next

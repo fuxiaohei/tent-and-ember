@@ -61,6 +61,7 @@ const TECH_ICONS: Record<TechId, Component<IconProps>> = {
   machinery: IconMachinery,
   'stone-roads': IconStoneRoad,
   land1: IconLand,
+  land2: IconLand,
 }
 
 /** 玉米卡的产量加成：比莓果多几成，从数值表的倍率算 */

@@ -213,7 +213,6 @@
           ]
         }
       ],
-      "EXPANSION_SALT": 608135816,
       "AGE3_TECH_SPECS": [
         {
           "id": "cabbage-head",
@@ -343,9 +342,22 @@
               "amount": 400
             }
           ]
+        },
+        {
+          "id": "land2",
+          "cost": [
+            {
+              "kind": "coin",
+              "amount": 600
+            }
+          ]
         }
       ],
       "TECH_CARD_SLOTS": 3,
+      "LAND_CARD_IDS": [
+        "land1",
+        "land2"
+      ],
       "PLANTING_INTERVAL_GAME_DAYS": 5,
       "PLANTING_SPARSE_GAME_DAYS": 8,
       "PLANTING_DENSE_GAME_DAYS": 12,
@@ -561,6 +573,52 @@
               4
             ]
           }
+        }
+      },
+      "MEADOW_PROFILES": {
+        "small": {
+          "forestPerPatch": 90,
+          "forestPatchMin": 0,
+          "forestPatchMax": 0,
+          "lakeTiles": [
+            6,
+            12
+          ],
+          "stoneTiles": [
+            0,
+            0
+          ],
+          "lakePatchMin": 3,
+          "lakeTilesPerPiece": 5,
+          "lakeCenterDistance": 4,
+          "stoneCenterDistanceSteps": [
+            5,
+            4,
+            4,
+            3
+          ]
+        },
+        "medium": {
+          "forestPerPatch": 90,
+          "forestPatchMin": 0,
+          "forestPatchMax": 0,
+          "lakeTiles": [
+            10,
+            20
+          ],
+          "stoneTiles": [
+            0,
+            0
+          ],
+          "lakePatchMin": 5,
+          "lakeTilesPerPiece": 8,
+          "lakeCenterDistance": 6,
+          "stoneCenterDistanceSteps": [
+            7,
+            6,
+            5,
+            4
+          ]
         }
       },
       "FLAT_SHARE_MIN": 0.25,

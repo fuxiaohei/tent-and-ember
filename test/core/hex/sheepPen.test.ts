@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GLOBAL_FRAME, buildParcelLand } from '@src/game/core/hex/parcels'
-import { buildSheepPen } from '@src/game/core/hex/sheepPen'
+import { buildSheepPen, sheepPensOf } from '@src/game/core/hex/sheepPen'
 import { inFrame, neighbors, tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { isForestElement, type TileInfo, type TileMap } from '@src/game/core/hex/tiles'
 
@@ -54,7 +54,14 @@ function connected(cells: readonly TileCoord[]): boolean {
 }
 
 describe('羊圈选址', () => {
-  it('第三、第四块地各能立一个圈：4–6 格连通的草地，树墙边不立栏、其余边全立栏，3–5 只羊都在本块圈内', () => {
+  it('sheepPensOf：只摆已解锁的第三 / 四块，没买下的块不摆', () => {
+    const { tiles } = landOf('standard')
+    expect(sheepPensOf(SEED, tiles, ALL_OWNED).map((pen) => pen.parcel)).toEqual([3, 4])
+    expect(sheepPensOf(SEED, tiles, [0, 1])).toEqual([])
+    expect(sheepPensOf(SEED, tiles, [0, 1, 2]).map((pen) => pen.parcel)).toEqual([3])
+    expect(sheepPensOf(SEED, tiles, [0, 3]).map((pen) => pen.parcel)).toEqual([4])
+  })
+  it('第三、第四块地各能立一个圈：4–6 格连通的草地，树墙边不立栏、其余边全立栏，6–10 只羊都在本块圈内', () => {
     for (const terrain of ['standard', 'forest', 'lake', 'stone'] as const) {
       const { tiles } = landOf(terrain)
       for (const parcel of PEN_PARCELS) {
@@ -107,7 +114,7 @@ describe('羊圈选址', () => {
                 labeled.has(`${tileKey(coord)}:${edge}`) === tree &&
                 fenced.has(`${tileKey(coord)}:${edge}`) === !tree,
             ),
-          sheep: pen.sheep.length >= 3 && pen.sheep.length <= 5,
+          sheep: pen.sheep.length >= 6 && pen.sheep.length <= 10,
           sheepInside: pen.sheep.every((sheep) => inPen.has(tileKey(sheep.cell))),
           centerInside: pen.cells.some((cell) => tileKey(cell) === tileKey(pen.center)),
         }).toEqual({

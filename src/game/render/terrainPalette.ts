@@ -39,6 +39,15 @@ export const DEEPLAKE_FROZEN = '#a9d3e8'
 const FLAT_EARTH_SALT = 0x68e31da4
 /** 浅水深一档判定的盐值：和土黄那条流分开 */
 const LAKE_DEEPEN_SALT = 0x9e3779b1
+/** 草甸深一档判定的盐值：和土黄 / 湖水两条流分开 */
+const MEADOW_EARTH_SALT = 0x85ebca6b
+
+/** 草甸的第二种配色：稍深的浅草绿，和底色 50/50 混着铺 */
+export const MEADOW_EARTH = '#cfe6a4'
+export const MEADOW_AUTUMN = '#f6f2c4'
+export const MEADOW_EARTH_AUTUMN = '#ece4ac'
+export const MEADOW_WINTER = '#eaf4f6'
+export const MEADOW_EARTH_WINTER = '#dcebee'
 
 /** 这一格 flat 是不是土黄（按格哈希五五开） */
 function isFlatEarth(col: number, row: number, seed: number): boolean {
@@ -48,6 +57,11 @@ function isFlatEarth(col: number, row: number, seed: number): boolean {
 /** 这一格 lake 是不是稍深那一档（按格哈希五五开） */
 function isLakeDeepen(col: number, row: number, seed: number): boolean {
   return hash2(col, row, seed ^ LAKE_DEEPEN_SALT) < 0.5
+}
+
+/** 这一格 meadow 是不是深草绿那一档（按格哈希五五开） */
+function isMeadowEarth(col: number, row: number, seed: number): boolean {
+  return hash2(col, row, seed ^ MEADOW_EARTH_SALT) < 0.5
 }
 
 /** 十六进制 → 顶点色用的线性三元组；同色只转一次 */
@@ -88,6 +102,13 @@ export function colorOf(
   }
   if (terrain === 'deeplake') {
     return rgbOf(isFrozenSeason(season) ? DEEPLAKE_FROZEN : TERRAIN_COLORS.deeplake)
+  }
+  // 草甸两档斑驳：秋 / 冬各换一套淡色，明暗顺序不动
+  if (terrain === 'meadow') {
+    const earth = isMeadowEarth(col, row, seed)
+    if (season === 'autumn') return rgbOf(earth ? MEADOW_EARTH_AUTUMN : MEADOW_AUTUMN)
+    if (season === 'winter') return rgbOf(earth ? MEADOW_EARTH_WINTER : MEADOW_WINTER)
+    return rgbOf(earth ? MEADOW_EARTH : TERRAIN_COLORS.meadow)
   }
   const color = seasonalTerrainColor(terrain, season)
   return [color.r, color.g, color.b]

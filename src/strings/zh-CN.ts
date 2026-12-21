@@ -629,6 +629,7 @@ export const zhCN = {
         machinery: '机械',
         'stone-roads': '石板路',
         land1: '开拓土地',
+        land2: '牧野开地',
       },
       blurb: {
         'tree-planting': '伐木场可以补种树',
@@ -639,6 +640,7 @@ export const zhCN = {
         'dig-stone': '采石场可以升级成石料场',
         'tool-forge': '解锁工坊',
         land1: '解锁第二片地图',
+        land2: '解锁第三片地图（牧野）',
       },
       cornBlurb: (percent: number) => `种植园可以种玉米：每块田多产 ${percent}% 食物`,
       taxBlurb: (people: number, coins: number) => `每 ${people} 人每天 ${coins} 金币`,

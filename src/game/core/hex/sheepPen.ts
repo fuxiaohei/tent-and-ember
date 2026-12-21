@@ -45,8 +45,8 @@ export interface SheepPen {
 
 const CELL_COUNT_MIN = 4
 const CELL_COUNT_MAX = 6
-const SHEEP_COUNT_MIN = 3
-const SHEEP_COUNT_MAX = 5
+const SHEEP_COUNT_MIN = 6
+const SHEEP_COUNT_MAX = 10
 
 const CELL_COUNT_SALT = 0x51ee1
 const SHEEP_COUNT_SALT = 0x51ee2
@@ -255,4 +255,23 @@ export function buildSheepPen(
     treeEdges: boundary.trees,
     sheep,
   }
+}
+
+/** 摆羊圈的地块（1 起）：第三、第四块 */
+export const SHEEP_PEN_PARCELS: readonly number[] = [3, 4]
+
+/** 按解锁名单（0 起 id）摆羊圈：没买下的块不摆；选址找不到贴林草地的那块跳过 */
+export function sheepPensOf(
+  seed: number,
+  tiles: TileMap,
+  owned: readonly number[],
+  frame: TileFrame = globalFrameOf(DEFAULT_MAP_SIZE),
+): readonly SheepPen[] {
+  const pens: SheepPen[] = []
+  for (const parcel of SHEEP_PEN_PARCELS) {
+    if (!owned.includes(parcel - 1)) continue
+    const pen = buildSheepPen(seed, tiles, parcel, frame)
+    if (pen !== null) pens.push(pen)
+  }
+  return pens
 }

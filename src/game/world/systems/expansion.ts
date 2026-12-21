@@ -1,5 +1,4 @@
-/**
- * 拓土：`land1` 买下后把下一块地从「锁着」翻成「已解锁」。
+/** 拓土：`land1` / `land2` 买下后把下一块地从「锁着」翻成「已解锁」。
  * 四块地的数据开局就全量算好，解锁只换 `Tiles` 的放行范围、长出 `Grid` 的形状；
  * 方向与补丁照 seed 预计算（`core/hex/parcels.ts`），不重算。
  */
@@ -26,8 +25,9 @@ import {
   Tiles,
 } from '@src/game/world/schema'
 
-/** 本版只开第二块（右上 / 左下按方向），第三、四块留给后续 */
-const UNLOCK_STEP = 1
+/** land1 开第二块、land2 开第三块（牧野）；第四块留给后续 */
+const unlockStepOf = (owned: readonly string[]): number | null =>
+  owned.includes('land2') ? 2 : owned.includes('land1') ? 1 : null
 
 export const unlockLand = System(
   'Game/UnlockLand',
@@ -46,8 +46,9 @@ export const unlockLand = System(
   ({ resources }) => {
     const expansion = resources.expansion.get()
     const tech = resources.tech.get()
-    if (tech === null || !tech.owned.includes('land1')) return
-    const nextId = expansionOrder(expansion.direction)[UNLOCK_STEP]!
+    const step = tech === null ? null : unlockStepOf(tech.owned)
+    if (step === null) return
+    const nextId = expansionOrder(expansion.direction)[step]!
     if (expansion.parcels.includes(nextId)) return
     const parcels = [...expansion.parcels, nextId]
     const currentGrid = resources.grid.get()

@@ -23,7 +23,7 @@ import { tileKey, type TileCoord } from '@src/game/core/hex/coords'
 import { DEFAULT_MAP_SIZE, isMapSize, type MapSize } from '@src/game/core/hex/mapSize'
 import { tileResourcesOf } from '@src/game/core/hex/props'
 import { formatResource } from '@src/game/core/resources'
-import { buildSheepPen, type SheepPen } from '@src/game/core/hex/sheepPen'
+import { sheepPensOf, type SheepPen } from '@src/game/core/hex/sheepPen'
 import { strings } from '@src/strings'
 import { Dropdown } from '@src/ui/Dropdown'
 import { seasonOptions } from '@src/ui/seasonOptions'
@@ -36,8 +36,6 @@ import { MiniMap } from '@src/pages/start/MiniMap'
 import { buildPreviewMap } from '@src/pages/map/previewMap'
 
 const DEFAULT_SEED = 20261113
-/** 羊圈放在第三、第四块地 */
-const SHEEP_PEN_PARCELS = [3, 4] as const
 
 export const MapView: Component = () => {
   const querySize = new URLSearchParams(window.location.search).get('size')
@@ -100,15 +98,9 @@ export const MapView: Component = () => {
   const weatherNow = (): Weather =>
     weather() === 'auto' || weather() === 'paused' ? DEFAULT_WEATHER : (weather() as Weather)
 
-  /** 第三、第四块地各选一处羊圈 */
-  const penPlans = (): readonly SheepPen[] => {
-    const plans: SheepPen[] = []
-    for (const parcel of SHEEP_PEN_PARCELS) {
-      const plan = buildSheepPen(seed(), map().tiles, parcel, map().shape.frame)
-      if (plan !== null) plans.push(plan)
-    }
-    return plans
-  }
+  /** 第三、第四块地各选一处羊圈（展示页四块全解锁） */
+  const penPlans = (): readonly SheepPen[] =>
+    sheepPensOf(seed(), map().tiles, [0, 1, 2, 3], map().shape.frame)
 
   /** 整副重挂（seed / 地形变了）：幕后建好再一帧换掉，不闪白 */
   const rebuild = (): void => {

@@ -28,8 +28,8 @@ describe('拓土几何', () => {
       const second = Array.from({ length: 20 }, (_, seed) => expansionOf(seed + 1))
       expect({
         stable: first.every((direction, index) => direction === second[index]),
-        both: new Set(first).size,
-      }).toEqual({ stable: true, both: 2 })
+        allCw: first.every((direction) => direction === 'cw'),
+      }).toEqual({ stable: true, allCw: true })
     }
 
     const geometry = parcelGeometry(3, 'cw')

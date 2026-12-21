@@ -761,6 +761,7 @@ export const en = {
         machinery: 'Machinery',
         'stone-roads': 'Stone roads',
         land1: 'New lands',
+        land2: 'Meadow lands',
       } satisfies Record<TechId, string>,
       blurb: {
         'tree-planting': 'Lumber camps can replant trees',
@@ -771,6 +772,7 @@ export const en = {
         'dig-stone': 'Quarries can upgrade to stone yards',
         'tool-forge': 'Unlocks the workshop',
         land1: 'Unlocks a second map',
+        land2: 'Unlocks a third map (meadow)',
       } satisfies Record<Exclude<TechId, 'tax' | 'corn' | 'machinery' | 'stone-roads'>, string>,
       /** 玉米卡的一句话：产量加成从数值表传入 */
       cornBlurb: (percent: number) =>

@@ -3,7 +3,7 @@
  * 纯数据计算（形状 / 走廊 / 显形序 / 土地合成），不依赖 three / DOM；
  * 游戏世界与 map 展示页共用这一份，样例在 `pages/map/previewMap.ts`。
  */
-import { EXPANSION_SALT, TERRAIN_PROFILES, type TerrainKind } from '@src/game/core/balance'
+import { TERRAIN_PROFILES, MEADOW_PROFILES, type TerrainKind } from '@src/game/core/balance'
 import { DEFAULT_MAP_SIZE, globalFrameOf, mapFrameOf, type MapSize } from '@src/game/core/hex/mapSize'
 import {
   inFrame,
@@ -24,7 +24,6 @@ import { buildRocks } from '@src/game/core/hex/rocks'
 import { buildDeposits } from '@src/game/core/hex/deposits'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import { buildFish, type FishStock } from '@src/game/core/hex/fish'
-import { mixSeed, mulberry32 } from '@src/game/core/random'
 
 /** 默认尺寸（small）的 2×2 总图帧 */
 export const GLOBAL_FRAME: TileFrame = globalFrameOf(DEFAULT_MAP_SIZE)
@@ -47,9 +46,9 @@ export function expansionOrder(direction: ExpansionDirection): readonly number[]
   return direction === 'cw' ? [0, 1, 2, 3] : [0, 3, 2, 1]
 }
 
-/** 方向由 seed 摇定：顺 / 逆各一半；同 seed 永远同向 */
-export function expansionOf(seed: number): ExpansionDirection {
-  return mulberry32(mixSeed(seed, EXPANSION_SALT))() < 0.5 ? 'cw' : 'ccw'
+/** 新档恒顺时针（0→1→2→3）；旧档方向已存存档，读档不重摇 */
+export function expansionOf(_seed: number): ExpansionDirection {
+  return 'cw'
 }
 
 const keyOf = (frame: TileFrame, coord: TileCoord): number => localKey(frame, coord.col, coord.row)
@@ -628,20 +627,29 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
 
   // 主岛在单块本地帧合成再平移；新块按「base + 补丁」合成
   const regions: { tiles: TerrainTile[]; seed: number; parcel: number }[] = []
+  // 牧野 = 解锁序第三块（两环都 position 2）；旧档第三块始终锁着，故已解锁块逐格不变
+  const meadowProfile = MEADOW_PROFILES[size]
+  const asMeadow = (parcel: number, tiles: readonly TerrainTile[]): TerrainTile[] =>
+    tiles.map((tile) =>
+      parcel === 3 && (tile.terrain === 'flat' || tile.terrain === 'grass')
+        ? { ...tile, terrain: 'meadow' as const }
+        : { ...tile },
+    )
   for (const id of owned) {
     // 地块序号 = 解锁环位次 + 1（1 = 主岛）；补丁跟着新块
     const parcel = geometry.order.indexOf(id) + 1
+    const regionProfile = parcel === 3 ? meadowProfile : profile
     if (id === order[0]) {
       const local = shapeMap(gridFrame, options.seed + id)
       const localTerrain = buildTerrain(
         gridFrame,
         local.inside,
         options.seed + id,
-        profile,
+        regionProfile,
       )
       const origin = originsOf(gridFrame)[id]!
       const region: TerrainTile[] = []
-      for (const tile of localTerrain.tiles) {
+      for (const tile of asMeadow(parcel, localTerrain.tiles)) {
         region.push({ ...tile, col: tile.col + origin.col, row: tile.row + origin.row })
       }
       regions.push({ tiles: region, seed: options.seed + id, parcel })
@@ -649,8 +657,8 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
     }
     const compose = new Set<number>(geometry.bases[id]!)
     if (patchOn) for (const key of patchByOwner.get(id) ?? []) compose.add(key)
-    const composed = buildTerrain(frame, compose, options.seed + id, profile)
-    regions.push({ tiles: composed.tiles.slice(), seed: options.seed + id, parcel })
+    const composed = buildTerrain(frame, compose, options.seed + id, regionProfile)
+    regions.push({ tiles: asMeadow(parcel, composed.tiles.slice()), seed: options.seed + id, parcel })
   }
 
   const tilesByKey = new Map<number, TerrainTile>()
@@ -688,7 +696,7 @@ export function buildParcelLand(options: ParcelLandOptions): ParcelLand {
   const depositForbidden = new Set<number>(patchKeys)
   for (const key of clearKeys) depositForbidden.add(key)
   const deposits = regions.flatMap((region, index) =>
-    index === 0
+    index === 0 || region.parcel === 3
       ? []
       : buildDeposits({
           frame,

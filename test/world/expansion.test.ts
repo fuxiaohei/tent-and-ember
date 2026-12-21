@@ -6,6 +6,7 @@ import { buildBlock } from '@src/game/core/construction'
 import { roadPath } from '@src/game/core/hex/roads'
 import {
   GLOBAL_FRAME,
+  expansionOrder,
   parcelGeometry,
   patchCorridor,
   unlockCells,
@@ -81,6 +82,55 @@ describe('拓土：买地与生效面', () => {
       parcels: [0, 1],
       corridorFlat: true,
       linked: true,
+    })
+  })
+
+  it('land2 开第三块牧野：新档恒 cw 落 position 2，牧野无矿无密林；旧 ccw 档第三块仍 position 2；已解锁块逐格不变', () => {
+    const world = coinWorld(1000)
+    world.input.buyTech = 'land1'
+    world.tick()
+    const beforeThird = snapshot(world.view(), allCells(world.view()))
+    world.input.buyTech = 'land2'
+    world.tick()
+    const after = world.view()
+    const thirdId = expansionOrder(after.expansion)[2]!
+    const thirdCells = allCells(after).filter((cell) => after.tiles.get(cell)?.parcel === thirdId + 1)
+    const terrains = new Set(thirdCells.map((cell) => after.tiles.get(cell)?.terrain))
+    const hasOre = thirdCells.some((cell) => {
+      const element = after.tiles.get(cell)?.element
+      return element === 'clay' || element === 'iron-ore'
+    })
+    const hasDense = thirdCells.some((cell) => after.tiles.get(cell)?.element === 'dense-forest')
+    const base = coinWorld(1000).save()
+    const ccw = createGameWorld({ save: { ...base, expansion: 'ccw', parcels: [0] } })
+    ccw.input.buyTech = 'land1'
+    ccw.tick()
+    ccw.input.buyTech = 'land2'
+    ccw.tick()
+    const ccwView = ccw.view()
+    expect({
+      direction: after.expansion,
+      parcels: after.parcels,
+      thirdId,
+      thirdIsMeadow: thirdCells.length > 0 && [...terrains].every((t) => t === 'meadow' || t === 'lake' || t === 'deeplake'),
+      hasOre,
+      hasDense,
+      oldUnchanged: sameCells(beforeThird, snapshot(after, [...beforeThird.keys()].map((key) => {
+        const [col, row] = key.split(',').map(Number)
+        return { col, row }
+      }))),
+      ccwThirdId: expansionOrder(ccwView.expansion)[2]!,
+      ccwParcels: ccwView.parcels,
+    }).toEqual({
+      direction: 'cw',
+      parcels: [0, 1, 2],
+      thirdId: 2,
+      thirdIsMeadow: true,
+      hasOre: false,
+      hasDense: false,
+      oldUnchanged: true,
+      ccwThirdId: 2,
+      ccwParcels: [0, 3, 2],
     })
   })
 

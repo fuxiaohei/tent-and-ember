@@ -185,10 +185,7 @@ export const TECH_SPECS = [
   },
 ] as const satisfies readonly TechSpec[]
 
-/** 第二块地方向摇的盐值：改它等于重摇顺 / 逆时针 */
-export const EXPANSION_SALT = 0x243f6a88
-
-/** AGE III 的科技卡：八张常规卡 + land1，顺序就是展示顺序 */
+/** AGE III 的科技卡：八张常规卡 + land1 / land2，顺序就是展示顺序 */
 export const AGE3_TECH_SPECS = [
   {
     id: 'cabbage-head',
@@ -253,6 +250,11 @@ export const AGE3_TECH_SPECS = [
     id: 'land1',
     cost: [{ kind: 'coin', amount: 400 }],
   },
+  {
+    // 解锁第三片（牧野）；新档恒顺时针，落点右下
+    id: 'land2',
+    cost: [{ kind: 'coin', amount: 600 }],
+  },
 ] as const satisfies readonly TechSpec[]
 
 /** 两批科技卡合起来的卡型 */
@@ -271,9 +273,12 @@ export function techSpecOf(id: TechId): TechCard | undefined {
   )
 }
 
+/** 没买就必占一栏的拓土卡：land1 / land2 各占一栏，买走不补 */
+export const LAND_CARD_IDS: readonly TechId[] = ['land1', 'land2']
+
 /**
  * 商店科技卡的栏位：当前纪元那一批里还没买的随机抽，不够栏位数就全给。
- * AGE III 的 `land1`（第二片地图）没买就必占一栏。`rand` 可注入，测试用。
+ * AGE III 的拓土卡（land1 / land2）没买就必占一栏。`rand` 可注入，测试用。
  */
 export function techCardSlots(
   age: number,
@@ -288,8 +293,8 @@ export function techCardSlots(
     cards[i] = cards[j]!
     cards[j] = picked
   }
-  const land = cards.find((tech) => tech.id === 'land1')
-  return [...(land === undefined ? [] : [land]), ...cards.filter((tech) => tech !== land)].slice(
+  const lands = cards.filter((tech) => LAND_CARD_IDS.includes(tech.id))
+  return [...lands, ...cards.filter((tech) => !LAND_CARD_IDS.includes(tech.id))].slice(
     0,
     TECH_CARD_SLOTS,
   )
@@ -414,6 +419,28 @@ export const TERRAIN_PROFILES: Readonly<
 > = {
   small: smallProfiles,
   medium: mediumProfiles,
+}
+
+/** 牧野生物群系档：无密林 / 无石滩，小湖 + 疏树（草甸两档与野花在地形 / 地表层落） */
+export const MEADOW_PROFILES: Readonly<Record<MapSize, TerrainProfile>> = {
+  small: {
+    ...smallBase,
+    forestPatchMin: 0,
+    forestPatchMax: 0,
+    lakeTiles: [6, 12],
+    stoneTiles: [0, 0],
+    lakePatchMin: 3,
+    lakeTilesPerPiece: 5,
+  },
+  medium: {
+    ...mediumBase,
+    forestPatchMin: 0,
+    forestPatchMax: 0,
+    lakeTiles: [10, 20],
+    stoneTiles: [0, 0],
+    lakePatchMin: 5,
+    lakeTilesPerPiece: 8,
+  },
 }
 
 /** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */

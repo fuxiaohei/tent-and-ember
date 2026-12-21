@@ -130,6 +130,7 @@ describe('驱动生命周期', () => {
         setProps: noop,
         setSnow: noop,
         setSites: noop,
+        setSheepPens: noop,
         setCaravan: noop,
         setFields: noop,
         setVillagers: noop,
