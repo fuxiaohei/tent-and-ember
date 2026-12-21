@@ -879,6 +879,7 @@ export const en = {
     luxury: 'Comfort',
     moodDeltaValue: (delta: number) => (delta > 0 ? `+${delta}` : delta < 0 ? `-${-delta}` : '+0'),
     commuteHint: 'Long commute — build a residence on this parcel',
+    localWarehouseHint: 'Out of warehouse range — build a local warehouse',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

@@ -7,10 +7,13 @@ import {
   isPausable,
   jobSlotsOf,
 } from '@src/game/core/construction'
-import { HOME_LUXURY_AGE, COMMUTE_HINT_GAME_SECONDS, VILLAGER_TILE_GAME_SECONDS, VILLAGER_WORK_WALK_MULTIPLIER } from '@src/game/core/balance'
+import { HOME_LUXURY_AGE, COMMUTE_HINT_GAME_SECONDS, VILLAGER_TILE_GAME_SECONDS, VILLAGER_WORK_WALK_MULTIPLIER, WAREHOUSE_DELIVERY_RADIUS } from '@src/game/core/balance'
 import { calendarAt } from '@src/game/core/gameTime'
 import { isFrozenSeason } from '@src/game/core/season'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { hexDistance } from '@src/game/core/hex/coords'
+import { isHomeBuilding } from '@src/game/core/construction'
+import type { BuildingId } from '@src/game/core/hex/specimens'
 import { clamp } from '@src/game/core/math'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
@@ -44,6 +47,17 @@ function depleteResources(
  * 采集中（生产建筑的采集格）把已经采走的部分从那种资源里扣掉，并带上 `gathering`（等于采的是什么）；
  * `props` 里采完的格子树 / 石头已经没了，资源自然是 0。
  */
+/** 要补料 / 收送货的建筑：居住族 + 加工族（原料 / 产品走仓库小车） */
+const SUPPLY_BUILDINGS: readonly string[] = ['sawmill', 'smokehouse', 'brick-kiln', 'workshop', 'loom']
+function needsSupply(building: string): boolean {
+  return isHomeBuilding(building as BuildingId) || SUPPLY_BUILDINGS.includes(building)
+}
+
+/** 48 格内有没有建成仓库：没有则补料 / 送仓不生效（现有规则），提示本地建仓 */
+function coveredByWarehouse(coord: TileCoord, view: SelectionView): boolean {
+  return view.stores.some((store) => hexDistance(coord, store.coord) <= WAREHOUSE_DELIVERY_RADIUS)
+}
+
 /** 已派工人里有没有通勤 >4 游戏小时的：有则工地卡提示在本块建 residence */
 function commuteHint(
   site: SelectionView['sites'][number] | undefined,
@@ -61,6 +75,24 @@ function commuteHint(
     if (route.length === 0) return false
     return routeEdges(route, villager.home, coord) * perEdge > COMMUTE_HINT_GAME_SECONDS
   })
+}
+
+/** 超 48 格无本地仓提示：工地卡看自己覆不覆盖，仓库卡看有没有漏网的工地 / 住址 */
+function localWarehouseHint(
+  site: SelectionView['sites'][number] | undefined,
+  coord: TileCoord,
+  view: SelectionView,
+): boolean {
+  if (site === undefined || site.stage !== 'finished') return false
+  if (site.building === 'warehouse') {
+    return view.sites.some(
+      (next) =>
+        next.stage === 'finished' &&
+        needsSupply(next.building) &&
+        !coveredByWarehouse(next.coord, view),
+    )
+  }
+  return needsSupply(site.building) && !coveredByWarehouse(coord, view)
 }
 
 export function selectionOf(view: SelectionView, coord: TileCoord): TileSelection | null {
@@ -129,6 +161,8 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
       : { job: { required, assigned: site.workers.length } }),
     // 通勤 >4 游戏小时：提示在本块建 residence（只读不自动建）
     ...(commuteHint(site, coord, view) ? { commuteHint: true } : {}),
+    // 超 48 格无本地仓：补料 / 送仓不生效，提示本地建仓（工地卡与仓库卡）
+    ...(localWarehouseHint(site, coord, view) ? { localWarehouseHint: true } : {}),
     ...(gathering === undefined ? {} : { gathering }),
     ...(site === undefined || site.stage !== 'finished' || !isPausable(site.building)
       ? {}

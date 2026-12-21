@@ -84,6 +84,8 @@ interface TileInfoCardProps extends TileSelection {
   readonly workers: readonly Villager[]
   /** 已派工人通勤 >4 游戏小时：提示在本块建 residence（只读） */
   readonly commuteHint?: boolean
+  /** 超 48 格无本地仓：提示本地建仓（只读） */
+  readonly localWarehouseHint?: boolean
   /** 点名字选中那个人（再点收起） */
   readonly onPickVillager: (id: number) => void
   /** 点人物块里的建筑名：选中那一格 */
@@ -641,6 +643,11 @@ export function TileInfoCard(props: TileInfoCardProps) {
             </div>
           </div>
         )}
+      </Show>
+      <Show when={props.localWarehouseHint}>
+        <div class="home_tile-block">
+          <span class="home_tile-value home_tile-warning">{strings.tile.localWarehouseHint}</span>
+        </div>
       </Show>
       <Show when={props.homeCapacity !== undefined}>
         <div class="home_tile-block">

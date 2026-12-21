@@ -715,6 +715,7 @@ export const zhCN = {
     luxury: '享受料',
     moodDeltaValue: (delta) => (delta > 0 ? `+${delta}` : delta < 0 ? `-${-delta}` : '+0'),
     commuteHint: '通勤过长——在本块建居所',
+    localWarehouseHint: '超出仓库范围——本地建仓',
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: '地表',
     elementName: {

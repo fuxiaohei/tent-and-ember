@@ -125,6 +125,8 @@ export interface TileSelection {
   readonly luxury?: LuxurySummary
   /** 已派工人通勤 >4 游戏小时：提示在本块建 residence（只读） */
   readonly commuteHint?: boolean
+  /** 超 48 格无本地仓：补料 / 送仓不生效，提示本地建仓（只读） */
+  readonly localWarehouseHint?: boolean
 }
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */

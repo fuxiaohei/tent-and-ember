@@ -864,6 +864,7 @@ export function HomeView(props: HomeViewProps) {
               onSettleGuests={(decision) => driver?.settleGuests(decision)}
               workers={workers()}
               commuteHint={info().commuteHint}
+              localWarehouseHint={info().localWarehouseHint}
               onPickVillager={(id) => driver?.focusVillager(id)}
               onShowTile={(coord) => driver?.select(coord)}
               focus={villager()}

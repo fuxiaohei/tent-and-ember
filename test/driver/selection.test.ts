@@ -464,4 +464,64 @@ describe('选中与卡片', () => {
       near: selectionOf(viewFor(walk(1)), site)?.commuteHint,
     }).toEqual({ over: true, at4h: undefined, near: undefined })
   })
+
+  it('超 48 格无本地仓提示本地建仓；48 格整不提示；仓库卡看漏网工地', () => {
+    const warehouse: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'grass' }),
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const walk = (steps: number): TileCoord => {
+      let at = warehouse
+      for (let i = 0; i < steps; i++) at = neighbors(at.col, at.row)[0]!
+      return at
+    }
+    const homeAt = (coord: TileCoord) => ({
+      building: 'residence',
+      coord,
+      startedAt: 0,
+      workers: [],
+      paused: false,
+      stage: 'finished',
+      progress: 1,
+      working: false,
+      workNow: true,
+    })
+    const viewFor = (home: TileCoord, withWarehouse: boolean): SelectionView =>
+      ({
+        tiles,
+        props: { trees: [], rocks: [] },
+        fish: new Map(),
+        sites: [
+          homeAt(home),
+          ...(withWarehouse
+            ? [{ ...homeAt(warehouse), building: 'warehouse' }]
+            : []),
+        ],
+        caravanPost: null,
+        caravan: null,
+        stores: withWarehouse ? [{ coord: warehouse, stock: EMPTY_RESOURCES, capacity: 600 }] : [],
+        fields: [],
+        campUpgrade: null,
+        greatCampUpgrade: null,
+        experience: experienceViewOf(initialExperience(0), 0),
+        plantings: [],
+      }) as unknown as SelectionView
+    const far = walk(49)
+    const edge = walk(48)
+    expect({
+      farNoWarehouse: selectionOf(viewFor(far, false), far)?.localWarehouseHint,
+      edgeCovered: selectionOf(viewFor(edge, true), edge)?.localWarehouseHint,
+      farRemoteWarehouse: selectionOf(viewFor(far, true), far)?.localWarehouseHint,
+      warehouseCard: selectionOf(viewFor(far, true), warehouse)?.localWarehouseHint,
+      warehouseAllCovered: selectionOf(viewFor(edge, true), warehouse)?.localWarehouseHint,
+    }).toEqual({
+      farNoWarehouse: true,
+      edgeCovered: undefined,
+      farRemoteWarehouse: true,
+      warehouseCard: true,
+      warehouseAllCovered: undefined,
+    })
+  })
 })
