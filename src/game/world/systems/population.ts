@@ -7,6 +7,7 @@ import {
   VILLAGER_WORK_WALK_MULTIPLIER,
 } from '@src/game/core/balance'
 import { housingOf, jobSlotsOf, stageAt } from '@src/game/core/construction'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { sameCoord } from '@src/game/core/hex/coords'
 import {
   routeBetween,
@@ -124,19 +125,21 @@ export const assignJobs = System(
       if (site.paused) continue
       const slots = jobSlotsOf(site.building)
       if (slots === 0 || site.workers.length >= slots) continue
-      // 通勤距离先量好：挑人按「距离 60% + 特质 40%」加权，到岗时刻也用这一份
+      // 通勤距离先量好：挑人按「距离 60% + 特质 40%」加权，到岗时刻也用这一份；
+      // 终点量到工位格（渲染实际走的终点），量到格心会多估一格、人到了还不开工
+      const stand = accessTileOf(site.coord, site.building, tiles)
       const pool = nextVillagers.filter((villager) => !taken.has(villager.id))
       const edgesOf = new Map<number, number>()
       const travelOf = new Map<number, number>()
       for (const villager of pool) {
-        const route = routeBetween(villager.home, site.coord, roads, tiles, false)
-        edgesOf.set(villager.id, routeEdges(route, villager.home, site.coord))
+        const route = routeBetween(villager.home, stand, roads, tiles, false)
+        edgesOf.set(villager.id, routeEdges(route, villager.home, stand))
         travelOf.set(
           villager.id,
           routeTravelSeconds(
             route,
             villager.home,
-            site.coord,
+            stand,
             roads,
             VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER,
             stoneRoads,
@@ -153,11 +156,7 @@ export const assignJobs = System(
       )
       if (picked.length === 0) continue
       for (const villager of picked) {
-        // 再给「工位 → 住址」那一段算一格；路面上按石板路倍率，额外这一格保持原速
-        const arriveAt =
-          now +
-          travelOf.get(villager.id)! +
-          VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER
+        const arriveAt = now + travelOf.get(villager.id)!
         taken.add(villager.id)
         assigned.push({ id: villager.id, site: index, arriveAt })
       }

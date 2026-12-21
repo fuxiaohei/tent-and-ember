@@ -13,6 +13,7 @@ import { CART_EDGE_GAME_SECONDS } from '@src/game/core/hex/delivery'
 import { neighbors, sameCoord } from '@src/game/core/hex/coords'
 import { isWalkable } from '@src/game/core/hex/reach'
 import { routeBetween, routeTravelSeconds, type RoadLink } from '@src/game/core/hex/roads'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { EMPTY_RESOURCES } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
 import { DEFAULT_SPEED } from '@src/game/core/gameTime'
@@ -116,11 +117,12 @@ describe('石板路科技（世界）', () => {
     const dirtView = dirt.view()
     const stoneView = stone.view()
     const home = stoneView.villagers[0]!.home
-    const route = routeBetween(home, work, stoneView.roads, stoneView.tiles, false)
+    const stand = accessTileOf(work, 'warehouse', stoneView.tiles)
+    const route = routeBetween(home, stand, stoneView.roads, stoneView.tiles, false)
     const expectedDirt =
-      target + routeTravelSeconds(route, home, work, dirtView.roads, WORK_EDGE, false) + WORK_EDGE
+      target + routeTravelSeconds(route, home, stand, dirtView.roads, WORK_EDGE, false)
     const expectedStone =
-      target + routeTravelSeconds(route, home, work, stoneView.roads, WORK_EDGE, true) + WORK_EDGE
+      target + routeTravelSeconds(route, home, stand, stoneView.roads, WORK_EDGE, true)
     const dirtAt = dirtView.sites.find((site) => sameCoord(site.coord, work))!.workers[0]!.arriveAt
     const stoneAt = stoneView.sites.find((site) => sameCoord(site.coord, work))!.workers[0]!.arriveAt
     expect({

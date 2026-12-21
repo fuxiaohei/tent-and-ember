@@ -10,6 +10,7 @@ import {
 import { buildBlock, isCampBuilding, type BuildSite } from '@src/game/core/construction'
 import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
+import { accessTileOf } from '@src/game/core/hex/coverage'
 import { EMPTY_RESOURCES, type ResourceStock } from '@src/game/core/resources'
 import type { GameSave } from '@src/game/core/save'
 import type { BrickKilnWork, WorkshopWork } from '@src/game/world/schema'
@@ -256,9 +257,10 @@ describe('新土地生活（0.4.4-2）', () => {
     advanceTo(loaded, target)
     const after = loaded.view()
     const site = after.sites.find((entry) => entry.building === 'warehouse')!
-    const route = routeBetween(residence, work, after.roads, after.tiles, false)
+    const stand = accessTileOf(work, 'warehouse', after.tiles)
+    const route = routeBetween(residence, stand, after.roads, after.tiles, false)
     const expected = target +
-      ((routeEdges(route, residence, work) + 1) * VILLAGER_TILE_GAME_SECONDS) /
+      (routeEdges(route, residence, stand) * VILLAGER_TILE_GAME_SECONDS) /
         VILLAGER_WORK_WALK_MULTIPLIER
     expect({
       workerCount: site.workers.length,

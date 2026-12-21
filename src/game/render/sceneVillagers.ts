@@ -373,7 +373,16 @@ export function createVillagerLayer(deps: VillagerLayerDeps): VillagerLayer {
           if (site !== undefined && site.stage === 'finished') {
             beginEnter(walker)
           } else if (site?.working !== true) {
-            walker.group.visible = false
+            // 停工的场子不露人；等开工闸的人站工位待机——藏起来再弹出会顿挫
+            if (site === undefined || site.paused) {
+              walker.group.visible = false
+              continue
+            }
+            visible = true
+            walker.group.visible = true
+            placeWalker(walker)
+            walker.mounted.setAction('idle')
+            walker.mounted.pose(clock + walker.phase)
             continue
           } else {
             visible = true
