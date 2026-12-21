@@ -629,6 +629,9 @@ export const VILLAGER_PICK_TRAIT_WEIGHT = 0.4
 /** 去工地上班赶路比闲逛快多少倍：到岗时间与走路的动作节奏都用它 */
 export const VILLAGER_WORK_WALK_MULTIPLIER = 2
 
+/** 通勤超过 4 游戏小时：工地卡提示在本块建 residence（只读） */
+export const COMMUTE_HINT_GAME_SECONDS = 4 * 3600
+
 /** 推车送货比闲逛快多少倍：车比人沉，比赶路的工人慢 */
 export const VILLAGER_CART_WALK_MULTIPLIER = 1.5
 

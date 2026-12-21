@@ -82,6 +82,8 @@ interface TileInfoCardProps extends TileSelection {
   readonly onSettleGuests?: (decision: 'accept' | 'reject') => void
   /** 在这一格上工的人：名字可以点，选中那个人 */
   readonly workers: readonly Villager[]
+  /** 已派工人通勤 >4 游戏小时：提示在本块建 residence（只读） */
+  readonly commuteHint?: boolean
   /** 点名字选中那个人（再点收起） */
   readonly onPickVillager: (id: number) => void
   /** 点人物块里的建筑名：选中那一格 */
@@ -563,6 +565,9 @@ export function TileInfoCard(props: TileInfoCardProps) {
                 </span>
               </Show>
             </div>
+            <Show when={props.commuteHint}>
+              <span class="home_tile-value home_tile-warning">{strings.tile.commuteHint}</span>
+            </Show>
             <Show when={props.focus}>
               {(person) => (
                 <div class="home_villager-panel">

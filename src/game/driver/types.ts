@@ -21,6 +21,8 @@ import type { ResourceKind, ResourceStock } from '@src/game/core/resources'
 import type { TileResources } from '@src/game/core/hex/props'
 import type { GroundElement } from '@src/game/core/hex/tiles'
 import type { HomeSupply, LuxurySummary, SupplySummary } from '@src/game/core/supplies'
+import type { Villager } from '@src/game/core/villagers'
+import type { RoadLink } from '@src/game/core/hex/roads'
 import type {
   CameraMode,
   HexGridScene,
@@ -121,6 +123,8 @@ export interface TileSelection {
   readonly supply?: SupplySummary
   /** 享受料 / 心情读数；AGE IV 起才带 */
   readonly luxury?: LuxurySummary
+  /** 已派工人通勤 >4 游戏小时：提示在本块建 residence（只读） */
+  readonly commuteHint?: boolean
 }
 
 /** 驱动层事件：判别联合，载荷都是纯数据 */
@@ -308,4 +312,9 @@ export type SelectionView = Pick<
   | 'greatCampUpgrade'
   | 'experience'
   | 'plantings'
-> & { readonly supplies?: readonly HomeSupply[]; readonly seconds?: number }
+> & {
+  readonly supplies?: readonly HomeSupply[]
+  readonly seconds?: number
+  readonly villagers?: readonly Villager[]
+  readonly roads?: readonly RoadLink[]
+}

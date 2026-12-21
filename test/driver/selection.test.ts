@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { neighbors, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 
 import type { MapProps } from '@src/game/core/hex/props'
 import type { TileMap } from '@src/game/core/hex/tiles'
@@ -415,5 +415,53 @@ describe('选中与卡片', () => {
     driver.step(3600)
     expect(driver.view().seconds).toBe(seconds)
     vi.unstubAllGlobals()
+  })
+
+  it('通勤 >4 游戏小时工地卡提示建 residence；4h 整不提示', () => {
+    const site: TileCoord = { col: 0, row: 0 }
+    const tiles: TileMap = {
+      get: () => ({ inside: true, terrain: 'grass' }),
+      withoutElement: () => tiles,
+      withElement: () => tiles,
+    }
+    const walk = (steps: number): TileCoord => {
+      let at = site
+      for (let i = 0; i < steps; i++) at = neighbors(at.col, at.row)[0]!
+      return at
+    }
+    const viewFor = (home: TileCoord): SelectionView =>
+      ({
+        tiles,
+        props: { trees: [], rocks: [] },
+        fish: new Map(),
+        sites: [
+          {
+            building: 'lumber-camp',
+            coord: site,
+            startedAt: 0,
+            workers: [{ id: 1, arriveAt: 0 }],
+            paused: false,
+            stage: 'finished',
+            progress: 1,
+            working: true,
+            workNow: true,
+          },
+        ],
+        caravanPost: null,
+        caravan: null,
+        stores: [],
+        fields: [],
+        campUpgrade: null,
+        greatCampUpgrade: null,
+        experience: experienceViewOf(initialExperience(0), 0),
+        plantings: [],
+        villagers: [{ id: 1, home }],
+        roads: [],
+      }) as unknown as SelectionView
+    expect({
+      over: selectionOf(viewFor(walk(33)), site)?.commuteHint,
+      at4h: selectionOf(viewFor(walk(32)), site)?.commuteHint,
+      near: selectionOf(viewFor(walk(1)), site)?.commuteHint,
+    }).toEqual({ over: true, at4h: undefined, near: undefined })
   })
 })

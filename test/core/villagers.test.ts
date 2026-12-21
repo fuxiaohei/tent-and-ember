@@ -424,4 +424,12 @@ describe('缺人摇号', () => {
       same: true,
     })
   })
+
+  it('同地块优先：距离项折半，同地块远者压过跨地块近者（同不对口）', () => {
+    expect({
+      halved: jobPickScore(6, 8, false, true) < jobPickScore(6, 8, false, false),
+      sameParcelWins: jobPickScore(6, 8, false, true) < jobPickScore(5, 8, false, false),
+      crossUnchanged: jobPickScore(6, 8, false, false),
+    }).toEqual({ halved: true, sameParcelWins: true, crossUnchanged: 0.85 })
+  })
 })

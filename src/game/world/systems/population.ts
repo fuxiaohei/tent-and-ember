@@ -152,6 +152,7 @@ export const assignJobs = System(
           edgesOf.get(villager.id)!,
           farthest,
           traitMatches(traitOf(villager.seed), site.building),
+          tiles.get(villager.home)?.parcel === tiles.get(site.coord)?.parcel,
         ),
       )
       if (picked.length === 0) continue

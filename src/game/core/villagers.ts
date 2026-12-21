@@ -269,10 +269,17 @@ export function idleVillagers(
  * 距离按候选群最远的一人归一到 0~1（分只在同一工地的候选之间排序，跨工地不可比）；
  * 特质对口当 0、不对口当 1。
  */
-export function jobPickScore(distance: number, maxDistance: number, matched: boolean): number {
+export function jobPickScore(
+  distance: number,
+  maxDistance: number,
+  matched: boolean,
+  sameParcel = false,
+): number {
   const far = Math.max(1, maxDistance)
+  // 同地块优先：距离项折半（不改满编与特质语义）
+  const near = sameParcel ? distance / 2 : distance
   return (
-    VILLAGER_PICK_DISTANCE_WEIGHT * (distance / far) +
+    VILLAGER_PICK_DISTANCE_WEIGHT * (near / far) +
     VILLAGER_PICK_TRAIT_WEIGHT * (matched ? 0 : 1)
   )
 }

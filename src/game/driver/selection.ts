@@ -7,9 +7,10 @@ import {
   isPausable,
   jobSlotsOf,
 } from '@src/game/core/construction'
-import { HOME_LUXURY_AGE } from '@src/game/core/balance'
+import { HOME_LUXURY_AGE, COMMUTE_HINT_GAME_SECONDS, VILLAGER_TILE_GAME_SECONDS, VILLAGER_WORK_WALK_MULTIPLIER } from '@src/game/core/balance'
 import { calendarAt } from '@src/game/core/gameTime'
 import { isFrozenSeason } from '@src/game/core/season'
+import { routeBetween, routeEdges } from '@src/game/core/hex/roads'
 import { clamp } from '@src/game/core/math'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
@@ -43,6 +44,25 @@ function depleteResources(
  * 采集中（生产建筑的采集格）把已经采走的部分从那种资源里扣掉，并带上 `gathering`（等于采的是什么）；
  * `props` 里采完的格子树 / 石头已经没了，资源自然是 0。
  */
+/** 已派工人里有没有通勤 >4 游戏小时的：有则工地卡提示在本块建 residence */
+function commuteHint(
+  site: SelectionView['sites'][number] | undefined,
+  coord: TileCoord,
+  view: SelectionView,
+): boolean {
+  if (site === undefined || site.workers.length === 0) return false
+  const villagers = view.villagers ?? []
+  const roads = view.roads ?? []
+  const perEdge = VILLAGER_TILE_GAME_SECONDS / VILLAGER_WORK_WALK_MULTIPLIER
+  return site.workers.some((worker) => {
+    const villager = villagers.find((each) => each.id === worker.id)
+    if (villager === undefined) return false
+    const route = routeBetween(villager.home, coord, roads, view.tiles, false)
+    if (route.length === 0) return false
+    return routeEdges(route, villager.home, coord) * perEdge > COMMUTE_HINT_GAME_SECONDS
+  })
+}
+
 export function selectionOf(view: SelectionView, coord: TileCoord): TileSelection | null {
   const info = view.tiles.get(coord)
   if (info === undefined || !info.inside) return null
@@ -107,6 +127,8 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     ...(required === 0 || site === undefined || site.paused
       ? {}
       : { job: { required, assigned: site.workers.length } }),
+    // 通勤 >4 游戏小时：提示在本块建 residence（只读不自动建）
+    ...(commuteHint(site, coord, view) ? { commuteHint: true } : {}),
     ...(gathering === undefined ? {} : { gathering }),
     ...(site === undefined || site.stage !== 'finished' || !isPausable(site.building)
       ? {}
