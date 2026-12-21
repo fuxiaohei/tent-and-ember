@@ -712,6 +712,8 @@ export const zhCN = {
     /** 居住建筑的工具加成：三类资源数量与住民加成 */
     supplies: '工具加成',
     supplyBonusValue: (percent) => `+${percent}%`,
+    luxury: '享受料',
+    moodDeltaValue: (delta) => (delta > 0 ? `+${delta}` : delta < 0 ? `-${-delta}` : '+0'),
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: '地表',
     elementName: {

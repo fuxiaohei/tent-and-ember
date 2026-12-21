@@ -88,12 +88,13 @@ function makeTown(input: TownInput): {
     coin: 500,
   }
   const homeSupplies: HomeSupply[] = [
-    { coord: CAMP, plank: 1, brick: 1, tools: 1 },
+    { coord: CAMP, plank: 1, brick: 1, tools: 1, cloth: 0 },
     ...homeCoords.map((coord) => ({
       coord,
       plank: input.homeRack?.plank ?? 0,
       brick: input.homeRack?.brick ?? 0,
       tools: input.homeRack?.tools ?? 0,
+      cloth: input.homeRack?.cloth ?? 0,
     })),
   ]
   const supplies: SupplyState = {
@@ -157,7 +158,7 @@ describe('住址工具架与仓库送货（世界）', () => {
     advanceTo(world, 9 * 3600)
     const view = world.view()
     expect(homeCoords.map((coord) => homeSupplyAt(view.supplies, coord))).toEqual(
-      homeCoords.map((coord) => ({ coord, plank: 1, brick: 1, tools: 1 })),
+      homeCoords.map((coord) => ({ coord, plank: 1, brick: 1, tools: 1, cloth: 0 })),
     )
     expect(homeCoords.map((coord) => supplyBonusOf(homeSupplyAt(view.supplies, coord)))).toEqual([
       1.15, 1.15, 1.15, 1.15,
@@ -192,6 +193,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       plank: 3,
       brick: 0,
       tools: 0,
+      cloth: 0,
     })
     expect(evening.warehouseCoords.length).toBe(1)
 
@@ -234,6 +236,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       plank: 1,
       brick: 1,
       tools: 1,
+      cloth: 0,
     })
     const stocks = [0, 1, 2].map((index) => warehouseStockOf(world, index))
     expect(
@@ -257,7 +260,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       startSeconds: DAY_GAME_SECONDS,
       homes: 1,
       warehouses: [{}],
-      homeRack: { plank: 1, brick: 1, tools: 1 },
+      homeRack: { plank: 1, brick: 1, tools: 1, cloth: 0 },
       supplies: { lastDecayDay: 0, lastCheckHour: 23 },
     })
     const home = homeCoords[0]!
@@ -267,11 +270,12 @@ describe('住址工具架与仓库送货（世界）', () => {
       plank: 1,
       brick: 1,
       tools: 1,
+      cloth: 0,
     })
 
     advanceTo(world, DAY_GAME_SECONDS + 3 * 3600)
     const expected = decayHomeSupply(
-      { coord: home, plank: 1, brick: 1, tools: 1 },
+      { coord: home, plank: 1, brick: 1, tools: 1, cloth: 0 },
       11,
       1,
     )
@@ -297,6 +301,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       plank: 3,
       brick: 0,
       tools: 0,
+      cloth: 0,
     })
 
     const reloaded = createGameWorld({ save })
@@ -305,6 +310,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       plank: 3,
       brick: 0,
       tools: 0,
+      cloth: 0,
     })
 
     const { supplies: _dropped, ...legacy } = save
@@ -349,7 +355,7 @@ describe('住址工具架与仓库送货（世界）', () => {
       age: 2,
       homes: 1,
       homeCoords: [home],
-      homeRack: { plank: 1, brick: 1, tools: 1 },
+      homeRack: { plank: 1, brick: 1, tools: 1, cloth: 0 },
       warehouses: [{ stock: { plank: 1, brick: 1, tools: 1 } }],
       villagerHome: home,
     })
@@ -365,7 +371,7 @@ describe('住址工具架与仓库送货（世界）', () => {
     }).toEqual({
       tile: undefined,
       card: undefined,
-      rack: { coord: home, plank: 0, brick: 0, tools: 0 },
+      rack: { coord: home, plank: 0, brick: 0, tools: 0, cloth: 0 },
       bonus: 1,
     })
   })
@@ -388,7 +394,40 @@ describe('住址工具架与仓库送货（世界）', () => {
       rack: homeSupplyAt(world.view().supplies, home),
     }).toEqual({
       card: { plank: 1, brick: 1, tools: 1, bonus: 1.15 },
-      rack: { coord: home, plank: 1, brick: 1, tools: 1 },
+      rack: { coord: home, plank: 1, brick: 1, tools: 1, cloth: 0 },
+    })
+  })
+
+  it('享受料 AGE IV 同车同趟送 cloth、每架上限 3、卡片带心情增量；AGE III 不送且清零', () => {
+    const home = FREE.find((cell) => !sameCoord(cell, CAMP))!
+    const town = (age: number) => {
+      const made = makeTown({
+        startSeconds: 8 * 3600,
+        age,
+        homes: 1,
+        homeCoords: [home],
+        homeRack: { plank: 0, brick: 0, tools: 0, cloth: 0 },
+        warehouses: [{ stock: { cloth: 5 } }],
+      })
+      advanceTo(made.world, 9 * 3600)
+      return made
+    }
+    const four = town(4)
+    const three = town(3)
+    expect({
+      age4Cloth: homeSupplyAt(four.world.view().supplies, home)?.cloth,
+      age4Luxury: selectionOf(four.world.view(), home)?.luxury,
+      age4Stock: warehouseStockOf(four.world, 0).cloth,
+      age3Cloth: homeSupplyAt(three.world.view().supplies, home)?.cloth,
+      age3Luxury: selectionOf(three.world.view(), home)?.luxury,
+      age3Stock: warehouseStockOf(three.world, 0).cloth,
+    }).toEqual({
+      age4Cloth: 3,
+      age4Luxury: { cloth: 3, moodDelta: 10 },
+      age4Stock: 0,
+      age3Cloth: 0,
+      age3Luxury: undefined,
+      age3Stock: 5,
     })
   })
 })

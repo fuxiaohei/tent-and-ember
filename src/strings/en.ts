@@ -876,6 +876,8 @@ export const en = {
     /** 居住建筑的工具加成：三类资源数量与住民加成 */
     supplies: 'Tool bonus',
     supplyBonusValue: (percent: number) => `+${percent}%`,
+    luxury: 'Comfort',
+    moodDeltaValue: (delta: number) => (delta > 0 ? `+${delta}` : delta < 0 ? `-${-delta}` : '+0'),
     /** 地面元素：密林 / 疏林 / 多石 / 少石 */
     element: 'Element',
     elementName: {

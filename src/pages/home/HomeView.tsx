@@ -871,6 +871,7 @@ export function HomeView(props: HomeViewProps) {
               inventory={info().inventory}
               storage={info().storage}
               supply={info().supply}
+              luxury={info().luxury}
               growth={info().growth}
               pause={info().pause}
               onTogglePause={() => {

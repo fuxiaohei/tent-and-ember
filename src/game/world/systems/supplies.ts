@@ -7,6 +7,7 @@
 import { System, readResource, writeResource } from '@src/ecs'
 import {
   DAY_GAME_SECONDS,
+  HOME_LUXURY_AGE,
   HOME_SUPPLY_CAPACITY,
   WAREHOUSE_DISPATCH_END_HOUR,
   WAREHOUSE_DISPATCH_START_HOUR,
@@ -30,13 +31,18 @@ import {
   scheduleHomeCartTrip,
   withinDeliveryRadius,
   type HomeCartLegInput,
+  type HomeDeliverKind,
   type HomeSupply,
-  type HomeSupplyKind,
   type SupplyState,
 } from '@src/game/core/supplies'
 import { Grid, Experience, Roads, Sites, Storage, Supplies, Tech, Tiles, Time } from '@src/game/world/schema'
 
-const ZERO_TAKEN: Readonly<Record<HomeSupplyKind, number>> = { plank: 0, brick: 0, tools: 0 }
+const ZERO_TAKEN: Readonly<Record<HomeDeliverKind, number>> = {
+  plank: 0,
+  brick: 0,
+  tools: 0,
+  cloth: 0,
+}
 
 export const settleSupplies = System(
   'Game/SettleSupplies',
@@ -58,9 +64,13 @@ export const settleSupplies = System(
     const sites = resources.sites.get()
     const grid = resources.grid.get()
     const state = resources.supplies.get()
+    const age = resources.experience.get().state.age
     // 工具架 AGE III 起开启：AGE I / II 不送货不损耗，存量也清零（加成恒 1.0）
-    if (resources.experience.get().state.age < 3) {
-      if (state.carts.length > 0 || state.homes.some((home) => homeSupplyTotal(home) > 0)) {
+    if (age < 3) {
+      if (
+        state.carts.length > 0 ||
+        state.homes.some((home) => homeSupplyTotal(home) > 0 || home.cloth > 0)
+      ) {
         resources.supplies.set({
           ...state,
           homes: state.homes.map((home) => emptyHomeSupply(home.coord)),
@@ -93,6 +103,10 @@ export const settleSupplies = System(
       syncedHomes.length !== homes.length ||
       syncedHomes.some((supply, index) => supply !== homes[index])
     if (homesSynced) homes = syncedHomes
+    // 享受料 AGE IV 起：不到纪元不送 cloth、存量清零（心情增量恒 0）
+    if (age < HOME_LUXURY_AGE && homes.some((home) => home.cloth > 0)) {
+      homes = homes.map((home) => (home.cloth > 0 ? { ...home, cloth: 0 } : home))
+    }
 
     // 3. 每日 03:00 损耗：按天去重，不足 2 件全损
     const day = Math.floor(now / DAY_GAME_SECONDS)
@@ -120,14 +134,19 @@ export const settleSupplies = System(
         )
         if (warehouseIndex < 0) continue
         const warehouse = stores.warehouses[warehouseIndex]!
-        const available: Record<HomeSupplyKind, number> = {
+        const available: Record<HomeDeliverKind, number> = {
           plank: warehouse.stock.plank,
           brick: warehouse.stock.brick,
           tools: warehouse.stock.tools,
+          cloth: age >= HOME_LUXURY_AGE ? warehouse.stock.cloth : 0,
         }
-        if (available.plank + available.brick + available.tools < 1) continue
+        if (available.plank + available.brick + available.tools + available.cloth < 1) continue
         const targets = homes
-          .filter((supply) => homeSupplyTotal(supply) < HOME_SUPPLY_CAPACITY)
+          .filter(
+            (supply) =>
+              homeSupplyTotal(supply) < HOME_SUPPLY_CAPACITY ||
+              (age >= HOME_LUXURY_AGE && supply.cloth < HOME_SUPPLY_CAPACITY),
+          )
           .filter((supply) => withinDeliveryRadius(site.coord, supply.coord))
           .filter(
             (supply) => routeBetween(site.coord, supply.coord, roads, tiles, false).length > 0,
@@ -144,20 +163,23 @@ export const settleSupplies = System(
           )
         if (targets.length === 0) continue
 
-        const remaining: Record<HomeSupplyKind, number> = { ...available }
-        const taken: Record<HomeSupplyKind, number> = { ...ZERO_TAKEN }
+        const remaining: Record<HomeDeliverKind, number> = { ...available }
+        const taken: Record<HomeDeliverKind, number> = { ...ZERO_TAKEN }
         const stops: HomeSupply[] = []
         for (const target of targets) {
-          if (remaining.plank + remaining.brick + remaining.tools < 1) break
+          if (remaining.plank + remaining.brick + remaining.tools + remaining.cloth < 1) break
           const result = fillHomeSupply(target.supply, remaining)
-          const sent = result.taken.plank + result.taken.brick + result.taken.tools
+          const sent =
+            result.taken.plank + result.taken.brick + result.taken.tools + result.taken.cloth
           if (sent <= 0) continue
           remaining.plank -= result.taken.plank
           remaining.brick -= result.taken.brick
           remaining.tools -= result.taken.tools
+          remaining.cloth -= result.taken.cloth
           taken.plank += result.taken.plank
           taken.brick += result.taken.brick
           taken.tools += result.taken.tools
+          taken.cloth += result.taken.cloth
           homes = homes.map((supply) =>
             sameCoord(supply.coord, result.supply.coord) ? result.supply : supply,
           )
@@ -176,6 +198,7 @@ export const settleSupplies = System(
                     plank: entry.stock.plank - taken.plank,
                     brick: entry.stock.brick - taken.brick,
                     tools: entry.stock.tools - taken.tools,
+                    cloth: entry.stock.cloth - taken.cloth,
                   },
                 }
               : entry,

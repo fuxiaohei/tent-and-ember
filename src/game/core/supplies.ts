@@ -6,6 +6,7 @@
  * 并派小车逐户停留 30 分钟再回仓（货在派出时已扣已到，动画只是占位）。
  */
 import {
+  CLOTH_MOOD_BONUS,
   DAY_GAME_SECONDS,
   HOME_SUPPLY_BONUS,
   HOME_SUPPLY_CAPACITY,
@@ -14,12 +15,21 @@ import {
   HOME_SUPPLY_KINDS,
   WAREHOUSE_DELIVERY_RADIUS,
   WAREHOUSE_DELIVERY_STOP_GAME_SECONDS,
+  WINTER_COAT_MISS_PENALTY,
 } from '@src/game/core/balance'
 import { cartTravelSeconds } from '@src/game/core/hex/delivery'
 import { hexDistance, sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { mixSeed, mulberry32 } from '@src/game/core/random'
 
 export type HomeSupplyKind = (typeof HOME_SUPPLY_KINDS)[number]
+
+/** 小车同趟混送的货：工具三种 + 享受料（cloth）；效率口径仍只走 HOME_SUPPLY_KINDS */
+export const HOME_DELIVER_KINDS = [...HOME_SUPPLY_KINDS, 'cloth'] as const
+export type HomeDeliverKind = (typeof HOME_DELIVER_KINDS)[number]
+
+/** 享受料列表（只动心情）：现在只有 cloth，以后加种往这里 plug */
+export const HOME_LUXURY_KINDS = ['cloth'] as const
+export type HomeLuxuryKind = (typeof HOME_LUXURY_KINDS)[number]
 
 /** 损耗随机序的盐 */
 const HOME_SUPPLY_DECAY_SALT = 4219
@@ -30,6 +40,8 @@ export interface HomeSupply {
   readonly plank: number
   readonly brick: number
   readonly tools: number
+  /** 享受料：布（毛衣料），每架上限 3；只动心情不动效率 */
+  readonly cloth: number
 }
 
 /** 住址架对外读数：三件数 + 住民效率倍率（1.00 / 1.05 / 1.10 / 1.15） */
@@ -76,7 +88,7 @@ export interface SupplyState {
 }
 
 export function emptyHomeSupply(coord: TileCoord): HomeSupply {
-  return { coord, plank: 0, brick: 0, tools: 0 }
+  return { coord, plank: 0, brick: 0, tools: 0, cloth: 0 }
 }
 
 export function homeSupplyAt(
@@ -121,6 +133,28 @@ export function supplySummaryOf(supply: HomeSupply): SupplySummary {
   }
 }
 
+/** 享受料读数：逐种件数 + 心情求和增量（AGE IV 起展示） */
+export interface LuxurySummary {
+  readonly cloth: number
+  readonly moodDelta: number
+}
+
+/** 享受料心情增量：逐种规则求和；cloth = 有布 +10 / 冬无布 −10 / 其余 0 */
+export function luxuryMoodOf(supply: HomeSupply | undefined, winter: boolean): number {
+  if (supply === undefined) return 0
+  let delta = 0
+  for (const kind of HOME_LUXURY_KINDS) {
+    if (kind === 'cloth') {
+      delta += supply.cloth > 0 ? CLOTH_MOOD_BONUS : winter ? -WINTER_COAT_MISS_PENALTY : 0
+    }
+  }
+  return delta
+}
+
+export function luxurySummaryOf(supply: HomeSupply, winter: boolean): LuxurySummary {
+  return { cloth: supply.cloth, moodDelta: luxuryMoodOf(supply, winter) }
+}
+
 /** 每天损耗结算的时刻（游戏秒）：当天 03:00 */
 export function homeSupplyDecayAt(day: number): number {
   return day * DAY_GAME_SECONDS + HOME_SUPPLY_DECAY_HOUR * 3600
@@ -131,8 +165,8 @@ export function homeSupplyDecayAt(day: number): number {
  * 同一局、同一天、同一住址结果固定。
  */
 export function decayHomeSupply(supply: HomeSupply, seed: number, day: number): HomeSupply {
-  const items: HomeSupplyKind[] = []
-  for (const kind of HOME_SUPPLY_KINDS) {
+  const items: HomeDeliverKind[] = []
+  for (const kind of HOME_DELIVER_KINDS) {
     const count = supply[kind]
     for (let index = 0; index < count; index++) items.push(kind)
   }
@@ -141,10 +175,11 @@ export function decayHomeSupply(supply: HomeSupply, seed: number, day: number): 
   const rng = mulberry32(
     mixSeed(seed, day, supply.coord.col, supply.coord.row, HOME_SUPPLY_DECAY_SALT),
   )
-  const counts: Record<HomeSupplyKind, number> = {
+  const counts: Record<HomeDeliverKind, number> = {
     plank: supply.plank,
     brick: supply.brick,
     tools: supply.tools,
+    cloth: supply.cloth,
   }
   for (let index = 0; index < removeCount; index++) {
     const picked = Math.floor(rng() * items.length)
@@ -156,42 +191,48 @@ export function decayHomeSupply(supply: HomeSupply, seed: number, day: number): 
 
 export interface FillSupplyResult {
   readonly supply: HomeSupply
-  readonly taken: Readonly<Record<HomeSupplyKind, number>>
+  readonly taken: Readonly<Record<HomeDeliverKind, number>>
 }
 
 /**
- * 用一座仓库现有的三类资源补一座住址的工具架：
- * 先按 `plank → brick → tools` 补住址还没有的种类（每类 1 件），再按剩余空位顺序补满；
- * 受仓库现量与 3 件容量双重限制，仓库没有的种类跳过。
+ * 用一座仓库现有的货补一座住址架：工具三种总量上限 3、cloth 单独上限 3；
+ * 先补还没有的种类（每类 1 件），再按剩余空位顺序补满；受仓库现量与各自容量限制。
+ * cloth 是否送由调用方在 available 里门控（AGE IV 起给量）。
  */
 export function fillHomeSupply(
   supply: HomeSupply,
-  available: Readonly<Record<HomeSupplyKind, number>>,
+  available: Readonly<Record<HomeDeliverKind, number>>,
 ): FillSupplyResult {
-  const counts: Record<HomeSupplyKind, number> = {
+  const counts: Record<HomeDeliverKind, number> = {
     plank: supply.plank,
     brick: supply.brick,
     tools: supply.tools,
+    cloth: supply.cloth,
   }
-  const left: Record<HomeSupplyKind, number> = { ...available }
-  const taken: Record<HomeSupplyKind, number> = { plank: 0, brick: 0, tools: 0 }
+  const left: Record<HomeDeliverKind, number> = { ...available }
+  const taken: Record<HomeDeliverKind, number> = { plank: 0, brick: 0, tools: 0, cloth: 0 }
   let free = Math.max(0, HOME_SUPPLY_CAPACITY - homeSupplyTotal(supply))
-  const take = (kind: HomeSupplyKind): boolean => {
-    if (free <= 0 || left[kind] < 1) return false
+  let clothFree = Math.max(0, HOME_SUPPLY_CAPACITY - supply.cloth)
+  const take = (kind: HomeDeliverKind): boolean => {
+    const room = kind === 'cloth' ? clothFree : free
+    if (room <= 0 || left[kind] < 1) return false
     counts[kind] += 1
     left[kind] -= 1
     taken[kind] += 1
-    free -= 1
+    if (kind === 'cloth') clothFree -= 1
+    else free -= 1
     return true
   }
-  for (const kind of HOME_SUPPLY_KINDS) {
-    if (free <= 0) break
+  for (const kind of HOME_DELIVER_KINDS) {
     if (counts[kind] === 0) take(kind)
   }
   for (const kind of HOME_SUPPLY_KINDS) {
     while (free > 0 && take(kind)) {
-      // 按顺序把剩余空位补满
+      // 按顺序把工具剩余空位补满
     }
+  }
+  while (clothFree > 0 && take('cloth')) {
+    // 把 cloth 剩余空位补满
   }
   return { supply: { coord: supply.coord, ...counts }, taken }
 }
@@ -273,9 +314,13 @@ export function restoreSupplyState(
   // 缺字段的旧档：读档时已过当天损耗点就补算一次（lastDecayDay 退一天），否则从当天算起
   const missingDecayDay = startSeconds >= homeSupplyDecayAt(day) ? day - 1 : day
   return {
-    homes: finishedHomeCoords.map(
-      (coord) => saved?.homes.find((home) => sameCoord(home.coord, coord)) ?? emptyHomeSupply(coord),
-    ),
+    homes: finishedHomeCoords.map((coord) => {
+      const savedHome = saved?.homes.find((home) => sameCoord(home.coord, coord))
+      // 旧档无 cloth 字段读 0
+      return savedHome === undefined
+        ? emptyHomeSupply(coord)
+        : { ...savedHome, cloth: savedHome.cloth ?? 0 }
+    }),
     carts: saved?.carts ?? [],
     lastDecayDay: saved?.lastDecayDay ?? missingDecayDay,
     lastCheckHour: saved?.lastCheckHour ?? hour,

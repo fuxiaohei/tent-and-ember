@@ -4,6 +4,7 @@
  */
 import { System, readResource, writeResource } from '@src/ecs'
 import {
+  HOME_LUXURY_AGE,
   MOOD_LOW,
   VILLAGER_FUEL_GAME_SECONDS,
   VILLAGER_MEAL_GAME_SECONDS,
@@ -14,7 +15,8 @@ import { sameCoord } from '@src/game/core/hex/coords'
 import { calendarAt } from '@src/game/core/gameTime'
 import { moodBaseOf, moodHourOf, moodJitter } from '@src/game/core/mood'
 import { isFrozenSeason } from '@src/game/core/season'
-import { Grid, MoodQueue, Sites, Villagers } from '@src/game/world/schema'
+import { homeSupplyAt, luxuryMoodOf } from '@src/game/core/supplies'
+import { Experience, Grid, MoodQueue, Sites, Supplies, Villagers } from '@src/game/world/schema'
 
 export const settleMood = System(
   'Game/SettleMood',
@@ -24,6 +26,8 @@ export const settleMood = System(
       sites: readResource(Sites),
       villagers: writeResource(Villagers),
       moodQueue: writeResource(MoodQueue),
+      supplies: readResource(Supplies),
+      experience: readResource(Experience),
     },
   },
   ({ resources }) => {
@@ -31,6 +35,8 @@ export const settleMood = System(
     if (beats.length === 0) return
     const seed = resources.grid.get().seed
     const sites = resources.sites.get()
+    const homes = resources.supplies.get().homes
+    const luxuryOn = resources.experience.get().state.age >= HOME_LUXURY_AGE
     let next = resources.villagers.get()
     let changed = false
     for (const beat of beats) {
@@ -49,7 +55,8 @@ export const settleMood = System(
             : (sites.find((site) => sameCoord(site.coord, villager.workplace))?.building ?? null)
         const mood = moodHourOf(
           villager.mood,
-          moodBaseOf(villager, building),
+          moodBaseOf(villager, building) +
+            (luxuryOn ? luxuryMoodOf(homeSupplyAt(homes, villager.home), winter) : 0),
           miss === undefined ? 0 : miss.unfed / mealShare,
           miss === undefined ? 0 : miss.cold / fuelShare,
           moodJitter(seed, beat.at, villager.id),

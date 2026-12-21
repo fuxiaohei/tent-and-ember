@@ -11,7 +11,9 @@ import {
   fillHomeSupply,
   homeCartProgressAt,
   homeSupplyBonusOf,
+  homeSupplyKinds,
   homeSupplyTotal,
+  luxuryMoodOf,
   scheduleHomeCartTrip,
   supplyBonusOf,
   withinDeliveryRadius,
@@ -21,11 +23,12 @@ import {
 const HOME: TileCoord = { col: 4, row: 5 }
 const WAREHOUSE: TileCoord = { col: 1, row: 1 }
 
-const rack = (plank: number, brick: number, tools: number): HomeSupply => ({
+const rack = (plank: number, brick: number, tools: number, cloth = 0): HomeSupply => ({
   coord: HOME,
   plank,
   brick,
   tools,
+  cloth,
 })
 
 describe('住址工具架', () => {
@@ -61,34 +64,58 @@ describe('住址工具架', () => {
     }
     const empty = emptyHomeSupply(HOME)
     expect(decayHomeSupply(empty, 77, 3)).toBe(empty)
-    const fresh = fillHomeSupply(emptyHomeSupply(HOME), { plank: 5, brick: 5, tools: 5 })
+    const fresh = fillHomeSupply(emptyHomeSupply(HOME), { plank: 5, brick: 5, tools: 5, cloth: 0 })
     expect(fresh).toEqual({
-      supply: { coord: HOME, plank: 1, brick: 1, tools: 1 },
-      taken: { plank: 1, brick: 1, tools: 1 },
+      supply: { coord: HOME, plank: 1, brick: 1, tools: 1, cloth: 0 },
+      taken: { plank: 1, brick: 1, tools: 1, cloth: 0 },
     })
 
-    const onlyPlank = fillHomeSupply(emptyHomeSupply(HOME), { plank: 5, brick: 0, tools: 0 })
+    const onlyPlank = fillHomeSupply(emptyHomeSupply(HOME), { plank: 5, brick: 0, tools: 0, cloth: 0 })
     expect(onlyPlank).toEqual({
-      supply: { coord: HOME, plank: 3, brick: 0, tools: 0 },
-      taken: { plank: 3, brick: 0, tools: 0 },
+      supply: { coord: HOME, plank: 3, brick: 0, tools: 0, cloth: 0 },
+      taken: { plank: 3, brick: 0, tools: 0, cloth: 0 },
     })
 
-    const partial = fillHomeSupply(rack(1, 0, 0), { plank: 2, brick: 0, tools: 1 })
+    const partial = fillHomeSupply(rack(1, 0, 0), { plank: 2, brick: 0, tools: 1, cloth: 0 })
     expect({
       supply: partial.supply,
       taken: partial.taken,
       total: homeSupplyTotal(partial.supply),
     }).toEqual({
-      supply: { coord: HOME, plank: 2, brick: 0, tools: 1 },
-      taken: { plank: 1, brick: 0, tools: 1 },
+      supply: { coord: HOME, plank: 2, brick: 0, tools: 1, cloth: 0 },
+      taken: { plank: 1, brick: 0, tools: 1, cloth: 0 },
       total: HOME_SUPPLY_CAPACITY,
     })
 
     const full = rack(1, 1, 1)
-    const untouched = fillHomeSupply(full, { plank: 9, brick: 9, tools: 9 })
+    const untouched = fillHomeSupply(full, { plank: 9, brick: 9, tools: 9, cloth: 0 })
     expect(untouched).toEqual({
       supply: full,
-      taken: { plank: 0, brick: 0, tools: 0 },
+      taken: { plank: 0, brick: 0, tools: 0, cloth: 0 },
+    })
+  })
+
+  it('享受料：cloth 只动心情不动效率；有布 +10 / 冬无布 −10 / 非冬无布 0；cloth 上限 3 与工具分开', () => {
+    expect({
+      bonusWithCloth: supplyBonusOf(rack(1, 1, 1, 3)),
+      kindsWithCloth: homeSupplyKinds(rack(1, 1, 1, 3)),
+      toolTotalExcludesCloth: homeSupplyTotal(rack(1, 1, 1, 3)),
+      clothPresent: luxuryMoodOf(rack(0, 0, 0, 1), false),
+      clothPresentWinter: luxuryMoodOf(rack(0, 0, 0, 1), true),
+      winterMiss: luxuryMoodOf(rack(0, 0, 0, 0), true),
+      plainMiss: luxuryMoodOf(rack(0, 0, 0, 0), false),
+      noHome: luxuryMoodOf(undefined, true),
+      clothCap: fillHomeSupply(rack(0, 0, 0, 0), { plank: 0, brick: 0, tools: 0, cloth: 9 }).supply.cloth,
+    }).toEqual({
+      bonusWithCloth: 1.15,
+      kindsWithCloth: 3,
+      toolTotalExcludesCloth: 3,
+      clothPresent: 10,
+      clothPresentWinter: 10,
+      winterMiss: -10,
+      plainMiss: 0,
+      noHome: 0,
+      clothCap: 3,
     })
   })
 

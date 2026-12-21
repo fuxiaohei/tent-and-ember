@@ -53,8 +53,8 @@ describe('效率', () => {
     const axer = villager(1, matched[0]!)
     const other = { ...villager(2, plain[0]!), home: otherHome }
     const homes: readonly HomeSupply[] = [
-      { coord: HOME, plank: 1, brick: 1, tools: 0 },
-      { coord: otherHome, plank: 0, brick: 0, tools: 1 },
+      { coord: HOME, plank: 1, brick: 1, tools: 0, cloth: 0 },
+      { coord: otherHome, plank: 0, brick: 0, tools: 1, cloth: 0 },
     ]
     const homeBonusOf = (target: Villager): number => homeSupplyBonusOf(homes, target.home)
     expect({

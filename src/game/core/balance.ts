@@ -1030,6 +1030,13 @@ export const HOME_SUPPLY_CAPACITY = 3
 /** 每种在架资源给住民的效率加成 */
 export const HOME_SUPPLY_BONUS = 0.05
 
+/** 享受料（心情）层 AGE IV 起生效 / 展示；工具效率层仍 AGE III */
+export const HOME_LUXURY_AGE = 4
+/** 架上有布：心情 +10（任何季节） */
+export const CLOTH_MOOD_BONUS = 10
+/** 冬天架上无布：心情 −10 */
+export const WINTER_COAT_MISS_PENALTY = 10
+
 /** 每天随机损耗件数 */
 export const HOME_SUPPLY_DECAY_PER_DAY = 2
 

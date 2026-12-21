@@ -5,6 +5,7 @@
  */
 import {
   GUEST_WAIT_GAME_SECONDS,
+  HOME_LUXURY_AGE,
   type MilestoneId,
   type PopulationCount,
   type TechId,
@@ -50,10 +51,12 @@ import { homeDoor, traitOf, type HomeSpots, type Villager } from '@src/game/core
 import type { ArrivalsState, ChronicleEvent } from '@src/game/world/schema'
 import {
   homeSupplyAt,
+  luxurySummaryOf,
   supplySummaryOf,
   type HomeCartProgress,
   type HomeSupply,
   type SupplySummary,
+  type LuxurySummary,
 } from '@src/game/core/supplies'
 
 /** 一座生产建筑的采集读值：采的是什么、目标格、还剩多少、场里存了多少 */
@@ -367,6 +370,8 @@ export interface SelectedVillagerView {
   readonly wish: PetitionWish | null
   /** 住址工具架读数与住民加成；住址没有工具架时不带 */
   readonly supply?: SupplySummary
+  /** 享受料 / 心情读数；AGE IV 起才带 */
+  readonly luxury?: LuxurySummary
 }
 
 /**
@@ -381,6 +386,8 @@ export function selectedVillagerOf(
   supplies: readonly HomeSupply[] = [],
   /** 当前纪元：工具加成 AGE III 起展示 */
   age = 1,
+  /** 是否冬天：享受料心情增量用 */
+  winter = false,
 ): SelectedVillagerView | null {
   if (id === null) return null
   const villager = villagers.find((each) => each.id === id)
@@ -391,7 +398,13 @@ export function selectedVillagerOf(
   const wish = petition !== null && petition.villagerId === villager.id ? petition : null
   const supply = homeSupplyAt(supplies, villager.home)
   // 工具加成 AGE III 起展示：AGE I / II 连工具素材都没有，不上名片
-  const supplyView = supply === undefined || age < 3 ? {} : { supply: supplySummaryOf(supply) }
+  const supplyView =
+    supply === undefined || age < 3
+      ? {}
+      : {
+          supply: supplySummaryOf(supply),
+          ...(age >= HOME_LUXURY_AGE ? { luxury: luxurySummaryOf(supply, winter) } : {}),
+        }
   /** 建筑读数：坐标、建筑与编号（唯一建筑不带） */
   const refOf = (
     coord: TileCoord,

@@ -7,6 +7,9 @@ import {
   isPausable,
   jobSlotsOf,
 } from '@src/game/core/construction'
+import { HOME_LUXURY_AGE } from '@src/game/core/balance'
+import { calendarAt } from '@src/game/core/gameTime'
+import { isFrozenSeason } from '@src/game/core/season'
 import { clamp } from '@src/game/core/math'
 import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
 import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
@@ -16,7 +19,7 @@ import {
   resourceRowsOf,
   type ResourceKind,
 } from '@src/game/core/resources'
-import { homeSupplyAt, supplySummaryOf } from '@src/game/core/supplies'
+import { homeSupplyAt, luxurySummaryOf, supplySummaryOf } from '@src/game/core/supplies'
 import type { SelectionView, TileSelection } from './types'
 
 /** 把采集目标已经采走的部分从这一格资源里扣掉：卡片显示的是目标格还剩多少 */
@@ -167,6 +170,15 @@ export function selectionOf(view: SelectionView, coord: TileCoord): TileSelectio
     ...(homeSupply === undefined || view.experience.age < 3
       ? {}
       : { supply: supplySummaryOf(homeSupply) }),
+    // 享受料 / 心情 AGE IV 起展示：不到纪元整条不带
+    ...(homeSupply === undefined || view.experience.age < HOME_LUXURY_AGE
+      ? {}
+      : {
+          luxury: luxurySummaryOf(
+            homeSupply,
+            view.seconds === undefined ? false : isFrozenSeason(calendarAt(view.seconds).season),
+          ),
+        }),
     ...(store === undefined
       ? {}
       : {

@@ -18,7 +18,8 @@ import type { CropId } from '@src/game/core/hex/specimens'
 import type { SelectedVillagerView, TileSelection } from '@src/game/driver'
 import { formatResource } from '@src/game/core/resources'
 import { HOME_SUPPLY_KINDS } from '@src/game/core/balance'
-import type { SupplySummary } from '@src/game/core/supplies'
+import type { SupplySummary, LuxurySummary } from '@src/game/core/supplies'
+import { HOME_LUXURY_KINDS } from '@src/game/core/supplies'
 import { strings } from '@src/strings'
 import { buildingValue, rateValue } from '@src/strings/format'
 import { IconAlert, IconIronOre, IconTrendDown } from '@src/ui/icons'
@@ -69,6 +70,8 @@ interface TileInfoCardProps extends TileSelection {
   readonly homeCapacity?: number
   /** 居住建筑的工具架：三类资源数量与住民效率倍率（不是居住建筑不带） */
   readonly supply?: SupplySummary
+  /** 享受料 / 心情读数（AGE IV 起才带）：求和增量 + 逐种件数 */
+  readonly luxury?: LuxurySummary
   /** 门外的客人：中心在等答复时列名单与剩时（不是中心不带） */
   readonly guests?: {
     readonly people: readonly { readonly name: string; readonly trait: TraitId }[]
@@ -595,6 +598,38 @@ export function TileInfoCard(props: TileInfoCardProps) {
                   >
                     <ResourceIcon kind={kind} size={16} />
                     <span class="home_tile-value">{formatResource(supply()[kind])}</span>
+                  </span>
+                )}
+              </For>
+            </div>
+          </div>
+        )}
+      </Show>
+      <Show when={props.luxury}>
+        {(luxury) => (
+          <div class="home_tile-block">
+            <div class="home_tile-supply-head">
+              <span class="home_tile-key">{strings.tile.luxury}</span>
+              <span class="home_tile-value">
+                {strings.tile.moodDeltaValue(luxury().moodDelta)}
+              </span>
+            </div>
+            <div class="home_tile-supply-row">
+              <For each={HOME_LUXURY_KINDS}>
+                {(kind) => (
+                  <span
+                    class="home_tile-supply-item"
+                    title={strings.tile.resourceItem(
+                      strings.resources.name[kind],
+                      formatResource(luxury()[kind]),
+                    )}
+                    aria-label={strings.tile.resourceItem(
+                      strings.resources.name[kind],
+                      formatResource(luxury()[kind]),
+                    )}
+                  >
+                    <ResourceIcon kind={kind} size={16} />
+                    <span class="home_tile-value">{formatResource(luxury()[kind])}</span>
                   </span>
                 )}
               </For>
