@@ -22,6 +22,8 @@ import {
   processSmokehouse,
   processBrickKiln,
   processWorkshop,
+  processRanch,
+  processLoom,
   processTimber,
   setPlantationCrop,
 } from '@src/game/world/systems/production'
@@ -67,6 +69,8 @@ export const gameSchedule = schedule(
   processSmokehouse,
   processBrickKiln,
   processWorkshop,
+  processRanch,
+  processLoom,
   registerWarehouses,
   deliverResources,
   settleSupplies,

@@ -108,6 +108,10 @@ export const BUILD_SPECS: Readonly<Record<PlaceableBuilding, BuildSpec>> = {
   smokehouse: { stageGameSeconds: 30 * 60, jobs: 2, cost: { wood: 60, stone: 10 } },
   // 砖窑：Bricks 科技解锁才进菜单；2 木 + 2 黏土烧 1 砖
   'brick-kiln': { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 100, clay: 50, stone: 50 } },
+  // 牧场：采集页签，3 工，贴牧野门禁；被动产羊毛
+  ranch: { stageGameSeconds: 30 * 60, coverage: 4, jobs: 3, cost: { plank: 100, stone: 60, tools: 10 } },
+  // 织坊：生产页签，2 工，无邻接限制；4 羊毛 → 1 布
+  loom: { stageGameSeconds: 30 * 60, jobs: 2, cost: { plank: 100, brick: 100, tools: 20 } },
   // 工坊：Tool forge 科技解锁才进菜单；2 木 + 2 金属打 1 件工具
   workshop: { stageGameSeconds: 30 * 60, jobs: 3, cost: { wood: 120, stone: 60, metal: 60 } },
   plantation: {
@@ -483,6 +487,8 @@ export const DEFAULT_RESOURCES: ResourceStock = {
   brick: 0,
   metal: 0,
   tools: 0,
+  wool: 0,
+  cloth: 0,
 }
 
 /** 人口栏的数：人口 / 居住容量 / 已上工 / 岗位 */
@@ -698,6 +704,8 @@ export const DAILY_OUTPUT: Readonly<Record<ResourceKind, number>> = {
   brick: 3.8,
   metal: 8.5,
   tools: 3.8,
+  wool: 10,
+  cloth: 2.5,
 }
 
 /** 每人吃 1 点食物要多少游戏小时：平时 8 小时，冬天更快（`VILLAGER_WINTER_MEAL_GAME_SECONDS`） */
@@ -964,6 +972,14 @@ export const WORKSHOP_PROCESS_GAME_SECONDS_WORK = BRICK_KILN_PROCESS_GAME_SECOND
 
 /** 非工作时段里打 1 件工具要多少游戏秒：与砖窑同速（9 游戏小时） */
 export const WORKSHOP_PROCESS_GAME_SECONDS_IDLE = BRICK_KILN_PROCESS_GAME_SECONDS_IDLE
+
+/** 牧场产毛：工作时段约 10 羊毛/日（一日 24 游戏小时 / 10），闲时减半 */
+export const RANCH_WOOL_GAME_SECONDS_WORK = DAY_GAME_SECONDS / 10
+export const RANCH_WOOL_GAME_SECONDS_IDLE = RANCH_WOOL_GAME_SECONDS_WORK * 2
+
+/** 织坊加工：4 羊毛一块布，昼夜两档速度同砖窑 */
+export const LOOM_PROCESS_GAME_SECONDS_WORK = BRICK_KILN_PROCESS_GAME_SECONDS_WORK
+export const LOOM_PROCESS_GAME_SECONDS_IDLE = BRICK_KILN_PROCESS_GAME_SECONDS_IDLE
 
 // —— 上交 ——
 

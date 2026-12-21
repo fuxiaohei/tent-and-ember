@@ -33,6 +33,8 @@ import type {
   StoreState,
   TechState,
   WorkshopWork,
+  RanchWork,
+  LoomWork,
 } from '@src/game/world/schema'
 
 /**
@@ -89,6 +91,10 @@ export interface GameSave {
   readonly brickKilns?: readonly BrickKilnWork[]
   /** 工坊生产状态：旧档没有这个字段，按空表读 */
   readonly workshops?: readonly WorkshopWork[]
+  /** 牧场产毛状态：旧档没有这个字段，按空表读 */
+  readonly ranches?: readonly RanchWork[]
+  /** 织坊加工状态：旧档没有这个字段，按空表读 */
+  readonly looms?: readonly LoomWork[]
   /** 仓储:营地 + 各仓库 + 趋势方向 */
   readonly storage: SavedStore
   /** 在途推车 */
@@ -263,6 +269,8 @@ function isGameSave(data: unknown): data is GameSave {
         (data.smokehouses === undefined || isArray(data.smokehouses)) &&
         (data.brickKilns === undefined || isArray(data.brickKilns)) &&
         (data.workshops === undefined || isArray(data.workshops)) &&
+        (data.ranches === undefined || isArray(data.ranches)) &&
+        (data.looms === undefined || isArray(data.looms)) &&
         (data.mealChoices === undefined || isArray(data.mealChoices)) &&
         (data.supplies === undefined ||
           (isRecord(data.supplies) &&

@@ -14,7 +14,7 @@
 | `VILLAGERS_PER_HOME` | `4` |
 | `CAMP_UPGRADE_POP` | `4` |
 | `CAMP_BUILD_SPEC` | `{"stageGameSeconds":600,"storage":600,"housing":4}` |
-| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"stone-yard":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"iron-mine":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":100,"stone":20}},"clay-pit":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":80,"stone":20}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1200,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"brick-kiln":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":100,"clay":50,"stone":50}},"workshop":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":120,"stone":60,"metal":60}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}},"stone-residence":{"stageGameSeconds":1800,"housing":8},"migrant-camp":{"stageGameSeconds":1800,"storage":600,"housing":4,"cost":{"wood":120}}}` |
+| `BUILD_SPECS` | `{"base-camp":{"stageGameSeconds":600,"storage":600,"housing":4},"grand-camp":{"stageGameSeconds":1800,"storage":600,"housing":8},"great-camp":{"stageGameSeconds":1800,"storage":600,"housing":12},"lumber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":20}},"timber-camp":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"sawmill":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":60,"stone":20}},"quarry":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":40}},"stone-yard":{"stageGameSeconds":1800,"coverage":4,"jobs":2},"iron-mine":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":100,"stone":20}},"clay-pit":{"stageGameSeconds":1800,"coverage":4,"jobs":2,"cost":{"wood":80,"stone":20}},"fishery":{"stageGameSeconds":1800,"coverage":1,"jobs":2,"cost":{"wood":20}},"warehouse":{"stageGameSeconds":1800,"jobs":1,"storage":1200,"cost":{"wood":50,"stone":10}},"market":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":80,"stone":20}},"smokehouse":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":60,"stone":10}},"brick-kiln":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":100,"clay":50,"stone":50}},"ranch":{"stageGameSeconds":1800,"coverage":4,"jobs":3,"cost":{"plank":100,"stone":60,"tools":10}},"loom":{"stageGameSeconds":1800,"jobs":2,"cost":{"plank":100,"brick":100,"tools":20}},"workshop":{"stageGameSeconds":1800,"jobs":3,"cost":{"wood":120,"stone":60,"metal":60}},"plantation":{"stageGameSeconds":1800,"jobs":2,"cost":{"wood":30,"stone":10}},"residence":{"stageGameSeconds":1800,"housing":4,"cost":{"wood":40}},"stone-residence":{"stageGameSeconds":1800,"housing":8},"migrant-camp":{"stageGameSeconds":1800,"storage":600,"housing":4,"cost":{"wood":120}}}` |
 | `BUILD_STAGE_COUNT` | `2` |
 | `CAMP_UPGRADE_COST` | `{"wood":100,"stone":20,"food":200}` |
 | `GREAT_CAMP_UPGRADE_COST` | `{"wood":300,"stone":80,"food":400,"plank":80}` |
@@ -45,7 +45,7 @@
 | `IRON_ORE_PER_DEPOSIT` | `[120,150]` |
 | `FISH_PER_TILE` | `{"lake":[60,120],"deeplake":[120,180]}` |
 | `FISH_RECOVER_GAME_SECONDS` | `7200` |
-| `DEFAULT_RESOURCES` | `{"wood":65,"stone":0,"food":120,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
+| `DEFAULT_RESOURCES` | `{"wood":65,"stone":0,"food":120,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0,"wool":0,"cloth":0}` |
 | `TRAIT_SPECS` | `[{"id":"fisher","buildings":["fishery"],"moodBase":60},{"id":"axer","buildings":["lumber-camp","timber-camp"],"moodBase":60},{"id":"mason","buildings":["quarry","stone-yard"],"moodBase":60},{"id":"green-thumb","buildings":["plantation"],"moodBase":60},{"id":"handy","buildings":["sawmill","smokehouse"],"moodBase":60},{"id":"optimist","buildings":[],"moodBase":70}]` |
 | `TRAIT_MATCH_BONUS` | `1.25` |
 | `MOOD_BASE` | `60` |
@@ -106,7 +106,7 @@
 | `ORDER_DAYS_MAX` | `15` |
 | `ORDER_PRICE_RATE` | `2` |
 | `ORDER_XP` | `5` |
-| `DAILY_OUTPUT` | `{"wood":37,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":17,"brick":3.8,"metal":8.5,"tools":3.8}` |
+| `DAILY_OUTPUT` | `{"wood":37,"stone":8.5,"food":40,"fish":17,"plank":5.7,"smoked-fish":5.7,"coin":0,"clay":17,"brick":3.8,"metal":8.5,"tools":3.8,"wool":10,"cloth":2.5}` |
 | `VILLAGER_MEAL_GAME_SECONDS` | `28800` |
 | `VILLAGER_WINTER_MEAL_GAME_SECONDS` | `21600` |
 | `VILLAGER_FUEL_GAME_SECONDS` | `21600` |
@@ -163,6 +163,10 @@
 | `BRICK_KILN_PROCESS_GAME_SECONDS_IDLE` | `32400` |
 | `WORKSHOP_PROCESS_GAME_SECONDS_WORK` | `16200` |
 | `WORKSHOP_PROCESS_GAME_SECONDS_IDLE` | `32400` |
+| `RANCH_WOOL_GAME_SECONDS_WORK` | `8640` |
+| `RANCH_WOOL_GAME_SECONDS_IDLE` | `17280` |
+| `LOOM_PROCESS_GAME_SECONDS_WORK` | `16200` |
+| `LOOM_PROCESS_GAME_SECONDS_IDLE` | `32400` |
 | `CART_LOAD` | `10` |
 | `CART_DELIVERY_MAX_EDGES` | `48` |
 | `PLANTATION_CART_LOAD` | `20` |
@@ -240,13 +244,13 @@
 | --- | --- |
 | `BASIC_RESOURCE_KINDS` | `["wood","stone","food","fish"]` |
 | `AGE2_RESOURCE_KINDS` | `["plank","smoked-fish","coin"]` |
-| `AGE3_RESOURCE_KINDS` | `["clay","brick","metal","tools"]` |
+| `AGE3_RESOURCE_KINDS` | `["clay","brick","metal","tools","wool","cloth"]` |
 | `AGE3_ROW2_KINDS` | `["plank","smoked-fish","clay","brick"]` |
 | `AGE3_ROW3_KINDS` | `["metal","tools","coin"]` |
-| `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin","clay","brick","metal","tools"]` |
-| `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","clay","brick","metal","tools"]` |
-| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0}` |
-| `FLAT_TRENDS` | `{"wood":"flat","stone":"flat","food":"flat","fish":"flat","plank":"flat","smoked-fish":"flat","coin":"flat","clay":"flat","brick":"flat","metal":"flat","tools":"flat"}` |
+| `RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","coin","clay","brick","metal","tools","wool","cloth"]` |
+| `STORED_RESOURCE_KINDS` | `["wood","stone","food","fish","plank","smoked-fish","clay","brick","metal","tools","wool","cloth"]` |
+| `EMPTY_RESOURCES` | `{"wood":0,"stone":0,"food":0,"fish":0,"plank":0,"smoked-fish":0,"coin":0,"clay":0,"brick":0,"metal":0,"tools":0,"wool":0,"cloth":0}` |
+| `FLAT_TRENDS` | `{"wood":"flat","stone":"flat","food":"flat","fish":"flat","plank":"flat","smoked-fish":"flat","coin":"flat","clay":"flat","brick":"flat","metal":"flat","tools":"flat","wool":"flat","cloth":"flat"}` |
 | `FORMAT_UNITS` | `["K","M","G","T","P"]` |
 
 ## `core/villagers`
@@ -279,11 +283,11 @@
 
 | 参数 | 值 |
 | --- | --- |
-| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","great-camp","lumber-camp","timber-camp","sawmill","quarry","stone-yard","iron-mine","clay-pit","fishery","warehouse","market","smokehouse","brick-kiln","workshop","plantation","residence","stone-residence","migrant-camp"]` |
-| `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","stone-yard","fishery","plantation","sawmill","smokehouse","brick-kiln","workshop"]` |
-| `BUILD_MENU` | `{"gathering":["lumber-camp","quarry","iron-mine","clay-pit"],"food":["fishery","plantation"],"production":["sawmill","smokehouse","brick-kiln","workshop"],"home":["warehouse","residence","market","migrant-camp"]}` |
+| `PLACEABLE_BUILDINGS` | `["base-camp","grand-camp","great-camp","lumber-camp","timber-camp","sawmill","quarry","stone-yard","iron-mine","clay-pit","fishery","warehouse","market","smokehouse","brick-kiln","workshop","ranch","loom","plantation","residence","stone-residence","migrant-camp"]` |
+| `PAUSABLE_BUILDINGS` | `["lumber-camp","timber-camp","quarry","stone-yard","fishery","plantation","sawmill","smokehouse","brick-kiln","workshop","ranch","loom"]` |
+| `BUILD_MENU` | `{"gathering":["lumber-camp","quarry","iron-mine","clay-pit","ranch"],"food":["fishery","plantation"],"production":["sawmill","smokehouse","brick-kiln","workshop","loom"],"home":["warehouse","residence","market","migrant-camp"]}` |
 | `AGE2_BUILDINGS` | `["sawmill","market","smokehouse"]` |
-| `AGE3_BUILDINGS` | `["migrant-camp","iron-mine","clay-pit"]` |
+| `AGE3_BUILDINGS` | `["migrant-camp","iron-mine","clay-pit","ranch","loom"]` |
 | `BUILDING_TECH` | `{"brick-kiln":"bricks","workshop":"tool-forge"}` |
 | `SITE_STAGES` | `["foundation","construction","finished"]` |
 | `FACING_YAW` | `1.0471975511965976` |

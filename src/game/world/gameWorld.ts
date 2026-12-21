@@ -68,6 +68,8 @@ import {
   Time,
   Villagers,
   Workshops,
+  Ranches,
+  Looms,
   Arrivals,
   type ChronicleState,
   type ConsumptionState,
@@ -278,6 +280,9 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
           rawMetal: entry.rawMetal ?? 0,
         })),
       ],
+      // 羊毛链是后加的：旧档没带按空表读
+      [Ranches, saved?.ranches ?? []],
+      [Looms, saved?.looms ?? []],
       [
         Storage,
         restoredStorage,
@@ -400,6 +405,8 @@ export function createGameWorld(options: GameWorldOptions): GameWorld {
     smokehouses: required(Smokehouses),
     brickKilns: required(BrickKilns),
     workshops: required(Workshops),
+    ranches: required(Ranches),
+    looms: required(Looms),
     storage: required(Storage),
     carts: required(Carts),
     supplies: required(Supplies),

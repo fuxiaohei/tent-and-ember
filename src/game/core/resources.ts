@@ -11,8 +11,8 @@ export const BASIC_RESOURCE_KINDS = ['wood', 'stone', 'food', 'fish'] as const
 /** 第二行资源（AGE I / II 都是这一行） */
 export const AGE2_RESOURCE_KINDS = ['plank', 'smoked-fish', 'coin'] as const
 
-/** AGE III 的产物资源：功能接入前恒 0 */
-export const AGE3_RESOURCE_KINDS = ['clay', 'brick', 'metal', 'tools'] as const
+/** AGE III 的产物资源：功能接入前恒 0；羊毛 / 布不进顶部资源栏（地块卡 / 仓库可读） */
+export const AGE3_RESOURCE_KINDS = ['clay', 'brick', 'metal', 'tools', 'wool', 'cloth'] as const
 
 /** AGE III 资源栏第二行：AGE II 那行挤进黏土与砖，金币挪去第三行 */
 export const AGE3_ROW2_KINDS = ['plank', 'smoked-fish', 'clay', 'brick'] as const

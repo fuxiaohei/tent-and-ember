@@ -123,6 +123,25 @@
             "stone": 50
           }
         },
+        "ranch": {
+          "stageGameSeconds": 1800,
+          "coverage": 4,
+          "jobs": 3,
+          "cost": {
+            "plank": 100,
+            "stone": 60,
+            "tools": 10
+          }
+        },
+        "loom": {
+          "stageGameSeconds": 1800,
+          "jobs": 2,
+          "cost": {
+            "plank": 100,
+            "brick": 100,
+            "tools": 20
+          }
+        },
         "workshop": {
           "stageGameSeconds": 1800,
           "jobs": 3,
@@ -661,7 +680,9 @@
         "clay": 0,
         "brick": 0,
         "metal": 0,
-        "tools": 0
+        "tools": 0,
+        "wool": 0,
+        "cloth": 0
       },
       "TRAIT_SPECS": [
         {
@@ -878,7 +899,9 @@
         "clay": 17,
         "brick": 3.8,
         "metal": 8.5,
-        "tools": 3.8
+        "tools": 3.8,
+        "wool": 10,
+        "cloth": 2.5
       },
       "VILLAGER_MEAL_GAME_SECONDS": 28800,
       "VILLAGER_WINTER_MEAL_GAME_SECONDS": 21600,
@@ -1138,6 +1161,10 @@
       "BRICK_KILN_PROCESS_GAME_SECONDS_IDLE": 32400,
       "WORKSHOP_PROCESS_GAME_SECONDS_WORK": 16200,
       "WORKSHOP_PROCESS_GAME_SECONDS_IDLE": 32400,
+      "RANCH_WOOL_GAME_SECONDS_WORK": 8640,
+      "RANCH_WOOL_GAME_SECONDS_IDLE": 17280,
+      "LOOM_PROCESS_GAME_SECONDS_WORK": 16200,
+      "LOOM_PROCESS_GAME_SECONDS_IDLE": 32400,
       "CART_LOAD": 10,
       "CART_DELIVERY_MAX_EDGES": 48,
       "PLANTATION_CART_LOAD": 20,
@@ -1326,7 +1353,9 @@
         "clay",
         "brick",
         "metal",
-        "tools"
+        "tools",
+        "wool",
+        "cloth"
       ],
       "AGE3_ROW2_KINDS": [
         "plank",
@@ -1350,7 +1379,9 @@
         "clay",
         "brick",
         "metal",
-        "tools"
+        "tools",
+        "wool",
+        "cloth"
       ],
       "STORED_RESOURCE_KINDS": [
         "wood",
@@ -1362,7 +1393,9 @@
         "clay",
         "brick",
         "metal",
-        "tools"
+        "tools",
+        "wool",
+        "cloth"
       ],
       "EMPTY_RESOURCES": {
         "wood": 0,
@@ -1375,7 +1408,9 @@
         "clay": 0,
         "brick": 0,
         "metal": 0,
-        "tools": 0
+        "tools": 0,
+        "wool": 0,
+        "cloth": 0
       },
       "FLAT_TRENDS": {
         "wood": "flat",
@@ -1388,7 +1423,9 @@
         "clay": "flat",
         "brick": "flat",
         "metal": "flat",
-        "tools": "flat"
+        "tools": "flat",
+        "wool": "flat",
+        "cloth": "flat"
       },
       "FORMAT_UNITS": [
         "K",
@@ -1480,6 +1517,8 @@
         "smokehouse",
         "brick-kiln",
         "workshop",
+        "ranch",
+        "loom",
         "plantation",
         "residence",
         "stone-residence",
@@ -1495,14 +1534,17 @@
         "sawmill",
         "smokehouse",
         "brick-kiln",
-        "workshop"
+        "workshop",
+        "ranch",
+        "loom"
       ],
       "BUILD_MENU": {
         "gathering": [
           "lumber-camp",
           "quarry",
           "iron-mine",
-          "clay-pit"
+          "clay-pit",
+          "ranch"
         ],
         "food": [
           "fishery",
@@ -1512,7 +1554,8 @@
           "sawmill",
           "smokehouse",
           "brick-kiln",
-          "workshop"
+          "workshop",
+          "loom"
         ],
         "home": [
           "warehouse",
@@ -1529,7 +1572,9 @@
       "AGE3_BUILDINGS": [
         "migrant-camp",
         "iron-mine",
-        "clay-pit"
+        "clay-pit",
+        "ranch",
+        "loom"
       ],
       "BUILDING_TECH": {
         "brick-kiln": "bricks",

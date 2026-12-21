@@ -188,6 +188,8 @@ export const en = {
         'clay-pit': 'Clay and bricks',
         'iron-mine': 'Metal and ore',
         'migrant-camp': "Travelers' rest stop",
+        ranch: 'Wool from the meadow flock',
+        loom: 'Weaves 4 wool into 1 cloth',
       } satisfies Record<BuildMenuItem, string>,
     },
     /** 工地头顶进度环的读屏名 */
@@ -247,6 +249,7 @@ export const en = {
       resources: 'Not enough resources',
       field: 'Berry field in the way',
       'no-fields': 'No room for berry fields',
+      'no-meadow': 'Needs meadow next door',
       'upgrade-only': 'Camp upgrade only',
     } satisfies Record<PlaceBlock, string>,
   },
@@ -296,6 +299,8 @@ export const en = {
       brick: 'Bricks',
       metal: 'Metal',
       tools: 'Tools',
+      wool: 'Wool',
+      cloth: 'Cloth',
     },
     /** 趋势词 */
     trend: {

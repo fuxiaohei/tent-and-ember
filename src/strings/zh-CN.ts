@@ -109,6 +109,8 @@ export const zhCN = {
         'clay-pit': '黏土与砖坯',
         'iron-mine': '金属与矿石',
         'migrant-camp': '路人的歇脚地',
+        ranch: '牧野羊群产羊毛',
+        loom: '4 羊毛织 1 布',
       },
     },
     /** 工地头顶进度环的读屏名 */
@@ -166,6 +168,7 @@ export const zhCN = {
       resources: '资源不够',
       field: '有浆果田挡着',
       'no-fields': '没有空地放浆果田',
+      'no-meadow': '旁边要有牧野',
       'upgrade-only': '只能用来升级营地',
     },
   },
@@ -203,6 +206,8 @@ export const zhCN = {
       brick: '砖',
       metal: '金属',
       tools: '工具',
+      wool: '羊毛',
+      cloth: '布',
     },
     trend: { up: '上升', down: '下降', flat: '持平' },
     /** 如 "木头 1.20K，持平" */

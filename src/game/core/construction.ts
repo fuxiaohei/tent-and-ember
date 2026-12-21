@@ -64,6 +64,8 @@ export const PLACEABLE_BUILDINGS = [
   'smokehouse',
   'brick-kiln',
   'workshop',
+  'ranch',
+  'loom',
   'plantation',
   'residence',
   'stone-residence',
@@ -84,6 +86,8 @@ export const PAUSABLE_BUILDINGS = [
   'smokehouse',
   'brick-kiln',
   'workshop',
+  'ranch',
+  'loom',
 ] as const
 
 /** 这类生产建筑有没有暂停开关（阶段由调用方判） */
@@ -123,9 +127,9 @@ export type BuildMenuItem = Exclude<
 export type BuildMenuTab = 'gathering' | 'food' | 'production' | 'home'
 
 export const BUILD_MENU: Readonly<Record<BuildMenuTab, readonly BuildMenuItem[]>> = {
-  gathering: ['lumber-camp', 'quarry', 'iron-mine', 'clay-pit'],
+  gathering: ['lumber-camp', 'quarry', 'iron-mine', 'clay-pit', 'ranch'],
   food: ['fishery', 'plantation'],
-  production: ['sawmill', 'smokehouse', 'brick-kiln', 'workshop'],
+  production: ['sawmill', 'smokehouse', 'brick-kiln', 'workshop', 'loom'],
   home: ['warehouse', 'residence', 'market', 'migrant-camp'],
 }
 
@@ -138,7 +142,7 @@ export function isAge2Building(building: BuildMenuItem): boolean {
 }
 
 /** AGE III 才解锁的建筑：居住页的迁移者营地、采集页的采矿场与采土场 */
-export const AGE3_BUILDINGS = ['migrant-camp', 'iron-mine', 'clay-pit'] as const
+export const AGE3_BUILDINGS = ['migrant-camp', 'iron-mine', 'clay-pit', 'ranch', 'loom'] as const
 
 /** 这座建筑是不是 AGE III 才进菜单 */
 export function isAge3Building(building: BuildMenuItem): boolean {
@@ -293,7 +297,7 @@ export type BuildBlock =
  * 加上库存与田：地形 / 占用 / 可达都过了，还可能是钱不够、田格不能建、
  * 种植园周围没有可种的邻格。
  */
-export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields' | 'upgrade-only'
+export type PlaceBlock = BuildBlock | 'resources' | 'field' | 'no-fields' | 'no-meadow' | 'upgrade-only'
 
 /**
  * 这一格为什么落不下这一座；能落返回 `null`。
@@ -475,7 +479,15 @@ export function placeBlock(
   if (building === 'plantation' && !hasPlantableNeighbor(coord, tiles, sites, fields, post)) {
     return 'no-fields'
   }
+  if (building === 'ranch' && !hasMeadowNeighbor(coord, tiles)) {
+    return 'no-meadow'
+  }
   return canAfford(stock, buildCostOf(building)) ? null : 'resources'
+}
+
+/** 牧场的六邻里有没有牧野地表：贴着羊群那片牧野边才许建 */
+function hasMeadowNeighbor(coord: TileCoord, tiles: TileMap): boolean {
+  return neighbors(coord.col, coord.row).some((next) => tiles.get(next)?.terrain === 'meadow')
 }
 
 /** 种植园的六邻里有没有能种田的空地：田与商队出现点占的格都不算 */

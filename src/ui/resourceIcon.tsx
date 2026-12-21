@@ -17,6 +17,8 @@ import {
   IconStone,
   IconTools,
   IconWood,
+  IconWool,
+  IconCloth,
   type IconProps,
 } from '@src/ui/icons'
 
@@ -32,6 +34,8 @@ const ICONS: Record<ResourceKind, Component<IconProps>> = {
   brick: IconBrick,
   metal: IconMetal,
   tools: IconTools,
+  wool: IconWool,
+  cloth: IconCloth,
 }
 
 export function ResourceIcon(props: {

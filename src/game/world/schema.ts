@@ -123,6 +123,24 @@ export interface BrickKilnWork {
 /** 每座建成的砖窑一条生产状态 */
 export const BrickKilns = Resource<readonly BrickKilnWork[]>()('Game/BrickKilns')
 
+/** 牧场一条产毛记录：无原料 / 无产品缓冲，产出直接进仓储；`progress` 是下一团毛攒到哪 */
+export interface RanchWork {
+  readonly coord: TileCoord
+  readonly progress: number
+  readonly lastAt: number
+}
+
+export const Ranches = Resource<readonly RanchWork[]>()('Game/Ranches')
+
+/** 织坊一条加工记录：4 羊毛 → 1 布，转换时直接扣全局仓储；`progress` 是下一块布攒到哪 */
+export interface LoomWork {
+  readonly coord: TileCoord
+  readonly progress: number
+  readonly lastAt: number
+}
+
+export const Looms = Resource<readonly LoomWork[]>()('Game/Looms')
+
 /**
  * 工坊一条生产记录：原料仓（木头 / 金属）与产品仓（工具）分开记账，都不进资源栏。
  * `progress` 是下一件工具攒到哪（0..1），停产时不动；`sendAt` / `lastAt` 语义同 `SiteHarvest`。
