@@ -740,7 +740,7 @@ func hudColumnTop(cx *core.Scope, side core.Align, top core.Points, narrowRightT
 	return core.View{
 		StyleFunc: func() core.Style {
 			s := core.Style{
-				Position:      core.Absolute,
+				Position:      core.Fixed, // NSGo Fixed=root view 定位（TS absolute 贴窗口语义）
 				Top:           core.Pt(top),
 				Direction:     core.Column,
 				AlignItems:    side,
