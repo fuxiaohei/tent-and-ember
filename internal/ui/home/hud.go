@@ -593,7 +593,7 @@ func (h *Hud) View(cx *core.Scope, d HudData, v Volatiles, a HudActions) core.No
 	// NSGo 布局：不嵌套 Absolute（相对参考系会偏移）——直接调 hudColumn 的 top（TS @media 语义）
 	topleftTop := core.Points(columnY)
 	if h.cx.Env().Window().Width <= 1920 {
-		topleftTop = core.Points(24 + 157 + 6) // hub 底 + 间距
+		topleftTop = core.Points(24 + 110 + 6) // hub 底（卡高 ~110）+ 间距（P9.6 对照 TS 贴紧）
 	}
 	topleft := hudColumnTop(h.cx, core.AlignStart, topleftTop, 0, Bar{"goalbar", goalBar})
 	// TimeBar/ResBar 退役（P9.4）：功能在 SettingsModal 与 hub 卡（TimeCard/ResCard）

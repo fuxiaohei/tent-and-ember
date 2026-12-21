@@ -120,8 +120,8 @@ func ChroniclePanel(cx *core.Scope, age int, goal world.GoalView, c world.Chroni
 	left := core.View{
 		Style: core.Style{Direction: core.Column, AlignItems: core.AlignStart, Gap: 6, Width: core.Pt(280)},
 		Children: append([]core.Node{
-			core.View{Style: cardRowStyle(), Children: []core.Node{
-				core.Text{Content: detailName, Style: cardValueStyle()},
+			core.View{Style: bareRowStyle(), Children: []core.Node{ // TS .home_chron-detail-head：裸排 gap 8
+				core.Text{Content: detailName, Style: chronicleDetailName()},
 				core.Text{Content: detailValue, Style: cardMutedStyle()},
 			}},
 		}, introKids...),
@@ -170,6 +170,12 @@ func chronicleRowStyle(done bool) core.Style {
 // chronicleDot 未达成圆圈标记（TS .home_chron-dot：空心圈）。
 func chronicleDot() core.Node {
 	return core.View{Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), BorderWidth: 1.5, BorderColor: core.RGB(0xa1a1aa), CornerRadius: 999}}
+}
+
+// chronicleDetailName 介绍名（TS .home_chron-detail-name：#3f3f46 15/600）。
+func chronicleDetailName() core.Style {
+	s := tokens.TextStyle(tokens.SizeBody, tokens.WeightSemiBold, core.RGB(0x3f3f46))
+	return s
 }
 
 // chronicleHeadStyle 列标题（TS .home_chron-head：#71717a 15/600）。
