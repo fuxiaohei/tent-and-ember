@@ -32,14 +32,17 @@ import {
 } from '@src/game/core/resources'
 import { fnv1a, hashUnit, mixSeed } from '@src/game/core/random'
 
+/** AGE IV 才进卖池的货：羊毛 / 布（AGE III 池保持 10 种） */
+const AGE4_TRADE_KINDS: readonly ResourceKind[] = ['wool', 'cloth']
+
 /**
- * 卖池按纪元分档：AGE3 起才卖黏土 / 砖 / 金属 / 工具，之前只有六种基础货。
- * 每次来访在池里摇 `TRADE_OFFER_COUNT` 种，同一年同一批、一年一换。
+ * 卖池按纪元分档：AGE3 起卖黏土 / 砖 / 金属 / 工具，AGE4 起再加羊毛 / 布（12 种），
+ * 之前只有六种基础货。每次来访在池里摇 `TRADE_OFFER_COUNT` 种，同一年同一批、一年一换。
  */
 export function tradePoolOf(age: number): readonly TradeSpec[] {
-  return age >= 3
-    ? TRADE_SPECS
-    : TRADE_SPECS.filter((spec) => !AGE3_RESOURCE_KINDS.some((kind) => kind === spec.kind))
+  if (age >= 4) return TRADE_SPECS
+  if (age >= 3) return TRADE_SPECS.filter((spec) => !AGE4_TRADE_KINDS.includes(spec.kind))
+  return TRADE_SPECS.filter((spec) => !AGE3_RESOURCE_KINDS.some((kind) => kind === spec.kind))
 }
 
 /** 一行卖单：这一步多少单位、换多少金币 */
@@ -137,6 +140,8 @@ const ORDER_PRODUCERS: Readonly<Partial<Record<ResourceKind, readonly PlaceableB
   brick: ['brick-kiln'],
   metal: ['iron-mine'],
   tools: ['workshop'],
+  wool: ['ranch'],
+  cloth: ['loom'],
 }
 
 /** 进池的货：产得出（有对应产线，只数建成的）或仓里有货 —— 产不出又没货的是死单 */

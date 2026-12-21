@@ -879,6 +879,22 @@
             10,
             16
           ]
+        },
+        {
+          "kind": "wool",
+          "lot": 20,
+          "band": [
+            4,
+            6
+          ]
+        },
+        {
+          "kind": "cloth",
+          "lot": 10,
+          "band": [
+            13,
+            19
+          ]
         }
       ],
       "TRADE_BUY_RATE": 2,

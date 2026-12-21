@@ -98,7 +98,7 @@
 | `CARAVAN_DEPART` | `{"season":"autumn","day":4,"hour":16}` |
 | `CARAVAN_CAMP_HOUR` | `18` |
 | `TRADE_OFFER_COUNT` | `6` |
-| `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]},{"kind":"clay","lot":20,"band":[4,6]},{"kind":"brick","lot":10,"band":[10,16]},{"kind":"metal","lot":20,"band":[4,6]},{"kind":"tools","lot":10,"band":[10,16]}]` |
+| `TRADE_SPECS` | `[{"kind":"wood","lot":20,"band":[2,4]},{"kind":"stone","lot":20,"band":[3,5]},{"kind":"food","lot":20,"band":[2,3]},{"kind":"fish","lot":20,"band":[2,3]},{"kind":"plank","lot":10,"band":[5,8]},{"kind":"smoked-fish","lot":10,"band":[4,6]},{"kind":"clay","lot":20,"band":[4,6]},{"kind":"brick","lot":10,"band":[10,16]},{"kind":"metal","lot":20,"band":[4,6]},{"kind":"tools","lot":10,"band":[10,16]},{"kind":"wool","lot":20,"band":[4,6]},{"kind":"cloth","lot":10,"band":[13,19]}]` |
 | `TRADE_BUY_RATE` | `2` |
 | `TRADE_BUY_MARKUP` | `1` |
 | `ORDER_ITEM_MIN` | `2` |

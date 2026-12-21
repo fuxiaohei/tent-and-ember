@@ -67,14 +67,19 @@ describe('商队卖单', () => {
     const kindsOf = (age: number): string[] => tradePoolOf(age).map((spec) => spec.kind)
     const base = kindsOf(2)
     const newKinds = ['clay', 'brick', 'metal', 'tools'] as const
+    const age4Kinds = ['wool', 'cloth'] as const
     expect({
       age1: kindsOf(1),
       age2: base,
       age3: [...kindsOf(3)].sort(),
+      age4: [...kindsOf(4)].sort(),
+      age3NoWool: kindsOf(3).includes('wool'),
     }).toEqual({
       age1: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
       age2: ['wood', 'stone', 'food', 'fish', 'plank', 'smoked-fish'],
       age3: [...base, ...newKinds].sort(),
+      age4: [...base, ...newKinds, ...age4Kinds].sort(),
+      age3NoWool: false,
     })
 
     const unit = (kind: ResourceKind): number => {
@@ -84,12 +89,15 @@ describe('商队卖单', () => {
     const near = (value: number, target: number): boolean => Math.abs(value - target) <= 0.1
     const brickCost = 2 * unit('wood') + 2 * unit('clay')
     const toolsCost = 2 * unit('wood') + 2 * unit('metal')
+    const clothCost = 4 * unit('wool')
     expect({
       clay: near(unit('clay') / unit('stone'), 1.2),
       metal: near(unit('metal') / unit('stone'), 1.2),
+      wool: near(unit('wool') / unit('stone'), 1.2),
       brick: near(unit('brick') / brickCost, 1.6),
       tools: near(unit('tools') / toolsCost, 1.6),
-    }).toEqual({ clay: true, metal: true, brick: true, tools: true })
+      cloth: near(unit('cloth') / clothCost, 1.6),
+    }).toEqual({ clay: true, metal: true, wool: true, brick: true, tools: true, cloth: true })
     const offer: readonly TradeOffer[] = [{ kind: 'wood', lot: 20, price: 3 }]
     const stock: ResourceStock = { ...EMPTY_RESOURCES, wood: 45 }
     expect(tradableLotsOf(offer, stock)).toEqual([2])
@@ -139,7 +147,9 @@ describe('商队订单', () => {
       built: orderPoolOf(TRADE_SPECS, [finished('sawmill')], EMPTY_RESOURCES, 100000),
       kiln: orderPoolOf(TRADE_SPECS, [finished('brick-kiln')], EMPTY_RESOURCES, 100000),
       forge: orderPoolOf(TRADE_SPECS, [finished('workshop')], EMPTY_RESOURCES, 100000),
-    }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'], kiln: ['brick'], forge: ['tools'] })
+      ranch: orderPoolOf(TRADE_SPECS, [finished('ranch')], EMPTY_RESOURCES, 100000),
+      loom: orderPoolOf(TRADE_SPECS, [finished('loom')], EMPTY_RESOURCES, 100000),
+    }).toEqual({ bare: [], stocked: ['fish'], built: ['plank'], kiln: ['brick'], forge: ['tools'], ranch: ['wool'], loom: ['cloth'] })
   })
 
   it('商队订单：2~3 项整步组合单且可复现，池不足两种不成单，一口价恒低于买入交单本钱', () => {

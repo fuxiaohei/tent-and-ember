@@ -672,6 +672,10 @@ export const TRADE_SPECS: readonly TradeSpec[] = [
   { kind: 'brick', lot: 10, band: [10, 16] },
   { kind: 'metal', lot: 20, band: [4, 6] },
   { kind: 'tools', lot: 10, band: [10, 16] },
+  // 羊毛 = 石头带 ×1.2 取整（与黏土 / 金属同档）；AGE IV 起进卖池
+  { kind: 'wool', lot: 20, band: [4, 6] },
+  // 布 = 4 羊毛原料价值 ×1.6（按每单位，制造品行与砖 / 工具同列）；AGE IV 起进卖池
+  { kind: 'cloth', lot: 10, band: [13, 19] },
 ]
 
 /** 买入价是卖价上限的倍数：价 = 卖价上限 × 2 + 1，恒高于卖价上限（买来转卖不赚） */
