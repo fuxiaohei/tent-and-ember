@@ -46,6 +46,7 @@ import { createSelection } from '@src/game/render/sceneSelection'
 import { createStatsTicker } from '@src/game/render/sceneStats'
 import type { SceneStats } from '@src/game/render/sceneStats'
 import { createPropLayer } from '@src/game/render/sceneProps'
+import { createCloudLayer } from '@src/game/render/sceneClouds'
 import { createWeatherLayer } from '@src/game/render/sceneWeather'
 
 /** 线色与影色按昼夜色调乘：白天是原色，夜里一起压暗 */
@@ -218,6 +219,11 @@ export async function createHexGridScene(
   /** 当前时刻缓存 */
   let lastTotalSeconds = 0
 
+  // —— 云海：地图外一圈密、越远越大的云团，把背景铺满；云盖住的树石不画 ——
+  const clouds = createCloudLayer({ scene, grid, sceneTint })
+  const underCloud = (item: { readonly x: number; readonly z: number }): boolean =>
+    clouds.hides(item.x, item.z)
+
   // —— 树与石头：给位置，这里批量合成；整片林子 / 整片石滩各占一两个 draw call ——
   const {
     setTrees,
@@ -230,7 +236,10 @@ export async function createHexGridScene(
     dispose: disposeProps,
   } = createPropLayer({
     scene,
-    props: currentProps,
+    props: {
+      trees: currentProps.trees.filter((tree) => !underCloud(tree)),
+      rocks: currentProps.rocks.filter((rock) => !underCloud(rock)),
+    },
     sceneTime,
     sceneTint,
     seasonBlend,
@@ -255,6 +264,7 @@ export async function createHexGridScene(
     const moment = dayNightOn ? dayPhaseAt(totalGameSeconds) : DAYLIGHT
     dayTintAt(moment.phase, moment.progress, sceneTint.value)
     rockMaterial.color.copy(sceneTint.value)
+    clouds.material.color.copy(sceneTint.value)
     gridLines.innerMaterial.color.copy(GRID_LINE_COLOR).multiply(sceneTint.value)
     gridLines.boundaryMaterial.color.copy(MAP_BOUNDARY_COLOR).multiply(sceneTint.value)
     treeShadowMaterial.color.copy(TREE_SHADOW_BASE).multiply(sceneTint.value)
@@ -402,8 +412,8 @@ export async function createHexGridScene(
     setProps(props: MapProps): void {
       if (props === currentProps) return
       currentProps = props
-      setTrees(props.trees)
-      setRocks(props.rocks)
+      setTrees(props.trees.filter((tree) => !underCloud(tree)))
+      setRocks(props.rocks.filter((rock) => !underCloud(rock)))
       render()
     },
     setSnow(next: SnowCoverStamp): void {
@@ -453,8 +463,10 @@ export async function createHexGridScene(
       }
       const edgePanned = pointer.advance(realSeconds)
       const flying = selection.advance(realSeconds)
+      const cloudsActive = clouds.advance(scaledSeconds)
       if (
         edgePanned ||
+        cloudsActive ||
         propsActive ||
         terrainActive ||
         terrainFadeActive ||
@@ -485,6 +497,7 @@ export async function createHexGridScene(
       ground.dispose()
       terrainLayer.dispose()
       disposeProps()
+      clouds.dispose()
       weatherLayer.dispose()
       void renderer.dispose()
     },

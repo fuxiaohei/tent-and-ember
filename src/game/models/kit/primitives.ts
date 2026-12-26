@@ -14,6 +14,55 @@ import {
   type Vec3,
 } from '@src/game/models/kit/geometry'
 
+/** 二十面体（12 角 / 20 面）：单位球面上的基形，细分 / 扰动后做石头、云团这类团块 */
+export interface PolyBase {
+  readonly vertices: readonly Vec3[]
+  readonly faces: readonly (readonly [number, number, number])[]
+}
+
+export const ICOSAHEDRON: PolyBase = (() => {
+  const PHI = (1 + Math.sqrt(5)) / 2
+  const raw: Vec3[] = [
+    [-1, PHI, 0],
+    [1, PHI, 0],
+    [-1, -PHI, 0],
+    [1, -PHI, 0],
+    [0, -1, PHI],
+    [0, 1, PHI],
+    [0, -1, -PHI],
+    [0, 1, -PHI],
+    [PHI, 0, -1],
+    [PHI, 0, 1],
+    [-PHI, 0, -1],
+    [-PHI, 0, 1],
+  ]
+  const radius = Math.hypot(1, PHI)
+  const vertices = raw.map((v) => [v[0] / radius, v[1] / radius, v[2] / radius] as Vec3)
+  const faces: readonly (readonly [number, number, number])[] = [
+    [0, 11, 5],
+    [0, 5, 1],
+    [0, 1, 7],
+    [0, 7, 10],
+    [0, 10, 11],
+    [1, 5, 9],
+    [5, 11, 4],
+    [11, 10, 2],
+    [10, 7, 6],
+    [7, 1, 8],
+    [3, 9, 4],
+    [3, 4, 2],
+    [3, 2, 6],
+    [3, 6, 8],
+    [3, 8, 9],
+    [4, 9, 5],
+    [2, 4, 11],
+    [6, 2, 10],
+    [8, 6, 7],
+    [9, 8, 1],
+  ]
+  return { vertices, faces }
+})()
+
 /** 正面朝 +z，前两点之间留一块平面放五官和衣饰。 */
 export function oval(y: number, rx: number, rz: number, z = 0, x = 0): Vec3[] {
   return [

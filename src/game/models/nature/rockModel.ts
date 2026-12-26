@@ -4,7 +4,7 @@ import type { RockPlacement } from '@src/game/core/hex/rocks'
 import { mulberry32 } from '@src/game/core/random'
 import { makeShading } from '@src/game/models/kit/light'
 import { PALETTE } from '@src/game/models/kit/palette'
-import { pushPebble } from '@src/game/models/kit/primitives'
+import { ICOSAHEDRON, pushPebble } from '@src/game/models/kit/primitives'
 import { SHADOW_LAYER_Y } from '@src/game/models/layers'
 import { pushShadowDisc } from '@src/game/models/kit/shadow'
 import { localFrame, type Vec3 } from '@src/game/models/kit/geometry'
@@ -33,52 +33,8 @@ const ROCK_REACH = 0.65
 export const ROCK_SHADOW_COLOR = '#3c3e4a'
 export const ROCK_SHADOW_OPACITY = 0.22
 
-const PHI = (1 + Math.sqrt(5)) / 2
-const ROCK_BASE: Vec3[] = [
-  [-1, PHI, 0],
-  [1, PHI, 0],
-  [-1, -PHI, 0],
-  [1, -PHI, 0],
-  [0, -1, PHI],
-  [0, 1, PHI],
-  [0, -1, -PHI],
-  [0, 1, -PHI],
-  [PHI, 0, -1],
-  [PHI, 0, 1],
-  [-PHI, 0, -1],
-  [-PHI, 0, 1],
-]
-const ROCK_FACES: readonly [number, number, number][] = [
-  [0, 11, 5],
-  [0, 5, 1],
-  [0, 1, 7],
-  [0, 7, 10],
-  [0, 10, 11],
-  [1, 5, 9],
-  [5, 11, 4],
-  [11, 10, 2],
-  [10, 7, 6],
-  [7, 1, 8],
-  [3, 9, 4],
-  [3, 4, 2],
-  [3, 2, 6],
-  [3, 6, 8],
-  [3, 8, 9],
-  [4, 9, 5],
-  [2, 4, 11],
-  [6, 2, 10],
-  [8, 6, 7],
-  [9, 8, 1],
-]
-
-/**
- * 细分一次的二十面体（42 顶点 / 80 面）：每条棱取中点，再推回球面 ——
- * 这就是标准 icosahedron 细分，轮廓比原版的「中点留在棱上」圆一档，
- * 20 个大面的硬棱被磨成 80 个小面，远看是块鹅卵石、近看仍有棱。
- */
 const ROCK_MESH = (() => {
-  const radius = Math.hypot(1, PHI)
-  const vertices: Vec3[] = ROCK_BASE.map((v) => [v[0] / radius, v[1] / radius, v[2] / radius])
+  const vertices: Vec3[] = ICOSAHEDRON.vertices.map((v) => [v[0], v[1], v[2]])
   const midCache = new Map<string, number>()
   const midpoint = (a: number, b: number): number => {
     const key = a < b ? `${a}-${b}` : `${b}-${a}`
@@ -96,13 +52,13 @@ const ROCK_MESH = (() => {
     return vertices.length - 1
   }
   const faces: [number, number, number][] = []
-  for (const [a, b, c] of ROCK_FACES) {
+  for (const [a, b, c] of ICOSAHEDRON.faces) {
     const ab = midpoint(a, b)
     const bc = midpoint(b, c)
     const ca = midpoint(c, a)
     faces.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca])
   }
-  return { vertices, faces, cornerCount: ROCK_BASE.length }
+  return { vertices, faces, cornerCount: ICOSAHEDRON.vertices.length }
 })()
 
 interface RockShape {

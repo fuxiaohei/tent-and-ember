@@ -61,6 +61,7 @@ docs/params.json | params.md Auto-generated parameter tables; golden values in t
 | Camera, picking, selection | `render/cameraRig.ts`, `render/scenePointer.ts`, `render/sceneSelection.ts` |
 | Scene layers (ground / terrain surface / grid lines / props / weather) | `render/hexGridScene.ts`, `render/scene*.ts` |
 | Trees / rocks / terrain geometry | `models/nature/`, `models/terrain/`, `models/kit/` |
+| 地图外的云海（边界云雾遮挡） | `render/sceneClouds.ts`（摆位 / 密度 / 尺寸分档）、`models/nature/cloudModel.ts`（云团几何） |
 | UI, copy, icons | `pages/home/`, `strings/`, `ui/` |
 
 ## Tests
