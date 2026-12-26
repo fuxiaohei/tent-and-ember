@@ -1,0 +1,169 @@
+/**
+ * 数值表：**调平衡会改的数字**都住这里 —— 时间流速与日历 / 地块规模与种子 /
+ * 每格树石数量 / 林地、石滩、内湖的构成比例 / 鱼与积雪。
+ *
+ * 边界：只收「改一个数，节奏或画面比例就变」的量。算法内部阈值（半径 / 噪声 / 盐值 /
+ * 评分 / 重试）、表现时长（淡入淡出）、配色与几何留在各自模块。
+ *
+ * 两条规矩：
+ * - 单位写进名字：游戏秒 `*GameSeconds`，现实秒 `*Seconds` —— 两套时钟别混；
+ * - 派生值就地算，不手写第二遍。
+ *
+ * 只产出数据，不依赖 three / DOM。
+ */
+import type { MapSize } from '@src/game/core/hex/mapSize'
+import type { Terrain } from '@src/game/core/hex/terrain'
+import type { TreeCover } from '@src/game/core/hex/trees'
+
+// —— 时间：1× 下现实 1 秒 = 游戏 20 分钟 ——
+
+/** 1× 下现实 1 秒推进多少游戏秒 */
+export const GAME_SECONDS_PER_REAL_SECOND = 20 * 60
+
+/** 一天多少游戏秒 */
+export const DAY_GAME_SECONDS = 24 * 3600
+
+/** 一季几天 */
+export const DAYS_PER_SEASON = 5
+
+/** 开局钟点：早上 8 点 */
+export const START_GAME_SECONDS = 8 * 3600
+
+// —— 地块 ——
+
+/** 缺省地图种子：打开永远是同一张图，`?seed=` 可覆盖 */
+export const DEFAULT_MAP_SEED = 20261113
+
+// —— 密度 ——
+
+/** 一格摆几棵树：[下限, 上限] 闭区间 */
+export const TREES_PER_TILE: Readonly<Record<TreeCover, readonly [number, number]>> = {
+  dense: [3, 5],
+  sparse: [2, 3],
+}
+
+/** 一格摆几块石头：[下限, 上限] 闭区间；没登记的地形不摆 */
+export const ROCKS_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
+  rocky: [2, 4],
+  gravel: [1, 2],
+}
+
+/** 石头地形：石堆只摆在这两种地形上，rocky / gravel 格子本来都有石头 */
+export function isStoneTerrain(terrain: Terrain): boolean {
+  return ROCKS_PER_TILE[terrain] !== undefined
+}
+
+// —— 林地 / 石滩 / 内湖的构成 ——
+
+/** 地形档 id：`?terrain=` */
+export type TerrainKind = 'standard' | 'forest' | 'lake' | 'stone'
+
+/** 四档的摆序 */
+export const TERRAIN_KINDS: readonly TerrainKind[] = ['standard', 'forest', 'lake', 'stone']
+
+export const DEFAULT_TERRAIN: TerrainKind = 'standard'
+
+/** 这个 id 认不认识：query 校验用 */
+export function isTerrainKind(value: unknown): value is TerrainKind {
+  return TERRAIN_KINDS.includes(value as TerrainKind)
+}
+
+/** 一档地形的构成参数：林子 = 每片地块数 + 片数夹紧，湖 / 石 = 总格数区间与片参数 */
+export interface TerrainProfile {
+  /** 平均多少个陆地格长一片林子 */
+  readonly forestPerPatch: number
+  /** 林片数的下限 / 上限 */
+  readonly forestPatchMin: number
+  readonly forestPatchMax: number
+  /** 内湖总格数区间 */
+  readonly lakeTiles: readonly [number, number]
+  /** 石滩总格数区间 */
+  readonly stoneTiles: readonly [number, number]
+  /** 单片湖的最小格数 */
+  readonly lakePatchMin: number
+  /** 每片湖的目标格数 */
+  readonly lakeTilesPerPiece: number
+  /** 多片湖心之间的最小间距 */
+  readonly lakeCenterDistance: number
+  /** 石片片心之间的最小间距，逐级放宽 */
+  readonly stoneCenterDistanceSteps: readonly number[]
+}
+
+/** medium 标准档就是老现状；多林 / 多湖 / 多石把对应那组 ×1.4 写死 */
+const mediumBase: TerrainProfile = {
+  forestPerPatch: 90,
+  forestPatchMin: 5,
+  forestPatchMax: 16,
+  lakeTiles: [20, 40],
+  stoneTiles: [25, 35],
+  lakePatchMin: 8,
+  lakeTilesPerPiece: 14,
+  lakeCenterDistance: 6,
+  stoneCenterDistanceSteps: [7, 6, 5, 4],
+}
+
+/** small 按陆地约 0.56 倍缩放，湖 / 石 / 林的占比与 medium 对齐 */
+const smallBase: TerrainProfile = {
+  forestPerPatch: 90,
+  forestPatchMin: 5,
+  forestPatchMax: 16,
+  lakeTiles: [12, 24],
+  stoneTiles: [14, 20],
+  lakePatchMin: 5,
+  lakeTilesPerPiece: 8,
+  lakeCenterDistance: 4,
+  stoneCenterDistanceSteps: [5, 4, 4, 3],
+}
+
+const mediumProfiles: Readonly<Record<TerrainKind, TerrainProfile>> = {
+  standard: mediumBase,
+  forest: { ...mediumBase, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
+  lake: { ...mediumBase, lakeTiles: [28, 56] },
+  stone: { ...mediumBase, stoneTiles: [35, 49] },
+}
+
+const smallProfiles: Readonly<Record<TerrainKind, TerrainProfile>> = {
+  standard: smallBase,
+  forest: { ...smallBase, forestPerPatch: 64, forestPatchMin: 7, forestPatchMax: 22 },
+  lake: { ...smallBase, lakeTiles: [16, 32] },
+  stone: { ...smallBase, stoneTiles: [20, 28] },
+}
+
+export const TERRAIN_PROFILES: Readonly<
+  Record<MapSize, Readonly<Record<TerrainKind, TerrainProfile>>>
+> = {
+  small: smallProfiles,
+  medium: mediumProfiles,
+}
+
+/** 白色空地的占比上下限：多了补草甸，少了把最外缘还回白地 */
+export const FLAT_SHARE_MIN = 0.25
+export const FLAT_SHARE_MAX = 0.32
+
+// —— 资源 ——
+
+/** 每棵树出多少木头：[下限, 上限] 闭区间 */
+export const WOOD_PER_TREE: readonly [number, number] = [30, 40]
+
+/** 每块石头出多少石头：[下限, 上限] 闭区间 */
+export const STONE_PER_ROCK: readonly [number, number] = [120, 150]
+
+/** 一格鱼的上限：[下限, 上限] 闭区间；没登记的地形没鱼 */
+export const FISH_PER_TILE: Readonly<Partial<Record<Terrain, readonly [number, number]>>> = {
+  lake: [60, 120],
+  deeplake: [120, 180],
+}
+
+/** 鱼每恢复 1 点要多少游戏秒：2 小时 */
+export const FISH_RECOVER_GAME_SECONDS = 2 * 3600
+
+// —— 积雪覆盖 ——
+
+/** 下雪时每游戏小时的积雪速度（盖雪件数占总数的比例） */
+export const SNOW_ACCUM_PER_HOUR = 0.01
+
+/** 积雪封顶：最多盖到总件数的两成 */
+export const SNOW_MAX = 0.2
+
+/** 不下雪时每游戏小时的化雪速度（盖雪件数占总数的比例） */
+export const SNOW_MELT_PER_HOUR = 0.03

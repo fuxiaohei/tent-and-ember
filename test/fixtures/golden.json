@@ -1,0 +1,1110 @@
+{
+  "note": "地图生成的黄金值：换实现时必须逐项一致（含 PRNG 的位运算语义）",
+  "random": {
+    "hash2": [
+      {
+        "input": [
+          0,
+          0,
+          20261113
+        ],
+        "value": 0.5961607652716339
+      },
+      {
+        "input": [
+          3,
+          7,
+          20261113
+        ],
+        "value": 0.45759639283642173
+      },
+      {
+        "input": [
+          -5,
+          12,
+          1
+        ],
+        "value": 0.04319117194972932
+      },
+      {
+        "input": [
+          1000,
+          2000,
+          7777
+        ],
+        "value": 0.5471567255444825
+      }
+    ],
+    "hashUnit": [
+      {
+        "input": [
+          0,
+          1
+        ],
+        "value": 0.4915040940977633
+      },
+      {
+        "input": [
+          7,
+          20261113
+        ],
+        "value": 0.28484689304605126
+      },
+      {
+        "input": [
+          123456,
+          0
+        ],
+        "value": 0.15226788399741054
+      }
+    ],
+    "valueNoise": [
+      {
+        "input": [
+          0.5,
+          0.5,
+          20261113
+        ],
+        "value": 0.6762693903292529
+      },
+      {
+        "input": [
+          3.25,
+          7.75,
+          1
+        ],
+        "value": 0.6930610542544855
+      }
+    ],
+    "mulberry32": [
+      {
+        "seed": 20261113,
+        "values": [
+          0.7961874215397984,
+          0.2869089210871607,
+          0.6110482160001993,
+          0.9620725377462804,
+          0.16988562932237983
+        ]
+      },
+      {
+        "seed": 1,
+        "values": [
+          0.6270739405881613,
+          0.002735721180215478,
+          0.5274470399599522,
+          0.9810509674716741,
+          0.9683778982143849
+        ]
+      }
+    ],
+    "fnv1a": [
+      {
+        "input": "cove",
+        "value": 3444816370
+      },
+      {
+        "input": "20261113",
+        "value": 3624754893
+      },
+      {
+        "input": "tent-and-ember",
+        "value": 1947134130
+      }
+    ]
+  },
+  "time": {
+    "clock": [
+      {
+        "seconds": 0,
+        "clock": "0:00"
+      },
+      {
+        "seconds": 1800,
+        "clock": "0:30"
+      },
+      {
+        "seconds": 28800,
+        "clock": "8:00"
+      },
+      {
+        "seconds": 86399,
+        "clock": "23:50"
+      },
+      {
+        "seconds": 90000,
+        "clock": "1:00"
+      }
+    ],
+    "calendar": [
+      {
+        "seconds": 0,
+        "calendar": "spring d1 y1"
+      },
+      {
+        "seconds": 345600,
+        "calendar": "spring d5 y1"
+      },
+      {
+        "seconds": 432000,
+        "calendar": "summer d1 y1"
+      },
+      {
+        "seconds": 1728000,
+        "calendar": "spring d1 y2"
+      },
+      {
+        "seconds": 31536000,
+        "calendar": "summer d1 y19"
+      }
+    ],
+    "advance": [
+      {
+        "input": [
+          100,
+          1,
+          1
+        ],
+        "seconds": 1300
+      },
+      {
+        "input": [
+          100,
+          0.5,
+          2
+        ],
+        "seconds": 1300
+      },
+      {
+        "input": [
+          100,
+          1,
+          0
+        ],
+        "seconds": 100
+      },
+      {
+        "input": [
+          0,
+          -1,
+          1
+        ],
+        "seconds": 0
+      }
+    ]
+  },
+  "maps": [
+    {
+      "seed": 20261113,
+      "size": "medium",
+      "mapType": "standard",
+      "name": "Snowbell",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 318,
+        "grass": 139,
+        "gravel": 23,
+        "forest": 84,
+        "rocky": 3,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 1223941335,
+      "cover": {
+        "dense": 79,
+        "sparse": 166
+      },
+      "trees": 721,
+      "rocks": 44,
+      "propsHash": 365285565,
+      "woodTotal": 25206,
+      "stoneTotal": 5896,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 32
+      }
+    },
+    {
+      "seed": 1,
+      "size": "medium",
+      "mapType": "standard",
+      "name": "Starfall",
+      "cells": 799,
+      "terrain": {
+        "meadow": 313,
+        "flat": 208,
+        "grass": 142,
+        "forest": 75,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 1411555165,
+      "cover": {
+        "dense": 69,
+        "sparse": 168
+      },
+      "trees": 702,
+      "rocks": 46,
+      "propsHash": 1773540470,
+      "woodTotal": 24688,
+      "stoneTotal": 6249,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 31
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "medium",
+      "mapType": "standard",
+      "name": "Harveston",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 346,
+        "grass": 174,
+        "forest": 90,
+        "gravel": 23,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 646128917,
+      "cover": {
+        "dense": 77,
+        "sparse": 204
+      },
+      "trees": 810,
+      "rocks": 42,
+      "propsHash": 2606244013,
+      "woodTotal": 28483,
+      "stoneTotal": 5663,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "medium",
+      "mapType": "forest",
+      "name": "Snowbell",
+      "cells": 882,
+      "terrain": {
+        "flat": 221,
+        "gravel": 23,
+        "rocky": 3,
+        "meadow": 276,
+        "grass": 211,
+        "forest": 115,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 1704194661,
+      "cover": {
+        "dense": 106,
+        "sparse": 212
+      },
+      "trees": 959,
+      "rocks": 41,
+      "propsHash": 3170643577,
+      "woodTotal": 33618,
+      "stoneTotal": 5494,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
+      "sampleTree": {
+        "col": 15,
+        "row": 1,
+        "x": 26.54475906034529,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 1,
+      "size": "medium",
+      "mapType": "forest",
+      "name": "Starfall",
+      "cells": 799,
+      "terrain": {
+        "meadow": 261,
+        "flat": 200,
+        "grass": 181,
+        "forest": 96,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 1092122604,
+      "cover": {
+        "dense": 89,
+        "sparse": 186
+      },
+      "trees": 851,
+      "rocks": 50,
+      "propsHash": 1464157786,
+      "woodTotal": 29865,
+      "stoneTotal": 6693,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 31
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "medium",
+      "mapType": "forest",
+      "name": "Harveston",
+      "cells": 879,
+      "terrain": {
+        "meadow": 274,
+        "flat": 220,
+        "grass": 224,
+        "forest": 112,
+        "gravel": 23,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 4179610527,
+      "cover": {
+        "dense": 96,
+        "sparse": 228
+      },
+      "trees": 963,
+      "rocks": 47,
+      "propsHash": 3564374910,
+      "woodTotal": 33862,
+      "stoneTotal": 6280,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "medium",
+      "mapType": "lake",
+      "name": "Snowbell",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 311,
+        "grass": 136,
+        "forest": 81,
+        "lake": 40,
+        "deeplake": 6,
+        "gravel": 23,
+        "rocky": 3
+      },
+      "tilesHash": 1827708798,
+      "cover": {
+        "dense": 76,
+        "sparse": 162
+      },
+      "trees": 708,
+      "rocks": 47,
+      "propsHash": 3678247034,
+      "woodTotal": 24849,
+      "stoneTotal": 6413,
+      "fishTotal": 4525,
+      "fishHash": 2077024979,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 32
+      }
+    },
+    {
+      "seed": 1,
+      "size": "medium",
+      "mapType": "lake",
+      "name": "Starfall",
+      "cells": 799,
+      "terrain": {
+        "meadow": 293,
+        "flat": 219,
+        "grass": 140,
+        "forest": 73,
+        "lake": 39,
+        "deeplake": 6,
+        "gravel": 26,
+        "rocky": 3
+      },
+      "tilesHash": 2354252069,
+      "cover": {
+        "dense": 67,
+        "sparse": 163
+      },
+      "trees": 671,
+      "rocks": 43,
+      "propsHash": 213690676,
+      "woodTotal": 23547,
+      "stoneTotal": 5920,
+      "fishTotal": 4376,
+      "fishHash": 416494099,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 31
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "medium",
+      "mapType": "lake",
+      "name": "Harveston",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 337,
+        "gravel": 23,
+        "rocky": 3,
+        "grass": 174,
+        "forest": 90,
+        "lake": 25,
+        "deeplake": 7
+      },
+      "tilesHash": 1839803843,
+      "cover": {
+        "dense": 77,
+        "sparse": 202
+      },
+      "trees": 809,
+      "rocks": 41,
+      "propsHash": 1367391817,
+      "woodTotal": 28389,
+      "stoneTotal": 5514,
+      "fishTotal": 3371,
+      "fishHash": 1600155994,
+      "sampleTree": {
+        "col": 8,
+        "row": 1,
+        "x": 15.021639921326113,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 32
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "medium",
+      "mapType": "stone",
+      "name": "Snowbell",
+      "cells": 882,
+      "terrain": {
+        "flat": 282,
+        "meadow": 311,
+        "grass": 136,
+        "gravel": 33,
+        "forest": 84,
+        "rocky": 3,
+        "lake": 30,
+        "deeplake": 3
+      },
+      "tilesHash": 3959181256,
+      "cover": {
+        "dense": 79,
+        "sparse": 162
+      },
+      "trees": 706,
+      "rocks": 61,
+      "propsHash": 360479915,
+      "woodTotal": 24643,
+      "stoneTotal": 8175,
+      "fishTotal": 3140,
+      "fishHash": 2774711842,
+      "sampleTree": {
+        "col": 10,
+        "row": 2,
+        "x": 17.018479618716462,
+        "z": 2.896424968154516,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 32
+      }
+    },
+    {
+      "seed": 1,
+      "size": "medium",
+      "mapType": "stone",
+      "name": "Starfall",
+      "cells": 799,
+      "terrain": {
+        "meadow": 309,
+        "flat": 201,
+        "grass": 141,
+        "forest": 75,
+        "lake": 27,
+        "deeplake": 5,
+        "gravel": 38,
+        "rocky": 3
+      },
+      "tilesHash": 2467306526,
+      "cover": {
+        "dense": 69,
+        "sparse": 167
+      },
+      "trees": 718,
+      "rocks": 65,
+      "propsHash": 3132186556,
+      "woodTotal": 25232,
+      "stoneTotal": 8811,
+      "fishTotal": 3122,
+      "fishHash": 3973107986,
+      "sampleTree": {
+        "col": 21,
+        "row": 1,
+        "x": 37.53855861351831,
+        "z": 1.7426342515794329,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 31
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "medium",
+      "mapType": "stone",
+      "name": "Harveston",
+      "cells": 879,
+      "terrain": {
+        "flat": 220,
+        "meadow": 335,
+        "grass": 174,
+        "forest": 90,
+        "gravel": 34,
+        "lake": 19,
+        "rocky": 3,
+        "deeplake": 4
+      },
+      "tilesHash": 2499583087,
+      "cover": {
+        "dense": 77,
+        "sparse": 202
+      },
+      "trees": 821,
+      "rocks": 57,
+      "propsHash": 394415321,
+      "woodTotal": 28820,
+      "stoneTotal": 7739,
+      "fishTotal": 2333,
+      "fishHash": 481607636,
+      "sampleTree": {
+        "col": 10,
+        "row": 1,
+        "x": 18.48574153646387,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "small",
+      "mapType": "standard",
+      "name": "Snowbell",
+      "cells": 496,
+      "terrain": {
+        "flat": 124,
+        "meadow": 196,
+        "grass": 94,
+        "forest": 48,
+        "gravel": 11,
+        "rocky": 3,
+        "lake": 19,
+        "deeplake": 1
+      },
+      "tilesHash": 144071758,
+      "cover": {
+        "dense": 46,
+        "sparse": 107
+      },
+      "trees": 441,
+      "rocks": 21,
+      "propsHash": 2011701580,
+      "woodTotal": 15396,
+      "stoneTotal": 2887,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
+      "sampleTree": {
+        "col": 9,
+        "row": 1,
+        "x": 16.152454214932025,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 1,
+      "size": "small",
+      "mapType": "standard",
+      "name": "Starfall",
+      "cells": 449,
+      "terrain": {
+        "flat": 143,
+        "lake": 18,
+        "meadow": 167,
+        "grass": 72,
+        "forest": 31,
+        "gravel": 14,
+        "rocky": 3,
+        "deeplake": 1
+      },
+      "tilesHash": 1965513583,
+      "cover": {
+        "dense": 29,
+        "sparse": 85
+      },
+      "trees": 330,
+      "rocks": 32,
+      "propsHash": 4241185808,
+      "woodTotal": 11636,
+      "stoneTotal": 4328,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
+      "sampleTree": {
+        "col": 19,
+        "row": 4,
+        "x": 33.20843159459612,
+        "z": 6.242634251579433,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 35
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "small",
+      "mapType": "standard",
+      "name": "Harveston",
+      "cells": 495,
+      "terrain": {
+        "flat": 158,
+        "meadow": 191,
+        "gravel": 12,
+        "rocky": 3,
+        "grass": 74,
+        "forest": 43,
+        "lake": 13,
+        "deeplake": 1
+      },
+      "tilesHash": 361529820,
+      "cover": {
+        "dense": 37,
+        "sparse": 96
+      },
+      "trees": 405,
+      "rocks": 26,
+      "propsHash": 436842412,
+      "woodTotal": 14151,
+      "stoneTotal": 3536,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
+      "sampleTree": {
+        "col": 5,
+        "row": 1,
+        "x": 9.82548749861948,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "small",
+      "mapType": "forest",
+      "name": "Snowbell",
+      "cells": 496,
+      "terrain": {
+        "meadow": 159,
+        "grass": 116,
+        "flat": 124,
+        "forest": 63,
+        "lake": 19,
+        "gravel": 11,
+        "rocky": 3,
+        "deeplake": 1
+      },
+      "tilesHash": 1643943802,
+      "cover": {
+        "dense": 60,
+        "sparse": 116
+      },
+      "trees": 541,
+      "rocks": 26,
+      "propsHash": 407051452,
+      "woodTotal": 18927,
+      "stoneTotal": 3521,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
+      "sampleTree": {
+        "col": 9,
+        "row": 1,
+        "x": 16.152454214932025,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 1,
+      "size": "small",
+      "mapType": "forest",
+      "name": "Starfall",
+      "cells": 449,
+      "terrain": {
+        "forest": 48,
+        "grass": 99,
+        "meadow": 153,
+        "flat": 113,
+        "gravel": 14,
+        "lake": 18,
+        "rocky": 3,
+        "deeplake": 1
+      },
+      "tilesHash": 95207282,
+      "cover": {
+        "dense": 45,
+        "sparse": 103
+      },
+      "trees": 442,
+      "rocks": 27,
+      "propsHash": 2921927730,
+      "woodTotal": 15485,
+      "stoneTotal": 3606,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
+      "sampleTree": {
+        "col": 2,
+        "row": 4,
+        "x": 3.7635678659252103,
+        "z": 6.242634251579433,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 36
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "small",
+      "mapType": "forest",
+      "name": "Harveston",
+      "cells": 495,
+      "terrain": {
+        "flat": 124,
+        "meadow": 176,
+        "grass": 110,
+        "forest": 56,
+        "gravel": 12,
+        "rocky": 3,
+        "lake": 13,
+        "deeplake": 1
+      },
+      "tilesHash": 3989111402,
+      "cover": {
+        "dense": 48,
+        "sparse": 120
+      },
+      "trees": 486,
+      "rocks": 26,
+      "propsHash": 3674165443,
+      "woodTotal": 17126,
+      "stoneTotal": 3450,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
+      "sampleTree": {
+        "col": 5,
+        "row": 1,
+        "x": 9.82548749861948,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "small",
+      "mapType": "lake",
+      "name": "Snowbell",
+      "cells": 496,
+      "terrain": {
+        "flat": 124,
+        "meadow": 186,
+        "gravel": 11,
+        "rocky": 3,
+        "grass": 97,
+        "forest": 49,
+        "lake": 24,
+        "deeplake": 2
+      },
+      "tilesHash": 4147075511,
+      "cover": {
+        "dense": 47,
+        "sparse": 107
+      },
+      "trees": 445,
+      "rocks": 20,
+      "propsHash": 300310883,
+      "woodTotal": 15560,
+      "stoneTotal": 2691,
+      "fishTotal": 2454,
+      "fishHash": 2647639402,
+      "sampleTree": {
+        "col": 9,
+        "row": 1,
+        "x": 16.152454214932025,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 1,
+      "size": "small",
+      "mapType": "lake",
+      "name": "Starfall",
+      "cells": 449,
+      "terrain": {
+        "gravel": 14,
+        "flat": 140,
+        "rocky": 3,
+        "meadow": 161,
+        "lake": 25,
+        "grass": 74,
+        "forest": 31,
+        "deeplake": 1
+      },
+      "tilesHash": 1184896123,
+      "cover": {
+        "dense": 29,
+        "sparse": 86
+      },
+      "trees": 335,
+      "rocks": 33,
+      "propsHash": 3088315558,
+      "woodTotal": 11743,
+      "stoneTotal": 4464,
+      "fishTotal": 2234,
+      "fishHash": 1418194799,
+      "sampleTree": {
+        "col": 6,
+        "row": 5,
+        "x": 11.557796499985157,
+        "z": 7.742634251579433,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 38
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "small",
+      "mapType": "lake",
+      "name": "Harveston",
+      "cells": 495,
+      "terrain": {
+        "flat": 158,
+        "meadow": 190,
+        "grass": 72,
+        "forest": 42,
+        "gravel": 12,
+        "rocky": 3,
+        "lake": 16,
+        "deeplake": 2
+      },
+      "tilesHash": 1095418172,
+      "cover": {
+        "dense": 36,
+        "sparse": 94
+      },
+      "trees": 375,
+      "rocks": 25,
+      "propsHash": 1475875186,
+      "woodTotal": 13182,
+      "stoneTotal": 3351,
+      "fishTotal": 1600,
+      "fishHash": 2720089050,
+      "sampleTree": {
+        "col": 5,
+        "row": 1,
+        "x": 9.82548749861948,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 20261113,
+      "size": "small",
+      "mapType": "stone",
+      "name": "Snowbell",
+      "cells": 496,
+      "terrain": {
+        "flat": 124,
+        "meadow": 190,
+        "grass": 93,
+        "forest": 48,
+        "gravel": 18,
+        "rocky": 3,
+        "lake": 19,
+        "deeplake": 1
+      },
+      "tilesHash": 105378223,
+      "cover": {
+        "dense": 46,
+        "sparse": 105
+      },
+      "trees": 439,
+      "rocks": 34,
+      "propsHash": 763345328,
+      "woodTotal": 15335,
+      "stoneTotal": 4579,
+      "fishTotal": 1907,
+      "fishHash": 2781145410,
+      "sampleTree": {
+        "col": 9,
+        "row": 1,
+        "x": 16.152454214932025,
+        "z": 1.3964249681545162,
+        "scale": 0.8117364785540849,
+        "yaw": 4.3868806815431975,
+        "wood": 40
+      }
+    },
+    {
+      "seed": 1,
+      "size": "small",
+      "mapType": "stone",
+      "name": "Starfall",
+      "cells": 449,
+      "terrain": {
+        "flat": 143,
+        "lake": 18,
+        "meadow": 162,
+        "grass": 70,
+        "forest": 31,
+        "gravel": 21,
+        "rocky": 3,
+        "deeplake": 1
+      },
+      "tilesHash": 3657400325,
+      "cover": {
+        "dense": 29,
+        "sparse": 83
+      },
+      "trees": 334,
+      "rocks": 43,
+      "propsHash": 2173013897,
+      "woodTotal": 11690,
+      "stoneTotal": 5828,
+      "fishTotal": 1750,
+      "fishHash": 135416054,
+      "sampleTree": {
+        "col": 6,
+        "row": 5,
+        "x": 11.557796499985157,
+        "z": 7.742634251579433,
+        "scale": 0.9402140398230404,
+        "yaw": 0.012948333270054088,
+        "wood": 38
+      }
+    },
+    {
+      "seed": 7777,
+      "size": "small",
+      "mapType": "stone",
+      "name": "Harveston",
+      "cells": 495,
+      "terrain": {
+        "flat": 158,
+        "meadow": 186,
+        "gravel": 18,
+        "rocky": 3,
+        "grass": 73,
+        "forest": 43,
+        "lake": 13,
+        "deeplake": 1
+      },
+      "tilesHash": 3919969373,
+      "cover": {
+        "dense": 37,
+        "sparse": 94
+      },
+      "trees": 382,
+      "rocks": 33,
+      "propsHash": 1253943965,
+      "woodTotal": 13378,
+      "stoneTotal": 4509,
+      "fishTotal": 1215,
+      "fishHash": 3769489882,
+      "sampleTree": {
+        "col": 5,
+        "row": 1,
+        "x": 9.82548749861948,
+        "z": 1.3692207142073094,
+        "scale": 0.9064863170962781,
+        "yaw": 0.06522984650207612,
+        "wood": 40
+      }
+    }
+  ]
+}

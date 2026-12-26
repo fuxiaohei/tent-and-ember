@@ -1,0 +1,681 @@
+/* 圆润字体 Baloo 2（latin 子集，本地自托管；中文回落系统字体，许可见 public/fonts/OFL.txt） */
+@font-face {
+  font-family: 'Baloo 2';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/baloo2-latin.woff2') format('woff2');
+}
+
+:root {
+  /* 页面底色：画布透明，网格就浮在这块底色上 —— 全站只有这一处定义 */
+  --page-bg: #eaeaea;
+  /* 默认字体：圆润 Baloo 2 + 中文回落 */
+  --font-ui: 'Baloo 2', ui-rounded, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  color-scheme: light;
+  /* 叠放顺序：常驻栏 < toast */
+  --z-hud: 20;
+  --z-toast: 110;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  /* 桌面端最低宽度 800px：更窄的窗口横向滚动，不做手机端适配 */
+  min-width: 800px;
+  background: var(--page-bg);
+  color: #333333;
+  font-family: var(--font-ui);
+  overflow: auto;
+}
+
+button {
+  font-family: inherit;
+}
+
+.home {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* 场景画布的挂点，铺满整屏 */
+.home_canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.home canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  /* 拖拽视角时不要触发页面滚动 / 手势缩放 */
+  touch-action: none;
+}
+
+.home canvas:active {
+  cursor: grabbing;
+}
+
+/* 设置按钮：与顶栏同款圆角卡片，单颗齿轮 */
+.home_settings {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  color: #71717a;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.home_settings:hover {
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.home_settings:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+/* 右上角：设置按钮 + 它展开的小面板，与顶部 card 同一高度 */
+.home_topright {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: var(--z-hud);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.home_topright > * {
+  pointer-events: auto;
+}
+
+/* 设置小面板：齿轮正下方一列开关 */
+.home_settings-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 300px;
+  padding: 14px 16px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+/* 顶部居中的 HUD 卡片区：圆角 card 横向间隔排开，后续 card 往这里加 */
+.home_hub {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.home_hub > * {
+  pointer-events: auto;
+}
+
+.home_hub-card {
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  color: #71717a;
+  user-select: none;
+}
+
+.home_fpscard,
+.home_timecard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+}
+
+.home_fpscard-row,
+.home_timecard-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 20px;
+}
+
+.home_timecard-row {
+  justify-content: space-between;
+}
+
+.home_fpscard-row-center {
+  justify-content: center;
+}
+
+/* 两段平分：第一行 FPS / drawcall 各自在本半边居中 */
+.home_fpscard-row-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.home_fpscard-row-split > .home_hub-stat {
+  justify-content: center;
+}
+
+.home_fpscard-sep,
+.home_timecard-sep {
+  height: 1px;
+  background: #e4e4e7;
+}
+
+.home_hub-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home_hub-value {
+  min-width: 3ch;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 时间 card 里的地图名字 */
+.home_time-name {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.home_time-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #71717a;
+}
+
+/* 当前天气图标 */
+.home_time-weather {
+  display: inline-flex;
+  align-items: center;
+  color: #71717a;
+}
+
+.home_time-value {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_time-date {
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home_toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 组与组之间的竖线 */
+.home_toolbar-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: #e4e4e7;
+}
+
+/* 左下角工具栏：视角 + 时间 + 季节 / 天气 */
+.home_toolbar {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.home_tool {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #71717a;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+/* 倍率键：写 1× / 2×，比图标键留一点横向内边距 */
+.home_tool-rate {
+  width: auto;
+  min-width: 34px;
+  padding: 0 7px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_tool:hover {
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.home_tool:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+.home_tool-active,
+.home_tool-active:hover {
+  background: #f4f4f5;
+  border-color: #a1a1aa;
+  color: #333333;
+}
+
+/* 缩放读数：和图标按钮同高的一格，左侧一条竖线与按钮分开 */
+.home_zoom {
+  min-width: 52px;
+  padding: 0 10px 0 12px;
+  border-left: 1px solid #e4e4e7;
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 自绘下拉：按钮 + 选项列表（不用系统 select）；列表的 z-index 只在所属栏内部生效 */
+.dropdown {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #71717a;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.dropdown-toggle:hover,
+.dropdown-toggle[aria-expanded='true'] {
+  border-color: #e4e4e7;
+  background: #fafafa;
+  color: #3f3f46;
+}
+
+.dropdown-toggle:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: 1px;
+}
+
+.dropdown-caret {
+  display: inline-flex;
+  color: #a1a1aa;
+  transition: transform 0.15s ease;
+}
+
+.dropdown-toggle[aria-expanded='true'] .dropdown-caret {
+  transform: rotate(180deg);
+}
+
+.dropdown-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 4px;
+  border: 1px solid #d4d4d8;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 20px rgba(24, 24, 27, 0.1);
+  backdrop-filter: blur(6px);
+}
+
+.dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #3f3f46;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropdown-option:hover,
+.dropdown-option:focus-visible {
+  background: #f4f4f5;
+}
+
+.dropdown-option:focus-visible {
+  outline: 2px solid #94a3b8;
+  outline-offset: -2px;
+}
+
+.dropdown-check {
+  display: inline-flex;
+  margin-left: auto;
+  color: #94a3b8;
+}
+
+/* 列表往上开：贴屏幕下沿的下拉（左下工具栏里的）别掉出画面 */
+.dropdown-up .dropdown-list {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+/* 紧凑态：按钮只放图标与箭头 */
+.dropdown-compact .dropdown-toggle {
+  width: 32px;
+  height: 26px;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  color: #71717a;
+}
+
+.dropdown-compact .dropdown-toggle:hover,
+.dropdown-compact .dropdown-toggle[aria-expanded='true'] {
+  border-color: transparent;
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+/* 右下角地块信息卡：坐标 + 地形；只读卡片，点击它不会落到地图上 */
+.home_tile {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-hud);
+  min-width: 220px;
+  padding: 9px 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.home_tile-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  color: #333333;
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.home_tile-coord {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home_tile-sep {
+  font-size: 19px;
+}
+
+.home_tile-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #ececec;
+}
+
+.home_tile-key {
+  color: #8a8a8a;
+}
+
+.home_tile-value {
+  color: #333333;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 地形值这一列：冻住的水面在 Lake 下面多一行淡蓝提示 */
+.home_tile-values {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.home_tile-frozen {
+  color: #8ab4cc;
+  line-height: 1.2;
+}
+
+/* 资源量这一行：图标 + 数值，为 0 的项不进来 */
+.home_tile-row-res {
+  align-items: center;
+}
+
+.home_tile-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home_tile-res-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* 镜头挪到这一格：卡片底部整宽 */
+.home_tile-cta {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  background: #f4f4f5;
+  color: #333333;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.home_tile-cta:hover {
+  background: #e9e9eb;
+}
+
+.home_tile-cta:active {
+  background: #dedee1;
+}
+
+/* 场景没起来时的兜底文案，盖在空白页面上 */
+.home_message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #8a8a8a;
+  font-size: 15px;
+}
+
+/* 顶部 toast：一条 2 秒自收 */
+.home_toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: var(--z-toast);
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid #3f3f46;
+  border-radius: 999px;
+  background: rgba(63, 63, 70, 0.94);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 15px;
+}
+
+/* 设置项：左边 label，右边控件 */
+.home_settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+}
+
+.home_settings-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #3f3f46;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.home_settings-icon {
+  display: inline-flex;
+  color: #71717a;
+}
+
+/* 开关：关闭灰底，开启松针绿底，白色圆点平移 */
+.home_switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #d4d4d8;
+  border-radius: 999px;
+  background: #e4e4e7;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.home_switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s ease;
+}
+
+.home_switch-on {
+  border-color: #4a7043;
+  background: #5c8f56;
+}
+
+.home_switch-on .home_switch-knob {
+  transform: translateX(18px);
+}
+
+.home_switch:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 1px;
+}
+
+/* 窄屏第一牺牲：FPS 卡，开关开着也藏（纯 CSS，不动开关状态） */
+@media (max-width: 1360px) {
+  .home_fpscard {
+    display: none;
+  }
+}
+
+/* 再窄：时间卡隐藏，给信息卡让位 */
+@media (max-width: 1100px) {
+  .home_timecard {
+    display: none;
+  }
+}
+
+/* 窄屏工具栏藏视角钮（平移 / 旋转 / 复原 / 拍照），缩放读数保留 */
+@media (max-width: 900px) {
+  .home_toolbar-group:first-child .home_tool {
+    display: none;
+  }
+  /* 视角钮藏掉后缩放读数是 toolbar 排头：去掉它左侧的分隔线 */
+  .home_zoom {
+    border-left: none;
+    padding-left: 10px;
+  }
+}

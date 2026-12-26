@@ -1,0 +1,315 @@
+/**
+ * lite 驱动层：开局那块地 + 场景 + 表现时钟。页面只跟它说话，不碰场景。
+ *
+ * 时刻 / 季节 / 天气 / 雪量都是表现：世界里还没有规则，游戏秒只用来推日夜与换季。
+ */
+import {
+  DEFAULT_MAP_SEED,
+  DEFAULT_TERRAIN,
+  START_GAME_SECONDS,
+  type TerrainKind,
+} from '@src/game/core/balance'
+import { DEFAULT_MAP_SIZE, type MapSize } from '@src/game/core/hex/mapSize'
+import { buildStartLand } from '@src/game/core/hex/startLand'
+import { tileResourcesOf, type TileResources } from '@src/game/core/hex/props'
+import type { GroundElement } from '@src/game/core/hex/tiles'
+import type { Terrain } from '@src/game/core/hex/terrain'
+import { sameCoord, type TileCoord } from '@src/game/core/hex/coords'
+import { mapNameOf } from '@src/game/core/mapName'
+import {
+  advanceGameSeconds,
+  calendarAt,
+  clockAt,
+  gameSecondsOf,
+  sceneClockRateOf,
+  type GameCalendar,
+  type GameClock,
+  type GameSpeed,
+} from '@src/game/core/gameTime'
+import type { SeasonKind } from '@src/game/core/season'
+import { DEFAULT_WEATHER, type Weather } from '@src/game/core/weather'
+import { stepSnowLevel, type SnowCoverStamp } from '@src/game/core/snowCover'
+import {
+  createHexGridScene,
+  type CameraMode,
+  type HexGridScene,
+} from '@src/game/render/hexGridScene'
+import type { SceneStats } from '@src/game/render/sceneStats'
+
+// 页面要用的实现类型由驱动层转出去：页面只跟 driver 打交道，不碰 render
+export type { CameraMode } from '@src/game/render/hexGridScene'
+export type { SceneStats } from '@src/game/render/sceneStats'
+
+/** 点开的一格：地形 / 元素 / 资源读数 */
+export interface TileSelection {
+  readonly coord: TileCoord
+  readonly terrain: Terrain
+  readonly element?: GroundElement
+  readonly resources: TileResources
+}
+
+/** 页面读得到的一份现状：时刻 / 季节 / 天气 / 雪量 / 镜头与选中格 */
+export interface LiteView {
+  readonly name: string
+  readonly seconds: number
+  readonly clock: GameClock
+  readonly calendar: GameCalendar
+  readonly season: SeasonKind
+  readonly weather: Weather
+  readonly speed: GameSpeed
+  readonly snow: SnowCoverStamp
+  readonly zoom: number
+  readonly stats: SceneStats | null
+  readonly tile: TileSelection | null
+}
+
+export type LiteEvent =
+  | { readonly type: 'scene-ready' }
+  | { readonly type: 'scene-failed'; readonly message: string }
+  /** 时刻 / 季节 / 天气 / 雪量 / 镜头 / 选中格变了：重读 `view()` */
+  | { readonly type: 'state-changed' }
+
+export interface LiteDriverOptions {
+  readonly seed?: number
+  readonly terrain?: TerrainKind
+  readonly size?: MapSize
+  onEvent?: (event: LiteEvent) => void
+}
+
+export interface LiteDriver {
+  /** 这一帧的现状 */
+  view(): LiteView
+  /** 同步推进一帧：`realSeconds` 是现实秒（倍率内部乘） */
+  step(realSeconds: number): void
+  /** 建场景；场景异步就绪，失败走 `scene-failed` */
+  mount(container: HTMLElement): void
+  /** 全拆：停循环、释放场景 */
+  dispose(): void
+  /** 直接设倍率（0 = 暂停）；非 0 会记成下次继续的倍率 */
+  setSpeed(speed: GameSpeed): void
+  /** 暂停 ↔ 继续：继续时回到暂停前的倍率 */
+  togglePause(): void
+  /** 镜头拖拽行为：平移 / 旋转 */
+  setCameraMode(mode: CameraMode): void
+  /** 天气：多云铺云影，雨 / 雪天再下降水 */
+  setWeather(weather: Weather): void
+  /** 跳到那一季的 D1 8:00 */
+  setSeason(season: SeasonKind): void
+  /** 日夜交替：关 = 场景定格白天 */
+  setDayNight(enabled: boolean): void
+  /** 地形素材：关 = 地表回平色填色，开 = 草叶小花的地表 */
+  setTerrainSurface(enabled: boolean): void
+  /** 贴边滚屏：指针贴近画布四边时镜头逐帧自动平移；缺省关 */
+  setEdgePan(enabled: boolean): void
+  /** 场景点选一格；同一格再点收起 */
+  select(coord: TileCoord | null): void
+  /** 镜头平滑挪到这一格中心 */
+  centerOn(coord: TileCoord): void
+  /** 回到默认视角 */
+  resetView(): void
+  /** 拍照：场景画进 PNG 原样交回；场景没起来回 `null` */
+  capturePhoto(): Promise<Blob | null>
+}
+
+export function createLiteDriver(options: LiteDriverOptions = {}): LiteDriver {
+  const emit = (event: LiteEvent): void => {
+    options.onEvent?.(event)
+  }
+  const seed = options.seed ?? DEFAULT_MAP_SEED
+  const terrainKind = options.terrain ?? DEFAULT_TERRAIN
+  const size = options.size ?? DEFAULT_MAP_SIZE
+  const land = buildStartLand({ seed, terrain: terrainKind, size })
+  const name = mapNameOf(seed)
+
+  let seconds = START_GAME_SECONDS
+  let speed: GameSpeed = 1
+  let resumeSpeed: GameSpeed = 1
+  let weather: Weather = DEFAULT_WEATHER
+  /** 雪量：下雪天逐游戏小时积，其余天气化（`core/snowCover.ts`） */
+  let snowLevel = 0
+  let snowHour = Math.floor(seconds / 3600)
+  let zoom = 1
+  let stats: SceneStats | null = null
+  let tile: TileSelection | null = null
+  /** 三个表现开关：场景没起来时先存着，就绪后照现值落到场景 */
+  let dayNightOn = true
+  let terrainSurfaceOn = true
+  let edgePanOn = false
+  let scene: HexGridScene | null = null
+  let host: HTMLElement | null = null
+  let raf = 0
+  let running = false
+  let lastFrame = 0
+  /** 上次报给页面的读数指纹：没变就不打扰 */
+  let stateKey = ''
+
+  const snowStamp = (): SnowCoverStamp => ({
+    seed,
+    year: calendarAt(seconds).year,
+    level: snowLevel,
+  })
+
+  /** 读数变了才发 `state-changed` */
+  const emitState = (force = false): void => {
+    const calendar = calendarAt(seconds)
+    const clock = clockAt(seconds)
+    const key = `${calendar.season}:${calendar.day}:${calendar.year}:${clock.hours}:${clock.minutes}:${weather}:${snowLevel}`
+    if (!force && key === stateKey) return
+    stateKey = key
+    emit({ type: 'state-changed' })
+  }
+
+  const tileSelectionOf = (coord: TileCoord): TileSelection | null => {
+    const info = land.tiles.get(coord)
+    if (info === undefined || !info.inside) return null
+    return {
+      coord,
+      terrain: info.terrain,
+      ...(info.element === undefined ? {} : { element: info.element }),
+      resources: tileResourcesOf(land.props, land.fish, coord),
+    }
+  }
+
+  const step = (realSeconds: number): void => {
+    const from = seconds
+    seconds = advanceGameSeconds(seconds, realSeconds, speed)
+    if (seconds === from) return
+    // 雪量按游戏整点步进：跨了几个整点就补几步
+    const hour = Math.floor(seconds / 3600)
+    for (let h = snowHour + 1; h <= hour; h++) {
+      snowLevel = stepSnowLevel(snowLevel, weather === 'snow')
+    }
+    snowHour = hour
+    scene?.setTime(seconds)
+    scene?.setSeason(calendarAt(seconds).season)
+    scene?.setSnow(snowStamp())
+    emitState()
+  }
+
+  const frame = (nowMs: number): void => {
+    if (!running) return
+    const delta = Math.min((nowMs - lastFrame) / 1000, 0.1)
+    lastFrame = nowMs
+    step(delta)
+    scene?.advance(sceneClockRateOf(speed) * delta, delta)
+    raf = requestAnimationFrame(frame)
+  }
+
+  const driver: LiteDriver = {
+    view(): LiteView {
+      return {
+        name,
+        seconds,
+        clock: clockAt(seconds),
+        calendar: calendarAt(seconds),
+        season: calendarAt(seconds).season,
+        weather,
+        speed,
+        snow: snowStamp(),
+        zoom,
+        stats,
+        tile,
+      }
+    },
+    step,
+    mount(container: HTMLElement): void {
+      host = container
+      void createHexGridScene(container, {
+        grid: land.grid,
+        tiles: land.tiles,
+        props: land.props,
+        snow: snowStamp(),
+        onTileClick: (coord) => {
+          driver.select(coord)
+        },
+        onZoomChange: (next) => {
+          zoom = next
+          emit({ type: 'state-changed' })
+        },
+        onStatsChange: (next) => {
+          stats = next
+          emit({ type: 'state-changed' })
+        },
+      })
+        .then((created) => {
+          if (host !== container) {
+            created.dispose()
+            return
+          }
+          scene = created
+          scene.setTime(seconds)
+          scene.setSeason(calendarAt(seconds).season)
+          scene.setWeather(weather)
+          scene.setDayNight(dayNightOn)
+          scene.setTerrainSurface(terrainSurfaceOn)
+          scene.setEdgePan(edgePanOn)
+          emit({ type: 'scene-ready' })
+          running = true
+          lastFrame = performance.now()
+          raf = requestAnimationFrame(frame)
+        })
+        .catch((error: unknown) => {
+          emit({ type: 'scene-failed', message: String(error) })
+        })
+    },
+    dispose(): void {
+      running = false
+      cancelAnimationFrame(raf)
+      host = null
+      scene?.dispose()
+      scene = null
+    },
+    setSpeed(next: GameSpeed): void {
+      if (next !== 0) resumeSpeed = next
+      speed = next
+      emitState(true)
+    },
+    togglePause(): void {
+      driver.setSpeed(speed === 0 ? resumeSpeed : 0)
+    },
+    setCameraMode(mode: CameraMode): void {
+      scene?.setMode(mode)
+    },
+    setWeather(next: Weather): void {
+      weather = next
+      scene?.setWeather(next)
+      emitState(true)
+    },
+    setSeason(next: SeasonKind): void {
+      const year = calendarAt(seconds).year
+      seconds = gameSecondsOf(year, next, 1, 8)
+      snowHour = Math.floor(seconds / 3600)
+      scene?.setTime(seconds)
+      scene?.setSeason(next)
+      emitState(true)
+    },
+    setDayNight(enabled: boolean): void {
+      dayNightOn = enabled
+      scene?.setDayNight(enabled)
+    },
+    setTerrainSurface(enabled: boolean): void {
+      terrainSurfaceOn = enabled
+      scene?.setTerrainSurface(enabled)
+    },
+    setEdgePan(enabled: boolean): void {
+      edgePanOn = enabled
+      scene?.setEdgePan(enabled)
+    },
+    select(coord: TileCoord | null): void {
+      const next = coord === null || sameCoord(tile?.coord ?? null, coord) ? null : tileSelectionOf(coord)
+      tile = next
+      scene?.setSelected(next?.coord ?? null)
+      emitState(true)
+    },
+    centerOn(coord: TileCoord): void {
+      scene?.flyToTile(coord)
+    },
+    resetView(): void {
+      scene?.resetView()
+    },
+    capturePhoto(): Promise<Blob | null> {
+      return scene?.capture() ?? Promise.resolve(null)
+    },
+  }
+  return driver
+}
